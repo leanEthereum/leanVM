@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.GrandProductSecurity
+  Zkvm.Bridges.ToArkLib.GrandProductSecurity
 
   Round-by-round soundness of the parts of a grand-product step: a combiner, a sumcheck round or
   a combination challenge turns a false claim into a true one at few values, and the riders are
@@ -9,8 +9,8 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.GrandProduct
-public import LeanVM.Protocol.ToCompPoly.Restriction
+public import Zkvm.Bridges.ToArkLib.GrandProduct
+public import Zkvm.Bridges.ToCompPoly.Restriction
 
 /-!
 # Round-by-round soundness of a grand-product step

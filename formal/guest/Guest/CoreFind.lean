@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreFind
+  Guest.CoreFind
 
   Finding a function of a core program by its index, for any program: `Finds P f fn`, the hypothesis a
   proof about one function takes in place of the guest's data.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Core
+public import Guest.Core
 
 /-!
 # Functions found by index

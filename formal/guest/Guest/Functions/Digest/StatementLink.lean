@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Digest.StatementLink
+  Guest.Functions.Digest.StatementLink
 
   `statement_digest`'s compiled function is linked to its reference function.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.StatementRef
+public import Guest.Functions.Digest.StatementRef
 -- Read by the check; it also keeps `lake-build.py --dev`'s kernel on this module (`CORE_READ`).
-public import LeanVM.Guest.Pack.P27.Core
-meta import LeanVM.Guest.Ref.Elab
-meta import LeanVM.Guest.B1.Digest.StatementRef
+public import Guest.Pack.P27.Core
+meta import Guest.Ref.Elab
+meta import Guest.Functions.Digest.StatementRef
 
 /-!
 # `statement_digest`, linked

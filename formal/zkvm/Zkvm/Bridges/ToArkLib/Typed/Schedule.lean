@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Typed.Schedule
+  Zkvm.Bridges.ToArkLib.Typed.Schedule
 
   The slots of the typed components and their errors, as closed forms: a sumcheck round, a
   sequence of rounds, a sequence of challenges. Candidate for ArkLib.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Typed.Append
-public import LeanVM.Protocol.ToArkLib.Typed.PassThrough
-public import LeanVM.Protocol.ToArkLib.Typed.SampleChallenge
-public import LeanVM.Protocol.ToArkLib.Typed.SendChecked
+public import Zkvm.Bridges.ToArkLib.Typed.Append
+public import Zkvm.Bridges.ToArkLib.Typed.PassThrough
+public import Zkvm.Bridges.ToArkLib.Typed.SampleChallenge
+public import Zkvm.Bridges.ToArkLib.Typed.SendChecked
 
 /-!
 # Typed slots and their errors

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.Win
+  Guest.Emit.Win
 
   The emitter's check of a long function in windows: the walk of the body split at top-level
   statements, each piece checked by the kernel from a named state to the next, the output and the
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.Emit.EmitK2
-public import LeanVM.Guest.Bridge.ProgAlSlice
+public import Guest.Emit.EmitK2
+public import Guest.Bridge.ProgAlSlice
 
 namespace LeanVM.Guest.Emit
 

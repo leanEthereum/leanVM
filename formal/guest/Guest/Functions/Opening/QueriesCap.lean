@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesCap
+  Guest.Functions.Opening.QueriesCap
 
   One query's cap leaf: the parent's flag set and the node reached stored at the cap leaf.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPath
+public import Guest.Functions.Opening.QueriesPath
 
 /-!
 # A query's cap leaf (`walk_path`, inline)

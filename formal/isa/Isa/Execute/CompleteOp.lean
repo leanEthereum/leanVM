@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Prover.ExecuteCompleteHint
-public import LeanVM.Prover.ExecuteKeccak
+public import Isa.Execute.CompleteHint
+public import Isa.Execute.Keccak
 
 /-!
 # The executor's instructions are complete

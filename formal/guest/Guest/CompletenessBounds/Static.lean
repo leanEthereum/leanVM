@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Budget.Static
+  Guest.CompletenessBounds.Static
 
   Static bounds at honest arguments: a loop helper's weight or words run from `1 = g^0` to `g^e`,
   and a loop's guard `1 + g^e` entered only at `e ≠ 0`.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Memory.Size
-public import LeanVM.Guest.Value.Bits
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.Value.FieldBits
+public import Guest.Memory.Size
+public import Guest.Value.Bits
+public import Guest.CoreData
+import Guest.Value.FieldBits
 
 namespace LeanVM.Guest.Budget
 

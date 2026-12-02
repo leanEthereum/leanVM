@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlLayer
+  Guest.Functions.Gkr.GlLayer
 
   `gkr_layer__L{p}_L{o}` is one step of two levels of the specification's GKR walk, between two
   layer slots.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlLoop
-public import LeanVM.Guest.B1.Gkr.GlTail
-public import LeanVM.Guest.B1.Gkr.GlHead
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
-import LeanVM.Guest.B1.Tables.Basic
+public import Guest.Functions.Gkr.GlLoop
+public import Guest.Functions.Gkr.GlTail
+public import Guest.Functions.Gkr.GlHead
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_layer__L»
+import Guest.Data.ValNames.«gkr_layer__L0_L0»
+import Guest.Functions.Tables.Basic
 
 /-!
 # A radix-four layer, soundly

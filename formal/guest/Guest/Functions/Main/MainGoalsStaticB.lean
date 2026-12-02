@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsStaticB
+  Guest.Functions.Main.MainGoalsStaticB
 
   `main`'s statically bounded callees on an honest run, within their words: the goals of
   `MainGoalsF` and `MainGoalsG` (same proofs) with the bounded lifts of `MainStaticB`.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsF
-public import LeanVM.Guest.B1.Main.MainGoalsG
-public import LeanVM.Guest.B1.Main.MainStaticB
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainGoalsF
+public import Guest.Functions.Main.MainGoalsG
+public import Guest.Functions.Main.MainStaticB
+public import Guest.AcceptableChild
+public import Guest.Data.NameStrings
 
 /-!
 # `main`'s static callees on an honest run, bounded

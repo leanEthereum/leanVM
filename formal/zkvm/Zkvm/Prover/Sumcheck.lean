@@ -1,5 +1,5 @@
 /-
-  LeanVM.Prover.Sumcheck
+  Zkvm.Prover.Sumcheck
 
   The stateful sumcheck prover makes the specification's moves: a coefficient list that evaluates
   as the round's claim is the specification's (`coeffsOf`), the unique polynomial of its degree.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Prover.Corr
-public import Statement.Prover.Script
-public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
-public import LeanVM.Protocol.Field
+public import Zkvm.Prover.Corr
+public import Iop.Statement.Prover.Script
+public import Zkvm.EndToEnd.Complete.Sumcheck
+public import Iop.Field
 import Mathlib.Algebra.Polynomial.Roots
 import Mathlib.Algebra.Polynomial.BigOperators
 

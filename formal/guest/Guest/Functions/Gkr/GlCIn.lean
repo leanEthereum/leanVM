@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlCIn
+  Guest.Functions.Gkr.GlCIn
 
   A radix-four layer `gkr_layer__L{p}_L{o}` and its loop load from any region holding the layer's
   slots, point row, round records and the words at the slot's cursor.
@@ -7,16 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlCurs
-public import LeanVM.Guest.B1.Gkr.GlCMid
-public import LeanVM.Guest.B1.Gkr.GlLoop
-public import LeanVM.Guest.B1.Tables.Kids.Walk
-public import LeanVM.Guest.B1.Tables.Kids.Loop9
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Gkr.GlCurs
+public import Guest.Functions.Gkr.GlCMid
+public import Guest.Functions.Gkr.GlLoop
+public import Guest.Functions.Tables.Kids.Walk
+public import Guest.Functions.Tables.Kids.Loop9
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_layer__L»
+import Guest.Data.ValNames.«gkr_layer__L_loop0»
+import Guest.StmtsAppend
 
 /-!
 # A radix-four layer, loading from a region

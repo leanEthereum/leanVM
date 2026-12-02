@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Compile.Rom.Complete
+  Zkvm.FiatShamir.Compile.Rom.Complete
 
   Completeness of the compiled verifier in the random-oracle model: the honest prover, run
   against the random oracles, produces a proof the compiled verifier rejects with negligible
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Protocol.Compile.Rom.Prover
-import LeanVM.Protocol.Compile.Rom.Step
-public import LeanVM.Protocol.Compile.Rom.Final
+public import Zkvm.FiatShamir.Compile.Rom.Prover
+import Zkvm.FiatShamir.Compile.Rom.Step
+public import Zkvm.FiatShamir.Compile.Rom.Final
 public import Mathlib.Analysis.Complex.Exponential
 public import Mathlib.Analysis.Complex.ExponentialBounds
-public import LeanVM.Protocol.WithHash
+public import Zkvm.FiatShamir.WithHash
 
 /-!
 # Completeness in the random-oracle model

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.InterfaceP
+  Guest.Functions.KeccakGkr.InterfaceP
 
   B1 of the Keccak GKR reduction: the guest's records of a claim and of a round, the meanings of
   `keccak_plain_rounds`, `keccak_layer` and `verify_keccak`, and the statements that their core
@@ -8,13 +8,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Sumcheck.MeaningP
-public import LeanVM.Facts.Verifier
-import LeanVM.Guest.B1.Tables.Base
-import LeanVM.Guest.GuestConst
+public import Guest.Functions.Sumcheck.MeaningP
+public import Zkvm.Facts.Verifier
+import Guest.Functions.Tables.Base
+import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-public import LeanVM.Guest.Data.NameStrings
+import Guest.Data.Consts
+public import Guest.Data.NameStrings
 
 /-!
 # The Keccak GKR reduction: the interface

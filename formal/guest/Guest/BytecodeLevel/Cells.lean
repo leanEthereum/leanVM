@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.Cells
+  Guest.BytecodeLevel.Cells
 
   The frames' cells `C`: one candidate per cell, within the frame, so they fit and agree for any
   instances; and what a core function's name gives by index.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B2C.Defs
-public import LeanVM.Guest.CheckSound
+public import Guest.BytecodeLevel.Defs
+public import Guest.CheckSound
 
 /-!
 # The frames' cells

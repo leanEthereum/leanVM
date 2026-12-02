@@ -1,11 +1,11 @@
 module
 
-public import LeanVM.Parameters.Field
-meta import LeanVM.Parameters.Field
+public import Common.FieldBits
+meta import Common.FieldBits
 meta import CompPoly.Fields.Binary.BF64
-public import LeanVM.Parameters.Generator
-meta import LeanVM.Parameters.Generator
-public import LeanVM.Parameters.Isa
+public import Isa.Parameters.Generator
+meta import Isa.Parameters.Generator
+public import Isa.Parameters.Isa
 
 -- tests/LeanVMTests/Parameters/Field.lean
 section

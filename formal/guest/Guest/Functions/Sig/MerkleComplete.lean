@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Sig.MerkleComplete
+  Guest.Functions.Sig.MerkleComplete
 
   A 64-byte `keccak` of four cells completes, its output their hash.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.CodewordComplete
-public import LeanVM.Guest.B1.Sig.KMsgComplete
+public import Guest.Functions.Sig.CodewordComplete
+public import Guest.Functions.Sig.KMsgComplete
 
 /-!
 # A path level's hash, complete

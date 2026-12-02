@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Sig.SpWotsRef
+  Guest.Functions.Sig.SpWotsRef
 
   `sp_wots`'s reference function, read from the guest's source, and its meaning.
 -/
 
 module
 
-public import LeanVM.Guest.Ref.Keccak
-public import LeanVM.Guest.Ref.Verified
-public import LeanVM.Guest.B1.Sig.SpWotsGroups
-public import LeanVM.Guest.B1.Sig.CwComplete
+public import Guest.Ref.Keccak
+public import Guest.Ref.Verified
+public import Guest.Functions.Sig.SpWotsGroups
+public import Guest.Functions.Sig.CwComplete
 
 /-!
 # `sp_wots`, from its source

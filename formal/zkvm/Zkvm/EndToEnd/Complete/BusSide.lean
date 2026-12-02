@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.BusSide
+  Zkvm.EndToEnd.Complete.BusSide
 
   One side of the verifier program's leaf decomposition, read algebraically: the verifier's bus
   layout places its blocks where `stackLeaves` does, its selectors are the blocks' selectors, the
@@ -9,11 +9,11 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.BusStack
-public import LeanVM.Protocol.EndToEnd.Complete.Facts
-import LeanVM.Protocol.Verifier
-import LeanVM.Protocol.EndToEnd.Front.LayoutStack
-import LeanVM.Protocol.EndToEnd.Front.LayoutArith
+public import Zkvm.EndToEnd.Complete.BusStack
+public import Zkvm.EndToEnd.Complete.Facts
+import Zkvm.Verifier
+import Zkvm.EndToEnd.Front.LayoutStack
+import Zkvm.EndToEnd.Front.LayoutArith
 
 /-!
 # One side of the leaf decomposition

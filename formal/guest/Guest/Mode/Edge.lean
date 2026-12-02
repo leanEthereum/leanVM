@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.Mode.Step
+public import Guest.Mode.Step
 /-!
 # The program's view and a return's registers
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.H.Fits
+  Guest.Functions.VerifySub.Honest.Fits
 
   `verify_sub` on an honest child: its own buffers fit their sizes, and `verify_tables`,
   `verify_keccak` and the terminal read slices of the caller's words, of the own buffers and of
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Regions
-public import LeanVM.Guest.B1.VerifySub.H.TermC
-public import LeanVM.Guest.B1.VerifySub.H.KFacts
-public import LeanVM.Guest.B1.VerifySub.H.Vt
+public import Guest.Functions.VerifySub.Honest.Regions
+public import Guest.Functions.VerifySub.Honest.TermC
+public import Guest.Functions.VerifySub.Honest.KFacts
+public import Guest.Functions.VerifySub.Honest.Vt
 
 /-!
 # The own buffers' sizes, the last callees' regions

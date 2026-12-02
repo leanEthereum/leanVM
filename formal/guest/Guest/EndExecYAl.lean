@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.EndExecYAl
+  Guest.EndExecYAl
 
   The deployed alignment reads the executor's hints: `AdvAl alignA`.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecY
-public import LeanVM.Guest.EndExecYAdvAl
-public import LeanVM.Guest.Bridge.ProgAl
-public import LeanVM.Guest.Mode.HintsData
-import all LeanVM.Guest.Data.Functions
-import all Statement.Data.AdviceHints
+public import Guest.EndExecY
+public import Guest.EndExecYAdvAl
+public import Guest.Bridge.ProgAl
+public import Guest.Mode.HintsData
+import all Guest.Data.Functions
+import all Guest.Statement.Data.AdviceHints
 
 /-!
 # The deployed alignment's advice

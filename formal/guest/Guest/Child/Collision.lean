@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Child.Collision
+  Guest.Child.Collision
 
   A query step of the deferring verifier's run whose openings disagree at a node of their tree
   exhibits a Keccak-256 collision between the bytes two of its openings' climbs hash.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.Batch.Def
-public import LeanVM.Guest.Child.Merkle
-public import LeanVM.Guest.Child.Accepted
-public import LeanVM.Guest.Child.Range
-public import LeanVM.Guest.Limits
-public import LeanVM.Facts.MerkleLeaf
+public import Guest.Batch.Def
+public import Guest.Child.Merkle
+public import Guest.Child.Accepted
+public import Guest.Child.Range
+public import Guest.Limits
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # Disagreeing openings give a Keccak-256 collision

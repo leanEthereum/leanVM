@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Digest.ChildListAtNP
+  Guest.Functions.Digest.ChildListAtNP
 
   `child_claim_list_any` placed with its pops: its claims' indices, in order (its body pops nothing of its own).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListAtP
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_any»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Digest.ChildListAtP
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_any»
+public import Guest.Data.NameStrings
 
 /-!
 # The walk by hinted indices, placed with its pops

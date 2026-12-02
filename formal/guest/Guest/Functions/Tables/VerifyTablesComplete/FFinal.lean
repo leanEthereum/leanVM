@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.FFinal
+  Guest.Functions.Tables.VerifyTablesComplete.FFinal
 
   `Vt/AsmForms.lean`'s forms' values and `Vt/AsmFinal.lean`'s final check on the window `VtF`:
   `termsPure`'s terminal value over the six tables is the guest's `air_acc` (`σ 5627`).
@@ -7,18 +7,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.FForms0
-public import LeanVM.Guest.B1.Tables.VtC.FForms1
-public import LeanVM.Guest.B1.Tables.VtC.FForms2
-public import LeanVM.Guest.B1.Tables.VtC.FForms3
-public import LeanVM.Guest.B1.Tables.VtC.FForms4
-public import LeanVM.Guest.B1.Tables.VtC.FForms5
-public import LeanVM.Guest.B1.Tables.VtC.FAir
-public import LeanVM.Guest.B1.Tables.Vt.AsmFinal
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Tables.Vt.SpecForms
-public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
+public import Guest.Functions.Tables.VerifyTablesComplete.FForms0
+public import Guest.Functions.Tables.VerifyTablesComplete.FForms1
+public import Guest.Functions.Tables.VerifyTablesComplete.FForms2
+public import Guest.Functions.Tables.VerifyTablesComplete.FForms3
+public import Guest.Functions.Tables.VerifyTablesComplete.FForms4
+public import Guest.Functions.Tables.VerifyTablesComplete.FForms5
+public import Guest.Functions.Tables.VerifyTablesComplete.FAir
+public import Guest.Functions.Tables.VerifyTables.AsmFinal
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTables.SpecForms
+public import Guest.Functions.Tables.VerifyTables.SpecPhase
 
 /-!
 # The forms and the final check, on the window

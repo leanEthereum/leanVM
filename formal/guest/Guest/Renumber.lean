@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Renumber
+  Guest.Renumber
 
   Renaming the values of a core function, and its dense renumbering: a function's relation and a
   program's call relation are invariant under both.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Core
+public import Guest.Core
 public import Std.Data.HashMap
 
 /-!

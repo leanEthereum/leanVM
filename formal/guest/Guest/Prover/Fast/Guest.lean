@@ -1,5 +1,5 @@
-import LeanVM.Prover.Fast.Prover
-import Statement.LeanVmGuestProver
+import Zkvm.Prover.Fast.Prover
+import Guest.Statement.LeanVmGuestProver
 
 /-!
 # The guest's prover, compiled with the fast prover

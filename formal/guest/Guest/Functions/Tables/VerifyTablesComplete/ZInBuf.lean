@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.ZInBuf
+  Guest.Functions.Tables.VerifyTablesComplete.ZInBuf
 
   Where `verify_tables`' statements `g_zc_n ..< x@9` and `nxt[0]@42 ..< ret` load: the rounds'
   records, the running products, `claim_pool`.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.ZTail
-public import LeanVM.Guest.B1.Tables.VtC.InBuf
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTablesComplete.ZTail
+public import Guest.Functions.Tables.VerifyTablesComplete.InBuf
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The loads, inside buffers

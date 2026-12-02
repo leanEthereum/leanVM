@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Fast.LocatorWht
+  Pcs.Whir.Fast.LocatorWht
 
   The locator's values on the subspace by two multiplicative Walsh-Hadamard transforms, in
   `O(N·2^N)` operations.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Fast.NovelPoly
-public import LeanVM.Protocol.Whir.Fast.Wht
+public import Pcs.Whir.Fast.NovelPoly
+public import Pcs.Whir.Fast.Wht
 import Mathlib.LinearAlgebra.Lagrange
 import Mathlib.Data.LawfulXor.Basic
-import LeanVM.ToMathlib.Array
-import LeanVM.ToMathlib.Nat
+import Pcs.ToMathlib.Array
+import Pcs.ToMathlib.Nat
 
 /-!
 # The locator's values by the Walsh-Hadamard transform

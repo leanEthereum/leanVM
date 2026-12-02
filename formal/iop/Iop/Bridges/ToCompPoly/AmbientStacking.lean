@@ -16,7 +16,7 @@ Copyright (c) 2026 Leanth Contributors. All rights reserved.
 
 module
 
-public import LeanVM.Protocol.ToCompPoly.Stacking
+public import Iop.Bridges.ToCompPoly.Stacking
 
 /-!
 # A stack at an arbitrary point

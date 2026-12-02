@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.EndExecCDeref
+  Guest.EndExecCDeref
 
   `DerefPow` from the reference step alone.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecX
+public import Guest.EndExecX
 
 /-!
 # A `DEREF`'s address on the reference

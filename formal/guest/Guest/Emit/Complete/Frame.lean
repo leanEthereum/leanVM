@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.Cpl.Frame
+  Guest.Emit.Complete.Frame
 
   The frame of one instance of a function: what the proof assumes of the emitter's run and of the
   memory, the values' words, and the segments of stores and jumps a call is made of.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Env
+public import Guest.Emit.Complete.Env
 
 /-!
 # One instance's frame

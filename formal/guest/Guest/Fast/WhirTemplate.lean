@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Fast.WhirTemplate
+  Guest.Fast.WhirTemplate
 
   `open_stacked`'s template's `level_queries` dispatches at each size and rate, which
   `scripts/whir-tables.lean` writes as `Fast/WhirTables.lean` and `Fast/WhirCalls.lean` checks.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Calls
+public import Guest.Functions.Whir.Calls
 
 /-!
 # `open_stacked`'s dispatches

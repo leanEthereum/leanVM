@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.CRecLevels
+  Guest.Functions.Whir.CRecLevels
 
   The stacked opening's query steps are its honest run's levels, and their Merkle hints are, stream by stream, what each level's `level_queries` pops at the honest witness, level 0 first.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CStepsEq
-public import LeanVM.Guest.B1.Whir.CRecQueries
-public import LeanVM.Guest.B1.Whir.CHonLevelPops
+public import Guest.Functions.Whir.CStepsEq
+public import Guest.Functions.Whir.CRecQueries
+public import Guest.Functions.Whir.CHonLevelPops
 
 /-!
 # The levels' steps and their hints

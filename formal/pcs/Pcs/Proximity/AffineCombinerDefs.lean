@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Whir.AffineCombinerDefs
+  Pcs.Proximity.AffineCombinerDefs
 
   Polynomial tuples against interleaved words, the affine combiner `f + (α + β x) g`, witnesses
   with agreement loss one, exceptional coefficient pairs, and the lists of close tuples.
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Whir.JohnsonCount
+public import Pcs.Proximity.JohnsonCount
 public import Mathlib.Algebra.Polynomial.Roots
 public import Mathlib.Data.Set.Finite.Lattice
 

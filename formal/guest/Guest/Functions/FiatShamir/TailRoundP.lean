@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Fs.TailRoundP
+  Guest.Functions.FiatShamir.TailRoundP
 
   B1 for `opening_tail_round`: one round of a degree-two closing sumcheck, its meaning, the Spec
   run it is, and the proof that it computes it in every program that finds it. No guest data but
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Sumcheck.Run
-public import LeanVM.Guest.CoreFind
-import LeanVM.Guest.B1.Common.Vc
-public import LeanVM.Guest.Pack.P45.Core
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Sumcheck.Run
+public import Guest.CoreFind
+import Guest.Functions.Common.Vc
+public import Guest.Pack.P45.Core
+public import Guest.Data.NameStrings
 
 /-!
 # `opening_tail_round` (TRIAGE G)

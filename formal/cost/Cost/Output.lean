@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.Runs
-import LeanVM.Ram.Bridge
-import LeanVM.Ram.Rules.Kit
+public import Cost.Runs
+import Cost.Bridge
+import Cost.Rules.Kit
 
 /-!
 # The compiled program's output

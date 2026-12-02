@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Compiled
+  Guest.Compiled
 
   The guest's code as the compiler lays it out: compiled functions, in chunks, assembled into a
   program. A notion of the proofs, not of the statement, which reads the guest's code as one list
@@ -8,8 +8,8 @@
 
 module
 
-public import Statement.LeanIsa
-public import LeanVM.Guest.Offset
+public import Isa.Statement.LeanIsa
+public import Guest.Offset
 
 namespace LeanVM.Guest
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.Pi
+  Guest.Functions.Tables.VerifyTables.Pi
 
   `verify_tables`' public input binding and its return: the challenge squeezed after the table
   evaluations, the two memory limbs' claims, and the returned capacity, cursor, round count,
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Evals
-public import LeanVM.Guest.B1.Bits.Templates
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTables.Evals
+public import Guest.Functions.Bits.Templates
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The public input's binding

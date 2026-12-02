@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.Chain
+  Guest.BytecodeLevel.Chain
 
   The chained `match`es' table targets apart: a static check, window by window, and its soundness
   (`ChainApart`).
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B2C.Frame
-public import LeanVM.Guest.B2C.CplPath
-public import LeanVM.Guest.B2C.CellsHold
-public import LeanVM.Guest.B2C.Table
-public import LeanVM.Guest.B2C.ChainDefs
+public import Guest.BytecodeLevel.Frame
+public import Guest.BytecodeLevel.CplPath
+public import Guest.BytecodeLevel.CellsHold
+public import Guest.BytecodeLevel.Table
+public import Guest.BytecodeLevel.ChainDefs
 
 /-!
 # The chained `match`es' targets apart

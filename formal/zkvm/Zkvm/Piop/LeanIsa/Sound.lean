@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.LeanIsa.Sound
+  Zkvm.Piop.LeanIsa.Sound
 
   The adaptor's soundness direction: a stack satisfying the leanISA instance's relation carries a
   witness satisfying leanISA's constraint system.
@@ -7,10 +7,10 @@
 
 module
 
-import LeanVM.Protocol.LeanIsa.Relation
-public import LeanVM.Arithmetization.Soundness.Bus
-public import LeanVM.Protocol.LeanIsa.Bus
-import LeanVM.Protocol.LeanIsa.Read
+import Zkvm.Piop.LeanIsa.Relation
+public import Zkvm.Piop.Arithmetization.Soundness.Bus
+public import Zkvm.Piop.LeanIsa.Bus
+import Zkvm.Piop.LeanIsa.Read
 
 /-!
 # The adaptor, soundness

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CAtoms
+  Guest.Functions.Whir.CAtoms
 
   Small blocks of the template at fixed values: a heap buffer, a permutation, a materialized
   pointer, a store.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CBlk
-public import LeanVM.Guest.B1.Whir.RoundComplete
-public import LeanVM.Guest.B1.Fs.Templates
+public import Guest.Functions.Whir.CBlk
+public import Guest.Functions.Whir.RoundComplete
+public import Guest.Functions.FiatShamir.Templates
 
 /-!
 # Small blocks at fixed values

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Exact.SpWots.C1
+  Guest.Exact.SpWots.C1
 
   `sp_wots`'s chunk `c1`: no computed hint and no call, by the kernel.
 -/
 
 module
 
-public import LeanVM.Guest.Exact.Atoms
-public import LeanVM.Guest.Pack.sp_wots.Core4
+public import Guest.Exact.Atoms
+public import Guest.Pack.sp_wots.Core4
 
 namespace LeanVM.Guest.Memory
 

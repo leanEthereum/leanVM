@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.AsmRun
+  Guest.Functions.Tables.VerifyTables.AsmRun
 
   Helpers of `verify_tables`' assembly: the words the run reads lie end to end from the cursor,
   the round count is the tables' largest height, the heights as a list.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.AsmTotals
-public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
+public import Guest.Functions.Tables.VerifyTables.AsmTotals
+public import Guest.Functions.Tables.VerifyTables.SpecLayout
 
 /-!
 # Assembly helpers

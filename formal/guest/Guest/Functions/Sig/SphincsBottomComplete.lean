@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsBottomComplete
+  Guest.Functions.Sig.SphincsBottomComplete
 
   The first stages of `verify_sig_lean_sphincs` (`lean_ethereum.py`)
   are complete for an honest signature: the message digest, the bottom key's address, FORS.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsStagesComplete
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+public import Guest.Functions.Sig.SphincsStagesComplete
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
 
 /-!
 # The digest and FORS, complete

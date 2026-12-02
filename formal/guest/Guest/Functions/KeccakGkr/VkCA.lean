@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCA
+  Guest.Functions.KeccakGkr.VkCA
 
   `verify_keccak`'s head, completely: `y` in the exponent, the copies, the point, the squeezes, the
   committed word.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkHead
-public import LeanVM.Guest.B1.KeccakGkr.VkCSpec
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import Guest.Functions.KeccakGkr.VkHead
+public import Guest.Functions.KeccakGkr.VkCSpec
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The head, completely

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.ResTab
+  Guest.CoreMode.ResTab
 
   Tries the route's checks read instead of scanning lists, each built once per kernel evaluation: a body's range checks
   and constants by value number, so that a residual a range check bounds (`Res.rcBound`) is two lookups, not two scans
@@ -10,10 +10,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Route
-public import LeanVM.Guest.CoreMode.ResIx
-public import LeanVM.Guest.CoreMode.ResSplit
-public import LeanVM.Guest.TrieFacts
+public import Guest.CoreMode.Route
+public import Guest.CoreMode.ResIx
+public import Guest.CoreMode.ResSplit
+public import Guest.TrieFacts
 
 namespace LeanVM.Guest.CoreMode
 

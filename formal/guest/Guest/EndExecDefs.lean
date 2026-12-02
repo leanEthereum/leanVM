@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecDefs
+  Guest.EndExecDefs
 
   The facts the executor's tracks read (`logMemorySize_le_28`, `ModeCerts`, `OnRun`, `CoreHonAll`),
   apart from what the completeness rests on (`ExecGaps`, `EndExecGaps.lean`, which names `main`'s
@@ -9,12 +9,12 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.RefDefs
-public import LeanVM.Guest.ExecDecodable
-public import LeanVM.Guest.Mode.ResRef
-public import LeanVM.Guest.CoreMode.Route
-import all LeanVM.Guest.Data.Functions
-import all Statement.Data.AdviceHints
+public import Guest.CoreMode.Fam.RefDefs
+public import Guest.ExecDecodable
+public import Guest.Mode.ResRef
+public import Guest.CoreMode.Route
+import all Guest.Data.Functions
+import all Guest.Statement.Data.AdviceHints
 
 namespace LeanVM.Guest.EndExec
 

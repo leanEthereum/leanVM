@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Bridge.AllocDefs
+  Guest.Bridge.AllocDefs
 
   The allocation hints' check: a function's buffers reserved in its body's order before its first
   jump, each callee frame reserved once, straight before its call site's jump, and the bump
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.Bridge.AlignDefs
+public import Guest.Bridge.AlignDefs
 
 /-!
 # The allocation hints' check

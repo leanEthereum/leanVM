@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Opening.Meaning
+  Guest.Functions.Opening.Meaning
 
   The WHIR queries' meanings: `Interface.lean`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.Interface
+public import Guest.Functions.Opening.Interface
 
 /-!
 # The WHIR queries' meanings

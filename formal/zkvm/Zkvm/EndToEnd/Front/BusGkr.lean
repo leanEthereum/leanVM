@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.BusGkr
+  Zkvm.EndToEnd.Front.BusGkr
 
   The verifier program's grand-product walk (`verify_gkr_grand_products`) specified on the oracle
   protocol's relations: each layer step from doom on the layer relation to doom on the step's
@@ -9,11 +9,11 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Front.BusSpec
-public import LeanVM.Protocol.ToArkLib.GrandProductSecurity
-import LeanVM.Protocol.EndToEnd.Front.LayoutArith
-import LeanVM.Protocol.Verifier
-import LeanVM.Protocol.Compile.SpecRules.Grind
+public import Zkvm.EndToEnd.Front.BusSpec
+public import Zkvm.Bridges.ToArkLib.GrandProductSecurity
+import Zkvm.EndToEnd.Front.LayoutArith
+import Zkvm.Verifier
+import Pcs.Rom.SpecRules.Grind
 
 /-!
 # The grand-product walk on doom

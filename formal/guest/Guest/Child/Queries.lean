@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Child.Queries
+  Guest.Child.Queries
 
   The query steps of the verifier's run on an honest proof, with Keccak: each opens one committed
   word's tree, at positions below its leaf count, with the honest paths.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Child.Range
-public import LeanVM.Protocol.Compile.Prover
-public import LeanVM.Protocol.WithHashBridge
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.AcceptableChild
+public import Guest.Child.Range
+public import Zkvm.FiatShamir.Compile.Prover
+public import Zkvm.FiatShamir.WithHashBridge
+public import Zkvm.FiatShamir.WithHash
+public import Guest.AcceptableChild
 
 /-!
 # The honest proof's query steps

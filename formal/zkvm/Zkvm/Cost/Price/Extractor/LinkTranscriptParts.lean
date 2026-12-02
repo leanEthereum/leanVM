@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkTranscript
+public import Zkvm.Cost.Price.Extractor.LinkTranscript
 
 /-!
 # Compiled prices: the transcript's parts from the empty dictionary

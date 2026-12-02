@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.WalkLq
+  Guest.WalkLq
 
   `level_queries`' cut obligations (`CutsKnown`): at its call of `opening_queries`, the callee's
   walk preconditions, from its own precondition on its window pointers (`lqTag`).
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.WalkKnown
+public import Guest.WalkKnown
 
 /-!
 # `level_queries`' walk obligations

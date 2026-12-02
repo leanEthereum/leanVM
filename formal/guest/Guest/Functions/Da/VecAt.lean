@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.VecAt
+  Guest.Functions.Da.VecAt
 
   `da_vector` placed: its two `HeapBuf`s (`zs`, `above_top`), its four callees on
   them, the powers, the top leaves, the cell factors and the column offsets returned, within its
@@ -8,16 +8,16 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.B1.Da.VecCChk
-public import LeanVM.Guest.B1.Da.FacAt
-public import LeanVM.Guest.B1.Da.ExpAt
-public import LeanVM.Guest.B1.Da.OffAt
-public import LeanVM.Guest.B1.Da.FlatOut
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_vector»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreRef
+public import Guest.Functions.Da.VecCChk
+public import Guest.Functions.Da.FacAt
+public import Guest.Functions.Da.ExpAt
+public import Guest.Functions.Da.OffAt
+public import Guest.Functions.Da.FlatOut
+import Guest.ValRef
+import Guest.Data.ValNames.«da_vector»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `da_vector`, placed

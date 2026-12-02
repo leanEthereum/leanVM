@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.FBase
+  Guest.Functions.Tables.VerifyTablesComplete.FBase
 
   `verify_tables`' table evaluations, forms and air terms as facts
   of a valuation: the soundness proof's reading by position, restricted to that window.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.Hon
-public import LeanVM.Guest.CoreData
+public import Guest.Functions.Tables.VerifyTablesComplete.Hon
+public import Guest.CoreData
 
 /-!
 # The window `x@9 ..< air_acc@6+1`

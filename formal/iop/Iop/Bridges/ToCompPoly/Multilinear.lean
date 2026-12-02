@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToCompPoly.Multilinear
+  Iop.Bridges.ToCompPoly.Multilinear
 
   Algebra of hypercube tables: sums over the cube, the split of a cube into a low and a high
   block, Boolean points, and reading or placing the slice at a Boolean high index. Candidate for

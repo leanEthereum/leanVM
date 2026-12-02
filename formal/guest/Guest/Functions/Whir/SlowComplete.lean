@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.SlowComplete
+  Guest.Functions.Whir.SlowComplete
 
   `residual_query_slow`, completely.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.SlowLevel
-import LeanVM.Guest.B1.Common.Vc
+public import Guest.Functions.Whir.SlowLevel
+import Guest.Functions.Common.Vc
 
 /-!
 # The slow residual, completely

@@ -1,10 +1,10 @@
 """The core IR as `guest-core` writes it, read back for the scripts.
 
-`LeanVM/Guest/Data/Core.lean` lists the functions in the compiler's order (`coreFunctions`, each
+`Guest/Data/Core.lean` lists the functions in the compiler's order (`coreFunctions`, each
 `Fn.«key».core`), and function `key`'s definitions sit, in its namespace `LeanVM.Guest.Fn.«key»`, in
-its pack `LeanVM/Guest/Pack/P<k>/Core.lean` (`packs.pack_of`), or, for a long function, in its own
-`LeanVM/Guest/Pack/<key>/Core*.lean` (`guest-core`'s `packCount`, `ownSize`); an old snapshot may
-hold them in `LeanVM/Guest/Fn/<key>/Core*.lean`.
+its pack `Guest/Pack/P<k>/Core.lean` (`packs.pack_of`), or, for a long function, in its own
+`Guest/Pack/<key>/Core*.lean` (`guest-core`'s `packCount`, `ownSize`); an old snapshot may
+hold them in `Guest/Fn/<key>/Core*.lean`.
 `legacy_texts(data)` gives each function's text in the form the packed `Data/Core{k}.lean` held
 before (function `j` as `core{j}`, its definitions in `namespace core{j}`), which the readers parse;
 a data directory still in that form (an old snapshot) is read as it is.
@@ -39,7 +39,7 @@ def packed(data):
     if top not in _PACKED:
         out = {}
         for p in sorted(top.glob('P[0-9]*/Core.lean')):
-            mod = f'LeanVM.Guest.Pack.{p.parent.name}.Core'
+            mod = f'Guest.Pack.{p.parent.name}.Core'
             for m in re.finditer(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»\n(.*?)^end LeanVM\.Guest\.Fn\.«\1»$',
                                  plain(p), re.M | re.S):
                 out[m.group(1)] = (m.group(2), mod)
@@ -49,7 +49,7 @@ def packed(data):
 
 def fn_module(data, key):
     """The module holding function `key`'s definition."""
-    return packed(data)[key][1] if key in packed(data) else f'LeanVM.Guest.Pack.{key}.Core'
+    return packed(data)[key][1] if key in packed(data) else f'Guest.Pack.{key}.Core'
 
 
 def fn_text(data, key):

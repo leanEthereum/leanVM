@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecCoreLink
+  Guest.EndExecCoreLink
 
   The caller's cells the core route links to slots (`CFun.gl`, of `glOk`'s family) at the honest
   instances: `anyLink`'s callees, their caller's entries and bound cells.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.CoreMode.Fam.ResA
-public import LeanVM.Guest.CoreMode.CoreSound
+public import Guest.EndExecCoreRes
+public import Guest.CoreMode.Fam.ResA
+public import Guest.CoreMode.CoreSound
 
 /-!
 # The caller's linked cells, sound

@@ -1,8 +1,8 @@
 module
 
-public import Statement.Verifier.Layout
-public import Statement.Verifier.Transcript
-public import Statement.Verifier.Sumcheck
+public import Zkvm.Statement.Verifier.Layout
+public import Common.Statement.Verifier.Transcript
+public import Iop.Statement.Sumcheck
 
 /-!
 # The bus and the table sumcheck

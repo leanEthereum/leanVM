@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.Lanes
-public import LeanVM.Ram.Price.Decoder.PreShape
-public import LeanVM.Guest.DecodeR.Decode
+public import Guest.Cost.Price.Decoder.Lanes
+public import Guest.Cost.Price.Decoder.PreShape
+public import Guest.DecodeR.Decode
 
 /-!
 # The fast decoder's prices: the precondition's lists

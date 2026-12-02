@@ -1,10 +1,10 @@
 module
 
-public import LeanVM.Protocol.Whir.Sound.Tuple
-public import LeanVM.Protocol.Extraction.NovelInv
-import LeanVM.Protocol.Extraction.Novel
+public import Pcs.Whir.Sound.Tuple
+public import Pcs.Extraction.NovelInv
+import Pcs.Extraction.Novel
 public import CompPoly.Fields.Binary.AdditiveNTT.Coset
-public import LeanVM.Protocol.Whir.Sound.Descent
+public import Pcs.Whir.Sound.Descent
 
 -- LeanVM/Protocol/Whir/Sound/LowMsgC.lean
 section

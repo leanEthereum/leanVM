@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Packed.ListCol
+  Guest.Packed.ListCol
 
   The column of a list's rows, built in one pass by a binary counter of blocks: a few operations
   per row, never a lane at a time over the whole column.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Packed.TreeCol
+public import Guest.Packed.TreeCol
 
 /-!
 # Columns of lists

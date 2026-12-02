@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Gkr.Rounds
+  Guest.Functions.Gkr.Rounds
 
   Runs of GKR rounds between round records, and rounds chained.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Round
-public import LeanVM.Guest.B1.Sumcheck.MeaningP
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.GuestConst
-import LeanVM.Guest.B1.Tables.Basic
+public import Guest.Functions.Gkr.Round
+public import Guest.Functions.Sumcheck.MeaningP
+public import Guest.CoreData
+public import Guest.GuestConst
+import Guest.Functions.Tables.Basic
 
 /-!
 # Rounds between records

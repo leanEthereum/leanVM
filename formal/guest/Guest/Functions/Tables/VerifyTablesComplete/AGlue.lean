@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.AGlue
+  Guest.Functions.Tables.VerifyTablesComplete.AGlue
 
   What the honest valuation's equations give between `verify_tables`' ranges: the pull side's
   selectors, `ξ`'s powers, the GKR leaf values read, the sponge after the evaluations.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.ZSetup
-public import LeanVM.Guest.B1.Tables.VtC.FFinal
-public import LeanVM.Guest.B1.Tables.VtC.FData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTablesComplete.ZSetup
+public import Guest.Functions.Tables.VerifyTablesComplete.FFinal
+public import Guest.Functions.Tables.VerifyTablesComplete.FData
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # Between the ranges

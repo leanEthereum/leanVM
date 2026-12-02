@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Batch.Sound
+  Guest.Batch.Sound
 
   The batching's soundness: an accepted batching whose deferred claim holds makes every child's
   claims true, unless one of its challenges is bad.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Batch.Rounds
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Facts.BytecodeShape
+public import Guest.Batch.Rounds
+public import Guest.AcceptableChild
+public import Guest.Facts.BytecodeShape
 
 /-!
 # The batching is sound, challenge by challenge

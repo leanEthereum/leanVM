@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonMemFin
+  Guest.Functions.Whir.CHonMemFin
 
   The finish's memory and OsHonest's query reads, from the honest buffers.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonMemLv
+public import Guest.Functions.Whir.CHonMemLv
 
 /-!
 # The finish's memory, honestly

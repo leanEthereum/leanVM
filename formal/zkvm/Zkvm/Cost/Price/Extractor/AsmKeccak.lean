@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.AsmKit
+public import Zkvm.Cost.Price.Extractor.AsmKit
 
 /-!
 # Price models: Keccak-f

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.FormsPad
+  Guest.Functions.Tables.VerifyTables.FormsPad
 
   The guest's baked `COORD_PADDING` is the value of every table block's coordinate on its table's
   padding row, on the push and count sides, and the pull side's flushes take the push side's
@@ -10,7 +10,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.FormsTie5
+public import Guest.Functions.Tables.VerifyTables.FormsTie5
 
 namespace LeanVM.Guest.B1.Tables
 

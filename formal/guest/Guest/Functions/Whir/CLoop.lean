@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.CLoop
+  Guest.Functions.Whir.CLoop
 
   `mul_range` loop helpers, honestly: a loop whose every iteration's body holds is a call.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.Loops
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Whir.Loops
+import Guest.StmtsAppend
 
 /-!
 # Loops, honestly

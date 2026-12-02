@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.Round
+  Guest.Functions.Gkr.Round
 
   One equality-mode sumcheck round of the bus GKR as the guest expands it: four stream words
   absorbed, a permutation, the challenge, the derived constant coefficient and the round
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Spec
-public import LeanVM.Guest.B1.Fs.Templates
-import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Gkr.Spec
+public import Guest.Functions.FiatShamir.Templates
+import Guest.Functions.Tables.Basic
+import Guest.StmtsAppend
 
 /-!
 # One GKR round (`gkr_round`)

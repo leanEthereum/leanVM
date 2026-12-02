@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Bits.QueryWindowsBody1
+  Guest.Functions.Bits.QueryWindowsBody1
 
   The bodies of the `decode_query_windows` specializations in the core packs `P{j}`, `j % 2 = 1`,
   are their template, by the kernel (`kernel_rfl`).
@@ -8,17 +8,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.QueryWindowsT
-public import LeanVM.Guest.Pack.P9.Core
-public import LeanVM.Guest.Pack.P59.Core
-public import LeanVM.Guest.Pack.P47.Core
-public import LeanVM.Guest.Pack.P17.Core
-public import LeanVM.Guest.Pack.P3.Core
-public import LeanVM.Guest.Pack.P25.Core
-public import LeanVM.Guest.Pack.P55.Core
-public import LeanVM.Guest.Pack.P51.Core
-meta import LeanVM.Guest.KernelLit
-meta import LeanVM.Generated
+public import Guest.Functions.Bits.QueryWindowsT
+public import Guest.Pack.P9.Core
+public import Guest.Pack.P59.Core
+public import Guest.Pack.P47.Core
+public import Guest.Pack.P17.Core
+public import Guest.Pack.P3.Core
+public import Guest.Pack.P25.Core
+public import Guest.Pack.P55.Core
+public import Guest.Pack.P51.Core
+meta import Guest.KernelLit
+meta import Isa.Generated
 
 generated_module
 

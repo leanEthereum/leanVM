@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Place.Lp
+  Guest.Functions.Place.Lp
 
   `level_positions` complete placed, at every specialization of `lpTable`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.HelperAt
-public import LeanVM.Guest.B1.Place.OsSqGroup
-public import LeanVM.Guest.B1.Whir.CSqLoop
-public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.B1.Whir.HelperT
-public import LeanVM.Guest.B1.Whir.Squeezes
+public import Guest.Functions.Place.HelperAt
+public import Guest.Functions.Place.OsSqGroup
+public import Guest.Functions.Whir.CSqLoop
+public import Guest.Functions.Whir.HelperTables
+public import Guest.Functions.Whir.HelperT
+public import Guest.Functions.Whir.Squeezes
 
 /-!
 # `level_positions`, placed

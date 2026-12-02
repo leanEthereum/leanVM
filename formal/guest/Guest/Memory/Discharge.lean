@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.Discharge
+  Guest.Memory.Discharge
 
   The honest memory of a placed tree: its temporaries (range checks', touches') re-chosen to read
   the final
@@ -9,8 +9,8 @@
 
 module
 
-public import LeanVM.Guest.Memory
-public import LeanVM.Guest.Memory.Retemp
+public import Guest.Memory
+public import Guest.Memory.Retemp
 
 /-!
 # Discharging `HonestAt`

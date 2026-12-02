@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCCK.Steps
+  Guest.Functions.KeccakGkr.StepCores
 
   `verify_keccak`'s steps: their cores, and what the kernel checks of them.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCB
-public import LeanVM.Guest.B1.KeccakGkr.VkChain
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.VkCB
+public import Guest.Functions.KeccakGkr.VkChain
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
+import Guest.StmtsAppend
 
 /-!
 # The steps' cores

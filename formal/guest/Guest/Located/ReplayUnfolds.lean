@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Located.ReplayUnfolds
+  Guest.Located.ReplayUnfolds
 
   The located relation unfolds along the replayed frame map of a valid execution.
 -/
 
 module
 
-public import LeanVM.Guest.Located.Replay
-public import LeanVM.Guest.SoundFacts
+public import Guest.Located.Replay
+public import Guest.SoundFacts
 
 /-!
 # The replayed frame map unfolds the located relation

@@ -1,7 +1,7 @@
 import Common.Linear
-import LeanVM.Protocol.EndToEnd.Complete.Rpm
-import LeanVM.Protocol.EndToEnd.Complete.Fixed
-import LeanVMTests.Protocol.EndToEnd.Complete.Small
+import Zkvm.EndToEnd.Complete.Rpm
+import Zkvm.EndToEnd.Complete.Fixed
+import ZkvmTests.Protocol.EndToEnd.Complete.Small
 
 /-!
 # Completeness, exercised

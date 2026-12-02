@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.Cpl.Env
+  Guest.Emit.Complete.Env
 
   What the completeness proof of one function assumes and concludes along the walk: the run's
   static facts, the memory's, the values named so far, the call sites written, the counts.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Hook
-public import LeanVM.Guest.Emit.Spec
-public import LeanVM.Guest.B2C.CplPath
-public import LeanVM.Guest.B2C.Table
+public import Guest.Emit.Complete.Hook
+public import Guest.Emit.Spec
+public import Guest.BytecodeLevel.CplPath
+public import Guest.BytecodeLevel.Table
 
 /-!
 # The completeness proof's frame

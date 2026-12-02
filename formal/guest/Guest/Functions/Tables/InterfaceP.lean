@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.InterfaceP
+  Guest.Functions.Tables.InterfaceP
 
   B1 of `verify_tables` and `padding_weight`: the specification's programs `verify_tables` runs
   (`busRest`, `tablesSeg`), the layout of the announced sizes (`layoutOf`), what it hands
@@ -8,16 +8,16 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Guest.ExpTables
-import LeanVM.Guest.B1.Gkr.Fs
-public import LeanVM.Guest.B1.Placement.InterfaceP
-public import LeanVM.Guest.B1.Selectors.InterfaceP
-public import LeanVM.Guest.B1.Common.Sponge
-import LeanVM.Guest.GuestConst
+public import Zkvm.Verifier.Claims
+public import Guest.ExpTables
+import Guest.Functions.Gkr.Fs
+public import Guest.Functions.Placement.InterfaceP
+public import Guest.Functions.Selectors.InterfaceP
+public import Guest.Functions.Common.Sponge
+import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-public import LeanVM.Guest.Data.NameStrings
+import Guest.Data.Consts
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_tables`: the interface

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.SpecTotals
+  Guest.Functions.Tables.VerifyTables.SpecTotals
 
   The specification's bus result on the layout of the announced sizes: each side's total (the
   tree value, the framework blocks, the unused leaves, the padding rows) and each table's form
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.SpecBus
-public import LeanVM.Protocol.EndToEnd.Complete.BusTables
-public import LeanVM.Guest.B1.Tables.Vt.SpecPad
+public import Guest.Functions.Tables.VerifyTables.SpecBus
+public import Zkvm.EndToEnd.Complete.BusTables
+public import Guest.Functions.Tables.VerifyTables.SpecPad
 
 /-!
 # The bus result's totals and forms

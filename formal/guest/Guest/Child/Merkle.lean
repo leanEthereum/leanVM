@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Child.Merkle
+  Guest.Child.Merkle
 
   Honest openings of one Merkle tree agree wherever they meet: every node an honest opening gives
   a digest is a node of the tree, at the heap index of its level and position.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.WithHashBridge
-public import LeanVM.Guest.Child.Queries
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Facts.MerkleLeaf
+public import Guest.WithHashBridge
+public import Guest.Child.Queries
+public import Guest.AcceptableChild
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # Honest openings agree

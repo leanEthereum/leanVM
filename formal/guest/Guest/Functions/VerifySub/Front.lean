@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Front
+  Guest.Functions.VerifySub.Front
 
   `verify_sub`'s front sections: the seed, the announced words, the root's words, squeezes, and
   the lemmas every section uses.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.MemSize
-public import LeanVM.Guest.B1.VerifySub.Template
-public import LeanVM.Guest.B1.KeccakGkr.Lib
-public import LeanVM.Guest.Value.KeccakSponge
-public import LeanVM.Guest.Word
-public import LeanVM.Protocol.KeccakHash
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import Guest.Functions.Common.MemSize
+public import Guest.Functions.VerifySub.Template
+public import Guest.Functions.KeccakGkr.Lib
+public import Guest.Value.KeccakSponge
+public import Guest.Word
+public import Zkvm.FiatShamir.KeccakHash
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The front of `verify_sub`

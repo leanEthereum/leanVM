@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkKeys
-public import LeanVM.Ram.Price.Extractor.AsmNodes
+public import Zkvm.Cost.Price.Extractor.LinkKeys
+public import Zkvm.Cost.Price.Extractor.AsmNodes
 
 /-!
 # Compiled prices: the transcript's dictionary

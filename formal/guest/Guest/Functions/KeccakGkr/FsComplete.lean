@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.FsComplete
+  Guest.Functions.KeccakGkr.FsComplete
 
   The sponge templates, completely: on an evaluated valuation (`Fwd.Good`), `fs_next`,
   `challenge_from_state` and a `KECCAK` atom hold once their words are in memory.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.Lib
-public import LeanVM.Guest.B1.Fwd.Eval
+public import Guest.Functions.KeccakGkr.Lib
+public import Guest.Functions.ForwardEval.Eval
 
 /-!
 # The sponge templates, completely

@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Guest.DecodeR.Cells
-public import LeanVM.Guest.Fast.Da
-import LeanVM.Guest.GuestConst
-import LeanVM.Guest.Data.Consts
+public import Guest.DecodeR.Cells
+public import Guest.Fast.Da
+import Guest.GuestConst
+import Guest.Data.Consts
 
 /-!
 # `da_verify`'s matrix, off the sites

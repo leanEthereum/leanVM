@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.C.Side
+  Guest.Functions.VerifySub.Completeness.Side
 
   `verify_sub`'s body holds on its honest valuation when the atoms needing a side condition and
   the dispatches do.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.C.Hon
+public import Guest.Functions.VerifySub.Completeness.Hon
 
 /-!
 # The body from its side conditions

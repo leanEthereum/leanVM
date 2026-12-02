@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.Bridge.Defs
+  Guest.Bridge.Defs
 
   The hint bridge's data: which ISA hint compiles which core hint atom, and the check that a function's flow hints are its body's leading atoms, run before its first jump.
 -/
 
 module
 
-public import LeanVM.Guest.Memory.PopsNil
-public import LeanVM.Guest.Code
-public import LeanVM.Guest.B2C.Types
-public import Statement.Prover.Execute
+public import Guest.Memory.PopsNil
+public import Guest.Code
+public import Guest.BytecodeLevel.Types
+public import Isa.Statement.Execute
 
 /-!
 # The hint bridge: definitions

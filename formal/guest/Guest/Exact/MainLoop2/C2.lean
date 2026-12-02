@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.Exact.MainLoop2.C2
+  Guest.Exact.MainLoop2.C2
 
   `main_loop2`'s chunk `c2`: no computed hint, and no callee but `main_loop2` itself, by the kernel.
 -/
 
 module
 
-public import LeanVM.Guest.Exact.Atoms
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Pack.main_loop2.Core23
+public import Guest.Exact.Atoms
+public import Guest.Data.NameStrings
+public import Guest.Pack.main_loop2.Core23
 
 namespace LeanVM.Guest.Memory
 

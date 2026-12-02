@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Verifier.Cost
+  Zkvm.Verifier.Cost
 
   The query cost of leanVM's verifier program: per-phase cost bounds, an explicit bound over every
   announced size the verifier accepts, the Fiat-Shamir seed as a seeding, and the total query
@@ -8,13 +8,13 @@
 
 module
 
-import LeanVM.Protocol.Verifier.WhirTarget
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Protocol.Compile.Cost
-import LeanVM.Protocol.Verifier
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.Verifier.KeccakPack
-import LeanVM.ToMathlib.List
+import Pcs.Verifier.WhirTarget
+public import Zkvm.Verifier.Claims
+public import Zkvm.FiatShamir.Compile.Cost
+import Zkvm.Verifier
+public import Zkvm.FiatShamir.WithHash
+public import Zkvm.Verifier.KeccakPack
+import Iop.ToMathlib.List
 
 /-!
 # The query cost of the leanVM verifier

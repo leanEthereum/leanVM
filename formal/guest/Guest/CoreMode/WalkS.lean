@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.WalkS
+  Guest.CoreMode.WalkS
 
   The events of a path and the statements they come from: an atom, a call, a `ret` on a path is a
   statement of the block, nested ones included.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Bridge.JumpCellsDefs
-public import LeanVM.Guest.Memory.Eval
-public import LeanVM.Guest.Bridge.Track
-public import LeanVM.Guest.CoreMode.Post
+public import Guest.Bridge.JumpCellsDefs
+public import Guest.Memory.Eval
+public import Guest.Bridge.Track
+public import Guest.CoreMode.Post
 
 namespace LeanVM.Guest.Bridge
 

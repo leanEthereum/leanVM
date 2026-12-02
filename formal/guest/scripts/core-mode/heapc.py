@@ -1,4 +1,4 @@
-"""`heapOkC` (`LeanVM/Guest/CoreMode/HeapC.lean`) in Python, step for step: the check of an emitted certificate before
+"""`heapOkC` (`Guest/CoreMode/HeapC.lean`) in Python, step for step: the check of an emitted certificate before
 the kernel sees it, and the pass `emitc.py` solves each witness in (`Solver`: the witness is looked for in the check's
 own scope, the inference's choice a hint).
 

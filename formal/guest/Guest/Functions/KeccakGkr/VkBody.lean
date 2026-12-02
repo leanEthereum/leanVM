@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkBody
+  Guest.Functions.KeccakGkr.VkBody
 
   `verify_keccak`'s body is the template `vkT`, by kernel evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkT
-import LeanVM.Guest.KernelLit
+public import Guest.Functions.KeccakGkr.VkT
+import Guest.KernelLit
 
 namespace LeanVM.Guest.B1.VerifySub
 

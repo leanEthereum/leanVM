@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.C.Vals
+  Guest.Functions.VerifySub.Completeness.Vals
 
   `verify_sub`'s honest valuation, its front: the seed's capacity, the announced and root words
   absorbed, the out-of-domain grind's permutation, the bus grind's index, the slot weights, `β`
@@ -8,14 +8,14 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.C.Side
-public import LeanVM.Guest.B1.VerifySub.Ood
-public import LeanVM.Guest.B1.VerifySub.Bus
-public import LeanVM.Guest.B1.VerifySub.Tail
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.Completeness.Side
+public import Guest.Functions.VerifySub.Ood
+public import Guest.Functions.VerifySub.Bus
+public import Guest.Functions.VerifySub.Tail
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # The front, honestly

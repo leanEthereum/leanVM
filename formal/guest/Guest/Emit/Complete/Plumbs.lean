@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Emit.Cpl.Plumbs
+  Guest.Emit.Complete.Plumbs
 
   The plumbing the emitter materializes runs on the honest frame.
 -/
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Atom
-public import LeanVM.Guest.B2C.Defs
+public import Guest.Emit.Complete.Atom
+public import Guest.BytecodeLevel.Defs
 
 /-!
 # Plumbing

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToVCVio.Rom.Potential
+  Zkvm.Bridges.ToVCVio.Rom.Potential
 
   Potential-function (supermartingale) bounds for computations run against a lazily sampled
   random oracle, VCVio's `randomOracle` among them. Candidate for VCVio.

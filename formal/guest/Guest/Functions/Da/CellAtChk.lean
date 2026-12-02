@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.CellAtChk
+  Guest.Functions.Da.CellAtChk
 
   `da_verify_cell`'s block, for its placement (by kernel evaluation): flat, calling nothing, no buffer, its loads the
   `128` weights through its argument.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Padding
-public import LeanVM.Guest.B1.Da.VecCChk
-public import LeanVM.Guest.B1.Tables.FlatAt
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify_cell»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Da.Padding
+public import Guest.Functions.Da.VecCChk
+public import Guest.Functions.Tables.FlatAt
+import Guest.ValRef
+import Guest.Data.ValNames.«da_verify_cell»
+import Guest.StmtsAppend
 
 namespace LeanVM.Guest.B1.Da
 

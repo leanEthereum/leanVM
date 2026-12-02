@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Placement.CompleteBase
+  Guest.Functions.Placement.CompleteBase
 
   What the completeness proofs of `certify_placement` and `verify_tables` share: a memory defined
   below `2^k`, the word at a power of `g`.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Core
+public import Guest.Core
 
 /-!
 # Memories defined below `2^k`

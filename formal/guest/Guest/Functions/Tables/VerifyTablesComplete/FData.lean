@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.FData
+  Guest.Functions.Tables.VerifyTablesComplete.FData
 
   The statements of the window `x@9 ..< air_acc@6+1` that evaluation alone does not settle, by kind:
   each evaluation's read and limb check, the permutations, and each table's weight division and
@@ -9,11 +9,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.FBase
-public import LeanVM.Guest.B1.Tables.Vt.EvalsT
-public import LeanVM.Guest.B1.Tables.VtC.FDataD
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTablesComplete.FBase
+public import Guest.Functions.Tables.VerifyTables.EvalsT
+public import Guest.Functions.Tables.VerifyTablesComplete.FDataD
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The window's statements, by kind

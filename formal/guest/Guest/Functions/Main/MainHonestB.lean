@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainHonestB
+  Guest.Functions.Main.MainHonestB
 
   `main` placed on a node's honest run within its words, before any memory: from its callees
   within their bounds, `main`'s size at most `mainB` of their bounds.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainHonestT
-public import LeanVM.Guest.B1.Main.MainGoalsStaticB
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainHonestT
+public import Guest.Functions.Main.MainGoalsStaticB
+public import Guest.AcceptableChild
+public import Guest.Data.NameStrings
 
 /-!
 # `main` on an honest run, within its words

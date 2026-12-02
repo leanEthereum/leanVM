@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Typed.PassThrough
+  Zkvm.Bridges.ToArkLib.Typed.PassThrough
 
   The typed component with no round: the verdict is a function of the statement, the oracles and
   the witness are handed on. Both halves. Candidate for ArkLib.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Typed.Component
+public import Zkvm.Bridges.ToArkLib.Typed.Component
 
 /-!
 # The pass-through component

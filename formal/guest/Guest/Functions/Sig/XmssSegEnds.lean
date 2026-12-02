@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssSegEnds
+  Guest.Functions.Sig.XmssSegEnds
 
   The ends and roots of the two layers of leanXMSS's check in `main_loop2`, evaluated.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssSegT
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+public import Guest.Functions.Sig.XmssSegT
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop2»
 
 /-!
 # The layers' ends

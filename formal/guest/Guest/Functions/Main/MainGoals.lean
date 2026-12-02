@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoals
+  Guest.Functions.Main.MainGoals
 
   `main`'s honest oracle and words on an honest run, which its callees' placed completeness reads
   (`hLmain`).
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainHonest
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainHonest
+public import Guest.Data.NameStrings
 
 /-!
 # `main`'s callees on an honest run

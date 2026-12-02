@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.SharedTables
+  Guest.Functions.Selectors.SharedTables
 
   B1 for `shared_selector_tables`: a selector run's nibble tables, the full nibbles by its loop
   `shared_selector_tables_loop0` and the last partial one by `sel_partial_nibble`.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.Nibble
-public import LeanVM.Guest.B1.Selectors.SelPartial
-public import LeanVM.Guest.B1.Selectors.BlockSelectorTab
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables»
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables_loop0»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Selectors.Nibble
+public import Guest.Functions.Selectors.SelPartial
+public import Guest.Functions.Selectors.BlockSelectorTab
+public import Guest.Data.NameStrings
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«shared_selector_tables»
+import Guest.Data.ValNames.«shared_selector_tables_loop0»
+import Guest.StmtsAppend
 
 /-!
 # `shared_selector_tables`

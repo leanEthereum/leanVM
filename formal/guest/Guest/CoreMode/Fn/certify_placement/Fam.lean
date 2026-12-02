@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.certify_placement.Fam
+  Guest.CoreMode.Fn.certify_placement.Fam
 
   `certify_placement`'s own residual families (`CoreMode/FnReg.lean`): its `group_base` through its hinted order.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
-public meta import LeanVM.Guest.CoreRef
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.CoreRes
+public meta import Guest.CoreRef
+import Guest.ValRef
+import Guest.Data.ValNames.«certify_placement»
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode
 

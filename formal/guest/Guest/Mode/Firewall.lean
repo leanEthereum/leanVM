@@ -1,5 +1,5 @@
-import LeanVM.Guest.Mode.Abs
-import LeanVM.Guest.Data.Pows
+import Guest.Mode.Abs
+import Guest.Data.Pows
 
 /-! **The walk's domain reads the guest's code and its view alone.** `Mode.Abs` (the domain and the step
 rules, which the core route's frame walk `CoreMode/Frame.lean` imports, and through it the generated frame
@@ -14,24 +14,31 @@ each generated frame walk, whose imports (its pack's data among them) are its ow
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
-  let forbidden := [`LeanVM.Prover, `LeanVM.Guest.B1, `LeanVM.Protocol,
-    `LeanVM.Facts.Verifier, `LeanVM.Guest.Logic, `LeanVM.Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa,
-    `Common, `Statement.LeanVm, `Statement.LeanVmGuest, `Statement.LeanXmss, `Statement.LeanSphincs,
-    `Statement.LeanDa, `Statement.CostMachine, `Statement.Theorems,
-    `Statement.Corollaries]
+  let forbidden := [`Guest.Prover, `Isa.Execute, `Pcs.Prover, `Zkvm.Prover, `Guest.Functions,
+    `Iop.Bridges, `Iop.Field, `Iop.Proximity, `Iop.RoundByRound, `Iop.Stack, `Iop.StackClaims,
+    `Iop.Statement.Verifier, `Iop.Verifier, `Pcs.Bridges, `Pcs.Extraction, `Pcs.Proximity,
+    `Pcs.RingFields, `Pcs.RingMap, `Pcs.RingVerifier, `Pcs.Rom, `Pcs.Verifier, `Pcs.Whir,
+    `Zkvm.Bridges, `Zkvm.EndToEnd, `Zkvm.Extraction, `Zkvm.FiatShamir, `Zkvm.PcsBridge,
+    `Zkvm.Piop.Bus, `Zkvm.Piop.BusSecurity, `Zkvm.Piop.Fingerprint, `Zkvm.Piop.FixedColumns,
+    `Zkvm.Piop.Keccak, `Zkvm.Piop.LeanIsa, `Zkvm.Piop.PublicInput, `Zkvm.Piop.Spine,
+    `Zkvm.Piop.TableSumcheck, `Zkvm.Verifier, `Zkvm.Facts.Verifier, `Guest.Logic, `Guest.Bytecode,
+    `LeanXmss, `Sphincs, `LeanDa, `Common, `Zkvm.Statement.LeanVm, `Guest.Statement.LeanVmGuest,
+    `LeanXmss.Statement.LeanXmss, `Sphincs.Statement.LeanSphincs, `LeanDa.Statement.LeanDa,
+    `Zkvm.Statement.CostMachine, `Guest.Statement.Theorems, `Guest.Statement.Corollaries]
   let reached := env.header.moduleNames.filter fun m ↦
-    forbidden.any (·.isPrefixOf m) ||
-      ((`LeanVM.Guest.Mode).isPrefixOf m && m != `LeanVM.Guest.Mode.Abs && m != `LeanVM.Guest.Mode.Bucket) ||
-      ((`Statement.Prover).isPrefixOf m && m != `Statement.Prover.Execute)
+    forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && ((`Common.Statement).isPrefixOf m ||
+      m == `Common.FieldBits || m == `Common.GetElemDecide))) ||
+      ((`Guest.Mode).isPrefixOf m && m != `Guest.Mode.Abs && m != `Guest.Mode.Bucket) ||
+      ([`Iop.Statement.Prover, `Pcs.Statement.Prover, `Zkvm.Statement.Prover].any (·.isPrefixOf m))
   unless reached.isEmpty do
     throwError m!"the walk's domain imports {reached.toList}: keep the walk in modules \
       that do not (see `LeanVM/Guest/Mode/Firewall.lean`)"
   let data : Std.HashMap Name ModuleData :=
     (env.header.moduleNames.zip env.header.moduleData).foldl (fun m (n, d) ↦ m.insert n d) {}
-  let guestData := [`LeanVM.Guest.Data, `Statement.Data, `LeanVM.Guest.Pack, `LeanVM.Guest.Glob,
-    `LeanVM.Guest.CoreData, `LeanVM.Guest.FunctionTable]
+  let guestData := [`Guest.Data, `Guest.Statement.Data, `Guest.Pack, `Guest.Glob, `Guest.CoreData,
+    `Guest.FunctionTable]
   let mut seen : NameSet := {}
-  let mut todo := #[`LeanVM.Guest.Mode.Abs]
+  let mut todo := #[`Guest.Mode.Abs]
   while !todo.isEmpty do
     let m := todo.back!
     todo := todo.pop
@@ -42,5 +49,5 @@ open Lean Elab Command in
         if i.isExported || i.isMeta then todo := todo.push i.module
   let shown := seen.toList.filter fun m ↦ guestData.any (·.isPrefixOf m)
   unless shown.isEmpty do
-    throwError m!"`LeanVM.Guest.Mode.Abs` shows the guest's data {shown}: keep it out (see \
+    throwError m!"`Guest.Mode.Abs` shows the guest's data {shown}: keep it out (see \
       `LeanVM/Guest/Mode/Firewall.lean`)"

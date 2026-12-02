@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.Glue
+  Guest.Functions.Selectors.Glue
 
   The selector functions at the guest's `coreProgram`: the kernel checks that its functions are the
   templates, and the statements they give.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.IndexMle
-public import LeanVM.Guest.B1.Selectors.Interface
+public import Guest.Functions.Selectors.IndexMle
+public import Guest.Functions.Selectors.Interface
 
 namespace LeanVM.Guest.B1.Tables
 

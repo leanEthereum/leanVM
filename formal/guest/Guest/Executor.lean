@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.Executor
+  Guest.Executor
 
   The guest's execution on a node, computed from its statement and witness alone.
 -/
 
 module
 
-public import Statement.Prover.Execute
-public import Statement.Data.AdviceHints
-public import LeanVM.Guest.Hints
-public import LeanVM.Facts.Guest
+public import Isa.Statement.Execute
+public import Guest.Statement.Data.AdviceHints
+public import Guest.Hints
+public import Guest.Facts.Guest
 
 /-!
 # The guest's execution

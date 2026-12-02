@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Check
+  Guest.Check
 
   The checker of a compiled function against its core IR function: a walk over the core
   statements along the executor's segments, which finds every core constraint among the atoms of
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.ExecCore
-public import LeanVM.Guest.CoreLemmas
+public import Guest.ExecCore
+public import Guest.CoreLemmas
 
 /-!
 # The checker

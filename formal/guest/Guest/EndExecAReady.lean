@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecAReady
+  Guest.EndExecAReady
 
   Each allocation hint has what it needs where the tree puts the bump pointer: `AllocReady` on the
   deployed alignment, from the facts the static checks do not give, each named.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.EndExecACur
-public import LeanVM.Guest.Bridge.AllocIdx
-import LeanVM.Guest.StmtsAppend
+public import Guest.EndExecACur
+public import Guest.Bridge.AllocIdx
+import Guest.StmtsAppend
 
 /-!
 # The allocation hints ready

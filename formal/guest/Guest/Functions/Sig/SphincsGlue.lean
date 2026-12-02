@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsGlue
+  Guest.Functions.Sig.SphincsGlue
 
   The addresses `verify_sig_lean_sphincs` builds between its stages (`lean_ethereum.py,
   4235-4236, 4239-4240`): each layer's `A0` and its key pair's `A1`, from the
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsT
-public import LeanVM.Guest.B1.Sig.SphincsSoundDigest
-public import LeanVM.Guest.B1.Sig.SphincsHash
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+public import Guest.Functions.Sig.SphincsT
+public import Guest.Functions.Sig.SphincsSoundDigest
+public import Guest.Functions.Sig.SphincsHash
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
 
 /-!
 # The layers' addresses

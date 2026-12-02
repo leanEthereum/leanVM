@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_keccak.Data
+  Guest.CoreMode.Fn.verify_keccak.Data
 
   `verify_keccak`'s own routing data (`CoreMode/FnReg.lean`): its caller.
 -/
 
 module
 
-public meta import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
+public meta import Guest.CoreRef
+public import Guest.Data.NameStrings
+public import Guest.Renumber
 
 namespace LeanVM.Guest.CoreMode.Own.verify_keccak
 

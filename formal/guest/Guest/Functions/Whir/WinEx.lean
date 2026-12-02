@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.WinEx
+  Guest.Functions.Whir.WinEx
 
   A block's window hints exact at a valuation, on every memory: what the inlined grind checks' blocks carry to the body's
   honest valuation.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Exact.Defs
+public import Guest.Exact.Defs
 
 /-!
 # Window hints exact

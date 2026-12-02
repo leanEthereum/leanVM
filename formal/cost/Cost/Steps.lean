@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Defs
+public import Cost.Defs
 
 /-!
 # Runs of the RAM inside a program

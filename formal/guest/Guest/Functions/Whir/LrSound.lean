@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.LrSound
+  Guest.Functions.Whir.LrSound
 
   `level_residual` (a level's residual chains at the terminal point: the batches' loop, then the
   rest's), soundly.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.ResLoop
-public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.B1.Whir.HelperT
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Whir.ResLoop
+public import Guest.Functions.Whir.HelperTables
+public import Guest.Functions.Whir.HelperT
+import Guest.StmtsAppend
 
 /-!
 # `level_residual`, soundly

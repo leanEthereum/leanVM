@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndSound
+  Guest.EndSound
 
   B2 for the deployed bytecode, from the certificates (`Sound.lean`), B1's statements about the
   core IR and the walks' cut obligations.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.EndKnow
-public import LeanVM.Guest.Sound
-public import LeanVM.Guest.B1.Bits.Tables
-public import LeanVM.Guest.B1.VerifySub.Sound
-public import LeanVM.Guest.B1.VerifySub.KnownAll
-public import LeanVM.Guest.VsTabs
-public import LeanVM.Guest.WalkKnownAll
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.EndKnow
+public import Guest.BytecodeLevel.Sound
+public import Guest.Functions.Bits.Tables
+public import Guest.Functions.VerifySub.Sound
+public import Guest.Functions.VerifySub.KnownAll
+public import Guest.VsTabs
+public import Guest.WalkKnownAll
+public import Guest.Data.NameStrings
 
 /-!
 # B2, proved, and the end theorems from B1's statements

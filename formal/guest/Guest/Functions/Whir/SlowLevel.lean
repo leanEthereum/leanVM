@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.SlowLevel
+  Guest.Functions.Whir.SlowLevel
 
   B1 for `level_residual_slow`, `level_residual_sum` and its loops: a level's unfactored residual sum,
   `0` at a zero flag.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.SlowQuery
-public import LeanVM.Guest.B1.Whir.SlowSpec
-public import LeanVM.Guest.B1.Whir.SlowT
-public import LeanVM.Guest.B1.Whir.LrSound
-import LeanVM.Guest.B1.Common.Vc
+public import Guest.Functions.Whir.SlowQuery
+public import Guest.Functions.Whir.SlowSpec
+public import Guest.Functions.Whir.SlowT
+public import Guest.Functions.Whir.LrSound
+import Guest.Functions.Common.Vc
 
 /-!
 # `level_residual_slow`

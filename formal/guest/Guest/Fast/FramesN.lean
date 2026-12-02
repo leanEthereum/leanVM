@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Guest.Fast.Main
-public import LeanVM.Guest.Located.ReplayFast
+public import Guest.Fast.Main
+public import Guest.Located.ReplayFast
 
 /-!
 # The replayed frame map, keyed by index

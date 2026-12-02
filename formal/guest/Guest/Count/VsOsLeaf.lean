@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Count.VsOsLeaf
+  Guest.Count.VsOsLeaf
 
   The check of an arm's callee (`leafOkB`) gives its words bound on the arguments the arm passes it
   (`leafOkB_sound`).
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Count.VsOsDefs
+public import Guest.Count.VsOsDefs
 
 namespace LeanVM.Guest.Count
 

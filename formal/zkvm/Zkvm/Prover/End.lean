@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Protocol.LeanVMRpm
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Prover.Assemble
-public import LeanVM.Protocol.ExperimentBridge
+public import Zkvm.EndToEnd.LeanVMRpm
+public import Zkvm.FiatShamir.WithHash
+public import Zkvm.Prover.Assemble
+public import Zkvm.FiatShamir.ExperimentBridge
 
 -- LeanVM/Prover/Complete.lean
 section

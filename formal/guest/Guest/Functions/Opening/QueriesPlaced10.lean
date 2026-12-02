@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPlaced10
+  Guest.Functions.Opening.QueriesPlaced10
 
   The region `opening_queries`' loop reads, and when it is entered.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlaced9
-import LeanVM.Guest.Value.FieldBits
+public import Guest.Functions.Opening.QueriesPlaced9
+import Guest.Value.FieldBits
 
 /-!
 # The loop's region

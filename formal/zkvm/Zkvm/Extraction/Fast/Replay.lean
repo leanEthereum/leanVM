@@ -1,12 +1,12 @@
 module
 
-public import LeanVM.Protocol.Extraction.Extractor
-import LeanVM.Protocol.Rpm.Paths
+public import Zkvm.Extraction.Extractor
+import Zkvm.FiatShamir.Rpm.Paths
 import Common.Sponge
 public import Common.Defs
 public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
-import Statement.LeanVm
-public import LeanVM.Protocol.Extraction.Fast.SortedMap
+import Zkvm.Statement.LeanVm
+public import Zkvm.Extraction.Fast.SortedMap
 
 -- LeanVM/Protocol/Extraction/Fast/Unpad.lean
 section

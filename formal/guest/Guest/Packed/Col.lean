@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Packed.Col
+  Guest.Packed.Col
 
   Lane expressions: a scalar function of a few lanes, evaluated over whole columns at once.
 -/
 
 module
 
-public import LeanVM.Guest.Packed.Lanes
+public import Guest.Packed.Lanes
 
 /-!
 # Lane expressions

@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.Emit.CtlSim
+  Guest.Emit.CtlSim
 
   The soundness walk's step lemmas for the emitter's control statements: an `ite` and a `match`.
 -/
 
 module
 
-public import LeanVM.Guest.Emit.AtomSim
-public import LeanVM.Guest.Emit.CallSim
-public import LeanVM.Guest.Emit.SelOk
-public import LeanVM.Guest.Local.Base
+public import Guest.Emit.AtomSim
+public import Guest.Emit.CallSim
+public import Guest.Emit.SelOk
+public import Guest.Local.Base
 
 /-!
 # Branches

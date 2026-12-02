@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Claims
+  Zkvm.EndToEnd.Claims
 
   What the verifier program's claims say about a stack: the semantics of a stack claim (a weight
   function and a value) and of a column claim placed on the stack by the layout. The interface
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-import LeanVM.Protocol.Verifier
-public import LeanVM.Protocol.Field
-public import LeanVM.Protocol.StackClaims
+public import Zkvm.Verifier.Claims
+import Zkvm.Verifier
+public import Iop.Field
+public import Iop.StackClaims
 
 /-!
 # The claims of the verifier program

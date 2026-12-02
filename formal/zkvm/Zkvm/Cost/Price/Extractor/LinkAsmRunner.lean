@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkAsmKeccak
-public import LeanVM.Ram.Price.Extractor.AsmRunner
-public import LeanVM.Facts.LayoutBound
-public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
+public import Zkvm.Cost.Price.Extractor.LinkAsmKeccak
+public import Zkvm.Cost.Price.Extractor.AsmRunner
+public import Zkvm.Facts.LayoutBound
+public import Zkvm.EndToEnd.Front.LayoutInstance
 public meta import Lean.Elab.Tactic
 
 /-!

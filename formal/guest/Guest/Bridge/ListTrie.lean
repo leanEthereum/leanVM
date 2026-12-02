@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Bridge.ListTrie
+  Guest.Bridge.ListTrie
 
   A list as a trie by index, built by halves: entry `n` of the list is the trie's at key `n`.
 -/
 
 module
 
-public import LeanVM.Guest.Check
+public import Guest.Check
 
 /-!
 # Lists as tries

@@ -15,7 +15,7 @@ COUNT_OM = {'child_claim_list_any': ('VsCountData', 3)}
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = [
-    'LeanVM/Guest/CoreMode/Fam/ResA.lean',
-    'LeanVM/Guest/CoreMode/Fam/LinkDefs.lean',
-    'LeanVM/Guest/EndExecCoreLink.lean',
+    'Guest/CoreMode/Fam/ResA.lean',
+    'Guest/CoreMode/Fam/LinkDefs.lean',
+    'Guest/EndExecCoreLink.lean',
 ]

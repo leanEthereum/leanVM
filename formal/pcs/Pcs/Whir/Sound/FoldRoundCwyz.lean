@@ -1,15 +1,15 @@
 /-
-  LeanVM.Protocol.Whir.Sound.FoldRoundCwyz
+  Pcs.Whir.Sound.FoldRoundCwyz
 
   The fold-round lemma the WHIR soundness takes, from the affine-combiner formalization.
 -/
 
 module
 
-public import LeanVM.Protocol.Whir.Sound.FoldRound
-import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerLemma43
-public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerDeployed
-import LeanVM.Protocol.Field
+public import Pcs.Whir.Sound.FoldRound
+import Pcs.Proximity.AffineCombinerLemma43
+public import Pcs.Proximity.AffineCombinerDeployed
+import Iop.Field
 public import ArkLib.Data.Polynomial.FrobeniusContraction
 public import ArkLib.Data.Polynomial.ResultantDegree
 public import ArkLib.Data.Polynomial.UniversalHenselNumerator

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.FoldT
+  Guest.Functions.KeccakGkr.FoldT
 
   `fold_shifts`' statements (`foldT`) compute `foldF`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkT
-public import LeanVM.Guest.B1.KeccakGkr.FoldMath
+public import Guest.Functions.KeccakGkr.VkT
+public import Guest.Functions.KeccakGkr.FoldMath
 
 namespace LeanVM.Guest.B1.VerifySub
 

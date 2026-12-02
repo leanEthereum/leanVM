@@ -1,4 +1,4 @@
-"""The jump cells' data checks (`LeanVM/Guest/Bridge/JumpCells/*.lean`).
+"""The jump cells' data checks (`Guest/Bridge/JumpCells/*.lean`).
 
 Per pack, each function's `Bridge.jcDataD` on its own data, decided by the kernel (`P*.lean`, a long
 function in a module of its own, `H*.lean`); per link module of `Guest/Checked` (whose `code`, `core`,
@@ -47,28 +47,28 @@ def gen():
         mod = f'H_{k}' if size > LONG else f'P_{b}'
         groups.setdefault(mod, []).append((j, k, b, c))
     for mod, fns in sorted(groups.items()):
-        imps = {'LeanVM.Guest.Bridge.JumpCellsDefs', 'LeanVM.Guest.Data.Pows', 'LeanVM.Guest.CheckView'}
+        imps = {'Guest.Bridge.JumpCellsDefs', 'Guest.Data.Pows', 'Guest.CheckView'}
         thms = []
         for j, k, b, c in fns:
-            imps |= {f'LeanVM.Guest.Pack.«{b}».Bundle', f'LeanVM.Guest.Pack.«{c}».Core', genfiles.pack_module('CoreMode.GlueA', c)}
+            imps |= {f'Guest.Pack.«{b}».Bundle', f'Guest.Pack.«{c}».Core', genfiles.pack_module('CoreMode.GlueA', c)}
             # `main` by its index as the glue names it, not as a number
             thms.append((k, 'jcOk', f'Bridge.jcDataD plumb fs (cert.withPows Data.powTree) {ctxs[k][0]} core code.code '
                          f'(Fn.«{k}».idx == 1) = true', ':= Bridge.jcDataD_of_K (by decide +kernel)'))
         files[os.path.join(OUT, f'{mod}.lean')] = (
-            HEAD(mod=f'LeanVM.Guest.Bridge.JumpCells.{mod}', what="Functions' data pass the jump cells' check.")
+            HEAD(mod=f'Guest.Bridge.JumpCells.{mod}', what="Functions' data pass the jump cells' check.")
             + ''.join(f'public import {m}\n' for m in sorted(imps)) + '\n' + data.fn_thms(thms))
     links = {}
     for j in sorted(lk):
         links.setdefault(lk[j][1], []).append(j)
     for lmod, js in sorted(links.items()):
         # the alignment tables' entries (`ProgAl/Tab*`), not the alignment checks (`ProgAl/Link*`, the windows)
-        imps = {'LeanVM.Guest.Bridge.JumpCellsIdx', f'LeanVM.Guest.Checked.{lmod}',
-                f'LeanVM.Guest.Bridge.ProgAl.Tab{lmod[len("Link"):]}'}
+        imps = {'Guest.Bridge.JumpCellsIdx', f'Guest.Checked.{lmod}',
+                f'Guest.Bridge.ProgAl.Tab{lmod[len("Link"):]}'}
         body = []
         for j in js:
             k, _, hp = lk[j]
             b, c, size = pk[k]
-            imps.add(f'LeanVM.Guest.Bridge.JumpCells.{"H_" + k if size > LONG else "P_" + b}')
+            imps.add(f'Guest.Bridge.JumpCells.{"H_" + k if size > LONG else "P_" + b}')
             pe, fq = f'Checked.plumbEq{j}', f'Checked.fsEq{j}'
             if not hp:
                 body.append(f'kernel_rfl plumbEq{j} : B2C.plumbOf {j} = Fn.«{k}».plumb using Bridge.plumbOf_of_idx\n')
@@ -79,9 +79,9 @@ def gen():
             body.append(f'theorem jc{j} : Bridge.jcData {j} = true := Bridge.jcData_of Checked.code{j} Checked.core{j} '
                         f'Checked.cert{j} {pe} {fq} ProgAl.tab{j} Fn.«{k}».jcOk\n')
         files[os.path.join(OUT, f'{lmod}.lean')] = (
-            HEAD(mod=f'LeanVM.Guest.Bridge.JumpCells.{lmod}',
+            HEAD(mod=f'Guest.Bridge.JumpCells.{lmod}',
                         what=f"The functions of `Checked.{lmod}` pass the jump cells' check by index.")
-            + ''.join(f'public import {m}\n' for m in sorted(imps)) + '''meta import LeanVM.Guest.KernelLit
+            + ''.join(f'public import {m}\n' for m in sorted(imps)) + '''meta import Guest.KernelLit
 
 namespace LeanVM.Guest.Bridge.JumpCells
 
@@ -102,8 +102,8 @@ end LeanVM.Guest.Bridge.JumpCells
 ''' for m, (lo, hi) in enumerate(parts))
     top = progal.bisect([lo for lo, _ in parts] + [n], lambda a, la, lb: f'(jcData_{a} j {la} {lb})')
     files[os.path.join(OUT, 'All.lean')] = (
-        HEAD(mod='LeanVM.Guest.Bridge.JumpCells.All', what="Every compiled function passes the jump cells' check.")
-        + ''.join(f'public import LeanVM.Guest.Bridge.JumpCells.{m}\n' for m in sorted(links)) + f'''
+        HEAD(mod='Guest.Bridge.JumpCells.All', what="Every compiled function passes the jump cells' check.")
+        + ''.join(f'public import Guest.Bridge.JumpCells.{m}\n' for m in sorted(links)) + f'''
 namespace LeanVM.Guest.Bridge.JumpCells
 
 open LeanVM.Guest

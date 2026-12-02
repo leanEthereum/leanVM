@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.CoreMode.HeapCSpec
+  Guest.CoreMode.HeapCSpec
 
   What the core route takes of a function's heap check with calls and loops, whichever checker decided it.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapCSig
+public import Guest.CoreMode.HeapCSig
 
 /-!
 # The heap check's interface

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCJ
+  Guest.Functions.KeccakGkr.VkCJ
 
   What the kernel checks of `verify_keccak`'s body as a flat function: its statements, buffers,
   calls.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCCK.Steps
-public import LeanVM.Guest.B1.KeccakGkr.VkHolds
-public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
-import LeanVM.Guest.KernelLit
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.StepCores
+public import Guest.Functions.KeccakGkr.VkHolds
+public import Guest.Functions.Tables.FlatAt
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
+import Guest.KernelLit
+import Guest.StmtsAppend
 
 /-!
 # The body, flat

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.LeanVM
+  Zkvm.EndToEnd.LeanVM
 
   Knowledge soundness (`LeanVM.Protocol.LeanVMSound`) and completeness of the leanVM verifier in
   the two-oracle random-oracle model (`LeanVM/Protocol/Rom/Statement.lean`): the step of the proofs
@@ -8,8 +8,8 @@
 
 module
 
-import LeanVM.Protocol.LeanVMSound
-public import LeanVM.Protocol.EndToEnd.Complete.Statement
+import Zkvm.EndToEnd.LeanVMSound
+public import Zkvm.EndToEnd.Complete.Statement
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.Polynomial.FrobeniusContraction
 public import ArkLib.Data.Polynomial.ResultantDegree

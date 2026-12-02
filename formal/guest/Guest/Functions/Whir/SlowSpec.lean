@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.SlowSpec
+  Guest.Functions.Whir.SlowSpec
 
   What `open_stacked` takes of `level_residual_slow`: the unfactored sum over a level's queries,
   read at its zero flag.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.ResQuery
-public import LeanVM.Guest.B1.Whir.IsZeroDef
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Whir.ResQuery
+public import Guest.Functions.Whir.IsZeroDef
+public import Guest.Data.NameStrings
 
 /-!
 # The slow residual, as `open_stacked` reads it

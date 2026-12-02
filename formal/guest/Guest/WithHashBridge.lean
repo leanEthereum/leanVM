@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.WithHashBridge
+  Guest.WithHashBridge
 
   The guest's deployed definitions, over Keccak-f[1600] in the statement, are the proofs' forms with
   the deployed Keccak-256 and Keccak-f[1600] (`LeanVM.Guest.WithHash`).
@@ -8,14 +8,14 @@
 module
 
 public import LeanXmss.WithHash
-import LeanVM.Protocol.WithHashBridge
-public import LeanVM.Guest.WithHash
+import Zkvm.FiatShamir.WithHashBridge
+public import Guest.WithHash
 import LeanDa.WithHashBridge
 import LeanDa.Commitment
 public import Common.WithHash
-public import LeanVM.Guest.AcceptableChild
+public import Guest.AcceptableChild
 public import LeanDa.WithHash
-public import LeanVM.Facts.MerkleLeaf
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # The guest's deployed definitions are the forms with a hash

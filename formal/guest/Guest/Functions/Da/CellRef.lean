@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Da.CellRef
+  Guest.Functions.Da.CellRef
 
   `da_verify_cell`'s reference function: what its commands give, and its honest run.
 -/
 
 module
 
-public import LeanVM.Guest.Ref.Link
-public import LeanVM.Guest.Ref.Keccak
-public import LeanVM.Guest.B1.Da.Interface
+public import Guest.Ref.Link
+public import Guest.Ref.Keccak
+public import Guest.Functions.Da.Interface
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Source
+import Guest.Data.Source
 
 /-!
 # `da_verify_cell`, from its source

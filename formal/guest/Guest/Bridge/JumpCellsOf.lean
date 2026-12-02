@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.Bridge.JumpCellsOf
+  Guest.Bridge.JumpCellsOf
 
   The jump cells of the deployed guest along the reference run, from the program's alignment (`progAl`).
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.JumpCells
-public import LeanVM.Guest.Bridge.ProgAl
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Bridge.JumpCells
+public import Guest.Bridge.ProgAl
+public import Guest.Data.NameStrings
 
 /-!
 # The jump cells along the reference run

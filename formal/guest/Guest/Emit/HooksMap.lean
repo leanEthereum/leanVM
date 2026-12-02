@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Emit.HooksMap
+  Guest.Emit.HooksMap
 
   A companion that carries another: its walk projects to the other's.
 -/
 
 module
 
-public import LeanVM.Guest.Emit.EmitKH
+public import Guest.Emit.EmitKH
 
 /-!
 # A companion's projection

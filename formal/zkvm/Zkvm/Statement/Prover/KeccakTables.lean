@@ -1,7 +1,7 @@
 module
 
-public import Statement.Prover.Script
-public import Statement.Prover.Mle
+public import Iop.Statement.Prover.Script
+public import Pcs.Statement.Prover.Mle
 
 /-!
 # Tables for the Keccak prover

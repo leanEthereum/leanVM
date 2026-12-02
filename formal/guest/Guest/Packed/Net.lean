@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Packed.Net
+  Guest.Packed.Net
 
   Networks moving lanes within a column: swaps (a permutation) and selects (each lane some lane),
   steered by control columns a generator gives.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Packed.Col
+public import Guest.Packed.Col
 
 /-!
 # Lane networks

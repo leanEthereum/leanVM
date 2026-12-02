@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Main.BatchPops
+  Guest.Functions.Main.BatchPops
 
   The witness-stream entries the batching of the deferred claims pops (`aggregate_claims`, `lean_ethereum.py:4855-4862`) are the honest hint generator's (`Hints.batchPushes`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.AggAt
-public import LeanVM.Guest.B1.Common.MutePops
-public import LeanVM.Guest.B1.Common.NoWitMute
-public import LeanVM.Guest.Hints
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.AggAt
+public import Guest.Functions.Common.MutePops
+public import Guest.Functions.Common.NoWitMute
+public import Guest.Hints
+import Guest.ValRef
+import Guest.Data.ValNames.«aggregate_claims»
+public import Guest.Data.NameStrings
 
 /-!
 # The batching's pops

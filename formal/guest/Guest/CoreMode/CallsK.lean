@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.CoreMode.CallsK
+  Guest.CoreMode.CallsK
 
   The calls' checks (`callsB`, `callsBL`) with the body's constants and the residuals' bounds as tries, for the kernel.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.ResTab
-public import LeanVM.Guest.CoreMode.CoreLoopC
+public import Guest.CoreMode.ResTab
+public import Guest.CoreMode.CoreLoopC
 
 /-!
 # The calls' checks, by tries

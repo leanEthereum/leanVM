@@ -1,7 +1,7 @@
 module
 
-public import Statement.LeanVm
-public import Statement.Machine
+public import Zkvm.Statement.LeanVm
+public import Cost.Statement.Machine
 
 /-!
 # The leanVM values' encodings and the extractor a program computes

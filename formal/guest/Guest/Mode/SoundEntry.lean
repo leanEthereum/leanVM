@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.Mode.SoundJoin
+public import Guest.Mode.SoundJoin
 /-!
 # What a frame's return gives
 

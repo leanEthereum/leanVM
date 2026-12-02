@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.LqSound
+  Guest.Functions.Whir.LqSound
 
   `level_queries` (a level's cap checked to its root, its `opening_queries` call, `λ^q`), unfolded
   at a frame map.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.B1.Whir.HelperT
-public import LeanVM.Guest.B1.Whir.SqLoop
-public import LeanVM.Guest.B1.Main.FramesP
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Whir.HelperTables
+public import Guest.Functions.Whir.HelperT
+public import Guest.Functions.Whir.SqLoop
+public import Guest.Functions.Main.FramesP
+import Guest.StmtsAppend
 
 /-!
 # `level_queries`, unfolded

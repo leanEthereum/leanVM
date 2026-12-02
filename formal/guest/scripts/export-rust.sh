@@ -52,7 +52,7 @@ checkout="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
-scripts="$checkout/formal/lean_vm/scripts"
+scripts="$checkout/formal/guest/scripts"
 
 # The crate is `scripts/export-rust`.
 cargo run --quiet --release --manifest-path "$scripts/export-rust/Cargo.toml" -- "$checkout" "$mode" "$out" ${3:+"$3"}

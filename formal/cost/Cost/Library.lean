@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Compiler
-public import LeanVM.Ram.Lang.InitLib
+public import Cost.Compiler
+public import Cost.Lang.InitLib
 
 /-!
 # The RAM compiler's library

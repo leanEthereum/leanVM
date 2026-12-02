@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.Bridge.PairEvery
+  Guest.Bridge.PairEvery
 
   Exactness survives the re-choice of temporaries, and a node predicate of every node of a tree holds at each of its placed instances.
 -/
 
 module
 
-public import LeanVM.Guest.Exact.Every
-public import LeanVM.Guest.Memory.Retemp
-public import LeanVM.Guest.Memory.Alloc
+public import Guest.Exact.Every
+public import Guest.Memory.Retemp
+public import Guest.Memory.Alloc
 
 /-!
 # Exactness on the re-chosen tree

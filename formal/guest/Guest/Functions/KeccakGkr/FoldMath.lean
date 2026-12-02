@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.FoldMath
+  Guest.Functions.KeccakGkr.FoldMath
 
   `fold_shifts` as math: `Σ_w eq(a, w) V[w - r]` for every `r` at once, a bit of
   `w` at a time.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.ShiftMath
+public import Guest.Functions.KeccakGkr.ShiftMath
 
 namespace LeanVM.Protocol.KeccakGkr
 

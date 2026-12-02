@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Local.Step
+  Guest.Local.Step
 
   One instruction of a compiled function against the run, at a code offset: what holds when the
   run passes it and where the run goes on.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Exec
+public import Guest.Exec
 
 /-!
 # Stepping at a code offset

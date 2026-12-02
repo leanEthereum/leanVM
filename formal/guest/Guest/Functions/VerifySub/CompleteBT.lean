@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.CompleteBT
+  Guest.Functions.VerifySub.CompleteBT
 
   `verify_sub` complete within its child's bound by a node whose callees are calls of their ids
   within their bounds (`Budget.FlatShape`), `open_stacked` at the child's announced shape.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.CSig
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.CSig
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_sub` by its callees' trees

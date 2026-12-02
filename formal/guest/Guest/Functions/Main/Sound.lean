@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.Sound
+  Guest.Functions.Main.Sound
 
   B1 for `main` (TRIAGE #96): a run of `main`'s body establishes `NodeRelation` of the
   iv, the statement and the witness its decoders read.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Digests
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+public import Guest.Functions.Main.Digests
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
 
 /-!
 # `main`, soundly, its witness decoded

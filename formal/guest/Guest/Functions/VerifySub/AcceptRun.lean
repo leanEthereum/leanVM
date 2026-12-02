@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.AcceptRun
+  Guest.Functions.VerifySub.AcceptRun
 
   From a child's acceptance by the deferring verifier to runs of its prefix and of its stacked
   opening.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.NoCommit
-public import LeanVM.Guest.B1.VerifySub.RunId
-public import LeanVM.Protocol.Verifier.WhirTarget
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.B1.Whir.Split
+public import Guest.Functions.VerifySub.NoCommit
+public import Guest.Functions.VerifySub.RunId
+public import Pcs.Verifier.WhirTarget
+public import Zkvm.Verifier.Claims
+public import Zkvm.FiatShamir.WithHash
+public import Guest.Functions.Whir.Split
 
 /-!
 # The deferring verifier's runs, split at the stacked opening

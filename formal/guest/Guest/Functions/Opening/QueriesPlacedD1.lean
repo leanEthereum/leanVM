@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPlacedD1
+  Guest.Functions.Opening.QueriesPlacedD1
 
   The honest data of a call of `opening_queries`, as the caller's words.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlacedL
-public import LeanVM.Guest.B1.Opening.QueriesMainW
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Facts.MerkleLeaf
+public import Guest.Functions.Opening.QueriesPlacedL
+public import Guest.Functions.Opening.QueriesMainW
+public import Guest.AcceptableChild
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # A call's honest data

@@ -1,6 +1,6 @@
 """The order-aware pairing of the core route (`formal/notes/core-mode.md`): inference and checks.
 
-The pass mirrors `CoreMode.pairOk` (`LeanVM/Guest/CoreMode/PairDefs.lean`), the alignment's pass with the heap events
+The pass mirrors `CoreMode.pairOk` (`Guest/CoreMode/PairDefs.lean`), the alignment's pass with the heap events
 consumed in order: the normalization stops at every `load` atom besides the flow hints; a `DEREF` of mode `cell`
 consumes the head `load` at its cells (pointer cell, offset, word cell), skipping reads before it (a read's cell is
 written, so a read the compiler shares with an earlier `load`'s `DEREF` needs none of its own), and records its offset
@@ -8,7 +8,7 @@ as a read (the oracle `O`) or a store (`S`) by the heap certificate (`heapOk`'s 
 jumps skip the reads at the head first. Every other instruction leaves the position. The certificate is the pair
 `(O, S)` the pass finds; the kernel's check recomputes the pass and compares.
 
-usage (from formal/lean_vm): python3 -I scripts/core-mode/pair.py [--fn NAME] [--emit] [--check]
+usage (from formal/guest): python3 -I scripts/core-mode/pair.py [--fn NAME] [--emit] [--check]
 """
 import os, sys, glob, re, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -356,12 +356,12 @@ def data_mod(pack, f):
 def ctx_mod(f):
     """The module of the function's alignment context: its own (`Bridge/AlignCtx/<k>/`), or its pack's."""
     if os.path.isdir(os.path.join(GUEST, 'Bridge', 'AlignCtx', f['key'])):
-        return f'LeanVM.Guest.Bridge.AlignCtx.«{f["key"]}».Ctx'
+        return f'Guest.Bridge.AlignCtx.«{f["key"]}».Ctx'
     return genfiles.pack_module('Bridge.Align', f['bpack'])
 
 
 def render_pack(pack, fs):
-    mod = f'LeanVM.Guest.CoreMode.GenPair.«{pack}»'
+    mod = f'Guest.CoreMode.GenPair.«{pack}»'
     defs = ''.join(f'noncomputable def Fn.«{f["key"]}».pairO : Exec.Trie Unit := CoreMode.offsT {nums(f["O"])}\n'
                    f'noncomputable def Fn.«{f["key"]}».pairS : Exec.Trie Unit := CoreMode.offsT {nums(f["S"])}\n' for f in fs)
     thms = ''.join(f'theorem Fn.«{f["key"]}».pair_ok : CoreMode.pairOk alignCtx hcert pairO pairS core.body code.code '
@@ -370,7 +370,7 @@ def render_pack(pack, fs):
         HEADER(mod=mod, what=f"The kernel's pairing checks of `{fs[0]['key']}` and {len(fs) - 1} more: each "
                       "function's `pairO`, the offsets of its reads' `DEREF`s (the oracle), and `pairS`, of its stores', "
                       "its `load`s paired with its `DEREF`s in order."),
-        imports(['LeanVM.Guest.CoreMode.PairDefs', genfiles.pack_module('CoreMode.GlueA', pack)] + [data_mod(pack, f) for f in fs]
+        imports(['Guest.CoreMode.PairDefs', genfiles.pack_module('CoreMode.GlueA', pack)] + [data_mod(pack, f) for f in fs]
                 + [ctx_mod(f) for f in fs]),
         'set_option Elab.async false\n\nnamespace LeanVM.Guest\n\n'
         '@[expose] public section\n\n', defs,
@@ -440,14 +440,14 @@ def alit_mod(k):
     out, _ = collect()
     if k not in out or not has_lit(out[k]):
         return None
-    return f'LeanVM.Guest.CoreMode.Gen.«{heap.pack_of()[k][0]}».«{k}».ALit'
+    return f'Guest.CoreMode.Gen.«{heap.pack_of()[k][0]}».«{k}».ALit'
 
 
 def lit_mod(base, k, mod, kind, imps, lits, ctx, eq):
     """`k`'s module `mod`: its `kind` context with its tries `lits` (name, type, value each) stated once (`kernel_lit`,
     `CoreMode/PairLit.lean`), the context's definition `ctx` and its equation `eq`."""
     return (HEADER(mod=f'{base}.{mod}', what=f"`{k}`'s {kind} context with its tries stated once.")
-            + imports(['LeanVM.Guest.KernelLit'] + imps) + 'set_option Elab.async false\n\n'
+            + imports(['Guest.KernelLit'] + imps) + 'set_option Elab.async false\n\n'
             + ns(k, '@[expose] public section\n\n' + ''.join(f'kernel_lit {n} : {t} := {v}\n' for n, t, v in lits)
                  + f'\n/-- `{k}`: its {kind} context, the tries stated. -/\nnoncomputable def {ctx}\n\nend\n\n'
                  f'public section\n\ntheorem {eq}\n\nend\n'))
@@ -458,7 +458,7 @@ def render_win(pack, f):
     # the windows over slices of the code's chunks (`CoreMode/PairSlice.lean`): none walks the code before it
     clens = AL.functions()[k]['clens']
     assert sum(clens) == f['states'][-1][0]
-    base = f'LeanVM.Guest.CoreMode.Gen.«{pack}».«{k}»'
+    base = f'Guest.CoreMode.Gen.«{pack}».«{k}»'
     ks = f['states']
     files = {}
     packed = packed_ctx(k)
@@ -471,8 +471,8 @@ def render_win(pack, f):
     files[os.path.join(GEN, pack, k, 'Ctx.lean')] = (
         HEADER(mod=f'{base}.Ctx', what=f"`{k}`'s pairing oracle, its advice's parts and the pass's states at its "
                                          "windows' ends.")
-        + imports(['LeanVM.Guest.CoreMode.PairSlice', genfiles.pack_module('CoreMode.GlueA', pack), data_mod(pack, f),
-                   f'LeanVM.Guest.Bridge.AlignCtx.«{k}».Ctx'])
+        + imports(['Guest.CoreMode.PairSlice', genfiles.pack_module('CoreMode.GlueA', pack), data_mod(pack, f),
+                   f'Guest.Bridge.AlignCtx.«{k}».Ctx'])
         + ns(k, f'''@[expose] public section
 
 {offs_defs(k, f)}
@@ -488,7 +488,7 @@ end
         # the contexts' tries stated once (`CoreMode/PairLit.lean`): the windows rewrite to them and build none
         lits = [(f'lit{t.capitalize()}', f'Exec.Trie {ty}', f'{wctx}.{t}') for t, ty in LIT_TRIES]
         files[os.path.join(GEN, pack, k, 'ALit.lean')] = lit_mod(
-            base, k, 'ALit', 'alignment', [f'LeanVM.Guest.Bridge.AlignCtx.«{k}».Ctx', 'LeanVM.Guest.CoreMode.PairLit'],
+            base, k, 'ALit', 'alignment', [f'Guest.Bridge.AlignCtx.«{k}».Ctx', 'Guest.CoreMode.PairLit'],
             lits, f"alignL : Bridge.AlignCtx := {wctx}.withTries {' '.join(n for n, _, _ in lits)}",
             f"alignL_eq : {wctx} = alignL :=\n  Bridge.AlignCtx.eq_withTries {' '.join(n + '_eq' for n, _, _ in lits)}")
         files[os.path.join(GEN, pack, k, 'Lit.lean')] = lit_mod(
@@ -519,7 +519,7 @@ end
         chain = f'(And.intro pairWin{n} {chain})'
     files[os.path.join(GEN, pack, k, 'Ok.lean')] = (
         HEADER(mod=f'{base}.Ok', what=f"`{k}`'s pairing check, by its windows.")
-        + imports(['LeanVM.Guest.CoreMode.PairSlice', f'LeanVM.Guest.Bridge.AlignCtx.«{k}».Ok']
+        + imports(['Guest.CoreMode.PairSlice', f'Guest.Bridge.AlignCtx.«{k}».Ok']
                   + [f'{base}.W{w}' for w in range((len(ks) - 1 + WPM - 1) // WPM)])
         + ns(k, f'''public section
 
@@ -545,13 +545,13 @@ end
 
 def render_align(name, fs):
     """The alignments (`Bridge.Aligned`) of the functions `fs`, at their pairings' positions (`CoreMode.aligned_of_pairOk`)."""
-    mods = ['LeanVM.Guest.CoreMode.PairSpec'] + [
-        f'LeanVM.Guest.CoreMode.Gen.«{p}».«{k}».Ok' if w else f'LeanVM.Guest.CoreMode.GenPair.«{p}»' for k, p, w in fs]
+    mods = ['Guest.CoreMode.PairSpec'] + [
+        f'Guest.CoreMode.Gen.«{p}».«{k}».Ok' if w else f'Guest.CoreMode.GenPair.«{p}»' for k, p, w in fs]
     thms = ''.join(f'theorem Fn.«{k}».aligned :\n    Bridge.Aligned Fn.«{k}».alignCtx Fn.«{k}».core.body Fn.«{k}».code.code '
                    f'Fn.«{k}».advice :=\n  CoreMode.aligned_of_pairOk Fn.«{k}».pair_ok\n'
                    for k, _, _ in fs)
     return {os.path.join(GUEST, 'CoreMode', 'AlignOk', f'{name}.lean'): ''.join([
-        HEADER(mod=f'LeanVM.Guest.CoreMode.AlignOk.«{name}»',
+        HEADER(mod=f'Guest.CoreMode.AlignOk.«{name}»',
                what=(f"`{fs[0][0]}` and {len(fs) - 1} more align with their bodies" if len(fs) > 1 else
                      f"`{fs[0][0]}` aligns with its body") + " (what the hint bridge reads), from the pairing."),
         ''.join(f'public import {m}\n' for m in sorted(set(mods))),

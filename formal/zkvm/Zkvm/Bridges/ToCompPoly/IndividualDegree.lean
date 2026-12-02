@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToCompPoly.IndividualDegree
+  Zkvm.Bridges.ToCompPoly.IndividualDegree
 
   Functions of a point that are polynomials of bounded degree in each coordinate separately, and
   the operations that keep the bounds. Candidate for CompPoly.
@@ -7,8 +7,8 @@
 
 module
 
-import LeanVM.Protocol.ToCompPoly.Multilinear
-public import LeanVM.Protocol.ToCompPoly.WeightedCube
+import Iop.Bridges.ToCompPoly.Multilinear
+public import Zkvm.Bridges.ToCompPoly.WeightedCube
 public import CompPoly.Multivariate.Basic
 public import Mathlib.Algebra.MvPolynomial.Eval
 public import Mathlib.Algebra.MvPolynomial.Degrees

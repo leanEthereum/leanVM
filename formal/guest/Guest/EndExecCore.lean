@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecCore
+  Guest.EndExecCore
 
   `ExecGaps.core` on the tracks' invariant: each frame of a function on the core route, at each
   state of its run, is an honest instance of it, whose valuation is the core route's honest one.
@@ -7,18 +7,18 @@
 
 module
 
-public import LeanVM.Guest.EndExecEntry
-public import LeanVM.Guest.CoreMode.Fam.Kid
-public import LeanVM.Guest.CoreMode.WalkS
-public import LeanVM.Guest.CoreMode.SelNest
-public import LeanVM.Guest.Bridge.JumpCells
-public import LeanVM.Guest.Bridge.JumpCells.All
-public import LeanVM.Guest.Bridge.ProgAlKeys
-public import LeanVM.Guest.EndExecLoop
-public import LeanVM.Guest.EndExecChain
-public import LeanVM.Guest.EndExecCoreResAll
-public import LeanVM.Guest.EndExecCoreSt
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.EndExecEntry
+public import Guest.CoreMode.Fam.Kid
+public import Guest.CoreMode.WalkS
+public import Guest.CoreMode.SelNest
+public import Guest.Bridge.JumpCells
+public import Guest.Bridge.JumpCells.All
+public import Guest.Bridge.ProgAlKeys
+public import Guest.EndExecLoop
+public import Guest.EndExecChain
+public import Guest.EndExecCoreResAll
+public import Guest.EndExecCoreSt
+public import Guest.Data.NameStrings
 
 /-!
 # The core route's honest frames

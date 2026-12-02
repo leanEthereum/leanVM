@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Da.OffsetsChk
+  Guest.Functions.Da.OffsetsChk
 
   `da_column_offsets`' body and its seven loops, checked by kernel evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.Offsets
-import LeanVM.Guest.B1.Digest.Lists
+public import Guest.Functions.Da.Offsets
+import Guest.Functions.Digest.Lists
 
 namespace LeanVM.Guest.B1.Da
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssSegSound
+  Guest.Functions.Sig.XmssSegSound
 
   The leanXMSS check inline in `main_loop2` (`verify_lean_xmss`, `lean_ethereum.py`) is
   sound: whenever its statements hold, the rest holds, and with the carried chain indices held the
@@ -9,12 +9,12 @@
 module
 
 public import LeanXmss.WithHash
-public import LeanVM.Guest.B1.Sig.XmssSegArms
-public import LeanVM.Guest.B1.Sig.XmssSegPath
-public import LeanVM.Guest.B1.Sig.XmssLayer
-public import LeanVM.Guest.B1.Sig.InterfaceP
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+public import Guest.Functions.Sig.XmssSegArms
+public import Guest.Functions.Sig.XmssSegPath
+public import Guest.Functions.Sig.XmssLayer
+public import Guest.Functions.Sig.InterfaceP
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop2»
 
 /-!
 # The leanXMSS check of `main_loop2`, sound

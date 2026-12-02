@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLocSig
+  Guest.CoreMode.HeapLocSig
 
   A signature cell at a site of the lean heap walk: the cell its item checks is the signature cell at the slots'
   words.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocRows
+public import Guest.CoreMode.HeapLocRows
 
 /-!
 # Signature cells at a site

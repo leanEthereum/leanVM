@@ -1,5 +1,5 @@
 /-
-  LeanVM.Cli.GuestCase
+  Guest.Cli.GuestCase
 
   The reader of the guest's test cases (`scripts/guest-export`'s `guest_diff`, format `leanvm-guest-diff 5`),
   shared by `guest-diff` and `guest-run`. No proof imports it.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Hints
-public import LeanVM.Cli.Common
+public import Guest.Hints
+public import Zkvm.Cli.Common
 
 @[expose] public section
 

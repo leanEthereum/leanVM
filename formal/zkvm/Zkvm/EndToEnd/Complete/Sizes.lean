@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.Sizes
+  Zkvm.EndToEnd.Complete.Sizes
 
   The honest prover of the verifier program's first two steps: it announces the sizes and the
   rate, which pass every check of `readAnnouncedSizes` and give the verifier's layout, and commits
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Front.LayoutSizes
-import LeanVM.Protocol.Whir.Complete.Opening
-public import LeanVM.Protocol.Whir.Complete.Script
+public import Zkvm.EndToEnd.Front.LayoutSizes
+import Pcs.Whir.Complete.Opening
+public import Iop.RoundByRound.Script
 public import ArkLib.Data.CodingTheory.ReedSolomon
 
 /-!

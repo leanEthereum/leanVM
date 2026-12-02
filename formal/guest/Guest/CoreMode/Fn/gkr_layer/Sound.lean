@@ -1,21 +1,21 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.gkr_layer.Sound
+  Guest.CoreMode.Fn.gkr_layer.Sound
 
   `gkr_layer`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its exponent facts, its loop's cursor, its family.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.EndExecCoreSt
-public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrQ
-public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrL
-public import LeanVM.Guest.CoreMode.Fn.gkr_layer.Data
-public import LeanVM.Guest.CoreMode.Fn.gkr_layer.Fam
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
+public import Guest.EndExecCoreRes
+public import Guest.EndExecCoreSt
+public import Guest.CoreMode.Fn.verify_bus_gkr.ResGkrQ
+public import Guest.CoreMode.Fn.verify_bus_gkr.ResGkrL
+public import Guest.CoreMode.Fn.gkr_layer.Data
+public import Guest.CoreMode.Fn.gkr_layer.Fam
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_layer__L»
+import Guest.Data.ValNames.«gkr_layer__L_loop0»
+import Guest.Data.ValNames.«gkr_layer__L0_L0»
 
 namespace LeanVM.Guest.EndExec
 

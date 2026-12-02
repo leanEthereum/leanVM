@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.ADefs
+  Guest.Functions.Tables.VerifyTablesComplete.ADefs
 
   `verify_tables`' honest memory and oracle: the caller's buffers, its own buffers in allocation
   order at the bump allocator's positions, and the oracle's words.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.AHon
-public import LeanVM.Guest.B1.Tables.VtC.ABuf
-public import LeanVM.Guest.Memory.Straight
-public import LeanVM.Guest.B1.Bits.Tables
-public import LeanVM.Guest.B1.Tables.VtC.BAll
+public import Guest.Functions.Tables.VerifyTablesComplete.AHon
+public import Guest.Functions.Tables.VerifyTablesComplete.ABuf
+public import Guest.Memory.Straight
+public import Guest.Functions.Bits.Tables
+public import Guest.Functions.Tables.VerifyTablesComplete.BAll
 
 /-!
 # The honest memory

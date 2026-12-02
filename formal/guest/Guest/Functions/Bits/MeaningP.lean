@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Bits.MeaningP
+  Guest.Functions.Bits.MeaningP
 
   The interface of B1's bit, log and exponent functions, stated for any program: what each
   computes, and that a program's relation at the function's name is it. No guest data.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.ExpTables
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Common.Basic
+public import Guest.ExpTables
+public import Guest.Data.NameStrings
 
 /-!
 # Bits, logs and the exponent: meanings (TRIAGE G #16-21)

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.LevelsCDefs
+  Guest.Functions.Da.LevelsCDefs
 
   `da_levels`, completely: the honest tree memory, and the checks the completeness proof
   evaluates.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.LevelsTab
-public import LeanVM.Guest.B1.Fwd.Canon
-public import LeanVM.Guest.B1.Digest.Loops
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_levels__L»
+public import Guest.Functions.Da.LevelsTab
+public import Guest.Functions.ForwardEval.Canon
+public import Guest.Functions.Digest.Loops
+import Guest.ValRef
+import Guest.Data.ValNames.«da_levels__L»
 
 /-!
 # `da_levels`, completely: definitions

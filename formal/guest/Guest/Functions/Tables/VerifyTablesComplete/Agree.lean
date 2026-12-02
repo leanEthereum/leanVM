@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.Agree
+  Guest.Functions.Tables.VerifyTablesComplete.Agree
 
   The forward evaluation on two memories agrees off the range checks' auxiliary reads, when its
   loads read words the two memories agree on and nothing uses those reads.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Fwd.Canon
+public import Guest.Functions.ForwardEval.Canon
 
 /-!
 # (List K → List E → Prog E) on two memories

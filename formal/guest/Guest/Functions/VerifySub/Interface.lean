@@ -1,28 +1,28 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Interface
+  Guest.Functions.VerifySub.Interface
 
   B1 of `verify_sub`, the child verifier: what it runs, and what its callers establish.
 -/
 
 module
 
-import LeanVM.Guest.B1.Tables.Interface
-import LeanVM.Guest.B1.Placement.Interface
-import LeanVM.Guest.B1.KeccakGkr.Interface
-import LeanVM.Guest.B1.Ring.Interface
-import LeanVM.Guest.B1.Bits.Meaning
-import Statement.LeanVmGuest
+import Guest.Functions.Tables.Interface
+import Guest.Functions.Placement.Interface
+import Guest.Functions.KeccakGkr.Interface
+import Guest.Functions.Ring.Interface
+import Guest.Functions.Bits.Meaning
+import Guest.Statement.LeanVmGuest
 import LeanXmss.Scheme
-public import Statement.LeanSphincs
-public import Statement.LeanXmss
+public import Sphincs.Statement.LeanSphincs
+public import LeanXmss.Statement.LeanXmss
 import LeanDa.Scheme
-public import Statement.Fast.Keccak
+public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.CoreData
-public import Statement.LeanVmGuestBatching
-import LeanVM.Facts.Verifier
+public import Guest.Functions.Common.Basic
+public import Guest.CoreData
+public import Guest.Statement.LeanVmGuestBatching
+import Zkvm.Facts.Verifier
 
 /-!
 # `verify_sub` (TRIAGE G #71): the interface

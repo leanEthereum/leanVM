@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Place.LrLoops
+  Guest.Functions.Place.LrLoops
 
   The residual loops (`level_residual`'s and `level_residual_sum`'s) hold at their honest arguments.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CResLoop
-public import LeanVM.Guest.B1.Whir.LrSound
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.B1.Whir.DataSpec
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Whir.CResLoop
+public import Guest.Functions.Whir.LrSound
+public import Guest.CoreData
+public import Guest.Functions.Whir.DataSpec
+import Guest.StmtsAppend
 
 /-!
 # The residual loops, honestly

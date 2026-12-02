@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.Emit
+  Guest.Emit.Emit
 
   The verified emitter: a core IR function and its allocation choices to symbolic bytecode, as
   the Rust compiler lowers it.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.Types
+public import Guest.Emit.Types
 
 /-!
 # The emitter

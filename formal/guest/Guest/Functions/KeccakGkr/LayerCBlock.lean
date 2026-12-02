@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerCBlock
+  Guest.Functions.KeccakGkr.LayerCBlock
 
   A block of atoms on an evaluated valuation holds: its `K` assertions on values known in `K` by
   their equations, the remaining atoms (`resid`) given.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.FsComplete
-public import LeanVM.Guest.B1.Fwd.Canon
+public import Guest.Functions.KeccakGkr.FsComplete
+public import Guest.Functions.ForwardEval.Canon
 
 /-!
 # Blocks, completely

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.Straight
+  Guest.Memory.Straight
 
   The path of a straight-line body (atoms, calls, conditional calls, then a return), and of one
   with a fused dispatch between straight runs: its events, `HeapBuf` hints, `frameAddr`s, runs,
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.Regions
-public import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.StmtsAppend
+public import Guest.Memory.Regions
+public import Guest.Value.Bits
+import Guest.StmtsAppend
 
 /-!
 # Straight-line bodies

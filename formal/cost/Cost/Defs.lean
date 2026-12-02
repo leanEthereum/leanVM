@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Lang
-public import LeanVM.Ram.Lang.Encoding
+public import Cost.Lang
+public import Cost.Lang.Encoding
 
 /-!
 # The RAM simulation's interface

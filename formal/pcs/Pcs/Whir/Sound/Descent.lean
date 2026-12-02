@@ -1,12 +1,12 @@
 /-
-  LeanVM.Protocol.Whir.Sound.Descent
+  Pcs.Whir.Sound.Descent
 
   A good trace descends to a level-0 list member whose stack is not bad.
 -/
 
 module
 
-public import LeanVM.Protocol.Whir.Sound.Spec
+public import Pcs.Whir.Sound.Spec
 
 /-!
 # The descent of a good trace

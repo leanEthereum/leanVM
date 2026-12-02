@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.Lift
+  Guest.Functions.Tables.VerifyTablesComplete.Lift
 
   `verify_tables` as a flat function (`FlatFn`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Tables.FlatLift
-public import LeanVM.Guest.B1.Tables.VtC.RcReads
-public import LeanVM.Guest.B1.Tables.VtC.Kids
-public import LeanVM.Guest.B1.Tables.VtC.Hon
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Tables.FlatLift
+public import Guest.Functions.Tables.VerifyTablesComplete.RcReads
+public import Guest.Functions.Tables.VerifyTablesComplete.Kids
+public import Guest.Functions.Tables.VerifyTablesComplete.Hon
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_tables`, placed

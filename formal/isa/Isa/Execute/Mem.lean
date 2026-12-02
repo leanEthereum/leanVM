@@ -1,6 +1,6 @@
 module
 
-public import Statement.Prover.Execute
+public import Isa.Statement.Execute
 
 /-!
 # The executor's memory only grows

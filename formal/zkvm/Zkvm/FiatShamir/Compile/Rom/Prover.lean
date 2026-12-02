@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Compile.Rom.Prover
+  Zkvm.FiatShamir.Compile.Rom.Prover
 
   The honest prover of a compiled verifier program with the hash in any monad: the prover of
   `LeanVM.Protocol.Compile.Prover` written so that it runs against the random oracle, with its
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Protocol.Compile.Prover
-public import LeanVM.Protocol.Compile.Cost
-public import Statement.Prover.Run
-public import LeanVM.Protocol.WithHash
-import LeanVM.ToMathlib.List
+public import Zkvm.FiatShamir.Compile.Prover
+public import Zkvm.FiatShamir.Compile.Cost
+public import Zkvm.Statement.Prover.Run
+public import Zkvm.FiatShamir.WithHash
+import Iop.ToMathlib.List
 
 /-!
 # The honest prover against the random oracles

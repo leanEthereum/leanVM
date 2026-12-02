@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Guest.Mode.InvStep
-public import LeanVM.Guest.CoreMode.Spec
+public import Guest.Mode.InvStep
+public import Guest.CoreMode.Spec
 
 /-!
 # The stack after a step

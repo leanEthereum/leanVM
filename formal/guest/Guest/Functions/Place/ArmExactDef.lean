@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.ArmExactDef
+  Guest.Functions.Place.ArmExactDef
 
   The check that an arm of `open_stacked` has its own computed hints but its window hints pinned by the next atom and
   calls only `is_zero`, `level_positions` or functions exact for free, and what it gives.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Find
-public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.Exact.Kids
-public import LeanVM.Guest.B1.Bits.MeaningP
-public import LeanVM.Guest.B1.Place.ArmRoots
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Common.Find
+public import Guest.Functions.Whir.HelperTables
+public import Guest.Exact.Kids
+public import Guest.Functions.Bits.MeaningP
+public import Guest.Functions.Place.ArmRoots
+public import Guest.Data.NameStrings
 
 /-!
 # The arms' exactness check

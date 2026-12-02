@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.RefDefs
+  Guest.CoreMode.Fam.RefDefs
 
   A node's reference run and what is proved of it (`Ref`, `Ref.Ok`), without its existence
   (`ref_exists`, `Ref.lean`), which waits for `main`'s budget.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Bridge.TrackHonest
-public import LeanVM.Guest.Executor
-public import LeanVM.Guest.Memory.GuestExtra
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Bridge.TrackHonest
+public import Guest.Executor
+public import Guest.Memory.GuestExtra
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 

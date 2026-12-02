@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStB
+  Guest.CoreMode.Fn.keccak_layer.ResStB
 
   The proof stream's reads, sound at the honest frames: `keccak_layer`'s and its two
   loops' reads past their cursors lie inside the stream.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStP
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop0»
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop1»
+public import Guest.CoreMode.Fn.keccak_layer.ResStP
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L_loop0»
+import Guest.Data.ValNames.«keccak_layer__L_loop1»
 
 /-!
 # The stream loops' cursors

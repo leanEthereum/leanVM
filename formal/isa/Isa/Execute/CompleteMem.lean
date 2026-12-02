@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Prover.ExecuteCompleteLog
+public import Isa.Execute.CompleteLog
 
 /-!
 # The executor's memory agrees with a reference

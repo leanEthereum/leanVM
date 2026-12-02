@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExec
+  Guest.EndExec
 
   The executor runs the guest to completion on the guest's advice: the final chain, from the
   fields of `ExecGaps` (each proved in `EndExecFinal.lean`).
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.EndExecGaps
-public import LeanVM.Guest.CoreMode.Fam.Ref
-public import LeanVM.Guest.EndRpm
-public import LeanVM.Guest.Budget.Fits
-public import Statement.LeanVmGuestCompleteness
-public import LeanVM.Guest.CoreMode.Route
-import all LeanVM.Guest.Data.Functions
-import all Statement.Data.AdviceHints
+public import Guest.EndExecGaps
+public import Guest.CoreMode.Fam.Ref
+public import Guest.EndRpm
+public import Guest.CompletenessBounds.Fits
+public import Guest.Statement.LeanVmGuestCompleteness
+public import Guest.CoreMode.Route
+import all Guest.Data.Functions
+import all Guest.Statement.Data.AdviceHints
 
 /-!
 # The executor on the guest

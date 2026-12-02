@@ -1,10 +1,10 @@
 module
 
-public import LeanVM.Protocol.Extraction.AS.Fast.Keys
-public import LeanVM.Protocol.Extraction.Fast.Replay
+public import Zkvm.Extraction.AgreementSet.Fast.Keys
+public import Zkvm.Extraction.Fast.Replay
 import Common.Lanes
-import LeanVM.Protocol.KeccakHash
-import LeanVM.Protocol.Rpm.Paths
+import Zkvm.FiatShamir.KeccakHash
+import Zkvm.FiatShamir.Rpm.Paths
 
 /-!
 # A block, read off two packed states

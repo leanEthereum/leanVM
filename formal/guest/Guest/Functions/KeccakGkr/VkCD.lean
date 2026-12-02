@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCD
+  Guest.Functions.KeccakGkr.VkCD
 
   `verify_keccak`'s committed outputs' opening, completely.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCDK
-public import LeanVM.Guest.B1.KeccakGkr.VkCC
-public import LeanVM.Guest.B1.KeccakGkr.VkChecks
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.KeccakGkr.VkCDK
+public import Guest.Functions.KeccakGkr.VkCC
+public import Guest.Functions.KeccakGkr.VkChecks
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
+public import Guest.Data.NameStrings
 
 /-!
 # The committed outputs' opening, completely

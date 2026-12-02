@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToCompPoly.Fingerprint
+  Zkvm.Bridges.ToCompPoly.Fingerprint
 
   Symbolic linear fingerprints of tuples over arbitrary commutative rings.
 -/

@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesLeaf
+  Guest.Functions.Opening.QueriesLeaf
 
   One query's leaf hash: `keccak_cells` of the packed row is the Keccak-256 of the row's words.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesRow
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Facts.MerkleLeaf
+public import Guest.Functions.Opening.QueriesRow
+public import Guest.AcceptableChild
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # A query's leaf hash (`opening_query`)

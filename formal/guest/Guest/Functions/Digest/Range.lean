@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.Range
+  Guest.Functions.Digest.Range
 
   Range checks on a memory image, the compile-time powers of `g` the guest bounds them by, and B1
   for `list_split` (TRIAGE #87).
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.Lists
-import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Value.FieldBits
+public import Guest.Functions.Digest.Lists
+import Guest.Functions.Common.Vc
+import Guest.Value.FieldBits
 
 /-!
 # Range checks; `list_split`

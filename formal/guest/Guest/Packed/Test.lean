@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Packed.Test
+  Guest.Packed.Test
 
   Tests of lane fields: a predicate written once over the fields of a few lanes, its meaning a
   `Bool` of those fields, compiled to a lane expression that a column check evaluates.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Packed.Join
+public import Guest.Packed.Join
 
 /-!
 # Tests of lane fields

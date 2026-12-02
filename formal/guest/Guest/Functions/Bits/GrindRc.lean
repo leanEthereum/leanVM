@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Bits.GrindRc
+  Guest.Functions.Bits.GrindRc
 
   The inlined grind's range checks pass on every memory defined below `2^11`, apart from its
   placement (`GrindPlaced`), so that a template's proof can use it without importing the guest's
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.Grind
-public import LeanVM.Guest.Memory.LowDef
+public import Guest.Functions.Bits.Grind
+public import Guest.Memory.LowDef
 
 namespace LeanVM.Guest.B1
 

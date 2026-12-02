@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.RawCChk
+  Guest.Functions.Main.RawCChk
 
   `main`'s raw-signature loop `main_loop3` as a statement list (by kernel evaluation), and the pure
   set it calls into, for its placed completeness (`main_loop2`'s, its check inline, is `RawAt`'s).
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Loops
-public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.B1.Sig.Interface
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop3»
-import LeanVM.Guest.KernelLit
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Main.Loops
+public import Guest.Memory.LiftPure
+public import Guest.Functions.Sig.Interface
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop3»
+import Guest.KernelLit
+import Guest.StmtsAppend
 
 /-!
 # `main_loop3`'s body

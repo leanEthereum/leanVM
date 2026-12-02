@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Digest.MonoAtNP
+  Guest.Functions.Digest.MonoAtNP
 
   `child_claim_list_mono` placed with its pops: its claims' gaps, in order (its body pops nothing of its own).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.MonoAtP
-public import LeanVM.Guest.Budget.BoundedR
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Digest.MonoAtP
+public import Guest.CompletenessBounds.BoundedR
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_mono»
+public import Guest.Data.NameStrings
 
 /-!
 # The gap walk, placed with its pops

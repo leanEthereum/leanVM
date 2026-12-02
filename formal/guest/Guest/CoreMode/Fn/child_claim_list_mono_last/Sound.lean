@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.child_claim_list_mono_last.Sound
+  Guest.CoreMode.Fn.child_claim_list_mono_last.Sound
 
   `child_claim_list_mono_last`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its divisor, its ghost
   family's reads and links.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.EndExecCoreMono
-public import LeanVM.Guest.CoreMode.Gen.MonoWalkOk
-public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono_last.Data
+public import Guest.EndExecCoreFn
+public import Guest.CoreMode.Fn.child_claim_list_mono.EndExecCoreMono
+public import Guest.CoreMode.Gen.MonoWalkOk
+public import Guest.CoreMode.Fn.child_claim_list_mono_last.Data
 
 namespace LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last
 

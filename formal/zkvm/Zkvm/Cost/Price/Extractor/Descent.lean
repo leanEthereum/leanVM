@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.Erasure
+public import Zkvm.Cost.Price.Extractor.Erasure
 
 /-!
 # Price models: the descent

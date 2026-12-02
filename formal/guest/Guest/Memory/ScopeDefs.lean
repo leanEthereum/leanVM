@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.ScopeDefs
+  Guest.Memory.ScopeDefs
 
   A check of every statement of a body in its context: the atoms and calls every path through the
   blocks it sits in passes.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Bridge.PairDefs
-public import LeanVM.Guest.Memory.Eval
+public import Guest.Bridge.PairDefs
+public import Guest.Memory.Eval
 
 /-!
 # Statements in their context

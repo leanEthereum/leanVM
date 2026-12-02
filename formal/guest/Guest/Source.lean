@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Source
+  Guest.Source
 
   The zkDSL source AST of a program after placeholder substitution, as the Rust parser builds it
   (`crates/zkdsl_compiler/src/ast.rs`), and the syntactic passes the compiler runs on it before

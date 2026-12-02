@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssSegComplete
+  Guest.Functions.Sig.XmssSegComplete
 
   `verify_lean_xmss`, inline in `main_loop2`, is complete: for a claim held at the pointer in its
   canonical cells and a signature that verifies it, the check holds of a valuation changing only
@@ -9,12 +9,12 @@
 module
 
 public import LeanXmss.WithHash
-public import LeanVM.Guest.B1.Sig.XmssSegCoreC
-public import LeanVM.Guest.B1.Sig.XmssSegPathC
-public import LeanVM.Guest.B1.Sig.XmssSegEnds
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Sig.XmssSegCoreC
+public import Guest.Functions.Sig.XmssSegPathC
+public import Guest.Functions.Sig.XmssSegEnds
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop2»
+import Guest.StmtsAppend
 
 /-!
 # `verify_lean_xmss` in `main_loop2`, complete

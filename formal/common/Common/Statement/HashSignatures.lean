@@ -1,7 +1,7 @@
 module
 
-public import Statement.SufCma
-public import Statement.Fast.Keccak
+public import Common.Statement.SufCma
+public import Common.Statement.Fast.Keccak
 
 /-!
 # Hash-based signatures: what leanXMSS and leanSPHINCS share

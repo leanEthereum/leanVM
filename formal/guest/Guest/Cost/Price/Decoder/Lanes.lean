@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Price.Kit
-public import LeanVM.Guest.DecodeR.Tables
+public import Cost.Price.Kit
+public import Guest.DecodeR.Tables
 
 /-!
 # The fast decoder's prices: the dictionary's keys

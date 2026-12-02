@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Lang
-public import Statement.CostMachine
+public import Cost.Lang
+public import Zkvm.Statement.CostMachine
 
 /-!
 # The compiler's language: leanVM's values

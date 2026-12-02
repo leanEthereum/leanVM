@@ -1,8 +1,8 @@
-import LeanVM.Guest.Bytecode
-import LeanVM.Cli.FastBytecode
-import LeanVM.Facts.DaWith
-import LeanVMTests.Guest.Manifest
-import LeanVMTests.Spec.NodeVectors
+import Guest.Bytecode
+import Zkvm.Cli.FastBytecode
+import Guest.Facts.DaWith
+import GuestTests.Manifest
+import GuestTests.Spec.NodeVectors
 
 /-!
 # `node-vectors`: the Rust vectors' costly checks, compiled
@@ -16,14 +16,14 @@ import LeanVMTests.Spec.NodeVectors
   instruction (it is evaluated as `guestArray`, the same program, `guestArray_eq`);
 * the DA root's membership challenge is the Rust's (`LeanVM.Da.membershipChallengeOf`).
 
-The other vectors are `#guard`s of `LeanVMTests.Spec.Node`. The exit code is `0` when every check
+The other vectors are `#guard`s of `GuestTests.Spec.Node`. The exit code is `0` when every check
 passes.
 -/
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Node LeanVM.Guest LeanVMTests
 
 /-- The guest's IV, evaluated once: `deployedIv guestArray` unfolded, so that its bytecode words
-compile as `LeanVM.Cli.FastBytecode` restates them. -/
+compile as `Zkvm.Cli.FastBytecode` restates them. -/
 def guestIv : Digest256 := LeanVM.Protocol.Verifier.fiatShamirIv (LeanVM.bytecodeWords guestArray)
 
 example : guestIv = deployedIv guestProgram := by rw [guestIv, guestArray_eq]

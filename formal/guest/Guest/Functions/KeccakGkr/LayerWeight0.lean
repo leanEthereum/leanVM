@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerWeight0
+  Guest.Functions.KeccakGkr.LayerWeight0
 
   A later claim's weight at the local point in `keccak_layer`: `keccak_shifts_eq`
   then `keccak_form`.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerProof
-public import LeanVM.Guest.B1.KeccakGkr.ShiftsT
-public import LeanVM.Guest.B1.KeccakGkr.FormT
+public import Guest.Functions.KeccakGkr.LayerProof
+public import Guest.Functions.KeccakGkr.ShiftsT
+public import Guest.Functions.KeccakGkr.FormT
 
 /-!
 # A later claim's weight

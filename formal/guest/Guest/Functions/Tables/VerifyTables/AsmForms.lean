@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.AsmForms
+  Guest.Functions.Tables.VerifyTables.AsmForms
 
   The tables' evaluations as the specification's table loop reads them, and every table's three
   bus forms evaluated at its evaluations: the guest's form values.
@@ -7,18 +7,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.AsmRun
-public import LeanVM.Guest.B1.Tables.Vt.FormsT0
-public import LeanVM.Guest.B1.Tables.Vt.FormsT1
-public import LeanVM.Guest.B1.Tables.Vt.FormsT2
-public import LeanVM.Guest.B1.Tables.Vt.FormsT3
-public import LeanVM.Guest.B1.Tables.Vt.FormsT4
-public import LeanVM.Guest.B1.Tables.Vt.FormsT5
-public import LeanVM.Guest.B1.Tables.Vt.PullSels
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Tables.Vt.SelsAll
-public import LeanVM.Guest.B1.Tables.Vt.SpecPad
+public import Guest.Functions.Tables.VerifyTables.AsmRun
+public import Guest.Functions.Tables.VerifyTables.FormsT0
+public import Guest.Functions.Tables.VerifyTables.FormsT1
+public import Guest.Functions.Tables.VerifyTables.FormsT2
+public import Guest.Functions.Tables.VerifyTables.FormsT3
+public import Guest.Functions.Tables.VerifyTables.FormsT4
+public import Guest.Functions.Tables.VerifyTables.FormsT5
+public import Guest.Functions.Tables.VerifyTables.PullSels
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTables.SelsAll
+public import Guest.Functions.Tables.VerifyTables.SpecPad
 
 /-!
 # The evaluations and the forms' values

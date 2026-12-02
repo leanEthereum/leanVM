@@ -1,5 +1,5 @@
-import LeanVM.Arithmetization.Soundness.Theorem
-import LeanVMTests.Arithmetization.Completeness.Fixture
+import Zkvm.Piop.Arithmetization.Soundness.Theorem
+import ZkvmTests.Arithmetization.Completeness.Fixture
 
 /-!
 # Tests: constraint soundness

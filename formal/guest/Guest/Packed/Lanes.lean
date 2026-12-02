@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Packed.Lanes
+  Guest.Packed.Lanes
 
   Vectors of `w`-bit lanes packed in one `ℕ`, and the whole-vector tests a certificate check runs
   as a few operations on big numbers.

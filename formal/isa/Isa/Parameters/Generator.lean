@@ -1,5 +1,5 @@
 /-
-  LeanVM.Parameters.Generator
+  Isa.Parameters.Generator
 
   The order of the generator `g = x` of `K^×` (`Statement.Field`): a kernel-checked
   certificate, and what exponent addressing needs of it.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Parameters.Field
+public import Common.FieldBits
 public import Mathlib.GroupTheory.OrderOfElement
 import Mathlib.Tactic.NormNum.Prime
 

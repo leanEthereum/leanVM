@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.RunId
+  Guest.Functions.VerifySub.RunId
 
   Deployed runs of the Spec's programs, for the completeness direction: a sequence's run splits,
   a run's query steps split, and a deployed run that reads all it is given is a `RunsWith`.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Interface
-public import LeanVM.Guest.B1.Tables.RunF
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Protocol.WithHashBridge
+public import Guest.Functions.Whir.Interface
+public import Guest.Functions.Tables.RunF
+public import Guest.AcceptableChild
+public import Zkvm.FiatShamir.WithHashBridge
 
 /-!
 # Deployed runs, for completeness

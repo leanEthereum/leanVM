@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Extraction.Extract
+  Zkvm.Extraction.Extract
 
   The committed leaves (`LeanVM/Protocol/Extraction/Extractor.lean`) do not depend on which keys
   they are given, as long as they cover the answers.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.Extraction.Merkle
-import LeanVM.Protocol.Extraction.Run
-import Statement.LeanVm
-import LeanVM.Protocol.WithHash
+public import Zkvm.Extraction.Merkle
+import Zkvm.Extraction.Run
+import Zkvm.Statement.LeanVm
+import Zkvm.FiatShamir.WithHash
 
 /-!
 # The keys of the extractor's evaluations

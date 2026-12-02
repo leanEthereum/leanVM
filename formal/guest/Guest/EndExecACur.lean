@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecACur
+  Guest.EndExecACur
 
   The cursor follows each step of the tree track: `CurArith` on the deployed alignment, from the step
   rule's offsets (`Bridge.stepRule_off`) and the bump pointer check (`Bridge.curJ_all`).
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.EndExecAKeep
-public import LeanVM.Guest.EndExecJumpCells
-public import LeanVM.Guest.Bridge.StepOff
-public import LeanVM.Guest.Bridge.AllocCur
-public import LeanVM.Guest.Bridge.AllocChk.All
-public import LeanVM.Guest.Bridge.JumpCells.All
+public import Guest.EndExecAKeep
+public import Guest.EndExecJumpCells
+public import Guest.Bridge.StepOff
+public import Guest.Bridge.AllocCur
+public import Guest.Bridge.AllocChk.All
+public import Guest.Bridge.JumpCells.All
 
 /-!
 # The cursor along the run

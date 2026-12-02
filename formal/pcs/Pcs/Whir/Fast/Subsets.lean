@@ -1,12 +1,12 @@
 /-
-  LeanVM.Protocol.Whir.Fast.Subsets
+  Pcs.Whir.Fast.Subsets
 
   Near-tuple decoding by interpolation on a few subsets of the agreement set.
 -/
 
 module
 
-public import LeanVM.Protocol.Whir.Sound.DescentC
+public import Pcs.Whir.Sound.DescentC
 import Mathlib.LinearAlgebra.Lagrange
 
 /-!

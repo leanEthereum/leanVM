@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsBridge
+  Guest.Functions.Sig.SphincsBridge
 
   The statement's leanSPHINCS verification (`Sphincs.verifyWithKeccak`, `Statement/LeanSphincs.lean`)
   stage by stage: its message digest, its FORS key, and its walk up the layers.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.InterfaceP
+public import Guest.Functions.Sig.InterfaceP
 
 /-!
 # leanSPHINCS's verification by stages

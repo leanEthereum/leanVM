@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Proof
+  Guest.Functions.VerifySub.Proof
 
   The child proof `verify_sub` checks, read off its valuation, the memory and the frame map.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Interface
-public import LeanVM.Guest.B1.Whir.Witness
-public import LeanVM.Guest.B1.Main.FramesP
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import Guest.Functions.VerifySub.Interface
+public import Guest.Functions.Whir.Witness
+public import Guest.Functions.Main.FramesP
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The child proof, decoded

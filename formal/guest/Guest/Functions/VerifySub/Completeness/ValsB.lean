@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.C.ValsB
+  Guest.Functions.VerifySub.Completeness.ValsB
 
   `verify_sub`'s honest valuation, its back: the ring map's challenges, `c_table`, `λ` and the
   target, the tail's candidate and arguments.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.C.Vals
-public import LeanVM.Guest.B1.VerifySub.Ctab
-public import LeanVM.Guest.B1.VerifySub.Lam
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import Guest.Functions.VerifySub.Completeness.Vals
+public import Guest.Functions.VerifySub.Ctab
+public import Guest.Functions.VerifySub.Lam
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The back, honestly

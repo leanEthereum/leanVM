@@ -1,4 +1,4 @@
-import LeanVM.Ram.Compile
+import Cost.Compile
 
 /-!
 # Tests: the statement's cost machine

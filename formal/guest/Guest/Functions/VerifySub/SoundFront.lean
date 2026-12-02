@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.SoundFront
+  Guest.Functions.VerifySub.SoundFront
 
   `verify_sub` up to `verify_keccak`'s call, assembled: the seed, the announced sizes, the root,
   the placement, the out-of-domain sample, the bus's challenges, its GKR and `verify_tables`.
@@ -7,16 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.SoundLib
-public import LeanVM.Guest.B1.VerifySub.Ood
-public import LeanVM.Guest.B1.VerifySub.Bus
-public import LeanVM.Guest.B1.VerifySub.Tail
-public import LeanVM.Guest.B1.Placement.Certify
-public import LeanVM.Guest.B1.Gkr.Holds
-public import LeanVM.Guest.B1.Tables.Vt.VerifyTables
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.SoundLib
+public import Guest.Functions.VerifySub.Ood
+public import Guest.Functions.VerifySub.Bus
+public import Guest.Functions.VerifySub.Tail
+public import Guest.Functions.Placement.Certify
+public import Guest.Functions.Gkr.Holds
+public import Guest.Functions.Tables.VerifyTables.VerifyTables
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
+public import Guest.Data.NameStrings
 
 /-!
 # The front of `verify_sub`, assembled

@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.CoreMode.Frame
-public import LeanVM.Guest.Check
-public import LeanVM.Guest.Bridge.AlignDefs
+public import Guest.CoreMode.Frame
+public import Guest.Check
+public import Guest.Bridge.AlignDefs
 
 /-!
 # The frame walk, for the kernel

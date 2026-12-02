@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B2C.Static
+  Guest.BytecodeLevel.Static
 
   The certificate's lists of temporaries and frame runs, and a body's atoms.
 -/
 
 module
 
-public import LeanVM.Guest.B2C.ShareOk
-public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.TrieFacts
+public import Guest.BytecodeLevel.ShareOk
+public import Guest.CheckSound
+public import Guest.TrieFacts
 
 /-!
 # The certificate's lists

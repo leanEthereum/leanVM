@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.VectorHolds
+  Guest.Functions.Da.VectorHolds
 
   `da_factors`, `da_expand`, `da_column_offsets` and `da_vector`: their core IR gives their
   meanings.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.FactorsChk
-public import LeanVM.Guest.B1.Da.ExpandChk
-public import LeanVM.Guest.B1.Da.OffsetsChk
-public import LeanVM.Guest.B1.Da.VecFnChk
+public import Guest.Functions.Da.FactorsChk
+public import Guest.Functions.Da.ExpandChk
+public import Guest.Functions.Da.OffsetsChk
+public import Guest.Functions.Da.VecFnChk
 
 namespace LeanVM.Guest.B1.Da
 

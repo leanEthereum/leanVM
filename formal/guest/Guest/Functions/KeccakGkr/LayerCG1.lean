@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerCG1
+  Guest.Functions.KeccakGkr.LayerCG1
 
   `keccak_layer`'s body as its completeness sections, and the kernel facts the assembly needs
   about its stores.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerCSpec
-public import LeanVM.Guest.B1.KeccakGkr.LayerCF
-public import LeanVM.Guest.B1.KeccakGkr.StoreFacts
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+public import Guest.Functions.KeccakGkr.LayerCSpec
+public import Guest.Functions.KeccakGkr.LayerCF
+public import Guest.Functions.KeccakGkr.StoreFacts
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
 
 /-!
 # The sections and the stores

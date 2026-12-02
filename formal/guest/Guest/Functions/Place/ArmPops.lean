@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Place.ArmPops
+  Guest.Functions.Place.ArmPops
 
   An arm of `open_stacked`'s node pops, within a bound, its levels' `level_queries` entries in order.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmLift
-public import LeanVM.Guest.B1.Place.ArmMuteAll
+public import Guest.Functions.Place.ArmLift
+public import Guest.Functions.Place.ArmMuteAll
 
 /-!
 # An arm's pops

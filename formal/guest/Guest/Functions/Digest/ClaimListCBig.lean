@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ClaimListCBig
+  Guest.Functions.Digest.ClaimListCBig
 
   `claim_list_digest`'s big frame loop `claim_list_chain_loop0` (136 claims, 64 blocks), evaluated
   (by kernel evaluation), for its completeness: `grpcOk`'s parts, each a kernel check of its own.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimListCBig1
-public import LeanVM.Guest.B1.Digest.ClaimListCBig2
-public import LeanVM.Guest.B1.Digest.ClaimListCBig4
-public import LeanVM.Guest.B1.Digest.ClaimListCBig5
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Digest.ClaimListCBig1
+public import Guest.Functions.Digest.ClaimListCBig2
+public import Guest.Functions.Digest.ClaimListCBig4
+public import Guest.Functions.Digest.ClaimListCBig5
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Digest
 

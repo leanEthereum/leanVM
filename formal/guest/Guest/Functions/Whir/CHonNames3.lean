@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonNames3
+  Guest.Functions.Whir.CHonNames3
 
   The arms' callees' kinds at rate 3, by kernel evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonNames
+public import Guest.Functions.Whir.CHonNames
 
 namespace LeanVM.Guest.B1.Whir
 

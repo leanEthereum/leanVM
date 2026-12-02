@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkPre
+public import Guest.Cost.Price.Decoder.LinkPre
 
 /-!
 # The decoder compiled: the replay

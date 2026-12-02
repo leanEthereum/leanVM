@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Memory.GuestHints.Part6
+  Guest.Memory.GuestHints.Part6
 
   A kernel check of `chkH` on a range of the guest's functions.
 -/
 
 module
 
-public import LeanVM.Guest.Memory.GuestHints.Check
+public import Guest.Memory.GuestHints.Check
 
 namespace LeanVM.Guest.Memory
 

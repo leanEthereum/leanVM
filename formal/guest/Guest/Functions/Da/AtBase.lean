@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.AtBase
+  Guest.Functions.Da.AtBase
 
   What the placed completeness of `da_verify` and its callees shares: a leaf of atoms placed by
   its walk (`relAtIn_atoms`), a straight body's events, the trees' cells as one buffer
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.B1.Da.LevelsComplete
-import LeanVM.Guest.StmtsAppend
+public import Guest.Memory.Uniform
+public import Guest.Functions.Da.LevelsComplete
+import Guest.StmtsAppend
 
 /-!
 # Placed completeness, the shared part

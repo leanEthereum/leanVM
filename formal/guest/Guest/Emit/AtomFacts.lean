@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.AtomFacts
+  Guest.Emit.AtomFacts
 
   What an atom's instructions give when the run passes them: the atom's relation on the words
   of its values' cells, whatever builds the code.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.CoreLemmas
-public import LeanVM.Guest.Local.Step
+public import Guest.CheckSound
+public import Guest.CoreLemmas
+public import Guest.Local.Step
 
 /-!
 # An atom's instructions

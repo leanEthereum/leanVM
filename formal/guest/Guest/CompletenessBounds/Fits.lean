@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Budget.Fits
+  Guest.CompletenessBounds.Fits
 
   The deployed limits' caps keep the deployed budget's size within `2^30` and the coverage table
   below `2^23`.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.Budget.ClosedN
-public import LeanVM.Guest.Count.Deployed
-public import Statement.Corollaries
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.B1.Main.Plan
-public import LeanVM.Guest.GuestConst
+public import Guest.CompletenessBounds.ClosedN
+public import Guest.Count.Deployed
+public import Guest.Statement.Corollaries
+public import Guest.AcceptableChild
+public import Guest.Functions.Main.Plan
+public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
+import Guest.Data.Consts
 
 /-!
 # The nodes within the deployed limits

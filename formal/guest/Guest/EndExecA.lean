@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecA
+  Guest.EndExecA
 
   The bump pointer's track: past the prologue, the executor's next free cell is the top frame's
   cursor, and each frame below resumes where the frame above ends.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.EndExecCAlign
-public import LeanVM.Guest.Bridge.AllocLink
-public import LeanVM.Guest.Bridge.AllocSound
-public import LeanVM.Guest.Bridge.AllocCur
-public import LeanVM.Guest.Memory.Cursor
+public import Guest.EndExecCAlign
+public import Guest.Bridge.AllocLink
+public import Guest.Bridge.AllocSound
+public import Guest.Bridge.AllocCur
+public import Guest.Memory.Cursor
 
 /-!
 # The bump pointer's track

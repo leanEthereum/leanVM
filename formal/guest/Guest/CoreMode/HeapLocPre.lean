@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLocPre
+  Guest.CoreMode.HeapLocPre
 
   The lean heap check's checks of a body as a whole (`preBody`, `splitOk`) by recursors, over a body given by its
   chunks.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocK
+public import Guest.CoreMode.HeapLocK
 
 /-!
 # Whole-body checks by recursors

@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledEntry
-public import LeanVM.Ram.Price.Extractor.AsmNodes
+public import Zkvm.Cost.Extractor.CompiledEntry
+public import Zkvm.Cost.Price.Extractor.AsmNodes
 
 /-!
 # Compiled prices: the transcript's and the descent's bounds

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.Interface
+  Guest.Functions.Opening.Interface
 
   The interface of the WHIR queries (`opening_queries`, its inline `opening_query` and
   `novel_eval`): what a call establishes against the Spec's `foldRow` and `novelEval`
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.QueryWindowsT
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.B1.Opening.FoldAlg
-public import LeanVM.Guest.B1.Opening.QueriesT
-public import LeanVM.Protocol.RunWithHash
-public import LeanVM.Facts.MerkleLeaf
+public import Guest.Functions.Bits.QueryWindowsT
+public import Guest.AcceptableChild
+public import Guest.Functions.Opening.FoldAlg
+public import Guest.Functions.Opening.QueriesT
+public import Zkvm.FiatShamir.RunWithHash
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # The WHIR queries: the interface

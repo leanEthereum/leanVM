@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Tables.Keys
-public import Statement.Keccak
+public import Cost.Tables.Keys
+public import Common.Statement.Keccak
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
 

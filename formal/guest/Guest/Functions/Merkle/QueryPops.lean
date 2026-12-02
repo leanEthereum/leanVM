@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Merkle.QueryPops
+  Guest.Functions.Merkle.QueryPops
 
   At the honest values a query's entries are the honest hint generator's for its opening (`Hints.leafCells`, `Hints.climbSteps`), and a level's entries are `Hints.levelHints`', stream by stream.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPops
-public import LeanVM.Guest.B1.Merkle.HintPath
-public import LeanVM.Facts.MerkleLeaf
+public import Guest.Functions.Opening.QueriesPops
+public import Guest.Functions.Merkle.HintPath
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # A query's and a level's entries are the generator's

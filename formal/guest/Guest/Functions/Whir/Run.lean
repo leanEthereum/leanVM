@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.Run
+  Guest.Functions.Whir.Run
 
   Runs of the stacked opening with openings and commitments: composing them, a commitment, a
   query.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Run
-public import LeanVM.Guest.B1.Common.Phase
-public import LeanVM.Guest.B1.Whir.Interface
+public import Guest.Functions.Common.Run
+public import Guest.Functions.Common.Phase
+public import Guest.Functions.Whir.Interface
 
 /-!
 # Runs of the stacked opening (TRIAGE G #42)

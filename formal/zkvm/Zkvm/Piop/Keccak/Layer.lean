@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Keccak.Layer
+  Zkvm.Piop.Keccak.Layer
 
   The round-by-round soundness of one layer, `verifyKeccakLayer`: a specification from doom of
   "the claim holds of the states after the round" to doom of "the next claim holds of the states
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.Keccak.LayerSum
+public import Zkvm.Piop.Keccak.LayerSum
 
 /-!
 # One layer as a specification

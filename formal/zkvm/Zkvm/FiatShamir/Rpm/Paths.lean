@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Rpm.Paths
+  Zkvm.FiatShamir.Rpm.Paths
 
   The Keccak-256 evaluations a transcript holds (`keccakEvaluationsOfTranscript`, `Statement/LeanVm.lean`,
   on lane states) are `common`'s (`Common.pathsOf`, on byte states) read on lanes.
@@ -8,9 +8,9 @@
 module
 
 public import Common.Lanes
-import Statement.LeanVm
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.Extraction.Extractor
+import Zkvm.Statement.LeanVm
+public import Zkvm.FiatShamir.WithHash
+public import Zkvm.Extraction.Extractor
 
 @[expose] public section
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Exact.ColumnSelector
+  Guest.Functions.Exact.ColumnSelector
 
   `column_selector__L{κ}`, placed within its frame, by a tree exact on the memory: its digits are its honest
   valuation's.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.SelComplete
-public import LeanVM.Guest.Exact.Kids
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«column_selector__L»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Terminal.SelComplete
+public import Guest.Exact.Kids
+import Guest.ValRef
+import Guest.Data.ValNames.«column_selector__L»
+import Guest.StmtsAppend
 
 /-!
 # `column_selector`, exact

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsSoundLayer
+  Guest.Functions.Sig.SphincsSoundLayer
 
   A layer of `verify_sig_lean_sphincs` (`sp_layer`, `lean_ethereum.py`, after its counter) is sound: its encoding digest is the hash of `P`, `A0`,
   `key + WOTS_ENC`, the value it signs and the counter's four bytes, and its root the path's fold
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsSoundFors
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Sig.SphincsSoundFors
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # A layer, sound

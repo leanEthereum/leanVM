@@ -1,16 +1,16 @@
 /-
-  LeanVM.Protocol.Whir.Fast.Erasure
+  Pcs.Whir.Fast.Erasure
 
   Erasure interpolation through the additive transforms, and the decoder it gives.
 -/
 
 module
 
-public import LeanVM.Protocol.Whir.Fast.Descent
-public import LeanVM.Protocol.Whir.Fast.Derivative
-public import LeanVM.Protocol.Whir.Fast.LocatorWht
+public import Pcs.Whir.Fast.Descent
+public import Pcs.Whir.Fast.Derivative
+public import Pcs.Whir.Fast.LocatorWht
 import Mathlib.LinearAlgebra.Lagrange
-import LeanVM.ToMathlib.Array
+import Pcs.ToMathlib.Array
 
 /-!
 # Erasure decoding

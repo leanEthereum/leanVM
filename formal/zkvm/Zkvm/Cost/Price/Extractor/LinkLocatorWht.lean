@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledTransforms
-public import LeanVM.Ram.Price.Extractor.LinkTransforms
-public import LeanVM.Ram.Price.Extractor.LocatorWht
+public import Zkvm.Cost.Extractor.CompiledTransforms
+public import Zkvm.Cost.Price.Extractor.LinkTransforms
+public import Zkvm.Cost.Price.Extractor.LocatorWht
 
 /-!
 # Compiled prices within the models: the locator's values by the transforms

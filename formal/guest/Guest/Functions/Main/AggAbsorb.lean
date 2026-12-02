@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.AggAbsorb
+  Guest.Functions.Main.AggAbsorb
 
   `aggregate_claims`' absorbing loop (`aggregate_claims_loop0`): one child's words absorbed into the
   batching's sponge, row by row.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.AggFs
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Digest.Loops
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop0»
-import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.B1.Digest.Lists
+public import Guest.Functions.Main.AggFs
+public import Guest.Data.NameStrings
+public import Guest.Functions.Digest.Loops
+import Guest.ValRef
+import Guest.Data.ValNames.«aggregate_claims_loop0»
+import Guest.Functions.Common.Find
+import Guest.Functions.Digest.Lists
 
 /-!
 # `aggregate_claims_loop0`: the children's words

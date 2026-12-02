@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainHonestFit
+  Guest.Functions.Main.MainHonestFit
 
   `main`'s honest run fits its buffers and its bounds: each honest buffer has its `HeapBuf`'s
   size, the oracle's counts are within `main`'s bounds under the deployed limits, and the running
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.Batch.Def
-public import LeanVM.Guest.B1.Main.MainGoals
-public import LeanVM.Guest.B1.Main.Basic
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Batch.Node
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Batch.Def
+public import Guest.Functions.Main.MainGoals
+public import Guest.Functions.Main.Basic
+public import Guest.AcceptableChild
+public import Guest.Batch.Node
+public import Guest.Data.NameStrings
 
 /-!
 # `main`'s honest run fits

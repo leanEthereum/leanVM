@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtWords
+  Guest.Functions.Tables.VtWords
 
   `verify_tables`' words interface: what its bound needs of the frame sizes (`VtWords`) and of the weights
   (`VtWeights`), its bound over the bus depths and heights (`vtMax`) and its weight bound (`vtWeightB`).
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Lmax
-public import LeanVM.Guest.B1.Tables.VtC.Calls
-public import LeanVM.Guest.B1.Tables.VtC.Kids
-public import LeanVM.Guest.B1.Tables.FlatLiftT
-public import LeanVM.Guest.Budget.Static
-public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Memory.SizeTotal
-public import Statement.LeanVmGuest
+public import Guest.Functions.Lmax
+public import Guest.Functions.Tables.VerifyTablesComplete.Calls
+public import Guest.Functions.Tables.VerifyTablesComplete.Kids
+public import Guest.Functions.Tables.FlatLiftT
+public import Guest.CompletenessBounds.Static
+public import Guest.Memory.LoopPre
+public import Guest.Data.NameStrings
+public import Guest.Memory.SizeTotal
+public import Guest.Statement.LeanVmGuest
 
 /-!
 # `verify_tables`' words

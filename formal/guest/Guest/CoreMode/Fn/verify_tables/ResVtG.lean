@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtG
+  Guest.CoreMode.Fn.verify_tables.ResVtG
 
   `verify_tables`' block groups at its honest instances: each side's ranks name every group of the
   side, the groups' keys are nonzero; the groups' bases read in group order at the
@@ -8,15 +8,15 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.ExpQv
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtSt
-public import LeanVM.Guest.CoreMode.Fam.ResExp
-public import LeanVM.Guest.B1.Tables.Vt.Sort
-public import LeanVM.Guest.B1.Tables.Vt.Pads
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtL
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fn.verify_tables.ExpQv
+public import Guest.CoreMode.Fn.verify_tables.ResVtSt
+public import Guest.CoreMode.Fam.ResExp
+public import Guest.Functions.Tables.VerifyTables.Sort
+public import Guest.Functions.Tables.VerifyTables.Pads
+public import Guest.CoreMode.Fn.verify_tables.ResVtL
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_tables`' groups

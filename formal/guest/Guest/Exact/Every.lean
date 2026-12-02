@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Exact.Every
+  Guest.Exact.Every
 
   A predicate of every node of a call tree (`Tree.Every`), exactness as one (`ExactAt`), and the
   call-closed sets of functions on whose valid trees one holds for free (`Program.EveryIn`, `every_of_everyIn`).
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Exact.Defs
-public import LeanVM.Guest.Memory.SizeTotal
+public import Guest.Exact.Defs
+public import Guest.Memory.SizeTotal
 
 /-!
 # Every node

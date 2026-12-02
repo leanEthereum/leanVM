@@ -1,12 +1,12 @@
 /-
-  LeanVMTests.Firewall.Use
+  GuestTests.Firewall.Use
 
   The firewall canary's consumer of the glue: an edit of the data rebuilds none of it.
 -/
 
 module
 
-public import LeanVMTests.Firewall.Link
+public import GuestTests.Firewall.Link
 
 namespace LeanVMTests.Firewall
 

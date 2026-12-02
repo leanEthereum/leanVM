@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Placement.InterfaceP
+  Guest.Functions.Placement.InterfaceP
 
   B1 of `certify_placement`: the committed columns' log sizes, their order and offsets in the
   stack, as `check_opening_terminal` reads them (`PCtx`), and the statement of its soundness.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Base
-import LeanVM.Guest.GuestConst
+public import Guest.Functions.Tables.Base
+import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-public import LeanVM.Guest.Data.NameStrings
+import Guest.Data.Consts
+public import Guest.Data.NameStrings
 
 /-!
 # `certify_placement`: the interface

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Compile.Rom.History
+  Zkvm.FiatShamir.Compile.Rom.History
 
   The interactive history of a compiled verifier's run under recorded random-oracle answers:
   the run with every commitment replaced by the word extracted from the answers, the seeded
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Protocol.Compile.Rom.Extract
-public import LeanVM.Protocol.RunWithHash
+public import Zkvm.FiatShamir.Compile.Rom.Extract
+public import Zkvm.FiatShamir.RunWithHash
 
 /-!
 # The extracted history of a run

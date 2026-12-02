@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Bridge.ProgAlKeys
+  Guest.Bridge.ProgAlKeys
 
   The callees the alignment's tables name are compiled functions (`calleesOf_mem`), the guest's entries are
   keys of the tries (`entry_key`), and a trie built from a list holds only its pairs (`trieOf_mem`), apart from
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.Bridge.AlignDefs
-public import LeanVM.Guest.Bridge.ProgAlDefs
-public import LeanVM.Guest.B2C.FnIdx
-public import LeanVM.Guest.CheckSplit
-public import LeanVM.Guest.Bytecode
+public import Guest.Bridge.AlignDefs
+public import Guest.Bridge.ProgAlDefs
+public import Guest.BytecodeLevel.FnIdx
+public import Guest.CheckSplit
+public import Guest.Bytecode
 
 namespace LeanVM.Guest.Bridge
 

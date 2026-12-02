@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Prover.ExecuteCompleteOp
+public import Isa.Execute.CompleteOp
 
 /-!
 # The executor's `KECCAK` is complete

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.VerifyMath
+  Guest.Functions.Da.VerifyMath
 
   From the digests and sums `da_verify` computes, a witness that opens its claim
   (`Da.MatrixWitness.Opens`).
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Tree
-public import LeanVM.Guest.B1.Da.DualMath
-public import LeanVM.Guest.WithHashBridge
-public import LeanVM.Guest.Value.KeccakConst
-import LeanVM.ToMathlib.Finset
+public import Guest.Functions.Da.Tree
+public import Guest.Functions.Da.DualMath
+public import Guest.WithHashBridge
+public import Guest.Value.KeccakConst
+import Iop.ToMathlib.Finset
 import LeanDa.WithHashBridge
 
 /-!

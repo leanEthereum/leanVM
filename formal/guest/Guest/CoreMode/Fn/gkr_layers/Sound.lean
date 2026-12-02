@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.gkr_layers.Sound
+  Guest.CoreMode.Fn.gkr_layers.Sound
 
   `gkr_layers`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its exponent facts.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrQ
-public import LeanVM.Guest.CoreMode.Fn.gkr_layers.Data
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
+public import Guest.EndExecCoreRes
+public import Guest.CoreMode.Fn.verify_bus_gkr.ResGkrQ
+public import Guest.CoreMode.Fn.gkr_layers.Data
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_layers__L»
 
 namespace LeanVM.Guest.CoreMode.Own.gkr_layers
 

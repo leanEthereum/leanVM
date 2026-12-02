@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Digest.Lists
+  Guest.Functions.Digest.Lists
 
   Straight-line `KECCAK` chains over loaded cells, checked by evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.Chain
-import LeanVM.Guest.CoreIds
+public import Guest.Functions.Digest.Chain
+import Guest.CoreIds
 
 /-!
 # Chains over loaded cells

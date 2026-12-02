@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.Witness
+  Guest.Functions.Whir.Witness
 
   `open_stacked`'s witness: the stream words it reads, and its levels' `opening_queries` calls,
   inside their `level_queries` calls, whose frames hold the openings.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.InterfaceW
-public import LeanVM.Guest.B1.Whir.Calls
-public import LeanVM.Guest.B1.Opening.Witness
+public import Guest.Functions.Whir.InterfaceW
+public import Guest.Functions.Whir.Calls
+public import Guest.Functions.Opening.Witness
 
 /-!
 # `open_stacked`'s witness

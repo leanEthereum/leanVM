@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerCC
+  Guest.Functions.KeccakGkr.LayerCC
 
   `keccak_layer`'s pack rounds' setup and last record, completely.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerCB
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+public import Guest.Functions.KeccakGkr.LayerCB
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
 
 /-!
 # The pack rounds' setup and the last record, completely

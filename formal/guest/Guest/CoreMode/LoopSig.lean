@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.CoreMode.LoopSig
+  Guest.CoreMode.LoopSig
 
   A loop helper's mode signature as a heap signature: bounds over parameters' exponents.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreSlot
+public import Guest.CoreMode.CoreSlot
 
 /-!
 # A loop helper's signature, translated

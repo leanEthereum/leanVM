@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkInv
+  Guest.Functions.KeccakGkr.VkInv
 
   `verify_keccak`'s honest run read back: the sumchecks' rounds and a layer's words from an
   accepting carried run.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerSpec
-public import LeanVM.Guest.B1.KeccakGkr.VkSpec
-public import LeanVM.Guest.B1.Tables.RunF
-public import LeanVM.Guest.B1.KeccakGkr.LocalRounds
+public import Guest.Functions.KeccakGkr.LayerSpec
+public import Guest.Functions.KeccakGkr.VkSpec
+public import Guest.Functions.Tables.RunF
+public import Guest.Functions.KeccakGkr.LocalRounds
 
 /-!
 # Runs read back

@@ -1,7 +1,7 @@
 module
 
-public import Common.Indiff.Games
-public import Common.Indiff.Support
+public import Common.Indifferentiability.Games
+public import Common.Indifferentiability.Support
 public import Common.Fold
 
 -- Common/Indiff/Proj.lean

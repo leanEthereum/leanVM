@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Ref.Attr
+  Guest.Ref.Attr
 
   The simp set that unfolds a reference function's relation into its commands' meanings.
 -/

@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.Emit.ShareKSound
+  Guest.Emit.ShareKSound
 
   The sharing companion's soundness: on every returning path, one word per cell.
 -/
 
 module
 
-public import LeanVM.Guest.Emit.ShareK
-public import LeanVM.Guest.Emit.FaDefer
-public import LeanVM.Guest.Emit.Cpl.Seg
-public import LeanVM.Guest.B2C.ShareWSound
+public import Guest.Emit.ShareK
+public import Guest.Emit.FaDefer
+public import Guest.Emit.Complete.Seg
+public import Guest.BytecodeLevel.ShareWSound
 
 /-!
 # One word per cell, from the emitter's walk

@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.CoreMode.FramePass
+public import Guest.CoreMode.FramePass
 
 /-!
 # A long function's frame walk, from its windows

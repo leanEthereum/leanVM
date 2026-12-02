@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.VerifySub.H.Outs
+  Guest.Functions.VerifySub.Honest.Outs
 
   What `verify_sub`'s callees return on an honest child: their results, as their `Out` says.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Kids
+public import Guest.Functions.VerifySub.Honest.Kids
 
 /-!
 # The callees' results

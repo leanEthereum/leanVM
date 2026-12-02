@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Whir.OodW
+  Guest.Functions.Whir.OodW
 
   The out-of-domain claims' weights at the terminal point, summed.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.Flat
+public import Guest.Functions.Whir.Flat
 
 /-!
 # The out-of-domain weights

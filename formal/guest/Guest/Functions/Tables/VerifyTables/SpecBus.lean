@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.SpecBus
+  Guest.Functions.Tables.VerifyTables.SpecBus
 
   The specification's bus after the GKR walk (`busRest`) as a run: it reads the five framework
   words and returns the bus result `vtBus`.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.SpecRun
-public import LeanVM.Guest.B1.Tables.InterfaceP
+public import Guest.Functions.Tables.VerifyTables.SpecRun
+public import Guest.Functions.Tables.InterfaceP
 
 /-!
 # `busRest` as a run

@@ -1,7 +1,7 @@
 module
 
-public import Statement.Prover.Prove
-public import Statement.RandomPermutation
+public import Zkvm.Statement.Prover.Prove
+public import Common.Statement.RandomPermutation
 public import VCVio.EvalDist.ProbabilityNotation
 
 /-!
@@ -15,7 +15,7 @@ rate.
 
 The verifier (`leanVmVerifier π`) and the honest prover (`LeanVM.Prover.prove`) are written over a
 permutation `π` in any monad: in the model `π` is `Common.queryPermutation`, and with
-Keccak-f[1600] in `Id` they are the deployed ones. `Statement.Theorems` states knowledge soundness
+Keccak-f[1600] in `Id` they are the deployed ones. `Zkvm.Statement.Theorems` states knowledge soundness
 for the extractor a cost-machine program computes (`LeanVM.extractorComputedBy`,
 `CostMachine.lean`).
 -/

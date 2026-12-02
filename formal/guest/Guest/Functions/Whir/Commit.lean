@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.Commit
+  Guest.Functions.Whir.Commit
 
   A non-final level's next commitment, high part, OOD nonce, point and value and query nonce
   (`osCommit`), and the final level's lane and query nonce (`osFinalMsg`), soundly.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Folds
-public import LeanVM.Guest.B1.Fs.Message
-public import LeanVM.Guest.B1.Whir.SqLoop
+public import Guest.Functions.Whir.Folds
+public import Guest.Functions.FiatShamir.Message
+public import Guest.Functions.Whir.SqLoop
 
 /-!
 # The level's message

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerCPlacedBW
+  Guest.Functions.KeccakGkr.LayerCPlacedBW
 
   `keccak_layer`'s words at the deployed frame sizes (`B2C.fs`): the callees' words from their
   words certificates, the bound in numbers.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerCPlacedB
-public import LeanVM.Guest.Count.Words
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.KeccakGkr.LayerCPlacedB
+public import Guest.Count.Words
+public import Guest.Data.NameStrings
 
 /-!
 # `keccak_layer` within its words at `B2C.fs`

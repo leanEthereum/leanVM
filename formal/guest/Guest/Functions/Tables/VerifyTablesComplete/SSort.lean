@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.SSort
+  Guest.Functions.Tables.VerifyTablesComplete.SSort
 
   `verify_tables`' block certification holds on the honest valuation: the groups' keys and sizes
   stored, each side's ranks reading its groups in the honest order, the groups' bases stored, every
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.SGrpT
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTablesComplete.SGrpT
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The block certification, honestly

@@ -1,5 +1,5 @@
-import LeanVM.Wire.Encoding
-import LeanVM.Cli.Common
+import Zkvm.Wire.Encoding
+import Zkvm.Cli.Common
 
 /-!
 # `wire-diff`: the proof's wire encoding on byte files

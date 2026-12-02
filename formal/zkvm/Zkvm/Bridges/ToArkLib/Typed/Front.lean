@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Typed.Front
+  Zkvm.Bridges.ToArkLib.Typed.Front
 
   Front verifiers on ArkLib's typed interaction trees: the verifier that samples a fresh
   challenge at each of its nodes, reads the prover's moves, never queries an oracle, and returns

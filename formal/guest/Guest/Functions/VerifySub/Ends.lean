@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Ends
+  Guest.Functions.VerifySub.Ends
 
   Which deployed runs end with no ground challenge waiting: the phases of the deferring verifier
   and the stacked opening, for the carried sponges of the completeness direction.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.AcceptRun
-public import LeanVM.Protocol.Verifier.WhirTarget
+public import Guest.Functions.VerifySub.AcceptRun
+public import Pcs.Verifier.WhirTarget
 
 /-!
 # Runs ending with no ground challenge

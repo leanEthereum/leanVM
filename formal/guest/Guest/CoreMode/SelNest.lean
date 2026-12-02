@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.SelNest
+  Guest.CoreMode.SelNest
 
   A `match` the path reaches at the top level of a top-level `ite`'s branch (`selBr`): its selector is used by an
   atom the path walks.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.RouteWin
-public import LeanVM.Guest.CoreMode.WalkS
-public import LeanVM.Guest.Bridge.AlignRun
-public import LeanVM.Guest.Bridge.JumpCellsSound
-import LeanVM.ToMathlib.List
+public import Guest.CoreMode.RouteWin
+public import Guest.CoreMode.WalkS
+public import Guest.Bridge.AlignRun
+public import Guest.Bridge.JumpCellsSound
+import Iop.ToMathlib.List
 
 /-!
 # Reached `match`es in a branch

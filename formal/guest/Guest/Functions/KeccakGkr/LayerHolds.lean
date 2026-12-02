@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerHolds
+  Guest.Functions.KeccakGkr.LayerHolds
 
   `keccak_layer`'s two specializations meet `MeaningKeccakLayer`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerProof
-public import LeanVM.Guest.B1.KeccakGkr.LayerWeight0
-public import LeanVM.Guest.B1.KeccakGkr.LayerBody264
-public import LeanVM.Guest.B1.KeccakGkr.LayerBody265
-public import LeanVM.Guest.B1.Bits.Meaning
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.KeccakGkr.LayerProof
+public import Guest.Functions.KeccakGkr.LayerWeight0
+public import Guest.Functions.KeccakGkr.LayerBody264
+public import Guest.Functions.KeccakGkr.LayerBody265
+public import Guest.Functions.Bits.Meaning
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.VerifySub
 

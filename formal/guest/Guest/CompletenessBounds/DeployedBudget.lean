@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Budget.DeployedBudget
+  Guest.CompletenessBounds.DeployedBudget
 
   The deployed budget (`deployedBudget Bvf`): `mainBudget` at the deployed frame sizes, the static
   certificates' words (`Count.wSB`, `Count.wSK`) and counts (`Count.mainCounts`, `Budget/MvCount`), the children's
@@ -9,18 +9,18 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Budget.Final
-public import LeanVM.Guest.B2C.B2Final
-public import LeanVM.Guest.B2C.RunsFit
-public import LeanVM.Guest.B2C.CntWeight
-public import LeanVM.Guest.B1.Sig.XmssSegComplete
-public import LeanVM.Guest.B1.Sig.SphincsCompleteHolds
-public import LeanVM.Guest.Count.Instances
-public import LeanVM.Guest.Budget.MvCount
-public import LeanVM.Guest.B2C.ArmBound
-public import LeanVM.Guest.Budget.L5Count
-public import LeanVM.Guest.AcceptableChild
+public import Guest.CoreRef
+public import Guest.CompletenessBounds.Final
+public import Guest.BytecodeLevel.CompleteDeployed
+public import Guest.BytecodeLevel.RunsFit
+public import Guest.BytecodeLevel.CntWeight
+public import Guest.Functions.Sig.XmssSegComplete
+public import Guest.Functions.Sig.SphincsCompleteHolds
+public import Guest.Count.Instances
+public import Guest.CompletenessBounds.MvCount
+public import Guest.BytecodeLevel.ArmBound
+public import Guest.CompletenessBounds.L5Count
+public import Guest.AcceptableChild
 
 namespace LeanVM.Guest.Budget
 

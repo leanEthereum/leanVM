@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Rules.Kit
-import LeanVM.Ram.Code.Call
+public import Cost.Rules.Kit
+import Cost.Code.Call
 
 /-!
 # Core rules: calls, closures applied, bodies

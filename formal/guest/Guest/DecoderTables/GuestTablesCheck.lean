@@ -1,11 +1,11 @@
 module
 
-public import LeanVM.Guest.DecoderTables.GuestTables
-public import LeanVM.Guest.Glob
-import all LeanVM.Guest.Glob
-import all LeanVM.Guest.Data.Functions
+public import Guest.DecoderTables.GuestTables
+public import Guest.Glob
+import all Guest.Glob
+import all Guest.Data.Functions
 meta import Lean.Elab.Tactic
-import LeanVM.ToMathlib.List
+import Iop.ToMathlib.List
 
 /-!
 # The guest decoder's tables, checked

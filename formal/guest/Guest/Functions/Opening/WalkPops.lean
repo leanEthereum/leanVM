@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.WalkPops
+  Guest.Functions.Opening.WalkPops
 
   The witness-stream entries `walk_path`, inline in a query, pops: its path's siblings
   (`merkle_children`).
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesComplete3
-public import LeanVM.Guest.B1.Sig.PopsKit
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Opening.QueriesComplete3
+public import Guest.Functions.Sig.PopsKit
+import Guest.StmtsAppend
 
 /-!
 # `walk_path`'s pops

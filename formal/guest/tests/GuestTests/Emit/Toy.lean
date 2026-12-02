@@ -1,4 +1,4 @@
-import LeanVM.Guest.Emit.Check
+import Guest.Emit.Check
 
 /-!
 # Tests: the emitter on small functions

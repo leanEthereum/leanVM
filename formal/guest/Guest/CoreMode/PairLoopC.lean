@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.CoreMode.PairLoopC
+  Guest.CoreMode.PairLoopC
 
   The pairing at the jumps of a loop helper whose body has calls: its calls, its tail call, its return.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.PairLoop
+public import Guest.CoreMode.PairLoop
 
 /-!
 # The pairing at a loop helper's jumps, its body with calls

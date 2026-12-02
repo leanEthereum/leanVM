@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.StaticVec
+  Guest.Memory.StaticVec
 
   The static weight checker on vectors of weights: one walk of a body checks a certificate per
   coordinate (`chkFnV`), not counting words.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Static
+public import Guest.Memory.Static
 
 /-!
 # The checker on vectors

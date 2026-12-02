@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.LangVm
-public import LeanVM.Ram.Extractor.CompiledKeccak
+public import Zkvm.Cost.Lang
+public import Zkvm.Cost.Extractor.CompiledKeccak
 
 /-!
 # The fast extractor compiled: the forward answers, the seed, the skeleton's replay

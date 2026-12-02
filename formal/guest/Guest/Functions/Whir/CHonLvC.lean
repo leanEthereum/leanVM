@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonLvC
+  Guest.Functions.Whir.CHonLvC
 
   A non-final level's calls and memory at the honest data, from `OsHA`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonCall
-public import LeanVM.Guest.B1.Whir.CHonLvP
-public import LeanVM.Guest.B1.Whir.CHonMemLv
-public import LeanVM.Guest.B1.Fs.Templates
+public import Guest.Functions.Whir.CHonCall
+public import Guest.Functions.Whir.CHonLvP
+public import Guest.Functions.Whir.CHonMemLv
+public import Guest.Functions.FiatShamir.Templates
 
 /-!
 # A non-final level's calls, honestly

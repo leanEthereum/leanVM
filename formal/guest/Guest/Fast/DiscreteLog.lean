@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Fast.DiscreteLog
+  Guest.Fast.DiscreteLog
 
   The decoder's discrete-logarithm readers through the computable `discreteLog`: the
   precondition test, B1's `gLog` and `verify_sub`'s `cursorLen`.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Protocol.Extraction.Fast.DiscreteLog
-public import LeanVM.Guest.Located.ReplayFast
-public import LeanVM.Guest.B1.VerifySub.Proof
+public import Zkvm.Extraction.Fast.DiscreteLog
+public import Guest.Located.ReplayFast
+public import Guest.Functions.VerifySub.Proof
 
 /-!
 # The decoder's logarithms, computable

@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.CoreMode.RouteWin
+  Guest.CoreMode.RouteWin
 
   A long body's passes of `CfOk` (`honB`'s, `faOkB`'s), in windows.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.Route
-public import LeanVM.Guest.CoreMode.LoopWin
-import LeanVM.Guest.StmtsAppend
+public import Guest.CoreMode.Route
+public import Guest.CoreMode.LoopWin
+import Guest.StmtsAppend
 
 /-!
 # A long body's core data checks in windows

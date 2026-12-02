@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Batch.Children
+  Guest.Batch.Children
 
   A node's children, under the deployed IV with the node's deferred claim true: every child's
   proof is accepted by the deployed verifier and its deferred claim holds, unless a batching
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.Batch.Sound
-public import LeanVM.Protocol.Verifier.DeferredShape
-public import LeanVM.Guest.Batch.Node
-public import LeanVM.Guest.AcceptableChild
+public import Guest.Batch.Sound
+public import Zkvm.Verifier.DeferredShape
+public import Guest.Batch.Node
+public import Guest.AcceptableChild
 
 /-!
 # A node's children

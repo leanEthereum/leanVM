@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.TrieOf
+  Guest.CoreMode.TrieOf
 
   A set of keys as a trie of units, from the list of its keys: how generated data writes the frame
   walk's cut states' heap sets (`FSt.hq`, `hs`).
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.ExecCore
+public import Guest.ExecCore
 
 namespace LeanVM.Guest.CoreMode
 

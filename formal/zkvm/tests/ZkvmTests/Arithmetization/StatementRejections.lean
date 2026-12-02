@@ -1,4 +1,4 @@
-import LeanVMTests.Arithmetization.Statement
+import ZkvmTests.Arithmetization.Statement
 
 /-!
 # Tests: the constraint statement, rejections

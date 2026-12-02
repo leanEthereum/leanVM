@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.AggAt
+  Guest.Functions.Main.AggAt
 
   `aggregate_claims` in the uniform placed form: its buffers after its frame, holding the
   words an honest run leaves, its callees after them; it reads the children's words and writes the
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.AggComplete
-public import LeanVM.Guest.B1.Da.AtBase
-public import LeanVM.Guest.B1.Bits.GrindPlaced
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+public import Guest.Functions.Main.AggComplete
+public import Guest.Functions.Da.AtBase
+public import Guest.Functions.Bits.GrindPlaced
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«aggregate_claims»
 
 /-!
 # `aggregate_claims`, placed

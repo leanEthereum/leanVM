@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.EqKernel
+  Zkvm.EndToEnd.Front.EqKernel
 
   The verifier program's equality kernel `eq_kernel(point)` is CompPoly's `lagrangeBasis`, the
   first coordinate the lowest bit.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Complete.Tables
-import LeanVM.Protocol.ToCompPoly.Fingerprint
+public import Iop.Verifier.Tables
+import Zkvm.Bridges.ToCompPoly.Fingerprint
 public import Mathlib.Algebra.MvPolynomial.CommRing
-public import LeanVM.Protocol.Verifier.EqKernel
+public import Iop.Verifier.EqKernel
 
 /-!
 # The equality kernel

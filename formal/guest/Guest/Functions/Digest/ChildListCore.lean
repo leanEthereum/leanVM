@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ChildListCore
+  Guest.Functions.Digest.ChildListCore
 
   `child_claim_list_last__L{k}`'s honest valuation, with where its loads read: for its placed
   completeness.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListCLast
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_last__L»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Digest.ChildListCLast
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_last__L»
+import Guest.StmtsAppend
 
 /-!
 # The last child claims' honest valuation

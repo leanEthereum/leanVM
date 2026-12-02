@@ -1,5 +1,5 @@
 /-
-  LeanVM.Facts.Guest
+  Guest.Facts.Guest
 
   The guest's names the proofs share, moved here from `Statement/LeanVmGuest.lean`, names kept:
   the guest's bytecode (`End.bytecode`), the public input of a digest (`End.publicInputOf`), a
@@ -9,9 +9,9 @@
 
 module
 
-public import Statement.LeanVmGuest
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Coverage
+public import Guest.Statement.LeanVmGuest
+public import Guest.AcceptableChild
+public import Guest.Coverage
 
 namespace LeanVM.Guest
 

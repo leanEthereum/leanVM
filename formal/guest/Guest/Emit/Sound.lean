@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.Sound
+  Guest.Emit.Sound
 
   The verified emitter's soundness: a body's claim from its statements' claims, and `RunSound` of a
   function whose emitter checks pass.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Emit.CallSim
-public import LeanVM.Guest.Emit.CtlSim
-public import LeanVM.Guest.Emit.FaDefer
+public import Guest.Emit.CallSim
+public import Guest.Emit.CtlSim
+public import Guest.Emit.FaDefer
 
 /-!
 # The body's claim

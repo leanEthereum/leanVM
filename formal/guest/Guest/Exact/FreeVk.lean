@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.Exact.FreeVk
+  Guest.Exact.FreeVk
 
   `verify_keccak`'s callees with no computed hint in their subtrees are exact for free, by the kernel.
 -/
 
 module
 
-public import LeanVM.Guest.Exact.Free
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.CoreIds
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Exact.Free
+public import Guest.CoreRef
+public import Guest.CoreIds
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_keccak`'s free callees

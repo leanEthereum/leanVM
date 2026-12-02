@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Rpm.RomRelabel
+  Zkvm.FiatShamir.Rpm.RomRelabel
 
   The random oracles of `common` (on bytes) against those of
   `LeanVM/Protocol/Rom/Statement.lean` (on lanes): a computation read through the bijections of
@@ -9,10 +9,10 @@
 
 module
 
-public import LeanVM.Protocol.Rpm.Game
+public import Zkvm.FiatShamir.Rpm.Game
 import Common.Lemmas
 import Common.RomComm
-public import LeanVM.Protocol.WithHash
+public import Zkvm.FiatShamir.WithHash
 
 @[expose] public section
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Merkle.CapBody
+  Guest.Functions.Merkle.CapBody
 
   `verify_merkle_cap`'s body as a template, `mcBody (2^D)` at its deployed depths, for the witness-stream
   pops it makes (`CapPops.lean`: none); its meaning is its reference function's (`CapRef.lean`).
@@ -7,19 +7,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.CoreFind
-public import LeanVM.Guest.Pack.P4.Core
-public import LeanVM.Guest.Pack.P6.Core
-public import LeanVM.Guest.Pack.P11.Core
-public import LeanVM.Guest.Pack.P23.Core
-public import LeanVM.Guest.Pack.P42.Core
-public import LeanVM.Guest.Pack.P56.Core
-public import LeanVM.Guest.Pack.P61.Core
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_merkle_cap__L»
-import LeanVM.Guest.KernelLit
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.FiatShamir.Templates
+public import Guest.CoreFind
+public import Guest.Pack.P4.Core
+public import Guest.Pack.P6.Core
+public import Guest.Pack.P11.Core
+public import Guest.Pack.P23.Core
+public import Guest.Pack.P42.Core
+public import Guest.Pack.P56.Core
+public import Guest.Pack.P61.Core
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_merkle_cap__L»
+import Guest.KernelLit
+import Guest.StmtsAppend
 
 namespace LeanVM.Guest.B1
 

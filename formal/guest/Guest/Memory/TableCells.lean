@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.TableCells
+  Guest.Memory.TableCells
 
   The cells of `main`'s frame that `__jump_tables` writes: the guest's own data, apart from the
   honest memory (`Memory.lean`), which is generic over the program.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Code
-public import LeanVM.Guest.Data.FrameSizes
-public import LeanVM.Guest.Data.Functions
-import all LeanVM.Guest.Data.Functions
+public import Guest.Code
+public import Guest.Data.FrameSizes
+public import Guest.Data.Functions
+import all Guest.Data.Functions
 
 namespace LeanVM.Guest.Memory
 

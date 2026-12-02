@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.ResTabK
+  Guest.CoreMode.ResTabK
 
   The body's range checks' and constants' tries (`rcTK`, `constTS`) built for the kernel: one walk of the body by the
   recursors.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.ResTab
+public import Guest.CoreMode.ResTab
 
 /-!
 # The residuals' tries, for the kernel

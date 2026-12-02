@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToCompPoly.ProductTree
+  Zkvm.Bridges.ToCompPoly.ProductTree
 
   The product tree over a hypercube table: each layer multiplies adjacent entries of the layer
   below it, and the root is the product of the leaves. The layer identities a grand-product
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.ToCompPoly.Multilinear
+public import Iop.Bridges.ToCompPoly.Multilinear
 
 /-!
 # Product trees

@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Main.MainNoWit
+  Guest.Functions.Main.MainNoWit
 
   `main`'s callees with no witness hint in their subtree, `exponent_tables` and `statement_digest`, by the kernel.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Common.NoWitMute
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Common.NoWitMute
+public import Guest.CoreRef
+public import Guest.Data.NameStrings
 
 /-!
 # `main`'s callees without witness hints

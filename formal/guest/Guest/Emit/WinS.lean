@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.WinS
+  Guest.Emit.WinS
 
   Sharing's companion in windows: the walk with completeness's and sharing's hooks split at top-level
   statements, each piece an equation the kernel checks, both companions carried across.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Emit.WinC
-public import LeanVM.Guest.Emit.ShareK
+public import Guest.Emit.WinC
+public import Guest.Emit.ShareK
 
 /-!
 # Sharing in windows

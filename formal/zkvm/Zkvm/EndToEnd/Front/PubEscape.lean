@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.PubEscape
+  Zkvm.EndToEnd.Front.PubEscape
 
   The probability that one uniform challenge escapes the doom of a front phase, in the form the
   calculus of verifier programs states it: an average over `E`, bounded by a worst-case
@@ -8,9 +8,9 @@
 
 module
 
-import LeanVM.Protocol.Compile.Prog
+import Iop.RoundByRound.Prog
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
-public import LeanVM.Protocol.Field
+public import Iop.Field
 
 /-!
 # Escape averages of front phases

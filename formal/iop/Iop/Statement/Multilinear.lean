@@ -1,6 +1,6 @@
 module
 
-public import Statement.Field
+public import Common.Statement.Field
 
 /-!
 # Verifier arithmetic

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Memory.LoopPath
+  Guest.Memory.LoopPath
 
   A loop helper's path: its body without the tail, the tail's guard, then its tail call.
 -/
 
 module
 
-public import LeanVM.Guest.Memory.StaticSound
-public import LeanVM.Guest.Memory.StaticRun
+public import Guest.Memory.StaticSound
+public import Guest.Memory.StaticRun
 
 /-!
 # A loop helper's path

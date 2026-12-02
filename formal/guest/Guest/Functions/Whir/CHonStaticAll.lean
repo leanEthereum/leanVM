@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonStaticAll
+  Guest.Functions.Whir.CHonStaticAll
 
   Every arm's buffer facts at every rate.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonStatic0
-public import LeanVM.Guest.B1.Whir.CHonStatic1
-public import LeanVM.Guest.B1.Whir.CHonStatic2
-public import LeanVM.Guest.B1.Whir.CHonStatic3
+public import Guest.Functions.Whir.CHonStatic0
+public import Guest.Functions.Whir.CHonStatic1
+public import Guest.Functions.Whir.CHonStatic2
+public import Guest.Functions.Whir.CHonStatic3
 
 namespace LeanVM.Guest.B1.Whir
 

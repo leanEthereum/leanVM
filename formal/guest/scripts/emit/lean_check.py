@@ -1,7 +1,7 @@
 """The Lean emitter's check of the choices `gen.py` writes, test-only and outside the build: for each pack, a file
 stating `Emit.emitOk` (and `tablesOk`) of each of its functions at its choices, decided by the kernel
-(`decide +kernel`), compiled by `lean` against an existing build of `lean_vm` (`LEAN_PATH`, with
-`LeanVM.Guest.Emit.*` built). Prints the functions whose check fails. A function `conform.py` finds uncovered
+(`decide +kernel`), compiled by `lean` against an existing build of `guest` (`LEAN_PATH`, with
+`Guest.Emit.*` built). Prints the functions whose check fails. A function `conform.py` finds uncovered
 (a selector `Emit.selOk` does not bound) is left out and counted apart.
 
 Callees are written by their index (`Core.FnId`).
@@ -81,8 +81,8 @@ def theorem(prog, k, i):
 def core_modules():
     """The module stating each function's `core`, by stable name."""
     out = {}
-    for p in glob.glob(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Pack', '*', 'Core*.lean')):
-        mod = 'LeanVM.Guest.Pack.«%s».%s' % (os.path.basename(os.path.dirname(p)), os.path.basename(p)[:-5])
+    for p in glob.glob(os.path.join(LEAN_VM, 'Guest', 'Pack', '*', 'Core*.lean')):
+        mod = 'Guest.Pack.«%s».%s' % (os.path.basename(os.path.dirname(p)), os.path.basename(p)[:-5])
         t = open(p).read()
         parts = re.split(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»$', t, flags=re.M)
         for k, seg in zip(parts[1::2], parts[2::2]):
@@ -92,7 +92,7 @@ def core_modules():
 
 
 def pack_file(prog, pack, fns, cores):
-    mods = ['LeanVM.Guest.Emit.Check', 'LeanVM.Guest.Data.Pows', 'LeanVM.Guest.Pack.«%s».Bundle' % pack]
+    mods = ['Guest.Emit.Check', 'Guest.Data.Pows', 'Guest.Pack.«%s».Bundle' % pack]
     mods += sorted(set(cores[k] for k in fns))
     hdr = (''.join('import %s\n' % m for m in mods) +
            '\nset_option maxRecDepth 100000\nset_option maxHeartbeats 0\n'

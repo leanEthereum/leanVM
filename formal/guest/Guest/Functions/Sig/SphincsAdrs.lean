@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsAdrs
+  Guest.Functions.Sig.SphincsAdrs
 
   FIPS 205's 32-byte address as the guest's two cells
   (`lean_ethereum.py`, `crates/lean_sphincs/src/hash.rs`).
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.InterfaceP
+public import Guest.Functions.Sig.InterfaceP
 
 /-!
 # The address as two cells

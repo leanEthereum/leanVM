@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Fast.Assemble
+  Guest.Fast.Assemble
 
   The guest's assembly (`assembleArray`) compiled with `gpowFast`. Speed only:
   `LeanVM.Guest.Bytecode` imports it privately, so that `guestArray` is computed with it, and no
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.Code
-public import LeanVM.Guest.Fast.GPow
+public import Guest.Code
+public import Isa.Parameters.GPow
 
 /-!
 # The guest's assembly, compiled with fast powers of `g`

@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkDescentTrace
-public import LeanVM.Ram.Price.Extractor.LinkParts
+public import Zkvm.Cost.Price.Extractor.LinkDescentTrace
+public import Zkvm.Cost.Price.Extractor.LinkParts
 
 /-!
 # The descent's fields of `LinkParts`

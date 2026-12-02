@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Padding
+  Guest.Functions.Tables.Padding
 
   B1 for `padding_weight`: a table's padding weight at the bus point, and the certificate that
   its hinted log height is the least holding its rows, at each of its 31 specializations.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Interface
-public import LeanVM.Guest.B1.Tables.Basic
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«padding_weight__L»
-import LeanVM.Guest.Data.ValNames.«padding_weight__L0»
-import LeanVM.Guest.Data.ValNames.«padding_weight__L1»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Tables.Interface
+public import Guest.Functions.Tables.Basic
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«padding_weight__L»
+import Guest.Data.ValNames.«padding_weight__L0»
+import Guest.Data.ValNames.«padding_weight__L1»
+import Guest.StmtsAppend
 
 /-!
 # `padding_weight`

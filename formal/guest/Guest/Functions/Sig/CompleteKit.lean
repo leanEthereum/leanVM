@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.CompleteKit
+  Guest.Functions.Sig.CompleteKit
 
   Combinators for straight-line completeness proofs, a checker for sequential blocks, and where a
   codeword's and a path's hints lie.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsCongr
-public import LeanVM.Guest.B1.Sig.MerkleComplete
-public import LeanVM.Guest.B2C.KernelList
+public import Guest.Functions.Sig.WotsCongr
+public import Guest.Functions.Sig.MerkleComplete
+public import Guest.BytecodeLevel.KernelList
 
 /-!
 # A kit for completeness

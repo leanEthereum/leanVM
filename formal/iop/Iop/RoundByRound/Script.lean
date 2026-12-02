@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Complete.Script
+  Iop.RoundByRound.Script
 
   Honest provers as scripts: a program of the prover's moves that mirrors a verifier program,
   the strategy that replays it along a history, and the simulation relation under which the
@@ -8,9 +8,9 @@
 
 module
 
-public import Statement.Prover.Script
-public import LeanVM.Protocol.Compile.Prog
-public import LeanVM.Protocol.Compile.Strategy
+public import Iop.Statement.Prover.Script
+public import Iop.RoundByRound.Prog
+public import Iop.RoundByRound.Strategy
 
 /-!
 # Honest prover scripts

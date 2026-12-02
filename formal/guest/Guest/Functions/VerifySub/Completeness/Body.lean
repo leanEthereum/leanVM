@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.C.Body
+  Guest.Functions.VerifySub.Completeness.Body
 
   `verify_sub`'s statements hold on its honest valuation, from the memory's words and the
   oracle's values (`VsSecData`).
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.C.ValsB
-public import LeanVM.Guest.B1.Bits.GrindPlaced
-import LeanVM.Guest.B1.Common.KeyTrie
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import Guest.Functions.VerifySub.Completeness.ValsB
+public import Guest.Functions.Bits.GrindPlaced
+import Guest.Functions.Common.KeyTrie
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The body, honestly

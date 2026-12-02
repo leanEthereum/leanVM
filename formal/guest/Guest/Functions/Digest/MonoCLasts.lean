@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.MonoCLasts
+  Guest.Functions.Digest.MonoCLasts
 
   `child_claim_list_mono_last__L{k}`'s honest valuation, with where its loads read, and its
   placed completeness.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.MonoCLast
-public import LeanVM.Guest.B1.Digest.ChildListAt0
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Digest.MonoCLast
+public import Guest.Functions.Digest.ChildListAt0
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_mono_last__L»
+import Guest.StmtsAppend
 
 /-!
 # The walk's last claims, completely

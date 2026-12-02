@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CFinA
+  Guest.Functions.Whir.CFinA
 
   The body after the closing rounds, honestly: the finish's own buffers and the statements before
   its return at honest values.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinPt
-public import LeanVM.Guest.B1.Whir.CFinB
-public import LeanVM.Guest.B1.Whir.CFinRs
-public import LeanVM.Guest.B1.Whir.CFinO
-public import LeanVM.Guest.B1.Whir.FinishSound
-public import LeanVM.Guest.B1.Whir.RateCfg
+public import Guest.Functions.Whir.CFinPt
+public import Guest.Functions.Whir.CFinB
+public import Guest.Functions.Whir.CFinRs
+public import Guest.Functions.Whir.CFinO
+public import Guest.Functions.Whir.FinishSound
+public import Guest.Functions.Whir.RateCfg
 
 /-!
 # The finish, honestly

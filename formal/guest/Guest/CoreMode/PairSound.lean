@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.PairSound
+  Guest.CoreMode.PairSound
 
   What the pairing pass gives at each offset it reaches: the offset's hints consume its position's
   head flow hint atoms past reads, a `DEREF` consumes the `load` at its cells past reads, the oracle
@@ -9,9 +9,9 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.PairRun
-public import LeanVM.Guest.CoreMode.PairKEq
-public import LeanVM.Guest.Bridge.AlignSound
+public import Guest.CoreMode.PairRun
+public import Guest.CoreMode.PairKEq
+public import Guest.Bridge.AlignSound
 
 /-!
 # The pairing pass's soundness

@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledDecode
+public import Zkvm.Cost.Extractor.CompiledDecode
 
 /-!
 # The fast extractor compiled: the transcript's index

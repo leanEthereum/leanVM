@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkDescent
-public import LeanVM.Ram.Price.Extractor.LinkLevels
-public import LeanVM.Ram.Extractor.CompiledEntry
+public import Zkvm.Cost.Price.Extractor.LinkDescent
+public import Zkvm.Cost.Price.Extractor.LinkLevels
+public import Zkvm.Cost.Extractor.CompiledEntry
 
 /-!
 # Compiled prices within the models: the descent across levels, the stack, the totals

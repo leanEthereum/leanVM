@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCHon
+  Guest.Functions.KeccakGkr.VkCHon
 
   `verify_keccak`'s honest run: its data, read back from the accepting run, and what follows from
   it (the twelve layers' data, the openings, the results).
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkInv
-public import LeanVM.Guest.B1.KeccakGkr.LayerCHon
+public import Guest.Functions.KeccakGkr.VkInv
+public import Guest.Functions.KeccakGkr.LayerCHon
 
 /-!
 # `verify_keccak`'s honest run

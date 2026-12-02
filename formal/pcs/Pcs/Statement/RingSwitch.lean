@@ -1,9 +1,9 @@
 module
 
-public import Statement.Verifier.Multilinear
-public import Statement.Verifier.Stack
-public import Statement.LeanVmVerifier
-public import Statement.Verifier.Transcript
+public import Iop.Statement.Multilinear
+public import Iop.Statement.Stack
+public import Pcs.Statement.Parameters
+public import Common.Statement.Verifier.Transcript
 
 /-!
 # Ring switching

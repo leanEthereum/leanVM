@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.GuestFresh
+  Guest.Memory.GuestFresh
 
   The guest's core IR has fresh range-check temporaries (`Program.Fresh`), from its memory check
   (`memAll`).
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.GuestMem
+public import Guest.Memory.GuestMem
 
 namespace LeanVM.Guest
 

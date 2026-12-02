@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.Flat
+  Guest.Functions.Tables.VerifyTablesComplete.Flat
 
   `verify_tables`' body as the forward evaluator walks it: each top-level `ite`'s two branches in
   order, and each `assertNe` whose inverse a hint defined as the product it checks.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Base
-public import LeanVM.Guest.B1.Fwd.Canon
-public import LeanVM.Guest.B1.Fwd.FlatIte
+public import Guest.Functions.Tables.VerifyTables.Base
+public import Guest.Functions.ForwardEval.Canon
+public import Guest.Functions.ForwardEval.FlatIte
 
 /-!
 # The evaluation list

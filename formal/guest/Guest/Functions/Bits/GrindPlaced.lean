@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Bits.GrindPlaced
+  Guest.Functions.Bits.GrindPlaced
 
   `grind_check`'s expansion, placed: its atoms, its loads (the table reads, in the caller's
   words) and its exactness under the honest valuation.
@@ -7,16 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.Grind
-public import LeanVM.Guest.B1.Bits.GrindFwd
-public import LeanVM.Guest.B1.Bits.GrindRc
-public import LeanVM.Guest.B1.Bits.GrindWin
-public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.Memory.Size
-public import LeanVM.Guest.Memory.PopsNil
-public import LeanVM.Guest.B1.Main.RelAtInE
-public import LeanVM.Guest.Exact.Free
-public import LeanVM.Guest.Budget.Bounded
+public import Guest.Functions.Bits.Grind
+public import Guest.Functions.Bits.GrindFwd
+public import Guest.Functions.Bits.GrindRc
+public import Guest.Functions.Bits.GrindWin
+public import Guest.Memory.Uniform
+public import Guest.Memory.Size
+public import Guest.Memory.PopsNil
+public import Guest.Functions.Main.RelAtInE
+public import Guest.Exact.Free
+public import Guest.CompletenessBounds.Bounded
 
 /-!
 # `grind_check`, placed

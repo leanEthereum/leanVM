@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsSoundFors
+  Guest.Functions.Sig.SphincsSoundFors
 
   The FORS block of `verify_sig_lean_sphincs` (`sp_fors_tree`, `lean_ethereum.py`, and
   `T_k`, `lean_ethereum.py`) is sound: whatever secrets and children
@@ -9,7 +9,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsSoundPath
+public import Guest.Functions.Sig.SphincsSoundPath
 
 /-!
 # FORS, sound

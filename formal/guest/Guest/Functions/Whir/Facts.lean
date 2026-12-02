@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.Facts
+  Guest.Functions.Whir.Facts
 
   A candidate's static facts as one decidable proposition, for the kernel to decide, and what
   they give.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Levels
-public import LeanVM.Guest.B1.Whir.LrSound
-public import LeanVM.Guest.B1.Fs.Message
-public import LeanVM.Guest.B1.Eq.MeaningP
-public import LeanVM.Guest.B1.Merkle.Meaning
-public import LeanVM.Guest.B1.Whir.OqKey
-public import LeanVM.Guest.B1.Whir.TableKeys
-public import LeanVM.Guest.B1.Whir.DataSpec
-public import LeanVM.Guest.B1.Whir.HelperAll
+public import Guest.Functions.Whir.Levels
+public import Guest.Functions.Whir.LrSound
+public import Guest.Functions.FiatShamir.Message
+public import Guest.Functions.Eq.MeaningP
+public import Guest.Functions.Merkle.Meaning
+public import Guest.Functions.Whir.OqKey
+public import Guest.Functions.Whir.TableKeys
+public import Guest.Functions.Whir.DataSpec
+public import Guest.Functions.Whir.HelperAll
 
 /-!
 # A candidate's facts, decided

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecAFrSize
+  Guest.EndExecAFrSize
 
   A callee frame's hint reserves the next callee's block: `FrameSize alignA`, from the frame size
   check (`Bridge.frChk`) at the call the hint's site makes.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.EndExecAFrame
-public import LeanVM.Guest.CoreMode.Fam.ResT
-public import LeanVM.Guest.CoreMode.Fam.Down
-public import LeanVM.Guest.Bridge.AllocFrDefs
-public import LeanVM.Guest.Bridge.AllocChk.All
+public import Guest.EndExecAFrame
+public import Guest.CoreMode.Fam.ResT
+public import Guest.CoreMode.Fam.Down
+public import Guest.Bridge.AllocFrDefs
+public import Guest.Bridge.AllocChk.All
 
 /-!
 # The callee frames' sizes

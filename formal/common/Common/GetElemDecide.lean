@@ -1,5 +1,5 @@
 /-
-  LeanVM.GetElemDecide
+  Common.GetElemDecide
 
   `xs[i]` at a literal index: its bound by `decide`, before the core extensions.
 -/

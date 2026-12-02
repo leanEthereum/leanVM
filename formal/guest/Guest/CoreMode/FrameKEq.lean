@@ -1,12 +1,12 @@
 module
 
-public import LeanVM.Guest.CoreMode.FrameK
-public import LeanVM.Guest.CoreMode.FrameSlice
-public import LeanVM.Guest.CoreMode.PairDefs
-public import LeanVM.Guest.Pow
-import LeanVM.Guest.CheckSplit
-import LeanVM.Guest.Bridge.JumpCellsPack
-import LeanVM.Guest.Bridge.AlignRun
+public import Guest.CoreMode.FrameK
+public import Guest.CoreMode.FrameSlice
+public import Guest.CoreMode.PairDefs
+public import Guest.Pow
+import Guest.CheckSplit
+import Guest.Bridge.JumpCellsPack
+import Guest.Bridge.AlignRun
 
 /-!
 # The kernel's frame walk is the frame walk

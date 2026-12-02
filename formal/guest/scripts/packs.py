@@ -1,4 +1,4 @@
-"""The pack of a function's generated data, as `LeanVM/Guest/PackHash.lean` computes it: 32-bit
+"""The pack of a function's generated data, as `Guest/PackHash.lean` computes it: 32-bit
 FNV-1a over the stable name's UTF-8 bytes, mod the family's pack count."""
 
 

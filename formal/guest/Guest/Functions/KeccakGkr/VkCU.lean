@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCU
+  Guest.Functions.KeccakGkr.VkCU
 
   `verify_keccak`'s frames match its callees as it places them.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCT
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import Guest.Functions.KeccakGkr.VkCT
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The frames

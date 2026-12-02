@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.InstanceWith
+  Zkvm.EndToEnd.Front.InstanceWith
 
   The leanISA instance with any Keccak region: the deployed one at `QKECCAK`, the
   reduction-blind one with none. Everything the bus, the table sumcheck and the public input read
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.LeanIsa
+public import Zkvm.Piop.LeanIsa
 
 /-!
 # The leanISA instance with any Keccak region

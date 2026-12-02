@@ -1,9 +1,9 @@
 module
 
-public import Statement.Verifier.Bus
-public import Statement.Verifier.Whir
-public import Statement.Verifier.Keccak
-public import Statement.Verifier.RingSwitch
+public import Zkvm.Statement.Verifier.Bus
+public import Pcs.Statement.Whir
+public import Zkvm.Statement.Verifier.Keccak
+public import Pcs.Statement.RingSwitch
 
 /-!
 # The leanVM verifier

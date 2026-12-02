@@ -1,12 +1,12 @@
 /-
-  LeanVM.Protocol.EndToEnd.Sound.SkelPairs
+  Zkvm.EndToEnd.Sound.SkelPairs
 
   The skeleton's replay and the decoders on events reduced to the values they carry.
 -/
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Sound.SkelDecode
+public import Zkvm.EndToEnd.Sound.SkelDecode
 
 /-!
 # Replay and decoding on pairs

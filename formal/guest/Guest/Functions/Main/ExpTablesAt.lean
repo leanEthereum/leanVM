@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Main.ExpTablesAt
+  Guest.Functions.Main.ExpTablesAt
 
   `exponent_tables` placed at a frame pointer: its one table after its frame, returned.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Bits.Tables
-public import LeanVM.Guest.B1.Da.AtBase
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«exponent_tables»
-import LeanVM.Guest.LitRef
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Bits.Tables
+public import Guest.Functions.Da.AtBase
+import Guest.ValRef
+import Guest.Data.ValNames.«exponent_tables»
+import Guest.LitRef
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `exponent_tables`, placed

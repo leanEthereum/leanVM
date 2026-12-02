@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Compile.Rom.Replay
+  Zkvm.FiatShamir.Compile.Rom.Replay
 
   The replay of a verifier program: the extracted run without commitments' words and with openings
   returned unverified, under partial permutation answers, and the permutation inputs it makes.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Protocol.Compile.Rom.History
+public import Zkvm.FiatShamir.Compile.Rom.History
 
 /-!
 # The replay

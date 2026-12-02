@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.WalkOs
+  Guest.WalkOs
 
   `open_stacked`'s cut obligations (`CutsKnown`): its window table, and at each level's dispatch
   into `level_queries`, at each rate's arm, the callee's windows (`lqTag`) on its window pointers,
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.WalkLq
-public import LeanVM.Guest.WalkOsPre
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«open_stacked__L»
+public import Guest.WalkLq
+public import Guest.WalkOsPre
+import Guest.ValRef
+import Guest.Data.ValNames.«open_stacked__L»
 
 /-!
 # `open_stacked`'s walk obligations

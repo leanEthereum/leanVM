@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ClaimListCChk
+  Guest.Functions.Digest.ClaimListCChk
 
   `claim_list_digest`'s branches, `claim_list_chain` and its group loop `claim_list_chain_loop1`, evaluated (by
   kernel evaluation), for their completeness.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimList
-public import LeanVM.Guest.B1.Digest.LoopComplete
-public import LeanVM.Guest.B1.Fwd.Canon
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«claim_list_digest»
-import LeanVM.Guest.Data.ValNames.«claim_list_chain»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Digest.ClaimList
+public import Guest.Functions.Digest.LoopComplete
+public import Guest.Functions.ForwardEval.Canon
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«claim_list_digest»
+import Guest.Data.ValNames.«claim_list_chain»
+import Guest.StmtsAppend
 
 /-!
 # `claim_list_digest`, evaluated

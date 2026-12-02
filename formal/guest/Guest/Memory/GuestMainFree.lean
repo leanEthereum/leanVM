@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.Memory.GuestMainFree
+  Guest.Memory.GuestMainFree
 
   No function of the guest calls `main` (`mainFree_all`), from its memory check (`memAll`).
 -/
 
 module
 
-public import LeanVM.Guest.Memory.GuestMem
-public import LeanVM.Guest.Memory.SizeTotal
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Memory.GuestMem
+public import Guest.Memory.SizeTotal
+public import Guest.Data.NameStrings
 
 /-!
 # No function of the guest calls `main`

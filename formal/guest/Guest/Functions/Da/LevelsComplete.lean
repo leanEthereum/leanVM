@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.LevelsComplete
+  Guest.Functions.Da.LevelsComplete
 
   `da_levels`, completely: a tree's levels in memory give each specialization's relation, its
   returns the root's cells.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.LevelsCChk0
-public import LeanVM.Guest.B1.Da.LevelsCChk1
-public import LeanVM.Guest.B1.Da.LevelsSound
-public import LeanVM.Guest.B1.Digest.LoopComplete
-public import LeanVM.Guest.B1.Digest.PairComplete
-public import LeanVM.Guest.B1.Digest.ListsComplete
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_levels__L»
+public import Guest.Functions.Da.LevelsCChk0
+public import Guest.Functions.Da.LevelsCChk1
+public import Guest.Functions.Da.LevelsSound
+public import Guest.Functions.Digest.LoopComplete
+public import Guest.Functions.Digest.PairComplete
+public import Guest.Functions.Digest.ListsComplete
+import Guest.ValRef
+import Guest.Data.ValNames.«da_levels__L»
 
 /-!
 # `da_levels`, completely

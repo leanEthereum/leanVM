@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsLayersComplete
+  Guest.Functions.Sig.SphincsLayersComplete
 
   A layer of `verify_sig_lean_sphincs` (`sp_layer`, `lean_ethereum.py`,
   after its counter) is complete: its encoding hashed, the key's leaf by the call of `sp_wots`, the
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsForsComplete
-public import LeanVM.Guest.B1.Sig.SphincsSoundLayer
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Sig.SphincsForsComplete
+public import Guest.Functions.Sig.SphincsSoundLayer
+public import Guest.Data.NameStrings
 
 /-!
 # A layer, complete

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.InterfaceP
+  Guest.Functions.Terminal.InterfaceP
 
   B1 of `check_opening_terminal`: the stacked opening's transparent weight, what `verify_sub`
   hands the terminal, and the statement of its soundness.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Guest.B1.Tables.InterfaceP
-public import LeanVM.Guest.B1.Placement.InterfaceP
-public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
-public import LeanVM.Guest.Data.NameStrings
+public import Zkvm.Verifier.Claims
+public import Guest.Functions.Tables.InterfaceP
+public import Guest.Functions.Placement.InterfaceP
+public import Guest.Functions.KeccakGkr.InterfaceP
+public import Guest.Data.NameStrings
 
 /-!
 # `check_opening_terminal`: the interface

@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.SlowQuery
+  Guest.Functions.Whir.SlowQuery
 
   B1 for `residual_query_slow`: a query's unfactored weight on a level with a zero challenge.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.SlowT
-public import LeanVM.Guest.B1.Whir.ResQuery
-public import LeanVM.Guest.B1.Whir.Flat
+public import Guest.Functions.Whir.SlowT
+public import Guest.Functions.Whir.ResQuery
+public import Guest.Functions.Whir.Flat
 
 /-!
 # `residual_query_slow`

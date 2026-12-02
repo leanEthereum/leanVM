@@ -1,7 +1,7 @@
 module
 
-public import Statement.CostMachine
-import LeanVM.Facts.Encode
+public import Zkvm.Statement.CostMachine
+import Zkvm.Facts.Encode
 
 /-!
 # The flat encoder of an execution

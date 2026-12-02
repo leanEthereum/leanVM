@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Accept
+  Guest.Functions.VerifySub.Accept
 
   The deferring verifier accepts a proof whose phases run as `verify_sub`'s callees establish.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Split
-public import LeanVM.Guest.B1.Whir.Run
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.WithHashBridge
+public import Guest.Functions.VerifySub.Split
+public import Guest.Functions.Whir.Run
+public import Zkvm.FiatShamir.WithHash
+public import Zkvm.FiatShamir.WithHashBridge
 
 /-!
 # Acceptance from the phases' runs

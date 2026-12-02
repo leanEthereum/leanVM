@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.H.Own
+  Guest.Functions.VerifySub.Honest.Own
 
   `verify_sub`'s own buffers on an honest child and the oracle of its honest valuation: the
   allocations' pointers and the callees' returns.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Runs
-public import LeanVM.Guest.B1.VerifySub.C.Own
-public import LeanVM.Guest.B1.VerifySub.C.Hon
-public import LeanVM.Guest.Hints
-public import LeanVM.Guest.B1.Bits.GrindFwd
+public import Guest.Functions.VerifySub.Honest.Runs
+public import Guest.Functions.VerifySub.Completeness.Own
+public import Guest.Functions.VerifySub.Completeness.Hon
+public import Guest.Hints
+public import Guest.Functions.Bits.GrindFwd
 
 /-!
 # The own buffers and the oracle

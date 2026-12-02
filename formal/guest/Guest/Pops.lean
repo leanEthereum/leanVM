@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Pops
+  Guest.Pops
 
   The witness-stream entries an evaluation of the core IR pops, in execution order: a block's (`FallPops`) and a call tree's (`Tree.pops`).
 -/
 
 module
 
-public import LeanVM.Guest.Memory.Eval
+public import Guest.Memory.Eval
 
 /-!
 # The pops

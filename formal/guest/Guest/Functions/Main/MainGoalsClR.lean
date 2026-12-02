@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsClR
+  Guest.Functions.Main.MainGoalsClR
 
   `main`'s two claim lists' digests on its honest run (route R): within their bounds by trees of honest shape popping the claim list's honest pushes (`MainGoalsRR.clx`, `.cls`), and their `MainSegs` facts.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimListPops
-public import LeanVM.Guest.B1.Main.MainGoalsHKid
-public import LeanVM.Guest.Budget.FinalP
-public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
-public import LeanVM.Guest.Budget.Final
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Digest.ClaimListPops
+public import Guest.Functions.Main.MainGoalsHKid
+public import Guest.CompletenessBounds.FinalP
+public import Guest.Functions.Main.MainHonestBudgetBR
+public import Guest.CompletenessBounds.Final
+public import Guest.Data.NameStrings
 
 /-!
 # `main`'s claim lists, with their pops

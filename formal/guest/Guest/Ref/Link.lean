@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Ref.Link
+  Guest.Ref.Link
 
   A compiled function is its reference function: a check the kernel evaluates per specialization,
   and its soundness.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.Ref.Lang
-public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.CoreLemmas
-public import LeanVM.Guest.Value.KeccakSponge
-public import LeanVM.Guest.Renumber
-import LeanVM.Guest.Value.FieldBits
+public import Guest.Ref.Lang
+public import Guest.Functions.Common.Basic
+public import Guest.CoreLemmas
+public import Guest.Value.KeccakSponge
+public import Guest.Renumber
+import Guest.Value.FieldBits
 
 /-!
 # Linking a core function to a reference function

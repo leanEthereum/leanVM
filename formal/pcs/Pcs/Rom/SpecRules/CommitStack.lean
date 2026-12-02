@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Compile.SpecRules.CommitStack
+  Pcs.Rom.SpecRules.CommitStack
 
   The stack's commitment with any postcondition, a rule of the specification calculus the end-to-end
   assembly needs.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Sound.Frame
-public import Statement.Verifier.Whir
+public import Iop.RoundByRound.SpecRules.Frame
+public import Pcs.Statement.Whir
 
 /-!
 # The stack's commitment with any postcondition

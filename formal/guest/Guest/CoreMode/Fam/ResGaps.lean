@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.ResGaps
+  Guest.CoreMode.Fam.ResGaps
 
   `ExecGaps` assembled from its parts, the residuals at the honest frames and the termination facts
   at the entered instances (`Res.lean`).
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.Res
-public import LeanVM.Guest.EndExecGaps
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fam.Res
+public import Guest.EndExecGaps
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 

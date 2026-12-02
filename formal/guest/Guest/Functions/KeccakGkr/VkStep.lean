@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkStep
+  Guest.Functions.KeccakGkr.VkStep
 
   A step of `verify_keccak`: the claim's segment weights, its `ι` term, the layer.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkFirst
-public import LeanVM.Guest.B1.KeccakGkr.KFormMath
-public import LeanVM.Guest.B1.KeccakGkr.LayerHolds
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.VkFirst
+public import Guest.Functions.KeccakGkr.KFormMath
+public import Guest.Functions.KeccakGkr.LayerHolds
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
+import Guest.StmtsAppend
 
 namespace LeanVM.Guest.B1.VerifySub
 

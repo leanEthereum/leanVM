@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.CoreMode.HintW
+  Guest.CoreMode.HintW
 
   What a flow hint with a heap destination writes: its run of cells from its pointer's exponent.
 -/
 
 module
 
-public import LeanVM.Guest.Mode.SoundHint
+public import Guest.Mode.SoundHint
 
 /-!
 # Heap hints write their destinations

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssSegLayerC
+  Guest.Functions.Sig.XmssSegLayerC
 
   A layer of leanXMSS's check inline in `main_loop2`, after its message digest, up to its one-time
   leaf, completes: the step addresses, the codeword at the digest's digits and the leaf's
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssSegCodeC
-public import LeanVM.Guest.B1.Sig.XmssSegSound
-public import LeanVM.Guest.B1.Sig.XmssCore
+public import Guest.Functions.Sig.XmssSegCodeC
+public import Guest.Functions.Sig.XmssSegSound
+public import Guest.Functions.Sig.XmssCore
 
 /-!
 # A layer up to its leaf, complete

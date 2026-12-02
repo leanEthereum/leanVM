@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.PackHash
+  Guest.PackHash
 
   Which pack module holds a function's generated checks: a stable hash of its stable name.
 -/

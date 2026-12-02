@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.VbgC
+  Guest.Functions.Gkr.VbgC
 
   `verify_bus_gkr`'s body, completely: on a memory holding the tables, the root-most step's and
   the layers' words, the last slot and the values' buffer, its honest valuation satisfies the
@@ -8,17 +8,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.VbgOdd
-public import LeanVM.Guest.B1.Gkr.VbgCK
-public import LeanVM.Guest.B1.Gkr.Loop8Complete
-public import LeanVM.Guest.B1.Gkr.GlCIter
-public import LeanVM.Guest.B1.Selectors.LayoutBasic
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Word
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
-import LeanVM.Guest.KernelLit
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Gkr.VbgOdd
+public import Guest.Functions.Gkr.VbgCK
+public import Guest.Functions.Gkr.Loop8Complete
+public import Guest.Functions.Gkr.GlCIter
+public import Guest.Functions.Selectors.LayoutBasic
+public import Guest.Data.NameStrings
+public import Guest.Word
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_bus_gkr»
+import Guest.KernelLit
+import Guest.StmtsAppend
 
 /-!
 # `verify_bus_gkr`'s body, completely

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.Calls
+  Guest.Functions.Whir.Calls
 
   `open_stacked`'s template's `level_queries` dispatches and the stream words it reads, from the
   templates alone: what `scripts/whir-tables.lean` reads before the proofs are built.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.HelperT
-public import LeanVM.Guest.B1.Opening.QueriesLoops
+public import Guest.Functions.Whir.HelperT
+public import Guest.Functions.Opening.QueriesLoops
 
 namespace LeanVM.Guest.B1.Whir
 

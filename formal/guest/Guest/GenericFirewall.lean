@@ -1,7 +1,7 @@
-import LeanVM.Guest.Pow
-import LeanVM.Guest.Memory
-import LeanVM.Guest.Memory.StaticRun
-import LeanVM.Guest.CoreMode.HeapCWinF
+import Guest.Pow
+import Guest.Memory
+import Guest.Memory.StaticRun
+import Guest.CoreMode.HeapCWinF
 
 /-! **Definitions about any program import no program's data.** The powers of `g` (`Pow`, over the
 digit tables `Data.GTab`), the honest memory (`Memory`), the static checkers' walk by ranges
@@ -16,13 +16,13 @@ data. -/
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
-  let forbidden := [`Statement.Data, `Statement.LeanVmGuest, `LeanVM.Guest.Pack, `LeanVM.Guest.Glob,
-    `LeanVM.Guest.CoreData, `LeanVM.Guest.FunctionTable, `LeanVM.Guest.Bytecode]
-  let allowed := [`LeanVM.Guest.Data.GTab]
+  let forbidden := [`Guest.Statement.Data, `Guest.Statement.LeanVmGuest, `Guest.Pack, `Guest.Glob,
+    `Guest.CoreData, `Guest.FunctionTable, `Guest.Bytecode]
+  let allowed := [`Guest.Data.GTab]
   let data : Std.HashMap Name ModuleData :=
     (env.header.moduleNames.zip env.header.moduleData).foldl (fun m (n, d) ↦ m.insert n d) {}
-  for root in [`LeanVM.Guest.Pow, `LeanVM.Guest.Memory, `LeanVM.Guest.Memory.StaticRun,
-      `LeanVM.Guest.CoreMode.HeapCWinF] do
+  for root in [`Guest.Pow, `Guest.Memory, `Guest.Memory.StaticRun,
+      `Guest.CoreMode.HeapCWinF] do
     let mut seen : NameSet := {}
     let mut todo := #[root]
     while !todo.isEmpty do
@@ -34,7 +34,7 @@ open Lean Elab Command in
         for i in d.imports do
           if i.isExported || i.isMeta then todo := todo.push i.module
     let reached := seen.toList.filter fun m ↦ !allowed.contains m &&
-      (forbidden.any (·.isPrefixOf m) || (`LeanVM.Guest.Data).isPrefixOf m)
+      (forbidden.any (·.isPrefixOf m) || (`Guest.Data).isPrefixOf m)
     unless reached.isEmpty do
       throwError m!"`{root}` shows the guest's data {reached}: keep it out (see \
         `LeanVM/Guest/GenericFirewall.lean`)"

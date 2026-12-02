@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Whir.AffineCombinerParams
+  Pcs.Proximity.AffineCombinerParams
 
   The interpolation parameters of the affine MCA error and the error's numerator, as decidable
   integer conditions. Candidate for ArkLib.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Whir.JohnsonCount
+public import Pcs.Proximity.JohnsonCount
 
 /-!
 # Interpolation parameters

@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.EndExecYShape
+  Guest.EndExecYShape
 
   The honest pushes read the bytecode only through its length: `PushShape`.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecY
-public import LeanVM.Protocol.Verifier.Phases
-public import LeanVM.Protocol.Extraction.Fast.AfterRoot
+public import Guest.EndExecY
+public import Zkvm.Verifier.Phases
+public import Zkvm.Extraction.Fast.AfterRoot
 
 /-!
 # The honest pushes and the bytecode's length

@@ -1,11 +1,11 @@
 module
 
-public import LeanVM.Ram.Lang.Encoding
-public import LeanVM.Protocol.Extraction.Fast.Transcript
-public import LeanVM.Protocol.Extraction.Fast.Address
-import all LeanVM.Protocol.Extraction.Fast.SortedMap
-import all LeanVM.Protocol.Extraction.Fast.Lookup
-import all LeanVM.Protocol.Extraction.Fast.Replay
+public import Cost.Lang.Encoding
+public import Zkvm.Extraction.Fast.Transcript
+public import Zkvm.Extraction.Fast.Address
+import all Zkvm.Extraction.Fast.SortedMap
+import all Zkvm.Extraction.Fast.Lookup
+import all Zkvm.Extraction.Fast.Replay
 
 /-!
 # The fast extractor's data and rewrites

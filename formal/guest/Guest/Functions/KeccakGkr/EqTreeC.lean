@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.EqTreeC
+  Guest.Functions.KeccakGkr.EqTreeC
 
   `eqtree` on an evaluated valuation: with the point's words and the tree's levels in memory, the
   template holds.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Eq.EqTree
-public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
+public import Guest.Functions.Eq.EqTree
+public import Guest.Functions.KeccakGkr.LayerCBlock
 
 /-!
 # `eqtree`, completely

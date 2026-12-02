@@ -1,6 +1,6 @@
 module
 
-public import Statement.Verifier.Bus
+public import Zkvm.Statement.Verifier.Bus
 
 /-!
 # Keccak, by GKR over its rounds

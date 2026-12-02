@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Child.Accepted
+  Guest.Child.Accepted
 
   A child the deferring verifier accepts, its openings agreeing in the caps, is one the guest
   program accepts: its stack log and its stream follow from the acceptance.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Child.Reads
-public import LeanVM.Guest.B1.VerifySub.Sizes
-public import LeanVM.Protocol.Verifier.Phases
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Facts.BytecodeShape
+public import Guest.AcceptableChild
+public import Guest.Child.Reads
+public import Guest.Functions.VerifySub.Sizes
+public import Zkvm.Verifier.Phases
+public import Zkvm.Verifier.Claims
+public import Guest.Facts.BytecodeShape
 
 /-!
 # Children the verifier accepts

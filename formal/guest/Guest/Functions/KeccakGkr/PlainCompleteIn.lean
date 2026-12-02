@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.PlainCompleteIn
+  Guest.Functions.KeccakGkr.PlainCompleteIn
 
   `keccak_plain_rounds`, completely and with its loads placed: its relation by a tree loading only
   the stream words at the cursor and the challenges' slots at the point.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.PlainComplete41
-public import LeanVM.Guest.B1.KeccakGkr.RecIn
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_plain_rounds__L»
+public import Guest.Functions.KeccakGkr.PlainComplete41
+public import Guest.Functions.KeccakGkr.RecIn
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_plain_rounds__L»
 
 /-!
 # `keccak_plain_rounds`' loads

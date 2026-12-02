@@ -1,9 +1,9 @@
 module
 
-public import Statement.Prover.Ntt
-public import Statement.Prover.Mle
-public import Statement.Verifier.Whir
-public import Statement.Verifier.RingSwitch
+public import Pcs.Statement.Prover.Ntt
+public import Pcs.Statement.Prover.Mle
+public import Pcs.Statement.Whir
+public import Pcs.Statement.RingSwitch
 
 /-!
 # Ring switching and the WHIR opening

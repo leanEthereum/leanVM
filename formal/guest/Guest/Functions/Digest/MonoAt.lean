@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Digest.MonoAt
+  Guest.Functions.Digest.MonoAt
 
   `child_claim_list_mono`'s honest shape and words, for its placed completeness (`MonoAtNP.lean`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.MonoAt0
-public import LeanVM.Guest.B1.Digest.ChildListAt
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Digest.MonoAt0
+public import Guest.Functions.Digest.ChildListAt
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_mono»
+public import Guest.Data.NameStrings
 
 /-!
 # The gap walk, its shape

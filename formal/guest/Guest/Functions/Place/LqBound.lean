@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Place.LqBound
+  Guest.Functions.Place.LqBound
 
   `level_queries` by a tree of exactly `lqN` words, within every words bound of its trees.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.LqProof
-public import LeanVM.Guest.B1.Place.LpBound
+public import Guest.Functions.Place.LqProof
+public import Guest.Functions.Place.LpBound
 
 /-!
 # `level_queries` within a words bound

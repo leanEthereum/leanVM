@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ChildListCChk1
+  Guest.Functions.Digest.ChildListCChk1
 
   `child_claim_list_any`'s big frame loop `child_claim_list_any_loop0` (136 records), evaluated:
   `anycOk`'s head, atoms around the records, each a kernel check of its own (the records by
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListCChk
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Digest.ChildListCChk
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Digest
 

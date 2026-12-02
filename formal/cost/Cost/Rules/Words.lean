@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Ram.Rules.CoreScalar
-public import LeanVM.Ram.Rules.CoreCall
-public import LeanVM.Ram.Rules.CoreData
-import LeanVM.Ram.Lang.Rewrite
+public import Cost.Rules.CoreScalar
+public import Cost.Rules.CoreCall
+public import Cost.Rules.CoreData
+import Cost.Lang.Rewrite
 
 /-!
 # Rules: words, `K`, bytes, `decide`

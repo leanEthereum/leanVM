@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.Uniform
+  Guest.Memory.Uniform
 
   Layouts of buffers in memory, and the uniform placed form of a function's completeness
   (`CompleteAt`, `CompleteAtD`, `CompleteAtB`), its composition along a caller's calls, and its
@@ -9,14 +9,14 @@
 
 module
 
-public import LeanVM.Guest.Memory.Restrict
-public import LeanVM.Guest.Memory.Straight
-public import LeanVM.Guest.Memory.Retemp
-public import LeanVM.Guest.Memory.GuestFresh
-public import LeanVM.Guest.Memory.GuestWf
-public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.Memory.LowDef
+public import Guest.Memory.Restrict
+public import Guest.Memory.Straight
+public import Guest.Memory.Retemp
+public import Guest.Memory.GuestFresh
+public import Guest.Memory.GuestWf
+public import Guest.Functions.Common.Basic
+public import Guest.CoreData
+public import Guest.Memory.LowDef
 
 /-!
 # Layouts and uniform placed completeness

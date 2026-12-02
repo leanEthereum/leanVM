@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecHonest
+  Guest.EndExecHonest
 
   The executor's completeness on the guest for children the verifier accepts, unless a child's
   proof exhibits a Keccak-256 collision, given `ExecGaps`.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.EndExec
-public import LeanVM.Guest.HonestChildren
-public import LeanVM.Guest.Child.Collision
+public import Guest.EndExec
+public import Guest.FreshClaim
+public import Guest.Child.Collision
 
 @[expose] public section
 

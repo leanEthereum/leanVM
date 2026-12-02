@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.HonestDefs
+  Guest.Functions.Da.HonestDefs
 
   The words an honest run of `da_vector` and its callees leaves in their buffers and frame runs,
   as functions of the challenge `z`, and reading a layout's word.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.VectorMath
-public import LeanVM.Guest.B1.Da.AtBase
+public import Guest.Functions.Da.VectorMath
+public import Guest.Functions.Da.AtBase
 
 /-!
 # The honest words of the dual codeword's builders

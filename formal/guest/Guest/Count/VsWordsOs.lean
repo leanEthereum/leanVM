@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Count.VsWordsOs
+  Guest.Count.VsWordsOs
 
   `verify_sub`'s callees' words with `open_stacked`'s at the deployed frame sizes
   (`VsWordsOs B2C.fs`): `vsWords` and `open_stacked`'s arms' callees from the words certificates
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.Count.VsWords
-public import LeanVM.Guest.Count.VsBoundBase
-public import LeanVM.Guest.Count.VsOsAll
-public import LeanVM.Guest.B1.VerifySub.BoundsB
+public import Guest.Count.VsWords
+public import Guest.Count.VsBoundBase
+public import Guest.Count.VsOsAll
+public import Guest.Functions.VerifySub.BoundsB
 
 namespace LeanVM.Guest.Count
 

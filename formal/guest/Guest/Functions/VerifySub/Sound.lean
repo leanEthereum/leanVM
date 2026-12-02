@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Sound
+  Guest.Functions.VerifySub.Sound
 
   **`verify_sub` is sound**: a run of its body gives a child proof, read off its valuation,
   the memory and the frame map, that the deferring verifier accepts.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.SoundOf
-public import LeanVM.Guest.B1.Whir.Sound
-public import LeanVM.Guest.B1.Main.SoundVX
+public import Guest.Functions.VerifySub.SoundOf
+public import Guest.Functions.Whir.Sound
+public import Guest.Functions.Main.SoundVX
 
 /-!
 # `verify_sub` is sound

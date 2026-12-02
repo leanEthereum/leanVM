@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.KidsAt
+  Guest.Functions.Main.KidsAt
 
   `main`'s children loop `main_loop4` toward the uniform placed form: a child's honest data, what
   it needs of the caller's words, and the loop's body.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.KidBlockC
-public import LeanVM.Guest.B1.Main.KidsT
-public import LeanVM.Guest.B1.Main.KidCoverAt
-public import LeanVM.Guest.B1.Da.AtBase
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop4»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Main.KidBlockC
+public import Guest.Functions.Main.KidsT
+public import Guest.Functions.Main.KidCoverAt
+public import Guest.Functions.Da.AtBase
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop4»
+import Guest.StmtsAppend
 
 /-!
 # The children, placed

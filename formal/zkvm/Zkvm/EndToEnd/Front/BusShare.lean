@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.BusShare
+  Zkvm.EndToEnd.Front.BusShare
 
   The bus phase's bytecode share, specified: the sumcheck that reduces the program's share of a
   bytecode leaf to one value of the stacked bytecode, and the deployed verifier's evaluation of
@@ -8,11 +8,11 @@
 
 module
 
-import LeanVM.Protocol.EndToEnd.Front.BusGkr
-import LeanVM.Protocol.EndToEnd.Front.EqKernel
-import LeanVM.Protocol.EndToEnd.Front.LayoutArith
-public import LeanVM.Protocol.ToArkLib.Sumcheck
-public import LeanVM.Protocol.EndToEnd.Front.BusSpec
+import Zkvm.EndToEnd.Front.BusGkr
+import Zkvm.EndToEnd.Front.EqKernel
+import Zkvm.EndToEnd.Front.LayoutArith
+public import Zkvm.Bridges.ToArkLib.Sumcheck
+public import Zkvm.EndToEnd.Front.BusSpec
 
 /-!
 # The bytecode share

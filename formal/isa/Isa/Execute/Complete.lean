@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Prover.ExecuteCompleteKeccak
-public import LeanVM.Prover.ExecuteCount
-public import LeanVM.Prover.ExecuteSound
+public import Isa.Execute.CompleteKeccak
+public import Isa.Execute.Count
+public import Isa.Execute.Sound
 
 /-!
 # The executor is complete

@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Digest.MonoAt0
+  Guest.Functions.Digest.MonoAt0
 
   `child_claim_list_mono`'s path and honest valuation, and its chain buffer's honest words.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.MonoCLasts
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono»
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Digest.MonoCLasts
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_mono»
+meta import Guest.KernelRfl
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # The gap walk, the parts

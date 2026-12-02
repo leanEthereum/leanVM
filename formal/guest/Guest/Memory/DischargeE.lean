@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.DischargeE
+  Guest.Memory.DischargeE
 
   The honest memory extended by the heap hints' words and by the values only hints read, at
   frame cells nothing else uses: with those cells fresh, the re-chosen tree is `HonestX`.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.DischargeX
+public import Guest.Memory.DischargeX
 
 /-!
 # The hint-only cells

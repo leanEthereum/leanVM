@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.VbgComplete
+  Guest.Functions.Gkr.VbgComplete
 
   `verify_bus_gkr` is complete: on the words an accepting run of the GKR phase reads, at the
   cursor, the point at `zeta`, and its buffers' honest words (as runs, at any bases), it returns
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.VbgC
-public import LeanVM.Guest.B1.Gkr.WalkC
+public import Guest.Functions.Gkr.VbgC
+public import Guest.Functions.Gkr.WalkC
 
 /-!
 # `verify_bus_gkr`, completely (TRIAGE G #43)

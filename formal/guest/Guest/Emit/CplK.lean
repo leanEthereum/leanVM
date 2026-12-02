@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.CplK
+  Guest.Emit.CplK
 
   Completeness's checks of the emitter's choices, riding the kernel's walk (`EmitK.lean`): a
   companion state threaded beside the emitter's, one run.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.Emit.EmitKH
-public import LeanVM.Guest.Emit.EmitK2
-public import LeanVM.Guest.B2C.Types
-public import LeanVM.Guest.B2C.Tail
-public import LeanVM.Guest.Memory.Fresh
-public import LeanVM.Guest.Memory.Alloc
+public import Guest.Emit.EmitKH
+public import Guest.Emit.EmitK2
+public import Guest.BytecodeLevel.Types
+public import Guest.BytecodeLevel.Tail
+public import Guest.Memory.Fresh
+public import Guest.Memory.Alloc
 
 /-!
 # Completeness's checks on the kernel's walk

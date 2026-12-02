@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CheckWinC
+  Guest.CheckWinC
 
   A window's check, its code read past whole chunks first, decided by the kernel for the guest's
   functions.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.ExecC
+public import Guest.ExecC
 
 /-!
 # A window's check by chunks

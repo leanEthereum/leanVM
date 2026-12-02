@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.StoreFacts
+  Guest.Functions.KeccakGkr.StoreFacts
 
   Kernel-checkable facts about a block's stores, and `keccak_layer`'s position rounds.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LocalRounds
+public import Guest.Functions.KeccakGkr.LocalRounds
 
 /-!
 # Stores

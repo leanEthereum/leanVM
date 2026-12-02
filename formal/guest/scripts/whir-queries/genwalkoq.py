@@ -4,13 +4,13 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen
 import genfiles  # noqa: E402 (`gen` puts scripts/ on the path)
-D = os.path.join(sys.argv[1], 'LeanVM') + '/' + 'Guest/'
+D = os.path.join(sys.argv[1], 'Guest') + '/'
 sp = gen.oq_specs()
 parts = [[d for d in sp if gen.chunk_of(d['name'], 4) == k] for k in range(4)]  # as `genoq`'s QueriesBody
 names = []
 for k, part in enumerate(parts):
     ok = ['''/-
-  LeanVM.Guest.WalkOqOk%d
+  Guest.WalkOqOk%d
 
   The certificates of `opening_queries`' specializations and loops in the core packs `P{j}`,
   `j %% 4 = %d`, hand on the walk their templates give (`mainOkS`, `loop0Ok`, `loop1Ok`), by kernel evaluation.
@@ -19,7 +19,7 @@ for k, part in enumerate(parts):
 
 module
 
-public import LeanVM.Guest.WalkKnownDefs
+public import Guest.WalkKnownDefs
 
 namespace LeanVM.Guest.End
 
@@ -28,7 +28,7 @@ open LeanVM.Guest.B1
 @[expose] public section
 ''' % (k, k)]
     wk = ['''/-
-  LeanVM.Guest.WalkOq%d
+  Guest.WalkOq%d
 
   The cut obligations (`CutsKnown`) of `opening_queries`' specializations and loops in the core
   packs `P{j}`, `j %% 4 = %d`,
@@ -38,9 +38,9 @@ open LeanVM.Guest.B1
 
 module
 
-public import LeanVM.Guest.WalkKnown
-public import LeanVM.Guest.WalkOqOk%d
-public import LeanVM.Guest.B1.Opening.QueriesBody%d
+public import Guest.WalkKnown
+public import Guest.WalkOqOk%d
+public import Guest.Functions.Opening.QueriesBody%d
 
 namespace LeanVM.Guest.End
 

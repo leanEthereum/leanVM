@@ -1,15 +1,15 @@
-import LeanVM.Guest.Hints
-import Statement.LeanVmGuestProver
-import LeanVM.Guest.Limits
-import LeanVM.Guest.Interp
-import LeanVM.Guest.Renumber
-import LeanVM.Guest.Expand
-import LeanVM.Guest.Data.Source
-import LeanVM.Guest.Data.Functions
-import LeanVM.Guest.Code
-import LeanVM.Guest.B1.Da.DualMath
-import LeanVM.Cli.Common
-import LeanVM.Cli.GuestCase
+import Guest.Hints
+import Guest.Statement.LeanVmGuestProver
+import Guest.Limits
+import Guest.Interp
+import Guest.Renumber
+import Guest.Expand
+import Guest.Data.Source
+import Guest.Data.Functions
+import Guest.Code
+import Guest.Functions.Da.DualMath
+import Zkvm.Cli.Common
+import Guest.Cli.GuestCase
 
 /-!
 # `guest-diff`: the guest's mirror and hint generator against Rust executions

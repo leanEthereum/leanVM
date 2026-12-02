@@ -1,12 +1,12 @@
 /-
-  LeanVM.Protocol.Compile.SpecRules.Cert
+  Zkvm.FiatShamir.Compile.SpecRules.Cert
 
   The doom certificate of a whole verifier program from a specification of it.
 -/
 
 module
 
-public import LeanVM.Protocol.Compile.SpecRules.Bind
+public import Iop.RoundByRound.SpecRules.Bind
 
 /-!
 # From a specification to a doom certificate

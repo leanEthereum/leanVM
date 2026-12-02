@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.Loop15Complete
+  Guest.Functions.Terminal.Loop15Complete
 
   `check_opening_terminal_loop0`, completely: over the public input's honest chain, the loop runs
   from `g^k` to its end `g^m`, loading only the chain and the point.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.PiChain
-public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.B1.Common.Find
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal_loop0»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Terminal.PiChain
+public import Guest.Memory.Uniform
+public import Guest.Functions.Common.Find
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«check_opening_terminal_loop0»
+import Guest.StmtsAppend
 
 /-!
 # `check_opening_terminal_loop0`, completely

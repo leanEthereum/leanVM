@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.DecodeR.Tables
-public import LeanVM.Guest.Fast.Decode
-public import LeanVM.Guest.Fast.PreTest
+public import Guest.DecodeR.Tables
+public import Guest.Fast.Decode
+public import Guest.Fast.PreTest
 
 /-!
 # The fast decoder

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecYAdv
+  Guest.EndExecYAdv
 
   Facts of the guest's advice the hint track reads, decided by the kernel: every heap witness run's
   offset and length are small, and every run a hint writes or reads is nonempty.
@@ -7,10 +7,10 @@
 
 module
 
-public import Statement.Data.AdviceHints
-import all Statement.Data.AdviceHints
-public import LeanVM.Guest.Hints
-public import LeanVM.Guest.Mode.HintsCtx
+public import Guest.Statement.Data.AdviceHints
+import all Guest.Statement.Data.AdviceHints
+public import Guest.Hints
+public import Guest.Mode.HintsCtx
 
 /-!
 # The advice's streams

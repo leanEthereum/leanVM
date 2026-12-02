@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCC
+  Guest.Functions.KeccakGkr.VkCC
 
   `verify_keccak`'s steps, completely: the claim's segment weights, the flips, the `ι` term.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCCK
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import Guest.Functions.KeccakGkr.VkCCK
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # A step's core, completely

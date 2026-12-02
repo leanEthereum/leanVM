@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.TabDefs
+  Guest.CoreMode.Fam.TabDefs
 
   The generator's hints to the facts carried to callees: sub-spines picked by a bitset, and function tables pinned to their
   lists. Their facts are `Fam/ResWalk.lean`.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.Static
-public import LeanVM.Guest.ExecCore
+public import Guest.Memory.Static
+public import Guest.ExecCore
 
 /-!
 # Sub-spines and function tables

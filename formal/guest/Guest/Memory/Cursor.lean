@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.Cursor
+  Guest.Memory.Cursor
 
   The bump allocator's cursor along an instance: past some of its `HeapBuf`s and calls, where its
   callees land, and where its subtree ends.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Alloc
+public import Guest.Memory.Alloc
 
 /-!
 # The cursor along an instance

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.TableSumcheck
+  Zkvm.Piop.TableSumcheck
 
   The table sumcheck phase: the batching challenge `ξ`, one plain sumcheck over the rows of the
   sumcheck tables, and the values of their columns at the final point. Definition, perfect
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Protocol.Spine.Slots
-public import LeanVM.Protocol.ToArkLib.Typed.Batch
-public import LeanVM.Protocol.ToArkLib.Sumcheck
+public import Zkvm.Piop.Spine.Slots
+public import Zkvm.Bridges.ToArkLib.Typed.Batch
+public import Zkvm.Bridges.ToArkLib.Sumcheck
 import CompPoly.Multivariate.MvPolyEquiv.Eval
 import Mathlib.Algebra.BigOperators.Fin
 

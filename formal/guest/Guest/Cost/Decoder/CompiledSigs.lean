@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.LangGuest
-public import LeanVM.Ram.Decoder.CompiledWhir
+public import Guest.Cost.Lang
+public import Guest.Cost.Decoder.CompiledWhir
 
 /-!
 # The fast decoder compiled: the signatures, the DA matrix, the hints

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.CRecQueries
+  Guest.Functions.Whir.CRecQueries
 
   The queries `Hints.recordQueries` records on an accepting run are the run's query steps (`Limits.queryStepsOf`), so a child's Merkle hints (`Hints.merkleHints` of `Hints.childQueries`) are `Hints.levelHints` of its query steps, one level per step.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CCapsRun
-public import LeanVM.Guest.Hints
+public import Guest.Functions.Whir.CCapsRun
+public import Guest.Hints
 
 /-!
 # The recorded queries are the query steps

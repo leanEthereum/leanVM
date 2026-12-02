@@ -1,5 +1,5 @@
 /-
-  LeanVM.Cli.FastBytecode
+  Zkvm.Cli.FastBytecode
 
   The bytecode's words (`bytecodeWords`) compiled with the opcodes' bus codes computed once, for the
   drivers of `cli/`. No proof imports it.
@@ -7,8 +7,8 @@
 
 module
 
-public import Statement.LeanIsa
-public import LeanVM.Guest.Fast.GPow
+public import Isa.Statement.LeanIsa
+public import Isa.Parameters.GPow
 
 /-!
 # The bytecode's words, compiled

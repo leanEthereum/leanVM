@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.Mode.InvDefs
+public import Guest.Mode.InvDefs
 
 /-!
 # One step, along the reference

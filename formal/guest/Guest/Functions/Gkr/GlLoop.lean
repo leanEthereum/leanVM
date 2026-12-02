@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlLoop
+  Guest.Functions.Gkr.GlLoop
 
   The loop of `gkr_layer__L{p}_L{o}`: eight GKR rounds an iteration, from one round record to
   the next, soundly.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlRounds
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
-import LeanVM.Guest.B1.Tables.Basic
+public import Guest.Functions.Gkr.GlRounds
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_layer__L_loop0»
+import Guest.Functions.Tables.Basic
 
 /-!
 # The layer's loop, soundly

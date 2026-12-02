@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.ArmLay
+  Guest.Functions.Place.ArmLay
 
   The layouts of `open_stacked`'s placed lift at the merged template: the buffers, the callees'
   words, the levels' window pointers, the named callees.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmCalls
-public import LeanVM.Guest.B1.Place.OsPlace
-public import LeanVM.Guest.B1.Place.OsQPlace
-public import LeanVM.Guest.B1.Place.Lp
+public import Guest.Functions.Place.ArmCalls
+public import Guest.Functions.Place.OsPlace
+public import Guest.Functions.Place.OsQPlace
+public import Guest.Functions.Place.Lp
 
 /-!
 # The lift's layouts

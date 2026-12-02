@@ -1,4 +1,4 @@
-"""Packed numbers for the Lean checkers of `LeanVM/Guest/Packed/`, for the generators that write their certificates.
+"""Packed numbers for the Lean checkers of `Guest/Packed/`, for the generators that write their certificates.
 
 - `nat_hex(n)`: the Lean literal `nat_hex% "…"` of `n` (`Packed/NatLit.lean`), read in time quasi-linear in its length.
 - `bits(xs)`: the literal of the bitset of `xs`.

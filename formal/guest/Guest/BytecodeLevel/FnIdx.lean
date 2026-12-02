@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B2C.FnIdx
+  Guest.BytecodeLevel.FnIdx
 
   A compiled function by its index: its code is the program's, and its core function's name finds it.
 -/
 
 module
 
-public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.CoreIds
-import all LeanVM.Guest.Data.Functions
+public import Guest.BytecodeLevel.Cells
+public import Guest.CoreData
+public import Guest.CoreIds
+import all Guest.Data.Functions
 
 namespace LeanVM.Guest.B2C
 

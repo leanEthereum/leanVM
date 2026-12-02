@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.Sort
+  Guest.Functions.Tables.VerifyTables.Sort
 
   `verify_tables`' block certification: on the push and the count side, every block's offset
   variable holds `g^` its `stackOffsets` offset over the side's log-sizes.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.SortT
-public import LeanVM.Guest.B1.Tables.GroupCert
-public import LeanVM.Guest.B1.Tables.Interface
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTables.SortT
+public import Guest.Functions.Tables.GroupCert
+public import Guest.Functions.Tables.Interface
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # A side's block offsets

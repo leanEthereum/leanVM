@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.DecodeR.Cells
+public import Guest.DecodeR.Cells
 
 /-!
 # The decoder compiled: the sites' packed cells are small

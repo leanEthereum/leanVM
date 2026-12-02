@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCG
+  Guest.Functions.KeccakGkr.VkCG
 
   `verify_keccak`'s honest layout: its buffers' words, the claim records pointing into the layers'
   buffers, where each layer reads.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCF
-public import LeanVM.Guest.B1.KeccakGkr.VkCChain
-public import LeanVM.Guest.B1.KeccakGkr.LayerCLift
-public import LeanVM.Guest.B1.KeccakGkr.FlatG
+public import Guest.Functions.KeccakGkr.VkCF
+public import Guest.Functions.KeccakGkr.VkCChain
+public import Guest.Functions.KeccakGkr.LayerCLift
+public import Guest.Functions.KeccakGkr.FlatG
 
 /-!
 # The honest layout

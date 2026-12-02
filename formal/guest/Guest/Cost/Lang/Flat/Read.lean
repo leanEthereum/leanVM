@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Lang.Flat.Read
-public import Statement.LeanVmGuest
+public import Zkvm.Cost.Lang.Flat.Read
+public import Guest.Statement.LeanVmGuest
 
 /-!
 # The decoder's flat input, read back

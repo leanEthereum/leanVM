@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.RelAtInE
+  Guest.Functions.Main.RelAtInE
 
   The placed relations by a tree whose pops are given and whose every node satisfies a predicate (`RelAtInPE`,
   `RelAtInCPE`, `KidsFromInPE`), their composition along a path (`relAtInPE_of_walk`, `relAtInPE_of_walk_loop`), and
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.RelAtInP
-public import LeanVM.Guest.Exact.Every
+public import Guest.Functions.Main.RelAtInP
+public import Guest.Exact.Every
 
 /-!
 # Placed relations with their pops, every node satisfying `Q`

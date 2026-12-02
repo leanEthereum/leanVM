@@ -1,6 +1,6 @@
-import LeanVMTests.Guest.CoreDataCheck
-import LeanVMTests.Protocol.EndToEnd.Front.Layout
-import LeanVMTests.Prover.Whir
+import GuestTests.CoreDataCheck
+import ZkvmTests.Protocol.EndToEnd.Front.Layout
+import ZkvmTests.Prover.Whir
 
 /-!
 # `test-runs`: the tests' runs, compiled
@@ -24,7 +24,7 @@ def modules : List (String × Runs) := [
 /-- `Guest/CoreDataCheck.lean`'s check, on the environment of `LeanVM.Guest.CoreData`. -/
 def coreData : IO Bool := do
   initSearchPath (← findSysroot)
-  let env ← importModules #[{ module := `LeanVM.Guest.CoreData }] {} 0 (loadExts := false)
+  let env ← importModules #[{ module := `Guest.CoreData }] {} 0 (loadExts := false)
   match Guest.CoreData.check env with
   | .ok () => return true
   | .error e => IO.eprintln e; return false

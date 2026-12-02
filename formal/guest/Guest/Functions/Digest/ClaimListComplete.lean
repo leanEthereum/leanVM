@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ClaimListComplete
+  Guest.Functions.Digest.ClaimListComplete
 
   `claim_list_digest`, completely: its meaning's claims, and the memory an honest run leaves at
   its chain buffer, give its core IR relation.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimListCLast
-public import LeanVM.Guest.B1.Digest.ClaimListCBig
-public import LeanVM.Guest.B1.Digest.CompleteSmall
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«claim_list_digest»
+public import Guest.Functions.Digest.ClaimListCLast
+public import Guest.Functions.Digest.ClaimListCBig
+public import Guest.Functions.Digest.CompleteSmall
+import Guest.ValRef
+import Guest.Data.ValNames.«claim_list_digest»
 
 /-!
 # `claim_list_digest`, completely

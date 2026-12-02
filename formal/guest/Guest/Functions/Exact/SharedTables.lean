@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Exact.SharedTables
+  Guest.Functions.Exact.SharedTables
 
   `shared_selector_tables` is exact on every valid tree: its six bits are Boolean and their factors rebuild its
   `g`-power.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.Exact.Ok
-public import LeanVM.Guest.B1.Bits.GPowerP
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables»
-import LeanVM.Guest.Value.FieldBits
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Exact.Ok
+public import Guest.Functions.Bits.GPowerP
+public import Guest.CoreRef
+public import Guest.Functions.Common.Find
+import Guest.ValRef
+import Guest.Data.ValNames.«shared_selector_tables»
+import Guest.Value.FieldBits
+public import Guest.Data.NameStrings
 
 /-!
 # `shared_selector_tables`, exact

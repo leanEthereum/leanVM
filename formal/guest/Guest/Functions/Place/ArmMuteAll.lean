@@ -1,20 +1,20 @@
 /-
-  LeanVM.Guest.B1.Place.ArmMuteAll
+  Guest.Functions.Place.ArmMuteAll
 
   Every arm of `open_stacked` is mute but for its `level_queries` calls, and its other callees are not `level_queries`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmOkA
-public import LeanVM.Guest.B1.Place.ArmOkB
-public import LeanVM.Guest.B1.Place.ArmFree0
-public import LeanVM.Guest.B1.Place.ArmFree1
-public import LeanVM.Guest.B1.Place.ArmFree2
-public import LeanVM.Guest.B1.Place.ArmFree3
-public import LeanVM.Guest.B1.Place.ArmFree4
-public import LeanVM.Guest.B1.Place.ArmFree5
-public import LeanVM.Guest.B1.Place.OsMean
+public import Guest.Functions.Place.ArmOkA
+public import Guest.Functions.Place.ArmOkB
+public import Guest.Functions.Place.ArmFree0
+public import Guest.Functions.Place.ArmFree1
+public import Guest.Functions.Place.ArmFree2
+public import Guest.Functions.Place.ArmFree3
+public import Guest.Functions.Place.ArmFree4
+public import Guest.Functions.Place.ArmFree5
+public import Guest.Functions.Place.OsMean
 
 /-!
 # The arms' callees

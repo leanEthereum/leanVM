@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.CoreMode.Nzs
+  Guest.CoreMode.Nzs
 
   The parameters whose nonzero values the core route's certificates' residuals name.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.Assemble
-public import LeanVM.Guest.CoreMode.Gen.FnData
-public import LeanVM.Guest.EndExecW
+public import Guest.CoreMode.Assemble
+public import Guest.CoreMode.Gen.FnData
+public import Guest.EndExecW
 
 /-!
 # The core route's nonzero parameters

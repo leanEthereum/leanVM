@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Bits.QueryWindowsT
+  Guest.Functions.Bits.QueryWindowsT
 
   The template of `decode_query_windows`: its core IR at every depth and cap depth, generated as
   the expansion numbers it.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.WalkWindows
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Common.Basic
+public import Guest.WalkWindows
+import Guest.ValRef
+import Guest.Data.ValNames.«decode_query_windows__L»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # The template of `decode_query_windows` (`guests/lean_ethereum.py`)

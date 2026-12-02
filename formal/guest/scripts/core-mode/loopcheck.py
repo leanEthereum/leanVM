@@ -13,7 +13,7 @@ import genfiles  # noqa: E402
 import coredata  # noqa: E402
 sys.path.insert(0, HERE)
 import compiled as C  # noqa: E402
-ROOT = os.path.normpath(os.path.join(HERE, '..', '..', 'LeanVM', 'Guest'))
+ROOT = os.path.normpath(os.path.join(HERE, '..', '..', 'Guest'))
 OUT = os.path.join(ROOT, 'CoreMode', 'Gen')
 # a range's core IR, at most this many bytes (the kernel's memory grows with it)
 import windows  # noqa: E402
@@ -97,9 +97,9 @@ def render():
     files = {}; mods = []
     plain = [r for r in ranges if r[0] == 'rng']
     for k in range(0, len(plain), PERMOD):
-        mod = 'LeanVM.Guest.CoreMode.Gen.LoopCheck%d' % (k // PERMOD)
+        mod = 'Guest.CoreMode.Gen.LoopCheck%d' % (k // PERMOD)
         t = [header(mod, 'Kernel checks of `Res.termChk` on ranges of the guest\'s functions.')]
-        t.append('public import LeanVM.Guest.CoreMode.Fam.LoopIdx\n\nnamespace LeanVM.Guest.Res\n\n'
+        t.append('public import Guest.CoreMode.Fam.LoopIdx\n\nnamespace LeanVM.Guest.Res\n\n'
                  'open LeanVM.Guest.Core LeanVM.Guest.Memory\n\n@[expose] public section\n\n')
         for r in plain[k:k + PERMOD]: t.append(rangeThm(r[1], r[2]))
         t.append('end\n\nend LeanVM.Guest.Res\n')
@@ -107,9 +107,9 @@ def render():
     for j, (rs, end) in sorted(sp.items()):
         parts = []
         for m in range(0, len(rs), 8):
-            mod = 'LeanVM.Guest.CoreMode.Gen.LoopCheckBig%d_%d' % (j, m // 8)
+            mod = 'Guest.CoreMode.Gen.LoopCheckBig%d_%d' % (j, m // 8)
             t = [header(mod, 'Kernel checks of `Res.entL` on ranges of function %d\'s statements.' % j)]
-            t.append('public import LeanVM.Guest.CoreMode.Fam.LoopIdx\npublic import LeanVM.Guest.Memory.GuestMem.Data\n\n'
+            t.append('public import Guest.CoreMode.Fam.LoopIdx\npublic import Guest.Memory.GuestMem.Data\n\n'
                      'namespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory\n\n'
                      '@[expose] public section\n\n')
             for a, n in rs[m:m + 8]:
@@ -120,7 +120,7 @@ def render():
                          % (j, a, j, j, a, n, j, j, j, j))
             t.append('end\n\nend LeanVM.Guest.Res\n')
             files[mod] = ''.join(t); parts.append(mod)
-        mod = 'LeanVM.Guest.CoreMode.Gen.LoopCheckFn%d' % j
+        mod = 'Guest.CoreMode.Gen.LoopCheckFn%d' % j
         t = [header(mod, '`Res.termChk` of function %d, by ranges of its statements.' % j)]
         t.append(''.join('public import %s\n' % p for p in parts))
         t.append('\nnamespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory\n\n'
@@ -139,7 +139,7 @@ def render():
                  'end\n\nend LeanVM.Guest.Res\n' % (j, j))
         files[mod] = ''.join(t); mods.append(mod)
     # the assembly
-    mod = 'LeanVM.Guest.CoreMode.Gen.LoopCheck'
+    mod = 'Guest.CoreMode.Gen.LoopCheck'
     t = [header(mod, 'Every function of the guest passes `Res.termChk` (`termAll`).')]
     t.append(''.join('public import %s\n' % m for m in sorted(mods)))
     t.append('\nnamespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory\n\n'

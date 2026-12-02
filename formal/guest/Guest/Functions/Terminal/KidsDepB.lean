@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.KidsDepB
+  Guest.Functions.Terminal.KidsDepB
 
   `KidsDep`'s lifts within a bound (`CompleteAtB`): dependent callees, each within its bound, and a
   flat function with them within its frame, its buffers and its callees' bounds.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.KidsDep
+public import Guest.Functions.Terminal.KidsDep
 
 /-!
 # Dependent callees, placed, within a bound

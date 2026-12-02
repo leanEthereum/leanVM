@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonLvCF
+  Guest.Functions.Whir.CHonLvCF
 
   The final level's FinC and the closing rounds' TailC at the honest data, from `OsHA`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonLvCM
+public import Guest.Functions.Whir.CHonLvCM
 
 /-!
 # `FinC` and `TailC` from `OsHA`

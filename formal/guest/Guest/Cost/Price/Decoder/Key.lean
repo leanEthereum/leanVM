@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.Lanes
-public import LeanVM.Guest.DecodeR.Decode
-public import LeanVM.Guest.DecoderTables.Bounds
+public import Guest.Cost.Price.Decoder.Lanes
+public import Guest.DecodeR.Decode
+public import Guest.DecoderTables.Bounds
 
 /-!
 # The fast decoder's prices: the entry map's keys

@@ -1,5 +1,5 @@
 /-
-  LeanVMTests.Protocol.Toy
+  ZkvmTests.Protocol.Toy
 
   The toy instance: one table of width three and height two on a stack of height eight, with one
   constraint, one push, one boundary pull, one count column and one public line. Every phase is
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.Spine.Instance
+public import Zkvm.Piop.Spine.Instance
 import CompPoly.Multivariate.MvPolyEquiv.Eval
 import CompPoly.Multivariate.Operations
 import Mathlib.Algebra.MvPolynomial.CommRing

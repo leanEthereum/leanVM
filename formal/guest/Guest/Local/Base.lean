@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Local.Base
+  Guest.Local.Base
 
   What a function's run concludes from its body's semantics, and the cut facts and steps the verified emitter's
   proofs read.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.CoreLemmas
-public import LeanVM.Guest.Local.Step
+public import Guest.CheckSound
+public import Guest.CoreLemmas
+public import Guest.Local.Step
 
 /-!
 # A function's run

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.SpecPad
+  Guest.Functions.Tables.VerifyTables.SpecPad
 
   The specification's padding rows' sum (`padding_rows`) on each side is the guest's
   `vtPadSum` of its baked `COORD_PADDING` values.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.SpecForms
+public import Guest.Functions.Tables.VerifyTables.SpecForms
 
 /-!
 # The padding sums

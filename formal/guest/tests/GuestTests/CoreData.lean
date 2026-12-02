@@ -1,6 +1,6 @@
-import LeanVM.Guest.CoreData
-import LeanVMTests.Guest.CoreDataCheck
-import LeanVM.Guest.CoreIds
+import Guest.CoreData
+import GuestTests.CoreDataCheck
+import Guest.CoreIds
 
 /-!
 # The core IR's data, accessed

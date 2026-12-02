@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory
+  Guest.Memory
 
   The honest memory of an evaluation of the guest's core IR: frames and `HeapBuf`s by the bump
   allocator, every frame cell holding its value, the public input in `main`'s header, and the
@@ -9,10 +9,10 @@
 
 module
 
-public import LeanVM.Guest.Memory.Alloc
-public import LeanVM.Guest.Memory.Tree
-public import LeanVM.Guest.Memory.Placed
-public import LeanVM.Guest.Code
+public import Guest.Memory.Alloc
+public import Guest.Memory.Tree
+public import Guest.Memory.Placed
+public import Guest.Code
 
 /-!
 # The honest memory

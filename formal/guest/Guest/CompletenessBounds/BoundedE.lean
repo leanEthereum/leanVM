@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Budget.BoundedE
+  Guest.CompletenessBounds.BoundedE
 
   The tree-predicate forms (`CompleteAtDT`, `CompleteAtL`, `CompleteAtDTB`, `CompleteAtDTBR`, `CompleteAtLR`) gain
   `Tree.Every` for a callee all of whose valid trees satisfy it, such as one exact for free.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Budget.BoundedL
-public import LeanVM.Guest.B1.Main.CompleteE
+public import Guest.CompletenessBounds.BoundedL
+public import Guest.Functions.Main.CompleteE
 
 /-!
 # Tree-predicate forms with `Every`

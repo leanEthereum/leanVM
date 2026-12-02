@@ -1,16 +1,16 @@
 /-
-  LeanVM.Protocol.FixedColumns
+  Zkvm.Piop.FixedColumns
 
   Public index and bytecode columns and their native multilinear evaluations.
 -/
 
 module
 
-public import LeanVM.Protocol.Field
-public import LeanVM.Protocol.ToCompPoly.BitProductTable
-import LeanVM.Arithmetization.Bytecode
-public import LeanVM.Protocol.ToCompPoly.Multilinear
-public import Statement.LeanIsa
+public import Iop.Field
+public import Zkvm.Bridges.ToCompPoly.BitProductTable
+import Zkvm.Piop.Arithmetization.Bytecode
+public import Iop.Bridges.ToCompPoly.Multilinear
+public import Isa.Statement.LeanIsa
 
 /-!
 # Fixed public columns

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsT
+  Guest.Functions.Sig.SphincsT
 
   The body of `verify_sig_lean_sphincs` as a template, written from the guest's structure
   (`lean_ethereum.py`) with the values numbered as the renumbered
@@ -9,11 +9,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsDigestT
-public import LeanVM.Guest.B1.Sig.SphincsForsT
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Sig.SphincsDigestT
+public import Guest.Functions.Sig.SphincsForsT
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import Guest.StmtsAppend
 
 /-!
 # `verify_sig_lean_sphincs` as a template

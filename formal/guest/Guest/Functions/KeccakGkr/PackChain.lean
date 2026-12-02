@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.PackChain
+  Guest.Functions.KeccakGkr.PackChain
 
   The pack rounds of a layer as the guest runs them: the eight-round loop's iterations, then the
   remainder loop's, one round each, are `packRunF` on the carried sponge.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.PackLoop
-public import LeanVM.Guest.B1.KeccakGkr.LayerSpec
+public import Guest.Functions.KeccakGkr.PackLoop
+public import Guest.Functions.KeccakGkr.LayerSpec
 
 /-!
 # The pack rounds (`keccak_layer`)

@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.Emit.ShareKLink
+  Guest.Emit.ShareKLink
 
   A compiled function's sharing facts (`B2C.ShareOk`) from its pack's one-run check `emitOkK2CLS`.
 -/
 
 module
 
-public import LeanVM.Guest.Emit.ShareKSound
-public import LeanVM.Guest.Emit.Cpl.Final
-public import LeanVM.Guest.B2C.ShareWSound
-public import LeanVM.Guest.B2C.ShareOk
-public import LeanVM.Guest.B2C.CplPath
+public import Guest.Emit.ShareKSound
+public import Guest.Emit.Complete.Final
+public import Guest.BytecodeLevel.ShareWSound
+public import Guest.BytecodeLevel.ShareOk
+public import Guest.BytecodeLevel.CplPath
 
 /-!
 # Sharing from the emitter's check

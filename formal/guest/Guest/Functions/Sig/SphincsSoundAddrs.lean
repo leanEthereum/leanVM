@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsSoundAddrs
+  Guest.Functions.Sig.SphincsSoundAddrs
 
   The hypertree's address cells in `verify_sig_lean_sphincs` (`lean_ethereum.py,
   4235-4236, 4239-4240`) are the statement's: each layer's `a0` is the first
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsSoundDigest
-public import LeanVM.Guest.B1.Sig.SphincsSoundPath
-public import LeanVM.Guest.B1.Sig.SphincsHash
-public import LeanVM.Guest.B1.Sig.SphincsT
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+public import Guest.Functions.Sig.SphincsSoundDigest
+public import Guest.Functions.Sig.SphincsSoundPath
+public import Guest.Functions.Sig.SphincsHash
+public import Guest.Functions.Sig.SphincsT
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
 
 /-!
 # The hypertree's addresses, sound

@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Sig.Decide
+  Guest.Functions.Sig.Decide
 
   Equality of words and atoms decided by the kernel, words compared limb by limb.
 -/
 
 module
 
-public import LeanVM.Guest.Renumber
+public import Guest.Renumber
 import Mathlib.Data.List.GetD
 
 /-!

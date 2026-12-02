@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.keccak_layer.Data
+  Guest.CoreMode.Fn.keccak_layer.Data
 
   `keccak_layer`'s own routing data (`CoreMode/FnReg.lean`): its loops' reads of the proof stream, its callers.
 -/
 
 module
 
-public meta import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop0»
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop1»
+public meta import Guest.CoreRef
+public import Guest.Data.NameStrings
+public import Guest.Renumber
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
+import Guest.Data.ValNames.«keccak_layer__L_loop0»
+import Guest.Data.ValNames.«keccak_layer__L_loop1»
 
 namespace LeanVM.Guest.CoreMode.Own.keccak_layer
 

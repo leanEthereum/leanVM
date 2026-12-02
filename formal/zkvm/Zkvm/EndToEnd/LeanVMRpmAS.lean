@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.LeanVMRpmAS
+  Zkvm.EndToEnd.LeanVMRpmAS
 
   Knowledge soundness of the leanVM verifier in the random-permutation model, for the
   agreement-set extractor over any near-tuple decoder: the end statement `KnowledgeSoundness` of
@@ -8,12 +8,12 @@
 
 module
 
-import LeanVM.Protocol.LeanVMRpm
-public import LeanVM.Protocol.LeanVMSoundAS
-public import LeanVM.Protocol.Rpm.ExtractF
-import LeanVM.Protocol.Rpm.RpmRelabel
-import LeanVM.Protocol.Rpm.RomRelabel
-import LeanVM.Protocol.Extraction.Extract
+import Zkvm.EndToEnd.LeanVMRpm
+public import Zkvm.EndToEnd.LeanVMSoundAS
+public import Zkvm.FiatShamir.Rpm.ExtractF
+import Zkvm.FiatShamir.Rpm.RpmRelabel
+import Zkvm.FiatShamir.Rpm.RomRelabel
+import Zkvm.Extraction.Extract
 import Common.Linear
 public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 public import Mathlib.Analysis.Complex.ExponentialBounds

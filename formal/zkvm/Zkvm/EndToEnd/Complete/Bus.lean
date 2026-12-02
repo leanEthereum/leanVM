@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.Bus
+  Zkvm.EndToEnd.Complete.Bus
 
   The honest prover of the bus phase: the fingerprint challenges, the batched GKR over the
   honest leaves of the three sides, the framework columns' values at the bus point, and the
@@ -8,13 +8,13 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.BusLayout
-public import LeanVM.Protocol.EndToEnd.Complete.BusShare
-public import LeanVM.Protocol.EndToEnd.Complete.Gkr
-import LeanVM.Protocol.EndToEnd.Front.BusPadding
-public import LeanVM.Protocol.EndToEnd.Complete.BusTables
-import LeanVM.ToMathlib.Finset
-import LeanVM.ToMathlib.List
+public import Zkvm.EndToEnd.Complete.BusLayout
+public import Zkvm.EndToEnd.Complete.BusShare
+public import Zkvm.EndToEnd.Complete.Gkr
+import Zkvm.EndToEnd.Front.BusPadding
+public import Zkvm.EndToEnd.Complete.BusTables
+import Iop.ToMathlib.Finset
+import Iop.ToMathlib.List
 
 /-!
 # The bus phase

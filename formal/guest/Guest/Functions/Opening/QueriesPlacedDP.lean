@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPlacedDP
+  Guest.Functions.Opening.QueriesPlacedDP
 
   `opening_queries` is `CompleteAtEP`: its pops are its queries' rows and siblings, query by query.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlacedP3
-public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
-public import LeanVM.Guest.B1.Main.CompleteP
-public import LeanVM.Guest.B1.Place.HelperAtP
+public import Guest.Functions.Opening.QueriesPlacedP3
+public import Guest.Functions.Opening.QueriesPlacedD1
+public import Guest.Functions.Main.CompleteP
+public import Guest.Functions.Place.HelperAtP
 
 /-!
 # `opening_queries`, `CompleteAtEP`

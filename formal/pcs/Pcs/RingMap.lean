@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.RingMap
+  Pcs.RingMap
 
   The verifier's ring-switching computations over F128 (the drawn map's inner stage, its
   Frobenius coefficients and the target by Horner sums at `z_p = x^(2^(64 - 8p))`), proved equal
@@ -9,7 +9,7 @@
 
 module
 
-public import LeanVM.Protocol.RingFields
+public import Pcs.RingFields
 
 /-!
 # Ring switching's map, target and weight

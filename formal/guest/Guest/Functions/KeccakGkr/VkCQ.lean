@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCQ
+  Guest.Functions.KeccakGkr.VkCQ
 
   The pointers `verify_keccak` loads through, on its layout.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCP
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import Guest.Functions.KeccakGkr.VkCP
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The pointers, on the layout

@@ -1,7 +1,7 @@
-import LeanVM.Protocol.ToArkLib.GrandProductSecurity
-import LeanVM.Protocol.ToArkLib.Oracles
-import LeanVM.Protocol.Spine.Slots
-import LeanVMTests.Protocol.GrandProduct
+import Zkvm.Bridges.ToArkLib.GrandProductSecurity
+import Zkvm.Bridges.ToArkLib.Oracles
+import Zkvm.Piop.Spine.Slots
+import ZkvmTests.Protocol.GrandProduct
 
 /-!
 # Grand-product knowledge-soundness tests

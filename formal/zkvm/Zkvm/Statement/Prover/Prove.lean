@@ -1,12 +1,12 @@
 module
 
-public import Statement.Prover.Run
-public import Statement.Prover.Columns
-public import Statement.Prover.Ntt
-public import Statement.Prover.Bus
-public import Statement.Prover.Table
-public import Statement.Prover.Keccak
-public import Statement.Prover.Opening
+public import Zkvm.Statement.Prover.Run
+public import Zkvm.Statement.Prover.Columns
+public import Pcs.Statement.Prover.Ntt
+public import Zkvm.Statement.Prover.Bus
+public import Zkvm.Statement.Prover.Table
+public import Zkvm.Statement.Prover.Keccak
+public import Zkvm.Statement.Prover.Opening
 
 /-!
 # The honest prover

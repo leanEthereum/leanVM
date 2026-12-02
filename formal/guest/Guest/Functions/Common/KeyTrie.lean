@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Common.KeyTrie
+  Guest.Functions.Common.KeyTrie
 
   A check that every element of one list has a match in another, reading the matches from a trie
   by a numeric key instead of scanning the list once per element.
@@ -8,7 +8,7 @@
 module
 
 public import Mathlib.Data.List.Basic
-public import LeanVM.Guest.Core
+public import Guest.Core
 
 /-!
 # Matching by key

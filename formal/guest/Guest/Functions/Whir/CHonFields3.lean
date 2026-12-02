@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonFields3
+  Guest.Functions.Whir.CHonFields3
 
   The honest data's point buffers, squeeze capacities, rounds, final lane and positions: OsHonest's
   simpler fields.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonFields2
-public import LeanVM.Guest.B1.Whir.CHonStaticAll
-public import LeanVM.Guest.B1.Whir.CHonMemFin
+public import Guest.Functions.Whir.CHonFields2
+public import Guest.Functions.Whir.CHonStaticAll
+public import Guest.Functions.Whir.CHonMemFin
 
 /-!
 # OsHonest's simpler fields

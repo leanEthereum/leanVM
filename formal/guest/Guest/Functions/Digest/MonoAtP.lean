@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Digest.MonoAtP
+  Guest.Functions.Digest.MonoAtP
 
   The gap walk's frame loops and last claims placed with their pops: each claim's hinted gap, in order.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.MonoAt
-public import LeanVM.Guest.B1.Digest.LoopAtP
-public import LeanVM.Guest.B1.Digest.ValidPops
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Digest.MonoAt
+public import Guest.Functions.Digest.LoopAtP
+public import Guest.Functions.Digest.ValidPops
+import Guest.StmtsAppend
 
 /-!
 # The gap walk's helpers, with their pops

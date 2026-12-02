@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
+  Zkvm.Bridges.ToVCVio.Rom.LoggedOracle
 
   The lazy random oracle for two independent oracles over one ordered log of fresh queries, its
   potential bounds, and its equivalence with VCVio's `randomOracle`. Candidate for VCVio.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Protocol.ToVCVio.Rom.Potential
+public import Zkvm.Bridges.ToVCVio.Rom.Potential
 
 /-!
 # The logged lazy random oracle for two oracles

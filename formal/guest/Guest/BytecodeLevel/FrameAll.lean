@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.FrameAll
+  Guest.BytecodeLevel.FrameAll
 
   Every running instance's frame holds what the completeness check reads (`FrameHolds`), on the
   honest memory of a placed tree of `main`.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B2C.CplSpec
-public import LeanVM.Guest.B2C.Frame
-public import LeanVM.Guest.B2C.KFacts
-public import LeanVM.Guest.Sound
-import LeanVM.Guest.B2C.CplPath
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.BytecodeLevel.CplSpec
+public import Guest.BytecodeLevel.Frame
+public import Guest.BytecodeLevel.KFacts
+public import Guest.BytecodeLevel.Sound
+import Guest.BytecodeLevel.CplPath
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # The frames of the honest memory

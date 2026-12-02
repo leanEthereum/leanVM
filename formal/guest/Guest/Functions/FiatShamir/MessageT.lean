@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Fs.MessageT
+  Guest.Functions.FiatShamir.MessageT
 
   `opening_message`'s expansion as a template over its length and nonce, checked against every
   deployed specialization by kernel evaluation, and the absorption of its words by groups.
@@ -7,17 +7,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Fs.SqueezePoint
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«opening_message__L»
-import LeanVM.Guest.Data.ValNames.«opening_message__L12_L1»
-import LeanVM.Guest.Data.ValNames.«opening_message__L1_L1»
-import LeanVM.Guest.Data.ValNames.«opening_message__L20_L1»
-import LeanVM.Guest.Data.ValNames.«opening_message__L36_L1»
-import LeanVM.Guest.Data.ValNames.«opening_message__L6_L1»
-import LeanVM.Guest.Data.ValNames.«opening_message__L8_L1»
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.FiatShamir.SqueezePoint
+import Guest.ValRef
+import Guest.Data.ValNames.«opening_message__L»
+import Guest.Data.ValNames.«opening_message__L12_L1»
+import Guest.Data.ValNames.«opening_message__L1_L1»
+import Guest.Data.ValNames.«opening_message__L20_L1»
+import Guest.Data.ValNames.«opening_message__L36_L1»
+import Guest.Data.ValNames.«opening_message__L6_L1»
+import Guest.Data.ValNames.«opening_message__L8_L1»
+meta import Guest.KernelRfl
+import Guest.StmtsAppend
 
 /-!
 # `opening_message`'s body

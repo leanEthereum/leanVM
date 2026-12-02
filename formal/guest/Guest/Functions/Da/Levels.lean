@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.Levels
+  Guest.Functions.Da.Levels
 
   `da_levels`' machinery: a level loop's step, the specializations' bodies, and the root of a
   tree built level by level.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Padding
-public import LeanVM.Guest.B1.Digest.Loops
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_levels__L»
+public import Guest.Functions.Da.Padding
+public import Guest.Functions.Digest.Loops
+import Guest.ValRef
+import Guest.Data.ValNames.«da_levels__L»
 
 /-!
 # `da_levels`

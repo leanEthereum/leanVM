@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Fwd.PureIn
+  Guest.Functions.ForwardEval.PureIn
 
   `Program.PureIn` as a kernel check: a set of functions placing nothing.
 -/
 
 module
 
-public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.B1.Common.Find
+public import Guest.Memory.Uniform
+public import Guest.Functions.Common.Find
 
 namespace LeanVM.Guest.B1.Tables
 

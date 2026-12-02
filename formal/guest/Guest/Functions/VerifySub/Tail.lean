@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Tail
+  Guest.Functions.VerifySub.Tail
 
   `verify_sub`'s three calls (`verify_bus_gkr`, `verify_tables`, `verify_keccak`) and its tail:
   the dispatch to `open_stacked`, the terminal, the deferred claim.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Front
-public import LeanVM.Guest.B1.VerifySub.Proof
-public import LeanVM.Guest.B1.Tables.Basic
-public import LeanVM.Guest.B1.Whir.Split
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.Front
+public import Guest.Functions.VerifySub.Proof
+public import Guest.Functions.Tables.Basic
+public import Guest.Functions.Whir.Split
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
+public import Guest.Data.NameStrings
 
 /-!
 # The calls and the tail of `verify_sub`

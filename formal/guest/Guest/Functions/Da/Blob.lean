@@ -1,20 +1,20 @@
 /-
-  LeanVM.Guest.B1.Da.Blob
+  Guest.Functions.Da.Blob
 
   `da_verify_blob` and its cell loop `da_verify_blob_loop0`: what a run of a blob establishes
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.BlobChk
-public import LeanVM.Guest.B1.Da.VectorHolds
-public import LeanVM.Guest.B1.Da.Help
-public import LeanVM.Guest.B1.Main.LoopsC
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify_blob»
-import LeanVM.Guest.Data.ValNames.«da_verify_blob_loop0»
-import LeanVM.ToMathlib.Finset
+public import Guest.Functions.Da.BlobChk
+public import Guest.Functions.Da.VectorHolds
+public import Guest.Functions.Da.Help
+public import Guest.Functions.Main.LoopsC
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«da_verify_blob»
+import Guest.Data.ValNames.«da_verify_blob_loop0»
+import Iop.ToMathlib.Finset
 
 /-!
 # `da_verify_blob`

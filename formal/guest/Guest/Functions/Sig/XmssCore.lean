@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssCore
+  Guest.Functions.Sig.XmssCore
 
   A layer of `verify_lean_xmss`: its step addresses a sequential block, and base-4 digits below a
   power.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.CompleteKit
-public import LeanVM.Guest.B1.Sig.XmssStep
+public import Guest.Functions.Sig.CompleteKit
+public import Guest.Functions.Sig.XmssStep
 
 /-!
 # A layer of `verify_lean_xmss`

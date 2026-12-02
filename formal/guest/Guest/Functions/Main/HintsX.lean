@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.HintsX
+  Guest.Functions.Main.HintsX
 
   The heap hints of `main`'s tree in its data or its header: the loop helpers writing into
   `main`'s buffers through a computed pointer write inside them, every other function by the
@@ -8,16 +8,16 @@
 
 module
 
-public import LeanVM.Guest.Memory.GuestHints
-public import LeanVM.Guest.Memory.HonestMain
-public import LeanVM.Guest.B1.Main.MainAt
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-import LeanVM.Guest.Data.ValNames.«main_loop0»
-import LeanVM.Guest.Data.ValNames.«main_loop1»
-import LeanVM.Guest.Data.ValNames.«main_loop4»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Memory.GuestHints
+public import Guest.Memory.HonestMain
+public import Guest.Functions.Main.MainAt
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
+import Guest.Data.ValNames.«main_loop0»
+import Guest.Data.ValNames.«main_loop1»
+import Guest.Data.ValNames.«main_loop4»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `main`'s heap hints

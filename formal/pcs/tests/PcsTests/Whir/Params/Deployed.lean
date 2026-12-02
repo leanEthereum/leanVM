@@ -1,12 +1,12 @@
 /-
-  LeanVMTests.Protocol.Whir.Params.Deployed
+  PcsTests.Whir.Params.Deployed
 
   Controls for the deployed WHIR parameters' check: level 0's list bound and threshold, the
   query rows are tight.
 -/
 
-import LeanVM.Protocol.Whir.Params.Deployed
-import Statement.LeanVmVerifier
+import Pcs.Whir.Params.Deployed
+import Pcs.Statement.Parameters
 
 /-!
 # Deployed WHIR parameter controls

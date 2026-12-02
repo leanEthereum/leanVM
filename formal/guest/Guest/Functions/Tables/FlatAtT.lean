@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.FlatAtT
+  Guest.Functions.Tables.FlatAtT
 
   Flat bodies placed by a tree of honest shape (`Budget.NodeHonest`): the node at the valuation
   the body is satisfied by, its walk's calls, its `HeapBuf`s, its callees by their predicates.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.Budget.Kids
-public import LeanVM.Guest.Budget.Bounded
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Tables.FlatAt
+public import Guest.CompletenessBounds.Kids
+public import Guest.CompletenessBounds.Bounded
+import Guest.StmtsAppend
 
 /-!
 # Flat bodies, placed, by a tree of honest shape

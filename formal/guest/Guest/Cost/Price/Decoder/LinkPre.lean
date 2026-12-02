@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkLanes
+public import Guest.Cost.Price.Decoder.LinkLanes
 
 /-!
 # The decoder compiled: the step and the precondition

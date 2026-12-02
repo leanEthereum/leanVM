@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.Layout
+  Guest.Functions.Terminal.Layout
 
   The layout facts `check_opening_terminal` needs: where `placementsOf` puts a committed column
   and a column with a `q_keccak` slot, and that every offset and size fits the stack.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.InterfaceP
-public import LeanVM.Guest.B1.Placement.Kappas
+public import Guest.Functions.Terminal.InterfaceP
+public import Guest.Functions.Placement.Kappas
 
 /-!
 # The layout

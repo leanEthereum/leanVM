@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Whir.Johnson
+  Pcs.Proximity.Johnson
 
   The Johnson bound in agreement form, for set systems, interleaved words of a code with bounded
   pairwise agreement, and interleaved Reed-Solomon codes. Candidate for ArkLib.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Whir.Interleaved
-import LeanVM.Protocol.ToArkLib.Whir.JohnsonCount
+public import Pcs.Proximity.Interleaved
+import Pcs.Proximity.JohnsonCount
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import Mathlib.Tactic
 

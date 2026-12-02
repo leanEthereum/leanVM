@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Budget.Kids
+  Guest.CompletenessBounds.Kids
 
   A node's callees' weights and words, bounded call by call: an entered call by its callee's
   bound on its valid trees at the call's arguments, a call not entered by its phantom.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.Size
-public import LeanVM.Guest.B1.Main.KidsT
+public import Guest.Memory.Size
+public import Guest.Functions.Main.KidsT
 
 /-!
 # The callees' weights and words

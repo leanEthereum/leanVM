@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.WordsDefs
+  Guest.Functions.Main.WordsDefs
 
   The constants of `main`'s words budget (`MainWords.lean`), in the frame sizes `fs` and the static
   bounds `SB`, `SK`: `da_verify`'s, the claim lists' digests', the children's loop's and
@@ -9,15 +9,15 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.B1.Main.IterK
-public import LeanVM.Guest.Memory.Alloc
-public import LeanVM.Guest.B1.Da.VerifyDefs
-public import LeanVM.Guest.B1.Digest.MonoDefs
-public import LeanVM.Guest.GuestConst
+public import Guest.CoreRef
+public import Guest.Functions.Main.IterK
+public import Guest.Memory.Alloc
+public import Guest.Functions.Da.VerifyDefs
+public import Guest.Functions.Digest.MonoDefs
+public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-public import LeanVM.Guest.Data.NameStrings
+import Guest.Data.Consts
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Main
 

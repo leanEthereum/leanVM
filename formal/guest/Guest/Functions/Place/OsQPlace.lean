@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.OsQPlace
+  Guest.Functions.Place.OsQPlace
 
   A level's `opening_queries` call placed: its window pointers and windows read from the
   level's decoders, wherever their group is placed.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.OsSqGroup
-public import LeanVM.Guest.B1.Opening.QueriesFns
-public import LeanVM.Guest.B1.Opening.QueriesPlacedD2
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
+public import Guest.Functions.Place.OsSqGroup
+public import Guest.Functions.Opening.QueriesFns
+public import Guest.Functions.Opening.QueriesPlacedD2
+import Guest.ValRef
+import Guest.Data.ValNames.«decode_query_windows__L»
 
 /-!
 # A level's queries, placed

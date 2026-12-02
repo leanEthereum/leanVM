@@ -1,5 +1,5 @@
 /-
-  LeanVM.Facts.LayoutBound
+  Zkvm.Facts.LayoutBound
 
   Every program-dependent cost of a run folds into the stack's size: the step cap, the memory and
   the bytecode are below it, wherever the verifier admits the layout.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.Extraction.Fast.RunVec
-public import LeanVM.Protocol.Extraction.AS.Lite
-import LeanVM.Facts.Layout
-import LeanVM.ToMathlib.List
+public import Zkvm.Extraction.Fast.RunVec
+public import Zkvm.Extraction.AgreementSet.Lite
+import Zkvm.Facts.Layout
+import Iop.ToMathlib.List
 
 /-!
 # The layout bound

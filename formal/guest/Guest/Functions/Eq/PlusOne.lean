@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Eq.PlusOne
+  Guest.Functions.Eq.PlusOne
 
   B1 for `plus_one_run` (34 specializations).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Eq.Meaning
-public import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.B1.Common.Family
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«plus_one_run__L»
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Eq.Meaning
+public import Guest.Functions.Common.Find
+import Guest.Functions.Common.Family
+import Guest.ValRef
+import Guest.Data.ValNames.«plus_one_run__L»
+meta import Guest.KernelRfl
+import Guest.StmtsAppend
 
 /-!
 # `plus_one_run`

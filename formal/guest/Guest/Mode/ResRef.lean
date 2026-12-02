@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.Mode.InvRule
+public import Guest.Mode.InvRule
 
 /-!
 # The residuals, on the reference

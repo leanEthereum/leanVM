@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Merkle.Climb
+  Guest.Functions.Merkle.Climb
 
   Digests held in cells, `climb` at the deployed hash, and a cap leaf's ancestors.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Merkle.Meaning
-public import LeanVM.Guest.B1.Opening.Meaning
-public import LeanVM.Protocol.KeccakHash
-public import LeanVM.Protocol.WithHash
+public import Guest.Functions.Merkle.Meaning
+public import Guest.Functions.Opening.Meaning
+public import Zkvm.FiatShamir.KeccakHash
+public import Zkvm.FiatShamir.WithHash
 
 /-!
 # Climbing at the deployed hash

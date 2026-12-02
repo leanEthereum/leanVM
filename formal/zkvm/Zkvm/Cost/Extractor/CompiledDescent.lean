@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledTransforms
+public import Zkvm.Cost.Extractor.CompiledTransforms
 
 /-!
 # The fast extractor compiled: the descent

@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Ram.Rules.CoreData
-import LeanVM.Ram.Code.Call
-import LeanVM.Ram.Code.Basic
-import LeanVM.Ram.Code.Arrays
+public import Cost.Rules.CoreData
+import Cost.Code.Call
+import Cost.Code.Basic
+import Cost.Code.Arrays
 
 /-!
 # Core rules: the dictionary

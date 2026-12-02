@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCWE
+  Guest.Functions.KeccakGkr.VkCWE
 
   `verify_keccak` complete, placed, within its bound, by a tree exact at every node (`VkCompleteAtBKE`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCW
-public import LeanVM.Guest.B1.KeccakGkr.LayerCPlacedBE
-public import LeanVM.Guest.B1.VerifySub.CompleteBTE
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.KeccakGkr.VkCW
+public import Guest.Functions.KeccakGkr.LayerCPlacedBE
+public import Guest.Functions.VerifySub.CompleteBTE
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_keccak`, exact

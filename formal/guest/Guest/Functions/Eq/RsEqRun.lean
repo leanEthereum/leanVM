@@ -1,20 +1,20 @@
 /-
-  LeanVM.Guest.B1.Eq.RsEqRun
+  Guest.Functions.Eq.RsEqRun
 
   B1 for `rs_eq_run`: the telescoped ring-switch rows, eight coordinates a row.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Eq.RsLoop
-public import LeanVM.Guest.B1.Bits.GPower
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«rs_eq_run»
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.ToMathlib.List
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Eq.RsLoop
+public import Guest.Functions.Bits.GPower
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«rs_eq_run»
+import Guest.Value.FieldBits
+import Iop.ToMathlib.List
+meta import Guest.KernelRfl
+import Guest.StmtsAppend
 
 /-!
 # `rs_eq_run` (lean_ethereum.py)

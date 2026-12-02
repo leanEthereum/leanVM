@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Glob
+  Guest.Glob
 
   The guest's functions by index, compiled, as core IR and with their certificates, and the
   program context their checks share.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CheckView
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.Data.Cert
-public import LeanVM.Guest.Data.Pows
+public import Guest.CheckView
+public import Guest.CoreData
+public import Guest.Data.Cert
+public import Guest.Data.Pows
 
 /-!
 # The guest's checks

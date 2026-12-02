@@ -1,20 +1,20 @@
 /-
-  LeanVM.Guest.B1.Ring.Weight
+  Guest.Functions.Ring.Weight
 
   B1 of `ring_switch_weight`: its core IR computes `ringWeight`.
 -/
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.B1.Ring.Interface
-public import LeanVM.Guest.B1.KeccakGkr.Lib
-public import LeanVM.Guest.B1.Eq.RsEqRun
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«ring_switch_weight»
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreRef
+public import Guest.Functions.Ring.Interface
+public import Guest.Functions.KeccakGkr.Lib
+public import Guest.Functions.Eq.RsEqRun
+import Guest.ValRef
+import Guest.Data.ValNames.«ring_switch_weight»
+meta import Guest.KernelRfl
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `ring_switch_weight`

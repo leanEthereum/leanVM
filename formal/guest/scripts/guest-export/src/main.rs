@@ -1,5 +1,5 @@
-//! `guest-export <lean_vm dir> [--check]`: write the guest's Lean data under `<lean_vm dir>`
-//! (paths relative to `lean_vm/`), or with `--check` fail when any file differs from what is
+//! `guest-export <guest dir> [--check]`: write the guest's Lean data under `<guest dir>`
+//! (paths relative to `guest/`), or with `--check` fail when any file differs from what is
 //! there. Stale `Bytecode*.lean` and `AdviceHints*.lean` modules are removed on write and reported on check.
 //!
 //! `LEANVM_GUEST_DIFF=<dir> [LEANVM_GUEST_EXEC=<dir>] guest-export --guest-diff`: the guest-diff cases instead
@@ -16,7 +16,7 @@ fn main() {
         return;
     }
     let check = args.iter().any(|a| a == "--check");
-    let root = args.iter().find(|a| !a.starts_with("--")).expect("usage: guest-export <lean_vm dir> [--check]");
+    let root = args.iter().find(|a| !a.starts_with("--")).expect("usage: guest-export <guest dir> [--check]");
     let root = Path::new(root);
 
     let t = std::time::Instant::now();

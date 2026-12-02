@@ -1,10 +1,10 @@
 module
 
-public import LeanVM.Prover.End
-public import LeanVM.Guest.Child.Deployed
-public import LeanVM.Guest.WithHash
-public import LeanVM.Guest.ExperimentBridge
-public import LeanVM.Guest.AcceptableChild
+public import Zkvm.Prover.End
+public import Guest.Child.Deployed
+public import Guest.WithHash
+public import Guest.ExperimentBridge
+public import Guest.AcceptableChild
 
 -- LeanVM/Prover/EndChild.lean
 section

@@ -1,24 +1,24 @@
 /-
-  LeanVM.Guest.Exact.MainLoop2
+  Guest.Exact.MainLoop2
 
   `main_loop2` is exact for free: its body, checked by chunks, has no computed hint and calls only itself.
 -/
 
 module
 
-public import LeanVM.Guest.Exact.Free
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.CoreIds
-import LeanVM.Guest.Exact.MainLoop2.C0
-import LeanVM.Guest.Exact.MainLoop2.C1a
-import LeanVM.Guest.Exact.MainLoop2.C1b
-import LeanVM.Guest.Exact.MainLoop2.C2
-import LeanVM.Guest.Exact.MainLoop2.C3
-import LeanVM.Guest.Exact.MainLoop2.C4a
-import LeanVM.Guest.Exact.MainLoop2.C4b
-import LeanVM.Guest.Exact.MainLoop2.C5
-import LeanVM.Guest.Exact.MainLoop2.C6
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Exact.Free
+public import Guest.CoreRef
+public import Guest.CoreIds
+import Guest.Exact.MainLoop2.C0
+import Guest.Exact.MainLoop2.C1a
+import Guest.Exact.MainLoop2.C1b
+import Guest.Exact.MainLoop2.C2
+import Guest.Exact.MainLoop2.C3
+import Guest.Exact.MainLoop2.C4a
+import Guest.Exact.MainLoop2.C4b
+import Guest.Exact.MainLoop2.C5
+import Guest.Exact.MainLoop2.C6
+public import Guest.Data.NameStrings
 
 /-!
 # `main_loop2`, exact for free

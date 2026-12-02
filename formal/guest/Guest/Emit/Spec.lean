@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.Spec
+  Guest.Emit.Spec
 
   What the verified emitter's checks must give the guest's proofs: the target theorems, stated as
   propositions over the existing interfaces their consumers read, so that `Sound`, `B2`, `B2Final`
@@ -8,13 +8,13 @@
 
 module
 
-public import LeanVM.Guest.Emit.Check
-public import LeanVM.Guest.Glob
-public import LeanVM.Guest.SoundBase
-public import LeanVM.Guest.Local.Base
-public import LeanVM.Guest.B2C.CplOk
-public import LeanVM.Guest.B2C.ShareOk
-public import LeanVM.Guest.CheckStatic
+public import Guest.Emit.Check
+public import Guest.Glob
+public import Guest.SoundBase
+public import Guest.Local.Base
+public import Guest.BytecodeLevel.CplOk
+public import Guest.BytecodeLevel.ShareOk
+public import Guest.CheckStatic
 
 /-!
 # What the emitter's checks give

@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.log2_ceil_in_the_exponent.Data
+  Guest.CoreMode.Fn.log2_ceil_in_the_exponent.Data
 
   `log2_ceil_in_the_exponent`'s own routing data (`CoreMode/FnReg.lean`): its nonzero divisors.
 -/
 
 module
 
-public meta import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«log2_ceil_in_the_exponent__L»
+public meta import Guest.CoreRef
+public import Guest.Data.NameStrings
+public import Guest.Renumber
+import Guest.ValRef
+import Guest.Data.ValNames.«log2_ceil_in_the_exponent__L»
 
 namespace LeanVM.Guest.CoreMode.Own.log2_ceil_in_the_exponent
 

@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkRead
+public import Guest.Cost.Price.Decoder.LinkRead
 
 /-!
 # Compiled prices: the direct DA check's matrix

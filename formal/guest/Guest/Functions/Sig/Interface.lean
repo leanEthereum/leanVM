@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.Interface
+  Guest.Functions.Sig.Interface
 
   B1's signature verifiers at the guest's `coreProgram`: the functions found, and the call
   relation unfolded to a body.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.B1.Main.Frames
-public import LeanVM.Guest.B1.Sig.InterfaceP
-public import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreData
+public import Guest.Functions.Main.Frames
+public import Guest.Functions.Sig.InterfaceP
+public import Guest.Functions.Common.Find
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Sig
 

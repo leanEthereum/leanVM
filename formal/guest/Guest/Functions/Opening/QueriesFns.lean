@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesFns
+  Guest.Functions.Opening.QueriesFns
 
   Every deployed specialization of `opening_queries` and its loop helper are found with the
   templates' bodies, and its shape has the facts the specializations' theorems take.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesBody0
-public import LeanVM.Guest.B1.Opening.QueriesBody1
-public import LeanVM.Guest.B1.Opening.QueriesBody2
-public import LeanVM.Guest.B1.Opening.QueriesBody3
-public import LeanVM.Guest.B1.Opening.QueriesMain
-public import LeanVM.Guest.B1.Opening.QueriesLoops
-public import LeanVM.Guest.B1.Opening.QueriesW
-public import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.CoreRef
+public import Guest.Functions.Opening.QueriesBody0
+public import Guest.Functions.Opening.QueriesBody1
+public import Guest.Functions.Opening.QueriesBody2
+public import Guest.Functions.Opening.QueriesBody3
+public import Guest.Functions.Opening.QueriesMain
+public import Guest.Functions.Opening.QueriesLoops
+public import Guest.Functions.Opening.QueriesW
+public import Guest.Functions.Common.Find
+import Guest.CoreRef
 public import Mathlib.Tactic.IntervalCases
 
 /-!

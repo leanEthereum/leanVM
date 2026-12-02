@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Fast.NovelPoly
+  Pcs.Whir.Fast.NovelPoly
 
   Polynomials over `K` by their novel-basis coefficients: evaluation on a subspace by the
   additive NTT, interpolation by its inverse.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Prover.Ntt
-public import LeanVM.Protocol.Extraction.NovelInv
-import LeanVM.Protocol.Extraction.Novel
-import LeanVM.ToMathlib.Array
+public import Pcs.Prover.Ntt
+public import Pcs.Extraction.NovelInv
+import Pcs.Extraction.Novel
+import Pcs.ToMathlib.Array
 
 /-!
 # Novel-basis polynomials and the transforms

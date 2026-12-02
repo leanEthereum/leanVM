@@ -1,19 +1,19 @@
 module
 
-public import LeanVM.Protocol.Compile.SpecRules.CommitStack
-public import LeanVM.Protocol.EndToEnd.Complete.BusLayout
-import LeanVM.Protocol.EndToEnd.Front.LayoutStack
-public import LeanVM.Protocol.EndToEnd.Sound.Assemble
-public import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsa
-public import LeanVM.Protocol.EndToEnd.Front.KeccakBridge
-public import LeanVM.Protocol.EndToEnd.Front.PubPhase
-public import LeanVM.Protocol.EndToEnd.Complete.Public
-import LeanVM.Protocol.Verifier.Claims
-import LeanVM.Protocol.EndToEnd.Sound.Runs
-public import LeanVM.Protocol.EndToEnd.Front.LayoutSizes
-import LeanVM.Protocol.Whir.Complete.Opening
-public import LeanVM.Protocol.Verifier.Cost
-public import LeanVM.Protocol.WithHash
+public import Pcs.Rom.SpecRules.CommitStack
+public import Zkvm.EndToEnd.Complete.BusLayout
+import Zkvm.EndToEnd.Front.LayoutStack
+public import Zkvm.EndToEnd.Sound.Assemble
+public import Zkvm.EndToEnd.Front.TableFidLeanIsa
+public import Zkvm.EndToEnd.Front.KeccakBridge
+public import Zkvm.EndToEnd.Front.PubPhase
+public import Zkvm.EndToEnd.Complete.Public
+import Zkvm.Verifier.Claims
+import Zkvm.EndToEnd.Sound.Runs
+public import Zkvm.EndToEnd.Front.LayoutSizes
+import Pcs.Whir.Complete.Opening
+public import Zkvm.Verifier.Cost
+public import Zkvm.FiatShamir.WithHash
 
 -- LeanVM/Protocol/EndToEnd/Sound/BusDepth.lean
 section

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.RunWithHash
+  Zkvm.FiatShamir.RunWithHash
 
   The compiled verifier with Keccak-256 a call of its own, beside the permutation: the run, the
   seed and the verifier with a hash `H` (`LeanVM.Protocol.WithHash` adds the honest prover and the
@@ -8,7 +8,7 @@
 
 module
 
-public import Statement.Verifier.Lib
+public import Zkvm.Statement.Verifier.Lib
 
 /-!
 # The verifier with a hash of its own

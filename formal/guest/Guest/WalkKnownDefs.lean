@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.WalkKnownDefs
+  Guest.WalkKnownDefs
 
   The decided checks of the walks' certificates (`loopOk`, `mainOk`, `lqOk`): the cut obligations
   of `opening_queries`' specializations and loops and of `level_queries` are of the forms B1 proves
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.Glob
-public import LeanVM.Guest.B1.Opening.QueriesT
-public import LeanVM.Guest.Pow
+public import Guest.Glob
+public import Guest.Functions.Opening.QueriesT
+public import Guest.Pow
 
 /-!
 # The walks' certificates, checked

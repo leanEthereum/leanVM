@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.AsmFinal
+  Guest.Functions.Tables.VerifyTables.AsmFinal
 
   The table sumcheck's final check: the specification's terminal value of the table loop, over
   the guest's evaluations and the bus forms, is the guest's final claim.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.AsmForms
-public import LeanVM.Guest.B1.Tables.Vt.Air
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Tables.Vt.SpecWeights
-public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
+public import Guest.Functions.Tables.VerifyTables.AsmForms
+public import Guest.Functions.Tables.VerifyTables.Air
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTables.SpecWeights
+public import Guest.Functions.Tables.VerifyTables.SpecPhase
 
 /-!
 # The final check

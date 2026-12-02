@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPlaced4
+  Guest.Functions.Opening.QueriesPlaced4
 
   Where an honest query reads, and the walk of a body with one branch.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlaced3
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Opening.QueriesPlaced3
+import Guest.StmtsAppend
 
 /-!
 # Where a query reads; a body with one branch

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Eq.MeaningP
+  Guest.Functions.Eq.MeaningP
 
   The interface of B1's multilinear primitives: what each computes, and the statement that its
   core IR computes it.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Common.Basic
+public import Guest.Data.NameStrings
 
 /-!
 # Multilinear primitives: meanings (TRIAGE G #25-29)

@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Whir.Flatness
+  Guest.Functions.Whir.Flatness
 
   The template's body is flat (atoms and calls) up to its final `ret`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.FinishSplit
-public import LeanVM.Guest.B1.Whir.ResLoop
-public import LeanVM.Guest.B1.Whir.SqLoop
-public import LeanVM.Guest.B1.Whir.RoundSound
+public import Guest.Functions.Whir.FinishSplit
+public import Guest.Functions.Whir.ResLoop
+public import Guest.Functions.Whir.SqLoop
+public import Guest.Functions.Whir.RoundSound
 
 /-!
 # The body is flat

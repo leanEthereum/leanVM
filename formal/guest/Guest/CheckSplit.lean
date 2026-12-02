@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CheckSplit
+  Guest.CheckSplit
 
   A window that is one `match` of straight-line arms, checked by groups of its arms, each group in
   its own kernel evaluation over the cells of its own values.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CheckWinC
-public import LeanVM.Guest.B2C.SplitPre
-public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.TrieFacts
+public import Guest.CheckWinC
+public import Guest.BytecodeLevel.SplitPre
+public import Guest.CheckSound
+public import Guest.TrieFacts
 
 /-!
 # Windows split by arms

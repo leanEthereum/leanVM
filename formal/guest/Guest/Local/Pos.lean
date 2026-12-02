@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Local.Pos
+  Guest.Local.Pos
 
   Pre-order positions of a core body, each statement's block and innermost branch, the positions
   a path runs, and a walk of every position that the kernel evaluates.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Fresh
+public import Guest.Memory.Fresh
 
 /-!
 # Positions in a core body

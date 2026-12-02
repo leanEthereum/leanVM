@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.CInvLevel
+  Guest.Functions.Whir.CInvLevel
 
   A non-final level after its folds (`levelNext`), read backwards from an accepting run.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CInvRound
-public import LeanVM.Guest.B1.Whir.LevelRun
+public import Guest.Functions.Whir.CInvRound
+public import Guest.Functions.Whir.LevelRun
 
 /-!
 # A non-final level, backwards

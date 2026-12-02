@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Place.OsKidsBT
+  Guest.Functions.Place.OsKidsBT
 
   `os_levels_kidsB` with each level's calls by trees of predicates of the memory.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.OsKidsB
-public import LeanVM.Guest.Budget.BoundedR
+public import Guest.Functions.Place.OsKidsB
+public import Guest.CompletenessBounds.BoundedR
 
 /-!
 # The levels' callees in sequence, with tree predicates

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Digest.MonoLasts
+  Guest.Functions.Digest.MonoLasts
 
   The bodies of `child_claim_list_mono_last__L{k}`, `k ≤ 16`, checked by the kernel one at a time.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.MonoDefs
-import LeanVM.Guest.B1.Common.Find
+public import Guest.Functions.Digest.MonoDefs
+import Guest.Functions.Common.Find
 
 namespace LeanVM.Guest.B1.Digest
 

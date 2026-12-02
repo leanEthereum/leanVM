@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Hints
+  Guest.Hints
 
   The honest hint generator of the aggregation guest: the witness streams and the initial memory
   of a run on a node's statement, as functions of a `NodeRelation` witness.
@@ -7,24 +7,24 @@
 
 module
 
-public import Statement.LeanVmGuest
-public import LeanVM.Facts.ClaimBytes
-public import LeanVM.Guest.Batch.Def
+public import Guest.Statement.LeanVmGuest
+public import Guest.Facts.ClaimBytes
+public import Guest.Batch.Def
 public import LeanXmss.Scheme
 public import LeanDa.Scheme
-public import Statement.Fast.Keccak
+public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import LeanVM.Facts.Verifier
-public import LeanVM.Protocol.Verifier
-public import LeanVM.Guest.Word
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Protocol.KeccakHash
-public import LeanVM.Guest.GuestConst
-public import LeanVM.Guest.Coverage
+public import Zkvm.Facts.Verifier
+public import Zkvm.Verifier
+public import Guest.Word
+public import Guest.AcceptableChild
+public import Zkvm.FiatShamir.KeccakHash
+public import Guest.GuestConst
+public import Guest.Coverage
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-public import LeanVM.Facts.MerkleLeaf
+import Guest.Data.Consts
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # The honest hint generator

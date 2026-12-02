@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonFin
+  Guest.Functions.Whir.CHonFin
 
   The finish of open_stacked's body at the honest data, under `OsHA`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonComp
-public import LeanVM.Guest.B1.Whir.CHonMemFin
-public import LeanVM.Guest.B1.Whir.CHonCall
-public import LeanVM.Guest.B1.Whir.CFinM
-public import LeanVM.Guest.B1.Whir.CHonNames
+public import Guest.Functions.Whir.CHonComp
+public import Guest.Functions.Whir.CHonMemFin
+public import Guest.Functions.Whir.CHonCall
+public import Guest.Functions.Whir.CFinM
+public import Guest.Functions.Whir.CHonNames
 
 /-!
 # The finish, at the honest data

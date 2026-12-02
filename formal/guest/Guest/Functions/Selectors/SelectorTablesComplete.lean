@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.SelectorTablesComplete
+  Guest.Functions.Selectors.SelectorTablesComplete
 
   `selector_tables`, completely: on the honest valuation (the body evaluated on the point's
   words, its buffer at any base), every statement holds on a memory holding the point and the
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.SelectorTables
-public import LeanVM.Guest.B1.Selectors.LayoutBasic
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«selector_tables»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Selectors.SelectorTables
+public import Guest.Functions.Selectors.LayoutBasic
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«selector_tables»
+public import Guest.Data.NameStrings
 
 /-!
 # `selector_tables`, completely

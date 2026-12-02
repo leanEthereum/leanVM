@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecADyn
+  Guest.EndExecADyn
 
   Every dynamic `HeapBuf`'s size is a power of `g`, at every honest instance (`DynPow`): the
   nonzero facts' check (`Res.carryNzG`) carried down the honest tree.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.EndExecW
-public import LeanVM.Guest.EndExecAReady
-public import LeanVM.Guest.Memory.Scope
-public import LeanVM.Guest.Checked.PowTree
-public import LeanVM.Guest.B1.Placement.Common
-public import LeanVM.Guest.B1.Whir.Finish
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.EndExecW
+public import Guest.EndExecAReady
+public import Guest.Memory.Scope
+public import Guest.Checked.PowTree
+public import Guest.Functions.Placement.Common
+public import Guest.Functions.Whir.Finish
+public import Guest.Data.NameStrings
 
 /-!
 # Dynamic sizes are powers of `g`

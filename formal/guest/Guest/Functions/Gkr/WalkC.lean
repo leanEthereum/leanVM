@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.WalkC
+  Guest.Functions.Gkr.WalkC
 
   The GKR phase's accepting run read back as the walk `verify_bus_gkr` follows: from the words it
   reads, the root, the odd step at an odd depth, and each step of two levels with the sponge, the
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.SpecInv
-public import LeanVM.Guest.B1.Gkr.Rounds
+public import Guest.Functions.Gkr.SpecInv
+public import Guest.Functions.Gkr.Rounds
 
 /-!
 # The walk, read back

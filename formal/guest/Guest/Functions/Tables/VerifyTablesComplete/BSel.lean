@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.BSel
+  Guest.Functions.Tables.VerifyTablesComplete.BSel
 
   `verify_tables`' block selectors complete: a table block's (`vtSelT`, hinted `g`-power digits,
   `block_selector_tab`) and a framework block's (`vtFwSelT`, hinted bits, `block_selector`), on an
@@ -9,15 +9,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.SBase
-public import LeanVM.Guest.B1.Tables.Vt.SelBlocks
-public import LeanVM.Guest.B1.Tables.Vt.SelFw
-public import LeanVM.Guest.B1.Tables.Vt.SelMath
-public import LeanVM.Guest.B1.Selectors.BlockSelectorTabComplete
-public import LeanVM.Guest.B1.Selectors.BlockSelectorComplete
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Tables.Vt.SelBlock
+public import Guest.Functions.Tables.VerifyTablesComplete.SBase
+public import Guest.Functions.Tables.VerifyTables.SelBlocks
+public import Guest.Functions.Tables.VerifyTables.SelFw
+public import Guest.Functions.Tables.VerifyTables.SelMath
+public import Guest.Functions.Selectors.BlockSelectorTabComplete
+public import Guest.Functions.Selectors.BlockSelectorComplete
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTables.SelBlock
 
 /-!
 # The block selectors, complete

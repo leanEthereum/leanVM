@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Whir.CVal
+  Guest.Functions.Whir.CVal
 
   Building a valuation block by block, for the completeness direction.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.Flat
+public import Guest.Functions.Whir.Flat
 
 /-!
 # Valuations, block by block

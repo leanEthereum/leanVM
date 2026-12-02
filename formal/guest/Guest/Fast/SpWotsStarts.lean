@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.B1.Sig.SpWotsLayout
+public import Guest.Functions.Sig.SpWotsLayout
 
 /-!
 # `sp_wots`' chain starts, one pass over a group's arms

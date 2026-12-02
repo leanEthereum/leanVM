@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.Cpl.Run
+  Guest.Emit.Complete.Run
 
   The induction on the body along the kernel's walk: every block, statement and `match`'s arms give
   `Concl` on their paths.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Match
+public import Guest.Emit.Complete.Match
 
 /-!
 # The walk's induction

@@ -1,15 +1,15 @@
 module
 
-public import LeanVM.Protocol.Whir.Sound.Lanes
-import LeanVM.Protocol.ToArkLib.Whir.Ood
-import LeanVM.Protocol.ToArkLib.Whir.Counting
-public import LeanVM.Protocol.Whir.Sound.Weights
-public import LeanVM.Protocol.Whir.Sound.Tuple
-import LeanVM.Protocol.ToCompPoly.Multilinear
-public import LeanVM.Protocol.Whir.SubspaceAt
-import LeanVM.Parameters.Field
-import LeanVM.ToMathlib.List
-import LeanVM.ToMathlib.Nat
+public import Pcs.Whir.Sound.Lanes
+import Iop.Proximity.Ood
+import Pcs.Proximity.Counting
+public import Pcs.Whir.Sound.Weights
+public import Pcs.Whir.Sound.Tuple
+import Iop.Bridges.ToCompPoly.Multilinear
+public import Pcs.Whir.SubspaceAt
+import Common.FieldBits
+import Iop.ToMathlib.List
+import Pcs.ToMathlib.Nat
 
 -- LeanVM/Protocol/Whir/Sound/Escape.lean
 section

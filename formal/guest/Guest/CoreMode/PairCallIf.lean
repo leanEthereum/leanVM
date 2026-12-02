@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.CoreMode.PairCallIf
+  Guest.CoreMode.PairCallIf
 
   The pairing at a call's `JUMP`, the call a `call` or a `callIf` returning to the next offset.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.PairJumpC
+public import Guest.CoreMode.PairJumpC
 
 /-!
 # The pairing at a call or a conditional call

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Start
+  Guest.Start
 
   What both end theorems of the guest start from: the guest's bytecode as the verifier reads it,
   the public input of a digest, and the run's start (`__jump_tables`, `Guest/JumpTable.lean`).
@@ -7,15 +7,15 @@
 
 module
 
-public import Statement.LeanVm
-public import LeanVM.Facts.Verifier
-public import Statement.Fast.Keccak
+public import Zkvm.Statement.LeanVm
+public import Zkvm.Facts.Verifier
+public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import LeanVM.Protocol.EndToEnd.Front.PubPhase
-public import LeanVM.Guest.JumpTable
-public import Statement.LeanVmGuest
-public import LeanVM.Facts.Guest
+public import Zkvm.EndToEnd.Front.PubPhase
+public import Guest.JumpTable
+public import Guest.Statement.LeanVmGuest
+public import Guest.Facts.Guest
 
 /-!
 # The run's start

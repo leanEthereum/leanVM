@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.BlockSelectorTab
+  Guest.Functions.Selectors.BlockSelectorTab
 
   B1 for `block_selector_tab`: its 34 specializations read range-checked `g`-power digits and,
   off the shared nibble tables, return their bits' eq weight and `g`-power product.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.SelPartial
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«block_selector_tab__L»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Selectors.SelPartial
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«block_selector_tab__L»
+import Guest.StmtsAppend
 
 /-!
 # `block_selector_tab`

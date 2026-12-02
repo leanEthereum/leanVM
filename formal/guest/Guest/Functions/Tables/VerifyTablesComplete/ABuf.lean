@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.ABuf
+  Guest.Functions.Tables.VerifyTablesComplete.ABuf
 
   Buffers of fixed-stride blocks, and the shared selector tables' honest words.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.SAll
+public import Guest.Functions.Tables.VerifyTablesComplete.SAll
 
 /-!
 # Strided buffers

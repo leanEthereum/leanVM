@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssLayer
+  Guest.Functions.Sig.XmssLayer
 
   A layer of `verify_lean_xmss`'s address cells and message bytes are leanXMSS's.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.Codeword
-public import LeanVM.Guest.B1.Sig.Shifts
-public import LeanVM.Guest.B1.Sig.Digest80
-public import LeanVM.Guest.B1.Sig.XmssT
+public import Guest.Functions.Sig.Codeword
+public import Guest.Functions.Sig.Shifts
+public import Guest.Functions.Sig.Digest80
+public import Guest.Functions.Sig.XmssT
 public import Common.WithHash
-public import LeanVM.Guest.WithHash
+public import Guest.WithHash
 
 /-!
 # A layer of `verify_lean_xmss`

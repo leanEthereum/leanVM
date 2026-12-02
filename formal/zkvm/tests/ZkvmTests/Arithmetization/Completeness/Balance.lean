@@ -1,4 +1,4 @@
-import LeanVM.Arithmetization.Completeness.Balance
+import Zkvm.Piop.Arithmetization.Completeness.Balance
 
 /-!
 # Tests: the chain balance

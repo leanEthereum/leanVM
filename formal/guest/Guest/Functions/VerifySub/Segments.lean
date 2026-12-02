@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Segments
+  Guest.Functions.VerifySub.Segments
 
   An honest child's accepted deferring run, cut into the segments `verify_sub`'s callees run: the
   completeness direction of `Sound.lean`'s composition.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Ends
-public import LeanVM.Guest.B1.Whir.CompleteIface
-public import LeanVM.Guest.B1.VerifySub.CompleteSpec
-public import LeanVM.Guest.B1.VerifySub.Sizes
-public import LeanVM.Protocol.Compile.RunPure
+public import Guest.Functions.VerifySub.Ends
+public import Guest.Functions.Whir.CompleteIface
+public import Guest.Functions.VerifySub.CompleteSpec
+public import Guest.Functions.VerifySub.Sizes
+public import Zkvm.FiatShamir.Compile.RunPure
 
 /-!
 # The segments of an honest child's run

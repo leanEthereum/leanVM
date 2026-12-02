@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.ExecC
+  Guest.ExecC
 
   The executor's input read past whole code chunks, for the kernel.
 -/
 
 module
 
-public import LeanVM.Guest.CheckView
-public import LeanVM.Guest.Glob
-public import LeanVM.Guest.FunctionTable
+public import Guest.CheckView
+public import Guest.Glob
+public import Guest.FunctionTable
 
 /-!
 # A window's code, by chunks, for the guest's functions

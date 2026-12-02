@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.LayoutStack
+  Zkvm.EndToEnd.Front.LayoutStack
 
   The verifier's `stack_offsets` and `Placement::stack_point` as statements about sorted
   lists and cube points: the order is the stable sort by size, the offsets are prefix sums of the
@@ -8,8 +8,8 @@
 
 module
 
-import LeanVM.Protocol.EndToEnd.Front.LayoutArith
-public import LeanVM.Protocol.EndToEnd.Claims
+import Zkvm.EndToEnd.Front.LayoutArith
+public import Zkvm.EndToEnd.Claims
 
 /-!
 # `stack_offsets` and `stack_point`

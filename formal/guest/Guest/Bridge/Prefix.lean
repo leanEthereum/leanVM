@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Bridge.Prefix
+  Guest.Bridge.Prefix
 
   A path through leading atoms: its walk and its calls.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.Defs
-public import LeanVM.Guest.Pops
+public import Guest.Bridge.Defs
+public import Guest.Pops
 
 /-!
 # A path through leading atoms

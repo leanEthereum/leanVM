@@ -1,20 +1,20 @@
 /-
-  LeanVM.Guest.B1.Bits.SmallGPower
+  Guest.Functions.Bits.SmallGPower
 
   B1 for `assert_small_g_power`: a g-power with an exponent below `2^36`, by nine hinted nibbles.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Bits.Meaning
-public import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«assert_small_g_power»
-import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Value.FieldBits
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Bits.Meaning
+public import Guest.Functions.Common.Find
+import Guest.ValRef
+import Guest.Data.ValNames.«assert_small_g_power»
+import Guest.Functions.Common.Vc
+import Guest.Value.FieldBits
+meta import Guest.KernelRfl
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `assert_small_g_power`

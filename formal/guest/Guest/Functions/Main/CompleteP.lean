@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Main.CompleteP
+  Guest.Functions.Main.CompleteP
 
   Uniform placed completeness by trees whose pops are given (`CompleteAtDP`), and nodes popping given entries.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.RelAtInP
-public import LeanVM.Guest.Memory.NoWitness
+public import Guest.Functions.Main.RelAtInP
+public import Guest.Memory.NoWitness
 
 /-!
 # Completeness with pops

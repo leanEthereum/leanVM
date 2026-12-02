@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsExact
+  Guest.Functions.Sig.SphincsExact
 
   `verify_sig_lean_sphincs`'s bit hints are exact on a valuation whose bit run holds the bits of `H_msg`'s cells
   (`SBits`), so its node is exact there (`sNode_exact`).
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsFieldsComplete
-public import LeanVM.Guest.Exact.SphincsPinned
+public import Guest.Functions.Sig.SphincsFieldsComplete
+public import Guest.Exact.SphincsPinned
 
 /-!
 # `verify_sig_lean_sphincs`, exact

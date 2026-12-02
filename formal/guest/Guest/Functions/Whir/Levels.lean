@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Whir.Levels
+  Guest.Functions.Whir.Levels
 
   The levels of `open_stacked` and its closing rounds run the Spec's `whirLevelsOpen`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.LevelLast
+public import Guest.Functions.Whir.LevelLast
 
 /-!
 # The levels

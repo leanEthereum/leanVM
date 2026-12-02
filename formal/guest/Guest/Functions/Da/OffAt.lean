@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.OffAt
+  Guest.Functions.Da.OffAt
 
   `da_column_offsets` placed: its `HeapBuf`s (the offsets, each bit's steps), its
   seven doubling loops, the offsets returned, within its frame, its buffers and its loops' static
@@ -8,15 +8,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.OffCChk
-public import LeanVM.Guest.B1.Da.OffLoopsComplete
-public import LeanVM.Guest.B1.Da.HonestDefs
-public import LeanVM.Guest.B1.Da.KidsMap
-public import LeanVM.Guest.B1.Da.AtTB
-public import LeanVM.Guest.B1.Tables.FlatAtT
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_column_offsets»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Da.OffCChk
+public import Guest.Functions.Da.OffLoopsComplete
+public import Guest.Functions.Da.HonestDefs
+public import Guest.Functions.Da.KidsMap
+public import Guest.Functions.Da.AtTB
+public import Guest.Functions.Tables.FlatAtT
+import Guest.ValRef
+import Guest.Data.ValNames.«da_column_offsets»
+public import Guest.Data.NameStrings
 
 /-!
 # `da_column_offsets`, placed

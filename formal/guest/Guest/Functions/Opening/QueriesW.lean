@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesW
+  Guest.Functions.Opening.QueriesW
 
   One query and one loop iteration of `opening_queries`, sound with their witnesses named.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.Witness
-public import LeanVM.Guest.B1.Opening.QueriesMain
-public import LeanVM.Guest.AcceptableChild
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Opening.Witness
+public import Guest.Functions.Opening.QueriesMain
+public import Guest.AcceptableChild
+import Guest.Value.FieldBits
+import Guest.StmtsAppend
 
 /-!
 # A query and an iteration, their witnesses named

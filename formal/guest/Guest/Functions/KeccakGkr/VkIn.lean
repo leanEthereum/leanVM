@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkIn
+  Guest.Functions.KeccakGkr.VkIn
 
   `verify_keccak`'s inputs' opening up to the slices.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkOut
-public import LeanVM.Guest.B1.KeccakGkr.VkSlices
-public import LeanVM.Guest.B1.KeccakGkr.VkOpenMath
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import Guest.Functions.KeccakGkr.VkOut
+public import Guest.Functions.KeccakGkr.VkSlices
+public import Guest.Functions.KeccakGkr.VkOpenMath
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
 
 namespace LeanVM.Guest.B1.VerifySub
 

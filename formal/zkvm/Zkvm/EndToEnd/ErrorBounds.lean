@@ -1,12 +1,12 @@
 /-
-  LeanVM.Protocol.ErrorBounds
+  Zkvm.EndToEnd.ErrorBounds
 
   The errors of `LeanVM.Protocol.Errors` bounded in bits: the arithmetic of the end statements.
 -/
 
 module
 
-public import LeanVM.Protocol.Errors
+public import Zkvm.EndToEnd.Errors
 import Common.Linear
 
 /-!

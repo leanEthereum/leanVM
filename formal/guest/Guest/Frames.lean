@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Frames
+  Guest.Frames
 
   The frame size of each compiled function, by index.
 -/
 
 module
 
-public import LeanVM.Guest.CoreIds
-public import LeanVM.Guest.Data.FrameSizes
+public import Guest.CoreIds
+public import Guest.Data.FrameSizes
 
 /-!
 # Frame sizes

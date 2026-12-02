@@ -1,5 +1,5 @@
 /-
-  LeanVM.Prover.Ntt
+  Pcs.Prover.Ntt
 
   The additive NTT computes the encoder of leanVM's binary Reed-Solomon code: the executable
   committed words are the specification's, at every position.
@@ -7,11 +7,11 @@
 
 module
 
-public import Statement.Prover.Ntt
-public import LeanVM.Protocol.Whir.Complete.Encoding
-import LeanVM.Parameters.Field
-import LeanVM.ToMathlib.Finset
-import LeanVM.ToMathlib.Array
+public import Pcs.Statement.Prover.Ntt
+public import Pcs.Whir.Complete.Encoding
+import Common.FieldBits
+import Iop.ToMathlib.Finset
+import Pcs.ToMathlib.Array
 
 /-!
 # The additive NTT is the encoder

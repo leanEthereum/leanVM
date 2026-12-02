@@ -1,5 +1,5 @@
-import LeanVM.Protocol.Verifier.WhirTarget
-import LeanVM.Protocol.Whir.Complete.OpeningProof
+import Pcs.Verifier.WhirTarget
+import Pcs.Whir.Complete.OpeningProof
 
 /-!
 # Completeness of the WHIR opening: tests

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Compile.SpecRules.Leaves
+  Iop.RoundByRound.SpecRules.Leaves
 
   The leaves of the specification calculus: a return, a rejection, a scalar read, a challenge,
   a proof of work, a commitment, an opening, a `require`, and a joint bound for a sub-program
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.Compile.SpecRules.Bind
+public import Iop.RoundByRound.SpecRules.Bind
 
 /-!
 # Leaf specifications

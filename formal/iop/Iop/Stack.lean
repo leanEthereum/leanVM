@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Stack
+  Iop.Stack
 
   Aligned stacking on leanVM's columns: `K`-columns stacked into one committed column, read back
   block by block, and evaluated at points of `E`.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Protocol.Field
-public import LeanVM.Protocol.ToCompPoly.Multilinear
-public import LeanVM.Protocol.ToCompPoly.AmbientStacking
+public import Iop.Field
+public import Iop.Bridges.ToCompPoly.Multilinear
+public import Iop.Bridges.ToCompPoly.AmbientStacking
 
 /-!
 # The stack of columns

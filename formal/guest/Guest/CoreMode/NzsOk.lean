@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.CoreMode.NzsOk
+  Guest.CoreMode.NzsOk
 
   The core route's nonzero parameters (`coreNzs`) nonzero at every honest instance of their functions.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.Nzs
-public import LeanVM.Guest.CoreMode.Gen.FnSound
+public import Guest.CoreMode.Nzs
+public import Guest.CoreMode.Gen.FnSound
 
 namespace LeanVM.Guest.CoreMode
 

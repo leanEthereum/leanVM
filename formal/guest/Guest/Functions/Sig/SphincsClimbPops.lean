@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsClimbPops
+  Guest.Functions.Sig.SphincsClimbPops
 
   The witness-stream entries of `verify_sig_lean_sphincs`'s climbs (`lean_ethereum.py:4035-4055, 4106-4125`): a FORS tree pops its secret then each level's two children (`"sp_fors_nodes"`), a path each level's two children (`"siblings"`), the node and its sibling in the order of the leaf's bit.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsSoundFors
-public import LeanVM.Guest.B1.Sig.BlockPops
-public import LeanVM.Guest.B1.Sig.PopsKit
+public import Guest.Functions.Sig.SphincsSoundFors
+public import Guest.Functions.Sig.BlockPops
+public import Guest.Functions.Sig.PopsKit
 
 /-!
 # The climbs' pops

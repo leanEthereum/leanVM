@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.Assemble
+  Zkvm.EndToEnd.Complete.Assemble
 
   The honest run of the whole verifier program assembled from honest phases: the announcement,
   the stack's commitment, the bus, the table sumcheck, the public input, the Keccak reduction, ring
@@ -9,13 +9,13 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Protocol.EndToEnd.Complete.Sizes
-public import LeanVM.Protocol.EndToEnd.Complete.Public
-public import LeanVM.Protocol.EndToEnd.Complete.Facts
-public import LeanVM.Protocol.EndToEnd.Complete.KeccakPhase
-import LeanVM.Protocol.Whir.Complete.OpeningProof
-public import LeanVM.Protocol.Whir.Complete.Opening
+public import Zkvm.Verifier.Claims
+public import Zkvm.EndToEnd.Complete.Sizes
+public import Zkvm.EndToEnd.Complete.Public
+public import Zkvm.EndToEnd.Complete.Facts
+public import Zkvm.EndToEnd.Complete.KeccakPhase
+import Pcs.Whir.Complete.OpeningProof
+public import Pcs.Whir.Complete.Opening
 
 /-!
 # Assembling the honest run

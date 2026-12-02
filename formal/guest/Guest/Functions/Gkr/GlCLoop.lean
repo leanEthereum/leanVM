@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlCLoop
+  Guest.Functions.Gkr.GlCLoop
 
   `gkr_layer__L{p}_L{o}`'s loop, completely: eight GKR rounds between the records `head·g^(7y)` and
   `head·g^(7(y+1))` at every iteration give its relation from `1` below `x_m`.
@@ -7,17 +7,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Rounds
-public import LeanVM.Guest.B1.Gkr.GlT
-public import LeanVM.Guest.B1.Sumcheck.Gkr
-public import LeanVM.Guest.B1.Common.Loops
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
-import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Gkr.Rounds
+public import Guest.Functions.Gkr.GlT
+public import Guest.Functions.Sumcheck.Gkr
+public import Guest.Functions.Common.Loops
+public import Guest.Data.NameStrings
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_layer__L_loop0»
+import Guest.Functions.Tables.Basic
+import Guest.Functions.Common.Find
+import Guest.StmtsAppend
 
 /-!
 # `gkr_layer__L{p}_L{o}_loop0`, completely

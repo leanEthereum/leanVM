@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.ZBase
+  Guest.Functions.Tables.VerifyTablesComplete.ZBase
 
   The table sumcheck's honest rounds (from the transcript words, the capacity and the target), the
   buffers they fill, and `verify_tables`' statements `g_zc_n ..< x@9` and `nxt[0]@42 ..< ret`.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.Hon
-public import LeanVM.Guest.B1.Tables.VtC.ZLoop10
-public import LeanVM.Guest.B1.Tables.Vt.ZcRun
-public import LeanVM.Guest.B1.Tables.Vt.Pi
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTablesComplete.Hon
+public import Guest.Functions.Tables.VerifyTablesComplete.ZLoop10
+public import Guest.Functions.Tables.VerifyTables.ZcRun
+public import Guest.Functions.Tables.VerifyTables.Pi
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The table sumcheck, honestly

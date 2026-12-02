@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsStagesComplete
+  Guest.Functions.Sig.SphincsStagesComplete
 
   The statement's leanSPHINCS verification (`Statement/LeanSphincs.lean`) of
   an honest signature, stage by stage over the cells `verify_sig_lean_sphincs`'s completeness
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsBridge
-public import LeanVM.Guest.B1.Sig.SphincsCompleteBlocks
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Sig.SphincsBridge
+public import Guest.Functions.Sig.SphincsCompleteBlocks
+public import Guest.Data.NameStrings
 
 /-!
 # An honest signature's stages over cells

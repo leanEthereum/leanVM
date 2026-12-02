@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Sound.Returns
+  Zkvm.EndToEnd.Sound.Returns
 
   What a verifier program returns: a return invariant on programs of the verifier language, its
   rules, and the bound on the number of column claims the front phases of leanVM's deployed
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-import LeanVM.Protocol.Compile.SpecRules.Basic
+public import Zkvm.Verifier.Claims
+import Iop.RoundByRound.SpecRules.Basic
 
 /-!
 # The returns of the leanVM verifier

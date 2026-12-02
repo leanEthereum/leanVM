@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.SelectorTables
+  Guest.Functions.Selectors.SelectorTables
 
   B1 for `selector_tables`: it writes the opening point's strided eq tables over each nibble's
   top coordinates.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.ColumnSelector
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«selector_tables»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Selectors.ColumnSelector
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«selector_tables»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `selector_tables`

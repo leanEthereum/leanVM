@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Keccak.Bits
+  Zkvm.Piop.Keccak.Bits
 
   The bit-level semantics of a Keccak-f round: the state's 1600 bits, the linear map
   `L = π ∘ ρ ∘ θ`, χ along the rows, ι, and the theorem that `Keccak.round` on 64-bit lanes is
@@ -8,9 +8,9 @@
 
 module
 
-public import Statement.Verifier.Lib
-import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
+public import Zkvm.Statement.Verifier.Lib
+import Zkvm.Facts.Verifier
+import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 

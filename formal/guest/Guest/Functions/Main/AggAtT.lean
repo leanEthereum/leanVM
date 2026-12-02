@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.AggAtT
+  Guest.Functions.Main.AggAtT
 
   `aggregate_claims`' tree of honest shape (`Budget.NodeHonest`): its node at a valuation holding
   the children's count `g^m` and its buffers' sizes, its calls and `HeapBuf`s `aggCallList`,
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.AggAt
-public import LeanVM.Guest.B1.Main.NodeHonestAt
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+public import Guest.Functions.Main.AggAt
+public import Guest.Functions.Main.NodeHonestAt
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«aggregate_claims»
 
 /-!
 # `aggregate_claims`, its tree exposed

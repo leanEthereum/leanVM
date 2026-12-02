@@ -1,19 +1,19 @@
 /-
-  LeanVM.Guest.B1.Place.Lq
+  Guest.Functions.Place.Lq
 
   `level_queries` complete placed, at every specialization of `lqTable`: the statement.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.HelperAt
-public import LeanVM.Guest.B1.Opening.QueriesPlacedD2
-public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.B1.Whir.HelperT
-public import LeanVM.Guest.B1.Whir.Witness
-public import LeanVM.Guest.B1.Whir.LqSound
-public import LeanVM.Guest.B1.Bits.QueryWindowsAt
-public import LeanVM.Facts.MerkleLeaf
+public import Guest.Functions.Place.HelperAt
+public import Guest.Functions.Opening.QueriesPlacedD2
+public import Guest.Functions.Whir.HelperTables
+public import Guest.Functions.Whir.HelperT
+public import Guest.Functions.Whir.Witness
+public import Guest.Functions.Whir.LqSound
+public import Guest.Functions.Bits.QueryWindowsAt
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # `level_queries`, placed

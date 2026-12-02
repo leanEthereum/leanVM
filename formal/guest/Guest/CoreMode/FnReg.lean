@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.FnReg
+  Guest.CoreMode.FnReg
 
   The registries of each function's own routing facts and families: what the generated `Gen/FnData`,
   `Gen/FnFams` and `Gen/FnSound` concatenate.

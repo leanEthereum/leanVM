@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Exact.GPower
+  Guest.Functions.Exact.GPower
 
   `g_power_of_word` is exact on every valid tree: its six bits are Boolean and rebuild its word.
 -/
 
 module
 
-public import LeanVM.Guest.Exact.Ok
-public import LeanVM.Guest.B1.Bits.GPower
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«g_power_of_word»
-import LeanVM.Guest.Value.FieldBits
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Exact.Ok
+public import Guest.Functions.Bits.GPower
+import Guest.ValRef
+import Guest.Data.ValNames.«g_power_of_word»
+import Guest.Value.FieldBits
+public import Guest.Data.NameStrings
 
 /-!
 # `g_power_of_word`, exact

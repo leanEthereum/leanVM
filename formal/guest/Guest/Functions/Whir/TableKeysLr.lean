@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.TableKeysLr
+  Guest.Functions.Whir.TableKeysLr
 
   Every entry of `lrTable` is named by its numbers, by the kernel.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Common.Spec
-public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.B1.Whir.HelperT
+public import Guest.Functions.Common.Spec
+public import Guest.Functions.Whir.HelperTables
+public import Guest.Functions.Whir.HelperT
 
 namespace LeanVM.Guest.B1.Whir
 

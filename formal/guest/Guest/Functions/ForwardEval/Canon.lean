@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Fwd.Canon
+  Guest.Functions.ForwardEval.Canon
 
   An evaluated straight-line body holds, its side conditions (loads, assertions) given; and a
   body of such statements then a `ret` holds as a block.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Fwd.Eval
-import LeanVM.Guest.Value.KeccakLayout
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.ForwardEval.Eval
+import Guest.Value.KeccakLayout
+import Guest.StmtsAppend
 
 /-!
 # Holding an evaluated body

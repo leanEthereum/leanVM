@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.LeanIsa.Read
+  Zkvm.Piop.LeanIsa.Read
 
   Reading the leanISA stack: a committed column's cells at its block's offset, a `KECCAK` input
   lane's or spare column's cells at its slot of `QKECCAK`, an output lane's as the permutation of
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.LeanIsa
+public import Zkvm.Piop.LeanIsa
 
 /-!
 # Reading the leanISA stack

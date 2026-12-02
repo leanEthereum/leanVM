@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.Lam
+  Guest.Functions.Whir.Lam
 
   A non-final level's batching challenge `λ` (`osLam`), soundly.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.Squeezes
-public import LeanVM.Guest.B1.Whir.SlowSpec
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Whir.Squeezes
+public import Guest.Functions.Whir.SlowSpec
+public import Guest.Data.NameStrings
 
 /-!
 # The batching challenge

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Digest.PairComplete
+  Guest.Functions.Digest.PairComplete
 
   A load that holds reads its word.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.Basic
-public import LeanVM.Guest.B1.Fwd.Canon
+public import Guest.Functions.Digest.Basic
+public import Guest.Functions.ForwardEval.Canon
 
 /-!
 # Loads on an evaluated valuation

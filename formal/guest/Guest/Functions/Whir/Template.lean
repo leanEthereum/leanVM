@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.Template
+  Guest.Functions.Whir.Template
 
   The core IR of `open_stacked`, generated from a size's configuration as the expansion numbers
   it: the levels (fold rounds, the next commitment or the final lane, the query positions' dispatch,
@@ -9,19 +9,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Config
-public import LeanVM.Guest.B1.Whir.Split
-public import LeanVM.Guest.Word
-public import LeanVM.Guest.Pow
-public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.GuestConst
-public import LeanVM.Guest.B1.Bits.GrindT
+public import Guest.Functions.Whir.Config
+public import Guest.Functions.Whir.Split
+public import Guest.Word
+public import Guest.Pow
+public import Guest.Renumber
+public import Guest.GuestConst
+public import Guest.Functions.Bits.GrindT
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«level_positions__L_loop0»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+import Guest.Data.Consts
+import Guest.ValRef
+import Guest.Data.ValNames.«level_positions__L_loop0»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # The template of `open_stacked` (TRIAGE G #42)

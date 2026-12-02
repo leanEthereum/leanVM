@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Kids.Walk
+  Guest.Functions.Tables.Kids.Walk
 
   A function's relation loading from a region, from one of its derivations: along the walk its
   derivation takes, its loads in the region and its calls loading from it.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Kids.Direct
-public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.B1.Fwd.Canon
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Tables.Kids.Direct
+public import Guest.Functions.Tables.FlatAt
+public import Guest.Functions.ForwardEval.Canon
+import Guest.StmtsAppend
 
 /-!
 # `RelIn` along a derivation

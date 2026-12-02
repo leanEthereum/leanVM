@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.KFormMath
+  Guest.Functions.KeccakGkr.KFormMath
 
   `keccak_form`'s identity: a later claim's weights at the local point, through the
   transpose of θ, ρ, π, factor as lane weights times shift sums of the slice weights.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.Algebra
-import LeanVM.ToMathlib.Finset
+public import Guest.Functions.KeccakGkr.Algebra
+import Iop.ToMathlib.Finset
 
 /-!
 # `keccak_form` as math

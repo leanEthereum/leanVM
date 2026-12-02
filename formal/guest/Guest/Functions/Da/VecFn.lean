@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Da.VecFn
+  Guest.Functions.Da.VecFn
 
   `da_vector`'s body, checked, and its meaning from its callees'.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.Offsets
-public import LeanVM.Guest.B1.Da.Expand
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_vector»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Da.Offsets
+public import Guest.Functions.Da.Expand
+import Guest.ValRef
+import Guest.Data.ValNames.«da_vector»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `da_vector`

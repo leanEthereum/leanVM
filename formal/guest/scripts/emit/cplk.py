@@ -45,7 +45,7 @@ def _fields(block):
 def plumbs():
     """Each compiled function's `B2C.Plumb` (`stat`, `sites`, `arms`, `pmax`) and self cells, by its namespace."""
     res = {}
-    for f in glob.glob(os.path.join(LEAN_VM, 'LeanVM/Guest/Pack/*/Bundle.lean')):
+    for f in glob.glob(os.path.join(LEAN_VM, 'Guest/Pack/*/Bundle.lean')):
         t = re.sub(r'^(  \w+ := )data% ', r'\1', open(f).read(), flags=re.M)  # `GuestCert.dataList`
         parts = re.split(r'^namespace LeanVM\.Guest\.Fn\.«([^»]*)»\n', t, flags=re.M)
         for i in range(1, len(parts), 2):
@@ -478,7 +478,7 @@ def kc_ok(prog, k, acs=None):
 
 def cpl_arms():
     """The separately counted arms (`Data.cplArms`): by function index, by selector, each arm's counts."""
-    t = open(os.path.join(LEAN_VM, 'LeanVM/Guest/Data/CplArms.lean')).read()
+    t = open(os.path.join(LEAN_VM, 'Guest/Data/CplArms.lean')).read()
     defs = {}
     for m in re.finditer(r'noncomputable def (cplArms\d+_\d+) : List \(List ℕ\) :=\n  \((.*?)\[\]\)', t, re.S):
         defs[m.group(1)] = [[int(v) for v in r.split(',')] for r in re.findall(r'\[([\d, ]+)\]', m.group(2))]

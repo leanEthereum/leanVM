@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Place.ArmSlow
+  Guest.Functions.Place.ArmSlow
 
   The facts of `open_stacked`'s calls of `level_residual_slow`, by kernel evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmDataDefs
-public import LeanVM.Guest.B1.Place.ArmXT
-public import LeanVM.Guest.B1.Place.ArmMuteDef
+public import Guest.Functions.Place.ArmDataDefs
+public import Guest.Functions.Place.ArmXT
+public import Guest.Functions.Place.ArmMuteDef
 
 /-!
 # The slow residuals' facts

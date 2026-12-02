@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Exact.SpWots.C0c
+  Guest.Exact.SpWots.C0c
 
   `sp_wots`'s chunk `c0`, the statements from `value@2017`'s on: no computed hint and no call, by the kernel.
 -/
 
 module
 
-public import LeanVM.Guest.Exact.Atoms
-public import LeanVM.Guest.Pack.sp_wots.Core5
+public import Guest.Exact.Atoms
+public import Guest.Pack.sp_wots.Core5
 
 namespace LeanVM.Guest.Memory
 

@@ -1,14 +1,14 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.FlushesCount
+  Zkvm.EndToEnd.Complete.FlushesCount
 
   The verifier's count columns are the leanISA instance's.
 -/
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.FlushesC
-public import LeanVM.Protocol.LeanIsa
-import LeanVM.Protocol.Verifier
+public import Zkvm.EndToEnd.Complete.FlushesC
+public import Zkvm.Piop.LeanIsa
+import Zkvm.Verifier
 
 /-!
 # The count columns

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonRun
+  Guest.Functions.Whir.CHonRun
 
   The honest run's levels, indexed: their openings' agreement, their configuration's facts and
   their words in the stream.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonLv
-public import LeanVM.Guest.B1.Whir.CCapsRun
-public import LeanVM.Guest.B1.Whir.Facts
+public import Guest.Functions.Whir.CHonLv
+public import Guest.Functions.Whir.CCapsRun
+public import Guest.Functions.Whir.Facts
 
 /-!
 # The run's levels, indexed (continued)

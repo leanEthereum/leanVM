@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Count.Fn.check_opening_terminal
+  Guest.Count.Fn.check_opening_terminal
 
   The terminal's callees' weights at the xmss arm's weights (`termWeqc`, `termW15`, `termWst`, `kCsW`,
   `termWrsw`), from the `W` count certificates (`kuSB`) and the ratios of `check_opening_terminal_loop0` and
@@ -8,13 +8,13 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Count.StaticW
-public import LeanVM.Guest.Count.RatioV
-public import LeanVM.Guest.B1.Lmax
-public import LeanVM.Guest.B1.Terminal.TermWeight
-import LeanVM.Guest.LitRef
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreRef
+public import Guest.Count.StaticW
+public import Guest.Count.RatioV
+public import Guest.Functions.Lmax
+public import Guest.Functions.Terminal.TermWeight
+import Guest.LitRef
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count
 

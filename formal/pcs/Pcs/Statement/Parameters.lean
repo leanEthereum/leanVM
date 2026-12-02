@@ -1,6 +1,6 @@
 module
 
-public import Statement.Grinding
+public import Common.Statement.Grinding
 
 /-!
 # The leanVM verifier: its constants

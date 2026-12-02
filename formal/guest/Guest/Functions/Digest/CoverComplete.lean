@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Digest.CoverComplete
+  Guest.Functions.Digest.CoverComplete
 
   A coverage slot's bound: `g^n · g⁻¹ = g^(n-1)`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.CompleteSmall
+public import Guest.Functions.Digest.CompleteSmall
 
 /-!
 # A coverage slot's bound

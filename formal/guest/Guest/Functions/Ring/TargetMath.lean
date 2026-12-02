@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Ring.TargetMath
+  Guest.Functions.Ring.TargetMath
 
   The algebra of `ring_switch_target`: its eight Horner sums in `w_p = 1/z_p`, raised and
   recombined, are the statement's `ringTarget`.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Protocol.RingVerifier
+public import Pcs.RingVerifier
 
 /-!
 # `ring_switch_target`'s algebra

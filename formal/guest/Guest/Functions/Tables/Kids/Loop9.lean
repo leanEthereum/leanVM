@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Kids.Loop9
+  Guest.Functions.Tables.Kids.Loop9
 
   `shared_selector_tables_loop0` (the full nibbles of `shared_selector_tables`) and
   `shared_selector_tables` load from any region holding the runs they read.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Kids.Walk
-public import LeanVM.Guest.B1.Tables.Kids.Families
-public import LeanVM.Guest.B1.Selectors.SharedTables
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables_loop0»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Tables.Kids.Walk
+public import Guest.Functions.Tables.Kids.Families
+public import Guest.Functions.Selectors.SharedTables
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«shared_selector_tables_loop0»
+import Guest.StmtsAppend
 
 /-!
 # `shared_selector_tables_loop0` and `shared_selector_tables`, loading from a region

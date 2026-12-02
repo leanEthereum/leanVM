@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Whir.CFinB
+  Guest.Functions.Whir.CFinB
 
   The finish's basis rows, honestly.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinEval
-public import LeanVM.Guest.B1.Whir.Bases
-public import LeanVM.Guest.B1.Whir.CCalls
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Whir.CFinEval
+public import Guest.Functions.Whir.Bases
+public import Guest.Functions.Whir.CCalls
+public import Guest.Data.NameStrings
 
 /-!
 # The basis rows, honestly

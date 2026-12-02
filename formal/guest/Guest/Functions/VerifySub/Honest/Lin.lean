@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.H.Lin
+  Guest.Functions.VerifySub.Honest.Lin
 
   The words `verify_sub`'s callees read on an honest child: slices of the caller's words (the
   exponent tables) and of `verify_sub`'s own buffers (the stream's segments among them).
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Own
-public import LeanVM.Guest.B1.Tables.VtC.ADefs
+public import Guest.Functions.VerifySub.Honest.Own
+public import Guest.Functions.Tables.VerifyTablesComplete.ADefs
 
 /-!
 # The callees' words

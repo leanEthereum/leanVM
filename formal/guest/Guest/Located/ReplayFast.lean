@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Located.ReplayFast
+  Guest.Located.ReplayFast
 
   The replayed frame map, indexed: the run's entries in a sorted table built once, and the
   precondition's and B1's exponents by a discrete logarithm, each proved equal to the definition
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.Located.Replay
-public import LeanVM.Guest.B1.Main.Facts
-public import LeanVM.Protocol.Extraction.Fast.Lookup
-public import LeanVM.Protocol.Extraction.Fast.Address
+public import Guest.Located.Replay
+public import Guest.Functions.Main.Facts
+public import Zkvm.Extraction.Fast.Lookup
+public import Zkvm.Extraction.Fast.Address
 
 /-!
 # The replayed frame map, indexed

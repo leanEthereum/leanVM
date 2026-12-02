@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Complete
+  Guest.Complete
 
   The completeness of the aggregation guest, stated, and assembled from its pieces: `NodeRelation`
   within the deployed limits, the caps agreeing, and the node within a budget give a valid execution of the guest that fits the verifier.
@@ -7,19 +7,19 @@
 
 module
 
-public import LeanVM.Protocol.LeanVM
-public import LeanVM.Guest.Start
-public import LeanVM.Guest.Limits
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.ChildShape
-public import LeanVM.Semantics.KeccakCells
-public import LeanVM.Facts.Verifier
-public import Statement.Fast.Keccak
+public import Zkvm.EndToEnd.LeanVM
+public import Guest.Start
+public import Guest.Limits
+public import Guest.CoreData
+public import Guest.ChildShape
+public import Isa.Semantics.KeccakCells
+public import Zkvm.Facts.Verifier
+public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import Statement.LeanVmGuest
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Statement.LeanVmGuest
+public import Guest.AcceptableChild
+public import Guest.Data.NameStrings
 
 /-!
 # Completeness

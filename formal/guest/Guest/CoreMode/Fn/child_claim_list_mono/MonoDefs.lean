@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.MonoDefs
+  Guest.CoreMode.Fn.child_claim_list_mono.MonoDefs
 
   The checks behind the gap walk's table reads: `child_claim_list_mono`'s cells and call sites,
   its callees' callers, and the residual a read of the walk leaves.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.LinkDefs
-public import LeanVM.Guest.B1.Digest.MonoDefs
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fam.LinkDefs
+public import Guest.Functions.Digest.MonoDefs
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_mono»
+public import Guest.Data.NameStrings
 
 /-!
 # The gap walk's table reads

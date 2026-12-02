@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCO
+  Guest.Functions.KeccakGkr.VkCO
 
   `verify_keccak`'s openings on its layout.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCN
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.KeccakGkr.VkCN
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
+public import Guest.Data.NameStrings
 
 /-!
 # The openings, on the layout

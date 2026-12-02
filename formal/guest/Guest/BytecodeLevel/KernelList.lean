@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.KernelList
+  Guest.BytecodeLevel.KernelList
 
   List functions written with the recursor, for the checkers the kernel evaluates.
 -/

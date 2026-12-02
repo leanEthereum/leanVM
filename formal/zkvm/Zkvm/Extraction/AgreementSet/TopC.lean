@@ -1,21 +1,21 @@
 module
 
-public import LeanVM.Protocol.Extraction.Fast.Lookup
-public import LeanVM.Protocol.Rpm.ExtractF
-import LeanVM.Protocol.Rpm.Paths
-import LeanVM.Wire.ReadWrite
-public import LeanVM.Protocol.Extraction.Fast.Replay
-import LeanVM.Protocol.KeccakHash
-public import LeanVM.Protocol.Extraction.Fast.Transcript
-import LeanVM.Protocol.Extraction.Fast.RunVec
-import LeanVM.Protocol.Extraction.Fast.AfterRoot
-public import LeanVM.Protocol.LeanVMRpmASC
-public import LeanVM.Protocol.Whir.Sound.StackA
-public import LeanVM.Protocol.Whir.Sound.DescentT
-import LeanVM.Prover.Ntt
-import LeanVM.ToMathlib.Array
-public import LeanVM.Protocol.Whir.Sound.DescentC
-public import LeanVM.Protocol.EndToEnd.Sound.SkelPairs
+public import Zkvm.Extraction.Fast.Lookup
+public import Zkvm.FiatShamir.Rpm.ExtractF
+import Zkvm.FiatShamir.Rpm.Paths
+import Zkvm.Wire.ReadWrite
+public import Zkvm.Extraction.Fast.Replay
+import Zkvm.FiatShamir.KeccakHash
+public import Zkvm.Extraction.Fast.Transcript
+import Zkvm.Extraction.Fast.RunVec
+import Zkvm.Extraction.Fast.AfterRoot
+public import Zkvm.EndToEnd.LeanVMRpmASC
+public import Pcs.Whir.Sound.StackA
+public import Pcs.Whir.Sound.DescentT
+import Pcs.Prover.Ntt
+import Pcs.ToMathlib.Array
+public import Pcs.Whir.Sound.DescentC
+public import Zkvm.EndToEnd.Sound.SkelPairs
 
 -- LeanVM/Protocol/Extraction/AS/Forward.lean
 section

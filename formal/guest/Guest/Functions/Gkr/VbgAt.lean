@@ -1,20 +1,20 @@
 /-
-  LeanVM.Guest.B1.Gkr.VbgAt
+  Guest.Functions.Gkr.VbgAt
 
   `verify_bus_gkr` is complete in the uniform placed form (`CompleteAtD`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Gkr.VbgLoads
-public import LeanVM.Guest.B1.Gkr.GlCInVbg
-public import LeanVM.Guest.B1.Gkr.GlCInZeta
-public import LeanVM.Guest.B1.Tables.FlatLiftT
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
-public import LeanVM.Guest.B1.Gkr.VbgMem
-public import LeanVM.Guest.B1.Gkr.VbgBound
+public import Guest.Functions.Gkr.VbgLoads
+public import Guest.Functions.Gkr.GlCInVbg
+public import Guest.Functions.Gkr.GlCInZeta
+public import Guest.Functions.Tables.FlatLiftT
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_bus_gkr»
+public import Guest.Functions.Gkr.VbgMem
+public import Guest.Functions.Gkr.VbgBound
 
 /-!
 # `verify_bus_gkr`, placed

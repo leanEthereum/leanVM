@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Vc
+  Guest.Vc
 
   The forward verification condition of the core IR: a predicate transformer over the values
   defined so far, and the theorem that it is the relational semantics.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Core
+public import Guest.Core
 
 /-!
 # The forward verification condition

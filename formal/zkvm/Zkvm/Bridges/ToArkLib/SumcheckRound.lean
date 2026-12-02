@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.SumcheckRound
+  Zkvm.Bridges.ToArkLib.SumcheckRound
 
   One round of a sumcheck as a component: the prover sends the coefficients of a univariate
   polynomial, the verifier checks its weighted sum over a domain against the running claim,
@@ -10,9 +10,9 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Typed.SampleChallenge
-public import LeanVM.Protocol.ToArkLib.Typed.SendChecked
-public import LeanVM.Protocol.ToArkLib.Typed.Schedule
+public import Zkvm.Bridges.ToArkLib.Typed.SampleChallenge
+public import Zkvm.Bridges.ToArkLib.Typed.SendChecked
+public import Zkvm.Bridges.ToArkLib.Typed.Schedule
 public import CompPoly.Univariate.ToPoly.Impl
 
 /-!

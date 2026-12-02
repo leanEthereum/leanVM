@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Bridge.RefTrace
+  Guest.Bridge.RefTrace
 
   The tree track along the reference run: the top frame at the registers, each suspended frame at the registers its callee's header holds, and a trace of track states, one per step of the run, each reached from the previous by moves.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.Track
-public import LeanVM.Guest.Logic
+public import Guest.Bridge.Track
+public import Guest.Logic
 
 /-!
 # The tree track along the reference run

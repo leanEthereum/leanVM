@@ -1,19 +1,19 @@
 /-
-  LeanVM.Guest.EndExecC
+  Guest.EndExecC
 
   `ExecGaps.hintComputed` from the tree track: each computed hint the executor runs pairs with a hint atom on the top frame's path, exact on the reference's reader, at its certificate cells.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecX
-public import LeanVM.Guest.EndExecCUsed
-public import LeanVM.Guest.Bridge.Pair
-public import LeanVM.Guest.Bridge.PairEvery
-public import LeanVM.Guest.Bridge.FrameMap
-public import LeanVM.Guest.Bridge.PairCells
-public import LeanVM.Guest.EndExecYAdv
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.EndExecX
+public import Guest.EndExecCUsed
+public import Guest.Bridge.Pair
+public import Guest.Bridge.PairEvery
+public import Guest.Bridge.FrameMap
+public import Guest.Bridge.PairCells
+public import Guest.EndExecYAdv
+public import Guest.Data.NameStrings
 
 /-!
 # The computed hints on the reference

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CFinPt
+  Guest.Functions.Whir.CFinPt
 
   The finish's call of fold_final_msg, its point buffers and the heap buffers it allocates,
   honestly.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinEval
-public import LeanVM.Guest.B1.Whir.Point
+public import Guest.Functions.Whir.CFinEval
+public import Guest.Functions.Whir.Point
 
 /-!
 # The point, honestly

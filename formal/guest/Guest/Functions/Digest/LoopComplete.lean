@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.LoopComplete
+  Guest.Functions.Digest.LoopComplete
 
   A `mul_range` loop helper, completely: its block holding at every counter `g^j`, `j < m`, gives
   the loop's relation to its end `g^m`.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.Loops
-import LeanVM.Guest.Value.FieldBits
+public import Guest.Functions.Digest.Loops
+import Guest.Value.FieldBits
 
 /-!
 # Loops, completely

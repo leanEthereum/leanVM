@@ -1,70 +1,73 @@
 module
 
-public import LeanVM.Protocol.LeanVM
-public import LeanVM.Protocol.LeanVMRpm
-public import LeanVM.Guest.Batch.Children
-public import LeanVM.Guest.Batch.Rpm
-public import LeanVM.Guest.Batch.Transcript
-public import LeanVM.Guest.EndRpm
-public import LeanVM.Guest.Budget.Closed
-public import LeanVM.Prover.EndChild
-public import LeanVM.Protocol.Verifier.Defers
-public import LeanVM.Prover.ExecuteSound
-public import LeanVM.Prover.ExecuteComplete
-public import LeanVM.Prover.ExecuteCompleteX
-public import LeanVM.Guest.HonestChildren
-public import LeanVM.Guest.EndExecHonest
-public import LeanVM.Guest.EndExecFinal
-public import XmssSecurity.Rpm
-public import Sphincs.Security
-public import LeanDa.End
-public import Statement.Theorems
-public import Statement.Corollaries
-public import LeanVM.Corollaries
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.WithHash
-public import LeanVM.Ram.End.ExtractorFacts
-public import LeanVM.Ram.End.DecoderFacts
-public import LeanVM.Ram.End.Theorems
-public import LeanVM.Ram.Lang.Flat.ParseGuest
-public import LeanVM.Wire.OneEncoding
-public import LeanVM.Wire.Honest
-public import LeanVM.Guest.CoreMode.HeapLocSound
-public import LeanVM.Guest.CoreMode.HeapLocLoop
+public import Zkvm
+public import Guest.Batch.Children
+public import Guest.Batch.Rpm
+public import Guest.Batch.Transcript
+public import Guest.EndRpm
+public import Guest.CompletenessBounds.Closed
+public import Guest.Prover.EndChild
+public import Guest.FreshClaim
+public import Guest.Binding
+public import Guest.EndExecHonest
+public import Guest.EndExecFinal
+public import Guest.Statement.Theorems
+public import Guest.Statement.Corollaries
+public import Guest.Corollaries
+public import Guest.WithHash
+public import Guest.Cost.End.Decoder
+public import Guest.Cost.End.DecoderFacts
+public import Guest.Cost.Lang.Flat.Parse
+public import Guest.CoreMode.HeapLocSound
+public import Guest.CoreMode.HeapLocLoop
 
 public section
 
-/-! # The end theorems of leanVM
+/-! # The end theorems of the guest program
 
-`LeanVM.theorems_hold` proves `Statement.Theorems` (`Statement/Theorems.lean`) at
-the compiled extractor and decoder programs, and `LeanVM.corollaries_hold` proves
-`Statement.Corollaries` from it (`LeanVM.corollaries_of_theorems`, `LeanVM/Corollaries.lean`). The
-build pins their axioms; CI's axiom check (`tools/axiom-footprint.sh`, `check-all.sh`) also checks
-the `lean_vm` theorems `axiom-pins.txt` lists. -/
+`Guest.theorems_hold` proves `Guest.Statement.Theorems` (`Guest/Statement/Theorems.lean`) at the
+compiled decoder program, and `Guest.corollaries_hold` proves `Guest.Statement.Corollaries` from
+it and leanVM's end theorems (`Zkvm.theorems_hold`, `zkvm/Zkvm.lean`) by
+`Guest.corollaries_of_theorems` (`Guest/Corollaries.lean`). The build pins their axioms; CI's
+axiom check (`tools/axiom-footprint.sh`, `check-all.sh`) also checks the theorems `axiom-pins.txt`
+lists. -/
 
-/-- **Every end theorem**, `Statement/Theorems.lean`, at the compiled extractor
-`LeanVM.CostMachine.knowledgeExtractorProgram` and decoder `LeanVM.CostMachine.guestWitnessDecoderProgram`,
-programs of the statement's machine (`Ram.compile`): from their facts
-(`Ram/End/ExtractorFacts.lean`, `Ram/End/DecoderFacts.lean`) by `Ram.End.theorems_hold_of`. -/
-theorem LeanVM.theorems_hold :
-    Statement.Theorems (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram)
-      (guestWitnessDecoder := LeanVM.CostMachine.guestWitnessDecoderProgram) :=
-  LeanVM.Ram.End.theorems_hold_of LeanVM.Ram.End.extractorFacts LeanVM.Ram.End.stackFacts
-    LeanVM.Ram.End.decoderFacts
+/-- **The guest's end theorems** at the compiled decoder `PD`, from its facts (`DecoderFacts`, for
+the proofs' decoder `LeanVM.Guest.End.decode`). -/
+theorem Guest.theorems_hold_of {PD : LeanVM.Ram.Lang.MachineProgram}
+    (FD : LeanVM.Ram.End.DecoderFacts PD fun t ↦ LeanVM.Guest.End.decode t.memory) :
+    Guest.Statement.Theorems (guestWitnessDecoder := LeanVM.Ram.compile PD) where
+  guestKnowledgeSoundness := LeanVM.Ram.End.guestKnowledge_of_decode FD
+  statementDigestBinds := LeanVM.Guest.Binding.digest_binds
+  guestExecutionComplete := LeanVM.Guest.EndExec.guestExecution_complete_holds
+  batchingSound := LeanVM.Guest.Batch.batch_sound_holds
 
-/-- info: 'LeanVM.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Guest.theorems_hold_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.theorems_hold
+#print axioms Guest.theorems_hold_of
 
-/-- **Every corollary**, `Statement/Corollaries.lean`, for the compiled extractor and decoder
-programs. -/
-theorem LeanVM.corollaries_hold :
-    Statement.Corollaries (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram)
+/-- **The guest's end theorems**, `Guest/Statement/Theorems.lean`, at the compiled decoder
+`LeanVM.CostMachine.guestWitnessDecoderProgram`, a program of the statement's machine
+(`Ram.compile`): from its facts (`Cost/End/DecoderFacts.lean`) by `Guest.theorems_hold_of`. -/
+theorem Guest.theorems_hold :
+    Guest.Statement.Theorems
       (guestWitnessDecoder := LeanVM.CostMachine.guestWitnessDecoderProgram) :=
-  LeanVM.corollaries_of_theorems LeanVM.theorems_hold
+  Guest.theorems_hold_of LeanVM.Ram.End.decoderFacts
 
-/-- info: 'LeanVM.corollaries_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Guest.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.corollaries_hold
+#print axioms Guest.theorems_hold
+
+/-- **Every corollary**, `Guest/Statement/Corollaries.lean`, for the compiled extractor and decoder
+programs: from `Zkvm.theorems_hold` and `Guest.theorems_hold`. -/
+theorem Guest.corollaries_hold :
+    Guest.Statement.Corollaries
+      (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram)
+      (guestWitnessDecoder := LeanVM.CostMachine.guestWitnessDecoderProgram) :=
+  Guest.corollaries_of_theorems Zkvm.theorems_hold Guest.theorems_hold
+
+/-- info: 'Guest.corollaries_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Guest.corollaries_hold
 
 end

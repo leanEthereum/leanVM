@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.KernelCopy
+  Guest.KernelCopy
 
   `kernel_copy`, the command: copies of definitions with the steps the kernel would unfold on the way to
   a recursor written as the recursor, each copy definitionally its original.

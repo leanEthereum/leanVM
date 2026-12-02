@@ -1,5 +1,5 @@
-import LeanVM.Ram.Compiler
-import LeanVMTests.Ram.Shape
+import Cost.Compiler
+import CostTests.Shape
 
 /-!
 # Tests: `ram_compile`

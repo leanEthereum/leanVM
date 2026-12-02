@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Bits.Log2
+  Guest.Functions.Bits.Log2
 
   B1 for `log2_ceil_in_the_exponent`: the hinted `log2Ceil`, pinned by two small g-powers, at both
   floors the guest compiles.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.SmallGPower
-import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Value.FieldBits
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Bits.SmallGPower
+import Guest.Functions.Common.Vc
+import Guest.Value.FieldBits
+public import Guest.Data.NameStrings
 
 /-!
 # `log2_ceil_in_the_exponent` (lean_ethereum.py)

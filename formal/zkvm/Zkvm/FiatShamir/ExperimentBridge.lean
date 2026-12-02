@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Protocol.WithHashBridge
-public import LeanVM.Protocol.Compile.Rom.Bridge
-import LeanVM.Prover.Refine
+public import Zkvm.FiatShamir.WithHashBridge
+public import Zkvm.FiatShamir.Compile.Rom.Bridge
+import Zkvm.Prover.Refine
 import Common.PiOnly
 public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 public import Mathlib.Algebra.Algebra.ZMod

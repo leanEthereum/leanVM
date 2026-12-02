@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Compiler.Price
-public meta import LeanVM.Ram.Compiler.Price
+public import Cost.Compiler.Price
+public meta import Cost.Compiler.Price
 
 /-!
 # The translation

@@ -5,7 +5,7 @@
 import os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import coredata
-D = os.path.join(sys.argv[1], 'LeanVM') + '/' + 'Guest/Data/'
+D = os.path.join(sys.argv[1], 'Guest') + '/' + 'Data/'
 # Each function's stable name and compiled name, by core index (`Data/NameStrings.lean`, `guest-core`; its
 # `FnId`, by which the core IR calls it, is one past): a loop's stable name is its caller's and its rank.
 pairs, _ = coredata.name_strings(D)

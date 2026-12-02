@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Tables.Keys
-public import LeanVM.Semantics.Lemmas
+public import Cost.Tables.Keys
+public import Isa.Semantics.Lemmas
 
 /-!
 # The table of powers of `g`

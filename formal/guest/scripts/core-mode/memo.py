@@ -133,9 +133,9 @@ LATE = re.compile(r'/Pack/[^/]+/Emit\w*\.lean$')
 def _fixed():
     """The inputs every computation has: the scripts and the guest's exported data (`Pack/` but `LATE`, `Data/`, the
     statement's; the core IR's parse, `coreir.py`, is keyed by the digest of what it reads)."""
-    lv = os.path.join(FORMAL, 'lean_vm')
-    pats = [os.path.join(SCRIPTS, '**', '*.py'), os.path.join(lv, 'LeanVM', 'Guest', 'Pack', '**', '*.lean'),
-            os.path.join(lv, 'LeanVM', 'Guest', 'Data', '**', '*.lean'), os.path.join(FORMAL, 'Statement', 'Data', '*.lean')]
+    lv = os.path.join(FORMAL, 'guest')
+    pats = [os.path.join(SCRIPTS, '**', '*.py'), os.path.join(lv, 'Guest', 'Pack', '**', '*.lean'),
+            os.path.join(lv, 'Guest', 'Data', '**', '*.lean'), os.path.join(lv, 'Guest', 'Statement', 'Data', '*.lean')]
     recs = [('f', p) for pat in pats for p in sorted(glob.glob(pat, recursive=True)) if not LATE.search(p)]
     return recs + [('g', pat, True) for pat in pats]
 

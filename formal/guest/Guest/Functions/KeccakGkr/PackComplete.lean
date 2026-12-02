@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.PackComplete
+  Guest.Functions.KeccakGkr.PackComplete
 
   The pack rounds' loop helpers, completely: an honest iteration's block holds on its evaluated
   valuation (the eight-round loop and the remainder loop).
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.PackLoop
-public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop0»
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop1»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.PackLoop
+public import Guest.Functions.KeccakGkr.LayerCBlock
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L_loop0»
+import Guest.Data.ValNames.«keccak_layer__L_loop1»
+import Guest.StmtsAppend
 
 /-!
 # The pack rounds' loops, completely

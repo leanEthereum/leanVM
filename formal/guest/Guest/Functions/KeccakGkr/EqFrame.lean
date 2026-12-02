@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.EqFrame
+  Guest.Functions.KeccakGkr.EqFrame
 
   `eqtree_frame`, inline: the equality weights of a point built level by level in
   frame cells; a generic template and its meaning, `eqAt`.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.Algebra
-public import LeanVM.Guest.B1.KeccakGkr.Lib
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.Algebra
+public import Guest.Functions.KeccakGkr.Lib
+import Guest.StmtsAppend
 
 /-!
 # `eqtree_frame`

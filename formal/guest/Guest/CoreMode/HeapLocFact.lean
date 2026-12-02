@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLocFact
+  Guest.CoreMode.HeapLocFact
 
   The lean heap walk's facts (kind 11) hold where they are established: a termination fact, a residual on the path,
   an arm of the path.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocRows
+public import Guest.CoreMode.HeapLocRows
 
 /-!
 # Facts

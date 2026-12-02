@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsDaAgR
+  Guest.Functions.Main.MainGoalsDaAgR
 
   `main`'s `da_verify` and `aggregate_claims` calls on an honest run, within their bounds, by trees popping their honest
   entries (route R): the DA check's (`daPopsH`) and the batching's hints (`Hints.batchPushes`).
@@ -9,13 +9,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainPopsSR
-public import LeanVM.Guest.B1.Main.MainGoalsDvT
-public import LeanVM.Guest.B1.Main.MainCoverLemmas
-public import LeanVM.Guest.B1.Main.MainGoalsHAgTB
-public import LeanVM.Guest.B1.Da.DvAtP
-public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainPopsSR
+public import Guest.Functions.Main.MainGoalsDvT
+public import Guest.Functions.Main.MainCoverLemmas
+public import Guest.Functions.Main.MainGoalsHAgTB
+public import Guest.Functions.Da.DvAtP
+public import Guest.Functions.Main.MainHonestBudgetBR
+public import Guest.Data.NameStrings
 
 /-!
 # `da_verify` and `aggregate_claims`, route R

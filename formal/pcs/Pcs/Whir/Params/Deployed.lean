@@ -1,11 +1,11 @@
 module
 
-public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerDeployedTable
-import LeanVM.Parameters.Whir
-import LeanVM.Protocol.Whir.Sound.Descent
-import LeanVM.Protocol.Whir.Sound.FoldRoundCwyz
-public import LeanVM.Protocol.Compile.SpecRules.Grind
-public import LeanVM.Protocol.Whir.Sound.Spec
+public import Pcs.Proximity.AffineCombinerDeployedTable
+import Pcs.Parameters.Whir
+import Pcs.Whir.Sound.Descent
+import Pcs.Whir.Sound.FoldRoundCwyz
+public import Pcs.Rom.SpecRules.Grind
+public import Pcs.Whir.Sound.Spec
 public import ArkLib.Data.Polynomial.FrobeniusContraction
 public import ArkLib.Data.Polynomial.ResultantDegree
 public import ArkLib.Data.Polynomial.UniversalHenselNumerator

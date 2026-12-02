@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Da.VerifyChk
+  Guest.Functions.Da.VerifyChk
 
   `da_verify`'s body, its loops and `da_pad`'s, checked by kernel evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.VerifyDefs
-public import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.B1.Digest.Lists
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Da.VerifyDefs
+public import Guest.Functions.Common.Find
+import Guest.Functions.Digest.Lists
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Da
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Count.VsMax
+  Guest.Count.VsMax
 
   `verify_bus_gkr`'s and `verify_tables`' largest bounds at `vsWords` (`Count/VbgMax`'s `vbgMaxV`, `Count/VtMax`'s
   `vtMaxV`, tied here to their count modules' words: `vbgWordsMax_eq`, `vtWordsMax_eq`), `verify_keccak`'s and the
@@ -9,14 +9,14 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Count.VsWords
-public import LeanVM.Guest.Count.Fast
-public import LeanVM.Guest.Count.VtMax
-public import LeanVM.Guest.Count.VbgMax
-public import LeanVM.Guest.B1.KeccakGkr.VkCW
-public import LeanVM.Guest.B1.VerifySub.BoundsB
-public import LeanVM.Guest.KernelLit
+public import Guest.CoreRef
+public import Guest.Count.VsWords
+public import Guest.Count.Fast
+public import Guest.Count.VtMax
+public import Guest.Count.VbgMax
+public import Guest.Functions.KeccakGkr.VkCW
+public import Guest.Functions.VerifySub.BoundsB
+public import Guest.KernelLit
 
 namespace LeanVM.Guest.Count
 

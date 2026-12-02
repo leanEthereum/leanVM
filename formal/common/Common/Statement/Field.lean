@@ -1,12 +1,12 @@
 module
 
-public import Statement.Keccak
+public import Common.Statement.Keccak
 public import CompPoly.Fields.Binary.BF64
 public import CompPoly.Fields.Extension
 public import FastFields.FieldWords
 public import FastFields.QuadExt
-public import Statement.Fast.Keccak
-public import Statement.Lemmas.FieldModulus
+public import Common.Statement.Fast.Keccak
+public import Common.Statement.Lemmas.FieldModulus
 
 /-!
 # The fields

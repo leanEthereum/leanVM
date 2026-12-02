@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Place.LpBound
+  Guest.Functions.Place.LpBound
 
   A words bound of `level_positions`' trees bounds its placed words, frames below `2^32`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.LpProof
-public import LeanVM.Guest.B1.Place.Fresh
-public import LeanVM.Guest.B1.Place.LpAtE
-public import LeanVM.Guest.B1.Whir.DataSpec
-public import LeanVM.Guest.B1.Whir.HelperAll
+public import Guest.Functions.Place.LpProof
+public import Guest.Functions.Place.Fresh
+public import Guest.Functions.Place.LpAtE
+public import Guest.Functions.Whir.DataSpec
+public import Guest.Functions.Whir.HelperAll
 
 /-!
 # `level_positions` within a words bound

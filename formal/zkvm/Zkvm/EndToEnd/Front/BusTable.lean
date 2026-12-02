@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.BusTable
+  Zkvm.EndToEnd.Front.BusTable
 
   The bus phase followed by the table sumcheck, specified from the commitment's doom to the table
   seam on the wire, and the commitment's doom as the bus phase's.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Protocol.EndToEnd.Front.TablePhase
-public import LeanVM.Protocol.EndToEnd.Front.LayoutBridgeB
-public import LeanVM.Protocol.EndToEnd.Front.CommitDoom
-public import LeanVM.Protocol.EndToEnd.Complete.BusLayout
+public import Zkvm.Verifier.Claims
+public import Zkvm.EndToEnd.Front.TablePhase
+public import Zkvm.EndToEnd.Front.LayoutBridgeB
+public import Zkvm.EndToEnd.Front.CommitDoom
+public import Zkvm.EndToEnd.Complete.BusLayout
 
 /-!
 # The bus phase and the table sumcheck

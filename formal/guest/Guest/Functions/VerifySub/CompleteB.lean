@@ -1,19 +1,19 @@
 /-
-  LeanVM.Guest.B1.VerifySub.CompleteB
+  Guest.Functions.VerifySub.CompleteB
 
   `verify_sub`'s callees on an honest child: their ids, and the static ones within their bounds.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.WhirLen
-public import LeanVM.Guest.B1.VerifySub.H.TermC
-public import LeanVM.Guest.B1.VerifySub.H.Vt
-public import LeanVM.Guest.B1.Terminal.KidsDepBP
-public import LeanVM.Guest.B1.Tables.VtWordsC
-public import LeanVM.Guest.B1.Terminal.KidsDepB
-public import LeanVM.Guest.B1.KeccakGkr.VkCW
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.Honest.WhirLen
+public import Guest.Functions.VerifySub.Honest.TermC
+public import Guest.Functions.VerifySub.Honest.Vt
+public import Guest.Functions.Terminal.KidsDepBP
+public import Guest.Functions.Tables.VtWordsC
+public import Guest.Functions.Terminal.KidsDepB
+public import Guest.Functions.KeccakGkr.VkCW
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_sub`'s callees within their bounds

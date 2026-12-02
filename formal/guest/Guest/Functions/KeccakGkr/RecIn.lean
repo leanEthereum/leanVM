@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.RecIn
+  Guest.Functions.KeccakGkr.RecIn
 
   A word in a region, and the offsets of a round record the pack rounds' loops read and write.
 -/
 
 module
 
-public import LeanVM.Guest.Memory.LiftPure
+public import Guest.Memory.LiftPure
 
 /-!
 # Words in a region

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.open_stacked.Sound
+  Guest.CoreMode.Fn.open_stacked.Sound
 
   `open_stacked`'s own residual families, sound (`CoreMode/FnReg.lean`): its rate values pinned on its returning
   paths (`valExpB_sound`), its table read at its rate selector (`topSels_sound`).
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.CoreMode.Fam.ResF
-public import LeanVM.Guest.CoreMode.Fam.ResExpC
-public import LeanVM.Guest.CoreMode.Fn.open_stacked.Fam
+public import Guest.EndExecCoreRes
+public import Guest.CoreMode.Fam.ResF
+public import Guest.CoreMode.Fam.ResExpC
+public import Guest.CoreMode.Fn.open_stacked.Fam
 
 namespace LeanVM.Guest.CoreMode.Own.open_stacked
 

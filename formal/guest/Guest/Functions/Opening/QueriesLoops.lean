@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesLoops
+  Guest.Functions.Opening.QueriesLoops
 
   The deployed `opening_queries` specializations with their loop helpers and shapes.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesT
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.CoreRef
+public import Guest.Functions.Opening.QueriesT
+public import Guest.Data.NameStrings
+import Guest.CoreRef
 
 namespace LeanVM.Guest.B1
 

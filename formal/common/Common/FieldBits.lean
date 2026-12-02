@@ -1,5 +1,5 @@
 /-
-  LeanVM.Parameters.Field
+  Common.FieldBits
 
   Lemmas about the fields `K = GF(2^64)` and `E = GF(2^128)` of `Statement.Field`: the limb
   view of `E` and its arithmetic.
@@ -7,10 +7,10 @@
 
 module
 
-public import Statement.Field
+public import Common.Statement.Field
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import LeanVM.GetElemDecide
+public import Common.GetElemDecide
 import Mathlib.Tactic.LinearCombination
 
 /-!

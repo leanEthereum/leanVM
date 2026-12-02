@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.AtomsLit
+  Guest.Functions.Digest.AtomsLit
 
   `loop_atoms% s`: the atoms of the loop helper of stable name `s`, as a list literal;
   `atom_idx% s`: their index (`atomIdx`), as a trie literal.
@@ -7,10 +7,10 @@
 
 module
 
-public meta import LeanVM.Guest.Ref.Elab
-public meta import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Core
-public import LeanVM.Guest.ExecCore
+public meta import Guest.Ref.Elab
+public meta import Guest.CoreRef
+public import Guest.Core
+public import Guest.ExecCore
 
 /-!
 # A loop helper's atoms, as a literal

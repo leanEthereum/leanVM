@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonLvCM
+  Guest.Functions.Whir.CHonLvCM
 
   A non-final level's MidC at the honest data, from `OsHA`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonLvC
-public import LeanVM.Guest.B1.Whir.CHonMemFin
-public import LeanVM.Guest.B1.Whir.CHonNames
+public import Guest.Functions.Whir.CHonLvC
+public import Guest.Functions.Whir.CHonMemFin
+public import Guest.Functions.Whir.CHonNames
 
 /-!
 # `MidC` from `OsHA`

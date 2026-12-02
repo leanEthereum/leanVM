@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonMemLv
+  Guest.Functions.Whir.CHonMemLv
 
   A level's memory, read from the honest buffers: what MidC, FinC and OsHonest read of it.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonMem
-public import LeanVM.Guest.B1.Whir.LastRun
+public import Guest.Functions.Whir.CHonMem
+public import Guest.Functions.Whir.LastRun
 
 /-!
 # A level's memory, honestly

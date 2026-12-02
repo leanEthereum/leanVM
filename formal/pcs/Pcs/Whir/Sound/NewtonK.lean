@@ -1,14 +1,14 @@
 /-
-  LeanVM.Protocol.Whir.Sound.NewtonK
+  Pcs.Whir.Sound.NewtonK
 
   One-error Newton decoding with its nodes in `K`.
 -/
 
 module
 
-public import LeanVM.Protocol.Whir.Sound.Newton
-import LeanVM.Parameters.Field
-public import Statement.Field
+public import Pcs.Whir.Sound.Newton
+import Common.FieldBits
+public import Common.Statement.Field
 
 /-!
 # Newton decoding with nodes in `K`

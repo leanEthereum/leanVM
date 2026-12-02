@@ -1,8 +1,8 @@
-import LeanVM.Guest.Value.Pigeonhole
-import LeanVM.Guest.Value.Keccak
-import LeanVM.Guest.Core
-import LeanVM.Guest.Batch.Def
-import LeanVM.Guest.Value.Tower
+import Guest.Value.Pigeonhole
+import Guest.Value.Keccak
+import Guest.Core
+import Guest.Batch.Def
+import Guest.Value.Tower
 
 -- tests/LeanVMTests/Guest/Value/Bits.lean
 section

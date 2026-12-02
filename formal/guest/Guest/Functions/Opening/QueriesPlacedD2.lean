@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPlacedD2
+  Guest.Functions.Opening.QueriesPlacedD2
 
   `opening_queries` is `CompleteAtB`, one statement for every shape.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlacedD0
+public import Guest.Functions.Opening.QueriesPlacedD0
 
 /-!
 # `opening_queries`, `CompleteAtB`, one statement

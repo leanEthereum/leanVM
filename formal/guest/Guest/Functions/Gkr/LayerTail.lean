@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.LayerTail
+  Guest.Functions.Gkr.LayerTail
 
   The children of a GKR layer: the trees' children read and absorbed four a permutation, and a
   tree's new value at the two new coordinates.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Layer
-import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Gkr.Layer
+import Guest.Functions.Tables.Basic
+import Guest.StmtsAppend
 
 /-!
 # A layer's children (`gkr_children`)

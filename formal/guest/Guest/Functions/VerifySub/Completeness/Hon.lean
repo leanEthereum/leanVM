@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.C.Hon
+  Guest.Functions.VerifySub.Completeness.Hon
 
   `verify_sub`'s honest valuation on a memory: its evaluation list evaluated from the arguments,
   loads read from the memory, allocations' and callees' words from an oracle.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.C.Flat
-public import LeanVM.Guest.B1.Fwd.FlatIte
-public import LeanVM.Guest.B1.Fwd.NotStored
-public import LeanVM.Guest.B1.Fwd.Canon
-public import LeanVM.Guest.B1.Tables.Basic
-public import LeanVM.Guest.B1.Terminal.KidsDep
+public import Guest.Functions.VerifySub.Completeness.Flat
+public import Guest.Functions.ForwardEval.FlatIte
+public import Guest.Functions.ForwardEval.NotStored
+public import Guest.Functions.ForwardEval.Canon
+public import Guest.Functions.Tables.Basic
+public import Guest.Functions.Terminal.KidsDep
 
 /-!
 # The honest valuation

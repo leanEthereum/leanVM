@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Sumcheck.Batch
+  Guest.Functions.Sumcheck.Batch
 
   B1 for `batch_sumcheck`: the claim-batching sumcheck, its rounds by induction.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sumcheck.Meaning
-public import LeanVM.Guest.B1.Common.Run
-public import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.KernelRfl
+public import Guest.Functions.Sumcheck.Meaning
+public import Guest.Functions.Common.Run
+public import Guest.Functions.Common.Find
+import Guest.Functions.Common.Vc
+import Guest.KernelRfl
 
 /-!
 # `batch_sumcheck`

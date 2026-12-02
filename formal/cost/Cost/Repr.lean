@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Defs
+public import Cost.Defs
 
 /-!
 # Values in memory, as the memory grows

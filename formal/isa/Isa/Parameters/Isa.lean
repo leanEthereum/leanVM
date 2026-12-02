@@ -1,5 +1,5 @@
 /-
-  LeanVM.Parameters.Isa
+  Isa.Parameters.Isa
 
   The opcode codes are distinct, and the two table-height caps the verifier checks announced
   sizes against.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Parameters.Generator
-public import Statement.LeanIsa
+public import Isa.Parameters.Generator
+public import Isa.Statement.LeanIsa
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 

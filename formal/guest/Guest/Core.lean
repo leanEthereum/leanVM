@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Core
+  Guest.Core
 
   The core IR of the aggregation guest: straight-line statements over named field values, forward
   branches, `match`, calls and loop functions, as the zkDSL compiler emits them per compiled
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.Word
+public import Guest.Word
 
 /-!
 # The core IR

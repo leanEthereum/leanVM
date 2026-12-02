@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.certify_placement.Sound
+  Guest.CoreMode.Fn.certify_placement.Sound
 
   `certify_placement`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its divisor, its family.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.CoreMode.Fn.certify_placement.ResCp
-public import LeanVM.Guest.CoreMode.Fn.certify_placement.Data
-public import LeanVM.Guest.CoreMode.Fn.certify_placement.Fam
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.EndExecCoreRes
+public import Guest.CoreMode.Fn.certify_placement.ResCp
+public import Guest.CoreMode.Fn.certify_placement.Data
+public import Guest.CoreMode.Fn.certify_placement.Fam
+import Guest.ValRef
+import Guest.Data.ValNames.«certify_placement»
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 

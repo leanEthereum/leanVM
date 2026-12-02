@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.AggSqueeze
+  Guest.Functions.Main.AggSqueeze
 
   `aggregate_claims`' squeezing loop (`aggregate_claims_loop1`: the lambdas and the batched claim)
   and its weighing loop (`aggregate_claims_loop2`: the batched equality weight).
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.AggAbsorb
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Digest.Loops
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop1»
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop2»
-import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.B1.Digest.Lists
+public import Guest.Functions.Main.AggAbsorb
+public import Guest.Data.NameStrings
+public import Guest.Functions.Digest.Loops
+import Guest.ValRef
+import Guest.Data.ValNames.«aggregate_claims_loop1»
+import Guest.Data.ValNames.«aggregate_claims_loop2»
+import Guest.Functions.Common.Find
+import Guest.Functions.Digest.Lists
 
 /-!
 # `aggregate_claims_loop1` and `aggregate_claims_loop2`

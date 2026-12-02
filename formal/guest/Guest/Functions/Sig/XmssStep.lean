@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssStep
+  Guest.Functions.Sig.XmssStep
 
   A 64-byte `keccak`, the chain step's hash, in single-assignment form.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsCongr
-public import LeanVM.Guest.B1.Sig.MerkleComplete
-public import LeanVM.Guest.B1.Sig.XmssLayer
+public import Guest.Functions.Sig.WotsCongr
+public import Guest.Functions.Sig.MerkleComplete
+public import Guest.Functions.Sig.XmssLayer
 
 /-!
 # A 64-byte `keccak`, in single-assignment form

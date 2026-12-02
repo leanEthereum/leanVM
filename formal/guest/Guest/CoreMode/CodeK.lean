@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.CodeK
+  Guest.CoreMode.CodeK
 
   The route's passes over a function's code (the frame walk's tables, the calls' jumps, the jump table's reads) in one
   walk of its chunks, for the kernel.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.LoopWin
-public import LeanVM.Guest.CoreMode.FrameK
+public import Guest.CoreMode.LoopWin
+public import Guest.CoreMode.FrameK
 
 /-!
 # The code's passes, one walk

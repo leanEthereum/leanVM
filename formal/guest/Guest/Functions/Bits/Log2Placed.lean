@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Bits.Log2Placed
+  Guest.Functions.Bits.Log2Placed
 
   `assert_small_g_power` and `log2_ceil_in_the_exponent`, placed and bounded: complete at every
   frame pointer on every memory defined below `2^κ` holding the exponent table, by a tree of at
@@ -8,18 +8,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.Log2
-public import LeanVM.Guest.B1.Bits.Tables
-public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.Budget.BoundedE
-public import LeanVM.Guest.Memory.Uniform
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«assert_small_g_power»
-import LeanVM.Guest.Data.ValNames.«log2_ceil_in_the_exponent__L»
-import LeanVM.Guest.Value.FieldBits
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Bits.Log2
+public import Guest.Functions.Bits.Tables
+public import Guest.CompletenessBounds.Bounded
+public import Guest.CompletenessBounds.BoundedE
+public import Guest.Memory.Uniform
+import Guest.ValRef
+import Guest.Data.ValNames.«assert_small_g_power»
+import Guest.Data.ValNames.«log2_ceil_in_the_exponent__L»
+import Guest.Value.FieldBits
+meta import Guest.KernelRfl
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `assert_small_g_power` and `log2_ceil_in_the_exponent`, placed

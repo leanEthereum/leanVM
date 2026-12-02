@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Compile.Cost
+  Zkvm.FiatShamir.Compile.Cost
 
   The query cost of a verifier program: a budget calculus on the verifier language that bounds
   the number of hash queries of every compiled run, and the total query bound of the seeded
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Protocol.Compile.Rom.Bridge
-public import LeanVM.Protocol.WithHash
+public import Zkvm.FiatShamir.Compile.Rom.Bridge
+public import Zkvm.FiatShamir.WithHash
 
 /-!
 # The query cost of a verifier program

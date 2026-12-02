@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.LoopsComplete
+  Guest.Functions.Da.LoopsComplete
 
   The DA loops, completely: each block holds on the words an honest run leaves in memory, so each
   loop runs to its end.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.LoopsCChk
-public import LeanVM.Guest.B1.Da.VerifyChk
-public import LeanVM.Guest.B1.Da.BlobChk
-public import LeanVM.Guest.B1.Da.Help
-public import LeanVM.Guest.B1.Da.AtBase
-public import LeanVM.Guest.B1.Digest.LoopComplete
-public import LeanVM.Guest.Value.KeccakConst
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Da.LoopsCChk
+public import Guest.Functions.Da.VerifyChk
+public import Guest.Functions.Da.BlobChk
+public import Guest.Functions.Da.Help
+public import Guest.Functions.Da.AtBase
+public import Guest.Functions.Digest.LoopComplete
+public import Guest.Value.KeccakConst
+public import Guest.Data.NameStrings
+import Guest.StmtsAppend
 
 /-!
 # The loops, completely

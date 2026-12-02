@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Field
+  Iop.Field
 
   The instances that make leanVM's fields usable by ArkLib's oracle-reduction framework: uniform
   sampling of challenges in `E`, the inner-product oracle on a committed column, and the trivial
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Parameters.Field
-public import LeanVM.Protocol.ToArkLib.InnerProduct
+public import Common.FieldBits
+public import Iop.Bridges.ToArkLib.InnerProduct
 public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
 

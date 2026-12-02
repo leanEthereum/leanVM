@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.LitRef
+  Guest.LitRef
 
   `lit% c`: the value of the definition `c`, a numeral expression, as one literal.
 -/

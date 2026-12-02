@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPlaced8
+  Guest.Functions.Opening.QueriesPlaced8
 
   `opening_queries`' start by kind: its chain buffer its own data, no `frameAddr`, no call.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlaced7
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Opening.QueriesPlaced7
+import Guest.StmtsAppend
 
 /-!
 # The function's start by kind

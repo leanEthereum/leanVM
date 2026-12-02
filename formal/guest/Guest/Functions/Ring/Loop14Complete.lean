@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Ring.Loop14Complete
+  Guest.Functions.Ring.Loop14Complete
 
   `ring_switch_target_loop0`, completely: on the honest chain, every iteration's block holds on its
   evaluated valuation, so the loop runs from `g^j` to its end `g^8`.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Ring.Target
-public import LeanVM.Guest.B1.Fwd.Canon
-public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«ring_switch_target_loop0»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Ring.Target
+public import Guest.Functions.ForwardEval.Canon
+public import Guest.Memory.Uniform
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«ring_switch_target_loop0»
+import Guest.StmtsAppend
 
 /-!
 # `ring_switch_target_loop0`, completely

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.CellLink
+  Guest.Functions.Da.CellLink
 
   `da_verify_cell`'s compiled function is linked to its reference function, its hinted symbols
   owning their names.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.CellRef
+public import Guest.Functions.Da.CellRef
 -- Read by the check; it also keeps `lake-build.py --dev`'s kernel on this module (`CORE_READ`).
-public import LeanVM.Guest.Pack.P7.Core
+public import Guest.Pack.P7.Core
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Source
-meta import LeanVM.Guest.Ref.Elab
-meta import LeanVM.Guest.B1.Da.CellRef
+import Guest.Data.Source
+meta import Guest.Ref.Elab
+meta import Guest.Functions.Da.CellRef
 
 /-!
 # `da_verify_cell`, linked

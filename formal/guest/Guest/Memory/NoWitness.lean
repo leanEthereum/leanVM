@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.Memory.NoWitness
+  Guest.Memory.NoWitness
 
   A decidable check that a guest function has no witness hint in its subtree (`noWitJ`), and the functions passing it form a call-closed set (`coreProgram_noWitIn`), so every valid tree of one pops nothing.
 -/
 
 module
 
-public import LeanVM.Guest.Memory.PopsNil
-public import LeanVM.Guest.Memory.CalleeIdx
-public import LeanVM.Guest.B1.Common.Find
+public import Guest.Memory.PopsNil
+public import Guest.Memory.CalleeIdx
+public import Guest.Functions.Common.Find
 
 /-!
 # Functions without witness hints

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Facts.IsaWith
+  Isa.Facts.IsaWith
 
   leanISA under any `KECCAK` semantics (`KeccakSem`, `executeWithB`, `runB`, `ValidExecutionB`),
   moved here from `Statement/LeanIsa.lean` (no end statement names them), and under the deployed
@@ -9,7 +9,7 @@
 
 module
 
-public import Statement.LeanIsa
+public import Isa.Statement.LeanIsa
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 

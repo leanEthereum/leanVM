@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.Gls
+  Guest.Functions.Gkr.Gls
 
   `gkr_layers__L{o}`, its loop and `gkr_last_layers__L{r}_L{o}`, soundly: they call every layer
   `j < 4n + r`.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlLayer
-public import LeanVM.Guest.B1.Gkr.GlCLayers
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L_loop0»
+public import Guest.Functions.Gkr.GlLayer
+public import Guest.Functions.Gkr.GlCLayers
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_layers__L»
+import Guest.Data.ValNames.«gkr_layers__L_loop0»
 
 /-!
 # The radix-four layers' dispatch, soundly

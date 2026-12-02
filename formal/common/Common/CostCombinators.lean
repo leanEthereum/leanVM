@@ -1,7 +1,7 @@
 module
 
 public import Common.QueryCost
-public import Statement.HashSignatures
+public import Common.Statement.HashSignatures
 
 @[expose] public section
 

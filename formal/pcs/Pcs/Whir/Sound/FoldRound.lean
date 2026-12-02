@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Sound.FoldRound
+  Pcs.Whir.Sound.FoldRound
 
   One affine fold round of the deployed WHIR verifier against the round-by-round invariant: the
   fold-round lemma as a counting bound at the boundary with the affine-combiner formalization, and
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Sound.Tuple
+public import Pcs.Whir.Sound.Tuple
 
 /-!
 # A fold round

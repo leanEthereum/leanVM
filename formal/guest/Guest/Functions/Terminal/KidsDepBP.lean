@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.KidsDepBP
+  Guest.Functions.Terminal.KidsDepBP
 
   `KidsDepBT`'s lift with the callees' own tree predicates: a flat function with dependent
   callees, each complete within its bound by a tree satisfying its predicate, is complete within
@@ -9,8 +9,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.KidsDepBT
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Terminal.KidsDepBT
+import Guest.StmtsAppend
 
 /-!
 # Dependent callees within their bounds, by index, with predicates

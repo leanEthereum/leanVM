@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.LayoutSizes
+  Zkvm.EndToEnd.Front.LayoutSizes
 
   The announced sizes: what the verifier program's first step returns is the verifier's layout at
   sizes admissible for the program, read off eight announced scalars.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.Compile.SpecRules.Basic
-public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
-import LeanVM.Protocol.Verifier.Phases
-public import Statement.Machine
+public import Iop.RoundByRound.SpecRules.Basic
+public import Zkvm.EndToEnd.Front.LayoutInstance
+import Zkvm.Verifier.Phases
+public import Cost.Statement.Machine
 
 /-!
 # The announced sizes

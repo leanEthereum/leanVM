@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Protocol.Extraction.Defs
+public import Zkvm.Extraction.Defs
 public import Mathlib.Data.List.Basic
 public import Mathlib.Tactic.IntervalCases
-import LeanVM.Protocol.WithHash
+import Zkvm.FiatShamir.WithHash
 
 /-!
 # The computed committed word is the statement's (proofs)

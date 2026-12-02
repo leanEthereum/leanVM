@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Memory.Bump
+  Guest.Memory.Bump
 
   How far a hint moves the executor's bump pointer, read off the reference memory.
 -/
 
 module
 
-public import LeanVM.Prover.ExecuteCompleteHint
-public import LeanVM.Guest.Memory.Tree
+public import Isa.Execute.CompleteHint
+public import Guest.Memory.Tree
 
 /-!
 # The bump pointer's moves

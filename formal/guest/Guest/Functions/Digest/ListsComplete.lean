@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Digest.ListsComplete
+  Guest.Functions.Digest.ListsComplete
 
   What a list digest's completeness reads of memory: its returns, and a load found among atoms.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.Lists
-public import LeanVM.Guest.B1.Digest.PairComplete
-public import LeanVM.Guest.B1.Digest.Steps
+public import Guest.Functions.Digest.Lists
+public import Guest.Functions.Digest.PairComplete
+public import Guest.Functions.Digest.Steps
 
 /-!
 # A list digest's loads

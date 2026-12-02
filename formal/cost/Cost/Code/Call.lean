@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Ram.Compile
-public import LeanVM.Ram.Steps
-public import LeanVM.Ram.Repr
-public import LeanVM.Ram.Code.Basic
+public import Cost.Compile
+public import Cost.Steps
+public import Cost.Repr
+public import Cost.Code.Basic
 
 /-!
 # Calls' code

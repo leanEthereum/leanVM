@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Ood
+  Guest.Functions.VerifySub.Ood
 
   `verify_sub`'s out-of-domain sample: the grind, the point, the value and the bus
   grind's nonce.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Front
-public import LeanVM.Guest.B1.VerifySub.GrindOff
-public import LeanVM.Guest.B1.Fs.SqueezePoint
-public import LeanVM.Guest.B1.Fs.MessageComplete
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import Guest.Functions.VerifySub.Front
+public import Guest.Functions.VerifySub.GrindOff
+public import Guest.Functions.FiatShamir.SqueezePoint
+public import Guest.Functions.FiatShamir.MessageComplete
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The out-of-domain sample

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCK
+  Guest.Functions.KeccakGkr.VkCK
 
   `verify_keccak`'s honest oracle: the bits of `y`, the buffers' bases, the callees' returns; and
   the buffers' words in memory.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCJ
-public import LeanVM.Guest.B1.KeccakGkr.VkCI
-public import LeanVM.Guest.B1.KeccakGkr.FlatGI
+public import Guest.Functions.KeccakGkr.VkCJ
+public import Guest.Functions.KeccakGkr.VkCI
+public import Guest.Functions.KeccakGkr.FlatGI
 
 /-!
 # The oracle

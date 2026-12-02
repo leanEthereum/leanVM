@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Whir.CRunBack
+  Guest.Functions.Whir.CRunBack
 
   The carried run read backwards through a bind and an option, and the fold rounds forward.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CTrace
+public import Guest.Functions.Whir.CTrace
 
 /-!
 # The carried run, and the fold rounds forward

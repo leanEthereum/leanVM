@@ -1,6 +1,6 @@
 module
 
-public import Statement.Prover.Witness
+public import Zkvm.Statement.Prover.Witness
 
 /-!
 # The columns and the stack of an execution, executable

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Ring.Interface
+  Guest.Functions.Ring.Interface
 
   B1 of the ring switch: the meanings of `ring_switch_target` and `ring_switch_weight`, and the
   statements that their core IR computes them.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.B1.Eq.Meaning
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Common.Basic
+public import Guest.CoreData
+import Guest.Functions.Eq.Meaning
+public import Guest.Data.NameStrings
 
 /-!
 # The ring switch: the interface

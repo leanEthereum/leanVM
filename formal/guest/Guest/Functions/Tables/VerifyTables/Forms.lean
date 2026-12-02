@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.Forms
+  Guest.Functions.Tables.VerifyTables.Forms
 
   The guest's baked coordinate terms (`COORD_TERM_*`, `TERM_*`) are the specification's flush
   forms: every table block's coordinate, evaluated at any table row, is the value of its terms.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Base
-public import LeanVM.Guest.B1.Tables.CoordPadding
-public import LeanVM.Protocol.EndToEnd.Complete.FlushesC
+public import Guest.Functions.Tables.VerifyTables.Base
+public import Guest.Functions.Tables.CoordPadding
+public import Zkvm.EndToEnd.Complete.FlushesC
 
 /-!
 # The forms' terms

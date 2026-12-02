@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsSound
+  Guest.Functions.Sig.SphincsSound
 
   `verify_sig_lean_sphincs` (`lean_ethereum.py`) is sound: under a
   call relation that unfolds at a frame map, on a memory image of at most `2^32` words, whenever
@@ -10,12 +10,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsSoundHt
-public import LeanVM.Guest.B1.Sig.SphincsSoundKey
-public import LeanVM.Guest.B1.Sig.SphincsSoundAddrs
-public import LeanVM.Guest.B1.Sig.SphincsData
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Sig.SphincsSoundHt
+public import Guest.Functions.Sig.SphincsSoundKey
+public import Guest.Functions.Sig.SphincsSoundAddrs
+public import Guest.Functions.Sig.SphincsData
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_sig_lean_sphincs`, sound

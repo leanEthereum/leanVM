@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.ABc
+  Guest.Functions.Tables.VerifyTablesComplete.ABc
 
   The slot sumcheck's honest values two ways: the specification's (`AHon`'s `bcRec`) and the
   guest's tail rounds (`BBc`'s `vtBcR1 .. vtBcR3`) agree.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.AHon
-public import LeanVM.Guest.B1.Tables.VtC.BBc
+public import Guest.Functions.Tables.VerifyTablesComplete.AHon
+public import Guest.Functions.Tables.VerifyTablesComplete.BBc
 
 /-!
 # The slot sumcheck, two ways

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Whir.Ood
+  Iop.Proximity.Ood
 
   Out-of-domain separation: the number of points at which two distinct multilinear tables have
   the same extension, and at which some pair of a finite list collides. Candidate for ArkLib.

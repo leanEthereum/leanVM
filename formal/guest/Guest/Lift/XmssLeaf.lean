@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Lift.XmssLeaf
+  Guest.Lift.XmssLeaf
 
   The leanXMSS check inline in `main_loop2` (its statements `9` to `321`) is a leaf block whose only
   loads are the claim's four words at the pointer `.n 65`, by the kernel over the core data.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Data.Names
-public import LeanVM.Guest.Memory.LiftPure
-import LeanVM.Guest.Lift.LeafOkR
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+public import Guest.Data.Names
+public import Guest.Memory.LiftPure
+import Guest.Lift.LeafOkR
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop2»
 
 /-!
 # The check's loads, on the data

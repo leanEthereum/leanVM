@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Da.LevelsChk1
+  Guest.Functions.Da.LevelsChk1
 
   `da_levels`' specializations k = 7, checked by kernel evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.LevelsTab
+public import Guest.Functions.Da.LevelsTab
 
 namespace LeanVM.Guest.B1.Da
 

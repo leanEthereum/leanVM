@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Verifier.DeferredShape
+  Zkvm.Verifier.DeferredShape
 
   The claim a deferring verifier accepts is of the verifier's shape: the bytecode's point has the
   bytecode's log-length.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Protocol.Verifier.Deferred
-import LeanVM.Protocol.WithHash
-import LeanVM.Protocol.WithHashBridge
+public import Zkvm.Verifier.Claims
+public import Zkvm.Verifier.Deferred
+import Zkvm.FiatShamir.WithHash
+import Zkvm.FiatShamir.WithHashBridge
 
 /-!
 # The shapes of the accepted claims

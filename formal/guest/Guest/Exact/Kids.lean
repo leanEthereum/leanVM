@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Exact.Kids
+  Guest.Exact.Kids
 
   `Tree.Every` from a node's callees' predicates (`everyKids_of_kidsT`, `NodeHonest.every`), a node exact by its body
   (`exactAt_of_body`).
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Exact.Free
-public import LeanVM.Guest.Budget.Kids
+public import Guest.Exact.Free
+public import Guest.CompletenessBounds.Kids
 
 /-!
 # Every node, from the callees' predicates

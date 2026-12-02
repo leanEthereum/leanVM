@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Bridge.RetempPops
+  Guest.Bridge.RetempPops
 
   Re-choosing a tree's temporaries keeps its pops, so the honest memory's tree pops what the tree B1's completeness builds pops.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.Track
-public import LeanVM.Guest.Memory.Retemp
+public import Guest.Bridge.Track
+public import Guest.Memory.Retemp
 
 /-!
 # The pops of a re-chosen tree

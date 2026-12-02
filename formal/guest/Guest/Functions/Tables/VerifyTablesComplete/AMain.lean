@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.AMain
+  Guest.Functions.Tables.VerifyTablesComplete.AMain
 
   **`verify_tables` is complete at the `Rel` level**: on the honest memory and oracle, every
   statement holds, its loads read inside the layout, its allocations are the allocator's and it
@@ -8,19 +8,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.ADefs
-public import LeanVM.Guest.B1.Tables.VtC.AOracle
-public import LeanVM.Guest.B1.Tables.VtC.AGlue
-public import LeanVM.Guest.B1.Tables.VtC.SLoads
-public import LeanVM.Guest.B1.Tables.VtC.ZTail
-public import LeanVM.Guest.B1.Tables.VtC.ZInBuf
-public import LeanVM.Guest.B1.Tables.VtC.FComplete
-public import LeanVM.Guest.B1.Tables.VtC.FInBuf
-public import LeanVM.Guest.B1.Tables.VtC.ABc
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-import LeanVM.ToMathlib.List
-public import LeanVM.Guest.B1.Tables.VtC.BMain
+public import Guest.Functions.Tables.VerifyTablesComplete.ADefs
+public import Guest.Functions.Tables.VerifyTablesComplete.AOracle
+public import Guest.Functions.Tables.VerifyTablesComplete.AGlue
+public import Guest.Functions.Tables.VerifyTablesComplete.SLoads
+public import Guest.Functions.Tables.VerifyTablesComplete.ZTail
+public import Guest.Functions.Tables.VerifyTablesComplete.ZInBuf
+public import Guest.Functions.Tables.VerifyTablesComplete.FComplete
+public import Guest.Functions.Tables.VerifyTablesComplete.FInBuf
+public import Guest.Functions.Tables.VerifyTablesComplete.ABc
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+import Iop.ToMathlib.List
+public import Guest.Functions.Tables.VerifyTablesComplete.BMain
 
 /-!
 # Assembly

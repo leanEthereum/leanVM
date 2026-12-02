@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Packed.RTree
+  Guest.Packed.RTree
 
   Long lane vectors as complete binary trees of chunks in order: a lane read in a few steps per
   level, the whole vector walked chunk by chunk.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Packed.Lanes
-public import LeanVM.Guest.ExecCore
+public import Guest.Packed.Lanes
+public import Guest.ExecCore
 
 /-!
 # Range trees

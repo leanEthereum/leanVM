@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_tables.ExpDefs
+  Guest.CoreMode.Fn.verify_tables.ExpDefs
 
   `verify_tables`' exponent family's definitions (`Fam.lean`'s `vtExp`): its words' forms over its slacks and the
   residuals they decide, at a table of the forms (`Gen/Own/verify_tables`) the search `vtF` checks once.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
-public meta import LeanVM.Guest.CoreRef
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.CoreMode.CoreRes
+public meta import Guest.CoreRef
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 namespace LeanVM.Guest.CoreMode
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Bridge.ChkLit
+  Guest.Bridge.ChkLit
 
   `alloc_chk%`: the kernel's checks `scripts/bridge-cert/alloc.py` writes for each function,
   written once here so that the generated modules state them in one line.

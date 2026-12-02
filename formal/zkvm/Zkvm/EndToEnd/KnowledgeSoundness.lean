@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.KnowledgeSoundness
+  Zkvm.EndToEnd.KnowledgeSoundness
 
   The straight-line knowledge extractor and its knowledge soundness, the end statement
   `LeanVM.KnowledgeSoundness` of `Statement/LeanVm.lean`.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.Extraction.AS.Lite
-import LeanVM.Protocol.LeanVMRpmASC
+public import Zkvm.Extraction.AgreementSet.Lite
+import Zkvm.EndToEnd.LeanVMRpmASC
 
 /-!
 # The knowledge extractor and its knowledge soundness

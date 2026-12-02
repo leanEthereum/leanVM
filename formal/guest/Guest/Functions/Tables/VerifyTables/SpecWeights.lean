@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.SpecWeights
+  Guest.Functions.Tables.VerifyTables.SpecWeights
 
   The specification's table weights (`tableWeights`) are the guest's: the running
   product of the high challenges times the prefix equality weight of the low ones.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.SpecPad
-public import LeanVM.Protocol.EndToEnd.Complete.TableMath
+public import Guest.Functions.Tables.VerifyTables.SpecPad
+public import Zkvm.EndToEnd.Complete.TableMath
 
 /-!
 # The table weights

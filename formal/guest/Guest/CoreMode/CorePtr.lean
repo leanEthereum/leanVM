@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.CorePtr
+  Guest.CoreMode.CorePtr
 
   Runs whose bounds are entry cells' exponents, and runs of pointers: a mode signature's facts and
   the heap signature's at the slots' words.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreSlot
+public import Guest.CoreMode.CoreSlot
 
 /-!
 # Exponent bounds and pointer runs

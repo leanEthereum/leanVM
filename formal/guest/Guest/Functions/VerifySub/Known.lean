@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Known
+  Guest.Functions.VerifySub.Known
 
   `kappa_base` is in range after `verify_sub`'s placement and the stack's log check
  : the facts of `VsKnown`.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Mid
-public import LeanVM.Guest.B1.Common.MemSize
-public import LeanVM.Guest.B1.VerifySub.Body
-public import LeanVM.Guest.B1.Placement.Interface
-public import LeanVM.Guest.B1.Placement.Kappas
-public import LeanVM.Guest.VsAt
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import Guest.Functions.VerifySub.Mid
+public import Guest.Functions.Common.MemSize
+public import Guest.Functions.VerifySub.Body
+public import Guest.Functions.Placement.Interface
+public import Guest.Functions.Placement.Kappas
+public import Guest.VsAt
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The columns' logs, from the placement and the stack's log

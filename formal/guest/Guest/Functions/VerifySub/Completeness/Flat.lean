@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.VerifySub.C.Flat
+  Guest.Functions.VerifySub.Completeness.Flat
 
   `verify_sub`'s body for its completeness: kernel facts of its statements and its evaluation list.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Body
-public import LeanVM.Guest.B1.Tables.FlatLift
-import LeanVM.Guest.KernelLit
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.Body
+public import Guest.Functions.Tables.FlatLift
+import Guest.KernelLit
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_sub`, flat

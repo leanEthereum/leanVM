@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.ExpCDefs
+  Guest.CoreMode.Fam.ExpCDefs
 
   Values a body pins to powers of `g` on every returning path, read off its code, and the parameters
   whose exponent bounds every call site carries down.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.FamDefs
+public import Guest.CoreMode.Fam.FamDefs
 
 /-!
 # Exponents a body pins, carried down

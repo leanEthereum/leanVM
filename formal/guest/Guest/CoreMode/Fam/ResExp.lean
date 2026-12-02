@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.ResExp
+  Guest.CoreMode.Fam.ResExp
 
   A constant's power of `g`, sound.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResF
-public import LeanVM.Guest.CoreMode.Fam.FamDefs
+public import Guest.CoreMode.Fam.ResF
+public import Guest.CoreMode.Fam.FamDefs
 
 /-!
 # A constant's power of `g`

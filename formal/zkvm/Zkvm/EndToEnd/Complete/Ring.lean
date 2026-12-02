@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.Ring
+  Zkvm.EndToEnd.Complete.Ring
 
   The honest run of ring switching: no prover message, a grind and sixteen challenges, and the
   ring-switching claim the program opens on the stack is true of the honest stack and has a
@@ -8,11 +8,11 @@
 
 module
 
-import LeanVM.Protocol.EndToEnd.Front.RingMultilinear
-public import LeanVM.Protocol.EndToEnd.Front.RingFidelity
-import LeanVM.Protocol.RingVerifier
-public import LeanVM.Protocol.Whir.Complete.Script
-public import LeanVM.Protocol.Keccak.Candidate
+import Zkvm.EndToEnd.Front.RingMultilinear
+public import Zkvm.EndToEnd.Front.RingFidelity
+import Pcs.RingVerifier
+public import Iop.RoundByRound.Script
+public import Zkvm.Piop.Keccak.Candidate
 
 /-!
 # Completeness of ring switching

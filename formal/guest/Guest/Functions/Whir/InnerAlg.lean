@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.InnerAlg
+  Guest.Functions.Whir.InnerAlg
 
   The Spec's glued weights at the terminal point against the guest's residual sums, scales and
   out-of-domain weights.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Residuals
-public import LeanVM.Guest.B1.Whir.OodW
-public import LeanVM.Guest.B1.Whir.Bases
-public import LeanVM.Guest.B1.Whir.Level
-public import LeanVM.Guest.B1.Opening.NovelEval
-public import LeanVM.Protocol.Whir.SubspaceAt
+public import Guest.Functions.Whir.Residuals
+public import Guest.Functions.Whir.OodW
+public import Guest.Functions.Whir.Bases
+public import Guest.Functions.Whir.Level
+public import Guest.Functions.Opening.NovelEval
+public import Pcs.Whir.SubspaceAt
 
 /-!
 # The glued weights, algebraically

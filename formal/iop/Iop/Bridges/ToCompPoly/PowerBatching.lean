@@ -14,7 +14,7 @@ Copyright (c) 2026 Leanth Contributors. All rights reserved.
 
 module
 
-public import LeanVM.Protocol.ToCompPoly.Multilinear
+public import Iop.Bridges.ToCompPoly.Multilinear
 public import Mathlib.Algebra.Polynomial.Roots
 import Mathlib.Algebra.Polynomial.BigOperators
 

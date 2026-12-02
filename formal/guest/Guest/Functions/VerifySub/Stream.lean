@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Stream
+  Guest.Functions.VerifySub.Stream
 
   The stream before the opening, as the decoder reads it: the words up to the cursor.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Front
-public import LeanVM.Guest.B1.VerifySub.Proof
+public import Guest.Functions.VerifySub.Front
+public import Guest.Functions.VerifySub.Proof
 
 /-!
 # The stream before the opening

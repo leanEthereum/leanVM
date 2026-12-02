@@ -1,8 +1,8 @@
-import Statement.Prover.Prove
-import LeanVM.Prover.Fast.Prover
-import LeanVM.Protocol.Verifier
-import LeanVM.Wire.Encoding
-import LeanVM.Cli.Common
+import Zkvm.Statement.Prover.Prove
+import Zkvm.Prover.Fast.Prover
+import Zkvm.Verifier
+import Zkvm.Wire.Encoding
+import Zkvm.Cli.Common
 
 /-!
 # `leanvm-prove`: the statement's honest prover on a program, an input and a trace

@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Fast.WhirCalls.R2
+  Guest.Fast.WhirCalls.R2
 
   `open_stacked`'s dispatch tables at rate index 2, checked (`Fast/WhirCalls.lean`).
 -/
 
 module
 
-public import LeanVM.Guest.Fast.WhirCalls
+public import Guest.Fast.WhirCalls
 
 namespace LeanVM.Guest.Fast
 

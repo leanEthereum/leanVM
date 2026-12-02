@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.Fast.XmssTables
-public import LeanVM.Guest.B1.Sig.XmssSegT
-public import LeanVM.Guest.B1.Sig.WotsSound
+public import Guest.Fast.XmssTables
+public import Guest.Functions.Sig.XmssSegT
+public import Guest.Functions.Sig.WotsSound
 
 /-!
 # leanXMSS's tables, checked

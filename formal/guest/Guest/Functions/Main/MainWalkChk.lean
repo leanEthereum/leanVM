@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Main.MainWalkChk
+  Guest.Functions.Main.MainWalkChk
 
   `main`'s path, read off its blocks by kernel evaluation: its `HeapBuf`s, frames, loads.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainCChk
-public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+public import Guest.Functions.Main.MainCChk
+public import Guest.Memory.Uniform
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
 
 /-!
 # `main`'s path, checked

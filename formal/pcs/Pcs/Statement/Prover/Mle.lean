@@ -1,6 +1,6 @@
 module
 
-public import Statement.Prover.Script
+public import Iop.Statement.Prover.Script
 
 /-!
 # Tables as arrays

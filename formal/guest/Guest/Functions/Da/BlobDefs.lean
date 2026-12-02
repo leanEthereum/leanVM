@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Da.BlobDefs
+  Guest.Functions.Da.BlobDefs
 
   The bodies of `da_verify_blob` and of its cell loop `da_verify_blob_loop0`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.VecFn
-public import LeanVM.Guest.B1.Da.CellSound
-public import LeanVM.Guest.B1.Main.Frames
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify_blob»
-import LeanVM.Guest.Data.ValNames.«da_verify_blob_loop0»
+public import Guest.Functions.Da.VecFn
+public import Guest.Functions.Da.CellSound
+public import Guest.Functions.Main.Frames
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«da_verify_blob»
+import Guest.Data.ValNames.«da_verify_blob_loop0»
 
 namespace LeanVM.Guest.B1.Da
 

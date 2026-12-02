@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Merkle.LevelPopsP
+  Guest.Functions.Merkle.LevelPopsP
 
   The entries `level_queries` pops at the honest data (`lqCapE`, `oqPops`) are a level's `Hints.levelHints`, stream by stream, when its queries are the phase's openings and its cap and flags the generator's.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Merkle.QueryPops
-public import LeanVM.Guest.B1.Place.LqProofP
+public import Guest.Functions.Merkle.QueryPops
+public import Guest.Functions.Place.LqProofP
 
 /-!
 # A level's placed pops are the generator's

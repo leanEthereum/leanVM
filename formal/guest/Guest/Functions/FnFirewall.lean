@@ -1,299 +1,299 @@
-import LeanVM.Guest.B1.Bits.GPowerP
-import LeanVM.Guest.B1.Bits.MeaningP
-import LeanVM.Guest.B1.Bits.QueryWindowsAll
-import LeanVM.Guest.B1.Fs.Message
-import LeanVM.Guest.B1.Whir.DataAll
-import LeanVM.Guest.B1.Whir.HelperAll
-import LeanVM.Guest.B1.Whir.HelperTables
-import LeanVM.Guest.B1.Whir.Round
-import LeanVM.Guest.B1.Whir.RoundComplete
-import LeanVM.Guest.B1.Whir.Loops
-import LeanVM.Guest.B1.Whir.SqLoop
-import LeanVM.Guest.B1.Whir.ResLoop
-import LeanVM.Guest.B1.Whir.LpSound
-import LeanVM.Guest.B1.Whir.LqSound
-import LeanVM.Guest.B1.Whir.LrSound
-import LeanVM.Guest.B1.Sig.Bytes
-import LeanVM.Guest.B1.Sig.Codeword
-import LeanVM.Guest.B1.Sig.CodewordComplete
-import LeanVM.Guest.B1.Sig.CompleteBasic
-import LeanVM.Guest.B1.Sig.CompleteKit
-import LeanVM.Guest.B1.Sig.CwComplete
-import LeanVM.Guest.B1.Sig.CwKeep
-import LeanVM.Guest.B1.Sig.Decide
-import LeanVM.Guest.B1.Sig.Digest80
-import LeanVM.Guest.B1.Sig.Frame
-import LeanVM.Guest.B1.Sig.FwdComplete
-import LeanVM.Guest.B1.Sig.InterfaceP
-import LeanVM.Guest.B1.Sig.KMsgComplete
-import LeanVM.Guest.B1.Sig.KeccakMsg
-import LeanVM.Guest.B1.Sig.Merkle
-import LeanVM.Guest.B1.Sig.MerkleComplete
-import LeanVM.Guest.B1.Sig.SeqComplete
-import LeanVM.Guest.B1.Sig.Shapes
-import LeanVM.Guest.B1.Sig.Shifts
-import LeanVM.Guest.B1.Sig.SpWotsCompleteStmt
-import LeanVM.Guest.B1.Sig.SpWotsGroups
-import LeanVM.Guest.B1.Sig.SpWotsLayout
-import LeanVM.Guest.B1.Sig.SpWotsLinks
-import LeanVM.Guest.B1.Sig.SpWotsLinks0
-import LeanVM.Guest.B1.Sig.SpWotsLinks1
-import LeanVM.Guest.B1.Sig.SpWotsLinks2
-import LeanVM.Guest.B1.Sig.SpWotsLinks3
-import LeanVM.Guest.B1.Sig.SpWotsLinks4
-import LeanVM.Guest.B1.Sig.SpWotsLinks5
-import LeanVM.Guest.B1.Sig.SpWotsLinksAll
-import LeanVM.Guest.B1.Sig.SpWotsRef
-import LeanVM.Guest.B1.Sig.SpWotsSound
-import LeanVM.Guest.B1.Sig.SpWotsT
-import LeanVM.Guest.B1.Sig.SphincsAdrs
-import LeanVM.Guest.B1.Sig.SphincsBottomComplete
-import LeanVM.Guest.B1.Sig.SphincsBridge
-import LeanVM.Guest.B1.Sig.SphincsBridgeCells
-import LeanVM.Guest.B1.Sig.SphincsBytes
-import LeanVM.Guest.B1.Sig.SphincsBytesComplete
-import LeanVM.Guest.B1.Sig.SphincsComplete
-import LeanVM.Guest.B1.Sig.SphincsCompleteBlocks
-import LeanVM.Guest.B1.Sig.SphincsCompleteConv
-import LeanVM.Guest.B1.Sig.SphincsCompleteHolds
-import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
-import LeanVM.Guest.B1.Sig.SphincsData
-import LeanVM.Guest.B1.Sig.SphincsDigestComplete
-import LeanVM.Guest.B1.Sig.SphincsDigestT
-import LeanVM.Guest.B1.Sig.SphincsFields
-import LeanVM.Guest.B1.Sig.SphincsFieldsComplete
-import LeanVM.Guest.B1.Sig.SphincsForsComplete
-import LeanVM.Guest.B1.Sig.SphincsForsT
-import LeanVM.Guest.B1.Sig.SphincsGlue
-import LeanVM.Guest.B1.Sig.SphincsHash
-import LeanVM.Guest.B1.Sig.SphincsHtComplete
-import LeanVM.Guest.B1.Sig.SphincsLayersComplete
-import LeanVM.Guest.B1.Sig.SphincsLoads
-import LeanVM.Guest.B1.Sig.SphincsPathComplete
-import LeanVM.Guest.B1.Sig.SphincsSig
-import LeanVM.Guest.B1.Sig.SphincsSound
-import LeanVM.Guest.B1.Sig.SphincsSoundAddrs
-import LeanVM.Guest.B1.Sig.SphincsSoundBlocks
-import LeanVM.Guest.B1.Sig.SphincsSoundDigest
-import LeanVM.Guest.B1.Sig.SphincsSoundFors
-import LeanVM.Guest.B1.Sig.SphincsSoundHt
-import LeanVM.Guest.B1.Sig.SphincsSoundKey
-import LeanVM.Guest.B1.Sig.SphincsSoundLayer
-import LeanVM.Guest.B1.Sig.SphincsSoundPath
-import LeanVM.Guest.B1.Sig.SphincsSoundWots
-import LeanVM.Guest.B1.Sig.SphincsStagesComplete
-import LeanVM.Guest.B1.Sig.SphincsT
-import LeanVM.Guest.B1.Sig.SphincsTopComplete
-import LeanVM.Guest.B1.Sig.WotsArm
-import LeanVM.Guest.B1.Sig.WotsComplete
-import LeanVM.Guest.B1.Sig.WotsCongr
-import LeanVM.Guest.B1.Sig.WotsGroup
-import LeanVM.Guest.B1.Sig.WotsGroupComplete
-import LeanVM.Guest.B1.Sig.WotsSound
-import LeanVM.Guest.B1.Sig.WotsT
-import LeanVM.Guest.B1.Sig.XmssBound
-import LeanVM.Guest.B1.Sig.XmssCore
-import LeanVM.Guest.B1.Sig.XmssGroups
-import LeanVM.Guest.B1.Sig.XmssLayer
-import LeanVM.Guest.B1.Sig.XmssScheme
-import LeanVM.Guest.B1.Sig.XmssSegArms
-import LeanVM.Guest.B1.Sig.XmssSegCodeC
-import LeanVM.Guest.B1.Sig.XmssSegComplete
-import LeanVM.Guest.B1.Sig.XmssSegCoreC
-import LeanVM.Guest.B1.Sig.XmssSegCwC
-import LeanVM.Guest.B1.Sig.XmssSegData
-import LeanVM.Guest.B1.Sig.XmssSegDigestC
-import LeanVM.Guest.B1.Sig.XmssSegEnds
-import LeanVM.Guest.B1.Sig.XmssSegLayerC
-import LeanVM.Guest.B1.Sig.XmssSegPath
-import LeanVM.Guest.B1.Sig.XmssSegPathC
-import LeanVM.Guest.B1.Sig.XmssSegSound
-import LeanVM.Guest.B1.Sig.XmssSegStepC
-import LeanVM.Guest.B1.Sig.XmssSegT
-import LeanVM.Guest.B1.Sig.XmssSegWinSpec
-import LeanVM.Guest.B1.Sig.XmssStep
-import LeanVM.Guest.B1.Sig.XmssT
-import LeanVM.Guest.B1.Sig.XmssWindows
+import Guest.Functions.Bits.GPowerP
+import Guest.Functions.Bits.MeaningP
+import Guest.Functions.Bits.QueryWindowsAll
+import Guest.Functions.FiatShamir.Message
+import Guest.Functions.Whir.DataAll
+import Guest.Functions.Whir.HelperAll
+import Guest.Functions.Whir.HelperTables
+import Guest.Functions.Whir.Round
+import Guest.Functions.Whir.RoundComplete
+import Guest.Functions.Whir.Loops
+import Guest.Functions.Whir.SqLoop
+import Guest.Functions.Whir.ResLoop
+import Guest.Functions.Whir.LpSound
+import Guest.Functions.Whir.LqSound
+import Guest.Functions.Whir.LrSound
+import Guest.Functions.Sig.Bytes
+import Guest.Functions.Sig.Codeword
+import Guest.Functions.Sig.CodewordComplete
+import Guest.Functions.Sig.CompleteBasic
+import Guest.Functions.Sig.CompleteKit
+import Guest.Functions.Sig.CwComplete
+import Guest.Functions.Sig.CwKeep
+import Guest.Functions.Sig.Decide
+import Guest.Functions.Sig.Digest80
+import Guest.Functions.Sig.Frame
+import Guest.Functions.Sig.FwdComplete
+import Guest.Functions.Sig.InterfaceP
+import Guest.Functions.Sig.KMsgComplete
+import Guest.Functions.Sig.KeccakMsg
+import Guest.Functions.Sig.Merkle
+import Guest.Functions.Sig.MerkleComplete
+import Guest.Functions.Sig.SeqComplete
+import Guest.Functions.Sig.Shapes
+import Guest.Functions.Sig.Shifts
+import Guest.Functions.Sig.SpWotsCompleteStmt
+import Guest.Functions.Sig.SpWotsGroups
+import Guest.Functions.Sig.SpWotsLayout
+import Guest.Functions.Sig.SpWotsLinks
+import Guest.Functions.Sig.SpWotsLinks0
+import Guest.Functions.Sig.SpWotsLinks1
+import Guest.Functions.Sig.SpWotsLinks2
+import Guest.Functions.Sig.SpWotsLinks3
+import Guest.Functions.Sig.SpWotsLinks4
+import Guest.Functions.Sig.SpWotsLinks5
+import Guest.Functions.Sig.SpWotsLinksAll
+import Guest.Functions.Sig.SpWotsRef
+import Guest.Functions.Sig.SpWotsSound
+import Guest.Functions.Sig.SpWotsT
+import Guest.Functions.Sig.SphincsAdrs
+import Guest.Functions.Sig.SphincsBottomComplete
+import Guest.Functions.Sig.SphincsBridge
+import Guest.Functions.Sig.SphincsBridgeCells
+import Guest.Functions.Sig.SphincsBytes
+import Guest.Functions.Sig.SphincsBytesComplete
+import Guest.Functions.Sig.SphincsComplete
+import Guest.Functions.Sig.SphincsCompleteBlocks
+import Guest.Functions.Sig.SphincsCompleteConv
+import Guest.Functions.Sig.SphincsCompleteHolds
+import Guest.Functions.Sig.SphincsCompleteSpec
+import Guest.Functions.Sig.SphincsData
+import Guest.Functions.Sig.SphincsDigestComplete
+import Guest.Functions.Sig.SphincsDigestT
+import Guest.Functions.Sig.SphincsFields
+import Guest.Functions.Sig.SphincsFieldsComplete
+import Guest.Functions.Sig.SphincsForsComplete
+import Guest.Functions.Sig.SphincsForsT
+import Guest.Functions.Sig.SphincsGlue
+import Guest.Functions.Sig.SphincsHash
+import Guest.Functions.Sig.SphincsHtComplete
+import Guest.Functions.Sig.SphincsLayersComplete
+import Guest.Functions.Sig.SphincsLoads
+import Guest.Functions.Sig.SphincsPathComplete
+import Guest.Functions.Sig.SphincsSig
+import Guest.Functions.Sig.SphincsSound
+import Guest.Functions.Sig.SphincsSoundAddrs
+import Guest.Functions.Sig.SphincsSoundBlocks
+import Guest.Functions.Sig.SphincsSoundDigest
+import Guest.Functions.Sig.SphincsSoundFors
+import Guest.Functions.Sig.SphincsSoundHt
+import Guest.Functions.Sig.SphincsSoundKey
+import Guest.Functions.Sig.SphincsSoundLayer
+import Guest.Functions.Sig.SphincsSoundPath
+import Guest.Functions.Sig.SphincsSoundWots
+import Guest.Functions.Sig.SphincsStagesComplete
+import Guest.Functions.Sig.SphincsT
+import Guest.Functions.Sig.SphincsTopComplete
+import Guest.Functions.Sig.WotsArm
+import Guest.Functions.Sig.WotsComplete
+import Guest.Functions.Sig.WotsCongr
+import Guest.Functions.Sig.WotsGroup
+import Guest.Functions.Sig.WotsGroupComplete
+import Guest.Functions.Sig.WotsSound
+import Guest.Functions.Sig.WotsT
+import Guest.Functions.Sig.XmssBound
+import Guest.Functions.Sig.XmssCore
+import Guest.Functions.Sig.XmssGroups
+import Guest.Functions.Sig.XmssLayer
+import Guest.Functions.Sig.XmssScheme
+import Guest.Functions.Sig.XmssSegArms
+import Guest.Functions.Sig.XmssSegCodeC
+import Guest.Functions.Sig.XmssSegComplete
+import Guest.Functions.Sig.XmssSegCoreC
+import Guest.Functions.Sig.XmssSegCwC
+import Guest.Functions.Sig.XmssSegData
+import Guest.Functions.Sig.XmssSegDigestC
+import Guest.Functions.Sig.XmssSegEnds
+import Guest.Functions.Sig.XmssSegLayerC
+import Guest.Functions.Sig.XmssSegPath
+import Guest.Functions.Sig.XmssSegPathC
+import Guest.Functions.Sig.XmssSegSound
+import Guest.Functions.Sig.XmssSegStepC
+import Guest.Functions.Sig.XmssSegT
+import Guest.Functions.Sig.XmssSegWinSpec
+import Guest.Functions.Sig.XmssStep
+import Guest.Functions.Sig.XmssT
+import Guest.Functions.Sig.XmssWindows
 
-import LeanVM.Guest.B1.Merkle.CapLinks
-import LeanVM.Guest.B1.Merkle.CapMaps
-import LeanVM.Guest.B1.Merkle.CapRef
-import LeanVM.Guest.B1.Merkle.Climb
-import LeanVM.Guest.B1.Merkle.Meaning
-import LeanVM.Guest.B1.Opening.FoldAlg
-import LeanVM.Guest.B1.Opening.Interface
-import LeanVM.Guest.B1.Opening.Meaning
-import LeanVM.Guest.B1.Opening.NovelEval
-import LeanVM.Guest.B1.Opening.NovelSum
-import LeanVM.Guest.B1.Opening.QueriesCap
-import LeanVM.Guest.B1.Opening.QueriesComplete1
-import LeanVM.Guest.B1.Opening.QueriesComplete2
-import LeanVM.Guest.B1.Opening.QueriesFlat
-import LeanVM.Guest.B1.Opening.QueriesFlatC
-import LeanVM.Guest.B1.Opening.QueriesHonest
-import LeanVM.Guest.B1.Opening.QueriesLeaf
-import LeanVM.Guest.B1.Opening.QueriesMain
-import LeanVM.Guest.B1.Opening.QueriesMainW
-import LeanVM.Guest.B1.Opening.QueriesPath
-import LeanVM.Guest.B1.Opening.QueriesPlaced1
-import LeanVM.Guest.B1.Opening.QueriesRow
-import LeanVM.Guest.B1.Opening.QueriesSound
-import LeanVM.Guest.B1.Opening.QueriesT
-import LeanVM.Guest.B1.Opening.QueriesW
-import LeanVM.Guest.B1.Opening.QueriesWalk
-import LeanVM.Guest.B1.Opening.Residual
-import LeanVM.Guest.B1.Opening.WalkDefs
-import LeanVM.Guest.B1.Opening.WalkMatch
-import LeanVM.Guest.B1.Opening.WalkPath
-import LeanVM.Guest.B1.Opening.Witness
-import LeanVM.Guest.B1.Sumcheck.MeaningP
-import LeanVM.Guest.B1.Sumcheck.Run
-import LeanVM.Guest.B1.Fs.TailRoundP
-import LeanVM.Guest.B1.Fs.Templates
-import LeanVM.Guest.B1.Whir.Bases
-import LeanVM.Guest.B1.Whir.CAtoms
-import LeanVM.Guest.B1.Whir.CBlk
-import LeanVM.Guest.B1.Whir.CCaps
-import LeanVM.Guest.B1.Whir.CDisp
-import LeanVM.Guest.B1.Whir.CFinB
-import LeanVM.Guest.B1.Whir.CFinEval
-import LeanVM.Guest.B1.Whir.CFinO
-import LeanVM.Guest.B1.Whir.CFinPt
-import LeanVM.Guest.B1.Whir.CFinR
-import LeanVM.Guest.B1.Whir.CFinRs
-import LeanVM.Guest.B1.Whir.CHead
-import LeanVM.Guest.B1.Whir.CInv
-import LeanVM.Guest.B1.Whir.CInvLadder
-import LeanVM.Guest.B1.Whir.CInvLast
-import LeanVM.Guest.B1.Whir.CInvLevel
-import LeanVM.Guest.B1.Whir.CInvRound
-import LeanVM.Guest.B1.Whir.CLevel
-import LeanVM.Guest.B1.Whir.CLoop
-import LeanVM.Guest.B1.Whir.CLvB
-import LeanVM.Guest.B1.Whir.CLvCommit
-import LeanVM.Guest.B1.Whir.CLvLam
-import LeanVM.Guest.B1.Whir.CLvMsg
-import LeanVM.Guest.B1.Whir.CRounds
-import LeanVM.Guest.B1.Whir.CRoundsA
-import LeanVM.Guest.B1.Whir.CSqLoop
-import LeanVM.Guest.B1.Whir.CTail
-import LeanVM.Guest.B1.Whir.CVal
-import LeanVM.Guest.B1.Whir.Commit
-import LeanVM.Guest.B1.Whir.CompleteIface
-import LeanVM.Guest.B1.Whir.Config
-import LeanVM.Guest.B1.Whir.FinishSplit
-import LeanVM.Guest.B1.Whir.Flat
-import LeanVM.Guest.B1.Whir.Flatness
-import LeanVM.Guest.B1.Whir.Folds
-import LeanVM.Guest.B1.Whir.HelperT
-import LeanVM.Guest.B1.Whir.HsScale
-import LeanVM.Guest.B1.Whir.Interface
-import LeanVM.Guest.B1.Whir.InterfaceW
-import LeanVM.Guest.B1.Whir.Lam
-import LeanVM.Guest.B1.Whir.LastRun
-import LeanVM.Guest.B1.Whir.LevelB
-import LeanVM.Guest.B1.Whir.LevelRun
-import LeanVM.Guest.B1.Whir.LevelSpec
-import LeanVM.Guest.B1.Whir.MatPlan
-import LeanVM.Guest.B1.Common.Spec
-import LeanVM.Guest.B1.Whir.OodW
-import LeanVM.Guest.B1.Whir.OqKey
-import LeanVM.Guest.B1.Whir.Point
-import LeanVM.Guest.B1.Whir.QOpen
-import LeanVM.Guest.B1.Whir.RateCfg
-import LeanVM.Guest.B1.Whir.RateFree
-import LeanVM.Guest.B1.Whir.ResQuery
-import LeanVM.Guest.B1.Whir.Residuals
-import LeanVM.Guest.B1.Whir.Run
-import LeanVM.Guest.B1.Whir.Split
-import LeanVM.Guest.B1.Whir.Squeezes
-import LeanVM.Guest.B1.Whir.TableKeys
-import LeanVM.Guest.B1.Whir.TableKeysLp
-import LeanVM.Guest.B1.Whir.TableKeysLq
-import LeanVM.Guest.B1.Whir.TableKeysLr
-import LeanVM.Guest.B1.Whir.TailRun
-import LeanVM.Guest.B1.Whir.Template
-import LeanVM.Guest.B1.Whir.Vanish
-import LeanVM.Guest.B1.Whir.VanishCert
-import LeanVM.Guest.B1.Whir.Witness
+import Guest.Functions.Merkle.CapLinks
+import Guest.Functions.Merkle.CapMaps
+import Guest.Functions.Merkle.CapRef
+import Guest.Functions.Merkle.Climb
+import Guest.Functions.Merkle.Meaning
+import Guest.Functions.Opening.FoldAlg
+import Guest.Functions.Opening.Interface
+import Guest.Functions.Opening.Meaning
+import Guest.Functions.Opening.NovelEval
+import Guest.Functions.Opening.NovelSum
+import Guest.Functions.Opening.QueriesCap
+import Guest.Functions.Opening.QueriesComplete1
+import Guest.Functions.Opening.QueriesComplete2
+import Guest.Functions.Opening.QueriesFlat
+import Guest.Functions.Opening.QueriesFlatC
+import Guest.Functions.Opening.QueriesHonest
+import Guest.Functions.Opening.QueriesLeaf
+import Guest.Functions.Opening.QueriesMain
+import Guest.Functions.Opening.QueriesMainW
+import Guest.Functions.Opening.QueriesPath
+import Guest.Functions.Opening.QueriesPlaced1
+import Guest.Functions.Opening.QueriesRow
+import Guest.Functions.Opening.QueriesSound
+import Guest.Functions.Opening.QueriesT
+import Guest.Functions.Opening.QueriesW
+import Guest.Functions.Opening.QueriesWalk
+import Guest.Functions.Opening.Residual
+import Guest.Functions.Opening.WalkDefs
+import Guest.Functions.Opening.WalkMatch
+import Guest.Functions.Opening.WalkPath
+import Guest.Functions.Opening.Witness
+import Guest.Functions.Sumcheck.MeaningP
+import Guest.Functions.Sumcheck.Run
+import Guest.Functions.FiatShamir.TailRoundP
+import Guest.Functions.FiatShamir.Templates
+import Guest.Functions.Whir.Bases
+import Guest.Functions.Whir.CAtoms
+import Guest.Functions.Whir.CBlk
+import Guest.Functions.Whir.CCaps
+import Guest.Functions.Whir.CDisp
+import Guest.Functions.Whir.CFinB
+import Guest.Functions.Whir.CFinEval
+import Guest.Functions.Whir.CFinO
+import Guest.Functions.Whir.CFinPt
+import Guest.Functions.Whir.CFinR
+import Guest.Functions.Whir.CFinRs
+import Guest.Functions.Whir.CHead
+import Guest.Functions.Whir.CInv
+import Guest.Functions.Whir.CInvLadder
+import Guest.Functions.Whir.CInvLast
+import Guest.Functions.Whir.CInvLevel
+import Guest.Functions.Whir.CInvRound
+import Guest.Functions.Whir.CLevel
+import Guest.Functions.Whir.CLoop
+import Guest.Functions.Whir.CLvB
+import Guest.Functions.Whir.CLvCommit
+import Guest.Functions.Whir.CLvLam
+import Guest.Functions.Whir.CLvMsg
+import Guest.Functions.Whir.CRounds
+import Guest.Functions.Whir.CRoundsA
+import Guest.Functions.Whir.CSqLoop
+import Guest.Functions.Whir.CTail
+import Guest.Functions.Whir.CVal
+import Guest.Functions.Whir.Commit
+import Guest.Functions.Whir.CompleteIface
+import Guest.Functions.Whir.Config
+import Guest.Functions.Whir.FinishSplit
+import Guest.Functions.Whir.Flat
+import Guest.Functions.Whir.Flatness
+import Guest.Functions.Whir.Folds
+import Guest.Functions.Whir.HelperT
+import Guest.Functions.Whir.HsScale
+import Guest.Functions.Whir.Interface
+import Guest.Functions.Whir.InterfaceW
+import Guest.Functions.Whir.Lam
+import Guest.Functions.Whir.LastRun
+import Guest.Functions.Whir.LevelB
+import Guest.Functions.Whir.LevelRun
+import Guest.Functions.Whir.LevelSpec
+import Guest.Functions.Whir.MatPlan
+import Guest.Functions.Common.Spec
+import Guest.Functions.Whir.OodW
+import Guest.Functions.Whir.OqKey
+import Guest.Functions.Whir.Point
+import Guest.Functions.Whir.QOpen
+import Guest.Functions.Whir.RateCfg
+import Guest.Functions.Whir.RateFree
+import Guest.Functions.Whir.ResQuery
+import Guest.Functions.Whir.Residuals
+import Guest.Functions.Whir.Run
+import Guest.Functions.Whir.Split
+import Guest.Functions.Whir.Squeezes
+import Guest.Functions.Whir.TableKeys
+import Guest.Functions.Whir.TableKeysLp
+import Guest.Functions.Whir.TableKeysLq
+import Guest.Functions.Whir.TableKeysLr
+import Guest.Functions.Whir.TailRun
+import Guest.Functions.Whir.Template
+import Guest.Functions.Whir.Vanish
+import Guest.Functions.Whir.VanishCert
+import Guest.Functions.Whir.Witness
 
-import LeanVM.Guest.B1.Opening.QueriesBody0
-import LeanVM.Guest.B1.Opening.QueriesBody1
-import LeanVM.Guest.B1.Opening.QueriesBody2
-import LeanVM.Guest.B1.Opening.QueriesBody3
-import LeanVM.Guest.B1.Bits.QueryWindowsBody0
-import LeanVM.Guest.B1.Bits.QueryWindowsBody1
+import Guest.Functions.Opening.QueriesBody0
+import Guest.Functions.Opening.QueriesBody1
+import Guest.Functions.Opening.QueriesBody2
+import Guest.Functions.Opening.QueriesBody3
+import Guest.Functions.Bits.QueryWindowsBody0
+import Guest.Functions.Bits.QueryWindowsBody1
 
-import LeanVM.Guest.B1.Eq.EqTree
-import LeanVM.Guest.B1.Eq.MeaningP
-import LeanVM.Guest.B1.Tables.Base
-import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.B1.Tables.CoordPadding
-import LeanVM.Guest.B1.Tables.GroupCert
-import LeanVM.Guest.B1.Tables.InterfaceP
-import LeanVM.Guest.B1.Tables.RunF
-import LeanVM.Guest.B1.Tables.Squares
-import LeanVM.Guest.B1.Tables.VtC.Agree
-import LeanVM.Guest.B1.Tables.VtC.BStack
-import LeanVM.Guest.B1.Selectors.IndexMle
-import LeanVM.Guest.B1.Selectors.InterfaceP
-import LeanVM.Guest.B1.Selectors.LayoutBasic
-import LeanVM.Guest.B1.Gkr.EvalC
-import LeanVM.Guest.B1.Gkr.Fs
-import LeanVM.Guest.B1.Gkr.InterfaceP
-import LeanVM.Guest.B1.Gkr.Round
-import LeanVM.Guest.B1.Gkr.Spec
-import LeanVM.Guest.B1.Gkr.SpecInv
-import LeanVM.Guest.B1.KeccakGkr.Algebra
-import LeanVM.Guest.B1.KeccakGkr.EqFrame
-import LeanVM.Guest.B1.KeccakGkr.EqTreeC
-import LeanVM.Guest.B1.KeccakGkr.FoldMath
-import LeanVM.Guest.B1.KeccakGkr.FsComplete
-import LeanVM.Guest.B1.KeccakGkr.InterfaceP
-import LeanVM.Guest.B1.KeccakGkr.KFormMath
-import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
-import LeanVM.Guest.B1.KeccakGkr.LayerRmfe
-import LeanVM.Guest.B1.KeccakGkr.LayerSpec
-import LeanVM.Guest.B1.KeccakGkr.Lib
-import LeanVM.Guest.B1.KeccakGkr.Mask
-import LeanVM.Guest.B1.KeccakGkr.ShiftMath
-import LeanVM.Guest.B1.KeccakGkr.VkSpec
-import LeanVM.Guest.B1.Da.DualMath
-import LeanVM.Guest.B1.Main.FramesP
-import LeanVM.Guest.B1.Main.IterK
-import LeanVM.Guest.B1.Main.Plan
-import LeanVM.Guest.B1.Terminal.Blocks
-import LeanVM.Guest.B1.Terminal.Claims
-import LeanVM.Guest.B1.Terminal.EqMath
-import LeanVM.Guest.B1.Terminal.InterfaceP
-import LeanVM.Guest.B1.Terminal.Layout
-import LeanVM.Guest.B1.Terminal.Sum
-import LeanVM.Guest.B1.Terminal.Template
-import LeanVM.Guest.B1.Terminal.Weights
-import LeanVM.Guest.B1.Placement.Common
-import LeanVM.Guest.B1.Placement.CompleteBase
-import LeanVM.Guest.B1.Placement.InterfaceP
-import LeanVM.Guest.B1.Placement.Kappas
-import LeanVM.Guest.B1.Ring.TargetMath
-import LeanVM.Guest.B1.Fwd.Canon
-import LeanVM.Guest.B1.Fwd.Eval
-import LeanVM.Guest.B1.Fwd.FlatIte
-import LeanVM.Guest.B1.Fwd.NotStored
-import LeanVM.Guest.B1.VerifySub.RunId
-import LeanVM.Guest.B1.VerifySub.Sizes
-import LeanVM.Guest.B1.Common.Atoms
-import LeanVM.Guest.B1.Common.HashPair
-import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.B1.Common.Loops
-import LeanVM.Guest.B1.Common.MemSize
-import LeanVM.Guest.B1.Common.Phase
-import LeanVM.Guest.B1.Common.Run
-import LeanVM.Guest.B1.Common.Sponge
-import LeanVM.Guest.B1.Bits.Templates
-import LeanVM.Guest.Ref.Elab
-import LeanVM.Guest.Ref.Keccak
-import LeanVM.Guest.Ref.Link
-import LeanVM.Guest.Ref.Verified
+import Guest.Functions.Eq.EqTree
+import Guest.Functions.Eq.MeaningP
+import Guest.Functions.Tables.Base
+import Guest.Functions.Tables.Basic
+import Guest.Functions.Tables.CoordPadding
+import Guest.Functions.Tables.GroupCert
+import Guest.Functions.Tables.InterfaceP
+import Guest.Functions.Tables.RunF
+import Guest.Functions.Tables.Squares
+import Guest.Functions.Tables.VerifyTablesComplete.Agree
+import Guest.Functions.Tables.VerifyTablesComplete.BStack
+import Guest.Functions.Selectors.IndexMle
+import Guest.Functions.Selectors.InterfaceP
+import Guest.Functions.Selectors.LayoutBasic
+import Guest.Functions.Gkr.EvalC
+import Guest.Functions.Gkr.Fs
+import Guest.Functions.Gkr.InterfaceP
+import Guest.Functions.Gkr.Round
+import Guest.Functions.Gkr.Spec
+import Guest.Functions.Gkr.SpecInv
+import Guest.Functions.KeccakGkr.Algebra
+import Guest.Functions.KeccakGkr.EqFrame
+import Guest.Functions.KeccakGkr.EqTreeC
+import Guest.Functions.KeccakGkr.FoldMath
+import Guest.Functions.KeccakGkr.FsComplete
+import Guest.Functions.KeccakGkr.InterfaceP
+import Guest.Functions.KeccakGkr.KFormMath
+import Guest.Functions.KeccakGkr.LayerCBlock
+import Guest.Functions.KeccakGkr.LayerRmfe
+import Guest.Functions.KeccakGkr.LayerSpec
+import Guest.Functions.KeccakGkr.Lib
+import Guest.Functions.KeccakGkr.Mask
+import Guest.Functions.KeccakGkr.ShiftMath
+import Guest.Functions.KeccakGkr.VkSpec
+import Guest.Functions.Da.DualMath
+import Guest.Functions.Main.FramesP
+import Guest.Functions.Main.IterK
+import Guest.Functions.Main.Plan
+import Guest.Functions.Terminal.Blocks
+import Guest.Functions.Terminal.Claims
+import Guest.Functions.Terminal.EqMath
+import Guest.Functions.Terminal.InterfaceP
+import Guest.Functions.Terminal.Layout
+import Guest.Functions.Terminal.Sum
+import Guest.Functions.Terminal.Template
+import Guest.Functions.Terminal.Weights
+import Guest.Functions.Placement.Common
+import Guest.Functions.Placement.CompleteBase
+import Guest.Functions.Placement.InterfaceP
+import Guest.Functions.Placement.Kappas
+import Guest.Functions.Ring.TargetMath
+import Guest.Functions.ForwardEval.Canon
+import Guest.Functions.ForwardEval.Eval
+import Guest.Functions.ForwardEval.FlatIte
+import Guest.Functions.ForwardEval.NotStored
+import Guest.Functions.VerifySub.RunId
+import Guest.Functions.VerifySub.Sizes
+import Guest.Functions.Common.Atoms
+import Guest.Functions.Common.HashPair
+import Guest.Functions.Common.Basic
+import Guest.Functions.Common.Loops
+import Guest.Functions.Common.MemSize
+import Guest.Functions.Common.Phase
+import Guest.Functions.Common.Run
+import Guest.Functions.Common.Sponge
+import Guest.Functions.Bits.Templates
+import Guest.Ref.Elab
+import Guest.Ref.Keccak
+import Guest.Ref.Link
+import Guest.Ref.Verified
 
 /-! **B1's per-function proofs read their own function's core module alone.** A proof stated for
 every program that finds its function (`Finds`, `CoreFind.lean`), or a check of one function's
@@ -312,193 +312,193 @@ open Lean Elab Command in
   -- each family's modules (by prefix, or numbered: `pre` followed by digits), the functions whose
   -- core modules they may read (`none`: generated data over core packs, any),
   -- and the family's glue modules, which state its proofs at `coreProgram`
-  let W := `LeanVM.Guest.B1.Whir
-  let Q := `LeanVM.Guest.B1.Bits
+  let W := `Guest.Functions.Whir
+  let Q := `Guest.Functions.Bits
   -- single modules (not their numbered siblings), and the functions whose core modules each may read
   let single : List (Name × List Name) := [
-    (`LeanVM.Guest.B1.Merkle.CapRef, []),
-    (`LeanVM.Guest.B1.Merkle.CapMaps, [`verify_merkle_cap__L2, `verify_merkle_cap__L3, `verify_merkle_cap__L4, `verify_merkle_cap__L5, `verify_merkle_cap__L6, `verify_merkle_cap__L7, `verify_merkle_cap__L8]),
-    (`LeanVM.Guest.B1.Merkle.CapLinks, [`verify_merkle_cap__L2, `verify_merkle_cap__L3, `verify_merkle_cap__L4, `verify_merkle_cap__L5, `verify_merkle_cap__L6, `verify_merkle_cap__L7, `verify_merkle_cap__L8]),
-    (`LeanVM.Guest.B1.Merkle.Climb, []),
-    (`LeanVM.Guest.B1.Merkle.Meaning, []),
-    (`LeanVM.Guest.B1.Opening.FoldAlg, []),
-    (`LeanVM.Guest.B1.Opening.Interface, []),
-    (`LeanVM.Guest.B1.Opening.Meaning, []),
-    (`LeanVM.Guest.B1.Opening.NovelEval, []),
-    (`LeanVM.Guest.B1.Opening.NovelSum, []),
-    (`LeanVM.Guest.B1.Opening.QueriesCap, []),
-    (`LeanVM.Guest.B1.Opening.QueriesComplete1, []),
-    (`LeanVM.Guest.B1.Opening.QueriesComplete2, []),
-    (`LeanVM.Guest.B1.Opening.QueriesFlat, []),
-    (`LeanVM.Guest.B1.Opening.QueriesFlatC, []),
-    (`LeanVM.Guest.B1.Opening.QueriesHonest, []),
-    (`LeanVM.Guest.B1.Opening.QueriesLeaf, []),
-    (`LeanVM.Guest.B1.Opening.QueriesMain, []),
-    (`LeanVM.Guest.B1.Opening.QueriesMainW, []),
-    (`LeanVM.Guest.B1.Opening.QueriesPath, []),
-    (`LeanVM.Guest.B1.Opening.QueriesPlaced1, []),
-    (`LeanVM.Guest.B1.Opening.QueriesRow, []),
-    (`LeanVM.Guest.B1.Opening.QueriesSound, []),
-    (`LeanVM.Guest.B1.Opening.QueriesT, []),
-    (`LeanVM.Guest.B1.Opening.QueriesW, []),
-    (`LeanVM.Guest.B1.Opening.QueriesWalk, []),
-    (`LeanVM.Guest.B1.Opening.Residual, []),
-    (`LeanVM.Guest.B1.Opening.WalkDefs, []),
-    (`LeanVM.Guest.B1.Opening.WalkMatch, []),
-    (`LeanVM.Guest.B1.Opening.WalkPath, []),
-    (`LeanVM.Guest.B1.Opening.Witness, []),
-    (`LeanVM.Guest.B1.Sumcheck.MeaningP, []),
-    (`LeanVM.Guest.B1.Sumcheck.Run, []),
-    (`LeanVM.Guest.B1.Fs.TailRoundP, [`opening_tail_round]),
-    (`LeanVM.Guest.B1.Fs.Templates, []),
-    (`LeanVM.Guest.B1.Whir.Bases, []),
-    (`LeanVM.Guest.B1.Whir.CAtoms, []),
-    (`LeanVM.Guest.B1.Whir.CBlk, []),
-    (`LeanVM.Guest.B1.Whir.CCaps, []),
-    (`LeanVM.Guest.B1.Whir.CDisp, []),
-    (`LeanVM.Guest.B1.Whir.CFinB, []),
-    (`LeanVM.Guest.B1.Whir.CFinEval, []),
-    (`LeanVM.Guest.B1.Whir.CFinO, []),
-    (`LeanVM.Guest.B1.Whir.CFinPt, []),
-    (`LeanVM.Guest.B1.Whir.CFinR, []),
-    (`LeanVM.Guest.B1.Whir.CFinRs, []),
-    (`LeanVM.Guest.B1.Whir.CHead, []),
-    (`LeanVM.Guest.B1.Whir.CInv, []),
-    (`LeanVM.Guest.B1.Whir.CInvLadder, []),
-    (`LeanVM.Guest.B1.Whir.CInvLast, [`opening_tail_round]),
-    (`LeanVM.Guest.B1.Whir.CInvLevel, []),
-    (`LeanVM.Guest.B1.Whir.CInvRound, []),
-    (`LeanVM.Guest.B1.Whir.CLevel, []),
-    (`LeanVM.Guest.B1.Whir.CLoop, []),
-    (`LeanVM.Guest.B1.Whir.CLvB, []),
-    (`LeanVM.Guest.B1.Whir.CLvCommit, []),
-    (`LeanVM.Guest.B1.Whir.CLvLam, []),
-    (`LeanVM.Guest.B1.Whir.CLvMsg, []),
-    (`LeanVM.Guest.B1.Whir.CRounds, []),
-    (`LeanVM.Guest.B1.Whir.CRoundsA, []),
-    (`LeanVM.Guest.B1.Whir.CSqLoop, []),
-    (`LeanVM.Guest.B1.Whir.CTail, [`opening_tail_round]),
-    (`LeanVM.Guest.B1.Whir.CVal, []),
-    (`LeanVM.Guest.B1.Whir.Commit, []),
-    (`LeanVM.Guest.B1.Whir.CompleteIface, []),
-    (`LeanVM.Guest.B1.Whir.Config, []),
-    (`LeanVM.Guest.B1.Whir.FinishSplit, []),
-    (`LeanVM.Guest.B1.Whir.Flat, []),
-    (`LeanVM.Guest.B1.Whir.Flatness, []),
-    (`LeanVM.Guest.B1.Whir.Folds, []),
-    (`LeanVM.Guest.B1.Whir.HelperT, []),
-    (`LeanVM.Guest.B1.Whir.HsScale, []),
-    (`LeanVM.Guest.B1.Whir.Interface, []),
-    (`LeanVM.Guest.B1.Whir.InterfaceW, []),
-    (`LeanVM.Guest.B1.Whir.Lam, []),
-    (`LeanVM.Guest.B1.Whir.LastRun, [`opening_tail_round]),
-    (`LeanVM.Guest.B1.Whir.LevelB, []),
-    (`LeanVM.Guest.B1.Whir.LevelRun, []),
-    (`LeanVM.Guest.B1.Whir.LevelSpec, []),
-    (`LeanVM.Guest.B1.Whir.MatPlan, []),
-    (`LeanVM.Guest.B1.Common.Spec, []),
-    (`LeanVM.Guest.B1.Whir.OodW, []),
-    (`LeanVM.Guest.B1.Whir.OqKey, []),
-    (`LeanVM.Guest.B1.Whir.Point, []),
-    (`LeanVM.Guest.B1.Whir.QOpen, []),
-    (`LeanVM.Guest.B1.Whir.RateCfg, []),
-    (`LeanVM.Guest.B1.Whir.RateFree, []),
-    (`LeanVM.Guest.B1.Whir.ResQuery, []),
-    (`LeanVM.Guest.B1.Whir.Residuals, []),
-    (`LeanVM.Guest.B1.Whir.Run, []),
-    (`LeanVM.Guest.B1.Whir.Split, []),
-    (`LeanVM.Guest.B1.Whir.Squeezes, []),
-    (`LeanVM.Guest.B1.Whir.TableKeys, []),
-    (`LeanVM.Guest.B1.Whir.TableKeysLp, []),
-    (`LeanVM.Guest.B1.Whir.TableKeysLq, []),
-    (`LeanVM.Guest.B1.Whir.TableKeysLr, []),
-    (`LeanVM.Guest.B1.Whir.TailRun, [`opening_tail_round]),
-    (`LeanVM.Guest.B1.Whir.Template, []),
-    (`LeanVM.Guest.B1.Whir.Vanish, []),
-    (`LeanVM.Guest.B1.Whir.VanishCert, []),
-    (`LeanVM.Guest.B1.Whir.Witness, []),
-    (`LeanVM.Guest.B1.Eq.EqTree, []),
-    (`LeanVM.Guest.B1.Eq.MeaningP, []),
-    (`LeanVM.Guest.B1.Tables.Base, []),
-    (`LeanVM.Guest.B1.Tables.Basic, []),
-    (`LeanVM.Guest.B1.Tables.CoordPadding, []),
-    (`LeanVM.Guest.B1.Tables.GroupCert, []),
-    (`LeanVM.Guest.B1.Tables.InterfaceP, []),
-    (`LeanVM.Guest.B1.Tables.RunF, []),
-    (`LeanVM.Guest.B1.Tables.Squares, []),
-    (`LeanVM.Guest.B1.Tables.VtC.Agree, []),
-    (`LeanVM.Guest.B1.Tables.VtC.BStack, []),
-    (`LeanVM.Guest.B1.Selectors.IndexMle, []),
-    (`LeanVM.Guest.B1.Selectors.InterfaceP, []),
-    (`LeanVM.Guest.B1.Selectors.LayoutBasic, []),
-    (`LeanVM.Guest.B1.Gkr.EvalC, []),
-    (`LeanVM.Guest.B1.Gkr.Fs, []),
-    (`LeanVM.Guest.B1.Gkr.InterfaceP, []),
-    (`LeanVM.Guest.B1.Gkr.Round, []),
-    (`LeanVM.Guest.B1.Gkr.Spec, []),
-    (`LeanVM.Guest.B1.Gkr.SpecInv, []),
-    (`LeanVM.Guest.B1.KeccakGkr.Algebra, []),
-    (`LeanVM.Guest.B1.KeccakGkr.EqFrame, []),
-    (`LeanVM.Guest.B1.KeccakGkr.EqTreeC, []),
-    (`LeanVM.Guest.B1.KeccakGkr.FoldMath, []),
-    (`LeanVM.Guest.B1.KeccakGkr.FsComplete, []),
-    (`LeanVM.Guest.B1.KeccakGkr.InterfaceP, []),
-    (`LeanVM.Guest.B1.KeccakGkr.KFormMath, []),
-    (`LeanVM.Guest.B1.KeccakGkr.LayerCBlock, []),
-    (`LeanVM.Guest.B1.KeccakGkr.LayerRmfe, []),
-    (`LeanVM.Guest.B1.KeccakGkr.LayerSpec, []),
-    (`LeanVM.Guest.B1.KeccakGkr.Lib, []),
-    (`LeanVM.Guest.B1.KeccakGkr.Mask, []),
-    (`LeanVM.Guest.B1.KeccakGkr.ShiftMath, []),
-    (`LeanVM.Guest.B1.KeccakGkr.VkSpec, []),
-    (`LeanVM.Guest.B1.Da.DualMath, []),
-    (`LeanVM.Guest.B1.Main.FramesP, []),
-    (`LeanVM.Guest.B1.Main.IterK, []),
-    (`LeanVM.Guest.B1.Main.Plan, []),
-    (`LeanVM.Guest.B1.Terminal.Blocks, []),
-    (`LeanVM.Guest.B1.Terminal.Claims, []),
-    (`LeanVM.Guest.B1.Terminal.EqMath, []),
-    (`LeanVM.Guest.B1.Terminal.InterfaceP, []),
-    (`LeanVM.Guest.B1.Terminal.Layout, []),
-    (`LeanVM.Guest.B1.Terminal.Sum, []),
-    (`LeanVM.Guest.B1.Terminal.Template, []),
-    (`LeanVM.Guest.B1.Terminal.Weights, []),
-    (`LeanVM.Guest.B1.Placement.Common, []),
-    (`LeanVM.Guest.B1.Placement.CompleteBase, []),
-    (`LeanVM.Guest.B1.Placement.InterfaceP, []),
-    (`LeanVM.Guest.B1.Placement.Kappas, []),
-    (`LeanVM.Guest.B1.Ring.TargetMath, []),
-    (`LeanVM.Guest.B1.Fwd.Canon, []),
-    (`LeanVM.Guest.B1.Fwd.Eval, []),
-    (`LeanVM.Guest.B1.Fwd.FlatIte, []),
-    (`LeanVM.Guest.B1.Fwd.NotStored, []),
-    (`LeanVM.Guest.B1.VerifySub.RunId, []),
-    (`LeanVM.Guest.B1.VerifySub.Sizes, []),
-    (`LeanVM.Guest.B1.Common.Atoms, []),
-    (`LeanVM.Guest.B1.Common.HashPair, []),
-    (`LeanVM.Guest.B1.Common.Basic, []),
-    (`LeanVM.Guest.B1.Common.Loops, []),
-    (`LeanVM.Guest.B1.Common.MemSize, []),
-    (`LeanVM.Guest.B1.Common.Phase, []),
-    (`LeanVM.Guest.B1.Common.Run, []),
-    (`LeanVM.Guest.B1.Common.Sponge, []),
-    (`LeanVM.Guest.B1.Bits.Templates, []),
-    (`LeanVM.Guest.Ref.Lang, []),
-    (`LeanVM.Guest.Ref.Elab, []),
-    (`LeanVM.Guest.Ref.Keccak, []),
-    (`LeanVM.Guest.Ref.Link, []),
-    (`LeanVM.Guest.Ref.Verified, [])]
+    (`Guest.Functions.Merkle.CapRef, []),
+    (`Guest.Functions.Merkle.CapMaps, [`verify_merkle_cap__L2, `verify_merkle_cap__L3, `verify_merkle_cap__L4, `verify_merkle_cap__L5, `verify_merkle_cap__L6, `verify_merkle_cap__L7, `verify_merkle_cap__L8]),
+    (`Guest.Functions.Merkle.CapLinks, [`verify_merkle_cap__L2, `verify_merkle_cap__L3, `verify_merkle_cap__L4, `verify_merkle_cap__L5, `verify_merkle_cap__L6, `verify_merkle_cap__L7, `verify_merkle_cap__L8]),
+    (`Guest.Functions.Merkle.Climb, []),
+    (`Guest.Functions.Merkle.Meaning, []),
+    (`Guest.Functions.Opening.FoldAlg, []),
+    (`Guest.Functions.Opening.Interface, []),
+    (`Guest.Functions.Opening.Meaning, []),
+    (`Guest.Functions.Opening.NovelEval, []),
+    (`Guest.Functions.Opening.NovelSum, []),
+    (`Guest.Functions.Opening.QueriesCap, []),
+    (`Guest.Functions.Opening.QueriesComplete1, []),
+    (`Guest.Functions.Opening.QueriesComplete2, []),
+    (`Guest.Functions.Opening.QueriesFlat, []),
+    (`Guest.Functions.Opening.QueriesFlatC, []),
+    (`Guest.Functions.Opening.QueriesHonest, []),
+    (`Guest.Functions.Opening.QueriesLeaf, []),
+    (`Guest.Functions.Opening.QueriesMain, []),
+    (`Guest.Functions.Opening.QueriesMainW, []),
+    (`Guest.Functions.Opening.QueriesPath, []),
+    (`Guest.Functions.Opening.QueriesPlaced1, []),
+    (`Guest.Functions.Opening.QueriesRow, []),
+    (`Guest.Functions.Opening.QueriesSound, []),
+    (`Guest.Functions.Opening.QueriesT, []),
+    (`Guest.Functions.Opening.QueriesW, []),
+    (`Guest.Functions.Opening.QueriesWalk, []),
+    (`Guest.Functions.Opening.Residual, []),
+    (`Guest.Functions.Opening.WalkDefs, []),
+    (`Guest.Functions.Opening.WalkMatch, []),
+    (`Guest.Functions.Opening.WalkPath, []),
+    (`Guest.Functions.Opening.Witness, []),
+    (`Guest.Functions.Sumcheck.MeaningP, []),
+    (`Guest.Functions.Sumcheck.Run, []),
+    (`Guest.Functions.FiatShamir.TailRoundP, [`opening_tail_round]),
+    (`Guest.Functions.FiatShamir.Templates, []),
+    (`Guest.Functions.Whir.Bases, []),
+    (`Guest.Functions.Whir.CAtoms, []),
+    (`Guest.Functions.Whir.CBlk, []),
+    (`Guest.Functions.Whir.CCaps, []),
+    (`Guest.Functions.Whir.CDisp, []),
+    (`Guest.Functions.Whir.CFinB, []),
+    (`Guest.Functions.Whir.CFinEval, []),
+    (`Guest.Functions.Whir.CFinO, []),
+    (`Guest.Functions.Whir.CFinPt, []),
+    (`Guest.Functions.Whir.CFinR, []),
+    (`Guest.Functions.Whir.CFinRs, []),
+    (`Guest.Functions.Whir.CHead, []),
+    (`Guest.Functions.Whir.CInv, []),
+    (`Guest.Functions.Whir.CInvLadder, []),
+    (`Guest.Functions.Whir.CInvLast, [`opening_tail_round]),
+    (`Guest.Functions.Whir.CInvLevel, []),
+    (`Guest.Functions.Whir.CInvRound, []),
+    (`Guest.Functions.Whir.CLevel, []),
+    (`Guest.Functions.Whir.CLoop, []),
+    (`Guest.Functions.Whir.CLvB, []),
+    (`Guest.Functions.Whir.CLvCommit, []),
+    (`Guest.Functions.Whir.CLvLam, []),
+    (`Guest.Functions.Whir.CLvMsg, []),
+    (`Guest.Functions.Whir.CRounds, []),
+    (`Guest.Functions.Whir.CRoundsA, []),
+    (`Guest.Functions.Whir.CSqLoop, []),
+    (`Guest.Functions.Whir.CTail, [`opening_tail_round]),
+    (`Guest.Functions.Whir.CVal, []),
+    (`Guest.Functions.Whir.Commit, []),
+    (`Guest.Functions.Whir.CompleteIface, []),
+    (`Guest.Functions.Whir.Config, []),
+    (`Guest.Functions.Whir.FinishSplit, []),
+    (`Guest.Functions.Whir.Flat, []),
+    (`Guest.Functions.Whir.Flatness, []),
+    (`Guest.Functions.Whir.Folds, []),
+    (`Guest.Functions.Whir.HelperT, []),
+    (`Guest.Functions.Whir.HsScale, []),
+    (`Guest.Functions.Whir.Interface, []),
+    (`Guest.Functions.Whir.InterfaceW, []),
+    (`Guest.Functions.Whir.Lam, []),
+    (`Guest.Functions.Whir.LastRun, [`opening_tail_round]),
+    (`Guest.Functions.Whir.LevelB, []),
+    (`Guest.Functions.Whir.LevelRun, []),
+    (`Guest.Functions.Whir.LevelSpec, []),
+    (`Guest.Functions.Whir.MatPlan, []),
+    (`Guest.Functions.Common.Spec, []),
+    (`Guest.Functions.Whir.OodW, []),
+    (`Guest.Functions.Whir.OqKey, []),
+    (`Guest.Functions.Whir.Point, []),
+    (`Guest.Functions.Whir.QOpen, []),
+    (`Guest.Functions.Whir.RateCfg, []),
+    (`Guest.Functions.Whir.RateFree, []),
+    (`Guest.Functions.Whir.ResQuery, []),
+    (`Guest.Functions.Whir.Residuals, []),
+    (`Guest.Functions.Whir.Run, []),
+    (`Guest.Functions.Whir.Split, []),
+    (`Guest.Functions.Whir.Squeezes, []),
+    (`Guest.Functions.Whir.TableKeys, []),
+    (`Guest.Functions.Whir.TableKeysLp, []),
+    (`Guest.Functions.Whir.TableKeysLq, []),
+    (`Guest.Functions.Whir.TableKeysLr, []),
+    (`Guest.Functions.Whir.TailRun, [`opening_tail_round]),
+    (`Guest.Functions.Whir.Template, []),
+    (`Guest.Functions.Whir.Vanish, []),
+    (`Guest.Functions.Whir.VanishCert, []),
+    (`Guest.Functions.Whir.Witness, []),
+    (`Guest.Functions.Eq.EqTree, []),
+    (`Guest.Functions.Eq.MeaningP, []),
+    (`Guest.Functions.Tables.Base, []),
+    (`Guest.Functions.Tables.Basic, []),
+    (`Guest.Functions.Tables.CoordPadding, []),
+    (`Guest.Functions.Tables.GroupCert, []),
+    (`Guest.Functions.Tables.InterfaceP, []),
+    (`Guest.Functions.Tables.RunF, []),
+    (`Guest.Functions.Tables.Squares, []),
+    (`Guest.Functions.Tables.VerifyTablesComplete.Agree, []),
+    (`Guest.Functions.Tables.VerifyTablesComplete.BStack, []),
+    (`Guest.Functions.Selectors.IndexMle, []),
+    (`Guest.Functions.Selectors.InterfaceP, []),
+    (`Guest.Functions.Selectors.LayoutBasic, []),
+    (`Guest.Functions.Gkr.EvalC, []),
+    (`Guest.Functions.Gkr.Fs, []),
+    (`Guest.Functions.Gkr.InterfaceP, []),
+    (`Guest.Functions.Gkr.Round, []),
+    (`Guest.Functions.Gkr.Spec, []),
+    (`Guest.Functions.Gkr.SpecInv, []),
+    (`Guest.Functions.KeccakGkr.Algebra, []),
+    (`Guest.Functions.KeccakGkr.EqFrame, []),
+    (`Guest.Functions.KeccakGkr.EqTreeC, []),
+    (`Guest.Functions.KeccakGkr.FoldMath, []),
+    (`Guest.Functions.KeccakGkr.FsComplete, []),
+    (`Guest.Functions.KeccakGkr.InterfaceP, []),
+    (`Guest.Functions.KeccakGkr.KFormMath, []),
+    (`Guest.Functions.KeccakGkr.LayerCBlock, []),
+    (`Guest.Functions.KeccakGkr.LayerRmfe, []),
+    (`Guest.Functions.KeccakGkr.LayerSpec, []),
+    (`Guest.Functions.KeccakGkr.Lib, []),
+    (`Guest.Functions.KeccakGkr.Mask, []),
+    (`Guest.Functions.KeccakGkr.ShiftMath, []),
+    (`Guest.Functions.KeccakGkr.VkSpec, []),
+    (`Guest.Functions.Da.DualMath, []),
+    (`Guest.Functions.Main.FramesP, []),
+    (`Guest.Functions.Main.IterK, []),
+    (`Guest.Functions.Main.Plan, []),
+    (`Guest.Functions.Terminal.Blocks, []),
+    (`Guest.Functions.Terminal.Claims, []),
+    (`Guest.Functions.Terminal.EqMath, []),
+    (`Guest.Functions.Terminal.InterfaceP, []),
+    (`Guest.Functions.Terminal.Layout, []),
+    (`Guest.Functions.Terminal.Sum, []),
+    (`Guest.Functions.Terminal.Template, []),
+    (`Guest.Functions.Terminal.Weights, []),
+    (`Guest.Functions.Placement.Common, []),
+    (`Guest.Functions.Placement.CompleteBase, []),
+    (`Guest.Functions.Placement.InterfaceP, []),
+    (`Guest.Functions.Placement.Kappas, []),
+    (`Guest.Functions.Ring.TargetMath, []),
+    (`Guest.Functions.ForwardEval.Canon, []),
+    (`Guest.Functions.ForwardEval.Eval, []),
+    (`Guest.Functions.ForwardEval.FlatIte, []),
+    (`Guest.Functions.ForwardEval.NotStored, []),
+    (`Guest.Functions.VerifySub.RunId, []),
+    (`Guest.Functions.VerifySub.Sizes, []),
+    (`Guest.Functions.Common.Atoms, []),
+    (`Guest.Functions.Common.HashPair, []),
+    (`Guest.Functions.Common.Basic, []),
+    (`Guest.Functions.Common.Loops, []),
+    (`Guest.Functions.Common.MemSize, []),
+    (`Guest.Functions.Common.Phase, []),
+    (`Guest.Functions.Common.Run, []),
+    (`Guest.Functions.Common.Sponge, []),
+    (`Guest.Functions.Bits.Templates, []),
+    (`Guest.Ref.Lang, []),
+    (`Guest.Ref.Elab, []),
+    (`Guest.Ref.Keccak, []),
+    (`Guest.Ref.Link, []),
+    (`Guest.Ref.Verified, [])]
   let families : List (Name × Option (List Name) × List Name) := [
     (Q ++ `GPowerP, some [`g_power_of_word], []),
     (Q ++ `MeaningP, some [], []),
     (Q ++ `QueryWindowsT, some [], []), (Q ++ `QueryWindowsLib, some [], []),
     (Q ++ `QueryWindows, some [], []), (Q ++ `QueryWindowsHonest, some [], []),
     (Q ++ `QueryWindowsComplete, some [], []),
-    (`LeanVM.Guest.B1.Fs.Message, some [], []),
-    (`LeanVM.Guest.B1.Sig, some [`main_loop2, `sp_wots, `verify_sig_lean_sphincs],
-      [`LeanVM.Guest.B1.Sig.Interface]),
+    (`Guest.Functions.FiatShamir.Message, some [], []),
+    (`Guest.Functions.Sig, some [`main_loop2, `sp_wots, `verify_sig_lean_sphincs],
+      [`Guest.Functions.Sig.Interface]),
     (W ++ `DataSpecP, some [], []), (W ++ `Data, none, []), (W ++ `HelperData, none, []),
-    (`LeanVM.Guest.B1.Opening.QueriesBody, none, []),
+    (`Guest.Functions.Opening.QueriesBody, none, []),
     (Q ++ `QueryWindowsBody, none, []),
     (W ++ `HelperTables, some [], []),
     (W ++ `Round, some [], []), (W ++ `RoundSound, some [], []),
@@ -511,10 +511,10 @@ open Lean Elab Command in
     | .str p s, .str q r => p == q && s.isPrefixOf r && r.length > s.length &&
         (r.toList.drop s.length).all Char.isDigit
     | _, _ => false
-  let glue := [`LeanVM.Guest.Data.Core, `LeanVM.Guest.Data.Names, `LeanVM.Guest.CoreData,
-    `LeanVM.Guest.CoreIds]
+  let glue := [`Guest.Data.Core, `Guest.Data.Names, `Guest.CoreData,
+    `Guest.CoreIds]
   -- a core module, and the one that holds function `k`
-  let isCore (d : Name) : Bool := (`LeanVM.Guest.Pack).isPrefixOf d && match d with
+  let isCore (d : Name) : Bool := (`Guest.Pack).isPrefixOf d && match d with
     | .str _ s => s.startsWith "Core"
     | _ => false
   let home (k : Name) : Option Name :=
@@ -548,7 +548,7 @@ open Lean Elab Command in
       let r := reach.getD (idx.getD m 0) 0
       let bad := ((List.range rels.size).filter r.testBit).map (rels[·]!) |>.filter fun d ↦ glue.any (·.isPrefixOf d) ||
         (isCore d && !(keys.map fun ks ↦ ks.any fun k ↦
-          (`LeanVM.Guest.Pack ++ k).isPrefixOf d || home k == some d).getD true)
+          (`Guest.Pack ++ k).isPrefixOf d || home k == some d).getD true)
       unless bad.isEmpty do
         throwError m!"{m} imports {bad}: a per-function proof reads its own functions' core modules \
           only (see `LeanVM/Guest/B1/FnFirewall.lean`)"

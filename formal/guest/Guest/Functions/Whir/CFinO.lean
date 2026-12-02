@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.CFinO
+  Guest.Functions.Whir.CFinO
 
   The finish's out-of-domain weights and returns are pure blocks in order.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinEval
-public import LeanVM.Guest.B1.Whir.OodW
+public import Guest.Functions.Whir.CFinEval
+public import Guest.Functions.Whir.OodW
 
 /-!
 # The out-of-domain weights, in order

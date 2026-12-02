@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsFieldsComplete
+  Guest.Functions.Sig.SphincsFieldsComplete
 
   The digest's fields and check in `verify_sig_lean_sphincs` (`lean_ethereum.py`)
   are complete: the bits hinted from `H_msg`'s cells, every field and byte rebuilt,
@@ -9,10 +9,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsDigestComplete
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Sig.SphincsDigestComplete
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import Guest.StmtsAppend
 
 /-!
 # The digest's fields and check, complete

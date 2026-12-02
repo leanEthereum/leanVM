@@ -8,7 +8,7 @@ public import VCVio.EvalDist.ProbabilityBounds
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.WriterCost
 public import VCVio.EvalDist.Monad.UniformTable
-public import Statement.Keccak
+public import Common.Statement.Keccak
 
 /-!
 # The random-permutation model

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.BBase
+  Guest.Functions.Tables.VerifyTablesComplete.BBase
 
   Tools for `verify_tables`' completeness on its bus sides: the
   equations of its pure atoms and its weight reads as a predicate the soundness's algebra can be
@@ -9,10 +9,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.Hon
-public import LeanVM.Guest.B1.Tables.Vt.SelMath
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTablesComplete.Hon
+public import Guest.Functions.Tables.VerifyTables.SelMath
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # Tools for the bus sides

@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Protocol.Extraction.Fast.Lookup
-public import LeanVM.Protocol.Extraction.Fast.Replay
+public import Zkvm.Extraction.Fast.Lookup
+public import Zkvm.Extraction.Fast.Replay
 
 /-!
 # The transcript's preimage index

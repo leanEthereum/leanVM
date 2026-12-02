@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.LevelRun
+  Guest.Functions.Whir.LevelRun
 
   The Spec's run of a non-final level after its folds (`levelNext`), from the words, the grinds'
   passing nonces and the openings the guest's blocks name.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.LevelSpec
-public import LeanVM.Guest.B1.Whir.Run
-public import LeanVM.Guest.B1.Whir.Squeezes
+public import Guest.Functions.Whir.LevelSpec
+public import Guest.Functions.Whir.Run
+public import Guest.Functions.Whir.Squeezes
 
 /-!
 # A non-final level's run (V: `whirLevels`, the `next :: _` arm)

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.SelArm
+  Guest.Memory.SelArm
 
   A body at an arm of a selector: every `match` and `dispatch` on it taking that arm, walked as the
   body on every path that does not get stuck.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.Tree
-public import LeanVM.Guest.Renumber
+public import Guest.Memory.Tree
+public import Guest.Renumber
 
 /-!
 # A body at an arm of a selector

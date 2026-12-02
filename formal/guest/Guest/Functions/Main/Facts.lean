@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.Facts
+  Guest.Functions.Main.Facts
 
   What a run of `main`'s body gives (`MainFacts`), from its facts checked by evaluation, the
   digest family's statements and the loops'.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Body
-public import LeanVM.Guest.B1.Main.LoopsC
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-public import LeanVM.Guest.B1.Bits.Meaning
-public import LeanVM.Guest.B1.Digest.Loops
+public import Guest.Functions.Main.Body
+public import Guest.Functions.Main.LoopsC
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
+public import Guest.Functions.Bits.Meaning
+public import Guest.Functions.Digest.Loops
 
 /-!
 # `main`'s facts

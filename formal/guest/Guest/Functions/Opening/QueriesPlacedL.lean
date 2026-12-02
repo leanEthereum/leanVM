@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPlacedL
+  Guest.Functions.Opening.QueriesPlacedL
 
   `opening_queries`' own words as layouts: its chain buffer; an honest query from the memory
   holding its windows, challenges, final coefficients, cap leaf and flag.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlaced10
-public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Facts.MerkleLeaf
+public import Guest.Functions.Opening.QueriesPlaced10
+public import Guest.Memory.Uniform
+public import Guest.AcceptableChild
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # The function's own words, as layouts

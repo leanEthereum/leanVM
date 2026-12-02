@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsDigestComplete
+  Guest.Functions.Sig.SphincsDigestComplete
 
   The message and `H_msg` of `verify_sig_lean_sphincs` (`lean_ethereum.py`) are complete: the claim's keys and message cells loaded, the randomizer hinted and both
   calls hashed.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsBytesComplete
-public import LeanVM.Guest.B1.Sig.SphincsSoundDigest
-public import LeanVM.Guest.B1.Sig.CwComplete
-public import LeanVM.Guest.B1.Sig.KMsgComplete
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Sig.SphincsBytesComplete
+public import Guest.Functions.Sig.SphincsSoundDigest
+public import Guest.Functions.Sig.CwComplete
+public import Guest.Functions.Sig.KMsgComplete
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import Guest.StmtsAppend
 
 /-!
 # The message and `H_msg`, complete

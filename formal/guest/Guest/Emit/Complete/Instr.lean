@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.Cpl.Instr
+  Guest.Emit.Complete.Instr
 
   An emitted instruction against the compiled one it matches: its immediates' words, what it
   checks of the memory, its opcode, and the counted step it runs.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Emit.CplK
-public import LeanVM.Guest.Emit.Cpl.Out
-public import LeanVM.Guest.B2C.Count
-public import LeanVM.Guest.B2C.Defs
-public import LeanVM.Guest.CheckSound
+public import Guest.Emit.CplK
+public import Guest.Emit.Complete.Out
+public import Guest.BytecodeLevel.Count
+public import Guest.BytecodeLevel.Defs
+public import Guest.CheckSound
 
 /-!
 # Emitted instructions

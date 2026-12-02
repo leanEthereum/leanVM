@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Memory.StaticVecSound
+  Guest.Memory.StaticVecSound
 
   A vector check is the check of each coordinate (`chkFnV_proj`).
 -/
 
 module
 
-public import LeanVM.Guest.Memory.StaticVec
-public import LeanVM.Guest.Memory.StaticSound
+public import Guest.Memory.StaticVec
+public import Guest.Memory.StaticSound
 
 /-!
 # Coordinates of the vector checker

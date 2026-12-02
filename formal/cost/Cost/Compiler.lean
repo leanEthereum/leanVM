@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Compiler.Translate
-public meta import LeanVM.Ram.Compiler.Translate
+public import Cost.Compiler.Translate
+public meta import Cost.Compiler.Translate
 public meta import Lean.Elab.Command
 
 /-!

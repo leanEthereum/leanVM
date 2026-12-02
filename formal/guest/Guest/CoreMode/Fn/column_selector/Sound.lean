@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.column_selector.Sound
+  Guest.CoreMode.Fn.column_selector.Sound
 
   `column_selector`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its lowest digit's read.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.CoreMode.Fn.column_selector.ResCs
-public import LeanVM.Guest.CoreMode.Fn.column_selector.CsQ
-public import LeanVM.Guest.CoreMode.Fn.column_selector.Fam
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«column_selector__L»
+public import Guest.EndExecCoreRes
+public import Guest.CoreMode.Fn.column_selector.ResCs
+public import Guest.CoreMode.Fn.column_selector.CsQ
+public import Guest.CoreMode.Fn.column_selector.Fam
+import Guest.ValRef
+import Guest.Data.ValNames.«column_selector__L»
 
 /-!
 `cs_holds` (`cs`): at an honest instance of `column_selector__L{κ}`, its callers hand it an offset `g^o`, `2^κ ∣ o`, and the nibble shares (`csQ_all`), so its lowest digit is `g^(2^(4-w)·q)`, `q < 2^w` (`cs_digit`), the read `[sel_eq]·[digit₀]·g^off` the `q`-th cell of the strided table.

@@ -1,9 +1,9 @@
 module
 
-public import Statement.LeanVmGuest
-public import Statement.Prover.Execute
-public import Statement.Prover.Prove
-public import Statement.Data.AdviceHints
+public import Guest.Statement.LeanVmGuest
+public import Isa.Statement.Execute
+public import Zkvm.Statement.Prover.Prove
+public import Guest.Statement.Data.AdviceHints
 
 /-!
 # The guest's prover, from a node's statement and witness

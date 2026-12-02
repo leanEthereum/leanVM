@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.KnownAll
+  Guest.Functions.VerifySub.KnownAll
 
   `VsKnown`: the first `vsKbAt` statements of `verify_sub` put `kappa_base`'s entries among `g^e`,
   `e < kbBound i`; `VsDimsKnown`: the first `vsDimsAt` put `dims_g[g^0]` below `g^34`.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Known
-public import LeanVM.Guest.B1.Placement.Certify
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import Guest.Functions.VerifySub.Known
+public import Guest.Functions.Placement.Certify
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
 
 /-!
 # `verify_sub`'s cut obligations

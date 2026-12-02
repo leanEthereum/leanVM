@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.RingMultilinear
+  Zkvm.EndToEnd.Front.RingMultilinear
 
   The weight of the program's ring-switching claim is the multilinear extension of its values on
   the cube: what WHIR's terminal check needs of a weight it evaluates at a random point.
@@ -7,8 +7,8 @@
 
 module
 
-import LeanVM.Protocol.EndToEnd.Front.RingSwitch
-public import LeanVM.Protocol.EndToEnd.Claims
+import Zkvm.EndToEnd.Front.RingSwitch
+public import Zkvm.EndToEnd.Claims
 public import ArkLib.Data.CodingTheory.ReedSolomon
 
 /-!

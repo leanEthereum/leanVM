@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CRounds
+  Guest.Functions.Whir.CRounds
 
   The template's fold rounds, honestly: the materialized pointers, the rounds' honest returns and
   what the memory holds for them.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CVal
-public import LeanVM.Guest.B1.Whir.Folds
+public import Guest.Functions.Whir.CVal
+public import Guest.Functions.Whir.Folds
 
 /-!
 # The fold rounds, honestly

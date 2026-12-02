@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Sig.Shifts
+  Guest.Functions.Sig.Shifts
 
   The integer of hinted bits, and a right shift split at its lowest bit.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.Merkle
-public import LeanVM.Guest.Value.Bits
+public import Guest.Functions.Sig.Merkle
+public import Guest.Value.Bits
 
 /-!
 # Shifts of bits

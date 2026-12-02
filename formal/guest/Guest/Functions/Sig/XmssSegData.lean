@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssSegData
+  Guest.Functions.Sig.XmssSegData
 
   `main_loop2` (`Fn.«main_loop2».core`) in the guest's core IR is `l2Pre`, the leanXMSS check
   `xSeg`, then `l2Post`.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Pack.main_loop2.Core
-public import LeanVM.Guest.B1.Sig.XmssSegT
-import LeanVM.Guest.KernelLit
+public import Guest.Pack.main_loop2.Core
+public import Guest.Functions.Sig.XmssSegT
+import Guest.KernelLit
 
 namespace LeanVM.Guest.B1.Sig
 

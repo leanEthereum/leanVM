@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.JumpTable
+  Guest.JumpTable
 
   `main`'s entry and the jump table `__jump_tables` writes: the run's start, and the jump table of
   the checker's `Glob` holding in a memory that holds `__jump_tables`' writes.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.Exec
-public import LeanVM.Guest.Bytecode
-public import LeanVM.Guest.Logic
-public import LeanVM.Guest.Memory
-public import LeanVM.Guest.Memory.TableCells
-public import LeanVM.Guest.JumpTable.Keys
-public import LeanVM.Guest.JumpTable.Code
-import all LeanVM.Guest.Data.Functions
+public import Guest.Exec
+public import Guest.Bytecode
+public import Guest.Logic
+public import Guest.Memory
+public import Guest.Memory.TableCells
+public import Guest.JumpTable.Keys
+public import Guest.JumpTable.Code
+import all Guest.Data.Functions
 
 /-!
 # The jump table

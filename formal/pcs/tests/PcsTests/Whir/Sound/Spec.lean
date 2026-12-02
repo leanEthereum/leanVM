@@ -1,13 +1,13 @@
 /-
-  LeanVMTests.Protocol.Whir.Sound.Spec
+  PcsTests.Whir.Sound.Spec
 
   Controls for the WHIR round-by-round specification: a concrete level code, the lane fold's
   bit order, the round polynomial's derived coefficient, the level-0 lane reversal, the query
   chunks, distinct powers in the glued claim, and the shape of the final statements.
 -/
 
-import LeanVM.Protocol.Verifier.WhirTarget
-import LeanVM.Protocol.Whir.Sound.Spec
+import Pcs.Verifier.WhirTarget
+import Pcs.Whir.Sound.Spec
 
 /-!
 # WHIR soundness controls

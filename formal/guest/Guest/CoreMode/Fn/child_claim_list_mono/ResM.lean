@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.ResM
+  Guest.CoreMode.Fn.child_claim_list_mono.ResM
 
   The gap walk's records at the honest instances: each frame loop and last claims of
   `child_claim_list_mono` linked to its caller's frame and to the records of the walk, carried down
@@ -8,15 +8,15 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResA
-public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.MonoReplay
-public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.MonoDefs
-public import LeanVM.Guest.B1.Digest.ChildDigest
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_digest»
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono»
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L0»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fam.ResA
+public import Guest.CoreMode.Fn.child_claim_list_mono.MonoReplay
+public import Guest.CoreMode.Fn.child_claim_list_mono.MonoDefs
+public import Guest.Functions.Digest.ChildDigest
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_digest»
+import Guest.Data.ValNames.«child_claim_list_mono»
+import Guest.Data.ValNames.«child_claim_list_mono_last__L0»
+public import Guest.Data.NameStrings
 
 /-!
 # The gap walk's records down the honest tree

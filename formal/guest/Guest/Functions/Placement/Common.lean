@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Placement.Common
+  Guest.Functions.Placement.Common
 
   Range checks on a memory image, sums of g-powers, and the offsets `stackOffsets` lays out.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Placement.Kappas
-public import LeanVM.Guest.Value.Pigeonhole
-public import Statement.LeanDa
+public import Guest.Functions.Placement.Kappas
+public import Guest.Value.Pigeonhole
+public import LeanDa.Statement.LeanDa
 
 /-!
 # Range checks, exponents and stack offsets

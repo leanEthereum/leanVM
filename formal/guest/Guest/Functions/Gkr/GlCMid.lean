@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlCMid
+  Guest.Functions.Gkr.GlCMid
 
   A radix-four layer's middle, completely: the head record stored, the loop called, the last
   record read and the row's zero cell, on their equations.
@@ -7,12 +7,12 @@
 
 module
 
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
-public import LeanVM.Guest.B1.Gkr.GlT
-public import LeanVM.Guest.B1.Sumcheck.Gkr
-public import LeanVM.Guest.B1.Gkr.EvalC
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_layer__L»
+import Guest.Data.ValNames.«gkr_layer__L0_L0»
+public import Guest.Functions.Gkr.GlT
+public import Guest.Functions.Sumcheck.Gkr
+public import Guest.Functions.Gkr.EvalC
 
 /-!
 # A radix-four layer's middle, completely

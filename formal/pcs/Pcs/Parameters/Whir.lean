@@ -1,5 +1,5 @@
 /-
-  LeanVM.Parameters.Whir
+  Pcs.Parameters.Whir
 
   The structure of leanVM's WHIR parameters (`Statement.LeanVmVerifier`): every admissible stack
   size and rate has a ladder, one level per tabulated query count, and its blocks fit.
@@ -7,10 +7,10 @@
 
 module
 
-public import Statement.Fast.Keccak
+public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import Statement.LeanVmVerifier
+public import Pcs.Statement.Parameters
 
 /-!
 # The structure of the WHIR parameters

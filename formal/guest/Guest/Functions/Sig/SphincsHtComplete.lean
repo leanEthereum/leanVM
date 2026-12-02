@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsHtComplete
+  Guest.Functions.Sig.SphincsHtComplete
 
   A layer of `verify_sig_lean_sphincs` (`sp_layer`, `lean_ethereum.py`) is complete: its counter hinted as `BE_32(N)`'s marks and read, then the layer.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsCompleteBlocks
-public import LeanVM.Guest.B1.Sig.KMsgComplete
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Sig.SphincsCompleteBlocks
+public import Guest.Functions.Sig.KMsgComplete
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
+public import Guest.Data.NameStrings
 
 /-!
 # A layer, complete

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Small
+  Guest.CoreMode.Small
 
   A compiled function's instructions have small operands: the guest's check of every function,
   for the core route's functions however long.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.ExecDecodable
+public import Guest.ExecDecodable
 
 namespace LeanVM.Guest.CoreMode
 

@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkHead
+  Guest.Functions.KeccakGkr.VkHead
 
   `verify_keccak`'s head: `pack_g`, `y`'s bits, `step_g`, `rem_g`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkT
-public import LeanVM.Guest.B1.KeccakGkr.CopyLoop
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import Guest.Functions.KeccakGkr.VkT
+public import Guest.Functions.KeccakGkr.CopyLoop
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # `y` in the exponent

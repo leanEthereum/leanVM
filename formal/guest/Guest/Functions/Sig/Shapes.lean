@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.Shapes
+  Guest.Functions.Sig.Shapes
 
   The statement shapes the signature verifiers' templates are written in, and the compiler's
   lowering of a Keccak message (`emit_keccak_message`) as a template.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.Decide
+public import Guest.Functions.Sig.Decide
 
 /-!
 # Statement shapes and the Keccak message

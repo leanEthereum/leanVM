@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.WitOf
+  Guest.CoreMode.WitOf
 
   Runs of consecutive witnesses, as generated heap certificates write them (`scripts/core-mode/emitc.py`'s `lwits`):
   `evR a n` the write events `a` to `a + n - 1`, `runR a n` the runs `a` to `a + n - 1` with no residual.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Defs
+public import Guest.CoreMode.Defs
 
 namespace LeanVM.Guest.CoreMode
 

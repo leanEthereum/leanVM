@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.SelDefs
+  Guest.CoreMode.Fam.SelDefs
 
   The residual families' checks over the core IR: a table dispatch's selector below its count of
   arms, on every path through it.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.Memory.StaticSound
-public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.Mode.Step
-public import LeanVM.Guest.CoreMode.Fam.ParamRef
-public import LeanVM.Guest.CoreMode.Gen.FnData
-import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.ValRef
+public import Guest.Memory.StaticSound
+public import Guest.BytecodeLevel.Cells
+public import Guest.Mode.Step
+public import Guest.CoreMode.Fam.ParamRef
+public import Guest.CoreMode.Gen.FnData
+import Guest.Data.Consts
+import Guest.ValRef
 
 /-!
 # The selectors' checks

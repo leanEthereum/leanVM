@@ -50,9 +50,9 @@ def ntab(entries, val):
 def tables(carried, up, own, kc, exp_by):
     """`CarryNzList.lean`, `CarryTab.lean`, `ExpCarryTab.lean`."""
     files = {}
-    mod = 'LeanVM.Guest.CoreMode.Gen.CarryNzList'
+    mod = 'Guest.CoreMode.Gen.CarryNzList'
     t = [header(mod, 'The nonzero facts\' carried parameters, callee words and own values (`Res.carryNzG`).')]
-    t.append('public import LeanVM.Guest.Core\n\nnamespace LeanVM.Guest.Res\n\n@[expose] public section\n\n')
+    t.append('public import Guest.Core\n\nnamespace LeanVM.Guest.Res\n\n@[expose] public section\n\n')
     t.append('/-- **The parameters carried nonzero in `K`**: callee, parameter position. -/\n'
              'def carriedNz : List (FnId × Nat) := [\n%s]\n\n' % ',\n'.join(
                  '  (%d, %d)' % (BD.fn_id(f), p) for f in sorted(carried) for p in sorted(carried[f])))
@@ -62,9 +62,9 @@ def tables(carried, up, own, kc, exp_by):
              'def ownNz : List (FnId × Nat) := [\n%s]\n\nend\n\nend LeanVM.Guest.Res\n' % ',\n'.join(
                  '  (%d, %d)' % (BD.fn_id(f), v) for f, v in own))
     files[mod] = ''.join(t)
-    mod = 'LeanVM.Guest.CoreMode.Gen.CarryTab'
+    mod = 'Guest.CoreMode.Gen.CarryTab'
     t = [header(mod, 'The tables of the carried and nonzero facts\' lists (`Res.tabOk`).')]
-    t.append('public import LeanVM.Guest.CoreMode.Fam.DownDefs\n\nnamespace LeanVM.Guest.Res\n\n@[expose] public section\n\n')
+    t.append('public import Guest.CoreMode.Fam.DownDefs\n\nnamespace LeanVM.Guest.Res\n\n@[expose] public section\n\n')
     tabs = (('carriedT', 'carried', 'NTab (ℕ × Kd)', [(f, (p, k)) for f, p, k in kc], lambda c: '(%d, .%s)' % c),
             ('carriedNzT', 'carriedNz', 'NTab ℕ', [(f, p) for f in carried for p in carried[f]], str),
             ('nzUpT', 'nzUp', 'NTab ℕ', up, str), ('ownNzT', 'ownNz', 'NTab ℕ', own, str))
@@ -75,9 +75,9 @@ def tables(carried, up, own, kc, exp_by):
         t.append('theorem %s_ok : tabOk %s %s id = true := by decide +kernel\n\n' % (d, l, d))
     t.append('end\n\nend LeanVM.Guest.Res\n')
     files[mod] = ''.join(t)
-    mod = 'LeanVM.Guest.CoreMode.Gen.ExpCarryTab'
+    mod = 'Guest.CoreMode.Gen.ExpCarryTab'
     t = [header(mod, 'The table of `CoreMode.FnReg.expCarry` (`Res.tabOk`).')]
-    t.append('public import LeanVM.Guest.CoreMode.Fam.DownDefs\npublic import LeanVM.Guest.CoreMode.Gen.FnData\n\n'
+    t.append('public import Guest.CoreMode.Fam.DownDefs\npublic import Guest.CoreMode.Gen.FnData\n\n'
              'namespace LeanVM.Guest.Res\n\n@[expose] public section\n\n'
              '/-- `CoreMode.FnReg.expCarry` by function index. -/\nnoncomputable def expCarryT : NTab (ℕ × ℕ × ℕ) :=\n  %s\n\n'
              'end\n\npublic section\n\ntheorem expCarryT_ok : tabOk CoreMode.FnReg.expCarry expCarryT id = true := by\n'
@@ -121,12 +121,12 @@ def render():
     names = dict(coredata.name_strings(os.path.join(resgen.ROOT, 'Data'))[0])
     sizes = loopcheck.sizes()
     files = tables(carried, up, own, kc, exp_by)
-    mod = 'LeanVM.Guest.CoreMode.Gen.DownTab'
+    mod = 'Guest.CoreMode.Gen.DownTab'
     t = [header(mod, 'The tables of the facts carried to callees (`Res.DownT`).')]
-    t.append('public import LeanVM.Guest.CoreMode.Gen.CarryTab\npublic import LeanVM.Guest.CoreMode.Gen.ExpCarryTab\n'
-             'public import LeanVM.Guest.CoreMode.Fam.TermDefs\n'
-             'public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.MonoDefs\n'
-             'public import LeanVM.Guest.CoreMode.Gen.AnyLink\n\nnamespace LeanVM.Guest.Res\n\n@[expose] public section\n\n'
+    t.append('public import Guest.CoreMode.Gen.CarryTab\npublic import Guest.CoreMode.Gen.ExpCarryTab\n'
+             'public import Guest.CoreMode.Fam.TermDefs\n'
+             'public import Guest.CoreMode.Fn.child_claim_list_mono.MonoDefs\n'
+             'public import Guest.CoreMode.Gen.AnyLink\n\nnamespace LeanVM.Guest.Res\n\n@[expose] public section\n\n'
              '/-- `termCallers` by function index. -/\nnoncomputable def termT : NTab ℕ := .ofNamed id termCallers\n\n'
              '/-- `glCallers` by function index. -/\n'
              'noncomputable def glT : NTab (List ℕ) := .ofNamed id glCallers\n\n'
@@ -139,9 +139,9 @@ def render():
              '  ⟨carriedT, carriedNzT, nzUpT, ownNzT, expCarryT, termT, glT, monoT, anyT, anyLink.o⟩\n\n'
              'end\n\nend LeanVM.Guest.Res\n')
     files[mod] = ''.join(t)
-    ok = [header('LeanVM.Guest.CoreMode.Gen.DownOk', 'Each family carried to callees, by range, from its walk.')]
-    ok.append(''.join('public import LeanVM.Guest.CoreMode.Gen.Down%d\n' % k for k in range(len(resgen.DOWN_RANGES))))
-    ok.append('public import LeanVM.Guest.CoreMode.Fam.ResDown\n\nnamespace LeanVM.Guest.Res\n\n'
+    ok = [header('Guest.CoreMode.Gen.DownOk', 'Each family carried to callees, by range, from its walk.')]
+    ok.append(''.join('public import Guest.CoreMode.Gen.Down%d\n' % k for k in range(len(resgen.DOWN_RANGES))))
+    ok.append('public import Guest.CoreMode.Fam.ResDown\n\nnamespace LeanVM.Guest.Res\n\n'
               'open LeanVM.Guest.Memory\n\npublic section\n\n'
               '/-! The callers\' tables hold their lists. -/\n\n'
               'theorem termT_ok : tabIn termCallers termT id = true := ofNamed_all _ _\n\n'
@@ -149,9 +149,9 @@ def render():
               'theorem monoT_ok : tabIn monoCallers monoT id = true := ofNamed_all _ _\n\n'
               'theorem anyT_ok : tabIn anyLink.fams anyT (fun _ ↦ ()) = true := ofNamed_all _ _\n\n')
     for k, (a, m) in enumerate(resgen.down_ranges()):
-        mod = 'LeanVM.Guest.CoreMode.Gen.Down%d' % k
+        mod = 'Guest.CoreMode.Gen.Down%d' % k
         t = [header(mod, 'The facts carried to callees, every family, functions %d to %d.' % (a, a + m - 1))]
-        t.append('public import LeanVM.Guest.CoreMode.Gen.DownTab\nmeta import LeanVM.Guest.Packed.NatLit\n\n'
+        t.append('public import Guest.CoreMode.Gen.DownTab\nmeta import Guest.Packed.NatLit\n\n'
                  'namespace LeanVM.Guest.Res\n\nopen LeanVM.Guest.Memory\n\npublic section\n\n')
         for w, bits, what in (('gW', lambda j: gbits[names[keys[j]]], '`Bridge.spine` the carried facts\''),
                               ('nzW', lambda j: nzbits[names[keys[j]]], '`Memory.spineE` the nonzero facts\''),
@@ -206,7 +206,7 @@ def render():
             ok.append('theorem %s_%d : RangeOk (fun _ fn => %s fn) %d %d :=\n  RangeOk.imp (fun _ _ h ↦ %s h) down_%d\n\n'
                       % (name, a, chk, a, m, of, a))
     ok.append('end\n\nend LeanVM.Guest.Res\n')
-    files['LeanVM.Guest.CoreMode.Gen.DownOk'] = ''.join(ok)
+    files['Guest.CoreMode.Gen.DownOk'] = ''.join(ok)
     return {os.path.join(OUT, m.split('.')[-1] + '.lean'): v for m, v in files.items()}
 
 

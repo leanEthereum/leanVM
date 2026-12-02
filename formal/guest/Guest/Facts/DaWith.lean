@@ -1,5 +1,5 @@
 /-
-  LeanVM.Facts.DaWith
+  Guest.Facts.DaWith
 
   The membership challenge the outer verifier derives from a root (`membershipChallengeOf`), and
   its form with the proofs' hash and duplex. Moved here from `Statement/LeanVmGuest.lean`, names
@@ -8,13 +8,13 @@
 
 module
 
-public import Statement.LeanVmGuest
+public import Guest.Statement.LeanVmGuest
 public import LeanDa.Scheme
-public import Statement.Fast.Keccak
+public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import LeanDa.WithHashBridge
-public import LeanVM.Guest.WithHash
+public import Guest.WithHash
 
 namespace LeanVM.Da
 

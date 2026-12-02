@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.VectorMath
+  Guest.Functions.Da.VectorMath
 
   The product trees of `da_vector` compute the dual codeword: the top leaves (`topLeaf_eq`) and a
   column's leaves (`cellLeaf_eq`), from `Ŵ_j`'s additivity over the bits of a point.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.VectorDefs
-public import LeanVM.Parameters.Field
-public import LeanVM.Guest.Value.Tower
+public import Guest.Functions.Da.VectorDefs
+public import Common.FieldBits
+public import Guest.Value.Tower
 
 /-!
 # The product trees compute the dual codeword

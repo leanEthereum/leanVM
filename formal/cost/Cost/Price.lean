@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Lang
+public import Cost.Lang
 
 /-!
 # The prices of the RAM's constructs

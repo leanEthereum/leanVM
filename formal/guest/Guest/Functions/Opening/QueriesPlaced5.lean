@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPlaced5
+  Guest.Functions.Opening.QueriesPlaced5
 
   A deeper iteration's honest valuation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlaced4
+public import Guest.Functions.Opening.QueriesPlaced4
 
 /-!
 # A deeper iteration's valuation

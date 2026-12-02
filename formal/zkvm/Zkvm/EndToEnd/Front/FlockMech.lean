@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.FlockMech
+  Zkvm.EndToEnd.Front.FlockMech
 
   The mechanism of the front phases' specifications: doom as "no candidate is alive", prover
   moves keeping it, a challenge escaping it with the union bound over the candidates, and the
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Protocol.Compile.SpecRules.Leaves
-public import LeanVM.Protocol.EndToEnd.Front.PubEscape
+public import Iop.RoundByRound.SpecRules.Leaves
+public import Zkvm.EndToEnd.Front.PubEscape
 
 /-!
 # Doom over candidates

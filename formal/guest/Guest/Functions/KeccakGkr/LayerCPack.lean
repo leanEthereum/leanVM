@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerCPack
+  Guest.Functions.KeccakGkr.LayerCPack
 
   A layer's pack rounds, honestly: the round records in memory give every iteration's meaning,
   of the eight-round loop (`Pack8Hon`) and of the remainder loop (`PackRemHon`).
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerCHon
-public import LeanVM.Guest.B1.KeccakGkr.PackComplete
+public import Guest.Functions.KeccakGkr.LayerCHon
+public import Guest.Functions.KeccakGkr.PackComplete
 
 /-!
 # The pack rounds, honestly

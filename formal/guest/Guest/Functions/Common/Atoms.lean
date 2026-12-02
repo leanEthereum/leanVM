@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Common.Atoms
+  Guest.Functions.Common.Atoms
 
   A block of atoms holds exactly when each of its atoms does.
 -/
 
 module
 
-public import LeanVM.Guest.Core
-import LeanVM.Guest.B1.Common.Basic
+public import Guest.Core
+import Guest.Functions.Common.Basic
 
 /-!
 # Blocks of atoms

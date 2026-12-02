@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Params.DescentCheck
+  Pcs.Whir.Params.DescentCheck
 
   At every admissible shape, every round's threshold of every level is at least the level's degree
   plus three, so the descent's near tuples are unique.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Params.Deployed
+public import Pcs.Whir.Params.Deployed
 
 /-!
 # The descent's thresholds

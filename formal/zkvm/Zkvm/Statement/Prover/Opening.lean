@@ -1,7 +1,7 @@
 module
 
-public import Statement.Prover.Whir
-public import Statement.Verifier.Lib
+public import Pcs.Statement.Prover.Whir
+public import Zkvm.Statement.Verifier.Lib
 
 /-!
 # The claims of the WHIR opening

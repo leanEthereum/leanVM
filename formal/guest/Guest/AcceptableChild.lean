@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.AcceptableChild
+  Guest.AcceptableChild
 
   What the guest program checks of a child (`AcceptableChild`), and the guest program's
   completeness stated with it (`GuestCompleteOnAcceptableChildren`, `GuestChildComplete`): an honest
@@ -8,15 +8,15 @@
 
 module
 
-public import Statement.LeanVmGuestCompleteness
-public import LeanVM.Guest.BatchConsts
-import LeanVM.Protocol.Compile.RunPure
-import LeanVM.Guest.Coverage
-import LeanVM.Guest.GuestConst
+public import Guest.Statement.LeanVmGuestCompleteness
+public import Guest.BatchConsts
+import Zkvm.FiatShamir.Compile.RunPure
+import Guest.Coverage
+import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-public import LeanVM.Facts.BytecodeShape
-public import LeanVM.Facts.MerkleLeaf
+import Guest.Data.Consts
+public import Guest.Facts.BytecodeShape
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # A child the guest program accepts

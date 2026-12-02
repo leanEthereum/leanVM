@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Guest.DecodeR.Main
-public import LeanVM.Guest.DecodeR.Whir
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+public import Guest.DecodeR.Main
+public import Guest.DecodeR.Whir
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
 
 /-!
 # The fast decoder, its readers off the sites

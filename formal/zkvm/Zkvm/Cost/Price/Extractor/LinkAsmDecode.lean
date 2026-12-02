@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkKit
-public import LeanVM.Facts.LayoutBound
-public import LeanVM.Facts.Layout
-import LeanVM.ToMathlib.List
+public import Zkvm.Cost.Price.Extractor.LinkKit
+public import Zkvm.Facts.LayoutBound
+public import Zkvm.Facts.Layout
+import Iop.ToMathlib.List
 
 /-!
 # Compiled prices within bounds: the decoders

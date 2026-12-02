@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPlaced2
+  Guest.Functions.Opening.QueriesPlaced2
 
   The pointers an honest query loads through, and a level-0 iteration's honest valuation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesComplete4
-public import LeanVM.Guest.B1.Opening.QueriesPlaced1
+public import Guest.Functions.Opening.QueriesComplete4
+public import Guest.Functions.Opening.QueriesPlaced1
 
 /-!
 # Pointers of an honest query; an iteration's valuation

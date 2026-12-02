@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Emit.Cpl.Atom
+  Guest.Emit.Complete.Atom
 
   An atom's emitted code runs on the honest frame.
 -/
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Seg
+public import Guest.Emit.Complete.Seg
 
 /-!
 # Atoms

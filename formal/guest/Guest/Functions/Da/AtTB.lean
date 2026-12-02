@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.AtTB
+  Guest.Functions.Da.AtTB
 
   Helpers for `da_verify`'s bounded honest shapes (`CompleteAtDTB`, the words bounded before the
   memory): the pure callees within their static bounds and the static bounds `da_verify` rests on
@@ -10,16 +10,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.AtT
-public import LeanVM.Guest.B1.Da.PaddingAt
-public import LeanVM.Guest.B1.Da.PureAt
-public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.B1.Da.Offsets
-public import LeanVM.Guest.B1.Main.IterK
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_padding»
+public import Guest.Functions.Da.AtT
+public import Guest.Functions.Da.PaddingAt
+public import Guest.Functions.Da.PureAt
+public import Guest.CompletenessBounds.Bounded
+public import Guest.Memory.LoopPre
+public import Guest.Functions.Da.Offsets
+public import Guest.Functions.Main.IterK
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«da_padding»
 
 /-!
 # Bounded helpers

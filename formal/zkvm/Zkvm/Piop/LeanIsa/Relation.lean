@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.LeanIsa.Relation
+  Zkvm.Piop.LeanIsa.Relation
 
   The clauses of the M3 relation against leanISA's conjuncts, on a stack and a witness that
   agree: the constraints, the bus and the read counts.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Protocol.LeanIsa.Bus
+public import Zkvm.Piop.LeanIsa.Bus
 
 /-!
 # The relations, clause by clause

@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.VerifySub.GroupOrderBlock
+  Guest.Functions.VerifySub.GroupOrderBlock
 
   `Hints.blockGroupOrder` is `verify_tables`' honest group order (`vtGOrdW`): each side's blocks sorted by their offsets, by group, are its groups in `stackOffsets`' order (`vtOrd`), the pull side's as the push side's.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.GroupOrderCol
-public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
-public import LeanVM.Guest.B1.Tables.Vt.Sels
-public import LeanVM.Guest.B1.Tables.VtC.SSort
-public import LeanVM.Guest.B1.Tables.Vt.SelsAll
+public import Guest.Functions.VerifySub.GroupOrderCol
+public import Guest.Functions.Tables.VerifyTables.SpecLayout
+public import Guest.Functions.Tables.VerifyTables.Sels
+public import Guest.Functions.Tables.VerifyTablesComplete.SSort
+public import Guest.Functions.Tables.VerifyTables.SelsAll
 
 namespace LeanVM.Guest.B1.VerifySub
 

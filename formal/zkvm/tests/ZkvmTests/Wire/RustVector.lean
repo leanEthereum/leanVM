@@ -1,5 +1,5 @@
-import LeanVM.Wire.Spec
-import Statement.Fast.Keccak
+import Zkvm.Wire.Spec
+import Common.Statement.Fast.Keccak
 
 /-!
 # The wire encoding on the Rust test's vector

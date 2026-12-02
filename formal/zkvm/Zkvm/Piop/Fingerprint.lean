@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Fingerprint
+  Zkvm.Piop.Fingerprint
 
   The fingerprint of a bus tuple and the product of one side of the bus at the challenges
   `(α, β)`, with the two facts the bus rests on: the product polynomial determines the multiset
@@ -10,8 +10,8 @@
 
 module
 
-public import Statement.Field
-public import LeanVM.Protocol.ToArkLib.GrandProductPoly
+public import Common.Statement.Field
+public import Zkvm.Bridges.ToArkLib.GrandProductPoly
 
 /-!
 # Fingerprints and the products of the bus

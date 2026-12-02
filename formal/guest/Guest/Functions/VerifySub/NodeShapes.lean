@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.NodeShapes
+  Guest.Functions.VerifySub.NodeShapes
 
   Where `verify_sub`, `certify_placement` and `verify_tables` pop: their bodies' witness hints and noisy calls by
   position, every block between them free of witness hints, its callees in the bit set of functions passing `noWitJ`
@@ -8,16 +8,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.PopsSeg
-public import LeanVM.Guest.B1.Common.NoWitMute
-public import LeanVM.Guest.B1.Place.NoWitBits
-public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.B2C.KernelList
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Common.PopsSeg
+public import Guest.Functions.Common.NoWitMute
+public import Guest.Functions.Place.NoWitBits
+public import Guest.Functions.Common.Basic
+public import Guest.BytecodeLevel.KernelList
+import Guest.ValRef
+import Guest.Data.ValNames.«certify_placement»
+import Guest.Data.ValNames.«verify_sub»
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Data.NameStrings
 
 /-!
 # The bodies' shapes

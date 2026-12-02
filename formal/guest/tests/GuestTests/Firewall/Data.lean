@@ -1,5 +1,5 @@
 /-
-  LeanVMTests.Firewall.Data
+  GuestTests.Firewall.Data
 
   The firewall canary's data (`tools/firewall-canary.py`, which edits this file and restores it).
 -/

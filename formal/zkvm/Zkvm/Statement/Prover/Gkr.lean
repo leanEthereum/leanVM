@@ -1,8 +1,8 @@
 module
 
-public import Statement.Prover.Script
-public import Statement.Prover.Mle
-public import Statement.Verifier.Bus
+public import Iop.Statement.Prover.Script
+public import Pcs.Statement.Prover.Mle
+public import Zkvm.Statement.Verifier.Bus
 
 /-!
 # The batched GKR over three product trees, executable

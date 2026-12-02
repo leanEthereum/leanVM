@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Bits.Log2PlacedAll
+  Guest.Functions.Bits.Log2PlacedAll
 
   The deployed specializations of `log2_ceil_in_the_exponent` (floors `0` and `16`), placed and
   bounded, and their `CompleteAtD` / `CompleteAtDTB` forms.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.Log2Placed
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Bits.Log2Placed
+public import Guest.Data.NameStrings
 
 /-!
 # `log2_ceil_in_the_exponent__L{0,16}_L34`, placed

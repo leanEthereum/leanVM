@@ -30,7 +30,7 @@ def load():
     """The core IR, compiled code and program data (`coreir.load`), with each function's frame size."""
     import coreir
     D = coreir.load()
-    t = open(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Data', 'FrameSizes.lean')).read()
+    t = open(os.path.join(LEAN_VM, 'Guest', 'Data', 'FrameSizes.lean')).read()
     sizes = [int(x) for x in re.search(r'def frameSizes : List ℕ := \[([^\]]*)\]', t).group(1).split(',')]
     # each function's precondition bounds (`Cert.pre`), which the selector-bound test reads
     D['pre'] = {}
@@ -39,7 +39,7 @@ def load():
     # each function's tagged tuples, memory bounds and cuts (`Cert.sem`, `mem`, `cuts`), which the emitter's call and
     # selector tests read
     D['certx'] = {}
-    for p in glob.glob(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Pack', '*', 'Bundle.lean')):
+    for p in glob.glob(os.path.join(LEAN_VM, 'Guest', 'Pack', '*', 'Bundle.lean')):
         t = re.sub(r'^(  \w+ := )data% ', r'\1', open(p).read(), flags=re.M)  # `GuestCert.dataList`
         parts = re.split(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»$', t, flags=re.M)
         for k, seg in zip(parts[1::2], parts[2::2]):
@@ -103,7 +103,7 @@ def sigs():
     signature's index): `nargs`, and its entry environment, bounds, memory and tagged tuples as their literals, and
     `ns` its namespace."""
     out = {}
-    for p in glob.glob(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Pack', '*', 'Sig.lean')):
+    for p in glob.glob(os.path.join(LEAN_VM, 'Guest', 'Pack', '*', 'Sig.lean')):
         parts = re.split(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»$', open(p).read(), flags=re.M)
         for ns, seg in zip(parts[1::2], parts[2::2]):
             m = re.search(r'def sig : Check\.Sig :=\s*⟨(.*?)⟩\s*\nend', seg, re.S)

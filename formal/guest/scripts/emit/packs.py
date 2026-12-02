@@ -33,7 +33,7 @@ sys.path.append(os.path.join(HERE, '..'))
 import genfiles  # noqa: E402
 
 LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
-GUEST = os.path.join(LEAN_VM, 'LeanVM', 'Guest')
+GUEST = os.path.join(LEAN_VM, 'Guest')
 MAX_FN = 6000
 # From this many instructions, a function's `emit_ok` lifts the heartbeat limit (`set_option maxHeartbeats 0 in`):
 # the elaborator's check of its statement against the proof term passes 200000 heartbeats on the largest
@@ -119,10 +119,10 @@ class Packs:
             f = os.path.join(GUEST, 'Pack', e, 'Sig.lean')
             if os.path.exists(f):
                 for k in re.findall(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»', open(f).read(), re.M):
-                    self.sigmod[k] = 'LeanVM.Guest.Pack.«%s».Sig' % e
+                    self.sigmod[k] = 'Guest.Pack.«%s».Sig' % e
         # each function's core IR module (`guest-core`): the `Core.lean` declaring its namespace
         self.core = {}
-        for root, pre in (('Fn', 'LeanVM.Guest.Fn'), ('Pack', 'LeanVM.Guest.Pack')):
+        for root, pre in (('Fn', 'Guest.Fn'), ('Pack', 'Guest.Pack')):
             d = os.path.join(GUEST, root)
             for e in sorted(os.listdir(d)) if os.path.isdir(d) else []:
                 f = os.path.join(d, e, 'Core.lean')
@@ -355,16 +355,16 @@ class Packs:
             if cur:
                 groups.append(cur)
             for m, ks in enumerate(groups):
-                mod = 'LeanVM.Guest.Pack.«%s».Emit%d' % (pack, m)
+                mod = 'Guest.Pack.«%s».Emit%d' % (pack, m)
                 text = (header(mod, 'The verified emitter\'s choices and checks of compiled functions %s.' % names(ks)) +
-                        'public import LeanVM.Guest.Emit.PackOk\npublic import LeanVM.Guest.Emit.Fast\n'
-                        'public import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\n'
-                        'public import LeanVM.Guest.Data.Pows\n' +
-                        'public import LeanVM.Guest.Emit.CplK\npublic import LeanVM.Guest.Data.CplArms\n'
-                        'public import LeanVM.Guest.Emit.ShareK\npublic import LeanVM.Guest.Data.FrameSizes\n' +
-                        'public import LeanVM.Guest.Pack.«%s».Bundle\n' % pack + self.sig_imports(ks) +
+                        'public import Guest.Emit.PackOk\npublic import Guest.Emit.Fast\n'
+                        'public import Guest.CheckStatic\npublic import Guest.CheckView\n'
+                        'public import Guest.Data.Pows\n' +
+                        'public import Guest.Emit.CplK\npublic import Guest.Data.CplArms\n'
+                        'public import Guest.Emit.ShareK\npublic import Guest.Data.FrameSizes\n' +
+                        'public import Guest.Pack.«%s».Bundle\n' % pack + self.sig_imports(ks) +
                         ''.join('public import %s\n' % m for m in sorted(set(self.core[k] for k in ks))) +
-                        'meta import LeanVM.Guest.DataLit\n\n'
+                        'meta import Guest.DataLit\n\n'
                         'set_option maxRecDepth 100000\n\nset_option Elab.async false\n\n' +
                         ''.join(self.fn_text(k) for k in ks))
                 out[os.path.join(GUEST, 'Pack', pack, 'Emit%d.lean' % m)] = text
@@ -376,7 +376,7 @@ class Packs:
         for b, ks in enumerate(blocks):
             if not ks:
                 continue
-            mod = 'LeanVM.Guest.Emit.Glue.Fn%d' % b
+            mod = 'Guest.Emit.Glue.Fn%d' % b
             glue_mods.append(mod)
             body = ''
             for k in ks:
@@ -404,9 +404,9 @@ class Packs:
                          self.cpl_glue(k) + self.share_glue(k))
             text = (header(mod, 'Compiled functions on the verified emitter: their checks for the program\'s code, core IR '
                             'and certificate.') +
-                    'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.CplGlue\n' +
-                    'public import LeanVM.Guest.Emit.ShareKLink\n' +
-                    ''.join('import LeanVM.Guest.Checked.%s\n' % l for l in links) +
+                    'public import Guest.Emit.Glue\npublic import Guest.Emit.CplGlue\n' +
+                    'public import Guest.Emit.ShareKLink\n' +
+                    ''.join('import Guest.Checked.%s\n' % l for l in links) +
                     ''.join('public import %s\n' % m for m in sorted(set(mod_of[k] for k in ks))) +
                     '\nset_option maxRecDepth 100000\n\nnamespace LeanVM.Guest.Emit.Glue\n\n'
                     'open LeanVM.Guest.Check LeanVM.Guest.Checked LeanVM.Guest.Emit\n\n@[expose] public section\n\n' +
@@ -456,10 +456,10 @@ class Packs:
             return 'Glue.shareOk%d' % j
         hb, ht = split('shareOf', 'B2C.ShareOk', share, '', '')
         tb, tt = split('staticOf', 'StaticAt', static, '', '')
-        return (header('LeanVM.Guest.Emit.All',
+        return (header('Guest.Emit.All',
                        '`RunSound`, the windows\' static checks, the completeness and the sharing facts of '
                        'every compiled function, from the verified emitter\'s checks.') +
-                'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.EmitStatic\n' +
+                'public import Guest.Emit.Glue\npublic import Guest.Emit.EmitStatic\n' +
                 ''.join('import %s\n' % m for m in glue_mods) +
                 '\nnamespace LeanVM.Guest.Emit\n\nopen LeanVM.Guest.Check\n\n'
                 '@[expose] public section\n\n' + sb +

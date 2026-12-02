@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPlaced9
+  Guest.Functions.Opening.QueriesPlaced9
 
   `opening_queries`' body in pieces: its start, its loop's call, its end.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlaced8
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Opening.QueriesPlaced8
+import Guest.StmtsAppend
 
 /-!
 # The function's body in pieces

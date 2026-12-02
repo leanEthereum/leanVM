@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Extraction.Fast.DiscreteLog
+  Zkvm.Extraction.Fast.DiscreteLog
 
   The discrete logarithm to base `g` in `K^×`, computable and cheap: Pohlig-Hellman over the
   seven prime factors of `2^64 - 1`, baby-step giant-step in each subgroup, the Chinese remainder
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Parameters.PohligHellman
-import LeanVM.Parameters.Generator
-public import LeanVM.Protocol.Extraction.Fast.Address
-import all LeanVM.Protocol.Extraction.Fast.Address
+public import Isa.Parameters.PohligHellman
+import Isa.Parameters.Generator
+public import Zkvm.Extraction.Fast.Address
+import all Zkvm.Extraction.Fast.Address
 
 /-!
 # The discrete logarithm in `K^×`

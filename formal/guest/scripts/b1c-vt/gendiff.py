@@ -1,11 +1,11 @@
 import os, sys, re, ast
-# usage: python3 -I gendiff.py  writes Tables/Vt/FormsDiff.lean: each pull block's coordinates less
+# usage: python3 -I gendiff.py  writes Tables/VerifyTables/FormsDiff.lean: each pull block's coordinates less
 # their push twin's (`COORD_DIFF_*`), from the guest's constants in
-# LeanVM/Guest/Data/Consts.lean, and the kernel's check that pull = push + difference, term by term.
+# Guest/Data/Consts.lean, and the kernel's check that pull = push + difference, term by term.
 # Library: `DT[t]` (table t's difference terms per pull block), `blocks(sd, t)`.
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'Data', 'Consts.lean')
-VT_LEAN = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'B1', 'Tables', 'Vt')
+SRC = os.path.join(HERE, '..', '..', 'Guest', 'Data', 'Consts.lean')
+VT_LEAN = os.path.join(HERE, '..', '..', 'Guest', 'Functions', 'Tables', 'VerifyTables')
 
 def load_arrays():
     t = open(SRC).read()
@@ -44,7 +44,7 @@ def lit(blks):
     return '[' + ',\n    '.join('[' + ', '.join(coord(c) for c in blk) + ']' for blk in blks) + ']'
 
 HDR = """/-
-  LeanVM.Guest.B1.Tables.Vt.FormsDiff
+  Guest.Functions.Tables.VerifyTables.FormsDiff
 
   Each pull block's coordinates less its push twin's (`COORD_DIFF_*`): the guest computes a table's
   pull form as its push form plus the differences, and the kernel checks
@@ -54,7 +54,7 @@ HDR = """/-
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.FormsVal
+public import Guest.Functions.Tables.VerifyTables.FormsVal
 
 /-!
 # The pull side by differences

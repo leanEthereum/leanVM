@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Protocol.Keccak.Layer
-public import LeanVM.Protocol.Keccak.Gkr
+public import Zkvm.Piop.Keccak.Layer
+public import Zkvm.Piop.Keccak.Gkr
 
 -- LeanVM/Protocol/Keccak/CompleteLayer.lean
 section

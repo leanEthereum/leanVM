@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerSecA
+  Guest.Functions.KeccakGkr.LayerSecA
 
   `keccak_layer`'s first sections: the head, the readers, the product read and
   absorbed, the projection check, and the squeeze of `s`.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerT
-public import LeanVM.Guest.B1.Bits.Grind
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+public import Guest.Functions.KeccakGkr.LayerT
+public import Guest.Functions.Bits.Grind
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
 
 /-!
 # The product and `s`

@@ -44,9 +44,9 @@ and classifies every integer literal outside comments:
 
 Nothing is guessed: a literal is rewritten only in the forms above and only when the function is
 unique. Without `--write` it only reports. With `--write` it rewrites, adds the imports
-(`LeanVM.Guest.ValRef`, `LeanVM.Guest.Data.ValNames.«f»`, private), and leaves the flagged literals
+(`Guest.ValRef`, `Guest.Data.ValNames.«f»`, private), and leaves the flagged literals
 as they are. `--report` appends one row per literal: file, line, class, literal, reason or name. Run
-from `lean_vm`; then `scripts/val-names/gen.py` writes the names' data.
+from `guest`; then `scripts/val-names/gen.py` writes the names' data.
 """
 import os, re, subprocess, sys
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -79,7 +79,7 @@ def load_names(dump):
 
 def compiled_names():
     """Compiled name -> stable name, from `Data/NameStrings.lean`."""
-    return {c: s for s, c in coredata.name_strings(os.path.join("LeanVM", "Guest", "Data"))[0]}
+    return {c: s for s, c in coredata.name_strings(os.path.join("Guest", "Data"))[0]}
 
 
 def mask_comments(src):
@@ -153,14 +153,14 @@ FRAMEDEFS = set()
 FIXED = set()
 
 
-def global_ties(roots=("LeanVM",)):
+def global_ties(roots=("Guest",)):
     """Template definition (a `def` or `abbrev` whose type names `Stmt`, its name defined in one file
     only) -> the functions whose bodies it is tied to, closed down the templates a tied one names; and
     the file that defines each."""
     raw, bodies, where, eqs, renaming, renamers, mapped = {}, {}, {}, [], set(), set(), {}
     for top in roots:
         for d, _, fs in os.walk(top):
-            if d.startswith((os.path.join("LeanVM", "Guest", "Data"), os.path.join("LeanVM", "Guest", "Pack"))):
+            if d.startswith((os.path.join("Guest", "Data"), os.path.join("Guest", "Pack"))):
                 continue
             for f in fs:
                 if not f.endswith(".lean"): continue
@@ -240,7 +240,7 @@ def closure(path):
         return out
     for mod in re.findall(r'^(?:public\s+|meta\s+)*import\s+(?:all\s+)?(\S+)', text, re.M):
         q = mod.replace("«", "").replace("»", "").replace(".", "/") + ".lean"
-        if q.startswith("LeanVM/") and os.path.exists(q) and not q.startswith(("LeanVM/Guest/Data/", "LeanVM/Guest/Pack/")):
+        if q.startswith("Guest/") and os.path.exists(q) and not q.startswith(("Guest/Data/", "Guest/Pack/")):
             out |= closure(q)
     _CLOSURE[path] = out
     return out
@@ -666,7 +666,7 @@ def classify(path, src, overrides, vals, stmts, cnames, ties, families, where, a
 
 
 def add_imports(src, fs):
-    imps = ["import LeanVM.Guest.ValRef"] + [f"import LeanVM.Guest.Data.ValNames.«{f}»" for f in sorted(fs)]
+    imps = ["import Guest.ValRef"] + [f"import Guest.Data.ValNames.«{f}»" for f in sorted(fs)]
     lines = src.split("\n")
     last = max((i for i, l in enumerate(lines) if re.match(r'(public |meta )*import ', l)), default=None)
     have = set(l.strip() for l in lines)
@@ -688,7 +688,7 @@ def candidates(p, src, vals, cnames):
         if n in cnames: ev.setdefault(cnames[n], set()).add("quoted name")
     for g in vals:
         if len(g) > 4 and re.search(r'\b' + re.escape(g) + r'\b', code): ev.setdefault(g, set()).add("identifier")
-    for imp in re.findall(r'^(?:public\s+)?import\s+(LeanVM\.Guest\.B1\.\S+)', src, re.M):
+    for imp in re.findall(r'^(?:public\s+)?import\s+(Guest\.Functions\.\S+)', src, re.M):
         q = imp.replace(".", "/") + ".lean"
         if os.path.exists(q):
             for g in functions(mask_comments(open(q, encoding="utf-8").read())[0], cnames):

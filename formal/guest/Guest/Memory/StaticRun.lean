@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.StaticRun
+  Guest.Memory.StaticRun
 
   The static checkers' walk of a body, cut into ranges of its statements: each range's result and
   the constants after it, so that a function too large for one kernel check is checked a range at a
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.StaticVec
-import LeanVM.Guest.StmtsAppend
+public import Guest.Memory.StaticVec
+import Guest.StmtsAppend
 
 /-!
 # Cutting a checker's walk

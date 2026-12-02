@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.level_positions.Data
+  Guest.CoreMode.Fn.level_positions.Data
 
   `level_positions`'s own routing data (`CoreMode/FnReg.lean`): the exponent bounds of its count of squeezes `squeezes_g`, at least `g^2`, which `open_stacked` binds per rate (`level_rate`), carried down from its callers (`CoreMode.carryExpB`).
 -/
 
 module
 
-public meta import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.CoreMode.Fam.ParamRef
-import LeanVM.Guest.Data.Source
+public meta import Guest.CoreRef
+public import Guest.Data.NameStrings
+public import Guest.Renumber
+public import Guest.CoreMode.Fam.ParamRef
+import Guest.Data.Source
 
 namespace LeanVM.Guest.CoreMode.Own.level_positions
 

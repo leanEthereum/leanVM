@@ -1,8 +1,8 @@
-import LeanVM.Protocol.Verifier.Cost
-import LeanVM.Protocol.WithHash
-import LeanVM.Protocol.Verifier.DeferredShape
-import LeanVM.Protocol.Verifier
-import Statement.Machine
+import Zkvm.Verifier.Cost
+import Zkvm.FiatShamir.WithHash
+import Zkvm.Verifier.DeferredShape
+import Zkvm.Verifier
+import Cost.Statement.Machine
 
 -- tests/LeanVMTests/Protocol/Verifier/Cost.lean
 section

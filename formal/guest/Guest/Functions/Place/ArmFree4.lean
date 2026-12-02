@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.ArmFree4
+  Guest.Functions.Place.ArmFree4
 
   Group 4 of the arms' callees (from `70 * 4`, `armGrp`): exact for free or `armExactS`, and free of witness hints or
   `level_queries`, by the kernel, in one evaluation.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmExactDef
-public import LeanVM.Guest.B1.Place.ArmMuteDef
+public import Guest.Functions.Place.ArmExactDef
+public import Guest.Functions.Place.ArmMuteDef
 
 namespace LeanVM.Guest.B1.Arm
 

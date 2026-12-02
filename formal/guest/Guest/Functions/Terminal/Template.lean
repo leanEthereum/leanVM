@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.Template
+  Guest.Functions.Terminal.Template
 
   `check_opening_terminal`'s body as a template: its head, the committed columns' selectors, one block
   per claim the opening batches, and the tail.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.InterfaceP
-public import LeanVM.Guest.Data.Consts
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Terminal.InterfaceP
+public import Guest.Data.Consts
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«check_opening_terminal»
+import Guest.StmtsAppend
 
 /-!
 # `check_opening_terminal`, as a template

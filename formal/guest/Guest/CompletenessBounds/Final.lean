@@ -1,20 +1,20 @@
 /-
-  LeanVM.Guest.Budget.Final
+  Guest.CompletenessBounds.Final
 
   The budget `mainBudget` and the bounds on `main`'s callees' instructions it rests on.
 -/
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.EndComplete
-public import LeanVM.Guest.B1.Main.KidsT
-public import LeanVM.Guest.Budget.Static
-public import LeanVM.Guest.Budget.MainCount
-public import LeanVM.Guest.B1.Main.MainHonestBudgetB
-public import LeanVM.Guest.Budget.Instrs
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreRef
+public import Guest.EndComplete
+public import Guest.Functions.Main.KidsT
+public import Guest.CompletenessBounds.Static
+public import Guest.CompletenessBounds.MainCount
+public import Guest.Functions.Main.MainHonestBudgetB
+public import Guest.CompletenessBounds.Instrs
+public import Guest.AcceptableChild
+public import Guest.Data.NameStrings
 
 /-!
 # `main`'s budget

@@ -1,12 +1,12 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.KeccakLayout
+  Zkvm.EndToEnd.Front.KeccakLayout
 
   `q_keccak` on a stack of the verifier's layout: its words, where the verifier's layout places it.
 -/
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
+public import Zkvm.EndToEnd.Front.LayoutInstance
 
 /-!
 # `q_keccak` on the verifier's layout

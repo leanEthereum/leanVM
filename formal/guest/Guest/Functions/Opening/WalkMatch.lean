@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.WalkMatch
+  Guest.Functions.Opening.WalkMatch
 
   The walk of a body of atoms, calls, conditional calls and `match`es of quiet atom arms: the
   taken arm's atoms, and the parts the placed form reads are the straight statements'.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Memory.Regions
-public import LeanVM.Guest.Memory.Straight
+public import Guest.Memory.Regions
+public import Guest.Memory.Straight
 import Mathlib.Data.List.GetD
-import LeanVM.Guest.StmtsAppend
+import Guest.StmtsAppend
 
 /-!
 # Walking `match`es of quiet arms

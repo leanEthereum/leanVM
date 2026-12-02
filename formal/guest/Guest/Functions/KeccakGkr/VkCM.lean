@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCM
+  Guest.Functions.KeccakGkr.VkCM
 
   `verify_keccak`'s head and first claim record on its layout.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCL
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import Guest.Functions.KeccakGkr.VkCL
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The head and the first record, on the layout

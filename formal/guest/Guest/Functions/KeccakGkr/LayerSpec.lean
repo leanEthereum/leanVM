@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerSpec
+  Guest.Functions.KeccakGkr.LayerSpec
 
   `verifyKeccakLayer` as a run on the carried sponge: its rounds as pure functions of the
   sponge and the stream words, and the layer's run once its two checks hold.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.Lib
-public import LeanVM.Guest.B1.Common.Run
-public import LeanVM.Guest.B1.Gkr.Spec
-public import LeanVM.Protocol.Verifier.KeccakPack
+public import Guest.Functions.KeccakGkr.Lib
+public import Guest.Functions.Common.Run
+public import Guest.Functions.Gkr.Spec
+public import Zkvm.Verifier.KeccakPack
 
 /-!
 # A layer on the carried sponge

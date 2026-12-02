@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Bits.GrindT
+  Guest.Functions.Bits.GrindT
 
   `grind_check`'s expansion as a template over its grind's bits, and its inlining into a caller.
 -/
 
 module
 
-public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.Word
-public import LeanVM.Guest.Pow
-import LeanVM.Guest.StmtsAppend
+public import Guest.Renumber
+public import Guest.Word
+public import Guest.Pow
+import Guest.StmtsAppend
 
 /-!
 # `grind_check`'s body (TRIAGE #21)

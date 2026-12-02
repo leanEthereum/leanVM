@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ClaimListDefs
+  Guest.Functions.Digest.ClaimListDefs
 
   The checks `claim_list_digest`'s proof evaluates (TRIAGE #88): `claim_list_last__L{k}`'s chain,
   the frame loops' bodies, and the atoms and index of the 64-block frame loop `claim_list_chain_loop0`.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.AtomIdx
-meta import LeanVM.Guest.B1.Digest.AtomsLit
-import LeanVM.Guest.KernelLit
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«claim_list_chain_loop0»
-import LeanVM.Guest.Data.ValNames.«claim_list_last__L»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Digest.AtomIdx
+meta import Guest.Functions.Digest.AtomsLit
+import Guest.KernelLit
+import Guest.ValRef
+import Guest.Data.ValNames.«claim_list_chain_loop0»
+import Guest.Data.ValNames.«claim_list_last__L»
+public import Guest.Data.NameStrings
 
 /-!
 # `claim_list_digest`: the checks

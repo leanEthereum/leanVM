@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Main.Body
+  Guest.Functions.Main.Body
 
   `main`'s body: its shape and its facts checked by evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.Loops
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-import LeanVM.Guest.KernelLit
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Main.Loops
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
+import Guest.KernelLit
+import Guest.StmtsAppend
 
 /-!
 # `main`'s body

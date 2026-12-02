@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.CoordPadding
+  Guest.Functions.Tables.CoordPadding
 
   A table's padding row (`Table.padding`) with `keccakF1600` of the zero state evaluated
   (`keccakF_zero`), so that the padding tie (`Vt.FormsPad`) is a kernel evaluation.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.InterfaceP
-public import LeanVM.Guest.Value.KeccakConst
+public import Guest.Functions.Tables.InterfaceP
+public import Guest.Value.KeccakConst
 
 /-!
 # The padding row

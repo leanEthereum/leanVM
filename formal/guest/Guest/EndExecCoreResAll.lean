@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecCoreResAll
+  Guest.EndExecCoreResAll
 
   A heap certificate's residuals of families sound at the honest instances: the generic families
   (`EndExecCoreRes`) and each function's own, by the registries' soundness (`Gen/FnSound.lean`).
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.EndExecCoreSt
-public import LeanVM.Guest.CoreMode.CoreResG
-public import LeanVM.Guest.CoreMode.Gen.FnSound
+public import Guest.EndExecCoreRes
+public import Guest.EndExecCoreSt
+public import Guest.CoreMode.CoreResG
+public import Guest.CoreMode.Gen.FnSound
 
 /-!
 # The residual families, sound, the functions' own among them

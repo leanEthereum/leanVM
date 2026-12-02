@@ -1,19 +1,19 @@
 module
 
-import LeanVM.Facts.EncodeGuest
-public import LeanVM.Guest.Fast.Decode
-public import LeanVM.Guest.Fast.Main
-public import LeanVM.Guest.DecodeR.CoverFacts
-public import LeanVM.Guest.DecodeR.Counts
-public import LeanVM.Guest.Child.Reads
-public import LeanVM.Ram.Lang.Flat.Encode
-public import LeanVM.Ram.InputBound
-import LeanVM.Facts.Encode
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-import LeanVM.Guest.Data.ValNames.«da_verify»
-import LeanVM.ToMathlib.List
+import Guest.Facts.Encode
+public import Guest.Fast.Decode
+public import Guest.Fast.Main
+public import Guest.DecodeR.CoverFacts
+public import Guest.DecodeR.Counts
+public import Guest.Child.Reads
+public import Guest.Cost.Lang.Flat.Encode
+public import Zkvm.Cost.InputBound
+import Zkvm.Facts.Encode
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
+import Guest.Data.ValNames.«verify_sub»
+import Guest.Data.ValNames.«da_verify»
+import Iop.ToMathlib.List
 
 /-!
 # What the compiled decoder's end theorem takes from `decode`

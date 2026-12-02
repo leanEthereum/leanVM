@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Ref.Elab
+  Guest.Ref.Elab
 
   A link's map computed at elaboration time and written into a definition, so that the kernel
   only checks it.
@@ -7,7 +7,7 @@
 
 module
 
-public meta import LeanVM.Guest.Ref.Link
+public meta import Guest.Ref.Link
 public meta import Lean.Meta.Basic
 
 /-!

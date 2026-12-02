@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Assemble
+  Guest.CoreMode.Assemble
 
   The certificates closed from the core route's (`CoreFacts`), their residuals and termination facts
   with them.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CertAssemble
-public import LeanVM.Guest.CoreMode.Fam.ResS
-public import LeanVM.Guest.CoreMode.ListLit
-public import LeanVM.Guest.CoreMode.SigTrie
+public import Guest.CoreMode.CertAssemble
+public import Guest.CoreMode.Fam.ResS
+public import Guest.CoreMode.ListLit
+public import Guest.CoreMode.SigTrie
 
 /-!
 # The core route's certificates closed

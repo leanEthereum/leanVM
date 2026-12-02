@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Exact.Terminal
+  Guest.Functions.Exact.Terminal
 
   `check_opening_terminal` complete within its bound by a tree within its weights and exact at every node: its column
   selectors by `cs_completeAtDTBRE`, its other callees exact on every valid tree.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.TermWeight
-public import LeanVM.Guest.B1.Exact.ColumnSelector
-public import LeanVM.Guest.B1.Exact.RsEqRun
-public import LeanVM.Guest.B1.VerifySub.CompleteBTE
-import LeanVM.Guest.LitRef
-public import LeanVM.Guest.B1.VerifySub.H.TermC
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Terminal.TermWeight
+public import Guest.Functions.Exact.ColumnSelector
+public import Guest.Functions.Exact.RsEqRun
+public import Guest.Functions.VerifySub.CompleteBTE
+import Guest.LitRef
+public import Guest.Functions.VerifySub.Honest.TermC
+public import Guest.Data.NameStrings
 
 /-!
 # The terminal, every node exact

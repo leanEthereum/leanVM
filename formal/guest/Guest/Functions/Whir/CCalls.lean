@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CCalls
+  Guest.Functions.Whir.CCalls
 
   The call statements of open_stacked's blocks and their values: what the placed lift takes of
   the body's calls, fixed before the memory.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Flatness
+public import Guest.Functions.Whir.Flatness
 
 /-!
 # The blocks' calls

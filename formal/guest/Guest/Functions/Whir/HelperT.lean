@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.HelperT
+  Guest.Functions.Whir.HelperT
 
   The core IR of the helpers `open_stacked`'s dispatches call, generated from their
   specializations' constants as the expansion numbers it: `level_positions`, `level_queries`,
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Template
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Whir.Template
+import Guest.StmtsAppend
 
 /-!
 # The templates of `open_stacked`'s helpers

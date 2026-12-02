@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Sound.Statements
+  Zkvm.EndToEnd.Sound.Statements
 
   Knowledge soundness of the leanVM verifier against an adversary that chooses the statement:
   the program and the public input, together with the proof, after querying the random oracle.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Sound.Theorem
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.Compile.Rom.Sound
-import LeanVM.Protocol.EndToEnd.Execution
-import LeanVM.Protocol.KeccakHash
+public import Zkvm.EndToEnd.Sound.Theorem
+public import Zkvm.FiatShamir.WithHash
+public import Zkvm.FiatShamir.Compile.Rom.Sound
+import Zkvm.EndToEnd.Execution
+import Zkvm.FiatShamir.KeccakHash
 
 /-!
 # Soundness for adversarially chosen statements

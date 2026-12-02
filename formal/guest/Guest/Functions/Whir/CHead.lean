@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CHead
+  Guest.Functions.Whir.CHead
 
   The head of open_stacked honestly: the twelve fixed buffers allocated at given pointers, the
   root stored into `level_roots`, the positions' totals by rate, the zero run.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CBlk
+public import Guest.Functions.Whir.CBlk
 
 /-!
 # The head, honestly

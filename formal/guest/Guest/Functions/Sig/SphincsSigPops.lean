@@ -1,19 +1,19 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsSigPops
+  Guest.Functions.Sig.SphincsSigPops
 
   The witness-stream entries `verify_sig_lean_sphincs` (`lean_ethereum.py:4143-4244`) pops, its three `sp_wots` calls' spliced in, are the honest hint generator's pushes for the signature (`Hints.sphincsHints`), stream by stream.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsComplete
-public import LeanVM.Guest.B1.Sig.SphincsCompleteConv
-public import LeanVM.Guest.B1.Sig.SpWotsPops
-public import LeanVM.Guest.Hints
-import LeanVM.Protocol.Verifier.Load
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Sig.SphincsComplete
+public import Guest.Functions.Sig.SphincsCompleteConv
+public import Guest.Functions.Sig.SpWotsPops
+public import Guest.Hints
+import Zkvm.Verifier.Load
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import Guest.StmtsAppend
 
 /-!
 # A leanSPHINCS signature's pops are its hints

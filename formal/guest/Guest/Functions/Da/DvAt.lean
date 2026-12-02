@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.DvAt
+  Guest.Functions.Da.DvAt
 
   `da_verify` on its honest buffers, placed: complete within its words bound.
 
@@ -8,18 +8,18 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.B1.Da.BlobLAt
-public import LeanVM.Guest.B1.Da.BlobAt
-public import LeanVM.Guest.B1.Da.VecAt
-public import LeanVM.Guest.Value.KeccakDuplex
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.GuestConst
+public import Guest.CoreRef
+public import Guest.Functions.Da.BlobLAt
+public import Guest.Functions.Da.BlobAt
+public import Guest.Functions.Da.VecAt
+public import Guest.Value.KeccakDuplex
+public import Guest.Data.NameStrings
+public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify»
-import LeanVM.Guest.StmtsAppend
+import Guest.Data.Consts
+import Guest.ValRef
+import Guest.Data.ValNames.«da_verify»
+import Guest.StmtsAppend
 
 /-!
 # `da_verify`, placed

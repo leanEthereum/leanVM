@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.ChainCheck
+  Guest.BytecodeLevel.ChainCheck
 
   The data-free parts of the chained `match`es' static check (`B2C/ChainDefs.lean` assembles it,
   `B2C/Chain.lean` proves it sound).
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.CheckView
-public import LeanVM.Guest.B2C.CLoc
-public import LeanVM.Guest.B2C.Types
-public import LeanVM.Guest.B2C.ShareDefs
-public import LeanVM.Guest.Memory.Fresh
-public import LeanVM.Guest.B2C.KernelList
+public import Guest.CheckView
+public import Guest.BytecodeLevel.CLoc
+public import Guest.BytecodeLevel.Types
+public import Guest.BytecodeLevel.ShareDefs
+public import Guest.Memory.Fresh
+public import Guest.BytecodeLevel.KernelList
 
 namespace LeanVM.Guest.B2C
 

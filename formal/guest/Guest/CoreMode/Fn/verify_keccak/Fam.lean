@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_keccak.Fam
+  Guest.CoreMode.Fn.verify_keccak.Fam
 
   `verify_keccak`'s own residual families (`CoreMode/FnReg.lean`): its reads past its layers' cursors and its exponents at `τ`.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
-public meta import LeanVM.Guest.CoreRef
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.CoreRes
+public meta import Guest.CoreRef
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode
 

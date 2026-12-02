@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Ring.TargetComplete
+  Guest.Functions.Ring.TargetComplete
 
   `ring_switch_target` is complete in the uniform placed form (`CompleteAtD`): its chain at the
   bump allocator's position, its loop loading the slices, the challenges and the chain.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Ring.Loop14Complete
-public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.B1.Fwd.PureIn
-public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«ring_switch_target»
-import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.KernelRfl
+public import Guest.Functions.Ring.Loop14Complete
+public import Guest.Functions.Tables.FlatAt
+public import Guest.Functions.ForwardEval.PureIn
+public import Guest.Memory.LiftPure
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«ring_switch_target»
+import Guest.StmtsAppend
+import Guest.KernelRfl
 
 /-!
 # `ring_switch_target`, placed

@@ -1,16 +1,16 @@
 /-
-  LeanVM.Prover.WhirTables
+  Pcs.Prover.WhirTables
 
   The executable opening's array computations are the specification's list computations.
 -/
 
 module
 
-public import Statement.Prover.Whir
-public import LeanVM.Prover.Ntt
-public import LeanVM.Prover.Mle
-public import LeanVM.Protocol.Whir.Complete.Opening
-import LeanVM.ToMathlib.Array
+public import Pcs.Statement.Prover.Whir
+public import Pcs.Prover.Ntt
+public import Pcs.Prover.Mle
+public import Pcs.Whir.Complete.Opening
+import Pcs.ToMathlib.Array
 
 /-!
 # The opening's tables

@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Main.AggL25Complete
+  Guest.Functions.Main.AggL25Complete
 
   `aggregate_claims_loop0` (a child's absorption), completely.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.AggL25CChk
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop0»
-import LeanVM.ToMathlib.List
+public import Guest.Functions.Main.AggL25CChk
+import Guest.ValRef
+import Guest.Data.ValNames.«aggregate_claims_loop0»
+import Iop.ToMathlib.List
 
 /-!
 # A child's absorption, completely

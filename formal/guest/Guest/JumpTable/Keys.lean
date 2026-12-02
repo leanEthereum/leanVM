@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.JumpTable.Keys
+  Guest.JumpTable.Keys
 
   The kernel's check of the jump table's keys: each is the slot of an instruction of
   `__jump_tables`.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.JumpTable.Entries
-import all LeanVM.Guest.Data.Functions
+public import Guest.JumpTable.Entries
+import all Guest.Data.Functions
 
 namespace LeanVM.Guest.JumpTable
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtL
+  Guest.CoreMode.Fn.verify_tables.ResVtL
 
   `verify_tables`' table sumcheck's rounds loop at its honest instances: its cursor in the proof stream
   (`VtLQ`).
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVt
-public import LeanVM.Guest.CoreMode.Fam.LoopCtr
-public import LeanVM.Guest.B1.Tables.Vt.Loop10
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fn.verify_tables.ResVt
+public import Guest.CoreMode.Fam.LoopCtr
+public import Guest.Functions.Tables.VerifyTables.Loop10
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+import Guest.Data.ValNames.«verify_tables_loop0»
+public import Guest.Data.NameStrings
 
 /-!
 # The table sumcheck's loops

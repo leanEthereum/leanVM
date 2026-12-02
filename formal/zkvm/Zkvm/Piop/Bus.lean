@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Bus
+  Zkvm.Piop.Bus
 
   The bus phase: the fingerprint challenges, the roots of the three product trees, the
   grand-product argument down to their leaves, and the boundary columns' values, after which the
@@ -8,16 +8,16 @@
 
 module
 
-public import LeanVM.Protocol.Fingerprint
-import LeanVM.Protocol.Spine.Slots
-public import LeanVM.Protocol.Stack
-public import LeanVM.Protocol.ToArkLib.GrandProduct
-public import LeanVM.Protocol.ToArkLib.Typed.SendChecked
-public import LeanVM.Protocol.ToArkLib.Typed.SampleChallenge
-public import LeanVM.Protocol.Spine.Slots
+public import Zkvm.Piop.Fingerprint
+import Zkvm.Piop.Spine.Slots
+public import Iop.Stack
+public import Zkvm.Bridges.ToArkLib.GrandProduct
+public import Zkvm.Bridges.ToArkLib.Typed.SendChecked
+public import Zkvm.Bridges.ToArkLib.Typed.SampleChallenge
+public import Zkvm.Piop.Spine.Slots
 import CompPoly.Multivariate.Operations
 import CompPoly.Multivariate.MvPolyEquiv.Eval
-import LeanVM.ToMathlib.List
+import Iop.ToMathlib.List
 
 /-!
 # The bus phase

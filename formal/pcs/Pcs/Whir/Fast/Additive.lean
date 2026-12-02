@@ -1,14 +1,14 @@
 /-
-  LeanVM.Protocol.Whir.Fast.Additive
+  Pcs.Whir.Fast.Additive
 
   `Ŵ_c` on a domain by additivity, from the table of `Ŵ_c(e_m)` built once.
 -/
 
 module
 
-public import LeanVM.Protocol.Whir.Sound.DescentT
-public import LeanVM.Protocol.Whir.Fast.NovelPoly
-import LeanVM.ToMathlib.Array
+public import Pcs.Whir.Sound.DescentT
+public import Pcs.Whir.Fast.NovelPoly
+import Pcs.ToMathlib.Array
 
 /-!
 # `Ŵ_c` on the domain by additivity

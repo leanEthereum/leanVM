@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Placement.Certify
+  Guest.Functions.Placement.Certify
 
   B1 for `certify_placement`: the committed columns' groups, their hinted order certified by
   strictly descending rank keys, and every column's offset laid out from its group's base, as
@@ -8,13 +8,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Placement.Interface
-public import LeanVM.Guest.B1.Placement.Common
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Placement.Interface
+public import Guest.Functions.Placement.Common
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«certify_placement»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `certify_placement`

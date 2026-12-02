@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssSigPops
+  Guest.Functions.Sig.XmssSigPops
 
   The witness-stream entries leanXMSS's check inline in `main_loop2` pops are the honest hint generator's pushes for the signature (`Hints.xmssHints`), stream by stream.
 -/
@@ -7,8 +7,8 @@
 module
 
 public import LeanXmss.WithHash
-public import LeanVM.Guest.B1.Sig.XmssSegPops
-public import LeanVM.Guest.B1.Sig.XmssPathPops
+public import Guest.Functions.Sig.XmssSegPops
+public import Guest.Functions.Sig.XmssPathPops
 
 /-!
 # A leanXMSS signature's pops are its hints

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.LevelB
+  Guest.Functions.Whir.LevelB
 
   A level's high part, queries and glue (`osHsMid`, `osHsFinal`, `osQueries`, `osGlue`), soundly,
   block by block.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Lam
-public import LeanVM.Guest.B1.Whir.QOpen
-public import LeanVM.Guest.B1.Whir.RateCfg
+public import Guest.Functions.Whir.Lam
+public import Guest.Functions.Whir.QOpen
+public import Guest.Functions.Whir.RateCfg
 
 /-!
 # A level's high part, queries and glue

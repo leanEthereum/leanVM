@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.TableKeys
+  Guest.Functions.Whir.TableKeys
 
   The helpers' tables' indices are their entries' numbers': membership decided by numbers.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.TableKeysLp
-public import LeanVM.Guest.B1.Whir.TableKeysLq
-public import LeanVM.Guest.B1.Whir.TableKeysLr
+public import Guest.Functions.Whir.TableKeysLp
+public import Guest.Functions.Whir.TableKeysLq
+public import Guest.Functions.Whir.TableKeysLr
 
 /-!
 # The helpers' tables by numbers

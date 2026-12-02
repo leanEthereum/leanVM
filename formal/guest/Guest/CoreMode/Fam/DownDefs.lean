@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.DownDefs
+  Guest.CoreMode.Fam.DownDefs
 
   The facts carried to callees, every family's check of one function in one walk of its body at the generator's hints
   (`downH`): what `Gen/Down*` evaluate. Their soundness is `Fam/ResDown.lean`.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.TabDefs
-public import LeanVM.Guest.CoreMode.Fam.CarryDefs
-public import LeanVM.Guest.CoreMode.Fam.ExpCDefs
-public import LeanVM.Guest.CoreMode.Fam.LinkDefs
+public import Guest.CoreMode.Fam.TabDefs
+public import Guest.CoreMode.Fam.CarryDefs
+public import Guest.CoreMode.Fam.ExpCDefs
+public import Guest.CoreMode.Fam.LinkDefs
 
 /-!
 # The facts carried to callees, in one walk

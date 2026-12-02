@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.Gkr
+  Zkvm.EndToEnd.Complete.Gkr
 
   The honest prover of the verifier program's batched GKR over three grand-product trees: the
   roots, the round polynomials of every layer's equality-mode sumcheck, and the children's
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
-import LeanVM.Protocol.Verifier
-public import LeanVM.Protocol.Whir.Complete.Tables
-public import Statement.Verifier.Bus
-import LeanVM.ToMathlib.Finset
-import LeanVM.ToMathlib.List
+public import Zkvm.EndToEnd.Complete.Sumcheck
+import Zkvm.Verifier
+public import Iop.Verifier.Tables
+public import Zkvm.Statement.Verifier.Bus
+import Iop.ToMathlib.Finset
+import Iop.ToMathlib.List
 
 /-!
 # Completeness of the batched GKR

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Params.Iface
+  Zkvm.PcsBridge.OpeningIface
 
   The deployed stacked opening as the interface the soundness assembly takes
   (`EndToEnd.Sound.OpeningIface`).
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Params.Deployed
-public import LeanVM.Protocol.EndToEnd.Sound.Assemble
-import LeanVM.Protocol.EndToEnd.Sound.Runs
-public import LeanVM.Protocol.Whir.Sound.Descent
+public import Pcs.Whir.Params.Deployed
+public import Zkvm.EndToEnd.Sound.Assemble
+import Zkvm.EndToEnd.Sound.Runs
+public import Pcs.Whir.Sound.Descent
 
 /-!
 # The opening's interface

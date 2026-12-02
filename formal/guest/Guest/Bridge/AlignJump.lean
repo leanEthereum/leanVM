@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Bridge.AlignJump
+  Guest.Bridge.AlignJump
 
   The alignment's jumps read by the tree track: at a branch, a table jump, a call site, a conditional call or a return, the frame's move on the side its path takes lands where the alignment puts that side.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.AlignTrack
+public import Guest.Bridge.AlignTrack
 
 /-!
 # The alignment's jumps and the tree track

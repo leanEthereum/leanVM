@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.level_residual_sum.Sound
+  Guest.CoreMode.Fn.level_residual_sum.Sound
 
   `level_residual_sum`'s own routing facts, sound (`CoreMode/FnReg.lean`): its exponent facts, carried down from its
   callers (`EndExec.expOk_of_carry`).
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResExpC
-public import LeanVM.Guest.CoreMode.Fn.level_residual_sum.Data
+public import Guest.CoreMode.Fam.ResExpC
+public import Guest.CoreMode.Fn.level_residual_sum.Data
 
 namespace LeanVM.Guest.CoreMode.Own.level_residual_sum
 

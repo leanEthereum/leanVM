@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Lang
-public import LeanVM.Parameters.Field
+public import Cost.Lang
+public import Common.FieldBits
 public import CompPoly.Univariate.Basic
 
 /-!

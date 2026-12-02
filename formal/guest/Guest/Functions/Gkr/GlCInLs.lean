@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlCInLs
+  Guest.Functions.Gkr.GlCInLs
 
   `gkr_layers__L{o}`, its loop and `gkr_last_layers__L{r}_L{o}` load from any region their layers
   load from.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Gls
-public import LeanVM.Guest.B1.Tables.Kids.Walk
-public import LeanVM.Guest.B1.Tables.Kids.Loop9
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L_loop0»
-import LeanVM.Guest.Data.ValNames.«gkr_last_layers__L»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Gkr.Gls
+public import Guest.Functions.Tables.Kids.Walk
+public import Guest.Functions.Tables.Kids.Loop9
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_layers__L»
+import Guest.Data.ValNames.«gkr_layers__L_loop0»
+import Guest.Data.ValNames.«gkr_last_layers__L»
+import Guest.StmtsAppend
 
 /-!
 # The radix-four layers' dispatch, loading from a region

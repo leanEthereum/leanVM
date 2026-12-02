@@ -1,25 +1,25 @@
 /-
-  LeanVM.Guest.B1.Da.Verify
+  Guest.Functions.Da.Verify
 
   `da_verify`'s core IR gives its meaning.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.Weights
-public import LeanVM.Guest.B1.Da.Pad
-public import LeanVM.Guest.B1.Da.Padding
-public import LeanVM.Guest.B1.Da.VerifyMath
-public import LeanVM.Guest.B1.Main.LoopsC
-public import LeanVM.Guest.B1.Main.Facts
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.GuestConst
-public import LeanVM.Guest.B1.Digest.Loops
+public import Guest.Functions.Da.Weights
+public import Guest.Functions.Da.Pad
+public import Guest.Functions.Da.Padding
+public import Guest.Functions.Da.VerifyMath
+public import Guest.Functions.Main.LoopsC
+public import Guest.Functions.Main.Facts
+public import Guest.Data.NameStrings
+public import Guest.GuestConst
+public import Guest.Functions.Digest.Loops
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify»
-import LeanVM.Guest.Data.ValNames.«da_verify_loop0»
+import Guest.Data.Consts
+import Guest.ValRef
+import Guest.Data.ValNames.«da_verify»
+import Guest.Data.ValNames.«da_verify_loop0»
 
 /-!
 # `da_verify`, sound

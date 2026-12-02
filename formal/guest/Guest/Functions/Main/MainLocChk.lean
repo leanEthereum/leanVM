@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Main.MainLocChk
+  Guest.Functions.Main.MainLocChk
 
   Where `main`'s evaluated block defines the values its completeness reads (kernel evaluation).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainCChk
-import LeanVM.Guest.B1.Common.KeyTrie
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+public import Guest.Functions.Main.MainCChk
+import Guest.Functions.Common.KeyTrie
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
 
 namespace LeanVM.Guest.B1.Main
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.RunF
+  Guest.Functions.Tables.RunF
 
   The Spec's programs run on the carried sponge, and a run of a sequence split at its `bind`:
   what the completeness direction takes from an accepting run (`RunsTo`).
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Run
-public import LeanVM.Protocol.WithHash
+public import Guest.Functions.Common.Run
+public import Zkvm.FiatShamir.WithHash
 
 /-!
 # Runs on the carried sponge, split

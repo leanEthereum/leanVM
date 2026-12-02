@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.EndExecCAlign
+  Guest.EndExecCAlign
 
   `ExecGaps.hintComputed` on the deployed alignment: its advice the executor's, its computed hints passing the data check, by the generated checks.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecC
-public import LeanVM.Guest.EndExecCDeref
-public import LeanVM.Guest.EndExecJumpCells
-public import LeanVM.Guest.Bridge.ProgAl
-public import LeanVM.Guest.Bridge.PairChk.All
-public import LeanVM.Guest.Mode.HintsData
-public import LeanVM.Guest.Bridge.JumpCellsPack
+public import Guest.EndExecC
+public import Guest.EndExecCDeref
+public import Guest.EndExecJumpCells
+public import Guest.Bridge.ProgAl
+public import Guest.Bridge.PairChk.All
+public import Guest.Mode.HintsData
+public import Guest.Bridge.JumpCellsPack
 
 /-!
 # The computed hints on the deployed alignment

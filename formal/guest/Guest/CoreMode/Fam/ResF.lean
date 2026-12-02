@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.ResF
+  Guest.CoreMode.Fam.ResF
 
   The `sub` families read off a function's own code, sound at the honest frames: a run over a product
   scaled by a factor and a read the exponent tables' side section guards.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResS
-public import LeanVM.Guest.CoreMode.Fam.FamDefs
-public import LeanVM.Guest.B1.Placement.Common
-public import LeanVM.Guest.EndExecYPtr
-public import LeanVM.Guest.CoreMode.Fam.ResA
-public import LeanVM.Guest.EndExecW
-public import LeanVM.Guest.B1.Tables.Basic
+public import Guest.CoreMode.Fam.ResS
+public import Guest.CoreMode.Fam.FamDefs
+public import Guest.Functions.Placement.Common
+public import Guest.EndExecYPtr
+public import Guest.CoreMode.Fam.ResA
+public import Guest.EndExecW
+public import Guest.Functions.Tables.Basic
 
 /-!
 # The families' shared checks, sound

@@ -18,7 +18,7 @@ pub mod manifest;
 pub mod node_vectors;
 pub mod source;
 
-/// A generated file: its path relative to `lean_vm/` and its text.
+/// A generated file: its path relative to `guest/` and its text.
 pub struct File {
     pub path: String,
     pub text: String,

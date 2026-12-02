@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerCPlacedB
+  Guest.Functions.KeccakGkr.LayerCPlacedB
 
   `keccak_layer`'s bound before the memory, for its two specializations: its frame, its buffers and
   its callees' words (`LayerCPlacedBE` proves it complete within it).
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
-public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.Memory.UniformF
-public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.Memory.LoopPre
+public import Guest.Functions.KeccakGkr.LayerCPlaced
+public import Guest.Functions.Tables.FlatAt
+public import Guest.Memory.UniformF
+public import Guest.CompletenessBounds.Bounded
+public import Guest.Memory.LoopPre
 
 /-!
 # `keccak_layer`, complete and placed within a bound

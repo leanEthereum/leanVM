@@ -1,8 +1,8 @@
-import Statement.Prover.Bus
-import Statement.Prover.Prove
-import Statement.Prover.Table
-import Statement.Prover.Columns
-import LeanVM.Prover.Witness
+import Zkvm.Statement.Prover.Bus
+import Zkvm.Statement.Prover.Prove
+import Zkvm.Statement.Prover.Table
+import Zkvm.Statement.Prover.Columns
+import Zkvm.Prover.Witness
 
 -- tests/LeanVMTests/Prover/Bus.lean
 section

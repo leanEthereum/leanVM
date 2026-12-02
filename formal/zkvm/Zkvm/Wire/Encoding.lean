@@ -1,5 +1,5 @@
 /-
-  LeanVM.Wire.Encoding
+  Zkvm.Wire.Encoding
 
   The proof's wire encoding, transcribed from leanVM's `crates/verifier/src/wire.rs`:
   the decoding `Proof.fromBytes` (`Proof::from_bytes`, `read_phase`) and the
@@ -8,7 +8,7 @@
 
 module
 
-public import Statement.Verifier.Lib
+public import Zkvm.Statement.Verifier.Lib
 
 /-!
 # The proof's wire encoding

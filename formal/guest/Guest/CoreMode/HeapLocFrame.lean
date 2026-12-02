@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLocFrame
+  Guest.CoreMode.HeapLocFrame
 
   The lean heap walk's branch frames: before each position, exactly the branches around the last position visited,
   each in the arm the walk is in.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLoc
+public import Guest.CoreMode.HeapLoc
 
 /-!
 # The walk's frames

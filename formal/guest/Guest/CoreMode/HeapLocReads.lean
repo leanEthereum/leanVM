@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLocReads
+  Guest.CoreMode.HeapLocReads
 
   What the lean heap walk's items at a statement establish: a load's read written, every heap bit a `log2Ceil`
   reads, a return's returned words' monomials.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocWit
+public import Guest.CoreMode.HeapLocWit
 
 /-!
 # Reads and returned words

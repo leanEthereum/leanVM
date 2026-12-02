@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Sumcheck
+  Zkvm.Bridges.ToArkLib.Sumcheck
 
   The sumcheck of a virtual polynomial (a formula in the values of tables the verifier does not
   evaluate) over a weighted cube, binding the highest variable first, with the tables' values at
@@ -11,10 +11,10 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.SumcheckRound
-public import LeanVM.Protocol.ToArkLib.Typed.Decode
-public import LeanVM.Protocol.ToCompPoly.IndividualDegree
-public import LeanVM.Protocol.ToCompPoly.WeightedCube
+public import Zkvm.Bridges.ToArkLib.SumcheckRound
+public import Zkvm.Bridges.ToArkLib.Typed.Decode
+public import Zkvm.Bridges.ToCompPoly.IndividualDegree
+public import Zkvm.Bridges.ToCompPoly.WeightedCube
 public import CompPoly.Univariate.Lagrange
 import Mathlib.Algebra.Polynomial.BigOperators
 

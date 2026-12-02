@@ -1,8 +1,8 @@
 module
 
-public import Statement.Field
-public import Statement.Verifier.Transcript
-public import Statement.RandomPermutation
+public import Common.Statement.Field
+public import Common.Statement.Verifier.Transcript
+public import Common.Statement.RandomPermutation
 public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 public import Mathlib.Algebra.Algebra.ZMod
 public import Mathlib.LinearAlgebra.Lagrange

@@ -1,20 +1,20 @@
 /-
-  LeanVM.Guest.B1.Main.AggBody
+  Guest.Functions.Main.AggBody
 
   `aggregate_claims`' body (core function `34`), checked by kernel evaluation, and its baked seed.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.AggSqueeze
-public import LeanVM.Guest.B1.Bits.GrindData
-public import LeanVM.Guest.Value.KeccakConst
-public import LeanVM.Guest.B1.Main.Body
-public import LeanVM.Guest.Batch.Def
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
-import LeanVM.Guest.KernelLit
+public import Guest.Functions.Main.AggSqueeze
+public import Guest.Functions.Bits.GrindData
+public import Guest.Value.KeccakConst
+public import Guest.Functions.Main.Body
+public import Guest.Batch.Def
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«aggregate_claims»
+import Guest.KernelLit
 
 /-!
 # `aggregate_claims`' body

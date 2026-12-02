@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.DecodeR.Decode
-public import LeanVM.Guest.Sites.Check
-import LeanVM.ToMathlib.List
+public import Guest.DecodeR.Decode
+public import Guest.Sites.Check
+import Iop.ToMathlib.List
 
 /-!
 # The readers' reads, the dictionary an argument

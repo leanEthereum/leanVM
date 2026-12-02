@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.CellComplete
+  Guest.Functions.Da.CellComplete
 
   `da_verify_cell`, completely: `128` symbols (the hint) and the weights in memory give its core
   IR relation, its returns the cell's digest and the dot product.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Interface
-import LeanVM.Guest.B1.Da.CellLink
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify_cell»
+public import Guest.Functions.Da.Interface
+import Guest.Functions.Da.CellLink
+import Guest.ValRef
+import Guest.Data.ValNames.«da_verify_cell»
 
 /-!
 # `da_verify_cell`, completely

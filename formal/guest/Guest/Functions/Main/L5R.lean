@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.L5R
+  Guest.Functions.Main.L5R
 
   `main`'s honest children loop within its bound, its callees' trees satisfying predicates of the memory
   (`CompleteAtDTBR`), and with predicates independent of it (`mainGoalL5TB`).
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsHL5TB
-public import LeanVM.Guest.Budget.BoundedL
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop4»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainGoalsHL5TB
+public import Guest.CompletenessBounds.BoundedL
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop4»
+public import Guest.Data.NameStrings
 
 /-!
 # The children loop, its callees' predicates of the memory

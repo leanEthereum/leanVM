@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Completeness.Basics
+  Zkvm.Piop.Arithmetization.Completeness.Basics
 
   What the completeness witness and the hand-built `SatisfiedBy` witness share: a typed row as a
   raw row, a table's interactions read through its row circuit, and the constraints of the
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Arithmetization.Statement
+public import Zkvm.Piop.Arithmetization.Statement
 
 @[expose] public section
 

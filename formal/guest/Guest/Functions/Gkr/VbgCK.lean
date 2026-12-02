@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.VbgCK
+  Guest.Functions.Gkr.VbgCK
 
   `verify_bus_gkr`'s body by regions (`vbgPre_eq'`), the root-most arms renamed and their atoms'
   equations (`vbArms_ok`, `good_sh`): what `VbgC` reads of the body alone, beside the layers.
@@ -7,16 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Holds
-public import LeanVM.Guest.B1.Gkr.Root
-public import LeanVM.Guest.B1.Gkr.EvalC
-public import LeanVM.Guest.B1.Gkr.LayerTail
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Word
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
-import LeanVM.Guest.KernelLit
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Gkr.Holds
+public import Guest.Functions.Gkr.Root
+public import Guest.Functions.Gkr.EvalC
+public import Guest.Functions.Gkr.LayerTail
+public import Guest.Data.NameStrings
+public import Guest.Word
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_bus_gkr»
+import Guest.KernelLit
+import Guest.StmtsAppend
 
 namespace LeanVM.Guest.B1.Tables
 

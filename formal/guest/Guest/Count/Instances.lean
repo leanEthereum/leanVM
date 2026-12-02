@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Count.Instances
+  Guest.Count.Instances
 
   The budget's static hypotheses at the deployed frame sizes, from the certificate families: the
   words of `main`'s statically bounded callees and of its non-static callees' static callees
@@ -9,15 +9,15 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Count.Words
-public import LeanVM.Guest.Budget.MainCount
-public import LeanVM.Guest.B1.Main.MainHonestBudgetB
-public import LeanVM.Guest.GuestConst
+public import Guest.CoreRef
+public import Guest.Count.Words
+public import Guest.CompletenessBounds.MainCount
+public import Guest.Functions.Main.MainHonestBudgetB
+public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.Count.Fast
-public import LeanVM.Guest.Data.NameStrings
+import Guest.Data.Consts
+import Guest.Count.Fast
+public import Guest.Data.NameStrings
 
 /-!
 # The budget's static hypotheses

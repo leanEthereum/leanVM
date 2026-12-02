@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SpWotsLinksAll
+  Guest.Functions.Sig.SpWotsLinksAll
 
   `sp_wots`'s compiled function is its reference function, with the values its signature's
   decoder reads owning their names: the pieces of its link, assembled.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SpWotsLinks0
-public import LeanVM.Guest.B1.Sig.SpWotsLinks1
-public import LeanVM.Guest.B1.Sig.SpWotsLinks2
-public import LeanVM.Guest.B1.Sig.SpWotsLinks3
-public import LeanVM.Guest.B1.Sig.SpWotsLinks4
-public import LeanVM.Guest.B1.Sig.SpWotsLinks5
+public import Guest.Functions.Sig.SpWotsLinks0
+public import Guest.Functions.Sig.SpWotsLinks1
+public import Guest.Functions.Sig.SpWotsLinks2
+public import Guest.Functions.Sig.SpWotsLinks3
+public import Guest.Functions.Sig.SpWotsLinks4
+public import Guest.Functions.Sig.SpWotsLinks5
 
 /-!
 # `sp_wots`, linked

@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.PackCompleteIn
+  Guest.Functions.KeccakGkr.PackCompleteIn
 
   The pack rounds' loop helpers, completely and with their loads placed.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.PackComplete
-public import LeanVM.Guest.B1.KeccakGkr.RecIn
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop0»
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop1»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.PackComplete
+public import Guest.Functions.KeccakGkr.RecIn
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L_loop0»
+import Guest.Data.ValNames.«keccak_layer__L_loop1»
+import Guest.StmtsAppend
 
 /-!
 # The pack rounds' loops, their loads placed

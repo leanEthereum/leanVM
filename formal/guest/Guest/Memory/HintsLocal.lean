@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.HintsLocal
+  Guest.Memory.HintsLocal
 
   The soundness of the heap hint check (`Memory.HintsCheck`): on a valid, placed node every heap hint
   word is in the node's own data or loaded by its path, so a tree whose loads are in a region has its
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.HintsIn
-public import LeanVM.Guest.Value.FieldBits
-public import LeanVM.Guest.Memory.SizeTotal
+public import Guest.Memory.HintsIn
+public import Guest.Value.FieldBits
+public import Guest.Memory.SizeTotal
 
 /-!
 # Heap hints resting on the path

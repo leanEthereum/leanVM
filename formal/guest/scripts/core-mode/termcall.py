@@ -29,10 +29,10 @@ def render():
     files = {}
     ranges = resgen.down_ranges()
     for stem, lst, chk in FAMS:
-        mod = 'LeanVM.Guest.CoreMode.Gen.%s' % stem
+        mod = 'Guest.CoreMode.Gen.%s' % stem
         t = [header(mod, 'The callers\' check of `%s`, every function.' % lst)]
         t.append(''.join('public import %s\n' % m for m in resgen.down_mods()))
-        t.append('public import LeanVM.Guest.CoreMode.Fam.LinkDefs\n\nnamespace LeanVM.Guest.Res\n\n'
+        t.append('public import Guest.CoreMode.Fam.LinkDefs\n\nnamespace LeanVM.Guest.Res\n\n'
                  'open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory\n\npublic section\n\n')
         app = '%s_0' % lst
         for a, m in ranges[1:]: app = '(%s.append %s_%d)' % (app, lst, a)

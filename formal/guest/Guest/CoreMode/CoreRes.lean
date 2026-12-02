@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.CoreRes
+  Guest.CoreMode.CoreRes
 
   The residuals the core route takes, by family: a heap certificate's statements on core names that
   its honest instances make true (`HonF.res`, discharged in `EndExecCoreRes`).
@@ -7,17 +7,17 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Core
-public import LeanVM.Guest.CoreMode.Fam.FamDefs
-public import LeanVM.Guest.B1.Selectors.ColumnSelector
-public import LeanVM.Guest.CoreMode.Gen.AnyLink
-public import LeanVM.Guest.B1.Digest.MonoDefs
-public import LeanVM.Guest.CoreMode.CoreGhost
-public import LeanVM.Guest.CoreMode.LoopLink
-public import LeanVM.Guest.CoreMode.Fam.SelDefs
-public import LeanVM.Guest.CoreMode.Fam.TermDefs
-public import LeanVM.Guest.CoreMode.Gen.FnData
-import LeanVM.Guest.Data.Consts
+public import Guest.CoreMode.Core
+public import Guest.CoreMode.Fam.FamDefs
+public import Guest.Functions.Selectors.ColumnSelector
+public import Guest.CoreMode.Gen.AnyLink
+public import Guest.Functions.Digest.MonoDefs
+public import Guest.CoreMode.CoreGhost
+public import Guest.CoreMode.LoopLink
+public import Guest.CoreMode.Fam.SelDefs
+public import Guest.CoreMode.Fam.TermDefs
+public import Guest.CoreMode.Gen.FnData
+import Guest.Data.Consts
 
 /-!
 # Residual families on core names

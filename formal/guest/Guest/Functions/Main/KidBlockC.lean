@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.KidBlockC
+  Guest.Functions.Main.KidBlockC
 
   `main_loop4`'s block (a child) on its honest valuation: the block evaluated (`Fwd.ev`) on the
   loop's words, the hints and the calls' returns the honest ones; its atoms hold and its words.
@@ -7,18 +7,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.KidCChk
-public import LeanVM.Guest.B1.Da.LevelsComplete
-public import LeanVM.Guest.B1.Digest.ChainFilter
-public import LeanVM.Guest.B1.Digest.PairComplete
-public import LeanVM.Guest.B1.Digest.LoopComplete
-public import LeanVM.Guest.B1.Fwd.Eval
-public import LeanVM.Guest.B1.Digest.Range
-public import LeanVM.Guest.B1.Digest.ClaimListCLast
-public import LeanVM.Guest.B1.Da.AtBase
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop4»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Main.KidCChk
+public import Guest.Functions.Da.LevelsComplete
+public import Guest.Functions.Digest.ChainFilter
+public import Guest.Functions.Digest.PairComplete
+public import Guest.Functions.Digest.LoopComplete
+public import Guest.Functions.ForwardEval.Eval
+public import Guest.Functions.Digest.Range
+public import Guest.Functions.Digest.ClaimListCLast
+public import Guest.Functions.Da.AtBase
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop4»
+import Guest.StmtsAppend
 
 /-!
 # A child's block, completely

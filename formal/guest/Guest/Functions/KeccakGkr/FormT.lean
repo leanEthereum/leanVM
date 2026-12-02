@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.FormT
+  Guest.Functions.KeccakGkr.FormT
 
   `keccak_form`'s statements (`formAll`) compute `formVal`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerT
-public import LeanVM.Guest.B1.KeccakGkr.KFormMath
-import LeanVM.ToMathlib.Finset
+public import Guest.Functions.KeccakGkr.LayerT
+public import Guest.Functions.KeccakGkr.KFormMath
+import Iop.ToMathlib.Finset
 
 /-!
 # `keccak_form`

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.ResDown
+  Guest.CoreMode.Fam.ResDown
 
   The facts carried to callees from their one walk at the generator's hints (`Res.downH`, `Fam/DownDefs.lean`): each
   family's check.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.DownDefs
-public import LeanVM.Guest.CoreMode.Fam.ResWalk
+public import Guest.CoreMode.Fam.DownDefs
+public import Guest.CoreMode.Fam.ResWalk
 
 /-!
 # The facts carried to callees, from their walk

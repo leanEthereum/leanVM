@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.SSortAll
+  Guest.Functions.Tables.VerifyTablesComplete.SSortAll
 
   `verify_tables`' statements `0 ..< s15.u0.s1#0` hold on the honest valuation: the capacity and claims
   copied, `kappa_base` read, the groups' keys and sizes stored, both sides' ranks certified, every
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.SSort
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTablesComplete.SSort
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The block certification's statements, honestly

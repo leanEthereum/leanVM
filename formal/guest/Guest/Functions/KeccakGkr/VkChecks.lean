@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkChecks
+  Guest.Functions.KeccakGkr.VkChecks
 
   `verifyKeccak`'s two opening checks from the guest's.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkFin
+public import Guest.Functions.KeccakGkr.VkFin
 
 namespace LeanVM.Guest.B1.VerifySub
 

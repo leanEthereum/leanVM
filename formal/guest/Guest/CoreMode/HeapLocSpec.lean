@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLocSpec
+  Guest.CoreMode.HeapLocSpec
 
   The lean heap check's entry point `HLoc.okBody`, what it checks, and the parts of `HeapCSpec` it gives.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocItem
-public import LeanVM.Guest.CoreMode.HeapCSpec
-public import LeanVM.Guest.Memory.StaticRun
+public import Guest.CoreMode.HeapLocItem
+public import Guest.CoreMode.HeapCSpec
+public import Guest.Memory.StaticRun
 
 /-!
 # `okBody` and `okLoop` toward `HeapCSpec`

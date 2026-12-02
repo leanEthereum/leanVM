@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.Exact.FreeMain
+  Guest.Exact.FreeMain
 
   `main`'s callees without computed hints in their subtrees, and `main`'s own body, by the kernel.
 -/
 
 module
 
-public import LeanVM.Guest.Exact.Free
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.CoreIds
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Exact.Free
+public import Guest.CoreRef
+public import Guest.CoreIds
+public import Guest.Data.NameStrings
 
 /-!
 # `main`'s free callees

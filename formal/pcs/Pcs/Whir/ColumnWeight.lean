@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.ColumnWeight
+  Pcs.Whir.ColumnWeight
 
   The column weights of leanVM's binary Reed-Solomon code: a codeword entry is the inner product
   of the message with a tensor weight, whose multilinear extension is a `κ`-factor product; and the
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Protocol.Whir.NovelBasis
-public import LeanVM.Protocol.ToArkLib.InnerProduct
-import LeanVM.Protocol.ToCompPoly.Multilinear
+public import Pcs.Whir.NovelBasis
+public import Iop.Bridges.ToArkLib.InnerProduct
+import Iop.Bridges.ToCompPoly.Multilinear
 
 /-!
 # Column weights

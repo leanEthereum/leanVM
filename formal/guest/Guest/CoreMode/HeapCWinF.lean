@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapCWinF
+  Guest.CoreMode.HeapCWinF
 
   The heap check of a function that is not a loop helper in windows: the pass over consecutive slices of the
   body, each from a stated state to a stated state, then the rest of the body from the last one.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapCWin
+public import Guest.CoreMode.HeapCWin
 
 /-!
 # The heap check of a function body in windows

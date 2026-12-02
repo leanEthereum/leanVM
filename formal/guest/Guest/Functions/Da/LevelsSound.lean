@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Da.LevelsSound
+  Guest.Functions.Da.LevelsSound
 
   `da_levels`' specializations compute their meanings.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.LevelsChk0
-public import LeanVM.Guest.B1.Da.LevelsChk1
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_levels__L»
+public import Guest.Functions.Da.LevelsChk0
+public import Guest.Functions.Da.LevelsChk1
+import Guest.ValRef
+import Guest.Data.ValNames.«da_levels__L»
 
 /-!
 # `da_levels`, sound

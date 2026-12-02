@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Value.Bits
+  Guest.Value.Bits
 
   Bits, counts and logs as the guest certifies them: bit decompositions pinned by booleanity and
   reconstruction, products of g-powers, the injectivity of `g`'s powers, the range check in the
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.Value.Tower
-import LeanVM.Parameters.Generator
+public import Guest.Value.Tower
+import Isa.Parameters.Generator
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
 /-!

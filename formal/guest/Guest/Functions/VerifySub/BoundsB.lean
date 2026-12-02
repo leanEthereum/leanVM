@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.BoundsB
+  Guest.Functions.VerifySub.BoundsB
 
   `verify_sub`'s bounds over its sixteen callees, apart from its completeness: the callees' bounds
   in call order (`vsBsWith`, `vsBsAt`), its bound (`vsBoundAt`), the callees' ids and trees
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.WordsB
-public import LeanVM.Guest.B1.Place.OsSpec
-public import LeanVM.Guest.B1.Terminal.KidsDepBP
-public import LeanVM.Guest.B1.Placement.CertifyAt
-public import LeanVM.Guest.B1.Bits.BusGrind
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.WordsB
+public import Guest.Functions.Place.OsSpec
+public import Guest.Functions.Terminal.KidsDepBP
+public import Guest.Functions.Placement.CertifyAt
+public import Guest.Functions.Bits.BusGrind
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_sub`'s bounds

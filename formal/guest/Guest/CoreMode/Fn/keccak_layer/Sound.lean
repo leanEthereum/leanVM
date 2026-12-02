@@ -1,20 +1,20 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.keccak_layer.Sound
+  Guest.CoreMode.Fn.keccak_layer.Sound
 
   `keccak_layer`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its loops' cursors, its family.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.EndExecCoreSt
-public import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStP
-public import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStB
-public import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStL
-public import LeanVM.Guest.CoreMode.Fn.keccak_layer.Data
-public import LeanVM.Guest.CoreMode.Fn.keccak_layer.Fam
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+public import Guest.EndExecCoreRes
+public import Guest.EndExecCoreSt
+public import Guest.CoreMode.Fn.keccak_layer.ResStP
+public import Guest.CoreMode.Fn.keccak_layer.ResStB
+public import Guest.CoreMode.Fn.keccak_layer.ResStL
+public import Guest.CoreMode.Fn.keccak_layer.Data
+public import Guest.CoreMode.Fn.keccak_layer.Fam
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
 
 namespace LeanVM.Guest.EndExec
 

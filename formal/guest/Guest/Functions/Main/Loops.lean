@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.Loops
+  Guest.Functions.Main.Loops
 
   B1 for `main`'s loop helpers: the raw signatures (`main_loop2`, `main_loop3`) and the children
   (`main_loop4`), each body checked by evaluation.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Basic
-public import LeanVM.Guest.B1.Digest.LoopsDefs
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
-import LeanVM.Guest.Data.ValNames.«main_loop3»
-import LeanVM.Guest.Data.ValNames.«main_loop4»
-import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.B1.Digest.Lists
+public import Guest.Functions.Main.Basic
+public import Guest.Functions.Digest.LoopsDefs
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop2»
+import Guest.Data.ValNames.«main_loop3»
+import Guest.Data.ValNames.«main_loop4»
+import Guest.Functions.Common.Find
+import Guest.Functions.Digest.Lists
 
 /-!
 # `main`'s loops

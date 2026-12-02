@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.Loop10
+  Guest.Functions.Tables.VerifyTables.Loop10
 
   `verify_tables`' table sumcheck loop `verify_tables_loop0`: one inlined `sumcheck_round4` a record, its
   challenge stored in round order, and the running product of the challenges.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.ZcCert
-public import LeanVM.Guest.B1.Sumcheck.Round4
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Common.Atoms
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Tables.VerifyTables.ZcCert
+public import Guest.Functions.Sumcheck.Round4
+public import Guest.Data.NameStrings
+public import Guest.Functions.Common.Atoms
+import Guest.ValRef
+import Guest.Functions.Common.Vc
+import Guest.Functions.Common.Find
+import Guest.Data.ValNames.«verify_tables_loop0»
+import Guest.StmtsAppend
 
 /-!
 # The table sumcheck's rounds (`verify_tables_loop0`)

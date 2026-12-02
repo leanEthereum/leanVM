@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Tables.Jump
+  Zkvm.Piop.Arithmetization.Tables.Jump
 
   The `JUMP` table: one Clean component per row, sound and complete for the relation the row
   refines, its bindings to an image together with `execute` of the instruction it
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Arithmetization.Tables.Basic
+public import Zkvm.Piop.Arithmetization.Tables.Basic
 public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
 public import Mathlib.Algebra.CharP.Two

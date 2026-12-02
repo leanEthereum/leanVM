@@ -1,21 +1,21 @@
 /-
-  LeanVM.Guest.B1.Eq.EqPrefix
+  Guest.Functions.Eq.EqPrefix
 
   B1 for `eq_prefix_run` (41 specializations) and `eq_prefix_chain`, its dispatch.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Eq.Meaning
-public import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.B1.Common.Family
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«eq_prefix_chain»
-import LeanVM.Guest.Data.ValNames.«eq_prefix_run__L»
-import LeanVM.Guest.B1.Common.Vc
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Eq.Meaning
+public import Guest.Functions.Common.Find
+import Guest.Functions.Common.Family
+import Guest.ValRef
+import Guest.Data.ValNames.«eq_prefix_chain»
+import Guest.Data.ValNames.«eq_prefix_run__L»
+import Guest.Functions.Common.Vc
+meta import Guest.KernelRfl
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `eq_prefix_run`, `eq_prefix_chain`

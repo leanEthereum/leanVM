@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.Cpl.Call
+  Guest.Emit.Complete.Call
 
   A call's emitted code runs: its arguments stored into the callee's frame, its return registers
   written, the jump to the callee, the callee's run back to its site, its returns loaded.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Frame
+public import Guest.Emit.Complete.Frame
 
 /-!
 # Calls

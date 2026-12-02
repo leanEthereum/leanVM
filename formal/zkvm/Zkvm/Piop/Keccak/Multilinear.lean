@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Keccak.Multilinear
+  Zkvm.Piop.Keccak.Multilinear
 
   Equality weights at a point, the verifier's `eq_kernel`, `multilinear_eval` and `dot` read as
   sums over the hypercube, and the polynomial dependence of such sums on one coordinate.
@@ -7,10 +7,10 @@
 
 module
 
-import LeanVM.Protocol.Keccak.Linear
-public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
-import LeanVM.ToMathlib.Finset
-public import LeanVM.Protocol.Verifier.EqKernel
+import Zkvm.Piop.Keccak.Linear
+public import Zkvm.EndToEnd.Complete.Sumcheck
+import Iop.ToMathlib.Finset
+public import Iop.Verifier.EqKernel
 public import Mathlib.Data.List.GetD
 
 /-!

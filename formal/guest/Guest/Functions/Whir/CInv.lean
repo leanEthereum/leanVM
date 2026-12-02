@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CInv
+  Guest.Functions.Whir.CInv
 
   Accepting runs read backwards: the carried run, split at its binds and at each primitive, for the
   completeness direction.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.RunF
-public import LeanVM.Guest.B1.Whir.Run
-public import Statement.LeanVmGuestCompleteness
+public import Guest.Functions.Tables.RunF
+public import Guest.Functions.Whir.Run
+public import Guest.Statement.LeanVmGuestCompleteness
 
 /-!
 # Runs, backwards

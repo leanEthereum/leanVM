@@ -1,8 +1,8 @@
-import LeanVM.Ram.LangGuest
-import LeanVM.Ram.Library
-import LeanVM.Ram.Rules.Flat
-import LeanVM.Ram.Lang.Flat.Read
-import LeanVM.Ram.Lang.Flat.Encode
+import Guest.Cost.Lang
+import Cost.Library
+import Guest.Cost.Rules.Flat
+import Zkvm.Cost.Lang.Flat.Read
+import Guest.Cost.Lang.Flat.Encode
 
 /-!
 # Tests: `ram_compile` on the flat input's readers and the flat encoders

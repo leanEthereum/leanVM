@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Lift.Sig
+  Guest.Lift.Sig
 
   The signature verifiers' completeness in the uniform placed form (`CompleteAtD`), from B1's
   `Rel`-level completeness: they place nothing and call nothing, and their loads read the caller's
@@ -8,13 +8,13 @@
 
 module
 
-public import LeanVM.Guest.Lift.SpWotsLeaf
-public import LeanVM.Guest.B1.Sig.Interface
-public import LeanVM.Guest.B1.Sig.XmssSegData
-public import LeanVM.Guest.Lift.XmssLeaf
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Lift.SpWotsLeaf
+public import Guest.Functions.Sig.Interface
+public import Guest.Functions.Sig.XmssSegData
+public import Guest.Lift.XmssLeaf
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop2»
+public import Guest.Data.NameStrings
 
 /-!
 # The signature verifiers, placed

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.LevelLast
+  Guest.Functions.Whir.LevelLast
 
   The final level of `open_stacked` and its closing rounds run the Spec's: its fold rounds, then
   `levelLast`.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.LevelMid
-public import LeanVM.Guest.B1.Whir.LastRun
-public import LeanVM.Guest.B1.Fs.TailRound
-public import LeanVM.Guest.B1.Opening.NovelEval
-public import LeanVM.Guest.B1.Whir.DataSpec
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Whir.LevelMid
+public import Guest.Functions.Whir.LastRun
+public import Guest.Functions.FiatShamir.TailRound
+public import Guest.Functions.Opening.NovelEval
+public import Guest.Functions.Whir.DataSpec
+public import Guest.Data.NameStrings
 
 /-!
 # The final level and the closing rounds, soundly

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B2C.ArmsFresh
+  Guest.BytecodeLevel.ArmsFresh
 
   No table selector is a temporary of its function, so the checker's `keep` holds outright.
 -/
 
 module
 
-public import LeanVM.Guest.B2C.KRetemp
-public import LeanVM.Guest.Memory.GuestFresh
+public import Guest.BytecodeLevel.KRetemp
+public import Guest.Memory.GuestFresh
 
 /-!
 # The table selectors are not temporaries

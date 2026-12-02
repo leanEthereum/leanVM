@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.SoundFacts
+  Guest.SoundFacts
 
   The certificate facts B2's soundness reads off the kernel's checks of the deployed bytecode,
   semantics-free: the windows' static checks and the powers of `g`.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.SoundBase
-public import LeanVM.Guest.Checked.Static
-public import LeanVM.Guest.Emit.All
+public import Guest.SoundBase
+public import Guest.Checked.Static
+public import Guest.Emit.All
 
 /-!
 # The checks' facts

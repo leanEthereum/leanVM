@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Value.KeccakLayout
+  Guest.Value.KeccakLayout
 
   The bytes of canonical cells, the lanes of the thirteen cells of a `KECCAK` in either layout,
   and one `KECCAK` as the absorption of a block of message cells XORed into a previous output.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Protocol.KeccakAbsorb
-public import Statement.LeanIsa
-public import LeanVM.Semantics.KeccakLanes
-import LeanVM.Guest.Value.KeccakEval
-import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.Word
-import LeanVM.Semantics.KeccakCells
+public import Zkvm.FiatShamir.KeccakAbsorb
+public import Isa.Statement.LeanIsa
+public import Isa.Semantics.KeccakLanes
+import Guest.Value.KeccakEval
+import Guest.Value.Tower
+import Guest.Word
+import Isa.Semantics.KeccakCells
 public import Mathlib.Data.List.GetD
 
 /-!

@@ -1,14 +1,14 @@
 /-
-  LeanVM.Protocol.Verifier.Load
+  Zkvm.Verifier.Load
 
   The serializers of the proof files' words, digests and scalars, and their round trips.
 -/
 
 module
 
-public import LeanVM.Protocol.Verifier
-import LeanVM.Protocol.Compile.Rom.Encoding
-import LeanVM.Protocol.KeccakHash
+public import Zkvm.Verifier
+import Zkvm.FiatShamir.Compile.Rom.Encoding
+import Zkvm.FiatShamir.KeccakHash
 
 /-!
 # The proof files, round trips

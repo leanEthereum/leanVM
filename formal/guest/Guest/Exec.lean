@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Exec
+  Guest.Exec
 
   The symbolic executor of compiled functions (`ExecCore.lean`): what its segments mean, and its
   soundness, completeness and linking.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.ExecCore
-public import LeanVM.Guest.Bytecode
-public import LeanVM.Guest.Logic
+public import Guest.ExecCore
+public import Guest.Bytecode
+public import Guest.Logic
 
 namespace LeanVM.Guest.Exec
 

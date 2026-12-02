@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Typed.Batch
+  Zkvm.Bridges.ToArkLib.Typed.Batch
 
   Batching by powers as a typed component: the verifier draws one challenge and combines the
   claimed values by its powers. Completeness and round-by-round knowledge soundness at
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Typed.SampleChallenge
-public import LeanVM.Protocol.ToCompPoly.PowerBatching
+public import Zkvm.Bridges.ToArkLib.Typed.SampleChallenge
+public import Iop.Bridges.ToCompPoly.PowerBatching
 
 /-!
 # Batching by powers

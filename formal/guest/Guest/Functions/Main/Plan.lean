@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.Plan
+  Guest.Functions.Main.Plan
 
   The honest coverage plan (`Hints.coveragePlan`): every claim made takes one slot, the slot holds that
   claim, no slot is taken twice, and, when every declared claim is made as often as it is
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.Limits
-public import LeanVM.Guest.AcceptableChild
+public import Guest.Limits
+public import Guest.AcceptableChild
 
 /-!
 # The coverage plan

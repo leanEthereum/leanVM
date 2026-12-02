@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.Cpl.Hook
+  Guest.Emit.Complete.Hook
 
   The completeness hooks' companion along the walk: its verdict only falls and its counts only
   grow.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Plumbs
+public import Guest.Emit.Complete.Plumbs
 
 /-!
 # The companion along the walk

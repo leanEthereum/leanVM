@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.Defs
+  Guest.BytecodeLevel.Defs
 
   The choices B2's completeness rests on: the certificate's cell of each core value, the frame
   sizes, the header of each callee, the cells of each frame of the honest memory, and the
@@ -8,15 +8,15 @@
 
 module
 
-public import LeanVM.Guest.Memory
-public import LeanVM.Guest.Memory.TableCells
-public import LeanVM.Guest.Memory.Size
-public import LeanVM.Guest.Memory.Fresh
-public import LeanVM.Guest.Glob
-public import LeanVM.Guest.Frames
-public import LeanVM.Guest.Data.Plumb
-public import LeanVM.Guest.Data.CplArms
-public import LeanVM.Guest.B2C.Tail
+public import Guest.Memory
+public import Guest.Memory.TableCells
+public import Guest.Memory.Size
+public import Guest.Memory.Fresh
+public import Guest.Glob
+public import Guest.Frames
+public import Guest.Data.Plumb
+public import Guest.Data.CplArms
+public import Guest.BytecodeLevel.Tail
 
 /-!
 # The honest memory's frames

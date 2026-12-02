@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.EndExecYKeep
+  Guest.EndExecYKeep
 
   The witness streams' track holds initially and each step keeps it.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecY
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.EndExecY
+public import Guest.Data.NameStrings
 
 /-!
 # The witness streams' track along the run

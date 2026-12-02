@@ -9,7 +9,7 @@
 #   scripts/regen-guest.sh --lean-done F   # touch F once no Lean build of this run is left (check-all.sh's `early`)
 #   scripts/regen-guest.sh --early 'T ...' # build the early part of targets T too (`tools/early.py`, with `pre2`)
 #
-# Run from anywhere; it works in lean_vm. Each step's generator reads only what the steps before it
+# Run from anywhere; it works in guest. Each step's generator reads only what the steps before it
 # wrote, so a step that fails names what to fix before the rest can run, and `--from` resumes there.
 # Writing, the parts whose inputs are written run at once (`after_<part>`, below).
 # `--check` writes nothing, so every generator reads the tree as it is: the export and the Lean builds
@@ -81,10 +81,10 @@ parts_memory=(memory) targets_memory=(guest-memory)
 parts_res=(res) targets_res=()
 parts_whir=(whir_data whir_mat_plan walk_known whir_queries) targets_whir=(guest-core)
 parts_count=(count_gen count_vsos count_loops) targets_count=()
-parts_tables=(tables) targets_tables=(LeanVM.Guest.Fast.WhirTemplate LeanVM.Guest.B1.Opening.QueriesT
-  LeanVM.Guest.Memory.GuestCallees LeanVM.Generated)
-parts_decoder=(decoder) targets_decoder=(LeanVM.Guest.Glob LeanVM.Guest.DecoderTables.GuestTables
-  LeanVM.Guest.Sites.Inventory)
+parts_tables=(tables) targets_tables=(Guest.Fast.WhirTemplate Guest.Functions.Opening.QueriesT
+  Guest.Memory.GuestCallees Isa.Generated)
+parts_decoder=(decoder) targets_decoder=(Guest.Glob Guest.DecoderTables.GuestTables
+  Guest.Sites.Inventory)
 
 part_export() {
   step "export: bytecode, source, programs (guest-export, from leanVM's sources)"
@@ -92,10 +92,10 @@ part_export() {
   # None on a fresh checkout, where the generated files are not there yet.
   if [ ${#check[@]} -eq 0 ]; then
     rm -rf .lake/guest-before
-    if compgen -G "LeanVM/Guest/Data/Core*.lean" > /dev/null; then
-      mkdir -p .lake/guest-before/Data && cp LeanVM/Guest/Data/Core*.lean .lake/guest-before/Data/
-      if [ -d LeanVM/Guest/Fn ]; then cp -R LeanVM/Guest/Fn .lake/guest-before/Fn; fi
-      if [ -d LeanVM/Guest/Pack ]; then cp -R LeanVM/Guest/Pack .lake/guest-before/Pack; fi
+    if compgen -G "Guest/Data/Core*.lean" > /dev/null; then
+      mkdir -p .lake/guest-before/Data && cp Guest/Data/Core*.lean .lake/guest-before/Data/
+      if [ -d Guest/Fn ]; then cp -R Guest/Fn .lake/guest-before/Fn; fi
+      if [ -d Guest/Pack ]; then cp -R Guest/Pack .lake/guest-before/Pack; fi
     fi
   fi
   cargo build --release --manifest-path scripts/guest-export/Cargo.toml
@@ -211,7 +211,7 @@ part_core_mode_loopcc() {
 
 part_core_mode_heap() {
   step "core-mode: heap certificates (scripts/core-mode/heap.py)"
-  python3 -I scripts/core-mode/heap.py --emit LeanVM/Guest/CoreMode/GenOk ${check[@]+"${check[@]}"}
+  python3 -I scripts/core-mode/heap.py --emit Guest/CoreMode/GenOk ${check[@]+"${check[@]}"}
 }
 
 part_core_mode_heaploc() {
@@ -306,10 +306,10 @@ part_decoder() {
   step "decoder tables and their chunks"
   local d=$tmp/decoder
   mkdir -p "$d"
-  lakebuild LeanVM.Guest.Glob
+  lakebuild Guest.Glob
   leanrun scripts/decoder-tables-entries.lean | sed -n "s/^entries: //p" > "$d/entries.txt"
   python3 -I scripts/decoder-tables --entries "$d/entries.txt" ${check[@]+"${check[@]}"}
-  lakebuild LeanVM.Guest.DecoderTables.GuestTables LeanVM.Guest.Sites.Inventory
+  lakebuild Guest.DecoderTables.GuestTables Guest.Sites.Inventory
   leanrun scripts/decoder-tables-inputs.lean > "$d/in.txt"
   sed -n "s/^rows: //p" "$d/in.txt" > "$d/rows.txt"
   sed -n "s/^sites: //p" "$d/in.txt" > "$d/sites.txt"
@@ -422,7 +422,7 @@ if [ ${#check[@]} -eq 0 ]; then
     echo "error: failed: ${failed[*]}" >&2
     exit 1
   fi
-  step "done: adapt the proofs guest-changes listed, then python3 -I ../lake-build.py . LeanVM LeanVMTests (formal/AGENTS.md, Changing the spec)"
+  step "done: adapt the proofs guest-changes listed, then python3 -I ../lake-build.py . GuestProofs GuestTests (formal/AGENTS.md, Changing the spec)"
   exit 0
 fi
 
@@ -457,7 +457,7 @@ fi
 built=1
 [ -z "$lean_done" ] || touch "$lean_done"
 run_parts "${parts[@]}"
-# every generated module but the export's marked (`LeanVM/Generated.lean`): no linter runs on it
+# every generated module but the export's marked (`../isa/Isa/Generated.lean`): no linter runs on it
 step "marks: every generated module says generated_module (scripts/genfiles.py --unmarked)"
 python3 -I scripts/genfiles.py --unmarked || failed+=(marks)
 if [ ${#failed[@]} -gt 0 ]; then

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssSegPathC
+  Guest.Functions.Sig.XmssSegPathC
 
   The path of the leanXMSS check in `main_loop2` (`lx_window`, `lx_top_window`, `lx_levels`,
   `lean_ethereum.py`), complete a window at a time: the dispatch by the
@@ -8,13 +8,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssSegPath
-public import LeanVM.Guest.B1.Sig.XmssSegStepC
-public import LeanVM.Guest.B1.Sig.XmssBound
-public import LeanVM.Guest.B1.Sig.CwComplete
-public import LeanVM.Guest.B1.Sig.XmssSegWinSpec
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+public import Guest.Functions.Sig.XmssSegPath
+public import Guest.Functions.Sig.XmssSegStepC
+public import Guest.Functions.Sig.XmssBound
+public import Guest.Functions.Sig.CwComplete
+public import Guest.Functions.Sig.XmssSegWinSpec
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop2»
 
 /-!
 # A window of the path, complete

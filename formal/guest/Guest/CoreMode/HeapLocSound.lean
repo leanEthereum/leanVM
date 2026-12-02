@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLocSound
+  Guest.CoreMode.HeapLocSound
 
   A body the lean heap check accepts meets the heap check's interface (`HeapCSpec`).
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocReads
-public import LeanVM.Guest.CoreMode.HeapLocBody
-public import LeanVM.Guest.CoreMode.HeapCSplit
-public import LeanVM.Guest.CoreMode.HeapCRet
+public import Guest.CoreMode.HeapLocReads
+public import Guest.CoreMode.HeapLocBody
+public import Guest.CoreMode.HeapCSplit
+public import Guest.CoreMode.HeapCRet
 
 /-!
 # `okBody` meets `HeapCSpec`

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsSoundPath
+  Guest.Functions.Sig.SphincsSoundPath
 
   `sp_path` (`lean_ethereum.py`) is sound: whatever children are
   hinted, the node a path reaches is the tree's fold of the hinted siblings; with the pieces the
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsForsT
-public import LeanVM.Guest.B1.Sig.Merkle
-public import LeanVM.Guest.B1.Sig.MerkleComplete
+public import Guest.Functions.Sig.SphincsForsT
+public import Guest.Functions.Sig.Merkle
+public import Guest.Functions.Sig.MerkleComplete
 
 /-!
 # `sp_path`, sound

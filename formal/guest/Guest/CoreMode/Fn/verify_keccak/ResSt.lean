@@ -1,22 +1,22 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_keccak.ResSt
+  Guest.CoreMode.Fn.verify_keccak.ResSt
 
   `verify_keccak`'s cursor in the proof stream (`VkQ`), carried down from `verify_sub`'s front.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.Gen.TermCallers
-public import LeanVM.Guest.CoreMode.Fn.verify_sub.Front
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-public import LeanVM.Guest.CoreMode.Fam.ResF
-public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.Fam.TermDefs
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Gen.TermCallers
+public import Guest.CoreMode.Fn.verify_sub.Front
+public import Guest.CoreMode.Fam.MonoChain
+public import Guest.CoreMode.Fam.RefAll
+public import Guest.CoreMode.Fam.ResF
+public import Guest.EndExecCoreFn
+public import Guest.CoreMode.Fam.TermDefs
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
+import Guest.Data.ValNames.«verify_sub»
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_keccak`'s cursor

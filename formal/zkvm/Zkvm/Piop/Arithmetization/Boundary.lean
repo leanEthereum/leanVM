@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Boundary
+  Zkvm.Piop.Arithmetization.Boundary
 
   The three bus blocks owned by no table: the memory seed/finalize block, the bytecode
   seed/finalize block, and the verifier's state boundary, each a Clean component, sound and
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Arithmetization.Tables.Basic
-public import LeanVM.Semantics.Lemmas
+public import Zkvm.Piop.Arithmetization.Tables.Basic
+public import Isa.Semantics.Lemmas
 public import Clean.Circuit.Formal
 public import Clean.Air.FlatComponent
 public import Clean.Air.Verifier

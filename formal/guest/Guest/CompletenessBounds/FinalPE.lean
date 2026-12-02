@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.Budget.FinalPE
+  Guest.CompletenessBounds.FinalPE
 
   `MainCompleteP` with every node of `main`'s tree exact on the memory.
 -/
 
 module
 
-public import LeanVM.Guest.Budget.FinalP
-public import LeanVM.Guest.B1.Main.MainHonestE
-public import LeanVM.Guest.Budget.Final
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CompletenessBounds.FinalP
+public import Guest.Functions.Main.MainHonestE
+public import Guest.CompletenessBounds.Final
+public import Guest.Data.NameStrings
 
 /-!
 # `main` within the budget, with its pops, every node exact

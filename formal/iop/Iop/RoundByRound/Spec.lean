@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Compile.Spec
+  Iop.RoundByRound.Spec
 
   A compositional calculus for doom certificates: specifications of sub-programs of the verifier
   language with a doom predicate and an escape potential, composed through `bind`, and the
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.Compile.Prog
+public import Iop.RoundByRound.Prog
 
 /-!
 # Specifications of verifier programs

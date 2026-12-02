@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CFinRes
+  Guest.Functions.Whir.CFinRes
 
   A non-final level's residual in the finish, honestly: its pointers materialized, `λ⁻¹` read, the
   call of `level_residual`, its sums into `inner_chain`.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinRs
-public import LeanVM.Guest.B1.Whir.CLevel
-public import LeanVM.Guest.B1.Place.OsProtoSpec
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Whir.CFinRs
+public import Guest.Functions.Whir.CLevel
+public import Guest.Functions.Place.OsProtoSpec
+public import Guest.Data.NameStrings
 
 /-!
 # The residuals, honestly

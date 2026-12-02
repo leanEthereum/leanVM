@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerT
+  Guest.Functions.KeccakGkr.LayerT
 
   `keccak_layer`'s two specializations as one template (`layerT first`), section by section.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.Prod
-public import LeanVM.Guest.B1.KeccakGkr.LayerRmfe
-public import LeanVM.Guest.B1.KeccakGkr.EqFrame
-public import LeanVM.Guest.B1.Bits.GrindData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.Prod
+public import Guest.Functions.KeccakGkr.LayerRmfe
+public import Guest.Functions.KeccakGkr.EqFrame
+public import Guest.Functions.Bits.GrindData
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
+import Guest.StmtsAppend
 
 /-!
 # `keccak_layer` as a template

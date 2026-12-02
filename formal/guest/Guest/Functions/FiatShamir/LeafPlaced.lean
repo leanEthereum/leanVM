@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Fs.LeafPlaced
+  Guest.Functions.FiatShamir.LeafPlaced
 
   Leaf callees, placed and bounded (`CompleteRelB`), from their `Rel`-level meaning and the kernel's
   check of their bodies (`LeafSpecOk`).
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Budget.LiftB
-public import LeanVM.Guest.B1.Bits.GrindPlaced
+public import Guest.CompletenessBounds.LiftB
+public import Guest.Functions.Bits.GrindPlaced
 
 /-!
 # Leaf callees, placed and bounded

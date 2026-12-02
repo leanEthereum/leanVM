@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.StaticWords
+  Guest.Memory.StaticWords
 
   The words of a call tree from the static checker counting words at the frame sizes, hand bounds
   for some functions taken as hypotheses.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.StaticSound
+public import Guest.Memory.StaticSound
 
 /-!
 # Words from the checker

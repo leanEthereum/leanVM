@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Bus
+  Guest.Functions.VerifySub.Bus
 
   `verify_sub`'s bus challenges: the bus grind, the sixteen slot weights and `β`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Ood
-public import LeanVM.Guest.B1.VerifySub.Known
-public import LeanVM.Guest.B1.VerifySub.Split
-public import LeanVM.Guest.B1.Bits.BusGrind
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import Guest.Functions.VerifySub.Ood
+public import Guest.Functions.VerifySub.Known
+public import Guest.Functions.VerifySub.Split
+public import Guest.Functions.Bits.BusGrind
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The bus challenges

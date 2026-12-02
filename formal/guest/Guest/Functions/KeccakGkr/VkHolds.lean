@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkHolds
+  Guest.Functions.KeccakGkr.VkHolds
 
   `verify_keccak`'s core IR computes its meaning: the sections of `vkT`, composed by `vk_runsTo`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkChecks
-public import LeanVM.Guest.B1.KeccakGkr.VkBody
-public import LeanVM.Guest.B1.KeccakGkr.VkChain
-public import LeanVM.Guest.B1.KeccakGkr.VkFirst
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.KeccakGkr.VkChecks
+public import Guest.Functions.KeccakGkr.VkBody
+public import Guest.Functions.KeccakGkr.VkChain
+public import Guest.Functions.KeccakGkr.VkFirst
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_keccak`, assembled

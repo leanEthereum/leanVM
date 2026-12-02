@@ -1,29 +1,29 @@
 /-
-  LeanVM.Guest.EndExecFinal
+  Guest.EndExecFinal
 
   The executor's completeness on the guest: every proved part wired into `ExecGaps`.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecHonest
-public import LeanVM.Guest.ProverGuest
-public import LeanVM.Guest.CoreMode.Fam.Res
-public import LeanVM.Guest.EndExecCore
-public import LeanVM.Guest.CoreMode.Gen.Certs
-public import LeanVM.Guest.CoreMode.Gen.AnyLinkOk
-public import LeanVM.Guest.EndExecYDeployed
-public import LeanVM.Guest.EndExecYWitCells
-public import LeanVM.Guest.EndExecYShape
-public import LeanVM.Guest.EndExecACur
-public import LeanVM.Guest.EndExecAKeep
-public import LeanVM.Guest.EndExecAGaps
-public import LeanVM.Guest.EndExecAUsed
-public import LeanVM.Guest.EndExecAExtra
-public import LeanVM.Guest.EndExecCAlign
-public import LeanVM.Guest.Budget.MainExact
-public import LeanVM.Guest.EndExecW
-public import LeanVM.Guest.CoreMode.Fam.ResGaps
+public import Guest.EndExecHonest
+public import Guest.ProverGuest
+public import Guest.CoreMode.Fam.Res
+public import Guest.EndExecCore
+public import Guest.CoreMode.Gen.Certs
+public import Guest.CoreMode.Gen.AnyLinkOk
+public import Guest.EndExecYDeployed
+public import Guest.EndExecYWitCells
+public import Guest.EndExecYShape
+public import Guest.EndExecACur
+public import Guest.EndExecAKeep
+public import Guest.EndExecAGaps
+public import Guest.EndExecAUsed
+public import Guest.EndExecAExtra
+public import Guest.EndExecCAlign
+public import Guest.CompletenessBounds.MainExact
+public import Guest.EndExecW
+public import Guest.CoreMode.Fam.ResGaps
 
 @[expose] public section
 
@@ -127,7 +127,7 @@ theorem prover_guestExecution_eq (s : NodeStatement) (w : NodeWitness) :
 
 /-- **The executor runs the guest program to completion on the statement's advice**, unless a
 child's proof exhibits a Keccak-256 collision: `Statement/`'s `GuestExecutionComplete`, the field
-`guestExecutionComplete` of `Statement.Theorems`. -/
+`guestExecutionComplete` of `Guest.Statement.Theorems`. -/
 theorem guestExecution_complete_holds : Completeness.GuestExecutionComplete :=
   fun s w hrel hlim ↦ (honestAdvice_complete s w hrel hlim).imp_left
     fun ⟨t, he, hv, hsz⟩ ↦ ⟨t, (prover_guestExecution_eq s w).trans he, hv, hsz⟩

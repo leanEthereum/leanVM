@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Main.MainPushes
+  Guest.Functions.Main.MainPushes
 
   On an honest run, `main`'s entries (`mainOwnPops`) are `Hints.honestPushes`', stream by stream, given its callees' entries against their segments.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainPops
-public import LeanVM.Guest.B1.Main.RawPushes
-public import LeanVM.Guest.B1.Main.MainHonestFit
+public import Guest.Functions.Main.MainPops
+public import Guest.Functions.Main.RawPushes
+public import Guest.Functions.Main.MainHonestFit
 
 /-!
 # `main`'s entries against the honest pushes

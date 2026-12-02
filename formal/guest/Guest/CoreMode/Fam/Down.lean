@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.Down
+  Guest.CoreMode.Fam.Down
 
   Facts carried down a valid tree, from each caller to its callees: an induction over the placed
   instances, the call sites of a body, and the atoms every returning path passes.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.SelDefs
-public import LeanVM.Guest.Memory.SizeTotal
+public import Guest.CoreMode.Fam.SelDefs
+public import Guest.Memory.SizeTotal
 
 /-!
 # Facts carried down a valid tree

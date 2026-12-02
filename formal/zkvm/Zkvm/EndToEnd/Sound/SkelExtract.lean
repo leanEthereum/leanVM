@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Sound.SkelExtract
+  Zkvm.EndToEnd.Sound.SkelExtract
 
   The agreement-set extractor with the verifier's replay driven by its skeleton: it returns what
   the computed extractor returns.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Sound.SkelDecode
-public import LeanVM.Protocol.EndToEnd.Sound.ExtractorC
+public import Zkvm.EndToEnd.Sound.SkelDecode
+public import Zkvm.EndToEnd.Sound.ExtractorC
 
 /-!
 # The extractor over the skeleton

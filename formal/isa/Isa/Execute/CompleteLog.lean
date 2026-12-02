@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Prover.ExecuteHint
+public import Isa.Execute.Hint
 
 /-!
 # The executor's logarithms are complete

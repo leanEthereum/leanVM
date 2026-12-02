@@ -1,19 +1,19 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.column_selector.CsQ
+  Guest.CoreMode.Fn.column_selector.CsQ
 
   `column_selector`'s arguments at its instances (`CsQ`), carried down from the terminal's dispatch.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.check_opening_terminal.TermQ
-public import LeanVM.Guest.CoreMode.Fn.column_selector.ResCs
-public import LeanVM.Guest.B1.Terminal.TermFacts
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fn.check_opening_terminal.TermQ
+public import Guest.CoreMode.Fn.column_selector.ResCs
+public import Guest.Functions.Terminal.TermFacts
+public import Guest.CoreMode.Fam.RefAll
+import Guest.ValRef
+import Guest.Data.ValNames.«check_opening_terminal»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `column_selector`'s arguments

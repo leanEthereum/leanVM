@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.BusSpec
+  Zkvm.EndToEnd.Front.BusSpec
 
   Specifications of the verifier program's building blocks with doom on a relation: reading
   scalars, a sumcheck round in either mode, and a sequence of rounds, from the security of the
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Protocol.Compile.SpecRules.Leaves
-public import LeanVM.Protocol.EndToEnd.Front.BusDoom
-public import LeanVM.Protocol.EndToEnd.Front.CommitDoom
-public import LeanVM.Protocol.ToArkLib.SumcheckRound
-public import LeanVM.Protocol.Spine.Instance
-import LeanVM.Protocol.Verifier
+public import Iop.RoundByRound.SpecRules.Leaves
+public import Zkvm.EndToEnd.Front.BusDoom
+public import Zkvm.EndToEnd.Front.CommitDoom
+public import Zkvm.Bridges.ToArkLib.SumcheckRound
+public import Zkvm.Piop.Spine.Instance
+import Zkvm.Verifier
 
 /-!
 # Building blocks with doom on a relation

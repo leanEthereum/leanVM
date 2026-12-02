@@ -1,20 +1,20 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.Base
+  Guest.Functions.Tables.VerifyTables.Base
 
   `verify_tables`' body as facts of a valuation: its 14 chunks, read by position.
 -/
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.B1.Tables.Basic
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.KernelRfl
+public import Guest.CoreRef
+public import Guest.Functions.Tables.Basic
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+import Guest.StmtsAppend
+import Guest.KernelRfl
 meta import Lean.Elab.Term
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_tables`' body

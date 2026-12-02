@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Common.PopsSeg
+  Guest.Functions.Common.PopsSeg
 
   A valid node's pops, read statement by statement off its body: a block that cannot return falls through before the rest of the body, so the body's pops split along it, a mute block's are nothing, an atom's its own, a call's or a dispatch's its callee's.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Common.MutePops
+public import Guest.Functions.Common.MutePops
 
 /-!
 # Pops along a body

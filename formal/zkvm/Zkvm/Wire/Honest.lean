@@ -1,11 +1,11 @@
 module
 
-public import LeanVM.Protocol.Verifier.Cost
-public import LeanVM.Protocol.Verifier.Deferred
-public import LeanVM.Wire.Spec
-public import LeanVM.Protocol.Compile.Prover
-public import LeanVM.Protocol.Compile.Rom.Prover
-public import LeanVM.Prover.Assemble
+public import Zkvm.Verifier.Cost
+public import Zkvm.Verifier.Deferred
+public import Zkvm.Wire.Spec
+public import Zkvm.FiatShamir.Compile.Prover
+public import Zkvm.FiatShamir.Compile.Rom.Prover
+public import Zkvm.Prover.Assemble
 
 -- LeanVM/Wire/HonestShape.lean
 section

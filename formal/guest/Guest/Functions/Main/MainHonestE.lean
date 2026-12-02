@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainHonestE
+  Guest.Functions.Main.MainHonestE
 
   `main` on a node's honest run within its words, its callees' trees popping given entries and every node exact on
   the memory: the free callees by kernel check, the others given.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
-public import LeanVM.Guest.Budget.BoundedE
-public import LeanVM.Guest.Exact.Kids
-public import LeanVM.Guest.Exact.FreeMain
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainHonestBudgetBR
+public import Guest.CompletenessBounds.BoundedE
+public import Guest.Exact.Kids
+public import Guest.Exact.FreeMain
+public import Guest.Data.NameStrings
 
 /-!
 # `main` on an honest run, every node exact

@@ -1,9 +1,9 @@
 module
 
-public import Statement.CostMachine
-import LeanVM.Facts.Encode
-import LeanVM.Protocol.Verifier.Cost
-import LeanVM.Wire.Honest
+public import Zkvm.Statement.CostMachine
+import Zkvm.Facts.Encode
+import Zkvm.Verifier.Cost
+import Zkvm.Wire.Honest
 
 /-!
 # An accepted proof's extractor input is short

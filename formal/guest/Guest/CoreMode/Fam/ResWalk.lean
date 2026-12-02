@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.ResWalk
+  Guest.CoreMode.Fam.ResWalk
 
   The facts of `Fam/TabDefs.lean`'s hints and the walkers' monotonicity, so that a check at the generator's hints gives
   the check it stands for.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.TabDefs
-public import LeanVM.Guest.CoreMode.Fam.Down
-public import LeanVM.Guest.Memory.ScopeDefs
-public import LeanVM.Guest.Bridge.PairDefs
-public import LeanVM.Guest.Memory.Family
+public import Guest.CoreMode.Fam.TabDefs
+public import Guest.CoreMode.Fam.Down
+public import Guest.Memory.ScopeDefs
+public import Guest.Bridge.PairDefs
+public import Guest.Memory.Family
 
 /-!
 # Hints and walkers

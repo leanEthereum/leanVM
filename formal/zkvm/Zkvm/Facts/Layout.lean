@@ -1,5 +1,5 @@
 /-
-  LeanVM.Facts.Layout
+  Zkvm.Facts.Layout
 
   The verifier's stack, on the specification's side: every column's log-size over the tables'
   heights, the stacked columns, and the stack's log-size.
@@ -7,8 +7,8 @@
 
 module
 
-public import Statement.Verifier.Layout
-import LeanVM.ToMathlib.List
+public import Zkvm.Statement.Verifier.Layout
+import Iop.ToMathlib.List
 
 /-!
 # The stack's layout

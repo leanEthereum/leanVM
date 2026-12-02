@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ChildListCRec
+  Guest.Functions.Digest.ChildListCRec
 
   A child claim record, completely: on an evaluated valuation, its atoms hold at honest slots; a
   block of records with the state's loads and stores around them holds.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListCChk
-public import LeanVM.Guest.B1.Digest.ClaimListCLast
+public import Guest.Functions.Digest.ChildListCChk
+public import Guest.Functions.Digest.ClaimListCLast
 
 /-!
 # A claim record, completely

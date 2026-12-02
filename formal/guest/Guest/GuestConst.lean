@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.GuestConst
+  Guest.GuestConst
 
   `guest_const% C`: the value of the guest's global constant `C`, as a literal.
 -/

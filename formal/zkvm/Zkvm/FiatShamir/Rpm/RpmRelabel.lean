@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Rpm.RpmRelabel
+  Zkvm.FiatShamir.Rpm.RpmRelabel
 
   The random-permutation experiment of `Statement/LeanVm.lean`, on lane states, is the real world
   of `common`'s transfer game, on byte states.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Protocol.Rpm.Game
+public import Zkvm.FiatShamir.Rpm.Game
 import Common.Keccak
-public import LeanVM.Protocol.WithHash
+public import Zkvm.FiatShamir.WithHash
 
 @[expose] public section
 

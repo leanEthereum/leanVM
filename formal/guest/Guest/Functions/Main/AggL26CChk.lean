@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.AggL26CChk
+  Guest.Functions.Main.AggL26CChk
 
   `aggregate_claims_loop1` (a child's record: the power of `λ` and the running claim) and
   `aggregate_claims_loop2` (a child's weight), evaluated (by kernel evaluation), for their
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.AggCLib
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop1»
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop2»
+public import Guest.Functions.Main.AggCLib
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«aggregate_claims_loop1»
+import Guest.Data.ValNames.«aggregate_claims_loop2»
 
 namespace LeanVM.Guest.B1.Main
 

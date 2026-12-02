@@ -1,8 +1,8 @@
-import LeanVM.Prover.Fast.Copy
-import Statement.Verifier.Lib
-import Statement.LeanVmVerifier
-import LeanVM.Facts.Verifier
-import Statement.Machine
+import Zkvm.Prover.Fast.Copy
+import Zkvm.Statement.Verifier.Lib
+import Pcs.Statement.Parameters
+import Zkvm.Facts.Verifier
+import Cost.Statement.Machine
 
 /-!
 # The verifier, compiled with `E`'s word-level arithmetic
@@ -88,7 +88,9 @@ end LeanVM.Protocol.Verifier
 
 open LeanVM.Parameters LeanVM.Prover.Fast
 
-fast_copy_modules_final Statement.LeanVmVerifier Statement.Verifier
+fast_copy_modules_final Pcs.Statement.Parameters Common.Statement.Verifier Iop.Statement.Multilinear
+  Iop.Statement.Stack Iop.Statement.Sumcheck Pcs.Statement.RingSwitch Pcs.Statement.Whir
+  Zkvm.Statement.Verifier
 
 namespace LeanVM.Protocol.Verifier
 

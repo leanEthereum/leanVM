@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Compile.SpecRules.Bind
+  Iop.RoundByRound.SpecRules.Bind
 
   The structural rules of the specification calculus: consequence, sequencing (`Spec.bind`),
   and case splits on values.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Protocol.Compile.SpecRules.Basic
+public import Iop.RoundByRound.SpecRules.Basic
 
 /-!
 # Structural rules for specifications

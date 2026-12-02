@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Channels
+  Zkvm.Piop.Arithmetization.Channels
 
   The three bus interactions of leanISA as six Clean channels, the image a channel guarantee is
   stated against, the two read gadgets, and the bus data of every channel.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Parameters.CleanField
-public import LeanVM.Semantics.Lemmas
-public import LeanVM.Arithmetization.Bytecode
+public import Zkvm.Parameters.CleanField
+public import Isa.Semantics.Lemmas
+public import Zkvm.Piop.Arithmetization.Bytecode
 public import Clean.Circuit.Basic
 public import Clean.Utils.Tactics.ProvableStructDeriving
 public import Mathlib.Data.Nat.Log

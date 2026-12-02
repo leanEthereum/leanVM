@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Whir.Facts2
+  Guest.Functions.Whir.Facts2
 
   Size 2's facts at each rate, by kernel evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.Facts
+public import Guest.Functions.Whir.Facts
 
 namespace LeanVM.Guest.B1.Whir
 

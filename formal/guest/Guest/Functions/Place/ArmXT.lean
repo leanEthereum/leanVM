@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.ArmXT
+  Guest.Functions.Place.ArmXT
 
   The predicate an arm of `open_stacked` asks of its callees' trees for exactness, and the callees it holds of for
   free.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmExactDef
-public import LeanVM.Guest.B1.Place.OsMean
-public import LeanVM.Guest.Budget.Bounded
+public import Guest.Functions.Place.ArmExactDef
+public import Guest.Functions.Place.OsMean
+public import Guest.CompletenessBounds.Bounded
 
 /-!
 # The arms' callees' exactness predicate

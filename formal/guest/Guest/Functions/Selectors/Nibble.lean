@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.Nibble
+  Guest.Functions.Selectors.Nibble
 
   The inline nibble gadgets `sel_eq_nibble` and `sel_g_nibble` as templates over their first
   values and pointers, and what they store.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.SelectorTables
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Selectors.SelectorTables
+import Guest.StmtsAppend
 
 /-!
 # `sel_eq_nibble`, `sel_g_nibble`

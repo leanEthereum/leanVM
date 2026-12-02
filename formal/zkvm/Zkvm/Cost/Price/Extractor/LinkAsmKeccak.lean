@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkKit
-public import LeanVM.Ram.Extractor.CompiledEntry
-public import LeanVM.Ram.Price.Extractor.AsmKeccak
+public import Zkvm.Cost.Price.Extractor.LinkKit
+public import Zkvm.Cost.Extractor.CompiledEntry
+public import Zkvm.Cost.Price.Extractor.AsmKeccak
 
 /-!
 # Compiled prices within the models: Keccak-f

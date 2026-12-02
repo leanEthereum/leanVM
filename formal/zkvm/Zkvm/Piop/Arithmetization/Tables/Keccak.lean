@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Tables.Keccak
+  Zkvm.Piop.Arithmetization.Tables.Keccak
 
   The `KECCAK` table: one Clean component per row, sound and complete for the relation the row
   refines, its bindings to an image together with `execute` of the instruction it names, under
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Arithmetization.Tables.Basic
-public import LeanVM.Semantics.KeccakCells
+public import Zkvm.Piop.Arithmetization.Tables.Basic
+public import Isa.Semantics.KeccakCells
 public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
 public import Mathlib.Algebra.CharP.Two

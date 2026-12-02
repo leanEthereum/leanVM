@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B2C.Tail
+  Guest.BytecodeLevel.Tail
 
   How a compiled function's body ends: its return, and a loop helper's tail call.
 -/
 
 module
 
-public import LeanVM.Guest.Check
+public import Guest.Check
 
 /-!
 # A body's end

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.CCapsRun
+  Guest.Functions.Whir.CCapsRun
 
   `CapsAgree` read at the honest run's levels: each level's openings agree wherever they meet.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CRunBack
-public import LeanVM.Guest.B1.VerifySub.RunId
+public import Guest.Functions.Whir.CRunBack
+public import Guest.Functions.VerifySub.RunId
 
 /-!
 # The caps agree, level by level

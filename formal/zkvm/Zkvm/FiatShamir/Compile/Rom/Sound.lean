@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Compile.Rom.Sound
+  Zkvm.FiatShamir.Compile.Rom.Sound
 
   The random-oracle theorem of the compiled verifier: Fiat-Shamir over a duplex sponge with proof
   of work and Merkle commitments (BCS) turns a doom certificate of a verifier program into a bound
@@ -9,11 +9,11 @@
 
 module
 
-import LeanVM.Protocol.Compile.Rom.Step
-import LeanVM.Protocol.Compile.Rom.Final
-public import LeanVM.Protocol.Compile.Rom.Bridge
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.Compile.Rom.Potential
+import Zkvm.FiatShamir.Compile.Rom.Step
+import Zkvm.FiatShamir.Compile.Rom.Final
+public import Zkvm.FiatShamir.Compile.Rom.Bridge
+public import Zkvm.FiatShamir.WithHash
+public import Zkvm.FiatShamir.Compile.Rom.Potential
 
 /-!
 # The random-oracle theorem of the compiled verifier

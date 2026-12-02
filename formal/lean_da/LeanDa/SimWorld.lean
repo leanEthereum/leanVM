@@ -6,8 +6,8 @@ public import Common.SimDefs
 public import Common.Duplex.Calls
 public import Common.Lanes
 public import LeanDa.WithHash
-public import Statement.Field
-public import Statement.LeanDa
+public import Common.Statement.Field
+public import LeanDa.Statement.LeanDa
 public import Common.HashOracle
 public import LeanDa.Scheme
 public import LeanDa.Commitment

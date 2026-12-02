@@ -1,9 +1,9 @@
-import LeanVM.Protocol.Compile.Prover
-import LeanVM.Protocol.WithHash
-import LeanVM.Protocol.Compile.Rom.Sound
-import LeanVM.Protocol.Compile.Cost
-import LeanVM.Protocol.Compile.SpecRules.Leaves
-import LeanVM.Protocol.Compile.SpecRules.Cert
+import Zkvm.FiatShamir.Compile.Prover
+import Zkvm.FiatShamir.WithHash
+import Zkvm.FiatShamir.Compile.Rom.Sound
+import Zkvm.FiatShamir.Compile.Cost
+import Iop.RoundByRound.SpecRules.Leaves
+import Zkvm.FiatShamir.Compile.SpecRules.Cert
 
 -- tests/LeanVMTests/Protocol/Compile/Prover.lean
 section

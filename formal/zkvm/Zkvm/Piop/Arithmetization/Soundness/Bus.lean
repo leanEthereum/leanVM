@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Soundness.Bus
+  Zkvm.Piop.Arithmetization.Soundness.Bus
 
   What a satisfying witness sends on the bus: the verifier's two states, the rows of the six
   opcode tables in their shared shape, the memory block's seed and finalize of the image, and the
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Arithmetization.Soundness.Rows
-public import LeanVM.Arithmetization.Completeness.Satisfied
+public import Zkvm.Piop.Arithmetization.Soundness.Rows
+public import Zkvm.Piop.Arithmetization.Completeness.Satisfied
 
 @[expose] public section
 

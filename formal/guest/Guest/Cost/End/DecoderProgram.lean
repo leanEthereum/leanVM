@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Decoder.CompiledEntry
-public import LeanVM.Ram.Size
+public import Guest.Cost.Decoder.CompiledEntry
+public import Cost.Size
 
 /-!
 # The decoder's program

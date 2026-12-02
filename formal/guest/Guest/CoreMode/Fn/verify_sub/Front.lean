@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_sub.Front
+  Guest.CoreMode.Fn.verify_sub.Front
 
   `verify_sub`'s front as its callees see it: the words its runs read from the proof stream, and its
   sponges carried, for the cursors it hands `verify_tables` and `verify_keccak`.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.SoundOf
-public import LeanVM.Guest.Child.Reads
-public import LeanVM.Guest.B1.Common.Run
-public import LeanVM.Guest.CoreMode.Fam.ResF
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import Guest.Functions.VerifySub.SoundOf
+public import Guest.Child.Reads
+public import Guest.Functions.Common.Run
+public import Guest.CoreMode.Fam.ResF
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
 
 /-!
 # `verify_sub`'s front, read

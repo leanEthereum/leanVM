@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainCoverLemmas
+  Guest.Functions.Main.MainCoverLemmas
 
   `main`'s honest words, read: the claims held directly, the coverage table's word at every slot
   (its taker's mark), the claim tables' cells at every slot, the byte table; each on every memory
@@ -8,13 +8,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoals
-public import LeanVM.Guest.B1.Main.Basic
-public import LeanVM.Guest.B1.Sig.Bytes
-public import LeanVM.Guest.B1.Da.AtBase
-public import LeanVM.Protocol.Verifier.Load
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainGoals
+public import Guest.Functions.Main.Basic
+public import Guest.Functions.Sig.Bytes
+public import Guest.Functions.Da.AtBase
+public import Zkvm.Verifier.Load
+public import Guest.AcceptableChild
+public import Guest.Data.NameStrings
 
 /-!
 # Reading `main`'s honest words

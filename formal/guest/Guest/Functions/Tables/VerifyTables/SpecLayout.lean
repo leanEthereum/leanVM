@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.SpecLayout
+  Guest.Functions.Tables.VerifyTables.SpecLayout
 
   The layout `verify_tables` runs against, from the specification's side: the bytecode's
   log-size, the tables' heights and the three sides' blocks, table by table, and their sizes.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.FormsPad
-public import LeanVM.Guest.B1.Tables.Vt.Sels
-public import LeanVM.Protocol.EndToEnd.Complete.FlushesCount
-public import LeanVM.Protocol.EndToEnd.Complete.FlushesC
-public import LeanVM.Protocol.EndToEnd.Complete.BusSide
+public import Guest.Functions.Tables.VerifyTables.FormsPad
+public import Guest.Functions.Tables.VerifyTables.Sels
+public import Zkvm.EndToEnd.Complete.FlushesCount
+public import Zkvm.EndToEnd.Complete.FlushesC
+public import Zkvm.EndToEnd.Complete.BusSide
 
 /-!
 # The layout

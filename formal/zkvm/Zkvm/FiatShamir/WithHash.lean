@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.WithHash
+  Zkvm.FiatShamir.WithHash
 
   The verifier, the honest prover and the random-permutation experiments with Keccak-256 a call of
   its own, beside the permutation: the form the proofs reason in. The statement's are over the
@@ -9,9 +9,9 @@
 
 module
 
-import LeanVM.Protocol.Extraction.Extractor
-public import LeanVM.Protocol.RunWithHash
-public import Statement.LeanVm
+import Zkvm.Extraction.Extractor
+public import Zkvm.FiatShamir.RunWithHash
+public import Zkvm.Statement.LeanVm
 public import CompPoly.Univariate.Basic
 
 /-!

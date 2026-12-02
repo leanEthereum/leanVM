@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Guest.Fast.SpWotsTablesCheck
-public import LeanVM.Guest.Fast.Wots
+public import Guest.Fast.SpWotsTablesCheck
+public import Guest.Fast.Wots
 
 /-!
 # `sp_wots`' chain starts, computable

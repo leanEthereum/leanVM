@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Eq.RsLoop
+  Guest.Functions.Eq.RsLoop
 
   B1 for `rs_eq_run_loop0`, the chunked loop of `rs_eq_run`, and `mul_range` loops whose body calls.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Eq.RsRows
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Value.FieldBits
+public import Guest.Functions.Eq.RsRows
+public import Guest.Data.NameStrings
+import Guest.Functions.Common.Vc
+import Guest.Value.FieldBits
 
 /-!
 # `rs_eq_run_loop0` (`rs_eq_run`'s `mul_range` loop, lean_ethereum.py at leanVM

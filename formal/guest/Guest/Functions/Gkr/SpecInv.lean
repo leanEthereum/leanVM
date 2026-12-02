@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.SpecInv
+  Guest.Functions.Gkr.SpecInv
 
   The specification's GKR walk read back from an accepting run: each step's rounds and children,
   the states and sponges between steps, as functions of the words the run reads.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Spec
-public import LeanVM.Guest.B1.Tables.RunF
+public import Guest.Functions.Gkr.Spec
+public import Guest.Functions.Tables.RunF
 
 /-!
 # The GKR walk, read back

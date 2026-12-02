@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.VerifySub.CLoads
+  Guest.Functions.VerifySub.CLoads
 
   `verify_sub`'s loads on an honest child read the caller's words or its own buffers.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.CSig
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import Guest.Functions.VerifySub.CSig
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The loads' regions

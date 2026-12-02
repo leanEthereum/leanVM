@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Terminal.Interface
+  Guest.Functions.Terminal.Interface
 
   `InterfaceP.lean`'s statements at the guest's `coreProgram`.
 -/
 
 module
 
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.B1.Terminal.InterfaceP
+public import Guest.CoreData
+public import Guest.Functions.Terminal.InterfaceP
 
 namespace LeanVM.Guest.B1.VerifySub
 

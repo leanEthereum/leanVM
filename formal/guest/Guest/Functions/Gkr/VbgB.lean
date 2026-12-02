@@ -1,19 +1,19 @@
 /-
-  LeanVM.Guest.B1.Gkr.VbgB
+  Guest.Functions.Gkr.VbgB
 
   `verify_bus_gkr`'s callee `verify_bus_gkr_loop0` within its words on the honest buffers.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Gkr.VbgAt
-public import LeanVM.Guest.B1.Gkr.VbgBound
-public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.B1.Tables.FlatLiftT
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
-public import LeanVM.Guest.B1.Gkr.VbgBuf
+public import Guest.Functions.Gkr.VbgAt
+public import Guest.Functions.Gkr.VbgBound
+public import Guest.Memory.LoopPre
+public import Guest.Functions.Tables.FlatLiftT
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_bus_gkr»
+public import Guest.Functions.Gkr.VbgBuf
 
 /-!
 # `verify_bus_gkr`'s callees, within their words

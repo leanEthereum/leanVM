@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.OodBind
+  Zkvm.EndToEnd.Front.OodBind
 
   The commitment's out-of-domain sample binds it: after the grind and the point `z₀`, the stack
   word's candidates are separated at `z₀` except with probability `C(L, 2)·μ/|E|`, and then at
@@ -8,12 +8,12 @@
 
 module
 
-import LeanVM.Protocol.EndToEnd.Candidates
-import LeanVM.Protocol.EndToEnd.Front.LayoutArith
-import LeanVM.Protocol.ToArkLib.Whir.Ood
-import LeanVM.Protocol.Whir.Sound.Prob
-public import LeanVM.Protocol.EndToEnd.Claims
-public import LeanVM.Protocol.Compile.SpecRules.Leaves
+import Pcs.Whir.Candidates
+import Zkvm.EndToEnd.Front.LayoutArith
+import Iop.Proximity.Ood
+import Iop.RoundByRound.Prob
+public import Zkvm.EndToEnd.Claims
+public import Iop.RoundByRound.SpecRules.Leaves
 public import ArkLib.Data.CodingTheory.ReedSolomon
 
 /-!

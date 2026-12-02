@@ -1,21 +1,21 @@
 /-
-  LeanVM.Guest.B1.Bits.Tables
+  Guest.Functions.Bits.Tables
 
   B1 for `exponent_tables`: the read-only exponent table.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Bits.Meaning
-public import LeanVM.Guest.B1.Common.Find
-public import LeanVM.Guest.GuestConst
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.LitRef
-import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.Data.ValNames.«exponent_tables»
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Bits.Meaning
+public import Guest.Functions.Common.Find
+public import Guest.GuestConst
+import Guest.ValRef
+import Guest.LitRef
+import Guest.Data.Consts
+import Guest.Data.ValNames.«exponent_tables»
+meta import Guest.KernelRfl
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `exponent_tables`

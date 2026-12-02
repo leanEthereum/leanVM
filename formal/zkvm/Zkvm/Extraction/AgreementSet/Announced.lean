@@ -1,23 +1,23 @@
 module
 
-public import Statement.CostMachine
-public import LeanVM.Protocol.Extraction.AS.Lite
-public import LeanVM.Protocol.EndToEnd.Sound.SkelPairs
-import all LeanVM.Protocol.Extraction.AS.Lite
-import all LeanVM.Protocol.EndToEnd.Sound.SkelPairs
-import all LeanVM.Protocol.EndToEnd.Sound.SkelDecode
-import all LeanVM.Protocol.EndToEnd.Sound.AgreementExtractor
-import all LeanVM.Protocol.Extraction.Fast.AfterRoot
-import all Statement.CostMachine
-import all Statement.LeanVmVerifier
-import all Statement.Verifier.Transcript
-import all Statement.Verifier.Multilinear
-import all Statement.Verifier.Layout
-import all Statement.Verifier.Bus
-import all Statement.Verifier.Whir
-import all Statement.Verifier.Keccak
-import all Statement.Verifier.RingSwitch
-import all Statement.Verifier.Lib
+public import Zkvm.Statement.CostMachine
+public import Zkvm.Extraction.AgreementSet.Lite
+public import Zkvm.EndToEnd.Sound.SkelPairs
+import all Zkvm.Extraction.AgreementSet.Lite
+import all Zkvm.EndToEnd.Sound.SkelPairs
+import all Zkvm.EndToEnd.Sound.SkelDecode
+import all Zkvm.EndToEnd.Sound.AgreementExtractor
+import all Zkvm.Extraction.Fast.AfterRoot
+import all Zkvm.Statement.CostMachine
+import all Pcs.Statement.Parameters
+import all Common.Statement.Verifier.Transcript
+import all Iop.Statement.Multilinear
+import all Zkvm.Statement.Verifier.Layout
+import all Zkvm.Statement.Verifier.Bus
+import all Pcs.Statement.Whir
+import all Zkvm.Statement.Verifier.Keccak
+import all Pcs.Statement.RingSwitch
+import all Zkvm.Statement.Verifier.Lib
 
 /-!
 # The announced stack size

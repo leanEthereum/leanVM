@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.ResLoop
+  Guest.Functions.Whir.ResLoop
 
   The residual loop of `open_stacked` (`resBatch` queries' `residual_query` an iteration, two chains
   by `μ = 1/λ`), soundly.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Loops
-public import LeanVM.Guest.B1.Whir.ResQuery
+public import Guest.Functions.Whir.Loops
+public import Guest.Functions.Whir.ResQuery
 
 /-!
 # The residual loop

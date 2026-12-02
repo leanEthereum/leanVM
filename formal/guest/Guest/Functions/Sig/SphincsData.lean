@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsData
+  Guest.Functions.Sig.SphincsData
 
   `verify_sig_lean_sphincs` in the guest's core IR is the template `sBody`.
 -/
 
 module
 
-public import LeanVM.Guest.Pack.verify_sig_lean_sphincs.Core
-public import LeanVM.Guest.B1.Sig.SphincsT
-import LeanVM.Guest.KernelLit
+public import Guest.Pack.verify_sig_lean_sphincs.Core
+public import Guest.Functions.Sig.SphincsT
+import Guest.KernelLit
 
 namespace LeanVM.Guest.B1.Sig
 

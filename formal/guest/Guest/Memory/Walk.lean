@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.Walk
+  Guest.Memory.Walk
 
   A check of each element of a list with its index, in one walk (`walkOk`).
 -/

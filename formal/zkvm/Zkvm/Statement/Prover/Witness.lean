@@ -1,6 +1,6 @@
 module
 
-public import Statement.Verifier.Lib
+public import Zkvm.Statement.Verifier.Lib
 
 /-!
 # The witness of an execution, executable

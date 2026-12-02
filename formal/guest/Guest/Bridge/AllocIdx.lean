@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Bridge.AllocIdx
+  Guest.Bridge.AllocIdx
 
   Where a hint at an offset sits among a function's hints: the hints before its offset, its own
   offset's, and after; its index among the buffer hints, and what `bufsFirst` says around it.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Bridge.AllocCur
+public import Guest.Bridge.AllocCur
 
 /-!
 # A hint among the function's hints

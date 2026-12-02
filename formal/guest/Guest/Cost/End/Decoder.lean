@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.End.Budget
-public import LeanVM.Guest.DecodeBounds
-public import LeanVM.Ram.Side
+public import Zkvm.Cost.End.Budget
+public import Guest.DecodeBounds
+public import Zkvm.Cost.Side
 
 /-!
 # The guest decoder's end theorem on the RAM

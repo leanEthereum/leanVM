@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.FormsTie3
+  Guest.Functions.Tables.VerifyTables.FormsTie3
 
   Table 3's push and pull flushes are the guest's baked coordinate terms, by kernel evaluation
   of their canonical forms over `K`.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.FormsTie0
+public import Guest.Functions.Tables.VerifyTables.FormsTie0
 
 namespace LeanVM.Guest.B1.Tables
 

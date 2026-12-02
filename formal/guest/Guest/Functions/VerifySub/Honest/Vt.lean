@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.H.Vt
+  Guest.Functions.VerifySub.Honest.Vt
 
   `verify_tables`' honest data on an honest child (`ChildSegs.H`): the specification accepts it
   (`VtHonest.Ok`), it fits the deployed shapes (`VtShape`), and the tables' segment ends where the
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Runs
-public import LeanVM.Guest.B1.VerifySub.H.VtRun
+public import Guest.Functions.VerifySub.Honest.Runs
+public import Guest.Functions.VerifySub.Honest.VtRun
 
 /-!
 # `verify_tables`' honest data

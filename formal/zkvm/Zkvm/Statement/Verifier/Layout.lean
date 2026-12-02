@@ -1,9 +1,9 @@
 module
 
-public import Statement.Verifier.Multilinear
-public import Statement.Verifier.Stack
-public import Statement.LeanIsa
-public import Statement.LeanVmVerifier
+public import Iop.Statement.Multilinear
+public import Iop.Statement.Stack
+public import Isa.Statement.LeanIsa
+public import Pcs.Statement.Parameters
 
 /-!
 # The verifier's layout

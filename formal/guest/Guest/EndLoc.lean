@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.EndLoc
+  Guest.EndLoc
 
   B2, located: a valid execution's memory holds `main`'s body at its frame, its calls located.
 -/
 
 module
 
-public import LeanVM.Guest.End
-public import LeanVM.Guest.JumpTable
-public import LeanVM.Guest.Glob
-public import LeanVM.Guest.Located.Basic
+public import Guest.End
+public import Guest.JumpTable
+public import Guest.Glob
+public import Guest.Located.Basic
 
 /-!
 # `main` at its frame

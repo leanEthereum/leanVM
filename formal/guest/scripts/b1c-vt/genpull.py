@@ -1,6 +1,6 @@
 import os, sys
-# usage: python3 -I genpull.py  writes Tables/Vt/PullSels.lean (the pull side's selectors are the push side's).
-# First run: python3 -I dump.py ../../LeanVM/Guest/Data/Core00.lean vt_ir.txt (from this directory).
+# usage: python3 -I genpull.py  writes Tables/VerifyTables/PullSels.lean (the pull side's selectors are the push side's).
+# First run: python3 -I dump.py ../../Guest/Data/Core00.lean vt_ir.txt (from this directory).
 import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from genforms import *
 from mk import write
@@ -20,4 +20,4 @@ for t in range(6):
     L.append('  simp only [Atom.Holds] at '+' '.join(names))
     L.append('  rw ['+', '.join(names)+']')
     out.append('\n'.join(wrapl(x,'      ',98) if False else x for x in L))
-write('PullSels',"The pull side's table block selectors are the push side's, copied.",'LeanVM.Guest.B1.Tables.Vt.Base','\n\n'.join(out))
+write('PullSels',"The pull side's table block selectors are the push side's, copied.",'Guest.Functions.Tables.VerifyTables.Base','\n\n'.join(out))

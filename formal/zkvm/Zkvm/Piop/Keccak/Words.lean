@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Keccak.Words
+  Zkvm.Piop.Keccak.Words
 
   A `K` word as the sum of its bits times the powers `x^z`: the reading of the first claim's
   weights `x^z` (`crates/verifier/src/keccak.rs`) and of the committed words' bit slices.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.Keccak.Linear
-import LeanVM.Parameters.Field
+public import Zkvm.Piop.Keccak.Linear
+import Common.FieldBits
 
 /-!
 # Words and their bits

@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Sumcheck.Round4
+  Guest.Functions.Sumcheck.Round4
 
   One plain sumcheck round from a round record (`sumcheck_round4`, inlined): its facts.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sumcheck.Meaning
-public import LeanVM.Guest.B1.Common.Run
-public import LeanVM.Guest.B1.Common.Find
+public import Guest.Functions.Sumcheck.Meaning
+public import Guest.Functions.Common.Run
+public import Guest.Functions.Common.Find
 
 /-!
 # `sumcheck_round4` (TRIAGE #30)

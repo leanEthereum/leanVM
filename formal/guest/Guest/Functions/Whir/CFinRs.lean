@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.CFinRs
+  Guest.Functions.Whir.CFinRs
 
   A non-final level's residual chains and their sums into the inner chain, honestly.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinR
-public import LeanVM.Guest.B1.Whir.Residuals
+public import Guest.Functions.Whir.CFinR
+public import Guest.Functions.Whir.Residuals
 
 /-!
 # The residuals, honestly

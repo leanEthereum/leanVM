@@ -1,5 +1,5 @@
-import LeanVM.Arithmetization.Completeness.Bus
-import LeanVMTests.Arithmetization.Completeness.Fixture
+import Zkvm.Piop.Arithmetization.Completeness.Bus
+import ZkvmTests.Arithmetization.Completeness.Fixture
 
 /-!
 # Tests: the rows of executed instructions

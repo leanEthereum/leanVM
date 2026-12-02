@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.check_opening_terminal.Sound
+  Guest.CoreMode.Fn.check_opening_terminal.Sound
 
   `check_opening_terminal`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its exponent and dimension facts, from what `verify_sub` hands it (`TermQ`).
 -/
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.CoreMode.Fn.check_opening_terminal.TermQ
-public import LeanVM.Guest.CoreMode.Fn.check_opening_terminal.Data
+public import Guest.EndExecCoreRes
+public import Guest.CoreMode.Fn.check_opening_terminal.TermQ
+public import Guest.CoreMode.Fn.check_opening_terminal.Data
 
 namespace LeanVM.Guest.CoreMode.Own.check_opening_terminal
 

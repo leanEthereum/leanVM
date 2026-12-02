@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Placement.CertifyComplete
+  Guest.Functions.Placement.CertifyComplete
 
   `certify_placement`, completely: on a memory holding the base, the squares table and the rank
   keys, and its five buffers holding the groups' keys, sizes, `stackOffsets`'s group order, the
@@ -9,14 +9,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Placement.Certify
-public import LeanVM.Guest.B1.Placement.CompleteBase
-public import LeanVM.Guest.B1.Placement.Kappas
-public import LeanVM.Guest.B1.Selectors.LayoutBasic
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Placement.Certify
+public import Guest.Functions.Placement.CompleteBase
+public import Guest.Functions.Placement.Kappas
+public import Guest.Functions.Selectors.LayoutBasic
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«certify_placement»
+import Guest.StmtsAppend
 
 /-!
 # `certify_placement`, completely

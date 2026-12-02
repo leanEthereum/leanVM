@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.CoreMode.NzrNil
+  Guest.CoreMode.NzrNil
 
   The residual divisors' check of a function that has none, without a pass over its code.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreFacts
+public import Guest.CoreMode.CoreFacts
 
 /-!
 # No residual divisors, no pass

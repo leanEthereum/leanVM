@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.Bridge.JumpCellsIdx
+  Guest.Bridge.JumpCellsIdx
 
   The jump cells' data check of a compiled function, by index.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.JumpCellsDefs
-public import LeanVM.Guest.Bridge.ProgAlDefs
-public import LeanVM.Guest.B2C.Defs
+public import Guest.Bridge.JumpCellsDefs
+public import Guest.Bridge.ProgAlDefs
+public import Guest.BytecodeLevel.Defs
 
 /-!
 # The jump cells' check by index

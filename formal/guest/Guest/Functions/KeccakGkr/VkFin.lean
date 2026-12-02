@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkFin
+  Guest.Functions.KeccakGkr.VkFin
 
   `verify_keccak`'s inputs' check, the copy of their pack coordinates, the return
  .
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkIn
-public import LeanVM.Guest.B1.KeccakGkr.FoldT
-public import LeanVM.Guest.B1.KeccakGkr.LayerWeight0
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import Guest.Functions.KeccakGkr.VkIn
+public import Guest.Functions.KeccakGkr.FoldT
+public import Guest.Functions.KeccakGkr.LayerWeight0
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
 
 namespace LeanVM.Guest.B1.VerifySub
 

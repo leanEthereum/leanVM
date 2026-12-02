@@ -1,24 +1,24 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.gkr_layer.Fam
+  Guest.CoreMode.Fn.gkr_layer.Fam
 
   `gkr_layer`'s own residual families (`CoreMode/FnReg.lean`): its reads past its cursors.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
-public meta import LeanVM.Guest.CoreRef
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L1»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L1_L0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L1_L1»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L2_L0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L2_L1»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L3_L0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L3_L1»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.CoreRes
+public meta import Guest.CoreRef
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_layer__L»
+import Guest.Data.ValNames.«gkr_layer__L0_L0»
+import Guest.Data.ValNames.«gkr_layer__L0_L1»
+import Guest.Data.ValNames.«gkr_layer__L1_L0»
+import Guest.Data.ValNames.«gkr_layer__L1_L1»
+import Guest.Data.ValNames.«gkr_layer__L2_L0»
+import Guest.Data.ValNames.«gkr_layer__L2_L1»
+import Guest.Data.ValNames.«gkr_layer__L3_L0»
+import Guest.Data.ValNames.«gkr_layer__L3_L1»
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode
 

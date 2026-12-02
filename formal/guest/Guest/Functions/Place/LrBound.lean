@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Place.LrBound
+  Guest.Functions.Place.LrBound
 
   `level_residual` within every words bound of its trees, frames below `2^32`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.LrProof
-public import LeanVM.Guest.B1.Place.LpBound
-public import LeanVM.Guest.B1.Whir.DataSpec
-public import LeanVM.Guest.B1.Whir.HelperAll
+public import Guest.Functions.Place.LrProof
+public import Guest.Functions.Place.LpBound
+public import Guest.Functions.Whir.DataSpec
+public import Guest.Functions.Whir.HelperAll
 
 /-!
 # `level_residual` within a words bound

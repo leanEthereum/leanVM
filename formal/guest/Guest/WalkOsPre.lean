@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.WalkOsPre
+  Guest.WalkOsPre
 
   What `open_stacked`'s dispatch into `level_positions` writes: at the rate's arm, the squeezes'
   decodes, whose window pointers name windows (`QueryWinsOk`), the walk's obligation
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.WalkOsDefs
-public import LeanVM.Guest.B1.Whir.LpSound
-public import LeanVM.Guest.B1.Opening.QueriesWalk
-public import LeanVM.Guest.B1.Bits.QueryWindowsAll
+public import Guest.WalkOsDefs
+public import Guest.Functions.Whir.LpSound
+public import Guest.Functions.Opening.QueriesWalk
+public import Guest.Functions.Bits.QueryWindowsAll
 
 /-!
 # `level_positions`' windows

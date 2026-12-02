@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CFinEval
+  Guest.Functions.Whir.CFinEval
 
   Straight-line blocks evaluated: the values a block's statements define, in order, from a memory
   every admissible reader agrees on, and the block holding there.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CBlk
-public import LeanVM.Guest.Memory.Straight
+public import Guest.Functions.Whir.CBlk
+public import Guest.Memory.Straight
 
 /-!
 # Straight-line blocks, evaluated

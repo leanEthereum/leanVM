@@ -1,19 +1,19 @@
 /-
-  LeanVM.Guest.B1.VerifySub.CompleteSpec
+  Guest.Functions.VerifySub.CompleteSpec
 
   What a caller of `verify_sub` holds for its completeness: the exponent tables at `g^sqE`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Interface
-public import LeanVM.Guest.Limits
-public import LeanVM.Guest.Hints
-public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.B1.Bits.QueryWindowsAt
-public import LeanVM.Guest.B1.Bits.Log2Placed
-public import LeanVM.Guest.B1.Bits.Tables
-public import LeanVM.Guest.AcceptableChild
+public import Guest.Functions.VerifySub.Interface
+public import Guest.Limits
+public import Guest.Hints
+public import Guest.Memory.LiftPure
+public import Guest.Functions.Bits.QueryWindowsAt
+public import Guest.Functions.Bits.Log2Placed
+public import Guest.Functions.Bits.Tables
+public import Guest.AcceptableChild
 
 /-!
 # The caller's exponent tables

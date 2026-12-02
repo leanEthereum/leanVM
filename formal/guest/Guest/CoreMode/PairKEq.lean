@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.CoreMode.PairKEq
+  Guest.CoreMode.PairKEq
 
   The pairing's pass for the kernel (`pairGoK`) is the pass (`pairGo`).
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.PairDefs
+public import Guest.CoreMode.PairDefs
 
 /-!
 # The kernel's pass is the pass

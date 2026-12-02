@@ -1,4 +1,4 @@
-"""The deployed guest's alignment by index (`LeanVM/Guest/Bridge/ProgAlData.lean`, `ProgAl/*.lean`).
+"""The deployed guest's alignment by index (`Guest/Bridge/ProgAlData.lean`, `ProgAl/*.lean`).
 
 Reads each function's alignment context off the contexts `align.py` writes (`Bridge/Align/*.lean`,
 `Bridge/AlignCtx/*/Ctx.lean`): its hint-only cells and its callees with their entries. Writes them as
@@ -31,20 +31,20 @@ def contexts():
     """Each function's hint-only cells, callees by index and the module of its context."""
     out = {}
     for p in sorted(glob.glob(os.path.join(BR, 'Align', '*.lean'))):
-        mod = f'LeanVM.Guest.Bridge.Align.«{os.path.basename(p)[:-5]}»'
+        mod = f'Guest.Bridge.Align.«{os.path.basename(p)[:-5]}»'
         for m in CTX1.finditer(open(p, encoding='utf-8').read()):
             out[m.group(1)] = (m.group(2), m.group(4), mod)
     for p in sorted(glob.glob(os.path.join(BR, 'AlignCtx', '*', 'Ctx.lean'))):
         k = os.path.basename(os.path.dirname(p))
         for m in CTX.finditer(open(p, encoding='utf-8').read()):
-            out[m.group(1)] = (m.group(2), m.group(4), f'LeanVM.Guest.Bridge.AlignCtx.«{k}».Ok')
+            out[m.group(1)] = (m.group(2), m.group(4), f'Guest.Bridge.AlignCtx.«{k}».Ok')
     return out
 
 
 def align_ok(ctx_mod):
     """The module proving the alignment of the functions whose context `ctx_mod` holds: `core-mode/pair.py`'s, from their
     pairings, by the bridge's group of packs (a function with a context of its own apart)."""
-    return 'LeanVM.Guest.CoreMode.AlignOk.«' + ctx_mod.split('.Align.«')[-1].split('.AlignCtx.«')[-1].split('»')[0] + '»'
+    return 'Guest.CoreMode.AlignOk.«' + ctx_mod.split('.Align.«')[-1].split('.AlignCtx.«')[-1].split('»')[0] + '»'
 
 
 def links():
@@ -100,7 +100,7 @@ def bisect(bs, leaf):
 
 
 def plumbs():
-    """`Data.plumbs`' entries by index, as `LeanVM/Guest/Data/Plumb.lean` lists them."""
+    """`Data.plumbs`' entries by index, as `Guest/Data/Plumb.lean` lists them."""
     t = open(os.path.join(data.ROOT, 'Data', 'Plumb.lean'), encoding='utf-8').read()
     body = t[t.index('def plumbs '):]
     return {j: 'Data.plumb0' if p == 'plumb0' else p
@@ -119,10 +119,10 @@ def run(check):
         callees[j] = [int(c) for c in re.findall(r'\((\d+), (?:\d+|Fn\.«[^»]+»\.entry)\)', ents)]
     files = {}
     files[os.path.join(BR, 'ProgAlData.lean')] = (
-        HEAD(mod='LeanVM.Guest.Bridge.ProgAlData',
+        HEAD(mod='Guest.Bridge.ProgAlData',
                     what="Each compiled function's hint-only cells, callees and advice, as its alignment check reads them.")
-        + '''public import Statement.Data.AdviceHints
-public import LeanVM.Guest.ExecCore
+        + '''public import Guest.Statement.Data.AdviceHints
+public import Guest.ExecCore
 
 namespace LeanVM.Guest.Bridge
 
@@ -149,12 +149,12 @@ end LeanVM.Guest.Bridge
 ''')
     keys = {j: k for j, (k, _, _) in lk.items()}
     files[os.path.join(BR, 'IdxData.lean')] = (
-        HEAD(mod='LeanVM.Guest.Bridge.IdxData',
+        HEAD(mod='Guest.Bridge.IdxData',
              what="The program's lists by index: each compiled function's code, core IR, certificate and plumbing.")
-        + '''public import LeanVM.Guest.Data.Functions
-public import LeanVM.Guest.Data.Core
-public import LeanVM.Guest.Data.Cert
-public import LeanVM.Guest.Data.Plumb
+        + '''public import Guest.Data.Functions
+public import Guest.Data.Core
+public import Guest.Data.Cert
+public import Guest.Data.Plumb
 
 namespace LeanVM.Guest.Bridge
 
@@ -188,7 +188,7 @@ end LeanVM.Guest.Bridge
     for mod, js in sorted(groups.items()):
         # the tables' entries (`Tab*`, what the core route's data reads) apart from the alignment checks
         tmod = 'Tab' + mod[len('Link'):]
-        imps = {f'LeanVM.Guest.Bridge.ProgAl.{tmod}'} | {align_ok(ctxs[lk[j][0]][2]) for j in js}
+        imps = {f'Guest.Bridge.ProgAl.{tmod}'} | {align_ok(ctxs[lk[j][0]][2]) for j in js}
         body, tbody = [], []
         # the glue naming the callees' entries (`Fn.«k».entry`)
         glue = sorted({PACK[c] for j in js for c in re.findall(r'Fn\.«([^»]+)»\.entry', ctxs[lk[j][0]][1])})
@@ -211,16 +211,16 @@ end LeanVM.Guest.Bridge
             body.append(f'theorem ok{j} : Bridge.FnAlOk {j} := Bridge.fnAlOk_of Checked.code{j} Checked.core{j} '
                         f'Checked.cert{j} {pe} tab{j} rfl Fn.«{k}».aligned\n')
         files[os.path.join(OUT, f'{tmod}.lean')] = (
-            HEAD(mod=f'LeanVM.Guest.Bridge.ProgAl.{tmod}',
+            HEAD(mod=f'Guest.Bridge.ProgAl.{tmod}',
                         what=f"The alignment tables' entries of the functions of `Checked.{mod}`.")
-            + 'public import LeanVM.Guest.Bridge.ProgAlDefs\n'
+            + 'public import Guest.Bridge.ProgAlDefs\n'
             # the callees' link modules, for their `core`, `code` equations
-            + ''.join(f'public import LeanVM.Guest.Checked.{m}\n'
+            + ''.join(f'public import Guest.Checked.{m}\n'
                       for m in sorted({mod} | {lk[c][1] for j in js for c in callees[j]}))
             # not the guest's private data (`import all`): the checks read only what it exposes, and the elaborator
             # unfolds less without it
             + ''.join(f'public import {m}\n' for m in sorted({genfiles.pack_module('CoreMode.GlueE', q) for q in glue}))
-            + '''meta import LeanVM.Guest.KernelLit
+            + '''meta import Guest.KernelLit
 
 namespace LeanVM.Guest.Bridge.ProgAl
 
@@ -234,7 +234,7 @@ end
 end LeanVM.Guest.Bridge.ProgAl
 ''')
         files[os.path.join(OUT, f'{mod}.lean')] = (
-            HEAD(mod=f'LeanVM.Guest.Bridge.ProgAl.{mod}',
+            HEAD(mod=f'Guest.Bridge.ProgAl.{mod}',
                         what=f"The functions of `Checked.{mod}` pass their alignment checks over `Bridge.ctxOf`.")
             + ''.join(f'public import {m}\n' for m in sorted(imps)) + '''
 
@@ -257,8 +257,8 @@ end LeanVM.Guest.Bridge.ProgAl
 ''' for m, (lo, hi) in enumerate(parts))
     top = bisect([lo for lo, _ in parts] + [n], lambda a, la, lb: f'(fnAlOk_{a} j {la} {lb})')
     files[os.path.join(OUT, 'All.lean')] = (
-        HEAD(mod='LeanVM.Guest.Bridge.ProgAl.All', what='Every compiled function passes its alignment check.')
-        + ''.join(f'public import LeanVM.Guest.Bridge.ProgAl.{mod}\n' for mod in sorted(groups)) + f'''
+        HEAD(mod='Guest.Bridge.ProgAl.All', what='Every compiled function passes its alignment check.')
+        + ''.join(f'public import Guest.Bridge.ProgAl.{mod}\n' for mod in sorted(groups)) + f'''
 namespace LeanVM.Guest.Bridge.ProgAl
 
 open LeanVM.Guest

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Compile.Rom.Bridge
+  Zkvm.FiatShamir.Compile.Rom.Bridge
 
   The compiled verifier as an oracle computation, and the bridge from its runs against the
   logged random oracles to its deterministic run under the final log's answers.
@@ -7,16 +7,16 @@
 
 module
 
-public import LeanVM.Protocol.Compile.Rom.History
-import LeanVM.Protocol.Compile.Rom.Potential
-public import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
-import Statement.LeanVm
-import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
+public import Zkvm.FiatShamir.Compile.Rom.History
+import Zkvm.FiatShamir.Compile.Rom.Potential
+public import Zkvm.Bridges.ToVCVio.Rom.LoggedOracle
+import Zkvm.Statement.LeanVm
+import Zkvm.Facts.Verifier
+import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.Compile.Rom.Potential
+public import Zkvm.FiatShamir.WithHash
+public import Zkvm.FiatShamir.Compile.Rom.Potential
 
 /-!
 # The verifier against the random oracles

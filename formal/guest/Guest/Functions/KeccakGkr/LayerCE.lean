@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerCE
+  Guest.Functions.KeccakGkr.LayerCE
 
   `keccak_layer`'s `t`, lane weights and weight sections, completely.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerCC
-public import LeanVM.Guest.B1.KeccakGkr.LayerProof
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+public import Guest.Functions.KeccakGkr.LayerCC
+public import Guest.Functions.KeccakGkr.LayerProof
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
 
 /-!
 # `t`, the lane weights and the claim's weights, completely

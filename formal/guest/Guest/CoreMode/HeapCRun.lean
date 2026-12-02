@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.CoreMode.HeapCRun
+  Guest.CoreMode.HeapCRun
 
   The heap check's soundness, its parts: words over slots, exponents, runs and facts, monomials at a site.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapC
-public import LeanVM.Guest.CoreMode.HeapSound
+public import Guest.CoreMode.HeapC
+public import Guest.CoreMode.HeapSound
 
 /-!
 # Words, exponents, runs and monomials

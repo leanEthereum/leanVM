@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecCoreRes
+  Guest.EndExecCoreRes
 
   The core route's residual families (`CoreMode.resFam`) sound at the honest instances: each makes
   its residual true at the instance's valuation, from its path's events holding on the reference or
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResF
-public import LeanVM.Guest.CoreMode.CoreRes
-public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.EndExecCoreSplit
-public import LeanVM.Guest.CoreMode.HeapCSound
-public import LeanVM.Guest.CoreMode.Fam.ResExp
+public import Guest.CoreMode.Fam.ResF
+public import Guest.CoreMode.CoreRes
+public import Guest.EndExecCoreFn
+public import Guest.EndExecCoreSplit
+public import Guest.CoreMode.HeapCSound
+public import Guest.CoreMode.Fam.ResExp
 
 /-!
 # The residual families, sound

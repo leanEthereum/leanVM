@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Main.L5Pops
+  Guest.Functions.Main.L5Pops
 
   The entries every valid tree of `main`'s children loop (`main_loop4`) of the honest shape pops: per child, its counts (`child_meta`), its two claim lists' digests', its deferred claim (`child_defer`) and DA digest (`child_da`) as the memory holds them, `verify_sub`'s.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsHL5T
-public import LeanVM.Guest.B1.Main.MainPops
-public import LeanVM.Guest.B1.Main.MainNoWit
-public import LeanVM.Guest.B1.Digest.ClaimListPops
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop4»
+public import Guest.Functions.Main.MainGoalsHL5T
+public import Guest.Functions.Main.MainPops
+public import Guest.Functions.Main.MainNoWit
+public import Guest.Functions.Digest.ClaimListPops
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop4»
 
 /-!
 # The children loop's pops

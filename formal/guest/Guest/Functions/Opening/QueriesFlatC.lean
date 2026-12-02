@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesFlatC
+  Guest.Functions.Opening.QueriesFlatC
 
   Blocks of atoms, `match`es of atom arms and calls: their relation, statement by statement, and
   `mul_range` loops whose body calls.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesFlat
-public import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.Value.FieldBits
+public import Guest.Functions.Opening.QueriesFlat
+public import Guest.Functions.Common.Basic
+import Guest.Value.FieldBits
 
 /-!
 # Flat blocks with calls

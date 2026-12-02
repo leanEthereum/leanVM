@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.Witness
+  Guest.Functions.Da.Witness
 
   A LeanDA witness as `da_verify`'s honest data: its rows' cells, their orthogonality to the dual
   codeword cell by cell, and the root it opens as the tree `da_verify` builds.
@@ -9,10 +9,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.VerifyMath
-public import LeanVM.Guest.B1.Da.PaddingComplete
-public import LeanVM.Protocol.KeccakHash
-import LeanVM.ToMathlib.Finset
+public import Guest.Functions.Da.VerifyMath
+public import Guest.Functions.Da.PaddingComplete
+public import Zkvm.FiatShamir.KeccakHash
+import Iop.ToMathlib.Finset
 
 /-!
 # A witness, cell by cell

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.KidsDep
+  Guest.Functions.Terminal.KidsDep
 
   Callees whose words depend on the earlier callees' results, placed: `kidsFromIn_of_kidsD` for a list of
   callees each a function of the results before it.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.FlatAt
+public import Guest.Functions.Tables.FlatAt
 
 /-!
 # Dependent callees, placed

@@ -1,20 +1,20 @@
 /-
-  LeanVM.Guest.B1.Whir.Level
+  Guest.Functions.Whir.Level
 
   A non-final level of `open_stacked` runs the Spec's: its fold rounds, then `levelNext`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.LevelRun
-public import LeanVM.Guest.B1.Whir.SlowSpec
-public import LeanVM.Guest.B1.Whir.LevelB
-public import LeanVM.Guest.B1.Opening.QueriesAllW
-public import LeanVM.Guest.B1.Whir.LpSound
-public import LeanVM.Guest.B1.Whir.LqSound
-public import LeanVM.Guest.B1.Whir.DataSpec
-public import LeanVM.Guest.B1.Main.Frames
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Whir.LevelRun
+public import Guest.Functions.Whir.SlowSpec
+public import Guest.Functions.Whir.LevelB
+public import Guest.Functions.Opening.QueriesAllW
+public import Guest.Functions.Whir.LpSound
+public import Guest.Functions.Whir.LqSound
+public import Guest.Functions.Whir.DataSpec
+public import Guest.Functions.Main.Frames
+public import Guest.Data.NameStrings
 
 /-!
 # A non-final level

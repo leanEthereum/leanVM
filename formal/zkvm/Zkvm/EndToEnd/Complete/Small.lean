@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.Small
+  Zkvm.EndToEnd.Complete.Small
 
   Completeness in the ISA's terms: a valid execution whose committed size the verifier admits has a
   witness at admissible sizes, and the honest prover's proof of it is accepted.
@@ -7,18 +7,18 @@
 
 module
 
-import LeanVM.Protocol.EndToEnd.Completeness
-public import Statement.LeanVm
-import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
+import Zkvm.EndToEnd.Completeness
+public import Zkvm.Statement.LeanVm
+import Zkvm.Facts.Verifier
+import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
-import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.EndToEnd.Complete.Theorem
-import LeanVM.Protocol.LeanIsa.Complete
-import LeanVM.Arithmetization.Completeness.Theorem
-import LeanVM.Protocol.EndToEnd.Sound.Moves
-public import LeanVM.Protocol.Compile.Prover
+import Zkvm.FiatShamir.WithHash
+public import Zkvm.EndToEnd.Complete.Theorem
+import Zkvm.Piop.LeanIsa.Complete
+import Zkvm.Piop.Arithmetization.Completeness.Theorem
+import Zkvm.EndToEnd.Sound.Moves
+public import Zkvm.FiatShamir.Compile.Prover
 
 /-!
 # Completeness for executions within the budget

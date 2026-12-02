@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Verifier.Claims
+  Zkvm.Verifier.Claims
 
   `verify_execution` with the column claims as one list that the Keccak phase filters, the form
   the proofs reason on, and its equality with the statement's `verifyExecution`.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.Compile.Prog
-public import LeanVM.Protocol.Verifier.Phases
+public import Iop.RoundByRound.Prog
+public import Zkvm.Verifier.Phases
 
 /-!
 # The claim-list form of `verify_execution`

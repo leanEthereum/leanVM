@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Common.Sponge
+  Guest.Functions.Common.Sponge
 
   The guest's Fiat-Shamir sponge as it carries it, five capacity cells and the scalars waiting,
   its operations on the cells, and the Spec's sponge it stands for.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.Value.KeccakDuplex
-public import LeanVM.Protocol.RunWithHash
-import LeanVM.Protocol.WithHash
+public import Guest.Functions.Common.Basic
+public import Guest.Value.KeccakDuplex
+public import Zkvm.FiatShamir.RunWithHash
+import Zkvm.FiatShamir.WithHash
 
 /-!
 # The sponge the guest carries

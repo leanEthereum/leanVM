@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ClaimListsAtM
+  Guest.Functions.Digest.ClaimListsAtM
 
   `child_claim_list_digest`'s honest shape and words on either walk: the hint `child_mono = g` takes
   the gap walk `child_claim_list_mono`, any other hint `h` with `h + g` nonzero in `K` the walk by
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimListsAtT
-public import LeanVM.Guest.B1.Digest.ClaimListAtTB
-public import LeanVM.Guest.B1.Digest.MonoAt
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_digest»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Digest.ClaimListsAtT
+public import Guest.Functions.Digest.ClaimListAtTB
+public import Guest.Functions.Digest.MonoAt
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_digest»
+public import Guest.Data.NameStrings
 
 /-!
 # A child's claim list, on either walk

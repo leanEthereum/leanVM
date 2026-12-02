@@ -1,13 +1,13 @@
 /-
-  LeanVM.Protocol.Whir.SubspaceAt
+  Pcs.Whir.SubspaceAt
 
   The verifier's subspace-polynomial arithmetic in closed form: `subspaceRoots` and `subspaceAt`.
 -/
 
 module
 
-public import LeanVM.Protocol.Whir.Subspace
-public import Statement.Verifier.Whir
+public import Pcs.Whir.Subspace
+public import Pcs.Statement.Whir
 
 /-!
 # The verifier's subspace polynomials

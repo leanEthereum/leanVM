@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.SqLoop
+  Guest.Functions.Whir.SqLoop
 
   The squeeze loop of `open_stacked` (one squeeze and its `decode_query_windows` an iteration),
   soundly.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Loops
-public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.B1.Bits.QueryWindows
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«level_positions__L_loop0»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Whir.Loops
+public import Guest.Functions.FiatShamir.Templates
+public import Guest.Functions.Bits.QueryWindows
+import Guest.ValRef
+import Guest.Data.ValNames.«level_positions__L_loop0»
+import Guest.StmtsAppend
 
 /-!
 # The squeeze loop

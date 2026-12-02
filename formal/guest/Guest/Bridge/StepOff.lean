@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Bridge.StepOff
+  Guest.Bridge.StepOff
 
   The step rule at one state, with the offset the step was at and what its instruction did there.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.StepRule
-import LeanVM.Guest.StmtsAppend
+public import Guest.Bridge.StepRule
+import Guest.StmtsAppend
 
 /-!
 # What a step did at its offset

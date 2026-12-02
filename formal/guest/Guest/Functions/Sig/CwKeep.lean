@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Sig.CwKeep
+  Guest.Functions.Sig.CwKeep
 
   A group's chain starts: where its arm hints them, kept by the arm, and loaded into a valuation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsGroup
+public import Guest.Functions.Sig.WotsGroup
 
 /-!
 # A group's chain starts

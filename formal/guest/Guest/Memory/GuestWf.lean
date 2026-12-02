@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Memory.GuestWf
+  Guest.Memory.GuestWf
 
   The guest's core IR is well formed (`Program.Wf`), from its memory check (`memAll`).
 -/
 
 module
 
-public import LeanVM.Guest.Memory.GuestMem
+public import Guest.Memory.GuestMem
 
 /-!
 # The guest is well formed

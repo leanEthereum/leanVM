@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesAllW
+  Guest.Functions.Opening.QueriesAllW
 
   Every deployed specialization of `opening_queries` is sound with its queries named.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesFns
-public import LeanVM.Guest.B1.Opening.QueriesMainW
+public import Guest.Functions.Opening.QueriesFns
+public import Guest.Functions.Opening.QueriesMainW
 
 namespace LeanVM.Guest.B1
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.CopyLoop
+  Guest.Functions.KeccakGkr.CopyLoop
 
   The copy loops of `verify_keccak` (`verify_keccak_loop0`, `verify_keccak_loop1`,
   `verify_keccak_loop2`): `dst[x] = src[x]` for `x` over `g^0 ..
@@ -8,13 +8,13 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.PackChain
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak_loop0»
-import LeanVM.Guest.Data.ValNames.«verify_keccak_loop1»
-import LeanVM.Guest.Data.ValNames.«verify_keccak_loop2»
-import LeanVM.Guest.KernelLit
+public import Guest.Functions.KeccakGkr.PackChain
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak_loop0»
+import Guest.Data.ValNames.«verify_keccak_loop1»
+import Guest.Data.ValNames.«verify_keccak_loop2»
+import Guest.KernelLit
 
 namespace LeanVM.Guest.B1.VerifySub
 

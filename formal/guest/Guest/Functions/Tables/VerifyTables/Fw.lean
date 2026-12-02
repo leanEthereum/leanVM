@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.Fw
+  Guest.Functions.Tables.VerifyTables.Fw
 
   `verify_tables`' framework claims: the memory and bytecode index extensions, the four column
   values stored in the claim pool with their `g^|point|`, and the pull side's reloads of them.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Fresh
-public import LeanVM.Guest.B1.Tables.Vt.SelFw
-public import LeanVM.Guest.B1.Selectors.Glue
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTables.Fresh
+public import Guest.Functions.Tables.VerifyTables.SelFw
+public import Guest.Functions.Selectors.Glue
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The framework's claims

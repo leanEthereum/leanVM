@@ -1,6 +1,6 @@
 module
 
-public import Statement.LeanVm
+public import Zkvm.Statement.LeanVm
 import Common.Linear
 import Common.QueryCost
 

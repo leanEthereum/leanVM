@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesHonest
+  Guest.Functions.Opening.QueriesHonest
 
   The honest values of one query of `opening_queries`, by index: what the completeness direction
   builds its valuation from.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesMain
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Facts.MerkleLeaf
+public import Guest.Functions.Opening.QueriesMain
+public import Guest.AcceptableChild
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # One query's honest values

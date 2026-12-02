@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Bits.BusGrind
+  Guest.Functions.Bits.BusGrind
 
   `bus_grind_check__L{d}`: the bus's grind at a push depth of `BUS_MIN_MU + d`, `grind_check`
   inlined, returning `0`.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.Grind
-public import LeanVM.Guest.B1.Bits.Meaning
-import LeanVM.Guest.B1.Common.Family
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«bus_grind_check__L»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Bits.Grind
+public import Guest.Functions.Bits.Meaning
+import Guest.Functions.Common.Family
+import Guest.ValRef
+import Guest.Data.ValNames.«bus_grind_check__L»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `bus_grind_check`

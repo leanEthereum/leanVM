@@ -1,4 +1,4 @@
-"""The witness hints' data check of every compiled function (`LeanVM/Guest/Bridge/WitChk/*.lean`).
+"""The witness hints' data check of every compiled function (`Guest/Bridge/WitChk/*.lean`).
 
 Per module of alignment checks `align.py` writes, each function's `Bridge.witChk` over its alignment context
 (`alignCtx`; one whose cells its windows pack ahead, with those, `alignCtxP`), by `decide +kernel`; per link module
@@ -41,7 +41,7 @@ def gen():
         body = data.fn_thms((k, 'witOk', 'Bridge.witChk alignCtx fs core.body = true', prf) for k in ks)
         files[os.path.join(OUT, mod.split('WitChk.')[1].strip('«»') + '.lean')] = (
             HEAD(mod=mod, what="The kernel's checks that compiled functions' witness hints pass the data check.")
-            + 'public import LeanVM.Guest.Bridge.WitDefs\n' + f'public import {cm}\n'
+            + 'public import Guest.Bridge.WitDefs\n' + f'public import {cm}\n'
             + ''.join(f'public import {m}\n' for m in pair.pack_imports(cm))
             + '\n' + body.rstrip('\n') + '\n')
     groups = {}
@@ -51,7 +51,7 @@ def gen():
     for p in glob.glob(os.path.join(data.ROOT, 'Checked', 'Link*.lean')):
         fss |= set(int(x) for x in re.findall(r'^kernel_rfl fsEq(\d+) ', open(p, encoding='utf-8').read(), re.M))
     for lmod, js in sorted(groups.items()):
-        imps = {'LeanVM.Guest.Bridge.WitDefs', f'LeanVM.Guest.Checked.{lmod}', f'LeanVM.Guest.Bridge.ProgAl.Tab{lmod[len("Link"):]}'}  # the tables' entries, not the alignment checks
+        imps = {'Guest.Bridge.WitDefs', f'Guest.Checked.{lmod}', f'Guest.Bridge.ProgAl.Tab{lmod[len("Link"):]}'}  # the tables' entries, not the alignment checks
         imps |= {check_module(ctxs[lk[j][0]][2]) for j in js}
         body = []
         for j in js:
@@ -64,9 +64,9 @@ def gen():
             body.append(f'theorem wok{j} : Bridge.WitJ {j} := Bridge.witJ_of Checked.code{j} Checked.core{j} '
                         f'Checked.cert{j} {pe} Bridge.ProgAl.tab{j} rfl {fe} Fn.«{k}».witOk\n')
         files[os.path.join(OUT, f'{lmod}.lean')] = (
-            HEAD(mod=f'LeanVM.Guest.Bridge.WitChk.{lmod}',
+            HEAD(mod=f'Guest.Bridge.WitChk.{lmod}',
                         what=f"The functions of `Checked.{lmod}` pass the witness hints' data check over their alignment's context.")
-            + ''.join(f'public import {m}\n' for m in sorted(imps)) + '''meta import LeanVM.Guest.KernelLit
+            + ''.join(f'public import {m}\n' for m in sorted(imps)) + '''meta import Guest.KernelLit
 
 namespace LeanVM.Guest.Bridge.WitChk
 
@@ -87,9 +87,9 @@ end LeanVM.Guest.Bridge.WitChk
 ''' for m, (lo, hi) in enumerate(parts))
     top = progal.bisect([lo for lo, _ in parts] + [n], lambda a, la, lb: f'(witJ_{a} j {la} {lb})')
     files[os.path.join(OUT, 'All.lean')] = (
-        HEAD(mod='LeanVM.Guest.Bridge.WitChk.All',
+        HEAD(mod='Guest.Bridge.WitChk.All',
                     what="Every compiled function's witness hints pass the data check.")
-        + ''.join(f'public import LeanVM.Guest.Bridge.WitChk.{m}\n' for m in sorted(groups)) + f'''
+        + ''.join(f'public import Guest.Bridge.WitChk.{m}\n' for m in sorted(groups)) + f'''
 namespace LeanVM.Guest.Bridge.WitChk
 
 open LeanVM.Guest

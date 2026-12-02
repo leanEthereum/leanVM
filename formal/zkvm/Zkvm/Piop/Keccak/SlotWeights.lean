@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Keccak.SlotWeights
+  Zkvm.Piop.Keccak.SlotWeights
 
   `keccakSlotWeights` and the fold of `keccakOpen` in closed form: the weight a claim puts on
   each (slot, slice), and its multilinear extension at the slot point.
@@ -7,9 +7,9 @@
 
 module
 
-import LeanVM.Protocol.Keccak.Candidate
-public import LeanVM.Protocol.Keccak.Multilinear
-public import Statement.Verifier.Keccak
+import Zkvm.Piop.Keccak.Candidate
+public import Zkvm.Piop.Keccak.Multilinear
+public import Zkvm.Statement.Verifier.Keccak
 
 /-!
 # The slot weights

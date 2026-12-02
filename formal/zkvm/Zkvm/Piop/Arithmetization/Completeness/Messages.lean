@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Completeness.Messages
+  Zkvm.Piop.Arithmetization.Completeness.Messages
 
   What the row of each of the six tables sends on the bus: the state step, the bytecode read, and
   the memory reads, as the explicit messages the row circuit emits.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Arithmetization.Completeness.Basics
+public import Zkvm.Piop.Arithmetization.Completeness.Basics
 
 @[expose] public section
 

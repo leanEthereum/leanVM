@@ -1,4 +1,4 @@
-import LeanVM.Arithmetization.Completeness.Skeletons
+import Zkvm.Piop.Arithmetization.Completeness.Skeletons
 
 /-!
 # Test fixture: a jump to the sentinel on a sum-free image

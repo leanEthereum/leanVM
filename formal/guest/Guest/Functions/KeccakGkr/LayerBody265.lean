@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerBody265
+  Guest.Functions.KeccakGkr.LayerBody265
 
   `keccak_layer__L0`'s body is the template `layerT 0`, by kernel evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerT
-import LeanVM.Guest.KernelLit
+public import Guest.Functions.KeccakGkr.LayerT
+import Guest.KernelLit
 
 namespace LeanVM.Guest.B1.VerifySub
 

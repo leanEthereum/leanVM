@@ -1,21 +1,21 @@
 /-
-  LeanVM.Guest.Batch.Bytecode
+  Guest.Batch.Bytecode
 
   The bytecode's batching sumcheck: the polynomial it sums over the cube, and that sum.
 -/
 
 module
 
-public import LeanVM.Guest.Batch.Cube
-public import Statement.LeanVmGuest
-public import LeanVM.Guest.Batch.Def
+public import Guest.Batch.Cube
+public import Guest.Statement.LeanVmGuest
+public import Guest.Batch.Def
 public import LeanXmss.Scheme
-public import Statement.LeanSphincs
+public import Sphincs.Statement.LeanSphincs
 public import LeanDa.Scheme
-public import Statement.Fast.Keccak
+public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import LeanVM.Facts.Verifier
+public import Zkvm.Facts.Verifier
 
 /-!
 # The bytecode's batching

@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Place.ArmNamedE
+  Guest.Functions.Place.ArmNamedE
 
   An arm of `open_stacked`'s named callees within the bounds of their trees, by trees satisfying `armXT`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmXT
-public import LeanVM.Guest.B1.Place.OsMeanB
-public import LeanVM.Guest.B1.Place.IsZeroE
+public import Guest.Functions.Place.ArmXT
+public import Guest.Functions.Place.OsMeanB
+public import Guest.Functions.Place.IsZeroE
 
 /-!
 # The named callees, exact

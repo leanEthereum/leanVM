@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.AggL26Complete
+  Guest.Functions.Main.AggL26Complete
 
   `aggregate_claims_loop1` (a child's lambdas) and `aggregate_claims_loop2` (a child's weight),
   completely.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.AggL26CChk
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop1»
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop2»
+public import Guest.Functions.Main.AggL26CChk
+import Guest.ValRef
+import Guest.Data.ValNames.«aggregate_claims_loop1»
+import Guest.Data.ValNames.«aggregate_claims_loop2»
 
 /-!
 # A child's record and weight, completely

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Fs.MessagePlaced
+  Guest.Functions.FiatShamir.MessagePlaced
 
   `opening_message__L{n}_L{nonce}`, placed and bounded, for every deployed message.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Fs.LeafPlaced
-public import LeanVM.Guest.B1.Fs.MessageComplete
+public import Guest.Functions.FiatShamir.LeafPlaced
+public import Guest.Functions.FiatShamir.MessageComplete
 
 /-!
 # `opening_message`, placed

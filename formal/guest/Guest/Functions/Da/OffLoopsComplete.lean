@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.OffLoopsComplete
+  Guest.Functions.Da.OffLoopsComplete
 
   `da_column_offsets`' seven doubling loops, completely: each block holds on the words
   an honest run leaves in memory, so each loop runs to its end.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.LoopsComplete
-public import LeanVM.Guest.B1.Da.OffsetsChk
+public import Guest.Functions.Da.LoopsComplete
+public import Guest.Functions.Da.OffsetsChk
 
 /-!
 # The offsets' loops, completely

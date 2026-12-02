@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Soundness.Lookup
+  Zkvm.Piop.Arithmetization.Soundness.Lookup
 
   The offline memory-checking argument behind the two lookup channels: a list of nonzero counts
   closed under multiplication by `g` and shorter than the order of `g` is empty, so a balanced
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Parameters.Generator
+public import Isa.Parameters.Generator
 public import Mathlib.Data.Finset.Card
 public import Mathlib.Data.List.Perm.Basic
 

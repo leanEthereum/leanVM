@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonFinRun
+  Guest.Functions.Whir.CHonFinRun
 
   What `fin_of` takes of the run, from an accepting run's honest data.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonInv
-public import LeanVM.Guest.B1.Whir.CHonFin
-public import LeanVM.Guest.B1.Whir.CHonStaticAll
-public import LeanVM.Guest.B1.Whir.CHonAllocAll
-public import LeanVM.Guest.B1.Whir.Vanish
-public import LeanVM.Guest.B1.Whir.HsScale
-public import LeanVM.Guest.B1.Whir.CHonFields0
+public import Guest.Functions.Whir.CHonInv
+public import Guest.Functions.Whir.CHonFin
+public import Guest.Functions.Whir.CHonStaticAll
+public import Guest.Functions.Whir.CHonAllocAll
+public import Guest.Functions.Whir.Vanish
+public import Guest.Functions.Whir.HsScale
+public import Guest.Functions.Whir.CHonFields0
 
 /-!
 # The finish's run facts

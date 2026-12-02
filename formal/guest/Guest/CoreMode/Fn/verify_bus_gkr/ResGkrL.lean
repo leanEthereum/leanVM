@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrL
+  Guest.CoreMode.Fn.verify_bus_gkr.ResGkrL
 
   The cursor of `gkr_layer__L{p}_L{o}`'s loop in the proof stream (`GlLQ`), carried down from the layer.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrQ
-public import LeanVM.Guest.CoreMode.Fam.ResF
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
+public import Guest.CoreMode.Fn.verify_bus_gkr.ResGkrQ
+public import Guest.CoreMode.Fam.ResF
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_layer__L_loop0»
 
 /-!
 # A layer's loop's cursor

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.SPads
+  Guest.Functions.Tables.VerifyTablesComplete.SPads
 
   The tables' height statements (`vtPadT`, `vtPad5T`) hold on the honest valuation: each height
   `g^τ` at `kappa_base[2 + t]`, the rows from `table_rows`, `padding_weight` dispatched on `τ`, and
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.SBase
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTablesComplete.SBase
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The tables' heights

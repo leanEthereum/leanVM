@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.Bridge.AlignDefs
+  Guest.Bridge.AlignDefs
 
   What the hint bridge reads of a function beyond its body and code (its alignment context), body positions as zippers into the body, and the parts of the pairing's forward pass over the code that name no heap event.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.Defs
-public import LeanVM.Guest.Bridge.ListTrie
-public import LeanVM.Guest.Check
-import LeanVM.Guest.StmtsAppend
+public import Guest.Bridge.Defs
+public import Guest.Bridge.ListTrie
+public import Guest.Check
+import Guest.StmtsAppend
 
 /-!
 # The alignment's context and the pass's parts

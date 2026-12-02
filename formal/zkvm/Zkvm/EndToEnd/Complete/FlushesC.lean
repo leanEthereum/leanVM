@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.FlushesC
+  Zkvm.EndToEnd.Complete.FlushesC
 
   The verifier's instruction tables restated with symbolic coefficients, and the polynomials of
   their flushes as lists of terms, before the leanISA instance.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Protocol.Spine.Instance
-public import Statement.Verifier.Lib
-import LeanVM.Protocol.Verifier
+public import Zkvm.Piop.Spine.Instance
+public import Zkvm.Statement.Verifier.Lib
+import Zkvm.Verifier
 
 /-!
 # The verifier tables, symbolically

@@ -1,19 +1,19 @@
 /-
-  LeanVM.Guest.B1.Main.MainPopsSR
+  Guest.Functions.Main.MainPopsSR
 
   `main`'s loops' pops for `mainComplete_budgetP`: route S for the duplicate claims' loops, route R for the raw signatures' loops, and their segments of the honest pushes.
 -/
 
 module
 
-public import LeanVM.Guest.Budget.FinalP
-public import LeanVM.Guest.B1.Main.MainGoalsRawR
-public import LeanVM.Guest.B1.Main.SphincsAtP
-public import LeanVM.Guest.B1.Main.RawPushes
-public import LeanVM.Guest.B1.Main.DupPops
-public import LeanVM.Guest.B1.Da.DaPops
-public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CompletenessBounds.FinalP
+public import Guest.Functions.Main.MainGoalsRawR
+public import Guest.Functions.Main.SphincsAtP
+public import Guest.Functions.Main.RawPushes
+public import Guest.Functions.Main.DupPops
+public import Guest.Functions.Da.DaPops
+public import Guest.Functions.Main.MainHonestBudgetBR
+public import Guest.Data.NameStrings
 
 /-!
 # `main`'s loops with their pops

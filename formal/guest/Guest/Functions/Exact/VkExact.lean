@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Exact.VkExact
+  Guest.Functions.Exact.VkExact
 
   `verify_keccak`'s and `keccak_layer`'s paths are exact on every memory they hold on.
 -/
 
 module
 
-public import LeanVM.Guest.Exact.Ok
-public import LeanVM.Guest.B1.KeccakGkr.VkCA
-public import LeanVM.Guest.B1.KeccakGkr.VkCJ
-public import LeanVM.Guest.B1.KeccakGkr.VkBody
-public import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import Guest.Exact.Ok
+public import Guest.Functions.KeccakGkr.VkCA
+public import Guest.Functions.KeccakGkr.VkCJ
+public import Guest.Functions.KeccakGkr.VkBody
+public import Guest.Functions.KeccakGkr.LayerCLift1
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # `verify_keccak`'s own hints

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.Layer
+  Guest.Functions.Gkr.Layer
 
   A layer of `verify_bus_gkr`'s walk past the root-most: the layer slot and one step of two levels
   of the specification's GKR walk between two slots.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Rounds
+public import Guest.Functions.Gkr.Rounds
 
 /-!
 # A layer of two levels

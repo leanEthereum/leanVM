@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.da_verify.Sound
+  Guest.CoreMode.Fn.da_verify.Sound
 
   `da_verify`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its blob count and gap.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.CoreMode.Fn.da_pad.EndExecCoreDa
-import LeanVM.Guest.Data.Consts
-public import LeanVM.Guest.CoreMode.Fn.da_verify.Fam
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.EndExecCoreRes
+public import Guest.CoreMode.Fn.da_pad.EndExecCoreDa
+import Guest.Data.Consts
+public import Guest.CoreMode.Fn.da_verify.Fam
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 

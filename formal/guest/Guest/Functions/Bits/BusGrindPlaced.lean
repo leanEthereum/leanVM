@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Bits.BusGrindPlaced
+  Guest.Functions.Bits.BusGrindPlaced
 
   `bus_grind_check__L{d}`, placed and bounded: complete at every frame pointer on every memory
   defined below `2^κ`, `11 ≤ κ`, where the caller's words hold the window tables and the word
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.BusGrind
-public import LeanVM.Guest.B1.Bits.GrindPlaced
-public import LeanVM.Guest.B1.Tables.FlatAtT
+public import Guest.Functions.Bits.BusGrind
+public import Guest.Functions.Bits.GrindPlaced
+public import Guest.Functions.Tables.FlatAtT
 
 /-!
 # `bus_grind_check`, placed

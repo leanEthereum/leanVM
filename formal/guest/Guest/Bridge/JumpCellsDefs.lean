@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.Bridge.JumpCellsDefs
+  Guest.Bridge.JumpCellsDefs
 
   What the deployed guest's jump cells rest on beyond the honest frames: the shape of the alignment contexts, and a check of each function's data, decided by the kernel.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.AlignDefs
-public import LeanVM.Guest.Memory.Static
-public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.B2C.KernelList
+public import Guest.Bridge.AlignDefs
+public import Guest.Memory.Static
+public import Guest.Renumber
+public import Guest.BytecodeLevel.KernelList
 
 /-!
 # The jump cells' data

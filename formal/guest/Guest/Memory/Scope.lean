@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.Scope
+  Guest.Memory.Scope
 
   What the check of every statement in its context (`allB`) gives of a path: each event the path
   emits comes from a statement passing the check in a context the path passes, and so does its
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.ScopeDefs
-public import LeanVM.Guest.Bridge.Pair
+public import Guest.Memory.ScopeDefs
+public import Guest.Bridge.Pair
 
 /-!
 # Statements in their context, on a path

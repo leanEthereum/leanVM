@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.BlobLAt
+  Guest.Functions.Da.BlobLAt
 
   `da_verify`'s blob loop `da_verify_loop0` placed by trees of its honest shape, within its bound (G:4535-4539).
 
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.PadAt
-public import LeanVM.Guest.B1.Da.CellLAt
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify_loop0»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Da.PadAt
+public import Guest.Functions.Da.CellLAt
+import Guest.ValRef
+import Guest.Data.ValNames.«da_verify_loop0»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # The blob loop, within its bound

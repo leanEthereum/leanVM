@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Split
+  Guest.Functions.VerifySub.Split
 
   The deferring verifier's program (`deferringVerifierProgram`) regrouped along `verify_sub`'s
   callees.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.WhirTarget
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Guest.B1.VerifySub.Interface
-public import LeanVM.Guest.B1.Whir.Interface
-public import LeanVM.Guest.B1.Gkr.InterfaceP
-public import LeanVM.Guest.B1.Tables.InterfaceP
+public import Pcs.Verifier.WhirTarget
+public import Zkvm.Verifier.Claims
+public import Guest.Functions.VerifySub.Interface
+public import Guest.Functions.Whir.Interface
+public import Guest.Functions.Gkr.InterfaceP
+public import Guest.Functions.Tables.InterfaceP
 
 /-!
 # The deferring verifier, regrouped

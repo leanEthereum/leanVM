@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.ResQuery
+  Guest.Functions.Whir.ResQuery
 
   The template's inline `residual_query` computes the prefix product `residualProd` and the high
   part's share, the chain's last value times `novelSum` of the high coefficients over its first
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Flat
-public import LeanVM.Guest.B1.Opening.Residual
-public import LeanVM.Guest.B1.Opening.NovelSum
+public import Guest.Functions.Whir.Flat
+public import Guest.Functions.Opening.Residual
+public import Guest.Functions.Opening.NovelSum
 
 /-!
 # `residual_query` inline

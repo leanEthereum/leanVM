@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Sound.Assemble
+  Zkvm.EndToEnd.Sound.Assemble
 
   The specification of the whole leanVM verifier program, composed from the
   phase specifications, every verifier message held to `2^-125` after its grind, and the doom
@@ -8,19 +8,19 @@
 
 module
 
-public import LeanVM.Protocol.Compile.SpecRules.CommitStack
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Protocol.EndToEnd.Sound.Frame
-public import LeanVM.Protocol.EndToEnd.Sound.Moves
-import LeanVM.Protocol.EndToEnd.Sound.Runs
-public import LeanVM.Protocol.EndToEnd.Front.CommitDoom
-public import LeanVM.Protocol.EndToEnd.Front.RingFidelity
-import LeanVM.Protocol.EndToEnd.Front.RingMultilinear
-public import LeanVM.Protocol.EndToEnd.Front.LayoutBridgeB
-public import LeanVM.Protocol.Whir.Sound.Sumcheck
-public import LeanVM.Protocol.Whir.Sound.Spec
-public import LeanVM.Protocol.Compile.SpecRules.Cert
-import LeanVM.Protocol.Extraction.Extractor
+public import Pcs.Rom.SpecRules.CommitStack
+public import Zkvm.Verifier.Claims
+public import Iop.RoundByRound.SpecRules.Frame
+public import Zkvm.EndToEnd.Sound.Moves
+import Zkvm.EndToEnd.Sound.Runs
+public import Zkvm.EndToEnd.Front.CommitDoom
+public import Zkvm.EndToEnd.Front.RingFidelity
+import Zkvm.EndToEnd.Front.RingMultilinear
+public import Zkvm.EndToEnd.Front.LayoutBridgeB
+public import Pcs.Whir.Sound.Sumcheck
+public import Pcs.Whir.Sound.Spec
+public import Zkvm.FiatShamir.Compile.SpecRules.Cert
+import Zkvm.Extraction.Extractor
 
 /-!
 # The specification of the leanVM verifier

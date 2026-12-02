@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.OsPlace
+  Guest.Functions.Place.OsPlace
 
   Helpers for placing a straight-line function returning some of its buffers: its loads' regions, its returned
   buffers' layout, the placed form at an optional words bound.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.B1.Place.HelperAt
-public import LeanVM.Guest.B1.Main.KidsT
+public import Guest.Memory.Uniform
+public import Guest.Functions.Tables.FlatAt
+public import Guest.Functions.Place.HelperAt
+public import Guest.Functions.Main.KidsT
 
 /-!
 # Straight-line bodies returning buffers, placed

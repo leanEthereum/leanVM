@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.MonoChain
+  Guest.CoreMode.Fam.MonoChain
 
   A valid node's body holding at its own valuation, its callees as trees within its words.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.Down
-public import LeanVM.Guest.CoreMode.Fam.LoopTree
+public import Guest.CoreMode.Fam.Down
+public import Guest.CoreMode.Fam.LoopTree
 
 /-!
 # Trees, their words and their bodies

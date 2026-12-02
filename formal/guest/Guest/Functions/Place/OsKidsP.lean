@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.OsKidsP
+  Guest.Functions.Place.OsKidsP
 
   The callees of a straight-line body placed in sequence, per level a group of calls whose layout
   depends on where the group is placed (f128's `open_stacked`: the first squeeze's decoder and the
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.OsKidsB
+public import Guest.Functions.Place.OsKidsB
 
 /-!
 # Callees in sequence, per level a placed group

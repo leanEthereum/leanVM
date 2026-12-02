@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Prover.ExecuteComplete
-public import Statement.LeanVm
+public import Isa.Execute.Complete
+public import Zkvm.Statement.LeanVm
 
 /-!
 # The executor's execution commits no more than the reference

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.SoundVX
+  Guest.Functions.Main.SoundVX
 
   `main`, soundly, its witness decoded from the frame map, for any reader of the leanXMSS
   signature off `main_loop2`'s frames whose segment statement holds.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Final
-public import LeanVM.Guest.B1.Sig.Interface
-public import LeanVM.Guest.B1.Main.Aggregate
-public import LeanVM.Guest.B1.Da.Verify
-public import LeanVM.Guest.B1.Sig.SphincsSound
-public import LeanVM.Guest.B1.VerifySub.Interface
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+public import Guest.Functions.Main.Final
+public import Guest.Functions.Sig.Interface
+public import Guest.Functions.Main.Aggregate
+public import Guest.Functions.Da.Verify
+public import Guest.Functions.Sig.SphincsSound
+public import Guest.Functions.VerifySub.Interface
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
 
 /-!
 # `main`, its witness decoded from the frame map, the leanXMSS reader a parameter

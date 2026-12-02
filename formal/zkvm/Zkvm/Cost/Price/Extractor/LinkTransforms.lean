@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledTransforms
-public import LeanVM.Ram.Price.Extractor.LinkKit
-public import LeanVM.Ram.Price.Extractor.Transforms
+public import Zkvm.Cost.Extractor.CompiledTransforms
+public import Zkvm.Cost.Price.Extractor.LinkKit
+public import Zkvm.Cost.Price.Extractor.Transforms
 
 /-!
 # Compiled prices within the models: the transforms

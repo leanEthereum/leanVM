@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Placement.Kappas
+  Guest.Functions.Placement.Kappas
 
   The committed columns, their sizes over the guest's sources, and every committed column's log
   size below `33` once the stack is at most `2^32` (`HypKappa`).
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Placement.InterfaceP
-public import LeanVM.Guest.B1.Tables.Basic
-public import LeanVM.Facts.Layout
+public import Guest.Functions.Placement.InterfaceP
+public import Guest.Functions.Tables.Basic
+public import Zkvm.Facts.Layout
 
 /-!
 # The committed columns' sizes

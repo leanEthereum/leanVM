@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerWeight1
+  Guest.Functions.KeccakGkr.LayerWeight1
 
   The first claim's weight at the local point in `keccak_layer`: a lane table times
   the bits of a word.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerT
+public import Guest.Functions.KeccakGkr.LayerT
 
 /-!
 # The first claim's weight

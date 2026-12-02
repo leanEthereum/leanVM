@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPlacedDPAll
+  Guest.Functions.Opening.QueriesPlacedDPAll
 
   Every deployed specialization of `opening_queries` is `CompleteAtDP`, popping its queries' entries.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlacedDP
-public import LeanVM.Guest.B1.Opening.QueriesFns
-public import LeanVM.Guest.B1.Opening.QueriesPlacedD2
+public import Guest.Functions.Opening.QueriesPlacedDP
+public import Guest.Functions.Opening.QueriesFns
+public import Guest.Functions.Opening.QueriesPlacedD2
 
 /-!
 # `opening_queries`, `CompleteAtDP`, every specialization

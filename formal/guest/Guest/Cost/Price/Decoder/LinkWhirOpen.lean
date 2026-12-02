@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkWhirQuery
+public import Guest.Cost.Price.Decoder.LinkWhirQuery
 
 /-!
 # The decoder's readers within their bounds: a loop's queries and the openings

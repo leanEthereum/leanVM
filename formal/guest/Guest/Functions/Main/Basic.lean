@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.Basic
+  Guest.Functions.Main.Basic
 
   The vocabulary of `main`'s proof: claims and digests as the cells the guest holds them in, and
   the statement's digest from the bytes `statement_digest` hashes.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Interface
-public import LeanVM.Facts.ClaimBytes
-public import LeanVM.Guest.B1.Digest.Steps
+public import Guest.Functions.Main.Interface
+public import Guest.Facts.ClaimBytes
+public import Guest.Functions.Digest.Steps
 
 /-!
 # `main`: claims, digests and cells

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.WalkPath
+  Guest.Functions.Opening.WalkPath
 
   `walk_path`, inline in a query: from the leaf digest and the position's windows, the path climbs
   by hinted siblings into the cap leaf, whose parent it flags; soundly.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesCap
-public import LeanVM.Guest.B1.Opening.QueriesFlatC
+public import Guest.Functions.Opening.QueriesCap
+public import Guest.Functions.Opening.QueriesFlatC
 
 /-!
 # `walk_path`, soundly (lean_ethereum.py)

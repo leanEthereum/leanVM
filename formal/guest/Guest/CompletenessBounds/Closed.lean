@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Budget.Closed
+  Guest.CompletenessBounds.Closed
 
   **The guest is complete within the deployed budget**, from `main`'s completeness with every node exact
   (`mainCompletePE_deployed`, `mainExactHyp`), its pops and exactness forgotten.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Budget.MainExact
-public import LeanVM.Guest.Budget.Fits
+public import Guest.CompletenessBounds.MainExact
+public import Guest.CompletenessBounds.Fits
 
 namespace LeanVM.Guest.Budget
 

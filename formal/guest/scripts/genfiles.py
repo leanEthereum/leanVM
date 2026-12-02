@@ -33,7 +33,7 @@ def header(script):
 
 
 def mark(text):
-    """A generated module's text with `generated_module` after its imports (`LeanVM/Generated.lean`, whose `mark` the
+    """A generated module's text with `generated_module` after its imports (`../isa/Isa/Generated.lean`, whose `mark` the
     Lean generators use): no linter runs on the rest of it."""
     lines = text.split('\n')
     if 'module' not in lines or 'generated_module' in lines:
@@ -44,7 +44,7 @@ def mark(text):
             i = k
         elif lines[k]:
             break
-    return '\n'.join(lines[:i + 1] + ['meta import LeanVM.Generated', '', 'generated_module'] + lines[i + 1:])
+    return '\n'.join(lines[:i + 1] + ['meta import Isa.Generated', '', 'generated_module'] + lines[i + 1:])
 
 
 def split(text):
@@ -98,7 +98,7 @@ def pack_group(pack):
 
 def pack_module(fam, pack):
     """The module holding pack `pack`'s part of family `fam` (`CoreMode.Pows`)."""
-    return f'LeanVM.Guest.{fam}.«{pack_group(pack)}»'
+    return f'Guest.{fam}.«{pack_group(pack)}»'
 
 
 def pack_path(out, pack):
@@ -114,7 +114,7 @@ def group_packs(files, out, fam, head, what, skip=()):
         name = os.path.basename(p)[:-len('.lean')]
         if os.path.dirname(p) == out and name not in skip:
             g = pack_group(name)
-            groups.setdefault(os.path.join(out, g + '.lean'), (f'LeanVM.Guest.{fam}.«{g}»', what, []))[2].append(p)
+            groups.setdefault(os.path.join(out, g + '.lean'), (f'Guest.{fam}.«{g}»', what, []))[2].append(p)
     return merge(files, groups, head)
 
 
@@ -168,11 +168,11 @@ def fail_if_stale(stale, check, root=None, limit=None):
 
 
 def unmarked(root='.'):
-    """The generated Lean modules under `root` (lean_vm: `LeanVM/`, `tests/`; those git ignores) that are not marked
+    """The generated Lean modules under `root` (guest: `Guest/`, `tests/`; those git ignores) that are not marked
     (`mark`), but the export's, which `guest-export` writes; a file outside the module system (no `module` line, as
     `Guest/DecoderTables/Firewall.lean`) cannot be."""
     import subprocess
-    out = subprocess.run(['git', 'ls-files', '-z', '-o', '-i', '--exclude-standard', '--', 'LeanVM', 'tests'],
+    out = subprocess.run(['git', 'ls-files', '-z', '-o', '-i', '--exclude-standard', '--', 'Guest', 'tests'],
                          cwd=root, capture_output=True, text=True, check=True).stdout.split('\0')
     bad = []
     for rel in out:
@@ -186,7 +186,7 @@ def unmarked(root='.'):
 
 
 if __name__ == '__main__':
-    # `python3 -I scripts/genfiles.py --unmarked`, from lean_vm: fail naming each generated module not marked
+    # `python3 -I scripts/genfiles.py --unmarked`, from guest: fail naming each generated module not marked
     if sys.argv[1:] != ['--unmarked']:
         sys.exit('usage: python3 -I scripts/genfiles.py --unmarked')
     bad = unmarked()

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.DvBound
+  Guest.Functions.Da.DvBound
 
   `da_verify`'s words bound on `r` blobs padded to `2^L`: its frame, its buffers and its callees'
   bounds, in call order, for the budget.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.VerifyDefs
-public import LeanVM.Guest.B1.Main.IterK
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Da.VerifyDefs
+public import Guest.Functions.Main.IterK
+public import Guest.Data.NameStrings
 
 /-!
 # `da_verify`'s words bound

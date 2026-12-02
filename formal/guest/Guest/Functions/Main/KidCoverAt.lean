@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Main.KidCoverAt
+  Guest.Functions.Main.KidCoverAt
 
   A child's statement digest in the uniform placed form: the pure `statement_digest`.
 -/
 
 module
 
-public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.B1.Digest.Statement
-public import Statement.LeanVmGuest
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Memory.Uniform
+public import Guest.Functions.Digest.Statement
+public import Guest.Statement.LeanVmGuest
+public import Guest.Data.NameStrings
 
 /-!
 # A child's statement digest, placed

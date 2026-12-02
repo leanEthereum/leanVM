@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndFinal
+  Guest.EndFinal
 
   The aggregation guest's soundness for the deployed bytecode, with nothing assumed: the decoder
   `decode`, which replays the run, and `MemoryGuestKnowledge` (`GuestKnowledgeSoundness` of
@@ -9,11 +9,11 @@
 
 module
 
-public import LeanVM.Guest.EndSound
-public import LeanVM.Guest.Located.ReplayFast
-public import LeanVM.Facts.BytecodeShape
-public import LeanVM.Guest.Located.ReplayUnfolds
-public import LeanVM.Facts.BytecodeShape
+public import Guest.EndSound
+public import Guest.Located.ReplayFast
+public import Guest.Facts.BytecodeShape
+public import Guest.Located.ReplayUnfolds
+public import Guest.Facts.BytecodeShape
 
 /-!
 # The guest's soundness

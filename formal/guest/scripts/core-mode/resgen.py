@@ -5,7 +5,7 @@ sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import coredata  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.normpath(os.path.join(HERE, '..', '..', 'LeanVM', 'Guest'))
+ROOT = os.path.normpath(os.path.join(HERE, '..', '..', 'Guest'))
 OUT = os.path.join(ROOT, 'CoreMode', 'Gen')
 
 
@@ -30,4 +30,4 @@ def down_ranges():
 
 def down_mods():
     """The module of the families' range theorems over `DOWN_RANGES`."""
-    return ['LeanVM.Guest.CoreMode.Gen.DownOk']
+    return ['Guest.CoreMode.Gen.DownOk']

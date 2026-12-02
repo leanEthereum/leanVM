@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Prover.ExecuteMem
-public import LeanVM.Semantics.Lemmas
-public import LeanVM.Parameters.Generator
+public import Isa.Execute.Mem
+public import Isa.Semantics.Lemmas
+public import Isa.Parameters.Generator
 import Mathlib.Data.List.Forall2
 import Mathlib.Tactic.Ring
 

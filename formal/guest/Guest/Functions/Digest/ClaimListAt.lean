@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ClaimListAt
+  Guest.Functions.Digest.ClaimListAt
 
   `claim_list_digest` and `claim_list_chain` toward the uniform placed form: their bodies' parts,
   their evaluated valuations, and the chain buffer holding the sponge states an honest run leaves.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimListComplete
-public import LeanVM.Guest.B1.Digest.PlacedLib
-public import LeanVM.Guest.B1.Main.NodeHonestAt
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«claim_list_digest»
-import LeanVM.Guest.Data.ValNames.«claim_list_chain»
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Digest.ClaimListComplete
+public import Guest.Functions.Digest.PlacedLib
+public import Guest.Functions.Main.NodeHonestAt
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«claim_list_digest»
+import Guest.Data.ValNames.«claim_list_chain»
+meta import Guest.KernelRfl
+import Guest.StmtsAppend
 
 /-!
 # `claim_list_digest`, placed

@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Whir.CHon
+  Guest.Functions.Whir.CHon
 
   An accepting run's levels as an indexed list: each level's start and data, the step to the next.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CRunBack
+public import Guest.Functions.Whir.CRunBack
 
 /-!
 # The run's levels, indexed

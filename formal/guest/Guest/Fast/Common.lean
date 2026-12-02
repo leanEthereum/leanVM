@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.Fast.Numbers
-public import LeanVM.Guest.Core
-import LeanVM.ToMathlib.List
+public import Guest.Fast.Numbers
+public import Guest.Core
+import Iop.ToMathlib.List
 
 /-!
 # The readers' common pieces

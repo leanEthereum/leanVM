@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.EndExecAExtra
+  Guest.EndExecAExtra
 
   The reference holds each hint-only cell's value: `ExtraRef` on the deployed alignment.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecC
-public import LeanVM.Guest.Bridge.ProgAlDefs
+public import Guest.EndExecC
+public import Guest.Bridge.ProgAlDefs
 
 /-!
 # The hint-only cells on the reference

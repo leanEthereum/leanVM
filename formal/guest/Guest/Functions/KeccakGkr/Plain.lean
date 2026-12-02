@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.Plain
+  Guest.Functions.KeccakGkr.Plain
 
   B1 of `keccak_plain_rounds`: its two specializations compute plain sumcheck rounds of degree
   two on the carried sponge.
@@ -7,16 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.Interface
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.B1.KeccakGkr.Lib
-public import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_plain_rounds__L4_L1»
-import LeanVM.Guest.Data.ValNames.«keccak_plain_rounds__L6_L0»
-import LeanVM.Guest.KernelLit
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.KeccakGkr.Interface
+public import Guest.CoreRef
+public import Guest.Functions.KeccakGkr.Lib
+public import Guest.Functions.Common.Find
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_plain_rounds__L4_L1»
+import Guest.Data.ValNames.«keccak_plain_rounds__L6_L0»
+import Guest.KernelLit
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `keccak_plain_rounds`

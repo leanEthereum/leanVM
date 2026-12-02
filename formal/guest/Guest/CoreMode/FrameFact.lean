@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.CoreMode.FrameOp
+public import Guest.CoreMode.FrameOp
 
 /-!
 # The frame walk's facts, one at a time

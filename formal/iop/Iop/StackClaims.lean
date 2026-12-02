@@ -1,14 +1,14 @@
 /-
-  LeanVM.Protocol.StackClaims
+  Iop.StackClaims
 
   The semantics of a stack claim: a weight function on points of the stack's cube and a value.
 -/
 
 module
 
-public import Statement.Verifier.Stack
-public import Statement.Verifier.Multilinear
-public import LeanVM.Protocol.Field
+public import Iop.Statement.Stack
+public import Iop.Statement.Multilinear
+public import Iop.Field
 
 /-!
 # The meaning of a stack claim

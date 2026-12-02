@@ -1,5 +1,5 @@
 /-
-  LeanVM.ToMathlib.Finset
+  Iop.ToMathlib.Finset
 
   General sums over `Finset.range` Mathlib does not state, one home for each, in Mathlib's namespace
   and naming.

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecPro
+  Guest.EndExecPro
 
   The prologue: `__jump_tables`' straight-line `SET`s run from the executor's initial state to
   `main`'s entry, writing the jump table.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.EndExecDefs
-public import LeanVM.Guest.Mode.JumpTables
-import all LeanVM.Guest.Data.Functions
-import all Statement.Data.AdviceHints
+public import Guest.EndExecDefs
+public import Guest.Mode.JumpTables
+import all Guest.Data.Functions
+import all Guest.Statement.Data.AdviceHints
 
 /-!
 # The prologue

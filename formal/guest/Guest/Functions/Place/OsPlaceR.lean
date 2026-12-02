@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.OsPlaceR
+  Guest.Functions.Place.OsPlaceR
 
   A straight-line function whose `match`es and dispatches on one selector take its arm, complete in
   the placed form at a valuation chosen per memory.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.OsPlace
-public import LeanVM.Guest.Memory.SelArm
-public import LeanVM.Guest.B1.Opening.WalkMatch
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Place.OsPlace
+public import Guest.Memory.SelArm
+public import Guest.Functions.Opening.WalkMatch
+import Guest.StmtsAppend
 
 /-!
 # Bodies at an arm, a valuation per memory

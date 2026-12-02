@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B2C.Table
+  Guest.BytecodeLevel.Table
 
   `main`'s cells hold the jump table, so the honest memory does.
 -/
 
 module
 
-public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.JumpTable
-public import LeanVM.Guest.Memory.HonestX
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.BytecodeLevel.Cells
+public import Guest.JumpTable
+public import Guest.Memory.HonestX
+public import Guest.Data.NameStrings
 
 /-!
 # The jump table in `main`'s cells

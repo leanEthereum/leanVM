@@ -1,20 +1,20 @@
 module
 
-public import LeanVM.Protocol.ToCompPoly.BitProductTable
-public import LeanVM.Parameters.Field
-meta import LeanVM.Protocol.ToCompPoly.BitProductTable
-meta import LeanVM.Parameters.Field
+public import Zkvm.Bridges.ToCompPoly.BitProductTable
+public import Common.FieldBits
+meta import Zkvm.Bridges.ToCompPoly.BitProductTable
+meta import Common.FieldBits
 meta import CompPoly.Multilinear.Basic
-public import LeanVM.Protocol.Field
-public import LeanVM.Protocol.ToCompPoly.Multilinear
-meta import LeanVM.Protocol.Field
-public import LeanVM.Protocol.ToCompPoly.Fingerprint
+public import Iop.Field
+public import Iop.Bridges.ToCompPoly.Multilinear
+meta import Iop.Field
+public import Zkvm.Bridges.ToCompPoly.Fingerprint
 import Mathlib.Algebra.Field.ZMod
 import Mathlib.Tactic.NormNum
-public import LeanVM.Protocol.FixedColumns
-meta import LeanVM.Protocol.FixedColumns
-public import LeanVM.Protocol.ToArkLib.GrandProductPoly
-meta import LeanVM.Protocol.ToCompPoly.Multilinear
+public import Zkvm.Piop.FixedColumns
+meta import Zkvm.Piop.FixedColumns
+public import Zkvm.Bridges.ToArkLib.GrandProductPoly
+meta import Iop.Bridges.ToCompPoly.Multilinear
 
 -- tests/LeanVMTests/Protocol/BitProductTable.lean
 section

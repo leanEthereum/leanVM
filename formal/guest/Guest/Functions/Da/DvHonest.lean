@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.DvHonest
+  Guest.Functions.Da.DvHonest
 
   The words an honest run of `da_verify` leaves in its buffers, as functions of the
   cells' symbols and the challenge: each blob's region (its tree over its cells' digests, its
@@ -10,12 +10,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.VerifyMath
-public import LeanVM.Guest.B1.Da.AtBase
-public import LeanVM.Guest.B1.Da.CellComplete
-public import LeanVM.Guest.B1.Da.LevelsComplete
-public import LeanVM.Guest.B1.Da.Help
-import LeanVM.ToMathlib.Finset
+public import Guest.Functions.Da.VerifyMath
+public import Guest.Functions.Da.AtBase
+public import Guest.Functions.Da.CellComplete
+public import Guest.Functions.Da.LevelsComplete
+public import Guest.Functions.Da.Help
+import Iop.ToMathlib.Finset
 
 /-!
 # `da_verify`'s honest words

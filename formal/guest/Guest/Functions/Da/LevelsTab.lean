@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.LevelsTab
+  Guest.Functions.Da.LevelsTab
 
   `da_levels`' specializations and their level loops, and the soundness of a checked
   specialization.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Levels
-public import LeanVM.Guest.B1.Common.Find
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Data.Names
+public import Guest.Functions.Da.Levels
+public import Guest.Functions.Common.Find
+public import Guest.Data.NameStrings
+public import Guest.Data.Names
 
 /-!
 # The specializations of `da_levels`

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.LenFlat
+  Guest.CoreMode.LenFlat
 
   The length of a function's code, its chunks' lengths summed by the recursor: what the kernel evaluates for
   `code.chunks.flatten.length`.

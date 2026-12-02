@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.ArmOkB
+  Guest.Functions.Place.ArmOkB
 
   `armExactOk` and `armMuteOk` of `open_stacked`'s arms 6 to 10, by the kernel, an arm's two in one evaluation
   of its body and callees.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmExactDef
-public import LeanVM.Guest.B1.Place.ArmMuteDef
+public import Guest.Functions.Place.ArmExactDef
+public import Guest.Functions.Place.ArmMuteDef
 
 namespace LeanVM.Guest.B1.Arm
 

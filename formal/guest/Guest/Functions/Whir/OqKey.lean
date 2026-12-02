@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.OqKey
+  Guest.Functions.Whir.OqKey
 
   `opening_queries`' specializations looked up by their numbers.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Common.Spec
-public import LeanVM.Guest.B1.Whir.Witness
+public import Guest.Functions.Common.Spec
+public import Guest.Functions.Whir.Witness
 
 /-!
 # `opening_queries`' entries by numbers

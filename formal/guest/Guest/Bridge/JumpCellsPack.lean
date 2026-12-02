@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Bridge.JumpCellsPack
+  Guest.Bridge.JumpCellsPack
 
   What the alignment context's tables hold: an entry of a table built from a list is one of the list's, and the packed cells decode to the certificate's.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.AlignDefs
+public import Guest.Bridge.AlignDefs
 
 /-!
 # The alignment context's tables

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.LoopsC
+  Guest.Functions.Main.LoopsC
 
   `main`'s loops under a call relation that unfolds: the iterations' facts with the witness
   carrying calls (the signature checks, the child proof's check) in that relation.
@@ -7,16 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Loops
-public import LeanVM.Guest.B1.Main.Frames
-public import LeanVM.Guest.B1.Sig.XmssSegData
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Digest.Loops
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
-import LeanVM.Guest.Data.ValNames.«main_loop3»
-import LeanVM.Guest.Data.ValNames.«main_loop4»
-import LeanVM.Guest.B1.Common.Find
+public import Guest.Functions.Main.Loops
+public import Guest.Functions.Main.Frames
+public import Guest.Functions.Sig.XmssSegData
+public import Guest.Data.NameStrings
+public import Guest.Functions.Digest.Loops
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop2»
+import Guest.Data.ValNames.«main_loop3»
+import Guest.Data.ValNames.«main_loop4»
+import Guest.Functions.Common.Find
 
 /-!
 # `main`'s loops, under a call relation

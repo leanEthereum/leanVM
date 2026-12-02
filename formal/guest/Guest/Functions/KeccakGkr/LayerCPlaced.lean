@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
+  Guest.Functions.KeccakGkr.LayerCPlaced
 
   **`keccak_layer` is complete, placed** (`CompleteAtF`), for its two specializations.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerCLift
-public import LeanVM.Guest.B1.Tables.VtC.Kids
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+public import Guest.Functions.KeccakGkr.LayerCLift
+public import Guest.Functions.Tables.VerifyTablesComplete.Kids
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
 
 /-!
 # `keccak_layer`, complete and placed

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerRmfe
+  Guest.Functions.KeccakGkr.LayerRmfe
 
   The instance weights in `keccak_layer`: the powers of `s`, the RMFE embeddings
   evaluated at `s` as products of small factors, their sum, and their stores in the next claim.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.Mask
-public import LeanVM.Protocol.Keccak.LayerSum
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+public import Guest.Functions.KeccakGkr.Mask
+public import Zkvm.Piop.Keccak.LayerSum
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
 
 /-!
 # The instance weights

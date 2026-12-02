@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_tables.Fam
+  Guest.CoreMode.Fn.verify_tables.Fam
 
   `verify_tables`'s own residual families (`CoreMode/FnReg.lean`): its reads past its table sumcheck, its buffers through its hinted order, its exponent family.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
-public import LeanVM.Guest.CoreMode.Gen.Own.«verify_tables»
-public meta import LeanVM.Guest.CoreRef
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.CoreRes
+public import Guest.CoreMode.Gen.Own.«verify_tables»
+public meta import Guest.CoreRef
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode
 

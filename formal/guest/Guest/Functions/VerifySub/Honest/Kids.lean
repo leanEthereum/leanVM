@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.H.Kids
+  Guest.Functions.VerifySub.Honest.Kids
 
   `verify_sub`'s fourteen callees on an honest child, each a `KidD`: their ids, arguments, words
   read and results, from the child's segments (`ChildSegs`).
@@ -7,16 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Segments
-public import LeanVM.Guest.B1.VerifySub.Template
-public import LeanVM.Guest.B1.VerifySub.WordsB
-public import LeanVM.Guest.B1.Terminal.TermKids
-public import LeanVM.Guest.B1.Placement.CertifyAt
-public import LeanVM.Guest.B1.Tables.VtC.AMain
-public import LeanVM.Guest.B1.Gkr.VbgAt
-public import LeanVM.Guest.B1.KeccakGkr.LayerCLift
-public import LeanVM.Guest.B1.Fs.Message
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.Segments
+public import Guest.Functions.VerifySub.Template
+public import Guest.Functions.VerifySub.WordsB
+public import Guest.Functions.Terminal.TermKids
+public import Guest.Functions.Placement.CertifyAt
+public import Guest.Functions.Tables.VerifyTablesComplete.AMain
+public import Guest.Functions.Gkr.VbgAt
+public import Guest.Functions.KeccakGkr.LayerCLift
+public import Guest.Functions.FiatShamir.Message
+public import Guest.Data.NameStrings
 
 /-!
 # The callees

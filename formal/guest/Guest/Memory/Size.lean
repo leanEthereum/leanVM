@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.Size
+  Guest.Memory.Size
 
   The weight of a call tree (a per-function cost summed over its instances, phantoms free), and
   bounds on the weight and on the words allocated, uniform over the valid trees of a function.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Retemp
+public import Guest.Memory.Retemp
 
 /-!
 # Weights of call trees

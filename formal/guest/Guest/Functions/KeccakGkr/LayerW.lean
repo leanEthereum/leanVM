@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerW
+  Guest.Functions.KeccakGkr.LayerW
 
   What a `keccak_layer` specialization's relation establishes (`LayerW`), and that it is the
   layer's meaning: the specification's layer runs, and the next claim's record is written.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.PackChain
-public import LeanVM.Guest.B1.KeccakGkr.Algebra
-public import LeanVM.Guest.B1.KeccakGkr.LocalRounds
+public import Guest.Functions.KeccakGkr.PackChain
+public import Guest.Functions.KeccakGkr.Algebra
+public import Guest.Functions.KeccakGkr.LocalRounds
 
 /-!
 # A layer, from its facts

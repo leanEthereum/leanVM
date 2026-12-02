@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecXTrace
+  Guest.EndExecXTrace
 
   The tree track along a node's reference run, from `main`'s entry: a trace of track states at the
   run's registers, each frame an honest instance below `maxCells`, and a frame at a function's entry
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.Bridge.StepRule
-public import LeanVM.Guest.Bridge.TrackHonest
-public import LeanVM.Prover.ExecuteComplete
-public import LeanVM.Guest.EndExecDefs
-public import LeanVM.Guest.EndExecEntry
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Bridge.StepRule
+public import Guest.Bridge.TrackHonest
+public import Isa.Execute.Complete
+public import Guest.EndExecDefs
+public import Guest.EndExecEntry
+public import Guest.Data.NameStrings
 
 /-!
 # The tree track along the reference run

@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Whir.CResLoop
+  Guest.Functions.Whir.CResLoop
 
   The words a reader holds and `x^resBatch` in order, for the residual loops at their honest arguments.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinRs
-public import LeanVM.Guest.B1.Whir.CLoop
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.B1.Whir.DataSpec
+public import Guest.Functions.Whir.CFinRs
+public import Guest.Functions.Whir.CLoop
+public import Guest.CoreData
+public import Guest.Functions.Whir.DataSpec
 
 /-!
 # The residual loops' pieces, honestly

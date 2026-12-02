@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.PadAt
+  Guest.Functions.Da.PadAt
 
   The roots' tree on its honest buffer, placed: the padding loop `da_pad_loop0`, `da_pad`, and the
   tree over the roots.
@@ -9,20 +9,20 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.B1.Da.DvHonest
-public import LeanVM.Guest.B1.Da.LoopsComplete
-public import LeanVM.Guest.B1.Da.AtTB
-public import LeanVM.Guest.B1.Da.DvShape
-public import LeanVM.Guest.B1.Da.FlatOut
-public import LeanVM.Guest.B1.Digest.Steps
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.GuestConst
+public import Guest.CoreRef
+public import Guest.Functions.Da.DvHonest
+public import Guest.Functions.Da.LoopsComplete
+public import Guest.Functions.Da.AtTB
+public import Guest.Functions.Da.DvShape
+public import Guest.Functions.Da.FlatOut
+public import Guest.Functions.Digest.Steps
+public import Guest.Data.NameStrings
+public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_pad»
-import LeanVM.Guest.StmtsAppend
+import Guest.Data.Consts
+import Guest.ValRef
+import Guest.Data.ValNames.«da_pad»
+import Guest.StmtsAppend
 
 /-!
 # The roots' tree, placed

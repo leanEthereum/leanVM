@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Logic
+  Guest.Logic
 
   A program logic for compiled functions over `run`: one lemma per instruction shape, function
   contracts in continuation form with strong induction on the steps left, and the run-building
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.Code
-public import LeanVM.Semantics.KeccakCells
+public import Guest.Code
+public import Isa.Semantics.KeccakCells
 
 /-!
 # The program logic

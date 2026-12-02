@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Sound
+  Guest.BytecodeLevel.Sound
 
   B2's soundness for the deployed bytecode: every compiled function's contract from its checks,
   and `main`'s relation from a halting run of it.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.SoundFacts
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Emit.All
-import LeanVM.Guest.Emit.SoundGlue
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.SoundFacts
+import Guest.ValRef
+import Guest.Emit.All
+import Guest.Emit.SoundGlue
+import Guest.Data.ValNames.«verify_sub»
+public import Guest.Data.NameStrings
 
 /-!
 # B2 soundness

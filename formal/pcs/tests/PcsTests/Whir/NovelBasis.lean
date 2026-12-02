@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Protocol.Whir.ColumnWeight
-meta import LeanVM.Protocol.Whir.ColumnWeight
-meta import LeanVM.Parameters.Field
+public import Pcs.Whir.ColumnWeight
+meta import Pcs.Whir.ColumnWeight
+meta import Common.FieldBits
 meta import CompPoly.Multilinear.Basic
 
 /-!

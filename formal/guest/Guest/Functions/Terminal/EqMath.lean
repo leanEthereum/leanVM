@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.EqMath
+  Guest.Functions.Terminal.EqMath
 
   The equality weights `check_opening_terminal` multiplies, against the specification's
   `eqEval` on the stacked points.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.InterfaceP
-public import LeanVM.Guest.B1.Eq.MeaningP
-import LeanVM.ToMathlib.List
+public import Guest.Functions.Terminal.InterfaceP
+public import Guest.Functions.Eq.MeaningP
+import Iop.ToMathlib.List
 
 /-!
 # Equality weights, factored

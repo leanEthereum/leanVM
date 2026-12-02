@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ChildListCChk
+  Guest.Functions.Digest.ChildListCChk
 
   `child_claim_list_any`'s records, frame loops (`child_claim_list_any_loop0`,
   `child_claim_list_any_loop1`) and `child_claim_list_last__L{k}`, evaluated (by kernel evaluation),
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildList
-public import LeanVM.Guest.B1.Digest.ClaimListCChk
-public import LeanVM.Guest.B1.Digest.ChainFilter
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_last__L»
+public import Guest.Functions.Digest.ChildList
+public import Guest.Functions.Digest.ClaimListCChk
+public import Guest.Functions.Digest.ChainFilter
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_last__L»
 
 /-!
 # `child_claim_list_any`, evaluated

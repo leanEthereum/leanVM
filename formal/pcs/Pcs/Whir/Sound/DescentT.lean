@@ -1,12 +1,12 @@
 module
 
-public import LeanVM.Protocol.Whir.Sound.Descent
-public import LeanVM.Protocol.Whir.Sound.Newton
-public import LeanVM.Protocol.Whir.Sound.DescentV
-import LeanVM.Prover.Ntt
-public import Statement.Prover.Ntt
-import LeanVM.ToMathlib.Finset
-import LeanVM.ToMathlib.Array
+public import Pcs.Whir.Sound.Descent
+public import Pcs.Whir.Sound.Newton
+public import Pcs.Whir.Sound.DescentV
+import Pcs.Prover.Ntt
+public import Pcs.Statement.Prover.Ntt
+import Iop.ToMathlib.Finset
+import Pcs.ToMathlib.Array
 
 -- LeanVM/Protocol/Whir/Sound/NewtonDecoder.lean
 section

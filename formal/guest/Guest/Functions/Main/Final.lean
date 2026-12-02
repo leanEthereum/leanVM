@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.Final
+  Guest.Functions.Main.Final
 
   B1 for `main` (TRIAGE #96): `main_sound_C`, a run of `main` establishes `NodeRelation` of
   what its decoders read.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Holders
-public import LeanVM.Guest.Batch.Node
-public import LeanVM.Guest.B1.Bits.Tables
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+public import Guest.Functions.Main.Holders
+public import Guest.Batch.Node
+public import Guest.Functions.Bits.Tables
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
 
 /-!
 # `main`, soundly

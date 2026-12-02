@@ -1,6 +1,6 @@
-import LeanVM.Arithmetization.Completeness.Satisfied
-import LeanVMTests.Arithmetization.Completeness.Rows
-import LeanVMTests.Arithmetization.Completeness.Fixture
+import Zkvm.Piop.Arithmetization.Completeness.Satisfied
+import ZkvmTests.Arithmetization.Completeness.Rows
+import ZkvmTests.Arithmetization.Completeness.Fixture
 
 /-!
 # Tests: the witness of a list of skeletons satisfies the statement

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.Cpl.Step
+  Guest.Emit.Complete.Step
 
   What the walk's induction carries: the hypotheses and conclusion at one block, statement or arm,
   and the facts every step reads (the callee headers, the loop's returned values).
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Call
-public import LeanVM.Guest.Emit.Cpl.Hook
-public import LeanVM.Guest.B2C.FnIdx
+public import Guest.Emit.Complete.Call
+public import Guest.Emit.Complete.Hook
+public import Guest.BytecodeLevel.FnIdx
 
 /-!
 # The induction's statement

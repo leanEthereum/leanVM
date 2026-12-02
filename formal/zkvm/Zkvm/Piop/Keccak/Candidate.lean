@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Keccak.Candidate
+  Zkvm.Piop.Keccak.Candidate
 
   A candidate `q_keccak` column and what the reduction says of it: its states per segment and
   step, the claims the reduction starts from and ends with, `RegionValid`, and a generic
@@ -8,10 +8,10 @@
 
 module
 
-import LeanVM.Protocol.Keccak.Words
-import LeanVM.Protocol.Keccak.Layer
-public import LeanVM.Protocol.Keccak.LayerSum
-import LeanVM.ToMathlib.Finset
+import Zkvm.Piop.Keccak.Words
+import Zkvm.Piop.Keccak.Layer
+public import Zkvm.Piop.Keccak.LayerSum
+import Iop.ToMathlib.Finset
 
 /-!
 # Candidates

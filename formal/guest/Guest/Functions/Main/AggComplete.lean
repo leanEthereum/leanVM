@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.AggComplete
+  Guest.Functions.Main.AggComplete
 
   `aggregate_claims`, completely: `m` children whose words the memory holds, the hints of an
   accepting batching and the memory an honest run leaves at its buffers give its core IR
@@ -8,15 +8,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.AggMainCChk
-public import LeanVM.Guest.B1.Main.AggL25Complete
-public import LeanVM.Guest.B1.Main.AggL26Complete
-public import LeanVM.Guest.B1.Sumcheck.Batch
-public import LeanVM.Guest.B1.Bits.GrindPlaced
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.B1.Common.Atoms
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+public import Guest.Functions.Main.AggMainCChk
+public import Guest.Functions.Main.AggL25Complete
+public import Guest.Functions.Main.AggL26Complete
+public import Guest.Functions.Sumcheck.Batch
+public import Guest.Functions.Bits.GrindPlaced
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Functions.Common.Atoms
+import Guest.Data.ValNames.«aggregate_claims»
 
 /-!
 # `aggregate_claims`, completely

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.ResA
+  Guest.CoreMode.Fam.ResA
 
   The table reads of linked callees at the honest frames: each callee's entries and bound
   parameters at its caller's frame, carried down the honest tree, and the reads' residuals from
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResS
-public import LeanVM.Guest.CoreMode.Fam.LinkDefs
-public import LeanVM.Guest.B1.Digest.Range
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fam.ResS
+public import Guest.CoreMode.Fam.LinkDefs
+public import Guest.Functions.Digest.Range
+public import Guest.Data.NameStrings
 
 /-!
 # Linked callees' table reads

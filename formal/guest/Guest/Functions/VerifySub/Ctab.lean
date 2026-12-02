@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Ctab
+  Guest.Functions.VerifySub.Ctab
 
   `verify_sub`'s ring map: its grind and sixteen challenges, and their Frobenius coefficients
   `c_table`.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Front
-public import LeanVM.Guest.B1.VerifySub.GrindOff
-public import LeanVM.Guest.B1.Common.Run
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.Front
+public import Guest.Functions.VerifySub.GrindOff
+public import Guest.Functions.Common.Run
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
+public import Guest.Data.NameStrings
 
 /-!
 # The ring map's challenges and `c_table`

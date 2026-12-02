@@ -1,17 +1,17 @@
 module
 
-public import LeanVM.Protocol.ToArkLib.Whir.JohnsonCount
-public import LeanVM.Protocol.Whir.NovelBasis
+public import Pcs.Proximity.JohnsonCount
+public import Pcs.Whir.NovelBasis
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
-public import LeanVM.Protocol.Whir.ColumnWeight
-public import Statement.Verifier.Whir
-import LeanVM.Protocol.Whir.SubspaceAt
-public import LeanVM.Protocol.Whir.Sound.Sumcheck
+public import Pcs.Whir.ColumnWeight
+public import Pcs.Statement.Whir
+import Pcs.Whir.SubspaceAt
+public import Pcs.Whir.Sound.Sumcheck
 public import Mathlib.Tactic
-import LeanVM.ToMathlib.List
+import Iop.ToMathlib.List
 
 -- LeanVM/Protocol/Whir/Sound/Code.lean
 section

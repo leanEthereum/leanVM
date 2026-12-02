@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Fs.Templates
+  Guest.Functions.FiatShamir.Templates
 
   The expansions of the guest's inline Fiat-Shamir helpers as statement templates, what they ask
   of a valuation, and what their cells are.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Run
+public import Guest.Functions.Common.Run
 
 /-!
 # The inline Fiat-Shamir helpers

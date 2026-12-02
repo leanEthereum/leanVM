@@ -1,6 +1,6 @@
 module
 
-public import Common.Indiff.Games
+public import Common.Indifferentiability.Games
 
 @[expose] public section
 

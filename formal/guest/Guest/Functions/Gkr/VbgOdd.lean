@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.VbgOdd
+  Guest.Functions.Gkr.VbgOdd
 
   `verify_bus_gkr`'s evaluation list, and its root-most layer, completely: from the roots, one
   step of one level (an odd depth) or two (an even one), its words at the cursor and the slot it
@@ -8,14 +8,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.EvalC
-public import LeanVM.Guest.B1.Gkr.SpecInv
-public import LeanVM.Guest.B1.Gkr.Root
-public import LeanVM.Guest.B1.Gkr.LayerTail
-public import LeanVM.Guest.B1.Sumcheck.Gkr
-public import LeanVM.Guest.B1.Gkr.Holds
-import LeanVM.Guest.KernelLit
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Gkr.EvalC
+public import Guest.Functions.Gkr.SpecInv
+public import Guest.Functions.Gkr.Root
+public import Guest.Functions.Gkr.LayerTail
+public import Guest.Functions.Sumcheck.Gkr
+public import Guest.Functions.Gkr.Holds
+import Guest.KernelLit
+import Guest.StmtsAppend
 
 /-!
 # The root-most layer, completely

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.PairSlice
+  Guest.CoreMode.PairSlice
 
   A long function's pairing pass checked in windows over slices of its code chunks and of its advice's
   parts: no window walks the code or the hints before it.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.PairRun
-public import LeanVM.Guest.CoreMode.PairKEq
-public import LeanVM.Guest.Bridge.ProgAlSlice
+public import Guest.CoreMode.PairRun
+public import Guest.CoreMode.PairKEq
+public import Guest.Bridge.ProgAlSlice
 
 /-!
 # The pairing's windows over slices

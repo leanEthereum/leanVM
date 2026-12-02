@@ -1,5 +1,5 @@
-import LeanVM.Protocol.BusSecurity
-import LeanVMTests.Protocol.Bus
+import Zkvm.Piop.BusSecurity
+import ZkvmTests.Protocol.Bus
 
 /-!
 # Bus phase knowledge-soundness tests

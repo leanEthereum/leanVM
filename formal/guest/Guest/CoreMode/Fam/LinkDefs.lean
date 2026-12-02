@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.LinkDefs
+  Guest.CoreMode.Fam.LinkDefs
 
   The checks behind a callee's table reads: its entries and bound parameters linked to its
   caller's frame, and the residual a read inside that table leaves.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.Down
-public import LeanVM.Guest.B1.Digest.Chain
-public import LeanVM.Guest.Memory.StaticCut
-public import LeanVM.Guest.Memory.Family
+public import Guest.CoreMode.Fam.Down
+public import Guest.Functions.Digest.Chain
+public import Guest.Memory.StaticCut
+public import Guest.Memory.Family
 
 /-!
 # Linking a callee's parameters to its caller's frame

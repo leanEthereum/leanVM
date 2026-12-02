@@ -1,5 +1,5 @@
-import LeanVM.Protocol.Verifier
-import LeanVM.Protocol.WithHashBridge
+import Zkvm.Verifier
+import Zkvm.FiatShamir.WithHashBridge
 
 /-!
 # The compiled verifier: the Fiat-Shamir sponge against the pinned one's, and garbage rejected

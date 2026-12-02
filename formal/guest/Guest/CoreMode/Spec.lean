@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.Mode.InvDefs
+public import Guest.Mode.InvDefs
 
 /-!
 # A function's frame interface

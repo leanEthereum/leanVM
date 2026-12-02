@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecYStep
+  Guest.EndExecYStep
 
   The tree track's step rule with the entries it pops: the entries done after a step are those
   before and those of the atoms the offset's hints consume.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Bridge.StepRule
+public import Guest.Bridge.StepRule
 
 /-!
 # The step rule with its entries

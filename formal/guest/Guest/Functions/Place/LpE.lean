@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.LpE
+  Guest.Functions.Place.LpE
 
   `level_positions` complete placed at every specialization by a tree popping nothing whose every node is exact on
   the memory, at an optional words bound.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.LpBound
-public import LeanVM.Guest.B1.Place.LpAtE
+public import Guest.Functions.Place.LpBound
+public import Guest.Functions.Place.LpAtE
 
 /-!
 # `level_positions`, placed and exact

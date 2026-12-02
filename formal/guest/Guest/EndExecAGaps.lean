@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.EndExecAGaps
+  Guest.EndExecAGaps
 
   The allocation track's facts on the deployed alignment, assembled.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecAFrSize
-public import LeanVM.Guest.EndExecADyn
-public import LeanVM.Guest.EndExecAKeep
-public import LeanVM.Guest.EndExecAReady
+public import Guest.EndExecAFrSize
+public import Guest.EndExecADyn
+public import Guest.EndExecAKeep
+public import Guest.EndExecAReady
 
 /-!
 # The allocation track's facts, all proved

@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Place.Fresh
+  Guest.Functions.Place.Fresh
 
   A memory defined everywhere that holds a layout of disjoint runs below the order of `g`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Selectors.LayoutBasic
-public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.Memory.Size
+public import Guest.Functions.Selectors.LayoutBasic
+public import Guest.Memory.Uniform
+public import Guest.Memory.Size
 
 /-!
 # A fresh memory

@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.BMain
+  Guest.Functions.Tables.VerifyTablesComplete.BMain
 
   **`verify_tables`' bus sides complete**.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.BAll
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Selectors.IndexMleComplete
-public import LeanVM.Guest.B1.Tables.VtC.BTwin
-public import LeanVM.Guest.B1.Tables.VtC.BGlueGen
+public import Guest.Functions.Tables.VerifyTablesComplete.BAll
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Selectors.IndexMleComplete
+public import Guest.Functions.Tables.VerifyTablesComplete.BTwin
+public import Guest.Functions.Tables.VerifyTablesComplete.BGlueGen
 
 /-!
 # The bus sides, complete

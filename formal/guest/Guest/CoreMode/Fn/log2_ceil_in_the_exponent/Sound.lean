@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.log2_ceil_in_the_exponent.Sound
+  Guest.CoreMode.Fn.log2_ceil_in_the_exponent.Sound
 
   `log2_ceil_in_the_exponent`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its divisors,
   `g_N` nonzero from `g^(2^L) = g_N · g^e` on the carried tables (`log2_holds`).
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.Fn.log2_ceil_in_the_exponent.Data
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«log2_ceil_in_the_exponent__L»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.EndExecCoreFn
+public import Guest.CoreMode.Fn.log2_ceil_in_the_exponent.Data
+import Guest.ValRef
+import Guest.Data.ValNames.«log2_ceil_in_the_exponent__L»
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 

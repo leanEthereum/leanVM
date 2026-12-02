@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.CntWeight
+  Guest.BytecodeLevel.CntWeight
 
   The instruction counts as weights: `cnt T op` is `T`'s weight at `pathMax · op` and the jump
   table's `SET`s, the form `Budget.mainComplete_of_main` takes.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.BytecodeLevel.Cells
+public import Guest.Data.NameStrings
 
 /-!
 # Counts as weights

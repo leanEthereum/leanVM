@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Whir.CLevel
+  Guest.Functions.Whir.CLevel
 
   A level of open_stacked honestly: its blocks composed, at its honest data.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CLvB
-public import LeanVM.Guest.B1.Whir.CLvLam
-public import LeanVM.Guest.B1.Whir.CRoundsA
-public import LeanVM.Guest.B1.Whir.CDisp
+public import Guest.Functions.Whir.CLvB
+public import Guest.Functions.Whir.CLvLam
+public import Guest.Functions.Whir.CRoundsA
+public import Guest.Functions.Whir.CDisp
 
 /-!
 # A level, honestly

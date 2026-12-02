@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Fwd.FlatIte
+  Guest.Functions.ForwardEval.FlatIte
 
   A body as the forward evaluator walks it (each top-level `ite`'s branches in order, an
   `assertNe` as the product it checks), statements holding one by one, loads inside buffers:
@@ -9,7 +9,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Fwd.Canon
+public import Guest.Functions.ForwardEval.Canon
 
 /-!
 # Flat bodies

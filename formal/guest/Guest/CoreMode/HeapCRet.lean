@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapCRet
+  Guest.CoreMode.HeapCRet
 
   What a heap certificate checks of a return's frame run cells and of the continuations it duplicates in each
   branch, for both heap checkers.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapC
-public import LeanVM.Guest.CoreMode.HeapCStmt
-public import LeanVM.Guest.Memory.StaticSound
+public import Guest.CoreMode.HeapC
+public import Guest.CoreMode.HeapCStmt
+public import Guest.Memory.StaticSound
 
 /-!
 # Frame run cells at return, continuations in each branch

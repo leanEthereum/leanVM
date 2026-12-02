@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.BlockSelectorComplete
+  Guest.Functions.Selectors.BlockSelectorComplete
 
   `block_selector` is complete: for `n < 34` bits pinned in memory, with complements and weights,
   their products are an outcome of `block_selector__L{n}`.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.BlockSelector
+public import Guest.Functions.Selectors.BlockSelector
 
 /-!
 # `block_selector` is complete

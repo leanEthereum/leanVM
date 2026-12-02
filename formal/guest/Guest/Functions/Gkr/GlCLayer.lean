@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlCLayer
+  Guest.Functions.Gkr.GlCLayer
 
   `gkr_layer__L{p}_L{o}` is complete: from the slot of `L = 2j + 2 - o` (`j = 4m + p`), one step
   of two levels, its words, its round records and the next slot, the layer holds.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlCLayerK
-public import LeanVM.Guest.B1.Gkr.GlCSt
-public import LeanVM.Guest.B1.Gkr.RecsC
-public import LeanVM.Guest.B1.Gkr.SpecInv
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
-public import LeanVM.Guest.B1.Gkr.GlCLoop
-public import LeanVM.Guest.B1.Gkr.GlCHead
+public import Guest.Functions.Gkr.GlCLayerK
+public import Guest.Functions.Gkr.GlCSt
+public import Guest.Functions.Gkr.RecsC
+public import Guest.Functions.Gkr.SpecInv
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_layer__L»
+import Guest.Data.ValNames.«gkr_layer__L0_L0»
+public import Guest.Functions.Gkr.GlCLoop
+public import Guest.Functions.Gkr.GlCHead
 
 /-!
 # A radix-four layer, completely

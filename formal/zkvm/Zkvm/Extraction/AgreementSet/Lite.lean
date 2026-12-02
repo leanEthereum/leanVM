@@ -1,14 +1,14 @@
 /-
-  LeanVM.Protocol.Extraction.AS.Lite
+  Zkvm.Extraction.AgreementSet.Lite
 
   The agreement-set extractor on the layout's fields it reads.
 -/
 
 module
 
-public import LeanVM.Protocol.Extraction.AS.TopC
-public import LeanVM.Protocol.Extraction.Fast.RunVec
-public import LeanVM.Protocol.EndToEnd.Complete.Flushes
+public import Zkvm.Extraction.AgreementSet.TopC
+public import Zkvm.Extraction.Fast.RunVec
+public import Zkvm.EndToEnd.Complete.Flushes
 
 /-!
 # The extractor on the lite layout

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.ResSplit
+  Guest.CoreMode.ResSplit
 
   A list check in slices, each its own kernel evaluation: for a function whose heap certificate has more residuals
   than `core.py`'s `RES_B`, its `resOk` (the kernel's memory goes by declaration).

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCH
+  Guest.Functions.KeccakGkr.VkCH
 
   `verify_keccak`'s honest data: where each part of the stream is, the openings' sponges, the
   claims' records.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCG
-import LeanVM.ToMathlib.List
+public import Guest.Functions.KeccakGkr.VkCG
+import Iop.ToMathlib.List
 
 /-!
 # The honest data, read

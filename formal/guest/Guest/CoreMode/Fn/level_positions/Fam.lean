@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.level_positions.Fam
+  Guest.CoreMode.Fn.level_positions.Fam
 
   `level_positions`' own residual family (`CoreMode/FnReg.lean`): its count of squeezes at least `g^2`.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
-public import LeanVM.Guest.CoreMode.Fn.level_positions.Data
-import LeanVM.Guest.Data.Source
+public import Guest.CoreMode.CoreRes
+public import Guest.CoreMode.Fn.level_positions.Data
+import Guest.Data.Source
 
 namespace LeanVM.Guest.CoreMode.Own.level_positions
 

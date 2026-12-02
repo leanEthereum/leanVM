@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_tables.EndExecCoreVt
+  Guest.CoreMode.Fn.verify_tables.EndExecCoreVt
 
   `verify_tables`' exponent facts at its honest instances, on core names: the bus point's length `μ`, the memory's
   log-size, the tables' log-heights `τ`, the table sumcheck's rounds `n`, their order, and the ranks' groups.
@@ -7,17 +7,17 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtG
-public import LeanVM.Guest.B1.Tables.Vt.ZcCert
-public import LeanVM.Guest.B1.Tables.Vt.SelsAll
-public import LeanVM.Guest.CoreMode.CoreRes
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.Fam
-public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.HeapCSound
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Lmax
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fn.verify_tables.ResVtG
+public import Guest.Functions.Tables.VerifyTables.ZcCert
+public import Guest.Functions.Tables.VerifyTables.SelsAll
+public import Guest.CoreMode.CoreRes
+public import Guest.CoreMode.Fn.verify_tables.Fam
+public import Guest.EndExecCoreFn
+public import Guest.CoreMode.HeapCSound
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Lmax
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_tables`' exponents

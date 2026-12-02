@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Guest.Sites.Cells
-public import LeanVM.Guest.DecoderTables.LanesCheck
-public import LeanVM.Guest.DecoderTables.GuestTablesCheck
-public import LeanVM.Guest.SoundFacts
+public import Guest.Sites.Cells
+public import Guest.DecoderTables.LanesCheck
+public import Guest.DecoderTables.GuestTablesCheck
+public import Guest.SoundFacts
 
 /-!
 # The sites' cells are the frame-cell table's

@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Fwd.NotStored
+  Guest.Functions.ForwardEval.NotStored
 
   Whether a read is one of a function's stores, decided fast: by its numbers, its pointer first.
 -/
 
 module
 
-public import LeanVM.Guest.Renumber
+public import Guest.Renumber
 
 /-!
 # A read that is not a store

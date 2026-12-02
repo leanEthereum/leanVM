@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.MonoCW
+  Guest.Functions.Digest.MonoCW
 
   `child_claim_list_mono`'s big frame loop `child_claim_list_mono_loop0`, its claims evaluated by
   windows of nine, each a kernel check of its own.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.MonoCChk
+public import Guest.Functions.Digest.MonoCChk
 
 namespace LeanVM.Guest.B1.Digest
 

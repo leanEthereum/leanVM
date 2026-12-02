@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkAsmRead
+public import Zkvm.Cost.Price.Extractor.LinkAsmRead
 
 /-!
 # Compiled prices: the extractor's entry

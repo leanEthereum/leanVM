@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLocItem
+  Guest.CoreMode.HeapLocItem
 
   The lean heap check's items, each sound against the rows live at its position: the witnesses' cells and runs
   written, a pointer's cell, a fact's side.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocRow
+public import Guest.CoreMode.HeapLocRow
 
 /-!
 # Items against the rows live at their position

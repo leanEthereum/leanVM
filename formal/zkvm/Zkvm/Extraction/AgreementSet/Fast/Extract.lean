@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Protocol.Extraction.AS.Fast.Sponge
-public import LeanVM.Protocol.Extraction.AS.Fast.Words
-public import LeanVM.Protocol.Extraction.AS.Fast.Runner
-public import LeanVM.Protocol.Whir.Fast.Erasure
+public import Zkvm.Extraction.AgreementSet.Fast.Sponge
+public import Zkvm.Extraction.AgreementSet.Fast.Words
+public import Zkvm.Extraction.AgreementSet.Fast.Runner
+public import Pcs.Whir.Fast.Erasure
 
 /-!
 # The extractor, fast form

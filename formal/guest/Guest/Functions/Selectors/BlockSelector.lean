@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.BlockSelector
+  Guest.Functions.Selectors.BlockSelector
 
   B1 for `block_selector`: its 34 specializations read pinned bits and return their eq weight and
   `g`-power product, a bit at a time.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.IndexMle
-public import LeanVM.Guest.B1.Selectors.Interface
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«block_selector__L»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Selectors.IndexMle
+public import Guest.Functions.Selectors.Interface
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«block_selector__L»
+import Guest.StmtsAppend
 
 /-!
 # `block_selector`

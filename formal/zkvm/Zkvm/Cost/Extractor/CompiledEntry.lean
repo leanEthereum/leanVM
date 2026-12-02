@@ -1,10 +1,10 @@
 module
 
-public import LeanVM.Ram.LangVm
-public import LeanVM.Ram.Extractor.CompiledRunner
-public import LeanVM.Ram.Lang.Flat.Read
-public import LeanVM.Ram.Lang.Flat.EncodeExec
-public import LeanVM.Protocol.KnowledgeSoundness
+public import Zkvm.Cost.Lang
+public import Zkvm.Cost.Extractor.CompiledRunner
+public import Zkvm.Cost.Lang.Flat.Read
+public import Zkvm.Cost.Lang.Flat.Encode
+public import Zkvm.EndToEnd.KnowledgeSoundness
 
 /-!
 # The fast extractor compiled: the finish, the extractor, the entry

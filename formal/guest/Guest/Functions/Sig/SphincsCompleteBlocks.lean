@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsCompleteBlocks
+  Guest.Functions.Sig.SphincsCompleteBlocks
 
   The completeness of `verify_sig_lean_sphincs`'s FORS block and of a layer of its hypertree
   (`lean_ethereum.py`), as the statements its assembly
@@ -8,13 +8,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsBridgeCells
-public import LeanVM.Guest.B1.Sig.SphincsGlue
-public import LeanVM.Guest.B1.Sig.CompleteKit
-public import LeanVM.Guest.B1.Sig.SphincsFieldsComplete
-public import LeanVM.Guest.B1.Sig.SphincsSoundFors
-public import LeanVM.Guest.B1.Sig.SphincsClimbPops
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Sig.SphincsBridgeCells
+public import Guest.Functions.Sig.SphincsGlue
+public import Guest.Functions.Sig.CompleteKit
+public import Guest.Functions.Sig.SphincsFieldsComplete
+public import Guest.Functions.Sig.SphincsSoundFors
+public import Guest.Functions.Sig.SphincsClimbPops
+public import Guest.Data.NameStrings
 
 /-!
 # The blocks' completeness, as the assembly consumes it

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Budget.LiftB
+  Guest.CompletenessBounds.LiftB
 
   G7's lifts of pure callees (the signature verifiers, `open_stacked`'s leaf callees) within the
   static words bound of their valid trees (`CompleteAtDTB`).
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.Lift.Sig
-public import LeanVM.Guest.Lift.RegD
-public import LeanVM.Guest.Memory.Size
+public import Guest.CompletenessBounds.Bounded
+public import Guest.Lift.Sig
+public import Guest.Lift.RegD
+public import Guest.Memory.Size
 
 namespace LeanVM.Guest.B1
 

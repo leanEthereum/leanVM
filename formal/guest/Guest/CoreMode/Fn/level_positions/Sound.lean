@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.level_positions.Sound
+  Guest.CoreMode.Fn.level_positions.Sound
 
   `level_positions`'s own routing facts and family, sound (`CoreMode/FnReg.lean`): its exponent facts and its count of
   squeezes at least `g^2`, carried down from its callers (`EndExec.expCarryQ_all`).
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResExpC
-public import LeanVM.Guest.CoreMode.Fn.level_positions.Data
-public import LeanVM.Guest.CoreMode.Fn.level_positions.Fam
-import LeanVM.Guest.Data.Source
+public import Guest.CoreMode.Fam.ResExpC
+public import Guest.CoreMode.Fn.level_positions.Data
+public import Guest.CoreMode.Fn.level_positions.Fam
+import Guest.Data.Source
 
 namespace LeanVM.Guest.CoreMode.Own.level_positions
 

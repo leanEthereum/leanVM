@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.Flips
+  Guest.Functions.KeccakGkr.Flips
 
   A later claim's weights where `ι` can flip (lane `0`, positions `2^i - 1`): through `θ`'s
   transpose from its lane and slice tables (`laterWeights_low`), the slice table split at its top
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.FormT
-import LeanVM.ToMathlib.List
+public import Guest.Functions.KeccakGkr.FormT
+import Iop.ToMathlib.List
 
 /-!
 # The flips

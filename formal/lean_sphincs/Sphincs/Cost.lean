@@ -1,7 +1,7 @@
 module
 
 public import Common.CostCombinators
-public import Statement.LeanSphincs
+public import Sphincs.Statement.LeanSphincs
 import VCVio.EvalDist.List
 
 @[expose] public section

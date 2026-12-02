@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ChildListCW2
+  Guest.Functions.Digest.ChildListCW2
 
   `child_claim_list_any`'s big frame loop `child_claim_list_any_loop0`, its records evaluated by
   windows of nine (windows 8 to 11), each a kernel check of its own.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListCChk
+public import Guest.Functions.Digest.ChildListCChk
 
 namespace LeanVM.Guest.B1.Digest
 

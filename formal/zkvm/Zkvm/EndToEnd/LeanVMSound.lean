@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.LeanVMSound
+  Zkvm.EndToEnd.LeanVMSound
 
   The leanVM verifier in the two-oracle random-oracle model (`LeanVM/Protocol/Rom/Statement.lean`):
   the step of the proof of `LeanVM.KnowledgeSoundness` (`Statement/LeanVm.lean`) before the
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Sound.Statements
-public import LeanVM.Protocol.EndToEnd.Sound.Extractor
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.Rom.Statement
+public import Zkvm.EndToEnd.Sound.Statements
+public import Zkvm.EndToEnd.Sound.Extractor
+public import Zkvm.FiatShamir.WithHash
+public import Zkvm.FiatShamir.Rom.Statement
 public import ArkLib.Data.Polynomial.FrobeniusContraction
 public import ArkLib.Data.Polynomial.ResultantDegree
 public import ArkLib.Data.Polynomial.UniversalHenselNumerator

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCSpec
+  Guest.Functions.KeccakGkr.VkCSpec
 
   `verify_keccak`'s honest valuation: the body evaluated from the arguments, its five pinned bits
   aside.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkT
-public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
+public import Guest.Functions.KeccakGkr.VkT
+public import Guest.Functions.KeccakGkr.LayerCBlock
 
 /-!
 # The honest valuation of `verify_keccak`

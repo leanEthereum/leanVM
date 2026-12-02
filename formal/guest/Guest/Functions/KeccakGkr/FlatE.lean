@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.FlatE
+  Guest.Functions.KeccakGkr.FlatE
 
   Flat bodies within a bound by trees exact at every node, a function's paths exact and its callees' trees exact.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.FlatGB
-public import LeanVM.Guest.B1.KeccakGkr.FlatGI
-public import LeanVM.Guest.Budget.BoundedR
-public import LeanVM.Guest.Exact.Ok
-public import LeanVM.Guest.Exact.Kids
-public import LeanVM.Guest.B1.Tables.FlatAtT
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.FlatGB
+public import Guest.Functions.KeccakGkr.FlatGI
+public import Guest.CompletenessBounds.BoundedR
+public import Guest.Exact.Ok
+public import Guest.Exact.Kids
+public import Guest.Functions.Tables.FlatAtT
+import Guest.StmtsAppend
 
 /-!
 # Flat bodies, exact

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.Claims
+  Zkvm.EndToEnd.Complete.Claims
 
   The claims an honest run accumulates: a verifier column claim whose value is the true extension
   of an instance column, placed on the stack by the verifier's layout, holds of the stack and has a
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
-import LeanVM.Protocol.Whir.Complete.Tables
+public import Zkvm.Verifier.Claims
+public import Zkvm.EndToEnd.Front.LayoutInstance
+import Iop.Verifier.Tables
 
 /-!
 # True column claims

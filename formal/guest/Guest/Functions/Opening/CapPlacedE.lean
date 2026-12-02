@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Opening.CapPlacedE
+  Guest.Functions.Opening.CapPlacedE
 
   Leaf callees, `verify_merkle_cap` among them, complete by a tree of exactly their frame.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlacedE
-public import LeanVM.Guest.B1.Fs.LeafPlaced
-public import LeanVM.Guest.B1.Merkle.CapLinksAll
-public import LeanVM.Guest.Lift.OsCallees
-public import LeanVM.Guest.B1.Place.OsMean
+public import Guest.Functions.Opening.QueriesPlacedE
+public import Guest.Functions.FiatShamir.LeafPlaced
+public import Guest.Functions.Merkle.CapLinksAll
+public import Guest.Lift.OsCallees
+public import Guest.Functions.Place.OsMean
 
 /-!
 # Leaves, exact trees

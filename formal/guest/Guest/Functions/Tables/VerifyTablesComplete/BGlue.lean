@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.BGlue
+  Guest.Functions.Tables.VerifyTablesComplete.BGlue
 
   Tools for the bus sides' statements between the selectors: a constant's word, a stream read
   (`fs_next`).
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.BBase
-public import LeanVM.Guest.B1.Fs.Templates
+public import Guest.Functions.Tables.VerifyTablesComplete.BBase
+public import Guest.Functions.FiatShamir.Templates
 
 /-!
 # Between the selectors

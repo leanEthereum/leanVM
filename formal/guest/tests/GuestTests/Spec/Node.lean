@@ -1,15 +1,15 @@
-import Statement.LeanVmGuest
+import Guest.Statement.LeanVmGuest
 import LeanXmss.Scheme
-import Statement.LeanSphincs
+import Sphincs.Statement.LeanSphincs
 import LeanDa.Scheme
-import Statement.Fast.Keccak
+import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
-import LeanVM.Facts.Verifier
-import LeanVM.Guest.Batch.Def
-import LeanVM.Facts.DaWith
-import LeanVMTests.Spec.NodeVectors
-import LeanVM.Facts.BytecodeShape
+import Zkvm.Facts.Verifier
+import Guest.Batch.Def
+import Guest.Facts.DaWith
+import GuestTests.Spec.NodeVectors
+import Guest.Facts.BytecodeShape
 
 /-!
 # The deferring verifier and the node's statement: inhabitants, known answers and mutations

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.WotsComplete
+  Guest.Functions.Sig.WotsComplete
 
   The walks of a WOTS+C arm are in single-assignment form: each step defines its constants and the
   slot it writes, never a value an earlier statement names.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.FwdComplete
-public import LeanVM.Guest.B1.Sig.SeqComplete
-public import LeanVM.Guest.B1.Sig.WotsSound
+public import Guest.Functions.Sig.FwdComplete
+public import Guest.Functions.Sig.SeqComplete
+public import Guest.Functions.Sig.WotsSound
 
 /-!
 # The walks, in single-assignment form

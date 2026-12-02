@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Place.LqBoundP
+  Guest.Functions.Place.LqBoundP
 
   `level_queries` with its pops, within every words bound of its trees.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.LqProofP
+public import Guest.Functions.Place.LqProofP
 
 /-!
 # `level_queries` with its pops, within a words bound

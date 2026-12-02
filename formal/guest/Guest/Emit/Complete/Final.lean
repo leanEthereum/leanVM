@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Emit.Cpl.Final
+  Guest.Emit.Complete.Final
 
   A function's completeness (`B2C.CplOk`) from the pack's one-run check `emitOkK2C`.
 -/
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Run
+public import Guest.Emit.Complete.Run
 
 /-!
 # Completeness from the emitter's check

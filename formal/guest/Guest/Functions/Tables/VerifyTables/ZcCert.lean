@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.ZcCert
+  Guest.Functions.Tables.VerifyTables.ZcCert
 
   `verify_tables`' table sumcheck's round count: the hinted `g^n` is `g^(max τ_t)`, below the bus
   point's length.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Fresh
-public import LeanVM.Guest.B1.Tables.Vt.Sort
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTables.Fresh
+public import Guest.Functions.Tables.VerifyTables.Sort
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The table sumcheck's rounds

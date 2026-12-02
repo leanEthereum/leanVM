@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.Rom
+  Zkvm.EndToEnd.Complete.Rom
 
   Completeness of the leanVM verifier in the random-oracle model: the honest prover of a valid
   execution within the budget, run against the random oracles, makes the verifier reject with
@@ -9,14 +9,14 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.Small
-import LeanVM.Protocol.EndToEnd.Complete.Theorem
-public import LeanVM.Protocol.Errors
-public import LeanVM.Protocol.EndToEnd.Sound.Moves
-public import LeanVM.Protocol.Compile.Rom.Complete
-public import LeanVM.Protocol.Verifier.Cost
-public import LeanVM.Protocol.WithHash
-import LeanVM.Protocol.LeanIsa.Complete
+public import Zkvm.EndToEnd.Complete.Small
+import Zkvm.EndToEnd.Complete.Theorem
+public import Zkvm.EndToEnd.Errors
+public import Zkvm.EndToEnd.Sound.Moves
+public import Zkvm.FiatShamir.Compile.Rom.Complete
+public import Zkvm.Verifier.Cost
+public import Zkvm.FiatShamir.WithHash
+import Zkvm.Piop.LeanIsa.Complete
 
 /-!
 # Completeness against the random oracle

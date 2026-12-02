@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.LoopsDefs
+  Guest.Functions.Digest.LoopsDefs
 
   The shapes of loop helpers whose bodies call functions, and range checks found by evaluation,
   without their proofs.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListDefs
-public import LeanVM.Guest.B1.Digest.Steps
-public import LeanVM.Guest.B1.Digest.Chain
+public import Guest.Functions.Digest.ChildListDefs
+public import Guest.Functions.Digest.Steps
+public import Guest.Functions.Digest.Chain
 
 /-!
 # Loops with calls; range checks by evaluation: the checks

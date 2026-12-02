@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Complete.Tables
+  Iop.Verifier.Tables
 
   Value tables on the cube and the verifier's list arithmetic on them: folding, multilinear
   evaluation, the equality kernel, the sumcheck round polynomial of a product of two multilinear
@@ -8,11 +8,11 @@
 
 module
 
-import LeanVM.ToMathlib.Finset
-import LeanVM.ToMathlib.List
-public import LeanVM.Protocol.Verifier.EqKernel
-public import LeanVM.Parameters.Field
-public import LeanVM.Protocol.StackClaims
+import Iop.ToMathlib.Finset
+import Iop.ToMathlib.List
+public import Iop.Verifier.EqKernel
+public import Common.FieldBits
+public import Iop.StackClaims
 
 /-!
 # Tables on the cube

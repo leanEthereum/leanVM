@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.Types
+  Guest.BytecodeLevel.Types
 
   The data of B2's completeness certificates: per compiled function, the frame cells its code
   holds beyond the core values (constants, frame pointers), its call sites and table jumps, and

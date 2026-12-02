@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Bits.QueryWindowsLib
+  Guest.Functions.Bits.QueryWindowsLib
 
   Tiled sums of digits, and the atoms of `decode_query_windows`' template.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Bits.QueryWindowsT
-public import LeanVM.Guest.B1.Common.Atoms
+public import Guest.Functions.Bits.QueryWindowsT
+public import Guest.Functions.Common.Atoms
 
 /-!
 # Tiled sums, and the template's blocks

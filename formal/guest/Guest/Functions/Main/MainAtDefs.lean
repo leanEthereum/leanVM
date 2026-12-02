@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainAtDefs
+  Guest.Functions.Main.MainAtDefs
 
   `main` placed at a frame pointer: its buffers as the bump allocator places them, its oracle at
   those positions, and its callees as `Kid`s.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainWalkChk
-public import LeanVM.Guest.B1.Main.MainCore
-public import LeanVM.Guest.B1.Main.ExpTablesAt
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainWalkChk
+public import Guest.Functions.Main.MainCore
+public import Guest.Functions.Main.ExpTablesAt
+public import Guest.Data.NameStrings
 
 /-!
 # `main`, placed: the definitions

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLocLoop
+  Guest.CoreMode.HeapLocLoop
 
   A loop helper the lean heap check accepts meets the heap check's interface (`HeapCSpec`).
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocSound
-public import LeanVM.Guest.Memory.LoopPath
+public import Guest.CoreMode.HeapLocSound
+public import Guest.Memory.LoopPath
 
 /-!
 # `okLoop` meets `HeapCSpec`

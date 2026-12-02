@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPlacedD0
+  Guest.Functions.Opening.QueriesPlacedD0
 
   `opening_queries` is `CompleteAtB`, from `CompleteAtEP`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlacedDP
+public import Guest.Functions.Opening.QueriesPlacedDP
 
 /-!
 # `opening_queries`, `CompleteAtB`

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.WotsArm
+  Guest.Functions.Sig.WotsArm
 
   The arms of a WOTS+C group are in single-assignment form and complete: arm `0` lays the slots out,
   every other arm writes them from its own fresh values.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsComplete
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Sig.WotsComplete
+import Guest.StmtsAppend
 
 /-!
 # The arms, complete

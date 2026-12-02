@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.Facts
+  Zkvm.EndToEnd.Complete.Facts
 
   What each phase of an honest run hands the next: the true row values of the opcode tables and
   the facts the bus phase establishes of its result for the table sumcheck.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.Claims
-import LeanVM.Protocol.Whir.Complete.Tables
+public import Zkvm.EndToEnd.Complete.Claims
+import Iop.Verifier.Tables
 
 /-!
 # The facts an honest run threads

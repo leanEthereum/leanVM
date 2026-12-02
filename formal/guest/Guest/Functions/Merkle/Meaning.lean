@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Merkle.Meaning
+  Guest.Functions.Merkle.Meaning
 
   The interface of B1's Merkle functions: what `verify_merkle_cap` checks of the hinted cap, and
   the statement that its core IR checks it.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Sponge
-public import LeanVM.Guest.B1.Common.HashPair
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Common.Sponge
+public import Guest.Functions.Common.HashPair
+public import Guest.Data.NameStrings
 
 /-!
 # Merkle caps: meanings (TRIAGE G #33, #34)

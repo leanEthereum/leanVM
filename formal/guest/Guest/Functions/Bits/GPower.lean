@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Bits.GPower
+  Guest.Functions.Bits.GPower
 
   B1 for `g_power_of_word` at the guest's `coreProgram`: `GPowerP.lean`'s proof, instantiated.
 -/
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.B1.Bits.Meaning
-public import LeanVM.Guest.B1.Bits.GPowerP
-public import LeanVM.Guest.B1.Common.Find
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreRef
+public import Guest.Functions.Bits.Meaning
+public import Guest.Functions.Bits.GPowerP
+public import Guest.Functions.Common.Find
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1
 

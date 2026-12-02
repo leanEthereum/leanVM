@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Arithmetization.Bytecode
-meta import LeanVM.Arithmetization.Bytecode
+public import Zkvm.Piop.Arithmetization.Bytecode
+meta import Zkvm.Piop.Arithmetization.Bytecode
 
 /-!
 # Tests: the bytecode encoding

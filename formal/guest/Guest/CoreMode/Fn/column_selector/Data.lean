@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.column_selector.Data
+  Guest.CoreMode.Fn.column_selector.Data
 
   `column_selector`'s own routing data (`CoreMode/FnReg.lean`): its specializations' caller, whose facts are carried to them.
 -/
 
 module
 
-public meta import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.B1.Selectors.InterfaceP
+public meta import Guest.CoreRef
+public import Guest.Data.NameStrings
+public import Guest.Renumber
+public import Guest.Functions.Selectors.InterfaceP
 
 namespace LeanVM.Guest.CoreMode.Own.column_selector
 

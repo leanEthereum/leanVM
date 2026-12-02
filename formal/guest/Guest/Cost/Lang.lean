@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.LangVm
-public import Statement.LeanVmGuest
+public import Zkvm.Cost.Lang
+public import Guest.Statement.LeanVmGuest
 
 /-!
 # The compiler's language: the guest decoder's values

@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.CoreMode.HeapCSig
+  Guest.CoreMode.HeapCSig
 
   The heap check with calls and loops, its signatures: their words at a site, what a path writes and reads, and a run's coverage.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.Heap
-public import LeanVM.Guest.Memory.Static
-public import LeanVM.Guest.Memory.Fresh
+public import Guest.CoreMode.Heap
+public import Guest.Memory.Static
+public import Guest.Memory.Fresh
 
 /-!
 # Heap signatures at a site

@@ -1,5 +1,5 @@
 /-
-  Statement.Lemmas.FieldModulus
+  Common.Statement.Lemmas.FieldModulus
 
   `y^2 + x·y + 1` is irreducible over `GF(2^64)`: the law `Statement/Field.lean` needs to make
   `E = K[y]/(y^2 + x·y + 1)` a field. Proved here, on CompPoly's `BF64`, so that a reviewer of

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.SlowT
+  Guest.Functions.Whir.SlowT
 
   The templates of `residual_query_slow`, `level_residual_slow`, `level_residual_sum` and its loop.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.HelperT
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Whir.HelperT
+import Guest.StmtsAppend
 
 /-!
 # The slow residual's templates

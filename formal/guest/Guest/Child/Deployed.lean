@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Child.Deployed
+  Guest.Child.Deployed
 
   The deployed half of `GuestChildComplete`: the honest prover's proof with Keccak of a guest
   execution, with a true claim the deferring verifier accepts it with, is with its statement a
@@ -8,15 +8,15 @@
 
 module
 
-public import LeanVM.Guest.Child.Merkle
-public import LeanVM.Guest.Child.StackLog
-public import LeanVM.Guest.Start
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.WithHashBridge
-public import LeanVM.Guest.WithHash
-public import LeanVM.Protocol.EndToEnd.Sound.Moves
-import LeanVM.Protocol.LeanIsa.Complete
-public import LeanVM.Facts.BytecodeShape
+public import Guest.Child.Merkle
+public import Guest.Child.StackLog
+public import Guest.Start
+public import Zkvm.FiatShamir.WithHash
+public import Guest.WithHashBridge
+public import Guest.WithHash
+public import Zkvm.EndToEnd.Sound.Moves
+import Zkvm.Piop.LeanIsa.Complete
+public import Guest.Facts.BytecodeShape
 
 /-!
 # Honest children at Keccak

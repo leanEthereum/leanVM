@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesComplete3
+  Guest.Functions.Opening.QueriesComplete3
 
   The completeness of `walk_path`, inline in a query: the Merkle path and the cap leaf.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesComplete2
+public import Guest.Functions.Opening.QueriesComplete2
 
 /-!
 # `walk_path`, completeness (lean_ethereum.py)

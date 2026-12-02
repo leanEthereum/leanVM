@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Da.Weights
+  Guest.Functions.Da.Weights
 
   `da_weights`' core IR gives the weights: column `h`'s pointer is a run of the dual codeword.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.Blob
-public import LeanVM.Guest.B1.Da.VerifyChk
-public import LeanVM.Guest.B1.Main.Facts
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_weights»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Da.Blob
+public import Guest.Functions.Da.VerifyChk
+public import Guest.Functions.Main.Facts
+import Guest.ValRef
+import Guest.Data.ValNames.«da_weights»
+public import Guest.Data.NameStrings
 
 /-!
 # `da_weights`, sound

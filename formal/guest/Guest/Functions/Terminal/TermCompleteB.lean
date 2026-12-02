@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.TermCompleteB
+  Guest.Functions.Terminal.TermCompleteB
 
   **`check_opening_terminal` is complete, placed, within a bound** (`CompleteAtB`): its frame, its
   five buffers (`177` words) and its 101 callees' bounds, before the memory.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.TermComplete
-public import LeanVM.Guest.B1.Terminal.KidsDepB
-public import LeanVM.Guest.B1.Ring.CompleteB
-public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.LitRef
+public import Guest.Functions.Terminal.TermComplete
+public import Guest.Functions.Terminal.KidsDepB
+public import Guest.Functions.Ring.CompleteB
+public import Guest.Memory.LoopPre
+public import Guest.Data.NameStrings
+import Guest.LitRef
 
 /-!
 # `check_opening_terminal`, within a bound

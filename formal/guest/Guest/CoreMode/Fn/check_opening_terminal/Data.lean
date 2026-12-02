@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.check_opening_terminal.Data
+  Guest.CoreMode.Fn.check_opening_terminal.Data
 
   `check_opening_terminal`'s own routing data (`CoreMode/FnReg.lean`): its exponent and dimension
   facts, which `verify_sub` hands it (`Res.TermFront`), and its caller.
@@ -7,12 +7,12 @@
 
 module
 
-public meta import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.CoreMode.Fam.ParamRef
-public import LeanVM.Guest.B1.Tables.InterfaceP
-import LeanVM.Guest.Data.Source
+public meta import Guest.CoreRef
+public import Guest.Data.NameStrings
+public import Guest.Renumber
+public import Guest.CoreMode.Fam.ParamRef
+public import Guest.Functions.Tables.InterfaceP
+import Guest.Data.Source
 
 namespace LeanVM.Guest.Res
 

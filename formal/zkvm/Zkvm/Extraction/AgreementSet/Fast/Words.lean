@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Protocol.Extraction.AS.Fast.Preimage
-public import LeanVM.Protocol.Extraction.AS.Lite
+public import Zkvm.Extraction.AgreementSet.Fast.Preimage
+public import Zkvm.Extraction.AgreementSet.Lite
 
 /-!
 # The committed words, on the dictionary

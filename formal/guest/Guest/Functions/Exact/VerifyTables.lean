@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Exact.VerifyTables
+  Guest.Functions.Exact.VerifyTables
 
   `verify_tables` on an honest child by a tree exact at every node, given its own computed hints exact at its honest
   valuation (`VtOwnExact`): its callees are exact on every valid tree.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.CompleteBP
-public import LeanVM.Guest.B1.Exact.Padding
-public import LeanVM.Guest.B1.Exact.SharedTables
-public import LeanVM.Guest.B1.Exact.GPower
-public import LeanVM.Guest.B1.Exact.VtOwn
-public import LeanVM.Guest.B1.VerifySub.CompleteB
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.CompleteBP
+public import Guest.Functions.Exact.Padding
+public import Guest.Functions.Exact.SharedTables
+public import Guest.Functions.Exact.GPower
+public import Guest.Functions.Exact.VtOwn
+public import Guest.Functions.VerifySub.CompleteB
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_tables`, every node exact

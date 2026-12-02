@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Digest.ValidPops
+  Guest.Functions.Digest.ValidPops
 
   The entries every valid tree of a function of a simple shape pops: a body of atoms then a return, a `mul_range` helper of atoms (`loopShape`), a body with no witness hint of its own.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.Steps
-public import LeanVM.Guest.Memory.PopsNil
-public import LeanVM.Guest.B1.Common.MutePops
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Digest.Steps
+public import Guest.Memory.PopsNil
+public import Guest.Functions.Common.MutePops
+import Guest.StmtsAppend
 
 /-!
 # Pops of valid trees

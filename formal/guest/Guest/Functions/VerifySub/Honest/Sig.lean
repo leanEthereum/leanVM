@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.H.Sig
+  Guest.Functions.VerifySub.Honest.Sig
 
   An honest child's values as `verify_sub`'s valuation computes them: the root's sponge from the
   iv, the stacked opening's target as the batched claims' values, the pooled claims' values.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Keccak
+public import Guest.Functions.VerifySub.Honest.Keccak
 
 /-!
 # The honest values, as the valuation computes them

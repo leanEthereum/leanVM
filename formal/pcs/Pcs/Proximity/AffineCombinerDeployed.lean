@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Whir.AffineCombinerDeployed
+  Pcs.Proximity.AffineCombinerDeployed
 
   A Boolean check of one fold round's interpolation parameters, as the Rust's `combiner_within`
   checks them, and its soundness: the parameters are admissible and the round's escape count
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerParams
+public import Pcs.Proximity.AffineCombinerParams
 
 /-!
 # Checking a fold round

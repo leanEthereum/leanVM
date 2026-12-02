@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.CommitDoom
+  Zkvm.EndToEnd.Front.CommitDoom
 
   The doom the stack's commitment creates: no stack the committed word binds satisfies the
   leanISA instance's relation. Its definition on histories, and the specification of the
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Protocol.Compile.SpecRules.Leaves
-public import LeanVM.Protocol.EndToEnd.Candidates
-public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
-public import LeanVM.Protocol.EndToEnd.Front.OodBind
+public import Iop.RoundByRound.SpecRules.Leaves
+public import Pcs.Whir.Candidates
+public import Zkvm.EndToEnd.Front.LayoutInstance
+public import Zkvm.EndToEnd.Front.OodBind
 
 /-!
 # The commitment's doom

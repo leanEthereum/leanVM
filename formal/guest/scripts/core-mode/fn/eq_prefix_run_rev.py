@@ -13,5 +13,5 @@ for _n in range(33):
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = [
-    'LeanVM/Guest/B1/Eq/EqPrefixRev*.lean',
+    'Guest/Functions/Eq/EqPrefixRev*.lean',
 ]

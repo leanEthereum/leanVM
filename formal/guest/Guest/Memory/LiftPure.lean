@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.LiftPure
+  Guest.Memory.LiftPure
 
   Pure functions complete in the uniform placed form (`CompleteAtD`) from their relation on every
   memory defined below `2^κ` and holding the caller's words, by trees loading those words; and leaf
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Uniform
+public import Guest.Memory.Uniform
 
 /-!
 # Pure functions, placed

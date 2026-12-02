@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Eq.RsPlaced
+  Guest.Functions.Eq.RsPlaced
 
   `rs_eq_run` is complete in the uniform placed form (`CompleteAtD`), its chain at the bump
   allocator's position and returned, and within a bound (`CompleteAtB`).
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Eq.RsWords
-public import LeanVM.Guest.B1.Tables.FlatAtT
-public import LeanVM.Guest.B1.Fwd.PureIn
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«rs_eq_run»
-import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.KernelRfl
+public import Guest.Functions.Eq.RsWords
+public import Guest.Functions.Tables.FlatAtT
+public import Guest.Functions.ForwardEval.PureIn
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«rs_eq_run»
+import Guest.StmtsAppend
+import Guest.KernelRfl
 
 /-!
 # `rs_eq_run`, placed

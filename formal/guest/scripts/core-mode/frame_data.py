@@ -7,7 +7,7 @@ sys.path.insert(0, HERE)
 sys.setrecursionlimit(100000)
 import compiled as C  # noqa: E402
 
-ROOT = os.path.normpath(os.path.join(HERE, '..', '..', 'LeanVM', 'Guest'))
+ROOT = os.path.normpath(os.path.join(HERE, '..', '..', 'Guest'))
 
 
 def sym(s):

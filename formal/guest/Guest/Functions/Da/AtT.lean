@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.AtT
+  Guest.Functions.Da.AtT
 
   Helpers for `da_verify`'s honest shapes (`Budget.NodeHonest`): callees without predicates,
   the trivial predicates, data and layout monotonicity of the placed relations with trees.
@@ -9,8 +9,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.NodeHonestAt
-public import LeanVM.Guest.B1.Da.AtBase
+public import Guest.Functions.Main.NodeHonestAt
+public import Guest.Functions.Da.AtBase
 
 /-!
 # Helpers for honest shapes

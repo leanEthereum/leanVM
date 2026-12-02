@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Bridge.AllocFrDefs
+  Guest.Bridge.AllocFrDefs
 
   The callee frames' sizes checked against the core IR: each frame hint reserves what its call
   site's callee needs.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Bridge.AllocFast
-public import LeanVM.Guest.Bridge.PairDefs
-public import LeanVM.Guest.B2C.Defs
-public import LeanVM.Guest.Memory.Static
-public import LeanVM.Guest.CoreMode.Fam.LoopDefs
+public import Guest.Bridge.AllocFast
+public import Guest.Bridge.PairDefs
+public import Guest.BytecodeLevel.Defs
+public import Guest.Memory.Static
+public import Guest.CoreMode.Fam.LoopDefs
 
 /-!
 # The frame hints' sizes

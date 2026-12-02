@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Sound.Newton
+  Pcs.Whir.Sound.Newton
 
   Newton interpolation, and the location of one error from its top two coefficients.
 -/

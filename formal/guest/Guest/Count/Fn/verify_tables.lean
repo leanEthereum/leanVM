@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Count.Fn.verify_tables
+  Guest.Count.Fn.verify_tables
 
   `verify_tables`' words interface at the deployed frame sizes and weights (`vtWords`, `vtWeights`), from the words
   certificates (`wSB`, `wSK`), the `W` count certificates (`kuSB`, `kuSK`) and B1-c's `shared_selector_tables`
@@ -9,12 +9,12 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Count.StaticW
-public import LeanVM.Guest.Count.Fast
-public import LeanVM.Guest.B1.Tables.VtWords
-public import LeanVM.Guest.B1.Selectors.SharedWeight
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreRef
+public import Guest.Count.StaticW
+public import Guest.Count.Fast
+public import Guest.Functions.Tables.VtWords
+public import Guest.Functions.Selectors.SharedWeight
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count
 

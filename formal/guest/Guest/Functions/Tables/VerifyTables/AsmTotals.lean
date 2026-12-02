@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.AsmTotals
+  Guest.Functions.Tables.VerifyTables.AsmTotals
 
   `verify_tables`' three bus totals are the specification's: the push, pull and count totals of
   `busRest` on the layout of the announced sizes.
@@ -7,10 +7,10 @@
 
 module
 
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Tables.Vt.SpecTotals
-public import LeanVM.Guest.B1.Tables.Vt.SelsAll
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTables.SpecTotals
+public import Guest.Functions.Tables.VerifyTables.SelsAll
 
 /-!
 # The totals

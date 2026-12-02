@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerCPlacedBE
+  Guest.Functions.KeccakGkr.LayerCPlacedBE
 
   `keccak_layer` complete, placed, within a bound, by a tree exact at every node.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerCPlacedB
-public import LeanVM.Guest.B1.KeccakGkr.FlatE
-public import LeanVM.Guest.B1.Exact.VkExact
-public import LeanVM.Guest.Exact.FreeVk
+public import Guest.Functions.KeccakGkr.LayerCPlacedB
+public import Guest.Functions.KeccakGkr.FlatE
+public import Guest.Functions.Exact.VkExact
+public import Guest.Exact.FreeVk
 
 /-!
 # `keccak_layer`, exact

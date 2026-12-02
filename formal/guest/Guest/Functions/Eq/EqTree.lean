@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Eq.EqTree
+  Guest.Functions.Eq.EqTree
 
   The expansion of the guest's inline `eqtree`: the equality kernel of a point, built by doubling
   into a heap run.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Atoms
-public import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Protocol.Verifier.EqKernel
+public import Guest.Functions.Common.Atoms
+public import Guest.Functions.Common.Basic
+import Guest.StmtsAppend
+public import Iop.Verifier.EqKernel
 
 /-!
 # `eqtree` (TRIAGE #23)

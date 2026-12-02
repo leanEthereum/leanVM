@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.Mode.SoundStep
+public import Guest.Mode.SoundStep
 
 /-!
 # Words an instruction's immediates name

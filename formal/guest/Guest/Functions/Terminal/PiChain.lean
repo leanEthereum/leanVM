@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.PiChain
+  Guest.Functions.Terminal.PiChain
 
   The public input's chain of `check_opening_terminal`: `check_opening_terminal_loop0`
   and the products it writes.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.Lib
-public import LeanVM.Guest.B1.Terminal.Template
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal_loop0»
+public import Guest.Functions.KeccakGkr.Lib
+public import Guest.Functions.Terminal.Template
+public import Guest.Data.NameStrings
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«check_opening_terminal_loop0»
 
 /-!
 # The public input's chain

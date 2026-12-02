@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.Family
+  Guest.Memory.Family
 
   A family of static certificates of the guest by core index, checked by the kernel in ranges of
   the core IR, one pass over each (`RangeOk`), its call sites' certificates found by the callees'
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.Memory.StaticVec
-public import LeanVM.Guest.Memory.Walk
-public import LeanVM.Guest.Memory.GuestCallees
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.CoreIds
+public import Guest.Memory.StaticVec
+public import Guest.Memory.Walk
+public import Guest.Memory.GuestCallees
+public import Guest.CoreData
+public import Guest.CoreIds
 
 /-!
 # Certificate families

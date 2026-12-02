@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Protocol.Extraction.AS.Fast.Forward
-public import LeanVM.Protocol.EndToEnd.Sound.SkelPairs
+public import Zkvm.Extraction.AgreementSet.Fast.Forward
+public import Zkvm.EndToEnd.Sound.SkelPairs
 
 /-!
 # The seed and the skeleton's replay, on the dictionary

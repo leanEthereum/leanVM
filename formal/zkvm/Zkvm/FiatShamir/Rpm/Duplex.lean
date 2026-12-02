@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Rpm.Duplex
+  Zkvm.FiatShamir.Rpm.Duplex
 
   The duplex discipline of the verifier and of the honest prover: every permutation query keeps
   lanes `16..24` of the zero state or of an earlier answer.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Cost
-public import LeanVM.Protocol.Compile.Rom.Complete
-public import LeanVM.Protocol.WithHash
+public import Zkvm.Verifier.Cost
+public import Zkvm.FiatShamir.Compile.Rom.Complete
+public import Zkvm.FiatShamir.WithHash
 
 @[expose] public section
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.column_selector.ResCs
+  Guest.CoreMode.Fn.column_selector.ResCs
 
   `column_selector`'s lowest digit, sound at the honest frames given its offset's alignment
   and the nibble shares at `sel_g` (`CsQ`).
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResF
-public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.Fam.TermDefs
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«column_selector__L»
+public import Guest.CoreMode.Fam.ResF
+public import Guest.EndExecCoreFn
+public import Guest.CoreMode.Fam.TermDefs
+public import Guest.CoreMode.Fam.MonoChain
+public import Guest.CoreMode.Fam.RefAll
+import Guest.ValRef
+import Guest.Data.ValNames.«column_selector__L»
 
 /-!
 # `column_selector`'s lowest digit

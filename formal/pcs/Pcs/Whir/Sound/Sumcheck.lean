@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Sound.Sumcheck
+  Pcs.Whir.Sound.Sumcheck
 
   Weighted claims about messages on a cube, multiaffine weight functions on lists of field
   elements, and the sumcheck step of WHIR's round-by-round soundness: binding the first
@@ -8,13 +8,13 @@
 
 module
 
-import LeanVM.Protocol.ToArkLib.Whir.Counting
-import LeanVM.Protocol.Field
-public import LeanVM.Parameters.Field
+import Pcs.Proximity.Counting
+import Iop.Field
+public import Common.FieldBits
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
-public import Statement.Verifier.Multilinear
+public import Iop.Statement.Multilinear
 
 /-!
 # Weighted claims and the sumcheck step

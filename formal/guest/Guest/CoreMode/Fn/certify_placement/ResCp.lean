@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.certify_placement.ResCp
+  Guest.CoreMode.Fn.certify_placement.ResCp
 
   `certify_placement`'s residuals at its honest frames: a rank's key nonzero, and the hinted group
   order onto the nine groups, so its ranks write every cell of `group_base`.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.EndExecW
-public import LeanVM.Guest.CoreMode.Fam.ResA
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.CoreMode.Fam.ResT
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-public import LeanVM.Guest.B1.Placement.Certify
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.EndExecW
+public import Guest.CoreMode.Fam.ResA
+public import Guest.CoreMode.Fam.MonoChain
+public import Guest.CoreMode.Fam.ResT
+public import Guest.CoreMode.Fam.RefAll
+public import Guest.Functions.Placement.Certify
+import Guest.ValRef
+import Guest.Data.ValNames.«certify_placement»
+public import Guest.Data.NameStrings
 
 /-!
 # `certify_placement`'s residuals

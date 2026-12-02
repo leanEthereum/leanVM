@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Sound.Tuple
+  Pcs.Whir.Sound.Tuple
 
   Polynomial tuples against interleaved words, the weighted claims they are held to through the
   novel basis's low part, the lists the round-by-round invariant ranges over, the affine fold of a
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Sound.Sumcheck
-public import LeanVM.Protocol.Whir.NovelBasis
-import LeanVM.Protocol.ToArkLib.Whir.Johnson
-import LeanVM.Protocol.Field
-public import LeanVM.Protocol.ToArkLib.Whir.JohnsonCount
+public import Pcs.Whir.Sound.Sumcheck
+public import Pcs.Whir.NovelBasis
+import Pcs.Proximity.Johnson
+import Iop.Field
+public import Pcs.Proximity.JohnsonCount
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 
 /-!

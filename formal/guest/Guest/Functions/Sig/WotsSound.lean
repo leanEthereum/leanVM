@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.WotsSound
+  Guest.Functions.Sig.WotsSound
 
   What the WOTS+C templates compute, for any chain step: a walk's tip is its chain from the
   hinted start, an arm folds its digits' sum and the digits, a group's dispatch takes one arm.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsT
-public import LeanVM.Guest.B1.Sig.KeccakMsg
+public import Guest.Functions.Sig.WotsT
+public import Guest.Functions.Sig.KeccakMsg
 
 /-!
 # WOTS+C, sound

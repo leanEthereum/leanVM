@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesSound
+  Guest.Functions.Opening.QueriesSound
 
   One query, assembled: its row opens into the cap, its fold is the Spec's `foldRow`, and at the
   final level the fold is the final polynomial.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.WalkPath
-public import LeanVM.Guest.B1.Opening.QueriesLeaf
-public import LeanVM.Guest.B1.Opening.QueriesFlatC
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Facts.MerkleLeaf
+public import Guest.Functions.Opening.WalkPath
+public import Guest.Functions.Opening.QueriesLeaf
+public import Guest.Functions.Opening.QueriesFlatC
+public import Guest.AcceptableChild
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # One query, assembled (`opening_query`)

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Cli.WireRead
+  Zkvm.Cli.WireRead
 
   The wire decoding (`LeanVM.Wire.Encoding`) compiled in linear time, for the drivers of `cli/`.
   No proof imports it.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Wire.Encoding
+public import Zkvm.Wire.Encoding
 
 /-!
 # The wire decoding, read in linear time

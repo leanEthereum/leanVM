@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Place.LpAtE
+  Guest.Functions.Place.LpAtE
 
   `level_positions`' placed statement by a tree popping nothing whose every node is exact on the memory.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.Lp
-public import LeanVM.Guest.B1.Main.RelAtInE
+public import Guest.Functions.Place.Lp
+public import Guest.Functions.Main.RelAtInE
 
 /-!
 # `level_positions`' exact statement

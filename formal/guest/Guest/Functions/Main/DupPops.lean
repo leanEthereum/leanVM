@@ -1,21 +1,21 @@
 /-
-  LeanVM.Guest.B1.Main.DupPops
+  Guest.Functions.Main.DupPops
 
   `main_loop0` and `main_loop1` (route S): every valid tree pops, iteration by iteration, the four words its heap hint reads at the claim table; on a memory holding `main`'s words those are the duplicate claims' cells.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsF
-public import LeanVM.Guest.B1.Main.MainGoalsHKid
-public import LeanVM.Guest.B1.Main.RawAtSP
-public import LeanVM.Guest.B1.Common.MutePops
-public import LeanVM.Guest.B1.Main.MainGoalsG
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop0»
-import LeanVM.Guest.Data.ValNames.«main_loop1»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainGoalsF
+public import Guest.Functions.Main.MainGoalsHKid
+public import Guest.Functions.Main.RawAtSP
+public import Guest.Functions.Common.MutePops
+public import Guest.Functions.Main.MainGoalsG
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop0»
+import Guest.Data.ValNames.«main_loop1»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # The duplicate claims' loops, their pops

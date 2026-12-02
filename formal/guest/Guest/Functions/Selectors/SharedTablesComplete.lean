@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.SharedTablesComplete
+  Guest.Functions.Selectors.SharedTablesComplete
 
   `shared_selector_tables` is complete: for `n < 64` coordinates, complements and shares in
   memory, with their nibble tables written, the run is an outcome of `shared_selector_tables`.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.SharedTables
-public import LeanVM.Guest.B1.Selectors.SelPartialComplete
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables_loop0»
+public import Guest.Functions.Selectors.SharedTables
+public import Guest.Functions.Selectors.SelPartialComplete
+public import Guest.Data.NameStrings
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«shared_selector_tables_loop0»
 
 /-!
 # `shared_selector_tables` is complete

@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkErasure
-public import LeanVM.Ram.Price.Extractor.Descent
-import LeanVM.ToMathlib.Array
+public import Zkvm.Cost.Price.Extractor.LinkErasure
+public import Zkvm.Cost.Price.Extractor.Descent
+import Pcs.ToMathlib.Array
 
 /-!
 # Compiled prices within the models: the descent's parts

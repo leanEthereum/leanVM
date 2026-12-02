@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Whir.AffineCombinerCore
+  Pcs.Proximity.AffineCombinerCore
 
   The affine combiner on one word over an extension field: exceptional triples, persistence, and
   the bound on the persistent exceptional pairs ([CWYZ26], Lemmas 4.4 and 4.5).
@@ -8,11 +8,11 @@
 
 module
 
-import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerDefs
+import Pcs.Proximity.AffineCombinerDefs
 public import Mathlib.FieldTheory.RatFunc.Basic
 public import Mathlib.FieldTheory.Finiteness
 public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
-public import LeanVM.Protocol.ToArkLib.Whir.JohnsonCount
+public import Pcs.Proximity.JohnsonCount
 
 /-!
 # Affine combiners on one word: the persistent pairs

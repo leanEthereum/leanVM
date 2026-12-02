@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SpWotsT
+  Guest.Functions.Sig.SpWotsT
 
   The layout of `sp_wots`'s groups as a template, written from the guest's structure
   (`lean_ethereum.py`) with the values numbered uniformly, every chain step taking three fresh
@@ -9,9 +9,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsT
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sp_wots»
+public import Guest.Functions.Sig.WotsT
+import Guest.ValRef
+import Guest.Data.ValNames.«sp_wots»
 
 /-!
 # `sp_wots`'s layout, as a template

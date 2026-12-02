@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkOpen
+  Guest.Functions.KeccakGkr.VkOpen
 
   `verify_keccak`'s openings' lane weights (`keccak_slot_lanes`) and dot products.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkFirst
+public import Guest.Functions.KeccakGkr.VkFirst
 
 namespace LeanVM.Guest.B1.VerifySub
 

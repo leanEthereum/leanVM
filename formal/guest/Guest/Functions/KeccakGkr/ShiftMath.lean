@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.ShiftMath
+  Guest.Functions.KeccakGkr.ShiftMath
 
   The carry ripple of `keccak_shifts_eq`: the multilinear extension of
   "x = y + r mod 64", bit by bit with the carry.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.Keccak.Multilinear
-import LeanVM.ToMathlib.Finset
+public import Zkvm.Piop.Keccak.Multilinear
+import Iop.ToMathlib.Finset
 
 /-!
 # Shifts of equality weights, by the carry

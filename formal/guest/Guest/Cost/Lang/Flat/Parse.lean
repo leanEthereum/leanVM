@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.Lang.Flat.Parse
-public import Statement.LeanVmGuest
-import LeanVM.Facts.EncodeGuest
+public import Zkvm.Cost.Lang.Flat.Parse
+public import Guest.Statement.LeanVmGuest
+import Guest.Facts.Encode
 
 /-!
 # Parsers of the decoding's flat encodings

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.InterfaceP
+  Guest.Functions.Selectors.InterfaceP
 
   B1 of the selector gadgets: the index MLE, the eq and g-power nibble tables, the bus blocks'
   selectors and the committed columns' selectors. Their mirrors and the statements of their
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Base
-import LeanVM.Guest.GuestConst
+public import Guest.Functions.Tables.Base
+import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Common.Spec
+import Guest.Data.Consts
+public import Guest.Data.NameStrings
+public import Guest.Functions.Common.Spec
 
 /-!
 # The selectors: the interface

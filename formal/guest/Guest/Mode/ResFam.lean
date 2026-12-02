@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Guest.Mode.ResRef
-public import LeanVM.Guest.WalkWindows
+public import Guest.Mode.ResRef
+public import Guest.WalkWindows
 
 /-!
 # The reference's `XOR` and a power's divisor

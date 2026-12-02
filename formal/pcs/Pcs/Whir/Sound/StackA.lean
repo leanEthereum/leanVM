@@ -1,16 +1,16 @@
 /-
-  LeanVM.Protocol.Whir.Sound.StackA
+  Pcs.Whir.Sound.StackA
 
   Level 0's stack from the array of its tuple's values.
 -/
 
 module
 
-import LeanVM.Protocol.Whir.Sound.DescentT
-public import LeanVM.Protocol.Whir.Sound.DescentV
-public import LeanVM.Protocol.Whir.Sound.DescentT
-import LeanVM.Prover.Ntt
-import LeanVM.ToMathlib.Array
+import Pcs.Whir.Sound.DescentT
+public import Pcs.Whir.Sound.DescentV
+public import Pcs.Whir.Sound.DescentT
+import Pcs.Prover.Ntt
+import Pcs.ToMathlib.Array
 
 /-!
 # Level 0's stack over arrays

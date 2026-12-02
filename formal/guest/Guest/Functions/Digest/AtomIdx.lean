@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.AtomIdx
+  Guest.Functions.Digest.AtomIdx
 
   A body's atoms indexed by the value each is searched by, and the kernel's forms of the chain,
   load and product checks reading the index, equal to the checks.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.Steps
-public import LeanVM.Guest.B2C.KernelList
-public import LeanVM.Guest.TrieFacts
+public import Guest.Functions.Digest.Steps
+public import Guest.BytecodeLevel.KernelList
+public import Guest.TrieFacts
 
 /-!
 # Searches by key

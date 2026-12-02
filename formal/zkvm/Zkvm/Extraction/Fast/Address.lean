@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Protocol.Extraction.Run
+public import Zkvm.Extraction.Run
 
 /-!
 # Address lookups by binary search

@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Guest.Fast.GLanes
-public import LeanVM.Guest.Word
+public import Guest.Fast.GLanes
+public import Guest.Word
 
 /-!
 # `gLanes` and `gHiLanes`, checked

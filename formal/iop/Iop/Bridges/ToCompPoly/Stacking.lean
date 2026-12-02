@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToCompPoly.Stacking
+  Iop.Bridges.ToCompPoly.Stacking
 
   Aligned stacking of hypercube tables of different heights into one table, and the selection
   identity: the stack at a point whose high coordinates are a block's selector bits is that
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.ToCompPoly.Multilinear
+public import Iop.Bridges.ToCompPoly.Multilinear
 
 /-!
 # Aligned stacking

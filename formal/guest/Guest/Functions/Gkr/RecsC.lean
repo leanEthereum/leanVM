@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Gkr.RecsC
+  Guest.Functions.Gkr.RecsC
 
   The honest round records of a run of GKR rounds.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Rounds
-import LeanVM.Guest.B1.Tables.Basic
+public import Guest.Functions.Gkr.Rounds
+import Guest.Functions.Tables.Basic
 
 /-!
 # Round records, completely

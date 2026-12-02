@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.CoreMode.LoopWin
+  Guest.CoreMode.LoopWin
 
   A long loop helper's passes over its body and code, in windows.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreLoopC
-import LeanVM.Guest.StmtsAppend
+public import Guest.CoreMode.CoreLoopC
+import Guest.StmtsAppend
 
 /-!
 # A long loop helper's checks in windows

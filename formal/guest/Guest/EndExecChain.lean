@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.EndExecChain
+  Guest.EndExecChain
 
   The chained `match`es' arms on the track, when each chain's arms jump through one target cell.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecXTrace
-public import LeanVM.Guest.Bridge.JumpCellsDeployed
-public import LeanVM.Guest.B2C.B2Final
-import LeanVM.Guest.B2C.ArmsFresh
-import LeanVM.Guest.StmtsAppend
+public import Guest.EndExecXTrace
+public import Guest.Bridge.JumpCellsDeployed
+public import Guest.BytecodeLevel.CompleteDeployed
+import Guest.BytecodeLevel.ArmsFresh
+import Guest.StmtsAppend
 
 /-!
 # The chained `match`es' arms, one target cell per chain

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.KidsDepBT
+  Guest.Functions.Terminal.KidsDepBT
 
   `KidsDepB`'s lift with the node's shape exposed: a flat function with dependent callees, each
   within its bound, is complete within its bound by a node whose `j`-th entered callee is a call of
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.KidsDepB
-public import LeanVM.Guest.Budget.FlatShape
-public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.B1.Tables.FlatAtT
+public import Guest.Functions.Terminal.KidsDepB
+public import Guest.CompletenessBounds.FlatShape
+public import Guest.CompletenessBounds.Bounded
+public import Guest.Functions.Tables.FlatAtT
 
 /-!
 # Dependent callees within their bounds, by index

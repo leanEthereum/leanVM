@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.CompleteSmall
+  Guest.Functions.Digest.CompleteSmall
 
   Completeness of the small digest functions: a meaning (and the memory an honest run reads) gives
   the core IR relation.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.Range
-public import LeanVM.Guest.B1.Sig.CwComplete
-import LeanVM.Guest.B1.Common.Vc
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Digest.Range
+public import Guest.Functions.Sig.CwComplete
+import Guest.Functions.Common.Vc
+public import Guest.Data.NameStrings
 
 /-!
 # Small functions, completely

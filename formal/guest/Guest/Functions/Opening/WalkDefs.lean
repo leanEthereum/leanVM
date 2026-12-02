@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.WalkDefs
+  Guest.Functions.Opening.WalkDefs
 
   The walk obligations' definitions: the windows a query of `opening_queries` dispatches on, and
   their walk along the loop.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.QueryWindowsT
-public import LeanVM.Guest.WalkWindows
+public import Guest.Functions.Bits.QueryWindowsT
+public import Guest.WalkWindows
 
 /-!
 # The walk obligations, definitions (lean_ethereum.py at 40f877dc)

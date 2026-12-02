@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Size
+public import Cost.Size
 
 /-!
 # A program's size, length and layout in one walk

@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Lam
+  Guest.Functions.VerifySub.Lam
 
   `verify_sub`'s batching challenge and the stacked opening's target.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Lanes
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import Guest.Functions.VerifySub.Lanes
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The batching

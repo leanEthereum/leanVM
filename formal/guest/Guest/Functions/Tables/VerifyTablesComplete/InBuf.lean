@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.InBuf
+  Guest.Functions.Tables.VerifyTablesComplete.InBuf
 
   Where `verify_tables`' loads read: inside a buffer the memory holds.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.Hon
-public import LeanVM.Guest.B1.Fwd.FlatIte
+public import Guest.Functions.Tables.VerifyTablesComplete.Hon
+public import Guest.Functions.ForwardEval.FlatIte
 
 /-!
 # Loads inside buffers

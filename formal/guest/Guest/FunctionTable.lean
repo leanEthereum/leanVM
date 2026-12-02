@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.FunctionTable
+  Guest.FunctionTable
 
   The compiled functions' table, chunked as stored.
 -/
 
 module
 
-public import LeanVM.Guest.Data.Functions
-import all LeanVM.Guest.Data.Functions
-public import LeanVM.Guest.Code
+public import Guest.Data.Functions
+import all Guest.Data.Functions
+public import Guest.Code
 
 /-!
 # The function table, chunked

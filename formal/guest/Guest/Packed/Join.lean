@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Packed.Join
+  Guest.Packed.Join
 
   A join of rows by key: a network sorts them, and a lane check on neighbours says that rows with
   the same key carry the same data.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Packed.Net
+public import Guest.Packed.Net
 
 /-!
 # Joins by sorting

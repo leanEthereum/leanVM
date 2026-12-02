@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsHAg
+  Guest.Functions.Main.MainGoalsHAg
 
   `main`'s honest `aggregate_claims` call: the children's words and the window tables at `main`'s
   words.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsHBase
-public import LeanVM.Guest.B1.Main.AggAt
-public import LeanVM.Protocol.Verifier.DeferredShape
-public import LeanVM.Guest.Batch.Node
-public import LeanVM.Guest.AcceptableChild
+public import Guest.Functions.Main.MainGoalsHBase
+public import Guest.Functions.Main.AggAt
+public import Zkvm.Verifier.DeferredShape
+public import Guest.Batch.Node
+public import Guest.AcceptableChild
 
 /-!
 # `aggregate_claims` on an honest run

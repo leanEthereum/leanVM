@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.PairDefs
+  Guest.CoreMode.PairDefs
 
   The core route's order-aware pairing: the alignment pass with the heap events consumed in order,
   each `DEREF` of a `load` at its pc, checked against the oracle of the pcs whose `DEREF` reads a
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.Bridge.AlignDefs
-public import LeanVM.Guest.CoreMode.Defs
+public import Guest.Bridge.AlignDefs
+public import Guest.CoreMode.Defs
 
 /-!
 # The order-aware pairing

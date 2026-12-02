@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.LayoutArith
+  Zkvm.EndToEnd.Front.LayoutArith
 
   The verifier's multilinear helpers are the multilinear algebra of the oracle protocol:
   `multilinear_eval` is the multilinear extension, `eq_eval` against a cube point is the Lagrange
@@ -9,8 +9,8 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Claims
-public import LeanVM.Protocol.ToCompPoly.Multilinear
+public import Zkvm.EndToEnd.Claims
+public import Iop.Bridges.ToCompPoly.Multilinear
 
 /-!
 # The verifier's arithmetic as multilinear algebra

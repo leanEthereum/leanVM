@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B2C.ShareWSound
+  Guest.BytecodeLevel.ShareWSound
 
   Facts of the sharing check's pieces (`ShareW.lean`), for the verified emitter's sharing companion.
 -/
 
 module
 
-public import LeanVM.Guest.B2C.ShareW
-public import LeanVM.Guest.B2C.ShareFacts
-public import LeanVM.Guest.B2C.Static
-public import LeanVM.Guest.CheckSplit
+public import Guest.BytecodeLevel.ShareW
+public import Guest.BytecodeLevel.ShareFacts
+public import Guest.BytecodeLevel.Static
+public import Guest.CheckSplit
 
 /-!
 # Facts of the sharing check's pieces

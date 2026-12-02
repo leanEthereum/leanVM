@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.Check
+  Guest.Emit.Check
 
   The per-function check of the verified emitter: the compiled code equals the emitted code, up
   to the operand order of `XOR` and `MUL`, the symbolic immediates resolved by the function's
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.Emit
+public import Guest.Emit.Emit
 
 /-!
 # The emitter's checks

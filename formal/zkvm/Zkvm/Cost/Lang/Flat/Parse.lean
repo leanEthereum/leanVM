@@ -1,9 +1,9 @@
 module
 
-public import Statement.CostMachine
-public import LeanVM.Ram.Lang.Rewrite
-import LeanVM.Parameters.Field
-import LeanVM.Facts.Encode
+public import Zkvm.Statement.CostMachine
+public import Cost.Lang.Rewrite
+import Common.FieldBits
+import Zkvm.Facts.Encode
 
 /-!
 # Parsers of the statement's flat encodings

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.Squeezes
+  Guest.Functions.Whir.Squeezes
 
   The query positions of a level: the Spec's `sampleQueries` from the query grind's challenge, and
   the template's squeezes and decodes (`osPositions`, `level_positions`), soundly.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Commit
+public import Guest.Functions.Whir.Commit
 
 /-!
 # The query positions

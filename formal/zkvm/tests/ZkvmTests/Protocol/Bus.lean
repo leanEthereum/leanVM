@@ -1,6 +1,6 @@
-import LeanVM.Protocol.Bus
-import LeanVMTests.Protocol.Toy
-import LeanVMTests.Protocol.GrandProduct
+import Zkvm.Piop.Bus
+import ZkvmTests.Protocol.Toy
+import ZkvmTests.Protocol.GrandProduct
 import CompPoly.Multivariate.Eval
 import CompPoly.Multivariate.MvPolyEquiv.Eval
 import CompPoly.Multivariate.Operations

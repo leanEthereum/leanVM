@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Placement.CertifyAt
+  Guest.Functions.Placement.CertifyAt
 
   `certify_placement` is complete in the uniform placed form (`CompleteAtD`): its five buffers
   at the bump allocator's positions, the offsets' returned.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Placement.CertifyComplete
-public import LeanVM.Guest.B1.Tables.FlatAtT
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Placement.CertifyComplete
+public import Guest.Functions.Tables.FlatAtT
+import Guest.ValRef
+import Guest.Data.ValNames.«certify_placement»
+public import Guest.Data.NameStrings
 
 /-!
 # `certify_placement`, placed

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ChildMono
+  Guest.Functions.Digest.ChildMono
 
   B1 for `child_claim_list_mono` (TRIAGE #89): a child's claim list walked through
   this node's table by hinted gaps, every claim marked with the list's base, its slots strictly
@@ -8,17 +8,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildList
-public import LeanVM.Guest.B1.Digest.MonoDefs
-public import LeanVM.Guest.B1.Digest.MonoLasts
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono»
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
-import LeanVM.Guest.B1.Common.Find
-import LeanVM.ToMathlib.List
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Digest.ChildList
+public import Guest.Functions.Digest.MonoDefs
+public import Guest.Functions.Digest.MonoLasts
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_mono»
+import Guest.Data.ValNames.«child_claim_list_mono_last__L»
+import Guest.Functions.Common.Find
+import Iop.ToMathlib.List
+meta import Guest.KernelRfl
+import Guest.StmtsAppend
 
 /-!
 # `child_claim_list_mono`

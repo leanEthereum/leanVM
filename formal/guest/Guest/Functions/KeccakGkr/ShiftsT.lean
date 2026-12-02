@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.ShiftsT
+  Guest.Functions.KeccakGkr.ShiftsT
 
   `keccak_shifts_eq`'s statements (`shiftsT`) compute the shift sums
   `Σ_z eq(a, z + r) eq(b, z)`.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerT
-public import LeanVM.Guest.B1.KeccakGkr.ShiftMath
+public import Guest.Functions.KeccakGkr.LayerT
+public import Guest.Functions.KeccakGkr.ShiftMath
 
 /-!
 # `keccak_shifts_eq`

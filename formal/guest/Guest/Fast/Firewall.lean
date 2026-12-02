@@ -1,8 +1,8 @@
-import LeanVM.Guest.Fast.GLanesCheck
-import LeanVM.Guest.Fast.XmssTablesCheck
-import LeanVM.Guest.Fast.SpWotsTablesCheck
-import LeanVM.Guest.Fast.WhirTablesCheck
-import LeanVM.Guest.Fast.PreTable
+import Guest.Fast.GLanesCheck
+import Guest.Fast.XmssTablesCheck
+import Guest.Fast.SpWotsTablesCheck
+import Guest.Fast.WhirTablesCheck
+import Guest.Fast.PreTable
 
 /-! **The kernel-checked tables of the decoder's readers read the templates alone.** The checks
 of `Fast/*TablesCheck.lean` evaluate the template generators in the kernel (`WhirTablesCheck` most
@@ -20,14 +20,15 @@ to build if their imports reach any of those. -/
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
-  let forbidden := [`LeanVM.Guest.Fast.Xmss, `LeanVM.Guest.Fast.Sphincs, `LeanVM.Guest.Fast.Whir,
-    `LeanVM.Guest.Fast.Wots, `LeanVM.Guest.Fast.SpWots, `LeanVM.Guest.Fast.LogG,
-    `LeanVM.Guest.Fast.Common, `LeanVM.Guest.Fast.PreTest, `LeanVM.Guest.CheckSound,
-    `LeanVM.Guest.Located, `LeanVM.Guest.B1.Sig.XmssSegSound, `LeanVM.Guest.B1.Sig.XmssLoop2,
-    `LeanVM.Guest.B1.Sig.SphincsSound,
-    `LeanVM.Guest.B1.VerifySub, `LeanVM.Guest.B1.Main.SoundV, `LeanVM.Guest.B1.Main.Interface,
-    `LeanVM.Ram, `LeanVM.Guest.End, `LeanVM.Guest.EndFinal, `Statement.Theorems,
-    `Statement.Corollaries]
+  let forbidden := [`Guest.Fast.Xmss, `Guest.Fast.Sphincs, `Guest.Fast.Whir, `Guest.Fast.Wots,
+    `Guest.Fast.SpWots, `Guest.Fast.LogG, `Guest.Fast.Common, `Guest.Fast.PreTest,
+    `Guest.CheckSound, `Guest.Located, `Guest.Functions.Sig.XmssSegSound,
+    `Guest.Functions.Sig.XmssLoop2, `Guest.Functions.Sig.SphincsSound, `Guest.Functions.VerifySub,
+    `Guest.Functions.Main.SoundV, `Guest.Functions.Main.Interface, `Cost.Bridge, `Cost.Code,
+    `Cost.Compile, `Cost.Compiler, `Cost.Defs, `Cost.Dict, `Cost.Lang, `Cost.Library, `Cost.Output,
+    `Cost.Price, `Cost.Repr, `Cost.Rules, `Cost.Runs, `Cost.Size, `Cost.SizeEval, `Cost.Steps,
+    `Cost.Tables, `Guest.Cost, `Zkvm.Cost, `Guest.End, `Guest.EndFinal, `Guest.Statement.Theorems,
+    `Guest.Statement.Corollaries]
   let reached := (← getEnv).header.moduleNames.filter fun m ↦ forbidden.any (·.isPrefixOf m)
   unless reached.isEmpty do
     throwError m!"the decoder's table checks import {reached.toList}: keep the functions they \

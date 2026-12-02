@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.Placed
+  Guest.Memory.Placed
 
   Call trees placed by the bump allocator: every `HeapBuf` pointer the base the allocator gives
   it and every `frameAddr` the address of its frame run, both relative to the instance's own
@@ -9,8 +9,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.Alloc
-public import LeanVM.Guest.Memory.Tree
+public import Guest.Memory.Alloc
+public import Guest.Memory.Tree
 
 /-!
 # Placed call trees

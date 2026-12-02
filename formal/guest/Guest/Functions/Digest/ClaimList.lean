@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ClaimList
+  Guest.Functions.Digest.ClaimList
 
   B1 for `claim_list_digest` and `claim_list_chain`: the digest of a declared claim
   list, hashed 136 claims a loop frame, then seventeen, through a heap chain of sponge states.
@@ -7,18 +7,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimListDefs
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«claim_list_digest»
-import LeanVM.Guest.Data.ValNames.«claim_list_chain»
-import LeanVM.Guest.Data.ValNames.«claim_list_last__L»
-import LeanVM.Guest.Data.ValNames.«claim_list_tail»
-import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Value.FieldBits
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Digest.ClaimListDefs
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«claim_list_digest»
+import Guest.Data.ValNames.«claim_list_chain»
+import Guest.Data.ValNames.«claim_list_last__L»
+import Guest.Data.ValNames.«claim_list_tail»
+import Guest.Functions.Common.Vc
+import Guest.Functions.Common.Find
+import Guest.Value.FieldBits
+meta import Guest.KernelRfl
+import Guest.StmtsAppend
 
 /-!
 # `claim_list_digest`

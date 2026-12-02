@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.Bridge.ProgAlDefs
+  Guest.Bridge.ProgAlDefs
 
   The deployed guest's alignment by function (`alignA`): each function's alignment check's context, body, code and advice, read off the compiled program by index.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.StepRule
-public import LeanVM.Guest.Bridge.ProgAlData
-public import LeanVM.Guest.B2C.Defs
-public import LeanVM.Guest.CoreMode.GlueG
+public import Guest.Bridge.StepRule
+public import Guest.Bridge.ProgAlData
+public import Guest.BytecodeLevel.Defs
+public import Guest.CoreMode.GlueG
 
 /-!
 # The deployed guest's alignment

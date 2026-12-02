@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.SpecRun
+  Guest.Functions.Tables.VerifyTables.SpecRun
 
   Runs of the specification's table loop and of programs that read nothing: `tableTerms` reads
   each table's evaluations in turn and returns what `termsPure` computes.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.Table
-public import LeanVM.Guest.B1.Common.Run
+public import Zkvm.EndToEnd.Complete.Table
+public import Guest.Functions.Common.Run
 
 /-!
 # Runs of the table loop

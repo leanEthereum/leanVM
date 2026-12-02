@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Memory.SizeTotal
+  Guest.Memory.SizeTotal
 
   The words a path allocates, and the functions a block can call.
 -/
 
 module
 
-public import LeanVM.Guest.Memory.Size
+public import Guest.Memory.Size
 
 /-!
 # The words of a path, the callees of a block

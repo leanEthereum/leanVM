@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Place.LqAtOP
+  Guest.Functions.Place.LqAtOP
 
   `level_queries`' placed statement with its pops at an optional words bound, stated where `open_stacked`'s arm proof can take it.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.Lq
-public import LeanVM.Guest.B1.Opening.QueriesPlacedDP
-public import LeanVM.Guest.Budget.Bounded
+public import Guest.Functions.Place.Lq
+public import Guest.Functions.Opening.QueriesPlacedDP
+public import Guest.CompletenessBounds.Bounded
 
 /-!
 # `level_queries` with its pops, stated

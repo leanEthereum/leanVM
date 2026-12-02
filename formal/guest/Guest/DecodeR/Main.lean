@@ -1,11 +1,11 @@
 module
 
-public import LeanVM.Guest.DecodeR.Sphincs
-public import LeanVM.Guest.DecodeR.Da
-public import LeanVM.Guest.Fast.Search
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+public import Guest.DecodeR.Sphincs
+public import Guest.DecodeR.Da
+public import Guest.Fast.Search
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
+import Guest.Data.ValNames.«aggregate_claims»
 
 /-!
 # `main`'s readers, off the sites

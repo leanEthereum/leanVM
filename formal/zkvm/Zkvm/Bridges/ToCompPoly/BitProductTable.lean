@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToCompPoly.BitProductTable
+  Zkvm.Bridges.ToCompPoly.BitProductTable
 
   Hypercube tables whose entries factor over the bits of the index, and their multilinear
   extension, which factors over the coordinates. Candidate for CompPoly.
@@ -7,7 +7,7 @@
 
 module
 
-import LeanVM.Protocol.ToCompPoly.Multilinear
+import Iop.Bridges.ToCompPoly.Multilinear
 public import CompPoly.Multilinear.Basic
 
 /-!

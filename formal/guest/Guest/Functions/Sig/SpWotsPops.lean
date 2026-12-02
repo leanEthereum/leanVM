@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Sig.SpWotsPops
+  Guest.Functions.Sig.SpWotsPops
 
   The witness-stream entries `sp_wots` (`lean_ethereum.py:4072-4102`) pops on its completing valuation: each digit group's word (`"digits"`), then the starts of the chains its arm walks (`"chain_starts"`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.SpWotsCompleteStmt
-public import LeanVM.Guest.B1.Sig.BlockPops
-public import LeanVM.Guest.B1.Sig.PopsKit
-import LeanVM.Guest.B1.Sig.SpWotsLinksAll
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sp_wots»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Sig.SpWotsCompleteStmt
+public import Guest.Functions.Sig.BlockPops
+public import Guest.Functions.Sig.PopsKit
+import Guest.Functions.Sig.SpWotsLinksAll
+import Guest.ValRef
+import Guest.Data.ValNames.«sp_wots»
+import Guest.StmtsAppend
 
 /-!
 # `sp_wots`'s pops

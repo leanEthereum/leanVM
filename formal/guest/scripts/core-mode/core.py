@@ -25,10 +25,10 @@ HEADER = genfiles.header('core-mode/core.py')
 
 
 def index(pattern, files):
-    """Each match's first group to the module (path under `LeanVM/`) whose text has it."""
+    """Each match's first group to the module (path under `Guest/`) whose text has it."""
     out = {}
     for f in files:
-        mod = 'LeanVM.' + os.path.relpath(f, os.path.dirname(GUEST))[:-5].replace(os.sep, '.')
+        mod = 'Guest.' + os.path.relpath(f, GUEST)[:-5].replace(os.sep, '.')
         for m in re.finditer(pattern, open(f, encoding='utf-8').read(), re.M):
             out[m.group(1)] = mod
     return out
@@ -51,7 +51,7 @@ def frame_term(mod):
 def pair_mod(g, n):
     """The module of function `n`'s pairing in pack `g`: the pack's, or a long function's own (windows)."""
     if os.path.exists(os.path.join(GEN, g, n, 'Ok.lean')):
-        return 'LeanVM.Guest.CoreMode.Gen.%s.%s.Ok' % (g, n)
+        return 'Guest.CoreMode.Gen.%s.%s.Ok' % (g, n)
     return genfiles.pack_module('CoreMode.GenPair', g)
 
 
@@ -461,7 +461,7 @@ def hl_index():
     `okSel`) of its `Fn.«k».heap_okL`."""
     out = {}
     for f in glob.glob(os.path.join(GUEST, 'CoreMode', 'GenHL', '**', '*.lean'), recursive=True):
-        mod = quote('LeanVM.' + os.path.relpath(f, os.path.dirname(GUEST))[:-5].replace(os.sep, '.'))
+        mod = quote('Guest.' + os.path.relpath(f, GUEST)[:-5].replace(os.sep, '.'))
         for m in HL_RE.finditer(open(f, encoding='utf-8').read()):
             out[m.group(1)] = (mod, m.group(2))
     return out
@@ -647,7 +647,7 @@ def cfun_c(k, j, frame):
 def _win_mod(sub, k, *arm):
     """The module `CoreMode/<sub>/<k>[/<arm>]/Ok.lean` of a heap check in windows, if there is one."""
     if os.path.exists(os.path.join(GUEST, 'CoreMode', sub, k, *arm, 'Ok.lean')):
-        return '.'.join(['LeanVM.Guest.CoreMode', sub, quote(k), *arm, 'Ok'])
+        return '.'.join(['Guest.CoreMode', sub, quote(k), *arm, 'Ok'])
     return None
 
 
@@ -800,7 +800,7 @@ def align_ctx(k):
     own = os.path.join(GUEST, 'Bridge', 'AlignCtx', k, 'Ctx.lean')
     if os.path.exists(own):
         packed = 'alignCtxP' in open(own, encoding='utf-8').read()
-        return f'LeanVM.Guest.Bridge.AlignCtx.«{k}».Ctx', 'alignCtxP' if packed else 'alignCtx'
+        return f'Guest.Bridge.AlignCtx.«{k}».Ctx', 'alignCtxP' if packed else 'alignCtx'
     pack = heap.pack_of()[k][0]
     mod = genfiles.pack_module('Bridge.Align', pack)
     if not os.path.exists(os.path.join(GUEST, 'Bridge', 'Align', mod.split('«')[1][:-1] + '.lean')):
@@ -821,7 +821,7 @@ def long_loop(k, j, hp, frame_mod, gl):
     ml = [m for w in ml_w for m in w]
     ccs = code_cuts(code, WIN_CODES.get(k, WIN_CODE)) + [len(code)]
     cb = [0] + ccs
-    base = f'LeanVM.Guest.CoreMode.Gen.«{hp}»'
+    base = f'Guest.CoreMode.Gen.«{hp}»'
     files = {}
     hdr = lambda m, w: HEADER(mod=f'{base}.{m}', what=w)
     ns = lambda body_: (f'\nset_option Elab.async false\n\nnamespace LeanVM.Guest\n\n'
@@ -830,10 +830,10 @@ def long_loop(k, j, hp, frame_mod, gl):
     ctx_mod, ctx = align_ctx(k)
     files['Cfun'] = (hdr('Cfun', f'The core data of `{k}`, apart (its passes are checked in windows).') +
                      ''.join(f'public import {m}\n' for m in sorted({
-                         'LeanVM.Guest.CoreMode.RouteWin', quote(frame_mod), ctx_mod,
-                         genfiles.pack_module('CoreMode.GenDataLC', hp), 'LeanVM.Guest.Pack.«%s».%s' % heap.pack_of()[k], genfiles.pack_module('CoreMode.GlueC', hp),
+                         'Guest.CoreMode.RouteWin', quote(frame_mod), ctx_mod,
+                         genfiles.pack_module('CoreMode.GenDataLC', hp), 'Guest.Pack.«%s».%s' % heap.pack_of()[k], genfiles.pack_module('CoreMode.GlueC', hp),
                          genfiles.pack_module('CoreMode.Pows', hp),
-                         'Statement.Data.AdviceHints'})) +
+                         'Guest.Statement.Data.AdviceHints'})) +
                      ns(f'noncomputable def Fn.«{k}».cfun : CoreMode.CFun := ⟨frameFun, {ctx}, hcert, core, '
                         f'Fn.«{k}».advice, Fn.«{k}».pows, [], csigs, [], false, [], {gl}⟩\n\n'
                         f'/-- Its `match`es\' selectors and lengths. -/\ndef Fn.«{k}».mlL : List (ℕ × ℕ) :=\n  {mlt}\n'))
@@ -876,7 +876,7 @@ def long_loop(k, j, hp, frame_mod, gl):
                      '  rw [CoreMode.cellsB_cell hc]\n  decide +kernel\n')
         what = (f'Window {i} of `{k}`\'s body: statements {a} to {b - 1}, its selectors, loop checks and cells' +
                 ('; its last statements\' selectors and cells.' if i == m - 1 else '.'))
-        files[f'BW{i}'] = (hdr(f'BW{i}', what) + imp + 'public import LeanVM.Guest.CoreMode.BodyWin\n' +
+        files[f'BW{i}'] = (hdr(f'BW{i}', what) + imp + 'public import Guest.CoreMode.BodyWin\n' +
                            ''.join(f'public import {x}\n' for x in cimp) + ns(text))
         cimps.append(f'{base}.BW{i}')
         rimps.append(f'{base}.BW{i}')
@@ -892,7 +892,7 @@ def long_loop(k, j, hp, frame_mod, gl):
         files['CLit'] = (hdr('CLit', f'`{k}`\'s code windows\' data: its chunks\' lengths and its core data with the '
                              'alignment context\'s tries stated once.') +
                          ''.join(f'public import {m}\n' for m in sorted({
-                             amod, f'{base}.Cfun', 'LeanVM.Guest.CoreMode.LoopWinS', 'LeanVM.Guest.KernelLit'})) +
+                             amod, f'{base}.Cfun', 'Guest.CoreMode.LoopWinS', 'Guest.KernelLit'})) +
                          ns(f'kernel_lit Fn.«{k}».clens : List ℕ := Fn.«{k}».code.chunks.map List.length\n\n'
                             f'/-- `cfun`, its alignment context\'s tries stated (`alignL`). -/\n'
                             f'noncomputable def Fn.«{k}».cfunL : CoreMode.CFun := {{ Fn.«{k}».cfun with X := Fn.«{k}».alignL }}\n\n'
@@ -1083,9 +1083,9 @@ def hctab_file(packs):
     """`Gen/HcTab.lean`: the table of heap contracts (`CoreMode.hcTab`), each function's by its core data."""
     hc = sorted(heap.hc_fns())
     pk = {k: p for p, ks in packs.items() for k in ks}
-    imps = ['LeanVM.Guest.CoreMode.Contracts'] + sorted({'LeanVM.Guest.CoreMode.Gen.«%s».Core' % pk[k] for k in hc})
+    imps = ['Guest.CoreMode.Contracts'] + sorted({'Guest.CoreMode.Gen.«%s».Core' % pk[k] for k in hc})
     items = ',\n    '.join('CoreMode.hcEnt LeanVM.Guest.Fn.«%s».cfun' % k for k in hc)
-    return (HEADER(mod='LeanVM.Guest.CoreMode.Gen.HcTab',
+    return (HEADER(mod='Guest.CoreMode.Gen.HcTab',
                           what='The functions whose contract is their own heap signature (`CFun.hc`), by their core data.') +
             ''.join('public import %s\n' % m for m in imps) +
             '\nnamespace LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n'
@@ -1127,9 +1127,9 @@ def main(check=False):
             LONG[k] = (cimps, rimps_, hons_, thms)
     BIG.update(k for k in R if big(k, po))
     for p, ks in sorted(packs.items()):
-        imps = {'LeanVM.Guest.Mode.InvCert', 'LeanVM.Guest.CoreMode.Small', 'LeanVM.Guest.CoreMode.LenFlat',
-                'LeanVM.Guest.SoundBase', 'LeanVM.Guest.Exec', 'LeanVM.Guest.CoreMode.CodeK',
-                'LeanVM.Guest.CoreMode.CallsK'}
+        imps = {'Guest.Mode.InvCert', 'Guest.CoreMode.Small', 'Guest.CoreMode.LenFlat',
+                'Guest.SoundBase', 'Guest.Exec', 'Guest.CoreMode.CodeK',
+                'Guest.CoreMode.CallsK'}
         # what only the assemblies read: the heap checks' and a long loop helper's windows
         pimps = set()
         body = []
@@ -1139,15 +1139,15 @@ def main(check=False):
             imps.add(quote(pair_mod(po[k][0], k)))
             imps.add(genfiles.pack_module('CoreMode.Pows', po[k][0]))
             if R[k].get('kind') != 'lc':
-                imps |= {'LeanVM.Guest.CoreMode.FaRetSplit', 'LeanVM.Guest.CoreMode.NzrNil'}
+                imps |= {'Guest.CoreMode.FaRetSplit', 'Guest.CoreMode.NzrNil'}
             if os.path.exists(genfiles.pack_path(os.path.join(GUEST, 'CoreMode', 'GenOk'), po[k][0])):
                 imps.add(genfiles.pack_module('CoreMode.GenOk', po[k][0]))
             if R[k].get('kind') == 'lc':
                 imps.add(genfiles.pack_module('CoreMode.GenDataLC', po[k][0]))
-                imps.add('LeanVM.Guest.CoreMode.CoreLoopC')
-                imps.add('LeanVM.Guest.Pack.«%s».%s' % po[k])
+                imps.add('Guest.CoreMode.CoreLoopC')
+                imps.add('Guest.Pack.«%s».%s' % po[k])
                 if k not in heaploc.HEAPC:
-                    pimps |= {HL[k][0], 'LeanVM.Guest.CoreMode.HeapLocLoop'}
+                    pimps |= {HL[k][0], 'Guest.CoreMode.HeapLocLoop'}
                 if k in LONG:
                     imps.add(LONG[k][0][0])
                     pimps |= set(LONG[k][0][1:])
@@ -1156,26 +1156,26 @@ def main(check=False):
             if R[k].get('kind') == 'c':
                 imps.add(genfiles.pack_module('CoreMode.GenDataC', po[k][0]))
                 if sig_split(k) is not None:
-                    imps.add('LeanVM.Guest.CoreMode.SigSplit')
+                    imps.add('Guest.CoreMode.SigSplit')
                 if k not in heaploc.HEAPC:
-                    pimps |= {HL[k][0], 'LeanVM.Guest.CoreMode.HeapLocSound'}
+                    pimps |= {HL[k][0], 'Guest.CoreMode.HeapLocSound'}
                 if heap_win(k):
                     pimps.add(heap_win(k))
                 pimps |= set(heap_win_arms(k))
-                imps.add('LeanVM.Guest.Pack.«%s».%s' % po[k])
+                imps.add('Guest.Pack.«%s».%s' % po[k])
                 body.append(cfun_c(k, j, frame_term(frames[k])))
                 continue
             imps.add(genfiles.pack_module('CoreMode.GenOk', p))
             body.append(cfun_m(k, j, frame_term(frames[k])))
-        base = 'LeanVM.Guest.CoreMode.Gen.«%s»' % p
+        base = 'Guest.CoreMode.Gen.«%s»' % p
         mod = f'{base}.Core'
-        data = ('import all LeanVM.Guest.Data.Functions\nimport all Statement.Data.AdviceHints\n'
-                'meta import LeanVM.Guest.Packed.NatLit\nmeta import LeanVM.Guest.KernelRfl\n\nset_option Elab.async false\n')
+        data = ('import all Guest.Data.Functions\nimport all Guest.Statement.Data.AdviceHints\n'
+                'meta import Guest.Packed.NatLit\nmeta import Guest.KernelRfl\n\nset_option Elab.async false\n')
         pub = lambda ms: ''.join('public import %s\n' % m for m in sorted(ms))
         # past `SPLIT_W`, the core data apart (`Defs`) and the independent checks in windows beside each other
         lits = ''.join(fa_lit(k) for k in ks)
         if lits:
-            imps.add('LeanVM.Guest.KernelLit')
+            imps.add('Guest.KernelLit')
         cut = split_pack(decls_of(''.join(t for _, t in body)), core_leaf)
         if cut:
             cwins, rest = cut
@@ -1187,7 +1187,7 @@ def main(check=False):
             if lits:
                 files[os.path.join(GEN, p, 'FaRet.lean')] = (
                     HEADER(mod=f'{base}.FaRet', what='The written cells at the returns of `%s`\'s pack\'s functions with '
-                           'long frame runs, computed once.' % ks[0]) + pub({f'{base}.Defs', 'LeanVM.Guest.KernelLit'}) +
+                           'long frame runs, computed once.' % ks[0]) + pub({f'{base}.Defs', 'Guest.KernelLit'}) +
                     data + '\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n' + lits + '\nend\n\nend LeanVM.Guest\n')
             for w, ds in enumerate(cwins):
                 ws = sorted({re.search(r'Fn\.«([^»]+)»', d).group(1) for d in ds})
@@ -1208,7 +1208,7 @@ def main(check=False):
             f'/-- The core data of the pack\'s functions on the core route. -/\n'
             f'noncomputable def coreFns : List CoreMode.CFun :=\n  [%s]\n\nend\n\nend LeanVM.Guest.ModePack.«{p}»\n'
             % ', '.join('LeanVM.Guest.Fn.«%s».cfun' % k for k in ks))
-        rimps = {'LeanVM.Guest.CoreMode.Route', mod}
+        rimps = {'Guest.CoreMode.Route', mod}
         glues, rsplit = set(), set()
         oks, hons, decls = [], [], []
         for i, k in enumerate(ks):
@@ -1230,7 +1230,7 @@ def main(check=False):
                     prf = (f'CoreMode.all_of_THK {S} (hs := {hints_text(hs)})' if any(hs)
                            else f'CoreMode.all_of_TK {S}')
                     hons.append(f'theorem res{i}_{c} : {fk}.{c}.all {fam} = true := {prf} (by decide +kernel)\n')
-                rsplit.add('LeanVM.Guest.CoreMode.ResTabK')
+                rsplit.add('Guest.CoreMode.ResTabK')
                 hons.append(f'theorem res{i}_ok : CoreMode.resOk {fk}.cfun = true := by\n'
                             f'  rw [CoreMode.resOk, show {fk}.cfun.H.res = List.flatten [{", ".join(fk + "." + c for c in rch)}] from rfl]\n'
                             f'  simp only [List.flatten_cons, List.flatten_nil, List.append_nil, List.all_append, '
@@ -1250,7 +1250,7 @@ def main(check=False):
                 hons.append(slices(f'res{i}_ok', f'res{i}_s', f'CoreMode.resOk {fk}.cfun', fam, f'{fk}.cfun.H.res',
                                    len(items), RES_B, 'CoreMode.resOk', res_cuts(k, items), 'CoreMode.all_of_TK',
                                    hints))
-                rsplit |= {'LeanVM.Guest.CoreMode.ResSplit', 'LeanVM.Guest.CoreMode.ResTabK'}
+                rsplit |= {'Guest.CoreMode.ResSplit', 'Guest.CoreMode.ResTabK'}
                 rw.append(f'res{i}_ok')
                 hb = f'(by rw [{", ".join(rw)}]; decide +kernel)'
             if k in LONG:
@@ -1290,7 +1290,7 @@ def main(check=False):
                        'rest': f'CoreMode.honRest_of_LR {lanes} (by decide +kernel)'}
                 for nm, st, doc in parts:
                     hons.append(f'theorem hon{i}_{nm} : {st} = true := {prf.get(nm, "by decide +kernel")}\n')
-                rsplit |= {'LeanVM.Guest.CoreMode.ResTab', 'LeanVM.Guest.CoreMode.CellLanes'}
+                rsplit |= {'Guest.CoreMode.ResTab', 'Guest.CoreMode.CellLanes'}
                 hb = (f'(by rw [CoreMode.honB_of hon{i}_body hon{i}_ptr hon{i}_ret hon{i}_sel hon{i}_rest{"".join(", " + x for x in rw)}]; '
                       f'decide +kernel)')
             # its links (`CoreMode.glOk`) evaluated with the rest, the registries read by index;
@@ -1299,7 +1299,7 @@ def main(check=False):
             if k not in LONG and nstmts(heap.CORE[k][1]) <= HON_SPLIT:
                 gl = (f'CoreMode.honB_of_honL (j := {x}) (fn := Fn.«{k}».cfun.fn) (L := {cell_lanes(k)}) '
                       f'(CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) (by decide +kernel)')
-                rsplit.add('LeanVM.Guest.CoreMode.CellLanes')
+                rsplit.add('Guest.CoreMode.CellLanes')
                 hb = (f'(by rw [{gl}]; decide +kernel)' if hb == '(by decide +kernel)' else
                       hb.replace('(by rw [', f'(by rw [{gl}, ', 1))
                 assert gl in hb, hb
@@ -1320,7 +1320,7 @@ def main(check=False):
             for w, ds in enumerate(rwins):
                 files[os.path.join(GEN, p, f'RouteW{w}.lean')] = (
                     HEADER(mod=f'{base}.RouteW{w}', what='Window %d of the core route\'s data of `%s`\'s pack.' % (w, ks[0])) +
-                    pub({f'{base}.Defs', 'LeanVM.Guest.CoreMode.Route'} | glues | rsplit) + data + '\n' + ns + ''.join(ds) +
+                    pub({f'{base}.Defs', 'Guest.CoreMode.Route'} | glues | rsplit) + data + '\n' + ns + ''.join(ds) +
                     f'\nend\n\nend LeanVM.Guest.ModePack.«{p}»\n')
             rimps |= {f'{base}.RouteW{w}' for w in range(len(rwins))}
             checks_ = ''.join(rest)
@@ -1331,7 +1331,7 @@ def main(check=False):
             f'theorem coreFns_ok : ∀ Cf ∈ coreFns, CoreMode.CfOk Cf :=\n  {chain}\n\nend\n\nend LeanVM.Guest.ModePack.«{p}»\n')
     # a pack's route data in its checks' module, after them
     files = genfiles.merge(files, {os.path.join(GEN, p, 'Core.lean'): (
-        'LeanVM.Guest.CoreMode.Gen.«%s».Core' % p, None, [os.path.join(GEN, p, n + '.lean') for n in ('Core', 'Route')])
+        'Guest.CoreMode.Gen.«%s».Core' % p, None, [os.path.join(GEN, p, n + '.lean') for n in ('Core', 'Route')])
         for p in packs}, HEADER)
     files[os.path.join(GEN, 'HcTab.lean')] = hctab_file(packs)
     have = (glob.glob(os.path.join(GEN, '*', 'Core.lean')) + glob.glob(os.path.join(GEN, '*', 'Route.lean')) +

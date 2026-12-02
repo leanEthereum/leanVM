@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.Mask
+  Guest.Functions.KeccakGkr.Mask
 
   Values that are binary polynomials in one value `s`: a kernel-evaluated pass over a block of
   atoms gives each value's polynomial as a bit mask, sound for every valuation of the block.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.Lib
+public import Guest.Functions.KeccakGkr.Lib
 
 /-!
 # Polynomials in `s` over the bits

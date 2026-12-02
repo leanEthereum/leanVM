@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCE
+  Guest.Functions.KeccakGkr.VkCE
 
   `verify_keccak`'s inputs' opening, completely: the slices, then the rest.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCD
-public import LeanVM.Guest.B1.KeccakGkr.VkIn
-public import LeanVM.Guest.B1.KeccakGkr.VkSlices
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.KeccakGkr.VkCD
+public import Guest.Functions.KeccakGkr.VkIn
+public import Guest.Functions.KeccakGkr.VkSlices
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
+public import Guest.Data.NameStrings
 
 /-!
 # The inputs' opening, completely

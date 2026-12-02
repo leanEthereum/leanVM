@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Tables.Kids.BlockSelTab
+  Guest.Functions.Tables.Kids.BlockSelTab
 
   `block_selector_tab__L{n}` loads from any region holding its digits and its run's nibble tables.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Tables.Kids.Walk
-public import LeanVM.Guest.B1.Selectors.BlockSelectorTab
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«block_selector_tab__L»
+public import Guest.Functions.Tables.Kids.Walk
+public import Guest.Functions.Selectors.BlockSelectorTab
+import Guest.ValRef
+import Guest.Data.ValNames.«block_selector_tab__L»
 
 /-!
 # `block_selector_tab`, loading from a region

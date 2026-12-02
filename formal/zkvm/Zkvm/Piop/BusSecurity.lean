@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.BusSecurity
+  Zkvm.Piop.BusSecurity
 
   Round-by-round knowledge soundness of the bus phase's parts at the slot's errors: the
   fingerprint challenges at `2^{μ_bus}/|E|`, the roots and the boundary values at none.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.Bus
-public import LeanVM.Protocol.ToArkLib.GrandProductSecurity
+public import Zkvm.Piop.Bus
+public import Zkvm.Bridges.ToArkLib.GrandProductSecurity
 
 /-!
 # Knowledge soundness of the bus phase

@@ -1,19 +1,19 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_keccak.EndExecCoreVk
+  Guest.CoreMode.Fn.verify_keccak.EndExecCoreVk
 
   `verify_keccak`'s family (`CoreMode.vkQC`) sound at its honest instances.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.verify_keccak.ResVk
-public import LeanVM.Guest.CoreMode.CoreRes
-public import LeanVM.Guest.CoreMode.Fn.verify_keccak.Fam
-public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.HeapCSound
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fn.verify_keccak.ResVk
+public import Guest.CoreMode.CoreRes
+public import Guest.CoreMode.Fn.verify_keccak.Fam
+public import Guest.EndExecCoreFn
+public import Guest.CoreMode.HeapCSound
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_keccak`'s family

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.Loops
+  Guest.Functions.Whir.Loops
 
   `mul_range` loop helpers whose body is flat (atoms and calls), soundly: every iteration's
   body holds; and the templates' g-power steps.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Flat
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Whir.Flat
+import Guest.Value.FieldBits
+import Guest.StmtsAppend
 
 /-!
 # Flat loops

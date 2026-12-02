@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Emit.Cpl.Ite
+  Guest.Emit.Complete.Ite
 
   An `ite` on its path: the header's jump on the condition, the block it takes, the join.
 -/
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Leaf
+public import Guest.Emit.Complete.Leaf
 
 /-!
 # Branches

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkOpenMath
+  Guest.Functions.KeccakGkr.VkOpenMath
 
   The openings of `q_keccak` in `verifyKeccak`: the folded slot weights through the
   slots' lane weights.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkSpec
-public import LeanVM.Guest.B1.KeccakGkr.KFormMath
-public import LeanVM.Guest.B1.KeccakGkr.FormT
-public import LeanVM.Protocol.Whir.Complete.Tables
+public import Guest.Functions.KeccakGkr.VkSpec
+public import Guest.Functions.KeccakGkr.KFormMath
+public import Guest.Functions.KeccakGkr.FormT
+public import Iop.Verifier.Tables
 
 namespace LeanVM.Guest.B1.VerifySub
 

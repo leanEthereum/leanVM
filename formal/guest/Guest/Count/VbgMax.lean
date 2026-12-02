@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Count.VbgMax
+  Guest.Count.VbgMax
 
   `verify_bus_gkr`'s largest bound at the deployed frame sizes, written out by the kernel (`vbgMaxV`) through the
   lookups by index: beside its words interface (`Count/Fn/verify_bus_gkr`), which the counts read first;
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Count.Fast
-public import LeanVM.Guest.B1.Gkr.VbgWords
-public import LeanVM.Guest.B1.Gkr.GlsWords
-public import LeanVM.Guest.KernelLit
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreRef
+public import Guest.Count.Fast
+public import Guest.Functions.Gkr.VbgWords
+public import Guest.Functions.Gkr.GlsWords
+public import Guest.KernelLit
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count
 

@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssPathPops
+  Guest.Functions.Sig.XmssPathPops
 
   The hint generator's cells are the guest's: a cell of a cell's bytes, and of a 128-bit value.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssWinPops
-public import LeanVM.Guest.B1.Sig.XmssSegPathC
-public import LeanVM.Guest.B1.Sig.XmssSegCoreC
-public import LeanVM.Guest.B1.Sig.Bytes
-public import LeanVM.Guest.Hints
-import LeanVM.Protocol.Verifier.Load
+public import Guest.Functions.Sig.XmssWinPops
+public import Guest.Functions.Sig.XmssSegPathC
+public import Guest.Functions.Sig.XmssSegCoreC
+public import Guest.Functions.Sig.Bytes
+public import Guest.Hints
+import Zkvm.Verifier.Load
 
 /-!
 # The hint generator's cells

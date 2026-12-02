@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Completeness.Witness
+  Zkvm.Piop.Arithmetization.Completeness.Witness
 
   The witness of a list of skeletons: the prover data of an image, the eight tables, and what the
   bus carries.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Arithmetization.Completeness.Bus
+public import Zkvm.Piop.Arithmetization.Completeness.Bus
 
 @[expose] public section
 

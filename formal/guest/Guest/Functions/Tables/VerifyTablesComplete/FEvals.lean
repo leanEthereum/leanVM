@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.FEvals
+  Guest.Functions.Tables.VerifyTablesComplete.FEvals
 
   `Vt/Evals.lean` on the window `VtF`: an evaluation's read, packing and copy, and the sponge
   after the evaluations.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.FBase
-public import LeanVM.Guest.B1.Tables.Vt.Evals
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTablesComplete.FBase
+public import Guest.Functions.Tables.VerifyTables.Evals
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 namespace LeanVM.Guest.B1.Tables
 

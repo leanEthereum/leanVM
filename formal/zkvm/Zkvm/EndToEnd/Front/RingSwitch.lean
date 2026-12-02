@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.RingSwitch
+  Zkvm.EndToEnd.Front.RingSwitch
 
   The verifier program's ring switching specified in the doom calculus: from the Keccak
   reduction's 64 bit-slice claims to the switched claim, its sixteen challenges one group.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Protocol.RingVerifier
-public import LeanVM.Protocol.EndToEnd.Front.OodBind
-import LeanVM.Protocol.Whir.Sound.Prob
+public import Pcs.RingVerifier
+public import Zkvm.EndToEnd.Front.OodBind
+import Iop.RoundByRound.Prob
 
 /-!
 # Ring switching as a specification

@@ -6,7 +6,7 @@ the kernel. The core route's heap checks and route data take this table instead 
 they read no other function's constants and no code pointer. The frame walk's table, with the code
 pointers its `SET`s name, is its own (`fpows`, `frame_gen.py`).
 
-usage (from formal/lean_vm): python3 -I scripts/core-mode/pows.py [--check]
+usage (from formal/guest): python3 -I scripts/core-mode/pows.py [--check]
 """
 import sys, os, re, glob
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import compiled as C  # noqa: E402
 
 LV = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-GUEST = os.path.join(LV, 'LeanVM', 'Guest')
+GUEST = os.path.join(LV, 'Guest')
 OUT = os.path.join(GUEST, 'CoreMode', 'Pows')
 
 SET = re.compile(r'\(\.set \d+ (\d+) 0\)')  # read by `frame_gen.py`
@@ -49,9 +49,9 @@ def main(check=False):
         packs.setdefault(pack, {})[k] = consts[k]
     want = {}
     for pack, fns in sorted(packs.items()):
-        out = [genfiles.header('core-mode/pows.py')(f'LeanVM.Guest.CoreMode.Pows.«{pack}»',
+        out = [genfiles.header('core-mode/pows.py')(f'Guest.CoreMode.Pows.«{pack}»',
                                                     'The powers of `g` each function of the pack names.') +
-               f'public import LeanVM.Guest.Pow\n']
+               f'public import Guest.Pow\n']
         out.append('\n/-! Each function\'s powers of `g` its constants name (`pows`), checked in the kernel (`pows_ok`). -/\n\n'
                    'namespace LeanVM.Guest\n\n@[expose] public section\n\n')
         for k in sorted(fns):

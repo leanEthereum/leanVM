@@ -15,7 +15,7 @@ By groups of packs (`genfiles.pack_module`):
 
 An added or removed function renumbers `j` and moves the jump table's slots here only.
 
-usage (from formal/lean_vm): python3 -I scripts/core-mode/glue.py [--check]
+usage (from formal/guest): python3 -I scripts/core-mode/glue.py [--check]
 """
 import sys, os, re, glob
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -25,8 +25,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import compiled as C  # noqa: E402
 
 LV = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-GUEST = os.path.join(LV, 'LeanVM', 'Guest')
-STMT = os.path.join(LV, '..', 'Statement', 'Data')
+GUEST = os.path.join(LV, 'Guest')
+STMT = os.path.join(LV, 'Guest', 'Statement', 'Data')
 
 
 header = genfiles.header('core-mode/glue.py')
@@ -38,9 +38,9 @@ ADV_S = 32
 
 def drop_module(n):
     """`CoreMode.AdvDrop.d<b>`: the advice list from block `b` on, its block's entries then the next block's drop."""
-    out = [header('LeanVM.Guest.CoreMode.GlueA.Drop', 'The advice list by blocks, each block\'s entries named.'),
-           'public import Statement.Data.AdviceHints\nimport all Statement.Data.AdviceHints\nmeta import '
-           'LeanVM.Guest.KernelRfl\n',
+    out = [header('Guest.CoreMode.GlueA.Drop', 'The advice list by blocks, each block\'s entries named.'),
+           'public import Guest.Statement.Data.AdviceHints\nimport all Guest.Statement.Data.AdviceHints\nmeta import '
+           'Guest.KernelRfl\n',
            '\nnamespace LeanVM.Guest.CoreMode.AdvDrop\n\npublic section\n\n']
     for b in range((n + ADV_S - 1) // ADV_S):
         ents = ''.join(f'Data.adviceFn{j} :: ' for j in range(ADV_S * b, min(n, ADV_S * (b + 1))))
@@ -59,7 +59,7 @@ def main(check=False):
     # each function's plumbing equation: `Checked`'s, or for a long one `Bridge.ProgAl`'s; its namespace and module
     link, plumb, fseq = {}, {}, set()
     for f in glob.glob(os.path.join(GUEST, 'Checked', 'Link*.lean')):
-        mod = 'LeanVM.Guest.Checked.' + os.path.basename(f)[:-5]
+        mod = 'Guest.Checked.' + os.path.basename(f)[:-5]
         t = open(f, encoding='utf-8').read()
         for j in re.findall(r'^kernel_rfl code(\d+) :', t, re.M):
             link[int(j)] = mod
@@ -68,7 +68,7 @@ def main(check=False):
     # each function's alignment tables' entries (`Bridge.ProgAl.tab{j}`): their module, the entries
     tab = {}
     for f in glob.glob(os.path.join(GUEST, 'Bridge', 'ProgAl', 'Tab*.lean')):
-        mod = 'LeanVM.Guest.Bridge.ProgAl.' + os.path.basename(f)[:-5]
+        mod = 'Guest.Bridge.ProgAl.' + os.path.basename(f)[:-5]
         for j, ex, en in re.findall(r'^theorem tab(\d+) : \(Bridge\.extraOf \1, Bridge\.entsOf \1, Bridge\.adviceOf \1\) = '
                                     r'\((\[[^\]]*\]), (\[.*?\]), Data\.adviceFn\1\) :=$', open(f, encoding='utf-8').read(),
                                     re.M | re.S):  # the entries a line each (`progal.py`)
@@ -95,14 +95,14 @@ def main(check=False):
     want = {}
     for pack, ks in sorted(packs.items()):
         ks = sorted(ks)
-        a = [header(f'LeanVM.Guest.CoreMode.GlueA.«{pack}»', 'The advice of the pack\'s functions, by stable key.'),
-             'public import Statement.Data.AdviceHints\npublic import LeanVM.Guest.CoreMode.GlueA.Drop\n']
-        c = [header(f'LeanVM.Guest.CoreMode.GlueC.«{pack}»', 'The code of the pack\'s functions, the program\'s.'),
-             f'public import LeanVM.Guest.SoundBase\npublic import LeanVM.Guest.CoreMode.GlueA.«{pack}»\n',
+        a = [header(f'Guest.CoreMode.GlueA.«{pack}»', 'The advice of the pack\'s functions, by stable key.'),
+             'public import Guest.Statement.Data.AdviceHints\npublic import Guest.CoreMode.GlueA.Drop\n']
+        c = [header(f'Guest.CoreMode.GlueC.«{pack}»', 'The code of the pack\'s functions, the program\'s.'),
+             f'public import Guest.SoundBase\npublic import Guest.CoreMode.GlueA.«{pack}»\n',
              ''.join(f'public import {m}\n' for m in sorted({link[adv[name[k]]] for k in ks if adv[name[k]] in link} |
                                                              {m for k in ks if tied(adv[name[k]])
                                                               for m in (tab[adv[name[k]]][0], plumb[adv[name[k]]][1])})),
-             ''.join(f'public import LeanVM.Guest.Pack.«{q}».Bundle\n' for q in sorted({bpack[k] for k in ks})),
+             ''.join(f'public import Guest.Pack.«{q}».Bundle\n' for q in sorted({bpack[k] for k in ks})),
              ]
         a.append('\n/-! Each function\'s entry, length and hints by pc (`advice`) and its index in the program (`idx`). -/\n\n'
                  'namespace LeanVM.Guest\n\n@[expose] public section\n\n')

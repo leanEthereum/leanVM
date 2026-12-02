@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.CarryDefs
+  Guest.CoreMode.Fam.CarryDefs
 
   The checks behind facts carried down the honest tree at listed parameters: a value in `K`, or
   the exponent tables' base, passed by every call site of the listed callees; the heap witness
@@ -8,15 +8,15 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.Down
-public import LeanVM.Guest.Bridge.WitDefs
-public import LeanVM.Guest.Memory.Family
-public import LeanVM.Guest.Memory.ScopeDefs
-public import LeanVM.Guest.CoreMode.Gen.CarryNzList
-public import LeanVM.Guest.Data.Pows
-public import LeanVM.Guest.Renumber
-public meta import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fam.Down
+public import Guest.Bridge.WitDefs
+public import Guest.Memory.Family
+public import Guest.Memory.ScopeDefs
+public import Guest.CoreMode.Gen.CarryNzList
+public import Guest.Data.Pows
+public import Guest.Renumber
+public meta import Guest.CoreRef
+public import Guest.Data.NameStrings
 
 /-!
 # Facts carried at listed parameters

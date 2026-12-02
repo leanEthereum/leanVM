@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.ColumnSelector
+  Guest.Functions.Selectors.ColumnSelector
 
   B1 for `column_selector`: its 33 specializations rebuild a column's offset from hinted
   base-16 digits below `2^32` and return the eq weight of its bits above `κ`, a nibble at a time
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.TableLemmas
-public import LeanVM.Guest.B1.Placement.Common
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«column_selector__L»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Selectors.TableLemmas
+public import Guest.Functions.Placement.Common
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«column_selector__L»
+import Guest.StmtsAppend
 
 /-!
 # `column_selector`

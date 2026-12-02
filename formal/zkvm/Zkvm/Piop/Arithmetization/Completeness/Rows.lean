@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Completeness.Rows
+  Zkvm.Piop.Arithmetization.Completeness.Rows
 
   The row of an instruction executed at a state: the table it belongs to, the raw row, and what
   it sends on the bus as a function of the state, the successor and the read counts.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Arithmetization.Completeness.Messages
+public import Zkvm.Piop.Arithmetization.Completeness.Messages
 
 @[expose] public section
 

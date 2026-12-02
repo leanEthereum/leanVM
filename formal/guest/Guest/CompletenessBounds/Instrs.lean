@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Budget.Instrs
+  Guest.CompletenessBounds.Instrs
 
   `main`'s instruction bound (`mainCount`) at the honest counts within a budget linear in the
   node's work (`mainInstrs`).
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Budget.MainCount
-public import LeanVM.Guest.B1.Main.MainWords
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CompletenessBounds.MainCount
+public import Guest.Functions.Main.MainWords
+public import Guest.AcceptableChild
+public import Guest.Data.NameStrings
 
 /-!
 # The instruction budget

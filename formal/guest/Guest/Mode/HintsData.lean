@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.Mode.Hints
-public import Statement.Data.AdviceHints
-import all Statement.Data.AdviceHints
+public import Guest.Mode.Hints
+public import Guest.Statement.Data.AdviceHints
+import all Guest.Statement.Data.AdviceHints
 
 /-!
 # The guest's advice, by function

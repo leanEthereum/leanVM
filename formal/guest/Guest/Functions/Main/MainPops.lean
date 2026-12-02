@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainPops
+  Guest.Functions.Main.MainPops
 
   `main`'s own entries: its node pops `meta`, `fiat_shamir_iv`, its callees' entries in call order, `da_pick`, and a
   leaf's `leaf_defer`.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainAt
-public import LeanVM.Guest.B1.Sig.PopsKit
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Main.MainAt
+public import Guest.Functions.Sig.PopsKit
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
+import Guest.StmtsAppend
 
 /-!
 # `main`'s own entries

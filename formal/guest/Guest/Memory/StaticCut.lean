@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.StaticCut
+  Guest.Memory.StaticCut
 
   A family's check of a guest function from its walk's result, the walk cut into ranges
   (`StaticRun`): the steps of either family (`chkS`, `chkV`), and a body at an arm for the kernel (`selLR`).
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.StaticRun
-public import LeanVM.Guest.Memory.Family
+public import Guest.Memory.StaticRun
+public import Guest.Memory.Family
 
 namespace LeanVM.Guest.Memory
 

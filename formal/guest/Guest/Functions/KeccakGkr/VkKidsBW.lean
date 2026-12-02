@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkKidsBW
+  Guest.Functions.KeccakGkr.VkKidsBW
 
   `kids_completeB` at the deployed frame sizes (`B2C.fs`): the callees' words from their words
   certificates, the bound in numbers.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkKidsB
-public import LeanVM.Guest.B1.KeccakGkr.LayerCPlacedBW
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.KeccakGkr.VkKidsB
+public import Guest.Functions.KeccakGkr.LayerCPlacedBW
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_keccak`'s callees within their words at `B2C.fs`

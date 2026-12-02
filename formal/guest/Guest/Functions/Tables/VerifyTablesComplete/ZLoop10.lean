@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.ZLoop10
+  Guest.Functions.Tables.VerifyTablesComplete.ZLoop10
 
   `verify_tables_loop0`, completely: every iteration's facts give its relation from `1` below `g^n`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Rounds
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.B1.Common.Find
+public import Guest.Functions.Tables.VerifyTables.Rounds
+public import Guest.Data.NameStrings
+import Guest.Functions.Common.Vc
+import Guest.Functions.Common.Find
 
 /-!
 # `verify_tables_loop0`, completely

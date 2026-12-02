@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.Folds
+  Guest.Functions.Whir.Folds
 
   The template's fold rounds (`opening_round`, inline) run the Spec's `foldRounds`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.RoundSound
-public import LeanVM.Guest.B1.Whir.Loops
+public import Guest.Functions.Whir.RoundSound
+public import Guest.Functions.Whir.Loops
 
 /-!
 # The fold rounds (TRIAGE G #35, #42)

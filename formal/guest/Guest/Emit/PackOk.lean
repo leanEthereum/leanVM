@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.PackOk
+  Guest.Emit.PackOk
 
   A pack's emitter check (`Pack/*/Emit*`, `scripts/emit/packs.py`) from `emitOkK` and its further
   tests.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.EmitK
+public import Guest.Emit.EmitK
 
 namespace LeanVM.Guest.Emit
 

@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.AsmKit
-public import LeanVM.Ram.Extractor.CompiledDescent
+public import Zkvm.Cost.Price.Extractor.AsmKit
+public import Zkvm.Cost.Extractor.CompiledDescent
 
 /-!
 # Compiled prices within the models: the kit

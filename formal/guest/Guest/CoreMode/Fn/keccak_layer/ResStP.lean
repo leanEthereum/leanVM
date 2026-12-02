@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStP
+  Guest.CoreMode.Fn.keccak_layer.ResStP
 
   `keccak_layer`'s two loops' cursors in the proof stream (`LoopQ`), carried down from the layer.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStL
-public import LeanVM.Guest.CoreMode.Fam.LoopCtr
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fn.keccak_layer.ResStL
+public import Guest.CoreMode.Fam.LoopCtr
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
+public import Guest.Data.NameStrings
 
 /-!
 # The pack rounds' cursors

@@ -1,20 +1,20 @@
 /-
-  LeanVM.Guest.B1.Da.DvShape
+  Guest.Functions.Da.DvShape
 
   `da_verify`'s honest shape: its calls, its callees' trees' shapes, for the budget.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.VerifyChk
-public import LeanVM.Guest.B1.Da.DvBound
-public import LeanVM.Guest.B1.Tables.FlatAtT
-public import LeanVM.Guest.B1.Digest.Steps
-public import LeanVM.Guest.Budget.Kids
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_pad»
-import LeanVM.Guest.Data.ValNames.«da_verify»
+public import Guest.Functions.Da.VerifyChk
+public import Guest.Functions.Da.DvBound
+public import Guest.Functions.Tables.FlatAtT
+public import Guest.Functions.Digest.Steps
+public import Guest.CompletenessBounds.Kids
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«da_pad»
+import Guest.Data.ValNames.«da_verify»
 
 /-!
 # `da_verify`'s honest shape

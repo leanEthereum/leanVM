@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Batch.Rom
+  Guest.Batch.Rom
 
   The batching in the random-oracle model: the batching program, with Keccak-256 and
   Keccak-f[1600] independent random oracles, accepts children with a false claim with probability
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.Batch.RomSpec
-public import LeanVM.Protocol.EndToEnd.Sound.Statements
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Facts.BytecodeShape
+public import Guest.Batch.RomSpec
+public import Zkvm.EndToEnd.Sound.Statements
+public import Zkvm.FiatShamir.WithHash
+public import Guest.AcceptableChild
+public import Guest.Facts.BytecodeShape
 
 /-!
 # The batching in the random-oracle model

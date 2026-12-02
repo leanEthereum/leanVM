@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.ArmBound
+  Guest.BytecodeLevel.ArmBound
 
   `main_loop2`'s separately counted arms, bounded for every valuation: `costW` within the sum
   over its counted `match`es of their largest arm (`costMaxW`), `xmssArmC` per opcode, the
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.B2C.CntWeight
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.BytecodeLevel.CntWeight
+public import Guest.Data.NameStrings
 
 /-!
 # `main_loop2`'s arms, bounded

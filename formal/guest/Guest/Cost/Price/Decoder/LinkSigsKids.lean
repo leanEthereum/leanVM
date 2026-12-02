@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkSigsSearch
+public import Guest.Cost.Price.Decoder.LinkSigsSearch
 
 /-!
 # Compiled prices: a child's statement and claims

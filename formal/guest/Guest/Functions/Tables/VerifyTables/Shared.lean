@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.Shared
+  Guest.Functions.Tables.VerifyTables.Shared
 
   `verify_tables`' selector tables: the index MLE's factors, `1 + ζ`, and each table's shared
   nibble tables over the bus point above its height.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Pads
-public import LeanVM.Guest.B1.Tables.Vt.SharedT
-public import LeanVM.Guest.B1.Tables.Squares
-public import LeanVM.Guest.B1.Eq.PlusOne
-public import LeanVM.Guest.B1.Selectors.SharedTables
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Tables.VerifyTables.Pads
+public import Guest.Functions.Tables.VerifyTables.SharedT
+public import Guest.Functions.Tables.Squares
+public import Guest.Functions.Eq.PlusOne
+public import Guest.Functions.Selectors.SharedTables
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Data.NameStrings
 
 /-!
 # The selector tables

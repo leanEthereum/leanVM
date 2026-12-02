@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Place.OsFinal
+  Guest.Functions.Place.OsFinal
 
   `open_stacked`'s helpers within the words bounds of their trees.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmFinal
-public import LeanVM.Guest.B1.Place.LrBound
-public import LeanVM.Guest.B1.Place.LsProof
-public import LeanVM.Guest.B1.Place.LqProofP
-public import LeanVM.Guest.B1.Whir.CHonest
+public import Guest.Functions.Place.ArmFinal
+public import Guest.Functions.Place.LrBound
+public import Guest.Functions.Place.LsProof
+public import Guest.Functions.Place.LqProofP
+public import Guest.Functions.Whir.CHonest
 
 /-!
 # `open_stacked`'s helpers, bounded

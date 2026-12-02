@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Da.FactorsChk
+  Guest.Functions.Da.FactorsChk
 
   `da_factors`' two specializations' bodies, checked by kernel evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.Factors
+public import Guest.Functions.Da.Factors
 
 namespace LeanVM.Guest.B1.Da
 

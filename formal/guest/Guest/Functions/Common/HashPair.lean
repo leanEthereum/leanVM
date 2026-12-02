@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Common.HashPair
+  Guest.Functions.Common.HashPair
 
   Two-to-one hashing of two-cell digests, as the guest's `keccak(l, r, out)` computes it.
 -/
 
 module
 
-public import LeanVM.Guest.Value.KeccakLayout
+public import Guest.Value.KeccakLayout
 
 namespace LeanVM.Guest.B1
 

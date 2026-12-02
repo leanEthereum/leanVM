@@ -1,6 +1,6 @@
 module
 
-public import Common.Indiff2.Bound
+public import Common.TwoOracle.Bound
 public import Common.Defs
 
 -- Common/Transfer2.lean

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.ZSetup
+  Guest.Functions.Tables.VerifyTablesComplete.ZSetup
 
   `verify_tables`' statements `g_zc_n ..< x@9`, completely: the table sumcheck's round count, its
   batching challenge and target, its rounds and its equality prefix.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.ZBase
-public import LeanVM.Guest.B1.Eq.EqPrefixRev
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTablesComplete.ZBase
+public import Guest.Functions.Eq.EqPrefixRev
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The table sumcheck's setup, completely

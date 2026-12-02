@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.VanishCert
+  Guest.Functions.Whir.VanishCert
 
   The subspace roots of `K` up to `26` coordinates, with the layers that compute them.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.Config
-public import LeanVM.Parameters.Whir
-import LeanVM.Guest.Pow
+public import Guest.Functions.Whir.Config
+public import Pcs.Parameters.Whir
+import Guest.Pow
 
 /-!
 # The subspace roots, certified

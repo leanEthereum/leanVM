@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Sound.Frame
+  Iop.RoundByRound.SpecRules.Frame
 
   Rules of the specification calculus the end-to-end assembly needs beyond the core ones: an
   invariant carried along a sub-program without commitments (a frame rule), a return invariant
@@ -8,13 +8,13 @@
 
 module
 
-public import LeanVM.Protocol.Compile.SpecRules.Leaves
+public import Iop.RoundByRound.SpecRules.Leaves
 public import CompPoly.Univariate.Basic
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import VCVio.OracleComp.QueryTracking.WriterCost
-public import Statement.Verifier.Sumcheck
+public import Iop.Statement.Sumcheck
 
 /-!
 # Frame rules for the end-to-end assembly

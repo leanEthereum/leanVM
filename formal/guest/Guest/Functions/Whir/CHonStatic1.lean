@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonStatic1
+  Guest.Functions.Whir.CHonStatic1
 
   The arms' buffer facts at rate 1, by kernel evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonStatic
+public import Guest.Functions.Whir.CHonStatic
 
 namespace LeanVM.Guest.B1.Whir
 

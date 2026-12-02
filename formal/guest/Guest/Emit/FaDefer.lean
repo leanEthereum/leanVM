@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.FaDefer
+  Guest.Emit.FaDefer
 
   A frame address's deferral: the word of an `addr()` value the block writes later, learnt by a
   first pass of the walk.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.AtomSim
+public import Guest.Emit.AtomSim
 
 /-!
 # A frame address's word, learnt ahead

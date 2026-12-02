@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Candidates
+  Pcs.Whir.Candidates
 
   The stacks a level-0 commitment binds: those whose encoding agrees with the committed word on
   enough columns. The object the front phases' doom and WHIR's starting relation quantify over,
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Protocol.Whir.NovelBasis
-import LeanVM.Protocol.Compile.Prog
-public import LeanVM.Protocol.Field
-public import Statement.Prover.Script
+public import Pcs.Whir.NovelBasis
+import Iop.RoundByRound.Prog
+public import Iop.Field
+public import Iop.Statement.Prover.Script
 
 /-!
 # The candidates of a commitment

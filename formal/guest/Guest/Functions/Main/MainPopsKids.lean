@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Main.MainPopsKids
+  Guest.Functions.Main.MainPopsKids
 
   `main`'s callees' entries from their trees' predicates and validity: an entered call's tree pops what its predicate says, a call not taken is a phantom popping `[]`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainHonestBR
-public import LeanVM.Guest.B1.Main.MainPops
-public import LeanVM.Guest.B1.Main.MainNoWit
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainHonestBR
+public import Guest.Functions.Main.MainPops
+public import Guest.Functions.Main.MainNoWit
+public import Guest.Data.NameStrings
 
 /-!
 # `main`'s callees' entries

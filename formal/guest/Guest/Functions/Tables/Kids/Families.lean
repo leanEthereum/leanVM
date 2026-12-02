@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Kids.Families
+  Guest.Functions.Tables.Kids.Families
 
   The leaf callees of `verify_tables` that load through their parameters: their relations load
   from any region holding the runs they read.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Kids.Direct
-public import LeanVM.Guest.B1.Eq.Meaning
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Tables.Kids.Direct
+public import Guest.Functions.Eq.Meaning
+public import Guest.Data.NameStrings
 
 /-!
 # Leaf callees, loading from a region

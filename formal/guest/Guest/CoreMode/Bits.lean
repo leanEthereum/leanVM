@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.ExecCore
+public import Guest.ExecCore
 
 /-!
 # Sets of frame offsets as the bits of a number

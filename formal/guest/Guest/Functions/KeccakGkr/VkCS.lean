@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCS
+  Guest.Functions.KeccakGkr.VkCS
 
   `verify_keccak`'s callees' words, in memory and within the regions it holds.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCR
+public import Guest.Functions.KeccakGkr.VkCR
 
 /-!
 # The callees' words

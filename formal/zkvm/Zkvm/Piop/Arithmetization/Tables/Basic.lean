@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Tables.Basic
+  Zkvm.Piop.Arithmetization.Tables.Basic
 
   The vocabulary the six opcode tables share, and that the boundary blocks reuse: the
   row environment, and the two `Option` facts that turn a `guard` of `execute` into an equation.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Arithmetization.Channels
+public import Zkvm.Piop.Arithmetization.Channels
 
 @[expose] public section
 

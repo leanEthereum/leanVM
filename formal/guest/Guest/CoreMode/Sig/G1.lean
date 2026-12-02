@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Sig.«G1»
+  Guest.CoreMode.Sig.«G1»
 
   What a caller knows of compiled functions: their contracts, the source of their
   signatures. `scripts/core-mode/sigc.py` rewrites this file keeping each contract as
@@ -9,9 +9,9 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.GlueE.«G1»
-public import LeanVM.Guest.Mode.Abs
-meta import LeanVM.Generated
+public import Guest.CoreMode.GlueE.«G1»
+public import Guest.Mode.Abs
+meta import Isa.Generated
 
 generated_module
 

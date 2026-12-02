@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Da.Padding
+  Guest.Functions.Da.Padding
 
   `da_padding`'s core IR gives its meaning.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.Loops
-public import LeanVM.Guest.GuestConst
+public import Guest.Functions.Main.Loops
+public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.B1.Common.Vc
+import Guest.Data.Consts
+import Guest.Functions.Common.Vc
 
 /-!
 # `da_padding`

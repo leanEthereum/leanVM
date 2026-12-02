@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecCoreSt
+  Guest.EndExecCoreSt
 
   The core route's stream-cursor family at the honest instances: a loop's reads past its cursor lie in its
   caller's proof stream.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreLink
+public import Guest.EndExecCoreLink
 
 /-!
 # The stream-cursor family, sound

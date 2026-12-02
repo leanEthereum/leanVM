@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.RingVerifier
+  Pcs.RingVerifier
 
   The statement's ring switching (`ringSwitch` of `Statement/Verifier/RingSwitch.lean`) on
   `RingMap`'s definitions: the same map, target, coefficients and weight, and the bad challenges
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Protocol.RingMap
-public import Statement.LeanVmVerifier
-public import Statement.Verifier.Multilinear
-public import Statement.Verifier.RingSwitch
-public import Statement.Verifier.Transcript
+public import Pcs.RingMap
+public import Pcs.Statement.Parameters
+public import Iop.Statement.Multilinear
+public import Pcs.Statement.RingSwitch
+public import Common.Statement.Verifier.Transcript
 
 /-!
 # The verifier's ring switching

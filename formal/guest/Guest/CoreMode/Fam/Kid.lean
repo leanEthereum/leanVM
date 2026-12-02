@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.Kid
+  Guest.CoreMode.Fam.Kid
 
   A callee's returned values in its frame's cells on the reference memory.
 -/
 
 module
 
-public import LeanVM.Guest.B2C.B2Final
-public import LeanVM.Guest.EndExecW
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.BytecodeLevel.CompleteDeployed
+public import Guest.EndExecW
+public import Guest.Data.NameStrings
 
 /-!
 # A callee's returns

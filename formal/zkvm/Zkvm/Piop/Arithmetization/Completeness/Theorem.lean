@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Completeness.Theorem
+  Zkvm.Piop.Arithmetization.Completeness.Theorem
 
   Constraint completeness: a valid execution whose tables fit the row cap has a witness that
   satisfies the constraint statement and represents it.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Arithmetization.Completeness.Satisfied
+public import Zkvm.Piop.Arithmetization.Completeness.Satisfied
 
 @[expose] public section
 

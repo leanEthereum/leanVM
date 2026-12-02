@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssSegCwC
+  Guest.Functions.Sig.XmssSegCwC
 
   The dispatches of leanXMSS's codeword inline in `main_loop2` complete: an arm `k` below `4^n` is
   `armT`'s, and a group's dispatch completes by the arm of its honest digits.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssSegStepC
-public import LeanVM.Guest.B1.Sig.WotsGroupComplete
-public import LeanVM.Guest.B1.Sig.XmssSegArms
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+public import Guest.Functions.Sig.XmssSegStepC
+public import Guest.Functions.Sig.WotsGroupComplete
+public import Guest.Functions.Sig.XmssSegArms
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop2»
 
 /-!
 # The codeword's dispatches, complete

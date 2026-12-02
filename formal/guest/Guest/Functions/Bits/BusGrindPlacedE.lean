@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Bits.BusGrindPlacedE
+  Guest.Functions.Bits.BusGrindPlacedE
 
   `bus_grind_check__L{d}`, placed and bounded, by a tree popping nothing, exact at every node.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Bits.BusGrindPlaced
-public import LeanVM.Guest.B1.Tables.FlatAtT
-public import LeanVM.Guest.Budget.BoundedR
-public import LeanVM.Guest.Exact.Kids
+public import Guest.Functions.Bits.BusGrindPlaced
+public import Guest.Functions.Tables.FlatAtT
+public import Guest.CompletenessBounds.BoundedR
+public import Guest.Exact.Kids
 
 /-!
 # `bus_grind_check`, placed and exact

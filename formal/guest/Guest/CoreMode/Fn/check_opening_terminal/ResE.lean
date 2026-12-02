@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.check_opening_terminal.ResE
+  Guest.CoreMode.Fn.check_opening_terminal.ResE
 
   `check_opening_terminal`'s exponent and dimension facts, read off what `verify_sub` hands it
   (`Res.TermFront`), and the families on them sound at the honest frames: its order residuals
@@ -8,14 +8,14 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResF
-public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.Fam.TermDefs
-public import LeanVM.Guest.B1.Terminal.HoldsOf
-public import LeanVM.Guest.CoreMode.Fn.check_opening_terminal.Data
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fam.ResF
+public import Guest.EndExecCoreFn
+public import Guest.CoreMode.Fam.TermDefs
+public import Guest.Functions.Terminal.HoldsOf
+public import Guest.CoreMode.Fn.check_opening_terminal.Data
+import Guest.ValRef
+import Guest.Data.ValNames.«check_opening_terminal»
+public import Guest.Data.NameStrings
 
 /-!
 # `check_opening_terminal`'s facts and families

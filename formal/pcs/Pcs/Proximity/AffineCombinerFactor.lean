@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Whir.AffineCombinerFactor
+  Pcs.Proximity.AffineCombinerFactor
 
   The non-persistent pairs whose candidate is a simple root of one factor `R` of the
   interpolant: at most `4 d² e² h³ (n / (A - B))²` of them ([CWYZ26], Claims 4.8 and
@@ -8,15 +8,15 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerChart
-public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerCore
+public import Pcs.Proximity.AffineCombinerChart
+public import Pcs.Proximity.AffineCombinerCore
 public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
 public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.PrincipalOpen
 public import Mathlib.FieldTheory.IsAlgClosed.AlgebraicClosure
 public import Mathlib.Algebra.Polynomial.Taylor
 public import Mathlib.Algebra.Polynomial.Expand
 public import Mathlib.RingTheory.MvPolynomial.Tower
-import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerChart
+import Pcs.Proximity.AffineCombinerChart
 
 /-!
 # One factor of the interpolant

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapCSound
+  Guest.CoreMode.HeapCSound
 
   The heap check with calls and loops is sound on the path: every event's needs are written
   before it, and the guarantees at return are written.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapCStmt
-public import LeanVM.Guest.CoreMode.HeapCSplit
-public import LeanVM.Guest.CoreMode.HeapCRet
-public import LeanVM.Guest.CoreMode.Fam.LoopTree
-public import LeanVM.Guest.CoreMode.WalkS
-public import LeanVM.Guest.Memory.Tree
-import LeanVM.Guest.StmtsAppend
+public import Guest.CoreMode.HeapCStmt
+public import Guest.CoreMode.HeapCSplit
+public import Guest.CoreMode.HeapCRet
+public import Guest.CoreMode.Fam.LoopTree
+public import Guest.CoreMode.WalkS
+public import Guest.Memory.Tree
+import Guest.StmtsAppend
 
 /-!
 # The heap check with calls and loops is sound

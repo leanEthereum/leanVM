@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Errors
+  Zkvm.EndToEnd.Errors
 
   The exact errors of leanVM's knowledge soundness and completeness, which the proofs establish
   and the end statements (`Statement/LeanVm.lean`) bound in bits.

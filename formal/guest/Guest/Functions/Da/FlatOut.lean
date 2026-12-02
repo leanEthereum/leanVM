@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.FlatOut
+  Guest.Functions.Da.FlatOut
 
   A flat function with dependent callees, each within its bound by a tree of its predicate,
   returning buffers of its own and of its callees: complete within its bound by a node of honest
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.KidsDepBP
-public import LeanVM.Guest.B1.Tables.FlatAtT
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Terminal.KidsDepBP
+public import Guest.Functions.Tables.FlatAtT
+import Guest.StmtsAppend
 
 /-!
 # Dependent callees, returned buffers

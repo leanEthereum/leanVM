@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Main.KidCChk
+  Guest.Functions.Main.KidCChk
 
   `main_loop4`'s block (a child), evaluated (by kernel evaluation), for its placed completeness.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.Loops
-public import LeanVM.Guest.B1.Fwd.Canon
-public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop4»
-import LeanVM.Guest.KernelLit
+public import Guest.Functions.Main.Loops
+public import Guest.Functions.ForwardEval.Canon
+public import Guest.Memory.Uniform
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop4»
+import Guest.KernelLit
 
 /-!
 # A child's block, evaluated

@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkFirst
+  Guest.Functions.KeccakGkr.VkFirst
 
   `verify_keccak`'s first claim record and the dot products it uses.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkHead
-public import LeanVM.Guest.B1.KeccakGkr.VkSpec
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import Guest.Functions.KeccakGkr.VkHead
+public import Guest.Functions.KeccakGkr.VkSpec
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
 
 namespace LeanVM.Guest.B1.VerifySub
 

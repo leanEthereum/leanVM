@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Lift.SpWotsLeaf
+  Guest.Lift.SpWotsLeaf
 
   `sp_wots`'s body is a leaf body that loads nothing: atoms, branches and arms, placing nothing,
   no load (kernel checks on ranges of its statements, those of its well-formedness check).
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sp_wots»
+public import Guest.Memory.LiftPure
+public import Guest.Functions.Sig.SphincsCompleteSpec
+import Guest.ValRef
+import Guest.Data.ValNames.«sp_wots»
 
 namespace LeanVM.Guest.Lift
 

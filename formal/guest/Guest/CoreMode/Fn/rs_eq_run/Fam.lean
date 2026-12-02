@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.rs_eq_run.Fam
+  Guest.CoreMode.Fn.rs_eq_run.Fam
 
   `rs_eq_run`'s own residual families (`CoreMode/FnReg.lean`): its `count = q^8·r` split from hinted bits.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
-public meta import LeanVM.Guest.CoreRef
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«rs_eq_run»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.CoreRes
+public meta import Guest.CoreRef
+import Guest.ValRef
+import Guest.Data.ValNames.«rs_eq_run»
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode
 

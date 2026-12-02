@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlCSt
+  Guest.Functions.Gkr.GlCSt
 
   The rounds' states `gkSt` from a later round on, and rounds between two records as
   `TbGkrRoundsOut`.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlCRound
+public import Guest.Functions.Gkr.GlCRound
 
 /-!
 # Rounds' states, shifted

@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Place.LsTable
+  Guest.Functions.Place.LsTable
 
   Every arm's `level_residual_slow` specializations are entries of `lrsTable`, by the kernel.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.B1.Whir.Template
-public import LeanVM.Guest.B1.Common.Spec
+public import Guest.Functions.Whir.HelperTables
+public import Guest.Functions.Whir.Template
+public import Guest.Functions.Common.Spec
 
 /-!
 # The slow residuals in `lrsTable`

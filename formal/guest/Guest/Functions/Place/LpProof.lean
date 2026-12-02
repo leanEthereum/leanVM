@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Place.LpProof
+  Guest.Functions.Place.LpProof
 
   `level_positions` placed at every frame pointer (`lp_placed`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.Lp
-public import LeanVM.Guest.B1.Bits.QueryWindowsAtAll
-public import LeanVM.Guest.Memory.PopsNil
-public import LeanVM.Guest.B1.Whir.Commit
-public import LeanVM.Guest.B1.Whir.DataSpec
-public import LeanVM.Guest.B1.Whir.HelperAll
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Place.Lp
+public import Guest.Functions.Bits.QueryWindowsAtAll
+public import Guest.Memory.PopsNil
+public import Guest.Functions.Whir.Commit
+public import Guest.Functions.Whir.DataSpec
+public import Guest.Functions.Whir.HelperAll
+import Guest.StmtsAppend
 
 /-!
 # `level_positions`, placed

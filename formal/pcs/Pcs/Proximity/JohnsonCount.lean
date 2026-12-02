@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Whir.JohnsonCount
+  Pcs.Proximity.JohnsonCount
 
   The Johnson count `jl n a r` in natural numbers, and the Johnson bound for set systems in that
   form.

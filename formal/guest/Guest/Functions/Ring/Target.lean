@@ -1,22 +1,22 @@
 /-
-  LeanVM.Guest.B1.Ring.Target
+  Guest.Functions.Ring.Target
 
   B1 of `ring_switch_target`: its core IR computes the statement's `ringTarget`.
 -/
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.B1.Ring.Interface
-public import LeanVM.Guest.B1.Ring.TargetMath
-public import LeanVM.Guest.B1.KeccakGkr.Lib
-public import LeanVM.Guest.B1.Common.Find
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«ring_switch_target»
-import LeanVM.Guest.Data.ValNames.«ring_switch_target_loop0»
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+public import Guest.CoreRef
+public import Guest.Functions.Ring.Interface
+public import Guest.Functions.Ring.TargetMath
+public import Guest.Functions.KeccakGkr.Lib
+public import Guest.Functions.Common.Find
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«ring_switch_target»
+import Guest.Data.ValNames.«ring_switch_target_loop0»
+meta import Guest.KernelRfl
+import Guest.StmtsAppend
 
 /-!
 # `ring_switch_target`

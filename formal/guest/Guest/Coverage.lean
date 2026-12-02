@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Coverage
+  Guest.Coverage
 
   The coverage table as an honest run lays it out (`coveragePlan`, its slots `planSlots`), and
   the claims' multiplicities `SignatureClaimsHeld` gives.
@@ -7,7 +7,7 @@
 
 module
 
-public import Statement.LeanVmGuestCompleteness
+public import Guest.Statement.LeanVmGuestCompleteness
 
 /-!
 # The coverage plan

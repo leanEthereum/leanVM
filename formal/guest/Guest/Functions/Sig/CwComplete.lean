@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.CwComplete
+  Guest.Functions.Sig.CwComplete
 
   A WOTS+C group completes: its digits hinted, their range check on a memory of at least `4^n`
   words, the dispatch taking the arm of the digits.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsGroupComplete
-public import LeanVM.Guest.B1.Sig.CwKeep
-public import LeanVM.Guest.B1.Sig.InterfaceP
-public import LeanVM.Guest.B1.Sig.Shifts
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Sig.WotsGroupComplete
+public import Guest.Functions.Sig.CwKeep
+public import Guest.Functions.Sig.InterfaceP
+public import Guest.Functions.Sig.Shifts
+import Guest.StmtsAppend
 
 /-!
 # A group, complete

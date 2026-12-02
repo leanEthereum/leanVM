@@ -1,13 +1,13 @@
 module
 
-public import LeanVM.Guest.Fast.Xmss
-public import LeanVM.Guest.Fast.Sphincs
-public import LeanVM.Guest.Fast.Whir
-public import LeanVM.Guest.Fast.Da
-public import LeanVM.Guest.B1.Main.Interface
-public import LeanVM.Guest.B1.Main.Aggregate
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+public import Guest.Fast.Xmss
+public import Guest.Fast.Sphincs
+public import Guest.Fast.Whir
+public import Guest.Fast.Da
+public import Guest.Functions.Main.Interface
+public import Guest.Functions.Main.Aggregate
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
 
 /-!
 # `main`'s witness, its frames numbered

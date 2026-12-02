@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.LoopDefs
+  Guest.CoreMode.Fam.LoopDefs
 
   The checks behind the loops' termination facts: each loop helper of its shape, and each loop's
   entry from outside starting its counter at `g^0` or `g^1`.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.StaticCut
-public import LeanVM.Guest.Memory.Family
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Memory.StaticCut
+public import Guest.Memory.Family
+public import Guest.Data.NameStrings
 
 /-!
 # The loops' checks

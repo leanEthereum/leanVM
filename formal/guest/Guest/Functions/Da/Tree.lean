@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.Tree
+  Guest.Functions.Da.Tree
 
   The guest's trees of cell pairs as LeanDA's Merkle trees of digests, and the byte encodings
   the two share.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.LevelsSound
+public import Guest.Functions.Da.LevelsSound
 public import LeanDa.WithHash
-public import LeanVM.Guest.WithHash
+public import Guest.WithHash
 
 /-!
 # The guest's trees as LeanDA's

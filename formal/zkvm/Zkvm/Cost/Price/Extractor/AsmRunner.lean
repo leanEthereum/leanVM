@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.AsmKeccak
+public import Zkvm.Cost.Price.Extractor.AsmKeccak
 
 /-!
 # Price models: the candidate run

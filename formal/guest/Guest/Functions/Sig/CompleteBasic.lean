@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.CompleteBasic
+  Guest.Functions.Sig.CompleteBasic
 
   Completeness of single atoms and of blocks of atoms: a valuation updated at fresh values makes
   the block hold.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.Frame
-public import LeanVM.Guest.B1.Sig.KeccakMsg
+public import Guest.Functions.Sig.Frame
+public import Guest.Functions.Sig.KeccakMsg
 
 /-!
 # Complete atoms

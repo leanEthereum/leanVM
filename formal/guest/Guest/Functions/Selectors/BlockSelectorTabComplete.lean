@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.BlockSelectorTabComplete
+  Guest.Functions.Selectors.BlockSelectorTabComplete
 
   `block_selector_tab` is complete: for `n < 34` bits whose nibbles' `g`-power digits are in
   memory, the memory defined below `2^4` (the digits' range checks) and a run's nibble tables in
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.BlockSelectorTab
-public import LeanVM.Guest.B1.Selectors.ColumnSelectorComplete
+public import Guest.Functions.Selectors.BlockSelectorTab
+public import Guest.Functions.Selectors.ColumnSelectorComplete
 
 /-!
 # `block_selector_tab` is complete

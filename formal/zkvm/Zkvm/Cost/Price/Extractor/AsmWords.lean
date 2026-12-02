@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.AsmNodes
+public import Zkvm.Cost.Price.Extractor.AsmNodes
 
 /-!
 # Price models: the committed words

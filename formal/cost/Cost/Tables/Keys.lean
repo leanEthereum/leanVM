@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Dict
+public import Cost.Dict
 
 /-!
 # Tables in one dictionary

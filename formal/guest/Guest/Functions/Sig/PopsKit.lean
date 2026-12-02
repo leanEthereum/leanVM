@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Sig.PopsKit
+  Guest.Functions.Sig.PopsKit
 
   Pops of blocks beyond `FallPops`: they depend only on the values a block names (`FallPops.congr`), survive a renaming of its values (`FallPops.rename`), and a block setting up calls pops its own entries with its callees' spliced in (`SplicePops`).
 -/
 
 module
 
-public import LeanVM.Guest.Pops
-public import LeanVM.Guest.B1.Sig.Frame
-import LeanVM.Guest.StmtsAppend
+public import Guest.Pops
+public import Guest.Functions.Sig.Frame
+import Guest.StmtsAppend
 
 /-!
 # Pops, generically

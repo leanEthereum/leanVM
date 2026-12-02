@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkSlices
+  Guest.Functions.KeccakGkr.VkSlices
 
   `verify_keccak`'s 64 slices: read at the cursor, stored, absorbed four to a
   permutation, then the ring map's first challenge squeezed.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkT
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.VkT
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
+import Guest.StmtsAppend
 
 namespace LeanVM.Guest.B1.VerifySub
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.Blocks
+  Guest.Functions.Terminal.Blocks
 
   The claims' blocks of `check_opening_terminal`: each adds its claim's term to the
   running sum and multiplies the running power of `λ` by `lam_cl`.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.Template
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
-public import Statement.LeanDa
+public import Guest.Functions.Terminal.Template
+import Guest.ValRef
+import Guest.Data.ValNames.«check_opening_terminal»
+public import LeanDa.Statement.LeanDa
 
 /-!
 # The claims' blocks

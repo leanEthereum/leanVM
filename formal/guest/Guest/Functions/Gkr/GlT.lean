@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlT
+  Guest.Functions.Gkr.GlT
 
   The templates of `gkr_layer__L{par}_L{odd}` (a radix-four layer of `verify_bus_gkr`) and of its
   loop, checked against the eight bodies.
@@ -7,16 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.LayerTail
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
-public import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Gkr.LayerTail
+public import Guest.Data.NameStrings
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_layer__L»
+import Guest.Data.ValNames.«gkr_layer__L_loop0»
+import Guest.Data.ValNames.«gkr_layer__L0_L0»
+public import Guest.Functions.Tables.Basic
+import Guest.Functions.Common.Find
+import Guest.StmtsAppend
 
 /-!
 # A radix-four layer's templates

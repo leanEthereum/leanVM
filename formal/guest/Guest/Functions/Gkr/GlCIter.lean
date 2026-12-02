@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlCIter
+  Guest.Functions.Gkr.GlCIter
 
   A radix-four layer's words (`GlIter`), what `verify_bus_gkr`'s buffers hold for layer `j`, and
   the layer's relation (`GlLay`) from them.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlCLayer
-public import LeanVM.Guest.B1.Gkr.GlCLayers
+public import Guest.Functions.Gkr.GlCLayer
+public import Guest.Functions.Gkr.GlCLayers
 
 /-!
 # A radix-four layer's words

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.da_pad.EndExecCoreDa
+  Guest.CoreMode.Fn.da_pad.EndExecCoreDa
 
   `da_pad`'s gap at its honest instances (`DaPadQ`): the `g^(DA_MAX_ROWS - n)` `da_verify` hands it, `n ≥ 1` by
   `da_padding`'s meaning, carried down the honest tree from its one caller.
@@ -7,25 +7,25 @@
 
 module
 
-public import LeanVM.Guest.EndExecW
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.CoreMode.Fam.ResA
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-public import LeanVM.Guest.CoreMode.Gen.TermCallers
-public import LeanVM.Guest.B1.Da.Interface
-public import LeanVM.Guest.B1.Da.Padding
-public import LeanVM.Guest.B1.Da.PadAt
-public import LeanVM.Guest.B1.Da.AtBase
-public import LeanVM.Guest.B1.Da.VerifyChk
-public import LeanVM.Guest.B1.Da.VerifyDefs
-public import LeanVM.Guest.B1.Digest.Steps
-public import LeanVM.Guest.B1.Main.Loops
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_pad»
-import LeanVM.Guest.Data.ValNames.«da_verify»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.Consts
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.EndExecW
+public import Guest.CoreMode.Fam.MonoChain
+public import Guest.CoreMode.Fam.ResA
+public import Guest.CoreMode.Fam.RefAll
+public import Guest.CoreMode.Gen.TermCallers
+public import Guest.Functions.Da.Interface
+public import Guest.Functions.Da.Padding
+public import Guest.Functions.Da.PadAt
+public import Guest.Functions.Da.AtBase
+public import Guest.Functions.Da.VerifyChk
+public import Guest.Functions.Da.VerifyDefs
+public import Guest.Functions.Digest.Steps
+public import Guest.Functions.Main.Loops
+import Guest.ValRef
+import Guest.Data.ValNames.«da_pad»
+import Guest.Data.ValNames.«da_verify»
+import Guest.StmtsAppend
+public import Guest.Data.Consts
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 

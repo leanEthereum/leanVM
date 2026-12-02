@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Ram.End.Budget
-public import LeanVM.Protocol.KnowledgeSoundness
-public import LeanVM.Ram.Side
-import LeanVM.Facts.Encode
+public import Zkvm.Cost.End.Budget
+public import Zkvm.EndToEnd.KnowledgeSoundness
+public import Zkvm.Cost.Side
+import Zkvm.Facts.Encode
 
 /-!
 # The extractor's end theorem on the RAM

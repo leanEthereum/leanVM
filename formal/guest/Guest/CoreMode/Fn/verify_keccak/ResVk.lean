@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_keccak.ResVk
+  Guest.CoreMode.Fn.verify_keccak.ResVk
 
   `verify_keccak`'s values at an honest frame: its table's log-height, its cursor, the pack rounds'
   split, and its layers' returned cursors.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStL
-public import LeanVM.Guest.CoreMode.Fam.ResF
-public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.Fam.TermDefs
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import Guest.CoreMode.Fn.keccak_layer.ResStL
+public import Guest.CoreMode.Fam.ResF
+public import Guest.EndExecCoreFn
+public import Guest.CoreMode.Fam.TermDefs
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # `verify_keccak`'s returned cursors

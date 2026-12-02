@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.PaddingAt
+  Guest.Functions.Da.PaddingAt
 
   `da_padding` in the uniform placed form: it reads no memory, its range check the memory below
   `2^16`.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.AtBase
-public import LeanVM.Guest.B1.Da.PaddingComplete
-public import LeanVM.Guest.GuestConst
+public import Guest.Functions.Da.AtBase
+public import Guest.Functions.Da.PaddingComplete
+public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_padding»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+import Guest.Data.Consts
+import Guest.ValRef
+import Guest.Data.ValNames.«da_padding»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `da_padding`, placed

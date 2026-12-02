@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.BAll
+  Guest.Functions.Tables.VerifyTablesComplete.BAll
 
   `verify_tables`' statements `block_index_mle ..< s56.u0.s1#1` (the bus sides and the bytecode share)
   hold on the honest valuation.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.BSels
-public import LeanVM.Guest.B1.Tables.VtC.BBc
-public import LeanVM.Guest.B1.Tables.VtC.InBuf
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
+public import Guest.Functions.Tables.VerifyTablesComplete.BSels
+public import Guest.Functions.Tables.VerifyTablesComplete.BBc
+public import Guest.Functions.Tables.VerifyTablesComplete.InBuf
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTables.SpecLayout
 
 /-!
 # The bus sides

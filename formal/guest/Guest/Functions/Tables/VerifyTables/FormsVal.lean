@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.FormsVal
+  Guest.Functions.Tables.VerifyTables.FormsVal
 
   The values `verify_tables` computes from the baked coordinate terms: a coordinate's at a table's
   evaluations, a block's on a side, a table's form on a side.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.FormsData
+public import Guest.Functions.Tables.VerifyTables.FormsData
 
 /-!
 # The forms' values

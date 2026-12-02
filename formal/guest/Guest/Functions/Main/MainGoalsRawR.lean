@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsRawR
+  Guest.Functions.Main.MainGoalsRawR
 
   `main_loop2` on an honest run within its static bound, by trees popping its iterations' entries (route R).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsStaticB
-public import LeanVM.Guest.B1.Main.RawAtP
-public import LeanVM.Guest.Budget.BoundedR
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainGoalsStaticB
+public import Guest.Functions.Main.RawAtP
+public import Guest.CompletenessBounds.BoundedR
+public import Guest.Data.NameStrings
 
 /-!
 # `main_loop2` with its pops

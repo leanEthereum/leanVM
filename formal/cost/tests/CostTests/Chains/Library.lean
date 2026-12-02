@@ -1,4 +1,4 @@
-import LeanVM.Ram.Library
+import Cost.Library
 
 /-!
 # Tests: `ram_compile` on the library's functions and the project's kind of types

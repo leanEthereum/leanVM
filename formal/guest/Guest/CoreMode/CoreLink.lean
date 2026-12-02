@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.CoreLink
+  Guest.CoreMode.CoreLink
 
   A mode signature's bases through the caller's frame (`.hp 1 d`) at an honest frame: the caller's
   cell `d` linked to a slot (`CFun.gl`, `GlF`), a run over them written is its heap run written.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CorePtr
+public import Guest.CoreMode.CorePtr
 
 /-!
 # The caller's cells, linked to slots

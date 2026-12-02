@@ -1,13 +1,13 @@
 /-
-  LeanVM.Semantics.KeccakLanes
+  Isa.Semantics.KeccakLanes
 
   The lanes of the thirteen cells of a `KECCAK` in either layout.
 -/
 
 module
 
-public import Statement.LeanIsa
-import LeanVM.Semantics.KeccakCells
+public import Isa.Statement.LeanIsa
+import Isa.Semantics.KeccakCells
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.FinCases
 

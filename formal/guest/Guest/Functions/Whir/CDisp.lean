@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CDisp
+  Guest.Functions.Whir.CDisp
 
   A dispatch on the rate's selector, honestly: the rate's arm called at fixed returns; `level_rate`'s
   block (`osRates`); the positions' dispatch into `level_positions` (`osPositions`).
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CAtoms
-public import LeanVM.Guest.B1.Whir.RateCfg
-public import LeanVM.Guest.B1.Whir.CLvCommit
+public import Guest.Functions.Whir.CAtoms
+public import Guest.Functions.Whir.RateCfg
+public import Guest.Functions.Whir.CLvCommit
 
 /-!
 # The rate's dispatches, honestly

@@ -1,20 +1,20 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStL
+  Guest.CoreMode.Fn.keccak_layer.ResStL
 
   `keccak_layer`'s cursor in the proof stream (`LayQ`), carried down from `verify_keccak`.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.verify_keccak.ResSt
-public import LeanVM.Guest.B1.KeccakGkr.LayerHolds
-public import LeanVM.Guest.B1.KeccakGkr.VkChain
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fn.verify_keccak.ResSt
+public import Guest.Functions.KeccakGkr.LayerHolds
+public import Guest.Functions.KeccakGkr.VkChain
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
+import Guest.Data.ValNames.«verify_keccak»
+import Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.LayerCLift1
+public import Guest.Data.NameStrings
 
 /-!
 # `keccak_layer`'s cursor

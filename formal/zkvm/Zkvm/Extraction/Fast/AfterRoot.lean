@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Protocol.Extraction.Extractor
-public import LeanVM.Protocol.Verifier.Phases
+public import Zkvm.Extraction.Extractor
+public import Zkvm.Verifier.Phases
 
 /-!
 # The stack's root, without the verifier's free monad

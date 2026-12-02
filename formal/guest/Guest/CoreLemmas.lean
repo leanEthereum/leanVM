@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreLemmas
+  Guest.CoreLemmas
 
   The structural lemmas of the core IR's semantics: blocks in sequence, return-free blocks as
   conjunctions, `match` as one in-range arm, calls as their callee's relation, and the meaning of
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.Core
-public import LeanVM.Semantics.Lemmas
+public import Guest.Core
+public import Isa.Semantics.Lemmas
 import Mathlib.Data.List.GetD
 
 /-!

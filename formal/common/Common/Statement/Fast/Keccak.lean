@@ -1,5 +1,5 @@
 /-
-  Statement.Fast.Keccak
+  Common.Statement.Fast.Keccak
 
   Keccak-f[1600] and Keccak-256 as the compiled verifier runs them: the rounds with their lanes
   written out as scalars, and a block's lanes read from an array, each proved equal to the
@@ -11,7 +11,7 @@
 
 module
 
-public import Statement.Keccak
+public import Common.Statement.Keccak
 public import Mathlib.Tactic.IntervalCases
 
 /-!

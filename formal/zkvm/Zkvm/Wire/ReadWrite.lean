@@ -1,5 +1,5 @@
 /-
-  LeanVM.Wire.ReadWrite
+  Zkvm.Wire.ReadWrite
 
   The wire encoding's readers and writers are inverse: each reader (`readU32`, `readWords`, …,
   `LeanVM.Wire.Encoding`) reads back what its writer (`Prover.u32Bytes`, `K.toBytes`, …)
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Wire.Encoding
+public import Zkvm.Wire.Encoding
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 

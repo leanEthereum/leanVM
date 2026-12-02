@@ -1,13 +1,13 @@
 /-
-  LeanVM.Protocol.Verifier.KeccakPack
+  Zkvm.Verifier.KeccakPack
 
   A Keccak layer's pack and segment rounds as their own recursion.
 -/
 
 module
 
-public import LeanVM.Protocol.Compile.Prog
-public import Statement.Verifier.Keccak
+public import Iop.RoundByRound.Prog
+public import Zkvm.Statement.Verifier.Keccak
 
 /-!
 # A Keccak layer's pack rounds

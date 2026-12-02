@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.LangGuest
-public import LeanVM.Ram.Decoder.CompiledTables
+public import Guest.Cost.Lang
+public import Guest.Cost.Decoder.CompiledTables
 
 /-!
 # The fast decoder compiled: the replay

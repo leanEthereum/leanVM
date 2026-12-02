@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.H.KidsB
+  Guest.Functions.VerifySub.Honest.KidsB
 
   `verify_sub`'s callees but the tables, the Keccak reduction, the opening and the terminal,
   placed within their bounds, on an honest child's words.
@@ -7,21 +7,21 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Runs
-public import LeanVM.Guest.B1.VerifySub.BoundsB
-public import LeanVM.Guest.B1.Bits.GrindPlaced
-public import LeanVM.Guest.B1.Bits.BusGrindPlaced
-public import LeanVM.Guest.B1.Fs.SqueezePlaced
-public import LeanVM.Guest.B1.Fs.MessagePlaced
-public import LeanVM.Guest.B1.Fs.SqueezePoint
-public import LeanVM.Guest.B1.Fs.MessageComplete
-public import LeanVM.Guest.B1.Bits.Log2PlacedAll
-public import LeanVM.Guest.B1.Gkr.VbgWordsC
-public import LeanVM.Guest.B1.Ring.CompleteB
-public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.B1.Bits.GPower
-public import LeanVM.Guest.B1.Fwd.PureIn
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.Honest.Runs
+public import Guest.Functions.VerifySub.BoundsB
+public import Guest.Functions.Bits.GrindPlaced
+public import Guest.Functions.Bits.BusGrindPlaced
+public import Guest.Functions.FiatShamir.SqueezePlaced
+public import Guest.Functions.FiatShamir.MessagePlaced
+public import Guest.Functions.FiatShamir.SqueezePoint
+public import Guest.Functions.FiatShamir.MessageComplete
+public import Guest.Functions.Bits.Log2PlacedAll
+public import Guest.Functions.Gkr.VbgWordsC
+public import Guest.Functions.Ring.CompleteB
+public import Guest.CompletenessBounds.Bounded
+public import Guest.Functions.Bits.GPower
+public import Guest.Functions.ForwardEval.PureIn
+public import Guest.Data.NameStrings
 
 /-!
 # The plain callees, bounded

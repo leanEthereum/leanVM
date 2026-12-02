@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.CoreMode.CoreFacts
+  Guest.CoreMode.CoreFacts
 
   The core route's frame interface, its first part: the heap facts and the body's values.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreSlot
-public import LeanVM.Guest.CoreMode.CorePtr
-public import LeanVM.Guest.CoreMode.CoreLink
-public import LeanVM.Guest.CoreMode.Core
-public import LeanVM.Guest.CoreMode.WalkS
-public import LeanVM.Guest.TrieFacts
+public import Guest.CoreMode.CoreSlot
+public import Guest.CoreMode.CorePtr
+public import Guest.CoreMode.CoreLink
+public import Guest.CoreMode.Core
+public import Guest.CoreMode.WalkS
+public import Guest.TrieFacts
 
 /-!
 # The heap facts and the body's values

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.FormsData
+  Guest.Functions.Tables.VerifyTables.FormsData
 
   The guest's baked coordinate terms of every table block, per side and table: each coordinate a
   list of terms (monomial, coefficient's word), from `COORD_TERM_*` and `TERM_*`.
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Forms
+public import Guest.Functions.Tables.VerifyTables.Forms
 
 namespace LeanVM.Guest.B1.Tables
 

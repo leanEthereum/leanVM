@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.PublicInput
+  Zkvm.Piop.PublicInput
 
   The public-input phase: the verifier draws a challenge, the prover sends the values it claims
   for the public columns on the line through their first two cells whose value is sent, and the
@@ -9,9 +9,9 @@
 
 module
 
-public import LeanVM.Protocol.Spine.Slots
-import LeanVM.Protocol.ToCompPoly.Multilinear
-import LeanVM.Protocol.ToVCVio.UniformSample
+public import Zkvm.Piop.Spine.Slots
+import Iop.Bridges.ToCompPoly.Multilinear
+import Zkvm.Bridges.ToVCVio.UniformSample
 import Mathlib.Algebra.CharP.Two
 
 /-!

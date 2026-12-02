@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCI
+  Guest.Functions.KeccakGkr.VkCI
 
   `verify_keccak`'s callees, honestly: the copy loops, the openings' rounds, the twelve layers,
   each complete where `verify_keccak` places it.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCH
-public import LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
-public import LeanVM.Guest.B1.KeccakGkr.CopyLoopIn
-public import LeanVM.Guest.B1.KeccakGkr.PlainCompleteIn
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.KeccakGkr.VkCH
+public import Guest.Functions.KeccakGkr.LayerCPlaced
+public import Guest.Functions.KeccakGkr.CopyLoopIn
+public import Guest.Functions.KeccakGkr.PlainCompleteIn
+public import Guest.Data.NameStrings
 
 /-!
 # The callees

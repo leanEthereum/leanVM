@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Fast.GPow
+  Isa.Parameters.GPow
 
   `g ^ e` by square-and-multiply on `K`'s word-level product, for compiled code. No proof reads it.
 -/
 
 module
 
-public import Statement.Field
+public import Common.Statement.Field
 
 /-!
 # Powers of `g`, compiled

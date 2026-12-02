@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.LoopCtr
+  Guest.CoreMode.Fam.LoopCtr
 
   A loop helper at an honest instance: its counter below its bound, and a tail call its own last call,
   the counter stepped, the rest of its parameters and its header kept.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResA
-public import LeanVM.Guest.EndExecW
+public import Guest.CoreMode.Fam.ResA
+public import Guest.EndExecW
 
 namespace LeanVM.Guest.EndExec
 

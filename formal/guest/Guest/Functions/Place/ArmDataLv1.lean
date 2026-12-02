@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Place.ArmDataLv1
+  Guest.Functions.Place.ArmDataLv1
 
   The kernel's check of `open_stacked`'s levels at arms 8 to 10, every rate.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmDataDefs
+public import Guest.Functions.Place.ArmDataDefs
 
 namespace LeanVM.Guest.B1.Arm
 

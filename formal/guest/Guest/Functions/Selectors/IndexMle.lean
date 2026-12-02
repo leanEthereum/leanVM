@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Selectors.IndexMle
+  Guest.Functions.Selectors.IndexMle
 
   B1 for `index_mle`: its 34 specializations compute `indexMle`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Selectors.InterfaceP
-public import LeanVM.Guest.B1.Tables.Squares
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«index_mle__L»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Selectors.InterfaceP
+public import Guest.Functions.Tables.Squares
+import Guest.ValRef
+import Guest.Data.ValNames.«index_mle__L»
+import Guest.StmtsAppend
 
 /-!
 # `index_mle`

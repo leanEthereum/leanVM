@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerCG
+  Guest.Functions.KeccakGkr.LayerCG
 
   `keccak_layer`'s body holds on its honest valuation, on a memory holding the claim, the stream,
   the next claim's record and the layer's buffers, given its two calls.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerCG1
-public import LeanVM.Guest.B1.KeccakGkr.LayerCPack
-public import LeanVM.Guest.B1.KeccakGkr.LayerCD
-public import LeanVM.Guest.B1.KeccakGkr.LayerHolds
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+public import Guest.Functions.KeccakGkr.LayerCG1
+public import Guest.Functions.KeccakGkr.LayerCPack
+public import Guest.Functions.KeccakGkr.LayerCD
+public import Guest.Functions.KeccakGkr.LayerHolds
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
 
 /-!
 # A layer's body, completely

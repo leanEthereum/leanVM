@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.L5RPops
+  Guest.Functions.Main.L5RPops
 
   `main`'s children loop on route R: `MainGoalsRR.l5` from its callees' trees on the memory (`mainGoalL5TBR`), each
   child's claim lists popping their entries and `verify_sub` the child's hints, stream by stream; and `MainSegs.kids`.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.L5R
-public import LeanVM.Guest.B1.Main.L5Segs
-public import LeanVM.Guest.B1.Main.MainPopsKids
-public import LeanVM.Guest.Budget.FinalP
-public import LeanVM.Guest.B1.Main.MainGoalsDaAgR
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop4»
+public import Guest.Functions.Main.L5R
+public import Guest.Functions.Main.L5Segs
+public import Guest.Functions.Main.MainPopsKids
+public import Guest.CompletenessBounds.FinalP
+public import Guest.Functions.Main.MainGoalsDaAgR
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop4»
 
 /-!
 # The children loop with its pops

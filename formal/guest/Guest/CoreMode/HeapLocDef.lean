@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLocDef
+  Guest.CoreMode.HeapLocDef
 
   The rows an atom of the lean heap walk defines hold after it: a load's cell, a product's, quotient's, copy's or
   constant's monomial, a sum, a heap hint's run.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocRows
+public import Guest.CoreMode.HeapLocRows
 
 /-!
 # Rows defined by atoms

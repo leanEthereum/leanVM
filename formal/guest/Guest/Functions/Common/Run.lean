@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Common.Run
+  Guest.Functions.Common.Run
 
   The carried sponge's operations are the Spec's, and the Spec's programs run on it: `RunsTo`
   composes, and reads, samples and proofs of work are its steps.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Sponge
-public import LeanVM.Guest.Batch.Def
-import LeanVM.Guest.B1.Common.Phase
-import LeanVM.Protocol.WithHash
+public import Guest.Functions.Common.Sponge
+public import Guest.Batch.Def
+import Guest.Functions.Common.Phase
+import Zkvm.FiatShamir.WithHash
 
 /-!
 # Runs on the carried sponge

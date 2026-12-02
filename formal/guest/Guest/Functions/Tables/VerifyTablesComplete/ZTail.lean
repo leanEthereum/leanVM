@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.ZTail
+  Guest.Functions.Tables.VerifyTablesComplete.ZTail
 
   `verify_tables`' statements `nxt[0]@42 ..< ret`, completely: the public input's binding and the
   return.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.ZSetup
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTablesComplete.ZSetup
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The public input's binding, completely

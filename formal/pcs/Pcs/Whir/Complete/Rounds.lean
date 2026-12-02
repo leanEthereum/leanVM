@@ -1,20 +1,20 @@
 module
 
-import LeanVM.Protocol.Whir.SubspaceAt
-import LeanVM.Prover.Ntt
-public import Statement.Prover.Whir
-public import LeanVM.Protocol.Whir.NovelBasis
+import Pcs.Whir.SubspaceAt
+import Pcs.Prover.Ntt
+public import Pcs.Statement.Prover.Whir
+public import Pcs.Whir.NovelBasis
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
-import LeanVM.ToMathlib.Array
-import LeanVM.Prover.WhirTables
+import Pcs.ToMathlib.Array
+import Pcs.Prover.WhirTables
 public import CompPoly.Univariate.Basic
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import VCVio.OracleComp.QueryTracking.WriterCost
-import LeanVM.ToMathlib.Finset
+import Iop.ToMathlib.Finset
 
 -- LeanVM/Protocol/Whir/Complete/MulX.lean
 section

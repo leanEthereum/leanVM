@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.FactsSound
+  Guest.Functions.Whir.FactsSound
 
   From a candidate's checked facts, its callees' meanings and its semantic facts (the vanishing
   tables, the high parts' normalizers, the loop helpers): `LevelsOk` and `FinStaticS`.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Facts
-public import LeanVM.Guest.B1.Whir.Open
-public import LeanVM.Guest.B1.Place.LsTable
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Whir.Facts
+public import Guest.Functions.Whir.Open
+public import Guest.Functions.Place.LsTable
+public import Guest.Data.NameStrings
 
 /-!
 # The checked facts, used

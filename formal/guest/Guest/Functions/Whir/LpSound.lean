@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.LpSound
+  Guest.Functions.Whir.LpSound
 
   `level_positions` (a level's query positions: the first word decoded, the other squeezes and
   their decodes), soundly.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Squeezes
-public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.B1.Whir.HelperT
-public import LeanVM.Guest.B1.Whir.RateCfg
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Whir.Squeezes
+public import Guest.Functions.Whir.HelperTables
+public import Guest.Functions.Whir.HelperT
+public import Guest.Functions.Whir.RateCfg
+import Guest.StmtsAppend
 
 /-!
 # `level_positions`, soundly

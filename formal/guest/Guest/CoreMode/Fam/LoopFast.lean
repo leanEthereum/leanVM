@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.LoopFast
+  Guest.CoreMode.Fam.LoopFast
 
   A function's loop facts (`Fn.loop`, `endOfFn`) in a form the kernel evaluates in a few passes over its body.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.LoopDefs
+public import Guest.CoreMode.Fam.LoopDefs
 
 /-!
 # The loop facts, evaluated fast

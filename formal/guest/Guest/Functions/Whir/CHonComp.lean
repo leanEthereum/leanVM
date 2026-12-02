@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonComp
+  Guest.Functions.Whir.CHonComp
 
   open_stacked's body at the honest data, its blocks composed: the head, the levels, the closing
   rounds and the finish.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonStep
-public import LeanVM.Guest.B1.Whir.CHonLvs
-public import LeanVM.Guest.B1.Whir.CTail
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«open_stacked__L»
+public import Guest.Functions.Whir.CHonStep
+public import Guest.Functions.Whir.CHonLvs
+public import Guest.Functions.Whir.CTail
+import Guest.ValRef
+import Guest.Data.ValNames.«open_stacked__L»
 
 /-!
 # The body, composed

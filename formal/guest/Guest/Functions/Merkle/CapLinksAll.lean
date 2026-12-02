@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Merkle.CapLinksAll
+  Guest.Functions.Merkle.CapLinksAll
 
   `verify_merkle_cap`'s deployed specializations at the guest's `coreProgram`: `CapLinks.lean`
   instantiated.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Merkle.CapLinks
-public import LeanVM.Guest.B1.Common.Family
+public import Guest.Functions.Merkle.CapLinks
+public import Guest.Functions.Common.Family
 
 namespace LeanVM.Guest.B1
 

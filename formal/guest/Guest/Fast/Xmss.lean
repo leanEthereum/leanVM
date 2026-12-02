@@ -1,12 +1,12 @@
 module
 
-public import LeanVM.Guest.Fast.XmssTables
-public import LeanVM.Guest.Fast.LogG
-public import LeanVM.Guest.Fast.Common
-public import LeanVM.Guest.B1.Sig.XmssSegT
-public import LeanVM.Guest.B1.Sig.XmssScheme
-public import LeanVM.Guest.Fast.XmssTablesCheck
-public import LeanVM.Guest.B1.Sig.XmssSegSound
+public import Guest.Fast.XmssTables
+public import Guest.Fast.LogG
+public import Guest.Fast.Common
+public import Guest.Functions.Sig.XmssSegT
+public import Guest.Functions.Sig.XmssScheme
+public import Guest.Fast.XmssTablesCheck
+public import Guest.Functions.Sig.XmssSegSound
 
 /-!
 # leanXMSS's signature reader, computable

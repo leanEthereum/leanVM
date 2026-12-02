@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Located.Interface
+  Guest.Located.Interface
 
   What the guest's soundness assembly asks of B1, stated as a named proposition: `main`'s
   soundness over any call relation whose calls run at the frames a frame map gives, its witness a
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.Located.Basic
-public import LeanVM.Guest.B1.Main.Interface
-public import LeanVM.Guest.B1.Main.Frames
+public import Guest.Located.Basic
+public import Guest.Functions.Main.Interface
+public import Guest.Functions.Main.Frames
 
 /-!
 # The located interface

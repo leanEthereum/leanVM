@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.SoundBase
+  Guest.SoundBase
 
   The certificate facts B2's soundness reads off the deployed bytecode and the certificates' data,
   before the kernel's checks: the functions' indices and their windows' hand-overs.
@@ -7,16 +7,16 @@
 
 module
 
-public import LeanVM.Guest.CheckWinC
-public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.Glob
-public import LeanVM.Guest.CoreIds
-public import LeanVM.Guest.JumpTable
-public import LeanVM.Guest.VsAt
-import all LeanVM.Guest.Data.Functions
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CheckWinC
+public import Guest.CheckSound
+public import Guest.Glob
+public import Guest.CoreIds
+public import Guest.JumpTable
+public import Guest.VsAt
+import all Guest.Data.Functions
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
+public import Guest.Data.NameStrings
 
 /-!
 # The certificates' facts, unchecked

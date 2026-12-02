@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Bits.Meaning
+  Guest.Functions.Bits.Meaning
 
   The statements that the guest's bit, log and exponent functions compute their meanings
   (`MeaningP.lean`), at `coreProgram`.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.B1.Bits.MeaningP
+public import Guest.CoreData
+public import Guest.Functions.Bits.MeaningP
 
 /-!
 # Bits, logs and the exponent, at the guest

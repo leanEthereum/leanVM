@@ -1,21 +1,21 @@
 /-
-  LeanVM.Guest.B1.Place.LqProof
+  Guest.Functions.Place.LqProof
 
   `level_queries`' specializations: their walks and facts, for the placed proofs with pops (`LqProofP.lean`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.Lq
-public import LeanVM.Guest.B1.Place.LpProof
-public import LeanVM.Guest.B1.Place.OsMean
-public import LeanVM.Guest.B1.Place.SqAt
-public import LeanVM.Guest.B1.Opening.QueriesFns
-public import LeanVM.Guest.B1.Opening.QueriesPlacedD2
-public import LeanVM.Guest.B1.Whir.OqKey
-public import LeanVM.Guest.B1.Whir.DataSpec
-public import LeanVM.Guest.B1.Whir.HelperAll
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Place.Lq
+public import Guest.Functions.Place.LpProof
+public import Guest.Functions.Place.OsMean
+public import Guest.Functions.Place.SqAt
+public import Guest.Functions.Opening.QueriesFns
+public import Guest.Functions.Opening.QueriesPlacedD2
+public import Guest.Functions.Whir.OqKey
+public import Guest.Functions.Whir.DataSpec
+public import Guest.Functions.Whir.HelperAll
+import Guest.StmtsAppend
 
 /-!
 # `level_queries`, placed

@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Place.ArmDataBody2
+  Guest.Functions.Place.ArmDataBody2
 
   The kernel's check of `open_stacked`'s body at arms 7 to 8.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmDataDefs
+public import Guest.Functions.Place.ArmDataDefs
 
 namespace LeanVM.Guest.B1.Arm
 

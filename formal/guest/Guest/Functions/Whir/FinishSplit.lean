@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.FinishSplit
+  Guest.Functions.Whir.FinishSplit
 
   The body after the closing rounds split at its return.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.Template
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Whir.Template
+import Guest.StmtsAppend
 
 /-!
 # The finish, split

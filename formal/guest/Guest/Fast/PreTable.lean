@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.Fast.PreSig
-public import LeanVM.Guest.Glob
-public meta import LeanVM.Guest.KernelLit
+public import Guest.Fast.PreSig
+public import Guest.Glob
+public meta import Guest.KernelLit
 
 /-!
 # The functions' preconditions, a literal table

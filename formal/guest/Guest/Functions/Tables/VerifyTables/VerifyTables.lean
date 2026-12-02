@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.VerifyTables
+  Guest.Functions.Tables.VerifyTables.VerifyTables
 
   **`verify_tables` is sound**: under what `verify_sub` establishes, the relation
   gives `TablesOut`.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.AsmFinal
-public import LeanVM.Guest.B1.Tables.Vt.AsmClaims
-public import LeanVM.Guest.B1.Tables.Vt.BcShare
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
-public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
+public import Guest.Functions.Tables.VerifyTables.AsmFinal
+public import Guest.Functions.Tables.VerifyTables.AsmClaims
+public import Guest.Functions.Tables.VerifyTables.BcShare
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTables.SpecLayout
+public import Guest.Functions.Tables.VerifyTables.SpecPhase
 
 /-!
 # `verify_tables_holds`

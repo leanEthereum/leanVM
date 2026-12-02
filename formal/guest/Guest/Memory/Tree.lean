@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.Tree
+  Guest.Memory.Tree
 
   The converse of `Tree.Valid.rel`: a derivation of `Program.Rel` is an honest evaluation, a call
   tree whose `HeapBuf` sizes are those of the `alloc` hints on each path and whose untaken
@@ -9,7 +9,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Eval
+public import Guest.Memory.Eval
 
 /-!
 # From `Program.Rel` to a call tree

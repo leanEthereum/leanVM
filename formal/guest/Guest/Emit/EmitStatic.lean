@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Emit.EmitStatic
+  Guest.Emit.EmitStatic
 
   The emitter's checks give the windows' static checks.
 -/
 
 module
 
-public import LeanVM.Guest.Emit.Spec
+public import Guest.Emit.Spec
 
 /-!
 # `EmitStatic`

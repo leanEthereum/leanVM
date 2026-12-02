@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.ArmFinal
+  Guest.Functions.Place.ArmFinal
 
   `open_stacked` complete placed at every stack log and rate, from the body's honest data and the
   helpers' placed statements.
@@ -7,16 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmLift
-public import LeanVM.Guest.B1.Place.LpProof
-public import LeanVM.Guest.B1.Place.LqProof
-public import LeanVM.Guest.B1.Place.LqBoundP
-public import LeanVM.Guest.B1.Place.OsMeanB
-public import LeanVM.Guest.B1.Whir.Sound
-public import LeanVM.Guest.B1.Place.LpE
-public import LeanVM.Guest.B1.Place.ArmNamedE
-public import LeanVM.Guest.B1.Place.Ls
-public import LeanVM.Guest.B1.Place.LsTable
+public import Guest.Functions.Place.ArmLift
+public import Guest.Functions.Place.LpProof
+public import Guest.Functions.Place.LqProof
+public import Guest.Functions.Place.LqBoundP
+public import Guest.Functions.Place.OsMeanB
+public import Guest.Functions.Whir.Sound
+public import Guest.Functions.Place.LpE
+public import Guest.Functions.Place.ArmNamedE
+public import Guest.Functions.Place.Ls
+public import Guest.Functions.Place.LsTable
 
 /-!
 # `open_stacked`, placed, every arm

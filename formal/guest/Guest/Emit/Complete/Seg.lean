@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.Cpl.Seg
+  Guest.Emit.Complete.Seg
 
   The run of the emitted code, segment by segment: the scope's cells hold their words, and the
   emitter's steps run as counted segments.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Instr
+public import Guest.Emit.Complete.Instr
 
 /-!
 # Segments of the run

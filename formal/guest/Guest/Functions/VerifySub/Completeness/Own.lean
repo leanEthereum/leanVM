@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.C.Own
+  Guest.Functions.VerifySub.Completeness.Own
 
   `verify_sub`'s own buffers: its sixteen allocations, their sizes, and the words of those the
   honest run fixes by itself.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.C.Flat
-public import LeanVM.Guest.Hints
-public import LeanVM.Guest.AcceptableChild
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import Guest.Functions.VerifySub.Completeness.Flat
+public import Guest.Hints
+public import Guest.AcceptableChild
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The own buffers

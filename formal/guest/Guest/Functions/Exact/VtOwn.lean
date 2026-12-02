@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Exact.VtOwn
+  Guest.Functions.Exact.VtOwn
 
   `verify_tables`' own computed hints exact at its honest valuation, on a memory holding its caller's buffers and its
   own: the heap digits and bits are its offsets' at their tables' heights, the limbs its evaluation's.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.AWeight
-public import LeanVM.Guest.Exact.Ok
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Tables.VerifyTablesComplete.AWeight
+public import Guest.Exact.Ok
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_tables`' own computed hints, exact

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.InterfaceW
+  Guest.Functions.Whir.InterfaceW
 
   `open_stacked`'s soundness with its witness named: the stream words and the openings it reads,
   as functions of its valuation and the frame map.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Interface
-public import LeanVM.Guest.B1.Main.FramesP
+public import Guest.Functions.Whir.Interface
+public import Guest.Functions.Main.FramesP
 
 /-!
 # `open_stacked`, its witness named

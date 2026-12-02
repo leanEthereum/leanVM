@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.Glue
+  Guest.Emit.Glue
 
   What the generated glue (`Emit/Glue/Fn*`, `Emit/All`) reads: `CtxOf` and `EmitAt` from a pack's
   checks.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Emit.Spec
-public import LeanVM.Guest.Checked.PowTree
+public import Guest.Emit.Spec
+public import Guest.Checked.PowTree
 
 /-!
 # The emitter's glue

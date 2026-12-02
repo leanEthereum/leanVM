@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerCLift1
+  Guest.Functions.KeccakGkr.LayerCLift1
 
   `keccak_layer`'s placement facts, by kernel evaluation: its body a flat list then its return,
   its buffers, its calls, and the pointers its loads go through.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerCG
-public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.Memory.UniformF
-public import LeanVM.Guest.Exact.Free
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.LayerCG
+public import Guest.Functions.Tables.FlatAt
+public import Guest.Memory.UniformF
+public import Guest.Exact.Free
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
+import Guest.StmtsAppend
 
 /-!
 # A layer's placement facts

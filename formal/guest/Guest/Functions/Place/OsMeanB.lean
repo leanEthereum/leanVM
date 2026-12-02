@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Place.OsMeanB
+  Guest.Functions.Place.OsMeanB
 
   open_stacked's named callees placed within their words bounds.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.OsSpec
-public import LeanVM.Guest.B1.Place.OsMean
-public import LeanVM.Guest.B1.Place.SqAt
-public import LeanVM.Guest.Budget.LiftB
-public import LeanVM.Guest.Budget.Bounded
+public import Guest.Functions.Place.OsSpec
+public import Guest.Functions.Place.OsMean
+public import Guest.Functions.Place.SqAt
+public import Guest.CompletenessBounds.LiftB
+public import Guest.CompletenessBounds.Bounded
 
 /-!
 # The named callees within their bounds

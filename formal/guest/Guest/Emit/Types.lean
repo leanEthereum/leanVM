@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.Types
+  Guest.Emit.Types
 
   The verified emitter's data: the symbolic instructions it emits, the allocation choices a
   generator gives it per function, the function's context that resolves symbolic immediates, and
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.Check
+public import Guest.Check
 
 /-!
 # The emitter's data

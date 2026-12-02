@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Budget.ClosedN
+  Guest.CompletenessBounds.ClosedN
 
   The deployed budget with every number explicit: `verify_sub`'s words per child at its announced stack log, at the
   guest's 11 opening arms (`deployedBvAt`: the kernel's `Count.vsFixed` and the generated table `Count.osCs`,
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.Budget.DeployedBudget
-public import LeanVM.Guest.Count.VsBound
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.KernelLit
-public import LeanVM.Guest.Count.Deployed
+public import Guest.CompletenessBounds.DeployedBudget
+public import Guest.Count.VsBound
+public import Guest.AcceptableChild
+public import Guest.KernelLit
+public import Guest.Count.Deployed
 
 namespace LeanVM.Guest.Budget
 

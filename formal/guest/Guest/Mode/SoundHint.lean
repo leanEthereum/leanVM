@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.Mode.SoundOp
+public import Guest.Mode.SoundOp
 /-!
 # One hint of the walk is sound
 

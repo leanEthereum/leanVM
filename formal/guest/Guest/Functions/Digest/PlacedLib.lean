@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.PlacedLib
+  Guest.Functions.Digest.PlacedLib
 
   What the placed completeness of the claim lists' digests shares: the walk through a branch
   between straight runs, `list_split` placed, pure singletons.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.AtBase
-public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.B1.Digest.CompleteSmall
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Da.AtBase
+public import Guest.Memory.LiftPure
+public import Guest.Functions.Digest.CompleteSmall
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # Placed completeness of the claim lists, the shared part

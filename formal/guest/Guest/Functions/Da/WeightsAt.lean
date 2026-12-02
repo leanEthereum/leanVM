@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.WeightsAt
+  Guest.Functions.Da.WeightsAt
 
   `da_weights` is complete, placed (`completeAt_flatGOutB`): its 128 expansions at fixed offsets
   of their frames, its buffer the pointers to their leaves.
@@ -7,17 +7,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.FlatGO
-public import LeanVM.Guest.B1.Da.ExpAt
-public import LeanVM.Guest.B1.Da.VecAt
-public import LeanVM.Guest.B1.Da.OffAt
-public import LeanVM.Guest.B1.Da.DvHonest
-public import LeanVM.Guest.B1.Da.VectorMath
-public import LeanVM.Guest.B1.Da.VerifyChk
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_weights»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Da.FlatGO
+public import Guest.Functions.Da.ExpAt
+public import Guest.Functions.Da.VecAt
+public import Guest.Functions.Da.OffAt
+public import Guest.Functions.Da.DvHonest
+public import Guest.Functions.Da.VectorMath
+public import Guest.Functions.Da.VerifyChk
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«da_weights»
+import Guest.StmtsAppend
 
 /-!
 # The weights, completely

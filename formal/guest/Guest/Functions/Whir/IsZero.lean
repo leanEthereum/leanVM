@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Whir.IsZero
+  Guest.Functions.Whir.IsZero
 
   B1 for `is_zero`: `1` at a zero word, else `0`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.B1.Whir.IsZeroDef
-public import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.B1.Common.Vc
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Common.Basic
+public import Guest.Functions.Whir.IsZeroDef
+public import Guest.Functions.Common.Find
+import Guest.Functions.Common.Vc
+public import Guest.Data.NameStrings
 
 /-!
 # `is_zero`

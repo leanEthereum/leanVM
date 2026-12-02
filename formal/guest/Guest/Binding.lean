@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Binding
+  Guest.Binding
 
   The statement's digest binds the IV and the statement, unless one of three named pairs of
   byte strings is a Keccak-256 collision.
@@ -7,17 +7,17 @@
 
 module
 
-public import Statement.LeanVmGuest
+public import Guest.Statement.LeanVmGuest
 public import LeanXmss.Scheme
-public import Statement.LeanSphincs
+public import Sphincs.Statement.LeanSphincs
 public import LeanDa.Scheme
-public import Statement.Fast.Keccak
+public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import LeanVM.Facts.Verifier
-public import LeanVM.Protocol.KeccakHash
-public import LeanVM.Facts.ClaimBytes
-public import LeanVM.Facts.BytecodeShape
+public import Zkvm.Facts.Verifier
+public import Zkvm.FiatShamir.KeccakHash
+public import Guest.Facts.ClaimBytes
+public import Guest.Facts.BytecodeShape
 
 /-!
 # The statement's digest binds

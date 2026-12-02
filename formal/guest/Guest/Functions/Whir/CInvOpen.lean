@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CInvOpen
+  Guest.Functions.Whir.CInvOpen
 
   An accepting run of the stacked opening, level by level: what the completeness direction of
   `open_stacked` takes from it.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CInvLast
-public import LeanVM.Guest.B1.Whir.Level
-public import LeanVM.Guest.B1.Whir.CompleteIface
-public import LeanVM.Guest.B1.Whir.CInvLadder
-public import LeanVM.Protocol.EndToEnd.Sound.Moves
+public import Guest.Functions.Whir.CInvLast
+public import Guest.Functions.Whir.Level
+public import Guest.Functions.Whir.CompleteIface
+public import Guest.Functions.Whir.CInvLadder
+public import Zkvm.EndToEnd.Sound.Moves
 
 /-!
 # The stacked opening, backwards

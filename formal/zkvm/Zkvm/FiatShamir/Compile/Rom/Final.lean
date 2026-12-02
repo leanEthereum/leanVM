@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Protocol.Compile.Rom.Potential
-public import LeanVM.Protocol.Compile.Rom.History
+public import Zkvm.FiatShamir.Compile.Rom.Potential
+public import Zkvm.FiatShamir.Compile.Rom.History
 
 -- LeanVM/Protocol/Compile/Rom/Known.lean
 section

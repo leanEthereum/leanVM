@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Heap
+  Guest.CoreMode.Heap
 
   The core route's heap check of a function with no call and no loop: one pass over its body,
   each read's cell recomputed from the defining atoms and matched with its witness.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Defs
+public import Guest.CoreMode.Defs
 
 /-!
 # The heap check

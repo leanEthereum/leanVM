@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.FaRetSplit
+  Guest.CoreMode.FaRetSplit
 
   `faRetOk` in chunks of offsets, each its own kernel evaluation, for a function whose frame run at its
   returns is longer than `core.py`'s `FA_RUN` values, checked `FA_B` values at a time from the return states
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Core
-public import LeanVM.Guest.TrieFacts
+public import Guest.CoreMode.Core
+public import Guest.TrieFacts
 
 namespace LeanVM.Guest.CoreMode
 

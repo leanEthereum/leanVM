@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.LoopWinS
+  Guest.CoreMode.LoopWinS
 
   A long loop helper's code windows (`CWins`) over slices of its code chunks: no window walks the
   code before it.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CodeK
-public import LeanVM.Guest.Bridge.ProgAlSlice
+public import Guest.CoreMode.CodeK
+public import Guest.Bridge.ProgAlSlice
 
 /-!
 # The code windows over slices

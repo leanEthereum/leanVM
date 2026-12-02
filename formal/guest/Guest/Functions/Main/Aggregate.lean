@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.Aggregate
+  Guest.Functions.Main.Aggregate
 
   `aggregate_claims`' soundness: its core IR writes the batching (`Batch.batch`) of the children
   whose words the memory holds.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.AggBody
-public import LeanVM.Guest.Batch.Def
-public import LeanVM.Guest.B1.Sumcheck.Batch
-public import LeanVM.Guest.B1.Bits.Grind
-public import LeanVM.Guest.B1.Common.MemSize
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+public import Guest.Functions.Main.AggBody
+public import Guest.Batch.Def
+public import Guest.Functions.Sumcheck.Batch
+public import Guest.Functions.Bits.Grind
+public import Guest.Functions.Common.MemSize
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«aggregate_claims»
 
 /-!
 # `aggregate_claims` (TRIAGE G #97)

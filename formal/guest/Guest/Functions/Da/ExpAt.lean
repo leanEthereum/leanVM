@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.ExpAt
+  Guest.Functions.Da.ExpAt
 
   `da_expand` placed: its product tree in its frame run, the run returned at its
   leaves, within its frame, by its evaluated valuation.
@@ -7,18 +7,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.ExpCChk
-public import LeanVM.Guest.B1.Da.ExpandChk
-public import LeanVM.Guest.B1.Da.HonestDefs
-public import LeanVM.Guest.B1.Da.VecFn
-public import LeanVM.Guest.B1.Da.Interface
-public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.Memory.UniformF
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_expand__L»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Da.ExpCChk
+public import Guest.Functions.Da.ExpandChk
+public import Guest.Functions.Da.HonestDefs
+public import Guest.Functions.Da.VecFn
+public import Guest.Functions.Da.Interface
+public import Guest.CompletenessBounds.Bounded
+public import Guest.Memory.LiftPure
+public import Guest.Memory.UniformF
+import Guest.ValRef
+import Guest.Data.ValNames.«da_expand__L»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `da_expand`, placed

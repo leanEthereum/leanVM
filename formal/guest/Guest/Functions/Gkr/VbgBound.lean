@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Gkr.VbgBound
+  Guest.Functions.Gkr.VbgBound
 
   `verify_bus_gkr`'s words bound (`vbgBound`) and its parts, as definitions only.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Holds
-public import LeanVM.Guest.Budget.Chain
-public import LeanVM.Guest.B1.Tables.FlatLiftT
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Gkr.Holds
+public import Guest.CompletenessBounds.Chain
+public import Guest.Functions.Tables.FlatLiftT
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_bus_gkr`'s words

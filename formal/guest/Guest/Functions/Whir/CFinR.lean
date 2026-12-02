@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CFinR
+  Guest.Functions.Whir.CFinR
 
   The residual queries and steps are pure blocks in order: their values evaluated, their loads
   the positions, the basis row and the high part.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinEval
-public import LeanVM.Guest.B1.Whir.ResLoop
+public import Guest.Functions.Whir.CFinEval
+public import Guest.Functions.Whir.ResLoop
 
 /-!
 # The residual steps, in order

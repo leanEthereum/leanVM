@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.MonoCLast
+  Guest.Functions.Digest.MonoCLast
 
   `child_claim_list_mono`'s frame loops `child_claim_list_mono_loop0` and
   `child_claim_list_mono_loop1`: a block's honest valuation, with where its loads read, and the
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.MonoCRec
-public import LeanVM.Guest.B1.Digest.MonoCW
-public import LeanVM.Guest.B1.Digest.ChildMono
-public import LeanVM.Guest.B1.Digest.ChildListComplete
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Digest.MonoCRec
+public import Guest.Functions.Digest.MonoCW
+public import Guest.Functions.Digest.ChildMono
+public import Guest.Functions.Digest.ChildListComplete
+public import Guest.Data.NameStrings
 
 /-!
 # A frame of the gap walk, completely

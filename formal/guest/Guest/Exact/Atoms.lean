@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Exact.Atoms
+  Guest.Exact.Atoms
 
   Every atom of a block passing a test (`Stmt.atomsAll`), split over appended blocks, and a block with no computed
   hint passing the pinned-hint check (`blockNextOk_of_atomsAll`).
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Exact.Defs
-public import LeanVM.Guest.Memory.SizeTotal
+public import Guest.Exact.Defs
+public import Guest.Memory.SizeTotal
 
 /-!
 # Every atom

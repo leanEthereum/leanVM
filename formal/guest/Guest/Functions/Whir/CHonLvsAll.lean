@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonLvsAll
+  Guest.Functions.Whir.CHonLvsAll
 
   open_stacked's levels in sequence at an accepting run's honest data.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonLvs
-public import LeanVM.Guest.B1.Whir.CHonLvF
-public import LeanVM.Guest.B1.Whir.CHonLvCF
+public import Guest.Functions.Whir.CHonLvs
+public import Guest.Functions.Whir.CHonLvF
+public import Guest.Functions.Whir.CHonLvCF
 
 /-!
 # The levels, honestly

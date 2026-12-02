@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.GrandProduct
+  Zkvm.Bridges.ToArkLib.GrandProduct
 
   The batched grand-product argument as a typed component: from the roots of several product
   trees to one evaluation claim per tree at one shared point, layer by layer, at the slot
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Typed.Batch
-public import LeanVM.Protocol.ToArkLib.Typed.Schedule
-public import LeanVM.Protocol.ToArkLib.SumcheckRound
-public import LeanVM.Protocol.ToCompPoly.ProductTree
-public import LeanVM.Protocol.ToCompPoly.PartialSum
+public import Zkvm.Bridges.ToArkLib.Typed.Batch
+public import Zkvm.Bridges.ToArkLib.Typed.Schedule
+public import Zkvm.Bridges.ToArkLib.SumcheckRound
+public import Zkvm.Bridges.ToCompPoly.ProductTree
+public import Zkvm.Bridges.ToCompPoly.PartialSum
 import CompPoly.Univariate.ToPoly.RingHom
 
 /-!

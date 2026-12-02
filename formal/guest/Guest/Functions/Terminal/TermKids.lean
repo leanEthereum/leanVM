@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.TermKids
+  Guest.Functions.Terminal.TermKids
 
   `check_opening_terminal`'s callees on the honest words: the prefix chains, the public input's
   chain, the selector tables, the column selectors, the outputs' chain, the ring switch's weight,
@@ -8,14 +8,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.SelComplete
-public import LeanVM.Guest.B1.Terminal.KidsDep
-public import LeanVM.Guest.B1.Terminal.EqPrefixIn
-public import LeanVM.Guest.B1.Terminal.Loop15Complete
-public import LeanVM.Guest.B1.Ring.WeightComplete
-public import LeanVM.Guest.B1.Terminal.Holds
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.KernelRfl
+public import Guest.Functions.Terminal.SelComplete
+public import Guest.Functions.Terminal.KidsDep
+public import Guest.Functions.Terminal.EqPrefixIn
+public import Guest.Functions.Terminal.Loop15Complete
+public import Guest.Functions.Ring.WeightComplete
+public import Guest.Functions.Terminal.Holds
+public import Guest.Data.NameStrings
+import Guest.KernelRfl
 
 /-!
 # The terminal's callees

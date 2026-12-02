@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Common.MutePops
+  Guest.Functions.Common.MutePops
 
   Call trees whose functions pop no witness stream: a call-closed set of such functions pops nothing (`Tree.pops_mute`), and a node whose body pops nothing past a prefix pops the prefix's entries, then its remaining callees' (`Tree.pops_of_prefix`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.PopsKit
+public import Guest.Functions.Sig.PopsKit
 
 /-!
 # Mute functions

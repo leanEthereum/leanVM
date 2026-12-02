@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Lift.RegD
+  Guest.Lift.RegD
 
   Leaf callees complete in the uniform placed form, on the regions they load: `CompleteRelRegD`,
   from a callee's `Rel`-level meaning and a kernel check of its body.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.LiftPure
+public import Guest.Memory.LiftPure
 
 /-!
 # Leaf callees, placed on their regions

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Batch.Cube
+  Guest.Batch.Cube
 
   Sums over the Boolean cube, multilinear functions, and the quadratic round polynomials of a
   sumcheck of a product of two multilinear functions.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Complete.Tables
-public import LeanVM.Protocol.EndToEnd.Complete.TableMath
+public import Iop.Verifier.Tables
+public import Zkvm.EndToEnd.Complete.TableMath
 public import Mathlib.Algebra.Polynomial.Roots
-import LeanVM.ToMathlib.Finset
+import Iop.ToMathlib.Finset
 
 /-!
 # The Boolean cube

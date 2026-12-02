@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.CoreMode.StmtWalk
+  Guest.CoreMode.StmtWalk
 
   A body's statements, nested ones included, walked by the recursor without building their list.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.JumpCellsDefs
+public import Guest.Bridge.JumpCellsDefs
 
 /-!
 # Walks of a body's statements, for the kernel

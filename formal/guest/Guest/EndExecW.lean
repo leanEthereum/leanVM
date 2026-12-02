@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecW
+  Guest.EndExecW
 
   Facts carried down the honest tree at listed parameters (`Res.carried`): the heap witness
   pointers no spine pins, powers below `maxCells` (`WitPtrRes`).
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.EndExecYPtr
-public import LeanVM.Guest.CoreMode.Fam.ResS
-public import LeanVM.Guest.CoreMode.Gen.CarryOk
-public import LeanVM.Guest.B1.Bits.Log2
-public import LeanVM.Guest.B1.Bits.Tables
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.EndExecYPtr
+public import Guest.CoreMode.Fam.ResS
+public import Guest.CoreMode.Gen.CarryOk
+public import Guest.Functions.Bits.Log2
+public import Guest.Functions.Bits.Tables
+public import Guest.Data.NameStrings
 
 /-!
 # Facts carried at listed parameters

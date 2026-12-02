@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonLvP
+  Guest.Functions.Whir.CHonLvP
 
   A level of the honest run: the guest's sponges and samples are the Spec's.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonLv
-public import LeanVM.Guest.B1.Whir.LastRun
-public import LeanVM.Guest.B1.Whir.LevelSpec
-public import LeanVM.Guest.B1.Whir.Finish
-public import LeanVM.Guest.B1.Whir.CTail
-public import LeanVM.Guest.B1.Whir.CInvLast
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Whir.CHonLv
+public import Guest.Functions.Whir.LastRun
+public import Guest.Functions.Whir.LevelSpec
+public import Guest.Functions.Whir.Finish
+public import Guest.Functions.Whir.CTail
+public import Guest.Functions.Whir.CInvLast
+public import Guest.Data.NameStrings
 
 /-!
 # The guest's sponges are the Spec's

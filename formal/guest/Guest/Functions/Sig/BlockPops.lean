@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Sig.BlockPops
+  Guest.Functions.Sig.BlockPops
 
   The witness-stream entries the signature templates' blocks pop: a block of atoms its hints', a block without witness hints none (the Keccak message among them), a WOTS chain walk and a codeword arm their chains' starts.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsSound
-public import LeanVM.Guest.Pops
+public import Guest.Functions.Sig.WotsSound
+public import Guest.Pops
 
 /-!
 # The templates' pops

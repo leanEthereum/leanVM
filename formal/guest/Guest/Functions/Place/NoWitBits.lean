@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.NoWitBits
+  Guest.Functions.Place.NoWitBits
 
   A block with no witness hint whose callees' subtrees have none, each function of the subtrees
   checked once: the callees read in a bit set collected over their post-order.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmMuteDef
+public import Guest.Functions.Place.ArmMuteDef
 
 /-!
 # Blocks with no witness hint, by a bit set

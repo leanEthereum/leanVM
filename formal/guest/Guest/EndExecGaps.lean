@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecGaps
+  Guest.EndExecGaps
 
   What the executor's completeness on the guest rests on (`ExecGaps`), every field proved by
   `EndExecFinal.lean`'s `execGaps`.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.EndExecDefs
-public import LeanVM.Guest.Budget.ClosedDefs
+public import Guest.EndExecDefs
+public import Guest.CompletenessBounds.ClosedDefs
 
 namespace LeanVM.Guest.EndExec
 

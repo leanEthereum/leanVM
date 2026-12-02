@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Main.AggMainCChk
+  Guest.Functions.Main.AggMainCChk
 
   `aggregate_claims`' body, evaluated (by kernel evaluation), for its completeness.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.AggCMath
-public import LeanVM.Guest.B1.Main.AggBody
-public import LeanVM.Guest.B1.Bits.GrindFwd
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+public import Guest.Functions.Main.AggCMath
+public import Guest.Functions.Main.AggBody
+public import Guest.Functions.Bits.GrindFwd
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«aggregate_claims»
 
 namespace LeanVM.Guest.B1.Main
 

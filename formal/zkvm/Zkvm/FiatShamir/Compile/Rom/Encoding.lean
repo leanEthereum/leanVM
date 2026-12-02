@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Compile.Rom.Encoding
+  Zkvm.FiatShamir.Compile.Rom.Encoding
 
   The encodings of the compiled verifier are injective, the sponge's permutation inputs are read
   back, and the functions of a Keccak state the verifier reads are uniform: the challenge, the
@@ -8,15 +8,15 @@
 
 module
 
-public import Statement.Verifier.Lib
-import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
+public import Zkvm.Statement.Verifier.Lib
+import Zkvm.Facts.Verifier
+import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
-public import LeanVM.Protocol.Compile.Prog
-import LeanVM.Protocol.KeccakHash
-public import LeanVM.Parameters.Field
-import LeanVM.Protocol.Field
+public import Iop.RoundByRound.Prog
+import Zkvm.FiatShamir.KeccakHash
+public import Common.FieldBits
+import Iop.Field
 
 /-!
 # Encodings and uniformity for the random-oracle theorem

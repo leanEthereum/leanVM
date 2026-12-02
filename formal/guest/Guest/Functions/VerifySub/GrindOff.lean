@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.VerifySub.GrindOff
+  Guest.Functions.VerifySub.GrindOff
 
   `grind_check` inlined on constant tables, its table reads at an offset: its blocks, soundness and completeness.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Bits.GrindFwd
-public import LeanVM.Guest.B1.Common.Atoms
+public import Guest.Functions.Bits.GrindFwd
+public import Guest.Functions.Common.Atoms
 
 /-!
 # `grind_check` inlined, its tables folded into the reads

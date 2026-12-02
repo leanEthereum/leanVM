@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssGroups
+  Guest.Functions.Sig.XmssGroups
 
   leanXMSS's codeword digits, dispatched four at a time (`verify_lean_xmss`, `walk_group`,
   `lean_ethereum.py`): fourteen groups of four and a group of the last two,
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.Codeword
+public import Guest.Functions.Sig.Codeword
 
 /-!
 # The codeword's groups of four

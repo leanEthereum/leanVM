@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Fs.SqueezePoint
+  Guest.Functions.FiatShamir.SqueezePoint
 
   B1 for `squeeze_point_from`: a run of challenges after a given first, nothing waiting.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Fs.Message
-public import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.B1.Common.Family
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«squeeze_point_from__L»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.FiatShamir.Message
+public import Guest.Functions.Common.Find
+import Guest.Functions.Common.Family
+import Guest.ValRef
+import Guest.Data.ValNames.«squeeze_point_from__L»
+import Guest.StmtsAppend
 
 /-!
 # `squeeze_point_from`

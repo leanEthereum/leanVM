@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.LoopTree
+  Guest.CoreMode.Fam.LoopTree
 
   A loop's counter on a valid tree: below its end by the iterations its run still makes, and a power
   of `g` whose exponent and subtree fit the tree.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.LoopEntry
-public import LeanVM.Guest.Memory.LoopPath
+public import Guest.CoreMode.Fam.LoopEntry
+public import Guest.Memory.LoopPath
 
 /-!
 # A loop's counter on a valid tree

@@ -1,5 +1,5 @@
-"""Writes the frame walk's checks (`LeanVM/Guest/CoreMode/Frame.lean`): per pack,
-`LeanVM/Guest/CoreMode/Pack/<pack>/Frame{k}.lean`, each function's data (`CoreMode.FFun`: its
+"""Writes the frame walk's checks (`Guest/CoreMode/Frame.lean`): per pack,
+`Guest/CoreMode/Pack/<pack>/Frame{k}.lean`, each function's data (`CoreMode.FFun`: its
 executor facts, its signature and its callees', its hints, residual divisors, table targets, the
 oracle) with the kernel's check of its walk (`frameOk … = true`, from `CoreMode.FK.frameOkK` by the kernel); a long
 function in windows (`frameWin`), each its own module `FrameD{k}W{m}.lean`, from the cut states
@@ -255,26 +255,26 @@ def envDefs(D, n, nzr):
 
 
 def imports(pack, packs, gens, glue, pows=True):
-    out = ['public import LeanVM.Guest.CoreMode.FrameKEq', 'public import LeanVM.Guest.CoreMode.FrameLit',
-           'public import LeanVM.Guest.DataLit',
-           *(['public import LeanVM.Guest.CoreMode.GlueP.«%s»' % pack] if pows else ['public import LeanVM.Guest.Checked.PowTree']),
-           'public import LeanVM.Guest.CoreMode.Env',
+    out = ['public import Guest.CoreMode.FrameKEq', 'public import Guest.CoreMode.FrameLit',
+           'public import Guest.DataLit',
+           *(['public import Guest.CoreMode.GlueP.«%s»' % pack] if pows else ['public import Guest.Checked.PowTree']),
+           'public import Guest.CoreMode.Env',
            *['public import %s' % m for m in sorted({genfiles.pack_module('CoreMode.GlueA', q) for q in set(glue) or {pack}})],
-           'public import LeanVM.Guest.Pack.«%s».Bundle' % pack]
+           'public import Guest.Pack.«%s».Bundle' % pack]
     out += ['public import %s' % pair_mod(g, n) for g, n in sorted(set(gens))]
     out += ['public import %s' % m for m in sorted({genfiles.pack_module('CoreMode.Sig', p) for p in packs | {pack}})]
-    # the walks read the advice's values, which `Statement/Data` does not expose
-    out += ['import all Statement.Data.AdviceHints']
+    # the walks read the advice's values, which `guest/Guest/Statement/Data` does not expose
+    out += ['import all Guest.Statement.Data.AdviceHints']
     return '\n'.join(out) + '\n\nset_option Elab.async false\n'
 
 
 def pair_mod(g, n):
     """The module of function `n`'s pairing (`pairO`, `pairS`, `pair_ok`) in pack `g`: the pack's, or a long
     function's own, checked in windows."""
-    gen = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'LeanVM', 'Guest', 'CoreMode', 'Gen')
+    gen = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'Guest', 'CoreMode', 'Gen')
     if os.path.exists(os.path.join(gen, g, n, 'Ok.lean')):
         # its oracle only (`pairO`, `pairS`), not its windows' checks
-        return 'LeanVM.Guest.CoreMode.Gen.«%s».«%s».Ctx' % (g, n)
+        return 'Guest.CoreMode.Gen.«%s».«%s».Ctx' % (g, n)
     return genfiles.pack_module('CoreMode.GenPair', g)
 
 
@@ -385,7 +385,7 @@ def main(argv):
                 stats['fns'] += 1
             # a pack of one module holds its powers of `g` itself, `GlueP` otherwise
             alone = len(groups) == 1 and not long_
-            mod = 'LeanVM.Guest.CoreMode.Pack.«%s».Frame%d' % (p, k)
+            mod = 'Guest.CoreMode.Pack.«%s».Frame%d' % (p, k)
             files[os.path.join(OUT, p, 'Frame%d.lean' % k)] = (
                 header(mod, 'The kernel\'s checks of compiled functions\' frame walks.') +
                 imports(p, packs, gens, {gen_pack.get(D['fns'][n]['ns'], p) for n in g}, not alone) +
@@ -395,10 +395,10 @@ def main(argv):
             cuts = cutsFor(D, n)
             lit, defs, packs = fnData(D, n, cuts)
             ns_ = D['fns'][n]['ns']
-            mod = 'LeanVM.Guest.CoreMode.Pack.«%s».FrameD%d' % (p, k)
+            mod = 'Guest.CoreMode.Pack.«%s».FrameD%d' % (p, k)
             files[os.path.join(OUT, p, 'FrameD%d.lean' % k)] = (
                 header(mod, 'The frame walk\'s data of `%s`, checked in windows.' % n) +
-                'public import LeanVM.Guest.CoreMode.TrieOf\npublic import LeanVM.Guest.CoreMode.FrameSlice\n' +
+                'public import Guest.CoreMode.TrieOf\npublic import Guest.CoreMode.FrameSlice\n' +
                 imports(p, packs, [(gen_pack[n], ns_)], {gen_pack.get(ns_, p)}) +
                 ns(ns_, funDef(D, n, lit, defs)))
             bounds = [0] + cuts + [D['fns'][n]['count']]
@@ -407,17 +407,17 @@ def main(argv):
             assert sum(clens) == bounds[-1]
             nw = len(bounds) - 1
             for w in range(0, nw, WPM):
-                wm = 'LeanVM.Guest.CoreMode.Pack.«%s».FrameD%dW%d' % (p, k, w // WPM)
+                wm = 'Guest.CoreMode.Pack.«%s».FrameD%dW%d' % (p, k, w // WPM)
                 files[os.path.join(OUT, p, 'FrameD%dW%d.lean' % (k, w // WPM))] = (
                     header(wm, 'Windows of `%s`\'s frame walk.' % n) +
-                    'public import LeanVM.Guest.CoreMode.Pack.«%s».FrameD%d\nimport all Statement.Data.AdviceHints\n\nset_option Elab.async false\n' % (p, k) +
+                    'public import Guest.CoreMode.Pack.«%s».FrameD%d\nimport all Guest.Statement.Data.AdviceHints\n\nset_option Elab.async false\n' % (p, k) +
                     ''.join(ns(ns_, 'set_option maxRecDepth 100000 in\n/-- `%s`: its frame walk accepts offsets %d to %d. -/\ntheorem frameWin%d : CoreMode.frameWinS '
                                'frameFun code.chunks %s %s %d %d = true :=\n  CoreMode.FK.frameWinS_of_K (Sl := frameSl) rfl '
                                '(by decide +kernel)\n' % (
                                    n, bounds[m], bounds[m + 1], m, chunk_cut(clens, bounds[m]), chunk_cut(clens, bounds[m + 1]),
                                    bounds[m], bounds[m + 1])) for m in range(w, min(nw, w + WPM))))
             pairs = list(zip(bounds[:-1], bounds[1:]))
-            wl = 'LeanVM.Guest.CoreMode.Pack.«%s».FrameL%d' % (p, k)
+            wl = 'Guest.CoreMode.Pack.«%s».FrameL%d' % (p, k)
             chain = 'trivial'
             for m in reversed(range(len(pairs))):
                 chain = '⟨frameWin%d, %s⟩' % (m, chain)
@@ -425,10 +425,10 @@ def main(argv):
                 lst(bounds[1:], lambda x: '(%s, %d)' % (cut_of(clens, x), x)), chain)
             files[os.path.join(OUT, p, 'FrameL%d.lean' % k)] = (
                 header(wl, 'The windows of `%s`\'s frame walk, chained.' % n) +
-                'public import LeanVM.Guest.CoreMode.FrameSlice\n' +
-                ''.join('public import LeanVM.Guest.CoreMode.Pack.«%s».FrameD%dW%d\n' % (p, k, w)
+                'public import Guest.CoreMode.FrameSlice\n' +
+                ''.join('public import Guest.CoreMode.Pack.«%s».FrameD%dW%d\n' % (p, k, w)
                         for w in range((len(pairs) + WPM - 1) // WPM)) +
-                'import all Statement.Data.AdviceHints\n\nset_option Elab.async false\n' +
+                'import all Guest.Statement.Data.AdviceHints\n\nset_option Elab.async false\n' +
                 ns(ns_, 'set_option maxRecDepth 100000 in\n/-- `%s`: its frame walk reads offsets of its oracle (the pairing\'s, '
                    '`offs_list%%`). -/\ntheorem frameOracle : CoreMode.oracleChk frameFun = true :=\n'
                    '  CoreMode.FK.oracleChk_of_offsT rfl (by decide +kernel)\n\n'
@@ -458,9 +458,9 @@ def main(argv):
             files[f0] = files[f0].replace(POWS, defs + '\n')
             continue
         files[os.path.join(FD.ROOT, 'CoreMode', 'GlueP', '%s.lean' % p)] = (
-            header('LeanVM.Guest.CoreMode.GlueP.«%s»' % p, 'The powers of `g` the code of each function of the pack names, '
+            header('Guest.CoreMode.GlueP.«%s»' % p, 'The powers of `g` the code of each function of the pack names, '
                    'code pointers among them.') +
-            'public import LeanVM.Guest.Checked.PowTree\npublic import LeanVM.Guest.CoreMode.FrameKEq\n\n'
+            'public import Guest.Checked.PowTree\npublic import Guest.CoreMode.FrameKEq\n\n'
             'set_option Elab.async false\n\nnamespace LeanVM.Guest\n\nopen LeanVM.Guest.Exec\n\n'
             '@[expose] public section\n\n' + defs + '\nend\n\nend LeanVM.Guest\n')
     files = {path: wrap(text) for path, text in files.items()}

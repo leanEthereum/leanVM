@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Terminal.HoldsOf
+  Guest.Functions.Terminal.HoldsOf
 
   **`check_opening_terminal` is sound**, given its callees' meanings.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Terminal.Interface
-public import LeanVM.Guest.B1.Terminal.Support
-public import LeanVM.Guest.B1.Ring.Interface
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
-public import LeanVM.Guest.B1.Eq.Meaning
+public import Guest.Functions.Terminal.Interface
+public import Guest.Functions.Terminal.Support
+public import Guest.Functions.Ring.Interface
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«check_opening_terminal»
+public import Guest.Functions.Eq.Meaning
 
 /-!
 # `check_opening_terminal`, assembled

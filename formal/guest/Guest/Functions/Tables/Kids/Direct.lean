@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Kids.Direct
+  Guest.Functions.Tables.Kids.Direct
 
   Leaves loading through their parameters at bounded offsets: their relation loads from any
   region holding those runs (`Program.RelIn`).
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.B1.Selectors.Interface
-public import LeanVM.Guest.B1.Selectors.LayoutBasic
+public import Guest.Memory.LiftPure
+public import Guest.Functions.Selectors.Interface
+public import Guest.Functions.Selectors.LayoutBasic
 
 /-!
 # Leaves with direct loads

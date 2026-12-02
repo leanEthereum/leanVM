@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.WithHashBridge
+  Zkvm.FiatShamir.WithHashBridge
 
   The statement's verifier and honest prover, over a permutation `F` alone, are the proofs' forms
   with a hash of their own (`LeanVM.Protocol.WithHash`) at the hash Keccak-256 over `F`.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Protocol.WithHash
+public import Zkvm.FiatShamir.WithHash
 
 /-!
 # The verifier and the prover over a permutation are the forms with a hash

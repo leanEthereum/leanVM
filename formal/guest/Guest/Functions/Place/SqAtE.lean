@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Place.SqAtE
+  Guest.Functions.Place.SqAtE
 
   `open_stacked`'s squeeze loop placed by trees popping nothing whose every node is exact on the memory.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.SqAt
-public import LeanVM.Guest.B1.Main.RelAtInE
-public import LeanVM.Guest.Exact.Free
-public import LeanVM.Guest.Memory.PopsNil
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«level_positions__L_loop0»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Place.SqAt
+public import Guest.Functions.Main.RelAtInE
+public import Guest.Exact.Free
+public import Guest.Memory.PopsNil
+import Guest.ValRef
+import Guest.Data.ValNames.«level_positions__L_loop0»
+import Guest.StmtsAppend
 
 /-!
 # The squeeze loop, placed and exact

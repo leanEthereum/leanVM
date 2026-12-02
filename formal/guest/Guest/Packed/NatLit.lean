@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Packed.NatLit
+  Guest.Packed.NatLit
 
   `nat_hex% "…"`: a natural number literal read from its hexadecimal digits by compiled code.
 -/

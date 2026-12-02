@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCT
+  Guest.Functions.KeccakGkr.VkCT
 
   `verify_keccak`'s body on its layout, whole.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCS
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import Guest.Functions.KeccakGkr.VkCS
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The body, whole

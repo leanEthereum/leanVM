@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Digest.ClaimListCLast
+  Guest.Functions.Digest.ClaimListCLast
 
   `claim_list_last__L{k}` and a frame loop's block, completely.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimListCChk
-public import LeanVM.Guest.B1.Digest.ChainFilter
-public import LeanVM.Guest.B1.Digest.PairComplete
-public import LeanVM.Guest.B1.Fwd.PureIn
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«claim_list_last__L»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Digest.ClaimListCChk
+public import Guest.Functions.Digest.ChainFilter
+public import Guest.Functions.Digest.PairComplete
+public import Guest.Functions.ForwardEval.PureIn
+import Guest.ValRef
+import Guest.Data.ValNames.«claim_list_last__L»
+public import Guest.Data.NameStrings
 
 /-!
 # The last claims and a group of claims, completely

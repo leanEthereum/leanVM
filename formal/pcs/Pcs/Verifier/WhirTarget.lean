@@ -1,13 +1,13 @@
 /-
-  LeanVM.Protocol.Verifier.WhirTarget
+  Pcs.Verifier.WhirTarget
 
   The WHIR opening's program as the proofs unfold it: the ladder's totals.
 -/
 
 module
 
-import LeanVM.Parameters.Whir
-public import Statement.LeanVmVerifier
+import Pcs.Parameters.Whir
+public import Pcs.Statement.Parameters
 public import Mathlib.Algebra.GroupWithZero.Nat
 
 /-!

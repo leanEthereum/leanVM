@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.Vanish
+  Guest.Functions.Whir.Vanish
 
   The vanishing tables `VANISH_BY_COLS`, `VANISH_INVS_BY_COLS` are the subspace roots and their
   inverses, at every level of every candidate.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.VanishCert
-import LeanVM.ToMathlib.List
-public import Statement.Verifier.Whir
+public import Guest.Functions.Whir.VanishCert
+import Iop.ToMathlib.List
+public import Pcs.Statement.Whir
 
 /-!
 # The vanishing tables

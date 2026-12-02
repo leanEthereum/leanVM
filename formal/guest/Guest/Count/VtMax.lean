@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Count.VtMax
+  Guest.Count.VtMax
 
   `verify_tables`' largest bound at the deployed frame sizes, written out by the kernel (`vtMaxV`) through the search
   tree's lookups: beside its words and weights interface (`Count/Fn/verify_tables`), which the counts read first;
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Count.Fast
-public import LeanVM.Guest.B1.Tables.VtWords
-public import LeanVM.Guest.KernelLit
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreRef
+public import Guest.Count.Fast
+public import Guest.Functions.Tables.VtWords
+public import Guest.KernelLit
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count
 

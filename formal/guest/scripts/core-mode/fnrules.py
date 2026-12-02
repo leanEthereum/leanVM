@@ -51,9 +51,9 @@ Count hooks (`scripts/count`; a function's may name its callees, as its counts a
 import copy, os, re, sys, glob, importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__))
 FN = os.path.join(HERE, 'fn')
-SOURCE = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'Data', 'Source.lean')
-CONSTS = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'Data', 'Consts.lean')
-VALNAMES = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'Data', 'ValNames')
+SOURCE = os.path.join(HERE, '..', '..', 'Guest', 'Data', 'Source.lean')
+CONSTS = os.path.join(HERE, '..', '..', 'Guest', 'Data', 'Consts.lean')
+VALNAMES = os.path.join(HERE, '..', '..', 'Guest', 'Data', 'ValNames')
 
 class _Infer:
     """`infer`, imported at first use: a rule file reads the inference's state (`I.callee`, `I.GB`, `I.F`) only in its
@@ -220,7 +220,7 @@ def pos(f, n):
     return _name(f, 'S', n)
 
 
-GUEST = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest')
+GUEST = os.path.join(HERE, '..', '..', 'Guest')
 OWNDIR = os.path.join(GUEST, 'CoreMode', 'Fn')
 # a token: an operator, a bracket, a string, a «name», an identifier (dotted, `%`-suffixed), a numeral
 _LTOK = re.compile(r"\+\+|↦|=>|[\[\](),+\-*/%^⟨⟩]|\"[^\"\n]*\"|«[^»\n]*»|\.?[^\W\d][\w.']*%?|0x[0-9A-Fa-f_]+|\d[\d_]*")
@@ -286,7 +286,7 @@ def lean_def(f, mod, name, *args):
 
 
 def lean_def_at(path, name, *args):
-    """`lean_def` of the module at `path` under `LeanVM/Guest`: a function's data its owner's module holds, read once
+    """`lean_def` of the module at `path` under `Guest`: a function's data its owner's module holds, read once
     for each arguments (a copy of it each time)."""
     try:
         key = (path, name, args)
@@ -477,7 +477,7 @@ class _Lean:
         self.fail(i, 'an unknown token')
 
 
-NAMESTRINGS = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'Data', 'NameStrings.lean')
+NAMESTRINGS = os.path.join(HERE, '..', '..', 'Guest', 'Data', 'NameStrings.lean')
 
 
 def shapes(f):

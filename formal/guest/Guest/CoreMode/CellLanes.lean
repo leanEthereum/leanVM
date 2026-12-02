@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.CellLanes
+  Guest.CoreMode.CellLanes
 
   A function's values' cells (`B2C.cellJ`) as a lane vector the generator writes, checked against the certificate's
   cells in one streamed pass (`Packed.lanesEq`): a pointer's or a returned value's cell is then one shift of a literal.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Route
-public import LeanVM.Guest.Packed.Lanes
+public import Guest.CoreMode.Route
+public import Guest.Packed.Lanes
 
 /-!
 # The cells as lanes

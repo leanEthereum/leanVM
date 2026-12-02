@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.VbgLoads
+  Guest.Functions.Gkr.VbgLoads
 
   `verify_bus_gkr`'s honest valuation: its allocations, pointers and sizes, and every load inside
   one of its buffers.
@@ -7,9 +7,9 @@
 
 module
 
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
-public import LeanVM.Guest.B1.Gkr.VbgC
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_bus_gkr»
+public import Guest.Functions.Gkr.VbgC
 
 /-!
 # Pointers and loads

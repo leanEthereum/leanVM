@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.Digests
+  Guest.Functions.Main.Digests
 
   The digests of decoded statements: claim lists read off cells hash as the cells, and a
   statement's digest is the bytes `statement_digest` hashes.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Decode
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+public import Guest.Functions.Main.Decode
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
 
 /-!
 # Decoded digests

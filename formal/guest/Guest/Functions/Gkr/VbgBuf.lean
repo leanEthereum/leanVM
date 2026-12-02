@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Gkr.VbgBuf
+  Guest.Functions.Gkr.VbgBuf
 
   `verify_bus_gkr` as a flat function, and its six buffers' honest words as whole buffers.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Gkr.VbgComplete
-public import LeanVM.Guest.B1.Gkr.VbgFacts
-public import LeanVM.Guest.B1.Tables.FlatLift
-public import LeanVM.Guest.B1.Fwd.PureIn
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Gkr.VbgComplete
+public import Guest.Functions.Gkr.VbgFacts
+public import Guest.Functions.Tables.FlatLift
+public import Guest.Functions.ForwardEval.PureIn
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_bus_gkr»
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_bus_gkr` flat, and its buffers

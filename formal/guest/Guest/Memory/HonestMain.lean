@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.HonestMain
+  Guest.Memory.HonestMain
 
   From `main`'s uniform placed relation at `0` to an honest tree (`HonestAt`): the memory image of
   a consistent layout and the header, the certificate's facts the discharge takes (`KFacts`), the
@@ -9,8 +9,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.Memory.Discharge
+public import Guest.Memory.Uniform
+public import Guest.Memory.Discharge
 
 /-!
 # The honest tree of `main`

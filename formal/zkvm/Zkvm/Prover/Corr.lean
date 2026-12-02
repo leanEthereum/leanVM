@@ -1,5 +1,5 @@
 /-
-  LeanVM.Prover.Corr
+  Zkvm.Prover.Corr
 
   Two scripts that make the same moves: the relation under which the executable prover's script
   and the specification's honest script give the same proof.
@@ -7,10 +7,10 @@
 
 module
 
-public import Statement.Prover.Run
-public import LeanVM.Protocol.Whir.Complete.Script
-public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
-public import LeanVM.Protocol.WithHash
+public import Zkvm.Statement.Prover.Run
+public import Iop.RoundByRound.Script
+public import Zkvm.EndToEnd.Complete.Sumcheck
+public import Zkvm.FiatShamir.WithHash
 
 /-!
 # Scripts that make the same moves

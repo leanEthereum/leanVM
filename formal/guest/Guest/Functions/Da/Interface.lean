@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.Interface
+  Guest.Functions.Da.Interface
 
   The interface of B1's LeanDA functions: what `da_verify` and its helpers compute, and the
   statements that their core IR computes it.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.Interface
-public import Statement.LeanVmGuest
-import LeanVM.Guest.GuestConst
+public import Guest.Functions.Digest.Interface
+public import Guest.Statement.LeanVmGuest
+import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.B1.Common.Find
-public import LeanVM.Guest.Data.NameStrings
+import Guest.Data.Consts
+import Guest.Functions.Common.Find
+public import Guest.Data.NameStrings
 
 /-!
 # LeanDA: meanings

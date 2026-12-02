@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Exact.Padding
+  Guest.Functions.Exact.Padding
 
   `padding_weight__L{τ}` is exact on every valid tree, at its 31 specializations: its `τ + 1` bits are Boolean and
   rebuild its word.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Exact.Ok
-public import LeanVM.Guest.B1.Tables.Padding
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«padding_weight__L»
-import LeanVM.Guest.Data.ValNames.«padding_weight__L0»
+public import Guest.Exact.Ok
+public import Guest.Functions.Tables.Padding
+import Guest.ValRef
+import Guest.Data.ValNames.«padding_weight__L»
+import Guest.Data.ValNames.«padding_weight__L0»
 
 /-!
 # `padding_weight`, exact

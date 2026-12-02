@@ -1,9 +1,9 @@
-import LeanVM.Protocol.ToArkLib.Whir.Counting
+import Pcs.Proximity.Counting
 import Mathlib.Algebra.Field.ZMod
-import LeanVM.Protocol.ToArkLib.Whir.Interleaved
-import LeanVM.Protocol.ToArkLib.Whir.Johnson
-import LeanVM.Protocol.ToArkLib.Whir.JohnsonCount
-import LeanVM.Protocol.ToArkLib.Whir.Ood
+import Pcs.Proximity.Interleaved
+import Pcs.Proximity.Johnson
+import Pcs.Proximity.JohnsonCount
+import Iop.Proximity.Ood
 
 -- tests/LeanVMTests/Protocol/Whir/Counting.lean
 section

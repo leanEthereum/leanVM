@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.CSig
+  Guest.Functions.VerifySub.CSig
 
   `verify_sub`'s honest valuation on an honest child: what the body needs of the memory and the
   oracle (`VsSecData`), from the child's segments, the own buffers and the callees' results.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.C.Body
-public import LeanVM.Guest.B1.VerifySub.H.Outs
-public import LeanVM.Guest.B1.VerifySub.H.Own
-public import LeanVM.Guest.B1.VerifySub.H.Lin
-public import LeanVM.Guest.B1.VerifySub.H.KFacts
-public import LeanVM.Guest.B1.VerifySub.H.KidsB
-public import LeanVM.Guest.B1.VerifySub.H.Sig
+public import Guest.Functions.VerifySub.Completeness.Body
+public import Guest.Functions.VerifySub.Honest.Outs
+public import Guest.Functions.VerifySub.Honest.Own
+public import Guest.Functions.VerifySub.Honest.Lin
+public import Guest.Functions.VerifySub.Honest.KFacts
+public import Guest.Functions.VerifySub.Honest.KidsB
+public import Guest.Functions.VerifySub.Honest.Sig
 
 /-!
 # The honest valuation's data

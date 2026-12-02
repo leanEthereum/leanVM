@@ -1,35 +1,35 @@
 module
 
-public import Statement.Prover.Bus
-public import LeanVM.Prover.Mle
-public import LeanVM.Protocol.EndToEnd.Complete.Bus
-public import Statement.Prover.Opening
-public import LeanVM.Prover.Corr
-public import LeanVM.Protocol.EndToEnd.Complete.Ring
-public import LeanVM.Protocol.RingVerifier
-public import Statement.Prover.Gkr
-public import LeanVM.Prover.Sumcheck
-public import LeanVM.Protocol.EndToEnd.Complete.Gkr
-import LeanVM.ToMathlib.Array
-import LeanVM.ToMathlib.Finset
-public import Statement.Prover.Table
-public import Statement.Prover.Mle
-public import LeanVM.Protocol.EndToEnd.Complete.Table
-import LeanVM.ToMathlib.List
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Prover.WhirTables
-public import LeanVM.Protocol.EndToEnd.Front.RingFidelity
-import LeanVM.Protocol.EndToEnd.Front.LayoutStack
-import LeanVM.Protocol.EndToEnd.Front.LayoutArith
-import LeanVM.Facts.Verifier
-public import LeanVM.Protocol.Verifier.WhirTarget
-public import LeanVM.Prover.Keccak.Reduction
-public import LeanVM.Protocol.EndToEnd.Complete.KeccakPhase
-public import Statement.Prover.Prove
-public import LeanVM.Prover.Refine
-public import LeanVM.Prover.Witness
-public import LeanVM.Prover.Ntt
-public import LeanVM.Protocol.WithHash
+public import Zkvm.Statement.Prover.Bus
+public import Pcs.Prover.Mle
+public import Zkvm.EndToEnd.Complete.Bus
+public import Zkvm.Statement.Prover.Opening
+public import Zkvm.Prover.Corr
+public import Zkvm.EndToEnd.Complete.Ring
+public import Pcs.RingVerifier
+public import Zkvm.Statement.Prover.Gkr
+public import Zkvm.Prover.Sumcheck
+public import Zkvm.EndToEnd.Complete.Gkr
+import Pcs.ToMathlib.Array
+import Iop.ToMathlib.Finset
+public import Zkvm.Statement.Prover.Table
+public import Pcs.Statement.Prover.Mle
+public import Zkvm.EndToEnd.Complete.Table
+import Iop.ToMathlib.List
+public import Zkvm.Verifier.Claims
+public import Pcs.Prover.WhirTables
+public import Zkvm.EndToEnd.Front.RingFidelity
+import Zkvm.EndToEnd.Front.LayoutStack
+import Zkvm.EndToEnd.Front.LayoutArith
+import Zkvm.Facts.Verifier
+public import Pcs.Verifier.WhirTarget
+public import Zkvm.Prover.Keccak.Reduction
+public import Zkvm.EndToEnd.Complete.KeccakPhase
+public import Zkvm.Statement.Prover.Prove
+public import Zkvm.Prover.Refine
+public import Zkvm.Prover.Witness
+public import Pcs.Prover.Ntt
+public import Zkvm.FiatShamir.WithHash
 
 -- LeanVM/Prover/BusLeaves.lean
 section

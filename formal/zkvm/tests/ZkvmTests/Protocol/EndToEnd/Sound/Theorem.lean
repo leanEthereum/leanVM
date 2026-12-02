@@ -1,8 +1,8 @@
-import LeanVM.Protocol.EndToEnd.Sound.Moves
-import LeanVM.Protocol.Verifier.Claims
-import LeanVM.Protocol.EndToEnd.Sound.Returns
-import LeanVM.Protocol.EndToEnd.Sound.Statements
-import LeanVM.Protocol.WithHash
+import Zkvm.EndToEnd.Sound.Moves
+import Zkvm.Verifier.Claims
+import Zkvm.EndToEnd.Sound.Returns
+import Zkvm.EndToEnd.Sound.Statements
+import Zkvm.FiatShamir.WithHash
 
 -- tests/LeanVMTests/Protocol/EndToEnd/Sound/Moves.lean
 section

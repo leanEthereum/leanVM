@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesComplete1
+  Guest.Functions.Opening.QueriesComplete1
 
   The completeness of one query's row: its packs, its padding run, its fold and, at the final
   level, its check, at the honest values.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesHonest
-public import LeanVM.Guest.B1.Opening.QueriesW
+public import Guest.Functions.Opening.QueriesHonest
+public import Guest.Functions.Opening.QueriesW
 
 /-!
 # A query's row, completeness

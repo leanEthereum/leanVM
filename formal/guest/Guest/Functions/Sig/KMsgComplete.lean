@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.KMsgComplete
+  Guest.Functions.Sig.KMsgComplete
 
   The lowered Keccak message (`kMsg`, `emit_keccak_message`) is complete: its statements hold of
   an extension of any valuation holding the padding run.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SeqComplete
+public import Guest.Functions.Sig.SeqComplete
 
 /-!
 # The Keccak message, complete

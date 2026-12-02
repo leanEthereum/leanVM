@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.SoundV
+  Guest.Functions.Main.SoundV
 
   `main`, soundly, its witness decoded from the frame map (the witness convention of G6,
   2026-10-23): every witness a function of a valuation, the memory and the frame map.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.SoundVX
-public import LeanVM.Guest.B1.Sig.XmssSegSound
-public import LeanVM.Guest.B1.Sig.XmssSegData
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+public import Guest.Functions.Main.SoundVX
+public import Guest.Functions.Sig.XmssSegSound
+public import Guest.Functions.Sig.XmssSegData
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
 
 /-!
 # `main`, its witness decoded from the frame map

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.SoundOf
+  Guest.Functions.VerifySub.SoundOf
 
   **`verify_sub` is sound**, given `open_stacked`'s soundness with its witness: a run of its body
   gives a child proof, read off its valuation, the memory and the frame map, that the deferring
@@ -8,25 +8,25 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.SoundFront
-public import LeanVM.Guest.B1.VerifySub.Ctab
-public import LeanVM.Guest.B1.VerifySub.Lam
-public import LeanVM.Guest.B1.VerifySub.Lanes
-public import LeanVM.Guest.B1.VerifySub.Dispatch
-public import LeanVM.Guest.B1.VerifySub.Stream
-public import LeanVM.Guest.B1.VerifySub.TermGlue
-public import LeanVM.Guest.B1.VerifySub.Accept
-public import LeanVM.Guest.B1.VerifySub.Body
-public import LeanVM.Guest.B1.Terminal.Holds
-public import LeanVM.Guest.B1.Ring.Target
-public import LeanVM.Guest.B1.Selectors.ColumnSelector
-public import LeanVM.Guest.B1.Selectors.SelectorTables
-public import LeanVM.Guest.B1.KeccakGkr.VkHolds
-public import LeanVM.Guest.B1.Bits.Grind
-public import LeanVM.Guest.B1.Main.Interface
-public import LeanVM.Guest.B1.Main.Frames
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import Guest.Functions.VerifySub.SoundFront
+public import Guest.Functions.VerifySub.Ctab
+public import Guest.Functions.VerifySub.Lam
+public import Guest.Functions.VerifySub.Lanes
+public import Guest.Functions.VerifySub.Dispatch
+public import Guest.Functions.VerifySub.Stream
+public import Guest.Functions.VerifySub.TermGlue
+public import Guest.Functions.VerifySub.Accept
+public import Guest.Functions.VerifySub.Body
+public import Guest.Functions.Terminal.Holds
+public import Guest.Functions.Ring.Target
+public import Guest.Functions.Selectors.ColumnSelector
+public import Guest.Functions.Selectors.SelectorTables
+public import Guest.Functions.KeccakGkr.VkHolds
+public import Guest.Functions.Bits.Grind
+public import Guest.Functions.Main.Interface
+public import Guest.Functions.Main.Frames
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
 
 /-!
 # `verify_sub` is sound

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.CellPlaced
+  Guest.Functions.Da.CellPlaced
 
   The cell check placed on its completing valuation, its node holding the honest symbols, and the placement
   predicates of a callee with no words of its own (`PlacedF`) and of a loop from an iteration on (`PlacedLF`).
@@ -9,12 +9,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.CellPops
-public import LeanVM.Guest.B1.Da.CellAtChk
-public import LeanVM.Guest.B1.Da.AtTB
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify_cell»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Da.CellPops
+public import Guest.Functions.Da.CellAtChk
+public import Guest.Functions.Da.AtTB
+import Guest.ValRef
+import Guest.Data.ValNames.«da_verify_cell»
+public import Guest.Data.NameStrings
 
 /-!
 # The cell check, placed

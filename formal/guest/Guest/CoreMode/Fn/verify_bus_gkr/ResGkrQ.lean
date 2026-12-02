@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrQ
+  Guest.CoreMode.Fn.verify_bus_gkr.ResGkrQ
 
   `verify_bus_gkr`'s cursor in the proof stream (`VbgQ`), carried down from `verify_sub`'s front, and
   its radix-four layers' slots' cursors, carried down `gkr_layers__L{o}`, its loop and
@@ -8,20 +8,20 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.LoopCtr
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.CoreMode.Gen.TermCallers
-public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-public import LeanVM.Guest.B1.VerifySub.SoundFront
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-import LeanVM.Guest.Data.ValNames.«gkr_last_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L_loop0»
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fam.LoopCtr
+public import Guest.CoreMode.Fam.MonoChain
+public import Guest.CoreMode.Gen.TermCallers
+public import Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
+public import Guest.CoreMode.Fam.RefAll
+public import Guest.Functions.VerifySub.SoundFront
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
+import Guest.Data.ValNames.«gkr_last_layers__L»
+import Guest.Data.ValNames.«gkr_layer__L»
+import Guest.Data.ValNames.«gkr_layers__L»
+import Guest.Data.ValNames.«gkr_layers__L_loop0»
+import Guest.Data.ValNames.«verify_bus_gkr»
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_bus_gkr`'s cursors

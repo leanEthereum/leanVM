@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.BusPadding
+  Zkvm.EndToEnd.Front.BusPadding
 
   The verifier's `padding_weight` is the multilinear extension of the padding rows' indicator, the
   weight the bus phase gives a table block's padding term.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.Bus
-public import Statement.Verifier.Lib
+public import Zkvm.Piop.Bus
+public import Zkvm.Statement.Verifier.Lib
 
 /-!
 # The padding weight

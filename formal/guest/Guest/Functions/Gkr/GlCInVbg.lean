@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlCInVbg
+  Guest.Functions.Gkr.GlCInVbg
 
   `verify_bus_gkr`'s radix-four layers (`gkr_layers__L{o}`) load from a region holding its buffers
   and the cursor's words, on a memory holding the buffers' honest words.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlCIn
-public import LeanVM.Guest.B1.Gkr.GlCInLs
-public import LeanVM.Guest.B1.Gkr.VbgComplete
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Gkr.GlCIn
+public import Guest.Functions.Gkr.GlCInLs
+public import Guest.Functions.Gkr.VbgComplete
+public import Guest.Data.NameStrings
 
 /-!
 # `gkr_layers__L{o}` in `verify_bus_gkr`, loading from its buffers

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.Sum
+  Guest.Functions.Terminal.Sum
 
   The stacked opening's batched weight (`stackWeight`) as the guest sums it: the ring switch's
   claim, then each pooled claim but the output lanes' at `λ^(1 + rank)`, the outputs' claim, the
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Guest.B1.Terminal.InterfaceP
-import LeanVM.ToMathlib.List
+public import Zkvm.Verifier.Claims
+public import Guest.Functions.Terminal.InterfaceP
+import Iop.ToMathlib.List
 
 /-!
 # The batched weight, as a sum

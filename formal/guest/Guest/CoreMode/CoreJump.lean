@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.CoreMode.CoreJump
+  Guest.CoreMode.CoreJump
 
   The core route's frame interface, its second part: the frame's hints, jumps and calls.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreFacts
-public import LeanVM.Guest.CoreMode.PairJumpC
-public import LeanVM.Guest.CoreMode.PairCallIf
+public import Guest.CoreMode.CoreFacts
+public import Guest.CoreMode.PairJumpC
+public import Guest.CoreMode.PairCallIf
 
 /-!
 # Jumps and calls

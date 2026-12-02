@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.LsProof
+  Guest.Functions.Place.LsProof
 
   `level_residual_slow` is complete placed at every specialization, at no bound and within every words bound of
   its trees.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.LsKey
-public import LeanVM.Guest.B1.Place.Ls
-public import LeanVM.Guest.B1.Place.LrBound
-public import LeanVM.Guest.B1.Place.Fresh
+public import Guest.Functions.Place.LsKey
+public import Guest.Functions.Place.Ls
+public import Guest.Functions.Place.LrBound
+public import Guest.Functions.Place.Fresh
 
 /-!
 # `level_residual_slow`, placed and bounded

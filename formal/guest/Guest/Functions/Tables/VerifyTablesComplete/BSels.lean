@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.BSels
+  Guest.Functions.Tables.VerifyTablesComplete.BSels
 
   All `verify_tables`' block selectors complete: the push side's three framework blocks and `51`
   table blocks, the count side's `45`, each on its honest offset, digits or bits and returns.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.BSel
-public import LeanVM.Guest.B1.Tables.VtC.SShared
-public import LeanVM.Guest.B1.Tables.VtC.BStack
-public import LeanVM.Guest.B1.Tables.Vt.SelsAll
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Tables.Vt.SelBlock
+public import Guest.Functions.Tables.VerifyTablesComplete.BSel
+public import Guest.Functions.Tables.VerifyTablesComplete.SShared
+public import Guest.Functions.Tables.VerifyTablesComplete.BStack
+public import Guest.Functions.Tables.VerifyTables.SelsAll
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTables.SelBlock
 
 /-!
 # The block selectors, all

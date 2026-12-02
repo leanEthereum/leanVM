@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsHKid
+  Guest.Functions.Main.MainGoalsHKid
 
   A child of `main`'s honest run as `main_loop4` reads it (`hKid`): its counts, its base, its lists'
   digests, its DA digest, its deferred cells; and its statement's digest.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsHBase
-public import LeanVM.Guest.B1.Main.KidsAt
-public import LeanVM.Protocol.Verifier.Load
-public import LeanVM.Guest.AcceptableChild
+public import Guest.Functions.Main.MainGoalsHBase
+public import Guest.Functions.Main.KidsAt
+public import Zkvm.Verifier.Load
+public import Guest.AcceptableChild
 
 /-!
 # The honest children

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.ColumnSelectorComplete
+  Guest.Functions.Selectors.ColumnSelectorComplete
 
   `column_selector` is complete: for an offset `g^o`, `o < 2^32` a multiple of `2^κ`, and the
   opening point's tables in memory, the eq weight of `o`'s bits above `κ` is an outcome of
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.ColumnSelector
-public import LeanVM.Guest.CoreData
+public import Guest.Functions.Selectors.ColumnSelector
+public import Guest.CoreData
 
 /-!
 # `column_selector` is complete

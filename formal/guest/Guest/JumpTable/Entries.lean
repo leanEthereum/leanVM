@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.JumpTable.Entries
+  Guest.JumpTable.Entries
 
   What the jump table's check reads at each entry of `Data.jtTrie`.
 -/
 
 module
 
-public import LeanVM.Guest.Data.FrameSizes
-public import LeanVM.Guest.Bytecode
-public import LeanVM.Guest.Pow
-public import LeanVM.Guest.Data.Pows
-public import Statement.Data.Bytecode00
-public import LeanVM.Guest.Code
-public import LeanVM.Guest.Memory.Walk
+public import Guest.Data.FrameSizes
+public import Guest.Bytecode
+public import Guest.Pow
+public import Guest.Data.Pows
+public import Guest.Statement.Data.Bytecode00
+public import Guest.Code
+public import Guest.Memory.Walk
 
 /-!
 # The entries of the jump table

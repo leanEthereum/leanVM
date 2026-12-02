@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Compile.RunPure
+  Zkvm.FiatShamir.Compile.RunPure
 
   The verifier program run with every permutation answered by `default` (`Compile.runPure`), and
   the layout and rate a stream announces (`Verifier.announcedLayoutAndRate`), both in
@@ -8,5 +8,5 @@
 
 module
 
-import Statement.Verifier.Lib
+import Zkvm.Statement.Verifier.Lib
 public import CompPoly.Fields.Binary.BF64

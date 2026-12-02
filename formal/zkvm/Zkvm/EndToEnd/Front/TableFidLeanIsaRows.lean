@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsaRows
+  Zkvm.EndToEnd.Front.TableFidLeanIsaRows
 
   The verifier's instruction tables are the leanISA instance's at values in `E`: their
   flush forms and their constraints, evaluated at any values of a table's columns in the challenge
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.Flushes
+public import Zkvm.EndToEnd.Complete.Flushes
 
 /-!
 # The verifier's tables at values in `E`

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.AggL25CChk
+  Guest.Functions.Main.AggL25CChk
 
   `aggregate_claims_loop0` (a child's absorption), evaluated (by kernel evaluation), for its
   completeness.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.AggCLib
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop0»
+public import Guest.Functions.Main.AggCLib
+import Guest.ValRef
+import Guest.Data.ValNames.«aggregate_claims_loop0»
 
 namespace LeanVM.Guest.B1.Main
 

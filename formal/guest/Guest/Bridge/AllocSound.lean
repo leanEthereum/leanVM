@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Bridge.AllocSound
+  Guest.Bridge.AllocSound
 
   What the allocation hints' check gives: every path allocates the body's top-level allocation
   atoms, in order, and the buffer hints compile them one for one.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Bridge.AllocDefs
-public import LeanVM.Guest.Bridge.Track
+public import Guest.Bridge.AllocDefs
+public import Guest.Bridge.Track
 
 /-!
 # The allocation check's soundness

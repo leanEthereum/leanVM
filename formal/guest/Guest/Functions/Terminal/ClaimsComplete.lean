@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.ClaimsComplete
+  Guest.Functions.Terminal.ClaimsComplete
 
   The claims' blocks of `check_opening_terminal`, completely: on an evaluated valuation whose loads
   read their words and whose length checks agree, every statement holds and every load lies in a
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.TermFacts
-public import LeanVM.Guest.B1.Ring.Loop14Complete
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
+public import Guest.Functions.Terminal.TermFacts
+public import Guest.Functions.Ring.Loop14Complete
+import Guest.ValRef
+import Guest.Data.ValNames.«check_opening_terminal»
 
 /-!
 # The claims' blocks, completely

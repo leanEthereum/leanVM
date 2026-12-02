@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.H.KFacts
+  Guest.Functions.VerifySub.Honest.KFacts
 
   An honest child's Keccak reduction's end sponge and its deferred claim: the reduction ends with
   a full queue, so the ring map's grind permutes it first; the fresh claim is `verify_tables`'
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Keccak
-public import LeanVM.Guest.B1.KeccakGkr.VkCH
-public import LeanVM.Guest.B1.KeccakGkr.VkCHon
+public import Guest.Functions.VerifySub.Honest.Keccak
+public import Guest.Functions.KeccakGkr.VkCH
+public import Guest.Functions.KeccakGkr.VkCHon
 
 /-!
 # The Keccak reduction's end, the deferred claim

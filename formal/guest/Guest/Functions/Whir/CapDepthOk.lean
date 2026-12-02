@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.CapDepthOk
+  Guest.Functions.Whir.CapDepthOk
 
   Every level's cap depth (`LIG_CAP_DEPTH`) is the hint generator's (`Hints.capDepthOf` of its query count and depth), at every size and rate.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.Config
-public import LeanVM.Guest.Hints
+public import Guest.Functions.Whir.Config
+public import Guest.Hints
 
 namespace LeanVM.Guest.B1.Whir
 

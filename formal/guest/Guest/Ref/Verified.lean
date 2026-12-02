@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Ref.Verified
+  Guest.Ref.Verified
 
   A reference function bundled with its meaning and the proof that it means it.
 -/
 
 module
 
-public import LeanVM.Guest.Ref.Link
+public import Guest.Ref.Link
 
 /-!
 # Verified reference functions

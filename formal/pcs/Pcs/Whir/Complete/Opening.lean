@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Complete.Opening
+  Pcs.Whir.Complete.Opening
 
   The honest prover of leanVM's WHIR opening, the statement's own (`openingFast`'s levels on the
   stack's and the claims' tables), the commitment it opens, and the completeness of the stacked
@@ -8,11 +8,11 @@
 
 module
 
-import LeanVM.Protocol.Verifier.WhirTarget
-public import LeanVM.Protocol.Whir.Complete.Script
-public import LeanVM.Protocol.Whir.Complete.Encoding
-public import Statement.Prover.Whir
-import LeanVM.Parameters.Whir
+import Pcs.Verifier.WhirTarget
+public import Iop.RoundByRound.Script
+public import Pcs.Whir.Complete.Encoding
+public import Pcs.Statement.Prover.Whir
+import Pcs.Parameters.Whir
 
 /-!
 # Completeness of the WHIR opening

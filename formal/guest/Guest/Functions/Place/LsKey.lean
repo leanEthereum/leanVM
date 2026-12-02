@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Place.LsKey
+  Guest.Functions.Place.LsKey
 
   `level_residual_slow` placed at every entry of `lrsTable`, its sum's buffer honest.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.LsLoops
-public import LeanVM.Guest.B1.Place.LrProof
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Place.LsLoops
+public import Guest.Functions.Place.LrProof
+import Guest.StmtsAppend
 
 /-!
 # `level_residual_slow`, placed

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Typed.Commit
+  Zkvm.Bridges.ToArkLib.Typed.Commit
 
   The question a protocol asks an oracle message at the end, and the relation the component
   before it must reach for the question to pass. Candidate for ArkLib.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Typed.Component
-public import LeanVM.Protocol.ToArkLib.Oracles
+public import Zkvm.Bridges.ToArkLib.Typed.Component
+public import Zkvm.Bridges.ToArkLib.Oracles
 
 /-!
 # A question to a committed message

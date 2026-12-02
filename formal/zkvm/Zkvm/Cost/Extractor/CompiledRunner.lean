@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.LangVm
-public import LeanVM.Ram.Extractor.CompiledDescent
+public import Zkvm.Cost.Lang
+public import Zkvm.Cost.Extractor.CompiledDescent
 
 /-!
 # The fast extractor compiled: the candidate run

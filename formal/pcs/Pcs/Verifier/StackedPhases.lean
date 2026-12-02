@@ -1,13 +1,13 @@
 /-
-  LeanVM.Protocol.Verifier.StackedPhases
+  Pcs.Verifier.StackedPhases
 
   The stacked opening in normal form: its checks as one condition, the challenge, then WHIR.
 -/
 
 module
 
-public import Statement.Verifier.Whir
-public import LeanVM.Protocol.Compile.Prog
+public import Pcs.Statement.Whir
+public import Iop.RoundByRound.Prog
 
 /-!
 # The stacked opening, in normal form

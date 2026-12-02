@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Compile.Rom.Step
+  Zkvm.FiatShamir.Compile.Rom.Step
 
   The step inequality of the random-oracle theorem: one fresh answer raises the potential, in
   expectation, by at most the largest proof-of-work-discounted escape bound of the certificate
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.Compile.Rom.Potential
+public import Zkvm.FiatShamir.Compile.Rom.Potential
 
 /-!
 # The step inequality

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.AComplete
+  Guest.Functions.Tables.VerifyTablesComplete.AComplete
 
   `verify_tables`' buffers placed: the caller's buffers and its own from an offset.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.ARelIn
-public import LeanVM.Guest.B1.Tables.VtC.Lift
+public import Guest.Functions.Tables.VerifyTablesComplete.ARelIn
+public import Guest.Functions.Tables.VerifyTablesComplete.Lift
 
 /-!
 # `verify_tables`, placed

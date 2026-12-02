@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.DataSpec
+  Guest.Functions.Whir.DataSpec
 
   What the kernel checks of each size's core IR: `open_stacked__L{m}` is the template at the
   size's configuration.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.DataSpecP
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.B1.Common.Find
+public import Guest.Functions.Whir.DataSpecP
+public import Guest.CoreData
+public import Guest.Functions.Common.Find
 
 /-!
 # The sizes' core IR, as the templates

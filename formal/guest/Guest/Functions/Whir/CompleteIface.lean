@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CompleteIface
+  Guest.Functions.Whir.CompleteIface
 
   The completeness interface of `open_stacked` (B1-b): the run it completes on, the hypothesis on
   that run (openings that agree in the caps).
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.WhirTarget
-public import LeanVM.Guest.B1.Whir.Interface
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.AcceptableChild
+public import Pcs.Verifier.WhirTarget
+public import Guest.Functions.Whir.Interface
+public import Zkvm.FiatShamir.WithHash
+public import Guest.AcceptableChild
 
 /-!
 # `open_stacked`'s completeness: the interface

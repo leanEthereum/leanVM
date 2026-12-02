@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.Holders
+  Guest.Functions.Main.Holders
 
   The raw signatures, by their marks, and the holders of `main`'s declared claims, by the marks in
   their slots: a raw signature's or the child's whose segment holds the mark; and the DA digest at
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Sound
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+public import Guest.Functions.Main.Sound
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
 
 /-!
 # The raw signatures and the declared claims' holders

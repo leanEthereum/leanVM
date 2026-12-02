@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.SelBlock
+  Guest.Functions.Tables.VerifyTables.SelBlock
 
   What a table block's selector statements give: its eq weight is `eqAbove` at its placement.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.SelBlocks
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTables.SelBlocks
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # A table block's selector

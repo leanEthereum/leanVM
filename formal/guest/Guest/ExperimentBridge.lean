@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Protocol.ExperimentBridge
-public import LeanVM.Guest.WithHash
-import LeanVM.Prover.Refine
+public import Zkvm.FiatShamir.ExperimentBridge
+public import Guest.WithHash
+import Zkvm.Prover.Refine
 
 @[expose] public section
 

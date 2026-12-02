@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Child.Honest
+  Guest.Child.Honest
 
   The honest prover of a child: the compiled honest prover of a witness whose sizes are the
   execution's own, so that its stack is the execution's committed size. Its proof with the
@@ -8,14 +8,14 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.Rom
-public import LeanVM.Prover.End
-public import Statement.LeanVmGuest
-public import LeanVM.Protocol.WithHashBridge
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.WithHash
-import LeanVM.Protocol.LeanIsa.Complete
-import LeanVM.Arithmetization.Completeness.Theorem
+public import Zkvm.EndToEnd.Complete.Rom
+public import Zkvm.Prover.End
+public import Guest.Statement.LeanVmGuest
+public import Zkvm.FiatShamir.WithHashBridge
+public import Zkvm.FiatShamir.WithHash
+public import Guest.WithHash
+import Zkvm.Piop.LeanIsa.Complete
+import Zkvm.Piop.Arithmetization.Completeness.Theorem
 
 /-!
 # The honest prover of a child

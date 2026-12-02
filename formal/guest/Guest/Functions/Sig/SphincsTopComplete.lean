@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsTopComplete
+  Guest.Functions.Sig.SphincsTopComplete
 
   A layer of `verify_sig_lean_sphincs` (`sp_layer`, `lean_ethereum.py`)
   is complete for an honest signature: the root it reaches is the statement's.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsBottomComplete
-public import LeanVM.Guest.B1.Sig.SphincsHtComplete
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Sig.SphincsBottomComplete
+public import Guest.Functions.Sig.SphincsHtComplete
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
+public import Guest.Data.NameStrings
 
 /-!
 # A layer of an honest signature, complete

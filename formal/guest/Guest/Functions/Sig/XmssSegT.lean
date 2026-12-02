@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssSegT
+  Guest.Functions.Sig.XmssSegT
 
   `verify_lean_xmss` (`lean_ethereum.py`), inline in `main`'s raw-leanXMSS loop
   `main_loop2`, as a template: statements `pp ..< s5#0` of `main_loop2`'s body, with the values numbered
@@ -8,13 +8,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssT
-public import LeanVM.Guest.B1.Sig.XmssWindows
-public import LeanVM.Guest.B1.Sig.XmssGroups
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Sig.XmssT
+public import Guest.Functions.Sig.XmssWindows
+public import Guest.Functions.Sig.XmssGroups
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop2»
+import Guest.StmtsAppend
 
 /-!
 # The leanXMSS check in `main_loop2`, as a template

@@ -1,12 +1,12 @@
 /-
-  LeanVM.Facts.ClaimBytes
+  Guest.Facts.ClaimBytes
 
   A claim's `64` bytes as its key's two `16`-byte halves and its message, for both schemes.
 -/
 
 module
 
-public import Statement.LeanVmGuest
+public import Guest.Statement.LeanVmGuest
 
 /-!
 # A claim's bytes in halves

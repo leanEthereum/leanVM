@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.PubPhase
+  Zkvm.EndToEnd.Front.PubPhase
 
   The public-input phase of the verifier program, specified in the calculus of verifier programs
   from the knowledge soundness of the ArkLib public-input phase over the leanISA instance.
@@ -7,14 +7,14 @@
 
 module
 
-import LeanVM.Protocol.Verifier
-import LeanVM.Protocol.EndToEnd.Candidates
-public import LeanVM.Protocol.EndToEnd.Claims
-public import LeanVM.Protocol.EndToEnd.Front.PubEscape
-public import LeanVM.Protocol.Compile.SpecRules.Leaves
-public import LeanVM.Protocol.PublicInput
-public import LeanVM.Protocol.LeanIsa
-public import LeanVM.Protocol.EndToEnd.Front.InstanceWith
+import Zkvm.Verifier
+import Pcs.Whir.Candidates
+public import Zkvm.EndToEnd.Claims
+public import Zkvm.EndToEnd.Front.PubEscape
+public import Iop.RoundByRound.SpecRules.Leaves
+public import Zkvm.Piop.PublicInput
+public import Zkvm.Piop.LeanIsa
+public import Zkvm.EndToEnd.Front.InstanceWith
 public import ArkLib.Data.CodingTheory.ReedSolomon
 
 /-!

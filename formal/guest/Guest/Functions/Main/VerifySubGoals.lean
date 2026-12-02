@@ -1,20 +1,20 @@
 /-
-  LeanVM.Guest.B1.Main.VerifySubGoals
+  Guest.Functions.Main.VerifySubGoals
 
   What `verify_sub`'s completeness asks of a child, and the bounds on a child's announced shape.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsHL5TB
-public import LeanVM.Guest.B1.Main.MainGoalsDvT
-public import LeanVM.Guest.B1.Main.MainCoverLemmas
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Facts.Guest
-public import LeanVM.Guest.B1.VerifySub.CompleteSpec
-public import LeanVM.Guest.B1.Whir.Split
-public import LeanVM.Guest.B1.VerifySub.Segments
-public import LeanVM.Guest.ChildShape
+public import Guest.Functions.Main.MainGoalsHL5TB
+public import Guest.Functions.Main.MainGoalsDvT
+public import Guest.Functions.Main.MainCoverLemmas
+public import Guest.AcceptableChild
+public import Guest.Facts.Guest
+public import Guest.Functions.VerifySub.CompleteSpec
+public import Guest.Functions.Whir.Split
+public import Guest.Functions.VerifySub.Segments
+public import Guest.ChildShape
 
 /-!
 # The children's `verify_sub` calls

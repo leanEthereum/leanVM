@@ -1,13 +1,13 @@
 module
 
-public import LeanVM.Protocol.EndToEnd.Sound.Assemble
-public import LeanVM.Protocol.Whir.Sound.Cut
-public import LeanVM.Protocol.EndToEnd.Sound.Extractor
-public import LeanVM.Protocol.Compile.Rom.Replay
-public import LeanVM.Protocol.Verifier.Deferred
-import LeanVM.Protocol.Verifier.Cost
-public import LeanVM.Protocol.Compile.Cost
-import LeanVM.Protocol.EndToEnd.Sound.Runs
+public import Zkvm.EndToEnd.Sound.Assemble
+public import Pcs.Whir.Sound.Cut
+public import Zkvm.EndToEnd.Sound.Extractor
+public import Zkvm.FiatShamir.Compile.Rom.Replay
+public import Zkvm.Verifier.Deferred
+import Zkvm.Verifier.Cost
+public import Zkvm.FiatShamir.Compile.Cost
+import Zkvm.EndToEnd.Sound.Runs
 
 -- LeanVM/Protocol/EndToEnd/Sound/CutRun.lean
 section

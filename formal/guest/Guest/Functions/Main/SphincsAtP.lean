@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Main.SphincsAtP
+  Guest.Functions.Main.SphincsAtP
 
   An honest call of `verify_sig_lean_sphincs` placed with its pops (`VerifySigP`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.SpWotsAtP
-public import LeanVM.Guest.B1.Sig.SphincsExact
-public import LeanVM.Guest.Exact.FreeSpWots
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.SpWotsAtP
+public import Guest.Functions.Sig.SphincsExact
+public import Guest.Exact.FreeSpWots
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_sig_lean_sphincs`, placed with its pops

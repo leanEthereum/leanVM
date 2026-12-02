@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.NoCommit
+  Guest.Functions.VerifySub.NoCommit
 
   The deferring verifier's phases before its stacked opening commit nothing and query nothing:
   a carried run of one keeps the roots and the openings, and is a run between grounds.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Guest.B1.Tables.RunF
-public import LeanVM.Guest.B1.VerifySub.Split
-public import LeanVM.Protocol.Verifier.KeccakPack
+public import Zkvm.Verifier.Claims
+public import Guest.Functions.Tables.RunF
+public import Guest.Functions.VerifySub.Split
+public import Zkvm.Verifier.KeccakPack
 
 /-!
 # Phases without commitments

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.LoopsCChk
+  Guest.Functions.Da.LoopsCChk
 
   The bodies of the DA loops, as blocks then the closing tail call, by kernel evaluation: the blob
   loop `da_verify_loop0`, the padding loop `da_pad_loop0` and a blob's cell loop
@@ -8,14 +8,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.VerifyDefs
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Digest.Loops
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_pad_loop0»
-import LeanVM.Guest.Data.ValNames.«da_verify_blob_loop0»
-import LeanVM.Guest.Data.ValNames.«da_verify_loop0»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Da.VerifyDefs
+public import Guest.Data.NameStrings
+public import Guest.Functions.Digest.Loops
+import Guest.ValRef
+import Guest.Data.ValNames.«da_pad_loop0»
+import Guest.Data.ValNames.«da_verify_blob_loop0»
+import Guest.Data.ValNames.«da_verify_loop0»
+import Guest.StmtsAppend
 
 namespace LeanVM.Guest.B1.Da
 

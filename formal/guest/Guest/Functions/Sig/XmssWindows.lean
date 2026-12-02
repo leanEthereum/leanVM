@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssWindows
+  Guest.Functions.Sig.XmssWindows
 
   leanXMSS's leaf index, a window at a time (`lx_window`, `lx_top_window`, `lean_ethereum.py:
   3613-3653`): the windows pin the hinted shifts, and the path's addresses and bits are the index's.
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.Codeword
+public import Guest.Functions.Sig.Codeword
 
 /-!
 # The leaf index's windows, and the chain indices

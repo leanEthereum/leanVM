@@ -1,12 +1,12 @@
 module
 
-public import LeanVM.Protocol.Keccak.Rmfe
-public import LeanVM.Protocol.Keccak.Multilinear
-import LeanVM.ToMathlib.Finset
-public import LeanVM.Protocol.EndToEnd.Front.FlockMech
-public import LeanVM.Protocol.Verifier.KeccakPack
-public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
-import LeanVM.Protocol.Keccak.Linear
+public import Zkvm.Piop.Keccak.Rmfe
+public import Zkvm.Piop.Keccak.Multilinear
+import Iop.ToMathlib.Finset
+public import Zkvm.EndToEnd.Front.FlockMech
+public import Zkvm.Verifier.KeccakPack
+public import Zkvm.EndToEnd.Complete.Sumcheck
+import Zkvm.Piop.Keccak.Linear
 
 -- LeanVM/Protocol/Keccak/LayerAlg.lean
 section

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.Interface
+  Guest.Functions.Main.Interface
 
   The interface of B1 for `main` and `aggregate_claims`: what the batching of the children
   computes, what `main` asks of its callees, the decoders of the IV, the statement and the
@@ -8,18 +8,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Interface
-public import LeanVM.Guest.B1.Sig.InterfaceP
-public import LeanVM.Guest.Batch.Def
-import LeanVM.Guest.B1.Bits.Meaning
-import LeanVM.Guest.B1.Sig.Interface
-import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.GuestConst
+public import Guest.Functions.Da.Interface
+public import Guest.Functions.Sig.InterfaceP
+public import Guest.Batch.Def
+import Guest.Functions.Bits.Meaning
+import Guest.Functions.Sig.Interface
+import Guest.Data.NameStrings
+import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+import Guest.Data.Consts
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
+import Guest.Data.ValNames.«main_loop2»
 
 /-!
 # `main` and `aggregate_claims`: meanings (TRIAGE G #96, #97)

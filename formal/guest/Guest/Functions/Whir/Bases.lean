@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.Bases
+  Guest.Functions.Whir.Bases
 
   The basis rows of the terminal's residuals: each level's coefficients `d_t`, its scale and the
   product of its coordinates.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.SlowSpec
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Whir.SlowSpec
+public import Guest.Data.NameStrings
 
 /-!
 # The basis rows

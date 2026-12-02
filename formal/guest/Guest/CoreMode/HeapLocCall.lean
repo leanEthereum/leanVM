@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLocCall
+  Guest.CoreMode.HeapLocCall
 
   What the lean heap walk expects along a statement's items: the signature lists it takes from, a guarantee run's
   row that holds after a call, a conditional call's guard as the sum of two cells.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocSig
-public import LeanVM.Guest.CoreMode.HeapLocDef
+public import Guest.CoreMode.HeapLocSig
+public import Guest.CoreMode.HeapLocDef
 
 /-!
 # Along a statement's items

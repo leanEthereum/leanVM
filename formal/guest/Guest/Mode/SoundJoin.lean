@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.Mode.SoundHint
+public import Guest.Mode.SoundHint
 
 /-!
 # Residuals

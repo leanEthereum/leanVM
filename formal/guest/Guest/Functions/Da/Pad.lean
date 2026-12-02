@@ -1,19 +1,19 @@
 /-
-  LeanVM.Guest.B1.Da.Pad
+  Guest.Functions.Da.Pad
 
   `da_pad` and its loop `da_pad_loop0`: what a run establishes.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.VerifyChk
-public import LeanVM.Guest.B1.Da.Help
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_pad_loop0»
-import LeanVM.Guest.B1.Common.Vc
-public import LeanVM.Guest.Value.KeccakConst
-public import LeanVM.Guest.B1.Digest.Loops
+public import Guest.Functions.Da.VerifyChk
+public import Guest.Functions.Da.Help
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«da_pad_loop0»
+import Guest.Functions.Common.Vc
+public import Guest.Value.KeccakConst
+public import Guest.Functions.Digest.Loops
 
 /-!
 # The padding blobs

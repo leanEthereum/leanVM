@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlHead
+  Guest.Functions.Gkr.GlHead
 
   The head of a radix-four layer (`glPre`) and the pieces between its rounds (`glHeadStore`,
   `glLoopCall`, `glTailSetup`), soundly.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlRounds
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.B1.Tables.Basic
+public import Guest.Functions.Gkr.GlRounds
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_layer__L»
+import Guest.Functions.Tables.Basic
 
 /-!
 # A layer's head and middle, soundly

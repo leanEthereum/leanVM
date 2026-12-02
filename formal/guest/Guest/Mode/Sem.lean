@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.Mode.Abs
-public import LeanVM.Guest.Mode.Frame
-public import LeanVM.Prover.ExecuteCompleteLog
+public import Guest.Mode.Abs
+public import Guest.Mode.Frame
+public import Isa.Execute.CompleteLog
 
 /-!
 # What the mode walk's state means

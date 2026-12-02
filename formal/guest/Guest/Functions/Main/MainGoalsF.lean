@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsF
+  Guest.Functions.Main.MainGoalsF
 
   `main`'s first callees on an honest run: the loops writing the hinted claims (`main_loop0`,
   `main_loop1`), the claim lists' cells and bytes, and `main`'s honest buffers.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.B1.Main.MainGoals
-public import LeanVM.Guest.B1.Main.MainGoalsFChk
-public import LeanVM.Guest.B1.Main.KidCoverAt
-public import LeanVM.Guest.B1.Digest.ClaimListAt
-public import LeanVM.Guest.Limits
-public import LeanVM.Protocol.Verifier.Load
-public import LeanVM.Guest.Batch.Node
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreRef
+public import Guest.Functions.Main.MainGoals
+public import Guest.Functions.Main.MainGoalsFChk
+public import Guest.Functions.Main.KidCoverAt
+public import Guest.Functions.Digest.ClaimListAt
+public import Guest.Limits
+public import Zkvm.Verifier.Load
+public import Guest.Batch.Node
+public import Guest.Data.NameStrings
 
 /-!
 # `main`'s first callees on an honest run

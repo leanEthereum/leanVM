@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ChildDigest
+  Guest.Functions.Digest.ChildDigest
 
   B1 for `child_claim_list_digest` (TRIAGE #89): the digest of a child's claim list,
   rebuilt by either walk, the prover's hint `child_mono` choosing.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildMono
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_digest»
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.ToMathlib.List
-meta import LeanVM.Guest.KernelRfl
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Digest.ChildMono
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_digest»
+import Guest.Value.FieldBits
+import Iop.ToMathlib.List
+meta import Guest.KernelRfl
+public import Guest.Data.NameStrings
 
 /-!
 # `child_claim_list_digest`

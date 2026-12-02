@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkSigsKids
-public import LeanVM.Ram.Price.Decoder.LinkSigsSphincs
-public import LeanVM.Ram.Price.Decoder.LinkSigsDa
+public import Guest.Cost.Price.Decoder.LinkSigsKids
+public import Guest.Cost.Price.Decoder.LinkSigsSphincs
+public import Guest.Cost.Price.Decoder.LinkSigsDa
 
 /-!
 # Compiled prices: `main`'s witness

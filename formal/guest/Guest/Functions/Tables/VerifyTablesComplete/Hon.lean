@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.Hon
+  Guest.Functions.Tables.VerifyTablesComplete.Hon
 
   `verify_tables`' honest valuation on a memory: its evaluation list evaluated from the arguments,
   loads read from the memory, allocations, hints' and callees' words from an oracle. What it
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.NotStored
-public import LeanVM.Guest.B1.Tables.VtC.Glue
-public import LeanVM.Guest.CoreData
+public import Guest.Functions.Tables.VerifyTablesComplete.NotStored
+public import Guest.Functions.Tables.VerifyTablesComplete.Glue
+public import Guest.CoreData
 
 /-!
 # The honest valuation

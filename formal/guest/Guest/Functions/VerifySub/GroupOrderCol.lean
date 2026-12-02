@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.VerifySub.GroupOrderCol
+  Guest.Functions.VerifySub.GroupOrderCol
 
   `Hints.colGroupOrder` is `certify_placement`'s honest group order: the committed columns sorted by their placements' offsets, by group, are the groups in `stackOffsets`' order (`cpGOrd`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.GroupOrder
-public import LeanVM.Guest.B1.VerifySub.GroupOrderData
-public import LeanVM.Guest.B1.Placement.CertifyComplete
-public import LeanVM.Guest.B1.Terminal.Layout
+public import Guest.Functions.VerifySub.GroupOrder
+public import Guest.Functions.VerifySub.GroupOrderData
+public import Guest.Functions.Placement.CertifyComplete
+public import Guest.Functions.Terminal.Layout
 
 namespace LeanVM.Guest.B1.VerifySub
 

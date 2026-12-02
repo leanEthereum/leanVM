@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Lanes
+  Guest.Functions.VerifySub.Lanes
 
   The output lanes among `verify_tables`' pooled claims: where they are, their point, their values.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Front
-public import LeanVM.Guest.B1.Tables.InterfaceP
+public import Guest.Functions.VerifySub.Front
+public import Guest.Functions.Tables.InterfaceP
 
 /-!
 # The output lanes among the pooled claims

@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Place.ArmRoots
+  Guest.Functions.Place.ArmRoots
 
   The callees of `open_stacked`'s arms, and a check over their subtrees that visits each function once.
 -/
 
 module
 
-public import LeanVM.Guest.Memory.CalleeIdx
-public import LeanVM.Guest.B1.Common.NoWitMute
-public import LeanVM.Guest.Memory.SizeTotal
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.CoreIds
+public import Guest.Memory.CalleeIdx
+public import Guest.Functions.Common.NoWitMute
+public import Guest.Memory.SizeTotal
+public import Guest.CoreRef
+public import Guest.CoreIds
 
 /-!
 # The arms' callees, each subtree checked once

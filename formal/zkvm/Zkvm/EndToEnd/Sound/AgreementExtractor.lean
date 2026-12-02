@@ -1,17 +1,17 @@
 module
 
-public import LeanVM.Protocol.EndToEnd.Sound.CutXrun
-public import LeanVM.Protocol.Compile.Rom.Chain
-public import LeanVM.Protocol.Verifier.Cost
-public import LeanVM.Protocol.EndToEnd.Sound.Extractor
-import LeanVM.Protocol.Compile.Rom.Step
-import LeanVM.Protocol.Extraction.Halting
-import LeanVM.Protocol.Extraction.Extract
-import LeanVM.Protocol.Whir.Params.DescentCheck
-public import LeanVM.Protocol.Whir.Params.Iface
-public import LeanVM.Protocol.Extraction.Merkle
-public import LeanVM.Protocol.EndToEnd.Sound.Theorem
-import LeanVM.Protocol.EndToEnd.Sound.Runs
+public import Zkvm.EndToEnd.Sound.CutXrun
+public import Zkvm.FiatShamir.Compile.Rom.Chain
+public import Zkvm.Verifier.Cost
+public import Zkvm.EndToEnd.Sound.Extractor
+import Zkvm.FiatShamir.Compile.Rom.Step
+import Zkvm.Extraction.Halting
+import Zkvm.Extraction.Extract
+import Pcs.Whir.Params.DescentCheck
+public import Zkvm.PcsBridge.OpeningIface
+public import Zkvm.Extraction.Merkle
+public import Zkvm.EndToEnd.Sound.Theorem
+import Zkvm.EndToEnd.Sound.Runs
 
 -- LeanVM/Protocol/EndToEnd/Sound/Avail.lean
 section

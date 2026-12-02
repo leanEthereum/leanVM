@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndKnow
+  Guest.EndKnow
 
   The aggregation guest's soundness, its witness named: the decoder that reads a statement and
   its witness off a valid execution's memory, and `MemoryGuestKnowledge` (`GuestKnowledgeSoundness`
@@ -9,12 +9,12 @@
 
 module
 
-public import LeanVM.Guest.EndLoc
-public import LeanVM.Guest.Located.Interface
-public import LeanVM.Guest.B1.Main.SoundV
-public import LeanVM.Guest.Binding
-public import LeanVM.Protocol.LeanVMSound
-public import LeanVM.Facts.BytecodeShape
+public import Guest.EndLoc
+public import Guest.Located.Interface
+public import Guest.Functions.Main.SoundV
+public import Guest.Binding
+public import Zkvm.EndToEnd.LeanVMSound
+public import Guest.Facts.BytecodeShape
 
 /-!
 # The guest's witness, named

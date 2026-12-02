@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.L5E
+  Guest.Functions.Main.L5E
 
   `main`'s children loop with its pops, every node exact on the memory, given each child's `verify_sub` call's trees
   exact (`mainGoalsRR_l5E`).
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.L5RPops
-public import LeanVM.Guest.B1.Main.MainHonestE
-public import LeanVM.Guest.Budget.BoundedE
-public import LeanVM.Guest.Exact.Kids
-public import LeanVM.Guest.Exact.FreeMain
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.L5RPops
+public import Guest.Functions.Main.MainHonestE
+public import Guest.CompletenessBounds.BoundedE
+public import Guest.Exact.Kids
+public import Guest.Exact.FreeMain
+public import Guest.Data.NameStrings
 
 /-!
 # The children loop, every node exact

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ChildListComplete
+  Guest.Functions.Digest.ChildListComplete
 
   `child_claim_list_any`'s frame loops `child_claim_list_any_loop0` and
   `child_claim_list_any_loop1`, completely and placed: from the chain buffer's states and the honest
@@ -8,13 +8,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListCLast
-public import LeanVM.Guest.B1.Digest.ClaimListComplete
-public import LeanVM.Guest.B1.Digest.PlacedLib
-public import LeanVM.Guest.B1.Digest.LoopComplete
-public import LeanVM.Guest.B1.Digest.ClaimListCChk
-public import LeanVM.Guest.B1.Main.KidsT
-public import LeanVM.Guest.Budget.Bounded
+public import Guest.Functions.Digest.ChildListCLast
+public import Guest.Functions.Digest.ClaimListComplete
+public import Guest.Functions.Digest.PlacedLib
+public import Guest.Functions.Digest.LoopComplete
+public import Guest.Functions.Digest.ClaimListCChk
+public import Guest.Functions.Main.KidsT
+public import Guest.CompletenessBounds.Bounded
 
 /-!
 # The frames of child claims, placed

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapCWin
+  Guest.CoreMode.HeapCWin
 
   The heap check in windows, what a function's (`HeapCWinF`) builds on: blocks by the recursors, the pass over a
   concatenation, the context stated once.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapC
-public import LeanVM.Guest.Memory.StaticRun
+public import Guest.CoreMode.HeapC
+public import Guest.Memory.StaticRun
 
 /-!
 # The heap check in windows

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CLvCommit
+  Guest.Functions.Whir.CLvCommit
 
   A non-final level's next commitment honestly: the message and its OOD nonce, the OOD grind,
   point and value, and the query nonce.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CLvMsg
-public import LeanVM.Guest.B1.Whir.CAtoms
-public import LeanVM.Guest.B1.Whir.CRoundsA
+public import Guest.Functions.Whir.CLvMsg
+public import Guest.Functions.Whir.CAtoms
+public import Guest.Functions.Whir.CRoundsA
 
 /-!
 # A non-final level's message, honestly

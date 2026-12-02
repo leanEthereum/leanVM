@@ -1,6 +1,6 @@
 module
 
-public import Statement.Field
+public import Common.Statement.Field
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
 /-!

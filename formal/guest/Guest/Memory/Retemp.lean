@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.Retemp
+  Guest.Memory.Retemp
 
   Re-choosing the temporaries of a call tree (range checks' and touches' cells): the same paths,
   `HeapBuf`s, placement, data and loads, valid on any reader that agrees with the old one on
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.Regions
-public import LeanVM.Guest.Memory.Fresh
+public import Guest.Memory.Regions
+public import Guest.Memory.Fresh
 
 /-!
 # Re-choosing temporaries

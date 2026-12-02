@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Bytecode
+  Guest.Bytecode
 
   The compiled aggregation guest as a `Program`, and the fetch lemma at every pc of its
   functions.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.Data.Functions
-import all LeanVM.Guest.Data.Functions
-import all Statement.Data.Bytecode
-import LeanVM.Guest.Fast.Assemble
-meta import LeanVM.Guest.KernelLit
-public import LeanVM.Guest.Code
-public import LeanVM.Guest.FunctionTable
-public import Statement.LeanVmGuest
+public import Guest.Data.Functions
+import all Guest.Data.Functions
+import all Guest.Statement.Data.Bytecode
+import Guest.Fast.Assemble
+meta import Guest.KernelLit
+public import Guest.Code
+public import Guest.FunctionTable
+public import Guest.Statement.LeanVmGuest
 
 /-!
 # The guest bytecode

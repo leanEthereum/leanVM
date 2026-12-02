@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.LoopAtP
+  Guest.Functions.Digest.LoopAtP
 
   A loop helper whose block is atoms placing nothing, placed within its frames by a tree popping its blocks'
   entries in order (`relAtInP_of_walk_loop`).
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.PlacedLib
-public import LeanVM.Guest.B1.Digest.LoopComplete
-public import LeanVM.Guest.B1.Digest.ClaimListCChk
-public import LeanVM.Guest.B1.Main.KidsT
-public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.B1.Main.RelAtInP
-public import LeanVM.Guest.B1.Main.MainPops
-public import LeanVM.Guest.Budget.BoundedL
+public import Guest.Functions.Digest.PlacedLib
+public import Guest.Functions.Digest.LoopComplete
+public import Guest.Functions.Digest.ClaimListCChk
+public import Guest.Functions.Main.KidsT
+public import Guest.CompletenessBounds.Bounded
+public import Guest.Functions.Main.RelAtInP
+public import Guest.Functions.Main.MainPops
+public import Guest.CompletenessBounds.BoundedL
 
 /-!
 # Loops of atoms, placed with their pops

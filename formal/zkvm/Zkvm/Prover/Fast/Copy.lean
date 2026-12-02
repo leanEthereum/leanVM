@@ -1,6 +1,6 @@
 import Lean
-import LeanVM.Prover.Fast.Arith
-import LeanVM.Prover.Fast.Sponge
+import Zkvm.Prover.Fast.Arith
+import Zkvm.Prover.Fast.Sponge
 
 /-!
 # Copies of definitions, compiled with `E`'s word-level arithmetic

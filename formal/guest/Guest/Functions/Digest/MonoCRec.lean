@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.MonoCRec
+  Guest.Functions.Digest.MonoCRec
 
   The claims of the gap walk, completely: on an evaluated valuation whose hints are the honest gaps,
   the walk's pointers, its cells, and its side atoms hold at honest slots.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.MonoCChk
-public import LeanVM.Guest.B1.Digest.ChildListCRec
+public import Guest.Functions.Digest.MonoCChk
+public import Guest.Functions.Digest.ChildListCRec
 
 /-!
 # The gap walk, completely

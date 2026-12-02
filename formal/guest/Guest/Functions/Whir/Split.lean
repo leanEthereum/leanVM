@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.Split
+  Guest.Functions.Whir.Split
 
   The Spec's stacked WHIR opening split at the terminal the guest checks apart: `whirOpen`, then
   the terminal's check, and the names of `open_stacked`'s specializations.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.WhirTarget
-public import LeanVM.Protocol.Compile.Prog
-public import LeanVM.Guest.B1.Common.Spec
-public import Statement.Verifier.Sumcheck
-public import Statement.Verifier.Whir
+public import Pcs.Verifier.WhirTarget
+public import Iop.RoundByRound.Prog
+public import Guest.Functions.Common.Spec
+public import Iop.Statement.Sumcheck
+public import Pcs.Statement.Whir
 
 /-!
 # `verifyWhir`, split at its terminal

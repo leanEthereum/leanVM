@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssSegPops
+  Guest.Functions.Sig.XmssSegPops
 
   The witness-stream entries leanXMSS's check inline in `main_loop2` pops: on every valuation holding the values its completeness hints (`XSegVals`), the leaf index's shifts and windows, then per layer the randomizer, the digit words, the chains' starts and the siblings (`xSegPops`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssSegComplete
-public import LeanVM.Guest.B1.Sig.XmssWinPops
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+public import Guest.Functions.Sig.XmssSegComplete
+public import Guest.Functions.Sig.XmssWinPops
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop2»
 
 /-!
 # The check's pops

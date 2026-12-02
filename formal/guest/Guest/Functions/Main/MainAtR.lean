@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Main.MainAtR
+  Guest.Functions.Main.MainAtR
 
   `main` placed within its words, its callees' trees satisfying predicates of the memory.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainAt
-public import LeanVM.Guest.Budget.BoundedR
-import LeanVM.Guest.LitRef
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainAt
+public import Guest.CompletenessBounds.BoundedR
+import Guest.LitRef
+public import Guest.Data.NameStrings
 
 /-!
 # `main`, placed, its callees' predicates of the memory

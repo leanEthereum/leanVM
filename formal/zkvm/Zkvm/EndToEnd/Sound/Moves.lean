@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Sound.Moves
+  Zkvm.EndToEnd.Sound.Moves
 
   The prover moves a verifier program allows: a structural predicate on programs of the verifier
   language (the bits of its proofs of work, whether it reads commitments, what it returns, and
@@ -9,12 +9,12 @@
 
 module
 
-public import LeanVM.Protocol.Compile.SpecRules.Grind
-import LeanVM.Protocol.Verifier.Phases
-public import LeanVM.Protocol.Verifier.KeccakPack
-public import LeanVM.Protocol.Compile.Spec
-public import Statement.Verifier.Lib
-import LeanVM.ToMathlib.List
+public import Pcs.Rom.SpecRules.Grind
+import Zkvm.Verifier.Phases
+public import Zkvm.Verifier.KeccakPack
+public import Iop.RoundByRound.Spec
+public import Zkvm.Statement.Verifier.Lib
+import Iop.ToMathlib.List
 
 /-!
 # The prover moves of the leanVM verifier

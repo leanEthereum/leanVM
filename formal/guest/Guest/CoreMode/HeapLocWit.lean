@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLocWit
+  Guest.CoreMode.HeapLocWit
 
   What the lean heap walk's items at a position establish: each witness's cell or run written, a product's factors,
   and so each needed signature cell and run at the statement's slots.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocCall
-public import LeanVM.Guest.CoreMode.HeapLocFact
+public import Guest.CoreMode.HeapLocCall
+public import Guest.CoreMode.HeapLocFact
 
 /-!
 # Witnesses

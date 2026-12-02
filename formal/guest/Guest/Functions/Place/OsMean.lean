@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.OsMean
+  Guest.Functions.Place.OsMean
 
   open_stacked's callees by name: their meanings, a call relation dispatching on them, and the
   callees' placed completeness from a body proved at it on every memory.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Lift.OsCallees
-public import LeanVM.Guest.B1.Whir.Flat
-public import LeanVM.Guest.B1.Bits.GrindPlaced
-public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Lift.OsCallees
+public import Guest.Functions.Whir.Flat
+public import Guest.Functions.Bits.GrindPlaced
+public import Guest.Functions.Tables.FlatAt
+public import Guest.Data.NameStrings
 
 /-!
 # The callees' meanings, by name

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Bridge.PairDefs
+  Guest.Bridge.PairDefs
 
   The data check the computed hints' bridge reads of each function: every value a computed hint names at its certificate cell in the frame, and every buffer it writes or reads allocated on every path.
 -/
 
 module
 
-public import LeanVM.Guest.Memory.HintsCheck
-public import LeanVM.Guest.Memory.Static
+public import Guest.Memory.HintsCheck
+public import Guest.Memory.Static
 
 /-!
 # The computed hints' cells

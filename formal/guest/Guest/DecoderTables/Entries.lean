@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Guest.DecoderTables.GuestTablesCheck
-public import LeanVM.Guest.Located.ReplayFast
+public import Guest.DecoderTables.GuestTablesCheck
+public import Guest.Located.ReplayFast
 
 /-!
 # The replay's entry keys, from the guest's tables

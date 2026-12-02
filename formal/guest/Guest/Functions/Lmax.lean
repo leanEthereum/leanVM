@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Lmax
+  Guest.Functions.Lmax
 
   The largest of a list of naturals (`lmax`), which callees' bounds over their parameters' ranges are.
 -/
@@ -7,7 +7,7 @@
 module
 
 public import Mathlib.Order.MinMax
-import LeanVM.ToMathlib.List
+import Iop.ToMathlib.List
 
 namespace LeanVM.Guest.B1
 

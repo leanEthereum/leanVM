@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.Bridge.Cells
+  Guest.Bridge.Cells
 
   The hint bridge's cells: where a compiled hint's operands sit, and the inverse's `HintOk`.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.Defs
-public import LeanVM.Guest.Exact.Defs
-public import LeanVM.Prover.ExecuteCompleteHint
+public import Guest.Bridge.Defs
+public import Guest.Exact.Defs
+public import Isa.Execute.CompleteHint
 
 /-!
 # The hint bridge's cells

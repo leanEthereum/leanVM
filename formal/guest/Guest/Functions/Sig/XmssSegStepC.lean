@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssSegStepC
+  Guest.Functions.Sig.XmssSegStepC
 
   leanXMSS's chain step inline in `main_loop2`, for completeness: the step clamped to the chains,
   steps and powers the codeword uses, its reads below the codeword's base; a block completing
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssStep
-public import LeanVM.Guest.B1.Sig.XmssSegT
-public import LeanVM.Guest.B1.Sig.CompleteKit
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+public import Guest.Functions.Sig.XmssStep
+public import Guest.Functions.Sig.XmssSegT
+public import Guest.Functions.Sig.CompleteKit
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop2»
 
 /-!
 # The chain step in `main_loop2`, complete

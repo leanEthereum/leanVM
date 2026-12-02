@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.Bridge.JumpCellsSound
+  Guest.Bridge.JumpCellsSound
 
   What the jump cells' checks give: a body's conditions and selectors, its statements at every aligned position, and a loop helper's last call.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.JumpCellsDefs
-public import LeanVM.Guest.Bridge.AlignSpec
-public import LeanVM.Guest.Memory.StaticSound
-public import LeanVM.Guest.Bridge.Track
-import LeanVM.Guest.StmtsAppend
+public import Guest.Bridge.JumpCellsDefs
+public import Guest.Bridge.AlignSpec
+public import Guest.Memory.StaticSound
+public import Guest.Bridge.Track
+import Guest.StmtsAppend
 
 /-!
 # The jump cells' checks

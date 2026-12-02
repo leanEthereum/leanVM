@@ -1,14 +1,14 @@
 /-
-  LeanVM.Protocol.Whir.Complete.OpeningProof
+  Pcs.Whir.Complete.OpeningProof
 
   Perfect completeness of the stacked WHIR opening: `OpeningComplete`.
 -/
 
 module
 
-import LeanVM.Protocol.Whir.Complete.Levels
-public import LeanVM.Protocol.Whir.Complete.Opening
-public import LeanVM.Protocol.Verifier.StackedPhases
+import Pcs.Whir.Complete.Levels
+public import Pcs.Whir.Complete.Opening
+public import Pcs.Verifier.StackedPhases
 
 /-!
 # Completeness of the stacked opening

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.KernelRfl
+  Guest.KernelRfl
 
   `kernel_rfl`, the tactic: an `↔` closed by `Iff.rfl`, or a closed `=` by `rfl`, the two sides'
   definitional equality checked by the kernel only.

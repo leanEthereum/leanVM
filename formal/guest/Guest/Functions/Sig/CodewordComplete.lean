@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Sig.CodewordComplete
+  Guest.Functions.Sig.CodewordComplete
 
   A WOTS+C codeword's group completes from any valuation, dispatching on the digits hinted.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.CwComplete
-public import LeanVM.Guest.B1.Sig.Codeword
+public import Guest.Functions.Sig.CwComplete
+public import Guest.Functions.Sig.Codeword
 
 /-!
 # A codeword's group, complete

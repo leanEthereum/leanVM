@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.gkr_last_layers.Data
+  Guest.CoreMode.Fn.gkr_last_layers.Data
 
   `gkr_last_layers`'s own routing data (`CoreMode/FnReg.lean`): its callers.
 -/
 
 module
 
-public meta import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
+public meta import Guest.CoreRef
+public import Guest.Data.NameStrings
+public import Guest.Renumber
 
 namespace LeanVM.Guest.CoreMode.Own.gkr_last_layers
 

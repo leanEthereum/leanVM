@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkKit
-public import LeanVM.Ram.Price.Decoder.LinkLanes
-public import LeanVM.Ram.Price.Decoder.Key
-public import LeanVM.Ram.Price.Extractor.LinkTransforms
+public import Guest.Cost.Price.Decoder.LinkKit
+public import Guest.Cost.Price.Decoder.LinkLanes
+public import Guest.Cost.Price.Decoder.Key
+public import Zkvm.Cost.Price.Extractor.LinkTransforms
 
 /-!
 # The decoder compiled: the readers' reads

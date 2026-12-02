@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.EmitKH
+  Guest.Emit.EmitKH
 
   The kernel walk of the emitter with a companion state threaded alongside, for checks that ride
   the emitter's run (completeness): the emitter's state unchanged (`walkLH_fst`).
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.EmitK
+public import Guest.Emit.EmitK
 
 /-!
 # A companion to the kernel walk

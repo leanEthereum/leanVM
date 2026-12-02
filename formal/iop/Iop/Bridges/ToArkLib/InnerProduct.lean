@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.InnerProduct
+  Iop.Bridges.ToArkLib.InnerProduct
 
   The inner-product interface on a hypercube table: a query is a weight on the cube, the answer
   is the weighted sum of the table. Candidate for ArkLib.

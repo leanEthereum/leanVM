@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Typed.Append
+  Zkvm.Bridges.ToArkLib.Typed.Append
 
   Two typed front components in sequence: their trees, samplers, errors and provers appended,
   their verdicts chained. Completeness composes, and round-by-round knowledge soundness composes
@@ -9,7 +9,7 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Typed.Component
+public import Zkvm.Bridges.ToArkLib.Typed.Component
 
 /-!
 # Front components in sequence

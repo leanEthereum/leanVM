@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.Flushes
+  Zkvm.EndToEnd.Complete.Flushes
 
   The verifier's instruction tables are the leanISA instance's: their bus flushes evaluate
   to the instance's flush tuples, their count columns are the instance's, and their constraints
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.FlushesCount
-public import LeanVM.Protocol.LeanIsa
-import LeanVM.Protocol.Verifier
+public import Zkvm.EndToEnd.Complete.FlushesCount
+public import Zkvm.Piop.LeanIsa
+import Zkvm.Verifier
 
 /-!
 # The verifier tables are the instance's

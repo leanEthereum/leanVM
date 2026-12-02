@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Batch.Node
+  Guest.Batch.Node
 
   A node's batching as the statement states it (`NodeRelation`: the program `nodeBatchingProgram` run on the stream
   of the children's claims and the hints) is the guest program's transcript `batch`.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.Batch.Prog
-public import LeanVM.Protocol.Verifier.DeferredShape
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.WithHashBridge
-public import LeanVM.Guest.WithHash
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Facts.BytecodeShape
+public import Guest.Batch.Prog
+public import Zkvm.Verifier.DeferredShape
+public import Zkvm.FiatShamir.WithHash
+public import Guest.WithHashBridge
+public import Guest.WithHash
+public import Guest.AcceptableChild
+public import Guest.Facts.BytecodeShape
 
 /-!
 # A node's batching

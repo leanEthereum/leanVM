@@ -1,10 +1,10 @@
-import LeanVM.Guest.Data.Functions
-import LeanVM.Guest.Code
-import LeanVM.Guest.Data.Source
-import LeanVMTests.Guest.Manifest
-import LeanVMTests.Guest.Programs
-import LeanVM.Guest.Expand
-import LeanVM.Guest.Interp
+import Guest.Data.Functions
+import Guest.Code
+import Guest.Data.Source
+import GuestTests.Manifest
+import GuestTests.Programs
+import Guest.Expand
+import Guest.Interp
 
 -- tests/LeanVMTests/Guest/Data.lean
 section

@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.CoreMode.HeapFactWit
+  Guest.CoreMode.HeapFactWit
 
   The heap check's witnesses on facts: each read's cell written from the few facts its witness cites.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapFact
+public import Guest.CoreMode.HeapFact
 
 /-!
 # Witnesses on facts

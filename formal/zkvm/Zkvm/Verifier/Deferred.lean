@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Verifier.Deferred
+  Zkvm.Verifier.Deferred
 
   The deferring verifier, its claims true, is the deployed verifier: a proof the deferring
   verifier accepts under the deployed IV, with true claims on the fixed polynomials, the deployed
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Facts.Verifier
-public import LeanVM.Protocol.Verifier.ClaimHolds
-public import LeanVM.Protocol.Verifier.Claims
-import LeanVM.Protocol.Compile.Prog
-import LeanVM.Protocol.WithHash
-import LeanVM.Protocol.WithHashBridge
+public import Zkvm.Facts.Verifier
+public import Zkvm.Verifier.ClaimHolds
+public import Zkvm.Verifier.Claims
+import Iop.RoundByRound.Prog
+import Zkvm.FiatShamir.WithHash
+import Zkvm.FiatShamir.WithHashBridge
 public import CompPoly.Univariate.Basic
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core

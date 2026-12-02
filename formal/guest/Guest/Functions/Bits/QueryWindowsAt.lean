@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Bits.QueryWindowsAt
+  Guest.Functions.Bits.QueryWindowsAt
 
   `decode_query_windows` complete in the placed form `open_stacked`'s squeeze loop takes: its
   frame's `wins` run holds the honest windows, the caller's words its positions and pointers.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.QueryWindowsComplete
-public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.Memory.PopsNil
-public import LeanVM.Guest.B1.Main.RelAtInE
-public import LeanVM.Guest.Exact.Free
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Bits.QueryWindowsComplete
+public import Guest.Memory.LiftPure
+public import Guest.Memory.PopsNil
+public import Guest.Functions.Main.RelAtInE
+public import Guest.Exact.Free
+import Guest.ValRef
+import Guest.Data.ValNames.«decode_query_windows__L»
+import Guest.StmtsAppend
 
 /-!
 # `decode_query_windows`, placed (`guests/lean_ethereum.py`)

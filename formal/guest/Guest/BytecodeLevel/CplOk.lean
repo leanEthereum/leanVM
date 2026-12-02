@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B2C.CplOk
+  Guest.BytecodeLevel.CplOk
 
   What B2's completeness takes of each compiled function.
 -/
 
 module
 
-public import LeanVM.Guest.B2C.CplSpec
-public import LeanVM.Guest.B2C.Frame
+public import Guest.BytecodeLevel.CplSpec
+public import Guest.BytecodeLevel.Frame
 
 /-!
 # A function's completeness

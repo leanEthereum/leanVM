@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesMainW
+  Guest.Functions.Opening.QueriesMainW
 
   `opening_queries` is sound with its queries named: the witness `oqsOf`, read off its frame and
   its loop's frames.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesW
-import LeanVM.Guest.Value.FieldBits
+public import Guest.Functions.Opening.QueriesW
+import Guest.Value.FieldBits
 
 /-!
 # `opening_queries`, its queries named

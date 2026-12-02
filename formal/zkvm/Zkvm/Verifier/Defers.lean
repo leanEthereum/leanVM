@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Verifier.Defers
+  Zkvm.Verifier.Defers
 
   A proof the leanVM verifier accepts is accepted by the deferring verifier, under the IV the
   verifier hashes, with exactly one claim on the bytecode, and that claim is true.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.DeferredShape
-public import LeanVM.Protocol.Verifier.ClaimHolds
-public import Statement.LeanVm
-import LeanVM.Protocol.WithHashBridge
+public import Zkvm.Verifier.DeferredShape
+public import Zkvm.Verifier.ClaimHolds
+public import Zkvm.Statement.LeanVm
+import Zkvm.FiatShamir.WithHashBridge
 
 /-!
 # The claim an accepted proof defers

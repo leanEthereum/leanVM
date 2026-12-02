@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.SqAt
+  Guest.Functions.Place.SqAt
 
   `open_stacked`'s squeeze loop placed (`RelAtIn`): one iteration, its decode call before
   its tail's, and the loop from its first iteration `g^e`, its decoders' frame runs its data.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.QueryWindowsAt
-public import LeanVM.Guest.B1.Whir.SqLoop
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«level_positions__L_loop0»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Bits.QueryWindowsAt
+public import Guest.Functions.Whir.SqLoop
+import Guest.ValRef
+import Guest.Data.ValNames.«level_positions__L_loop0»
+import Guest.StmtsAppend
 
 /-!
 # The squeeze loop, placed

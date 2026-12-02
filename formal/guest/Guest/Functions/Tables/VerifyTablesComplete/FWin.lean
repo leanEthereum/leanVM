@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.FWin
+  Guest.Functions.Tables.VerifyTablesComplete.FWin
 
   The honest window `x@9 ..< air_acc@6+1`: on a memory holding the evaluations at the cursor, `fp_w`,
   the challenges' products and the equality prefix, every statement of the window holds of the
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.FData
-public import LeanVM.Guest.B1.Tables.VtC.FEvals
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTablesComplete.FData
+public import Guest.Functions.Tables.VerifyTablesComplete.FEvals
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The honest window

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.Alloc
+  Guest.Memory.Alloc
 
   The bump allocator of an honest evaluation, in the Rust runner's order: every call instance's
   frame, a loop's frames together at its entry, then the `HeapBuf`s and callees in execution
@@ -9,8 +9,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.Eval
-public import LeanVM.Guest.Memory.Image
+public import Guest.Memory.Eval
+public import Guest.Memory.Image
 
 /-!
 # Placing a call tree

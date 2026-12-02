@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Lift.LeafOkR
+  Guest.Lift.LeafOkR
 
   `Stmt.leafOkList` on `Stmt`'s recursor, which the kernel unfolds in fewer steps than the equation compiler's
   structural recursion, for the kernel checks of long leaf bodies.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.LiftPure
+public import Guest.Memory.LiftPure
 
 namespace LeanVM.Guest.Lift
 

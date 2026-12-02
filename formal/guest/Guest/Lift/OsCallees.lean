@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Lift.OsCallees
+  Guest.Lift.OsCallees
 
   `open_stacked`'s callees complete in the uniform placed form, on the regions they load:
   `CompleteRelRegD`, from each callee's `Rel`-level meaning and a kernel check of its body.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.Lift.RegD
-public import LeanVM.Guest.B1.Fs.MessageComplete
-public import LeanVM.Guest.B1.Fs.SqueezePoint
-public import LeanVM.Guest.B1.Fs.TailRound
-public import LeanVM.Guest.B1.Merkle.CapLinksAll
-public import LeanVM.Guest.B1.Eq.FoldFinal
-public import LeanVM.Guest.B1.Whir.IsZero
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Lift.RegD
+public import Guest.Functions.FiatShamir.MessageComplete
+public import Guest.Functions.FiatShamir.SqueezePoint
+public import Guest.Functions.FiatShamir.TailRound
+public import Guest.Functions.Merkle.CapLinksAll
+public import Guest.Functions.Eq.FoldFinal
+public import Guest.Functions.Whir.IsZero
+public import Guest.Data.NameStrings
 
 /-!
 # `open_stacked`'s callees, placed on their regions

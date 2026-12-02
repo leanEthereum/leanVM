@@ -1,5 +1,5 @@
 /-
-  LeanVM.Cli.Execute
+  Zkvm.Cli.Execute
 
   The statement's executor (`Statement.Prover.Execute`) with the program's decoded instructions
   given, for the drivers that run one program on several cases. No proof imports it.
@@ -7,7 +7,7 @@
 
 module
 
-public import Statement.Prover.Execute
+public import Isa.Statement.Execute
 
 /-!
 # The executor, the program decoded once

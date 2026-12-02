@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.BStack
+  Guest.Functions.Tables.VerifyTablesComplete.BStack
 
   `stackOffsets`' offsets are aligned to their blocks' sizes, and inside any power of two the
   blocks fit in.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Placement.Common
+public import Guest.Functions.Placement.Common
 
 /-!
 # Aligned stacks

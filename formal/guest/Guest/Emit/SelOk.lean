@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.Emit.SelOk
+  Guest.Emit.SelOk
 
   The selector-bound test of the verified emitter at a `match` or a dispatch, and its soundness.
 -/
 
 module
 
-public import LeanVM.Guest.Emit.Emit
-public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.CoreLemmas
-public import LeanVM.Guest.Local.Step
+public import Guest.Emit.Emit
+public import Guest.CheckSound
+public import Guest.CoreLemmas
+public import Guest.Local.Step
 
 /-!
 # A selector's bound

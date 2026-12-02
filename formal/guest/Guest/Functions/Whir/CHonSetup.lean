@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonSetup
+  Guest.Functions.Whir.CHonSetup
 
   The honest data of an accepting run of the stacked opening and what the run gives of it.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonRun
-public import LeanVM.Guest.B1.Whir.CHonBuf
-public import LeanVM.Guest.B1.Whir.CCaps
-public import LeanVM.Guest.B1.Whir.FactsAll
-public import LeanVM.Guest.B1.Place.OsSpec
-public import LeanVM.Guest.B1.Place.OsProtoSpec
+public import Guest.Functions.Whir.CHonRun
+public import Guest.Functions.Whir.CHonBuf
+public import Guest.Functions.Whir.CCaps
+public import Guest.Functions.Whir.FactsAll
+public import Guest.Functions.Place.OsSpec
+public import Guest.Functions.Place.OsProtoSpec
 
 /-!
 # The honest data of a run

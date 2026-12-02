@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.Interface
+  Guest.Functions.Digest.Interface
 
   The interface of B1's digest functions (the statement's digest, the claim lists' digests, the
   DA root list's digest, a DA slot's coverage): what each computes, and the statements that its
@@ -8,24 +8,24 @@
 
 module
 
-import LeanVM.Guest.B1.Common.Sponge
-import Statement.LeanVmGuest
+import Guest.Functions.Common.Sponge
+import Guest.Statement.LeanVmGuest
 import LeanXmss.Scheme
-public import Statement.LeanSphincs
-public import Statement.LeanXmss
+public import Sphincs.Statement.LeanSphincs
+public import LeanXmss.Statement.LeanXmss
 import LeanDa.Scheme
-public import Statement.Fast.Keccak
+public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.Value.KeccakLayout
-public import LeanVM.Guest.CoreData
-import LeanVM.Facts.Verifier
-import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.GuestConst
+public import Guest.Functions.Common.Basic
+public import Guest.Value.KeccakLayout
+public import Guest.CoreData
+import Zkvm.Facts.Verifier
+import Guest.Functions.Common.Find
+import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-public import LeanVM.Guest.Data.NameStrings
+import Guest.Data.Consts
+public import Guest.Data.NameStrings
 
 /-!
 # The digests: meanings (TRIAGE G #86-89, #94, #95)

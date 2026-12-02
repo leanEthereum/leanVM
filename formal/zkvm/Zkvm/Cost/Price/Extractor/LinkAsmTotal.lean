@@ -1,15 +1,15 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkAsmEntry
-public import LeanVM.Ram.Price.Extractor.LinkParts
-public import LeanVM.Ram.Price.Extractor.LinkAsmCertificates
-public import LeanVM.Ram.Price.Extractor.LinkAsmDecode
-public import LeanVM.Ram.Price.Extractor.LinkAsmSponge
-public import LeanVM.Ram.Price.Extractor.LinkAsmRunner
-public import LeanVM.Facts.LayoutBound
-public import LeanVM.Protocol.Extraction.AS.Announced
-public import LeanVM.Ram.InputBound
-import LeanVM.Facts.Encode
+public import Zkvm.Cost.Price.Extractor.LinkAsmEntry
+public import Zkvm.Cost.Price.Extractor.LinkParts
+public import Zkvm.Cost.Price.Extractor.LinkAsmCertificates
+public import Zkvm.Cost.Price.Extractor.LinkAsmDecode
+public import Zkvm.Cost.Price.Extractor.LinkAsmSponge
+public import Zkvm.Cost.Price.Extractor.LinkAsmRunner
+public import Zkvm.Facts.LayoutBound
+public import Zkvm.Extraction.AgreementSet.Announced
+public import Zkvm.Cost.InputBound
+import Zkvm.Facts.Encode
 
 /-!
 # Compiled prices: the extractor's total

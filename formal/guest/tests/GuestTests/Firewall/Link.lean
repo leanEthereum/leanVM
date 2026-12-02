@@ -1,5 +1,5 @@
 /-
-  LeanVMTests.Firewall.Link
+  GuestTests.Firewall.Link
 
   The firewall canary's glue: it imports the check privately, so what imports it does not see the
   data.
@@ -7,7 +7,7 @@
 
 module
 
-import LeanVMTests.Firewall.Check
+import GuestTests.Firewall.Check
 
 namespace LeanVMTests.Firewall
 

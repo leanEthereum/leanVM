@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.RingFields
+  Pcs.RingFields
 
   The facts about leanVM's fields that ring switching rests on: a word of `K` is its bits packed
   by the powers of `x`, the Frobenius periods, the injectivity of ring switching over
@@ -9,8 +9,8 @@
 
 module
 
-public import LeanVM.Parameters.Field
-public import LeanVM.Protocol.ToArkLib.FrobeniusMap
+public import Common.FieldBits
+public import Pcs.Bridges.ToArkLib.FrobeniusMap
 import Mathlib.Algebra.CharP.Reduced
 import Mathlib.FieldTheory.Finite.Basic
 import Mathlib.LinearAlgebra.Vandermonde

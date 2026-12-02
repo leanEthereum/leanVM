@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.SelectorTablesAt
+  Guest.Functions.Selectors.SelectorTablesAt
 
   `selector_tables` is complete in the uniform placed form (`CompleteAtD`): its buffer at the bump
   allocator's position, returned.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.SelectorTablesComplete
-public import LeanVM.Guest.B1.Tables.FlatAtT
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«selector_tables»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Selectors.SelectorTablesComplete
+public import Guest.Functions.Tables.FlatAtT
+import Guest.ValRef
+import Guest.Data.ValNames.«selector_tables»
+public import Guest.Data.NameStrings
 
 /-!
 # `selector_tables`, placed

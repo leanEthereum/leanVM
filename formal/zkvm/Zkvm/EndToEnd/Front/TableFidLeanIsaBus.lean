@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsaBus
+  Zkvm.EndToEnd.Front.TableFidLeanIsaBus
 
   The bus phase's result on what it read, at the verifier's layout and the leanISA instance: the
   verifier's per-table forms and per-side totals are the protocol's, evaluated at any values of the
@@ -8,19 +8,19 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsaRows
-import LeanVM.Protocol.EndToEnd.Front.TablePhase
-public import LeanVM.Protocol.EndToEnd.Front.BusStack
-public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
-public import LeanVM.Protocol.EndToEnd.Complete.BusLayout
-import LeanVM.Protocol.EndToEnd.Front.BusPadding
-import LeanVM.Protocol.EndToEnd.Front.EqKernel
-public import LeanVM.Protocol.EndToEnd.Front.InstanceWith
-public import LeanVM.Protocol.TableSumcheck
-public import LeanVM.Protocol.EndToEnd.Front.TablePhase
-public import LeanVM.Protocol.EndToEnd.Complete.BusTables
-import LeanVM.ToMathlib.List
-import LeanVM.ToMathlib.Finset
+public import Zkvm.EndToEnd.Front.TableFidLeanIsaRows
+import Zkvm.EndToEnd.Front.TablePhase
+public import Zkvm.EndToEnd.Front.BusStack
+public import Zkvm.EndToEnd.Front.LayoutInstance
+public import Zkvm.EndToEnd.Complete.BusLayout
+import Zkvm.EndToEnd.Front.BusPadding
+import Zkvm.EndToEnd.Front.EqKernel
+public import Zkvm.EndToEnd.Front.InstanceWith
+public import Zkvm.Piop.TableSumcheck
+public import Zkvm.EndToEnd.Front.TablePhase
+public import Zkvm.EndToEnd.Complete.BusTables
+import Iop.ToMathlib.List
+import Iop.ToMathlib.Finset
 
 /-!
 # The bus phase's forms and totals are the protocol's

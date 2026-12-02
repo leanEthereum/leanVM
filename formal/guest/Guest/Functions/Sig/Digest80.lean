@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.Digest80
+  Guest.Functions.Sig.Digest80
 
   The 80-byte message digest both verifiers hash in one block (`keccak(…, tail=[ρ, 0, 0, 0],
   len=80)`): its output's first cells are the hash of the five cells.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.Merkle
+public import Guest.Functions.Sig.Merkle
 
 /-!
 # The 80-byte digest

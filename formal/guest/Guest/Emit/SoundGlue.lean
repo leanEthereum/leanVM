@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Emit.SoundGlue
+  Guest.Emit.SoundGlue
 
   The emitter's soundness on the guest: `RunSound j` of a function whose emitter checks pass.
 -/
 
 module
 
-public import LeanVM.Guest.Emit.Sound
-public import LeanVM.Guest.Emit.Spec
+public import Guest.Emit.Sound
+public import Guest.Emit.Spec
 
 /-!
 # `RunSound` from the emitter's checks

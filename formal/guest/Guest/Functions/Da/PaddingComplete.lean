@@ -1,20 +1,20 @@
 /-
-  LeanVM.Guest.B1.Da.PaddingComplete
+  Guest.Functions.Da.PaddingComplete
 
   `da_padding`, completely: a row count `1 ≤ r ≤ LeanDa.maxRows` gives the core IR relation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.Padding
-public import LeanVM.Guest.B1.Digest.CompleteSmall
-public import LeanVM.Guest.GuestConst
+public import Guest.Functions.Da.Padding
+public import Guest.Functions.Digest.CompleteSmall
+public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_padding»
-meta import LeanVM.Guest.KernelRfl
-public import LeanVM.Guest.Data.NameStrings
+import Guest.Data.Consts
+import Guest.ValRef
+import Guest.Data.ValNames.«da_padding»
+meta import Guest.KernelRfl
+public import Guest.Data.NameStrings
 
 /-!
 # `da_padding`, completely

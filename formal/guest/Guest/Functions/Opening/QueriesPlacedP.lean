@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPlacedP
+  Guest.Functions.Opening.QueriesPlacedP
 
   A level-0 iteration of `opening_queries`' loop and the loop, placed with their pops (`RelAtInP`):
   the honest rows and siblings, query by query.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlacedL
-public import LeanVM.Guest.B1.Opening.QueriesPops
-public import LeanVM.Guest.B1.Main.RelAtInP
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Opening.QueriesPlacedL
+public import Guest.Functions.Opening.QueriesPops
+public import Guest.Functions.Main.RelAtInP
+import Guest.StmtsAppend
 
 /-!
 # The level-0 loop, placed with its pops

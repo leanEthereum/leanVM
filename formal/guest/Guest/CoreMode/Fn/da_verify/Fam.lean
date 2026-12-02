@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.da_verify.Fam
+  Guest.CoreMode.Fn.da_verify.Fam
 
   `da_verify`'s own residual families (`CoreMode/FnReg.lean`): its blob count and gap.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
-public meta import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.GuestConst
-import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.CoreRes
+public meta import Guest.CoreRef
+public import Guest.GuestConst
+import Guest.Data.Consts
+import Guest.ValRef
+import Guest.Data.ValNames.«da_verify»
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode
 

@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerCB
+  Guest.Functions.KeccakGkr.LayerCB
 
   `keccak_layer`'s instance weights and Horner sections, completely.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerSecB
-public import LeanVM.Guest.B1.KeccakGkr.LayerCA
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+public import Guest.Functions.KeccakGkr.LayerSecB
+public import Guest.Functions.KeccakGkr.LayerCA
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
 
 /-!
 # The instance weights and the product at `s`, completely

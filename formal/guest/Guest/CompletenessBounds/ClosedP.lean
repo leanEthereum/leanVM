@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Budget.ClosedP
+  Guest.CompletenessBounds.ClosedP
 
   `main` within the deployed budget with its tree's pops (`MainCompleteP`), every family's pops instantiated:
   each child's claim lists' digests popping their slots' pushes. The deployed instance's trees and pops are in
@@ -8,18 +8,18 @@
 
 module
 
-public import LeanVM.Guest.Budget.ClosedDefs
-public import LeanVM.Guest.Budget.DeployedBudget
-public import LeanVM.Guest.Count.VsWordsOs
-public import LeanVM.Guest.B1.Main.VerifySubGoals
-public import LeanVM.Guest.B2C.RunsConsec
-public import LeanVM.Guest.B1.Whir.CRecHos
-public import LeanVM.Guest.B1.Place.ArmPops
-public import LeanVM.Guest.B1.Place.OsFinal
-public import LeanVM.Guest.B1.Main.L5RPops
-public import LeanVM.Guest.B1.Main.MainPopsSR
-public import LeanVM.Guest.B1.Main.MainGoalsClR
-public import LeanVM.Guest.B1.Main.MainGoalsHClTBP
+public import Guest.CompletenessBounds.ClosedDefs
+public import Guest.CompletenessBounds.DeployedBudget
+public import Guest.Count.VsWordsOs
+public import Guest.Functions.Main.VerifySubGoals
+public import Guest.BytecodeLevel.RunsConsec
+public import Guest.Functions.Whir.CRecHos
+public import Guest.Functions.Place.ArmPops
+public import Guest.Functions.Place.OsFinal
+public import Guest.Functions.Main.L5RPops
+public import Guest.Functions.Main.MainPopsSR
+public import Guest.Functions.Main.MainGoalsClR
+public import Guest.Functions.Main.MainGoalsHClTBP
 
 /-!
 # `main` within the deployed budget, with its pops

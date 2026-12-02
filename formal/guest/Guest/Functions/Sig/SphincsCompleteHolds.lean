@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsCompleteHolds
+  Guest.Functions.Sig.SphincsCompleteHolds
 
   leanSPHINCS's guest functions are complete (`SphincsCompleteSpecs`): `sp_wots`
   and `verify_sig_lean_sphincs`.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SpWotsCompleteStmt
-public import LeanVM.Guest.B1.Sig.SphincsComplete
-public import LeanVM.Guest.B1.Sig.SphincsCompleteConv
+public import Guest.Functions.Sig.SpWotsCompleteStmt
+public import Guest.Functions.Sig.SphincsComplete
+public import Guest.Functions.Sig.SphincsCompleteConv
 
 namespace LeanVM.Guest.B1.Sig
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Core
+  Guest.CoreMode.Core
 
   The core route's frame predicate (`CoreAt`) and its frame interface (`frameSpec_core`), for a
   function of atoms, calls and one return: the frame walk's facts, the entry cells written, and every
@@ -8,18 +8,18 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.FrameSound
-public import LeanVM.Guest.CoreMode.PairHeap
-public import LeanVM.Guest.CoreMode.Post
-public import LeanVM.Guest.CoreMode.Spec
-public import LeanVM.Guest.CoreMode.HintW
-public import LeanVM.Guest.CoreMode.PairC
-public import LeanVM.Guest.Mode.InvDefs
-public import LeanVM.Guest.Bridge.JumpCellsSound
-public import LeanVM.Guest.Bridge.AlignJump
-public import LeanVM.Guest.Mode.HintsCtx
-public import LeanVM.Guest.CoreMode.StmtWalk
-public import LeanVM.Guest.CoreMode.HeapCSpec
+public import Guest.CoreMode.FrameSound
+public import Guest.CoreMode.PairHeap
+public import Guest.CoreMode.Post
+public import Guest.CoreMode.Spec
+public import Guest.CoreMode.HintW
+public import Guest.CoreMode.PairC
+public import Guest.Mode.InvDefs
+public import Guest.Bridge.JumpCellsSound
+public import Guest.Bridge.AlignJump
+public import Guest.Mode.HintsCtx
+public import Guest.CoreMode.StmtWalk
+public import Guest.CoreMode.HeapCSpec
 
 /-!
 # The core route's frame interface

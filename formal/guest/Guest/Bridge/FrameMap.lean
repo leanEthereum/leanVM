@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.Bridge.FrameMap
+  Guest.Bridge.FrameMap
 
   The frame-to-instance map along the reference run: every frame of every state of the tree track is an honest instance, a node of its function, whose frame holds what the completeness check reads.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.RefTrace
-public import LeanVM.Guest.B2C.B2Final
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Bridge.RefTrace
+public import Guest.BytecodeLevel.CompleteDeployed
+public import Guest.Data.NameStrings
 
 /-!
 # The frame-to-instance map

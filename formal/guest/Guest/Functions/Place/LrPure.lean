@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Place.LrPure
+  Guest.Functions.Place.LrPure
 
   `level_residual`'s loops place nothing and call only themselves, at every row.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.HelperT
-public import LeanVM.Guest.Memory.Placed
+public import Guest.Functions.Whir.HelperT
+public import Guest.Memory.Placed
 
 /-!
 # `level_residual`'s loops are pure

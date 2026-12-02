@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.InterfaceP
+  Guest.Functions.Gkr.InterfaceP
 
   B1 of `verify_bus_gkr`: the specification's program it runs (`gkrPhase`) and the statement of
   its soundness (`verify_bus_gkr_Spec`).
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Base
-public import LeanVM.Guest.B1.Common.Sponge
-import LeanVM.Guest.B1.Gkr.Fs
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Tables.Base
+public import Guest.Functions.Common.Sponge
+import Guest.Functions.Gkr.Fs
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_bus_gkr`: the interface

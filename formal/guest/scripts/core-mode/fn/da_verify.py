@@ -133,8 +133,8 @@ def deployed_value(W, name):
 def deployed_parts(W):
     """`DeployedB`: `da_verify`'s words."""
     return [dict(mod='DeployedB', key=0, head=(2, '`da_verify`\'s words: its constant, per row and per padded row.',
-                                               'public import LeanVM.Guest.Count.Fast\n'
-                                               'public import LeanVM.Guest.B1.Main.WordsDefs\n'),
+                                               'public import Guest.Count.Fast\n'
+                                               'public import Guest.Functions.Main.WordsDefs\n'),
                  items=['/-- **`da_verify`\'s constant words.** -/\n' + W.thm('dvC_eq', 'dvC B2C.fs wSB', W.v('dvC')),
                         '/-- **`da_verify`\'s words per row.** -/\n' + W.thm('dvS_eq', 'dvS B2C.fs wSK', W.v('dvS')),
                         '/-- **`da_verify`\'s words per padded row.** -/\n'

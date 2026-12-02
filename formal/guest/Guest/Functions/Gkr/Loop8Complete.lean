@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.Loop8Complete
+  Guest.Functions.Gkr.Loop8Complete
 
   `verify_bus_gkr_loop0`, completely: the point at `row` and at `zeta` gives its relation from `1`
   below `g^m`.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Loop8
-public import LeanVM.Guest.B1.Common.Loops
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr_loop0»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Gkr.Loop8
+public import Guest.Functions.Common.Loops
+public import Guest.Data.NameStrings
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_bus_gkr_loop0»
+import Guest.StmtsAppend
 
 /-!
 # `verify_bus_gkr_loop0`, completely

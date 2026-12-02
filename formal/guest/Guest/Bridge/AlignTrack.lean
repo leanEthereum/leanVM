@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Bridge.AlignTrack
+  Guest.Bridge.AlignTrack
 
   The alignment read by the tree track: at an offset a frame is at, its hints' atoms are the next moves of the frame, and past a straight-line instruction the frame is at the next offset.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.AlignSpec
-public import LeanVM.Guest.Bridge.RefTrace
+public import Guest.Bridge.AlignSpec
+public import Guest.Bridge.RefTrace
 
 /-!
 # The alignment and the tree track

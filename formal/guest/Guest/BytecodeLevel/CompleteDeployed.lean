@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.B2Final
+  Guest.BytecodeLevel.CompleteDeployed
 
   B2's completeness at the deployed instance, and the guest's completeness within any budget from
   `main`'s completeness within it.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B2C.CplSpec
-public import LeanVM.Guest.B2C.B2
-public import LeanVM.Guest.B2C.CplAll
-public import LeanVM.Guest.B2C.FrameAll
-public import LeanVM.Guest.B2C.KFacts
-public import LeanVM.Guest.B2C.Chained
-public import LeanVM.Guest.B2C.Chain
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.BytecodeLevel.CplSpec
+public import Guest.BytecodeLevel.Complete
+public import Guest.BytecodeLevel.CplAll
+public import Guest.BytecodeLevel.FrameAll
+public import Guest.BytecodeLevel.KFacts
+public import Guest.BytecodeLevel.Chained
+public import Guest.BytecodeLevel.Chain
+public import Guest.Data.NameStrings
 
 /-!
 # B2's completeness at the deployed instance

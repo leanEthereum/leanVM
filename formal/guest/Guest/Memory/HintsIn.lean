@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.HintsIn
+  Guest.Memory.HintsIn
 
   Where the hints of a placed call tree write to the heap: in its own data or in a region its
   caller hands it, as `Tree.LoadsIn` for loads.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Memory.Regions
-public import LeanVM.Guest.Memory
-public import LeanVM.Guest.Memory.Fresh
-public import LeanVM.Guest.Memory.HintsCheck
+public import Guest.Memory.Regions
+public import Guest.Memory
+public import Guest.Memory.Fresh
+public import Guest.Memory.HintsCheck
 
 /-!
 # Hint regions

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreRef
+  Guest.CoreRef
 
   `fn% s`, `idx% s`, `name% s`, `core% s m` and `core_eq% s m`: a core function by its stable name
   `s`, elaborated to the generated constant or literal it names.

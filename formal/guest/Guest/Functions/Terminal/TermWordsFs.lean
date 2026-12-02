@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.TermWordsFs
+  Guest.Functions.Terminal.TermWordsFs
 
   The terminal's callees' words at the frame sizes `B2C.fs`, from the words certificates (and
   `rs_eq_run`'s by hand).
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.TermCompleteB
-public import LeanVM.Guest.B1.Eq.RsWords
-public import LeanVM.Guest.Memory.GuestWords
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Terminal.TermCompleteB
+public import Guest.Functions.Eq.RsWords
+public import Guest.Memory.GuestWords
+public import Guest.Data.NameStrings
 
 /-!
 # The terminal's words at `B2C.fs`

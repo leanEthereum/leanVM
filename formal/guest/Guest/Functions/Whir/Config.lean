@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.Config
+  Guest.Functions.Whir.Config
 
   A size's rows of the `LIG_*` tables at a rate, read from the guest's source data: the per-level
   configuration `open_stacked` is specialized at, and the rows its dispatches' arms take.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Data.Consts
-public import LeanVM.Guest.B1.Whir.MatPlan
-public import LeanVM.Guest.GuestConst
-public import LeanVM.Guest.B1.Common.Spec
-public import LeanVM.Guest.Compiled
+public import Guest.Data.Consts
+public import Guest.Functions.Whir.MatPlan
+public import Guest.GuestConst
+public import Guest.Functions.Common.Spec
+public import Guest.Compiled
 
 /-!
 # The `LIG_*` tables and a size's configuration (TRIAGE G #42)

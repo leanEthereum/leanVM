@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonMem
+  Guest.Functions.Whir.CHonMem
 
   Reading the honest buffers back from a memory holding them.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonBuf
-public import LeanVM.Guest.B1.Whir.CHonStatic
-public import LeanVM.Guest.B1.Place.OsProtoSpec
+public import Guest.Functions.Whir.CHonBuf
+public import Guest.Functions.Whir.CHonStatic
+public import Guest.Functions.Place.OsProtoSpec
 
 /-!
 # The honest buffers, read back

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Limits
+  Guest.Limits
 
   Where `NodeRelation` admits witnesses the deployed guest cannot run: the deployed limits and the
   children's openings agreeing in the guest's Merkle caps. The hypotheses of the guest's
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.Batch.Def
-public import LeanVM.Guest.Hints
-public import LeanVM.Protocol.Verifier.DeferredShape
-public import Statement.LeanVmGuest
-public import Statement.LeanVmGuestCompleteness
-public import LeanVM.Guest.AcceptableChild
+public import Guest.Batch.Def
+public import Guest.Hints
+public import Zkvm.Verifier.DeferredShape
+public import Guest.Statement.LeanVmGuest
+public import Guest.Statement.LeanVmGuestCompleteness
+public import Guest.AcceptableChild
 
 /-!
 # The limits of the guest's completeness

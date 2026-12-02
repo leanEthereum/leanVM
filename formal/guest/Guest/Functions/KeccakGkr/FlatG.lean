@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.FlatG
+  Guest.Functions.KeccakGkr.FlatG
 
   Flat bodies placed when a callee's caller's words depend on the frame pointers of the callees
   before it (and its own), and the caller's own words on all of them.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.Memory.UniformF
+public import Guest.Functions.Tables.FlatAt
+public import Guest.Memory.UniformF
 
 /-!
 # Callees reading earlier callees' buffers

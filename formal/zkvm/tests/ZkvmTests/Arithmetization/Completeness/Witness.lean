@@ -1,6 +1,6 @@
-import LeanVM.Arithmetization.Completeness.Theorem
-import LeanVMTests.Arithmetization.Completeness.Fixture
-import LeanVM.Arithmetization.Completeness.Witness
+import Zkvm.Piop.Arithmetization.Completeness.Theorem
+import ZkvmTests.Arithmetization.Completeness.Fixture
+import Zkvm.Piop.Arithmetization.Completeness.Witness
 
 -- tests/LeanVMTests/Arithmetization/Completeness/LongRun.lean
 section

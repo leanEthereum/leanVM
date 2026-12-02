@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.Image
+  Guest.Memory.Image
 
   A memory image from a list of writes: each address holds the word written there, `0` where
   nothing is, so every write reads back when no two writes to one address disagree; and the log
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Semantics.Lemmas
+public import Isa.Semantics.Lemmas
 
 /-!
 # Write-once images

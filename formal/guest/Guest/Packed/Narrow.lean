@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Packed.Narrow
+  Guest.Packed.Narrow
 
   A vector's lanes cut to fewer bits and packed at the narrower width, by a few whole-vector
   operations per halving of its length; and the lane-wise operations on packed vectors.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Packed.Col
+public import Guest.Packed.Col
 
 /-!
 # Narrowing a vector

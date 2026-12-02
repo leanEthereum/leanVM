@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.SlowSound
+  Guest.Functions.Whir.SlowSound
 
   `level_residual_slow` is sound at each of its specializations.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.SlowLevel
-public import LeanVM.Guest.B1.Whir.HelperAll
-import LeanVM.Guest.B1.Common.Vc
+public import Guest.Functions.Whir.SlowLevel
+public import Guest.Functions.Whir.HelperAll
+import Guest.Functions.Common.Vc
 
 /-!
 # `level_residual_slow`, every specialization

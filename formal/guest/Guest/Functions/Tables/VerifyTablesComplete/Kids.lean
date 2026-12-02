@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.Kids
+  Guest.Functions.Tables.VerifyTablesComplete.Kids
 
   `verify_tables`' callees and theirs: a set placing nothing (`Program.PureIn`).
 -/
 
 module
 
-public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.B1.Fwd.PureIn
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Memory.Uniform
+public import Guest.Functions.ForwardEval.PureIn
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_tables`' callees place nothing

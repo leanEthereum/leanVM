@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Count.StaticV
+  Guest.Count.StaticV
 
   The instruction counts of `verify_sub`'s statically bounded callees and of
   `child_claim_list_digest`'s callees, by index, read off the `V` count certificates
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Memory.GuestCnt
-public import LeanVM.Guest.Count.Words
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreRef
+public import Guest.Memory.GuestCnt
+public import Guest.Count.Words
+public import Guest.Data.NameStrings
 
 /-!
 # Counts by function, from the `V` certificates

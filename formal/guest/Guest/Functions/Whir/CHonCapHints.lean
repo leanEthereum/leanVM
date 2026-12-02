@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonCapHints
+  Guest.Functions.Whir.CHonCapHints
 
   On the honest run, each level's hinted cap and flags (`capW`, `flW`) are the hint generator's (`levelCapPushes`) for its phase.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonFields4
-public import LeanVM.Guest.B1.Whir.CCapsHints
-public import LeanVM.Guest.B1.Whir.CapDepthOk
+public import Guest.Functions.Whir.CHonFields4
+public import Guest.Functions.Whir.CCapsHints
+public import Guest.Functions.Whir.CapDepthOk
 
 /-!
 # The honest run's caps are the generator's

@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Merkle.HintPath
+  Guest.Functions.Merkle.HintPath
 
   A Merkle path's sibling cells, as the walk holds them, are the honest hint generator's steps (`Hints.climbSteps`, `Hints.stepSibling`).
 -/
 
 module
 
-public import LeanVM.Guest.Hints
-public import LeanVM.Guest.B1.Merkle.Climb
-import LeanVM.ToMathlib.List
+public import Guest.Hints
+public import Guest.Functions.Merkle.Climb
+import Iop.ToMathlib.List
 
 /-!
 # A path's siblings are the hint generator's

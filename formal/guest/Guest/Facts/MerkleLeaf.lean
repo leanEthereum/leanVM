@@ -1,12 +1,12 @@
 /-
-  LeanVM.Facts.MerkleLeaf
+  Guest.Facts.MerkleLeaf
 
   A Merkle leaf's digest and an opening's climb, over the deployed Keccak.
 -/
 
 module
 
-public import Statement.LeanVmGuestCompleteness
+public import Guest.Statement.LeanVmGuestCompleteness
 
 @[expose] public section
 

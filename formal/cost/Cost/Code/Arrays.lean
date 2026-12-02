@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Code.Basic
+public import Cost.Code.Basic
 
 /-!
 # Arrays at the heap pointer

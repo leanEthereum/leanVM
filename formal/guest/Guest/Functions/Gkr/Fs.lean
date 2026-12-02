@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.Fs
+  Guest.Functions.Gkr.Fs
 
   The guest's Fiat-Shamir sponge as it carries it, the Spec's programs run on it, and the
   templates of the inline Fiat-Shamir helpers, for the bus and the tables: `B1/Common`
@@ -8,6 +8,6 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Basic
-public import LeanVM.Guest.B1.Common.Run
-public import LeanVM.Guest.B1.Fs.Templates
+public import Guest.Functions.Tables.Basic
+public import Guest.Functions.Common.Run
+public import Guest.Functions.FiatShamir.Templates

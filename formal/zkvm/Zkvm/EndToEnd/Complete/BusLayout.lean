@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.BusLayout
+  Zkvm.EndToEnd.Complete.BusLayout
 
   The verifier program's bus phase after its reads, and the blocks and depth of its layout at the
   leanISA instance: what the soundness and the completeness of the bus phase both read.
@@ -7,10 +7,10 @@
 
 module
 
-import LeanVM.Protocol.EndToEnd.Complete.BusTables
-public import LeanVM.Protocol.EndToEnd.Complete.Flushes
-public import LeanVM.Protocol.EndToEnd.Complete.BusSide
-import LeanVM.ToMathlib.List
+import Zkvm.EndToEnd.Complete.BusTables
+public import Zkvm.EndToEnd.Complete.Flushes
+public import Zkvm.EndToEnd.Complete.BusSide
+import Iop.ToMathlib.List
 
 /-!
 # The verifier's bus blocks

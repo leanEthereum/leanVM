@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLoc
+  Guest.CoreMode.HeapLoc
 
   The heap check's lean items: each witness and each value's monomial checked on its own, against rows of packed
   tables live at the item's position, and a walk of the body's positions tying the items to its statements.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapC
-public import LeanVM.Guest.Local.Fold
-public import LeanVM.Guest.Packed.Lanes
+public import Guest.CoreMode.HeapC
+public import Guest.Local.Fold
+public import Guest.Packed.Lanes
 
 /-!
 # Lean items of the heap check

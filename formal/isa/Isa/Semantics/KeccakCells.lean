@@ -1,5 +1,5 @@
 /-
-  LeanVM.Semantics.KeccakCells
+  Isa.Semantics.KeccakCells
 
   The thirteen cells of a `KECCAK` instruction: the cells holding a state's lanes in a layout,
   the state they hold, and what `execute` checks of a `KECCAK` instruction.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Semantics.Lemmas
-public import Statement.LeanIsa
-public import LeanVM.Facts.IsaWith
+public import Isa.Semantics.Lemmas
+public import Isa.Statement.LeanIsa
+public import Isa.Facts.IsaWith
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 

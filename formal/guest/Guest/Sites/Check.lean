@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.Glob
-public import LeanVM.Guest.CheckSound
-import all LeanVM.Guest.Glob
+public import Guest.Glob
+public import Guest.CheckSound
+import all Guest.Glob
 
 /-!
 # The readers' frame reads, resolved to cells

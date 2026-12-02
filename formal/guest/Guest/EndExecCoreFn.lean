@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecCoreFn
+  Guest.EndExecCoreFn
 
   What each entry of a function's own routing facts and families must satisfy (`CoreMode/FnReg.lean`): the
   predicates its `Sound.lean` proves of them, one per kind.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.EndExecW
-public import LeanVM.Guest.CoreMode.Fam.ResS
-public import LeanVM.Guest.CoreMode.CoreRes
+public import Guest.EndExecW
+public import Guest.CoreMode.Fam.ResS
+public import Guest.CoreMode.CoreRes
 
 /-!
 # A function's own facts and families, the soundness they owe

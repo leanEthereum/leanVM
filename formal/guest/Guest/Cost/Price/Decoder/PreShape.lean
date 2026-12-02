@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Guest.DecoderTables.Bounds
-public import LeanVM.Guest.Fast.PreTable
+public import Guest.DecoderTables.Bounds
+public import Guest.Fast.PreTable
 
 /-!
 # The preconditions' table, the shape the decoder's prices use, by evaluation

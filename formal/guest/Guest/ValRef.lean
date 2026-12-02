@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.ValRef
+  Guest.ValRef
 
   `val% f "name"` and `pos% f "name"`: a core value's number, and a top-level statement's position,
   by the value's source name or expansion path, elaborated to the numeral.
@@ -37,7 +37,7 @@ compiler change renumbers them. A proof names a value instead:
 All four elaborate to the numeral the generated `Data/ValNames/«f».lean` gives them
 (`scripts/val-names/gen.py`, which writes the names the proofs cite, from `guest-core --names`), so
 a proof reads as one that spelled the numeral, and a renumbering changes no proof. A module that
-cites them imports `LeanVM.Guest.Data.ValNames.«f»`, privately: only its importers rebuild when
+cites them imports `Guest.Data.ValNames.«f»`, privately: only its importers rebuild when
 `f` is renumbered.
 -/
 
@@ -52,7 +52,7 @@ def lookup (ns : Name) (f : Ident) (n : TSyntax `str) : TermElabM Expr := do
   let c := `LeanVM.Guest.Data.ValNames ++ ns ++ .mkSimple s!"{f.getId}/{n.getString}"
   -- a numeral, so a template's exposed body may cite a name its module imports privately
   let some (.defnInfo d) := (← withoutExporting getEnv).find? c |
-    throwErrorAt n "no {ns} {n.getString} of {f.getId} ({c}): import LeanVM.Guest.Data.ValNames.«{f.getId}» (`«{f.getId}__L»` for `valf%`) and run scripts/val-names/gen.py"
+    throwErrorAt n "no {ns} {n.getString} of {f.getId} ({c}): import Guest.Data.ValNames.«{f.getId}» (`«{f.getId}__L»` for `valf%`) and run scripts/val-names/gen.py"
   return d.value
 
 /-- The natural number a generated numeral denotes. -/

@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_sub.Fam
+  Guest.CoreMode.Fn.verify_sub.Fam
 
   `verify_sub`'s own residual families (`CoreMode/FnReg.lean`): its exponent family.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
-public meta import LeanVM.Guest.CoreRef
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.CoreRes
+public meta import Guest.CoreRef
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode
 

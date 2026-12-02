@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.column_selector.Fam
+  Guest.CoreMode.Fn.column_selector.Fam
 
   `column_selector`'s own residual families (`CoreMode/FnReg.lean`): its lowest digit's read in its strided table.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«column_selector__L»
+public import Guest.CoreMode.CoreRes
+import Guest.ValRef
+import Guest.Data.ValNames.«column_selector__L»
 
 namespace LeanVM.Guest.CoreMode
 

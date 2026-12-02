@@ -1,4 +1,4 @@
-# usage: python3 -I dump.py <lean_vm>/LeanVM/Guest/Data vt_ir.txt
+# usage: python3 -I dump.py <guest>/Guest/Data vt_ir.txt
 # Writes verify_tables' parameters (`params: …`, the first line) and its body (its namespace `core{j}`, chunks c0, c1,
 # …) one statement a line, indexed, each callee (an index, `FnId`, in the core IR) written `fn_idx% «stable name»`;
 # the function is found by its name (`Data/NameStrings.lean`, `scripts/coredata.py`).

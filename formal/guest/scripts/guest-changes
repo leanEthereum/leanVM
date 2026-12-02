@@ -4,8 +4,8 @@ removed, by stable name, each with the hand-written modules that state its body 
 
     python3 -I scripts/guest-changes BEFORE
 
-`BEFORE` holds the core IR before the change: `scripts/regen-guest.sh` copies `LeanVM/Guest/Data/Core*.lean`
-to `.lake/guest-before/Data` and `LeanVM/Guest/Pack` to `.lake/guest-before/Pack` before it exports, and runs
+`BEFORE` holds the core IR before the change: `scripts/regen-guest.sh` copies `Guest/Data/Core*.lean`
+to `.lake/guest-before/Data` and `Guest/Pack` to `.lake/guest-before/Pack` before it exports, and runs
 this after `guest-core` (a snapshot of the packed `Data/Core{k}.lean`, directly in `BEFORE`, is read too).
 Functions are matched by stable name (`Data/Names.lean`: a function's name, a loop helper's
 `{caller}_loop{k}`), so a renumbering, or a loop the compiler renamed, is no change.
@@ -15,7 +15,7 @@ A module states a function's body when it reads it (`(fn% «s»).body`, `core% �
 index forms `Data.core{j}.body`, `(coreOf N).body`) or uses a definition that does (`vbgBody := (fn% «s»).body`,
 and the definitions built on it), or proves it by the `vc` tactic (a `vc` call and the function's `fn% «s»`,
 `idx% «s»` or `Fn.«s».core`). Its template or link fails under `--dev` too (`lake-build.py`'s `ties`), but build the
-modules listed under `states its body` first (formal/AGENTS.md, Changing the spec). Run from `lean_vm`.
+modules listed under `states its body` first (formal/AGENTS.md, Changing the spec). Run from `guest`.
 """
 import hashlib
 import re
@@ -24,7 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import coredata
 
-ROOTS = [Path("LeanVM"), Path("tests")]
+ROOTS = [Path("Guest"), Path("tests")]
 
 
 def read_core(data):
@@ -133,7 +133,7 @@ def body_reads(text, key_at):
 def main():
     if len(sys.argv) != 2:
         sys.exit("usage: python3 -I scripts/guest-changes BEFORE")
-    old, new = table(read_core(sys.argv[1])), table(read_core("LeanVM/Guest/Data"))
+    old, new = table(read_core(sys.argv[1])), table(read_core("Guest/Data"))
     rows = ([("changed", k) for k in new if k in old and old[k][2] != new[k][2]] +
             [("added", k) for k in new if k not in old] +
             [("removed", k) for k in old if k not in new])

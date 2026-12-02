@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecYDeployed
+  Guest.EndExecYDeployed
 
   The witness streams' track on the deployed alignment: `hintWitness`, `KeepY` and `InitY` for
   `YCur alignA`.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.EndExecYKeep
-public import LeanVM.Guest.EndExecYWit
-public import LeanVM.Guest.EndExecYAl
-public import LeanVM.Guest.EndExecJumpCells
+public import Guest.EndExecYKeep
+public import Guest.EndExecYWit
+public import Guest.EndExecYAl
+public import Guest.EndExecJumpCells
 
 /-!
 # The witness streams' track on the deployed alignment

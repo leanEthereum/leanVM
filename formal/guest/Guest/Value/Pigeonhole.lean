@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Value.Pigeonhole
+  Guest.Value.Pigeonhole
 
   Write-once memory as a certificate of bijections: distinct marks written into slots never
   collide, so the writers are injective into the slots, and a count makes them a bijection;
@@ -8,7 +8,7 @@
 
 module
 
-import LeanVM.Guest.Value.Bits
+import Guest.Value.Bits
 public import Mathlib.Data.Fintype.Card
 public import Mathlib.Data.List.Sort
 

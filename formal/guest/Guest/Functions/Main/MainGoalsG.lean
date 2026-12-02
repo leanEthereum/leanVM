@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsG
+  Guest.Functions.Main.MainGoalsG
 
   `main`'s raw signatures on an honest run, and its direct DA claim: `rawXD`, `rawSD`,
   `checked_da`.
@@ -9,11 +9,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainCoverLemmas
-public import LeanVM.Guest.B1.Main.RawAt
-public import LeanVM.Guest.B1.Main.KidCoverAt
-public import LeanVM.Guest.B1.Da.Witness
-public import LeanVM.Guest.AcceptableChild
+public import Guest.Functions.Main.MainCoverLemmas
+public import Guest.Functions.Main.RawAt
+public import Guest.Functions.Main.KidCoverAt
+public import Guest.Functions.Da.Witness
+public import Guest.AcceptableChild
 
 /-!
 # `main`'s raw signatures and checked DA claim, honestly

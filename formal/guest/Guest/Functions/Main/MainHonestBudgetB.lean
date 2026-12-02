@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainHonestBudgetB
+  Guest.Functions.Main.MainHonestBudgetB
 
   `main`'s words on a node's honest run (G7's budget), `Bmain`: an explicit function of the statement, the witness,
   the static bounds and `verify_sub`'s bound.
@@ -7,17 +7,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainHonestB
-public import LeanVM.Guest.B1.Main.MainHonestBudget
-public import LeanVM.Guest.B1.Main.MainGoalsClTB
-public import LeanVM.Guest.B1.Main.MainGoalsHClTBP
-public import LeanVM.Guest.B1.Main.MainGoalsDvT
-public import LeanVM.Guest.B1.Main.MainCoverLemmas
-public import LeanVM.Guest.B1.Da.DvBound
-public import LeanVM.Guest.B1.Main.MainGoalsHAgTB
-public import LeanVM.Guest.B1.Main.L5R
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainHonestB
+public import Guest.Functions.Main.MainHonestBudget
+public import Guest.Functions.Main.MainGoalsClTB
+public import Guest.Functions.Main.MainGoalsHClTBP
+public import Guest.Functions.Main.MainGoalsDvT
+public import Guest.Functions.Main.MainCoverLemmas
+public import Guest.Functions.Da.DvBound
+public import Guest.Functions.Main.MainGoalsHAgTB
+public import Guest.Functions.Main.L5R
+public import Guest.AcceptableChild
+public import Guest.Data.NameStrings
 
 /-!
 # `main` on an honest run, within its words

@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCV
+  Guest.Functions.KeccakGkr.VkCV
 
   **`verify_keccak` is complete, placed**: what its flat body asks (`vk_obl`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCU
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.KeccakGkr.VkCU
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_keccak`, complete and placed

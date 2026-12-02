@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.FacCChk
+  Guest.Functions.Da.FacCChk
 
   `da_factors`, evaluated (by kernel evaluation): its values defined in order, its stores the
   nodes' factors, its one `HeapBuf`, no `frameAddr`.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Factors
-public import LeanVM.Guest.B1.Fwd.Canon
-public import LeanVM.Guest.B1.Tables.FlatAt
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_factors__L»
+public import Guest.Functions.Da.Factors
+public import Guest.Functions.ForwardEval.Canon
+public import Guest.Functions.Tables.FlatAt
+import Guest.ValRef
+import Guest.Data.ValNames.«da_factors__L»
 
 namespace LeanVM.Guest.B1.Da
 

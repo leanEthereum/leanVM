@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Compile.Strategy
+  Iop.RoundByRound.Strategy
 
   The interactive honest prover: a strategy and its run against challenges given as a function of
   the history.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Protocol.Compile.Prog
+public import Iop.RoundByRound.Prog
 
 /-!
 # Interactive provers

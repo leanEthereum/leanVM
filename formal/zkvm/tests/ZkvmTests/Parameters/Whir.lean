@@ -1,5 +1,5 @@
-import LeanVM.Parameters.CleanField
-import LeanVM.Parameters.Whir
+import Zkvm.Parameters.CleanField
+import Pcs.Parameters.Whir
 
 -- tests/LeanVMTests/Parameters/CleanField.lean
 section

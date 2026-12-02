@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.FamilySound
+  Guest.Memory.FamilySound
 
   A family whose ranges pass covers the guest's core IR, and its checks give a checked program:
   every coordinate of a vector family (`checked_of_chkV`), and a scalar one (`checked_of_chkS`).
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.Family
-public import LeanVM.Guest.Memory.CalleeIdx
-public import LeanVM.Guest.Memory.StaticVecSound
+public import Guest.Memory.Family
+public import Guest.Memory.CalleeIdx
+public import Guest.Memory.StaticVecSound
 
 namespace LeanVM.Guest.Memory
 

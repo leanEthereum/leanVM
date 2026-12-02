@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkOut
+  Guest.Functions.KeccakGkr.VkOut
 
   `verify_keccak`'s committed outputs' opening.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkOpen
-public import LeanVM.Guest.B1.KeccakGkr.VkHead
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import Guest.Functions.KeccakGkr.VkOpen
+public import Guest.Functions.KeccakGkr.VkHead
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
 
 namespace LeanVM.Guest.B1.VerifySub
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPlaced1
+  Guest.Functions.Opening.QueriesPlaced1
 
   The statements of `opening_queries`' templates, by kind: their loads and where they read, no
   `frameAddr` and no `HeapBuf` in a query.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesMain
-public import LeanVM.Guest.Memory.Straight
-public import LeanVM.Guest.B1.Opening.WalkMatch
+public import Guest.Functions.Opening.QueriesMain
+public import Guest.Memory.Straight
+public import Guest.Functions.Opening.WalkMatch
 
 /-!
 # The statements of `opening_queries`, by kind

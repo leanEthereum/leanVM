@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.RunsConsec
+  Guest.BytecodeLevel.RunsConsec
 
   The deployed certificates' frame runs hold their values in consecutive cells
   (`B1.RunsConsec cert`), from the sharing check's lists (`FnStatic.run`).
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B2C.RunsFit
-public import LeanVM.Guest.B1.Bits.QueryWindowsAt
+public import Guest.BytecodeLevel.RunsFit
+public import Guest.Functions.Bits.QueryWindowsAt
 
 /-!
 # The deployed frame runs, consecutive

@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.Replay
-public import LeanVM.Ram.Price.Decoder.LinkKit
+public import Guest.Cost.Price.Decoder.Replay
+public import Guest.Cost.Price.Decoder.LinkKit
 
 /-!
 # The decoder compiled: the lane table's reads

@@ -1,6 +1,6 @@
 """Heap certificates of the core IR (`formal/notes/core-mode.md`), the check without calls: inference and measurement.
 
-For every core function with no call and no loop, the pass `CoreMode.heapOk` runs (`LeanVM/Guest/CoreMode/Heap.lean`),
+For every core function with no call and no loop, the pass `CoreMode.heapOk` runs (`Guest/CoreMode/Heap.lean`),
 mirrored here step for step, and its certificate (`HCert`) is inferred:
 
 * the reads: the values `d` of the `load d p off` atoms whose word is not defined before them, by the executor's
@@ -11,7 +11,7 @@ mirrored here step for step, and its certificate (`HCert`) is inferred:
 * the cells: a value's monomial is the first of its defining atoms in scope (a constant power of `g`, a product,
   a copy or an `assert ==` either way), a value with none being its own base.
 
-usage (from formal/lean_vm): python3 -I scripts/core-mode/heap.py [--fn NAME] [--fails] [--emit DIR]
+usage (from formal/guest): python3 -I scripts/core-mode/heap.py [--fn NAME] [--fails] [--emit DIR]
   [--check] (with --emit: compare with the tree, write nothing)
 """
 import sys, os, collections
@@ -317,7 +317,7 @@ def scope_fns():
 # ---- Lean output: per pack, the certificates and their checks, by groups of packs (`CoreMode/GenOk/<group>.lean`,
 # `genfiles.group_packs`)
 
-GUEST = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'LeanVM', 'Guest'))
+GUEST = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'Guest'))
 HEADER = genfiles.header('core-mode/heap.py --emit')
 
 
@@ -378,11 +378,11 @@ def emit(out_dir, res, check=False):
             packs[po[k]].append(k)
     files = {}
     for (pack, coremod), ks in sorted(packs.items()):
-        ok = HEADER(f'LeanVM.Guest.CoreMode.GenOk.«{pack}»',
+        ok = HEADER(f'Guest.CoreMode.GenOk.«{pack}»',
                     f'The heap certificates of `{ks[0]}` and {len(ks) - 1} more, and the kernel\'s checks of them.')
-        ok += (f'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.HeapPost\n'
-               f'public import LeanVM.Guest.DataLit\n'
-               f'public import {genfiles.pack_module("CoreMode.Pows", pack)}\npublic import LeanVM.Guest.Pack.«{pack}».{coremod}\n'
+        ok += (f'public import Guest.CoreMode.Defs\npublic import Guest.CoreMode.HeapPost\n'
+               f'public import Guest.DataLit\n'
+               f'public import {genfiles.pack_module("CoreMode.Pows", pack)}\npublic import Guest.Pack.«{pack}».{coremod}\n'
                '\nsection\n\nset_option maxRecDepth 100000\n')
         data = ''
         oks = ''

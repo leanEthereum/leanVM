@@ -1,10 +1,10 @@
 module
 
-public import LeanVM.Guest.ExecDecodable
-public import LeanVM.Guest.Mode.HintsData
-public import LeanVM.Guest.Data.Pows
-public import LeanVM.Guest.CoreMode.GlueG
-public import LeanVM.Guest.CoreMode.LenFlat
+public import Guest.ExecDecodable
+public import Guest.Mode.HintsData
+public import Guest.Data.Pows
+public import Guest.CoreMode.GlueG
+public import Guest.CoreMode.LenFlat
 
 /-!
 # What each certificate contributes

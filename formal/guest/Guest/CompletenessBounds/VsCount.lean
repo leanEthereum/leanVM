@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Budget.VsCount
+  Guest.CompletenessBounds.VsCount
 
   `verify_sub`'s instructions on a child, per opcode, by its callees at the child's opening arm:
   the static callees' and its opening arm's counts (`Count/VsCountData`), `verify_tables`' and the
@@ -9,20 +9,20 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Count.VsCountChkX
-public import LeanVM.Guest.Count.VsCountChkM
-public import LeanVM.Guest.Count.VsCountChkS
-public import LeanVM.Guest.Count.VsCountChkD
-public import LeanVM.Guest.Count.VsCountChkJ
-public import LeanVM.Guest.Count.VsCountChkK
-public import LeanVM.Guest.Count.RatioV
-public import LeanVM.Guest.Budget.FlatShape
-public import LeanVM.Guest.B1.Whir.Interface
-public import LeanVM.Guest.B1.VerifySub.BoundsB
-public import LeanVM.Guest.Count.VsWB
-public import LeanVM.Guest.Count.VsWordsOs
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreRef
+public import Guest.Count.VsCountChkX
+public import Guest.Count.VsCountChkM
+public import Guest.Count.VsCountChkS
+public import Guest.Count.VsCountChkD
+public import Guest.Count.VsCountChkJ
+public import Guest.Count.VsCountChkK
+public import Guest.Count.RatioV
+public import Guest.CompletenessBounds.FlatShape
+public import Guest.Functions.Whir.Interface
+public import Guest.Functions.VerifySub.BoundsB
+public import Guest.Count.VsWB
+public import Guest.Count.VsWordsOs
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_sub`'s instructions per opening arm

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ChildListCLast
+  Guest.Functions.Digest.ChildListCLast
 
   `child_claim_list_any`'s frame loops `child_claim_list_any_loop0` and
   `child_claim_list_any_loop1`: a block's honest valuation, with where its loads read.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListCChk1
-public import LeanVM.Guest.B1.Digest.ChildListCW0
-public import LeanVM.Guest.B1.Digest.ChildListCW1
-public import LeanVM.Guest.B1.Digest.ChildListCW2
-public import LeanVM.Guest.B1.Digest.ChildListCW3
-public import LeanVM.Guest.B1.Digest.ChildListCRec
-public import LeanVM.Guest.B1.Digest.PlacedLib
-public import LeanVM.Guest.B1.Da.AtBase
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Digest.ChildListCChk1
+public import Guest.Functions.Digest.ChildListCW0
+public import Guest.Functions.Digest.ChildListCW1
+public import Guest.Functions.Digest.ChildListCW2
+public import Guest.Functions.Digest.ChildListCW3
+public import Guest.Functions.Digest.ChildListCRec
+public import Guest.Functions.Digest.PlacedLib
+public import Guest.Functions.Da.AtBase
+public import Guest.Data.NameStrings
 
 /-!
 # A frame of child claims, completely

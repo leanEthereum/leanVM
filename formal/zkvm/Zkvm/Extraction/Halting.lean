@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Extraction.Halting
+  Zkvm.Extraction.Halting
 
   The extractor's step cap loses nothing: a valid execution a stack represents takes at most the
   rows of its witness, at most the layout's `stepCap`, so on a stack satisfying the leanISA
@@ -9,11 +9,11 @@
 
 module
 
-import LeanVM.Protocol.Extraction.Run
-import LeanVM.Protocol.EndToEnd.Sound.Extractor
-public import LeanVM.Protocol.Extraction.Defs
-public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
-import LeanVM.Protocol.EndToEnd.Execution
+import Zkvm.Extraction.Run
+import Zkvm.EndToEnd.Sound.Extractor
+public import Zkvm.Extraction.Defs
+public import Zkvm.EndToEnd.Front.LayoutInstance
+import Zkvm.EndToEnd.Execution
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import CompPoly.Univariate.Lagrange

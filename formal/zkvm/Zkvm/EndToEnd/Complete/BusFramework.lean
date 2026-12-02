@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.BusFramework
+  Zkvm.EndToEnd.Complete.BusFramework
 
   The framework blocks of the bus, honestly: the leaves of the state, memory and bytecode
   blocks of each side, their multilinear extensions at the bus point (the verifier's
@@ -8,13 +8,13 @@
 
 module
 
-import LeanVM.Protocol.EndToEnd.Complete.BusSide
-import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
-public import LeanVM.Protocol.LeanIsa.Bus
-public import LeanVM.Protocol.EndToEnd.Complete.Claims
-public import LeanVM.Protocol.Whir.Complete.Tables
-public import LeanVM.Protocol.EndToEnd.Front.LayoutArith
-import LeanVM.ToMathlib.Finset
+import Zkvm.EndToEnd.Complete.BusSide
+import Zkvm.EndToEnd.Front.LayoutInstance
+public import Zkvm.Piop.LeanIsa.Bus
+public import Zkvm.EndToEnd.Complete.Claims
+public import Iop.Verifier.Tables
+public import Zkvm.EndToEnd.Front.LayoutArith
+import Iop.ToMathlib.Finset
 
 /-!
 # The framework blocks

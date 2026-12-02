@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecYWitCells
+  Guest.EndExecYWitCells
 
   The witness atoms' destinations in the reference, on the deployed alignment: `WitCells alignA`,
   but for the heap pointers no atom of their function's spine pins.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.EndExecYPtr
-public import LeanVM.Guest.EndExecCAlign
-public import LeanVM.Guest.Bridge.WitChk.All
+public import Guest.EndExecYPtr
+public import Guest.EndExecCAlign
+public import Guest.Bridge.WitChk.All
 
 /-!
 # The witness destinations on the reference

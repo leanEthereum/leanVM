@@ -1,12 +1,12 @@
 module
 
-public import LeanVM.Ram.End.Extractor
-public import LeanVM.Ram.End.ExtractorSize
-import LeanVM.Ram.Price.Extractor.LinkAsmTotal
-import LeanVM.Ram.Price.Extractor.LinkPartsInst
-import LeanVM.Facts.LayoutBound
-import LeanVM.Protocol.Extraction.AS.Announced
-import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
+public import Zkvm.Cost.End.Extractor
+public import Zkvm.Cost.End.ExtractorSize
+import Zkvm.Cost.Price.Extractor.LinkAsmTotal
+import Zkvm.Cost.Price.Extractor.LinkPartsInst
+import Zkvm.Facts.LayoutBound
+import Zkvm.Extraction.AgreementSet.Announced
+import Zkvm.EndToEnd.Front.LayoutInstance
 
 /-!
 # The extractor's facts

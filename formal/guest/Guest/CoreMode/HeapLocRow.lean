@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLocRow
+  Guest.CoreMode.HeapLocRow
 
   What a row of the lean heap check's tables means: its fact on its scope, and where a definition, a fact or a join
   establishes it.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocDec
-public import LeanVM.Guest.CoreMode.HeapFactPos
+public import Guest.CoreMode.HeapLocDec
+public import Guest.CoreMode.HeapFactPos
 
 /-!
 # Rows on their scopes

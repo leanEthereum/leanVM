@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Batch.Bounded
+  Guest.Batch.Bounded
 
   The batching with its children read off the proof's stream, the form the random-oracle proof
   takes.
@@ -7,9 +7,9 @@
 
 module
 
-public import Statement.LeanVmGuest
-public import LeanVM.Guest.Batch.Def
-public import LeanVM.Facts.BytecodeShape
+public import Guest.Statement.LeanVmGuest
+public import Guest.Batch.Def
+public import Guest.Facts.BytecodeShape
 
 /-!
 # The batching on a stream

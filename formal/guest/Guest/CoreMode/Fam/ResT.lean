@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.ResT
+  Guest.CoreMode.Fam.ResT
 
   `TermNode` from the loops' runs: at every entered instance of a loop helper, its counter is below
   its end on the reference.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.Res
-public import LeanVM.Guest.CoreMode.Fam.LoopTree
-public import LeanVM.Guest.CoreMode.Gen.LoopCheck
-public import LeanVM.Guest.EndExecEntry
-public import LeanVM.Guest.CoreMode.Fam.RefAll
+public import Guest.CoreMode.Fam.Res
+public import Guest.CoreMode.Fam.LoopTree
+public import Guest.CoreMode.Gen.LoopCheck
+public import Guest.EndExecEntry
+public import Guest.CoreMode.Fam.RefAll
 
 /-!
 # The termination facts of the entered instances

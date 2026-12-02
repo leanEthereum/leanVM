@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Protocol.Compile.Rom.Extract
+public import Zkvm.FiatShamir.Compile.Rom.Extract
 
 -- LeanVM/Protocol/Compile/Rom/Decode.lean
 section

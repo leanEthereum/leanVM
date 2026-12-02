@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.H.TermC
+  Guest.Functions.VerifySub.Honest.TermC
 
   `check_opening_terminal` on an honest child: the WHIR terminal equation, its precondition on
   the honest memory, and its placed completeness within its bound as `verify_sub`'s last callee.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Regions
-public import LeanVM.Guest.B1.VerifySub.H.Keccak
-public import LeanVM.Guest.B1.VerifySub.H.TermCtx
-public import LeanVM.Guest.B1.VerifySub.H.WhirLen
-public import LeanVM.Guest.B1.VerifySub.TermGlue
-public import LeanVM.Guest.B1.Terminal.TermCompleteB
-public import LeanVM.Guest.B1.Terminal.TermWeight
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.Honest.Regions
+public import Guest.Functions.VerifySub.Honest.Keccak
+public import Guest.Functions.VerifySub.Honest.TermCtx
+public import Guest.Functions.VerifySub.Honest.WhirLen
+public import Guest.Functions.VerifySub.TermGlue
+public import Guest.Functions.Terminal.TermCompleteB
+public import Guest.Functions.Terminal.TermWeight
+public import Guest.Data.NameStrings
 
 /-!
 # The terminal, honestly

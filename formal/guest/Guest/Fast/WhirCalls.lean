@@ -1,10 +1,10 @@
 module
 
-public import LeanVM.Guest.Fast.WhirTables
-public import LeanVM.Guest.Fast.WhirTemplate
-public import LeanVM.Guest.Fast.FunctionNames
-public import LeanVM.Guest.B1.Whir.Witness
-public import LeanVM.Guest.CoreIds
+public import Guest.Fast.WhirTables
+public import Guest.Fast.WhirTemplate
+public import Guest.Fast.FunctionNames
+public import Guest.Functions.Whir.Witness
+public import Guest.CoreIds
 
 /-!
 # `open_stacked`'s tables, checked

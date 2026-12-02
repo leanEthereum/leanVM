@@ -1,10 +1,10 @@
 module
 
-public import LeanVM.Ram.Rules.Data
-public import LeanVM.Ram.Rules.Nat
-public import LeanVM.Ram.Rules.Words
-public import LeanVM.Ram.Rules.Arrays
-public import LeanVM.Ram.Rules.CoreDict
+public import Cost.Rules.Data
+public import Cost.Rules.Nat
+public import Cost.Rules.Words
+public import Cost.Rules.Arrays
+public import Cost.Rules.CoreDict
 
 /-!
 # The compiler's lemmas

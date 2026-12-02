@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsSoundDigest
+  Guest.Functions.Sig.SphincsSoundDigest
 
   The message digest of `verify_sig_lean_sphincs` (`lean_ethereum.py`)
   is sound: `H_msg`'s two calls hash `R | PK.seed | PK.root | M | BE_32(i)`, `M` the claim's two
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsFields
-public import LeanVM.Guest.B1.Sig.SphincsBytes
-public import LeanVM.Guest.WithHashBridge
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Sig.SphincsFields
+public import Guest.Functions.Sig.SphincsBytes
+public import Guest.WithHashBridge
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import Guest.StmtsAppend
 
 /-!
 # The message digest, sound

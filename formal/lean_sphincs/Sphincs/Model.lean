@@ -1,7 +1,7 @@
 module
 
 public import FORS.GraphView.Position
-public import Statement.LeanSphincs
+public import Sphincs.Statement.LeanSphincs
 public import Common.WithHash
 import Common.SequenceFin
 

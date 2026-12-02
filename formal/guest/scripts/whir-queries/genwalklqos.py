@@ -6,9 +6,9 @@ import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen
 import genfiles  # noqa: E402 (`gen` puts scripts/ on the path)
-D = os.path.join(sys.argv[1], 'LeanVM') + '/' + 'Guest/'
+D = os.path.join(sys.argv[1], 'Guest') + '/'
 HEAD = '''/-
-  LeanVM.Guest.%s
+  Guest.%s
 
   %s
 
@@ -71,13 +71,13 @@ for k, part in enumerate(family('level_queries__L')):
     write('WalkLqOk%d' % k,
           "The certificates of `level_queries`' specializations hand on, at their call of\n"
           "  `opening_queries`, the walk their windows' tag (`lqTag`) says (`lqOk`), by kernel evaluation.",
-          'public import LeanVM.Guest.WalkKnownDefs',
+          'public import Guest.WalkKnownDefs',
           ['/-- `%s`. -/\ntheorem lqOk_%d : lqOk (certOf %d) %d %d %d %d %d = true := by decide +kernel\n'
            % ((n, i + 1, i + 1) + lq_args(n)) for i, n in part])
     write('WalkLq%d' % k,
           "The cut obligations (`CutsKnown`) of `level_queries`' specializations (`lq_cutsKnown`,\n"
           "  `WalkLqOk%d.lean`'s checks)." % k,
-          'public import LeanVM.Guest.WalkLq\npublic import LeanVM.Guest.WalkLqOk%d' % k,
+          'public import Guest.WalkLq\npublic import Guest.WalkLqOk%d' % k,
           ['/-- `%s`. -/\ntheorem walk_%d : CutsKnown %d :=\n'
            '  lq_cutsKnown (by decide) (by decide) (by decide) (by decide) (by decide) lqOk_%d\n'
            % (n, i + 1, i + 1, i + 1) for i, n in part])
@@ -88,12 +88,12 @@ for k, part in enumerate(family('open_stacked__L')):
           "The certificates of %s assume the window table and hand on, at each level's\n"
           "  dispatch into `level_queries`, the windows that level's `level_positions` dispatch decodes\n"
           "  (`osOk`), by kernel evaluation." % names,
-          'public import LeanVM.Guest.WalkOsDefs',
+          'public import Guest.WalkOsDefs',
           ['set_option maxRecDepth 100000 in\n/-- `%s`. -/\ntheorem osOk_%d : osOk %d [%s] = true := by decide +kernel\n'
            % (n, i + 1, i + 1, ', '.join('(%d, %d, %d, [%s])' % (a, b, c, ', '.join(map(str, d)))
                                          for a, b, c, d in os_witness(i))) for i, n in part])
     write('WalkOs%d' % k,
           "The cut obligations (`CutsKnown`) of %s\n  (`os_cutsKnown`, `WalkOsOk%d.lean`'s checks)." % (names, k),
-          'public import LeanVM.Guest.WalkOs\npublic import LeanVM.Guest.WalkOsOk%d' % k,
+          'public import Guest.WalkOs\npublic import Guest.WalkOsOk%d' % k,
           ['/-- `%s`. -/\ntheorem walk_%d : CutsKnown %d := os_cutsKnown osOk_%d\n' % (n, i + 1, i + 1, i + 1)
            for i, n in part])

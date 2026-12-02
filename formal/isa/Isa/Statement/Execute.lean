@@ -1,6 +1,6 @@
 module
 
-public import Statement.LeanIsa
+public import Isa.Statement.LeanIsa
 
 /-!
 # The executor

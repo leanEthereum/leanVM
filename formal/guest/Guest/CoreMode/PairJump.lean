@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.PairJump
+  Guest.CoreMode.PairJump
 
   The pairing's jumps: what a `JUMP` the pass accepted is, by its condition and target cells or by
   the head statement past its reads, and the path's events from the position it jumps from to the
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.PairHeap
-public import LeanVM.Guest.Bridge.AlignJump
-public import LeanVM.Guest.Bridge.StepRule
+public import Guest.CoreMode.PairHeap
+public import Guest.Bridge.AlignJump
+public import Guest.Bridge.StepRule
 
 /-!
 # The pairing's jumps

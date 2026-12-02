@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.ARelIn
+  Guest.Functions.Tables.VerifyTablesComplete.ARelIn
 
   **`verify_tables`' calls load from its layout**: on the honest memory and oracle, every
   statement holds with its calls by relations loading from the caller's and the own buffers only.
@@ -7,17 +7,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.AMain
-public import LeanVM.Guest.B1.Tables.Kids.Families
-public import LeanVM.Guest.B1.Tables.Kids.BlockSelTab
-public import LeanVM.Guest.B1.Tables.Kids.Shared
-public import LeanVM.Guest.B1.Tables.Kids.EqChain
-public import LeanVM.Guest.B1.Tables.Kids.Loop10
-public import LeanVM.Guest.B1.Eq.EqPrefixRevIn
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Tables.VerifyTablesComplete.AMain
+public import Guest.Functions.Tables.Kids.Families
+public import Guest.Functions.Tables.Kids.BlockSelTab
+public import Guest.Functions.Tables.Kids.Shared
+public import Guest.Functions.Tables.Kids.EqChain
+public import Guest.Functions.Tables.Kids.Loop10
+public import Guest.Functions.Eq.EqPrefixRevIn
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+import Guest.StmtsAppend
 
 /-!
 # The calls, placed

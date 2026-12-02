@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.LayoutBasic
+  Guest.Functions.Selectors.LayoutBasic
 
   Layouts of words for the completeness proofs: runs `(e, ws)` (word `j` at `g^(e + j)`), the memory
   holding them, and a reader that holds them, to evaluate a body on before the memory is known.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Fwd.Canon
-public import LeanVM.Guest.B1.Tables.Basic
+public import Guest.Functions.ForwardEval.Canon
+public import Guest.Functions.Tables.Basic
 
 /-!
 # Layouts

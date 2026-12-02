@@ -1,12 +1,12 @@
 /-
-  LeanVM.Protocol.Verifier.ClaimHolds
+  Zkvm.Verifier.ClaimHolds
 
   A bytecode claim true of the bytecode, its value only.
 -/
 
 module
 
-public import Statement.Verifier.Lib
+public import Zkvm.Statement.Verifier.Lib
 
 @[expose] public section
 

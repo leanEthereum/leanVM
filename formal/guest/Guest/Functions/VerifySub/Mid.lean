@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Mid
+  Guest.Functions.VerifySub.Mid
 
   `verify_sub`'s sizes, `kappa_base` and the push side's total.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Template
-public import LeanVM.Guest.B1.VerifySub.Sizes
-public import LeanVM.Guest.B1.Bits.GPower
-public import LeanVM.Guest.B1.Bits.Log2
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import Guest.Functions.VerifySub.Template
+public import Guest.Functions.VerifySub.Sizes
+public import Guest.Functions.Bits.GPower
+public import Guest.Functions.Bits.Log2
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The sizes, `kappa_base`, the push total

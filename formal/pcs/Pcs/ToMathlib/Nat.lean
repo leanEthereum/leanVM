@@ -1,5 +1,5 @@
 /-
-  LeanVM.ToMathlib.Nat
+  Pcs.ToMathlib.Nat
 
   General `Nat` lemmas Mathlib does not state, in Mathlib's namespace and naming.
 -/

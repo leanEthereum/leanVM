@@ -1,12 +1,12 @@
 module
 
-public import LeanVM.Ram.Compiler.Lemmas
+public import Cost.Compiler.Lemmas
 public meta import Lean.Elab.Command
 public meta import Lean.Meta.Basic
 public meta import Lean.Meta.Match.MatcherApp.Basic
 public meta import Lean.Meta.Constructions.SparseCasesOn
 public meta import Lean.Meta.Tactic.Simp.Main
-public meta import LeanVM.Ram.Rules.Data
+public meta import Cost.Rules.Data
 
 /-!
 # The compiler's tables and context

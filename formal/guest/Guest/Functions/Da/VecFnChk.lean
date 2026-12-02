@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Da.VecFnChk
+  Guest.Functions.Da.VecFnChk
 
   `da_vector`'s body, checked by kernel evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.VecFn
+public import Guest.Functions.Da.VecFn
 
 namespace LeanVM.Guest.B1.Da
 

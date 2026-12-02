@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.Interface
+  Guest.Functions.Whir.Interface
 
   The interface of `open_stacked` (B1-b): the Spec's stacked WHIR opening split at the terminal
   the guest checks elsewhere, what a call of each of the specializations establishes about it,
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Split
-public import LeanVM.Guest.ExpTables
-public import LeanVM.Guest.B1.Common.Sponge
-import LeanVM.Protocol.Compile.Prog
+public import Guest.Functions.Whir.Split
+public import Guest.ExpTables
+public import Guest.Functions.Common.Sponge
+import Iop.RoundByRound.Prog
 
 /-!
 # `open_stacked` (TRIAGE G #42): the interface

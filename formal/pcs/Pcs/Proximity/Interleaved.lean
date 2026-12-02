@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Whir.Interleaved
+  Pcs.Proximity.Interleaved
 
   Interleaved words and codewords of a linear code, agreement on a set of coordinates, and the
   list of interleaved codewords close to an interleaved word. Candidate for ArkLib.

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.Glue
+  Guest.Functions.Tables.VerifyTablesComplete.Glue
 
   `verify_tables`' relation from its statements one by one: each atom, call and dispatch, and
   each `ite` by its taken branch.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.Flat
+public import Guest.Functions.Tables.VerifyTablesComplete.Flat
 
 /-!
 # From statements to the relation

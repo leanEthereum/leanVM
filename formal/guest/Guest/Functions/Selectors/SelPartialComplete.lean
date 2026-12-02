@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.SelPartialComplete
+  Guest.Functions.Selectors.SelPartialComplete
 
   `sel_partial_nibble` is complete: for `w < 4` coordinates, complements and shares in memory,
   with their eq levels and `g`-power table written, the run is an outcome of
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.SelPartial
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sel_partial_nibble__L»
+public import Guest.Functions.Selectors.SelPartial
+import Guest.ValRef
+import Guest.Data.ValNames.«sel_partial_nibble__L»
 
 /-!
 # `sel_partial_nibble` is complete

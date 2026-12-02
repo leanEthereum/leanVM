@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.NovelEval
+  Guest.Functions.Opening.NovelEval
 
   The guest's `novel_eval` over the unnormalized subspace chain, its coefficients carrying the
   normalizers, is the verifier's `novelEval` at `subspaceAt`.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.NovelSum
-public import LeanVM.Guest.B1.Opening.Residual
-public import LeanVM.Protocol.Whir.Sound.Novel
+public import Guest.Functions.Opening.NovelSum
+public import Guest.Functions.Opening.Residual
+public import Pcs.Whir.Sound.Novel
 
 /-!
 # `novel_eval` against the verifier's `novelEval`

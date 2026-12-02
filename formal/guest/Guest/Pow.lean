@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Pow
+  Guest.Pow
 
   Powers of `g` for the kernel: `g^e` as the product of two table entries, and the check of a
   search tree of powers by it.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.ExecCore
-public import LeanVM.Guest.Data.GTab
+public import Guest.ExecCore
+public import Guest.Data.GTab
 
 /-!
 # Powers of `g` by digits

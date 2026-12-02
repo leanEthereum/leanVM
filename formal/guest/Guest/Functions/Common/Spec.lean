@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Common.Spec
+  Guest.Functions.Common.Spec
 
   A family's specializations by their numbers: the table of their indices (`SpecTab`, `spec%`),
   and the deployed families' tables.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Core
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Core
+public import Guest.CoreRef
+public import Guest.Data.NameStrings
 
 /-!
 # Specializations by their numbers
@@ -187,8 +187,8 @@ elab:max "spec% " s:ident : term => do
   let pre := (s.getId.toString (escape := false) ++ "__L").toList
   let ns := `LeanVM.Guest.Data.I
   let env ← getEnv
-  let some mi := env.header.moduleNames.findIdx? (· == `LeanVM.Guest.Data.NameStrings)
-    | throwErrorAt s "spec%: LeanVM.Guest.Data.NameStrings is not imported"
+  let some mi := env.header.moduleNames.findIdx? (· == `Guest.Data.NameStrings)
+    | throwErrorAt s "spec%: Guest.Data.NameStrings is not imported"
   let mut es : Array (ℕ × List ℕ) := #[]
   for ci in env.header.moduleData[mi]!.constants do
     let .str p str := ci.name | continue

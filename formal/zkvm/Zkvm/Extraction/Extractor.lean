@@ -1,15 +1,15 @@
 module
 
-import Statement.LeanVm
+import Zkvm.Statement.LeanVm
 public import CompPoly.Univariate.Basic
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Algebra.CharP.Lemmas
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Algebra.Polynomial.BigOperators
 public import Mathlib.FieldTheory.Finite.Basic
-public import Statement.RandomPermutation
-public import Statement.Prover.Witness
-public import LeanVM.Protocol.Extraction.NovelInv
+public import Common.Statement.RandomPermutation
+public import Zkvm.Statement.Prover.Witness
+public import Pcs.Extraction.NovelInv
 
 /-!
 # The knowledge extractor's pieces

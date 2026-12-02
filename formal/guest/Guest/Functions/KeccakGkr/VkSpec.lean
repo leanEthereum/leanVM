@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkSpec
+  Guest.Functions.KeccakGkr.VkSpec
 
   `verifyKeccak` as a run on the carried sponge, from its parts.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerSpec
-public import LeanVM.Protocol.Keccak.SlotWeights
-import LeanVM.Protocol.Keccak.LayerSum
+public import Guest.Functions.KeccakGkr.LayerSpec
+public import Zkvm.Piop.Keccak.SlotWeights
+import Zkvm.Piop.Keccak.LayerSum
 
 /-!
 # `verify_keccak`'s specification on the carried sponge

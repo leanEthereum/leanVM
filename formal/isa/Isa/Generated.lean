@@ -1,5 +1,5 @@
 /-
-  LeanVM.Generated
+  Isa.Generated
 
   `generated_module`: no linter runs on the rest of a generated module.
 -/
@@ -32,7 +32,7 @@ public def mark (text : String) : String :=
     if ls.contains "generated_module" then text else
     let block := (ls.drop (m + 1)).takeWhile fun l ↦ isImport l || l.isEmpty
     let i := m + ((block.zipIdx.filter (isImport ·.1)).getLast?.map (·.2 + 1)).getD 0
-    "\n".intercalate (ls.take (i + 1) ++ ["meta import LeanVM.Generated", "", "generated_module"] ++
+    "\n".intercalate (ls.take (i + 1) ++ ["meta import Isa.Generated", "", "generated_module"] ++
       ls.drop (i + 1))
 
 public meta section

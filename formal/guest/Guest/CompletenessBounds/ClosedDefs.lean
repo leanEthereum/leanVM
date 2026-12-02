@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Budget.ClosedDefs
+  Guest.CompletenessBounds.ClosedDefs
 
   The deployed instance's trees, pops and exactness hypothesis (`deployedVsT`, `mainPopsD`, `MainExactHyp`), apart
   from `ClosedP` and `ClosedPE`'s proofs: the executor's tracks read them before `main`'s budget is closed.
@@ -7,17 +7,17 @@
 
 module
 
-public import LeanVM.Guest.Count.VsWordsOs
-public import LeanVM.Guest.Count.Words
-public import LeanVM.Guest.B1.VerifySub.BoundsB
-public import LeanVM.Guest.B1.KeccakGkr.VkCW
-public import LeanVM.Guest.B1.Whir.Split
-public import LeanVM.Guest.B1.Main.Plan
-public import LeanVM.Guest.B1.Main.L5RPops
-public import LeanVM.Guest.B1.Main.MainPopsSR
-public import LeanVM.Guest.B1.Main.MainWords
-public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
-public import LeanVM.Guest.B1.Main.MainHonestE
+public import Guest.Count.VsWordsOs
+public import Guest.Count.Words
+public import Guest.Functions.VerifySub.BoundsB
+public import Guest.Functions.KeccakGkr.VkCW
+public import Guest.Functions.Whir.Split
+public import Guest.Functions.Main.Plan
+public import Guest.Functions.Main.L5RPops
+public import Guest.Functions.Main.MainPopsSR
+public import Guest.Functions.Main.MainWords
+public import Guest.Functions.Main.MainHonestBudgetBR
+public import Guest.Functions.Main.MainHonestE
 
 namespace LeanVM.Guest.Budget
 

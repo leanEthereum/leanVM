@@ -1,4 +1,4 @@
-"""The computed hints' data check of every compiled function (`LeanVM/Guest/Bridge/PairChk/*.lean`).
+"""The computed hints' data check of every compiled function (`Guest/Bridge/PairChk/*.lean`).
 
 Per module of alignment checks `align.py` writes (`Bridge/Align/*.lean`, `Bridge/AlignCtx/*/Ctx.lean`), each
 function's `Bridge.pairChk` over its pack data and its hint-only cells, by `decide +kernel` (of its trie form
@@ -23,16 +23,16 @@ HEAD = genfiles.header('bridge-cert/pair.py')
 def check_module(ctx_mod):
     """The module of checks for the functions whose context `ctx_mod` holds."""
     if '.Align.«' in ctx_mod:
-        return 'LeanVM.Guest.Bridge.PairChk.«' + ctx_mod.split('.Align.«')[1]
+        return 'Guest.Bridge.PairChk.«' + ctx_mod.split('.Align.«')[1]
     k = ctx_mod.split('.AlignCtx.«')[1].split('»')[0]
-    return f'LeanVM.Guest.Bridge.PairChk.«W_{k}»'
+    return f'Guest.Bridge.PairChk.«W_{k}»'
 
 
 def pack_imports(ctx_mod):
     """The pack modules (bundles, core) the context module `ctx_mod` imports."""
     m = ctx_mod[:-len('.Ok')] + '.Ctx' if ctx_mod.endswith('».Ok') else ctx_mod
     path = os.path.join(data.LEAN_VM, *[x.strip('«»') for x in m.split('.')]) + '.lean'
-    return sorted(re.findall(r'^public import (LeanVM\.Guest\.Pack\.\S+)$', open(path, encoding='utf-8').read(), re.M))
+    return sorted(re.findall(r'^public import (Guest\.Pack\.\S+)$', open(path, encoding='utf-8').read(), re.M))
 
 
 def hint_frame(h):
@@ -107,7 +107,7 @@ def gen():
                              ':= Bridge.pairChk_of_K (by decide +kernel)') for k in ks)
         files[os.path.join(OUT, mod.split('PairChk.')[1].strip('«»') + '.lean')] = (
             HEAD(mod=mod, what="The kernel's checks that compiled functions' computed hints pass the data check.")
-            + 'public import LeanVM.Guest.Bridge.PairFast\n' + ''.join(f'public import {m}\n' for m in pack_imports(cm))
+            + 'public import Guest.Bridge.PairFast\n' + ''.join(f'public import {m}\n' for m in pack_imports(cm))
             + '\n' + body.rstrip('\n') + '\n')
     # the checks by index
     groups = {}
@@ -117,7 +117,7 @@ def gen():
     for p in glob.glob(os.path.join(data.ROOT, 'Checked', 'Link*.lean')):
         fss |= set(int(x) for x in re.findall(r'^kernel_rfl fsEq(\d+) ', open(p, encoding='utf-8').read(), re.M))
     for lmod, js in sorted(groups.items()):
-        imps = {'LeanVM.Guest.Bridge.PairLink', f'LeanVM.Guest.Checked.{lmod}', f'LeanVM.Guest.Bridge.ProgAl.Tab{lmod[len("Link"):]}'}  # the tables' entries, not the alignment checks
+        imps = {'Guest.Bridge.PairLink', f'Guest.Checked.{lmod}', f'Guest.Bridge.ProgAl.Tab{lmod[len("Link"):]}'}  # the tables' entries, not the alignment checks
         imps |= {check_module(ctxs[lk[j][0]][2]) for j in js}
         body = []
         for j in js:
@@ -130,11 +130,11 @@ def gen():
 theorem pok{j} : Bridge.PairJ {j} := Bridge.pairJ_of Checked.code{j} Checked.core{j} Checked.cert{j} Bridge.ProgAl.tab{j} {fe} Fn.«{k}».pairOk (by decide) len{j}
 ''')
         files[os.path.join(OUT, f'{lmod}.lean')] = (
-            HEAD(mod=f'LeanVM.Guest.Bridge.PairChk.{lmod}',
+            HEAD(mod=f'Guest.Bridge.PairChk.{lmod}',
                         what=f"The functions of `Checked.{lmod}` pass the computed hints' data check over `Bridge.ctxOf`.")
-            + ''.join(f'public import {m}\n' for m in sorted(imps)) + '''meta import LeanVM.Guest.KernelLit
-import all LeanVM.Guest.Data.Functions
-import all Statement.Data.AdviceHints
+            + ''.join(f'public import {m}\n' for m in sorted(imps)) + '''meta import Guest.KernelLit
+import all Guest.Data.Functions
+import all Guest.Statement.Data.AdviceHints
 
 namespace LeanVM.Guest.Bridge.PairChk
 
@@ -155,9 +155,9 @@ end LeanVM.Guest.Bridge.PairChk
 ''' for m, (lo, hi) in enumerate(parts))
     top = progal.bisect([lo for lo, _ in parts] + [n], lambda a, la, lb: f'(pairJ_{a} j {la} {lb})')
     files[os.path.join(OUT, 'All.lean')] = (
-        HEAD(mod='LeanVM.Guest.Bridge.PairChk.All',
+        HEAD(mod='Guest.Bridge.PairChk.All',
                     what="Every compiled function's computed hints pass the data check.")
-        + ''.join(f'public import LeanVM.Guest.Bridge.PairChk.{m}\n' for m in sorted(groups)) + f'''
+        + ''.join(f'public import Guest.Bridge.PairChk.{m}\n' for m in sorted(groups)) + f'''
 namespace LeanVM.Guest.Bridge.PairChk
 
 open LeanVM.Guest

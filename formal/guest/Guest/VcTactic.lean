@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.VcTactic
+  Guest.VcTactic
 
   `vc`: a concrete core function's relation rewritten to its forward condition, computed and
   proved one statement at a time.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Vc
+public import Guest.Vc
 public meta import Lean.Elab.Tactic.Simp
 
 /-!

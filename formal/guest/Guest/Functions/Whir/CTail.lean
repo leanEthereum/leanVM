@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CTail
+  Guest.Functions.Whir.CTail
 
   The closing rounds honestly: each `opening_tail_round` call at its exact arguments,
   its challenge stored in `tail_challenges`, the unused entries zeroed.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CLvCommit
-public import LeanVM.Guest.B1.Whir.TailRun
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Whir.CLvCommit
+public import Guest.Functions.Whir.TailRun
+public import Guest.Data.NameStrings
 
 /-!
 # The closing rounds, honestly

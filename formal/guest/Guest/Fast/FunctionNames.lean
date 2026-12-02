@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Guest.CoreIds
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreIds
+public import Guest.Data.NameStrings
 
 /-!
 # The functions the decoder reads frames of, numbered

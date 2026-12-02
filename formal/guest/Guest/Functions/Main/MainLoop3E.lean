@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainLoop3E
+  Guest.Functions.Main.MainLoop3E
 
   `main_loop3` (leanSPHINCS) on an honest run within its static bound, by trees popping its iterations' entries and
   exact at every node (`mainGoalL4RE`, `mainGoalsRE_l4`).
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainPopsSR
-public import LeanVM.Guest.B1.Main.MainHonestE
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainPopsSR
+public import Guest.Functions.Main.MainHonestE
+public import Guest.Data.NameStrings
 
 /-!
 # `main_loop3`, every node exact

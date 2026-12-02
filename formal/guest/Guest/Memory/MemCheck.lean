@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.MemCheck
+  Guest.Memory.MemCheck
 
   The guest's memory-layer facts in one kernel check per function: its temporaries fresh, its
   body well formed, no call of `main` (`memF`), walked by recursors; ranges of functions passing it
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.Memory.CalleeIdx
-public import LeanVM.Guest.Memory.Fresh
-public import LeanVM.Guest.Memory.Tree
-public import LeanVM.Guest.Memory.SizeTotal
-public import LeanVM.Guest.CoreIds
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Memory.CalleeIdx
+public import Guest.Memory.Fresh
+public import Guest.Memory.Tree
+public import Guest.Memory.SizeTotal
+public import Guest.CoreIds
+public import Guest.Data.NameStrings
 
 /-!
 # One check for the memory layer

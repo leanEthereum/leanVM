@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCR
+  Guest.Functions.KeccakGkr.VkCR
 
   Where `verify_keccak` loads, on its layout.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCQ
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import Guest.Functions.KeccakGkr.VkCQ
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The loads, on the layout

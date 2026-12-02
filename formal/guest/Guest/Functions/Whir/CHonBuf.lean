@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonBuf
+  Guest.Functions.Whir.CHonBuf
 
   The honest words of open_stacked's own buffers, from the run's levels.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonLv
-public import LeanVM.Guest.B1.Whir.CFinA
-public import LeanVM.Guest.B1.Place.OsBos
+public import Guest.Functions.Whir.CHonLv
+public import Guest.Functions.Whir.CFinA
+public import Guest.Functions.Place.OsBos
 
 /-!
 # The buffers' honest words

@@ -1,11 +1,11 @@
 module
 
-public import LeanVM.Protocol.Keccak.SlotWeights
-public import LeanVM.Protocol.Keccak.Candidate
-public import LeanVM.Protocol.Keccak.Layer
-import LeanVM.Protocol.Keccak.Words
-import LeanVM.ToMathlib.Finset
-import LeanVM.Protocol.Compile.SpecRules.Grind
+public import Zkvm.Piop.Keccak.SlotWeights
+public import Zkvm.Piop.Keccak.Candidate
+public import Zkvm.Piop.Keccak.Layer
+import Zkvm.Piop.Keccak.Words
+import Iop.ToMathlib.Finset
+import Pcs.Rom.SpecRules.Grind
 
 -- LeanVM/Protocol/Keccak/Start.lean
 section

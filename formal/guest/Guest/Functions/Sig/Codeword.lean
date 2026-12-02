@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.Codeword
+  Guest.Functions.Sig.Codeword
 
   A codeword's groups as its check walks them: the digit values a group's dispatch takes, each
   chain's hinted start, and sums of digits.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsSound
+public import Guest.Functions.Sig.WotsSound
 
 /-!
 # A codeword's groups

@@ -1,5 +1,5 @@
-import LeanVM.Protocol.ToVCVio.Rom.Potential
-import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
+import Zkvm.Bridges.ToVCVio.Rom.Potential
+import Zkvm.Bridges.ToVCVio.Rom.LoggedOracle
 
 /-!
 # Random-oracle potential tests

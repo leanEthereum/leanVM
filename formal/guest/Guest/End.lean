@@ -1,22 +1,22 @@
 /-
-  LeanVM.Guest.End
+  Guest.End
 
   The start of a valid execution's memory: the public input's cells as `main` loads them.
 -/
 
 module
 
-public import Statement.LeanVmGuest
+public import Guest.Statement.LeanVmGuest
 public import LeanXmss.Scheme
-public import Statement.LeanSphincs
+public import Sphincs.Statement.LeanSphincs
 public import LeanDa.Scheme
-public import Statement.Fast.Keccak
+public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import LeanVM.Facts.Verifier
-public import LeanVM.Guest.Start
-public import LeanVM.Guest.Core
-public import LeanVM.Protocol.EndToEnd.Complete.Public
+public import Zkvm.Facts.Verifier
+public import Guest.Start
+public import Guest.Core
+public import Zkvm.EndToEnd.Complete.Public
 
 /-!
 # The public input

@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonest
+  Guest.Functions.Whir.CHonest
 
   The honest data of every accepting run of the stacked opening, as the placed lift takes it.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonEnd
-public import LeanVM.Guest.B1.Whir.CHonFields5
-public import LeanVM.Guest.B1.Whir.CHonBodyRun1
+public import Guest.Functions.Whir.CHonEnd
+public import Guest.Functions.Whir.CHonFields5
+public import Guest.Functions.Whir.CHonBodyRun1
 
 /-!
 # The honest data of an accepting run

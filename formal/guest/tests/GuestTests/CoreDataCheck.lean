@@ -1,8 +1,8 @@
-import LeanVM.Guest.Data.Source
-import LeanVM.Guest.Expand
-import LeanVM.Guest.Code
-import LeanVM.Guest.Renumber
-import LeanVM.Guest.Data.Functions
+import Guest.Data.Source
+import Guest.Expand
+import Guest.Code
+import Guest.Renumber
+import Guest.Data.Functions
 
 /-!
 # The core IR's data, checked

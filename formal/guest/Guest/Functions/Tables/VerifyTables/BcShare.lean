@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.BcShare
+  Guest.Functions.Tables.VerifyTables.BcShare
 
   `verify_tables`' bytecode share: the slot sumcheck's four rounds, its point in `bc_point`, the
   bytecode's value read after it, and the closing check against the slot weights' fold.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Fresh
-public import LeanVM.Guest.B1.Fs.TailRound
-public import LeanVM.Guest.B1.Gkr.Spec
-public import LeanVM.Protocol.EndToEnd.Complete.BusShare
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Tables.VerifyTables.Fresh
+public import Guest.Functions.FiatShamir.TailRound
+public import Guest.Functions.Gkr.Spec
+public import Zkvm.EndToEnd.Complete.BusShare
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Data.NameStrings
 
 /-!
 # The bytecode share

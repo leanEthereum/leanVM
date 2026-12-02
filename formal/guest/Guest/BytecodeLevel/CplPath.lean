@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B2C.CplPath
+  Guest.BytecodeLevel.CplPath
 
   The paths through a body that returns only at its end.
 -/
 
 module
 
-public import LeanVM.Guest.B2C.Tail
-public import LeanVM.Guest.Memory.Alloc
-public import LeanVM.Guest.Memory.Fresh
-import LeanVM.Guest.StmtsAppend
+public import Guest.BytecodeLevel.Tail
+public import Guest.Memory.Alloc
+public import Guest.Memory.Fresh
+import Guest.StmtsAppend
 
 /-!
 # Paths through a body

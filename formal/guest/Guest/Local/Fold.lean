@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Local.Fold
+  Guest.Local.Fold
 
   A walk of every position of a core body in pre-order, for the kernel, and what it shows: a
   state before each position, each statement's step taken from it with its context.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Local.Pos
+public import Guest.Local.Pos
 
 /-!
 # The kernel's walk of positions

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.GrandProductPoly
+  Zkvm.Bridges.ToArkLib.GrandProductPoly
 
   The grand-product polynomial of a multiset of tuples under the linear fingerprint: it
   determines the multiset, padding leaves `1 − π_A(d)` or not, and two different multisets give
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.ToCompPoly.Fingerprint
+public import Zkvm.Bridges.ToCompPoly.Fingerprint
 public import ToMathlib.Algebra.MvPolynomial.SchwartzZippel
 public import Mathlib.Algebra.MvPolynomial.Equiv
 public import Mathlib.Algebra.Polynomial.Roots

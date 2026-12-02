@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.Walk
+  Guest.Functions.Gkr.Walk
 
   The layers of `verify_bus_gkr` in sequence: `n` radix-four layers from the root-most layer's
   slot are `gkrPairs n`.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Layer
-import LeanVM.Guest.B1.Tables.Basic
+public import Guest.Functions.Gkr.Layer
+import Guest.Functions.Tables.Basic
 
 /-!
 # The walk by layers

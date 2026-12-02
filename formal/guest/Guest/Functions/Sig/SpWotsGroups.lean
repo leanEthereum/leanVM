@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SpWotsGroups
+  Guest.Functions.Sig.SpWotsGroups
 
   `sp_wots`'s codeword on cells: its chain step and leaf, the digits its groups' dispatches take,
   and the arithmetic of its running product and encoding.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SpWotsLayout
-public import LeanVM.Guest.B1.Sig.Codeword
-public import LeanVM.Guest.B1.Sig.Merkle
+public import Guest.Functions.Sig.SpWotsLayout
+public import Guest.Functions.Sig.Codeword
+public import Guest.Functions.Sig.Merkle
 
 /-!
 # `sp_wots`'s codeword

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapPost
+  Guest.CoreMode.HeapPost
 
   The heap check of a function from its guarantees' check, which runs the same pass. A call, a conditional call or a
   dispatch fails `postGo`, so only a function without them takes this route; the core route's generator
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Post
+public import Guest.CoreMode.Post
 
 /-!
 # The heap check from the guarantees' pass

@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Whir.RoundComplete
+  Guest.Functions.Whir.RoundComplete
 
   A fold round's honest sponge values, for the inline round's completeness.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.RoundSound
+public import Guest.Functions.Whir.RoundSound
 
 /-!
 # A fold round, honestly

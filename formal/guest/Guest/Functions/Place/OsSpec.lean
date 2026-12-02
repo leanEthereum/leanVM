@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Place.OsSpec
+  Guest.Functions.Place.OsSpec
 
   What `open_stacked` returns placed, and the bound of its callees.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.OsBos
-public import LeanVM.Guest.B1.Whir.CompleteIface
-public import LeanVM.Guest.B1.Bits.QueryWindowsAt
-public import LeanVM.Guest.Memory.SizeTotal
+public import Guest.Functions.Place.OsBos
+public import Guest.Functions.Whir.CompleteIface
+public import Guest.Functions.Bits.QueryWindowsAt
+public import Guest.Memory.SizeTotal
 
 /-!
 # `open_stacked`, placed: its returns and its callees' bound

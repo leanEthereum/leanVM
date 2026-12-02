@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndRpm
+  Guest.EndRpm
 
   The aggregation guest's theorems that involve an adversary, in the random-permutation model:
   `MemoryAggregateSound` (`AggregateSound` of `Statement/Corollaries.lean` for a decoder of
@@ -9,23 +9,23 @@
 
 module
 
-public import LeanVM.Guest.EndFinal
-public import LeanVM.Guest.Complete
-public import LeanVM.Protocol.LeanVMRpm
-public import LeanVM.Protocol.KnowledgeSoundness
-public import Statement.LeanVmGuest
-public import Statement.Corollaries
+public import Guest.EndFinal
+public import Guest.Complete
+public import Zkvm.EndToEnd.LeanVMRpm
+public import Zkvm.EndToEnd.KnowledgeSoundness
+public import Guest.Statement.LeanVmGuest
+public import Guest.Statement.Corollaries
 public import Common.Transfer
 public import LeanXmss.Scheme
-public import Statement.LeanSphincs
+public import Sphincs.Statement.LeanSphincs
 public import LeanDa.Scheme
-public import Statement.Fast.Keccak
+public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import LeanVM.Facts.Verifier
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Facts.BytecodeShape
+public import Zkvm.Facts.Verifier
+public import Zkvm.FiatShamir.WithHash
+public import Guest.AcceptableChild
+public import Guest.Facts.BytecodeShape
 
 @[expose] public section
 

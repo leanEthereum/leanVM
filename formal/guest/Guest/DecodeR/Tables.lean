@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.Located.ReplayFast
-public import LeanVM.Ram.Tables.Pow
-public import LeanVM.Guest.DecoderTables.Entries
+public import Guest.Located.ReplayFast
+public import Zkvm.Cost.Tables.Pow
+public import Guest.DecoderTables.Entries
 
 /-!
 # The fast decoder's tables, in the dictionary

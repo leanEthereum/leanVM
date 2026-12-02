@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Main.CompleteE
+  Guest.Functions.Main.CompleteE
 
   Callees all of whose valid trees satisfy a predicate of the memory, such as one exact for free (`exactFree`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.CompleteP
-public import LeanVM.Guest.B1.Main.RelAtInE
-public import LeanVM.Guest.Exact.Free
+public import Guest.Functions.Main.CompleteP
+public import Guest.Functions.Main.RelAtInE
+public import Guest.Exact.Free
 
 /-!
 # Callees whose every valid tree satisfies `Q`

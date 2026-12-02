@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsComplete
+  Guest.Functions.Sig.SphincsComplete
 
   `verify_sig_lean_sphincs` (`lean_ethereum.py`) is complete, loading
   only the claim and the byte table (`verify_sig_lean_sphincs_complete_loads_of`), given its
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsTopComplete
-public import LeanVM.Guest.B1.Sig.SphincsData
-public import LeanVM.Guest.B1.Sig.SphincsLoads
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Sig.SphincsTopComplete
+public import Guest.Functions.Sig.SphincsData
+public import Guest.Functions.Sig.SphincsLoads
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import Guest.StmtsAppend
 
 /-!
 # `verify_sig_lean_sphincs`, complete

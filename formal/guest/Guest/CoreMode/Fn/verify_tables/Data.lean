@@ -1,19 +1,19 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_tables.Data
+  Guest.CoreMode.Fn.verify_tables.Data
 
   `verify_tables`'s own routing data (`CoreMode/FnReg.lean`): its exponent facts, its rounds loop's reads of the proof stream, its nonzero divisors, its callers.
 -/
 
 module
 
-public meta import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.CoreMode.Fam.ParamRef
-import LeanVM.Guest.Data.Source
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
+public meta import Guest.CoreRef
+public import Guest.Data.NameStrings
+public import Guest.Renumber
+public import Guest.CoreMode.Fam.ParamRef
+import Guest.Data.Source
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+import Guest.Data.ValNames.«verify_tables_loop0»
 
 namespace LeanVM.Guest.CoreMode.Own.verify_tables
 

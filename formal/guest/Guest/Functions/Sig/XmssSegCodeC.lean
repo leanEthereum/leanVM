@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssSegCodeC
+  Guest.Functions.Sig.XmssSegCodeC
 
   The codeword of leanXMSS's check inline in `main_loop2` completes: its `15` digit words hinted at
   the honest digits, their range checks, the `15` dispatches back to back, the digest's first cell
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssSegCwC
-public import LeanVM.Guest.B1.Sig.XmssSegArms
-public import LeanVM.Guest.B1.Sig.XmssBound
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+public import Guest.Functions.Sig.XmssSegCwC
+public import Guest.Functions.Sig.XmssSegArms
+public import Guest.Functions.Sig.XmssBound
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop2»
 
 /-!
 # The codeword in `main_loop2`, complete

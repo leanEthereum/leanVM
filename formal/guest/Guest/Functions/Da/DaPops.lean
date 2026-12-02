@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.DaPops
+  Guest.Functions.Da.DaPops
 
   The witness-stream entries LeanDA's blob matrix check pops (`da_verify` and its callees)
   are the honest hint generator's (`Hints.daHints`), stream by stream.
@@ -9,15 +9,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.MutePops
-public import LeanVM.Guest.B1.Da.DvAt
-public import LeanVM.Guest.B1.Da.CellPops
-public import LeanVM.Guest.B1.Da.Witness
-public import LeanVM.Guest.Hints
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify»
-import LeanVM.ToMathlib.List
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Common.MutePops
+public import Guest.Functions.Da.DvAt
+public import Guest.Functions.Da.CellPops
+public import Guest.Functions.Da.Witness
+public import Guest.Hints
+import Guest.ValRef
+import Guest.Data.ValNames.«da_verify»
+import Iop.ToMathlib.List
+public import Guest.Data.NameStrings
 
 /-!
 # LeanDA's pops

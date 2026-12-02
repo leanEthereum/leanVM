@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssSegPath
+  Guest.Functions.Sig.XmssSegPath
 
   The path of the leanXMSS check in `main_loop2` (`lx_window`, `lx_top_window`, `lx_levels`,
   `lean_ethereum.py`), sound a window at a time: the dispatch takes an arm
@@ -9,8 +9,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssSegT
-public import LeanVM.Guest.B1.Sig.Merkle
+public import Guest.Functions.Sig.XmssSegT
+public import Guest.Functions.Sig.Merkle
 
 /-!
 # A window of the path, sound

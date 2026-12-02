@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Eq.Meaning
+  Guest.Functions.Eq.Meaning
 
   `MeaningP.lean`'s statements at the guest's `coreProgram`.
 -/
 
 module
 
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.B1.Eq.MeaningP
+public import Guest.CoreData
+public import Guest.Functions.Eq.MeaningP
 
 namespace LeanVM.Guest.B1
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Compile.Prover
+  Zkvm.FiatShamir.Compile.Prover
 
   The honest prover of a compiled verifier program and the completeness of the compilation: an
   interactive strategy that wins with probability one, run through the Fiat-Shamir sponge with
@@ -9,18 +9,18 @@
 
 module
 
-public import Statement.Verifier.Lib
-import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
+public import Zkvm.Statement.Verifier.Lib
+import Zkvm.Facts.Verifier
+import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
-public import LeanVM.Protocol.Compile.Prog
-public import LeanVM.Protocol.Compile.Strategy
-public import Statement.Prover.Run
-public import LeanVM.Protocol.KeccakHash
-import LeanVM.Parameters.Field
-public import LeanVM.Protocol.ToArkLib.Merkle
-public import LeanVM.Protocol.RunWithHash
+public import Iop.RoundByRound.Prog
+public import Iop.RoundByRound.Strategy
+public import Zkvm.Statement.Prover.Run
+public import Zkvm.FiatShamir.KeccakHash
+import Common.FieldBits
+public import Zkvm.Bridges.ToArkLib.Merkle
+public import Zkvm.FiatShamir.RunWithHash
 public import CompPoly.Univariate.Basic
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core

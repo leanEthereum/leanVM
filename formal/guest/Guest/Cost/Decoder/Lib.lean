@@ -1,13 +1,13 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledEntry
-public import LeanVM.Guest.DecodeR.DecodeSites
-public import LeanVM.Guest.B1.Sig.Bytes
-public import LeanVM.Guest.Fast.DiscreteLog
-public import LeanVM.Ram.Rules.Flat
-public import LeanVM.Ram.Lang.Flat.Read
-public import LeanVM.Ram.Lang.Flat.Encode
-import LeanVM.ToMathlib.List
+public import Zkvm.Cost.Extractor.CompiledEntry
+public import Guest.DecodeR.DecodeSites
+public import Guest.Functions.Sig.Bytes
+public import Guest.Fast.DiscreteLog
+public import Guest.Cost.Rules.Flat
+public import Zkvm.Cost.Lang.Flat.Read
+public import Guest.Cost.Lang.Flat.Encode
+import Iop.ToMathlib.List
 
 /-!
 # The fast decoder's library, for `ram_compile`

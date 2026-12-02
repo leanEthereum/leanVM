@@ -1,10 +1,10 @@
 /-
-  LeanVMTests.Protocol.PcsBridge
+  ZkvmTests.Protocol.PcsBridge
 
   The deployed WHIR parameters fill the soundness assembly's opening interface.
 -/
 
-import LeanVM.Protocol.Whir.Params.Iface
+import Zkvm.PcsBridge.OpeningIface
 
 /-!
 # The opening interface

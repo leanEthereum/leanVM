@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Fwd.Eval
+  Guest.Functions.ForwardEval.Eval
 
   An honest valuation of a straight-line body, by evaluation: each value is defined where it first
   occurs, by its atom's rule (a sum, a product, a quotient, a memory word, a `KECCAK` output, a
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.Renumber
-import LeanVM.Guest.Value.KeccakLayout
+public import Guest.Functions.Common.Basic
+public import Guest.Renumber
+import Guest.Value.KeccakLayout
 
 /-!
 # Forward evaluation

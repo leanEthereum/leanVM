@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_sub.Sound
+  Guest.CoreMode.Fn.verify_sub.Sound
 
   `verify_sub`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its exponent family.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.CoreMode.Fn.verify_sub.ResVs
-public import LeanVM.Guest.CoreMode.Fn.verify_sub.Fam
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.EndExecCoreRes
+public import Guest.CoreMode.Fn.verify_sub.ResVs
+public import Guest.CoreMode.Fn.verify_sub.Fam
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 

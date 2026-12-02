@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.Bridge.AllocLink
+  Guest.Bridge.AllocLink
 
   The allocation hints' check of compiled function `j` over the deployed alignment, from its pack's.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.ProgAlDefs
-public import LeanVM.Guest.Bridge.AllocDefs
-public import LeanVM.Guest.Bridge.AllocFrDefs
+public import Guest.Bridge.ProgAlDefs
+public import Guest.Bridge.AllocDefs
+public import Guest.Bridge.AllocFrDefs
 
 /-!
 # The allocation check by index

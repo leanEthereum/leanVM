@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Statement
+  Zkvm.Piop.Arithmetization.Statement
 
   The constraint statement of leanISA: the ensemble of the six opcode tables, the two seed
   blocks and the verifier; bus balance as a multiset equality; the checks the verifier makes
@@ -11,13 +11,13 @@
 
 module
 
-public import LeanVM.Arithmetization.Boundary
-public import LeanVM.Arithmetization.Tables.Xor
-public import LeanVM.Arithmetization.Tables.MulNative
-public import LeanVM.Arithmetization.Tables.SetConstant
-public import LeanVM.Arithmetization.Tables.Deref
-public import LeanVM.Arithmetization.Tables.Jump
-public import LeanVM.Arithmetization.Tables.Keccak
+public import Zkvm.Piop.Arithmetization.Boundary
+public import Zkvm.Piop.Arithmetization.Tables.Xor
+public import Zkvm.Piop.Arithmetization.Tables.MulNative
+public import Zkvm.Piop.Arithmetization.Tables.SetConstant
+public import Zkvm.Piop.Arithmetization.Tables.Deref
+public import Zkvm.Piop.Arithmetization.Tables.Jump
+public import Zkvm.Piop.Arithmetization.Tables.Keccak
 public import Clean.Air.FlatEnsemble
 
 @[expose] public section

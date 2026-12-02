@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Memory.LoopPre
+  Guest.Memory.LoopPre
 
   A loop helper's arguments from a start below its end, for its words bound (`TotalLeOn`).
 -/
 
 module
 
-public import LeanVM.Guest.Memory.SizeTotal
-public import LeanVM.Guest.Value.Bits
+public import Guest.Memory.SizeTotal
+public import Guest.Value.Bits
 
 namespace LeanVM.Guest.Memory
 

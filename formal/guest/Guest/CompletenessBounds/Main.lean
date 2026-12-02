@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Budget.Main
+  Guest.CompletenessBounds.Main
 
   `main`'s weight and words on its tree, call by call: its own frame's, its `HeapBuf`s, and its
   callees' bounds at the calls `mCalls`.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Budget.Kids
-public import LeanVM.Guest.B1.Main.MainAt
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CompletenessBounds.Kids
+public import Guest.Functions.Main.MainAt
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Budget
 

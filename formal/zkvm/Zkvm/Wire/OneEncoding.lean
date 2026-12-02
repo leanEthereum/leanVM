@@ -1,11 +1,11 @@
 module
 
-public import LeanVM.Wire.Encoding
-public import LeanVM.Wire.Spec
-public import LeanVM.Wire.ReadWrite
+public import Zkvm.Wire.Encoding
+public import Zkvm.Wire.Spec
+public import Zkvm.Wire.ReadWrite
 import Mathlib.Data.List.GetD
 import Mathlib.Data.Nat.Bitwise
-import LeanVM.ToMathlib.List
+import Iop.ToMathlib.List
 
 -- LeanVM/Wire/PruneList.lean
 section

@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.SAll
+  Guest.Functions.Tables.VerifyTablesComplete.SAll
 
   `verify_tables`' statements before the bus sides hold on the honest valuation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.SP2
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTablesComplete.SP2
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # Statements `0 ..< block_index_mle`

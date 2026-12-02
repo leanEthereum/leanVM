@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B2C.CellsHold
+  Guest.BytecodeLevel.CellsHold
 
   What a frame holding what the honest memory puts there gives of the cells a certificate names.
 -/
 
 module
 
-public import LeanVM.Guest.B2C.CplSpec
-public import LeanVM.Guest.B2C.CLoc
-public import LeanVM.Guest.CheckSound
+public import Guest.BytecodeLevel.CplSpec
+public import Guest.BytecodeLevel.CLoc
+public import Guest.CheckSound
 import Mathlib.Data.List.GetD
 
 /-!

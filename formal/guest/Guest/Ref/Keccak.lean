@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Ref.Keccak
+  Guest.Ref.Keccak
 
   The `keccak` builtins on message cells, as commands of reference functions: the chain of
   `KECCAK`s the compiler lowers them to, and the digest it computes.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Ref.Lang
-public import LeanVM.Guest.Value.KeccakSponge
-public import LeanVM.Guest.B1.Common.Basic
+public import Guest.Ref.Lang
+public import Guest.Value.KeccakSponge
+public import Guest.Functions.Common.Basic
 
 /-!
 # The sponge, as commands

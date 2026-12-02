@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.DecoderTables.Entries
-public import LeanVM.Guest.Fast.PreSig
-import all LeanVM.Protocol.Extraction.Fast.SortedMap
+public import Guest.DecoderTables.Entries
+public import Guest.Fast.PreSig
+import all Zkvm.Extraction.Fast.SortedMap
 
 /-!
 # The guest's tables, their largest entries, by evaluation

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.BBc
+  Guest.Functions.Tables.VerifyTablesComplete.BBc
 
   `verify_tables`' bytecode share on the honest valuation: the share and the slot sumcheck's
   first round read, its challenge squeezed, the three `opening_tail_round` calls, the slot point
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.BGlue
-public import LeanVM.Guest.B1.Tables.Vt.BcShare
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Tables.VerifyTablesComplete.BGlue
+public import Guest.Functions.Tables.VerifyTables.BcShare
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Data.NameStrings
 
 /-!
 # The bytecode share, honestly

@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.VerifySub.CMatch
+  Guest.Functions.VerifySub.CMatch
 
   `verify_sub`'s frames on an honest child match its callees: names, arguments and returns.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Complete
-public import LeanVM.Guest.B1.VerifySub.H.Sig
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.Complete
+public import Guest.Functions.VerifySub.Honest.Sig
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
+public import Guest.Data.NameStrings
 
 /-!
 # The frames

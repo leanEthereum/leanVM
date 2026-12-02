@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.Frames
+  Guest.Functions.Main.Frames
 
   The witness convention of B1 (G6's decision, 2026-10-23): a call relation that unfolds at the
   valuations a frame map names.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.B1.Main.FramesP
+public import Guest.Functions.Common.Basic
+public import Guest.CoreData
+public import Guest.Functions.Main.FramesP
 
 /-!
 # Frame maps

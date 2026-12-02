@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsForsComplete
+  Guest.Functions.Sig.SphincsForsComplete
 
   The FORS block of `verify_sig_lean_sphincs` (`sp_fors_tree`, `lean_ethereum.py`, and
   `T_k`, `lean_ethereum.py`) is complete: each tree's secret and the
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsPathComplete
-public import LeanVM.Guest.B1.Sig.SphincsSoundFors
+public import Guest.Functions.Sig.SphincsPathComplete
+public import Guest.Functions.Sig.SphincsSoundFors
 
 /-!
 # FORS, complete

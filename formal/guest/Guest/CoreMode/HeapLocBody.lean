@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLocBody
+  Guest.CoreMode.HeapLocBody
 
   A body the lean heap check accepts: its walk, and every row of its tables holding at each position a path runs.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocDefC
-public import LeanVM.Guest.CoreMode.HeapLocFact
+public import Guest.CoreMode.HeapLocDefC
+public import Guest.CoreMode.HeapLocFact
 
 /-!
 # The rows of an accepted body

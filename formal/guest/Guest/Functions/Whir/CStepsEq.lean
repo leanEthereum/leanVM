@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.CStepsEq
+  Guest.Functions.Whir.CStepsEq
 
   The query steps of the honest run of the stacked opening, as a list: level by level, each level's root's height and its positions zipped with its phase.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonRun
-public import LeanVM.Guest.Child.Range
+public import Guest.Functions.Whir.CHonRun
+public import Guest.Child.Range
 
 /-!
 # The honest run's query steps

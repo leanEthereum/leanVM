@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLocDefC
+  Guest.CoreMode.HeapLocDefC
 
   The rows a call of the lean heap walk defines hold after it: its callee's guarantee cells and runs, its returned
   words' monomials; with the atoms', every defined row (`rows_ok`'s `hdef`).
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocCall
-public import LeanVM.Guest.CoreMode.HeapLocWit
+public import Guest.CoreMode.HeapLocCall
+public import Guest.CoreMode.HeapLocWit
 
 /-!
 # Rows defined by calls

@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.CoreMode.LoopBC
+  Guest.CoreMode.LoopBC
 
   A loop helper's body with calls: atoms and calls, its tail call, `ret []`.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.JumpCellsDefs
-public import LeanVM.Guest.Bridge.Track
-public import LeanVM.Guest.Bridge.Prefix
-public import LeanVM.Guest.CoreMode.WalkS
-import LeanVM.Guest.StmtsAppend
+public import Guest.Bridge.JumpCellsDefs
+public import Guest.Bridge.Track
+public import Guest.Bridge.Prefix
+public import Guest.CoreMode.WalkS
+import Guest.StmtsAppend
 
 /-!
 # A loop helper's body with calls

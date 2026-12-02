@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Whir.AffineCombinerDeployedTable
+  Pcs.Proximity.AffineCombinerDeployedTable
 
   The interpolation parameters the Rust picks for every fold round of every admissible WHIR
   ladder, and their kernel-checked certificate.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerDeployed
+public import Pcs.Proximity.AffineCombinerDeployed
 
 /-!
 # The deployed fold rounds

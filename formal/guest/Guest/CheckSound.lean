@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CheckSound
+  Guest.CheckSound
 
   Soundness of the checker: a function whose check passes satisfies its core IR relation, under
   its callees' contracts.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Exec
-public import LeanVM.Guest.Check
-public import LeanVM.Guest.CoreLoc
+public import Guest.Exec
+public import Guest.Check
+public import Guest.CoreLoc
 import Mathlib.Data.List.GetD
 
 /-!

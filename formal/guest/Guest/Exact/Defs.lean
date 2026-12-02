@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Exact.Defs
+  Guest.Exact.Defs
 
   A computed hint is exact when what it writes is what the executor computes from what it reads
   (`Exec.runHint`); a call tree is exact when every hint on every path is. A hint pinned by the
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.Pops
-public import LeanVM.Guest.Memory.Fresh
-public import Statement.Prover.Execute
+public import Guest.Pops
+public import Guest.Memory.Fresh
+public import Isa.Statement.Execute
 
 /-!
 # Exact hints

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.WithHash
+  Guest.WithHash
 
   The guest's definitions with Keccak-256 a call or a function of its own, beside the permutation:
   the batching's run with a hash `H`, the deployed hashes as LeanDA's bytes and the schemes' bits,
@@ -10,10 +10,10 @@
 
 module
 
-public import Statement.LeanVmGuest
-public import LeanVM.Protocol.WithHash
-public import Statement.LeanVmGuestCompleteness
-public import LeanVM.Guest.Batch.Bounded
+public import Guest.Statement.LeanVmGuest
+public import Zkvm.FiatShamir.WithHash
+public import Guest.Statement.LeanVmGuestCompleteness
+public import Guest.Batch.Bounded
 public import Common.DigestBytes
 
 @[expose] public section

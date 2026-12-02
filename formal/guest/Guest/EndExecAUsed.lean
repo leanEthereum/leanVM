@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecAUsed
+  Guest.EndExecAUsed
 
   The hints keep the cells used within the reference's `2^κ` (`HintsUsed`), on the deployed
   alignment.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.EndExecAGaps
-public import LeanVM.Guest.EndExecYWit
-public import LeanVM.Guest.EndExecAExtra
-public import LeanVM.Guest.EndExecYShape
+public import Guest.EndExecAGaps
+public import Guest.EndExecYWit
+public import Guest.EndExecAExtra
+public import Guest.EndExecYShape
 
 /-!
 # The cells the hints use

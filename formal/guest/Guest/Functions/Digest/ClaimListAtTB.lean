@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ClaimListAtTB
+  Guest.Functions.Digest.ClaimListAtTB
 
   `claim_list_digest` in the uniform placed form by trees of honest shape, within a bound of its
   words before the memory (`clB`).
@@ -7,18 +7,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimListAt
-public import LeanVM.Guest.B1.Digest.PlacedLib
-public import LeanVM.Guest.B1.Digest.LoopComplete
-public import LeanVM.Guest.B1.Digest.ClaimListCChk
-public import LeanVM.Guest.B1.Main.KidsT
-public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.B1.Main.IterK
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«claim_list_digest»
-import LeanVM.Guest.Data.ValNames.«claim_list_chain»
+public import Guest.Functions.Digest.ClaimListAt
+public import Guest.Functions.Digest.PlacedLib
+public import Guest.Functions.Digest.LoopComplete
+public import Guest.Functions.Digest.ClaimListCChk
+public import Guest.Functions.Main.KidsT
+public import Guest.CompletenessBounds.Bounded
+public import Guest.Memory.LoopPre
+public import Guest.Functions.Main.IterK
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«claim_list_digest»
+import Guest.Data.ValNames.«claim_list_chain»
 
 /-!
 # `claim_list_digest`, within bounds

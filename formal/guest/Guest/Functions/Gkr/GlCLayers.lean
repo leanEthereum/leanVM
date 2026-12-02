@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlCLayers
+  Guest.Functions.Gkr.GlCLayers
 
   `gkr_layers__L{o}`, its loop and `gkr_last_layers__L{r}_L{o}`, completely: given every layer
   `j < 4n + r` (`gkr_layer__L{j % 4}_L{o}` at `x_m = g^(j/4)`, `x_j = g^j`), they hold.
@@ -7,17 +7,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Basic
-public import LeanVM.Guest.B1.Gkr.GlT
-public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Data.ValNames.«gkr_last_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L_loop0»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Tables.Basic
+public import Guest.Functions.Gkr.GlT
+public import Guest.Functions.Common.Basic
+public import Guest.Data.NameStrings
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Functions.Common.Find
+import Guest.Data.ValNames.«gkr_last_layers__L»
+import Guest.Data.ValNames.«gkr_layers__L»
+import Guest.Data.ValNames.«gkr_layers__L_loop0»
+import Guest.StmtsAppend
 
 /-!
 # The radix-four layers' dispatch, completely

@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Compile
+public import Cost.Compile
 
 /-!
 # The compiled program's size

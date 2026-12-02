@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.Calls
+  Guest.Functions.Tables.VerifyTablesComplete.Calls
 
   `verify_tables`' calls: their kinds, their count, and the bounds the budget charges them.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Base
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTables.Base
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # `verify_tables`' calls

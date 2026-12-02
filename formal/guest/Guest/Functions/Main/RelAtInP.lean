@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Main.RelAtInP
+  Guest.Functions.Main.RelAtInP
 
   The placed relation by a tree whose pops are given (`RelAtInP`, `RelAtInCP`), the callees with theirs (`KidsFromInP`), and their composition along a path (`relAtInP_of_walk`, `relAtInP_of_walk_loop`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.KidsT
-public import LeanVM.Guest.B1.Sig.PopsKit
+public import Guest.Functions.Main.KidsT
+public import Guest.Functions.Sig.PopsKit
 
 /-!
 # Placed relations with their pops

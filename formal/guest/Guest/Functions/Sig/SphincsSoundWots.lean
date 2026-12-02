@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsSoundWots
+  Guest.Functions.Sig.SphincsSoundWots
 
   `sp_wots` (`lean_ethereum.py`) against the statement: whenever its
   body holds, at a one-time key's address cells, the encoding digest's `base_2b` digits reach the
@@ -8,13 +8,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SpWotsSound
-public import LeanVM.Guest.B1.Sig.SphincsHash
-public import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
-public import LeanVM.Guest.B1.Sig.SphincsSig
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sp_wots»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Sig.SpWotsSound
+public import Guest.Functions.Sig.SphincsHash
+public import Guest.Functions.Sig.SphincsCompleteSpec
+public import Guest.Functions.Sig.SphincsSig
+import Guest.ValRef
+import Guest.Data.ValNames.«sp_wots»
+public import Guest.Data.NameStrings
 
 /-!
 # `sp_wots` against the statement

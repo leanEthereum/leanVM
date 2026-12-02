@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.Public
+  Zkvm.EndToEnd.Complete.Public
 
   The honest prover of the verifier program's public-input step: the challenge, after which the
   verifier's three memory claims, computed from the public digest, are true of a stack whose
@@ -8,16 +8,16 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.Claims
-public import LeanVM.Protocol.Whir.Complete.Script
-public import LeanVM.Protocol.PublicInput
-import LeanVM.Protocol.KeccakHash
-import Statement.LeanVm
-import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
+public import Zkvm.EndToEnd.Complete.Claims
+public import Iop.RoundByRound.Script
+public import Zkvm.Piop.PublicInput
+import Zkvm.FiatShamir.KeccakHash
+import Zkvm.Statement.LeanVm
+import Zkvm.Facts.Verifier
+import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
-import LeanVM.Semantics.Lemmas
+import Isa.Semantics.Lemmas
 
 /-!
 # The public input

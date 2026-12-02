@@ -1,6 +1,6 @@
-"""Writes `LeanVM/Guest/CoreMode/Sig/<group>.lean`, by groups of packs (`genfiles.pack_module`): each function's
+"""Writes `Guest/CoreMode/Sig/<group>.lean`, by groups of packs (`genfiles.pack_module`): each function's
 signature (`Fn.«k».csig : Mode.Sig`), what its callers are told of it: its entry, the frame cells and heap facts it
-needs at entry and guarantees at return; and the glue `LeanVM/Guest/CoreMode/GlueE/<group>.lean`: each function's
+needs at entry and guarantees at return; and the glue `Guest/CoreMode/GlueE/<group>.lean`: each function's
 entry pc (`Fn.«k».entry`), the only place the core route's data names it.
 
 Every function keeps its signature: its contract, given by hand in its rule file (`fn/<f>.py`'s `CONTRACTS`, written
@@ -10,7 +10,7 @@ function's signature, and its callers' certificates, change only when its contra
 one whose frame layout changed, or one named by `--fresh` needs one in its rule file; without one there, the script
 stops and names it.
 
-usage (from formal/lean_vm): python3 -I scripts/core-mode/sigc.py [--check] [--fresh NAME,..]"""
+usage (from formal/guest): python3 -I scripts/core-mode/sigc.py [--check] [--fresh NAME,..]"""
 import os, re, sys, glob
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -79,9 +79,9 @@ def files(lits):
     D = C.code()
     for p, names in sorted(C.packs().items()):
         sec = '\n\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n'
-        body = [SIG_HEAD % ('LeanVM.Guest.CoreMode.Sig.«%s»' % p),
-                'public import LeanVM.Guest.Mode.Abs\npublic import LeanVM.Guest.CoreMode.GlueE.«%s»\n' % p, sec]
-        glue = [header('LeanVM.Guest.CoreMode.GlueE.«%s»' % p, 'The entry pc of each compiled function of the pack.'),
+        body = [SIG_HEAD % ('Guest.CoreMode.Sig.«%s»' % p),
+                'public import Guest.Mode.Abs\npublic import Guest.CoreMode.GlueE.«%s»\n' % p, sec]
+        glue = [header('Guest.CoreMode.GlueE.«%s»' % p, 'The entry pc of each compiled function of the pack.'),
                 'namespace LeanVM.Guest\n\n@[expose] public section\n\n']
         for n in sorted(names, key=lambda n: D['fns'][n]['ns']):
             k = D['fns'][n]['ns']
@@ -98,7 +98,7 @@ def files(lits):
 def glue_g():
     """`CoreMode/GlueG.lean`: the program's constants the core route's certificates name."""
     return {os.path.join(ROOT, 'CoreMode', 'GlueG.lean'): (
-        header('LeanVM.Guest.CoreMode.GlueG', 'The program\'s constants the core route\'s certificates name.') +
+        header('Guest.CoreMode.GlueG', 'The program\'s constants the core route\'s certificates name.') +
         'namespace LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n'
         '/-- The jump table\'s first cell, `main`\'s frame size. -/\nabbrev jtLo : Nat := %d\n\n'
         '/-- The jump table\'s end. -/\nabbrev jtHi : Nat := %d\n\n'

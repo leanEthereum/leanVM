@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ChildList
+  Guest.Functions.Digest.ChildList
 
   B1 for `child_claim_list_any` (TRIAGE #89): a child's claim list
   rebuilt from this node's table through hinted slots, each marked in the coverage table, and its
@@ -8,17 +8,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimList
-public import LeanVM.Guest.B1.Digest.ChildListDefs
-public import LeanVM.Guest.B1.Digest.ChildListLasts
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_any»
-import LeanVM.Guest.Data.ValNames.«child_claim_list_last__L»
-import LeanVM.Guest.B1.Common.Find
-import LeanVM.ToMathlib.List
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Digest.ClaimList
+public import Guest.Functions.Digest.ChildListDefs
+public import Guest.Functions.Digest.ChildListLasts
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_any»
+import Guest.Data.ValNames.«child_claim_list_last__L»
+import Guest.Functions.Common.Find
+import Iop.ToMathlib.List
+meta import Guest.KernelRfl
+import Guest.StmtsAppend
 
 /-!
 # `child_claim_list_any`

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlCHead
+  Guest.Functions.Gkr.GlCHead
 
   A radix-four layer's prefix (`glPre`), completely: on its equations and the slot of
   `L = 2j + 2 - o`, the combiner's permutation, the values, the point row, the head record's
@@ -8,10 +8,10 @@
 
 module
 
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-public import LeanVM.Guest.B1.Gkr.GlT
-public import LeanVM.Guest.B1.Gkr.EvalC
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_layer__L»
+public import Guest.Functions.Gkr.GlT
+public import Guest.Functions.Gkr.EvalC
 
 /-!
 # A radix-four layer's prefix, completely

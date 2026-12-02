@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.InterfaceAt
+  Guest.Functions.Whir.InterfaceAt
 
   `open_stacked`'s statements at the guest's `coreProgram`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.InterfaceW
-public import LeanVM.Guest.B1.Main.Frames
-public import LeanVM.Guest.CoreData
+public import Guest.Functions.Whir.InterfaceW
+public import Guest.Functions.Main.Frames
+public import Guest.CoreData
 
 namespace LeanVM.Guest.B1.Whir
 

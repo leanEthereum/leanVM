@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.TailRun
+  Guest.Functions.Whir.TailRun
 
   The closing sumcheck over the final lane's low part, as `opening_tail_round` runs it round by
   round.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Fs.TailRoundP
-public import LeanVM.Guest.B1.Sumcheck.Run
+public import Guest.Functions.FiatShamir.TailRoundP
+public import Guest.Functions.Sumcheck.Run
 
 /-!
 # The closing rounds

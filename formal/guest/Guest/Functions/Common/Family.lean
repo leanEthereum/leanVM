@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Common.Family
+  Guest.Functions.Common.Family
 
   A family of core functions, one per specialization, checked against its template by one kernel
   evaluation (`coreRunB`, `idxs%`), and a run of functions found by index (`core_find`).
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.B1.Common.Find
-public import LeanVM.Guest.B1.Common.Spec
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.KernelLit
+public import Guest.Functions.Common.Basic
+public import Guest.Functions.Common.Find
+public import Guest.Functions.Common.Spec
+public import Guest.CoreRef
+public import Guest.KernelLit
 
 /-!
 # Families of core functions

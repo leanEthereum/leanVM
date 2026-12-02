@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.ChainDefs
+  Guest.BytecodeLevel.ChainDefs
 
   The chained `match`es' static check of function `j`, from the parts of `ChainCheck.lean`
   (`B2C/Chain.lean` proves it sound).
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B2C.Defs
-public import LeanVM.Guest.B2C.CLoc
-public import LeanVM.Guest.B2C.ShareDefs
-public import LeanVM.Guest.Memory.Fresh
-public import LeanVM.Guest.B2C.ChainCheck
+public import Guest.BytecodeLevel.Defs
+public import Guest.BytecodeLevel.CLoc
+public import Guest.BytecodeLevel.ShareDefs
+public import Guest.Memory.Fresh
+public import Guest.BytecodeLevel.ChainCheck
 
 namespace LeanVM.Guest.B2C
 

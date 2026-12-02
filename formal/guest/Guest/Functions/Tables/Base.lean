@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Base
+  Guest.Functions.Tables.Base
 
   The vocabulary of the B1 lemmas of the bus, the tables, the selectors and the placement: runs of
   the specification's programs on the duplex sponge that the guest carries between functions as
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.CoreLemmas
-public import LeanVM.Guest.Value.Keccak
-public import LeanVM.Guest.Value.Bits
-public import LeanVM.Protocol.WithHash
+public import Guest.Functions.Common.Basic
+public import Guest.CoreLemmas
+public import Guest.Value.Keccak
+public import Guest.Value.Bits
+public import Zkvm.FiatShamir.WithHash
 
 /-!
 # B1 of the bus and the tables: vocabulary

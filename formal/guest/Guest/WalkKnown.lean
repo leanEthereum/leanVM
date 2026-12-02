@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.WalkKnown
+  Guest.WalkKnown
 
   The windowed Merkle walk's cut obligations (`CutsKnown`) of `opening_queries`' specializations
   and their loops, from B1's facts on the templates (whir's `QueriesWalk`), read through the
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.Sound
-public import LeanVM.Guest.WalkKnownDefs
-public import LeanVM.Guest.B1.Opening.QueriesWalk
+public import Guest.BytecodeLevel.Sound
+public import Guest.WalkKnownDefs
+public import Guest.Functions.Opening.QueriesWalk
 
 /-!
 # The walks' obligations, from the templates

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.LeanIsa
+  Zkvm.Piop.LeanIsa
 
   The leanISA instance of the M3 model, and the two maps of the adaptor: the committed stack of
   a constraint-system witness, and the witness read back off any stack.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Protocol.ToClean.ComponentPolynomial
-public import LeanVM.Arithmetization.Statement
-public import LeanVM.Protocol.LeanIsa.Opcode
-public import LeanVM.Protocol.Bus
-public import LeanVM.Protocol.FixedColumns
-public import LeanVM.Protocol.Stack
-public import Statement.Verifier.Lib
+public import Zkvm.Bridges.ToClean.ComponentPolynomial
+public import Zkvm.Piop.Arithmetization.Statement
+public import Zkvm.Piop.LeanIsa.Opcode
+public import Zkvm.Piop.Bus
+public import Zkvm.Piop.FixedColumns
+public import Iop.Stack
+public import Zkvm.Statement.Verifier.Lib
 
 /-!
 # The leanISA instance

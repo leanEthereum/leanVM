@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Place.IsZeroE
+  Guest.Functions.Place.IsZeroE
 
   `is_zero`'s valid trees are exact at every node: its limbs hint is forced.
 -/
 
 module
 
-public import LeanVM.Guest.Exact.Free
-public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Exact.Free
+public import Guest.Memory.LiftPure
+public import Guest.Data.NameStrings
 
 /-!
 # `is_zero`, exact

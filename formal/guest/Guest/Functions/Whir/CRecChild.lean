@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.CRecChild
+  Guest.Functions.Whir.CRecChild
 
   A child's query steps are its stacked opening's, so its Merkle hints are, stream by stream, what the levels' `level_queries` pop at the honest witness.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CRecLevels
-public import LeanVM.Guest.B1.VerifySub.Segments
+public import Guest.Functions.Whir.CRecLevels
+public import Guest.Functions.VerifySub.Segments
 
 /-!
 # The child's query steps

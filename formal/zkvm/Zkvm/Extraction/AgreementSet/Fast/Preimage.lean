@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Protocol.Extraction.AS.Fast.Replay
-public import LeanVM.Protocol.Extraction.Fast.Transcript
-import LeanVM.Protocol.Rpm.Paths
+public import Zkvm.Extraction.AgreementSet.Fast.Replay
+public import Zkvm.Extraction.Fast.Transcript
+import Zkvm.FiatShamir.Rpm.Paths
 
 /-!
 # The transcript's preimage index, in the dictionary

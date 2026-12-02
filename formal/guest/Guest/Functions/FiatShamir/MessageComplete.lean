@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Fs.MessageComplete
+  Guest.Functions.FiatShamir.MessageComplete
 
   The completeness of `opening_message`'s template, and the proof that every deployed
   specialization's core IR is its meaning.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Fs.MessageSound
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«opening_message__L»
+public import Guest.Functions.FiatShamir.MessageSound
+import Guest.ValRef
+import Guest.Data.ValNames.«opening_message__L»
 
 /-!
 # `opening_message`: completeness

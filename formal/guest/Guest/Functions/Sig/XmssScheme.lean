@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssScheme
+  Guest.Functions.Sig.XmssScheme
 
   leanXMSS verification with Keccak-256 (`LeanXmss.verifyWithKeccak`) as pure functions of the guest's cells.
 -/
@@ -7,11 +7,11 @@
 module
 
 public import LeanXmss.WithHash
-public import LeanVM.Guest.B1.Sig.Bytes
-public import LeanVM.Guest.B1.Sig.Shapes
+public import Guest.Functions.Sig.Bytes
+public import Guest.Functions.Sig.Shapes
 public import Common.WithHash
-public import LeanVM.Guest.WithHashBridge
-public import LeanVM.Guest.WithHash
+public import Guest.WithHashBridge
+public import Guest.WithHash
 import Common.SequenceFin
 
 /-!

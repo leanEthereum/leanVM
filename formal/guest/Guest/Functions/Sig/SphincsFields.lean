@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsFields
+  Guest.Functions.Sig.SphincsFields
 
   The message digest's fields in `verify_sig_lean_sphincs` (`lean_ethereum.py`, `sp_md_bit`, `sp_fors_field`, `sp_md_byte`, `sp_leaf_bit`, `sp_leaf_shifts`): from the
   bits of the digest's number, the FORS leaves and the layers' leaves read as FIPS 205's
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsDigestT
-public import LeanVM.Guest.B1.Sig.Shifts
-import LeanVM.Guest.B1.Sig.Decide
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+public import Guest.Functions.Sig.SphincsDigestT
+public import Guest.Functions.Sig.Shifts
+import Guest.Functions.Sig.Decide
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
 
 /-!
 # The digest's fields

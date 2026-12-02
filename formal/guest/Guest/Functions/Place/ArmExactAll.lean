@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.ArmExactAll
+  Guest.Functions.Place.ArmExactAll
 
   Every arm of `open_stacked` passes the exactness check, so its node is exact at every node once its `is_zero` and
   `level_positions` callees' trees are.
@@ -7,19 +7,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmOkA
-public import LeanVM.Guest.B1.Place.ArmOkB
-public import LeanVM.Guest.B1.Place.ArmFree0
-public import LeanVM.Guest.B1.Place.ArmFree1
-public import LeanVM.Guest.B1.Place.ArmFree2
-public import LeanVM.Guest.B1.Place.ArmFree3
-public import LeanVM.Guest.B1.Place.ArmFree4
-public import LeanVM.Guest.B1.Place.ArmFree5
-public import LeanVM.Guest.B1.Place.OsPlace
-public import LeanVM.Guest.B1.Whir.Sound
-public import LeanVM.Guest.B1.Whir.WinEx
-public import LeanVM.Guest.B2C.Table
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Place.ArmOkA
+public import Guest.Functions.Place.ArmOkB
+public import Guest.Functions.Place.ArmFree0
+public import Guest.Functions.Place.ArmFree1
+public import Guest.Functions.Place.ArmFree2
+public import Guest.Functions.Place.ArmFree3
+public import Guest.Functions.Place.ArmFree4
+public import Guest.Functions.Place.ArmFree5
+public import Guest.Functions.Place.OsPlace
+public import Guest.Functions.Whir.Sound
+public import Guest.Functions.Whir.WinEx
+public import Guest.BytecodeLevel.Table
+import Guest.StmtsAppend
 
 /-!
 # The arms, exact at every node

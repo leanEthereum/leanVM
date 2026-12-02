@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerCD
+  Guest.Functions.KeccakGkr.LayerCD
 
   `keccak_layer`'s eleven rounds over the bit position, completely.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LocalRounds
-public import LeanVM.Guest.B1.KeccakGkr.PlainRoundComplete
+public import Guest.Functions.KeccakGkr.LocalRounds
+public import Guest.Functions.KeccakGkr.PlainRoundComplete
 
 /-!
 # The position rounds, completely

@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Whir.Round
+  Guest.Functions.Whir.Round
 
   B1 for `opening_round`: one fold round of the stacked WHIR opening.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.B1.Common.Run
-public import LeanVM.Guest.B1.Bits.MeaningP
-public import LeanVM.Guest.B1.Whir.Flat
+public import Guest.Functions.FiatShamir.Templates
+public import Guest.Functions.Common.Run
+public import Guest.Functions.Bits.MeaningP
+public import Guest.Functions.Whir.Flat
 
 /-!
 # `opening_round` (`lean_ethereum.py`, G below)

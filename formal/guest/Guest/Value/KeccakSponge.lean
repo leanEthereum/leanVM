@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Value.KeccakSponge
+  Guest.Value.KeccakSponge
 
   A chain of `KECCAK` atoms absorbing message cells, as the compiler lowers `keccak` and
   `keccak_cells`, computes Keccak-256 of the message bytes.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Value.KeccakLayout
-public import Statement.Verifier.Transcript
-public import LeanVM.Guest.Word
-import LeanVM.Guest.Value.KeccakEval
-import LeanVM.ToMathlib.List
+public import Guest.Value.KeccakLayout
+public import Common.Statement.Verifier.Transcript
+public import Guest.Word
+import Guest.Value.KeccakEval
+import Iop.ToMathlib.List
 
 /-!
 # The sponge over message cells

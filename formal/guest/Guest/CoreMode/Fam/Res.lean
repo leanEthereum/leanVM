@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.Res
+  Guest.CoreMode.Fam.Res
 
   `ExecGaps.res` reduced to the residuals at the honest frames (the assembly, `ExecGaps.ofR`, in `ResGaps.lean`): at each state of the tree track, its
   top frame an honest instance of the certificate's function at the state's offset, whose frame holds
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.EndExecX
-public import LeanVM.Guest.Mode.ResFam
-public import LeanVM.Guest.B2C.CplSpec
-public import LeanVM.Guest.Bridge.FrameMap
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.EndExecX
+public import Guest.Mode.ResFam
+public import Guest.BytecodeLevel.CplSpec
+public import Guest.Bridge.FrameMap
+public import Guest.Data.NameStrings
 
 /-!
 # The residuals at the honest frames

@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.Compile
-public import LeanVM.Ram.Dict
-public import LeanVM.Ram.Price
+public import Cost.Compile
+public import Cost.Dict
+public import Cost.Price
 
 /-!
 # Runs on the RAM

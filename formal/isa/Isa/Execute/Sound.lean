@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Prover.ExecuteLinked
+public import Isa.Execute.Linked
 import all Init.Data.Nat.Power2.Basic
 
 /-!

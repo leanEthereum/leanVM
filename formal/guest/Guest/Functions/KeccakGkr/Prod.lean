@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.Prod
+  Guest.Functions.KeccakGkr.Prod
 
   The product polynomial in `keccak_layer`: its 47 coefficients read, packed and
   absorbed, and the projection onto the claim's instance weights; a template over a table of
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerW
-public import LeanVM.Protocol.Keccak.Rmfe
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.LayerW
+public import Zkvm.Piop.Keccak.Rmfe
+import Guest.StmtsAppend
 
 /-!
 # The product polynomial

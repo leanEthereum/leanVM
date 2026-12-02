@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Located.Basic
+  Guest.Located.Basic
 
   Frames of the memory, the first one passing a test, and witnesses read off a call's frame or a
   loop's frames.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Glob
-public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.CoreIds
+public import Guest.Glob
+public import Guest.CheckSound
+public import Guest.CoreIds
 
 /-!
 # Frames

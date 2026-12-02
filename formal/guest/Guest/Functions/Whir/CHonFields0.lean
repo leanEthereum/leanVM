@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonFields0
+  Guest.Functions.Whir.CHonFields0
 
   Small facts the honest data's fields use: the squeezes' capacities and the positions.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonBuf
-public import LeanVM.Guest.B1.Whir.CHonStatic
-public import LeanVM.Guest.B1.Whir.LastRun
+public import Guest.Functions.Whir.CHonBuf
+public import Guest.Functions.Whir.CHonStatic
+public import Guest.Functions.Whir.LastRun
 
 /-!
 # The fields' small facts

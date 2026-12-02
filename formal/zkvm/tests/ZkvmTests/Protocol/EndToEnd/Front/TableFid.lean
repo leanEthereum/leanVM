@@ -1,8 +1,8 @@
-import LeanVM.Protocol.EndToEnd.Front.BusPadding
-import LeanVM.Protocol.EndToEnd.Claims
-import LeanVM.Protocol.EndToEnd.Front.BusStack
-import LeanVM.Protocol.EndToEnd.Complete.BusSide
-import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsa
+import Zkvm.EndToEnd.Front.BusPadding
+import Zkvm.EndToEnd.Claims
+import Zkvm.EndToEnd.Front.BusStack
+import Zkvm.EndToEnd.Complete.BusSide
+import Zkvm.EndToEnd.Front.TableFidLeanIsa
 
 -- tests/LeanVMTests/Protocol/EndToEnd/Front/BusPadding.lean
 section

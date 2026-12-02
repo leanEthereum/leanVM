@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Rules.Prim
+public import Cost.Rules.Prim
 
 /-!
 # Core rules: the scalar primitives

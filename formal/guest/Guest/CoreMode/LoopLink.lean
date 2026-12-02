@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.LoopLink
+  Guest.CoreMode.LoopLink
 
   A loop helper's runs over its caller's cells (`.hp 1 d`): each such cell's word a slot (a ghost, or a parameter
   the tail call passes on), the caller's frame address a ghost, and its runs at a frame as the heap runs over them.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreLink
-public import LeanVM.Guest.CoreMode.LoopSig
+public import Guest.CoreMode.CoreLink
+public import Guest.CoreMode.LoopSig
 
 /-!
 # A loop helper's caller's cells

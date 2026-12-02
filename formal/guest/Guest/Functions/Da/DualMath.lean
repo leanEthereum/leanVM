@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.DualMath
+  Guest.Functions.Da.DualMath
 
   The dual codeword the guest builds (`da_vector`), as arithmetic on words: `Ŵ_j` at the basis
   elements as literals, `Ŵ_j` at any point as their sum over its bits (`wK`), and the dual

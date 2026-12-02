@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Merkle.CapLinks
+  Guest.Functions.Merkle.CapLinks
 
   The deployed `verify_merkle_cap` specializations are their reference function, and so their
   meaning, in any program that finds them.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Merkle.CapMaps
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Merkle.CapMaps
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_merkle_cap__L2 .. L8`, linked

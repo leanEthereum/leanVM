@@ -1,8 +1,8 @@
-import Statement.Prover.Keccak
-import LeanVMTests.Runs
-import Statement.Prover.Whir
-import LeanVM.Protocol.Whir.Complete.Encoding
-import Statement.Verifier.Keccak
+import Zkvm.Statement.Prover.Keccak
+import ZkvmTests.Runs
+import Pcs.Statement.Prover.Whir
+import Pcs.Whir.Complete.Encoding
+import Zkvm.Statement.Verifier.Keccak
 
 -- tests/LeanVMTests/Prover/Keccak.lean
 section

@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Bits.QueryWindowsComplete
+  Guest.Functions.Bits.QueryWindowsComplete
 
   `decode_query_windows` is complete: on the honest run's values, every atom of its template holds.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Bits.QueryWindowsHonest
-public import LeanVM.Guest.Exact.Defs
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
-import LeanVM.Guest.Value.FieldBits
+public import Guest.Functions.Bits.QueryWindowsHonest
+public import Guest.Exact.Defs
+import Guest.ValRef
+import Guest.Data.ValNames.«decode_query_windows__L»
+import Guest.Value.FieldBits
 
 /-!
 # `decode_query_windows`, complete (`guests/lean_ethereum.py`)

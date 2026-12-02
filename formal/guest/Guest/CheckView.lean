@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.CheckView
+  Guest.CheckView
 
   A window's check over a function's own view of the program, without the guest's data.
 -/
 
 module
 
-public import LeanVM.Guest.Check
-public import LeanVM.Guest.ExpTables
-public import LeanVM.Guest.WalkTags
+public import Guest.Check
+public import Guest.ExpTables
+public import Guest.WalkTags
 
 /-!
 # A window's check, over a function's view

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.OsBos
+  Guest.Functions.Place.OsBos
 
   open_stacked's frame-size bound at each stack size: its frame, its buffers, a bound per call
   statement.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Template
-public import LeanVM.Guest.Memory.Uniform
-import LeanVM.ToMathlib.List
+public import Guest.Functions.Whir.Template
+public import Guest.Memory.Uniform
+import Iop.ToMathlib.List
 
 /-!
 # The frame-size bound of an opening arm

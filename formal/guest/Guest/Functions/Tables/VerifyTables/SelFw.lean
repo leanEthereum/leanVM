@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.SelFw
+  Guest.Functions.Tables.VerifyTables.SelFw
 
   `verify_tables`' framework blocks' selectors on the push side (`block_selector`).
 -/
 
 module
 
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.B1.Tables.Vt.SelMath
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+import Guest.StmtsAppend
+public import Guest.Functions.Tables.VerifyTables.SelMath
 
 /-!
 # The framework blocks' selectors

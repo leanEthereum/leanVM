@@ -1,7 +1,7 @@
 module
 
-public import Statement.LeanVmGuest
-public import Statement.LeanVmGuestProver
+public import Guest.Statement.LeanVmGuest
+public import Guest.Statement.LeanVmGuestProver
 
 /-!
 # The leanISA guest program: completeness

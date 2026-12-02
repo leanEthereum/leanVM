@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.Emit.Fast
+  Guest.Emit.Fast
 
   The emitter's checks as the kernel evaluates them in fewer steps (`kernel_copy`), each equal to its original.
 -/
 
 module
 
-public import LeanVM.Guest.Emit.WinC
-public import LeanVM.Guest.Emit.ShareK
-meta import LeanVM.Guest.KernelCopy
+public import Guest.Emit.WinC
+public import Guest.Emit.ShareK
+meta import Guest.KernelCopy
 
 /-!
 # The emitter's checks, for the kernel

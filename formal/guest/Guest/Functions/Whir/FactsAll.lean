@@ -1,22 +1,22 @@
 /-
-  LeanVM.Guest.B1.Whir.FactsAll
+  Guest.Functions.Whir.FactsAll
 
   Every size's facts at every rate.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.Facts0
-public import LeanVM.Guest.B1.Whir.Facts1
-public import LeanVM.Guest.B1.Whir.Facts2
-public import LeanVM.Guest.B1.Whir.Facts3
-public import LeanVM.Guest.B1.Whir.Facts4
-public import LeanVM.Guest.B1.Whir.Facts5
-public import LeanVM.Guest.B1.Whir.Facts6
-public import LeanVM.Guest.B1.Whir.Facts7
-public import LeanVM.Guest.B1.Whir.Facts8
-public import LeanVM.Guest.B1.Whir.Facts9
-public import LeanVM.Guest.B1.Whir.Facts10
+public import Guest.Functions.Whir.Facts0
+public import Guest.Functions.Whir.Facts1
+public import Guest.Functions.Whir.Facts2
+public import Guest.Functions.Whir.Facts3
+public import Guest.Functions.Whir.Facts4
+public import Guest.Functions.Whir.Facts5
+public import Guest.Functions.Whir.Facts6
+public import Guest.Functions.Whir.Facts7
+public import Guest.Functions.Whir.Facts8
+public import Guest.Functions.Whir.Facts9
+public import Guest.Functions.Whir.Facts10
 
 namespace LeanVM.Guest.B1.Whir
 

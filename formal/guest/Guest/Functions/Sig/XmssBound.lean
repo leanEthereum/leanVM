@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssBound
+  Guest.Functions.Sig.XmssBound
 
   The range bound of `main_loop2`'s 8-bit dispatches is `g^255`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssSegT
+public import Guest.Functions.Sig.XmssSegT
 
 /-!
 # `g^255`

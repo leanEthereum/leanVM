@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.PairC
+  Guest.CoreMode.PairC
 
   The pairing by positions over the heap check with calls: `PairHeap`'s facts with `WrittenC` and
   `ReadsOkC`, and the pairing at a call.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.PairSpec
-public import LeanVM.Guest.CoreMode.HeapC
-public import LeanVM.Guest.Bridge.JumpCellsSound
-public import LeanVM.Guest.Bridge.AlignJump
+public import Guest.CoreMode.PairSpec
+public import Guest.CoreMode.HeapC
+public import Guest.Bridge.JumpCellsSound
+public import Guest.Bridge.AlignJump
 
 /-!
 # The pairing over `WrittenC`

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Bits.QueryWindowsHonest
+  Guest.Functions.Bits.QueryWindowsHonest
 
   The honest values of `decode_query_windows`: its windows, positions and rest windows as the
   word's bits, and the reconstruction they make.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.QueryWindows
-public import LeanVM.Guest.Word
+public import Guest.Functions.Bits.QueryWindows
+public import Guest.Word
 
 /-!
 # `decode_query_windows`' honest values (`guests/lean_ethereum.py`)

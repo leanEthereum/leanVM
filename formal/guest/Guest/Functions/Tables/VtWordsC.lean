@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtWordsC
+  Guest.Functions.Tables.VtWordsC
 
   `verify_tables` complete within its words interface's bound (`vtMax`), by a tree within its weight bound
   (`vtWeightB`).
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.AWeight
-public import LeanVM.Guest.B1.Tables.VtWords
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Tables.VerifyTablesComplete.AWeight
+public import Guest.Functions.Tables.VtWords
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Tables
 

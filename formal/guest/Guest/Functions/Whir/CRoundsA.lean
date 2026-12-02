@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Whir.CRoundsA
+  Guest.Functions.Whir.CRoundsA
 
   The fold rounds, inline, as blocks at fixed values.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CAtoms
-public import LeanVM.Guest.B1.Whir.CLow
-public import LeanVM.Guest.B1.Whir.RoundComplete
-public import LeanVM.Guest.B1.Bits.GrindWin
+public import Guest.Functions.Whir.CAtoms
+public import Guest.Functions.Whir.CLow
+public import Guest.Functions.Whir.RoundComplete
+public import Guest.Functions.Bits.GrindWin
 
 /-!
 # The fold rounds at fixed values

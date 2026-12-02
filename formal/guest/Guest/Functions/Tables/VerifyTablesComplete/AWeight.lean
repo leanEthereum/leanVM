@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.AWeight
+  Guest.Functions.Tables.VerifyTablesComplete.AWeight
 
   **`verify_tables` is complete, placed, within its bound, by a tree within its weights**: its
   callees' weights by their certificates (`WeightLe`), `shared_selector_tables`' on its run length,
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.ABound
-public import LeanVM.Guest.B1.Selectors.SharedWeight
-public import LeanVM.Guest.Budget.Weighs
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTablesComplete.ABound
+public import Guest.Functions.Selectors.SharedWeight
+public import Guest.CompletenessBounds.Weighs
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # `verify_tables` within its weights

@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.Bridge.CalRows
+  Guest.Bridge.CalRows
 
   The listed callees' facts the frame sizes' check reads, by index in a few steps.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.AllocFrDefs
-public import LeanVM.Guest.Bridge.Idx
-public import LeanVM.Guest.Bridge.JumpCellsPack
-public import LeanVM.Guest.CoreMode.Fam.LoopIdx
+public import Guest.Bridge.AllocFrDefs
+public import Guest.Bridge.Idx
+public import Guest.Bridge.JumpCellsPack
+public import Guest.CoreMode.Fam.LoopIdx
 
 /-!
 # The listed callees' rows

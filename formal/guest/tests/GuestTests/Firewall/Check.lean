@@ -1,12 +1,12 @@
 /-
-  LeanVMTests.Firewall.Check
+  GuestTests.Firewall.Check
 
   The firewall canary's check of the data, which sees it.
 -/
 
 module
 
-public import LeanVMTests.Firewall.Data
+public import GuestTests.Firewall.Data
 
 namespace LeanVMTests.Firewall
 

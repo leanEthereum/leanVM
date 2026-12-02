@@ -1,12 +1,12 @@
 /-
-  LeanVM.Parameters.CleanField
+  Zkvm.Parameters.CleanField
 
   Clean's field interface for `K`, over Clean's modular circuit interface.
 -/
 
 module
 
-public import LeanVM.Parameters.Field
+public import Common.FieldBits
 public import Clean.Utils.FiniteField
 
 @[expose] public section

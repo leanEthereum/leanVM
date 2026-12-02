@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Emit.LocT
+  Guest.Emit.LocT
 
   The value cells' trie as a literal, checked against the certificate's cells in one pass.
 -/
 
 module
 
-public import LeanVM.Guest.Emit.EmitK
+public import Guest.Emit.EmitK
 
 /-!
 # The value cells' trie, checked level by level

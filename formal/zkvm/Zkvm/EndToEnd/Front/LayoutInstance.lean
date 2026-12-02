@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.LayoutInstance
+  Zkvm.EndToEnd.Front.LayoutInstance
 
   The layout the verifier program builds from the bytecode and the announced sizes is the
   leanISA instance's: the bytecode words, the global column numbering, the stacked size and
@@ -8,17 +8,17 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-import LeanVM.Protocol.EndToEnd.Front.LayoutStack
-import LeanVM.Protocol.LeanIsa.Read
-import LeanVM.Protocol.Verifier
-import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
+public import Zkvm.Verifier.Claims
+import Zkvm.EndToEnd.Front.LayoutStack
+import Zkvm.Piop.LeanIsa.Read
+import Zkvm.Verifier
+import Zkvm.Facts.Verifier
+import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
-public import LeanVM.Protocol.LeanIsa
-public import LeanVM.Protocol.EndToEnd.Claims
-import LeanVM.Protocol.EndToEnd.Front.LayoutArith
+public import Zkvm.Piop.LeanIsa
+public import Zkvm.EndToEnd.Claims
+import Zkvm.EndToEnd.Front.LayoutArith
 
 /-!
 # The verifier's layout is the instance's

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.FlatAt
+  Guest.Functions.Tables.FlatAt
 
   Flat bodies (straight-line statements, branches over plain atoms, dispatches on a power of `g`),
   complete in the uniform placed form.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.Uniform
-import LeanVM.Guest.StmtsAppend
+public import Guest.Memory.Uniform
+import Guest.StmtsAppend
 
 /-!
 # Flat bodies, placed

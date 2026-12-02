@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonStep
+  Guest.Functions.Whir.CHonStep
 
   A level of open_stacked's body at the honest data's values: from the start the levels keep
   (`QAt`) to the next, its allocation and its helpers' dispatches (`RAt`).
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonAlloc
-public import LeanVM.Guest.B1.Whir.CHonLvC
+public import Guest.Functions.Whir.CHonAlloc
+public import Guest.Functions.Whir.CHonLvC
 
 /-!
 # A level's step

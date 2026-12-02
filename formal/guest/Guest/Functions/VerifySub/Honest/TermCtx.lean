@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.H.TermCtx
+  Guest.Functions.VerifySub.Honest.TermCtx
 
   What `check_opening_terminal` takes of an honest child's claims: `verify_tables`' context
   (`TCtx`) on a memory holding the bus point and `chi`.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Claims
-import LeanVM.ToMathlib.List
+public import Guest.Functions.VerifySub.Honest.Claims
+import Iop.ToMathlib.List
 
 /-!
 # The terminal's context

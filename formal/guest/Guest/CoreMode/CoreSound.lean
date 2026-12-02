@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.CoreMode.CoreSound
+  Guest.CoreMode.CoreSound
 
   The core route meets the frame interface: `frameSpec_core`.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreJump
+public import Guest.CoreMode.CoreJump
 
 /-!
 # The core route's frame interface, proved

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.CoreGhost
+  Guest.CoreMode.CoreGhost
 
   An honest valuation with ghost words: a function naming no ghost value keeps every fact of
   `HonB` (`HonF` but its residuals and linked cells) when its ghost values are set (`setG`).
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Core
-public import LeanVM.Guest.CoreMode.HeapCSound
-public import LeanVM.Guest.Memory.Retemp
+public import Guest.CoreMode.Core
+public import Guest.CoreMode.HeapCSound
+public import Guest.Memory.Retemp
 
 /-!
 # Ghost words on the core route

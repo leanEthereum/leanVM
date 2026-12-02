@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.ABound
+  Guest.Functions.Tables.VerifyTablesComplete.ABound
 
   What `verify_tables`' bound (`AWeight`) reads of its calls and its rounds loop.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.AComplete
-public import LeanVM.Guest.B1.Tables.VtC.Calls
-public import LeanVM.Guest.B1.Tables.FlatLiftT
-public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTablesComplete.AComplete
+public import Guest.Functions.Tables.VerifyTablesComplete.Calls
+public import Guest.Functions.Tables.FlatLiftT
+public import Guest.Memory.LoopPre
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # `verify_tables`, placed, within its bound

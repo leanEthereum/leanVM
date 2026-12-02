@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.H.Claims
+  Guest.Functions.VerifySub.Honest.Claims
 
   `verify_tables`' honest claims (`VtHonest`): their columns are `claimColumns`, their values the
   framework words, the tables' evaluations and the public input's, their points the bus point's
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Vt
+public import Guest.Functions.VerifySub.Honest.Vt
 
 /-!
 # The honest claims

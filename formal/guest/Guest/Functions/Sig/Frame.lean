@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.Frame
+  Guest.Functions.Sig.Frame
 
   The semantics of a block depends only on the values it names; valuations extended on a range of
   numbers.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreLemmas
-public import LeanVM.Guest.Renumber
+public import Guest.CoreLemmas
+public import Guest.Renumber
 
 /-!
 # Frames

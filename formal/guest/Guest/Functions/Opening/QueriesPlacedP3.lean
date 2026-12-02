@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPlacedP3
+  Guest.Functions.Opening.QueriesPlacedP3
 
   `opening_queries` placed with its pops (`RelAtInP`): its odd first query's, then its loop's.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlacedP2
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Opening.QueriesPlacedP2
+import Guest.StmtsAppend
 
 /-!
 # `opening_queries`, placed with its pops

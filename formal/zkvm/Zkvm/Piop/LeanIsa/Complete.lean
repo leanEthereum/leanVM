@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.LeanIsa.Complete
+  Zkvm.Piop.LeanIsa.Complete
 
   The adaptor's completeness direction: a witness satisfying leanISA's constraint system stacks
   into a column satisfying the leanISA instance's relation, and is read back off it.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Protocol.LeanIsa.Sound
-public import LeanVM.Protocol.ToArkLib.Refinement
-import LeanVM.Arithmetization.Completeness.Satisfied
-public import LeanVM.Protocol.LeanIsa.Read
-import LeanVM.Protocol.LeanIsa.Relation
+public import Zkvm.Piop.LeanIsa.Sound
+public import Zkvm.Bridges.ToArkLib.Refinement
+import Zkvm.Piop.Arithmetization.Completeness.Satisfied
+public import Zkvm.Piop.LeanIsa.Read
+import Zkvm.Piop.LeanIsa.Relation
 
 /-!
 # The adaptor, completeness

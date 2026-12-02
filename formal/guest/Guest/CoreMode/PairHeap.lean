@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.PairHeap
+  Guest.CoreMode.PairHeap
 
   The pairing by positions and what it gives the heap facts: at each offset the path's events
   before its position are those whose instructions have run, so at a `DEREF` the oracle names the
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.PairSound
-public import LeanVM.Guest.Bridge.Track
-public import LeanVM.Guest.Bridge.Prefix
+public import Guest.CoreMode.PairSound
+public import Guest.Bridge.Track
+public import Guest.Bridge.Prefix
 
 /-!
 # The pairing by positions

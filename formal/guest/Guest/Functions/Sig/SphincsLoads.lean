@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsLoads
+  Guest.Functions.Sig.SphincsLoads
 
   Where a body's loads read, by a check of its atoms: through its first argument at an offset below
   `4`, or through given pointers at offset `0` (`verify_sig_lean_sphincs`'s claim and byte reads).
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
+public import Guest.Functions.Sig.SphincsCompleteSpec
 
 /-!
 # A check of a body's loads

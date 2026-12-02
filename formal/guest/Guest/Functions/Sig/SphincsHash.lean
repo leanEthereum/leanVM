@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsHash
+  Guest.Functions.Sig.SphincsHash
 
   leanSPHINCS's addressed hash (the statement's, over Keccak-f[1600] in `Id`) as a function of the
   guest's cells (`crates/lean_sphincs/src/hash.rs`,
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssScheme
-public import LeanVM.Guest.B1.Sig.WotsSound
-public import LeanVM.Guest.B1.Sig.SphincsAdrs
+public import Guest.Functions.Sig.XmssScheme
+public import Guest.Functions.Sig.WotsSound
+public import Guest.Functions.Sig.SphincsAdrs
 
 /-!
 # leanSPHINCS's hash over cells

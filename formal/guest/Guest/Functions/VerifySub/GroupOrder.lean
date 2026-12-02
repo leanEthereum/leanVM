@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.VerifySub.GroupOrder
+  Guest.Functions.VerifySub.GroupOrder
 
   Sorting entries by their `stackOffsets` offsets gives `stackOffsets`' order, and for entries in consecutive groups of one size each, the groups' run heads of that order are the groups sorted as `stackOffsets` sorts them.
 -/
 
 module
 
-public import LeanVM.Guest.Hints
-public import LeanVM.Guest.B1.Tables.GroupCert
+public import Guest.Hints
+public import Guest.Functions.Tables.GroupCert
 
 /-!
 # Group orders

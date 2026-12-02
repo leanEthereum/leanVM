@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.AggFs
+  Guest.Functions.Main.AggFs
 
   The batching (`Batch.batch`) on the guest's carried sponge, rows of a sponge in memory, and a
   checker, by kernel evaluation, of a straight-line chain of `KECCAK`s absorbing packed words.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Loops
-public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.Batch.Run
-public import LeanVM.Guest.B1.Common.Atoms
-public import LeanVM.Guest.B1.Sumcheck.MeaningP
-import LeanVM.ToMathlib.List
+public import Guest.Functions.Main.Loops
+public import Guest.Functions.FiatShamir.Templates
+public import Guest.Batch.Run
+public import Guest.Functions.Common.Atoms
+public import Guest.Functions.Sumcheck.MeaningP
+import Iop.ToMathlib.List
 
 /-!
 # The batching's sponge

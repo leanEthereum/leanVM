@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.FlatGB
+  Guest.Functions.KeccakGkr.FlatGB
 
   A flat function with callees depending on their frame pointers, complete within a bound (`CompleteAtB`): the function's frame, its buffers and its
   callees' bounds.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.FlatG
-public import LeanVM.Guest.Budget.Bounded
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.FlatG
+public import Guest.CompletenessBounds.Bounded
+import Guest.StmtsAppend
 
 /-!
 # Callees reading earlier callees' buffers, within a bound

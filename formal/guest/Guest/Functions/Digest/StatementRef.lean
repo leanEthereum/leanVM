@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Digest.StatementRef
+  Guest.Functions.Digest.StatementRef
 
   `statement_digest`'s reference function and its meaning.
 -/
 
 module
 
-public import LeanVM.Guest.Ref.Link
-public import LeanVM.Guest.Ref.Keccak
-public import LeanVM.Guest.B1.Digest.Interface
+public import Guest.Ref.Link
+public import Guest.Ref.Keccak
+public import Guest.Functions.Digest.Interface
 
 /-!
 # `statement_digest`, from its source

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecXOp
+  Guest.EndExecXOp
 
   An executor instruction along the reference: what it reads is written, and every cell it touches
   is one the reference step reads.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Mode.Frame
-public import LeanVM.Prover.ExecuteComplete
+public import Guest.Mode.Frame
+public import Isa.Execute.Complete
 
 /-!
 # An executor instruction along the reference

@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Bridge.AlignSound
+  Guest.Bridge.AlignSound
 
   What the pairing's pass reads of its pending list, its hints and its table jumps, and the pairing of a hint atom with an ISA flow hint (`Pairs`).
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.AlignRun
+public import Guest.Bridge.AlignRun
 
 /-!
 # The pass's parts, sound

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToCompPoly.PartialSum
+  Zkvm.Bridges.ToCompPoly.PartialSum
 
   The eq-weighted sum of a function over the cube with its first coordinates fixed: the running
   claim of a sumcheck that binds the lowest variable first. Candidate for CompPoly.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Protocol.ToCompPoly.Multilinear
+public import Iop.Bridges.ToCompPoly.Multilinear
 
 /-!
 # Partial sums over the cube

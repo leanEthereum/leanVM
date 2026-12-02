@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.CInvRound
+  Guest.Functions.Whir.CInvRound
 
   A fold round and a level's fold rounds, read backwards from an accepting run.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CInv
-public import LeanVM.Guest.B1.Whir.CRounds
+public import Guest.Functions.Whir.CInv
+public import Guest.Functions.Whir.CRounds
 
 /-!
 # Fold rounds, backwards

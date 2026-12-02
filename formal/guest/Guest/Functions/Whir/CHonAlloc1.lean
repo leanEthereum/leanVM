@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonAlloc1
+  Guest.Functions.Whir.CHonAlloc1
 
   The arms' buffer sizes at every rate, by kernel evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonAlloc
+public import Guest.Functions.Whir.CHonAlloc
 
 namespace LeanVM.Guest.B1.Whir
 

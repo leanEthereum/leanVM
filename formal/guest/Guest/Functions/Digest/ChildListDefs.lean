@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ChildListDefs
+  Guest.Functions.Digest.ChildListDefs
 
   The checks `child_claim_list_any`'s proof evaluates (TRIAGE #89): a claim record, the records'
   layout, `child_claim_list_last__L{k}`'s body, the frame loops' bodies, and the atoms and index of the
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.AtomIdx
-meta import LeanVM.Guest.B1.Digest.AtomsLit
-import LeanVM.Guest.KernelLit
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_last__L»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Digest.AtomIdx
+meta import Guest.Functions.Digest.AtomsLit
+import Guest.KernelLit
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_last__L»
+public import Guest.Data.NameStrings
 
 /-!
 # `child_claim_list_any`: the checks

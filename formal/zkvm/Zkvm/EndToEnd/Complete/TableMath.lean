@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.TableMath
+  Zkvm.EndToEnd.Complete.TableMath
 
   The multilinear facts the table sumcheck's honest prover rests on: functions of a point that are
   polynomials of bounded degree in each coordinate, the table weights of the verifier as products
@@ -9,11 +9,11 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
-import LeanVM.Protocol.Verifier
-public import LeanVM.Protocol.Whir.Complete.Tables
-public import Statement.Verifier.Bus
-import LeanVM.ToMathlib.Finset
+public import Zkvm.EndToEnd.Complete.Sumcheck
+import Zkvm.Verifier
+public import Iop.Verifier.Tables
+public import Zkvm.Statement.Verifier.Bus
+import Iop.ToMathlib.Finset
 
 /-!
 # Multilinear facts for the table sumcheck

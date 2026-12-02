@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.Bridge.JumpCellsDeployed
+  Guest.Bridge.JumpCellsDeployed
 
   The jump cells on the deployed guest's reference run, from every function's data check, and the trace of the tree track along the whole run.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.JumpCellsOf
-public import LeanVM.Guest.Bridge.JumpCells.All
-public import LeanVM.Guest.Bridge.StepRule
-public import LeanVM.Guest.Bridge.TrackHonest
-public import LeanVM.Prover.ExecuteComplete
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Bridge.JumpCellsOf
+public import Guest.Bridge.JumpCells.All
+public import Guest.Bridge.StepRule
+public import Guest.Bridge.TrackHonest
+public import Isa.Execute.Complete
+public import Guest.Data.NameStrings
 
 /-!
 # The jump cells on the deployed guest

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.Lib
+  Guest.Functions.KeccakGkr.Lib
 
   The vocabulary of the Keccak GKR proofs: functions found by index, a `KECCAK` atom in the even layouts
   as a squeeze of the carried sponge, the rate cells of waiting scalars, and `fs_next`'s cells.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
-public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.B1.Common.Atoms
+public import Guest.Functions.KeccakGkr.InterfaceP
+public import Guest.Functions.FiatShamir.Templates
+public import Guest.Functions.Common.Atoms
 
 /-!
 # The Keccak GKR proofs' shared lemmas

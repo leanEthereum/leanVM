@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Rom.Statement
+  Zkvm.FiatShamir.Rom.Statement
 
   Knowledge soundness and completeness of the leanVM verifier in the two-oracle random-oracle
   model: a step of the proofs of the statements of `Statement/LeanVm.lean`, not a statement of the
@@ -8,17 +8,17 @@
 
 module
 
-public import Statement.LeanVm
-public import LeanVM.Protocol.Errors
-import LeanVM.Facts.Verifier
-import LeanVM.Protocol.Extraction.Defs
-import Statement.Fast.Keccak
+public import Zkvm.Statement.LeanVm
+public import Zkvm.EndToEnd.Errors
+import Zkvm.Facts.Verifier
+import Zkvm.Extraction.Defs
+import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 public import VCVio.EvalDist.ProbabilityNotation
-public import LeanVM.Protocol.WithHash
+public import Zkvm.FiatShamir.WithHash
 
 /-!
 # The two-oracle random-oracle model, a step of the proofs

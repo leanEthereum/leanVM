@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.CellLAt
+  Guest.Functions.Da.CellLAt
 
   A blob's cell loop `da_verify_blob_loop0` placed by trees whose cell checks hold the honest symbols, so that it pops
   them: iteration by iteration, within its static bound.
@@ -9,14 +9,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.CellPlaced
-public import LeanVM.Guest.B1.Da.DvHonest
-public import LeanVM.Guest.B1.Da.LoopsComplete
-public import LeanVM.Guest.B1.Da.WeightsAt
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify_blob_loop0»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Da.CellPlaced
+public import Guest.Functions.Da.DvHonest
+public import Guest.Functions.Da.LoopsComplete
+public import Guest.Functions.Da.WeightsAt
+import Guest.ValRef
+import Guest.Data.ValNames.«da_verify_blob_loop0»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # A blob's cell loop, popping its cells' symbols

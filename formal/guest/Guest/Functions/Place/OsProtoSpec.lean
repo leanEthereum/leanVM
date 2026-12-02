@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.OsProtoSpec
+  Guest.Functions.Place.OsProtoSpec
 
   What the placed lift of an opening arm takes of the body's completeness at honest values: the
   honest data of every accepting run, in the lift's own terms (the statement; the body's
@@ -8,19 +8,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.OsSpec
-public import LeanVM.Guest.B1.Place.OsMean
-public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
-public import LeanVM.Guest.B1.Whir.LrSound
-public import LeanVM.Guest.B1.Whir.LqSound
-public import LeanVM.Guest.B1.Whir.CLow
-public import LeanVM.Guest.B1.Whir.FinishSplit
-public import LeanVM.Guest.B1.Whir.Witness
-public import LeanVM.Guest.B1.Whir.CVal
-public import LeanVM.Guest.B1.Whir.Squeezes
-public import LeanVM.Guest.B1.Whir.SlowSpec
-public import LeanVM.Guest.B1.Whir.WinEx
-public import LeanVM.Facts.MerkleLeaf
+public import Guest.Functions.Place.OsSpec
+public import Guest.Functions.Place.OsMean
+public import Guest.Functions.Opening.QueriesPlacedD1
+public import Guest.Functions.Whir.LrSound
+public import Guest.Functions.Whir.LqSound
+public import Guest.Functions.Whir.CLow
+public import Guest.Functions.Whir.FinishSplit
+public import Guest.Functions.Whir.Witness
+public import Guest.Functions.Whir.CVal
+public import Guest.Functions.Whir.Squeezes
+public import Guest.Functions.Whir.SlowSpec
+public import Guest.Functions.Whir.WinEx
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # The body at honest values, as the lift takes it

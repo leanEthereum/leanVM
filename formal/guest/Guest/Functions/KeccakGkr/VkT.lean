@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkT
+  Guest.Functions.KeccakGkr.VkT
 
   `verify_keccak`'s body as a template, section by section.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerT
-public import LeanVM.Guest.B1.Eq.EqTree
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.LayerT
+public import Guest.Functions.Eq.EqTree
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
+import Guest.StmtsAppend
 
 /-!
 # `verify_keccak` as a template

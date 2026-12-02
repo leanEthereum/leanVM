@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Da.FlatGO
+  Guest.Functions.Da.FlatGO
 
   `completeAt_flatGB` returning its own buffers and its callees' returned buffers.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.FlatGB
-public import LeanVM.Guest.B1.Da.FlatOut
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.FlatGB
+public import Guest.Functions.Da.FlatOut
+import Guest.StmtsAppend
 
 /-!
 # Placed callees, returned buffers

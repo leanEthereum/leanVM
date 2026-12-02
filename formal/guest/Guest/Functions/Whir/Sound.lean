@@ -1,26 +1,26 @@
 /-
-  LeanVM.Guest.B1.Whir.Sound
+  Guest.Functions.Whir.Sound
 
   `open_stacked` is sound at every size and rate.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.FactsSound
-public import LeanVM.Guest.B1.Whir.InterfaceAt
-public import LeanVM.Guest.B1.Whir.RoundSound
-public import LeanVM.Guest.B1.Whir.IsZero
-public import LeanVM.Guest.B1.Whir.SlowSound
-public import LeanVM.Guest.B1.Whir.FactsAll
-public import LeanVM.Guest.B1.Whir.DataAll
-public import LeanVM.Guest.B1.Whir.HsScale
-public import LeanVM.Guest.B1.Bits.Grind
-public import LeanVM.Guest.B1.Bits.QueryWindowsAll
-public import LeanVM.Guest.B1.Merkle.CapLinksAll
-public import LeanVM.Guest.B1.Fs.MessageComplete
-public import LeanVM.Guest.B1.Fs.SqueezePoint
-public import LeanVM.Guest.B1.Fs.TailRound
-public import LeanVM.Guest.B1.Eq.FoldFinal
+public import Guest.Functions.Whir.FactsSound
+public import Guest.Functions.Whir.InterfaceAt
+public import Guest.Functions.Whir.RoundSound
+public import Guest.Functions.Whir.IsZero
+public import Guest.Functions.Whir.SlowSound
+public import Guest.Functions.Whir.FactsAll
+public import Guest.Functions.Whir.DataAll
+public import Guest.Functions.Whir.HsScale
+public import Guest.Functions.Bits.Grind
+public import Guest.Functions.Bits.QueryWindowsAll
+public import Guest.Functions.Merkle.CapLinksAll
+public import Guest.Functions.FiatShamir.MessageComplete
+public import Guest.Functions.FiatShamir.SqueezePoint
+public import Guest.Functions.FiatShamir.TailRound
+public import Guest.Functions.Eq.FoldFinal
 
 /-!
 # `open_stacked`, soundly (TRIAGE G #42)

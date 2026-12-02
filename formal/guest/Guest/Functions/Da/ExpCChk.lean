@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.ExpCChk
+  Guest.Functions.Da.ExpCChk
 
   `da_expand`, evaluated (by kernel evaluation): its computing atoms define their values in order
   below the run's pointer, with no store; no `HeapBuf`; one `frameAddr`, of its `256`-word run.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Expand
-public import LeanVM.Guest.B1.Fwd.Canon
-public import LeanVM.Guest.B1.Tables.FlatAt
+public import Guest.Functions.Da.Expand
+public import Guest.Functions.ForwardEval.Canon
+public import Guest.Functions.Tables.FlatAt
 
 namespace LeanVM.Guest.B1.Da
 

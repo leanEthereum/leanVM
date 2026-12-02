@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonLevelPops
+  Guest.Functions.Whir.CHonLevelPops
 
   On the honest run, `level_queries`' entries at each level's honest witness are `Hints.levelHints`' for the level's phase, stream by stream.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonCapHints
-public import LeanVM.Guest.B1.Whir.CHonFields5
-public import LeanVM.Guest.B1.Merkle.LevelPopsP
+public import Guest.Functions.Whir.CHonCapHints
+public import Guest.Functions.Whir.CHonFields5
+public import Guest.Functions.Merkle.LevelPopsP
 
 /-!
 # The honest run's levels pop the generator's hints

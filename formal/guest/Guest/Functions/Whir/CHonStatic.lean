@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonStatic
+  Guest.Functions.Whir.CHonStatic
 
   The configuration facts the honest buffers' reads take, as one decidable proposition.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHead
-public import LeanVM.Guest.B1.Place.OsBos
+public import Guest.Functions.Whir.CHead
+public import Guest.Functions.Place.OsBos
 
 /-!
 # The honest buffers' configuration facts

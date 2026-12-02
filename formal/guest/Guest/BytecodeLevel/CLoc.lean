@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B2C.CLoc
+  Guest.BytecodeLevel.CLoc
 
   A soundness window's value cells as the certificates read them, and the atoms on those cells.
 -/
 
 module
 
-public import LeanVM.Guest.Check
+public import Guest.Check
 
 /-!
 # A window's cells

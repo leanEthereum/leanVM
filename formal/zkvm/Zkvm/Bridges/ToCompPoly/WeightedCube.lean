@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToCompPoly.WeightedCube
+  Zkvm.Bridges.ToCompPoly.WeightedCube
 
   Sums over the Boolean cube against a product of per-coordinate weights, split one coordinate
   at a time. Candidate for CompPoly.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Protocol.ToCompPoly.Multilinear
+public import Iop.Bridges.ToCompPoly.Multilinear
 
 /-!
 # Weighted sums over the cube

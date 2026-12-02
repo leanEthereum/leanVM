@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndComplete
+  Guest.EndComplete
 
   The completeness end theorem's `honest` piece from its owners' forms: B1's uniform placed
   relation of `main` on a layout within the budget, the checker's certificate facts, and the
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.Complete
-public import LeanVM.Guest.Memory.HonestMain
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Complete
+public import Guest.Memory.HonestMain
+public import Guest.AcceptableChild
+public import Guest.Data.NameStrings
 
 /-!
 # Completeness, the `honest` piece

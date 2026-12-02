@@ -1,25 +1,25 @@
 /-
-  LeanVM.Guest.Bridge.JumpCells
+  Guest.Bridge.JumpCells
 
   The jump cells of the deployed guest: every frame of the tree track against the reference run holds, at the cells its function's alignment check names, what its jumps read.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.FrameMap
-public import LeanVM.Guest.Bridge.StepRule
-public import LeanVM.Guest.Bridge.JumpCellsPack
-public import LeanVM.Guest.Bridge.JumpCellsSound
-public import LeanVM.Guest.B2C.FnIdx
-public import LeanVM.Guest.B2C.CellsHold
-public import LeanVM.Guest.B2C.Table
-public import LeanVM.Guest.SoundBase
-public import LeanVM.Guest.Mode.SoundOp
-public import LeanVM.Guest.Mode.Step
-public import LeanVM.Guest.Memory.Discharge
-public import LeanVM.Guest.Bridge.ProgAlDefs
-public import LeanVM.Guest.Bridge.JumpCellsIdx
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Bridge.FrameMap
+public import Guest.Bridge.StepRule
+public import Guest.Bridge.JumpCellsPack
+public import Guest.Bridge.JumpCellsSound
+public import Guest.BytecodeLevel.FnIdx
+public import Guest.BytecodeLevel.CellsHold
+public import Guest.BytecodeLevel.Table
+public import Guest.SoundBase
+public import Guest.Mode.SoundOp
+public import Guest.Mode.Step
+public import Guest.Memory.Discharge
+public import Guest.Bridge.ProgAlDefs
+public import Guest.Bridge.JumpCellsIdx
+public import Guest.Data.NameStrings
 
 /-!
 # The jump cells of the deployed guest

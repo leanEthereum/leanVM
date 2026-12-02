@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Protocol.Rpm.Game
+public import Zkvm.FiatShamir.Rpm.Game
 import Common.Keccak
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.Rpm.Paths
+public import Zkvm.FiatShamir.WithHash
+public import Zkvm.FiatShamir.Rpm.Paths
 
 -- LeanVM/Protocol/Rpm/Extract.lean
 section

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.OsKidsB
+  Guest.Functions.Place.OsKidsB
 
   `OsKids` within bounds: the callees in sequence, each entered one's tree within its name's bound
   `Bk`, so that the total is bounded before the memory. Ported from mumbai's
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.OsKids
+public import Guest.Functions.Place.OsKids
 
 /-!
 # Callees in sequence within bounds

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Batch.Prog
+  Guest.Batch.Prog
 
   The batching as a program of the verifier language: the count, the children's claims and the
   sumcheck's messages are prover scalars, the lambdas and the sumcheck's challenges are samples.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Batch.Sound
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Batch.Bounded
-public import LeanVM.Facts.BytecodeShape
+public import Guest.Batch.Sound
+public import Zkvm.FiatShamir.WithHash
+public import Guest.AcceptableChild
+public import Guest.Batch.Bounded
+public import Guest.Facts.BytecodeShape
 
 /-!
 # The batching as a verifier program

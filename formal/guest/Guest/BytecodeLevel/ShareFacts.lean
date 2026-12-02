@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.ShareFacts
+  Guest.BytecodeLevel.ShareFacts
 
   The facts of the sharing check's definitions: bit sets, keys and what they say, paths that do
   not return, the atoms of a body.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B2C.ShareDefs
-public import LeanVM.Guest.Local.Pos
+public import Guest.BytecodeLevel.ShareDefs
+public import Guest.Local.Pos
 
 /-!
 # The sharing check's facts

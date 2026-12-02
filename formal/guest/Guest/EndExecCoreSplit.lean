@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecCoreSplit
+  Guest.EndExecCoreSplit
 
   The `split` family (`CoreMode.splitRes`) sound: a function's `g`-power split from its hinted bits on every
   returning path (`SplitW`, each function's own: `CoreMode/Fn/<f>/Sound.lean`), and the residuals a split gives.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
-public import LeanVM.Guest.CoreMode.HeapCSound
+public import Guest.CoreMode.CoreRes
+public import Guest.CoreMode.HeapCSound
 
 /-!
 # Split `g`-powers

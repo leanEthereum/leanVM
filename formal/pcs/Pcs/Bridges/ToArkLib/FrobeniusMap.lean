@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.FrobeniusMap
+  Pcs.Bridges.ToArkLib.FrobeniusMap
 
   The two-stage additive map of Frobenius-map ring switching: an inner stage
   `Ψ(a) = Σ_b g_b · a^(2^b)` and an outer stage `Φ(a) = Σ_p f_p · Ψ(a)^(2^(s·p))`, its expansion

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerCSpec
+  Guest.Functions.KeccakGkr.LayerCSpec
 
   `keccak_layer`'s honest valuation: the template evaluated from the arguments, its checker's
   count and its stores, for the two specializations.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerT
-public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
-public import LeanVM.Guest.B1.Bits.GrindFwd
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+public import Guest.Functions.KeccakGkr.LayerT
+public import Guest.Functions.KeccakGkr.LayerCBlock
+public import Guest.Functions.Bits.GrindFwd
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
 
 /-!
 # The honest valuation of a layer

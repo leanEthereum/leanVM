@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.ExecCore
+public import Guest.ExecCore
 
 /-!
 # Lists by key

@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonNamesAll
+  Guest.Functions.Whir.CHonNamesAll
 
   Every arm's callees' kinds at every rate.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonNames0
-public import LeanVM.Guest.B1.Whir.CHonNames1
-public import LeanVM.Guest.B1.Whir.CHonNames2
-public import LeanVM.Guest.B1.Whir.CHonNames3
+public import Guest.Functions.Whir.CHonNames0
+public import Guest.Functions.Whir.CHonNames1
+public import Guest.Functions.Whir.CHonNames2
+public import Guest.Functions.Whir.CHonNames3
 
 namespace LeanVM.Guest.B1.Whir
 

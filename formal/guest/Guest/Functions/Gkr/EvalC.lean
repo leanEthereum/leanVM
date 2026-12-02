@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.EvalC
+  Guest.Functions.Gkr.EvalC
 
   What forward evaluation's equations give, statement by statement, for the honest valuations of
   `verify_bus_gkr` and its layer loop: loads reading the memory, products, permutations, and the
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Fwd.FlatIte
-public import LeanVM.Guest.B1.Fwd.NotStored
-public import LeanVM.Guest.B1.Gkr.Fs
+public import Guest.Functions.ForwardEval.FlatIte
+public import Guest.Functions.ForwardEval.NotStored
+public import Guest.Functions.Gkr.Fs
 
 /-!
 # Evaluated statements

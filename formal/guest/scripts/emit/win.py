@@ -203,7 +203,7 @@ def texts(P, k, header, guest, sig_imports, site):
     import os
     import re
     pack = P.pack[k]
-    base = 'LeanVM.Guest.Pack.«%s».' % pack
+    base = 'Guest.Pack.«%s».' % pack
     ws = snapshots(P.prog, k)
     # completeness and sharing ride the windows (`WinEqCS`); `main` is never windowed (`emitOkK2CLS`'s `false 0` below)
     assert k != 'main', 'win.py: main is windowed'
@@ -266,11 +266,11 @@ def texts(P, k, header, guest, sig_imports, site):
                  for i in range(1, len(ws)))
     out[os.path.join(guest, 'Pack', pack, 'EmitD.lean')] = (
         header(base + 'EmitD', 'The verified emitter\'s choices, context and windows of `%s`.' % k) +
-        'public import LeanVM.Guest.Emit.WinC\npublic import LeanVM.Guest.Emit.Fast\n'
-        'public import LeanVM.Guest.Data.Pows\n' +
-        'public import LeanVM.Guest.Data.CplArms\npublic import LeanVM.Guest.Emit.WinS\n' +
-        'public import LeanVM.Guest.Pack.«%s».Bundle\n' % pack + 'public import %s\n' % P.core[k] +
-        'meta import LeanVM.Guest.DataLit\nmeta import LeanVM.Guest.Packed.NatLit\n' +
+        'public import Guest.Emit.WinC\npublic import Guest.Emit.Fast\n'
+        'public import Guest.Data.Pows\n' +
+        'public import Guest.Data.CplArms\npublic import Guest.Emit.WinS\n' +
+        'public import Guest.Pack.«%s».Bundle\n' % pack + 'public import %s\n' % P.core[k] +
+        'meta import Guest.DataLit\nmeta import Guest.Packed.NatLit\n' +
         '\nset_option maxRecDepth 100000\n\n' + ns + data + d + end)
     # the windows, in modules of about `PER_MODULE` instructions
     cl = 'Check.cellOf emitLocT'
@@ -306,7 +306,7 @@ def texts(P, k, header, guest, sig_imports, site):
             for i in idx)
         out[os.path.join(guest, 'Pack', pack, 'EmitW%d.lean' % m)] = (
             header(base + 'EmitW%d' % m, 'The verified emitter\'s windows %d to %d of `%s`.' % (idx[0], idx[-1], k)) +
-            'public import %sEmitD\nmeta import LeanVM.Guest.KernelRfl\n\nset_option maxRecDepth 100000\n\n'
+            'public import %sEmitD\nmeta import Guest.KernelRfl\n\nset_option maxRecDepth 100000\n\n'
             'set_option Elab.async false\n\n' % base + ns + thms + end)
     # the check, from the windows
     def chain(i):
@@ -338,10 +338,10 @@ def texts(P, k, header, guest, sig_imports, site):
     mod = base + 'EmitWin'
     out[os.path.join(guest, 'Pack', pack, 'EmitWin.lean')] = (
         header(mod, 'The verified emitter\'s check of `%s`, from its windows.' % k) +
-        'public import LeanVM.Guest.Emit.PackOk\npublic import LeanVM.Guest.CheckStatic\npublic import '
-        'LeanVM.Guest.CheckView\n' +
-        'public import LeanVM.Guest.Data.CplArms\n' + sig_imports([k]) +
+        'public import Guest.Emit.PackOk\npublic import Guest.CheckStatic\npublic import '
+        'Guest.CheckView\n' +
+        'public import Guest.Data.CplArms\n' + sig_imports([k]) +
         ''.join('public import %sEmitW%d\n' % (base, m) for m in range(len(mods))) +
-        'meta import LeanVM.Guest.KernelRfl\n\nset_option maxRecDepth 100000\n\nset_option Elab.async false\n\n' +
+        'meta import Guest.KernelRfl\n\nset_option maxRecDepth 100000\n\nset_option Elab.async false\n\n' +
         ns + win + end)
     return out, mod

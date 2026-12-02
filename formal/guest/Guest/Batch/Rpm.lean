@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Batch.Rpm
+  Guest.Batch.Rpm
 
   The batching in the random-permutation model: an adversary querying `π` and `π⁻¹` outputs a
   proof, and the batching program, with Keccak-256 the sponge over `π` and Keccak-f[1600] `π`,
@@ -9,18 +9,18 @@
 
 module
 
-public import LeanVM.Guest.Batch.Rom
-public import LeanVM.Protocol.Rpm.Generic
+public import Guest.Batch.Rom
+public import Zkvm.FiatShamir.Rpm.Generic
 public import Common.Linear
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.ExperimentBridge
-public import LeanVM.Guest.WithHash
-public import LeanVM.Guest.AcceptableChild
+public import Zkvm.FiatShamir.WithHash
+public import Guest.ExperimentBridge
+public import Guest.WithHash
+public import Guest.AcceptableChild
 public import Common.ByteArray
-import LeanVM.Protocol.ErrorBounds
-import LeanVM.Guest.Start
+import Zkvm.EndToEnd.ErrorBounds
+import Guest.Start
 import VCVio.OracleComp.EvalDist.Sum
-public import LeanVM.Facts.BytecodeShape
+public import Guest.Facts.BytecodeShape
 
 @[expose] public section
 

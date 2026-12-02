@@ -1,19 +1,19 @@
 /-
-  LeanVM.Guest.Exact.FreeSpWots
+  Guest.Exact.FreeSpWots
 
   `sp_wots` is exact for free: its body, checked by pieces, has no computed hint and no call.
 -/
 
 module
 
-public import LeanVM.Guest.Exact.Free
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.CoreIds
-import LeanVM.Guest.Exact.SpWots.C0a
-import LeanVM.Guest.Exact.SpWots.C0b
-import LeanVM.Guest.Exact.SpWots.C0c
-import LeanVM.Guest.Exact.SpWots.C1
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Exact.Free
+public import Guest.CoreRef
+public import Guest.CoreIds
+import Guest.Exact.SpWots.C0a
+import Guest.Exact.SpWots.C0b
+import Guest.Exact.SpWots.C0c
+import Guest.Exact.SpWots.C1
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Memory
 

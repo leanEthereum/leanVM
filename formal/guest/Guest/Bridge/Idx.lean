@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Bridge.Idx
+  Guest.Bridge.Idx
 
   The program's lists read by index from tries: each compiled function's code, core IR, certificate, plumbing
   and frame size in a few steps, not a walk from the list's start.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Bridge.ListTrie
-public import LeanVM.Guest.Bridge.IdxData
-public import LeanVM.Guest.B2C.Defs
-public meta import LeanVM.Guest.KernelLit
-import all LeanVM.Guest.Data.Functions
+public import Guest.Bridge.ListTrie
+public import Guest.Bridge.IdxData
+public import Guest.BytecodeLevel.Defs
+public meta import Guest.KernelLit
+import all Guest.Data.Functions
 
 /-!
 # The program's lists by index

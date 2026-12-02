@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.HonestX
+  Guest.Memory.HonestX
 
   The honest memory with more writes: the frames and the paths' equations, then a list `X` (the
   words the hints write to the heap, which no load reads), consistent with them. Every read the
@@ -9,7 +9,7 @@
 
 module
 
-public import LeanVM.Guest.Memory
+public import Guest.Memory
 
 /-!
 # The honest memory, extended

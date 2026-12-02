@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.CoreMode.CoreLoopC
+  Guest.CoreMode.CoreLoopC
 
   The core route for a loop helper whose body has calls: atoms and calls, its tail call, its return.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreLoop
-public import LeanVM.Guest.CoreMode.LoopBC
-public import LeanVM.Guest.CoreMode.PairLoopC
-public import LeanVM.Guest.CoreMode.LoopPtr
-public import LeanVM.Guest.Mode.InvCert
-import LeanVM.Guest.StmtsAppend
+public import Guest.CoreMode.CoreLoop
+public import Guest.CoreMode.LoopBC
+public import Guest.CoreMode.PairLoopC
+public import Guest.CoreMode.LoopPtr
+public import Guest.Mode.InvCert
+import Guest.StmtsAppend
 
 /-!
 # The core route for a loop helper

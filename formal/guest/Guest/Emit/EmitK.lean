@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.EmitK
+  Guest.Emit.EmitK
 
   The emitter's check as the kernel evaluates it in linear time: the same walk with the state's
   fields evaluated at each statement, equal to `emitOk`, `tablesOk` and `freshOk`.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Emit.Check
-import LeanVM.Guest.TrieFacts
+public import Guest.Emit.Check
+import Guest.TrieFacts
 
 /-!
 # The kernel's form of the emitter's check

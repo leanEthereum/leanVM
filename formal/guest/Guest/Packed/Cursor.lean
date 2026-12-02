@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Packed.Cursor
+  Guest.Packed.Cursor
 
   A cursor over a column's lanes, a chunk of lanes at a time: what a walk of a column reads at
   each lane, shifting the column once per chunk rather than once per lane.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Packed.Lanes
+public import Guest.Packed.Lanes
 
 /-!
 # Cursors

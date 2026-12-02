@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainWords
+  Guest.Functions.Main.MainWords
 
   `main`'s words on an honest run (`Bmain`) bounded by a budget linear in the work
   (`End.Linear`): its buffers and each callee's bound, every bound linear in the claims, the raw
@@ -8,15 +8,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainHonestBudgetB
-public import LeanVM.Guest.B1.Main.WordsDefs
-public import LeanVM.Guest.Complete
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.GuestConst
+public import Guest.Functions.Main.MainHonestBudgetB
+public import Guest.Functions.Main.WordsDefs
+public import Guest.Complete
+public import Guest.AcceptableChild
+public import Guest.Data.NameStrings
+public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.LitRef
+import Guest.Data.Consts
+import Guest.LitRef
 
 /-!
 # `main`'s words, linear in the work

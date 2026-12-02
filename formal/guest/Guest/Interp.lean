@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Interp
+  Guest.Interp
 
   An executable interpreter of the core IR: it evaluates a function on given arguments, memory
   and hint streams, solving each atom for its one unknown as the Rust runner does, and checks
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.Core
-public import Statement.Fast.Keccak
+public import Guest.Core
+public import Common.Statement.Fast.Keccak
 public import Std.Data.HashMap
 
 /-!

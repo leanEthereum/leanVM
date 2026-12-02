@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Value.KeccakEval
+  Guest.Value.KeccakEval
 
   Keccak-f[1600] and Keccak-256 on natural numbers, for kernel evaluation: every operation a
   `Nat` operation the kernel computes on literals, proved equal to the Spec's.
@@ -7,9 +7,9 @@
 
 module
 
-public import Statement.Fast.Keccak
+public import Common.Statement.Fast.Keccak
 public import Mathlib.Data.List.Basic
-public import LeanVM.Protocol.KeccakAbsorb
+public import Zkvm.FiatShamir.KeccakAbsorb
 
 /-!
 # Keccak by kernel evaluation

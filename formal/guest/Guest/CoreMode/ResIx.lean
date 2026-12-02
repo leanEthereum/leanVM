@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.ResIx
+  Guest.CoreMode.ResIx
 
   The residual family `resFam` with the function's top-level atoms indexed by value once
   (`AtomIx`), equal to it (`resFamX_of`), for the kernel.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreResG
+public import Guest.CoreMode.CoreResG
 
 /-!
 # Residual families over indexed atoms

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.GuestIdx
+  Guest.Memory.GuestIdx
 
   The core index of a guest function, for the generated certificate families
   (`Memory/GuestWords`, `Memory/GuestCnt`).
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreIds
-public import LeanVM.Guest.CoreData
+public import Guest.CoreIds
+public import Guest.CoreData
 
 namespace LeanVM.Guest
 

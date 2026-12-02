@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Fs.MessageSound
+  Guest.Functions.FiatShamir.MessageSound
 
   `opening_message`'s words absorbed by groups, and the soundness of its template.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Fs.MessageT
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«opening_message__L»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.FiatShamir.MessageT
+import Guest.ValRef
+import Guest.Data.ValNames.«opening_message__L»
+import Guest.StmtsAppend
 
 /-!
 # `opening_message`: groups and soundness

@@ -1,5 +1,5 @@
 /-
-  LeanVM.ToMathlib.Prod
+  Zkvm.ToMathlib.Prod
 
   A triple's projections, as equations to rewrite by.
 -/

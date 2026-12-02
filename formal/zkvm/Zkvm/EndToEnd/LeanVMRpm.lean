@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.LeanVMRpm
+  Zkvm.EndToEnd.LeanVMRpm
 
   The random-permutation model's transfer from the two-oracle random-oracle model, and
   completeness for the specification's honest prover; knowledge soundness is assembled from it in
@@ -8,15 +8,15 @@
 
 module
 
-import LeanVM.Protocol.LeanVM
+import Zkvm.EndToEnd.LeanVM
 import Common.Linear
-public import LeanVM.Protocol.Rpm.Cost
-public import LeanVM.Protocol.Rpm.Duplex
-import LeanVM.Protocol.Rpm.RomRelabel
-import LeanVM.Protocol.Rpm.RpmRelabel
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.ExperimentBridge
-public import LeanVM.Protocol.Rpm.Game
+public import Zkvm.FiatShamir.Rpm.Cost
+public import Zkvm.FiatShamir.Rpm.Duplex
+import Zkvm.FiatShamir.Rpm.RomRelabel
+import Zkvm.FiatShamir.Rpm.RpmRelabel
+public import Zkvm.FiatShamir.WithHash
+public import Zkvm.FiatShamir.ExperimentBridge
+public import Zkvm.FiatShamir.Rpm.Game
 public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 
 @[expose] public section

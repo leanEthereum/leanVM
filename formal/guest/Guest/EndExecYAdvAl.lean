@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.EndExecYAdvAl
+  Guest.EndExecYAdvAl
 
   The deployed alignment's advice by function is the advice's own.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.PairChk.All
-public import LeanVM.Guest.B2C.FnIdx
-public import LeanVM.Guest.Mode.Hints
-import all LeanVM.Guest.Data.Functions
-import all Statement.Data.AdviceHints
+public import Guest.Bridge.PairChk.All
+public import Guest.BytecodeLevel.FnIdx
+public import Guest.Mode.Hints
+import all Guest.Data.Functions
+import all Guest.Statement.Data.AdviceHints
 
 /-!
 # The alignment's advice

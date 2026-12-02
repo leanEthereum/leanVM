@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.PlainComplete60
+  Guest.Functions.KeccakGkr.PlainComplete60
 
   `keccak_plain_rounds__L6_L0`, completely: honest capacity, stream words and stored challenges give
   its relation.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.PlainRoundComplete
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_plain_rounds__L6_L0»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.KeccakGkr.PlainRoundComplete
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_plain_rounds__L6_L0»
+public import Guest.Data.NameStrings
 
 /-!
 # `keccak_plain_rounds__L6_L0`, completely

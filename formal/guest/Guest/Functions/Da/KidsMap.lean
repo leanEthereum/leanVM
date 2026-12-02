@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.KidsMap
+  Guest.Functions.Da.KidsMap
 
   Callees given as a map over a list (a function's loops, one per bit): their bounds, their frames'
   match, their regions.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Budget.Bounded
+public import Guest.CompletenessBounds.Bounded
 
 /-!
 # Callees over a list

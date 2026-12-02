@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainHonestBudget
+  Guest.Functions.Main.MainHonestBudget
 
   `main`'s callees' predicates on a node's honest run, trees of honest shape where the budget needs
   them: its claim lists' digests (`clHonest`), each child's (`ccHonest`), `aggregate_claims`
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsHL5T
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.B1.Main.MainGoalsHClT
-public import LeanVM.Guest.B1.Main.MainGoalsDvT
-public import LeanVM.Guest.B1.Main.AggAtT
+public import Guest.Functions.Main.MainGoalsHL5T
+public import Guest.AcceptableChild
+public import Guest.Functions.Main.MainGoalsHClT
+public import Guest.Functions.Main.MainGoalsDvT
+public import Guest.Functions.Main.AggAtT
 
 /-!
 # `main` on an honest run, for the budget

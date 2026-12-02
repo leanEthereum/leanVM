@@ -1,13 +1,13 @@
 module
 
-public import LeanVM.Parameters.Field
+public import Common.FieldBits
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 public import CompPoly.Multivariate.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
-public import LeanVM.Protocol.Spine.Seams
-public import LeanVM.Protocol.ToArkLib.Typed.Commit
-public import LeanVM.Protocol.ToArkLib.Typed.Schedule
+public import Zkvm.Piop.Spine.Seams
+public import Zkvm.Bridges.ToArkLib.Typed.Commit
+public import Zkvm.Bridges.ToArkLib.Typed.Schedule
 
 -- LeanVM/Protocol/Spine/Errors.lean
 section

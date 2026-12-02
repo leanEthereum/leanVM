@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPlacedP2
+  Guest.Functions.Opening.QueriesPlacedP2
 
   A deeper iteration of `opening_queries`' loop and the loop, placed with their pops.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlacedP
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Opening.QueriesPlacedP
+import Guest.StmtsAppend
 
 /-!
 # The deeper loop, placed with its pops

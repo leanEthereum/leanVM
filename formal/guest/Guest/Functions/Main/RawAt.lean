@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.RawAt
+  Guest.Functions.Main.RawAt
 
   `main`'s raw-signature loops `main_loop2` (leanXMSS) and `main_loop3` (leanSPHINCS) in the uniform
   placed form (`CompleteAtD`), over the raw signatures' honest data.
@@ -7,16 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.RawCChk
-public import LeanVM.Guest.B1.Main.LoopsC
-public import LeanVM.Guest.B1.Main.Body
-public import LeanVM.Guest.Lift.Sig
-public import LeanVM.Guest.B1.Da.AtBase
-public import LeanVM.Guest.B1.Digest.CoverComplete
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
-import LeanVM.Guest.Data.ValNames.«main_loop3»
+public import Guest.Functions.Main.RawCChk
+public import Guest.Functions.Main.LoopsC
+public import Guest.Functions.Main.Body
+public import Guest.Lift.Sig
+public import Guest.Functions.Da.AtBase
+public import Guest.Functions.Digest.CoverComplete
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop2»
+import Guest.Data.ValNames.«main_loop3»
 
 /-!
 # The raw-signature loops, placed

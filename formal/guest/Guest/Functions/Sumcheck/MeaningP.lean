@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sumcheck.MeaningP
+  Guest.Functions.Sumcheck.MeaningP
 
   The interface of B1's sumcheck functions: what each computes on the carried sponge, and the
   statement that its function in a program computes it (`Meaning.lean`: at `coreProgram`).
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Sponge
-public import LeanVM.Guest.GuestConst
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Common.Sponge
+public import Guest.GuestConst
+public import Guest.Data.NameStrings
 
 /-!
 # Sumcheck rounds: meanings (TRIAGE G #30-32)

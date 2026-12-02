@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.ProverGuest
+  Guest.ProverGuest
 
   `Statement/LeanVmGuestProver.lean`'s witness generation is the honest hint generator the proofs use
   (`LeanVM.Guest.Hints`).
@@ -7,11 +7,11 @@
 
 module
 
-public import Statement.LeanVmGuestProver
-public import LeanVM.Guest.Hints
-public import LeanVM.Guest.AcceptableChild
-import LeanVM.Wire.ReadWrite
-import LeanVM.Protocol.Verifier.Load
+public import Guest.Statement.LeanVmGuestProver
+public import Guest.Hints
+public import Guest.AcceptableChild
+import Zkvm.Wire.ReadWrite
+import Zkvm.Verifier.Load
 
 /-!
 # The statement's witness generation is the proofs' hint generator

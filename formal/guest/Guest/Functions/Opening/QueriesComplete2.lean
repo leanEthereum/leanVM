@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesComplete2
+  Guest.Functions.Opening.QueriesComplete2
 
   The completeness of a query's leaf hash: its blocks hold at the honest values, and its digest
   is the row's.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesHonest
-public import LeanVM.Facts.MerkleLeaf
+public import Guest.Functions.Opening.QueriesHonest
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # A query's leaf hash, completeness

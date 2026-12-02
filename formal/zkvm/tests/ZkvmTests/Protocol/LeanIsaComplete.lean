@@ -1,5 +1,5 @@
-import LeanVM.Protocol.LeanIsa.Complete
-import LeanVMTests.Arithmetization.Statement
+import Zkvm.Piop.LeanIsa.Complete
+import ZkvmTests.Arithmetization.Statement
 
 /-!
 # Tests: the adaptor, completeness

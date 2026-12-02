@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Bits.QueryWindowsAtAll
+  Guest.Functions.Bits.QueryWindowsAtAll
 
   `decode_query_windows` complete placed at each of its 43 specializations.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Bits.QueryWindowsAt
-public import LeanVM.Guest.B1.Bits.QueryWindowsData
+public import Guest.Functions.Bits.QueryWindowsAt
+public import Guest.Functions.Bits.QueryWindowsData
 
 /-!
 # `decode_query_windows`, placed, every specialization

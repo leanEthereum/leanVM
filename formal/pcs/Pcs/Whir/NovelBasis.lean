@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.NovelBasis
+  Pcs.Whir.NovelBasis
 
   The novel polynomial basis `X_j = ∏_i Ŵ_i^{j_i}`, the evaluation domain `D_{κ,R}`, and the
   encoder `Enc_{κ,R}` of leanVM's binary Reed-Solomon code, with its range: exactly the
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Subspace
+public import Pcs.Whir.Subspace
 public import ArkLib.Data.CodingTheory.ReedSolomon
-public import LeanVM.Parameters.Field
+public import Common.FieldBits
 
 /-!
 # The novel basis and the encoder

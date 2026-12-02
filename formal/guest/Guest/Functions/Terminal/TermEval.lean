@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.TermEval
+  Guest.Functions.Terminal.TermEval
 
   `check_opening_terminal`'s head, selectors and tail on their evaluated valuation: every
   statement holds, every load lies in a region, and the values the terminal's check uses.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.ClaimsComplete
-public import LeanVM.Guest.B1.Terminal.TermKids
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Terminal.ClaimsComplete
+public import Guest.Functions.Terminal.TermKids
+import Guest.ValRef
+import Guest.Data.ValNames.«check_opening_terminal»
+public import Guest.Data.NameStrings
 
 /-!
 # The head, the selectors and the tail, evaluated

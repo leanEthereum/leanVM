@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCF
+  Guest.Functions.KeccakGkr.VkCF
 
   `verify_keccak`'s inputs' check and return, completely.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCE
-public import LeanVM.Guest.B1.KeccakGkr.VkHolds
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import Guest.Functions.KeccakGkr.VkCE
+public import Guest.Functions.KeccakGkr.VkHolds
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The inputs' check and the return, completely

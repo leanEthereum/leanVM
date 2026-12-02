@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Place.Lr
+  Guest.Functions.Place.Lr
 
   `level_residual` complete placed, at every specialization of `lrTable`: the statement.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.HelperAt
-public import LeanVM.Guest.B1.Bits.QueryWindowsAt
-public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.B1.Whir.HelperT
-public import LeanVM.Guest.B1.Whir.LrSound
-public import LeanVM.Guest.Lift.RegD
+public import Guest.Functions.Place.HelperAt
+public import Guest.Functions.Bits.QueryWindowsAt
+public import Guest.Functions.Whir.HelperTables
+public import Guest.Functions.Whir.HelperT
+public import Guest.Functions.Whir.LrSound
+public import Guest.Lift.RegD
 
 /-!
 # `level_residual`, placed

@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Whir.CCapsHints
+  Guest.Functions.Whir.CCapsHints
 
   The honest cap's cells and flags (`capCell`, `capFl`) are the hint generator's arrays (`levelCapPushes`, `Hints.levelHints`' `merkle_caps` and `merkle_cap_active`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CCaps
-public import LeanVM.Guest.B1.Merkle.QueryPops
-import LeanVM.ToMathlib.List
-public import LeanVM.Facts.MerkleLeaf
+public import Guest.Functions.Whir.CCaps
+public import Guest.Functions.Merkle.QueryPops
+import Iop.ToMathlib.List
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # The honest cap is the generator's

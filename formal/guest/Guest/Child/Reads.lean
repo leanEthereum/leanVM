@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Child.Reads
+  Guest.Child.Reads
 
   The scalars a run of the leanVM verifier program reads off the stream: at most `childReads`,
   over every announced size the verifier accepts, so a proof the deferring verifier accepts has a
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Cost
-public import Statement.LeanVmGuest
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.WithHashBridge
-public import LeanVM.Guest.AcceptableChild
-import LeanVM.ToMathlib.List
+public import Zkvm.Verifier.Cost
+public import Guest.Statement.LeanVmGuest
+public import Zkvm.FiatShamir.WithHash
+public import Zkvm.FiatShamir.WithHashBridge
+public import Guest.AcceptableChild
+import Iop.ToMathlib.List
 
 /-!
 # The stream an accepted proof carries

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerCHon
+  Guest.Functions.KeccakGkr.LayerCHon
 
   A layer's honest run: the transcript it reads, the pack rounds' records, the next claim's
   record and buffers, and the returns.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerW
+public import Guest.Functions.KeccakGkr.LayerW
 
 /-!
 # A layer's honest run

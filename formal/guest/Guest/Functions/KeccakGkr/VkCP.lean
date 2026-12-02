@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCP
+  Guest.Functions.KeccakGkr.VkCP
 
   `verify_keccak`'s inputs' opening, check and return on its layout.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCO
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import Guest.Functions.KeccakGkr.VkCO
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The inputs' opening and the return, on the layout

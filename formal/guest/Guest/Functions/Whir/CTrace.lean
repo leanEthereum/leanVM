@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CTrace
+  Guest.Functions.Whir.CTrace
 
   An accepting run's levels as data: each level's round words and its message, nonces and
   openings.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CInvOpen
+public import Guest.Functions.Whir.CInvOpen
 
 /-!
 # The run's levels as data

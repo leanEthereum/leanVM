@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.TrieFacts
+  Guest.TrieFacts
 
   Reading a trie after a store: the facts the certificate checkers and the core route share.
 -/
 
 module
 
-public import LeanVM.Guest.Check
+public import Guest.Check
 
 /-!
 # Reading a trie after a store

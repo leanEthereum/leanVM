@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.Output
-public import LeanVM.Ram.InputBound
-public import Statement.CostMachine
+public import Cost.Output
+public import Zkvm.Cost.InputBound
+public import Zkvm.Statement.CostMachine
 
 /-!
 # The end budgets on the RAM

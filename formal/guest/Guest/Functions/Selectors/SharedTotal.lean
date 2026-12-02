@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.SharedTotal
+  Guest.Functions.Selectors.SharedTotal
 
   Every valid tree of `shared_selector_tables` on a length `g^n`, `n < 64`, allocates at most its
   frame, `shared_selector_tables_loop0`'s `n / 4` iterations' bound and the partial nibble's bound.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.SharedVals
-public import LeanVM.Guest.Budget.Kids
-public import LeanVM.Guest.Memory.SizeTotal
-public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Selectors.SharedVals
+public import Guest.CompletenessBounds.Kids
+public import Guest.Memory.SizeTotal
+public import Guest.Memory.LoopPre
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«shared_selector_tables»
+import Guest.StmtsAppend
 
 /-!
 # `shared_selector_tables` within its words

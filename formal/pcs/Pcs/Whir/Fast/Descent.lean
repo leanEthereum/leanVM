@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Fast.Descent
+  Pcs.Whir.Fast.Descent
 
   The descent with each level's folds computed once, `Ŵ` from a table built once and the decoder
   an argument.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Sound.DescentC
-public import LeanVM.Protocol.Whir.Fast.Additive
-public import LeanVM.Protocol.Whir.Fast.SubsetsCheck
-import LeanVM.ToMathlib.Array
+public import Pcs.Whir.Sound.DescentC
+public import Pcs.Whir.Fast.Additive
+public import Pcs.Whir.Fast.SubsetsCheck
+import Pcs.ToMathlib.Array
 
 /-!
 # The descent, fast form

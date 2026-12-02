@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.EndExecJumpCells
+  Guest.EndExecJumpCells
 
   The jumps' cells on every node's reference run, and the deployed alignment's layout.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecChain
+public import Guest.EndExecChain
 
 /-!
 # The jumps' cells on every node's reference run

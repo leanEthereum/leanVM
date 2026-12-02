@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.NovelSum
+  Guest.Functions.Opening.NovelSum
 
   `novel_eval`'s tree in closed form: the coefficients times the products of the `ws` their bits
   select.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.FoldAlg
-import LeanVM.ToMathlib.Finset
+public import Guest.Functions.Opening.FoldAlg
+import Iop.ToMathlib.Finset
 
 /-!
 # `novel_eval` in closed form

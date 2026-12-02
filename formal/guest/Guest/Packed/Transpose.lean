@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Packed.Transpose
+  Guest.Packed.Transpose
 
   A table of lanes stored row by row, stored column by column in a few operations on whole
   numbers per bit of the lanes' index.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Packed.Col
-public import LeanVM.Guest.Packed.Net
-public import LeanVM.Guest.Packed.TreeCol
+public import Guest.Packed.Col
+public import Guest.Packed.Net
+public import Guest.Packed.TreeCol
 
 /-!
 # Transposing a table of lanes

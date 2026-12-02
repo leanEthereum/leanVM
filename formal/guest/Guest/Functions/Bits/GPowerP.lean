@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Bits.GPowerP
+  Guest.Functions.Bits.GPowerP
 
   B1 for `g_power_of_word`, for any program that finds it: an integer word below `2^6` raised to
   its g-power. It reads `g_power_of_word`'s core module only.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.MeaningP
-import LeanVM.Guest.B1.Common.Vc
-public import LeanVM.Guest.Pack.P41.Core
-import LeanVM.Guest.Value.FieldBits
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Bits.MeaningP
+import Guest.Functions.Common.Vc
+public import Guest.Pack.P41.Core
+import Guest.Value.FieldBits
+public import Guest.Data.NameStrings
 
 /-!
 # `g_power_of_word` (TRIAGE #17)

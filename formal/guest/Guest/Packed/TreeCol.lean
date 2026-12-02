@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Packed.TreeCol
+  Guest.Packed.TreeCol
 
   Columns folded from a range tree's leaves: a lane per leaf, or a run of lanes per leaf, over an
   aligned block of leaves.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Packed.RTree
+public import Guest.Packed.RTree
 
 /-!
 # Columns of a range tree

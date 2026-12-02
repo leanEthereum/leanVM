@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.Cover
+  Guest.Functions.Main.Cover
 
   The coverage table of `main` as a bijection: every writer below the total stores its mark into
   one slot of its region, no two writers share a slot, so every slot holds one writer's mark, and
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Facts
-public import LeanVM.Guest.Value.Pigeonhole
+public import Guest.Functions.Main.Facts
+public import Guest.Value.Pigeonhole
 
 /-!
 # The coverage table

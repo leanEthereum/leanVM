@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Exact.Free
+  Guest.Exact.Free
 
   The functions whose subtree's computed hints are all pinned inside their own bodies (`exactFree`, decided by the
   kernel per function): every valid tree of one is exact on every reader (`every_exact_of_free`).
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Exact.Every
-public import LeanVM.Guest.Exact.Atoms
-public import LeanVM.Guest.Memory.CalleeIdx
-public import LeanVM.Guest.B1.Common.Find
+public import Guest.Exact.Every
+public import Guest.Exact.Atoms
+public import Guest.Memory.CalleeIdx
+public import Guest.Functions.Common.Find
 
 /-!
 # Exact for free

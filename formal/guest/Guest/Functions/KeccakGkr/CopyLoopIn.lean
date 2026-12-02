@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.CopyLoopIn
+  Guest.Functions.KeccakGkr.CopyLoopIn
 
   `verify_keccak`'s copy loops, completely and with their loads placed.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.CopyLoop
-public import LeanVM.Guest.B1.KeccakGkr.RecIn
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak_loop0»
-import LeanVM.Guest.Data.ValNames.«verify_keccak_loop1»
-import LeanVM.Guest.Data.ValNames.«verify_keccak_loop2»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.CopyLoop
+public import Guest.Functions.KeccakGkr.RecIn
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak_loop0»
+import Guest.Data.ValNames.«verify_keccak_loop1»
+import Guest.Data.ValNames.«verify_keccak_loop2»
+import Guest.StmtsAppend
 
 /-!
 # The copy loops, completely

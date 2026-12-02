@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.CoreMode.Frame
-public import LeanVM.Guest.Exec
-public import LeanVM.Guest.Mode.SoundOp
+public import Guest.CoreMode.Frame
+public import Guest.Exec
+public import Guest.Mode.SoundOp
 
 /-!
 # What the frame walk's state means

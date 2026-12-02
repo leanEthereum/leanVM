@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ChildListAt
+  Guest.Functions.Digest.ChildListAt
 
   `child_claim_list_any`'s honest shape and words, for its placed completeness
   (`ChildListAtNP.lean`).
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListAt0
-public import LeanVM.Guest.B1.Main.NodeHonestAt
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_any»
+public import Guest.Functions.Digest.ChildListAt0
+public import Guest.Functions.Main.NodeHonestAt
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_any»
 
 /-!
 # The walk by hinted indices, its shape

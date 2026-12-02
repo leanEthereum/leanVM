@@ -1,5 +1,5 @@
-import LeanVM.Ram.Rules.Data
-import LeanVM.Ram.Rules.Nat
+import Cost.Rules.Data
+import Cost.Rules.Nat
 
 /-!
 # Tests: what the compiler emits on the RAM

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.KRetemp
+  Guest.BytecodeLevel.KRetemp
 
   Checker K's facts about re-choosing the temporaries, at the honest memory's choices: the counts
   do not see them, and a re-chosen instance keeps its old cells but the temporaries'.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.Memory.Size
-public import LeanVM.Guest.Memory.Discharge
+public import Guest.BytecodeLevel.Cells
+public import Guest.Memory.Size
+public import Guest.Memory.Discharge
 
 /-!
 # Re-choosing the temporaries

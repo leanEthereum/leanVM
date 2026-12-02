@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Place.OsKidsOT
+  Guest.Functions.Place.OsKidsOT
 
   `os_levels_kidsO` and `os_kids_blockO` with, within each bound, the calls by trees of predicates of the memory.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.OsKidsO
-public import LeanVM.Guest.B1.Place.OsKidsBT
+public import Guest.Functions.Place.OsKidsO
+public import Guest.Functions.Place.OsKidsBT
 
 /-!
 # The levels' callees at an optional bound, with tree predicates

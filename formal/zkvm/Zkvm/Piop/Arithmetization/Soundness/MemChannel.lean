@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Soundness.MemChannel
+  Zkvm.Piop.Arithmetization.Soundness.MemChannel
 
   Soundness of the memory channel: in a satisfying witness every pulled memory tuple is a correct
   read of the image the prover data names.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Arithmetization.Soundness.BytecodeChannel
-public import LeanVM.Arithmetization.Soundness.Lookup
+public import Zkvm.Piop.Arithmetization.Soundness.BytecodeChannel
+public import Zkvm.Piop.Arithmetization.Soundness.Lookup
 
 @[expose] public section
 

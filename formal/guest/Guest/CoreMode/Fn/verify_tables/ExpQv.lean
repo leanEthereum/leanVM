@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_tables.ExpQv
+  Guest.CoreMode.Fn.verify_tables.ExpQv
 
   `verify_tables`' precondition (`B1.Tables.TablesPre`) at its honest instances (`VtPQ`), carried down
   from `verify_sub`'s front.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVt
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fn.verify_tables.ResVt
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_tables`' precondition

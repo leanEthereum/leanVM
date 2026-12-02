@@ -1,17 +1,17 @@
 """The guest's generated data as the bridge's certificates read it: each compiled function's core body
 (`Pack/*/Core*.lean`), code and certificate cells (`Pack/*/Bundle.lean`, `Cells*.lean`) and plumbing
-(`Bundle.lean`'s `plumb`), and its advice (`Statement/Data/AdviceHints*.lean`), parsed from the Lean text."""
+(`Bundle.lean`'s `plumb`), and its advice (`guest/Guest/Statement/Data/AdviceHints*.lean`), parsed from the Lean text."""
 import re, glob, os, functools
 HERE = os.path.dirname(os.path.abspath(__file__))
 LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
-ROOT = os.path.join(LEAN_VM, 'LeanVM', 'Guest')
-# The statement's generated data, where `guest-export` writes the advice (`Statement/Data/AdviceHints*.lean`).
-STATEMENT_DATA = os.path.join(LEAN_VM, '..', 'Statement', 'Data')
+ROOT = os.path.join(LEAN_VM, 'Guest')
+# The statement's generated data, where `guest-export` writes the advice (`guest/Guest/Statement/Data/AdviceHints*.lean`).
+STATEMENT_DATA = os.path.join(LEAN_VM, 'Guest', 'Statement', 'Data')
 
 
 def _halt():
-    """The halting pc, the program's last: `2^logSize - 1` (`LeanVM/Guest/Data/Functions.lean`)."""
-    t = open(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Data', 'Functions.lean'), encoding='utf-8').read()
+    """The halting pc, the program's last: `2^logSize - 1` (`Guest/Data/Functions.lean`)."""
+    t = open(os.path.join(LEAN_VM, 'Guest', 'Data', 'Functions.lean'), encoding='utf-8').read()
     return 2 ** int(re.search(r'def logSize : ℕ := (\d+)', t).group(1)) - 1
 
 
@@ -693,5 +693,5 @@ def need(c, h):
 def core_module(key):
     """The core IR module of a function whose pack is its own (`align.py` reads it)."""
     if os.path.isdir(os.path.join(ROOT, 'Pack', key)):
-        return f'LeanVM.Guest.Pack.«{key}».Core'
+        return f'Guest.Pack.«{key}».Core'
     return None

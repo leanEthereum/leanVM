@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Bits.Templates
+  Guest.Functions.Bits.Templates
 
   The expansions of the guest's inline field-packing helpers as statement templates.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Common.Basic
+public import Guest.Functions.Common.Basic
 
 /-!
 # The inline field-packing helpers (TRIAGE G #1-4)

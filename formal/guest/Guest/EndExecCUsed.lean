@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecCUsed
+  Guest.EndExecCUsed
 
   The cells a hint writes: a hint whose destinations and reservation are below `B`, run from a
   memory using at most `B` cells, leaves it so.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Bridge.AllocCells
+public import Guest.Bridge.AllocCells
 public import Clean.Utils.Field
-public import LeanVM.Guest.Mode.SoundOp
-public import LeanVM.Guest.EndExecXOp
+public import Guest.Mode.SoundOp
+public import Guest.EndExecXOp
 
 /-!
 # The cells a hint writes

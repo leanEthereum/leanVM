@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.open_stacked.Fam
+  Guest.CoreMode.Fn.open_stacked.Fam
 
   `open_stacked`'s own residual families (`CoreMode/FnReg.lean`): its rate values' exponent bounds and its read of a
   table at its rate selector.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
-public import LeanVM.Guest.CoreMode.Fam.ExpCDefs
-public meta import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.CoreRes
+public import Guest.CoreMode.Fam.ExpCDefs
+public meta import Guest.CoreRef
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode.Own.open_stacked
 

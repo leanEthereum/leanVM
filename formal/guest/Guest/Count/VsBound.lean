@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Count.VsBound
+  Guest.Count.VsBound
 
   **`verify_sub`'s words per child at the deployed instance**, at the child's opening arm:
   `vsFixed + osC (μ - 20)` (`vsBoundAt_eq`), its callees' bounds written out by the kernel
@@ -9,11 +9,11 @@
 
 module
 
-public import LeanVM.Guest.Count.VsOsAll
-public import LeanVM.Guest.Count.VsMax
-public import LeanVM.Guest.Count.VsWordsOs
-public import LeanVM.Guest.KernelLit
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Count.VsOsAll
+public import Guest.Count.VsMax
+public import Guest.Count.VsWordsOs
+public import Guest.KernelLit
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count
 

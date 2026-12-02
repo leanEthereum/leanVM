@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Merkle.CapPops
+  Guest.Functions.Merkle.CapPops
 
   The witness-stream entries `verify_merkle_cap` and `level_queries` pop: none for the former; the cap and its flags (`merkle_caps`, `merkle_cap_active`) for the latter, then its callees'.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.WalkPops
-public import LeanVM.Guest.B1.Merkle.CapBody
-public import LeanVM.Guest.B1.Whir.HelperT
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_merkle_cap__L»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Opening.WalkPops
+public import Guest.Functions.Merkle.CapBody
+public import Guest.Functions.Whir.HelperT
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_merkle_cap__L»
+import Guest.StmtsAppend
 
 /-!
 # A level's cap pops

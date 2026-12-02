@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecParts
+  Guest.EndExecParts
 
   `ExecGaps` with the prologue (`pro`, `init`'s prologue part) and `RefOk` (`ref`) discharged: the
   fields left are the other tracks'.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.EndExecPro
-public import LeanVM.Guest.CoreMode.Fam.RefOk
-public import LeanVM.Guest.CoreMode.Sig.«G1»
+public import Guest.EndExecPro
+public import Guest.CoreMode.Fam.RefOk
+public import Guest.CoreMode.Sig.«G1»
 
 /-!
 # `ExecGaps` from its parts

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.DataLit
+  Guest.DataLit
 
   `data% t`: a data literal read by its own reader and built as a term without elaborating each of
   its nodes.
@@ -11,7 +11,7 @@ public meta import Lean.Elab.SyntheticMVars
 public meta import Lean.Parser.Extension
 public meta import Lean.PrettyPrinter.Formatter
 public meta import Lean.PrettyPrinter.Parenthesizer
-public meta import LeanVM.Guest.Packed.NatLit
+public meta import Guest.Packed.NatLit
 
 /-!
 # Data literals as terms

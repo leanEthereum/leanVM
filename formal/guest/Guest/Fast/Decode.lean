@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.Fast.FramesN
-public import LeanVM.Guest.Fast.DiscreteLog
-public import LeanVM.Guest.EndFinal
+public import Guest.Fast.FramesN
+public import Guest.Fast.DiscreteLog
+public import Guest.EndFinal
 
 /-!
 # The guest's decoder, its frames by index

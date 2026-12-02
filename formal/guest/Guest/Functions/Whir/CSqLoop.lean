@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.CSqLoop
+  Guest.Functions.Whir.CSqLoop
 
   One iteration of `open_stacked`'s squeeze loop at its honest values.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.SqLoop
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«level_positions__L_loop0»
+public import Guest.Functions.Whir.SqLoop
+import Guest.ValRef
+import Guest.Data.ValNames.«level_positions__L_loop0»
 
 /-!
 # The squeeze loop's iteration, honestly

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.Sels
+  Guest.Functions.Tables.VerifyTables.Sels
 
   `verify_tables`' block selectors: every push and count block's selector is the specification's
   `blockSel` of its side's log-sizes, and the running sums of the selectors.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Fw
-public import LeanVM.Guest.B1.Tables.Vt.PushPad
-public import LeanVM.Guest.B1.Tables.Vt.CountTotal
-public import LeanVM.Guest.B1.Tables.Vt.SelBlocks
-public import LeanVM.Guest.B1.Tables.Vt.Sort
-public import LeanVM.Protocol.EndToEnd.Complete.BusSide
+public import Guest.Functions.Tables.VerifyTables.Fw
+public import Guest.Functions.Tables.VerifyTables.PushPad
+public import Guest.Functions.Tables.VerifyTables.CountTotal
+public import Guest.Functions.Tables.VerifyTables.SelBlocks
+public import Guest.Functions.Tables.VerifyTables.Sort
+public import Zkvm.EndToEnd.Complete.BusSide
 
 /-!
 # The block selectors

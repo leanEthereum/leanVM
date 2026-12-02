@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.JumpTable.Code
+  Guest.JumpTable.Code
 
   The kernel's check of `__jump_tables`' code: each instruction sets its slot to the jump table's
   target there.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.JumpTable.Entries
-import all LeanVM.Guest.Data.Functions
+public import Guest.JumpTable.Entries
+import all Guest.Data.Functions
 
 namespace LeanVM.Guest.JumpTable
 

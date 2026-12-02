@@ -1,9 +1,9 @@
 module
 
-import LeanVM.Facts.EncodeGuest
-public import LeanVM.Ram.Lang.Flat.EncodeExec
-public import Statement.LeanVmGuest
-import LeanVM.Facts.Encode
+import Guest.Facts.Encode
+public import Zkvm.Cost.Lang.Flat.Encode
+public import Guest.Statement.LeanVmGuest
+import Zkvm.Facts.Encode
 
 /-!
 # The flat encoders of an execution and of a decoding

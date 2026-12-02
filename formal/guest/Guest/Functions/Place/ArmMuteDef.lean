@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Place.ArmMuteDef
+  Guest.Functions.Place.ArmMuteDef
 
   The check that an arm of `open_stacked` pops nothing itself and calls only `level_queries` or functions with no witness hint in their subtrees, and what it gives.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Common.NoWitMute
-public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.B1.Place.ArmRoots
+public import Guest.Functions.Common.NoWitMute
+public import Guest.Functions.Whir.HelperTables
+public import Guest.Functions.Place.ArmRoots
 
 /-!
 # The arms' mute check

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Memory.PopsNil
+  Guest.Memory.PopsNil
 
   A call tree of a function with no witness hint in its subtree pops nothing (`pops_nil_of_noWitIn`).
 -/
 
 module
 
-public import LeanVM.Guest.Pops
-public import LeanVM.Guest.Memory.SizeTotal
+public import Guest.Pops
+public import Guest.Memory.SizeTotal
 
 /-!
 # Subtrees without witness hints

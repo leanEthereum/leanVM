@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Digest.Statement
+  Guest.Functions.Digest.Statement
 
   B1 for `statement_digest`: the statement's digest, byte for byte.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.Interface
-import LeanVM.Guest.B1.Digest.StatementLink
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Digest.Interface
+import Guest.Functions.Digest.StatementLink
+public import Guest.Data.NameStrings
 
 /-!
 # `statement_digest`

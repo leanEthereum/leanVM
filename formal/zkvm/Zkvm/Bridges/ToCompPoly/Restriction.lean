@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToCompPoly.Restriction
+  Zkvm.Bridges.ToCompPoly.Restriction
 
   A table restricted to the coordinates of a partial point, and when that restriction is
   identically zero: the notion a knowledge state function tracks while the coordinates of a
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.ToCompPoly.Multilinear
+public import Iop.Bridges.ToCompPoly.Multilinear
 import Mathlib.Tactic.LinearCombination
 
 /-!

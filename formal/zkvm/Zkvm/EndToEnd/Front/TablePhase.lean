@@ -1,17 +1,17 @@
 module
 
-public import LeanVM.Protocol.TableSumcheck
-public import LeanVM.Protocol.EndToEnd.Front.BusDoom
+public import Zkvm.Piop.TableSumcheck
+public import Zkvm.EndToEnd.Front.BusDoom
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import Clean.Air.FlatEnsemble
 public import CompPoly.Multivariate.Eval
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Protocol.EndToEnd.Front.BusSpec
-import LeanVM.Protocol.Verifier
-public import LeanVM.Protocol.EndToEnd.Front.BusShare
-public import LeanVM.Protocol.EndToEnd.Complete.BusLayout
-import LeanVM.Protocol.BusSecurity
-public import LeanVM.Protocol.EndToEnd.Front.BusGkr
+public import Zkvm.Verifier.Claims
+public import Zkvm.EndToEnd.Front.BusSpec
+import Zkvm.Verifier
+public import Zkvm.EndToEnd.Front.BusShare
+public import Zkvm.EndToEnd.Complete.BusLayout
+import Zkvm.Piop.BusSecurity
+public import Zkvm.EndToEnd.Front.BusGkr
 
 -- LeanVM/Protocol/EndToEnd/Front/TableArk.lean
 section

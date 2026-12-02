@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Sound.Prob
+  Iop.RoundByRound.Prob
 
   Expectations over the challenges of a group (`VerifierProgram.retExp`): their algebra (sequencing,
   monotonicity, sums, constants, independence of the commitments), the uniform tuple drawn by
@@ -9,8 +9,8 @@
 
 module
 
-public import LeanVM.Protocol.Compile.SpecRules.Leaves
-import LeanVM.Protocol.ToArkLib.Whir.Ood
+public import Iop.RoundByRound.SpecRules.Leaves
+import Iop.Proximity.Ood
 
 /-!
 # Expectations over a group of challenges

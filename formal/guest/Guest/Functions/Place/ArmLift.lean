@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.ArmLift
+  Guest.Functions.Place.ArmLift
 
   An arm of `open_stacked` at the merged template is complete placed, at an optional words bound,
   from the body's completeness at honest values and its callees' placed statements.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmKids
-public import LeanVM.Guest.B1.Place.OsPlaceR
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Place.ArmKids
+public import Guest.Functions.Place.OsPlaceR
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # An arm, placed

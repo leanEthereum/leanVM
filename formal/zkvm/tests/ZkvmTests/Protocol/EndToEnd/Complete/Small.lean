@@ -1,6 +1,6 @@
-import LeanVM.Protocol.EndToEnd.Complete.Statement
-import LeanVMTests.Arithmetization.Completeness.Fixture
-import LeanVM.Protocol.WithHash
+import Zkvm.EndToEnd.Complete.Statement
+import ZkvmTests.Arithmetization.Completeness.Fixture
+import Zkvm.FiatShamir.WithHash
 
 /-!
 # Completeness within the budget, locked

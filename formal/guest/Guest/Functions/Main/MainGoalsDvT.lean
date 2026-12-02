@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsDvT
+  Guest.Functions.Main.MainGoalsDvT
 
   `main`'s `da_verify` on an honest run, by a tree of its honest shape (`Da.dvNH`) at the direct DA
   witness's row count and padded log.
@@ -9,9 +9,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsG
-public import LeanVM.Guest.B1.Da.DvAt
-public import LeanVM.Guest.AcceptableChild
+public import Guest.Functions.Main.MainGoalsG
+public import Guest.Functions.Da.DvAt
+public import Guest.AcceptableChild
 
 /-!
 # `da_verify` on an honest run, its honest shape

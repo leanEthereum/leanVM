@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Sound.Cut
+  Pcs.Whir.Sound.Cut
 
   The ghost opening cut right after the final polynomial is read: it returns the same trace, on a
   prefix of every history the full one returns on.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Sound.Spec
-import LeanVM.Protocol.EndToEnd.Sound.Frame
+public import Pcs.Whir.Sound.Spec
+import Iop.RoundByRound.SpecRules.Frame
 public import CompPoly.Univariate.Basic
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import VCVio.OracleComp.QueryTracking.WriterCost
-public import LeanVM.Protocol.Verifier.StackedPhases
+public import Pcs.Verifier.StackedPhases
 
 /-!
 # The opening, cut at the final polynomial

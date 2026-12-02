@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Compile.Prog
+  Iop.RoundByRound.Prog
 
   The interactive-oracle reading of the verifier language of `Statement.Verifier.Transcript`: histories
   of prover messages, challenges and committed words, and the round-by-round certificate whose
@@ -8,16 +8,16 @@
 
 module
 
-public import Statement.Prover.Script
-import Statement.Fast.Keccak
+public import Iop.Statement.Prover.Script
+import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
-import LeanVM.Protocol.Field
+import Iop.Field
 public import Mathlib.Data.FinEnum
 public import Mathlib.Data.Fintype.Pi
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Basic.ENNReal.Operations
-public import LeanVM.Parameters.Field
+public import Common.FieldBits
 
 /-!
 # The interactive reading of the verifier language

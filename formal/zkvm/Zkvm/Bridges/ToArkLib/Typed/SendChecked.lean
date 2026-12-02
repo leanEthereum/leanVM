@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Typed.SendChecked
+  Zkvm.Bridges.ToArkLib.Typed.SendChecked
 
   The typed component with one round, a prover message: the verifier reads the message, rejects
   unless the statement and the message pass a check, and outputs a function of both, leaving the
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Typed.Component
+public import Zkvm.Bridges.ToArkLib.Typed.Component
 
 /-!
 # The send-checked component

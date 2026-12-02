@@ -1,7 +1,7 @@
 module
 
 public import Common.CostCombinators
-public import Statement.LeanXmss
+public import LeanXmss.Statement.LeanXmss
 
 @[expose] public section
 

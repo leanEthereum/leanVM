@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.TermWeight
+  Guest.Functions.Terminal.TermWeight
 
   `check_opening_terminal` complete, placed, within its bound, by a tree within its weights: its
   callees by index within their words (`completeAt_flatDepRBPR`), each callee's weight by its
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.TermCompleteB
-public import LeanVM.Guest.B1.Terminal.KidsDepBT
-public import LeanVM.Guest.Budget.Weighs
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.LitRef
+public import Guest.Functions.Terminal.TermCompleteB
+public import Guest.Functions.Terminal.KidsDepBT
+public import Guest.CompletenessBounds.Weighs
+public import Guest.Data.NameStrings
+import Guest.LitRef
 
 /-!
 # The terminal within its weights

@@ -1,15 +1,15 @@
 /-
-  LeanVMTests.Protocol.AmbientStacking
+  IopTests.AmbientStacking
 
   Regression controls for empty, full, and padded ambient stack evaluation.
 -/
 
 module
 
-public import LeanVM.Protocol.ToCompPoly.AmbientStacking
-public import LeanVMTests.Protocol.Stacking
-meta import LeanVM.Protocol.ToCompPoly.AmbientStacking
-meta import LeanVMTests.Protocol.Stacking
+public import Iop.Bridges.ToCompPoly.AmbientStacking
+public import IopTests.Stacking
+meta import Iop.Bridges.ToCompPoly.AmbientStacking
+meta import IopTests.Stacking
 
 /-!
 # Ambient padding controls

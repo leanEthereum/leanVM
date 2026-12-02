@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.VerifySub.GroupOrderData
+  Guest.Functions.VerifySub.GroupOrderData
 
   The groups `Hints` numbers the committed columns and each side's bus blocks by, against the guest's group starts (kernel evaluation).
 -/
 
 module
 
-public import LeanVM.Guest.Hints
-public import LeanVM.Guest.B1.Placement.Certify
-public import LeanVM.Guest.B1.Tables.InterfaceP
+public import Guest.Hints
+public import Guest.Functions.Placement.Certify
+public import Guest.Functions.Tables.InterfaceP
 
 namespace LeanVM.Guest.B1.VerifySub
 

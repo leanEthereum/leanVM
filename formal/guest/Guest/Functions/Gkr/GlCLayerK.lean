@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlCLayerK
+  Guest.Functions.Gkr.GlCLayerK
 
   The kernel facts of the eight layer bodies the forward evaluation needs: they evaluate, their
   reads are not stores, and their tail's equations carry over to the canonical numbering.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlCMid
-public import LeanVM.Guest.B1.Gkr.GlCTail
-public import LeanVM.Guest.B1.Gkr.GlCHead
+public import Guest.Functions.Gkr.GlCMid
+public import Guest.Functions.Gkr.GlCTail
+public import Guest.Functions.Gkr.GlCHead
 
 /-!
 # The layer bodies' kernel facts

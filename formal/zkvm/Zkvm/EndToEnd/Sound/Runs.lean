@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Sound.Runs
+  Zkvm.EndToEnd.Sound.Runs
 
   Facts about runs of the compiled verifier the knowledge statement reads: the extracted history
   of an accepted run as a return of the program with well-shaped commitments, and the shape of the
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-import LeanVM.Protocol.EndToEnd.Sound.Frame
-public import LeanVM.Protocol.Compile.Rom.History
+public import Zkvm.Verifier.Claims
+import Iop.RoundByRound.SpecRules.Frame
+public import Zkvm.FiatShamir.Compile.Rom.History
 public import CompPoly.Univariate.Basic
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation

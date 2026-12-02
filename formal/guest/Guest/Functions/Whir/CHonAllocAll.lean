@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonAllocAll
+  Guest.Functions.Whir.CHonAllocAll
 
   Every arm's body allocations at every rate.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonAlloc1
+public import Guest.Functions.Whir.CHonAlloc1
 
 namespace LeanVM.Guest.B1.Whir
 

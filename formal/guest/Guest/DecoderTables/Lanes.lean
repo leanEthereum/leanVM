@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Guest.DecoderTables.GuestTables
-public import LeanVM.Guest.DecoderTables.GuestLanes
+public import Guest.DecoderTables.GuestTables
+public import Guest.DecoderTables.GuestLanes
 
 /-!
 # The guest's frame cells, packed four to a number

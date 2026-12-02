@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.WordsB
+  Guest.Functions.VerifySub.WordsB
 
   `verify_sub`'s callees' words facts (`VsWords`) and `verify_tables`' and the terminal's weight
   bounds (`vtWB`, `termWB`), apart from `verify_sub`'s completeness.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtWords
-public import LeanVM.Guest.B1.Gkr.VbgWords
-public import LeanVM.Guest.Budget.Static
-public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.B1.Terminal.TermWeight
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.LitRef
+public import Guest.Functions.Tables.VtWords
+public import Guest.Functions.Gkr.VbgWords
+public import Guest.CompletenessBounds.Static
+public import Guest.Memory.LoopPre
+public import Guest.Functions.Terminal.TermWeight
+public import Guest.Data.NameStrings
+import Guest.LitRef
 
 /-!
 # `verify_sub`'s callees' words

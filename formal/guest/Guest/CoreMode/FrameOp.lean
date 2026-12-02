@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.CoreMode.FrameSem
-public import LeanVM.Guest.Mode.SoundStep
-public import LeanVM.Prover.ExecuteComplete
+public import Guest.CoreMode.FrameSem
+public import Guest.Mode.SoundStep
+public import Isa.Execute.Complete
 
 /-!
 # One instruction of the frame walk

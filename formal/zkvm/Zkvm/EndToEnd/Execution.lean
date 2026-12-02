@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Execution
+  Zkvm.EndToEnd.Execution
 
   From a stack satisfying the leanISA instance's relation to a valid execution: the adaptor's
   soundness composed with leanISA's constraint soundness.
@@ -7,9 +7,9 @@
 
 module
 
-import LeanVM.Protocol.LeanIsa.Sound
-import LeanVM.Arithmetization.Soundness.Theorem
-public import LeanVM.Protocol.LeanIsa
+import Zkvm.Piop.LeanIsa.Sound
+import Zkvm.Piop.Arithmetization.Soundness.Theorem
+public import Zkvm.Piop.LeanIsa
 
 /-!
 # The extracted stack has an execution

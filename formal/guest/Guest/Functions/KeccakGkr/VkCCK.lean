@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCCK
+  Guest.Functions.KeccakGkr.VkCCK
 
   `verify_keccak`'s steps: the kernel's checks of their cores.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCCK.Steps
+public import Guest.Functions.KeccakGkr.StepCores
 
 namespace LeanVM.Guest.B1.VerifySub
 

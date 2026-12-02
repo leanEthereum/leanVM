@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.LoopPtr
+  Guest.CoreMode.LoopPtr
 
   A loop helper's signature with pointer runs at a frame: its entry facts, its preconditions and its
   guarantees at return, as the heap signature's.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreLoop
-public import LeanVM.Guest.CoreMode.LoopSigP
+public import Guest.CoreMode.CoreLoop
+public import Guest.CoreMode.LoopSigP
 
 /-!
 # A loop helper's pointer runs at a frame

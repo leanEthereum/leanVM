@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.BusDoom
+  Zkvm.EndToEnd.Front.BusDoom
 
   Doom on a relation: no candidate oracle puts the statement in the relation. The escape of a
   challenge from it, bounded through a component's security and a union bound over the
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Typed.SampleChallenge
-public import LeanVM.Protocol.ToArkLib.Typed.SendChecked
+public import Zkvm.Bridges.ToArkLib.Typed.SampleChallenge
+public import Zkvm.Bridges.ToArkLib.Typed.SendChecked
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
-public import LeanVM.Protocol.Field
+public import Iop.Field
 
 /-!
 # Doom on a relation

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.QOpen
+  Guest.Functions.Whir.QOpen
 
   A level's queries: the openings `toOpening` builds of the queries' witness and the cap's cells
   pass `openOne` against the level's root.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Witness
-public import LeanVM.Guest.B1.Merkle.Climb
-public import LeanVM.Guest.B1.Opening.QueriesW
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Facts.MerkleLeaf
+public import Guest.Functions.Whir.Witness
+public import Guest.Functions.Merkle.Climb
+public import Guest.Functions.Opening.QueriesW
+public import Zkvm.FiatShamir.WithHash
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # The queries' openings

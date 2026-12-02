@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainAt
+  Guest.Functions.Main.MainAt
 
   `main` placed at a frame pointer: its buffers after its frame, `exponent_tables` and its other
   callees after them, loading only its header outside its own data.
@@ -7,16 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainAtDefs
-public import LeanVM.Guest.B1.Main.MainCoreThm
-public import LeanVM.Guest.B1.Da.AtBase
-public import LeanVM.Guest.B1.Main.KidsT
-public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-import LeanVM.Guest.LitRef
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Main.MainAtDefs
+public import Guest.Functions.Main.MainCoreThm
+public import Guest.Functions.Da.AtBase
+public import Guest.Functions.Main.KidsT
+public import Guest.CompletenessBounds.Bounded
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
+import Guest.LitRef
+import Guest.StmtsAppend
 
 /-!
 # `main`, placed

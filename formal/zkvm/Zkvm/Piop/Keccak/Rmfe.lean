@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Keccak.Rmfe
+  Zkvm.Piop.Keccak.Rmfe
 
   The reverse multiplication-friendly embedding of `verifyKeccak`: the verifier's `RMFE_EMBED`
   and `RMFE_PROJECT` as literals, the product property checked by the kernel, and its reading
@@ -8,8 +8,8 @@
 
 module
 
-import LeanVM.Protocol.Keccak.Multilinear
-public import LeanVM.Protocol.Keccak.Linear
+import Zkvm.Piop.Keccak.Multilinear
+public import Zkvm.Piop.Keccak.Linear
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 public import CompPoly.Univariate.Basic
@@ -18,7 +18,7 @@ public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import VCVio.OracleComp.QueryTracking.WriterCost
-import LeanVM.ToMathlib.Finset
+import Iop.ToMathlib.Finset
 
 /-!
 # The embedding

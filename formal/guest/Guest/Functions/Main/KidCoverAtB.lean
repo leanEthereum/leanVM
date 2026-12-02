@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.KidCoverAtB
+  Guest.Functions.Main.KidCoverAtB
 
   A child's statement digest within bounds before the memory (`CompleteAtDTB`): the pure
   `statement_digest` within its static bound. Same proof as `KidCoverAt`.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.KidCoverAt
-public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.Memory.Size
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.KidCoverAt
+public import Guest.CompletenessBounds.Bounded
+public import Guest.Memory.Size
+public import Guest.Data.NameStrings
 
 /-!
 # A child's statement digest, bounded

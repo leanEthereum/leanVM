@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.DataSpecP
+  Guest.Functions.Whir.DataSpecP
 
   What the kernel checks of one function's core IR, for any program that finds it: the function
   is a template's instance.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Template
-public import LeanVM.Guest.B1.Common.Basic
+public import Guest.Functions.Whir.Template
+public import Guest.Functions.Common.Basic
 
 /-!
 # A function's core IR, as a template

@@ -1,12 +1,12 @@
 /-
-  LeanVM.Protocol.Verifier.EqKernel
+  Iop.Verifier.EqKernel
 
   The equality kernel's shape, once for every proof that reads it.
 -/
 
 module
 
-public import Statement.Verifier.Multilinear
+public import Iop.Statement.Multilinear
 public import Mathlib.Tactic.Ring
 
 /-!

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.MonoDefs
+  Guest.Functions.Digest.MonoDefs
 
   The checks `child_claim_list_mono`'s proof evaluates (TRIAGE #89): a claim of the
   gap walk (`child_claims_mono`), the walk's records, the frame loops' bodies, the specializations
@@ -9,13 +9,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListDefs
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.KernelLit
-meta import LeanVM.Guest.B1.Digest.AtomsLit
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_loop0»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Digest.ChildListDefs
+import Guest.ValRef
+import Guest.KernelLit
+meta import Guest.Functions.Digest.AtomsLit
+import Guest.Data.ValNames.«child_claim_list_mono_last__L»
+import Guest.Data.ValNames.«child_claim_list_mono_loop0»
+public import Guest.Data.NameStrings
 
 /-!
 # `child_claim_list_mono`: the checks

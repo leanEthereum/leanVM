@@ -1,6 +1,6 @@
 module
 
-public import Statement.HashSignatures
+public import Common.Statement.HashSignatures
 
 /-!
 # leanXMSS

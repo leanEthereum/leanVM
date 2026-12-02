@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.CplGlue
+  Guest.Emit.CplGlue
 
   What the generated glue (`Emit/Glue/Fn*`) reads for a function's completeness from its pack's
   `emit_cpl` (`cplOk_of_emitOkK2C`): its pack's callees' self cells inside their certificates'.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Final
-public import LeanVM.Guest.B2C.FnIdx
+public import Guest.Emit.Complete.Final
+public import Guest.BytecodeLevel.FnIdx
 
 /-!
 # The callees' self cells

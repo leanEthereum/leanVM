@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.LoopSigP
+  Guest.CoreMode.LoopSigP
 
   A loop helper's mode signature with pointer runs as a heap signature, and pointer runs read through
   any reader that agrees with a memory.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.LoopSig
-public import LeanVM.Guest.CoreMode.CorePtr
-public import LeanVM.Guest.CoreMode.LoopLink
-import LeanVM.Guest.StmtsAppend
+public import Guest.CoreMode.LoopSig
+public import Guest.CoreMode.CorePtr
+public import Guest.CoreMode.LoopLink
+import Guest.StmtsAppend
 
 /-!
 # A loop helper's signature with pointer runs

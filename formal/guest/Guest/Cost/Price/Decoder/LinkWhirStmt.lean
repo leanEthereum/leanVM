@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkRead
+public import Guest.Cost.Price.Decoder.LinkRead
 
 /-!
 # The decoder's readers within their bounds: the statement

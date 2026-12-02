@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.SoundLib
+  Guest.Functions.VerifySub.SoundLib
 
   The facts `verify_sub`'s soundness assembles its sections with: the body cut into sections, the
   exponent tables as `verify_tables` reads them, the heights and the bus depth.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Front
-public import LeanVM.Guest.B1.VerifySub.Known
-public import LeanVM.Guest.B1.VerifySub.Split
-public import LeanVM.Guest.B1.Tables.InterfaceP
+public import Guest.Functions.VerifySub.Front
+public import Guest.Functions.VerifySub.Known
+public import Guest.Functions.VerifySub.Split
+public import Guest.Functions.Tables.InterfaceP
 
 /-!
 # The assembly's library

@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.Budget.FinalP
+  Guest.CompletenessBounds.FinalP
 
   `MainComplete` with the tree's pops: `main`'s tree within the budget also pops the honest pushes, stream by stream.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainPushes
-public import LeanVM.Guest.EndComplete
-public import LeanVM.Guest.B1.Main.MainHonestBR
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainPushes
+public import Guest.EndComplete
+public import Guest.Functions.Main.MainHonestBR
+public import Guest.Data.NameStrings
 
 /-!
 # `main` within the budget, with its pops

@@ -1,7 +1,7 @@
-import Statement.LeanSphincs
-import Statement.LeanXmss
-import Statement.Fast.Keccak
-import LeanVM.Cli.Common
+import Sphincs.Statement.LeanSphincs
+import LeanXmss.Statement.LeanXmss
+import Common.Statement.Fast.Keccak
+import Zkvm.Cli.Common
 
 /-!
 # `scheme-vectors`: EthLib's test vectors on the statement's signature schemes, compiled

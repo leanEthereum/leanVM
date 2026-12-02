@@ -17,7 +17,7 @@ import resgen
 import coredata
 from compiled import BD  # noqa: E402
 
-ROOT = os.path.normpath(os.path.join(HERE, '..', '..', 'LeanVM', 'Guest'))
+ROOT = os.path.normpath(os.path.join(HERE, '..', '..', 'Guest'))
 OUT = os.path.join(ROOT, 'CoreMode', 'Gen')
 # the caller: its stable name, its entries and bound parameters
 import fnrules  # noqa: E402
@@ -74,18 +74,18 @@ header = genfiles.header('core-mode/anylink.py')
 def render():
     fams, w, c = link(); files = {}
     ranges = resgen.down_ranges()
-    mod = 'LeanVM.Guest.CoreMode.Gen.AnyLink'
+    mod = 'Guest.CoreMode.Gen.AnyLink'
     t = [header(mod, 'The callees reading `child_claim_list_any`\'s entries table.')]
-    t.append('public import LeanVM.Guest.CoreMode.Fam.LinkDefs\n\nnamespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Guest.Core\n\n'
+    t.append('public import Guest.CoreMode.Fam.LinkDefs\n\nnamespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Guest.Core\n\n'
              '@[expose] public section\n\n/-- **The callees reading `child_claim_list_any`\'s entries table.** -/\n'
              'noncomputable def anyLink : Link := ⟨[\n  %s],\n  fn_idx%% «%s», .n %d, .n %d, .n %d, .n %d⟩\n\n'
              'end\n\nend LeanVM.Guest.Res\n' % (',\n  '.join('(fn_idx%% «%s», %d, %d)' % F for F in fams),
                                                 ORIGIN, UE, UL, w, c))
     files[mod] = ''.join(t)
-    mod = 'LeanVM.Guest.CoreMode.Gen.AnyLinkOk'
+    mod = 'Guest.CoreMode.Gen.AnyLinkOk'
     t = [header(mod, '`anyLink`\'s checks.')]
     t.append(''.join('public import %s\n' % m for m in resgen.down_mods()))
-    t.append('public import LeanVM.Guest.CoreMode.Fam.ResA\n\n'
+    t.append('public import Guest.CoreMode.Fam.ResA\n\n'
              'namespace LeanVM.Guest.EndExec\n\nopen LeanVM.Guest LeanVM.Guest.Res LeanVM.Guest.Memory\n\n'
              'public section\n\n')
     app = 'anyCallers_0'
@@ -107,7 +107,7 @@ def render():
 
 
 def path(mod):
-    return os.path.join(ROOT, *mod.split('.')[2:]) + '.lean'
+    return os.path.join(ROOT, *mod.split('.')[1:]) + '.lean'
 
 
 def main(argv):

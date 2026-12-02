@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CLow
+  Guest.Functions.Whir.CLow
 
   The inline grinds' range checks read the words `g^i`, `i < 2^11`: memories agreeing there give
   the same honest values.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.GrindRc
+public import Guest.Functions.Bits.GrindRc
 
 /-!
 # The words the range checks read

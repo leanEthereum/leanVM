@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.Algebra
+  Guest.Functions.KeccakGkr.Algebra
 
   The identities behind the guest's factored Keccak weights: the equality weights of the local
   point split into slice and lane, the first claim's weight as a product, and a layer's batched
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
-public import LeanVM.Protocol.Keccak.LayerSum
-import LeanVM.ToMathlib.Finset
+public import Guest.Functions.KeccakGkr.InterfaceP
+public import Zkvm.Piop.Keccak.LayerSum
+import Iop.ToMathlib.Finset
 
 /-!
 # The weights' algebra

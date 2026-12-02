@@ -1,22 +1,22 @@
 /-
-  LeanVM.Guest.B1.Gkr.Holds
+  Guest.Functions.Gkr.Holds
 
   `verify_bus_gkr` computes the specification's bus GKR walk: `verify_bus_gkr_holds`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Interface
-public import LeanVM.Guest.B1.Gkr.Walk
-public import LeanVM.Guest.B1.Gkr.Root
-public import LeanVM.Guest.B1.Gkr.Gls
-public import LeanVM.Guest.B1.Gkr.Loop8
-public import LeanVM.Guest.B1.Placement.Common
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Gkr.Interface
+public import Guest.Functions.Gkr.Walk
+public import Guest.Functions.Gkr.Root
+public import Guest.Functions.Gkr.Gls
+public import Guest.Functions.Gkr.Loop8
+public import Guest.Functions.Placement.Common
+public import Guest.Data.NameStrings
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_bus_gkr»
+import Guest.StmtsAppend
 
 /-!
 # `verify_bus_gkr` is sound

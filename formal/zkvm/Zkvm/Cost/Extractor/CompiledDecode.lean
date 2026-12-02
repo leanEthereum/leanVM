@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledSponge
+public import Zkvm.Cost.Extractor.CompiledSponge
 
 /-!
 # The fast extractor compiled: the sizes' and the body's decoders

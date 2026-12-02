@@ -1,10 +1,10 @@
 module
 
-public import LeanVM.Guest.Fast.FunctionNames
-public import LeanVM.Guest.B1.Da.Verify
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Fast.FunctionNames
+public import Guest.Functions.Da.Verify
+import Guest.ValRef
+import Guest.Data.ValNames.«da_verify»
+public import Guest.Data.NameStrings
 
 /-!
 # `da_verify`'s witness reader, its frames numbered

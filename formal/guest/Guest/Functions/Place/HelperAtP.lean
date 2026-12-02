@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Place.HelperAtP
+  Guest.Functions.Place.HelperAtP
 
   Placed completeness by a tree of exactly given words popping given entries, and such callees placed in sequence.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.KidsE
-public import LeanVM.Guest.B1.Main.CompleteP
+public import Guest.Functions.Place.KidsE
+public import Guest.Functions.Main.CompleteP
 
 /-!
 # Exact trees with their pops

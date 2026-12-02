@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Bits.GrindData
+  Guest.Functions.Bits.GrindData
 
   The shape facts of `grind_check`'s expansion (`GrindT`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Bits.MeaningP
-public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.B1.Bits.GrindT
+public import Guest.Functions.Bits.MeaningP
+public import Guest.Renumber
+public import Guest.Functions.Bits.GrindT
 
 /-!
 # `grind_check`'s expansion: its shape facts

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.AggAtTB
+  Guest.Functions.Main.AggAtTB
 
   `aggregate_claims` complete, placed, within a bound before the memory (`CompleteAtDTB`), its tree of
   honest shape (`aggHonest`), its callees within their static bounds.
@@ -7,16 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.AggAtT
-public import LeanVM.Guest.B1.Main.BatchPops
-public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.B1.Main.IterK
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Budget.BoundedE
-public import LeanVM.Guest.B1.Bits.GrindPlaced
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+public import Guest.Functions.Main.AggAtT
+public import Guest.Functions.Main.BatchPops
+public import Guest.CompletenessBounds.Bounded
+public import Guest.Memory.LoopPre
+public import Guest.Functions.Main.IterK
+public import Guest.Data.NameStrings
+public import Guest.CompletenessBounds.BoundedE
+public import Guest.Functions.Bits.GrindPlaced
+import Guest.ValRef
+import Guest.Data.ValNames.«aggregate_claims»
 
 /-!
 # `aggregate_claims`, bounded

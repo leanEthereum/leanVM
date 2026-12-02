@@ -1,17 +1,17 @@
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.BusLayout
-import LeanVM.Protocol.EndToEnd.Front.LayoutStack
-public import LeanVM.Protocol.EndToEnd.Complete.Assemble
-public import LeanVM.Protocol.EndToEnd.Complete.Bus
-import LeanVM.Protocol.EndToEnd.Sound.Moves
-public import LeanVM.Protocol.EndToEnd.Complete.Table
-public import LeanVM.Protocol.EndToEnd.Complete.Ring
-import LeanVM.Protocol.LeanIsa.Complete
-import LeanVM.Arithmetization.Completeness.Theorem
-import LeanVM.Protocol.WithHash
-public import LeanVM.Facts.Verifier
-public import LeanVM.Protocol.Compile.Prover
+public import Zkvm.EndToEnd.Complete.BusLayout
+import Zkvm.EndToEnd.Front.LayoutStack
+public import Zkvm.EndToEnd.Complete.Assemble
+public import Zkvm.EndToEnd.Complete.Bus
+import Zkvm.EndToEnd.Sound.Moves
+public import Zkvm.EndToEnd.Complete.Table
+public import Zkvm.EndToEnd.Complete.Ring
+import Zkvm.Piop.LeanIsa.Complete
+import Zkvm.Piop.Arithmetization.Completeness.Theorem
+import Zkvm.FiatShamir.WithHash
+public import Zkvm.Facts.Verifier
+public import Zkvm.FiatShamir.Compile.Prover
 
 -- LeanVM/Protocol/EndToEnd/Complete/BusDepth.lean
 section

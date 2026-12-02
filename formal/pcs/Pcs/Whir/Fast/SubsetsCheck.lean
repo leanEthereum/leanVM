@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Fast.SubsetsCheck
+  Pcs.Whir.Fast.SubsetsCheck
 
   At every admissible shape, the erasure decoder tries at most four subsets and its transforms
   fit below `2^64` points.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Fast.Subsets
-public import LeanVM.Protocol.Whir.Params.DescentCheck
+public import Pcs.Whir.Fast.Subsets
+public import Pcs.Whir.Params.DescentCheck
 
 /-!
 # The subsets' check

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.OsKidsO
+  Guest.Functions.Place.OsKidsO
 
   `OsKids` and `OsKidsB` at an optional bound: the callees in sequence, with or without a words
   bound by name.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.OsKidsB
-public import LeanVM.Guest.B1.Place.HelperAt
+public import Guest.Functions.Place.OsKidsB
+public import Guest.Functions.Place.HelperAt
 
 /-!
 # Callees in sequence at an optional bound

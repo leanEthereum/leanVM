@@ -1,14 +1,14 @@
 /-
-  LeanVMTests.Protocol.Stacking
+  IopTests.Stacking
 -/
 
 module
 
-public import LeanVM.Protocol.ToCompPoly.Stacking
-public import LeanVM.Parameters.Field
+public import Iop.Bridges.ToCompPoly.Stacking
+public import Common.FieldBits
 public import Mathlib.Data.ZMod.Defs
-meta import LeanVM.Protocol.ToCompPoly.Stacking
-meta import LeanVM.Parameters.Field
+meta import Iop.Bridges.ToCompPoly.Stacking
+meta import Common.FieldBits
 meta import CompPoly.Multilinear.Basic
 
 /-!

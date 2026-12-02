@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Fs.TailRound
+  Guest.Functions.FiatShamir.TailRound
 
   B1 for `opening_tail_round` at the guest's `coreProgram`: `TailRoundP.lean` instantiated.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Fs.TailRoundP
-public import LeanVM.Guest.B1.Common.Find
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.FiatShamir.TailRoundP
+public import Guest.Functions.Common.Find
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1
 

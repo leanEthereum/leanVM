@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.CertLit
+  Guest.CoreMode.CertLit
 
   `core_cert%`, `cert_in%` and `sig_in%`: the declarations `scripts/core-mode/certs.py` writes for
   each routed function, written once here so that the generated modules state them in one line.
@@ -8,8 +8,8 @@
 module
 
 public meta import Lean.Elab.Command
-public import LeanVM.Guest.KernelLit
-public import LeanVM.Guest.CoreMode.ListLit
+public import Guest.KernelLit
+public import Guest.CoreMode.ListLit
 
 /-!
 # A routed function's certificate in one line

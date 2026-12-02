@@ -1,13 +1,13 @@
 /-
-  LeanVM.Facts.EncodeGuest
+  Guest.Facts.Encode
 
   The encodings of a decoding's types (`CostMachine.Encode`), each type's stated directly.
 -/
 
 module
 
-public import LeanVM.Facts.Encode
-public import Statement.LeanVmGuest
+public import Zkvm.Facts.Encode
+public import Guest.Statement.LeanVmGuest
 
 /-!
 # The encodings of a decoding's types, unfolded

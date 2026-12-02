@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Sig.SpWotsLinks
+  Guest.Functions.Sig.SpWotsLinks
 
   `sp_wots`'s link, in pieces: the map, the cuts and each piece's check.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.SpWotsRef
-public import LeanVM.Guest.Pack.sp_wots.Core
-public import LeanVM.Guest.Fast.SpWotsTables
-public import LeanVM.Guest.Fast.Numbers
-public import LeanVM.Guest.KernelRfl
-meta import LeanVM.Guest.Ref.Elab
-meta import LeanVM.Guest.B1.Sig.SpWotsRef
+public import Guest.Functions.Sig.SpWotsRef
+public import Guest.Pack.sp_wots.Core
+public import Guest.Fast.SpWotsTables
+public import Guest.Fast.Numbers
+public import Guest.KernelRfl
+meta import Guest.Ref.Elab
+meta import Guest.Functions.Sig.SpWotsRef
 
 /-!
 # `sp_wots`, linked in pieces

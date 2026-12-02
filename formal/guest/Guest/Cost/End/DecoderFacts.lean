@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.End.Decoder
-public import LeanVM.Ram.End.DecoderSize
-public import LeanVM.Ram.Price.Decoder.LinkTotal
+public import Guest.Cost.End.Decoder
+public import Guest.Cost.End.DecoderSize
+public import Guest.Cost.Price.Decoder.LinkTotal
 
 /-!
 # The decoder's facts

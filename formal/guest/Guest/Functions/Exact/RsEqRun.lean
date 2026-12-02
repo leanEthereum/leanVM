@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Exact.RsEqRun
+  Guest.Functions.Exact.RsEqRun
 
   `rs_eq_run` and `ring_switch_weight` are exact on every valid tree: `rs_eq_run`'s six bits are Boolean and their
   factors rebuild its `g`-power.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.Exact.Ok
-public import LeanVM.Guest.B1.Eq.RsEqRun
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«rs_eq_run»
-import LeanVM.Guest.Value.FieldBits
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Exact.Ok
+public import Guest.Functions.Eq.RsEqRun
+import Guest.ValRef
+import Guest.Data.ValNames.«rs_eq_run»
+import Guest.Value.FieldBits
+public import Guest.Data.NameStrings
 
 /-!
 # `rs_eq_run`, exact

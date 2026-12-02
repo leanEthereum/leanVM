@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.WalkWindows
+  Guest.WalkWindows
 
   The windows `opening_queries`' Merkle walk dispatches on, for the checker's semantic relations
   (`Glob.sem`, `WalkTags.lean`): definitions only, apart from B1's proofs.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Core
-public import Statement.Field
+public import Guest.Core
+public import Common.Statement.Field
 
 /-!
 # The walk's windows

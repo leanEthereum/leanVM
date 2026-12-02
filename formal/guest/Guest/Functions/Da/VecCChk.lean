@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.VecCChk
+  Guest.Functions.Da.VecCChk
 
   `da_vector`'s block, its shape (by kernel evaluation): flat, no dispatch or branch, two
   `HeapBuf`s of `14` words, its four calls, its loads (stores) into `zs` and `above_top`.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.VecFnChk
-public import LeanVM.Guest.B1.Terminal.KidsDep
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_vector»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Da.VecFnChk
+public import Guest.Functions.Terminal.KidsDep
+import Guest.ValRef
+import Guest.Data.ValNames.«da_vector»
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Da
 

@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Guest.CoreMode.FramePass
-public import LeanVM.Guest.Mode.Step
+public import Guest.CoreMode.FramePass
+public import Guest.Mode.Step
 
 /-!
 # The frame walk is sound

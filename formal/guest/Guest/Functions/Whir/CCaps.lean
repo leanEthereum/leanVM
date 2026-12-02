@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CCaps
+  Guest.Functions.Whir.CCaps
 
   A level's honest Merkle cap: the cells and flags one query step's openings give, when
   they agree wherever they meet (`Limits.OpeningsAgree`).
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Merkle.Climb
-public import LeanVM.Guest.B1.Opening.Interface
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Protocol.WithHashBridge
-public import LeanVM.Facts.MerkleLeaf
+public import Guest.Functions.Merkle.Climb
+public import Guest.Functions.Opening.Interface
+public import Guest.AcceptableChild
+public import Zkvm.FiatShamir.WithHashBridge
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # The honest cap

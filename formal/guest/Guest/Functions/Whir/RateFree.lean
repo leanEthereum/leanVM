@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.RateFree
+  Guest.Functions.Whir.RateFree
 
   `open_stacked`'s template reads its levels' rate-free columns alone, so a size's body is the same
   at every rate's levels.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Template
+public import Guest.Functions.Whir.Template
 
 /-!
 # The body reads the rate-free columns

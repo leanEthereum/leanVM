@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPlaced7
+  Guest.Functions.Opening.QueriesPlaced7
 
   The honest valuation of `opening_queries`' own body, its chain buffer given.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlaced6
-import LeanVM.Guest.Value.FieldBits
+public import Guest.Functions.Opening.QueriesPlaced6
+import Guest.Value.FieldBits
 
 /-!
 # The function's honest valuation

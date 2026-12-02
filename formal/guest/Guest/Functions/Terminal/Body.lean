@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Terminal.Body
+  Guest.Functions.Terminal.Body
 
   `check_opening_terminal`'s body is the template `termT`, by kernel evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Terminal.Template
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Terminal.Template
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«check_opening_terminal»
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.VerifySub
 

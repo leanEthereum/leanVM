@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Batch.RomSpec
+  Guest.Batch.RomSpec
 
   The doom specification of the batching after its children: children with a false claim leave
   the prover doomed, and each challenge escapes with probability at most
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.Batch.Prog
-public import LeanVM.Protocol.Compile.SpecRules.Cert
-public import LeanVM.Protocol.Compile.SpecRules.Leaves
-public import LeanVM.Protocol.ToCompPoly.PowerBatching
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Facts.BytecodeShape
+public import Guest.Batch.Prog
+public import Zkvm.FiatShamir.Compile.SpecRules.Cert
+public import Iop.RoundByRound.SpecRules.Leaves
+public import Iop.Bridges.ToCompPoly.PowerBatching
+public import Guest.AcceptableChild
+public import Guest.Facts.BytecodeShape
 
 /-!
 # The batching's doom specification

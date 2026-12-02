@@ -1,23 +1,23 @@
 /-
-  LeanVM.Guest.B1.Digest.ClaimListPops
+  Guest.Functions.Digest.ClaimListPops
 
   The entries every valid tree of `claim_list_digest` of honest shape pops: `list_split`'s split, then the claims in order, each its four cells as the memory holds them.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.ValidPops
-public import LeanVM.Guest.B1.Digest.ClaimListAt
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«claim_list_digest»
-import LeanVM.Guest.Data.ValNames.«claim_list_chain»
-import LeanVM.Guest.Data.ValNames.«claim_list_chain_loop0»
-import LeanVM.Guest.Data.ValNames.«claim_list_chain_loop1»
-import LeanVM.Guest.Data.ValNames.«claim_list_last__L»
-import LeanVM.Guest.Data.ValNames.«claim_list_tail»
-import LeanVM.Guest.Data.ValNames.«list_split»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Digest.ValidPops
+public import Guest.Functions.Digest.ClaimListAt
+import Guest.ValRef
+import Guest.Data.ValNames.«claim_list_digest»
+import Guest.Data.ValNames.«claim_list_chain»
+import Guest.Data.ValNames.«claim_list_chain_loop0»
+import Guest.Data.ValNames.«claim_list_chain_loop1»
+import Guest.Data.ValNames.«claim_list_last__L»
+import Guest.Data.ValNames.«claim_list_tail»
+import Guest.Data.ValNames.«list_split»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `claim_list_digest`'s pops

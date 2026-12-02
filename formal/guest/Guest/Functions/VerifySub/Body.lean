@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Body
+  Guest.Functions.VerifySub.Body
 
   `verify_sub`'s body is the template `vsT`, by kernel evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Template
-public import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-import LeanVM.Guest.KernelLit
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.Template
+public import Guest.Functions.Common.Find
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
+import Guest.KernelLit
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.VerifySub
 

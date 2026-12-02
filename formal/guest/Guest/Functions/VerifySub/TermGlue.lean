@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.TermGlue
+  Guest.Functions.VerifySub.TermGlue
 
   What `verify_sub` hands `check_opening_terminal`, in the terminal's forms: the exponent table's
   nibble shares (`GTabsAt`), `verify_tables`' context (`TCtx`) as the terminal's `TermCtx`, and the
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.InterfaceP
-public import LeanVM.Guest.B1.Bits.Tables
-public import LeanVM.Guest.B1.VerifySub.Sizes
+public import Guest.Functions.Terminal.InterfaceP
+public import Guest.Functions.Bits.Tables
+public import Guest.Functions.VerifySub.Sizes
 
 namespace LeanVM.Guest.B1.VerifySub
 

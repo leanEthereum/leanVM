@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesT
+  Guest.Functions.Opening.QueriesT
 
   The expansion of `opening_queries` and of its loop helper as templates over the shape of a
   level: the leaf row, the leaf hash, the Merkle path below the cap, the cap leaf, the row's fold
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.QueryWindowsT
-public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.Value.KeccakSponge
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Bits.QueryWindowsT
+public import Guest.Functions.FiatShamir.Templates
+public import Guest.Value.KeccakSponge
+import Guest.StmtsAppend
 
 /-!
 # The templates of `opening_queries`

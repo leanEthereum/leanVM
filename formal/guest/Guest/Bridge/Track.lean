@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.Bridge.Track
+  Guest.Bridge.Track
 
   The tree track: a stack of call instances of the honest tree, each at a body position, whose moves follow the paths and keep the entries popped so far followed by the frames' remainders equal to the tree's pops.
 -/
 
 module
 
-public import LeanVM.Guest.Pops
-public import LeanVM.Guest.Memory
-public import LeanVM.Guest.Memory.PopsNil
-import LeanVM.Guest.StmtsAppend
+public import Guest.Pops
+public import Guest.Memory
+public import Guest.Memory.PopsNil
+import Guest.StmtsAppend
 
 /-!
 # The tree track

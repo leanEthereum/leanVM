@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerCLift
+  Guest.Functions.KeccakGkr.LayerCLift
 
   `keccak_layer` complete, placed: the caller's words (its claim, the stream, the next claim's
   record with pointers to the layer's buffers) at the frame pointer, the layer's buffers returned.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
-public import LeanVM.Guest.B1.KeccakGkr.PackCompleteIn
-public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.B1.Bits.GrindPlaced
+public import Guest.Functions.KeccakGkr.LayerCLift1
+public import Guest.Functions.KeccakGkr.PackCompleteIn
+public import Guest.Memory.LiftPure
+public import Guest.Functions.Bits.GrindPlaced
 
 /-!
 # `keccak_layer`, placed

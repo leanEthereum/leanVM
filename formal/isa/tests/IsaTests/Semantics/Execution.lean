@@ -1,5 +1,5 @@
-import LeanVM.Semantics.Lemmas
-import LeanVM.Semantics.KeccakCells
+import Isa.Semantics.Lemmas
+import Isa.Semantics.KeccakCells
 
 /-!
 # Tests: steps, runs, and valid executions

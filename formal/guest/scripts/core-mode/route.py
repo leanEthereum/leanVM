@@ -15,7 +15,7 @@ import heap  # noqa: E402
 import framelit as FL  # noqa: E402
 from compiled import tokens, parse, split_top  # noqa: E402,F401
 
-GUEST = os.path.normpath(os.path.join(HERE, '..', '..', 'LeanVM', 'Guest'))
+GUEST = os.path.normpath(os.path.join(HERE, '..', '..', 'Guest'))
 FIELDS = 'pc entry self pre preR term ret post postR postL preP postP postLP retV postT postC'.split()
 
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Count.RatioSplit
+  Guest.Count.RatioSplit
 
   A ratio subtree's closure check of one large function, in pieces of its body: each piece's
   callees by index, checked on its own, the pieces appended.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Count.RatioBase
+public import Guest.Count.RatioBase
 
 namespace LeanVM.Guest.Count
 

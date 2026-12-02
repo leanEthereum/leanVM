@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Rpm.Cost
+  Zkvm.FiatShamir.Rpm.Cost
 
   The permutation calls of the leanVM verifier and of the honest prover: every Keccak-256 input
   has at most `2^37 + 9` bytes, so every query costs at most `2^30` permutation calls.
@@ -7,19 +7,19 @@
 
 module
 
-import LeanVM.Protocol.Verifier.Claims
-import LeanVM.Protocol.LeanVM
-import Statement.LeanVm
+import Zkvm.Verifier.Claims
+import Zkvm.EndToEnd.LeanVM
+import Zkvm.Statement.LeanVm
 import Common.Transfer
-import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
+import Zkvm.Facts.Verifier
+import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import Common.Prob
-public import LeanVM.Protocol.WithHash
+public import Zkvm.FiatShamir.WithHash
 import Common.ByteArray
-public import LeanVM.Protocol.EndToEnd.Complete.Rom
-import LeanVM.Protocol.LeanIsa.Complete
+public import Zkvm.EndToEnd.Complete.Rom
+import Zkvm.Piop.LeanIsa.Complete
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.Polynomial.FrobeniusContraction
 public import ArkLib.Data.Polynomial.ResultantDegree

@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkWhirLevel
-import LeanVM.ToMathlib.List
+public import Guest.Cost.Price.Decoder.LinkWhirLevel
+import Iop.ToMathlib.List
 
 /-!
 # The decoder's readers within their bounds: a child's proof

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.KFacts
+  Guest.BytecodeLevel.KFacts
 
   The temporaries' and the frame runs' cells in `C` (`End.KFactsAll`'s `cert_lt`, `cert_inj`,
   `tmp`, `run`), from the sharing check's lists, and the checker's facts assembled (`kFactsAll`).
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.B2C.KRetemp
-public import LeanVM.Guest.B2C.ArmsFresh
-public import LeanVM.Guest.B2C.RunsFit
-public import LeanVM.Guest.B2C.ShareOk
-public import LeanVM.Guest.Sound
-public import LeanVM.Guest.EndComplete
+public import Guest.BytecodeLevel.Cells
+public import Guest.BytecodeLevel.KRetemp
+public import Guest.BytecodeLevel.ArmsFresh
+public import Guest.BytecodeLevel.RunsFit
+public import Guest.BytecodeLevel.ShareOk
+public import Guest.BytecodeLevel.Sound
+public import Guest.EndComplete
 
 /-!
 # Frame runs in the cells

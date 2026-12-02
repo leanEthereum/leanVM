@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Prover.ExecuteHint
-public import LeanVM.Semantics.KeccakCells
-public import LeanVM.Parameters.Field
+public import Isa.Execute.Hint
+public import Isa.Semantics.KeccakCells
+public import Common.FieldBits
 
 /-!
 # The executor's instructions are steps

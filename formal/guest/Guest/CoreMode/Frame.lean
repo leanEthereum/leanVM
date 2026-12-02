@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.ExecCore
-public import LeanVM.Guest.CoreMode.Bits
-public import LeanVM.Guest.Mode.Abs
+public import Guest.ExecCore
+public import Guest.CoreMode.Bits
+public import Guest.Mode.Abs
 
 /-!
 # The frame walk

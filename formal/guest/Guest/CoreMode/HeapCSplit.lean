@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.CoreMode.HeapCSplit
+  Guest.CoreMode.HeapCSplit
 
   A heap check split at a selector meets the heap check's interface by its arms.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapC
-public import LeanVM.Guest.CoreMode.HeapCSpec
-public import LeanVM.Guest.CoreMode.WalkS
+public import Guest.CoreMode.HeapC
+public import Guest.CoreMode.HeapCSpec
+public import Guest.CoreMode.WalkS
 
 /-!
 # A certificate split at a selector

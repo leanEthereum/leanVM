@@ -9,12 +9,12 @@ public import ArkLib.Data.Polynomial.FractionFieldResultant
 public import ArkLib.Data.Polynomial.ResultantDegree
 public import ArkLib.Data.Polynomial.ResultantSpecialization
 public import Mathlib.FieldTheory.Perfect
-public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerFactor
-public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerDefs
-public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerCore
+public import Pcs.Proximity.AffineCombinerFactor
+public import Pcs.Proximity.AffineCombinerDefs
+public import Pcs.Proximity.AffineCombinerCore
 public import Mathlib.FieldTheory.IsAlgClosed.AlgebraicClosure
 public import Mathlib.LinearAlgebra.Dimension.Free
-public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerParams
+public import Pcs.Proximity.AffineCombinerParams
 public import Mathlib.Algebra.MvPolynomial.Basic
 public import ArkLib.Data.Polynomial.UniversalHenselNumerator
 public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence

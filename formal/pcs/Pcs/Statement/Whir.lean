@@ -1,8 +1,8 @@
 module
 
-public import Statement.Verifier.Sumcheck
-public import Statement.Verifier.Stack
-public import Statement.LeanVmVerifier
+public import Iop.Statement.Sumcheck
+public import Iop.Statement.Stack
+public import Pcs.Statement.Parameters
 
 /-!
 # The WHIR opening

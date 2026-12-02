@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.Fresh
+  Guest.Functions.Tables.VerifyTables.Fresh
 
   `verify_tables`' first stream words: the four framework column values read into the carried
   sponge, the bytecode share and its first round's two coefficients, and the first round's
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Base
-public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.B1.Common.Run
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTables.Base
+public import Guest.Functions.FiatShamir.Templates
+public import Guest.Functions.Common.Run
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The bus's first stream words

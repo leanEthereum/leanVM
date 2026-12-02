@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.GuestHints
+  Guest.Memory.GuestHints
 
   Every function of the guest's core IR passes the heap hint check (`hintsAll`): the functions
   other than `main` and the three loop helpers writing into its buffers form a closed set passing
@@ -8,15 +8,15 @@
 
 module
 
-public import LeanVM.Guest.Memory.GuestHints.Part0
-public import LeanVM.Guest.Memory.GuestHints.Part1
-public import LeanVM.Guest.Memory.GuestHints.Part2
-public import LeanVM.Guest.Memory.GuestHints.Part3
-public import LeanVM.Guest.Memory.GuestHints.Part4
-public import LeanVM.Guest.Memory.GuestHints.Part5
-public import LeanVM.Guest.Memory.GuestHints.Part6
-public import LeanVM.Guest.Memory.HintsLocal
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Memory.GuestHints.Part0
+public import Guest.Memory.GuestHints.Part1
+public import Guest.Memory.GuestHints.Part2
+public import Guest.Memory.GuestHints.Part3
+public import Guest.Memory.GuestHints.Part4
+public import Guest.Memory.GuestHints.Part5
+public import Guest.Memory.GuestHints.Part6
+public import Guest.Memory.HintsLocal
+public import Guest.Data.NameStrings
 
 /-!
 # The guest's heap hints

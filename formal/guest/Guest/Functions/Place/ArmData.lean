@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Place.ArmData
+  Guest.Functions.Place.ArmData
 
   The decided facts of `open_stacked`'s placed lift at every arm and rate.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmDataBody0
-public import LeanVM.Guest.B1.Place.ArmDataBody1
-public import LeanVM.Guest.B1.Place.ArmDataBody2
-public import LeanVM.Guest.B1.Place.ArmDataBody3
-public import LeanVM.Guest.B1.Place.ArmDataLv0
-public import LeanVM.Guest.B1.Place.ArmDataLv1
+public import Guest.Functions.Place.ArmDataBody0
+public import Guest.Functions.Place.ArmDataBody1
+public import Guest.Functions.Place.ArmDataBody2
+public import Guest.Functions.Place.ArmDataBody3
+public import Guest.Functions.Place.ArmDataLv0
+public import Guest.Functions.Place.ArmDataLv1
 
 /-!
 # The arms' decided facts

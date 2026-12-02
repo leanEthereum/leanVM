@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Bridge.StepRule
+  Guest.Bridge.StepRule
 
   The tree track's step rule at the register level: on a program whose functions pass the alignment check, where each frame's cells hold what its jumps read, a step of the run from a state of the track lands at registers of a state reached by moves.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.AlignJump
+public import Guest.Bridge.AlignJump
 
 /-!
 # The step rule at the register level

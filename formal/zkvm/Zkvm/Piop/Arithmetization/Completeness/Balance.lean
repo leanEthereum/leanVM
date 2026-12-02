@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Completeness.Balance
+  Zkvm.Piop.Arithmetization.Completeness.Balance
 
   The list arithmetic behind the balance of the three channel pairs: the read counters, the chain
   lemma, and two permutations.

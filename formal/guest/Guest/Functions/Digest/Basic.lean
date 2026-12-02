@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.Basic
+  Guest.Functions.Digest.Basic
 
   Shared lemmas of the digest family: straight-line bodies, the padding cells of a whole-cell
   message, digests as cells.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.Interface
-public import LeanVM.Guest.Value.KeccakSponge
+public import Guest.Functions.Digest.Interface
+public import Guest.Value.KeccakSponge
 
 /-!
 # Digests: shared lemmas

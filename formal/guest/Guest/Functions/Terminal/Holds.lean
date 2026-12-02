@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Terminal.Holds
+  Guest.Functions.Terminal.Holds
 
   **`check_opening_terminal` is sound**.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Terminal.HoldsOf
-public import LeanVM.Guest.B1.Ring.Weight
-public import LeanVM.Guest.B1.Eq.EqPrefix
-public import LeanVM.Guest.B1.Eq.RsEqRun
+public import Guest.Functions.Terminal.HoldsOf
+public import Guest.Functions.Ring.Weight
+public import Guest.Functions.Eq.EqPrefix
+public import Guest.Functions.Eq.RsEqRun
 
 /-!
 # `check_opening_terminal`, with its callees

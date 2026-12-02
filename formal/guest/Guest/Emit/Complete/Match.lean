@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.Cpl.Match
+  Guest.Emit.Complete.Match
 
   A `match` on its path: the header's slot read and jump into the arm the selector picks (or, chained
   into, the previous `match`'s pending jump), the arm, its closing jump to the join (or, chained out,
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Ite
+public import Guest.Emit.Complete.Ite
 
 /-!
 # Table jumps

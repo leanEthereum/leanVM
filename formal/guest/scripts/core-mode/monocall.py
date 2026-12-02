@@ -20,10 +20,10 @@ header = genfiles.header('core-mode/monocall.py')
 def render():
     files = {}
     ranges = resgen.down_ranges()
-    mod = 'LeanVM.Guest.CoreMode.Gen.MonoWalkOk'
+    mod = 'Guest.CoreMode.Gen.MonoWalkOk'
     t = [header(mod, 'The gap walk\'s checks.')]
     t.append(''.join('public import %s\n' % m for m in resgen.down_mods()))
-    t.append('public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.ResMR\n\n'
+    t.append('public import Guest.CoreMode.Fn.child_claim_list_mono.ResMR\n\n'
              'namespace LeanVM.Guest.EndExec\n\nopen LeanVM.Guest LeanVM.Guest.Res LeanVM.Guest.Memory\n\n'
              'public section\n\n')
     app = 'monoCallers_0'

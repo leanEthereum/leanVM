@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.KidsT
+  Guest.Functions.Main.KidsT
 
   The placed relation's composition with predicates on the callees' trees: a callee complete by
   a tree satisfying `T` puts a tree satisfying `T` among its caller's children.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.Regions
-public import LeanVM.Guest.Memory.Uniform
+public import Guest.Memory.Regions
+public import Guest.Memory.Uniform
 
 /-!
 # Callees' trees with predicates

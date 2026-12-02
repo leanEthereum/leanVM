@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.BlobAt
+  Guest.Functions.Da.BlobAt
 
   `da_verify_blob` on its honest region, placed (G:4581-4596).
 
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.CellLAt
-public import LeanVM.Guest.B1.Da.PadAt
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify_blob»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Da.CellLAt
+public import Guest.Functions.Da.PadAt
+import Guest.ValRef
+import Guest.Data.ValNames.«da_verify_blob»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # A blob, placed

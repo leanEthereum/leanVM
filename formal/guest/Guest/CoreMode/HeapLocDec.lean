@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLocDec
+  Guest.CoreMode.HeapLocDec
 
   The lean heap check's packed data decoded: the monomial a cell names, a product row's equation, a signature cell
   interned at the slots.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLoc
-public import LeanVM.Guest.CoreMode.HeapFactWit
+public import Guest.CoreMode.HeapLoc
+public import Guest.CoreMode.HeapFactWit
 
 /-!
 # The lean heap check's cells, decoded

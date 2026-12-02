@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Sumcheck.Gkr
+  Guest.Functions.Sumcheck.Gkr
 
   Equality-mode sumcheck rounds between GKR round records (the rounds template).
 -/
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.B1.Sumcheck.Meaning
-public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.B1.Common.Run
-public import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.StmtsAppend
+public import Guest.CoreRef
+public import Guest.Functions.Sumcheck.Meaning
+public import Guest.Functions.FiatShamir.Templates
+public import Guest.Functions.Common.Run
+public import Guest.Functions.Common.Find
+import Guest.StmtsAppend
 
 /-!
 # GKR rounds between records

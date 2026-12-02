@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Subspace
+  Pcs.Whir.Subspace
 
   The F₂-subspaces `U_i` of `K` spanned by the first `i` powers of `x`, their vanishing
   polynomials `W_i`, and the normalized `Ŵ_i = W_i / W_i(e_i)`: the subspace polynomials of
@@ -8,11 +8,11 @@
 
 module
 
-import LeanVM.Parameters.Field
+import Common.FieldBits
 public import Mathlib.Algebra.Polynomial.BigOperators
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Algebra.MvPolynomial.Basic
-public import Statement.Field
+public import Common.Statement.Field
 
 /-!
 # Subspace vanishing polynomials

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecAKeep
+  Guest.EndExecAKeep
 
   The bump pointer's track along the run: each step keeps `YAlloc`, from the words each hint
   reserves on the honest tree and the cursor following each step of the tree track.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.EndExecA
-public import LeanVM.Guest.EndExecYKeep
-public import LeanVM.Guest.EndExecYAl
-public import LeanVM.Guest.Memory.Bump
-public import LeanVM.Guest.Bridge.StepOff
-public import LeanVM.Guest.EndExecCUsed
-import all LeanVM.Guest.Data.Functions
-import all Statement.Data.AdviceHints
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.EndExecA
+public import Guest.EndExecYKeep
+public import Guest.EndExecYAl
+public import Guest.Memory.Bump
+public import Guest.Bridge.StepOff
+public import Guest.EndExecCUsed
+import all Guest.Data.Functions
+import all Guest.Statement.Data.AdviceHints
+public import Guest.Data.NameStrings
 
 /-!
 # The bump pointer's track along the run

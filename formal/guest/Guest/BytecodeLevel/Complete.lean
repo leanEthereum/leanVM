@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.B2
+  Guest.BytecodeLevel.Complete
 
   B2's completeness: the compiled guest runs on the honest memory from `main`'s entry to the final
   registers, and a halting run executes at most the tree's instructions of each opcode.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B2C.CplSpec
-public import LeanVM.Guest.B2C.CplOk
-public import LeanVM.Guest.B2C.Table
-public import LeanVM.Guest.Sound
-public import LeanVM.Guest.Memory.GuestMainFree
-import all LeanVM.Guest.Data.Functions
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.BytecodeLevel.CplSpec
+public import Guest.BytecodeLevel.CplOk
+public import Guest.BytecodeLevel.Table
+public import Guest.BytecodeLevel.Sound
+public import Guest.Memory.GuestMainFree
+import all Guest.Data.Functions
+public import Guest.Data.NameStrings
 
 /-!
 # B2's completeness

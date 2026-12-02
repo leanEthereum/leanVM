@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPlaced3
+  Guest.Functions.Opening.QueriesPlaced3
 
   The statements of `opening_queries`' loop bodies, by kind; a flat body's walk.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlaced2
+public import Guest.Functions.Opening.QueriesPlaced2
 
 /-!
 # One iteration, placed: its statements by kind

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.LastRun
+  Guest.Functions.Whir.LastRun
 
   The Spec's run of the final level after its folds (`levelLast`), from the words, the grind's
   passing nonce, the openings and the closing rounds' words.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.LevelRun
-public import LeanVM.Guest.B1.Whir.TailRun
+public import Guest.Functions.Whir.LevelRun
+public import Guest.Functions.Whir.TailRun
 
 /-!
 # The final level's run (V: `whirLevels`, the `[]` arm)

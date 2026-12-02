@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.shared_selector_tables.Fam
+  Guest.CoreMode.Fn.shared_selector_tables.Fam
 
   `shared_selector_tables`'s own residual families (`CoreMode/FnReg.lean`): its `len = q^4·r` split from hinted bits.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
-public meta import LeanVM.Guest.CoreRef
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.CoreRes
+public meta import Guest.CoreRef
+import Guest.ValRef
+import Guest.Data.ValNames.«shared_selector_tables»
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode
 

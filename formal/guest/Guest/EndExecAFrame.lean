@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecAFrame
+  Guest.EndExecAFrame
 
   A callee frame's hint holds the next callee's frame: `FramePtr alignA`, from the reference run
   walked from the hint to its call site's jump.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.EndExecAReady
+public import Guest.EndExecAReady
 
 /-!
 # The callee frames' pointers

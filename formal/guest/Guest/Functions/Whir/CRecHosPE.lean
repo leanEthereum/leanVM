@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CRecHosPE
+  Guest.Functions.Whir.CRecHosPE
 
   `verify_sub` complete on an honest child by a node popping its hints and exact at every node, given its four callees
   with computed hints in their subtrees exact (`VsKidsExact`).
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CRecHos
-public import LeanVM.Guest.B1.Place.ArmPops
-public import LeanVM.Guest.B1.Place.OsFinal
-public import LeanVM.Guest.B1.VerifySub.CompleteBTE
-public import LeanVM.Guest.B1.Exact.Terminal
-public import LeanVM.Guest.B1.Exact.VerifyTables
-public import LeanVM.Guest.B1.Place.ArmExactAll
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Whir.CRecHos
+public import Guest.Functions.Place.ArmPops
+public import Guest.Functions.Place.OsFinal
+public import Guest.Functions.VerifySub.CompleteBTE
+public import Guest.Functions.Exact.Terminal
+public import Guest.Functions.Exact.VerifyTables
+public import Guest.Functions.Place.ArmExactAll
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_sub`, popping its hints, every node exact

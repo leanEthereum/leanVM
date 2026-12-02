@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.VectorDefs
+  Guest.Functions.Da.VectorDefs
 
   The meanings of the functions that build the dual codeword (`da_vector`, `da_factors`,
   `da_expand`, `da_column_offsets`) and the values they compute.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Interface
-public import LeanVM.Guest.B1.Da.DualMath
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Da.Interface
+public import Guest.Functions.Da.DualMath
+public import Guest.Data.NameStrings
 
 /-!
 # The dual codeword's builders: meanings

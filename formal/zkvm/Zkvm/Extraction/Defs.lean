@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Extraction.Defs
+  Zkvm.Extraction.Defs
 
   The extractor's reference definitions, proof side: what the computable extractor of
   `LeanVM/Protocol/Extraction/Extractor.lean` is proved against (the committed word as a classical choice over
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Protocol.Extraction.Extractor
-import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.RunWithHash
+public import Zkvm.Extraction.Extractor
+import Zkvm.FiatShamir.WithHash
+public import Zkvm.FiatShamir.RunWithHash
 
 /-!
 # Reference definitions for the extractor

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Soundness.Rows
+  Zkvm.Piop.Arithmetization.Soundness.Rows
 
   What an arbitrary row of each of the six opcode tables sends, in the shape every table shares,
   and what the table's soundness makes of it: under the guarantees of its pulls, the row is a step
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Arithmetization.Completeness.Bus
-public import Statement.LeanIsa
-public import LeanVM.Facts.IsaWith
+public import Zkvm.Piop.Arithmetization.Completeness.Bus
+public import Isa.Statement.LeanIsa
+public import Isa.Facts.IsaWith
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 

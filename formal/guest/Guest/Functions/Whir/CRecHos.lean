@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.CRecHos
+  Guest.Functions.Whir.CRecHos
 
   An `open_stacked` tree popping its levels' `level_queries` entries.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CRecChild
-public import LeanVM.Guest.B1.VerifySub.CompleteBP
-public import LeanVM.Guest.B1.VerifySub.H.WhirLen
+public import Guest.Functions.Whir.CRecChild
+public import Guest.Functions.VerifySub.CompleteBP
+public import Guest.Functions.VerifySub.Honest.WhirLen
 
 /-!
 # `open_stacked`'s pops

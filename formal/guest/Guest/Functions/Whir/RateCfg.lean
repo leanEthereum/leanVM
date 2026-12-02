@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.RateCfg
+  Guest.Functions.Whir.RateCfg
 
   A size's configuration at a rate: the body is the body at the rate's levels; the dispatches on
   the rate's selector call the rate's specializations.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Flat
-public import LeanVM.Guest.B1.Whir.RateFree
+public import Guest.Functions.Whir.Flat
+public import Guest.Functions.Whir.RateFree
 
 /-!
 # A size's body at a rate

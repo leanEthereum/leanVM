@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.FlatGI
+  Guest.Functions.KeccakGkr.FlatGI
 
   `completeAt_flatGB`'s obligations on the callees, callee by callee.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.FlatG
+public import Guest.Functions.KeccakGkr.FlatG
 
 /-!
 # The callees, one at a time

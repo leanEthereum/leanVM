@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SeqComplete
+  Guest.Functions.Sig.SeqComplete
 
   Blocks of constants, sums, products and copies, each defining the next fresh value from values
   numbered below, complete.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.CompleteBasic
+public import Guest.Functions.Sig.CompleteBasic
 
 /-!
 # Sequential blocks

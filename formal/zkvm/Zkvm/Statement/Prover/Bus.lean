@@ -1,7 +1,7 @@
 module
 
-public import Statement.Prover.Gkr
-public import Statement.Prover.Columns
+public import Zkvm.Statement.Prover.Gkr
+public import Zkvm.Statement.Prover.Columns
 
 /-!
 # The bus phase, executable

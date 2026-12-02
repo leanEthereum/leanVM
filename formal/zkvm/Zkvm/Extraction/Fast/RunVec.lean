@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Protocol.Extraction.Fast.Address
-public import LeanVM.Protocol.Extraction.Fast.AfterRoot
+public import Zkvm.Extraction.Fast.Address
+public import Zkvm.Extraction.Fast.AfterRoot
 
 /-!
 # The halting search on a memory vector

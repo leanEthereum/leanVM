@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerCF
+  Guest.Functions.KeccakGkr.LayerCF
 
   `keccak_layer`'s tail, completely: the final check, the squeeze of `β`, the next claim's record,
   the return.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerCE
-public import LeanVM.Guest.B1.KeccakGkr.LayerCD
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.LayerCE
+public import Guest.Functions.KeccakGkr.LayerCD
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
+import Guest.StmtsAppend
 
 /-!
 # The tail, completely

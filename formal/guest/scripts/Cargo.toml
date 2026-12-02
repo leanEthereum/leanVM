@@ -1,4 +1,4 @@
-# lean_vm's Rust helpers, each built against this repository's crates (`../../..`): one workspace, so that the
+# guest's Rust helpers, each built against this repository's crates (`../../..`): one workspace, so that the
 # crates they share build once, into one target directory (`target/`), at the versions of one lock (`Cargo.lock`,
 # leanVM's). Not a member of leanVM's workspace; leanVM's crates still inherit that one's settings.
 [workspace]

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsCompleteSpec
+  Guest.Functions.Sig.SphincsCompleteSpec
 
   The completeness statements of leanSPHINCS's guest functions: `sp_wots`
   (`Fn.«sp_wots».core`), a leaf, and `verify_sig_lean_sphincs` (`Fn.«verify_sig_lean_sphincs».core`), which
@@ -8,14 +8,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.InterfaceP
-public import LeanVM.Guest.Pack.sp_wots.Core
-public import LeanVM.Guest.B1.Sig.SphincsAdrs
-public import LeanVM.Guest.Memory.Regions
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sp_wots»
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Sig.InterfaceP
+public import Guest.Pack.sp_wots.Core
+public import Guest.Functions.Sig.SphincsAdrs
+public import Guest.Memory.Regions
+import Guest.ValRef
+import Guest.Data.ValNames.«sp_wots»
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
+public import Guest.Data.NameStrings
 
 /-!
 # leanSPHINCS's completeness statements

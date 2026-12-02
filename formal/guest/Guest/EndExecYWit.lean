@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.EndExecYWit
+  Guest.EndExecYWit
 
   Each witness hint pops the next entry of its stream, the reference's words at its destination.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecY
-public import LeanVM.Guest.EndExecCUsed
+public import Guest.EndExecY
+public import Guest.EndExecCUsed
 
 /-!
 # The witness hints

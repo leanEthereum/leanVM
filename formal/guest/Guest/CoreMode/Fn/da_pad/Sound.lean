@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.da_pad.Sound
+  Guest.CoreMode.Fn.da_pad.Sound
 
   `da_pad`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its gap.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.CoreMode.Fn.da_pad.EndExecCoreDa
-public import LeanVM.Guest.CoreMode.Fn.da_pad.Fam
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.EndExecCoreRes
+public import Guest.CoreMode.Fn.da_pad.EndExecCoreDa
+public import Guest.CoreMode.Fn.da_pad.Fam
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 

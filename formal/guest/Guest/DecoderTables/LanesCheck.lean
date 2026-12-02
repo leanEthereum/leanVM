@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Guest.DecoderTables.Lanes
-public import LeanVM.Guest.DecoderTables.Locs
+public import Guest.DecoderTables.Lanes
+public import Guest.DecoderTables.Locs
 
 /-!
 # The guest's packed frame cells, checked

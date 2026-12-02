@@ -1,6 +1,6 @@
 module
 
-public import Statement.LeanDa
+public import LeanDa.Statement.LeanDa
 public import Common.WithHash
 public import Common.DigestBytes
 

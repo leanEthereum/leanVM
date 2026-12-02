@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonInv
+  Guest.Functions.Whir.CHonInv
 
   The honest run's levels against the candidate's rows: their Spec levels and facts, their fold
   challenges so far, their records and glued claims, their words' offsets.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonSetup
-public import LeanVM.Guest.B1.Whir.CHonLvP
+public import Guest.Functions.Whir.CHonSetup
+public import Guest.Functions.Whir.CHonLvP
 
 /-!
 # The run's invariants

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkKidsB
+  Guest.Functions.KeccakGkr.VkKidsB
 
   `verify_keccak`'s callees, complete where it places them, within their bounds (`KidsGB`), as
   `completeAt_flatGB` takes them.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCI
-public import LeanVM.Guest.B1.KeccakGkr.FlatGB
-public import LeanVM.Guest.B1.KeccakGkr.LayerCPlacedBE
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.KeccakGkr.VkCI
+public import Guest.Functions.KeccakGkr.FlatGB
+public import Guest.Functions.KeccakGkr.LayerCPlacedBE
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_keccak`'s callees within their bounds

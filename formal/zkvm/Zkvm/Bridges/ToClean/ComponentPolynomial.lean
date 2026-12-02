@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToClean.ComponentPolynomial
+  Zkvm.Bridges.ToClean.ComponentPolynomial
 
   A Clean expression as a computable polynomial, and a flat Clean component as one table of the
   M3 model: its constraint polynomials, its bus flushes and its count columns. A candidate for

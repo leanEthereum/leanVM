@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainCore
+  Guest.Functions.Main.MainCore
 
   `main`'s honest valuation: its body evaluated on the honest hints, `HeapBuf`s and calls' returns
   (`mOrc`), and what holds of it on a memory holding `main`'s honest words.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainLocChk
-public import LeanVM.Guest.B1.Digest.ChainFilter
-public import LeanVM.Guest.B1.Digest.PairComplete
-public import LeanVM.Guest.B1.Digest.Range
-public import LeanVM.Guest.B1.Digest.CoverComplete
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+public import Guest.Functions.Main.MainLocChk
+public import Guest.Functions.Digest.ChainFilter
+public import Guest.Functions.Digest.PairComplete
+public import Guest.Functions.Digest.Range
+public import Guest.Functions.Digest.CoverComplete
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
 
 /-!
 # `main`'s honest valuation

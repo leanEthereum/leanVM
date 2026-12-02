@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.SP2
+  Guest.Functions.Tables.VerifyTablesComplete.SP2
 
   `verify_tables`' statements `s17.u0.s0#0 ..< block_index_mle` hold on the honest valuation: the six
   tables' shared tables' allocations, heights and padding weights, `idxc_tab`, `zeta1` and the shared
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.SPads
-public import LeanVM.Guest.B1.Tables.VtC.SShared
-public import LeanVM.Guest.B1.Tables.VtC.SSortAll
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTablesComplete.SPads
+public import Guest.Functions.Tables.VerifyTablesComplete.SShared
+public import Guest.Functions.Tables.VerifyTablesComplete.SSortAll
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # Statements `s17.u0.s0#0 ..< block_index_mle`

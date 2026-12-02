@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.EmitK2
+  Guest.Emit.EmitK2
 
   A pack's emitter check in one kernel run: `emitOkK` and the returns', arities' and entry's checks,
   the value cells' trie built once.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.LocT
+public import Guest.Emit.LocT
 
 /-!
 # The pack's check, for the kernel

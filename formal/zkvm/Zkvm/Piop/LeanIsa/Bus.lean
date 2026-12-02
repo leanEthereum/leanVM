@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.LeanIsa.Bus
+  Zkvm.Piop.LeanIsa.Bus
 
   The bus of a leanISA witness read as the M3 model's one bus: the sixteen-slot tuples of its
   interactions, side by side, and the three channel pairs' balances as one permutation.
@@ -7,8 +7,8 @@
 
 module
 
-import LeanVM.Protocol.LeanIsa.Read
-public import LeanVM.Protocol.LeanIsa
+import Zkvm.Piop.LeanIsa.Read
+public import Zkvm.Piop.LeanIsa
 
 /-!
 # The leanISA bus as one bus

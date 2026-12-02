@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Protocol.Extraction.AS.Fast.Block
+public import Zkvm.Extraction.AgreementSet.Fast.Block
 import Common.Lanes
-import LeanVM.Protocol.KeccakHash
+import Zkvm.FiatShamir.KeccakHash
 
 /-!
 # The transcript's replay, in the dictionary

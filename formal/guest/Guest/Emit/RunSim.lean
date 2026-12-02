@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.RunSim
+  Guest.Emit.RunSim
 
   The soundness walk of the verified emitter, statement by statement: the run simulates the
   emitter's state, and each statement kind's claim composes into its block's.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Emit.Check
-public import LeanVM.Guest.Emit.AtomFacts
+public import Guest.Emit.Check
+public import Guest.Emit.AtomFacts
 
 /-!
 # The run simulates the emitter

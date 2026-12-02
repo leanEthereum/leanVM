@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsHL5T
+  Guest.Functions.Main.MainGoalsHL5T
 
   `main`'s honest children loop, its trees exposed: each iteration's node and its hinted counts
   (`L5Hinted w`).
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsHL5
-public import LeanVM.Guest.B1.Main.MainHonestT
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop4»
+public import Guest.Functions.Main.MainGoalsHL5
+public import Guest.Functions.Main.MainHonestT
+public import Guest.AcceptableChild
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop4»
 
 /-!
 # The children loop's trees

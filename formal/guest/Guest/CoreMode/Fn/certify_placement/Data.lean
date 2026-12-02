@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.certify_placement.Data
+  Guest.CoreMode.Fn.certify_placement.Data
 
   `certify_placement`'s own routing data (`CoreMode/FnReg.lean`): its nonzero divisor.
 -/
 
 module
 
-public meta import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
+public meta import Guest.CoreRef
+public import Guest.Data.NameStrings
+public import Guest.Renumber
+import Guest.ValRef
+import Guest.Data.ValNames.«certify_placement»
 
 namespace LeanVM.Guest.CoreMode.Own.certify_placement
 

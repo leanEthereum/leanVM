@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.LsLoops
+  Guest.Functions.Place.LsLoops
 
   `level_residual_sum`'s loops hold at their honest arguments and, with its `residual_query_slow`,
   place nothing.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.SlowSound
-public import LeanVM.Guest.B1.Whir.SlowComplete
-public import LeanVM.Guest.B1.Place.LrPure
-public import LeanVM.Guest.B1.Place.LrLoops
-import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Whir.SlowSound
+public import Guest.Functions.Whir.SlowComplete
+public import Guest.Functions.Place.LrPure
+public import Guest.Functions.Place.LrLoops
+import Guest.Functions.Common.Vc
+import Guest.StmtsAppend
 
 /-!
 # The slow sum's loops

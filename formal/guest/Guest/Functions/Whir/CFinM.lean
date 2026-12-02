@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.CFinM
+  Guest.Functions.Whir.CFinM
 
   The finish before its return, honestly: its blocks in sequence.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinA
-public import LeanVM.Guest.B1.Whir.CFinRes
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Whir.CFinA
+public import Guest.Functions.Whir.CFinRes
+import Guest.StmtsAppend
 
 /-!
 # The finish, honestly, assembled

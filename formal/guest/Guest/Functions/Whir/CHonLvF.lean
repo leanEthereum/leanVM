@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonLvF
+  Guest.Functions.Whir.CHonLvF
 
   The final level's step of open_stacked's body at an accepting run's honest data.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonStep
-public import LeanVM.Guest.B1.Whir.CHonLvP
-public import LeanVM.Guest.B1.Whir.Facts
+public import Guest.Functions.Whir.CHonStep
+public import Guest.Functions.Whir.CHonLvP
+public import Guest.Functions.Whir.Facts
 
 /-!
 # The final level's step on a run

@@ -1,5 +1,5 @@
-import LeanVM.Ram.End.ExtractorFacts
-import LeanVM.Ram.End.DecoderFacts
+import Zkvm.Cost.End.ExtractorFacts
+import Guest.Cost.End.DecoderFacts
 
 /-!
 # Tests: the two programs are computable

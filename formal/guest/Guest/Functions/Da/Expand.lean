@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Da.Expand
+  Guest.Functions.Da.Expand
 
   `da_expand`'s template and its meaning.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.Factors
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_expand__L»
+public import Guest.Functions.Da.Factors
+import Guest.ValRef
+import Guest.Data.ValNames.«da_expand__L»
 
 /-!
 # `da_expand`

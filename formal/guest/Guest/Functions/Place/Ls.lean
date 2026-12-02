@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Place.Ls
+  Guest.Functions.Place.Ls
 
   `level_residual_slow` complete placed, at every specialization: the statement.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.HelperAt
-public import LeanVM.Guest.B1.Bits.QueryWindowsAt
-public import LeanVM.Guest.B1.Whir.SlowSpec
-public import LeanVM.Guest.B1.Whir.Config
-public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.Lift.RegD
+public import Guest.Functions.Place.HelperAt
+public import Guest.Functions.Bits.QueryWindowsAt
+public import Guest.Functions.Whir.SlowSpec
+public import Guest.Functions.Whir.Config
+public import Guest.Functions.Whir.HelperTables
+public import Guest.Lift.RegD
 
 /-!
 # `level_residual_slow`, placed

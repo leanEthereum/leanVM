@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.TermComplete
+  Guest.Functions.Terminal.TermComplete
 
   What the terminal's completeness proofs read from `TermPre` on one memory holding the caller's
   words.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.TermSigma
+public import Guest.Functions.Terminal.TermSigma
 
 /-!
 # `check_opening_terminal`, its data fixed

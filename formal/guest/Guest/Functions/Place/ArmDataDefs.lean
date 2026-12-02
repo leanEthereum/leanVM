@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Place.ArmDataDefs
+  Guest.Functions.Place.ArmDataDefs
 
   The facts of `open_stacked`'s placed lift the kernel decides at every arm and rate, stated.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmCalls
-public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.B1.Whir.HelperT
-public import LeanVM.Guest.B1.Whir.RateCfg
-public import LeanVM.Guest.B1.Whir.OqKey
-public import LeanVM.Guest.B1.Whir.TableKeys
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Place.ArmCalls
+public import Guest.Functions.Whir.HelperTables
+public import Guest.Functions.Whir.HelperT
+public import Guest.Functions.Whir.RateCfg
+public import Guest.Functions.Whir.OqKey
+public import Guest.Functions.Whir.TableKeys
+import Guest.StmtsAppend
 
 /-!
 # The arms' decided facts

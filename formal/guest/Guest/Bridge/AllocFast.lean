@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Bridge.AllocFast
+  Guest.Bridge.AllocFast
 
   The allocation hints' check on the code over the code's jumps listed once, for the kernel: equal to
   `curCode`, which walks the code to the next jump at every frame hint it reads.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Bridge.AllocDefs
-public import LeanVM.Guest.B2C.KernelList
+public import Guest.Bridge.AllocDefs
+public import Guest.BytecodeLevel.KernelList
 
 /-!
 # The allocation hints' check by the code's jumps

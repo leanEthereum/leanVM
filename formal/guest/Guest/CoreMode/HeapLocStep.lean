@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLocStep
+  Guest.CoreMode.HeapLocStep
 
   The lean heap walk's items one by one: what each takes, the counters it moves and what it expects next.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocFrame
-public import LeanVM.Guest.CoreMode.HeapLocDec
+public import Guest.CoreMode.HeapLocFrame
+public import Guest.CoreMode.HeapLocDec
 
 /-!
 # One item

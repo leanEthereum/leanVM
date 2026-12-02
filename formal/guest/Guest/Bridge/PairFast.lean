@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Bridge.PairFast
+  Guest.Bridge.PairFast
 
   The computed hints' data check over the certificate's cells packed in a trie, for the kernel: equal to
   `pairChk`, whose cell map walks the certificate's cell list at every lookup.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Bridge.PairDefs
-public import LeanVM.Guest.Bridge.JumpCellsPack
+public import Guest.Bridge.PairDefs
+public import Guest.Bridge.JumpCellsPack
 
 /-!
 # The computed hints' check, by a trie

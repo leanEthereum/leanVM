@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesWalk
+  Guest.Functions.Opening.QueriesWalk
 
   The walk obligations of `opening_queries`: every window a query dispatches on is a small power
   of `g`, from the window pointers' runs, carried along the loop (the definitions in `WalkDefs`).
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesMain
-public import LeanVM.Guest.B1.Opening.WalkDefs
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Opening.QueriesMain
+public import Guest.Functions.Opening.WalkDefs
+import Guest.StmtsAppend
 
 /-!
 # The windows a walk dispatches on (`opening_queries`, `walk_path` inline)

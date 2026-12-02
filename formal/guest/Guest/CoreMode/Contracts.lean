@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.CoreMode.Core
+public import Guest.CoreMode.Core
 
 /-!
 # The heap contracts' table

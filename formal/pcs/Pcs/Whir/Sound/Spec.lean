@@ -1,24 +1,24 @@
 module
 
-public import LeanVM.Protocol.EndToEnd.Candidates
-import LeanVM.Protocol.ToArkLib.Whir.Interleaved
-public import LeanVM.Protocol.Whir.Sound.Prob
-import LeanVM.Protocol.ToArkLib.Whir.Counting
-import LeanVM.Protocol.Field
-public import LeanVM.Protocol.Whir.Sound.FoldRound
-public import LeanVM.Protocol.Whir.Sound.Weights
-public import LeanVM.Protocol.Whir.Sound.Tuple
-import LeanVM.ToMathlib.List
-public import LeanVM.Protocol.Compile.SpecRules.Leaves
+public import Pcs.Whir.Candidates
+import Pcs.Proximity.Interleaved
+public import Iop.RoundByRound.Prob
+import Pcs.Proximity.Counting
+import Iop.Field
+public import Pcs.Whir.Sound.FoldRound
+public import Pcs.Whir.Sound.Weights
+public import Pcs.Whir.Sound.Tuple
+import Iop.ToMathlib.List
+public import Iop.RoundByRound.SpecRules.Leaves
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import Mathlib.Tactic
-public import LeanVM.Protocol.Whir.Sound.Novel
-public import LeanVM.Protocol.Whir.Sound.Lanes
-public import LeanVM.Protocol.Whir.NovelBasis
-import LeanVM.Protocol.Verifier.WhirTarget
-public import LeanVM.Protocol.Verifier.StackedPhases
-public import LeanVM.Protocol.StackClaims
+public import Pcs.Whir.Sound.Novel
+public import Pcs.Whir.Sound.Lanes
+public import Pcs.Whir.NovelBasis
+import Pcs.Verifier.WhirTarget
+public import Pcs.Verifier.StackedPhases
+public import Iop.StackClaims
 
 -- LeanVM/Protocol/Whir/Sound/Candidates.lean
 section

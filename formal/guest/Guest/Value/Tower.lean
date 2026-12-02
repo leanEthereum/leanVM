@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Value.Tower
+  Guest.Value.Tower
 
   The tower `E = K[y]/(y² + x·y + 1)` as the aggregation guest reads it: `y` and `y⁻¹`, packing two
   limbs into a cell and splitting a word into its limbs, integers as bit patterns, and products by
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Parameters.Field
-import LeanVM.Guest.Value.FieldBits
-public import Statement.Verifier.Lib
-public import Statement.Fast.Keccak
+public import Common.FieldBits
+import Guest.Value.FieldBits
+public import Zkvm.Statement.Verifier.Lib
+public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 import CompPoly.Fields.Binary.BF64.Impl

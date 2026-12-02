@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlsWords
+  Guest.Functions.Gkr.GlsWords
 
   `gkr_layers__L{o}`'s words, by hand (it has no words certificate: its loop's iterations cost
   with the counter): on `n_four = g^n`, `n ≤ 3`, and `rem_g = g^r`, `r < 4`, at most `glsKL`.
@@ -7,19 +7,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlCLayers
-public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.B1.Tables.FlatAtT
-public import LeanVM.Guest.Budget.Chain
-public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_last_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L_loop0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.ToMathlib.List
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Gkr.GlCLayers
+public import Guest.Functions.Tables.FlatAt
+public import Guest.Functions.Tables.FlatAtT
+public import Guest.CompletenessBounds.Chain
+public import Guest.Memory.LoopPre
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_last_layers__L»
+import Guest.Data.ValNames.«gkr_layers__L»
+import Guest.Data.ValNames.«gkr_layers__L_loop0»
+import Guest.Data.ValNames.«gkr_layer__L»
+import Iop.ToMathlib.List
+import Guest.StmtsAppend
 
 /-!
 # The radix-four layers' words

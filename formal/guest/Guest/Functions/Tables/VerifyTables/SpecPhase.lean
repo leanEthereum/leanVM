@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.SpecPhase
+  Guest.Functions.Tables.VerifyTables.SpecPhase
 
   The specification's table phase and public input phase as runs: the batching challenge, the
   table sumcheck, the per-table loop and its final check; the public input's challenge.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Guest.B1.Tables.Vt.SpecTotals
-public import LeanVM.Guest.B1.Sumcheck.Run
-public import LeanVM.Guest.B1.Gkr.Spec
+public import Zkvm.Verifier.Claims
+public import Guest.Functions.Tables.VerifyTables.SpecTotals
+public import Guest.Functions.Sumcheck.Run
+public import Guest.Functions.Gkr.Spec
 
 /-!
 # The table phase and the public input phase

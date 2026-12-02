@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.LeanVMSoundAS
+  Zkvm.EndToEnd.LeanVMSoundAS
 
   Knowledge soundness of the leanVM verifier in the two-oracle random-oracle model, for the
   agreement-set extractor over any near-tuple decoder.
@@ -7,12 +7,12 @@
 
 module
 
-import LeanVM.Protocol.LeanVMSound
-public import LeanVM.Protocol.EndToEnd.Sound.AgreementExtractor
-import LeanVM.Protocol.ErrorBounds
-public import LeanVM.Protocol.Rom.Statement
-import LeanVM.Protocol.Extraction.Sound
-import LeanVM.Protocol.Extraction.Extract
+import Zkvm.EndToEnd.LeanVMSound
+public import Zkvm.EndToEnd.Sound.AgreementExtractor
+import Zkvm.EndToEnd.ErrorBounds
+public import Zkvm.FiatShamir.Rom.Statement
+import Zkvm.Extraction.Sound
+import Zkvm.Extraction.Extract
 import Common.Linear
 
 /-!

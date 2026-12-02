@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonLv
+  Guest.Functions.Whir.CHonLv
 
   A level of the honest run in the guest's terms: its query grind's permutation, its squeezes,
   `λ`, its record, the guest's data of the level.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHon
-public import LeanVM.Guest.B1.Whir.CLevel
-public import LeanVM.Guest.B1.Whir.FinishSound
+public import Guest.Functions.Whir.CHon
+public import Guest.Functions.Whir.CLevel
+public import Guest.Functions.Whir.FinishSound
 
 /-!
 # A level, in the guest's terms

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.ArmKids
+  Guest.Functions.Place.ArmKids
 
   `open_stacked`'s callees at the merged template placed, from the helpers' placed statements:
   per level `level_positions` and `level_queries`, after the levels `level_residual`, the named
@@ -8,17 +8,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmLay
-public import LeanVM.Guest.B1.Place.ArmData
-public import LeanVM.Guest.B1.Place.OsKidsOT
-public import LeanVM.Guest.B1.Place.LqAtOP
-public import LeanVM.Guest.B1.Place.Lq
-public import LeanVM.Guest.B1.Place.Lr
-public import LeanVM.Guest.B1.Place.ArmXT
-public import LeanVM.Guest.B1.Place.LpAtE
-public import LeanVM.Guest.B1.Place.ArmSlow
-public import LeanVM.Guest.B1.Place.Ls
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Place.ArmLay
+public import Guest.Functions.Place.ArmData
+public import Guest.Functions.Place.OsKidsOT
+public import Guest.Functions.Place.LqAtOP
+public import Guest.Functions.Place.Lq
+public import Guest.Functions.Place.Lr
+public import Guest.Functions.Place.ArmXT
+public import Guest.Functions.Place.LpAtE
+public import Guest.Functions.Place.ArmSlow
+public import Guest.Functions.Place.Ls
+public import Guest.Data.NameStrings
 
 /-!
 # The callees, placed

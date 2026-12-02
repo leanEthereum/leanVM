@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.FwdComplete
+  Guest.Functions.Sig.FwdComplete
 
   Blocks of atoms in single-assignment form complete: evaluating each defining atom in order, a
   later atom never redefining a value an earlier one names, makes every atom hold.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.CompleteBasic
+public import Guest.Functions.Sig.CompleteBasic
 
 /-!
 # Forward evaluation

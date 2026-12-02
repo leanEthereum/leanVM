@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.AHon
+  Guest.Functions.Tables.VerifyTablesComplete.AHon
 
   `verify_tables`' honest data: the specification's accepting run of what it mirrors, and the
   values the run fixes.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Guest.B1.Tables.VtC.ZBase
-public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
-public import LeanVM.Guest.B1.Tables.Vt.SpecBus
-public import LeanVM.Guest.B1.Tables.RunF
-public import LeanVM.Protocol.WithHash
+public import Zkvm.Verifier.Claims
+public import Guest.Functions.Tables.VerifyTablesComplete.ZBase
+public import Guest.Functions.Tables.VerifyTables.SpecPhase
+public import Guest.Functions.Tables.VerifyTables.SpecBus
+public import Guest.Functions.Tables.RunF
+public import Zkvm.FiatShamir.WithHash
 
 /-!
 # The honest run

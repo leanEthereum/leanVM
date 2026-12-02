@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Ram.LangGuest
-public import LeanVM.Ram.Rules.CoreArrays
-public import LeanVM.Ram.Rules.CoreCall
-public import LeanVM.Ram.Rules.CoreData
+public import Guest.Cost.Lang
+public import Cost.Rules.CoreArrays
+public import Cost.Rules.CoreCall
+public import Cost.Rules.CoreData
 
 /-!
 # Two functions compiled by hand, for `ram_given`

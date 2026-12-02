@@ -1,13 +1,13 @@
 module
 
-public import LeanVM.Guest.Sites.Check
-public import LeanVM.Guest.Fast.Main
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-import LeanVM.Guest.Data.ValNames.«da_verify»
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+public import Guest.Sites.Check
+public import Guest.Fast.Main
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import Guest.Data.ValNames.«verify_sub»
+import Guest.Data.ValNames.«da_verify»
+import Guest.Data.ValNames.«aggregate_claims»
 
 /-!
 # The decoder's frame reads

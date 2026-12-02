@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Squares
+  Guest.Functions.Tables.Squares
 
   The squares of `g`, `g^(2^j)` for `j < 34`, as kernel-checked words: the `g_squares` table, the
   index MLE's factors `1 + g^(2^t)` and the selectors' shares.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Basic
-public import LeanVM.Guest.GuestConst
+public import Guest.Functions.Tables.Basic
+public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
+import Guest.Data.Consts
 
 /-!
 # The squares of `g`

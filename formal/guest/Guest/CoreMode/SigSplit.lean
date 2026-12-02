@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.CoreMode.SigSplit
+  Guest.CoreMode.SigSplit
 
   `sigOk` in four parts, each its own kernel evaluation, for a long body's signature check (`core.py`'s `SPLIT`).
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.Core
+public import Guest.CoreMode.Core
 
 namespace LeanVM.Guest.CoreMode
 

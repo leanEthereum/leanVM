@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.StmtsAppend
+  Guest.StmtsAppend
 
   `a ⧺ b`: `a ++ b` on statement lists, elaborated with its type given.
 -/
 
 module
 
-public import LeanVM.Guest.Core
+public import Guest.Core
 
 /-!
 # Appending statement lists

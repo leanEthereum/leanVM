@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.PureAt
+  Guest.Functions.Da.PureAt
 
   The functions `da_verify` calls that place nothing (no `HeapBuf`, no `frameAddr`): one set
   closed under calls (`daPure`), so each is `CompleteAtD` from its relation on every memory holding
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.B1.Da.VerifyDefs
-public import LeanVM.Guest.B1.Da.LevelsTab
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Memory.Uniform
+public import Guest.Functions.Da.VerifyDefs
+public import Guest.Functions.Da.LevelsTab
+public import Guest.Data.NameStrings
 
 /-!
 # The pure callees

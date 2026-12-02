@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.Chain
+  Guest.Functions.Digest.Chain
 
   A checker, by kernel evaluation, that a straight-line list of atoms holds a `KECCAK` chain over
   message cells (`keccak` and `keccak_cells`, as `emit_keccak_message` lowers them), and its
@@ -9,8 +9,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.Basic
-public import LeanVM.Guest.B2C.KernelList
+public import Guest.Functions.Digest.Basic
+public import Guest.BytecodeLevel.KernelList
 
 /-!
 # `KECCAK` chains, checked by evaluation

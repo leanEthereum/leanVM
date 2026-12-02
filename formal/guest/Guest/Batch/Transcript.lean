@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Batch.Transcript
+  Guest.Batch.Transcript
 
   The batching's transcript over any permutation (`batchWith`) is the verifier program
   `nodeBatchingProgram` run on its stream; so `BatchingSound`.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Batch.Rpm
-public import LeanVM.Guest.Batch.Node
-import LeanVM.Guest.Start
+public import Guest.Batch.Rpm
+public import Guest.Batch.Node
+import Guest.Start
 
 /-!
 # The batching's transcript is the verifier program

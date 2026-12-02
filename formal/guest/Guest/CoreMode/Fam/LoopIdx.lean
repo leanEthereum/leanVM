@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.LoopIdx
+  Guest.CoreMode.Fam.LoopIdx
 
   Every function's loop facts, checked once by the kernel and read by index, and the families' checks reading them.
 -/
 
 module
 
-public import LeanVM.Guest.Memory.GuestLoops.All
+public import Guest.Memory.GuestLoops.All
 
 /-!
 # The loop facts by index

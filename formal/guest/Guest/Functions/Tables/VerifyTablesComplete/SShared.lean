@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.SShared
+  Guest.Functions.Tables.VerifyTablesComplete.SShared
 
   `idxc_tab`, `zeta1` and the six tables' shared selector tables hold on the honest valuation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.SBase
-public import LeanVM.Guest.B1.Selectors.SharedTablesComplete
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Tables.VerifyTablesComplete.SBase
+public import Guest.Functions.Selectors.SharedTablesComplete
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Data.NameStrings
 
 /-!
 # The index factors, `1 + ζ` and the shared tables

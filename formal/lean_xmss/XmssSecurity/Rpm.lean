@@ -11,10 +11,10 @@ public import XmssSecurity.Proof.ForgeryCases
 public import XmssSecurity.Proof.OwnSecondLane
 public import XmssSecurity.Proof.Bridge.Seed
 public import Common.Signature
-public import Statement.LeanXmss
+public import LeanXmss.Statement.LeanXmss
 public import Common.WithHash
 public import Common.AdvBudget
-public import Common.XmssCost
+public import LeanXmss.Cost
 public import Common.StaticSwap
 
 -- XmssSecurity/Proof/CappedExactFirstLaneTransportReduction.lean

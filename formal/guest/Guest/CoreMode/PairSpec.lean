@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.PairSpec
+  Guest.CoreMode.PairSpec
 
   What the core route reads of the pairing: the body position at each offset and what each offset's
   hints and instruction do to it, by positions only (`PairSpec`); the pass (`pairOk`) meets it.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.PairJump
-public import LeanVM.Guest.Bridge.JumpCellsSound
+public import Guest.CoreMode.PairJump
+public import Guest.Bridge.JumpCellsSound
 
 /-!
 # The pairing's interface

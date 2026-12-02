@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonBodyRun0
+  Guest.Functions.Whir.CHonBodyRun0
 
   The run's facts the body's completeness takes, level by level.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonFinRun
-public import LeanVM.Guest.B1.Whir.CHonFields0
+public import Guest.Functions.Whir.CHonFinRun
+public import Guest.Functions.Whir.CHonFields0
 
 /-!
 # The run's facts for the body

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.MonoReplay
+  Guest.CoreMode.Fn.child_claim_list_mono.MonoReplay
 
   `child_claim_list_mono`'s walk at the node's own valuation: every record of its two frame loops
   holds the walk's pointers at an offset below the bound's exponent.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.B1.Digest.ChildMono
-public import LeanVM.Guest.CoreMode.Fam.ResT
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono»
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_loop0»
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_loop1»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fam.MonoChain
+public import Guest.Functions.Digest.ChildMono
+public import Guest.CoreMode.Fam.ResT
+public import Guest.CoreMode.Fam.RefAll
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_mono»
+import Guest.Data.ValNames.«child_claim_list_mono_loop0»
+import Guest.Data.ValNames.«child_claim_list_mono_loop1»
+public import Guest.Data.NameStrings
 
 /-!
 # `child_claim_list_mono` at its own valuation

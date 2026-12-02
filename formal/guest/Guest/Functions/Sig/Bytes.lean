@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.Bytes
+  Guest.Functions.Sig.Bytes
 
   The schemes' bit vectors as the guest's cells: a 128-bit value is the cell of its two
   64-bit halves, its bytes are the cell's bytes, a hash's truncation is its first output cell, and
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.InterfaceP
-public import LeanVM.Guest.Value.Keccak
-public import LeanVM.Guest.WithHash
+public import Guest.Functions.Sig.InterfaceP
+public import Guest.Value.Keccak
+public import Guest.WithHash
 
 /-!
 # Cells as the schemes' values

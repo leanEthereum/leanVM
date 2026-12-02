@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.ExecDecodable
+  Guest.ExecDecodable
 
   Every instruction of the guest program decodes: its operands are powers below `2^28`.
 -/
 
 module
 
-public import LeanVM.Guest.Mode.InvCert
-import LeanVM.Guest.Bytecode
-import all LeanVM.Guest.Data.Functions
+public import Guest.Mode.InvCert
+import Guest.Bytecode
+import all Guest.Data.Functions
 
 /-!
 # The guest program decodes

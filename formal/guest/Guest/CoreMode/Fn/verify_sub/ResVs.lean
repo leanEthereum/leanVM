@@ -1,36 +1,36 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_sub.ResVs
+  Guest.CoreMode.Fn.verify_sub.ResVs
 
   `verify_sub`'s values at its honest frames.
 -/
 
 module
 
-public import LeanVM.Guest.Mode.ResFam
-public import LeanVM.Guest.Value.Bits
-public import LeanVM.Guest.CoreMode.Fn.verify_sub.Front
-public import LeanVM.Guest.CoreMode.Gen.TermCallers
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.Fam.TermDefs
-public import LeanVM.Guest.CoreMode.Fam.Kid
-public import LeanVM.Guest.CoreMode.Fam.LoopCtr
-public import LeanVM.Guest.EndExecW
-public import LeanVM.Guest.CoreMode.Fam.ResA
-public import LeanVM.Guest.B1.Digest.ClaimList
-public import LeanVM.Guest.CoreMode.Fam.ResF
-public import LeanVM.Guest.CoreMode.Fam.ResS
-public import LeanVM.Guest.B1.Exact.RsEqRun
-public import LeanVM.Guest.B1.Exact.SharedTables
-public import LeanVM.Guest.CoreMode.Fam.FamDefs
-public import LeanVM.Guest.CoreMode.Fam.ResExp
-public import LeanVM.Guest.B1.VerifySub.Lanes
-public import LeanVM.Guest.B1.KeccakGkr.VkHolds
-public import LeanVM.Guest.B1.Bits.Grind
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Mode.ResFam
+public import Guest.Value.Bits
+public import Guest.CoreMode.Fn.verify_sub.Front
+public import Guest.CoreMode.Gen.TermCallers
+public import Guest.CoreMode.Fam.MonoChain
+public import Guest.CoreMode.Fam.RefAll
+public import Guest.EndExecCoreFn
+public import Guest.CoreMode.Fam.TermDefs
+public import Guest.CoreMode.Fam.Kid
+public import Guest.CoreMode.Fam.LoopCtr
+public import Guest.EndExecW
+public import Guest.CoreMode.Fam.ResA
+public import Guest.Functions.Digest.ClaimList
+public import Guest.CoreMode.Fam.ResF
+public import Guest.CoreMode.Fam.ResS
+public import Guest.Functions.Exact.RsEqRun
+public import Guest.Functions.Exact.SharedTables
+public import Guest.CoreMode.Fam.FamDefs
+public import Guest.CoreMode.Fam.ResExp
+public import Guest.Functions.VerifySub.Lanes
+public import Guest.Functions.KeccakGkr.VkHolds
+public import Guest.Functions.Bits.Grind
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_sub`'s values

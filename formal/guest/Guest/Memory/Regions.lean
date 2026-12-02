@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.Regions
+  Guest.Memory.Regions
 
   Where the loads of a placed call tree read: in its own data (its `HeapBuf`s and `frameAddr`
   runs) or in a region its caller hands it; the placed relation indexed by that region
@@ -9,7 +9,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Placed
+public import Guest.Memory.Placed
 
 /-!
 # Load regions

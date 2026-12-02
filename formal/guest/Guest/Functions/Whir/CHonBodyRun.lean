@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonBodyRun
+  Guest.Functions.Whir.CHonBodyRun
 
   open_stacked's body at the honest data, from the honest data's facts.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonComp
-public import LeanVM.Guest.B1.Whir.CHonLvsAll
-public import LeanVM.Guest.B1.Whir.CHonFin
-public import LeanVM.Guest.B1.Whir.CHonRes
+public import Guest.Functions.Whir.CHonComp
+public import Guest.Functions.Whir.CHonLvsAll
+public import Guest.Functions.Whir.CHonFin
+public import Guest.Functions.Whir.CHonRes
 
 /-!
 # The body at the honest data

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Bridge.AllocCur
+  Guest.Bridge.AllocCur
 
   What the bump pointer check gives at each offset: the buffers reserved before it, and the callee
   frame pending at it, from one offset to the next a step reaches.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Bridge.AllocDefs
-public import LeanVM.Guest.Bridge.JumpCellsSound
-public import LeanVM.Guest.Bridge.AlignSound
+public import Guest.Bridge.AllocDefs
+public import Guest.Bridge.JumpCellsSound
+public import Guest.Bridge.AlignSound
 
 /-!
 # The bump pointer's static part by offset

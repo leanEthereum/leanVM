@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Count.Fn.verify_bus_gkr
+  Guest.Count.Fn.verify_bus_gkr
 
   `verify_bus_gkr`'s words interface at the deployed frame sizes (`vbgWords`), from the words certificates
   (`wSK`) and its radix-four layers' bound (`gls_totalLeOn`). Its largest bound is `Count/VbgMax`'s.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Count.StaticW
-public import LeanVM.Guest.Count.Fast
-public import LeanVM.Guest.B1.Gkr.VbgWords
-public import LeanVM.Guest.B1.Gkr.GlsWords
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreRef
+public import Guest.Count.StaticW
+public import Guest.Count.Fast
+public import Guest.Functions.Gkr.VbgWords
+public import Guest.Functions.Gkr.GlsWords
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count
 

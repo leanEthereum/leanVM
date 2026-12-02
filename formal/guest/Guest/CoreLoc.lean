@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreLoc
+  Guest.CoreLoc
 
   The located call relation of the core IR: a callee runs at a frame, and its values are the ones
   that frame gives.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreLemmas
+public import Guest.CoreLemmas
 
 /-!
 # The located call relation

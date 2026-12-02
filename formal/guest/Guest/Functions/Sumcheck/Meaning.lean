@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sumcheck.Meaning
+  Guest.Functions.Sumcheck.Meaning
 
   The statements that the guest's sumcheck functions compute their meanings (`MeaningP.lean`), at
   `coreProgram`.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.B1.Sumcheck.MeaningP
+public import Guest.CoreData
+public import Guest.Functions.Sumcheck.MeaningP
 
 namespace LeanVM.Guest.B1
 

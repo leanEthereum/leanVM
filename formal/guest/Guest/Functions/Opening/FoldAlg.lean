@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.FoldAlg
+  Guest.Functions.Opening.FoldAlg
 
   The algebra of a query's fold and of the final check: the Spec's `foldRow` at a point of `E`,
   the guest's fold round by round, and `novel_eval`'s tree.
@@ -7,8 +7,8 @@
 
 module
 
-public import Statement.Verifier.Lib
-public import LeanVM.Guest.Value.Tower
+public import Zkvm.Statement.Verifier.Lib
+public import Guest.Value.Tower
 
 /-!
 # A query's fold, algebraically

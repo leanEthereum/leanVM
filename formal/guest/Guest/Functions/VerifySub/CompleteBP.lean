@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.VerifySub.CompleteBP
+  Guest.Functions.VerifySub.CompleteBP
 
   `verify_sub` complete within its child's bound by a node popping `Hints.childHints`, stream by stream, given its `open_stacked` callee complete by trees popping the child's Merkle hints.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.CompleteBT
-public import LeanVM.Guest.B1.VerifySub.ChildPopsHon
-public import LeanVM.Guest.B1.VerifySub.GroupOrderBlock
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
-public import LeanVM.Guest.B1.Tables.VtC.AWeight
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.CompleteBT
+public import Guest.Functions.VerifySub.ChildPopsHon
+public import Guest.Functions.VerifySub.GroupOrderBlock
+import Guest.ValRef
+import Guest.Data.ValNames.«certify_placement»
+public import Guest.Functions.Tables.VerifyTablesComplete.AWeight
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_sub`'s pops

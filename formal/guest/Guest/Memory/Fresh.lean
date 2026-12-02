@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.Fresh
+  Guest.Memory.Fresh
 
   The temporaries of a function, the two words a range check reads into its frame and the word
   a touch (`assert_gpow`) reads: fresh when no other part of the body names them; then a path does
@@ -9,7 +9,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Eval
+public import Guest.Memory.Eval
 
 /-!
 # Range-check temporaries

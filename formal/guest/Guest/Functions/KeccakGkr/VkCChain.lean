@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCChain
+  Guest.Functions.KeccakGkr.VkCChain
 
   `verify_keccak`'s twelve layers, honestly: each one's data, its checks, and how it starts from
   the previous one's end.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCHon
+public import Guest.Functions.KeccakGkr.VkCHon
 
 /-!
 # The layers' chain

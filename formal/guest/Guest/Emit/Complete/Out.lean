@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.Cpl.Out
+  Guest.Emit.Complete.Out
 
   The emitter's output along the kernel's walk: each step appends to it, its offset counts it,
   the freshness bookkeeping's violations and written cells only grow on a path.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.EmitKH
+public import Guest.Emit.EmitKH
 
 /-!
 # The emitter's output

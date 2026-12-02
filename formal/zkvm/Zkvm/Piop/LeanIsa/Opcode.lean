@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.LeanIsa.Opcode
+  Zkvm.Piop.LeanIsa.Opcode
 
   The leanISA instance's six opcode components, and the kernel's facts about their constraints
   and messages, decided in one evaluation of the components.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Protocol.ToClean.ComponentPolynomial
-public import LeanVM.Arithmetization.Statement
-public import LeanVM.Protocol.EndToEnd.Complete.FlushesC
+public import Zkvm.Bridges.ToClean.ComponentPolynomial
+public import Zkvm.Piop.Arithmetization.Statement
+public import Zkvm.EndToEnd.Complete.FlushesC
 
 /-!
 # The opcode components and their facts

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Compile.SpecRules.Grind
+  Pcs.Rom.SpecRules.Grind
 
   The per-message security target, the grind that brings a verifier message's round-by-round
   error to it, and a follower that starts with a challenge.
@@ -7,14 +7,14 @@
 
 module
 
-import LeanVM.Protocol.Compile.SpecRules.Basic
-public import LeanVM.Parameters.Field
-import LeanVM.Protocol.Field
+import Iop.RoundByRound.SpecRules.Basic
+public import Common.FieldBits
+import Iop.Field
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
-public import Statement.Grinding
-public import Statement.Verifier.Transcript
+public import Common.Statement.Grinding
+public import Common.Statement.Verifier.Transcript
 
 /-!
 # Grinds

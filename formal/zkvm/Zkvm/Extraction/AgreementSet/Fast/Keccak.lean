@@ -1,10 +1,10 @@
 module
 
-public import Statement.LeanIsa
-public import LeanVM.Protocol.Keccak.Bits
-public import LeanVM.Semantics.KeccakLanes
+public import Isa.Statement.LeanIsa
+public import Zkvm.Piop.Keccak.Bits
+public import Isa.Semantics.KeccakLanes
 import Common.Lanes
-import LeanVM.ToMathlib.Array
+import Pcs.ToMathlib.Array
 
 /-!
 # Keccak-f and the `KECCAK` cells, without array updates

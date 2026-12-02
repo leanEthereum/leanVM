@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Located.Replay
+  Guest.Located.Replay
 
   The frame map of a valid execution, by replaying its run: a call's valuation is that of the
   first frame at which the run entered the callee on the call's words.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.EndLoc
-public import LeanVM.Guest.SoundBase
-public import LeanVM.Guest.Located.Interface
-public import LeanVM.Protocol.Extraction.Run
+public import Guest.EndLoc
+public import Guest.SoundBase
+public import Guest.Located.Interface
+public import Zkvm.Extraction.Run
 
 /-!
 # The replayed frame map

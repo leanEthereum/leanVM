@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.BusTables
+  Zkvm.EndToEnd.Complete.BusTables
 
   The table blocks of the bus, honestly: the leaves of every block the verifier's `bus_layout` gives
   a table (one per flush of a side, one per count column), their product, which is the instance's
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.BusFramework
-public import LeanVM.Protocol.EndToEnd.Complete.Flushes
-public import LeanVM.Protocol.EndToEnd.Complete.BusSide
-import LeanVM.ToMathlib.List
-import LeanVM.ToMathlib.Finset
+public import Zkvm.EndToEnd.Complete.BusFramework
+public import Zkvm.EndToEnd.Complete.Flushes
+public import Zkvm.EndToEnd.Complete.BusSide
+import Iop.ToMathlib.List
+import Iop.ToMathlib.Finset
 
 /-!
 # The table blocks

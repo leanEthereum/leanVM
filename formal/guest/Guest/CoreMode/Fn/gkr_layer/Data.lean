@@ -1,19 +1,19 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.gkr_layer.Data
+  Guest.CoreMode.Fn.gkr_layer.Data
 
   `gkr_layer`'s own routing data (`CoreMode/FnReg.lean`): its exponent facts, its loop's reads of the proof stream, its callers.
 -/
 
 module
 
-public meta import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.CoreMode.Fam.ParamRef
-import LeanVM.Guest.Data.Source
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
+public meta import Guest.CoreRef
+public import Guest.Data.NameStrings
+public import Guest.Renumber
+public import Guest.CoreMode.Fam.ParamRef
+import Guest.Data.Source
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_layer__L»
+import Guest.Data.ValNames.«gkr_layer__L_loop0»
 
 namespace LeanVM.Guest.CoreMode.Own.gkr_layer
 

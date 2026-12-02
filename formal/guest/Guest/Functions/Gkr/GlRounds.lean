@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlRounds
+  Guest.Functions.Gkr.GlRounds
 
   A run of inlined GKR rounds (`glRounds`) is a run of `gkrRun`: soundly.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlT
-import LeanVM.Guest.B1.Tables.Basic
+public import Guest.Functions.Gkr.GlT
+import Guest.Functions.Tables.Basic
 
 /-!
 # A run of rounds, soundly

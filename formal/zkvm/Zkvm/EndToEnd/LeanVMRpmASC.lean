@@ -1,14 +1,14 @@
 /-
-  LeanVM.Protocol.LeanVMRpmASC
+  Zkvm.EndToEnd.LeanVMRpmASC
 
   Knowledge soundness in the random-permutation model for the computable agreement-set extractor.
 -/
 
 module
 
-public import LeanVM.Protocol.LeanVMRpmAS
-public import LeanVM.Protocol.EndToEnd.Sound.ExtractorC
-public import LeanVM.Protocol.EndToEnd.Sound.SkelExtract
+public import Zkvm.EndToEnd.LeanVMRpmAS
+public import Zkvm.EndToEnd.Sound.ExtractorC
+public import Zkvm.EndToEnd.Sound.SkelExtract
 
 @[expose] public section
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Exact.SphincsPinned
+  Guest.Exact.SphincsPinned
 
   `verify_sig_lean_sphincs`'s computed hints are its three bit hints of `H_msg`'s cells (`Sig.sBitsAtoms`), by the
   kernel.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Exact.Free
-public import LeanVM.Guest.Pack.verify_sig_lean_sphincs.Core
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+public import Guest.Exact.Free
+public import Guest.Pack.verify_sig_lean_sphincs.Core
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
 
 namespace LeanVM.Guest.B1.Sig
 

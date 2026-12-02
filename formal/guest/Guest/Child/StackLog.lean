@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Child.StackLog
+  Guest.Child.StackLog
 
   The honest proof announces the honest sizes: its stream starts with them, so the stack log a
   child's stream announces is the stack of the execution's committed size, at least `20` for the
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Guest.Child.Honest
-public import LeanVM.Protocol.WithHashBridge
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.AcceptableChild
+public import Zkvm.Verifier.Claims
+public import Guest.Child.Honest
+public import Zkvm.FiatShamir.WithHashBridge
+public import Zkvm.FiatShamir.WithHash
+public import Guest.AcceptableChild
 
 /-!
 # The announced stack log of an honest proof

@@ -1,11 +1,11 @@
 module
 
-public import LeanVM.Guest.DecodeR.Read
-public import LeanVM.Guest.Sites.Facts
-import LeanVM.ToMathlib.List
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify»
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+public import Guest.DecodeR.Read
+public import Guest.Sites.Facts
+import Iop.ToMathlib.List
+import Guest.ValRef
+import Guest.Data.ValNames.«da_verify»
+import Guest.Data.ValNames.«aggregate_claims»
 
 /-!
 # The sites' cells, as the readers read them

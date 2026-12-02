@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesRow
+  Guest.Functions.Opening.QueriesRow
 
   One query's row: its packs, its fold at the point, and the final level's check.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.Interface
-public import LeanVM.Guest.B1.Common.Atoms
+public import Guest.Functions.Opening.Interface
+public import Guest.Functions.Common.Atoms
 
 /-!
 # A query's row, fold and final check (`opening_query`)

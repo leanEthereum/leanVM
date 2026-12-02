@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Guest.DecodeR.Cells
-import LeanVM.ToMathlib.List
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import Guest.DecodeR.Cells
+import Iop.ToMathlib.List
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
 
 /-!
 # `verify_sub`'s child proof, off the sites

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Eq.FoldFinal
+  Guest.Functions.Eq.FoldFinal
 
   B1 for `fold_final_msg`: the multilinear evaluation of the final message, at each of its
   specializations, one generic argument over the message log.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Eq.Meaning
-public import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.B1.Common.Family
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«fold_final_msg__L»
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Eq.Meaning
+public import Guest.Functions.Common.Find
+import Guest.Functions.Common.Family
+import Guest.ValRef
+import Guest.Data.ValNames.«fold_final_msg__L»
+meta import Guest.KernelRfl
+import Guest.StmtsAppend
 
 /-!
 # `fold_final_msg`

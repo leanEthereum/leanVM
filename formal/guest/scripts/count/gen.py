@@ -2,8 +2,8 @@
 
     python3 -I scripts/count/gen.py LEAN_VM CMD [--cache DIR]
 
-`LEAN_VM` is the `lean_vm` directory; the data is read from `LeanVM/Guest/Data/` and the modules
-written under `LeanVM/Guest/`. `CMD` is one of
+`LEAN_VM` is the `guest` directory; the data is read from `Guest/Data/` and the modules
+written under `Guest/`. `CMD` is one of
 
 * `report`: the coverage, per family, and the bounds of the entry function's callees and its loops';
 * `callees`: `Memory/GuestCallees.lean` and `Memory/GuestCalleesOk.lean`, every function's callees'
@@ -71,8 +71,8 @@ def fam_roots(g):
 class G:
     def __init__(self, lv, cache):
         self.lv = lv
-        self.D = os.path.join(lv, 'LeanVM', 'Guest', 'Data')
-        self.LD = os.path.join(lv, 'LeanVM', 'Guest', 'Memory')
+        self.D = os.path.join(lv, 'Guest', 'Data')
+        self.LD = os.path.join(lv, 'Guest', 'Memory')
         self.fns = core.load(self.D, cache)
         checker.set_pows(core.load_pows(self.D))
         self.pm = core.load_pmax(self.D)
@@ -91,11 +91,11 @@ class G:
         assert m and [int(x) for x in m.group(1).split(',')] == self.C, \
             'Data.armMax (B2C.xmssArmC) is not %s: rerun guest-cert' % self.C
         # The entry function's frame: its cells, then the jump table `__jump_tables` writes (one `SET` per slot).
-        bc = open(os.path.join(lv, 'LeanVM', 'Guest', 'Data', 'Functions.lean'), encoding='utf-8').read()
+        bc = open(os.path.join(lv, 'Guest', 'Data', 'Functions.lean'), encoding='utf-8').read()
         self.jt_sets = int(re.search(r'⟨"__jump_tables", 0, (\d+),', bc).group(1))
         self.jt_base = self.fsz[1]
         first = re.search(r'def f0c0 : List LeanIsaInstruction := \[\s*\.setConstant \(a (\d+)\) ',
-                          open(os.path.join(lv, '..', 'Statement', 'Data', 'Bytecode00.lean'), encoding='utf-8').read())
+                          open(os.path.join(lv, 'Guest', 'Statement', 'Data', 'Bytecode00.lean'), encoding='utf-8').read())
         assert first and int(first.group(1)) == self.jt_base, \
             'the jump table does not start at the entry function\'s frame size'
         self.main_frame = self.jt_base + self.jt_sets
@@ -115,7 +115,7 @@ class G:
 
     def min_open_log(self):
         """The smallest stack log the guest opens, `B1.Whir.minOpenLog` (Whir/Split.lean)."""
-        m = re.search(r"^abbrev minOpenLog : ℕ := (\d+)$", open(os.path.join(self.lv, "LeanVM", "Guest", "B1", "Whir", "Split.lean"),
+        m = re.search(r"^abbrev minOpenLog : ℕ := (\d+)$", open(os.path.join(self.lv, "Guest", "Functions", "Whir", "Split.lean"),
                       encoding="utf-8").read(), re.M)
         assert m, "no minOpenLog in Whir/Split.lean"
         return int(m.group(1))
@@ -210,9 +210,9 @@ def cmd_loops(g):
         e = 'none' if f[1] is None else 'some none' if f[1][1] is None else 'some (some %d)' % f[1][1]
         return '%s, %s' % ('true' if f[0] else 'false', e)
     assert all(f[0] or f[1] is None for f in facts), 'a function with an end but no loop flag'
-    data = family.header('LeanVM.Guest.Memory.GuestLoops.Data',
+    data = family.header('Guest.Memory.GuestLoops.Data',
                          'Each function of the guest\'s core IR\'s loop flag and end, by index.',
-                         'public import LeanVM.Guest.Memory.Static\n')
+                         'public import Guest.Memory.Static\n')
     data += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Guest.Memory\n\n@[expose] public section\n\n'
     data += family.tree_defs('loopT', 'Bool × Option (Option ℕ)', [(i, f) for i, f in enumerate(facts) if f[0]], lit,
                              'The loop helpers\' loop flags and ends, by index.') + '\n'
@@ -226,7 +226,7 @@ def cmd_loops(g):
     family.write_family(g.LD, g.fns, 'GuestLoops', 'loops', data, 'fun j fn => Res.loopFactsF fn == Data.loopsJ j', None,
                         lambda i: costs[i], RB=MB / 3, MB=MB,
                         doc='Every function of the guest\'s core IR has the loop facts `Data.loopsJ` lists.',
-                        imp='LeanVM.Guest.CoreMode.Fam.LoopFast')
+                        imp='Guest.CoreMode.Fam.LoopFast')
     print('loops: %d loop helpers' % sum(1 for f in facts if f[0]))
 
 
@@ -234,9 +234,9 @@ def cmd_words(g):
     fs = g.fs_words()
     cert = g.words_certs()
     lit = writelean.lean_cert
-    data = family.header('LeanVM.Guest.Memory.GuestWords.Data',
+    data = family.header('Guest.Memory.GuestWords.Data',
                          'The certificates counting words of the guest\'s core IR by index, and the frame sizes.',
-                         'public import LeanVM.Guest.Memory.Static\npublic import LeanVM.Guest.Renumber\n')
+                         'public import Guest.Memory.Static\npublic import Guest.Renumber\n')
     data += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Guest.Memory\n\n@[expose] public section\n\n'
     data += family.tree_defs('wcertT', 'Cert', [(i, cert[g.fns[i]['name']]) for i in range(g.N) if g.fns[i]['name'] in cert],
                              lit, 'The certificates, by index.') + '\n'
@@ -310,10 +310,10 @@ def cmd_cnt(g):
     S, fams = g.cnt_certs(static_names() + fam_roots(g))
     certs = [cert for _, _, _, _, cert in fams]
     oms = [om for _, _, _, om, _ in fams]
-    data = family.header('LeanVM.Guest.Memory.GuestCnt.Data',
+    data = family.header('Guest.Memory.GuestCnt.Data',
                          'The certificates counting each opcode\'s instructions of the guest\'s core IR by index, a\n'
                          '  coordinate per opcode in `Opcode`\'s order, and the frames\' weights.',
-                         'public import LeanVM.Guest.Memory.StaticVec\npublic import LeanVM.Guest.Renumber\n')
+                         'public import Guest.Memory.StaticVec\npublic import Guest.Renumber\n')
     data += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Guest.Memory\n\n@[expose] public section\n\n'
     items = [(i, g.fns[i]['name']) for i in range(g.N) if g.fns[i]['name'] in S]
     data += family.tree_defs('cntT', 'CertV × Vec', items,
@@ -405,7 +405,7 @@ def cmd_static(g, wcert=None, fams=None):
                  'theorem kw%s_loopRunLe : LoopRunLe B2C.fs %d %d :=\n'
                  '  kw_loopRunLe_of %s\n' % (n, c[3][0], N, g.fid(n), c[3][0], hcf(None, n, c, 'w')))
     o.append('end\nend LeanVM.Guest.Count\n')
-    path = os.path.join(g.lv, 'LeanVM', 'Guest', 'Count', 'Static.lean')
+    path = os.path.join(g.lv, 'Guest', 'Count', 'Static.lean')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     write_tpl(path, '\n'.join(o))
     print('static: wrote', path)
@@ -414,7 +414,7 @@ def cmd_static(g, wcert=None, fams=None):
 
 def cmd_words_by_index(g):
     tab = ''.join(h(g) for h in vscount.fnrules.hooks('count_words_by_name'))
-    path = os.path.join(g.lv, 'LeanVM', 'Guest', 'Count', 'Words.lean')
+    path = os.path.join(g.lv, 'Guest', 'Count', 'Words.lean')
     write_tpl(path, tpl('Words.lean').replace('@TABLES@', tab).replace('NFNS', str(g.N)))
     print('words by index: %d functions' % g.N)
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.BusShare
+  Zkvm.EndToEnd.Complete.BusShare
 
   The honest prover of the bus phase's bytecode share: the program's share of a bytecode leaf,
   reduced by a sumcheck over the tuple slot to one value of the stacked bytecode, which the
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.BusFramework
-public import LeanVM.Protocol.Keccak.Multilinear
-import LeanVM.ToMathlib.Finset
+public import Zkvm.EndToEnd.Complete.BusFramework
+public import Zkvm.Piop.Keccak.Multilinear
+import Iop.ToMathlib.Finset
 
 /-!
 # The bytecode's share

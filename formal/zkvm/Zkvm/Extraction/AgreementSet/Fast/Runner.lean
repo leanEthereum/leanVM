@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Protocol.Extraction.AS.Fast.Keys
-public import LeanVM.Ram.Tables.Pow
-public import LeanVM.Protocol.Extraction.AS.Fast.Keccak
-public import LeanVM.Protocol.Extraction.Fast.RunVec
+public import Zkvm.Extraction.AgreementSet.Fast.Keys
+public import Zkvm.Cost.Tables.Pow
+public import Zkvm.Extraction.AgreementSet.Fast.Keccak
+public import Zkvm.Extraction.Fast.RunVec
 
 /-!
 # The candidate run, on the dictionary

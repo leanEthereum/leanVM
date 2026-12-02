@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Main.RawAtP
+  Guest.Functions.Main.RawAtP
 
   `main_loop2` (leanXMSS) placed with its pops (`CompleteAtDP`): each iteration its raw index, then its signature's check's entries (`Sig.xSegPops`), iteration by iteration.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.RawAt
-public import LeanVM.Guest.B1.Main.CompleteP
-public import LeanVM.Guest.B1.Sig.XmssSigPops
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.RawAt
+public import Guest.Functions.Main.CompleteP
+public import Guest.Functions.Sig.XmssSigPops
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop2»
+public import Guest.Data.NameStrings
 
 /-!
 # `main_loop2`, placed with its pops

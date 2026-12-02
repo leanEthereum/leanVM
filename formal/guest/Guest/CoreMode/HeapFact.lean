@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.CoreMode.HeapFact
+  Guest.CoreMode.HeapFact
 
   The heap check's facts, one at a time: what each says, and the pass's state as a set of them.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapCStmt
-public import LeanVM.Guest.TrieFacts
+public import Guest.CoreMode.HeapCStmt
+public import Guest.TrieFacts
 
 /-!
 # The heap check's facts, one at a time

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.PlainComplete41
+  Guest.Functions.KeccakGkr.PlainComplete41
 
   `keccak_plain_rounds__L4_L1`, completely, and both specializations: `keccak_plain_rounds`'
   completeness.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.PlainComplete60
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_plain_rounds__L4_L1»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.KeccakGkr.PlainComplete60
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_plain_rounds__L4_L1»
+public import Guest.Data.NameStrings
 
 /-!
 # `keccak_plain_rounds__L4_L1`, completely

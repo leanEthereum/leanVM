@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.Merkle
+  Guest.Functions.Sig.Merkle
 
   A 64-byte `keccak` of four cells is their hash, and a Merkle path's forward fold is the schemes'
   fold.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsSound
-public import LeanVM.Guest.B1.Sig.XmssScheme
+public import Guest.Functions.Sig.WotsSound
+public import Guest.Functions.Sig.XmssScheme
 
 /-!
 # Merkle paths, sound

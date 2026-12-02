@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonFields5
+  Guest.Functions.Whir.CHonFields5
 
   OsHonest's `static` field: each level's `opening_queries` witnesses on the honest run.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonFields4
-public import LeanVM.Guest.B1.Whir.HsScale
-import LeanVM.Guest.Value.FieldBits
+public import Guest.Functions.Whir.CHonFields4
+public import Guest.Functions.Whir.HsScale
+import Guest.Value.FieldBits
 
 /-!
 # The queries' static facts

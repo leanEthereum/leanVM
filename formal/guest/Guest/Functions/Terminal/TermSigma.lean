@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.TermSigma
+  Guest.Functions.Terminal.TermSigma
 
   `check_opening_terminal`'s honest valuation: on a memory holding the caller's words (its
   precondition `TermPre`), its buffers and its callees' results, every statement holds, every
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.TermEval
-public import LeanVM.Protocol.EndToEnd.Complete.BusStack
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Terminal.TermEval
+public import Zkvm.EndToEnd.Complete.BusStack
+import Guest.ValRef
+import Guest.Data.ValNames.«check_opening_terminal»
+public import Guest.Data.NameStrings
 
 /-!
 # The terminal's honest valuation

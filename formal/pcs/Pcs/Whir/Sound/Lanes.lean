@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Sound.Lanes
+  Pcs.Whir.Sound.Lanes
 
   The verifier's lane arithmetic as folds of integer-indexed oracles: `dot(row, eq_kernel(s))`
   and `multilinear_eval(table, s)` are the row folded by the challenges, low bit first; and the
@@ -8,14 +8,14 @@
 
 module
 
-import LeanVM.Protocol.Whir.Sound.Weights
-public import LeanVM.Protocol.Whir.Sound.Sumcheck
+import Pcs.Whir.Sound.Weights
+public import Pcs.Whir.Sound.Sumcheck
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import Mathlib.Tactic
-import LeanVM.ToMathlib.Finset
-import LeanVM.ToMathlib.List
-public import LeanVM.Protocol.Verifier.EqKernel
+import Iop.ToMathlib.Finset
+import Iop.ToMathlib.List
+public import Iop.Verifier.EqKernel
 
 /-!
 # Lanes and folds

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLocRows
+  Guest.CoreMode.HeapLocRows
 
   Every row of the lean heap walk's tables holds on its scope: by strong induction on the order the rows are
   established in.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocStep
-public import LeanVM.Guest.CoreMode.HeapLocSpec
+public import Guest.CoreMode.HeapLocStep
+public import Guest.CoreMode.HeapLocSpec
 
 /-!
 # The rows hold on their scopes

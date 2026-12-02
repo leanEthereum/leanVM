@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Kit
+public import Cost.Price.Kit
 
 /-!
 # Price models of the extractor's assembly: the kit

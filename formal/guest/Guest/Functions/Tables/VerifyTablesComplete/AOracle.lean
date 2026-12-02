@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.AOracle
+  Guest.Functions.Tables.VerifyTablesComplete.AOracle
 
   `verify_tables`' honest oracle, explicitly: a table of the values it answers.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.ADefs
+public import Guest.Functions.Tables.VerifyTablesComplete.ADefs
 
 /-!
 # The honest oracle

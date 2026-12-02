@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.FrameLit
+  Guest.CoreMode.FrameLit
 
   `frame_fn%`: the declarations `scripts/core-mode/frame_gen.py` writes for each function on the core
   route checked whole, written once here so that the generated modules state them in a line or two.

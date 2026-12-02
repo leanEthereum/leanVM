@@ -1,15 +1,15 @@
 module
 
-public import Statement.Prover.Columns
-public import LeanVM.Arithmetization.Completeness.Theorem
-public import LeanVM.Protocol.Extraction.Run
-public import LeanVM.Protocol.EndToEnd.Front.LayoutStack
-public import Statement.LeanVm
-public import LeanVM.Arithmetization.Completeness.Witness
-public import LeanVM.Protocol.LeanIsa.Complete
-public import LeanVM.Protocol.EndToEnd.Complete.Claims
-public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
-public import LeanVM.Protocol.EndToEnd.Complete.Small
+public import Zkvm.Statement.Prover.Columns
+public import Zkvm.Piop.Arithmetization.Completeness.Theorem
+public import Zkvm.Extraction.Run
+public import Zkvm.EndToEnd.Front.LayoutStack
+public import Zkvm.Statement.LeanVm
+public import Zkvm.Piop.Arithmetization.Completeness.Witness
+public import Zkvm.Piop.LeanIsa.Complete
+public import Zkvm.EndToEnd.Complete.Claims
+public import Zkvm.EndToEnd.Front.LayoutInstance
+public import Zkvm.EndToEnd.Complete.Small
 
 -- LeanVM/Prover/WitnessRun.lean
 section

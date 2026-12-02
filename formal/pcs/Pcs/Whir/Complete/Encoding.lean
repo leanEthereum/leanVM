@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Complete.Encoding
+  Pcs.Whir.Complete.Encoding
 
   The honest words of a WHIR opening and what the verifier reads from them: the stack's level-0
   word and the folded levels' words, the rows an opening returns, the sum a level's queries
@@ -8,13 +8,13 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Complete.Tables
-import LeanVM.Protocol.Whir.ColumnWeight
-public import LeanVM.Protocol.EndToEnd.Candidates
-public import Statement.Verifier.Whir
-public import LeanVM.Protocol.Compile.Prog
-import LeanVM.Protocol.Whir.SubspaceAt
-import LeanVM.Protocol.Whir.Sound.Spec
+public import Iop.Verifier.Tables
+import Pcs.Whir.ColumnWeight
+public import Pcs.Whir.Candidates
+public import Pcs.Statement.Whir
+public import Iop.RoundByRound.Prog
+import Pcs.Whir.SubspaceAt
+import Pcs.Whir.Sound.Spec
 
 /-!
 # The honest words

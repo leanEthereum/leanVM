@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Ring.CompleteB
+  Guest.Functions.Ring.CompleteB
 
   `ring_switch_target` and `ring_switch_weight` complete, placed, within a bound (`CompleteAtB`):
   their frame, their chain and their loop's or `rs_eq_run`'s words.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Ring.WeightComplete
-public import LeanVM.Guest.B1.Tables.FlatAtT
-public import LeanVM.Guest.B1.KeccakGkr.FlatGB
-public import LeanVM.Guest.Memory.SizeTotal
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«ring_switch_weight»
+public import Guest.Functions.Ring.WeightComplete
+public import Guest.Functions.Tables.FlatAtT
+public import Guest.Functions.KeccakGkr.FlatGB
+public import Guest.Memory.SizeTotal
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«ring_switch_weight»
 
 /-!
 # The ring switch, placed, within a bound

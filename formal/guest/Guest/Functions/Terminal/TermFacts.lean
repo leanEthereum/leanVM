@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.TermFacts
+  Guest.Functions.Terminal.TermFacts
 
   `check_opening_terminal`'s body, checked by the kernel for its completeness: its evaluation
   pattern, its stores, its buffers, its calls.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.Holds
-public import LeanVM.Guest.B1.Fwd.Canon
-public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Terminal.Holds
+public import Guest.Functions.ForwardEval.Canon
+public import Guest.Functions.Tables.FlatAt
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«check_opening_terminal»
+import Guest.StmtsAppend
 
 /-!
 # `check_opening_terminal`'s body, for completeness

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SpWotsLayout
+  Guest.Functions.Sig.SpWotsLayout
 
   Where `sp_wots`'s template (`SpWotsT`) puts its groups, its arms and its chains' starts: the
   groups' base, the arms' bases, and the value each chain's start is hinted into, for given digit
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SpWotsT
-public import LeanVM.Guest.B1.Sig.WotsGroup
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sp_wots»
+public import Guest.Functions.Sig.SpWotsT
+public import Guest.Functions.Sig.WotsGroup
+import Guest.ValRef
+import Guest.Data.ValNames.«sp_wots»
 
 /-!
 # `sp_wots`'s layout

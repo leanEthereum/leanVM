@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Soundness.StateWalk
+  Zkvm.Piop.Arithmetization.Soundness.StateWalk
 
   The state channel of a satisfying witness: every row of the six tables is a step of the program
   over the committed image, and the balanced state pair contains a run from the initial to the
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Arithmetization.Soundness.MemChannel
-public import LeanVM.Arithmetization.Soundness.Walk
+public import Zkvm.Piop.Arithmetization.Soundness.MemChannel
+public import Zkvm.Piop.Arithmetization.Soundness.Walk
 
 @[expose] public section
 

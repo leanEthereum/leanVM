@@ -1,11 +1,11 @@
 module
 
-public import Statement.LeanVm
-public import LeanVM.Prover.End
-public import LeanVM.Protocol.Rpm.Generic
+public import Zkvm.Statement.LeanVm
+public import Zkvm.Prover.End
+public import Zkvm.FiatShamir.Rpm.Generic
 import Common.Linear
-import LeanVM.Protocol.EndToEnd.Complete.Theorem
-import LeanVM.Protocol.LeanIsa.Complete
+import Zkvm.EndToEnd.Complete.Theorem
+import Zkvm.Piop.LeanIsa.Complete
 
 @[expose] public section
 

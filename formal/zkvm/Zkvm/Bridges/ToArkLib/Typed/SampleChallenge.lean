@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Typed.SampleChallenge
+  Zkvm.Bridges.ToArkLib.Typed.SampleChallenge
 
   The typed component with one round, a verifier challenge: the verifier checks the statement,
   draws the challenge uniformly and maps the statement by it, leaving the oracles and the witness
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Typed.Component
+public import Zkvm.Bridges.ToArkLib.Typed.Component
 public import VCVio.OracleComp.Constructions.SampleableType
 
 /-!

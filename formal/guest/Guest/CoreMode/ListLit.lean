@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.ListLit
+  Guest.CoreMode.ListLit
 
   `list_mem% i` and `fa%[h₀, …]`: the proof terms of a list literal's membership and of a fact of each
   of its elements, written once here so that the generated modules state them by position.

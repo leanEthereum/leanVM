@@ -1,5 +1,5 @@
-import Statement.Corollaries
-import LeanVM.Protocol.EndToEnd.Complete.Fixed
+import Guest.Statement.Corollaries
+import Zkvm.EndToEnd.Complete.Fixed
 
 /-!
 # The guest's prover's completeness on a fixed choice

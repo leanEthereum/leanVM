@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.Frame
+  Guest.BytecodeLevel.Frame
 
   What the honest memory holds of an instance's frame: every value its path names at its cell,
   the fixed cells' words, from the sharing check.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B2C.Static
-public import LeanVM.Guest.CheckStatic
-public import LeanVM.Guest.Value.Tower
-public import LeanVM.Guest.Memory.HonestX
+public import Guest.BytecodeLevel.Static
+public import Guest.CheckStatic
+public import Guest.Value.Tower
+public import Guest.Memory.HonestX
 import Mathlib.Data.List.GetD
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Data.NameStrings
 
 /-!
 # The frame an instance runs on

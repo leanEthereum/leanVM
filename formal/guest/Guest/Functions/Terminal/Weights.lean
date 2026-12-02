@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.Weights
+  Guest.Functions.Terminal.Weights
 
   The weights `check_opening_terminal` batches, factored as the guest computes them: a committed
   column's claim, a `q_keccak` lane's claim and the ring switch's claim.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Guest.B1.Terminal.EqMath
-public import LeanVM.Guest.B1.Terminal.Sum
-import LeanVM.ToMathlib.List
+public import Zkvm.Verifier.Claims
+public import Guest.Functions.Terminal.EqMath
+public import Guest.Functions.Terminal.Sum
+import Iop.ToMathlib.List
 
 /-!
 # The claims' weights, factored

@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Main.MainHonestT
+  Guest.Functions.Main.MainHonestT
 
   The predicates on `main`'s callees' trees on a node's honest run.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainHonestEnd
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainHonestEnd
+public import Guest.AcceptableChild
+public import Guest.Data.NameStrings
 
 /-!
 # The predicates on `main`'s callees' trees

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CLvMsg
+  Guest.Functions.Whir.CLvMsg
 
   A level's message honestly: the final lane by `opening_message` with its nonce, and a
   non-final level's next commitment, out-of-domain points and values and query nonce.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CBlk
-public import LeanVM.Guest.B1.Whir.Commit
-public import LeanVM.Guest.B1.Whir.CCalls
+public import Guest.Functions.Whir.CBlk
+public import Guest.Functions.Whir.Commit
+public import Guest.Functions.Whir.CCalls
 
 /-!
 # A level's message, honestly

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Batch.Def
+  Guest.Batch.Def
 
   The batching as a program of the verifier's language, on the stream of the children's cells and
   the hints: the form the random-oracle proof runs (`Rom.lean`). `batch`
@@ -8,8 +8,8 @@
 
 module
 
-public import Statement.LeanVmGuestProver
-public import LeanVM.Facts.BytecodeShape
+public import Guest.Statement.LeanVmGuestProver
+public import Guest.Facts.BytecodeShape
 
 namespace LeanVM.Guest.Batch
 

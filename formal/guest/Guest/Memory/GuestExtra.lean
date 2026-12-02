@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.GuestExtra
+  Guest.Memory.GuestExtra
 
   The deployed guest's hint-only cells (`Bridge.extraOf`) are fresh, and each names one value:
   `ExtraFresh` and the value premise of `extra_read`, from a kernel check over the functions'
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.DischargeE
-public import LeanVM.Guest.Bridge.ProgAlDefs
-public import LeanVM.Guest.B2C.KFacts
+public import Guest.Memory.DischargeE
+public import Guest.Bridge.ProgAlDefs
+public import Guest.BytecodeLevel.KFacts
 
 /-!
 # The guest's hint-only cells

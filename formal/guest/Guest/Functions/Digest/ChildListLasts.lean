@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Digest.ChildListLasts
+  Guest.Functions.Digest.ChildListLasts
 
   The bodies of `child_claim_list_last__L{k}`, `k ≤ 16`, checked in one kernel evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListDefs
+public import Guest.Functions.Digest.ChildListDefs
 
 namespace LeanVM.Guest.B1.Digest
 

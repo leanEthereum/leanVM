@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.DecodeR.CoverFacts
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+public import Guest.DecodeR.CoverFacts
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
 
 /-!
 # The counts the readers read, on a valid execution

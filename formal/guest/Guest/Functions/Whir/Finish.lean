@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.Finish
+  Guest.Functions.Whir.Finish
 
   The body after the closing rounds: the final lane at the tail challenges, the point, the basis
   rows, the residual sums, the out-of-domain weights and the returns, against the Spec's
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.InnerAlg
-public import LeanVM.Guest.B1.Whir.FinishSplit
-public import LeanVM.Guest.B1.Whir.Point
-public import LeanVM.Guest.B1.Eq.MeaningP
-public import LeanVM.Guest.B1.Whir.HsScale
+public import Guest.Functions.Whir.InnerAlg
+public import Guest.Functions.Whir.FinishSplit
+public import Guest.Functions.Whir.Point
+public import Guest.Functions.Eq.MeaningP
+public import Guest.Functions.Whir.HsScale
 
 /-!
 # The finish

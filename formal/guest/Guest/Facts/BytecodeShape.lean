@@ -1,13 +1,13 @@
 /-
-  LeanVM.Facts.BytecodeShape
+  Guest.Facts.BytecodeShape
 
   A deferred claim of the bytecode's shape.
 -/
 
 module
 
-public import Statement.LeanVmGuest
-public import LeanVM.Protocol.Verifier.ClaimHolds
+public import Guest.Statement.LeanVmGuest
+public import Zkvm.Verifier.ClaimHolds
 
 @[expose] public section
 

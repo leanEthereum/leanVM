@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Budget.MvCount
+  Guest.CompletenessBounds.MvCount
 
   `main`'s `da_verify` and `claim_list_digest`, their instructions per opcode by their trees'
   shapes (B1's `Da.dvNH`, `Main.clHonest`): each callee by its static count from the `V` count
@@ -8,24 +8,24 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Count.MvCountChkX
-public import LeanVM.Guest.Count.MvCountChkM
-public import LeanVM.Guest.Count.MvCountChkS
-public import LeanVM.Guest.Count.MvCountChkD
-public import LeanVM.Guest.Count.MvCountChkJ
-public import LeanVM.Guest.Count.MvCountChkK
-public import LeanVM.Guest.Budget.VsCount
-public import LeanVM.Guest.Budget.MainCount
-public import LeanVM.Guest.Count.Static
-public import LeanVM.Guest.B1.Da.DvShape
-public import LeanVM.Guest.GuestConst
-public import LeanVM.Guest.B1.Main.MainGoalsClT
+public import Guest.CoreRef
+public import Guest.Count.MvCountChkX
+public import Guest.Count.MvCountChkM
+public import Guest.Count.MvCountChkS
+public import Guest.Count.MvCountChkD
+public import Guest.Count.MvCountChkJ
+public import Guest.Count.MvCountChkK
+public import Guest.CompletenessBounds.VsCount
+public import Guest.CompletenessBounds.MainCount
+public import Guest.Count.Static
+public import Guest.Functions.Da.DvShape
+public import Guest.GuestConst
+public import Guest.Functions.Main.MainGoalsClT
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_pad»
-public import LeanVM.Guest.Data.NameStrings
+import Guest.Data.Consts
+import Guest.ValRef
+import Guest.Data.ValNames.«da_pad»
+public import Guest.Data.NameStrings
 
 /-!
 # `da_verify`'s and the claim lists' instructions

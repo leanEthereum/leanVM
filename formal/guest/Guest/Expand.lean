@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Expand
+  Guest.Expand
 
   The zkDSL front end in Lean: a source function and its `Const` arguments to the core IR function
   the compiler lowers, by the compiler's own rules (`crates/lean_compiler/src/lower.rs` and
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.Source
-public import LeanVM.Guest.Core
+public import Guest.Source
+public import Guest.Core
 
 /-!
 # Expansion

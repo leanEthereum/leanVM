@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsHL5
+  Guest.Functions.Main.MainGoalsHL5
 
   `main`'s honest children loop `main_loop4`: each child as the loop needs it at `main`'s words.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsHKid
-public import LeanVM.Guest.AcceptableChild
-import LeanVM.ToMathlib.List
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainGoalsHKid
+public import Guest.AcceptableChild
+import Iop.ToMathlib.List
+public import Guest.Data.NameStrings
 
 /-!
 # The children loop on an honest run

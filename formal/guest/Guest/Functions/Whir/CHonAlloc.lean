@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonAlloc
+  Guest.Functions.Whir.CHonAlloc
 
   Where open_stacked's body allocates, block by block, and the buffers' pointers and sizes in
   order.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinEval
-public import LeanVM.Guest.B1.Whir.CHead
-public import LeanVM.Guest.B1.Place.OsProtoSpec
-public import LeanVM.Guest.B1.Place.OsBos
+public import Guest.Functions.Whir.CFinEval
+public import Guest.Functions.Whir.CHead
+public import Guest.Functions.Place.OsProtoSpec
+public import Guest.Functions.Place.OsBos
 
 /-!
 # The body's allocations

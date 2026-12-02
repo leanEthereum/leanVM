@@ -1,23 +1,23 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_tables.Sound
+  Guest.CoreMode.Fn.verify_tables.Sound
 
   `verify_tables`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its exponent facts, its rounds loop's cursor, its divisors, its families.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.EndExecCoreSt
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.EndExecCoreVt
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.ExpQv
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtL
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtG
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.Data
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.Fam
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.EndExecCoreRes
+public import Guest.EndExecCoreSt
+public import Guest.CoreMode.Fn.verify_tables.EndExecCoreVt
+public import Guest.CoreMode.Fn.verify_tables.ExpQv
+public import Guest.CoreMode.Fn.verify_tables.ResVtL
+public import Guest.CoreMode.Fn.verify_tables.ResVtG
+public import Guest.CoreMode.Fn.verify_tables.Data
+public import Guest.CoreMode.Fn.verify_tables.Fam
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+import Guest.Data.ValNames.«verify_tables_loop0»
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 

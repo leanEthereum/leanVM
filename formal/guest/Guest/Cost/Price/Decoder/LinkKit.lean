@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.Decoder.CompiledEntry
-public import LeanVM.Ram.Price.Extractor.LinkKit
-public import LeanVM.Ram.Price.Decoder.CellTabs
+public import Guest.Cost.Decoder.CompiledEntry
+public import Zkvm.Cost.Price.Extractor.LinkKit
+public import Guest.Cost.Price.Decoder.CellTabs
 public meta import Lean.Elab.Tactic
 
 /-!

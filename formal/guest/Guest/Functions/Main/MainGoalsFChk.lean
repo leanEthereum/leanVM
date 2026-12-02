@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsFChk
+  Guest.Functions.Main.MainGoalsFChk
 
   `main`'s first loops (`main_loop0`, `main_loop1`), checked by kernel evaluation: their places in
   the program, their loop shape, and that they place nothing.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.B1.Digest.LoopComplete
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.B1.Digest.Lists
+public import Guest.Memory.Uniform
+public import Guest.Functions.Digest.LoopComplete
+public import Guest.Data.NameStrings
+import Guest.Functions.Common.Find
+import Guest.Functions.Digest.Lists
 
 /-!
 # `main`'s first loops, checked

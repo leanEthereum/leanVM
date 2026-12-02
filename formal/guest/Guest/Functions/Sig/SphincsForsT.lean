@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsForsT
+  Guest.Functions.Sig.SphincsForsT
 
   The FORS trees, their key `T_k`, the hypertree's paths and a layer of `verify_sig_lean_sphincs`
   as templates (`lean_ethereum.py`), with the values
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.Shapes
-public import LeanVM.ToMathlib.Prod
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Sig.Shapes
+public import Zkvm.ToMathlib.Prod
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # FORS, the paths and a layer as templates

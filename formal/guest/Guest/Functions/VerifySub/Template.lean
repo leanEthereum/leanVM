@@ -1,20 +1,20 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Template
+  Guest.Functions.VerifySub.Template
 
   `verify_sub`'s body as a template, section by section.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Interface
-public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.B1.VerifySub.GrindOff
-public import LeanVM.Guest.B1.Whir.Split
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-public import LeanVM.Guest.B1.Tables.InterfaceP
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.Interface
+public import Guest.Functions.FiatShamir.Templates
+public import Guest.Functions.VerifySub.GrindOff
+public import Guest.Functions.Whir.Split
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
+public import Guest.Functions.Tables.InterfaceP
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_sub` as a template

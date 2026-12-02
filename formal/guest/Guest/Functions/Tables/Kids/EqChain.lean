@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Tables.Kids.EqChain
+  Guest.Functions.Tables.Kids.EqChain
 
   `eq_prefix_chain` loads from any region holding the runs it reads and writes.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Tables.Kids.Walk
-public import LeanVM.Guest.B1.Tables.Kids.Families
-public import LeanVM.Guest.B1.Eq.EqPrefix
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«eq_prefix_chain»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Tables.Kids.Walk
+public import Guest.Functions.Tables.Kids.Families
+public import Guest.Functions.Eq.EqPrefix
+import Guest.ValRef
+import Guest.Data.ValNames.«eq_prefix_chain»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `eq_prefix_chain`, loading from a region

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Budget.MainExact
+  Guest.CompletenessBounds.MainExact
 
   `MainExactHyp`, proved: `main`'s families complete by trees exact at every node, with no hypothesis left.
 -/
 
 module
 
-public import LeanVM.Guest.Budget.ClosedPE
-public import LeanVM.Guest.B1.KeccakGkr.VkCWE
+public import Guest.CompletenessBounds.ClosedPE
+public import Guest.Functions.KeccakGkr.VkCWE
 
 /-!
 # `main` exact

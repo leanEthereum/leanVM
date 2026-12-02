@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.H.VtRun
+  Guest.Functions.VerifySub.Honest.VtRun
 
   An accepting run of `tablesSeg` on a claimed evaluator, read back: the words it reads, phase by
   phase, the claim at the bytecode share's point and value, and the sponge it ends on.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.AHon
-public import LeanVM.Guest.B1.Tables.Vt.AsmForms
-public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
+public import Guest.Functions.Tables.VerifyTablesComplete.AHon
+public import Guest.Functions.Tables.VerifyTables.AsmForms
+public import Guest.Functions.Tables.VerifyTables.SpecLayout
 
 /-!
 # `tablesSeg`, read back

@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.CoreMode.SigTrie
-public import LeanVM.Guest.Data.Pows
-public import LeanVM.Guest.CoreMode.GlueG
+public import Guest.CoreMode.SigTrie
+public import Guest.Data.Pows
+public import Guest.CoreMode.GlueG
 
 /-!
 # A core-route function's environment

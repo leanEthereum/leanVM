@@ -1,22 +1,22 @@
 /-
-  LeanVM.Guest.Bridge.ProgAl
+  Guest.Bridge.ProgAl
 
   The deployed guest's functions align: `ProgAl guestProgram coreProgram alignA`, with `main` entered at `mainEntry`, a premise of the tree track's trace on the program.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.ProgAl.All
-public import LeanVM.Guest.Bridge.ProgAlKeys
-public import LeanVM.Guest.B2C.FrameAll
-public import LeanVM.Guest.B2C.FnIdx
-public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.CheckSplit
-public import LeanVM.Guest.Exec
-public import LeanVM.Guest.JumpTable
-import all LeanVM.Guest.Data.Functions
-import all Statement.Data.AdviceHints
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Bridge.ProgAl.All
+public import Guest.Bridge.ProgAlKeys
+public import Guest.BytecodeLevel.FrameAll
+public import Guest.BytecodeLevel.FnIdx
+public import Guest.BytecodeLevel.Cells
+public import Guest.CheckSplit
+public import Guest.Exec
+public import Guest.JumpTable
+import all Guest.Data.Functions
+import all Guest.Statement.Data.AdviceHints
+public import Guest.Data.NameStrings
 
 /-!
 # The deployed guest's alignment

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.NotStored
+  Guest.Functions.Tables.VerifyTablesComplete.NotStored
 
   Whether a read is one of `verify_tables`' stores, decided fast: by its numbers (`Fwd.notStoredB`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.Stores
-public import LeanVM.Guest.B1.Fwd.NotStored
+public import Guest.Functions.Tables.VerifyTablesComplete.Stores
+public import Guest.Functions.ForwardEval.NotStored
 
 /-!
 # A read that is not a store

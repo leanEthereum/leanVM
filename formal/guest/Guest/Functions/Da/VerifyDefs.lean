@@ -1,24 +1,24 @@
 /-
-  LeanVM.Guest.B1.Da.VerifyDefs
+  Guest.Functions.Da.VerifyDefs
 
   The checks of `da_verify`'s body, of its loops and of `da_pad`'s.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.BlobDefs
-public import LeanVM.Guest.B1.Main.Body
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.GuestConst
+public import Guest.Functions.Da.BlobDefs
+public import Guest.Functions.Main.Body
+public import Guest.Data.NameStrings
+public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_pad»
-import LeanVM.Guest.Data.ValNames.«da_pad_loop0»
-import LeanVM.Guest.Data.ValNames.«da_verify»
-import LeanVM.Guest.Data.ValNames.«da_verify_loop0»
-import LeanVM.Guest.Data.ValNames.«da_weights»
-import LeanVM.Guest.StmtsAppend
+import Guest.Data.Consts
+import Guest.ValRef
+import Guest.Data.ValNames.«da_pad»
+import Guest.Data.ValNames.«da_pad_loop0»
+import Guest.Data.ValNames.«da_verify»
+import Guest.Data.ValNames.«da_verify_loop0»
+import Guest.Data.ValNames.«da_weights»
+import Guest.StmtsAppend
 
 /-!
 # `da_verify`, checked

@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Prover.ExecuteDlog
+public import Isa.Execute.Dlog
 
 /-!
 # The executor's hints are harmless

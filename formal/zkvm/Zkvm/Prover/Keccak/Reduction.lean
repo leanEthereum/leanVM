@@ -1,12 +1,12 @@
 module
 
-public import LeanVM.Prover.Sumcheck
-public import LeanVM.Prover.Mle
-public import Statement.Prover.Keccak
-public import LeanVM.Protocol.Keccak.Complete
-import LeanVM.ToMathlib.Finset
-import LeanVM.ToMathlib.List
-import LeanVM.Protocol.Keccak.Gkr
+public import Zkvm.Prover.Sumcheck
+public import Pcs.Prover.Mle
+public import Zkvm.Statement.Prover.Keccak
+public import Zkvm.Piop.Keccak.Complete
+import Iop.ToMathlib.Finset
+import Iop.ToMathlib.List
+import Zkvm.Piop.Keccak.Gkr
 
 -- LeanVM/Prover/Keccak/Tables.lean
 section

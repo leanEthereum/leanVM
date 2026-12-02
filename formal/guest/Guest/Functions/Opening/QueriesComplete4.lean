@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesComplete4
+  Guest.Functions.Opening.QueriesComplete4
 
   The completeness of one query of `opening_queries`: every statement holds at the honest
   values, and the query's result is its fold (or, at the final level, `0`).
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesComplete1
-public import LeanVM.Guest.B1.Opening.QueriesComplete3
+public import Guest.Functions.Opening.QueriesComplete1
+public import Guest.Functions.Opening.QueriesComplete3
 
 /-!
 # One query, completeness

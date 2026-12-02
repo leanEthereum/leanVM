@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ClaimListCBig2
+  Guest.Functions.Digest.ClaimListCBig2
 
   `claim_list_digest`'s big frame loop `claim_list_chain_loop0`, evaluated: part 2 of `grpcOk`
   (kernel evaluation).
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimListCBigDefs
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«claim_list_chain_loop0»
+public import Guest.Functions.Digest.ClaimListCBigDefs
+import Guest.ValRef
+import Guest.Data.ValNames.«claim_list_chain_loop0»
 
 namespace LeanVM.Guest.B1.Digest
 

@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.CLvB
+  Guest.Functions.Whir.CLvB
 
   A level after its positions honestly: the high part, the queries' dispatch and the glue.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CDisp
-public import LeanVM.Guest.B1.Whir.Witness
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Whir.CDisp
+public import Guest.Functions.Whir.Witness
+import Guest.StmtsAppend
 
 /-!
 # A level after its positions, honestly

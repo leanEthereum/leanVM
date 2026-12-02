@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.ColHeap
+  Guest.CoreMode.ColHeap
 
   The heap check's witness items as columns: the items of a module's functions one per lane, the
   table rows they read gathered by a network, and one lane test for every item at once.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLoc
-public import LeanVM.Guest.Packed.Gather
+public import Guest.CoreMode.HeapLoc
+public import Guest.Packed.Gather
 
 /-!
 # Witness items as columns (pilot)

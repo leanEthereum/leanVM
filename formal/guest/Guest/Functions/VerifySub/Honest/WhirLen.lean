@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.H.WhirLen
+  Guest.Functions.VerifySub.Honest.WhirLen
 
   `open_stacked` on an honest child: the opening's terminal point has the stack's log of
   coordinates, and the callee is complete within its candidate's bound.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.KidsB
-public import LeanVM.Protocol.Verifier.DeferredShape
-public import LeanVM.Protocol.Verifier.WhirTarget
+public import Guest.Functions.VerifySub.Honest.KidsB
+public import Zkvm.Verifier.DeferredShape
+public import Pcs.Verifier.WhirTarget
 
 /-!
 # The opening

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.Ref
+  Guest.CoreMode.Fam.Ref
 
   A node's reference run, the one the executor is to follow: the honest memory of `main`'s honest
   tree, extended by its hints' heap words, a valid execution within `2^30` committed cells, its
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.RefDefs
-public import LeanVM.Guest.Budget.ClosedPE
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fam.RefDefs
+public import Guest.CompletenessBounds.ClosedPE
+public import Guest.Data.NameStrings
 
 /-!
 # The reference run of a node

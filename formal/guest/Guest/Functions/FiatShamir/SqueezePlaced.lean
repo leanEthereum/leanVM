@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Fs.SqueezePlaced
+  Guest.Functions.FiatShamir.SqueezePlaced
 
   `squeeze_point_from__L{n}`, placed and bounded, for every deployed `n`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Fs.LeafPlaced
-public import LeanVM.Guest.B1.Fs.SqueezePoint
+public import Guest.Functions.FiatShamir.LeafPlaced
+public import Guest.Functions.FiatShamir.SqueezePoint
 
 /-!
 # `squeeze_point_from`, placed

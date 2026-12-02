@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.Evals
+  Guest.Functions.Tables.VerifyTables.Evals
 
   `verify_tables`' table evaluations: the 153 words read after the table sumcheck, their
   claims, and the carried sponge after them, from which the public input's challenge is squeezed.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.EvalsT
-public import LeanVM.Guest.B1.Gkr.Root
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTables.EvalsT
+public import Guest.Functions.Gkr.Root
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The table evaluations

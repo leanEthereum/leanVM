@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Count.VsWords
+  Guest.Count.VsWords
 
   `verify_sub`'s callees' words at the deployed frame sizes (`VsWords B2C.fs`), from the words
   certificates (`wSB`, `wSK`), B1-d's terminal words (`TermWordsFs`) and `verify_bus_gkr`'s and
@@ -9,16 +9,16 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Count.StaticW
-public import LeanVM.Guest.B1.VerifySub.WordsB
-public import LeanVM.Guest.Count.Fn.verify_tables
-public import LeanVM.Guest.Count.Fn.verify_bus_gkr
-public import LeanVM.Guest.Count.Fn.check_opening_terminal
-public import LeanVM.Guest.B1.Terminal.TermWordsFs
-public import LeanVM.Guest.B1.Selectors.SharedWeight
-public import LeanVM.Guest.Count.RatioV
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreRef
+public import Guest.Count.StaticW
+public import Guest.Functions.VerifySub.WordsB
+public import Guest.Count.Fn.verify_tables
+public import Guest.Count.Fn.verify_bus_gkr
+public import Guest.Count.Fn.check_opening_terminal
+public import Guest.Functions.Terminal.TermWordsFs
+public import Guest.Functions.Selectors.SharedWeight
+public import Guest.Count.RatioV
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count
 

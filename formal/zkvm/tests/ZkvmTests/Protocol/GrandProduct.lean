@@ -1,8 +1,8 @@
-import LeanVM.Protocol.ToArkLib.GrandProduct
-import LeanVM.Protocol.ToArkLib.Oracles
-import LeanVM.Protocol.Field
-import LeanVM.Protocol.Spine.Slots
-import LeanVMTests.Protocol.Toy
+import Zkvm.Bridges.ToArkLib.GrandProduct
+import Zkvm.Bridges.ToArkLib.Oracles
+import Iop.Field
+import Zkvm.Piop.Spine.Slots
+import ZkvmTests.Protocol.Toy
 
 /-!
 # Grand-product tests

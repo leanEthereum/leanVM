@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Common.Phase
+  Guest.Functions.Common.Phase
 
   One phase of openings at Keccak-256: `openPhaseWithHash` is `openAllWithHash` on a phase of the
   verifier's shape whose positions are the queries.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.RunWithHash
-import LeanVM.Protocol.WithHash
+public import Zkvm.FiatShamir.RunWithHash
+import Zkvm.FiatShamir.WithHash
 
 /-!
 # A phase of openings

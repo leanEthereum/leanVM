@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.ChildShape
+  Guest.ChildShape
 
   A child's announced stack log and rate: which of the guest's opening arms its `verify_sub`
   dispatches to, the parameter a child's share of the budget depends on.
@@ -7,16 +7,16 @@
 
 module
 
-public import Statement.LeanVmGuest
-public import LeanVM.Facts.Guest
+public import Guest.Statement.LeanVmGuest
+public import Guest.Facts.Guest
 public import LeanXmss.Scheme
-public import Statement.LeanSphincs
+public import Sphincs.Statement.LeanSphincs
 public import LeanDa.Scheme
-public import Statement.Fast.Keccak
+public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import LeanVM.Facts.Verifier
-public import LeanVM.Protocol.Verifier
+public import Zkvm.Facts.Verifier
+public import Zkvm.Verifier
 
 namespace LeanVM.Guest
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Ring.WeightComplete
+  Guest.Functions.Ring.WeightComplete
 
   `ring_switch_weight` is complete in the uniform placed form (`CompleteAtD`): it reads the last
   row of the chain `rs_eq_run` returns.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Ring.Weight
-public import LeanVM.Guest.B1.Ring.TargetComplete
-public import LeanVM.Guest.B1.Eq.RsPlaced
-public import LeanVM.Guest.B1.KeccakGkr.FlatG
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«ring_switch_weight»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Ring.Weight
+public import Guest.Functions.Ring.TargetComplete
+public import Guest.Functions.Eq.RsPlaced
+public import Guest.Functions.KeccakGkr.FlatG
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«ring_switch_weight»
+import Guest.StmtsAppend
 
 /-!
 # `ring_switch_weight`, placed

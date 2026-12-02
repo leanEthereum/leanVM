@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.PackLoop
+  Guest.Functions.KeccakGkr.PackLoop
 
   B1 of the pack rounds' loop helpers (`keccak_layer__L1_loop0` .. `keccak_layer__L0_loop1`, two per
   `keccak_layer` specialization): eight equality-mode rounds an iteration, then one an iteration,
@@ -8,14 +8,14 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.Plain
-public import LeanVM.Guest.B1.KeccakGkr.LayerSpec
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop0»
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop1»
-import LeanVM.Guest.KernelLit
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.Plain
+public import Guest.Functions.KeccakGkr.LayerSpec
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L_loop0»
+import Guest.Data.ValNames.«keccak_layer__L_loop1»
+import Guest.KernelLit
+import Guest.StmtsAppend
 
 /-!
 # The pack rounds' loops (`keccak_layer`)

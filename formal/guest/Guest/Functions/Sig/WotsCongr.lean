@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.WotsCongr
+  Guest.Functions.Sig.WotsCongr
 
   The codeword template's walks and layout depend on a chain step only through the chains, steps
   and powers it uses.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.CodewordComplete
+public import Guest.Functions.Sig.CodewordComplete
 
 /-!
 # The codeword's walks, by the steps they use

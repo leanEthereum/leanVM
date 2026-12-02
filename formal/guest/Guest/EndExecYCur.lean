@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecYCur
+  Guest.EndExecYCur
 
   The executor's stream cursor: what each hint and instruction does to it, and the guest's streams
   by name.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Prover.ExecuteHint
-public import LeanVM.Guest.Executor
+public import Isa.Execute.Hint
+public import Guest.Executor
 
 /-!
 # The stream cursor

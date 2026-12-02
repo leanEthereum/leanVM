@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCB
+  Guest.Functions.KeccakGkr.VkCB
 
   `verify_keccak`'s first claim record, completely.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCA
-public import LeanVM.Guest.B1.KeccakGkr.VkFirst
-public import LeanVM.Guest.B1.KeccakGkr.EqTreeC
-public import LeanVM.Guest.B1.KeccakGkr.StoreFacts
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import Guest.Functions.KeccakGkr.VkCA
+public import Guest.Functions.KeccakGkr.VkFirst
+public import Guest.Functions.KeccakGkr.EqTreeC
+public import Guest.Functions.KeccakGkr.StoreFacts
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The first claim's record, completely

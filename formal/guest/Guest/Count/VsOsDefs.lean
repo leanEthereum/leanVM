@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Count.VsOsDefs
+  Guest.Count.VsOsDefs
 
   `open_stacked`'s words at an arm by the lookups by index (`osCF`), which the kernel
   evaluates one module per arm (`Count/VsOs*`), with its callees' words bounds (`wSBos`) and their
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.Count.Fast
-public import LeanVM.Guest.Count.VsOsTab
-public import LeanVM.Guest.B1.Place.OsSpec
+public import Guest.Count.Fast
+public import Guest.Count.VsOsTab
+public import Guest.Functions.Place.OsSpec
 
 /-!
 # `open_stacked`'s callees' words bounds

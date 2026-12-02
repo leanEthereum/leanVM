@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.ShareK
+  Guest.Emit.ShareK
 
   The sharing check as a companion of the emitter's kernel walk (`EmitKH.lean`): each value a path
   names holds its cell's word, from the emitter's own scope.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Emit.CplK
-public import LeanVM.Guest.Emit.HooksMap
-public import LeanVM.Guest.B2C.ShareW
+public import Guest.Emit.CplK
+public import Guest.Emit.HooksMap
+public import Guest.BytecodeLevel.ShareW
 
 /-!
 # Sharing on the emitter's walk

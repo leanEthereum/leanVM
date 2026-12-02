@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Da.BlobChk
+  Guest.Functions.Da.BlobChk
 
   `da_verify_blob`'s body and `da_verify_blob_loop0`'s, checked by kernel evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.BlobDefs
-public import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.B1.Digest.Lists
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Da.BlobDefs
+public import Guest.Functions.Common.Find
+import Guest.Functions.Digest.Lists
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Da
 

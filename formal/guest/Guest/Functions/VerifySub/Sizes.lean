@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Sizes
+  Guest.Functions.VerifySub.Sizes
 
   The announced sizes and the layout's logarithms, on the specification's side: `readAnnouncedSizes`
   on honest words, the stack's and the push side's log-sizes as `log2Ceil` of sums of powers of two.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.InterfaceP
-public import LeanVM.Guest.B1.Common.Run
-import LeanVM.Facts.Layout
+public import Guest.Functions.Tables.InterfaceP
+public import Guest.Functions.Common.Run
+import Zkvm.Facts.Layout
 
 /-!
 # The sizes and the layout's logarithms

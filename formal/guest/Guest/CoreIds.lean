@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.CoreIds
+  Guest.CoreIds
 
   The core program's functions are numbered in order (`Fn.id`), so a function is found by its index.
 -/
 
 module
 
-public import LeanVM.Guest.CoreData
+public import Guest.CoreData
 
 /-!
 # Function indices

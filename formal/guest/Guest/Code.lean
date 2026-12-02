@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Code
+  Guest.Code
 
   Compiled bytecode in offset form: instructions over `ℕ` frame offsets, compiled functions in
   chunks, their assembly into a `Program`, and the fetch lemma of an assembled program.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Semantics.Lemmas
-public import Statement.LeanIsa
-public import LeanVM.Guest.Compiled
+public import Isa.Semantics.Lemmas
+public import Isa.Statement.LeanIsa
+public import Guest.Compiled
 
 /-!
 # Offset-form bytecode

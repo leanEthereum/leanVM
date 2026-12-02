@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainHonestEnd
+  Guest.Functions.Main.MainHonestEnd
 
   Facts of a node's honest run that `main`'s placed completeness reads: the bytecode's log, the
   children's fresh claims' shape, and each child's `verify_sub` call as a goal.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainAt
-public import LeanVM.Guest.B1.Main.MainHonestFit
-public import LeanVM.Guest.B1.Main.MainGoalsF
-public import LeanVM.Guest.B1.Main.MainGoalsG
-public import LeanVM.Guest.B1.Main.MainGoalsHL5
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainAt
+public import Guest.Functions.Main.MainHonestFit
+public import Guest.Functions.Main.MainGoalsF
+public import Guest.Functions.Main.MainGoalsG
+public import Guest.Functions.Main.MainGoalsHL5
+public import Guest.AcceptableChild
+public import Guest.Data.NameStrings
 
 /-!
 # `main` on an honest run, its callees discharged

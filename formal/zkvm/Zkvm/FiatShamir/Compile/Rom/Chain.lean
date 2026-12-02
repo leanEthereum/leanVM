@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Compile.Rom.Chain
+  Zkvm.FiatShamir.Compile.Rom.Chain
 
   Without failure, the permutation inputs of a replay on the log's answers are logged in order:
   each after the entry whose answer the sponge holds before it.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.Compile.Rom.Replay
-public import LeanVM.Protocol.Compile.Rom.Extract
+public import Zkvm.FiatShamir.Compile.Rom.Replay
+public import Zkvm.FiatShamir.Compile.Rom.Extract
 
 /-!
 # The replay's chain of permutations

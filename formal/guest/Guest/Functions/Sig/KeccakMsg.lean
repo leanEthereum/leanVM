@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.KeccakMsg
+  Guest.Functions.Sig.KeccakMsg
 
   What the compiler's lowering of a Keccak message (`kMsg`) computes: its output's first cells
   are the Keccak-256 digest's halves of the message bytes.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.Shapes
-public import LeanVM.Guest.CoreLemmas
-public import LeanVM.Guest.Value.Keccak
+public import Guest.Functions.Sig.Shapes
+public import Guest.CoreLemmas
+public import Guest.Value.Keccak
 
 /-!
 # The Keccak message, sound

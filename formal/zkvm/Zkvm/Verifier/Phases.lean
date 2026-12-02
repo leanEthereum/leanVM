@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Verifier.Phases
+  Zkvm.Verifier.Phases
 
   The verifier's phases in normal form: each phase's spec lemma, which the proofs about the phase
   rewrite with instead of unfolding it.
@@ -7,9 +7,9 @@
 
 module
 
-import LeanVM.Protocol.Compile.Prog
-public import Statement.Verifier.Lib
-public import LeanVM.Protocol.Verifier.StackedPhases
+import Iop.RoundByRound.Prog
+public import Zkvm.Statement.Verifier.Lib
+public import Pcs.Verifier.StackedPhases
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.LayoutBridgeB
+  Zkvm.EndToEnd.Front.LayoutBridgeB
 
   The layout facts the public-input bridge assumes, proved at the verifier's layout and the
   leanISA instance: the reading of a candidate as the instance's stack, the memory claims at the
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
-public import LeanVM.Protocol.EndToEnd.Front.PubPhase
-import LeanVM.Protocol.LeanIsa.Read
-import LeanVM.Protocol.EndToEnd.Front.LayoutArith
+public import Zkvm.Verifier.Claims
+public import Zkvm.EndToEnd.Front.LayoutInstance
+public import Zkvm.EndToEnd.Front.PubPhase
+import Zkvm.Piop.LeanIsa.Read
+import Zkvm.EndToEnd.Front.LayoutArith
 
 /-!
 # Layout facts for the public input

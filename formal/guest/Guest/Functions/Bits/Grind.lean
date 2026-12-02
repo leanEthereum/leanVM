@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Bits.Grind
+  Guest.Functions.Bits.Grind
 
   B1 for `grind_check`: the low bits of the permutation's proof-of-work lane are zero.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Bits.GrindData
-public import LeanVM.Guest.B1.Sig.Frame
+public import Guest.Functions.Bits.GrindData
+public import Guest.Functions.Sig.Frame
 
 /-!
 # `grind_check` (TRIAGE #21)

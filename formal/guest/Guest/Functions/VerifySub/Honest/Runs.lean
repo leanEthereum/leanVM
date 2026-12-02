@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.H.Runs
+  Guest.Functions.VerifySub.Honest.Runs
 
   An honest child's segments read back: the sponges carried, the out-of-domain sample, the bus's
   grind and challenges, the GKR's ends and the ring map's grind and challenges are `H/Kids`' honest
@@ -8,15 +8,15 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Kids
-public import LeanVM.Guest.B1.VerifySub.H.Totals
-public import LeanVM.Guest.B1.Gkr.SpecInv
-public import LeanVM.Guest.B1.VerifySub.Sizes
-public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.B1.Gkr.WalkC
-public import LeanVM.Guest.B1.Gkr.VbgComplete
-public import LeanVM.Guest.B1.Bits.BusGrind
-public import LeanVM.Guest.B1.Placement.Kappas
+public import Guest.Functions.VerifySub.Honest.Kids
+public import Guest.Functions.VerifySub.Honest.Totals
+public import Guest.Functions.Gkr.SpecInv
+public import Guest.Functions.VerifySub.Sizes
+public import Guest.Functions.FiatShamir.Templates
+public import Guest.Functions.Gkr.WalkC
+public import Guest.Functions.Gkr.VbgComplete
+public import Guest.Functions.Bits.BusGrind
+public import Guest.Functions.Placement.Kappas
 
 /-!
 # The segments read back

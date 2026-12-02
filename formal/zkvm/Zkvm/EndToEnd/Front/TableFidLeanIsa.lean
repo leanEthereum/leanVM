@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsa
+  Zkvm.EndToEnd.Front.TableFidLeanIsa
 
   The table phase's identities (`TableFid`) at the leanISA instance and the verifier's layout, and
   the bus phase's depth conditions: the bus phase followed by the table sumcheck, specified with
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsaBus
-public import LeanVM.Protocol.EndToEnd.Front.BusTable
-import LeanVM.Protocol.EndToEnd.Complete.TableMath
-import LeanVM.Protocol.EndToEnd.Front.LayoutStack
+public import Zkvm.Verifier.Claims
+public import Zkvm.EndToEnd.Front.TableFidLeanIsaBus
+public import Zkvm.EndToEnd.Front.BusTable
+import Zkvm.EndToEnd.Complete.TableMath
+import Zkvm.EndToEnd.Front.LayoutStack
 
 /-!
 # The table phase's identities at leanISA

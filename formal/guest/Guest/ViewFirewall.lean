@@ -1,10 +1,10 @@
-import LeanVM.Guest.CheckView
-import LeanVM.Guest.Emit.EmitK2
-import LeanVM.Guest.Emit.CplK
-import LeanVM.Guest.Emit.ShareK
-import LeanVM.Guest.Emit.PackOk
-import LeanVM.Guest.Emit.Win
-import LeanVM.Guest.B2C.ChainCheck
+import Guest.CheckView
+import Guest.Emit.EmitK2
+import Guest.Emit.CplK
+import Guest.Emit.ShareK
+import Guest.Emit.PackOk
+import Guest.Emit.Win
+import Guest.BytecodeLevel.ChainCheck
 
 /-! **A function's checks over its view import no other function's data.** A function's emitter checks
 (`Pack/*/Emit*`) import its own code, core IR and certificate, its callees' signatures, the jump table and the powers
@@ -20,13 +20,13 @@ guard: they see the program's data, through `Emit.Cpl.Plumbs`' `B2C.Defs` (`Glob
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
-  let forbidden := [`LeanVM.Guest.Data, `Statement.Data, `LeanVM.Guest.Pack, `LeanVM.Guest.Glob,
-    `LeanVM.Guest.CoreData, `LeanVM.Guest.FunctionTable, `LeanVM.Guest.Bytecode]
+  let forbidden := [`Guest.Data, `Guest.Statement.Data, `Guest.Pack, `Guest.Glob, `Guest.CoreData,
+    `Guest.FunctionTable, `Guest.Bytecode]
   let data : Std.HashMap Name ModuleData :=
     (env.header.moduleNames.zip env.header.moduleData).foldl (fun m (n, d) ↦ m.insert n d) {}
-  for root in [`LeanVM.Guest.CheckView, `LeanVM.Guest.Emit.EmitK2, `LeanVM.Guest.Emit.CplK,
-      `LeanVM.Guest.Emit.ShareK, `LeanVM.Guest.Emit.PackOk, `LeanVM.Guest.Emit.Win,
-      `LeanVM.Guest.B2C.ChainCheck] do
+  for root in [`Guest.CheckView, `Guest.Emit.EmitK2, `Guest.Emit.CplK,
+      `Guest.Emit.ShareK, `Guest.Emit.PackOk, `Guest.Emit.Win,
+      `Guest.BytecodeLevel.ChainCheck] do
     let mut seen : NameSet := {}
     let mut todo := #[root]
     while !todo.isEmpty do

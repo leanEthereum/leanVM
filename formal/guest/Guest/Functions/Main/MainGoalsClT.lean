@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsClT
+  Guest.Functions.Main.MainGoalsClT
 
   The honest shape of `claim_list_digest`'s trees (`Budget.NodeHonest`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsF
-public import LeanVM.Guest.B1.Digest.ClaimListAt
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainGoalsF
+public import Guest.Functions.Digest.ClaimListAt
+public import Guest.AcceptableChild
+public import Guest.Data.NameStrings
 
 /-!
 # `claim_list_digest`'s trees of honest shape

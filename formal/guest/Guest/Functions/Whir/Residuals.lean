@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Whir.Residuals
+  Guest.Functions.Whir.Residuals
 
   The non-final levels' residual chains and the inner chain they feed.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.ResLoop
-public import LeanVM.Guest.B1.Whir.LrSound
-public import LeanVM.Guest.B1.Whir.RateCfg
-public import LeanVM.Guest.B1.Whir.SlowSpec
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Whir.ResLoop
+public import Guest.Functions.Whir.LrSound
+public import Guest.Functions.Whir.RateCfg
+public import Guest.Functions.Whir.SlowSpec
+public import Guest.Data.NameStrings
 
 /-!
 # The residuals

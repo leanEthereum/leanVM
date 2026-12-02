@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.OffCChk
+  Guest.Functions.Da.OffCChk
 
   `da_column_offsets`, evaluated (by kernel evaluation): its values defined in order, its stores
   the zeros and the steps, its loads of three shapes, its statements atoms and its seven loops'
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.OffsetsChk
-public import LeanVM.Guest.B1.Fwd.Canon
-public import LeanVM.Guest.B1.Tables.FlatAt
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_column_offsets»
+public import Guest.Functions.Da.OffsetsChk
+public import Guest.Functions.ForwardEval.Canon
+public import Guest.Functions.Tables.FlatAt
+import Guest.ValRef
+import Guest.Data.ValNames.«da_column_offsets»
 
 namespace LeanVM.Guest.B1.Da
 

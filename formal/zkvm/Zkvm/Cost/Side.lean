@@ -1,7 +1,7 @@
 module
 
-public import Statement.LeanVm
-import LeanVM.Semantics.Lemmas
+public import Zkvm.Statement.LeanVm
+import Isa.Semantics.Lemmas
 import Common.Linear
 import VCVio.OracleComp.QueryTracking.QueryBound.Simulation
 

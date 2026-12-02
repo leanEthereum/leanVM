@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Main.MainCoreThm
+  Guest.Functions.Main.MainCoreThm
 
   `main_core`: what holds of `main`'s honest valuation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainCore
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+public import Guest.Functions.Main.MainCore
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
 
 /-!
 # `main`'s honest valuation holds

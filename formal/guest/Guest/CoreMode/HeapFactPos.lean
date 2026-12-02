@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.CoreMode.HeapFactPos
+  Guest.CoreMode.HeapFactPos
 
   The heap check's facts at positions: what a path has written before each statement it runs.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapFactWit
-public import LeanVM.Guest.Local.Pos
+public import Guest.CoreMode.HeapFactWit
+public import Guest.Local.Pos
 
 /-!
 # Facts at positions

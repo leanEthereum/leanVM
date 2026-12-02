@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.UniformF
+  Guest.Memory.UniformF
 
   The uniform placed completeness with the caller's words depending on the frame pointer
   (`CompleteAtF`), and a callee read at its frame pointer (`KidF`).
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Uniform
+public import Guest.Memory.Uniform
 
 /-!
 # Caller's words at the frame pointer

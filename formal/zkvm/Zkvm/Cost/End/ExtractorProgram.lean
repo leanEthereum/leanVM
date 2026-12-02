@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledEntry
-public import LeanVM.Ram.Size
+public import Zkvm.Cost.Extractor.CompiledEntry
+public import Cost.Size
 
 /-!
 # The extractor's program

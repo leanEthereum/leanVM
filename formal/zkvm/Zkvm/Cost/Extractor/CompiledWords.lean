@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledTranscript
+public import Zkvm.Cost.Extractor.CompiledTranscript
 
 /-!
 # The fast extractor compiled: the committed words

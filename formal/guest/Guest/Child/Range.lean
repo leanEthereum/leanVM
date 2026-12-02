@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Child.Range
+  Guest.Child.Range
 
   The verifier program opens every commitment at positions below its leaf count, and a refining
   program's query steps are the refined one's.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.WhirTarget
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Guest.B1.VerifySub.AcceptRun
-public import LeanVM.Protocol.Verifier.Deferred
-public import LeanVM.Guest.Child.Reads
-public import LeanVM.Protocol.WithHashBridge
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.AcceptableChild
+public import Pcs.Verifier.WhirTarget
+public import Zkvm.Verifier.Claims
+public import Guest.Functions.VerifySub.AcceptRun
+public import Zkvm.Verifier.Deferred
+public import Guest.Child.Reads
+public import Zkvm.FiatShamir.WithHashBridge
+public import Zkvm.FiatShamir.WithHash
+public import Guest.AcceptableChild
 
 /-!
 # Query positions in range

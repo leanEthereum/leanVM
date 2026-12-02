@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Sig.WotsGroupComplete
+  Guest.Functions.Sig.WotsGroupComplete
 
   An arm of a WOTS+C group completes on the group's arms region.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsGroup
+public import Guest.Functions.Sig.WotsGroup
 
 /-!
 # A group's arm, complete

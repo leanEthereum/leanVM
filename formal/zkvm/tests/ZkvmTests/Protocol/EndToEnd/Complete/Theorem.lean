@@ -1,9 +1,9 @@
-import LeanVM.Protocol.EndToEnd.Complete.Assemble
-import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
-import LeanVM.Protocol.EndToEnd.Complete.Gkr
-import LeanVM.Protocol.Verifier.Claims
-import LeanVM.Protocol.EndToEnd.Complete.Theorem
-import LeanVM.Protocol.WithHash
+import Zkvm.EndToEnd.Complete.Assemble
+import Zkvm.EndToEnd.Complete.Sumcheck
+import Zkvm.EndToEnd.Complete.Gkr
+import Zkvm.Verifier.Claims
+import Zkvm.EndToEnd.Complete.Theorem
+import Zkvm.FiatShamir.WithHash
 
 -- tests/LeanVMTests/Protocol/EndToEnd/Complete/Basic.lean
 section

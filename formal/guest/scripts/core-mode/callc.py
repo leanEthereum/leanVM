@@ -409,7 +409,7 @@ def jt_sym(files):
             t = t.replace(a, b)
         if t != text:
             i = t.index('\npublic import ') + 1
-            files[path] = t[:i] + 'public import LeanVM.Guest.CoreMode.GlueG\n' + t[i:]
+            files[path] = t[:i] + 'public import Guest.CoreMode.GlueG\n' + t[i:]
 
 
 def own_sig(G, np, nr, gl=None):
@@ -1100,14 +1100,14 @@ def _results(verbose=False):
 
 # ---- the certificates in `heapOkC`'s format: `Gen/<pack>/DataC.lean`
 
-GUEST = os.path.normpath(os.path.join(HERE, '..', '..', 'LeanVM', 'Guest'))
+GUEST = os.path.normpath(os.path.join(HERE, '..', '..', 'Guest'))
 GEN = os.path.join(GUEST, 'CoreMode', 'Gen')
 GENSIG = os.path.join(GUEST, 'CoreMode', 'GenSig')
 GENDC = os.path.join(GUEST, 'CoreMode', 'GenDataC')
 head = genfiles.header('core-mode/callc.py --emit')
-HEADER = """public import LeanVM.Guest.CoreMode.Defs
-public import LeanVM.Guest.CoreMode.WitOf
-public meta import LeanVM.Guest.DataLit
+HEADER = """public import Guest.CoreMode.Defs
+public import Guest.CoreMode.WitOf
+public meta import Guest.DataLit
 
 set_option maxRecDepth 100000
 """
@@ -1177,7 +1177,7 @@ def sig_file(pack, ks, R, copies):
     callers name, each with its auxiliary declarations, and the callees' copies `copies` (`[(callee, text)]`) that
     callers share."""
     EM = _em()
-    out = [head(f'LeanVM.Guest.CoreMode.GenSig.«{pack}»', SIG_WHAT) + SIG_HEADER]
+    out = [head(f'Guest.CoreMode.GenSig.«{pack}»', SIG_WHAT) + SIG_HEADER]
     names = sorted(set(ks) | {c for c, _ in copies})
     cp = dict(copies)
     for k in names:
@@ -1197,8 +1197,8 @@ def sig_file(pack, ks, R, copies):
 SIG_WHAT = ("The heap signatures of the packs' functions that their callers name: `«f».sig`, `f`'s own, its "
             "contract\n  (`CFun.hc`) or what its callers' copies (`csigs`) equal; `«f».csig`, the copy two callers or "
             "more hold.")
-SIG_HEADER = """public import LeanVM.Guest.CoreMode.Defs
-public import LeanVM.Guest.DataLit
+SIG_HEADER = """public import Guest.CoreMode.Defs
+public import Guest.DataLit
 
 set_option maxRecDepth 100000
 
@@ -1212,7 +1212,7 @@ namespace LeanVM.Guest.CoreMode.HcSig
 def ldata(k, r, shared=frozenset(), sigs=None, refs={}, data=False):
     """A function's certificate and its callees' signatures as Lean, its auxiliary declarations first. `shared`,
     `refs`: `sig_shared`'s; `sigs` (if given) collects the functions whose signature module the text names; `data`: the
-    long lists written `data% …` (the module imports `LeanVM.Guest.DataLit`)."""
+    long lists written `data% …` (the module imports `Guest.DataLit`)."""
     EM = _em()
     aux, body = EM.lcert(r['cert'], data=data)
     used = set()
@@ -1292,9 +1292,9 @@ def windows_of(k, r, po, epo, shared):
                 Ha = arm_cert(H, a)
                 if heapwin.fn_cost(k, Ha, sigOf) <= heapwin.BUDGET:
                     continue
-                base = 'LeanVM.Guest.CoreMode.GenW.«%s».A%d' % (k, a)
+                base = 'Guest.CoreMode.GenW.«%s».A%d' % (k, a)
                 ns = 'LeanVM.Guest.Fn.«%s».Arm%d' % (k, a)
-                gen = dict(root='LeanVM.Guest.CoreMode.GenW', sub='HeapWG', final='heap_okW', base=base, ns=ns,
+                gen = dict(root='Guest.CoreMode.GenW', sub='HeapWG', final='heap_okW', base=base, ns=ns,
                            lpre='a%d_' % a, one=True,
                            pre=f'{hcsig_ref(k)[:-len("sig")]}sig_pre' if in_sigs(k, r, shared) else 'sig_pre',
                            data=[genfiles.pack_module('CoreMode.GenDataC', po[k][0]), base + '.Def'],
@@ -1309,7 +1309,7 @@ def windows_of(k, r, po, epo, shared):
         return files
     if heapwin.fn_cost(k, H, sigOf) <= heapwin.BUDGET:
         return files
-    gen = dict(root='LeanVM.Guest.CoreMode.GenW', sub='HeapWG', final='heap_okW',
+    gen = dict(root='Guest.CoreMode.GenW', sub='HeapWG', final='heap_okW',
                pre=f'{hcsig_ref(k)[:-len("sig")]}sig_pre' if in_sigs(k, r, shared) else 'sig_pre',
                data=[genfiles.pack_module('CoreMode.GenDataC', po[k][0])],
                names=sorted(r['cs']))
@@ -1322,8 +1322,8 @@ def arm_def(k, r, sel, po, base, ns):
     """An arm's namespace for its windows: `core` the function at the arm (`CoreMode.selF`), `hcert` its certificate
     (`HCert.arm`)."""
     return (head(base + '.Def', f'Arm {r} of `{k}`\'s heap check: the function at the arm, its certificate.') +
-            'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.HeapC\n'
-            f'public import LeanVM.Guest.Pack.«{po[k][0]}».{po[k][1]}\n'
+            'public import Guest.CoreMode.Defs\npublic import Guest.CoreMode.HeapC\n'
+            f'public import Guest.Pack.«{po[k][0]}».{po[k][1]}\n'
             f'public import {genfiles.pack_module('CoreMode.GenDataC', po[k][0])}\n\n'
             f'namespace {ns}\n\n@[expose] public section\n\n'
             f'/-- The function at arm {r} of its selector. -/\nnoncomputable def core : Core.Fn := '
@@ -1341,8 +1341,8 @@ def data_lit(t):
     """A `DataC` file's list literals built as terms (`data%`, `Guest/DataLit.lean`): each declaration's or structure
     field's value that is a list literal."""
     t = re.sub(r'(:=\n  |\n  [a-z][A-Za-z0-9]* := )\[', r'\1data% [', t)
-    return t.replace('public import LeanVM.Guest.CoreMode.Defs\n',
-                     'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.DataLit\n', 1)
+    return t.replace('public import Guest.CoreMode.Defs\n',
+                     'public import Guest.CoreMode.Defs\npublic import Guest.DataLit\n', 1)
 
 
 def emit(R, check):
@@ -1354,15 +1354,15 @@ def emit(R, check):
     files = {}
     shared, refs = sig_shared(R)
     for pack, ks in sorted(packs.items()):
-        out = [head(f'LeanVM.Guest.CoreMode.GenDataC.«{pack}»', f'The heap certificates of `{ks[0]}` and '
+        out = [head(f'Guest.CoreMode.GenDataC.«{pack}»', f'The heap certificates of `{ks[0]}` and '
                     f"{len(ks) - 1} more (bodies with calls), their callees' heap signatures.") + HEADER]
         used = set()
         for k in ks:
             out.append(f'\nnamespace LeanVM.Guest.Fn.«{k}»\n@[expose] public section\n{ldata(k, R[k], shared, used, refs, data=True)}'
                        f'\nend\nend LeanVM.Guest.Fn.«{k}»\n')
         imps = sorted({po[c][0] for c in used})
-        out[0] = out[0].replace('public import LeanVM.Guest.CoreMode.Defs\n', 'public import LeanVM.Guest.CoreMode.Defs\n' +
-                                ''.join(f'public import LeanVM.Guest.CoreMode.GenSig.«{q}»\n' for q in imps))
+        out[0] = out[0].replace('public import Guest.CoreMode.Defs\n', 'public import Guest.CoreMode.Defs\n' +
+                                ''.join(f'public import Guest.CoreMode.GenSig.«{q}»\n' for q in imps))
         files[os.path.join(GENDC, pack + '.lean')] = noncomputable(data_lit(''.join(out)))
     sigp = collections.defaultdict(lambda: ([], []))
     for k in R:

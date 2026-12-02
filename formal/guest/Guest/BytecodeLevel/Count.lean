@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.Count
+  Guest.BytecodeLevel.Count
 
   Counted runs: a run with the number of instructions of each opcode it executes, the step lemmas
   that build one, and its count bounded by a path's items.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Exec
+public import Guest.Exec
 
 /-!
 # Counted runs

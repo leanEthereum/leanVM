@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.CompleteBTE
+  Guest.Functions.VerifySub.CompleteBTE
 
   `verify_sub` complete within its child's bound by a node exact at every node, given its `verify_tables`,
   `verify_keccak`, `open_stacked` and `check_opening_terminal` callees' trees exact.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.CompleteBT
-public import LeanVM.Guest.B1.Exact.GPower
-public import LeanVM.Guest.B1.Bits.BusGrindPlacedE
-public import LeanVM.Guest.B1.Bits.Log2PlacedAll
-public import LeanVM.Guest.Budget.BoundedE
-public import LeanVM.Guest.Exact.Kids
-public import LeanVM.Guest.B1.VerifySub.CompleteB
-public import LeanVM.Guest.B1.VerifySub.CMatch
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.CompleteBT
+public import Guest.Functions.Exact.GPower
+public import Guest.Functions.Bits.BusGrindPlacedE
+public import Guest.Functions.Bits.Log2PlacedAll
+public import Guest.CompletenessBounds.BoundedE
+public import Guest.Exact.Kids
+public import Guest.Functions.VerifySub.CompleteB
+public import Guest.Functions.VerifySub.CMatch
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_sub`, every node exact

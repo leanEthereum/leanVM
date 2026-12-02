@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.FamDefs
+  Guest.CoreMode.Fam.FamDefs
 
   The shared checks of the residual families read off a function's own code: the atoms on every
   returning path, the guest's constant powers of `g`, and the exponent bounds its range checks and
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.SelDefs
-public import LeanVM.Guest.Data.Pows
-public import LeanVM.Guest.CoreMode.Fam.CarryDefs
-public import LeanVM.Guest.ExpTables
-public import LeanVM.Guest.Memory.StaticRun
+public import Guest.CoreMode.Fam.SelDefs
+public import Guest.Data.Pows
+public import Guest.CoreMode.Fam.CarryDefs
+public import Guest.ExpTables
+public import Guest.Memory.StaticRun
 
 /-!
 # The families' shared checks

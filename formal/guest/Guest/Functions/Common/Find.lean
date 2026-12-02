@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Common.Find
+  Guest.Functions.Common.Find
 
   A core function found by its position, its index read off its data.
 -/
 
 module
 
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.CoreIds
+public import Guest.CoreData
+import Guest.CoreIds
 
 /-!
 # Functions by position

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssSegCoreC
+  Guest.Functions.Sig.XmssSegCoreC
 
   A layer of leanXMSS's check inline in `main_loop2`, after its message digest, completes, given the
   path windows' completeness (`LxWindowsC`), and reads the signature's layer back (`sPart_eq`).
@@ -8,9 +8,9 @@
 module
 
 public import LeanXmss.WithHash
-public import LeanVM.Guest.B1.Sig.XmssSegLayerC
-public import LeanVM.Guest.B1.Sig.XmssSegDigestC
-public import LeanVM.Guest.B1.Sig.XmssSegWinSpec
+public import Guest.Functions.Sig.XmssSegLayerC
+public import Guest.Functions.Sig.XmssSegDigestC
+public import Guest.Functions.Sig.XmssSegWinSpec
 
 /-!
 # A layer after its digest, complete

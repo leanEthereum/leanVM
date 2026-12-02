@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Merkle.CapRef
+  Guest.Functions.Merkle.CapRef
 
   `verify_merkle_cap`'s reference function, at every cap depth, and its meaning.
 -/
 
 module
 
-public import LeanVM.Guest.Ref.Verified
-public import LeanVM.Guest.B1.Merkle.Meaning
+public import Guest.Ref.Verified
+public import Guest.Functions.Merkle.Meaning
 
 /-!
 # `verify_merkle_cap`, from its source

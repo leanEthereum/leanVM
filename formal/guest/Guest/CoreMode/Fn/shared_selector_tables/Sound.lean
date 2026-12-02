@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.shared_selector_tables.Sound
+  Guest.CoreMode.Fn.shared_selector_tables.Sound
 
   `shared_selector_tables`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its split.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.EndExecCoreSplit
-public import LeanVM.Guest.B1.Exact.SharedTables
-public import LeanVM.Guest.CoreMode.Fn.shared_selector_tables.Fam
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables»
+public import Guest.EndExecCoreRes
+public import Guest.EndExecCoreSplit
+public import Guest.Functions.Exact.SharedTables
+public import Guest.CoreMode.Fn.shared_selector_tables.Fam
+import Guest.ValRef
+import Guest.Data.ValNames.«shared_selector_tables»
 
 namespace LeanVM.Guest.EndExec
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsClTB
+  Guest.Functions.Main.MainGoalsClTB
 
   `main`'s two claim lists' digests on its honest run, by trees of honest shape, within bounds
   before the memory (`clB` of the lists' lengths), by `claim_list_digest_completeAtTB`.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsClT
-public import LeanVM.Guest.B1.Digest.ClaimListAtTB
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainGoalsClT
+public import Guest.Functions.Digest.ClaimListAtTB
+public import Guest.AcceptableChild
+public import Guest.Data.NameStrings
 
 /-!
 # `main`'s claim lists, within bounds

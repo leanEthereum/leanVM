@@ -1,20 +1,20 @@
 /-
-  LeanVM.Guest.B1.Place.LqProofP
+  Guest.Functions.Place.LqProofP
 
   `level_queries` complete placed at every specialization, with its pops: the cap's and the flags' words, then its queries' rows and walks' children.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.LqProof
-public import LeanVM.Guest.B1.Place.LqAtOP
-public import LeanVM.Guest.B1.Merkle.CapPops
-public import LeanVM.Guest.B1.Merkle.CapBody
-public import LeanVM.Guest.B1.Merkle.CapLinksAll
-public import LeanVM.Guest.B1.Opening.QueriesPlacedDPAll
-public import LeanVM.Guest.B1.Place.LqBound
-public import LeanVM.Guest.B1.Opening.CapPlacedE
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Place.LqProof
+public import Guest.Functions.Place.LqAtOP
+public import Guest.Functions.Merkle.CapPops
+public import Guest.Functions.Merkle.CapBody
+public import Guest.Functions.Merkle.CapLinksAll
+public import Guest.Functions.Opening.QueriesPlacedDPAll
+public import Guest.Functions.Place.LqBound
+public import Guest.Functions.Opening.CapPlacedE
+import Guest.StmtsAppend
 
 /-!
 # `level_queries`, placed with its pops

@@ -1,10 +1,10 @@
 /-
-  LeanVMTests.Firewall.Legacy
+  GuestTests.Firewall.Legacy
 
   The firewall canary's file outside the module system, which sees everything below it.
 -/
 
-import LeanVMTests.Firewall.Link
+import GuestTests.Firewall.Link
 
 namespace LeanVMTests.Firewall
 

@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Bridge.ProgAlSlice
+  Guest.Bridge.ProgAlSlice
 
   Slices of a long function's code chunks, for windows that walk no more of the code than they check, and its cells packed ahead.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.AlignRun
+public import Guest.Bridge.AlignRun
 
 /-!
 # Slices

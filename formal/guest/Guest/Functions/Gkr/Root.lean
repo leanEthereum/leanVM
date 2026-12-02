@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.Root
+  Guest.Functions.Gkr.Root
 
   `verify_bus_gkr`'s root-most layer: one step of the specification's GKR walk from the roots,
   of one level at an odd depth and of two at an even one, to the layer slot of its point.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.B1.Gkr.LayerTail
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.KernelLit
+public import Guest.CoreRef
+public import Guest.Functions.Gkr.LayerTail
+public import Guest.CoreData
+public import Guest.Functions.Tables.Basic
+import Guest.KernelLit
 
 /-!
 # The root-most layer

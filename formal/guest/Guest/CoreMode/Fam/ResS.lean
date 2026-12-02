@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.ResS
+  Guest.CoreMode.Fam.ResS
 
   The residuals at the honest frames by family: the selectors' bounds from the instance's path,
   names free, the other families and the listed certificates as hypotheses.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResT
-public import LeanVM.Guest.CoreMode.Fam.SelDefs
-public import LeanVM.Guest.CoreMode.Fam.RefAll
+public import Guest.CoreMode.Fam.ResT
+public import Guest.CoreMode.Fam.SelDefs
+public import Guest.CoreMode.Fam.RefAll
 
 /-!
 # The residuals by family

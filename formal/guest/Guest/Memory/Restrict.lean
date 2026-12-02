@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.Restrict
+  Guest.Memory.Restrict
 
   A reader restricted to a region, and the loads of a tree valid on it: they read the region; a
   pure function's tree reads what its memory holds, so it is placed anywhere.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Retemp
+public import Guest.Memory.Retemp
 
 /-!
 # Restricted readers

@@ -1,8 +1,8 @@
 module
 
-public import Statement.Verifier.Multilinear
-public import Statement.Verifier.Transcript
-public import Statement.Grinding
+public import Iop.Statement.Multilinear
+public import Common.Statement.Verifier.Transcript
+public import Common.Statement.Grinding
 
 /-!
 # Sumcheck rounds

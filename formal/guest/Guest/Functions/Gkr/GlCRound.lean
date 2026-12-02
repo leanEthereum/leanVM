@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlCRound
+  Guest.Functions.Gkr.GlCRound
 
   A GKR round (`gkRoundN`) and a run of them (`glRounds`) on their forward-evaluation equations:
   with the round's words at the cursor, its eq factor at `pt[q]` and its challenge at
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlT
-public import LeanVM.Guest.B1.Gkr.EvalC
-public import LeanVM.Guest.B1.Gkr.Round
-public import LeanVM.Guest.B1.Sumcheck.Gkr
+public import Guest.Functions.Gkr.GlT
+public import Guest.Functions.Gkr.EvalC
+public import Guest.Functions.Gkr.Round
+public import Guest.Functions.Sumcheck.Gkr
 
 /-!
 # GKR rounds, completely

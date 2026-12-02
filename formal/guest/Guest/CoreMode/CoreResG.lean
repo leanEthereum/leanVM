@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.CoreResG
+  Guest.CoreMode.CoreResG
 
   A heap certificate's residuals of families: the generic families' (`CoreRes.lean`), and each function's own
   (`FnReg.fams`, `FnReg.gwFams`).
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
-public import LeanVM.Guest.CoreMode.Gen.FnFams
-meta import LeanVM.Guest.CoreRef
+public import Guest.CoreMode.CoreRes
+public import Guest.CoreMode.Gen.FnFams
+meta import Guest.CoreRef
 
 namespace LeanVM.Guest.CoreMode
 

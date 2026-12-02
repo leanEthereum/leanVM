@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CBlk
+  Guest.Functions.Whir.CBlk
 
   Blocks of the template at values fixed before the memory and the callees: the form the body's
   completeness takes, so that one valuation serves every memory holding the caller's words.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CRounds
-public import LeanVM.Guest.B1.Whir.Lam
-public import LeanVM.Guest.B1.Whir.WinEx
+public import Guest.Functions.Whir.CRounds
+public import Guest.Functions.Whir.Lam
+public import Guest.Functions.Whir.WinEx
 
 /-!
 # Blocks at fixed values

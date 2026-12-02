@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.VbgWords
+  Guest.Functions.Gkr.VbgWords
 
   `verify_bus_gkr`'s words interface: what its bound needs of the frame sizes (`VbgWords`) and its bound over the
   depths (`vbgMax`).
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Lmax
-public import LeanVM.Guest.B1.Gkr.VbgBound
-public import LeanVM.Guest.B1.Gkr.GlCLayers
-public import LeanVM.Guest.Budget.Static
-public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Lmax
+public import Guest.Functions.Gkr.VbgBound
+public import Guest.Functions.Gkr.GlCLayers
+public import Guest.CompletenessBounds.Static
+public import Guest.Memory.LoopPre
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_bus_gkr`'s words

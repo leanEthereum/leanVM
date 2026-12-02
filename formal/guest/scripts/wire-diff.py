@@ -3,10 +3,10 @@
 leanVM's proof travels as one byte string, `Proof::to_bytes` (`crates/verifier/src/wire.rs`), which
 prunes every Merkle phase, and is decoded by `Proof::from_bytes`, which unprunes it, hashing the
 nodes the paths share, and refuses anything but the one encoding of a proof within its bounds (the
-pruning is scaraven's idea, https://github.com/scaraven). lean_vm transcribes both (`Proof.fromBytes`, `Proof.toBytes`,
-lean_vm/LeanVM/Wire/Encoding.lean). This driver runs, on the same bytes,
+pruning is scaraven's idea, https://github.com/scaraven). zkvm transcribes both (`Proof.fromBytes`, `Proof.toBytes`,
+zkvm/Zkvm/Wire/Encoding.lean). This driver runs, on the same bytes,
 
-  * the Lean transcription, `lake exe wire-diff` (cli/WireDiff.lean), compiled, Keccak-f[1600] in
+  * the Lean transcription, `lake exe wire-diff` (../zkvm/cli/WireDiff.lean), compiled, Keccak-f[1600] in
     `Id` for the permutation;
   * the Rust, scripts/wire-diff (`leanvm-rust-wire`, leanVM's `verifier` crate), in one
     `--batch` process;
@@ -55,7 +55,7 @@ that proof; and the Rust's decoding of the wire proof is that proof. On the vect
 the Rust's decoding of it.
 
 The Rust test's vector (wire.rs, `proof_round_trips_through_its_one_encoding`) is a fixed case:
-both sides build it (`vector`), and their bytes must equal tests/fixtures/wire/round-trip-vector.bin;
+both sides build it (`vector`), and their bytes must equal ../zkvm/tests/fixtures/wire/round-trip-vector.bin;
 it then gets every mutation above, with the honest proofs.
 
 The honest wire proofs are the files `proof.wire` in the fixture directories given, the Rust
@@ -66,10 +66,10 @@ number of phases, and for each its number of paths, and for each path its positi
 length and words, its siblings' count and their 32 bytes each (the length of `stream.bin` over 16,
 `stream.bin`, then `merkle_phases.bin`).
 
-Usage (from lean_vm; the two sides built first):
-  ( ulimit -v 40000000; lake build wire-diff )
+Usage (from guest; the two sides built first):
+  ( cd ../zkvm && ulimit -v 40000000 && lake build wire-diff )
   cargo build --release --manifest-path scripts/wire-diff/Cargo.toml
-  python3 -I scripts/wire-diff.py tests/fixtures/verifier [--jobs 4] [--random 10] [--seed 1] [--all-phases]
+  python3 -I scripts/wire-diff.py ../zkvm/tests/fixtures/verifier [--jobs 4] [--random 10] [--seed 1] [--all-phases]
       [--keep <dir>] [--log <file>] [fixture ...]
 
 It fails if any case differs, and prints the cases by kind: their number, how many decoded, and how
@@ -90,9 +90,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from proofio import Phase, Wire, batch, carried_nodes, parse_wire, u32
 
 ROOT = Path(__file__).resolve().parent.parent
-LEAN_EXE = ROOT / ".lake" / "build" / "bin" / "wire-diff"
+LEAN_EXE = ROOT.parent / "zkvm" / ".lake" / "build" / "bin" / "wire-diff"
 RUST_EXE = ROOT / "scripts" / "target" / "release" / "leanvm-rust-wire"
-VECTOR = ROOT / "tests" / "fixtures" / "wire" / "round-trip-vector.bin"
+VECTOR = ROOT.parent / "zkvm" / "tests" / "fixtures" / "wire" / "round-trip-vector.bin"
 VECTOR_LENGTH = (4 + 16) + 4 + (4 + 3 * 4) + 3 * 4 + 2 * 2 * 8 + 2 * 32
 
 MAX_PHASES, MAX_QUERIES, MAX_LEAF_WORDS, MAX_HEIGHT = 8, 256, 64, 32
@@ -328,7 +328,7 @@ def main() -> None:
         failures.append(f"vector: Rust `{rust_line}`, Lean `{lean_line}`, expected `{expected}`")
     elif rust_vector.read_bytes() != lean_vector.read_bytes() or rust_vector.read_bytes() != VECTOR.read_bytes():
         failures.append(f"vector: the Rust's, the Lean's and {VECTOR.name} differ")
-    print(f"vector: Rust `{rust_line}`, Lean `{lean_line}`, equal to {VECTOR.relative_to(ROOT)}")
+    print(f"vector: Rust `{rust_line}`, Lean `{lean_line}`, equal to {VECTOR.relative_to(ROOT.parent)}")
 
     proofs = [("vector", VECTOR.read_bytes(), None)]
     directories = sorted(d for d in arguments.fixtures.iterdir() if d.is_dir())

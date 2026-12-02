@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.CoreData
+  Guest.CoreData
 
   The core IR of the aggregation guest as data, its functions numbered as the compiled functions.
 -/
 
 module
 
-public import LeanVM.Guest.Data.Core
-public import LeanVM.Guest.CoreFind
-public import LeanVM.Guest.Data.Names
-public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.Data.Functions
-import all LeanVM.Guest.Data.Functions
-public import LeanVM.Guest.Code
+public import Guest.Data.Core
+public import Guest.CoreFind
+public import Guest.Data.Names
+public import Guest.Renumber
+public import Guest.Data.Functions
+import all Guest.Data.Functions
+public import Guest.Code
 
 /-!
 # The guest's core IR

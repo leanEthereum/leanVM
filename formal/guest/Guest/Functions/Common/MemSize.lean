@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Common.MemSize
+  Guest.Functions.Common.MemSize
 
   A memory image's size from the words it holds at one pointer.
 -/
 
 module
 
-public import LeanVM.Guest.ExpTables
-import LeanVM.Guest.B1.Common.Basic
+public import Guest.ExpTables
+import Guest.Functions.Common.Basic
 
 /-!
 # The memory's size

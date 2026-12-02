@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsPathComplete
+  Guest.Functions.Sig.SphincsPathComplete
 
   `sp_path` (`lean_ethereum.py`) is complete: each level's children
   hinted in the order of the leaf's bit, the root is the tree's fold of the siblings; with a level
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsSoundPath
-public import LeanVM.Guest.B1.Sig.MerkleComplete
-public import LeanVM.Guest.B1.Sig.SphincsClimbPops
+public import Guest.Functions.Sig.SphincsSoundPath
+public import Guest.Functions.Sig.MerkleComplete
+public import Guest.Functions.Sig.SphincsClimbPops
 
 /-!
 # `sp_path`, complete

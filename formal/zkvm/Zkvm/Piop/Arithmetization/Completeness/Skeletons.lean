@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Completeness.Skeletons
+  Zkvm.Piop.Arithmetization.Completeness.Skeletons
 
   The skeletons of a run: one per step, the state stepped from and the instruction fetched there,
   and the number of rows each table gets from them.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Semantics.Lemmas
+public import Isa.Semantics.Lemmas
 
 @[expose] public section
 

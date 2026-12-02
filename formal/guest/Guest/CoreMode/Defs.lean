@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Defs
+  Guest.CoreMode.Defs
 
   The core route's heap data: cells over core names, witnesses, a function's heap signature and
   certificate; and the heap events of a path, read off `walk`, that the route's facts are about.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.Eval
-public import LeanVM.Guest.Check
-public import LeanVM.Guest.Renumber
+public import Guest.Memory.Eval
+public import Guest.Check
+public import Guest.Renumber
 
 /-!
 # The core route's heap data

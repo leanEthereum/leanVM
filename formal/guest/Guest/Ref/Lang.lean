@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Ref.Lang
+  Guest.Ref.Lang
 
   The runtime stage of the zkDSL: constraints on named words and branches on a word, and the
   relation a function of them denotes.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Core
-public import LeanVM.Guest.B1.Common.HashPair
-public import LeanVM.Guest.Ref.Attr
+public import Guest.Core
+public import Guest.Functions.Common.HashPair
+public import Guest.Ref.Attr
 
 /-!
 # Reference functions

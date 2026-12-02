@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Extractor.Lib
+public import Zkvm.Cost.Extractor.Lib
 
 /-!
 # The fast extractor compiled: Keccak-f

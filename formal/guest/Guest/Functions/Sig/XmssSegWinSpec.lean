@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssSegWinSpec
+  Guest.Functions.Sig.XmssSegWinSpec
 
   What the path windows' completeness of leanXMSS's check in `main_loop2` establishes, as a
   statement (`LxWindowsC`): proved by `XmssSegPathC`, consumed by the layers' completeness.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssSegPath
-public import LeanVM.Guest.B1.Sig.InterfaceP
-public import LeanVM.Guest.B1.Sig.SeqComplete
+public import Guest.Functions.Sig.XmssSegPath
+public import Guest.Functions.Sig.InterfaceP
+public import Guest.Functions.Sig.SeqComplete
 
 /-!
 # The path windows' completeness, stated

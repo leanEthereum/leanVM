@@ -1,8 +1,8 @@
-import Statement.Prover.Execute
-import LeanVM.Protocol.Verifier
-import LeanVM.Cli.Common
-import LeanVM.Cli.Execute
-import LeanVM.Prover.Advice
+import Isa.Statement.Execute
+import Zkvm.Verifier
+import Zkvm.Cli.Common
+import Zkvm.Cli.Execute
+import Zkvm.Prover.Advice
 
 /-!
 # `leanvm-execute`: the statement's executor against the Rust's

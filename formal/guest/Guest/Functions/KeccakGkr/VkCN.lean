@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCN
+  Guest.Functions.KeccakGkr.VkCN
 
   `verify_keccak`'s steps on its layout: the claim records in memory, each step holding.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCM
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import Guest.Functions.KeccakGkr.VkCM
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The steps, on the layout

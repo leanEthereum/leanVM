@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.CoreMode.CertDefs
-public import LeanVM.Guest.EndExecParts
-import all LeanVM.Guest.Data.Functions
+public import Guest.CoreMode.CertDefs
+public import Guest.EndExecParts
+import all Guest.Data.Functions
 
 /-!
 # `ModeCerts` from each certificate's facts

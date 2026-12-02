@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Completeness.Satisfied
+  Zkvm.Piop.Arithmetization.Completeness.Satisfied
 
   The witness of a list of skeletons satisfies the constraint statement: the three balances, the
   caps, the blocks' rows, the compression, and the public words.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Arithmetization.Completeness.Witness
+public import Zkvm.Piop.Arithmetization.Completeness.Witness
 
 @[expose] public section
 

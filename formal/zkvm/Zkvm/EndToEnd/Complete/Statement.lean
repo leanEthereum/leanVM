@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.Statement
+  Zkvm.EndToEnd.Complete.Statement
 
   Completeness in the two-oracle random-oracle model (`LeanVM/Protocol/Rom/Statement.lean`, a step
   of the proof of `Statement/LeanVm.lean`'s) proved: the honest prover, run as the adversary of the
@@ -9,9 +9,9 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.Rom
-public import LeanVM.Protocol.Rom.Statement
-public import LeanVM.Protocol.WithHash
+public import Zkvm.EndToEnd.Complete.Rom
+public import Zkvm.FiatShamir.Rom.Statement
+public import Zkvm.FiatShamir.WithHash
 
 /-!
 # Completeness in the random-oracle model, as `LeanVM/Protocol/Rom/Statement.lean` states it

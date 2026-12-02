@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Soundness.Walk
+  Zkvm.Piop.Arithmetization.Soundness.Walk
 
   The walk decomposition of a balanced state channel: edges that are steps, whose pushed and
   pulled states balance against a start and the final registers, contain a run from the start to
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Semantics.Lemmas
-public import Statement.LeanIsa
-public import LeanVM.Facts.IsaWith
+public import Isa.Semantics.Lemmas
+public import Isa.Statement.LeanIsa
+public import Isa.Facts.IsaWith
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 

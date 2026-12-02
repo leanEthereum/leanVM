@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Count.VsWB
+  Guest.Count.VsWB
 
   `verify_tables`' and the terminal's weight bounds at the deployed instance (`B1.VerifySub.vtWB`,
   `termWB` at `Count.vsWords`), by the kernel, through the lookups by index: `kcVtW`,
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Count.VsWords
-public import LeanVM.Guest.Count.Fast
-public import LeanVM.Guest.Count.StaticV
-public import LeanVM.Guest.Count.VsCountData
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreRef
+public import Guest.Count.VsWords
+public import Guest.Count.Fast
+public import Guest.Count.StaticV
+public import Guest.Count.VsCountData
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count
 

@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkAsmShapes
+public import Zkvm.Cost.Price.Extractor.LinkAsmShapes
 
 /-!
 # The deployed shapes' certificate

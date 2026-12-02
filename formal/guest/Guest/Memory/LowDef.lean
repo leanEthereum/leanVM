@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.LowDef
+  Guest.Memory.LowDef
 
   The memory defined below `2^k` and the range checks that pass there, apart from the placement
   machinery (`Uniform`), so that a module reading only range checks' words can name them without
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.Core
-public import LeanVM.Guest.Value.Bits
+public import Guest.Core
+public import Guest.Value.Bits
 
 namespace LeanVM.Guest.B1.Main
 

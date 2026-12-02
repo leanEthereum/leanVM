@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.Rounds
+  Guest.Functions.Tables.VerifyTables.Rounds
 
   `verify_tables`' table sumcheck as a run: the `n` rounds of `verify_tables_loop0` from the first
   record are the specification's plain sumcheck of `n` rounds.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Loop10
-public import LeanVM.Guest.B1.Sumcheck.Run
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Tables.VerifyTables.Loop10
+public import Guest.Functions.Sumcheck.Run
+public import Guest.Data.NameStrings
 
 /-!
 # The table sumcheck's rounds as a run

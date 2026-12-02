@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.RefAll
+  Guest.CoreMode.Fam.RefAll
 
   What every family's proof over the honest instances uses: frames have a word, the root instance is
   `main`'s, and a fact carried down from the root to every honest instance.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.RefDefs
-public import LeanVM.Guest.CoreMode.Fam.Down
-public import LeanVM.Guest.Memory.HonestX
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fam.RefDefs
+public import Guest.CoreMode.Fam.Down
+public import Guest.Memory.HonestX
+public import Guest.Data.NameStrings
 
 /-!
 # Carried down from the root

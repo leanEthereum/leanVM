@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Bridge.AlignRun
+  Guest.Bridge.AlignRun
 
   Zippers that are their cursors' (`ZOk`), and the states of the pairing's pass: its hints a suffix of the advice's, a state its name rebuilt.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.AlignDefs
+public import Guest.Bridge.AlignDefs
 
 /-!
 # Zippers and the pass's states

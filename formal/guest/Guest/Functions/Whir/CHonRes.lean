@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonRes
+  Guest.Functions.Whir.CHonRes
 
   The residual chains the finish computes are `level_residual`'s over the honest buffers' words.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonFinRun
-public import LeanVM.Guest.B1.Whir.CHonFields0
+public import Guest.Functions.Whir.CHonFinRun
+public import Guest.Functions.Whir.CHonFields0
 
 /-!
 # The residual chains, honestly

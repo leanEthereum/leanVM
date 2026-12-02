@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Guest.DecodeR.Cells
-import LeanVM.ToMathlib.List
+public import Guest.DecodeR.Cells
+import Iop.ToMathlib.List
 
 /-!
 # leanXMSS's signature, off the sites

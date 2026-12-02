@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.EndExecCoreMono
+  Guest.CoreMode.Fn.child_claim_list_mono.EndExecCoreMono
 
   The core route's ghost family at the honest instances: `child_claim_list_mono_last__L{k}`, its ghost
   word its caller's entries table, its reads in that table.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.ResMR
-public import LeanVM.Guest.EndExecCoreLink
-import LeanVM.Guest.ValRef
-public import LeanVM.Guest.GuestConst
-import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
-import LeanVM.Guest.Data.ValNames.child_claim_list_mono_loop0
-import LeanVM.Guest.Data.ValNames.child_claim_list_mono_loop1
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fn.child_claim_list_mono.ResMR
+public import Guest.EndExecCoreLink
+import Guest.ValRef
+public import Guest.GuestConst
+import Guest.Data.Consts
+import Guest.Data.ValNames.«child_claim_list_mono_last__L»
+import Guest.Data.ValNames.child_claim_list_mono_loop0
+import Guest.Data.ValNames.child_claim_list_mono_loop1
+public import Guest.Data.NameStrings
 
 /-!
 # The ghost family, sound

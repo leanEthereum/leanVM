@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ChainFilter
+  Guest.Functions.Digest.ChainFilter
 
   A `KECCAK` chain's check does not see loads: it holds of a block exactly when it holds of the
   block without (some of) its loads.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.Lists
+public import Guest.Functions.Digest.Lists
 
 /-!
 # Chains without loads

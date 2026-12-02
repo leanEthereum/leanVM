@@ -212,8 +212,8 @@ GEN = callc.GEN
 GENWL = os.path.join(os.path.dirname(GEN), 'GenWL')
 GENDLC = os.path.join(os.path.dirname(GEN), 'GenDataLC')
 head = genfiles.header('core-mode/loopcc.py --emit')
-HEADER = """public import LeanVM.Guest.CoreMode.Defs
-public meta import LeanVM.Guest.DataLit
+HEADER = """public import Guest.CoreMode.Defs
+public meta import Guest.DataLit
 
 set_option maxRecDepth 100000
 """
@@ -227,7 +227,7 @@ def emit(R, check):
         packs[po[k][0]].append(k)
     files = {}
     for pack, ks in sorted(packs.items()):
-        out = [head(f'LeanVM.Guest.CoreMode.GenDataLC.«{pack}»', f'The heap certificates of `{ks[0]}` and '
+        out = [head(f'Guest.CoreMode.GenDataLC.«{pack}»', f'The heap certificates of `{ks[0]}` and '
                     f"{len(ks) - 1} more (loop helpers with calls), their callees' heap signatures.") + HEADER]
         for k in ks:
             out.append(f'\nnamespace LeanVM.Guest.Fn.«{k}»\n@[expose] public section\n{R[k]["text"]}'
@@ -235,8 +235,8 @@ def emit(R, check):
         text = ''.join(out)
         if 'CoreMode.evR ' in text or 'CoreMode.runR ' in text:
             # runs of witnesses (`emitc.lwits`)
-            text = text.replace('public import LeanVM.Guest.CoreMode.Defs\n',
-                                'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.WitOf\n', 1)
+            text = text.replace('public import Guest.CoreMode.Defs\n',
+                                'public import Guest.CoreMode.Defs\npublic import Guest.CoreMode.WitOf\n', 1)
         files[os.path.join(GENDLC, pack + '.lean')] = callc.noncomputable(text)
     # by groups of packs (`genfiles.pack_module`)
     files = genfiles.group_packs(files, GENDLC, 'CoreMode.GenDataLC', head,

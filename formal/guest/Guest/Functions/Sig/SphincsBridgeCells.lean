@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsBridgeCells
+  Guest.Functions.Sig.SphincsBridgeCells
 
   leanSPHINCS's verification stages (`Statement/LeanSphincs.lean`) over the
   guest's cells: a tree's fold, a FORS tree's root, the FORS key and a one-time leaf.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsHash
-public import LeanVM.Guest.B1.Sig.SphincsSoundPath
-public import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
+public import Guest.Functions.Sig.SphincsHash
+public import Guest.Functions.Sig.SphincsSoundPath
+public import Guest.Functions.Sig.SphincsCompleteSpec
 
 /-!
 # leanSPHINCS's stages over cells

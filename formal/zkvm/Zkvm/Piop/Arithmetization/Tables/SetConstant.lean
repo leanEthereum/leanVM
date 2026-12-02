@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Tables.SetConstant
+  Zkvm.Piop.Arithmetization.Tables.SetConstant
 
   The `SET_CONSTANT` table: one Clean component per row, sound and complete for the relation
   the row refines, `execute` of the instruction it names.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Arithmetization.Tables.Basic
+public import Zkvm.Piop.Arithmetization.Tables.Basic
 public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
 

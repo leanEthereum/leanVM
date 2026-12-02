@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LocalRounds
+  Guest.Functions.KeccakGkr.LocalRounds
 
   The eleven rounds over the bit position in `keccak_layer`: a uniform template, and
   that it computes `localRunF` on the carried sponge.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.PackLoop
-public import LeanVM.Guest.B1.KeccakGkr.LayerSpec
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.PackLoop
+public import Guest.Functions.KeccakGkr.LayerSpec
+import Guest.StmtsAppend
 
 /-!
 # The rounds over the bit position

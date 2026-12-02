@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Rpm.Generic
+  Zkvm.FiatShamir.Rpm.Generic
 
   The transfer from the random-permutation model to the two-oracle random-oracle model for any
   adversary querying `π` and `π⁻¹`, followed by any computation over the verifier's calls that
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Protocol.LeanVMRpm
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.Rpm.RomRelabel
-import LeanVM.Protocol.Rpm.RpmRelabel
+public import Zkvm.EndToEnd.LeanVMRpm
+public import Zkvm.FiatShamir.WithHash
+public import Zkvm.FiatShamir.Rpm.RomRelabel
+import Zkvm.FiatShamir.Rpm.RpmRelabel
 
 @[expose] public section
 

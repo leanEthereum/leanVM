@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Basic
+  Guest.Functions.Tables.Basic
 
   The proof machinery of the B1 lemmas of the bus, the tables, the selectors and the placement:
   a function's relation unfolded to its body, bodies read by position, memory runs, and
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Base
-public import LeanVM.Guest.B2C.KernelList
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Tables.Base
+public import Guest.BytecodeLevel.KernelList
+import Guest.StmtsAppend
 
 /-!
 # B1 of the bus and the tables: machinery

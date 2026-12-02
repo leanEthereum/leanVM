@@ -1,20 +1,20 @@
 /-
-  LeanVM.Guest.B1.Eq.RsWords
+  Guest.Functions.Eq.RsWords
 
   `rs_eq_run`'s body, read for its words (it has no words certificate: its dispatch).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Eq.RsEqRun
-public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.Budget.Kids
-public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«rs_eq_run»
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Eq.RsEqRun
+public import Guest.Functions.Tables.FlatAt
+public import Guest.CompletenessBounds.Kids
+public import Guest.Memory.LoopPre
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«rs_eq_run»
+import Guest.Value.FieldBits
+import Guest.StmtsAppend
 
 /-!
 # `rs_eq_run`'s body

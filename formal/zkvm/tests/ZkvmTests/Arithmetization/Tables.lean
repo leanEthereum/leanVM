@@ -1,13 +1,13 @@
-import LeanVM.Arithmetization.Boundary
-import LeanVM.Arithmetization.Channels
-import LeanVM.Semantics.Lemmas
+import Zkvm.Piop.Arithmetization.Boundary
+import Zkvm.Piop.Arithmetization.Channels
+import Isa.Semantics.Lemmas
 import Clean.Air.Balance
-import LeanVM.Arithmetization.Tables.Xor
-import LeanVM.Arithmetization.Tables.MulNative
-import LeanVM.Arithmetization.Tables.SetConstant
-import LeanVM.Arithmetization.Tables.Deref
-import LeanVM.Arithmetization.Tables.Jump
-import LeanVM.Arithmetization.Tables.Keccak
+import Zkvm.Piop.Arithmetization.Tables.Xor
+import Zkvm.Piop.Arithmetization.Tables.MulNative
+import Zkvm.Piop.Arithmetization.Tables.SetConstant
+import Zkvm.Piop.Arithmetization.Tables.Deref
+import Zkvm.Piop.Arithmetization.Tables.Jump
+import Zkvm.Piop.Arithmetization.Tables.Keccak
 import Clean.Circuit.WitnessGeneration
 
 -- tests/LeanVMTests/Arithmetization/Boundary.lean

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Sumcheck.Run
+  Guest.Functions.Sumcheck.Run
 
   The sumcheck functions' meanings are the Spec programs they mirror, run on the carried sponge.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sumcheck.MeaningP
-public import LeanVM.Guest.B1.Common.Run
+public import Guest.Functions.Sumcheck.MeaningP
+public import Guest.Functions.Common.Run
 
 /-!
 # The sumcheck rounds as Spec runs

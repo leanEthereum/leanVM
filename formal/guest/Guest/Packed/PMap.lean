@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Packed.PMap
+  Guest.Packed.PMap
 
   A finite map `ℕ → ℕ` packed in one `ℕ`, a slot of fixed width per key.
 -/
 
 module
 
-public import LeanVM.Guest.Packed.Lanes
+public import Guest.Packed.Lanes
 
 /-!
 # Packed maps

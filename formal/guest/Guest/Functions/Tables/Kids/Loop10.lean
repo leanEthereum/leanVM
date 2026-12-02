@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Kids.Loop10
+  Guest.Functions.Tables.Kids.Loop10
 
   `verify_tables_loop0` (the table sumcheck's rounds) loads from any region holding the rounds'
   records, the challenges, the running products and the round polynomials at the records' cursors.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Kids.Loop9
-public import LeanVM.Guest.B1.Tables.Vt.Loop10
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Tables.Kids.Loop9
+public import Guest.Functions.Tables.VerifyTables.Loop10
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables_loop0»
+import Guest.StmtsAppend
 
 /-!
 # `verify_tables_loop0`, loading from a region

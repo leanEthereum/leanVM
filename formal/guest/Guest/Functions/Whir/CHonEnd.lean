@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonEnd
+  Guest.Functions.Whir.CHonEnd
 
   The stacked opening's terminal on an accepting run, in the honest data's terms.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonFinRun
+public import Guest.Functions.Whir.CHonFinRun
 
 /-!
 # The terminal at the honest data

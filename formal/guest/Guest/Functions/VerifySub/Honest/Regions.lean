@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.H.Regions
+  Guest.Functions.VerifySub.Honest.Regions
 
   Every callee of `verify_sub` on an honest child but `verify_tables`, `verify_keccak` and the
   terminal reads slices of the caller's words and of the own buffers.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Lin
-public import LeanVM.Guest.B1.Bits.Log2Placed
+public import Guest.Functions.VerifySub.Honest.Lin
+public import Guest.Functions.Bits.Log2Placed
 
 /-!
 # The callees' regions

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.Eval
+  Guest.Memory.Eval
 
   An honest evaluation of the core IR as a call tree: one valuation per call instance, the path
   its branches take, its callees in call order; faithful to `Program.Rel`, and moved from one
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.CoreLemmas
+public import Guest.CoreLemmas
 
 /-!
 # Call trees

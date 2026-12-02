@@ -1,20 +1,20 @@
 /-
-  LeanVM.Guest.B1.Eq.RsRows
+  Guest.Functions.Eq.RsRows
 
   B1 for `rs_eq_rows__L{n}`, `n ≤ 8`: one row of the telescoped ring-switch product.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Eq.Meaning
-public import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.B1.Common.Family
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«rs_eq_rows__L»
-import LeanVM.Guest.Data.ValNames.«rs_eq_rows__L0»
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Eq.Meaning
+public import Guest.Functions.Common.Find
+import Guest.Functions.Common.Family
+import Guest.ValRef
+import Guest.Data.ValNames.«rs_eq_rows__L»
+import Guest.Data.ValNames.«rs_eq_rows__L0»
+meta import Guest.KernelRfl
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `rs_eq_rows` (lean_ethereum.py)

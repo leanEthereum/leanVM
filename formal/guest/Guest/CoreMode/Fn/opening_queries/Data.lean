@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.opening_queries.Data
+  Guest.CoreMode.Fn.opening_queries.Data
 
   `opening_queries`'s own routing data (`CoreMode/FnReg.lean`): the exponent bounds of its counts of query pairs `n_iters_g` and of odd queries `odd_g` at level 0, which `level_queries` passes as constants, carried down from its callers (`CoreMode.carryExpB`).
 -/
 
 module
 
-public meta import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.CoreMode.Fam.ParamRef
-import LeanVM.Guest.Data.Source
+public meta import Guest.CoreRef
+public import Guest.Data.NameStrings
+public import Guest.Renumber
+public import Guest.CoreMode.Fam.ParamRef
+import Guest.Data.Source
 
 namespace LeanVM.Guest.CoreMode.Own.opening_queries
 

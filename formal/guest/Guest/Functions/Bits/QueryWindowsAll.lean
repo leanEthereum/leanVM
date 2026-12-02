@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Bits.QueryWindowsAll
+  Guest.Functions.Bits.QueryWindowsAll
 
   `decode_query_windows` is sound at each of its 43 specializations.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Bits.QueryWindows
-public import LeanVM.Guest.B1.Bits.QueryWindowsData
+public import Guest.Functions.Bits.QueryWindows
+public import Guest.Functions.Bits.QueryWindowsData
 
 /-!
 # `decode_query_windows`, every specialization

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.KeccakAbsorb
+  Zkvm.FiatShamir.KeccakAbsorb
 
   Keccak-256 over Keccak-f[1600] without the monad: the absorption of a block and of a byte
   string as pure functions, and `keccak256` through them.
@@ -7,8 +7,8 @@
 
 module
 
-import Statement.Fast.Keccak
-public import Statement.Keccak
+import Common.Statement.Fast.Keccak
+public import Common.Statement.Keccak
 public import Mathlib.Tactic.IntervalCases
 
 /-!

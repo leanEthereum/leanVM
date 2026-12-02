@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Guest.Mode.HintsData
-public import LeanVM.Prover.ExecuteMem
-import all LeanVM.Guest.Data.Functions
-import all Statement.Data.AdviceHints
+public import Guest.Mode.HintsData
+public import Isa.Execute.Mem
+import all Guest.Data.Functions
+import all Guest.Statement.Data.AdviceHints
 
 /-!
 # The executor's hints are the advice's

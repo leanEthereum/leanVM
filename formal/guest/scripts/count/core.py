@@ -2,7 +2,7 @@
 the constants name (`Data/Pows.lean`), each compiled function's `pmax` (its pack's `Bundle.lean`), the
 frame sizes (`Data/FrameSizes.lean`) and the separately counted arms (`Data/CplArms.lean`).
 
-Every loader takes the data directory, `lean_vm/LeanVM/Guest/Data/`. A function is a dict
+Every loader takes the data directory, `guest/Guest/Data/`. A function is a dict
 `name`, `params` (value indices), `body` (statements as tuples: `('atom', kind, args)`,
 `('ite', c, zero, nonzero)`, `('match', x, arms)`, `('call', g, args, rets)`,
 `('callIf', c, g, args)`, `('dispatch', x, gs, args, rets)`, `('ret', vs)`), keyed by core index
@@ -238,7 +238,7 @@ def L(s):
     global _STABLE
     if _STABLE is None:
         lv = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        t = open(os.path.join(lv, 'LeanVM', 'Guest', 'Data', 'NameStrings.lean'), encoding='utf-8').read()
+        t = open(os.path.join(lv, 'Guest', 'Data', 'NameStrings.lean'), encoding='utf-8').read()
         _STABLE = dict(re.findall(r'abbrev «([^»]+)» : String := "([^"]+)"', t))
     return _STABLE[s]
 

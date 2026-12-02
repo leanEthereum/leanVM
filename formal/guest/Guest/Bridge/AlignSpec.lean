@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Bridge.AlignSpec
+  Guest.Bridge.AlignSpec
 
   What the tree track reads of a function's alignment: the body position at each offset and what each offset's hints and instruction do to it, by positions only (`AlignSpec`).
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.AlignSound
+public import Guest.Bridge.AlignSound
 
 /-!
 # The alignment's interface

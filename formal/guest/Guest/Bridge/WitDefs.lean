@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Bridge.WitDefs
+  Guest.Bridge.WitDefs
 
   The data check the witness hints' destinations read of each function: every frame value a
   witness hint writes, and every heap pointer it writes through, at its certificate cell; the
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.Bridge.PairDefs
-public import LeanVM.Guest.Bridge.ProgAlDefs
-public import LeanVM.Guest.B2C.KernelList
+public import Guest.Bridge.PairDefs
+public import Guest.Bridge.ProgAlDefs
+public import Guest.BytecodeLevel.KernelList
 
 /-!
 # The witness hints' cells

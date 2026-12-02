@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkWhirStmt
+public import Guest.Cost.Price.Decoder.LinkWhirStmt
 
 /-!
 # The decoder's readers within their bounds: the coverage table

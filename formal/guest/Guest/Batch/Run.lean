@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Batch.Run
+  Guest.Batch.Run
 
   `batch` run on the duplex sponge: the transcript, the lambdas and the sumcheck as explicit
   functions of the sponge.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Batch.Bytecode
-public import LeanVM.Protocol.Compile.Prover
+public import Guest.Batch.Bytecode
+public import Zkvm.FiatShamir.Compile.Prover
 
 /-!
 # The batching, run

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Budget.Bounded
+  Guest.CompletenessBounds.Bounded
 
   Placed completeness with a size bound independent of the memory (`n ≤ B`), for the budget's
   words: `CompleteAtDTB`, its composition along a caller's calls, and the bounded lifts of pure
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.KidsT
-public import LeanVM.Guest.Memory.LiftPure
+public import Guest.Functions.Main.KidsT
+public import Guest.Memory.LiftPure
 
 /-!
 # Bounded placed completeness

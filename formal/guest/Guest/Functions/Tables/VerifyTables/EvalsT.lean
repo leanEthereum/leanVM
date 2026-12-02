@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.EvalsT
+  Guest.Functions.Tables.VerifyTables.EvalsT
 
   The templates of `verify_tables`' table evaluations: the 153 words read, each copied,
   and the 38 permutations between them.
@@ -9,12 +9,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.ZcRun
-public import LeanVM.Guest.B1.Gkr.Layer
-public import LeanVM.Guest.Compiled
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Tables.VerifyTables.ZcRun
+public import Guest.Functions.Gkr.Layer
+public import Guest.Compiled
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+import Guest.StmtsAppend
 
 /-!
 # The table evaluations' templates

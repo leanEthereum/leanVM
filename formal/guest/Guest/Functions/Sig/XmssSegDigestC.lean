@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssSegDigestC
+  Guest.Functions.Sig.XmssSegDigestC
 
   The prologue and the two message digests of leanXMSS's check inline in `main_loop2` complete.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssSegT
-public import LeanVM.Guest.B1.Sig.XmssCore
-public import LeanVM.Guest.B1.Sig.MerkleComplete
-public import LeanVM.Guest.B1.Sig.CwComplete
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+public import Guest.Functions.Sig.XmssSegT
+public import Guest.Functions.Sig.XmssCore
+public import Guest.Functions.Sig.MerkleComplete
+public import Guest.Functions.Sig.CwComplete
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop2»
 
 /-!
 # The prologue and the digests, complete

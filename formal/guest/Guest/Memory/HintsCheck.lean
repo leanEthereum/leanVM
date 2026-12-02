@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.HintsCheck
+  Guest.Memory.HintsCheck
 
   The heap hint check of a function's body, as data the kernel evaluates: every heap hint writes
   into a `HeapBuf` its path allocates or only words its path loads.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Core
-public import LeanVM.Guest.Pow
+public import Guest.Core
+public import Guest.Pow
 
 /-!
 # The heap hint check

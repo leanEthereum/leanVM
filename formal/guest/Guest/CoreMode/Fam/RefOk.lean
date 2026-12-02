@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.RefOk
+  Guest.CoreMode.Fam.RefOk
 
   The reference's part of each instruction's modedness (`RefOk`) from the reference step: a `MUL`
   holds, and a `DEREF`'s address and a taken `JUMP`'s frame, when a power of `g` below `2^62`, are
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.EndExecDefs
+public import Guest.EndExecDefs
 
 /-!
 # `RefOk` from the reference step

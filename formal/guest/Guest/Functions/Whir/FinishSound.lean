@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.FinishSound
+  Guest.Functions.Whir.FinishSound
 
   The body after the closing rounds returns the Spec's terminal.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.Finish
-import LeanVM.ToMathlib.List
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Whir.Finish
+import Iop.ToMathlib.List
+public import Guest.Data.NameStrings
 
 /-!
 # The finish, soundly

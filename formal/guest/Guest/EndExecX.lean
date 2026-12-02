@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecX
+  Guest.EndExecX
 
   `ExecGaps` with the tracks' invariant `X` concrete: each state at its step of the reference run,
   the cells it touched within the reference's memory, and the hint tracks' invariant.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.EndExecXOp
-public import LeanVM.Guest.EndExecXTrace
-public import LeanVM.Guest.EndExecParts
-import all LeanVM.Guest.Data.Functions
-import all Statement.Data.AdviceHints
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.EndExecXOp
+public import Guest.EndExecXTrace
+public import Guest.EndExecParts
+import all Guest.Data.Functions
+import all Guest.Statement.Data.AdviceHints
+public import Guest.Data.NameStrings
 
 /-!
 # The tracks' invariant

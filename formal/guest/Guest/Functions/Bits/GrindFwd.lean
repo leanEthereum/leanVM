@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Bits.GrindFwd
+  Guest.Functions.Bits.GrindFwd
 
   `grind_check` inlined, on a caller's evaluated valuation: its own values are the honest ones.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Bits.Grind
-public import LeanVM.Guest.B1.Fwd.Eval
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Bits.Grind
+public import Guest.Functions.ForwardEval.Eval
+import Guest.StmtsAppend
 
 /-!
 # `grind_check` inlined, evaluated

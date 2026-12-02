@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonCall
+  Guest.Functions.Whir.CHonCall
 
   open_stacked's named callees at their honest arguments, from `OsHA`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonBuf
-public import LeanVM.Guest.B1.Place.OsProtoSpec
-public import LeanVM.Guest.B1.Place.OsMean
-public import LeanVM.Guest.B1.Whir.CTail
-public import LeanVM.Guest.B1.Whir.CRoundsA
+public import Guest.Functions.Whir.CHonBuf
+public import Guest.Functions.Place.OsProtoSpec
+public import Guest.Functions.Place.OsMean
+public import Guest.Functions.Whir.CTail
+public import Guest.Functions.Whir.CRoundsA
 
 /-!
 # The named callees, honestly

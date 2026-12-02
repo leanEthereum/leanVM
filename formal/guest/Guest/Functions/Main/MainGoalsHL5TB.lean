@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsHL5TB
+  Guest.Functions.Main.MainGoalsHL5TB
 
   `main`'s honest children loop's words bound before the memory.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsHL5T
-public import LeanVM.Guest.B1.Main.KidCoverAtB
-public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop4»
+public import Guest.Functions.Main.MainGoalsHL5T
+public import Guest.Functions.Main.KidCoverAtB
+public import Guest.CompletenessBounds.Bounded
+public import Guest.AcceptableChild
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop4»
 
 /-!
 # The children loop, bounded

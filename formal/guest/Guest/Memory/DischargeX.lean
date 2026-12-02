@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.DischargeX
+  Guest.Memory.DischargeX
 
   The honest memory of a placed tree extended by the words its hints write to the heap, read off
   the memory it is valid on: with its heap hints in its data, the re-chosen tree is `HonestX`.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.Discharge
-public import LeanVM.Guest.Memory.HonestX
-public import LeanVM.Guest.Memory.HintsIn
+public import Guest.Memory.Discharge
+public import Guest.Memory.HonestX
+public import Guest.Memory.HintsIn
 
 /-!
 # Discharging `HonestX`

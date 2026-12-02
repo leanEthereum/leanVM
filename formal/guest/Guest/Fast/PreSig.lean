@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.Check
+public import Guest.Check
 
 /-!
 # A function's precondition, as its test reads it

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.Spec
+  Guest.Functions.Gkr.Spec
 
   The specification's GKR walk as runs on the carried sponge: the equality-mode sumcheck round by
   round, one step of the walk, and the walk by layers.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.InterfaceP
-public import LeanVM.Protocol.Compile.Prog
-public import LeanVM.Guest.B1.Sumcheck.MeaningP
-import LeanVM.Guest.B1.Common.Run
+public import Guest.Functions.Gkr.InterfaceP
+public import Iop.RoundByRound.Prog
+public import Guest.Functions.Sumcheck.MeaningP
+import Guest.Functions.Common.Run
 
 /-!
 # The GKR walk on the carried sponge

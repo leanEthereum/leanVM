@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.FacAt
+  Guest.Functions.Da.FacAt
 
   `da_factors` placed: its `HeapBuf` of node factors, returned, within its frame and
   its buffer, by its evaluated valuation.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.FacCChk
-public import LeanVM.Guest.B1.Da.FactorsChk
-public import LeanVM.Guest.B1.Da.HonestDefs
-public import LeanVM.Guest.B1.Da.Interface
-public import LeanVM.Guest.B1.Tables.FlatAtT
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_factors__L»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Da.FacCChk
+public import Guest.Functions.Da.FactorsChk
+public import Guest.Functions.Da.HonestDefs
+public import Guest.Functions.Da.Interface
+public import Guest.Functions.Tables.FlatAtT
+import Guest.ValRef
+import Guest.Data.ValNames.«da_factors__L»
+public import Guest.Data.NameStrings
 
 /-!
 # `da_factors`, placed

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsHAgTB
+  Guest.Functions.Main.MainGoalsHAgTB
 
   `main`'s honest `aggregate_claims` call, by a tree of honest shape (`aggHonest`) popping the
   batching's hints, every node exact (`mainGoalAgTBRE`, by `aggregate_claims_completeAtTBRE`), within
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsHAg
-public import LeanVM.Guest.B1.Main.AggAtTB
-public import LeanVM.Guest.Batch.Node
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainGoalsHAg
+public import Guest.Functions.Main.AggAtTB
+public import Guest.Batch.Node
+public import Guest.AcceptableChild
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Main
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlCInZeta
+  Guest.Functions.Gkr.GlCInZeta
 
   `verify_bus_gkr_loop0` (`verify_bus_gkr`'s copy of the point) loads from any region holding its
   two runs.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Kids.Loop9
-public import LeanVM.Guest.B1.Gkr.Loop8
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr_loop0»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Tables.Kids.Loop9
+public import Guest.Functions.Gkr.Loop8
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_bus_gkr_loop0»
+import Guest.StmtsAppend
 
 /-!
 # `verify_bus_gkr_loop0`, loading from a region

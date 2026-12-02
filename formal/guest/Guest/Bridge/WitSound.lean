@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Bridge.WitSound
+  Guest.Bridge.WitSound
 
   What the witness hints' data check gives on a path: each witness hint's destination at its
   certificate cells, and a pinned heap pointer's atoms on the path.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Bridge.WitDefs
-public import LeanVM.Guest.Bridge.Pair
+public import Guest.Bridge.WitDefs
+public import Guest.Bridge.Pair
 
 /-!
 # The witness check on a path

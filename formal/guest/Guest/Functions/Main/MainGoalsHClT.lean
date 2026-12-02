@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsHClT
+  Guest.Functions.Main.MainGoalsHClT
 
   The honest shape of a child's claim list's digest (`ccHonest`): the walk the honest prover
   takes, the gap walk when the list's slots strictly increase, and its hint.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsHL5T
-public import LeanVM.Guest.B1.Main.MainGoalsClT
-public import LeanVM.Guest.B1.Digest.ClaimListsAtM
-public import LeanVM.Guest.AcceptableChild
+public import Guest.Functions.Main.MainGoalsHL5T
+public import Guest.Functions.Main.MainGoalsClT
+public import Guest.Functions.Digest.ClaimListsAtM
+public import Guest.AcceptableChild
 
 /-!
 # A child's claim list's honest shape

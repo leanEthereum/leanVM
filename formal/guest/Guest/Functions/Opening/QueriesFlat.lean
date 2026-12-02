@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesFlat
+  Guest.Functions.Opening.QueriesFlat
 
   Blocks of atoms and `match`es of atom arms: their relation, statement by statement.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Common.Loops
-import LeanVM.Guest.B1.Common.Basic
+public import Guest.Functions.Common.Loops
+import Guest.Functions.Common.Basic
 
 /-!
 # Flat blocks

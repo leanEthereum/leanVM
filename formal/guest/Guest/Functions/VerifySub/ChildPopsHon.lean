@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.VerifySub.ChildPopsHon
+  Guest.Functions.VerifySub.ChildPopsHon
 
   `verify_sub`'s honest valuation on an honest child (`vsσ` on the oracle `vsW`, its own buffers holding `ChildSegs.ownW`) pops the child's stream and heights as `Hints.childHints` pushes them.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.ChildPops
-public import LeanVM.Guest.B1.VerifySub.CSig
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.ChildPops
+public import Guest.Functions.VerifySub.CSig
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
+public import Guest.Data.NameStrings
 
 /-!
 # The honest valuation's own entries

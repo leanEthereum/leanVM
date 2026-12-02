@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Gkr.VbgWordsC
+  Guest.Functions.Gkr.VbgWordsC
 
   `verify_bus_gkr` complete within its words interface's bound (`vbgMax`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Gkr.VbgB
-public import LeanVM.Guest.B1.Gkr.VbgWords
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Gkr.VbgB
+public import Guest.Functions.Gkr.VbgWords
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Tables
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Exact.Ok
+  Guest.Exact.Ok
 
   Functions whose every valid path is exact, their computed hints pinned inside their own bodies by more than the next
   atom (`PathExactFn`), closed under calls with the functions exact for free (`ExactOk`): every valid tree of one is
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.Exact.Free
-public import LeanVM.Guest.Value.Bits
+public import Guest.Exact.Free
+public import Guest.Value.Bits
 
 /-!
 # Exact on every valid path

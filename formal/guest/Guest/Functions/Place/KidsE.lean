@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Place.KidsE
+  Guest.Functions.Place.KidsE
 
   Callees complete by trees of exactly given words, placed in sequence: their total is the sum.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.HelperAt
+public import Guest.Functions.Place.HelperAt
 
 /-!
 # Exact callees in sequence

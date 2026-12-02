@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Whir.CInvLadder
+  Guest.Functions.Whir.CInvLadder
 
   The candidates' ladders' static facts the backwards run needs, decided by the kernel.
 -/
 
 module
 
-public import Statement.Verifier.Lib
+public import Zkvm.Statement.Verifier.Lib
 
 /-!
 # The ladders' rates and queries

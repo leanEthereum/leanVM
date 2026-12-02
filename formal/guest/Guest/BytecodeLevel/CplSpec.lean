@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.CplSpec
+  Guest.BytecodeLevel.CplSpec
 
   What B2's completeness check of one compiled function (`Cpl.lean`) reads of the memory and gives
   of a run.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B2C.Tail
-public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.B2C.Count
+public import Guest.BytecodeLevel.Tail
+public import Guest.BytecodeLevel.Cells
+public import Guest.BytecodeLevel.Count
 
 /-!
 # What the completeness check reads and gives

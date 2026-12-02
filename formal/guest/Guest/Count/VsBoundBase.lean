@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Count.VsBoundBase
+  Guest.Count.VsBoundBase
 
   `open_stacked`'s bound per arm (`osC`), and by the lookups by index (`osCF`); `osC m = osCF m`
   (`osC_eq_fast`), and `osBosAt` at the deployed frame sizes is `osC` (`osBosAt_eq`).
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Count.VsOsDefs
-import LeanVM.Guest.B1.Whir.RateFree
+public import Guest.Count.VsOsDefs
+import Guest.Functions.Whir.RateFree
 
 namespace LeanVM.Guest.Count
 

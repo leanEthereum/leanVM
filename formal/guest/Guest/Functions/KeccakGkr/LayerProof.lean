@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerProof
+  Guest.Functions.KeccakGkr.LayerProof
 
   `keccak_layer`'s two specializations against `MeaningKeccakLayer`, from the template's
   sections; the weight section enters as `WeightOk first o`.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerSecA
-public import LeanVM.Guest.B1.KeccakGkr.LayerSecB
-public import LeanVM.Guest.B1.KeccakGkr.LayerSecC
-public import LeanVM.Guest.B1.KeccakGkr.LayerWeight1
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+public import Guest.Functions.KeccakGkr.LayerSecA
+public import Guest.Functions.KeccakGkr.LayerSecB
+public import Guest.Functions.KeccakGkr.LayerSecC
+public import Guest.Functions.KeccakGkr.LayerWeight1
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
 
 /-!
 # A layer, assembled

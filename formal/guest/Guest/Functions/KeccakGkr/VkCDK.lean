@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCDK
+  Guest.Functions.KeccakGkr.VkCDK
 
   What the kernel checks of `verify_keccak`'s openings.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCCK
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import Guest.Functions.KeccakGkr.VkCCK
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The openings' blocks

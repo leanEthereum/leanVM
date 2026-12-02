@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerCA
+  Guest.Functions.KeccakGkr.LayerCA
 
   `keccak_layer`'s first sections, completely: the head, the product read and absorbed, the
   projection check, the grind and the squeeze of `s`, on the honest valuation.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerSecA
-public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
-public import LeanVM.Guest.B1.Bits.GrindFwd
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L0»
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L1»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.KeccakGkr.LayerSecA
+public import Guest.Functions.KeccakGkr.LayerCBlock
+public import Guest.Functions.Bits.GrindFwd
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
+import Guest.Data.ValNames.«keccak_layer__L0»
+import Guest.Data.ValNames.«keccak_layer__L1»
+import Guest.StmtsAppend
 
 /-!
 # The product and `s`, completely

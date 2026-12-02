@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Value.FieldBits
+  Guest.Value.FieldBits
 
   Words of `K` as bit strings: characteristic two, and products by powers of `x` that do not reduce.
 -/
 
 module
 
-public import Statement.Field
-import LeanVM.Parameters.Field
+public import Common.Statement.Field
+import Common.FieldBits
 
 /-!
 # Field words as bits

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsHClTBP
+  Guest.Functions.Main.MainGoalsHClTBP
 
   Each child's claim lists' digests on `main`'s honest run by trees of honest shape popping the child's slots'
   pushes (`Hints.childSlotPushes`), on either walk.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsHClT
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.B1.Main.L5R
-public import LeanVM.Guest.B1.Digest.ClaimListsAtMP
-public import LeanVM.Guest.B1.Main.MainPushes
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainGoalsHClT
+public import Guest.AcceptableChild
+public import Guest.Functions.Main.L5R
+public import Guest.Functions.Digest.ClaimListsAtMP
+public import Guest.Functions.Main.MainPushes
+public import Guest.Data.NameStrings
 
 /-!
 # The children's claim lists, with their pops

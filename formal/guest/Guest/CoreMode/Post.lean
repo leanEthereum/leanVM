@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Post
+  Guest.CoreMode.Post
 
   A function's heap guarantees at its return: each cell it promises its callers is a
   precondition's or written by an atom of its path.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapSound
-public import LeanVM.Guest.Bridge.Track
-public import LeanVM.Guest.CoreLemmas
+public import Guest.CoreMode.HeapSound
+public import Guest.Bridge.Track
+public import Guest.CoreLemmas
 
 /-!
 # The heap guarantees at a return

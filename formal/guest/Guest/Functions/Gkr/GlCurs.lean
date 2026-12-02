@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlCurs
+  Guest.Functions.Gkr.GlCurs
 
   The stream cursors of a radix-four layer's body (`gkr_layer__L{p}_L{o}`): its records' and its
   next slot's, from the slot's cursor.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlLayer
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.B1.Tables.Basic
+public import Guest.Functions.Gkr.GlLayer
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_layer__L»
+import Guest.Functions.Tables.Basic
 
 /-!
 # A layer's cursors

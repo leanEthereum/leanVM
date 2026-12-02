@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.IndexMleComplete
+  Guest.Functions.Selectors.IndexMleComplete
 
   `index_mle` is complete: every `indexMle` of `n < 34` words in memory is an outcome of
   `index_mle__L{n}`.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.Glue
+public import Guest.Functions.Selectors.Glue
 
 /-!
 # `index_mle` is complete

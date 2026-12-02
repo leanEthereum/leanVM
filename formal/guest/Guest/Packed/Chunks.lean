@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Packed.Chunks
+  Guest.Packed.Chunks
 
   Long lane vectors as lists of small chunks, tested a chunk at a time.
 -/
 
 module
 
-public import LeanVM.Guest.Packed.Lanes
+public import Guest.Packed.Lanes
 
 /-!
 # Chunked lane vectors

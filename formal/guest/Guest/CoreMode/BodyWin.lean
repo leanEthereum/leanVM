@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.CoreMode.BodyWin
+  Guest.CoreMode.BodyWin
 
   A long loop helper's checks of a window of its body, in one walk.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.RouteWin
+public import Guest.CoreMode.RouteWin
 
 /-!
 # A window of a long body, one walk

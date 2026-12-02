@@ -1,5 +1,5 @@
 /-
-  LeanVM.Wire.Spec
+  Zkvm.Wire.Spec
 
   The proof's wire encoding, the shared interface of its proofs: the decoding with a hash of its
   own (`fromBytesWithHash`), the pruned form of a phase (`prunePhase`), the hypotheses under which a
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Wire.Encoding
+public import Zkvm.Wire.Encoding
 
 /-!
 # The wire encoding: definitions and statements for the proofs

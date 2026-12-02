@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.Fast.SpWotsStarts
-public import LeanVM.Guest.Fast.SpWotsTables
-public import LeanVM.Guest.Fast.Numbers
+public import Guest.Fast.SpWotsStarts
+public import Guest.Fast.SpWotsTables
+public import Guest.Fast.Numbers
 import Mathlib.Tactic.IntervalCases
 
 /-!

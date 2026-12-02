@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.LangGuest
-public import LeanVM.Ram.Lang.Flat.ReadGuest
-public import LeanVM.Ram.Decoder.CompiledSigs
+public import Guest.Cost.Lang
+public import Guest.Cost.Lang.Flat.Read
+public import Guest.Cost.Decoder.CompiledSigs
 
 /-!
 # The fast decoder compiled: the witness, the decoder, the entry

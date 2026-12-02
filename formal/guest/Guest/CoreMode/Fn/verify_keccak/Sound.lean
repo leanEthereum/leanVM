@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_keccak.Sound
+  Guest.CoreMode.Fn.verify_keccak.Sound
 
   `verify_keccak`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its family.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.CoreMode.Fn.verify_keccak.EndExecCoreVk
-public import LeanVM.Guest.CoreMode.Fn.verify_keccak.Fam
+public import Guest.EndExecCoreRes
+public import Guest.CoreMode.Fn.verify_keccak.EndExecCoreVk
+public import Guest.CoreMode.Fn.verify_keccak.Fam
 
 namespace LeanVM.Guest.CoreMode.Own.verify_keccak
 

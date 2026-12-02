@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlCTail
+  Guest.Functions.Gkr.GlCTail
 
   The layer's tail (`glTail o`, canonically numbered), completely: on its equations, the children
   read and absorbed, their check, the two new coordinates and the next slot hold.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlCRound
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
+public import Guest.Functions.Gkr.GlCRound
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_layer__L0_L0»
 
 /-!
 # The layer's tail, completely

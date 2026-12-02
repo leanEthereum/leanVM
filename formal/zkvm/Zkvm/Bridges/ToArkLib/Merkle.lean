@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Merkle
+  Zkvm.Bridges.ToArkLib.Merkle
 
   Binary Merkle trees over an abstract hash: the root of `2^k` leaves, the authentication path of
   a leaf, and the verifier's recomputation of the root from a leaf and a path: an honest path

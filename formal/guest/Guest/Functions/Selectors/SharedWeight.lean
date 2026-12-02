@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.SharedWeight
+  Guest.Functions.Selectors.SharedWeight
 
   Every valid tree of `shared_selector_tables` on a length `g^n`, `n < 64`, weighs at most its
   frame's weight, `shared_selector_tables_loop0`'s `n / 4` iterations' bound and the partial
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.SharedTotal
-public import LeanVM.Guest.Budget.Static
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Selectors.SharedTotal
+public import Guest.CompletenessBounds.Static
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«shared_selector_tables»
+import Guest.StmtsAppend
 
 /-!
 # `shared_selector_tables` within its weight

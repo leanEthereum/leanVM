@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Gkr.VbgMem
+  Guest.Functions.Gkr.VbgMem
 
   A memory holding `verify_bus_gkr`'s buffers whole holds its runs (`vbgLay`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Gkr.VbgBuf
+public import Guest.Functions.Gkr.VbgBuf
 
 /-!
 # The runs inside the whole buffers

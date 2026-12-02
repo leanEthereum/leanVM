@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.LangVm
-public import LeanVM.Ram.Lang.Flat.Parse
-import LeanVM.Facts.Encode
+public import Zkvm.Cost.Lang
+public import Zkvm.Cost.Lang.Flat.Parse
+import Zkvm.Facts.Encode
 
 /-!
 # The input readers, for the compiler

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.AggCDefs
+  Guest.Functions.Main.AggCDefs
 
   `aggregate_claims`' honest memory: its buffers' pointers (any choice of them) and the words an
   honest run of a batching leaves there.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Aggregate
-public import LeanVM.Guest.B1.Fwd.Canon
+public import Guest.Functions.Main.Aggregate
+public import Guest.Functions.ForwardEval.Canon
 
 /-!
 # `aggregate_claims`' honest memory

@@ -1,5 +1,5 @@
-import LeanVM.Prover.Fast.Verifier
-import Statement.Prover.Prove
+import Zkvm.Prover.Fast.Verifier
+import Zkvm.Statement.Prover.Prove
 
 /-!
 # The statement's prover, compiled with `E`'s word-level arithmetic
@@ -18,7 +18,7 @@ equal by induction and marked `@[csimp]`; the last round fails if a recursive de
 
 open LeanVM.Parameters LeanVM.Prover.Fast
 
-fast_copy_modules Statement.Prover
+fast_copy_modules Iop.Statement.Prover Pcs.Statement.Prover Zkvm.Statement.Prover Isa.Statement.Execute
 
 namespace LeanVM.Prover
 
@@ -127,7 +127,7 @@ end KeccakGkr
 
 end LeanVM.Prover
 
-fast_copy_modules Statement.Prover
+fast_copy_modules Iop.Statement.Prover Pcs.Statement.Prover Zkvm.Statement.Prover Isa.Statement.Execute
 
 namespace LeanVM.Prover
 
@@ -164,7 +164,7 @@ def gkrLayersA.fast (A₀ A₁ A₂ : List (Array E)) : ℕ → GkrState → Scr
 
 end LeanVM.Prover
 
-fast_copy_modules Statement.Prover
+fast_copy_modules Iop.Statement.Prover Pcs.Statement.Prover Zkvm.Statement.Prover Isa.Statement.Execute
 
 namespace LeanVM.Prover
 
@@ -192,7 +192,7 @@ end Run
 
 end LeanVM.Prover
 
-fast_copy_modules Statement.Prover
+fast_copy_modules Iop.Statement.Prover Pcs.Statement.Prover Zkvm.Statement.Prover Isa.Statement.Execute
 
 namespace LeanVM.Prover
 
@@ -256,4 +256,5 @@ end Run
 
 end LeanVM.Prover
 
-fast_copy_modules_complete Statement.Prover
+fast_copy_modules_complete Iop.Statement.Prover Pcs.Statement.Prover Zkvm.Statement.Prover
+  Isa.Statement.Execute

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.WalkTags
+  Guest.WalkTags
 
   The tags of the guest's semantic relations (`Glob.sem`), and the relations of the windowed
   Merkle walk's tags.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.WalkWindows
+public import Guest.WalkWindows
 
 /-!
 # The tags of the semantic relations

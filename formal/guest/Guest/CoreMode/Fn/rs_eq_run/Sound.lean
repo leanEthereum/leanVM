@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.rs_eq_run.Sound
+  Guest.CoreMode.Fn.rs_eq_run.Sound
 
   `rs_eq_run`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its split.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.EndExecCoreSplit
-public import LeanVM.Guest.B1.Exact.RsEqRun
-public import LeanVM.Guest.CoreMode.Fn.rs_eq_run.Fam
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«rs_eq_run»
+public import Guest.EndExecCoreRes
+public import Guest.EndExecCoreSplit
+public import Guest.Functions.Exact.RsEqRun
+public import Guest.CoreMode.Fn.rs_eq_run.Fam
+import Guest.ValRef
+import Guest.Data.ValNames.«rs_eq_run»
 
 namespace LeanVM.Guest.EndExec
 

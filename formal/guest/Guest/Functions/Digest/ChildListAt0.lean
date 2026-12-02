@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ChildListAt0
+  Guest.Functions.Digest.ChildListAt0
 
   `child_claim_list_any`'s path and honest valuation, and its callees `child_claim_list_last__L{k}`
   in the uniform placed form.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListComplete
-public import LeanVM.Guest.B1.Digest.ChildListCore
-public import LeanVM.Guest.B1.Digest.ClaimListAt
-public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_any»
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Digest.ChildListComplete
+public import Guest.Functions.Digest.ChildListCore
+public import Guest.Functions.Digest.ClaimListAt
+public import Guest.CompletenessBounds.Bounded
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_any»
+meta import Guest.KernelRfl
+import Guest.StmtsAppend
 
 /-!
 # The walk by hinted indices, the parts

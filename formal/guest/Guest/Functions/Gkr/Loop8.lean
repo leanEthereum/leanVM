@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.Loop8
+  Guest.Functions.Gkr.Loop8
 
   `verify_bus_gkr`'s last loop `verify_bus_gkr_loop0`: the final point copied from its row to
   `zeta`.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Fs
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr_loop0»
+public import Guest.Functions.Gkr.Fs
+public import Guest.Data.NameStrings
+public import Guest.CoreData
+import Guest.Functions.Common.Vc
+import Guest.Functions.Common.Find
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_bus_gkr_loop0»
 
 /-!
 # The final point's copy (`verify_bus_gkr_loop0`)

@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.keccak_layer.Fam
+  Guest.CoreMode.Fn.keccak_layer.Fam
 
   `keccak_layer`'s own residual families (`CoreMode/FnReg.lean`): its reads past its last record's cursor and its pack rounds' words.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
-public meta import LeanVM.Guest.CoreRef
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L0»
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L1»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.CoreRes
+public meta import Guest.CoreRef
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
+import Guest.Data.ValNames.«keccak_layer__L0»
+import Guest.Data.ValNames.«keccak_layer__L1»
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode
 

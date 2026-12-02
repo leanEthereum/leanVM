@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Extraction.Run
+  Zkvm.Extraction.Run
 
   The extractor's computable halting search (`LeanVM/Protocol/Extraction/Extractor.lean`, §7) against the
   specification: its addresses, step and run are the specification's, it finds the specification's
@@ -9,8 +9,8 @@
 
 module
 
-public import LeanVM.Protocol.Extraction.Defs
-public import LeanVM.Semantics.Lemmas
+public import Zkvm.Extraction.Defs
+public import Isa.Semantics.Lemmas
 
 /-!
 # The halting search, proved

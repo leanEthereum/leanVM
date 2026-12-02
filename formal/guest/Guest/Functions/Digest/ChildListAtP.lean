@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ChildListAtP
+  Guest.Functions.Digest.ChildListAtP
 
   The walk by hinted indices' frame loops and last claims placed with their pops: each claim's hinted index, in
   order.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.MonoAtNP
+public import Guest.Functions.Digest.MonoAtNP
 
 /-!
 # The walk by hinted indices' helpers, with their pops

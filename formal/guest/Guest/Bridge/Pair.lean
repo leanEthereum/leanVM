@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.Bridge.Pair
+  Guest.Bridge.Pair
 
   The hint bridge's pairing at a pc: a flow hint the executor runs at a frame of the tree track compiles a hint atom on the frame's path; and what the computed hints' data check gives on a path.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.PairDefs
-public import LeanVM.Guest.Bridge.StepRule
-public import LeanVM.Guest.B2C.ShareFacts
+public import Guest.Bridge.PairDefs
+public import Guest.Bridge.StepRule
+public import Guest.BytecodeLevel.ShareFacts
 
 /-!
 # The pairing at a pc

@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Guest.Mode.InvJump
-public import LeanVM.Prover.ExecuteCompleteX
+public import Guest.Mode.InvJump
+public import Zkvm.Prover.ExecuteCompleteX
 
 /-!
 # The invariant and its rule

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.CoreSlot
+  Guest.CoreMode.CoreSlot
 
   A mode signature's facts at a frame and the heap signature's at the slots' words: a product over
   frame cells `2 + b` is the cell over slot `b`'s word where those cells hold the slots' words.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Core
-public import LeanVM.Guest.CoreMode.HeapCSound
+public import Guest.CoreMode.Core
+public import Guest.CoreMode.HeapCSound
 
 /-!
 # Mode facts and heap cells over slots

@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.B1.Da.LevelsCDefs
+public import Guest.Functions.Da.LevelsCDefs
 
 namespace LeanVM.Guest.B1.Da
 

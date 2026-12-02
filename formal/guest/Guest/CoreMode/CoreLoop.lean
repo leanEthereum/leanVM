@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.CoreLoop
+  Guest.CoreMode.CoreLoop
 
   Facts a loop helper's frame interface uses: memories agreeing with the reference, the entry
   abstraction, the next frame's header.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreSound
-public import LeanVM.Guest.CoreMode.LoopSig
+public import Guest.CoreMode.CoreSound
+public import Guest.CoreMode.LoopSig
 
 /-!
 # A loop helper's frame facts

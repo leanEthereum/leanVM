@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.SelMath
+  Guest.Functions.Tables.VerifyTables.SelMath
 
   A bus block's selector from its pinned bits: the `g`-power of the bits is the block's offset,
   and their eq weight is `Placement.eqAbove`.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Shared
-public import LeanVM.Guest.B1.Selectors.ColumnSelector
-public import LeanVM.Guest.B1.Selectors.BlockSelectorTab
+public import Guest.Functions.Tables.VerifyTables.Shared
+public import Guest.Functions.Selectors.ColumnSelector
+public import Guest.Functions.Selectors.BlockSelectorTab
 
 /-!
 # A block's selector

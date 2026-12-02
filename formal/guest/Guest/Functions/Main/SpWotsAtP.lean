@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Main.SpWotsAtP
+  Guest.Functions.Main.SpWotsAtP
 
   An honest call of `sp_wots` placed with its pops (`RelAtInP`): its digest's digit words and its chains' values (`Sig.spWotsPops`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.RawAtSP
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sp_wots»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.RawAtSP
+import Guest.ValRef
+import Guest.Data.ValNames.«sp_wots»
+public import Guest.Data.NameStrings
 
 /-!
 # `sp_wots`, placed with its pops

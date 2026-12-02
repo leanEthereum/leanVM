@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.ShareOk
+  Guest.BytecodeLevel.ShareOk
 
   What the sharing check gives of a compiled function: one word per cell on every returning
   path, its values' cells, its lists of temporaries and frame runs, its cells apart.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B2C.ShareFacts
-public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.CheckWinC
+public import Guest.BytecodeLevel.ShareFacts
+public import Guest.BytecodeLevel.Cells
+public import Guest.CheckWinC
 
 /-!
 # What the sharing check gives

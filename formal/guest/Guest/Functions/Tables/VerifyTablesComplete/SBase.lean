@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.SBase
+  Guest.Functions.Tables.VerifyTablesComplete.SBase
 
   Helpers for `verify_tables`' completeness on its honest valuation: statements' relations by
   kind, range checks of small powers of `g`, reads of words the memory holds.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.Hon
-public import LeanVM.Guest.B1.Tables.Vt.Sort
-public import LeanVM.Guest.B1.Tables.Vt.Pads
-public import LeanVM.Guest.B1.Tables.Vt.Shared
-public import LeanVM.Guest.B1.Tables.Vt.SortT
-public import LeanVM.Guest.B1.Placement.CompleteBase
-public import LeanVM.Guest.B1.Selectors.LayoutBasic
+public import Guest.Functions.Tables.VerifyTablesComplete.Hon
+public import Guest.Functions.Tables.VerifyTables.Sort
+public import Guest.Functions.Tables.VerifyTables.Pads
+public import Guest.Functions.Tables.VerifyTables.Shared
+public import Guest.Functions.Tables.VerifyTables.SortT
+public import Guest.Functions.Placement.CompleteBase
+public import Guest.Functions.Selectors.LayoutBasic
 
 /-!
 # Helpers

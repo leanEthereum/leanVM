@@ -4,7 +4,7 @@ public import CompPoly.Fields.Binary.BF64
 public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 public import VCVio.OracleComp.Constructions.SampleableType
 public import Mathlib.Algebra.Algebra.ZMod
-public import Statement.LeanDa
+public import LeanDa.Statement.LeanDa
 public import Mathlib.LinearAlgebra.Lagrange
 public import LeanDa.WithHash
 

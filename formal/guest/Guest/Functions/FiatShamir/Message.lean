@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Fs.Message
+  Guest.Functions.FiatShamir.Message
 
   The interface of the opening's Fiat-Shamir functions: a message of stream words then a
   permutation, with or without a grinding nonce, and runs of challenges; what each computes on the
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.B1.Bits.MeaningP
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Common.Spec
+public import Guest.Functions.FiatShamir.Templates
+public import Guest.Functions.Bits.MeaningP
+public import Guest.Data.NameStrings
+public import Guest.Functions.Common.Spec
 
 /-!
 # Messages and challenge runs (TRIAGE G, `opening_message`, `squeeze_point_from`)

@@ -8,7 +8,7 @@ import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen
 
-B1 = os.path.join(sys.argv[1], 'LeanVM', 'Guest', 'B1')
+B1 = os.path.join(sys.argv[1], 'Guest', 'Functions')
 
 
 def replace_list(path, name, items):

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Bytecode
+  Zkvm.Piop.Arithmetization.Bytecode
 
   The sixteen-slot bytecode encoding of an instruction, its thirteen-coordinate bus entry, and the
   decoder for canonical thirteen-coordinate entries.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Semantics.Lemmas
+public import Isa.Semantics.Lemmas
 
 /-!
 # The bytecode encoding

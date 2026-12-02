@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.TableLemmas
+  Guest.Functions.Selectors.TableLemmas
 
   The entries of the selector tables: `eqTable`'s entry `u` is the eq weight of `u`'s bits,
   `gTable`'s the product of the shares at `u`'s bits, and `eqLevels` holds the table over the
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.BlockSelector
+public import Guest.Functions.Selectors.BlockSelector
 
 /-!
 # The selector tables' entries

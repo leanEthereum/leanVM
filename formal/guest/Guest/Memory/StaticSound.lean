@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.StaticSound
+  Guest.Memory.StaticSound
 
   The soundness of the static weight checker: a call site's bound bounds its callee's weight, a
   block's bound its path's callees', and a checked program's every valid tree weighs at most its
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.Memory.Static
-public import LeanVM.Guest.Memory.Fresh
-public import LeanVM.Guest.Memory.Restrict
-public import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.StmtsAppend
+public import Guest.Memory.Static
+public import Guest.Memory.Fresh
+public import Guest.Memory.Restrict
+public import Guest.Value.FieldBits
+import Guest.StmtsAppend
 
 /-!
 # Soundness of the static checker

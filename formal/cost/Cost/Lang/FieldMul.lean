@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Lang
+public import Cost.Lang
 public import FastFields.FieldWords
 
 /-!

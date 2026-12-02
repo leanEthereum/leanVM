@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Prover.ExecuteOp
+public import Isa.Execute.Op
 import Mathlib.Data.List.Forall2
 
 /-!

@@ -1,16 +1,16 @@
-import LeanVM.Guest.Emit.EmitK2
-import LeanVM.Guest.Emit.CplK
-import LeanVM.Guest.Emit.PackOk
-import LeanVM.Guest.Emit.ShareK
-import LeanVM.Guest.Emit.Win
-import LeanVM.Guest.CheckView
-import LeanVM.Guest.CheckWinC
-import LeanVM.Guest.B2C.Defs
-import LeanVM.Guest.Pow
-import LeanVM.Guest.Bridge.Idx
-import LeanVM.Guest.Frames
-import LeanVM.Guest.Memory.Family
-import LeanVM.Guest.Memory.FamilySound
+import Guest.Emit.EmitK2
+import Guest.Emit.CplK
+import Guest.Emit.PackOk
+import Guest.Emit.ShareK
+import Guest.Emit.Win
+import Guest.CheckView
+import Guest.CheckWinC
+import Guest.BytecodeLevel.Defs
+import Guest.Pow
+import Guest.Bridge.Idx
+import Guest.Frames
+import Guest.Memory.Family
+import Guest.Memory.FamilySound
 
 /-! **The guest's certificates do not read the verifier's statement.** The certificates of
 `Pack/*/Emit*`, `Checked` and the memory layer (`Memory/GuestCnt`), most of the
@@ -24,7 +24,9 @@ fails to build if their imports reach the verifier or `Value.Tower`. It does not
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
-  let forbidden := [`Statement.LeanVmVerifier, `Statement.Verifier, `LeanVM.Guest.Value.Tower]
+  let forbidden := [`Pcs.Statement.Parameters, `Common.Statement.Verifier,
+    `Iop.Statement.Multilinear, `Iop.Statement.Stack, `Iop.Statement.Sumcheck,
+    `Pcs.Statement.RingSwitch, `Pcs.Statement.Whir, `Zkvm.Statement.Verifier, `Guest.Value.Tower]
   let reached := (← getEnv).header.moduleNames.filter fun m ↦ forbidden.any (·.isPrefixOf m)
   unless reached.isEmpty do
     throwError m!"the guest's certificates import {reached.toList}: keep the \

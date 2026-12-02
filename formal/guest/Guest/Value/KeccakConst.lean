@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Value.KeccakConst
+  Guest.Value.KeccakConst
 
   The guest's baked constants that are Keccak-f[1600] or Keccak-256 of fixed inputs, checked by
   kernel evaluation.
@@ -7,21 +7,21 @@
 
 module
 
-public import LeanVM.Guest.Value.KeccakSponge
-import Statement.LeanVmGuest
+public import Guest.Value.KeccakSponge
+import Guest.Statement.LeanVmGuest
 import LeanXmss.Scheme
-public import Statement.LeanSphincs
-public import Statement.LeanXmss
+public import Sphincs.Statement.LeanSphincs
+public import LeanXmss.Statement.LeanXmss
 import LeanDa.Scheme
-public import Statement.Fast.Keccak
+public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-import LeanVM.Facts.Verifier
-public import LeanVM.Guest.Batch.Def
+import Zkvm.Facts.Verifier
+public import Guest.Batch.Def
 public import LeanDa.WithHash
 import LeanDa.Commitment
-public import LeanVM.Guest.WithHash
-import LeanVM.Guest.Value.KeccakEval
+public import Guest.WithHash
+import Guest.Value.KeccakEval
 
 /-!
 # Baked Keccak constants

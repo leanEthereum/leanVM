@@ -1,12 +1,12 @@
 /-
-  LeanVM.Facts.Encode
+  Zkvm.Facts.Encode
 
   The statement's encodings (`CostMachine.Encode`), each type's stated directly.
 -/
 
 module
 
-public import Statement.CostMachine
+public import Zkvm.Statement.CostMachine
 
 /-!
 # The statement's encodings, unfolded

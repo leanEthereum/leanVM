@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.BatchConsts
+  Guest.BatchConsts
 
   The statement's batching constants pinned to the guest's: the child count, the grind bits and
   the words of the batching's messages.
@@ -7,11 +7,11 @@
 
 module
 
-public import Statement.LeanVmGuestCompleteness
-public import LeanVM.Guest.Batch.Def
-public import LeanVM.Guest.GuestConst
+public import Guest.Statement.LeanVmGuestCompleteness
+public import Guest.Batch.Def
+public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
+import Guest.Data.Consts
 
 /-!
 # The batching's constants

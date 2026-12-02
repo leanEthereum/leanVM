@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.CellPops
+  Guest.Functions.Da.CellPops
 
   A cell check pops its symbols (`da_symbols`), and a callee with no witness hint in its subtree pops nothing.
 
@@ -8,15 +8,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.MutePops
-public import LeanVM.Guest.B1.Common.NoWitMute
-public import LeanVM.Guest.B1.Da.CellComplete
-public import LeanVM.Guest.Hints
-public import LeanVM.Guest.Memory.Uniform
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify_cell»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Common.MutePops
+public import Guest.Functions.Common.NoWitMute
+public import Guest.Functions.Da.CellComplete
+public import Guest.Hints
+public import Guest.Memory.Uniform
+import Guest.ValRef
+import Guest.Data.ValNames.«da_verify_cell»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # A cell check's pops

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.MonoCChk
+  Guest.Functions.Digest.MonoCChk
 
   `child_claim_list_mono`'s claims, frame loops (`child_claim_list_mono_loop0`,
   `child_claim_list_mono_loop1`) and `child_claim_list_mono_last__L{k}`, evaluated (by kernel
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListCChk
-public import LeanVM.Guest.B1.Digest.MonoDefs
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_loop0»
+public import Guest.Functions.Digest.ChildListCChk
+public import Guest.Functions.Digest.MonoDefs
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_mono_last__L»
+import Guest.Data.ValNames.«child_claim_list_mono_loop0»
 
 /-!
 # `child_claim_list_mono`, evaluated

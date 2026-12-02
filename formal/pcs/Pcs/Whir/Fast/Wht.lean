@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Fast.Wht
+  Pcs.Whir.Fast.Wht
 
   The Walsh-Hadamard transform in a commutative group, written multiplicatively, and its
   convolution theorem.

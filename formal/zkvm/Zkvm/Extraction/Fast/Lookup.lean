@@ -1,8 +1,8 @@
 module
 
-import Statement.LeanVm
-public import LeanVM.Protocol.Extraction.Extractor
-public import LeanVM.Protocol.Extraction.Fast.SortedMap
+import Zkvm.Statement.LeanVm
+public import Zkvm.Extraction.Extractor
+public import Zkvm.Extraction.Fast.SortedMap
 
 /-!
 # The extractor's lookups, indexed

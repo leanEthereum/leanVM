@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Typed.Decode
+  Zkvm.Bridges.ToArkLib.Typed.Decode
 
   A typed front component whose first move is a prover message, read on the wire: the verifier
   decodes the wire message into the message and runs the component's verdict on it. Knowledge
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Typed.Component
+public import Zkvm.Bridges.ToArkLib.Typed.Component
 
 /-!
 # Decoding the first message

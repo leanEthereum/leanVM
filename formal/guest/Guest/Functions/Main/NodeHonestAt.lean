@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.NodeHonestAt
+  Guest.Functions.Main.NodeHonestAt
 
   A composition's tree has its honest shape (`Budget.NodeHonest`): the node at the walk's
   valuation, its calls and `HeapBuf`s those of the walk.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Budget.Kids
+public import Guest.CompletenessBounds.Kids
 
 /-!
 # Honest shapes from compositions

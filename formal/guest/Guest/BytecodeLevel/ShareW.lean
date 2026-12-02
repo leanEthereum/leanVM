@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.ShareW
+  Guest.BytecodeLevel.ShareW
 
   What the sharing check reads of a function, and its tests of a value: the pieces the verified
   emitter's sharing companion (`Emit/ShareK.lean`) is built from.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B2C.ShareDefs
-public import LeanVM.Guest.Emit.EmitK
+public import Guest.BytecodeLevel.ShareDefs
+public import Guest.Emit.EmitK
 
 /-!
 # The sharing check's pieces

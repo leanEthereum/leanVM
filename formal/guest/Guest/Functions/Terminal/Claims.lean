@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Terminal.Claims
+  Guest.Functions.Terminal.Claims
 
   Each claim's term of `check_opening_terminal`'s sum is the claim's batched weight on the stack.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Terminal.Blocks
-public import LeanVM.Guest.B1.Terminal.Weights
-public import LeanVM.Guest.B1.Terminal.Layout
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
+public import Guest.Functions.Terminal.Blocks
+public import Guest.Functions.Terminal.Weights
+public import Guest.Functions.Terminal.Layout
+import Guest.ValRef
+import Guest.Data.ValNames.«check_opening_terminal»
 
 /-!
 # The claims' terms

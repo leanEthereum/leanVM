@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Rules.Kit
+public import Cost.Rules.Kit
 
 /-!
 # Core rules: leaves, lists, constructors, fields, closures, `let`, `case`

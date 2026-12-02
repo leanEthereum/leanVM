@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Gkr.Interface
+  Guest.Functions.Gkr.Interface
 
   `InterfaceP.lean`'s statements at the guest's `coreProgram`.
 -/
 
 module
 
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.B1.Gkr.InterfaceP
+public import Guest.CoreData
+public import Guest.Functions.Gkr.InterfaceP
 
 namespace LeanVM.Guest.B1.Tables
 

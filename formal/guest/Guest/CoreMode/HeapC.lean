@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapC
+  Guest.CoreMode.HeapC
 
   The core route's heap check with calls and loops: `heapOk`'s pass, a call meeting its
   callee's preconditions and gaining its guarantees, a return meeting the function's, runs, and a
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapCSig
-public import LeanVM.Guest.Bridge.JumpCellsDefs
-public import LeanVM.Guest.Memory.SelArm
-import LeanVM.Guest.TrieFacts
+public import Guest.CoreMode.HeapCSig
+public import Guest.Bridge.JumpCellsDefs
+public import Guest.Memory.SelArm
+import Guest.TrieFacts
 
 /-!
 # The heap check with calls and loops

@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkKit
-public import LeanVM.Ram.Extractor.CompiledEntry
+public import Zkvm.Cost.Price.Extractor.LinkKit
+public import Zkvm.Cost.Extractor.CompiledEntry
 
 /-!
 # Compiled prices within the models: keys and bytes

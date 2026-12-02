@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.RingFidelity
+  Zkvm.EndToEnd.Front.RingFidelity
 
   The program's ring-switching claim on `q_keccak` paired with a stack, given where the layout
   places `q_keccak`: it holds exactly at the target's honest value under the drawn map.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Front.KeccakLayout
-import LeanVM.Protocol.EndToEnd.Complete.Gkr
-public import LeanVM.Protocol.EndToEnd.Front.RingSwitch
-public import LeanVM.Protocol.Keccak.Multilinear
-public import LeanVM.Protocol.Keccak.Linear
-import LeanVM.Protocol.EndToEnd.Front.LayoutStack
-import LeanVM.Protocol.EndToEnd.Front.LayoutArith
+public import Zkvm.EndToEnd.Front.KeccakLayout
+import Zkvm.EndToEnd.Complete.Gkr
+public import Zkvm.EndToEnd.Front.RingSwitch
+public import Zkvm.Piop.Keccak.Multilinear
+public import Zkvm.Piop.Keccak.Linear
+import Zkvm.EndToEnd.Front.LayoutStack
+import Zkvm.EndToEnd.Front.LayoutArith
 
 /-!
 # The ring claim on the stack

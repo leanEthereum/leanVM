@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.FComplete
+  Guest.Functions.Tables.VerifyTablesComplete.FComplete
 
   `verify_tables`' table evaluations, forms, air terms and final check (statements
   `x@9 ..< nxt[0]@42`) complete: on the honest memory, every one holds of the honest valuation.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.FWin
-public import LeanVM.Guest.B1.Tables.VtC.FFinal
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
-public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
+public import Guest.Functions.Tables.VerifyTablesComplete.FWin
+public import Guest.Functions.Tables.VerifyTablesComplete.FFinal
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
+import Guest.StmtsAppend
+public import Guest.Functions.Tables.VerifyTables.SpecLayout
+public import Guest.Functions.Tables.VerifyTables.SpecPhase
 
 /-!
 # The table phase's evaluations and final check, complete

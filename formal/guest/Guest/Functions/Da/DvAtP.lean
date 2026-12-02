@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Da.DvAtP
+  Guest.Functions.Da.DvAtP
 
   `da_verify` placed on a witness by trees that pop the honest hints: its blobs' cell loops by trees whose cell checks
   hold the witness's symbols (`cellL_completeAtTB`), so every valid instance of the tree pops the blob count, the challenge
@@ -10,8 +10,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.DaPops
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Da.DaPops
+public import Guest.Data.NameStrings
 
 /-!
 # `da_verify`, popping its hints

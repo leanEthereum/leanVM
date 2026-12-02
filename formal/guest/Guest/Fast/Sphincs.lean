@@ -1,16 +1,16 @@
 module
 
-public import LeanVM.Ram.LangGuest
-public import LeanVM.Guest.Fast.SpWots
-public import LeanVM.Guest.Fast.Common
-public import LeanVM.Guest.Fast.FunctionNames
-public import LeanVM.Guest.B1.Sig.Interface
-public import LeanVM.Guest.B1.Sig.SphincsSig
-public import LeanVM.Guest.B1.Sig.Bytes
-public import LeanVM.Ram.Lang.Rewrite
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Cost.Lang
+public import Guest.Fast.SpWots
+public import Guest.Fast.Common
+public import Guest.Fast.FunctionNames
+public import Guest.Functions.Sig.Interface
+public import Guest.Functions.Sig.SphincsSig
+public import Guest.Functions.Sig.Bytes
+public import Cost.Lang.Rewrite
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
+public import Guest.Data.NameStrings
 
 /-!
 # leanSPHINCS's signature reader, computable
@@ -181,7 +181,7 @@ does not unify with `Sphincs.Layer = Fin layerCount` (`layerCount` is not reduci
 instance layersEncodingFin3 :
     LeanVM.Ram.Lang.MachineEncoding ((i : Fin 3) → Sphincs.LayerSignature i) :=
   @LeanVM.Ram.Lang.depFinEncoding 3 (fun i ↦ Sphincs.LayerSignature i)
-    fun i ↦ LeanVM.Ram.Lang.instMachineEncodingLayerSignature_1 i
+    fun i ↦ LeanVM.Ram.Lang.instMachineEncodingLayerSignature_guest_1 i
 
 /-- **The leanSPHINCS signature `verify_sig_lean_sphincs` checks**, off its valuation `σ` and its
 three `sp_wots` frames. -/

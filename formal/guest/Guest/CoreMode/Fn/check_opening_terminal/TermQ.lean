@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.check_opening_terminal.TermQ
+  Guest.CoreMode.Fn.check_opening_terminal.TermQ
 
   What `verify_sub` hands `check_opening_terminal` (`Res.TermFront`), carried to every honest
   instance of it (`TermQ`).
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.check_opening_terminal.ResE
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-public import LeanVM.Guest.CoreMode.Gen.TermCallers
-public import LeanVM.Guest.B1.VerifySub.SoundOf
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-public import LeanVM.Guest.B1.Terminal.TermFacts
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fn.check_opening_terminal.ResE
+public import Guest.CoreMode.Fam.MonoChain
+public import Guest.CoreMode.Fam.RefAll
+public import Guest.CoreMode.Gen.TermCallers
+public import Guest.Functions.VerifySub.SoundOf
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
+public import Guest.Functions.Terminal.TermFacts
+public import Guest.Data.NameStrings
 
 /-!
 # `TermFront` at the terminal's instances

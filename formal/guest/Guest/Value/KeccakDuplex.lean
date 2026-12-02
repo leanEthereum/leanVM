@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Value.KeccakDuplex
+  Guest.Value.KeccakDuplex
 
   The guest's Fiat-Shamir duplex step, one `KECCAK` with `cap=`, is the Spec's `duplex`; its
   challenge cells are `challengeOf`.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Value.KeccakLayout
-public import Statement.Verifier.Transcript
-import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.Value.KeccakEval
+public import Guest.Value.KeccakLayout
+public import Common.Statement.Verifier.Transcript
+import Guest.Value.Tower
+import Guest.Value.KeccakEval
 
 /-!
 # The duplex sponge in cells

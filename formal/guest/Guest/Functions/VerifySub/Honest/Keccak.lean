@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.H.Keccak
+  Guest.Functions.VerifySub.Honest.Keccak
 
   An honest child's Keccak reduction as `verify_keccak` takes it: the output lanes of
   `verify_tables`' claims, the reduction's run from `verify_tables`' last sponge, one committed
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.TermCtx
-public import LeanVM.Guest.B1.KeccakGkr.VkCI
+public import Guest.Functions.VerifySub.Honest.TermCtx
+public import Guest.Functions.KeccakGkr.VkCI
 
 /-!
 # The Keccak reduction

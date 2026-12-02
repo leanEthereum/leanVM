@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Main.MainHonestBudgetBR
+  Guest.Functions.Main.MainHonestBudgetBR
 
   `main`'s completeness on a node's honest run within its words, its callees' trees popping given entries: the families whose pops follow from their honest trees (route S) from `main_honest_budgetB`'s goals, the others (route R) given with their pops.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainHonestBudgetB
-public import LeanVM.Guest.B1.Main.MainPopsKids
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainHonestBudgetB
+public import Guest.Functions.Main.MainPopsKids
+public import Guest.Data.NameStrings
 
 /-!
 # `main` on an honest run, within its words, with its callees' pops

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.SharedVals
+  Guest.Functions.Selectors.SharedVals
 
   `shared_selector_tables`' loop end and dispatch selector on every valuation satisfying its body:
   functions of its length argument alone.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.SharedTables
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables»
+public import Guest.Functions.Selectors.SharedTables
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«shared_selector_tables»
 
 /-!
 # `shared_selector_tables`' loop end

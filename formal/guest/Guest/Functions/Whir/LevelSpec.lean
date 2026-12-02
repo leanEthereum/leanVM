@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.LevelSpec
+  Guest.Functions.Whir.LevelSpec
 
   A level of `whirLevelsOpen`, split as the guest runs it: the fold rounds, then the level's
   claims, queries and glue (a non-final level) or its lane, queries and closing rounds (the
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Split
-public import LeanVM.Guest.B1.Opening.Interface
+public import Guest.Functions.Whir.Split
+public import Guest.Functions.Opening.Interface
 
 /-!
 # A level of `whirLevelsOpen` (V: `whirLevels`)

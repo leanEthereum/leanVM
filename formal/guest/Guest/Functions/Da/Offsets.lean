@@ -1,24 +1,24 @@
 /-
-  LeanVM.Guest.B1.Da.Offsets
+  Guest.Functions.Da.Offsets
 
   `da_column_offsets`' template, its loops' and its meaning.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.Help
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Digest.Loops
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_column_offsets»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop0»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop1»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop2»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop3»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop4»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop5»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop6»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Da.Help
+public import Guest.Data.NameStrings
+public import Guest.Functions.Digest.Loops
+import Guest.ValRef
+import Guest.Data.ValNames.«da_column_offsets»
+import Guest.Data.ValNames.«da_column_offsets_loop0»
+import Guest.Data.ValNames.«da_column_offsets_loop1»
+import Guest.Data.ValNames.«da_column_offsets_loop2»
+import Guest.Data.ValNames.«da_column_offsets_loop3»
+import Guest.Data.ValNames.«da_column_offsets_loop4»
+import Guest.Data.ValNames.«da_column_offsets_loop5»
+import Guest.Data.ValNames.«da_column_offsets_loop6»
+import Guest.StmtsAppend
 
 /-!
 # `da_column_offsets`

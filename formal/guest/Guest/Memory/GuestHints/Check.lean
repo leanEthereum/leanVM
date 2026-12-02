@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.GuestHints.Check
+  Guest.Memory.GuestHints.Check
 
   The guest's heap hint check by function, decided by the kernel on ranges of the core IR
   (`GuestHints/Part*`).
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Memory.HintsCheck
-public import LeanVM.Guest.Memory.Family
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Memory.HintsCheck
+public import Guest.Memory.Family
+public import Guest.CoreRef
+public import Guest.Data.NameStrings
 
 /-!
 # The guest's heap hint check

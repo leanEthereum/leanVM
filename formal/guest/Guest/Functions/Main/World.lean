@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.World
+  Guest.Functions.Main.World
 
   `main`'s run as the coverage table's writers: the segments of the marks, the running counts as
   their bases, the writers in their regions, and the bijection.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Kids
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+public import Guest.Functions.Main.Kids
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
 
 /-!
 # `main`'s coverage table, filled

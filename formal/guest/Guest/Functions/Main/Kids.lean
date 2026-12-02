@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.Kids
+  Guest.Functions.Main.Kids
 
   What each child of `main` establishes, its records named: the digest family's statements
   applied to the calls of `main_loop4`.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Cover
-public import LeanVM.Guest.B1.Digest.Statement
-public import LeanVM.Guest.B1.Digest.ChildDigest
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.Cover
+public import Guest.Functions.Digest.Statement
+public import Guest.Functions.Digest.ChildDigest
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
+public import Guest.Data.NameStrings
 
 /-!
 # The children's records

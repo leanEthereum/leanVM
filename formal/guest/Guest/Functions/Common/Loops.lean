@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Common.Loops
+  Guest.Functions.Common.Loops
 
   A `mul_range` loop helper whose body is a block of atoms, then its conditional self-call.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Common.Atoms
-public import LeanVM.Guest.Renumber
-import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Common.Atoms
+public import Guest.Renumber
+import Guest.Functions.Common.Basic
+import Guest.StmtsAppend
 
 /-!
 # Loops of atoms

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Packed.MNet
+  Guest.Packed.MNet
 
   Lane networks over columns held in several chunks: `Net`'s stages within every chunk, and swaps
   and selects between chunks, lane by lane.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Packed.Join
-public import LeanVM.Guest.Packed.Chunks
+public import Guest.Packed.Join
+public import Guest.Packed.Chunks
 
 /-!
 # Networks over chunked columns

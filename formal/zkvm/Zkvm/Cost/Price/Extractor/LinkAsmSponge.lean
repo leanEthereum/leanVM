@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkKeys
-public import LeanVM.Ram.Extractor.CompiledEntry
-public import LeanVM.Ram.Price.Extractor.AsmSponge
+public import Zkvm.Cost.Price.Extractor.LinkKeys
+public import Zkvm.Cost.Extractor.CompiledEntry
+public import Zkvm.Cost.Price.Extractor.AsmSponge
 
 /-!
 # Compiled prices within the models: the sponge, the seed, the skeleton's replay

@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Whir.IsZeroDef
+  Guest.Functions.Whir.IsZeroDef
 
   `is_zero`'s meaning, apart from its proof so that per-function proofs reading it import no core IR.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Common.Basic
+public import Guest.Functions.Common.Basic
 
 namespace LeanVM.Guest.B1
 

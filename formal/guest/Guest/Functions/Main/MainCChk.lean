@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.B1.Main.MainCChk
+  Guest.Functions.Main.MainCChk
 
   `main`'s body as one evaluated block (by kernel evaluation), for its completeness.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.Body
-public import LeanVM.Guest.B1.Fwd.Canon
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.Body
+public import Guest.Functions.ForwardEval.Canon
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `main`'s body, evaluated

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.Open
+  Guest.Functions.Whir.Open
 
   `open_stacked__L{m}` computes `whirOpen`, from its configuration's facts and its callees'
   meanings.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Levels
-public import LeanVM.Guest.B1.Whir.FinishSound
-public import LeanVM.Guest.B1.Whir.Flatness
-public import LeanVM.Guest.B1.Whir.Witness
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«open_stacked__L»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Whir.Levels
+public import Guest.Functions.Whir.FinishSound
+public import Guest.Functions.Whir.Flatness
+public import Guest.Functions.Whir.Witness
+import Guest.ValRef
+import Guest.Data.ValNames.«open_stacked__L»
+public import Guest.Data.NameStrings
 
 /-!
 # A candidate, soundly

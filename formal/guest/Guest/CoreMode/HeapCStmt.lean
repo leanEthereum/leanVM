@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.CoreMode.HeapCStmt
+  Guest.CoreMode.HeapCStmt
 
   The heap check's soundness: the events a path covers, and each statement's pass.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapCInv
+public import Guest.CoreMode.HeapCInv
 
 /-!
 # Covered events and statements

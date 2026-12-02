@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Da.ExpandChk
+  Guest.Functions.Da.ExpandChk
 
   `da_expand`'s two specializations' bodies, checked by kernel evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.Expand
+public import Guest.Functions.Da.Expand
 
 namespace LeanVM.Guest.B1.Da
 

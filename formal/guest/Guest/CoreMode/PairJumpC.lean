@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.CoreMode.PairJumpC
+  Guest.CoreMode.PairJumpC
 
   `PairJump`'s lemmas on what the pairing's normalizations add, over `WrittenC`.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.PairJump
-public import LeanVM.Guest.CoreMode.PairC
+public import Guest.CoreMode.PairJump
+public import Guest.CoreMode.PairC
 
 /-!
 # Normalizations over `WrittenC`

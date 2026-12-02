@@ -1,11 +1,11 @@
 module
 
-public import Statement.LeanVmGuestBatching
-public import Statement.LeanXmss
-public import Statement.LeanSphincs
-public import Statement.LeanDa
-public import Statement.Data.Bytecode
-public import Statement.CostMachine
+public import Guest.Statement.LeanVmGuestBatching
+public import LeanXmss.Statement.LeanXmss
+public import Sphincs.Statement.LeanSphincs
+public import LeanDa.Statement.LeanDa
+public import Guest.Statement.Data.Bytecode
+public import Zkvm.Statement.CostMachine
 
 /-!
 # The leanISA guest program: what a node proves

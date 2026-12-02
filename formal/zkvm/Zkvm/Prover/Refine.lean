@@ -1,5 +1,5 @@
 /-
-  LeanVM.Prover.Refine
+  Zkvm.Prover.Refine
 
   The statement's script runner is the specification's compiled honest prover: running a script
   against the verifier's program (`runFrom`, `runScript`) is the commit-once honest prover
@@ -9,11 +9,11 @@
 
 module
 
-public import Statement.Prover.Run
-public import LeanVM.Protocol.Whir.Complete.Script
-public import LeanVM.Protocol.Compile.Rom.Complete
-public import LeanVM.Protocol.Verifier.Cost
-public import LeanVM.Protocol.WithHash
+public import Zkvm.Statement.Prover.Run
+public import Iop.RoundByRound.Script
+public import Zkvm.FiatShamir.Compile.Rom.Complete
+public import Zkvm.Verifier.Cost
+public import Zkvm.FiatShamir.WithHash
 
 /-!
 # The runner is the specification's prover

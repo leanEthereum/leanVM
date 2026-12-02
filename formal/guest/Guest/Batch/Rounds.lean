@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Batch.Rounds
+  Guest.Batch.Rounds
 
   The batching sumcheck's soundness, round by round: a false claim and a true final value leave
   a round whose challenge is a root of a nonzero quadratic that the round's prefix fixes.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Batch.Run
+public import Guest.Batch.Run
 
 /-!
 # The batching sumcheck, round by round

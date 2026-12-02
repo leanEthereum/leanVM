@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Tables.Kids.Shared
+  Guest.Functions.Tables.Kids.Shared
 
   `shared_selector_tables` loads from any region holding the runs it reads and writes.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Tables.Kids.Loop9
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables»
+public import Guest.Functions.Tables.Kids.Loop9
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«shared_selector_tables»
 
 /-!
 # `shared_selector_tables`, loading from a region

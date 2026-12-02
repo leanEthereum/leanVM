@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsHBase
+  Guest.Functions.Main.MainGoalsHBase
 
   `main`'s honest words by buffer, and the children's claims' shapes: what the goals of the
   children's loop and of `aggregate_claims` share.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Batch.Def
-public import LeanVM.Guest.B1.Main.MainGoals
-public import LeanVM.Protocol.Verifier.DeferredShape
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Batch.Def
+public import Guest.Functions.Main.MainGoals
+public import Zkvm.Verifier.DeferredShape
+public import Guest.AcceptableChild
+public import Guest.Data.NameStrings
 
 /-!
 # `main`'s honest words, by buffer

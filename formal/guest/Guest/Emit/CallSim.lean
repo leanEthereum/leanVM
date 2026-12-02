@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.CallSim
+  Guest.Emit.CallSim
 
   The soundness steps of the emitter's calls, loop tails and returns: the run through `emitCall`,
   `emitTail` and `retCopies`, and the claims of `call`, `callIf` and `ret`.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Emit.AtomSim
-public import LeanVM.Guest.Local.Base
-public import LeanVM.Guest.Emit.SelOk
+public import Guest.Emit.AtomSim
+public import Guest.Local.Base
+public import Guest.Emit.SelOk
 
 /-!
 # Calls, loop tails and returns

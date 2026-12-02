@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.Mode.Sem
+public import Guest.Mode.Sem
 
 /-!
 # What an executor step writes, and the walk's state updated

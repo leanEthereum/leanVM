@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.SpecForms
+  Guest.Functions.Tables.VerifyTables.SpecForms
 
   The specification's bus forms, evaluated: a side's blocks owned by a table, with their
   selectors, are the guest's `vtSideVal` of the table's baked terms.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
-public import LeanVM.Guest.B1.Tables.Vt.FormsVal
-public import LeanVM.Guest.B1.Tables.Vt.FormsTie0
-public import LeanVM.Guest.B1.Tables.Vt.FormsTie1
-public import LeanVM.Guest.B1.Tables.Vt.FormsTie2
-public import LeanVM.Guest.B1.Tables.Vt.FormsTie3
-public import LeanVM.Guest.B1.Tables.Vt.FormsTie4
-public import LeanVM.Guest.B1.Tables.Vt.FormsTie5
+public import Guest.Functions.Tables.VerifyTables.SpecLayout
+public import Guest.Functions.Tables.VerifyTables.FormsVal
+public import Guest.Functions.Tables.VerifyTables.FormsTie0
+public import Guest.Functions.Tables.VerifyTables.FormsTie1
+public import Guest.Functions.Tables.VerifyTables.FormsTie2
+public import Guest.Functions.Tables.VerifyTables.FormsTie3
+public import Guest.Functions.Tables.VerifyTables.FormsTie4
+public import Guest.Functions.Tables.VerifyTables.FormsTie5
 
 /-!
 # The forms

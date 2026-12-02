@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Tables.FlatLiftT
+  Guest.Functions.Tables.FlatLiftT
 
   A flat function evaluated forward, placed by a tree of honest shape (`Budget.NodeHonest`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Tables.FlatLift
-public import Statement.LeanDa
+public import Guest.Functions.Tables.FlatLift
+public import LeanDa.Statement.LeanDa
 
 /-!
 # Flat functions, placed, by a tree of honest shape

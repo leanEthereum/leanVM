@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.BusStack
+  Zkvm.EndToEnd.Front.BusStack
 
   The verifier's stacking of a list of blocks (`stack_offsets` and the placements of
   `bus_layout`) is the oracle protocol's stacking of the same blocks sorted largest first: the same
@@ -9,10 +9,10 @@
 
 module
 
-import LeanVM.Protocol.EndToEnd.Front.LayoutStack
-public import LeanVM.Protocol.ToCompPoly.AmbientStacking
-public import Statement.Verifier.Lib
-import LeanVM.Protocol.EndToEnd.Front.LayoutArith
+import Zkvm.EndToEnd.Front.LayoutStack
+public import Iop.Bridges.ToCompPoly.AmbientStacking
+public import Zkvm.Statement.Verifier.Lib
+import Zkvm.EndToEnd.Front.LayoutArith
 public import ArkLib.OracleReduction.OracleInterface
 public import VCVio.OracleComp.Constructions.SampleableType
 

@@ -1,10 +1,10 @@
 module
 
-public import LeanVM.Semantics.Lemmas
-meta import Statement.LeanIsa
+public import Isa.Semantics.Lemmas
+meta import Isa.Statement.LeanIsa
 meta import FastFields.QuadExt
 meta import FastFields.FieldWords
-public import LeanVM.Parameters.Isa
+public import Isa.Parameters.Isa
 
 -- tests/LeanVMTests/Semantics/Instruction.lean
 section

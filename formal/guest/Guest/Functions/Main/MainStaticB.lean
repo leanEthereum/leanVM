@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainStaticB
+  Guest.Functions.Main.MainStaticB
 
   `main`'s statically bounded callees within their words: the pure ones (`main_loop0`…`main_loop3`,
   `statement_digest`) within the bounds the static certificates give every valid tree (`TotalLe`,
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.KidCoverAtB
-public import LeanVM.Guest.B1.Main.RawAt
-public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.B1.Main.IterK
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.KidCoverAtB
+public import Guest.Functions.Main.RawAt
+public import Guest.CompletenessBounds.Bounded
+public import Guest.Memory.LoopPre
+public import Guest.Functions.Main.IterK
+public import Guest.Data.NameStrings
 
 /-!
 # `main`'s static callees, bounded

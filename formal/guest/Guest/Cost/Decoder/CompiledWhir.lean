@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Decoder.CompiledRead
+public import Guest.Cost.Decoder.CompiledRead
 
 /-!
 # The fast decoder compiled: a child's proof

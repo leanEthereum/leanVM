@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.Cpl.Leaf
+  Guest.Emit.Complete.Leaf
 
   The statements that do not branch, on the path: an atom, a call, a conditional call or a loop
   tail, a dispatch, a return.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Step
+public import Guest.Emit.Complete.Step
 
 /-!
 # Statements without blocks

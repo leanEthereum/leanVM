@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Protocol.Compile.Rom.Encoding
-public import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
-import LeanVM.Protocol.KeccakHash
-public import LeanVM.Protocol.RunWithHash
+public import Zkvm.FiatShamir.Compile.Rom.Encoding
+public import Zkvm.Bridges.ToVCVio.Rom.LoggedOracle
+import Zkvm.FiatShamir.KeccakHash
+public import Zkvm.FiatShamir.RunWithHash
 
 -- LeanVM/Protocol/Compile/Rom/Log.lean
 section

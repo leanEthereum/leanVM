@@ -405,7 +405,7 @@ class Lits:
 
 HEADER = genfiles.header('core-mode/heapwin.py')
 # the import the modules writing their literals `data% …` take (`Guest/DataLit.lean`)
-DATA = 'public meta import LeanVM.Guest.DataLit\n'
+DATA = 'public meta import Guest.DataLit\n'
 
 
 def repack(text):
@@ -514,13 +514,13 @@ def emit(k, H, sts, cs, po, gen):
     mods = []
     not_loop(H)
     nw = len(cs) - 2      # the last chunk is `lastOkF`'s
-    imps = (f'public import {genfiles.pack_module("CoreMode.Pows", pack)}\npublic import LeanVM.Guest.Pack.«{pack}».{core_mod}\n')
+    imps = (f'public import {genfiles.pack_module("CoreMode.Pows", pack)}\npublic import Guest.Pack.«{pack}».{core_mod}\n')
     opn = (f'namespace {ns}.{sub}\n\nopen LeanVM.Guest.CoreMode\nopen LeanVM.Guest.Exec (Trie)\n\n'
            f'@[expose] public section\n')
     # the context (`Cx`): the callees' signatures, each trie stated once (`lcx`), their parts in modules of at most
     # `CXPART` characters (`CxD<j>`, each importing the last) if long
     fl = lcx(H, pre=gen.get('pre', 'sig_pre'), lpre=gen.get('lpre', ''))
-    head = (f'public import LeanVM.Guest.CoreMode.HeapCWinF\n' +
+    head = (f'public import Guest.CoreMode.HeapCWinF\n' +
             ''.join(f'public import {m}\n' for m in data) + imps)
     sigd = f'/-- The callees\' signatures. -/\nnoncomputable def sigW : FnId → CoreMode.HSig := {SIGW}\n'
     # the equations, in groups of at most `CXDEC` characters of the certificate's lists they read (`CxH<j>`, each
@@ -613,7 +613,7 @@ def emit(k, H, sts, cs, po, gen):
     n = nw
     ok = HEADER(f'{base}.Ok', what=f'`{k}`\'s heap check, from its {n} windows.')
     ok += ''.join(f'public import {base}.W{i}\n' for i in range(n))
-    ok += f'public import LeanVM.Guest.CoreMode.HeapCWinF\n' + ('' if n else f'public import {base}.Cx\n')
+    ok += f'public import Guest.CoreMode.HeapCWinF\n' + ('' if n else f'public import {base}.Cx\n')
     ok += f'\nset_option Elab.async false\n\nnamespace {ns}.{sub}\n\nopen LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n'
     ok += (f'/-- The parameters, the entry state. -/\ntheorem head_ok : headOkF Fn.«{k}».pows sigW core hcert st0 = '
            f'true := {wprf("headOkF")}\n\n')

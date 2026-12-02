@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.HsScale
+  Guest.Functions.Whir.HsScale
 
   The high parts' normalizers the template bakes are `hsNorm`'s: the inverses of the subspace
   roots over a coefficient's bits, at the mid levels times `W_μ(β_μ)⁻¹`.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Template
-public import LeanVM.Guest.B1.Whir.Vanish
-public import LeanVM.Guest.Pow
-public import LeanVM.Guest.B1.Opening.NovelEval
+public import Guest.Functions.Whir.Template
+public import Guest.Functions.Whir.Vanish
+public import Guest.Pow
+public import Guest.Functions.Opening.NovelEval
 
 /-!
 # The normalizers' values

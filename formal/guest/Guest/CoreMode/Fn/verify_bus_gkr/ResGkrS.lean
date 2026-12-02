@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
+  Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
 
   The facts about `verify_bus_gkr`'s radix-four layers' code that the core route's cursor families
   (`ResGkrQ`, `ResGkrL`) carry down: their callers and call sites, the dispatch on the depth's parity,
@@ -8,21 +8,21 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.Down
-public import LeanVM.Guest.CoreMode.Fam.LoopDefs
-public import LeanVM.Guest.B1.Gkr.Holds
-public import LeanVM.Guest.B1.Gkr.GlCurs
-public import LeanVM.Guest.B1.Da.AtBase
-public import LeanVM.Guest.CoreMode.Gen.GlCallers
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_last_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L_loop0»
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fam.Down
+public import Guest.CoreMode.Fam.LoopDefs
+public import Guest.Functions.Gkr.Holds
+public import Guest.Functions.Gkr.GlCurs
+public import Guest.Functions.Da.AtBase
+public import Guest.CoreMode.Gen.GlCallers
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_last_layers__L»
+import Guest.Data.ValNames.«gkr_layer__L_loop0»
+import Guest.Data.ValNames.«gkr_layers__L»
+import Guest.Data.ValNames.«gkr_layers__L_loop0»
+import Guest.Data.ValNames.«verify_bus_gkr»
+import Guest.Data.ValNames.«gkr_layer__L»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # The radix-four layers' code

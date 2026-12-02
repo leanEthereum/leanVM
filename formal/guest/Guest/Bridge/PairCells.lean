@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Bridge.PairCells
+  Guest.Bridge.PairCells
 
   The computed hints' `HintOk` lemmas, over destination predicates whose bodies importers see.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.Cells
+public import Guest.Bridge.Cells
 
 /-!
 # The computed hints' cells, exposed

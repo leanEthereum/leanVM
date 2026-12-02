@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Protocol.Spine.Instance
-import LeanVM.ToMathlib.Finset
+public import Zkvm.Piop.Spine.Instance
+import Iop.ToMathlib.Finset
 
 -- LeanVM/Protocol/Spine/KeccakZero.lean
 section

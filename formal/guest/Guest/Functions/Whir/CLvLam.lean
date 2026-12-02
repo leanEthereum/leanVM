@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Whir.CLvLam
+  Guest.Functions.Whir.CLvLam
 
   A non-final level's batching challenge honestly: the squeeze's permutation, `λ` and `1/(λ + is_zero(λ))`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CLvCommit
-public import LeanVM.Guest.B1.Whir.SlowSpec
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Whir.CLvCommit
+public import Guest.Functions.Whir.SlowSpec
+public import Guest.Data.NameStrings
 
 /-!
 # The batching challenge, honestly

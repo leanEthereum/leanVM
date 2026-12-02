@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B2C.CplAll
+  Guest.BytecodeLevel.CplAll
 
   Every compiled function's completeness, from the kernel's checks.
 -/
 
 module
 
-public import LeanVM.Guest.Emit.All
+public import Guest.Emit.All
 
 /-!
 # Every function's completeness

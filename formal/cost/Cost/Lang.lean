@@ -1,9 +1,9 @@
 module
 
-public import Statement.Machine
-public import Statement.RandomPermutation
-public import Statement.HashSignatures
-public import Statement.Verifier.Transcript
+public import Cost.Statement.Machine
+public import Common.Statement.RandomPermutation
+public import Common.Statement.HashSignatures
+public import Common.Statement.Verifier.Transcript
 
 /-!
 # The compiler's language

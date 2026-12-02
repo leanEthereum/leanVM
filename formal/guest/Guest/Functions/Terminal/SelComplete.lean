@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.SelComplete
+  Guest.Functions.Terminal.SelComplete
 
   `column_selector`, placed, on `selector_tables`' buffer, the point and the nibble shares: complete
   on its honest valuation (`cskVal`), its tables from `selector_tables`' soundness on a
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.SelectorTablesAt
-public import LeanVM.Guest.B1.Selectors.ColumnSelectorComplete
-public import LeanVM.Guest.B1.Tables.VtC.Kids
-public import LeanVM.Guest.B1.Terminal.Template
+public import Guest.Functions.Selectors.SelectorTablesAt
+public import Guest.Functions.Selectors.ColumnSelectorComplete
+public import Guest.Functions.Tables.VerifyTablesComplete.Kids
+public import Guest.Functions.Terminal.Template
 
 /-!
 # The column selectors, placed

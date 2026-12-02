@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Protocol.Extraction.AS.Fast.Keys
-public import LeanVM.Protocol.Extraction.AS.TopC
+public import Zkvm.Extraction.AgreementSet.Fast.Keys
+public import Zkvm.Extraction.AgreementSet.TopC
 
 /-!
 # The first forward answers, in the dictionary

@@ -1869,7 +1869,7 @@ class Aux:
         self.defs = []
         # a list short enough to stay in its field is built as a term too (the signature files')
         self.small = small
-        # each chunk built as a term (`data%`, `Guest/DataLit.lean`): the module imports `LeanVM.Guest.DataLit`
+        # each chunk built as a term (`data%`, `Guest/DataLit.lean`): the module imports `Guest.DataLit`
         self.data = data
 
     def lst(self, name, typ, items, ind='    '):

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Budget.BoundedR
+  Guest.CompletenessBounds.BoundedR
 
   Bounded placed completeness by trees satisfying predicates of the memory, along a caller's calls (`KidsDTBR`), and the two ways a callee's pops reach such a predicate.
 -/
 
 module
 
-public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.B1.Main.CompleteP
+public import Guest.CompletenessBounds.Bounded
+public import Guest.Functions.Main.CompleteP
 
 /-!
 # Bounded completeness with predicates of the memory

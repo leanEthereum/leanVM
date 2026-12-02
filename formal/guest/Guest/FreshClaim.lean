@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.HonestChildren
+  Guest.FreshClaim
 
   Children carrying honest proofs are children the guest program accepts, and a child the deployed
   verifier accepts has a true fresh claim.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Batch.Def
-public import LeanVM.Guest.Budget.Fits
-public import LeanVM.Prover.EndChild
-public import LeanVM.Protocol.Verifier.Defers
+public import Guest.Batch.Def
+public import Guest.CompletenessBounds.Fits
+public import Guest.Prover.EndChild
+public import Zkvm.Verifier.Defers
 
 @[expose] public section
 

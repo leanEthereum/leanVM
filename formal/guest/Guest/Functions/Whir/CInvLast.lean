@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.CInvLast
+  Guest.Functions.Whir.CInvLast
 
   The final level after its folds (`levelLast`) and its closing rounds, read backwards from an
   accepting run.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CInvLevel
-public import LeanVM.Guest.B1.Whir.LastRun
+public import Guest.Functions.Whir.CInvLevel
+public import Guest.Functions.Whir.LastRun
 
 /-!
 # The final level, backwards

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Count.RatioBase
+  Guest.Count.RatioBase
 
   A set of guest functions given by core indices, closed under calls, within ratios of
   instructions per word: the counts of its valid trees within those ratios of their words.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.Memory.WeightRatio
-public import LeanVM.Guest.B2C.ArmBound
-public import LeanVM.Guest.Memory.GuestIdx
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreRef
+public import Guest.BytecodeLevel.Cells
+public import Guest.Memory.WeightRatio
+public import Guest.BytecodeLevel.ArmBound
+public import Guest.Memory.GuestIdx
+public import Guest.Data.NameStrings
 
 /-!
 # Counts within a ratio of the words, by index

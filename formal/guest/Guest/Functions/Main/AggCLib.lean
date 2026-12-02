@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.AggCLib
+  Guest.Functions.Main.AggCLib
 
   What an evaluated valuation (`Fwd.ev`) gives of `fs_pack`s and loads, for the
   completeness of `aggregate_claims` and its loops.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.AggCDefs
-public import LeanVM.Guest.B1.Digest.PairComplete
-public import LeanVM.Guest.B1.Da.AtBase
-public import LeanVM.Guest.B1.Digest.LoopComplete
+public import Guest.Functions.Main.AggCDefs
+public import Guest.Functions.Digest.PairComplete
+public import Guest.Functions.Da.AtBase
+public import Guest.Functions.Digest.LoopComplete
 
 /-!
 # Evaluated templates

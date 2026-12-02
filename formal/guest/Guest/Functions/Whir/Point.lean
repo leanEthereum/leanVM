@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Whir.Point
+  Guest.Functions.Whir.Point
 
   The terminal's point buffers: the rotated point and one plus it.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.Flat
+public import Guest.Functions.Whir.Flat
 
 /-!
 # The point

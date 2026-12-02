@@ -1,4 +1,4 @@
-"""A transcription of the verified emitter, `LeanVM/Guest/Emit/Emit.lean` and `Emit/Check.lean`, over the core IR and
+"""A transcription of the verified emitter, `Guest/Emit/Emit.lean` and `Emit/Check.lean`, over the core IR and
 compiled code as `scripts/core-mode/coreir.py` reads them: `emit` lowers a core function at its choices as the Lean
 `emit` does, `instr_ok` compares one compiled instruction with one emitted. Kept in step with the Lean by hand, case for
 case, so that `gen.py` can write the choices and `conform.py` can report a function's first mismatch without the kernel;

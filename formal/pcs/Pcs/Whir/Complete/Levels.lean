@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Complete.Levels
+  Pcs.Whir.Complete.Levels
 
   The honest WHIR levels follow the verifier's: the fold rounds, a non-final level's commitment,
   out-of-domain values, queries and glue, and the final level's check and tail sumcheck.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Complete.Rounds
-public import LeanVM.Protocol.Whir.Complete.Script
-public import LeanVM.Protocol.Whir.Complete.Encoding
-public import LeanVM.Prover.WhirTables
-import LeanVM.Protocol.Whir.SubspaceAt
+public import Pcs.Whir.Complete.Rounds
+public import Iop.RoundByRound.Script
+public import Pcs.Whir.Complete.Encoding
+public import Pcs.Prover.WhirTables
+import Pcs.Whir.SubspaceAt
 
 namespace LeanVM.Protocol.Whir.Complete
 

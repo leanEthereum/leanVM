@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.H.Totals
+  Guest.Functions.VerifySub.Honest.Totals
 
   The push side's and the stack's totals at the tables' heights, and the sizes `verify_tables`
   reads (`vtSizesP`, `vtSizesC`) against them: facts of the layout alone, apart from an honest
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Sizes
-public import LeanVM.Guest.B1.Placement.Kappas
-public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
+public import Guest.Functions.VerifySub.Sizes
+public import Guest.Functions.Placement.Kappas
+public import Guest.Functions.Tables.VerifyTables.SpecLayout
 
 namespace LeanVM.Guest.B1.VerifySub
 

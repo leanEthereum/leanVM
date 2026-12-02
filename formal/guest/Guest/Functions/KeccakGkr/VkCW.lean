@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.VkCW
+  Guest.Functions.KeccakGkr.VkCW
 
   `verify_keccak` complete, placed, within a bound.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCV
-public import LeanVM.Guest.B1.KeccakGkr.VkKidsBW
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.KeccakGkr.VkCV
+public import Guest.Functions.KeccakGkr.VkKidsBW
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_keccak` within its words

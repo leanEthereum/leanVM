@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.FlatLift
+  Guest.Functions.Tables.FlatLift
 
   A flat function evaluated forward (`Fwd.ev`), placed: from its honest valuation on every memory
   holding its layout, the uniform placed form (`CompleteAtD`).
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.FlatAtT
-public import LeanVM.Guest.B1.Tables.VtC.Calls
-public import LeanVM.Guest.B1.Tables.VtC.Agree
-public import LeanVM.Guest.B1.Fwd.FlatIte
-public import LeanVM.Guest.Memory.LiftPure
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Tables.FlatAtT
+public import Guest.Functions.Tables.VerifyTablesComplete.Calls
+public import Guest.Functions.Tables.VerifyTablesComplete.Agree
+public import Guest.Functions.ForwardEval.FlatIte
+public import Guest.Memory.LiftPure
+import Guest.StmtsAppend
 
 /-!
 # Flat functions, placed

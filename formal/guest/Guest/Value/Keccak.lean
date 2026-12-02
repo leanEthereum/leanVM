@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.Value.Keccak
+  Guest.Value.Keccak
 
   The Keccak library of the guest's proof: what chains of `KECCAK` atoms compute.
 -/
 
 module
 
-import LeanVM.Guest.Value.KeccakConst
-import LeanVM.Guest.Value.KeccakDuplex
-public import LeanVM.Guest.Value.KeccakSponge
-public import LeanVM.Guest.Value.Tower
-public import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.Batch.Def
+import Guest.Value.KeccakConst
+import Guest.Value.KeccakDuplex
+public import Guest.Value.KeccakSponge
+public import Guest.Value.Tower
+public import Guest.Value.FieldBits
+import Guest.Batch.Def
 
 /-!
 # The Keccak library

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Whir.Counting
+  Pcs.Proximity.Counting
 
   Small counts for a round-by-round soundness analysis: independent queries landing in a set, a
   union bound over a list, power batching of a nonzero discrepancy, and agreement of two distinct
@@ -8,7 +8,7 @@
 
 module
 
-import LeanVM.Protocol.ToCompPoly.PowerBatching
+import Iop.Bridges.ToCompPoly.PowerBatching
 public import Mathlib.Data.Fintype.Pi
 public import CompPoly.Multilinear.Basic
 public import Mathlib.Algebra.Polynomial.Roots

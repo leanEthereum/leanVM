@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Budget.Weighs
+  Guest.CompletenessBounds.Weighs
 
   A tree's weight bound as a property of the tree (`WeighsLe`), and one from a bound on the valid
   trees whose arguments satisfy a precondition: a tree's arguments are its valuation's
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.Budget.Kids
+public import Guest.CompletenessBounds.Kids
 
 /-!
 # A tree's weight bound

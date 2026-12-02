@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Verifier
+  Zkvm.Verifier
 
   The leanVM verifier (`Statement.Verifier.Lib`) on its files: decoding the bytecode, the public
   input and the scalar stream.
@@ -7,9 +7,9 @@
 
 module
 
-public import Statement.Verifier.Lib
-import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
+public import Zkvm.Statement.Verifier.Lib
+import Zkvm.Facts.Verifier
+import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.LayerSecB
+  Guest.Functions.KeccakGkr.LayerSecB
 
   `keccak_layer`'s middle sections: the product at `s` (Horner), the pack rounds'
   first record and their two loops, and the last record read.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerT
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+public import Guest.Functions.KeccakGkr.LayerT
+import Guest.ValRef
+import Guest.Data.ValNames.«keccak_layer__L»
 
 /-!
 # The pack rounds' records

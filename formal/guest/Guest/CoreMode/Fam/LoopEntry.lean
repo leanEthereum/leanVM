@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.LoopEntry
+  Guest.CoreMode.Fam.LoopEntry
 
   What `entL` gives on a path: every call of a loop helper starts its counter at `g^0` or `g^1`.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.LoopDefs
-public import LeanVM.Guest.Memory.StaticSound
+public import Guest.CoreMode.Fam.LoopDefs
+public import Guest.Memory.StaticSound
 
 /-!
 # Loop entries on a path

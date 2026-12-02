@@ -1,7 +1,7 @@
-import LeanVM.Protocol.Verifier.Claims
-import LeanVM.Protocol.EndToEnd.Front.LayoutSizes
-import LeanVM.Protocol.EndToEnd.Front.CommitDoom
-import LeanVMTests.Runs
+import Zkvm.Verifier.Claims
+import Zkvm.EndToEnd.Front.LayoutSizes
+import Zkvm.EndToEnd.Front.CommitDoom
+import ZkvmTests.Runs
 
 /-!
 # Tests: the verifier's layout is the instance's

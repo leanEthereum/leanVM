@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.da_pad.Fam
+  Guest.CoreMode.Fn.da_pad.Fam
 
   `da_pad`'s own residual families (`CoreMode/FnReg.lean`): its gap.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
-public meta import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.GuestConst
-import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_pad»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.CoreRes
+public meta import Guest.CoreRef
+public import Guest.GuestConst
+import Guest.Data.Consts
+import Guest.ValRef
+import Guest.Data.ValNames.«da_pad»
+public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode
 

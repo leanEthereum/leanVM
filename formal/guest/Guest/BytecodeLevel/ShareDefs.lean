@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B2C.ShareDefs
+  Guest.BytecodeLevel.ShareDefs
 
   The definitions the sharing check evaluates and its consumers share: bit sets, keys' input
   cells, the certificate's lists of fixed cells, temporaries and frame runs, the cells kept apart.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.CheckView
-public import LeanVM.Guest.B2C.Types
-public import LeanVM.Guest.Memory.Fresh
-public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.B2C.Tail
-public import LeanVM.Guest.B2C.KernelList
+public import Guest.CheckView
+public import Guest.BytecodeLevel.Types
+public import Guest.Memory.Fresh
+public import Guest.Renumber
+public import Guest.BytecodeLevel.Tail
+public import Guest.BytecodeLevel.KernelList
 
 /-!
 # The sharing check's definitions

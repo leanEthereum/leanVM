@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Gkr.GlTail
+  Guest.Functions.Gkr.GlTail
 
   The tail of a radix-four layer (`glTail`, canonically numbered): the twelve children read and
   absorbed, their check, the two new coordinates squeezed and the next slot's stores, soundly.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlT
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
-import LeanVM.Guest.B1.Tables.Basic
+public import Guest.Functions.Gkr.GlT
+import Guest.ValRef
+import Guest.Data.ValNames.«gkr_layer__L0_L0»
+import Guest.Functions.Tables.Basic
 
 /-!
 # A layer's tail, soundly

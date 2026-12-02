@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Main.RawPushes
+  Guest.Functions.Main.RawPushes
 
   On an honest run, `main_loop2`'s and `main_loop3`'s entries (`RawAtP`, `RawAtSP`) are `Hints.honestPushes`' raw leanXMSS and leanSPHINCS segments, stream by stream: each iteration's hinted raw index is `coveragePlan`'s direct slot.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsG
-public import LeanVM.Guest.B1.Main.RawAtP
-public import LeanVM.Guest.B1.Main.RawAtSP
+public import Guest.Functions.Main.MainGoalsG
+public import Guest.Functions.Main.RawAtP
+public import Guest.Functions.Main.RawAtSP
 
 /-!
 # The raw loops' entries against the honest pushes

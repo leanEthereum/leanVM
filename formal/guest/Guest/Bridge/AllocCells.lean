@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Bridge.AllocCells
+  Guest.Bridge.AllocCells
 
   The frame cells the hints write: within their function's frame, decided by the kernel over every
   compiled function.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.Bridge.ProgAlDefs
-public import LeanVM.Guest.Bridge.AllocDefs
-public import LeanVM.Guest.Bridge.ProgAlData
-public import LeanVM.Guest.Bridge.CalRows
-import all LeanVM.Guest.Data.Functions
-import all Statement.Data.AdviceHints
+public import Guest.Bridge.ProgAlDefs
+public import Guest.Bridge.AllocDefs
+public import Guest.Bridge.ProgAlData
+public import Guest.Bridge.CalRows
+import all Guest.Data.Functions
+import all Guest.Statement.Data.AdviceHints
 
 /-!
 # The frame cells the hints write

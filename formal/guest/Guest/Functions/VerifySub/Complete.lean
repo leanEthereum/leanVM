@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Complete
+  Guest.Functions.VerifySub.Complete
 
   `verify_sub`'s lift obligations on an honest child: its callees' words, and its honest
   valuation (`completeAt_flatDepRBPR`'s `hkr`, `hkm`, `hσ`).
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.CLoads
-public import LeanVM.Guest.B1.VerifySub.H.Fits
-public import LeanVM.Guest.B1.VerifySub.H.Regions
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.CLoads
+public import Guest.Functions.VerifySub.Honest.Fits
+public import Guest.Functions.VerifySub.Honest.Regions
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_sub`'s obligations

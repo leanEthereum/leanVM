@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Common.Basic
+  Guest.Functions.Common.Basic
 
   The shared vocabulary of the B1 lemmas: a function's relation unfolded to its body, the
   compile-time words of the guest's data, memory runs, valuations built block by block,
@@ -8,13 +8,13 @@
 
 module
 
-public import LeanVM.Guest.CoreFind
-public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.Word
-public import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.Value.Keccak
-public import LeanVM.Guest.Value.Bits
-public import LeanVM.Guest.ExpTables
+public import Guest.CoreFind
+public import Guest.Renumber
+public import Guest.Word
+public import Guest.CoreLemmas
+import Guest.Value.Keccak
+public import Guest.Value.Bits
+public import Guest.ExpTables
 public import Mathlib.Data.List.GetD
 
 /-!

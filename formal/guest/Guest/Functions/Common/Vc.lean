@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Common.Vc
+  Guest.Functions.Common.Vc
 
   What B1's proofs by `vc` share: a found function's relation as its core function's, and the
   rules naming the sponge's cells.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.VcTactic
-public import LeanVM.Guest.B1.Common.Sponge
+public import Guest.VcTactic
+public import Guest.Functions.Common.Sponge
 
 /-!
 # Proofs by `vc`

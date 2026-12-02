@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.PairLit
+  Guest.CoreMode.PairLit
 
   The pairing's context with its tries stated once, as values the kernel checks, for a long
   function's windows.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.PairDefs
+public import Guest.CoreMode.PairDefs
 
 /-!
 # Contexts with stated tries

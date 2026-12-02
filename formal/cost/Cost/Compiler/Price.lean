@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Compiler.Basic
-public meta import LeanVM.Ram.Compiler.Basic
+public import Cost.Compiler.Basic
+public meta import Cost.Compiler.Basic
 
 /-!
 # The compiler's prices

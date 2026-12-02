@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.CoreMode.HeapCInv
+  Guest.CoreMode.HeapCInv
 
   The heap check's soundness: the pass's invariant, kept by each step of the pass.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapCRun
+public import Guest.CoreMode.HeapCRun
 
 /-!
 # The pass's invariant

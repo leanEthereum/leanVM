@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.Pads
+  Guest.Functions.Tables.VerifyTables.Pads
 
   `verify_tables`' table heights: each table's hinted log-height is `max (log2Ceil rows) floor`, its
   row count an integer word, and its padding weight `paddingWeight` at the bus point's prefix.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Sort
-public import LeanVM.Guest.B1.Tables.Padding
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTables.Sort
+public import Guest.Functions.Tables.Padding
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The tables' heights

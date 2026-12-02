@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Selectors.SelPartial
+  Guest.Functions.Selectors.SelPartial
 
   B1 for `sel_partial_nibble`: its four specializations write a nibble's eq levels and its
   `g`-power table.
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.SelectorTables
-public import LeanVM.Guest.CoreData
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sel_partial_nibble__L»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Selectors.SelectorTables
+public import Guest.CoreData
+import Guest.ValRef
+import Guest.Data.ValNames.«sel_partial_nibble__L»
+import Guest.StmtsAppend
 
 /-!
 # `sel_partial_nibble`

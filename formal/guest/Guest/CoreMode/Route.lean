@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Route
+  Guest.CoreMode.Route
 
   What ties a function's core data to the deployed guest's tables, so that the tree track's honest
   frames give its honest valuations.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Core
-public import LeanVM.Guest.CoreMode.CoreResG
-public import LeanVM.Guest.CoreMode.LoopBC
-public import LeanVM.Guest.Bridge.ProgAlDefs
-public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.Bridge.JumpCellsPack
+public import Guest.CoreMode.Core
+public import Guest.CoreMode.CoreResG
+public import Guest.CoreMode.LoopBC
+public import Guest.Bridge.ProgAlDefs
+public import Guest.BytecodeLevel.Cells
+public import Guest.Bridge.JumpCellsPack
 
 /-!
 # Core data of the deployed guest

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.Steps
+  Guest.Functions.Digest.Steps
 
   Memory runs, sponge states held in memory, `mul_range` loops read forward, and `KECCAK` chains
   between states held in memory.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.Range
-import LeanVM.Guest.Value.FieldBits
+public import Guest.Functions.Digest.Range
+import Guest.Value.FieldBits
 
 /-!
 # Steps: memory, loops, chains between states

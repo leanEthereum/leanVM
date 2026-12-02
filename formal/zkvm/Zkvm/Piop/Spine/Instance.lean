@@ -1,24 +1,24 @@
 /-
-  LeanVM.Protocol.Spine.Instance
+  Zkvm.Piop.Spine.Instance
 
   The abstract instance the proof system is stated over, and the relation it proves knowledge of.
 -/
 
 module
 
-import Statement.Verifier.Lib
-import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
+import Zkvm.Statement.Verifier.Lib
+import Zkvm.Facts.Verifier
+import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
-import LeanVM.Protocol.Compile.Prog
-import LeanVM.Protocol.KeccakHash
-import LeanVM.Parameters.Field
-public import LeanVM.Protocol.Field
-public import LeanVM.Protocol.Stack
-public import LeanVM.Semantics.KeccakCells
-public import LeanVM.Protocol.ToArkLib.Oracles
-public import LeanVM.Protocol.ToCompPoly.Multilinear
+import Iop.RoundByRound.Prog
+import Zkvm.FiatShamir.KeccakHash
+import Common.FieldBits
+public import Iop.Field
+public import Iop.Stack
+public import Isa.Semantics.KeccakCells
+public import Zkvm.Bridges.ToArkLib.Oracles
+public import Iop.Bridges.ToCompPoly.Multilinear
 public import CompPoly.Multivariate.Basic
 
 /-!

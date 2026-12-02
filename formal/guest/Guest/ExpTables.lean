@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.ExpTables
+  Guest.ExpTables
 
   The exponent table `exponent_tables` fills (`B1.ExpTables`), for the guest's shared check
   context (`Glob`) and B1's meaning of `exponent_tables` (`B1/Bits/Meaning.lean`).
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Core
-public import Statement.Field
-public import LeanVM.Guest.GuestConst
+public import Guest.Core
+public import Common.Statement.Field
+public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
+import Guest.Data.Consts
 
 /-!
 # The exponent table

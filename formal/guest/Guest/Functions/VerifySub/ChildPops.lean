@@ -1,19 +1,19 @@
 /-
-  LeanVM.Guest.B1.VerifySub.ChildPops
+  Guest.Functions.VerifySub.ChildPops
 
   A child's in-guest verification pops what `Hints.childHints` pushes, stream by stream: `verify_sub`'s stream and heights, `certify_placement`'s column group order, `verify_tables`' block group order and round count, `open_stacked`'s Merkle entries.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.NodePops
-public import LeanVM.Guest.B1.VerifySub.C.Own
-public import LeanVM.Guest.B1.VerifySub.GroupOrderCol
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.NodePops
+public import Guest.Functions.VerifySub.Completeness.Own
+public import Guest.Functions.VerifySub.GroupOrderCol
+import Guest.ValRef
+import Guest.Data.ValNames.«certify_placement»
+import Guest.Data.ValNames.«verify_sub»
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Data.NameStrings
 
 /-!
 # A child's pops against its hints

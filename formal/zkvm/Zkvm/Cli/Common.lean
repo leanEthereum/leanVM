@@ -1,14 +1,14 @@
 /-
-  LeanVM.Cli.Common
+  Zkvm.Cli.Common
 
   What the command-line drivers of `cli/` share. No proof imports it.
 -/
 
 module
 
-public import LeanVM.Wire.Encoding
-public import LeanVM.Cli.WireRead
-public import LeanVM.Cli.FastBytecode
+public import Zkvm.Wire.Encoding
+public import Zkvm.Cli.WireRead
+public import Zkvm.Cli.FastBytecode
 
 /-!
 # What the drivers share

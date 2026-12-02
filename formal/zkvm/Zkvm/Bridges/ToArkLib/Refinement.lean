@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Refinement
+  Zkvm.Bridges.ToArkLib.Refinement
 
   A refinement of relations: a witness map that preserves validity, and how an extractor
   follows it. Candidate for ArkLib.

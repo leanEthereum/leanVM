@@ -1,6 +1,6 @@
-import LeanVM.Guest.CoreMode.Core
-import LeanVM.Guest.CoreMode.HeapC
-import LeanVM.Guest.Data.Pows
+import Guest.CoreMode.Core
+import Guest.CoreMode.HeapC
+import Guest.Data.Pows
 
 -- tests/LeanVMTests/CoreMode/FitB.lean
 section

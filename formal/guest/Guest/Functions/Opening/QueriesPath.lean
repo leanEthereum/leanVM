@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPath
+  Guest.Functions.Opening.QueriesPath
 
   One query's Merkle path below the cap: `walk_path` climbs the leaf by the hinted siblings,
   a window of six levels a dispatch, the arm's order bits the position's.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesLeaf
-public import LeanVM.Guest.B1.Merkle.Climb
-public import LeanVM.Guest.B1.Opening.QueriesFlat
+public import Guest.Functions.Opening.QueriesLeaf
+public import Guest.Functions.Merkle.Climb
+public import Guest.Functions.Opening.QueriesFlat
 
 /-!
 # A query's Merkle path (`walk_path`, `walk_window`, lean_ethereum.py at 40f877dc)

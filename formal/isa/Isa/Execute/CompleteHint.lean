@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Prover.ExecuteCompleteMem
+public import Isa.Execute.CompleteMem
 
 /-!
 # The executor's hints are complete

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsSoundKey
+  Guest.Functions.Sig.SphincsSoundKey
 
   The FORS block of `verify_sig_lean_sphincs` (`lean_ethereum.py`)
   against the statement: the FORS key the guest computes is the statement's `fors_pkFromSig` of the
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsSoundFors
-public import LeanVM.Guest.B1.Sig.SphincsSoundAddrs
-public import LeanVM.Guest.B1.Sig.SphincsSig
+public import Guest.Functions.Sig.SphincsSoundFors
+public import Guest.Functions.Sig.SphincsSoundAddrs
+public import Guest.Functions.Sig.SphincsSig
 
 /-!
 # The FORS key, sound

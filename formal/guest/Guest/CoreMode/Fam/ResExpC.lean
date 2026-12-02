@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.ResExpC
+  Guest.CoreMode.Fam.ResExpC
 
   The exponents a body pins are so on its returning paths (`valExpB_sound`), and the parameters
   whose bounds every call site carries are so at every honest instance (`expCQ_all`).
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.EndExecADyn
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-public import LeanVM.Guest.CoreMode.Fam.ResExp
-public import LeanVM.Guest.CoreMode.Fam.ExpCDefs
-public import LeanVM.Guest.CoreMode.Gen.ExpCarry
-public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.EndExecADyn
+public import Guest.CoreMode.Fam.RefAll
+public import Guest.CoreMode.Fam.ResExp
+public import Guest.CoreMode.Fam.ExpCDefs
+public import Guest.CoreMode.Gen.ExpCarry
+public import Guest.EndExecCoreFn
+public import Guest.Data.NameStrings
 
 /-!
 # Exponents a body pins, carried down

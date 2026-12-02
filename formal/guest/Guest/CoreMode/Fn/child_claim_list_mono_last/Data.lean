@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.child_claim_list_mono_last.Data
+  Guest.CoreMode.Fn.child_claim_list_mono_last.Data
 
   `child_claim_list_mono_last`'s own routing data (`CoreMode/FnReg.lean`): its nonzero divisor, its ghost family's
   specializations.
@@ -7,13 +7,13 @@
 
 module
 
-public meta import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.B1.Digest.MonoDefs
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L1»
+public meta import Guest.CoreRef
+public import Guest.Data.NameStrings
+public import Guest.Renumber
+public import Guest.Functions.Digest.MonoDefs
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_mono_last__L»
+import Guest.Data.ValNames.«child_claim_list_mono_last__L1»
 
 namespace LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last
 

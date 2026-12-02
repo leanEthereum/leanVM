@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsDigestT
+  Guest.Functions.Sig.SphincsDigestT
 
   The message digest of `verify_sig_lean_sphincs` as a template: the statements from the claim's
   loads to the digest's check (`lean_ethereum.py`), with the
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SpWotsT
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Sig.SpWotsT
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import Guest.StmtsAppend
 
 /-!
 # The message digest as a template

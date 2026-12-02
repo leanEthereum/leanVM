@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.OsSqGroup
+  Guest.Functions.Place.OsSqGroup
 
   A level's query positions placed: the first squeeze's `decode_query_windows`, then the
   squeeze loop, as one group of callees whose window runs depend on where it is placed.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.SqAt
-public import LeanVM.Guest.B1.Place.OsKidsP
-public import LeanVM.Guest.B1.Place.SqAtE
+public import Guest.Functions.Place.SqAt
+public import Guest.Functions.Place.OsKidsP
+public import Guest.Functions.Place.SqAtE
 
 /-!
 # A level's decoders, placed

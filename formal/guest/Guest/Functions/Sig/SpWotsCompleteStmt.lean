@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SpWotsCompleteStmt
+  Guest.Functions.Sig.SpWotsCompleteStmt
 
   `sp_wots` is complete against the statement (`sp_wots_complete : sp_wots_complete_Spec`): for a
   digest whose `base_2b` digits reach the target sum and any chain values, its body holds of a
@@ -9,12 +9,12 @@
 
 module
 
-public import LeanVM.Guest.Pack.sp_wots.Core
-public import LeanVM.Guest.B1.Sig.SpWotsGroups
-public import LeanVM.Guest.B1.Sig.SphincsSoundWots
-import LeanVM.Guest.B1.Sig.SpWotsLinksAll
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sp_wots»
+public import Guest.Pack.sp_wots.Core
+public import Guest.Functions.Sig.SpWotsGroups
+public import Guest.Functions.Sig.SphincsSoundWots
+import Guest.Functions.Sig.SpWotsLinksAll
+import Guest.ValRef
+import Guest.Data.ValNames.«sp_wots»
 
 /-!
 # `sp_wots`, complete, against the statement

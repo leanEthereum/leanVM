@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.Bridge.PairLink
+  Guest.Bridge.PairLink
 
   The computed hints' data check of compiled function `j` over the deployed alignment (`Bridge.ctxOf`), and its advice the advice's by function, from its pack's.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.ProgAlDefs
-public import LeanVM.Guest.Bridge.PairDefs
-import LeanVM.Guest.Bridge.JumpCellsPack
-import all Statement.Data.AdviceHints
-meta import LeanVM.Guest.KernelLit
+public import Guest.Bridge.ProgAlDefs
+public import Guest.Bridge.PairDefs
+import Guest.Bridge.JumpCellsPack
+import all Guest.Statement.Data.AdviceHints
+meta import Guest.KernelLit
 
 /-!
 # The data check by index

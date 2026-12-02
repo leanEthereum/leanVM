@@ -1,14 +1,14 @@
 /-
-  LeanVM.Protocol.KeccakHash
+  Zkvm.FiatShamir.KeccakHash
 
   Lemmas about the byte encodings and the digest encoding of `Statement.RandomPermutation`.
 -/
 
 module
 
-public import LeanVM.Semantics.Lemmas
-import LeanVM.Protocol.KeccakAbsorb
-public import Statement.Field
+public import Isa.Semantics.Lemmas
+import Zkvm.FiatShamir.KeccakAbsorb
+public import Common.Statement.Field
 import FastFields.QuadExt
 import FastFields.FieldWords
 

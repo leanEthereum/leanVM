@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.Residual
+  Guest.Functions.Opening.Residual
 
   The values of the guest's inline `residual_query` (the subspace chain and the prefix product),
   and the factoring of the induced weight's coordinates they rest on.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Atoms
-import LeanVM.Guest.Value.Bits
+public import Guest.Functions.Common.Atoms
+import Guest.Value.Bits
 
 /-!
 # `residual_query`

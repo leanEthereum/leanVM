@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.ExecCore
+  Guest.ExecCore
 
   The symbolic executor of compiled functions: one pass over a function's code that cuts it into
   segments at the joins of its forward control flow, and turns each into atoms, one per executed
@@ -9,7 +9,7 @@
 
 module
 
-public import LeanVM.Guest.Code
+public import Guest.Code
 
 /-!
 # The symbolic executor

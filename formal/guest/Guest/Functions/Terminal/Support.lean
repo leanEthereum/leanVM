@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.Support
+  Guest.Functions.Terminal.Support
 
   What `check_opening_terminal`'s head computes, from its callees' meanings: the prefix chains,
   the public input's chain, the column selectors.
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.Interface
-public import LeanVM.Guest.B1.Terminal.Claims
-public import LeanVM.Guest.B1.Terminal.PiChain
-public import LeanVM.Guest.B1.Terminal.Body
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
-import LeanVM.ToMathlib.List
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Selectors.Interface
+public import Guest.Functions.Terminal.Claims
+public import Guest.Functions.Terminal.PiChain
+public import Guest.Functions.Terminal.Body
+import Guest.ValRef
+import Guest.Data.ValNames.«check_opening_terminal»
+import Iop.ToMathlib.List
+public import Guest.Data.NameStrings
 
 /-!
 # The head's values

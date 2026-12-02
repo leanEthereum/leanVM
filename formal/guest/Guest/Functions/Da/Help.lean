@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Da.Help
+  Guest.Functions.Da.Help
 
   Shared lemmas of LeanDA's proofs: loops, trees in memory, words.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.Tree
-public import LeanVM.Guest.B1.Da.Factors
+public import Guest.Functions.Da.Tree
+public import Guest.Functions.Da.Factors
 
 /-!
 # LeanDA's shared lemmas

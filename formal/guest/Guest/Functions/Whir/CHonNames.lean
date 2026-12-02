@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonNames
+  Guest.Functions.Whir.CHonNames
 
   The kinds of open_stacked's callees by index at a configuration, as one decidable proposition.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Place.OsMean
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Place.OsMean
+public import Guest.Data.NameStrings
 
 /-!
 # The callees' kinds, decided

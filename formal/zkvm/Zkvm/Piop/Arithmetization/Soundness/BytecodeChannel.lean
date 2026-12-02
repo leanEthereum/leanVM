@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Soundness.BytecodeChannel
+  Zkvm.Piop.Arithmetization.Soundness.BytecodeChannel
 
   Soundness of the bytecode channel: in a satisfying witness every pulled bytecode tuple is the
   public program's entry at the pulled counter.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Arithmetization.Soundness.Bus
-public import LeanVM.Arithmetization.Soundness.Lookup
+public import Zkvm.Piop.Arithmetization.Soundness.Bus
+public import Zkvm.Piop.Arithmetization.Soundness.Lookup
 
 @[expose] public section
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Budget.L5Count
+  Guest.CompletenessBounds.L5Count
 
   The children loop's instructions, per opcode, iteration by iteration: each child's claim lists'
   digests and statement digest by their static counts, `verify_sub` within a bound `V c` per
@@ -8,15 +8,15 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Budget.VsCount
-public import LeanVM.Guest.Budget.Chain
-public import LeanVM.Guest.Budget.Static
-public import LeanVM.Guest.B1.Main.MainHonestBudget
-public import LeanVM.Guest.Budget.Instrs
-public import LeanVM.Guest.Count.VsMax
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreRef
+public import Guest.CompletenessBounds.VsCount
+public import Guest.CompletenessBounds.Chain
+public import Guest.CompletenessBounds.Static
+public import Guest.Functions.Main.MainHonestBudget
+public import Guest.CompletenessBounds.Instrs
+public import Guest.Count.VsMax
+public import Guest.AcceptableChild
+public import Guest.Data.NameStrings
 
 /-!
 # The children loop's instructions

@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Common.NoWitMute
+  Guest.Functions.Common.NoWitMute
 
   The functions passing `noWitJ` form a mute set (`noWitS_mute`); a callee of function `j` passing it is in the set (`noWitS_of_callee`, decided by the kernel); and a block of function `j` with no witness hint whose callees pass the check is mute in it (`noWitBlock_mute`, decided by the kernel).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Common.MutePops
-public import LeanVM.Guest.Memory.NoWitness
-public import LeanVM.Guest.Memory.StaticRun
+public import Guest.Functions.Common.MutePops
+public import Guest.Memory.NoWitness
+public import Guest.Memory.StaticRun
 
 namespace LeanVM.Guest.Memory
 

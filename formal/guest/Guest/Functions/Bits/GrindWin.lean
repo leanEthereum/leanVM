@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Bits.GrindWin
+  Guest.Functions.Bits.GrindWin
 
   `grind_check` inlined is exact at every valuation holding its honest values on its own values.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Bits.Grind
-public import LeanVM.Guest.Exact.Defs
+public import Guest.Functions.Bits.Grind
+public import Guest.Exact.Defs
 
 /-!
 # `grind_check` inlined, exact at its honest values

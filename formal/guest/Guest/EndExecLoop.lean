@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecLoop
+  Guest.EndExecLoop
 
   A loop helper's tail call in the honest tree: its next frame through the next-frame cell of its
   `JUMP`, its header copied, its arguments.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Bridge.JumpCells
-public import LeanVM.Guest.Bridge.JumpCells.All
-public import LeanVM.Guest.CoreMode.Core
-public import LeanVM.Guest.ExecDecodable
+public import Guest.Bridge.JumpCells
+public import Guest.Bridge.JumpCells.All
+public import Guest.CoreMode.Core
+public import Guest.ExecDecodable
 
 /-!
 # A loop's tail call, of the honest tree

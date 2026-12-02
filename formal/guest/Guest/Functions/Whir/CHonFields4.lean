@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonFields4
+  Guest.Functions.Whir.CHonFields4
 
   Each level's commitment and openings on the honest run, and OsHonest's memory fields.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonFields3
-public import LeanVM.Guest.B1.Whir.CCaps
-public import LeanVM.Guest.B1.Whir.CHonBodyRun0
-public import LeanVM.Guest.B1.Whir.CHonBodyRun
-public import LeanVM.Facts.MerkleLeaf
+public import Guest.Functions.Whir.CHonFields3
+public import Guest.Functions.Whir.CCaps
+public import Guest.Functions.Whir.CHonBodyRun0
+public import Guest.Functions.Whir.CHonBodyRun
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # The levels' openings, and OsHonest's memory fields

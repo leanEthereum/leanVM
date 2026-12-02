@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.ParamRef
+  Guest.CoreMode.Fam.ParamRef
 
   `param% f p`: the position of guest function `f`'s parameter named `p`, as a literal.
 -/

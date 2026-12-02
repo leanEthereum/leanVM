@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsBytesComplete
+  Guest.Functions.Sig.SphincsBytesComplete
 
   `sp_from_bytes` (`lean_ethereum.py`) is complete: its marks hinted
   as `g^v` for bytes `v`, on a memory of at least `256` words holding the byte table, its value is
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.CompleteKit
-public import LeanVM.Guest.B1.Sig.SphincsBytes
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+public import Guest.Functions.Sig.CompleteKit
+public import Guest.Functions.Sig.SphincsBytes
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
 
 /-!
 # `sp_from_bytes`, complete

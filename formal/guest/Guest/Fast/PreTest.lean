@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Guest.Fast.PreTable
-public import LeanVM.Guest.Fast.DiscreteLog
-public import LeanVM.Guest.Fast.LogG
+public import Guest.Fast.PreTable
+public import Guest.Fast.DiscreteLog
+public import Guest.Fast.LogG
 
 /-!
 # The precondition's test, from the table

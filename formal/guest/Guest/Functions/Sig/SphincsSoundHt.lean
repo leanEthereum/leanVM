@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsSoundHt
+  Guest.Functions.Sig.SphincsSoundHt
 
   A hypertree layer of `verify_sig_lean_sphincs` (`sp_layer`, `lean_ethereum.py`)
   against the statement: its counter and encoding, the call of `sp_wots` and the
@@ -8,14 +8,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsSoundWots
-public import LeanVM.Guest.B1.Sig.SphincsSoundPath
-public import LeanVM.Guest.B1.Sig.SphincsSoundBlocks
-public import LeanVM.Guest.B1.Sig.SphincsSoundDigest
-public import LeanVM.Guest.B1.Sig.SphincsBridge
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Sig.SphincsSoundWots
+public import Guest.Functions.Sig.SphincsSoundPath
+public import Guest.Functions.Sig.SphincsSoundBlocks
+public import Guest.Functions.Sig.SphincsSoundDigest
+public import Guest.Functions.Sig.SphincsBridge
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
+public import Guest.Data.NameStrings
 
 /-!
 # A layer, sound

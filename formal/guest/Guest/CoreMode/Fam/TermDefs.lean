@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fam.TermDefs
+  Guest.CoreMode.Fam.TermDefs
 
   The dimension facts' family: a claim's low point inside its chain, by a function's dimension facts; and the
   callers' registries the facts carried down read.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.FamDefs
-public import LeanVM.Guest.CoreMode.Fam.ParamRef
-public import LeanVM.Guest.CoreMode.Gen.FnData
-public import LeanVM.Guest.B1.Terminal.InterfaceP
-public import LeanVM.Guest.B1.Selectors.ColumnSelector
-import LeanVM.Guest.Data.Consts
+public import Guest.CoreMode.Fam.FamDefs
+public import Guest.CoreMode.Fam.ParamRef
+public import Guest.CoreMode.Gen.FnData
+public import Guest.Functions.Terminal.InterfaceP
+public import Guest.Functions.Selectors.ColumnSelector
+import Guest.Data.Consts
 
 /-!
 # The dimension facts' family

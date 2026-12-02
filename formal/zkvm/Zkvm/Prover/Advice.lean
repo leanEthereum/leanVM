@@ -1,12 +1,12 @@
 /-
-  LeanVM.Prover.Advice
+  Zkvm.Prover.Advice
 
   The text form of a run's advice (`CompiledProgram::export_hints`), parsed.
 -/
 
 module
 
-public import Statement.Prover.Execute
+public import Isa.Statement.Execute
 
 /-!
 # The advice's text

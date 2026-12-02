@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.Decode
+  Guest.Functions.Main.Decode
 
   The decoders of `main`'s witness against the filled coverage table: the marks, the running
   counts, the child of a mark, the slot of a mark, a segment's count in a region.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.World
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+public import Guest.Functions.Main.World
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
 
 /-!
 # The decoders, read off the coverage table

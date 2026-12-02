@@ -1,14 +1,14 @@
 /-
-  LeanVM.Protocol.Whir.Sound.DescentC
+  Pcs.Whir.Sound.DescentC
 
   The descent over arrays, in the form the cost machine compiles.
 -/
 
 module
 
-public import LeanVM.Protocol.Whir.Sound.DescentT
-public import LeanVM.Protocol.Whir.Sound.NewtonK
-public import LeanVM.Protocol.Whir.Params.Deployed
+public import Pcs.Whir.Sound.DescentT
+public import Pcs.Whir.Sound.NewtonK
+public import Pcs.Whir.Params.Deployed
 
 /-!
 # The descent, compiled form

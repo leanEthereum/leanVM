@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Protocol.EndToEnd.Sound.CutXrun
-public import LeanVM.Protocol.Compile.Rom.Replay
-public import LeanVM.Protocol.Verifier.Deferred
+public import Zkvm.EndToEnd.Sound.CutXrun
+public import Zkvm.FiatShamir.Compile.Rom.Replay
+public import Zkvm.Verifier.Deferred
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import ArkLib.Interaction.Oracle.Security.KnowledgeComposition
@@ -10,10 +10,10 @@ public import Clean.Air.FlatEnsemble
 public import CompPoly.Multivariate.Eval
 public import CompPoly.Univariate.Lagrange
 public import Mathlib.Tactic
-public import LeanVM.Protocol.Verifier.Claims
-import LeanVM.Protocol.EndToEnd.Complete.TableMath
-import LeanVM.Protocol.Verifier.Phases
-public import LeanVM.Protocol.EndToEnd.Sound.Assemble
+public import Zkvm.Verifier.Claims
+import Zkvm.EndToEnd.Complete.TableMath
+import Zkvm.Verifier.Phases
+public import Zkvm.EndToEnd.Sound.Assemble
 
 -- LeanVM/Protocol/EndToEnd/Sound/Skeleton.lean
 section

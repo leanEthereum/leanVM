@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Lang.Encoding
-public import LeanVM.Ram.Lang.FieldMul
+public import Cost.Lang.Encoding
+public import Cost.Lang.FieldMul
 
 /-!
 # The compiler's rewrites and encoding lemmas

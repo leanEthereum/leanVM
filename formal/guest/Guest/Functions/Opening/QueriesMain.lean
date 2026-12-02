@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesMain
+  Guest.Functions.Opening.QueriesMain
 
   `opening_queries`' blocks: flat but for the start's odd-query branch at level 0, its loop's guard
   and its start.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesSound
+public import Guest.Functions.Opening.QueriesSound
 
 /-!
 # `opening_queries`' blocks

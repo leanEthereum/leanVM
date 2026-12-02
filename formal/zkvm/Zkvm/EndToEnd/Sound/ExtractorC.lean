@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Sound.ExtractorC
+  Zkvm.EndToEnd.Sound.ExtractorC
 
   The agreement-set extractor, computable: the descent over values, level 0's stack read off its
   values on `U_κ`. It is the extractor over the decoder the descent's decoder over values
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Sound.AgreementExtractor
-public import LeanVM.Protocol.Whir.Sound.DescentV
-public import LeanVM.Protocol.Whir.Sound.StackA
+public import Zkvm.EndToEnd.Sound.AgreementExtractor
+public import Pcs.Whir.Sound.DescentV
+public import Pcs.Whir.Sound.StackA
 
 /-!
 # The agreement-set extractor, computed

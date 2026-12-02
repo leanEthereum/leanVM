@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Whir.CHonFields2
+  Guest.Functions.Whir.CHonFields2
 
   Each level of the honest run against its row: the static facts the honest data's fields use.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonInv
-public import LeanVM.Guest.B1.Whir.CHonFields0
+public import Guest.Functions.Whir.CHonInv
+public import Guest.Functions.Whir.CHonFields0
 
 /-!
 # A level against its row

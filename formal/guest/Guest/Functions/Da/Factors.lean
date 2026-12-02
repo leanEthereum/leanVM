@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Da.Factors
+  Guest.Functions.Da.Factors
 
   `da_factors`' template and its meaning.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.Padding
-public import LeanVM.Guest.B1.Da.VectorMath
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_factors__L»
+public import Guest.Functions.Da.Padding
+public import Guest.Functions.Da.VectorMath
+import Guest.ValRef
+import Guest.Data.ValNames.«da_factors__L»
 
 /-!
 # `da_factors`

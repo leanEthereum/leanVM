@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.B1.Whir.RoundSound
+  Guest.Functions.Whir.RoundSound
 
   A fold round, inline in `open_stacked` (`osRoundCore`), gives `opening_round`'s meaning.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.Round
-public import LeanVM.Guest.B1.Whir.Template
-public import LeanVM.Guest.B1.Bits.Grind
-public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.B1.Common.Vc
+public import Guest.Functions.Whir.Round
+public import Guest.Functions.Whir.Template
+public import Guest.Functions.Bits.Grind
+public import Guest.Functions.FiatShamir.Templates
+public import Guest.Functions.Common.Vc
 
 /-!
 # The inline fold round, soundly

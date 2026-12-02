@@ -1,17 +1,17 @@
 /-
-  LeanVM.Guest.Bridge.TrackHonest
+  Guest.Bridge.TrackHonest
 
   The tree track on the honest tree of the deployed guest: `main`'s frame at its body to start, the callees and buffers where the honest memory places them, and the tree's pops agreeing with the honest pushes stream by stream.
 -/
 
 module
 
-public import LeanVM.Guest.Bridge.RetempPops
-public import LeanVM.Guest.EndComplete
-public import LeanVM.Guest.B2C.B2Final
-public import LeanVM.Guest.Memory.DischargeX
-public import LeanVM.Guest.B1.Main.HintsX
-public import LeanVM.Guest.Budget.FinalP
+public import Guest.Bridge.RetempPops
+public import Guest.EndComplete
+public import Guest.BytecodeLevel.CompleteDeployed
+public import Guest.Memory.DischargeX
+public import Guest.Functions.Main.HintsX
+public import Guest.CompletenessBounds.FinalP
 
 /-!
 # The tree track on the honest tree

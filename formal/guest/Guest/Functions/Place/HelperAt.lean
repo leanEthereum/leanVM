@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.HelperAt
+  Guest.Functions.Place.HelperAt
 
   The placed form of `open_stacked`'s helpers' completeness: on disjoint layouts, with or without a
   words bound, reading a fixed layout or one that depends on the frame pointer.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.Memory.Size
+public import Guest.Memory.Uniform
+public import Guest.Memory.Size
 
 /-!
 # The helpers' placed form

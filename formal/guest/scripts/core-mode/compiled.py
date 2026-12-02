@@ -6,8 +6,8 @@ generators print."""
 import re, glob, os, sys, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
-ROOT = os.path.join(LEAN_VM, 'LeanVM', 'Guest')
-STATEMENT = os.path.normpath(os.path.join(LEAN_VM, '..', 'Statement'))
+ROOT = os.path.join(LEAN_VM, 'Guest')
+STATEMENT = os.path.normpath(os.path.join(LEAN_VM, 'Guest', 'Statement'))
 # the bridge's readers (`scripts/bridge-cert/`: `data`, the packs' one reader, and `align`) after this directory's
 # modules, whose `pair.py` is not the bridge's
 BRIDGE = os.path.join(os.path.dirname(HERE), 'bridge-cert')

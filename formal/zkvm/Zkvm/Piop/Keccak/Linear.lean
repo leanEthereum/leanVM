@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Keccak.Linear
+  Zkvm.Piop.Keccak.Linear
 
   The round's linear map over `E` and its transpose: bits as `0/1` field elements, `L` on
   vectors, and `⟨w, L v⟩ = ⟨keccakLinearTranspose w, v⟩`.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Protocol.Keccak.Bits
-import LeanVM.Parameters.Field
+public import Zkvm.Piop.Keccak.Bits
+import Common.FieldBits
 public import Mathlib.Algebra.CharP.Two
 import Mathlib.Data.List.GetD
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Tactic.Ring
-import LeanVM.ToMathlib.Finset
+import Iop.ToMathlib.Finset
 
 /-!
 # The linear map over `E` and its transpose

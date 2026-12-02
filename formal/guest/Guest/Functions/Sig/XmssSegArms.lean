@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.XmssSegArms
+  Guest.Functions.Sig.XmssSegArms
 
   The codeword of the leanXMSS check in `main_loop2` (`lean_ethereum.py`), sound: its
   fifteen dispatches each take one arm, and the arms' walks, products and encodings give the chains'
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssSegT
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+public import Guest.Functions.Sig.XmssSegT
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop2»
 
 /-!
 # The codeword's groups of four, sound

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.EndExecY
+  Guest.EndExecY
 
   The witness streams' track: the executor's cursor is the tree track's entries done, stream by
   stream; each witness hint pops the next entry of its stream, the reference's words at its
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.EndExecX
-public import LeanVM.Guest.EndExecYCur
-public import LeanVM.Guest.EndExecYStep
-public import LeanVM.Guest.EndExecYAdv
-public import LeanVM.Guest.Bridge.Cells
+public import Guest.EndExecX
+public import Guest.EndExecYCur
+public import Guest.EndExecYStep
+public import Guest.EndExecYAdv
+public import Guest.Bridge.Cells
 
 /-!
 # The witness streams' track

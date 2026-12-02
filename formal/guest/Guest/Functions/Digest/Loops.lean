@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Digest.Loops
+  Guest.Functions.Digest.Loops
 
   Loop helpers whose bodies call functions, and range checks found by evaluation.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildList
-public import LeanVM.Guest.B1.Digest.LoopsDefs
+public import Guest.Functions.Digest.ChildList
+public import Guest.Functions.Digest.LoopsDefs
 
 /-!
 # Loops with calls; range checks by evaluation

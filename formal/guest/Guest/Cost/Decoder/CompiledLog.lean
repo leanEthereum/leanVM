@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Decoder.Lib
+public import Guest.Cost.Decoder.Lib
 
 /-!
 # The fast decoder compiled: the discrete logarithm

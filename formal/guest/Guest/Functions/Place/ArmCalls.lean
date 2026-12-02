@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.ArmCalls
+  Guest.Functions.Place.ArmCalls
 
   `open_stacked`'s frames at the merged template: level by level, then the closing rounds' and the
   finish's.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.OsProtoSpec
-public import LeanVM.Guest.B1.Place.OsKids
-public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.B1.Whir.Flatness
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Place.OsProtoSpec
+public import Guest.Functions.Place.OsKids
+public import Guest.Functions.Tables.FlatAt
+public import Guest.Functions.Whir.Flatness
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `open_stacked`'s frames

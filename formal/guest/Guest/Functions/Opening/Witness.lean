@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.Witness
+  Guest.Functions.Opening.Witness
 
   `opening_queries`' witness read off its frames: each query's position, row and siblings below
   the cap, as functions of the valuations (the witness convention, `B1/Main/Frames.lean`).
@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesRow
-public import LeanVM.Guest.B1.Main.FramesP
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Opening.QueriesLoops
+public import Guest.Functions.Opening.QueriesRow
+public import Guest.Functions.Main.FramesP
+public import Guest.AcceptableChild
+public import Guest.Data.NameStrings
+public import Guest.Functions.Opening.QueriesLoops
 
 /-!
 # `opening_queries`' witness, named

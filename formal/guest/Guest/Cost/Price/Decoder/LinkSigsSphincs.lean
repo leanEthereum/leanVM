@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkSigsXmss
-import LeanVM.ToMathlib.List
+public import Guest.Cost.Price.Decoder.LinkSigsXmss
+import Iop.ToMathlib.List
 
 /-!
 # Compiled prices: lean5000000INCS's signature off its frames

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Main.L5Segs
+  Guest.Functions.Main.L5Segs
 
   The children loop's entries against the children's segment of `Hints.honestPushes`: each child's `l5Seg` agreeing with its segment, the loop's agree with `childSeg`.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.L5Pops
-public import LeanVM.Guest.B1.Main.MainPushes
+public import Guest.Functions.Main.L5Pops
+public import Guest.Functions.Main.MainPushes
 
 /-!
 # The children loop against the honest pushes

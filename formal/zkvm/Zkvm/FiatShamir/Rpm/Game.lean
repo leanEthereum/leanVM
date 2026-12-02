@@ -1,9 +1,9 @@
 module
 
-public import Statement.LeanVm
+public import Zkvm.Statement.LeanVm
 import Common.Prob
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.Rom.Statement
+public import Zkvm.FiatShamir.WithHash
+public import Zkvm.FiatShamir.Rom.Statement
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import ArkLib.Data.Polynomial.FrobeniusContraction
@@ -19,10 +19,10 @@ public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
 public import Mathlib.Tactic
 public import VCVio.OracleComp.Constructions.SampleableType
 public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
-import LeanVM.Protocol.Rpm.Paths
-import LeanVM.Facts.Verifier
-import LeanVM.Protocol.Verifier.Load
-import Statement.Fast.Keccak
+import Zkvm.FiatShamir.Rpm.Paths
+import Zkvm.Facts.Verifier
+import Zkvm.Verifier.Load
+import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import Common.Keccak

@@ -1,18 +1,18 @@
 /-
-  LeanVM.Guest.B1.VerifySub.NodePops
+  Guest.Functions.VerifySub.NodePops
 
   The witness-stream entries a valid call instance of `verify_sub`, `certify_placement` or `verify_tables` pops: its own hints' words, its noisy callees' entries spliced in.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.NodeShapes
-public import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.NodeShapes
+public import Guest.Functions.Common.Find
+import Guest.ValRef
+import Guest.Data.ValNames.«certify_placement»
+import Guest.Data.ValNames.«verify_sub»
+import Guest.Data.ValNames.«verify_tables»
+public import Guest.Data.NameStrings
 
 /-!
 # The nodes' pops

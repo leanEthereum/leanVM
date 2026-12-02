@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsBytes
+  Guest.Functions.Sig.SphincsBytes
 
   `sp_from_bytes` (`lean_ethereum.py`) is sound: on a memory image of
   at most `2^32` words holding the byte table, its value is a word below `256^n`.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsDigestT
-public import LeanVM.Guest.B1.Sig.InterfaceP
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+public import Guest.Functions.Sig.SphincsDigestT
+public import Guest.Functions.Sig.InterfaceP
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sig_lean_sphincs»
 
 /-!
 # `sp_from_bytes`, sound

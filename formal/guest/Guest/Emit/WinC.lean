@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.WinC
+  Guest.Emit.WinC
 
   Completeness's companion in windows: the walk on pairs with the completeness hooks split at
   top-level statements, each piece an equation the kernel checks, the companion carried across.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Emit.Win
-public import LeanVM.Guest.Emit.Cpl.Hook
+public import Guest.Emit.Win
+public import Guest.Emit.Complete.Hook
 
 /-!
 # Completeness in windows

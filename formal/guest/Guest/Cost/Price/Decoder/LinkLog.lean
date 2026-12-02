@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkLanes
-public import LeanVM.Ram.Price.Extractor.LinkAsmRunner
-public import LeanVM.Ram.Price.Extractor.LinkAsmRead
+public import Guest.Cost.Price.Decoder.LinkLanes
+public import Zkvm.Cost.Price.Extractor.LinkAsmRunner
+public import Zkvm.Cost.Price.Extractor.LinkAsmRead
 
 /-!
 # The decoder compiled: the fallback logarithm

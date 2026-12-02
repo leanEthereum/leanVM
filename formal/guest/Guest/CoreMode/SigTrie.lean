@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.Mode.Abs
+public import Guest.Mode.Abs
 
 /-!
 # Signatures by key

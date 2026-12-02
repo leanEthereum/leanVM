@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.Whir.Fast.Derivative
+  Pcs.Whir.Fast.Derivative
 
   The formal derivative in the novel basis: `X_j' = Σ_{b ∈ bits j} c_b·X_{j−2^b}`, and its
   transcription on coefficient arrays.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Fast.NovelPoly
-import LeanVM.Protocol.Extraction.Novel
-import LeanVM.ToMathlib.Array
-import LeanVM.ToMathlib.Nat
+public import Pcs.Whir.Fast.NovelPoly
+import Pcs.Extraction.Novel
+import Pcs.ToMathlib.Array
+import Pcs.ToMathlib.Nat
 
 /-!
 # The derivative in the novel basis

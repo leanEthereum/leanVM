@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.WotsGroup
+  Guest.Functions.Sig.WotsGroup
 
   The layout of a WOTS+C group's arms: arm `0` lays the slots out after the group's base, every
   later arm starts above the product and the encoding.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsArm
+public import Guest.Functions.Sig.WotsArm
 
 /-!
 # A group's layout

@@ -1,19 +1,19 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.Data
+  Guest.CoreMode.Fn.child_claim_list_mono.Data
 
   `child_claim_list_mono`'s own routing data (`CoreMode/FnReg.lean`): its frame loops.
 -/
 
 module
 
-public meta import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.GuestConst
-import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.child_claim_list_mono_loop0
-import LeanVM.Guest.Data.ValNames.child_claim_list_mono_loop1
+public meta import Guest.CoreRef
+public import Guest.Data.NameStrings
+public import Guest.Renumber
+public import Guest.GuestConst
+import Guest.Data.Consts
+import Guest.ValRef
+import Guest.Data.ValNames.child_claim_list_mono_loop0
+import Guest.Data.ValNames.child_claim_list_mono_loop1
 
 namespace LeanVM.Guest.CoreMode.Own.child_claim_list_mono
 

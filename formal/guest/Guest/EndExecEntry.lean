@@ -1,16 +1,16 @@
 /-
-  LeanVM.Guest.EndExecEntry
+  Guest.EndExecEntry
 
   Compiled functions' entries are distinct.
 -/
 
 module
 
-public import LeanVM.Guest.Bytecode
-public import LeanVM.Guest.SoundBase
-public import LeanVM.Guest.CheckSound
-import all LeanVM.Guest.Data.Functions
-import all Statement.Data.AdviceHints
+public import Guest.Bytecode
+public import Guest.SoundBase
+public import Guest.CheckSound
+import all Guest.Data.Functions
+import all Guest.Statement.Data.AdviceHints
 
 /-!
 # Distinct entries

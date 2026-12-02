@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.CheckStatic
+  Guest.CheckStatic
 
   A window's static checks: the parts of `checkWin` that do not run its code.
 -/
 
 module
 
-public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.TrieFacts
-public import LeanVM.Guest.CheckSplit
-public import LeanVM.Guest.B2C.KernelList
+public import Guest.CheckSound
+public import Guest.TrieFacts
+public import Guest.CheckSplit
+public import Guest.BytecodeLevel.KernelList
 
 /-!
 # The windows' static checks

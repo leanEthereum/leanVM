@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Budget.MainCount
+  Guest.CompletenessBounds.MainCount
 
   `main`'s weight at one opcode's instruction counts on the tree of its bounded completeness: its
   frame's, its statically bounded callees' constants, and its other callees' by their trees' shapes.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Budget.Main
-public import LeanVM.Guest.Budget.Static
-public import LeanVM.Guest.B1.Main.MainHonestB
-public import LeanVM.Guest.B1.Main.MainGoalsClT
-public import LeanVM.Guest.B1.Da.DvShape
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreRef
+public import Guest.CompletenessBounds.Main
+public import Guest.CompletenessBounds.Static
+public import Guest.Functions.Main.MainHonestB
+public import Guest.Functions.Main.MainGoalsClT
+public import Guest.Functions.Da.DvShape
+import Guest.ValRef
+import Guest.Data.ValNames.«main»
+public import Guest.Data.NameStrings
 
 /-!
 # `main`'s instruction counts

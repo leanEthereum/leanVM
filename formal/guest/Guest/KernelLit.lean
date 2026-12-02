@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.KernelLit
+  Guest.KernelLit
 
   `kernel_lit`: a value the kernel computes once, written into a definition, and the kernel's
   check that it is the value of the term it was computed from; `kernel_rfl`: an equation by `rfl`

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToVCVio.UniformSample
+  Zkvm.Bridges.ToVCVio.UniformSample
 
   The probability of an event with at most one witness under a uniform sample.
   Candidate for VCVio.

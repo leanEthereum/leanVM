@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.Packed.PTree
+  Guest.Packed.PTree
 
   A finite map `ℕ → ℕ` as a binary tree of small packed maps, for maps too large for one `ℕ`.
 -/
 
 module
 
-public import LeanVM.Guest.Packed.PMap
+public import Guest.Packed.PMap
 
 /-!
 # Trees of packed maps

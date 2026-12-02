@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapSound
+  Guest.CoreMode.HeapSound
 
   The heap check's soundness on the path: every address an atom of a valuation's path reads is
   a precondition's or written by an atom before it.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Heap
-public import LeanVM.Guest.Exec
-public import LeanVM.Guest.Value.Tower
-public import LeanVM.Guest.TrieFacts
+public import Guest.CoreMode.Heap
+public import Guest.Exec
+public import Guest.Value.Tower
+public import Guest.TrieFacts
 
 /-!
 # The heap check is sound

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPlaced6
+  Guest.Functions.Opening.QueriesPlaced6
 
   What an iteration of `opening_queries`' loop needs.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlaced5
-import LeanVM.Guest.Value.FieldBits
+public import Guest.Functions.Opening.QueriesPlaced5
+import Guest.Value.FieldBits
 
 /-!
 # An iteration's data

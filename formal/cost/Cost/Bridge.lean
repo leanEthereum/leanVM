@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Ram.Code.Basic
-public import LeanVM.Ram.Code.Arrays
-public import LeanVM.Ram.Code.Data
-public import LeanVM.Ram.Code.Call
+public import Cost.Code.Basic
+public import Cost.Code.Arrays
+public import Cost.Code.Data
+public import Cost.Code.Call
 
 /-!
 # The prelude and the epilogue

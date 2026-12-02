@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.PairRun
+  Guest.CoreMode.PairRun
 
   The pairing pass's invariants: every zipper it carries is its cursor's, its hints a suffix of the
   advice's, what it records apart from the rest; so a long function's pass, checked in windows from
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.PairDefs
-public import LeanVM.Guest.Bridge.AlignRun
+public import Guest.CoreMode.PairDefs
+public import Guest.Bridge.AlignRun
 
 /-!
 # The pairing pass's invariants

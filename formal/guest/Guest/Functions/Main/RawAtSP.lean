@@ -1,19 +1,19 @@
 /-
-  LeanVM.Guest.B1.Main.RawAtSP
+  Guest.Functions.Main.RawAtSP
 
   `main_loop3` (leanSPHINCS) placed with its pops (`CompleteAtDP`), from `verify_sig_lean_sphincs` placed with its pops (`VerifySigP`): each iteration its raw index, then its signature's check's entries (`Sig.spSegPops`), iteration by iteration.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.RawAt
-public import LeanVM.Guest.B1.Main.CompleteP
-public import LeanVM.Guest.B1.Sig.SphincsSigPops
-public import LeanVM.Guest.B1.Main.CompleteE
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop3»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.RawAt
+public import Guest.Functions.Main.CompleteP
+public import Guest.Functions.Sig.SphincsSigPops
+public import Guest.Functions.Main.CompleteE
+import Guest.ValRef
+import Guest.Data.ValNames.«main_loop3»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # `main_loop3`, placed with its pops

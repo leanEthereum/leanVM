@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Guest.Mode.Edge
-public import LeanVM.Prover.ExecuteComplete
+public import Guest.Mode.Edge
+public import Isa.Execute.Complete
 
 /-!
 # The invariant's parts

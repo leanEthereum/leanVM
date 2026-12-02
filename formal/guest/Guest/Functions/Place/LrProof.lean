@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Place.LrProof
+  Guest.Functions.Place.LrProof
 
   `level_residual` and `level_residual_sum` placed: `level_residual` complete at every specialization of
   `lrTable`.
@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.Lr
-public import LeanVM.Guest.B1.Place.LrLoops
-public import LeanVM.Guest.B1.Place.LpProof
-public import LeanVM.Guest.B1.Place.LrPure
-public import LeanVM.Guest.Memory.Retemp
-public import LeanVM.Guest.Memory.Restrict
-public import LeanVM.Guest.B1.Whir.DataSpec
-public import LeanVM.Guest.B1.Whir.HelperAll
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Place.Lr
+public import Guest.Functions.Place.LrLoops
+public import Guest.Functions.Place.LpProof
+public import Guest.Functions.Place.LrPure
+public import Guest.Memory.Retemp
+public import Guest.Memory.Restrict
+public import Guest.Functions.Whir.DataSpec
+public import Guest.Functions.Whir.HelperAll
+import Guest.StmtsAppend
 
 /-!
 # The residuals, placed

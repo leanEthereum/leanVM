@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.VtC.SLoads
+  Guest.Functions.Tables.VerifyTablesComplete.SLoads
 
   Where `verify_tables`' loads of statements `0 ..< block_index_mle` read: in `dims_g`, `table_rows`, the
   exponent table, the four group buffers and `idxc_tab`, some through computed pointers.
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.SAll
-public import LeanVM.Guest.B1.Tables.VtC.InBuf
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTablesComplete.SAll
+public import Guest.Functions.Tables.VerifyTablesComplete.InBuf
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The loads of statements `0 ..< block_index_mle`

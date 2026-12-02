@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.Sumcheck
+  Zkvm.EndToEnd.Complete.Sumcheck
 
   The honest prover of the verifier program's sumcheck rounds: the coefficients of the true round
   polynomial, sent with the one coefficient the verifier derives left out, and the simulation of
@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Complete.Script
-import LeanVM.Protocol.Whir.Complete.Tables
-import LeanVM.Protocol.Verifier
-public import Statement.Verifier.Sumcheck
+public import Iop.RoundByRound.Script
+import Iop.Verifier.Tables
+import Zkvm.Verifier
+public import Iop.Statement.Sumcheck
 public import Mathlib.Algebra.Polynomial.Degree.Operations
 public import Mathlib.Algebra.Polynomial.Eval.Defs
 import Mathlib.Algebra.Polynomial.BigOperators

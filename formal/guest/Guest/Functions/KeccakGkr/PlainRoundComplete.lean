@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.PlainRoundComplete
+  Guest.Functions.KeccakGkr.PlainRoundComplete
 
   A plain sumcheck round of `keccak_plain_rounds`, completely: on an evaluated valuation, its two
   words read from memory, the round's template holds once its challenge is stored where the
@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.Plain
-public import LeanVM.Guest.B1.KeccakGkr.FsComplete
+public import Guest.Functions.KeccakGkr.Plain
+public import Guest.Functions.KeccakGkr.FsComplete
 
 /-!
 # A plain round, completely

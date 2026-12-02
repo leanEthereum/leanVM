@@ -1,10 +1,10 @@
 module
 
-public import LeanVM.Ram.Library
-public import LeanVM.Ram.Extractor.Rewrites
-public import LeanVM.Protocol.Extraction.AS.Fast.Extract
-import all LeanVM.Protocol.Extraction.Fast.AfterRoot
-import all Statement.LeanVmVerifier
+public import Cost.Library
+public import Zkvm.Cost.Extractor.Rewrites
+public import Zkvm.Extraction.AgreementSet.Fast.Extract
+import all Zkvm.Extraction.Fast.AfterRoot
+import all Pcs.Statement.Parameters
 
 /-!
 # The fast extractor's library, for `ram_compile`

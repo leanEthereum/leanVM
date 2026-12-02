@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Main.AggCMath
+  Guest.Functions.Main.AggCMath
 
   The honest rows, claims and weights of `aggregate_claims`, step by step.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.AggCLib
-public import LeanVM.Guest.Batch.Def
+public import Guest.Functions.Main.AggCLib
+public import Guest.Batch.Def
 
 /-!
 # Honest values, step by step

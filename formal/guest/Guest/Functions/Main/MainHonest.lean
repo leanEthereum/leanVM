@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainHonest
+  Guest.Functions.Main.MainHonest
 
   `main`'s honest run on a node's statement and witness: its oracle (`hData`) and the words it
   leaves in its buffers (`hOwn`), as the honest prover plans them (`Hints.honestPushes`).
@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainAtDefs
-public import LeanVM.Guest.B1.Main.Plan
-public import LeanVM.Guest.Hints
-public import LeanVM.Guest.AcceptableChild
+public import Guest.Functions.Main.MainAtDefs
+public import Guest.Functions.Main.Plan
+public import Guest.Hints
+public import Guest.AcceptableChild
 
 /-!
 # `main`'s honest run

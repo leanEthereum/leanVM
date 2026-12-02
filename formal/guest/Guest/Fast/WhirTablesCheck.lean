@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.Fast.WhirTablesCheck
+  Guest.Fast.WhirTablesCheck
 
   `open_stacked`'s literal tables are its template's at every size and rate (`callsOK`).
 -/
 
 module
 
-public import LeanVM.Guest.Fast.WhirCalls.R0
-public import LeanVM.Guest.Fast.WhirCalls.R1
-public import LeanVM.Guest.Fast.WhirCalls.R2
-public import LeanVM.Guest.Fast.WhirCalls.R3
+public import Guest.Fast.WhirCalls.R0
+public import Guest.Fast.WhirCalls.R1
+public import Guest.Fast.WhirCalls.R2
+public import Guest.Fast.WhirCalls.R3
 
 namespace LeanVM.Guest.Fast
 

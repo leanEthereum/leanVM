@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.B1.Main.MainHonestBR
+  Guest.Functions.Main.MainHonestBR
 
   `main` placed on a node's honest run within its words, its callees' trees satisfying predicates of the memory (their pops).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainHonestB
-public import LeanVM.Guest.B1.Main.MainAtR
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Main.MainHonestB
+public import Guest.Functions.Main.MainAtR
+public import Guest.Data.NameStrings
 
 /-!
 # `main` on an honest run, its callees' predicates of the memory

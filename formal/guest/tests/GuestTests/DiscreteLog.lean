@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Guest.Fast.DiscreteLog
-meta import LeanVM.Guest.Fast.DiscreteLog
+public import Guest.Fast.DiscreteLog
+meta import Guest.Fast.DiscreteLog
 
 /-!
 # Tests: the decoder's discrete logarithm, run

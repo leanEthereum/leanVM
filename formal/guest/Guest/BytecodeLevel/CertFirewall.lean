@@ -1,15 +1,15 @@
-import LeanVM.Guest.Emit.EmitK2
-import LeanVM.Guest.Emit.CplK
-import LeanVM.Guest.Emit.PackOk
-import LeanVM.Guest.Emit.ShareK
-import LeanVM.Guest.CheckView
-import LeanVM.Guest.CheckWinC
-import LeanVM.Guest.B2C.Defs
-import LeanVM.Guest.Pow
-import LeanVM.Guest.Bridge.Idx
-import LeanVM.Guest.Frames
-import LeanVM.Guest.Memory.Family
-import LeanVM.Guest.Memory.FamilySound
+import Guest.Emit.EmitK2
+import Guest.Emit.CplK
+import Guest.Emit.PackOk
+import Guest.Emit.ShareK
+import Guest.CheckView
+import Guest.CheckWinC
+import Guest.BytecodeLevel.Defs
+import Guest.Pow
+import Guest.Bridge.Idx
+import Guest.Frames
+import Guest.Memory.Family
+import Guest.Memory.FamilySound
 
 /-! **The kernel-checked certificates of the guest program read its code and the checks alone.**
 The generated certificates (`Pack/*/Emit*`, `Checked`, `Memory/GuestCnt`) are most of
@@ -32,12 +32,21 @@ the schemes'; `Emit.Win`, which `Emit.WinC` imports, reaches `Statement.Prover.E
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
-  let forbidden := [`LeanVM.Guest.B1, `LeanVM.Protocol, `LeanVM.Facts.Verifier, `LeanVM.Guest.Logic,
-    `LeanVM.Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa, `Common, `Statement.LeanVm,
-    `Statement.LeanVmGuest, `Statement.Prover, `Statement.LeanXmss,
-    `Statement.LeanSphincs, `Statement.LeanDa, `Statement.CostMachine,
-    `Statement.Theorems, `Statement.Corollaries]
-  let reached := (← getEnv).header.moduleNames.filter fun m ↦ forbidden.any (·.isPrefixOf m)
+  let forbidden := [`Guest.Functions, `Iop.Bridges, `Iop.Field, `Iop.Proximity, `Iop.RoundByRound,
+    `Iop.Stack, `Iop.StackClaims, `Iop.Statement.Verifier, `Iop.Verifier, `Pcs.Bridges,
+    `Pcs.Extraction, `Pcs.Proximity, `Pcs.RingFields, `Pcs.RingMap, `Pcs.RingVerifier, `Pcs.Rom,
+    `Pcs.Verifier, `Pcs.Whir, `Zkvm.Bridges, `Zkvm.EndToEnd, `Zkvm.Extraction, `Zkvm.FiatShamir,
+    `Zkvm.PcsBridge, `Zkvm.Piop.Bus, `Zkvm.Piop.BusSecurity, `Zkvm.Piop.Fingerprint,
+    `Zkvm.Piop.FixedColumns, `Zkvm.Piop.Keccak, `Zkvm.Piop.LeanIsa, `Zkvm.Piop.PublicInput,
+    `Zkvm.Piop.Spine, `Zkvm.Piop.TableSumcheck, `Zkvm.Verifier, `Zkvm.Facts.Verifier, `Guest.Logic,
+    `Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa, `Common, `Zkvm.Statement.LeanVm,
+    `Guest.Statement.LeanVmGuest, `Iop.Statement.Prover, `Isa.Statement.Execute,
+    `Pcs.Statement.Prover, `Zkvm.Statement.Prover, `LeanXmss.Statement.LeanXmss,
+    `Sphincs.Statement.LeanSphincs, `LeanDa.Statement.LeanDa, `Zkvm.Statement.CostMachine,
+    `Guest.Statement.Theorems, `Guest.Statement.Corollaries]
+  let reached := (← getEnv).header.moduleNames.filter fun m ↦
+    forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && ((`Common.Statement).isPrefixOf m ||
+      m == `Common.FieldBits || m == `Common.GetElemDecide)))
   unless reached.isEmpty do
     throwError m!"the guest's certificates import {reached.toList}: keep the functions they \
       evaluate in modules that do not (see `LeanVM/Guest/B2C/CertFirewall.lean`)"

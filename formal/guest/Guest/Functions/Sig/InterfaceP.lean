@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.InterfaceP
+  Guest.Functions.Sig.InterfaceP
 
   The interface of B1's signature verifiers for any program: what a call establishes for a
   signature, and the soundness and completeness statements. No guest data but
@@ -8,19 +8,19 @@
 
 module
 
-public import LeanVM.Guest.CoreLemmas
-public import Statement.LeanVmGuest
+public import Guest.CoreLemmas
+public import Guest.Statement.LeanVmGuest
 public import LeanXmss.Scheme
-public import Statement.LeanSphincs
+public import Sphincs.Statement.LeanSphincs
 public import LeanDa.Scheme
-public import Statement.Fast.Keccak
+public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import LeanVM.Facts.Verifier
-public import LeanVM.Guest.B1.Main.FramesP
-public import LeanVM.Guest.Pack.verify_sig_lean_sphincs.Core
-public import LeanVM.Guest.B1.Sig.XmssSegT
-public import LeanVM.Guest.B1.Sig.Frame
+public import Zkvm.Facts.Verifier
+public import Guest.Functions.Main.FramesP
+public import Guest.Pack.verify_sig_lean_sphincs.Core
+public import Guest.Functions.Sig.XmssSegT
+public import Guest.Functions.Sig.Frame
 
 /-!
 # The signature verifiers' interface

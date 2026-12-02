@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Vt.ZcRun
+  Guest.Functions.Tables.VerifyTables.ZcRun
 
   `verify_tables`' table sumcheck from its target: the batching challenge's powers, the target
   from the three sides' totals, the first record, the rounds, the last record, the challenges'
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Rounds
-public import LeanVM.Guest.B1.Eq.EqPrefixRev
-public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTables.Rounds
+public import Guest.Functions.Eq.EqPrefixRev
+public import Guest.Data.NameStrings
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The table sumcheck

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.BusStack
+  Zkvm.EndToEnd.Complete.BusStack
 
   Tables stacked the way the verifier's `stack_offsets` places them: blocks laid end to
   end, largest first, padded with ones to a power of two. Their product is the product of the
@@ -9,11 +9,11 @@
 
 module
 
-import LeanVM.Protocol.EndToEnd.Front.LayoutStack
-public import LeanVM.Protocol.Whir.Complete.Tables
-public import Statement.Verifier.Layout
-import LeanVM.Protocol.EndToEnd.Front.LayoutArith
-import LeanVM.ToMathlib.Finset
+import Zkvm.EndToEnd.Front.LayoutStack
+public import Iop.Verifier.Tables
+public import Zkvm.Statement.Verifier.Layout
+import Zkvm.EndToEnd.Front.LayoutArith
+import Iop.ToMathlib.Finset
 
 /-!
 # Stacked leaves

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.HeapLocK
+  Guest.CoreMode.HeapLocK
 
   The heap check's walk and items as the kernel evaluates them: `HeapLoc.lean`'s checks with each dispatch on the
   recursor and each case's work in a definition of its own, equal to them.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLoc
+public import Guest.CoreMode.HeapLoc
 
 /-!
 # The kernel's form of the lean items' checks

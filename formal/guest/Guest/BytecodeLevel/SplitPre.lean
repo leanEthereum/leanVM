@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B2C.SplitPre
+  Guest.BytecodeLevel.SplitPre
 
   What every group of arms of a split window computes alike, computed once per window.
 -/
 
 module
 
-public import LeanVM.Guest.CheckWinC
+public import Guest.CheckWinC
 
 /-!
 # A split window's common part, once

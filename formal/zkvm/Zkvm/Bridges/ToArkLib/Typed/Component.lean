@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Typed.Component
+  Zkvm.Bridges.ToArkLib.Typed.Component
 
   A front component of an interactive oracle proof on ArkLib's typed interaction trees: its
   definition, its completeness, and its round-by-round knowledge soundness at a given error with
@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Typed.Front
+public import Zkvm.Bridges.ToArkLib.Typed.Front
 
 /-!
 # Front components

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.Static
+  Guest.Memory.Static
 
   Static weight bounds: a certificate per function (an affine bound in the exponents of its
   arguments, or, for a loop helper, the bound of one iteration), checked against the function's
@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.Size
-public import LeanVM.Guest.Pow
-public import LeanVM.Guest.Memory.SelArm
+public import Guest.Memory.Size
+public import Guest.Pow
+public import Guest.Memory.SelArm
 
 /-!
 # Static weight bounds

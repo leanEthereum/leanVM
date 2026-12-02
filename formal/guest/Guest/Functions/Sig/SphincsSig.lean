@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SphincsSig
+  Guest.Functions.Sig.SphincsSig
 
   The leanSPHINCS signature `verify_sig_lean_sphincs` checks, read off its valuation and the frames
   of its three `sp_wots` calls.
@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsT
-public import LeanVM.Guest.B1.Sig.SphincsAdrs
-public import LeanVM.Guest.B1.Sig.SpWotsLayout
-public import LeanVM.Guest.B1.Sig.Codeword
-public import LeanVM.Guest.B1.Sig.Bytes
-public import LeanVM.Guest.B1.Main.FramesP
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Sig.SphincsT
+public import Guest.Functions.Sig.SphincsAdrs
+public import Guest.Functions.Sig.SpWotsLayout
+public import Guest.Functions.Sig.Codeword
+public import Guest.Functions.Sig.Bytes
+public import Guest.Functions.Main.FramesP
+public import Guest.Data.NameStrings
 
 /-!
 # The signature `verify_sig_lean_sphincs` checks

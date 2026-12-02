@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.KeccakGkr.Interface
+  Guest.Functions.KeccakGkr.Interface
 
   `InterfaceP.lean`'s statements at the guest's `coreProgram`.
 -/
 
 module
 
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
+public import Guest.CoreData
+public import Guest.Functions.KeccakGkr.InterfaceP
 
 namespace LeanVM.Guest.B1.VerifySub
 

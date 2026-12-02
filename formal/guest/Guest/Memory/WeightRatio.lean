@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.WeightRatio
+  Guest.Memory.WeightRatio
 
   A call tree's weight within a ratio of its words, when every function its paths reach weighs
   at most that ratio of its frame: `weight_le_ratio`.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.SizeTotal
+public import Guest.Memory.SizeTotal
 
 /-!
 # Weights within a ratio of the words

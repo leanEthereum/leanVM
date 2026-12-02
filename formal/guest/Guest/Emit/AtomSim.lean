@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Emit.AtomSim
+  Guest.Emit.AtomSim
 
   The straight-line part of the emitter's soundness walk: an emitted instruction's meaning from
   the code's, one instruction's step, the plumbing and the atoms.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Emit.RunSim
-public import LeanVM.Guest.TrieFacts
-public import LeanVM.Guest.Emit.SelOk
+public import Guest.Emit.RunSim
+public import Guest.TrieFacts
+public import Guest.Emit.SelOk
 
 /-!
 # Straight-line code

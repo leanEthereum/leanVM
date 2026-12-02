@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.B1.Main.IterK
+  Guest.Functions.Main.IterK
 
   A statically bounded loop helper's words per iteration, its run's phantom frame apart (`iterK`).
 -/
 
 module
 
-public import LeanVM.Guest.Core
+public import Guest.Core
 
 namespace LeanVM.Guest.B1.Main
 

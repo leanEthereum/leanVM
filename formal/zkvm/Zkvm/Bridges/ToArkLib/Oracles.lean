@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.ToArkLib.Oracles
+  Zkvm.Bridges.ToArkLib.Oracles
 
   Two oracle-statement families ArkLib's oracle reductions are stated over: none, and exactly
   one. Candidate for ArkLib.

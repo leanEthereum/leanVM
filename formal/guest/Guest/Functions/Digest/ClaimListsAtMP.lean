@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Digest.ClaimListsAtMP
+  Guest.Functions.Digest.ClaimListsAtMP
 
   `child_claim_list_digest` placed with its pops on either walk: the split, the hint `child_mono`, the walk's gaps or
   indices.
@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimListsAtM
-public import LeanVM.Guest.B1.Digest.ChildListAtNP
-public import LeanVM.Guest.B1.Digest.ClaimListPops
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_digest»
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Digest.ClaimListsAtM
+public import Guest.Functions.Digest.ChildListAtNP
+public import Guest.Functions.Digest.ClaimListPops
+import Guest.ValRef
+import Guest.Data.ValNames.«child_claim_list_digest»
+public import Guest.Data.NameStrings
 
 /-!
 # A child's claim list, placed with its pops

@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.Memory.CalleeIdx
+  Guest.Memory.CalleeIdx
 
   A callee's index (`calleeIdx`) is its function's (`calleeIdx_spec`).
 -/
 
 module
 
-public import LeanVM.Guest.Memory.GuestCalleesOk
-public import LeanVM.Guest.Memory.GuestIdx
+public import Guest.Memory.GuestCalleesOk
+public import Guest.Memory.GuestIdx
 
 namespace LeanVM.Guest.Memory
 

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Front.KeccakBridge
+  Zkvm.EndToEnd.Front.KeccakBridge
 
   The table seam read as the public-input phase's doom, and the Keccak phase of the verifier
   program (`keccakPhase`) specified from the public-input phase's doom to the doom ring switching
@@ -8,16 +8,16 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Protocol.EndToEnd.Front.TablePhase
-import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsaBus
-import LeanVM.Protocol.EndToEnd.Front.BusTable
-public import LeanVM.Protocol.EndToEnd.Front.LayoutBridgeB
-public import LeanVM.Protocol.EndToEnd.Front.KeccakLayout
-public import LeanVM.Protocol.EndToEnd.Sound.Returns
-public import LeanVM.Protocol.EndToEnd.Sound.Frame
-public import LeanVM.Protocol.Keccak.Gkr
-import LeanVM.Protocol.LeanIsa.Read
+public import Zkvm.Verifier.Claims
+public import Zkvm.EndToEnd.Front.TablePhase
+import Zkvm.EndToEnd.Front.TableFidLeanIsaBus
+import Zkvm.EndToEnd.Front.BusTable
+public import Zkvm.EndToEnd.Front.LayoutBridgeB
+public import Zkvm.EndToEnd.Front.KeccakLayout
+public import Zkvm.EndToEnd.Sound.Returns
+public import Iop.RoundByRound.SpecRules.Frame
+public import Zkvm.Piop.Keccak.Gkr
+import Zkvm.Piop.LeanIsa.Read
 
 /-!
 # The Keccak phase on doom

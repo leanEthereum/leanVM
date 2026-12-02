@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Whir.Flat
+  Guest.Functions.Whir.Flat
 
   A flat body (atoms, calls, conditional calls, then one `ret`) holds exactly when each of its
   statements does: the facts of `open_stacked`'s template, block by block.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.DataSpecP
-import LeanVM.Guest.StmtsAppend
+public import Guest.Functions.Whir.DataSpecP
+import Guest.StmtsAppend
 
 /-!
 # Flat bodies

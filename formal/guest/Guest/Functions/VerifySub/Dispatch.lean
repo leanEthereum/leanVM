@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.VerifySub.Dispatch
+  Guest.Functions.VerifySub.Dispatch
 
   `verify_sub`'s call of `open_stacked`: its returns, at the witness the frame map gives.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Proof
-public import LeanVM.Guest.B1.Whir.InterfaceAt
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import Guest.Functions.VerifySub.Proof
+public import Guest.Functions.Whir.InterfaceAt
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The call of `open_stacked`

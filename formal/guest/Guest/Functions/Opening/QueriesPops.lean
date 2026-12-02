@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Opening.QueriesPops
+  Guest.Functions.Opening.QueriesPops
 
   The witness-stream entries `opening_queries` and its loop helpers pop: each query its row
   (`merkle_leaf_rows`), then its inline walk's siblings (`merkle_children`).
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.WalkPops
+public import Guest.Functions.Opening.WalkPops
 
 /-!
 # `opening_queries`' pops

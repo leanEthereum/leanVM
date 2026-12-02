@@ -1,13 +1,13 @@
 /-
-  LeanVM.Guest.B1.Da.CellSound
+  Guest.Functions.Da.CellSound
 
   `da_verify_cell`'s core IR gives its meaning.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Da.Padding
-import LeanVM.Guest.B1.Da.CellLink
+public import Guest.Functions.Da.Padding
+import Guest.Functions.Da.CellLink
 
 /-!
 # `da_verify_cell`, sound

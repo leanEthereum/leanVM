@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.GroupCert
+  Guest.Functions.Tables.GroupCert
 
   `stackOffsets` as a sum, and a hinted order of block groups strictly descending in its rank key
   placing every block at its `stackOffsets` offset.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Placement.Common
+public import Guest.Functions.Placement.Common
 
 /-!
 # Certification by groups (at 40f877dc)

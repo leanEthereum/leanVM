@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.FrameSlice
+  Guest.CoreMode.FrameSlice
 
   A long function's frame walk checked in windows over slices of its code chunks: no window walks
   the code before it.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.FrameWin
-public import LeanVM.Guest.Bridge.ProgAlSlice
+public import Guest.CoreMode.FrameWin
+public import Guest.Bridge.ProgAlSlice
 
 /-!
 # The frame walk's windows over slices

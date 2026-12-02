@@ -1,5 +1,5 @@
 /-
-  LeanVM.Protocol.EndToEnd.Complete.KeccakPhase
+  Zkvm.EndToEnd.Complete.KeccakPhase
 
   The honest run of the Keccak phase of the verifier program: the check on the output lanes'
   claims passes, and the Keccak reduction, run by its honest prover on the honest stack's
@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Protocol.EndToEnd.Complete.Table
-import LeanVM.Protocol.EndToEnd.Complete.BusLayout
-public import LeanVM.Protocol.EndToEnd.Front.KeccakBridge
-public import LeanVM.Protocol.Keccak.Complete
-public import LeanVM.Protocol.EndToEnd.Front.RingFidelity
+public import Zkvm.Verifier.Claims
+public import Zkvm.EndToEnd.Complete.Table
+import Zkvm.EndToEnd.Complete.BusLayout
+public import Zkvm.EndToEnd.Front.KeccakBridge
+public import Zkvm.Piop.Keccak.Complete
+public import Zkvm.EndToEnd.Front.RingFidelity
 
 /-!
 # Completeness of the Keccak phase

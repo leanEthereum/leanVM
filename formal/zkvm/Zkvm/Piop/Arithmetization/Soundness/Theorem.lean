@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Soundness.Theorem
+  Zkvm.Piop.Arithmetization.Soundness.Theorem
 
   Constraint soundness: a witness satisfying the constraint statement of well-formed bytecode
   represents a valid execution.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Arithmetization.Soundness.StateWalk
-public import LeanVM.Arithmetization.Completeness.Theorem
+public import Zkvm.Piop.Arithmetization.Soundness.StateWalk
+public import Zkvm.Piop.Arithmetization.Completeness.Theorem
 
 @[expose] public section
 

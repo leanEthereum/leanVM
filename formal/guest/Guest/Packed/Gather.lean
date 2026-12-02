@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Packed.Gather
+  Guest.Packed.Gather
 
   A gather of table rows by key: readers carry a key and the data they claim; a network sorts
   them with the table's rows, and a lane check says each reader's data is its key's row's.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Packed.Join
-public import LeanVM.Guest.Packed.Chunks
+public import Guest.Packed.Join
+public import Guest.Packed.Chunks
 
 /-!
 # Gathers by sorting

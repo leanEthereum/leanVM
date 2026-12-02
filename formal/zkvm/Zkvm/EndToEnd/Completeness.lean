@@ -1,13 +1,13 @@
 /-
-  LeanVM.Protocol.EndToEnd.Completeness
+  Zkvm.EndToEnd.Completeness
 
   End-to-end completeness of the deployed leanVM verifier, unconditionally.
 -/
 
 module
 
-import LeanVM.Protocol.EndToEnd.Complete.Theorem
-import LeanVM.Protocol.WithHash
+import Zkvm.EndToEnd.Complete.Theorem
+import Zkvm.FiatShamir.WithHash
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import ArkLib.Interaction.Oracle.Security.KnowledgeComposition
 public import Clean.Air.FlatEnsemble

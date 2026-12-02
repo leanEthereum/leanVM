@@ -1,14 +1,14 @@
 /-
-  LeanVM.Guest.VsTabs
+  Guest.VsTabs
 
   `verify_sub`'s obligation at its dispatch to `open_stacked`: the window table at `tabs`.
 -/
 
 module
 
-public import LeanVM.Guest.Sound
-public import LeanVM.Guest.B1.VerifySub.Front
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.BytecodeLevel.Sound
+public import Guest.Functions.VerifySub.Front
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_sub`'s window table (`VsTabsKnown`)

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Arithmetization.Completeness.Bus
+  Zkvm.Piop.Arithmetization.Completeness.Bus
 
   What a row sends on each of the six channels, and the counts the reads of a sequence of rows
   get.
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Arithmetization.Completeness.Rows
-public import LeanVM.Arithmetization.Completeness.Balance
-public import LeanVM.Arithmetization.Completeness.Skeletons
+public import Zkvm.Piop.Arithmetization.Completeness.Rows
+public import Zkvm.Piop.Arithmetization.Completeness.Balance
+public import Zkvm.Piop.Arithmetization.Completeness.Skeletons
 
 @[expose] public section
 

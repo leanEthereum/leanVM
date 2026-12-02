@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.WalkOsDefs
+  Guest.WalkOsDefs
 
   The check that `open_stacked`'s certificate assumes its window table and asks, at each level's
   dispatch into `level_queries`, the walk that level's `level_positions` dispatch decoded, at the
@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.Glob
-public import LeanVM.Guest.B1.Whir.HelperAll
-public import LeanVM.Guest.B1.Whir.Loops
-public import LeanVM.Guest.B1.Bits.QueryWindowsT
-public import LeanVM.Guest.B1.Opening.Interface
+public import Guest.Glob
+public import Guest.Functions.Whir.HelperAll
+public import Guest.Functions.Whir.Loops
+public import Guest.Functions.Bits.QueryWindowsT
+public import Guest.Functions.Opening.Interface
 
 /-!
 # `open_stacked`'s cuts, checked

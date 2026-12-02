@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtSt
+  Guest.CoreMode.Fn.verify_tables.ResVtSt
 
   `verify_tables`' reads past its table sumcheck's last record's cursor (`vtStC`), sound at the
   honest frames: they lie inside its stream.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVt
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CoreMode.Fn.verify_tables.ResVt
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_tables`' index

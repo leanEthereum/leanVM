@@ -1,15 +1,15 @@
 /-
-  LeanVM.Guest.B1.Bits.QueryWindows
+  Guest.Functions.Bits.QueryWindows
 
   B1 for `decode_query_windows`: a squeezed word's bits as query positions and their windows.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Bits.QueryWindowsLib
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
-import LeanVM.Guest.Value.FieldBits
+public import Guest.Functions.Bits.QueryWindowsLib
+import Guest.ValRef
+import Guest.Data.ValNames.«decode_query_windows__L»
+import Guest.Value.FieldBits
 
 /-!
 # `decode_query_windows` (`guests/lean_ethereum.py`)

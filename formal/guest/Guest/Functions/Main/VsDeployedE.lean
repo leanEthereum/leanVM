@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.VsDeployedE
+  Guest.Functions.Main.VsDeployedE
 
   Each child's `verify_sub` call at the deployed instance by a tree popping its hints and exact at every node, given
   `verify_sub`'s callees with computed hints exact (`verifySubGoalsTBR_deployedE`).
@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Budget.ClosedP
-public import LeanVM.Guest.B1.Whir.CRecHosPE
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.CompletenessBounds.ClosedP
+public import Guest.Functions.Whir.CRecHosPE
+public import Guest.Data.NameStrings
 
 /-!
 # `verify_sub` at the deployed instance, every node exact

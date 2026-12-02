@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Terminal.EqPrefixIn
+  Guest.Functions.Terminal.EqPrefixIn
 
   `eq_prefix_run` and `eq_prefix_chain` load only their chain and their two runs: their relations
   by trees loading from those regions (`Program.RelIn`).
@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Eq.EqPrefix
-public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.Memory.LiftPure
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«eq_prefix_chain»
-import LeanVM.Guest.Data.ValNames.«eq_prefix_run__L»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Data.NameStrings
+public import Guest.Functions.Eq.EqPrefix
+public import Guest.Functions.Tables.FlatAt
+public import Guest.Memory.LiftPure
+import Guest.ValRef
+import Guest.Data.ValNames.«eq_prefix_chain»
+import Guest.Data.ValNames.«eq_prefix_run__L»
+import Guest.StmtsAppend
+public import Guest.Data.NameStrings
 
 /-!
 # The prefix chains, loading their regions
