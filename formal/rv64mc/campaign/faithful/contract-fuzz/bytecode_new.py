@@ -70,8 +70,9 @@ def complement(live):
     return hs
 
 def rand_heap(words_bytes, tight, need):
-    """A canonical tiling from `BOT`: small blocks in use and holes (never two holes adjacent), the words' block (in use)
-    if `words_bytes`, then a hole to `TOP`, or (tight) a block in use to `TOP - gap` with a hole of `gap` after."""
+    """A canonical tiling from `BOT`: small blocks in use and holes (never two holes adjacent), the words' block
+    (in use) if `words_bytes`, then a hole to `TOP`, or (tight) a block in use to `TOP - gap` with a hole of `gap`
+    after."""
     live = []; holes = []; a = BOT; lasthole = False; wb = None
     items = rng.randrange(0, 12)
     wpos = rng.randrange(0, items + 1) if words_bytes else -1
@@ -366,7 +367,8 @@ def t_memcpy_gen():
         if after[i] != want and not STACKLIM <= a < SP: fail('memcpy_gen bytes', kind, n, hex(dst), a - dst); return
     if E.get_bytes(src, n) != srcb: fail('memcpy_gen source', kind, n); return
     for a in E.written:
-        if not (STACKLIM <= a < SP or (dst & ~7) <= a < dst + n): fail('memcpy_gen frame', kind, n, hex(a - dst)); return
+        if not (STACKLIM <= a < SP or (dst & ~7) <= a < dst + n):
+            fail('memcpy_gen frame', kind, n, hex(a - dst)); return
     bump('ok %s %s' % (kind, 'aligned' if dst % 8 == 0 else 'unaligned'))
 
 def t_aborts():

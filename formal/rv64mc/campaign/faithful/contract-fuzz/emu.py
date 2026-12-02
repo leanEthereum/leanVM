@@ -96,7 +96,9 @@ class Emu:
                     elif f3 == 1: r = (sa * sb) >> 64
                     elif f3 == 2: r = (sa * b) >> 64
                     elif f3 == 3: r = (a * b) >> 64
-                    elif f3 == 4: r = -1 if b == 0 else (-(abs(sa) // abs(sb)) if (sa < 0) != (sb < 0) else abs(sa) // abs(sb))
+                    elif f3 == 4:
+                        q = abs(sa) // abs(sb) if b else 0
+                        r = -1 if b == 0 else (-q if (sa < 0) != (sb < 0) else q)
                     elif f3 == 5: r = M64 if b == 0 else a // b
                     elif f3 == 6: r = sa if b == 0 else (abs(sa) % abs(sb)) * (-1 if sa < 0 else 1)
                     else: r = a if b == 0 else a % b
@@ -123,7 +125,8 @@ class Emu:
                 self.store(ad, n, b)
                 pc = npc; continue
             elif op == 0x63:
-                imm = sx(((w >> 31) << 12) | (((w >> 7) & 1) << 11) | (((w >> 25) & 63) << 5) | (((w >> 8) & 15) << 1), 13)
+                imm = sx(((w >> 31) << 12) | (((w >> 7) & 1) << 11) | (((w >> 25) & 63) << 5)
+                         | (((w >> 8) & 15) << 1), 13)
                 if f3 == 0: t = a == b
                 elif f3 == 1: t = a != b
                 elif f3 == 4: t = sx(a, 64) < sx(b, 64)
@@ -132,7 +135,8 @@ class Emu:
                 else: t = a >= b
                 pc = (pc + imm) if t else npc; continue
             elif op == 0x6f:
-                imm = sx(((w >> 31) << 20) | (((w >> 12) & 255) << 12) | (((w >> 20) & 1) << 11) | (((w >> 21) & 1023) << 1), 21)
+                imm = sx(((w >> 31) << 20) | (((w >> 12) & 255) << 12) | (((w >> 20) & 1) << 11)
+                         | (((w >> 21) & 1023) << 1), 21)
                 r = npc; npc = pc + imm
             elif op == 0x67:
                 r = npc; npc = (a + sx(w >> 20, 12)) & ~1 & M64
@@ -151,7 +155,8 @@ class Emu:
                 if f7 == 1:
                     sa, sb = sx(a, 32), sx(b, 32); ua, ub = a & 0xffffffff, b & 0xffffffff
                     if f3 == 0: r = sx(a * b, 32)
-                    elif f3 == 4: r = -1 if sb == 0 else sx(int(abs(sa) // abs(sb)) * (-1 if (sa < 0) != (sb < 0) else 1), 32)
+                    elif f3 == 4:
+                        r = -1 if sb == 0 else sx(int(abs(sa) // abs(sb)) * (-1 if (sa < 0) != (sb < 0) else 1), 32)
                     elif f3 == 5: r = -1 if ub == 0 else sx(ua // ub, 32)
                     elif f3 == 6: r = sa if sb == 0 else (abs(sa) % abs(sb)) * (-1 if sa < 0 else 1)
                     else: r = sx(ua, 32) if ub == 0 else sx(ua % ub, 32)

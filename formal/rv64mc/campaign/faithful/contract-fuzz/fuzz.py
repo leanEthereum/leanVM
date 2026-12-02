@@ -67,7 +67,8 @@ def t_dealloc(allow8):
     for _ in range(50):
         p = clusters() + 8 * rng.randrange(0, 64) if rng.random() < 0.8 else BOT + 8 * rng.randrange(0, 4)
         raw = rng.choice([0, 1, 7, 8, 15, 16, 17, 24, 25, 32, 40, 64]); s = align_size(raw)
-        if p + s <= TOP and all(p + s <= b or b + t <= p for b, t in hs) and (allow8 or p == BOT or p >= BOT + 16): break
+        if p + s <= TOP and all(p + s <= b or b + t <= p for b, t in hs) and (allow8 or p == BOT or p >= BOT + 16):
+            break
     else: return
     al = rng.choice([1, 2, 4, 8])
     put_holes(hs)
@@ -80,7 +81,8 @@ def t_dealloc(allow8):
         return
     got = get_holes()
     if r != 'ret' or got != m or E.x[10] != al or E.x[11] != s:
-        fail('post', [(hex(a), b) for a, b in hs], hex(p), raw, r, got and [(hex(a), b) for a, b in got], [(hex(a), b) for a, b in m]); return
+        fail('post', [(hex(a), b) for a, b in hs], hex(p), raw, r, got and [(hex(a), b) for a, b in got],
+             [(hex(a), b) for a, b in m]); return
     for a in E.written:
         if not (instack(a) or a == SELF + 8 or inhole(hs, a) or p <= a < p + s or inhole(m, a)):
             fail('frame', hs, p, raw, hex(a)); return
@@ -159,7 +161,8 @@ def t_rust_alloc():
 
 def pick_old(live, sz):
     # a block in use that is `alignSize (sz * cap)` for some cap >= 1
-    c = [(a, s) for a, s in live if s <= 4096 and any(align_size(sz * cap) == s for cap in range(max(1, (s - 15) // sz), s // sz + 1))]
+    c = [(a, s) for a, s in live
+         if s <= 4096 and any(align_size(sz * cap) == s for cap in range(max(1, (s - 15) // sz), s // sz + 1))]
     if not c: return None
     a, s = rng.choice(c)
     caps = [cap for cap in range(max(1, (s - 15) // sz), s // sz + 1) if align_size(sz * cap) == s]
@@ -170,7 +173,8 @@ def grow_check(tag, r, holes, live, used, cap, ptr, nc, al, sz, hdr, out, res=No
     m = None if ovf else llff.grow_step((holes, used), BOT, TOP, cap, ptr, nc, al, sz)
     if res is not None and ovf:  # finish_grow returns Err(CapacityOverflow)
         bump('ovf')
-        if r != 'ret' or E.peek(res) != 1 or E.peek(res + 8) != 0 or not alloc_mem((holes, used)): fail(tag, 'ovf post', r)
+        if r != 'ret' or E.peek(res) != 1 or E.peek(res + 8) != 0 or not alloc_mem((holes, used)):
+            fail(tag, 'ovf post', r)
         return
     if m is None:
         bump('ovf stop' if ovf else 'none')
@@ -225,7 +229,8 @@ def t_grow(which):
     E.poke(hdr, cap); E.poke(hdr + 8, ptr)
     before = [E.rb(ptr + k) for k in range(sz * cap)]
     if which == 'do_reserve':
-        ln = rng.choice([0, cap, cap, 3, 1 << 20, 2 ** 64 - 1]); add = rng.choice([1, 1, 2, 5, 100, 1 << 27, 2 ** 64 - 1])
+        ln = rng.choice([0, cap, cap, 3, 1 << 20, 2 ** 64 - 1])
+        add = rng.choice([1, 1, 2, 5, 100, 1 << 27, 2 ** 64 - 1])
         nc = max(2 * cap, ln + add, 4)
         r = go(pc, [hdr, ln, add, sz])
     else:
@@ -237,7 +242,8 @@ def t_mem(which):
     E.reset()
     n = rng.choice([0, 1, 2, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 100, 255, 256, 1000])
     dst = BOT + 8 * rng.randrange(0, 4096)
-    src = dst + (n + 7) // 8 * 8 + 8 * rng.randrange(0, 16) if rng.random() < 0.5 else dst - (n + 7) // 8 * 8 - 8 * rng.randrange(0, 16)
+    if rng.random() < 0.5: src = dst + (n + 7) // 8 * 8 + 8 * rng.randrange(0, 16)
+    else: src = dst - (n + 7) // 8 * 8 - 8 * rng.randrange(0, 16)
     if src < BOT: return
     for o in range(-16, n + 24, 8): E.poke(dst + o, rng.getrandbits(64)); E.poke(src + o, rng.getrandbits(64))
     before = {a: E.rb(a) for a in list(range(dst - 16, dst + n + 24)) + list(range(src - 16, src + n + 24))}
