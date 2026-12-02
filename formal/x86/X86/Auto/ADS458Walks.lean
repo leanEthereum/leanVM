@@ -27,6 +27,18 @@ def climR : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 80, 176), (0, 192, 752)]
 
 theorem okRd : callOkO [] 800 [] [] t458 r1 w458.S0 climR = true := by decide +kernel
 
+theorem limRd : limOf w458.S0 = [(0, 0, 8)] := by decide +kernel
+
+theorem okFc : frameCall t458.toCut w458.S0 800 = true := by decide +kernel
+
+theorem okFoot : footIn t458 800 (t458.dirty ++ limOf w458.S0) = true := by decide +kernel
+
+theorem sRdi : w458.S0.reg .rdi = some (.ptr 0 520) := by decide +kernel
+theorem sRsi : w458.S0.reg .rsi = some (.ptr 0 192) := by decide +kernel
+theorem sRdx : w458.S0.reg .rdx = some (.ptr 0 80) := by decide +kernel
+theorem sRcx : w458.S0.reg .rcx = some (.ptr 0 152) := by decide +kernel
+theorem sR8 : w458.S0.reg .r8 = some (.ptr 0 104) := by decide +kernel
+
 end
 
 end X86.Auto.ADS

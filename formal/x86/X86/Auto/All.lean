@@ -2,10 +2,12 @@ module
 
 -- Every X86/Auto module, so that a name clash between two of them fails the build.
 public import X86.Auto.ADS458Back
+public import X86.Auto.ADS458Call
 public import X86.Auto.ADS458Cuts
 public import X86.Auto.ADS458Heap
 public import X86.Auto.ADS458Inv
 public import X86.Auto.ADS458Oth
+public import X86.Auto.ADS458Post
 public import X86.Auto.ADS458Pre
 public import X86.Auto.ADS458RdPre
 public import X86.Auto.ADS458Walks
@@ -38,6 +40,7 @@ public import X86.Auto.ADSOc458
 public import X86.Auto.ADSOc468
 public import X86.Auto.ADSOc77
 public import X86.Auto.ADSSc447
+public import X86.Auto.ADSSc458
 public import X86.Auto.ADSTpl
 public import X86.Auto.ARPCall
 public import X86.Auto.ARPCuts
