@@ -520,6 +520,11 @@ pub struct FixedDaCircuit {
     merkle_table: usize,
     children: [[Expr; 16]; 2],
     merkle_requests: u64,
+    blobs_table: usize,
+    blob_root: [Expr; 4],
+    is_active: Expr,
+    next_active: Expr,
+    is_last_active: Expr,
     head_table: usize,
     root: [Expr; 16],
     n_blobs: Expr,
@@ -535,7 +540,7 @@ impl FixedDaCircuit {
         let blobs = DA_MAX_ROWS as u64;
         let mut channels = Channels::default();
         let shared = SharedChannels::new(&mut channels);
-        let [weight_ch, acc_ch, z_ch] = std::array::from_fn(|_| channels.fresh());
+        let [weight_ch, acc_ch, z_ch, blob_root_ch, active_ch, count_ch] = std::array::from_fn(|_| channels.fresh());
         let mut requests = Requests::default();
         let merkle_requests = requests.take(LEAVES as u64 - 1);
         let head_requests = requests.take(2);
@@ -693,10 +698,70 @@ impl FixedDaCircuit {
         let req = t.structure("req", row_ids(merkle_requests, 1, bits));
         let message: Vec<Expr> = children.iter().flat_map(|c| c[..4].iter().cloned()).collect();
         keccak_inputs(&mut t, k, "da merkle: node", &req, &one_block_expr(&message), None);
+        let is_blob_parent = t.structure(
+            "is blob parent",
+            Structure::less_than(31, bits) + Structure::less_than(15, bits),
+        );
+        let blob_id_left = t.structure("blob id left", Structure::gpow_affine(exponent(-30), &steps(2, bits)));
+        let blob_id_right = t.structure("blob id right", Structure::gpow_affine(exponent(-29), &steps(2, bits)));
+        let mut left_tuple = vec![Expr::constant(blob_root_ch), blob_id_left];
+        left_tuple.extend_from_slice(&children[0][..4]);
+        t.flush(
+            Direction::Push,
+            "da merkle: blob root left".to_string(),
+            left_tuple,
+            Some(&is_blob_parent),
+        );
+        let mut right_tuple = vec![Expr::constant(blob_root_ch), blob_id_right];
+        right_tuple.extend_from_slice(&children[1][..4]);
+        t.flush(
+            Direction::Push,
+            "da merkle: blob root right".to_string(),
+            right_tuple,
+            Some(&is_blob_parent),
+        );
+        tables.push(t.build());
+
+        // `da blobs`: 32 rows enforcing `1 <= n_blobs <= 32` and pinning padding blob roots to
+        // `lean_da::root_of_padding_blob()`.
+        let blobs_table = tables.len();
+        let mut t = TableBuilder::new("da blobs", blobs);
+        let bits = t.log_height();
+        let pad_root = lanes::<4>(&lean_da::root_of_padding_blob());
+        let blob_root: [Expr; 4] = t.committed_array("blob root");
+        let is_active = t.boolean("is active");
+        let next_active = t.boolean("next active");
+        let is_last_active = t.boolean("is last active");
+        let id = t.structure("id", row_ids(0, 1, bits));
+        let next_id = t.structure("next id", row_ids(1, 1, bits));
+        let counts: Vec<K> = (0..DA_MAX_ROWS).map(|b| K((b + 1) as u64)).collect();
+        let count = t.structure("count", Structure::by_low_bits(&counts));
+        t.constrain(&(&next_active * &(is_active.clone() + K(1))));
+        t.constrain(&(is_last_active.clone() + is_active.clone() + next_active.clone()));
+        for (lane, &pad_lane) in blob_root.iter().zip(&pad_root) {
+            t.constrain(&(&(is_active.clone() + K(1)) * &(lane.clone() + K(pad_lane))));
+        }
+        let mut root_tuple = vec![Expr::constant(blob_root_ch), id.clone()];
+        root_tuple.extend_from_slice(&blob_root);
+        t.pull("da blobs: blob root", root_tuple);
+        t.pull(
+            "da blobs: active in",
+            vec![Expr::constant(active_ch), id, is_active.clone()],
+        );
+        t.push(
+            "da blobs: active out",
+            vec![Expr::constant(active_ch), next_id, next_active.clone()],
+        );
+        t.flush(
+            Direction::Push,
+            "da blobs: count".to_string(),
+            vec![Expr::constant(count_ch), count],
+            Some(&is_last_active),
+        );
         tables.push(t.build());
 
         // `da head`: commits `n_blobs` and `z`, hashes `commitment = H(root || n_blobs)` and
-        // `da_digest = H(commitment || z)`, and anchors the `z` chain and each blob's RS sum.
+        // `da_digest = H(commitment || z)`, and anchors the `z` chain, each blob's RS sum, and `n_blobs`.
         let head_table = tables.len();
         let mut t = TableBuilder::new("da head", 1);
         let root: [Expr; 16] = t.committed_array("root");
@@ -776,6 +841,15 @@ impl FixedDaCircuit {
                 vec![Expr::constant(acc_ch), Expr::constant(end), Expr::zero(), Expr::zero()],
             );
         }
+        t.push(
+            "da head: active start",
+            vec![Expr::constant(active_ch), Expr::constant(gpow(0)), Expr::constant(K(1))],
+        );
+        t.pull(
+            "da head: active end",
+            vec![Expr::constant(active_ch), Expr::constant(gpow(blobs)), Expr::zero()],
+        );
+        t.pull("da head: n_blobs", vec![Expr::constant(count_ch), n_blobs.clone()]);
         tables.push(t.build());
 
         let parts = [
@@ -797,6 +871,11 @@ impl FixedDaCircuit {
             merkle_table,
             children,
             merkle_requests,
+            blobs_table,
+            blob_root,
+            is_active,
+            next_active,
+            is_last_active,
             head_table,
             root,
             n_blobs,
@@ -915,6 +994,13 @@ impl FixedDaCircuit {
             nodes[node] = output;
         }
         w.keccak.extend(merkle_calls);
+        let blobs_tbl = &mut w.tables[self.blobs_table];
+        for b in 0..DA_MAX_ROWS {
+            fill_lanes(blobs_tbl, b, &self.blob_root, &nodes[DA_MAX_ROWS + b][..4]);
+            blobs_tbl.set(b, &self.is_active, u64::from(b < n_blobs));
+            blobs_tbl.set(b, &self.next_active, u64::from(b + 1 < n_blobs));
+            blobs_tbl.set(b, &self.is_last_active, u64::from(b + 1 == n_blobs));
+        }
         let root = nodes[1];
         let head = &mut w.tables[self.head_table];
         fill_lanes(head, 0, &self.root, &root[..16]);

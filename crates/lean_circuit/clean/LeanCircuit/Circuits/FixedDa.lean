@@ -3,7 +3,8 @@
 
   Full Clean circuit for fixed-key LeanDA (1..=32 blobs under one circuit key), compiling directly
   to `LCIR1` (`verifier::circuit::Circuit`), with Lean 4 soundness proofs for extension-field
-  multiplication and Reed-Solomon weight factors (`eMul_sound`, `daFactor_sound`).
+  multiplication, Reed-Solomon weight factors, and blob-count / padding-root enforcement
+  (`eMul_sound`, `daFactor_sound`, `daBlobsRow_sound`).
 -/
 
 module
@@ -71,7 +72,16 @@ def vhatBasis (ntt : AdditiveNtt) (j : Nat) : Array (Nat × UInt64) := Id.run do
 def strideSteps (stride : UInt64) (bits : Nat) : Array UInt64 :=
   (Array.range bits).map fun i => stride <<< i.toUInt64
 
-/-! ## Lean 4 soundness proofs for `E` multiplication and DA weight factor -/
+/-- Merkle root (4 little-endian `UInt64` lanes) of a padding blob (128 identical zero cells),
+    matching `lean_da::root_of_padding_blob()`. -/
+def padBlobRoot : Array UInt64 := Id.run do
+  let mut node := Keccak.keccak256Lanes (ByteArray.mk (Array.replicate (CELL_SYMBOLS * 16) 0))
+  for _ in [:7] do
+    let bytes := Keccak.digestBytes node
+    node := Keccak.keccak256Lanes (bytes ++ bytes)
+  return node
+
+/-! ## Lean 4 soundness proofs for `E` multiplication, DA weight factor, and blob count / padding -/
 
 /-- Clean subcircuit enforcing `(c0, c1) = (a0, a1) * (b0, b1)` in `E = K[y]/(y^2 + x*y + 1)`. -/
 def eMulBody : Circuit K Unit := do
@@ -140,6 +150,78 @@ theorem daFactor_sound (env : Environment K)
       _ = env.get 4 + env.get 1 * env.get 2 + env.get 1 * env.get 2 := by ring
       _ = env.get 1 * env.get 2 := this
 
+/-- Clean subcircuit for one row of `da blobs`: enforces booleanity of `(isActive, nextActive, isLastActive)`,
+    monotonicity (`isActive = 0 → nextActive = 0`), transition (`isLastActive = 1 ↔ isActive = 1 ∧ nextActive = 0`),
+    and pins `blobRoot[0..4]` to `pad` whenever `isActive = 0`. -/
+def daBlobsRowBody (pad : Vector UInt64 4) : Circuit K Unit := do
+  let r0 := colVar 0; let r1 := colVar 1; let r2 := colVar 2; let r3 := colVar 3
+  let isActive := colVar 4
+  let nextActive := colVar 5
+  let isLastActive := colVar 6
+  assertZero (isActive * isActive + isActive)
+  assertZero (nextActive * nextActive + nextActive)
+  assertZero (isLastActive * isLastActive + isLastActive)
+  assertZero (nextActive * (isActive + constWord 1))
+  assertZero (isLastActive + isActive + nextActive)
+  assertZero ((isActive + constWord 1) * (r0 + constWord pad[0]))
+  assertZero ((isActive + constWord 1) * (r1 + constWord pad[1]))
+  assertZero ((isActive + constWord 1) * (r2 + constWord pad[2]))
+  assertZero ((isActive + constWord 1) * (r3 + constWord pad[3]))
+
+private theorem char2_eq_of_add_zero {x y : K} (h : x + y = 0) : x = y := by
+  have := congrArg (· + y) h
+  simpa [add_assoc, CharTwo.add_self_eq_zero] using this
+
+private theorem char2_bool_of_sq_add_self {x : K} (h : x * x + x = 0) : x = 0 ∨ x = 1 := by
+  have hmul : x * (x + 1) = 0 := by
+    calc x * (x + 1) = x * x + x := by ring
+      _ = 0 := h
+  rcases mul_eq_zero.mp hmul with h0 | h1
+  · exact Or.inl h0
+  · exact Or.inr (char2_eq_of_add_zero h1)
+
+theorem daBlobsRow_sound (pad : Vector UInt64 4) (env : Environment K)
+    (h : Operations.ConstraintsHold env ((daBlobsRowBody pad).operations 7)) :
+    (env.get 4 = 0 ∨ env.get 4 = 1) ∧
+    (env.get 5 = 0 ∨ env.get 5 = 1) ∧
+    (env.get 6 = 0 ∨ env.get 6 = 1) ∧
+    (env.get 4 = 0 → env.get 5 = 0) ∧
+    (env.get 6 = 1 ↔ env.get 4 = 1 ∧ env.get 5 = 0) ∧
+    (env.get 4 = 0 →
+      env.get 0 = K.ofUInt64 pad[0] ∧
+      env.get 1 = K.ofUInt64 pad[1] ∧
+      env.get 2 = K.ofUInt64 pad[2] ∧
+      env.get 3 = K.ofUInt64 pad[3]) := by
+  simp only [daBlobsRowBody, colVar, constWord, circuit_norm, forall_eq_or_imp, forall_eq] at h
+  rcases h with ⟨hb4, hb5, hb6, hmono, htr, hp0, hp1, hp2, hp3⟩
+  have hOne : K.ofUInt64 1 = 1 := rfl
+  rw [hOne] at hmono hp0 hp1 hp2 hp3
+  have h4 := char2_bool_of_sq_add_self hb4
+  have h5 := char2_bool_of_sq_add_self hb5
+  have h6 := char2_bool_of_sq_add_self hb6
+  have hMonoImpl : env.get 4 = 0 → env.get 5 = 0 := by
+    intro h0
+    rw [h0, zero_add, mul_one] at hmono
+    exact hmono
+  refine ⟨h4, h5, h6, hMonoImpl, ?_, ?_⟩
+  · constructor
+    · intro h6_1
+      rcases h4 with h4_0 | h4_1
+      · have h5_0 := hMonoImpl h4_0
+        rw [h6_1, h4_0, h5_0, add_zero, add_zero] at htr
+        exact absurd htr one_ne_zero
+      · rcases h5 with h5_0 | h5_1
+        · exact ⟨h4_1, h5_0⟩
+        · rw [h6_1, h4_1, h5_1, CharTwo.add_self_eq_zero, zero_add] at htr
+          exact absurd htr one_ne_zero
+    · rintro ⟨h4_1, h5_0⟩
+      rw [h4_1, h5_0, add_zero] at htr
+      exact char2_eq_of_add_zero htr
+  · intro h4_0
+    rw [h4_0, zero_add, one_mul] at hp0 hp1 hp2 hp3
+    exact ⟨char2_eq_of_add_zero hp0, char2_eq_of_add_zero hp1,
+           char2_eq_of_add_zero hp2, char2_eq_of_add_zero hp3⟩
+
 /-! ## Full FixedDaCircuit (1..=32 blobs) -/
 
 def buildFixedDaCircuit : Except String Ir.Circuit := do
@@ -149,6 +231,9 @@ def buildFixedDaCircuit : Except String Ir.Circuit := do
   let (weightCh, ch) := ch.fresh
   let (accCh, ch) := ch.fresh
   let (zCh, ch) := ch.fresh
+  let (blobRootCh, ch) := ch.fresh
+  let (activeCh, ch) := ch.fresh
+  let (countCh, ch) := ch.fresh
   let reqs0 : Requests := {}
   let (merkleReqs, reqs) := reqs0.take (LEAVES.toUInt64 - 1)
   let (headReqs, reqs) := reqs.take 2
@@ -264,7 +349,37 @@ def buildFixedDaCircuit : Except String Ir.Circuit := do
     let req ← TB.structureCol "req" (rowIds merkleReqs 1 bits)
     let message := leftChild.extract 0 4 ++ rightChild.extract 0 4
     TB.emit (keccakInputs req (oneBlockExpr message) none)
+    let isBlobParent ← TB.structureCol "is blob parent"
+      (Ir.Structure.add (Ir.Structure.lessThan 31 bits) (Ir.Structure.lessThan 15 bits))
+    let blobIdLeft ← TB.structureCol "blob id left"
+      (Ir.Structure.gpowAffine (signedExp (-30)) (strideSteps 2 bits))
+    let blobIdRight ← TB.structureCol "blob id right"
+      (Ir.Structure.gpowAffine (signedExp (-29)) (strideSteps 2 bits))
+    TB.flush .push (#[constWord blobRootCh, blobIdLeft] ++ leftChild.extract 0 4) (some isBlobParent)
+    TB.flush .push (#[constWord blobRootCh, blobIdRight] ++ rightChild.extract 0 4) (some isBlobParent)
   tables := tables.push merkleTbl
+
+  -- `da blobs`: 32 rows enforcing `1 <= n_blobs <= 32` and pinning padding blob roots to `padBlobRoot`.
+  let (_, blobsTbl) ← TB.run "da blobs" blobs shared.cmap do
+    let bits := Ir.log2Ceil blobs
+    let pad := padBlobRoot
+    let blobRoot ← TB.committedArray "blob root" 4
+    let isActive ← TB.boolean "is active"
+    let nextActive ← TB.boolean "next active"
+    let isLastActive ← TB.boolean "is last active"
+    let id ← TB.structureCol "id" (rowIds 0 1 bits)
+    let nextId ← TB.structureCol "next id" (rowIds 1 1 bits)
+    let counts := (Array.range DA_MAX_ROWS).map fun b => (b + 1).toUInt64
+    let count ← TB.structureCol "count" (Ir.Structure.byLowBits counts)
+    TB.constrain (nextActive * (isActive + constWord 1))
+    TB.constrain (isLastActive + isActive + nextActive)
+    for l in [:4] do
+      TB.constrain ((isActive + constWord 1) * (blobRoot[l]! + constWord pad[l]!))
+    TB.pull (#[constWord blobRootCh, id] ++ blobRoot)
+    TB.pull #[constWord activeCh, id, isActive]
+    TB.push #[constWord activeCh, nextId, nextActive]
+    TB.flush .push #[constWord countCh, count] (some isLastActive)
+  tables := tables.push blobsTbl
 
   -- `da head`: 1 row.
   let (_, headTbl) ← TB.run "da head" 1 shared.cmap do
@@ -286,6 +401,9 @@ def buildFixedDaCircuit : Except String Ir.Circuit := do
       let stop := gpowWord (b64 * (blobRows + 1) + blobRows)
       TB.push #[constWord accCh, constWord start, constWord 0, constWord 0]
       TB.pull #[constWord accCh, constWord stop, constWord 0, constWord 0]
+    TB.push #[constWord activeCh, constWord (gpowWord 0), constWord 1]
+    TB.pull #[constWord activeCh, constWord (gpowWord blobs), constWord 0]
+    TB.pull #[constWord countCh, nBlobs]
   tables := tables.push headTbl
 
   let parts := #[.constant emptyListDigest, .constant emptyListDigest, .list (headReqs + 1)]
