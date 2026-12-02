@@ -13,7 +13,7 @@ One agent, no sub-agents (the host's budget for A0 was one). Every Lean command 
 
 ## Summary
 
-- **Allocator sites pay off**: four sites in three runs of `Bytecode::new`, re-proved with their statements unchanged, went from 241 to 138 proof lines (-43%) and from 220.8k to 79.3k heartbeats (-64%).
+- **Allocator sites pay off**: four sites in three runs of `Bytecode::new`, re-proved with their statements unchanged, went from 241 to 139 proof lines (-42%) and from 220.8k to 88.1k heartbeats (-60%, the review's measurement in the committed files).
 - **Loop scaffolding does not**: `cnt2_ok` went from 57 to 52 lines (-9%), `fill_ok` from 29 to 30 (+3%, not committed); heartbeats unchanged. The combinators are shipped because they cost nothing to use and remove the `k`/`j` measure bookkeeping, but waves should not expect a saving from them.
 
 ## Decision 1: site contracts for the executor, not a tactic
@@ -32,7 +32,7 @@ The bundles: `AllocNew` (model equation, `AllocAt` with the block in use, fresh,
 **Why.** P1's sites cost 90 to 360 lines because every caller re-read the callee's post: a `match` on the model's step over the callee's register file (`updReg (Tactic.rf …) .x1 ret`), `rust_post`/`ra_post2`/`alloc_site`/`dealloc_site` with register lookups simplified by hand in four to six arguments, `deallocPreC_of_allocAt` with a 12-line register file written out, `AllocAt` taken apart into seven components for the next callee's precondition (`try first | exact hA4.1.1 | …` in `drop_run`). A site contract does that reading once, under `HoldsTH.of_forall_frame`, so the executor hands the caller a post that is already the model's step. Three things make the executor close the rest by itself:
 
 - `AllocAtS` is a structure: the executor unfolds every definition in a precondition (`unfoldHead?`), so `AllocAt` became seven goals; a structure is closed whole, by the hypothesis of the same memory, or carried (`transportGoal` with `AllocAtS.keep`).
-- The free's post names the memory after the caller's `used -= size` (`DeallocSpecTC.site` takes the address word `A` the code stores to), so the next allocator call in the same run finds its `AllocAtS` precondition as a hypothesis: in `drop_run` the second call's precondition closed with no line of proof.
+- The free's post names the memory after the caller's `used -= size` (`DeallocSpecTC.site` takes the address word `A` the code stores to), so the next allocator call in the same run finds its `AllocAtS` precondition as a hypothesis: in `drop_run` the second call's precondition closed with no line of proof. That holds where the `used` store is the first store after the call; where the code stores to the stack in between (29 of the image's 176 inlined allocations, 1 of its 354 frees, review R1-1), one more line puts that store under the `used` store (`AllocAtS.under`, `AllocNew.under`).
 - Alignment as `8 % a = 0` (not `a ∣ 8`, which the executor unfolds to `Nat.instDvd.1 …`), closed by `omega`.
 
 Rejected: a tactic that recognises a site and applies `alloc_site`. The sites differ in what the code does between the call and the `used` store and in how it names words, so a tactic would either be as long as the lemmas it calls or fail on the next site; the site contract keeps the executor in charge of the code and only changes what the call gives it.
@@ -42,7 +42,7 @@ Rejected: a tactic that recognises a site and applies `alloc_site`. The sites di
 **Evidence.**
 
 - `lake build Rv64mcFaithful` at `b2e27aa0a7`: rc 0, 92 s wall, no warning from the new or changed modules.
-- Axiom pins: every theorem of `Auto/Site.lean` and `Auto/Loop.lean` (33) has a `#guard_msgs in #print axioms`; all are within `[propext, Classical.choice, Quot.sound]`.
+- Axiom pins: every theorem of `Auto/Site.lean` and `Auto/Loop.lean` (38, since the review's fixes) has a `#guard_msgs in #print axioms`; all are within `[propext, Classical.choice, Quot.sound]`.
 - Re-proofs: every theorem statement (the text from `theorem` to `:= by`) and every `def` of `Members/Run{Order,Drop,Starts,Count}.lean` is byte-identical to `9024c456e7`'s (compared by a script over `git show`); the diffs are imports, opens, module docstrings and proof bodies. Measurements: `pilot-costs.md`, "Batch A0".
 - The carrying of `AllocAtS` through two stack stores is checked by an `example` in `Auto/Site.lean`; without `allocFacts` in the context it fails (tried).
 
@@ -113,7 +113,7 @@ Usage (`cnt2_ok`, abridged):
 
 ## Not done
 
-- **A grow site re-proved.** `GrowSpecT.site` is built and pinned, but the two `grow_one` sites of `Group/GGrow.lean` (499k and 791k heartbeats, about 300 lines each) were not re-proved: no measurement of its saving. A wave that uses it first should report its lines and heartbeats.
+- **A grow site re-proved.** `GrowSpecT.site` is built and pinned (since the review: `GrowNew` also gives the new buffer's membership, bounds, alignment and the top's bound, and the precondition takes `8 % al = 0`), but the two `grow_one` sites of `Group/GGrow.lean` (499k and 791k heartbeats, about 300 lines each) were not re-proved: no measurement of its saving. A wave that uses it first should report its lines and heartbeats.
 - **`finish_grow` and drop-glue calls.** No site contract: `finish_grow` is called only by the grow templates, whose contracts are proved; a call of a drop (`DropSpecT`, `ContractTH.call`) already returns `HeapPost`. The inlined free inside a drop's glue is `DeallocSpecTC.site`.
 - **`HeapPost` composition.** `AllocNew.postRel`, `AllocNew.heapPost` and `free_postRel` give each step's `PostRel`; chaining them along a function is still `PostRel.trans`/`HeapPost.trans` by hand.
 - **The IV's six sites** (`Front/Iv.lean`, 552 lines) were not re-proved: three runs were enough to measure the class, and `iv_pre` alone is 306k heartbeats.
@@ -124,5 +124,7 @@ Usage (`cnt2_ok`, abridged):
 - After the run: `obtain ⟨g', hN⟩ := hret_16` (an `AllocNew`), or for the inlined alloc `AffErr.of_eq` in the halt branch and `AffNew.of_ne` then `hN.done` elsewhere. Do not unfold the raw posts, do not write `updReg (Tactic.rf …)` register files, do not split `AllocAt` into components.
 - In new statements, name an allocation's result as `AllocNew env g lv τ s al q g' M` (one hypothesis) rather than the allocator, freshness, bounds and alignment separately.
 - A store into a fresh block: `hN.keepA` (the allocator kept) and `hN.stepW` (inside the caller's write set of the old live set).
+- Where the code stores to the stack between the call's return and its `used` store (for example `Main.lean`'s instruction 187, `RingSwitch/RingSwitch.lean`'s 312 and 334, `Keccak/Open.lean`'s 52), the executor's memory is `(m'.setMem s w).setMem A v`, not the post's `m'.setMem A v`, and its closer does not bridge them. Close the next call's `AllocAtS` precondition with `hpost.under (by omega) (by omega)` (the store's address below the static or above it, and outside `[bottom, top)`, from `allocFacts env hw` and the address's `toNat`), and read an `AffNew.done` result with `(hN.done w hw).under …`. If the code reloads `used` after the stack store, rewrite that read first with `MachineState.getMem_setMem_ne`.
+- A free's new top: `free_hi hA.1 hb hd : l'.hi ≤ g.list.hi`.
 - Facts every branch of a run needs go in `have`s before `rv_symTH`: after it, `have` applies to the first goal only.
 - Loops: `loopUpF` is optional. It removes the measure's bookkeeping and the frame, static and code parts of the invariant, which `rv_closeTH` then closes; it does not shorten the functional part, which is where a loop's cost is.

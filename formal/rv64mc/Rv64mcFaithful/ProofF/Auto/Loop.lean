@@ -9,7 +9,9 @@
   The combinators here state those parts once:
 
   * `loopUp`: a loop counted up, `j` from its value at the head to `n`, with the functional invariant `Inv j` only;
-    the back edge is `ih R' M' (j + 1 < n) (Inv (j + 1) R' M')`, the measure is internal.
+    the back edge is `ih R' M' (j + 1 < n) (Inv (j + 1) R' M')`, the measure is internal. It fits bottom-tested
+    loops with a unit counter, whose head is reached only with `j < n`; a head-tested loop (reached with `j = n`)
+    or a pointer-stepped one needs its invariant re-indexed first.
   * `loopUpF`: `loopUp` with the frame, the static data and the code map as separate premises of the body and of the
     back edge, so that the invariant states none of them and the executor's closers (`rv_frameTH`, `rv_staticTH`,
     the code walk) discharge them at the back edge: a write set given as a region (`fun a => lo ≤ a.toNat ∧ …`, or

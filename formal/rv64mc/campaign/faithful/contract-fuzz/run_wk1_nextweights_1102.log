@@ -1,0 +1,5 @@
+wk1_nextweights N=2000 seed=1102 mut=0: halt (no room)=158 ok heap empty=89 ok heap full=21 ok heap part=501 ok stack empty=166 ok stack full=34 ok stack part=1031
+
+real	5m5.355s
+user	2m28.915s
+sys	0m0.061s

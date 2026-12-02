@@ -18,7 +18,9 @@
     as one hypothesis, and the next allocator call's precondition is closed from it.
   * **`AllocAtS`**: `AllocAt` as a structure, which the executor does not unfold. It closes a precondition from the
     hypothesis of the same memory, or carries it through stores outside the static and the heap (`AllocAtS.keep`,
-    the executor's `transportGoal`, given `allocFacts` destructured in the context).
+    the executor's `transportGoal`, given `allocFacts` destructured in the context). Where the code stores to the
+    stack between the return and its `used` store, the post's memory is not the executor's: `AllocAtS.under` and
+    `AllocNew.under` put the stack store under the `used` store.
   * **The bundles**: `AllocNew` (a successful allocation: the model's equation, `AllocAt` with the block in use,
     fresh, inside the heap, aligned, the top's bound; its `PostRel`, `HeapPost`, and a store into the block kept by
     the allocator and inside the caller's write set: `keepA`, `stepW`), `AffNew`/`AffErr` (the inlined allocation's
@@ -37,7 +39,8 @@
     `allocAt_frame`
   * `allocNew_of`, `AllocNew.postRel`, `AllocNew.heapPost`, `AllocNew.inHeap`, `AllocNew.keepA`, `AllocNew.stepW`
   * `AffNew.of_ne`, `AffErr.of_eq`
-  * `AllocAtS.keep`, `allocFacts`, `free_postRel`, `deallocW_stepW`
+  * `AllocAtS.keep`, `AllocAtS.under`, `AllocNew.under`, `allocFacts`, `galloc_hi`, `free_postRel`, `free_hi`,
+    `growStep_hi`, `deallocW_stepW`
   * `RustAllocSpecT.site`, `AffSpecT.site`, `DeallocSpecTC.site`, `GrowSpecT.site`
 -/
 
@@ -115,6 +118,20 @@ theorem AllocAtS.keep {env : EnvH} {M M' : MachineState} {g : LHeap} {lv : List 
         exact h2 a hh.1 hh.2)
     fun _ ha => ha⟩
 
+/-- **A store before the caller's `used` store, put under it**: a site contract's post names the memory with the
+`used` store first after the call; where the code stores to the stack (outside the static and the heap) between
+the return and the `used` store, this gives the executor's memory. -/
+theorem AllocAtS.under {env : EnvH} {M : MachineState} {g : LHeap} {lv : List Hole} {A v s w : Word}
+    (h : AllocAtS env (M.setMem A v) g lv)
+    (h1 : s.toNat < env.alloc.heap ∨ env.alloc.heap + env.alloc.statSize ≤ s.toNat)
+    (h2 : s.toNat < env.alloc.bottom ∨ env.alloc.top ≤ s.toNat) :
+    AllocAtS env ((M.setMem s w).setMem A v) g lv := by
+  refine h.keep (fun b hb1 hb2 => ?_) (fun b hb1 hb2 => ?_) <;>
+  · by_cases e : b = A
+    · subst e; rw [MachineState.getMem_setMem_eq, MachineState.getMem_setMem_eq]
+    · rw [MachineState.getMem_setMem_ne e, MachineState.getMem_setMem_ne e,
+        MachineState.getMem_setMem_ne (by rintro rfl; omega)]
+
 /-- **The allocator's static and heap as numbers**, for the executor's `omega` when it carries `AllocAtS` through the
 stores since it (`AllocAtS.keep`): its `omega` reads the context's facts, and these are fields of `EnvH` and
 `WindowsH`, not hypotheses. -/
@@ -139,6 +156,17 @@ structure AllocNew (env : EnvH) (g : LHeap) (lv : List Hole) (τ s al q : Nat) (
   al8 : q % 8 = 0
   top : g'.list.hi ≤ τ + alignSize s
 
+/-- **An allocation's new top**: at most `τ` plus the block's aligned size. -/
+theorem galloc_hi {ae : AllocEnv} {g g' : LHeap} {lv : List Hole} {τ s al q : Nat} (hA : GhostOk ae g lv)
+    (hτ : g.list.hi ≤ τ) (hal : al ∣ 8) (hg : galloc g s al = some (q, g')) : g'.list.hi ≤ τ + alignSize s := by
+  unfold galloc LHeap.alloc at hg
+  obtain ⟨⟨q', t, l'⟩, hl, he⟩ := Option.map_eq_some_iff.1 hg
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  have hhi := hA.2.2.1.alloc_hi hal hl
+  obtain ⟨rfl, -⟩ := hA.2.2.1.alloc_spec hal hl
+  simp only; omega
+
 /-- **`AllocNew` from the model's step and the memory half**, what every allocator's post gives. -/
 theorem allocNew_of {env : EnvH} {g g' : LHeap} {lv : List Hole} {τ s al q : Nat} {m : MachineState}
     (hA : GhostOk env.alloc g lv) (hτ : g.list.hi ≤ τ) (hal : al ∣ 8) (hg : galloc g s al = some (q, g'))
@@ -146,14 +174,7 @@ theorem allocNew_of {env : EnvH} {g g' : LHeap} {lv : List Hole} {τ s al q : Na
   obtain ⟨hg', -, hf⟩ := ghost_alloc_fresh (own := []) (τ := τ) hA hτ hal hg
   have hb := hg'.2.2.1.block _ (List.mem_cons_self ..)
   rw [hg'.1, hg'.2.1] at hb
-  unfold galloc LHeap.alloc at hg
-  obtain ⟨⟨q', t, l'⟩, hl, he⟩ := Option.map_eq_some_iff.1 hg
-  simp only [Prod.mk.injEq] at he
-  obtain ⟨rfl, rfl⟩ := he
-  have hhi := hA.2.2.1.alloc_hi hal hl
-  obtain ⟨rfl, -⟩ := hA.2.2.1.alloc_spec hal hl
-  exact ⟨by unfold galloc LHeap.alloc; rw [hl]; rfl, ⟨hg', hm⟩, hf, hb.2.2.2.1, hb.2.2.2.2,
-    Nat.mod_eq_zero_of_dvd hb.2.1, by simp only; omega⟩
+  exact ⟨hg, ⟨hg', hm⟩, hf, hb.2.2.2.1, hb.2.2.2.2, Nat.mod_eq_zero_of_dvd hb.2.1, galloc_hi hA hτ hal hg⟩
 
 namespace AllocNew
 
@@ -205,6 +226,13 @@ theorem stepW (h : AllocNew env g lv τ s al q g' m) {sp a : Word} (ha : (⟨q, 
     (List.mem_append_right _ (List.mem_cons_self ..)) hcx ha
   exact this ▸ hcl
 
+/-- **`AllocAtS.under` for `AllocNew`**: a stack store between the return and the `used` store. -/
+theorem under {M : MachineState} {A v s' w : Word} (h : AllocNew env g lv τ s al q g' (M.setMem A v))
+    (h1 : s'.toNat < env.alloc.heap ∨ env.alloc.heap + env.alloc.statSize ≤ s'.toNat)
+    (h2 : s'.toNat < env.alloc.bottom ∨ env.alloc.top ≤ s'.toNat) :
+    AllocNew env g lv τ s al q g' ((M.setMem s' w).setMem A v) :=
+  { h with mem := (AllocAtS.under ⟨h.mem⟩ h1 h2).get }
+
 end AllocNew
 
 /-! ## A free that returned -/
@@ -213,6 +241,11 @@ end AllocNew
 theorem free_postRel {lv own : List Hole} {b : Hole} {τ : Nat} (hb : b ∈ own) : PostRel lv own τ 0 (lv.erase b) :=
   ⟨fun c hc hco => (List.mem_erase_of_ne (by rintro rfl; exact hco hb)).2 hc,
     fun _ hc hcl => absurd (List.mem_of_mem_erase hc) hcl⟩
+
+/-- **A free's new top** is at most the old one (`Canon.dealloc_hi`), for the `l'` a free site names. -/
+theorem free_hi {ae : AllocEnv} {g : LHeap} {lv : List Hole} {b : Hole} {l' : HoleList} (hg : GhostOk ae g lv)
+    (hb : b ∈ lv) (hd : g.list.deallocate b.addr b.size = some l') : l'.hi ≤ g.list.hi :=
+  hg.2.2.1.dealloc_hi hb hd
 
 /-- **`deallocate`'s write set within `StepW`** of the live set without the freed block: its stack, `first.next`
 (in the static), the holes before and after the free (outside every block still in use), the freed block. -/
@@ -269,7 +302,9 @@ structure AffNew (env : EnvH) (g : LHeap) (lv : List Hole) (τ s al q : Nat) (g'
   size : ∀ w : Word, w.toNat = slot + 16 → (m.getMem w).toNat = alignSize s
   done : ∀ w : Word, w.toNat = slot + 16 → AllocNew env g lv τ s al q g' (m.setMem A (m.getMem A + m.getMem w))
 
-/-- **`allocate_first_fit` returned `Err`**: the model's `none`, the slot's alignment word `0`. -/
+/-- **`allocate_first_fit` returned `Err`**: the model's `none`, the slot's alignment word `0`. It drops the hole list
+`AffPost` keeps in memory: every `Err` path of the image halts (`handle_alloc_error`), so no caller continues with
+the allocator. -/
 def AffErr (g : LHeap) (s al slot : Nat) (m : MachineState) : Prop :=
   galloc g s al = none ∧ ∀ w : Word, w.toNat = slot + 8 → m.getMem w = 0
 
@@ -299,6 +334,33 @@ structure GrowNew (env : EnvH) (g : LHeap) (lv : List Hole) (τ cap ptr nc al sz
   fresh : (⟨q, alignSize (sz * nc)⟩ : Hole) ∉ lv
   rel : PostRel lv (oldBlocks cap ptr sz) τ (alignSize (sz * nc)) (growLive lv cap ptr sz q nc)
   noOvf : ¬ GrowOvf nc al sz
+  live : (⟨q, alignSize (sz * nc)⟩ : Hole) ∈ growLive lv cap ptr sz q nc
+  lo : env.alloc.bottom ≤ q
+  hi : q + alignSize (sz * nc) ≤ env.alloc.top
+  al8 : q % 8 = 0
+  top : g'.list.hi ≤ τ + alignSize (sz * nc)
+
+/-- **A grow's new top**: the allocation's (`galloc_hi`), then a free, which does not raise it. -/
+theorem growStep_hi {ae : AllocEnv} {g g' : LHeap} {lv : List Hole} {τ cap ptr nc al sz q : Nat}
+    (hg : GhostOk ae g lv) (hτ : g.list.hi ≤ τ) (hal : al ∣ 8) (hold : ∀ b ∈ oldBlocks cap ptr sz, b ∈ lv)
+    (hs : growStep g cap ptr nc al sz = some (q, g')) : g'.list.hi ≤ τ + alignSize (sz * nc) := by
+  unfold growStep at hs
+  by_cases hc : cap = 0
+  · simp only [hc, ↓reduceIte] at hs; exact galloc_hi hg hτ hal hs
+  simp only [hc, ↓reduceIte, grealloc, Option.bind_eq_bind] at hs
+  rcases ha : galloc g (sz * nc) al with _ | ⟨p, h₁⟩
+  · rw [ha] at hs; cases hs
+  rw [ha] at hs
+  simp only [Option.bind_some, gdealloc, LHeap.dealloc] at hs
+  rcases hd : h₁.list.deallocate ptr (alignSize (sz * cap)) with _ | l
+  · rw [hd] at hs; cases hs
+  rw [hd] at hs
+  simp only [Option.map_some, Option.pure_def, Option.bind_some, Option.some.injEq, Prod.mk.injEq] at hs
+  obtain ⟨-, rfl⟩ := hs
+  have h1 := galloc_hi hg hτ hal ha
+  obtain ⟨hg₁, -, -⟩ := ghost_alloc_fresh (own := []) (τ := τ) hg hτ hal ha
+  exact (hg₁.2.2.1.dealloc_hi (b := ⟨ptr, alignSize (sz * cap)⟩)
+    (List.mem_cons_of_mem _ (hold _ (by simp [oldBlocks, hc]))) hd).trans h1
 
 /-! ## Site contracts -/
 
@@ -351,24 +413,40 @@ theorem _root_.Rv64mc.ProofF.Alloc.Deallocate.DeallocSpecTC.site (h : DeallocSpe
   exact ⟨⟨hx11, hx10, ⟨hA₂⟩⟩, hf.mono (deallocW_stepW (offs_of_image hae) hA hb h10 h11 h13)⟩
 
 /-- **A grow at a call site** (`grow_one`, `do_reserve_and_handle`), from the caller's allocator `g` with `lv` in use
-and its top at most `τ`: the post is `GrowNew` of the header's old capacity and pointer, the header's new capacity
-and pointer, the old bytes copied; the write set and the stop are the contract's. -/
+and its top at most `τ`: the precondition is `GrowArgs` with the alignment as `8 % al = 0`; the post is `GrowNew` of
+the header's old capacity and pointer, the header's new capacity and pointer, the old bytes copied; the write set
+and the stop are the contract's. -/
 theorem _root_.Rv64mc.ProofF.Alloc.Hyps.GrowSpecT.site {al : Nat} {sz : (Reg → Word) → Nat}
     {nc : (Reg → Word) → MachineState → Nat} (h : GrowSpecT env al sz nc p f need) (hae : env.alloc = AllocEnv.image)
     {g : LHeap} {lv : List Hole} {τ : Nat} (hτ : g.list.hi ≤ τ) :
-    HoldsTH env p f need (fun regs m => AllocAtS env m g lv ∧ GrowArgs al (sz regs) lv regs m)
+    HoldsTH env p f need
+      (fun regs m => AllocAtS env m g lv ∧ 8 % al = 0 ∧ 0 < sz regs ∧
+        HdrOk lv (oldBlocks (hdrCap regs m) (hdrPtr regs m) (sz regs)) (regs .x2) (regs .x10).toNat ∧
+        ∀ b ∈ oldBlocks (hdrCap regs m) (hdrPtr regs m) (sz regs), b ∈ lv)
       (fun regs m _ m' => ∃ q g', GrowNew env g lv τ (hdrCap regs m) (hdrPtr regs m) (nc regs m) al (sz regs) q g' m' ∧
         memNat m' (regs .x10).toNat = nc regs m ∧ memNat m' ((regs .x10).toNat + 8) = q ∧
         Copied m m' (hdrPtr regs m) q (sz regs * hdrCap regs m))
       (fun regs m => GrowW env (sz regs) lv regs m) (fun regs m => GrowStop al (sz regs) (nc regs m) g regs m) :=
-  HoldsTH.of_forall (X := Unit) (fun _ => h hae g lv) fun _ regs m _ ⟨⟨hA⟩, hargs⟩ =>
-    ⟨(), ⟨hA, hargs⟩, fun r' m' ⟨hov, hpo⟩ => by
+  HoldsTH.of_forall (X := Unit) (fun _ => h hae g lv) fun _ regs m _ ⟨⟨hA⟩, h8, hsz, hhdr, hold⟩ =>
+    ⟨(), ⟨hA, Nat.dvd_of_mod_eq_zero h8, hsz, hhdr, hold⟩, fun r' m' ⟨hov, hpo⟩ => by
       rcases hgs : growStep g (hdrCap regs m) (hdrPtr regs m) (nc regs m) al (sz regs) with _ | ⟨q, g'⟩
       · rw [hgs] at hpo; exact hpo.elim
       · rw [hgs] at hpo
         obtain ⟨h1, h2, hm, hc⟩ := hpo
-        obtain ⟨hg', hr, hf⟩ := growStep_post hA.1 hτ hargs.1 hargs.2.2.2 (fun _ hb => hb) hgs
-        exact ⟨q, g', ⟨hgs, ⟨hg', hm⟩, hf, hr, hov⟩, h1, h2, hc⟩,
+        have hal := Nat.dvd_of_mod_eq_zero h8
+        obtain ⟨hg', hr, hf⟩ := growStep_post hA.1 hτ hal hold (fun _ hb => hb) hgs
+        have hlive : (⟨q, alignSize (sz regs * nc regs m)⟩ : Hole) ∈
+            growLive lv (hdrCap regs m) (hdrPtr regs m) (sz regs) q (nc regs m) := by
+          unfold growLive
+          split
+          · exact List.mem_cons_self ..
+          · next hc0 =>
+            refine (List.mem_erase_of_ne fun e => hf ?_).2 (List.mem_cons_self ..)
+            rw [e]; exact hold _ (by simp [oldBlocks, hc0])
+        have hb := hg'.2.2.1.block _ hlive
+        rw [hg'.1, hg'.2.1] at hb
+        exact ⟨q, g', ⟨hgs, ⟨hg', hm⟩, hf, hr, hov, hlive, hb.2.2.2.1, hb.2.2.2.2, Nat.mod_eq_zero_of_dvd hb.2.1,
+          growStep_hi hA.1 hτ hal hold hgs⟩, h1, h2, hc⟩,
       fun _ h => h, fun _ _ h => h⟩
 
 /-- **`allocate_first_fit` at an inlined allocation** (`GlobalAlloc::alloc` inlined: `self` the allocator's
@@ -456,6 +534,14 @@ example {env : EnvH} {M : MachineState} {g : LHeap} {lv : List Hole} {sp v w : W
   obtain ⟨f1, f2, f3, f4⟩ := allocFacts env hw
   rv_closeTH
 
+/-- A stack store between the return and the `used` store (17% of the image's inlined allocations): `under`. -/
+example {env : EnvH} {M : MachineState} {g : LHeap} {lv : List Hole} {sp A v w : Word} (hw : WindowsH env sp M)
+    (hs : env.stackLimit.toNat + 64 ≤ sp.toNat) (hA : AllocAtS env (M.setMem A v) g lv) :
+    AllocAtS env ((M.setMem (sp + 32#64) w).setMem A v) g lv := by
+  obtain ⟨f1, f2, f3, f4⟩ := allocFacts env hw
+  have e : (sp + 32#64).toNat = sp.toNat + 32 := by rw [BitVec.toNat_add]; simp; omega
+  exact hA.under (by omega) (by omega)
+
 end Rv64mc.ProofF.Auto
 
 /-! ## Axioms -/
@@ -533,3 +619,18 @@ end Rv64mc.ProofF.Auto
 /-- info: 'Rv64mc.ProofF.Alloc.AllocateFirstFit.AffSpecT.site' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in #print axioms Rv64mc.ProofF.Alloc.AllocateFirstFit.AffSpecT.site
+
+/-- info: 'Rv64mc.ProofF.Auto.galloc_hi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Auto.galloc_hi
+
+/-- info: 'Rv64mc.ProofF.Auto.AllocAtS.under' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Auto.AllocAtS.under
+
+/-- info: 'Rv64mc.ProofF.Auto.AllocNew.under' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Auto.AllocNew.under
+
+/-- info: 'Rv64mc.ProofF.Auto.free_hi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Auto.free_hi
+
+/-- info: 'Rv64mc.ProofF.Auto.growStep_hi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Auto.growStep_hi

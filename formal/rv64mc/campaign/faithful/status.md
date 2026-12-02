@@ -24,21 +24,21 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Core.Panicking.AssertFailedUsizeUsize` | T | 1 | 5 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.assertFailedUsizeUsize_image` | env | `346e62c79` |
 | `Rustc.RustAllocErrorHandler` | T | 1 | 2 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.rustAllocErrorHandler_image` | env | `346e62c79` |
 | `Alloc.Alloc.HandleAllocError` | T | 1 | 7 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.handleAllocError_image` | env | `346e62c79` |
-| `Verifier.Hash.KeccakHash` | T | 2 | 665 | 1 | none | `KeccakH` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Transcript.Sponge.Duplex` | T | 2 | 70 | 0 | none | `DuplexC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Transcript.Transcript.GrindCheck` | T | 2 | 88 | 0 | none | `GrindCheckC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Transcript.Transcript.NextScalar` | T | 2 | 74 | 0 | none | `NextScalarC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Transcript.Transcript.Sample` | T | 2 | 19 | 0 | none | `SampleC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Hash.KeccakHash` | T | 2 | 665 | 1 | none | `KeccakH` (`Shared/Contracts/Hash`) | closed | `Hash.KeccakHash.keccakHash_image` | env (`KeccakFData`, stack limit 8-aligned; `1152 ≤ need`) | `3d01abeaea` |
+| `Verifier.Transcript.Sponge.Duplex` | T | 2 | 70 | 0 | none | `DuplexC` (`Shared/Contracts/Transcript`) | closed | `Transcript.Duplex.duplex_image` | env (`KeccakFData`, stack limit 8-aligned; `880 ≤ need`) | `f0428e0257` |
+| `Verifier.Transcript.Transcript.GrindCheck` | T | 2 | 88 | 0 | none | `GrindCheckC` (`Shared/Contracts/Transcript`) | fuzzed |  |  |  |
+| `Verifier.Transcript.Transcript.NextScalar` | T | 2 | 74 | 0 | none | `NextScalarC` (`Shared/Contracts/Transcript`) | fuzzed |  |  |  |
+| `Verifier.Transcript.Transcript.Sample` | T | 2 | 19 | 0 | none | `SampleC` (`Shared/Contracts/Transcript`) | closed | `Transcript.Sample.sample_image` | env (`KeccakFData`, stack limit 8-aligned; `896 ≤ need`) | `f0428e0257` |
 | `Verifier.RingSwitch.Frobenius8` | T | 3 | 123 | 1 | none |  | todo |  |  |  |
 | `Alloc.Boxed.BoxNewUninit` | T | 3 | 24 | 0 | alloc |  | todo |  |  |  |
 | `Alloc.Vec.VecE.AsClone.Clone` | T | 3 | 43 | 0 | alloc |  | todo |  |  |  |
 | `Alloc.Vec.SpecFromElem.E.AsSpecFromElem.FromElemGlobal` | T | 3 | 67 | 1 | alloc |  | todo |  |  |  |
-| `Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal` | T | 3 | 86 | 3 | alloc | `FromElemOptEC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal` | T | 3 | 86 | 3 | alloc | `FromElemOptEC` (`Shared/Contracts/Runtime`) | fuzzed |  |  |  |
 | `Core.Ptr.DropGlueRingWeight` | T | 3 | 34 | 0 | consume |  | todo |  |  |  |
 | `Verifier.Transcript.Transcript.Merkle` | T | 3 | 376 | 9 | alloc | `MerkleC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Alloc.Slice.SliceRefSliceE.AsConcatE.Concat` | T | 3 | 97 | 4 | alloc | `ConcatSliceEC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Alloc.Slice.SliceVecE.AsConcatE.Concat` | T | 3 | 112 | 3 | alloc | `ConcatVecEC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Transcript.Transcript.NextScalars` | T | 3 | 195 | 5 | alloc | `NextScalarsC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Alloc.Slice.SliceRefSliceE.AsConcatE.Concat` | T | 3 | 97 | 4 | alloc | `ConcatSliceEC` (`Shared/Contracts/Runtime`) | fuzzed |  |  |  |
+| `Alloc.Slice.SliceVecE.AsConcatE.Concat` | T | 3 | 112 | 3 | alloc | `ConcatVecEC` (`Shared/Contracts/Runtime`) | fuzzed |  |  |  |
+| `Verifier.Transcript.Transcript.NextScalars` | T | 3 | 195 | 5 | alloc | `NextScalarsC` (`Shared/Contracts/Transcript`) | fuzzed |  |  |  |
 | `Verifier.Transcript.Sumcheck` | T | 4 | 542 | 6 | alloc | `SumcheckC` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Verifier.RingSwitch.RingSwitch` | T | 5 | 2481 | 8 | alloc |  | todo |  |  |  |
 | `Verifier.Field.Clmul` | F | 1 | 273 | 0 | none | `ClmulC` (`Shared/Contracts/Field`) | closed | `Field.Clmul.total_image` | env (class mask in `env.data`) | `6ef454231` |
@@ -90,14 +90,14 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Bytecode.Bytecode.Evaluate` | B | 3 | 724 | 7 | scoped |  | todo |  |  |  |
 | `Verifier.Bus.TableSumcheck` | B | 3 | 1573 | 24 | alloc |  | todo |  |  |  |
 | `Verifier.Bus.VerifyBusBalance` | B | 4 | 3601 | 38 | alloc |  | todo |  |  |  |
-| `Verifier.Keccak.KeccakShape.Segments` | K | 1 | 32 | 0 | none |  | todo |  |  |  |
-| `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter` | K | 1 | 181 | 2 | alloc |  | todo |  |  |  |
-| `Core.Array.TryFromFnNeverShortCircuHc949fc7d` | K | 1 | 228 | 1 | none |  | todo |  |  |  |
-| `Core.Iter.Adapters.Zip.ZipChunksEIterE.AsZipImplChunksEIterE.New` | K | 1 | 28 | 0 | none |  | todo |  |  |  |
-| `Core.Ptr.DropGlueClaim` | K | 1 | 45 | 0 | consume |  | todo |  |  |  |
-| `Core.Ptr.DropGlueVecTVecEVecEE` | K | 1 | 68 | 2 | consume |  | todo |  |  |  |
-| `Verifier.Keccak.LinearTransposeE` | K | 1 | 203 | 5 | alloc |  | todo |  |  |  |
-| `Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3` | K | 1 | 136 | 2 | none |  | todo |  |  |  |
+| `Verifier.Keccak.KeccakShape.Segments` | K | 1 | 32 | 0 | none | `SegmentsC` (`Keccak/Segments`) | closed | `Keccak.Segments.total_image` | env | `c0b9373fb` |
+| `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter` | K | 1 | 181 | 2 | alloc | `NextWeightsC` (`Keccak/NextWeights/Defs`) | image | `Keccak.NextWeights.total_image` | `ClmulC`, env (`hae`) | `3b006afc0` |
+| `Core.Array.TryFromFnNeverShortCircuHc949fc7d` | K | 1 | 228 | 1 | none | `LaneWeightsC` (`Keccak/LaneWeights/Defs`) | image | `Keccak.LaneWeights.total_image` | `ClmulC`, `MemcpyGH`, env (`DivFiveData`) | `9af90d3be` |
+| `Core.Iter.Adapters.Zip.ZipChunksEIterE.AsZipImplChunksEIterE.New` | K | 1 | 28 | 0 | none | `ZipNewC` (`Keccak/ZipNew`) | closed | `Keccak.ZipNew.total_image` | env | `c0b9373fb` |
+| `Core.Ptr.DropGlueClaim` | K | 1 | 45 | 0 | consume | `ClaimDropC`, `ClaimDropT` (`Drop/DropGlueClaimDefs`) | closed | `Drop.Claim.contract_image` | env | `7cbcc1414` |
+| `Core.Ptr.DropGlueVecTVecEVecEE` | K | 1 | 68 | 2 | consume | `VecPairsDropC`, `VecPairsDropT` (`Drop/DropGlueVecPairsDefs`) | closed | `Drop.VecPairs.contract_image` | env | `7cbcc1414` |
+| `Verifier.Keccak.LinearTransposeE` | K | 1 | 203 | 5 | alloc | `LinearTransposeC` (`Keccak/LinearTranspose/Defs`; `Fail`: `Model.linearTransposeRust ws = none`) | image | `Keccak.LinearTranspose.total_image` | `MemsetGH`, `AbortsH` (`assert_failed`), env (`hae`, `LtData`) | `68a62e5a4` |
+| `Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3` | K | 1 | 136 | 2 | none | `SumLocalC` (`Keccak/SumLocal/Defs`; `Fail`: `Model.atLocalRust ws zs ls = none`) | image | `Keccak.SumLocal.total_image` | `DotC`, `ClmulC` | `4b2370c29` |
 | `Verifier.Keccak.Open` | K | 2 | 1900 | 5 | alloc |  | todo |  |  |  |
 | `Verifier.Keccak.VerifyLayer` | K | 2 | 1850 | 14 | alloc |  | todo |  |  |  |
 | `Verifier.Keccak.VerifyKeccak` | K | 3 | 1245 | 17 | alloc |  | todo |  |  |  |
@@ -140,7 +140,7 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Alloc.RawVec.RawVecTVecUsizeEE.GrowOne` | P1 |  | 31 | 0 | alloc | `GrowOneSpecT` (`Alloc/Hyps`) | image | `Alloc.alloc_image_m` | `MemcpyH` | `e692b0c9d` |
 | `Alloc.RawVec.RawVecU16.GrowOne` | P1 |  | 31 | 0 | alloc | `GrowOneSpecT` (`Alloc/Hyps`) | image | `Alloc.alloc_image_m` | `MemcpyH` | `e692b0c9d` |
 | `Alloc.RawVec.RawVecVecForm.GrowOne` | P1 |  | 31 | 0 | alloc | `GrowOneSpecT` (`Alloc/Hyps`) | image | `Alloc.alloc_image_m` | `MemcpyH` | `e692b0c9d` |
-| `Verifier.Bytecode.Bytecode.New` | P1 |  | 951 | 25 | alloc | `NewContract`, `NewContractT` (`BytecodeNew/Cut`) | image | `BytecodeNew.newContractT_image` | `MemcpyGH`, `MemsetH`, `KeccakH` | `a36135c70` |
+| `Verifier.Bytecode.Bytecode.New` | P1 |  | 951 | 25 | alloc | `NewContract`, `NewContractT` (`BytecodeNew/Cut`) | closed | `Hash.Closed.newContractT_image_c`, `newContract_image_c`, `newContractTH_image_c` (`_le`: every stack from `needNew 0 16 1152`) | env: `hae` (the image's allocator), `htag0`, `htag1` (`TAG`'s two words), `KeccakFData`, `hsl` (stack limit 8-aligned) | `3d01abeaea` |
 
 ## Notes
 
