@@ -73,11 +73,11 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.VerifyStackedOpening.Closure1` | W | 3 | 196 | 4 | scoped |  | todo |  |  |  |
 | `Verifier.Whir.GluedWeight.Evaluate` | W | 3 | 1496 | 5 | scoped |  | todo |  |  |  |
 | `Verifier.VerifyStackedOpening` | W | 4 | 2127 | 29 | alloc |  | todo |  |  |  |
-| `Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From` | B | 1 | 41 | 0 | alloc | `ClaimsFromC` (`Bus/ClaimsFrom/Defs`) | image | `Bus.ClaimsFrom.total_image` | `MemcpyGH` | |
-| `Verifier.Bus.VerifyBusBalance.Closure0` | B | 1 | 61 | 0 | alloc | `ClaimC` (`Bus/Claim/Defs`) | image | `Bus.Claim.total_image` | `MemcpyGH` | |
-| `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapHe708b3b5.FromIter` | B | 1 | 67 | 1 | alloc | `ShiftedC` (`Bus/Shifted/Defs`) | closed | `Bus.Shifted.total_image` | env | |
+| `Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From` | B | 1 | 41 | 0 | alloc | `ClaimsFromC` (`Bus/ClaimsFrom/Defs`) | image | `Bus.ClaimsFrom.total_image` | `MemcpyGH` | `726399188` |
+| `Verifier.Bus.VerifyBusBalance.Closure0` | B | 1 | 61 | 0 | alloc | `ClaimC` (`Bus/Claim/Defs`) | image | `Bus.Claim.total_image` | `MemcpyGH` | `726399188` |
+| `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapHe708b3b5.FromIter` | B | 1 | 67 | 1 | alloc | `ShiftedC` (`Bus/Shifted/Defs`) | closed | `Bus.Shifted.total_image` | env | `40551d708` |
 | `Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3` | B | 1 | 121 | 0 | alloc | `TryMapC` (`Bus/TryMap/Defs`) | fuzzed | | | |
-| `Verifier.Layout.Form.Evaluate` | B | 1 | 834 | 3 | none | `FormEvalC` (`Layout/FormEval/Defs`) | parts 3/7 | | | |
+| `Verifier.Layout.Form.Evaluate` | B | 1 | 834 | 3 | none | `FormEvalC` (`Layout/FormEval/Defs`) | parts 3/7 | | | `6d1db1e36` |
 | `Verifier.Layout.Table.Constraints` | B | 1 | 186 | 0 | alloc | `ConstraintsC` (`Layout/TableConstraints/Defs`) | fuzzed | | | |
 | `Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal` | B | 2 | 200 | 4 | alloc |  | todo |  |  |  |
 | `Alloc.Vec.SpecFromElem.VecForm.AsSpecFromElem.FromElemGlobal` | B | 2 | 276 | 12 | alloc |  | todo |  |  |  |
@@ -148,3 +148,4 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 - `heap` is the plan's; batch I's capture census (`contract-fuzz/run_capture_census_*.log`) compares it with every dynamic call on the fixtures, and `wi-defence.md` lists the disagreements. A row's owner corrects it when the contract is frozen.
 - Batch I's census (`contract-fuzz/run_capture_census_701.log`, 72 runs over the 12 fixtures) changed one row: `Transcript::merkle` is `alloc`, not `scoped` as `waves.md` 3.1 has it: it returns `Result<Vec<&[K]>, VerifierError>`, and its `Vec` buffer is live on return at all 37 calls. Observed narrower than declared (allowed, the owner decides): `main` and `verify_stacked_opening` scoped, `drop<Enumerate<IntoIter<.., 3>>>` none on the fixtures. Never reached on the fixtures: `drop<RingWeight>` and the 13 panic stubs.
 - The existing `MemsetH` (`BytecodeNew/Defs.lean`, destination in the heap) fails its `Pre` at the 1,410,877 `memset` calls of the fixtures whose destination is the caller's stack (12 sites, `keccak_f` among them); it holds at the 1,968 heap calls, `Bytecode::new`'s among them. The planned `MemsetGH` held at every call (`run_capture_memcpy_memset_703.log`).
+- Wave B1 (`wb1-defence.md`): `ClaimC`, `ClaimsFromC` and `ShiftedC` at the image (`Bus.ShiftedC` closed, `Shifted.run` above the 1M heartbeat target, see the defence); `TryMapC`, `ConstraintsC` fuzzed, not proved; `FormEvalC` fuzzed, its loop parts proved over the stated `MulBlock`. Pending reconciliation: `Layout/Pending.lean` (track F's `ClmulC`), `Layout/FieldPending.lean` (track F's field helpers), `FormEval/Defs.lean`'s `FormAtH` (track L's).
