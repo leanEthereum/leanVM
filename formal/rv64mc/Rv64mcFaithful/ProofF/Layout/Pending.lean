@@ -2,7 +2,7 @@
   Rv64mcFaithful.ProofF.Layout.Pending
 
   **Frozen statements of other tracks that wave B1's proofs call but that its base does not have yet** (`WFcommon.md`
-  7, the brief's rule: stated here and flagged for reconciliation). Each is copied verbatim from its owner's branch;
+  7, the brief's rule: stated here and flagged for reconciliation). Each is copied verbatim from its owner's branch at the commit named;
   at the merge the lead replaces every use by the owner's declaration and deletes this module.
 
   * `ClmulC`: track F's (`formal/rv64mc-faithful-wf1`, `Rv64mcFaithful/ProofF/Shared/Contracts/Field.lean`, commit

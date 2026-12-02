@@ -1,11 +1,13 @@
 /-
   Rv64mcFaithful.ProofF.Layout.FieldPending
 
-  **Track F's helpers for inlined field arithmetic, pending reconciliation** (`WFcommon.md` 7). Verbatim copies, in
-  this namespace, of `Rv64mcFaithful/ProofF/Shared/Lemmas/FieldBlocks.lean` and `Shared/Lemmas/Exec.lean` on track F's
-  branch `formal/rv64mc-faithful-wf1` (commit `88747d58a`), which wave B1's base does not have; the tactic is renamed
-  `field_norm_b1` so that both can be imported together. At the merge the lead deletes this module and re-points its
-  users to track F's (`Layout/TableConstraints.lean`).
+  **Track F's helpers for inlined field arithmetic, pending reconciliation** (`WFcommon.md` 7). Copies, in this
+  namespace, of `Rv64mcFaithful/ProofF/Shared/Lemmas/FieldBlocks.lean` and `Shared/Lemmas/Exec.lean` as they stood on
+  track F's branch `formal/rv64mc-faithful-wf1` on 2026-12-02 (introduced at `88747d58a`; `eMul_eq_halves'` and
+  `stackW_sub` from F's later commits on that branch), which wave B1's base does not have. The lemmas are textually
+  F's; the tactic is renamed `field_norm_b1` so that both can be imported together; `frameW_of` is kept here although
+  F has since dropped it. At the merge the lead deletes this module and re-points its users (`Table::constraints`'s
+  and `Form::evaluate`'s proofs) to track F's.
 
   ## Main definitions
 
