@@ -50,6 +50,7 @@ jobs:
         run: |
           bash formal/tools/test-lakefile-scan.sh
           python3 -I formal/tools/lakefile-scan.py formal
+          python3 -I formal/tools/statement-scan.py formal
       # The statement imports Mathlib, VCVio, CompPoly, `fast_fields` and itself, nothing of the proofs (and `fast_fields` only Mathlib, CompPoly and itself), and
       # `import all` only of its own generated data (`Statement.Data`); an indented import line counts too.
       - name: Keep the statement apart from the proofs

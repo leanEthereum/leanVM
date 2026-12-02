@@ -1,6 +1,8 @@
 name = "lean-sig-asm"
 version = "0.1.0"
 defaultTargets = [
+  "SphincsAsmStatement",
+  "SphincsAsm",
   "Native",
   "NativeRustc",
   "NativeRustcArm",
@@ -61,6 +63,16 @@ path = "rustc/asm/signatures-aarch64.s"
 [[input_file]]
 name = "rustcX64Inputs"
 path = "rustc/asm/signatures-x86_64.s"
+
+# Statement-only definitions and end-theorem records (importing no proofs or Sym).
+[[lean_lib]]
+name = "SphincsAsmStatement"
+globs = ["SphincsAsm.Statement.+"]
+
+# Root theorem witnesses pinning `SphincsAsm.Statement.{X64,Arm}.Theorems` to Lean's three axioms.
+[[lean_lib]]
+name = "SphincsAsm"
+roots = ["SphincsAsm.X64", "SphincsAsm.Arm"]
 
 # Shared byte, codec, and Keccak model facts (scheme-independent).
 [[lean_lib]]

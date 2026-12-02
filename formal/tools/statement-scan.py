@@ -56,6 +56,9 @@ PURE_ELF_STATEMENT_MODS = {
 PURE_SPHINCS_ASM_DATA_MODS = {
     "Native.Bytes",
     "Native.Codec",
+    "Native.Keccak.Words",
+    "Native.Keccak.Lanes",
+    "Native.Keccak.LittleEndian",
     "Native.Sphincs.Layout",
     "Native.Xmss.Layout",
     "NativeRustcX64.Rodata.Names",

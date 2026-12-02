@@ -84,7 +84,10 @@ def inspect_elf(cle, arch, asm_path, elf_path, clang, objdump):
         if not cle.check_linked_elf(ref, linked):
             raise SystemExit(f"check-linked-elf.py rejected {elf_path}")
 
-        entry_syms = [s for s in linked.syms if s["name"] == "sphincs_verify" and s["shndx"] != cle.SHN_UNDEF]
+        entry_syms = [
+            s for s in linked.syms
+            if s["name"] in ("sphincs_verify", "__leanvm_proved_sphincs_verify") and s["shndx"] != cle.SHN_UNDEF
+        ]
         entry_vaddr = entry_syms[0]["value"]
         ref_fns = ref.ref_functions()
 
@@ -1077,7 +1080,8 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
             extra_axioms.append(f"#print axioms {name}_confined")
 
     safe_elf_path = str(elf_path).replace("/-", "/ -").replace("-/", "- /")
-    return f"""import NativeRustcX64.Sphincs
+    return f"""import SphincsAsm.X64
+import NativeRustcX64.Sphincs
 import Elf.ElfWitness
 
 /-!
@@ -1203,7 +1207,7 @@ theorem real_elf_verify_correct
           (InRange (stackBottomAddr initState sphincsStackSize) sphincsStackSize) ∧
         CalleeSavedAndMemKept initState finalState.data)
       ⟨initState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ :=
-  @SphincsVerifier.verify_correct realHost
+  @SphincsAsm.X64.theorems_hold.verifyCorrect realHost
     _ placed_sphincs _ placed_memcpy _ placed_memset
     _ placed_keccakF _ placed_update _ placed_finalize
     pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
@@ -1240,7 +1244,7 @@ theorem real_elf_verify_confined
           (InRange (stackBottomAddr confinedState sphincsStackSize) sphincsStackSize) ∧
         CalleeSavedAndMemKept confinedState finalState.data)
       ⟨confinedState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ :=
-  @SphincsVerifier.verify_confined realHost
+  @SphincsAsm.X64.theorems_hold.verifyConfined realHost
     _ placed_sphincs _ placed_memcpy _ placed_memset
     _ placed_keccakF _ placed_update _ placed_finalize
     pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
@@ -1404,7 +1408,8 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
             extra_axioms.append(f"#print axioms {name}_confined")
 
     safe_elf_path = str(elf_path).replace("/-", "/ -").replace("-/", "- /")
-    return f"""import NativeRustcArm.Sphincs
+    return f"""import SphincsAsm.Arm
+import NativeRustcArm.Sphincs
 import Elf.ElfWitness
 
 /-!
@@ -1517,7 +1522,7 @@ theorem real_elf_verify_correct
           (InRange (stackBottomAddr initState sphincsStackSize) sphincsStackSize) ∧
         CalleeSavedAndMemKept initState finalState.data)
       ⟨initState, label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩ :=
-  @SphincsVerifier.verify_correct realHost
+  @SphincsAsm.Arm.theorems_hold.verifyCorrect realHost
     _ _ _ _ _ _
     placed_sphincs placed_memcpy placed_memset placed_keccakF placed_update placed_finalize
     pkBytes msgBytes sigBytes initState hStackOk
@@ -1550,7 +1555,7 @@ theorem real_elf_verify_confined
           (InRange (stackBottomAddr confinedState sphincsStackSize) sphincsStackSize) ∧
         CalleeSavedAndMemKept confinedState finalState.data)
       ⟨confinedState, label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩ :=
-  @SphincsVerifier.verify_confined realHost
+  @SphincsAsm.Arm.theorems_hold.verifyConfined realHost
     _ _ _ _ _ _
     placed_sphincs placed_memcpy placed_memset placed_keccakF placed_update placed_finalize
     pkBytes msgBytes sigBytes initState hStackOk
