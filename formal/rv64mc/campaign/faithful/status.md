@@ -96,7 +96,7 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Core.Iter.Adapters.Zip.ZipChunksEIterE.AsZipImplChunksEIterE.New` | K | 1 | 28 | 0 | none | `ZipNewC` (`Keccak/ZipNew`) | closed | `Keccak.ZipNew.total_image` | env |  |
 | `Core.Ptr.DropGlueClaim` | K | 1 | 45 | 0 | consume | `ClaimDropC`, `ClaimDropT` (`Drop/DropGlueClaimDefs`) | closed | `Drop.Claim.contract_image` | env |  |
 | `Core.Ptr.DropGlueVecTVecEVecEE` | K | 1 | 68 | 2 | consume | `VecPairsDropC`, `VecPairsDropT` (`Drop/DropGlueVecPairsDefs`) | closed | `Drop.VecPairs.contract_image` | env |  |
-| `Verifier.Keccak.LinearTransposeE` | K | 1 | 203 | 5 | alloc |  | todo |  |  |  |
+| `Verifier.Keccak.LinearTransposeE` | K | 1 | 203 | 5 | alloc | `LinearTransposeC` (`Keccak/LinearTranspose/Defs`; `Fail`: `Model.linearTransposeRust ws = none`) | image | `Keccak.LinearTranspose.total_image` | `MemsetGH`, `AbortsH` (`assert_failed`, `panic_bounds_check`), env (`LtData`) |  |
 | `Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3` | K | 1 | 136 | 2 | none | `SumLocalC` (`Keccak/SumLocal/Defs`; `Fail`: `Model.atLocalRust ws zs ls = none`) | image | `Keccak.SumLocal.total_image` | `DotC`, `ClmulC` |  |
 | `Verifier.Keccak.Open` | K | 2 | 1900 | 5 | alloc |  | todo |  |  |  |
 | `Verifier.Keccak.VerifyLayer` | K | 2 | 1850 | 14 | alloc |  | todo |  |  |  |
