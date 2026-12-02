@@ -54,7 +54,7 @@
   ## Main results
 
   * `AllocAt.perm`, `WrN.mono`, `InputAt.keep`, `Saved.keep`, `Fr.keep`, `MemberAtH.keep`, `ResultAt.keep`
-  * `HoldsTH.mono_pre'`, `newFullT_some`: the model's trace succeeds under `Room` for `newP`
+  * `newFullT_some`: the model's trace succeeds under `Room` for `newP`
   * `newContract_of_exact`: `NewContractT` gives `NewContract`
   * `newContractTH_of_exact`: `NewContractT` gives the total form `ContractTH`, stopping with `HeapStop` at `newP`
 -/
@@ -575,18 +575,6 @@ theorem ResultAt.keep {M M' : MachineState} {q : Word} {ms : List (Word × List 
 
 /-! ## The contract from its exact-stop form -/
 
-/-- A stronger precondition. -/
-theorem HoldsTH.mono_pre' {env : EnvH} {p : Lprog (Op Reg) Reg} {f need : Nat}
-    {Pre Pre' : (Reg → Word) → MachineState → Prop}
-    {Post : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
-    {W : (Reg → Word) → MachineState → Word → Prop}
-    {Stop : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
-    (h : HoldsTH env p f need Pre Post W Stop) (hp : ∀ regs m, Pre' regs m → Pre regs m) :
-    HoldsTH env p f need Pre' Post W Stop :=
-  Isa.TContract.mono h
-    (fun _ _ _ _ ⟨⟨he, hs, hst, hpr, hal⟩, hw⟩ => ⟨⟨he, hs, hst, hp _ _ hpr, hal⟩, hw⟩)
-    (fun _ _ _ _ _ _ _ hq => hq) fun _ _ _ _ _ _ _ hs => hs
-
 /-- **`Bytecode::new`'s trace succeeds under the contract's room**, from any ghost allocator in memory. -/
 theorem newFullT_some {env : EnvH} {ws : List Word} {m : MachineState} {g : LHeap} {live : List Hole} {τ : Nat}
     (hA : AllocAt env.alloc m g live) (hτ : g.list.hi ≤ τ) (hroom : Room env.alloc τ (newP ws)) :
@@ -615,7 +603,7 @@ model's trace succeeds, so the run never stops, and the result's buffers end at 
 theorem newContract_of_exact {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} (h : NewContractT env p i need) :
     NewContract env p i need := by
   intro ws live own τ
-  have h1 := HoldsTH.mono_pre' (h ws live own τ) (Pre' := fun regs m => NewPre env ws live own τ regs m ∧
+  have h1 := HoldsTH.mono_pre (h ws live own τ) (Pre' := fun regs m => NewPre env ws live own τ regs m ∧
     HeapPre env.alloc live own τ m ∧ Room env.alloc τ (newP ws)) fun _ _ hp => ⟨hp.1, hp.2.1⟩
   refine (h1.mono_stop (Stop' := fun _ _ _ _ => False) ?_).mono_post ?_ fun _ _ _ _ hw => hw
   · rintro regs m r' m' ⟨-, ⟨g, hA, -, hτ⟩, hroom⟩ ⟨-, hnone⟩
