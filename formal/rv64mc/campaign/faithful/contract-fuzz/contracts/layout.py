@@ -4,7 +4,7 @@
 # (`Rv64mc.Model.Layout`: `colRust`, `prodRust`, `addScaledRust` with `partitionPointRust`, `gpowRust` over
 # `field.e_mul`). `MUT` names a deliberate mutation.
 from llff import align_size
-from contracts.common import Contract, MUT, STACKTOP
+from contracts.common import Contract, MUT, STACKTOP, stop_exact
 from contracts.field import e_mul
 
 M64 = (1 << 64) - 1
@@ -154,6 +154,10 @@ class FreshForm(Contract):
     shape = 'alloc'
     stops = True
 
+    def stop(self, c, x, mem):
+        """`HeapStop`: `a0 = 2` only without `Room` at the peak."""
+        return stop_exact(c, x, self.P(c), False)
+
     def pre(self, c):
         if not hdr_h(c, live_blocks(c), [], c.regs[10], 24):
             return 'HdrH slot'
@@ -220,6 +224,10 @@ class AddScaledC(Contract):
     shape = 'alloc'
     stops = True
 
+    def stop(self, c, x, mem):
+        """`HeapStop`: `a0 = 2` only without `Room` at the peak."""
+        return stop_exact(c, x, self.P(c), False)
+
     def pre(self, c):
         e, x = c.emu, c.regs
         live = live_blocks(c)
@@ -281,6 +289,10 @@ class SpecExtendFormC(Contract):
     modules = ('Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend',)
     shape = 'alloc'
     stops = True
+
+    def stop(self, c, x, mem):
+        """`HeapStop`: `a0 = 2` only without `Room` at the peak."""
+        return stop_exact(c, x, self.P(c), False)
 
     def pre(self, c):
         e, x = c.emu, c.regs
@@ -360,6 +372,10 @@ class ConcatFormC(Contract):
     modules = ('Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat',)
     shape = 'alloc'
     stops = True
+
+    def stop(self, c, x, mem):
+        """`HeapStop`: `a0 = 2` only without `Room` at the peak."""
+        return stop_exact(c, x, self.P(c), False)
 
     def pre(self, c):
         e, x = c.emu, c.regs
