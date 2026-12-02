@@ -33,8 +33,9 @@ and the claimed ones), so every proof the deferring verifier accepts has a strea
 
 namespace LeanVM.Guest.Child
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark
-open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+  Snark Common Common.Parameters Common.Transcript
+open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.KeccakHash Common.KeccakHash
 
 @[expose] public section
 

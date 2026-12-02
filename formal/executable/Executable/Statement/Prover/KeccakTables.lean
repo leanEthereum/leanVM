@@ -15,7 +15,7 @@ weights selected by the bits of a word is a few table reads.
 
 namespace LeanVM.Prover.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Pcs.Prover
+open LeanVM.Parameters LeanVM.Protocol.Verifier Pcs.Prover Common.Parameters
 
 /-! ## Coefficient lists -/
 

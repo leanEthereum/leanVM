@@ -23,7 +23,7 @@ coefficients from those values. Over `E` it runs on each limb, the basis values 
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Polynomial
+open Common.Parameters Polynomial
 
 @[expose] public section
 
@@ -127,7 +127,7 @@ is the descent with the decoder, evaluated (`descendRoundsV_eq`,
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Iop Pcs.Verifier Polynomial
+open Common.Parameters Iop Pcs.Verifier Polynomial
 
 @[expose] public section
 

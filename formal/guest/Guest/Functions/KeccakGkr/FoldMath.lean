@@ -12,7 +12,7 @@ public import Zkvm.FiatShamir.RunWithHash
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier Finset Common.Parameters
 
 @[expose] public section
 

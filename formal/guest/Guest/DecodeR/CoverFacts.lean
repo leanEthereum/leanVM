@@ -19,8 +19,10 @@ with `k` below the memory's size (`cover_gpow_valid`): each slot has its writer 
 namespace LeanVM.Guest.DecodeR
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Guest.Functions.Main LeanVM.Guest.Functions.Digest LeanVM.Guest.Check LeanVM.Guest.Located LeanVM.Ram
-open LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Guest.Functions.Main LeanVM.Guest.Functions.Digest LeanVM.Guest.Check
+  LeanVM.Guest.Located LeanVM.Ram Cost.Ram
+open LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 
@@ -45,7 +47,7 @@ theorem cover_gpow {C : CallRel} {rd : Reader} {σ : Val} (hm : MemOk rd) (MF : 
 theorem total_lt {C : CallRel} {κ : ℕ} (hκ : κ ≤ 30) {L : MemoryImage κ} {σ : Val}
     (MF : MainFacts C L.read σ) : LXS σ + LSS σ < 2 ^ κ := by
   obtain ⟨w, hx, hr⟩ := MF.addr 24 (by simp)
-  rw [Parameters.addressOfIndex, pow_zero, mul_one] at hr
+  rw [Common.Parameters.addressOfIndex, pow_zero, mul_one] at hr
   obtain ⟨i, hi, -⟩ := (read_some_iff (by omega) L _ _).mp hr
   have hpow : 2 ^ κ ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hκ
   have hT := MF.total

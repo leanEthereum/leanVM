@@ -35,8 +35,9 @@ hints exact (`VsKidsExact`, `verifySubGoalsTBR_deployedE`). `mainExactHypL5_of_v
 namespace LeanVM.Guest.Budget
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier (gen)
+open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash Common.KeccakHash
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Guest.End (bytecode bytecode_length)
 open LeanVM.Guest.Functions.Main (VerifySubGoalsTBR ChildListGoalsTBR hKid hMonoX hMonoS xPlan sPlan MainPops pvH
   verifySubGoalsTBR_deployedE)

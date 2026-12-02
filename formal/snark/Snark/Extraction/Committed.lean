@@ -18,7 +18,7 @@ Both are reference definitions, not computable, that the extractors' proofs comp
 
 namespace Snark.Extraction
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open Common.Parameters Common.Transcript Common.Parameters Common
 
 @[expose] public section
 

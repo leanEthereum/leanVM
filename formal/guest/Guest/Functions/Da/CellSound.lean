@@ -21,7 +21,8 @@ words (`cellRef_sat`).
 namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Ref
-open LeanVM.Protocol.KeccakHash LeanVM.Guest.Functions.Digest
+  Common.Parameters
+open LeanVM.Guest.Functions.Digest Common.KeccakHash
 
 /-- A checked map's forward direction, as `Map.pieces_fwd_at` in one piece. -/
 private theorem check_fwd_at {X : Type} [DecidableEq X] [Coded X] {m : Map X} {f : Fn}

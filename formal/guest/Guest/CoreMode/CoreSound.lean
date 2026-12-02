@@ -34,6 +34,7 @@ Its parts: the heap facts and the body's values (`CoreFacts.lean`), the frame's 
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Bridge (AlignCtx Zip ZOk fwdJ flowAtom isaFlowHint stmtsOf stmtsSub zok_stmts Pairs fwdOff_eq
   walk_ret_cons walk_atom_cons pre_eq_ret)
 open LeanVM.Guest.Check (getF)

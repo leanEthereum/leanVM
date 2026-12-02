@@ -37,8 +37,10 @@ do (`aggA0`).
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Guest.Value.Keccak Common Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters Common.Transcript
 open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Da LeanVM.Node
 
 @[expose] public section

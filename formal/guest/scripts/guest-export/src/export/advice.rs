@@ -58,7 +58,7 @@ fn hint_lean(h: &RHint) -> Option<String> {
             end,
             start_inverse,
             tail,
-        } => format!("(.allocFrames {ptr} {size} {end} (LeanVM.Parameters.K.ofBits 0x{:x}) {tail})", start_inverse.0),
+        } => format!("(.allocFrames {ptr} {size} {end} (Common.Parameters.K.ofBits 0x{:x}) {tail})", start_inverse.0),
         RHint::Alloc { ptr, size } => format!("(.alloc {ptr} {size})"),
         RHint::AllocDyn { ptr, size } => format!("(.allocDyn {ptr} {size})"),
         RHint::AllocArm { ptr, sel, sizes } => {

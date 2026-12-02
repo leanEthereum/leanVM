@@ -18,10 +18,12 @@ body, a `case`'s alternative, a body) costs `leaf`, which the enclosing `letIn`,
 pay.
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.CostMachine (Op limbs)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (PrimitiveOperation)
+open Cost.Machine
+open Cost.Machine (Op limbs)
 
 @[expose] public section
 
@@ -130,4 +132,4 @@ end Price
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

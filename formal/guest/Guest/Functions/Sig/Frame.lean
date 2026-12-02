@@ -21,7 +21,7 @@ block of the guest names first form a range `lo ..< hi`, and every value it name
 
 namespace LeanVM.Guest.Functions.Sig
 
-open LeanVM.Guest.Core LeanVM.Parameters
+open LeanVM.Guest.Core LeanVM.Parameters Common.Parameters
 
 @[expose] public section
 

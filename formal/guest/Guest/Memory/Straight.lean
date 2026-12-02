@@ -26,8 +26,8 @@ callee its selector picks (`walk_dispatch`, `pick_eq`).
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol.Verifier (gen)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open Common.Parameters (gen)
 
 @[expose] public section
 
@@ -220,7 +220,7 @@ theorem holds_atoms {rd : Reader} {σ : Val} {as : List Atom} (h : ∀ a ∈ as,
   exact h a ha
 
 theorem gpow_add' (a b : ℕ) : addressOfIndex a * addressOfIndex b = addressOfIndex (a + b) := by
-  simp [Parameters.addressOfIndex, pow_add]
+  simp [Common.Parameters.addressOfIndex, pow_add]
 
 /-! ## Straight bodies with calls -/
 

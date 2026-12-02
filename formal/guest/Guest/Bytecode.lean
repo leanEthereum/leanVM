@@ -35,7 +35,7 @@ evaluating that one instruction, never the program.
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 @[expose] public section
 

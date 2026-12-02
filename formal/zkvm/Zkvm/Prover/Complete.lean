@@ -27,9 +27,10 @@ leanVM is a Fiat-Shamir argument (`leanVmArgument`, `Zkvm/Statement/LeanVm.lean`
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Common
+  Common.Parameters
 open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.EndToEnd.Complete Common.KeccakHash
 open scoped ENNReal
 
 /-- The verifier's program reads first. -/

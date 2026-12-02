@@ -27,7 +27,7 @@ The verifier program's sumcheck (`Iop.sumcheck`, `crates/verifier/src/transcript
 
 namespace Snark.Piop
 
-open LeanVM.Parameters LeanVM.Protocol.Compile Iop Iop.VerifierProgram
+open Common.Parameters Common.Transcript Iop Iop.VerifierProgram Common.Grinding
 open Snark.Gadgets (roundError sumcheckLead sumcheckLead_le sumcheckSpecC candsOne
   cDoom_one_iff candsStable_const candsBounded_one vecOf toList_vecOf toMessage wireDomain
   evaluate_toMessage)

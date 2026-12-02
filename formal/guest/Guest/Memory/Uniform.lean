@@ -47,8 +47,8 @@ allocator's.
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Common.Parameters
+open Common.Parameters (gen)
 
 @[expose] public section
 
@@ -140,6 +140,7 @@ end LeanVM.Guest.Functions.Main
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section

@@ -58,7 +58,7 @@ through compiled evaluation (`#guard` under `meta import`).
 Clean's `FiniteField K` (`instFiniteFieldK`) is in a separate module of leanVM's project, keeping the field carrier independent of that interface for the Semantics layer.
 -/
 
-namespace LeanVM.Parameters
+namespace Common.Parameters
 
 @[expose] public section
 
@@ -207,11 +207,11 @@ theorem K.pow_two_pow_sixtyFour (a : K) : a ^ 2 ^ 64 = a := by
   exact h
 
 end
-end LeanVM.Parameters
+end Common.Parameters
 
-namespace LeanVM.Protocol
+namespace Common.Parameters
 
-open LeanVM.Parameters
+open Common.Parameters
 
 /-- `|E| = 2^128`: the size of the challenge space in every error bound. -/
 public theorem card_E : Fintype.card E = 2 ^ 128 := by
@@ -219,4 +219,4 @@ public theorem card_E : Fintype.card E = 2 ^ 128 := by
   show (2 ^ 64) ^ 2 = 2 ^ 128
   norm_num
 
-end LeanVM.Protocol
+end Common.Parameters

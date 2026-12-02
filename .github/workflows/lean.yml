@@ -54,8 +54,9 @@ jobs:
       # No project imports a module of a project it does not require by the lakefiles, and the statements import
       # Mathlib, VCVio, CompPoly, `fast_fields` and statements, nothing of the proofs, and `import all` only of the
       # guest's generated data (`Guest.Statement.Data`), read from each file's header (`layering-scan.py`).
-      # `fast_fields` imports only Mathlib, CompPoly and itself; an indented import line counts too.
-      - name: Keep each project to the projects it requires, and the statements apart from the proofs
+      # `fast_fields` imports only Mathlib, CompPoly and itself; an indented import line counts too. The generic
+      # layers (`common`, `cost`, `iop`, `pcs`, `snark`) name none of the instance (`LeanVM`) (`layering-scan.py`).
+      - name: Keep each project to the projects it requires, the statements apart from the proofs, and the generic layers generic
         run: |
           python3 -I formal/tools/layering-scan.py formal
           ! grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake formal/fast_fields \

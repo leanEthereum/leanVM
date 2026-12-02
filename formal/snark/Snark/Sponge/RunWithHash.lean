@@ -23,13 +23,13 @@ Each definition here is the statement's with a hash `H : Bytes → m Digest256` 
 (`verifyWithHash`, `verifyDeferredWithHash`, `seedWithHash`) are in leanVM's project.
 -/
 
-open Iop LeanVM.Protocol LeanVM.Protocol.Compile
+open Iop Common.Transcript Common
 
 @[expose] public section
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.KeccakHash
 
 section Run
 
@@ -200,8 +200,8 @@ end Snark
 
 namespace Snark
 
-open LeanVM.Parameters
-open LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open Common.Parameters
+open Common Common.KeccakHash
 
 section Hash
 

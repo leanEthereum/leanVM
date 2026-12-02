@@ -45,7 +45,7 @@ open scoped List
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 open Air.Flat (Component EnsembleWitness)
 
 /-! ## What the bus carries -/

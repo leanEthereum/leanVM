@@ -42,8 +42,8 @@ asserts it, and here a missing element would leave its coefficient out.
 
 namespace Pcs.Verifier
 
-open LeanVM.Parameters Pcs.Parameters Iop
-open LeanVM.Semantics
+open Common.Parameters Pcs.Parameters Iop
+open Common
 
 /-- The loop of `sampleQueries`: each sample yields up to `128 / depth` positions of `depth`
 bits, low bits first, from the 128-bit integer of its two limbs. -/

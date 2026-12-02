@@ -18,8 +18,11 @@ statement's (`decoderBudget_le_statement`).
 
 namespace LeanVM.Ram.End
 
+open Cost.Ram
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Node LeanVM.Guest LeanVM.Guest.End
-open LeanVM.Ram.Lang (MachineProgram encodeValue)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineProgram encodeValue)
 
 @[expose] public section
 
@@ -35,10 +38,10 @@ structure DecoderFacts (P : MachineProgram) (decoder : Execution guestProgram �
   price : Execution guestProgram → ℕ
   spec : ∀ input t, ValidExecution guestProgram input t → WithinLimits t → ∃ d, RunsBodyS P 0 Dict.empty
     [encodeValue (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray]
-    (encodeValue (CostMachine.encode (decoder t))) d (price t)
+    (encodeValue (Cost.Machine.encode (decoder t))) d (price t)
   price_le : ∀ input t, ValidExecution guestProgram input t → WithinLimits t →
     price t ≤ Dec.parse * (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).length +
-      Dec.core t.stepCount t.logMemorySize + Dec.flat * (CostMachine.encode (decoder t)).length
+      Dec.core t.stepCount t.logMemorySize + Dec.flat * (Cost.Machine.encode (decoder t)).length
 
 /-- **`GuestKnowledgeSoundness` of the compiled decoder**, from its facts, its decodings
 explaining the input and short (`DecodingShort`). -/

@@ -36,7 +36,8 @@ bus point (`g_bus_mu`) or of the tables' point (`g_zc_n`), at most `40` long.
 namespace LeanVM.Guest.Res
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Functions
-open LeanVM.Protocol Iop Snark LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Protocol Iop Snark LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 
@@ -63,12 +64,15 @@ end LeanVM.Guest.Res
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core
+  LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.BytecodeLevel (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
 open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (Wit expFacts dimFacts
   claimPairs busPairs tabPairs TermFront)
-open LeanVM.Protocol.Verifier (gen Layout BusResult ColumnClaim)
+open Common.Parameters
+open LeanVM.Protocol.Verifier (Layout BusResult ColumnClaim)
+open Common.Parameters (gen)
 open LeanVM.Prover.Exec
 
 @[expose] public section

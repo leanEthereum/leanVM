@@ -18,7 +18,8 @@ does an event that is no atom or call; `writtenC_prefix`: written before, writte
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Bridge
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  LeanVM.Guest.Bridge Common.Parameters
 
 @[expose] public section
 

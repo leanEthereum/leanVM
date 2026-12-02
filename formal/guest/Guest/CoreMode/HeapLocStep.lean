@@ -762,7 +762,7 @@ inductive StmtV (g : G) (q : ℕ) (s : Stmt) (c : Ctx) (cn : Cn) (cu : Cur) (x k
       fld x 233 18446744073709551616 = defSc q c →
       (pk2V d s0 (fld x 25 18446744073709551616) = true ∨ pk2V s0 d (fld x 25 18446744073709551616) = true) →
       StmtV g q s c cn cu x k (cn.setE (cn.nE + 1)) cu .none
-  | const {d : V} {e : LeanVM.Parameters.E} : s = .atom (.const d e) → k = 10 → fld x 89 1048576 = cn.nE →
+  | const {d : V} {e : Common.Parameters.E} : s = .atom (.const d e) → k = 10 → fld x 89 1048576 = cn.nE →
       fld x 233 18446744073709551616 = defSc q c → vIs d (fld x 169 18446744073709551616) = true →
       powOf g.pows e = some (fld x 25 18446744073709551616) → StmtV g q s c cn cu x k (cn.setE (cn.nE + 1)) cu .none
   | add {d a b : V} : s = .atom (.add d a b) → k = 24 → cn.k = 0 → fld x 89 1048576 = cn.nA →

@@ -19,7 +19,8 @@ public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.BytecodeLevel
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  LeanVM.Guest.BytecodeLevel Common.Parameters
 open LeanVM.Guest.Check (getF getF_eq)
 
 @[expose] public section
@@ -106,7 +107,7 @@ theorem jumpCells_of (hT : T.name = fn_idx% «main») (hH : HonestAt coreProgram
       simp [PC.word]
     · rename_i hso
       rw [(hstatB (statOf_ofData hso)).1, hmain hz]
-      simp only [PC.word, imm_one, addressOfIndex, pow_zero, LeanVM.Parameters.ofK_one]
+      simp only [PC.word, imm_one, addressOfIndex, pow_zero, Common.Parameters.ofK_one]
     · cases hz
   case pcw =>
     intro o t hz

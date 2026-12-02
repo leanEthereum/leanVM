@@ -15,7 +15,7 @@ sees no hash or permutation answer but the challenges and its own matrices' rows
 
 namespace Iop
 
-open LeanVM.Parameters
+open Common.Parameters
 
 /-- A committed matrix: the row at each position; one of `2^height` rows is read at its first
 `2^height` positions. -/
@@ -25,7 +25,7 @@ end Iop
 
 namespace Iop.Prover
 
-open LeanVM.Parameters
+open Common.Parameters
 
 /-- An honest prover as a program of its own moves. -/
 inductive Script (α : Type) : Type where

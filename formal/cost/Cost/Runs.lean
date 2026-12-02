@@ -34,10 +34,12 @@ token, `dictToken`: its contents are the judgment's.
 Every judgment is monotone in its price (`RunsS.mono`, …): the prices are upper bounds.
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation MachineEncoding)
-open LeanVM.CostMachine (Instruction Program State Op limbs)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation MachineEncoding)
+open Cost.Machine
+open Cost.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
 
@@ -97,7 +99,7 @@ def scalarResult : PrimitiveOperation → ℕ → ℕ → Option MachineValue
   | .multiply, a, b => some (.nat (a * b))
   | .divide, a, b => some (.nat (a / b))
   | .modulo, a, b => some (.nat (a % b))
-  | .carrylessMultiply, a, b => some (.nat (CostMachine.carryless a b))
+  | .carrylessMultiply, a, b => some (.nat (Machine.carryless a b))
   | _, _, _ => none
 
 
@@ -334,4 +336,4 @@ theorem RunsBody.induction {P : MachineProgram} {f : ℕ} {α : Type} (m : α �
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

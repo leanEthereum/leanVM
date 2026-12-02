@@ -32,7 +32,7 @@ values before the outputs, `size = 3`).
 
 namespace LeanVM.Guest.Functions.Sig
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
+open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters Common.Parameters
 
 @[expose] public section
 

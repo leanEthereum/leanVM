@@ -24,6 +24,7 @@ of constant bounds `RW` is its heap run written (`rw_slot`, `slot_rw`), its poin
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Prover.Exec (St Fine refMem maxCells Mem gpow_inj Mem.get_of_written Agree refRd_img)
 open LeanVM.Guest.Mode (Names written_mono MonoVal BsVal BaseVal IdxVal HW RW)
 
@@ -133,7 +134,7 @@ theorem slot_hw {s : St} {ws : List E} {m : Mode.Mono} {c : CCell} (hm : monoC m
   exact ⟨_, x, monoVal_slot' hm hc, hx, hw⟩
 
 theorem addr_mod (n : ℕ) : addressOfIndex (n % (2 ^ 64 - 1)) = addressOfIndex n := by
-  show Parameters.g ^ _ = Parameters.g ^ _
+  show Common.Parameters.g ^ _ = Common.Parameters.g ^ _
   rw [← orderOf_g, pow_mod_orderOf]
 
 theorem rngC_spec {r : Mode.Rng} {q : CRun} (h : rngC r = some q) :

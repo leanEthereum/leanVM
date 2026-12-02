@@ -27,9 +27,11 @@ decode:
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Extractor
-open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters _root_.Pcs.Parameters _root_.LeanVM.Protocol LeanVM.Ram.Auto.LeanVM.Protocol _root_.Pcs _root_.LeanVM.Extraction LeanVM.Ram.Auto.LeanVM.Extraction LeanVM.Extraction.AgreementSet.Direct
-open _root_.LeanVM.Protocol.EndToEnd.Sound LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound
+open LeanVM.Ram.Price Cost.Ram.Auto LeanVM.Ram.Extractor
+open _root_.LeanVM.Parameters _root_.Pcs.Parameters _root_.LeanVM.Protocol
+  Cost.Ram.Auto.LeanVM.Protocol _root_.Pcs _root_.LeanVM.Extraction Cost.Ram.Auto.LeanVM.Extraction
+  LeanVM.Extraction.AgreementSet.Direct Common Common.Parameters
+open _root_.LeanVM.Protocol.EndToEnd.Sound Cost.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound
 
 @[expose] public section
 
@@ -70,7 +72,7 @@ theorem admissible_bounds {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {
 
 /-- **The words on the body's roots**: at most `2^21·2^μ`, the preimage lookups on `d` within
 their model. -/
-theorem wordsGoD_total_le {d : LeanVM.Ram.Dict}
+theorem wordsGoD_total_le {d : Cost.Ram.Dict}
     (hpre : ∀ dg len, preimageInDC.price d dg len ≤ preimageInM len) {bc : List K}
     {h : List EvP} {lay : Fast.LayoutLite} {ρ : ℕ} (hd : AgreementSet.decSizesL bc h = some (lay, ρ))
     {roots : List (Digest256 × ℕ × ℕ)} (hr : roots.map Prod.snd = commitShapes (AgreementSet.skBodyL lay ρ)) :
@@ -114,7 +116,7 @@ theorem capOf_total_le {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {ρ 
 /-- **The words the extractor reads are shaped**: on the roots the body's replay appends. -/
 theorem wordsGoD_shaped {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {ρ : ℕ}
     (hd : AgreementSet.decSizesL bc h = some (lay, ρ)) {roots : List (Digest256 × ℕ × ℕ)}
-    (hr : roots.map Prod.snd = commitShapes (AgreementSet.skBodyL lay ρ)) (d : LeanVM.Ram.Dict) :
+    (hr : roots.map Prod.snd = commitShapes (AgreementSet.skBodyL lay ρ)) (d : Cost.Ram.Dict) :
     WordsShaped lay.stackLog ρ (wordsGoD d lay.stackLog ρ 0 roots) := by
   obtain ⟨hμ, hρ⟩ := admissible_bounds hd
   have hok := (shapeOK_of_admissible hμ hρ).1

@@ -13,7 +13,7 @@ them.
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Compile
+namespace Common.Grinding
 
 /-- Every verifier message's round-by-round error, after its grind, is at most
 `2^-securityBits`. -/
@@ -24,6 +24,6 @@ def securityBits : ℕ := 125
 def grindingBits (numerator : ℕ) : ℕ :=
   (if numerator ≤ 1 then 0 else Nat.log2 (numerator - 1) + 1) - (128 - securityBits)
 
-end LeanVM.Protocol.Compile
+end Common.Grinding
 
 end

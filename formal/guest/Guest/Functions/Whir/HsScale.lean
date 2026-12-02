@@ -33,7 +33,7 @@ With `NovelEval.residual_high_eq` and `NovelEval.novelSum_eq_novelEval` these tu
 
 namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Protocol Pcs LeanVM.Guest.Functions
+open LeanVM.Parameters LeanVM.Protocol Pcs LeanVM.Guest.Functions Common.Parameters
 
 @[expose] public section
 

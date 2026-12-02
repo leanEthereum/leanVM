@@ -40,7 +40,9 @@ frame once (`vsPiOfM`, `vsPiOfAt`); `vsPiOfA_tabs`: at `whirTabs` it is `vsPiOfN
 namespace LeanVM.Guest.Fast
 
 open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir
-open LeanVM.Guest.Functions.VerifySub LeanVM.Guest.Functions.Sig LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Guest.Functions.VerifySub LeanVM.Guest.Functions.Sig LeanVM.Protocol.Compile Iop
+  LeanVM.Protocol.Verifier Common.Parameters Common.Transcript
 
 @[expose] public section
 
@@ -158,25 +160,25 @@ theorem vsPiOfN_eq (rd : Reader) (σ : Val) (Fm : FrameMap) :
 memory has none). -/
 def wordsFrom (rd : Reader) : K → ℕ → List E
   | _, 0 => []
-  | a, n + 1 => (rd a).getD 0 :: wordsFrom rd (a * Parameters.g) n
+  | a, n + 1 => (rd a).getD 0 :: wordsFrom rd (a * Common.Parameters.g) n
 
 theorem wordsFrom_gpow (rd : Reader) (a : K) : ∀ n k, wordsFrom rd (a *
-    Parameters.addressOfIndex k) n =
-    (List.range' k n).map fun i ↦ (rd (a * Parameters.addressOfIndex i)).getD 0
+    Common.Parameters.addressOfIndex k) n =
+    (List.range' k n).map fun i ↦ (rd (a * Common.Parameters.addressOfIndex i)).getD 0
   | 0, _ => rfl
   | n + 1, k => by
     rw [wordsFrom, List.range'_succ, List.map_cons,
-      show a * Parameters.addressOfIndex k * Parameters.g = a * Parameters.addressOfIndex (k + 1) by
-        show a * Parameters.g ^ k * Parameters.g = a * Parameters.g ^ (k + 1)
+      show a * Common.Parameters.addressOfIndex k * Common.Parameters.g = a * Common.Parameters.addressOfIndex (k + 1) by
+        show a * Common.Parameters.g ^ k * Common.Parameters.g = a * Common.Parameters.g ^ (k + 1)
         rw [pow_succ, mul_assoc],
       wordsFrom_gpow rd a n (k + 1)]
 
 theorem wordsFrom_eq (rd : Reader) (a : K) (n : ℕ) :
-    wordsFrom rd a n = (List.range n).map fun i ↦ (rd (a * Parameters.addressOfIndex i)).getD
+    wordsFrom rd a n = (List.range n).map fun i ↦ (rd (a * Common.Parameters.addressOfIndex i)).getD
         0 := by
   have h := wordsFrom_gpow rd a n 0
-  rw [show a * Parameters.addressOfIndex 0 = a
-      by show a * Parameters.g ^ 0 = a; rw [pow_zero, mul_one]] at h
+  rw [show a * Common.Parameters.addressOfIndex 0 = a
+      by show a * Common.Parameters.g ^ 0 = a; rw [pow_zero, mul_one]] at h
   rw [h, List.range_eq_range']
 
 theorem readN_eq_wordsAt (rd : Reader) (p : E) (n : ℕ) : readN rd p n = wordsAt rd p n := rfl
@@ -191,14 +193,14 @@ theorem wordsAt_eq_wordsFrom (rd : Reader) (p : E) (n : ℕ) :
 `lanes`: `logGTWith`), each address the last's times `g` (`0` where the memory has none). -/
 def winLogsFrom (lanes : List ℕ) (rd : Reader) : K → ℕ → List ℕ
   | _, 0 => []
-  | a, n + 1 => logGTWith lanes ((rd a).getD 0) 128 :: winLogsFrom lanes rd (a * Parameters.g) n
+  | a, n + 1 => logGTWith lanes ((rd a).getD 0) 128 :: winLogsFrom lanes rd (a * Common.Parameters.g) n
 
 theorem winLogsFrom_eq_map (lanes : List ℕ) (rd : Reader) :
     ∀ (a : K) (n : ℕ), winLogsFrom lanes rd a n =
       (wordsFrom rd a n).map fun w ↦ logGTWith lanes w 128
   | _, 0 => rfl
   | a, n + 1 => by
-    rw [winLogsFrom, wordsFrom, List.map_cons, winLogsFrom_eq_map lanes rd (a * Parameters.g) n]
+    rw [winLogsFrom, wordsFrom, List.map_cons, winLogsFrom_eq_map lanes rd (a * Common.Parameters.g) n]
 
 /-- `gLog7` off the lanes. -/
 theorem gLog7_eq_logGT (x : E) : gLog7 x = logGT x 128 := by
@@ -335,7 +337,7 @@ def levelOsAt (lanes : List ℕ) (rd : Reader) (fr : Val) (Vn : NFrames) (c : Os
 /-- The `opening_queries` call's argument words (`osOqArgs`), the powers of `g` taken in `K`. -/
 def oqCallArgs (fr : Val) (A : List E) (N odd : ℕ) : List E :=
   [fr (.n 13), fr (.n 15), A.getD 1 0, A.getD 2 0, A.getD 3 0, A.getD 4 0, A.getD 5 0,
-    ofK (Parameters.g ^ N), ofK (Parameters.g ^ odd)]
+    ofK (Common.Parameters.g ^ N), ofK (Common.Parameters.g ^ odd)]
 
 theorem oqCallArgs_eq (fr : Val) (A : List E) (N odd : ℕ) :
     oqCallArgs fr A N odd = osOqArgs fr A N odd := by

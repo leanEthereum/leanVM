@@ -30,7 +30,7 @@ open scoped ENNReal
 namespace LeanVM.Rpm
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.EndToEnd.Complete
+open LeanVM.Protocol.Verifier Common.KeccakHash LeanVM.Protocol.EndToEnd.Complete
 open Snark (KeccakCalls)
 open Common (queryPermutation lazyRandomPermutationOracles runWithRandomPermutation)
 

@@ -29,8 +29,8 @@ Outside those, the adversary's answers cover the extractor's queries (`CutContra
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop Snark.Rom LeanVM.Protocol
-open LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.Transcript Iop Snark.Rom
+open Common.KeccakHash
 open Snark.Rom (cacheOf map_run_simulateQ_loggedRO_nil map_run_simulateQ_loggedRO)
 open OracleComp OracleSpec
 open scoped ENNReal

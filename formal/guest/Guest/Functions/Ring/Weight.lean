@@ -29,7 +29,8 @@ With `p = 1 + r'` the factor is `1 + r_n^(2^k) + r'_n`, so the sum is
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+  Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
 
 @[expose] public section
 

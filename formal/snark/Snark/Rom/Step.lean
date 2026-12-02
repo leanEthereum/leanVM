@@ -42,7 +42,7 @@ The proof (see `Snark.Rom.Potential` for the terms):
 
 namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop LeanVM.Protocol LeanVM.Protocol.Compile
+open Common.Parameters Common Common.KeccakHash Iop Common.Transcript
 open scoped ENNReal
 
 @[expose] public section

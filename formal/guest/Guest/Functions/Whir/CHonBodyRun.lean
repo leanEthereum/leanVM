@@ -25,8 +25,10 @@ and gives `OsOutA` (`body_of`, the levels by `LvFacts.levels`, the closing round
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier Iop
+  Common.KeccakHash
+open LeanVM.Protocol.Verifier Iop Common.Parameters
 
 @[expose] public section
 

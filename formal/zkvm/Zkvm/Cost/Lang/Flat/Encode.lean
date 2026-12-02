@@ -12,14 +12,15 @@ the list that follows its numbers (`tail`) and conses onto it, so every number i
 list is its length, then its elements by structural recursion; a function of `Fin n` its values
 from index `i` on, by recursion on `n - i`; no type class.
 
-`flatExecution t = CostMachine.encode t` (`flatExecution_eq`): the memory's log-size, its words'
+`flatExecution t = Cost.Machine.encode t` (`flatExecution_eq`): the memory's log-size, its words'
 limbs, the steps. A decoding's encoders are `Guest/Cost/Lang/Flat/Encode.lean`'s.
 -/
 
 namespace LeanVM.Ram.Lang.Flat
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.CostMachine
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Common Common.Parameters
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.CostMachine Common.Transcript
+  Cost.Machine
 
 @[expose] public section
 

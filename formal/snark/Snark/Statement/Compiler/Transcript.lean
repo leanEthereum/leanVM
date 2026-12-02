@@ -33,14 +33,14 @@ computable and deterministic.
   hash.
 -/
 
-open Iop LeanVM.Protocol.Compile
+open Iop Common.Transcript
 
 @[expose] public section
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
-open LeanVM.Protocol.KeccakHash
+open Common.Parameters Common
+open Common.KeccakHash
 open Common (OracleQueryLog PermutationQuery PermutationEdges)
 
 /-! ## The permutation queries -/
@@ -110,7 +110,7 @@ end Snark
 
 namespace Snark.Rpm
 
-open LeanVM.Semantics
+open Common
 
 /-- **The answer of the first forward query of a transcript at `x`.** -/
 def firstForward (T : List (Common.PermutationQuery KeccakState × KeccakState)) (x : KeccakState) :
@@ -121,8 +121,8 @@ end Snark.Rpm
 
 namespace Snark.Extraction
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
-open LeanVM.Protocol.KeccakHash
+open Common.Parameters Common
+open Common.KeccakHash
 
 /-! ## The committed word -/
 
@@ -192,7 +192,7 @@ end Snark.Extraction
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.KeccakHash
 
 /-! ## The replay -/
 

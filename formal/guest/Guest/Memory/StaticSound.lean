@@ -29,7 +29,7 @@ satisfies `Bound`, by induction on the instances, a loop helper's iterations one
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 
 @[expose] public section
 
@@ -65,7 +65,7 @@ theorem constOk_spec {w : E} {e : ℕ} (h : constOk w e = true) : w = ofK (addre
     split at h0
     · rename_i h64
       rw [decide_eq_true_eq] at h0
-      rw [h0, Parameters.addressOfIndex, g_pow_eq_ofBits h64]
+      rw [h0, Common.Parameters.addressOfIndex, g_pow_eq_ofBits h64]
     · rw [decide_eq_true_eq] at h0
       rw [h0, Pow.ofBits_gpowM he]
   refine ⟨E.ext fun i => ?_, he⟩
@@ -1374,7 +1374,7 @@ theorem defAtom_const {d x : V} {w : E} {l : List Stmt} (h : defAtom d l = some 
   (vBeq_iff (a := x) (b := d)).1 (defAtom_spec h).2
 
 theorem gpow_succ' (a : ℕ) : addressOfIndex a * addressOfIndex 1 = addressOfIndex (a + 1) := by
-  simp [Parameters.addressOfIndex, pow_add]
+  simp [Common.Parameters.addressOfIndex, pow_add]
 
 variable {rd : Reader} {pre : List Stmt} {es : List Ev}
 

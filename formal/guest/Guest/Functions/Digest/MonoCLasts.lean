@@ -24,8 +24,10 @@ region is `g^(mStart o (s + k))`, range-checked against `limit = g^L` (reading b
 
 namespace LeanVM.Guest.Functions.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Guest.Value.Keccak Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.KeccakHash Common.Parameters
 open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest.Functions (CompleteAtD CompleteAtDTB Returns LowDef)
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)

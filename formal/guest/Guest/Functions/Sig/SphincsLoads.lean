@@ -19,7 +19,7 @@ public import Guest.Functions.Sig.SphincsCompleteSpec
 
 namespace LeanVM.Guest.Functions.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core Common.Parameters
 open LeanVM.Guest.Memory
 
 @[expose] public section

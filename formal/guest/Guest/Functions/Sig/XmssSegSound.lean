@@ -32,7 +32,8 @@ message, the top over the bottom root, asserted to be the claim's first cell.
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 

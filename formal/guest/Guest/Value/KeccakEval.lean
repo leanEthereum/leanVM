@@ -32,7 +32,7 @@ A constant is then checked as `keccakF1600 a = b ↔ keccakFN (toNats a) = toNat
 
 namespace LeanVM.Guest.Value.KeccakEval
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash
+open Common.Parameters Common Common.KeccakHash Snark.KeccakHash
 
 @[expose] public section
 
@@ -134,13 +134,13 @@ theorem rotN_toNat (x : UInt64) {n : ℕ} (hn : n < 64) :
 /-- **The round on natural numbers is `Keccak.round`.** -/
 theorem roundN_toNats (a : KeccakState) (rc : UInt64) :
     roundN (toNats a) rc.toNat = toNats (Keccak.round a rc) := by
-  rw [LeanVM.Fast.Keccak.round_eq_roundLanes]
+  rw [Common.Fast.Keccak.round_eq_roundLanes]
   obtain ⟨⟨l⟩, hl⟩ := a
   rcases l with _ | ⟨a0, _ | ⟨a1, _ | ⟨a2, _ | ⟨a3, _ | ⟨a4, _ | ⟨a5, _ | ⟨a6, _ | ⟨a7, _ | ⟨a8, _ |
     ⟨a9, _ | ⟨a10, _ | ⟨a11, _ | ⟨a12, _ | ⟨a13, _ | ⟨a14, _ | ⟨a15, _ | ⟨a16, _ | ⟨a17, _ | ⟨a18, _
     | ⟨a19, _ | ⟨a20, _ | ⟨a21, _ | ⟨a22, _ | ⟨a23, _ | ⟨a24, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
   all_goals try (simp at hl; done)
-  simp only [toNats, LeanVM.Fast.Keccak.roundLanes, Keccak.lane]
+  simp only [toNats, Common.Fast.Keccak.roundLanes, Keccak.lane]
   simp [roundN, notN, UInt64.toNat_xor, UInt64.toNat_and, rotN_toNat]
 
 /-! ## Keccak-f[1600] -/

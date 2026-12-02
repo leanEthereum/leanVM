@@ -36,8 +36,9 @@ collision (`Child.acceptableChildren_or_collide`).
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Common
+  Common.KeccakHash Common.Parameters
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Node Common.Transcript
 
 namespace Coverage
 

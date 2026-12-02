@@ -47,9 +47,12 @@ open Iop Snark
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
+open Common
+
 open Iop.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open Iop.Prover (Commits Follows)
 open LeanVM.Protocol.KeccakGkr Finset

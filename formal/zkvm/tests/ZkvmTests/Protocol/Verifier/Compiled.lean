@@ -27,7 +27,8 @@ sizes (memory `2^16`, the row counts `4, 2, 2, 4, 4, 8`, the rate exponent), two
 namespace LeanVMTests.Protocol.Verifier.Compiled
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Snark LeanVM.Protocol.Verifier Pcs.Verifier
-open LeanVM.Protocol.Compile Iop LeanVM.Protocol.KeccakHash
+  Common Common.Parameters
+open LeanVM.Protocol.Compile Iop Common.KeccakHash
 
 /-- The driver's 64-bit word generator. -/
 def fw (k lane : ℕ) : ℕ :=

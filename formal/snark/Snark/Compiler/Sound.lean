@@ -46,7 +46,7 @@ open Iop.VerifierProgram (bind_eq_ret_iff eq_of_after_ret retSplit_eq_none_of_af
 
 namespace Snark
 
-open LeanVM.Parameters
+open Common.Parameters
 open scoped ENNReal
 
 @[expose] public section
@@ -120,7 +120,7 @@ end Snark
 
 namespace Snark
 
-open LeanVM.Parameters
+open Common.Parameters
 open Iop
 open Iop.PolyCommitment (oodError)
 open scoped ENNReal

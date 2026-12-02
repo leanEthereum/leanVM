@@ -24,7 +24,7 @@ pull side reloads the index values and the memory values from where the push sid
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Verifier Iop
 
 @[expose] public section
@@ -32,7 +32,7 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier Iop
 theorem vt_index_arm {rd : Reader} {σ : Val} {v r : ℕ} {point : List E} {κ : ℕ}
     (hz : ReadsAt rd (σ (.n (val% «verify_tables» "zeta"))) point) (hκ : κ ≤ point.length) (hκ34 : κ < 34)
     (hv : σ (.n v) = gen ^ κ)
-    (hd : ∃ (j : ℕ) (h : j < vtImNames.length), σ (.n v) = ofK (Parameters.addressOfIndex j) ∧
+    (hd : ∃ (j : ℕ) (h : j < vtImNames.length), σ (.n v) = ofK (Common.Parameters.addressOfIndex j) ∧
       coreProgram.Rel rd vtImNames[j] ([V.n (val% «verify_tables» "zeta")].map σ) ([V.n r].map σ)) :
     σ (.n r) = indexMle (point.take κ) := by
   obtain ⟨j, hj, hjv, hrel⟩ := hd

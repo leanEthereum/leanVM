@@ -42,6 +42,7 @@ the decided check. The instances are `WalkOq*.lean`.
 namespace LeanVM.Guest.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
+  Common.Parameters
 open LeanVM.Guest.Functions
 
 @[expose] public section
@@ -118,18 +119,18 @@ theorem walkSem_oq3 {odd : ℕ} (ho : odd < 2) (pd : ℕ) (rd : Reader) (ws : Li
 
 /-- **`odd_g`'s tag**: `1` or `g`. -/
 theorem semRel0_odd (rd : Reader) (ws : List E) :
-    SemRel0 glob tagOdd rd ws ↔ ws.getD 0 0 = 1 ∨ ws.getD 0 0 = Protocol.Verifier.gen := by
+    SemRel0 glob tagOdd rd ws ↔ ws.getD 0 0 = 1 ∨ ws.getD 0 0 = Common.Parameters.gen := by
   exact semRel0_walk (t := tagOdd) (by decide) (by decide) rd ws
 
 theorem semRel_odd (rd : Reader) (ws : List E) :
-    SemRel glob tagOdd rd ws ↔ ws.getD 0 0 = 1 ∨ ws.getD 0 0 = Protocol.Verifier.gen := by
+    SemRel glob tagOdd rd ws ↔ ws.getD 0 0 = 1 ∨ ws.getD 0 0 = Common.Parameters.gen := by
   rw [semRel_lt (by decide), semRel0_odd]
 
 /-- **`level_queries`' tag**: `OqMainWins` of its walk on the tuple's one word, at `g^n`. -/
 theorem semRel_lq {n odd base d cd : ℕ} (ho : odd < 2) (hb : base < 2) (hc : cd < 64) (hd : d < 64)
     (hn : n < 992) (rd : Reader) (ws : List E) :
     SemRel glob (lqTag n odd base d cd) rd ws ↔
-      OqMainWins rd d cd odd base (ws.getD 0 0) (Protocol.Verifier.gen ^ n) := by
+      OqMainWins rd d cd odd base (ws.getD 0 0) (Common.Parameters.gen ^ n) := by
   have hw := walkTag_lt (kind := 2 + base) (by omega) ho hc hd
   have hw2 := walkTag_ge (2 + base) odd d cd
   have hlt : lqTag n odd base d cd < 2 ^ 26 := by unfold lqTag; omega
@@ -307,7 +308,7 @@ theorem main_cutsKnown {j : ℕ} {s : Oq} {loop : FnId} (hb : (coreOf j).body = 
         · simp
         · simp
       exact ((semRel_oq (by decide) ho hpd _ _).trans (walkSem_oq3 ho _ _ _)).mp (hsem' _ hm)
-    have hU : valG L fp (certOf j) (.n oqMOdd) = 1 ∨ valG L fp (certOf j) (.n oqMOdd) = Protocol.Verifier.gen :=
+    have hU : valG L fp (certOf j) (.n oqMOdd) = 1 ∨ valG L fp (certOf j) (.n oqMOdd) = Common.Parameters.gen :=
       (semRel_odd _ _).mp (hsem' (tagOdd, [(certOf j).locs.getD oqMOdd 0]) (by simp))
     refine ⟨by rw [hkn]; intro _ h; simp at h, fun m hm q v hq hv ↦ ?_, fun t ht ↦ ?_⟩
     · have h := hki m hm
@@ -319,7 +320,7 @@ theorem main_cutsKnown {j : ℕ} {s : Oq} {loop : FnId} (hb : (coreOf j).body = 
       exact ⟨e, lt_of_lt_of_le he hle, rfl⟩
     · obtain ⟨⟨⟨ht1, hlen⟩, ht2⟩, ht0, hst⟩ := hsm t ht
       rw [ht1, semRel_impK (by have := oqTag_lt (kind := 1) (odd := 0) (by decide) (by decide) hpd; omega)
-        (by decide), (Exec.imm_of_ofBits rfl).trans LeanVM.Parameters.ofK_one, semRel0_oq (by decide) (by decide) hpd,
+        (by decide), (Exec.imm_of_ofBits rfl).trans Common.Parameters.ofK_one, semRel0_oq (by decide) (by decide) hpd,
         walkSem_oq1]
       intro hx
       rw [getD_map_lt (by omega)] at hx
@@ -338,7 +339,7 @@ theorem main_cutsKnown {j : ℕ} {s : Oq} {loop : FnId} (hb : (coreOf j).body = 
     refine ⟨by rw [hkn]; intro _ h; simp at h, by rw [hkiE]; intro _ h; simp at h, fun t ht ↦ ?_⟩
     obtain ⟨⟨⟨ht1, hlen⟩, ht2⟩, ht0⟩ := hsm t ht
     rw [ht1, semRel_impK (by have := oqTag_lt (kind := 0) (odd := 0) (by decide) (by decide) hpd; omega)
-      (by decide), (Exec.imm_of_ofBits rfl).trans LeanVM.Parameters.ofK_one, semRel0_oq (by decide) (by decide) hpd,
+      (by decide), (Exec.imm_of_ofBits rfl).trans Common.Parameters.ofK_one, semRel0_oq (by decide) (by decide) hpd,
       walkSem_oq0]
     intro hx
     rw [getD_map_lt (by omega)] at hx

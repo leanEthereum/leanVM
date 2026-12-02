@@ -22,7 +22,7 @@ column of the window, so one-error decoding returns it (`Newton.decode1_eq`).
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Polynomial Pcs.Whir.Sound.Newton
+open Common.Parameters Polynomial Pcs.Whir.Sound.Newton
 
 @[expose] public section
 
@@ -154,7 +154,7 @@ degree needs no check, one-error decoding returns degree at most `d` (`natDegree
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Polynomial Pcs.Whir.Sound.Newton
+open Common.Parameters Polynomial Pcs.Whir.Sound.Newton
 
 @[expose] public section
 
@@ -232,7 +232,7 @@ tuple (`newtonDecA`), each equal to the function's (`foldsCA_getD`, `agreeA_eq`,
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile Pcs.Verifier Polynomial
+open Common.Parameters Common.Transcript Pcs.Verifier Polynomial
 open Pcs.Whir.Sound.Newton
 
 @[expose] public section
@@ -566,7 +566,7 @@ values with one-error decoding (`descendTraceA_eq`).
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Iop LeanVM.Protocol.Verifier
+open Common.Parameters Iop Common.Parameters
 open Pcs.Prover Polynomial Finset
 
 @[expose] public section

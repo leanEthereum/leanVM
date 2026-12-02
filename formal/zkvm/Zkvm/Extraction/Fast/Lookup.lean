@@ -25,8 +25,9 @@ For `N` paths of up to `L` bytes that is `N²·L` for the pairs and `N` per node
 
 namespace LeanVM.Extraction.Fast
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Snark Snark.Extraction
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Extraction
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Snark
+  Snark.Extraction Common Common.Parameters Common.Transcript
+open LeanVM.Protocol.Verifier Common.KeccakHash LeanVM.Extraction
 
 public section
 

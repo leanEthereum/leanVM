@@ -15,7 +15,7 @@ Also the generic arms of `executeWith` and run lemmas the long-run test uses.
 
 namespace LeanVMTests.Arithmetization.Completeness.Fixture
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 /-- The sentinel counter of a `2^11`-slot program, as a literal term. The elaborator unifies two
 `K` terms by evaluating powers of `g`, so it is never a definition. -/

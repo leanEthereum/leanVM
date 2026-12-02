@@ -26,13 +26,13 @@ Keccak-256 (`keccak256With_keccakF1600`), the forms with Keccak-256 and Keccak-f
 definitions.
 -/
 
-open Iop Iop.Prover LeanVM.Protocol LeanVM.Protocol.Compile
+open Iop Iop.Prover Common.Transcript Common
 
 @[expose] public section
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.KeccakHash
 
 /-- Keccak-256 over Keccak-f[1600] in `Id` is the deployed Keccak-256. -/
 theorem keccak256With_keccakF1600 : keccak256With (m := Id) keccakF1600 = keccak256 := rfl
@@ -111,7 +111,7 @@ end
 
 section
 
-open Compile
+open Common.Transcript
 
 section Hash
 
@@ -125,8 +125,7 @@ end Snark
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier
+open Common.Parameters Common Common.KeccakHash
 
 namespace Prover
 

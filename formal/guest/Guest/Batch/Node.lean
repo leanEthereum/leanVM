@@ -27,8 +27,9 @@ hints have rounds.
 
 namespace LeanVM.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Common
+  Common.KeccakHash Common.Parameters
+open LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier LeanVM.Node Common.Transcript
 
 @[expose] public section
 

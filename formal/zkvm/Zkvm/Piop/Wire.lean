@@ -33,7 +33,9 @@ definition changes.
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters LeanVM.Protocol.Compile Iop Snark.Piop
+open Common
+
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop Snark.Piop Common.Grinding Common.Parameters
 open Snark.M3.Generic (Vocab Wire BusOut wire gkrRoots busResult)
 
 @[expose] public section

@@ -23,7 +23,7 @@ public import Iop.Statement.Interface.WhirSound
 
 namespace Pcs
 
-open LeanVM.Parameters Pcs.Parameters Pcs.Verifier
+open Common.Parameters Pcs.Parameters Pcs.Verifier
 open Pcs.Prover (stackWordFast openingByWeights)
 
 /-- **Stacked WHIR as a polynomial commitment scheme**, at the level-0 threshold `thr`, with the

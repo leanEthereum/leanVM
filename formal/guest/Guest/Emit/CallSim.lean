@@ -40,7 +40,7 @@ its continuation through a hook (`RetFacts`), which the final assembly discharge
 namespace LeanVM.Guest.EmitFacts
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
-  LeanVM.Guest.Local LeanVM.Guest.Emit
+  LeanVM.Guest.Local LeanVM.Guest.Emit Common.Parameters
 
 public section
 
@@ -626,7 +626,7 @@ frame's caller with its postcondition, with fewer steps. -/
 theorem tailJump_sim (hE : EnvOk E) {st fin : Emit.St} {k : ℕ} {oc en nfp e : ℕ}
     (hS : Sim E st k) (hch : st.chain = []) (hA : Agrees E fin) (hg : Grows (put (.jump oc en nfp) st) fin)
     (hen : E.L.read (E.fp * addressOfIndex en) = some (ofK (addressOfIndex e)))
-    {w : Parameters.E} (hw : E.L.read (E.fp * addressOfIndex nfp) = some w)
+    {w : Common.Parameters.E} (hw : E.L.read (E.fp * addressOfIndex nfp) = some w)
     (hregs : retRegs E.L (w.limb 0) = retRegs E.L E.fp)
     {P Q : K → Prop} (hC : FunSpecLtReached guestProgram E.L E.Kb e P Q) (hP : wd E.L E.fp oc ≠ 0 → P (w.limb 0)) :
     ∃ c k', E.L.read (E.fp * addressOfIndex oc) = some c ∧ IsInK c ∧
@@ -687,7 +687,7 @@ theorem retRegs_copied {κ : ℕ} {L : MemoryImage κ} {fp fp' : K}
   rw [h0, h1]
 
 /-- A `DEREF fp[nfp]·g^o ← fp[o]` that held, `fp[nfp] = w`: `w`'s frame's cell `o` reads as this one's. -/
-theorem copy_cell {κ : ℕ} {L : MemoryImage κ} {fp : K} {pc nfp o : ℕ} {w : Parameters.E}
+theorem copy_cell {κ : ℕ} {L : MemoryImage κ} {fp : K} {pc nfp o : ℕ} {w : Common.Parameters.E}
     (hw : L.read (fp * addressOfIndex nfp) = some w) (h : Guest.Holds L pc fp (.deref nfp o o .cell)) :
     L.read (w.limb 0 * addressOfIndex o) = L.read (fp * addressOfIndex o) := by
   obtain ⟨p, v, hp, -, hv, h4⟩ := deref_cell h

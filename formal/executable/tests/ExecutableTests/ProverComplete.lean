@@ -11,7 +11,7 @@ most `2^-256`.
 
 namespace ExecutableTests.ProverComplete
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash
 open LeanVM.Node LeanVM.Guest LeanVM.Guest.Completeness
 open Common (runWithRandomPermutation queryPermutation)
 open OracleComp

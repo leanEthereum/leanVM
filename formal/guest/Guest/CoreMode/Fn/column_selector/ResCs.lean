@@ -29,13 +29,15 @@ multiple of `2^(4 - w)` (`Functions.Tables.cs_dvd`), `w` its width (`csW_sub`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core
+  LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.BytecodeLevel (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
 open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Guest.Functions.Tables (csPre csNibT csN csW csC csRb csHint csDig holds_csNib cs_dvd csDig_lt
   prod_gen_pow_csDig csNibT_noRet csPre_noRet csFound csRet csW_bounds GTabsAt lName)
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Prover.Exec
 
 @[expose] public section

@@ -26,7 +26,7 @@ coefficients, `h'_k = Σ_{b<m, bit b of k clear} c_b·h_{k+2^b}` (`novelDeriv`, 
 
 namespace Pcs.Whir.Fast
 
-open LeanVM.Parameters Polynomial Finset
+open Common.Parameters Polynomial Finset
 
 @[expose] public section
 

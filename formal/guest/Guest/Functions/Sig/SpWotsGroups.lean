@@ -26,7 +26,8 @@ public import Guest.Functions.Sig.Merkle
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 

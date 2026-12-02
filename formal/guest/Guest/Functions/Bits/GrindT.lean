@@ -35,7 +35,7 @@ to `.n (o + k - 2)`, its own values from `o` on (`gcInlineT b o w tabs`).
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest Common.Parameters
 
 @[expose] public section
 

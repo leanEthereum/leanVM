@@ -24,7 +24,8 @@ the fresh claim.
 
 namespace LeanVM.Guest.Completeness
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Common
+  Common.Parameters
 open LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest
 
 /-- `NodeRelation`'s third condition: every child is proven. -/

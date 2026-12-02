@@ -37,6 +37,7 @@ public import Guest.Data.NameStrings
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Res (veq kvNz pinIn kIn upAt pinNz nzOf nzDepth siteNz nzStmt retNz upChk carryNzG
   carriedNz nzUp carryNz_all tabAt tabNz armNzB topSelsC selTabAt selTabB ownChk ownNz)
 

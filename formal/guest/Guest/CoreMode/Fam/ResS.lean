@@ -25,7 +25,8 @@ parameter is nonzero at every honest instance (`NzVal`, the function level's).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core
+  LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.BytecodeLevel (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
 open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (allV allV_get)

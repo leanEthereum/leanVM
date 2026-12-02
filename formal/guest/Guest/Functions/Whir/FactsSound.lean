@@ -24,7 +24,8 @@ public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest
+  LeanVM.Guest.Functions Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Verifier Pcs.Verifier
 
 @[expose] public section

@@ -23,7 +23,9 @@ tables' evaluations (the stream past the table sumcheck) and the public input's 
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common Common.Transcript
 open LeanVM.Node
 
 @[expose] public section

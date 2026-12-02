@@ -30,7 +30,7 @@ public import Snark.Compiler.Bcs.Complete
 
 namespace Snark
 
-open LeanVM.Parameters Iop
+open Common.Parameters Iop
 open Iop.Prover (Script)
 open OracleComp OracleSpec
 

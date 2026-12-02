@@ -25,6 +25,7 @@ powers below `maxCells` by `EndExecYPtr` (`ptr_pow`, and `WitPtrRes` for those n
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Bridge (alignA alignA_of)
 open LeanVM.Prover.Exec
 
@@ -78,7 +79,7 @@ theorem witCells_alignA (hR : WitPtrRes) : WitCells alignA := by
   cases d with
   | stack ws => exact fun v hv ↦ hcell' v hv
   | heap p off len =>
-    obtain ⟨b, hb, hσ⟩ : ∃ b < maxCells, e.σ p = ofK (Parameters.g ^ b) := by
+    obtain ⟨b, hb, hσ⟩ : ∃ b < maxCells, e.σ p = ofK (Common.Parameters.g ^ b) := by
       by_cases hpk : Bridge.ptrOk (Bridge.spine e.fn.body) p = true
       · obtain ⟨hin, hwd⟩ := Bridge.ptrOk_sound hpk hw
         rw [← hevs] at hin hwd

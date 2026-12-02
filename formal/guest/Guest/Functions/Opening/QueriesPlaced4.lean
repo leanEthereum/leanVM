@@ -24,19 +24,21 @@ before, in and after the branch taken (the condition's event has none).
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters
 
 @[expose] public section
 
 /-- What a query reads from the caller's region: its challenges, its final coefficients (final
 level), its windows (the path's and the cap's two), its flag and its cap leaf. -/
 structure OqQReg (R : ℕ → Prop) (s : Oq) (cap flags coefs hs bp : E) (q : ℕ) : Prop where
-  co : ∀ off < 2 * s.folds, OqIn R (coefs.limb 0 * Parameters.addressOfIndex off)
-  h : s.final = 1 → ∀ off < s.nHs, OqIn R (hs.limb 0 * Parameters.addressOfIndex off)
-  b : ∀ off < oqNpw s + 2, OqIn R (bp.limb 0 * Parameters.addressOfIndex off)
-  f : OqIn R ((flags * gen ^ (q / 2 ^ (s.pd + 1))).limb 0 * Parameters.addressOfIndex 0)
+  co : ∀ off < 2 * s.folds, OqIn R (coefs.limb 0 * Common.Parameters.addressOfIndex off)
+  h : s.final = 1 → ∀ off < s.nHs, OqIn R (hs.limb 0 * Common.Parameters.addressOfIndex off)
+  b : ∀ off < oqNpw s + 2, OqIn R (bp.limb 0 * Common.Parameters.addressOfIndex off)
+  f : OqIn R ((flags * gen ^ (q / 2 ^ (s.pd + 1))).limb 0 * Common.Parameters.addressOfIndex 0)
   c : ∀ e < 2, OqIn R ((cap * gen ^ (4 * (q / 2 ^ (s.pd + 1)) +
-    (if q.testBit s.pd then 2 else 0))).limb 0 * Parameters.addressOfIndex e)
+    (if q.testBit s.pd then 2 else 0))).limb 0 * Common.Parameters.addressOfIndex e)
 
 theorem OqQReg.mono {R R' : ℕ → Prop} {s : Oq} {cap flags coefs hs bp : E} {q : ℕ}
     (h : OqQReg R s cap flags coefs hs bp q) (hR : ∀ i, R i → R' i) :
@@ -50,7 +52,7 @@ theorem OqQReg.mono {R R' : ℕ → Prop} {s : Oq} {cap flags coefs hs bp : E} {
 /-- **A query's load reads the caller's region**, at its honest values. -/
 theorem oqQLoad_in {R : ℕ → Prop} {d : QD} {σ : Val} (hv : d.Hv σ) {coefs hs bp : V}
     (hreg : OqQReg R d.s d.capv d.flagsv (σ coefs) (σ hs) (σ bp) d.q) {p : V} {off : ℕ}
-    (hl : OqQLoad d.s coefs hs bp d.ch p off) : OqIn R ((σ p).limb 0 * Parameters.addressOfIndex off) := by
+    (hl : OqQLoad d.s coefs hs bp d.ch p off) : OqIn R ((σ p).limb 0 * Common.Parameters.addressOfIndex off) := by
   rcases hl with ⟨rfl, ho⟩ | ⟨hf, rfl, ho⟩ | ⟨rfl, ho⟩ | ⟨rfl, rfl⟩ | ⟨rfl, ho⟩
   · exact hreg.co off ho
   · exact hreg.h hf off ho

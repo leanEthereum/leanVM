@@ -27,6 +27,7 @@ blocks' owners (`*_owned`).
 namespace LeanVM.Protocol.EndToEnd.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Common.Parameters
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
 open Finset
 

@@ -31,7 +31,10 @@ The bus phase (`verifyBusBalance`) and the table phase (`tablePhaseClaims`) are 
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
+open Common
+
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common.Grinding Common.Parameters
 open Snark Snark.Gadgets
 open Snark.M3.Generic (OracleInstance HookFid HookSpec toAlpha values_keep)
 open CompPoly CMlPolynomialEval

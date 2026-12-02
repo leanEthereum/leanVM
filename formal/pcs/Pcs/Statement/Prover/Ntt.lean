@@ -22,7 +22,7 @@ height `2^(κ+R)` only.
 
 namespace Pcs.Prover
 
-open LeanVM.Parameters Iop
+open Common.Parameters Iop
 
 /-! ## The subspace polynomials on the basis -/
 

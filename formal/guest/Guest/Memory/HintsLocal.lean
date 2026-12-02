@@ -27,7 +27,7 @@ the valid, placed trees of a closed set of functions passing the check (`HintsCl
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 
 @[expose] public section
 
@@ -360,7 +360,7 @@ theorem powWord_spec {w : E} {e : ℕ} (h : powWord w e = true) :
     split at h0
     · rename_i h64
       rw [decide_eq_true_eq] at h0
-      rw [h0, Parameters.addressOfIndex, g_pow_eq_ofBits h64]
+      rw [h0, Common.Parameters.addressOfIndex, g_pow_eq_ofBits h64]
     · rw [decide_eq_true_eq] at h0
       rw [h0, Pow.gpowW_eq he]
   refine ⟨E.ext fun i => ?_, he⟩
@@ -486,7 +486,7 @@ theorem rests_words {es : List Ev} {c : ℕ} {bufs : List ℕ} (hh : ∀ e ∈ e
         obtain ⟨b, hb, hq⟩ := alloc_words hbuf hbo he hed hem
         refine ⟨b + (off + k), ?_, _, hq, Nat.le_add_right _ _, by simp only; omega⟩
         rw [hb, show (ofK (addressOfIndex b)).limb 0 = addressOfIndex b by simp]
-        simp only [Parameters.addressOfIndex, pow_add]
+        simp only [Common.Parameters.addressOfIndex, pow_add]
       · left
         obtain ⟨d, hq⟩ := loadsSeq_sound hc k hk
         exact List.mem_filterMap.mpr ⟨_, hpost _ hq, rfl⟩

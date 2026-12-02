@@ -23,8 +23,8 @@ pointer `entries · g^(4 (o (s + j) - j))` and their cells, and their side atoms
 
 namespace LeanVM.Guest.Functions.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol.Verifier (gen)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section

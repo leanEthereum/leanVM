@@ -24,8 +24,10 @@ wherever they meet, at its root's height; `lvsAgree_of_run`, `whirOpen_agree`.
 
 namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest
+  LeanVM.Guest.Functions Common Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Pcs.Verifier Common Common.KeccakHash Common.Transcript
 open LeanVM.Guest.Functions.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of_runT tcar_none
   runT_bind)
 
@@ -119,8 +121,8 @@ theorem qstT_eq (p : VerifierProgram α) : ∀ (st : TSt) (sp : Sponge),
       have hs' : s.Carries ⟨S, P, none⟩ := ⟨h1, h2, rfl⟩
       obtain ⟨e1, e2⟩ := carries_squeeze hs'
       have c2 := ih s.squeeze.1 ⟨s.squeeze.2, none, stream, os, R⟩ _ e2
-      show Guest.Limits.queryStepsOf (k (Id.run (Compile.squeeze (m := Id) keccakF1600 ⟨S, P, none⟩)).1)
-        ⟨(Id.run (Compile.squeeze (m := Id) keccakF1600 ⟨S, P, none⟩)).2, stream, os, R⟩ = _
+      show Guest.Limits.queryStepsOf (k (Id.run (Common.Transcript.squeeze (m := Id) keccakF1600 ⟨S, P, none⟩)).1)
+        ⟨(Id.run (Common.Transcript.squeeze (m := Id) keccakF1600 ⟨S, P, none⟩)).2, stream, os, R⟩ = _
       rw [e1]; exact c2
   | grind b k ih =>
     intro st sp hs

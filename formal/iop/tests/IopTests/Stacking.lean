@@ -23,7 +23,7 @@ entries that is not injective.
 
 namespace IopTests
 
-open LeanVM.Parameters Iop CompPoly CMlPolynomialEval
+open Common.Parameters Iop CompPoly CMlPolynomialEval
 
 @[expose] public section
 

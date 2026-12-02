@@ -30,7 +30,7 @@ public import Pcs.Statement.Scheme
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM
+open Common.Parameters Common.Transcript Iop Common.Parameters Common.Grinding
 open Iop.PolyCommitment (oodError)
 open scoped ENNReal
 
@@ -42,7 +42,7 @@ open scoped ENNReal
 theorem discount_le (b N : ℕ) (hN : N ≤ 2 ^ (b + 3)) :
     (2 : ℝ≥0∞)⁻¹ ^ b * ((N : ℝ≥0∞) / Fintype.card E) ≤ εmsg := by
   have hN' : (N : ℝ≥0∞) ≤ 2 ^ (b + 3) := by exact_mod_cast hN
-  rw [Protocol.card_E, εmsg, securityBits, Nat.cast_pow, Nat.cast_ofNat]
+  rw [Common.Parameters.card_E, εmsg, securityBits, Nat.cast_pow, Nat.cast_ofNat]
   have h2 : (2 : ℝ≥0∞)⁻¹ ^ b * 2 ^ b = 1 := by
     rw [← mul_pow, ENNReal.inv_mul_cancel (by norm_num) (by norm_num), one_pow]
   calc (2 : ℝ≥0∞)⁻¹ ^ b * ((N : ℝ≥0∞) / 2 ^ 128)
@@ -58,7 +58,7 @@ theorem discount_le (b N : ℕ) (hN : N ≤ 2 ^ (b + 3)) :
 
 /-- An error `N/|E|` with `N ≤ 2^127` is below `1`. -/
 theorem div_card_lt_one {N : ℕ} (hN : N ≤ 2 ^ 127) : (N : ℝ≥0∞) / Fintype.card E < 1 := by
-  rw [Protocol.card_E, ENNReal.div_lt_iff (by simp) (by simp), one_mul]
+  rw [Common.Parameters.card_E, ENNReal.div_lt_iff (by simp) (by simp), one_mul]
   exact_mod_cast lt_of_le_of_lt hN (by norm_num)
 
 /-- The batching lead grows with the number of claims. -/

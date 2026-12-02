@@ -27,8 +27,9 @@ On a valuation satisfying `ForwardEval.Good` for every statement of a body's eva
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Transcript
 open LeanVM.Guest.Functions LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section

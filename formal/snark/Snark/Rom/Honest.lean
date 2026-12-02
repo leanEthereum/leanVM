@@ -17,7 +17,7 @@ of work fails; `Rom.honestComp` is it with the empty proof for `none` (`honestCo
 
 namespace Snark.Rom
 
-open Iop LeanVM.Protocol.Verifier
+open Iop Common.Parameters
 
 @[expose] public section
 

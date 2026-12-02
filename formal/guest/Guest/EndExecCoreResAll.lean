@@ -26,8 +26,10 @@ families' (`resFam_inst`, `resQ_inst`, `rcPts_inst`, `rcTab_inst`), the function
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam resOk idxC baseC vw stK stSub setG)
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Prover.Exec
 
 public section
@@ -68,7 +70,7 @@ theorem st_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram Bytec
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {D v S : ℕ} (hk : stK fn = some (D, v, S)) :
     ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + D < maxCells ∧
-      ∀ x, stSub fn x = true → x.Holds (setG σ [refMem r.img (a + D), ofK (Parameters.g ^ a)]) := by
+      ∀ x, stSub fn x = true → x.Holds (setG σ [refMem r.img (a + D), ofK (Common.Parameters.g ^ a)]) := by
   have hname : fn.id = f := find_name' hf
   obtain ⟨-, hv, hst⟩ := CoreMode.FnReg.stLoops_ok _ (CoreMode.lookup_memL hk)
   rw [hname] at hst

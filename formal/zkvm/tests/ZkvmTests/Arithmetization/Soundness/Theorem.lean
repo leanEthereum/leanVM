@@ -21,7 +21,7 @@ reached in another frame, is a step of a valid execution
 
 namespace LeanVMTests.Arithmetization.Soundness.Theorem
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Common.Parameters
 open Air.Flat (EnsembleWitness)
 open LeanVMTests.Arithmetization.Completeness.Fixture
 

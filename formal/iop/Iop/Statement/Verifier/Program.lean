@@ -14,7 +14,7 @@ The proof is `Proof`; its openings are grouped in phases, which its wire encodin
 
 namespace Iop
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol LeanVM.Protocol.Compile
+open Common.Parameters Common Common.KeccakHash Common.Transcript
 
 /-- The verifier language: a program returns a value of type `α` after reading scalars,
 sampling challenges, checking proofs of work, reading commitments and opening rows, or fails. -/

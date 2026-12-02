@@ -26,8 +26,9 @@ The end statements, in the random-permutation model (`Common/Statement/RandomPer
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Snark
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Snark Common
+  Common.Parameters
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Common.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 

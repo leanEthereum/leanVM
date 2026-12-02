@@ -18,7 +18,7 @@ descriptors as literals), registered in `Zkvm/Cost/Extractor/Lib.lean`.
 
 namespace LeanVM.Ram.Extractor
 
-open LeanVM.Ram.Lang LeanVM.Extraction.Fast LeanVM.Parameters
+open LeanVM.Ram.Lang LeanVM.Extraction.Fast LeanVM.Parameters Common.Parameters Cost.Ram.Lang
 
 @[expose] public section
 
@@ -43,7 +43,7 @@ theorem decideIsInK (x : E) {inst : Decidable (IsInK x)} :
     @decide (IsInK x) inst = decide (x.limb 1 = 0) :=
   decide_eq_decide.2 Iff.rfl
 
-open LeanVM.Semantics in
+open LeanVM.Semantics Common in
 /-- The Keccak relation: each cell past those written, or the permuted state's. -/
 theorem decideKeccakCells (input : Fin 13 → E) (inOdd : Bool) (output : Fin 13 → E) (outOdd : Bool)
     (outCells : KeccakOutputCells)

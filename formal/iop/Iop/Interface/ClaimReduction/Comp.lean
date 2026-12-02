@@ -19,7 +19,7 @@ public import Iop.RoundByRound.RunBoth
 
 namespace Iop.ClaimReduction
 
-open LeanVM.Parameters Iop.VerifierProgram
+open Common.Parameters Iop.VerifierProgram
 open Iop.Prover (Script)
 open scoped ENNReal
 

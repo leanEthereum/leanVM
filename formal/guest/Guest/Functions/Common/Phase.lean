@@ -27,7 +27,8 @@ the root (`openAllWithHash`).
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Snark
+open LeanVM.Parameters LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile Snark Common
+  Common.Parameters Common.Transcript
 
 @[expose] public section
 

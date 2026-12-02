@@ -23,11 +23,13 @@ and `lake exe leanvm-prove` need to run it on the files the Rust prover's proofs
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters
+open Common
+
+open LeanVM.Parameters Common.Parameters
 
 @[expose] public section
 
-open LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open LeanVM.Semantics Common.KeccakHash LeanVM.Protocol.Compile Common.Transcript
 
 /-!
 ## Decoding the files

@@ -50,7 +50,7 @@ schedule (`LeanVM.Protocol.ToArkLib.Schedule`) reads its message whole.
 
 namespace Snark
 
-open LeanVM.Parameters CompPoly OracleComp Iop
+open Common.Parameters CompPoly OracleComp Iop
 
 @[expose] public section
 

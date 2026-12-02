@@ -32,7 +32,10 @@ certifies and the rate; the placement's heights are those rows'; the bus depth i
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol Snark LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop Pcs.Verifier
+  Common Common.Parameters
+open LeanVM.Protocol Snark LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+  LeanVM.Protocol.Verifier Iop Pcs.Verifier Common Common.KeccakHash Common.Parameters
+  Common.Transcript
 
 @[expose] public section
 

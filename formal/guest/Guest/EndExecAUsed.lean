@@ -67,7 +67,7 @@ theorem allocHintIn {C : Ctx} {s s' : St} {h : Hint} (hs : s.Good) (ha : isAlloc
     · simp [bind_ok] at e
     · refine written_of_peek fun hz ↦ h0 ?_
       obtain ⟨-, rfl⟩ := inK_ok hsp
-      rw [hz, Parameters.limb_zero, zero_mul]
+      rw [hz, Common.Parameters.limb_zero, zero_mul]
   | frameAddress | alloc | cellAddress => trivial
   | _ => simp [isAllocHint] at ha
 

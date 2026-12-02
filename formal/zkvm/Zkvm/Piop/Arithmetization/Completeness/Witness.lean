@@ -45,7 +45,7 @@ the verifier's two messages, then each table's, in the ensemble's order, as the 
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 open Air.Flat (Component EnsembleWitness)
 
 /-! ## The image a `"mem"` table names -/

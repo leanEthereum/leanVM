@@ -32,7 +32,7 @@ write-once, it holds forever after (the walk's `PathHolds`).
 
 namespace LeanVM.Guest.Local
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec Common.Parameters
 
 @[expose] public section
 

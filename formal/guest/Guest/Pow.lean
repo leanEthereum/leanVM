@@ -22,7 +22,7 @@ from the table `Data.gtab` of the words `g^(d·16^w)` (`gw_eq`, decided once), s
 
 namespace LeanVM.Guest.Pow
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Exec Common.Parameters
 
 @[expose] public section
 
@@ -241,7 +241,7 @@ end LeanVM.Guest.Pow
 
 namespace LeanVM.Guest.Exec
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Pow
+open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Pow Common.Parameters
 
 @[expose] public section
 

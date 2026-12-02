@@ -35,7 +35,9 @@ of the queries' results is that of their folds.
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Pcs.Verifier Common Common.KeccakHash Common.Parameters
 open LeanVM.Guest.Functions.Main (MemL RegionL)
 
 @[expose] public section
@@ -54,8 +56,8 @@ def OqLinMem (rd : Reader) (s : Oq) (cd : ℕ) (cap flags coefs hs positions qpt
     (sibs : ℕ → List Digest256) (Q : ℕ) : Prop :=
   RoundsAt rd coefs rounds ∧ (s.final = 1 → WordsAt rd hs hsv) ∧
     ∀ k < Q, LoadHolds rd positions k (eOfNat (qs k)) ∧
-      LoadHolds rd qptrs k (ofK (Parameters.addressOfIndex (eb k))) ∧
-      (∀ i < qwN (s.pd + cd) cd, LoadHolds rd (ofK (Parameters.addressOfIndex (eb k))) i
+      LoadHolds rd qptrs k (ofK (Common.Parameters.addressOfIndex (eb k))) ∧
+      (∀ i < qwN (s.pd + cd) cd, LoadHolds rd (ofK (Common.Parameters.addressOfIndex (eb k))) i
         (gen ^ qwVal (s.pd + cd) cd (qs k) i)) ∧
       LoadHolds rd cap (2 * (qs k / 2 ^ s.pd))
         (digestHalves (climbD (merkleLeafDigest (rows k)) (qs k) (sibs k))).1 ∧
@@ -89,17 +91,17 @@ theorem cap_index (q pd e : ℕ) :
   rw [hsplit]
   split <;> ring
 
-theorem limb_addr (b k : ℕ) : (ofK (Parameters.addressOfIndex b)).limb 0 *
-    Parameters.addressOfIndex k =
-    Parameters.addressOfIndex (b + k) := Main.addr_ofK b k
+theorem limb_addr (b k : ℕ) : (ofK (Common.Parameters.addressOfIndex b)).limb 0 *
+    Common.Parameters.addressOfIndex k =
+    Common.Parameters.addressOfIndex (b + k) := Main.addr_ofK b k
 
 /-- The query region `OqQReg` from `OqLinReg`. -/
 theorem oqQReg_of {R : ℕ → Prop} {s : Oq} {cd ecap eflags ecoefs ehs epos eqp : ℕ}
     {eb qs : ℕ → ℕ} {Q : ℕ} (h : OqLinReg R s cd ecap eflags ecoefs ehs epos eqp eb qs Q) {k : ℕ}
     (hk : k < Q) :
-    OqQReg R s (ofK (Parameters.addressOfIndex ecap)) (ofK (Parameters.addressOfIndex eflags))
-      (ofK (Parameters.addressOfIndex ecoefs)) (ofK (Parameters.addressOfIndex ehs))
-      (ofK (Parameters.addressOfIndex (eb k))) (qs k) := by
+    OqQReg R s (ofK (Common.Parameters.addressOfIndex ecap)) (ofK (Common.Parameters.addressOfIndex eflags))
+      (ofK (Common.Parameters.addressOfIndex ecoefs)) (ofK (Common.Parameters.addressOfIndex ehs))
+      (ofK (Common.Parameters.addressOfIndex (eb k))) (qs k) := by
   obtain ⟨-, -, b, f, c⟩ := h.2.2 k hk
   refine ⟨fun off ho ↦ ⟨_, limb_addr _ _, h.1 off ho⟩,
     fun hf off ho ↦ ⟨_, limb_addr _ _, h.2.1 hf off ho⟩,
@@ -118,7 +120,7 @@ theorem qdOk_of_lin {rd : Reader} {s : Oq} {cd : ℕ} (hcd : 1 ≤ cd)
     (hhl : s.final = 1 → hsv.length = s.nHs) (hst : OqStatic s cd rounds hsv qs rows sibs Q)
     (hm : OqLinMem rd s cd cap flags coefs hsp positions qptrs rounds hsv eb qs rows sibs Q)
     {k : ℕ} (hk : k < Q) (b : ℕ) (emit : Bool) (pr : ℕ) :
-    (oqQD s cd b emit pr (ofK (Parameters.addressOfIndex (eb k))) cap flags rounds hsv
+    (oqQD s cd b emit pr (ofK (Common.Parameters.addressOfIndex (eb k))) cap flags rounds hsv
       (oqW qs rows sibs k)).Ok rd coefs hsp := by
   obtain ⟨hR, hW, hk'⟩ := hm
   obtain ⟨-, -, a2, a3, a4, a5⟩ := hk' k hk

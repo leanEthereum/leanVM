@@ -31,6 +31,7 @@ cell, no temporary's being there and the runs' candidates agreeing (`run_kfact`)
 namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section

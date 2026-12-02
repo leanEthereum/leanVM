@@ -10,7 +10,7 @@ public import Zkvm.Cost.Lang
 # Parsers of the statement's flat encodings
 
 `Parse α` reads an `α` from an array of numbers at a cursor and gives back the cursor after it;
-`parse_encode`: it reads back what `CostMachine.encode` wrote, whatever surrounds it. Instances for
+`parse_encode`: it reads back what `Cost.Machine.encode` wrote, whatever surrounds it. Instances for
 every type the decoding encodes; `CostMachine.encode_decoding_injective` follows from its round trip.
 
 The parsers are recursion on a count (`Parse.many`) and `match`es on numbers, options and pairs.
@@ -25,17 +25,18 @@ and `::` (`At.append`, `At.cons`).
 namespace LeanVM.Ram.Lang
 
 open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Common.Parameters Common.Transcript
 
 @[expose] public section
 
 /-- A parser of the statement's encoding of `α`, at a cursor: the value and the cursor after it. -/
-class Parse (α : Type) [CostMachine.Encode α] where
+class Parse (α : Type) [Cost.Machine.Encode α] where
   /-- The value at `i` and the cursor after it, if any. -/
   parse : Array ℕ → ℕ → Option (α × ℕ)
   /-- It reads back an encoding, whatever surrounds it. -/
   parse_encode : ∀ (x : α) (pre post : List ℕ),
-    parse (pre ++ CostMachine.encode x ++ post).toArray pre.length =
-      some (x, pre.length + (CostMachine.encode x).length)
+    parse (pre ++ Cost.Machine.encode x ++ post).toArray pre.length =
+      some (x, pre.length + (Cost.Machine.encode x).length)
 
 namespace Parse
 
@@ -52,17 +53,17 @@ def nat (a : Array ℕ) (i : ℕ) : Option (ℕ × ℕ) :=
   | none => none
 
 /-- `n` values in a row. -/
-def many {α : Type} [CostMachine.Encode α] [Parse α] (a : Array ℕ) : ℕ → ℕ → Option (List α × ℕ)
+def many {α : Type} [Cost.Machine.Encode α] [Parse α] (a : Array ℕ) : ℕ → ℕ → Option (List α × ℕ)
   | 0, i => some ([], i)
   | n + 1, i => bindP (parse a i) fun x j ↦ bindP (many a n j) fun xs k ↦ some (x :: xs, k)
 
 /-- A `τ`, mapped by `g`. -/
-def map {τ α : Type} [CostMachine.Encode τ] [Parse τ] (g : τ → α) (a : Array ℕ) (i : ℕ) :
+def map {τ α : Type} [Cost.Machine.Encode τ] [Parse τ] (g : τ → α) (a : Array ℕ) (i : ℕ) :
     Option (α × ℕ) :=
   bindP (parse a i) fun y j ↦ some (g y, j)
 
 /-- An `α` read as its view `f x : τ`, mapped back by `g` (`f` only fixes `τ`). -/
-def via {α τ : Type} [CostMachine.Encode τ] [Parse τ] (_f : α → τ) (g : τ → α) :
+def via {α τ : Type} [Cost.Machine.Encode τ] [Parse τ] (_f : α → τ) (g : τ → α) :
     Array ℕ → ℕ → Option (α × ℕ) :=
   map g
 
@@ -111,26 +112,26 @@ theorem At.cons {A : Array ℕ} {i n : ℕ} {l : List ℕ} :
     rfl
 
 /-- An encoding sits at the length of what precedes it. -/
-theorem at_encode {α : Type} [CostMachine.Encode α] (x : α) (pre post : List ℕ) :
-    At (pre ++ CostMachine.encode x ++ post).toArray pre.length (CostMachine.encode x) :=
+theorem at_encode {α : Type} [Cost.Machine.Encode α] (x : α) (pre post : List ℕ) :
+    At (pre ++ Cost.Machine.encode x ++ post).toArray pre.length (Cost.Machine.encode x) :=
   ⟨by simp, post, by simp⟩
 
 /-- A whole encoding sits at `0`. -/
 theorem at_whole (l : List ℕ) : At l.toArray 0 l := ⟨Nat.zero_le _, [], by simp⟩
 
 /-- A parser that reads back every encoding in place reads it back whatever surrounds it. -/
-theorem ofAt {α : Type} [CostMachine.Encode α] {p : Array ℕ → ℕ → Option (α × ℕ)}
-    (h : ∀ x A i, At A i (CostMachine.encode x) → p A i = some (x, i + (CostMachine.encode x).length))
+theorem ofAt {α : Type} [Cost.Machine.Encode α] {p : Array ℕ → ℕ → Option (α × ℕ)}
+    (h : ∀ x A i, At A i (Cost.Machine.encode x) → p A i = some (x, i + (Cost.Machine.encode x).length))
     (x : α) (pre post : List ℕ) :
-    p (pre ++ CostMachine.encode x ++ post).toArray pre.length =
-      some (x, pre.length + (CostMachine.encode x).length) :=
+    p (pre ++ Cost.Machine.encode x ++ post).toArray pre.length =
+      some (x, pre.length + (Cost.Machine.encode x).length) :=
   h x _ _ (at_encode x pre post)
 
-theorem parse_at {α : Type} [CostMachine.Encode α] [Parse α] {x : α} {A : Array ℕ} {i : ℕ}
-    (h : At A i (CostMachine.encode x)) :
-    parse A i = some (x, i + (CostMachine.encode x).length) := by
+theorem parse_at {α : Type} [Cost.Machine.Encode α] [Parse α] {x : α} {A : Array ℕ} {i : ℕ}
+    (h : At A i (Cost.Machine.encode x)) :
+    parse A i = some (x, i + (Cost.Machine.encode x).length) := by
   obtain ⟨hi, t, ht⟩ := h
-  have hA : A = (A.toList.take i ++ CostMachine.encode x ++ t).toArray := by
+  have hA : A = (A.toList.take i ++ Cost.Machine.encode x ++ t).toArray := by
     rw [List.append_assoc, ← ht, List.take_append_drop, Array.toArray_toList]
   have hl : (A.toList.take i).length = i := by simp [hi]
   have := parse_encode x (A.toList.take i) t
@@ -146,9 +147,9 @@ theorem nat_of {A : Array ℕ} {i n : ℕ} (h : A[i]? = some n) : nat A i = some
 theorem nat_at {A : Array ℕ} {i n : ℕ} (h : At A i [n]) : nat A i = some (n, i + 1) :=
   nat_of (At.cons.1 h).1
 
-theorem many_at {α : Type} [CostMachine.Encode α] [Parse α] {l : List α} {A : Array ℕ} {i : ℕ}
-    (h : At A i (l.flatMap CostMachine.encode)) :
-    many A l.length i = some (l, i + (l.flatMap CostMachine.encode).length) := by
+theorem many_at {α : Type} [Cost.Machine.Encode α] [Parse α] {l : List α} {A : Array ℕ} {i : ℕ}
+    (h : At A i (l.flatMap Cost.Machine.encode)) :
+    many A l.length i = some (l, i + (l.flatMap Cost.Machine.encode).length) := by
   induction l generalizing i with
   | nil => rfl
   | cons x xs ih =>
@@ -156,31 +157,31 @@ theorem many_at {α : Type} [CostMachine.Encode α] [Parse α] {l : List α} {A 
     simp only [many, List.length_cons, parse_at h.1, bindP_some, ih h.2, List.flatMap_cons,
       List.length_append, Nat.add_assoc]
 
-theorem map_at {τ α : Type} [CostMachine.Encode τ] [Parse τ] (g : τ → α) {y : τ} {A : Array ℕ}
-    {i : ℕ} (h : At A i (CostMachine.encode y)) :
-    map g A i = some (g y, i + (CostMachine.encode y).length) := by
+theorem map_at {τ α : Type} [Cost.Machine.Encode τ] [Parse τ] (g : τ → α) {y : τ} {A : Array ℕ}
+    {i : ℕ} (h : At A i (Cost.Machine.encode y)) :
+    map g A i = some (g y, i + (Cost.Machine.encode y).length) := by
   simp [map, parse_at h]
 
 /-- `via f g` reads back `α`'s encoding when `g` inverts `f` and `f` keeps the encoding. -/
-theorem via_encode {α τ : Type} [CostMachine.Encode α] [CostMachine.Encode τ] [Parse τ] (f : α → τ)
+theorem via_encode {α τ : Type} [Cost.Machine.Encode α] [Cost.Machine.Encode τ] [Parse τ] (f : α → τ)
     (g : τ → α) (hgf : ∀ x, g (f x) = x)
-    (henc : ∀ x, CostMachine.encode x = CostMachine.encode (f x)) (x : α) (pre post : List ℕ) :
-    via f g (pre ++ CostMachine.encode x ++ post).toArray pre.length =
-      some (x, pre.length + (CostMachine.encode x).length) := by
+    (henc : ∀ x, Cost.Machine.encode x = Cost.Machine.encode (f x)) (x : α) (pre post : List ℕ) :
+    via f g (pre ++ Cost.Machine.encode x ++ post).toArray pre.length =
+      some (x, pre.length + (Cost.Machine.encode x).length) := by
   rw [henc, via, map_at g (at_encode (f x) pre post), hgf]
 
 /-- An encoding's tag. -/
-theorem tag_nat {α : Type} [CostMachine.Encode α] {x : α} {A : Array ℕ} {i t : ℕ} {l : List ℕ}
-    (hx : CostMachine.encode x = t :: l) (h : At A i (CostMachine.encode x)) :
+theorem tag_nat {α : Type} [Cost.Machine.Encode α] {x : α} {A : Array ℕ} {i t : ℕ} {l : List ℕ}
+    (hx : Cost.Machine.encode x = t :: l) (h : At A i (Cost.Machine.encode x)) :
     nat A i = some (t, i + 1) := by
   rw [hx, At.cons] at h
   exact nat_of h.1
 
 /-- A tag, then a view `y` of `x`. -/
-theorem tag_map {τ α : Type} [CostMachine.Encode τ] [Parse τ] [CostMachine.Encode α] (g : τ → α)
-    {x : α} (y : τ) {A : Array ℕ} {i t : ℕ} (hx : CostMachine.encode x = t :: CostMachine.encode y)
-    (hg : g y = x) (h : At A i (CostMachine.encode x)) :
-    map g A (i + 1) = some (x, i + (CostMachine.encode x).length) := by
+theorem tag_map {τ α : Type} [Cost.Machine.Encode τ] [Parse τ] [Cost.Machine.Encode α] (g : τ → α)
+    {x : α} (y : τ) {A : Array ℕ} {i t : ℕ} (hx : Cost.Machine.encode x = t :: Cost.Machine.encode y)
+    (hg : g y = x) (h : At A i (Cost.Machine.encode x)) :
+    map g A (i + 1) = some (x, i + (Cost.Machine.encode x).length) := by
   rw [hx, At.cons] at h
   rw [map_at g h.2, hg, hx, List.length_cons]
   congr 2
@@ -207,7 +208,7 @@ def parseUInt64 (a : Array ℕ) (i : ℕ) : Option (UInt64 × ℕ) :=
 instance : Parse UInt64 where
   parse := parseUInt64
   parse_encode := ofAt fun x _ _ h ↦ by
-    simp [parseUInt64, nat_at (n := x.toNat) h, CostMachine.encode]
+    simp [parseUInt64, nat_at (n := x.toNat) h, Cost.Machine.encode]
 
 /-- A `Fin n`: its number, below `n`. -/
 def parseFin (n : ℕ) (a : Array ℕ) (i : ℕ) : Option (Fin n × ℕ) :=
@@ -216,7 +217,7 @@ def parseFin (n : ℕ) (a : Array ℕ) (i : ℕ) : Option (Fin n × ℕ) :=
 instance {n : ℕ} : Parse (Fin n) where
   parse := parseFin n
   parse_encode := ofAt fun x _ _ h ↦ by
-    simp [parseFin, nat_at (n := x.val) h, x.isLt, CostMachine.encode]
+    simp [parseFin, nat_at (n := x.val) h, x.isLt, Cost.Machine.encode]
 
 /-- A `Bool`: `0` is `false`, anything else `true`. -/
 def parseBool (a : Array ℕ) (i : ℕ) : Option (Bool × ℕ) :=
@@ -225,7 +226,7 @@ def parseBool (a : Array ℕ) (i : ℕ) : Option (Bool × ℕ) :=
 instance : Parse Bool where
   parse := parseBool
   parse_encode := ofAt fun x _ _ h ↦ by
-    cases x <;> simp [parseBool, nat_at h, CostMachine.encode]
+    cases x <;> simp [parseBool, nat_at h, Cost.Machine.encode]
 
 /-- A bit vector: its number, modulo `2^w`. -/
 def parseBitVec (w : ℕ) (a : Array ℕ) (i : ℕ) : Option (BitVec w × ℕ) :=
@@ -234,7 +235,7 @@ def parseBitVec (w : ℕ) (a : Array ℕ) (i : ℕ) : Option (BitVec w × ℕ) :
 instance {w : ℕ} : Parse (BitVec w) where
   parse := parseBitVec w
   parse_encode := ofAt fun x _ _ h ↦ by
-    simp [parseBitVec, nat_at (n := x.toNat) h, CostMachine.encode]
+    simp [parseBitVec, nat_at (n := x.toNat) h, Cost.Machine.encode]
 
 /-- A `K` word: its lane, modulo `2^64`. -/
 def parseK (a : Array ℕ) (i : ℕ) : Option (K × ℕ) :=
@@ -252,7 +253,7 @@ end
 
 @[expose] public section
 
-variable {α β : Type} [CostMachine.Encode α] [Parse α] [CostMachine.Encode β] [Parse β]
+variable {α β : Type} [Cost.Machine.Encode α] [Parse α] [Cost.Machine.Encode β] [Parse β]
 
 /-- A list: its length, then its elements. -/
 def parseList (a : Array ℕ) (i : ℕ) : Option (List α × ℕ) :=
@@ -261,8 +262,8 @@ def parseList (a : Array ℕ) (i : ℕ) : Option (List α × ℕ) :=
 instance : Parse (List α) where
   parse := parseList
   parse_encode := ofAt fun l A i h ↦ by
-    change At A i (l.length :: l.flatMap CostMachine.encode) at h
-    change _ = some (l, i + (l.length :: l.flatMap CostMachine.encode).length)
+    change At A i (l.length :: l.flatMap Cost.Machine.encode) at h
+    change _ = some (l, i + (l.length :: l.flatMap Cost.Machine.encode).length)
     rw [At.cons] at h
     simp only [parseList, nat_of h.1, bindP_some, many_at h.2, List.length_cons]
     congr 2
@@ -275,8 +276,8 @@ def parsePair (a : Array ℕ) (i : ℕ) : Option ((α × β) × ℕ) :=
 instance : Parse (α × β) where
   parse := parsePair
   parse_encode := ofAt fun p A i h ↦ by
-    change At A i (CostMachine.encode p.1 ++ CostMachine.encode p.2) at h
-    change _ = some (p, i + (CostMachine.encode p.1 ++ CostMachine.encode p.2).length)
+    change At A i (Cost.Machine.encode p.1 ++ Cost.Machine.encode p.2) at h
+    change _ = some (p, i + (Cost.Machine.encode p.1 ++ Cost.Machine.encode p.2).length)
     rw [At.append] at h
     simp only [parsePair, parse_at h.1, parse_at h.2, bindP_some, List.length_append,
       Nat.add_assoc]
@@ -291,7 +292,7 @@ instance : Parse (Option α) where
   parse := parseOption
   parse_encode := ofAt fun o A i h ↦ by
     cases o with
-    | none => simp [parseOption, nat_at (n := 0) h, CostMachine.encode]
+    | none => simp [parseOption, nat_at (n := 0) h, Cost.Machine.encode]
     | some x =>
       simp only [parseOption, tag_nat (CostMachine.encode_some x) h, bindP_some]
       exact tag_map _ x (CostMachine.encode_some x) rfl h
@@ -317,7 +318,7 @@ def parseFn (n : ℕ) (a : Array ℕ) (i : ℕ) : Option ((Fin n → α) × ℕ)
 instance {n : ℕ} : Parse (Fin n → α) where
   parse := parseFn n
   parse_encode := ofAt fun f A i h ↦ by
-    have e : CostMachine.encode f = CostMachine.encode (Vector.ofFn f) := by
+    have e : Cost.Machine.encode f = Cost.Machine.encode (Vector.ofFn f) := by
       rw [CostMachine.encode_fun, CostMachine.encode_vector, Vector.toList_ofFn]
     rw [e] at h ⊢
     simp only [parseFn, map_at _ h]
@@ -341,8 +342,8 @@ end
 public section
 
 theorem parseE_encode (x : E) (pre post : List ℕ) :
-    parseE (pre ++ CostMachine.encode x ++ post).toArray pre.length =
-      some (x, pre.length + (CostMachine.encode x).length) :=
+    parseE (pre ++ Cost.Machine.encode x ++ post).toArray pre.length =
+      some (x, pre.length + (Cost.Machine.encode x).length) :=
   via_encode (fun x : E ↦ (x.limb 0, x.limb 1)) (fun y ↦ E.ofLimbs y.1 y.2) ofLimbs_limb
     (fun _ ↦ rfl) x pre post
 

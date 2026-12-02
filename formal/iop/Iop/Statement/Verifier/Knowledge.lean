@@ -66,7 +66,7 @@ state on the empty history to the language's membership); `RbrSound` keeps the e
 
 namespace Iop
 
-open LeanVM.Parameters
+open Common.Parameters
 
 @[expose] public section
 

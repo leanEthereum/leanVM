@@ -65,8 +65,10 @@ run of `main`'s body whose public input cells hold the digest `D` gives `stateme
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Guest.Value.Keccak Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Common
+  Common.Parameters
 open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section
@@ -76,7 +78,7 @@ open LeanVM.Guest.Functions.Digest LeanVM.Node
 /-- The index of `a` among the powers `g^i`, `i < 2^κ`, by a search: the first `i` with `a = g^i`
 (`addressIndex?` on at most `2^63` words, `indexSearch_eq`), decided by evaluation. -/
 def indexSearch (κ : ℕ) (a : K) : Option (Fin (2 ^ κ)) :=
-  (List.finRange (2 ^ κ)).find? fun i ↦ decide (a = Parameters.addressOfIndex i)
+  (List.finRange (2 ^ κ)).find? fun i ↦ decide (a = Common.Parameters.addressOfIndex i)
 
 /-- The exponent `i < 2^34` with `g^i` the word's low limb, `0` if there is none. Only the low limb
 is read: a word whose `y` limb is nonzero gets the exponent of its low limb. -/
@@ -88,7 +90,7 @@ def digestOfCells (a b : E) : Digest256 :=
 
 /-- The word at `p · g^k`, or `0`. -/
 noncomputable def cellAt (rd : Reader) (p : E) (k : ℕ) : E :=
-  (rd (p.limb 0 * Parameters.addressOfIndex k)).getD 0
+  (rd (p.limb 0 * Common.Parameters.addressOfIndex k)).getD 0
 
 /-- The `n` words from `p`. -/
 noncomputable def readCells (rd : Reader) (p : E) (n : ℕ) : List E := (List.range n).map (cellAt rd p)

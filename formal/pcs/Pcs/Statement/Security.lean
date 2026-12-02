@@ -11,7 +11,7 @@ target `securityBits` as a probability: the bound the round-by-round specificati
 (`Iop.Statement.Verifier.RoundByRound`) of the scheme and of leanVM's verifier are stated with.
 -/
 
-open LeanVM.Protocol.Compile
+open Common.Grinding
 
 @[expose] public section
 

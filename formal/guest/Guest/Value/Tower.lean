@@ -39,7 +39,7 @@ pattern: `n < 2^64` is `E::new(n, 0)`, `eOfNat n`, and a wider one, up to `u128`
 
 namespace LeanVM.Guest.Value
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Common.Parameters
 
 @[expose] public section
 

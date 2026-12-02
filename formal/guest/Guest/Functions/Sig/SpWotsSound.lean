@@ -31,6 +31,7 @@ too.
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
+  Common.Parameters
 open LeanVM.Guest.Ref LeanVM.Guest.Fast
 
 @[expose] public section

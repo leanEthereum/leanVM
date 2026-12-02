@@ -23,12 +23,14 @@ that stream and the frame's address (`setG σ [M (a + D), g^a]`), each read of t
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.CoreMode (CFun CRes stK stSub GlF setG setG_eq ownG ownG_setG prodW vw capE rep_of
   rep_const idxC baseC valW_baseC)
 open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.Functions (loadHolds_unique)
 open LeanVM.Guest.Res (topAtoms)
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Prover.Exec
 
 public section
@@ -58,8 +60,8 @@ theorem stSub_holds {fn : Fn} {D v S : ℕ} (hk : stK fn = some (D, v, S)) (hv :
     unfold CoreMode.CCell.addrW CoreMode.CCell.valW
     rw [hcb]
     simp only [prodW, pow_one, mul_one, hwg, hwv, hcur, gen_pow_eq_ofK, one_mul]
-    simp only [addressOfIndex, pow_add, pow_zero, LeanVM.Parameters.ofK_mul]
-    rw [LeanVM.Parameters.ofK_one]
+    simp only [addressOfIndex, pow_add, pow_zero, Common.Parameters.ofK_mul]
+    rw [Common.Parameters.ofK_one]
     ring_nf
   | .lt _ _, hx | .nz _, hx | .subR _ _, hx | .under _ _, hx | .subP _ _, hx => simp [stSub] at hx
 
@@ -86,17 +88,17 @@ theorem cmK_stK {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (hk : CoreM
 /-- **A stream-cursor loop's linked cells** at its frame: the caller's cell `D` its first ghost word, the caller's
 frame its second. -/
 theorem stGlF {r : Ref} {Cf : CFun} {fp a D : ℕ} {σ : Val} (hgl : Cf.gl = CoreMode.loopGl Cf.fn.params.length [D])
-    (hgh : Cf.H.sig.ghosts = 2) (hD : D ≠ 0) (hRd : CoreMode.Rd r.img fp 1 = some (ofK (Parameters.g ^ a)))
+    (hgh : Cf.H.sig.ghosts = 2) (hD : D ≠ 0) (hRd : CoreMode.Rd r.img fp 1 = some (ofK (Common.Parameters.g ^ a)))
     (haD : a + D < maxCells) :
-    GlF r.img Cf.gl fp (Cf.fn.params.map (setG σ [refMem r.img (a + D), ofK (Parameters.g ^ a)]) ++
-      ownG Cf.H.sig (setG σ [refMem r.img (a + D), ofK (Parameters.g ^ a)])) := by
+    GlF r.img Cf.gl fp (Cf.fn.params.map (setG σ [refMem r.img (a + D), ofK (Common.Parameters.g ^ a)]) ++
+      ownG Cf.H.sig (setG σ [refMem r.img (a + D), ofK (Common.Parameters.g ^ a)])) := by
   rw [ownG_setG (by rw [hgh]; rfl), hgl]
   intro d b k hm
   simp only [CoreMode.loopGl, List.length_singleton, List.range_one, List.map_cons, List.map_nil, List.getD_cons_zero,
     add_zero, List.singleton_append, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hm
-  have hsl : ∀ j, CoreMode.slotW (Cf.fn.params.map (setG σ [refMem r.img (a + D), ofK (Parameters.g ^ a)]) ++
-      [refMem r.img (a + D), ofK (Parameters.g ^ a)]) (Cf.fn.params.length + j) =
-      [refMem r.img (a + D), ofK (Parameters.g ^ a)].getD j 0 := fun j ↦ by
+  have hsl : ∀ j, CoreMode.slotW (Cf.fn.params.map (setG σ [refMem r.img (a + D), ofK (Common.Parameters.g ^ a)]) ++
+      [refMem r.img (a + D), ofK (Common.Parameters.g ^ a)]) (Cf.fn.params.length + j) =
+      [refMem r.img (a + D), ofK (Common.Parameters.g ^ a)].getD j 0 := fun j ↦ by
     simp [CoreMode.slotW, List.getD_eq_getElem?_getD, List.getElem?_append_right]
   rcases hm with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
   · refine ⟨a, hRd, haD, ?_⟩

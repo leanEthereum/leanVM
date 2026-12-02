@@ -17,7 +17,7 @@ The guest program runs it in `aggregate_claims` (`guests/lean_ethereum.py`).
 
 namespace LeanVM.Node
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Common Common.Parameters
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 /-! ## The claims -/
@@ -55,8 +55,9 @@ end LeanVM.Node
 
 namespace LeanVM.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Common Common.Parameters
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Node Common.Grinding
+  Common.Transcript
 
 /-- The most children a node has. -/
 def maxRecursions : ℕ := 16
@@ -105,15 +106,15 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- Absorb a scalar. -/
 def observe (x : E) : StateT Sponge m Unit :=
-  fun sp ↦ (fun sp' ↦ ((), sp')) <$> Compile.absorb π sp x dsObserve
+  fun sp ↦ (fun sp' ↦ ((), sp')) <$> Common.Transcript.absorb π sp x dsObserve
 
 /-- Squeeze a challenge. -/
-def sample : StateT Sponge m E := Compile.squeeze π
+def sample : StateT Sponge m E := Common.Transcript.squeeze π
 
 /-- A proof of work of `bits ≥ 1` bits on `nonce` (`absorbNonce`): whether the permutation's third
 lane has `bits` low zero bits. -/
 def grind (bits : ℕ) (nonce : E) : StateT Sponge m Bool :=
-  fun sp ↦ (fun p ↦ (powOk bits p.1, p.2)) <$> Compile.absorbNonce π sp nonce
+  fun sp ↦ (fun p ↦ (powOk bits p.1, p.2)) <$> Common.Transcript.absorbNonce π sp nonce
 
 /-- The sumcheck's rounds from `claim`: each absorbs `g(1)` and `g(∞)`, squeezes `r`, and moves to
 `g(r)` (a round grinds `grindingBits 2 = 0` bits). The challenges and the final claim. -/

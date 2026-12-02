@@ -24,8 +24,9 @@ sumcheck has at most `28` rounds.
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters
 
 @[expose] public section
 
@@ -148,7 +149,9 @@ end LeanVM.Guest.Functions.Tables
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common Common.Parameters
 open LeanVM.Node
 
 @[expose] public section

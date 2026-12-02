@@ -51,7 +51,7 @@ reduction-blind `keccakFree`.
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 /-- Away from the final state, a run under the semantics `S` takes a step. -/
 theorem runB_succ_of_ne (S : KeccakSem) {prog : LeanIsaProgram} {κ : ℕ} {L : MemoryImage κ} {r : Registers K}

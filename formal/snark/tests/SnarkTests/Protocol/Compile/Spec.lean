@@ -26,8 +26,7 @@ zero-bit proof of work passes at the first nonce; the nonce found is the smalles
 
 namespace SnarkTests.Compile.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark
-  LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.Transcript Iop Snark Common.KeccakHash
 
 /-- The word `n`. -/
 def w (n : ℕ) : K := K.ofBits n
@@ -251,8 +250,7 @@ rows.
 
 namespace SnarkTests.Compile.RomSound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark
-  Snark.Rom LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.Transcript Iop Snark Snark.Rom Common.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -501,7 +499,7 @@ Then the load-bearing checks:
 
 namespace SnarkTests.Compile.Spec
 
-open LeanVM.Parameters LeanVM.Protocol Iop Iop.VerifierProgram
+open Common.Parameters Iop Iop.VerifierProgram
 
 noncomputable section
 

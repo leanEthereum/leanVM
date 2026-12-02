@@ -33,7 +33,7 @@ frame `fs g` once (`TotalLeOn … LoopPre`).
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node Common
 open LeanVM.Guest.Functions (LowDef DisjL Within CompleteAtDTB Returns)
 
 @[expose] public section

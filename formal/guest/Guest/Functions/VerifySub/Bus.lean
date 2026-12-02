@@ -25,7 +25,9 @@ challenge is the first slot weight; fifteen squeezes give the others, one more `
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Common Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Common.Parameters Common.Transcript
 
 @[expose] public section
 
@@ -34,7 +36,7 @@ variable {C : CallRel} {rd : Reader} {σ : Val} {next : Prop} {kret : List E →
 theorem vsGinvBus_mul : vsGinvBus * gen ^ 20 = 1 := by
   rw [show vsGinvBus = ofK (K.ofBits 14347465658197868555) by rw [vsGinvBus, word_eOfNat]; rfl,
     gen_pow_eq_ofK, ← ofK_mul,
-    show K.ofBits 14347465658197868555 * Parameters.addressOfIndex 20 = 1 by decide +kernel]
+    show K.ofBits 14347465658197868555 * Common.Parameters.addressOfIndex 20 = 1 by decide +kernel]
   exact map_one (algebraMap K E)
 
 theorem word_g13 : word 8192 0 = gen ^ 13 := by

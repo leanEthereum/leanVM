@@ -19,7 +19,8 @@ exponent, then each chain's start at that arm), at the sites' cells. **`sphincsS
 namespace LeanVM.Guest.DecodeR
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
-open LeanVM.Ram LeanVM.Guest.Functions.Sig
+  Common.Parameters
+open LeanVM.Ram LeanVM.Guest.Functions.Sig Cost.Ram
 
 @[expose] public section
 
@@ -142,7 +143,7 @@ def sphincsSigR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
   let c1 := wotsChainsR T d L (frR d (fn_idx% sp_wots) (wotsArgsR ws 1) (wotsRetsR ws 1))
   let c2 := wotsChainsR T d L (frR d (fn_idx% sp_wots) (wotsArgsR ws 2) (wotsRetsR ws 2))
   ⟨cellVal (ws.getD 0 0), fun c ↦ forsR sec fs c.val,
-    LeanVM.Ram.Lang.depFin3 (spLayerR ws ps c0 0 0) (spLayerR ws ps c1 1 1) (spLayerR ws ps c2 2 2)⟩
+    Cost.Ram.Lang.depFin3 (spLayerR ws ps c0 0 0) (spLayerR ws ps c1 1 1) (spLayerR ws ps c2 2 2)⟩
 
 /-! ## The reader is `sphincsSigOfN` -/
 

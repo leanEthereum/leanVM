@@ -16,8 +16,8 @@ stage `Ψ(v) = Σ_b g_b v^(2^b)`, sixteen challenges, `f` then `g` (Annex A).
 
 namespace Pcs.Verifier
 
-open LeanVM.Parameters Pcs.Parameters Iop LeanVM.Protocol.Verifier
-open LeanVM.Semantics
+open Common.Parameters Pcs.Parameters Iop Common.Parameters
+open Common
 
 /-- `Φ`'s challenges come in two rows of this many, `f_p` then `g_b`. -/
 def ringMapWidth : ℕ := 8

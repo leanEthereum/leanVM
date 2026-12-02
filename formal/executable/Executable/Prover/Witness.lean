@@ -27,7 +27,7 @@ check is a valid execution within the cap.
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction Common.Parameters
 open LeanVM.Protocol.Halting LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Front
 
 @[expose] public section
@@ -122,7 +122,7 @@ theorem runSkels_eq_steps {t : Execution prog}
 /-- A step of a valid run: its slot is its counter's, it fetches its instruction there, and the
 instruction executes. -/
 def StepOk (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ) (st : Step) : Prop :=
-  ∃ h : st.slot < 2 ^ prog.logSize, st.pc = Parameters.addressOfIndex st.slot ∧
+  ∃ h : st.slot < 2 ^ prog.logSize, st.pc = Common.Parameters.addressOfIndex st.slot ∧
     prog.instructions ⟨st.slot, h⟩ = st.ins ∧ ∃ next, execute img st.toSkel.regs st.ins = some next
 
 /-- Every step of a valid run is sound. -/
@@ -213,7 +213,7 @@ raw rows of the rows of `skelRows` of the skeletons with that opcode, and its co
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction Common.Parameters
 open LeanVM.Protocol.Halting
 
 @[expose] public section
@@ -584,7 +584,7 @@ off `stackOf` is, cell by cell (`x < 2^τ`):
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Common Common.Parameters
 open LeanVM.Protocol Snark LeanVM.Protocol.LeanIsa
 open Air.Flat (EnsembleWitness)
 
@@ -750,7 +750,8 @@ run's skeletons, a child's witness by `childFor_trace`), `traceSizes` the sizes 
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction Common
+  Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Halting
 open Air.Flat (EnsembleWitness)
@@ -975,7 +976,7 @@ derives (`column_toArray_out`).
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction Common
 open LeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Verifier
 open Air.Flat (EnsembleWitness)
@@ -1276,7 +1277,7 @@ the blocks' total lies in a committed column's block (`exists_inWindow`).
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Common.Parameters
 open LeanVM.Protocol Iop LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Verifier
 open Air.Flat (EnsembleWitness)
@@ -1549,6 +1550,7 @@ namespace LeanVM.Prover
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
 open LeanVM.Protocol Iop LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Halting LeanVM.Protocol.Verifier
+  Common.Parameters
 open Air.Flat (EnsembleWitness)
 
 @[expose] public section

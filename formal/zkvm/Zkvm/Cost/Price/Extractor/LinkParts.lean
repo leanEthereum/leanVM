@@ -27,8 +27,10 @@ on the arguments `extractFD` passes from the empty dictionary (`N` queries, `N �
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Extractor LeanVM.Semantics LeanVM.Protocol _root_.Pcs Pcs.Whir.Fast
-open LeanVM.Extraction.AgreementSet.Direct Common
+open Cost.Ram
+
+open LeanVM.Ram.Extractor LeanVM.Semantics LeanVM.Protocol _root_.Pcs Pcs.Whir.Fast Common
+open LeanVM.Extraction.AgreementSet.Direct
 
 @[expose] public section
 
@@ -49,15 +51,15 @@ def WordsShaped (μ ρ : ℕ) (words : List Whir.Sound.AV) : Prop :=
 structure LinkParts (cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack cStack₀ cTables : ℕ) : Prop where
   /-- The forward index from the empty dictionary. -/
   fwd : ∀ qs : List (PermutationQuery KeccakState × KeccakState), qs.length ≤ 2 ^ 128 →
-    fwdIndexDC.price qs Ram.Dict.empty ≤ cFwd * qs.length + cFwd₀
+    fwdIndexDC.price qs Cost.Ram.Dict.empty ≤ cFwd * qs.length + cFwd₀
   /-- The transcript's index on the forward index, at a lookup cap of at most `512` bytes. -/
   index : ∀ (qs : List (PermutationQuery KeccakState × KeccakState)) (L : ℕ),
     qs.length ≤ 2 ^ 128 → L ≤ 512 →
-    transcriptIndexDC.price qs L (fwdIndexD qs Ram.Dict.empty) ≤ cIdx * qs.length + cIdx₀
+    transcriptIndexDC.price qs L (fwdIndexD qs Cost.Ram.Dict.empty) ≤ cIdx * qs.length + cIdx₀
   /-- A preimage lookup on that index. -/
   preimage : ∀ (qs : List (PermutationQuery KeccakState × KeccakState)) (L : ℕ) (dg : Digest256)
     (len : ℕ), qs.length ≤ 2 ^ 128 → L ≤ 512 →
-    preimageInDC.price (transcriptIndexD qs L (fwdIndexD qs Ram.Dict.empty)) dg len ≤
+    preimageInDC.price (transcriptIndexD qs L (fwdIndexD qs Cost.Ram.Dict.empty)) dg len ≤
       preimageInM len
   /-- The descent with erasure decoding, on an admissible shape, a trace and words of its
   shape. -/

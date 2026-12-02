@@ -20,7 +20,7 @@ A front phase's steps are a checked message or a checked challenge, each between
 
 namespace Snark.Gadgets
 
-open LeanVM.Parameters LeanVM.Protocol OracleComp OracleSpec Iop
+open Common.Parameters OracleComp OracleSpec Iop
 open scoped NNReal ENNReal
 
 @[expose] public section

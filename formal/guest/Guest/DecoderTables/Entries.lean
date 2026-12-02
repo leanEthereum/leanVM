@@ -21,6 +21,7 @@ At the guest's tables (`GuestTablesCheck.lean`) they are the deployed ones (`pcT
 namespace LeanVM.Guest.DecoderTables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Located
+  Common.Parameters
 open LeanVM.Extraction.Fast
 
 attribute [local instance] lexOrd

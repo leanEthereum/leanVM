@@ -145,7 +145,7 @@ pub fn file() -> File {
          The deployed Rust's encodings and batching on random inputs at the guest's shape\n  \
          (`bytecode_vars = {kbcv}`), which `Node.lean` checks against the Spec.\n-/\n\n\
          import Guest.Statement.LeanVmGuest\nimport LeanXmss.Scheme\nimport Sphincs.Statement.LeanSphincs\nimport LeanDa.Scheme\nimport Common.Statement.Fast.Keccak\nimport FastFields.QuadExt\nimport FastFields.FieldWords\nimport Zkvm.Facts.Verifier\n\nnamespace LeanVMTests.Spec.NodeVectors\n\n\
-         open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node\n\n\
+         open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node Common\n  Common.Parameters\n\n\
          /-- A field element from its limbs. -/\n\
          def e (c0 c1 : ℕ) : E := E.ofLimbs (K.ofBits c0) (K.ofBits c1)\n\n"
     );

@@ -32,8 +32,9 @@ the forms of the Rust prover's fixtures, which `leanvm-verify` and the Rust veri
 It prints the time taken; if the prover makes no proof (`none`), it says so and exits with `1`.
 -/
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Common
+  Common.Parameters
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Common.KeccakHash
 
 namespace LeanvmProve
 

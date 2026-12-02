@@ -21,9 +21,9 @@ open Snark Snark.Prover
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Common
 
-open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Common.KeccakHash Common.Transcript
 
 open OracleComp OracleSpec
 

@@ -28,7 +28,7 @@ one.
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Guest.Core Common.Parameters
 
 @[expose] public section
 

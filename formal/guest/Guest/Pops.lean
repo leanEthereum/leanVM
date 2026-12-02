@@ -20,7 +20,7 @@ The order is the path's (`walk`), so a block pops its atoms' entries in event or
 
 namespace LeanVM.Guest.Core
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 @[expose] public section
 
@@ -48,7 +48,7 @@ end LeanVM.Guest.Core
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common.Parameters
 
 @[expose] public section
 

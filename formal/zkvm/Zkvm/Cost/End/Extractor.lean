@@ -27,8 +27,12 @@ the output decodes to the extraction (`decodeExecution_encode`).
 
 namespace LeanVM.Ram.End
 
+open Cost.Ram
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Snark
-open LeanVM.Ram.Lang (MachineProgram encodeValue)
+  Common.Parameters
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineProgram encodeValue)
 open Common OracleComp
 
 @[expose] public section
@@ -37,12 +41,12 @@ open Common OracleComp
 
 /-- **The extractor's output**: the execution's encoding, nothing where the extraction fails. -/
 def extractorOutput {prog : LeanIsaProgram} : Option (Execution prog) → List ℕ
-  | some t => CostMachine.encode t
+  | some t => Cost.Machine.encode t
   | none => []
 
 theorem getElem_flatMap_encode_two (l : List E) (i : ℕ) (hi : i < l.length) :
-    (l.flatMap CostMachine.encode)[2 * i]? = some (l[i].limb 0).lane.toNat ∧
-      (l.flatMap CostMachine.encode)[2 * i + 1]? = some (l[i].limb 1).lane.toNat := by
+    (l.flatMap Cost.Machine.encode)[2 * i]? = some (l[i].limb 0).lane.toNat ∧
+      (l.flatMap Cost.Machine.encode)[2 * i + 1]? = some (l[i].limb 1).lane.toNat := by
   induction l generalizing i with
   | nil => simp at hi
   | cons x l ih =>
@@ -50,31 +54,31 @@ theorem getElem_flatMap_encode_two (l : List E) (i : ℕ) (hi : i < l.length) :
     | zero => exact ⟨rfl, rfl⟩
     | succ i =>
       have := ih i (by simpa using hi)
-      have h2 : (CostMachine.encode x).length = 2 := rfl
+      have h2 : (Cost.Machine.encode x).length = 2 := rfl
       simp only [List.flatMap_cons, List.getElem_cons_succ]
       rw [List.getElem?_append_right (by omega), List.getElem?_append_right (by omega), h2,
         show 2 * (i + 1) - 2 = 2 * i by omega, show 2 * (i + 1) + 1 - 2 = 2 * i + 1 by omega]
       exact this
 
 theorem length_flatMap_encode {n : ℕ} (mem : Fin n → E) :
-    ((List.ofFn mem).flatMap CostMachine.encode).length = 2 * n := by
-  simp [List.length_flatMap, CostMachine.encode, Function.comp_def, List.ofFn_const,
+    ((List.ofFn mem).flatMap Cost.Machine.encode).length = 2 * n := by
+  simp [List.length_flatMap, Cost.Machine.encode, Function.comp_def, List.ofFn_const,
     List.sum_replicate, Nat.mul_comm]
 
 /-- An execution's encoding: `κ`, the `2^κ` words' two limbs, the steps. -/
 theorem length_encode_execution {prog : LeanIsaProgram} (t : Execution prog) :
-    (CostMachine.encode t).length = 2 * 2 ^ t.logMemorySize + 2 := by
-  change ((t.logMemorySize :: (List.ofFn t.memory).flatMap CostMachine.encode) ++
+    (Cost.Machine.encode t).length = 2 * 2 ^ t.logMemorySize + 2 := by
+  change ((t.logMemorySize :: (List.ofFn t.memory).flatMap Cost.Machine.encode) ++
     [t.stepCount]).length = _
   simp only [List.length_append, List.length_cons, List.length_nil,
     length_flatMap_encode]
 
 /-- **The statement's decoding inverts the encoding.** -/
 theorem decodeExecution_encode (prog : LeanIsaProgram) (t : Execution prog) :
-    CostMachine.decodeExecution prog (CostMachine.encode t) = some t := by
+    CostMachine.decodeExecution prog (Cost.Machine.encode t) = some t := by
   obtain ⟨κ, mem, steps⟩ := t
   have hl := length_flatMap_encode mem
-  change CostMachine.decodeExecution prog (κ :: ((List.ofFn mem).flatMap CostMachine.encode ++ [steps])) =
+  change CostMachine.decodeExecution prog (κ :: ((List.ofFn mem).flatMap Cost.Machine.encode ++ [steps])) =
     _
   unfold CostMachine.decodeExecution
   dsimp only
@@ -140,7 +144,7 @@ encoding. -/
 theorem outputWithin_extractor (F : ExtractorFacts P) (hS : StackFacts) {prog : LeanIsaProgram}
     {input : PublicInput} {T : OracleQueryLog} {π : Proof}
     (hN : (permutationQueries T).length ≤ 2 ^ 128) (hacc : Accepts prog input π) :
-    CostMachine.outputWithin (compile P) leanVmKnowledgeExtractorSizeBound
+    Cost.Machine.outputWithin (compile P) leanVmKnowledgeExtractorSizeBound
         (CostMachine.leanVmKnowledgeExtractorBudget (CostMachine.announcedStackLog prog π)
           (permutationQueries T).length)
         (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π) =
@@ -173,7 +177,7 @@ theorem extractorComputedBy_eq (F : ExtractorFacts P) (hS : StackFacts) {prog : 
     {input : PublicInput} {T : OracleQueryLog} {π : Proof}
     (hN : (permutationQueries T).length ≤ 2 ^ 128) (hacc : Accepts prog input π) :
     extractorComputedBy (compile P) (prog, input) T π = transcriptExtractor (prog, input) T π := by
-  change (CostMachine.outputWithin (compile P) _ _ _).bind (CostMachine.decodeExecution prog) = _
+  change (Cost.Machine.outputWithin (compile P) _ _ _).bind (CostMachine.decodeExecution prog) = _
   rw [outputWithin_extractor F hS hN hacc]
   exact decodeExecution_extractorOutput _
 

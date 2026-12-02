@@ -25,7 +25,7 @@ import Common.Keccak
 public import Common.Lanes
 
 -- LeanVM/Protocol/Rpm/Coins.lean
-open LeanVM LeanVM.Rpm
+open Common.Rpm
 
 section
 
@@ -55,7 +55,7 @@ open scoped ENNReal
 
 namespace Snark.Rpm
 
-open LeanVM.Semantics LeanVM.Protocol.Compile
+open Common Common.Transcript
 
 /-- Oracle calls, coins free. -/
 def hashCalls : (unifSpec + KeccakCalls).Domain → ℕ
@@ -285,8 +285,8 @@ section
 
 namespace Snark.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.Transcript
+open Common.KeccakHash
 open OracleComp OracleSpec
 
 /-- The adversary's oracles in `common` (coins, the hash, `π` and `π⁻¹`), on bytes. -/

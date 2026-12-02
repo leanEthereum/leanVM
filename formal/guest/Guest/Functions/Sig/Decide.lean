@@ -19,7 +19,7 @@ by their limbs (`eDecEq`, scoped to `Dec`) and `Atom`'s equality is derived agai
 
 namespace LeanVM.Guest.Functions.Sig
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
+open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters Common.Parameters
 
 @[expose] public section
 

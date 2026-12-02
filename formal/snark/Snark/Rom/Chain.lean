@@ -28,7 +28,7 @@ the log, so is every later one, and the state the replay ends with is a verifier
 
 namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop LeanVM.Protocol.Compile
+open Common.Parameters Common Common.KeccakHash Iop Common.Transcript
 
 @[expose] public section
 

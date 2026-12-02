@@ -38,6 +38,7 @@ public import Mathlib.Tactic
 namespace LeanVM.Protocol.Halting
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Snark
+  Common.Parameters
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Extraction
 

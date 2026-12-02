@@ -59,7 +59,7 @@ back and is computable; `setRowOf_refines` and `set_exec_complete` are the `XOR`
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 /-! ## The row -/
 

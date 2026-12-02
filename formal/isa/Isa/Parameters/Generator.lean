@@ -37,6 +37,8 @@ address (`gpow_ne_zero`), and the fall-through successor of `pc` is `g * pc` (`g
 
 namespace LeanVM.Parameters
 
+open Common.Parameters
+
 @[expose] public section
 
 /-! ## The order certificate -/

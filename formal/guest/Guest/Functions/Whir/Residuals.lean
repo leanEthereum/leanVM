@@ -27,7 +27,8 @@ flag is, else its unfactored sum (`osResidual_sound`). The level's sums go into 
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Guest.Value LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Guest.Value LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 

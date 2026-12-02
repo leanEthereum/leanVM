@@ -42,7 +42,7 @@ Every step is `O(N·2^N)` sums or products in `K` (and `O(N·|T|)` bit tests, `2
 
 namespace Pcs.Whir.Fast
 
-open LeanVM.Parameters Polynomial Finset
+open Common.Parameters Polynomial Finset
 
 @[expose] public section
 

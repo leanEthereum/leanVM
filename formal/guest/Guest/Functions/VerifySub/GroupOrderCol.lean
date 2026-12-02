@@ -14,6 +14,7 @@ public import Guest.Functions.Terminal.Layout
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Guest.Value LeanVM.Protocol.Verifier LeanVM.Guest.Functions.Tables
+  Common.Parameters
 
 @[expose] public section
 

@@ -32,8 +32,7 @@ level's degree with `N = budget · |E|`.
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Pcs.Whir.AffineCombiner Polynomial
-  Finset
+open Common.Parameters Pcs.Whir.AffineCombiner Polynomial Finset
 
 @[expose] public section
 
@@ -82,7 +81,7 @@ theorem foldRoundBound_of_ok {κ R k Aend j m D B budget : ℕ} (h64 : κ + R �
     FoldRoundBound (domain κ R h64) (roundD κ k) (roundA k Aend j) (budget * Fintype.card E) := by
   obtain ⟨hadm, hgap, hrow⟩ := foldRoundOK_sound h
   refine foldRoundBound_of_admissible (domain κ R h64) hgap hadm ?_
-  rw [show Fintype.card E = qE from LeanVM.Protocol.card_E, Nat.cast_mul]
+  rw [show Fintype.card E = qE from Common.Parameters.card_E, Nat.cast_mul]
   have hq : (0 : ℚ) < (qE : ℚ) := by positivity
   refine le_of_mul_le_mul_left ?_ hq
   calc (qE : ℚ) * (nAff qE (roundN κ R) (roundD κ k) (roundA k Aend j) m D B +

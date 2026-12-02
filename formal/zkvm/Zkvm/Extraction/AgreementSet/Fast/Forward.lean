@@ -19,7 +19,7 @@ other tables are kept (`keeps_fwdIndexD`).
 
 namespace LeanVM.Extraction.AgreementSet.Direct
 
-open LeanVM.Semantics LeanVM.Protocol LeanVM.Ram Common Snark
+open LeanVM.Semantics LeanVM.Protocol LeanVM.Ram Common Snark Cost.Ram
 
 @[expose] public section
 

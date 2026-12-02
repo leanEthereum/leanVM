@@ -78,7 +78,7 @@ end LeanVM.Protocol.EndToEnd.Complete
 namespace LeanVM.Rpm
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.EndToEnd.Complete
+open LeanVM.Protocol.Verifier Common.KeccakHash LeanVM.Protocol.EndToEnd.Complete
 open LeanVM.Protocol.LeanIsa (stackOf)
 open Snark (KeccakCalls)
 

@@ -21,7 +21,7 @@ least residual bound (`resBGo`) as tries once, and read them at each call (`idxP
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core Common.Parameters
 open LeanVM.Guest.Exec (Trie)
 open LeanVM.Guest.Check (getF setF)
 

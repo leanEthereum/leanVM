@@ -27,10 +27,12 @@ import Guest.StmtsAppend
 
 namespace LeanVM.Guest.Functions.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value Common
+  Common.Parameters
+open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash Common.KeccakHash
 open LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (eOfNat)
+open Common.Parameters
+open Common.Parameters (eOfNat)
 open Iop (kToNat)
 open HashSig HashSig.OverPermutation
 
@@ -40,7 +42,7 @@ open HashSig HashSig.OverPermutation
 
 theorem spCellOfBytes_cellBytes (x : E) : Hints.cellOfBytes (cellBytes x) = x := by
   have hl : ∀ a : K, (K.toBytes a).length = 8 := fun a => by
-    simp [K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
+    simp [K.toBytes, Common.KeccakHash.wordBytes]
   conv_rhs => rw [eq_ofLimbs x]
   rw [Hints.cellOfBytes, cellBytes, LeanVM.Protocol.Verifier.kOfBytes_kBytes_append, List.drop_left' (hl _),
     ← List.append_nil (K.toBytes (x.limb 1)), LeanVM.Protocol.Verifier.kOfBytes_kBytes_append]

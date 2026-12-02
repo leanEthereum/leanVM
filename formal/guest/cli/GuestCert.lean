@@ -43,7 +43,7 @@ certificate too large for one module has its cells in modules of their own
 changes.
 -/
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check Common.Parameters
 
 namespace GuestCert
 

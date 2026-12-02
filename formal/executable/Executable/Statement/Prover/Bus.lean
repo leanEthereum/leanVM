@@ -19,6 +19,7 @@ columns' extensions at the point (`mleK`); the bytecode's share and its sumcheck
 namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.Compile Iop.Prover Pcs.Prover
+  Common.Parameters
 
 /-! ## Stacking -/
 

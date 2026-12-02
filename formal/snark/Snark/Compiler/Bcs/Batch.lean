@@ -38,7 +38,7 @@ and at most `k` pairs (`Argument.queryCostAtMost_verifier`), and
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Iop
+open Common.Parameters Common Common.KeccakHash Iop
 open OracleComp OracleSpec
 open Common (RandomPermutationOracles OracleQueryLog PermutationEdges queryPermutation
   loggedOracles lazyRandomPermutationOracles runWithRandomPermutation QueryCostAtMost
@@ -365,7 +365,7 @@ theorem queryCostAtMost_verifier (hσ : A.seeding.Valid) {height n bits : ℕ}
       (g := fun s : KeccakState ↦ (pure #v[Keccak.lane s 0, Keccak.lane s 1, Keccak.lane s 2,
         Keccak.lane s 3] : OracleComp RandomPermutationOracles Digest256))
       (fun _ ↦ Common.isWeightBound_pure _ _ _) (d.length / rate) (Vector.replicate 25 0) d
-    simpa [Rpm.hashBlocks, keccakCallsOverQueryPermutation, keccak256With, rate] using this
+    simpa [Rpm.hashBlocks, keccakCallsOverQueryPermutation, Common.KeccakHash.keccak256With, rate] using this
   · exact Common.isWeightBound_query permutationCallCost (.inr (.forward s))
 
 /-- **The calls of a batch adversary with its verifications**: its own `Q`, and the verifier's

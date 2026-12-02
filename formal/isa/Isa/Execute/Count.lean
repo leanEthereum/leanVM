@@ -12,7 +12,7 @@ on `rd` as on `M`. Two memories whose runs step alike count the same instruction
 
 namespace LeanVM.Prover.Exec
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 @[expose] public section
 

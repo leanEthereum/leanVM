@@ -2,7 +2,8 @@
 # Tests `lakefile-scan.py` on small project directories: each lakefile below but the first sets
 # `debug.skipKernelTC` for Lake, the TOML ones through escapes that a search of the text does not see.
 # Then `layering-scan.py` on three small projects, `c` requiring `b` requiring `a`: each imports what it
-# requires, directly or not, and the probes import what they do not; the statements' imports; and
+# requires, directly or not, and the probes import what they do not; the instance's names in a generic layer;
+# the statements' imports; and
 # `escape-scan.py` on files that hide an escape behind a guillemet name or a path's end.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -122,6 +123,15 @@ layered layering_guillemet
 printf 'module\n\npublic import A.«/-»\nimport C.X\n' > "$work/layering_guillemet/b/B/Y.lean"
 expect_status 1 layering_guillemet layering-scan.py
 grep -F "b/B/Y.lean:4: imports C.X, of c, which b does not require" "$work/layering_guillemet.out"
+
+# a generic layer (`iop`) names none of the instance in its code; a comment may
+layered layering_instance
+project layering_instance iop Iop
+printf 'module\n\n-- LeanVM, in a comment\nnamespace Iop\n' > "$work/layering_instance/iop/Iop/X.lean"
+expect_status 0 layering_instance layering-scan.py
+printf 'module\n\nopen LeanVM.Parameters\n' > "$work/layering_instance/iop/Iop/Y.lean"
+expect_status 1 layering_instance layering-scan.py
+grep -F "iop/Iop/Y.lean:3: names the instance" "$work/layering_instance.out"
 
 # a statement imports Mathlib, VCVio, CompPoly, FastFields and statements; `import all` only of the
 # guest's data, from the guest's statement

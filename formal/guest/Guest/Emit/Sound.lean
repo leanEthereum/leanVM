@@ -106,7 +106,7 @@ end
 
 /-- **A body ending in a `ret` never uses its continuation.** -/
 theorem holdsList_lastRet {C : Core.CallRel} {rd : Core.Reader} {σ : Core.Val} :
-    ∀ {b : List Core.Stmt}, lastRet b = true → ∀ {N N' : Prop} {kret : List Parameters.E → Prop},
+    ∀ {b : List Core.Stmt}, lastRet b = true → ∀ {N N' : Prop} {kret : List Common.Parameters.E → Prop},
       Core.Stmt.HoldsList C rd σ b N kret → Core.Stmt.HoldsList C rd σ b N' kret
   | [], h => absurd h (by simp [lastRet])
   | [s], h => by

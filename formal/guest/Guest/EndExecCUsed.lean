@@ -25,7 +25,7 @@ ones before it reach.
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec Common.Parameters
 
 @[expose] public section
 
@@ -44,7 +44,7 @@ def UsedOk (B : ℕ) (s : St) : Hint → Prop
       ∀ k n, PtrAt s (s.fp + sel) k → sizes[k]? = some n → s.nextFree + n ≤ B
   | .cellAddress p _ => s.fp + p < B
   | .allocFrames p size stop si tail => s.fp + p < B ∧
-      ∀ v n, n < maxCells → s.mem.peek (s.fp + stop) = ofK v → v * si = Parameters.g ^ n →
+      ∀ v n, n < maxCells → s.mem.peek (s.fp + stop) = ofK v → v * si = Common.Parameters.g ^ n →
         s.nextFree + (size * n + tail) ≤ B
   | .witnessStack _ base len => ∀ k < len, s.fp + base + k < B
   | .witnessHeap _ ptr lo len => ∀ b, PtrAt s (s.fp + ptr) b → ∀ k < len, b + lo + k < B
@@ -71,7 +71,7 @@ def AllocB (B : ℕ) (s : St) : Hint → Prop
   | .allocDyn _ c => ∀ n, PtrAt s (s.fp + c) n → s.nextFree + n ≤ B
   | .allocArm _ sel sizes => ∀ k n, PtrAt s (s.fp + sel) k → sizes[k]? = some n → s.nextFree + n ≤ B
   | .allocFrames _ size stop si tail => ∀ v n, n < maxCells → s.mem.peek (s.fp + stop) = ofK v →
-      v * si = Parameters.g ^ n → s.nextFree + (size * n + tail) ≤ B
+      v * si = Common.Parameters.g ^ n → s.nextFree + (size * n + tail) ≤ B
   | _ => True
 
 end
@@ -88,7 +88,7 @@ theorem _root_.LeanVM.Prover.Exec.Moves.w {M : ℕ → E} {s s' : St} (h : Moves
 
 /-- **A word the reference holds at `g^c` is its cell `c`'s, below `2^κ`.** -/
 theorem refRd_imgK {κ : ℕ} (hκ : κ ≤ 28) (img : MemoryImage κ) {c : ℕ} {v : E} (hc : c < 2 ^ 62)
-    (h : img.read (Parameters.g ^ c) = some v) : c < 2 ^ κ ∧ refMem img c = v := by
+    (h : img.read (Common.Parameters.g ^ c) = some v) : c < 2 ^ κ ∧ refMem img c = v := by
   obtain ⟨i, hi, hv⟩ := (MemoryImage.read_eq_some_iff (by omega) img).mp h
   have hi' : (i : ℕ) < 2 ^ 28 := lt_of_lt_of_le i.isLt (Nat.pow_le_pow_right (by norm_num) hκ)
   have hci : c = i := gpow_inj (by omega) (by omega) hi
@@ -98,7 +98,7 @@ theorem refRd_imgK {κ : ℕ} (hκ : κ ≤ 28) (img : MemoryImage κ) {c : ℕ}
   rw [dite_eq_left i.isLt, ← hv]
 
 /-- A pointer cell holding a power is written. -/
-theorem get_of_ptrAt {s : St} {c b : ℕ} (h : PtrAt s c b) : ∃ v, s.mem.get c = some v ∧ v = ofK (Parameters.g ^ b) := by
+theorem get_of_ptrAt {s : St} {c b : ℕ} (h : PtrAt s c b) : ∃ v, s.mem.get c = some v ∧ v = ofK (Common.Parameters.g ^ b) := by
   unfold PtrAt Mem.peek at h
   cases hg : s.mem.get c with
   | none => rw [hg] at h; exact absurd h.1.symm (Mode.ofK_gpow_ne_zero b)
@@ -117,7 +117,7 @@ theorem Sm.trans {a b c : St} (h1 : Sm a b) (h2 : Sm b c) : Sm a c :=
 theorem PtrAt.sm {s s' : St} (h : Sm s s') {c b : ℕ} (hp : PtrAt s c b) : PtrAt s' c b := by
   unfold PtrAt Mem.peek at *; rw [h.1]; exact hp
 theorem logOr_sm {s s' : St} {x : K} {b k : ℕ} {f : Fault} (hs : s.Good) (h : s.logOr x b f = .ok (k, s')) :
-    Sm s s' ∧ Parameters.g ^ k = x ∧ k < b := by
+    Sm s s' ∧ Common.Parameters.g ^ k = x ∧ k < b := by
   obtain ⟨-, h2⟩ := St.logOr_ok hs h
   obtain ⟨D, rfl⟩ := St.logOr_dl h
   exact ⟨⟨rfl, rfl, rfl⟩, h2⟩
@@ -137,7 +137,7 @@ theorem pop_sm {C : Ctx} {s s' : St} {name : String} {len : ℕ} {v : List E} (h
   · simp at h
 
 theorem ptrAt_of {s : St} {c : ℕ} {p : K} {b : ℕ} {what : String} (h1 : inK what (s.mem.peek c) = .ok p)
-    (h2 : Parameters.g ^ b = p) (h3 : b < maxCells) : PtrAt s c b := by
+    (h2 : Common.Parameters.g ^ b = p) (h3 : b < maxCells) : PtrAt s c b := by
   obtain ⟨hl, rfl⟩ := inK_ok h1
   refine ⟨E.ext fun i ↦ ?_, h3⟩
   fin_cases i
@@ -311,7 +311,7 @@ theorem usedOk_run {B : ℕ} {C : Ctx} {s s' : St} {h : Hint} (hs : s.Good) (e :
     simp only [runHint, bind_ok] at e
     obtain ⟨c, -, n, -, e⟩ := e
     obtain ⟨⟨b, s1⟩, h1, e⟩ : ∃ x : ℕ × St, bitsBase s dst ndigits "hint_decompose_digits_exponent pointer" = .ok x ∧
-        ∃ st, x.2.withMem (putRun x.1 ((List.range ndigits).map fun j ↦ ofK (Parameters.g ^
+        ∃ st, x.2.withMem (putRun x.1 ((List.range ndigits).map fun j ↦ ofK (Common.Parameters.g ^
           (if 128 ≤ st + digitBits * j then 0 else (n >>> (st + digitBits * j)) % 2 ^ digitBits)))) = .ok s' := by
       cases startCell with
       | none =>
@@ -389,7 +389,7 @@ theorem allocB_arm {B : ℕ} {s : St} {p sel k n : ℕ} {sizes : List ℕ} (hp :
     rw [← Option.some.inj hk']; exact hb
 
 theorem allocB_frames {B : ℕ} {s : St} {p size stop n tail : ℕ} {v si : K}
-    (hp : s.mem.peek (s.fp + stop) = ofK v) (hv : v * si = Parameters.g ^ n) (hn : n < maxCells)
+    (hp : s.mem.peek (s.fp + stop) = ofK v) (hv : v * si = Common.Parameters.g ^ n) (hn : n < maxCells)
     (hb : s.nextFree + (size * n + tail) ≤ B) : AllocB B s (.allocFrames p size stop si tail) :=
   fun v' n' hn' hp' hv' ↦ by
     obtain rfl : v' = v := ofK_injective (hp'.symm.trans hp)

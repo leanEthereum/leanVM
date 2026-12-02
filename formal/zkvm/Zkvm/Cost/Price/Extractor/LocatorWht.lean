@@ -23,6 +23,8 @@ The bound (`locWhtM_le`): `O(N·2^N + N·z)`.
 
 namespace LeanVM.Ram.Price.Ext
 
+open Cost.Ram.Price Cost.Ram.Price.Ext
+
 open LeanVM.Ram.Price
 
 @[expose] public section
@@ -34,10 +36,10 @@ def indE : ℕ := testBit + call 2 + case + body
 
 /-- A halving's constants: the tests of `N`, the filters' closures and ends, the append's end,
 the calls. -/
-def indK : ℕ := 2 * word + 2 * closure 1 + 6 * call 2 + 3 * stop + letIn + case + body
+def indK : ℕ := 2 * word + 2 * Cost.Ram.Price.closure 1 + 6 * call 2 + 3 * stop + letIn + case + body
 
 /-- A leaf: the match on the points, the singleton. -/
-def indLeaf : ℕ := word + 2 * case + ctor 2 + fields 2 + body
+def indLeaf : ℕ := word + 2 * case + ctor 2 + Cost.Ram.Price.fields 2 + body
 
 /-- `indList`'s price a point: two tests at each of the `N` levels. -/
 def indA (N : ℕ) : ℕ := 2 * N * (indE + step)
@@ -52,26 +54,26 @@ def indListM (N z : ℕ) : ℕ := indA N * z + indB N
 /-! ## The transforms -/
 
 /-- An entry of `cntStage`: its bit, the dearer branch (two reads, two sums of counts). -/
-def cntE : ℕ := testBit + call 2 + 4 * word + 3 * ctor 2 + 2 * arrGet + 4 * field + 2 * letIn +
+def cntE : ℕ := testBit + call 2 + 4 * word + 3 * ctor 2 + 2 * arrGet + 4 * Cost.Ram.Price.field + 2 * letIn +
   case + body
 
 /-- `cntStage m s`: `2^m` entries. -/
-def cntStageM (m : ℕ) : ℕ := word + closure 3 + ofFn (2 ^ m) cntE + call 3 + body
+def cntStageM (m : ℕ) : ℕ := word + Cost.Ram.Price.closure 3 + ofFn (2 ^ m) cntE + call 3 + body
 
 /-- A transform of stages within `stageM m`: the stages `0, …, m − 1` by `foldl` over
 `List.range m`. -/
 def whtM (stageM : ℕ → ℕ) (m : ℕ) : ℕ :=
-  closure 1 + range m + call 2 + loop m (call 3 + stageM m + body) + call 3 + body
+  Cost.Ram.Price.closure 1 + range m + call 2 + loop m (call 3 + stageM m + body) + call 3 + body
 
 /-- `cntWht m`. -/
 def cntWhtM (m : ℕ) : ℕ := whtM cntStageM m
 
 /-- An entry of `mulStage`: its bit, the dearer branch (two reads, two products). -/
-def mulE : ℕ := testBit + call 2 + 4 * word + 3 * ctor 2 + 2 * arrGet + 4 * field + 2 * kmul +
+def mulE : ℕ := testBit + call 2 + 4 * word + 3 * ctor 2 + 2 * arrGet + 4 * Cost.Ram.Price.field + 2 * kmul +
   2 * letIn + case + body
 
 /-- `mulStage m s`: `2^m` entries. -/
-def mulStageM (m : ℕ) : ℕ := word + closure 3 + ofFn (2 ^ m) mulE + call 3 + body
+def mulStageM (m : ℕ) : ℕ := word + Cost.Ram.Price.closure 3 + ofFn (2 ^ m) mulE + call 3 + body
 
 /-- `mulWht m`. -/
 def mulWhtM (m : ℕ) : ℕ := whtM mulStageM m
@@ -85,37 +87,37 @@ def powSqM (k : ℕ) : ℕ := 656 * k + 76
 def rootE : ℕ := 4 * word + powSqM 64 + call 2 + body
 
 /-- `rootRow N`: `N` roots. -/
-def rootRowM (N : ℕ) : ℕ := closure 1 + ofFn N rootE + call 3 + body
+def rootRowM (N : ℕ) : ℕ := Cost.Ram.Price.closure 1 + ofFn N rootE + call 3 + body
 
 /-- An entry of `domPairs`: the test, the root's pair. -/
 def domE : ℕ := word + arrGet + ctor 2 + case + body
 
 /-- `domPairs N`: the roots, their span, the `2^N` pairs. -/
 def domPairsM (N : ℕ) : ℕ :=
-  rootRowM N + call 1 + spanArrM N + call 3 + word + closure 2 + ofFn (2 ^ N) domE + call 3 +
+  rootRowM N + call 1 + spanArrM N + call 3 + word + Cost.Ram.Price.closure 2 + ofFn (2 ^ N) domE + call 3 +
     letIn + body
 
 /-- An entry of `cntIn`: the indicator's entry, the pair. -/
 def cntInE : ℕ := arrGet + ctor 2 + case + body
 
 /-- `cntIn N ind`: `2^N` pairs. -/
-def cntInM (N : ℕ) : ℕ := word + closure 2 + ofFn (2 ^ N) cntInE + call 3 + body
+def cntInM (N : ℕ) : ℕ := word + Cost.Ram.Price.closure 2 + ofFn (2 ^ N) cntInE + call 3 + body
 
 /-- `powPair a e o`, `e, o ≤ 2^N`: the comparison, two powers of at most `N + 1` bits. -/
 def powPairM (N : ℕ) : ℕ :=
-  word + case + 2 * (field + word + powSqM (N + 1) + call 2) + ctor 2 + case + body
+  word + case + 2 * (Cost.Ram.Price.field + word + powSqM (N + 1) + call 2) + ctor 2 + case + body
 
 /-- An entry of `powIn`: the counts, the pair, its power. -/
-def powInE (N : ℕ) : ℕ := 2 * ctor 2 + 2 * arrGet + 2 * field + powPairM N + call 3 + letIn + body
+def powInE (N : ℕ) : ℕ := 2 * ctor 2 + 2 * arrGet + 2 * Cost.Ram.Price.field + powPairM N + call 3 + letIn + body
 
 /-- `powIn N H c`: `2^N` powers. -/
-def powInM (N : ℕ) : ℕ := word + closure 3 + ofFn (2 ^ N) (powInE N) + call 3 + body
+def powInM (N : ℕ) : ℕ := word + Cost.Ram.Price.closure 3 + ofFn (2 ^ N) (powInE N) + call 3 + body
 
 /-- An entry of `quotients`: the pair, an inverse and a product. -/
-def quotE : ℕ := ctor 2 + arrGet + 2 * field + kInv + call 1 + kmul + letIn + body
+def quotE : ℕ := ctor 2 + arrGet + 2 * Cost.Ram.Price.field + kInv + call 1 + kmul + letIn + body
 
 /-- `quotients N Q`: `2^N` quotients. -/
-def quotientsM (N : ℕ) : ℕ := word + closure 2 + ofFn (2 ^ N) quotE + call 3 + body
+def quotientsM (N : ℕ) : ℕ := word + Cost.Ram.Price.closure 2 + ofFn (2 ^ N) quotE + call 3 + body
 
 /-- `locWht N T` on `z` points: the indicator, the counts, the two multiplicative transforms,
 the powers between them, the quotients. -/

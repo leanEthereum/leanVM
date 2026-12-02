@@ -47,7 +47,7 @@ not bad (`descend_cand`). `stackedOpeningSound_holds` is the statement.
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Pcs.Whir Pcs.Whir.Sound Polynomial Iop
+open Common.Parameters Pcs.Whir Pcs.Whir.Sound Polynomial Iop
 
 @[expose] public section
 
@@ -73,8 +73,7 @@ end Pcs.Whir.Sound
 
 namespace Pcs.Whir.Params
 
-open LeanVM.Parameters Pcs.Parameters Iop Pcs.Verifier
-  Pcs.Whir.Sound
+open Common.Parameters Pcs.Parameters Iop Pcs.Verifier Pcs.Whir.Sound
 open Pcs.Whir.Sound (tupleStack tupleStack_eq)
 open Polynomial
 

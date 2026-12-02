@@ -33,7 +33,7 @@ public import Snark.Compiler.Bcs.Complete
 
 namespace Snark
 
-open LeanVM.Parameters Iop Iop.VerifierProgram Snark.Rom
+open Common.Parameters Iop Iop.VerifierProgram Snark.Rom
 open scoped ENNReal
 
 @[expose] public section

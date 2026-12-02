@@ -25,7 +25,7 @@ public import Iop.RoundByRound.SpecRules.Leaves
 
 namespace Iop
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier
+open Common.Parameters Common.Parameters
 
 @[expose] public section
 
@@ -105,7 +105,7 @@ end Iop
 
 namespace Iop.VerifierProgram
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier
+open Common.Parameters Common.Parameters
 
 @[expose] public section
 

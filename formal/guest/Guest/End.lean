@@ -28,8 +28,8 @@ two cells of the public input's digest at `g^0`, `g^1`, as `main` loads them thr
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Node
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Node Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash Common.KeccakHash
 
 @[expose] public section
 

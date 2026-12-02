@@ -173,7 +173,7 @@ def pinNz (v : V) : Ev → Bool
   | _ => false
 
 /-- The exponent of a word of `K` the guest's powers name. -/
-noncomputable def powOf (w : LeanVM.Parameters.E) : Option ℕ :=
+noncomputable def powOf (w : Common.Parameters.E) : Option ℕ :=
   if w.limb 1 = 0 then Data.powTree.find (w.limb 0).toBitVec.toNat else none
 
 /-- **A table read at `T·J·g^off`** (`tabAt`): `J` range checked against the constant `g^m`, `m < 2^28`, and the

@@ -17,7 +17,7 @@ public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
 public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
 
 -- LeanVM/Protocol/Whir/Params/Check.lean
-open Iop LeanVM.Protocol
+open Iop Common.Parameters
 
 section
 
@@ -50,19 +50,19 @@ fold rounds' own check (`AffineCombiner.levelOK`, which it includes):
 
 namespace Pcs.Whir.Params
 
-open LeanVM.Parameters Pcs.Parameters Pcs.Whir.AffineCombiner
+open Common.Parameters Pcs.Parameters Pcs.Whir.AffineCombiner
 
 @[expose] public section
 
 /-- The error exponent a message may keep before its grind of `g` bits: `2^-securityBits` is `2^-g`
 times `2^-afterGrind g`. -/
-def afterGrind (g : ℕ) : ℕ := LeanVM.Protocol.Compile.securityBits - g
+def afterGrind (g : ℕ) : ℕ := Common.Grinding.securityBits - g
 
 /-- The bits a count over `|E| = 2^128` may take before a grind of `g` bits: `g + 128 - securityBits`. -/
-def countBits (g : ℕ) : ℕ := g + 128 - LeanVM.Protocol.Compile.securityBits
+def countBits (g : ℕ) : ℕ := g + 128 - Common.Grinding.securityBits
 
 theorem countBits_eq (g : ℕ) : countBits g = g + 3 := by
-  unfold countBits LeanVM.Protocol.Compile.securityBits
+  unfold countBits Common.Grinding.securityBits
   omega
 
 /-- A level of the fold certificate: `(κ, R, k, Aend, rounds)`. -/
@@ -151,8 +151,7 @@ Level `i` of a shape's fold certificate `(κ, R, k, Aend, rounds)` is the code `
 
 namespace Pcs.Whir.Params
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol.Compile Pcs.Verifier
-  Pcs.Whir.Sound
+open Common.Parameters Pcs.Parameters Common.Transcript Pcs.Verifier Pcs.Whir.Sound Common.Grinding
 
 @[expose] public section
 

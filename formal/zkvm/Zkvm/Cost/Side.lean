@@ -27,7 +27,7 @@ open scoped ENNReal
 
 namespace LeanVM.Ram
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 /-! ## The step count -/
 

@@ -24,8 +24,8 @@ The refutation of the check `R_c ≠ 0` is in the bus tests (`roots_unchecked_es
 
 namespace SnarkTests.BusSecurity
 
-open LeanVM.Parameters Iop Snark Snark.Bus M3.Generic SnarkTests.Bus
-  CompPoly CPoly CMlPolynomialEval
+open Common.Parameters Iop Snark Snark.Bus M3.Generic SnarkTests.Bus CompPoly CPoly
+  CMlPolynomialEval
 open scoped NNReal
 
 /-! ## The challenges' bound rests on the products -/

@@ -10,9 +10,9 @@ A Keccak state's 25 lanes, as words of `K` (`stateLanes`), and back (`laneState`
 (`K.lane_injective`). `keccakSegment m` is rounds `12m` to `12m + 11` of Keccak-f[1600].
 -/
 
-namespace LeanVM.Semantics
+namespace Common
 
-open LeanVM.Parameters
+open Common.Parameters
 
 @[expose] public section
 
@@ -54,4 +54,4 @@ def keccakSegment (m : ℕ) (a : KeccakState) : KeccakState :=
 
 end
 
-end LeanVM.Semantics
+end Common

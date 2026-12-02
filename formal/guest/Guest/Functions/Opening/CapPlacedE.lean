@@ -26,7 +26,7 @@ at a cap depth `osKindOf` names.
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section

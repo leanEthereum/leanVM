@@ -36,8 +36,8 @@ query at it, so `fwdF (fwdIndex qs) = Rpm.firstForward qs` (`fwdF_fwdIndex`).
 
 namespace LeanVM.Extraction.AgreementSet
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Extraction.Fast Common
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Common
+open LeanVM.Extraction.Fast
 
 @[expose] public section
 
@@ -113,8 +113,9 @@ first forward answers gives the same digest (`keccak256_of_lookupEvaluation`).
 
 namespace LeanVM.Extraction.AgreementSet
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.KeccakHash Snark.KeccakHash Common
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Common
+  Common.Transcript
+open Common.KeccakHash Snark.KeccakHash Common
 
 @[expose] public section
 
@@ -316,7 +317,7 @@ theorem absorbWith_eq_blocks (F : KeccakState → Option KeccakState) :
     have hp : keccakPadded data = padBlock data := by
       simp [keccakPadded, rate, show data.length / 136 = 0 by omega]
     have hpl : (padBlock data).length = rate := by
-      rw [Rpm.length_padBlock _ hl]; rfl
+      rw [Common.Rpm.length_padBlock _ hl]; rfl
     rw [hp, absorbWith, absorbBlocksF, List.take_of_length_le hpl.le]
     rcases absorbBlockWith F s (padBlock data) <;> rfl
   | q + 1, s, data, h => by
@@ -339,7 +340,7 @@ theorem absorbWith_eq_blocks (F : KeccakState → Option KeccakState) :
 answers gives the same digest.** -/
 theorem keccak256_of_lookupEvaluation {T : List (PermutationQuery KeccakState × KeccakState)}
     {m : Bytes} {dg : Digest256} (h : lookupEvaluation (keccakEvaluationsOfTranscript T) m = some dg) :
-    KeccakHash.keccak256With (Rpm.firstForward T) m = some dg := by
+    Common.KeccakHash.keccak256With (Rpm.firstForward T) m = some dg := by
   unfold lookupEvaluation at h
   obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.mp h
   have hm : e.1 = m := by simpa using List.find?_some he
@@ -355,7 +356,7 @@ theorem keccak256_of_lookupEvaluation {T : List (PermutationQuery KeccakState ×
   rw [← hpad, Rpm.length_padded] at hs
   rw [show 136 * (m'.length / 136 + 1) / rate = m'.length / rate + 1 by
     simp only [rate]; omega] at hs
-  unfold KeccakHash.keccak256With
+  unfold Common.KeccakHash.keccak256With
   simp only [bind, Option.bind]
   rw [absorbWith_eq_blocks _ _ _ _ rfl, hs]
   simp only [pure, Keccak.lane]
@@ -384,8 +385,9 @@ Wherever the skeleton's extractor returns an execution, it returns it (`extractM
 
 namespace LeanVM.Extraction.AgreementSet
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash Pcs.Whir.Sound
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Common
+  Common.Parameters Common.Transcript
+open LeanVM.Protocol.Verifier Common.KeccakHash Pcs.Whir.Sound
 open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params Pcs.Whir.Params
 open _root_.Pcs (laneBits)
 open LeanVM.Extraction.Fast Common
@@ -449,7 +451,7 @@ def extractM (prog : LeanIsaProgram) (input : PublicInput)
     (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
     Option (Execution prog) :=
   let F := fwdF (fwdIndex qs)
-  (seedWithHash (KeccakHash.keccak256With F) F (bytecodeWords prog)
+  (seedWithHash (Common.KeccakHash.keccak256With F) F (bytecodeWords prog)
     (publicInputDigest input)).bind fun seed ↦
   (skelReplay F skSizes (startState π seed)).bind fun r₁ ↦
   (decSizes (bytecodeWords prog) r₁.1).bind fun a ↦
@@ -499,8 +501,8 @@ It is `extractM newtonValsDecoder` (`extractA_eq`).
 
 namespace LeanVM.Extraction.AgreementSet
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash Pcs.Whir.Sound
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Common
+open LeanVM.Protocol.Verifier Common.KeccakHash Pcs.Whir.Sound
 open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params Pcs.Whir.Params
 open _root_.Pcs (laneBits)
 open LeanVM.Extraction.Fast Common
@@ -584,7 +586,7 @@ def extractA (prog : LeanIsaProgram) (input : PublicInput)
     (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
     Option (Execution prog) :=
   let F := fwdF (fwdIndex qs)
-  (seedWithHash (KeccakHash.keccak256With F) F (bytecodeWords prog)
+  (seedWithHash (Common.KeccakHash.keccak256With F) F (bytecodeWords prog)
     (publicInputDigest input)).bind fun seed ↦
   (skelReplay F skSizes (startState π seed)).bind fun r₁ ↦
   (decSizes (bytecodeWords prog) r₁.1).bind fun a ↦
@@ -615,8 +617,8 @@ shapes as numbers (`lvC`). It is `extractA` (`extractC_eq`).
 
 namespace LeanVM.Extraction.AgreementSet
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash Pcs.Whir.Sound
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Common
+open LeanVM.Protocol.Verifier Common.KeccakHash Pcs.Whir.Sound
 open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
 open _root_.Pcs (laneBits)
 open LeanVM.Extraction.Fast Common
@@ -664,7 +666,7 @@ def extractC (prog : LeanIsaProgram) (input : PublicInput)
     (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
     Option (Execution prog) :=
   let F := fwdF (fwdIndex qs)
-  (seedWithHash (KeccakHash.keccak256With F) F (bytecodeWords prog)
+  (seedWithHash (Common.KeccakHash.keccak256With F) F (bytecodeWords prog)
     (publicInputDigest input)).bind fun seed ↦
   (skelReplay F skSizes (startState π seed)).bind fun r₁ ↦
   (decSizes (bytecodeWords prog) r₁.1).bind fun a ↦
@@ -684,7 +686,7 @@ def extractP (prog : LeanIsaProgram) (input : PublicInput)
     (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
     Option (Execution prog) :=
   let F := fwdF (fwdIndex qs)
-  (seedWithHash (KeccakHash.keccak256With F) F (bytecodeWords prog)
+  (seedWithHash (Common.KeccakHash.keccak256With F) F (bytecodeWords prog)
     (publicInputDigest input)).bind fun seed ↦
   (skelReplayP F skSizes (startState π seed)).bind fun r₁ ↦
   (decSizesP (bytecodeWords prog) r₁.1).bind fun a ↦

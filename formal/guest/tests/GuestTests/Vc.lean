@@ -64,8 +64,9 @@ section
 
 namespace LeanVMTests.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Common
+  Common.Parameters Common.Transcript
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash Common.KeccakHash
 open LeanVM.Guest.Batch
 
 /-- info: 'LeanVM.Guest.Batch.rounds_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -157,7 +158,7 @@ offsets from their entries, so another function's change moves none. And the off
 
 namespace LeanVMTests.Guest.Bytecode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest Common.Parameters
 
 example : Data.functions.length = fn_count% := by decide +kernel
 
@@ -476,7 +477,7 @@ section
 
 namespace LeanVMTests.Guest.Exec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec Common.Parameters
 
 def F0 : Facts := {}
 
@@ -586,7 +587,8 @@ aggregations.
 
 namespace LeanVMTests.Guest.Hints
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest Common
+  Common.KeccakHash
 open LeanVM.Guest.Hints LeanVM.Guest.Coverage
 
 def key : HashSig.PublicKey := ⟨BitVec.ofNat 128 0x1234, BitVec.ofNat 128 0x5678⟩
@@ -677,7 +679,9 @@ section
 -/
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
+  Common.Parameters
 open LeanVM.Guest.End LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Guest.Functions
+  Common
 open LeanVM.Protocol.Verifier
 
 /-- info: 'LeanVM.Guest.End.guest_knowledge_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -790,7 +794,7 @@ on a memory holding the cells an honest run writes, `main` reaches the final reg
 
 namespace LeanVMTests.Guest.Logic
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest Common.Parameters
 
 def mainFn : CompiledFunction :=
   ⟨"main", 0, 7, [[.set 3 1 0, .set 4 0x80 0, .deref 2 1 0 .fp, .deref 2 0 0 .pc,
@@ -1362,7 +1366,8 @@ end Sponge
 
 namespace SpWots
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions.Sig
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Guest.Functions.Sig Common.Parameters
 open LeanVM.Protocol.Verifier Iop
 
 example (rd : Reader) : ¬ MeaningSpWots rd [] [] := by
@@ -1420,7 +1425,7 @@ the same condition as no cuts. Under `keccak_cells_all_fn`, chained thirteen-cel
 their written cells as words, each `KECCAK` one equation.
 -/
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core Common Common.Parameters
 
 namespace LeanVMTests.Guest.Vc
 

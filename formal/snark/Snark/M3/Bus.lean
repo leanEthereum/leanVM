@@ -90,7 +90,7 @@ the leaves, the decomposition), the verifier
 
 namespace Snark
 
-open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval OracleComp OracleSpec Iop M3.Generic
+open Common.Parameters CompPoly CPoly CMlPolynomialEval OracleComp OracleSpec Iop M3.Generic
 open scoped NNReal
 
 @[expose] public section

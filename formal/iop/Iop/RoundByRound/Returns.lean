@@ -16,7 +16,7 @@ public import Iop.Statement.Sumcheck
 
 namespace Iop
 
-open LeanVM.Parameters
+open Common.Parameters
 
 @[expose] public section
 
@@ -74,7 +74,7 @@ end Iop
 
 namespace Iop
 
-open LeanVM.Parameters
+open Common.Parameters
 
 @[expose] public section
 

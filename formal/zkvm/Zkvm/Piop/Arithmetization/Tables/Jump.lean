@@ -85,7 +85,7 @@ from the execution alone.
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 /-! ## The row -/
 

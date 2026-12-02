@@ -14,8 +14,10 @@ sorted by a merge sort).
 
 namespace LeanVM.Ram.Price.Dec
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
-open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Extraction.Fast LeanVM.Guest.Fast
+open Cost.Ram Cost.Ram.Price
+
+open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder Cost.Ram.Auto
+open _root_.LeanVM.Parameters LeanVM.Extraction.Fast LeanVM.Guest.Fast Common.Parameters
 
 @[expose] public section
 
@@ -49,10 +51,10 @@ theorem append_c0_le {α : Type} : ∀ (xs ys : List α),
 
 /-- **The powers table**: `119891`. -/
 theorem genPows_c0_le : genPows.c0.price ≤ 119891 := by
-  have h1 := squaresFrom_c0_le LeanVM.Protocol.Verifier.gen 34 (by omega)
+  have h1 := squaresFrom_c0_le Common.Parameters.gen 34 (by omega)
   have h2 := powsFrom_c0_le 1 128 (by omega)
-  have h3 := append_c0_le (squaresFrom LeanVM.Protocol.Verifier.gen 34) (powsFrom 1 128)
-  have l1 : (squaresFrom LeanVM.Protocol.Verifier.gen 34).length = 34 := rfl
+  have h3 := append_c0_le (squaresFrom Common.Parameters.gen 34) (powsFrom 1 128)
+  have l1 : (squaresFrom Common.Parameters.gen 34).length = 34 := rfl
   have l2 : (powsFrom 1 128).length = 128 := rfl
   rw [genPows.c0.price_eq, show LeanVM.Guest.Functions.sizeBits = 34 from rfl,
     show smallPowBound = 128 from rfl, List.length_append, l1, l2]
@@ -93,7 +95,7 @@ theorem babyTable_c0_le (b : K) {k s : ℕ} (hs : s ≤ 2 ^ k) (h63 : s < 2 ^ 63
       rw [babyTable.c0.lam0.price_eq]
       link_norm; omega
   have hm := length_mergeSortList (fun u v : ℕ × ℕ ↦ decide (u.1 ≤ v.1)) (powPairsBy b s 0 1)
-  rw [babyTable.c0.price_eq, ← LeanVM.Ram.Lang.InitLib.mergeSort_eq_mergeSortList] at *
+  rw [babyTable.c0.price_eq, ← Cost.Ram.Lang.InitLib.mergeSort_eq_mergeSortList] at *
   rw [hl] at h2 hm
   rw [hm]
   have e : s * (k * (0 + 7000) + 3000) + s * 514 = s * (k * 7000 + 3514) := by ring

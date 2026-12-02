@@ -51,7 +51,8 @@ vector:
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Verifier Iop Snark.Gadgets
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanVM.Protocol.Verifier Iop Snark.Gadgets Common.Parameters
 open LeanVM.Protocol.LeanIsa CompPoly CMlPolynomialEval
 
 @[expose] public section

@@ -25,7 +25,8 @@ it holds at `fp` by its frame and its buffer, returning `g^b` and claiming the b
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen eOfNat)
+open Common.Parameters
+open Common.Parameters (gen eOfNat)
 open LeanVM.Guest.Functions.Da (SlOk slEvs_holds limb0_gen_pow_mul)
 
 @[expose] public section

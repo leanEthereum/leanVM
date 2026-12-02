@@ -25,9 +25,14 @@ tables hold small values (`TableBelow`): from an empty table, `powTableD` writes
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Extractor _root_.LeanVM.Ram LeanVM.Ram.Auto.LeanVM.Ram
-open LeanVM.Extraction.AgreementSet.Direct LeanVM.Extraction.Fast LeanVM.Semantics _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters
-open LeanVM.CostMachine (Op limbs)
+open Cost.Ram Cost.Ram.Price Cost.Ram.Price.Ext
+
+open LeanVM.Ram.Price Cost.Ram.Auto LeanVM.Ram.Extractor _root_.LeanVM.Ram Cost.Ram.Auto.LeanVM.Ram
+  Cost.Ram.Auto.Cost.Ram
+open LeanVM.Extraction.AgreementSet.Direct LeanVM.Extraction.Fast LeanVM.Semantics
+  _root_.LeanVM.Parameters Common Common.Parameters
+open Cost.Machine
+open Cost.Machine (Op limbs)
 
 @[expose] public section
 
@@ -35,9 +40,9 @@ open LeanVM.CostMachine (Op limbs)
 
 /-- The constants the run's prices read, beyond `kit_atoms`. -/
 theorem run_atoms : call 4 = 69 ∧ call 5 = 81 ∧ call 6 = 93 ∧ call 7 = 105 ∧ call 9 = 129 ∧
-    call 0 = 21 ∧ closure 0 = 20 ∧ closure 1 = 32 ∧ closure 2 = 44 ∧ closure 3 = 56 ∧
-    closure 4 = 68 ∧ closure 5 = 80 ∧ ctor 3 = 49 ∧ ctor 4 = 61 ∧ field = 18 ∧ arrGet = 41 ∧
-    kMul = 144 ∧ fields 3 = 36 ∧ fields 4 = 48 ∧ fields 8 = 96 ∧ capture 1 = 17 ∧ capture 2 = 34 ∧
+    call 0 = 21 ∧ Cost.Ram.Price.closure 0 = 20 ∧ Cost.Ram.Price.closure 1 = 32 ∧ Cost.Ram.Price.closure 2 = 44 ∧ Cost.Ram.Price.closure 3 = 56 ∧
+    Cost.Ram.Price.closure 4 = 68 ∧ Cost.Ram.Price.closure 5 = 80 ∧ ctor 3 = 49 ∧ ctor 4 = 61 ∧ Cost.Ram.Price.field = 18 ∧ arrGet = 41 ∧
+    kMul = 144 ∧ Cost.Ram.Price.fields 3 = 36 ∧ Cost.Ram.Price.fields 4 = 48 ∧ Cost.Ram.Price.fields 8 = 96 ∧ capture 1 = 17 ∧ capture 2 = 34 ∧
     capture 3 = 51 ∧ capture 4 = 68 ∧ capture 5 = 85 ∧ capture 0 = 0 ∧ dget = 103 ∧ dset = 109 ∧
     num = 24 ∧ opt = 53 := by
   and_intros <;> rfl
@@ -181,16 +186,16 @@ theorem powTableD_price_le {t : ℕ} (ht : t < 256) :
 
 /-- `a ^ n` by squaring, `n < 2^k`: at most `k` rounds. -/
 theorem powSq_price_le (a : K) : ∀ (k n : ℕ), n < 2 ^ k → k ≤ 64 →
-    LeanVM.Ram.Lang.Rewrite.powSq.c0.price a n ≤ k * 656 + 76
+    Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.powSq.c0.price a n ≤ k * 656 + 76
   | 0, n, hn, _ => by
     obtain rfl : n = 0 := by omega
-    rw [LeanVM.Ram.Lang.Rewrite.powSq.c0.price_eq]
+    rw [Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.powSq.c0.price_eq]
     have := op_eq0_le_word (a := 0) (by decide)
     simp only [↓reduceIte]
     kit_omega [run_atoms]
   | k + 1, n, hn, hk => by
     have hn64 : n < 2 ^ 64 := lt_of_lt_of_le hn (Nat.pow_le_pow_right (by omega) hk)
-    rw [LeanVM.Ram.Lang.Rewrite.powSq.c0.price_eq]
+    rw [Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.powSq.c0.price_eq]
     rcases Nat.eq_zero_or_pos n with rfl | hpos
     · have := op_eq0_le_word (a := 0) (by decide)
       simp only [↓reduceIte]

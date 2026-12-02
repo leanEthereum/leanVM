@@ -18,7 +18,7 @@ on its neighbours, a certified sorted order; then the axioms of the main lemmas.
 namespace LeanVMTests.Guest.Value
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Guest.Value
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Guest.Value Common.Parameters
 
 /-! ## Bits -/
 
@@ -99,7 +99,7 @@ section
 
 namespace LeanVMTests.Guest.Value.Keccak
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Common Common.Parameters
 open LeanVM.Guest.Value.KeccakEval LeanVM.Guest.Value.Keccak LeanVM.Guest.Value
 
 /-! ## The evaluator -/
@@ -197,7 +197,7 @@ def d1 : Digest256 := keccak256 (bytes 5)
 def d2 : Digest256 := keccak256 (bytes 9)
 
 #guard toNats (absorbChunks 1 zeroState (cellsBytes [(digestHalves d1).1, (digestHalves d1).2,
-  (digestHalves d2).1, (digestHalves d2).2])) = toNats (keccakF1600 (Compile.seedInput d1 d2))
+  (digestHalves d2).1, (digestHalves d2).2])) = toNats (keccakF1600 (Common.Transcript.seedInput d1 d2))
 
 /-- Two waiting scalars, an observed one and a nonce. -/
 def pending : List (E × ℕ) :=
@@ -207,12 +207,12 @@ def pending : List (E × ℕ) :=
 -- `keccak_duplex`: the rate cells, then the capacity of `s1`'s cells.
 #guard perm (List.ofFn fun c : Fin 13 ↦
     if c.val < 8 then rateCell pending c else cellsOfState s1 false c) false false =
-  List.ofFn (cellsOfState (keccakF1600 (Compile.duplexInput ⟨s1, pending, none⟩)) false)
+  List.ofFn (cellsOfState (keccakF1600 (Common.Transcript.duplexInput ⟨s1, pending, none⟩)) false)
 -- `rateCell_scalar`: a scalar's cells are the scalar and its tag in the `y` limb.
 #guard (rateCell pending 2, rateCell pending 3) = scalarCells (pending.getD 1 (0, 0)).1 4
 #guard scalarCells (pending.getD 0 (0, 0)).1 1 = (E.ofLimbs (K.ofBits 5) (K.ofBits 6), y)
 -- `challengeOf`: the state's first cell.
-#guard Compile.challengeOf s1 = cellsOfState s1 false 0
+#guard Common.Transcript.challengeOf s1 = cellsOfState s1 false 0
 
 /-! ## The baked constants -/
 
@@ -245,7 +245,7 @@ example (S : KeccakState) (x : E) (I O : Fin 13 → E)
       0, 0, cellsOfState S false 8, cellsOfState S false 9, cellsOfState S false 10,
       cellsOfState S false 11, cellsOfState S false 12])
     (hK : KeccakCellsRelation I false O false .all) :
-    O = cellsOfState (keccakF1600 (Compile.duplexInput ⟨S, [(x, 1)], none⟩)) false := by
+    O = cellsOfState (keccakF1600 (Common.Transcript.duplexInput ⟨S, [(x, 1)], none⟩)) false := by
   have h01 := rateCell_scalar [(x, 1)] 0 (by simp)
   simp only [Nat.mul_zero, Nat.zero_add, List.getElem_cons_zero, scalarCells, Prod.mk.injEq] at h01
   refine keccak_duplex (fun c hc ↦ ?_) (fun c hc ↦ ?_) hK
@@ -307,7 +307,7 @@ with a mutation the guest's constraint rejects: a wrong hinted limb, an overlapp
 
 namespace LeanVMTests.Guest.Value
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.Parameters
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Guest.Value
 
 /-! ## The tower -/

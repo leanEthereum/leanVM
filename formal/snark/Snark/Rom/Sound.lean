@@ -84,7 +84,7 @@ the bound. When `εmax ≥ 1` the bound exceeds one (the verifier queries at lea
 
 namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop
+open Common.Parameters Common Common.KeccakHash Iop
 open OracleComp OracleSpec
 open scoped ENNReal
 

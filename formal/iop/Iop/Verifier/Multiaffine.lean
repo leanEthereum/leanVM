@@ -17,7 +17,7 @@ factors is multiaffine (`isMultiaffine_prod`), so the equality weight `eqEval z`
 
 namespace Iop.IsMultiaffine
 
-open LeanVM.Parameters
+open Common.Parameters
 
 @[expose] public section
 
@@ -72,7 +72,7 @@ end Iop.IsMultiaffine
 
 namespace Iop
 
-open LeanVM.Parameters Finset
+open Common.Parameters Finset
 
 @[expose] public section
 

@@ -14,7 +14,7 @@ import Guest.Facts.Encode
 
 namespace LeanVM.Ram.Lang
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node Parse
 
 /-! ## The decoding's types -/
@@ -78,7 +78,7 @@ instance (layer : Sphincs.Layer) : Parse (Sphincs.LayerSignature layer) where
 def parseSphincsSignature : Array ℕ → ℕ → Option (Sphincs.Signature × ℕ) :=
   via (fun σ : Sphincs.Signature ↦
       ((((σ.randomizer, σ.forsOpening), σ.layers 0), σ.layers 1), σ.layers 2))
-    fun y ↦ ⟨y.1.1.1.1, y.1.1.1.2, Ram.Lang.depFin3 (β := Sphincs.LayerSignature) y.1.1.2 y.1.2 y.2⟩
+    fun y ↦ ⟨y.1.1.1.1, y.1.1.1.2, Cost.Ram.Lang.depFin3 (β := Sphincs.LayerSignature) y.1.1.2 y.1.2 y.2⟩
 
 instance : Parse Sphincs.Signature where
   parse := parseSphincsSignature
@@ -92,9 +92,9 @@ instance : Parse Sphincs.Signature where
       | ⟨1, _⟩ => rfl
       | ⟨2, _⟩ => rfl)
     fun σ ↦ by
-      show _ ++ _ ++ (List.ofFn fun layer ↦ CostMachine.encode (σ.layers layer)).flatten =
-        CostMachine.encode σ.randomizer ++ CostMachine.encode σ.forsOpening ++
-          CostMachine.encode (σ.layers 0) ++ CostMachine.encode (σ.layers 1) ++ CostMachine.encode (σ.layers 2)
+      show _ ++ _ ++ (List.ofFn fun layer ↦ Cost.Machine.encode (σ.layers layer)).flatten =
+        Cost.Machine.encode σ.randomizer ++ Cost.Machine.encode σ.forsOpening ++
+          Cost.Machine.encode (σ.layers 0) ++ Cost.Machine.encode (σ.layers 1) ++ Cost.Machine.encode (σ.layers 2)
       rw [List.ofFn_eq_map, show List.finRange Sphincs.layerCount = [0, 1, 2] by decide]
       simp only [List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil,
         List.append_nil, List.append_assoc]
@@ -189,10 +189,10 @@ open LeanVM.Node
 /-- **The guest decoder's output determines the decoding**: its encoding parses back
 (`Ram.Lang.Parse`). -/
 public theorem encode_decoding_injective :
-    Function.Injective (CostMachine.encode : Decoding → List ℕ) := by
+    Function.Injective (Cost.Machine.encode : Decoding → List ℕ) := by
   intro x y h
-  have hx := Ram.Lang.Parse.parse_at (Ram.Lang.Parse.at_whole (CostMachine.encode x))
-  have hy := Ram.Lang.Parse.parse_at (Ram.Lang.Parse.at_whole (CostMachine.encode y))
+  have hx := Ram.Lang.Parse.parse_at (Ram.Lang.Parse.at_whole (Cost.Machine.encode x))
+  have hy := Ram.Lang.Parse.parse_at (Ram.Lang.Parse.at_whole (Cost.Machine.encode y))
   rw [h, hy] at hx
   exact (Prod.mk.inj (Option.some.inj hx)).1.symm
 

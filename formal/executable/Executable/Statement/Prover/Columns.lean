@@ -16,8 +16,9 @@ stack, each column written at its placement.
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
-open LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction Common
+  Common.Parameters
+open LeanVM.Protocol.Verifier Common.Parameters
 
 /-! ## Columns -/
 

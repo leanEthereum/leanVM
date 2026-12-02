@@ -218,7 +218,8 @@ end LeanVM.Guest.Bridge
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.BytecodeLevel
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  LeanVM.Guest.BytecodeLevel Common.Parameters
 open LeanVM.Guest.Check (getF getF_eq)
 
 public section
@@ -310,7 +311,7 @@ theorem jumpF_of {κ : ℕ} {L : MemoryImage κ} {j fp : ℕ} {σ : Val} {es : L
       have h1 : j = 1 := by simpa [ctxOf, AlignCtx.ofData] using hz
       rw [(hstatB (statOf_ofData hso)).1, hroot h1]
       simp only [PC.word]
-      rw [(Exec.imm_of_ofBits rfl).trans LeanVM.Parameters.ofK_one]
+      rw [(Exec.imm_of_ofBits rfl).trans Common.Parameters.ofK_one]
       simp
     · cases hz
   case pcw =>
@@ -389,6 +390,7 @@ end LeanVM.Guest.Bridge
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.BytecodeLevel (idxOf entryOf FrameHolds plumbOf fsN fn_of_idx cellJ namedOf)
 open LeanVM.Guest.Bridge (FnAl ProgAl AtPc Ent entOf alOf)
 open LeanVM.Prover.Exec
@@ -536,7 +538,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
       have hmk := stK_mlK hsk
       obtain ⟨a, ha, haD, hsub⟩ := st_inst hr hI hIt hfind hsk
       have hD0 : D ≠ 0 := stK_D hsk
-      refine ⟨CoreMode.setG e.σ [refMem r.img (a + D), ofK (Parameters.g ^ a)], CoreMode.honB_setG hB hng,
+      refine ⟨CoreMode.setG e.σ [refMem r.img (a + D), ofK (Common.Parameters.g ^ a)], CoreMode.honB_setG hB hng,
         fun hxw ↦ ?_, ?_, fun c j hc ↦ by rw [List.isEmpty_iff.mp hgw0] at hc; cases hc⟩
       · exact resOk_instG hr hI hIt hfind hres0 hparF hxw
           (fun m hm ↦ CoreMode.setG_eq (show (V.n m).idx < CoreMode.GB from hm))
@@ -582,7 +584,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
           simp only [CoreMode.ngB, Bool.and_eq_true, Nat.blt_eq] at this
           exact this.1.1
         obtain ⟨a, hglF⟩ := alGlF_inst hr hI hIt hfind hpN hLk hany hF.hdr1 hgh hnp
-        refine ⟨CoreMode.setG e.σ [ofK (Parameters.g ^ a)], CoreMode.honB_setG hB hng, fun hxw ↦ ?_, ?_,
+        refine ⟨CoreMode.setG e.σ [ofK (Common.Parameters.g ^ a)], CoreMode.honB_setG hB hng, fun hxw ↦ ?_, ?_,
           fun c j hc ↦ by rw [List.isEmpty_iff.mp hgw0] at hc; cases hc⟩
         · exact resOk_instG hr hI hIt hfind hres0 hparF hxw
             (fun m hm ↦ CoreMode.setG_eq (show (V.n m).idx < CoreMode.GB from hm))

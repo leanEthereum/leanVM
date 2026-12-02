@@ -24,7 +24,10 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Auto.Pcs.Whir.Fast _root_.Pcs.Whir.Fast _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters _root_.Pcs.Parameters
+open Cost.Ram.Price Cost.Ram.Price.Ext
+
+open LeanVM.Ram.Price Cost.Ram.Auto Cost.Ram.Auto.Pcs.Whir.Fast _root_.Pcs.Whir.Fast
+  _root_.LeanVM.Parameters _root_.Pcs.Parameters Common.Parameters
 open _root_.Pcs.Whir.Sound (AV WhirTrace lvC)
 open _root_.Pcs.Whir.Params (levelsOf codesOf)
 open _root_.Pcs.Prover (hatTable)
@@ -186,7 +189,7 @@ theorem descTraceF_le {μ R : ℕ} (h : Whir.Admissible μ R) (dc : Array K) (OA
     have : 2 ^ ((lvC μ R i).1 + (lvC μ R i).2.1) ≤ 2 ^ 40 := h2N
     have hfst := descTraceF_fst h (erasureDecWith hatTable dc) hatTable OAs wd rest (i + 1)
     rw [LeanVM.Ram.Extractor.descTraceFC.price_mid, descTraceFM, lvCM_eq,
-      LeanVM.Ram.Auto.Option.bind.c0.price_eq]
+      Cost.Ram.Auto.Option.bind.c0.price_eq]
     generalize descTraceF (erasureDecWith hatTable dc) hatTable μ R OAs rest (i + 1) = o at *
     cases o with
     | none =>
@@ -234,7 +237,7 @@ theorem stackA_le {μ : ℕ} (h1 : 16 ≤ μ) (h2 : μ ≤ 40) (VA : AV) :
           (by omega) _ _
           (fun v ↦ by
             rw [LeanVM.Ram.Extractor.stackAC.lam0.lam1.price_eq]; link_norm; link_omega),
-        Sharp.map_le (c := field) _ _ _ (fun x _ ↦ by
+        Sharp.map_le (c := Cost.Ram.Price.field) _ _ _ (fun x _ ↦ by
           rw [LeanVM.Ram.Extractor.stackAC.lam0.lam0.price_eq]; link_norm; link_omega)]
       have := invStages_le (m := k) (by omega) (Pcs.Whir.Sound.limbArr 0
         (Array.ofFn fun v : Fin (2 ^ k) ↦ (VA.getD v #[]).getD u 0))

@@ -17,7 +17,7 @@ size is the least power of two covering `used`, between `2` and `maxCells`.
 
 namespace LeanVM.Prover.Exec
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 @[expose] public section
 

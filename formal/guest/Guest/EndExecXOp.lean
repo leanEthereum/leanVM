@@ -22,7 +22,7 @@ the image (`put_used`, `link_used`: what a write or a link adds to `used`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode Common.Parameters
 open LeanVM.Prover.Exec
 
 @[expose] public section

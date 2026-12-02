@@ -36,7 +36,7 @@ The verifier of the random-oracle theorem seeds its sponge by the seeding `σ` a
 
 namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop LeanVM.Protocol LeanVM.Protocol.Compile
+open Common.Parameters Common Common.KeccakHash Iop Common.Transcript
 
 @[expose] public section
 

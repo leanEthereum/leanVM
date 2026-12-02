@@ -30,8 +30,9 @@ words, the share's words and the three bus totals are the honest ones (`vtAcc0/1
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol LeanVM.Protocol.Verifier Iop
+  Common.Parameters
 open LeanVM.Protocol.EndToEnd.Complete (blockSel)
 
 @[expose] public section

@@ -20,7 +20,7 @@ open Iop
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Common.Grinding Common.Parameters
 
 theorem getD_toArray {α : Type} (l : List α) (n : ℕ) (d : α) : l.toArray.getD n d = l.getD n d := by
   simp [Array.getD, List.getD_eq_getElem?_getD]
@@ -87,14 +87,16 @@ def keccakLayers.fast (logSteps : ℕ) : List ℕ → KeccakClaim → VerifierPr
 
 end LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters LeanVM.Prover.Fast
+open LeanVM.Parameters LeanVM.Prover.Fast Common.Parameters
 
 fast_copy_modules_final Pcs.Statement.Parameters Common.Statement.Grinding Iop.Statement.Multilinear
   Iop.Statement.Sumcheck Pcs.Statement.Whir Pcs.Statement.RingSwitch Zkvm.Statement.Verifier
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Protocol.Compile Snark LeanVM.Protocol.KeccakHash LeanVM.Semantics
+open Common
+
+open LeanVM.Protocol.Compile Snark Common.KeccakHash LeanVM.Semantics Common
 
 /-- `verify`, restated to compile with the copies. -/
 def verify.fast (bytecode : List K) (publicInput : Digest256) (π : Proof) : Bool :=

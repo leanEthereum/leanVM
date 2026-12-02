@@ -35,7 +35,9 @@ bottom first, are byte 33, byte 32 and byte 31 below the low two bits of byte 30
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol.Verifier (eOfNat gen)
+  Common.Parameters
+open Common.Parameters
+open Common.Parameters (eOfNat gen)
 
 @[expose] public section
 

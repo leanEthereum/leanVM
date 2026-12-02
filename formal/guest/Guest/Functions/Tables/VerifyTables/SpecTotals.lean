@@ -27,6 +27,7 @@ and the count side's `S c`:
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Verifier Iop
 open LeanVM.Protocol.EndToEnd.Complete (refSide refSide_eq refSideC sideSizes sideSels blockSel
   blockVal padSum accFold accFold_spec accumulateSide_fst accumulateSide_snd)

@@ -17,7 +17,7 @@ public import Snark.Statement.Compiler.Iop
 
 namespace LeanVM.Protocol.Pcs
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol.Verifier Pcs.Verifier
+open Common.Parameters Pcs.Parameters Common.Parameters Pcs.Verifier
 
 @[expose] public section
 

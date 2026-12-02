@@ -44,11 +44,14 @@ the extractor finds no witness of the adversary's statement with probability at 
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Snark
-open LeanVM.Protocol.Compile _root_.Pcs Snark.Rom LeanVM.Protocol.Verifier
+open Common
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Snark Common
+  Common.Parameters
+open LeanVM.Protocol.Compile _root_.Pcs Snark.Rom LeanVM.Protocol.Verifier Common.Transcript
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Snark.Gadgets
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest publicDigest_injective)
-open LeanVM.Protocol.KeccakHash Snark.KeccakHash
+open Common.KeccakHash Snark.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 

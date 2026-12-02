@@ -52,10 +52,12 @@ With stacked WHIR over the near-tuple decoder `D` (`leanVmPcs D`), the IOP `lean
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Snark
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Snark Common
+  Common.Parameters
 open LeanVM.Protocol.Compile Iop _root_.Pcs LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+  Common.Transcript
 open LeanVM.Protocol.EndToEnd.Front Pcs.Whir.Sound LeanVM.Protocol.Whir.Params Pcs.Whir.Params
-open LeanVM.Protocol.KeccakHash
+open Common.KeccakHash
 open Pcs (laneBits)
 open Pcs.Whir.Sound (tupleStack)
 open OracleComp OracleSpec

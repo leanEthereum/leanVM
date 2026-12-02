@@ -15,8 +15,10 @@ public import Zkvm.Cost.Price.Extractor.LinkAsmRunner
 
 namespace LeanVM.Ram.Price.Dec
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Located
+open Cost.Ram Cost.Ram.Price
+
+open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder Cost.Ram.Auto
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Located Common.Parameters
 
 @[expose] public section
 
@@ -47,7 +49,7 @@ theorem PcsUpTo.get_le {j : ℕ} {d : Dict} (h : PcsUpTo j d) (hj : j ≤ LeanVM
 
 /-- `2^64 · v`, `v` a word: at most `wide`. -/
 theorem op_mul_pow64_le {v : ℕ} (hv : v < 2 ^ 64) :
-    op .multiply (2 ^ 64) v ≤ LeanVM.Ram.Glue.wide := by
+    op .multiply (2 ^ 64) v ≤ Cost.Ram.Glue.wide := by
   have := Glue.op_mul_le_limbs (a := 2 ^ 64) (b := v) (m := 2) (by omega) (by norm_num)
     (by omega) (by have := Nat.mul_lt_mul_of_pos_left hv (show 0 < 2 ^ 64 by positivity); omega)
   simp only [Glue.wide] at *

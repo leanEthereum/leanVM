@@ -19,7 +19,7 @@ starts from are.
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory Common.Parameters
 
 @[expose] public section
 

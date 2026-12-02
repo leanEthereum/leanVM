@@ -10,7 +10,7 @@ from a frame whose header names `r` and `fp` goes there.
 
 namespace LeanVM.Guest.Mode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest Common.Parameters
 open LeanVM.Prover.Exec
 
 @[expose] public section

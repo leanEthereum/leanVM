@@ -25,8 +25,9 @@ in call order, each reading `main`'s words `Lin`, the conditional blocks' only w
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash Common Common.KeccakHash
+  Common.Parameters
 open LeanVM.Guest.Functions.Digest
 open LeanVM.Guest.Functions (Kid Returns bufL)
 

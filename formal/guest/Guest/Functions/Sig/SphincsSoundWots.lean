@@ -35,7 +35,8 @@ the starts `spStartR σ`, the encoding digest the `XOR` of the digits' fields (`
 
 namespace LeanVM.Guest.Functions.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value Common
+  Common.Parameters
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.Verifier
 open HashSig HashSig.OverPermutation
 

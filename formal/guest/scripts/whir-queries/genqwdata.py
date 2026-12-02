@@ -26,7 +26,7 @@ public import Guest.Functions.Bits.QueryWindowsT
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest Common.Parameters
 
 @[expose] public section
 ''' % (k, CHUNKS, k, gen.pack_imports(n for _, n, _ in part))]
@@ -57,7 +57,7 @@ one kernel evaluation each).
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest Common.Parameters
 
 @[expose] public section
 

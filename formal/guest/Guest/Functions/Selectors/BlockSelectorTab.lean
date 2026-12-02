@@ -28,8 +28,9 @@ from value `btC k` (`btNibT`).
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters
 
 @[expose] public section
 
@@ -113,7 +114,7 @@ theorem btW_pos {n k : ℕ} (hk : k < btN n) : 1 ≤ btW n k := by
 
 /-- `g^(2^w - 1)`, the range check of a `w`-bit digit. -/
 theorem word_digit_bound {w : ℕ} (hw : w ≤ 4) :
-    word (2 ^ (2 ^ w - 1)) 0 = ofK (Parameters.addressOfIndex (2 ^ w - 1)) := by
+    word (2 ^ (2 ^ w - 1)) 0 = ofK (Common.Parameters.addressOfIndex (2 ^ w - 1)) := by
   rw [word_two_pow (by have : 2 ^ w ≤ 2 ^ 4 := Nat.pow_le_pow_right (by norm_num) hw; omega),
     gen_pow_eq_ofK]
 

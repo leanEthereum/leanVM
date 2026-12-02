@@ -26,8 +26,10 @@ argument:
 namespace LeanVM.Guest.DecodeR
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
-open LeanVM.Ram LeanVM.Guest.Functions LeanVM.Guest.Functions.Main LeanVM.Protocol.Verifier LeanVM.Guest.Located
-open LeanVM.Node LeanVM.Protocol
+  Common.Parameters
+open LeanVM.Ram LeanVM.Guest.Functions LeanVM.Guest.Functions.Main LeanVM.Protocol.Verifier
+  LeanVM.Guest.Located Common.Parameters Cost.Ram
+open LeanVM.Node LeanVM.Protocol Common
 
 @[expose] public section
 

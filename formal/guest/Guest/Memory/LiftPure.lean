@@ -29,7 +29,7 @@ loads from `R` when the walks' loads do (`relIn_of_leaf`, on the walks that hold
 
 namespace LeanVM.Guest.Lift
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.Functions (LowDef Within CompleteAtD Returns disj_nil relAtIn_dmono)
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 

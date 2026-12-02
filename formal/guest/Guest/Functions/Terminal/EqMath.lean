@@ -25,7 +25,8 @@ lane's `τ` (`selProd_lane`). The prefix chains are the points' weights (`prefix
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.Verifier Iop Finset
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Verifier Iop Finset Common.Parameters
 
 @[expose] public section
 

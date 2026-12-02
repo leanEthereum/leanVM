@@ -54,7 +54,7 @@ guest are such programs, and the differential tests compare the two on them
 
 namespace LeanVM.Prover.Exec
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common Common.Parameters
 
 /-! ## Limits -/
 

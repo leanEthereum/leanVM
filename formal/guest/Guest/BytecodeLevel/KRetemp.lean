@@ -30,6 +30,7 @@ a re-chosen instance off its temporaries are the old instance's.
 namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 
 @[expose] public section
 

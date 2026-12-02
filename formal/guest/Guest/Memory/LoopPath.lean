@@ -19,7 +19,7 @@ is the counter times `g`, and `c` the next counter plus the end (`endVal`).
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory Common.Parameters
 
 @[expose] public section
 

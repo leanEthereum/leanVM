@@ -50,7 +50,10 @@ instance's, at `fl = none` the reduction-blind instance's.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Iop Snark Snark.Gadgets
+open Common
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Iop Snark
+  Snark.Gadgets Common.Parameters
 open Snark.M3.Generic (OracleInstance toAlpha)
 open LeanVM.Protocol.LeanIsa Snark.TableSumcheck CompPoly CPoly CMlPolynomialEval
 open Finset

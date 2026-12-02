@@ -30,7 +30,8 @@ accepts (`AcceptableChild`) wherever its openings agree at every query step of i
 
 namespace LeanVM.Guest.Child
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Common
+  Common.Parameters Common.Transcript
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Node
 open LeanVM.Guest.Completeness LeanVM.Protocol.Verifier.Claims
 

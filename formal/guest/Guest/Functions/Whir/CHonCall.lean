@@ -25,7 +25,9 @@ Per kind, its meaning at the guest's honest arguments and returns: `spf_pre`, `t
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common.Parameters
 
 @[expose] public section
 

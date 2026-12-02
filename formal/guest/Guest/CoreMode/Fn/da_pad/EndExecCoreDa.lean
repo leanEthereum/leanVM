@@ -39,7 +39,7 @@ open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam resOk idx
 /-- **`da_pad`'s gap at an instance**: `g^k`, `k < DA_MAX_ROWS`. -/
 def DaPadQ (J : Inst) : Prop :=
   ∀ σ bufs kids, J.t = .node fn_idx% «da_pad» σ bufs kids → ∃ k, k < guest_const% DA_MAX_ROWS ∧
-    σ (.n (val% «da_pad» "gap_g")) = Protocol.Verifier.gen ^ k
+    σ (.n (val% «da_pad» "gap_g")) = Common.Parameters.gen ^ k
 
 /-- `da_verify` calls `da_pad` at its rows' roots, its blob count and its gap. -/
 theorem dv_pad_sites : Res.sitesB (fun f args rets ↦ f != fn_idx% «da_pad» ||
@@ -58,8 +58,8 @@ theorem dv_shape : Functions.stmtsEqb (fn% «da_verify»).body (Functions.Da.dvP
 theorem daV_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «da_verify» σ bufs kids) :
     ∃ n, 1 ≤ n ∧ n ≤ guest_const% DA_MAX_ROWS ∧
-      σ (.n (val% «da_verify» "n_blob_g")) = Protocol.Verifier.gen ^ n ∧
-      σ (.n (val% «da_verify» "gap_g")) = Protocol.Verifier.gen ^ (guest_const% DA_MAX_ROWS - n) := by
+      σ (.n (val% «da_verify» "n_blob_g")) = Common.Parameters.gen ^ n ∧
+      σ (.n (val% «da_verify» "gap_g")) = Common.Parameters.gen ^ (guest_const% DA_MAX_ROWS - n) := by
   obtain ⟨hbody, hflat, hpd, -⟩ := dv_shape
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
   have hfs : ∀ f', 1 ≤ BytecodeLevel.fs f' := Res.fs_pos

@@ -22,6 +22,7 @@ public import Guest.Data.NameStrings
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC baseC vw)
 
 public section
@@ -45,7 +46,7 @@ theorem vtStC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
     obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hf
     obtain ⟨hH, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) hf hb
     obtain ⟨-, xs, pts, cl, -, -, -, -, e2647, -⟩ := Functions.Tables.vt_zc_run hH hn34 hgn
-    have hcur : σ (.n (val% «verify_tables» "cursor@5")) = σ (.n (val% «verify_tables» "stream")) * Protocol.Verifier.gen ^ (p + 14 + 3 * n) := by
+    have hcur : σ (.n (val% «verify_tables» "cursor@5")) = σ (.n (val% «verify_tables» "stream")) * Common.Parameters.gen ^ (p + 14 + 3 * n) := by
       rw [e2647, vt_cur13 hH, e5]; ring
     have hcap : (8192 : ℕ) < CoreMode.capE := by rw [CoreMode.capE_eq]; norm_num
     refine ⟨0, 8192, p + 14 + 3 * n + c.off, CoreMode.rep_const (by rw [CoreMode.capE_eq]; norm_num),
@@ -66,12 +67,14 @@ end LeanVM.Guest.EndExec
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.CoreMode (CFun CRes stK stSub GlF setG setG_eq ownG ownG_setG prodW vw capE rep_of
   rep_const idxC baseC valW_baseC)
 open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.Functions (loadHolds_unique)
 open LeanVM.Guest.Res (topAtoms)
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Prover.Exec
 
 public section
@@ -111,7 +114,8 @@ end LeanVM.Guest.EndExec
 namespace LeanVM.Guest.CoreMode.Own.verify_tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 
 public section
 

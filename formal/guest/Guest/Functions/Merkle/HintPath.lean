@@ -20,7 +20,8 @@ import Iop.ToMathlib.List
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Common
+  Common.KeccakHash
 
 @[expose] public section
 

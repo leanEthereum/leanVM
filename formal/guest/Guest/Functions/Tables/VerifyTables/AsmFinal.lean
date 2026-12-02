@@ -26,7 +26,8 @@ by `ξ⁰, ξ¹` and `ξ², ξ³, ξ⁴`) is the guest's value `claim`, the sumc
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.Verifier Iop
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Verifier Iop Common.Parameters
 open LeanVM.Protocol.EndToEnd.Complete (termsPure length_tableWeights jumpConstraints_eq
   refNConstraints)
 

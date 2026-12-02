@@ -19,10 +19,12 @@ Every address the code computes is below `heapCap`, so of at most `A` limbs (`li
 cells from `heapCap` on, the dictionary's, are never written here: each step keeps `DictOK`.
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term limbs_mono)
-open LeanVM.CostMachine (Instruction Program State Op limbs)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term limbs_mono)
+open Cost.Machine
+open Cost.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
 
@@ -751,4 +753,4 @@ theorem RunsApp.of_body {f : ℕ} {us vs : List MachineValue} {w : MachineValue}
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

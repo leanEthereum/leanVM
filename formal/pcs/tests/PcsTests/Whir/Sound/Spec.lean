@@ -31,7 +31,7 @@ import Pcs.Whir.Sound.Spec
 
 namespace PcsTests.Whir.Sound
 
-open LeanVM.Parameters Pcs.Parameters Iop Pcs.Whir.Sound ReedSolomon.HiddenDerivative
+open Common.Parameters Pcs.Parameters Iop Pcs.Whir.Sound ReedSolomon.HiddenDerivative
 open Iop (IsMultiaffine)
 
 /-! ## A concrete level code -/

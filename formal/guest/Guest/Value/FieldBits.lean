@@ -20,7 +20,7 @@ memory-layer certificates, which read these facts, do not import the verifier's 
 
 namespace LeanVM.Guest.Value
 
-open LeanVM.Parameters
+open Common.Parameters
 
 @[expose] public section
 

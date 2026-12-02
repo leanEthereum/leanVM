@@ -12,7 +12,7 @@ public import Zkvm.Statement.Verifier.Lib
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters LeanVM.Semantics Iop
+open LeanVM.Parameters LeanVM.Semantics Iop Common.Parameters
 
 /-- The claim's value is the bytecode's multilinear extension at its point (the value only;
 `BytecodeClaim.HoldsWithShape` adds the power-of-two length). -/

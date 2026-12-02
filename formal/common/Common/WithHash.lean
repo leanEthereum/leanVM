@@ -23,7 +23,7 @@ open scoped ENNReal
 
 namespace Common
 
-open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open Common Common.KeccakHash
 
 /-- **Keccak-256 in the model**: the sponge over `π` (`keccak256With`), one call of `π` per block
 of the padded message (`⌊n / 136⌋ + 1` for `n` bytes), its digest's 32 bytes. -/

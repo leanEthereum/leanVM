@@ -25,8 +25,9 @@ its callees' trees.
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier (gen)
+open LeanVM.Protocol LeanVM.Protocol.Compile
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Da LeanVM.Node
 open LeanVM.Guest.Functions (CompleteAtD CompleteAtDT KidsDT Returns Kid OutsOk CallsMatch RegionsOk outRegion
   DisjL Within disj_append disj_nil completeAt_of_rel_pureD regionsOk_of

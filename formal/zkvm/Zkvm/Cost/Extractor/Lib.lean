@@ -21,12 +21,13 @@ registered for `ram_compile` over the compiler's library (`Cost/Library.lean`).
 
 namespace LeanVM.Ram.Extractor
 
-open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Protocol Pcs.Whir.Sound
+open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Protocol Pcs.Whir.Sound Common.Parameters
+  Cost.Ram.Lang
 open LeanVM.Extraction.Fast LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-ram_enc LeanVM.Protocol.Compile.Sponge
+ram_enc Common.Transcript.Sponge
 ram_enc Iop.VerifierProgramState
 ram_enc LeanVM.Protocol.Verifier.Placement
 ram_enc LeanVM.Protocol.Verifier.Form

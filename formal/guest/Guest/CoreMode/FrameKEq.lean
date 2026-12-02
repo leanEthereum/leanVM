@@ -863,7 +863,7 @@ theorem frameWinS_of_K' {Fn : FFun} {Sl : List ℕ} {C : List (List OffsetInstru
 
 /-! ## Powers of `g` -/
 
-open LeanVM.Parameters in
+open LeanVM.Parameters Common.Parameters in
 theorem find_okW {g : PowTree} (hg : g.OkW) {k e : ℕ} (h : g.find k = some e) :
     e < 2 ^ 20 ∧ K.ofBits k = Pow.gpowW e := by
   induction g with

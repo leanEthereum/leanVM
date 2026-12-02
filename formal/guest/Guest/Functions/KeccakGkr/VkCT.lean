@@ -21,8 +21,10 @@ challenge. `body_sizes`, `body_bases`: the buffers' sizes and bases are the layo
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters
 open LeanVM.Protocol.KeccakGkr Finset
 open LeanVM.Guest.Functions.Main (MemL RegionL)
 
@@ -133,7 +135,7 @@ theorem body_sizes (h : D.Ok) {σ : Val} (hσd : σ = D.val rd B curE chiE olE z
 /-- **The buffers' bases.** -/
 theorem body_bases (h : D.Ok) {σ : Val} (hσd : σ = D.val rd B curE chiE olE zvE slE tbE stE) :
     ((vkPre.filterMap Main.Stmt.allocSz).map Prod.fst).map σ =
-      (bases B D.sizes).map (fun b ↦ ofK (Parameters.addressOfIndex b)) := by
+      (bases B D.sizes).map (fun b ↦ ofK (Common.Parameters.addressOfIndex b)) := by
   have ha : ∀ x ∈ vkAllocs, σ x.1 = D.w B curE x.1.idx := by subst hσd; exact val_alloc h
   have e : vkAllocs.map (σ ∘ Prod.fst) = vkAllocs.map (fun x ↦ D.w B curE x.1.idx) :=
     List.map_congr_left (fun x hx ↦ ha x hx)

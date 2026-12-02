@@ -40,7 +40,9 @@ the memory, its windows the executor's of the word (`QwEnv.Ok`'s hint case).
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open Common.Parameters
 open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
@@ -55,14 +57,14 @@ def qwRunL (cert : FnId → V → ℕ) (name : FnId) (fp d cd : ℕ) (w : E) : L
 /-- Position `j`'s window pointer at `fp`: the `wins` run's address, shifted to the position's first
 window. -/
 def qwPtrAt (cert : FnId → V → ℕ) (name : FnId) (fp d cd j : ℕ) : E :=
-  ofK (Parameters.addressOfIndex (fp + cert name (.n (valf% «decode_query_windows» "wins[0]")))) * gen ^ (j * qwN d cd)
+  ofK (Common.Parameters.addressOfIndex (fp + cert name (.n (valf% «decode_query_windows» "wins[0]")))) * gen ^ (j * qwN d cd)
 
 /-- The loads of `decode_query_windows(word, positions, win_ptrs, tabs)` lie in `R`: `positions`
 and `win_ptrs` below `128 / d`, `tabs` below `128` (`RegPtrs [(1, 128 / d), (2, 128 / d), (3, 128)]
 [w, pos, ptrs, tabs] R`, unfolded). -/
 def QwRegs (d : ℕ) (args : List E) (R : ℕ → Prop) : Prop :=
   ∀ p ∈ [(1, 128 / d), (2, 128 / d), (3, 128)], ∀ t < p.2,
-    ∃ i, (args.getD p.1 0).limb 0 * Parameters.addressOfIndex t = Parameters.addressOfIndex i ∧ R i
+    ∃ i, (args.getD p.1 0).limb 0 * Common.Parameters.addressOfIndex t = Common.Parameters.addressOfIndex i ∧ R i
 
 /-- **`decode_query_windows` complete, placed, by a tree popping nothing, every node exact on the memory.** -/
 def QwDecodeAtDE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (d cd : ℕ) (name : FnId) :
@@ -160,8 +162,8 @@ theorem qwDecodeAtDE_of {name : FnId} {d cd : ℕ} (hfit : Lift.RunsFit fs cert)
   rw [List.append_nil] at hL
   obtain ⟨hR, hLin⟩ := Main.memL_append.mp hL
   obtain ⟨hT, hrd⟩ := hpre rd hlow hLin
-  set run : E := ofK (Parameters.addressOfIndex (fp + cert name (.n (valf% «decode_query_windows» "wins[0]")))) with hrun
-  have hlow7 : ∀ i < 128, (rd (Parameters.addressOfIndex i)).isSome := fun i hi ↦
+  set run : E := ofK (Common.Parameters.addressOfIndex (fp + cert name (.n (valf% «decode_query_windows» "wins[0]")))) with hrun
+  have hlow7 : ∀ i < 128, (rd (Common.Parameters.addressOfIndex i)).isSome := fun i hi ↦
     hlow i (lt_of_lt_of_le hi (by
       calc 128 = 2 ^ 7 := rfl
         _ ≤ 2 ^ k := Nat.pow_le_pow_right (by decide) hk))
@@ -246,9 +248,9 @@ theorem qwDecodeAtDE_of {name : FnId} {d cd : ℕ} (hfit : Lift.RunsFit fs cert)
         obtain ⟨y, hy⟩ : ∃ y, r.idx = 5 + y := ⟨r.idx - 5, by omega⟩
         rw [hy] at hr hσ hr61
         rw [hr]
-        show σ p = ofK (Parameters.addressOfIndex (fp + cert name (.n (5 + y))))
+        show σ p = ofK (Common.Parameters.addressOfIndex (fp + cert name (.n (5 + y))))
         rw [hσ, show 5 + y - 5 = y by omega, hcell y (by omega), gen_pow_eq_ofK, ← ofK_mul,
-          Parameters.addressOfIndex, Parameters.addressOfIndex, Parameters.addressOfIndex, ← pow_add,
+          Common.Parameters.addressOfIndex, Common.Parameters.addressOfIndex, Common.Parameters.addressOfIndex, ← pow_add,
           Nat.add_assoc]
     | _ => simp [Ev.addr?] at hq
   · -- a load: the caller's words
@@ -267,10 +269,10 @@ theorem qwDecodeAtDE_of {name : FnId} {d cd : ℕ} (hfit : Lift.RunsFit fs cert)
       · obtain ⟨i, hi, hRi⟩ := hreg (3, 128) (by simp) e he128
         refine ⟨i, ?_, Or.inr (Or.inl hRi)⟩
         rw [hq, ← hi]
-        show (tabs * gen ^ e).limb 0 * Parameters.addressOfIndex 0 =
-          tabs.limb 0 * Parameters.addressOfIndex e
+        show (tabs * gen ^ e).limb 0 * Common.Parameters.addressOfIndex 0 =
+          tabs.limb 0 * Common.Parameters.addressOfIndex e
         rw [gen_pow_eq_ofK, limb0_mul_ofK]
-        simp [Parameters.addressOfIndex]
+        simp [Common.Parameters.addressOfIndex]
     | _ => simp [Ev.loadAddr?] at hA
   · -- the claimed run: the frame's
     obtain ⟨q, hq, hq1, hq2⟩ := hi

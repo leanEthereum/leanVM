@@ -35,7 +35,7 @@ converse for completeness.
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest Common.Parameters
 
 @[expose] public section
 
@@ -150,6 +150,7 @@ end LeanVM.Guest.End
 namespace LeanVM.Guest.JumpTable
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Memory
+  Common.Parameters
 
 @[expose] public section
 

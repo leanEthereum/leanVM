@@ -40,8 +40,9 @@ as random oracles.
 
 namespace LeanVM.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark
-open LeanVM.Protocol.Compile Iop Snark.Rom LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark Common
+  Common.KeccakHash Common.Parameters
+open LeanVM.Protocol.Compile Iop Snark.Rom LeanVM.Protocol.Verifier Common.Transcript
 open LeanVM.Protocol.EndToEnd.Sound LeanVM.Node OracleComp OracleSpec
 open Pcs.Whir.Sound (Moves)
 open scoped ENNReal

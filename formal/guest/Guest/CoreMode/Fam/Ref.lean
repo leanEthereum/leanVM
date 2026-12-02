@@ -26,7 +26,8 @@ that tree exact on `rd0` (`ExactAt`), extended by the words its hints write to t
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  LeanVM.Node Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.End (hdrOf bytecode work publicInputOf)
 open LeanVM.Guest.Functions (LowDef)
@@ -55,8 +56,8 @@ theorem ref_exists (hE : Budget.MainExactHyp) :
   have hL := Functions.Main.memL_imageOf h64 hcons (fun q hq => ⟨(hin q hq).1,
     le_trans (hin q hq).2 (le_two_pow_logMem N)⟩) hdr
   obtain ⟨hh0, hh1⟩ := Functions.Main.imageOf_hdr h64 (le_trans (by decide) (twentyThree_le_logMem N)) L hdr
-  have e0 : (1 : K) = Parameters.addressOfIndex 0 := by simp [Parameters.addressOfIndex]
-  have e1 : Parameters.g = Parameters.addressOfIndex 1 := by simp [Parameters.addressOfIndex]
+  have e0 : (1 : K) = Common.Parameters.addressOfIndex 0 := by simp [Common.Parameters.addressOfIndex]
+  have e1 : Common.Parameters.g = Common.Parameters.addressOfIndex 1 := by simp [Common.Parameters.addressOfIndex]
   obtain ⟨t, hn, hv, hb, hp, ht, hl, hcntT, hss, hex⟩ := hrelL M.read hlow hL (by rw [e0]; exact hh0)
     (by rw [e1]; exact hh1)
   have hhint := Functions.Main.main_hintsIn (logMem_le_maxLogMem hN) hn hv hb hp hl

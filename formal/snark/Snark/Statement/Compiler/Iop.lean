@@ -45,7 +45,7 @@ open Iop
 
 namespace Snark
 
-open LeanVM.Parameters
+open Common.Parameters
 
 /-- The stack's multilinear extension at `z`: `Σ_x eq(z, x)·q(x)` over the cube. -/
 def stackAt {μ : ℕ} (q : Column μ) (z : List E) : E :=
@@ -58,7 +58,7 @@ end Snark
 
 namespace Snark
 
-open LeanVM.Parameters
+open Common.Parameters
 open Iop (firstWordC)
 open Iop.Prover (Script)
 

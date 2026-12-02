@@ -16,6 +16,7 @@ public import Zkvm.EndToEnd.Claims
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Iop
+  Common.Parameters
 open LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section

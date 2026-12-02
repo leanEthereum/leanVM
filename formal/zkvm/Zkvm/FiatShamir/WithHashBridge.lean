@@ -17,7 +17,7 @@ open Iop Snark Snark.Prover
 
 namespace LeanVM.Protocol
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics Common.KeccakHash Common Common.Parameters
 
 namespace Compile
 
@@ -33,6 +33,8 @@ theorem runPure_eq_withHash {α : Type} (P : VerifierProgram α) (s : VerifierPr
 end Compile
 
 namespace Verifier
+
+open Common
 
 open Compile
 

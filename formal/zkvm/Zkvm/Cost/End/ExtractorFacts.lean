@@ -35,10 +35,14 @@ encoding (`extractorProgram_spec`, by `extractorFlatD_encode`) at `extractorPric
 
 namespace LeanVM.Ram.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark
+open Cost.Ram
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark Common
+  Common.Parameters
 open LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Sound
 open LeanVM.Extraction.Fast LeanVM.Extraction.AgreementSet LeanVM.Ram.Extractor
-open LeanVM.Ram.Lang (encodeValue)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (encodeValue)
 open Common OracleComp
 
 /-! ## The announced stack -/
@@ -242,9 +246,11 @@ end LeanVM.Ram.End
 
 namespace LeanVM.CostMachine
 
+open Cost.Machine
+
 /-- **The extractor's program**: the compiled extractor (`Ram.End.extractorProgram`), on the
 statement's machine. -/
-@[expose] public def knowledgeExtractorProgram : Program := Ram.compile Ram.End.extractorProgram
+@[expose] public def knowledgeExtractorProgram : Program := Cost.Ram.compile Ram.End.extractorProgram
 
 /-- **Knowledge soundness of the extractor's program.** -/
 public theorem knowledgeExtractorProgram_sound :

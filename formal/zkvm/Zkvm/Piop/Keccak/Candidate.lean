@@ -42,7 +42,8 @@ lane `ℓ` of the committed state after twelve rounds (`doc/leanvm` §`keccak:se
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Snark.Gadgets
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Snark.Gadgets Common
+  Common.Parameters
 open Finset
 open scoped ENNReal
 

@@ -20,7 +20,9 @@ public import Guest.Functions.Main.MainHonestFit
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Node
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+  LeanVM.Node Common Common.KeccakHash Common.Parameters Common.Transcript
 
 @[expose] public section
 

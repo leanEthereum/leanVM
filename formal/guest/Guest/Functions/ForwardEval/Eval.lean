@@ -30,7 +30,8 @@ condition `Side` (a pointer in `K` with a defined word, a nonzero divisor, an as
 
 namespace LeanVM.Guest.Functions.ForwardEval
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common
+  Common.Parameters
 open LeanVM.Guest.Value.Keccak
 
 @[expose] public section

@@ -21,8 +21,10 @@ public import Guest.Functions.Sig.PopsKit
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
+  Common.Parameters
 open LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (eOfNat)
+open Common.Parameters
+open Common.Parameters (eOfNat)
 
 @[expose] public section
 

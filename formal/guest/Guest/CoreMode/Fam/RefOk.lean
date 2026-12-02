@@ -25,13 +25,13 @@ is what the honest memory's frame cells hold.
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode Common.Parameters
 open LeanVM.Prover.Exec
 
 @[expose] public section
 
 /-- A word whose first limb is `g^e`, `e < 2^62`. -/
-def PowWord (v : E) : Prop := ∃ e < 2 ^ 62, v.limb 0 = Parameters.g ^ e
+def PowWord (v : E) : Prop := ∃ e < 2 ^ 62, v.limb 0 = Common.Parameters.g ^ e
 
 /-- **The frame a taken `JUMP` moves to is a power.** -/
 def PtrPow (M : ℕ → E) (s : St) : Op → Prop
@@ -41,8 +41,8 @@ def PtrPow (M : ℕ → E) (s : St) : Op → Prop
 /-- A power `g^e`, `e < 2^62`, read past an offset below `2^28` in a memory of at most `2^28`
 words, is below `maxCells`. -/
 theorem pow_lt_of_read {κ : ℕ} (hκ : κ ≤ 28) {img : MemoryImage κ} {w : E} (hw : PowWord w) {o : ℕ}
-    (ho : o < 2 ^ 28) {v : E} (hr : img.read (w.limb 0 * Parameters.g ^ o) = some v) :
-    ∃ b < maxCells, w.limb 0 = Parameters.g ^ b := by
+    (ho : o < 2 ^ 28) {v : E} (hr : img.read (w.limb 0 * Common.Parameters.g ^ o) = some v) :
+    ∃ b < maxCells, w.limb 0 = Common.Parameters.g ^ b := by
   obtain ⟨e, he, hwe⟩ := hw
   obtain ⟨i, hi, -⟩ := (MemoryImage.read_eq_some_iff (by omega) img).mp hr
   have hi' : (i : ℕ) < 2 ^ 28 := lt_of_lt_of_le i.isLt (Nat.pow_le_pow_right (by norm_num) hκ)
@@ -53,7 +53,7 @@ theorem pow_lt_of_read {κ : ℕ} (hκ : κ ≤ 28) {img : MemoryImage κ} {w : 
 /-- **A step reads a cell of its frame**, past an offset below `2^28`. -/
 theorem step_reads {prog : LeanIsaProgram} {adv : Advice} {C : Ctx} (hC : Ctx.of prog adv = .ok C)
     {κ : ℕ} {img : MemoryImage κ} {r r' : Registers K} (h : step prog img r = some r') :
-    ∃ o < 2 ^ 28, ∃ v, img.read (r.fp * Parameters.g ^ o) = some v := by
+    ∃ o < 2 ^ 28, ∃ v, img.read (r.fp * Common.Parameters.g ^ o) = some v := by
   obtain ⟨hsize, hdecC⟩ := ctx_of_spec hC
   cases hf : prog.fetch r.pc with
   | none => rw [step_eq_none_of_fetch_eq_none hf] at h; cases h
@@ -110,7 +110,7 @@ theorem refOk_of_pow {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : 
   rw [hop'] at hdec
   obtain ⟨k, hk⟩ : ∃ k, n - s.steps = k + 1 := ⟨n - s.steps - 1, by omega⟩
   rw [hk] at hrun
-  have hne : (⟨Parameters.g ^ s.pc, Parameters.g ^ s.fp⟩ : Registers K) ≠ Registers.final prog :=
+  have hne : (⟨Common.Parameters.g ^ s.pc, Common.Parameters.g ^ s.fp⟩ : Registers K) ≠ Registers.final prog :=
     fun h ↦ by rw [run_succ, ite_eq_left h] at hrun; cases hrun
   rw [run_succ_of_ne_final hne, Option.bind_eq_bind, Option.bind_eq_some_iff] at hrun
   obtain ⟨r1, hstep, hrest⟩ := hrun
@@ -123,7 +123,7 @@ theorem refOk_of_pow {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : 
     obtain ⟨rfl, rfl, rfl, rfl⟩ := hdec
     simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hstep
     obtain ⟨p, hp1, -, -, v3, -, v2, hv2, -⟩ := hstep
-    show ∃ b < maxCells, (refMem img (s.fp + a)).limb 0 * Parameters.g ^ o = Parameters.g ^ b
+    show ∃ b < maxCells, (refMem img (s.fp + a)).limb 0 * Common.Parameters.g ^ o = Common.Parameters.g ^ b
     rw [(hrd.at hs.fp hsm.1 hp1).2]
     obtain ⟨i, hi, -⟩ := (MemoryImage.read_eq_some_iff (by omega) img).mp hv2
     have hi' : (i : ℕ) < 2 ^ 28 := lt_of_lt_of_le i.isLt (Nat.pow_le_pow_right (by norm_num) hκ)

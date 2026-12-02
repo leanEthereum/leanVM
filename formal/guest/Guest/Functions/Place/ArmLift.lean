@@ -39,6 +39,7 @@ memory is void.
 namespace LeanVM.Guest.Functions.Arm
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout

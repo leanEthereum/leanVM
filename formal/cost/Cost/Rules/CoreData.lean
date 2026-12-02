@@ -14,10 +14,12 @@ include. The construct's own code runs the snippets of `Cost/Code/Data.lean` at 
 (`Cost/Rules/Kit.lean`).
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term)
-open LeanVM.CostMachine (State limbs)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term)
+open Cost.Machine
+open Cost.Machine (State limbs)
 
 @[expose] public section
 
@@ -598,4 +600,4 @@ theorem Runs.case {t b : Term} {alts : List Term} {ars : List ℕ} {k : ℕ}
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

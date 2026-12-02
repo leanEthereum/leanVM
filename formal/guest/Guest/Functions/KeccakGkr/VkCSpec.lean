@@ -23,6 +23,7 @@ returns. Every statement of the body but the pins satisfies its equations with t
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section

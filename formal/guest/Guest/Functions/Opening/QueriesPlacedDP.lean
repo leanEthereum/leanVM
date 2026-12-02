@@ -26,7 +26,9 @@ From `oqMain1_placedP`, `oqMain0_placedP`, the call's honest data in the caller'
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Pcs.Verifier Common Common.Parameters
 open LeanVM.Guest.Functions.Main (MemL RegionL)
 
 @[expose] public section
@@ -62,14 +64,14 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ
     (hst : OqStatic s cd rounds hsv qs rows sibs (odd + 2 * N))
     (hreg : OqLinReg (RegionL Lin) s cd ecap eflags ecoefs ehs epos eqp eb qs (odd + 2 * N))
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin →
-      OqLinMem rd s cd (ofK (Parameters.addressOfIndex ecap)) (ofK (Parameters.addressOfIndex eflags))
-        (ofK (Parameters.addressOfIndex ecoefs)) (ofK (Parameters.addressOfIndex ehs))
-        (ofK (Parameters.addressOfIndex epos)) (ofK (Parameters.addressOfIndex eqp)) rounds hsv eb
+      OqLinMem rd s cd (ofK (Common.Parameters.addressOfIndex ecap)) (ofK (Common.Parameters.addressOfIndex eflags))
+        (ofK (Common.Parameters.addressOfIndex ecoefs)) (ofK (Common.Parameters.addressOfIndex ehs))
+        (ofK (Common.Parameters.addressOfIndex epos)) (ofK (Common.Parameters.addressOfIndex eqp)) rounds hsv eb
         qs rows sibs (odd + 2 * N)) :
     CompleteAtEP fs cert κ name Lin
-      [ofK (Parameters.addressOfIndex ecap), ofK (Parameters.addressOfIndex eflags), lamInv,
-        ofK (Parameters.addressOfIndex ecoefs), ofK (Parameters.addressOfIndex ehs),
-        ofK (Parameters.addressOfIndex epos), ofK (Parameters.addressOfIndex eqp), gen ^ N, gen ^ odd]
+      [ofK (Common.Parameters.addressOfIndex ecap), ofK (Common.Parameters.addressOfIndex eflags), lamInv,
+        ofK (Common.Parameters.addressOfIndex ecoefs), ofK (Common.Parameters.addressOfIndex ehs),
+        ofK (Common.Parameters.addressOfIndex epos), ofK (Common.Parameters.addressOfIndex eqp), gen ^ N, gen ^ odd]
       (Returns [if s.final = 1 then 0 else
         oqChain odd s.base lamInv (fun k ↦ foldRow (lanesOf s.base (rows k)) (K.ofBits (qs k)) rounds) N])
       (fs name + (N + 1) + (N * fs loop + fs (tailKey loop)))
@@ -92,7 +94,7 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ
   rw [List.nil_append, Main.memL_append] at hm
   obtain ⟨hmChain, hmLin⟩ := hm
   have hk := hmem rd hlow hmLin
-  have hch : ∀ i ≤ N, LoadHolds rd (ofK (Parameters.addressOfIndex (fp + fs name))) i
+  have hch : ∀ i ≤ N, LoadHolds rd (ofK (Common.Parameters.addressOfIndex (fp + fs name))) i
       (oqChain odd s.base lamInv ds i) := by
     intro i hi
     have := hmChain (fp + fs name, oqChainVals odd s.base lamInv ds N) (by rw [hchainL]; simp) i
@@ -106,10 +108,10 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ
     rw [oqPops, flatMap_range_pairs _ hodd N, oqMainPops]
   rw [← hpe]
   refine oqMain1_placedP (rounds := rounds) (hsv := hsv) (w := W 0) (cd := cd)
-    (bp := ofK (Parameters.addressOfIndex (eb 0))) (hNv := oqChain odd s.base lamInv ds N)
+    (bp := ofK (Common.Parameters.addressOfIndex (eb 0))) (hNv := oqChain odd s.base lamInv ds N)
     (w1 := fun j ↦ W (odd + 2 * j)) (w2 := fun j ↦ W (odd + 2 * j + 1))
-    (bp1 := fun j ↦ ofK (Parameters.addressOfIndex (eb (odd + 2 * j))))
-    (bp2 := fun j ↦ ofK (Parameters.addressOfIndex (eb (odd + 2 * j + 1))))
+    (bp1 := fun j ↦ ofK (Common.Parameters.addressOfIndex (eb (odd + 2 * j))))
+    (bp2 := fun j ↦ ofK (Common.Parameters.addressOfIndex (eb (odd + 2 * j + 1))))
     (v := fun j ↦ oqChain odd s.base lamInv ds j)
     coreProgram_wf fs cert hs hfin hb1 hodd hfm hpm hbm hfl hpl hbl hlp hN
     (fun ho ↦ ?_) (fun ho ↦ ?_) (fun _ ↦ hch N le_rfl) (fun j hj ↦ ?_)
@@ -161,14 +163,14 @@ theorem oqMain0_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ
     (hst : OqStatic s cd rounds hsv qs rows sibs N)
     (hreg : OqLinReg (RegionL Lin) s cd ecap eflags ecoefs ehs epos eqp eb qs N)
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin →
-      OqLinMem rd s cd (ofK (Parameters.addressOfIndex ecap)) (ofK (Parameters.addressOfIndex eflags))
-        (ofK (Parameters.addressOfIndex ecoefs)) (ofK (Parameters.addressOfIndex ehs))
-        (ofK (Parameters.addressOfIndex epos)) (ofK (Parameters.addressOfIndex eqp)) rounds hsv eb
+      OqLinMem rd s cd (ofK (Common.Parameters.addressOfIndex ecap)) (ofK (Common.Parameters.addressOfIndex eflags))
+        (ofK (Common.Parameters.addressOfIndex ecoefs)) (ofK (Common.Parameters.addressOfIndex ehs))
+        (ofK (Common.Parameters.addressOfIndex epos)) (ofK (Common.Parameters.addressOfIndex eqp)) rounds hsv eb
         qs rows sibs N) :
     CompleteAtEP fs cert κ name Lin
-      [ofK (Parameters.addressOfIndex ecap), ofK (Parameters.addressOfIndex eflags), lamInv,
-        ofK (Parameters.addressOfIndex ecoefs), ofK (Parameters.addressOfIndex ehs),
-        ofK (Parameters.addressOfIndex epos), ofK (Parameters.addressOfIndex eqp), gen ^ N, gen ^ 0]
+      [ofK (Common.Parameters.addressOfIndex ecap), ofK (Common.Parameters.addressOfIndex eflags), lamInv,
+        ofK (Common.Parameters.addressOfIndex ecoefs), ofK (Common.Parameters.addressOfIndex ehs),
+        ofK (Common.Parameters.addressOfIndex epos), ofK (Common.Parameters.addressOfIndex eqp), gen ^ N, gen ^ 0]
       (Returns [if s.final = 1 then 0 else
         oqChain 0 s.base lamInv (fun k ↦ foldRow (lanesOf s.base (rows k)) (K.ofBits (qs k)) rounds) N])
       (fs name + (N + 1) + (N * fs loop + fs (tailKey loop)))
@@ -191,7 +193,7 @@ theorem oqMain0_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ
   rw [List.nil_append, Main.memL_append] at hm
   obtain ⟨hmChain, hmLin⟩ := hm
   have hk := hmem rd hlow hmLin
-  have hch : ∀ i ≤ N, LoadHolds rd (ofK (Parameters.addressOfIndex (fp + fs name))) i
+  have hch : ∀ i ≤ N, LoadHolds rd (ofK (Common.Parameters.addressOfIndex (fp + fs name))) i
       (oqChain 0 s.base lamInv ds i) := by
     intro i hi
     have := hmChain (fp + fs name, oqChainVals 0 s.base lamInv ds N) (by rw [hchainL]; simp) i
@@ -201,7 +203,7 @@ theorem oqMain0_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ
   rw [← oqRet_eq s 0 lamInv rounds qs rows sibs N,
     show oqPops s W N = (List.range N).flatMap (fun j => oqQE s (W j)) from rfl]
   refine oqMain0_placedP (rounds := rounds) (hsv := hsv) (hNv := oqChain 0 s.base lamInv ds N)
-    (w := W) (bp := fun j ↦ ofK (Parameters.addressOfIndex (eb j))) (cd := cd)
+    (w := W) (bp := fun j ↦ ofK (Common.Parameters.addressOfIndex (eb j))) (cd := cd)
     (v := fun j ↦ oqChain 0 s.base lamInv ds j)
     coreProgram_wf fs cert hs hfin hb0 hfm hpm hbm hfl hpl hbl hlp hN
     (by simpa [oqChain] using hch 0 (by omega)) (fun _ ↦ hch N le_rfl) (fun j hj ↦ ?_)

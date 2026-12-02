@@ -36,7 +36,7 @@ a memory defined below `2^8`, it holds by a tree loading from them (`verify_sig_
 
 namespace LeanVM.Guest.Lift
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.Functions (LowDef Within CompleteAtD Returns disj_nil relAtIn_dmono)
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 

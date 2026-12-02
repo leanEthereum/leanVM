@@ -15,7 +15,9 @@ import Guest.Value.FieldBits
 namespace LeanVM.Guest.Budget
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen)
+  Common.Parameters
+open Common.Parameters
+open Common.Parameters (gen)
 
 @[expose] public section
 

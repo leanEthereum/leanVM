@@ -24,8 +24,8 @@ y]` (`facNodeA`). The body is the template `facT top D` (`facOk`, checked by ker
 
 namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol.Verifier (eOfNat)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open Common.Parameters (eOfNat)
 open LeanVM.Guest.Functions.Digest
 
 @[expose] public section

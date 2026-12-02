@@ -26,7 +26,7 @@ Deriving the identities from the wire's block and placement data (a data-level f
 
 namespace Snark.M3.Generic
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark.Piop Snark.Gadgets
+open Common.Parameters Common.Transcript Iop Snark.Piop Snark.Gadgets Common.Grinding
 open scoped NNReal ENNReal
 
 @[expose] public section

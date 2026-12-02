@@ -21,7 +21,7 @@ The frame lemmas: `Linked.top` (the top frame is at the registers: the frame-to-
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Common.Parameters
 
 @[expose] public section
 

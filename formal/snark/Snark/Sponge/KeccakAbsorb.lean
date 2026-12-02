@@ -23,7 +23,7 @@ into the rate, then Keccak-f[1600]) and `absorb` (whole blocks, then the padded 
 
 namespace Snark.KeccakHash
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.KeccakHash
 
 @[expose] public section
 
@@ -50,7 +50,7 @@ theorem keccak256_eq_absorb (data : List UInt8) :
     keccak256 data =
       let state := absorb (data.length / rate) (Vector.replicate 25 0) data
       #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3] := by
-  rw [keccak256, LeanVM.Fast.Keccak.keccak256With_id, absorbWith_keccakF]
+  rw [keccak256, Common.Fast.Keccak.keccak256With_id, absorbWith_keccakF]
   rfl
 
 end

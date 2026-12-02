@@ -33,7 +33,7 @@ certificates of the compiled functions (the bytecode level), do not import them.
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common.Parameters
 
 @[expose] public section
 

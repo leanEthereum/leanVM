@@ -21,8 +21,8 @@ script nothing more; a script that follows the program never meets it.
 
 namespace Snark.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Iop.Prover
-open LeanVM.Protocol.Compile Iop
+open Common.Parameters Common Common.KeccakHash Iop.Prover
+open Common.Transcript Iop
 
 /-! ## Merkle trees -/
 

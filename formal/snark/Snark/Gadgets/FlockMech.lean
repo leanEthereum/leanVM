@@ -30,7 +30,7 @@ the candidates do not change (`Stable`).
 
 namespace Snark.Gadgets
 
-open LeanVM.Parameters Iop
+open Common.Parameters Iop
 open scoped ENNReal
 
 @[expose] public section

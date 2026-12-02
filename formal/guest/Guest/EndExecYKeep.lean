@@ -61,7 +61,7 @@ theorem step_done {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : Mem
     (hκ : κ ≤ 28) (hC : Ctx.of prog adv = .ok C) {s s' : St} {op : Op} (hs : Fine (refMem img) s)
     (hon : OnRef prog img n s) (hop : C.ops[s.pc]? = some op) (hmo : OpModed (refMem img) s op)
     (e : runOp C s op = .ok s') :
-    ∃ r1 k, n - s.steps = k + 1 ∧ step prog img ⟨Parameters.g ^ s.pc, Parameters.g ^ s.fp⟩ = some r1 ∧
+    ∃ r1 k, n - s.steps = k + 1 ∧ step prog img ⟨Common.Parameters.g ^ s.pc, Common.Parameters.g ^ s.fp⟩ = some r1 ∧
       run prog img k r1 = some (Registers.final prog) ∧ OpDone C (refMem img) s s' r1 := by
   obtain ⟨hsize, hdecC⟩ := ctx_of_spec hC
   have hsz : C.ops.size ≤ 2 ^ 30 := hsize ▸ Nat.pow_le_pow_right (by norm_num) prog.logSize_le

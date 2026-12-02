@@ -32,8 +32,10 @@ holds under the trivial call relation.
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Tables
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Pcs.Verifier Common.Parameters
 
 @[expose] public section
 
@@ -214,9 +216,9 @@ theorem vs_ld_store {rd : Reader} {σ : Val} {d p : V} {off : ℕ} {v : E} (hd :
   rw [hd]; exact hv
 
 theorem vs_gen_defined {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {a : ℕ} (ha : a < 2 ^ κ) :
-    (rd ((gen ^ a).limb 0 * Parameters.addressOfIndex 0)).isSome := by
-  rw [gen_pow_eq_ofK, show Parameters.addressOfIndex 0 = 1 from pow_zero _, mul_one]
-  rw [show (ofK (Parameters.addressOfIndex a)).limb 0 = Parameters.addressOfIndex a by simp]
+    (rd ((gen ^ a).limb 0 * Common.Parameters.addressOfIndex 0)).isSome := by
+  rw [gen_pow_eq_ofK, show Common.Parameters.addressOfIndex 0 = 1 from pow_zero _, mul_one]
+  rw [show (ofK (Common.Parameters.addressOfIndex a)).limb 0 = Common.Parameters.addressOfIndex a by simp]
   exact hlow a ha
 
 /-- A range check of `g^a` against `g^c`, `a ≤ c < 2^κ`, on an evaluated valuation. -/

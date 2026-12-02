@@ -34,7 +34,9 @@ its frame, returning the run at its leaves, at `rb` (`expOutAt`); `exp_completeA
 namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen eOfNat)
+  Common.Parameters
+open Common.Parameters
+open Common.Parameters (gen eOfNat)
 open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest
 open LeanVM.Guest.Functions (CompleteAtDTB CompleteAtFB DisjL Within)
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)

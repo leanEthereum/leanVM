@@ -43,7 +43,8 @@ the relation, and it is the extractor's output.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier Snark
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Pcs.Verifier Snark Common.Parameters
 open _root_.Pcs (Candidates)
 open LeanVM.Protocol.LeanIsa
 

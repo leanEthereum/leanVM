@@ -42,8 +42,10 @@ the hint. For `m` children whose words the memory holds (`ChildWordsAt`), `batch
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Guest.Value.Keccak Common Common.Parameters
+open LeanVM.Protocol Snark.KeccakHash LeanVM.Protocol.Compile
+  LeanVM.Protocol.Verifier Iop Common.KeccakHash Common.Parameters Common.Transcript
 open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section

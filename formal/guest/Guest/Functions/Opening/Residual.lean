@@ -29,7 +29,7 @@ reads the share against the verifier.
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

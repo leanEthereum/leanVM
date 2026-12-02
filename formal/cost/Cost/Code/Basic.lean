@@ -14,10 +14,12 @@ remaining rounds (`Reaches.loop`). A primitive's own code runs from its operands
 step with (`rstep`, `price_tac`, `reg_omega`).
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation limbs_mono one_le_limbs)
-open LeanVM.CostMachine (Instruction Program State Op limbs)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation limbs_mono one_le_limbs)
+open Cost.Machine
+open Cost.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
 
@@ -506,4 +508,4 @@ end Body
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

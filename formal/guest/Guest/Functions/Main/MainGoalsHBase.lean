@@ -24,7 +24,9 @@ there. `kid_shapes`: under `NodeRelation`, every child's two claims on the bytec
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node Common
+  Common.Parameters
 open LeanVM.Guest.Functions (bufL)
 
 @[expose] public section

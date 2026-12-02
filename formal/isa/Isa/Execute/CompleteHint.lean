@@ -17,7 +17,7 @@ memory (`runHint_complete`).
 
 namespace LeanVM.Prover.Exec
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 @[expose] public section
 

@@ -23,7 +23,7 @@ it is `stackV` on the tuple the array holds (`stackA_eq`).
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Pcs.Whir Pcs.Whir.Sound Iop
+open Common.Parameters Pcs.Whir Pcs.Whir.Sound Iop
 open Polynomial
 
 @[expose] public section
@@ -54,7 +54,7 @@ end Pcs.Whir.Sound
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Pcs.Whir.Sound
+open Common.Parameters Pcs.Whir.Sound
 
 @[expose] public section
 

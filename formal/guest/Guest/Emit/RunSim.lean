@@ -46,7 +46,7 @@ read them), constant along a top-level statement.
 namespace LeanVM.Guest.EmitFacts
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
-  LeanVM.Guest.Local LeanVM.Guest.Emit
+  LeanVM.Guest.Local LeanVM.Guest.Emit Common.Parameters
 
 @[expose] public section
 

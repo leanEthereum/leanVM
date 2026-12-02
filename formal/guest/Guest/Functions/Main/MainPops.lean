@@ -24,7 +24,8 @@ import Guest.StmtsAppend
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash Common.KeccakHash
+  Common.Parameters
 
 @[expose] public section
 

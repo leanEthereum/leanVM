@@ -20,7 +20,7 @@ coordinates above `τ_t`. `vt_runTables`, `vt_runPads`: they give `RunTables`, `
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

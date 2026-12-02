@@ -21,6 +21,7 @@ dispatches' indices (`hdisp`), the body holds under the trivial call relation.
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Tables
 
 @[expose] public section

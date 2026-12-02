@@ -26,7 +26,7 @@ tables' sizes and pointers are the honest ones.
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Verifier Iop
 open LeanVM.Guest.Functions.ForwardEval
 open Finset (range)

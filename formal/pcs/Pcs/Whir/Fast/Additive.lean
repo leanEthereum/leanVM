@@ -24,7 +24,7 @@ table is an argument `ht`, built once by the caller. From it, besides the transf
 
 namespace Pcs.Whir.Fast
 
-open LeanVM.Parameters Pcs.Prover Pcs.Whir.Sound Finset
+open Common.Parameters Pcs.Prover Pcs.Whir.Sound Finset
 
 @[expose] public section
 

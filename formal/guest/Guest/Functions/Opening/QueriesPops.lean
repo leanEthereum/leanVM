@@ -22,6 +22,7 @@ one `merkle_leaf_rows` entry (`rowPop`), then its siblings' cells, one `merkle_c
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 
 @[expose] public section
 

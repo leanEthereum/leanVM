@@ -19,7 +19,7 @@ public import Guest.Functions.Sig.WotsT
 
 namespace LeanVM.Guest.Functions.Sig
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
+open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters Common.Parameters
 
 @[expose] public section
 

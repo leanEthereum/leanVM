@@ -26,8 +26,10 @@ import Guest.StmtsAppend
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier (eOfNat)
+  Common.Parameters
+open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash Common.KeccakHash
+open Common.Parameters
+open Common.Parameters (eOfNat)
 open Iop (kToNat)
 
 @[expose] public section
@@ -253,7 +255,7 @@ theorem sFieldsCheck_complete (hm : MemOK rd 256) {bb : E} (hbb : ByteBits rd bb
         rw [e2, e1]; simp only [hU, unusedOf]; omega
       rw [hC, y5, word_y_inv', add_assoc, add_comm (eOfNat (T / 2 ^ 256 % 2 ^ 16)),
         Value.eOfNat_add_of_lt hl, hk, show eOfNat (kToNat ((σ sHm1).limb 0)) = ofK ((σ sHm1).limb 0) by
-          rw [LeanVM.Protocol.Verifier.eOfNat, ofBits_kToNat], split_hi]
+          rw [Common.Parameters.eOfNat, ofBits_kToNat], split_hi]
       exact ofK_isInK _)
     (numBelow_of_nb (by decide +kernel)) le_rfl ?_
   refine Completes.nil' ⟨⟨hTlt, hb1.congr fun k hk => t5 k (by omega), (hv1.congr fun k hk => t5 k (by omega)),
@@ -297,7 +299,7 @@ theorem sDigestBlock_complete (hm : MemOK rd 256) {bb p : E} (hbb : ByteBits rd 
     (σ : Val) (h0 : σ (.n (val% «verify_sig_lean_sphincs» "signer")) = p) (h1 : σ (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb) :
     Completes C rd (val% «verify_sig_lean_sphincs» "pp") (val% «verify_sig_lean_sphincs» "a0_b~0") sDigestBlock σ (fun σ' => σ' sPP = cellOf128 pk.publicSeed ∧
       σ' sRoot = cellOf128 pk.root ∧ σ' sRand = cellOf128 R ∧ PadOK σ' sPad ∧
-      DigestAt σ' (Id.run (Sphincs.Verification.messageDigest (m := Id) LeanVM.Semantics.keccakF1600 pk R
+      DigestAt σ' (Id.run (Sphincs.Verification.messageDigest (m := Id) Common.keccakF1600 pk R
         msg)).toNat ∧ DigestPtrs σ' bb ∧
       (∀ j < 6, σ' (.n ((val% «verify_sig_lean_sphincs» "unused_bytes[0]") + j)) = ofK (addressOfIndex (unusedOf (digestHalves (keccak256
         (hmsgBytes (cellOf128 R) (cellOf128 pk.publicSeed) (cellOf128 pk.root) msg.toNat 1))).1 / 256 ^ j % 256))) ∧
@@ -331,7 +333,7 @@ theorem sDigestBlock_complete (hm : MemOK rd 256) {bb p : E} (hbb : ByteBits rd 
   rw [hcells, hcellLen, hmsg_take (by norm_num), hmn] at d0
   rw [hcells, hcellLen, hmsg_take (by norm_num), hmn] at d1
   have hT : digestNatOf (σ2 sHm0) (σ2 sHm0b) (σ2 sHm1) =
-      (Id.run (Sphincs.Verification.messageDigest (m := Id) LeanVM.Semantics.keccakF1600 pk R msg)).toNat := by
+      (Id.run (Sphincs.Verification.messageDigest (m := Id) Common.keccakF1600 pk R msg)).toNat := by
     have hpk : (⟨cellVal (cellOf128 pk.publicSeed), cellVal (cellOf128 pk.root)⟩ : Sphincs.PublicKey) = pk := by
       have e1 : cellVal (cellOf128 pk.publicSeed) = pk.publicSeed := cellVal_cellOf128 _
       have e2 : cellVal (cellOf128 pk.root) = pk.root := cellVal_cellOf128 _

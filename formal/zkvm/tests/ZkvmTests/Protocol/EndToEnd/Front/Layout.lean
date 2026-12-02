@@ -29,7 +29,7 @@ import SnarkTests.Runs
 
 namespace LeanVMTests.Protocol.EndToEnd.Front.Layout
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Common.Parameters
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
 open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
 open Pcs (blockOf)

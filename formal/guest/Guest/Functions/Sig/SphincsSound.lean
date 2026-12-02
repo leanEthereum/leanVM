@@ -43,7 +43,8 @@ the middle layer's addresses, counter and encoding (`sBlockB`); the middle path 
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol.Verifier (eOfNat)
+open Common.Parameters
+open Common.Parameters (eOfNat)
 open HashSig HashSig.OverPermutation
 open Sphincs Sphincs.Verification
 

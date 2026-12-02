@@ -13,6 +13,8 @@ each lane's source and rotation from two arrays (`piTable`, `rhoTable`), two ent
 
 namespace LeanVM.Ram.Price.Ext
 
+open Cost.Ram.Price Cost.Ram.Price.Ext
+
 open LeanVM.Ram.Price
 
 @[expose] public section

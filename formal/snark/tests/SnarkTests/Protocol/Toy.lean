@@ -29,7 +29,7 @@ the degree bound is 2.
 
 namespace SnarkTests.Toy
 
-open LeanVM.Parameters Iop Snark CompPoly CPoly CMlPolynomialEval
+open Common.Parameters Iop Snark CompPoly CPoly CMlPolynomialEval
 
 @[expose] public section
 

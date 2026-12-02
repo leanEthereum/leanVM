@@ -16,9 +16,12 @@ stream (`n` words, `n` the cursor's length), the levels' words and openings.
 
 namespace LeanVM.Ram.Price.Dec
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
-open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR
-open LeanVM.CostMachine (Op limbs)
+open Cost.Ram Cost.Ram.Price
+
+open LeanVM.Ram LeanVM.Ram.Price Cost.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
+open _root_.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR Common.Parameters
+open Cost.Machine
+open Cost.Machine (Op limbs)
 
 @[expose] public section
 

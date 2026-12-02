@@ -31,6 +31,7 @@ returns passes every top-level statement once those before it have no `ret`.
 namespace LeanVM.Guest.Res
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Exec (Trie)
 open LeanVM.Guest.BytecodeLevel (cellJ fsN)
 

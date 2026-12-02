@@ -21,35 +21,39 @@ The tactics and the small bounds every link of the decoder's prices uses:
 
 namespace LeanVM.Ram.Price.Dec
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
-open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR
-open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.CostMachine (Op limbs)
+open Cost.Ram Cost.Ram.Price
+
+open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder Cost.Ram.Auto
+open _root_.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR Common.Parameters
+open Cost.Ram.Lang
+open Cost.Ram.Lang (PrimitiveOperation)
+open Cost.Machine
+open Cost.Machine (Op limbs)
 
 @[expose] public section
 
 /-- `1 <<< k`, `k < 127`: at most `wide`. -/
 theorem op_shl_one_le_wide {k : ℕ} (hk : k < 127) :
-    op .shiftLeft 1 k ≤ LeanVM.Ram.Glue.wide := by
+    op .shiftLeft 1 k ≤ Cost.Ram.Glue.wide := by
   have h1 : 1 <<< k < 2 ^ 127 := by
     rw [Nat.one_shiftLeft]; exact Nat.pow_lt_pow_right (by omega) hk
   have := limbs_le_two (show 1 <<< k < 2 ^ 128 by omega)
   have := limbs_eq_one (show 1 < 2 ^ 64 by omega)
   have := limbs_le_two (show k < 2 ^ 128 by omega)
-  simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, Glue.wide, fetch, put,
+  simp only [op, opBody, Cost.Machine.Op.price, Cost.Machine.Op.eval, Glue.wide, fetch, put,
     A] at *
   omega
 
 /-- `x = y` or `x - y` on numbers below `2^128`: at most `wide`. -/
 theorem op_eqsub_le_wide {o : PrimitiveOperation} {a b : ℕ} (ha : a < 2 ^ 128)
     (hb : b < 2 ^ 128) (ho : o = .equal ∨ o = .truncatedSubtract) :
-    op o a b ≤ LeanVM.Ram.Glue.wide := by
+    op o a b ≤ Cost.Ram.Glue.wide := by
   have := limbs_le_two ha
   have := limbs_le_two hb
   have := limbs_le_two (Nat.xor_lt_two_pow (n := 128) ha hb)
   have := limbs_le_two (show a - b < 2 ^ 128 by omega)
   rcases ho with rfl | rfl <;>
-    simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, Glue.wide, fetch,
+    simp only [op, opBody, Cost.Machine.Op.price, Cost.Machine.Op.eval, Glue.wide, fetch,
       put, A] <;> omega
 
 end
@@ -75,7 +79,7 @@ nor a shift; `1 <<< k`, `k < 127`; `=` and `-` below `2^128`), then `op o a b` g
 primitive with neither is left. Each operand's least bound among `2^64`, `2^127`, `2^128` is found
 once, by `omega`, and selects the lemma. -/
 elab "dl_ops" : tactic => withMainContext do
-  let ops := (appsOf ``LeanVM.Ram.Price.op (← instantiateMVars (← getMainTarget)) #[]).filter
+  let ops := (appsOf ``Cost.Ram.Price.op (← instantiateMVars (← getMainTarget)) #[]).filter
     (·.getAppNumArgs == 3)
   let mut bits : Std.HashMap Expr ℕ := {}
   let mut facts : Array FVarId := #[]
@@ -109,18 +113,18 @@ elab "dl_ops" : tactic => withMainContext do
     let one := a.nat? == some 1
     let mut tries : Array (TSyntax ``Lean.Parser.Tactic.tacticSeq × Name) := #[]
     if !shl && fits 64 then tries := tries.push (← `(tacticSeq|
-      (apply LeanVM.Ram.Price.Ext.op_le_word <;> $side)), ``LeanVM.Ram.Price.word)
+      (apply LeanVM.Ram.Price.Ext.op_le_word <;> $side)), ``Cost.Ram.Price.word)
     if shl && one then tries := tries.push (← `(tacticSeq|
-      (apply LeanVM.Ram.Price.Ext.op_shl_one_le_word; omega)), ``LeanVM.Ram.Price.word)
+      (apply LeanVM.Ram.Price.Ext.op_shl_one_le_word; omega)), ``Cost.Ram.Price.word)
     if shl && fits 64 then tries := tries.push (← `(tacticSeq|
       (apply LeanVM.Ram.Price.Ext.op_shl_le_word <;> omega)),
-      ``LeanVM.Ram.Price.word)
+      ``Cost.Ram.Price.word)
     if !shl && !prod && fits 127 then tries := tries.push (← `(tacticSeq|
-      (apply LeanVM.Ram.Glue.op_le_wide <;> $side)), ``LeanVM.Ram.Glue.wide)
+      (apply Cost.Ram.Glue.op_le_wide <;> $side)), ``Cost.Ram.Glue.wide)
     if shl && one then tries := tries.push (← `(tacticSeq|
-      (apply LeanVM.Ram.Price.Dec.op_shl_one_le_wide; omega)), ``LeanVM.Ram.Glue.wide)
+      (apply LeanVM.Ram.Price.Dec.op_shl_one_le_wide; omega)), ``Cost.Ram.Glue.wide)
     if eqsub && fits 128 then tries := tries.push (← `(tacticSeq|
-      (apply LeanVM.Ram.Price.Dec.op_eqsub_le_wide <;> $side)), ``LeanVM.Ram.Glue.wide)
+      (apply LeanVM.Ram.Price.Dec.op_eqsub_le_wide <;> $side)), ``Cost.Ram.Glue.wide)
     for (t, c) in tries do
       let ty ← Term.exprToSyntax (← mkAppM ``LE.le #[e, mkConst c])
       let ok ← (do
@@ -135,7 +139,7 @@ elab "dl_ops" : tactic => withMainContext do
 /-- **`omega` on a price bound**: any `if` split, the constructs' prices as numerals. -/
 macro "dl_omega" : tactic =>
   `(tactic| ((try split_ifs) <;> first | omega | (link_norm; omega) |
-    (simp only [LeanVM.Ram.Glue.wide] at *; link_norm; omega) | link_norm))
+    (simp only [Cost.Ram.Glue.wide] at *; link_norm; omega) | link_norm))
 
 open Lean Meta Elab Tactic in
 /-- `gen_apps f`: every application of `f` in the goal with no bound variable generalized,

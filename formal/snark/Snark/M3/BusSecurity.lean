@@ -47,7 +47,7 @@ Written from the specification and the protocol's relations; nothing is transcri
 
 namespace Snark
 
-open LeanVM.Parameters CompPoly CMlPolynomialEval OracleComp OracleSpec LeanVM.Protocol M3.Generic
+open Common.Parameters CompPoly CMlPolynomialEval OracleComp OracleSpec M3.Generic
 open scoped NNReal ENNReal
 
 @[expose] public section

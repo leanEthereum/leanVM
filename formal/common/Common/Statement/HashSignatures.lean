@@ -93,8 +93,10 @@ noncomputable def sampleMasterSeed : ProbComp MasterSeed :=
 
 namespace OverPermutation
 
-open LeanVM.Semantics (KeccakState)
-open LeanVM.Protocol.KeccakHash (digestBytes keccak256With)
+open Common
+open Common (KeccakState)
+open Common.KeccakHash
+open Common.KeccakHash (digestBytes keccak256With)
 
 /-! ## Chains, Merkle paths and trees, and the hash, over a permutation `π` -/
 

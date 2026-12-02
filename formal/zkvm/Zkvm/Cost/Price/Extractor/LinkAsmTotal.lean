@@ -38,7 +38,10 @@ runs only after the sizes' check, so on an admissible shape whose stack is the a
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Extractor LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol _root_.Pcs Snark
+open Cost.Ram Cost.Ram.Price.Ext
+
+open LeanVM.Ram.Extractor LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol _root_.Pcs Snark Common
+  Common.Parameters
 open LeanVM.Protocol.Compile Iop LeanVM.Protocol.EndToEnd.Sound LeanVM.Extraction.Fast
 open LeanVM.Extraction.AgreementSet LeanVM.Extraction.AgreementSet.Direct Common
 
@@ -47,7 +50,7 @@ open LeanVM.Extraction.AgreementSet LeanVM.Extraction.AgreementSet.Direct Common
 /-! ## The shapes the sizes' check admits -/
 
 /-- **The extracted execution's memory is below the stack** the proof announces. -/
-theorem extractFD_logMemory_lt {d : Ram.Dict} {prog : LeanIsaProgram} {input : PublicInput}
+theorem extractFD_logMemory_lt {d : Cost.Ram.Dict} {prog : LeanIsaProgram} {input : PublicInput}
     {qs : List (PermutationQuery KeccakState × KeccakState)} {π : Proof} {t : Execution prog}
     (ht : (extractFD d prog input qs π).2 = some t) :
     t.logMemorySize < CostMachine.announcedStackLog prog π ∧ CostMachine.announcedStackLog prog π ≤ 30 := by
@@ -90,7 +93,7 @@ theorem extractFD_logMemory_lt {d : Ram.Dict} {prog : LeanIsaProgram} {input : P
 
 /-- `N` queries: `51` numbers each. -/
 theorem length_flatMap_queries (qs : List (PermutationQuery KeccakState × KeccakState)) :
-    (qs.flatMap CostMachine.encode).length = 51 * qs.length := by
+    (qs.flatMap Cost.Machine.encode).length = 51 * qs.length := by
   induction qs with
   | nil => rfl
   | cons q qs ih =>
@@ -191,17 +194,17 @@ theorem finishF_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack cStack
     (hadm : Pcs.Parameters.Whir.Admissible lay.stackLog ρ) (htr : (topRounds tr).length < 32)
     (hts : TraceShaped lay.stackLog ρ tr 0)
     (hws : WordsShaped lay.stackLog ρ
-      (wordsGoD (transcriptIndexD qs (capOf roots) (fwdIndexD qs Ram.Dict.empty)) lay.stackLog ρ 0
+      (wordsGoD (transcriptIndexD qs (capOf roots) (fwdIndexD qs Cost.Ram.Dict.empty)) lay.stackLog ρ 0
         roots))
-    (hLv : LeanVM.Ram.Auto.Pcs.Whir.Sound.lvC.c0.price lay.stackLog ρ 0 ≤ cLv)
-    (hCap : LeanVM.Ram.Auto.LeanVM.Extraction.AgreementSet.capOf.c0.price roots ≤ cCap)
+    (hLv : Cost.Ram.Auto.Pcs.Whir.Sound.lvC.c0.price lay.stackLog ρ 0 ≤ cLv)
+    (hCap : Cost.Ram.Auto.LeanVM.Extraction.AgreementSet.capOf.c0.price roots ≤ cCap)
     (hL : capOf roots ≤ 512)
-    (hW : wordsGoDC.price (transcriptIndexD qs (capOf roots) (fwdIndexD qs Ram.Dict.empty))
+    (hW : wordsGoDC.price (transcriptIndexD qs (capOf roots) (fwdIndexD qs Cost.Ram.Dict.empty))
       lay.stackLog ρ 0 roots ≤ 2 ^ lay.stackLog * cW + cW₀)
-    (hRun : ∀ q, candidateDC.price (transcriptIndexD qs (capOf roots) (fwdIndexD qs Ram.Dict.empty))
+    (hRun : ∀ q, candidateDC.price (transcriptIndexD qs (capOf roots) (fwdIndexD qs Cost.Ram.Dict.empty))
       KConsts.std prog input lay q ≤ 2 ^ lay.stackLog * cRun + cRun₀) :
     finishFC.price prog input qs Prover.hatTable Whir.Fast.derivConsts KConsts.std
-        (fwdIndexD qs Ram.Dict.empty) lay ρ tr roots ≤
+        (fwdIndexD qs Cost.Ram.Dict.empty) lay ρ tr roots ≤
       2 * cLv + cCap + cIdx * qs.length + cIdx₀ + 2 ^ lay.stackLog * cW + cW₀ +
         cDesc * lay.stackLog * 2 ^ lay.stackLog + cDesc₀ +
         cStack * lay.stackLog * 2 ^ lay.stackLog + cStack₀ + 2 ^ lay.stackLog * cRun + cRun₀ +
@@ -226,13 +229,13 @@ theorem finishF_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack cStack
   have o5 := op_shl_one_le_word hl64
   have o6 := op_lt_le_word (a := 2 ^ s) hpm
   have hD := P.desc lay.stackLog ρ
-    (wordsGoD (transcriptIndexD qs (capOf roots) (fwdIndexD qs Ram.Dict.empty)) lay.stackLog ρ 0
+    (wordsGoD (transcriptIndexD qs (capOf roots) (fwdIndexD qs Cost.Ram.Dict.empty)) lay.stackLog ρ 0
       roots) tr ⟨h16, h30, hr1, hr4⟩ hts hws
   rw [finishFC.price_eq]
   simp only [hs]
   rcases hT : Whir.Fast.descTraceF (Whir.Fast.erasureDecWith Prover.hatTable Whir.Fast.derivConsts)
     Prover.hatTable lay.stackLog ρ
-    (wordsGoD (transcriptIndexD qs (capOf roots) (fwdIndexD qs Ram.Dict.empty)) lay.stackLog ρ 0
+    (wordsGoD (transcriptIndexD qs (capOf roots) (fwdIndexD qs Cost.Ram.Dict.empty)) lay.stackLog ρ 0
       roots) tr 0 with _ | ⟨k, v⟩
   · simp only []
     split_ifs <;> price_omega
@@ -244,7 +247,7 @@ theorem finishF_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack cStack
     split_ifs <;> price_omega
 
 /-- The replay records one entry per operation. -/
-theorem skelReplayD_length {d : Ram.Dict} : ∀ (sk : List Op) (s : VerifierProgramState)
+theorem skelReplayD_length {d : Cost.Ram.Dict} : ∀ (sk : List Op) (s : VerifierProgramState)
     (r : List EvP × VerifierProgramState), skelReplayD d sk s = some r → r.1.length = sk.length
   | [], s, r, h => by simp only [skelReplayD, Option.some.injEq] at h; subst h; rfl
   | op :: sk, s, r, h => by
@@ -256,8 +259,8 @@ theorem skelReplayD_length {d : Ram.Dict} : ∀ (sk : List Op) (s : VerifierProg
 
 /-- The forward index's tables but its own are fresh. -/
 theorem fresh_fwdIndexD (qs : List (PermutationQuery KeccakState × KeccakState)) :
-    ∀ t, 1 ≤ t → t ≤ 7 → Fresh (fwdIndexD qs Ram.Dict.empty) t := fun t h1 h7 ↦
-  (keeps_fwdIndexD qs Ram.Dict.empty).fresh (by omega) (by simp [tagFwd]; omega) fun _ ↦ rfl
+    ∀ t, 1 ≤ t → t ≤ 7 → Fresh (fwdIndexD qs Cost.Ram.Dict.empty) t := fun t h1 h7 ↦
+  (keeps_fwdIndexD qs Cost.Ram.Dict.empty).fresh (by omega) (by simp [tagFwd]; omega) fun _ ↦ rfl
 
 /-- **The finish on the extractor's path**: after the sizes' check, the body's replay and its
 decoder. -/
@@ -267,12 +270,12 @@ theorem finishF_price_le_path {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack c
     (qs : List (PermutationQuery KeccakState × KeccakState)) (hN : qs.length ≤ 2 ^ 128)
     (π : Proof) (seed : KeccakState) (r₁ r₂ : List EvP × VerifierProgramState)
     (a : LayoutLite × ℕ) (tr : Whir.Sound.WhirTrace)
-    (hr₁ : skelReplayD (fwdIndexD qs Ram.Dict.empty) skSizes (startState π seed) = some r₁)
+    (hr₁ : skelReplayD (fwdIndexD qs Cost.Ram.Dict.empty) skSizes (startState π seed) = some r₁)
     (ha : decSizesL (bytecodeWordsF prog) r₁.1 = some a)
-    (hr₂ : skelReplayD (fwdIndexD qs Ram.Dict.empty) (skBodyL a.1 a.2) r₁.2 = some r₂)
+    (hr₂ : skelReplayD (fwdIndexD qs Cost.Ram.Dict.empty) (skBodyL a.1 a.2) r₁.2 = some r₂)
     (ht : decBodyL a.1 a.2 r₂.1 = some tr) :
     finishFC.price prog input qs Prover.hatTable Whir.Fast.derivConsts KConsts.std
-        (fwdIndexD qs Ram.Dict.empty) a.1 a.2 tr r₂.2.roots ≤
+        (fwdIndexD qs Cost.Ram.Dict.empty) a.1 a.2 tr r₂.2.roots ≤
       cIdx * qs.length + cIdx₀ + cDesc * a.1.stackLog * 2 ^ a.1.stackLog + cDesc₀ +
         cStack * a.1.stackLog * 2 ^ a.1.stackLog + cStack₀ +
         2 ^ a.1.stackLog * 4652428 + 1468241 := by
@@ -285,7 +288,7 @@ theorem finishF_price_le_path {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack c
     rfl
   have hL := capOf_body_le hd hroots
   have hfr := fresh_fwdIndexD qs
-  have hk := keeps_transcriptIndexD qs (capOf r₂.2.roots) (fwdIndexD qs Ram.Dict.empty)
+  have hk := keeps_transcriptIndexD qs (capOf r₂.2.roots) (fwdIndexD qs Cost.Ram.Dict.empty)
   have hW := wordsGoD_total_le (fun dg len ↦ P.preimage qs _ dg len hN hL) hd hroots
   have h := finishF_price_le P (cLv := 455177) (cCap := 20534) (cW := 2 ^ 21) (cW₀ := 0)
     (cRun := 2555276) (cRun₀ := 535353) prog input qs hN a.1 a.2 tr r₂.2.roots
@@ -306,37 +309,37 @@ theorem extractFD_price_le_of (prog : LeanIsaProgram) (input : PublicInput)
     (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof)
     {cTab cFwd cBc cSeed cRep₁ cDs cSk cRep₂ cDb cFin : ℕ}
     (hTab : hatTableC.price + derivConstsC.price ≤ cTab)
-    (hFwd : fwdIndexDC.price qs Ram.Dict.empty ≤ cFwd)
+    (hFwd : fwdIndexDC.price qs Cost.Ram.Dict.empty ≤ cFwd)
     (hBc : bytecodeWordsFC.price prog ≤ cBc)
-    (hSeed : seedDC.price (fwdIndexD qs Ram.Dict.empty) (bytecodeWordsF prog)
+    (hSeed : seedDC.price (fwdIndexD qs Cost.Ram.Dict.empty) (bytecodeWordsF prog)
       (EndToEnd.Complete.publicInputDigest input) ≤ cSeed)
-    (hRep₁ : ∀ seed, skelReplayDC.price (fwdIndexD qs Ram.Dict.empty) skSizes (startState π seed) ≤
+    (hRep₁ : ∀ seed, skelReplayDC.price (fwdIndexD qs Cost.Ram.Dict.empty) skSizes (startState π seed) ≤
       cRep₁)
     (hDs : ∀ (seed : KeccakState) (r₁ : List EvP × VerifierProgramState),
-      skelReplayD (fwdIndexD qs Ram.Dict.empty) skSizes (startState π seed) = some r₁ →
+      skelReplayD (fwdIndexD qs Cost.Ram.Dict.empty) skSizes (startState π seed) = some r₁ →
       decSizesLC.price (bytecodeWordsF prog) r₁.1 ≤ cDs)
     (hSk : ∀ (h : List EvP) (a : LayoutLite × ℕ), decSizesL (bytecodeWordsF prog) h = some a →
       skBodyLC.price a.1 a.2 ≤ cSk)
     (hRep₂ : ∀ (seed : KeccakState) (r₁ : List EvP × VerifierProgramState) (a : LayoutLite × ℕ),
-      skelReplayD (fwdIndexD qs Ram.Dict.empty) skSizes (startState π seed) = some r₁ →
+      skelReplayD (fwdIndexD qs Cost.Ram.Dict.empty) skSizes (startState π seed) = some r₁ →
       decSizesL (bytecodeWordsF prog) r₁.1 = some a →
-      skelReplayDC.price (fwdIndexD qs Ram.Dict.empty) (skBodyL a.1 a.2) r₁.2 ≤ cRep₂)
+      skelReplayDC.price (fwdIndexD qs Cost.Ram.Dict.empty) (skBodyL a.1 a.2) r₁.2 ≤ cRep₂)
     (hDb : ∀ (r₁ r₂ : List EvP × VerifierProgramState) (a : LayoutLite × ℕ),
       decSizesL (bytecodeWordsF prog) r₁.1 = some a →
-      skelReplayD (fwdIndexD qs Ram.Dict.empty) (skBodyL a.1 a.2) r₁.2 = some r₂ →
+      skelReplayD (fwdIndexD qs Cost.Ram.Dict.empty) (skBodyL a.1 a.2) r₁.2 = some r₂ →
       decBodyLC.price a.1 a.2 r₂.1 ≤ cDb)
     (hFin : ∀ (seed : KeccakState) (r₁ r₂ : List EvP × VerifierProgramState) (a : LayoutLite × ℕ)
       (tr : Whir.Sound.WhirTrace),
-      skelReplayD (fwdIndexD qs Ram.Dict.empty) skSizes (startState π seed) = some r₁ →
+      skelReplayD (fwdIndexD qs Cost.Ram.Dict.empty) skSizes (startState π seed) = some r₁ →
       decSizesL (bytecodeWordsF prog) r₁.1 = some a →
-      skelReplayD (fwdIndexD qs Ram.Dict.empty) (skBodyL a.1 a.2) r₁.2 = some r₂ →
+      skelReplayD (fwdIndexD qs Cost.Ram.Dict.empty) (skBodyL a.1 a.2) r₁.2 = some r₂ →
       decBodyL a.1 a.2 r₂.1 = some tr →
       finishFC.price prog input qs Prover.hatTable Whir.Fast.derivConsts KConsts.std
-        (fwdIndexD qs Ram.Dict.empty) a.1 a.2 tr r₂.2.roots ≤ cFin) :
-    extractFDC.price Ram.Dict.empty prog input qs π ≤
+        (fwdIndexD qs Cost.Ram.Dict.empty) a.1 a.2 tr r₂.2.roots ≤ cFin) :
+    extractFDC.price Cost.Ram.Dict.empty prog input qs π ≤
       cTab + cFwd + cBc + cSeed + cRep₁ + cDs + cSk + cRep₂ + cDb + cFin + 400000 := by
-  have hRC : LeanVM.Ram.Auto.LeanVM.Parameters.keccakRC.c0.price ≤ 1000 := by
-    rw [LeanVM.Ram.Auto.LeanVM.Parameters.keccakRC.c0.price_eq]; decide
+  have hRC : Cost.Ram.Auto.Common.Parameters.keccakRC.c0.price ≤ 1000 := by
+    rw [Cost.Ram.Auto.Common.Parameters.keccakRC.c0.price_eq]; decide
   have := piTable_price_le
   have := rhoTable_price_le
   have hFR := finRangeFrom_le (n := 13) (by decide) 13 0 rfl
@@ -346,7 +349,7 @@ theorem extractFD_price_le_of (prog : LeanIsaProgram) (input : PublicInput)
     (by omega) (by omega)
   have hPub := publicInputDigest_price_le input
   rw [extractFDC.price_eq]
-  rcases hs : seedD (fwdIndexD qs Ram.Dict.empty) (bytecodeWordsF prog)
+  rcases hs : seedD (fwdIndexD qs Cost.Ram.Dict.empty) (bytecodeWordsF prog)
     (EndToEnd.Complete.publicInputDigest input) with _ | seed
   · simp only []
     simp only [loop] at hFR
@@ -354,7 +357,7 @@ theorem extractFD_price_le_of (prog : LeanIsaProgram) (input : PublicInput)
   dsimp only
   have hSt := startState_price_le π seed
   have h1 := hRep₁ seed
-  rcases hr₁ : skelReplayD (fwdIndexD qs Ram.Dict.empty) skSizes (startState π seed) with _ | r₁
+  rcases hr₁ : skelReplayD (fwdIndexD qs Cost.Ram.Dict.empty) skSizes (startState π seed) with _ | r₁
   · simp only []
     simp only [loop] at hFR hRep
     price_omega
@@ -367,7 +370,7 @@ theorem extractFD_price_le_of (prog : LeanIsaProgram) (input : PublicInput)
   dsimp only
   have h3 := hSk _ a ha
   have h4 := hRep₂ seed r₁ a hr₁ ha
-  rcases hr₂ : skelReplayD (fwdIndexD qs Ram.Dict.empty) (skBodyL a.1 a.2) r₁.2 with _ | r₂
+  rcases hr₂ : skelReplayD (fwdIndexD qs Cost.Ram.Dict.empty) (skBodyL a.1 a.2) r₁.2 with _ | r₂
   · simp only []
     simp only [loop] at hFR hRep
     price_omega
@@ -401,7 +404,7 @@ theorem extractorFlatD_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack
     (prog : LeanIsaProgram) (input : PublicInput) (T : OracleQueryLog) (π : Proof)
     (hacc : Accepts prog input π) (hN : (permutationQueries T).length ≤ 2 ^ 128)
     (hℓ : prog.logSize ≤ CostMachine.announcedStackLog prog π) :
-    extractorFlatDC.price Ram.Dict.empty
+    extractorFlatDC.price Cost.Ram.Dict.empty
         (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray ≤
       2 ^ 33 + (cFwd₀ + cIdx₀ + cDesc₀ + cStack₀ + cTables) +
         (cDesc + cStack) * CostMachine.announcedStackLog prog π *
@@ -452,7 +455,7 @@ theorem extractorFlatD_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack
     (fun r₁ r₂ a ha _ ↦ decBodyL_price_le_of (lay := a.1) (ρ := a.2) ha _)
     (fun seed r₁ r₂ a tr hr₁ ha hr₂ ht ↦ by
       have hμ : μ = a.1.stackLog := LeanVM.Extraction.AgreementSet.announced_of_decSizesL
-        (fwdD (fwdIndexD (permutationQueries T) Ram.Dict.empty)) prog π seed
+        (fwdD (fwdIndexD (permutationQueries T) Cost.Ram.Dict.empty)) prog π seed
         (by rw [← skelReplayD_eq]; exact hr₁)
         (by rw [← bytecodeWordsF_eq]; exact ha)
       rw [hμ]
@@ -480,9 +483,9 @@ theorem extractorFlatD_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack
   generalize 2 ^ prog.logSize = L at *
   generalize μ * B = Q at *
   generalize extractorFlatDC.price _ _ = Z at *
-  generalize (CostMachine.encode prog).length = lp at *
-  generalize (CostMachine.encode π).length = lπ at *
-  generalize (List.flatMap CostMachine.encode (permutationQueries T)).length = lq at *
+  generalize (Cost.Machine.encode prog).length = lp at *
+  generalize (Cost.Machine.encode π).length = lπ at *
+  generalize (List.flatMap Cost.Machine.encode (permutationQueries T)).length = lq at *
   generalize (permutationQueries T).length = n at *
   clear e1 e2 e3 e4 e5 hμdef
   clear_value μ

@@ -23,7 +23,7 @@ made of, their code the executor's (`CodeOk`) and tied to each other.
 
 namespace LeanVM.Guest.Mode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest Common.Parameters
 open LeanVM.Prover.Exec
 
 @[expose] public section

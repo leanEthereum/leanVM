@@ -22,8 +22,9 @@ the other tables are kept (`keeps_candidateD`).
 
 namespace LeanVM.Extraction.AgreementSet.Direct
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Halting
-open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Ram
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Halting Common
+  Common.Parameters
+open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Ram Cost.Ram
 
 @[expose] public section
 

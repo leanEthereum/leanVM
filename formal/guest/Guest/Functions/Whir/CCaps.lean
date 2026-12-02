@@ -34,7 +34,9 @@ At a phase accepted at the positions `ps`: `capCellH`, `capFlH`, `capH_meaning`,
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol Snark LeanVM.Protocol.KeccakHash Snark.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Protocol Snark LeanVM.Protocol.KeccakHash Snark.KeccakHash LeanVM.Protocol.Compile
+  LeanVM.Protocol.Verifier Common Common.KeccakHash Common.Transcript
 open LeanVM.Guest.Value.Keccak
 
 @[expose] public section

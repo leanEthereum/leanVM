@@ -16,9 +16,10 @@ calls simulated, are the runs over the simulated calls.
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Iop.Prover Snark Snark.Prover
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Iop.Prover Snark
+  Snark.Prover Common Common.Parameters
 
-open Snark.Rom LeanVM.Protocol.KeccakHash
+open Snark.Rom Common.KeccakHash
 
 open LeanVM.Protocol.Verifier
 

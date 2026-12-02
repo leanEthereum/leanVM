@@ -88,15 +88,16 @@ done_once=" "  # what already ran: `together` runs every project's scan and cach
 once() { case $done_once in *" $1 "*) return 1 ;; esac; done_once+="$1 "; }
 
 # With it, no import of a project the scanned one does not require by the lakefiles (`tools/layering-scan.py`),
-# which Lake builds in a workspace that holds both (guest's) but not in the project's own.
+# which Lake builds in a workspace that holds both (guest's) but not in the project's own, and in a generic
+# layer (`common`, `cost`, `iop`, `pcs`, `snark`) no name of the instance (`LeanVM`).
 no_escapes() {
   docpaths
   once "escapes:$1" || return 0
-  step "$1: forbid proof escapes, and imports of projects it does not require"
+  step "$1: forbid proof escapes, imports of projects it does not require, the instance's names in a generic layer"
   if ! python3 -I tools/escape-scan.py "$1"; then
     fail "$1: proof escape"
   fi
-  python3 -I tools/layering-scan.py . "$1" || fail "$1: imports a project it does not require"
+  python3 -I tools/layering-scan.py . "$1" || fail "$1: imports a project it does not require, or names the instance"
 }
 
 # Every repository path the comments and `formal/*.md` cite exists (`tools/docnames.py --paths`), once per run,

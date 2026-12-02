@@ -32,7 +32,7 @@ Dao); no code of it is copied.
 
 namespace Pcs.Extraction
 
-open LeanVM.Parameters
+open Common.Parameters
 
 /-! ## The subspace polynomials and the novel basis -/
 

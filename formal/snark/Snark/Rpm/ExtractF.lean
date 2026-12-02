@@ -8,7 +8,7 @@ public import Snark.Sponge.WithHash
 public import Snark.Rpm.Paths
 
 -- LeanVM/Protocol/Rpm/Extract.lean
-open LeanVM LeanVM.Rpm
+open Common.Rpm
 
 section
 
@@ -33,8 +33,8 @@ the Keccak-256 evaluations of its transcript (`lookupEvaluation (keccakEvaluatio
 
 namespace Snark.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.Transcript
+open Common.KeccakHash
 open OracleComp OracleSpec
 
 /-- The simulator's bookkeeping on Keccak states. -/
@@ -297,8 +297,8 @@ extractor in the random-permutation model reads the permutation's answers there
 
 namespace Snark.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.Transcript
+open Common.KeccakHash
 open OracleComp OracleSpec
 
 /-- The answer of the first forward query of a byte log at `x`. -/

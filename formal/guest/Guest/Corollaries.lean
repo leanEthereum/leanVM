@@ -14,7 +14,7 @@ open OracleComp in
 `guestKnowledgeSoundness`, to a statement of the accepted digest, which `statementDigestBinds`
 identifies with the accepted statement or turns into a collision). -/
 theorem Guest.corollaries_of_theorems
-    {extractorProgram decoderProgram : LeanVM.CostMachine.Program}
+    {extractorProgram decoderProgram : Cost.Machine.Program}
     (hzkvm : Zkvm.Statement.Theorems (leanVmKnowledgeExtractor := extractorProgram))
     (hguest : Guest.Statement.Theorems (guestWitnessDecoder := decoderProgram)) :
     Guest.Statement.Corollaries (leanVmKnowledgeExtractor := extractorProgram)

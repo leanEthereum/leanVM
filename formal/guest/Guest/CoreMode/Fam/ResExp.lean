@@ -17,12 +17,13 @@ public import Guest.CoreMode.Fam.FamDefs
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core
+  LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.Res (powOf powOf1)
 
 public section
 
-theorem powOf1_sound {c : E} {z : ℕ} (h : powOf1 c = some z) : c = ofK (Parameters.g ^ z) := by
+theorem powOf1_sound {c : E} {z : ℕ} (h : powOf1 c = some z) : c = ofK (Common.Parameters.g ^ z) := by
   unfold powOf1 at h
   split_ifs at h with h1
   · obtain rfl := (Option.some.inj h).symm

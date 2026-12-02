@@ -30,7 +30,7 @@ witness by round-by-round knowledge soundness, `S`'s potential by `S`'s bound.
 
 namespace Snark.Bcs
 
-open LeanVM.Parameters Iop Iop.VerifierProgram
+open Common.Parameters Iop Iop.VerifierProgram
 open scoped ENNReal
 
 @[expose] public section

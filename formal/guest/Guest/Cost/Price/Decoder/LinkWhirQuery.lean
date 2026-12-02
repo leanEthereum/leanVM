@@ -14,9 +14,12 @@ path's digests. **`oqQueryR_le`**: within `oqQueryM`, linear in the words read.
 
 namespace LeanVM.Ram.Price.Dec
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
-open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR
-open LeanVM.CostMachine (Op limbs)
+open Cost.Ram Cost.Ram.Price
+
+open LeanVM.Ram LeanVM.Ram.Price Cost.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
+open _root_.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR Common.Parameters
+open Cost.Machine
+open Cost.Machine (Op limbs)
 
 @[expose] public section
 
@@ -165,8 +168,8 @@ theorem rowOfWords_le (s : Guest.Functions.Oq) (hs : s.base < 2 ^ 64) (row : Lis
 /-! ## A query -/
 
 theorem digestFromHalves_le (p : E × E) :
-    Auto.LeanVM.Protocol.KeccakHash.digestFromHalves.c0.price p ≤ 500 := by
-  rw [Auto.LeanVM.Protocol.KeccakHash.digestFromHalves.c0.price_eq]
+    Cost.Ram.Auto.Common.KeccakHash.digestFromHalves.c0.price p ≤ 500 := by
+  rw [Cost.Ram.Auto.Common.KeccakHash.digestFromHalves.c0.price_eq]
   link_norm
   link_omega
 

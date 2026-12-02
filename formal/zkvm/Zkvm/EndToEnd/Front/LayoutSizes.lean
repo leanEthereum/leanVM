@@ -36,7 +36,8 @@ window
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop
+  LeanVM.Protocol.Verifier Common.Parameters
 open LeanVM.Protocol.LeanIsa
 
 @[expose] public section

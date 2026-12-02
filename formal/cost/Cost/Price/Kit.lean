@@ -33,16 +33,18 @@ below `2^(64m)` costs at most `m` limbs a pass (`Glue.op_le_limbs`). `Glue.value
 constructs' prices at `A = 3`.
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.CostMachine (Op limbs)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (PrimitiveOperation)
+open Cost.Machine
+open Cost.Machine (Op limbs)
 
 @[expose] public section
 
 /-- A number below `2^(64m)` has at most `m` limbs. -/
 theorem Price.limbs_le {x m : ℕ} (hm : 1 ≤ m) (h : x < 2 ^ (64 * m)) : limbs x ≤ m :=
-  (LeanVM.Ram.Lang.limbs_le_iff hm).2 h
+  (Cost.Ram.Lang.limbs_le_iff hm).2 h
 
 namespace Price.Ext
 
@@ -312,4 +314,4 @@ end Glue
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

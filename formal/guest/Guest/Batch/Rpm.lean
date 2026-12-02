@@ -56,8 +56,9 @@ queries costs at most `2^32` permutation calls (`isWeightBound_batch`).
 
 namespace LeanVM.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark
-open LeanVM.Protocol.Compile Iop Snark.Rom LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark Common
+  Common.Parameters
+open LeanVM.Protocol.Compile Iop Snark.Rom LeanVM.Protocol.Verifier Common.Transcript
 open LeanVM.Protocol.EndToEnd.Sound LeanVM.Node LeanVM.Rpm Snark.Rpm OracleComp OracleSpec
 open Pcs.Whir.Sound (Moves)
 open scoped ENNReal
@@ -302,11 +303,11 @@ theorem batch_stream_sound_holds : BatchingStreamSound :=
 /-- An absorption keeps the sponge's ground challenge. -/
 theorem absorb_eq_map_ground {m : Type → Type} [Monad m] [LawfulMonad m]
     (π : KeccakState → m KeccakState) (sp : Sponge) (x : E) (tag : ℕ) :
-    LeanVM.Protocol.Compile.absorb π sp x tag =
+    Common.Transcript.absorb π sp x tag =
       (fun sp' : Sponge ↦ { sp' with ground := sp.ground }) <$>
-        LeanVM.Protocol.Compile.absorb π sp x tag := by
+        Common.Transcript.absorb π sp x tag := by
   obtain ⟨st, pe, g⟩ := sp
-  unfold LeanVM.Protocol.Compile.absorb LeanVM.Protocol.Compile.duplex
+  unfold Common.Transcript.absorb Common.Transcript.duplex
   split <;> simp
 
 /-- Two programs equal after reading `xs` run alike on a stream starting with `xs`. -/

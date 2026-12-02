@@ -28,7 +28,7 @@ public import Pcs.Whir.NovelBasis
 import Pcs.Verifier.WhirTarget
 
 -- LeanVM/Protocol/Whir/Sound/Candidates.lean
-open Iop LeanVM.Protocol
+open Iop Common.Parameters
 
 section
 
@@ -53,7 +53,7 @@ The candidates are `Pcs.Statement.Scheme`: the stack's block `u` (cells
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters
+open Common.Parameters
 
 @[expose] public section
 
@@ -249,7 +249,7 @@ the two limbs as one 128-bit integer); the chunks
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Pcs.Verifier Iop.VerifierProgram Finset
+open Common.Parameters Pcs.Verifier Iop.VerifierProgram Finset
 
 @[expose] public section
 
@@ -467,7 +467,7 @@ The calculus bounds a move-free fragment jointly (`Spec.ofNoMove`). This module 
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Pcs.Verifier Iop.VerifierProgram Finset
+open Common.Parameters Pcs.Verifier Iop.VerifierProgram Finset
 
 @[expose] public section
 
@@ -624,7 +624,7 @@ evaluated at the terminal point. This module reads it as a weighted claim:
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Pcs.Verifier Finset
+open Common.Parameters Pcs.Verifier Finset
 
 @[expose] public section
 
@@ -870,7 +870,7 @@ predicate is kept by every move but a commitment, where the new word is appended
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile Iop.VerifierProgram
+open Common.Parameters Common.Transcript Iop.VerifierProgram Common.Grinding
 
 @[expose] public section
 
@@ -986,7 +986,7 @@ folded at `α` (`foldClaim`).
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Pcs.Parameters Pcs.Verifier Iop.VerifierProgram Finset
+open Common.Parameters Pcs.Parameters Pcs.Verifier Iop.VerifierProgram Finset
 
 @[expose] public section
 
@@ -1237,7 +1237,7 @@ For a level `i` with code `P` and the next level's code `P'` (`P.κ = P'.ℓ + P
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Pcs.Verifier Iop.VerifierProgram Finset Polynomial
+open Common.Parameters Pcs.Verifier Iop.VerifierProgram Finset Polynomial
 
 @[expose] public section
 
@@ -1450,7 +1450,7 @@ code relations and its groups' escapes within `εmax` after their grinds.
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Pcs.Parameters Pcs.Verifier Iop.VerifierProgram Finset
+open Common.Parameters Pcs.Parameters Pcs.Verifier Iop.VerifierProgram Finset
 
 @[expose] public section
 
@@ -1804,7 +1804,7 @@ sumcheck on it, each round's degree-two polynomial with a `0`-bit grind.
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Iop.VerifierProgram Finset
+open Common.Parameters Iop.VerifierProgram Finset
 
 @[expose] public section
 
@@ -1927,7 +1927,7 @@ position off their agreement set fails the check.
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Pcs.Parameters Pcs.Verifier Iop.VerifierProgram Finset Polynomial
+open Common.Parameters Pcs.Parameters Pcs.Verifier Iop.VerifierProgram Finset Polynomial
 
 @[expose] public section
 
@@ -2329,7 +2329,7 @@ the lanes, which are the stack's six high bits, and its weight at a point `p` is
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Finset Polynomial
+open Common.Parameters Common.Parameters Iop Finset Polynomial
 
 @[expose] public section
 
@@ -2630,7 +2630,7 @@ code per level (`codes i`: message variables `κ_i` after its folds, rate, folds
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Pcs.Parameters Pcs.Verifier Iop Finset
+open Common.Parameters Pcs.Parameters Pcs.Verifier Iop Finset
 
 @[expose] public section
 

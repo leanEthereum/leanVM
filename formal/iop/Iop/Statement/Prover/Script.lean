@@ -14,7 +14,7 @@ with the wire format and the grinds of the deployed transcript.
 
 namespace Iop.Prover
 
-open LeanVM.Parameters LeanVM.Protocol.Compile
+open Common.Parameters Common.Transcript Common.Grinding
 
 /-- The coefficients the wire carries, as the verifier's `sumcheckRoundPoly` rebuilds them: all but
 the linear one in plain mode (`none`), all but the constant one in equality mode (`some r`). -/

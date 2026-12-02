@@ -118,7 +118,7 @@ states as `Registers.initial` and `Registers.final prog`.
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 /-! ## The public input of the constraint system -/
 

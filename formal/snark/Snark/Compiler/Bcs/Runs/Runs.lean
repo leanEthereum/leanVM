@@ -39,7 +39,7 @@ public import Snark.Extraction.Merkle
 
 namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop LeanVM.Protocol LeanVM.Protocol.Compile
+open Common.Parameters Common Common.KeccakHash Iop Common.Transcript
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -64,7 +64,7 @@ theorem xrun_bind {α β : Type} (f : α → VerifierProgram β) :
   | .read k, s, h => by
     simp only [VerifierProgram.bind, xrun]
     split
-    · rcases Compile.absorb (m := Option) F s.sponge _ _ with _ | sp
+    · rcases Common.Transcript.absorb (m := Option) F s.sponge _ _ with _ | sp
       · rfl
       · exact xrun_bind f _ _ _
     · rfl
@@ -86,10 +86,10 @@ theorem xrun_bind {α β : Type} (f : α → VerifierProgram β) :
   | .commit height width k, s, h => by
     simp only [VerifierProgram.bind, xrun]
     split
-    · rcases Compile.absorb (m := Option) F s.sponge _ _ with _ | sp0
+    · rcases Common.Transcript.absorb (m := Option) F s.sponge _ _ with _ | sp0
       · rfl
       · simp only [Option.bind_some]
-        rcases Compile.absorb (m := Option) F sp0 _ _ with _ | sp1
+        rcases Common.Transcript.absorb (m := Option) F sp0 _ _ with _ | sp1
         · rfl
         · exact xrun_bind f _ _ _
     · rfl

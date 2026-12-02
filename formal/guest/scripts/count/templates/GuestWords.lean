@@ -16,7 +16,7 @@ public import Guest.BytecodeLevel.Cells
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters LeanVM.Semantics Core Memory Data
+open LeanVM.Parameters LeanVM.Semantics Core Memory Data Common.Parameters
 
 @[expose] public section
 

@@ -37,7 +37,9 @@ challenge.
 namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash
-open LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier LeanVM.Node
+  Common Common.KeccakHash Common.Parameters
+open LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier LeanVM.Node Common.Parameters
+  Common.Transcript
 
 @[expose] public section
 
@@ -97,7 +99,7 @@ theorem countOf_gpow {M n : ℕ} (hM : M ≤ 2 ^ 64 - 1) (hn : n < M) :
   rw [childCountOfGeneratorPower, dite_eq_left hex, Option.some.injEq]
   generalize hk : Nat.find hex = k at *
   obtain ⟨hlt, hs⟩ : k < M ∧ Iop.gpow k = Iop.gpow n := hk ▸ Nat.find_spec hex
-  have hK : ∀ m, Iop.gpow m = ofK (Parameters.addressOfIndex m) := fun m ↦ by
+  have hK : ∀ m, Iop.gpow m = ofK (Common.Parameters.addressOfIndex m) := fun m ↦ by
     show gen ^ m = algebraMap K E (g ^ m)
     rw [map_pow]
     rfl

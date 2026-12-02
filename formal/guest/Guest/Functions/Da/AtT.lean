@@ -21,6 +21,7 @@ public import Guest.Functions.Da.AtBase
 namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Budget (NodeHonest)
 open LeanVM.Guest.Functions (CompleteAtDT)
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL memL_append)

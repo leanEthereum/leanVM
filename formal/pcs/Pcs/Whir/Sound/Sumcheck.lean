@@ -48,7 +48,7 @@ open Iop
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Finset
+open Common.Parameters Common.Parameters Finset
 
 @[expose] public section
 
@@ -84,7 +84,7 @@ end Pcs.Whir.Sound
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Finset
+open Common.Parameters Finset
 
 @[expose] public section
 

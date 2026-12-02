@@ -57,7 +57,7 @@ never computes a size. `foldL_spec`: if it succeeds, there are states `f q` befo
 
 namespace LeanVM.Guest.Local
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Common.Parameters
 
 @[expose] public section
 

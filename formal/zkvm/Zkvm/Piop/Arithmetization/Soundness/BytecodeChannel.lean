@@ -41,7 +41,7 @@ to the program's fetch (`opRecs_step`, through `LeanIsaProgram.fetch_gpow` and `
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 open Air.Flat (Component EnsembleWitness)
 
 variable {prog : LeanIsaProgram} {κ : ℕ} {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemble prog κ)}

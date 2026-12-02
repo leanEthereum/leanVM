@@ -23,8 +23,10 @@ public import Guest.Functions.Main.RawAtSP
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
+  Common.Parameters
+open Common.Parameters
+open Common.Parameters (gen)
+open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash Common
 open LeanVM.Guest.Coverage (coveragePlan)
 
 @[expose] public section

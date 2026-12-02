@@ -27,7 +27,7 @@ Compiled checks (`#guard`) at `κ = 3`, `R = 1` (a 16-point domain):
 
 namespace PcsTests.Whir
 
-open LeanVM.Parameters LeanVM.Protocol Pcs.Whir CompPoly CMlPolynomialEval
+open Common.Parameters Pcs.Whir CompPoly CMlPolynomialEval
 
 @[expose] public section
 

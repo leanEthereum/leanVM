@@ -11,7 +11,7 @@ public import Guest.Value.Bits
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Value Common.Parameters
 
 @[expose] public section
 
@@ -23,8 +23,8 @@ def LoopPre (args : List E) : Prop :=
 
 /-- A loop helper's call from `1` to `gen ^ m`, `0 < m < 2^64 - 1`, satisfies `LoopPre`. -/
 theorem loopPre_gen {m : ℕ} (h0 : 0 < m) (hm : m < 2 ^ 64 - 1) (rest : List E) :
-    LoopPre ((1 : E) :: LeanVM.Protocol.Verifier.gen ^ m :: rest) :=
-  ⟨0, m, by simp [Parameters.addressOfIndex], by simp [gen_pow_eq_ofK], h0, hm⟩
+    LoopPre ((1 : E) :: Common.Parameters.gen ^ m :: rest) :=
+  ⟨0, m, by simp [Common.Parameters.addressOfIndex], by simp [gen_pow_eq_ofK], h0, hm⟩
 
 end
 end LeanVM.Guest.Memory

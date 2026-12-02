@@ -30,6 +30,8 @@ in `fs D + sqTot` words, by trees popping nothing whose every node is exact (`os
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
+open Common.Parameters
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 open LeanVM.Guest.Functions.Whir
@@ -39,30 +41,30 @@ open LeanVM.Guest.Functions.Whir
 /-! ## Pointers -/
 
 theorem ofK_addr_mul_gen_pow (a m : ℕ) :
-    ofK (Parameters.addressOfIndex a) * gen ^ m = ofK (Parameters.addressOfIndex (a + m)) := by
+    ofK (Common.Parameters.addressOfIndex a) * gen ^ m = ofK (Common.Parameters.addressOfIndex (a + m)) := by
   rw [gen_pow_eq_ofK, ← ofK_mul]
   congr 1
-  simp only [Parameters.addressOfIndex, pow_add]
+  simp only [Common.Parameters.addressOfIndex, pow_add]
 
 theorem ofK_addr_shift (a o j p : ℕ) :
-    ofK (Parameters.addressOfIndex a) * gen ^ o * (gen ^ j) ^ p =
-      ofK (Parameters.addressOfIndex (a + o + j * p)) := by
+    ofK (Common.Parameters.addressOfIndex a) * gen ^ o * (gen ^ j) ^ p =
+      ofK (Common.Parameters.addressOfIndex (a + o + j * p)) := by
   rw [← pow_mul, ofK_addr_mul_gen_pow, ofK_addr_mul_gen_pow]
 
 theorem loadHolds_ofK_iff {rd : Reader} {a k b k' : ℕ} {v : E} (h : a + k = b + k') :
-    LoadHolds rd (ofK (Parameters.addressOfIndex a)) k v ↔
-      LoadHolds rd (ofK (Parameters.addressOfIndex b)) k' v := by
+    LoadHolds rd (ofK (Common.Parameters.addressOfIndex a)) k v ↔
+      LoadHolds rd (ofK (Common.Parameters.addressOfIndex b)) k' v := by
   unfold LoadHolds
   rw [Main.addr_ofK, Main.addr_ofK, h]
   simp [ofK_isInK]
 
 theorem limb_ofK_addr (a t : ℕ) :
-    (ofK (Parameters.addressOfIndex a)).limb 0 * Parameters.addressOfIndex t =
-      Parameters.addressOfIndex (a + t) := Main.addr_ofK a t
+    (ofK (Common.Parameters.addressOfIndex a)).limb 0 * Common.Parameters.addressOfIndex t =
+      Common.Parameters.addressOfIndex (a + t) := Main.addr_ofK a t
 
 /-- A run's word, loaded. -/
 theorem memL_run_load {rd : Reader} {e : ℕ} {ws : List E} (h : MemL rd [(e, ws)]) {k : ℕ}
-    (hk : k < ws.length) : LoadHolds rd (ofK (Parameters.addressOfIndex e)) k ws[k] :=
+    (hk : k < ws.length) : LoadHolds rd (ofK (Common.Parameters.addressOfIndex e)) k ws[k] :=
   h _ (List.mem_singleton_self _) k hk
 
 /-! ## The group's layouts -/
@@ -113,7 +115,7 @@ theorem sqWinPtrs_get {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv
 theorem sqW_load {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {L : FnId}
     {n eq b : ℕ} {rd : Reader} (h : MemL rd (sqW fs cert lv L n eq b)) {j i : ℕ} (hj : j < n)
     (hi : i < sqPer lv) :
-    LoadHolds rd (ofK (Parameters.addressOfIndex eq) * gen ^ lv.posOff * (gen ^ j) ^ sqPer lv) i
+    LoadHolds rd (ofK (Common.Parameters.addressOfIndex eq) * gen ^ lv.posOff * (gen ^ j) ^ sqPer lv) i
       (qwPtrAt cert (sqDecName lv) (sqDecPos fs lv L n b j) lv.depth lv.capDepth i) := by
   obtain ⟨hk, he⟩ := sqWinPtrs_get (fs := fs) (cert := cert) (L := L) (b := b) hj hi
   have := memL_run_load h hk
@@ -148,8 +150,8 @@ theorem os_sq_loopE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {
         LoadHolds rd (qbp * gen ^ lv.posOff * (gen ^ (1 + t)) ^ sqPer lv) i
           (qwPtrAt cert (sqDecName lv) (sqDecAt fs lv L (n - 1) fp t) lv.depth lv.capDepth i))
     (hrow : ∀ j, 1 ≤ j → j < n → ∀ t < 10, ∃ i,
-      (sqz * (gen ^ j) ^ 5).limb 0 * Parameters.addressOfIndex t =
-        Parameters.addressOfIndex i ∧ RegionL Lin i)
+      (sqz * (gen ^ j) ^ 5).limb 0 * Common.Parameters.addressOfIndex t =
+        Common.Parameters.addressOfIndex i ∧ RegionL Lin i)
     (hreg : ∀ t < n - 1, QwRegs lv.depth [w (1 + t),
         qpos * gen ^ lv.posOff * (gen ^ (1 + t)) ^ sqPer lv,
         qbp * gen ^ lv.posOff * (gen ^ (1 + t)) ^ sqPer lv, tabs] (RegionL Lin))
@@ -209,20 +211,20 @@ theorem os_sq_groupE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
         ∀ i < 5, LoadHolds rd (sqz * (gen ^ j) ^ 5) (5 + i)
           (((⟨cap j, []⟩ : Fs).squeeze.2.cap).getD i 0)) ∧
       ∀ j < n, ∀ i < sqPer lv,
-        LoadHolds rd (ofK (Parameters.addressOfIndex eqp) * gen ^ lv.posOff * (gen ^ j) ^ sqPer lv) i
+        LoadHolds rd (ofK (Common.Parameters.addressOfIndex eqp) * gen ^ lv.posOff * (gen ^ j) ^ sqPer lv) i
           (eOfNat (qwPosOf lv.depth (w j) i)))
     (hrow : ∀ j, 1 ≤ j → j < n → ∀ t < 10, ∃ i,
-      (sqz * (gen ^ j) ^ 5).limb 0 * Parameters.addressOfIndex t =
-        Parameters.addressOfIndex i ∧ RegionL Lk i)
+      (sqz * (gen ^ j) ^ 5).limb 0 * Common.Parameters.addressOfIndex t =
+        Common.Parameters.addressOfIndex i ∧ RegionL Lk i)
     (hrp : ∀ j < n, ∀ t < sqPer lv, RegionL Lk (eqp + lv.posOff + j * sqPer lv + t))
-    (hrt : ∀ t < 128, ∃ i, tabs.limb 0 * Parameters.addressOfIndex t =
-      Parameters.addressOfIndex i ∧ RegionL Lk i)
+    (hrt : ∀ t < 128, ∃ i, tabs.limb 0 * Common.Parameters.addressOfIndex t =
+      Common.Parameters.addressOfIndex i ∧ RegionL Lk i)
     (σ : Val) (c1 c2 : Call) (h1f : c1.f = sqDecName lv) (h1t : c1.taken = true)
-    (h1a : c1.args.map σ = [w 0, ofK (Parameters.addressOfIndex eqp) * gen ^ lv.posOff,
-      ofK (Parameters.addressOfIndex eq) * gen ^ lv.posOff, tabs]) (h1r : c1.rets = [])
+    (h1a : c1.args.map σ = [w 0, ofK (Common.Parameters.addressOfIndex eqp) * gen ^ lv.posOff,
+      ofK (Common.Parameters.addressOfIndex eq) * gen ^ lv.posOff, tabs]) (h1r : c1.rets = [])
     (h2f : c2.f = L) (h2t : c2.taken = decide (gen + gen ^ n ≠ 0))
-    (h2a : c2.args.map σ = [gen, gen ^ n, sqz, ofK (Parameters.addressOfIndex eqp),
-      ofK (Parameters.addressOfIndex eq), tabs]) (h2r : c2.rets = []) (b : ℕ) :
+    (h2a : c2.args.map σ = [gen, gen ^ n, sqz, ofK (Common.Parameters.addressOfIndex eqp),
+      ofK (Common.Parameters.addressOfIndex eq), tabs]) (h2r : c2.rets = []) (b : ℕ) :
     ∃ Lown : Layout,
       Within (sqGroupRuns fs cert lv L n b w ++ Lown) b
         (fs (sqDecName lv) + sqTot fs lv L (n - 1) 0) ∧
@@ -236,8 +238,8 @@ theorem os_sq_groupE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
           (RegionL (sqGroupRuns fs cert lv L n b w)) := by
   set D := sqDecName lv with hD
   set Lin := Lk ++ sqW fs cert lv L n eq b with hLin
-  set qpos := ofK (Parameters.addressOfIndex eqp) with hqpos
-  set qbp := ofK (Parameters.addressOfIndex eq) with hqbp
+  set qpos := ofK (Common.Parameters.addressOfIndex eqp) with hqpos
+  set qbp := ofK (Common.Parameters.addressOfIndex eq) with hqbp
   have hLk : ∀ rd, MemL rd Lin → MemL rd Lk := fun rd h ↦ (Main.memL_append.mp h).1
   have hLW : ∀ rd, MemL rd Lin → MemL rd (sqW fs cert lv L n eq b) := fun rd h ↦
     (Main.memL_append.mp h).2

@@ -44,7 +44,7 @@ This module specifies, in the calculus of `Iop.Statement.Verifier.RoundByRound`:
 
 namespace Snark.Gadgets
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop
+open Common.Parameters Common.Transcript Iop Common.Grinding
 open OracleComp OracleSpec
 open scoped NNReal ENNReal
 

@@ -23,8 +23,11 @@ the frame map's frame.
 namespace LeanVM.Guest.DecodeR
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
+  Common.Parameters
 open LeanVM.Ram LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir LeanVM.Guest.Functions.VerifySub
+  Cost.Ram
 open LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Guest.Located
+  Common Common.Parameters Common.Transcript
 
 @[expose] public section
 
@@ -90,7 +93,7 @@ def levelR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fr : Option K)
   let vq := frR d c.lq A.toList (fwList d L fr (siteRun T.osCallWords (q * 10 + 6) 4))
   let lw := (fwList d L vq (siteRun T.lqWords (q * 4) 4)).toArray
   let fq := frR d c.fn [lw.getD 0 0, lw.getD 1 0, A.getD 1 0, A.getD 2 0, A.getD 3 0, A.getD 4 0,
-    A.getD 5 0, ofK (Parameters.g ^ c.N), ofK (Parameters.g ^ c.odd)] [lw.getD 2 0]
+    A.getD 5 0, ofK (Common.Parameters.g ^ c.N), ofK (Common.Parameters.g ^ c.odd)] [lw.getD 2 0]
   let s := (oqShapeAt c.sh).oq
   let la := fwList d L fq (siteRun T.oqFnArgs (c.sh * 9) 9)
   openingsR d L (lw.getD 3 0) c.cd c.depth

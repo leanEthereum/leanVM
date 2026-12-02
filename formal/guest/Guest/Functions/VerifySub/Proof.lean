@@ -28,13 +28,15 @@ rate off its selector `σ 66`).
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Common.Parameters Common.Transcript
 
 @[expose] public section
 
 /-- The `n` memory words at `p`, `p·g^k` for `k < n` (`0` where there is none). -/
 def wordsAt (rd : Reader) (p : E) (n : ℕ) : List E :=
-  (List.range n).map fun k ↦ (rd (p.limb 0 * Parameters.addressOfIndex k)).getD 0
+  (List.range n).map fun k ↦ (rd (p.limb 0 * Common.Parameters.addressOfIndex k)).getD 0
 
 /-- The `n ≤ 2^32` with `q = p·g^n`, the first one (`0` if there is none). -/
 def cursorLen (p q : E) : ℕ :=
@@ -42,7 +44,7 @@ def cursorLen (p q : E) : ℕ :=
 
 /-- The `j < N` with `x = g^j`, the first one (`0` if there is none). -/
 def gIdx (N : ℕ) (x : E) : ℕ :=
-  ((List.range N).find? fun j ↦ decide (x = ofK (Parameters.addressOfIndex j))).getD 0
+  ((List.range N).find? fun j ↦ decide (x = ofK (Common.Parameters.addressOfIndex j))).getD 0
 
 /-- The size's index the dispatch selects: the `j < 11` with `x = g^j`. -/
 def dispatchIdx (x : E) : ℕ := gIdx 11 x
@@ -109,7 +111,7 @@ theorem cursorLen_eq {p q : E} {n : ℕ} (hp : p ≠ 0) (hq : q = p * gen ^ n) (
   rfl
 
 theorem gIdx_eq {N : ℕ} (hN : N ≤ 2 ^ 32) {x : E} {j : ℕ} (hj : j < N)
-    (hx : x = ofK (Parameters.addressOfIndex j)) : gIdx N x = j := by
+    (hx : x = ofK (Common.Parameters.addressOfIndex j)) : gIdx N x = j := by
   unfold gIdx
   rw [find?_range_unique (n := j) hj (by simp [hx]) (fun m hm hP ↦ by
     have e := of_decide_eq_true hP
@@ -118,7 +120,7 @@ theorem gIdx_eq {N : ℕ} (hN : N ≤ 2 ^ 32) {x : E} {j : ℕ} (hj : j < N)
       (ofK_injective e)).symm)]
   rfl
 
-theorem dispatchIdx_eq {x : E} {j : ℕ} (hj : j < 11) (hx : x = ofK (Parameters.addressOfIndex j)) :
+theorem dispatchIdx_eq {x : E} {j : ℕ} (hj : j < 11) (hx : x = ofK (Common.Parameters.addressOfIndex j)) :
     dispatchIdx x = j := gIdx_eq (by norm_num) hj hx
 
 theorem rateOf_eq {r : ℕ} (h1 : 1 ≤ r) (h4 : r ≤ 4) : rateOf (Functions.Whir.rateSel r) = r := by

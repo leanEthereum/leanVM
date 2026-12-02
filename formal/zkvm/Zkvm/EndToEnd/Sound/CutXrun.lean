@@ -22,8 +22,10 @@ of the generic Fiat-Shamir theorem (`Zkvm/EndToEnd/Instance.lean`).
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
-  Pcs.Whir.Sound
+open Common
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Pcs.Verifier Pcs.Whir.Sound Common.Parameters
 
 @[expose] public section
 

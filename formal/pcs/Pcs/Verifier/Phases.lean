@@ -30,7 +30,7 @@ so a change to a phase's checks or returned value changes its `xOf`, here, and n
 
 namespace Pcs.Verifier
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics Iop
+open Common.Parameters Pcs.Parameters Common Iop
 
 @[expose] public section
 

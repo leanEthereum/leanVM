@@ -39,6 +39,7 @@ proof of work before it:
 namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Protocol Iop LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters
 open LeanVM.Node
 open scoped ENNReal
 
@@ -55,7 +56,7 @@ def SomeGap (bytecode : List K) (cs : List ChildClaims) : Prop :=
 
 -- Two enumerations of `K` are in scope here (`LeanVM.Parameters`' and `LeanDa`'s); the
 -- calculus (`Spec.sampleE`, `Spec.sample`) counts `E` with the first.
-attribute [local instance 1100] LeanVM.Parameters.instFintypeK
+attribute [local instance 1100] Common.Parameters.instFintypeK
 
 /-- `|E|⁻¹`, one challenge's share. -/
 noncomputable abbrev invE : ℝ≥0∞ := (Fintype.card E : ℝ≥0∞)⁻¹

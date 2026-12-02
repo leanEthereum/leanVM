@@ -46,8 +46,8 @@ are named as definitions before a guard uses them.
 
 namespace SnarkTests.Bus
 
-open LeanVM.Parameters Iop Snark Snark.Bus M3.Generic CompPoly CPoly
-  CMlPolynomialEval OracleComp OracleSpec
+open Common.Parameters Iop Snark Snark.Bus M3.Generic CompPoly CPoly CMlPolynomialEval OracleComp
+  OracleSpec
 
 /-! ## The instance -/
 

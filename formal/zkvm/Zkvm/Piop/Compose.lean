@@ -27,7 +27,10 @@ public import Snark.M3.Generic.Stacked
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
+open Common
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+  Common.Parameters
 open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open _root_.Pcs Pcs.Parameters Snark.Gadgets
 open _root_.Pcs (eBatchOf)

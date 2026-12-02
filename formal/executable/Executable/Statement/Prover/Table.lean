@@ -24,6 +24,7 @@ the powers of `ξ`, expanded as a quadratic in `X` (`formQuad`).
 namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.Compile Iop.Prover Pcs.Prover
+  Common.Grinding Common.Parameters
 
 /-! ## The high fold -/
 

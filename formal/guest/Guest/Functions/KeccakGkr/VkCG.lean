@@ -27,8 +27,10 @@ public import Guest.Functions.KeccakGkr.FlatG
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common.Parameters
 open LeanVM.Protocol.KeccakGkr
 
 @[expose] public noncomputable section
@@ -81,7 +83,7 @@ theorem eqLevels_getD {rs : List E} : ∀ {n : ℕ}, n ≤ rs.length → ∀ t, 
 /-- `ptr b · g^j` is `ptr (b + j)`. -/
 theorem ptr_mul_gen (b j : ℕ) : ptr b * gen ^ j = ptr (b + j) := by
   rw [gen_pow_eq_ofK, ← ofK_mul]
-  unfold Parameters.addressOfIndex
+  unfold Common.Parameters.addressOfIndex
   rw [← pow_add]
 
 namespace VkData

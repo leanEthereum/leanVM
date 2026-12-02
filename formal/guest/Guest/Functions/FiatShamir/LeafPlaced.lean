@@ -22,7 +22,7 @@ its trees: the fixed words lie in the caller's (`forced_load_region`), so the re
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section

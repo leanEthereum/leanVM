@@ -25,8 +25,8 @@ The pruning idea and its formalization on leanerVM's main branch are scaraven's
 
 namespace LeanVMTests.Wire.RustVector
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile Iop
+open Common.Parameters Common LeanVM.Protocol Common.KeccakHash
+open LeanVM.Protocol.Compile Iop Common.Transcript
 
 /-- The rows, `F64` words as their bits. -/
 def rows : List (List K) := [[0, 0, 1], [0, 2, 3], [0, 0, 4], [0, 5, 0]].map (·.map K.ofBits)

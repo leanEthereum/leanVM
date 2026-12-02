@@ -52,7 +52,7 @@ Every theorem depends only on `propext`, `Classical.choice` and `Quot.sound` (`L
 namespace LeanVM.Rpm
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier Common.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -75,6 +75,8 @@ end LeanVM.Rpm
 
 namespace LeanVM
 
+open Common.Rpm
+
 /-! ## The statements of `Zkvm/Statement/LeanVm.lean` -/
 
 -- `LeanVM.completeness_holds`, for every honest prover, is proved in `Zkvm/EndToEnd/Instance.lean`
@@ -82,11 +84,11 @@ namespace LeanVM
 
 /-- Keccak-256 over the deployed Keccak-f[1600] is the deployed Keccak-256, and `common`'s
 Keccak-256 sponge over it, read on bytes. -/
-theorem keccak256_eq_rpm (data : Protocol.Compile.Bytes) :
-    Protocol.KeccakHash.keccak256With (m := Id) Semantics.keccakF1600 data = Protocol.KeccakHash.keccak256 data ∧
-      Protocol.KeccakHash.keccak256 data = Digest256.ofRpm (Common.keccak256With (m := Id)
-        (fun x ↦ KState.toRpm (Semantics.keccakF1600 (Rpm.KState.ofRpm x))) data) :=
-  ⟨Rpm.keccak256With_keccakF data, Rpm.keccak256_eq_rpm data⟩
+theorem keccak256_eq_rpm (data : Common.Transcript.Bytes) :
+    Common.KeccakHash.keccak256With (m := Id) Common.keccakF1600 data = Common.KeccakHash.keccak256 data ∧
+      Common.KeccakHash.keccak256 data = Digest256.ofRpm (Common.keccak256With (m := Id)
+        (fun x ↦ KState.toRpm (Common.keccakF1600 (Common.Rpm.KState.ofRpm x))) data) :=
+  ⟨Common.Rpm.keccak256With_keccakF data, Common.Rpm.keccak256_eq_rpm data⟩
 
 end LeanVM
 

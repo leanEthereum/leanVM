@@ -32,8 +32,8 @@ the log grows (`grindData_append`).
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop Snark.Rom Iop.OpensFirstAt LeanVM.Protocol
-open LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.Transcript Iop Snark.Rom Iop.OpensFirstAt
+open Common.KeccakHash
 open scoped ENNReal
 
 @[expose] public section

@@ -29,6 +29,7 @@ public import Guest.Memory.Size
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section

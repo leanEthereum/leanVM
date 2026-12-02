@@ -34,7 +34,8 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 namespace LeanVM.Extraction.AgreementSet
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Common
+  Common.Transcript
 open LeanVM.Protocol.Verifier LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AgreementSet
 open LeanVM.Protocol.EndToEnd.Sound Common
 

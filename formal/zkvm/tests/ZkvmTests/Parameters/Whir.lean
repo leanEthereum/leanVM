@@ -15,7 +15,7 @@ in scope; and kernel checks of `E` arithmetic that only a plain file can run.
 
 namespace LeanVMTests.Parameters
 
-open LeanVM.Parameters
+open LeanVM.Parameters Common.Parameters
 
 /-! ## Clean's interface -/
 

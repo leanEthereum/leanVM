@@ -14,8 +14,9 @@ public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Node
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  LeanVM.Node Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash Common
 open LeanVM.Guest.End (hdrOf bytecode work publicInputOf)
 open LeanVM.Prover.Exec (Advice)
 
@@ -76,7 +77,7 @@ structure Ref.Ok (r : Ref) : Prop where
   /-- The extension holds each value only hints read, at its hint-only cell. -/
   extra : ∀ I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, ∀ f σ bufs kids, I.t = .node f σ bufs kids →
     ∀ v ∈ (I.t.events coreProgram).flatMap Ev.uses, ∀ c, (refExtra f).lookup v.idx = some c →
-      I.fp + c < 2 ^ 30 ∧ r.img.read (Parameters.addressOfIndex (I.fp + c)) = some (σ v)
+      I.fp + c < 2 ^ 30 ∧ r.img.read (Common.Parameters.addressOfIndex (I.fp + c)) = some (σ v)
   /-- The tree pops the honest pushes, stream by stream. -/
   pops : SameStreams (r.T.pops coreProgram r.rd0) (Hints.honestPushes bytecode r.iv r.s r.w)
 

@@ -64,7 +64,7 @@ prover then the verifier, `one_le_powPot_of_look`); it bounds `E` and rejection 
 
 namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol Iop LeanVM.Protocol.Compile
+open Common.Parameters Common Common.KeccakHash Iop Common.Transcript
 open OracleComp OracleSpec
 open Snark.Prover (Tree buildTreeWithHash searchM findNonceM)
 open scoped ENNReal
@@ -548,7 +548,7 @@ theorem proverSp_squeeze {sp : Sponge} (hsp : ProverSp sp) {r : E × Sponge}
     exact hsp
 
 theorem proverSp_absorb {sp sp' : Sponge} (hsp : ProverSp sp) {x : E}
-    (ha : Compile.absorb (m := Option) F sp x dsObserve = some sp') : ProverSp sp' := by
+    (ha : Common.Transcript.absorb (m := Option) F sp x dsObserve = some sp') : ProverSp sp' := by
   rw [absorb_option] at ha
   split at ha
   · obtain ⟨v, -, rfl⟩ := ha
@@ -597,7 +597,7 @@ theorem proveFromM_eq_some_none {H : Bytes → Option Digest256} (S : Strategy) 
   | .fail, _, _, _, _, _, _, hp => by cases hp
   | .read k, sp, h, cs, ha, hsp, hfo, hp => by
     have ha' := after_read_step ha (S.msg h)
-    change (Compile.absorb F sp _ _).bind _ = _ at hp
+    change (Common.Transcript.absorb F sp _ _).bind _ = _ at hp
     obtain ⟨sp', hsp', hp⟩ := Option.bind_eq_some_iff.mp hp
     obtain ⟨r, hr, hp⟩ := Option.bind_eq_some_iff.mp hp
     rcases r with _ | _
@@ -629,9 +629,9 @@ theorem proveFromM_eq_some_none {H : Bytes → Option Digest256} (S : Strategy) 
     have ha' := after_commit_step ha (S.word h)
     change (buildTreeWithHash H ht (S.word h)).bind _ = _ at hp
     obtain ⟨tree, -, hp⟩ := Option.bind_eq_some_iff.mp hp
-    change (Compile.absorb F sp _ _).bind _ = _ at hp
+    change (Common.Transcript.absorb F sp _ _).bind _ = _ at hp
     obtain ⟨sp0, h0, hp⟩ := Option.bind_eq_some_iff.mp hp
-    change (Compile.absorb F sp0 _ _).bind _ = _ at hp
+    change (Common.Transcript.absorb F sp0 _ _).bind _ = _ at hp
     obtain ⟨sp1, h1, hp⟩ := Option.bind_eq_some_iff.mp hp
     obtain ⟨r, hr, hp⟩ := Option.bind_eq_some_iff.mp hp
     rcases r with _ | _

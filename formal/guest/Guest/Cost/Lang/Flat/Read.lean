@@ -21,7 +21,7 @@ public section
 theorem readDecoderInput_encode (prog : LeanIsaProgram) (t : Execution prog) :
     readDecoderInput (CostMachine.encodeGuestWitnessDecoderInput prog t).toArray = some ⟨prog, t⟩ := by
   have h := at_whole (CostMachine.encodeGuestWitnessDecoderInput prog t)
-  change At _ 0 (CostMachine.encode prog ++ CostMachine.encode t) at h
+  change At _ 0 (Cost.Machine.encode prog ++ Cost.Machine.encode t) at h
   rw [At.append, Nat.zero_add] at h
   simp only [readDecoderInput, readProgram_at h.1, Nat.zero_add, readExecution_at h.2]
 

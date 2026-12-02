@@ -31,7 +31,7 @@ public import Iop.Statement.Interface.FinalQuery
 
 namespace Snark
 
-open LeanVM.Parameters Iop
+open Common.Parameters Iop
 open OracleComp OracleSpec
 open Iop.Prover (Script)
 

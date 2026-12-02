@@ -22,7 +22,8 @@ reads the frame through that function's certificate.
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Functions LeanVM.Guest.Functions.Main LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Functions
+  LeanVM.Guest.Functions.Main LeanVM.Node Common.Parameters
 open LeanVM.Guest.Located LeanVM.Extraction.Fast
 
 attribute [local instance] lexOrd

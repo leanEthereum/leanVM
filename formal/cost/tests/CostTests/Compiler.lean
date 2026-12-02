@@ -12,7 +12,7 @@ and functions of a dictionary: recursive, calling each other, through pairs and 
 the fast extractor's and decoder's tables.
 -/
 
-namespace LeanVMTests.Ram.Gen
+namespace CostTests.Ram.Gen
 
 open Lean Meta Elab Command in
 /-- `#same_as a b [s…] [t…]`: `a.s` and `b.s` have the same type and value, `a.t` and `b.t` the
@@ -38,14 +38,14 @@ elab "#same_as " a:ident b:ident "[" ss:ident,* "]" "[" ts:ident,* "]" : command
 
 /-! ## `Shape.lean`'s functions -/
 
-ram_compile double at 1 := LeanVMTests.Ram.double
-ram_compile len at 2 measure fun l ↦ l.length := LeanVMTests.Ram.len
-ram_compile twice at 3 := LeanVMTests.Ram.twice
+ram_compile double at 1 := CostTests.Ram.double
+ram_compile len at 2 measure fun l ↦ l.length := CostTests.Ram.len
+ram_compile twice at 3 := CostTests.Ram.twice
 
-#same_as double LeanVMTests.Ram.double [costBody, costIdx, costDeps, price, costSpec] []
-#same_as len LeanVMTests.Ram.len [costBody, costIdx, costDeps, price_eq, price_nil, price_cons,
+#same_as double CostTests.Ram.double [costBody, costIdx, costDeps, price, costSpec] []
+#same_as len CostTests.Ram.len [costBody, costIdx, costDeps, price_eq, price_nil, price_cons,
   costSpec] [price]
-#same_as twice LeanVMTests.Ram.twice [costBody, costIdx, costDeps, price, costSpec] []
+#same_as twice CostTests.Ram.twice [costBody, costIdx, costDeps, price, costSpec] []
 
 /-! ## More functions -/
 
@@ -67,8 +67,8 @@ structure Pt where
   x : ℕ
   y : ℕ
 
-instance : LeanVM.Ram.Lang.MachineEncoding Pt :=
-  ⟨fun p ↦ .constructor 0 [LeanVM.Ram.Lang.encodeValue p.x, LeanVM.Ram.Lang.encodeValue p.y]⟩
+instance : Cost.Ram.Lang.MachineEncoding Pt :=
+  ⟨fun p ↦ .constructor 0 [Cost.Ram.Lang.encodeValue p.x, Cost.Ram.Lang.encodeValue p.y]⟩
 
 /-- A match on a structure. -/
 def Pt.sum : Pt → ℕ
@@ -80,7 +80,7 @@ def Pt.swap (p : Pt) : Pt := ⟨p.y, p.x⟩
 ram_compile Pt.swap := Pt.swap
 
 /-- An array function, calling a compiled function. -/
-def sizes (a : Array ℕ) (l : List ℕ) : ℕ := a.size + LeanVMTests.Ram.len l
+def sizes (a : Array ℕ) (l : List ℕ) : ℕ := a.size + CostTests.Ram.len l
 ram_compile sizes := sizes
 
 -- Library functions with a function argument (`Cost/Library.lean`'s).
@@ -89,7 +89,7 @@ ram_compile listZipWith measure fun _ as _ ↦ as.length := @List.zipWith ℕ �
 
 /-- A lambda capturing a variable, passed to a compiled function: lifted to a function of its
 own, its price with the capture's. -/
-def addTwice (n : ℕ) : ℕ := LeanVMTests.Ram.twice (fun a ↦ a + n) n
+def addTwice (n : ℕ) : ℕ := CostTests.Ram.twice (fun a ↦ a + n) n
 ram_compile addTwice := addTwice
 
 /-- A lambda passed to `foldl`. -/
@@ -100,25 +100,25 @@ ram_compile sumScaled := sumScaled
 info: dbl.price_eq : ∀ (a : List ℕ),
   dbl.price a =
     (List.casesOn a 0 fun head tail ↦
-          (LeanVM.Ram.Price.op LeanVM.Ram.Lang.PrimitiveOperation.add head head +
+          (Cost.Ram.Price.op Cost.Ram.Lang.PrimitiveOperation.add head head +
                   if tail.length < a.length then dbl.price tail else 0) +
-                LeanVM.Ram.Price.call 1 +
-              LeanVM.Ram.Price.ctor 2 +
-            LeanVM.Ram.Price.fields 2) +
-        LeanVM.Ram.Price.case +
-      LeanVM.Ram.Price.body
+                Cost.Ram.Price.call 1 +
+              Cost.Ram.Price.ctor 2 +
+            Cost.Ram.Price.fields 2) +
+        Cost.Ram.Price.case +
+      Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @dbl.price_eq
 /--
 info: dbl.price_cons : ∀ (head : ℕ) (tail : List ℕ),
   dbl.price (head :: tail) =
-    LeanVM.Ram.Price.op LeanVM.Ram.Lang.PrimitiveOperation.add head head + dbl.price tail +
-      LeanVM.Ram.Price.call 1 +
-            LeanVM.Ram.Price.ctor 2 +
-          LeanVM.Ram.Price.fields 2 +
-        LeanVM.Ram.Price.case +
-      LeanVM.Ram.Price.body
+    Cost.Ram.Price.op Cost.Ram.Lang.PrimitiveOperation.add head head + dbl.price tail +
+      Cost.Ram.Price.call 1 +
+            Cost.Ram.Price.ctor 2 +
+          Cost.Ram.Price.fields 2 +
+        Cost.Ram.Price.case +
+      Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @dbl.price_cons
@@ -128,47 +128,47 @@ info: interleave.price_eq : ∀ (a a_1 : List ℕ),
     (List.casesOn a 0 fun head tail ↦
           (if a_1.length + tail.length < a.length + a_1.length then interleave.price a_1 tail else
             0) +
-                LeanVM.Ram.Price.call 2 +
-              LeanVM.Ram.Price.ctor 2 +
-            LeanVM.Ram.Price.fields 2) +
-        LeanVM.Ram.Price.case +
-      LeanVM.Ram.Price.body
+                Cost.Ram.Price.call 2 +
+              Cost.Ram.Price.ctor 2 +
+            Cost.Ram.Price.fields 2) +
+        Cost.Ram.Price.case +
+      Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @interleave.price_eq
 /--
-info: interleave.costSpec : ∀ (P : LeanVM.Ram.Lang.MachineProgram),
-  LeanVM.Ram.Lang.Includes P interleave.costDeps →
+info: interleave.costSpec : ∀ (P : Cost.Ram.Lang.MachineProgram),
+  Cost.Ram.Lang.Includes P interleave.costDeps →
     ∀ (a a_1 : List ℕ),
-      LeanVM.Ram.RunsBody P interleave.costIdx [LeanVM.Ram.Lang.encodeValue a, LeanVM.Ram.Lang.encodeValue
+      Cost.Ram.RunsBody P interleave.costIdx [Cost.Ram.Lang.encodeValue a, Cost.Ram.Lang.encodeValue
         a_1]
-        (LeanVM.Ram.Lang.encodeValue (interleave a a_1)) (interleave.price a a_1)
+        (Cost.Ram.Lang.encodeValue (interleave a a_1)) (interleave.price a a_1)
 -/
 #guard_msgs (whitespace := lax) in
 #check @interleave.costSpec
 /--
 info: Pt.sum.price_eq : ∀ (a : Pt),
   Pt.sum.price a =
-    (Pt.casesOn a fun x y ↦ LeanVM.Ram.Price.op LeanVM.Ram.Lang.PrimitiveOperation.add x y +
-      LeanVM.Ram.Price.fields 2) +
-        LeanVM.Ram.Price.case +
-      LeanVM.Ram.Price.body
+    (Pt.casesOn a fun x y ↦ Cost.Ram.Price.op Cost.Ram.Lang.PrimitiveOperation.add x y +
+      Cost.Ram.Price.fields 2) +
+        Cost.Ram.Price.case +
+      Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @Pt.sum.price_eq
 /--
 info: Pt.swap.price_eq : ∀ (p : Pt),
-  Pt.swap.price p = LeanVM.Ram.Price.field + LeanVM.Ram.Price.field + LeanVM.Ram.Price.ctor 2 +
-    LeanVM.Ram.Price.body
+  Pt.swap.price p = Cost.Ram.Price.field + Cost.Ram.Price.field + Cost.Ram.Price.ctor 2 +
+    Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @Pt.swap.price_eq
 /--
 info: sizes.price_eq : ∀ (a : Array ℕ) (l : List ℕ),
   sizes.price a l =
-    LeanVM.Ram.Price.arrSize + len.price l + LeanVM.Ram.Price.call 1 +
-        LeanVM.Ram.Price.op LeanVM.Ram.Lang.PrimitiveOperation.add a.size (len l) +
-      LeanVM.Ram.Price.body
+    Cost.Ram.Price.arrSize + len.price l + Cost.Ram.Price.call 1 +
+        Cost.Ram.Price.op Cost.Ram.Lang.PrimitiveOperation.add a.size (len l) +
+      Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @sizes.price_eq
@@ -176,23 +176,23 @@ info: sizes.price_eq : ∀ (a : Array ℕ) (l : List ℕ),
 info: listFoldl.price_eq : ∀ (f pf : ℕ → ℕ → ℕ) (init : ℕ) (a : List ℕ),
   listFoldl.price f pf init a =
     (List.casesOn a 0 fun head tail ↦
-          (pf init head + LeanVM.Ram.Price.apply 2 +
+          (pf init head + Cost.Ram.Price.apply 2 +
                 if tail.length < a.length then listFoldl.price f pf (f init head) tail else 0) +
-              LeanVM.Ram.Price.call 3 +
-            LeanVM.Ram.Price.fields 2) +
-        LeanVM.Ram.Price.case +
-      LeanVM.Ram.Price.body
+              Cost.Ram.Price.call 3 +
+            Cost.Ram.Price.fields 2) +
+        Cost.Ram.Price.case +
+      Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @listFoldl.price_eq
 /--
 info: listFoldl.price_cons : ∀ (f pf : ℕ → ℕ → ℕ) (init head : ℕ) (tail : List ℕ),
   listFoldl.price f pf init (head :: tail) =
-    pf init head + LeanVM.Ram.Price.apply 2 + listFoldl.price f pf (f init head) tail +
-      LeanVM.Ram.Price.call 3 +
-          LeanVM.Ram.Price.fields 2 +
-        LeanVM.Ram.Price.case +
-      LeanVM.Ram.Price.body
+    pf init head + Cost.Ram.Price.apply 2 + listFoldl.price f pf (f init head) tail +
+      Cost.Ram.Price.call 3 +
+          Cost.Ram.Price.fields 2 +
+        Cost.Ram.Price.case +
+      Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @listFoldl.price_cons
@@ -201,53 +201,53 @@ info: listZipWith.price_eq : ∀ (f pf : ℕ → ℕ → ℕ) (xs ys : List ℕ)
   listZipWith.price f pf xs ys =
     (List.casesOn xs 0 fun head tail ↦
           (List.casesOn ys 0 fun head_1 tail_1 ↦
-                (pf head head_1 + LeanVM.Ram.Price.apply 2 +
+                (pf head head_1 + Cost.Ram.Price.apply 2 +
                         if tail.length < xs.length then listZipWith.price f pf tail tail_1 else 0) +
-                      LeanVM.Ram.Price.call 3 +
-                    LeanVM.Ram.Price.ctor 2 +
-                  LeanVM.Ram.Price.fields 2) +
-              LeanVM.Ram.Price.case +
-            LeanVM.Ram.Price.fields 2) +
-        LeanVM.Ram.Price.case +
-      LeanVM.Ram.Price.body
+                      Cost.Ram.Price.call 3 +
+                    Cost.Ram.Price.ctor 2 +
+                  Cost.Ram.Price.fields 2) +
+              Cost.Ram.Price.case +
+            Cost.Ram.Price.fields 2) +
+        Cost.Ram.Price.case +
+      Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @listZipWith.price_eq
 /--
 info: addTwice.price_eq : ∀ (n : ℕ),
   addTwice.price n =
-    LeanVM.Ram.Price.closure 1 +
-          twice.price (fun a ↦ a + n) (fun a ↦ addTwice.lam0.price n a + LeanVM.Ram.Price.capture
+    Cost.Ram.Price.closure 1 +
+          twice.price (fun a ↦ a + n) (fun a ↦ addTwice.lam0.price n a + Cost.Ram.Price.capture
             1) n +
-        LeanVM.Ram.Price.call 2 +
-      LeanVM.Ram.Price.body
+        Cost.Ram.Price.call 2 +
+      Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @addTwice.price_eq
 /--
 info: addTwice.lam0.price_eq : ∀ (n a : ℕ),
-  addTwice.lam0.price n a = LeanVM.Ram.Price.op LeanVM.Ram.Lang.PrimitiveOperation.add a n +
-    LeanVM.Ram.Price.body
+  addTwice.lam0.price n a = Cost.Ram.Price.op Cost.Ram.Lang.PrimitiveOperation.add a n +
+    Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @addTwice.lam0.price_eq
 /--
 info: sumScaled.price_eq : ∀ (d : ℕ) (l : List ℕ),
   sumScaled.price d l =
-    LeanVM.Ram.Price.closure 1 +
+    Cost.Ram.Price.closure 1 +
           listFoldl.price (fun acc x ↦ acc + x + d)
-            (fun acc x ↦ sumScaled.lam0.price d acc x + LeanVM.Ram.Price.capture 1) 0 l +
-        LeanVM.Ram.Price.call 3 +
-      LeanVM.Ram.Price.body
+            (fun acc x ↦ sumScaled.lam0.price d acc x + Cost.Ram.Price.capture 1) 0 l +
+        Cost.Ram.Price.call 3 +
+      Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @sumScaled.price_eq
 /--
-info: sumScaled.costSpec : ∀ (P : LeanVM.Ram.Lang.MachineProgram),
-  LeanVM.Ram.Lang.Includes P sumScaled.costDeps →
+info: sumScaled.costSpec : ∀ (P : Cost.Ram.Lang.MachineProgram),
+  Cost.Ram.Lang.Includes P sumScaled.costDeps →
     ∀ (d : ℕ) (l : List ℕ),
-      LeanVM.Ram.RunsBody P sumScaled.costIdx [LeanVM.Ram.Lang.encodeValue d, LeanVM.Ram.Lang.encodeValue l]
-        (LeanVM.Ram.Lang.encodeValue (sumScaled d l)) (sumScaled.price d l)
+      Cost.Ram.RunsBody P sumScaled.costIdx [Cost.Ram.Lang.encodeValue d, Cost.Ram.Lang.encodeValue l]
+        (Cost.Ram.Lang.encodeValue (sumScaled d l)) (sumScaled.price d l)
 -/
 #guard_msgs (whitespace := lax) in
 #check @sumScaled.costSpec
@@ -259,33 +259,34 @@ def wmix (a b : UInt64) : UInt64 := (a ^^^ b) &&& a
 ram_compile wmix := wmix
 
 -- `K`'s product, compiled once; every product then calls it.
-ram_compile kMulC := @LeanVM.Ram.Rule.kMulFn
+ram_compile kMulC := @Cost.Ram.Rule.kMulFn
 
 /-- A product in `K`: a call of `kMulC`. -/
-def kCube (a : LeanVM.Parameters.K) : LeanVM.Parameters.K := a * a * a
+def kCube (a : Common.Parameters.K) : Common.Parameters.K := a * a * a
 ram_compile kCube := kCube
 
 /--
-info: wmix.price_eq : ∀ (a b : UInt64), wmix.price a b = LeanVM.Ram.Price.word +
-  LeanVM.Ram.Price.word + LeanVM.Ram.Price.body
+info: wmix.price_eq : ∀ (a b : UInt64), wmix.price a b = Cost.Ram.Price.word +
+  Cost.Ram.Price.word + Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @wmix.price_eq
 /--
-info: kCube.price_eq : ∀ (a : LeanVM.Parameters.K),
+info: kCube.price_eq : ∀ (a : Common.Parameters.K),
   kCube.price a =
-    LeanVM.Ram.Price.kMul + LeanVM.Ram.Price.body + LeanVM.Ram.Price.call 2 + LeanVM.Ram.Price.kMul
+    Cost.Ram.Price.kMul + Cost.Ram.Price.body + Cost.Ram.Price.call 2 + Cost.Ram.Price.kMul
       +
-          LeanVM.Ram.Price.body +
-        LeanVM.Ram.Price.call 2 +
-      LeanVM.Ram.Price.body
+          Cost.Ram.Price.body +
+        Cost.Ram.Price.call 2 +
+      Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @kCube.price_eq
 
 /-! ## A dictionary -/
 
-open LeanVM.Ram (Dict)
+open Cost.Ram
+open Cost.Ram (Dict)
 
 /-- A read and a write, the read bound by `let`. -/
 def bump (d : Dict) (k : ℕ) : Dict :=
@@ -307,55 +308,45 @@ ram_compile headVal := headVal
 /--
 info: bump.price_eq : ∀ (d : Dict) (k : ℕ),
   bump.price d k =
-    LeanVM.Ram.Price.dictGet k + LeanVM.Ram.Price.op LeanVM.Ram.Lang.PrimitiveOperation.add (d.get k) 1
-      +
-          LeanVM.Ram.Price.dictSet k +
-        LeanVM.Ram.Price.letIn +
-      LeanVM.Ram.Price.body
+    Price.dictGet k + Price.op Lang.PrimitiveOperation.add (d.get k) 1 + Price.dictSet k + Price.letIn + Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @bump.price_eq
 /--
-info: bump.costSpec : ∀ (P : LeanVM.Ram.Lang.MachineProgram),
-  LeanVM.Ram.Lang.Includes P bump.costDeps →
+info: bump.costSpec : ∀ (P : Lang.MachineProgram),
+  Lang.Includes P bump.costDeps →
     ∀ (d : Dict) (k : ℕ),
-      LeanVM.Ram.RunsBodyS P bump.costIdx d [LeanVM.Ram.dictToken, LeanVM.Ram.Lang.encodeValue k]
-        (LeanVM.Ram.Lang.encodeValue (bump d k)) (bump d k) (bump.price d k)
+      RunsBodyS P bump.costIdx d [dictToken, Lang.encodeValue k] (Lang.encodeValue (bump d k)) (bump d k)
+        (bump.price d k)
 -/
 #guard_msgs (whitespace := lax) in
 #check @bump.costSpec
 /--
-info: look.costSpec : ∀ (P : LeanVM.Ram.Lang.MachineProgram),
-  LeanVM.Ram.Lang.Includes P look.costDeps →
+info: look.costSpec : ∀ (P : Lang.MachineProgram),
+  Lang.Includes P look.costDeps →
     ∀ (d : Dict) (k : ℕ),
-      LeanVM.Ram.RunsBodyS P look.costIdx d [LeanVM.Ram.dictToken, LeanVM.Ram.Lang.encodeValue k]
-        (LeanVM.Ram.Lang.encodeValue (look d k)) d (look.price d k)
+      RunsBodyS P look.costIdx d [dictToken, Lang.encodeValue k] (Lang.encodeValue (look d k)) d (look.price d k)
 -/
 #guard_msgs (whitespace := lax) in
 #check @look.costSpec
 /--
 info: headVal.price_eq : ∀ (d : Dict) (l : List ℕ),
-  headVal.price d l =
-    (List.casesOn l 0 fun head tail ↦ LeanVM.Ram.Price.dictGet head + LeanVM.Ram.Price.fields 2) +
-      LeanVM.Ram.Price.case +
-      LeanVM.Ram.Price.body
+  headVal.price d l = (List.casesOn l 0 fun head tail ↦ Price.dictGet head + Price.fields 2) + Price.case + Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @headVal.price_eq
 /--
 info: headVal.price_cons : ∀ (d : Dict) (head : ℕ) (tail : List ℕ),
-  headVal.price d (head :: tail) =
-    LeanVM.Ram.Price.dictGet head + LeanVM.Ram.Price.fields 2 + LeanVM.Ram.Price.case +
-      LeanVM.Ram.Price.body
+  headVal.price d (head :: tail) = Price.dictGet head + Price.fields 2 + Price.case + Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @headVal.price_cons
 /--
-info: headVal.costSpec : ∀ (P : LeanVM.Ram.Lang.MachineProgram),
-  LeanVM.Ram.Lang.Includes P headVal.costDeps →
+info: headVal.costSpec : ∀ (P : Lang.MachineProgram),
+  Lang.Includes P headVal.costDeps →
     ∀ (d : Dict) (l : List ℕ),
-      LeanVM.Ram.RunsBodyS P headVal.costIdx d [LeanVM.Ram.dictToken, LeanVM.Ram.Lang.encodeValue l]
-        (LeanVM.Ram.Lang.encodeValue (headVal d l)) d (headVal.price d l)
+      RunsBodyS P headVal.costIdx d [dictToken, Lang.encodeValue l] (Lang.encodeValue (headVal d l)) d
+        (headVal.price d l)
 -/
 #guard_msgs (whitespace := lax) in
 #check @headVal.costSpec
@@ -419,7 +410,7 @@ ram_compile staleRead := fun (d : Dict) (k : ℕ) ↦ (d.set k 1).get k + d.get 
 ram_compile staleCall := fun (d : Dict) (k : ℕ) ↦ let d' := d.set k 1; (bump d k, d'.get k)
 
 /--
-error: compile LeanVMTests.Ram.Gen.staleResult: the dictionary after the body is d.set k 1, not
+error: compile CostTests.Ram.Gen.staleResult: the dictionary after the body is d.set k 1, not
 (d, (d.set k 1).get k).1 (a stale dictionary, or a change the result does not hold)
 -/
 #guard_msgs (whitespace := lax) in
@@ -447,9 +438,9 @@ inductive Query where
   | fwd (x : ℕ)
   | inv (y : ℕ)
 
-instance : LeanVM.Ram.Lang.MachineEncoding Query := ⟨fun
-  | .fwd x => .constructor 0 [LeanVM.Ram.Lang.encodeValue x]
-  | .inv y => .constructor 1 [LeanVM.Ram.Lang.encodeValue y]⟩
+instance : Cost.Ram.Lang.MachineEncoding Query := ⟨fun
+  | .fwd x => .constructor 0 [Cost.Ram.Lang.encodeValue x]
+  | .inv y => .constructor 1 [Cost.Ram.Lang.encodeValue y]⟩
 
 /-- Key `k` of table `t < 256`. -/
 def tagKey (t k : ℕ) : ℕ := k <<< 8 ||| t
@@ -494,11 +485,13 @@ def indexD (T : List (Query × ℕ)) (d : Dict) : Dict × List ℕ :=
   | (d, ns) => (fwdIndexD T d, ns)
 ram_compile indexD := indexD
 
-open LeanVM.Parameters (K) in
+open Common.Parameters in
+open Common.Parameters (K) in
 /-- The lane table's key of `x`. -/
 def laneKey (x : K) : ℕ := 8 * x.lane.toNat
 
-open LeanVM.Parameters (K) in
+open Common.Parameters in
+open Common.Parameters (K) in
 /-- `i + 1, …, i + n` at the lanes of `x, 3·x, …`. -/
 def fillLanes : ℕ → Dict → K → ℕ → Dict
   | 0, d, _, _ => d
@@ -564,13 +557,15 @@ ram_compile appDep := appDep
 def useDep (a : ℕ) : ℕ := appDep (fun n l ↦ a + n + l.length) 3
 ram_compile useDep := useDep
 
-open LeanVM.Parameters (K E) in
+open Common.Parameters in
+open Common.Parameters (K E) in
 /-- `K`'s embedding in `E`, through its limbs. -/
 def embed (a : K) : E := CompPoly.Extension.Ext.ofBase a
 
-open LeanVM.Parameters (K E) in
+open Common.Parameters in
+open Common.Parameters (K E) in
 theorem ofBase_eq (a : K) : (CompPoly.Extension.Ext.ofBase a : E) = E.ofLimbs a 0 :=
-  LeanVM.Parameters.ofK_eq_ofLimbs a
+  Common.Parameters.ofK_eq_ofLimbs a
 
 ram_rewrite ofBase_eq
 ram_compile embed := embed
@@ -583,4 +578,4 @@ ram_compile embed := embed
 #check @useDep.costSpec
 #check @embed.costSpec
 
-end LeanVMTests.Ram.Gen
+end CostTests.Ram.Gen

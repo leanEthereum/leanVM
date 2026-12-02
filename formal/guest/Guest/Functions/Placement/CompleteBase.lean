@@ -18,7 +18,7 @@ public import Guest.Core
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common.Parameters
 
 @[expose] public section
 

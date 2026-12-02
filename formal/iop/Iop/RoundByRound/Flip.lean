@@ -23,7 +23,7 @@ public import Iop.Statement.Verifier.Knowledge
 
 namespace Iop
 
-open LeanVM.Parameters Iop.VerifierProgram
+open Common.Parameters Iop.VerifierProgram
 open scoped ENNReal
 
 @[expose] public section

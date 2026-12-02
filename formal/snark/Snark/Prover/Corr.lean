@@ -27,7 +27,7 @@ prover is related to the specification phase by phase.
 
 namespace Snark.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Iop.Prover
+open Common.Parameters Common Common.Transcript Iop Iop.Prover
 
 @[expose] public section
 

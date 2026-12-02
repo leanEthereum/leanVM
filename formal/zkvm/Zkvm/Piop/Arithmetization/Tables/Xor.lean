@@ -109,7 +109,7 @@ This is all a table file states. Facts about its bytecode tuple are
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 /-! ## The row -/
 

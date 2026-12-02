@@ -37,7 +37,7 @@ power below `maxCells` (`WitCells`), and the honest pushes read the bytecode onl
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.Core hiding Hint
 open LeanVM.Guest.Bridge hiding St
 open LeanVM.Guest.End (mainEntry)
@@ -56,7 +56,7 @@ def AdvAl (A : FnId → FnAl) : Prop :=
 `maxCells`, a heap run's pointer at its cell, a power below `maxCells`. -/
 def WitDest (loc : ℕ → ℕ) (M : ℕ → E) (fp : ℕ) (σ : Val) : Dest → Prop
   | .stack vs => ∀ v ∈ vs, fp + loc v.idx < maxCells ∧ M (fp + loc v.idx) = σ v
-  | .heap p _ _ => ∃ b < maxCells, σ p = ofK (Parameters.g ^ b) ∧ fp + loc p.idx < maxCells ∧ M (fp + loc p.idx) = σ p
+  | .heap p _ _ => ∃ b < maxCells, σ p = ofK (Common.Parameters.g ^ b) ∧ fp + loc p.idx < maxCells ∧ M (fp + loc p.idx) = σ p
 
 /-- **The witness atoms' destinations in the reference**, at each frame of the tree track. -/
 def WitCells (A : FnId → FnAl) : Prop :=

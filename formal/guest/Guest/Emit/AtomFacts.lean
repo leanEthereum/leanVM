@@ -40,7 +40,7 @@ the block's statements' relation off its atoms'.
 namespace LeanVM.Guest.EmitFacts
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
-  LeanVM.Guest.Local
+  LeanVM.Guest.Local Common.Parameters
 
 @[expose] public section
 

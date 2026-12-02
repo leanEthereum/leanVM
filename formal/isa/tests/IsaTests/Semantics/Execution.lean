@@ -25,7 +25,7 @@ outside `K`.
 
 namespace LeanVMTests.Semantics.Execution
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common Common.Parameters
 
 /-! ## Helpers: fetch and read at a literal index -/
 

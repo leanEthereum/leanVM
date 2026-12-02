@@ -35,7 +35,7 @@ indicator of a bad return.
 
 namespace Iop
 
-open LeanVM.Parameters Iop.VerifierProgram
+open Common.Parameters Iop.VerifierProgram
 
 @[expose] public section
 

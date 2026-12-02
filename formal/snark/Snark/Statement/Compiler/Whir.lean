@@ -58,7 +58,7 @@ One committed stack, as in `Compiler/Iop.lean`.
 
 namespace Snark
 
-open LeanVM.Parameters Iop
+open Common.Parameters Iop
 open Iop (firstWordC)
 open Iop.PolyCommitment (oodError)
 

@@ -22,7 +22,7 @@ public import Iop.Statement.Interface.ClaimReduction
 
 namespace Iop.ClaimReduction
 
-open LeanVM.Parameters Iop.VerifierProgram
+open Common.Parameters Iop.VerifierProgram
 open Iop.VerifierProgram (after_ret_eq after_bind_ret)
 open scoped ENNReal
 

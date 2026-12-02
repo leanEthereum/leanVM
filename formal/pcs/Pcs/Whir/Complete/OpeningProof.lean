@@ -36,7 +36,7 @@ the invariant at level `0`: the claims' batched value is the pairing of the basi
 
 namespace Pcs.Whir.Complete
 
-open LeanVM.Parameters LeanVM.Protocol Iop Pcs.Verifier Iop.Prover Finset
+open Common.Parameters Iop Pcs.Verifier Iop.Prover Finset
 
 @[expose] public section
 

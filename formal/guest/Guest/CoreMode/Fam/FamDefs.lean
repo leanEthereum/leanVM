@@ -26,6 +26,7 @@ a constant of `as`, `g^(N - 1)`, bounds `v`'s exponent below `N`.
 namespace LeanVM.Guest.Res
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Exec (PowTree)
 open LeanVM.Guest.BytecodeLevel (cellJ fsN)
 

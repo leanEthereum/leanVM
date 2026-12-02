@@ -32,9 +32,11 @@ compiles, `Zkvm/Cost/Extractor/CompiledEntry.lean`); `extractF` is it from `Dict
 namespace LeanVM.Extraction.AgreementSet.Direct
 
 open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
-open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier Pcs.Whir.Sound
+  Common Common.Parameters
+open Common.KeccakHash LeanVM.Protocol.Verifier Pcs.Whir.Sound
 open LeanVM.Protocol.EndToEnd.Sound Pcs.Whir.Fast
 open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AgreementSet LeanVM.Ram Common
+  Cost.Ram
 open _root_.Pcs (laneBits)
 open Pcs.Prover (hatTable)
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)

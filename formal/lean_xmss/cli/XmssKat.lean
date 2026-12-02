@@ -23,8 +23,8 @@ namespace XmssKat
 /-- Keccak-f[1600] as a computation of the state monad: under `Id` the compiler duplicates the pure
 bindings of the scheme's `do` blocks (each derivation recomputed at each use), so the
 cases run the statement's definitions over `StateM Unit`, whose binds it keeps. -/
-def keccak (state : LeanVM.Semantics.KeccakState) : StateM Unit LeanVM.Semantics.KeccakState :=
-  pure (LeanVM.Semantics.keccakF1600 state)
+def keccak (state : Common.KeccakState) : StateM Unit Common.KeccakState :=
+  pure (Common.keccakF1600 state)
 
 /-! ## Bytes -/
 

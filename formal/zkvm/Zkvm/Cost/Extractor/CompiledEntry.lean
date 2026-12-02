@@ -23,6 +23,8 @@ dictionary, on an encoded input, the entry's output is the extraction's encoding
 
 namespace LeanVM.Ram.Extractor
 
+open Cost.Ram
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark
 open LeanVM.Extraction.AgreementSet LeanVM.Extraction.AgreementSet.Direct LeanVM.Ram.Lang.Flat Common
 
@@ -66,12 +68,12 @@ theorem extractorFlatD_encode (prog : LeanIsaProgram) (input : PublicInput) (T :
     (extractorFlatD Dict.empty
         (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray).2 =
       match transcriptExtractor (prog, input) T π with
-      | some t => CostMachine.encode t
+      | some t => Cost.Machine.encode t
       | none => [] := by
   have h := extractF_eq prog input (permutationQueries T) π
   unfold extractF at h
   change _ = match extractL (prog, input).1 (prog, input).2 (permutationQueries T) π with
-    | some t => CostMachine.encode t
+    | some t => Cost.Machine.encode t
     | none => []
   rw [extractorFlatD, readExtractorInput_encode, ← h]
   dsimp only

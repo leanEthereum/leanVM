@@ -24,7 +24,8 @@ these, applied in full, a list of them by recursion.
 namespace LeanVM.Guest.DecodeR
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Located LeanVM.Guest.Fast
-open LeanVM.Ram
+  Common.Parameters
+open LeanVM.Ram Cost.Ram
 
 @[expose] public section
 
@@ -35,7 +36,7 @@ variable {κ : ℕ}
 /-- The `n` words from `a` on, each address the last's times `g` (`wordsFrom`). -/
 def wordsFromR (d : Dict) (L : MemoryImage κ) : K → ℕ → List E
   | _, 0 => []
-  | a, n + 1 => wordR d L a :: wordsFromR d L (a * Parameters.g) n
+  | a, n + 1 => wordR d L a :: wordsFromR d L (a * Common.Parameters.g) n
 
 theorem wordsFromR_eq (d : Dict) (L : MemoryImage κ) :
     ∀ a n, wordsFromR d L a n = wordsFrom (rdR d L) a n

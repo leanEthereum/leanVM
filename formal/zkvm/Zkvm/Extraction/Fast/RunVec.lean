@@ -33,7 +33,8 @@ tables `powTable layout.logMemory`, `powTable prog.logSize` are built once, not 
 
 namespace LeanVM.Extraction.Fast
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol LeanVM.Protocol.Halting
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+  LeanVM.Protocol.Halting Common.Parameters
 open LeanVM.Extraction LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 public section

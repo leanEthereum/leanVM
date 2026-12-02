@@ -13,7 +13,7 @@ public import Guest.Logic
 
 namespace LeanVM.Guest.Exec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest Common.Parameters
 
 @[expose] public section
 

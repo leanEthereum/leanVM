@@ -22,7 +22,9 @@ chain; no `frameAddr`, no `HeapBuf`, no call.
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Common.Parameters
 
 @[expose] public section
 
@@ -107,11 +109,11 @@ theorem AtomsOk.evs_holds {P : Atom → Prop} {ss : List Stmt} (h : AtomsOk P ss
     trivial
 
 /-- An address of the region `R`. -/
-def OqIn (R : ℕ → Prop) (A : K) : Prop := ∃ i, A = Parameters.addressOfIndex i ∧ R i
+def OqIn (R : ℕ → Prop) (A : K) : Prop := ∃ i, A = Common.Parameters.addressOfIndex i ∧ R i
 
 theorem addr_gpow (c k off : ℕ) :
-    (ofK (Parameters.addressOfIndex c) * gen ^ k).limb 0 * Parameters.addressOfIndex off =
-      Parameters.addressOfIndex (c + k + off) := by
+    (ofK (Common.Parameters.addressOfIndex c) * gen ^ k).limb 0 * Common.Parameters.addressOfIndex off =
+      Common.Parameters.addressOfIndex (c + k + off) := by
   rw [gen_pow_eq_ofK, ← ofK_mul, gpow_add', limb_ofK]
   simp [gpow_add']
 

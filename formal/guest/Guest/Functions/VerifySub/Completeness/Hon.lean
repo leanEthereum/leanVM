@@ -27,6 +27,7 @@ parameters are the arguments (`vsC_param`), an allocation's or a callee's value 
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Tables
 
 @[expose] public section

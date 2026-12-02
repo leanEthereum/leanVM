@@ -26,8 +26,9 @@ value (`BytecodeAt`), and the run ends on a squeeze, nothing waiting.
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol Snark LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Protocol Snark Common.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Common Common.Grinding Common.Transcript
 
 @[expose] public section
 

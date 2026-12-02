@@ -45,7 +45,7 @@ assembled program, and `pc < 2^logSize - 1`, which keeps the state away from the
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 @[expose] public section
 

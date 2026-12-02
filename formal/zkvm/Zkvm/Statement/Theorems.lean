@@ -17,7 +17,7 @@ namespace Zkvm.Statement
 open OracleComp in
 /-- **The end theorems of leanVM**, for the extractor program, a cost-machine program
 (`CostMachine.lean`), named at every use. -/
-structure Theorems (leanVmKnowledgeExtractor : LeanVM.CostMachine.Program) : Prop where
+structure Theorems (leanVmKnowledgeExtractor : Cost.Machine.Program) : Prop where
   /-- leanVM is knowledge sound for the extractor the program computes (`LeanVm.lean`). -/
   leanVmKnowledgeSoundness : LeanVM.KnowledgeSoundness
       (LeanVM.extractorComputedBy leanVmKnowledgeExtractor)

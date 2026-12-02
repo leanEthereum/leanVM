@@ -28,6 +28,8 @@ locator's values, `locValsM`, once per subset and round, are `O(N·2^N)`).
 
 namespace LeanVM.Ram.Price.Ext
 
+open Cost.Ram.Price Cost.Ram.Price.Ext
+
 open LeanVM.Ram.Price Pcs.Whir.Sound Pcs
 open Pcs.Whir.Fast (polyBits numSubsets)
 open Pcs.Whir.Params (levelsOf)
@@ -62,7 +64,7 @@ def polyDomM (N L : ℕ) : ℕ :=
 
 /-- `foldCA y r o` with `h` outputs. -/
 def foldCAM (h : ℕ) : ℕ :=
-  2 * field + eMul + eAdd + 2 * letIn + arrSize + 2 * word +
+  2 * Cost.Ram.Price.field + eMul + eAdd + 2 * letIn + arrSize + 2 * word +
     ofFn h (2 * arrGet + 3 * word + eMul + eAdd + 3 * letIn) + body
 
 /-- `foldStep n r QA` on rows folding to `h` entries. -/
@@ -72,28 +74,28 @@ def foldStepM (n h : ℕ) : ℕ := ofFn n (arrGet + call 3 + word + ctor 2 + fol
 `(w / 2^j + 2) / 2` outputs. -/
 def foldsRevM (n w : ℕ) : ℕ → ℕ
   | 0 => ofFn n arrGet + 2 * ctor 2 + case + body
-  | k + 1 => foldsRevM n w k + 2 * case + fields 2 + call 3 + arrOfList 0 + 2 * letIn + call 3 +
+  | k + 1 => foldsRevM n w k + 2 * case + Cost.Ram.Price.fields 2 + call 3 + arrOfList 0 + 2 * letIn + call 3 +
       foldStepM n ((w / 2 ^ k + 2) / 2) + ctor 2 + body
 
 /-- `agreeF n m VA P`: every column's `2^m` lanes compared. -/
 def agreeFM (n m : ℕ) : ℕ :=
-  closure 4 + loop n 0 + loop n (2 * arrOfList 0 + 2 * arrGet + 2 * letIn + 2 * word +
-    2 * call 2 + closure 3 + loop (2 ^ m) 0 + loop (2 ^ m) (2 * arrGet + eEq + 2 * letIn)) +
+  Cost.Ram.Price.closure 4 + loop n 0 + loop n (2 * arrOfList 0 + 2 * arrGet + 2 * letIn + 2 * word +
+    2 * call 2 + Cost.Ram.Price.closure 3 + loop (2 ^ m) 0 + loop (2 ^ m) (2 * arrGet + eEq + 2 * letIn)) +
     2 * call 2 + body
 
 /-- `descRevF dec n d A ℓ Ps m VA` with `k + 1` folds in `Ps`: per round the agreement set, the
 list's length, the threshold, the decoder (`pd m`, applied as a closure), the bind. -/
 def descRevFM (pd : ℕ → ℕ) (n : ℕ) : ℕ → ℕ → ℕ
-  | 0, _ => 2 * case + 2 * fields 2 + ctor 2 + ctor 1 + body
-  | k + 1, m => descRevFM pd n k (m + 1) + 4 * case + 2 * fields 2 + call 4 + agreeFM n m + letIn +
+  | 0, _ => 2 * case + 2 * Cost.Ram.Price.fields 2 + ctor 2 + ctor 1 + body
+  | k + 1, m => descRevFM pd n k (m + 1) + 4 * case + 2 * Cost.Ram.Price.fields 2 + call 4 + agreeFM n m + letIn +
       loop (k + 1) 0 + loop n 0 + 2 * call 1 + 5 * word + apply 5 + pd m + ctor 2 + call 8 +
-      fields 1 + case + body
+      Cost.Ram.Price.fields 1 + case + body
 
 /-! ## The step up -/
 
 /-- `novelInvE κ y`: both limbs inverted. -/
 def novelInvEM (κ : ℕ) : ℕ :=
-  2 * (call 2 + mapArr (2 ^ κ) field + call 2 + novelInvM κ) + 2 * letIn +
+  2 * (call 2 + mapArr (2 ^ κ) Cost.Ram.Price.field + call 2 + novelInvM κ) + 2 * letIn +
     ofFn (2 ^ κ) (2 * arrGet + ctor 2) + body
 
 /-- `msgA κ κ' m VA'`: `2^m` lanes' low parts, interleaved. -/
@@ -108,14 +110,14 @@ def upE : ℕ := 6 * arrGet + 6 * ctor 2 + word + eMul + eAdd + arrOfList 1 + 6 
 /-- `upAtF ht κ κ' m R VA' high` with `L` high coefficients. -/
 def upAtFM (κ κ' m R L : ℕ) : ℕ :=
   call 5 + msgAM κ κ' m + call 3 + nttTwiddlesFM (κ + R) κ +
-    2 * (call 2 + mapArr (2 ^ κ) field + call 5 + nttM κ R) + call 3 + hatDomM (κ + R) + call 3 +
+    2 * (call 2 + mapArr (2 ^ κ) Cost.Ram.Price.field + call 5 + nttM κ R) + call 3 + hatDomM (κ + R) + call 3 +
     polyDomM (κ + R) L + 6 * letIn + ofFn (2 ^ (κ + R)) upE + body
 
 /-! ## Across levels -/
 
 /-- The fold table literal (`2496` entries of at most four constructors) and the reads of
 `lvC`. -/
-def lvCM : ℕ := 4 * 2496 * ctor 2 + 3 * loop 64 0 + 16 * word + 4 * case + 8 * field + 2 * ctor 4
+def lvCM : ℕ := 4 * 2496 * ctor 2 + 3 * loop 64 0 + 16 * word + 4 * case + 8 * Cost.Ram.Price.field + 2 * ctor 4
 
 /-- A level's shape `(κ, R, ℓ, A)` and its degree. -/
 abbrev κOf (μ R i : ℕ) : ℕ := (lvC μ R i).1
@@ -127,19 +129,19 @@ abbrev dOf (μ R i : ℕ) : ℕ := 2 ^ κOf μ R i - 1 + ℓOf μ R i
 /-- `descTraceF dec ht μ R OAs tr i`, the decoder's model `pd`, level `i`'s rows `wd i` wide. -/
 def descTraceFM (pd : ℕ → ℕ → ℕ → ℕ) (μ R : ℕ) (wd : ℕ → ℕ) : WhirTrace → ℕ → ℕ
   | .final rounds folded, i =>
-    lvCM + 4 * letIn + 6 * word + 12 * field + arrOfList 0 + 2 * call 3 + call 2 +
+    lvCM + 4 * letIn + 6 * word + 12 * Cost.Ram.Price.field + arrOfList 0 + 2 * call 3 + call 2 +
       polyDomM (NOf μ R i) folded.length + loop rounds.length 0 + loop (i + 1) 0 + call 3 +
       foldsRevM (2 ^ NOf μ R i) (wd i) rounds.length +
       ofFn (2 ^ NOf μ R i) (arrGet + 2 * ctor 2 + arrOfList 1) + 6 * word + call 8 +
       descRevFM (pd (NOf μ R i) (dOf μ R i)) (2 ^ NOf μ R i) rounds.length 0 + body
   | .mid rounds high rest, i =>
     descTraceFM pd μ R wd rest (i + 1) + call 6 + 2 * lvCM + 4 * letIn + 13 * word + 3 * case +
-      14 * field + arrOfList 0 + call 2 + call 3 + call 7 +
+      14 * Cost.Ram.Price.field + arrOfList 0 + call 2 + call 3 + call 7 +
       call 6 + upAtFM (κOf μ R i) (κOf μ R (i + 1)) (ℓOf μ R (i + 1)) (ROf μ R i) high.length +
       loop rounds.length 0 + loop (i + 1) 0 + call 3 +
       foldsRevM (2 ^ NOf μ R i) (wd i) rounds.length +
       6 * word + call 8 + descRevFM (pd (NOf μ R i) (dOf μ R i)) (2 ^ NOf μ R i) rounds.length 0 +
-      closure cap + lam + body
+      Cost.Ram.Price.closure cap + lam + body
 
 /-- The erasure decoder's model on `2^N` columns: four subsets on at most `2^N` columns, the
 locator's values by the transforms. -/
@@ -148,7 +150,7 @@ def pdE (N d m : ℕ) : ℕ :=
 
 /-- `descendTraceE μ R OAs tr 0`: both tables once, the descent with `erasureDecWith ht dc`. -/
 def descendTraceEM (μ R : ℕ) (wd : ℕ → ℕ) (tr : WhirTrace) : ℕ :=
-  call 0 + hatTableM + call 0 + derivConstsM + 2 * letIn + 2 * closure cap + call 7 +
+  call 0 + hatTableM + call 0 + derivConstsM + 2 * letIn + 2 * Cost.Ram.Price.closure cap + call 7 +
     descTraceFM pdE μ R wd tr 0 + body
 
 /-- **The decoder's model bounds it** wherever at most four subsets are tried on at most `2^N`
@@ -402,7 +404,7 @@ theorem descendTraceEM_le {μ R : ℕ} (h : Parameters.Whir.Admissible μ R) {wd
 
 /-- A lane of `stackA` on `2^k` rows: the lane's column, its first limb, the inverse transform. -/
 def stackLaneM (k : ℕ) : ℕ :=
-  2 * closure cap + word + ofFn (2 ^ k) (arrOfList 0 + 2 * arrGet + ctor 2) + mapArr (2 ^ k) field +
+  2 * Cost.Ram.Price.closure cap + word + ofFn (2 ^ k) (arrOfList 0 + 2 * arrGet + ctor 2) + mapArr (2 ^ k) Cost.Ram.Price.field +
     2 * call 2 + novelInvM k + call 3 + body
 
 /-- `stackA μ VA`: the `2^6` lanes' inverse transforms, the stack's `2^μ` entries. -/

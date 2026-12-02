@@ -26,7 +26,7 @@ or `g^1` (`entL_sound`), and each tail call steps the counter once in a subtree 
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory Common.Parameters
 
 @[expose] public section
 
@@ -40,7 +40,7 @@ structure ProgOk (P : Core.Program) : Prop where
 
 theorem ofK_gpow_add (a b : ℕ) :
     ofK (addressOfIndex a) * ofK (addressOfIndex b) = ofK (addressOfIndex (a + b)) := by
-  rw [← ofK_mul, Parameters.addressOfIndex, Parameters.addressOfIndex, Parameters.addressOfIndex, pow_add]
+  rw [← ofK_mul, Common.Parameters.addressOfIndex, Common.Parameters.addressOfIndex, Common.Parameters.addressOfIndex, pow_add]
 
 /-- The callees of the frames a list of calls ending with `c` sets up, split. -/
 theorem kidsValid_snoc {P : Core.Program} {rd : Reader} {σ : Val} {c : Call} :

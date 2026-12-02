@@ -18,7 +18,7 @@ equal by induction and marked `@[csimp]`; the last round fails if a recursive de
 
 open Iop.Prover Pcs.Prover Snark.Prover
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Prover.Fast
+open LeanVM.Parameters Pcs.Parameters LeanVM.Prover.Fast Common.Parameters
 
 fast_copy_modules Pcs.Statement.Prover Iop.Statement.Prover Snark.Statement.Prover
   Executable.Statement.Prover
@@ -173,7 +173,8 @@ fast_copy_modules Pcs.Statement.Prover Iop.Statement.Prover Snark.Statement.Prov
 
 namespace LeanVM.Prover
 
-open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open LeanVM.Semantics LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile Common
+  Common.Transcript
 
 section Run
 
@@ -202,7 +203,8 @@ fast_copy_modules Pcs.Statement.Prover Iop.Statement.Prover Snark.Statement.Prov
 
 namespace LeanVM.Prover
 
-open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop
+open LeanVM.Semantics LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile Iop Common
+  Common.Transcript
 
 section Run
 

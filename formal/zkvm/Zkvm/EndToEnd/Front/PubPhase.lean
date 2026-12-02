@@ -60,8 +60,11 @@ predicate holds of every stack.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Snark Snark.Gadgets
-open LeanVM.Protocol.KeccakHash OracleComp CompPoly CMlPolynomialEval
+open Common
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Snark
+  Snark.Gadgets Common.Parameters
+open Common.KeccakHash OracleComp CompPoly CMlPolynomialEval
 open scoped ENNReal NNReal
 
 @[expose] public section

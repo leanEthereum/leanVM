@@ -34,7 +34,7 @@ The verifier's points are lists, the first coordinate the lowest bit of an index
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Snark.SumcheckComplete Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Snark.SumcheckComplete Finset Common.Parameters
 
 @[expose] public section
 

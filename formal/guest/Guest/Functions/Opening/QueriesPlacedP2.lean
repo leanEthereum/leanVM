@@ -21,7 +21,9 @@ import Guest.StmtsAppend
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Pcs.Verifier Common.Parameters
 
 @[expose] public section
 
@@ -96,7 +98,7 @@ theorem oqIter0_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     rw [splice_of_body hbody hx (show walk σ [.ret []] = .ret [] [] by simp [walk, walk1, Out.seq]) rfl hw,
       show queryPops σ s 14 true = queryPops σ D.s D.b D.emit from rfl, D.queryPops_vals hv1, oqQE_eq]
     simp [evPops]
-  have inR : ∀ A, OqIn R A → ∃ i, A = Parameters.addressOfIndex i ∧
+  have inR : ∀ A, OqIn R A → ∃ i, A = Common.Parameters.addressOfIndex i ∧
       (ownData cert fp c loop (allocs σ es) es i ∨ R i ∨ False ∨
         ((⟨loop, oqNextArgs (oqG0 s), [], decide (σ (.n (oqG0 s + 2)) ≠ 0)⟩ : Call).taken = true ∧
           False)) :=

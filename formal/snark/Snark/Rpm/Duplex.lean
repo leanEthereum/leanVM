@@ -34,8 +34,8 @@ answers `hist`, and each of its outcomes satisfies `Q` with the answers at its e
 
 namespace Snark.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.Transcript Iop
+open Common.KeccakHash
 open Snark.Prover (Tree buildTreeWithHash parentsWithHash levelsWithHash searchM findNonceM)
 open OracleComp OracleSpec
 
@@ -241,8 +241,8 @@ theorem duplexP_duplex {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ h
     ⟨admissibleVm_duplexInput hs, fun y ↦ List.mem_cons_self⟩
 
 theorem duplexP_absorb {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ h) (x : E) (tag : ℕ) :
-    DuplexP (Compile.absorb callKeccakF1600 sp x tag) h fun sp' h' ↦ sp'.state ∈ h' := by
-  simp only [Compile.absorb]
+    DuplexP (Common.Transcript.absorb callKeccakF1600 sp x tag) h fun sp' h' ↦ sp'.state ∈ h' := by
+  simp only [Common.Transcript.absorb]
   split
   · exact (duplexP_duplex hs).bind fun sp' h' hsp ↦ hsp
   · exact hs

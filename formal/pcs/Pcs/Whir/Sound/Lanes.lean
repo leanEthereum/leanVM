@@ -40,7 +40,7 @@ challenge binding the low bit:
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Iop Finset
+open Common.Parameters Iop Finset
 
 @[expose] public section
 

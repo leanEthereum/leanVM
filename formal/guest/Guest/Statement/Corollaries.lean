@@ -22,7 +22,7 @@ open scoped ENNReal
 
 namespace LeanVM.Node
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 /-- **The decoding `decoding` explains the statement `statement`**: it is the deployed IV,
@@ -49,7 +49,7 @@ decoding that explains `statement` (`ExplainsStatement`). It composes `Knowledge
 `GuestKnowledgeSoundness` and `StatementDigestBinds`; its probability is at most
 `knowledgeSoundnessBound Q`, for `Q` queries to `π`, `π⁻¹`. The digest, the IV and the
 collisions are of the deployed Keccak-256. -/
-def AggregateSound (guestWitnessDecoder : LeanVM.CostMachine.Program)
+def AggregateSound (guestWitnessDecoder : Cost.Machine.Program)
     (extractor : StraightLineExtractor) : Prop :=
   ∀ (adversary : Snark.Adversary leanVmArgument.Statement) (Q : ℕ),
     Common.QueryCostAtMost adversary Common.permutationCallCost Q →
@@ -60,10 +60,10 @@ def AggregateSound (guestWitnessDecoder : LeanVM.CostMachine.Program)
       statement.deferredClaim.HoldsWithShape (bytecodeWords Guest.guestProgram) ∧
       ¬ ∃ execution, ∃ decoding : Decoding,
         extractor outcome.statement outcome.transcript outcome.proof = some execution ∧
-        CostMachine.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
+        Cost.Machine.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
           (guestWitnessDecoderBudget execution)
           (CostMachine.encodeGuestWitnessDecoderInput outcome.statement.1 execution) =
-            some (CostMachine.encode decoding) ∧
+            some (Cost.Machine.encode decoding) ∧
         ExplainsStatement statement decoding] ≤
       knowledgeSoundnessBound Q
 
@@ -74,7 +74,7 @@ namespace Guest.Statement
 /-- **The corollaries**, each following from `Zkvm.Statement.Theorems` and `Theorems`, for the
 same extractor and decoder programs (two parameters of the same type: every use names them). -/
 structure Corollaries
-    (leanVmKnowledgeExtractor guestWitnessDecoder : LeanVM.CostMachine.Program) : Prop where
+    (leanVmKnowledgeExtractor guestWitnessDecoder : Cost.Machine.Program) : Prop where
   /-- An accepted proof of the leanISA guest program on the digest of `s` under the deployed IV,
   `s`'s deferred claim holding, is explained by the execution the extractor program extracts (the
   decoder program outputs, on it, the encoding of that IV, `s` and a witness holding `s`) or by a

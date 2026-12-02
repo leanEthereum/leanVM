@@ -12,10 +12,11 @@ public import Cost.Lang.FieldMul
   (`Cost/Compiler.lean`).
 -/
 
-namespace LeanVM.Ram.Lang
+namespace Cost.Ram.Lang
 
-open LeanVM.Parameters
-open LeanVM.CostMachine (carryless)
+open Common.Parameters
+open Cost.Machine
+open Cost.Machine (carryless)
 
 @[expose] public section
 
@@ -318,4 +319,4 @@ end Rewrite
 
 end
 
-end LeanVM.Ram.Lang
+end Cost.Ram.Lang

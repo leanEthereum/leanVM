@@ -31,7 +31,8 @@ statements about the core IR there (`VsDimsKnown`, `VsKnown`, `ExpTablesSound`, 
 namespace LeanVM.Guest.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Check LeanVM.Node
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash Common.KeccakHash
 
 @[expose] public section
 

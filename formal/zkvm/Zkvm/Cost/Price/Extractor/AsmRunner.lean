@@ -19,6 +19,8 @@ step cap `S`, the run costs `2^21.3` per step, `2^10.6` per word, `2^10.3` per i
 
 namespace LeanVM.Ram.Price.Ext
 
+open Cost.Ram Cost.Ram.Price Cost.Ram.Price.Ext
+
 open LeanVM.Ram.Price
 
 @[expose] public section
@@ -51,23 +53,23 @@ def offOutM : ℕ := apply 1 + capture 1 + kpow 12 + kmul + body
 
 /-- `readCellsD d κ mem fp offset count cs` on the `13` cells, `off` an offset's price. -/
 def readCellsM (off : ℕ) : ℕ :=
-  13 * (num + case + off + kmul + call 4 + readM + call 7 + opt + closure 3 + ctor 1 + body) +
-    opt + closure 0 + ctor 1 + body
+  13 * (num + case + off + kmul + call 4 + readM + call 7 + opt + Cost.Ram.Price.closure 3 + ctor 1 + body) +
+    opt + Cost.Ram.Price.closure 0 + ctor 1 + body
 
 /-- `cellOfLane odd l`. -/
 def cellOfLaneM : ℕ := call 2 + 6 * case + 10 * word + ctor 2 + body
 
 /-- `stateOfCellsD cells odd`: per lane, its cell and limb. -/
 def stateOfCellsM : ℕ :=
-  call 2 + ofFn 25 (cellOfLaneM + letIn + 2 * word + cellM + case + field + word) + body
+  call 2 + ofFn 25 (cellOfLaneM + letIn + 2 * word + cellM + case + Cost.Ram.Price.field + word) + body
 
 /-- `cellLanes odd c`. -/
 def cellLanesM : ℕ := call 2 + 3 * case + 8 * word + 2 * ctor 1 + ctor 2 + body
 
 /-- `cellsOfState s odd c`: the lanes of the cell, each read. -/
 def cellsOfStateM : ℕ :=
-  call 3 + cellLanesM + closure 1 + 2 * (apply 1 + capture 1 + case + laneM + word) +
-    2 * field + ctor 2 + body
+  call 3 + cellLanesM + Cost.Ram.Price.closure 1 + 2 * (apply 1 + capture 1 + case + laneM + word) +
+    2 * Cost.Ram.Price.field + ctor 2 + body
 
 /-- `cellsAgree s outOdd output count cs` on the `13` cells. -/
 def cellsAgreeM : ℕ :=
@@ -75,19 +77,19 @@ def cellsAgreeM : ℕ :=
 
 /-- `keccakCellsOK kc input inOdd output outOdd outCells`: the state, Keccak-f, the check. -/
 def keccakCellsOKM : ℕ :=
-  call 6 + 4 * field + call 2 + stateOfCellsM + call 4 + keccakFM + letIn + call 5 +
+  call 6 + 4 * Cost.Ram.Price.field + call 2 + stateOfCellsM + call 4 + keccakFM + letIn + call 5 +
     cellsAgreeM + body
 
 /-! ## The step -/
 
 /-- `Registers.next`. -/
-def nextM : ℕ := call 1 + 2 * field + kmul + ctor 2 + body
+def nextM : ℕ := call 1 + 2 * Cost.Ram.Price.field + kmul + ctor 2 + body
 
 /-- Every instruction but `KECCAK`, the dearest branch: three reads, a product, the tests, the
 `DEREF` address and source. -/
 def execOtherM : ℕ :=
-  3 * (kmul + readM + opt) + eMul + eEq + 3 * (field + word + case) + 2 * kmul + kpow 2 +
-    ctor 2 + case + nextM + ctor 1 + 2 * field
+  3 * (kmul + readM + opt) + eMul + eEq + 3 * (Cost.Ram.Price.field + word + case) + 2 * kmul + kpow 2 +
+    ctor 2 + case + nextM + ctor 1 + 2 * Cost.Ram.Price.field
 
 /-- `KECCAK`: both cell lists read, the check. -/
 def execKeccakM : ℕ :=
@@ -95,13 +97,13 @@ def execKeccakM : ℕ :=
     case + nextM + ctor 1
 
 /-- `execD d kc κ mem r i`. -/
-def execM : ℕ := call 6 + case + fields 8 + max execOtherM execKeccakM + body
+def execM : ℕ := call 6 + case + Cost.Ram.Price.fields 8 + max execOtherM execKeccakM + body
 
 /-- `stepD d kc prog κ mem r`. -/
 def stepM : ℕ := call 6 + gLogM + opt + gInstr + call 6 + execM + body
 
 /-- `r = fin`: both registers compared. -/
-def regEqM : ℕ := 4 * field + 2 * word + case
+def regEqM : ℕ := 4 * Cost.Ram.Price.field + 2 * word + case
 
 /-- `haltLoopD d kc prog κ mem fin fuel n r`, `S` steps of fuel. -/
 def haltLoopM : ℕ → ℕ
@@ -113,10 +115,10 @@ def haltLoopM : ℕ → ℕ
 
 /-- `memoryVec layout q`: the two placements, then per word two entries. -/
 def memoryVecM (κ : ℕ) : ℕ :=
-  call 2 + 2 * (gPlacement + field) + 2 * letIn + ofFn (2 ^ κ) (2 * (num + get) + ctor 2) + body
+  call 2 + 2 * (gPlacement + Cost.Ram.Price.field) + 2 * letIn + ofFn (2 ^ κ) (2 * (num + get) + ctor 2) + body
 
 /-- `stepCapLite layout`: the tables' sizes summed, two more. -/
-def stepCapM : ℕ := call 1 + 2 * field + loop 6 pow2 + nth 6 + 2 * pow2 + 2 * num + body
+def stepCapM : ℕ := call 1 + 2 * Cost.Ram.Price.field + loop 6 pow2 + nth 6 + 2 * pow2 + 2 * num + body
 
 /-- `Registers.final prog` and `Registers.initial`: `g^(2^ℓ - 1)` by products, the constants. -/
 def regsM (ℓ : ℕ) : ℕ := call 1 + pow2 + num + kpow (2 ^ ℓ) + 3 * kpow 2 + 2 * ctor 2 + body
@@ -155,7 +157,7 @@ def codePerM : ℕ := tableRoundM + (kmul + natCase + call 2 + body)
 def candBaseM : ℕ :=
   call 6 + num + case + gBoundary + case + 2 * pow2 + call 5 + (natCase + body) + call 5 +
     (natCase + body) + 3 * letIn + call 2 +
-    (call 2 + 2 * (gPlacement + field) + 2 * letIn + stop + (10 * A + 4) + body) +
+    (call 2 + 2 * (gPlacement + Cost.Ram.Price.field) + 2 * letIn + stop + (10 * A + 4) + body) +
     (call 1 + pow2 + num + natCase + body + 3 * kpow 2 + 2 * ctor 2 + body) + stepCapM +
     call 8 + (natCase + regEqM + case + ctor 1 + body) + opt + ctor 3 + ctor 1 + ctor 2 + body
 

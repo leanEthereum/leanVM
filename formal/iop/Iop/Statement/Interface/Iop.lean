@@ -22,7 +22,7 @@ public import Iop.Statement.Verifier.Knowledge
 
 @[expose] public section
 
-open LeanVM.Parameters
+open Common.Parameters
 open Iop.Prover (Script)
 
 /-- **An interactive oracle proof**: per statement a verifier program returning its verdict, per

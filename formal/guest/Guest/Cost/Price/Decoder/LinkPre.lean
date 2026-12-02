@@ -18,8 +18,10 @@ On a dictionary whose lane values are words (`LanesSmall`), the fallback logarit
 
 namespace LeanVM.Ram.Price.Dec
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Located
+open Cost.Ram
+
+open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder Cost.Ram.Auto
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Located Common.Parameters
 open LeanVM.Guest.Fast LeanVM.Guest.Exec
 
 @[expose] public section
@@ -84,7 +86,7 @@ theorem isPowBelowR_c0_le (hd : LanesSmall d) (dl₀ : K → Option ℕ) {pdl₀
   rw [LeanVM.Guest.DecodeR.isPowBelowR.c0.price_eq]
   simp only [hn, ↓reduceIte]
   generalize d.get (tagKey tagLanes (laneCode (w.limb 0))) = v at *
-  generalize LeanVM.Ram.tagKey.c0.price tagLanes (laneCode (w.limb 0)) = u at *
+  generalize Cost.Ram.Auto.Cost.Ram.tagKey.c0.price tagLanes (laneCode (w.limb 0)) = u at *
   cases v with
   | zero => simp only [Nat.rec_zero]; bound_ops; dl_omega
   | succ k => simp only []; bound_ops; dl_omega

@@ -27,7 +27,7 @@ it; `bytecodeWordsFast` builds each instruction's slots once. Each compiles the 
 
 namespace LeanVM.Cli.FastBytecode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Guest.Fast
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Guest.Fast Common.Parameters
 
 /-- The six bus codes, `g^0, …, g^5`, computed once. -/
 def busCodeTable : Array K := #[gpowFast 0, gpowFast 1, gpowFast 2, gpowFast 3, gpowFast 4, gpowFast 5]

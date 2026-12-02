@@ -30,7 +30,9 @@ specializations.
 namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen)
+  Common.Parameters
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest
 open LeanVM.Guest.Functions (CompleteAtDTB completeAt_flatOutDTB flatCalls flatMap_loadsEv noLoadIte)
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)

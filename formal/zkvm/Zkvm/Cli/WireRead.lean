@@ -27,7 +27,10 @@ compiles as `fromBytesLinear`, which reads with it, in every module that imports
 
 namespace LeanVM.Protocol.Compile.Linear
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Iop
+open Common Common.Transcript
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Iop Common
+  Common.Parameters
 
 /-! ## The reads -/
 

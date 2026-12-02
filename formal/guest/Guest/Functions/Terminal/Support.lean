@@ -30,7 +30,8 @@ public import Guest.Data.NameStrings
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.Verifier Iop Finset
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Verifier Iop Finset Common.Parameters
 
 @[expose] public section
 

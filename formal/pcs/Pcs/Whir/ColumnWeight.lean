@@ -59,7 +59,7 @@ and their weights, which the Rust's `zip` would truncate (it never sees one: the
 
 namespace Pcs.Whir
 
-open LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval Iop
+open Common.Parameters CompPoly CMlPolynomialEval Iop
 
 @[expose] public section
 

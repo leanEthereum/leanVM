@@ -30,7 +30,9 @@ placed by `relAtInP_of_walk_loop` with no other callee, its pops from `QueriesPo
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Pcs.Verifier Common.Parameters
 
 @[expose] public section
 
@@ -160,7 +162,7 @@ theorem oqIter1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
       show queryPops σ s (oqE1 s + 2) false = queryPops σ D2.s D2.b D2.emit from rfl,
       D2.queryPops_vals hv2, oqQE_eq, oqQE_eq]
     simp [evPops]
-  have inR : ∀ A, OqIn R A → ∃ i, A = Parameters.addressOfIndex i ∧
+  have inR : ∀ A, OqIn R A → ∃ i, A = Common.Parameters.addressOfIndex i ∧
       (ownData cert fp c loop (allocs σ es) es i ∨ R i ∨ False ∨
         ((⟨loop, oqNextArgs (oqG1 s), [], decide (σ (.n (oqG1 s + 2)) ≠ 0)⟩ : Call).taken = true ∧
           False)) :=

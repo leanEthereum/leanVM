@@ -22,8 +22,9 @@ that decodes is the serialization of what it decodes to.
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile
-open LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Common Common.Parameters
+  Common.Transcript
+open Common.KeccakHash
 
 @[expose] public section
 

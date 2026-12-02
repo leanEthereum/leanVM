@@ -35,8 +35,9 @@ and the copy of the selector.
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters
 
 @[expose] public section
 
@@ -164,10 +165,10 @@ def csRb (κ k : ℕ) : ℕ := if k = 0 then csC κ 0 + 7 else csC κ k + 9
 /-- `g^15`, the digits' range check (`assert log(d) < 16`). -/
 abbrev w15 : E := word 32768 0
 
-theorem word_g15 : w15 = ofK (Parameters.addressOfIndex 15) := by
+theorem word_g15 : w15 = ofK (Common.Parameters.addressOfIndex 15) := by
   rw [w15, word_eOfNat]
-  show ofK (K.ofBits 32768) = ofK (Parameters.addressOfIndex 15)
-  rw [show K.ofBits 32768 = Parameters.addressOfIndex 15 by decide +kernel]
+  show ofK (K.ofBits 32768) = ofK (Common.Parameters.addressOfIndex 15)
+  rw [show K.ofBits 32768 = Common.Parameters.addressOfIndex 15 by decide +kernel]
 
 /-- Nibble `k` of `column_selector__L{κ}`: the digit's range check, the eq weight at
 `sel_eq·g^u`, the share at `sel_g·g^u`, the running products. -/

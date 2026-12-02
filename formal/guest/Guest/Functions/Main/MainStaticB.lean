@@ -30,7 +30,9 @@ a call site charges it once, `iterK fs SK g` words per iteration and `fs g` for 
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen)
+  Common.Parameters
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest.Functions.Da (relAtIn_atoms RunIn SlOk slEvs_holds regionL_of_mem limb0_gen_pow_mul)
 open LeanVM.Guest.Functions (CompleteAtD CompleteAtDTB Returns DisjL Within disj_append within_append LowDef

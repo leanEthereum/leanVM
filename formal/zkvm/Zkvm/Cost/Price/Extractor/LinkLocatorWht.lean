@@ -17,9 +17,13 @@ sums and the powers' exponents are words.
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto Pcs.Whir.Fast LeanVM.Parameters
-open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.Ram.Lang.Rewrite (ofFnFrom)
+open Cost.Ram.Price Cost.Ram.Price.Ext
+
+open LeanVM.Ram.Price Cost.Ram.Auto Pcs.Whir.Fast LeanVM.Parameters Common.Parameters
+open Cost.Ram.Lang
+open Cost.Ram.Lang (PrimitiveOperation)
+open Cost.Ram.Lang.Rewrite
+open Cost.Ram.Lang.Rewrite (ofFnFrom)
 
 public section
 

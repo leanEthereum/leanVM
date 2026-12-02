@@ -28,9 +28,10 @@ namespace LeanVMTests.Protocol.EndToEnd.Complete.Basic
 open Iop.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Iop Snark LeanVM.Protocol.Verifier
+  Common.Parameters
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile LeanVM.Protocol.EndToEnd
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Snark.SumcheckComplete
-open LeanVM.Protocol.KeccakHash
+open Common.KeccakHash
 open Iop.Prover (Commits Follows)
 
 /-! ## Statement locks -/
@@ -167,7 +168,7 @@ section
 
 namespace LeanVMTests.Protocol.EndToEnd.Complete.Gkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.Compile Common.Parameters
 open LeanVM.Protocol.EndToEnd.Complete
 open Iop.Prover (Commits Follows)
 open Snark.Piop (up child stepClaim stepF)
@@ -260,10 +261,12 @@ verifier's tables' bus and constraints the instance's.
 
 namespace LeanVMTests.Protocol.EndToEnd.Complete.Theorem
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Snark
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Snark Common
+  Common.Parameters
 open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile
+  Common.Transcript
 open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
-open LeanVM.Protocol.KeccakHash
+open Common.KeccakHash
 open Iop.Prover (Commits Follows)
 open Air.Flat (EnsembleWitness)
 
@@ -335,7 +338,7 @@ example : ∀ {prog : LeanIsaProgram} {input : PublicInput} {κ : ℕ} {w : Ense
         shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S chal :=
   leanVm_complete
 
-example : ∀ (H : Bytes → Digest256) (F : LeanVM.Semantics.KeccakState → LeanVM.Semantics.KeccakState)
+example : ∀ (H : Bytes → Digest256) (F : Common.KeccakState → Common.KeccakState)
     {prog : LeanIsaProgram} {input : PublicInput}
     {κ : ℕ} {w : EnsembleWitness (leanIsaEnsemble prog κ)} {s : Sizes} {ρ : ℕ},
     SatisfiedBy prog input w → Sizes.ofWitness w = some s → s.Admissible prog → validRate ρ →

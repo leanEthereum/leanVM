@@ -24,7 +24,8 @@ row counts, `kappa_base`, the exponent tables, the sixteen slot weights), `bus_t
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol Iop LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Protocol Iop LeanVM.Protocol.Verifier Common.Parameters
 open LeanVM.Protocol.EndToEnd.Complete (blockSel)
 
 @[expose] public section
@@ -41,7 +42,7 @@ theorem vt_take5 (W : List E) (h : 5 ≤ W.length) :
 
 theorem vtWFinalPc_eq : vtWFinalPc = Iop.gpow (2 ^ 19 - 1) := by
   rw [vtWFinalPc, vt_word_ofK, Iop.gpow, gen_pow_eq_ofK,
-    show K.ofBits 12261764870545049476 = Parameters.addressOfIndex (2 ^ 19 - 1) by decide +kernel]
+    show K.ofBits 12261764870545049476 = Common.Parameters.addressOfIndex (2 ^ 19 - 1) by decide +kernel]
 
 theorem vt_beta1 {rd : Reader} {σ : Val} (h : VtH rd σ) : σ (.n (val% «verify_tables» "beta_1")) = σ (.n (val% «verify_tables» "beta")) + 1 := by
   have a1 := h.atomAt 1716 (.const (.n (val% «verify_tables» "beta_1~0")) (word 1 0)) (by decide +kernel)

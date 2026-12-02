@@ -29,15 +29,16 @@ a node as the two cells of its digest (`nodeCells`, `cellRoot`). With `H = Da.ke
 namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common Common.KeccakHash
 open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
 
 @[expose] public section
 
 /-! ## Bytes -/
 
-theorem toList_toBytes (d : Digest256) : (LeanVM.Protocol.Digest256.toBytes d).toList = digestBytes d := by
-  simp [LeanVM.Protocol.Digest256.toBytes, Vector.toList]
+theorem toList_toBytes (d : Digest256) : (Common.Digest256.toBytes d).toList = digestBytes d := by
+  simp [Common.Digest256.toBytes, Vector.toList]
 
 /-! ## Trees of digests -/
 
@@ -50,7 +51,7 @@ def mRoot : ℕ → (ℕ → Digest256) → Digest256
   | d + 1, g => mRoot d (upD g)
 
 theorem toBytes_mRoot : ∀ (d : ℕ) (g : ℕ → Digest256),
-    LeanVM.Protocol.Digest256.toBytes (mRoot d g) = LeanDa.merkleRootWithHash LeanVM.Da.keccak256Bytes d (LeanVM.Protocol.Digest256.toBytes ∘ g)
+    Common.Digest256.toBytes (mRoot d g) = LeanDa.merkleRootWithHash LeanVM.Da.keccak256Bytes d (Common.Digest256.toBytes ∘ g)
   | 0, _ => rfl
   | d + 1, g => by
     rw [mRoot, toBytes_mRoot d, LeanDa.merkleRootWithHash]

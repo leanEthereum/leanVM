@@ -19,7 +19,9 @@ The compiled replay is bounded in `LinkReplay.lean`.
 namespace LeanVM.Guest.DecodeR
 
 open LeanVM.Ram LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Located LeanVM.Extraction.Fast
-open LeanVM.CostMachine (Op limbs)
+  Common.Parameters Cost.Ram
+open Cost.Machine
+open Cost.Machine (Op limbs)
 
 @[expose] public section
 
@@ -103,9 +105,9 @@ theorem limbs_entryAddrR_le (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) 
   have h0 : keyBase + j < keyBase ^ 2 := by
     have : keyBase * 2 ≤ keyBase * keyBase := Nat.mul_le_mul_left _ keyBase_pos
     rw [pow_two]; unfold keyBase at this ⊢; omega
-  have hv1 := packWordsR_lt d L na (fp * Parameters.g * Parameters.g) (keyBase + j) 2 h0
+  have hv1 := packWordsR_lt d L na (fp * Common.Parameters.g * Common.Parameters.g) (keyBase + j) 2 h0
     (by omega)
-  generalize packWordsR d L (fp * Parameters.g * Parameters.g) na (keyBase + j) = p at *
+  generalize packWordsR d L (fp * Common.Parameters.g * Common.Parameters.g) na (keyBase + j) = p at *
   have hsep : p.1 * keyBase + keySep < keyBase ^ (2 + 2 * na + 1) :=
     push_lt (by unfold keySep keyBase; omega) hv1
   have hv2 := packWordsR_lt d L nr p.2 (p.1 * keyBase + keySep) (2 + 2 * na + 1) hsep

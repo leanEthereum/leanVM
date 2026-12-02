@@ -40,7 +40,7 @@ after the row's twelve columns.
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 open Air.Flat (Component)
 
 /-! ## Messages as arrays -/

@@ -23,7 +23,9 @@ tree of honest shape on `n` claims, on the walk `mono`, at that hint (`Functions
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen)
+  Common.Parameters
+open Common.Parameters
+open Common.Parameters (gen)
 
 @[expose] public section
 

@@ -24,8 +24,8 @@ honest run; `CellLink.lean` ties the compiled function to it.
 
 namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak LeanVM.Guest.Functions.Digest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref Common.Parameters
+open Common.KeccakHash LeanVM.Guest.Value.Keccak LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 

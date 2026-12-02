@@ -42,8 +42,10 @@ bytes each, and holds the address as two (`adrsCell0`, `adrsCell1`, `lean_ethere
 
 namespace LeanVM.Guest.Functions.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Common
+  Common.KeccakHash Common.Parameters
 open LeanVM.Protocol.Verifier LeanVM.Guest LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+  Common.Parameters
 open HashSig HashSig.OverPermutation
 
 @[expose] public section

@@ -34,9 +34,10 @@ widths (`widthsLE_leanVmProgram`) and its seeding's version tag (`versionTag_len
 
 namespace LeanVM.Rpm
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark Snark.Rpm
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+  Snark Snark.Rpm Common Common.Parameters
 
-open Snark.Rom LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.KeccakHash
+open Snark.Rom LeanVM.Protocol.Verifier Pcs.Verifier Common.KeccakHash
 
 open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound
 open Pcs.Whir.Sound (Moves moves_foldRounds moves_ringSwitch moves_sampleQueriesAux moves_sumcheck)

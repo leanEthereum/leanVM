@@ -12,10 +12,14 @@ digest, its deferred claim: **`kidStmt_le`**, linear in its claims.
 
 namespace LeanVM.Ram.Price.Dec
 
+open Cost.Ram Cost.Ram.Price
+
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder
-open LeanVM.Ram.Auto LeanVM.Ram.Auto.LeanVM.Guest.DecodeR
-open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR _root_.LeanVM.Protocol.Verifier LeanVM.Ram.Auto.LeanVM.Protocol.Verifier
-open LeanVM.Ram.Lang (PrimitiveOperation)
+open Cost.Ram.Auto Cost.Ram.Auto.LeanVM.Guest.DecodeR
+open _root_.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR _root_.LeanVM.Protocol.Verifier
+  Cost.Ram.Auto.LeanVM.Protocol.Verifier Common.Parameters
+open Cost.Ram.Lang
+open Cost.Ram.Lang (PrimitiveOperation)
 
 @[expose] public section
 
@@ -29,21 +33,21 @@ theorem op_mul_cell_le {b : ℕ} (hb : b < 2 ^ 128) : op .multiply (2 ^ 128) b �
     have : 2 ^ 128 * b < 2 ^ 128 * 2 ^ 128 := Nat.mul_lt_mul_of_pos_left hb (by positivity)
     omega)
   have := Nat.mul_le_mul h1 h2
-  simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, A]
+  simp only [op, opBody, Cost.Machine.Op.price, Cost.Machine.Op.eval, fetch, put, A]
   omega
 
 theorem op_add_cell_le {a b : ℕ} (ha : a < 2 ^ 128) (hb : b < 2 ^ 256) : op .add a b ≤ 23 := by
   have h1 := limbs_le (x := a) (m := 5) (by omega) (by omega)
   have h2 := limbs_le (x := b) (m := 5) (by omega) (by omega)
   have h3 := limbs_le (x := a + b) (m := 5) (by omega) (by omega)
-  simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, A]
+  simp only [op, opBody, Cost.Machine.Op.price, Cost.Machine.Op.eval, fetch, put, A]
   omega
 
 theorem op_shl_128_le : op .shiftLeft 1 128 ≤ 21 := by
   have h1 := limbs_le (x := 1 <<< 128) (m := 3) (by omega) (by norm_num)
-  have h2 := LeanVM.Ram.limbs_eq_one (n := 1) (by norm_num)
-  have h3 := LeanVM.Ram.limbs_eq_one (n := 128) (by norm_num)
-  simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, A]
+  have h2 := Cost.Ram.limbs_eq_one (n := 1) (by norm_num)
+  have h3 := Cost.Ram.limbs_eq_one (n := 128) (by norm_num)
+  simp only [op, opBody, Cost.Machine.Op.price, Cost.Machine.Op.eval, fetch, put, A]
   omega
 
 variable {d : Dict} {κ : ℕ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {Dl : ℕ}
@@ -116,17 +120,17 @@ theorem sphincsSlots_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (a
 
 /-- `x ^ n` in `E` by squaring, `n < 2^k`: at most `k` rounds. -/
 theorem powSqE_le (a : E) : ∀ (k n : ℕ), n < 2 ^ k → k ≤ 64 →
-    LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c1.price a n ≤ k * 2846 + 113
+    Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.powSq.c1.price a n ≤ k * 2846 + 113
   | 0, n, hn, _ => by
     obtain rfl : n = 0 := by omega
-    rw [LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c1.price_eq]
+    rw [Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.powSq.c1.price_eq]
     simp only [↓reduceIte]
     bound_ops
     link_norm
     omega
   | k + 1, n, hn, hk => by
     have hn64 : n < 2 ^ 64 := lt_of_lt_of_le hn (Nat.pow_le_pow_right (by omega) hk)
-    rw [LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c1.price_eq]
+    rw [Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.powSq.c1.price_eq]
     rcases Nat.eq_zero_or_pos n with rfl | hpos
     · simp only [↓reduceIte]
       bound_ops
@@ -141,11 +145,11 @@ theorem powSqE_le (a : E) : ∀ (k n : ℕ), n < 2 ^ k → k ≤ 64 →
 
 /-- A child's fixed claim or a deferred claim, off `24` words (`bytecodeVars = 23`). -/
 theorem fixedOfCells_le (cs : List E) :
-    LeanVM.Ram.Auto.LeanVM.Guest.Functions.Main.fixedOfCells.c0.price cs ≤ 11024 := by
+    Cost.Ram.Auto.LeanVM.Guest.Functions.Main.fixedOfCells.c0.price cs ≤ 11024 := by
   have e23 : LeanVM.Guest.Functions.Main.bytecodeVars = 23 := rfl
   have := Closed.take_le LeanVM.Guest.Functions.Main.bytecodeVars cs (by omega)
   have := Closed.getD_le cs (i := LeanVM.Guest.Functions.Main.bytecodeVars) (by omega) 0
-  rw [LeanVM.Ram.Auto.LeanVM.Guest.Functions.Main.fixedOfCells.c0.price_eq]
+  rw [Cost.Ram.Auto.LeanVM.Guest.Functions.Main.fixedOfCells.c0.price_eq]
   rw [e23] at *
   link_norm
   omega

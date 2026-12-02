@@ -26,8 +26,9 @@ runs loading from `R` (`copyLoop_relIn`): per iteration the valuation is written
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Guest.Memory LeanVM.Guest.Lift
-open LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 

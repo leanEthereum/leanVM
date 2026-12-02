@@ -22,6 +22,7 @@ public import Guest.Functions.Sig.WotsGroup
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
+  Common.Parameters
 
 @[expose] public section
 

@@ -15,10 +15,12 @@ dictionary (`DictOK.frame`). A child of a node runs into its operand by `RunsS.s
 a destination by `RunsS.code`.
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term)
-open LeanVM.CostMachine (Instruction State limbs)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term)
+open Cost.Machine
+open Cost.Machine (Instruction State limbs)
 
 @[expose] public section
 
@@ -26,7 +28,7 @@ theorem heapTop_lt : heapCap - 1 < heapCap := Nat.sub_lt (Nat.two_pow_pos _) Nat
 
 /-- The heap's last address has `A` limbs. -/
 theorem limbs_heapTop : limbs (heapCap - 1) ≤ A :=
-  (LeanVM.Ram.Lang.limbs_le_iff (by decide)).2 heapTop_lt
+  (Cost.Ram.Lang.limbs_le_iff (by decide)).2 heapTop_lt
 
 /-- Below `heapCap`, an address has at most `A` limbs. -/
 theorem limbs_le_A {x : ℕ} (hx : x < heapCap) : limbs x ≤ A := limbs_le_of limbs_heapTop (by omega)
@@ -143,4 +145,4 @@ theorem RunsS.code {d d' : Dict} {t : Term} {v : MachineValue} {c : ℕ}
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

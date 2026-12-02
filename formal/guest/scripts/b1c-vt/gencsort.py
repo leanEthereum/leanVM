@@ -144,8 +144,8 @@ bytecode's group `2`), the exponent tables' rank key `g^(247 κ)` and square `g^
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Verifier Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section

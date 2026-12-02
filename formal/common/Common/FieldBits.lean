@@ -16,7 +16,7 @@ public import Common.Field
 `Σ_c v_c · x^c`.
 -/
 
-namespace LeanVM.Parameters
+namespace Common.Parameters
 
 @[expose] public section
 
@@ -114,4 +114,4 @@ theorem K.ofBits_eq_sum {i v : ℕ} (hv : v < 2 ^ i) :
       simp
 
 end
-end LeanVM.Parameters
+end Common.Parameters

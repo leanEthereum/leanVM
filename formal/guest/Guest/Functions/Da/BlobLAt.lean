@@ -31,8 +31,10 @@ tree at `g^bT` (`rootsCells r L syms`):
 namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Protocol.KeccakHash
+  Common.Parameters
+open Common.Parameters
+open Common.Parameters (gen)
+open LeanVM.Protocol.KeccakHash Common.KeccakHash
 open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest.Budget (NodeHonest)
 open LeanVM.Guest.Functions (CompleteAtDTB CompleteAtL completeAtL_tail Returns DisjL Within disj_append

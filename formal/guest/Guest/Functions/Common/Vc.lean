@@ -22,7 +22,7 @@ on the arguments the meaning matches on, `vc [rules]`, and rewriting the meaning
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common Common.Parameters
 
 @[expose] public section
 
@@ -44,7 +44,7 @@ theorem keccakF_cells (l : List E) : keccakF1600 (stateOfCells (cells13 l) false
 /-- A waiting scalar's two rate cells, as the guest's constants. -/
 theorem scalarCells_eq (x : E) (t : ℕ) : Value.Keccak.scalarCells x t = (x, word 0 t) := rfl
 
-theorem word_dsObserve : word 0 Protocol.Compile.dsObserve = word 0 1 := rfl
+theorem word_dsObserve : word 0 Common.Transcript.dsObserve = word 0 1 := rfl
 
 end
 end LeanVM.Guest.Functions

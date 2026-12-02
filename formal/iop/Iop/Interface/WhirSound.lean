@@ -18,7 +18,7 @@ public import Iop.Statement.Interface.WhirSound
 
 namespace Iop
 
-open LeanVM.Parameters
+open Common.Parameters
 open Iop.VerifierProgram
 open Iop.VerifierProgram (after_ret_eq)
 

@@ -10,7 +10,7 @@ Several tables share one dictionary (`Ram.Dict`): the key of `k` in table `t < 2
 `Fresh`.
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
 @[expose] public section
 
@@ -36,4 +36,4 @@ theorem fresh_empty (t : ℕ) : Fresh Dict.empty t := fun _ ↦ rfl
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

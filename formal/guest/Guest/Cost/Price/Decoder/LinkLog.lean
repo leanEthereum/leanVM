@@ -20,9 +20,12 @@ The discrete logarithm in the baby-step tables built once (`discreteLogWith disc
 
 namespace LeanVM.Ram.Price.Dec
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
-open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Extraction.Fast
-open LeanVM.CostMachine (limbs)
+open Cost.Ram Cost.Ram.Price
+
+open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder Cost.Ram.Auto
+open _root_.LeanVM.Parameters LeanVM.Extraction.Fast Common.Parameters
+open Cost.Machine
+open Cost.Machine (limbs)
 
 @[expose] public section
 
@@ -133,7 +136,7 @@ theorem op_mod_le {a b : ℕ} (ha : a < 2 ^ 192) (hb : b < 2 ^ 64) : op .modulo 
   have h5 := limbs_le_three (show a - b * (a / b) < 2 ^ 192 by omega)
   have h6 : limbs b * limbs (a / b) ≤ 3 := by rw [h2]; omega
   have h7 : limbs a * limbs b ≤ 3 := by rw [h2]; omega
-  simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, A]
+  simp only [op, opBody, Cost.Machine.Op.price, Cost.Machine.Op.eval, fetch, put, A]
   omega
 
 /-- **A residue**, `q` and `p` words, at most `t` giant steps: `42421` and `8431` a step. -/
@@ -180,7 +183,7 @@ theorem crtCombine_c0_le {r3 r5 r17 r257 r641 r65537 r6700417 : ℕ} (h3 : r3 < 
   have := m 10691053700478254925 r6700417 (by norm_num) h6700417
   rw [crtCombine.c0.price_eq]
   bound_by [Glue.op_mul_le_wide, op_mod_le]
-  have a (o : LeanVM.Ram.Lang.PrimitiveOperation) (ho : o = .add) {x y : ℕ}
+  have a (o : Cost.Ram.Lang.PrimitiveOperation) (ho : o = .add) {x y : ℕ}
       (hxy : x + y < 2 ^ 192) :
       op o x y ≤ num := op_le_three hxy (by simp [ho])
   bound_by [a .add rfl]

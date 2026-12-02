@@ -17,7 +17,7 @@ Where the tables are a constant `t·g^off` (`verify_sub`'s `g_squares·g^WIN_TAB
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.Functions.ForwardEval
 

@@ -32,8 +32,8 @@ public import Snark.Sponge.WithHashBridge
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Protocol
-open LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.Transcript Iop Common.Parameters
+open Common.KeccakHash
 open OracleComp OracleSpec
 open Common (queryPermutation)
 

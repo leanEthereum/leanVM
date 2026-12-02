@@ -37,7 +37,7 @@ random oracle `KState →ₒ KState` (`HashSpec`); the verifier is the generic `
 
 namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop LeanVM.Protocol LeanVM.Protocol.Compile
+open Common.Parameters Common Common.KeccakHash Iop Common.Transcript
 open OracleComp OracleSpec
 
 @[expose] public section
@@ -110,8 +110,8 @@ theorem simulateQ_duplex (sp : Sponge) :
   simp only [duplex, simulateQ_bind, simulateQ_queryF, simulateQ_pure]
 
 theorem simulateQ_absorb (sp : Sponge) (x : E) (tag : ℕ) :
-    simulateQ impl (Compile.absorb callKeccakF1600 sp x tag) = Compile.absorb (implF impl) sp x tag := by
-  simp only [Compile.absorb]
+    simulateQ impl (Common.Transcript.absorb callKeccakF1600 sp x tag) = Common.Transcript.absorb (implF impl) sp x tag := by
+  simp only [Common.Transcript.absorb]
   split
   · simp only [simulateQ_bind, simulateQ_duplex, simulateQ_pure]
   · simp

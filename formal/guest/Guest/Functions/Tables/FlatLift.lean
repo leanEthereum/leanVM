@@ -38,9 +38,11 @@ checks' reads (`FlatFn.agree`, `ev_agree`), so they are fixed from one such memo
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 
 @[expose] public section
 

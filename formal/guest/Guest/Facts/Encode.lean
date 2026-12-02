@@ -12,6 +12,8 @@ appended, as `Zkvm/Facts/Encode.lean` states the proof system's.
 
 namespace LeanVM.CostMachine
 
+open Cost.Machine
+
 open LeanVM.Node LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 public section

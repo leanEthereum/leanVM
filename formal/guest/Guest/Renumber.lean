@@ -24,7 +24,7 @@ map, and the renaming checks it against the table (`renumberV`).
 
 namespace LeanVM.Guest.Core
 
-open LeanVM.Parameters
+open LeanVM.Parameters Common.Parameters
 
 @[expose] public section
 

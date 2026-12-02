@@ -43,7 +43,7 @@ The declarations live in `Pcs.Ring`.
 
 namespace Pcs.Ring
 
-open LeanVM.Parameters CompPoly.Extension Finset
+open Common.Parameters CompPoly.Extension Finset
 open scoped ENNReal
 
 @[expose] public section

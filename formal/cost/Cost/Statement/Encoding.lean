@@ -15,7 +15,7 @@ words; the proof system's types are `Zkvm/Statement/CostMachine.lean`'s, the gue
 `Guest/Statement/LeanVmGuest.lean`'s.
 -/
 
-namespace LeanVM.CostMachine
+namespace Cost.Machine
 
 @[expose] public section
 
@@ -29,7 +29,7 @@ export Encode (encode)
 /-- The encoding of `α` as that of `f a`. -/
 abbrev Encode.via {α β : Type} [Encode β] (f : α → β) : Encode α := ⟨fun a ↦ encode (f a)⟩
 
-open LeanVM.Parameters
+open Common.Parameters
 
 variable {α β : Type} [Encode α] [Encode β]
 
@@ -49,4 +49,4 @@ instance : Encode (Option α) := .via (·.toList)
 
 end
 
-end LeanVM.CostMachine
+end Cost.Machine

@@ -17,7 +17,7 @@ A program that returns at once, out of its language and with a false output, fli
 
 namespace IopTests
 
-open LeanVM.Parameters Iop
+open Common.Parameters Iop
 
 @[expose] public section
 

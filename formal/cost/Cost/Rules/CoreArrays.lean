@@ -15,10 +15,12 @@ written above the heap's bound); `arrayReplicate`'s fill loop and `arrayOfList`'
 (`fill_spec`, `ofList_loop`) are `Cost/Code/Arrays.lean`'s.
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation)
-open LeanVM.CostMachine (Instruction Program State Op limbs)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation)
+open Cost.Machine
+open Cost.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
 
@@ -232,7 +234,7 @@ theorem toListRun_round {s : State} {p q h₀ n H c₀ : ℕ} {xs : Array Machin
     (h0 : s.m rZero = 0) (h1 : s.m rOne = 1) (r : ℕ) (s₁ : State)
     (hI : ToListRun L D s p q h₀ n a c₀ H xs (r + 1) s₁) :
     Reaches Q s₁ (ToListRun L D s p q h₀ n a c₀ H xs r) := by
-  have ha1 : 1 ≤ a := (LeanVM.Ram.Lang.one_le_limbs _).trans ha
+  have ha1 : 1 ≤ a := (Cost.Ram.Lang.one_le_limbs _).trans ha
   obtain ⟨⟨j, hj, hpc₁, hS₁, hB₁, hh₁, hv₁, hk₁, hcost⟩, hhi₁⟩ := hI
   have hP1 := hDlt _ hP.1
   have hP2 := hDlt _ hP.2.1
@@ -283,7 +285,7 @@ theorem toListRun_exit {s : State} {p q h₀ n H c₀ : ℕ} {xs : Array Machine
         (MachineValue.ofList xs.toList) ∧
       (∀ x, x < rHP ∨ x = rFP ∨ (regEnd ≤ x ∧ x < h₀) → s'.m x = s.m x) ∧
       ∀ x, H < x → s'.m x = s.m x := by
-  have ha1 : 1 ≤ a := (LeanVM.Ram.Lang.one_le_limbs _).trans ha
+  have ha1 : 1 ≤ a := (Cost.Ram.Lang.one_le_limbs _).trans ha
   obtain ⟨⟨j, hj, hpc₁, hS₁, hB₁, hh₁, hv₁, hk₁, hcost⟩, hhi₁⟩ := hI
   have hjn : j = n := by omega
   subst j
@@ -486,4 +488,4 @@ theorem Runs.arrReplicate {ts : List Term} {n : ℕ} {v : MachineValue} {c : ℕ
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

@@ -75,7 +75,7 @@ adversary itself and at most `maxRequests` signing requests, success at most
 -/
 
 open OracleComp OracleSpec MeasureTheory
-open LeanVM.Rpm
+open Common.Rpm
 open scoped ENNReal
 
 namespace Common

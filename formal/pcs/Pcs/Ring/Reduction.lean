@@ -44,7 +44,7 @@ On a column `col` of words on `n + 6` variables (`Pcs/Statement/RingReduction.le
 
 namespace Pcs.Ring
 
-open LeanVM.Parameters Iop Iop.VerifierProgram
+open Common.Parameters Iop Iop.VerifierProgram
 
 @[expose] public section
 
@@ -90,9 +90,9 @@ theorem after_sampleChallenges_ret {β : Type} (k : List E → β) :
 end
 end Pcs.Ring
 
-namespace LeanVM.Protocol.EndToEnd.Front
+namespace Pcs.Ring
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol.Compile Iop Pcs.Ring Iop.VerifierProgram Pcs
+open Common.Parameters Pcs.Parameters Common.Transcript Iop Pcs.Ring Iop.VerifierProgram Pcs
 open scoped ENNReal
 
 @[expose] public section
@@ -216,13 +216,12 @@ noncomputable def ringSpec {point : List E} (hRC : RingClaimBad z sv RC point) (
 end Ring
 
 end
-end LeanVM.Protocol.EndToEnd.Front
+end Pcs.Ring
 
 namespace Pcs.Ring
 
-open LeanVM.Parameters Pcs.Parameters Iop Iop.VerifierProgram
-open LeanVM.Protocol.EndToEnd.Front (ring_frob_add ring_frob_sum ringWeight_eq_sum ringResult
-  RingClaimBad ringSpec)
+open Common.Parameters Pcs.Parameters Iop Iop.VerifierProgram
+open Pcs.Ring (ring_frob_add ring_frob_sum ringWeight_eq_sum ringResult RingClaimBad ringSpec)
 open Iop.Prover (Commits Follows interact_of_follows)
 open scoped ENNReal
 
@@ -346,7 +345,7 @@ theorem ringSwitch_after {point s : List E} {l : List Ev} {q : VerifierProgram (
 
 /-- `2/|E| < 1`. -/
 theorem two_div_card_lt_one : (2 : ℝ≥0∞) / Fintype.card E < 1 := by
-  rw [LeanVM.Protocol.card_E, ENNReal.div_lt_iff (by simp) (by simp), one_mul]
+  rw [Common.Parameters.card_E, ENNReal.div_lt_iff (by simp) (by simp), one_mul]
   exact_mod_cast (by norm_num : (2 : ℕ) < 2 ^ 128)
 
 /-- **Ring switching's specification at a column**: `ringSpec` at the one candidate `col`, from

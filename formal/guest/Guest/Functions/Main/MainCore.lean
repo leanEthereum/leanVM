@@ -29,8 +29,10 @@ holds and the words `main` passes to its callees are the honest ones (`MVals`).
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Guest.Value.Keccak Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common Common.KeccakHash Common.Parameters
 open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
@@ -179,9 +181,9 @@ theorem atom_mem_of_atomsIn' {ss : List Stmt} {a : Atom} (h : a ∈ atomsIn ss) 
   subst hsa
   exact hs
 
-theorem gpow_mul_zero (e : ℕ) : (gen ^ e).limb 0 * Parameters.addressOfIndex 0 =
-    Parameters.addressOfIndex e := by
-  rw [gen_pow_eq_ofK]; simp [Parameters.addressOfIndex]
+theorem gpow_mul_zero (e : ℕ) : (gen ^ e).limb 0 * Common.Parameters.addressOfIndex 0 =
+    Common.Parameters.addressOfIndex e := by
+  rw [gen_pow_eq_ofK]; simp [Common.Parameters.addressOfIndex]
 
 /-- A range check of `g^e` against `g^K` passes on a memory defined below `M > K`. -/
 theorem rc_side {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {M : ℕ} (hl : Sig.MemOK rd M)

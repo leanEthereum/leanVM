@@ -17,8 +17,10 @@ lane table, they are `main`'s (`gLogR_mw`).
 namespace LeanVM.Guest.DecodeR
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Guest.Functions.Main LeanVM.Guest.Check LeanVM.Guest.Located LeanVM.Ram LeanVM.Guest.Functions.Digest
-open LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Guest.Functions.Main LeanVM.Guest.Check LeanVM.Guest.Located LeanVM.Ram
+  LeanVM.Guest.Functions.Digest Cost.Ram
+open LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 
@@ -26,7 +28,7 @@ open LeanVM.Protocol.Verifier
 theorem load_gpow_lt {κ : ℕ} (hκ : κ ≤ 30) (L : MemoryImage κ) {x w : E}
     (h : LoadHolds L.read x 0 w) : ∃ e < 2 ^ κ, x = gen ^ e := by
   obtain ⟨hx, hr⟩ := h
-  rw [Parameters.addressOfIndex, pow_zero, mul_one] at hr
+  rw [Common.Parameters.addressOfIndex, pow_zero, mul_one] at hr
   obtain ⟨i, hi, -⟩ := (read_some_iff (by omega) L _ _).mp hr
   exact ⟨i, i.2, by rw [eq_ofK_limb hx, hi, gen_pow_eq_ofK]⟩
 

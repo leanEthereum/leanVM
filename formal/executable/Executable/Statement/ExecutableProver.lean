@@ -17,8 +17,8 @@ not read the prover.
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Iop Snark
-open LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Iop Snark Common
+open LeanVM.Protocol.Compile Common.KeccakHash
 
 /-- **The prover `P` compiled by Fiat-Shamir**, over a permutation `π` in any monad `m`: the
 argument's prover (`Snark.Argument.prover`), the sponge seeded from the statement, then `P`'s

@@ -33,7 +33,8 @@ words, IV and decoded instructions are computed once (`guestExecutionWith`, equa
 checked (`guestProve_eq`), so one run on every case, the cases to prove named, does each stage once.
 -/
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Common
+  Common.Parameters
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest LeanVM.Cli.GuestCase
 
 namespace GuestRun

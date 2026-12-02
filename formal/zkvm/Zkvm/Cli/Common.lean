@@ -24,7 +24,8 @@ and the hexadecimal digits and little-endian bit vectors of the test cases (`gue
 
 namespace LeanVM.Cli
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Common.KeccakHash Common
+  Common.Parameters Common.Transcript
 
 /-! ## The plain rendering: every count a little-endian `u32`, every word and position a `u64` -/
 

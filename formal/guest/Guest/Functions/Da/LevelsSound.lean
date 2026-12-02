@@ -22,8 +22,10 @@ depth of `DlDepth`, are checked (`LevelsChk*`).
 
 namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Guest.Value.Keccak Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters
 open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
 
 @[expose] public section

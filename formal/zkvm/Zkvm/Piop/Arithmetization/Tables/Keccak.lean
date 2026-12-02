@@ -64,7 +64,7 @@ table makes of it.
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common Common.Parameters
 
 /-! ## The row -/
 

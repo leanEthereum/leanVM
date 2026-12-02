@@ -52,7 +52,7 @@ taken together. The error a protocol holds its messages to is its own (leanVM's,
 
 namespace Iop
 
-open LeanVM.Parameters
+open Common.Parameters
 
 @[expose] public section
 

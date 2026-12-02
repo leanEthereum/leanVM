@@ -16,11 +16,12 @@ The invariants under the writes the simulation makes: `Inv` and `FrameInv` read 
 composes (`Footprint.trans`, `Footprint.mono`). Freezing `x` is `fun y ↦ D y ∨ y = x` throughout.
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang
+open Cost.Ram.Lang
   (MachineValue MachineProgram Term PrimitiveOperation MachineEncoding encodeValue)
-open LeanVM.CostMachine (Instruction Program State Op limbs)
+open Cost.Machine
+open Cost.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
 
@@ -368,4 +369,4 @@ end Footprint
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

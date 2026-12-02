@@ -39,8 +39,8 @@ and their 32 bytes each. Two proofs are equal exactly when their plain rendering
 
 namespace WireDiff
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile Iop LeanVM.Cli
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Common Common.Parameters
+open LeanVM.Protocol.Compile Iop LeanVM.Cli Common.Transcript
 
 /-- Keccak-f[1600] in `Id`, the permutation decoding hashes with. -/
 def permutation (state : KeccakState) : Id KeccakState := pure (keccakF1600 state)

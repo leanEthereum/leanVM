@@ -30,12 +30,14 @@ check of the walk's end bounds `O + Σ e_i + k` below `L` (as `cmRead`). `mlGlF`
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.CoreMode (CFun CRes mlK mlSub GlF setG setG_eq ownG ownG_setG prodW vw capE rep_of
   rep_const idxC baseC valW_baseC)
 open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.Functions (loadHolds_unique loadHolds_mul_gen_pow word_two_pow)
 open LeanVM.Guest.Functions.Digest
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Prover.Exec
 
 public section
@@ -222,7 +224,7 @@ theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (hk : CoreMode.cmK fn = some p) :
     ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + 5 < maxCells ∧
       ∀ x, CoreMode.cmSub fn x = true →
-        x.Holds (setG σ [refMem r.img (a + 2), refMem r.img (a + 5), ofK (Parameters.g ^ a)]) := by
+        x.Holds (setG σ [refMem r.img (a + 2), refMem r.img (a + 5), ofK (Common.Parameters.g ^ a)]) := by
   obtain ⟨m, rfl, hcases⟩ : ∃ m, p = (m, val% «child_claim_list_mono_loop0» «child_claim_list_mono_loop1» "s4#1",
       val% «child_claim_list_mono_loop0» «child_claim_list_mono_loop1» "gap@1", 10, [2, 5]) ∧
       ((f = fn_idx% «child_claim_list_mono_loop0» ∧ m = guest_const% CLAIM_BIG) ∨
@@ -243,16 +245,16 @@ theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     · exact cmRead hr hO hI ht (Or.inr rfl) mono17_idx mono17_ok word_g17 (by norm_num) (by norm_num)
   refine ⟨aP, hh2, ha5, fun x hx ↦ ?_⟩
   have hO3 := ownG_setG (G := ({ ghosts := 3 } : CoreMode.HSig)) (σ := σ)
-    (gw := [refMem r.img (aP + 2), refMem r.img (aP + 5), ofK (Parameters.g ^ aP)]) rfl
+    (gw := [refMem r.img (aP + 2), refMem r.img (aP + 5), ofK (Common.Parameters.g ^ aP)]) rfl
   have hσ' : ∀ k < CoreMode.GB, vw (setG σ [refMem r.img (aP + 2), refMem r.img (aP + 5),
-      ofK (Parameters.g ^ aP)]) k = σ (V.n k) := fun k hk ↦ setG_eq (show (V.n k).idx < CoreMode.GB from hk)
-  have hg0 : vw (setG σ [refMem r.img (aP + 2), refMem r.img (aP + 5), ofK (Parameters.g ^ aP)]) CoreMode.GB =
+      ofK (Common.Parameters.g ^ aP)]) k = σ (V.n k) := fun k hk ↦ setG_eq (show (V.n k).idx < CoreMode.GB from hk)
+  have hg0 : vw (setG σ [refMem r.img (aP + 2), refMem r.img (aP + 5), ofK (Common.Parameters.g ^ aP)]) CoreMode.GB =
       refMem r.img (aP + 2) := by
     have h := congrArg (·[0]?) hO3
     simp only [CoreMode.ownG, List.getElem?_map, List.getElem?_range (show 0 < 3 by decide), Option.map_some,
       List.getElem?_cons_zero, Option.some.injEq, Nat.add_zero] at h
     exact h
-  have hg1 : vw (setG σ [refMem r.img (aP + 2), refMem r.img (aP + 5), ofK (Parameters.g ^ aP)])
+  have hg1 : vw (setG σ [refMem r.img (aP + 2), refMem r.img (aP + 5), ofK (Common.Parameters.g ^ aP)])
       (CoreMode.GB + 1) = refMem r.img (aP + 5) := by
     have h := congrArg (·[1]?) hO3
     simp only [CoreMode.ownG, List.getElem?_map, List.getElem?_range (show 1 < 3 by decide), Option.map_some,
@@ -260,12 +262,12 @@ theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     exact h
   have hcap : L < capE := by unfold capE; omega
   have hlim : CoreMode.rep ((idxC (.val (CoreMode.GB + 1))).valW (vw (setG σ [refMem r.img (aP + 2),
-      refMem r.img (aP + 5), ofK (Parameters.g ^ aP)]))) = some L := by
+      refMem r.img (aP + 5), ofK (Common.Parameters.g ^ aP)]))) = some L := by
     simp only [idxC, valW_baseC]
     rw [hg1, hm5, gen_pow_eq_ofK]
     exact rep_of hcap
   have hc0 : CoreMode.rep ((idxC (.num 0)).valW (vw (setG σ [refMem r.img (aP + 2),
-      refMem r.img (aP + 5), ofK (Parameters.g ^ aP)]))) = some 0 := rep_const (by unfold capE; omega)
+      refMem r.img (aP + 5), ofK (Common.Parameters.g ^ aP)]))) = some 0 := rep_const (by unfold capE; omega)
   match x, hx with
   | .sub c q, hx =>
     simp only [CoreMode.cmSub, hk, Option.any_some, Bool.and_eq_true, Nat.blt_eq, decide_eq_true_eq] at hx
@@ -273,7 +275,7 @@ theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     obtain ⟨o, hoL, ho⟩ := hrd (c.off / 4) hjj
     refine ⟨0, L, o, hc0, hlim, Nat.zero_le _, hoL, ?_⟩
     have hgl : ((List.range (c.off / 4 + 1)).map fun i ↦ vw (setG σ [refMem r.img (aP + 2), refMem r.img (aP + 5),
-        ofK (Parameters.g ^ aP)]) (13 + 10 * i) ^ 4) =
+        ofK (Common.Parameters.g ^ aP)]) (13 + 10 * i) ^ 4) =
         (List.range (c.off / 4 + 1)).map fun i ↦ σ (V.n (13 + 10 * i)) ^ 4 := by
       refine List.map_congr_left fun i hi ↦ ?_
       rw [hσ' _ (by have := List.mem_range.mp hi; unfold CoreMode.GB; omega)]
@@ -315,11 +317,11 @@ theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
 caller's frame its third. -/
 theorem cmGlF {r : Ref} {Cf : CFun} {fp a : ℕ} {σ : Val} {p : ℕ × ℕ × ℕ × ℕ × List ℕ}
     (hk : CoreMode.cmK Cf.fn = some p) (hgl : Cf.gl = CoreMode.loopGl Cf.fn.params.length p.2.2.2.2)
-    (hgh : Cf.H.sig.ghosts = 3) (hRd : CoreMode.Rd r.img fp 1 = some (ofK (Parameters.g ^ a)))
+    (hgh : Cf.H.sig.ghosts = 3) (hRd : CoreMode.Rd r.img fp 1 = some (ofK (Common.Parameters.g ^ a)))
     (ha5 : a + 5 < maxCells) :
     GlF r.img Cf.gl fp (Cf.fn.params.map (setG σ [refMem r.img (a + 2), refMem r.img (a + 5),
-      ofK (Parameters.g ^ a)]) ++ ownG Cf.H.sig (setG σ [refMem r.img (a + 2), refMem r.img (a + 5),
-      ofK (Parameters.g ^ a)])) := by
+      ofK (Common.Parameters.g ^ a)]) ++ ownG Cf.H.sig (setG σ [refMem r.img (a + 2), refMem r.img (a + 5),
+      ofK (Common.Parameters.g ^ a)])) := by
   obtain ⟨m, rfl⟩ : ∃ m, p = (m, val% «child_claim_list_mono_loop0» «child_claim_list_mono_loop1» "s4#1",
       val% «child_claim_list_mono_loop0» «child_claim_list_mono_loop1» "gap@1", 10, [2, 5]) := by
     have hm := cmK_spec hk
@@ -331,7 +333,7 @@ theorem cmGlF {r : Ref} {Cf : CFun} {fp a : ℕ} {σ : Val} {p : ℕ × ℕ × �
   intro d b k hm
   simp only [CoreMode.loopGl, List.mem_append, List.mem_map, List.mem_range, List.mem_singleton,
     Prod.mk.injEq] at hm
-  set gs := [refMem r.img (a + 2), refMem r.img (a + 5), ofK (Parameters.g ^ a)]
+  set gs := [refMem r.img (a + 2), refMem r.img (a + 5), ofK (Common.Parameters.g ^ a)]
   have hsl : ∀ j, CoreMode.slotW (Cf.fn.params.map (setG σ gs) ++ gs) (Cf.fn.params.length + j) = gs.getD j 0 :=
     fun j ↦ by simp [CoreMode.slotW, List.getD_eq_getElem?_getD, List.getElem?_append_right]
   rcases hm with ⟨j, hj, hjd⟩ | ⟨rfl, rfl, rfl⟩
@@ -356,7 +358,7 @@ theorem cmGlF {r : Ref} {Cf : CFun} {fp a : ℕ} {σ : Val} {p : ℕ × ℕ × �
 theorem mlGlF {r : Ref} {Cf : CFun} {fp a : ℕ} {σ : Val} {p : ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)}
     (hk : mlK Cf.fn = some p) (hgl : Cf.gl = p.2.2.2.2.2)
     (hgh : Cf.H.sig.ghosts = 1) (hpar : Cf.fn.params = [.n (valf% «child_claim_list_mono_last» "rec"), .n (valf% «child_claim_list_mono_last» "region"), .n (valf% «child_claim_list_mono_last» "mark"), .n (valf% «child_claim_list_mono_last» "limit_g")])
-    (hRd : CoreMode.Rd r.img fp 1 = some (ofK (Parameters.g ^ a))) (h5 : a + 5 < maxCells)
+    (hRd : CoreMode.Rd r.img fp 1 = some (ofK (Common.Parameters.g ^ a))) (h5 : a + 5 < maxCells)
     (hm5 : refMem r.img (a + 5) = σ (V.n (valf% «child_claim_list_mono_last» "limit_g"))) :
     GlF r.img Cf.gl fp (Cf.fn.params.map (setG σ [refMem r.img (a + 2)]) ++
       ownG Cf.H.sig (setG σ [refMem r.img (a + 2)])) := by

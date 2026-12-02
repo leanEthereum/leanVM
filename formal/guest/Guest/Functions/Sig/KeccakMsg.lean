@@ -26,7 +26,8 @@ applies `keccak_final_digest`.
 
 namespace LeanVM.Guest.Functions.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics Common.KeccakHash LeanVM.Guest LeanVM.Guest.Core Common
+  Common.Parameters
 open LeanVM.Guest.Value.Keccak
 
 @[expose] public section

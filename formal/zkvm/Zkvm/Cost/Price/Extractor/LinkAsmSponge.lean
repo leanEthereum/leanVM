@@ -27,11 +27,18 @@ within the models of `AsmSponge.lean`, on a dictionary whose forward table holds
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Extractor
-open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.CostMachine (limbs)
-open LeanVM.Extraction.AgreementSet.Direct LeanVM.Semantics _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters _root_.LeanVM.Protocol LeanVM.Ram.Auto.LeanVM.Protocol
-open _root_.LeanVM.Protocol.Compile LeanVM.Ram.Auto.LeanVM.Protocol.Compile _root_.Iop _root_.LeanVM.Protocol.Verifier LeanVM.Ram.Auto.LeanVM.Protocol.Verifier _root_.LeanVM.Protocol.EndToEnd.Sound LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound
+open Cost.Ram Cost.Ram.Price Cost.Ram.Price.Ext
+
+open LeanVM.Ram.Price Cost.Ram.Auto LeanVM.Ram.Extractor
+open Cost.Ram.Lang
+open Cost.Ram.Lang (PrimitiveOperation)
+open Cost.Machine
+open Cost.Machine (limbs)
+open LeanVM.Extraction.AgreementSet.Direct LeanVM.Semantics _root_.LeanVM.Parameters
+  _root_.LeanVM.Protocol Cost.Ram.Auto.LeanVM.Protocol Common Common.Parameters Cost.Ram.Auto.Common
+open _root_.LeanVM.Protocol.Compile _root_.Iop _root_.LeanVM.Protocol.Verifier
+  Cost.Ram.Auto.LeanVM.Protocol.Verifier _root_.LeanVM.Protocol.EndToEnd.Sound
+  Cost.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound Common.Transcript Cost.Ram.Auto.Common.Transcript
 
 @[expose] public section
 
@@ -54,8 +61,8 @@ theorem optCases_le {α : Type} {o : Option α} {f : α → ℕ} {c : ℕ} (h : 
   · exact h _
 
 /-- The constants this file reads, beyond `kit_atoms`. -/
-theorem sponge_atoms : closure 0 = 20 ∧ closure 1 = 32 ∧ closure 2 = 44 ∧ closure 3 = 56 ∧
-    arrToList 25 = 829 ∧ fetch = 6 ∧ put = 6 ∧ arrOfList 25 = 659 ∧ field = 18 ∧ arrGet = 41 ∧
+theorem sponge_atoms : Cost.Ram.Price.closure 0 = 20 ∧ Cost.Ram.Price.closure 1 = 32 ∧ Cost.Ram.Price.closure 2 = 44 ∧ Cost.Ram.Price.closure 3 = 56 ∧
+    arrToList 25 = 829 ∧ fetch = 6 ∧ put = 6 ∧ arrOfList 25 = 659 ∧ Cost.Ram.Price.field = 18 ∧ arrGet = 41 ∧
     dget = 103 ∧ ctor 3 = 49 ∧ ctor 4 = 61 ∧ arrOfList 4 = 134 ∧ loop 4 0 = 2005 ∧ loop 0 0 = 249 ∧
     nth 15 = 7273 ∧ loop 64 0 = 28345 ∧ call 4 = 69 ∧ capture 0 = 0 ∧ capture 1 = 17 ∧
     capture 2 = 34 ∧ capture 3 = 51 ∧ gTagKey = 256 ∧ gPack = 8192 ∧ gUnpack = 32768 ∧
@@ -66,7 +73,7 @@ theorem sponge_atoms : closure 0 = 20 ∧ closure 1 = 32 ∧ closure 2 = 44 ∧ 
 
 /-- `tagKey t k` on a tag and a packed state. -/
 theorem sponge_tagKey_price_le {t k : ℕ} (ht : t < 256) (hk : k < 2 ^ (64 * 25)) :
-    Auto.LeanVM.Ram.tagKey.c0.price t k ≤ gTagKey := by
+    Cost.Ram.Auto.Cost.Ram.tagKey.c0.price t k ≤ gTagKey := by
   have h1 : k <<< 8 < 2 ^ (64 * 26) := shl_lt hk (by norm_num)
   have h2 : (k <<< 8) ^^^ t < 2 ^ (64 * 26) :=
     xor_lt_pow h1 (lt_pow (show t < 2 ^ 8 by omega) (by norm_num))
@@ -79,8 +86,8 @@ theorem sponge_tagKey_price_le {t k : ℕ} (ht : t < 256) (hk : k < 2 ^ (64 * 25
   have := limbs_le (m := 1) (by decide) (lt_pow (show t < 2 ^ 8 by omega)
     (by norm_num))
   have : limbs 8 = 1 := limbs_eq_one (by decide)
-  rw [Auto.LeanVM.Ram.tagKey.c0.price_eq]
-  simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, body, leaf, A,
+  rw [Cost.Ram.Auto.Cost.Ram.tagKey.c0.price_eq]
+  simp only [op, opBody, Cost.Machine.Op.price, Cost.Machine.Op.eval, fetch, put, body, leaf, A,
     gTagKey]
   omega
 
@@ -97,9 +104,9 @@ theorem unpackState_price_le {n : ℕ} (hn : n < 2 ^ (64 * 25)) :
     have : limbs 18446744073709551615 = 1 := limbs_eq_one (by decide)
     have := op_le_word (o := .multiply) (a := 64) (b := i) (by omega) (by omega)
     have e1 : op .shiftRight n (64 * (i : ℕ)) ≤ 43 := by
-      simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, A]; omega
+      simp only [op, opBody, Cost.Machine.Op.price, Cost.Machine.Op.eval, fetch, put, A]; omega
     have e2 : op .bitwiseAnd (n >>> (64 * (i : ℕ))) 18446744073709551615 ≤ 43 := by
-      simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, A]; omega
+      simp only [op, opBody, Cost.Machine.Op.price, Cost.Machine.Op.eval, fetch, put, A]; omega
     rw [laneOf.c0.price_eq]
     kit_omega [sponge_atoms]
   have := ofFnFrom_zero_le (fun i : Fin 25 ↦ laneOf n i)
@@ -154,9 +161,9 @@ theorem fwdD_price_le {d : Dict} (hd : FwdOK d) (x : KeccakState) :
   have : limbs 0 = 1 := limbs_eq_one (by decide)
   have : limbs 1 = 1 := limbs_eq_one (by decide)
   have e1 : op .equal (d.get (tagKey tagFwd (packState x))) 0 ≤ 47 := by
-    simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, A]; omega
+    simp only [op, opBody, Cost.Machine.Op.price, Cost.Machine.Op.eval, fetch, put, A]; omega
   have e2 : op .truncatedSubtract (d.get (tagKey tagFwd (packState x))) 1 ≤ 44 := by
-    simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, A]; omega
+    simp only [op, opBody, Cost.Machine.Op.price, Cost.Machine.Op.eval, fetch, put, A]; omega
   rw [fwdD.c0.price_eq]
   simp only [Vector.length_toList] at hp
   split_ifs with h0
@@ -185,7 +192,7 @@ theorem mapFlatten_le {α β : Type} (f : α → List β) (pf : α → ℕ) {c k
 theorem pendingLanes_shape {f : E × ℕ → List UInt64} {pf : E × ℕ → ℕ} {pending : List (E × ℕ)}
     (hl : pending.length ≤ 4) (hk : ∀ x, (f x).length ≤ 4)
     (hc : ∀ x ∈ pending, pf x ≤ 148 + capture cap) :
-    closure 0 + List.map.c0.price f pf pending + call 2 + List.flatten.c0.price
+    Cost.Ram.Price.closure 0 + List.map.c0.price f pf pending + call 2 + List.flatten.c0.price
       (pending.map f) + call 1 + body ≤ 12994 := by
   have h := mapFlatten_le f pf pending hk hc
   have h1 := loop_mono (c := 148) hl le_rfl
@@ -221,7 +228,7 @@ theorem duplexInputD_price_le {sp : Sponge} (h : SpOK sp) : duplexInputD.c0.pric
   have := pendingLanes_length sp.pending
   have := h.1
   rw [duplexInputD.c0.price_eq, length_ofFnFrom]
-  calc _ ≤ field + 12994 + call 1 + arrOfList (pendingLanes sp.pending).length + closure 2 +
+  calc _ ≤ Cost.Ram.Price.field + 12994 + call 1 + arrOfList (pendingLanes sp.pending).length + Cost.Ram.Price.closure 2 +
         loop 25 33 + call 3 + arrOfList 25 + letIn + body := by
         gcongr
         refine ofFnFrom_zero_le _ _ (by norm_num) fun i ↦ ?_
@@ -349,7 +356,7 @@ theorem digestFromHalves_price_le (h : E × E) :
 
 /-- **The skeleton's replay**: within the model's operation (`skelOpM 64`), its sponge reachable,
 at most `64` roots in all. -/
-theorem skelReplayD_price_le {d : Dict} (hd : FwdOK d) : ∀ (sk : List Op)
+theorem skelReplayD_price_le {d : Dict} (hd : FwdOK d) : ∀ (sk : List EndToEnd.Sound.Op)
     (s : VerifierProgramState), SpOK s.sponge →
       s.roots.length + (commitShapes sk).length ≤ 64 →
       skelReplayDC.price d sk s ≤ sk.length * skelOpM 64 + 116
@@ -429,18 +436,18 @@ theorem skelReplayD_price_le {d : Dict} (hd : FwdOK d) : ∀ (sk : List Op)
         dsimp only
         rcases hw : absorbD d v y dsObserve with _ | u
         · dsimp only; kit_omega [sponge_atoms]
-        have hl : (roots ++ [(KeccakHash.digestFromHalves (x, y), h, w)]).length +
+        have hl : (roots ++ [(Common.KeccakHash.digestFromHalves (x, y), h, w)]).length +
             (commitShapes sk).length ≤ 64 := by
           rw [List.length_append, List.length_singleton]
           omega
-        have hR := ih ⟨u, ys, openings, roots ++ [(KeccakHash.digestFromHalves (x, y), h, w)]⟩
+        have hR := ih ⟨u, ys, openings, roots ++ [(Common.KeccakHash.digestFromHalves (x, y), h, w)]⟩
           (spOK_of_absorbD hv' (by decide) hw) hl
         have := hO (fun r ↦ ((none, none) :: r.1, r.2))
           (fun r ↦ skelReplayDC.lam2.price r + capture 0) _ skelLam2_price_le
           (skelReplayD d sk ⟨u, ys, openings, roots ++
-            [(KeccakHash.digestFromHalves (x, y), h, w)]⟩)
+            [(Common.KeccakHash.digestFromHalves (x, y), h, w)]⟩)
         have := digestFromHalves_price_le (x, y)
-        have := (append_le [(KeccakHash.digestFromHalves (x, y), h, w)] roots).trans
+        have := (append_le [(Common.KeccakHash.digestFromHalves (x, y), h, w)] roots).trans
           (loop_mono (show roots.length ≤ 64 by omega) le_rfl)
         dsimp only
         kit_omega [sponge_atoms]
@@ -459,7 +466,7 @@ theorem skelReplayD_price_le {d : Dict} (hd : FwdOK d) : ∀ (sk : List Op)
 
 /-- **The replay's roots**: it appends its skeleton's commitments' shapes, and keeps the sponge
 reachable. -/
-theorem skelReplayD_roots {d : Dict} : ∀ (sk : List Op) (s : VerifierProgramState)
+theorem skelReplayD_roots {d : Dict} : ∀ (sk : List EndToEnd.Sound.Op) (s : VerifierProgramState)
     (r : List EvP × VerifierProgramState), skelReplayD d sk s = some r →
       r.2.roots.map Prod.snd = s.roots.map Prod.snd ++ commitShapes sk ∧
         (SpOK s.sponge → SpOK r.2.sponge)
@@ -548,36 +555,36 @@ theorem finOfNat_price_le {a : ℕ} (ha : a < 4) : Fin.ofNat.c0.price a ≤ 47 :
 
 /-- **`publicInputDigest`**: four lanes. -/
 theorem publicInputDigest_price_le (input : PublicInput) :
-    LeanVM.Ram.Auto.LeanVM.publicInputDigest.c0.price input ≤ 863 := by
+    Cost.Ram.Auto.LeanVM.publicInputDigest.c0.price input ≤ 863 := by
   have := finOfNat_price_le (a := 0) (by decide)
   have := finOfNat_price_le (a := 1) (by decide)
   have := finOfNat_price_le (a := 2) (by decide)
   have := finOfNat_price_le (a := 3) (by decide)
-  rw [LeanVM.Ram.Auto.LeanVM.publicInputDigest.c0.price_eq]; price_omega
+  rw [Cost.Ram.Auto.LeanVM.publicInputDigest.c0.price_eq]; price_omega
 
 /-- **`startState`**. -/
 theorem startState_price_le (π : Proof) (seed : KeccakState) :
-    LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound.startState.c0.price π seed ≤ 171 := by
-  rw [LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound.startState.c0.price_eq]; price_omega
+    Cost.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound.startState.c0.price π seed ≤ 171 := by
+  rw [Cost.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound.startState.c0.price_eq]; price_omega
 
 /-! ## The bytecode's words -/
 
 theorem layoutFlagWord_price_le (b : Bool) :
-    LeanVM.Ram.Auto.LeanVM.Arithmetization.layoutFlagWord.c0.price b ≤ 54 := by
-  rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.layoutFlagWord.c0.price_eq]; split <;> price_omega
+    Cost.Ram.Auto.LeanVM.Arithmetization.layoutFlagWord.c0.price b ≤ 54 := by
+  rw [Cost.Ram.Auto.LeanVM.Arithmetization.layoutFlagWord.c0.price_eq]; split <;> price_omega
 
 theorem busEntry_price_le (i : LeanIsaInstruction) :
-    LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price i ≤ 2193 := by
+    Cost.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price i ≤ 2193 := by
   have h0 := finOfNat_price_le (a := 0) (by decide)
   have h1 := finOfNat_price_le (a := 1) (by decide)
   have h2 := finOfNat_price_le (a := 2) (by decide)
   have h3 := finOfNat_price_le (a := 3) (by decide)
   have hf := layoutFlagWord_price_le
   have hd (m : DerefMode) :
-      LeanVM.Ram.Auto.LeanVM.Arithmetization.derefFlags.c0.price m ≤ 91 := by
-    rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.derefFlags.c0.price_eq]
+      Cost.Ram.Auto.LeanVM.Arithmetization.derefFlags.c0.price m ≤ 91 := by
+    rw [Cost.Ram.Auto.LeanVM.Arithmetization.derefFlags.c0.price_eq]
     cases m <;> dsimp only <;> price_omega
-  rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price_eq]
+  rw [Cost.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price_eq]
   cases i with
   | deref o1 o2 o3 mode => have := hd mode; dsimp only; price_omega
   | keccak om otail ob8 ocap oout inOdd outOdd outCells =>
@@ -587,9 +594,9 @@ theorem busEntry_price_le (i : LeanIsaInstruction) :
 
 /-- `instructionSlots`: its bus entry, sixteen slots. -/
 theorem instructionSlots_price_le (i : LeanIsaInstruction) :
-    LeanVM.Ram.Auto.LeanVM.Arithmetization.instructionSlots.c0.price i ≤ 3904 := by
+    Cost.Ram.Auto.LeanVM.Arithmetization.instructionSlots.c0.price i ≤ 3904 := by
   have := busEntry_price_le i
-  rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.instructionSlots.c0.price_eq]; price_omega
+  rw [Cost.Ram.Auto.LeanVM.Arithmetization.instructionSlots.c0.price_eq]; price_omega
 
 /-- **The bytecode's words**: within the model (`bytecodeWordsM_le`'s bound). -/
 theorem bytecodeWordsF_price_le (prog : LeanIsaProgram) :
@@ -601,12 +608,12 @@ theorem bytecodeWordsF_price_le (prog : LeanIsaProgram) :
     have : limbs (1 <<< prog.logSize) = 1 := limbs_eq_one (by rw [Nat.one_shiftLeft]; exact hN)
     have : limbs 1 = 1 := limbs_eq_one (by decide)
     have : limbs prog.logSize = 1 := limbs_eq_one (by unfold maxLogBytecode at hℓ; omega)
-    simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval]
+    simp only [op, opBody, Cost.Machine.Op.price, Cost.Machine.Op.eval]
     price_omega
   rw [bytecodeWordsFC.price_eq, length_ofFnFrom]
-  refine le_trans (b := field + 22 + closure 1 + loop (2 ^ prog.logSize) 3902 + call 3 +
-    arrOfList (2 ^ prog.logSize) + field + 22 + loop (2 ^ prog.logSize) 0 + call 2 +
-    closure 3 + loop 16 0 + call 2 + loop 16 (674 * 2 ^ prog.logSize + 290) + call 2 +
+  refine le_trans (b := Cost.Ram.Price.field + 22 + Cost.Ram.Price.closure 1 + loop (2 ^ prog.logSize) 3902 + call 3 +
+    arrOfList (2 ^ prog.logSize) + Cost.Ram.Price.field + 22 + loop (2 ^ prog.logSize) 0 + call 2 +
+    Cost.Ram.Price.closure 3 + loop 16 0 + call 2 + loop 16 (674 * 2 ^ prog.logSize + 290) + call 2 +
     (loop (16 * 2 ^ prog.logSize) 0 + loop 16 stop) + call 1 + letIn + letIn + body) ?_ ?_
   · gcongr
     · exact ofFnFrom_zero_le _ _ hN fun i ↦ by
@@ -617,7 +624,7 @@ theorem bytecodeWordsF_price_le (prog : LeanIsaProgram) :
     · exact finRangeFrom_le (by norm_num) _ 0 rfl
     · refine (map_le _ _ _ fun s _ ↦ ?_).trans_eq (by rw [List.length_finRange])
       rw [bytecodeWordsFC.lam1.price_eq]
-      refine le_trans (b := closure 3 + loop (2 ^ prog.logSize) 235 + call 2 + body + capture 3)
+      refine le_trans (b := Cost.Ram.Price.closure 3 + loop (2 ^ prog.logSize) 235 + call 2 + body + capture 3)
         ?_ ?_
       · gcongr
         refine (map_le _ _ _ fun i _ ↦ ?_).trans_eq (by rw [List.length_finRange])
@@ -631,7 +638,7 @@ theorem bytecodeWordsF_price_le (prog : LeanIsaProgram) :
       · simp
   · have h1 := Nat.one_le_two_pow (n := prog.logSize)
     generalize 2 ^ prog.logSize = N at *
-    simp only [bcPerM, bcBaseM, gInstr, gSlots, get, loop, Nat.mul_add]
+    simp only [bcPerM, bcBaseM, gInstr, gSlots, Ext.get, loop, Nat.mul_add]
     price_omega
 
 /-! ## Keccak-256 -/
@@ -687,7 +694,7 @@ theorem blockLanes_price_le : ∀ (n : ℕ) (bs : List UInt8), n < 2 ^ 64 →
 theorem blockInput_price_le (state : KeccakState) (lane : ℕ → UInt64) {plane : ℕ → ℕ}
     (hp : ∀ i, plane i ≤ 83) : blockInput.c0.price state lane plane ≤ 16584 := by
   rw [blockInput.c0.price_eq, length_ofFnFrom]
-  calc _ ≤ closure 2 + loop 25 183 + call 3 + arrOfList 25 + body := by
+  calc _ ≤ Cost.Ram.Price.closure 2 + loop 25 183 + call 3 + arrOfList 25 + body := by
         gcongr
         refine ofFnFrom_zero_le _ _ (by norm_num) fun i ↦ ?_
         have := op_lt_le_word (a := i) (show 17 < 2 ^ 64 by norm_num)
@@ -710,37 +717,37 @@ theorem absorbBlockD_price_le {d : Dict} (hd : FwdOK d) (state : KeccakState)
 /-- A padding closure (`padBlock`'s `modifyHead`): at most `1015`. -/
 theorem padStep_le {f : UInt8 → UInt8} {pf : UInt8 → ℕ} (hpf : ∀ x, pf x ≤ 47)
     (a : List UInt8) :
-    closure 0 + List.modifyHead.c0.price f pf a + call 2 + body + capture 0 ≤ 1015 := by
+    Cost.Ram.Price.closure 0 + List.modifyHead.c0.price f pf a + call 2 + body + capture 0 ≤ 1015 := by
   have := modifyHead_le f pf (c := 47) a hpf
   price_omega
 
 /-- `padBlock rem`, at most `135` bytes left. -/
 theorem padBlock_price_le {rem : List UInt8} (hl : rem.length ≤ 135) :
-    LeanVM.Ram.Auto.LeanVM.Protocol.KeccakHash.padBlock.c0.price rem ≤ 360810 := by
+    Cost.Ram.Auto.Common.KeccakHash.padBlock.c0.price rem ≤ 360810 := by
   have h64 : rem.length < 2 ^ 64 := lt_of_le_of_lt hl (by norm_num)
   have hL := (length_le rem h64).trans (loop_mono hl le_rfl)
-  rw [LeanVM.Ram.Auto.LeanVM.Protocol.KeccakHash.padBlock.c0.price_eq]
-  refine le_trans (b := closure 0 + 22 + closure 0 + loop 135 0 + call 1 + loop 135 0 + call 1 +
-    22 + loop 136 0 + call 2 + loop 135 0 + call 2 + (loop 135 0 + 1015 + step) + call 3 +
-    (loop 135 0 + 1015 + step) + call 3 + body) ?_ (by simp only [loop]; price_omega)
+  rw [Cost.Ram.Auto.Common.KeccakHash.padBlock.c0.price_eq]
+  refine le_trans (b := Cost.Ram.Price.closure 0 + 22 + Cost.Ram.Price.closure 0 + loop 135 0 + call 1 + loop 135 0 + call 1 +
+    22 + loop 136 0 + call 2 + loop 135 0 + call 2 + (loop 135 0 + 1015 + Ext.step) + call 3 +
+    (loop 135 0 + 1015 + Ext.step) + call 3 + body) ?_ (by simp only [loop]; price_omega)
   gcongr
-  · exact op_le_word (by unfold KeccakHash.rate; norm_num) (by norm_num)
-  · exact op_le_word (by unfold KeccakHash.rate; norm_num) h64
-  · exact (replicate_le _ _ (by unfold KeccakHash.rate; omega)).trans
-      (loop_mono (by unfold KeccakHash.rate; omega) le_rfl)
+  · exact op_le_word (by unfold Common.KeccakHash.rate; norm_num) (by norm_num)
+  · exact op_le_word (by unfold Common.KeccakHash.rate; norm_num) h64
+  · exact (replicate_le _ _ (by unfold Common.KeccakHash.rate; omega)).trans
+      (loop_mono (by unfold Common.KeccakHash.rate; omega) le_rfl)
   · exact (append_le _ rem).trans (loop_mono hl le_rfl)
   · refine (modifyTailIdxGo_le _ _ (fun a ↦ ?_) _ _ h64).trans
       (Nat.add_le_add_right (Nat.add_le_add_right (loop_mono hl le_rfl) _) _)
-    rw [LeanVM.Ram.Auto.LeanVM.Protocol.KeccakHash.padBlock.c0.lam1.price_eq]
+    rw [Cost.Ram.Auto.Common.KeccakHash.padBlock.c0.lam1.price_eq]
     refine padStep_le (fun x ↦ ?_) a
-    rw [LeanVM.Ram.Auto.LeanVM.Protocol.KeccakHash.padBlock.c0.lam1.lam0.price_eq]
+    rw [Cost.Ram.Auto.Common.KeccakHash.padBlock.c0.lam1.lam0.price_eq]
     price_omega
-  · refine (modifyTailIdxGo_le _ _ (fun a ↦ ?_) _ _ (by unfold KeccakHash.rate; omega)).trans
+  · refine (modifyTailIdxGo_le _ _ (fun a ↦ ?_) _ _ (by unfold Common.KeccakHash.rate; omega)).trans
       (Nat.add_le_add_right (Nat.add_le_add_right
-        (loop_mono (by unfold KeccakHash.rate; omega) le_rfl) _) _)
-    rw [LeanVM.Ram.Auto.LeanVM.Protocol.KeccakHash.padBlock.c0.lam0.price_eq]
+        (loop_mono (by unfold Common.KeccakHash.rate; omega) le_rfl) _) _)
+    rw [Cost.Ram.Auto.Common.KeccakHash.padBlock.c0.lam0.price_eq]
     refine padStep_le (fun x ↦ ?_) a
-    rw [LeanVM.Ram.Auto.LeanVM.Protocol.KeccakHash.padBlock.c0.lam0.lam0.price_eq]
+    rw [Cost.Ram.Auto.Common.KeccakHash.padBlock.c0.lam0.lam0.price_eq]
     price_omega
 
 /-- The loops `absorbWithD` and `keccak256D` read. -/
@@ -753,7 +760,7 @@ theorem absorbWithD_price_le {d : Dict} (hd : FwdOK d) : ∀ (n : ℕ) (st : Kec
       absorbWithD.c0.price d n st data ≤ absorbWithM n
   | 0, st, data, _, hl => by
     have := padBlock_price_le (rem := data) (by omega)
-    have := absorbBlockD_price_le hd st (KeccakHash.padBlock data)
+    have := absorbBlockD_price_le hd st (Common.KeccakHash.padBlock data)
     have := op_eq0_le_word (a := 0) (by norm_num)
     have := keccak_loops
     rw [absorbWithD.c0.price_eq, absorbWithM]
@@ -762,20 +769,20 @@ theorem absorbWithD_price_le {d : Dict} (hd : FwdOK d) : ∀ (n : ℕ) (st : Kec
   | n + 1, st, data, hn, hl => by
     have := op_eq0_le_word hn
     have := op_le_word (o := .truncatedSubtract) hn (b := 1) (by decide)
-    have := drop_le KeccakHash.rate data (by unfold KeccakHash.rate; norm_num)
+    have := drop_le Common.KeccakHash.rate data (by unfold Common.KeccakHash.rate; norm_num)
     have := absorbBlockD_price_le hd st data
     have := keccak_loops
     rw [absorbWithD.c0.price_eq, absorbWithM]
     simp only [Nat.lt_add_one, ↓reduceIte]
     rcases absorbBlockD d st data with _ | v
     · dsimp only
-      unfold KeccakHash.rate at *
+      unfold Common.KeccakHash.rate at *
       simp only [opt, natCase] at *
       price_omega
-    · have := absorbWithD_price_le hd n v (data.drop KeccakHash.rate) (by omega) (by
-        rw [List.length_drop]; unfold KeccakHash.rate; omega)
+    · have := absorbWithD_price_le hd n v (data.drop Common.KeccakHash.rate) (by omega) (by
+        rw [List.length_drop]; unfold Common.KeccakHash.rate; omega)
       dsimp only
-      unfold KeccakHash.rate at *
+      unfold Common.KeccakHash.rate at *
       simp only [opt, natCase] at *
       price_omega
 
@@ -784,24 +791,24 @@ theorem keccak256D_price_le {d : Dict} (hd : FwdOK d) {data : List UInt8}
     (hl : data.length < 2 ^ 64) : keccak256D.c0.price d data ≤ keccak256M data.length := by
   have := length_le data hl
   have : loop data.length 0 ≤ nth data.length := loop_mono (by omega) le_rfl
-  have := op_le_word (o := .divide) hl (b := KeccakHash.rate) (by unfold KeccakHash.rate; norm_num)
-  have := absorbWithD_price_le hd (data.length / KeccakHash.rate) (Vector.replicate 25 0) data
-    (lt_of_le_of_lt (Nat.div_le_self _ _) hl) (by unfold KeccakHash.rate; omega)
-  have := optCases_le (o := absorbWithD d (data.length / KeccakHash.rate) (Vector.replicate 25 0)
+  have := op_le_word (o := .divide) hl (b := Common.KeccakHash.rate) (by unfold Common.KeccakHash.rate; norm_num)
+  have := absorbWithD_price_le hd (data.length / Common.KeccakHash.rate) (Vector.replicate 25 0) data
+    (lt_of_le_of_lt (Nat.div_le_self _ _) hl) (by unfold Common.KeccakHash.rate; omega)
+  have := optCases_le (o := absorbWithD d (data.length / Common.KeccakHash.rate) (Vector.replicate 25 0)
     data) (c := 483) (f := fun _ ↦ arrGet + arrGet + arrGet + arrGet + ctor 2 + ctor 2 + ctor 2 +
-      ctor 2 + arrOfList 4 + ctor 1 + fields 1) (fun _ ↦ by price_omega)
+      ctor 2 + arrOfList 4 + ctor 1 + Cost.Ram.Price.fields 1) (fun _ ↦ by price_omega)
   have := keccak_loops
   rw [keccak256D.c0.price_eq]
   unfold keccak256M
-  unfold KeccakHash.rate at *
-  simp only [opt, num, laneM, get] at *
+  unfold Common.KeccakHash.rate at *
+  simp only [opt, num, laneM, Ext.get] at *
   price_omega
 
 /-- `seedInput iv pd`. -/
 theorem seedInput_price_le (iv pd : Digest256) :
-    LeanVM.Ram.Auto.LeanVM.Protocol.Compile.seedInput.c0.price iv pd ≤ 14209 := by
-  rw [LeanVM.Ram.Auto.LeanVM.Protocol.Compile.seedInput.c0.price_eq, length_ofFnFrom]
-  refine le_trans (b := closure 2 + loop 25 88 + call 3 + arrOfList 25 + body) ?_
+    Cost.Ram.Auto.Common.Transcript.seedInput.c0.price iv pd ≤ 14209 := by
+  rw [Cost.Ram.Auto.Common.Transcript.seedInput.c0.price_eq, length_ofFnFrom]
+  refine le_trans (b := Cost.Ram.Price.closure 2 + loop 25 88 + call 3 + arrOfList 25 + body) ?_
     (by simp only [loop]; price_omega)
   gcongr
   refine ofFnFrom_zero_le _ _ (by norm_num) fun i ↦ ?_
@@ -809,14 +816,14 @@ theorem seedInput_price_le (iv pd : Digest256) :
   have := op_lt_le_word (a := i) (b := 4) (by norm_num)
   have := op_lt_le_word (a := i) (b := 8) (by norm_num)
   have := op_le_word (o := .truncatedSubtract) (a := i) (b := 4) (by omega) (by norm_num)
-  rw [LeanVM.Ram.Auto.LeanVM.Protocol.Compile.seedInput.c0.lam0.price_eq]
+  rw [Cost.Ram.Auto.Common.Transcript.seedInput.c0.lam0.price_eq]
   split_ifs <;> price_omega
 
 theorem flatMap_toBytes_length : ∀ l : List K, (l.flatMap K.toBytes).length = 8 * l.length
   | [] => rfl
   | a :: l => by
     rw [List.flatMap_cons, List.length_append, flatMap_toBytes_length l, List.length_cons]
-    simp [K.toBytes, KeccakHash.wordBytes]
+    simp [K.toBytes, Common.KeccakHash.wordBytes]
     ring
 
 theorem bytecodeWordsF_length (prog : LeanIsaProgram) :
@@ -833,7 +840,7 @@ theorem seedWords_le (N : ℕ) :
       loop (16 * N) (toBytesM + nth 8) + 2 * stop := by
   have : toBytesM + nth 8 = 12740 := rfl
   rw [this]
-  simp only [loop, show step = 439 from rfl, show stop = 249 from rfl]
+  simp only [loop, show Ext.step = 439 from rfl, show stop = 249 from rfl]
   ring_nf
   omega
 
@@ -856,9 +863,9 @@ theorem seedD_price_le {d : Dict} (hd : FwdOK d) (prog : LeanIsaProgram) (pd : D
   have hdl := seedLen_eq prog
   rw [seedDC.price_eq]
   refine le_trans (b := ctor 2 + ctor 2 + ctor 2 + ctor 2 + ctor 2 + ctor 2 + ctor 2 + ctor 2 +
-    ctor 2 + closure 0 + loop (16 * 2 ^ prog.logSize) 7719 + call 2 +
+    ctor 2 + Cost.Ram.Price.closure 0 + loop (16 * 2 ^ prog.logSize) 7719 + call 2 +
     (loop (128 * 2 ^ prog.logSize) 0 + loop (16 * 2 ^ prog.logSize) stop) + call 1 + loop 9 0 +
-    call 2 + keccak256M (seedLen prog.logSize) + call 2 + 36311 + LeanVM.Ram.Price.case + body)
+    call 2 + keccak256M (seedLen prog.logSize) + call 2 + 36311 + Cost.Ram.Price.case + body)
     ?_ ?_
   · gcongr
     · refine (map_le _ _ _ fun a _ ↦ ?_).trans_eq (by rw [hN])
@@ -867,7 +874,7 @@ theorem seedD_price_le {d : Dict} (hd : FwdOK d) (prog : LeanIsaProgram) (pd : D
       price_omega
     · refine (flatten_le _).trans (Nat.add_le_add (loop_mono ?_ le_rfl) (loop_mono ?_ le_rfl))
       · refine (flatten_map_length_le _ (k := 8) (fun a ↦ ?_) _).trans (by rw [hN]; omega)
-        simp [K.toBytes, KeccakHash.wordBytes]
+        simp [K.toBytes, Common.KeccakHash.wordBytes]
       · simp [hN]
     · exact (append_le _ _).trans_eq (by rw [versionTag_eq]; rfl)
     · exact (keccak256D_price_le hd (by
@@ -897,7 +904,7 @@ theorem skelReplayD_sizes_price_le {d : Dict} (hd : FwdOK d) (π : Proof) (seed 
 theorem skelReplayD_body_price_le {d : Dict} (hd : FwdOK d) {π : Proof} {seed : KeccakState}
     {r₁ : List EvP × VerifierProgramState}
     (h₁ : skelReplayD d skSizes (startState π seed) = some r₁)
-    (sk : List Op) (hc : (commitShapes sk).length ≤ 64) :
+    (sk : List EndToEnd.Sound.Op) (hc : (commitShapes sk).length ≤ 64) :
     skelReplayDC.price d sk r₁.2 ≤ sk.length * skelOpM 64 + 116 := by
   obtain ⟨e, hs⟩ := skelReplayD_roots _ _ _ h₁
   rw [startState_roots, commitShapes_skSizes] at e

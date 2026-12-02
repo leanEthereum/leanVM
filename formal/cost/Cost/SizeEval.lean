@@ -14,11 +14,13 @@ computes from them the four numbers an evaluation module states (`evalK_eq`), so
 decides `evalK` alone. The helpers live in namespace `Eval`.
 -/
 
-namespace LeanVM.Ram.Eval
+namespace Cost.Ram.Eval
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation limbs_le_iff
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation limbs_le_iff
   lt_two_pow_limbs one_le_limbs)
-open LeanVM.CostMachine (limbs)
+open Cost.Machine
+open Cost.Machine (limbs)
 
 @[expose] public section
 
@@ -121,7 +123,7 @@ theorem limbsF_eq : ∀ f m, m ≤ f → limbsF f m = limbs m
     by_cases hlt : m < 2 ^ 64
     · have hb : Nat.blt m 18446744073709551616 = true := by simpa [Nat.blt_eq] using hlt
       rw [hb]
-      exact (LeanVM.Ram.Lang.limbs_of_lt hlt).symm
+      exact (Cost.Ram.Lang.limbs_of_lt hlt).symm
     · have hb : Nat.blt m 18446744073709551616 = false :=
         Bool.eq_false_iff.2 fun h ↦ hlt (by simpa [Nat.blt_eq] using h)
       rw [hb]
@@ -666,4 +668,4 @@ theorem evalK_eq (bs : List Term) : evalK bs = (ramSizeOf bs, ramLengthOf bs,
 
 end
 
-end LeanVM.Ram.Eval
+end Cost.Ram.Eval

@@ -21,8 +21,11 @@ and the seed, the paths, the words, the run, the top level) add to `Kit.lean`:
 
 namespace LeanVM.Ram.Price.Ext
 
+open Cost.Ram Cost.Ram.Price Cost.Ram.Price.Ext
+
 open LeanVM.Ram.Price
-open LeanVM.CostMachine (limbs)
+open Cost.Machine
+open Cost.Machine (limbs)
 
 @[expose] public section
 
@@ -38,7 +41,7 @@ def dget : ℕ := fetch + (keyLimbs + 1 + (keyLimbs + A)) + (keyLimbs + A) + put
 def dset : ℕ := 2 * fetch + (keyLimbs + 1 + (keyLimbs + A)) + (keyLimbs + A) + put
 
 theorem limbs_key_le {k : ℕ} (hk : k + 1 < 2 ^ (64 * keyLimbs)) : limbs (k + 1) ≤ keyLimbs :=
-  (LeanVM.Ram.Lang.limbs_le_iff (by decide)).2 hk
+  (Cost.Ram.Lang.limbs_le_iff (by decide)).2 hk
 
 theorem dictGet_le {k : ℕ} (hk : k + 1 < 2 ^ (64 * keyLimbs)) : dictGet k ≤ dget := by
   have := limbs_key_le hk
@@ -63,7 +66,7 @@ def kpow (e : ℕ) : ℕ := e * (kmul + natCase + call 2 + body) + natCase + bod
 def nth (i : ℕ) : ℕ := loop (i + 1) 0
 
 /-- A match on an `Option`, a pair or a structure, its fields bound. -/
-def opt : ℕ := case + fields 2
+def opt : ℕ := case + Cost.Ram.Price.fields 2
 
 /-- A recursion that adds `c` a round is linear. -/
 theorem rec_eq {f : ℕ → ℕ} {c : ℕ} (h : ∀ n, f (n + 1) = f n + c) : ∀ n, f n = n * c + f 0

@@ -80,7 +80,7 @@ the same distribution (`Common.runK_expand`) and the same number of permutation 
 theorem expand_hK (a : List UInt8) : simulateQ expand (hK a) = keccak256OverPermutation a := by
   simp [hK, expand]
 
-theorem expand_pK (x : LeanVM.Semantics.KeccakState) :
+theorem expand_pK (x : Common.KeccakState) :
     simulateQ expand (pK x) = queryPermutation x := by
   simp [pK, expand, queryPermutation]
 
@@ -111,7 +111,7 @@ def trivialArgument (r : ℕ) : ArgumentRpmH r Unit Unit where
 
 /-- A position-binding adversary's output with its digests as bytes, the commitment's proof empty. -/
 def positionBindingOutBytes {r : ℕ}
-    (out : LeanVM.Protocol.Digest256 × Fin (r * 128) × Cell × CellOpening × Cell × CellOpening) :
+    (out : Common.Digest256 × Fin (r * 128) × Cell × CellOpening × Cell × CellOpening) :
     (Common.DigestBytes × Unit) × Fin (r * 128) × Cell × ByteOpening × Cell × ByteOpening :=
   ((out.1.toBytes, ()), out.2.1, out.2.2.1, out.2.2.2.1.toBytes, out.2.2.2.2.1,
     out.2.2.2.2.2.toBytes)

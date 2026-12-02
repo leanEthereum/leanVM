@@ -30,6 +30,7 @@ honest tree of `N` words exists.
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -104,6 +105,7 @@ end LeanVM.Guest.Functions.Main
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.Functions (LowDef)
 
@@ -131,7 +133,7 @@ structure KFacts (T : Tree) : Prop where
       q ∈ I.cells C
 
 theorem read_some_gpow {κ : ℕ} (hκ : κ < 64) {M : MemoryImage κ} {a : K} {v : E} (h : M.read a = some v) :
-    ∃ i : Fin (2 ^ κ), a = Parameters.addressOfIndex i :=
+    ∃ i : Fin (2 ^ κ), a = Common.Parameters.addressOfIndex i :=
   let ⟨i, hi, _⟩ := (MemoryImage.read_eq_some_iff hκ M).mp h; ⟨i, hi⟩
 
 /-- **Every equation names a word of the memory**. -/
@@ -140,7 +142,7 @@ theorem dischargeAddr {κ : ℕ} (hκ : κ < 64) {M : MemoryImage κ} {T : Tree}
     (hrun : ∀ I ∈ honestInsts P fs H hdr T, ∀ f σ bufs kids, I.t = .node f σ bufs kids →
       ∀ p r rs, Ev.atom (.frameAddr p (r :: rs)) ∈ I.t.events P →
         ∀ k < (r :: rs).length, I.fp + (cert f r + k) < 2 ^ κ) :
-    ∀ q ∈ T.eqns P, ∃ i : Fin (2 ^ κ), q.1 = Parameters.addressOfIndex i := by
+    ∀ q ∈ T.eqns P, ∃ i : Fin (2 ^ κ), q.1 = Common.Parameters.addressOfIndex i := by
   intro q hq
   obtain ⟨I, hI, ⟨f, σ, bufs, kids, ht⟩, a, ha, hqa⟩ := eqns_insts (lp := P.loop) (H := H) T _ hdr q hq
   have hgood := insts_good (H := H) T _ hdr hv I hI

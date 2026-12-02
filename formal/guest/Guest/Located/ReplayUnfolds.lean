@@ -20,6 +20,7 @@ the checks.
 namespace LeanVM.Guest.Located
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
+  Common.Parameters
 open LeanVM.Guest.Exec LeanVM.Guest.Functions LeanVM.Extraction LeanVM.Protocol.Halting
 
 @[expose] public section

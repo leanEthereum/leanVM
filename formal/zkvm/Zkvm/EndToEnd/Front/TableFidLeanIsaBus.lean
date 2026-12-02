@@ -67,7 +67,8 @@ deployed instance.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Iop Snark Snark.Gadgets
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Iop Snark
+  Snark.Gadgets Common.Parameters
 open Snark.M3.Generic (OracleInstance toAlpha)
 open LeanVM.Protocol.LeanIsa Snark.TableSumcheck CompPoly CPoly CMlPolynomialEval
 open Finset
@@ -807,15 +808,15 @@ end FormEq
 
 /-- `index_mle` as a product, from any power of the generator. -/
 theorem indexMleFrom_prod : ∀ (z : List E) (m : ℕ) (acc : E),
-    indexMleFrom (Verifier.gen ^ 2 ^ m) z acc =
-      acc * ∏ i ∈ range z.length, (1 + z.getD i 0 * (1 + Verifier.gen ^ 2 ^ (m + i)))
+    indexMleFrom (Common.Parameters.gen ^ 2 ^ m) z acc =
+      acc * ∏ i ∈ range z.length, (1 + z.getD i 0 * (1 + Common.Parameters.gen ^ 2 ^ (m + i)))
   | [], _, acc => by simp [indexMleFrom]
   | r :: z, m, acc => by
     rw [indexMleFrom, ← pow_mul, ← pow_succ, indexMleFrom_prod z (m + 1), List.length_cons,
       Finset.prod_range_succ']
-    have hp : ∏ i ∈ range z.length, (1 + z.getD i 0 * (1 + Verifier.gen ^ 2 ^ (m + 1 + i))) =
+    have hp : ∏ i ∈ range z.length, (1 + z.getD i 0 * (1 + Common.Parameters.gen ^ 2 ^ (m + 1 + i))) =
         ∏ i ∈ range z.length,
-          (1 + (r :: z).getD (i + 1) 0 * (1 + Verifier.gen ^ 2 ^ (m + (i + 1)))) :=
+          (1 + (r :: z).getD (i + 1) 0 * (1 + Common.Parameters.gen ^ 2 ^ (m + (i + 1)))) :=
       Finset.prod_congr rfl fun i _ ↦ by rw [List.getD_cons_succ, add_assoc, add_comm 1 i]
     rw [hp]
     simp only [List.getD_cons_zero, add_zero]
@@ -824,7 +825,7 @@ theorem indexMleFrom_prod : ∀ (z : List E) (m : ℕ) (acc : E),
 /-- **`index_mle` is the index column's extension**: at the low `κ` coordinates of a point. -/
 theorem indexMle_take {κ : ℕ} (p : List E) (hκ : κ ≤ p.length) :
     indexMle (p.take κ) = eval₂Mle (idxColumn κ).values (algebraMap K E) (vecOf κ p) := by
-  rw [idxColumn_eval, idxColumnEval_eq, indexMle, show Verifier.gen = Verifier.gen ^ 2 ^ 0 by simp,
+  rw [idxColumn_eval, idxColumnEval_eq, indexMle, show Common.Parameters.gen = Common.Parameters.gen ^ 2 ^ 0 by simp,
     indexMleFrom_prod, one_mul, List.length_take, min_eq_left hκ,
     ← Fin.prod_univ_eq_prod_range]
   refine Finset.prod_congr rfl fun k _ ↦ ?_
@@ -859,20 +860,20 @@ theorem sum_map_one {X : Type} (sel : ℕ → E) (L : List X) :
 
 /-- The state channels' separator is `g⁰`. -/
 theorem channelSep_state :
-    Arithmetization.channelSep Arithmetization.StatePush.toRaw = Parameters.addressOfIndex 0 ∧
-      Arithmetization.channelSep Arithmetization.StatePull.toRaw = Parameters.addressOfIndex 0 := by
+    Arithmetization.channelSep Arithmetization.StatePush.toRaw = Common.Parameters.addressOfIndex 0 ∧
+      Arithmetization.channelSep Arithmetization.StatePull.toRaw = Common.Parameters.addressOfIndex 0 := by
   decide +kernel
 
 /-- The memory channels' separator is `g¹`. -/
 theorem channelSep_mem :
-    Arithmetization.channelSep Arithmetization.MemPush.toRaw = Parameters.addressOfIndex 1 ∧
-      Arithmetization.channelSep Arithmetization.MemPull.toRaw = Parameters.addressOfIndex 1 := by
+    Arithmetization.channelSep Arithmetization.MemPush.toRaw = Common.Parameters.addressOfIndex 1 ∧
+      Arithmetization.channelSep Arithmetization.MemPull.toRaw = Common.Parameters.addressOfIndex 1 := by
   decide +kernel
 
 /-- The bytecode channels' separator is `g²`. -/
 theorem channelSep_bytecode :
-    Arithmetization.channelSep Arithmetization.BytecodePush.toRaw = Parameters.addressOfIndex 2 ∧
-      Arithmetization.channelSep Arithmetization.BytecodePull.toRaw = Parameters.addressOfIndex
+    Arithmetization.channelSep Arithmetization.BytecodePush.toRaw = Common.Parameters.addressOfIndex 2 ∧
+      Arithmetization.channelSep Arithmetization.BytecodePull.toRaw = Common.Parameters.addressOfIndex
           2 := by
   decide +kernel
 

@@ -91,14 +91,14 @@ def runCase (kind : String) (text : String) : Verdict := Id.run do
   match kind with
   | "xmss/key_gen" =>
     let key := (Id.run (LeanXmss.KeyGenerationAndSigning.keygenFromSeed (m := Id)
-      LeanVM.Semantics.keccakF1600 (bitsLE 256 (bytes "seed")))).1
+      Common.keccakF1600 (bitsLE 256 (bytes "seed")))).1
     return if key == publicKeyOf (hexBytes output) then .pass else .fail
   | "xmss/sign" =>
     let (_, secretKey) := Id.run (LeanXmss.KeyGenerationAndSigning.keygenFromSeed (m := Id)
-      LeanVM.Semantics.keccakF1600 (bitsLE 256 (bytes "seed")))
+      Common.keccakF1600 (bitsLE 256 (bytes "seed")))
     let index := (field text "leaf_index").bind String.toNat? |>.getD 0
     let signature := Id.run (LeanXmss.KeyGenerationAndSigning.sign (m := Id)
-      LeanVM.Semantics.keccakF1600 secretKey (BitVec.ofNat 32 index).toFin
+      Common.keccakF1600 secretKey (BitVec.ofNat 32 index).toFin
       (bitsLE 256 (bytes "message")))
     return if signature == some (xmssSignatureOf (hexBytes output)) then .pass else .fail
   | "xmss/verify" =>

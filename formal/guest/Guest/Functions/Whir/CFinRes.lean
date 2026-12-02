@@ -25,7 +25,8 @@ call's arguments and returns (`osResCallsL`) and the calls' values (`resCV`).
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Guest.Value LeanVM.Guest.Memory LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Guest.Value LeanVM.Guest.Memory LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 

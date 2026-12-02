@@ -16,10 +16,12 @@ function builds an array whole (`Array.ofFn`, `List.toArray`), and updates in pl
 dictionary.
 -/
 
-namespace LeanVM.Ram.Rule
+namespace Cost.Ram.Rule
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term MachineEncoding encodeValue enc_word)
-open LeanVM.Parameters (E K)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term MachineEncoding encodeValue enc_word)
+open Common.Parameters
+open Common.Parameters (E K)
 
 @[expose] public section
 
@@ -157,7 +159,7 @@ theorem depFin3 {β : Fin 3 → Type} [∀ i, MachineEncoding (β i)] {ta tb tc 
     (hb : Runs P env tb (encodeValue b) cb) (hc : Runs P env tc (encodeValue c) cc) :
     Runs P env (.primitive .arrayOfList [.constructor 1 [ta, .constructor 1 [tb,
         .constructor 1 [tc, .constructor 0 []]]]])
-      (encodeValue (LeanVM.Ram.Lang.depFin3 a b c))
+      (encodeValue (Cost.Ram.Lang.depFin3 a b c))
       (ca + cb + cc + 3 * Price.ctor 2 + Price.arrOfList 3) := by
   have h3 := Runs.ctor (k := 1) (List.cons_ne_nil _ _)
     (RunsList.cons hc (RunsList.cons (Runs.tag (P := P) (env := env) 0) RunsList.nil))
@@ -167,11 +169,11 @@ theorem depFin3 {β : Fin 3 → Type} [∀ i, MachineEncoding (β i)] {ta tb tc 
     (RunsList.cons ha (RunsList.cons h2 RunsList.nil))
   have h' := Runs.arrOfList (xs := [encodeValue a, encodeValue b, encodeValue c])
     (RunsList.cons h1 RunsList.nil)
-  have e : (Array.ofFn fun i ↦ encodeValue (LeanVM.Ram.Lang.depFin3 a b c i)) =
+  have e : (Array.ofFn fun i ↦ encodeValue (Cost.Ram.Lang.depFin3 a b c i)) =
       [encodeValue a, encodeValue b, encodeValue c].toArray := by
     apply Array.ext'
-    simp [List.ofFn_succ, LeanVM.Ram.Lang.depFin3]
-  show Runs P env _ (.array (Array.ofFn fun i ↦ encodeValue (LeanVM.Ram.Lang.depFin3 a b c i))) _
+    simp [List.ofFn_succ, Cost.Ram.Lang.depFin3]
+  show Runs P env _ (.array (Array.ofFn fun i ↦ encodeValue (Cost.Ram.Lang.depFin3 a b c i))) _
   rw [e]
   exact h'.of_eq (by simp only [List.length_cons, List.length_nil, Nat.reduceAdd]; omega)
 
@@ -286,4 +288,4 @@ theorem bvOfNat {w : ℕ} [MachineEncoding (BitVec w)]
 
 end
 
-end LeanVM.Ram.Rule
+end Cost.Ram.Rule

@@ -9,7 +9,7 @@ import Executable.Statement.ExecutableProver
 
 namespace ZkvmTests.Statement.OldStatement
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Iop
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Iop Common
 
 /-- **The executable prover is a compiled script**: on a valid execution within the verifier's
 size cap, at a rate exponent `1 ≤ ρ ≤ 4`, `LeanVM.Prover.prove` over any permutation in any monad

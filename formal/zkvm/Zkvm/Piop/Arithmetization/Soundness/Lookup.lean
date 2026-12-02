@@ -51,7 +51,7 @@ empty.
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters
+open LeanVM.Parameters Common.Parameters
 
 /-! ## Lemma 6.3 -/
 

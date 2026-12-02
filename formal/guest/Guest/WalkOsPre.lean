@@ -28,7 +28,8 @@ public import Guest.Functions.Bits.QueryWindowsAll
 namespace LeanVM.Guest.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Guest.Functions.Whir LeanVM.Guest.Value LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Guest.Functions.Whir LeanVM.Guest.Value LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 

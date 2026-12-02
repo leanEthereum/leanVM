@@ -23,7 +23,7 @@ not every constant of the body. Both are first-atom tries (`TabOk`), which is al
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core Common.Parameters
 open LeanVM.Guest.Exec (Trie)
 open LeanVM.Guest.Check (getF setF)
 

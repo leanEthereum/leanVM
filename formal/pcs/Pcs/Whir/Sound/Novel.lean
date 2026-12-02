@@ -46,8 +46,7 @@ messages make the same claims.
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Finset Polynomial CompPoly
-  CMlPolynomialEval
+open Common.Parameters Finset Polynomial CompPoly CMlPolynomialEval
 
 @[expose] public section
 
@@ -369,7 +368,7 @@ novel-basis coefficients at a domain point from the values `Ŵ_i(x)` (`subspaceA
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Pcs.Verifier Finset Polynomial
+open Common.Parameters Pcs.Verifier Finset Polynomial
 
 @[expose] public section
 

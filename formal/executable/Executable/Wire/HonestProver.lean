@@ -27,9 +27,11 @@ The pruning idea and its formalization on leanerVM's main branch are scaraven's
 
 namespace LeanVM.Wire
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Common
+  Common.Parameters
 open LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.KeccakHash
+  Common.Transcript
+open LeanVM.Protocol.EndToEnd.Complete Common.KeccakHash
 open LeanVM.Prover (proveWithHash witness? witness?_spec isSome_witness?_iff corr_honestScript traceSizes traceWitness childFor_trace)
 open Snark.Prover (runScript_corr runScript_eq_proveM)
 

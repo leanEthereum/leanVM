@@ -25,7 +25,7 @@ Over the deployed table at most four subsets are tried (`SubsetsCheck`).
 
 namespace Pcs.Whir.Fast
 
-open LeanVM.Parameters Pcs.Whir.Sound Polynomial
+open Common.Parameters Pcs.Whir.Sound Polynomial
 
 @[expose] public section
 

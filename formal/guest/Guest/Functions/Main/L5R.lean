@@ -24,10 +24,12 @@ within `l5ChainB`, the callees `CompleteAtDTBR`. `VerifySubGoalsTBR`, `ChildList
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Guest.Value.Keccak Common.Parameters
 open LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
-open LeanVM.Protocol.Verifier (gen)
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node Common Common.KeccakHash
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest (GuestLimits)
 open LeanVM.Guest.Functions.Da (SlOk slEvs_holds regionL_of_mem limb0_gen_pow_mul exists_of_length_succ

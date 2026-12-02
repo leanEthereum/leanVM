@@ -54,8 +54,8 @@ leanVM is an instance: its verifier is the argument of leanVM's polynomial IOP w
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Protocol
-open LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.Transcript Iop Common.Parameters
+open Common.KeccakHash
 open Iop.Prover (Script)
 open OracleComp OracleSpec
 open Common (RandomPermutationOracles OracleQueryLog queryPermutation)

@@ -30,7 +30,7 @@ escapes it when it escapes for one candidate:
 
 namespace Snark.Gadgets
 
-open LeanVM.Parameters OracleComp Iop
+open Common.Parameters OracleComp Iop
 open scoped ENNReal NNReal
 
 @[expose] public section

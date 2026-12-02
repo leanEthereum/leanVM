@@ -15,9 +15,11 @@ instructions, programs, public inputs and executions, and of proofs: the inputs 
 
 namespace LeanVM.CostMachine
 
+open Cost.Machine
+
 @[expose] public section
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop
+open LeanVM.Parameters LeanVM.Semantics Common.Transcript Iop
 
 instance : Encode DerefMode := .via (·.ctorIdx)
 instance : Encode KeccakOutputCells := .via (·.ctorIdx)

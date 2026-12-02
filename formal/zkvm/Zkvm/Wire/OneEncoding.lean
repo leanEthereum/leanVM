@@ -168,8 +168,8 @@ The pruning idea is scaraven's (https://github.com/scaraven).
 
 namespace LeanVM.Wire
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile Iop LeanVM.Wire.PruneList
+open Common.Parameters Common LeanVM.Protocol Common.KeccakHash
+open LeanVM.Protocol.Compile Iop LeanVM.Wire.PruneList Common.Transcript
 
 namespace Prune
 
@@ -579,8 +579,8 @@ The pruning idea and its formalization on leanerVM's main branch are scaraven's
 
 namespace LeanVM.Wire
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile
+open Common.Parameters Common LeanVM.Protocol Common.KeccakHash
+open LeanVM.Protocol.Compile Common.Transcript
 
 /-- The number of zero words common to the fronts of the leaves, as `Prover.phaseToBytes`
 computes it: the least, over the leaves, of the length of the leaf's leading run of zeros; `0` for
@@ -1159,8 +1159,8 @@ The pruning idea and its formalization on leanerVM's main branch are scaraven's
 
 namespace LeanVM.Wire
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile
+open Common.Parameters Common LeanVM.Protocol Common.KeccakHash
+open LeanVM.Protocol.Compile Common.Transcript
 
 @[expose] public section
 
@@ -1487,8 +1487,8 @@ The pruning idea and its formalization on leanerVM's main branch are scaraven's
 
 namespace LeanVM.Wire
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile
+open Common.Parameters Common LeanVM.Protocol Common.KeccakHash
+open LeanVM.Protocol.Compile Common.Transcript
 
 public section
 
@@ -1673,8 +1673,8 @@ The pruning idea and its formalization on leanerVM's main branch are scaraven's
 
 namespace LeanVM.Wire
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile
+open Common.Parameters Common LeanVM.Protocol Common.KeccakHash
+open LeanVM.Protocol.Compile Common.Transcript
 
 public section
 
@@ -1862,8 +1862,8 @@ public section
 
 namespace LeanVM.Wire
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile Iop
+open Common.Parameters Common LeanVM.Protocol Common.KeccakHash
+open LeanVM.Protocol.Compile Iop Common.Transcript
 
 /-! ## The transcribed decoding is the one with a hash -/
 
@@ -1983,8 +1983,8 @@ public section
 
 namespace LeanVM.Wire
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile Iop
+open Common.Parameters Common LeanVM.Protocol Common.KeccakHash
+open LeanVM.Protocol.Compile Iop Common.Transcript
 
 /-- **One encoding from the siblings' step**: for a phase `readPhase` accepted, the siblings
 written for the paths it unprunes to are the ones it carries. -/

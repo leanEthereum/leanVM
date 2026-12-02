@@ -13,8 +13,9 @@ public import Guest.Facts.BytecodeShape
 
 namespace LeanVM.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Common Common.Parameters
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Node Common.Grinding
+  Common.Transcript
 
 @[expose] public section
 

@@ -51,7 +51,7 @@ extensions.
 
 namespace Snark
 
-open LeanVM.Parameters Iop Iop.VerifierProgram
+open Common.Parameters Iop Iop.VerifierProgram
 open Iop.PolyCommitment (oodError)
 open CompPoly CMlPolynomialEval
 open scoped ENNReal

@@ -12,7 +12,7 @@ leanSPHINCS signature's layers read through `layerAt` and the decoder's memory v
 compiled by hand (`ram_given`, `Zkvm/Cost/Rules/Flat.lean`).
 -/
 
-namespace LeanVMTests.Ram.Chains
+namespace CostTests.Ram.Chains
 
 open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Semantics LeanVM.Ram.Lang.Flat
 
@@ -46,78 +46,75 @@ ram_compile memSizeC := memSize
 /--
 info: readExecutionC.price_eq : ∀ (prog : LeanIsaProgram) (a : Array ℕ) (i : ℕ),
   readExecutionC.price prog a i =
-    ((LeanVM.Ram.Price.arrSize + LeanVM.Ram.Price.op PrimitiveOperation.lessThan i a.size +
-              if i < a.size then LeanVM.Ram.Price.arrGet + LeanVM.Ram.Price.ctor 1 else 0) +
-            LeanVM.Ram.Price.case +
+    ((Cost.Ram.Price.arrSize + Cost.Ram.Price.op Cost.Ram.Lang.PrimitiveOperation.lessThan i a.size +
+              if i < a.size then Cost.Ram.Price.arrGet + Cost.Ram.Price.ctor 1 else 0) +
+            Cost.Ram.Price.case +
           Option.casesOn a[i]? 0 fun val ↦
-            (LeanVM.Ram.Price.op PrimitiveOperation.add i 1 +
-                      LeanVM.Ram.Auto.LeanVM.Ram.Lang.Flat.readMemory.c0.price val a (i + 1) +
-                    LeanVM.Ram.Price.call 3 +
+            (Cost.Ram.Price.op Cost.Ram.Lang.PrimitiveOperation.add i 1 +
+                      Cost.Ram.Auto.LeanVM.Ram.Lang.Flat.readMemory.c0.price val a (i + 1) +
+                    Cost.Ram.Price.call 3 +
                   Option.casesOn (readMemory val a (i + 1)) 0 fun val_1 ↦
                     (Prod.casesOn val_1 fun fst snd ↦
-                        ((LeanVM.Ram.Price.arrSize + LeanVM.Ram.Price.op PrimitiveOperation.lessThan
-                          snd a.size +
-                        if snd < a.size then LeanVM.Ram.Price.arrGet + LeanVM.Ram.Price.ctor 1 else
-                          0) +
-                        LeanVM.Ram.Price.case +
-                        Option.casesOn a[snd]? 0 fun val ↦
-                        LeanVM.Ram.Price.ctor 3 + LeanVM.Ram.Price.op PrimitiveOperation.add snd 1 +
-                        LeanVM.Ram.Price.ctor 2 +
-                        LeanVM.Ram.Price.ctor 1 +
-                        LeanVM.Ram.Price.fields 1) +
-                        LeanVM.Ram.Price.case +
-                        LeanVM.Ram.Price.fields 2) +
-                        LeanVM.Ram.Price.case +
-                      LeanVM.Ram.Price.fields 1) +
-                LeanVM.Ram.Price.case +
-              LeanVM.Ram.Price.fields 1) +
-        LeanVM.Ram.Price.case +
-      LeanVM.Ram.Price.body
+                          ((Cost.Ram.Price.arrSize +
+                                      Cost.Ram.Price.op Cost.Ram.Lang.PrimitiveOperation.lessThan snd a.size +
+                                    if snd < a.size then Cost.Ram.Price.arrGet + Cost.Ram.Price.ctor 1 else 0) +
+                                  Cost.Ram.Price.case +
+                                Option.casesOn a[snd]? 0 fun val ↦
+                                  Cost.Ram.Price.ctor 3 + Cost.Ram.Price.op Cost.Ram.Lang.PrimitiveOperation.add snd 1 +
+                                        Cost.Ram.Price.ctor 2 +
+                                      Cost.Ram.Price.ctor 1 +
+                                    Cost.Ram.Price.fields 1) +
+                              Cost.Ram.Price.case +
+                            Cost.Ram.Price.fields 2) +
+                        Cost.Ram.Price.case +
+                      Cost.Ram.Price.fields 1) +
+                Cost.Ram.Price.case +
+              Cost.Ram.Price.fields 1) +
+        Cost.Ram.Price.case +
+      Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @readExecutionC.price_eq
 /--
-info: layerAtC.costSpec : ∀ (P : MachineProgram),
-  Includes P layerAtC.costDeps →
+info: layerAtC.costSpec : ∀ (P : Cost.Ram.Lang.MachineProgram),
+  Cost.Ram.Lang.Includes P layerAtC.costDeps →
     ∀ (σ : Sphincs.Signature) (i : Sphincs.Layer),
-      LeanVM.Ram.RunsBody P layerAtC.costIdx [encodeValue σ, encodeValue i] (encodeValue (layerAt σ
-        i))
-        (layerAtC.price σ i)
+      Cost.Ram.RunsBody P layerAtC.costIdx [Cost.Ram.Lang.encodeValue σ, Cost.Ram.Lang.encodeValue i]
+        (Cost.Ram.Lang.encodeValue (layerAt σ i)) (layerAtC.price σ i)
 -/
 #guard_msgs (whitespace := lax) in
 #check @layerAtC.costSpec
 /--
 info: flatSphincsSignatureC.price_eq : ∀ (σ : Sphincs.Signature) (tail : List ℕ),
   flatSphincsSignatureC.price σ tail =
-    LeanVM.Ram.Price.field + LeanVM.Ram.Price.closure 1 + flatSphincsLayersFromC.price σ 0 tail +
-              LeanVM.Ram.Price.call 3 +
+    Cost.Ram.Price.field + Cost.Ram.Price.closure 1 + flatSphincsLayersFromC.price σ 0 tail +
+              Cost.Ram.Price.call 3 +
             flatForsFromC.price σ.forsOpening
-              (fun a ↦ flatSphincsSignatureC.lam0.price σ a + LeanVM.Ram.Price.capture 1) 0
+              (fun a ↦ flatSphincsSignatureC.lam0.price σ a + Cost.Ram.Price.capture 1) 0
               (flatSphincsLayersFrom σ 0 tail) +
-          LeanVM.Ram.Price.call 3 +
-        LeanVM.Ram.Price.ctor 2 +
-      LeanVM.Ram.Price.body
+          Cost.Ram.Price.call 3 +
+        Cost.Ram.Price.ctor 2 +
+      Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @flatSphincsSignatureC.price_eq
 /--
-info: memoryVectorC.costSpec : ∀ (P : MachineProgram),
-  Includes P memoryVectorC.costDeps →
+info: memoryVectorC.costSpec : ∀ (P : Cost.Ram.Lang.MachineProgram),
+  Cost.Ram.Lang.Includes P memoryVectorC.costDeps →
     ∀ {κ : ℕ} (L : MemoryImage κ),
-      LeanVM.Ram.RunsBody P memoryVectorC.costIdx [encodeValue κ, encodeValue L] (encodeValue
-        (memoryVector L))
-        (memoryVectorC.price L)
+      Cost.Ram.RunsBody P memoryVectorC.costIdx [Cost.Ram.Lang.encodeValue κ, Cost.Ram.Lang.encodeValue L]
+        (Cost.Ram.Lang.encodeValue (memoryVector L)) (memoryVectorC.price L)
 -/
 #guard_msgs (whitespace := lax) in
 #check @memoryVectorC.costSpec
 /--
 info: memSizeC.price_eq : ∀ (p : ℕ × MemoryImage 2),
   memSizeC.price p =
-    LeanVM.Ram.Price.field + memoryVectorC.price p.2 + LeanVM.Ram.Price.call 2 +
-      LeanVM.Ram.Price.arrSize +
-      LeanVM.Ram.Price.body
+    Cost.Ram.Price.field + memoryVectorC.price p.2 + Cost.Ram.Price.call 2 +
+      Cost.Ram.Price.arrSize +
+      Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @memSizeC.price_eq
 
-end LeanVMTests.Ram.Chains
+end CostTests.Ram.Chains

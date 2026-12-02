@@ -28,9 +28,11 @@ public import Guest.Functions.Sig.SphincsSig
 
 namespace LeanVM.Guest.Functions.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value Common
+  Common.Parameters
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier (eOfNat)
+open Common.Parameters
+open Common.Parameters (eOfNat)
 open HashSig HashSig.OverPermutation
 open Sphincs Sphincs.Verification
 

@@ -17,9 +17,12 @@ extractor run (`extractFD`: the parts' links, `LinkAsm*.lean`), the execution fl
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto.LeanVM.Ram.Lang.Flat LeanVM.Ram.Extractor Snark
-open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.Parameters LeanVM.Semantics
+open Cost.Ram.Price Cost.Ram.Price.Ext
+
+open LeanVM.Ram.Price Cost.Ram.Auto.LeanVM.Ram.Lang.Flat LeanVM.Ram.Extractor Snark
+open Cost.Ram.Lang
+open Cost.Ram.Lang (PrimitiveOperation)
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 @[expose] public section
 
@@ -28,7 +31,7 @@ open LeanVM.Parameters LeanVM.Semantics
 /-- `flatMemoryFrom`'s loop from `i`, each word within `c` and a closure. -/
 theorem flatMemoryFrom_le {n : ℕ} (f : Fin n → E) (pf : Fin n → ℕ) {c : ℕ} (tail : List ℕ)
     (hn : n < 2 ^ 64) (h : ∀ j, pf j ≤ c + capture cap) :
-    ∀ k i, n - i = k → flatMemoryFrom.c0.price f pf i tail ≤ k * (c + 2 * step) + stop
+    ∀ k i, n - i = k → flatMemoryFrom.c0.price f pf i tail ≤ k * (c + 2 * Ext.step) + stop
   | 0, i, hk => by
     have := op_lt_le_word (a := i) hn
     rw [flatMemoryFrom.c0.price_eq, dite_eq_right_of_eq_false (by simp; omega)]
@@ -64,18 +67,18 @@ flattened on a memory of at most `2^μ` words. -/
 theorem extractorFlatD_price_le_of (prog : LeanIsaProgram) (input : PublicInput)
     (T : OracleQueryLog) (π : Proof)
     (hA : (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).length < 2 ^ 190)
-    {X μ : ℕ} (hX : extractFDC.price Ram.Dict.empty prog input (permutationQueries T) π ≤ X)
-    (hκ : ∀ t, (extractFD Ram.Dict.empty prog input (permutationQueries T) π).2 = some t →
+    {X μ : ℕ} (hX : extractFDC.price Cost.Ram.Dict.empty prog input (permutationQueries T) π ≤ X)
+    (hκ : ∀ t, (extractFD Cost.Ram.Dict.empty prog input (permutationQueries T) π).2 = some t →
       t.logMemorySize ≤ μ ∧ t.logMemorySize < 64) :
-    extractorFlatDC.price Ram.Dict.empty
+    extractorFlatDC.price Cost.Ram.Dict.empty
         (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray ≤
-      1100 * (CostMachine.encode prog).length +
-        1000 * ((permutationQueries T).flatMap CostMachine.encode).length +
-        1800 * (CostMachine.encode π).length + X + 2 ^ μ * 1200 + 9000 := by
+      1100 * (Cost.Machine.encode prog).length +
+        1000 * ((permutationQueries T).flatMap Cost.Machine.encode).length +
+        1800 * (Cost.Machine.encode π).length + X + 2 ^ μ * 1200 + 9000 := by
   have hr := readExtractorInput_price_le prog input T π hA
   rw [extractorFlatDC.price_eq, LeanVM.Ram.Lang.Flat.readExtractorInput_encode]
   dsimp only
-  rcases he : extractFD Ram.Dict.empty prog input (permutationQueries T) π with ⟨d', _ | t⟩
+  rcases he : extractFD Cost.Ram.Dict.empty prog input (permutationQueries T) π with ⟨d', _ | t⟩
   · dsimp only
     price_omega
   · have h := hκ t (by rw [he])

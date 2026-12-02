@@ -35,6 +35,7 @@ writes `his[w + 1] · g^8 + k` (the top window `k`) where the hinted `his[w]` is
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Value LeanVM.Protocol.Verifier Iop
+  Common.Parameters
 
 @[expose] public section
 

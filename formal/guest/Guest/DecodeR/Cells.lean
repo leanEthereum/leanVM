@@ -82,7 +82,7 @@ def siteList (a : Array ℕ) (n : ℕ) : List ℕ := (List.range n).map (siteAt 
 
 section Fused
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Ram
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Ram Common.Parameters Cost.Ram
 
 variable {κ : ℕ}
 

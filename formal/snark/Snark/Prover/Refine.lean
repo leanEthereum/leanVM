@@ -34,9 +34,8 @@ Along a history whose walk ends at the runner's node (`Hs.walk h = S`), they are
 
 namespace Snark.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Iop.Prover
-open Snark.Rom LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier
+open Common.Parameters Common Common.Transcript Iop Iop.Prover
+open Snark.Rom Common.KeccakHash
 open OracleComp OracleSpec
 
 @[expose] public section

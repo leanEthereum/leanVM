@@ -27,7 +27,8 @@ pointer run's offsets by `qNeed_spec`).
 
 namespace LeanVM.Guest.CoreMode.HLoc
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.CoreMode
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  LeanVM.Guest.CoreMode Common.Parameters
 open LeanVM.Guest.Local
 open LeanVM.Guest.Exec (natSeq_eq)
 

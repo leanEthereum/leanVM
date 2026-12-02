@@ -12,10 +12,12 @@ The arguments forwarded into the callee's frame (`fwdArgs_spec`), a closure's ca
 in front of them (`copyLoop_spec`), the return address and the jump (`callCoreI_spec`).
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation limbs_mono one_le_limbs)
-open LeanVM.CostMachine (Instruction Program State Op limbs)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation limbs_mono one_le_limbs)
+open Cost.Machine
+open Cost.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
 
@@ -358,4 +360,4 @@ theorem CodeAt.of_eq {Q : Program} {pc pc' : ℕ} {code : List Instruction} (h :
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

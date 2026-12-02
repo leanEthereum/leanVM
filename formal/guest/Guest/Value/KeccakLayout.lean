@@ -37,7 +37,8 @@ is `absorbBlock` (`keccak_block`).
 
 namespace LeanVM.Guest.Value.Keccak
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Snark.KeccakHash Common
+  Common.Parameters
 open LeanVM.Guest.Value.KeccakEval
 
 @[expose] public section

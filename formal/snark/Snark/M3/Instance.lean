@@ -32,7 +32,7 @@ Written from the specification; nothing here transcribes Rust.
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics CompPoly CPoly CMlPolynomialEval Iop
+open Common.Parameters Common CompPoly CPoly CMlPolynomialEval Iop
 
 @[expose] public section
 

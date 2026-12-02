@@ -13,10 +13,14 @@ selectors off the lane table: **`sphincsSig_le`**.
 
 namespace LeanVM.Ram.Price.Dec
 
+open Cost.Ram Cost.Ram.Price
+
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder
-open LeanVM.Ram.Auto LeanVM.Ram.Auto.LeanVM.Guest.DecodeR
-open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR _root_.LeanVM.Protocol.Verifier LeanVM.Ram.Auto.LeanVM.Protocol.Verifier
-open LeanVM.Ram.Lang (PrimitiveOperation)
+open Cost.Ram.Auto Cost.Ram.Auto.LeanVM.Guest.DecodeR
+open _root_.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR _root_.LeanVM.Protocol.Verifier
+  Cost.Ram.Auto.LeanVM.Protocol.Verifier Common.Parameters
+open Cost.Ram.Lang
+open Cost.Ram.Lang (PrimitiveOperation)
 
 @[expose] public section
 
@@ -60,7 +64,7 @@ theorem forsR_le (sec fs : Array E) {c : ℕ} (hc : c < 24) :
   have e10 : Sphincs.forsTreeHeight = 10 := rfl
   have := cellNat_le (sec.getD c 0)
   have hf : ∀ {α : Type} (f : Fin Sphincs.forsTreeHeight → α),
-      LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f
+      Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.ofFnFrom.c0.price f
         (fun z ↦ forsR.c0.lam0.price fs c z + capture 2) 0 ≤
           Sphincs.forsTreeHeight * (757 + Ext.step) + last := fun f ↦
     Sharp.ofFnFrom_le_const (by decide) f _ fun z ↦ by
@@ -84,9 +88,9 @@ theorem spLayerR_le (ws ps cs : Array E) {l : ℕ} (hl : l < 3) (layer : Sphincs
     split <;> decide
   have e3 : Sphincs.layerCount = 3 := rfl
   have := layer.isLt
-  have hlh : LeanVM.Ram.Auto.Sphincs.layerHeight.c0.price layer ≤ 76 := by
+  have hlh : Cost.Ram.Auto.Sphincs.layerHeight.c0.price layer ≤ 76 := by
     have := Ext.op_le_word (o := .equal) (a := layer.val) (b := 2) (by omega) (by omega) (by decide)
-    rw [LeanVM.Ram.Auto.Sphincs.layerHeight.c0.price_eq]
+    rw [Cost.Ram.Auto.Sphincs.layerHeight.c0.price_eq]
     link_norm
     split <;> omega
   have hc := Guest.Functions.Sig.cellNat_lt (ws.getD (2 + 5 * l) 0)
@@ -96,7 +100,7 @@ theorem spLayerR_le (ws ps cs : Array E) {l : ℕ} (hl : l < 3) (layer : Sphincs
       2 ^ 32 := by
     unfold LeanVM.Guest.Functions.Sig.beWordAt; omega
   have h64 : ∀ {α : Type} (f : Sphincs.ChainIndex → α),
-      LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f
+      Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.ofFnFrom.c0.price f
         (fun i ↦ spLayerR.c0.lam0.price cs i + capture 1) 0 ≤
           Sphincs.chainCount * (113 + Ext.step) + last := fun f ↦
     Sharp.ofFnFrom_le_const (by decide) f _ fun i ↦ by
@@ -105,7 +109,7 @@ theorem spLayerR_le (ws ps cs : Array E) {l : ℕ} (hl : l < 3) (layer : Sphincs
       link_norm
       omega
   have hp : ∀ {α : Type} (f : Fin (Sphincs.layerHeight layer) → α),
-      LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f
+      Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.ofFnFrom.c0.price f
         (fun j ↦ spLayerR.c0.lam1.price ps l layer j + capture 3) 0 ≤
           Sphincs.layerHeight layer * (791 + Ext.step) + last := fun f ↦
     Sharp.ofFnFrom_le_const (by omega) f _ fun j ↦ by
@@ -245,7 +249,7 @@ theorem sphincsSig_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : Tabs
   have e24 : Sphincs.forsTreeCount = 24 := rfl
   have e3 : Sphincs.layerCount = 3 := rfl
   have hfors : ∀ {α : Type} (f : Sphincs.ForsTreeIndex → α) (c0 c1 : Array E),
-      LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f
+      Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.ofFnFrom.c0.price f
         (fun c ↦ sphincsSigRC.lam0.price c0 c1 c + capture 2) 0 ≤
           Sphincs.forsTreeCount * (12735 + Ext.step) + last := fun f c0 c1 ↦
     Sharp.ofFnFrom_le_const (by decide) f _ fun c ↦ by
@@ -254,8 +258,8 @@ theorem sphincsSig_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : Tabs
       rw [sphincsSigRC.lam0.price_eq]
       link_norm
       omega
-  have hon : ∀ a, a < 3 → LeanVM.Ram.Auto.Fin.ofNat.c2.price a ≤ 47 := fun a ha ↦ by
-    rw [LeanVM.Ram.Auto.Fin.ofNat.c2.price_eq]
+  have hon : ∀ a, a < 3 → Cost.Ram.Auto.Fin.ofNat.c2.price a ≤ 47 := fun a ha ↦ by
+    rw [Cost.Ram.Auto.Fin.ofNat.c2.price_eq]
     bound_ops
     link_norm
     omega

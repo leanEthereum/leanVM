@@ -24,7 +24,8 @@ exact (`gpw_pathExact`), and `g_power_of_word` is in `ExactOk`.
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (eOfNat)
+open Common.Parameters
+open Common.Parameters (eOfNat)
 
 @[expose] public section
 

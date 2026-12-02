@@ -21,8 +21,8 @@ open Snark Snark.Prover
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-  LeanVM.Protocol.Compile Iop
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile
+  Iop Common Common.Transcript
 
 open LeanVM.Protocol.Verifier
 
@@ -52,7 +52,7 @@ end LeanVM.Prover
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash
 
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Snark.Rom
 

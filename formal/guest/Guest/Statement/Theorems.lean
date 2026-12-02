@@ -17,7 +17,7 @@ namespace Guest.Statement
 
 /-- **The end theorems of the guest program**, for the guest decoder program, a cost-machine program
 (`cost/Cost/Statement/Machine.lean`), named at every use. -/
-structure Theorems (guestWitnessDecoder : LeanVM.CostMachine.Program) : Prop where
+structure Theorems (guestWitnessDecoder : Cost.Machine.Program) : Prop where
   /-- Every valid execution of the guest program decodes, by the decoder program, to an IV, a
   statement whose digest is the public input, and a witness holding it (`LeanVmGuest.lean`). -/
   guestKnowledgeSoundness : LeanVM.Node.GuestKnowledgeSoundness guestWitnessDecoder

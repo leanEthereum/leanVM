@@ -23,8 +23,10 @@ obligations as the unbounded form (`vk_obl`).
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters
 open LeanVM.Protocol.KeccakGkr
 
 @[expose] public section
@@ -38,11 +40,11 @@ def VkCompleteAtBK (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ Bvk : ℕ
     CompleteAtB fs cert κ fn_idx% «verify_keccak»
       [(curE, xs), (chiE, chis), (olE, outs), (zvE, op), (zvE + qkeccakVarsCap, point),
         (slE, slices), (tbE, winTabWords)]
-      (f ++ [ofK (Parameters.addressOfIndex curE), gen ^ τ, ofK (Parameters.addressOfIndex chiE),
-        ofK (Parameters.addressOfIndex olE), ofK (Parameters.addressOfIndex zvE),
-        ofK (Parameters.addressOfIndex slE), ofK (Parameters.addressOfIndex tbE),
-        ofK (Parameters.addressOfIndex stE)])
-      (Returns (capOf s'.perm ++ [ofK (Parameters.addressOfIndex curE) * gen ^ xs.length, word]))
+      (f ++ [ofK (Common.Parameters.addressOfIndex curE), gen ^ τ, ofK (Common.Parameters.addressOfIndex chiE),
+        ofK (Common.Parameters.addressOfIndex olE), ofK (Common.Parameters.addressOfIndex zvE),
+        ofK (Common.Parameters.addressOfIndex slE), ofK (Common.Parameters.addressOfIndex tbE),
+        ofK (Common.Parameters.addressOfIndex stE)])
+      (Returns (capOf s'.perm ++ [ofK (Common.Parameters.addressOfIndex curE) * gen ^ xs.length, word]))
       Bvk
 
 /-- `verify_keccak`'s words at `BytecodeLevel.fs`. -/

@@ -26,8 +26,10 @@ loading from `R` only. `ptrIn_ofK`: a run from `g^b` lies in `R` when `b ..< b +
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Lift
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 
 @[expose] public section
 
@@ -57,12 +59,12 @@ theorem ptrIn_mono {R : ℕ → Prop} {p : E} {B B' : ℕ} (h : PtrIn R p B) (hl
 /-- A run from `p·g^j` lies inside the run from `p`. -/
 theorem ptrIn_mul {R : ℕ → Prop} {p : E} {j B : ℕ} (h : PtrIn R p (j + B)) :
     PtrIn R (p * gen ^ j) B := by
-  have hg : Parameters.addressOfIndex j ≠ 0 := pow_ne_zero _ g_ne_zero
+  have hg : Common.Parameters.addressOfIndex j ≠ 0 := pow_ne_zero _ g_ne_zero
   refine ⟨by rw [gen_pow_eq_ofK]; exact (isInK_mul_ofK hg).mpr h.1, fun off hoff ↦ ?_⟩
   obtain ⟨i, hi, hr⟩ := h.2 (j + off) (by omega)
   refine ⟨i, ?_, hr⟩
-  rw [gen_pow_eq_ofK, limb0_mul_ofK _, mul_assoc, Parameters.addressOfIndex,
-      Parameters.addressOfIndex,
+  rw [gen_pow_eq_ofK, limb0_mul_ofK _, mul_assoc, Common.Parameters.addressOfIndex,
+      Common.Parameters.addressOfIndex,
     ← pow_add]
   exact hi
 

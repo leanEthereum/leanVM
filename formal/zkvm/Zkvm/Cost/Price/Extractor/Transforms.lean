@@ -27,15 +27,18 @@ The bounds, `N = m + R`:
 
 namespace LeanVM.Ram.Price.Ext
 
+open Cost.Ram.Price Cost.Ram.Price.Ext
+
 open LeanVM.Ram.Price
 
+open Cost.Ram in
 /-- The constructs' prices as numerals (`A = 3`), the loops in closed form. -/
 macro "price_norm" : tactic => `(tactic| simp only [Price.word, Price.fetch, Price.put,
   Price.leaf, Price.ctor, Price.closure, Price.field, Price.letIn, Price.fields, Price.case,
   Price.call, Price.body, Price.capture, Price.apply, Price.arrSize, Price.arrGet,
   Price.arrOfList, Price.arrToList, Price.arrReplicate, Price.kMul, A, cap, lam, natCase, step,
   stop, kmul, kInv,
-  testBit, get, eAdd, eMul, eEq, ofFn, loop, range, mapArr] at *)
+  testBit, Ext.get, eAdd, eMul, eEq, ofFn, loop, range, mapArr] at *)
 
 @[expose] public section
 
@@ -115,7 +118,7 @@ def prodRangeM : ℕ → ℕ
   | n + 1 => prodRangeM n + call 2 + lam + 2 * word + kmul + natCase + body
 
 /-- `subspacePoly i a`: `2^i` factors. -/
-def subspacePolyM (i : ℕ) : ℕ := call 2 + 2 * word + closure cap + prodRangeM (2 ^ i) + body
+def subspacePolyM (i : ℕ) : ℕ := call 2 + 2 * word + Cost.Ram.Price.closure cap + prodRangeM (2 ^ i) + body
 
 /-- A twiddle of `novelTwiddles`: its point, `W_i` there, the normalization. -/
 def twE (i : ℕ) : ℕ := call 2 + subspacePolyM i + 5 * word + kmul

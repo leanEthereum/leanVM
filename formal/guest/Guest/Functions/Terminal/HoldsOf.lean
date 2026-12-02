@@ -32,8 +32,9 @@ discharged in `Terminal/Holds`), as are the selectors (`column_selector_Spec`,
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.Verifier Iop Finset
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Guest.Functions Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Verifier Iop Finset Common.Parameters
 
 @[expose] public section
 

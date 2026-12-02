@@ -28,7 +28,7 @@ unfolding the rest of its block; the `vc` tactic (`VcTactic.lean`) applies them 
 
 namespace LeanVM.Guest.Core
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common Common.Parameters
 
 @[expose] public section
 

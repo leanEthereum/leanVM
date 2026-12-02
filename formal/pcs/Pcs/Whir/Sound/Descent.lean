@@ -27,8 +27,7 @@ pull-backs gives the descent the agreement-set extractor computes:
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Iop Pcs.Verifier
-  Polynomial Finset
+open Common.Parameters Iop Pcs.Verifier Polynomial Finset
 
 @[expose] public section
 

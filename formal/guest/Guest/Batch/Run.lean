@@ -24,7 +24,8 @@ the challenges.
 
 namespace LeanVM.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Snark
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Snark Common
+  Common.Parameters Common.Transcript
 open LeanVM.Protocol.Verifier Iop LeanVM.Node
 
 @[expose] public section

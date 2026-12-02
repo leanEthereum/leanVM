@@ -19,8 +19,10 @@ public import Guest.Functions.Main.MainPushes
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Protocol.KeccakHash (digestCells)
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node Common Common.Parameters
+open Common.KeccakHash
+open Common.KeccakHash (digestCells)
 
 @[expose] public section
 

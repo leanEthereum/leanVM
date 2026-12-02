@@ -30,8 +30,10 @@ the crate) is computed level by level (`treeRoot_range`), and `dualAt` is LeanDA
 
 namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Guest.Value.Keccak Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common Common.KeccakHash
 open LeanVM.Guest.Functions.Digest
 
 @[expose] public section
@@ -107,7 +109,7 @@ end
 /-! ## The witness -/
 
 theorem keccak_eq (l : List UInt8) :
-    LeanVM.Da.keccak256Bytes l = LeanVM.Protocol.Digest256.toBytes (keccak256 l) := rfl
+    LeanVM.Da.keccak256Bytes l = Common.Digest256.toBytes (keccak256 l) := rfl
 
 theorem countCells_bytes_all :
     (List.range (LeanDa.maxRows + 1)).all
@@ -146,7 +148,7 @@ theorem opens_of {r L : ℕ} {syms : ℕ → ℕ → List E} {z : E} (hr1 : 1 �
     exact hrow i
   -- a row's blob root
   have hblob : ∀ i < r, LeanDa.listBlobRootWithHash LeanVM.Da.keccak256Bytes
-      ((List.range 128).flatMap (syms i)) = LeanVM.Protocol.Digest256.toBytes (mRoot 7 (cellD syms i)) := by
+      ((List.range 128).flatMap (syms i)) = Common.Digest256.toBytes (mRoot 7 (cellD syms i)) := by
     intro i hi
     rw [LeanDa.listBlobRootWithHash, show LeanDa.cellsPerRow = 2 ^ 7 from rfl, treeRoot_range,
       toBytes_mRoot]
@@ -161,7 +163,7 @@ theorem opens_of {r L : ℕ} {syms : ℕ → ℕ → List E} {z : E} (hr1 : 1 �
       hlen, hL]
     have hlist : (daRows r syms).map (LeanDa.listBlobRootWithHash LeanVM.Da.keccak256Bytes) ++
         List.replicate (2 ^ L - r) (LeanDa.paddingBlobRootWithHash LeanVM.Da.keccak256Bytes) =
-        (List.range (2 ^ L)).map (LeanVM.Protocol.Digest256.toBytes ∘ blobLeaf r syms) := by
+        (List.range (2 ^ L)).map (Common.Digest256.toBytes ∘ blobLeaf r syms) := by
       refine List.ext_getElem (by simp [hlen]; omega) fun i h1 h2 => ?_
       simp only [List.length_map, List.length_range] at h2
       rw [List.getElem_map, List.getElem_range, Function.comp_apply, blobLeaf]

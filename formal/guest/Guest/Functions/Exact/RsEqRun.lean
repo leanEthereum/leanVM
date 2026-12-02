@@ -27,7 +27,8 @@ holds, the product of the six factors is the `g`-power (`bitFactor_pow8`): its o
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 
 @[expose] public section
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Forbid an import of a project the importing project does not require.
+"""Forbid an import of a project the importing project does not require, and the instance's names in the
+generic layers.
 
   python3 -I tools/layering-scan.py FORMAL_DIR [PATH...]
 
@@ -16,7 +17,9 @@ Fails, listing each hit as `file:line: import`, on:
 * a root two projects declare, and a local `require` that names no project;
 * in a statement, a file under `FORMAL_DIR/P/R/Statement/` (`R` a root of `P`), an import of anything but
   Mathlib, VCVio, CompPoly, FastFields and the projects' statements (`R'.Statement.*`), and an `import all`
-  of anything but the guest's data (`Guest.Statement.Data.*`, from the guest's statement alone).
+  of anything but the guest's data (`Guest.Statement.Data.*`, from the guest's statement alone);
+* in the generic layers (`GENERIC`: `common`, `cost`, `iop`, `pcs`, `snark`), a name of the instance: the
+  word `LeanVM` in a `.lean` file's code (its comments blanked), a namespace or name of leanVM's own.
 
 The imports are read from each file's header (`module`, then `public`, `meta`, `import`, `all` and the
 module names), past comments, so an `import` in a docstring passes; guillemet names (`A.«/-»`) are names,
@@ -33,6 +36,9 @@ IDENT = re.compile(r"(?:«[^»]*»|[^\s.«»/()\[\]{},:;\-][^\s.«»/()\[\]{},:;
 HEADER_WORDS = {"module", "public", "private", "meta", "all"}
 # What a statement may import besides the projects' statements.
 STATEMENT_EXTERNAL = {"Mathlib", "VCVio", "CompPoly", "FastFields"}
+# The layers below the instance, which name none of it.
+GENERIC = {"common", "cost", "iop", "pcs", "snark"}
+INSTANCE = re.compile(r"LeanVM")
 # The guest's data, the one `import all` of a statement, and the statement that may write it.
 DATA, DATA_IMPORTER = "Guest.Statement.Data.", os.path.join("guest", "Guest", "Statement")
 
@@ -196,6 +202,12 @@ def scan(formal: str, paths: list[str]) -> list[str]:
             hits.append(f"{top}: not in a project of {formal}")
             continue
         for path in lean_files(top):
+            if project in GENERIC:
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    code = strip_comments(f.read())
+                for m in INSTANCE.finditer(code):
+                    hits.append(f"{path}:{code.count(chr(10), 0, m.start()) + 1}: names the instance (`LeanVM`) "
+                                f"in a generic layer")
             parts = os.path.relpath(os.path.abspath(path), formal_abs).split(os.sep)
             statement = len(parts) > 3 and owner.get(parts[1]) == project and parts[2] == "Statement"
             for line, module, all_ in header_imports(path):
@@ -222,7 +234,7 @@ def main(args: list[str]) -> int:
     for h in hits:
         print(h)
     if hits:
-        print(f"error: {len(hits)} import(s) across the projects' layering", file=sys.stderr)
+        print(f"error: {len(hits)} hit(s) across the projects' layering", file=sys.stderr)
         return 1
     return 0
 

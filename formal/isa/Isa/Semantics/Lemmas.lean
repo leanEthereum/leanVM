@@ -23,7 +23,7 @@ sequence of a trace (`Execution.regs`).
 
 namespace LeanVM.Semantics
 
-open LeanVM.Parameters
+open LeanVM.Parameters Common.Parameters
 
 @[expose] public section
 

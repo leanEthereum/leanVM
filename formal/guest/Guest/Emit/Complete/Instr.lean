@@ -32,6 +32,7 @@ then holds (`holds_of_instrOk`): `XOR`'s cells in any order, `MUL`'s operands in
 namespace LeanVM.Guest.Emit
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+  Common.Parameters
 open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Emit.CplK
 
 @[expose] public section
@@ -65,7 +66,7 @@ theorem gpOk_sound {X : Ctx} (hP : X.pows.Ok) {k0 e : ℕ} (h : gpOk X k0 e = tr
     · exact absurd h Bool.false_ne_true
   · rw [hk, Bool.cond_true] at h
     rw [Nat.eq_of_beq_eq_true hk, Nat.eq_of_beq_eq_true h]
-    exact imm_ofBits (by simp [K.ofBits_one, Parameters.addressOfIndex])
+    exact imm_ofBits (by simp [K.ofBits_one, Common.Parameters.addressOfIndex])
 
 /-- **An accepted immediate is its symbolic form's word.** -/
 theorem immOk_sound {X : Ctx} (hP : X.pows.Ok) {k0 k1 : ℕ} {k : Imm} (h : immOk X k0 k1 k = true) :

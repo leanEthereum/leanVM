@@ -19,7 +19,10 @@ The program's definition lives apart from the proofs about it so that its evalua
 
 namespace LeanVM.Ram.End
 
-open LeanVM.Ram.Lang (MachineProgram Term encodeValue Includes includes_ofList)
+open Cost.Ram
+
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineProgram Term encodeValue Includes includes_ofList)
 open LeanVM.Ram.Decoder
 
 @[expose] public section

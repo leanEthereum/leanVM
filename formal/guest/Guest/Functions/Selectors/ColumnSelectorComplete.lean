@@ -26,8 +26,9 @@ multiply to `g^o` (`cs_digits`) (`csk_holdsPre`), and the returned eq product is
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters
 open Finset
 
 @[expose] public section
@@ -42,7 +43,7 @@ theorem csk_load {rd : Reader} (hlow : ∀ i < 16, (rd (addressOfIndex i)).isSom
   rw [gen_pow_eq_ofK]
   refine ⟨by simp [IsInK], ?_⟩
   have : (ofK (addressOfIndex a)).limb 0 * addressOfIndex 0 = addressOfIndex a := by
-    simp [Parameters.addressOfIndex]
+    simp [Common.Parameters.addressOfIndex]
   rw [this]
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (hlow a ha)
   rw [cskRd, hv]; rfl

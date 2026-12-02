@@ -27,7 +27,7 @@ inverse.
 
 namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Pcs.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Verifier Pcs.Verifier Common.Parameters
 
 @[expose] public section
 

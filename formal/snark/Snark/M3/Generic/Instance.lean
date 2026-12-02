@@ -27,7 +27,7 @@ A single stack is a reading of the stack into the tuple (`Snark.M3Instance.colum
 
 namespace Snark
 
-open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval Iop
+open Common.Parameters CompPoly CPoly CMlPolynomialEval Iop
 
 @[expose] public section
 
@@ -98,7 +98,7 @@ end Snark
 
 namespace Snark.M3.Generic
 
-open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval Iop
+open Common.Parameters CompPoly CPoly CMlPolynomialEval Iop
 
 @[expose] public section
 

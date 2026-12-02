@@ -25,7 +25,7 @@ a callee's valuation is a function of the memory and of the callee's frame.
 
 namespace LeanVM.Guest.Core
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 @[expose] public section
 

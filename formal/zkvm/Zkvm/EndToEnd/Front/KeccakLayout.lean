@@ -24,6 +24,7 @@ its block's offset.
 namespace LeanVM.Protocol.EndToEnd.Front
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa Iop
+  Common.Parameters
 
 @[expose] public section
 

@@ -36,8 +36,9 @@ proofs.
 -/
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Iop Pcs.Verifier
-open LeanVM.Protocol.Compile Snark
-open LeanVM.Protocol.KeccakHash
+  Common Common.Parameters
+open LeanVM.Protocol.Compile Snark Common.Grinding Common.Transcript
+open Common.KeccakHash
 
 namespace LeanvmVerify
 

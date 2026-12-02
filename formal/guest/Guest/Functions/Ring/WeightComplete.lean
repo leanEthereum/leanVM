@@ -29,7 +29,9 @@ its one callee, `rs_eq_run`, is complete, placed, its chain returned (`RsOut`), 
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+  Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+  Common.Parameters
 open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest.Functions.Main (MemL RegionL)
 

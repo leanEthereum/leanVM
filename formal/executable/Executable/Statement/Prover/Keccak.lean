@@ -15,7 +15,8 @@ and the openings' sumchecks, sums over the remaining cube of products of two fol
 
 namespace LeanVM.Prover.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Iop LeanVM.Protocol.Compile Iop.Prover Pcs.Prover
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Iop LeanVM.Protocol.Compile
+  Iop.Prover Pcs.Prover Common.Grinding Common.Parameters
 
 /-! ## Sums of products over the cube -/
 

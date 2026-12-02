@@ -18,7 +18,7 @@ and the cells `b + lo + j`, `j < len`, are written.
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec Common.Parameters
 open LeanVM.Guest.Mode (heapBase_val pop_len withMem_putRun written_of_get written_mono)
 
 @[expose] public section

@@ -24,7 +24,7 @@ witness represents the long run (`completeness_fails_on_long_run`). So the row c
 
 namespace LeanVMTests.Arithmetization.Completeness.LongRun
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Common.Parameters
 open Air.Flat (EnsembleWitness)
 open LeanVMTests.Arithmetization.Completeness.Fixture
 
@@ -529,7 +529,7 @@ unfold (`imageOf_of_memRows`). The memory log-size at most `maxLogMem` is load-b
 
 namespace LeanVMTests.Arithmetization.Completeness.Witness
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Common.Parameters
 open LeanVMTests.Arithmetization.Completeness.Fixture
 
 /-- The sentinel counter of a `2^11`-slot program, as a literal term, as in `Fixture`. -/

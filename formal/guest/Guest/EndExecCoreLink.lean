@@ -23,13 +23,14 @@ frame's header names its caller's frame, whose linked cells hold the slots' word
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.CoreMode (CFun slotW slotW_lt slotW_params')
 
 public section
 
 /-- **Header cell `1` names the caller's frame** `a`, in the reference. -/
 theorem rd_hdr {r : Ref} {I : Inst} {a : ℕ} (hdr1 : r.img.read (addressOfIndex (I.fp + 1)) = some I.hdr.2)
-    (ha : I.hdr.2 = ofK (addressOfIndex a)) : CoreMode.Rd r.img I.fp 1 = some (ofK (Parameters.g ^ a)) := by
+    (ha : I.hdr.2 = ofK (addressOfIndex a)) : CoreMode.Rd r.img I.fp 1 = some (ofK (Common.Parameters.g ^ a)) := by
   rw [ha] at hdr1
   simpa [CoreMode.Rd, addressOfIndex, pow_add] using hdr1
 
@@ -73,7 +74,7 @@ theorem glF_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
     simp
   · refine ⟨a, hRd, h5, ?_⟩
     simp only [CoreMode.LinkW, show (5 : ℕ) ≠ 0 by omega, ↓reduceIte]
-    rw [hm5, hsl _ h2, Functions.word_gen, ← pow_one LeanVM.Protocol.Verifier.gen, Value.gen_pow_eq_ofK]
+    rw [hm5, hsl _ h2, Functions.word_gen, ← pow_one Common.Parameters.gen, Value.gen_pow_eq_ofK]
 
 /-- **A loop callee of `anyLink`'s linked cells at an honest instance** (`GlF`, `alGl`'s links), its ghost word its
 caller's frame address `a`: cell `2` its entries parameter, cell `5` its bound parameter times `g` (`linkQ_all`). -/
@@ -85,8 +86,8 @@ theorem alGlF_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
       decide (Cf.gl = [(2, F.2.1, 0), (5, F.2.2, 1), (0, Cf.fn.params.length, 0)])) = true)
     (hdr1 : r.img.read (addressOfIndex (I.fp + 1)) = some I.hdr.2) (hgh : Cf.H.sig.ghosts = 1)
     (hnp : Cf.fn.params.length < CoreMode.GB) :
-    ∃ a, CoreMode.GlF r.img Cf.gl I.fp (Cf.fn.params.map (CoreMode.setG σ [ofK (Parameters.g ^ a)]) ++
-      CoreMode.ownG Cf.H.sig (CoreMode.setG σ [ofK (Parameters.g ^ a)])) := by
+    ∃ a, CoreMode.GlF r.img Cf.gl I.fp (Cf.fn.params.map (CoreMode.setG σ [ofK (Common.Parameters.g ^ a)]) ++
+      CoreMode.ownG Cf.H.sig (CoreMode.setG σ [ofK (Common.Parameters.g ^ a)])) := by
   obtain ⟨F, hF, hFe⟩ := List.any_eq_true.mp h
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hFe
   obtain ⟨hname, hgl⟩ := hFe
@@ -105,12 +106,12 @@ theorem alGlF_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
   have hRd := rd_hdr hdr1 ha
   rw [CoreMode.ownG_setG (by rw [hgh]; rfl)]
   have hsl : ∀ k < Cf.fn.params.length,
-      slotW (Cf.fn.params.map (CoreMode.setG σ [ofK (Parameters.g ^ a)]) ++ [ofK (Parameters.g ^ a)]) k =
+      slotW (Cf.fn.params.map (CoreMode.setG σ [ofK (Common.Parameters.g ^ a)]) ++ [ofK (Common.Parameters.g ^ a)]) k =
         σ (V.n k) := fun k hk ↦ by
     rw [slotW_lt (by simpa using hk), slotW_params' hpN hk, CoreMode.setG_eq (show (V.n k).idx < CoreMode.GB by
       simp only; omega)]
-  have hsf : slotW (Cf.fn.params.map (CoreMode.setG σ [ofK (Parameters.g ^ a)]) ++ [ofK (Parameters.g ^ a)])
-      Cf.fn.params.length = ofK (Parameters.g ^ a) := by
+  have hsf : slotW (Cf.fn.params.map (CoreMode.setG σ [ofK (Common.Parameters.g ^ a)]) ++ [ofK (Common.Parameters.g ^ a)])
+      Cf.fn.params.length = ofK (Common.Parameters.g ^ a) := by
     simp [slotW, List.getD_eq_getElem?_getD]
   intro d b k hmem
   rw [hgl] at hmem
@@ -122,7 +123,7 @@ theorem alGlF_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
     simp
   · refine ⟨a, hRd, h5, ?_⟩
     simp only [CoreMode.LinkW, show (5 : ℕ) ≠ 0 by omega, ↓reduceIte]
-    rw [hm5, hsl _ h2, Functions.word_gen, ← pow_one LeanVM.Protocol.Verifier.gen, Value.gen_pow_eq_ofK]
+    rw [hm5, hsl _ h2, Functions.word_gen, ← pow_one Common.Parameters.gen, Value.gen_pow_eq_ofK]
   · refine ⟨a, hRd, by omega, ?_⟩
     simp only [CoreMode.LinkW, ↓reduceIte]
     rw [hsf]

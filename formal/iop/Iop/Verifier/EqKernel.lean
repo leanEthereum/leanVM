@@ -18,7 +18,7 @@ it has `2^|point|` entries (`eqKernel_length`).
 
 namespace Iop
 
-open LeanVM.Parameters
+open Common.Parameters
 
 @[expose] public section
 

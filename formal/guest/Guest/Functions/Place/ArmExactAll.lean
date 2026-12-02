@@ -34,7 +34,8 @@ hints on its path exact, as `flatNodeT_every` asks.
 
 namespace LeanVM.Guest.Functions.Arm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions
+  LeanVM.Guest.Functions.Whir Common.Parameters
 
 @[expose] public section
 

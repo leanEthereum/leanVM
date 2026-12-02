@@ -16,7 +16,7 @@ condition.
 
 namespace LeanVMTests.Arithmetization.Completeness.Satisfied
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Common.Parameters
 open Air.Flat (Component)
 open LeanVMTests.Arithmetization.Completeness.Fixture
 open LeanVMTests.Arithmetization.Completeness.Rows

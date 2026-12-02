@@ -34,7 +34,7 @@ a true fresh claim (`Completeness.freshClaim_holds_of_leanVmVerifier`, `Guest/Fr
 
 namespace LeanVM.Guest.Completeness
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Common
 open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Node
 
 /-- **A child carrying an honest proof**: its fresh claim on the bytecode is true, and its proof
@@ -65,7 +65,8 @@ end LeanVM.Guest.Completeness
 namespace LeanVM.Guest.Budget
 
 open OracleComp OracleSpec
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Common
+  Common.KeccakHash
 open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Snark.Rom
 
 /-- The honest proof over the deployed Keccak-f[1600] is the two-call prover's with the deployed

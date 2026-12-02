@@ -15,7 +15,9 @@ powers below the order of `g` differ); it keeps every other table (`get_powTable
 
 namespace LeanVM.Ram
 
-open LeanVM.Parameters LeanVM.Semantics
+open Cost.Ram
+
+open LeanVM.Parameters LeanVM.Semantics Common Common.Parameters
 
 @[expose] public section
 

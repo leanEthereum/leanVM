@@ -23,7 +23,7 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Compile Snark
 open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.EndToEnd.Front Common.KeccakHash
 open scoped ENNReal
 
 @[expose] public section

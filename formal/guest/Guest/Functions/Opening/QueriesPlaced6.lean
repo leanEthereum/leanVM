@@ -21,7 +21,9 @@ iteration.
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Pcs.Verifier Common.Parameters
 
 @[expose] public section
 
@@ -39,11 +41,11 @@ structure OqIt1Ok (rd : Reader) (R : ℕ → Prop) (s : Oq) (cd j : ℕ)
   b2 : LoadHolds rd qptrs (2 * j + 1) bp2
   chv : s.final ≠ 1 → LoadHolds rd ch j v ∧
     LoadHolds rd ch (j + 1) (((v + oqResV s rounds w1) * mu + oqResV s rounds w2) * mu)
-  rp : ∀ e < 2, OqIn R ((positions * gen ^ (2 * j)).limb 0 * Parameters.addressOfIndex e)
-  rq : ∀ e < 2, OqIn R ((qptrs * gen ^ (2 * j)).limb 0 * Parameters.addressOfIndex e)
+  rp : ∀ e < 2, OqIn R ((positions * gen ^ (2 * j)).limb 0 * Common.Parameters.addressOfIndex e)
+  rq : ∀ e < 2, OqIn R ((qptrs * gen ^ (2 * j)).limb 0 * Common.Parameters.addressOfIndex e)
   reg1 : OqQReg R s cap flags coefs hsp bp1 w1.1
   reg2 : OqQReg R s cap flags coefs hsp bp2 w2.1
-  rc : s.final ≠ 1 → ∀ e < 2, OqIn R ((ch * gen ^ j).limb 0 * Parameters.addressOfIndex e)
+  rc : s.final ≠ 1 → ∀ e < 2, OqIn R ((ch * gen ^ j).limb 0 * Common.Parameters.addressOfIndex e)
 
 /-- **What a deeper iteration at `g^j` needs.** -/
 structure OqIt0Ok (rd : Reader) (R : ℕ → Prop) (s : Oq) (cd j : ℕ)
@@ -53,10 +55,10 @@ structure OqIt0Ok (rd : Reader) (R : ℕ → Prop) (s : Oq) (cd j : ℕ)
   x : LoadHolds rd positions j (eOfNat w.1)
   b : LoadHolds rd qptrs j bp
   chv : s.final ≠ 1 → LoadHolds rd ch j v ∧ LoadHolds rd ch (j + 1) ((v + oqResV s rounds w) * mu)
-  rp : OqIn R ((positions * gen ^ j).limb 0 * Parameters.addressOfIndex 0)
-  rq : OqIn R ((qptrs * gen ^ j).limb 0 * Parameters.addressOfIndex 0)
+  rp : OqIn R ((positions * gen ^ j).limb 0 * Common.Parameters.addressOfIndex 0)
+  rq : OqIn R ((qptrs * gen ^ j).limb 0 * Common.Parameters.addressOfIndex 0)
   reg : OqQReg R s cap flags coefs hsp bp w.1
-  rc : s.final ≠ 1 → ∀ e < 2, OqIn R ((ch * gen ^ j).limb 0 * Parameters.addressOfIndex e)
+  rc : s.final ≠ 1 → ∀ e < 2, OqIn R ((ch * gen ^ j).limb 0 * Common.Parameters.addressOfIndex e)
 
 theorem gen_pow_guard {j N : ℕ} (hN : N < ordG) (hj : j + 1 ≤ N) :
     IsInK (gen ^ j * gen + gen ^ N) ∧ (gen ^ j * gen + gen ^ N ≠ 0 ↔ j + 1 < N) := by

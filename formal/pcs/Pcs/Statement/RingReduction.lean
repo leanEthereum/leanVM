@@ -24,7 +24,7 @@ The oracle is a column `col : ℕ → K` of words on `n + 6` variables (its firs
 
 namespace Pcs
 
-open LeanVM.Parameters Pcs.Parameters Iop Pcs.Verifier
+open Common.Parameters Pcs.Parameters Iop Pcs.Verifier
 open Iop.Prover
 
 /-- Bit slice `i` of a column of words on `n + 6` variables, extended at `point`:

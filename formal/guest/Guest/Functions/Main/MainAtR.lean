@@ -20,7 +20,9 @@ public import Guest.Data.NameStrings
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash Common.KeccakHash
+  Common.Parameters
 open LeanVM.Guest.Functions (KidsDTBR kidsFromInT_of_kidsDTBR DisjL Within LowDef bufL)
 
 @[expose] public section

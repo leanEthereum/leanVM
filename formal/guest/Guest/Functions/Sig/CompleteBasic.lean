@@ -21,8 +21,9 @@ atoms holds before any true continuation when its atoms do.
 
 namespace LeanVM.Guest.Functions.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value Common
+  Common.Parameters
+open LeanVM.Guest.Value.Keccak Common.KeccakHash
 
 @[expose] public section
 

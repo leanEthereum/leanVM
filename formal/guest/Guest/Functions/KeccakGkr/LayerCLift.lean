@@ -28,19 +28,21 @@ public import Guest.Functions.Bits.GrindPlaced
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Guest.Memory LeanVM.Guest.Lift
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common.Parameters
 open LeanVM.Guest.Functions.Main (MemL RegionL)
 
 @[expose] public section
 
 /-- The address word of `Parameters.addressOfIndex b`. -/
-noncomputable abbrev ptr (b : ℕ) : E := ofK (Parameters.addressOfIndex b)
+noncomputable abbrev ptr (b : ℕ) : E := ofK (Common.Parameters.addressOfIndex b)
 
-theorem ptr_mul_gen_limb (b j off : ℕ) : (ptr b * gen ^ j).limb 0 * Parameters.addressOfIndex off = Parameters.addressOfIndex (b + j + off) := by
-  have e : ptr b * gen ^ j = ofK (Parameters.addressOfIndex (b + j)) := by
-    rw [gen_pow_eq_ofK, ← ofK_mul, Parameters.addressOfIndex, Parameters.addressOfIndex,
-        Parameters.addressOfIndex, pow_add]
+theorem ptr_mul_gen_limb (b j off : ℕ) : (ptr b * gen ^ j).limb 0 * Common.Parameters.addressOfIndex off = Common.Parameters.addressOfIndex (b + j + off) := by
+  have e : ptr b * gen ^ j = ofK (Common.Parameters.addressOfIndex (b + j)) := by
+    rw [gen_pow_eq_ofK, ← ofK_mul, Common.Parameters.addressOfIndex, Common.Parameters.addressOfIndex,
+        Common.Parameters.addressOfIndex, pow_add]
   rw [e, Main.addr_ofK]
 
 /-- A load at `ptr b·g^j + off` inside an entry `(b, ws)` of a layout. -/

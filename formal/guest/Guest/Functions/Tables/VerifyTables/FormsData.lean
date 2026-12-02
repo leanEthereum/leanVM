@@ -12,7 +12,7 @@ public import Guest.Functions.Tables.VerifyTables.Forms
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier Common.Parameters
 open LeanVM.Protocol.EndToEnd.Complete (Terms)
 
 @[expose] public section

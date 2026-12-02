@@ -40,12 +40,16 @@ open Polynomial OracleComp ENNReal Common
 
 namespace LeanDa
 
-export LeanVM.Parameters (K E K.ofBits K.ofLane K.lane)
-open LeanVM.Parameters (E.toBytes)
-open LeanVM.Semantics (KeccakState)
-open LeanVM.Protocol (Digest256)
-open LeanVM.Protocol.KeccakHash (keccak256With digestBytes)
-open LeanVM.Protocol.Compile (Sponge absorbNonce squeeze seedInput climb)
+export Common.Parameters (K E K.ofBits K.ofLane K.lane)
+open Common.Parameters (E.toBytes)
+open Common
+open Common (KeccakState)
+open Common
+open Common (Digest256)
+open Common.KeccakHash
+open Common.KeccakHash (keccak256With digestBytes)
+open Common.Transcript
+open Common.Transcript (Sponge absorbNonce squeeze seedInput climb)
 
 /-- An enumeration of `K` through its bits, for proofs only: compiled, it would list `2^64`
 elements when a program starts. -/
@@ -294,7 +298,7 @@ verifier's search never ends. -/
 def grindWith : ℕ → ℕ → m (Option E)
   | _, 0 => pure none
   | nonce, fuel + 1 => do
-    let (pow, ground) ← absorbNonce π sponge (LeanVM.Protocol.Verifier.eOfNat nonce)
+    let (pow, ground) ← absorbNonce π sponge (Common.Parameters.eOfNat nonce)
     if powValid pow then
       let (z, _) ← squeeze π ground
       pure (some z)

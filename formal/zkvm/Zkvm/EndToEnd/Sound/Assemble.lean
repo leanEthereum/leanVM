@@ -38,7 +38,10 @@ What the specification of `verifyExecutionClaims ev bytecode publicInput` (`Zkvm
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop _root_.Pcs Snark
+open Common
+
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+  _root_.Pcs Snark Common.Parameters
 open _root_.Pcs (Candidates eBatchOf)
 open Pcs.Whir.Sound (G64 Moves discount_le grindingBits_le_sixtyFour moves_sumcheck)
 open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop

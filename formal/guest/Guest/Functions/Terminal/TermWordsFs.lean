@@ -35,7 +35,7 @@ The hypotheses of `check_opening_terminal_completeAtBWE`, `rst_completeAtB` and 
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 open LeanVM.Guest.Memory LeanVM.Guest
 open LeanVM.Guest.Functions.Main (MemL RegionL)
 
@@ -117,7 +117,7 @@ theorem l14_totalLeOn_fs :
                                     (by decide +kernel)]; rfl :
       wcertOf fn_idx% «ring_switch_target_loop0» = .loop (some 8) [] ⟨354,
           []⟩ []) hn hv hb (a := 0) (e := 8)
-    (by rw [ha]; simp [Parameters.addressOfIndex]) rfl (by decide) (by decide)
+    (by rw [ha]; simp [Common.Parameters.addressOfIndex]) rfl (by decide) (by decide)
     (fun _ h => (List.not_mem_nil h).elim)
   rw [fs_l14] at this
   show t.total BytecodeLevel.fs ≤ 3204

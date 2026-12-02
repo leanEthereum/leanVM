@@ -27,7 +27,7 @@ against the chunk: a valuation satisfying every chunk is what `vt_unfold` gives.
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 
 meta section
 
@@ -221,7 +221,7 @@ theorem VtH.callIf (h : VtH rd σ) (n : ℕ) (c : V) (f : FnId)
 theorem VtH.dispatch (h : VtH rd σ) (n : ℕ) (x : V) (fs : List FnId)
     (args rets : List V)
     (heq : stmtsEqb [.dispatch x fs args rets] ((vtPre.drop n).take 1) = true) :
-    ∃ (j : ℕ) (h : j < fs.length), σ x = ofK (Parameters.addressOfIndex j) ∧
+    ∃ (j : ℕ) (h : j < fs.length), σ x = ofK (Common.Parameters.addressOfIndex j) ∧
       coreProgram.Rel rd fs[j] (args.map σ) (rets.map σ) := by
   obtain ⟨k, h⟩ := h
   exact tb_holds_dispatch vtPre_noRet h n x fs args rets heq
@@ -250,7 +250,7 @@ theorem VtH.callIfAt (h : VtH rd σ) (n : ℕ) (c : V) (f : FnId) (args : List V
 theorem VtH.dispatchAt (h : VtH rd σ) (n : ℕ) (x : V) (fs : List FnId)
     (args rets : List V)
     (heq : stmtsEqb [.dispatch x fs args rets] ((vtAt n).take 1) = true) :
-    ∃ (j : ℕ) (h : j < fs.length), σ x = ofK (Parameters.addressOfIndex j) ∧
+    ∃ (j : ℕ) (h : j < fs.length), σ x = ofK (Common.Parameters.addressOfIndex j) ∧
       coreProgram.Rel rd fs[j] (args.map σ) (rets.map σ) :=
   h.dispatch n x fs args rets (vtPre_drop n ▸ heq)
 

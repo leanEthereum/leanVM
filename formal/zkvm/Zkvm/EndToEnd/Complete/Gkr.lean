@@ -35,7 +35,7 @@ trees are any three lists of `2^D` leaves whose first two have the same product.
 namespace LeanVM.Protocol.EndToEnd.Complete
 
 open Iop.Prover (Script)
-open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Common.Parameters
 open Iop.Prover (Commits Follows)
 
 @[expose] public section

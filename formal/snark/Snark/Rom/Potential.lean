@@ -3,7 +3,7 @@ module
 public import Snark.Rom.Extract
 
 -- LeanVM/Protocol/Compile/Rom/Decode.lean
-open Iop LeanVM.Protocol LeanVM.Protocol.Compile
+open Iop Common.Transcript Common
 
 section
 
@@ -65,7 +65,7 @@ agreement with the compiled verifier's run is proved, under no failure, in
 
 namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.KeccakHash
 
 @[expose] public section
 
@@ -619,7 +619,7 @@ record's average and the failure terms are in `Snark.Rom.Step`.
 
 namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.KeccakHash
 open scoped ENNReal
 
 @[expose] public section

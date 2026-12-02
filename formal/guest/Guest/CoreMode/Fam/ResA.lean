@@ -27,17 +27,19 @@ the counter (`loop_path`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core
+  LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.BytecodeLevel (idxOf FrameHolds fsN fn_of_idx cellJ namedOf kidHdr siteOf)
 open LeanVM.Guest.Bridge (FnAl)
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Prover.Exec
 
 @[expose] public section
 
 /-! ## The read -/
 
-theorem ofK_gpow (n : ℕ) : ofK (Parameters.g ^ n) = gen ^ n := by
+theorem ofK_gpow (n : ℕ) : ofK (Common.Parameters.g ^ n) = gen ^ n := by
   rw [Value.gen_pow_eq_ofK]
 
 /-! ## Down the honest tree -/

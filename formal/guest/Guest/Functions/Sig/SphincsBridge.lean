@@ -25,7 +25,7 @@ The guest computes `Sphincs.verifyWithKeccak` in stages (`Id` over `keccakF1600`
 
 namespace LeanVM.Guest.Functions.Sig
 
-open LeanVM.Semantics
+open LeanVM.Semantics Common
 open HashSig HashSig.OverPermutation
 open Sphincs Sphincs.Verification
 

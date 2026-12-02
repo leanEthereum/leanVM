@@ -33,9 +33,13 @@ price (`ram_compile`'s `f.price`, by its recurrence `f.price_eq`) by its model
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto
-open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.CostMachine (Op limbs)
+open Cost.Ram Cost.Ram.Price Cost.Ram.Price.Ext
+
+open LeanVM.Ram.Price Cost.Ram.Auto
+open Cost.Ram.Lang
+open Cost.Ram.Lang (PrimitiveOperation)
+open Cost.Machine
+open Cost.Machine (Op limbs)
 
 @[expose] public section
 
@@ -44,7 +48,7 @@ open LeanVM.CostMachine (Op limbs)
 theorem one_le_limbs (x : ℕ) : 1 ≤ limbs x := Nat.le_add_left _ _
 
 theorem lt_limbs (x : ℕ) : x < 2 ^ (64 * limbs x) :=
-  (LeanVM.Ram.Lang.limbs_le_iff (one_le_limbs x)).1 le_rfl
+  (Cost.Ram.Lang.limbs_le_iff (one_le_limbs x)).1 le_rfl
 
 theorem limbs_le_succ (x : ℕ) : limbs x ≤ x + 1 :=
   limbs_le (by omega) (lt_of_lt_of_le Nat.lt_two_pow_self (Nat.pow_le_pow_right (by omega)
@@ -201,7 +205,7 @@ theorem op_mul_le_limbs {a b ka kb kr : ℕ} (ha : limbs a ≤ ka) (hb : limbs b
 
 /-- An element's slack in the sharp loops (`Sharp.*`): the closure's captured values, a cell's
 fields, two more arguments. -/
-def room : ℕ := capture cap + fields 2 + 8 * A
+def room : ℕ := capture cap + Cost.Ram.Price.fields 2 + 8 * A
 
 /-- The last round of a sharp loop: the test, the dispatch, the body. -/
 def last : ℕ := word + case + body
@@ -209,7 +213,7 @@ def last : ℕ := word + case + body
 /-- The constructs' values at `A = 3` a loop's round reads, as `omega` reads them (`kit_omega`);
 a file adds its own (`kit_omega [h]`). -/
 theorem kit_atoms : apply 1 = 63 ∧ apply 2 = 75 ∧ call 1 = 33 ∧ call 2 = 45 ∧ call 3 = 57 ∧
-    ctor 1 = 25 ∧ ctor 2 = 37 ∧ fields 1 = 12 ∧ fields 2 = 24 ∧ case = 29 ∧ body = 25 ∧
+    ctor 1 = 25 ∧ ctor 2 = 37 ∧ Cost.Ram.Price.fields 1 = 12 ∧ Cost.Ram.Price.fields 2 = 24 ∧ case = 29 ∧ body = 25 ∧
     letIn = 12 ∧ word = 22 ∧ capture cap = 136 ∧ step = 439 ∧ stop = 249 ∧ room = 184 := by
   and_intros <;> rfl
 
@@ -289,7 +293,7 @@ end
 open Lean Meta Elab Tactic in
 /-- The scalar primitives `op o a b` of `e` with no bound variable. -/
 meta partial def LeanVM.Ram.Price.Ext.opsOf (e : Expr) (acc : Array Expr) : Array Expr :=
-  let acc := if e.isAppOfArity ``LeanVM.Ram.Price.op 3 && !e.hasLooseBVars && !acc.contains e
+  let acc := if e.isAppOfArity ``Cost.Ram.Price.op 3 && !e.hasLooseBVars && !acc.contains e
     then acc.push e else acc
   match e with
   | .app f a => opsOf a (opsOf f acc)
@@ -305,7 +309,7 @@ result) `omega` bounds below `2^64` from the context, the hypothesis `op o a b �
 elab "bound_ops" : tactic => withMainContext do
   let ops := LeanVM.Ram.Price.Ext.opsOf (← instantiateMVars (← getMainTarget)) #[]
   for e in ops do
-    let ty ← mkAppM ``LE.le #[e, mkConst ``LeanVM.Ram.Price.word]
+    let ty ← mkAppM ``LE.le #[e, mkConst ``Cost.Ram.Price.word]
     let stx ← Term.exprToSyntax ty
     let found ← try
         Term.withoutErrToSorry <| evalTactic (← `(tactic| have : $stx := by
@@ -393,7 +397,7 @@ elab "gen_closed" : tactic => withMainContext do
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price
+open LeanVM.Ram.Price Cost.Ram Cost.Ram.Price.Ext
 
 /-- The constructs' prices as numerals (`A = 3`), the models' loops in closed form, at every
 hypothesis and the goal. -/
@@ -401,7 +405,7 @@ macro "link_norm" : tactic => `(tactic| simp only [Price.word, Price.fetch, Pric
   Price.leaf, Price.ctor, Price.closure, Price.field, Price.letIn, Price.fields, Price.case,
   Price.call, Price.body, Price.capture, Price.apply, Price.arrSize, Price.arrGet,
   Price.arrOfList, Price.arrToList, Price.arrReplicate, Price.kMul, A, cap, lam, natCase, step,
-  stop, kmul, kInv, testBit, get, eAdd, eMul, eEq, ofFn, loop, range, mapArr, room, last,
+  stop, kmul, kInv, testBit, Price.Ext.get, eAdd, eMul, eEq, ofFn, loop, range, mapArr, room, last,
   Nat.reduceMul, Nat.reduceAdd, mulNumeralLeft] at *)
 
 /-- `omega` after `gen_closed`. -/
@@ -417,9 +421,13 @@ end LeanVM.Ram.Price.Ext
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto
-open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.CostMachine (Op limbs)
+open Cost.Ram.Price Cost.Ram.Price.Ext
+
+open LeanVM.Ram.Price Cost.Ram.Auto
+open Cost.Ram.Lang
+open Cost.Ram.Lang (PrimitiveOperation)
+open Cost.Machine
+open Cost.Machine (Op limbs)
 
 @[expose] public section
 
@@ -501,8 +509,8 @@ An element within `c + room` (its closure, a cell's fields, two arguments), the 
 or `case + body`: what the transforms' models read. The loops of `loop n c` below follow. -/
 
 theorem length_ofFnFrom {α : Type} {n : ℕ} (f : Fin n → α) :
-    (LeanVM.Ram.Lang.Rewrite.ofFnFrom f 0).length = n := by
-  rw [LeanVM.Ram.Lang.Rewrite.ofFnFrom_eq f n 0 (by omega)]
+    (Cost.Ram.Lang.Rewrite.ofFnFrom f 0).length = n := by
+  rw [Cost.Ram.Lang.Rewrite.ofFnFrom_eq f n 0 (by omega)]
   simp
 
 theorem sum_map_range (g : ℕ → ℕ) : ∀ n, ((List.range n).map g).sum = sumTo g n
@@ -513,13 +521,15 @@ theorem sum_map_range (g : ℕ → ℕ) : ∀ n, ((List.range n).map g).sum = su
 
 namespace Sharp
 
+open Cost.Ram Cost.Ram.Price Cost.Ram.Price.Ext
+
 /-- `Rewrite.ofFnFrom f 0` (`Array.ofFn`'s list), entry `i` costing at most `g i` and the
 closure's captured values. -/
 theorem ofFnFrom_le {α : Type} {n : ℕ} (hn : n < 2 ^ 64) (f : Fin n → α) (pf : Fin n → ℕ)
     (g : ℕ → ℕ) (h : ∀ i : Fin n, pf i ≤ g i + room) :
-    LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f pf 0 ≤ sumTo (fun i ↦ g i + step) n + last := by
+    Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.ofFnFrom.c0.price f pf 0 ≤ sumTo (fun i ↦ g i + step) n + last := by
   suffices ∀ k i, n - i = k → i ≤ n →
-      LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f pf i + sumTo (fun i ↦ g i + step) i ≤
+      Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.ofFnFrom.c0.price f pf i + sumTo (fun i ↦ g i + step) i ≤
         sumTo (fun i ↦ g i + step) n + last from by
     have := this n 0 (by omega) (by omega)
     simp only [sumTo] at this
@@ -529,7 +539,7 @@ theorem ofFnFrom_le {α : Type} {n : ℕ} (hn : n < 2 ^ 64) (f : Fin n → α) (
   | zero =>
     intro i hi hin
     obtain rfl : i = n := by omega
-    rw [LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price_eq]
+    rw [Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.ofFnFrom.c0.price_eq]
     simp only [lt_irrefl, ↓reduceDIte]
     bound_ops
     unfold last
@@ -538,7 +548,7 @@ theorem ofFnFrom_le {α : Type} {n : ℕ} (hn : n < 2 ^ 64) (f : Fin n → α) (
     intro i hi hin
     have := ih (i + 1) (by omega) (by omega)
     have hp := h ⟨i, by omega⟩
-    rw [LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price_eq]
+    rw [Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.ofFnFrom.c0.price_eq]
     simp only [show i < n by omega, show n - (i + 1) < n - i by omega, ↓reduceDIte, ↓reduceIte]
     bound_ops
     simp only [sumTo] at this
@@ -549,20 +559,20 @@ theorem ofFnFrom_le {α : Type} {n : ℕ} (hn : n < 2 ^ 64) (f : Fin n → α) (
 /-- `Rewrite.ofFnFrom f 0`, every entry costing at most `c`. -/
 theorem ofFnFrom_le_const {α : Type} {n : ℕ} (hn : n < 2 ^ 64) (f : Fin n → α) (pf : Fin n → ℕ)
     {c : ℕ} (h : ∀ i : Fin n, pf i ≤ c + room) :
-    LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f pf 0 ≤ n * (c + step) + last := by
+    Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.ofFnFrom.c0.price f pf 0 ≤ n * (c + step) + last := by
   have := ofFnFrom_le hn f pf (fun _ ↦ c) h
   rwa [sumTo_const] at this
 
 /-- `List.foldl`, the element `x` costing at most `g x` and the closure's captured values. -/
 theorem foldl_le {α β : Type} (f : α → β → α) (pf : α → β → ℕ) (g : β → ℕ) :
     ∀ (l : List β) (init : α), (∀ acc x, x ∈ l → pf acc x ≤ g x + room) →
-      LeanVM.Ram.Library.listFoldl.price f pf init l
+      Cost.Ram.Library.listFoldl.price f pf init l
           ≤ (l.map fun x ↦ g x + step).sum + (case + body)
-  | [], _, _ => by rw [LeanVM.Ram.Library.listFoldl.price_nil]; simp
+  | [], _, _ => by rw [Cost.Ram.Library.listFoldl.price_nil]; simp
   | x :: l, init, h => by
     have := foldl_le f pf g l (f init x) fun acc y hy ↦ h acc y (List.mem_cons_of_mem _ hy)
     have hx := h init x List.mem_cons_self
-    rw [LeanVM.Ram.Library.listFoldl.price_cons, List.map_cons, List.sum_cons]
+    rw [Cost.Ram.Library.listFoldl.price_cons, List.map_cons, List.sum_cons]
     unfold step lam room at *
     simp only [Price.apply, Price.capture, Price.fields, Price.call, Price.ctor, A] at *
     omega
@@ -572,13 +582,13 @@ theorem foldl_le {α β : Type} (f : α → β → α) (pf : α → β → ℕ) 
 theorem foldl_le_inv {α β : Type} (f : α → β → α) (pf : α → β → ℕ) {c : ℕ} (P : ℕ → α → Prop) :
     ∀ (l : List β) (init : α) (k : ℕ), P k init →
       (∀ j a x, j < k + l.length → x ∈ l → P j a → P (j + 1) (f a x) ∧ pf a x ≤ c + room) →
-      LeanVM.Ram.Library.listFoldl.price f pf init l ≤ l.length * (c + step) + (case + body)
-  | [], _, _, _, _ => by rw [LeanVM.Ram.Library.listFoldl.price_nil]; simp
+      Cost.Ram.Library.listFoldl.price f pf init l ≤ l.length * (c + step) + (case + body)
+  | [], _, _, _, _ => by rw [Cost.Ram.Library.listFoldl.price_nil]; simp
   | x :: l, a, k, hP, h => by
     obtain ⟨hP', hx⟩ := h k a x (by simp) List.mem_cons_self hP
     have := foldl_le_inv f pf P l (f a x) (k + 1) hP' fun j b y hj hy hb ↦
       h j b y (by simp at hj ⊢; omega) (List.mem_cons_of_mem _ hy) hb
-    rw [LeanVM.Ram.Library.listFoldl.price_cons, List.length_cons, Nat.succ_mul]
+    rw [Cost.Ram.Library.listFoldl.price_cons, List.length_cons, Nat.succ_mul]
     unfold step lam room at *
     simp only [Price.apply, Price.capture, Price.fields, Price.call, Price.ctor, A] at *
     omega
@@ -591,7 +601,7 @@ theorem map_le {α β : Type} (f : α → β) (pf : α → ℕ) {c : ℕ} :
   | x :: l, h => by
     have := map_le f pf l fun y hy ↦ h y (List.mem_cons_of_mem _ hy)
     have hx := h x List.mem_cons_self
-    have e : pf x + apply 1 + call 2 + ctor 2 + fields 2 + case + body ≤ c + step := by
+    have e : pf x + apply 1 + call 2 + ctor 2 + Cost.Ram.Price.fields 2 + case + body ≤ c + step := by
       link_norm
       link_omega
     rw [List.map.c0.price_cons, List.length_cons, Nat.succ_mul]
@@ -634,7 +644,7 @@ theorem map_le {α β : Type} (f : α → β) (pf : α → ℕ) {c : ℕ} (l : L
 /-- `List.foldl f init l`, each round within `c` and a closure. -/
 theorem foldl_le {α β : Type} (f : α → β → α) (pf : α → β → ℕ) {c : ℕ} (init : α) (l : List β)
     (h : ∀ a, ∀ x ∈ l, pf a x ≤ c + capture cap) :
-    LeanVM.Ram.Library.listFoldl.price f pf init l ≤ loop l.length c := by
+    Cost.Ram.Library.listFoldl.price f pf init l ≤ loop l.length c := by
   have := Sharp.foldl_le f pf (fun _ ↦ c) l init fun a x hx ↦ (h a x hx).trans
     (by unfold room; omega)
   simp only [List.map_const', List.sum_replicate, smul_eq_mul] at this
@@ -646,7 +656,7 @@ theorem foldl_le {α β : Type} (f : α → β → α) (pf : α → β → ℕ) 
 theorem foldl_le_inv {α β : Type} (f : α → β → α) (pf : α → β → ℕ) {c : ℕ} (P : ℕ → α → Prop)
     (l : List β) (init : α) (k : ℕ) (hP : P k init)
     (h : ∀ j a x, j < k + l.length → x ∈ l → P j a → P (j + 1) (f a x) ∧ pf a x ≤ c + capture cap) :
-    LeanVM.Ram.Library.listFoldl.price f pf init l ≤ loop l.length c :=
+    Cost.Ram.Library.listFoldl.price f pf init l ≤ loop l.length c :=
   (Sharp.foldl_le_inv (c := c) f pf P l init k hP fun j a x hj hx ha ↦
     (h j a x hj hx ha).imp_right fun h' ↦ h'.trans (by unfold room; omega)).trans
     (by unfold loop stop; omega)
@@ -654,7 +664,7 @@ theorem foldl_le_inv {α β : Type} (f : α → β → α) (pf : α → β → �
 /-- `Array.ofFn f`'s loop, `n` entries. -/
 theorem ofFnFrom_zero_le {α : Type} {n : ℕ} (f : Fin n → α) (pf : Fin n → ℕ) {c : ℕ}
     (hn : n < 2 ^ 64) (h : ∀ j, pf j ≤ c + capture cap) :
-    LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f pf 0 ≤ loop n c :=
+    Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.ofFnFrom.c0.price f pf 0 ≤ loop n c :=
   (Sharp.ofFnFrom_le_const (c := c) hn f pf fun j ↦ (h j).trans (by unfold room; omega)).trans
     (by unfold loop last stop; omega)
 
@@ -678,10 +688,10 @@ theorem foldr_le {α β : Type} (f : α → β → β) (pf : α → β → ℕ) 
 
 /-- `List.finRange`'s loop from `i`. -/
 theorem finRangeFrom_le {n : ℕ} (hn : n < 2 ^ 64) :
-    ∀ k i, n - i = k → LeanVM.Ram.Lang.Rewrite.finRangeFrom.c0.price n i ≤ loop k 0
+    ∀ k i, n - i = k → Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.finRangeFrom.c0.price n i ≤ loop k 0
   | 0, i, hk => by
     have := op_lt_le_word (a := i) hn
-    rw [LeanVM.Ram.Lang.Rewrite.finRangeFrom.c0.price_eq,
+    rw [Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.finRangeFrom.c0.price_eq,
       dite_eq_right_of_eq_false (by simp; omega)]
     simp only [loop]
     kit_omega
@@ -689,7 +699,7 @@ theorem finRangeFrom_le {n : ℕ} (hn : n < 2 ^ 64) :
     have ih := finRangeFrom_le hn k (i + 1) (by omega)
     have := op_lt_le_word (a := i) hn
     have := op_le_word (o := .add) (a := i) (b := 1) (by omega) (by decide)
-    rw [LeanVM.Ram.Lang.Rewrite.finRangeFrom.c0.price_eq,
+    rw [Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.finRangeFrom.c0.price_eq,
       dite_eq_left_of_eq_true (by simp; omega), loop_succ]
     simp only [show n - (i + 1) < n - i by omega, ↓reduceIte]
     kit_omega
@@ -882,14 +892,14 @@ theorem findIdxOptGo_le {α : Type} (p : α → Bool) (pp : α → ℕ) {c : ℕ
 /-- `List.zipWith f xs ys`, each element within `c` and a closure. -/
 theorem zipWith_le {α β γ : Type} (f : α → β → γ) (pf : α → β → ℕ) {c : ℕ} :
     ∀ (xs : List α) (ys : List β), (∀ x y, pf x y ≤ c + capture cap) →
-      LeanVM.Ram.Library.listZipWith.price f pf xs ys ≤ loop xs.length c
-  | [], _, _ => by rw [LeanVM.Ram.Library.listZipWith.price_eq]; simp only [loop]; kit_omega
+      Cost.Ram.Library.listZipWith.price f pf xs ys ≤ loop xs.length c
+  | [], _, _ => by rw [Cost.Ram.Library.listZipWith.price_eq]; simp only [loop]; kit_omega
   | x :: xs, [], _ => by
-    rw [LeanVM.Ram.Library.listZipWith.price_eq]; simp only [List.length_cons, loop]; kit_omega
+    rw [Cost.Ram.Library.listZipWith.price_eq]; simp only [List.length_cons, loop]; kit_omega
   | x :: xs, y :: ys, h => by
     have ih := zipWith_le f pf xs ys h
     have hx := h x y
-    rw [LeanVM.Ram.Library.listZipWith.price_eq]
+    rw [Cost.Ram.Library.listZipWith.price_eq]
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, loop_succ]
     kit_omega
 
@@ -974,21 +984,21 @@ theorem modifyTailIdxGo_le {α : Type} (f : List α → List α) (pf : List α �
 
 /-- `Nat.log2`'s recursion on numbers below `2^k`, `k ≤ 64`. -/
 theorem log2Rec_le : ∀ (k m : ℕ), k ≤ 64 → m < 2 ^ k →
-    LeanVM.Ram.Lang.Rewrite.log2Rec.c0.price m ≤ 182 * k + 105
+    Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.log2Rec.c0.price m ≤ 182 * k + 105
   | 0, m, _, hm => by
     have := op_lt_le_word (a := m) (b := 2) (by decide)
-    rw [LeanVM.Ram.Lang.Rewrite.log2Rec.c0.price_eq]
+    rw [Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.log2Rec.c0.price_eq]
     simp only [show ¬ 2 ≤ m by simp at hm; omega, ↓reduceIte]
     kit_omega
   | k + 1, m, hk, hm => by
     have := op_lt_le_word (a := m) (b := 2) (by decide)
-    rw [LeanVM.Ram.Lang.Rewrite.log2Rec.c0.price_eq]
+    rw [Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.log2Rec.c0.price_eq]
     by_cases h2 : 2 ≤ m
     · have h64 : m < 2 ^ 64 := hm.trans_le (Nat.pow_le_pow_right (by decide) hk)
       have ih := log2Rec_le k (m / 2) (by omega) (by rw [pow_succ] at hm; omega)
       have := op_le_word (o := .divide) h64 (b := 2) (by decide)
-      have hl : LeanVM.Ram.Lang.Rewrite.log2Rec (m / 2) < 2 ^ 64 := by
-        rw [← LeanVM.Ram.Lang.Rewrite.natLog2]; exact (Nat.log2_le_self _).trans_lt (by omega)
+      have hl : Cost.Ram.Lang.Rewrite.log2Rec (m / 2) < 2 ^ 64 := by
+        rw [← Cost.Ram.Lang.Rewrite.natLog2]; exact (Nat.log2_le_self _).trans_lt (by omega)
       have := op_le_word (o := .add) hl (b := 1) (by decide)
       simp only [h2, show m / 2 < m by omega, ↓reduceIte]
       kit_omega
@@ -1008,19 +1018,19 @@ theorem testBit_le {t k : ℕ} (ht : t < 2 ^ 64) (hk : k < 2 ^ 64) :
   link_omega
 
 /-- **`a ^ n` by squaring, `n < 2^k`**: at most `k` rounds of `656`. -/
-theorem powSq_le (a : LeanVM.Parameters.K) {n k : ℕ} (hn : n < 2 ^ k) (hk : k ≤ 64) :
-    LeanVM.Ram.Lang.Rewrite.powSq.c0.price a n ≤ 656 * k + 76 := by
+theorem powSq_le (a : Common.Parameters.K) {n k : ℕ} (hn : n < 2 ^ k) (hk : k ≤ 64) :
+    Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.powSq.c0.price a n ≤ 656 * k + 76 := by
   induction k generalizing a n with
   | zero =>
     obtain rfl : n = 0 := by omega
-    rw [LeanVM.Ram.Lang.Rewrite.powSq.c0.price_eq]
+    rw [Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.powSq.c0.price_eq]
     simp only [↓reduceIte]
     bound_ops
     link_norm
     omega
   | succ k ih =>
     have hn64 : n < 2 ^ 64 := lt_of_lt_of_le hn (Nat.pow_le_pow_right (by omega) hk)
-    rw [LeanVM.Ram.Lang.Rewrite.powSq.c0.price_eq]
+    rw [Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.powSq.c0.price_eq]
     rcases Nat.eq_zero_or_pos n with rfl | hpos
     · simp only [↓reduceIte]
       bound_ops

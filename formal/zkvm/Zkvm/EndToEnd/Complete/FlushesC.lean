@@ -28,6 +28,7 @@ so they build beside the instance.
 namespace LeanVM.Protocol.EndToEnd.Complete
 
 open LeanVM.Parameters LeanVM.Arithmetization LeanVM.Protocol LeanVM.Protocol.Verifier Iop Snark
+  Common.Parameters
 open CompPoly CPoly
 
 @[expose] public section
@@ -229,9 +230,9 @@ inductive Coef where
 def Coef.ev : Coef → E
   | .zero => 0
   | .one => 1
-  | .gen => Verifier.gen
+  | .gen => Common.Parameters.gen
   | .gpow e => Iop.gpow e
-  | .genPow e => Verifier.gen ^ e
+  | .genPow e => Common.Parameters.gen ^ e
   | .add a b => a.ev + b.ev
   | .mul a b => a.ev * b.ev
 
@@ -246,7 +247,7 @@ def Coef.evK : Coef → K
   | .mul a b => a.evK * b.evK
 
 /-- `GEN` is the generator of `K`, lifted. -/
-theorem gen_eq_ofK : Verifier.gen = ofK g := rfl
+theorem gen_eq_ofK : Common.Parameters.gen = ofK g := rfl
 
 /-- `Coef.evK`, its products by `mulK`: what `refNF` evaluates. -/
 def Coef.evKFast : Coef → K

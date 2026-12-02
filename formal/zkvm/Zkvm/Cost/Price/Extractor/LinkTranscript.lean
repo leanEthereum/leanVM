@@ -35,21 +35,29 @@ operation then costs by its operands' limbs (`op_le_lin`, `op_eq_le`, `op_lt_le`
 
 namespace LeanVM.Ram.Price.Ext.Tr
 
+open Cost.Ram Cost.Ram.Price Cost.Ram.Price.Ext
+
 set_option exponentiation.threshold 2048
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Auto LeanVM.Ram.Auto.LeanVM.Ram
-open LeanVM.Ram.Auto.LeanVM.Extraction.AgreementSet.Direct LeanVM.Ram.Extractor
-open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.CostMachine (Op limbs)
-open LeanVM.Semantics _root_.LeanVM.Protocol LeanVM.Ram.Auto.LeanVM.Protocol LeanVM.Extraction.AgreementSet.Direct Common
-open LeanVM.Protocol.KeccakHash (rate)
-open LeanVM.Protocol.Compile (Bytes)
+open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext Cost.Ram.Auto Cost.Ram.Auto.LeanVM.Ram
+  Cost.Ram.Auto.Cost.Ram
+open Cost.Ram.Auto.LeanVM.Extraction.AgreementSet.Direct LeanVM.Ram.Extractor
+open Cost.Ram.Lang
+open Cost.Ram.Lang (PrimitiveOperation)
+open Cost.Machine
+open Cost.Machine (Op limbs)
+open LeanVM.Semantics _root_.LeanVM.Protocol Cost.Ram.Auto.LeanVM.Protocol
+  LeanVM.Extraction.AgreementSet.Direct Common
+open Common.KeccakHash
+open Common.KeccakHash (rate)
+open Common.Transcript
+open Common.Transcript (Bytes)
 
 @[expose] public section
 
 /-- The constructs' prices at `A = 3`, beyond `kit_atoms`. -/
-theorem tr_atoms : fetch = 6 ∧ put = 6 ∧ field = 18 ∧ call 0 = 21 ∧ call 5 = 81 ∧ call 6 = 93 ∧
-    ctor 4 = 61 ∧ closure 1 = 32 ∧ capture 1 = 17 ∧ arrOfList 4 = 134 ∧ arrToList 4 = 157 ∧
+theorem tr_atoms : fetch = 6 ∧ put = 6 ∧ Cost.Ram.Price.field = 18 ∧ call 0 = 21 ∧ call 5 = 81 ∧ call 6 = 93 ∧
+    ctor 4 = 61 ∧ Cost.Ram.Price.closure 1 = 32 ∧ capture 1 = 17 ∧ arrOfList 4 = 134 ∧ arrToList 4 = 157 ∧
     arrToList 25 = 829 ∧ arrReplicate 25 = 312 ∧ bigMod 18 = 1054 ∧ rate = 136 ∧ A = 3 := by
   and_intros <;> rfl
 
@@ -204,15 +212,15 @@ theorem blockBytesP_price_le {s x : ℕ} (hs : s < 2 ^ (64 * 25)) (hx : x < 2 ^ 
   have hsx := Nat.xor_lt_two_pow hs hx
   have := op_le_lin (o := .bitwiseXor) (k := 25) (by omega) hs hx (by simp)
   have hr := rangeLoop_le 17 [] (by norm_num)
-  have hm := map_le (fun i ↦ KeccakHash.wordBytes (laneOf (s ^^^ x) i))
+  have hm := map_le (fun i ↦ Common.KeccakHash.wordBytes (laneOf (s ^^^ x) i))
     (fun i ↦ blockBytesP.c0.lam0.price (s ^^^ x) i + capture 1) (c := 7914) (List.range 17)
     fun i hi ↦ by
       have := laneOf_price_le (i := i) hsx (by have := List.mem_range.1 hi; omega)
       have := wordBytes_price_le (laneOf (s ^^^ x) i)
       rw [blockBytesP.c0.lam0.price_eq]
       kit_omega [tr_atoms]
-  have hf := flatten_le ((List.range 17).map fun i ↦ KeccakHash.wordBytes (laneOf (s ^^^ x) i))
-  have hl : ((List.range 17).map fun i ↦ KeccakHash.wordBytes (laneOf (s ^^^ x) i)).flatten.length
+  have hf := flatten_le ((List.range 17).map fun i ↦ Common.KeccakHash.wordBytes (laneOf (s ^^^ x) i))
+  have hl : ((List.range 17).map fun i ↦ Common.KeccakHash.wordBytes (laneOf (s ^^^ x) i)).flatten.length
       = 136 := length_blockBytesP s x
   rw [hl, List.length_map, List.length_range] at hf
   rw [List.length_range] at hm
@@ -697,7 +705,7 @@ theorem preStepD_price_le (hv : Vals d m) (hm : m < 2 ^ 188) {L i : ℕ} (hL : L
   | some e =>
     obtain ⟨len, dg⟩ := e
     obtain ⟨hlL, -⟩ := evalAtD_some he
-    have hK : limbs len = 1 := LeanVM.Ram.Lang.limbs_of_lt (by omega)
+    have hK : limbs len = 1 := Cost.Ram.Lang.limbs_of_lt (by omega)
     have hdk := digestKey_lt dg len
     rw [hK] at hdk
     have := digestKey_price_le dg len
@@ -912,7 +920,7 @@ theorem preimageInM_eq (len : ℕ) :
   have hB : call 3 + entryM + letIn + num + case + body = 624 := rfl
   have hC : call 3 + gDigestKey + gTagKey + dget + letIn + 2 * num + case + call 3 = 4658 := rfl
   have hE : ctor 1 + body = 50 := rfl
-  rw [preimageInM, pathBytesM_eq, hS, hB, hC, nth_eq, show step = 439 from rfl]
+  rw [preimageInM, pathBytesM_eq, hS, hB, hC, nth_eq, show Ext.step = 439 from rfl]
   kit_omega [tr_atoms]
 
 /-- **A preimage lookup's price** where the paths extend their parents by a block and the table
@@ -932,7 +940,7 @@ theorem preimageInD_price_le {n L : ℕ} (hv : Vals d m) (hm : m < 2 ^ 188) (hn 
   split_ifs with h2
   · kit_omega [tr_atoms]
   · obtain ⟨hlL, hi, hl⟩ := hQ dg len (by omega)
-    have hK1 : limbs len = 1 := LeanVM.Ram.Lang.limbs_of_lt (by omega)
+    have hK1 : limbs len = 1 := Cost.Ram.Lang.limbs_of_lt (by omega)
     have := op_le_lin (o := .truncatedSubtract) (k := 3)
       (a := d.get (tagKey tagPre (digestKey dg len))) (b := 2) (by omega) (by omega) (by norm_num)
       (by simp)

@@ -22,6 +22,7 @@ run's cells (`runOk_spec`) and the fixed cells' words (`psi0`, `statCst_of`).
 namespace LeanVM.Guest.BytecodeLevel.ShareW
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec
+  Common.Parameters
 open LeanVM.Guest.Check LeanVM.Guest.Memory
 
 @[expose] public section

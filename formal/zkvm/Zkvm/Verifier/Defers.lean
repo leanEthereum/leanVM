@@ -37,8 +37,11 @@ open Iop Pcs.Verifier
 
 namespace LeanVM.Protocol.Verifier.Defers
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Snark
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open Common
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Snark Common
+  Common.Parameters Common.Transcript
+open LeanVM.Protocol.Verifier Common.KeccakHash
 
 @[expose] public section
 
@@ -251,8 +254,11 @@ end LeanVM.Protocol.Verifier.Defers
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Snark
-open LeanVM.Protocol.KeccakHash Defers
+open Common
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Snark Common
+  Common.Parameters Common.Transcript
+open Common.KeccakHash Defers
 
 @[expose] public section
 
@@ -301,8 +307,8 @@ end LeanVM.Protocol.Verifier
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Common
+open LeanVM.Protocol.Verifier Common.KeccakHash
 
 @[expose] public section
 

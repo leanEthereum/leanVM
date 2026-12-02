@@ -23,7 +23,10 @@ for the decoder), and its heap stays below `heapCap`.
 
 namespace LeanVM.Ram.End
 
-open LeanVM.Ram.Lang (MachineProgram)
+open Cost.Ram
+
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineProgram)
 open LeanVM.Semantics
 
 @[expose] public section

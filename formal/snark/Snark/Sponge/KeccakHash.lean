@@ -25,7 +25,7 @@ injectivity of the byte encodings.
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.KeccakHash
 
 @[expose] public section
 

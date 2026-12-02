@@ -19,7 +19,9 @@ small (`levelsSmall_all`, a kernel check over the deployed table), the table's l
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Parameters _root_.Pcs.Parameters
+open Cost.Ram Cost.Ram.Price
+
+open LeanVM.Ram.Price Cost.Ram.Auto LeanVM.Parameters _root_.Pcs.Parameters
 
 @[expose] public section
 

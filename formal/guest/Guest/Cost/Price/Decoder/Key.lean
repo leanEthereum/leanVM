@@ -23,8 +23,9 @@ words.
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Ram LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Located
-open LeanVM.CostMachine (Op limbs)
+open LeanVM.Ram LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Located Common.Parameters Cost.Ram
+open Cost.Machine
+open Cost.Machine (Op limbs)
 
 @[expose] public section
 

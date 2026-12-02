@@ -23,9 +23,14 @@ the kit's loop bounds).
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Auto.Pcs.Whir.Fast _root_.Pcs.Whir.Fast LeanVM.Parameters
-open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.Ram.Lang.Rewrite (ofFnFrom)
+open Cost.Ram.Price Cost.Ram.Price.Ext
+
+open LeanVM.Ram.Price Cost.Ram.Auto Cost.Ram.Auto.Pcs.Whir.Fast _root_.Pcs.Whir.Fast
+  LeanVM.Parameters Common.Parameters
+open Cost.Ram.Lang
+open Cost.Ram.Lang (PrimitiveOperation)
+open Cost.Ram.Lang.Rewrite
+open Cost.Ram.Lang.Rewrite (ofFnFrom)
 
 public section
 
@@ -247,14 +252,14 @@ theorem evalOn_le (ht : Array (Array K)) {m R : ℕ} (hN : m + R < 63) (c : Arra
 /-! ## The inverse transform -/
 
 theorem prodRange_le (a : K) : ∀ n, n < 2 ^ 63 →
-    LeanVM.Ram.Lang.Rewrite.prodRange.c0.price (fun v ↦ a + K.ofBits v)
+    Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.prodRange.c0.price (fun v ↦ a + K.ofBits v)
       (fun v ↦ Pcs.Extraction.subspacePoly.c0.lam0.price a v + capture 1) n ≤ prodRangeM n
   | 0, _ => by
-    rw [LeanVM.Ram.Lang.Rewrite.prodRange.c0.price_zero, prodRangeM]
+    rw [Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.prodRange.c0.price_zero, prodRangeM]
     bound_ops; link_norm; link_omega
   | n + 1, hn => by
     have := prodRange_le a n (by link_omega)
-    rw [LeanVM.Ram.Lang.Rewrite.prodRange.c0.price_succ, prodRangeM,
+    rw [Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.prodRange.c0.price_succ, prodRangeM,
       Pcs.Extraction.subspacePoly.c0.lam0.price_eq]
     bound_ops
     link_norm

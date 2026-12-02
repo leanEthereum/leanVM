@@ -24,6 +24,7 @@ public import Guest.BytecodeLevel.KernelList
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
+  Common.Parameters
 open LeanVM.Guest.BytecodeLevel (allR)
 
 @[expose] public section

@@ -28,7 +28,8 @@ its callee's (a constant, a range check, a dispatch on `g^n`).
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Protocol.Verifier Common.Parameters
 open LeanVM.Guest.Memory
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 

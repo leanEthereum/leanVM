@@ -22,7 +22,8 @@ section
 
 namespace LeanVMTests.Protocol.EndToEnd.Sound.Moves
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop
+  LeanVM.Protocol.Verifier Pcs.Verifier Common Common.Parameters
 open LeanVM.Protocol.EndToEnd.Sound
 open Pcs.Whir.Sound (G64 Moves MovesOK moves_ringSwitch)
 open Pcs (eBatchOf)
@@ -108,7 +109,7 @@ section
 
 namespace LeanVMTests.Protocol.EndToEnd.Sound.Returns
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop Common Common.Parameters
 open LeanVM.Protocol.EndToEnd.Sound
 
 /-! ## Statement locks -/
@@ -180,10 +181,11 @@ section
 
 namespace LeanVMTests.Protocol.EndToEnd.Sound.Theorem
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop
-open LeanVM.Protocol.Compile _root_.Pcs Snark Snark.Rom LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Common
+  Common.Parameters
+open LeanVM.Protocol.Compile _root_.Pcs Snark Snark.Rom LeanVM.Protocol.Verifier Common.Grinding
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.EndToEnd.Front
-open LeanVM.Protocol.KeccakHash
+open Common.KeccakHash
 open LeanVM (publicInputDigest)
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -285,7 +287,7 @@ example : ((8 : ℕ) : ℝ≥0∞) / Fintype.card E ≤ εmsg := le_εmsg rfl le
 example : ¬ ((9 : ℕ) : ℝ≥0∞) / Fintype.card E ≤ εmsg := by
   rw [not_le]
   calc εmsg = ((8 : ℕ) : ℝ≥0∞) / Fintype.card E := by
-        rw [LeanVM.Protocol.card_E, εmsg, securityBits, inv_pow_eq_div 125 128 (by norm_num)]
+        rw [Common.Parameters.card_E, εmsg, securityBits, inv_pow_eq_div 125 128 (by norm_num)]
         norm_num
     _ < ((9 : ℕ) : ℝ≥0∞) / Fintype.card E :=
         ENNReal.div_lt_div_right (by simp) (by simp) (by norm_num)

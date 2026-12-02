@@ -31,7 +31,9 @@ assembly's `ForsBlockCompletes` (`forsBlockCompletes`); the encoding's cell two 
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol.Verifier (eOfNat)
+  Common.Parameters
+open Common.Parameters
+open Common.Parameters (eOfNat)
 
 @[expose] public section
 

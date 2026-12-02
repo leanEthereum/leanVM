@@ -21,7 +21,7 @@ its function's weight `ω op f`; `cnt_le_weight_arm`: at `ω := ωArm C`, the mo
 
 namespace LeanVM.Guest.BytecodeLevel
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Common.Parameters
 
 @[expose] public section
 

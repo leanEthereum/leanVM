@@ -31,6 +31,7 @@ the exponent facts they give (`expOk_of_carry`).
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 
 public section
 

@@ -27,7 +27,8 @@ of them.
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Protocol.Verifier Common.Parameters
 open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section

@@ -24,7 +24,9 @@ parts are those of the start with the branch taken (`oqStartFlat`), the loop's c
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Pcs.Verifier Common.Parameters
 
 @[expose] public section
 
@@ -52,22 +54,22 @@ theorem oqMain_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId �
     {w : QW} {bp hNv : E} {kl : List Pop}
     (h1 : odd = 1 → LoadHolds rd positions 0 (eOfNat w.1) ∧ LoadHolds rd qptrs 0 bp ∧
       (oqQD s cd 17 true 0 bp cap flags rounds hsv w).Ok rd coefs hsp ∧
-      LoadHolds rd (ofK (Parameters.addressOfIndex (fp + fs name))) 0 (oqResV s rounds w * lamInv) ∧
-      OqIn R (positions.limb 0 * Parameters.addressOfIndex 0) ∧
-      OqIn R (qptrs.limb 0 * Parameters.addressOfIndex 0) ∧ OqQReg R s cap flags coefs hsp bp w.1)
-    (h0 : odd ≠ 1 → LoadHolds rd (ofK (Parameters.addressOfIndex (fp + fs name))) 0 0)
-    (hNl : s.final ≠ 1 → LoadHolds rd (ofK (Parameters.addressOfIndex (fp + fs name))) N hNv)
+      LoadHolds rd (ofK (Common.Parameters.addressOfIndex (fp + fs name))) 0 (oqResV s rounds w * lamInv) ∧
+      OqIn R (positions.limb 0 * Common.Parameters.addressOfIndex 0) ∧
+      OqIn R (qptrs.limb 0 * Common.Parameters.addressOfIndex 0) ∧ OqQReg R s cap flags coefs hsp bp w.1)
+    (h0 : odd ≠ 1 → LoadHolds rd (ofK (Common.Parameters.addressOfIndex (fp + fs name))) 0 0)
+    (hNl : s.final ≠ 1 → LoadHolds rd (ofK (Common.Parameters.addressOfIndex (fp + fs name))) N hNv)
     (hloop : if 1 + gen ^ N ≠ 0 then
       RelAtInP coreProgram fs cert rd (fun i ↦ R i ∨ (fp + fs name ≤ i ∧ i < fp + fs name + (N + 1)))
         (fun _ ↦ False) (fp + fs name + (N + 1)) m loop
         [1, gen ^ N, if s.base = 1 then positions * gen ^ odd else positions,
           if s.base = 1 then qptrs * gen ^ odd else qptrs, cap, flags, coefs, hsp,
-          ofK (Parameters.addressOfIndex (fp + fs name)), lamInv] [] kl
+          ofK (Common.Parameters.addressOfIndex (fp + fs name)), lamInv] [] kl
       else m = fs (tailKey loop) ∧ kl = []) :
     RelAtInP coreProgram fs cert rd R (fun _ ↦ False) fp (fs name + (N + 1) + m) name
       [cap, flags, lamInv, coefs, hsp, positions, qptrs, gen ^ N, gen ^ odd]
       [if s.final = 1 then 0 else hNv] (oqMainPops s odd w ++ kl) := by
-  set ch0 : E := ofK (Parameters.addressOfIndex (fp + fs name)) with hch0
+  set ch0 : E := ofK (Common.Parameters.addressOfIndex (fp + fs name)) with hch0
   set D := oqQD s cd 17 true 0 bp cap flags rounds hsv w with hD
   set args : List E := [cap, flags, lamInv, coefs, hsp, positions, qptrs, gen ^ N, gen ^ odd] with hargs
   obtain ⟨σ, hσ⟩ : ∃ σ : Val, ∀ v : V, σ v = oqMainF s args ch0 D
@@ -369,14 +371,14 @@ theorem oqMain1_placedP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId �
     {w : QW} {bp hNv : E}
     (h1 : odd = 1 → LoadHolds rd positions 0 (eOfNat w.1) ∧ LoadHolds rd qptrs 0 bp ∧
       (oqQD s cd 17 true 0 bp cap flags rounds hsv w).Ok rd coefs hsp ∧
-      LoadHolds rd (ofK (Parameters.addressOfIndex (fp + fs name))) 0 (oqResV s rounds w * lamInv) ∧
-      OqIn R (positions.limb 0 * Parameters.addressOfIndex 0) ∧
-      OqIn R (qptrs.limb 0 * Parameters.addressOfIndex 0) ∧ OqQReg R s cap flags coefs hsp bp w.1)
-    (h0 : odd ≠ 1 → LoadHolds rd (ofK (Parameters.addressOfIndex (fp + fs name))) 0 0)
-    (hNl : s.final ≠ 1 → LoadHolds rd (ofK (Parameters.addressOfIndex (fp + fs name))) N hNv)
+      LoadHolds rd (ofK (Common.Parameters.addressOfIndex (fp + fs name))) 0 (oqResV s rounds w * lamInv) ∧
+      OqIn R (positions.limb 0 * Common.Parameters.addressOfIndex 0) ∧
+      OqIn R (qptrs.limb 0 * Common.Parameters.addressOfIndex 0) ∧ OqQReg R s cap flags coefs hsp bp w.1)
+    (h0 : odd ≠ 1 → LoadHolds rd (ofK (Common.Parameters.addressOfIndex (fp + fs name))) 0 0)
+    (hNl : s.final ≠ 1 → LoadHolds rd (ofK (Common.Parameters.addressOfIndex (fp + fs name))) N hNv)
     {w1 w2 : ℕ → QW} {bp1 bp2 v : ℕ → E}
     (hit : ∀ j < N, OqIt1Ok rd (oqLoopR R (fp + fs name) (N + 1)) s cd j (positions * gen ^ odd)
-      (qptrs * gen ^ odd) cap flags coefs hsp (ofK (Parameters.addressOfIndex (fp + fs name))) lamInv
+      (qptrs * gen ^ odd) cap flags coefs hsp (ofK (Common.Parameters.addressOfIndex (fp + fs name))) lamInv
       rounds hsv (w1 j) (w2 j) (bp1 j) (bp2 j) (v j)) :
     RelAtInP coreProgram fs cert rd R (fun _ ↦ False) fp
       (fs name + (N + 1) + (N * fs loop + fs (tailKey loop)))
@@ -409,11 +411,11 @@ theorem oqMain0_placedP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId �
     {rd : Reader} {R : ℕ → Prop} {fp N : ℕ} (hN : N + 1 < ordG)
     {cap flags lamInv coefs hsp positions qptrs : E} {rounds : List FoldRound} {hsv : List E}
     {hNv : E}
-    (h0 : LoadHolds rd (ofK (Parameters.addressOfIndex (fp + fs name))) 0 0)
-    (hNl : s.final ≠ 1 → LoadHolds rd (ofK (Parameters.addressOfIndex (fp + fs name))) N hNv)
+    (h0 : LoadHolds rd (ofK (Common.Parameters.addressOfIndex (fp + fs name))) 0 0)
+    (hNl : s.final ≠ 1 → LoadHolds rd (ofK (Common.Parameters.addressOfIndex (fp + fs name))) N hNv)
     {w : ℕ → QW} {bp v : ℕ → E}
     (hit : ∀ j < N, OqIt0Ok rd (oqLoopR R (fp + fs name) (N + 1)) s cd j positions qptrs cap flags
-      coefs hsp (ofK (Parameters.addressOfIndex (fp + fs name))) lamInv rounds hsv (w j) (bp j)
+      coefs hsp (ofK (Common.Parameters.addressOfIndex (fp + fs name))) lamInv rounds hsv (w j) (bp j)
       (v j)) :
     RelAtInP coreProgram fs cert rd R (fun _ ↦ False) fp
       (fs name + (N + 1) + (N * fs loop + fs (tailKey loop)))

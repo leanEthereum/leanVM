@@ -8,10 +8,10 @@ Lean compiles the statement's extractor and decoder programs: a definition readi
 to compile otherwise.
 -/
 
-namespace LeanVMTests.Ram.Computable
+namespace CostTests.Ram.Computable
 
 def extractorLength : ℕ := LeanVM.CostMachine.knowledgeExtractorProgram.length
 
 def decoderLength : ℕ := LeanVM.CostMachine.guestWitnessDecoderProgram.length
 
-end LeanVMTests.Ram.Computable
+end CostTests.Ram.Computable

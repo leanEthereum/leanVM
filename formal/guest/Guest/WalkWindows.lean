@@ -31,7 +31,7 @@ certificates and the decoder's table checks, do not import the function level (`
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common.Parameters
 
 @[expose] public section
 

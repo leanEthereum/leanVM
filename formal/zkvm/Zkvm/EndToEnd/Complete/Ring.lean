@@ -47,7 +47,8 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 
 open Iop.Prover (Script)
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol.Compile
+  LeanVM.Protocol.Verifier Pcs.Verifier Common.Parameters
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.KeccakGkr
 open Iop.Prover (Commits Follows)
 

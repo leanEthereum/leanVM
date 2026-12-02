@@ -49,7 +49,7 @@ enforce (`bytecodeMode_fixedAt`, tested last).
 
 namespace LeanVMTests.Arithmetization.Boundary
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Common.Parameters
 
 /-! ## The fixture: four words, two slots -/
 
@@ -356,7 +356,7 @@ balance, a pull alone does not.
 
 namespace LeanVMTests.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Common.Parameters
 
 /-! ## Separators and directions (specification §5.1; `tables.rs`) -/
 
@@ -736,7 +736,7 @@ verifier's `keccak_f` (`crates/verifier/src/hash.rs`) computes it.
 
 namespace LeanVMTests.Arithmetization.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Common Common.Parameters
 
 /-! ## The fixture: one image -/
 
@@ -1271,7 +1271,7 @@ theorem keccak_bindings : KeccakBindings (imageOf (dataOf kMem)).2 keccakRow fal
 Keccak-f[1600], in its scalar form (`keccakF_eq_keccakFScalar`). -/
 theorem keccak_lanes :
     ∀ l : Fin 25, stateLanes (keccakF1600 (laneState keccakRow.inLanes)) l = kLout[l] := by
-  rw [LeanVM.Fast.Keccak.keccakF_eq_keccakFScalar]
+  rw [Common.Fast.Keccak.keccakF_eq_keccakFScalar]
   decide +kernel
 
 /-- The named assumption holds of the honest row. -/

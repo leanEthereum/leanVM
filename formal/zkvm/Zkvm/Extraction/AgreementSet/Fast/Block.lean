@@ -26,8 +26,9 @@ numbers, no state unpacked:
 
 namespace LeanVM.Extraction.AgreementSet.Direct
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash Snark
-open LeanVM.Protocol.Compile LeanVM.Extraction.Fast
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Snark.KeccakHash Snark
+  Common
+open LeanVM.Protocol.Compile LeanVM.Extraction.Fast Common.Transcript
 
 @[expose] public section
 
@@ -46,7 +47,7 @@ theorem laneOf_xor (s x i : ℕ) : laneOf s i ^^^ laneOf x i = laneOf (s ^^^ x) 
 
 theorem lane_unpackState (n : ℕ) {i : ℕ} (hi : i < 25) :
     Keccak.lane (unpackState n) i = laneOf n i := by
-  rw [Rpm.lane_eq_getElem _ _ hi, unpackState, Vector.getElem_ofFn]
+  rw [Common.Rpm.lane_eq_getElem _ _ hi, unpackState, Vector.getElem_ofFn]
 
 /-- **The block read off the packed states.** -/
 theorem blockBytesP_eq (s x : ℕ) :
@@ -136,7 +137,7 @@ theorem bytesNum_blockBytesP (s x : ℕ) : bytesNum (blockBytesP s x) = (s ^^^ x
 theorem bytesNum_padded {m : Bytes} (hm : m.length < 136) :
     bytesNum (keccakPadded m) = bytesNum m + 2 ^ (8 * m.length) + 2 ^ 1087 := by
   have hp : keccakPadded m = Common.keccakPadBytes m := by
-    rw [Rpm.keccakPadBytes_eq_padBlock m hm, keccakPadded, Nat.div_eq_of_lt (by exact hm),
+    rw [Common.Rpm.keccakPadBytes_eq_padBlock m hm, keccakPadded, Nat.div_eq_of_lt (by exact hm),
       Nat.mul_zero, List.take_zero, List.drop_zero, List.nil_append]
   have e : (2 : ℕ) ^ (8 * 135) * 128 = 2 ^ 1087 := by
     rw [show (128 : ℕ) = 2 ^ 7 from rfl, ← pow_add, show 8 * 135 + 7 = 1087 from rfl]

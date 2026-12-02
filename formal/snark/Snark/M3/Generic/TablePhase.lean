@@ -28,7 +28,7 @@ The generic bus phase (`wire W lay`) and table sumcheck (`tablePhase W lay`) are
 
 namespace Snark.M3.Generic
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark.Piop Snark.Gadgets
+open Common.Parameters Common.Transcript Iop Snark.Piop Snark.Gadgets Common.Grinding
 open Snark.TableSumcheck hiding tableWeights
 open CompPoly CMlPolynomialEval OracleComp OracleSpec
 open scoped NNReal ENNReal

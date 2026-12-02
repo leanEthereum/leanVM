@@ -25,8 +25,8 @@ open scoped ENNReal
 
 namespace LeanVM.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Common.Parameters
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Node Common.Transcript
 
 /-- The words of a child at `bytecodeVariableCount` bytecode coordinates: its public input's two,
 its proof's claim, its statement's claim. -/

@@ -53,7 +53,7 @@ namespace Pcs.Whir.Complete
 open Iop.Prover (Script)
 open Pcs.Prover (levelsA)
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol Pcs.Verifier Iop Finset
+open Common.Parameters Pcs.Parameters Pcs.Verifier Iop Finset
 
 @[expose] public section
 

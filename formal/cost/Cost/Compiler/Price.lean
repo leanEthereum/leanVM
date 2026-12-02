@@ -12,10 +12,11 @@ applied); `branchEqs` states a price's recurrence at each constructor of the par
 
 public meta section
 
-namespace LeanVM.Ram.Compiler
+namespace Cost.Ram.Compiler
 
 open Lean Meta Elab
-open LeanVM.Ram.Lang (MachineValue MachineProgram MachineEncoding Term Includes)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram MachineEncoding Term Includes)
 
 /-- `e = e'` by `rfl`, `e` definitionally `e'`. -/
 def rflProof (e e' : Expr) : MetaM Expr := do
@@ -39,7 +40,7 @@ def guardPrice : Simp.Simproc := fun e ↦ do
     if n == ``HAdd.hAdd || n == ``ite || n == ``dite || isCasesOnRecursor (← getEnv) n then
       return .continue
     let e' := lengths e
-    if n.getPrefix == `LeanVM.Ram.Price && e' != e then
+    if n.getPrefix == `Cost.Ram.Price && e' != e then
       return .done { expr := e', proof? := ← rflProof e e' }
     if n == ``List.length && e' != e then
       return .done { expr := e', proof? := ← rflProof e e' }
@@ -75,7 +76,7 @@ def foldPrice (e : Expr) (extra : Array Expr := #[]) : MetaM Simp.Result := do
     (congrTheorems := ← getSimpCongrTheorems)
   let anyKeys ← withSimpGlobalConfig do
     DiscrTree.mkPath (← mkFreshExprMVar (mkConst ``Nat))
-  let s := ({} : Simprocs).addCore anyKeys `LeanVM.Ram.Compiler.guardPrice false (.inl guardPrice)
+  let s := ({} : Simprocs).addCore anyKeys `Cost.Ram.Compiler.guardPrice false (.inl guardPrice)
   -- simp recurses a few dozen frames per level of the price, which is as deep as a literal table
   -- is long
   let depth := max maxRecDepth.defValue (64 * Id.run ((treeDepth e).run' {}))
@@ -172,4 +173,4 @@ def branchEqs (name : Name) (binders encXs : Array Expr) (lhs rhs pf : Expr) : M
       addDecl <| .thmDecl
         { name := name.str s!"price_{cname}", levelParams := [], type := ty, value := val }
 
-end LeanVM.Ram.Compiler
+end Cost.Ram.Compiler

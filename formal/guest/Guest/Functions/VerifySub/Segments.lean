@@ -32,8 +32,10 @@ child with the per-child hypotheses has them.
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Guest.Functions Common Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Pcs.Verifier Common Common.KeccakHash Common.Parameters Common.Transcript
 
 @[expose] public section
 
@@ -49,7 +51,7 @@ theorem runId_readE {st : VerifierProgramState} {x : E} {st' : VerifierProgramSt
   | _ :: _, some _, h => exact absurd h (by rintro ⟨⟩)
   | y :: ys, none, h =>
     have e : runId VerifierProgram.readScalar ⟨⟨S, P, none⟩, y :: ys, os, R⟩ =
-        some (y, ⟨Id.run (Compile.absorb keccakF1600 ⟨S, P, none⟩ y dsObserve), ys, os, R⟩) := rfl
+        some (y, ⟨Id.run (Common.Transcript.absorb keccakF1600 ⟨S, P, none⟩ y dsObserve), ys, os, R⟩) := rfl
     rw [e, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     exact ⟨rfl, rfl⟩
@@ -245,8 +247,8 @@ theorem announced_eq {bytecode : List K} {sp : Sponge} (hg : sp.ground = none) {
 theorem commitStack_runId {μ r : ℕ} {st : VerifierProgramState} {u : Unit}
     {st' : VerifierProgramState} (h : runId (commitStack μ r) st = some (u, st')) :
     ∃ x0 x1 : E, st.stream = x0 :: x1 :: st'.stream ∧ st.sponge.ground = none ∧
-      st'.sponge = Id.run (Compile.absorb keccakF1600
-        (Id.run (Compile.absorb keccakF1600 st.sponge x0 dsObserve)) x1 dsObserve) ∧
+      st'.sponge = Id.run (Common.Transcript.absorb keccakF1600
+        (Id.run (Common.Transcript.absorb keccakF1600 st.sponge x0 dsObserve)) x1 dsObserve) ∧
       st'.roots = st.roots ++ [(digestFromHalves (x0, x1), Whir.stackShape μ r)] ∧
       st'.openings = st.openings := by
   cases hc : Whir.ladder μ r with
@@ -270,7 +272,7 @@ theorem commitStack_runId {μ r : ℕ} {st : VerifierProgramState} {u : Unit}
       | x0 :: x1 :: xs, none, h =>
         have e : runId (VerifierProgram.readCommitment (Whir.stackShape μ r).1
             (Whir.stackShape μ r).2) ⟨⟨S, P, none⟩, x0 :: x1 :: xs, os, R⟩ =
-            some ((), ⟨Id.run (Compile.absorb keccakF1600 (Id.run (Compile.absorb keccakF1600
+            some ((), ⟨Id.run (Common.Transcript.absorb keccakF1600 (Id.run (Common.Transcript.absorb keccakF1600
               ⟨S, P, none⟩ x0 dsObserve)) x1 dsObserve), xs, os,
               R ++ [(digestFromHalves (x0, x1), (Whir.stackShape μ r).1,
                 (Whir.stackShape μ r).2)]⟩) := rfl

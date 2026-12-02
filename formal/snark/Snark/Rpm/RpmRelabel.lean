@@ -29,8 +29,8 @@ world `Common.realGame2` of its game (`rpmHonest_evalDistEq`).
 
 namespace Snark.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM LeanVM.Rpm
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.Transcript Common.Rpm
+open Common.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 

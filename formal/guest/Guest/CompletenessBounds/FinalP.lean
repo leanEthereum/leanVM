@@ -21,7 +21,8 @@ namespace LeanVM.Guest.Budget
 
 open LeanVM.Guest.Completeness
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Node LeanVM.Protocol Iop LeanVM.Protocol.KeccakHash
+  Common.Parameters
+open LeanVM.Node LeanVM.Protocol Iop LeanVM.Protocol.KeccakHash Common
 open LeanVM.Guest.End (MainComplete Budget work hdrOf bytecode)
 open LeanVM.Guest.Functions (LowDef)
 open LeanVM.Guest.Functions.Main (hm MainPops childSeg daSeg LConsistent Layout MemL)

@@ -37,7 +37,8 @@ equality weights of `(r_low, r_pack)`, the reading of every claim on the committ
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop Common
+  Common.Parameters
 open Finset
 open scoped ENNReal
 
@@ -288,7 +289,8 @@ doom of the claim at depth `12`, on the committed inputs.
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Common.Grinding
+  Common.Parameters
 open Snark.Gadgets
 open scoped ENNReal
 
@@ -355,7 +357,7 @@ ending at the slot point `ρ` on `W̃(ρ)·Q̃(ρ)`; the verifier computes `W̃(
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop Common.Parameters
 open Snark.SumcheckComplete Finset
 open scoped ENNReal
 
@@ -528,6 +530,7 @@ The claim at depth `12` is on the committed inputs, slot `25m + ℓ` of `q_kecca
 namespace LeanVM.Protocol.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common.Parameters
 open Snark.SumcheckComplete Finset
 open scoped ENNReal
 
@@ -716,7 +719,7 @@ challenges escaping at `L₀·2/|E|`; the carried predicate `R` rides along.
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Common.Parameters
 open Snark.Gadgets Finset
 open scoped ENNReal
 
@@ -848,6 +851,7 @@ input at `inst` passes every check here (the phase drawing `inst` charges that, 
 namespace LeanVM.Protocol.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop Pcs LeanVM.Protocol.Verifier
+  Common.Grinding Common.Parameters
 open Snark.Gadgets Finset
 open scoped ENNReal
 

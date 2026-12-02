@@ -35,7 +35,7 @@ specializations against it by kernel evaluation.
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest
+open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest Common.Parameters
 
 @[expose] public section
 
@@ -48,7 +48,7 @@ def qwVal (d cd q i : ℕ) : ℕ := (q >>> (qwWin d cd i).1) % 2 ^ (qwWin d cd i
 /-- `p` names a frame run of `n` cells holding `f`: every readable word at `p·g^i`, `i < n`, is
 `f i` (`addr(run)`). -/
 def FrameRun (rd : Reader) (p : E) (n : ℕ) (f : ℕ → E) : Prop :=
-  IsInK p ∧ ∀ i < n, ∀ v, rd (p.limb 0 * Parameters.addressOfIndex i) = some v → v = f i
+  IsInK p ∧ ∀ i < n, ∀ v, rd (p.limb 0 * Common.Parameters.addressOfIndex i) = some v → v = f i
 
 /-- The range check's bound for a window of `w` bits: `g^(2^w - 1)`. -/
 def qwBound (w : ℕ) : E := E.ofLimbs (gpowK (2 ^ w - 1)) 0

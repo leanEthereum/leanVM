@@ -11,10 +11,12 @@ carry-less product, three for `or` and `%`; a comparison then the tag record's a
 and `<`, at one limb each since the tag records are below `2^64` (`tagBase_lt`).
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation)
-open LeanVM.CostMachine (Instruction Program State Op limbs)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation)
+open Cost.Machine
+open Cost.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
 
@@ -163,4 +165,4 @@ theorem Runs.op {o : PrimitiveOperation} {ts : List Term} {a b : ℕ} {v : Machi
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

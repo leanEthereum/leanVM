@@ -15,7 +15,7 @@ public import FastFields.FieldWords
 
 namespace LeanVM.Semantics
 
-open LeanVM.Parameters
+open LeanVM.Parameters Common.Parameters
 
 @[expose] public section
 

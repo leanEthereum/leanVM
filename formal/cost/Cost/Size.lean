@@ -28,10 +28,12 @@ slot's `5`, a constant `n`'s `1 + limbs n`), as its length does through which ar
 * `eval_ofList`: a program `ofList l`'s support and size from evaluated numbers.
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation)
-open LeanVM.CostMachine (Instruction Program State Op limbs)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation)
+open Cost.Machine
+open Cost.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
 
@@ -204,15 +206,15 @@ def IncrFrom : ℕ → List (ℕ × Term) → Prop
 
 /-! ## Sizes of code -/
 
-theorem size_nil : CostMachine.Program.size [] = 0 := rfl
+theorem size_nil : Machine.Program.size [] = 0 := rfl
 
 theorem size_append (a b : List Instruction) :
-    CostMachine.Program.size (a ++ b) = CostMachine.Program.size a + CostMachine.Program.size b := by
-  simp [CostMachine.Program.size, List.flatMap_append]
+    Machine.Program.size (a ++ b) = Machine.Program.size a + Machine.Program.size b := by
+  simp [Machine.Program.size, List.flatMap_append]
 
 theorem size_cons (i : Instruction) (c : List Instruction) :
-    CostMachine.Program.size (i :: c) = (i.numbers.map limbs).sum + CostMachine.Program.size c := by
-  simp [CostMachine.Program.size, List.flatMap_cons]
+    Machine.Program.size (i :: c) = (i.numbers.map limbs).sum + Machine.Program.size c := by
+  simp [Machine.Program.size, List.flatMap_cons]
 
 /-- A snippet's size: its numbers' limbs, the registers' and every number `omega` bounds below
 `2^64` one each. -/
@@ -237,20 +239,20 @@ variable {L : Layout} {B : ℕ}
 
 theorem size_fetchI {R : ℕ} {o : Operand} (hpool : L.poolBase + B < 2 ^ 64)
     (ho : ∀ off, o = .slot off → off ≤ B) (hR : R < 16) :
-    CostMachine.Program.size (fetchI L R o) = opSize o := by
+    Machine.Program.size (fetchI L R o) = opSize o := by
   cases o with
   | slot off => have := ho off rfl; size_simp
   | imm n => size_simp
 
 theorem size_putI {R : ℕ} {dest : Dest} (hpool : L.poolBase + B < 2 ^ 64) (hd : DestLe B dest)
-    (hR : R < 16) : CostMachine.Program.size (putI L dest R) = putSize dest.isRes := by
+    (hR : R < 16) : Machine.Program.size (putI L dest R) = putSize dest.isRes := by
   cases dest with
   | slot off => have : off ≤ B := hd; size_simp
   | res => size_simp
 
 theorem size_fwdArgs {X : ℕ} (hpool : L.poolBase + B < 2 ^ 64) (hX : X < 16) :
     ∀ (j : ℕ) (os : List Operand), SlotsLe B os → j + os.length ≤ B →
-      CostMachine.Program.size (fwdArgs L X j os) = fwdSize (os.map opSize)
+      Machine.Program.size (fwdArgs L X j os) = fwdSize (os.map opSize)
   | _, [], _, _ => rfl
   | j, o :: os, hs, hj => by
     have h1 := size_fetchI (L := L) (R := rV) (o := o) hpool
@@ -263,8 +265,8 @@ theorem size_fwdArgs {X : ℕ} (hpool : L.poolBase + B < 2 ^ 64) (hX : X < 16) :
     size_simp
 
 theorem size_fetchAllI (hpool : L.poolBase + B < 2 ^ 64) (os : List Operand) (hs : SlotsLe B os) :
-    CostMachine.Program.size (fetchAllI L os) = fetchAllSize (os.map opSize) := by
-  have h : ∀ R o, R < 16 → o ∈ os → CostMachine.Program.size (fetchI L R o) = opSize o :=
+    Machine.Program.size (fetchAllI L os) = fetchAllSize (os.map opSize) := by
+  have h : ∀ R o, R < 16 → o ∈ os → Machine.Program.size (fetchI L R o) = opSize o :=
     fun R o hR ho ↦ size_fetchI hpool (fun off e ↦ hs off (e ▸ ho)) hR
   match os, h with
   | [], _ => rfl
@@ -278,7 +280,7 @@ theorem size_primBodyI (o : PrimitiveOperation) (p : ℕ) (dest : Dest)
     (hpool : L.poolBase + B < 2 ^ 64) (h3 : 3 ≤ B) (htag : L.tagBase < 2 ^ 64)
     (hd : DestLe B dest)
     (hp : p + primBodyLen o < 2 ^ 64) :
-    CostMachine.Program.size (primBodyI L o p dest) = primBodySize o + putSize dest.isRes := by
+    Machine.Program.size (primBodyI L o p dest) = primBodySize o + putSize dest.isRes := by
   cases dest with
   | slot off =>
     have : off ≤ B := hd
@@ -290,13 +292,13 @@ theorem size_primBodyI (o : PrimitiveOperation) (p : ℕ) (dest : Dest)
 
 theorem size_leafI {o : Operand} {dest : Dest} (hpool : L.poolBase + B < 2 ^ 64)
     (ho : ∀ off, o = .slot off → off ≤ B) (hd : DestLe B dest) :
-    CostMachine.Program.size (leafI L o dest) = opSize o + putSize dest.isRes := by
+    Machine.Program.size (leafI L o dest) = opSize o + putSize dest.isRes := by
   rw [leafI, size_append, size_fetchI (R := rV) hpool ho (by simp [rV]),
     size_putI (R := rV) hpool hd (by simp [rV])]
 
 theorem size_ctorI (k : ℕ) (os : List Operand) (dest : Dest) (hpool : L.poolBase + B < 2 ^ 64)
     (hs : SlotsLe B os) (hd : DestLe B dest) (hw : os.length + 2 ≤ B) :
-    CostMachine.Program.size (ctorI L k os dest) =
+    Machine.Program.size (ctorI L k os dest) =
       limbs k + fwdSize (os.map opSize) + putSize dest.isRes + 6 := by
   simp only [ctorI, size_append, size_fwdArgs (X := rHP) hpool (by simp [rHP]) 1 os hs (by omega),
     size_putI (R := rHP) hpool hd (by simp [rHP])]
@@ -304,7 +306,7 @@ theorem size_ctorI (k : ℕ) (os : List Operand) (dest : Dest) (hpool : L.poolBa
 
 theorem size_closureI (f : ℕ) (os : List Operand) (dest : Dest) (hpool : L.poolBase + B < 2 ^ 64)
     (hs : SlotsLe B os) (hd : DestLe B dest) (hw : os.length + 2 ≤ B) (hE : L.entry f < 2 ^ 64) :
-    CostMachine.Program.size (closureI L f os dest) = fwdSize (os.map opSize) + 14 + putSize dest.isRes
+    Machine.Program.size (closureI L f os dest) = fwdSize (os.map opSize) + 14 + putSize dest.isRes
     := by
   simp only [closureI, size_append,
     size_fwdArgs (X := rHP) hpool (by simp [rHP]) 2 os hs (by omega),
@@ -313,7 +315,7 @@ theorem size_closureI (f : ℕ) (os : List Operand) (dest : Dest) (hpool : L.poo
 
 theorem size_fieldI (i : ℕ) (o : Operand) (dest : Dest) (hpool : L.poolBase + B < 2 ^ 64)
     (ho : ∀ off, o = .slot off → off ≤ B) (hd : DestLe B dest) (hi : i + 3 ≤ B) :
-    CostMachine.Program.size (fieldI L i o dest) = opSize o + 5 + putSize dest.isRes := by
+    Machine.Program.size (fieldI L i o dest) = opSize o + 5 + putSize dest.isRes := by
   simp only [fieldI, size_append, size_fetchI (R := rP) hpool ho (by simp [rP]),
     size_putI (R := rV) hpool hd (by simp [rV])]
   size_simp
@@ -322,7 +324,7 @@ theorem size_callI (f : ℕ) (os : List Operand) (p : ℕ) (dest : Dest)
     (hpool : L.poolBase + B < 2 ^ 64) (hs : SlotsLe B os) (hd : DestLe B dest)
     (hw : os.length + 2 ≤ B) (hE : L.entry f < 2 ^ 64)
     (hp : p + fwdLen (os.map Operand.isSlot) + 9 < 2 ^ 64) :
-    CostMachine.Program.size (callI L f os p dest) = fwdSize (os.map opSize) + 16 + putSize dest.isRes
+    Machine.Program.size (callI L f os p dest) = fwdSize (os.map opSize) + 16 + putSize dest.isRes
     := by
   simp only [callI, size_append, size_fwdArgs (X := rHP) hpool (by simp [rHP]) 2 os hs (by omega),
     size_putI (R := rRes) hpool hd (by simp [rRes]), fwdArgs_length]
@@ -332,7 +334,7 @@ theorem size_applyI (og : Operand) (os : List Operand) (p : ℕ) (dest : Dest)
     (hpool : L.poolBase + B < 2 ^ 64) (h3 : 3 ≤ B) (hg : ∀ off, og = .slot off → off ≤ B)
     (hs : SlotsLe B os) (hd : DestLe B dest) (hw : os.length ≤ B)
     (hp : p + flOf og.isSlot + fwdLen (os.map Operand.isSlot) + 23 < 2 ^ 64) :
-    CostMachine.Program.size (applyI L og os p dest) =
+    Machine.Program.size (applyI L og os p dest) =
       opSize og + fwdSize (os.map opSize) + 51 + putSize dest.isRes := by
   simp only [applyI, size_append, size_fwdArgs (X := rD) hpool (by simp [rD]) 0 os hs (by omega),
     size_putI (R := rRes) hpool hd (by simp [rRes]), size_fetchI (R := rG) hpool hg (by simp [rG]),
@@ -341,14 +343,14 @@ theorem size_applyI (og : Operand) (os : List Operand) (p : ℕ) (dest : Dest)
   size_simp
 
 theorem size_fieldsI (s : ℕ) (hpool : L.poolBase + B < 2 ^ 64) :
-    ∀ n, s + n ≤ B → n ≤ B → CostMachine.Program.size (fieldsI L s n) = 10 * n
+    ∀ n, s + n ≤ B → n ≤ B → Machine.Program.size (fieldsI L s n) = 10 * n
   | 0, _, _ => rfl
   | n + 1, h1, h2 => by
     simp only [fieldsI, size_append, size_fieldsI s hpool n (by omega) (by omega)]
     size_simp
 
 theorem size_flatMap_jmpI (ls : List ℕ) (h : ∀ l ∈ ls, l < 2 ^ 64) :
-    CostMachine.Program.size (ls.flatMap jmpI) = 4 * ls.length := by
+    Machine.Program.size (ls.flatMap jmpI) = 4 * ls.length := by
   induction ls with
   | nil => rfl
   | cons l ls ih =>
@@ -358,7 +360,7 @@ theorem size_flatMap_jmpI (ls : List ℕ) (h : ∀ l ∈ ls, l < 2 ^ 64) :
 
 theorem size_dispatchI (p : ℕ) (starts : List ℕ) (hp : p + dispatchLen starts.length < 2 ^ 64)
     (h : ∀ l ∈ starts, l < 2 ^ 64) :
-    CostMachine.Program.size (dispatchI p starts) = dispatchSize starts.length := by
+    Machine.Program.size (dispatchI p starts) = dispatchSize starts.length := by
   match starts, h with
   | [], _ | [_], _ => rfl
   | [_, l1], h =>
@@ -530,7 +532,7 @@ mutual
 theorem size_compileTerm (hL : SizeOK L B) : ∀ (ops : List Operand) (next pc : ℕ) (dest : Dest)
     (t : Term), TermOK L B t → SlotsLe B ops → DestLe B dest → next + slotsTerm t ≤ B →
     pc + lenTerm (ops.map Operand.isSlot) t < 2 ^ 64 →
-    CostMachine.Program.size (compileTerm L ops next pc dest t).1 =
+    Machine.Program.size (compileTerm L ops next pc dest t).1 =
       sizeTerm (ops.map opSize) dest.isRes t
   | ops, _, _, dest, .position i, hok, hops, hdest, _, _ => by
     rw [compileTerm, size_leafI hL.pool (fun _ h ↦ hops _ (leafOp_slot h)) hdest,
@@ -582,7 +584,7 @@ theorem size_compileTerm (hL : SizeOK L B) : ∀ (ops : List Operand) (next pc :
     have ho := subOf_ops (next := next) hL (compileTerm L ops (next + 1) pc (.slot next) t) hops
       hc.self
       (by omega)
-    have hsz : CostMachine.Program.size (subOf (operand? L ops t) next
+    have hsz : Machine.Program.size (subOf (operand? L ops t) next
         (compileTerm L ops (next + 1) pc (.slot next) t)).1 =
         if isLeaf t then 0 else sizeTerm (ops.map opSize) false t := by
       by_cases hlf : isLeaf t = true
@@ -613,7 +615,7 @@ theorem size_compileTerm (hL : SizeOK L B) : ∀ (ops : List Operand) (next pc :
     have hsl := subOf_isSlot L ops t next (compileTerm L ops (next + 1) pc (.slot next) t)
     have hs := subOf_snd (L := L) (ops := ops)
       (compileTerm_snd L ops (next + 1) pc (.slot next) t)
-    have hsz : CostMachine.Program.size (subOf (operand? L ops t) next
+    have hsz : Machine.Program.size (subOf (operand? L ops t) next
         (compileTerm L ops (next + 1) pc (.slot next) t)).1 =
         if isLeaf t then 0 else sizeTerm (ops.map opSize) false t := by
       by_cases hlf : isLeaf t = true
@@ -670,7 +672,7 @@ theorem size_compileTerm (hL : SizeOK L B) : ∀ (ops : List Operand) (next pc :
     have hsl := subOf_isSlot L ops t next (compileTerm L ops (next + 1) pc (.slot next) t)
     have hs := subOf_snd (L := L) (ops := ops)
       (compileTerm_snd L ops (next + 1) pc (.slot next) t)
-    have hsz : CostMachine.Program.size (subOf (operand? L ops t) next
+    have hsz : Machine.Program.size (subOf (operand? L ops t) next
         (compileTerm L ops (next + 1) pc (.slot next) t)).1 =
         if isLeaf t then 0 else sizeTerm (ops.map opSize) false t := by
       by_cases hlf : isLeaf t = true
@@ -740,7 +742,7 @@ theorem size_compileTerm (hL : SizeOK L B) : ∀ (ops : List Operand) (next pc :
     have hsl := subOf_isSlot L ops t next (compileTerm L ops (next + 1) pc (.slot next) t)
     have hs := subOf_snd (L := L) (ops := ops)
       (compileTerm_snd L ops (next + 1) pc (.slot next) t)
-    have hsz : CostMachine.Program.size (subOf (operand? L ops t) next
+    have hsz : Machine.Program.size (subOf (operand? L ops t) next
         (compileTerm L ops (next + 1) pc (.slot next) t)).1 =
         if isLeaf t then 0 else sizeTerm (ops.map opSize) false t := by
       by_cases hlf : isLeaf t = true
@@ -771,7 +773,7 @@ theorem size_compileArgs (hL : SizeOK L B) :
     ∀ (ops : List Operand) (next pc : ℕ) (ts : List Term),
     (∀ t ∈ ts, TermOK L B t) → SlotsLe B ops → next + slotsArgs ts ≤ B →
     pc + lenArgs (ops.map Operand.isSlot) ts < 2 ^ 64 →
-    CostMachine.Program.size (compileArgs L ops next pc ts).1 = sizeArgs (ops.map opSize) ts
+    Machine.Program.size (compileArgs L ops next pc ts).1 = sizeArgs (ops.map opSize) ts
   | _, _, _, [], _, _, _, _ => rfl
   | ops, next, pc, t :: ts, hok, hops, hnext, hpc => by
     have hc := hok t (by simp)
@@ -781,7 +783,7 @@ theorem size_compileArgs (hL : SizeOK L B) :
       (length_compileTerm L ops (next + 1) pc (.slot next) t)
     have hs := subOf_snd (L := L) (ops := ops)
       (compileTerm_snd L ops (next + 1) pc (.slot next) t)
-    have hsz : CostMachine.Program.size (subOf (operand? L ops t) next
+    have hsz : Machine.Program.size (subOf (operand? L ops t) next
         (compileTerm L ops (next + 1) pc (.slot next) t)).1 =
         if isLeaf t then 0 else sizeTerm (ops.map opSize) false t := by
       by_cases hlf : isLeaf t = true
@@ -805,7 +807,7 @@ theorem size_compileAlts (hL : SizeOK L B) : ∀ (ops : List Operand) (next pc e
     next + slotsAlts ars alts ≤ B →
     (∀ x ∈ ars, x + 2 ≤ B) → pc + lenAlts (ops.map Operand.isSlot) ars alts < 2 ^ 64 →
     endPc < 2 ^ 64 →
-    CostMachine.Program.size (compileAlts L ops next pc endPc dest ars alts).1 =
+    Machine.Program.size (compileAlts L ops next pc endPc dest ars alts).1 =
       sizeAlts (ops.map opSize) dest.isRes ars alts
   | _, _, _, _, _, _, [], _, _, _, _, _, _, _ => rfl
   | ops, next, pc, endPc, dest, ars, a :: as, hok, hops, hdest, hnext, hars, hpc, hend => by
@@ -852,7 +854,7 @@ theorem argOps_opSize (L : Layout) : (argOps L).map opSize = List.replicate L.ar
 theorem size_compileBody (hL : SizeOK L B) (f pc : ℕ) (b : Term) (hok : TermOK L B b)
     (hfs : L.frameSize f ≤ B) (hn : 2 + L.argCap + slotsTerm b ≤ B)
     (hpc : pc + bodyLen L.argCap b < 2 ^ 64) :
-    CostMachine.Program.size (compileBody L f pc b) =
+    Machine.Program.size (compileBody L f pc b) =
       sizeTerm (List.replicate L.argCap 5) true b + 12 := by
   have hargs : SlotsLe B (argOps L) := by
     intro off hm
@@ -881,7 +883,7 @@ theorem size_bodiesCode (hL : SizeOK L B) :
     ∀ (bs : List Term) (f : ℕ), (∀ i b, bs[i]? = some b → TermOK L B b ∧
       L.frameSize (f + i) ≤ B ∧ 2 + L.argCap + slotsTerm b ≤ B ∧
       L.entry (f + i) + bodyLen L.argCap b < 2 ^ 64) →
-    CostMachine.Program.size (bodiesCode L f bs) =
+    Machine.Program.size (bodiesCode L f bs) =
       (bs.map fun b ↦ sizeTerm (List.replicate L.argCap 5) true b + 12).sum
   | [], _, _ => rfl
   | b :: bs, f, h => by
@@ -893,14 +895,14 @@ theorem size_bodiesCode (hL : SizeOK L B) :
       List.map_cons, List.sum_cons]
 
 theorem size_range_const (a : ℕ) : ∀ m, a + m ≤ 2 ^ 64 →
-    CostMachine.Program.size ((List.range m).map fun n ↦ Instruction.const (a + n) n) = 2 * m
+    Machine.Program.size ((List.range m).map fun n ↦ Instruction.const (a + n) n) = 2 * m
   | 0, _ => rfl
   | m + 1, h => by
     rw [List.range_succ, List.map_append, size_append, size_range_const a m (by omega)]
     size_simp
 
 theorem size_dataI : ∀ (base : ℕ) (cs : List ℕ), base + cs.length ≤ 2 ^ 64 →
-    CostMachine.Program.size (dataI base cs) = cs.length + (cs.map limbs).sum
+    Machine.Program.size (dataI base cs) = cs.length + (cs.map limbs).sum
   | _, [], _ => rfl
   | base, c :: cs, h => by
     simp only [List.length_cons] at h
@@ -993,7 +995,7 @@ theorem termOK_of_mem (hP : compileLength P < 2 ^ 64) {f : ℕ} {b : Term}
   refine ⟨by omega, by omega, by omega, by omega⟩
 
 theorem size_compile_bodies (hP : compileLength P < 2 ^ 64) :
-    CostMachine.Program.size (bodiesCode (layoutOf P) 0 P.toList) =
+    Machine.Program.size (bodiesCode (layoutOf P) 0 P.toList) =
       (P.toList.map fun b ↦ sizeTerm (List.replicate (layoutOf P).argCap 5) true b + 12).sum := by
   refine size_bodiesCode (sizeOK_layoutOf hP) P.toList 0 fun i b hb ↦ ?_
   rw [Nat.zero_add]
@@ -1010,7 +1012,7 @@ theorem size_compile_bodies (hP : compileLength P < 2 ^ 64) :
     omega
 
 theorem size_preludeCode (hP : compileLength P < 2 ^ 64) :
-    CostMachine.Program.size (preludeCode (layoutOf P) P) =
+    Machine.Program.size (preludeCode (layoutOf P) P) =
       2 * (layoutOf P).poolSize + 2 * (layoutOf P).tagCount + jtSizeOf P.toList +
         dataSizeOf P.toList + 60 := by
   have hH := heapBase_lt_compileLength P
@@ -1040,7 +1042,7 @@ theorem size_preludeCode (hP : compileLength P < 2 ^ 64) :
 
 theorem size_epilogueCode (L : Layout) (pc endPc : ℕ) (hpool : L.poolBase + 2 < 2 ^ 64)
     (hpc : pc + 7 < 2 ^ 64) (hend : endPc < 2 ^ 64) :
-    CostMachine.Program.size (epilogueCode L pc endPc) = 29 := by
+    Machine.Program.size (epilogueCode L pc endPc) = 29 := by
   simp only [epilogueCode]
   size_simp
 
@@ -1193,4 +1195,4 @@ theorem eval_ofList {l : List (ℕ × Term)} (hl : incrFromB 0 l = true) (hne : 
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

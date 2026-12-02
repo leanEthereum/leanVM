@@ -31,8 +31,9 @@ orthogonal to the dual codeword, and the returned cells are the root of their di
 
 namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Verifier Common.KeccakHash
+  Common.Parameters
 open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
 
 @[expose] public section
@@ -200,7 +201,7 @@ theorem blob_stepW (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel
     have e01 : (c0, c1) = (σ (.n (val% «da_verify_blob» "b0")), σ (.n (val% «da_verify_blob» "b1"))) := by rw [← hret.1, ← hret.2, cp8, cp9]
     rw [e01]
     have hl7 : coreProgram.Rel rd (daLevelsName 7) [σ (.n (val% «da_verify_blob» "base"))] [σ (.n (val% «da_verify_blob» "b0")), σ (.n (val% «da_verify_blob» "b1"))] := hle _ _ _ hlv
-    have hk7 : ofK (Parameters.addressOfIndex 7) = gen ^ 7 := (gen_pow_eq_ofK 7).symm
+    have hk7 : ofK (Common.Parameters.addressOfIndex 7) = gen ^ 7 := (gen_pow_eq_ofK 7).symm
     have hf : ∀ i < 2 ^ 7, LoadHolds rd (σ (.n (val% «da_verify_blob» "base"))) (2 * i)
         (digestHalves (keccak256 ((blobSyms Vm w c0 c1 i).flatMap E.toBytes))).1 ∧
         LoadHolds rd (σ (.n (val% «da_verify_blob» "base"))) (2 * i + 1)

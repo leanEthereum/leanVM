@@ -40,7 +40,7 @@ Regrouped by the index of the result, this is the rule of `mul_x` (`crates/pcs/s
 
 namespace Pcs.Whir.Complete
 
-open LeanVM.Parameters Pcs.Prover Finset
+open Common.Parameters Pcs.Prover Finset
 
 @[expose] public section
 
@@ -426,7 +426,7 @@ halves, every read is at an adjacent pair: the half `H[i] = f[2i]` (`getD_halfA`
 
 namespace Pcs.Whir.Complete
 
-open LeanVM.Parameters LeanVM.Protocol Pcs.Verifier LeanVM.Protocol.Compile Pcs.Prover Finset
+open Common.Parameters Pcs.Verifier Common.Transcript Pcs.Prover Finset
 
 @[expose] public section
 

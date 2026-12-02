@@ -37,8 +37,10 @@ function to it, and `spWotsRef_sem` ties it to the meaning.
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+  Common.Parameters
 open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier Iop
+  Common.KeccakHash
+open LeanVM.Protocol.Verifier Iop Common.Parameters
 
 @[expose] public section
 

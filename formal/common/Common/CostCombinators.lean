@@ -115,10 +115,9 @@ end Combinators
 
 section Hash
 
-open LeanVM.Protocol
 
 /-- The statement's Keccak state, `25` lanes. -/
-local notation "LState" => LeanVM.Semantics.KeccakState
+local notation "LState" => Common.KeccakState
 
 /-- Absorbing `n + 1` blocks over `π`, then `g`: within `Q' + (n + 1)` permutation calls when `g`
 is within `Q'` from every state. -/
@@ -164,8 +163,8 @@ theorem keccak256With_cost (d : List UInt8) :
     QueryCostAtMost (KeccakHash.keccak256With queryPermutation d) permutationCallCost
       (d.length / 136 + 1) := by
   have h := isWeightBound_absorbWith (g := fun state ↦
-      (pure #v[LeanVM.Semantics.Keccak.lane state 0, LeanVM.Semantics.Keccak.lane state 1,
-        LeanVM.Semantics.Keccak.lane state 2, LeanVM.Semantics.Keccak.lane state 3] :
+      (pure #v[Common.Keccak.lane state 0, Common.Keccak.lane state 1,
+        Common.Keccak.lane state 2, Common.Keccak.lane state 3] :
         OracleComp RandomPermutationOracles _))
     (fun _ ↦ isWeightBound_pure _ _ 0) (d.length / KeccakHash.rate) (Vector.replicate 25 0) d
   simpa [KeccakHash.keccak256With, KeccakHash.rate] using h

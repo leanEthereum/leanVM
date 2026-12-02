@@ -18,6 +18,7 @@ Entry `i` of `point` is the challenge `osPtSrc` names (or `0` past the point), e
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section

@@ -24,6 +24,7 @@ public import Guest.Functions.Sig.SpWotsLinks5
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+  Common.Parameters
 
 public section
 

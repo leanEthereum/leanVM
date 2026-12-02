@@ -26,6 +26,7 @@ callees' (`kS`).
 namespace LeanVM.Guest.Emit
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+  Common.Parameters
 open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 
 @[expose] public section
@@ -34,7 +35,7 @@ open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Gue
 def Concl (j : ℕ) (X : Ctx) (σ : Val) (es : List Ev) (vs : List V) (p p' : St × CplK.CS) (pre : List Ev)
     (o : Out) : Prop :=
   (∀ e, o = .fall e → NmOk (coreOf j).params (pre ++ e) p'.2.nm) ∧ Good j p.1 p'.1 o.evs ∧
-  ∀ {κ : ℕ} (L : MemoryImage κ) (fp : ℕ) (kfps : List ℕ) (hdr : Parameters.E × Parameters.E) (ck : List (Opcode → ℕ)),
+  ∀ {κ : ℕ} (L : MemoryImage κ) (fp : ℕ) (kfps : List ℕ) (hdr : Common.Parameters.E × Common.Parameters.E) (ck : List (Opcode → ℕ)),
     MEnv j L fp σ es vs kfps hdr ck → ScOk X L fp p.1.sc →
     ∃ (r : Registers K) (c : Opcode → ℕ), RunC guestProgram L (reg X fp p.1.pc) r c ∧
       (∀ op, Eff p.2 p.1 op + kS ck (calls pre).length op + c op ≤
@@ -64,7 +65,7 @@ counted arms it passes adding at most `w` (`BytecodeLevel.costW`). -/
 def ConclW (j : ℕ) (X : Ctx) (σ : Val) (es : List Ev) (vs : List V) (w : Opcode → ℕ) (p p' : St × CplK.CS)
     (pre : List Ev) (o : Out) : Prop :=
   (∀ e, o = .fall e → NmOk (coreOf j).params (pre ++ e) p'.2.nm) ∧ Good j p.1 p'.1 o.evs ∧
-  ∀ {κ : ℕ} (L : MemoryImage κ) (fp : ℕ) (kfps : List ℕ) (hdr : Parameters.E × Parameters.E) (ck : List (Opcode → ℕ)),
+  ∀ {κ : ℕ} (L : MemoryImage κ) (fp : ℕ) (kfps : List ℕ) (hdr : Common.Parameters.E × Common.Parameters.E) (ck : List (Opcode → ℕ)),
     MEnv j L fp σ es vs kfps hdr ck → ScOk X L fp p.1.sc → ∀ r0, At X L fp p r0 →
     ∃ (r : Registers K) (c : Opcode → ℕ), RunC guestProgram L r0 r c ∧
       (∀ op, Eff p.2 p.1 op + kS ck (calls pre).length op + c op ≤
@@ -113,12 +114,12 @@ theorem SEnv.loop_vs (S : SEnv j X cl q fin σ es vs) (hl : (coreOf j).loop = tr
     simp [Out.seq, Out.pre] at hw
   exact hw.2
 
-theorem kidHdr_site {fp : ℕ} {hdr : Parameters.E × Parameters.E} {i : ℕ} {c : Call} {s : BytecodeLevel.Site} (hc : (calls es)[i]? = some c)
+theorem kidHdr_site {fp : ℕ} {hdr : Common.Parameters.E × Common.Parameters.E} {i : ℕ} {c : Call} {s : BytecodeLevel.Site} (hc : (calls es)[i]? = some c)
     (hs : siteOf j c = some s) (hn : ¬((coreOf j).loop = true ∧ i + 1 = (calls es).length)) :
     kidHdr j fp hdr es i = (ofK (addressOfIndex s.r), ofK (addressOfIndex fp)) := by
   simp [kidHdr, hc, hs, hn]
 
-theorem kidHdr_last {fp : ℕ} {hdr : Parameters.E × Parameters.E} {i : ℕ} {c : Call} (hc : (calls es)[i]? = some c)
+theorem kidHdr_last {fp : ℕ} {hdr : Common.Parameters.E × Common.Parameters.E} {i : ℕ} {c : Call} (hc : (calls es)[i]? = some c)
     (hl : (coreOf j).loop = true) (hi : i + 1 = (calls es).length) : kidHdr j fp hdr es i = hdr := by
   simp [kidHdr, hc, hl, hi]
 

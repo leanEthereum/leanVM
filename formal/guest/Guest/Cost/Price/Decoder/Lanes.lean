@@ -14,7 +14,7 @@ of the lane table are bounded in `LinkLanes.lean`.
 
 namespace LeanVM.Guest.Located
 
-open LeanVM.Ram
+open LeanVM.Ram Cost.Ram
 
 @[expose] public section
 
@@ -27,8 +27,11 @@ end LeanVM.Guest.Located
 
 namespace LeanVM.Ram
 
+open Cost.Ram
+
 open LeanVM.Parameters LeanVM.Guest.Located
-open LeanVM.CostMachine (Op limbs)
+open Cost.Machine
+open Cost.Machine (Op limbs)
 
 @[expose] public section
 

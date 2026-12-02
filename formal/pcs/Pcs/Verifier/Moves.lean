@@ -32,7 +32,8 @@ The instances here are the sumcheck's, ring switching's and the stacked WHIR ope
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol.Compile Iop Pcs.Verifier Iop.VerifierProgram
+open Common.Parameters Pcs.Parameters Common.Transcript Iop Pcs.Verifier Iop.VerifierProgram
+  Common.Grinding
 
 @[expose] public section
 

@@ -29,7 +29,9 @@ public import Guest.Functions.Place.Lp
 namespace LeanVM.Guest.Functions.Arm
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir
+open Common.Parameters
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 

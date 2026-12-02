@@ -21,7 +21,7 @@ predicate on them.
 
 namespace LeanVMTests.Parameters
 
-open LeanVM.Parameters
+open LeanVM.Parameters Common.Parameters
 
 public section
 
@@ -80,7 +80,7 @@ compiler. A wrong vector is a mutation each check rejects (`K.ofBits 0x1A â‰  â€
 
 namespace LeanVMTests.Parameters.FieldWords
 
-open LeanVM.Parameters
+open LeanVM.Parameters Common.Parameters
 
 public section
 
@@ -148,7 +148,7 @@ section
 
 namespace LeanVMTests.Parameters
 
-open LeanVM.Parameters
+open LeanVM.Parameters Common.Parameters
 
 public section
 

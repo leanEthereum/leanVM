@@ -15,7 +15,8 @@ each read carrying its cell's count so far, the counters stepping by `g` in plac
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction Common
+  Common.Parameters
 open LeanVM.Protocol.Verifier Iop
 
 /-! ## The run -/

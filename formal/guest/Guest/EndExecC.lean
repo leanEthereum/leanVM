@@ -26,6 +26,7 @@ What is assumed beyond the tracks' premises: `HintsAl` (each function's alignmen
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Mode (HintIn adviceHints_incr ctx_hints)
 open LeanVM.Guest.Bridge (FnAl ProgAl entOf alOf compiles destOk)
 open LeanVM.Guest.End (mainEntry)
@@ -111,7 +112,7 @@ theorem buf_ref {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Memory.Tree} (hIt : I.t = .node f σ bufs kids) {p : V}
     {len : ℕ} (hlen : len < 2 ^ 30) (hlen0 : 0 < len) (hp : p ∈ allocDsts (I.t.events coreProgram)) {a : Atom}
     (ha : Ev.atom a ∈ I.t.events coreProgram) (had : atomHeapDest? a = some (p, 0, len)) :
-    ∃ b < maxCells, σ p = ofK (Parameters.g ^ b) ∧ ∀ k < len, b + k < 2 ^ r.κ ∧
+    ∃ b < maxCells, σ p = ofK (Common.Parameters.g ^ b) ∧ ∀ k < len, b + k < 2 ^ r.κ ∧
       refMem r.img (b + k) = (r.rd0 ((σ p).limb 0 * addressOfIndex (0 + k))).getD 0 := by
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   obtain ⟨t, ν, hv, -, hpl, -, -, -, hTt⟩ := hr.tree
@@ -141,16 +142,16 @@ theorem buf_ref {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
       simp only [Ev.hintAddrs, had]
       exact List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩
     | _ => simp [atomHeapDest?] at had
-  have hpow : ∀ k, (σ p).limb 0 * addressOfIndex (0 + k) = Parameters.g ^ (base + k) := fun k ↦ by
+  have hpow : ∀ k, (σ p).limb 0 * addressOfIndex (0 + k) = Common.Parameters.g ^ (base + k) := fun k ↦ by
     rw [hbase]; simp [addressOfIndex, pow_add]
   obtain ⟨v0, -, hr0⟩ := hwords 0 hlen0
   obtain ⟨i0, hi0, -⟩ := (MemoryImage.read_eq_some_iff (by omega) r.img).mp hr0
   rw [hpow, Nat.add_zero] at hi0
   have hi0' : (i0 : ℕ) < 2 ^ 28 := lt_of_lt_of_le i0.isLt (Nat.pow_le_pow_right (by norm_num) hκ)
-  have hσp : σ p = ofK (Parameters.g ^ (i0 : ℕ)) := by rw [hbase]; exact congrArg ofK hi0
+  have hσp : σ p = ofK (Common.Parameters.g ^ (i0 : ℕ)) := by rw [hbase]; exact congrArg ofK hi0
   refine ⟨i0, by unfold maxCells; omega, hσp, fun k hk ↦ ?_⟩
   obtain ⟨v, hv0, hvi⟩ := hwords k hk
-  have ha' : (σ p).limb 0 * addressOfIndex (0 + k) = Parameters.g ^ ((i0 : ℕ) + k) := by
+  have ha' : (σ p).limb 0 * addressOfIndex (0 + k) = Common.Parameters.g ^ ((i0 : ℕ) + k) := by
     rw [hσp]; simp [addressOfIndex, pow_add]
   rw [ha'] at hv0 hvi
   obtain ⟨h1, h2⟩ := refRd_imgK hκ r.img (c := (i0 : ℕ) + k) (by omega) hvi
@@ -444,7 +445,7 @@ theorem hintComputed_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgA
         refine ⟨b0, hpt, fun k hk ↦ ?_⟩
         obtain ⟨h1, h2⟩ := hrun k hk
         obtain ⟨w, hw'⟩ := Mem.get_of_written hwp
-        have hwv : w = ofK (Parameters.g ^ b0) := (Mem.peek_of_get hw').symm.trans hpt.1
+        have hwv : w = ofK (Common.Parameters.g ^ b0) := (Mem.peek_of_get hw').symm.trans hpt.1
         have hwk := hbits w b0 hw' ⟨by rw [hwv]; simp, hpt.2⟩ k hk (by omega)
         rw [Nat.add_zero]
         exact hRd _ _ hwk h2

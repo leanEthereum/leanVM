@@ -24,7 +24,7 @@ protocol's padding rows, which are not on the bus (`doc/leanvm` §`sec:e2e-pad`)
 
 namespace LeanVM.Semantics
 
-open LeanVM.Parameters
+open LeanVM.Parameters Common.Parameters
 
 /-- The skeleton of a table row: the program counter and frame pointer it is stepped from, and the
 instruction fetched there. -/

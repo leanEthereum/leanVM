@@ -42,7 +42,7 @@ from the table's relation (`*_refines_iff`) and the closed forms of `Completenes
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common Common.Parameters
 open Air.Flat (Component)
 
 /-! ## Reading a word back as limbs -/

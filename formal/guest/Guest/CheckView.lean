@@ -76,7 +76,7 @@ open LeanVM.Guest.Check
 section (`Functions.ExpTables`, `Functions.ExpWinTab`), which `verify_sub` and `main_loop4` assume of an argument;
 `1` the checker's own (`Check.tagNe`, here unused); `tagTabs` `open_stacked`'s window table (`Functions.WinTabs`); from `2^21` `level_queries`'
 windows (`lqSem`); the others the windowed Merkle walk's (`walkSem`). -/
-def globSem (t : ℕ) (rd : Core.Reader) (ws : List LeanVM.Parameters.E) : Prop :=
+def globSem (t : ℕ) (rd : Core.Reader) (ws : List Common.Parameters.E) : Prop :=
   match t with
   | 0 => Functions.ExpTables rd (ws.getD 0 0) ∧ Functions.ExpWinTab rd (ws.getD 0 0)
   | 1 => True
@@ -122,7 +122,7 @@ theorem hasSig_eq (l : List (ℕ × Sig)) (j : ℕ) : hasSig l j = l.any (·.1 =
 
 /-- The context of the functions `l`, by index with their signatures, the jump table `jt` and
 the semantic relations `sem`: a function's view of the program. -/
-def Glob.ofSigs (l : List (ℕ × Sig)) (jt : Trie ℕ) (sem : ℕ → Core.Reader → List LeanVM.Parameters.E → Prop) :
+def Glob.ofSigs (l : List (ℕ × Sig)) (jt : Trie ℕ) (sem : ℕ → Core.Reader → List Common.Parameters.E → Prop) :
     Glob :=
   ⟨fun j ↦ sigIn l j, fun j ↦ hasSig l j, jt, sem⟩
 
@@ -137,7 +137,7 @@ def Cert.withPows (C : Cert) (p : PowTree) : Cert :=
 /-- **A context agreeing with a view on its functions**: `G` gives each of the functions `l` its
 signature there and counts it good, so `G` as they see it is the view. -/
 theorem restrict_ofSigs {G : Glob} {l : List (ℕ × Sig)} {jt : Trie ℕ}
-    {sem : ℕ → Core.Reader → List LeanVM.Parameters.E → Prop}
+    {sem : ℕ → Core.Reader → List Common.Parameters.E → Prop}
     (hl : ∀ p ∈ l, G.sig p.1 = p.2 ∧ G.good p.1 = true) (hjt : G.jt = jt)
     (hsem : G.sem = sem) {cs : List ℕ} (hcs : cs = l.map (·.1)) :
     G.restrict cs = (Glob.ofSigs l jt sem).restrict cs := by

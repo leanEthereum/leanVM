@@ -41,12 +41,13 @@ tables' log-heights, the stack's log, the bus depth and the cursors its reads ta
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core
+  LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.Functions
 open LeanVM.Guest.BytecodeLevel (idxOf fsN cellJ)
 open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (topAtoms)
-open LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.Verifier Common.Parameters
 open LeanVM.Prover.Exec
 
 public section
@@ -93,7 +94,7 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram Byte
     (fun w p v ↦ Child.reads_claimedBytecodeValue ⟨F.bus.bytecodePoint, σ (.n (val% «verify_sub» "bc_value"))⟩ w p v) _ hhl F.pi F.weights
     (σ (.n (val% «verify_sub» "nxt[0]@19"))) F.r.2.1 F.r.2.2
   obtain ⟨hlT, sp'', hsp''⟩ := runsTo_reads hRT F.hT hsp'
-  generalize (List.replicate (2 ^ 23) 0 : List LeanVM.Parameters.K) = bc at F hhl
+  generalize (List.replicate (2 ^ 23) 0 : List Common.Parameters.K) = bc at F hhl
   -- the tables' context
   obtain ⟨chis, hbpR, hgmu, hchi, hgzc, hchiL, -, hcol, hpts⟩ := F.hctx
   have hpts' : ∀ j (p : List E), (F.claims.map (·.point))[j]? = some p →

@@ -32,8 +32,9 @@ the named callees (`kindD_holds`, or `kindDB` and `kindDBE` within `OsLeafBounds
 namespace LeanVM.Guest.Functions.Arm
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common Common.Parameters
 open LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir
-open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash Common Common.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 

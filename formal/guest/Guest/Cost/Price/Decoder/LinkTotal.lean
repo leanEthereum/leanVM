@@ -26,8 +26,11 @@ of `dlB` each), the decoding flattened (`600` a number, `flatDecodingC_le`).
 
 namespace LeanVM.Ram.Price.Dec
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
-open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR LeanVM.Extraction.Fast
+open Cost.Ram Cost.Ram.Price
+
+open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder Cost.Ram.Auto
+open _root_.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR
+  LeanVM.Extraction.Fast
 
 @[expose] public section
 
@@ -39,7 +42,7 @@ theorem decoderPrice_le {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) (hl : WithinLimits t) :
     LeanVM.Ram.End.decoderPrice (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray ≤
       1100 * (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).length +
-        600 * (CostMachine.encode (End.decode t.memory)).length +
+        600 * (Cost.Machine.encode (End.decode t.memory)).length +
         201000 * t.stepCount + (698 + readersWord) * 2 ^ t.logMemorySize + decConst := by
   have hκ : t.logMemorySize ≤ 30 := hl.2
   have hS := hv.stepCount_lt

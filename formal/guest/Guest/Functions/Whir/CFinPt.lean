@@ -20,6 +20,7 @@ public import Guest.Functions.Whir.Point
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section

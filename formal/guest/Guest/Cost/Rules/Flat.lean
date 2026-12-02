@@ -14,6 +14,8 @@ their values, which the compiler reads at an index only when the values' type do
 
 namespace LeanVM.Ram.Lang.Flat
 
+open Cost.Ram.Lang
+
 open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
@@ -34,7 +36,10 @@ end LeanVM.Ram.Lang.Flat
 
 namespace LeanVM.Ram
 
-open LeanVM.Ram.Lang (MachineProgram Includes encodeValue)
+open Cost.Ram
+
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineProgram Includes encodeValue)
 open LeanVM.Ram.Lang.Flat LeanVM.Semantics
 
 public section

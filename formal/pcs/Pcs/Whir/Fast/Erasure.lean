@@ -33,7 +33,7 @@ meets the descent's contract (`decSpec_erasureDecWith`): it is one-error decodin
 
 namespace Pcs.Whir.Fast
 
-open LeanVM.Parameters Pcs.Whir.Sound Polynomial
+open Common.Parameters Pcs.Whir.Sound Polynomial
 open Pcs.Prover (hatTable)
 
 @[expose] public section

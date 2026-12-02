@@ -50,7 +50,7 @@ end LeanVM.Guest.Completeness
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Node Common
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.Completeness
 open LeanVM.Prover.Exec

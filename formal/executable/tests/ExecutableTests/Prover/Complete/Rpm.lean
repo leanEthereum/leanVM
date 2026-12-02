@@ -12,7 +12,8 @@ namespace ExecutableTests.Prover.Complete.Rpm
 
 open LeanVM LeanVMTests.Protocol.EndToEnd.Complete.Rpm
 open Common (PermutationQuery)
-open LeanVM.Semantics (KeccakState)
+open Common
+open Common (KeccakState)
 open OracleComp
 
 /-- The end theorem at the adversary, for a query to `π` or to `π⁻¹`. -/

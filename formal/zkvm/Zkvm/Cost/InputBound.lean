@@ -30,9 +30,11 @@ open Snark
 
 namespace LeanVM.Ram
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Common
+  Common.Parameters Common.Transcript
 open LeanVM.Protocol.Verifier
-open LeanVM.CostMachine (Encode encode)
+open Cost.Machine
+open Cost.Machine (Encode encode)
 
 /-! ## The run consumes a bounded proof -/
 

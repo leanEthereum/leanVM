@@ -27,8 +27,8 @@ import Snark.Sponge.WithHash
 
 namespace Snark.Extraction.ExtractProofs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier Snark.Extraction.MerkleProofs
+open Common.Parameters Common Common.Transcript
+open Snark.Extraction.MerkleProofs
 
 @[expose] public section
 

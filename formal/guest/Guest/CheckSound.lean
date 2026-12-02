@@ -23,7 +23,7 @@ atom under the valuation (`atomOk_sound`).
 
 namespace LeanVM.Guest.Check
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec Common.Parameters
 
 @[expose] public section
 

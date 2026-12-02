@@ -33,8 +33,9 @@ the positions and the rest windows (`tS`), so each digit is the word's (`tS_get`
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common.Parameters
 
 @[expose] public section
 
@@ -93,26 +94,26 @@ theorem qwShape_all : ∀ p ∈ queryWindowsShapes, QwShape p.2.1 p.2.2 := by de
 /-! ## Range checks and table reads -/
 
 theorem qwBound_eq {w : ℕ} (hw : w ≤ 7) :
-    qwBound w = ofK (Parameters.addressOfIndex (2 ^ w - 1)) := by
+    qwBound w = ofK (Common.Parameters.addressOfIndex (2 ^ w - 1)) := by
   have : 2 ^ w ≤ 2 ^ 7 := Nat.pow_le_pow_right (by decide) hw
   rw [qwBound, gpowK_eq (by unfold u128Bound; omega), ofK_eq_ofLimbs]
 
 /-- A range check against `g^(K-1)` on a memory of at most `2^32` words: `x = g^e`, `e < K`. -/
 theorem qw_rc {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {x y t1 t2 : E} {K : ℕ} (hK1 : 1 ≤ K)
     (hK : K ≤ 128) (h1 : LoadHolds L.read x 0 t1)
-    (hk : ofK (Parameters.addressOfIndex (K - 1)) = x * y) (h3 : LoadHolds L.read y 0 t2) :
+    (hk : ofK (Common.Parameters.addressOfIndex (K - 1)) = x * y) (h3 : LoadHolds L.read y 0 t2) :
     ∃ e < K, x = gen ^ e := by
   have hκ64 : κ < 64 := by omega
   have h32 : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) hκ
   obtain ⟨hx, h1⟩ := h1
   obtain ⟨hy, h2⟩ := h3
-  rw [Parameters.addressOfIndex, pow_zero, mul_one] at h1 h2
+  rw [Common.Parameters.addressOfIndex, pow_zero, mul_one] at h1 h2
   obtain ⟨i, hi, -⟩ := (read_some_iff hκ64 L _ _).mp h1
   obtain ⟨j, hj, -⟩ := (read_some_iff hκ64 L _ _).mp h2
-  have ex : x = ofK (Parameters.addressOfIndex i) := by rw [eq_ofK_limb hx, hi]
-  have ey : y = ofK (Parameters.addressOfIndex j) := by rw [eq_ofK_limb hy, hj]
-  rw [ex, ey, ← ofK_mul, Parameters.addressOfIndex, Parameters.addressOfIndex,
-    Parameters.addressOfIndex, ← pow_add] at hk
+  have ex : x = ofK (Common.Parameters.addressOfIndex i) := by rw [eq_ofK_limb hx, hi]
+  have ey : y = ofK (Common.Parameters.addressOfIndex j) := by rw [eq_ofK_limb hy, hj]
+  rw [ex, ey, ← ofK_mul, Common.Parameters.addressOfIndex, Common.Parameters.addressOfIndex,
+    Common.Parameters.addressOfIndex, ← pow_add] at hk
   have hij := gpow_injOn (by have := i.isLt; have := j.isLt; simp only [Set.mem_Iio]; omega)
     (by simp only [Set.mem_Iio]; omega) (ofK_injective hk).symm
   exact ⟨i, by omega, by rw [ex, gen_pow_eq_ofK]⟩

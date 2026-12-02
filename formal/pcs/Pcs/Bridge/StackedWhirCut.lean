@@ -39,8 +39,7 @@ These are the facts of the cut a verifier program ending in stacked WHIR's openi
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol Iop
-  Pcs.Verifier Pcs.Whir.Sound
+open Common.Parameters Pcs.Parameters Common Iop Pcs.Verifier Pcs.Whir.Sound
 open scoped ENNReal
 
 @[expose] public section
@@ -121,7 +120,7 @@ theorem card_firstPositions_le (d n : ℕ) (hnd : n * d ≤ 128) (T : List ℕ) 
 theorem card_firstPositions_div_le (d n : ℕ) (hnd : n * d ≤ 128) (T : List ℕ) :
     ((Finset.univ.filter fun c : E ↦ firstPositions d n c = T).card : ℝ≥0∞) / Fintype.card E ≤
       2⁻¹ ^ (n * d) := by
-  rw [LeanVM.Protocol.card_E]
+  rw [Common.Parameters.card_E]
   have hc := card_firstPositions_le d n hnd T
   calc ((Finset.univ.filter fun c : E ↦ firstPositions d n c = T).card : ℝ≥0∞) /
         ((2 ^ 128 : ℕ) : ℝ≥0∞)

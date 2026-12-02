@@ -23,9 +23,10 @@ and every atom of the cap leaf (`oqCap_complete`) holds: `walk_block`.
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 open LeanVM.Guest.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash LeanVM.Protocol.Compile
+  LeanVM.Protocol.Verifier Common Common.KeccakHash Common.Parameters
 
 @[expose] public section
 
@@ -276,7 +277,7 @@ theorem At.arm_nodes (hsl : w.sibs.length = w.s.pd) (hv : w.At σ ch kN pr bp ca
     rw [← hK, show K + 1 + 1 = K + 2 by omega, this]
     rfl
 
-theorem gen_pow_ofK (v : ℕ) : gen ^ v = ofK (Parameters.addressOfIndex v) := gen_pow_eq_ofK v
+theorem gen_pow_ofK (v : ℕ) : gen ^ v = ofK (Common.Parameters.addressOfIndex v) := gen_pow_eq_ofK v
 
 /-- **A window holds at the honest values**: its word read, `0x80`, its match taking arm `v`. -/
 theorem At.oqWin_complete (hsl : w.sibs.length = w.s.pd) (hv : w.At σ ch kN pr bp cap flags)

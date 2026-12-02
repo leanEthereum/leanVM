@@ -272,7 +272,7 @@ alone. -/
 abbrev MembershipChallenge : Type := Fin nLabels → Draw
 
 /-- The draw of an answer: lanes `0, 1` as the challenge, lane `2` the proof of work. -/
-def drawOfState (y : LeanVM.Semantics.KeccakState) : Draw := (chalOfState y, K.ofLane y[2])
+def drawOfState (y : Common.KeccakState) : Draw := (chalOfState y, K.ofLane y[2])
 
 /-- The draw of label `j`, zero past the labels. -/
 def drawAt (v : MembershipChallenge) (j : ℕ) : Draw := if h : j < nLabels then v ⟨j, h⟩ else (0, 0)
@@ -291,8 +291,8 @@ def selectChal (v : MembershipChallenge) : Option E := selectFrom v 0 nonceCount
 
 /-- The draws of the nonces of the labels `js`, from the seeded sponge's answer `y`. -/
 def branchDrawsM {m : Type → Type} [Monad m]
-    (P : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState)
-    (y : LeanVM.Semantics.KeccakState) : List (Fin nLabels) → m (List Draw)
+    (P : Common.KeccakState → m Common.KeccakState)
+    (y : Common.KeccakState) : List (Fin nLabels) → m (List Draw)
   | [] => pure []
   | j :: js => do
     let o ← P (nonceInput y (j.val - 1))
@@ -307,7 +307,7 @@ label's hash and the root (`Sponge::new`), its answer's draw, then every nonce's
 (`absorb_nonce` on a copy of the seeded sponge). The nonce search reads the deployed challenge
 off them (`selectChal`). -/
 def membershipChallengeVecM {m : Type → Type} [Monad m] (H : List UInt8 → m Common.DigestBytes)
-    (P : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState) (root : Common.DigestBytes) :
+    (P : Common.KeccakState → m Common.KeccakState) (root : Common.DigestBytes) :
     m MembershipChallenge := do
   let iv ← H membershipLabel
   let s ← Sponge.newWith P iv root
@@ -318,7 +318,7 @@ def membershipChallengeVecM {m : Type → Type} [Monad m] (H : List UInt8 → m 
 permutation `P` in any monad: the draws of the commitment's root from the deployed duplex over
 `P`, the argument's verification, and the opening's. -/
 def verifyRpm {m : Type → Type} [Monad m] (H : List UInt8 → m Common.DigestBytes)
-    (P : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState)
+    (P : Common.KeccakState → m Common.KeccakState)
     (r : ℕ) {Crs Proof : Type} {rel : Unit × Common.DigestBytes × MembershipChallenge → (Fin (r * 128) → Cell) → Bool}
     (ps : Nark (Unit × Common.DigestBytes × MembershipChallenge) (Fin (r * 128) → Cell) Crs Proof rel) (crs : Crs)
     (com : Common.DigestBytes × Proof) (p : Fin (r * 128)) (x : Cell) (τ : ByteOpening) : m
@@ -383,7 +383,7 @@ end
 section
 
 open PqDas OracleComp OracleSpec ENNReal Common
-open LeanVM.Parameters (K.toBytes)
+open Common.Parameters (K.toBytes)
 
 namespace LeanDa
 
@@ -391,30 +391,30 @@ namespace LeanDa
 `t` its bits `8 t … 8 t + 7`. -/
 theorem toBytes_eq_shift (a : K) :
     K.toBytes a = (List.range 8).map fun t ↦ (a.toBitVec.toNat >>> (8 * t)).toUInt8 := by
-  unfold LeanVM.Parameters.K.toBytes LeanVM.Protocol.KeccakHash.wordBytes
+  unfold Common.Parameters.K.toBytes Common.KeccakHash.wordBytes
   refine List.map_congr_left fun t ht => ?_
   have ht8 : t < 8 := List.mem_range.mp ht
   refine UInt8.toNat_inj.mp ?_
   simp only [Nat.toUInt8, UInt8.toNat_ofNat', UInt64.toNat_toUInt8, UInt64.toNat_shiftRight,
-    Nat.toUInt64, UInt64.toNat_ofNat', LeanVM.Parameters.K.lane]
+    Nat.toUInt64, UInt64.toNat_ofNat', Common.Parameters.K.lane]
   rw [Nat.mod_eq_of_lt (show 8 * t < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show 8 * t < 64 by omega)]
   rfl
 
 /-! ### Lanes and bytes
 
 The sponge's state is the statement's `KState` of `25` lanes of `u64`
-(`LeanVM.Semantics.KeccakState`); the proofs read it on the permutation's `200` bytes (`KState` of
-`common`), lane `i` at bytes `8 i … 8 i + 7`, little endian (`LeanVM.KState.toRpm`,
+(`Common.KeccakState`); the proofs read it on the permutation's `200` bytes (`KState` of
+`common`), lane `i` at bytes `8 i … 8 i + 7`, little endian (`Common.Rpm.KState.toRpm`,
 `Common/Lanes.lean`). -/
 
 /-- The sponge's lanes, the statement's Keccak state. -/
-abbrev Lanes := LeanVM.Semantics.KeccakState
+abbrev Lanes := Common.KeccakState
 
 /-- **The permutation's state of 25 lanes**, on bytes: lane `i` at bytes `8 i … 8 i + 7`. -/
-def lanesToState (L : Lanes) : KState := LeanVM.KState.toRpm L
+def lanesToState (L : Lanes) : KState := Common.Rpm.KState.toRpm L
 
 /-- **The lanes of a permutation's state.** -/
-def stateToLanes (s : KState) : Lanes := LeanVM.Rpm.KState.ofRpm s
+def stateToLanes (s : KState) : Lanes := Common.Rpm.KState.ofRpm s
 
 /-- **The permutation on lanes** from a permutation of the bytes, in any monad. -/
 def lanePerm {m : Type → Type} [Monad m] (π : KState → m KState) (L : Lanes) : m Lanes :=
@@ -501,7 +501,7 @@ set_option linter.unusedSectionVars false
 open OracleComp OracleSpec Common Common.SeedDuplex
 open Common.Duplex (GSpec hP gaP)
 open scoped ENNReal
-open LeanVM.Parameters (K.toBytes)
+open Common.Parameters (K.toBytes)
 
 namespace LeanDa
 
@@ -575,21 +575,21 @@ def bytesEquiv : KState ≃ (Fin 200 → UInt8) where
       (by rw [List.length_ofFn]; exact i.2), List.getElem_ofFn]
 
 theorem byteAt_lanesToState (L : Lanes) (p : ℕ) (hp : p < 200) :
-    byteAt (lanesToState L) p = (LeanVM.Protocol.KeccakHash.wordBytes (L[p / 8]'(by omega))).getD
+    byteAt (lanesToState L) p = (Common.KeccakHash.wordBytes (L[p / 8]'(by omega))).getD
       (p % 8) 0 := by
   rw [byteAt, lanesToState, List.getD_eq_getElem _ _ (by simp; omega),
-    LeanVM.Rpm.toBytes_toRpm_getElem _ _ hp]
+    Common.Rpm.toBytes_toRpm_getElem _ _ hp]
 
 theorem byteAt_stateToLanes (y : KState) (p : ℕ) (hp : p < 200) :
-    (LeanVM.Protocol.KeccakHash.wordBytes ((stateToLanes y)[p / 8]'(by omega))).getD (p % 8) 0 =
+    (Common.KeccakHash.wordBytes ((stateToLanes y)[p / 8]'(by omega))).getD (p % 8) 0 =
       byteAt y p := by
-  rw [← byteAt_lanesToState _ p hp, lanesToState, stateToLanes, LeanVM.Rpm.toRpm_ofRpm]
+  rw [← byteAt_lanesToState _ p hp, lanesToState, stateToLanes, Common.Rpm.toRpm_ofRpm]
 
 theorem stateToLanes_lanesToState (L : Lanes) : stateToLanes (lanesToState L) = L :=
-  LeanVM.Rpm.ofRpm_toRpm L
+  Common.Rpm.ofRpm_toRpm L
 
 theorem lanesToState_stateToLanes (y : KState) : lanesToState (stateToLanes y) = y :=
-  LeanVM.Rpm.toRpm_ofRpm y
+  Common.Rpm.toRpm_ofRpm y
 
 theorem lanesToState_injective : Function.Injective lanesToState := fun L L' h ↦ by
   rw [← stateToLanes_lanesToState L, h, stateToLanes_lanesToState]
@@ -686,7 +686,7 @@ theorem word_bytes (d : Common.DigestBytes) (p : ℕ) (hp : p < 32) :
       (K.toBytes (digestWord d (p / 8)))[p % 8]'(by simp [toBytes_eq_shift]; omega) := by
   have e : K.toBytes (digestWord d (p / 8)) =
       (List.range 8).map fun k ↦ d.toList.getD (8 * (p / 8) + k) 0 :=
-    LeanVM.Rpm.wordBytes_leLane d.toList (p / 8)
+    Common.Rpm.wordBytes_leLane d.toList (p / 8)
   simp only [e, List.getElem_map, List.getElem_range]
   rw [List.getD_eq_getElem _ _ (by simp; omega)]
   congr 1
@@ -738,7 +738,7 @@ theorem daDec_iff (iv : Common.DigestBytes) (x : KState) (r : Common.DigestBytes
 /-- Lane `0` of a nonce's state is the nonce. -/
 theorem nonceInput_lane0 (y : Lanes) (a : ℕ) :
     (nonceInput y a)[0] = (K.ofBits a).lane := by
-  have h : limb (LeanVM.Protocol.Verifier.eOfNat a) 0 = K.ofBits a := by
+  have h : limb (Common.Parameters.eOfNat a) 0 = K.ofBits a := by
     rfl
   simp [nonceInput, duplexInput, rateLanes, rateWords, h]
 
@@ -847,7 +847,8 @@ open Polynomial OracleComp OracleSpec ENNReal Common MeasureTheory
 namespace LeanDa
 
 open PqDas
-open LeanVM.Semantics (KeccakState)
+open Common
+open Common (KeccakState)
 
 /-- Keccak-256 among the oracles of the random-permutation model. -/
 abbrev hK (a : List UInt8) : OracleComp KSpecH DigestBytes := liftM (KSpecH.query (.inr (.inl a)))
@@ -943,15 +944,15 @@ theorem pairBytes_injective {a b c d : Common.DigestBytes} (h : pairBytes a b = 
   obtain ⟨h1, h2⟩ := List.append_inj h (by simp)
   exact ⟨Vector.toList_inj.mp h1, Vector.toList_inj.mp h2⟩
 
-theorem length_kBytes (a : K) : (LeanVM.Parameters.K.toBytes a).length = 8 := by simp [toBytes_eq_shift]
+theorem length_kBytes (a : K) : (Common.Parameters.K.toBytes a).length = 8 := by simp [toBytes_eq_shift]
 
 theorem testBit_kBytes (a : K) {t j : ℕ} (ht : t < 8) (hj : j < 8) :
-    ((((LeanVM.Parameters.K.toBytes a)[t]'(by simp [toBytes_eq_shift, ht])).toNat).testBit j) = a.toBitVec.toNat.testBit (8 * t + j) := by
+    ((((Common.Parameters.K.toBytes a)[t]'(by simp [toBytes_eq_shift, ht])).toNat).testBit j) = a.toBitVec.toNat.testBit (8 * t + j) := by
   simp only [toBytes_eq_shift, List.getElem_map, List.getElem_range, Nat.toUInt8_eq, UInt8.toNat_ofNat']
   rw [Nat.testBit_mod_two_pow, Nat.testBit_shiftRight]
   simp [hj]
 
-theorem kBytes_injective : Function.Injective LeanVM.Parameters.K.toBytes := by
+theorem kBytes_injective : Function.Injective Common.Parameters.K.toBytes := by
   intro a b h
   apply BF64.ext
   apply BitVec.eq_of_toNat_eq
@@ -966,8 +967,8 @@ theorem kBytes_injective : Function.Injective LeanVM.Parameters.K.toBytes := by
   · rw [Nat.testBit_eq_false_of_lt (lt_of_lt_of_le a.toBitVec.isLt (Nat.pow_le_pow_right (by norm_num) (by omega))),
       Nat.testBit_eq_false_of_lt (lt_of_lt_of_le b.toBitVec.isLt (Nat.pow_le_pow_right (by norm_num) (by omega)))]
 
-theorem length_eBytes (x : E) : (LeanVM.Parameters.E.toBytes x).length = 16 := by
-  simp [LeanVM.Parameters.E.toBytes, length_kBytes]
+theorem length_eBytes (x : E) : (Common.Parameters.E.toBytes x).length = 16 := by
+  simp [Common.Parameters.E.toBytes, length_kBytes]
 
 theorem length_cellBytes (x : Cell) : (cellBytes x).length = 2048 := by
   rw [cellBytes, List.length_flatMap]
@@ -977,9 +978,9 @@ theorem length_pairBytes (a b : Common.DigestBytes) : (pairBytes a b).length = 6
   simp [pairBytes]
 
 /-- A symbol's bytes, its two limbs' in turn, determine it. -/
-theorem eBytes_injective : Function.Injective LeanVM.Parameters.E.toBytes := by
+theorem eBytes_injective : Function.Injective Common.Parameters.E.toBytes := by
   intro x y h
-  unfold LeanVM.Parameters.E.toBytes at h
+  unfold Common.Parameters.E.toBytes at h
   obtain ⟨h0, h1⟩ := List.append_inj h (by rw [length_kBytes, length_kBytes])
   refine CompPoly.Extension.Ext.ext fun i ↦ ?_
   fin_cases i
@@ -987,7 +988,7 @@ theorem eBytes_injective : Function.Injective LeanVM.Parameters.E.toBytes := by
   · exact kBytes_injective h1
 
 theorem flatMap_eBytes_injective {l₁ l₂ : List E} (hl : l₁.length = l₂.length)
-    (h : l₁.flatMap LeanVM.Parameters.E.toBytes = l₂.flatMap LeanVM.Parameters.E.toBytes) : l₁ = l₂ := by
+    (h : l₁.flatMap Common.Parameters.E.toBytes = l₂.flatMap Common.Parameters.E.toBytes) : l₁ = l₂ := by
   induction l₁ generalizing l₂ with
   | nil => cases l₂ <;> simp_all
   | cons a as ih =>
@@ -1219,7 +1220,7 @@ theorem card_K : Fintype.card K = 2 ^ 64 := by
 
 theorem card_E : Fintype.card E = 2 ^ 128 := by
   rw [← Nat.card_eq_fintype_card, CompPoly.Extension.Ext.nat_card_ext]
-  norm_num [LeanVM.Parameters.eParams]
+  norm_num [Common.Parameters.eParams]
 
 /-! ### The label the nonce search selects
 
@@ -1404,7 +1405,7 @@ for pure ones (`verifyCellM_id`).
 
 **Lanes and bytes.** The sponge's state is the statement's `KState`, `25` lanes of `u64`, read
 on the permutation's `200` bytes: lane `i` is bytes `8 i … 8 i + 7`, little endian
-(`LeanVM.KState.toRpm`), as in Keccak-f[1600]; a lane read as
+(`Common.Rpm.KState.toRpm`), as in Keccak-f[1600]; a lane read as
 an element of `K` has the bytes `laneBytes` gives it (`laneBytes_toList`). `lanesToState` and
 `stateToLanes` convert, and a duplexing writes the rate lanes `0 … 15` and keeps lanes `16 … 24`, that is bytes
 `128 … 199`: the capacity and the last rate byte `135`, whose top bit no padded block has clear
@@ -1425,7 +1426,7 @@ namespace LeanDa
 /-! ## Lanes and bytes -/
 
 /-- A lane's bytes are the crate's (`K.toBytes`, `as_bytes`). -/
-theorem laneBytes_toList (a : K) : (laneBytes a).toList = LeanVM.Parameters.K.toBytes a := by
+theorem laneBytes_toList (a : K) : (laneBytes a).toList = Common.Parameters.K.toBytes a := by
   apply List.ext_getElem
   · simp [toBytes_eq_shift]
   intro t h1 h2
@@ -1443,7 +1444,7 @@ theorem laneBytes_toList (a : K) : (laneBytes a).toList = LeanVM.Parameters.K.to
 theorem lanesToState_keep {L : Lanes} {y : KState}
     (h : ∀ i : Fin 25, 16 ≤ (i : ℕ) → L[i] = (stateToLanes y)[i]) :
     (lanesToState L).2 = y.2 ∧ (lanesToState L).1.2[103] = y.1.2[103] := by
-  obtain ⟨h1, h2⟩ := LeanVM.Rpm.toRpm_keep L (stateToLanes y) h
+  obtain ⟨h1, h2⟩ := Common.Rpm.toRpm_keep L (stateToLanes y) h
   rw [← lanesToState_stateToLanes y]
   exact ⟨h1, h2⟩
 
@@ -1541,7 +1542,7 @@ theorem duplexP_fQuery_bind {α : Type} {post : α → List KState → Prop} (x 
   (duplexP_query_bind_F x k hist).mpr ⟨hadm, hk⟩
 
 theorem stateToLanes_zero : stateToLanes KState.zero = Vector.replicate 25 0 :=
-  LeanVM.Rpm.ofRpm_zero
+  Common.Rpm.ofRpm_zero
 
 /-- A sponge whose state is the lanes of an earlier answer. -/
 def SpongeOK (hist : List KState) (s : Sponge) : Prop := ∃ y ∈ hist, s.state = stateToLanes y
@@ -1666,8 +1667,8 @@ theorem limbsEquiv_apply (f : Fin 24 → UInt8) :
 
 theorem lanesDrawEquiv_apply (g : Fin 3 → K) : lanesDrawEquiv g = (ofLimbs (g 0) (g 1), g 2) := rfl
 
-theorem kBytes_ofLane (w : UInt64) : LeanVM.Parameters.K.toBytes (K.ofLane w) =
-    LeanVM.Protocol.KeccakHash.wordBytes w :=
+theorem kBytes_ofLane (w : UInt64) : Common.Parameters.K.toBytes (K.ofLane w) =
+    Common.KeccakHash.wordBytes w :=
   rfl
 
 /-- Lane `a` of a state, read as an element of `K`, from its eight bytes. -/
@@ -1677,7 +1678,7 @@ theorem laneBytes_symm_bytes (y : KState) (a : ℕ) (ha : a < 25) :
   rw [Equiv.symm_apply_eq]
   apply Vector.toList_inj.mp
   rw [laneBytes_toList, kBytes_ofLane]
-  refine List.ext_getElem (by simp [LeanVM.Protocol.KeccakHash.wordBytes]) fun b h1 h2 ↦ ?_
+  refine List.ext_getElem (by simp [Common.KeccakHash.wordBytes]) fun b h1 h2 ↦ ?_
   have hb : b < 8 := by simpa using h1
   simp only [Vector.toList_ofFn, List.getElem_ofFn]
   have e := byteAt_stateToLanes y (8 * a + b) (by omega)
@@ -1933,7 +1934,7 @@ theorem relabel_hK (a : List UInt8) : simulateQ relabel (hK a) = hKB a := by
   simp [hK, hKB, relabel]
 
 theorem relabel_pK (x : Lanes) : simulateQ relabel (pK x) = pKB x := by
-  simp [pK, pKB, relabel, lanePerm, lanesToState, LeanVM.Rpm.mapQ]
+  simp [pK, pKB, relabel, lanePerm, lanesToState, Common.Rpm.mapQ]
   rfl
 
 theorem relabel_commitCellsM (c : Fin (r * 128) → Cell) :

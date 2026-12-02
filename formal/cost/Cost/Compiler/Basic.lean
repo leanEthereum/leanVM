@@ -18,14 +18,15 @@ translation uses.
 
 public meta section
 
-namespace LeanVM.Ram.Compiler
+namespace Cost.Ram.Compiler
 
 open Lean Meta Elab
-open LeanVM.Ram.Lang (MachineValue MachineProgram MachineEncoding Term Includes)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram MachineEncoding Term Includes)
 
 initialize registerTraceClass `ram.compile
 
-/-- The rules (`LeanVM.Ram.Rule`), by the head constant of the Lean expressions they translate. -/
+/-- The rules (`Cost.Ram.Rule`), by the head constant of the Lean expressions they translate. -/
 def rules : List (Name × Name) := [
   (``Option.none, ``Rule.none), (``Option.some, ``Rule.some), (``List.nil, ``Rule.nil),
   (``List.cons, ``Rule.cons), (``Prod.mk, ``Rule.pair), (``Prod.fst, ``Rule.fst),
@@ -47,7 +48,7 @@ def rules : List (Name × Name) := [
   (``Complement.complement, ``Rule.wNot), (``HShiftLeft.hShiftLeft, ``Rule.wShl),
   (``HShiftRight.hShiftRight, ``Rule.wShr), (``HShiftRight.hShiftRight, ``Rule.natShiftRight),
   (``UInt64.toNat, ``Rule.wToNat), (``Nat.toUInt64, ``Rule.natToUInt64),
-  (``LeanVM.Parameters.K.lane, ``Rule.kLane), (``UInt8.toUInt64, ``Rule.u8ToUInt64),
+  (``Common.Parameters.K.lane, ``Rule.kLane), (``UInt8.toUInt64, ``Rule.u8ToUInt64),
   (``UInt64.toUInt8, ``Rule.u64ToUInt8), (``BEq.beq, ``Rule.natBEq), (``BEq.beq, ``Rule.wordBEq),
   (``BEq.beq, ``Rule.kBEq), (``Array.size, ``Rule.arrSize),
   (``Array.replicate, ``Rule.arrReplicate), (``Array.toList, ``Rule.arrToList),
@@ -56,15 +57,15 @@ def rules : List (Name × Name) := [
   (``GetElem.getElem, ``Rule.vecGetElem), (``Vector.get, ``Rule.vecGet),
   (``Vector.toArray, ``Rule.vecToArray), (``CompPoly.Extension.Ext.coeff, ``Rule.eLimb0),
   (``CompPoly.Extension.Ext.coeff, ``Rule.eLimb1),
-  (``LeanVM.Parameters.E.ofLimbs, ``Rule.eOfLimbs), (``Decidable.decide, ``Rule.u8Lt),
-  (``LeanVM.Parameters.K.ofLane, ``Rule.kOfLane), (``UInt8.toNat, ``Rule.uint8ToNat),
+  (``Common.Parameters.E.ofLimbs, ``Rule.eOfLimbs), (``Decidable.decide, ``Rule.u8Lt),
+  (``Common.Parameters.K.ofLane, ``Rule.kOfLane), (``UInt8.toNat, ``Rule.uint8ToNat),
   (``UInt64.ofNat, ``Rule.uint64OfNat), (``HShiftLeft.hShiftLeft, ``Rule.natShiftLeft),
   (``Vector.toList, ``Rule.vecToList), (``Vector.mk, ``Rule.vecMk),
   (``Subtype.val, ``Rule.subtypeVal), (``Subtype.mk, ``Rule.subtypeMk),
   (``Array.mk, ``Rule.arrayMk), (``Fin.val, ``Rule.finVal), (``Fin.mk, ``Rule.finMk),
   (``HSub.hSub, ``Rule.kSub), (``BitVec.ofFin, ``Rule.bvOfFin), (``BitVec.toNat, ``Rule.bvToNat),
   (``BitVec.toFin, ``Rule.bvToFin), (``BitVec.ofNat, ``Rule.bvOfNat),
-  (`LeanVM.Ram.Lang.depFin3, ``Rule.depFin3)
+  (`Cost.Ram.Lang.depFin3, ``Rule.depFin3)
 ]
 
 /-- The rules that thread the dictionary (`RunsS`), by head constant: its reads and writes, and
@@ -76,7 +77,7 @@ def rulesS : List (Name × Name × Name) := [
   (``cond, ``Rule.condS, ``Rule.condP), (``Nat.casesOn, ``Rule.caseNatS, ``Rule.caseNatP)
 ]
 
-open LeanVM.Ram.Lang in
+open Cost.Ram.Lang in
 /-- Rewrites: a library function compiled through an equal form (`lhs = rhs`). -/
 def rewrites : List (Name × Name) := [
   (``Array.zipWith, ``Rewrite.arrayZipWith), (``HPow.hPow, ``Rewrite.natTwoPow),
@@ -86,7 +87,7 @@ def rewrites : List (Name × Name) := [
   (``Decidable.decide, ``Rewrite.decideEqArray), (``Decidable.decide, ``Rewrite.decideEqE),
   (``Decidable.decide, ``Rewrite.decideEqSubtype), (``Decidable.decide, ``Rewrite.decideForallFin),
   (``Decidable.decide, ``Rewrite.decideEqFin), (``Decidable.decide, ``Rewrite.decideBAll),
-  (``Decidable.decide, ``Rewrite.decideMemList), (``LeanVM.Parameters.K.ofBits, ``Rewrite.kOfBits),
+  (``Decidable.decide, ``Rewrite.decideMemList), (``Common.Parameters.K.ofBits, ``Rewrite.kOfBits),
   (``HAdd.hAdd, ``Rewrite.eAdd), (``HMul.hMul, ``Rewrite.eMul), (``OfNat.ofNat, ``Rewrite.eZero),
   (``OfNat.ofNat, ``Rewrite.eOne), (``Array.ofFn, ``Rewrite.arrOfFn),
   (``List.finRange, ``Rewrite.listFinRange), (``List.ofFn, ``Rewrite.listOfFn),
@@ -99,7 +100,7 @@ def rewrites : List (Name × Name) := [
   (``Array.any, ``Rewrite.arrAny), (``Array.isEqv, ``Rewrite.arrIsEqv),
   (``BEq.beq, ``Rewrite.arrBEq), (``Array.all, ``Rewrite.arrAll),
   (``Array.mapIdx, ``Rewrite.arrMapIdx), (``List.mapIdx, ``Rewrite.listMapIdx),
-  (``LeanVM.Parameters.ofK, ``LeanVM.Parameters.ofK_eq_ofLimbs)
+  (``Common.Parameters.ofK, ``Common.Parameters.ofK_eq_ofLimbs)
 ]
 
 /-- Measures registered by `ram_measure`, by function: over all its parameters. -/
@@ -188,11 +189,11 @@ def nextIndex (reserved : Array Nat := #[]) : MetaM Nat := do
   let n := m.foldl (fun acc _ fs ↦ fs.foldl (fun acc f ↦ max acc (f.index + 1)) acc) 1
   return reserved.foldl (fun acc r ↦ max acc (r + 1)) n
 
-/-- The name of `f`'s next compiled chain: `LeanVM.Ram.Auto ++ f` and `c0`, `c1`, …, the first not
+/-- The name of `f`'s next compiled chain: `Cost.Ram.Auto ++ f` and `c0`, `c1`, …, the first not
 yet taken. It depends only on the chains of `f` compiled before, so adding or reordering other
 functions keeps it. -/
 def chainName (f : Name) : CoreM Name := do
-  let base := `LeanVM.Ram.Auto ++ f
+  let base := `Cost.Ram.Auto ++ f
   let env ← getEnv
   let mut k := 0
   while env.contains ((base.str s!"c{k}").str "costIdx") do k := k + 1
@@ -324,7 +325,7 @@ def idxExpr (i : Nat) (b : Name) : MetaM Expr := do
 
 /-- The list `[(f.costIdx, f.costBody), …]` of a spec's needed bodies. -/
 def depsExpr (deps : Array (Nat × Name)) : MetaM Expr := do
-  let pairTy ← mkAppM ``Prod #[mkConst ``Nat, mkConst ``LeanVM.Ram.Lang.Term]
+  let pairTy ← mkAppM ``Prod #[mkConst ``Nat, mkConst ``Cost.Ram.Lang.Term]
   let mut l ← mkAppOptM ``List.nil #[pairTy]
   for (i, b) in deps.reverse do
     l ← mkAppM ``List.cons #[← mkAppM ``Prod.mk #[← idxExpr i b, mkConst b], l]
@@ -534,7 +535,7 @@ def solvePending (pending : Array (MVarId × Array (Nat × Name))) (P hP deps : 
     MetaM Unit := do
   for (m, depsH) in pending do
     let l' ← depsExpr depsH
-    let pairTy ← mkAppM ``Prod #[mkConst ``Nat, mkConst ``LeanVM.Ram.Lang.Term]
+    let pairTy ← mkAppM ``Prod #[mkConst ``Nat, mkConst ``Cost.Ram.Lang.Term]
     let hs ← sublistProof pairTy l' deps
     m.assign (mkAppN (mkConst ``Includes.ofSublist) #[P, deps, l', hP, hs])
 
@@ -558,4 +559,4 @@ def addPriceDef (n : Name) (ty val : Expr) : MetaM Unit := do
     modifyEnv (addNoncomputable · n)
   else compileDecl decl
 
-end LeanVM.Ram.Compiler
+end Cost.Ram.Compiler

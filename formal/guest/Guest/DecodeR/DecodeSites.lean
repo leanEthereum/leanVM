@@ -24,7 +24,9 @@ direct DA check, the batching's hints).
 namespace LeanVM.Guest.DecodeR
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
-open LeanVM.Ram LeanVM.Guest.Functions LeanVM.Guest.Functions.Main LeanVM.Protocol LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Ram LeanVM.Guest.Functions LeanVM.Guest.Functions.Main LeanVM.Protocol
+  LeanVM.Protocol.Verifier Common.Parameters Cost.Ram
 open LeanVM.Guest.Located LeanVM.Node
 
 @[expose] public section

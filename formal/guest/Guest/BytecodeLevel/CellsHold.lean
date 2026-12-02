@@ -23,12 +23,13 @@ the path holds on its cells.
 namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec
+  Common.Parameters
 open LeanVM.Guest.Check LeanVM.Guest.Memory
 
 @[expose] public section
 
 theorem gpow_addC (a b : ℕ) : addressOfIndex (a + b) = addressOfIndex a * addressOfIndex b := by
-  simp [Parameters.addressOfIndex, pow_add]
+  simp [Common.Parameters.addressOfIndex, pow_add]
 
 theorem isInK_ofK (a : K) : IsInK (ofK a) := (isInK_iff _).mpr ⟨a, rfl⟩
 

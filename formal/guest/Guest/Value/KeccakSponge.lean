@@ -38,7 +38,7 @@ zero-extended to whole blocks.
 
 namespace LeanVM.Guest.Value.Keccak
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics Common.KeccakHash Snark.KeccakHash Common Common.Parameters
 open LeanVM.Guest.Value.KeccakEval
 
 @[expose] public section
@@ -587,12 +587,12 @@ theorem keccak_whole {cells : List E} {pre : List UInt8} {n B : ℕ} {I O : ℕ 
 `keccakF (Compile.seedInput iv pi)`. -/
 theorem absorbChunks_seed (iv pi : Digest256) :
     absorbChunks 1 zeroState (cellsBytes [(digestHalves iv).1, (digestHalves iv).2,
-      (digestHalves pi).1, (digestHalves pi).2]) = keccakF1600 (Compile.seedInput iv pi) := by
+      (digestHalves pi).1, (digestHalves pi).2]) = keccakF1600 (Common.Transcript.seedInput iv pi) := by
   rw [absorbChunks, absorbChunks, absorbBlock_take, absorbBlock_eq]
   refine congrArg keccakF1600 ?_
   apply Vector.ext
   intro i hi
-  simp only [xorRate, Vector.getElem_ofFn, Compile.seedInput]
+  simp only [xorRate, Vector.getElem_ofFn, Common.Transcript.seedInput]
   split
   · rename_i h17
     rw [leLane_cellsBytes, lane_zeroState, UInt64.zero_xor]

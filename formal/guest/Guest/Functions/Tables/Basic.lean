@@ -27,8 +27,9 @@ Ported from the BLAKE2s-era `B1/Basic` and `B1/Tables/GkrBase` (branch `mumbai`)
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters
 
 @[expose] public section
 
@@ -199,7 +200,7 @@ theorem tb_holds_dispatch {pre : List Stmt} (hnr : Stmt.noRetList pre = true)
     (h : Stmt.HoldsList C rd σ pre True kret) (n : ℕ) (x : V) (fs : List FnId)
     (args rets : List V)
     (heq : stmtsEqb [.dispatch x fs args rets] ((pre.drop n).take 1) = true) :
-    ∃ (j : ℕ) (h : j < fs.length), σ x = ofK (Parameters.addressOfIndex j) ∧
+    ∃ (j : ℕ) (h : j < fs.length), σ x = ofK (Common.Parameters.addressOfIndex j) ∧
       C fs[j] (args.map σ) (rets.map σ) := by
   have := tb_holds_slice hnr h n [.dispatch x fs args rets] heq
   simp only [Stmt.HoldsList, Stmt.Holds, and_true] at this

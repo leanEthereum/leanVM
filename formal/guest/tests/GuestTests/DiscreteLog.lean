@@ -20,6 +20,7 @@ decoder's readers over it (`Guest/Fast/DiscreteLog.lean`), evaluated:
 namespace LeanVMTests.Guest.DiscreteLog
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Extraction.Fast LeanVM.Guest.Fast
+  Common.Parameters
 open LeanVM.Guest.Located
 
 @[expose] public section
@@ -49,7 +50,7 @@ def checks : List (String × Bool) :=
     -- every nonzero word is a power of `g`, and its logarithm an exponent of it
     ("words", (List.range 32).all fun i ↦
       let x := K.ofBits (lcg (i + 100))
-      x == 0 || (dl x).any fun n ↦ LeanVM.Parameters.addressOfIndex n == x && decide (n < 2 ^ 64 - 1)),
+      x == 0 || (dl x).any fun n ↦ Common.Parameters.addressOfIndex n == x && decide (n < 2 ^ 64 - 1)),
     ("zero", dl 0 == none),
     ("cursor", (List.range 8).all fun s ↦
       [0, 1, 7, 1000, 2 ^ 20, 2 ^ 32].all fun n ↦

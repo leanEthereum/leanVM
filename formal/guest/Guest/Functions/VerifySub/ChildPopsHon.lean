@@ -21,7 +21,8 @@ public import Guest.Data.NameStrings
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node Common
 
 @[expose] public section
 

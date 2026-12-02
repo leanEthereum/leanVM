@@ -31,6 +31,7 @@ the counts are bounded on.
 namespace LeanVM.Guest.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Node
+  Common.Parameters
 open LeanVM.Guest.Functions (LowDef)
 open LeanVM.Guest.Functions.Main (KFacts imageOf LConsistent Layout MemL)
 
@@ -104,8 +105,8 @@ theorem honest_of_main (hm : MainComplete fs cert cnt b) (hk : KFactsAll fs H C 
   have hL := Functions.Main.memL_imageOf h64 hcons (fun q hq => ⟨(hin q hq).1,
     le_trans (hin q hq).2 (le_two_pow_logMem N)⟩) hdr
   obtain ⟨hh0, hh1⟩ := Functions.Main.imageOf_hdr h64 (le_trans (by decide) (twentyThree_le_logMem N)) L hdr
-  have e0 : (1 : K) = Parameters.addressOfIndex 0 := by simp [Parameters.addressOfIndex]
-  have e1 : Parameters.g = Parameters.addressOfIndex 1 := by simp [Parameters.addressOfIndex]
+  have e0 : (1 : K) = Common.Parameters.addressOfIndex 0 := by simp [Common.Parameters.addressOfIndex]
+  have e1 : Common.Parameters.g = Common.Parameters.addressOfIndex 1 := by simp [Common.Parameters.addressOfIndex]
   obtain ⟨t, hn, hv, hb, hp, ht, hl, hcntT⟩ := hrelL M.read hlow hL (by rw [e0]; exact hh0)
     (by rw [e1]; exact hh1)
   subst ht

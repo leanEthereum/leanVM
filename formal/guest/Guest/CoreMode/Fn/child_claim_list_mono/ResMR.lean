@@ -32,7 +32,8 @@ open LeanVM.Guest.BytecodeLevel (idxOf FrameHolds fsN fn_of_idx cellJ namedOf)
 open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.Functions (loadHolds_unique loadHolds_mul_gen_pow word_two_pow)
 open LeanVM.Guest.Functions.Digest
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Prover.Exec
 
 @[expose] public section

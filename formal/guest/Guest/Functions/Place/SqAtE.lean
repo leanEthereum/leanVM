@@ -25,6 +25,8 @@ its tail's placed relations; `sqLoop_relAtInE`: the loop, by such trees.
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
+open Common.Parameters
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 open LeanVM.Guest.Functions.Whir
@@ -116,8 +118,8 @@ theorem sqLoop_iterE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {lv : OsLv}
       RelAtInCPE coreProgram fs cert rd (ExactAt coreProgram rd) R Dt (fp + fs name) (c + fs (sqDecName lv)) Bt m
         name [X * gen, N, sqz, qpos, qbp, tabs] [] []
       else Bt = fs (Memory.tailKey name) ∧ m = 0)
-    (hreg : ∀ t < 10, ∃ i, (sqz * X ^ 5).limb 0 * Parameters.addressOfIndex t =
-        Parameters.addressOfIndex i ∧ R i) :
+    (hreg : ∀ t < 10, ∃ i, (sqz * X ^ 5).limb 0 * Common.Parameters.addressOfIndex t =
+        Common.Parameters.addressOfIndex i ∧ R i) :
     RelAtInCPE coreProgram fs cert rd (ExactAt coreProgram rd) R (fun i => Dd i ∨ (X * gen + N ≠ 0 ∧ Dt i)) fp c
       (fs name + Bt) (fs (sqDecName lv) + m) name [X, N, sqz, qpos, qbp, tabs] [] [] := by
   obtain ⟨σ, hpar, hA, h8, hdargs, hg, hta⟩ := hit rd X N sqz qpos qbp tabs cap hcl hrow hnext
@@ -206,8 +208,8 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
         LoadHolds rd (qbp * gen ^ lv.posOff * (gen ^ (e + t)) ^ (128 / lv.depth)) i
           (qwPtrAt cert (sqDecName lv) (sqDecAt fs lv name (n - e) fp t) lv.depth lv.capDepth i))
     (hreg : ∀ j, e ≤ j → j < n → ∀ t < 10, ∃ i,
-      (sqz * (gen ^ j) ^ 5).limb 0 * Parameters.addressOfIndex t =
-        Parameters.addressOfIndex i ∧ RegionL Lin i)
+      (sqz * (gen ^ j) ^ 5).limb 0 * Common.Parameters.addressOfIndex t =
+        Common.Parameters.addressOfIndex i ∧ RegionL Lin i)
     (hregd : ∀ t < n - e, QwRegs lv.depth [(⟨cap (e + t), []⟩ : Fs).squeeze.1,
         qpos * gen ^ lv.posOff * (gen ^ (e + t)) ^ (128 / lv.depth),
         qbp * gen ^ lv.posOff * (gen ^ (e + t)) ^ (128 / lv.depth), tabs] (RegionL Lin)) :

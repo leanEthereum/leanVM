@@ -25,7 +25,7 @@ output's first cell `f i s` of its input value (the step of chain `i` leaving po
 
 namespace LeanVM.Guest.Functions.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core Common.Parameters
 
 @[expose] public section
 
@@ -103,12 +103,12 @@ theorem mem_walksT (W : WotsT) (slots : Nat → Nat → Nat) (first k stride : N
       refine Or.inr (mem_walksT W slots first k stride m (r + 1) _ j (by omega) x ?_)
       simpa [walkBase, show r + 1 + j = r + (j + 1) by omega] using hx
 
-theorem word_two : word 2 0 = LeanVM.Protocol.Verifier.gen := by
-  simp only [word, LeanVM.Protocol.Verifier.gen, LeanVM.Protocol.Verifier.eOfNat, K.ofBits_zero]
+theorem word_two : word 2 0 = Common.Parameters.gen := by
+  simp only [word, Common.Parameters.gen, Common.Parameters.eOfNat, K.ofBits_zero]
   exact (ofK_eq_ofLimbs _).symm
 
-theorem word_eq_eOfNat (n : Nat) : word n 0 = LeanVM.Protocol.Verifier.eOfNat n := by
-  simp only [word, LeanVM.Protocol.Verifier.eOfNat, K.ofBits_zero]
+theorem word_eq_eOfNat (n : Nat) : word n 0 = Common.Parameters.eOfNat n := by
+  simp only [word, Common.Parameters.eOfNat, K.ofBits_zero]
   exact (ofK_eq_ofLimbs _).symm
 
 theorem word_zero : word 0 0 = 0 := by

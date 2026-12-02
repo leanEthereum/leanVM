@@ -41,7 +41,7 @@ Every round of a level is analysed at the level's one degree `d`.
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Polynomial Finset Iop
+open Common.Parameters Polynomial Finset Iop
 
 @[expose] public section
 

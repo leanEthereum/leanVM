@@ -40,8 +40,9 @@ words are fs-generic hypotheses, in the forms the words certificates give at `By
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Protocol
-open LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Verifier Common.Parameters
 open LeanVM.Guest.Memory
 open LeanVM.Guest.Functions.Main (MemL RegionL)
 

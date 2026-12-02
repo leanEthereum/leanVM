@@ -39,6 +39,7 @@ leaves of these blocks are, row by row, `β` plus the fingerprint of the row's t
 namespace LeanVM.Protocol.EndToEnd.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Iop LeanVM.Protocol.LeanIsa
+  Common.Parameters
 open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front Snark.Gadgets
 open LeanVM.Arithmetization Finset CompPoly CMlPolynomialEval
 
@@ -332,7 +333,7 @@ theorem getD_bytecodeWords (i : Fin (2 ^ prog.logSize)) (k : ℕ) (hk : k < 16) 
   rfl
 
 /-- `ofK` of a power of the generator. -/
-theorem ofK_gpow (n : ℕ) : ofK (Parameters.addressOfIndex n) = Iop.gpow n := by
+theorem ofK_gpow (n : ℕ) : ofK (Common.Parameters.addressOfIndex n) = Iop.gpow n := by
   show algebraMap K E (g ^ n) = gen ^ n
   rw [map_pow]
   rfl
@@ -348,8 +349,8 @@ variable {prog s q} in
 theorem memTab_getD (β : E) (w : List E) (hw : w.length = 16) (cnt : List E)
     (x : Fin (2 ^ s.logMem)) (c : K) (hc : cnt.getD x 0 = ofK c) :
     (memTab prog s q β w cnt).getD x 0 =
-      fpV β w (tupleOf (Parameters.addressOfIndex 1)
-        (#[Parameters.addressOfIndex x, c] ++ (memLimbs s q x).toArray)) := by
+      fpV β w (tupleOf (Common.Parameters.addressOfIndex 1)
+        (#[Common.Parameters.addressOfIndex x, c] ++ (memLimbs s q x).toArray)) := by
   rw [fpV_tupleOf β w hw _ _ (by simp), List.getD_eq_getElem _ _ (by simp [memTab])]
   simp only [memTab, List.getElem_map, List.getElem_range]
   rw [dot_take_eq w _ 5 rfl (by omega)]
@@ -377,7 +378,7 @@ variable {prog} in
 theorem bcTab_getD (β : E) (w : List E) (hw : w.length = 16) (cnt : List E)
     (i : Fin (2 ^ prog.logSize)) (c : K) (hc : cnt.getD i 0 = ofK c) :
     (bcTab prog β w cnt).getD i 0 =
-      fpV β w (tupleOf (Parameters.addressOfIndex 2) (#[Parameters.addressOfIndex i, c] ++
+      fpV β w (tupleOf (Common.Parameters.addressOfIndex 2) (#[Common.Parameters.addressOfIndex i, c] ++
           (entryList i).toArray)) := by
   rw [fpV_tupleOf β w hw _ _ (by simp [entryList_eq]),
     List.getD_eq_getElem _ _ (by simp [bcTab])]
@@ -398,15 +399,15 @@ theorem bcTab_getD (β : E) (w : List E) (hw : w.length = 16) (cnt : List E)
 
 /-- The state block's leaf on the push side is the initial state's fingerprint. -/
 theorem stateTab_push (β : E) (w : List E) (hw : w.length = 16) :
-    stateTab β w (Iop.gpow 0) = [fpV β w (tupleOf (Parameters.addressOfIndex 0) #[1, 1])] := by
+    stateTab β w (Iop.gpow 0) = [fpV β w (tupleOf (Common.Parameters.addressOfIndex 0) #[1, 1])] := by
   rw [stateTab, fpV_tupleOf β w hw _ _ (by simp), dot_take_eq w _ 3 rfl (by omega)]
-  simp [sum_range_succ, sepState, Iop.gpow, Parameters.addressOfIndex]
+  simp [sum_range_succ, sepState, Iop.gpow, Common.Parameters.addressOfIndex]
   ring
 
 /-- The state block's leaf on the pull side is the final state's fingerprint. -/
 theorem stateTab_pull (β : E) (w : List E) (hw : w.length = 16) :
     stateTab β w (Iop.gpow (2 ^ prog.logSize - 1)) =
-      [fpV β w (tupleOf (Parameters.addressOfIndex 0) #[prog.pcFinal, 1])] := by
+      [fpV β w (tupleOf (Common.Parameters.addressOfIndex 0) #[prog.pcFinal, 1])] := by
   rw [stateTab, fpV_tupleOf β w hw _ _ (by simp), dot_take_eq w _ 3 rfl (by omega)]
   simp [sum_range_succ, sepState, LeanIsaProgram.pcFinal, ofK_gpow]
   simp [Iop.gpow]

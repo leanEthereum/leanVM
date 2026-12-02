@@ -29,8 +29,10 @@ import Zkvm.FiatShamir.WithHash
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common
+  Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier
+  Common Common.Transcript
 
 @[expose] public section
 
@@ -59,7 +61,7 @@ theorem perm_eq {s : Fs} {sp : Sponge} (h : s.Carries sp) : keccakF1600 (duplexI
 
 /-- **`Fs.absorb` is `absorb`.** -/
 theorem carries_absorb {s : Fs} {sp : Sponge} (h : s.Carries sp) (x : E) (t : ℕ) :
-    (s.absorb x t).Carries (Id.run (Compile.absorb (m := Id) keccakF1600 sp x t)) := by
+    (s.absorb x t).Carries (Id.run (Common.Transcript.absorb (m := Id) keccakF1600 sp x t)) := by
   have hp := perm_eq h
   obtain ⟨h1, h2, h3⟩ := h
   unfold Fs.absorb
@@ -70,9 +72,9 @@ theorem carries_absorb {s : Fs} {sp : Sponge} (h : s.Carries sp) (x : E) (t : �
   · obtain ⟨st, p, g⟩ := sp
     simp only at h1 h2 h3
     subst h2 h3
-    have : Compile.absorb (m := Id) keccakF1600 ⟨st, s.pend, none⟩ x t =
+    have : Common.Transcript.absorb (m := Id) keccakF1600 ⟨st, s.pend, none⟩ x t =
         ⟨st, s.pend ++ [(x, t)], none⟩ := by
-      unfold Compile.absorb
+      unfold Common.Transcript.absorb
       rw [ite_eq_right (show ¬ s.pend.length = rateScalars from hl)]
       rfl
     rw [this]
@@ -80,8 +82,8 @@ theorem carries_absorb {s : Fs} {sp : Sponge} (h : s.Carries sp) (x : E) (t : �
 
 /-- **`Fs.squeeze` is `squeeze`.** -/
 theorem carries_squeeze {s : Fs} {sp : Sponge} (h : s.Carries sp) :
-    (Id.run (Compile.squeeze (m := Id) keccakF1600 sp)).1 = s.squeeze.1 ∧
-      s.squeeze.2.Carries (Id.run (Compile.squeeze (m := Id) keccakF1600 sp)).2 := by
+    (Id.run (Common.Transcript.squeeze (m := Id) keccakF1600 sp)).1 = s.squeeze.1 ∧
+      s.squeeze.2.Carries (Id.run (Common.Transcript.squeeze (m := Id) keccakF1600 sp)).2 := by
   have hp := perm_eq h
   rw [Keccak.squeeze_id sp h.2.2, hp]
   simp only [Fs.squeeze]
@@ -191,11 +193,11 @@ theorem runWithHash_grind (H : List UInt8 → Digest256) (F : KeccakState → Ke
     (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)) :
     Snark.runWithHash (m := Id) H F (.grind bits k) ⟨⟨st, p, none⟩, n :: rest, os, roots⟩ =
       if powOk bits (Keccak.lane (F (duplexInput
-          (Id.run (Compile.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce)))) 2) = true then
+          (Id.run (Common.Transcript.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce)))) 2) = true then
         Snark.runWithHash (m := Id) H F k ⟨⟨F (duplexInput
-          (Id.run (Compile.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce))), [],
+          (Id.run (Common.Transcript.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce))), [],
           some (challengeOf (F (duplexInput
-            (Id.run (Compile.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce)))))⟩, rest, os, roots⟩
+            (Id.run (Common.Transcript.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce)))))⟩, rest, os, roots⟩
       else none := rfl
 
 /-- The Spec's grind from a carried sponge (`absorbNonce`): the nonce absorbed, the permutation,
@@ -268,15 +270,15 @@ def pendCells (pend : List (E × ℕ)) : List E :=
 theorem rateOf_eq_cells (pend : List (E × ℕ)) (h : pend.length ≤ 4) :
     rateOf pend = pendCells pend ++ List.replicate (8 - 2 * pend.length) 0 := by
   match pend, h with
-  | [], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes, pendCells,
+  | [], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Common.Transcript.pendingLanes, pendCells,
       zero_eq_ofLimbs]
-  | [a], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes, pendCells,
+  | [a], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Common.Transcript.pendingLanes, pendCells,
       Keccak.scalarCells, zero_eq_ofLimbs, ofLimbs_limb]
-  | [a, b], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes, pendCells,
+  | [a, b], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Common.Transcript.pendingLanes, pendCells,
       Keccak.scalarCells, zero_eq_ofLimbs, ofLimbs_limb]
-  | [a, b, c], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes,
+  | [a, b, c], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Common.Transcript.pendingLanes,
       pendCells, Keccak.scalarCells, zero_eq_ofLimbs, ofLimbs_limb]
-  | [a, b, c, d], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes,
+  | [a, b, c, d], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Common.Transcript.pendingLanes,
       pendCells, Keccak.scalarCells, ofLimbs_limb]
 
 /-- A sponge's next permutation, its cells written out. -/

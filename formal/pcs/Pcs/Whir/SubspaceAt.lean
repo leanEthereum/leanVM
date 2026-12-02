@@ -23,7 +23,7 @@ public import Pcs.Whir.Subspace
 
 namespace Pcs.Whir
 
-open LeanVM.Parameters Pcs.Verifier
+open Common.Parameters Pcs.Verifier
 
 @[expose] public section
 

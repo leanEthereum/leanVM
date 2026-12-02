@@ -23,7 +23,7 @@ public import Iop.Verifier.Tables
 
 namespace Pcs.Prover
 
-open LeanVM.Parameters Iop
+open Common.Parameters Iop
 
 @[expose] public section
 

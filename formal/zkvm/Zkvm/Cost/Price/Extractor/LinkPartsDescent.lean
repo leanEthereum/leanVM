@@ -22,6 +22,8 @@ which the words' shape (`WordsShaped`) gives.
 
 namespace LeanVM.Ram.Price.Ext
 
+open Cost.Ram
+
 open LeanVM.Parameters Pcs.Parameters
 open Pcs.Whir.Sound (AV WhirTrace)
 

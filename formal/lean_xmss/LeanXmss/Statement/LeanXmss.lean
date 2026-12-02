@@ -191,7 +191,8 @@ def hashHalfForChain (chainIndex : Nat) (output : HashOutput) : Digest :=
 
 section TweakableHash
 
-open LeanVM.Semantics (KeccakState)
+open Common
+open Common (KeccakState)
 open HashSig.OverPermutation
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
@@ -231,7 +232,8 @@ end Codeword
 
 namespace Verification
 
-open LeanVM.Semantics (KeccakState)
+open Common
+open Common (KeccakState)
 open HashSig.OverPermutation
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
@@ -313,12 +315,13 @@ end Verification
 /-- **leanXMSS verification as deployed**: over Keccak-f[1600], the hash Keccak-256. The leaf index
 is the signature's. -/
 def verifyWithKeccak (publicKey : PublicKey) (message : Message) (signature : Signature) : Bool :=
-  Id.run (Verification.verify (m := Id) LeanVM.Semantics.keccakF1600 publicKey message signature)
+  Id.run (Verification.verify (m := Id) Common.keccakF1600 publicKey message signature)
 
 namespace KeyGenerationAndSigning
 
 open Verification HashSig.OverPermutation
-open LeanVM.Semantics (KeccakState)
+open Common
+open Common (KeccakState)
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 

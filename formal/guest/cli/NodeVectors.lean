@@ -20,7 +20,7 @@ The other vectors are `#guard`s of `GuestTests.Spec.Node`. The exit code is `0` 
 passes.
 -/
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Node LeanVM.Guest LeanVMTests
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Node LeanVM.Guest LeanVMTests Common
 
 /-- The guest's IV, evaluated once: `deployedIv guestArray` unfolded, so that its bytecode words
 compile as `Zkvm.Cli.FastBytecode` restates them. -/

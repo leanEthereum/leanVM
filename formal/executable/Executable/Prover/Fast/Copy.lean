@@ -32,7 +32,7 @@ namespace LeanVM.Prover.Fast
 open Lean Meta Elab Command
 
 /-- `E`, the type whose products are replaced. -/
-def eType : Expr := mkConst ``LeanVM.Parameters.E
+def eType : Expr := mkConst ``Common.Parameters.E
 
 /-- Whether a type is `E`, up to reducible unfolding. -/
 def isE (t : Expr) : MetaM Bool := withReducible (isDefEq t eType)

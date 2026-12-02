@@ -17,7 +17,7 @@ import ZkvmTests.Protocol.EndToEnd.Complete.Small
 
 namespace LeanVMTests.Protocol.EndToEnd.Complete.Rpm
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Rpm
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Rpm Common
 open LeanVMTests.Arithmetization.Completeness.Fixture
 open LeanVMTests.Protocol.EndToEnd.Complete.Small
 open Common (PermutationQuery two_pow_mul_inv_pow inv_two_pow_le_of_le inv_two_pow_add_self)

@@ -9,10 +9,12 @@ A record allocated at the heap pointer represents an array (`valRep_alloc`); `fi
 entries. The loops of `arrayOfList` (`OfListInv`, `ofList_loop`) and `arrayToList` (`ToListInv`).
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation limbs_mono one_le_limbs)
-open LeanVM.CostMachine (Instruction Program State Op limbs)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation limbs_mono one_le_limbs)
+open Cost.Machine
+open Cost.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
 
@@ -281,4 +283,4 @@ end Arrays
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

@@ -18,7 +18,10 @@ the decoding's encoding (**`decoderFlatD_encode`**).
 
 namespace LeanVM.Ram.Decoder
 
+open Cost.Ram
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR LeanVM.Guest.Located
+  Common.Parameters
 open LeanVM.Extraction.Fast LeanVM.Ram.Lang.Flat
 
 @[expose] public section
@@ -65,7 +68,7 @@ decoding's encoding. -/
 theorem decoderFlatD_encode {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) (hl : WithinLimits t) :
     (decoderFlatD Dict.empty (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray).2 =
-      CostMachine.encode (End.decode t.memory) := by
+      Cost.Machine.encode (End.decode t.memory) := by
   have h := decodeSites_eq (fresh_empty tagLanes) (fresh_empty tagEntries)
     Fast.discreteLog_discreteLogSpec hv hl
   rw [decoderFlatD, readDecoderInput_encode]

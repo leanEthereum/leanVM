@@ -22,7 +22,7 @@ A generic reduction, sound in the context `True`, reaches `Sound.refuting` throu
 
 namespace Iop
 
-open LeanVM.Parameters
+open Common.Parameters
 
 @[expose] public section
 
@@ -47,7 +47,7 @@ end Iop
 
 namespace Iop.ClaimReduction
 
-open LeanVM.Parameters Iop.VerifierProgram
+open Common.Parameters Iop.VerifierProgram
 open scoped ENNReal
 
 @[expose] public section

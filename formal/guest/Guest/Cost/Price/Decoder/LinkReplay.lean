@@ -20,8 +20,10 @@ of a precondition is off the lane table):
 
 namespace LeanVM.Ram.Price.Dec
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Located
+open Cost.Ram
+
+open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder Cost.Ram.Auto
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Located Common.Parameters
 
 @[expose] public section
 
@@ -52,7 +54,7 @@ theorem packWordsR_c0_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ
     obtain ⟨hw, hv⟩ := pushWord.priceModel_le (wordR d L a) h (by omega)
     have hp := pushWord_c0_le acc (wordR d L a)
     have hW := wordRC_le hd hκ L a
-    obtain ⟨ih, ihv⟩ := packWordsR_c0_le hd hκ L n (a * Parameters.g)
+    obtain ⟨ih, ihv⟩ := packWordsR_c0_le hd hκ L n (a * Common.Parameters.g)
       (pushWord acc (wordR d L a)) (s + 2) hv (by omega)
     refine ⟨?_, by rw [packWordsR]; rwa [show s + 2 * (n + 1) = s + 2 + 2 * n by omega]⟩
     have e1 : (1915 + 6 * (s + 2)) * n = 1927 * n + 6 * (s * n) := by ring
@@ -77,9 +79,9 @@ theorem entryAddrRC_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) 
   have h0 : keyBase + j < keyBase ^ 2 := by
     have : keyBase * 2 ≤ keyBase * keyBase := Nat.mul_le_mul_left _ keyBase_pos
     rw [pow_two]; omega
-  obtain ⟨h1, hv1⟩ := packWordsR_c0_le hd hκ L na (fp * Parameters.g * Parameters.g)
+  obtain ⟨h1, hv1⟩ := packWordsR_c0_le hd hκ L na (fp * Common.Parameters.g * Common.Parameters.g)
     (keyBase + j) 2 h0 (by omega)
-  generalize packWordsR d L (fp * Parameters.g * Parameters.g) na (keyBase + j) = p at *
+  generalize packWordsR d L (fp * Common.Parameters.g * Common.Parameters.g) na (keyBase + j) = p at *
   have hsep : p.1 * keyBase + keySep < keyBase ^ (2 + 2 * na + 1) :=
     push_lt (by unfold keySep; omega) hv1
   have hdg := pushDigit_le (x := keySep) (by unfold keySep; omega) hv1 (by omega)

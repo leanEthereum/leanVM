@@ -41,7 +41,7 @@ and pull trees' shared root and the count tree's root.
 
 namespace Snark.Piop
 
-open LeanVM.Parameters LeanVM.Protocol.Compile Iop Snark.Gadgets
+open Common.Parameters Common.Transcript Iop Snark.Gadgets Common.Grinding
 open CompPoly CMlPolynomialEval
 
 @[expose] public section

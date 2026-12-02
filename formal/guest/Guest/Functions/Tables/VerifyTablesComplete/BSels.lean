@@ -27,7 +27,7 @@ selectors are `blockSel` (the soundness's `vt_sels`, from the honest valuation).
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (blockSel)
 open Finset (range)
@@ -92,7 +92,7 @@ theorem vtc_sels (hl : args.length = 21) (hlow : LowDefB 14 rd) {point : List E}
       (∀ i < 45, σv (.n (vtCountPadData.getD i default).2.2.1) =
         blockSel (vtSizesC τ) point.length i point) ∧
       σv (.n (val% «verify_tables» "selector_sum@150")) = (vtCountPadData.map fun x ↦ σv (.n x.2.2.1)).sum := by
-  have hlow16 : ∀ i < 16, (rd (Parameters.addressOfIndex i)).isSome := fun i hi ↦
+  have hlow16 : ∀ i < 16, (rd (Common.Parameters.addressOfIndex i)).isSome := fun i hi ↦
     hlow i (by norm_num; omega)
   have hkbt : ∀ t < 6, σv (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ t := fun t ht => by
     have := hkb (2 + t) (by omega)

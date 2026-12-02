@@ -32,6 +32,7 @@ entry is function `j`'s.
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Res (termChk endOfFn endOfFn_tail endOfFn_lt bodyOf entL ProgOk CtrOk endVal)
 open LeanVM.Guest.BytecodeLevel (idxOf entryOf fn_of_idx idxOf_of_find shareOk_of chainApart_of read_argsL)
 open LeanVM.Prover.Exec

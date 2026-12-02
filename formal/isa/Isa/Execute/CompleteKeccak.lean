@@ -12,7 +12,7 @@ to the next instruction. The permutation's value is generalized away at once, ne
 
 namespace LeanVM.Prover.Exec
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common Common.Parameters
 
 @[expose] public section
 

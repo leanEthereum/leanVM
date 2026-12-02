@@ -23,7 +23,8 @@ open LeanVM.Guest.Functions
 open LeanVM.Guest.BytecodeLevel (idxOf fsN cellJ)
 open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (topAtoms)
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Prover.Exec
 
 public section

@@ -14,7 +14,7 @@ in the order of `crates/lean_vm_core/src/tables.rs`, and that the caps carry the
 
 namespace LeanVMTests.Parameters
 
-open LeanVM.Parameters
+open LeanVM.Parameters Common.Parameters
 
 public section
 

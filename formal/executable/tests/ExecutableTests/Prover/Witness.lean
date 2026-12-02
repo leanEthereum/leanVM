@@ -9,7 +9,8 @@ section
 
 namespace LeanVMTests.Prover.Bus
 
-open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Prover Iop.Prover Pcs.Prover
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Prover Iop.Prover
+  Pcs.Prover Common.Parameters
 
 /-- Run a verifier program against a prover script, the `i`-th challenge `eOfNat (7·i + 3)`: the
 program's result, or `none` when it fails or the two disagree on the move. -/
@@ -73,7 +74,7 @@ final evaluations, and the evaluations sent are the `153` columns'.
 
 namespace LeanVMTests.Prover.Table
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Prover
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Prover Common.Parameters
 
 /-- The tables' log-heights. -/
 def logs : List ℕ := [2, 1, 0, 3, 2, 1]
@@ -161,7 +162,7 @@ columns (word `2` read once: its finalize count is `g`) and its stack of `2^μ` 
 
 namespace LeanVMTests.Prover.Witness
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover Common.Parameters
 
 /-- `SET [g^2] = 5`, then the last slot. -/
 def toyProg : LeanIsaProgram :=

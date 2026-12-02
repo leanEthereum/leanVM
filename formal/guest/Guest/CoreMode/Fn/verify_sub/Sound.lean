@@ -16,6 +16,7 @@ public import Guest.Data.NameStrings
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC baseC vw csSub)
 
 public section
@@ -34,15 +35,15 @@ theorem vs_exps {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «verify_sub» σ bufs kids)
     (hall : ∀ a ∈ Res.topAtoms (fn% «verify_sub»).body, a.Holds r.img.read σ) :
     ∃ E : ℕ → ℕ, (∀ v lo hi, (v, lo, hi) ∈ CoreMode.vsPows → lo ≤ E v ∧ E v ≤ hi ∧
-        σ (V.n v) = Protocol.Verifier.gen ^ E v) ∧
+        σ (V.n v) = Common.Parameters.gen ^ E v) ∧
       (∀ x y c, (x, y, c) ∈ CoreMode.vsLes → E x ≤ E y + c) ∧
-      ∃ gK, (∀ x ∈ CoreMode.vsCurs, ∃ gX ≤ gK, σ (V.n x) = σ (.n (val% «verify_sub» "stream")) * Protocol.Verifier.gen ^ gX) ∧
+      ∃ gK, (∀ x ∈ CoreMode.vsCurs, ∃ gX ≤ gK, σ (V.n x) = σ (.n (val% «verify_sub» "stream")) * Common.Parameters.gen ^ gX) ∧
         gK + 207 ≤ 8192 := by
   obtain ⟨hs, lm, sl, d, n, gG, gT, gK, hsL, hs31, hτ9, hτ24, hrd, hsl20, hsl30, e278, e276, hd20, hd34, e253,
     hτn, hnd, e579, e567, e578, e595, hGT, hTK, hroom⟩ := vs_valsI hr hI ht
   -- the dims' words, read at `dims_g`'s cells by the top-level loads
   have hld : ∀ v t, Atom.load (.n v) (.n (val% «verify_sub» "dims_g")) (t + 1) ∈ Res.topAtoms (fn% «verify_sub»).body → t < 6 →
-      σ (.n v) = Protocol.Verifier.gen ^ hs.getD t 0 := by
+      σ (.n v) = Common.Parameters.gen ^ hs.getD t 0 := by
     intro v t hm ht6
     have hx : (Atom.load (.n v) (.n (val% «verify_sub» "dims_g")) (t + 1)).Holds r.img.read σ := hall _ hm
     have hy := hrd (t + 1) (by simp [hsL]; omega)
@@ -55,7 +56,7 @@ theorem vs_exps {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
     decide +kernel
   have hm' : ∀ v t, (v, t) ∈ ([(val% «verify_sub» "kb[2]", 0), (val% «verify_sub» "kb[3]", 1), (val% «verify_sub» "kb[4]", 2), (val% «verify_sub» "kb[5]", 3), (val% «verify_sub» "kb[6]", 4),
       (val% «verify_sub» "kb[7]", 5), (val% «verify_sub» "tau_keccak_g", 5)] : List (ℕ × ℕ)) →
-      t < 6 → σ (.n v) = Protocol.Verifier.gen ^ hs.getD t 0 := fun v t hvt ht6 ↦
+      t < 6 → σ (.n v) = Common.Parameters.gen ^ hs.getD t 0 := fun v t hvt ht6 ↦
     hld v t (List.contains_iff_mem.mp (List.all_eq_true.mp hm (v, t) hvt)) ht6
   have h31 : ∀ t < 6, hs.getD t 0 < 31 := fun t ht ↦
     hs31 _ (by rw [List.getD_eq_getElem _ _ (by omega)]; exact List.getElem_mem _)
@@ -92,7 +93,7 @@ theorem vs_exps {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
 
 /-- `verify_sub`'s index as its value times `g^c` (`vsBase`): its word's exponent plus `c`. -/
 theorem vsBase_rep {σ : Val} (hM : σ (.n (val% «verify_sub» "size_sel")) = σ (.n (val% «verify_sub» "gmv")) * σ (.n (val% «verify_sub» "size_sel~0"))) {i : CIdx} {x c : ℕ}
-    (h : CoreMode.vsBase i = some (x, c)) {e : ℕ} (hσ : σ (V.n x) = Protocol.Verifier.gen ^ e) (hc : e + c < capE) :
+    (h : CoreMode.vsBase i = some (x, c)) {e : ℕ} (hσ : σ (V.n x) = Common.Parameters.gen ^ e) (hc : e + c < capE) :
     CoreMode.rep ((idxC i).valW (vw σ)) = some (e + c) := by
   cases i with
   | num n => simp [CoreMode.vsBase] at h
@@ -193,8 +194,8 @@ theorem vsExp_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
       refine (CoreMode.runSet_const (q := ⟨⟨[(val% «verify_sub» "stream", 1)], 0⟩, 1, .num 0, .num 8192⟩) rfl rfl (by norm_num)
         (by norm_num)).mpr ⟨gX + k, Nat.zero_le _, by omega, ?_⟩
       simp only [CoreMode.CCell.addrW, CoreMode.CCell.valW, CoreMode.prodW, vw, pow_one, mul_one, hσ,
-        Value.gen_pow_eq_ofK, addressOfIndex, pow_zero, one_mul, pow_add, LeanVM.Parameters.ofK_mul,
-        show ofK (1 : Parameters.K) = 1 from map_one (algebraMap Parameters.K Parameters.E), mul_one, mul_assoc]
+        Value.gen_pow_eq_ofK, addressOfIndex, pow_zero, one_mul, pow_add, Common.Parameters.ofK_mul,
+        show ofK (1 : Common.Parameters.K) = 1 from map_one (algebraMap Common.Parameters.K Common.Parameters.E), mul_one, mul_assoc]
     · cases hcx
   | .nz _, h | .subR _ _, h | .subP _ _, h => by simp [CoreMode.vsExp] at h
 
@@ -205,7 +206,8 @@ end LeanVM.Guest.EndExec
 namespace LeanVM.Guest.CoreMode.Own.verify_sub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 
 public section
 

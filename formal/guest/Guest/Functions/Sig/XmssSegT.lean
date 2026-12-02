@@ -38,7 +38,7 @@ chain indices (`lx_tags`, `.n 5` to `.n 55`); its body checks the raw index and 
 
 namespace LeanVM.Guest.Functions.Sig
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
+open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters Common.Parameters
 
 @[expose] public section
 

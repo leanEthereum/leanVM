@@ -18,7 +18,7 @@ it; `Guest/CoreData.lean` checks access to it.
 
 namespace LeanVMTests.Guest.CoreData
 
-open Lean LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core
+open Lean LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core Common.Parameters
 
 /-- Reading a term back, its constants unfolded to their definitions. -/
 abbrev R := ReaderT Environment (Except String)

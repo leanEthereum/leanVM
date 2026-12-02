@@ -23,7 +23,8 @@ import Guest.Data.ValNames.«main_loop2»
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.Memory LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Guest.Memory LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 

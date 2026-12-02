@@ -16,7 +16,7 @@ field `E`: `overE c = c / |E|`, with the arithmetic the phases' bounds use.
 
 namespace Snark
 
-open LeanVM.Parameters
+open Common.Parameters
 open scoped NNReal
 
 @[expose] public section

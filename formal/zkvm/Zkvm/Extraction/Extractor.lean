@@ -54,7 +54,8 @@ indices and the public boundary (`powIndex`, `gLogIn`, `boundaryOK`,
 namespace LeanVM.Extraction
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
-open LeanVM.Protocol.Verifier Pcs.Verifier Pcs.Parameters.Whir LeanVM.Protocol.KeccakHash
+  Common.Parameters
+open LeanVM.Protocol.Verifier Pcs.Verifier Pcs.Parameters.Whir Common.KeccakHash
 open CompPoly
 
 /-! ### 1. The announced sizes and the stack's root -/
@@ -73,8 +74,8 @@ and the rate are the ones the stream announces (`announced`, which the statement
 def afterRoot (bytecode : List K) (π : Proof) : Option ((Layout × ℕ) × VerifierProgramState) :=
   runPure (announceSizesAndRoot bytecode) ⟨⟨default, [], none⟩, π.stream, π.openings, []⟩
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Common.Parameters
+open LeanVM.Protocol.Verifier Common.KeccakHash
 open CompPoly
 
 /-- The stack of `2^μ` words whose lane `u` is `cs[u]`: cell `i` is entry `i mod 2^κ` of lane

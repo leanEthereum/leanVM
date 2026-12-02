@@ -18,7 +18,7 @@ public import Isa.Execute.CompleteHint
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Prover.Exec (Ctx St HintOk StreamNext RunOk maxCells PtrAt DestOk ExpAt AllocOk log2CeilOf
   wordNat bitWord)
 

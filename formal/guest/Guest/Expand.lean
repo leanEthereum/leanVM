@@ -67,7 +67,7 @@ them into a fresh run, and a certificate places each copy in the cell it copies.
 
 namespace LeanVM.Guest.Expand
 
-open LeanVM.Parameters LeanVM.Guest.Source
+open LeanVM.Parameters LeanVM.Guest.Source Common.Parameters
 open LeanVM.Guest.Core (V Seg Atom Hint Dest)
 
 @[expose] public section
@@ -868,8 +868,8 @@ first byte and zeros (`padTailInPlace`). -/
 def emitKeccakMessage (cells : List SpongeCell) (finalLen : Option Nat) (state : Option (List V))
     (out : List V) (padded : Bool) : M Unit := do
   let blocks := match finalLen with
-    | some len => len / Protocol.KeccakHash.rate + 1
-    | none => (16 * cells.length + Protocol.KeccakHash.rate - 1) / Protocol.KeccakHash.rate
+    | some len => len / Common.KeccakHash.rate + 1
+    | none => (16 * cells.length + Common.KeccakHash.rate - 1) / Common.KeccakHash.rate
   let read := 17 * (blocks - 1) / 2 + blockCells
   let mut cells := cells ++ List.replicate (read - cells.length) SpongeCell.zero
   if let some len := finalLen then
@@ -878,8 +878,8 @@ def emitKeccakMessage (cells : List SpongeCell) (finalLen : Option Nat) (state :
       if let some k := (List.range' past (cells.length - past)).find? fun k =>
           !(cells.getD k .zero).isZero then
         fail s!"keccak len= {len} ends before message cell {k}, which is not a literal 0"
-      cells ← xorByte cells len Protocol.KeccakHash.padFirst.toNat
-    cells ← xorByte cells (blocks * Protocol.KeccakHash.rate - 1) Protocol.KeccakHash.padLast.toNat
+      cells ← xorByte cells len Common.KeccakHash.padFirst.toNat
+    cells ← xorByte cells (blocks * Common.KeccakHash.rate - 1) Common.KeccakHash.padLast.toNat
   let mut state := state
   for k in List.range blocks do
     let last := k + 1 == blocks

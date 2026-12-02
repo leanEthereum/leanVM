@@ -19,9 +19,11 @@ execution (`decodeExecution`). The guest decoder is a program of the same machin
 
 namespace LeanVM.CostMachine
 
+open Cost.Machine
+
 @[expose] public section
 
-open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile Iop Snark
+open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile Iop Snark Common.Parameters
 
 variable {α : Type} [Encode α]
 
@@ -85,9 +87,9 @@ transcript's number of permutation queries and the stack size the proof announce
 (`decodeExecution`); `none` if the program is larger, or the run fails, exceeds its budget, or
 outputs a list `decodeExecution` rejects, which an accepted proof makes a break of
 `KnowledgeSoundness`. -/
-def extractorComputedBy (knowledgeExtractorProgram : CostMachine.Program) : StraightLineExtractor :=
+def extractorComputedBy (knowledgeExtractorProgram : Cost.Machine.Program) : StraightLineExtractor :=
   fun x transcript proof ↦
-    (CostMachine.outputWithin knowledgeExtractorProgram leanVmKnowledgeExtractorSizeBound
+    (Cost.Machine.outputWithin knowledgeExtractorProgram leanVmKnowledgeExtractorSizeBound
         (CostMachine.leanVmKnowledgeExtractorBudget (CostMachine.announcedStackLog x.1 proof)
           (Snark.permutationQueries transcript).length)
         (CostMachine.encodeLeanVmKnowledgeExtractorInput x.1 x.2 transcript proof)).bind

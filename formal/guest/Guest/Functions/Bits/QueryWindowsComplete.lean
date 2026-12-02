@@ -36,8 +36,9 @@ returning `[]` (`decode_query_windows_complete_SpecP`).
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Common.Parameters
 
 @[expose] public section
 
@@ -202,15 +203,15 @@ theorem qwAcc_complete {rd : Reader} {Q : QwEnv} {l : List E} {k : ℕ} (hl : l.
 /-! ## Reads below `2^7` -/
 
 /-- The word at `g^e`, or `0`. -/
-noncomputable def qwRd (rd : Reader) (e : ℕ) : E := (rd (Parameters.addressOfIndex e)).getD 0
+noncomputable def qwRd (rd : Reader) (e : ℕ) : E := (rd (Common.Parameters.addressOfIndex e)).getD 0
 
-theorem qw_limb_gen_pow (e : ℕ) : (gen ^ e).limb 0 = Parameters.addressOfIndex e := by
+theorem qw_limb_gen_pow (e : ℕ) : (gen ^ e).limb 0 = Common.Parameters.addressOfIndex e := by
   rw [gen_pow_eq_ofK, limb_ofK]; rfl
 
-theorem qw_lh {rd : Reader} (hlow : ∀ i < 128, (rd (Parameters.addressOfIndex i)).isSome) {e : ℕ}
+theorem qw_lh {rd : Reader} (hlow : ∀ i < 128, (rd (Common.Parameters.addressOfIndex i)).isSome) {e : ℕ}
     (he : e < 128) : LoadHolds rd (gen ^ e) 0 (qwRd rd e) := by
   refine ⟨gen_pow_isInK e, ?_⟩
-  have h0 : Parameters.addressOfIndex 0 = 1 := by simp [Parameters.addressOfIndex]
+  have h0 : Common.Parameters.addressOfIndex 0 = 1 := by simp [Common.Parameters.addressOfIndex]
   rw [qw_limb_gen_pow, h0, mul_one, qwRd]
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (hlow e he)
   rw [hv]; rfl
@@ -249,7 +250,7 @@ theorem qwVal_posOf {d cd : ℕ} (hs : QwShape d cd) (w : E) {j i : ℕ} (hi : i
 section reads
 
 variable {rd : Reader} {Q : QwEnv} (hT : WinTabs rd Q.tabs)
-  (hlow : ∀ i < 128, (rd (Parameters.addressOfIndex i)).isSome)
+  (hlow : ∀ i < 128, (rd (Common.Parameters.addressOfIndex i)).isSome)
 include hT hlow
 
 omit hlow in
@@ -576,7 +577,7 @@ theorem qwPr_complete {l : List E} {k : ℕ} (hl : l.length = k) {j base cut d :
 address and the words of the run where the memory holds them. -/
 def QwBase (rd : Reader) (Q : QwEnv) (σ : Val) : Prop :=
   σ (.n (valf% «decode_query_windows» "positions_out")) = Q.pos ∧ σ (.n (valf% «decode_query_windows» "win_ptrs_out")) = Q.ptrs ∧ σ (.n (valf% «decode_query_windows» "tabs")) = Q.tabs ∧ σ (.n (valf% «decode_query_windows» "s5#0")) = Q.run ∧ IsInK Q.run ∧
-    ∀ x < 36, ∀ v, rd (Q.run.limb 0 * Parameters.addressOfIndex x) = some v → v = σ (.n ((valf% «decode_query_windows» "wins[0]") + x))
+    ∀ x < 36, ∀ v, rd (Q.run.limb 0 * Common.Parameters.addressOfIndex x) = some v → v = σ (.n ((valf% «decode_query_windows» "wins[0]") + x))
 
 omit hT hlow in
 theorem qwPtr_complete {l : List E} {k : ℕ} (hl : l.length = k) {j n : ℕ} (hn : 1 ≤ n)
@@ -603,8 +604,8 @@ theorem qwPtr_complete {l : List E} {k : ℕ} (hl : l.length = k) {j n : ℕ} (h
     simp only [qwAK_cons, qwAK_nil, Atom.Holds, QwEnv.Ok, and_true, e, h2]
     refine ⟨⟨⟨isInK_mul hrun (gen_pow_isInK _), fun x hx v hv ↦ ?_⟩, ?_⟩, hptr, by simp [hj]⟩
     · have hx' : x < 36 - j * n := by simpa [hr] using hx
-      rw [gen_pow_eq_ofK, limb0_mul_ofK, mul_assoc, Parameters.addressOfIndex,
-        Parameters.addressOfIndex, ← pow_add, ← Parameters.addressOfIndex] at hv
+      rw [gen_pow_eq_ofK, limb0_mul_ofK, mul_assoc, Common.Parameters.addressOfIndex,
+        Common.Parameters.addressOfIndex, ← pow_add, ← Common.Parameters.addressOfIndex] at hv
       rw [hfr (j * n + x) (by omega) v hv]
       rcases x with _ | x
       · simp
@@ -768,7 +769,7 @@ honest windows `qwRunW`, then whatever the memory holds there). -/
 noncomputable def qwFrame0 (rd : Reader) (d cd : ℕ) (w pos ptrs tabs run : E) : List E :=
   [w, pos, ptrs, tabs, run] ++ (List.range 36).map fun x ↦
     if x < 128 / d * qwN d cd then qwRunW d cd w x
-    else (rd (run.limb 0 * Parameters.addressOfIndex x)).getD 0
+    else (rd (run.limb 0 * Common.Parameters.addressOfIndex x)).getD 0
 
 theorem qwRun_eq : qwRun = .n (valf% «decode_query_windows» "wins[0]") :: (List.range 35).map (fun i ↦ V.n (5 + (i + 1))) := rfl
 
@@ -781,7 +782,7 @@ word, the positions at `pos` and the pointers `run·g^(j·qwN)` at `ptrs`, the h
 takes the parameters to `[w, pos, ptrs, tabs]`, every atom of the body holds and is of a covered
 kind, and the body returns `[]`. -/
 theorem qw_holds {d cd : ℕ} (hs : QwShape d cd) {rd : Reader} {w pos ptrs tabs run : E}
-    (hlow : ∀ i < 128, (rd (Parameters.addressOfIndex i)).isSome) (hT : WinTabs rd tabs)
+    (hlow : ∀ i < 128, (rd (Common.Parameters.addressOfIndex i)).isSome) (hT : WinTabs rd tabs)
     (hrun : FrameRun rd run (128 / d * qwN d cd) (qwRunW d cd w))
     (hrd : ∀ j < 128 / d, LoadHolds rd pos j (eOfNat (qwPosOf d w j)) ∧
       LoadHolds rd ptrs j (run * gen ^ (j * qwN d cd))) :
@@ -799,15 +800,15 @@ theorem qw_holds {d cd : ℕ} (hs : QwShape d cd) {rd : Reader} {w pos ptrs tabs
   have hl5 : [w, pos, ptrs, tabs, run].length = 5 := rfl
   have hrl : ((List.range 36).map fun x ↦
       if x < 128 / d * qwN d cd then qwRunW d cd w x
-      else (rd (run.limb 0 * Parameters.addressOfIndex x)).getD 0).length = 36 := by simp
+      else (rd (run.limb 0 * Common.Parameters.addressOfIndex x)).getD 0).length = 36 := by simp
   -- the run's words
   have g : ∀ t x, x < 36 → Val.ofArgs (l0 ++ t) (.n (5 + x)) =
       if x < 128 / d * qwN d cd then qwRunW d cd w x
-      else (rd (run.limb 0 * Parameters.addressOfIndex x)).getD 0 := fun t x hx ↦ by
+      else (rd (run.limb 0 * Common.Parameters.addressOfIndex x)).getD 0 := fun t x hx ↦ by
     rw [hl0d, qwFrame0, qwOaN hl5 hrl (by omega) (by omega), Nat.add_sub_cancel_left,
       List.getD_eq_getElem _ _ (by simpa using hx)]
     simp
-  have hfr : QwStab l0 fun σ ↦ ∀ x < 36, ∀ v, rd (run.limb 0 * Parameters.addressOfIndex x) = some v →
+  have hfr : QwStab l0 fun σ ↦ ∀ x < 36, ∀ v, rd (run.limb 0 * Common.Parameters.addressOfIndex x) = some v →
       v = σ (.n ((valf% «decode_query_windows» "wins[0]") + x)) := fun t x hx v hv ↦ by
     rw [g t x hx]
     split_ifs with h
@@ -920,7 +921,7 @@ holds a word), the word's positions at `pos` and the pointers `run·g^(j·qwN)` 
 function relates `[w, pos, ptrs, tabs]` to `[]`. -/
 def decode_query_windows_complete_SpecP (P : Program) (name : FnId) (d cd : ℕ) : Prop :=
   ∀ (rd : Reader) (w pos ptrs tabs run : E),
-    (∀ i < 128, (rd (Parameters.addressOfIndex i)).isSome) → WinTabs rd tabs →
+    (∀ i < 128, (rd (Common.Parameters.addressOfIndex i)).isSome) → WinTabs rd tabs →
     FrameRun rd run (128 / d * qwN d cd) (qwRunW d cd w) →
     (∀ j < 128 / d, LoadHolds rd pos j (eOfNat (qwPosOf d w j)) ∧
       LoadHolds rd ptrs j (run * gen ^ (j * qwN d cd))) →

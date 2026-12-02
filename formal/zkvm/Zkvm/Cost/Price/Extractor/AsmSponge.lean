@@ -23,6 +23,8 @@ is full or not, and a match its dearer branch.
 
 namespace LeanVM.Ram.Price.Ext
 
+open Cost.Ram Cost.Ram.Price Cost.Ram.Price.Ext
+
 open LeanVM.Ram.Price
 
 @[expose] public section
@@ -31,12 +33,12 @@ open LeanVM.Ram.Price
 
 /-- `pendingLanes`: at most `rateScalars = 4` scalars, four lanes each, the lists appended. -/
 def pendingLanesM : ℕ :=
-  call 1 + loop 4 (2 * field + 3 * word + 4 * ctor 2 + loop 4 0) + loop 4 0 + body
+  call 1 + loop 4 (2 * Cost.Ram.Price.field + 3 * word + 4 * ctor 2 + loop 4 0) + loop 4 0 + body
 
 /-- `duplexInputD sp`: the waiting scalars' lanes once, as an array, then per lane the test, an
 entry or the state's lane. -/
 def duplexInputM : ℕ :=
-  call 1 + 2 * field + call 1 + pendingLanesM + arrOfList 16 + letIn +
+  call 1 + 2 * Cost.Ram.Price.field + call 1 + pendingLanesM + arrOfList 16 + letIn +
     ofFn 25 (word + case + get + laneM) + body
 
 /-- `challengeOf`: two lanes, two conversions, the pair. -/
@@ -47,12 +49,12 @@ def duplexM : ℕ := call 2 + duplexInputM + call 2 + gFwd + opt + ctor 3 + ctor
 
 /-- `absorbD d sp x tag`: the pending list's length, the duplex, the scalar appended. -/
 def absorbM : ℕ :=
-  call 4 + 2 * field + nth 4 + word + case + call 2 + duplexM + opt + nth 4 + 2 * ctor 2 +
+  call 4 + 2 * Cost.Ram.Price.field + nth 4 + word + case + call 2 + duplexM + opt + nth 4 + 2 * ctor 2 +
     ctor 3 + ctor 1 + body
 
 /-- `squeezeD d sp`: the ground challenge, or a duplex and its challenge. -/
 def squeezeM : ℕ :=
-  call 2 + field + opt + call 2 + duplexM + opt + call 1 + challengeOfM + ctor 3 + 2 * ctor 2 +
+  call 2 + Cost.Ram.Price.field + opt + call 2 + duplexM + opt + call 1 + challengeOfM + ctor 3 + 2 * ctor 2 +
     ctor 1 + body
 
 /-- `absorbNonceD d sp n`: an absorption, a duplex, a lane, the challenge. -/
@@ -69,7 +71,7 @@ def wordBytesM : ℕ := call 1 + range 8 + loop 8 (5 * word) + body
 conversion, the byte converted and shifted, the `or`. -/
 def leWordGoM : ℕ → ℕ
   | 0 => natCase + body
-  | n + 1 => leWordGoM n + (natCase + case + fields 2 + 7 * word + call 4 + body)
+  | n + 1 => leWordGoM n + (natCase + case + Cost.Ram.Price.fields 2 + 7 * word + call 4 + body)
 
 /-- `blockLanes n bs`: per lane a word of eight bytes, eight bytes dropped. -/
 def blockLanesM : ℕ → ℕ
@@ -82,7 +84,7 @@ def blockInputM : ℕ := call 2 + ofFn 25 (word + case + laneM + lam + get + bod
 
 /-- `absorbBlockD d state block`: the block's lanes once, as an array, the input, the lookup. -/
 def absorbBlockM : ℕ :=
-  call 3 + call 2 + blockLanesM 17 + arrOfList 17 + letIn + closure 1 + call 2 + blockInputM +
+  call 3 + call 2 + blockLanesM 17 + arrOfList 17 + letIn + Cost.Ram.Price.closure 1 + call 2 + blockInputM +
     call 2 + gFwd + body
 
 /-- `padBlock rem`, at most `135` bytes: its length, the zeros, the append, two `modify`s. -/
@@ -130,7 +132,7 @@ def grindOpM : ℕ := 3 * opt + call 3 + absorbNonceM + opt + ctor 4 + 3 * ctor 
 
 /-- A commitment, `r` roots before it: two absorptions, the root appended. -/
 def commitOpM (r : ℕ) : ℕ :=
-  4 * opt + 2 * (call 4 + absorbM + opt) + nth r + 4 * field + 4 * word + arrOfList 4 +
+  4 * opt + 2 * (call 4 + absorbM + opt) + nth r + 4 * Cost.Ram.Price.field + 4 * word + arrOfList 4 +
     2 * ctor 3 + ctor 1 + ctor 4 + 3 * ctor 2 + ctor 1
 
 /-- A query: the openings matched, the state, the entry. -/

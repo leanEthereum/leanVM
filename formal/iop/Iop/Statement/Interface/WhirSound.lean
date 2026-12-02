@@ -23,7 +23,7 @@ public import Iop.Statement.Verifier.Knowledge
 
 namespace Iop
 
-open LeanVM.Parameters
+open Common.Parameters
 
 /-- **A list decoder** of committed words: at sizes `(μ, R)`, the stacks a word decodes to. -/
 abbrev ListDecoder : Type := (μ R : ℕ) → Word → List (Column μ)

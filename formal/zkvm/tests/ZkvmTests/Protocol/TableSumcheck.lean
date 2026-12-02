@@ -62,8 +62,8 @@ them.
 
 namespace LeanVMTests.Protocol.PublicInput
 
-open LeanVM.Parameters LeanVM.Protocol Iop Snark Snark.PublicInput SnarkTests.Toy
-  CompPoly OracleComp
+open LeanVM.Parameters LeanVM.Protocol Iop Snark Snark.PublicInput SnarkTests.Toy CompPoly
+  OracleComp Common.Parameters
 
 /-- A column claim is decided by evaluating the column's extension. Spelled with
 `inferInstanceAs` on the unfolded equation: the instance `by unfold ColumnClaim.Holds;
@@ -611,6 +611,7 @@ leaves, no boundary column, four pooled claims. The seams read the relations; a 
 namespace LeanVMTests.Protocol.Spine
 
 open LeanVM.Parameters LeanVM.Protocol Iop Snark SnarkTests.Toy CompPoly CPoly OracleComp
+  Common.Parameters
 open scoped NNReal
 
 /-! ## The toy instance is honest -/
@@ -764,7 +765,7 @@ evaluates the compiled definitions.
 
 namespace LeanVMTests.Protocol.Stack
 
-open LeanVM.Parameters LeanVM.Protocol Iop Snark CompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Protocol Iop Snark CompPoly CMlPolynomialEval Common.Parameters
 
 /-! ## The honest stack -/
 
@@ -1007,8 +1008,8 @@ are named as definitions before a guard uses them.
 
 namespace LeanVMTests.Protocol.Sumcheck
 
-open LeanVM.Parameters LeanVM.Protocol Snark Snark.Sumcheck CompPoly CMlPolynomialEval
-  OracleComp OracleSpec
+open LeanVM.Parameters LeanVM.Protocol Snark Snark.Sumcheck CompPoly CMlPolynomialEval OracleComp
+  OracleSpec Common.Parameters
 
 /-- No oracle. -/
 def noO : ∀ i, NoOracle i := fun i ↦ i.elim0
@@ -1374,7 +1375,7 @@ are named as definitions before a guard uses them.
 namespace LeanVMTests.Protocol.TableSumcheck
 
 open LeanVM.Parameters LeanVM.Protocol Iop Snark Snark.TableSumcheck CompPoly CPoly
-  CMlPolynomialEval
+  CMlPolynomialEval Common.Parameters
 
 /-! ## A two-table instance -/
 

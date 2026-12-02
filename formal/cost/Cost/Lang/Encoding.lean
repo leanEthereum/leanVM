@@ -12,9 +12,9 @@ public import CompPoly.Univariate.Basic
 `String`, `Ordering`, `Array`, CompPoly's polynomials, `Id`, subtypes).
 -/
 
-namespace LeanVM.Ram.Lang
+namespace Cost.Ram.Lang
 
-open LeanVM LeanVM.Parameters
+open Common.Parameters
 
 @[expose] public section
 
@@ -46,4 +46,4 @@ instance {α : Type} [Zero α] [MachineEncoding α] : MachineEncoding (CompPoly.
 
 end
 
-end LeanVM.Ram.Lang
+end Cost.Ram.Lang

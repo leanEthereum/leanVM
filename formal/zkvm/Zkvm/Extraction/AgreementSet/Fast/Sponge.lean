@@ -25,8 +25,9 @@ permutation argument, written first-order with the dictionary `d` read and never
 
 namespace LeanVM.Extraction.AgreementSet.Direct
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
-open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Sound LeanVM.Ram
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Common
+  Common.Parameters Common.Transcript
+open Common.KeccakHash LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Sound LeanVM.Ram Cost.Ram
 
 @[expose] public section
 
@@ -61,7 +62,7 @@ def absorbD (d : Dict) (sp : Sponge) (x : E) (tag : ℕ) : Option Sponge :=
 
 theorem absorbD_eq (d : Dict) (sp : Sponge) (x : E) (tag : ℕ) :
     absorbD d sp x tag = absorb (m := Option) (fwdD d) sp x tag := by
-  unfold absorbD absorb
+  unfold absorbD Common.Transcript.absorb
   split
   · rw [duplexD_eq]
     cases duplex (m := Option) (fwdD d) sp <;> rfl
@@ -230,7 +231,7 @@ def keccak256D (d : Dict) (data : List UInt8) : Option Digest256 :=
 
 theorem keccak256D_eq (d : Dict) (data : List UInt8) :
     keccak256D d data = keccak256With (m := Option) (fwdD d) data := by
-  unfold keccak256D keccak256With
+  unfold keccak256D Common.KeccakHash.keccak256With
   rw [absorbWithD_eq]
   cases absorbWith (m := Option) (fwdD d) _ _ data <;> rfl
 
@@ -242,7 +243,7 @@ def seedD (d : Dict) (bytecode : List K) (publicInput : Digest256) : Option Kecc
 
 theorem seedD_eq (d : Dict) (bytecode : List K) (publicInput : Digest256) :
     seedD d bytecode publicInput =
-      seedWithHash (KeccakHash.keccak256With (m := Option) (fwdD d)) (fwdD d) bytecode
+      seedWithHash (Common.KeccakHash.keccak256With (m := Option) (fwdD d)) (fwdD d) bytecode
         publicInput := by
   unfold seedD seedWithHash fiatShamirIvWithHash
   rw [keccak256D_eq]
@@ -281,7 +282,7 @@ def skelReplayD (d : Dict) : List Op → VerifierProgramState →
       | some sp0 =>
         match absorbD d sp0 x1 dsObserve with
         | some sp1 =>
-          let roots := s.roots ++ [(KeccakHash.digestFromHalves (x0, x1), height, width)]
+          let roots := s.roots ++ [(Common.KeccakHash.digestFromHalves (x0, x1), height, width)]
           (skelReplayD d sk { s with sponge := sp1, stream := xs, roots := roots }).map fun r ↦
             ((none, none) :: r.1, r.2)
         | none => none

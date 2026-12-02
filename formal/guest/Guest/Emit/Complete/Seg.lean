@@ -29,6 +29,7 @@ is one (`seg_put`), a passed test is none (`seg_need`).
 namespace LeanVM.Guest.Emit
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+  Common.Parameters
 open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Emit.CplK
 
 @[expose] public section
@@ -209,7 +210,7 @@ theorem spanC_push (e : EInstr) (st : St) (op : Opcode) : spanC st (Emit.push e 
 /-! ## Words of the frame -/
 
 theorem gmul (fp o : ℕ) : addressOfIndex fp * addressOfIndex o = addressOfIndex (fp + o) := by
-  simp [Parameters.addressOfIndex, pow_add]
+  simp [Common.Parameters.addressOfIndex, pow_add]
 
 theorem inK_ofK (a : K) : IsInK (ofK a) := (isInK_iff _).mpr ⟨a, rfl⟩
 
@@ -273,7 +274,7 @@ theorem holds_sound {sc : Scope} (hs : ScOk X L fp sc) {c k0 : ℕ} (h : holds s
   rcases h.2 with h | ⟨h1, h⟩
   · exact availSet_sound hs h
   · rw [availSet_sound hs h, Nat.eq_of_beq_eq_true h1, imm_one]
-    simp [immVal, Parameters.addressOfIndex]
+    simp [immVal, Common.Parameters.addressOfIndex]
 
 /-- A cell the scope names as holding `g^e` holds it. -/
 theorem holdsGp_sound (hP : X.pows.Ok) {sc : Scope} (hs : ScOk X L fp sc) {c e : ℕ} (h : holdsGp X sc c e = true) :
@@ -298,7 +299,7 @@ theorem fpOk_sound {sc : Scope} (hs : ScOk X L fp sc) (hm : X.main = true → fp
   rcases h.2 with h' | ⟨hmain, h'⟩
   · rw [Nat.eq_of_beq_eq_true h']; exact hs.self (by rw [← Nat.eq_of_beq_eq_true h']; exact h.1)
   · rw [holds_sound hs h', imm_one, hm hmain]
-    simp [Parameters.addressOfIndex]
+    simp [Common.Parameters.addressOfIndex]
 
 /-! ## Segments -/
 

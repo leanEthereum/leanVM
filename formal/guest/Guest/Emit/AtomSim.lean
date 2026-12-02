@@ -26,7 +26,7 @@ public import Guest.Emit.SelOk
 namespace LeanVM.Guest.EmitFacts
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
-  LeanVM.Guest.Local LeanVM.Guest.Emit
+  LeanVM.Guest.Local LeanVM.Guest.Emit Common.Parameters
 
 @[expose] public section
 
@@ -1043,7 +1043,7 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
         exact runAt_sound this
       have hcell : CellIs E.L E.fp (cellOf E.loc p) (.fpg r0) → (Core.Atom.frameAddr p run).Holds E.L.read E.σ := by
         intro hpv
-        show IsInK (wd E.L E.fp (cellOf E.loc p)) ∧ ∀ (k : ℕ) (hk : k < run.length) (w : Parameters.E),
+        show IsInK (wd E.L E.fp (cellOf E.loc p)) ∧ ∀ (k : ℕ) (hk : k < run.length) (w : Common.Parameters.E),
           E.L.read ((wd E.L E.fp (cellOf E.loc p)).limb 0 * addressOfIndex k) = some w →
             w = wd E.L E.fp (cellOf E.loc run[k])
         rw [wd_of hpv, Sym.val]

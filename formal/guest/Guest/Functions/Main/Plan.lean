@@ -33,6 +33,7 @@ duplicate slot. With `made := R ++ Cs.flatten` and `slots` the slots in taking o
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Node LeanVM.Guest LeanVM.Guest.Hints LeanVM.Guest.Coverage LeanVM.Parameters
+  Common.Parameters
 
 @[expose] public section
 

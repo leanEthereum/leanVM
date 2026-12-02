@@ -34,7 +34,7 @@ enclosing it and their calls' returns (`spine_evs`), the atoms of a path holding
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.Core hiding Hint
 open LeanVM.Guest.Bridge hiding St
 open LeanVM.Guest.Check (getF)
@@ -719,8 +719,8 @@ theorem frameSize_alignA : FrameSize alignA := by
       simp only [SizeOk]
       rw [ha1.2]
       have hsi' : ∀ m, addressOfIndex (e0 + m) * si = addressOfIndex m := fun m ↦ by
-        rw [Parameters.addressOfIndex, Parameters.addressOfIndex, pow_add, mul_comm (Parameters.g ^ e0), mul_assoc,
-          ← Parameters.addressOfIndex, hsi, mul_one]
+        rw [Common.Parameters.addressOfIndex, Common.Parameters.addressOfIndex, pow_add, mul_comm (Common.Parameters.g ^ e0), mul_assoc,
+          ← Common.Parameters.addressOfIndex, hsi, mul_one]
       by_cases ht : c.taken = true
       · -- entered: the run's iterations
         have hb0 := htk.mp ht

@@ -14,12 +14,16 @@ whatever their values (`Price.opBody_le_word`), so their rules have constant pri
 numbers of any size costs `Price.op o a b` (`nat₂`).
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation Includes encodeValue)
-open LeanVM.CostMachine (Op limbs)
-open LeanVM.Parameters (K)
-open LeanVM.CostMachine (carryless)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation Includes encodeValue)
+open Cost.Machine
+open Cost.Machine (Op limbs)
+open Common.Parameters
+open Common.Parameters (K)
+open Cost.Machine
+open Cost.Machine (carryless)
 
 @[expose] public section
 
@@ -37,7 +41,7 @@ theorem op_le_word {o : PrimitiveOperation} {a b : ℕ} (h : opBody o a b ≤ 4)
   unfold op word; omega
 
 theorem limbs_le_two {x : ℕ} (h : x < 2 ^ 128) : limbs x ≤ 2 :=
-  (LeanVM.Ram.Lang.limbs_le_iff (by omega)).2 h
+  (Cost.Ram.Lang.limbs_le_iff (by omega)).2 h
 
 /-- A primitive's own operations on two words, but `<<<`'s: at most four limb operations. -/
 theorem opBody_le_word {o : PrimitiveOperation} {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
@@ -70,7 +74,7 @@ theorem opBody_le_word {o : PrimitiveOperation} {a b : ℕ} (ha : a < 2 ^ 64) (h
     simp only [opBody, Op.price, Op.eval, ha1, hb1, one (Nat.div_le_self a b),
       one (Nat.mul_div_le a b), one (Nat.sub_le a (b * (a / b)))]; omega
   | carrylessMultiply =>
-    have := limbs_le_two (Nat.lt_of_lt_of_le (LeanVM.Ram.Lang.carryless_lt ha hb)
+    have := limbs_le_two (Nat.lt_of_lt_of_le (Cost.Ram.Lang.carryless_lt ha hb)
       (Nat.pow_le_pow_right (by omega) (by omega)))
     simp only [opBody, Op.price, Op.eval, ha1, hb1]; omega
   | lessThan => simp only [opBody, Op.price, ha1, hb1]; omega
@@ -90,7 +94,8 @@ end Price
 
 namespace Rule
 
-open LeanVM.Ram.Lang (enc_word enc_u8 enc_k enc_bool uint64_toNat_not u8_lt mulKNat mulKNat_eq
+open Cost.Ram.Lang
+open Cost.Ram.Lang (enc_word enc_u8 enc_k enc_bool uint64_toNat_not u8_lt mulKNat mulKNat_eq
   mulKNat_lt)
 
 variable {P : MachineProgram} {env : List MachineValue}
@@ -293,7 +298,7 @@ theorem kMul {t u : Term} {a b : K} {c d : ℕ} (h : Runs P env t (encodeValue a
   rw [enc_k] at h hb
   generalize a.lane.toNat = A at *
   generalize b.lane.toNat = B at *
-  have hp : carryless A B < 2 ^ 127 := LeanVM.Ram.Lang.carryless_lt (n := 64) (m := 64) hA hB
+  have hp : carryless A B < 2 ^ 127 := Cost.Ram.Lang.carryless_lt (n := 64) (m := 64) hA hB
   have hM : (0x1000000000000001B : ℕ) < 2 ^ 65 := by norm_num
   have hv : Runs P (.nat (carryless A B) :: env) (.position 0) (.nat (carryless A B)) 0 :=
     Runs.var rfl
@@ -309,9 +314,9 @@ theorem kMul {t u : Term} {a b : K} {c d : ℕ} (h : Runs P env t (encodeValue a
   generalize hz : y >>> 64 = z
   generalize hw : carryless z 0x1000000000000001B = w
   have hx' : x < 2 ^ 63 := by omega
-  have hy' : y < 2 ^ 127 := hy ▸ LeanVM.Ram.Lang.carryless_lt hx' hM
+  have hy' : y < 2 ^ 127 := hy ▸ Cost.Ram.Lang.carryless_lt hx' hM
   have hz' : z < 2 ^ 63 := by omega
-  have hw' : w < 2 ^ 127 := hw ▸ LeanVM.Ram.Lang.carryless_lt hz' hM
+  have hw' : w < 2 ^ 127 := hw ▸ Cost.Ram.Lang.carryless_lt hz' hM
   have e1 := Price.opPrice_le_four (o := .shiftRight) (a := p) (b := 64) (by omega) (by norm_num)
     (by simp only [Op.eval]; omega)
   have e2 := Price.opPrice_le_four (o := .carrylessMultiply) (a := x) (b := 0x1000000000000001B)
@@ -453,4 +458,4 @@ end Rule
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

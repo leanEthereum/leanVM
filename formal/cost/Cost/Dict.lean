@@ -13,7 +13,7 @@ checks the threading (a stale dictionary has no rule). Values are numbers (a pos
 count); several tables share the one dictionary by disjoint key ranges (`k <<< 8 ||| tag`).
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
 @[expose] public section
 
@@ -50,4 +50,4 @@ end Dict
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

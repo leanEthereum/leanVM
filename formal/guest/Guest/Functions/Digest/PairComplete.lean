@@ -17,7 +17,8 @@ public import Guest.Functions.ForwardEval.Canon
 
 namespace LeanVM.Guest.Functions.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Guest.Value.Keccak Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section

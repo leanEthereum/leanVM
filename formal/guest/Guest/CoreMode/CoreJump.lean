@@ -19,6 +19,7 @@ The second part of `frameSpec_core` (`CoreSound.lean`): the hints' heap cells an
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Bridge (AlignCtx Zip ZOk fwdJ flowAtom isaFlowHint stmtsOf stmtsSub zok_stmts Pairs fwdOff_eq
   walk_ret_cons walk_atom_cons pre_eq_ret)
 open LeanVM.Guest.Check (getF)
@@ -1872,14 +1873,14 @@ theorem call_split {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {s s1 s'
         ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x) ∧
       ReqOk Cf.sigOf Cf.H rd σ (WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs))
         (.call f args rets) ∧
-      ∃ kfp, (g : Parameters.K) ^ s'.fp = g ^ kfp ∧
+      ∃ kfp, (g : Common.Parameters.K) ^ s'.fp = g ^ kfp ∧
         (∀ b < args.length + rets.length, Rd img s'.fp (2 + b) = some (slotW ((args ++ rets).map σ) b)) ∧
         Rd img s'.fp 0 = some (ofK (g ^ st.r)) ∧ Rd img s'.fp 1 = some (ofK (g ^ s.fp)) := by
   obtain ⟨evs, cs, es', rfl, hwp', hcs, hasin, hevM, hW'⟩ := hk
   have hreq := hrw evs (.call f args rets) (cs.map Ev.atom ++ es') rfl hevM
   obtain ⟨kfp, hq, hk0, hk1, hargs, hrets⟩ := hσ.kid _ _ hb ((calls (pre ++ evs)).length)
     ⟨f, args, rets, true⟩ of st (by rw [← List.append_assoc]; exact calls_mid) rfl hsite
-  have hfpE : (g : Parameters.K) ^ s'.fp = g ^ kfp :=
+  have hfpE : (g : Common.Parameters.K) ^ s'.fp = g ^ kfp :=
     (pow_of_ofK (rd_get hκ hm.fine sof (by rw [hm.fp]; exact hq) h1)).symm.symm
   refine ⟨evs, cs, es', rfl, hwp', hcs, hasin, hevM, hW', hreq, kfp, hfpE, fun b hb' ↦ ?_,
     by rw [rd_pow hfpE]; exact hk0, by rw [rd_pow hfpE]; exact hk1⟩

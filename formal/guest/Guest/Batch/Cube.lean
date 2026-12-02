@@ -36,6 +36,7 @@ polynomial has degree at most two, and a nonzero one has at most two roots
 namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.EndToEnd Finset
+  Common.Parameters
 
 @[expose] public section
 

@@ -14,9 +14,12 @@ slot is four words read and packed (`xmssAtR_le`, `sphincsAtR_le`), `n` slots `n
 
 namespace LeanVM.Ram.Price.Dec
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR
-open LeanVM.CostMachine (Op limbs)
+open Cost.Ram Cost.Ram.Price
+
+open LeanVM.Ram LeanVM.Ram.Price Cost.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR Common.Parameters
+open Cost.Machine
+open Cost.Machine (Op limbs)
 
 @[expose] public section
 

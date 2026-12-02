@@ -15,8 +15,10 @@ logarithm `306` and the fallback's price `Dl` (`dlRC_le`).
 
 namespace LeanVM.Ram.Price.Dec
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Located
+open Cost.Ram
+
+open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder Cost.Ram.Auto
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Located Common.Parameters
 
 @[expose] public section
 
@@ -32,12 +34,12 @@ theorem lanesSmall_of_powsOK {d : Dict} {N : ℕ} (hd : PowsOK d tagLanes N)
 
 theorem laneCode_lt64 (x : K) : laneCode x < 2 ^ 64 := UInt64.toNat_lt_size _
 
-theorem tagKey_c0_eq (t k : ℕ) : LeanVM.Ram.tagKey.c0.price t k = tagKey.priceModel t k := by
-  rw [LeanVM.Ram.tagKey.c0.price_eq]; rfl
+theorem tagKey_c0_eq (t k : ℕ) : Cost.Ram.Auto.Cost.Ram.tagKey.c0.price t k = tagKey.priceModel t k := by
+  rw [Cost.Ram.Auto.Cost.Ram.tagKey.c0.price_eq]; rfl
 
 /-- **A lane's key**: `85`. -/
 theorem tagKey_c0_le {t : ℕ} (ht : t < 256) (x : K) :
-    LeanVM.Ram.tagKey.c0.price t (laneCode x) ≤ 85 := by
+    Cost.Ram.Auto.Cost.Ram.tagKey.c0.price t (laneCode x) ≤ 85 := by
   have := tagKey_lane_le ht (laneCode_lt64 x)
   rw [tagKey_c0_eq]
   simp only [Glue.values] at this
@@ -52,7 +54,7 @@ theorem indexRC_le {d : Dict} (hd : LanesSmall d) {n : ℕ} (hn : n < 64) (a : K
   have hp : 2 ^ n < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) hn
   rw [indexRC.price_eq]
   generalize d.get (tagKey tagLanes (laneCode a)) = v at *
-  generalize LeanVM.Ram.tagKey.c0.price tagLanes (laneCode a) = u at *
+  generalize Cost.Ram.Auto.Cost.Ram.tagKey.c0.price tagLanes (laneCode a) = u at *
   cases v with
   | zero => simp only [Nat.rec_zero]; bound_ops; dl_omega
   | succ k =>
@@ -97,7 +99,7 @@ theorem dlRC_le {d : Dict} (hd : LanesSmall d) (dl₀ : K → Option ℕ) {pdl�
   have h3 := hdl x
   rw [dlRC.price_eq]
   generalize d.get (tagKey tagLanes (laneCode x)) = v at *
-  generalize LeanVM.Ram.tagKey.c0.price tagLanes (laneCode x) = u at *
+  generalize Cost.Ram.Auto.Cost.Ram.tagKey.c0.price tagLanes (laneCode x) = u at *
   generalize pdl₀ x = p at *
   cases v with
   | zero => simp only [Nat.rec_zero]; bound_ops; dl_omega
@@ -112,7 +114,7 @@ theorem dlRC_le_hit {d : Dict} (hd : LanesSmall d) (dl₀ : K → Option ℕ) {p
   have hv := hd x
   rw [dlRC.price_eq, hk]
   rw [hk] at hv
-  generalize LeanVM.Ram.tagKey.c0.price tagLanes (laneCode x) = u at *
+  generalize Cost.Ram.Auto.Cost.Ram.tagKey.c0.price tagLanes (laneCode x) = u at *
   simp only []
   bound_ops
   dl_omega

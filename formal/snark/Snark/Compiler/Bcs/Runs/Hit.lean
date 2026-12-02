@@ -33,8 +33,8 @@ the verifier's fresh hash answers are with probability at most `QV · cap · 2^-
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop Snark.Rom LeanVM.Protocol
-open LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.Transcript Iop Snark.Rom
+open Common.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 

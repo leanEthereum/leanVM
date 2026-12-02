@@ -38,7 +38,7 @@ hints' cells within the reference
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode Common.Parameters
 open LeanVM.Guest.Bridge (FnAl ProgAl JumpCells entOf alOf)
 open LeanVM.Guest.End (mainEntry)
 open LeanVM.Prover.Exec
@@ -54,7 +54,7 @@ def PosAt (r : Ref) (s : St) : Prop :=
   (s.steps < proLen ∧ s.pc = s.steps ∧ s.fp = 0) ∨
     (proLen ≤ s.steps ∧
       run guestProgram r.img (s.steps - proLen) (Bridge.regs mainEntry 0) =
-        some ⟨Parameters.g ^ s.pc, Parameters.g ^ s.fp⟩)
+        some ⟨Common.Parameters.g ^ s.pc, Common.Parameters.g ^ s.fp⟩)
 
 /-- **The tracks' invariant**: the state at its step of the reference run, the cells it touched
 within the reference's `2^κ`, and the hint tracks' invariant `Y`. -/
@@ -72,7 +72,7 @@ of the tracks. -/
 def DerefPow (Y : Ref → St → Prop) : Prop :=
   ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s a o c mode, OnRun (XOf Y) r s →
     C.ops[s.pc]? = some (.deref a o c mode) →
-      ∃ b < maxCells, (refMem r.img (s.fp + a)).limb 0 * Parameters.g ^ o = Parameters.g ^ b
+      ∃ b < maxCells, (refMem r.img (s.fp + a)).limb 0 * Common.Parameters.g ^ o = Common.Parameters.g ^ b
 
 /-- **The hints keep the cells used within the reference's `2^κ`**, from each state of the tracks. -/
 def HintsUsed (Y : Ref → St → Prop) : Prop :=
@@ -96,13 +96,13 @@ def InitY (Y : Ref → St → Prop) : Prop :=
 /-- The reference run through a state's registers takes a step from them. -/
 theorem onRef_step {prog : LeanIsaProgram} {κ n : ℕ} {img : MemoryImage κ} {s : St}
     (hon : OnRef prog img n s) :
-    ∃ r1 k, n - s.steps = k + 1 ∧ (⟨Parameters.g ^ s.pc, Parameters.g ^ s.fp⟩ : Registers K) ≠ Registers.final prog ∧
-      step prog img ⟨Parameters.g ^ s.pc, Parameters.g ^ s.fp⟩ = some r1 ∧
+    ∃ r1 k, n - s.steps = k + 1 ∧ (⟨Common.Parameters.g ^ s.pc, Common.Parameters.g ^ s.fp⟩ : Registers K) ≠ Registers.final prog ∧
+      step prog img ⟨Common.Parameters.g ^ s.pc, Common.Parameters.g ^ s.fp⟩ = some r1 ∧
         run prog img k r1 = some (Registers.final prog) := by
   obtain ⟨hlt, hrun⟩ := hon
   obtain ⟨k, hk⟩ : ∃ k, n - s.steps = k + 1 := ⟨n - s.steps - 1, by omega⟩
   rw [hk] at hrun
-  have hne : (⟨Parameters.g ^ s.pc, Parameters.g ^ s.fp⟩ : Registers K) ≠ Registers.final prog := fun h ↦ by
+  have hne : (⟨Common.Parameters.g ^ s.pc, Common.Parameters.g ^ s.fp⟩ : Registers K) ≠ Registers.final prog := fun h ↦ by
     rw [run_succ, ite_eq_left h] at hrun; cases hrun
   rw [run_succ_of_ne_final hne, Option.bind_eq_bind, Option.bind_eq_some_iff] at hrun
   obtain ⟨r1, hstep, hrun1⟩ := hrun
@@ -112,7 +112,7 @@ theorem onRef_step {prog : LeanIsaProgram} {κ n : ℕ} {img : MemoryImage κ} {
 theorem jump_fp {prog : LeanIsaProgram} {adv : Advice} {κ : ℕ} {img : MemoryImage κ} {C : Ctx}
     (hκ : κ ≤ 28) (hC : Ctx.of prog adv = .ok C) {s : St} (hs : Fine (refMem img) s) {c d f : ℕ}
     (hop : C.ops[s.pc]? = some (.jump c d f)) {r1 : Registers K}
-    (hstep : step prog img ⟨Parameters.g ^ s.pc, Parameters.g ^ s.fp⟩ = some r1) (hnz : refMem img (s.fp + c) ≠ 0) :
+    (hstep : step prog img ⟨Common.Parameters.g ^ s.pc, Common.Parameters.g ^ s.fp⟩ = some r1) (hnz : refMem img (s.fp + c) ≠ 0) :
     r1.fp = (refMem img (s.fp + f)).limb 0 := by
   obtain ⟨hsize, hdecC⟩ := ctx_of_spec hC
   obtain ⟨hpc, hop'⟩ := Array.getElem?_eq_some_iff.mp hop
@@ -138,7 +138,7 @@ theorem jump_fp {prog : LeanIsaProgram} {adv : Advice} {κ : ℕ} {img : MemoryI
 /-- Past the prologue, the run from `main`'s entry reaches the final registers. -/
 theorem run_main {Y : Ref → St → Prop} {r : Ref} {s : St} (hon : OnRun (XOf Y) r s)
     (hrun : run guestProgram r.img (s.steps - proLen) (Bridge.regs mainEntry 0) =
-      some ⟨Parameters.g ^ s.pc, Parameters.g ^ s.fp⟩) :
+      some ⟨Common.Parameters.g ^ s.pc, Common.Parameters.g ^ s.fp⟩) :
     run guestProgram r.img (s.steps - proLen + (r.n - s.steps)) (Bridge.regs mainEntry 0) =
       some (Registers.final guestProgram) := by
   rw [run_add, hrun, Option.bind_eq_bind, Option.bind_some]
@@ -150,8 +150,8 @@ theorem step_ref {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : Memo
     (hκ : κ ≤ 28) (hC : Ctx.of prog adv = .ok C) {s s' : St} {op : Op} (hs : Fine (refMem img) s)
     (hon : OnRef prog img n s) (hop : C.ops[s.pc]? = some op) (hmo : OpModed (refMem img) s op)
     (e : runOp C s op = .ok s') (hu : s.mem.used ≤ 2 ^ κ) :
-    s'.steps = s.steps ∧ (⟨Parameters.g ^ s.pc, Parameters.g ^ s.fp⟩ : Registers K) ≠ Registers.final prog ∧
-      step prog img ⟨Parameters.g ^ s.pc, Parameters.g ^ s.fp⟩ = some ⟨Parameters.g ^ s'.pc, Parameters.g ^ s'.fp⟩ ∧
+    s'.steps = s.steps ∧ (⟨Common.Parameters.g ^ s.pc, Common.Parameters.g ^ s.fp⟩ : Registers K) ≠ Registers.final prog ∧
+      step prog img ⟨Common.Parameters.g ^ s.pc, Common.Parameters.g ^ s.fp⟩ = some ⟨Common.Parameters.g ^ s'.pc, Common.Parameters.g ^ s'.fp⟩ ∧
       s'.mem.used ≤ 2 ^ κ := by
   obtain ⟨hsize, hdecC⟩ := ctx_of_spec hC
   have hsz : C.ops.size ≤ 2 ^ 30 := hsize ▸ Nat.pow_le_pow_right (by norm_num) prog.logSize_le

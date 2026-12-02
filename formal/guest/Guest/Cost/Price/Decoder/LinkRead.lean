@@ -22,10 +22,15 @@ hypotheses (`ReadOK`, at the core's numbers `Reads`). On them, every read is bou
 
 namespace LeanVM.Ram.Price.Dec
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR
-open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.CostMachine (Op limbs)
+open Cost.Ram Cost.Ram.Price
+
+open LeanVM.Ram LeanVM.Ram.Price Cost.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
+  Cost.Ram.Price.Ext
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR Common.Parameters
+open Cost.Ram.Lang
+open Cost.Ram.Lang (PrimitiveOperation)
+open Cost.Machine
+open Cost.Machine (Op limbs)
 
 @[expose] public section
 
@@ -258,7 +263,7 @@ theorem logGTR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (x : E) {b : ℕ} (hb : b 
   have hv := h.lanes (x.limb 0)
   rw [Auto.LeanVM.Guest.DecodeR.logGTR.c0.price_eq]
   generalize d.get (tagKey tagLanes (Guest.Located.laneCode (x.limb 0))) = v at *
-  generalize LeanVM.Ram.tagKey.c0.price tagLanes (Guest.Located.laneCode (x.limb 0)) = u at *
+  generalize Cost.Ram.Auto.Cost.Ram.tagKey.c0.price tagLanes (Guest.Located.laneCode (x.limb 0)) = u at *
   split
   · cases v with
     | zero => simp only [Nat.rec_zero]; bound_ops; dl_omega
@@ -373,11 +378,11 @@ theorem frR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (j : ℕ) {args rets : List E
   rw [hl] at hlt
   have h256 := Nat.lt_of_le_of_lt (Nat.le_add_right _ 255) (mul256_lt hlt)
   have hT := tagKey.priceModel_le (t := tagEntries) (by decide) (by omega) h256
-  have hT' : Auto.LeanVM.Ram.tagKey.c0.price tagEntries (packF keyBase 1 (keyDigits
+  have hT' : Cost.Ram.Auto.Cost.Ram.tagKey.c0.price tagEntries (packF keyBase 1 (keyDigits
       (Guest.Located.callKey (Guest.Fast.canonIndex j) args rets))) = tagKey.priceModel tagEntries
       (packF keyBase 1 (keyDigits (Guest.Located.callKey (Guest.Fast.canonIndex j) args
         rets))) := by
-    rw [Auto.LeanVM.Ram.tagKey.c0.price_eq, tagKey.priceModel]
+    rw [Cost.Ram.Auto.Cost.Ram.tagKey.c0.price_eq, tagKey.priceModel]
   have hA := limbs_callAddr_le hk (by rw [hl]; exact hw)
   have hv :
       d.get (callAddr (Guest.Located.callKey (Guest.Fast.canonIndex j) args rets)) < 2 ^ 127 :=

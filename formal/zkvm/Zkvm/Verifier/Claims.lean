@@ -29,8 +29,10 @@ takes out are the `KECCAK` row's, and the claims it keeps are those with a place
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters Iop Pcs.Verifier
-open LeanVM.Semantics LeanVM.Protocol.Compile
+open Common
+
+open LeanVM.Parameters Iop Pcs.Verifier Common.Parameters
+open LeanVM.Semantics LeanVM.Protocol.Compile Common.Grinding
 
 @[expose] public section
 
@@ -114,6 +116,8 @@ def verifyExecutionClaims (ev : List K → List E → E → VerifierProgram Unit
 /-! ## Every value a program returns -/
 
 namespace Claims
+
+open Common
 
 /-- Every value a program can return satisfies `P`, whatever it reads and samples: an inductive
 predicate, so that elaboration does not unfold it along a program. -/

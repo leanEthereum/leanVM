@@ -25,7 +25,8 @@ ring switch's weight at `1702`). On a valuation satisfying the evaluator's equat
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Protocol.Verifier Common.Parameters
 open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest.Functions.Main (MemL RegionL)
 

@@ -34,7 +34,7 @@ A run of `p.bind f` is a run of `p` until `p` returns a value `a`, then a run of
 
 namespace Iop
 
-open LeanVM.Parameters
+open Common.Parameters
 
 public section
 

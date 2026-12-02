@@ -19,6 +19,8 @@ closure) and its heap's base and largest frame (`decoderProgram_supported`,
 
 namespace LeanVM.Ram.End
 
+open Cost.Ram
+
 @[expose] public section
 
 /-- **The evaluation.** -/

@@ -43,7 +43,7 @@ moves of the statement's runner `Snark.Prover.runFrom` (`Snark/Prover/Refine.lea
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol Iop LeanVM.Protocol.Compile
+open Common.Parameters Common Common.KeccakHash Iop Common.Transcript
 open Snark.Rom
 open Snark.Prover (Tree buildTreeWithHash leafDigestsWithHash parentsWithHash levelsWithHash searchM findNonceM)
 open OracleComp OracleSpec
@@ -64,7 +64,7 @@ def proveFromM (S : Strategy) (fuel : ℕ) {α : Type} :
   | .ret _, _, _, _ => pure (some ([], []))
   | .fail, _, _, _ => pure (some ([], []))
   | .read k, sp, h, cs => do
-    let sp' ← Compile.absorb F sp (S.msg h) dsObserve
+    let sp' ← Common.Transcript.absorb F sp (S.msg h) dsObserve
     let r ← proveFromM S fuel (k (S.msg h)) sp' (h ++ [Ev.read (S.msg h)]) cs
     pure (r.map fun t ↦ (S.msg h :: t.1, t.2))
   | .sample k, sp, h, cs => do
@@ -79,8 +79,8 @@ def proveFromM (S : Strategy) (fuel : ℕ) {α : Type} :
       pure (t.map fun t ↦ (n :: t.1, t.2))
   | .commit ht w k, sp, h, cs => do
     let tree ← buildTreeWithHash H ht (S.word h)
-    let sp0 ← Compile.absorb F sp (digestHalves tree.root).1 dsObserve
-    let sp1 ← Compile.absorb F sp0 (digestHalves tree.root).2 dsObserve
+    let sp0 ← Common.Transcript.absorb F sp (digestHalves tree.root).1 dsObserve
+    let sp1 ← Common.Transcript.absorb F sp0 (digestHalves tree.root).2 dsObserve
     let r ← proveFromM S fuel k sp1 (h ++ [Ev.commit ht w (S.word h)]) (cs ++ [tree])
     pure (r.map fun t ↦ ((digestHalves tree.root).1 :: (digestHalves tree.root).2 :: t.1, t.2))
   | .query i ps k, sp, h, cs => match cs[i]? with
@@ -463,7 +463,7 @@ theorem isTotalQueryBound_buildTreeM (height : ℕ) (word : Word) :
 /-- An absorption queries at most once. -/
 theorem isTotalQueryBound_absorb_le {β : Type} (sp : Sponge) (x : E) (tag : ℕ)
     {g : Sponge → OracleComp KeccakCalls β} {n : ℕ} (hg : ∀ sp', IsTotalQueryBound (g sp') n) :
-    IsTotalQueryBound (Compile.absorb callKeccakF1600 sp x tag >>= g) (n + 1) := by
+    IsTotalQueryBound (Common.Transcript.absorb callKeccakF1600 sp x tag >>= g) (n + 1) := by
   rw [absorb_bind]
   split
   · exact isTotalQueryBound_queryF_bind _ fun st ↦ hg _

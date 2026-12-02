@@ -42,7 +42,7 @@ tuple), the same on both sides; the same for the bytecode (`mkRows_bcPulls`, `mk
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 /-! ## The channels of a row's sends -/
 

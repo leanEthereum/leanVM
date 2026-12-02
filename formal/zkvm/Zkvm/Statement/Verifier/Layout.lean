@@ -12,8 +12,10 @@ public import Pcs.Statement.Whir
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters Pcs.Parameters Iop
-open LeanVM.Semantics
+open Common.Parameters
+
+open LeanVM.Parameters Pcs.Parameters Iop Common.Parameters
+open LeanVM.Semantics Common
 
 /-! ### Constants -/
 

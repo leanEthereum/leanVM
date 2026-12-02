@@ -40,8 +40,9 @@ ranks and a tie has `c₀` increase: `stackOffsets`'s order, group by group. `tb
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters
 
 @[expose] public section
 
@@ -59,15 +60,15 @@ abbrev wRankBound : E := word 267460055567564800 0
 /-- `INV_GEN`. -/
 abbrev wInvGen : E := word 9223372036854775821 0
 
-theorem word_g8 : word 256 0 = ofK (Parameters.addressOfIndex 8) := by
+theorem word_g8 : word 256 0 = ofK (Common.Parameters.addressOfIndex 8) := by
   rw [word_eOfNat]
-  show ofK (K.ofBits 256) = ofK (Parameters.addressOfIndex 8)
-  rw [show K.ofBits 256 = Parameters.addressOfIndex 8 by decide +kernel]
+  show ofK (K.ofBits 256) = ofK (Common.Parameters.addressOfIndex 8)
+  rw [show K.ofBits 256 = Common.Parameters.addressOfIndex 8 by decide +kernel]
 
-theorem word_g8397 : word 267460055567564800 0 = ofK (Parameters.addressOfIndex 8397) := by
+theorem word_g8397 : word 267460055567564800 0 = ofK (Common.Parameters.addressOfIndex 8397) := by
   rw [word_eOfNat]
-  show ofK (K.ofBits 267460055567564800) = ofK (Parameters.addressOfIndex 8397)
-  rw [show K.ofBits 267460055567564800 = Parameters.addressOfIndex 8397 by decide +kernel]
+  show ofK (K.ofBits 267460055567564800) = ofK (Common.Parameters.addressOfIndex 8397)
+  rw [show K.ofBits 267460055567564800 = Common.Parameters.addressOfIndex 8397 by decide +kernel]
 
 theorem wInvGen_mul_gen : wInvGen * gen = 1 := by
   rw [show gen = ofK (K.ofBits 2) from rfl,
@@ -93,7 +94,7 @@ def cpInvWords : List ℕ :=
     10248191151106424845, 14347467612877750283, 8198552921648689156, 6661324248839560310]
 
 theorem cpInvWords_K : ∀ gi < 9,
-    K.ofBits (cpInvWords.getD gi 0) * Parameters.addressOfIndex (cpC0 gi) = 1 := by
+    K.ofBits (cpInvWords.getD gi 0) * Common.Parameters.addressOfIndex (cpC0 gi) = 1 := by
   decide +kernel
 
 theorem cpInvWord_mul {gi : ℕ} (h : gi < 9) :

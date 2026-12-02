@@ -25,7 +25,7 @@ public import Iop.Statement.Interface.ClaimReduction
 
 namespace Snark
 
-open LeanVM.Parameters Iop Iop.VerifierProgram
+open Common.Parameters Iop Iop.VerifierProgram
 open Iop.Prover (Script)
 open scoped ENNReal
 

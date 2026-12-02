@@ -31,7 +31,9 @@ sponge the guest carries (`Fs`, `RunsTo`, `Common/Run`):
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Common.Grinding Common.Transcript
 open LeanVM.Guest.Functions.Tables (grindingBits_le_eight)
 
 @[expose] public section

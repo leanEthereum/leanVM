@@ -23,7 +23,7 @@ so the result is `Σ_i x^i Φ(s_i)`, the statement's `ringTarget` (`Ring.ringTar
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Protocol Pcs Pcs.Ring Finset
+open LeanVM.Parameters LeanVM.Protocol Pcs Pcs.Ring Finset Common.Parameters
 
 @[expose] public section
 

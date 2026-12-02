@@ -21,6 +21,8 @@ The models (`AsmKit.lean`) of `AgreementSet/Fast/Words.lean` and the byte decode
 
 namespace LeanVM.Ram.Price.Ext
 
+open Cost.Ram Cost.Ram.Price Cost.Ram.Price.Ext
+
 open LeanVM.Ram.Price
 
 @[expose] public section
@@ -99,7 +101,7 @@ theorem leavesGoM_le (w : ℕ) : ∀ h, leavesGoM w h + nodeM w ≤ 2 ^ h * leaf
 /-! ## A root's word -/
 
 /-- `leavesD d x`: the leaves, as an array. -/
-def leavesM (w h : ℕ) : ℕ := call 2 + 3 * field + leavesGoM w h + arrOfList (2 ^ h) + body
+def leavesM (w h : ℕ) : ℕ := call 2 + 3 * Cost.Ram.Price.field + leavesGoM w h + arrOfList (2 ^ h) + body
 
 /-- `leafAt lv h w v`: the zero leaf, the index, the entry. -/
 def leafAtM (w : ℕ) : ℕ := call 4 + loop w 0 + pow2 + num + get + body
@@ -113,8 +115,8 @@ def colM (w : ℕ) : ℕ := call 5 + leafAtM w + call 2 + lanesOfM w + arrOfList
 /-- `wordArrD d μ R i x` of a root of shape `(n, w, h)`: its level's size, the leaves, the
 columns. -/
 def wordArrM (n w h : ℕ) : ℕ :=
-  call 5 + 2 * gLvC + 2 * field + num + pow2 + call 5 + ofFn n (call 5 + colM w) + body +
-    call 2 + leavesM w h + 2 * field + body
+  call 5 + 2 * gLvC + 2 * Cost.Ram.Price.field + num + pow2 + call 5 + ofFn n (call 5 + colM w) + body +
+    call 2 + leavesM w h + 2 * Cost.Ram.Price.field + body
 
 /-- `wordsGoD d μ R i roots`, the roots' shapes `(n, w, h)`. -/
 def wordsM : List (ℕ × ℕ × ℕ) → ℕ
@@ -171,8 +173,8 @@ def colWords : List (ℕ × ℕ × ℕ) → ℕ
 
 /-- A root's price but its leaves' and columns'. -/
 def rootM : ℕ :=
-  opt + num + call 5 + ctor 2 + body + call 5 + 2 * gLvC + 2 * field + num + pow2 + call 5 +
-    stop + (10 * A + 4) + body + call 2 + call 2 + 3 * field + (10 * A + 4) + body + 2 * field +
+  opt + num + call 5 + ctor 2 + body + call 5 + 2 * gLvC + 2 * Cost.Ram.Price.field + num + pow2 + call 5 +
+    stop + (10 * A + 4) + body + call 2 + call 2 + 3 * Cost.Ram.Price.field + (10 * A + 4) + body + 2 * Cost.Ram.Price.field +
     body
 
 theorem wordArrM_le (n w h : ℕ) :

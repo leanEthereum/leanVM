@@ -28,8 +28,10 @@ Where `batchWith`'s checks fail it defers nothing; so `BatchingSound` follows fr
 
 namespace LeanVM.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Common
+  Common.Parameters
 open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Node OracleComp OracleSpec
+  Common.Transcript
 open scoped ENNReal
 
 @[expose] public section
@@ -41,7 +43,7 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m] (F : KeccakState → m Ke
 /-- Absorb scalars, in order. -/
 def absorbAll : Sponge → List E → m Sponge
   | sp, [] => pure sp
-  | sp, x :: xs => Compile.absorb F sp x dsObserve >>= fun sp ↦ absorbAll sp xs
+  | sp, x :: xs => Common.Transcript.absorb F sp x dsObserve >>= fun sp ↦ absorbAll sp xs
 
 theorem absorbAll_append (sp : Sponge) (xs ys : List E) :
     absorbAll F sp (xs ++ ys) = absorbAll F sp xs >>= fun sp ↦ absorbAll F sp ys := by
@@ -55,13 +57,13 @@ theorem absorbAll_append_bind {β : Type} (sp : Sponge) (xs ys : List E) (k : Sp
 
 /-- Absorbing into an empty queue permutes nothing. -/
 theorem absorb_nil (st : KeccakState) (x : E) (t : ℕ) :
-    Compile.absorb F ⟨st, [], none⟩ x t = pure ⟨st, [(x, t)], none⟩ := by
-  simp [Compile.absorb, rateScalars]
+    Common.Transcript.absorb F ⟨st, [], none⟩ x t = pure ⟨st, [(x, t)], none⟩ := by
+  simp [Common.Transcript.absorb, rateScalars]
 
 /-- Nor into a queue of one. -/
 theorem absorb_single (st : KeccakState) (p : E × ℕ) (x : E) (t : ℕ) :
-    Compile.absorb F ⟨st, [p], none⟩ x t = pure ⟨st, [p, (x, t)], none⟩ := by
-  simp [Compile.absorb, rateScalars]
+    Common.Transcript.absorb F ⟨st, [p], none⟩ x t = pure ⟨st, [p, (x, t)], none⟩ := by
+  simp [Common.Transcript.absorb, rateScalars]
 
 /-- Scalars absorbed in order keep the waiting challenge. -/
 theorem absorbAll_ground : ∀ (sp : Sponge) (xs : List E),
@@ -76,16 +78,16 @@ theorem absorbAll_ground : ∀ (sp : Sponge) (xs : List E),
 omit [LawfulMonad m] in
 /-- `observe` is `absorb`. -/
 theorem observe_run (x : E) (sp : Sponge) :
-    (observe F x).run sp = (fun sp' ↦ (PUnit.unit, sp')) <$> Compile.absorb F sp x dsObserve := rfl
+    (observe F x).run sp = (fun sp' ↦ (PUnit.unit, sp')) <$> Common.Transcript.absorb F sp x dsObserve := rfl
 
 omit [LawfulMonad m] in
 /-- `sample` is `squeeze`. -/
-theorem sample_run' (sp : Sponge) : (sample F).run sp = Compile.squeeze F sp := rfl
+theorem sample_run' (sp : Sponge) : (sample F).run sp = Common.Transcript.squeeze F sp := rfl
 
 omit [LawfulMonad m] in
 /-- `grind` is `absorbNonce` and the check. -/
 theorem grind_run' (bits : ℕ) (n : E) (sp : Sponge) :
-    (grind F bits n).run sp = (fun p ↦ (powOk bits p.1, p.2)) <$> Compile.absorbNonce F sp n := rfl
+    (grind F bits n).run sp = (fun p ↦ (powOk bits p.1, p.2)) <$> Common.Transcript.absorbNonce F sp n := rfl
 
 theorem forIn_observe (xs : List E) (sp : Sponge) :
     (forIn xs PUnit.unit (fun x _ ↦ do
@@ -148,7 +150,7 @@ theorem run_rounds {α : Type} :
       VerifierProgram.pure_eq, VerifierProgram.bind, VerifierProgram.bind_assoc, List.flatMap_cons,
       List.cons_append, List.nil_append]
     simp only [Iop.run, batchRounds, StateT.run_bind, observe_run, sample_run', absorb_nil,
-      absorb_single, map_pure, pure_bind, Compile.squeeze, Compile.duplex, bind_assoc]
+      absorb_single, map_pure, pure_bind, Common.Transcript.squeeze, Common.Transcript.duplex, bind_assoc]
     refine bind_congr fun st' ↦ ?_
     rw [run_rounds _ msgs _ st' rest os roots]
     simp
@@ -187,14 +189,14 @@ theorem batchWith_go_eq (seed : KeccakState) {bytecode : List K} (cs : List Chil
     VerifierProgram.grindProofOfWork, show batchLambdaGrindBits ≠ 0 by decide, ↓reduceIte,
     VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind,
     VerifierProgram.sampleChallenge, VerifierProgram.readScalar]
-  simp only [Iop.run, grind_run', Compile.absorbNonce, Compile.duplex, bind_assoc, map_bind,
+  simp only [Iop.run, grind_run', Common.Transcript.absorbNonce, Common.Transcript.duplex, bind_assoc, map_bind,
     pure_bind, bind_map_left]
   refine bind_congr fun sp ↦ bind_congr fun state ↦ ?_
   split
-  · simp only [sample_run', Compile.squeeze, StateT.run_bind, pure_bind, map_bind]
+  · simp only [sample_run', Common.Transcript.squeeze, StateT.run_bind, pure_bind, map_bind]
     rw [← hr, run_rounds F _ h.sumcheckMessages _ state _ [] [], bind_assoc]
     refine bind_congr fun p ↦ ?_
-    simp only [Iop.run, Compile.absorb, rateScalars, List.length_nil,
+    simp only [Iop.run, Common.Transcript.absorb, rateScalars, List.length_nil,
       show ¬ (0 = 4) by decide, ↓reduceIte, pure_bind]
     split_ifs with h1 h2 h2 <;> simp_all [Iop.run]
   · simp

@@ -46,8 +46,8 @@ knowledge-soundness bound in the random-permutation model, plus
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Protocol
-open LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.Transcript Iop Common.Parameters
+open Common.KeccakHash
 open OracleComp OracleSpec
 open Common (RandomPermutationOracles OracleQueryLog queryPermutation)
 open scoped ENNReal

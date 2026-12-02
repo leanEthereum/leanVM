@@ -37,7 +37,7 @@ instruction's `outCells.cellCount`); `keccakInOffset_gpow` and
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 @[expose] public section
 

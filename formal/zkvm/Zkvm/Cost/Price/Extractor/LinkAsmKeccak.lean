@@ -20,8 +20,10 @@ the model's round (**`keccakFD_price_le`**). The rotations are read from an arra
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Extractor
-open LeanVM.Extraction.AgreementSet.Direct LeanVM.Semantics
+open Cost.Ram Cost.Ram.Price Cost.Ram.Price.Ext
+
+open LeanVM.Ram.Price Cost.Ram.Auto LeanVM.Ram.Extractor
+open LeanVM.Extraction.AgreementSet.Direct LeanVM.Semantics Common
 
 @[expose] public section
 
@@ -38,13 +40,13 @@ theorem add_capture_le {x c k : ℕ} (h : x ≤ c) (hk : k ≤ cap := by decide)
 
 /-- A rotation by an amount below `2^64`. -/
 theorem rot_price_le (x : UInt64) {n : ℕ} (hn : n < 2 ^ 64) :
-    LeanVM.Semantics.Keccak.rot.c0.price x n ≤ 274 := by
+    Cost.Ram.Auto.Common.Keccak.rot.c0.price x n ≤ 274 := by
   have := op_eq0_le_word hn
   have := op_le_word (o := .bitwiseAnd) hn (b := 18446744073709551615) (by decide)
   have := op_le_word (o := .truncatedSubtract) (a := 64) (b := n) (by decide) hn
   have := op_le_word (o := .bitwiseAnd) (a := 64 - n) (b := 18446744073709551615) (by omega)
     (by decide)
-  rw [LeanVM.Semantics.Keccak.rot.c0.price_eq]
+  rw [Cost.Ram.Auto.Common.Keccak.rot.c0.price_eq]
   split <;> kit_omega
 
 /-- θ's column sum `x`. -/
@@ -76,7 +78,7 @@ theorem theta_price_le (a : KeccakState) : thetaD.c0.price a ≤ 31718 := by
   rw [thetaD.c0.price_eq, length_ofFnFrom, length_ofFnFrom]
   grw [ofFnFrom_zero_le _ _ (by decide) fun x ↦ add_capture_le (thetaLam0_price_le a x),
     ofFnFrom_zero_le _ _ (by decide) fun i ↦ add_capture_le (thetaLam1_price_le a _ i)]
-  simp only [loop, arrOfList, closure, A]
+  simp only [loop, arrOfList, Cost.Ram.Price.closure, A]
   kit_omega
 
 /-- The rotations: each entry of `rho` below `2^64`. -/
@@ -104,14 +106,14 @@ theorem rhoPi_price_le (pi : Array ℕ) {rho : Array ℕ} (hr : RotsBelow rho) (
     rhoPiD.c0.price pi rho t ≤ 23696 := by
   rw [rhoPiD.c0.price_eq, length_ofFnFrom]
   grw [ofFnFrom_zero_le _ _ (by decide) fun j ↦ add_capture_le (rhoPiLam0_price_le pi hr t j)]
-  simp only [loop, arrOfList, closure, A]
+  simp only [loop, arrOfList, Cost.Ram.Price.closure, A]
   kit_omega
 
 /-- χι's lane `i`. -/
 theorem chiIotaLam0_price_le (b : KeccakState) (rc : UInt64) (i : Fin 25) :
     chiIotaD.c0.lam0.price b rc i ≤ 507 := by
   have hi := i.isLt
-  have h {o : LeanVM.Ram.Lang.PrimitiveOperation} {x y : ℕ} (hx : x < 64) (hy : y < 64)
+  have h {o : Cost.Ram.Lang.PrimitiveOperation} {x y : ℕ} (hx : x < 64) (hy : y < 64)
       (ho : o ≠ .shiftLeft := by decide) : op o x y ≤ word :=
     op_le_word (by omega) (by omega) ho
   have := h (o := .modulo) (x := i.val) (y := 5) (by omega) (by omega)
@@ -131,7 +133,7 @@ theorem chiIotaLam0_price_le (b : KeccakState) (rc : UInt64) (i : Fin 25) :
 theorem chiIota_price_le (b : KeccakState) (rc : UInt64) : chiIotaD.c0.price b rc ≤ 24684 := by
   rw [chiIotaD.c0.price_eq, length_ofFnFrom]
   grw [ofFnFrom_zero_le _ _ (by decide) fun i ↦ add_capture_le (chiIotaLam0_price_le b rc i)]
-  simp only [loop, arrOfList, closure, A]
+  simp only [loop, arrOfList, Cost.Ram.Price.closure, A]
   kit_omega
 
 /-! ## The tables -/
@@ -160,7 +162,7 @@ theorem piTable_price_le : piTable.c0.price ≤ 18460 := by
       have := piInv_price_le j.isLt
       rw [piTable.c0.lam0.price_eq]
       kit_omega)]
-  simp only [loop, arrOfList, closure, A]
+  simp only [loop, arrOfList, Cost.Ram.Price.closure, A]
   kit_omega
 
 /-- `rhoTable`: `25` entries, each a walk of `keccakRho` to `piInv`'s. -/
@@ -169,13 +171,13 @@ theorem rhoTable_price_le : rhoTable.c0.price ≤ 324760 := by
   grw [ofFnFrom_zero_le _ _ (by decide) fun j ↦ add_capture_le (k := 0)
     (show rhoTable.c0.lam0.price j ≤ 12511 by
       have := piInv_price_le j.isLt
-      have := (getD_le LeanVM.Parameters.keccakRho (i := LeanVM.Protocol.KeccakGkr.piInv j)
+      have := (getD_le Common.Parameters.keccakRho (i := LeanVM.Protocol.KeccakGkr.piInv j)
         (by have := piInv_lt j; omega) 0).trans (nth_mono (Nat.le_of_lt_succ (piInv_lt j)))
       have : call 0 = 21 := rfl
-      rw [rhoTable.c0.lam0.price_eq, Auto.LeanVM.Parameters.keccakRho.c0.price_eq]
+      rw [rhoTable.c0.lam0.price_eq, Cost.Ram.Auto.Common.Parameters.keccakRho.c0.price_eq]
       simp only [nth_eq] at *
       kit_omega)]
-  simp only [loop, arrOfList, closure, A]
+  simp only [loop, arrOfList, Cost.Ram.Price.closure, A]
   kit_omega
 
 /-! ## Keccak-f -/
@@ -218,8 +220,8 @@ theorem keccakFD_price_le_rounds (pi : Array ℕ) {rho : Array ℕ} (hr : RotsBe
 
 /-- **Keccak-f within its model** (`keccakFM`, about `2^21.1`). -/
 theorem keccakFD_price_le (a : KeccakState) :
-    keccakFDC.price piTable rhoTable LeanVM.Parameters.keccakRC a ≤ keccakFM :=
-  keccakFD_price_le_of piTable rotsBelow_rhoTable LeanVM.Parameters.keccakRC a
+    keccakFDC.price piTable rhoTable Common.Parameters.keccakRC a ≤ keccakFM :=
+  keccakFD_price_le_of piTable rotsBelow_rhoTable Common.Parameters.keccakRC a
 
 end
 

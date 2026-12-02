@@ -14,9 +14,13 @@ frames, the odd query, the loop's `N` iterations, the openings. **`levelR_le`**:
 
 namespace LeanVM.Ram.Price.Dec
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
-open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR
-open LeanVM.CostMachine (Op limbs)
+open Cost.Ram
+
+open LeanVM.Ram LeanVM.Ram.Price Cost.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
+  Cost.Ram.Price.Ext
+open _root_.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR Common.Parameters
+open Cost.Machine
+open Cost.Machine (Op limbs)
 
 @[expose] public section
 
@@ -58,7 +62,7 @@ theorem frR_le9 (h : ReadOK d L dl₀ pdl₀ cW cL) (j : ℕ) (x₁ x₂ x₃ x�
   frR_le10 h j rfl
 
 theorem powSq_le128 (a : K) {n : ℕ} (hn : n < 128) :
-    LeanVM.Ram.Lang.Rewrite.powSq.c0.price a n ≤ 5100 :=
+    Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.powSq.c0.price a n ≤ 5100 :=
   (powSq_le a (k := 7) (by omega) (by omega)).trans (by omega)
 
 theorem oqShapeZero_le : Auto.LeanVM.Guest.Functions.Whir.oqShapeZero.c0.price ≤ 200 := by
@@ -113,7 +117,7 @@ theorem oqItersR_facts (T : CellTabs) (d : Dict) (L : MemoryImage κ)
       ∀ w ∈ oqItersR T d L c s la n x, w.1 < 2 ^ (s.pd + c.cd) ∧ w.2.2.length = s.pd
   | 0, _ => by simp [oqItersR]
   | n + 1, x => by
-    obtain ⟨ih1, ih2⟩ := oqItersR_facts T d L c s la n (x * Protocol.Verifier.gen)
+    obtain ⟨ih1, ih2⟩ := oqItersR_facts T d L c s la n (x * Common.Parameters.gen)
     have hq : ∀ q, (loopQueryR T d L s c.sh c.cd q (frR d c.loop (x :: la) [])).1 <
         2 ^ (s.pd + c.cd) ∧
         (loopQueryR T d L s c.sh c.cd q (frR d c.loop (x :: la) [])).2.2.length = s.pd :=

@@ -51,7 +51,7 @@ for `Iop`, next to `Strategy`, for the honest provers of the other phases.
 
 namespace Iop.Prover.Script
 
-open LeanVM.Parameters
+open Common.Parameters
 
 @[expose] public section
 
@@ -129,7 +129,7 @@ end Iop.Prover.Script
 
 namespace Iop.Prover
 
-open LeanVM.Parameters
+open Common.Parameters
 
 @[expose] public section
 

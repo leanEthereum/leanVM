@@ -39,7 +39,7 @@ them back and its proofs are unchanged.
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 open Air.Flat (Component EnsembleWitness)
 
 /-! ## Raw rows -/

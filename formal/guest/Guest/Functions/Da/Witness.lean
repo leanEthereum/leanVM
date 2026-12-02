@@ -25,8 +25,8 @@ orthogonal to the dual codeword of `z`, cell by cell; `opens_eq`: the root it op
 
 namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier Common
 
 @[expose] public section
 
@@ -80,10 +80,10 @@ theorem witness_eq {w : LeanVM.Da.MatrixWitness} {root : Digest256} {z : E} (hw 
     List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1, Option.getD_some, mul_comm j 128]
 
 theorem toBytes_inj {d d' : Digest256}
-    (h : LeanVM.Protocol.Digest256.toBytes d = LeanVM.Protocol.Digest256.toBytes d') : d = d' := by
+    (h : Common.Digest256.toBytes d = Common.Digest256.toBytes d') : d = d' := by
   apply Snark.KeccakHash.digestBytes_injective
   have := congrArg (fun x : Common.DigestBytes => x.toList) h
-  simpa [LeanVM.Protocol.Digest256.toBytes] using this
+  simpa [Common.Digest256.toBytes] using this
 
 theorem wSyms_len {w : LeanVM.Da.MatrixWitness} {root : Digest256} {z : E} (hw : w.Opens root z)
     (i j : ℕ) : (wSyms w i j).length = 128 := wSyms_length w hw.2.2.1 i j

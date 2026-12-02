@@ -31,7 +31,8 @@ public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Functions.Arm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions.Whir
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+  LeanVM.Guest.Functions.Whir Common.Parameters
 
 @[expose] public section
 

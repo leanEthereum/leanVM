@@ -181,7 +181,7 @@ are proved in `LeanVM.Arithmetization.Soundness` (`mem_channel_sound`,
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 open Air.Flat (Ensemble EnsembleWitness Component)
 
 /-! ## The components -/

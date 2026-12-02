@@ -20,6 +20,7 @@ register copies), its callee's run given, or its condition `0` (an untaken `call
 namespace LeanVM.Guest.Emit
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+  Common.Parameters
 open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 
 @[expose] public section
@@ -39,7 +40,7 @@ theorem noJump_deref' {x y z : ℕ} {m : DerefMode} : ∀ a b c, EInstr.deref x 
   intro _ _ _ h; cases h
 
 /-- A `DEREF` of mode `cell` through a pointer cell holding `g^kfp`. -/
-theorem holds_derefCell {st : St} {nfp kfp o c : ℕ} {w : Parameters.E} (hn : L.read (addressOfIndex fp * addressOfIndex nfp) =
+theorem holds_derefCell {st : St} {nfp kfp o c : ℕ} {w : Common.Parameters.E} (hn : L.read (addressOfIndex fp * addressOfIndex nfp) =
     some (ofK (addressOfIndex kfp))) (hc : L.read (addressOfIndex fp * addressOfIndex c) = some w)
     (hk : L.read (addressOfIndex kfp * addressOfIndex o) = some w) :
     EHolds X L st.pc (addressOfIndex fp) (.deref nfp o c .cell) :=
@@ -85,12 +86,12 @@ theorem seg_jumpTo (hc : CodeOk X E code) {oc od of : ℕ} {st : St} (hs : Sfx E
   rw [put_pc]
   exact (run_jump hc hs hJ).trans hR
 
-theorem jumpsTo_fall {pc oc od of : ℕ} {fp' : K} {d f : Parameters.E} (h0 : L.read (fp' * addressOfIndex oc) = some 0)
+theorem jumpsTo_fall {pc oc od of : ℕ} {fp' : K} {d f : Common.Parameters.E} (h0 : L.read (fp' * addressOfIndex oc) = some 0)
     (hd : L.read (fp' * addressOfIndex od) = some d) (hf : L.read (fp' * addressOfIndex of) = some f)
     (hdK : IsInK d) (hfK : IsInK f) : JumpsTo L pc fp' oc od of ⟨addressOfIndex (pc + 1), fp'⟩ :=
   ⟨0, d, f, h0, hd, hf, by rw [← ofK_zero]; exact inK_ofK 0, hdK, hfK, by simp⟩
 
-theorem jumpsTo_go {pc oc od of : ℕ} {fp' : K} {c : Parameters.E} {d f : K} (hc0 : c ≠ 0) (hcK : IsInK c)
+theorem jumpsTo_go {pc oc od of : ℕ} {fp' : K} {c : Common.Parameters.E} {d f : K} (hc0 : c ≠ 0) (hcK : IsInK c)
     (h0 : L.read (fp' * addressOfIndex oc) = some c)
     (hd : L.read (fp' * addressOfIndex od) = some (ofK d)) (hf : L.read (fp' * addressOfIndex of) = some (ofK f)) :
     JumpsTo L pc fp' oc od of ⟨d, f⟩ :=
@@ -115,7 +116,7 @@ theorem seg_emitCall (hc : CodeOk X E code) (hfin : Sfx E fin) (hnf : NoFail fin
     (h0 : L.read (addressOfIndex kfp * addressOfIndex 0) =
       some (ofK (addressOfIndex (X.entry + ((emitCall form f nfp en oc A R st).pc - R.length)))))
     (hd0 : ∃ v, L.read (addressOfIndex fp * addressOfIndex 0) = some v)
-    {c0 : Parameters.E} (hoc : L.read (addressOfIndex fp * addressOfIndex oc) = some c0) (hK : IsInK c0)
+    {c0 : Common.Parameters.E} (hoc : L.read (addressOfIndex fp * addressOfIndex oc) = some c0) (hK : IsInK c0)
     {k : Opcode → ℕ}
     (hrun : c0 ≠ 0 → RunC guestProgram L ⟨addressOfIndex e, addressOfIndex kfp⟩
       (reg X fp ((emitCall form f nfp en oc A R st).pc - R.length)) k)

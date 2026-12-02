@@ -21,9 +21,10 @@ public import Guest.Data.NameStrings
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Functions.Digest
 open LeanVM.Guest.Functions (CompleteAtD Returns completeAt_of_rel_pureD)
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Node
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Node Common
 open LeanVM.Guest.Value.Keccak (cellsBytes)
 
 @[expose] public section

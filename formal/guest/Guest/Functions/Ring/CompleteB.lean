@@ -28,7 +28,9 @@ fs-generic; `completeAt_flatDTB`, forgetting the tree's shape); `ring_switch_wei
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+  Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+  Common.Parameters
 open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
@@ -45,7 +47,7 @@ theorem rst_completeAtB (κ : ℕ) {bs bm : ℕ} {s chs : List E} (hs : s.length
     (hl14 : TotalLeOn coreProgram fs fn_idx% «ring_switch_target_loop0» (fun a => a.getD 0 0 = 1) fun
         _ => B14) :
     CompleteAtB fs cert κ fn_idx% «ring_switch_target» [(bs, s), (bm, chs)]
-      [ofK (Parameters.addressOfIndex bs), ofK (Parameters.addressOfIndex bm)]
+      [ofK (Common.Parameters.addressOfIndex bs), ofK (Common.Parameters.addressOfIndex bm)]
       (Returns [ringTarget s (chs.take ringMapWidth) (chs.drop ringMapWidth)])
       (fs fn_idx% «ring_switch_target» + 72 + B14) := by
   have e : fs fn_idx% «ring_switch_target» + 72 + B14 = fs fn_idx% «ring_switch_target» + [72].sum + B14 := by simp
@@ -53,8 +55,8 @@ theorem rst_completeAtB (κ : ℕ) {bs bm : ℕ} {s chs : List E} (hs : s.length
   refine Functions.CompleteAtDTB.toCompleteAtB (completeAt_flatDTB (fs := fs) (cert := cert) find_rst
     rst_not_loop κ _ _ _ rst_body' rst_flat rst_addrs [72] (fun _ ↦ [chainWords s (chs.drop 8)])
     (fun _ ↦ by simp [chainWords_length])
-    (fun fp ↦ [⟨fn_idx% «ring_switch_target_loop0», true, [1, ofK (Parameters.addressOfIndex bm),
-      ofK (Parameters.addressOfIndex bs), ofK (Parameters.addressOfIndex (fp + fs fn_idx% «ring_switch_target»))],
+    (fun fp ↦ [⟨fn_idx% «ring_switch_target_loop0», true, [1, ofK (Common.Parameters.addressOfIndex bm),
+      ofK (Common.Parameters.addressOfIndex bs), ofK (Common.Parameters.addressOfIndex (fp + fs fn_idx% «ring_switch_target»))],
       l13Lin bs bm (fp + fs fn_idx% «ring_switch_target») s chs, Returns []⟩])
     (fun _ => True) [fun _ => True] [B14] B14 ?_ (fun _ => by simp [kidsBoundL]) (fun _ => le_rfl)
     ?_ ?_ ?_)

@@ -34,7 +34,7 @@ are `LeanXmss.lean`'s and `LeanSphincs.lean`'s with Keccak-256 as their hash; Le
 
 namespace LeanVM.Node
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Common Common.Parameters
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 /-! ## The claims -/
@@ -129,7 +129,7 @@ end LeanVM.Node
 
 namespace LeanVM.Da
 
-open LeanVM.Parameters
+open LeanVM.Parameters Common.Parameters
 
 /-- What holds a DA claim: a matrix of codewords. -/
 structure MatrixWitness where
@@ -140,7 +140,7 @@ end LeanVM.Da
 
 namespace LeanVM.Node
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Common Common.Parameters
 open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 
 /-- A child of a node: its statement, its proof, and what the proof claims of the bytecode. -/
@@ -318,6 +318,7 @@ end LeanVM.Guest
 namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
+  Common.Parameters
 open scoped ENNReal
 
 /-- Each child's fresh and carried bytecode claims hold. -/
@@ -359,6 +360,8 @@ as the extractor is (`LeanVM.extractorComputedBy`); `GuestKnowledgeSoundness` sa
 output. -/
 
 namespace LeanVM.CostMachine
+
+open Cost.Machine
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node
@@ -427,14 +430,14 @@ execution of `LeanVM.Guest.guestProgram` on a public input within leanVM's limit
 `guestWitnessDecoderSizeBound`, run on the encoded program and execution within its budget,
 outputs the encoding of a decoding that explains the input (`ExplainsPublicInput`: an IV, the
 node statement the input commits to under it, and a witness holding it). -/
-def GuestKnowledgeSoundness (guestWitnessDecoder : CostMachine.Program) : Prop :=
+def GuestKnowledgeSoundness (guestWitnessDecoder : Cost.Machine.Program) : Prop :=
   ∀ input (execution : Execution Guest.guestProgram),
     ValidExecution Guest.guestProgram input execution → WithinLimits execution →
     ∃ decoding : Decoding,
-      CostMachine.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
+      Cost.Machine.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
           (guestWitnessDecoderBudget execution)
           (CostMachine.encodeGuestWitnessDecoderInput Guest.guestProgram execution) =
-        some (CostMachine.encode decoding) ∧
+        some (Cost.Machine.encode decoding) ∧
       ExplainsPublicInput input decoding
 
 end LeanVM.Node

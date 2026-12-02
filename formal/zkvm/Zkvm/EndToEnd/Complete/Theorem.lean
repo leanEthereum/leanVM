@@ -145,9 +145,12 @@ carries a hypothesis.
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Compile
+open Common
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Compile Common
+  Common.Parameters Common.Transcript
 open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
-open Iop LeanVM.Protocol.KeccakHash
+open Iop Common.KeccakHash
 open Iop.Prover (Follows)
 open Air.Flat (EnsembleWitness)
 

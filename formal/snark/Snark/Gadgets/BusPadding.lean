@@ -28,7 +28,7 @@ from the low bit (`paddingWeight`); the bus phase writes it as the extension of 
 
 namespace Snark.Gadgets
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol CompPoly CMlPolynomialEval
+open Common.Parameters Common.Parameters Iop CompPoly CMlPolynomialEval
 
 @[expose] public section
 

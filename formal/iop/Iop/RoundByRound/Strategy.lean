@@ -22,7 +22,7 @@ strategy through the Fiat-Shamir sponge is `Snark/Sponge/Prover.lean`'s.
 
 namespace Iop
 
-open LeanVM.Parameters
+open Common.Parameters
 
 @[expose] public section
 

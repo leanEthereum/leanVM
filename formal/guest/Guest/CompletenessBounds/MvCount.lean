@@ -45,8 +45,10 @@ and `chW op n` (`cl_weight_le`, on a tree of `Main.clHonest n`); `clW_le`: withi
 namespace LeanVM.Guest.Budget
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
+  Common.Parameters
 open LeanVM.Guest.Count
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 
 @[expose] public section
 

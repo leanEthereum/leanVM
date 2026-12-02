@@ -23,7 +23,7 @@ run from the initial to the final registers counts the trace that halts there
 
 namespace LeanVM.Guest.BytecodeLevel
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Exec Common.Parameters
 
 @[expose] public section
 

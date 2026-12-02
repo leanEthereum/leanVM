@@ -50,7 +50,7 @@ lemma is its Lemma `lem:subspace`, parts (i) and (ii) proved here; its first sen
 
 namespace Pcs.Whir
 
-open LeanVM.Parameters Polynomial
+open Common.Parameters Polynomial
 
 @[expose] public section
 

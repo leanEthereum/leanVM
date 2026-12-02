@@ -22,7 +22,7 @@ Fiat-Shamir theorems (`Zkvm/EndToEnd/Instance.lean`, `Zkvm/Prover/Complete.lean`
 
 namespace LeanVM
 
-open LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics LeanVM.Protocol.Compile Iop Common.KeccakHash Common
 
 @[expose] public section
 

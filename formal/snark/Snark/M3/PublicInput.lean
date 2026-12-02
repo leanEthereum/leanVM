@@ -53,7 +53,7 @@ Written from the specification.
 
 namespace Snark
 
-open LeanVM.Parameters CompPoly OracleComp OracleSpec Iop M3.Generic
+open Common.Parameters CompPoly OracleComp OracleSpec Iop M3.Generic
 open scoped NNReal ENNReal
 
 @[expose] public section

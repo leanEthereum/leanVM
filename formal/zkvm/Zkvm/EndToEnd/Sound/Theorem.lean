@@ -65,7 +65,10 @@ specification (`realSpec`) is the compiler's (`Snark/Compiler/Sound.lean`):
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
+open Common
+
 open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+  Common.Parameters
 open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open Iop Snark
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
@@ -289,7 +292,7 @@ namespace LeanVM.Protocol.EndToEnd.Sound
 open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.Compile Snark.Rom LeanVM.Protocol.Verifier Pcs.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Snark
-open LeanVM.Protocol.KeccakHash
+open Common.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 

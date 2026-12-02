@@ -22,7 +22,7 @@ Vector equalities are stated on word lists (`Vector.toList`), because core's `De
 
 namespace LeanVMTests.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Common.Parameters
 
 public section
 

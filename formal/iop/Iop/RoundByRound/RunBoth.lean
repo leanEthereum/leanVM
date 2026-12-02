@@ -28,7 +28,7 @@ from that history (`interact_bind_of_runBoth`, `runBoth_bind`).
 
 namespace Iop
 
-open LeanVM.Parameters
+open Common.Parameters
 open Iop.Prover
 
 @[expose] public section

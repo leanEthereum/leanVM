@@ -32,8 +32,10 @@ and the batching's claim at `g^ds` among the caller's words `Lin`.
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier (gen)
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Compile
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Da LeanVM.Node
 open LeanVM.Guest.Functions (CompleteAtD Returns Kid OutsOk CallsMatch RegionsOk outRegion DisjL Within
   disj_append disj_nil kidsFromIn_of_kidsD completeAt_of_rel_pureD regionsOk_of within_append

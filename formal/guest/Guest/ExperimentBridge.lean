@@ -24,7 +24,7 @@ open scoped ENNReal
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Common
 open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Snark.Rom
 open Common (RandomPermutationOracles OracleQueryLog PermutationEdges queryPermutation
   loggedOracles lazyRandomPermutationOracles runWithRandomPermutation)

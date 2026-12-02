@@ -28,7 +28,9 @@ buffers' honest words and the callees' powers of `g`.
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common Common.KeccakHash Common.Parameters Common.Transcript
 open LeanVM.Node LeanVM.Guest.Memory
 
 @[expose] public section
@@ -50,8 +52,8 @@ theorem vsW_r {gw : E × E} {bs : List ℕ} {outs : List (List E × Main.Layout)
   rw [← ha]; exact vsW_ret gw bs outs hj hk
 
 theorem vs_ptr_add (a b : ℕ) : ptr (a + b) = ptr a * gen ^ b := by
-  rw [ptr, ptr, gen_pow_eq_ofK, ← ofK_mul, Parameters.addressOfIndex, Parameters.addressOfIndex,
-    Parameters.addressOfIndex, pow_add]
+  rw [ptr, ptr, gen_pow_eq_ofK, ← ofK_mul, Common.Parameters.addressOfIndex, Common.Parameters.addressOfIndex,
+    Common.Parameters.addressOfIndex, pow_add]
 
 theorem vs_streamW_length (st : List E) : Coverage.childStreamCap ≤ (vsStreamW st).length := by
   simp only [vsStreamW, List.length_append, List.length_replicate]

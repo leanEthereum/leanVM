@@ -35,7 +35,9 @@ on an honest child by a node popping `childHints` and exact (`verify_sub_complet
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common Common.KeccakHash Common.Parameters Common.Transcript
 open LeanVM.Node LeanVM.Guest.Memory
 
 @[expose] public section

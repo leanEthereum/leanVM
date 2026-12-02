@@ -14,7 +14,7 @@ literal table `gLanes` instead and compares `x`'s low lane with them, its other 
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Guest.Functions.Sig
+open LeanVM.Parameters LeanVM.Guest.Functions.Sig Common.Parameters
 
 @[expose] public section
 

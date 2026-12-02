@@ -28,7 +28,7 @@ program computes is `Zkvm/Statement/CostMachine.lean`'s, the guest decoder
 `Guest/Statement/LeanVmGuest.lean`'s. `LIMITATIONS.md` says what the end statements leave out.
 -/
 
-namespace LeanVM.CostMachine
+namespace Cost.Machine
 
 @[expose] public section
 
@@ -146,4 +146,4 @@ def outputWithin (program : Program) (sizeBound budget : ℕ) (input : List ℕ)
 
 end
 
-end LeanVM.CostMachine
+end Cost.Machine

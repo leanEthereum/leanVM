@@ -20,7 +20,7 @@ Credits: the definitions restate Init's (`Init/Data/List/Sort/Basic.lean`, Lean 
 "Copyright (c) 2024 Lean FRO", Kim Morrison).
 -/
 
-namespace LeanVM.Ram.Lang.InitLib
+namespace Cost.Ram.Lang.InitLib
 
 @[expose] public section
 
@@ -71,4 +71,4 @@ theorem mergeSort_eq_mergeSortList {α : Type} (l : List α) (le : α → α →
 
 end
 
-end LeanVM.Ram.Lang.InitLib
+end Cost.Ram.Lang.InitLib

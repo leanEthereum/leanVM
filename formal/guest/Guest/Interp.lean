@@ -33,7 +33,7 @@ This is test machinery: nothing is proved about it, and `Fn.Sem` is the semantic
 
 namespace LeanVM.Guest.Interp
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common Common.Parameters
 
 @[expose] public section
 

@@ -41,7 +41,7 @@ Written from the specification (the Keccak reduction's first claim, `verify_kecc
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics
+open Common.Parameters Common
 
 @[expose] public section
 

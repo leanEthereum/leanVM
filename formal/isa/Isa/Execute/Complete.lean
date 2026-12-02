@@ -18,7 +18,7 @@ whose memory is the reference's wherever it is not zero. The run follows the ref
 
 namespace LeanVM.Prover.Exec
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 @[expose] public section
 

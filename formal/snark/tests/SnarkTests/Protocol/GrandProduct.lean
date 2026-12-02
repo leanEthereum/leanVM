@@ -30,8 +30,7 @@ are named as definitions before a guard uses them.
 
 namespace SnarkTests.GrandProduct
 
-open LeanVM.Parameters Snark Snark.Gkr SnarkTests.Toy CompPoly
-  CMlPolynomialEval
+open Common.Parameters Snark Snark.Gkr SnarkTests.Toy CompPoly CMlPolynomialEval
 open scoped NNReal
 
 /-- No oracle. -/

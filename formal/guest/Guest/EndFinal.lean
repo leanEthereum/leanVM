@@ -61,7 +61,9 @@ the walks' obligations) and the function level (`Functions.Main.main_sound_V_of_
 namespace LeanVM.Guest.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Check LeanVM.Node
+  Common.Parameters
 open LeanVM.Guest.Functions LeanVM.Guest.Functions.Digest LeanVM.Protocol LeanVM.Protocol.KeccakHash
+  Common
 open scoped ENNReal
 
 @[expose] public section

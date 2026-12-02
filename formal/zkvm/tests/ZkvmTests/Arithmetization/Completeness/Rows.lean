@@ -17,7 +17,7 @@ the chain's (`Completeness.Bus`): two rows reading one cell number its reads `0,
 
 namespace LeanVMTests.Arithmetization.Completeness.Rows
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Common.Parameters
 open LeanVMTests.Arithmetization.Completeness.Fixture
 
 /-- The sentinel counter of a `2^11`-slot program, as a literal term, as in `Fixture`. -/

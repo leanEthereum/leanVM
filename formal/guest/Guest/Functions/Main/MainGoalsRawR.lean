@@ -20,7 +20,9 @@ public import Guest.Data.NameStrings
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node Common
+  Common.Parameters
 open LeanVM.Guest.Functions (CompleteAtDTBR Returns completeAtDTBR_of_relAtInP_on)
 
 @[expose] public section

@@ -19,7 +19,7 @@ public import Guest.Memory.Tree
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec Common.Parameters
 
 @[expose] public section
 

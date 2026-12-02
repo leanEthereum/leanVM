@@ -8,7 +8,7 @@ public meta import Lean.Elab.Command
 # The compiler to the RAM's judgments
 
 `ram_compile` compiles Lean definitions to the RAM's judgments (`Cost/Runs.lean`) by its rules
-(`LeanVM.Ram.Rule`, from the core rules of `Cost/Rules/Core*.lean`). `translate` takes a Lean
+(`Cost.Ram.Rule`, from the core rules of `Cost/Rules/Core*.lean`). `translate` takes a Lean
 expression `e` (its free variables bound in the machine's environment) and returns code `t`, a
 price `c` (a Lean expression of `ℕ` in the same variables, a sum of named `Price`s) and a proof of
 `Runs P env t (encodeValue e) c`. Per compiled function `f` it emits:
@@ -47,10 +47,11 @@ every proof the compiler builds.
 
 public meta section
 
-namespace LeanVM.Ram.Compiler
+namespace Cost.Ram.Compiler
 
 open Lean Meta Elab
-open LeanVM.Ram.Lang (MachineValue MachineProgram MachineEncoding Term Includes)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram MachineEncoding Term Includes)
 
 /-- `ram_compile name [at i] [measure m] := term`: compile `term` (a function: a constant applied
 to its fixed arguments, such as types and instances) to the body of function `i` (the next free
@@ -181,7 +182,7 @@ elab "ram_enc " id:ident : command => Command.liftTermElabM do
     let bs := params ++ insts.map (·.2)
     let ty ← mkForallFVars bs (← mkAppM ``MachineEncoding #[Tapp])
     let val ← mkLambdaFVars bs (← mkAppOptM ``MachineEncoding.mk #[Tapp, encOf])
-    let name := `LeanVM.Ram.EncOf ++ T
+    let name := `Cost.Ram.EncOf ++ T
     -- exposed: a module importing this one unfolds the encoding (`encodesAsCtor`)
     addExposedDef name (← instantiateMVars ty) (← instantiateMVars val) (.regular 0)
     setReducibilityStatus name .instanceReducible
@@ -222,11 +223,11 @@ elab "ram_given " id:ident " := " h:ident : command => Command.liftTermElabM do
     return ParamKind.enc
   let idx ← nextIndex
   let bodyName := name.str "costBody"
-  addExposedDef bodyName (mkConst ``LeanVM.Ram.Lang.Term) b
+  addExposedDef bodyName (mkConst ``Cost.Ram.Lang.Term) b
   addExposedDef (name.str "costIdx") (mkConst ``Nat) (mkNatLit idx)
   let idxE := mkConst (name.str "costIdx")
   let deps := #[(idx, bodyName)]
-  let depsTy ← mkAppM ``List #[← mkAppM ``Prod #[mkConst ``Nat, mkConst ``LeanVM.Ram.Lang.Term]]
+  let depsTy ← mkAppM ``List #[← mkAppM ``Prod #[mkConst ``Nat, mkConst ``Cost.Ram.Lang.Term]]
   addExposedDef (name.str "costDeps") depsTy (← depsExpr deps)
   let priceName := name.str "price"
   addPriceDef priceName (← mkForallFVars xs (mkConst ``Nat)) (← mkLambdaFVars xs c)
@@ -248,4 +249,4 @@ elab "ram_given " id:ident " := " h:ident : command => Command.liftTermElabM do
     price := priceName, priceArgs := (Array.range xs.size).map .param,
     spec := name.str "costSpec", deps })
 
-end LeanVM.Ram.Compiler
+end Cost.Ram.Compiler

@@ -11,7 +11,7 @@ with constructors, arrays and closures. `Ram.compile` compiles its programs to t
 machine, a RAM, whose runs are their semantics (`Cost/Runs.lean`).
 -/
 
-namespace LeanVM.Ram.Lang
+namespace Cost.Ram.Lang
 
 @[expose] public section
 
@@ -42,21 +42,21 @@ def MachineValue.toList? : MachineValue → Option (List MachineValue)
   | _ => none
 
 /-- A number's 64-bit limbs, the statement's `CostMachine.limbs`, under the name the cost proofs use. -/
-abbrev limbCount (n : ℕ) : ℕ := CostMachine.limbs n
+abbrev limbCount (n : ℕ) : ℕ := Machine.limbs n
 
 /-- A word-sized number is one limb. -/
 theorem limbs_of_lt {n : ℕ} (h : n < 2 ^ 64) : limbCount n = 1 := by
-  unfold limbCount CostMachine.limbs
+  unfold limbCount Machine.limbs
   rcases Nat.eq_zero_or_pos n with rfl | hn
   · rfl
   · have := (Nat.log2_lt (Nat.pos_iff_ne_zero.1 hn)).2 h
     omega
 
-theorem one_le_limbs (n : ℕ) : 1 ≤ limbCount n := by unfold limbCount CostMachine.limbs; omega
+theorem one_le_limbs (n : ℕ) : 1 ≤ limbCount n := by unfold limbCount Machine.limbs; omega
 
 /-- At most `L` limbs: below `2^(64 L)`. -/
 theorem limbs_le_iff {n L : ℕ} (hL : 1 ≤ L) : limbCount n ≤ L ↔ n < 2 ^ (64 * L) := by
-  unfold limbCount CostMachine.limbs
+  unfold limbCount Machine.limbs
   rcases Nat.eq_zero_or_pos n with rfl | hn
   · simp only [Nat.log2_zero, Nat.zero_div, Nat.zero_add, hL, Nat.two_pow_pos]
   · rw [← Nat.log2_lt (Nat.pos_iff_ne_zero.1 hn)]; omega
@@ -270,7 +270,7 @@ class MachineEncoding (α : Type) where
 
 export MachineEncoding (encodeValue)
 
-open LeanVM.Parameters
+open Common.Parameters
 
 instance : MachineEncoding UInt64 := ⟨fun x ↦ .nat x.toNat⟩
 instance : MachineEncoding ℕ := ⟨.nat⟩
@@ -305,4 +305,4 @@ instance {α : Type} [MachineEncoding α] {n : ℕ} : MachineEncoding (Fin n →
 
 end
 
-end LeanVM.Ram.Lang
+end Cost.Ram.Lang

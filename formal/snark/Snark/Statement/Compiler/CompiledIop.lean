@@ -28,7 +28,7 @@ public import Iop.Statement.Interface.Iop
 
 namespace Snark
 
-open LeanVM.Parameters Iop
+open Common.Parameters Iop
 open Iop.PolyCommitment (oodError)
 open Iop.Prover (Script)
 

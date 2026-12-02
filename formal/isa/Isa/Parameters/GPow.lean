@@ -20,7 +20,7 @@ by square-and-multiply on `K`'s product, which compiles as the word-level one (`
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters
+open Common.Parameters
 
 /-- `acc · b ^ e`, by square-and-multiply. -/
 def powGo (b acc : K) (e : ℕ) : K :=

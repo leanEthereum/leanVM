@@ -20,6 +20,7 @@ block ends with `SET ed (pc tJ)`, `JUMP one ed fp` to the join when the nonzero 
 namespace LeanVM.Guest.Emit
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+  Common.Parameters
 open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 
 @[expose] public section
@@ -130,7 +131,7 @@ theorem stm_ite (S : SEnv j X cl q fin σ es vs) (cv : V) (z n : List Stmt) (rz 
   have hnm2 : NmOk (coreOf j).params (pre ++ [.inK cv]) c2.nm := by
     simp only [hc2, hooks]; exact hnm.addN fun v hv ↦ by simp at hv; simp [hv, Ev.uses]
   -- the header's run, on a memory
-  have head : ∀ {κ : ℕ} (L : MemoryImage κ) (fp' : ℕ) (kfps : List ℕ) (hdr : Parameters.E × Parameters.E)
+  have head : ∀ {κ : ℕ} (L : MemoryImage κ) (fp' : ℕ) (kfps : List ℕ) (hdr : Common.Parameters.E × Common.Parameters.E)
       (ck : List (Opcode → ℕ)), MEnv j L fp' σ es vs kfps hdr ck → ScOk X L fp' st.sc → iteOk X cl q s cv = true →
       Grows P1 fin → ScOk X L fp' st1.sc ∧ RunC guestProgram L (reg X fp' st.pc) (reg X fp' P1.pc) (spanC st P1) ∧
         L.read (addressOfIndex fp' * addressOfIndex bd) = some (ofK (addressOfIndex (X.entry + tB))) ∧

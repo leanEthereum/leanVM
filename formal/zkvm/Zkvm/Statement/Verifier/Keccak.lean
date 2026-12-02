@@ -16,9 +16,11 @@ a claim on the states after a round into one on the states before it.
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters Iop
+open Common.Parameters
+
+open LeanVM.Parameters Iop Common.Parameters
 open LeanVM.Semantics
-open LeanVM.Protocol.Compile
+open Common.Transcript Common.Grinding
 
 /-! ### Constants -/
 

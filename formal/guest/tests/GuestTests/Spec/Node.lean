@@ -39,8 +39,9 @@ import Guest.Facts.BytecodeShape
 
 namespace LeanVMTests.Spec.Node
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Protocol.Compile Iop LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest.Batch
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Common
+  Common.Parameters
+open LeanVM.Protocol.Compile Iop Common.KeccakHash LeanVM.Node LeanVM.Guest.Batch Common.Transcript
 
 /-- The UTF-8 bytes of a string. -/
 def utf8 (s : String) : List UInt8 := s.toUTF8.toList

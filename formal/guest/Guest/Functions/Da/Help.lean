@@ -22,8 +22,10 @@ public import Guest.Functions.Da.Factors
 
 namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Guest.Value.Keccak Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common Common.KeccakHash Common.Parameters
 open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
 
 @[expose] public section
@@ -77,7 +79,7 @@ theorem leaves_of_reads {tree : E} {n : ℕ} {leaves : List (E × E)} {f : ℕ �
 
 /-- **A dispatched `da_levels` run over digests' cells returns the root's cells.** -/
 theorem levels_root_of {tree c0 c1 : E} {k L : ℕ} (hk : DlDepth k) (hL : L ≤ 10)
-    (hkL : ofK (Parameters.addressOfIndex k) = gen ^ L)
+    (hkL : ofK (Common.Parameters.addressOfIndex k) = gen ^ L)
     (hrel : coreProgram.Rel rd (daLevelsName k) [tree] [c0, c1]) {g : ℕ → Digest256}
     (hf : ∀ i < 2 ^ L, LoadHolds rd tree (2 * i) (digestHalves (g i)).1 ∧
       LoadHolds rd tree (2 * i + 1) (digestHalves (g i)).2) :

@@ -32,7 +32,7 @@ public meta section
 
 namespace LeanVM.Guest.Ref.Elab
 
-open Lean Meta LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
+open Lean Meta LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters Common.Parameters
 
 /-- A numeral. -/
 partial def decNat (e : Expr) : MetaM Nat := do

@@ -34,7 +34,7 @@ point, its copy is it, its running sum grows by it. `vtc_fwblock`: the same for 
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -138,7 +138,7 @@ theorem vtc_selblock (hl : args.length = 21) {w b t pos : ℕ} {prev : Option �
     (hdig : ReadsAt rd (wo w) (offDigits off τ))
     (hw0 : wo (vtSelE w t) = Placement.eqAbove ⟨τ, off⟩ point)
     (hw1 : wo (vtSelE w t + 1) = gen ^ off)
-    (hlow : ∀ i < 16, (rd (Parameters.addressOfIndex i)).isSome) :
+    (hlow : ∀ i < 16, (rd (Common.Parameters.addressOfIndex i)).isSome) :
     (∀ s ∈ vtSelT w b t prev, VSH (coreProgram.Rel rd) rd σv s) ∧
       σv (.n (vtSelE w t)) = Placement.eqAbove ⟨τ, off⟩ point ∧
       σv (.n (vtSelCopy w t prev)) = σv (.n (vtSelE w t)) ∧

@@ -88,7 +88,7 @@ open Iop
 
 namespace Pcs.Whir
 
-open LeanVM.Parameters Polynomial
+open Common.Parameters Polynomial
 
 /-- `⟨u⟩ = Σ_i u_i 2^i`, the integer whose bits are `u`, bit `0` first. -/
 def bitsToNat {κ : ℕ} (u : Fin κ → Bool) : ℕ := ∑ i, (u i).toNat * 2 ^ (i : ℕ)
@@ -124,8 +124,7 @@ end Pcs.Whir
 
 namespace Pcs
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier
-  Polynomial
+open Common.Parameters Common.Parameters Polynomial
 
 /-- The number of lanes of the level-0 commitment: `2^6`. -/
 abbrev laneBits : ℕ := 6
@@ -166,7 +165,7 @@ end Pcs
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters
+open Common.Parameters
 
 /-- The level-0 commitment is the history's only one: `2^(μ−6+R)` leaves of `2^6` words. -/
 def ShapeOK₀ (μ R : ℕ) (cs : List (ℕ × ℕ × Word)) : Prop :=
@@ -177,7 +176,7 @@ end Pcs.Whir.Sound
 
 namespace Pcs
 
-open LeanVM.Parameters
+open Common.Parameters
 
 /-- The batching challenge's error, `(J − 1)·L/|E|`. -/
 noncomputable def eBatchOf (J L : ℕ) : ENNReal := (((J - 1) * L : ℕ) : ENNReal) / Fintype.card E
@@ -188,7 +187,7 @@ end Pcs
 
 namespace Pcs
 
-open LeanVM.Parameters Pcs.Parameters Pcs.Verifier Iop
+open Common.Parameters Pcs.Parameters Pcs.Verifier Iop
 open Pcs.Whir.Sound (ShapeOK₀)
 open Iop (firstWordC)
 

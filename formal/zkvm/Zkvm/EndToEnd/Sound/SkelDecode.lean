@@ -38,7 +38,8 @@ The calculus: `Skel.ret`, `Skel.fail`, a step before a continuation of one skele
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark
+  Common.KeccakHash Common Common.Parameters Common.Transcript
 
 @[expose] public section
 
@@ -252,7 +253,8 @@ calculus's does. Sequencing (`SkelP.bind`) gives the continuation the first part
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+  LeanVM.Protocol.Verifier Pcs.Verifier Common.Grinding Common.Parameters
 
 @[expose] public section
 
@@ -448,7 +450,8 @@ a transcript operation (`computedBytecodeValue`).
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+  LeanVM.Protocol.Verifier Common.Grinding Common.Parameters
 
 @[expose] public section
 
@@ -586,7 +589,10 @@ length (`skel_verifyKeccak`), so the front program's is fixed by the layout (`sk
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
+open Common
+
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+  LeanVM.Protocol.Verifier Pcs.Verifier Common.Grinding Common.Parameters
 
 @[expose] public section
 
@@ -882,7 +888,10 @@ and the cut verifier's body's by the layout and the rate (`skel_veBodyCut`).
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier Pcs.Whir.Sound
+open Common
+
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+  LeanVM.Protocol.Verifier Pcs.Verifier Pcs.Whir.Sound Common.Parameters
 
 @[expose] public section
 
@@ -1063,7 +1072,10 @@ polynomial; the running claims, the verifier's arithmetic, are never computed.
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier Pcs.Whir.Sound
+open Common
+
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+  LeanVM.Protocol.Verifier Pcs.Verifier Pcs.Whir.Sound Common.Parameters
 
 @[expose] public section
 

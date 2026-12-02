@@ -21,7 +21,7 @@ evaluation). `off_block`: its block at the counter `x` holds when, for each `j <
 
 namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 open LeanVM.Protocol.Verifier
 open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
 

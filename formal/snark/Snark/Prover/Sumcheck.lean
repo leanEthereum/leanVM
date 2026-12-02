@@ -24,7 +24,7 @@ import Mathlib.Algebra.Polynomial.BigOperators
 
 namespace Snark.Prover
 
-open LeanVM.Parameters LeanVM.Protocol.Compile Iop Polynomial Iop.Prover
+open Common.Parameters Common.Transcript Iop Polynomial Iop.Prover
 open Snark.SumcheckComplete (coeffsOf PolyLE hSumcheck polyEval_eq_sum)
 
 @[expose] public section
@@ -68,7 +68,7 @@ theorem coeffsOf_eq {d : ℕ} {l : List E} (hl : l.length = d + 1) (hd : d < 2 ^
       (fun x ↦ ?_) ?_
     · simp only [id]
       rw [← hev, eval_polyOfList, hf]
-    · rw [LeanVM.Protocol.card_E]
+    · rw [Common.Parameters.card_E]
       have := natDegree_polyOfList l
       omega
   rw [hc, hQ]

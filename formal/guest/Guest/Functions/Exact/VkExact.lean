@@ -26,7 +26,9 @@ so it is exact (`bitsExp_exact_of_prod`); its other computed hints are pinned by
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen)
+  Common.Parameters
+open Common.Parameters
+open Common.Parameters (gen)
 
 @[expose] public section
 

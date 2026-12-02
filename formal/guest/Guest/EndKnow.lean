@@ -79,6 +79,7 @@ namespace LeanVM.Guest.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Check LeanVM.Node
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Guest.Functions LeanVM.Guest.Functions.Digest
+  Common
 open LeanVM.Guest.Binding
 open scoped ENNReal
 

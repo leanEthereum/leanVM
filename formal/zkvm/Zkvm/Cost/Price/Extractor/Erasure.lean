@@ -26,6 +26,8 @@ that count (`limbInterp_eq`'s `L` vanishes exactly there).
 
 namespace LeanVM.Ram.Price.Ext
 
+open Cost.Ram.Price Cost.Ram.Price.Ext
+
 open LeanVM.Ram.Price
 open Pcs.Whir.Fast (numSubsets)
 
@@ -45,19 +47,19 @@ def limbInterpM (N z : ℕ) : ℕ :=
 
 /-- `laneLimb N QA k l`: a lane's limb on the `2^N` columns (`E.limb` at a variable index through
 the list of the two). -/
-def laneLimbM (N : ℕ) : ℕ := ofFn (2 ^ N) (2 * arrGet + 2 * field + 2 * ctor 2 + loop 2 0) + body
+def laneLimbM (N : ℕ) : ℕ := ofFn (2 ^ N) (2 * arrGet + 2 * Cost.Ram.Price.field + 2 * ctor 2 + loop 2 0) + body
 
 /-- An entry of `locVals`'s first array: the indicator's entry, the product's off `T`. -/
-def locE : ℕ := 2 * field + 2 * arrGet + case + body
+def locE : ℕ := 2 * Cost.Ram.Price.field + 2 * arrGet + case + body
 
 /-- `locVals N T` on `z` columns: `locWht`, the values `0` on `T`. -/
 def locValsM (N z : ℕ) : ℕ :=
-  locWhtM N z + call 2 + word + closure 2 + ofFn (2 ^ N) locE + call 3 + field + ctor 2 + letIn +
+  locWhtM N z + call 2 + word + Cost.Ram.Price.closure 2 + ofFn (2 ^ N) locE + call 3 + Cost.Ram.Price.field + ctor 2 + letIn +
     body
 
 /-- A lane of `erasureInterp`: its two limbs (`Fin.ofNat`) interpolated, the values paired. -/
 def interpLaneM (N z : ℕ) : ℕ :=
-  2 * (2 * field + word + body + call 1 + call 4 + laneLimbM N + call 6 + limbInterpM N z) +
+  2 * (2 * Cost.Ram.Price.field + word + body + call 1 + call 4 + laneLimbM N + call 6 + limbInterpM N z) +
     2 * letIn + ofFn (2 ^ N) (2 * arrGet + ctor 2)
 
 /-- `erasureInterp ht dc n N m QA T` on `z` columns: the locator's values once, the `2^(m+1)`
@@ -72,8 +74,8 @@ def subsetAtM (s : ℕ) : ℕ :=
 
 /-- `badCols m QA cols V` on `s` columns: every lane of a column compared. -/
 def badColsM (m s : ℕ) : ℕ :=
-  closure 4 + loop s (2 * arrOfList 0 + 2 * arrGet + 2 * letIn + 2 * word + 2 * call 2 +
-    closure 3 + loop (2 ^ (m + 1)) 0 + loop (2 ^ (m + 1)) (2 * arrGet + eEq + 2 * case)) +
+  Cost.Ram.Price.closure 4 + loop s (2 * arrOfList 0 + 2 * arrGet + 2 * letIn + 2 * word + 2 * call 2 +
+    Cost.Ram.Price.closure 3 + loop (2 ^ (m + 1)) 0 + loop (2 ^ (m + 1)) (2 * arrGet + eEq + 2 * case)) +
     call 2 + body
 
 /-- `checkStage m QA cols V`. -/
@@ -99,7 +101,7 @@ def subsetDecM (N d m s : ℕ) : ℕ :=
 /-- `erasureDecWith ht dc` on `2^N` columns: `n.log2`, the interpolator's closure,
 `subsetDec`, its subsets of `d + 1` columns. -/
 def erasureDecWithM (N d m s : ℕ) : ℕ :=
-  loop 64 word + closure cap + call 6 + subsetDecM N d m s + body
+  loop 64 word + Cost.Ram.Price.closure cap + call 6 + subsetDecM N d m s + body
 
 /-! ## Bounds -/
 

@@ -33,9 +33,11 @@ level's record appended, whose values the finish rereads (`RecStored`).
 
 namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier Iop Pcs.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest
+  LeanVM.Guest.Functions Common.Parameters
+open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Common
+  Common.KeccakHash
+open LeanVM.Protocol.Verifier Iop Pcs.Verifier Common.Parameters
 
 @[expose] public section
 

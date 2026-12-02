@@ -41,7 +41,7 @@ time. Both rest on facts about the encodings of `Iop.run`, collected here.
 
 namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Snark.KeccakHash LeanVM.Protocol LeanVM.Protocol.Compile
+open Common.Parameters Common Common.KeccakHash Snark.KeccakHash Common.Transcript
 open scoped ENNReal
 
 @[expose] public section

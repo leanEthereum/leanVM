@@ -17,7 +17,7 @@ then the index of their evaluations (`transcriptIndexD`), and the preimage looku
 namespace LeanVM.Ram.Extractor
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open Common.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Sound
 open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AgreementSet LeanVM.Extraction.AgreementSet.Direct
 

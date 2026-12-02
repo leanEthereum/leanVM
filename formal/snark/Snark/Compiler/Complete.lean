@@ -30,7 +30,7 @@ which hold of the stack, with the OOD claim, which holds of it by definition.
 
 namespace Snark
 
-open LeanVM.Parameters Iop LeanVM.Protocol.Verifier
+open Common.Parameters Iop Common.Parameters
 open Iop.Prover
 
 @[expose] public section

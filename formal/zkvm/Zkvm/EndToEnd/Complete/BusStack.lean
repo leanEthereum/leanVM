@@ -40,7 +40,7 @@ block tables:
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.EndToEnd
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.EndToEnd Common.Parameters
 open LeanVM.Protocol.EndToEnd.Front Finset
 
 @[expose] public section

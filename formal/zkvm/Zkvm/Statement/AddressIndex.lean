@@ -17,7 +17,7 @@ both read through them.
 
 namespace LeanVM.Extraction
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Common.Parameters
 
 /-- Insert `g^i ↦ i` into `m`, keyed by the lane of `g^i`, for the `n` indices `i` from `i₀`,
 where `x = g^i₀`: one multiplication and one insertion per index. -/

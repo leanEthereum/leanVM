@@ -47,7 +47,7 @@ namespace Snark.SumcheckComplete
 
 open Iop.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Protocol.Compile Iop
+open Common.Parameters Common.Transcript Iop Common.Grinding
 open Polynomial
 open Iop.Prover (Commits Follows)
 

@@ -20,6 +20,7 @@ companion: `concl_leaf` turns its run, its names and its sites into `Concl`. `le
 namespace LeanVM.Guest.Emit
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+  Common.Parameters
 open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 
 @[expose] public section
@@ -44,7 +45,7 @@ theorem concl_leaf (t : Core.Stmt) {f : St → St} {st : St} {c : CplK.CS} {pre 
     (hb : Grows c.base st) (hg : Grows st (f st))
     (hn : ∀ e, o = .fall e → NmOk (coreOf j).params (pre ++ e) ((H).stmt t st (f st) c).nm)
     (hgood : Good j st (f st) o.evs)
-    (hrun : ∀ {κ : ℕ} (L : MemoryImage κ) (fp : ℕ) (kfps : List ℕ) (hdr : Parameters.E × Parameters.E)
+    (hrun : ∀ {κ : ℕ} (L : MemoryImage κ) (fp : ℕ) (kfps : List ℕ) (hdr : Common.Parameters.E × Common.Parameters.E)
       (ck : List (Opcode → ℕ)), MEnv j L fp σ es vs kfps hdr ck → ScOk X L fp st.sc →
       ∃ (r : Registers K) (c' : Opcode → ℕ), RunC guestProgram L (reg X fp st.pc) r c' ∧
         (∀ op, kS ck (calls pre).length op + c' op ≤ spanC st (f st) op + kS ck (calls (pre ++ o.evs)).length op) ∧
@@ -162,7 +163,7 @@ theorem cellsOfK_get {vs' : List V} {k : ℕ} (hk : k < (cellsOfK cl vs').length
 /-- **A call site's code runs** (`emitCall` without a tail call's copies), its frame's words from
 `MEnv` and the completeness checks: call `i` of the path, `c0` its condition's word. -/
 theorem seg_callSite (S : SEnv j X cl q fin σ es vs) {κ : ℕ} {L : MemoryImage κ} {fp : ℕ} {kfps : List ℕ}
-    {hdr : Parameters.E × Parameters.E} {ck : List (Opcode → ℕ)} (M : MEnv j L fp σ es vs kfps hdr ck)
+    {hdr : Common.Parameters.E × Common.Parameters.E} {ck : List (Opcode → ℕ)} (M : MEnv j L fp σ es vs kfps hdr ck)
     {i : ℕ} {cc : Call} (hci : (calls es)[i]? = some cc)
     (hnamed : ∀ v ∈ cc.args ++ cc.rets, v ∈ namedOf (coreOf j).params es vs)
     {form nfp en oc : ℕ} {stI : St}
@@ -173,7 +174,7 @@ theorem seg_callSite (S : SEnv j X cl q fin σ es vs) {κ : ℕ} {L : MemoryImag
     (hself : Nat.beq (Nat.land form 1) 1 = true → memN (Nat.add 2 cc.args.length) (selfsOf q.selfs cc.f) = true)
     (hsite : siteOk q cc.args cc.rets nfp 0 (Nat.add X.entry (Nat.sub (emitCall form cc.f nfp en oc
       (cellsOfK cl cc.args) (cellsOfK cl cc.rets) stI).pc cc.rets.length)))
-    {c0 : Parameters.E} (hoc : L.read (addressOfIndex fp * addressOfIndex oc) = some c0) (hK : IsInK c0)
+    {c0 : Common.Parameters.E} (hoc : L.read (addressOfIndex fp * addressOfIndex oc) = some c0) (hK : IsInK c0)
     (htk : c0 ≠ 0 → cc.taken = true) (hR0 : c0 = 0 → cc.rets = []) :
     Seg X L fp stI (emitCall form cc.f nfp en oc (cellsOfK cl cc.args) (cellsOfK cl cc.rets) stI)
       (if c0 = 0 then 0 else ck.getD i 0) := by
@@ -382,7 +383,7 @@ theorem leaf_callIf (S : SEnv j X cl q fin σ es vs) (cv : V) (f : FnId) (args :
   rw [hp] at hpre hco
   dsimp only at hpre hco
   unfold CplK.callIfOk at hco
-  have hS := fun {κ : ℕ} (L : MemoryImage κ) (fp : ℕ) {kfps : List ℕ} {hdr : Parameters.E × Parameters.E}
+  have hS := fun {κ : ℕ} (L : MemoryImage κ) (fp : ℕ) {kfps : List ℕ} {hdr : Common.Parameters.E × Common.Parameters.E}
       {ck : List (Opcode → ℕ)} (M : MEnv j L fp σ es vs kfps hdr ck) ↦
     statOk_of (L := L) (fp := fp) S.stat fun p hp' h2 hf ↦ M.frame.stat p hp' h2 (S.fs ▸ hf)
   have hp' := pop_snd hp

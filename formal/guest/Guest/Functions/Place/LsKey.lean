@@ -24,9 +24,11 @@ states `(acc, pw)` from `(0, λ²)` (`resW`), its loops placed after it (`lrsLoo
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 open LeanVM.Guest.Functions.Whir
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 
 @[expose] public section
 

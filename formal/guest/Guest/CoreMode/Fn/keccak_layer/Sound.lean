@@ -19,6 +19,7 @@ import Guest.Data.ValNames.«keccak_layer__L»
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC baseC vw csSub)
 
 public section
@@ -30,9 +31,9 @@ cursor `p + 48 + 2y` words into its stream, with room for `84 + 2y` words. -/
 theorem layCur_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {v : ℕ} (hv : CoreMode.layCur fn = some v) :
-    ∃ p y, σ (.n (valf% «keccak_layer» "step_g")) = Protocol.Verifier.gen ^ (y / Functions.VerifySub.krStep) ∧
-      σ (.n (valf% «keccak_layer» "rem_g")) = Protocol.Verifier.gen ^ (y % Functions.VerifySub.krStep) ∧ y < 32 ∧
-      σ (.n v) = σ (.n (valf% «keccak_layer» "stream")) * Protocol.Verifier.gen ^ (p + 48 + 2 * y) ∧ p + 84 + 2 * y ≤ 8192 := by
+    ∃ p y, σ (.n (valf% «keccak_layer» "step_g")) = Common.Parameters.gen ^ (y / Functions.VerifySub.krStep) ∧
+      σ (.n (valf% «keccak_layer» "rem_g")) = Common.Parameters.gen ^ (y % Functions.VerifySub.krStep) ∧ y < 32 ∧
+      σ (.n v) = σ (.n (valf% «keccak_layer» "stream")) * Common.Parameters.gen ^ (p + 48 + 2 * y) ∧ p + 84 + 2 * y ≤ 8192 := by
   have hn : ∃ first < 2, fn.id = Functions.VerifySub.layerName first ∧ v = Functions.VerifySub.layOff first + 807 := by
     simp only [CoreMode.layCur, Bool.cond_eq_ite, beq_iff_eq] at hv
     split_ifs at hv with h0 h1
@@ -95,12 +96,14 @@ end LeanVM.Guest.EndExec
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.CoreMode (CFun CRes stK stSub GlF setG setG_eq ownG ownG_setG prodW vw capE rep_of
   rep_const idxC baseC valW_baseC)
 open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.Functions (loadHolds_unique)
 open LeanVM.Guest.Res (topAtoms)
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Prover.Exec
 
 public section
@@ -130,7 +133,8 @@ end LeanVM.Guest.EndExec
 namespace LeanVM.Guest.CoreMode.Own.keccak_layer
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 
 public section
 

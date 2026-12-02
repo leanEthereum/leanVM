@@ -12,6 +12,8 @@ statement, the witness) and the decoder's input as a machine value.
 
 namespace LeanVM.Ram.Lang
 
+open Cost.Ram.Lang
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node Common
 

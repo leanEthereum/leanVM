@@ -33,7 +33,7 @@ booleanity (`b * b == b`, or the write-once `bits[i] = b * b`) and a reconstruct
 
 namespace LeanVM.Guest.Value
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Common.Parameters
 
 @[expose] public section
 
@@ -171,7 +171,7 @@ theorem prod_gen_pow_of_bool {n : ℕ} {b : ℕ → E} (hb : ∀ j < n, b j * b 
 
 theorem gen_eq_ofK : gen = ofK g := rfl
 
-theorem gen_pow_eq_ofK (a : ℕ) : gen ^ a = ofK (Parameters.addressOfIndex a) := by
+theorem gen_pow_eq_ofK (a : ℕ) : gen ^ a = ofK (Common.Parameters.addressOfIndex a) := by
   rw [gen_eq_ofK, ← ofK_pow]
 
 theorem gen_ne_zero : gen ≠ 0 := by

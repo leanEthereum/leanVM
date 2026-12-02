@@ -34,7 +34,9 @@ The instances bound the column claims the front phases of `verifyExecutionClaims
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open Common
+
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 

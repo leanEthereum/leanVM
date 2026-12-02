@@ -24,7 +24,7 @@ them.
 
 namespace Iop
 
-open LeanVM.Parameters CompPoly
+open Common.Parameters CompPoly
 
 /-- A column of height `2^n`: the values of a `K`-multilinear on the cube, low bit first. A
 structure rather than an abbreviation so that its oracle interface (`Snark.Piop.Field`) does not
@@ -39,7 +39,7 @@ end Iop
 
 namespace Iop
 
-open LeanVM.Parameters
+open Common.Parameters
 
 /-- A claim on the stack: the weight it puts on the stack, and the value it claims for it. -/
 abbrev StackClaim : Type := (List E → E) × E
@@ -48,7 +48,7 @@ end Iop
 
 namespace Iop
 
-open LeanVM.Parameters
+open Common.Parameters
 
 /-- `Φ` is affine in each coordinate on lists of length `n`. -/
 def IsMultiaffine (n : ℕ) (Φ : List E → E) : Prop :=
@@ -59,7 +59,7 @@ end Iop
 
 namespace Iop
 
-open LeanVM.Parameters LeanVM.Protocol.Compile
+open Common.Parameters Common.Transcript
 
 /-- The cube point of index `x` on `μ` coordinates, bit `0` first, with coordinates `0`/`1`
 in `E`. -/

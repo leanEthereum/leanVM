@@ -27,7 +27,8 @@ the returns (`holdsList_flat_ret`). `AllOk σ ss` is that conjunction over a blo
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Guest.Value LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Guest.Value LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 
@@ -120,7 +121,7 @@ theorem holdsList_flat : ∀ (ss : List Stmt), ss.all Stmt.flat = true → ∀ (
 
 /-- **A dispatch at the selector `g^i`** calls its `i`-th function. -/
 theorem stmtOk_dispatch {x : V} {fs : List FnId} {args rets : List V} {i : ℕ}
-    (hx : σ x = ofK (Parameters.addressOfIndex i)) (hi : i < 2 ^ 64 - 1)
+    (hx : σ x = ofK (Common.Parameters.addressOfIndex i)) (hi : i < 2 ^ 64 - 1)
     (hfl : fs.length < 2 ^ 64 - 1) (h : StmtOk C rd σ (.dispatch x fs args rets)) :
     i < fs.length ∧ C (fs.getD i 0) (args.map σ) (rets.map σ) := by
   obtain ⟨j, hj, hjx, hc⟩ := h

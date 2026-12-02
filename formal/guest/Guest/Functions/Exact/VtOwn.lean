@@ -28,8 +28,10 @@ formula of them (`digits_exact`, `bitsExp_exact`), and the evaluation writes the
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Guest.Functions.Main (MemL)
 
 @[expose] public section

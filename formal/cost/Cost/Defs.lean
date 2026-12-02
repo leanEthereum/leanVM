@@ -7,7 +7,7 @@ public import Cost.Lang.Encoding
 # The RAM simulation's interface
 
 The compiler's machine `Cost.Lang` compiles to the statement's machine, a RAM
-(`Cost/Statement/Machine.lean`, `LeanVM.CostMachine`): `Ram.compile` (`Cost/Compile.lean`). This module
+(`Cost/Statement/Machine.lean`, `Cost.Machine`): `Ram.compile` (`Cost/Compile.lean`). This module
 holds what the compilation and its simulation proof share.
 
 **Memory map** (`Layout`, `layoutOf`). Cells `0` to `15` are registers: `rZero` (never written,
@@ -43,10 +43,12 @@ address, the snippets the compiler is written with
 `store`, priced by its address) and the terms the simulation follows (`InProgram`).
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation)
-open LeanVM.CostMachine (Instruction Program State Op limbs)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation)
+open Cost.Machine
+open Cost.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
 
@@ -277,4 +279,4 @@ def InProgram (P : MachineProgram) (t : Term) : Prop :=
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

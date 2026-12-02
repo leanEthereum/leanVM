@@ -23,7 +23,8 @@ import Guest.Data.ValNames.«main_loop4»
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Verifier Common.Parameters
 open LeanVM.Guest.Functions.Digest (valid_holds words_heap monoIs monoIs_sound genMulOk genMul_sound isAddAt add_sound
   atomsIn atoms_of_flat holdsList_flat)
 

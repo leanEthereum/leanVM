@@ -210,9 +210,9 @@ info: 'LeanVM.Guest.Completeness.freshClaim_holds_of_leanVmVerifier' depends on 
 
 /-- **The guest's end theorems**, `Guest/Statement/Theorems.lean`, at the compiled decoder `PD`,
 from its facts (`DecoderFacts`, for the proofs' decoder `LeanVM.Guest.End.decode`). -/
-theorem Guest.theorems_hold_of {PD : LeanVM.Ram.Lang.MachineProgram}
+theorem Guest.theorems_hold_of {PD : Cost.Ram.Lang.MachineProgram}
     (FD : LeanVM.Ram.End.DecoderFacts PD fun t ↦ LeanVM.Guest.End.decode t.memory) :
-    Guest.Statement.Theorems (guestWitnessDecoder := LeanVM.Ram.compile PD) where
+    Guest.Statement.Theorems (guestWitnessDecoder := Cost.Ram.compile PD) where
   guestKnowledgeSoundness := LeanVM.Ram.End.guestKnowledge_of_decode FD
   statementDigestBinds := LeanVM.Guest.Binding.digest_binds
   guestExecutionComplete := LeanVM.Guest.EndExec.guestExecution_complete_holds

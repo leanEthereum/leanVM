@@ -32,7 +32,7 @@ What the compiler computes in `F128` while folding (`crates/zkdsl_compiler/src/l
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 @[expose] public section
 
@@ -120,7 +120,7 @@ def byteWord (pos v : Nat) : E :=
   if byte < 8 then word w 0 else word 0 w
 
 /-- A cell holding the padding's first byte at its start (`keccak_pad_value`). -/
-def keccakPadValue : E := word Protocol.KeccakHash.padFirst.toNat 0
+def keccakPadValue : E := word Common.KeccakHash.padFirst.toNat 0
 
 end
 end LeanVM.Guest

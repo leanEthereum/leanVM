@@ -32,7 +32,9 @@ open Iop Iop.Proof
 
 namespace LeanVM.Protocol.Compile
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open Common Common.Transcript
+
+open Common.Parameters Common Common.KeccakHash
 
 /-! ## The proof's wire encoding (`crates/verifier/src/wire.rs`)
 
@@ -89,7 +91,7 @@ def readBytes (length : ℕ) (input : Bytes) : Option (Bytes × Bytes) :=
 
 /-- `Reader::u32`: a little-endian 32-bit word. -/
 def readU32 (input : Bytes) : Option (ℕ × Bytes) :=
-  (readBytes 4 input).map fun (head, rest) ↦ ((KeccakHash.littleEndianLane head 0).toNat, rest)
+  (readBytes 4 input).map fun (head, rest) ↦ ((Common.KeccakHash.littleEndianLane head 0).toNat, rest)
 
 /-- `count` little-endian 32-bit words, in order. -/
 def readU32s : (count : ℕ) → Bytes → Option (List ℕ × Bytes)
@@ -102,13 +104,13 @@ def readU32s : (count : ℕ) → Bytes → Option (List ℕ × Bytes)
 /-- `Reader::words`: `count` words of `K`, each eight little-endian bytes. -/
 def readWords (count : ℕ) (input : Bytes) : Option (List K × Bytes) :=
   (readBytes (8 * count) input).map fun (head, rest) ↦
-    ((List.range count).map fun i ↦ K.ofLane (KeccakHash.littleEndianLane head i), rest)
+    ((List.range count).map fun i ↦ K.ofLane (Common.KeccakHash.littleEndianLane head i), rest)
 
 /-- `Reader::hash`: a digest, its 32 bytes. -/
 def readDigest (input : Bytes) : Option (Digest256 × Bytes) :=
   (readBytes 32 input).map fun (head, rest) ↦
-    (#v[KeccakHash.littleEndianLane head 0, KeccakHash.littleEndianLane head 1,
-      KeccakHash.littleEndianLane head 2, KeccakHash.littleEndianLane head 3], rest)
+    (#v[Common.KeccakHash.littleEndianLane head 0, Common.KeccakHash.littleEndianLane head 1,
+      Common.KeccakHash.littleEndianLane head 2, Common.KeccakHash.littleEndianLane head 3], rest)
 
 /-- `count` digests, in order. -/
 def readDigests : (count : ℕ) → Bytes → Option (List Digest256 × Bytes)
@@ -254,7 +256,7 @@ end LeanVM.Protocol.Compile
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open Common.Parameters Common LeanVM.Protocol LeanVM.Protocol.Compile Common.Transcript
 
 /-! ## The proof's wire encoding (`Proof::to_bytes`, `crates/verifier/src/wire.rs`)
 
@@ -265,12 +267,12 @@ decoding's bounds and every count fits in 32 bits; here a count is written modul
 first path of a phase gives its height and leaf width (none for no path, where the Rust panics).
 -/
 
-open LeanVM.Protocol.KeccakHash in
+open Common.KeccakHash in
 /-- `write_u32`: the four little-endian bytes of a count, modulo `2^32` (`wire.rs`). -/
 def u32Bytes (value : ℕ) : List UInt8 :=
   (List.range 4).map fun k ↦ UInt8.ofNat (value / 256 ^ k)
 
-open LeanVM.Protocol.KeccakHash in
+open Common.KeccakHash in
 /-- `write_phase` (`wire.rs`): the queries' count and positions, in sampling order; the
 height, the leaf width and the row width, the leaf width less the leading zero words every distinct
 leaf has; the leaf at each distinct position, ascending (the first path at it), as its last

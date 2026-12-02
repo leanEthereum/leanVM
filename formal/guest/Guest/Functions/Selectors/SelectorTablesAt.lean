@@ -26,6 +26,7 @@ on the honest valuation `stVal` (`st_sholds`), every load in the point's runs or
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 

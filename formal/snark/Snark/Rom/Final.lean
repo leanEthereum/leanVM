@@ -4,7 +4,7 @@ public import Snark.Rom.Potential
 public import Snark.Rom.History
 
 -- LeanVM/Protocol/Compile/Rom/Known.lean
-open Iop LeanVM.Protocol LeanVM.Protocol.Compile
+open Iop Common.Transcript Common
 
 section
 
@@ -35,7 +35,7 @@ final inequality (`Snark.Rom.Final`) uses.
 
 namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.KeccakHash
 
 @[expose] public section
 
@@ -547,7 +547,7 @@ factor is the proof of work's result on its third lane, `1`.
 
 namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.KeccakHash
 open scoped ENNReal
 
 @[expose] public section
@@ -561,10 +561,10 @@ variable {X : Type} {σ : Seeds X} {P : VerifierProgram Bool}
 
 theorem absorb_option (F : KeccakState → Option KeccakState) (sp : Sponge) (x : E) (tag : ℕ)
     (sp' : Sponge) :
-    Compile.absorb (m := Option) F sp x tag = some sp' ↔
+    Common.Transcript.absorb (m := Option) F sp x tag = some sp' ↔
       if sp.pending.length = 4 then ∃ u, F (duplexInput sp) = some u ∧ sp' = ⟨u, [(x, tag)], sp.ground⟩
       else sp' = { sp with pending := sp.pending ++ [(x, tag)] } := by
-  unfold Compile.absorb duplex
+  unfold Common.Transcript.absorb duplex
   split
   · rename_i h4
     simp only [rateScalars] at h4
@@ -600,7 +600,7 @@ first two lanes the challenge kept for the next squeeze. -/
 theorem absorbNonce_option (F : KeccakState → Option KeccakState) (sp : Sponge) (n : E)
     (r : UInt64 × Sponge) :
     absorbNonce (m := Option) F sp n = some r ↔
-      ∃ sp1, Compile.absorb (m := Option) F sp n dsPowNonce = some sp1 ∧
+      ∃ sp1, Common.Transcript.absorb (m := Option) F sp n dsPowNonce = some sp1 ∧
         ∃ u, F (duplexInput sp1) = some u ∧
           r = (Keccak.lane u 2, ⟨u, [], some (challengeOf u)⟩) := by
   unfold absorbNonce duplex
@@ -776,7 +776,7 @@ theorem absorb_step {ℓ : Log} (hf : ¬ Fail σ ℓ) {sp : Sponge} {h₀ h₁ :
     (hc : consume (extract (lookH ℓ)) h₀ pos₀ sp.pending = .done h₁ pos₁)
     (habs : ∀ p₁, pos₁ = .node p₁ → ∃ h' q, settle h₁ p₁ = some (h', q) ∧ Absorbs q)
     {x : E} {tag : ℕ} (htag : tag = 1 ∨ tag = 4) {sp' : Sponge}
-    (ha : Compile.absorb (m := Option) (lookF ℓ) sp x tag = some sp') :
+    (ha : Common.Transcript.absorb (m := Option) (lookF ℓ) sp x tag = some sp') :
     ValidPending sp'.pending ∧ sp'.pending ≠ [] ∧ sp'.ground = sp.ground ∧
       ∃ h₀' pos₀', Known σ P ℓ (capOf sp'.state) (h₀', pos₀') ∧
         consume (extract (lookH ℓ)) h₀' pos₀' sp'.pending =

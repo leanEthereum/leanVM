@@ -29,7 +29,8 @@ square-and-multiply steps compute `x^e`, `e` the digits' value.
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Guest.Value LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Guest.Value LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 

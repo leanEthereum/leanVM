@@ -30,7 +30,7 @@ module proves the two agree where the verifier calls them:
 
 namespace Snark.Gadgets
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop CompPoly CMlPolynomialEval
+open Common.Parameters Common.Parameters Iop CompPoly CMlPolynomialEval
 
 @[expose] public section
 

@@ -30,7 +30,9 @@ arguments, its precondition and regions holding.
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol Iop Snark LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+  Common.Parameters
+open LeanVM.Protocol Iop Snark LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+  LeanVM.Protocol.Verifier Pcs.Verifier Common Common.Parameters
 open LeanVM.Node LeanVM.Guest.Memory
 
 @[expose] public section

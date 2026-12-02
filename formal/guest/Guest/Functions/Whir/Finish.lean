@@ -28,7 +28,8 @@ weights `eqEval_prod`) and the lane's low part at the tail challenges (`fold_fin
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier Iop Pcs.Verifier
+  Common.Parameters
+open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier Iop Pcs.Verifier Common.Parameters
 
 @[expose] public section
 

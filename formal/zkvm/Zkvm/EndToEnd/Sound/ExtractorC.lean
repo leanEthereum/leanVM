@@ -25,8 +25,11 @@ the low parts are the inverse transforms of the values (`lowMsg_eq_novelInvE`).
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Pcs.Whir.Sound
-  LeanVM.Protocol.Whir.Params Pcs.Whir.Params LeanVM.Protocol.KeccakHash
+open Common
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark
+  LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Pcs.Whir.Sound LeanVM.Protocol.Whir.Params
+  Pcs.Whir.Params Common.KeccakHash Common Common.Transcript
 open _root_.Pcs (laneBits)
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 open Polynomial

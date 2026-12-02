@@ -13,10 +13,13 @@ below `2^64`, fewer than `2^40` of them (`Marks`).
 
 namespace LeanVM.Ram.Price.Dec
 
+open Cost.Ram.Price
+
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext
-open LeanVM.Ram.Auto LeanVM.Ram.Auto.LeanVM.Guest.Fast
+open Cost.Ram.Auto Cost.Ram.Auto.LeanVM.Guest.Fast
 open LeanVM.Guest.Fast
-open LeanVM.Ram.Lang (PrimitiveOperation)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (PrimitiveOperation)
 
 @[expose] public section
 

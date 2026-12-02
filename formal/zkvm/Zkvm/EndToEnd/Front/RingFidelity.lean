@@ -38,7 +38,10 @@ words is pcs's (`Pcs.RingClaimHolds`, `Pcs/Ring/Reduction.lean`):
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Pcs.Verifier Pcs.Ring LeanVM.Protocol.KeccakGkr Pcs Snark.Gadgets
+open Pcs.Ring
+
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Pcs.Verifier Pcs.Ring LeanVM.Protocol.KeccakGkr
+  Pcs Snark.Gadgets Common.Parameters
 open LeanVM.Semantics LeanVM.Protocol.LeanIsa
 
 @[expose] public section
@@ -116,7 +119,7 @@ theorem eqAbove_mul_boolPoint {v off μ x : ℕ} (hfit : off + 2 ^ v ≤ 2 ^ μ)
   have hxv : x / 2 ^ v < 2 ^ (μ - v) := Nat.div_lt_of_lt_mul (by rw [← hpow]; exact hx)
   simp only [Placement.eqAbove, Snark.length_boolPoint, selectorPoint_eq_boolPoint,
     Nat.shiftRight_eq_div_pow, drop_boolPoint]
-  rw [Complete.eqEval_boolPoint_boolPoint _ _ _ hoff hxv, take_boolPoint μ v x hv, boolPoint_mod]
+  rw [Snark.Piop.eqEval_boolPoint_boolPoint _ _ _ hoff hxv, take_boolPoint μ v x hv, boolPoint_mod]
   by_cases h : x / 2 ^ v = off / 2 ^ v
   · simp [h]
   · simp [h, Ne.symm h]

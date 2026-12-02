@@ -36,7 +36,8 @@ The run's algebra: `runPure_bind` (a sequence runs as its first program, then th
 namespace LeanVM.Extraction.Fast
 
 open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
-open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.KeccakHash LeanVM.Extraction
+  Common Common.Parameters Common.Transcript
+open LeanVM.Protocol.Verifier Pcs.Verifier Common.KeccakHash LeanVM.Extraction
 
 public section
 
@@ -103,8 +104,8 @@ theorem runPure_liftOption {α : Type} (o : Option α) (s : VerifierProgramState
 
 /-- `absorb` with every permutation answered by `default`: a full queue is replaced by the
 default state with an empty queue, then the scalar joins the queue. -/
-@[expose] def absorbPure (sp : Compile.Sponge) (x : E) (tag : ℕ) : Compile.Sponge :=
-  let sp : Compile.Sponge := if sp.pending.length = rateScalars then ⟨default, [], sp.ground⟩ else sp
+@[expose] def absorbPure (sp : Common.Transcript.Sponge) (x : E) (tag : ℕ) : Common.Transcript.Sponge :=
+  let sp : Common.Transcript.Sponge := if sp.pending.length = rateScalars then ⟨default, [], sp.ground⟩ else sp
   { sp with pending := sp.pending ++ [(x, tag)] }
 
 /-- Read `n` prover scalars, each absorbed with `dsObserve` (`VerifierProgram.readScalars`). -/
@@ -130,8 +131,8 @@ theorem runPure_readScalars (n : ℕ) (s : VerifierProgramState) :
       | none =>
         have h1 : runPure VerifierProgram.readScalar ⟨⟨st0, pend, none⟩, x :: xs, os, roots⟩ =
             some (x, ⟨absorbPure ⟨st0, pend, none⟩ x dsObserve, xs, os, roots⟩) := by
-          simp only [runPure, VerifierProgram.readScalar, Iop.run, Compile.absorb,
-            Compile.duplex, absorbPure]
+          simp only [runPure, VerifierProgram.readScalar, Iop.run, Common.Transcript.absorb,
+            Common.Transcript.duplex, absorbPure]
           split <;> rfl
         show runPure (VerifierProgram.readScalar >>= fun y ↦ VerifierProgram.readScalars n >>= fun ys
             ↦ pure (y :: ys)) ⟨⟨st0, pend, none⟩, x :: xs, os, roots⟩ = _
@@ -166,8 +167,8 @@ theorem runPure_readCommitment (height width : ℕ) (s : VerifierProgramState) :
   · cases gr with
     | some c => simp only [runPure, VerifierProgram.readCommitment, Iop.run, commitPure]; rfl
     | none =>
-      simp only [runPure, VerifierProgram.readCommitment, Iop.run, commitPure, Compile.absorb,
-        Compile.duplex, absorbPure]
+      simp only [runPure, VerifierProgram.readCommitment, Iop.run, commitPure, Common.Transcript.absorb,
+        Common.Transcript.duplex, absorbPure]
       simp [Id.run, bind, pure]
       split_ifs <;> simp_all
 
@@ -230,7 +231,7 @@ theorem afterRootDirect_eq (bytecode : List K) (π : Proof) :
 /-! ## The announced shape -/
 
 /-- `readPure` reads only the sponge and the stream: the openings and the roots are carried. -/
-theorem readPure_carry (n : ℕ) (sp : Compile.Sponge) (st : List E) (os os' : List (List Opening))
+theorem readPure_carry (n : ℕ) (sp : Common.Transcript.Sponge) (st : List E) (os os' : List (List Opening))
     (rs rs' : List (Digest256 × ℕ × ℕ)) :
     readPure n ⟨sp, st, os', rs'⟩ =
       (readPure n ⟨sp, st, os, rs⟩).map fun r ↦ (r.1, ⟨r.2.sponge, r.2.stream, os', rs'⟩) := by
@@ -250,7 +251,7 @@ theorem readPure_carry (n : ℕ) (sp : Compile.Sponge) (st : List E) (os os' : L
         cases readPure n ⟨absorbPure ⟨st0, pend, none⟩ x dsObserve, xs, os, rs⟩ <;> rfl
 
 /-- `readSizesPure` reads only the sponge and the stream. -/
-theorem readSizesPure_carry (bytecode : List K) (sp : Compile.Sponge) (st : List E)
+theorem readSizesPure_carry (bytecode : List K) (sp : Common.Transcript.Sponge) (st : List E)
     (os os' : List (List Opening)) (rs rs' : List (Digest256 × ℕ × ℕ)) :
     readSizesPure bytecode ⟨sp, st, os', rs'⟩ =
       (readSizesPure bytecode ⟨sp, st, os, rs⟩).map

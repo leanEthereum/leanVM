@@ -23,9 +23,9 @@ permutation of its own, except after a grind: a nonce is absorbed and permuted a
 permutation's third lane is the proof of work and its first two the next challenge, kept until it is
 squeezed (`ground`). The initial state is the verifier's seed. -/
 
-namespace LeanVM.Protocol.Compile
+namespace Common.Transcript
 
-open LeanVM.Parameters LeanVM.Semantics
+open Common.Parameters Common
 
 /-- The tag of a scalar the prover sent. -/
 def dsObserve : ℕ := 1
@@ -100,11 +100,11 @@ def absorbNonce (sponge : Sponge) (nonce : E) : m (UInt64 × Sponge) := do
 
 end Duplex
 
-end LeanVM.Protocol.Compile
+end Common.Transcript
 
-namespace LeanVM.Protocol.Compile
+namespace Common.Transcript
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.KeccakHash
 
 /-- Byte strings, the hash's inputs. -/
 abbrev Bytes : Type := List UInt8
@@ -176,6 +176,6 @@ def openPhase (root : Digest256) (height width : ℕ) (positions : List ℕ) (ph
 
 end Run
 
-end LeanVM.Protocol.Compile
+end Common.Transcript
 
 end

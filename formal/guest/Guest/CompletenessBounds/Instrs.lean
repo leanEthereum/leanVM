@@ -29,7 +29,7 @@ namespace LeanVM.Guest.Budget
 open LeanVM.Guest.Completeness
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash Common
 open LeanVM.Guest.End (Linear work)
 open LeanVM.Guest.Functions.Main (hm hData hData_bounds coverage_eq xPlan sPlan)
 

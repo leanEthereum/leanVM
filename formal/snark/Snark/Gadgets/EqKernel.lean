@@ -28,7 +28,7 @@ CompPoly's `lagrangeBasis` (`fingerprintWeights`).
 
 namespace Snark.Gadgets
 
-open LeanVM.Parameters Iop CompPoly CMlPolynomialEval
+open Common.Parameters Iop CompPoly CMlPolynomialEval
 
 @[expose] public section
 

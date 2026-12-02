@@ -25,7 +25,8 @@ instruction there.
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.BytecodeLevel
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  LeanVM.Guest.BytecodeLevel Common.Parameters
 open LeanVM.Guest.Check (getF)
 
 public section
@@ -36,7 +37,7 @@ theorem tailF_of {κ : ℕ} {L : MemoryImage κ} {j fp : ℕ} {σ : Val} {es : L
     (hw : walk σ (coreOf j).body = .ret es vs) {i : ℕ} {c : Call} (hc : (calls es)[i]? = some c)
     (hi : i + 1 = (calls es).length) {off oc od q : ℕ} (hcode : (fnOf j).code[off]? = some (.jump oc od q))
     (hnx : (ctxOf j).nextAt q = true) :
-    CoreMode.Rd L fp q = some (ofK (Parameters.g ^ (fp + fsN j))) ∧
+    CoreMode.Rd L fp q = some (ofK (Common.Parameters.g ^ (fp + fsN j))) ∧
       CoreMode.Rd L (fp + fsN j) 0 = CoreMode.Rd L fp 0 ∧ CoreMode.Rd L (fp + fsN j) 1 = CoreMode.Rd L fp 1 ∧
       ∀ k (hk : k < c.args.length), CoreMode.Rd L (fp + fsN j) (2 + k) = some (σ c.args[k]) := by
   have hrd : ∀ x o, CoreMode.Rd L x o = cellAt L x o := fun x o ↦ by

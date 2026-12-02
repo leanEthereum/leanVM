@@ -26,11 +26,16 @@ limbs and every primitive costs at most `num` (`op_le_three`).
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto.LeanVM.Ram.Lang.Flat Snark
-open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.Ram.Lang.Flat LeanVM.Ram.Lang.Parse LeanVM.Parameters LeanVM.Semantics
-open LeanVM.Protocol LeanVM.Protocol.Compile Iop Common
-open LeanVM.CostMachine (Op limbs)
+open Cost.Ram Cost.Ram.Price
+
+open LeanVM.Ram.Price Cost.Ram.Auto.LeanVM.Ram.Lang.Flat Snark
+open Cost.Ram.Lang
+open Cost.Ram.Lang (PrimitiveOperation)
+open LeanVM.Ram.Lang.Flat LeanVM.Ram.Lang.Parse LeanVM.Parameters LeanVM.Semantics Common
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Compile Iop Common Common.Transcript
+open Cost.Machine
+open Cost.Machine (Op limbs)
 
 @[expose] public section
 
@@ -38,7 +43,7 @@ open LeanVM.CostMachine (Op limbs)
 
 /-- Below `2^192`: at most three limbs. -/
 theorem limbs_le_three {n : ℕ} (h : n < 2 ^ 192) : limbs n ≤ 3 :=
-  (LeanVM.Ram.Lang.limbs_le_iff (L := 3) (by omega)).2 h
+  (Cost.Ram.Lang.limbs_le_iff (L := 3) (by omega)).2 h
 
 /-- A primitive but `·`, `/`, `%`, `|||`, `<<<` and the carry-less product, on numbers whose sum
 is below `2^192`: at most `num`. -/
@@ -125,7 +130,7 @@ macro "tags" : tactic => `(tactic| simp (config := { failIfUnchanged := false })
 
 /-! ## Words -/
 
-theorem readU64_price {i : ℕ} {x : UInt64} (h : At A i (CostMachine.encode x))
+theorem readU64_price {i : ℕ} {x : UInt64} (h : At A i (Cost.Machine.encode x))
     (hA : A.size < 2 ^ 190) : readU64.c0.price A i ≤ 320 := by
   have hs := at_le_size h
   have hx := x.toNat_lt
@@ -136,7 +141,7 @@ theorem readU64_price {i : ℕ} {x : UInt64} (h : At A i (CostMachine.encode x))
   ops3
   kit_omega [read_atoms]
 
-theorem readK_price {i : ℕ} {x : K} (h : At A i (CostMachine.encode x))
+theorem readK_price {i : ℕ} {x : K} (h : At A i (Cost.Machine.encode x))
     (hA : A.size < 2 ^ 190) : readK.c0.price A i ≤ 320 := by
   have hs := at_le_size h
   have hx := x.lane.toNat_lt
@@ -147,7 +152,7 @@ theorem readK_price {i : ℕ} {x : K} (h : At A i (CostMachine.encode x))
   ops3
   kit_omega [read_atoms]
 
-theorem readBool_price {i : ℕ} {x : Bool} (h : At A i (CostMachine.encode x))
+theorem readBool_price {i : ℕ} {x : Bool} (h : At A i (Cost.Machine.encode x))
     (hA : A.size < 2 ^ 190) : readBool.c0.price A i ≤ 340 := by
   have hs := at_le_size h
   simp only [len_bool] at hs
@@ -165,9 +170,9 @@ theorem readBool_price {i : ℕ} {x : Bool} (h : At A i (CostMachine.encode x))
     ops3
     kit_omega [read_atoms]
 
-theorem readE_price {i : ℕ} {x : E} (h : At A i (CostMachine.encode x))
+theorem readE_price {i : ℕ} {x : E} (h : At A i (Cost.Machine.encode x))
     (hA : A.size < 2 ^ 190) : readE.c0.price A i ≤ 1100 := by
-  change At A i (CostMachine.encode (x.limb 0) ++ CostMachine.encode (x.limb 1)) at h
+  change At A i (Cost.Machine.encode (x.limb 0) ++ Cost.Machine.encode (x.limb 1)) at h
   rw [At.append, len_k] at h
   rw [readE.c0.price_eq, readK_at h.1, len_k]
   dsimp only
@@ -180,9 +185,9 @@ theorem readE_price {i : ℕ} {x : E} (h : At A i (CostMachine.encode x))
 /-! ## Values in a row -/
 
 /-- Each value's encoding has at least one number: as many values as numbers, at most. -/
-theorem length_le_flatMap {α : Type} [CostMachine.Encode α]
-    (hpos : ∀ x : α, 1 ≤ (CostMachine.encode x).length) :
-    ∀ l : List α, l.length ≤ (l.flatMap CostMachine.encode).length
+theorem length_le_flatMap {α : Type} [Cost.Machine.Encode α]
+    (hpos : ∀ x : α, 1 ≤ (Cost.Machine.encode x).length) :
+    ∀ l : List α, l.length ≤ (l.flatMap Cost.Machine.encode).length
   | [] => le_rfl
   | x :: l => by
     have := hpos x
@@ -192,13 +197,13 @@ theorem length_le_flatMap {α : Type} [CostMachine.Encode α]
 
 /-- **A loop over values in a row** whose step costs at most `c` per number of the value it reads
 (its own price included), and `z` at the end: `c` per number. -/
-theorem loop_price {α : Type} [CostMachine.Encode α] (M : ℕ → ℕ → ℕ) (c z : ℕ)
+theorem loop_price {α : Type} [Cost.Machine.Encode α] (M : ℕ → ℕ → ℕ) (c z : ℕ)
     (h0 : ∀ i, M 0 i ≤ z)
-    (h1 : ∀ (x : α) (xs : List α) i, At A i (CostMachine.encode x ++ xs.flatMap CostMachine.encode) →
+    (h1 : ∀ (x : α) (xs : List α) i, At A i (Cost.Machine.encode x ++ xs.flatMap Cost.Machine.encode) →
       M (xs.length + 1) i ≤
-        c * (CostMachine.encode x).length + M xs.length (i + (CostMachine.encode x).length)) :
-    ∀ (l : List α) i, At A i (l.flatMap CostMachine.encode) →
-      M l.length i ≤ c * (l.flatMap CostMachine.encode).length + z
+        c * (Cost.Machine.encode x).length + M xs.length (i + (Cost.Machine.encode x).length)) :
+    ∀ (l : List α) i, At A i (l.flatMap Cost.Machine.encode) →
+      M l.length i ≤ c * (l.flatMap Cost.Machine.encode).length + z
   | [], i, _ => by simpa using h0 i
   | x :: xs, i, h => by
     rw [List.flatMap_cons] at h
@@ -212,8 +217,8 @@ theorem loop_price {α : Type} [CostMachine.Encode α] (M : ℕ → ℕ → ℕ)
 macro "loop_zero" : tactic => `(tactic| (simp only [Nat.rec_zero]; ops3; kit_omega [read_atoms]))
 
 theorem readKs_price (hA : A.size < 2 ^ 190) :
-    ∀ (l : List K) i, At A i (l.flatMap CostMachine.encode) →
-      readKs.c0.price A l.length i ≤ 900 * (l.flatMap CostMachine.encode).length + 200 :=
+    ∀ (l : List K) i, At A i (l.flatMap Cost.Machine.encode) →
+      readKs.c0.price A l.length i ≤ 900 * (l.flatMap Cost.Machine.encode).length + 200 :=
   loop_price (fun n i ↦ readKs.c0.price A n i) 900 200
     (fun i ↦ by rw [readKs.c0.price_eq]; loop_zero) fun x xs i h ↦ by
       have hs := at_le_size h
@@ -227,8 +232,8 @@ theorem readKs_price (hA : A.size < 2 ^ 190) :
       kit_omega [read_atoms]
 
 theorem readU64s_price (hA : A.size < 2 ^ 190) :
-    ∀ (l : List UInt64) i, At A i (l.flatMap CostMachine.encode) →
-      readU64s.c0.price A l.length i ≤ 900 * (l.flatMap CostMachine.encode).length + 200 :=
+    ∀ (l : List UInt64) i, At A i (l.flatMap Cost.Machine.encode) →
+      readU64s.c0.price A l.length i ≤ 900 * (l.flatMap Cost.Machine.encode).length + 200 :=
   loop_price (fun n i ↦ readU64s.c0.price A n i) 900 200
     (fun i ↦ by rw [readU64s.c0.price_eq]; loop_zero) fun x xs i h ↦ by
       have hs := at_le_size h
@@ -242,8 +247,8 @@ theorem readU64s_price (hA : A.size < 2 ^ 190) :
       kit_omega [read_atoms]
 
 theorem readEs_price (hA : A.size < 2 ^ 190) :
-    ∀ (l : List E) i, At A i (l.flatMap CostMachine.encode) →
-      readEs.c0.price A l.length i ≤ 900 * (l.flatMap CostMachine.encode).length + 200 :=
+    ∀ (l : List E) i, At A i (l.flatMap Cost.Machine.encode) →
+      readEs.c0.price A l.length i ≤ 900 * (l.flatMap Cost.Machine.encode).length + 200 :=
   loop_price (fun n i ↦ readEs.c0.price A n i) 900 200
     (fun i ↦ by rw [readEs.c0.price_eq]; loop_zero) fun x xs i h ↦ by
       have hs := at_le_size h
@@ -258,11 +263,11 @@ theorem readEs_price (hA : A.size < 2 ^ 190) :
 
 /-! ## Vectors -/
 
-theorem readK4_price {i : ℕ} {f : Fin 4 → K} (h : At A i (CostMachine.encode f))
+theorem readK4_price {i : ℕ} {f : Fin 4 → K} (h : At A i (Cost.Machine.encode f))
     (hA : A.size < 2 ^ 190) : readK4.c0.price A i ≤ 4300 := by
   have hs := at_le_size h
-  have hl : ((List.ofFn f).flatMap CostMachine.encode).length = 4 := len_k4 f
-  change At A i ((List.ofFn f).flatMap CostMachine.encode) at h
+  have hl : ((List.ofFn f).flatMap Cost.Machine.encode).length = 4 := len_k4 f
+  change At A i ((List.ofFn f).flatMap Cost.Machine.encode) at h
   have hr := readKs_at h
   have hc := readKs_price hA _ _ h
   rw [List.length_ofFn] at hr hc
@@ -271,9 +276,9 @@ theorem readK4_price {i : ℕ} {f : Fin 4 → K} (h : At A i (CostMachine.encode
   ops3
   kit_omega [read_atoms]
 
-theorem readState_price {i : ℕ} {x : KeccakState} (h : At A i (CostMachine.encode x))
+theorem readState_price {i : ℕ} {x : KeccakState} (h : At A i (Cost.Machine.encode x))
     (hA : A.size < 2 ^ 190) : readState.c0.price A i ≤ 23800 := by
-  have hl : (x.toList.flatMap CostMachine.encode).length = 25 := by
+  have hl : (x.toList.flatMap Cost.Machine.encode).length = 25 := by
     rw [← CostMachine.encode_vector]; exact len_state x
   rw [CostMachine.encode_vector] at h
   have hs := at_le_size h
@@ -285,9 +290,9 @@ theorem readState_price {i : ℕ} {x : KeccakState} (h : At A i (CostMachine.enc
   ops3
   kit_omega [read_atoms]
 
-theorem readDigest_price {i : ℕ} {x : Digest256} (h : At A i (CostMachine.encode x))
+theorem readDigest_price {i : ℕ} {x : Digest256} (h : At A i (Cost.Machine.encode x))
     (hA : A.size < 2 ^ 190) : readDigest.c0.price A i ≤ 4300 := by
-  have hl : (x.toList.flatMap CostMachine.encode).length = 4 := by
+  have hl : (x.toList.flatMap Cost.Machine.encode).length = 4 := by
     rw [← CostMachine.encode_vector]; exact len_digest x
   rw [CostMachine.encode_vector] at h
   have hs := at_le_size h
@@ -300,8 +305,8 @@ theorem readDigest_price {i : ℕ} {x : Digest256} (h : At A i (CostMachine.enco
   kit_omega [read_atoms]
 
 theorem readDigests_price (hA : A.size < 2 ^ 190) :
-    ∀ (l : List Digest256) i, At A i (l.flatMap CostMachine.encode) →
-      readDigests.c0.price A l.length i ≤ 1300 * (l.flatMap CostMachine.encode).length + 200 :=
+    ∀ (l : List Digest256) i, At A i (l.flatMap Cost.Machine.encode) →
+      readDigests.c0.price A l.length i ≤ 1300 * (l.flatMap Cost.Machine.encode).length + 200 :=
   loop_price (fun n i ↦ readDigests.c0.price A n i) 1300 200
     (fun i ↦ by rw [readDigests.c0.price_eq]; loop_zero) fun x xs i h ↦ by
       have hs := at_le_size h
@@ -316,7 +321,7 @@ theorem readDigests_price (hA : A.size < 2 ^ 190) :
 
 /-! ## Instructions -/
 
-theorem readDeref_price {i : ℕ} {x : DerefMode} (h : At A i (CostMachine.encode x))
+theorem readDeref_price {i : ℕ} {x : DerefMode} (h : At A i (Cost.Machine.encode x))
     (hA : A.size < 2 ^ 190) : readDeref.c0.price A i ≤ 600 := by
   have hs := at_le_size h
   simp only [len_deref] at hs
@@ -330,7 +335,7 @@ theorem readDeref_price {i : ℕ} {x : DerefMode} (h : At A i (CostMachine.encod
   · change At A i [2] at h
     rw [get_at h]; dsimp only; tags; ops3; kit_omega [read_atoms]
 
-theorem readKOut_price {i : ℕ} {x : KeccakOutputCells} (h : At A i (CostMachine.encode x))
+theorem readKOut_price {i : ℕ} {x : KeccakOutputCells} (h : At A i (Cost.Machine.encode x))
     (hA : A.size < 2 ^ 190) : readKOut.c0.price A i ≤ 600 := by
   have hs := at_le_size h
   simp only [len_kout] at hs
@@ -344,10 +349,10 @@ theorem readKOut_price {i : ℕ} {x : KeccakOutputCells} (h : At A i (CostMachin
   · change At A i [2] at h
     rw [get_at h]; dsimp only; tags; ops3; kit_omega [read_atoms]
 
-theorem readK3_price {i : ℕ} {x : (K × K) × K} (h : At A i (CostMachine.encode x))
+theorem readK3_price {i : ℕ} {x : (K × K) × K} (h : At A i (Cost.Machine.encode x))
     (hA : A.size < 2 ^ 190) : readK3.c0.price A i ≤ 1600 := by
   obtain ⟨⟨x, y⟩, z⟩ := x
-  change At A i ((CostMachine.encode x ++ CostMachine.encode y) ++ CostMachine.encode z) at h
+  change At A i ((Cost.Machine.encode x ++ Cost.Machine.encode y) ++ Cost.Machine.encode z) at h
   simp only [At.append, List.length_append, len_k, Nat.reduceAdd] at h
   obtain ⟨⟨h1, h2⟩, h3⟩ := h
   have := readK_price h1 hA
@@ -359,14 +364,14 @@ theorem readK3_price {i : ℕ} {x : (K × K) × K} (h : At A i (CostMachine.enco
 
 theorem readKeccak_price {i : ℕ} {om : Fin 4 → K} {t b c o : K} {ii jj : Bool}
     {n : KeccakOutputCells}
-    (h : At A i (CostMachine.encode om ++ CostMachine.encode t ++ CostMachine.encode b ++ CostMachine.encode c ++
-      CostMachine.encode o ++ CostMachine.encode ii ++ CostMachine.encode jj ++ CostMachine.encode n))
+    (h : At A i (Cost.Machine.encode om ++ Cost.Machine.encode t ++ Cost.Machine.encode b ++ Cost.Machine.encode c ++
+      Cost.Machine.encode o ++ Cost.Machine.encode ii ++ Cost.Machine.encode jj ++ Cost.Machine.encode n))
     (hA : A.size < 2 ^ 190) : readKeccak.c0.price A i ≤ 9000 := by
   simp only [List.append_assoc, At.append, len_k, len_k4, len_bool, Nat.add_assoc,
     Nat.reduceAdd] at h
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
-  have h234 : At A (i + 4) (CostMachine.encode (((t, b), c) : (K × K) × K)) := by
-    change At _ _ ((CostMachine.encode t ++ CostMachine.encode b) ++ CostMachine.encode c)
+  have h234 : At A (i + 4) (Cost.Machine.encode (((t, b), c) : (K × K) × K)) := by
+    change At _ _ ((Cost.Machine.encode t ++ Cost.Machine.encode b) ++ Cost.Machine.encode c)
     simp only [At.append, List.length_append, len_k, Nat.add_assoc, Nat.reduceAdd]
     exact ⟨⟨h2, h3⟩, h4⟩
   have c1 := readK4_price h1 hA
@@ -380,18 +385,18 @@ theorem readKeccak_price {i : ℕ} {om : Fin 4 → K} {t b c o : K} {ii jj : Boo
     readKOut_at h8, len_k4, len_k3, len_k, len_bool, Nat.add_assoc, Nat.reduceAdd]
   kit_omega [read_atoms]
 
-theorem len_instr_ge (x : LeanIsaInstruction) : 4 ≤ (CostMachine.encode x).length := by
-  cases x <;> simp [CostMachine.encode]
+theorem len_instr_ge (x : LeanIsaInstruction) : 4 ≤ (Cost.Machine.encode x).length := by
+  cases x <;> simp [Cost.Machine.encode]
 
-theorem readInstr_price {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMachine.encode x))
-    (hA : A.size < 2 ^ 190) : readInstr.c0.price A i ≤ 850 * (CostMachine.encode x).length := by
+theorem readInstr_price {i : ℕ} {x : LeanIsaInstruction} (h : At A i (Cost.Machine.encode x))
+    (hA : A.size < 2 ^ 190) : readInstr.c0.price A i ≤ 850 * (Cost.Machine.encode x).length := by
   have hs := at_le_size h
   have h4 := len_instr_ge x
   rw [readInstr.c0.price_eq]
   simp only [show i < A.size by omega, ↓reduceIte]
   cases x with
   | xor x y z =>
-    change At A i (0 :: CostMachine.encode (((x, y), z) : (K × K) × K)) at h
+    change At A i (0 :: Cost.Machine.encode (((x, y), z) : (K × K) × K)) at h
     rw [At.cons] at h
     have := readK3_price h.2 hA
     simp only [h.1, readK3_at h.2]
@@ -399,7 +404,7 @@ theorem readInstr_price {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMach
     ops3
     kit_omega [read_atoms]
   | mulNative x y z =>
-    change At A i (1 :: CostMachine.encode (((x, y), z) : (K × K) × K)) at h
+    change At A i (1 :: Cost.Machine.encode (((x, y), z) : (K × K) × K)) at h
     rw [At.cons] at h
     have := readK3_price h.2 hA
     simp only [h.1, readK3_at h.2]
@@ -407,7 +412,7 @@ theorem readInstr_price {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMach
     ops3
     kit_omega [read_atoms]
   | setConstant o c =>
-    change At A i (2 :: (CostMachine.encode o ++ CostMachine.encode c)) at h
+    change At A i (2 :: (Cost.Machine.encode o ++ Cost.Machine.encode c)) at h
     rw [At.cons, At.append, len_k] at h
     have := readK_price h.2.1 hA
     have := readE_price h.2.2 hA
@@ -416,18 +421,18 @@ theorem readInstr_price {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMach
     ops3
     kit_omega [read_atoms]
   | deref x y z m =>
-    change At A i (3 :: (CostMachine.encode (((x, y), z) : (K × K) × K) ++ CostMachine.encode m)) at h
+    change At A i (3 :: (Cost.Machine.encode (((x, y), z) : (K × K) × K) ++ Cost.Machine.encode m)) at h
     rw [At.cons, At.append, len_k3] at h
     have := readK3_price h.2.1 hA
     have := readDeref_price h.2.2 hA
-    have : (CostMachine.encode (LeanIsaInstruction.deref x y z m)).length = 5 := by
-      simp [CostMachine.encode]
+    have : (Cost.Machine.encode (LeanIsaInstruction.deref x y z m)).length = 5 := by
+      simp [Cost.Machine.encode]
     simp only [h.1, readK3_at h.2.1, len_k3, readDeref_at h.2.2]
     tags
     ops3
     kit_omega [read_atoms]
   | jump x y z =>
-    change At A i (4 :: CostMachine.encode (((x, y), z) : (K × K) × K)) at h
+    change At A i (4 :: Cost.Machine.encode (((x, y), z) : (K × K) × K)) at h
     rw [At.cons] at h
     have := readK3_price h.2 hA
     simp only [h.1, readK3_at h.2]
@@ -435,21 +440,21 @@ theorem readInstr_price {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMach
     ops3
     kit_omega [read_atoms]
   | keccak om t b c o ii jj n =>
-    change At A i (5 :: (CostMachine.encode om ++ CostMachine.encode t ++ CostMachine.encode b ++
-      CostMachine.encode c ++ CostMachine.encode o ++ CostMachine.encode ii ++ CostMachine.encode jj ++
-      CostMachine.encode n)) at h
+    change At A i (5 :: (Cost.Machine.encode om ++ Cost.Machine.encode t ++ Cost.Machine.encode b ++
+      Cost.Machine.encode c ++ Cost.Machine.encode o ++ Cost.Machine.encode ii ++ Cost.Machine.encode jj ++
+      Cost.Machine.encode n)) at h
     rw [At.cons] at h
     have := readKeccak_price h.2 hA
-    have : (CostMachine.encode (LeanIsaInstruction.keccak om t b c o ii jj n)).length = 12 := by
-      simp [CostMachine.encode]
+    have : (Cost.Machine.encode (LeanIsaInstruction.keccak om t b c o ii jj n)).length = 12 := by
+      simp [Cost.Machine.encode]
     simp only [h.1]
     tags
     ops3
     kit_omega [read_atoms]
 
 theorem readInstrs_price (hA : A.size < 2 ^ 190) :
-    ∀ (l : List LeanIsaInstruction) i, At A i (l.flatMap CostMachine.encode) →
-      readInstrs.c0.price A l.length i ≤ 1000 * (l.flatMap CostMachine.encode).length + 200 :=
+    ∀ (l : List LeanIsaInstruction) i, At A i (l.flatMap Cost.Machine.encode) →
+      readInstrs.c0.price A l.length i ≤ 1000 * (l.flatMap Cost.Machine.encode).length + 200 :=
   loop_price (fun n i ↦ readInstrs.c0.price A n i) 1000 200
     (fun i ↦ by rw [readInstrs.c0.price_eq]; loop_zero) fun x xs i h ↦ by
       have hs := at_le_size h
@@ -464,14 +469,14 @@ theorem readInstrs_price (hA : A.size < 2 ^ 190) :
       ops3
       kit_omega [read_atoms]
 
-theorem readProgram_price {i : ℕ} {p : LeanIsaProgram} (h : At A i (CostMachine.encode p))
+theorem readProgram_price {i : ℕ} {p : LeanIsaProgram} (h : At A i (Cost.Machine.encode p))
     (hA : A.size < 2 ^ 190) :
-    readProgram.c0.price A i ≤ 1100 * (CostMachine.encode p).length + 600 := by
+    readProgram.c0.price A i ≤ 1100 * (Cost.Machine.encode p).length + 600 := by
   obtain ⟨n, hn, f⟩ := p
   have hs := at_le_size h
-  change At A i (n :: (List.ofFn f).flatMap CostMachine.encode) at h
-  change _ ≤ 1100 * (n :: (List.ofFn f).flatMap CostMachine.encode).length + 600
-  change i + (n :: (List.ofFn f).flatMap CostMachine.encode).length ≤ A.size at hs
+  change At A i (n :: (List.ofFn f).flatMap Cost.Machine.encode) at h
+  change _ ≤ 1100 * (n :: (List.ofFn f).flatMap Cost.Machine.encode).length + 600
+  change i + (n :: (List.ofFn f).flatMap Cost.Machine.encode).length ≤ A.size at hs
   rw [At.cons] at h
   have hl := length_le_flatMap (fun x : LeanIsaInstruction ↦ by have := len_instr_ge x; omega)
     (List.ofFn f)
@@ -488,18 +493,18 @@ theorem readProgram_price {i : ℕ} {p : LeanIsaProgram} (h : At A i (CostMachin
   ops3
   have := op_le_word (o := .equal) hp hp
   have := op_lt_le_word (a := maxLogBytecode) (b := n) (by omega)
-  have : arrOfList (2 ^ n) = 25 * 2 ^ n + 34 := by simp only [arrOfList, LeanVM.Ram.A]
+  have : arrOfList (2 ^ n) = 25 * 2 ^ n + 34 := by simp only [arrOfList, Cost.Ram.A]
   kit_omega [read_atoms]
 
 /-! ## The extractor's input -/
 
 theorem len_query (q : PermutationQuery KeccakState × KeccakState) :
-    (CostMachine.encode q).length = 51 := by
+    (Cost.Machine.encode q).length = 51 := by
   obtain ⟨q, y⟩ := q
-  cases q <;> simp [CostMachine.encode]
+  cases q <;> simp [Cost.Machine.encode]
 
 theorem readQuery_price {i : ℕ} {q : PermutationQuery KeccakState × KeccakState}
-    (h : At A i (CostMachine.encode q)) (hA : A.size < 2 ^ 190) :
+    (h : At A i (Cost.Machine.encode q)) (hA : A.size < 2 ^ 190) :
     readQuery.c0.price A i ≤ 48500 := by
   have hs := at_le_size h
   rw [len_query] at hs
@@ -508,7 +513,7 @@ theorem readQuery_price {i : ℕ} {q : PermutationQuery KeccakState × KeccakSta
   obtain ⟨q, y⟩ := q
   cases q with
   | forward x =>
-    change At A i ((0 :: CostMachine.encode x) ++ CostMachine.encode y) at h
+    change At A i ((0 :: Cost.Machine.encode x) ++ Cost.Machine.encode y) at h
     simp only [At.append, At.cons, List.length_cons, len_state, Nat.reduceAdd] at h
     have := readState_price h.1.2 hA
     have := readState_price h.2 hA
@@ -518,7 +523,7 @@ theorem readQuery_price {i : ℕ} {q : PermutationQuery KeccakState × KeccakSta
     ops3
     kit_omega [read_atoms]
   | inverse x =>
-    change At A i ((1 :: CostMachine.encode x) ++ CostMachine.encode y) at h
+    change At A i ((1 :: Cost.Machine.encode x) ++ Cost.Machine.encode y) at h
     simp only [At.append, At.cons, List.length_cons, len_state, Nat.reduceAdd] at h
     have := readState_price h.1.2 hA
     have := readState_price h.2 hA
@@ -529,8 +534,8 @@ theorem readQuery_price {i : ℕ} {q : PermutationQuery KeccakState × KeccakSta
     kit_omega [read_atoms]
 
 theorem readQueries_price (hA : A.size < 2 ^ 190) :
-    ∀ (l : List (PermutationQuery KeccakState × KeccakState)) i, At A i (l.flatMap CostMachine.encode) →
-      readQueries.c0.price A l.length i ≤ 1000 * (l.flatMap CostMachine.encode).length + 200 :=
+    ∀ (l : List (PermutationQuery KeccakState × KeccakState)) i, At A i (l.flatMap Cost.Machine.encode) →
+      readQueries.c0.price A l.length i ≤ 1000 * (l.flatMap Cost.Machine.encode).length + 200 :=
   loop_price (fun n i ↦ readQueries.c0.price A n i) 1000 200
     (fun i ↦ by rw [readQueries.c0.price_eq]; loop_zero) fun x xs i h ↦ by
       have hs := at_le_size h
@@ -546,54 +551,54 @@ theorem readQueries_price (hA : A.size < 2 ^ 190) :
 
 /-! ## Openings and proofs -/
 
-theorem len_opening (o : Opening) : (CostMachine.encode o).length =
-    3 + (o.leaf.flatMap CostMachine.encode).length + (o.path.flatMap CostMachine.encode).length := by
-  change (o.leafIndex :: (o.leaf.length :: o.leaf.flatMap CostMachine.encode ++
-    (o.path.length :: o.path.flatMap CostMachine.encode))).length = _
+theorem len_opening (o : Opening) : (Cost.Machine.encode o).length =
+    3 + (o.leaf.flatMap Cost.Machine.encode).length + (o.path.flatMap Cost.Machine.encode).length := by
+  change (o.leafIndex :: (o.leaf.length :: o.leaf.flatMap Cost.Machine.encode ++
+    (o.path.length :: o.path.flatMap Cost.Machine.encode))).length = _
   simp only [List.length_cons, List.length_append]
   omega
 
-theorem readOpening_price {i : ℕ} {o : Opening} (h : At A i (CostMachine.encode o))
+theorem readOpening_price {i : ℕ} {o : Opening} (h : At A i (Cost.Machine.encode o))
     (hA : A.size < 2 ^ 190) :
-    readOpening.c0.price A i ≤ 1500 * (CostMachine.encode o).length := by
+    readOpening.c0.price A i ≤ 1500 * (Cost.Machine.encode o).length := by
   have hs := at_le_size h
   rw [len_opening] at hs ⊢
   obtain ⟨idx, leaf, path⟩ := o
   dsimp only at hs ⊢
-  change At A i (idx :: (leaf.length :: leaf.flatMap CostMachine.encode ++
-    (path.length :: path.flatMap CostMachine.encode))) at h
+  change At A i (idx :: (leaf.length :: leaf.flatMap Cost.Machine.encode ++
+    (path.length :: path.flatMap Cost.Machine.encode))) at h
   rw [At.cons, At.append, At.cons, At.cons] at h
   obtain ⟨h0, ⟨h1, h2⟩, h3, h4⟩ := h
   simp only [List.length_cons] at h3 h4
   have hl := length_le_flatMap (fun x : K ↦ by simp) leaf
   have hp := length_le_flatMap (fun x : Digest256 ↦ by simp) path
-  have h2' : At A (i + 2) (leaf.flatMap CostMachine.encode) := by simpa [Nat.add_assoc] using h2
-  have h3' : A[i + 2 + (leaf.flatMap CostMachine.encode).length]? = some path.length := by
-    rw [show i + 2 + (leaf.flatMap CostMachine.encode).length =
-      i + 1 + ((leaf.flatMap CostMachine.encode).length + 1) by omega]
+  have h2' : At A (i + 2) (leaf.flatMap Cost.Machine.encode) := by simpa [Nat.add_assoc] using h2
+  have h3' : A[i + 2 + (leaf.flatMap Cost.Machine.encode).length]? = some path.length := by
+    rw [show i + 2 + (leaf.flatMap Cost.Machine.encode).length =
+      i + 1 + ((leaf.flatMap Cost.Machine.encode).length + 1) by omega]
     exact h3
-  have h4' : At A (i + 2 + (leaf.flatMap CostMachine.encode).length + 1)
-      (path.flatMap CostMachine.encode) := by
-    rw [show i + 2 + (leaf.flatMap CostMachine.encode).length + 1 =
-      i + 1 + ((leaf.flatMap CostMachine.encode).length + 1) + 1 by omega]
+  have h4' : At A (i + 2 + (leaf.flatMap Cost.Machine.encode).length + 1)
+      (path.flatMap Cost.Machine.encode) := by
+    rw [show i + 2 + (leaf.flatMap Cost.Machine.encode).length + 1 =
+      i + 1 + ((leaf.flatMap Cost.Machine.encode).length + 1) + 1 by omega]
     exact h4
   have c1 := readKs_price hA _ _ h2'
   have c2 := readDigests_price hA _ _ h4'
   rw [readOpening.c0.price_eq]
   simp only [show i < A.size by omega, show i + 1 < A.size by omega,
-    show i + 2 + (leaf.flatMap CostMachine.encode).length < A.size by omega, ↓reduceIte, h0, h1,
+    show i + 2 + (leaf.flatMap Cost.Machine.encode).length < A.size by omega, ↓reduceIte, h0, h1,
     readKs_at h2', h3', readDigests_at h4']
   ops3
   kit_omega [read_atoms]
 
 theorem readOpenings_price (hA : A.size < 2 ^ 190) :
-    ∀ (l : List Opening) i, At A i (l.flatMap CostMachine.encode) →
-      readOpenings.c0.price A l.length i ≤ 1700 * (l.flatMap CostMachine.encode).length + 200 :=
+    ∀ (l : List Opening) i, At A i (l.flatMap Cost.Machine.encode) →
+      readOpenings.c0.price A l.length i ≤ 1700 * (l.flatMap Cost.Machine.encode).length + 200 :=
   loop_price (fun n i ↦ readOpenings.c0.price A n i) 1700 200
     (fun i ↦ by rw [readOpenings.c0.price_eq]; loop_zero) fun x xs i h ↦ by
       have hs := at_le_size h
       have hl := length_le_flatMap (fun x : Opening ↦ by rw [len_opening]; omega) xs
-      have h3 : 3 ≤ (CostMachine.encode x).length := by rw [len_opening]; omega
+      have h3 : 3 ≤ (Cost.Machine.encode x).length := by rw [len_opening]; omega
       rw [At.append] at h
       simp only [List.length_append] at hs
       rw [readOpenings.c0.price_eq]
@@ -603,63 +608,63 @@ theorem readOpenings_price (hA : A.size < 2 ^ 190) :
       kit_omega [read_atoms]
 
 theorem readPhases_price (hA : A.size < 2 ^ 190) :
-    ∀ (l : List (List Opening)) i, At A i (l.flatMap CostMachine.encode) →
-      readPhases.c0.price A l.length i ≤ 1800 * (l.flatMap CostMachine.encode).length + 200 :=
+    ∀ (l : List (List Opening)) i, At A i (l.flatMap Cost.Machine.encode) →
+      readPhases.c0.price A l.length i ≤ 1800 * (l.flatMap Cost.Machine.encode).length + 200 :=
   loop_price (fun n i ↦ readPhases.c0.price A n i) 1800 200
     (fun i ↦ by rw [readPhases.c0.price_eq]; loop_zero) fun x xs i h ↦ by
       have hs := at_le_size h
       have hl := length_le_flatMap (fun x : List Opening ↦ by
-        change 1 ≤ (x.length :: x.flatMap CostMachine.encode).length; simp) xs
+        change 1 ≤ (x.length :: x.flatMap Cost.Machine.encode).length; simp) xs
       rw [At.append] at h
       simp only [List.length_append] at hs
       obtain ⟨hx, hxs⟩ := h
-      change At A i (x.length :: x.flatMap CostMachine.encode) at hx
-      change i + ((x.length :: x.flatMap CostMachine.encode).length + _) ≤ A.size at hs
-      change At A (i + (x.length :: x.flatMap CostMachine.encode).length) _ at hxs
-      change _ ≤ 1800 * (x.length :: x.flatMap CostMachine.encode).length +
-        readPhases.c0.price A xs.length (i + (x.length :: x.flatMap CostMachine.encode).length)
+      change At A i (x.length :: x.flatMap Cost.Machine.encode) at hx
+      change i + ((x.length :: x.flatMap Cost.Machine.encode).length + _) ≤ A.size at hs
+      change At A (i + (x.length :: x.flatMap Cost.Machine.encode).length) _ at hxs
+      change _ ≤ 1800 * (x.length :: x.flatMap Cost.Machine.encode).length +
+        readPhases.c0.price A xs.length (i + (x.length :: x.flatMap Cost.Machine.encode).length)
       rw [At.cons] at hx
       simp only [List.length_cons] at hs hxs ⊢
       have c := readOpenings_price hA _ _ hx.2
       rw [readPhases.c0.price_eq]
       simp only [Nat.lt_add_one, ↓reduceIte, show i < A.size by omega, hx.1,
         readOpenings_at hx.2]
-      rw [show i + 1 + (x.flatMap CostMachine.encode).length =
-        i + ((x.flatMap CostMachine.encode).length + 1) by omega, readPhases_at hxs]
+      rw [show i + 1 + (x.flatMap Cost.Machine.encode).length =
+        i + ((x.flatMap Cost.Machine.encode).length + 1) by omega, readPhases_at hxs]
       dsimp only
       ops3
       kit_omega [read_atoms]
 
-theorem readProof_price {i : ℕ} {π : Proof} (h : At A i (CostMachine.encode π))
-    (hA : A.size < 2 ^ 190) : readProof.c0.price A i ≤ 1800 * (CostMachine.encode π).length := by
+theorem readProof_price {i : ℕ} {π : Proof} (h : At A i (Cost.Machine.encode π))
+    (hA : A.size < 2 ^ 190) : readProof.c0.price A i ≤ 1800 * (Cost.Machine.encode π).length := by
   have hs := at_le_size h
   obtain ⟨st, op⟩ := π
-  change At A i ((st.length :: st.flatMap CostMachine.encode) ++
-    (op.length :: op.flatMap CostMachine.encode)) at h
-  change _ ≤ 1800 * ((st.length :: st.flatMap CostMachine.encode) ++
-    (op.length :: op.flatMap CostMachine.encode)).length
-  change i + ((st.length :: st.flatMap CostMachine.encode) ++
-    (op.length :: op.flatMap CostMachine.encode)).length ≤ A.size at hs
+  change At A i ((st.length :: st.flatMap Cost.Machine.encode) ++
+    (op.length :: op.flatMap Cost.Machine.encode)) at h
+  change _ ≤ 1800 * ((st.length :: st.flatMap Cost.Machine.encode) ++
+    (op.length :: op.flatMap Cost.Machine.encode)).length
+  change i + ((st.length :: st.flatMap Cost.Machine.encode) ++
+    (op.length :: op.flatMap Cost.Machine.encode)).length ≤ A.size at hs
   simp only [List.length_append, List.length_cons] at hs ⊢
   rw [At.append, At.cons, At.cons] at h
   obtain ⟨⟨h0, h1⟩, h2, h3⟩ := h
   simp only [List.length_cons] at h2 h3
   have hl := length_le_flatMap (fun x : E ↦ by simp) st
   have hp := length_le_flatMap (fun x : List Opening ↦ by
-    change 1 ≤ (x.length :: x.flatMap CostMachine.encode).length; simp) op
-  have h2' : A[i + 1 + (st.flatMap CostMachine.encode).length]? = some op.length := by
-    rw [show i + 1 + (st.flatMap CostMachine.encode).length =
-      i + ((st.flatMap CostMachine.encode).length + 1) by omega]
+    change 1 ≤ (x.length :: x.flatMap Cost.Machine.encode).length; simp) op
+  have h2' : A[i + 1 + (st.flatMap Cost.Machine.encode).length]? = some op.length := by
+    rw [show i + 1 + (st.flatMap Cost.Machine.encode).length =
+      i + ((st.flatMap Cost.Machine.encode).length + 1) by omega]
     exact h2
-  have h3' : At A (i + 1 + (st.flatMap CostMachine.encode).length + 1)
-      (op.flatMap CostMachine.encode) := by
-    rw [show i + 1 + (st.flatMap CostMachine.encode).length + 1 =
-      i + ((st.flatMap CostMachine.encode).length + 1) + 1 by omega]
+  have h3' : At A (i + 1 + (st.flatMap Cost.Machine.encode).length + 1)
+      (op.flatMap Cost.Machine.encode) := by
+    rw [show i + 1 + (st.flatMap Cost.Machine.encode).length + 1 =
+      i + ((st.flatMap Cost.Machine.encode).length + 1) + 1 by omega]
     exact h3
   have c1 := readEs_price hA _ _ h1
   have c2 := readPhases_price hA _ _ h3'
   rw [readProof.c0.price_eq]
-  simp only [show i < A.size by omega, show i + 1 + (st.flatMap CostMachine.encode).length < A.size
+  simp only [show i < A.size by omega, show i + 1 + (st.flatMap Cost.Machine.encode).length < A.size
     by omega, ↓reduceIte, h0, readEs_at h1, h2', readPhases_at h3']
   ops3
   kit_omega [read_atoms]
@@ -671,21 +676,21 @@ theorem readExtractorInput_price_le (prog : LeanIsaProgram) (input : PublicInput
     (hA : (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).length < 2 ^ 190) :
     LeanVM.Ram.Extractor.readExtractorInputC.price
         (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray ≤
-      1100 * (CostMachine.encode prog).length +
-        1000 * ((permutationQueries T).flatMap CostMachine.encode).length +
-        1800 * (CostMachine.encode π).length + 7000 := by
+      1100 * (Cost.Machine.encode prog).length +
+        1000 * ((permutationQueries T).flatMap Cost.Machine.encode).length +
+        1800 * (Cost.Machine.encode π).length + 7000 := by
   have h := at_whole (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π)
   have hA' : (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray.size <
       2 ^ 190 := by simpa using hA
-  change At _ 0 (CostMachine.encode prog ++ CostMachine.encode input.lanes ++
-    ((permutationQueries T).length :: (permutationQueries T).flatMap CostMachine.encode) ++
-    CostMachine.encode π) at h
+  change At _ 0 (Cost.Machine.encode prog ++ Cost.Machine.encode input.lanes ++
+    ((permutationQueries T).length :: (permutationQueries T).flatMap Cost.Machine.encode) ++
+    Cost.Machine.encode π) at h
   simp only [At.append, At.cons, Nat.zero_add, List.length_append, List.length_cons,
     len_k4] at h
   obtain ⟨⟨⟨h0, h1⟩, h2, h3⟩, h4⟩ := h
   have h4' : At (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray
-      ((CostMachine.encode prog).length + 4 + 1 +
-      ((permutationQueries T).flatMap CostMachine.encode).length) (CostMachine.encode π) := by
+      ((Cost.Machine.encode prog).length + 4 + 1 +
+      ((permutationQueries T).flatMap Cost.Machine.encode).length) (Cost.Machine.encode π) := by
     rw [show ∀ a b : ℕ, a + 4 + 1 + b = a + 4 + (b + 1) from fun _ _ ↦ by omega]
     exact h4
   have hs := at_le_size h4'
@@ -695,7 +700,7 @@ theorem readExtractorInput_price_le (prog : LeanIsaProgram) (input : PublicInput
   have c2 := readK4_price h1 hA'
   have c3 := readQueries_price hA' _ _ h3
   have c4 := readProof_price h4' hA'
-  have hlt : (CostMachine.encode prog).length + 4 <
+  have hlt : (Cost.Machine.encode prog).length + 4 <
       (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray.size := by omega
   rw [LeanVM.Ram.Extractor.readExtractorInputC.price_eq]
   simp only [readProgram_at h0, Nat.zero_add, readK4_at h1, len_k4, hlt, ↓reduceIte, h2,

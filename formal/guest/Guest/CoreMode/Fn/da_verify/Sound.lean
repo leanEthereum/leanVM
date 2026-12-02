@@ -45,7 +45,8 @@ end LeanVM.Guest.EndExec
 namespace LeanVM.Guest.CoreMode.Own.da_verify
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 
 public section
 

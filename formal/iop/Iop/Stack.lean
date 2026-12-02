@@ -51,7 +51,7 @@ equal sizes come, is the instance's to say, not this module's.
 
 namespace Iop
 
-open LeanVM.Parameters CompPoly CMlPolynomialEval
+open Common.Parameters CompPoly CMlPolynomialEval
 
 @[expose] public section
 

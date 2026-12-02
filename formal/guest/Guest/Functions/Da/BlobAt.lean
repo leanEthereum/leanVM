@@ -27,8 +27,10 @@ callees' static bounds, returning the blob's root.
 namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier (gen eOfNat)
+  Common.Parameters
+open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash Common.KeccakHash
+open Common.Parameters
+open Common.Parameters (gen eOfNat)
 open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest
 open LeanVM.Guest.Functions (CompleteAtDTB Kid KidD kidsAt outsL KidsDepBP OutsOk RegionsOk CallsMatch
   Returns completeAt_flatDepRet flatCalls namedP)

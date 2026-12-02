@@ -17,8 +17,9 @@ applies to it (`longTrace_complete`). The negative case: a `KECCAK` table of mor
 
 namespace LeanVMTests.Protocol.EndToEnd.Complete.Small
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Common Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile Iop Snark
+  Common.Transcript
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
 open LeanVMTests.Arithmetization.Completeness.Fixture
 

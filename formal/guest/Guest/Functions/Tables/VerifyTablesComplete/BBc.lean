@@ -32,8 +32,10 @@ last claim accepted, the share's stores, calls, value read and closing check hol
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier Iop
+  Common.Parameters
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile
+  Common.Transcript
+open LeanVM.Protocol.Verifier Iop Common.Parameters
 open LeanVM.Protocol.EndToEnd.Complete (multilinearEval_eq_dot)
 
 @[expose] public section

@@ -13,7 +13,7 @@ for every phase of the prover, and a sum as a loop.
 
 namespace Pcs.Prover
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier
+open Common.Parameters Common.Parameters
 
 /-- `eqKernel point` on an array: the `2^|point|` equality weights, the first coordinate the
 lowest bit. -/

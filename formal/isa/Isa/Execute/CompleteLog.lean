@@ -15,7 +15,7 @@ unique below the order of `g`. `decode_complete`: an instruction whose operands 
 
 namespace LeanVM.Prover.Exec
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 @[expose] public section
 

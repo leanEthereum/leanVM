@@ -15,7 +15,8 @@ public import Guest.Coverage
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Common
+  Common.Parameters
 open LeanVM.Protocol.Verifier LeanVM.Node
 
 @[expose] public section

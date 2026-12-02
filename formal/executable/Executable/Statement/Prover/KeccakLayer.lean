@@ -15,7 +15,8 @@ place; the next claim through `keccakLinearTranspose`.
 
 namespace LeanVM.Prover.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Iop LeanVM.Protocol.Compile Iop.Prover Pcs.Prover
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Iop LeanVM.Protocol.Compile
+  Iop.Prover Pcs.Prover Common Common.Grinding Common.Parameters
 
 /-! ## The states -/
 

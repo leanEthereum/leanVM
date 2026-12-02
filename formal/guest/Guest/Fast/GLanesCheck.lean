@@ -13,7 +13,7 @@ This module imports the table and `Guest/Word.lean` alone (`Fast/Firewall.lean`)
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters
+open LeanVM.Parameters Common.Parameters
 
 @[expose] public section
 

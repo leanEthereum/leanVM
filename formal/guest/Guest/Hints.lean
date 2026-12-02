@@ -68,7 +68,8 @@ namespace LeanVM.Guest.Hints
 open LeanVM.Guest.Coverage
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash
-open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Node
+  Common Common.KeccakHash Common.Parameters
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Node Common.Transcript
 
 @[expose] public section
 

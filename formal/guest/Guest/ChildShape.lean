@@ -20,7 +20,7 @@ public import Zkvm.Verifier
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Node Common.Parameters
 
 @[expose] public section
 

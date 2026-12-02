@@ -33,7 +33,9 @@ soundness lemma `holds_psRowAt`, the Horner steps by `hz_steps`). `l13_relIn`: t
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+  Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+  Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Memory
 
 @[expose] public section
@@ -79,7 +81,7 @@ theorem rt_rdAt_of_load {rd : Reader} {p : E} {k : ℕ} {v : E} (h : LoadHolds r
   rw [rdAt, h.2]; rfl
 
 theorem rt_side_of_load {rd : Reader} {p : E} {k : ℕ} {v : E} (h : LoadHolds rd p k v) :
-    IsInK p ∧ (rd (p.limb 0 * Parameters.addressOfIndex k)).isSome := ⟨h.1, by rw [h.2]; rfl⟩
+    IsInK p ∧ (rd (p.limb 0 * Common.Parameters.addressOfIndex k)).isSome := ⟨h.1, by rw [h.2]; rfl⟩
 
 /-- A block of atoms that hold holds. -/
 theorem holdsList_of_atoms {C : CallRel} {rd : Reader} {σ : Val} :
@@ -104,11 +106,11 @@ theorem rt_mem_atoms {ss : List Stmt} {a : Atom} (h : a ∈ rtAtoms ss) : Stmt.a
 theorem rt_atoms_mem {ss : List Stmt} {a : Atom} (h : Stmt.atom a ∈ ss) : a ∈ rtAtoms ss :=
   List.mem_filterMap.mpr ⟨_, h, rfl⟩
 
-theorem rt_addr_mul (b c k : ℕ) : (ofK (Parameters.addressOfIndex b) * gen ^ c).limb 0 *
-    Parameters.addressOfIndex k = Parameters.addressOfIndex (b + c + k) := by
-  have e : ofK (Parameters.addressOfIndex b) * gen ^ c = ofK (Parameters.addressOfIndex (b + c)) := by
-    rw [gen_pow_eq_ofK, ← ofK_mul, Parameters.addressOfIndex, Parameters.addressOfIndex,
-      Parameters.addressOfIndex, pow_add]
+theorem rt_addr_mul (b c k : ℕ) : (ofK (Common.Parameters.addressOfIndex b) * gen ^ c).limb 0 *
+    Common.Parameters.addressOfIndex k = Common.Parameters.addressOfIndex (b + c + k) := by
+  have e : ofK (Common.Parameters.addressOfIndex b) * gen ^ c = ofK (Common.Parameters.addressOfIndex (b + c)) := by
+    rw [gen_pow_eq_ofK, ← ofK_mul, Common.Parameters.addressOfIndex, Common.Parameters.addressOfIndex,
+      Common.Parameters.addressOfIndex, pow_add]
   rw [e, Main.addr_ofK]
 
 /-- Two lists read at one pointer, of one length, are one. -/
@@ -412,37 +414,37 @@ theorem l13_callS : l13Pre.filterMap Main.Stmt.callS =
 the honest
 chain, the next iteration's relation (while `j < 7`) gives this one's. -/
 theorem l13_iter {rd : Reader} {bs bm bc : ℕ} {s chs : List E} (hs : s.length = 64)
-    (hc : chs.length = 16) (hsl : ReadsAt rd (ofK (Parameters.addressOfIndex bs)) s)
-    (hmc : ReadsAt rd (ofK (Parameters.addressOfIndex bm)) chs)
-    (hch : ReadsAt rd (ofK (Parameters.addressOfIndex bc)) (chainWords s (chs.drop 8)))
+    (hc : chs.length = 16) (hsl : ReadsAt rd (ofK (Common.Parameters.addressOfIndex bs)) s)
+    (hmc : ReadsAt rd (ofK (Common.Parameters.addressOfIndex bm)) chs)
+    (hch : ReadsAt rd (ofK (Common.Parameters.addressOfIndex bc)) (chainWords s (chs.drop 8)))
     {R : ℕ → Prop}
     (hR : ∀ i, (bs ≤ i ∧ i < bs + 64) ∨ (bm ≤ i ∧ i < bm + 16) ∨ (bc ≤ i ∧ i < bc + 72) → R i)
     {j : ℕ} (hj : j < 8)
     (hnext : j < 7 → coreProgram.RelIn rd R fn_idx% «ring_switch_target_loop0» [gen ^ (j + 1),
-      ofK (Parameters.addressOfIndex bm), ofK (Parameters.addressOfIndex bs),
-      ofK (Parameters.addressOfIndex bc)] []) :
+      ofK (Common.Parameters.addressOfIndex bm), ofK (Common.Parameters.addressOfIndex bs),
+      ofK (Common.Parameters.addressOfIndex bc)] []) :
     coreProgram.RelIn rd R fn_idx% «ring_switch_target_loop0» [gen ^ j,
-        ofK (Parameters.addressOfIndex bm),
-      ofK (Parameters.addressOfIndex bs), ofK (Parameters.addressOfIndex bc)] [] := by
+        ofK (Common.Parameters.addressOfIndex bm),
+      ofK (Common.Parameters.addressOfIndex bs), ofK (Common.Parameters.addressOfIndex bc)] [] := by
   have hgl : (chs.drop 8).length = 8 := by simp [hc]
-  have hg : ∀ b < 8, LoadHolds rd (ofK (Parameters.addressOfIndex bm)) (8 + b)
+  have hg : ∀ b < 8, LoadHolds rd (ofK (Common.Parameters.addressOfIndex bm)) (8 + b)
       ((chs.drop 8).getD b 0) := by
     intro b hb
     rw [List.getD_eq_getElem _ _ (by omega), List.getElem_drop]
     exact hmc (8 + b) (by omega)
   have hvl : ((s.drop (8 * j)).take 8).length = 8 := by simp [hs]; omega
-  have hvs : ReadsAt rd (ofK (Parameters.addressOfIndex bs) * (gen ^ j) ^ 8)
+  have hvs : ReadsAt rd (ofK (Common.Parameters.addressOfIndex bs) * (gen ^ j) ^ 8)
       ((s.drop (8 * j)).take 8) := by
     intro k hk
     rw [← pow_mul, show j * 8 = 8 * j by ring, loadHolds_mul_gen_pow]
     simp only [List.getElem_take, List.getElem_drop]
     exact hsl _ (by rw [hs]; rw [hvl] at hk; omega)
-  have hr0 : ∀ p < 8, LoadHolds rd (ofK (Parameters.addressOfIndex bc) * (gen ^ j) ^ 8) p
+  have hr0 : ∀ p < 8, LoadHolds rd (ofK (Common.Parameters.addressOfIndex bc) * (gen ^ j) ^ 8) p
       (rtHz s (chs.drop 8) p (8 * j)) := by
     intro p hp
     rw [← pow_mul, show j * 8 = 8 * j by ring, loadHolds_mul_gen_pow]
     exact chain_load hch (by omega) hp
-  have hr1 : ∀ p < 8, LoadHolds rd (ofK (Parameters.addressOfIndex bc) * (gen ^ j) ^ 8) (8 + p)
+  have hr1 : ∀ p < 8, LoadHolds rd (ofK (Common.Parameters.addressOfIndex bc) * (gen ^ j) ^ 8) (8 + p)
       ((((s.drop (8 * j)).take 8).map (ringPsi · (chs.drop 8))).foldl
         (hstep (ofK (ringWK.getD p 0))) (rtHz s (chs.drop 8) p (8 * j))) := by
     intro p hp
@@ -450,8 +452,8 @@ theorem l13_iter {rd : Reader} {bs bm bc : ℕ} {s chs : List E} (hs : s.length 
       show 8 * j + (8 + p) = 8 * (j + 1) + p by ring, show 8 * j + 8 = 8 * (j + 1) by ring]
     exact chain_load hch (by omega) hp
   obtain ⟨hat, e0, e1, e2, e3, e407, e409, e15, e203⟩ := l13_block hgl hvl hg hvs hr0 hr1
-  obtain ⟨σ, hσdef⟩ : ∃ σ, σ = l13σ rd (gen ^ j) (ofK (Parameters.addressOfIndex bm))
-      (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bc)) := ⟨_, rfl⟩
+  obtain ⟨σ, hσdef⟩ : ∃ σ, σ = l13σ rd (gen ^ j) (ofK (Common.Parameters.addressOfIndex bm))
+      (ofK (Common.Parameters.addressOfIndex bs)) (ofK (Common.Parameters.addressOfIndex bc)) := ⟨_, rfl⟩
   rw [← hσdef] at hat e0 e1 e2 e3 e407 e409 e15 e203
   have hw := Main.walk_straight σ [] l13Pre l13_straight
   rw [← l13_body_pre] at hw
@@ -520,14 +522,14 @@ theorem l13_iter {rd : Reader} {bs bm bc : ℕ} {s chs : List E} (hs : s.length 
 /-- **`ring_switch_target_loop0`, completely, loading its regions**: over the honest chain, from
 `g^j`, `j ≤ 7`. -/
 theorem l13_relIn {rd : Reader} {bs bm bc : ℕ} {s chs : List E} (hs : s.length = 64)
-    (hc : chs.length = 16) (hsl : ReadsAt rd (ofK (Parameters.addressOfIndex bs)) s)
-    (hmc : ReadsAt rd (ofK (Parameters.addressOfIndex bm)) chs)
-    (hch : ReadsAt rd (ofK (Parameters.addressOfIndex bc)) (chainWords s (chs.drop 8)))
+    (hc : chs.length = 16) (hsl : ReadsAt rd (ofK (Common.Parameters.addressOfIndex bs)) s)
+    (hmc : ReadsAt rd (ofK (Common.Parameters.addressOfIndex bm)) chs)
+    (hch : ReadsAt rd (ofK (Common.Parameters.addressOfIndex bc)) (chainWords s (chs.drop 8)))
     {R : ℕ → Prop}
     (hR : ∀ i, (bs ≤ i ∧ i < bs + 64) ∨ (bm ≤ i ∧ i < bm + 16) ∨ (bc ≤ i ∧ i < bc + 72) → R i) :
     ∀ t j, j + t = 7 → coreProgram.RelIn rd R fn_idx% «ring_switch_target_loop0»
-      [gen ^ j, ofK (Parameters.addressOfIndex bm), ofK (Parameters.addressOfIndex bs),
-        ofK (Parameters.addressOfIndex bc)] [] := by
+      [gen ^ j, ofK (Common.Parameters.addressOfIndex bm), ofK (Common.Parameters.addressOfIndex bs),
+        ofK (Common.Parameters.addressOfIndex bc)] [] := by
   intro t
   induction t with
   | zero => exact fun j hj ↦ l13_iter hs hc hsl hmc hch hR (by omega) fun h ↦ absurd h (by omega)

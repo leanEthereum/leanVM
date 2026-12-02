@@ -29,6 +29,7 @@ callee's core IR body under the located relation, its in-circuit checks such as 
 namespace LeanVM.Guest.Located
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
+  Common.Parameters
 open LeanVM.Protocol.Verifier
 
 @[expose] public section

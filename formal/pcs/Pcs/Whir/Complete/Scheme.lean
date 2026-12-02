@@ -26,7 +26,7 @@ the interactive run for every challenge function (`interact_of_follows`).
 
 namespace Pcs.Whir.Complete
 
-open LeanVM.Parameters LeanVM.Protocol Iop Pcs.Verifier Iop.Prover Pcs.Prover
+open Common.Parameters Iop Pcs.Verifier Iop.Prover Pcs.Prover
 
 @[expose] public section
 

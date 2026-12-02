@@ -6,7 +6,7 @@ public import Cost.Rules.CoreData
 /-!
 # Rules: variables, literals, `let`, constructors, fields, matches, calls, closures
 
-The compiler's rules (`LeanVM.Ram.Rule`) for these constructs, their prices sums of named `Price`s:
+The compiler's rules (`Cost.Ram.Rule`) for these constructs, their prices sums of named `Price`s:
 a leaf costs `0`, a constructor of `n` fields `Price.ctor n`, a field `Price.field`, a `let`
 `Price.letIn`, a `case` `Price.fields n + Price.case` (`n` the taken alternative's fields), a call
 `Price.call n`, a closure applied `Price.apply n` and its captured values through `RunsApp`. Each
@@ -17,9 +17,10 @@ the dictionary threaded from the scrutinee into the branches, each ending with i
 function taking a dictionary compiles. Its form over `Runs` follows at every dictionary.
 -/
 
-namespace LeanVM.Ram.Rule
+namespace Cost.Ram.Rule
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term MachineEncoding encodeValue)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term MachineEncoding encodeValue)
 
 @[expose] public section
 
@@ -306,4 +307,4 @@ theorem applyClosure {t : Term} {ts : List Term} {g : MachineValue} {vs : List M
 
 end
 
-end LeanVM.Ram.Rule
+end Cost.Ram.Rule

@@ -32,13 +32,16 @@ replay reads at most `rootCap` roots.
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Pcs.Whir.Sound Snark
+open Common
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Pcs.Whir.Sound
+  Snark Common Common.Parameters
 open _root_.Pcs (laneBits)
-open LeanVM.Protocol.Compile Snark.Rom LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile Snark.Rom LeanVM.Protocol.Verifier Common.Transcript
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Whir Pcs.Whir.Sound
 open LeanVM.Protocol.Whir.Params Pcs.Whir.Params LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
-open LeanVM.Protocol.KeccakHash
+open Common.KeccakHash
 
 @[expose] public section
 

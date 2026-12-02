@@ -32,7 +32,9 @@ on these.
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen)
+  Common.Parameters
+open Common.Parameters
+open Common.Parameters (gen)
 open Iop (kToNat)
 open LeanVM.Guest.Functions.Main (MemL RegionL)
 

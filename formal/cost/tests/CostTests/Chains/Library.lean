@@ -9,9 +9,9 @@ constructor's), an inductive type encoded by `ram_enc`, and a recursive function
 constant.
 -/
 
-namespace LeanVMTests.Ram.Chains
+namespace CostTests.Ram.Chains
 
-open LeanVM.Parameters
+open Common.Parameters
 
 /-- A merge sort: `InitLib`'s copy, its merge a call. -/
 def sortNat (l : List ℕ) : List ℕ := l.mergeSort fun a b ↦ a ≤ b
@@ -58,10 +58,10 @@ def countBig : ℕ := count 100000
 ram_compile countBigC := countBig
 
 /--
-info: sortNatC.costSpec : ∀ (P : LeanVM.Ram.Lang.MachineProgram),
-  LeanVM.Ram.Lang.Includes P sortNatC.costDeps →
+info: sortNatC.costSpec : ∀ (P : Cost.Ram.Lang.MachineProgram),
+  Cost.Ram.Lang.Includes P sortNatC.costDeps →
     ∀ (l : List ℕ),
-      LeanVM.Ram.RunsBody P sortNatC.costIdx [LeanVM.Ram.Lang.encodeValue l] (LeanVM.Ram.Lang.encodeValue
+      Cost.Ram.RunsBody P sortNatC.costIdx [Cost.Ram.Lang.encodeValue l] (Cost.Ram.Lang.encodeValue
         (sortNat l))
         (sortNatC.price l)
 -/
@@ -70,51 +70,51 @@ info: sortNatC.costSpec : ∀ (P : LeanVM.Ram.Lang.MachineProgram),
 /--
 info: succsC.price_eq : ∀ (n : ℕ),
   succsC.price n =
-    LeanVM.Ram.Price.closure 1 +
-          LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price (fun i ↦ ↑i + 1)
-            (fun i ↦ succsC.lam0.price n i + LeanVM.Ram.Price.capture 1) 0 +
-        LeanVM.Ram.Price.call 3 +
-      LeanVM.Ram.Price.body
+    Cost.Ram.Price.closure 1 +
+          Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.ofFnFrom.c0.price (fun i ↦ ↑i + 1)
+            (fun i ↦ succsC.lam0.price n i + Cost.Ram.Price.capture 1) 0 +
+        Cost.Ram.Price.call 3 +
+      Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @succsC.price_eq
 /--
 info: finRangeC.price_eq : ∀ (n : ℕ),
   finRangeC.price n =
-    LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.finRangeFrom.c0.price n 0 + LeanVM.Ram.Price.call 2 +
-      LeanVM.Ram.Price.body
+    Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.finRangeFrom.c0.price n 0 + Cost.Ram.Price.call 2 +
+      Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @finRangeC.price_eq
 /--
 info: kPowC.price_eq : ∀ (a : K) (n : ℕ),
   kPowC.price a n =
-    LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c0.price a n + LeanVM.Ram.Price.call 2 +
-      LeanVM.Ram.Price.body
+    Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.powSq.c0.price a n + Cost.Ram.Price.call 2 +
+      Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @kPowC.price_eq
 /--
-info: liftC.price_eq : ∀ (a : K), liftC.price a = LeanVM.Ram.Price.ctor 2 + LeanVM.Ram.Price.body
+info: liftC.price_eq : ∀ (a : K), liftC.price a = Cost.Ram.Price.ctor 2 + Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @liftC.price_eq
 /--
 info: triSumC.price_c : ∀ (x : ℕ) (l : List ℕ),
   triSumC.price (Tri.c x l) =
-    LeanVM.Ram.Auto.List.length.c0.price l + LeanVM.Ram.Price.call 1 +
-            LeanVM.Ram.Price.op LeanVM.Ram.Lang.PrimitiveOperation.add x l.length +
-          LeanVM.Ram.Price.fields 2 +
-        LeanVM.Ram.Price.case +
-      LeanVM.Ram.Price.body
+    Cost.Ram.Auto.List.length.c0.price l + Cost.Ram.Price.call 1 +
+            Cost.Ram.Price.op Cost.Ram.Lang.PrimitiveOperation.add x l.length +
+          Cost.Ram.Price.fields 2 +
+        Cost.Ram.Price.case +
+      Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @triSumC.price_c
 /--
-info: countBigC.price_eq : countBigC.price = countC.price 100000 + LeanVM.Ram.Price.call 1 +
-  LeanVM.Ram.Price.body
+info: countBigC.price_eq : countBigC.price = countC.price 100000 + Cost.Ram.Price.call 1 +
+  Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @countBigC.price_eq
 
-end LeanVMTests.Ram.Chains
+end CostTests.Ram.Chains

@@ -26,7 +26,7 @@ certificate and of the program the walks share is `MainOk`.
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode Common.Parameters
 open LeanVM.Prover.Exec
 
 @[expose] public section
@@ -39,7 +39,7 @@ written and the jump table's slots below `i` holding their targets' powers. -/
 def ProAt (s : St) : Prop :=
   s.pc < proLen ∧ s.fp = 0 ∧ s.mem.written 0 = true ∧ s.mem.written 1 = true ∧
     ∀ j < s.pc, ∃ t, Data.jtTrie.get (Data.mainCells + j) = some t ∧
-      s.mem.get (Data.mainCells + j) = some (ofK (Parameters.g ^ t))
+      s.mem.get (Data.mainCells + j) = some (ofK (Common.Parameters.g ^ t))
 
 /-- **What the prologue takes of `main`'s certificate** and of the program the walks share: `main`
 entered past the prologue, the table the guest's, `main`'s entry facts its header alone. -/
@@ -161,11 +161,11 @@ theorem pro_step {Km : Mode.Cert} {E0 : Mode.Env} (hM : MainOk Km E0) (hpows : E
   rw [hints_pro hC ha hpc]
   refine ⟨trivial, fun s' e _ _ ↦ ?_⟩
   obtain ⟨hpc', hfp', hle, hget⟩ := set_step hs.agree.wf e
-  have hval : OffsetInstruction.immediateWord k0 0 = ofK (Parameters.g ^ t) :=
+  have hval : OffsetInstruction.immediateWord k0 0 = ofK (Common.Parameters.g ^ t) :=
     imm_of_ofBits' (PowTree.find_ok' (hM.pows ▸ hpows) hfind)
   rw [hfp, Nat.zero_add, hval] at hget
   have hsl : ∀ j < s.pc + 1, ∃ t, Data.jtTrie.get (Data.mainCells + j) = some t ∧
-      s'.mem.get (Data.mainCells + j) = some (ofK (Parameters.g ^ t)) := by
+      s'.mem.get (Data.mainCells + j) = some (ofK (Common.Parameters.g ^ t)) := by
     intro j hj
     rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | rfl
     · obtain ⟨t', e1, e2⟩ := hslots j hj

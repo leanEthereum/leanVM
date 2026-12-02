@@ -34,8 +34,10 @@ the node's own slot's zeros or child `da_pick`'s digest.
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Guest.Value.Keccak Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Common.KeccakHash Common.Parameters
 open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section

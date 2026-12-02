@@ -33,7 +33,7 @@ only up to the final polynomial.
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Pcs.Parameters Iop Pcs.Verifier Iop.VerifierProgram
+open Common.Parameters Pcs.Parameters Iop Pcs.Verifier Iop.VerifierProgram
 
 @[expose] public section
 

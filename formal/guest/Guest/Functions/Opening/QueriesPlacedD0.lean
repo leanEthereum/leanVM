@@ -18,7 +18,9 @@ forgetting the pops and bounding the tree by its exact size.
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Pcs.Verifier Common Common.Parameters
 open LeanVM.Guest.Functions.Main (MemL RegionL)
 
 @[expose] public section
@@ -38,14 +40,14 @@ theorem oqMain1_completeAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ 
     (hst : OqStatic s cd rounds hsv qs rows sibs (odd + 2 * N))
     (hreg : OqLinReg (RegionL Lin) s cd ecap eflags ecoefs ehs epos eqp eb qs (odd + 2 * N))
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin →
-      OqLinMem rd s cd (ofK (Parameters.addressOfIndex ecap)) (ofK (Parameters.addressOfIndex eflags))
-        (ofK (Parameters.addressOfIndex ecoefs)) (ofK (Parameters.addressOfIndex ehs))
-        (ofK (Parameters.addressOfIndex epos)) (ofK (Parameters.addressOfIndex eqp)) rounds hsv eb
+      OqLinMem rd s cd (ofK (Common.Parameters.addressOfIndex ecap)) (ofK (Common.Parameters.addressOfIndex eflags))
+        (ofK (Common.Parameters.addressOfIndex ecoefs)) (ofK (Common.Parameters.addressOfIndex ehs))
+        (ofK (Common.Parameters.addressOfIndex epos)) (ofK (Common.Parameters.addressOfIndex eqp)) rounds hsv eb
         qs rows sibs (odd + 2 * N)) :
     CompleteAtB fs cert κ name Lin
-      [ofK (Parameters.addressOfIndex ecap), ofK (Parameters.addressOfIndex eflags), lamInv,
-        ofK (Parameters.addressOfIndex ecoefs), ofK (Parameters.addressOfIndex ehs),
-        ofK (Parameters.addressOfIndex epos), ofK (Parameters.addressOfIndex eqp), gen ^ N, gen ^ odd]
+      [ofK (Common.Parameters.addressOfIndex ecap), ofK (Common.Parameters.addressOfIndex eflags), lamInv,
+        ofK (Common.Parameters.addressOfIndex ecoefs), ofK (Common.Parameters.addressOfIndex ehs),
+        ofK (Common.Parameters.addressOfIndex epos), ofK (Common.Parameters.addressOfIndex eqp), gen ^ N, gen ^ odd]
       (Returns [if s.final = 1 then 0 else
         oqChain odd s.base lamInv (fun k ↦ foldRow (lanesOf s.base (rows k)) (K.ofBits (qs k)) rounds) N])
       (fs name + (N + 1) + (N * fs loop + fs (tailKey loop))) :=
@@ -66,14 +68,14 @@ theorem oqMain0_completeAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ 
     (hst : OqStatic s cd rounds hsv qs rows sibs N)
     (hreg : OqLinReg (RegionL Lin) s cd ecap eflags ecoefs ehs epos eqp eb qs N)
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin →
-      OqLinMem rd s cd (ofK (Parameters.addressOfIndex ecap)) (ofK (Parameters.addressOfIndex eflags))
-        (ofK (Parameters.addressOfIndex ecoefs)) (ofK (Parameters.addressOfIndex ehs))
-        (ofK (Parameters.addressOfIndex epos)) (ofK (Parameters.addressOfIndex eqp)) rounds hsv eb
+      OqLinMem rd s cd (ofK (Common.Parameters.addressOfIndex ecap)) (ofK (Common.Parameters.addressOfIndex eflags))
+        (ofK (Common.Parameters.addressOfIndex ecoefs)) (ofK (Common.Parameters.addressOfIndex ehs))
+        (ofK (Common.Parameters.addressOfIndex epos)) (ofK (Common.Parameters.addressOfIndex eqp)) rounds hsv eb
         qs rows sibs N) :
     CompleteAtB fs cert κ name Lin
-      [ofK (Parameters.addressOfIndex ecap), ofK (Parameters.addressOfIndex eflags), lamInv,
-        ofK (Parameters.addressOfIndex ecoefs), ofK (Parameters.addressOfIndex ehs),
-        ofK (Parameters.addressOfIndex epos), ofK (Parameters.addressOfIndex eqp), gen ^ N, gen ^ 0]
+      [ofK (Common.Parameters.addressOfIndex ecap), ofK (Common.Parameters.addressOfIndex eflags), lamInv,
+        ofK (Common.Parameters.addressOfIndex ecoefs), ofK (Common.Parameters.addressOfIndex ehs),
+        ofK (Common.Parameters.addressOfIndex epos), ofK (Common.Parameters.addressOfIndex eqp), gen ^ N, gen ^ 0]
       (Returns [if s.final = 1 then 0 else
         oqChain 0 s.base lamInv (fun k ↦ foldRow (lanesOf s.base (rows k)) (K.ofBits (qs k)) rounds) N])
       (fs name + (N + 1) + (N * fs loop + fs (tailKey loop))) :=

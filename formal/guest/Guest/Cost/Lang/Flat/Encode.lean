@@ -10,13 +10,13 @@ import Guest.Facts.Encode
 
 The guest's encodings (the end of `Guest/Statement/LeanVmGuest.lean`) written as plain loops for
 `ram_compile`, as `Zkvm/Cost/Lang/Flat/Encode.lean` writes the proof system's:
-`flatDecoding d = CostMachine.encode d` (`flatDecoding_eq`): the IV, the statement, the witness.
+`flatDecoding d = Cost.Machine.encode d` (`flatDecoding_eq`): the IV, the statement, the witness.
 -/
 
 namespace LeanVM.Ram.Lang.Flat
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.CostMachine
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.CostMachine Cost.Machine
 
 @[expose] public section
 

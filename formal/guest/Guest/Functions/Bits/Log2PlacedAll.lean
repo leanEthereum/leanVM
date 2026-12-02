@@ -22,7 +22,9 @@ For `6 ≤ κ`, `N < 2^34` and `L = max fl (log2Ceil N) < 34`: on `g^N` and the 
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen)
+  Common.Parameters
+open Common.Parameters
+open Common.Parameters (gen)
 open Iop (log2Ceil)
 
 @[expose] public section
@@ -39,7 +41,7 @@ theorem loop_lce_L16 : coreProgram.loop fn_idx% «log2_ceil_in_the_exponent__L16
 theorem log2_L0_completeAtBE (κ : ℕ) (hκ6 : 6 ≤ κ) (N sqE : ℕ) (hN : N < 2 ^ 34)
     (hL : max 0 (log2Ceil N) < 34) :
     CompleteAtDTBR fs cert κ fn_idx% «log2_ceil_in_the_exponent__L0_L34» (log2Lin sqE)
-      [gen ^ N, ofK (Parameters.addressOfIndex sqE)] (Returns [gen ^ max 0 (log2Ceil N)])
+      [gen ^ N, ofK (Common.Parameters.addressOfIndex sqE)] (Returns [gen ^ max 0 (log2Ceil N)])
       (fun rd t => t.Every (ExactAt coreProgram rd))
       (fs fn_idx% «log2_ceil_in_the_exponent__L0_L34» + 2 * fs fn_idx% «assert_small_g_power») :=
   lce_completeAtBE 0 (by norm_num) find_lce_L0 rfl log2_ceil_in_the_exponent_L0_L34_body loop_lce_L0
@@ -49,7 +51,7 @@ theorem log2_L0_completeAtBE (κ : ℕ) (hκ6 : 6 ≤ κ) (N sqE : ℕ) (hN : N 
 theorem log2_L16_completeAtBE (κ : ℕ) (hκ6 : 6 ≤ κ) (N sqE : ℕ) (hN : N < 2 ^ 34)
     (hL : max 16 (log2Ceil N) < 34) :
     CompleteAtDTBR fs cert κ fn_idx% «log2_ceil_in_the_exponent__L16_L34» (log2Lin sqE)
-      [gen ^ N, ofK (Parameters.addressOfIndex sqE)] (Returns [gen ^ max 16 (log2Ceil N)])
+      [gen ^ N, ofK (Common.Parameters.addressOfIndex sqE)] (Returns [gen ^ max 16 (log2Ceil N)])
       (fun rd t => t.Every (ExactAt coreProgram rd))
       (fs fn_idx% «log2_ceil_in_the_exponent__L16_L34» + 2 * fs fn_idx% «assert_small_g_power») :=
   lce_completeAtBE 16 (by norm_num) find_lce_L16 rfl log2_ceil_in_the_exponent_L16_L34_body

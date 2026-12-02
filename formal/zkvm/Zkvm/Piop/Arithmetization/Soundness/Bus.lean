@@ -55,7 +55,7 @@ uses the `KECCAK` validity: their lemmas take the constraint statement without i
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 open Air.Flat (Component EnsembleWitness)
 
 variable {prog : LeanIsaProgram} {κ : ℕ}

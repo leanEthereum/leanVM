@@ -18,7 +18,8 @@ of the stack and the ring claim's `Φ` of the equality kernel on `q_keccak`'s bl
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol.Verifier Iop Pcs.Verifier LeanVM.Protocol.Compile Iop.Prover Pcs.Prover
+open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol.Verifier Iop Pcs.Verifier
+  LeanVM.Protocol.Compile Iop.Prover Pcs.Prover Common.Parameters
 
 /-! ## The claims -/
 

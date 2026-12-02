@@ -13,9 +13,11 @@ extractor's input as a machine value.
 
 namespace LeanVM.Ram.Lang
 
+open Cost.Ram.Lang
+
 @[expose] public section
 
-open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile Iop Snark
+open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile Iop Snark Common.Transcript
 
 instance {S : Type} [MachineEncoding S] : MachineEncoding (PermutationQuery S) where
   encodeValue

@@ -80,7 +80,7 @@ reduces the position to its low `height` bits.
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Snark.KeccakHash LeanVM.Protocol Iop LeanVM.Protocol.Compile
+open Common.Parameters Common Common.KeccakHash Snark.KeccakHash Iop Common.Transcript
 
 @[expose] public section
 

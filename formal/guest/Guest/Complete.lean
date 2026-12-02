@@ -61,8 +61,8 @@ of `Completeness`.
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Node
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Node Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash Common
 open scoped ENNReal
 
 @[expose] public section

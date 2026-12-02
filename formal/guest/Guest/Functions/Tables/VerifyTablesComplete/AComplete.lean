@@ -19,6 +19,7 @@ fit buffers of their lengths.
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 

@@ -39,7 +39,9 @@ the weight is at most `mainCount`.
 namespace LeanVM.Guest.Budget
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen)
+  Common.Parameters
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Guest.Functions.Main (MainIn MVals MainBounds mCalls mTs mEvs MainPreds MainBs mOrc)
 
 @[expose] public section

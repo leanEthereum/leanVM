@@ -26,7 +26,7 @@ which the sponge never absorbs, are returned as the proof's leaves unverified.
 
 namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop LeanVM.Protocol LeanVM.Protocol.Compile
+open Common.Parameters Common Common.KeccakHash Iop Common.Transcript
 
 @[expose] public section
 

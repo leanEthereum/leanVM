@@ -55,7 +55,7 @@ history whose only commitment is `q`'s honest root, whatever the challenges.
 
 namespace Iop.PolyCommitment
 
-open LeanVM.Parameters
+open Common.Parameters
 
 /-- The OOD error, `C(L, 2)·μ/|E|`: the probability that a uniform point of `E^μ` fails to separate
 the multilinear extensions of `L` distinct stacks (Schwartz-Zippel, pair by pair). -/
@@ -65,7 +65,7 @@ end Iop.PolyCommitment
 
 namespace Iop
 
-open LeanVM.Parameters
+open Common.Parameters
 open Iop.PolyCommitment (oodError)
 open Iop.Prover (Script)
 

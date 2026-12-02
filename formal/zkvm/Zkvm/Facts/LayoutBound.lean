@@ -31,7 +31,7 @@ layouts, within the stack's bounds (`built_of_decSizesL`).
 
 namespace LeanVM.Extraction.Fast
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Common.Parameters
 
 public section
 

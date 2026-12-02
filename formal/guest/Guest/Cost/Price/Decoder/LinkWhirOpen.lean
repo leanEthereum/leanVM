@@ -14,9 +14,12 @@ its path has `pd` digests (`oqQueryR_fst_lt`, `oqQueryR_path`).
 
 namespace LeanVM.Ram.Price.Dec
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
-open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR
-open LeanVM.CostMachine (Op limbs)
+open Cost.Ram
+
+open LeanVM.Ram LeanVM.Ram.Price Cost.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
+open _root_.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR Common.Parameters
+open Cost.Machine
+open Cost.Machine (Op limbs)
 
 @[expose] public section
 
@@ -95,7 +98,7 @@ theorem oqItersR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
     link_norm
     link_omega
   | n + 1, x, hn => by
-    have ih := oqItersR_le h hT c s hs hf hsh hD hla n (x * Protocol.Verifier.gen) (by omega)
+    have ih := oqItersR_le h hT c s hs hf hsh hD hla n (x * Common.Parameters.gen) (by omega)
     have e1 := frR_le h c.loop (args := x :: la) (rets := []) (by simp [hla])
     have e2 := loopQueryR_le h hT s hs hf (sh := c.sh) (cd := c.cd) (q := 0) hsh (by omega) hD
       (frR d c.loop (x :: la) [])
@@ -105,7 +108,7 @@ theorem oqItersR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
     rw [Auto.LeanVM.Guest.DecodeR.oqItersR.c0.price_eq]
     simp only [show n < n + 1 by omega, ↓reduceIte]
     bound_ops
-    have e4 := append_le (oqItersR T d L c s la n (x * Protocol.Verifier.gen))
+    have e4 := append_le (oqItersR T d L c s la n (x * Common.Parameters.gen))
       (if s.base = 1 then [loopQueryR T d L s c.sh c.cd 0 (frR d c.loop (x :: la) []),
         loopQueryR T d L s c.sh c.cd 1 (frR d c.loop (x :: la) [])]
       else [loopQueryR T d L s c.sh c.cd 0 (frR d c.loop (x :: la) [])])

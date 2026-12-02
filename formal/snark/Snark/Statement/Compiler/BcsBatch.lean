@@ -29,7 +29,7 @@ The bound does not depend on the number `k` of pairs: the verifiers' calls are i
 
 namespace Snark
 
-open LeanVM.Parameters Iop
+open Common.Parameters Iop
 open OracleComp OracleSpec
 open Common (RandomPermutationOracles queryPermutation)
 

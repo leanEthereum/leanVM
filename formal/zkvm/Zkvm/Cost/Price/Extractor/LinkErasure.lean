@@ -29,8 +29,12 @@ erasureDecWithM N d m |cols|` where at most four subsets are tried.
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Auto.Pcs.Whir.Fast _root_.Pcs.Whir.Fast LeanVM.Parameters
-open LeanVM.Ram.Lang.Rewrite (ofFnFrom)
+open Cost.Ram Cost.Ram.Price Cost.Ram.Price.Ext
+
+open LeanVM.Ram.Price Cost.Ram.Auto Cost.Ram.Auto.Pcs.Whir.Fast _root_.Pcs.Whir.Fast
+  LeanVM.Parameters Common.Parameters
+open Cost.Ram.Lang.Rewrite
+open Cost.Ram.Lang.Rewrite (ofFnFrom)
 open _root_.Pcs.Whir.Sound (AV)
 
 public section
@@ -120,7 +124,7 @@ theorem laneLimb_le {N : ℕ} (hN : N < 61) (QA : AV) (k : ℕ) (l : Fin 2) :
     laneLimb.c0.price N QA k l ≤ laneLimbM N := by
   have : 2 ^ N ≤ 2 ^ 62 := Nat.pow_le_pow_right (by omega) (by omega)
   rw [laneLimb.c0.price_eq, laneLimbM, length_ofFnFrom]
-  grw [Sharp.ofFnFrom_le_const (n := 2 ^ N) (c := 2 * arrGet + 2 * field + 2 * ctor 2 + loop 2 0)
+  grw [Sharp.ofFnFrom_le_const (n := 2 ^ N) (c := 2 * arrGet + 2 * Cost.Ram.Price.field + 2 * ctor 2 + loop 2 0)
     (by omega) _ _ (fun p ↦ by
       rw [laneLimb.c0.lam0.price_eq]
       bound_by [getD_pair_le]
@@ -191,7 +195,7 @@ theorem badCols_le {n m : ℕ} (hm : m < 61) (QA V : AV) (cols : List (Fin n)) :
   have : 2 ^ (m + 1) ≤ 2 ^ 62 := Nat.pow_le_pow_right (by omega) (by omega)
   rw [Auto.Pcs.Whir.Sound.badCols.c0.price_eq, badColsM]
   grw [filter_le (c := 2 * arrOfList 0 + 2 * arrGet + 2 * letIn + 2 * word + 2 * call 2 +
-      closure 3 + loop (2 ^ (m + 1)) 0 + loop (2 ^ (m + 1)) (2 * arrGet + eEq + 2 * case)) _ _ _
+      Cost.Ram.Price.closure 3 + loop (2 ^ (m + 1)) 0 + loop (2 ^ (m + 1)) (2 * arrGet + eEq + 2 * case)) _ _ _
       (fun x _ ↦ by
     rw [Auto.Pcs.Whir.Sound.badCols.c0.lam0.price_eq]
     grw [finRangeFrom_le (n := 2 ^ (m + 1)) (by omega) _ 0 (Nat.sub_zero _),

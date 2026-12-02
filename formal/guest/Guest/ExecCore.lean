@@ -62,7 +62,7 @@ guest program and the program logic), so that the kernel-checked certificates, w
 
 namespace LeanVM.Guest.Exec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest Common.Parameters
 
 @[expose] public section
 

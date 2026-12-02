@@ -24,7 +24,7 @@ set_option Elab.async false
 
 namespace LeanVMTests.Arithmetization.Statement
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Common.Parameters
 open Air.Flat (Component EnsembleWitness)
 
 /-! ## Rejections -/

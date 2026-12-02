@@ -19,7 +19,7 @@ tables are arguments, built once by the caller), and `stateOfCellsD = stateOfCel
 
 namespace LeanVM.Extraction.AgreementSet.Direct
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Semantics.Keccak
+open LeanVM.Parameters LeanVM.Semantics Common.Keccak Common Common.Parameters
 open LeanVM.Guest.Value.Keccak (laneCell laneLimb lane_stateOfCells)
 open LeanVM.Protocol.KeccakGkr (piInv)
 
@@ -92,7 +92,7 @@ theorem chiIotaD_eq (b : KeccakState) (rc : UInt64) : chiIotaD b rc =
   rw [chiIotaD, Vector.getElem_ofFn, Vector.getElem_setIfInBounds]
   by_cases h : i = 0
   · subst h
-    simp [Rpm.lane_eq_getElem _ 0 (by decide)]
+    simp [Common.Rpm.lane_eq_getElem _ 0 (by decide)]
   · simp [h, Ne.symm h]
 
 theorem keccakRoundD_eq (a : KeccakState) (rc : UInt64) :
@@ -117,7 +117,7 @@ def stateOfCellsD (cells : Fin 13 → E) (odd : Bool) : KeccakState :=
 theorem stateOfCellsD_eq (cells : Fin 13 → E) (odd : Bool) :
     stateOfCellsD cells odd = stateOfCells cells odd := by
   ext l hl
-  rw [stateOfCellsD, Vector.getElem_ofFn, ← Rpm.lane_eq_getElem _ _ hl,
+  rw [stateOfCellsD, Vector.getElem_ofFn, ← Common.Rpm.lane_eq_getElem _ _ hl,
     lane_stateOfCells cells odd ⟨l, hl⟩]
 
 end

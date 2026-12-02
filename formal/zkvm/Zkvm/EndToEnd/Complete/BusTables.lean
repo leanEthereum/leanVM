@@ -39,6 +39,7 @@ and `1` on a padding row.
 namespace LeanVM.Protocol.EndToEnd.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Iop LeanVM.Protocol.LeanIsa Snark
+  Common.Parameters
 open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
 open Finset
 

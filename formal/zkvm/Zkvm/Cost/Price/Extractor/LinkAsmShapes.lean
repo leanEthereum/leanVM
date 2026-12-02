@@ -23,7 +23,8 @@ over the deployed shapes:
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol _root_.Pcs LeanVM.Extraction Snark.Extraction LeanVM.Extraction.AgreementSet.Direct
+open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol _root_.Pcs LeanVM.Extraction Snark.Extraction
+  LeanVM.Extraction.AgreementSet.Direct Common Common.Parameters
 open LeanVM.Protocol.EndToEnd.Sound
 
 @[expose] public section
@@ -46,7 +47,7 @@ theorem extRow_length_half : ∀ l : List K, (Verifier.extRow l).length ≤ l.le
     omega
 
 /-- A row of word `i` of a root of width `w`. -/
-theorem laneRow_size_le (d : LeanVM.Ram.Dict) (i : ℕ) (x : Digest256 × ℕ × ℕ) (v : ℕ) :
+theorem laneRow_size_le (d : Cost.Ram.Dict) (i : ℕ) (x : Digest256 × ℕ × ℕ) (v : ℕ) :
     (AgreementSet.laneRow i (leavesD d x) x.2.1 x.2.2 v).size ≤ if i = 0 then x.2.2 else x.2.2 / 2 := by
   have hl := leafAt_leavesD_length d x v
   unfold AgreementSet.laneRow Whir.Sound.lanesOf
@@ -55,7 +56,7 @@ theorem laneRow_size_le (d : LeanVM.Ram.Dict) (i : ℕ) (x : Digest256 × ℕ ×
   · simpa [hl] using extRow_length_half (leafAt (leavesD d x) x.2.1 x.2.2 v)
 
 /-- **The words' rows**, from root `i` on. -/
-theorem wordsGoD_rows_le (d : LeanVM.Ram.Dict) (μ R : ℕ) : ∀ (i : ℕ)
+theorem wordsGoD_rows_le (d : Cost.Ram.Dict) (μ R : ℕ) : ∀ (i : ℕ)
     (roots : List (Digest256 × ℕ × ℕ)), rowsOK μ R i (roots.map Prod.snd) = true →
     ∀ j x, (((wordsGoD d μ R i roots).getD j #[]).getD x #[]).size ≤
       2 ^ (Whir.Sound.lvC μ R (i + j)).2.2.1

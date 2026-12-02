@@ -25,8 +25,9 @@ the share's last capacity and cursor are the honest ones (`vtBcR3`), the selecto
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol Iop LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol Iop LeanVM.Protocol.Verifier
+  LeanVM.Protocol.Compile Common.Parameters
 open LeanVM.Protocol.EndToEnd.Complete (blockSel)
 
 @[expose] public section

@@ -34,8 +34,8 @@ import Snark.Rpm.RpmRelabel
 
 namespace Snark.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Iop LeanVM LeanVM.Rpm
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Iop Common.Rpm
+open Common.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 

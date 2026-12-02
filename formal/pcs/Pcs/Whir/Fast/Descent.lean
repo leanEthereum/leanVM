@@ -30,7 +30,7 @@ import Pcs.ToMathlib.Array
 
 namespace Pcs.Whir.Fast
 
-open LeanVM.Parameters Pcs.Prover Pcs.Verifier Pcs.Whir.Sound
+open Common.Parameters Pcs.Prover Pcs.Verifier Pcs.Whir.Sound
 
 @[expose] public section
 

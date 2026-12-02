@@ -23,6 +23,7 @@ certificates of the windows (`WalkKnown.lean` reads them).
 namespace LeanVM.Guest.End
 
 open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check LeanVM.Guest.Functions
+  Common.Parameters
 
 @[expose] public section
 

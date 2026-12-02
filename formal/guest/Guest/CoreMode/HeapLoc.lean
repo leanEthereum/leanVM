@@ -2029,7 +2029,7 @@ def copyItem (q : ℕ) (c : Local.Ctx) (a b : V) (cn : Cn) (cu : Cur) (x k : ℕ
     (pk2V a b (fld x 25 18446744073709551616) || pk2V b a (fld x 25 18446744073709551616))) cn cu x
 
 /-- A `const d e`'s item (kind 10), the next `E` row. -/
-def constItem (g : G) (q : ℕ) (c : Local.Ctx) (d : V) (e : LeanVM.Parameters.E)
+def constItem (g : G) (q : ℕ) (c : Local.Ctx) (d : V) (e : Common.Parameters.E)
     (cn : Cn) (cu : Cur) (x k : ℕ) : Out :=
   eItem (Nat.beq k 10 && Nat.beq (fld x 233 18446744073709551616) (defSc q c) &&
     vIs d (fld x 169 18446744073709551616) && (match powOf g.pows e with

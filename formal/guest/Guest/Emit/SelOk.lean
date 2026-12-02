@@ -38,6 +38,7 @@ scope (`ScopeHolds.sel`).
 namespace LeanVM.Guest.Emit
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+  Common.Parameters
 
 @[expose] public section
 

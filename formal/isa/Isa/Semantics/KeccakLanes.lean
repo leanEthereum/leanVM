@@ -24,7 +24,7 @@ definitions after it (`Auto.LeanVM.Guest.Value.Keccak.laneCellIdx`).
 
 namespace LeanVM.Guest.Value.Keccak
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common Common.Parameters
 
 @[expose] public section
 

@@ -31,8 +31,10 @@ its frames (`calls_match`) and loads (`loads_in`).
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common.Parameters
 open LeanVM.Protocol.KeccakGkr Finset
 open LeanVM.Guest.Functions.Main (MemL RegionL)
 
@@ -89,11 +91,11 @@ theorem vk_obl {D : VkData} (h : D.Ok) (curE chiE olE zvE slE tbE stE fp : ℕ) 
         (fun r ↦ r = capOf D.sF.perm ++ [ptr curE * gen ^ D.xs.length, D.word]) ∧
       (vkPre.filterMap Main.Stmt.allocSz).map (fun x ↦ x.2.elim id fun s ↦ logG (σ s)) = D.sizes ∧
       ((vkPre.filterMap Main.Stmt.allocSz).map Prod.fst).map σ =
-        (bases (fp + fs fn_idx% «verify_keccak») D.sizes).map (fun b ↦ ofK (Parameters.addressOfIndex b)) ∧
+        (bases (fp + fs fn_idx% «verify_keccak») D.sizes).map (fun b ↦ ofK (Common.Parameters.addressOfIndex b)) ∧
       CallsMatch σ ((vkPre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ))
         (atAllG [] (D.kids fs (fp + fs fn_idx% «verify_keccak») curE chiE olE zvE slE tbE stE) fps) outs ∧
-      ∀ q ∈ vkPre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * Parameters.addressOfIndex q.2 =
-        Parameters.addressOfIndex i ∧
+      ∀ q ∈ vkPre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * Common.Parameters.addressOfIndex q.2 =
+        Common.Parameters.addressOfIndex i ∧
         (RegionL (D.lin curE chiE olE zvE slE tbE) i ∨
           RegionL (bufL (fp + fs fn_idx% «verify_keccak») D.sizes
             (D.own (fp + fs fn_idx% «verify_keccak») (D.lsOf fs fps))) i ∨

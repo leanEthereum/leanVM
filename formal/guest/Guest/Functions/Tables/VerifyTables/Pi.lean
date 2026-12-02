@@ -24,8 +24,9 @@ words on, `g^n`, the bytecode value and `rm`.
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common.Parameters Common.Transcript
 
 @[expose] public section
 
@@ -35,7 +36,7 @@ def vtEvalFs (σ : Val) : Fs := (⟨vtCapV σ 0, []⟩ : Fs).absorbAll (vtEvs σ
 theorem vtW153 : word 10905190400 0 = gen ^ 153 := by
   rw [word_eOfNat]
   show ofK (K.ofBits 10905190400) = gen ^ 153
-  rw [gen_pow_eq_ofK, show K.ofBits 10905190400 = Parameters.addressOfIndex 153 by decide +kernel]
+  rw [gen_pow_eq_ofK, show K.ofBits 10905190400 = Common.Parameters.addressOfIndex 153 by decide +kernel]
 
 theorem vt_evalFs_eq {rd : Reader} {σ : Val} (h : VtH rd σ) :
     vtEvalFs σ = ⟨vtCapV σ 38, [(σ (.n (vtEvB 152)), dsObserve)]⟩ := by

@@ -28,7 +28,9 @@ allocations (`vs_alloc_sizes`, `vs_alloc_bases`), the frames (`hcm`, `VsCallsMat
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common Common.Parameters
 open LeanVM.Node LeanVM.Guest.Memory
 
 @[expose] public section
@@ -80,8 +82,8 @@ theorem vs_obligations {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv 
           (bases (fp + fs fn_idx% «verify_sub») (vsSizes)).map (fun b ↦ ofK (addressOfIndex b)) ∧
         CallsMatch σ ((vsCPre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ))
           (kidsAt (K fp) [] outs) outs ∧
-        ∀ q ∈ vsCPre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * Parameters.addressOfIndex q.2 =
-            Parameters.addressOfIndex i ∧
+        ∀ q ∈ vsCPre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * Common.Parameters.addressOfIndex q.2 =
+            Common.Parameters.addressOfIndex i ∧
           (Main.RegionL Lin i ∨ Main.RegionL (own fp) i ∨
             outRegion (kidsAt (K fp) [] outs) outs i)) := by
   intro K own args

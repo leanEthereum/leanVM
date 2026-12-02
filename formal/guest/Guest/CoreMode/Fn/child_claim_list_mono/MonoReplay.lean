@@ -33,8 +33,10 @@ end (`monoFramesU`, `monoFrames_sound` keeping every record), and the end equal 
 namespace LeanVM.Guest.Res
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Guest.Functions LeanVM.Guest.Functions.Digest
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.KeccakHash Common.Parameters
 
 @[expose] public section
 

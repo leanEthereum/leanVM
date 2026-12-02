@@ -40,15 +40,16 @@ window pointers naming positions (`QueryPosOk`), gives `MeaningOpeningQueriesW` 
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common Common.KeccakHash Common.Parameters
 
 @[expose] public section
 
 /-! ## Reading words -/
 
 /-- The memory's word at `p·g^off` (`0` where it has none). -/
-def memRead (rd : Reader) (p : E) (off : ℕ) : E := (rd (p.limb 0 * Parameters.addressOfIndex
+def memRead (rd : Reader) (p : E) (off : ℕ) : E := (rd (p.limb 0 * Common.Parameters.addressOfIndex
     off)).getD 0
 
 /-- The `n` words of the run at `p`. -/

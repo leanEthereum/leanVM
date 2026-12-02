@@ -36,7 +36,7 @@ the last eight, and returns the target and the weight. Its helpers transcribe th
 
 namespace Pcs.Ring
 
-open LeanVM.Parameters Pcs.Parameters Finset LeanVM.Protocol
+open Common.Parameters Pcs.Parameters Finset
 open scoped ENNReal
 
 @[expose] public section
@@ -54,7 +54,7 @@ theorem verifier_ringPsi : (Verifier.ringPsi : E → List E → E) = ringPsi := 
 
 theorem verifier_polyEval : (Iop.polyEval : List E → E → E) = hornerEval := rfl
 
-theorem verifier_gen : Verifier.gen = genE := rfl
+theorem verifier_gen : Common.Parameters.gen = genE := rfl
 
 /-- The statement's target is `RingMap`'s. -/
 theorem verifier_ringTarget : (Verifier.ringTarget : List E → List E → List E → E) = ringTarget := by

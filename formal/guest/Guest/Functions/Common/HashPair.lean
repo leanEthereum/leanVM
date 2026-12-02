@@ -10,7 +10,7 @@ public import Guest.Value.KeccakLayout
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters Common.KeccakHash Common.Parameters
 
 @[expose] public section
 

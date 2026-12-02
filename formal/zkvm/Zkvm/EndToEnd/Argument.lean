@@ -32,7 +32,8 @@ preimage has at most `9 + 2^37` bytes (`versionTag_length`, `bytecode_length`):
 namespace LeanVM
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+  Common.Parameters
+open LeanVM.Protocol.Verifier Common.KeccakHash
 
 /-- **leanVM's seeding is valid**: the IV's preimage and the public digest name the statement, and
 the preimage has at most `2^37 + 9` bytes. -/

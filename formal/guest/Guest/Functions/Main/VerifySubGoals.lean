@@ -26,7 +26,8 @@ announced stack log is in `[20, 30]` and its rate in `[1, 4]`.
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node Common
 open LeanVM.Guest (DeployedLimits ChildrenOk)
 open LeanVM.Guest.Functions (CompleteAtDTB Returns)
 open LeanVM.Guest.Functions.VerifySub (vsExpLin)

@@ -65,7 +65,7 @@ end
 -- tests/GuestTests/Expand.lean
 section
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Source LeanVM.Guest.Interp
+open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Source LeanVM.Guest.Interp Common.Parameters
 open LeanVMTests.Guest.Programs
 
 namespace LeanVMTests.Guest.Expand
@@ -260,7 +260,7 @@ digest in its two cells (`digestHalves`); `state=` continues the sponge where `f
 `cap=` is one Keccak-f[1600] on the eight message cells, zero, and the previous output's last five
 cells. A wrong digest fails. -/
 
-open LeanVM.Protocol.KeccakHash in
+open Common.KeccakHash in
 /-- The digest of the first `len` bytes of the cells, as two cells. -/
 def cellsDigest (cells : List E) (len : Nat) : List E :=
   let d := keccak256 ((cells.flatMap fun c
@@ -364,7 +364,7 @@ def keccakCap : Source.Program :=
     st (.store (.var "h") (.lit 0) (.index (.var "t") (.lit 0))),
     st (.store (.var "h") (.lit 1) (.index (.var "t") (.lit 1)))]
 
-open LeanVM.Semantics in
+open LeanVM.Semantics Common in
 /-- Keccak-f[1600] of the thirteen cells, both layouts even. -/
 def permCells (cells : List E) : List E :=
   (List.finRange 13).map (cellsOfState (keccakF1600 (stateOfCells (fun c => cells.getD c.val 0) false))

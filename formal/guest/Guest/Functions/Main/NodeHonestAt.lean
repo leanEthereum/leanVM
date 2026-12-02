@@ -19,7 +19,7 @@ calls are `cs σ` and its `HeapBuf`s `bs σ`. `RelAtInT.mono`, `RelAtInCT.mono`:
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common.Parameters
 open LeanVM.Guest.Budget (NodeHonest)
 
 @[expose] public section

@@ -14,15 +14,17 @@ leanVM's seeding (`fiatShamirIvWithHash`, `seedWithHash`) and verifiers (`verify
 
 namespace LeanVM.Protocol.Compile
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics Common.KeccakHash
 
 end LeanVM.Protocol.Compile
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters
+open Common
 
-open LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop Snark
+open LeanVM.Parameters Common.Parameters
+
+open LeanVM.Semantics Common.KeccakHash LeanVM.Protocol.Compile Iop Snark Common Common.Transcript
 
 section Hash
 

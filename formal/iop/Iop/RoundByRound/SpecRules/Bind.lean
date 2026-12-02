@@ -28,7 +28,7 @@ public import Iop.RoundByRound.SpecRules.Basic
 
 namespace Iop
 
-open LeanVM.Parameters Iop.VerifierProgram
+open Common.Parameters Iop.VerifierProgram
 
 @[expose] public section
 

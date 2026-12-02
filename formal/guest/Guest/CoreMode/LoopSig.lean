@@ -24,7 +24,7 @@ and conversely, both bounds' exponents existing (`slot_rwT`).
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core Common.Parameters
 open LeanVM.Prover.Exec (St Mem maxCells)
 open LeanVM.Guest.Mode (IdxVal RW HW MonoVal BaseVal LTF TermAt)
 

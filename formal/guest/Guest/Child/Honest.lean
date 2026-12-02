@@ -29,10 +29,10 @@ Keccak-256 and Keccak-f[1600] (`honestProofWithDeployedKeccakWithHash`), the pur
 
 namespace LeanVM.Guest.Child
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Common
 open LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
-open LeanVM.Protocol.KeccakHash OracleComp OracleSpec
+open Common.KeccakHash OracleComp OracleSpec
 open Air.Flat (EnsembleWitness)
 
 @[expose] public section

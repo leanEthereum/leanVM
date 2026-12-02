@@ -33,7 +33,7 @@ verifier (`Pcs.Verifier.verifyWhir`, transcribing `verify_whir`):
 
 namespace Iop
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop.VerifierProgram Finset
+open Common.Parameters Common.Parameters Iop.VerifierProgram Finset
 
 @[expose] public section
 

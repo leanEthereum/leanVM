@@ -18,7 +18,7 @@ import Guest.Functions.Common.Basic
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 
 @[expose] public section
 
@@ -26,8 +26,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 theorem mem_size_big {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {p : E} {n : ℕ} (hn : n ≤ 2 ^ 33)
     (h : ∀ j < n, ∃ v, LoadHolds L.read p j v) : n ≤ 2 ^ κ := by
   have hκ64 : κ < 64 := by omega
-  have hidx : ∀ j : Fin n, ∃ i : Fin (2 ^ κ), p.limb 0 * Parameters.addressOfIndex j =
-      Parameters.addressOfIndex i := by
+  have hidx : ∀ j : Fin n, ∃ i : Fin (2 ^ κ), p.limb 0 * Common.Parameters.addressOfIndex j =
+      Common.Parameters.addressOfIndex i := by
     intro j
     obtain ⟨v, -, hv⟩ := h j j.isLt
     obtain ⟨i, hi, -⟩ := (read_some_iff hκ64 L _ _).mp hv

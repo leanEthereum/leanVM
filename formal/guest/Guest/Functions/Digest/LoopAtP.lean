@@ -33,9 +33,9 @@ public import Guest.CompletenessBounds.BoundedL
 
 namespace LeanVM.Guest.Functions.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 open LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters (gen)
 open LeanVM.Guest.Functions (LowDef CompleteAtD CompleteAtDTBR CompleteAtLR completeAtLR_tail Returns DisjL Within
   disj_append within_append)
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL memL_append spliceS)

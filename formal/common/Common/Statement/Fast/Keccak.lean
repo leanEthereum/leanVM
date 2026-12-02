@@ -40,9 +40,9 @@ the prover and the schemes hash with it, over Keccak-f[1600] when run. Nothing h
 a source.
 -/
 
-namespace LeanVM.Fast.Keccak
+namespace Common.Fast.Keccak
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.KeccakHash
 
 @[expose] public section
 
@@ -398,4 +398,4 @@ end With
 
 end
 
-end LeanVM.Fast.Keccak
+end Common.Fast.Keccak

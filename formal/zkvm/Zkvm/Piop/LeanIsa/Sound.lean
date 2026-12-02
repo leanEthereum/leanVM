@@ -50,6 +50,7 @@ Clean's `2^64` rows, which `witnessOf` needs to hold the stack's rows (`Sizes.Ad
 namespace LeanVM.Protocol.LeanIsa
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization CompPoly CMlPolynomialEval Iop Snark
+  Common Common.Parameters
 open Air.Flat (Component EnsembleWitness)
 
 @[expose] public section

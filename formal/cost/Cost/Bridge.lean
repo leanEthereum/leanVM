@@ -19,10 +19,12 @@ and the input (`preImg`), and `0` from `b + 3` on, so the prelude leaves the dic
 (`Cost/Output.lean`).
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation encodeValue limbs_mono)
-open LeanVM.CostMachine (Instruction Program State Op limbs)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation encodeValue limbs_mono)
+open Cost.Machine
+open Cost.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
 
@@ -690,4 +692,4 @@ theorem epilogue_spec {P : MachineProgram} {a Hmax : ℕ} {out : List ℕ} {s : 
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

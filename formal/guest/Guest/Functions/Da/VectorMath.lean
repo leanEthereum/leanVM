@@ -24,7 +24,7 @@ tree, `da_expand` from the top leaf `h` with the cell factors and the column's s
 
 namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Parameters LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Guest.Value Common.Parameters
 
 @[expose] public section
 

@@ -27,7 +27,7 @@ Algorithm 2. Its correctness is CompPoly's `AdditiveNTT.Coset`
 
 namespace Pcs.Extraction.NovelProofs
 
-open LeanVM.Parameters AdditiveNTT.Coset
+open Common.Parameters AdditiveNTT.Coset
 
 public section
 

@@ -22,7 +22,7 @@ import Guest.StmtsAppend
 
 namespace LeanVM.Guest.Functions.ForwardEval
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 open LeanVM.Guest.Value.Keccak
 
 @[expose] public section

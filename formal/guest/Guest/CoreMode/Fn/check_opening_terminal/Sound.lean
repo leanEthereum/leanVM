@@ -13,7 +13,8 @@ public import Guest.CoreMode.Fn.check_opening_terminal.Data
 namespace LeanVM.Guest.CoreMode.Own.check_opening_terminal
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 
 public section
 

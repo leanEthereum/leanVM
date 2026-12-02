@@ -13,9 +13,10 @@ The facts the proofs `ram_compile` builds cite by name: a case split leaving one
 nested to the left, and the cases of a `case` at a known constructor.
 -/
 
-namespace LeanVM.Ram.Compiler
+namespace Cost.Ram.Compiler
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term encodeValue)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term encodeValue)
 
 @[expose] public section
 
@@ -70,4 +71,4 @@ theorem caseAt {t a : Term} {alts : List Term} {ars : List ℕ} {k : ℕ} {fs : 
 
 end
 
-end LeanVM.Ram.Compiler
+end Cost.Ram.Compiler

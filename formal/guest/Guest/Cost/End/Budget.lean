@@ -15,7 +15,10 @@ The decoder's part of the end budgets (`Zkvm/Cost/End/Budget.lean`): the parts' 
 
 namespace LeanVM.Ram.End
 
-open LeanVM.Ram.Lang (MachineProgram)
+open Cost.Ram
+
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineProgram)
 open LeanVM.Semantics
 
 @[expose] public section

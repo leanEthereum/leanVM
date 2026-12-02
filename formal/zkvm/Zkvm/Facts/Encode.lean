@@ -19,7 +19,10 @@ rather than unfold the instances.
 
 namespace LeanVM.CostMachine
 
+open Cost.Machine
+
 open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters Common.Transcript
 
 public section
 

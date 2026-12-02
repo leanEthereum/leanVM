@@ -44,7 +44,7 @@ the interpolated value (`interpDone_eq`, by `multilinearEval_eq_evalMle`).
 
 namespace Snark.Piop
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark.Gadgets
+open Common.Parameters Common.Transcript Iop Snark.Gadgets Common.Grinding
 open CompPoly CMlPolynomialEval OracleComp OracleSpec
 open scoped NNReal ENNReal
 

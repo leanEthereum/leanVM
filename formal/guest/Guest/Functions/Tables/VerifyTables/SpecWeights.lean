@@ -22,6 +22,7 @@ the first `n - h` challenges (`cprod`) times the prefix weight `Π_{v<h} (r_v + 
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (weightFactor getD_tableWeights)
 open Finset

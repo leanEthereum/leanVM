@@ -22,7 +22,7 @@ reversal (`descRevC`). Each is the array descent's (`newtonDecC_eq`, `descRevC_e
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile Pcs.Verifier
+open Common.Parameters Common.Transcript Pcs.Verifier
 open Pcs.Whir.Params Pcs.Whir.Sound.Newton
 
 @[expose] public section

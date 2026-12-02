@@ -36,10 +36,10 @@ statement's digest under the deployed IV, which the deferring verifier accepts w
 
 namespace LeanVM.Guest.Child
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Common
 open LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
-open LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest.End
+open LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest.End Common.KeccakHash
 open Air.Flat (EnsembleWitness)
 
 @[expose] public section

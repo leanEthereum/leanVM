@@ -11,7 +11,8 @@ import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 namespace ZkvmTests.Statement.OldStatement
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Snark
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+  Common
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Common.KeccakHash
 open OracleComp OracleSpec
 open Common
   (RandomPermutationOracles OracleQueryLog PermutationQuery PermutationEdges queryPermutation)

@@ -42,8 +42,8 @@ end LeanVM.Guest.Budget
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node Common
 
 @[expose] public section
 
@@ -57,7 +57,7 @@ end LeanVM.Guest.Functions.Main
 namespace LeanVM.Guest.Budget
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash Common
 open LeanVM.Guest.End (bytecode)
 open LeanVM.Guest.Functions.Main (xPlan sPlan MainPops pvH)
 open LeanVM.Guest.Functions.VerifySub (vsBoundAt vkBound)

@@ -45,8 +45,9 @@ Ported from the BLAKE2s-era `B1/Basic.lean` (its hash-chain runs dropped; the du
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters
 
 @[expose] public section
 
@@ -124,18 +125,18 @@ theorem readsAt_nil (rd : Reader) (p : E) : ReadsAt rd p [] := fun _ hk => absur
 /-- A load through `p·g^j` at offset `k` is the load at offset `j + k`. -/
 theorem loadHolds_mul_gen_pow (rd : Reader) (p : E) (j k : ℕ) (w : E) :
     LoadHolds rd (p * gen ^ j) k w ↔ LoadHolds rd p (j + k) w := by
-  have hg : Parameters.addressOfIndex j ≠ 0 := pow_ne_zero _ g_ne_zero
+  have hg : Common.Parameters.addressOfIndex j ≠ 0 := pow_ne_zero _ g_ne_zero
   rw [gen_pow_eq_ofK]
   unfold LoadHolds
   rw [isInK_mul_ofK hg]
   constructor
   · rintro ⟨hp, h⟩
-    rw [limb0_mul_ofK, mul_assoc, Parameters.addressOfIndex, Parameters.addressOfIndex, ←
+    rw [limb0_mul_ofK, mul_assoc, Common.Parameters.addressOfIndex, Common.Parameters.addressOfIndex, ←
         pow_add] at h
     exact ⟨hp, h⟩
   · rintro ⟨hp, h⟩
     refine ⟨hp, ?_⟩
-    rw [limb0_mul_ofK, mul_assoc, Parameters.addressOfIndex, Parameters.addressOfIndex, ←
+    rw [limb0_mul_ofK, mul_assoc, Common.Parameters.addressOfIndex, Common.Parameters.addressOfIndex, ←
         pow_add]
     exact h
 
@@ -411,7 +412,7 @@ theorem winTabs_of_expWinTab {rd : Reader} {q : E} (h : ExpWinTab rd q) :
   (loadHolds_mul_gen_pow rd q winTabAt n _).mpr (h n hn)
 
 theorem gen_pow_ordG : gen ^ ordG = 1 := by
-  rw [gen_pow_eq_ofK, Parameters.addressOfIndex, show ordG = orderOf g from orderOf_g.symm,
+  rw [gen_pow_eq_ofK, Common.Parameters.addressOfIndex, show ordG = orderOf g from orderOf_g.symm,
     pow_orderOf_eq_one, ofK_one]
 
 theorem ordG_pos : 0 < ordG := Nat.sub_pos_of_lt (Nat.one_lt_two_pow (by decide))

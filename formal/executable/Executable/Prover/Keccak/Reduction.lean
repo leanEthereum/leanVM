@@ -34,6 +34,7 @@ section
 namespace LeanVM.Prover.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.KeccakGkr Finset
+  Common.Parameters
 
 @[expose] public section
 
@@ -354,6 +355,7 @@ section
 namespace LeanVM.Prover.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.KeccakGkr Finset
+  Common.Parameters
 open Snark.SumcheckComplete (coeffsOf hSumcheck)
 
 @[expose] public section
@@ -512,6 +514,7 @@ states `11 - d` rounds into the segment: bit `i` of entry `j` is `Lb (stAt T P z
 namespace LeanVM.Prover.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
+  Common Common.Parameters
 
 @[expose] public section
 
@@ -589,6 +592,7 @@ section
 namespace LeanVM.Prover.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.KeccakGkr Finset
+  Common.Parameters
 open Snark.SumcheckComplete (hSumcheck)
 
 @[expose] public section
@@ -800,6 +804,7 @@ at `s` extended multilinearly, its first coordinates bound to `acc`:
 namespace LeanVM.Prover.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.KeccakGkr Finset
+  Common.Parameters
 open Snark.SumcheckComplete (coeffsOf)
 
 @[expose] public section
@@ -955,6 +960,7 @@ weights (`Wt w`) over the `11` position bits, at the challenges `pre`.
 namespace LeanVM.Prover.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.KeccakGkr Finset
+  Common.Parameters
 open Snark.SumcheckComplete (hSumcheck)
 
 @[expose] public section
@@ -1086,6 +1092,7 @@ section
 namespace LeanVM.Prover.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
+  Common.Parameters
 open Polynomial
 
 @[expose] public section
@@ -1333,7 +1340,7 @@ twelve layers.
 
 namespace LeanVM.Prover.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset Common.Parameters
 
 @[expose] public section
 
@@ -1401,6 +1408,7 @@ inputs' opening (`corr_input`).
 namespace LeanVM.Prover.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.KeccakGkr Finset
+  Common.Parameters
 
 @[expose] public section
 
@@ -1429,7 +1437,7 @@ theorem corr_keccak (hcol : ColAgree P col' col) {inst : List E} (hi : inst.leng
     (output : List E) :
     Corr (fun _ _ ↦ True) (keccakProve col' P inst output) (hKeccak P col inst output) := by
   unfold keccakProve hKeccak
-  rw [show LeanVM.Protocol.Compile.grindingBits (keccakSegmentBits + keccakLaneBits) = 0 by decide,
+  rw [show Common.Grinding.grindingBits (keccakSegmentBits + keccakLaneBits) = 0 by decide,
     keccakSegmentBits_eq,
     show keccakLaneBits = 5 from rfl]
   simp only [Script.grindBits, ↓reduceIte, Script.bind_eq, Script.ret_bind, hOpen_eq]

@@ -23,8 +23,9 @@ Both specializations are leaf bodies whose loads (by the kernel: `plain60_leafOk
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Guest.Memory LeanVM.Guest.Lift
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -44,8 +45,8 @@ theorem plain41_leafOk : Stmt.leafOkList (plainLoad 4) (fn% «keccak_plain_round
   decide +kernel
 
 theorem plain_loads {n : ℕ} {σ : Val} {es : List Memory.Ev} (h : ∀ e ∈ es, EvLeafOk (plainLoad n) e) :
-    ∀ A ∈ loadAddrs σ es, (∃ off < 2 * n, A = (σ (.n (valf% «keccak_plain_rounds» "cursor"))).limb 0 * Parameters.addressOfIndex off) ∨
-      (∃ off < n, A = (σ (.n (valf% «keccak_plain_rounds» "point"))).limb 0 * Parameters.addressOfIndex off) := by
+    ∀ A ∈ loadAddrs σ es, (∃ off < 2 * n, A = (σ (.n (valf% «keccak_plain_rounds» "cursor"))).limb 0 * Common.Parameters.addressOfIndex off) ∨
+      (∃ off < n, A = (σ (.n (valf% «keccak_plain_rounds» "point"))).limb 0 * Common.Parameters.addressOfIndex off) := by
   intro A hA
   obtain ⟨e, he, hea⟩ := List.mem_filterMap.mp hA
   have hok := h e he

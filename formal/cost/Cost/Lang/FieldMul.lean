@@ -39,10 +39,11 @@ Squaring has no cheaper form on this machine (`carryless a a` is priced as any p
 bit-spreading square needs many more operations): a square is `mulKNat a a`.
 -/
 
-namespace LeanVM.Ram.Lang
+namespace Cost.Ram.Lang
 
-open LeanVM.Parameters BF64 BinaryField
-open LeanVM.CostMachine (carryless carrylessAux)
+open Common.Parameters BF64 BinaryField
+open Cost.Machine
+open Cost.Machine (carryless carrylessAux)
 
 @[expose] public section
 
@@ -330,4 +331,4 @@ theorem mulKNat_lt (a b : K) : mulKNat a.lane.toNat b.lane.toNat < 2 ^ 64 := by
 
 end
 
-end LeanVM.Ram.Lang
+end Cost.Ram.Lang

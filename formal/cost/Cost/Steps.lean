@@ -22,10 +22,12 @@ equation is the next piece's `hpc`. `input` and `output` change the input or the
 lemmas state `Steps` and the price exactly instead.
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation limbs_mono one_le_limbs)
-open LeanVM.CostMachine (Instruction Program State Op limbs)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation limbs_mono one_le_limbs)
+open Cost.Machine
+open Cost.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
 
@@ -67,29 +69,29 @@ theorem Steps.cost_mono {Q : Program} {s s' : State} (h : Steps Q s s') : s.cost
 
 theorem run_of_steps {Q : Program} {s s' : State} {fuel : ℕ} (h : Steps Q s s')
     (hend : Q[s'.pc]? = none) (hf : s'.cost - s.cost < fuel) :
-    CostMachine.run Q fuel s = some s' := by
+    Machine.run Q fuel s = some s' := by
   induction h generalizing fuel with
   | refl s =>
     obtain ⟨n, rfl⟩ : ∃ n, fuel = n + 1 := ⟨fuel - 1, by omega⟩
-    simp only [CostMachine.run, hend]
+    simp only [Machine.run, hend]
   | @step s₀ s₁ i hi hs ih =>
     obtain ⟨n, rfl⟩ : ∃ n, fuel = n + 1 := ⟨fuel - 1, by omega⟩
     have h₁ := step_cost s₀ i
     have h₂ := hs.cost_mono
-    simp only [CostMachine.run, hi]
+    simp only [Machine.run, hi]
     exact ih hend (by omega)
 
 theorem run_eq_of_steps {Q : Program} {s s' s'' : State} {fuel : ℕ} (h : Steps Q s s')
-    (hend : Q[s'.pc]? = none) (hr : CostMachine.run Q fuel s = some s'') : s'' = s' := by
+    (hend : Q[s'.pc]? = none) (hr : Machine.run Q fuel s = some s'') : s'' = s' := by
   induction h generalizing fuel with
   | refl s =>
     cases fuel with
-    | zero => simp only [CostMachine.run, reduceCtorEq] at hr
-    | succ n => simp only [CostMachine.run, hend, Option.some.injEq] at hr; exact hr.symm
+    | zero => simp only [Machine.run, reduceCtorEq] at hr
+    | succ n => simp only [Machine.run, hend, Option.some.injEq] at hr; exact hr.symm
   | step hi _ ih =>
     cases fuel with
-    | zero => simp only [CostMachine.run, reduceCtorEq] at hr
-    | succ n => simp only [CostMachine.run, hi] at hr; exact ih hend hr
+    | zero => simp only [Machine.run, reduceCtorEq] at hr
+    | succ n => simp only [Machine.run, hi] at hr; exact ih hend hr
 
 /-! ## Runs at a price -/
 
@@ -167,7 +169,7 @@ theorem CodeAt.tail {Q : Program} {pc : ℕ} {i : Instruction} {c : List Instruc
   (codeAt_cons.1 h).2
 
 /-- A word-sized number is one limb. -/
-theorem limbs_eq_one {n : ℕ} (h : n < 2 ^ 64) : limbs n = 1 := LeanVM.Ram.Lang.limbs_of_lt h
+theorem limbs_eq_one {n : ℕ} (h : n < 2 ^ 64) : limbs n = 1 := Cost.Ram.Lang.limbs_of_lt h
 
 /-! ## One instruction -/
 
@@ -357,4 +359,4 @@ end Snippets
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

@@ -30,7 +30,8 @@ steps `acc ← acc + pw·w`, `pw ← pw·λ` (`lrsStep`), `w` the query weight `
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Guest.Value LeanVM.Protocol.Verifier LeanVM.Guest.Memory
+  Common.Parameters
+open LeanVM.Guest.Value LeanVM.Protocol.Verifier LeanVM.Guest.Memory Common.Parameters
 
 @[expose] public section
 

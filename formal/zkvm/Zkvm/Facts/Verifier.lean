@@ -19,7 +19,9 @@ public import Zkvm.FiatShamir.RunWithHash
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters LeanVM.Semantics Iop
+open Common
+
+open LeanVM.Parameters LeanVM.Semantics Iop Common Common.Parameters
 
 @[expose] public section
 
@@ -43,7 +45,7 @@ theorem Placement.stackPoint_eq_drop (p : Placement) (point : List E) (stackLog 
       point ++ (selectorPoint p.index stackLog).drop p.variableCount := by
   rw [selectorPoint_drop, Placement.stackPoint]
 
-open LeanVM.Protocol.Compile Snark LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile Snark Common.KeccakHash
 
 /-- `E(0, 1)`, the generator `y` of `E` over `K`, `y^2 = x·y + 1`. -/
 def yE : E := E.ofLimbs 0 1

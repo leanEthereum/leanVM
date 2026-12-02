@@ -28,8 +28,8 @@ the result and compares: about `3·|bs|`.
 
 namespace LeanVM.Extraction.Fast
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile Common
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash
+open LeanVM.Protocol.Compile Common Common.Transcript
 
 public section
 
@@ -84,8 +84,8 @@ strings of length at most `L` (`64` and `8·width`, `Fast/Lookup.lean`), and a p
 
 namespace LeanVM.Extraction.Fast
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile Common
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Common
+open LeanVM.Protocol.Compile Common.Transcript
 
 public section
 

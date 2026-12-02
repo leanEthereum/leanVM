@@ -52,6 +52,7 @@ in `FlushesC.lean`.
 namespace LeanVM.Protocol.EndToEnd.Complete
 
 open LeanVM.Parameters LeanVM.Arithmetization LeanVM.Protocol LeanVM.Protocol.Verifier Snark
+  Common.Parameters
 open LeanVM.Protocol.LeanIsa CompPoly CPoly
 
 @[expose] public section

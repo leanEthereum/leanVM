@@ -52,7 +52,7 @@ postcondition.
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop LeanVM.Protocol LeanVM.Protocol.Compile
+open Common.Parameters Common Common.KeccakHash Iop Common.Transcript
 open Snark.Rom
 open OracleComp OracleSpec
 
@@ -308,11 +308,11 @@ theorem isTotalQueryBound_openPhase (root : Digest256) (ht w : ℕ) (ps : List �
 scalar appended, after one permutation when four scalars wait. -/
 theorem absorb_bind {β : Type} (sp : Sponge) (x : E) (tag : ℕ)
     (f : Sponge → OracleComp KeccakCalls β) :
-    (Compile.absorb callKeccakF1600 sp x tag >>= f) =
+    (Common.Transcript.absorb callKeccakF1600 sp x tag >>= f) =
       if sp.pending.length = 4 then
         callKeccakF1600 (duplexInput sp) >>= fun st ↦ f ⟨st, [(x, tag)], sp.ground⟩
       else f { sp with pending := sp.pending ++ [(x, tag)] } := by
-  unfold Compile.absorb duplex
+  unfold Common.Transcript.absorb duplex
   split
   · rename_i h4
     simp only [rateScalars] at h4
@@ -340,7 +340,7 @@ theorem squeeze_bind_ground {β : Type} {sp : Sponge} {c : E} (hg : sp.ground = 
 theorem absorbNonce_bind {β : Type} (sp : Sponge) (n : E)
     (f : UInt64 × Sponge → OracleComp KeccakCalls β) :
     (absorbNonce callKeccakF1600 sp n >>= f) =
-      Compile.absorb callKeccakF1600 sp n dsPowNonce >>= fun sp1 ↦
+      Common.Transcript.absorb callKeccakF1600 sp n dsPowNonce >>= fun sp1 ↦
         callKeccakF1600 (duplexInput sp1) >>= fun st ↦
           f (Keccak.lane st 2, ⟨st, [], some (challengeOf st)⟩) := by
   unfold absorbNonce duplex
@@ -353,7 +353,7 @@ theorem isTotalQueryBound_absorb {β : Type} (sp : Sponge) (hk : sp.pending.leng
     (tag : ℕ) (g : Sponge → OracleComp KeccakCalls β) (n : ℕ) (hn : 1 ≤ n)
     (hg : ∀ sp' : Sponge, sp'.pending.length ≤ 4 →
       IsTotalQueryBound (g sp') ((n - 1 + sp'.pending.length) / 4)) :
-    IsTotalQueryBound (Compile.absorb callKeccakF1600 sp x tag >>= g) ((n + sp.pending.length) / 4) := by
+    IsTotalQueryBound (Common.Transcript.absorb callKeccakF1600 sp x tag >>= g) ((n + sp.pending.length) / 4) := by
   rw [absorb_bind]
   split
   · rename_i h4

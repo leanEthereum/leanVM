@@ -53,6 +53,7 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 open Iop.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Grinding Common.Parameters
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop
 open Iop.Prover (Commits Follows)
 open Finset

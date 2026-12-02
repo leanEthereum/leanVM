@@ -12,10 +12,11 @@ and a proof of its run; `compileFn` compiles one function and emits its declarat
 
 public meta section
 
-namespace LeanVM.Ram.Compiler
+namespace Cost.Ram.Compiler
 
 open Lean Meta Elab
-open LeanVM.Ram.Lang (MachineValue MachineProgram MachineEncoding Term Includes)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram MachineEncoding Term Includes)
 
 mutual
 
@@ -45,7 +46,7 @@ partial def translate (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr) := d
         return ← parts (← mkAppOptM ``Runs.val #[ctx.P, ctx.env, encE])
       let some (_, _, v) := (← inferType (mkConst h)).eq? | throwError "{h}: not an equation"
       let p ← mkAppOptM ``Runs.val #[ctx.P, ctx.env, v]
-      let t ← mkAppM ``LeanVM.Ram.Lang.Term.literal #[v]
+      let t ← mkAppM ``Cost.Ram.Lang.Term.literal #[v]
       let motive ← withLocalDeclD `z (mkConst ``MachineValue) fun z ↦
         mkLambdaFVars #[z] (runsAt ctx t z (mkNatLit 0))
       return ← parts (← mkEqMPR (← mkCongrArg motive (mkConst h)) p)
@@ -64,9 +65,9 @@ partial def translate (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr) := d
           | none => num
       let hn ← mkExpectedTypeHint (← mkEqRefl n) (← mkEq num n)
       some <$> parts (← mkAppOptM rule #[ctx.P, ctx.env, e, n, hn])
-    let r? ← if ← isDefEq ty (mkConst ``LeanVM.Parameters.K) then
+    let r? ← if ← isDefEq ty (mkConst ``Common.Parameters.K) then
         lit ``Rule.kLit
-          (← mkAppM ``UInt64.toNat #[← mkAppM ``LeanVM.Parameters.K.lane #[e]])
+          (← mkAppM ``UInt64.toNat #[← mkAppM ``Common.Parameters.K.lane #[e]])
       else if ← isDefEq ty (mkConst ``UInt64) then
         lit ``Rule.wordLit (← mkAppM ``UInt64.toNat #[e])
       else if ← isDefEq ty (mkConst ``UInt8) then
@@ -219,7 +220,7 @@ partial def givenSelfLambda (ctx : Ctx) (e : Expr) : MetaM Bool := do
 by `Rule.kMul`), or if `e` is no product in `K`. -/
 partial def translateKMul (ctx : Ctx) (e : Expr) : MetaM (Option (Expr × Expr × Expr)) := do
   unless e.isAppOfArity ``HMul.hMul 6 do return none
-  let kTy := mkConst ``LeanVM.Parameters.K
+  let kTy := mkConst ``Common.Parameters.K
   unless ← isDefEq (← inferType e) kTy do return none
   let some cands := (compiledExt.getState (← getEnv)).find? ``Rule.kMulFn | return none
   let some cf := cands[0]? | return none
@@ -471,10 +472,10 @@ partial def translateCasesCore (ctx : Ctx) (major : Expr)
       carried := carried && own
       kept := kept && same
   let altsE ← alts.foldrM (fun a l ↦ mkAppM ``List.cons #[a, l])
-    (← mkAppOptM ``List.nil #[mkConst ``LeanVM.Ram.Lang.Term])
+    (← mkAppOptM ``List.nil #[mkConst ``Cost.Ram.Lang.Term])
   let aritiesE ← arities.foldrM (fun a l ↦ mkAppM ``List.cons #[mkNatLit a, l])
     (← mkAppOptM ``List.nil #[mkConst ``Nat])
-  let code := mkApp3 (mkConst ``LeanVM.Ram.Lang.Term.case) t0 altsE aritiesE
+  let code := mkApp3 (mkConst ``Cost.Ram.Lang.Term.case) t0 altsE aritiesE
   let constMotive (ty : Expr) : MetaM Expr := do
     withLocalDeclD `x (← inferType major) fun y ↦ mkLambdaFVars #[y] ty
   let costOf (x : Expr) : MetaM Expr := do
@@ -723,7 +724,7 @@ partial def translateList (ctx : Ctx) (es : List (Expr ⊕ (Expr × Expr × Expr
     MetaM (Expr × Expr × Expr × Expr) := do
   match es with
   | [] =>
-    let ts ← mkAppOptM ``List.nil #[mkConst ``LeanVM.Ram.Lang.Term]
+    let ts ← mkAppOptM ``List.nil #[mkConst ``Cost.Ram.Lang.Term]
     let vs ← mkAppOptM ``List.nil #[mkConst ``MachineValue]
     return (ts, vs, mkNatLit 0, ← mkAppOptM ``RunsList.nil #[ctx.P, ctx.env])
   | a :: es =>
@@ -947,7 +948,7 @@ partial def translateListS (ctx : Ctx) (es : List (Expr ⊕ (Expr × Expr × Exp
   let some d := ctx.dict | throwError "translateListS: no dictionary"
   match es with
   | [] =>
-    let ts ← mkAppOptM ``List.nil #[mkConst ``LeanVM.Ram.Lang.Term]
+    let ts ← mkAppOptM ``List.nil #[mkConst ``Cost.Ram.Lang.Term]
     let vs ← mkAppOptM ``List.nil #[mkConst ``MachineValue]
     return (ts, vs, mkNatLit 0, ← mkAppOptM ``RunsListS.nil #[ctx.P, ctx.env, d], d)
   | a :: es =>
@@ -1440,10 +1441,10 @@ partial def compileFn (name : Name) (term : Expr) (idx : Nat) (measure? : Option
       let t ← instantiateMVars t
       if t.hasFVar || t.hasMVar then throwError "the code is not closed: {t}"
       let bodyName := name.str "costBody"
-      addExposedDef bodyName (mkConst ``LeanVM.Ram.Lang.Term) t
+      addExposedDef bodyName (mkConst ``Cost.Ram.Lang.Term) t
       let deps := mergeDeps (idx, bodyName) ((← pending.get).map (·.2))
       let depsE ← depsExpr deps
-      let depsTy ← mkAppM ``List #[← mkAppM ``Prod #[mkConst ``Nat, mkConst ``LeanVM.Ram.Lang.Term]]
+      let depsTy ← mkAppM ``List #[← mkAppM ``Prod #[mkConst ``Nat, mkConst ``Cost.Ram.Lang.Term]]
       addExposedDef (name.str "costDeps") depsTy depsE
       -- the body's run, from `hP : Includes P deps`
       let hb ← withLocalDeclD `hP (mkAppN (mkConst ``Includes) #[P, depsE]) fun hP ↦ do
@@ -1628,4 +1629,4 @@ partial def withFnHyps {α : Type} (P : Expr) (fs : Array Expr)
 
 end
 
-end LeanVM.Ram.Compiler
+end Cost.Ram.Compiler

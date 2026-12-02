@@ -26,7 +26,8 @@ import Guest.Data.ValNames.«da_verify»
 namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Guest.Functions (flatCalls)
 open LeanVM.Guest.Budget (NodeHonest)
 open LeanVM.Guest.Functions.Digest

@@ -20,7 +20,8 @@ the guest's prover's proof is accepted except with probability at most `complete
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+  LeanVM.Protocol.Verifier Common
 open LeanVM.Node LeanVM.Prover
 
 /-- **The guest's prover**: the honest prover's (`prove`, over `π`, at the rate `2^-ρ`, `fuel`
@@ -37,7 +38,7 @@ end LeanVM.Guest
 
 namespace LeanVM.Guest.Completeness
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Node
 
 /-- **A guest completeness adversary's choice**: a node's statement and witness, and the

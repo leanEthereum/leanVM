@@ -33,8 +33,9 @@ The pruning idea and its formalization on leanerVM's main branch are scaraven's
 
 namespace LeanVM.Wire
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol Iop Snark LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol Iop Snark
+  LeanVM.Protocol.Compile Common Common.Parameters
+open LeanVM.Protocol.Verifier Pcs.Verifier Common.KeccakHash
 
 variable {α β : Type}
 
@@ -688,8 +689,8 @@ The pruning idea and its formalization on leanerVM's main branch are scaraven's
 
 namespace LeanVM.Wire
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile Iop Snark Snark.MerkleTree
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Common
+open LeanVM.Protocol.Compile Iop Snark Snark.MerkleTree Common.Transcript
 
 section Generic
 
@@ -841,8 +842,8 @@ The pruning idea and its formalization on leanerVM's main branch are scaraven's
 
 namespace LeanVM.Wire
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile Iop Snark
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Common Common.Parameters
+open LeanVM.Protocol.Compile Iop Snark Common.Transcript
 open Snark.Prover (Tree buildTreeWithHash leafDigestsWithHash parentsWithHash levelsWithHash searchM findNonceM)
 
 /-- The shapes (height, width) of a list of commitments. -/
@@ -1049,8 +1050,8 @@ The pruning idea and its formalization on leanerVM's main branch are scaraven's
 
 namespace LeanVM.Wire
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
-open LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common
+open LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier Common.KeccakHash Common.Transcript
 
 section Abstract
 

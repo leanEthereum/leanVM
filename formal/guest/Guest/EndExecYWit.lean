@@ -24,7 +24,7 @@ run's the reference's own words at the buffer (`Ref.Ok.hintWords`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.Core hiding Hint
 open LeanVM.Guest.Bridge hiding St
 open LeanVM.Prover.Exec
@@ -195,18 +195,18 @@ theorem witness_core {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A
     obtain ⟨b, hb, hσp, -, hc2⟩ := hW r hr s.pc s.fp done e st' htr _ _ hwalk S (.heap pv lo len) hon1
     have hlo : lo + len < 2 ^ 30 := by simpa [advHintOk] using hhadv
     have hwords : (Dest.heap pv lo len).words r.rd0 e1.σ =
-        (List.range len).map fun k ↦ (r.rd0 (Parameters.g ^ (b + lo + k))).getD 0 := by
+        (List.range len).map fun k ↦ (r.rd0 (Common.Parameters.g ^ (b + lo + k))).getD 0 := by
       rw [hσ1]; exact words_heap hσp
     have hcell : ∀ k < len, b + lo + k < 2 ^ r.κ ∧
-        refMem r.img (b + lo + k) = (r.rd0 (Parameters.g ^ (b + lo + k))).getD 0 := by
+        refMem r.img (b + lo + k) = (r.rd0 (Common.Parameters.g ^ (b + lo + k))).getD 0 := by
       intro k hk
       obtain ⟨f, bufs, kids, hIt⟩ := hE.node
-      have hA : Parameters.g ^ (b + lo + k) ∈ hintWords coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T := by
+      have hA : Common.Parameters.g ^ (b + lo + k) ∈ hintWords coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T := by
         refine List.mem_flatMap.mpr ⟨e.I, hE.mem, ?_⟩
         have hf : coreProgram.find? f = some e.fn := by have := hE.find; rwa [hIt] at this
         simp only [Inst.hintAddrs, hIt, events_node hf hwalk, heapHintAddrs]
         refine List.mem_flatMap.mpr ⟨_, hon1, ?_⟩
-        simp only [Ev.hintAddrs, hintDest?, destHeap?, Option.bind_some, hσp, Parameters.limb_ofK]
+        simp only [Ev.hintAddrs, hintDest?, destHeap?, Option.bind_some, hσp, Common.Parameters.limb_ofK]
         exact List.mem_map.mpr ⟨k, List.mem_range.mpr hk, by simp [addressOfIndex, ← pow_add, Nat.add_assoc]⟩
       obtain ⟨v, hv1, hv2⟩ := hr.hintWords _ hA
       have hb' : b < 2 ^ 28 := hb

@@ -33,7 +33,8 @@ exactly those buffers in order (`AllocsAt`). What they return is `osFinish_sound
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 

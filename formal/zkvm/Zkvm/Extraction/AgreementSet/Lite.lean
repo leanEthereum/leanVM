@@ -28,8 +28,9 @@ counts as constants (`tableWidthsL`, `pushCountsL`). `extractL` is `extractP` on
 
 namespace LeanVM.Extraction.AgreementSet
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol Iop LeanVM.Protocol.Compile Snark Snark.Extraction
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash Pcs.Whir.Sound
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol Iop LeanVM.Protocol.Compile
+  Snark Snark.Extraction Common Common.Grinding Common.Parameters
+open LeanVM.Protocol.Verifier Common.KeccakHash Pcs.Whir.Sound
 open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
 open _root_.Pcs (laneBits)
 open LeanVM.Extraction.Fast Common
@@ -281,7 +282,7 @@ def extractL (prog : LeanIsaProgram) (input : PublicInput)
     Option (Execution prog) :=
   let M := fwdIndex qs
   let F := fwdF M
-  (seedWithHash (KeccakHash.keccak256With F) F (bytecodeWords prog)
+  (seedWithHash (Common.KeccakHash.keccak256With F) F (bytecodeWords prog)
     (publicInputDigest input)).bind fun seed ↦
   (skelReplayP F skSizes (startState π seed)).bind fun r₁ ↦
   (decSizesL (bytecodeWords prog) r₁.1).bind fun a ↦

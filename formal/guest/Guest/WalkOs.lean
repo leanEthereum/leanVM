@@ -28,6 +28,7 @@ from that check (`lp_walk`). The instances are `WalkOs0.lean` to `WalkOs3.lean`,
 namespace LeanVM.Guest.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
+  Common.Parameters
 open LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir LeanVM.Guest.Value
 
 @[expose] public section
@@ -48,7 +49,7 @@ theorem getD_mapV {σ : Val} {l : List V} {i : ℕ} (h : i < l.length) :
 /-- An arm `sqArmOk` accepts sets the value to `g^S`, if its atoms hold. -/
 theorem sqArm_val {rd : Reader} {σ : Val} {arm : List Stmt} {sv : V} {S : ℕ} (hS : S < ordG)
     (h : sqArmOk arm sv S = true) (hall : ∀ a, .atom a ∈ arm → a.Holds rd σ) :
-    σ sv = Protocol.Verifier.gen ^ S := by
+    σ sv = Common.Parameters.gen ^ S := by
   obtain ⟨s1, hs1, h1⟩ := List.any_eq_true.mp h
   match s1, h1 with
   | .atom (.copy a c), h1 =>
@@ -121,7 +122,7 @@ theorem os_tup {κ : ℕ} {L : MemoryImage κ} (hκ : κ ≤ 32) {fp : K} {C : C
     have hri := hsr i (by omega) hxi
     subst hri
     rw [List.getD_eq_getElem _ _ hi] at hsq
-    have hSg : (args.map (valG L fp C)).getD 9 0 = Protocol.Verifier.gen ^ S := by
+    have hSg : (args.map (valG L fp C)).getD 9 0 = Common.Parameters.gen ^ S := by
       rw [getD_mapV (by omega)]
       exact sqArm_val hS hsq harm
     have hname : names[i]'he' = e.1 := by rw [he1, List.getD_eq_getElem _ _ he']

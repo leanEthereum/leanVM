@@ -24,7 +24,8 @@ siblings the arms of `L`'s windows hint are `sibs` (`lxSibOf`).
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 

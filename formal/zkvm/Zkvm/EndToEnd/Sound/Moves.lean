@@ -39,7 +39,10 @@ has at most `27` bits, and so has every grind (`Complete.moves_leanVm_twentySeve
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier Iop.VerifierProgram
+open Common
+
+open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Pcs.Verifier Iop.VerifierProgram Common.Parameters
 open Pcs.Whir.Sound (G64 Moves grindCap grindingBits_le_of grindingBits_le_sixtyFour ladder_oodVarsPos ladder_queries_pos le_two_pow_of_le moves_commitStack_le moves_readOod_le moves_ringSwitch_le moves_sumcheckRoundPoly_le moves_sumcheck_le moves_verifyStackedOpening_le)
 
 @[expose] public section

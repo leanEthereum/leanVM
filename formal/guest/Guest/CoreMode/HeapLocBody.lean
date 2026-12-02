@@ -21,7 +21,8 @@ the path runs, the calls before having their callees' returned words, holds ther
 
 namespace LeanVM.Guest.CoreMode.HLoc
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.CoreMode
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  LeanVM.Guest.CoreMode Common.Parameters
 open LeanVM.Guest.Local
 open LeanVM.Guest.Exec (natSeq natSeq_eq PowTree)
 

@@ -42,7 +42,7 @@ type's low byte at bit `24` of limb `0`, the key pair's two low bytes at bits `4
 
 namespace LeanVM.Guest.Functions.Sig
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
+open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters Common.Parameters
 
 @[expose] public section
 

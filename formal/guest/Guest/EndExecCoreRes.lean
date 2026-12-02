@@ -36,6 +36,7 @@ whose entry runs' exponent cells are powers, every residual of a family holds at
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC baseC vw)
 
 public section
@@ -67,7 +68,7 @@ theorem expLd_addr {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {σ : Val}
 /-- **A quotient of two dereferenced addresses** (`exp`): `x = g^e`, `e < 2^62`, and `q = b·x` with
 `b`, `q` addresses of a memory of at most `2^28` words make `e` their difference, below `2^28`. -/
 theorem exp_lt {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {σ : Val} {as : List Atom}
-    (hh : ∀ a ∈ as, a.Holds Lm.read σ) {x e : ℕ} (he : e < 2 ^ 62) (hσx : σ (V.n x) = ofK (Parameters.g ^ e))
+    (hh : ∀ a ∈ as, a.Holds Lm.read σ) {x e : ℕ} (he : e < 2 ^ 62) (hσx : σ (V.n x) = ofK (Common.Parameters.g ^ e))
     (hd : CoreMode.expDiff as (V.n x) = true) : e < 2 ^ 28 := by
   simp only [CoreMode.expDiff, List.any_eq_true] at hd
   obtain ⟨a, ha, hm⟩ := hd
@@ -84,7 +85,7 @@ theorem exp_lt {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {σ : Val} {as
     obtain ⟨i, hi, hσo⟩ := expLd_addr hμ Lm hh ho
     obtain ⟨k, hk, hσq⟩ := expLd_addr hμ Lm hh hql
     have h28 : (2 : ℕ) ^ μ ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) hμ
-    rw [hσq, hσo, hσx, show (Parameters.g : K) ^ e = addressOfIndex e from rfl, ← ofK_mul] at hqo
+    rw [hσq, hσo, hσx, show (Common.Parameters.g : K) ^ e = addressOfIndex e from rfl, ← ofK_mul] at hqo
     have hke : k = i + e := CoreMode.gpow_inj_lt (by omega) (by omega)
       (by rw [hqo, addressOfIndex, addressOfIndex, addressOfIndex, pow_add])
     omega
@@ -154,7 +155,7 @@ theorem bitPow_sound {rd : Reader} {σ : Val} {as : List Atom} (hh : ∀ a ∈ a
         have hcm := powOf_sound hf
         rcases IsIdempotentElem.iff_eq_zero_or_one.mp (show IsIdempotentElem (σ b) from hbb.symm) with h0 | h1
         · refine ⟨0, Nat.zero_le _, ?_⟩
-          rw [hx, ho1, hy, h0, zero_mul, add_zero, addressOfIndex, pow_zero, LeanVM.Parameters.ofK_one]
+          rw [hx, ho1, hy, h0, zero_mul, add_zero, addressOfIndex, pow_zero, Common.Parameters.ofK_one]
         · refine ⟨m, le_rfl, ?_⟩
           rw [hx, ho1, hy, h1, one_mul, hw, add_comm, hcm]
   | _ => simp at hf
@@ -233,7 +234,7 @@ theorem resLt_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn}
     rw [h1] at hσ
     exact ltF_of_pow (e := e) hn (by omega) hσ
   · obtain ⟨e, he, hr⟩ := hx _ hxc
-    have hσx : σ (V.n x) = ofK (Parameters.g ^ e) := Option.some.inj ((hpar x hxp).symm.trans hr)
+    have hσx : σ (V.n x) = ofK (Common.Parameters.g ^ e) := Option.some.inj ((hpar x hxp).symm.trans hr)
     have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds Lm.read σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
     have := exp_lt hμ Lm hall he hσx hd
     exact ltF_of_pow (e := e) hn (by omega) hσx
@@ -422,7 +423,7 @@ theorem subRC_holds {q r : CoreMode.CRun} (h : CoreMode.subRC q r = true) (σ : 
     rw [hkS] at hl hh'
     refine ⟨l', h', j + k, (by simp only [idxC]; exact CoreMode.rep_const hlc'),
       (by simp only [idxC]; exact CoreMode.rep_const hhc'), by omega, by omega, ?_⟩
-    simp only [CoreMode.CCell.valW, mul_assoc, ← LeanVM.Parameters.ofK_mul, addressOfIndex, ← pow_add]
+    simp only [CoreMode.CCell.valW, mul_assoc, ← Common.Parameters.ofK_mul, addressOfIndex, ← pow_add]
     rw [show qo + S * j = ro + S * (j + k) by rw [Nat.mul_add]; omega]
   · cases h
 
@@ -455,7 +456,7 @@ theorem subRCm_holds {q r : CoreMode.CRun} (h : CoreMode.subRCm q r = true) (σ 
     have hml : m * l ≤ m * j := Nat.mul_le_mul_left _ hlj
     refine ⟨l', h', k + m * j, (by simp only [idxC]; exact CoreMode.rep_const hlc'),
       (by simp only [idxC]; exact CoreMode.rep_const hhc'), by omega, by omega, ?_⟩
-    simp only [CoreMode.CCell.valW, mul_assoc, ← LeanVM.Parameters.ofK_mul, addressOfIndex, ← pow_add]
+    simp only [CoreMode.CCell.valW, mul_assoc, ← Common.Parameters.ofK_mul, addressOfIndex, ← pow_add]
     rw [show qo + S * j = ro + S' * (k + m * j) by rw [hm, Nat.mul_add, ← Nat.mul_assoc]; omega]
   · cases h
 
@@ -799,7 +800,8 @@ theorem loadHolds_det {rd : Reader} {p : E} {k : ℕ} {a b : E} (ha : LoadHolds 
   Option.some.inj (ha.2.symm.trans hb.2)
 
 section
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 variable {r : Ref} {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
 
 /-- **A value of an exponent fact** (`expQ1`) is `g^e` below its bound, at an instance with the facts. -/
@@ -1019,7 +1021,7 @@ theorem rcPts_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
       obtain ⟨e, he, hσ⟩ := rcBound_sound (by omega) r.img hall hN
       refine ⟨⟨[(B, 1)], o + e⟩, hc e he, ?_⟩
       simp only [CoreMode.CCell.valW, CoreMode.prodW, vw, pow_one, mul_one, hσ, Value.gen_pow_eq_ofK,
-        addressOfIndex, pow_add, LeanVM.Parameters.ofK_mul]
+        addressOfIndex, pow_add, Common.Parameters.ofK_mul]
       ring
     · cases hp
   match x, h with
@@ -1101,7 +1103,7 @@ theorem stAt_mem {as : List Atom} {T t c : ℕ} (h : CoreMode.stAt as T t = some
 
 /-- **An index's exponent at a table's row** (`tabEv`): each value's word `g^e` for the exponent `ev` gives. -/
 theorem tabEv_rep {σ : Val} {ev : ℕ → Option ℕ}
-    (hev : ∀ v e, ev v = some e → σ (V.n v) = Protocol.Verifier.gen ^ e) :
+    (hev : ∀ v e, ev v = some e → σ (V.n v) = Common.Parameters.gen ^ e) :
     ∀ {i : CIdx} {u : ℕ}, CoreMode.tabEv ev i = some u → u < capE → CoreMode.rep ((idxC i).valW (vw σ)) = some u
   | .num n, _, h, hu => by
     simp only [CoreMode.tabEv, Option.some.injEq] at h
@@ -1129,10 +1131,10 @@ theorem tabEv_rep {σ : Val} {ev : ℕ → Option ℕ}
         have e1 := ih o a ha
         obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.mp hb
         have hw : vw σ b.1 ^ b.2 = ofK (addressOfIndex (b.2 * d)) := by
-          rw [show vw σ b.1 = σ (V.n b.1) from rfl, hev _ _ hd, Value.gen_pow_eq_ofK, ← LeanVM.Parameters.ofK_pow,
+          rw [show vw σ b.1 = σ (V.n b.1) from rfl, hev _ _ hd, Value.gen_pow_eq_ofK, ← Common.Parameters.ofK_pow,
             addressOfIndex, addressOfIndex, ← pow_mul, Nat.mul_comm]
         simp only [CoreMode.prodW]
-        rw [mul_assoc, e1, hw, ← LeanVM.Parameters.ofK_mul, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add]
+        rw [mul_assoc, e1, hw, ← Common.Parameters.ofK_mul, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add]
     simp only [CoreMode.tabEv] at h
     simp only [idxC, CoreMode.CCell.valW]
     rw [key c.bases c.off u h]
@@ -1140,8 +1142,8 @@ theorem tabEv_rep {σ : Val} {ev : ℕ → Option ℕ}
 
 /-- **A table read at a row** at an honest path: its index `g^t`, then `x` the row's entry `g^(k_t)`. -/
 theorem tabOf_at {r : Ref} {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ)
-    {x T J N t : ℕ} (h : CoreMode.tabOf fn x = some (T, J, N)) (hJ : σ (V.n J) = Protocol.Verifier.gen ^ t) :
-    ∀ k, CoreMode.tabK fn T t = some k → σ (V.n x) = Protocol.Verifier.gen ^ k := by
+    {x T J N t : ℕ} (h : CoreMode.tabOf fn x = some (T, J, N)) (hJ : σ (V.n J) = Common.Parameters.gen ^ t) :
+    ∀ k, CoreMode.tabK fn T t = some k → σ (V.n x) = Common.Parameters.gen ^ k := by
   unfold CoreMode.tabOf at h
   obtain ⟨p, hp, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨T', J'⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
@@ -1161,7 +1163,7 @@ theorem tabOf_at {r : Ref} {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topAtoms f
 
 /-- **A table read's row** at an honest path: its index `g^t`, `t < N`. -/
 theorem tabOf_row {r : Ref} (hr : r.Ok) {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ)
-    {x T J N : ℕ} (h : CoreMode.tabOf fn x = some (T, J, N)) : ∃ t < N, σ (V.n J) = Protocol.Verifier.gen ^ t := by
+    {x T J N : ℕ} (h : CoreMode.tabOf fn x = some (T, J, N)) : ∃ t < N, σ (V.n J) = Common.Parameters.gen ^ t := by
   unfold CoreMode.tabOf at h
   obtain ⟨p, -, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨T', J'⟩, -, h⟩ := Option.bind_eq_some_iff.mp h
@@ -1173,8 +1175,8 @@ theorem tabOf_row {r : Ref} (hr : r.Ok) {fn : Fn} {σ : Val} (hall : ∀ a ∈ R
 
 /-- **The exponents at a table's row** (`tabRowEv`) are the words' at an honest path whose index is `g^t`. -/
 theorem tabRowEv_sound {r : Ref} {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ)
-    {J t : ℕ} (hJ : σ (V.n J) = Protocol.Verifier.gen ^ t) :
-    ∀ v e, CoreMode.tabRowEv fn J t v = some e → σ (V.n v) = Protocol.Verifier.gen ^ e := by
+    {J t : ℕ} (hJ : σ (V.n J) = Common.Parameters.gen ^ t) :
+    ∀ v e, CoreMode.tabRowEv fn J t v = some e → σ (V.n v) = Common.Parameters.gen ^ e := by
   intro v e h
   unfold CoreMode.tabRowEv at h
   cases hb : Nat.beq v J with

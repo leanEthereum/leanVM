@@ -27,7 +27,9 @@ on a prefix of the words, to a sponge carried with a ground challenge `g` (`Runs
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Common Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Common
+  Common.Transcript
 
 @[expose] public section
 
@@ -254,8 +256,8 @@ theorem runId_of_runT {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
       obtain ⟨e1, e2⟩ := carries_squeeze hs'
       obtain ⟨sp', c1, c2⟩ := ih (s.squeeze.1) ⟨s.squeeze.2, none, stream, os, R⟩ _ e2 a st' h
       refine ⟨sp', c1, ?_⟩
-      show runId (k (Id.run (Compile.squeeze (m := Id) keccakF1600 ⟨S, P, none⟩)).1)
-        ⟨(Id.run (Compile.squeeze (m := Id) keccakF1600 ⟨S, P, none⟩)).2, stream, os, R⟩ = _
+      show runId (k (Id.run (Common.Transcript.squeeze (m := Id) keccakF1600 ⟨S, P, none⟩)).1)
+        ⟨(Id.run (Common.Transcript.squeeze (m := Id) keccakF1600 ⟨S, P, none⟩)).2, stream, os, R⟩ = _
       rw [e1]; exact c2
   | grind b k ih =>
     intro st sp hs a st' h
@@ -356,7 +358,7 @@ theorem runT_of_runId {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
     | none =>
       have hs' : s.Carries ⟨S, P, none⟩ := ⟨h1, h2, rfl⟩
       obtain ⟨e1, e2⟩ := carries_squeeze hs'
-      have := ih ((Id.run (Compile.squeeze (m := Id) keccakF1600 ⟨S, P, none⟩)).1)
+      have := ih ((Id.run (Common.Transcript.squeeze (m := Id) keccakF1600 ⟨S, P, none⟩)).1)
         ⟨s.squeeze.2, none, stream, os, R⟩ _ e2 a t h
       simpa [runT, e1] using this
   | grind b k ih =>

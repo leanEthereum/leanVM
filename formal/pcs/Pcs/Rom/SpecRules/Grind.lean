@@ -32,7 +32,7 @@ the follower of a program that may end on a grind must do (`Pcs.Whir.Sound.Moves
 
 namespace Pcs
 
-open LeanVM.Parameters Iop.VerifierProgram Iop LeanVM LeanVM.Protocol.Compile
+open Common.Parameters Iop.VerifierProgram Iop Common.Transcript Common.Grinding
 
 @[expose] public section
 
@@ -58,7 +58,7 @@ theorem grindingBits_discount (N : ℕ) :
     have := le_two_pow_grindingBits N
     simp only [securityBits] at this
     exact_mod_cast this
-  rw [Protocol.card_E, εmsg, securityBits, Nat.cast_pow, Nat.cast_ofNat]
+  rw [Common.Parameters.card_E, εmsg, securityBits, Nat.cast_pow, Nat.cast_ofNat]
   have h2 : (2 : ENNReal)⁻¹ ^ grindingBits N * 2 ^ grindingBits N = 1 := by
     rw [← mul_pow, ENNReal.inv_mul_cancel (by norm_num) (by norm_num), one_pow]
   calc (2 : ENNReal)⁻¹ ^ grindingBits N * ((N : ENNReal) / 2 ^ 128)

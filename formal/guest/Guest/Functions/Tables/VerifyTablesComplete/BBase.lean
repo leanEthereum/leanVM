@@ -28,7 +28,7 @@ weights at `fp_w`. The soundness's algebraic lemmas, stated on `VtH`, replay on 
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol.Verifier
 
 @[expose] public section

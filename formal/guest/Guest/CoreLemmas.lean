@@ -30,7 +30,7 @@ import Mathlib.Data.List.GetD
 
 namespace LeanVM.Guest.Core
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common Common.Parameters
 
 @[expose] public section
 

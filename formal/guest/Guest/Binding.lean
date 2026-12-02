@@ -44,7 +44,8 @@ IV, while the guest's execution decodes an IV and a statement of that digest
 
 namespace LeanVM.Guest.Binding
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Snark.KeccakHash
+  LeanVM.Node Common Common.Parameters
 open LeanVM.Protocol.Verifier
 
 @[expose] public section

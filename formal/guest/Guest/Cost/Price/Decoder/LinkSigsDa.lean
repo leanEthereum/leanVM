@@ -11,10 +11,14 @@ symbols, every cell off two frames' lookups, the symbols' cells built once: **`d
 
 namespace LeanVM.Ram.Price.Dec
 
+open Cost.Ram Cost.Ram.Price
+
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder
-open LeanVM.Ram.Auto LeanVM.Ram.Auto.LeanVM.Guest.DecodeR
-open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR _root_.LeanVM.Protocol.Verifier LeanVM.Ram.Auto.LeanVM.Protocol.Verifier
-open LeanVM.Ram.Lang (PrimitiveOperation)
+open Cost.Ram.Auto Cost.Ram.Auto.LeanVM.Guest.DecodeR
+open _root_.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR _root_.LeanVM.Protocol.Verifier
+  Cost.Ram.Auto.LeanVM.Protocol.Verifier Common.Parameters
+open Cost.Ram.Lang
+open Cost.Ram.Lang (PrimitiveOperation)
 
 @[expose] public section
 

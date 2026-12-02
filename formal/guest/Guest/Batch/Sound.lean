@@ -36,6 +36,7 @@ bounds it with Keccak-256 and Keccak-f[1600] random oracles.
 namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Iop LeanVM.Protocol.Compile
+  Common.Parameters Common.Transcript
 open LeanVM.Protocol.Verifier LeanVM.Node
 
 @[expose] public section

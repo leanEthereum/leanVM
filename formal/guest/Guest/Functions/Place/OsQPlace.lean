@@ -24,7 +24,9 @@ group at `p`, for every `p`: query `k`'s window pointer (`qptrs`' slot) is decod
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open Common.Parameters
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 open LeanVM.Guest.Functions.Whir
@@ -68,7 +70,7 @@ theorem sqEb_split {lv : OsLv} {n k t : ℕ} (hk : k < n * sqPer lv)
 theorem sqGroup_wins {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {L : FnId}
     {n p : ℕ} {w : ℕ → E} {rd : Reader} (hm : MemL rd (sqGroupRuns fs cert lv L n p w)) {k t : ℕ}
     (hk : k < n * sqPer lv) (ht : t < qwN lv.depth lv.capDepth) :
-    LoadHolds rd (ofK (Parameters.addressOfIndex (sqEb fs cert lv L n p k))) t
+    LoadHolds rd (ofK (Common.Parameters.addressOfIndex (sqEb fs cert lv L n p k))) t
       (gen ^ qwVal lv.depth lv.capDepth (qwPosOf lv.depth (w (k / sqPer lv)) (k % sqPer lv)) t) := by
   obtain ⟨hj, hlt⟩ := sqEb_split hk ht
   have hr := hm _ (sqGroupRuns_mem (fs := fs) (cert := cert) (L := L) (p := p) (w := w) hj)

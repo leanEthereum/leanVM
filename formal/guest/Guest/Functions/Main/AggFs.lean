@@ -33,8 +33,10 @@ import Iop.ToMathlib.List
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Snark LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Guest.Value.Keccak Common Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Compile Snark
+  LeanVM.Protocol.Verifier Common.Transcript
 open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section
@@ -54,16 +56,16 @@ theorem bsRun_run : ∀ (rounds : List (E × E)) (claim : E) (s : Fs) (sp : Spon
         (claim + g1 + g1 + gInf)) * ((s.absorb g1 dsObserve).absorb gInf dsObserve).squeeze.1 +
         (claim + g1)) _ _ e2
     refine ⟨sp', h', ?_⟩
-    set X := Id.run (Compile.absorb (m := Id) keccakF1600
-      (Id.run (Compile.absorb (m := Id) keccakF1600 sp g1 dsObserve)) gInf dsObserve) with hX
-    set c := (Id.run (Compile.squeeze (m := Id) keccakF1600 X)).1 with hc
+    set X := Id.run (Common.Transcript.absorb (m := Id) keccakF1600
+      (Id.run (Common.Transcript.absorb (m := Id) keccakF1600 sp g1 dsObserve)) gInf dsObserve) with hX
+    set c := (Id.run (Common.Transcript.squeeze (m := Id) keccakF1600 X)).1 with hc
     have key : (Batch.batchRounds (m := Id) keccakF1600 claim ((g1, gInf) :: rest)).run sp =
         ((c :: ((Batch.batchRounds (m := Id) keccakF1600 ((gInf * c + (claim + g1 + g1 + gInf)) * c + (claim + g1))
-          rest).run (Id.run (Compile.squeeze (m := Id) keccakF1600 X)).2).1.1,
+          rest).run (Id.run (Common.Transcript.squeeze (m := Id) keccakF1600 X)).2).1.1,
           ((Batch.batchRounds (m := Id) keccakF1600 ((gInf * c + (claim + g1 + g1 + gInf)) * c + (claim + g1))
-          rest).run (Id.run (Compile.squeeze (m := Id) keccakF1600 X)).2).1.2),
+          rest).run (Id.run (Common.Transcript.squeeze (m := Id) keccakF1600 X)).2).1.2),
           ((Batch.batchRounds (m := Id) keccakF1600 ((gInf * c + (claim + g1 + g1 + gInf)) * c + (claim + g1))
-          rest).run (Id.run (Compile.squeeze (m := Id) keccakF1600 X)).2).2) := rfl
+          rest).run (Id.run (Common.Transcript.squeeze (m := Id) keccakF1600 X)).2).2) := rfl
     rw [key, e1, hrun]
     rfl
 
@@ -101,9 +103,9 @@ def aggRun (cs : List ChildClaims) (h : BatchingHints) : (List E × E) × Fs :=
 /-- The proof of work at any permutation `F` (a variable, so that `rfl` cannot unfold
 Keccak-f): the nonce absorbed, the permutation, its lane `2`, its challenge ground. -/
 theorem powStep_eq (F : KeccakState → KeccakState) (sp : Sponge) (n : E) :
-    powStep F sp n = (Keccak.lane (F (duplexInput (Id.run (Compile.absorb (m := Id) F sp n dsPowNonce)))) 2,
-      ⟨F (duplexInput (Id.run (Compile.absorb (m := Id) F sp n dsPowNonce))), [],
-        some (challengeOf (F (duplexInput (Id.run (Compile.absorb (m := Id) F sp n dsPowNonce)))))⟩) :=
+    powStep F sp n = (Keccak.lane (F (duplexInput (Id.run (Common.Transcript.absorb (m := Id) F sp n dsPowNonce)))) 2,
+      ⟨F (duplexInput (Id.run (Common.Transcript.absorb (m := Id) F sp n dsPowNonce))), [],
+        some (challengeOf (F (duplexInput (Id.run (Common.Transcript.absorb (m := Id) F sp n dsPowNonce)))))⟩) :=
   rfl
 
 /-- The proof of work at a carried sponge: the nonce's permutation's lane `2`, and the sponge it

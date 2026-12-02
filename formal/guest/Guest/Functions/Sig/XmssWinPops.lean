@@ -19,6 +19,7 @@ public import Guest.Functions.Sig.XmssSegWinSpec
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
+  Common.Parameters
 open LeanVM.Guest.Memory
 
 @[expose] public section

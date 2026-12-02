@@ -22,7 +22,7 @@ WHIR's extractor (Theorem 7.5) list decodes the root's word and keeps the one ca
 
 namespace Iop
 
-open LeanVM.Parameters
+open Common.Parameters
 open Iop.PolyCommitment (oodError)
 
 /-- **The scheme's extractor agrees with the list decoder `dec` on good runs**: see the module

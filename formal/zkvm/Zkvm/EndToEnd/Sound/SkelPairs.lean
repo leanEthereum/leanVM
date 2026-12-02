@@ -19,7 +19,8 @@ decoders on the events (`skelReplayP_eq`, `decSizes_eq`, `decBody_eq`).
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier Pcs.Whir.Sound
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+  LeanVM.Protocol.Verifier Pcs.Verifier Pcs.Whir.Sound Common Common.Parameters Common.Transcript
 
 @[expose] public section
 
@@ -49,7 +50,7 @@ def skelReplayP : List Op → VerifierProgramState → Option (List EvP × Verif
   | .commit height width :: sk, s => match s.stream, s.sponge.ground with
     | x0 :: x1 :: xs, none => (absorb (m := Option) F s.sponge x0 dsObserve).bind fun sp0 ↦
       (absorb (m := Option) F sp0 x1 dsObserve).bind fun sp1 ↦
-      let roots := s.roots ++ [(KeccakHash.digestFromHalves (x0, x1), height, width)]
+      let roots := s.roots ++ [(Common.KeccakHash.digestFromHalves (x0, x1), height, width)]
       (skelReplayP sk { s with sponge := sp1, stream := xs, roots := roots }).map fun r ↦
         ((none, none) :: r.1, r.2)
     | _, _ => none

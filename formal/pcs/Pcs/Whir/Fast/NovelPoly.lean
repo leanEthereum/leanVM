@@ -34,7 +34,7 @@ addition a point (`spanArr`, `nttTwiddlesF`, `nttTwiddlesF_eq`). The theorems ar
 
 namespace Pcs.Whir.Fast
 
-open LeanVM.Parameters Pcs.Prover Polynomial Finset
+open Common.Parameters Pcs.Prover Polynomial Finset
 
 @[expose] public section
 

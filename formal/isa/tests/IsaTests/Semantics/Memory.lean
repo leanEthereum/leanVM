@@ -21,7 +21,7 @@ decoder tests need.
 
 namespace LeanVMTests.Semantics
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 public section
 
@@ -109,7 +109,7 @@ packs two lanes per word, one per limb; its checks are compiled
 
 namespace LeanVMTests.Semantics
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 public section
 

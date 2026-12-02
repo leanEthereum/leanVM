@@ -29,8 +29,9 @@ Regression and negative tests for `Snark.Rom.Cost` and
 
 namespace LeanVMTests.Protocol.Verifier.Cost
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile Iop Snark
-open Snark.Rom LeanVM.Protocol.KeccakHash LeanVM.Semantics
+open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier
+  LeanVM.Protocol.Compile Iop Snark Common Common.Parameters Common.Transcript
+open Snark.Rom Common.KeccakHash LeanVM.Semantics Common
 
 /-! ## The calculus -/
 
@@ -151,7 +152,7 @@ section
 
 namespace LeanVMTests.Protocol.Verifier.Deferred
 
-open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Common.Parameters
 
 /-- info: 'LeanVM.Protocol.Verifier.verify_of_verifyDeferred' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -222,8 +223,9 @@ same inputs.
 
 namespace LeanVMTests.Protocol.Verifier.Helpers
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Iop Pcs.Verifier
-open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Iop
+  Pcs.Verifier Common Common.Parameters
+open Common.KeccakHash LeanVM.Protocol.Compile Common.Grinding Common.Transcript
 
 /-! ## Inputs, as the driver draws them -/
 
@@ -955,7 +957,7 @@ def refConfigs : List (ℕ × ℕ × List ℕ × List ℕ × List ℕ) :=
      0x6690aec7cd21, 0x5d8f9a42bb1f, 0x73485763e690, 0x3750967c6ea1, 0x12cf8dd4259f, 0x1ba84b3e3750,
      0xad0c9f715a1, 0x64fb8ad0c9f, 0x456864fb8ad0, 0x400000000000]
 
-#guard (carrylessInputs.map fun (a, b) ↦ LeanVM.CostMachine.carryless a b) =
+#guard (carrylessInputs.map fun (a, b) ↦ Cost.Machine.carryless a b) =
     [0xbee80b8, 0x5d073452, 0x436b037e, 0x18ea27ac]
 
 #guard (keccakConstants) =

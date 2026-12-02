@@ -28,7 +28,7 @@ public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -45,7 +45,7 @@ theorem vtZeta1_check : stmtsEqb [.dispatch (.n (val% «verify_tables» "g_bus_m
     ((vtAt 784).take 1) = true := by
   decide +kernel
 
-theorem vt_word_g33 : vtW33 = ofK (Parameters.addressOfIndex 33) := by
+theorem vt_word_g33 : vtW33 = ofK (Common.Parameters.addressOfIndex 33) := by
   rw [vtW33, show (8589934592 : ℕ) = 2 ^ 33 by norm_num, word_two_pow (by norm_num),
     gen_pow_eq_ofK]
 

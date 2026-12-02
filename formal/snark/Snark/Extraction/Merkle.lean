@@ -38,7 +38,7 @@ import Snark.Sponge.WithHash
 
 namespace Snark.Extraction.MerkleProofs
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open Common.Parameters Common.KeccakHash Common.Transcript Common
 
 public section
 

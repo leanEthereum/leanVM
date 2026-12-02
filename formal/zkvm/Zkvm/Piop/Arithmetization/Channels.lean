@@ -149,7 +149,7 @@ end LeanVM.Semantics
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 /-! ## Messages -/
 

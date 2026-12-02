@@ -35,11 +35,11 @@ The extracted runs of the compiled verifier are `Snark/Compiler/Bcs/Runs/Runs.le
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Common.Parameters
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
-open LeanVM.Protocol.KeccakHash
+open Common.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 

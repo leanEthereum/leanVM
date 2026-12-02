@@ -21,7 +21,7 @@ product of `g^n + g^τ_t` is zero), and `n ≤ μ` (`vt_zc_n`).
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -29,7 +29,7 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 /-- `g^32`, as the data writes it. -/
 abbrev vtW32 : E := word 4294967296 0
 
-theorem vtW32_eq : vtW32 = ofK (Parameters.addressOfIndex 32) := by
+theorem vtW32_eq : vtW32 = ofK (Common.Parameters.addressOfIndex 32) := by
   rw [vtW32, show (4294967296 : ℕ) = 2 ^ 32 by norm_num, word_two_pow (by norm_num),
     gen_pow_eq_ofK]
 

@@ -25,7 +25,9 @@ child's deferred claim is the bus point's first `19` coordinates and the slot po
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Common Common.Transcript
 open LeanVM.Node
 
 @[expose] public section

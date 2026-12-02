@@ -29,7 +29,7 @@ elements (`DA_VHAT`, `DA_VHAT_COLUMN`, `crates/aggregation/src/placeholders.rs`'
 
 namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Parameters
+open Common.Parameters
 
 @[expose] public section
 

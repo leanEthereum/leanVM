@@ -21,6 +21,7 @@ names. `fwd_holds`: in single-assignment form, the evaluated block holds; `fwd_o
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
+  Common.Parameters
 open LeanVM.Guest.Value.Keccak
 
 @[expose] public section

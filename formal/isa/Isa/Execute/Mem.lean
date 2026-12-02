@@ -13,7 +13,7 @@ successful `put`, `putRun`, `ensure` and `link` (of two unwritten cells) is mono
 
 namespace LeanVM.Prover.Exec
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 @[expose] public section
 

@@ -26,7 +26,8 @@ public import Guest.Data.NameStrings
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Guest.Functions (LowDef CompleteAtDP Returns disj_nil)
 
 @[expose] public section

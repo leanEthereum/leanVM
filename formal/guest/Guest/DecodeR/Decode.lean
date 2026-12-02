@@ -30,8 +30,8 @@ logarithm (`DiscreteLogSpec dl₀`) and any dictionary whose two tables are empt
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Located
-open LeanVM.Guest.Fast LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Ram
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Located Common.Parameters
+open LeanVM.Guest.Fast LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Ram Cost.Ram
 
 attribute [local instance] lexOrd
 
@@ -98,12 +98,12 @@ def pushWord (acc : ℕ) (w : E) : ℕ :=
 `acc`, with the address after. -/
 def packWordsR (d : Dict) {κ : ℕ} (L : MemoryImage κ) : K → ℕ → ℕ → ℕ × K
   | a, 0, acc => (acc, a)
-  | a, n + 1, acc => packWordsR d L (a * Parameters.g) n (pushWord acc (wordR d L a))
+  | a, n + 1, acc => packWordsR d L (a * Common.Parameters.g) n (pushWord acc (wordR d L a))
 
 /-- **The entry map's key of function `j` entered at the frame `fp`** (`callAddr (entryKey …)`):
 its arguments' and returns' words read off the frame from cell `2` on, packed as read. -/
 def entryAddrR (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) (j : ℕ) : ℕ :=
-  let p := packWordsR d L (fp * Parameters.g * Parameters.g)
+  let p := packWordsR d L (fp * Common.Parameters.g * Common.Parameters.g)
     (Guest.DecoderTables.guestArgCounts.getD j 0) (keyBase + j)
   tagKey tagEntries
     (packWordsR d L p.2 (Guest.DecoderTables.guestRetCounts.getD j 0) (p.1 * keyBase + keySep)).1
@@ -242,7 +242,7 @@ end PreEq
 theorem packWordsR_eq (d : Dict) {κ : ℕ} (L : MemoryImage κ) : ∀ (n : ℕ) (a : K) (acc : ℕ),
     packWordsR d L a n acc =
       (packF keyBase acc (codeDigits ((wordsFrom (rdR d L) a n).map wordCode)),
-        a * Parameters.g ^ n)
+        a * Common.Parameters.g ^ n)
   | 0, a, acc => by
     rw [packWordsR, pow_zero, mul_one]
     rfl
@@ -259,9 +259,9 @@ theorem wordsWith_eq_wordsFrom (rd : Reader) (fp : K) (o n : ℕ) :
 /-- **The key packed as read is the entry's** (`entryKeyT`). -/
 theorem entryAddrR_eq (d : Dict) {κ : ℕ} (L : MemoryImage κ) (r : Registers K) (j : ℕ) :
     entryAddrR d L r.fp j = callAddr (Guest.DecoderTables.entryKeyT (rdR d L) r j) := by
-  have h2 : r.fp * Parameters.g * Parameters.g = r.fp * addressOfIndex 2 := by
+  have h2 : r.fp * Common.Parameters.g * Common.Parameters.g = r.fp * addressOfIndex 2 := by
     rw [mul_assoc, ← pow_two]
-  have h3 : r.fp * addressOfIndex 2 * Parameters.g ^ Guest.DecoderTables.guestArgCounts.getD j 0 =
+  have h3 : r.fp * addressOfIndex 2 * Common.Parameters.g ^ Guest.DecoderTables.guestArgCounts.getD j 0 =
       r.fp * addressOfIndex (2 + Guest.DecoderTables.guestArgCounts.getD j 0) := by
     rw [mul_assoc, addressOfIndex, addressOfIndex, ← pow_add]
   simp only [entryAddrR, packWordsR_eq, h2, h3, Guest.DecoderTables.entryKeyT, callAddr, callKey,

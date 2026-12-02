@@ -25,7 +25,7 @@ at the first `τ` words at `zeta`.
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Verifier Iop
 
 @[expose] public section
@@ -83,7 +83,7 @@ theorem vt_kb {rd : Reader} {σ : Val} (h : VtH rd σ) :
   refine ⟨by simpa [Atom.Holds, word_one] using c, fun i hi => ?_⟩
   simpa [Atom.Holds] using hl i hi
 
-theorem vtW30_eq : vtW30 = ofK (Parameters.addressOfIndex 30) := by
+theorem vtW30_eq : vtW30 = ofK (Common.Parameters.addressOfIndex 30) := by
   rw [vtW30, show (1073741824 : ℕ) = 2 ^ 30 by norm_num, word_two_pow (by norm_num),
     gen_pow_eq_ofK]
 
@@ -100,7 +100,7 @@ def VtPadOk (rd : Reader) (σ : Val) (t : ℕ) : Prop :=
 /-- The dispatch on `τ_g = g^τ` runs arm `τ`. -/
 theorem vt_pad_arm {rd : Reader} {σ : Val} {v : ℕ} {τ : ℕ} (hτ : τ < 31) (hv : σ (.n v) = gen ^ τ)
     {args rets : List V}
-    (hd : ∃ (j : ℕ) (h : j < vtPadNames.length), σ (.n v) = ofK (Parameters.addressOfIndex j) ∧
+    (hd : ∃ (j : ℕ) (h : j < vtPadNames.length), σ (.n v) = ofK (Common.Parameters.addressOfIndex j) ∧
       coreProgram.Rel rd vtPadNames[j] (args.map σ) (rets.map σ)) :
     PadWeightOut τ rd (args.map σ) (rets.map σ) := by
   obtain ⟨j, hj, hjv, hrel⟩ := hd

@@ -22,8 +22,9 @@ as a quotient (`z_div`), a passing range check (`z_rc`, `z_rcd`), a `KECCAK` (`z
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
@@ -44,11 +45,11 @@ theorem z_div {d x y : V} (hg : σ x = σ d * (σ y)⁻¹) (hy : σ y ≠ 0) :
   show σ d = σ x * σ y
   rw [hg, mul_assoc, inv_mul_cancel₀ hy, mul_one]
 
-theorem z_gen_addr (a : ℕ) : (gen ^ a).limb 0 * Parameters.addressOfIndex 0 =
-    Parameters.addressOfIndex a := by
-  rw [gen_pow_eq_ofK]; simp [Parameters.addressOfIndex]
+theorem z_gen_addr (a : ℕ) : (gen ^ a).limb 0 * Common.Parameters.addressOfIndex 0 =
+    Common.Parameters.addressOfIndex a := by
+  rw [gen_pow_eq_ofK]; simp [Common.Parameters.addressOfIndex]
 
-theorem z_low_load {a : ℕ} (h : (rd (Parameters.addressOfIndex a)).isSome) :
+theorem z_low_load {a : ℕ} (h : (rd (Common.Parameters.addressOfIndex a)).isSome) :
     LoadHolds rd (gen ^ a) 0 (rdAt rd (gen ^ a) 0) :=
   load_of_rdAt rfl (gen_pow_isInK a) (by rw [z_gen_addr]; exact h)
 
@@ -56,7 +57,7 @@ theorem z_low_load {a : ℕ} (h : (rd (Parameters.addressOfIndex a)).isSome) :
 `g^(K - a)`. -/
 theorem z_rc {x y t1 t2 k : V} {a K : ℕ} (haK : a ≤ K) (hx : σ x = gen ^ a) (hk : σ k = gen ^ K)
     (hg : σ t1 = rdAt rd (σ x) 0 ∧ σ t2 = rdAt rd (σ y) 0 ∧ σ y = σ k * (σ x)⁻¹)
-    (h1 : (rd (Parameters.addressOfIndex a)).isSome) (h2 : (rd (Parameters.addressOfIndex (K -
+    (h1 : (rd (Common.Parameters.addressOfIndex a)).isSome) (h2 : (rd (Common.Parameters.addressOfIndex (K -
         a))).isSome) :
     (Atom.rangeCheck x y t1 t2 k).Holds rd σ := by
   obtain ⟨e1, e2, ey⟩ := hg
@@ -67,8 +68,8 @@ theorem z_rc {x y t1 t2 k : V} {a K : ℕ} (haK : a ≤ K) (hx : σ x = gen ^ a)
   · rw [e2, ey']; exact z_low_load h2
 
 /-- A range check's facts, as `eq_prefix_chain_rev` states them. -/
-theorem z_rcd {a K : ℕ} (haK : a ≤ K) (h1 : (rd (Parameters.addressOfIndex a)).isSome)
-    (h2 : (rd (Parameters.addressOfIndex (K - a))).isSome) : RangeChecked rd (gen ^ a) (gen ^ K) :=
+theorem z_rcd {a K : ℕ} (haK : a ≤ K) (h1 : (rd (Common.Parameters.addressOfIndex a)).isSome)
+    (h2 : (rd (Common.Parameters.addressOfIndex (K - a))).isSome) : RangeChecked rd (gen ^ a) (gen ^ K) :=
   ⟨gen ^ (K - a), _, _, z_low_load h1, by rw [← pow_add, Nat.add_sub_cancel' haK],
     z_low_load h2⟩
 
@@ -148,7 +149,7 @@ theorem vtZ_complete {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.le
     {m n : ℕ} {τ : ℕ → ℕ} (hτ : ∀ t < 6, τ t ≤ n) (hτn : ∃ t < 6, τ t = n) (hnm : n ≤ m)
     (hm : m ≤ 32) (h9 : vtσ rd w args (.n (val% «verify_tables» "g_bus_mu")) = gen ^ m)
     (hkb : ∀ t < 6, vtσ rd w args (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ t)
-    (hlow : ∀ i < 64, (rd (Parameters.addressOfIndex i)).isSome) (hwn : w 2240 = gen ^ n) {S : Fs}
+    (hlow : ∀ i < 64, (rd (Common.Parameters.addressOfIndex i)).isSome) (hwn : w 2240 = gen ^ n) {S : Fs}
     (hSr : rateOf S.pend = [vtσ rd w args (.n (val% «verify_tables» "rate[0]@3")), vtσ rd w args (.n (val% «verify_tables» "rate[1]@3")), 0, 0, 0, 0, 0, 0])
     (hSc : S.cap = [vtσ rd w args (.n (val% «verify_tables» "sp[0]@2")), vtσ rd w args (.n (val% «verify_tables» "sp[1]@2")), vtσ rd w args (.n (val% «verify_tables» "sp[2]@2")),
       vtσ rd w args (.n (val% «verify_tables» "sp[3]@2")), vtσ rd w args (.n (val% «verify_tables» "sp[4]@2"))])

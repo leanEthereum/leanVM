@@ -22,6 +22,7 @@ keys (`KeyHolds`: a sum, a product, a load, a `KECCAK` output cell, each a funct
 namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec
+  Common.Parameters
 open LeanVM.Guest.Check
 
 @[expose] public section

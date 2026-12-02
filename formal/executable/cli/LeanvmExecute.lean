@@ -16,7 +16,8 @@ case whose `bytecode.bin` is the previous case's, byte for byte (the guest's cas
 decoded program and the executor's decoding of its instructions (`executeWith`, `execute_eq`).
 -/
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Prover.Exec LeanVM.Protocol.Verifier LeanVM.Cli
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Prover.Exec LeanVM.Protocol.Verifier
+  LeanVM.Cli Common.Parameters
 
 namespace LeanvmExecute
 

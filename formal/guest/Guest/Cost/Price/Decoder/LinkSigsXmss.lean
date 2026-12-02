@@ -11,10 +11,14 @@ exponents of `34` of them off the lane table: **`xmssSig_le`**.
 
 namespace LeanVM.Ram.Price.Dec
 
+open Cost.Ram Cost.Ram.Price
+
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder
-open LeanVM.Ram.Auto LeanVM.Ram.Auto.LeanVM.Guest.DecodeR
-open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR _root_.LeanVM.Protocol.Verifier LeanVM.Ram.Auto.LeanVM.Protocol.Verifier
-open LeanVM.Ram.Lang (PrimitiveOperation)
+open Cost.Ram.Auto Cost.Ram.Auto.LeanVM.Guest.DecodeR
+open _root_.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR _root_.LeanVM.Protocol.Verifier
+  Cost.Ram.Auto.LeanVM.Protocol.Verifier Common.Parameters
+open Cost.Ram.Lang
+open Cost.Ram.Lang (PrimitiveOperation)
 
 @[expose] public section
 
@@ -84,7 +88,7 @@ theorem getD_lt {l : List ℕ} {b : ℕ} (hb : 0 < b) (h : ∀ x ∈ l, x < b) (
 
 /-- `lxLeafOf kw`, four digits below `256`. -/
 theorem lxLeafOf_le {kw : List ℕ} (hkw : ∀ x ∈ kw, x < 256) :
-    LeanVM.Ram.Auto.LeanVM.Guest.Fast.lxLeafOf.c0.price kw ≤ 2737 := by
+    Cost.Ram.Auto.LeanVM.Guest.Fast.lxLeafOf.c0.price kw ≤ 2737 := by
   have g0 := getD_lt (by omega) hkw 0
   have g1 := getD_lt (by omega) hkw 1
   have g2 := getD_lt (by omega) hkw 2
@@ -93,7 +97,7 @@ theorem lxLeafOf_le {kw : List ℕ} (hkw : ∀ x ∈ kw, x < 256) :
   have := Closed.getD_le kw (i := 1) (by omega) 0
   have := Closed.getD_le kw (i := 2) (by omega) 0
   have := Closed.getD_le kw (i := 3) (by omega) 0
-  rw [LeanVM.Ram.Auto.LeanVM.Guest.Fast.lxLeafOf.c0.price_eq]
+  rw [Cost.Ram.Auto.LeanVM.Guest.Fast.lxLeafOf.c0.price_eq]
   bound_ops
   link_norm
   omega
@@ -149,7 +153,7 @@ theorem xmssLayer_le (c0 c1 c2 : Array E) (lay : LeanXmss.Layer) :
   have e16 : LeanXmss.layerHeight = 16 := rfl
   have := cellNat_le (c1.getD lay.val 0)
   have h58 : ∀ {α : Type} (f : Fin LeanXmss.chainCount → α),
-      LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f
+      Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.ofFnFrom.c0.price f
         (fun i ↦ xmssSigRC.lam0.lam0.price c0 lay i + capture 2) 0 ≤
           LeanXmss.chainCount * (157 + Ext.step) + last := fun f ↦
     Sharp.ofFnFrom_le_const (by decide) f _ fun i ↦ by
@@ -160,7 +164,7 @@ theorem xmssLayer_le (c0 c1 c2 : Array E) (lay : LeanXmss.Layer) :
       link_norm
       omega
   have h16 : ∀ {α : Type} (f : Fin LeanXmss.layerHeight → α),
-      LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f
+      Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.ofFnFrom.c0.price f
         (fun l ↦ xmssSigRC.lam0.lam1.price c2 lay l + capture 2) 0 ≤
           LeanXmss.layerHeight * (157 + Ext.step) + last := fun f ↦
     Sharp.ofFnFrom_le_const (by decide) f _ fun l ↦ by
@@ -197,7 +201,7 @@ theorem xmssSig_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
       List.map.c0.price (siteAt a) (fun k ↦ vsPiRC.lam0.price a k + capture 1) (List.range n) ≤
         n * 518 + 54 := fun a ha n hn ↦ siteMap_le ha hn
   have hlay : ∀ {α : Type} (f : Fin LeanXmss.layerCount → α) (c0 c1 c2 : Array E),
-      LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f
+      Cost.Ram.Auto.Cost.Ram.Lang.Rewrite.ofFnFrom.c0.price f
         (fun lay ↦ xmssSigRC.lam0.price c0 c1 c2 lay + capture 3) 0 ≤
           LeanXmss.layerCount * (46555 + Ext.step) + last := fun f c0 c1 c2 ↦
     Sharp.ofFnFrom_le_const (by decide) f _ fun lay ↦ by

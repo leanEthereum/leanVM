@@ -21,8 +21,8 @@ comparison, which does not finish. They are stated at the honest relations, `fam
 
 namespace SnarkTests.GrandProductSecurity
 
-open LeanVM.Parameters Snark Snark.Gkr Snark.SumcheckRound
-  SnarkTests.GrandProduct CompPoly CMlPolynomialEval
+open Common.Parameters Snark Snark.Gkr Snark.SumcheckRound SnarkTests.GrandProduct CompPoly
+  CMlPolynomialEval
 open scoped NNReal
 
 /-! ## The riders are tracked -/

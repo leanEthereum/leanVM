@@ -108,8 +108,8 @@ The push side's ranks sit at statement `110` (values from `112`), the count side
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 
@@ -121,7 +121,7 @@ abbrev vtW23 : E := word 8388608 0
 abbrev vtW8397 : E := word 267460055567564800 0
 
 /-- A word inverting `g^b`. -/
-theorem vt_wInv {W b : ℕ} (hW : K.ofBits W * Parameters.addressOfIndex b = 1) :
+theorem vt_wInv {W b : ℕ} (hW : K.ofBits W * Common.Parameters.addressOfIndex b = 1) :
     word W 0 * gen ^ b = 1 := by
   rw [word_eOfNat, eOfNat, gen_pow_eq_ofK, ← ofK_mul, hW, ofK_one]
 

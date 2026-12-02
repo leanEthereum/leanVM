@@ -19,18 +19,24 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Extractor
-open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.CostMachine (Op limbs)
-open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters _root_.LeanVM.Protocol LeanVM.Ram.Auto.LeanVM.Protocol _root_.Pcs _root_.LeanVM.Extraction LeanVM.Ram.Auto.LeanVM.Extraction LeanVM.Ram.Auto.Snark.Extraction _root_.Snark.Extraction LeanVM.Extraction.AgreementSet.Direct
+open Cost.Ram Cost.Ram.Price Cost.Ram.Price.Ext
+
+open LeanVM.Ram.Price Cost.Ram.Auto LeanVM.Ram.Extractor
+open Cost.Ram.Lang
+open Cost.Ram.Lang (PrimitiveOperation)
+open Cost.Machine
+open Cost.Machine (Op limbs)
+open _root_.LeanVM.Parameters _root_.LeanVM.Protocol Cost.Ram.Auto.LeanVM.Protocol _root_.Pcs
+  _root_.LeanVM.Extraction Cost.Ram.Auto.LeanVM.Extraction Cost.Ram.Auto.Snark.Extraction
+  _root_.Snark.Extraction LeanVM.Extraction.AgreementSet.Direct Common Common.Parameters
 
 @[expose] public section
 
 /-- The atoms the words read, beyond `kit_atoms`. -/
-theorem words_link_atoms : closure 0 = 20 ∧ closure 1 = 32 ∧ closure 5 = 80 ∧ field = 18 ∧
+theorem words_link_atoms : Cost.Ram.Price.closure 0 = 20 ∧ Cost.Ram.Price.closure 1 = 32 ∧ Cost.Ram.Price.closure 5 = 80 ∧ Cost.Ram.Price.field = 18 ∧
     arrGet = 41 ∧ capture 0 = 0 ∧ capture 1 = 17 ∧ capture 5 = 85 ∧ call 0 = 21 ∧ call 4 = 69 ∧
     call 5 = 81 ∧ ctor 4 = 61 ∧ lam = 223 ∧ natCase = 85 ∧ num = 24 ∧ opt = 53 ∧ pow2 = 22 ∧
-    call 6 = 93 ∧ call 7 = 105 ∧ closure 2 = 44 ∧ capture 2 = 34 ∧ ctor 3 = 49 := by
+    call 6 = 93 ∧ call 7 = 105 ∧ Cost.Ram.Price.closure 2 = 44 ∧ capture 2 = 34 ∧ ctor 3 = 49 := by
   and_intros <;> rfl
 
 theorem word_eq : word = 22 := rfl
@@ -123,22 +129,22 @@ theorem bytesDigest_le (b : List UInt8) : bytesDigest.c0.price b ≤ bytesDigest
       have := nth_mono (show (i : ℕ) ≤ 4 by omega)
       rw [bytesDigest.c0.lam0.price_eq]
       words_omega
-  have hn : (LeanVM.Ram.Lang.Rewrite.ofFnFrom (fun i : Fin 4 ↦ (bytesLanes 4 b).getD (↑i) 0)
+  have hn : (Cost.Ram.Lang.Rewrite.ofFnFrom (fun i : Fin 4 ↦ (bytesLanes 4 b).getD (↑i) 0)
       0).length = 4 := by
-    rw [LeanVM.Ram.Lang.Rewrite.ofFnFrom_eq _ 4 0 rfl]; simp
+    rw [Cost.Ram.Lang.Rewrite.ofFnFrom_eq _ 4 0 rfl]; simp
   rw [bytesDigest.c0.price_eq, hn]
   unfold bytesDigestM ofFn
   words_omega
 
 /-! ## A root's leaves -/
 
-theorem leafOfD_length (d : LeanVM.Ram.Dict) (w : ℕ) (dg : Digest256) :
+theorem leafOfD_length (d : Cost.Ram.Dict) (w : ℕ) (dg : Digest256) :
     (leafOfD d w dg).length = w := by
   unfold leafOfD
   cases preimageInD d dg (8 * w) <;>
     simp [bytesWords, bytesLanes_length]
 
-theorem leavesGo_length (d : LeanVM.Ram.Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Digest256)
+theorem leavesGo_length (d : Cost.Ram.Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Digest256)
     (acc : List (List K)), (leavesGo d w h dg acc).length = 2 ^ h + acc.length
   | 0, dg, acc => by simp [leavesGo]; omega
   | h + 1, dg, acc => by
@@ -151,7 +157,7 @@ theorem leavesGo_length (d : LeanVM.Ram.Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Di
       omega
 
 /-- Every leaf `leavesGo` adds has `w` words. -/
-theorem leavesGo_rows (d : LeanVM.Ram.Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Digest256)
+theorem leavesGo_rows (d : Cost.Ram.Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Digest256)
     (acc : List (List K)), ∀ r ∈ leavesGo d w h dg acc, r ∈ acc ∨ r.length = w
   | 0, dg, acc, r, hr => by
     rw [leavesGo, List.mem_cons] at hr
@@ -175,7 +181,7 @@ theorem leavesGo_rows (d : LeanVM.Ram.Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Dige
       · exact .inr hr
 
 /-- A row of a root's leaves has `w` words. -/
-theorem leafAt_leavesD_length (d : LeanVM.Ram.Dict) (x : Digest256 × ℕ × ℕ) (v : ℕ) :
+theorem leafAt_leavesD_length (d : Cost.Ram.Dict) (x : Digest256 × ℕ × ℕ) (v : ℕ) :
     (leafAt (leavesD d x) x.2.1 x.2.2 v).length = x.2.2 := by
   unfold leafAt leavesD
   rw [Array.getD_eq_getD_getElem?]
@@ -190,7 +196,7 @@ theorem leafAt_leavesD_length (d : LeanVM.Ram.Dict) (x : Digest256 × ℕ × ℕ
 
 section Leaves
 
-variable {d : LeanVM.Ram.Dict} (hpre : ∀ dg len, preimageInDC.price d dg len ≤ preimageInM len)
+variable {d : Cost.Ram.Dict} (hpre : ∀ dg len, preimageInDC.price d dg len ≤ preimageInM len)
 include hpre
 
 /-- **`leafOfD d w dg`**. -/
@@ -341,9 +347,9 @@ theorem laneRows_le {n i h w : ℕ} (lv : Array (List K)) (hn : n < 2 ^ 64) (hi 
       rw [hrow] at *
       rw [AgreementSet.laneRows.c0.lam0.price_eq]
       words_omega
-  have hn' : (LeanVM.Ram.Lang.Rewrite.ofFnFrom (fun v : Fin n ↦ AgreementSet.laneRow i lv h w ↑v) 0).length =
+  have hn' : (Cost.Ram.Lang.Rewrite.ofFnFrom (fun v : Fin n ↦ AgreementSet.laneRow i lv h w ↑v) 0).length =
       n := by
-    rw [LeanVM.Ram.Lang.Rewrite.ofFnFrom_eq _ n 0 (Nat.sub_zero n)]; simp
+    rw [Cost.Ram.Lang.Rewrite.ofFnFrom_eq _ n 0 (Nat.sub_zero n)]; simp
   rw [AgreementSet.laneRows.c0.price_eq, hn']
   rw [loop_eq] at hl
   have := kit_atoms; have := words_link_atoms
@@ -372,7 +378,7 @@ def shapesOK (μ R : ℕ) : ℕ → List (ℕ × ℕ) → Bool
 
 section Words
 
-variable {d : LeanVM.Ram.Dict} (hpre : ∀ dg len, preimageInDC.price d dg len ≤ preimageInM len)
+variable {d : Cost.Ram.Dict} (hpre : ∀ dg len, preimageInDC.price d dg len ≤ preimageInM len)
 include hpre
 
 /-- **`wordArrD d μ R i x`**: the leaves, level `i`'s shape twice, the columns. -/
@@ -448,7 +454,7 @@ theorem capOf_le {w : ℕ} : ∀ roots : List (Digest256 × ℕ × ℕ), (∀ x 
 
 section Commits
 
-open _root_.LeanVM.Protocol.EndToEnd.Sound LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound
+open _root_.LeanVM.Protocol.EndToEnd.Sound Cost.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound
 
 /-- The skeletons' operations. -/
 local notation "SkOp" => LeanVM.Protocol.EndToEnd.Sound.Op

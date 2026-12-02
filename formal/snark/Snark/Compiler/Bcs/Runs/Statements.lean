@@ -36,8 +36,8 @@ statement's node.
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop Snark.Rom LeanVM.Protocol
-open LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.Transcript Iop Snark.Rom
+open Common.KeccakHash
 open scoped ENNReal
 
 @[expose] public section

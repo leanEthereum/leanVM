@@ -21,7 +21,7 @@ executor's stream `S` is the honest pushes on `S`, in order, wherever there is o
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec Common.Parameters
 
 @[expose] public section
 

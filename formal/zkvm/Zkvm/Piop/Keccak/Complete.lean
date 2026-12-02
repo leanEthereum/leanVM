@@ -30,7 +30,8 @@ namespace LeanVM.Protocol.KeccakGkr
 
 open Iop.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Common.Grinding
+  Common.Parameters
 open Snark.SumcheckComplete Finset
 open Iop.Prover (Commits Follows)
 
@@ -213,7 +214,7 @@ namespace LeanVM.Protocol.KeccakGkr
 
 open Iop.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop Common.Parameters
 open Snark.SumcheckComplete Finset
 open Iop.Prover (Commits Follows)
 

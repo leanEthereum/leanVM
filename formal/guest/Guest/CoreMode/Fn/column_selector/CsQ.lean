@@ -32,10 +32,13 @@ is the column's `stackOffsets` entry (`PCtx`), below `2^30` and a multiple of `2
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  LeanVM.Guest.Functions Common.Parameters
 open LeanVM.Guest.Functions.VerifySub (termPre termFound selStart selKap selBlockT selCall kbV colSelNames)
 open LeanVM.Guest.Res (TermFront termCallers callersG)
-open LeanVM.Protocol.Verifier (gen columnKappas stackOffsets)
+open Common.Parameters
+open LeanVM.Protocol.Verifier (columnKappas stackOffsets)
+open Common.Parameters (gen)
 
 @[expose] public section
 

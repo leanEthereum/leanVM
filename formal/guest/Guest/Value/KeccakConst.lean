@@ -48,7 +48,7 @@ Keccak-256 of the 2048-byte zero cell (16 permutations) about 6 s and 2 GB over 
 
 namespace LeanVM.Guest.Value.Keccak
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Common Common.Parameters
 open LeanVM.Guest.Value.KeccakEval
 
 @[expose] public section
@@ -89,11 +89,11 @@ theorem keccak256_batchLabel : keccak256 Node.batchingLabel = batchLabelDigest :
 
 /-- The seed input of two digests, lane by lane. -/
 theorem seedInput_eq (iv pi : Digest256) :
-    Compile.seedInput iv pi = #v[iv[0], iv[1], iv[2], iv[3], pi[0], pi[1], pi[2], pi[3],
+    Common.Transcript.seedInput iv pi = #v[iv[0], iv[1], iv[2], iv[3], pi[0], pi[1], pi[2], pi[3],
       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] := by
   apply Vector.ext
   intro i hi
-  interval_cases i <;> simp [Compile.seedInput]
+  interval_cases i <;> simp [Common.Transcript.seedInput]
 
 /-- The batching transcript's initial state. -/
 def batchSeedValue : KeccakState :=
@@ -133,9 +133,9 @@ def daPadCellDigest : Digest256 :=
   #v[15569472805043175342, 18354418831448413762, 11782766640862828499, 15718207409690975807]
 
 /-- **LeanDA's padding cell digest.** -/
-theorem paddingCell_eq : LeanDa.paddingCellWithHash Da.keccak256Bytes = LeanVM.Protocol.Digest256.toBytes daPadCellDigest := by
+theorem paddingCell_eq : LeanDa.paddingCellWithHash Da.keccak256Bytes = Common.Digest256.toBytes daPadCellDigest := by
   rw [LeanDa.paddingCellWithHash, Da.keccak256Bytes]
-  refine congrArg LeanVM.Protocol.Digest256.toBytes ?_
+  refine congrArg Common.Digest256.toBytes ?_
   rw [keccak256_eq_iff]; decide +kernel
 
 /-- The zero codeword's blob root, level `7` of its tree. -/
@@ -174,7 +174,7 @@ theorem daPadLevel_toBytes_succ {k : ℕ} (hk : k < 7) :
 /-- **LeanDA's padding blob root** (`root_of_padding_blob`, `commit.rs`): the zero codeword's blob
 root is `daPadBlobDigest`. -/
 theorem paddingBlobRoot_eq :
-    LeanDa.paddingBlobRootWithHash Da.keccak256Bytes = LeanVM.Protocol.Digest256.toBytes daPadBlobDigest := by
+    LeanDa.paddingBlobRootWithHash Da.keccak256Bytes = Common.Digest256.toBytes daPadBlobDigest := by
   have hrep : List.replicate LeanDa.cellsPerRow (LeanDa.paddingCellWithHash Da.keccak256Bytes) =
       (List.range (2 ^ 7)).map fun _ ↦ (daPadLevel 0).toBytes := by
     rw [paddingCell_eq, List.map_const', List.length_range]; rfl

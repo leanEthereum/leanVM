@@ -40,7 +40,7 @@ thresholds `A_j = A − (ℓ − j)`, `0 ≤ j ≤ ℓ`, `A` the threshold of th
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Finset
+open Common.Parameters Finset
 
 @[expose] public section
 
@@ -134,7 +134,7 @@ oracle's lanes are the first variables of the current level's message.
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Finset CompPoly CMlPolynomialEval
+open Common.Parameters Finset CompPoly CMlPolynomialEval
 
 @[expose] public section
 

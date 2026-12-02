@@ -24,6 +24,7 @@ through the jump table (`JTHolds`, `BytecodeLevel.tbl_armWord`).
 namespace LeanVM.Guest.Emit
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+  Common.Parameters
 open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 
 @[expose] public section
@@ -93,7 +94,7 @@ and its scope `sc0`: a counted run to the return or to where the arm ends (`ArmE
 counts `c0` and the run's within the pair `P`'s and `w`. -/
 def ArmRun (j : ℕ) (X : Ctx) (σ : Val) (es : List Ev) (vs : List V) (one jn fpc : ℕ) (nx : List ℕ) (tJ : ℕ)
     (sc0 : Scope) (c0 : CplK.CS) (pre : List Ev) (o : Out) (P : St × CplK.CS) (w : Opcode → ℕ) (t : ℕ) : Prop :=
-  ∀ {κ : ℕ} (L : MemoryImage κ) (fp : ℕ) (kfps : List ℕ) (hdr : Parameters.E × Parameters.E)
+  ∀ {κ : ℕ} (L : MemoryImage κ) (fp : ℕ) (kfps : List ℕ) (hdr : Common.Parameters.E × Common.Parameters.E)
     (ck : List (Opcode → ℕ)), MEnv j L fp σ es vs kfps hdr ck → ScOk X L fp sc0 →
     L.read (addressOfIndex fp * addressOfIndex one) = some (ofK 1) →
     L.read (addressOfIndex fp * addressOfIndex jn) = some (ofK (addressOfIndex (X.entry + tJ))) →
@@ -495,7 +496,7 @@ theorem stm_match (S : SEnv j X cl q fin σ es vs) (x : V) (arms : List (List St
   have a2 : Adv st1 st2 := adv_matchHead X cl hm
   -- the header: from where the path stands, through the jump table, to the arm `k` the selector picks
   have hH : Grows st2 fin → matchOk X cl q s c.pend c.nm x = true →
-      ∀ {κ : ℕ} (L : MemoryImage κ) (fp' : ℕ) (kfps : List ℕ) (hdr : Parameters.E × Parameters.E)
+      ∀ {κ : ℕ} (L : MemoryImage κ) (fp' : ℕ) (kfps : List ℕ) (hdr : Common.Parameters.E × Common.Parameters.E)
         (ck : List (Opcode → ℕ)), MEnv j L fp' σ es vs kfps hdr ck → ScOk X L fp' st.sc → ∀ r0, At X L fp' (st, c) r0 →
       ScOk X L fp' st1.sc ∧ L.read (addressOfIndex fp' * addressOfIndex one) = some (ofK 1) ∧
         L.read (addressOfIndex fp' * addressOfIndex jn) = some (ofK (addressOfIndex (X.entry + tJ))) ∧

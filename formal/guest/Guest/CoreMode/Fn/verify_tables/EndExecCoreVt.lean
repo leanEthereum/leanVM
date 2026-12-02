@@ -29,9 +29,10 @@ g^τ_t` (`τ_t < 31`), `g_zc_n = g^n` (`τ_t ≤ n ≤ μ`): `TablesPre` (`vt_in
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Functions hiding lmax
 open LeanVM.Guest.Functions.Tables
-open LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.Verifier Common.Parameters
 
 public section
 
@@ -410,8 +411,8 @@ theorem vtI_sound {σ : Core.Val} {s : List ℤ} {fs : ℕ → Option VtL} (hb :
   simp only [CoreMode.vtSmall, decide_eq_true_eq] at hs
   have hoff : (0 : ℤ) ≤ ((CoreMode.idxC i).off : ℤ) := by positivity
   refine ⟨by omega, ?_⟩
-  rw [CoreMode.CCell.valW, h1, ← ofK_gpow, ← LeanVM.Parameters.ofK_mul]
-  rw [show Parameters.g ^ (vtEv F s - ((CoreMode.idxC i).off : ℤ)).toNat * addressOfIndex (CoreMode.idxC i).off =
+  rw [CoreMode.CCell.valW, h1, ← ofK_gpow, ← Common.Parameters.ofK_mul]
+  rw [show Common.Parameters.g ^ (vtEv F s - ((CoreMode.idxC i).off : ℤ)).toNat * addressOfIndex (CoreMode.idxC i).off =
       addressOfIndex (vtEv F s).toNat by
     rw [addressOfIndex, addressOfIndex, ← pow_add]; congr 1; omega]
   exact CoreMode.rep_of (by unfold CoreMode.capE at hs ⊢; omega)
@@ -487,7 +488,7 @@ theorem vtLt_sound {σ : Core.Val} {s : List ℤ} {fs : ℕ → Option VtL} (hb 
   · cases h
 
 theorem mul_gpow_congr (X : E) {a b : ℕ} (h : a = b) :
-    X * ofK (Parameters.g ^ a) = X * ofK (Parameters.g ^ b) := by rw [h]
+    X * ofK (Common.Parameters.g ^ a) = X * ofK (Common.Parameters.g ^ b) := by rw [h]
 
 theorem prodW_append (w : ℕ → E) : ∀ (l l' : List (ℕ × ℕ)),
     CoreMode.prodW w (l ++ l') = CoreMode.prodW w l * CoreMode.prodW w l'
@@ -517,7 +518,7 @@ theorem vtSubP1_sound {σ : Core.Val} {s : List ℤ} {fs : ℕ → Option VtL} (
     rw [this, ← ofK_gpow]
   refine ⟨⟨[(B, 1)], co + (vtEv A s).toNat⟩, hall (vtEv A s).toNat (by omega), ?_⟩
   simp only [CoreMode.CCell.addrW, CoreMode.CCell.valW, CoreMode.prodW, pow_one, mul_one, hJ,
-    Parameters.addressOfIndex, ← ofK_gpow, mul_assoc, ← LeanVM.Parameters.ofK_mul, ← pow_add]
+    Common.Parameters.addressOfIndex, ← ofK_gpow, mul_assoc, ← Common.Parameters.ofK_mul, ← pow_add]
   refine congrArg (·.limb 0) (mul_gpow_congr _ ?_)
   omega
 
@@ -575,7 +576,7 @@ theorem vtExpR_sound {σ : Core.Val} {s : List ℤ} {fs : ℕ → Option VtL} (h
         conv_lhs => rw [← List.take_append_drop r.base.bases.length q.base.bases]
         rw [htk]
       rw [hq1, hr1, CoreMode.CCell.valW, CoreMode.CCell.valW, hbs, prodW_append, m1]
-      simp only [one_mul, ← ofK_gpow, Parameters.addressOfIndex, mul_assoc, ← LeanVM.Parameters.ofK_mul, ← pow_add]
+      simp only [one_mul, ← ofK_gpow, Common.Parameters.addressOfIndex, mul_assoc, ← Common.Parameters.ofK_mul, ← pow_add]
       refine mul_gpow_congr _ ?_
       omega
     · cases h

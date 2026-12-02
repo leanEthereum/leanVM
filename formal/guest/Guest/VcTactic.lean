@@ -75,7 +75,7 @@ public meta section
 
 namespace LeanVM.Guest.Core.VcTactic
 
-open Lean Meta Elab Tactic LeanVM.Parameters
+open Lean Meta Elab Tactic LeanVM.Parameters Common.Parameters
 
 /-! ## Values and the table of definitions -/
 

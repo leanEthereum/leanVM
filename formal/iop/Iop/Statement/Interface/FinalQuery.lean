@@ -19,7 +19,7 @@ public import Iop.Statement.Verifier.Program
 
 namespace Iop
 
-open LeanVM.Parameters
+open Common.Parameters
 
 /-- **The first opening of a program is at positions beginning with `T`**, on every path: before
 it the program reads, draws challenges and checks proofs of work, but neither returns nor

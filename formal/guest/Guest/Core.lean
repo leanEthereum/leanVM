@@ -62,7 +62,7 @@ end LeanVM.Guest
 
 namespace LeanVM.Guest.Core
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 @[expose] public section
 

@@ -13,7 +13,7 @@ public import Zkvm.Verifier.ClaimHolds
 
 namespace LeanVM.Node
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Verifier Common.Parameters
 
 /-- The deferred claim has the shape of the bytecode `bytecode`: a point of `log₂` of its length
 (`bytecode_vars`, `crates/aggregation/src/deferred.rs`; `BYTECODE_VARS`, `lean_ethereum.py`). -/

@@ -17,7 +17,7 @@ The hash is Keccak-256 as Ethereum computes it: rate `136` bytes, the message pa
 
 @[expose] public section
 
-namespace LeanVM.Parameters
+namespace Common.Parameters
 
 /-- The round constants of the `24` rounds. -/
 def keccakRC : List UInt64 := [
@@ -36,11 +36,11 @@ def keccakRho : List ℕ :=
 `⌊i/5⌋ + 5 · ((2 · (i % 5) + 3 · ⌊i/5⌋) % 5)`. -/
 def keccakPi (i : ℕ) : ℕ := i / 5 + 5 * ((2 * (i % 5) + 3 * (i / 5)) % 5)
 
-end LeanVM.Parameters
+end Common.Parameters
 
-namespace LeanVM.Semantics
+namespace Common
 
-open LeanVM.Parameters
+open Common.Parameters
 
 /-! ### Keccak-f[1600] -/
 
@@ -81,11 +81,11 @@ end Keccak
 /-- **Keccak-f[1600]**: the `24` rounds. -/
 def keccakF1600 (a : KeccakState) : KeccakState := keccakRC.foldl Keccak.round a
 
-end LeanVM.Semantics
+end Common
 
-namespace LeanVM.Protocol
+namespace Common
 
-open LeanVM.Parameters LeanVM.Semantics
+open Common.Parameters Common
 
 /-- A Keccak-256 digest: its `32` bytes as four little-endian 64-bit words, the first four lanes of
 the last state. -/
@@ -157,4 +157,4 @@ def digestBytes (digest : Digest256) : List UInt8 := digest.toList.flatMap wordB
 
 end KeccakHash
 
-end LeanVM.Protocol
+end Common

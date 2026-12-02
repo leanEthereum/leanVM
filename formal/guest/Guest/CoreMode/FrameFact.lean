@@ -20,7 +20,7 @@ others. `FFact` is one fact, `FFact.Holds` what it says at an executor state (th
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest Common.Parameters
 open LeanVM.Prover.Exec (Mem)
 open LeanVM.Guest.Mode (Names)
 

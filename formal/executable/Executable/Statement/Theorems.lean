@@ -15,7 +15,7 @@ The executable prover's end statements, one field of `Theorems` each: its script
 
 namespace Executable.Statement
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Iop in
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Iop Common in
 /-- **The end theorems of the executable prover.** -/
 structure Theorems : Prop where
   /-- The executable prover's script, `LeanVM.Prover.executableScript`, is honest

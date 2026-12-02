@@ -42,9 +42,11 @@ The guest's side, layer `l` at `sLayerBase l`:
 
 namespace LeanVM.Guest.Functions.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier (eOfNat)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value Common
+  Common.Parameters
+open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash Common.KeccakHash
+open Common.Parameters
+open Common.Parameters (eOfNat)
 open Iop (kToNat)
 open HashSig HashSig.OverPermutation
 open Sphincs Sphincs.Verification

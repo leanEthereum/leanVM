@@ -26,10 +26,12 @@ signature's FORS openings are hinted (`forsSecretCell`, `forsSibCell`).
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol.Verifier (eOfNat)
+  Common.Parameters
+open Common.Parameters
+open Common.Parameters (eOfNat)
 
 open LeanVM.Guest.Memory (FallPops)
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash Common.KeccakHash
 
 @[expose] public section
 
@@ -133,7 +135,7 @@ theorem sBottom_complete (hB : SphincsBlocksComplete) (hm : MemOK rd 256) {bb : 
     (fun σA heA hA => ?_)
   obtain ⟨hppA, hrA, hrdA, hpA, hdA, hqA, hunA, hSA⟩ := hA
   replace hdA : DigestAt σA T := by
-    have e : (Id.run (Sphincs.Verification.messageDigest (m := Id) LeanVM.Semantics.keccakF1600 pk
+    have e : (Id.run (Sphincs.Verification.messageDigest (m := Id) Common.keccakF1600 pk
       sig.randomizer m)).toNat = T := rfl
     rw [e] at hdA; exact hdA
   replace hqA := tablePtrs_of_digestPtrs hqA

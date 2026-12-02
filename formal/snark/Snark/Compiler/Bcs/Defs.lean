@@ -28,8 +28,8 @@ public import Snark.Rom.Bridge
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.Transcript Iop Common.Parameters
+open Common.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 

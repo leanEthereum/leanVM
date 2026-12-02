@@ -24,8 +24,10 @@ import Zkvm.Facts.Layout
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Guest.Functions Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Common.Parameters
+  Common.Transcript
 
 @[expose] public section
 

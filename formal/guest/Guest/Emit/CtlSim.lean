@@ -40,7 +40,7 @@ the run then where the post-state's chain says (`arms_chain`).
 namespace LeanVM.Guest.EmitFacts
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
-  LeanVM.Guest.Local LeanVM.Guest.Emit
+  LeanVM.Guest.Local LeanVM.Guest.Emit Common.Parameters
 
 @[expose] public section
 

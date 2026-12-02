@@ -13,9 +13,9 @@ The sumcheck rounds the phases run are `Iop/Statement/Sumcheck.lean`'s.
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters Iop
+open LeanVM.Parameters Iop Common.Parameters
 open LeanVM.Semantics
-open LeanVM.Protocol.Compile
+open Common.Transcript Common.Grinding
 
 /-!
 ## The bus phase

@@ -12,9 +12,9 @@ The machine is trusted (`Cost/Statement/Machine.lean`), so its prices are pinned
 * a compiled program (`Ram.compile`) run end to end.
 -/
 
-namespace LeanVMTests.Statement.Machine
+namespace CostTests.Machine
 
-open LeanVM.CostMachine
+open Cost.Machine
 
 /-! ## Limbs and operations -/
 
@@ -68,7 +68,7 @@ def countdown : Program :=
 
 /-! ## A compiled program -/
 
-open LeanVM.Ram LeanVM.Ram.Lang in
+open Cost.Ram Cost.Ram.Lang in
 /-- Function `0` returns the list `[7, 8]`: size `137`, price `88` on a two-number input. -/
 def compiled : Program := compile (MachineProgram.ofList [(0, .literal (encodeValue [7, 8]))])
 
@@ -76,4 +76,4 @@ def compiled : Program := compile (MachineProgram.ofList [(0, .literal (encodeVa
 #guard outputWithin compiled 136 88 [4, 5] == none
 #guard outputWithin compiled 137 87 [4, 5] == none
 
-end LeanVMTests.Statement.Machine
+end CostTests.Machine

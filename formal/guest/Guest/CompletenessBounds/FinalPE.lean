@@ -26,13 +26,15 @@ namespace LeanVM.Guest.Budget
 
 open LeanVM.Guest.Completeness
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Node LeanVM.Protocol Iop LeanVM.Protocol.KeccakHash
+  Common.Parameters
+open LeanVM.Node LeanVM.Protocol Iop LeanVM.Protocol.KeccakHash Common Common.KeccakHash
 open LeanVM.Guest.End (MainComplete Budget work hdrOf bytecode bytecode_length words_le_of_size)
 open LeanVM.Guest.Functions (LowDef DisjL Within CompleteAtDTBR)
 open LeanVM.Guest.Functions.Main (Bmain mainBsH hm hData mainPredsH hDvNH MainStatics hData_bounds childBv
   MainPops MainPopsS MainGoalsRR MainGoalsRE mainPredsHP main_honest_budgetBRE main_tree_popsR kidsT_imp mTsR_imp mTsR
   main_pops_honest childSeg daSeg LConsistent Layout MemL)
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 
 @[expose] public section
 
@@ -63,14 +65,14 @@ theorem loadHolds_one {rd : Reader} {x : E} (h : rd 1 = some x) : LoadHolds rd 1
   rw [one_eq_ofK]
   refine ⟨(isInK_iff _).mpr ⟨_, rfl⟩, ?_⟩
   rw [Functions.Main.addr_ofK]
-  simpa [Parameters.addressOfIndex] using h
+  simpa [Common.Parameters.addressOfIndex] using h
 
 theorem loadHolds_gen {rd : Reader} {x : E} (h : rd g = some x) : LoadHolds rd gen 0 x := by
   have e : gen = ofK (addressOfIndex 1) := by rw [← Value.gen_pow_eq_ofK, pow_one]
   rw [e]
   refine ⟨(isInK_iff _).mpr ⟨_, rfl⟩, ?_⟩
   rw [Functions.Main.addr_ofK]
-  simpa [Parameters.addressOfIndex] using h
+  simpa [Common.Parameters.addressOfIndex] using h
 
 /-- **`MainCompletePE` from `main`'s completeness within a words bound, its tree's counts, pops and exactness.** -/
 theorem mainComplete_of_boundsPE (fs : FnId → ℕ) (cert : FnId → V → ℕ)

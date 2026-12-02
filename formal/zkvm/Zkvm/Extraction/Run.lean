@@ -36,7 +36,8 @@ The index is reasoned about through Lean core's `Std.HashMap` lemmas (`getElem?_
 
 namespace LeanVM.Protocol.Halting
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Common
+  Common.Parameters
 open LeanVM.Extraction
 
 @[expose] public section

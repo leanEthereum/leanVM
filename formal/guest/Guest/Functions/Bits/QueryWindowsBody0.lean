@@ -24,7 +24,7 @@ generated_module
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest Common.Parameters
 
 @[expose] public section
 

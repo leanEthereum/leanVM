@@ -25,7 +25,7 @@ function's value names and its top-level statements by the first value each name
 (`scripts/val-names`). Run it from `guest`.
 -/
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core Common.Parameters
 
 namespace GuestCore
 

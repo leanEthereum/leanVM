@@ -19,9 +19,11 @@ level's record appended (`RecStored`).
 
 namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier Iop Pcs.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest
+  LeanVM.Guest.Functions Common Common.Parameters
+open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash
+  LeanVM.Protocol.Compile Common Common.KeccakHash Common.Transcript
+open LeanVM.Protocol.Verifier Iop Pcs.Verifier Common.Parameters
 
 @[expose] public section
 

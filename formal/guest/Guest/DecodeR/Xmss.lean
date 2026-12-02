@@ -17,7 +17,8 @@ cell at every arm), at the sites' cells (`Sites/Inventory.lean`). **`xmssSigR_eq
 namespace LeanVM.Guest.DecodeR
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
-open LeanVM.Ram LeanVM.Guest.Functions.Sig
+  Common.Parameters
+open LeanVM.Ram LeanVM.Guest.Functions.Sig Cost.Ram
 
 @[expose] public section
 

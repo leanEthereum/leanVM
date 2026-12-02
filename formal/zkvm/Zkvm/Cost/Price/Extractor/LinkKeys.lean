@@ -18,10 +18,13 @@ bytes (`wordBytes_price_le`).
 
 namespace LeanVM.Ram.Price.Ext
 
+open Cost.Ram.Price Cost.Ram.Price.Ext
+
 set_option exponentiation.threshold 2048
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Auto.LeanVM.Extraction.AgreementSet.Direct
-open LeanVM.Extraction.AgreementSet.Direct _root_.LeanVM.Protocol LeanVM.Ram.Auto.LeanVM.Protocol LeanVM.Semantics _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters Common
+open LeanVM.Ram.Price Cost.Ram.Auto Cost.Ram.Auto.LeanVM.Extraction.AgreementSet.Direct
+open LeanVM.Extraction.AgreementSet.Direct _root_.LeanVM.Protocol Cost.Ram.Auto.LeanVM.Protocol
+  LeanVM.Semantics _root_.LeanVM.Parameters Common
 
 @[expose] public section
 
@@ -53,9 +56,9 @@ theorem packLanes_price_le : ∀ l : List UInt64, l.length ≤ 25 →
 
 /-- `wordBytes w`: eight bytes. -/
 theorem wordBytes_price_le (w : UInt64) :
-    LeanVM.Ram.Auto.LeanVM.Protocol.KeccakHash.wordBytes.c0.price w ≤ 7797 := by
-  rw [LeanVM.Ram.Auto.LeanVM.Protocol.KeccakHash.wordBytes.c0.price_eq]
-  refine le_trans (b := closure 1 + loop 8 0 + call 2 + loop 8 16 + call 2 + body) ?_
+    Cost.Ram.Auto.Common.KeccakHash.wordBytes.c0.price w ≤ 7797 := by
+  rw [Cost.Ram.Auto.Common.KeccakHash.wordBytes.c0.price_eq]
+  refine le_trans (b := Cost.Ram.Price.closure 1 + loop 8 0 + call 2 + loop 8 16 + call 2 + body) ?_
     (by simp only [loop_eq]; price_omega)
   gcongr
   · exact rangeLoop_le 8 [] (by norm_num)
@@ -65,7 +68,7 @@ theorem wordBytes_price_le (w : UInt64) :
       (lt_of_lt_of_le hk (by norm_num))
     have := op_le_word (o := .bitwiseAnd) (a := 8 * k) (b := 18446744073709551615)
       (lt_of_lt_of_le (show 8 * k < 64 by omega) (by norm_num)) (by norm_num)
-    rw [LeanVM.Ram.Auto.LeanVM.Protocol.KeccakHash.wordBytes.c0.lam0.price_eq]
+    rw [Cost.Ram.Auto.Common.KeccakHash.wordBytes.c0.lam0.price_eq]
     price_omega
 
 end

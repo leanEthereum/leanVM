@@ -35,6 +35,7 @@ piece of `End.CompleteParts` but `main`'s completeness is proved:
 namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.End (mainEntry GuestCompleteWithin MainComplete Budget)
 
 @[expose] public section

@@ -54,10 +54,12 @@ past the program's end, where the run stops.
 `0`'s run, and the heap stays below `heapBound P n c` (`Cost/Bridge.lean`).
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation)
-open LeanVM.CostMachine (Instruction Program State Op limbs)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation)
+open Cost.Machine
+open Cost.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
 
@@ -1628,4 +1630,4 @@ end Decompose
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

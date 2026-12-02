@@ -22,7 +22,9 @@ hints and exact on the memory, given `VsKidsExact` (`child_segments_steps`, `ver
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node Common
+  Common.Parameters
 open LeanVM.Guest (DeployedLimits ChildrenOk)
 open LeanVM.Guest.Functions (CompleteAtDTBR Returns RunsConsec)
 open LeanVM.Guest.Functions.VerifySub (vsBoundAt vsTsAny vkBound vsExpLin vsArgs VsWordsOs VsKidsExact)

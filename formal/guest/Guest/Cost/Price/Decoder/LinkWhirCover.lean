@@ -16,9 +16,14 @@ weight `2^e` holds `700·(B − e)`, each level `1000`, so `n` insertions cost `
 
 namespace LeanVM.Ram.Price.Dec
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
-open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Extraction.Fast
-open LeanVM.CostMachine (Op limbs)
+open Cost.Ram Cost.Ram.Price
+
+open LeanVM.Ram LeanVM.Ram.Price Cost.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
+  Cost.Ram.Price.Ext
+open _root_.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Extraction.Fast
+  Common.Parameters
+open Cost.Machine
+open Cost.Machine (Op limbs)
 
 @[expose] public section
 
@@ -295,14 +300,14 @@ theorem coverInsert_le (B : ℕ) (hB64 : B ≤ 62) {m : SortedMap (ℕ × ℕ) �
 theorem foldl_insert_le (B : ℕ) (hB64 : B ≤ 62) : ∀ (ps : List (ℕ × ℕ))
     (m : SortedMap (ℕ × ℕ) ℕ) (n : ℕ), MapOK B m n → n + ps.length ≤ 2 ^ B →
     (∀ p ∈ ps, p.1 < 2 ^ 64 ∧ p.2 < 2 ^ 64) →
-      LeanVM.Ram.Library.listFoldl.price Guest.Fast.coverInsert
+      Cost.Ram.Library.listFoldl.price Guest.Fast.coverInsert
           (fun m p ↦ Auto.LeanVM.Guest.Fast.coverKeys.c0.lam1.price m p + capture 0) m ps +
           pot B (ps.foldl Guest.Fast.coverInsert m).levels ≤
         pot B m.levels + ps.length * (900 * B + 3300) + 60 ∧
       MapOK B (ps.foldl Guest.Fast.coverInsert m) (n + ps.length)
   | [], m, n, hm, _, _ => by
     refine ⟨?_, by simpa using hm⟩
-    rw [LeanVM.Ram.Library.listFoldl.price_nil]
+    rw [Cost.Ram.Library.listFoldl.price_nil]
     simp only [List.foldl_nil, List.length_nil]
     link_norm
     omega
@@ -312,7 +317,7 @@ theorem foldl_insert_le (B : ℕ) (hB64 : B ≤ 62) : ∀ (ps : List (ℕ × ℕ
     obtain ⟨ih, hok⟩ := foldl_insert_le B hB64 ps (Guest.Fast.coverInsert m p) (n + 1) hm'
       (by omega) fun q hq ↦ hp q (List.mem_cons_of_mem _ hq)
     refine ⟨?_, by simpa [Nat.add_assoc, Nat.add_comm 1] using hok⟩
-    rw [LeanVM.Ram.Library.listFoldl.price_cons]
+    rw [Cost.Ram.Library.listFoldl.price_cons]
     simp only [List.foldl_cons, List.length_cons]
     rw [Nat.succ_mul]
     link_norm
@@ -322,14 +327,14 @@ theorem foldl_insert_le (B : ℕ) (hB64 : B ≤ 62) : ∀ (ps : List (ℕ × ℕ
 theorem flatten_le : ∀ (ls : List (Level (ℕ × ℕ) ℕ)) (acc : List ((ℕ × ℕ) × ℕ)) (T : ℕ),
     (∀ x ∈ acc, EntryOK x) → (∀ l ∈ ls, ∀ x ∈ l.entries.toList, EntryOK x) →
     acc.length + (ls.map (·.entries.size)).sum ≤ T →
-      LeanVM.Ram.Library.listFoldl.price Guest.Fast.mergeLevel
+      Cost.Ram.Library.listFoldl.price Guest.Fast.mergeLevel
           (fun acc l ↦ Auto.LeanVM.Guest.Fast.flattenLevels.c0.lam0.price acc l + capture 0) acc
           ls ≤ ls.length * (900 * T + 1000) + 60 ∧
         (ls.foldl Guest.Fast.mergeLevel acc).length ≤ T ∧
         ∀ x ∈ ls.foldl Guest.Fast.mergeLevel acc, EntryOK x
   | [], acc, T, ha, _, hT => by
     refine ⟨?_, by simpa using hT, by simpa using ha⟩
-    rw [LeanVM.Ram.Library.listFoldl.price_nil]
+    rw [Cost.Ram.Library.listFoldl.price_nil]
     link_norm
     omega
   | l :: ls, acc, T, ha, hl, hT => by
@@ -345,7 +350,7 @@ theorem flatten_le : ∀ (ls : List (Level (ℕ × ℕ) ℕ)) (acc : List ((ℕ 
       (fun l' hl' ↦ hl l' (List.mem_cons_of_mem _ hl'))
       (by simp only [Guest.Fast.mergeLevel]; omega)
     refine ⟨?_, by simpa using ih2, by simpa using ih3⟩
-    rw [LeanVM.Ram.Library.listFoldl.price_cons,
+    rw [Cost.Ram.Library.listFoldl.price_cons,
       Auto.LeanVM.Guest.Fast.flattenLevels.c0.lam0.price_eq,
       Auto.LeanVM.Guest.Fast.mergeLevel.c0.price_eq]
     simp only [List.length_cons]

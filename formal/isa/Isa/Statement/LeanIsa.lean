@@ -44,7 +44,9 @@ end LeanVM.Parameters
 
 namespace LeanVM.Semantics
 
-open LeanVM.Parameters
+open Common
+
+open LeanVM.Parameters Common.Parameters
 
 /-! ## Memory -/
 

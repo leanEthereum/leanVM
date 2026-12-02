@@ -38,9 +38,7 @@ open Iop.Prover
 
 namespace Snark.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-  LeanVM.Protocol.Compile Iop
-open LeanVM.Protocol.Verifier
+open Common.Parameters Common Common.KeccakHash Common.Transcript Iop
 
 section Monadic
 
@@ -126,8 +124,8 @@ end Snark.Prover
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open Common.Parameters Common
+open Common.Transcript Common.KeccakHash
 open OracleComp OracleSpec
 open Common (permutationOracleSpec PermutationEdges)
 open scoped ENNReal

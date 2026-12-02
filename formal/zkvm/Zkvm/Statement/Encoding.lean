@@ -15,6 +15,8 @@ system writes the ISA's objects down.
 
 namespace LeanVM.Parameters
 
+open Common.Parameters
+
 /-- The bus code of an opcode: `g^0, …, g^5` in constructor order (specification §6.4). -/
 def Opcode.busCode : Opcode → K
   | .xor => addressOfIndex 0
@@ -28,7 +30,7 @@ end LeanVM.Parameters
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 /-! ## The bytecode encoding (specification §8.1) -/
 
@@ -75,7 +77,7 @@ end LeanVM.Arithmetization
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Common Common.Parameters
 
 /-- The bytecode the verifier reads: the sixteen slots of every instruction (`instructionSlots`),
 slot by slot: word `i + 2^logSize · s` is slot `s` of instruction `i`. -/

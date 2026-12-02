@@ -31,7 +31,7 @@ word of the image back as a row's limbs (`MemoryImage.limbsAt`) is
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 /-- The prover environment of a row of a table without local witnesses: no witness slots
 (every slot reads `0`), the data, no hints. -/

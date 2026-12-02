@@ -38,7 +38,7 @@ is its own definitions (`Zkvm/Piop/Wire.lean`), its programs equal by unfolding.
 
 namespace Snark.M3.Generic
 
-open LeanVM.Parameters LeanVM.Protocol.Compile Iop Snark.Piop
+open Common.Parameters Common.Transcript Iop Snark.Piop Common.Grinding
 
 @[expose] public section
 

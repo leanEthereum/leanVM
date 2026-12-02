@@ -29,7 +29,7 @@ slot's row by `eq_kernel(slot)`.
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.Compile Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.Compile Finset Common.Parameters
 
 @[expose] public section
 

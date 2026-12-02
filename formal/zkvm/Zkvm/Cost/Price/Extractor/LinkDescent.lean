@@ -23,8 +23,12 @@ rounds for any decoder within `pd` at its thresholds (`descRevF_le`).
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Auto.Pcs.Whir.Fast _root_.Pcs.Whir.Fast LeanVM.Parameters
-open LeanVM.Ram.Lang.Rewrite (ofFnFrom)
+open Cost.Ram Cost.Ram.Price Cost.Ram.Price.Ext
+
+open LeanVM.Ram.Price Cost.Ram.Auto Cost.Ram.Auto.Pcs.Whir.Fast _root_.Pcs.Whir.Fast
+  LeanVM.Parameters Common.Parameters
+open Cost.Ram.Lang.Rewrite
+open Cost.Ram.Lang.Rewrite (ofFnFrom)
 open _root_.Pcs.Whir.Sound (AV)
 
 public section
@@ -99,14 +103,14 @@ theorem polyBitsC_le {L : ℕ} (hL : L < 128) :
     polyBits.c0.price L ≤ 2 * (7 * (word + step) + (word + 2 * case + body)) + 2 * call 1 +
       4 * word + 2 * case + body := by
   have h7 := log2Rec_le 7 L (by omega) (by omega)
-  have hl : LeanVM.Ram.Lang.Rewrite.log2Rec L ≤ L := by
-    rw [← LeanVM.Ram.Lang.Rewrite.natLog2]; exact Nat.log2_le_self _
+  have hl : Cost.Ram.Lang.Rewrite.log2Rec L ≤ L := by
+    rw [← Cost.Ram.Lang.Rewrite.natLog2]; exact Nat.log2_le_self _
   have hl' : L.log2 ≤ L := Nat.log2_le_self _
   rw [polyBits.c0.price_eq]
   bound_ops
   split <;> link_norm <;> link_omega
 
-theorem sumE_le (l : List E) : List.sum.c0.price l ≤ closure 0 + ctor 2 + loop l.length eAdd +
+theorem sumE_le (l : List E) : List.sum.c0.price l ≤ Cost.Ram.Price.closure 0 + ctor 2 + loop l.length eAdd +
     call 3 + body := by
   rw [List.sum.c0.price_eq]
   grw [foldr_le (c := eAdd) _ _ _ _ (fun x _ y ↦ by
@@ -122,7 +126,7 @@ theorem polyDom_le (ht : Array (Array K)) {N : ℕ} (hN : N < 61) (cs : List E)
   grw [Sharp.ofFnFrom_le_const (n := 2 ^ N) (c := polyE cs.length) (by omega) _ _ (fun x ↦ by
     rw [LeanVM.Ram.Extractor.polyDomC.lam0.price_eq]
     grw [Sharp.rangeLoop_le (n := cs.length) (by omega), Sharp.map_le (c := loop cs.length 0 +
-      2 * word + 2 * arrGet + ctor 2 + eMul + 2 * letIn) _ _ _ (fun c hc ↦ by
+      2 * word + 2 * arrGet + ctor 2 + Ext.eMul + 2 * letIn) _ _ _ (fun c hc ↦ by
         have hc := List.mem_range.mp hc
         have := Sharp.getD_le cs (i := c) (by omega) 0
         have : c < 2 ^ 64 := by omega
@@ -144,7 +148,7 @@ theorem polyDom_le (ht : Array (Array K)) {N : ℕ} (hN : N < 61) (cs : List E)
 
 /-- The inverse transform's stages on one limb, as `interp` runs them. -/
 theorem invStages_le {m : ℕ} (hm : m < 63) (y : Array K) :
-    List.range.loop.c0.price m [] + LeanVM.Ram.Library.listFoldl.price
+    List.range.loop.c0.price m [] + Cost.Ram.Library.listFoldl.price
       (fun b i ↦ Pcs.Extraction.novelInvStage m i b)
       (fun b i ↦ LeanVM.Ram.Extractor.interpC.lam0.price m b i + capture 1) y (List.range m) ≤
       m * step + last + sumTo (fun i ↦ call 3 + novelInvStageM m i + step) m + (case + body) := by
@@ -163,9 +167,9 @@ theorem novelInvE_le {κ : ℕ} (hκ : κ < 61) (y : Array E) (hy : y.size = 2 ^
   have : 2 ^ κ ≤ 2 ^ 61 := Nat.pow_le_pow_right (by omega) (by omega)
   rw [Auto.Pcs.Whir.Sound.novelInvE.c0.price_eq, novelInvEM, novelInvM, length_ofFnFrom]
   simp only [List.length_map, Array.length_toList, hy]
-  grw [Sharp.map_le (c := field) _ _ _ (fun x _ ↦ by
+  grw [Sharp.map_le (c := Cost.Ram.Price.field) _ _ _ (fun x _ ↦ by
       rw [Auto.Pcs.Whir.Sound.novelInvE.c0.lam0.price_eq]; link_norm; link_omega),
-    Sharp.map_le (c := field) _ _ _ (fun x _ ↦ by
+    Sharp.map_le (c := Cost.Ram.Price.field) _ _ _ (fun x _ ↦ by
       rw [Auto.Pcs.Whir.Sound.novelInvE.c0.lam1.price_eq]; link_norm; link_omega),
     Sharp.ofFnFrom_le_const (n := 2 ^ κ) (c := 2 * arrGet + ctor 2) (by omega) _ _ (fun j ↦ by
       rw [Auto.Pcs.Whir.Sound.novelInvE.c0.lam2.price_eq]; link_norm; link_omega)]
@@ -217,9 +221,9 @@ theorem upAtF_le (ht : Array (Array K)) {κ κ' m R : ℕ} (hκ : κ + R < 61) (
   have : 2 ^ (κ + R) ≤ 2 ^ 61 := Nat.pow_le_pow_right (by omega) (by omega)
   rw [LeanVM.Ram.Extractor.upAtFC.price_eq, upAtFM, length_ofFnFrom]
   simp only [List.length_map, Array.length_toList, size_msgA]
-  grw [Sharp.map_le (c := field) _ _ _ (fun x _ ↦ by
+  grw [Sharp.map_le (c := Cost.Ram.Price.field) _ _ _ (fun x _ ↦ by
       rw [LeanVM.Ram.Extractor.upAtFC.lam0.price_eq]; link_norm; link_omega),
-    Sharp.map_le (c := field) _ _ _ (fun x _ ↦ by
+    Sharp.map_le (c := Cost.Ram.Price.field) _ _ _ (fun x _ ↦ by
       rw [LeanVM.Ram.Extractor.upAtFC.lam1.price_eq]; link_norm; link_omega),
     Sharp.ofFnFrom_le_const (n := 2 ^ (κ + R)) (c := upE) (by omega) _ _ (fun x ↦ by
       rw [LeanVM.Ram.Extractor.upAtFC.lam2.price_eq]
@@ -243,7 +247,7 @@ theorem foldCA_le (y : E) (r : Pcs.Verifier.FoldRound) (o : Array E)
     (ho : o.size < 2 ^ 62) :
     Auto.Pcs.Whir.Sound.foldCA.c0.price y r o ≤ foldCAM ((o.size + 1) / 2) := by
   rw [Auto.Pcs.Whir.Sound.foldCA.c0.price_eq, foldCAM, length_ofFnFrom]
-  grw [Sharp.ofFnFrom_le_const (n := (o.size + 1) / 2) (c := 2 * arrGet + 3 * word + eMul + eAdd +
+  grw [Sharp.ofFnFrom_le_const (n := (o.size + 1) / 2) (c := 2 * arrGet + 3 * word + Ext.eMul + Ext.eAdd +
     3 * letIn) (by omega) _ _ (fun k ↦ by
       have := k.isLt
       rw [Auto.Pcs.Whir.Sound.foldCA.c0.lam0.price_eq]
@@ -256,7 +260,7 @@ theorem foldCA_le (y : E) (r : Pcs.Verifier.FoldRound) (o : Array E)
 
 theorem foldCAM_mono {h h' : ℕ} (hh : h ≤ h') : foldCAM h ≤ foldCAM h' := by
   unfold foldCAM
-  have := ofFn_mono (c := 2 * arrGet + 3 * word + eMul + eAdd + 3 * letIn) hh le_rfl
+  have := ofFn_mono (c := 2 * arrGet + 3 * word + Ext.eMul + Ext.eAdd + 3 * letIn) hh le_rfl
   omega
 
 theorem foldStep_le {n w : ℕ} (hn : n < 2 ^ 62) (r : Pcs.Verifier.FoldRound) (QA : AV)
@@ -333,7 +337,7 @@ theorem agreeF_le {n m : ℕ} (hn : n < 2 ^ 62) (hm : m < 62) (VA P : AV) :
   rw [agreeF.c0.price_eq, agreeFM]
   grw [finRangeFrom_le (n := n) (by omega) _ 0 (Nat.sub_zero _),
     filter_le (c := 2 * arrOfList 0 + 2 * arrGet + 2 * letIn + 2 * word +
-      2 * call 2 + closure 3 + loop (2 ^ m) 0 + loop (2 ^ m) (2 * arrGet + eEq + 2 * letIn)) _ _ _
+      2 * call 2 + Cost.Ram.Price.closure 3 + loop (2 ^ m) 0 + loop (2 ^ m) (2 * arrGet + eEq + 2 * letIn)) _ _ _
       (fun x _ ↦ by
     rw [agreeF.c0.lam0.price_eq]
     grw [finRangeFrom_le (n := 2 ^ m) (by omega) _ 0 (Nat.sub_zero _),

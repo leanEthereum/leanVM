@@ -75,7 +75,7 @@ the order of the final values are checked against `crates/lean_vm_core/src/cpu/m
 
 namespace Snark
 
-open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval OracleComp OracleSpec Iop M3.Generic
+open Common.Parameters CompPoly CPoly CMlPolynomialEval OracleComp OracleSpec Iop M3.Generic
 open scoped NNReal
 
 @[expose] public section

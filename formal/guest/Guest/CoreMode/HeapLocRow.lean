@@ -31,7 +31,8 @@ holds at each position of `[lo, hi)` the path runs, against what is written ther
 
 namespace LeanVM.Guest.CoreMode.HLoc
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.CoreMode
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  LeanVM.Guest.CoreMode Common.Parameters
 open LeanVM.Guest.Local
 
 @[expose] public noncomputable section

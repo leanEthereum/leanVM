@@ -24,7 +24,7 @@ genPows`, the table the kernel wrote out (`Fast/PreTable.lean`); with `preTest_e
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Check Common.Parameters
 open LeanVM.Guest.Located LeanVM.Extraction.Fast
 
 @[expose] public section
@@ -127,13 +127,13 @@ def squaresFrom (x : E) : ℕ → List E
 /-- `ofK y, ofK (y·g), …`: `n` products by `g`. -/
 def powsFrom (y : K) : ℕ → List E
   | 0 => []
-  | n + 1 => ofK y :: powsFrom (y * Parameters.g) n
+  | n + 1 => ofK y :: powsFrom (y * Common.Parameters.g) n
 
 /-- **The powers table**, built once by the caller and passed down (`Pw`): the powers
 `gen^(2^j)`, `j < 34`, by `34` squarings (the exponent tables' right column), then the powers
 `g^o`, `o < 128`, by `128` products (`gpowAt`). -/
 def genPows : Array E :=
-  (squaresFrom Protocol.Verifier.gen Functions.sizeBits ++ powsFrom 1 smallPowBound).toArray
+  (squaresFrom Common.Parameters.gen Functions.sizeBits ++ powsFrom 1 smallPowBound).toArray
 
 /-- **A function's precondition at the frame `fp`**, from its entry of the table. -/
 def fnPreTest (D : DiscreteLogTables) (Pw : Array E) (rd : Reader) (fp : K) (t : Option FnPre) :
@@ -165,11 +165,11 @@ theorem length_powsFrom : ∀ (n : ℕ) (y : K), (powsFrom y n).length = n
 
 /-- The products are the powers `y·g^o`. -/
 theorem powsFrom_getD : ∀ (n : ℕ) (y : K) (o : ℕ), o < n →
-    (powsFrom y n).getD o 0 = ofK (y * Parameters.g ^ o)
+    (powsFrom y n).getD o 0 = ofK (y * Common.Parameters.g ^ o)
   | 0, _, _, h => absurd h (Nat.not_lt_zero _)
   | n + 1, y, 0, _ => by simp [powsFrom]
   | n + 1, y, o + 1, h => by
-    rw [powsFrom, List.getD_cons_succ, powsFrom_getD n (y * Parameters.g) o (by omega), mul_assoc,
+    rw [powsFrom, List.getD_cons_succ, powsFrom_getD n (y * Common.Parameters.g) o (by omega), mul_assoc,
       ← pow_succ']
 
 /-- **Entry `34 + o`, `o < 128`, of the powers table is `g^o`.** -/

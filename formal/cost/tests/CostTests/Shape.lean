@@ -17,10 +17,11 @@ the branch equations; `f.costSpec`, the run at `f.price` from the rules.
   (`RunsApp`), as a hypothesis on its closure `gv`.
 -/
 
-namespace LeanVMTests.Ram
+namespace CostTests.Ram
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term Includes encodeValue)
-open LeanVM.Ram
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term Includes encodeValue)
+open Cost.Ram
 
 /-! ## Non-recursive -/
 
@@ -116,4 +117,4 @@ theorem twice.costSpec (P : MachineProgram) (hP : Includes P twice.costDeps) (g 
         RunsList.nil) (hg n)) RunsList.nil) (hg (g n)))).of_eq
     (by simp [twice.price])
 
-end LeanVMTests.Ram
+end CostTests.Ram

@@ -38,8 +38,9 @@ takes its honest rounds from the specification's run (`vt_bc_honest`, `vt_spec`)
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common.Parameters Common.Transcript
 open LeanVM.Protocol.EndToEnd.Complete (termsPure blockSel)
 open LeanVM.Guest.Functions.ForwardEval
 
@@ -310,8 +311,8 @@ theorem vt_alloc_var {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.le
 
 theorem word_g34 : word 17179869184 0 = gen ^ 34 := by
   rw [word_eOfNat, gen_pow_eq_ofK]
-  show ofK (K.ofBits 17179869184) = ofK (Parameters.addressOfIndex 34)
-  rw [show K.ofBits 17179869184 = Parameters.addressOfIndex 34 by decide +kernel]
+  show ofK (K.ofBits 17179869184) = ofK (Common.Parameters.addressOfIndex 34)
+  rw [show K.ofBits 17179869184 = Common.Parameters.addressOfIndex 34 by decide +kernel]
 
 theorem logG_gen_pow {e : ℕ} (he : e < 2 ^ 64 - 1) : LeanVM.Guest.Memory.logG (gen ^ e) = e := by
   rw [gen_pow_eq_ofK]; exact LeanVM.Guest.Memory.logG_spec he
@@ -604,7 +605,7 @@ theorem vt_rel_completeF {H : VtHonest} (h : H.Ok) (hs : VtShape H) (B : VtBases
   have hn := vt_n_ex (H := H) hr
   have hnμ : H.n ≤ H.point.length := by
     obtain ⟨t, ht, e⟩ := hn; rw [← e]; exact hτμ t ht
-  have hlow64 : ∀ i < 64, (rd (Parameters.addressOfIndex i)).isSome := fun i hi ↦ hlow i
+  have hlow64 : ∀ i < 64, (rd (Common.Parameters.addressOfIndex i)).isSome := fun i hi ↦ hlow i
     (by norm_num; omega)
   have hkbt : ∀ t < 6, (vtσ rd w (H.args B)) (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ H.τ t := by
     intro t ht

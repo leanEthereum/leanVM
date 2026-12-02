@@ -14,7 +14,8 @@ public import Guest.CoreMode.Fn.open_stacked.Fam
 
 namespace LeanVM.Guest.CoreMode.Own.open_stacked
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  LeanVM.Guest.EndExec Common.Parameters
 
 public section
 

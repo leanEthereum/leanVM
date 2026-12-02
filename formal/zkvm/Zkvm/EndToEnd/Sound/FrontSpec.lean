@@ -130,7 +130,7 @@ the bus and table phases' follower lead alone. Every other group's error, at `L�
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Common.Parameters
 open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Snark.Gadgets
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 open Snark.M3.Generic (abError xiError)
@@ -143,12 +143,12 @@ open scoped ENNReal NNReal
 /-- `c/|E|` in `ℝ≥0∞`, from `ℝ≥0` over `Nat.card`. -/
 theorem coe_div_natCard_E (c : ℕ) :
     ((((c : ℝ≥0) / (Nat.card E : ℝ≥0) : ℝ≥0)) : ℝ≥0∞) = (c : ℝ≥0∞) / Fintype.card E := by
-  rw [Nat.card_eq_fintype_card, ENNReal.coe_div (by simp [Protocol.card_E]), ENNReal.coe_natCast,
+  rw [Nat.card_eq_fintype_card, ENNReal.coe_div (by simp [Common.Parameters.card_E]), ENNReal.coe_natCast,
     ENNReal.coe_natCast]
 
 /-- `c/|E|` in `ℝ≥0∞`. -/
 theorem coe_overE_E (c : ℕ) : ((overE c : ℝ≥0) : ℝ≥0∞) = (c : ℝ≥0∞) / Fintype.card E := by
-  rw [overE, ENNReal.coe_div (by simp [Protocol.card_E]), ENNReal.coe_natCast, ENNReal.coe_natCast]
+  rw [overE, ENNReal.coe_div (by simp [Common.Parameters.card_E]), ENNReal.coe_natCast, ENNReal.coe_natCast]
 
 theorem div_E_add_div_E (a b : ℕ) :
     (a : ℝ≥0∞) / Fintype.card E + (b : ℝ≥0∞) / Fintype.card E =

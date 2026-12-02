@@ -21,7 +21,7 @@ the `2^k` coefficients from `2^k·m` (`getD_nvTree`), one level folding the pair
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters
+open LeanVM.Parameters Common.Parameters
 
 @[expose] public section
 

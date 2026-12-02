@@ -38,8 +38,8 @@ that of `detRun A V` less `rpmError (Q + QV)` (`detRun_le_rom`): coins do not he
 
 namespace Snark.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Rpm
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.Transcript Common.Rpm
+open Common.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 

@@ -27,7 +27,7 @@ is one evaluation of the six components (`opcodeOk`), from which `LeanIsa.lean`,
 
 namespace LeanVM.Protocol
 
-open LeanVM.Parameters LeanVM.Arithmetization CompPoly CPoly Snark
+open LeanVM.Parameters LeanVM.Arithmetization CompPoly CPoly Snark Common.Parameters
 open Air.Flat (Component)
 
 @[expose] public section

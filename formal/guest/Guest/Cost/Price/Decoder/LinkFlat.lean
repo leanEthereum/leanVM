@@ -18,8 +18,12 @@ leaves `200` a value: `price + 200·(n − i) + 600·|tail| ≤ 600·|out| + 76`
 
 namespace LeanVM.Ram.Price.Dec
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
-open LeanVM.Ram.Lang.Flat _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Node _root_.LeanVM.Protocol LeanVM.Ram.Auto.LeanVM.Protocol _root_.LeanVM.Protocol.Compile LeanVM.Ram.Auto.LeanVM.Protocol.Compile _root_.Iop
+open Cost.Ram.Price
+
+open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder Cost.Ram.Auto
+open LeanVM.Ram.Lang.Flat _root_.LeanVM.Parameters LeanVM.Node _root_.LeanVM.Protocol
+  Cost.Ram.Auto.LeanVM.Protocol _root_.LeanVM.Protocol.Compile _root_.Iop Common Common.Parameters
+  Common.Transcript
 
 @[expose] public section
 
@@ -372,8 +376,8 @@ theorem flatSphincsLayer_c0_le {layer : Sphincs.Layer} (s : Sphincs.LayerSignatu
   have := hlh layer
   have hl := layer.isLt
   have hlc : Sphincs.layerCount = 3 := rfl
-  have hh : LeanVM.Ram.Auto.Sphincs.layerHeight.c0.price layer ≤ 76 := by
-    rw [LeanVM.Ram.Auto.Sphincs.layerHeight.c0.price_eq]
+  have hh : Cost.Ram.Auto.Sphincs.layerHeight.c0.price layer ≤ 76 := by
+    rw [Cost.Ram.Auto.Sphincs.layerHeight.c0.price_eq]
     simp only [ite_self]
     dl_ops; dl_omega
   have b1 := flatBitsFrom_c0_le s.authenticationPath

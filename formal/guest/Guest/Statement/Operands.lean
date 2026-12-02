@@ -14,7 +14,7 @@ the constant `k0 + k1·y` by its two 64-bit limbs.
 
 namespace LeanVM.Guest.Data
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 /-- The operand `g^i`: the word `fp[i]`. -/
 def a (i : ℕ) : K := addressOfIndex i

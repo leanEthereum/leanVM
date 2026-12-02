@@ -30,8 +30,10 @@ The fast decoder's readers, compiled (the IV `decIvRC`, the statement `decStmtRC
 
 namespace LeanVM.Ram.Price.Dec
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
-open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR
+open Cost.Ram
+
+open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder Cost.Ram.Auto
+open _root_.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR Common.Parameters
 
 @[expose] public section
 

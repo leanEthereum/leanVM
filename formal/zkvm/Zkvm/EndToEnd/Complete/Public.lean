@@ -48,10 +48,11 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 
 open Iop.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Common
+  Common.Parameters
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open Iop.Prover (Commits Follows)
-open LeanVM.Protocol.KeccakHash Snark.PublicInput CompPoly CMlPolynomialEval
+open Common.KeccakHash Snark.PublicInput CompPoly CMlPolynomialEval
 
 @[expose] public section
 

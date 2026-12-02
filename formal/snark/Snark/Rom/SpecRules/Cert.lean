@@ -29,7 +29,7 @@ rejection, a `false` verdict, and an opening of a missing commitment escape noth
 
 namespace Snark
 
-open LeanVM.Parameters Iop.VerifierProgram Iop
+open Common.Parameters Iop.VerifierProgram Iop
 
 @[expose] public section
 

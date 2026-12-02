@@ -23,7 +23,7 @@ reason on directly; the threaded copy of the opening this module held for the pr
 
 namespace Pcs.Verifier
 
-open Pcs.Parameters LeanVM.Protocol.Compile
+open Pcs.Parameters
 
 @[expose] public section
 

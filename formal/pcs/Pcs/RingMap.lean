@@ -50,7 +50,7 @@ Point coordinates are `Fin μ → E`, a cube point `bitV u` for `u : Fin μ → 
 
 namespace Pcs.Ring
 
-open LeanVM.Parameters Finset
+open Common.Parameters Finset
 open scoped ENNReal
 
 @[expose] public section

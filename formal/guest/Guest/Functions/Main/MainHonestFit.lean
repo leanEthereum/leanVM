@@ -27,7 +27,9 @@ coordinates; `hOwn_fit` the `Forall₂` `main_relAtInT_core` takes. `hData_bound
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node Common
+  Common.KeccakHash Common.Parameters
 open LeanVM.Guest.Hints (claimCells cellsOfBytes daPick)
 open LeanVM.Guest.Coverage (coveragePlan planSlots)
 open LeanVM.Guest.Value.Keccak (cellsBytes)

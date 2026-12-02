@@ -50,8 +50,8 @@ Fix an argument `A`, a statement `x` whose program `P = A.program x` moves first
 
 namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Protocol
-open LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.Transcript Iop Common.Parameters
+open Common.KeccakHash
 open Iop.Prover (wins_of_alwaysAccepts)
 open Iop.Prover (Script)
 open OracleComp OracleSpec

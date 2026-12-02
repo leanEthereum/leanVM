@@ -26,7 +26,7 @@ grinds at most `64` bits, is ready for WHIR's compiler with its extractor
 
 namespace Iop
 
-open LeanVM.Parameters
+open Common.Parameters
 
 @[expose] public section
 

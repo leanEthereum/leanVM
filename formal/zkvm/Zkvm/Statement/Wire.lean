@@ -32,8 +32,8 @@ end LeanVM.Protocol.Compile
 
 namespace LeanVM.Wire
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile Iop
+open Common.Parameters Common LeanVM.Protocol Common.KeccakHash
+open LeanVM.Protocol.Compile Iop Common.Transcript
 
 /-- The digest a path climbs to at level `level` with the hash `h`: its leaf's at level `0`, then
 each parent of the node and the sibling, the position's bit choosing the side. -/

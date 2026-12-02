@@ -20,7 +20,8 @@ Both are runs, compiled (`lake exe test-runs`).
 
 namespace LeanVMTests.Prover.Keccak
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Common
+  Common.Parameters
 open LeanVM.Prover Iop.Prover Pcs.Prover LeanVM.Prover.KeccakGkr
 
 /-- The verifier program run against a prover script, the `n`-th challenge `chal n`: the
@@ -73,7 +74,7 @@ section
 
 namespace LeanVMTests.Prover.Whir
 
-open LeanVM.Parameters Pcs.Whir Pcs.Whir.Complete LeanVM.Prover Pcs.Prover
+open LeanVM.Parameters Pcs.Whir Pcs.Whir.Complete LeanVM.Prover Pcs.Prover Common.Parameters
 open LeanVM.Protocol.Verifier Iop
 
 /-- A message of eight words. -/

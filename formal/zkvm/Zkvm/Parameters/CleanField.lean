@@ -30,6 +30,8 @@ separate in `Common.FieldBits` for the Semantics layer.
 
 namespace LeanVM.Parameters
 
+open Common.Parameters
+
 /-- Clean's `FiniteField K`: `val` is the word's value and `fromNat` its inverse below `2^64`. -/
 instance instFiniteFieldK : FiniteField K where
   val x := x.toBitVec.toNat

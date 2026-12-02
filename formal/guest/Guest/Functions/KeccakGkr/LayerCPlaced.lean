@@ -33,8 +33,10 @@ layout (`layer_kids`), placed by `completeAtDTB_of_relIn`; `completeAt_flatOutFB
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
 open LeanVM.Guest.Memory LeanVM.Guest.Lift LeanVM.Guest.Functions.ForwardEval
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common.Parameters Common.Transcript
 open LeanVM.Guest.Functions.Main (MemL RegionL)
 open LeanVM.Protocol.KeccakGkr
 
@@ -137,7 +139,7 @@ theorem alloc_good {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {pre
   | _ => simp [Main.Stmt.allocSz] at hsx
 
 theorem inR_split {A B : Main.Layout} {p : E} {off : ℕ} (h : InR (RegionL (A ++ B)) p off) :
-    ∃ i, p.limb 0 * Parameters.addressOfIndex off = Parameters.addressOfIndex i ∧ (RegionL A i ∨
+    ∃ i, p.limb 0 * Common.Parameters.addressOfIndex off = Common.Parameters.addressOfIndex i ∧ (RegionL A i ∨
         RegionL B i) := by
   obtain ⟨i, hi, q, hq, h1, h2⟩ := h
   rcases List.mem_append.mp hq with hq | hq
@@ -190,11 +192,11 @@ theorem layer_obl {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D
       ((layerPre first).filterMap Main.Stmt.allocSz).map
         (fun x => x.2.elim id fun s => logG (σ s)) = layerSizes D ∧
       (((layerPre first).filterMap Main.Stmt.allocSz).map Prod.fst).map σ =
-        (bases b (layerSizes D)).map (fun b => ofK (Parameters.addressOfIndex b)) ∧
+        (bases b (layerSizes D)).map (fun b => ofK (Common.Parameters.addressOfIndex b)) ∧
       CallsMatch σ (((layerPre first).filterMap (Stmt.callSF σ)).map (Main.mkCall σ))
         (layerKids D first CL bcur bout tbE b) outs ∧
       (∀ q ∈ (layerPre first).filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 *
-          Parameters.addressOfIndex q.2 = Parameters.addressOfIndex i ∧
+          Common.Parameters.addressOfIndex q.2 = Common.Parameters.addressOfIndex i ∧
         (RegionL (layerLin D first CL bcur bout tbE b) i ∨
           RegionL (layerBufs D first (ptr bcur) b) i)) ∧
       ∀ e ∈ (layerPre first).flatMap (flEvs σ), e.Exact rd σ := by
@@ -321,14 +323,14 @@ theorem layer_obl {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D
   · -- the loads
     have fin : ∀ {bb : ℕ} {ws : List E} {j off : ℕ},
         (bb, ws) ∈ layerLin D first CL bcur bout tbE b ++ layerBufs D first (ptr bcur) b →
-        j + off < ws.length → ∃ i, (ptr bb * gen ^ j).limb 0 * Parameters.addressOfIndex off =
-          Parameters.addressOfIndex i ∧ (RegionL (layerLin D first CL bcur bout tbE b) i ∨
+        j + off < ws.length → ∃ i, (ptr bb * gen ^ j).limb 0 * Common.Parameters.addressOfIndex off =
+          Common.Parameters.addressOfIndex i ∧ (RegionL (layerLin D first CL bcur bout tbE b) i ∨
             RegionL (layerBufs D first (ptr bcur) b) i) :=
       fun hq h ↦ inR_split (inR_entry hq h)
     have fin0 : ∀ {bb : ℕ} {ws : List E} {off : ℕ},
         (bb, ws) ∈ layerLin D first CL bcur bout tbE b ++ layerBufs D first (ptr bcur) b →
-        off < ws.length → ∃ i, (ptr bb).limb 0 * Parameters.addressOfIndex off =
-          Parameters.addressOfIndex i ∧ (RegionL (layerLin D first CL bcur bout tbE b) i ∨
+        off < ws.length → ∃ i, (ptr bb).limb 0 * Common.Parameters.addressOfIndex off =
+          Common.Parameters.addressOfIndex i ∧ (RegionL (layerLin D first CL bcur bout tbE b) i ∨
             RegionL (layerBufs D first (ptr bcur) b) i) := fun {bb ws off} hq h ↦ by
       have := fin (bb := bb) (ws := ws) (j := 0) (off := off) hq (by omega)
       simpa using this

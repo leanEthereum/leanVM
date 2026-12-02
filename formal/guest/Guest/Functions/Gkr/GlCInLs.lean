@@ -33,7 +33,8 @@ relation loading from `R` (`hL`):
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.Verifier Common.Parameters
 open LeanVM.Guest.Functions
 
 @[expose] public section

@@ -12,7 +12,7 @@ public import CompPoly.Fields.Binary.BF64
 
 @[expose] public section
 
-namespace LeanVM.Parameters.FieldModulus
+namespace Common.Parameters.FieldModulus
 
 open Polynomial
 
@@ -92,4 +92,4 @@ theorem irreducible :
       2 := by compute_degree!
   exact Polynomial.irreducible_of_degree_le_three_of_not_isRoot (by rw [hdeg]; decide) no_root
 
-end LeanVM.Parameters.FieldModulus
+end Common.Parameters.FieldModulus

@@ -42,7 +42,9 @@ program it runs is the same on both sides.
 
 namespace LeanVM.Protocol.Compile
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop Snark
+open Common Common.Transcript
+
+open LeanVM.Parameters LeanVM.Semantics Common.KeccakHash Iop Snark Common Common.Parameters
 
 @[expose] public section
 
@@ -167,7 +169,10 @@ end LeanVM.Protocol.Compile
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.KeccakHash
+open Common
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop Common.KeccakHash Common
+  Common.Parameters
 
 @[expose] public section
 

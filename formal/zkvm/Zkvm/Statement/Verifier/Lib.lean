@@ -35,10 +35,12 @@ open Iop Pcs.Verifier
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters Pcs.Parameters
+open Common
+
+open LeanVM.Parameters Pcs.Parameters Common.Parameters
 open LeanVM.Semantics
-open LeanVM.Protocol.Compile
-open LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open Common.Transcript Common.Grinding
+open Common.KeccakHash Common
 
 /-- The announced sizes, read and checked, and the layout they give: the layout and the WHIR rate
 exponent. -/
@@ -236,7 +238,7 @@ end LeanVM.Protocol.Compile
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.Compile Common.Parameters
 
 /-- The announced layout and rate exponent of a stream, read by the program's own
 `readAnnouncedSizes` (`runPure`). -/

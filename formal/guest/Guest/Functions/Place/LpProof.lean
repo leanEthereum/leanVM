@@ -27,8 +27,10 @@ capacity in `lpN` words, the group placed by `os_sq_groupE`.
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 open LeanVM.Guest.Functions.Whir
+open Common.Parameters
 open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
@@ -178,7 +180,7 @@ theorem lpPreB_loads (d cd : ℕ) (loop : FnId) :
 theorem lp_addr (b e t : ℕ) : (ofK (addressOfIndex b) * gen ^ e).limb 0 * addressOfIndex t =
     addressOfIndex (b + e + t) := by
   rw [gen_pow_eq_ofK, limb0_mul_ofK, limb_ofK]
-  simp only [Fin.val_zero, ↓reduceIte, Parameters.addressOfIndex, ← pow_add]
+  simp only [Fin.val_zero, ↓reduceIte, Common.Parameters.addressOfIndex, ← pow_add]
 
 theorem lp_logG_gw {e : ℕ} (he : e < 2 ^ 64 - 1) : logG (gw e) = e := by
   rw [Whir.gw_eq (by unfold u128Bound; omega), logG_gen_pow he]

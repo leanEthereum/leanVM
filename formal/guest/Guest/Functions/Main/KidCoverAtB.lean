@@ -21,6 +21,7 @@ public import Guest.Data.NameStrings
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Functions.Digest
 open LeanVM.Guest.Functions (CompleteAtDTB Returns completeAt_of_rel_pureBat)
 

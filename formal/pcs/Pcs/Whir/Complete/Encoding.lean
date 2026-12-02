@@ -53,8 +53,7 @@ What the verifier computes from an honest opening:
 
 namespace Pcs.Whir.Complete
 
-open LeanVM.Parameters LeanVM.Protocol Pcs.Verifier Iop
-  Finset
+open Common.Parameters Pcs.Verifier Iop Finset
 
 @[expose] public section
 

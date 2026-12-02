@@ -17,6 +17,7 @@ public import Guest.Data.NameStrings
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC baseC vw csSub)
 
 public section
@@ -50,7 +51,7 @@ theorem cpPerm_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     · rw [hranks, List.map_map]
       exact List.mem_map.mpr ⟨r0, List.mem_range.mpr hr0, rfl⟩
     · simp only [CoreMode.CCell.addrW, CoreMode.CCell.valW, CoreMode.prodW, vw, pow_one, mul_one, hπ r0 hr0, hπr,
-        Value.gen_pow_eq_ofK, addressOfIndex, pow_zero, show ofK (1 : Parameters.K) = 1 from map_one (algebraMap Parameters.K Parameters.E)]
+        Value.gen_pow_eq_ofK, addressOfIndex, pow_zero, show ofK (1 : Common.Parameters.K) = 1 from map_one (algebraMap Common.Parameters.K Common.Parameters.E)]
   | .lt _ _, h | .nz _, h | .sub _ _, h | .subR _ _, h | .under _ _, h => simp [CoreMode.cpPerm] at h
 
 end
@@ -60,7 +61,8 @@ end LeanVM.Guest.EndExec
 namespace LeanVM.Guest.CoreMode.Own.certify_placement
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
-open LeanVM.Protocol.Verifier (gen)
+open Common.Parameters
+open Common.Parameters (gen)
 
 public section
 

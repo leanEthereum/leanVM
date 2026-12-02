@@ -25,8 +25,8 @@ by kernel evaluation in `ExpandChk`). `exp_node`: node `2^d + y` is `expandLeaf 
 
 namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol.Verifier (eOfNat)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open Common.Parameters (eOfNat)
 open LeanVM.Guest.Functions.Digest
 
 @[expose] public section

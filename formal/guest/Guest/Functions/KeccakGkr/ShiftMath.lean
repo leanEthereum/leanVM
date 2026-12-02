@@ -24,7 +24,7 @@ coordinate is one step of a carry chain (`carry_step`), its weights per bit `e =
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier Finset Common.Parameters
 
 @[expose] public section
 

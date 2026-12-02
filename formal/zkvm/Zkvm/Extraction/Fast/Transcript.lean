@@ -19,8 +19,9 @@ The transcript replayed through sorted maps (`SortedMap`), keeping the evaluatio
 
 namespace LeanVM.Extraction.Fast
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Snark Snark.Extraction
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Extraction LeanVM Common
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Snark
+  Snark.Extraction Common Common.Parameters Common.Transcript
+open LeanVM.Protocol.Verifier Common.KeccakHash LeanVM.Extraction LeanVM Common
 
 public section
 

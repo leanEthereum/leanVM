@@ -25,7 +25,9 @@ weight (`isMultilinearFn_ringWeight`), whatever the point, the coefficients and 
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Pcs.Verifier Pcs
+open Pcs.Ring
+
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Pcs.Verifier Pcs Common.Parameters
 open scoped ENNReal NNReal
 
 @[expose] public section
@@ -45,7 +47,7 @@ theorem affineProd_eqAbove_mul (μ : ℕ) (pl : Placement) (a : List E) :
   have h1 : pl.eqAbove y = ∏ i ∈ Finset.range μ,
       (if o ≤ i then 1 + bits.getD (i - o) 0 + y.getD i 0 else 1) := by
     unfold Placement.eqAbove
-    rw [eqEval_eq_prod]
+    rw [Pcs.Ring.eqEval_eq_prod_min]
     simp only [hy, List.length_drop]
     rw [show (selectorPoint (pl.index >>> pl.variableCount) (μ - pl.variableCount)) = bits from
       rfl, hbits, min_self]
@@ -55,7 +57,7 @@ theorem affineProd_eqAbove_mul (μ : ℕ) (pl : Placement) (a : List E) :
     rfl
   have h2 : eqEval a (y.take pl.variableCount) = ∏ i ∈ Finset.range μ,
       (if i < m then 1 + a.getD i 0 + y.getD i 0 else 1) := by
-    rw [eqEval_eq_prod, List.length_take, hy]
+    rw [Pcs.Ring.eqEval_eq_prod_min, List.length_take, hy]
     rw [prod_range_lt _ (show min a.length (min pl.variableCount μ) ≤ μ by omega)]
     refine Finset.prod_congr rfl fun i _ ↦ ?_
     split_ifs with hi

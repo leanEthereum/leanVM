@@ -26,7 +26,7 @@ log-sizes `vtKap` of the memory's log-size and the tables' heights.
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open Finset
 
@@ -49,14 +49,14 @@ theorem vt_word_small_inj {a b : ℕ} (ha : a < 3) (hb : b < 3) (h : word a 0 = 
   exact eOfNat_inj (by omega) (by omega) h
 
 
-theorem vtW23_eq : vtW23 = ofK (Parameters.addressOfIndex 23) := by
+theorem vtW23_eq : vtW23 = ofK (Common.Parameters.addressOfIndex 23) := by
   rw [vtW23, show (8388608 : ℕ) = 2 ^ 23 by norm_num, word_two_pow (by norm_num),
     gen_pow_eq_ofK]
 
-theorem vtW8397_eq : vtW8397 = ofK (Parameters.addressOfIndex 8397) := by
+theorem vtW8397_eq : vtW8397 = ofK (Common.Parameters.addressOfIndex 8397) := by
   rw [vtW8397, word_eOfNat]
-  show ofK (K.ofBits 267460055567564800) = ofK (Parameters.addressOfIndex 8397)
-  rw [show K.ofBits 267460055567564800 = Parameters.addressOfIndex 8397 by decide +kernel]
+  show ofK (K.ofBits 267460055567564800) = ofK (Common.Parameters.addressOfIndex 8397)
+  rw [show K.ofBits 267460055567564800 = Common.Parameters.addressOfIndex 8397 by decide +kernel]
 
 /-- Rank `r`'s group size read. -/
 def vtSz (v0 r : ℕ) : ℕ := if r = 0 then v0 + 12 else vtRv v0 r + 18
@@ -90,7 +90,7 @@ variable {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
 include hμ
 
 theorem vt_rc {σ : Val} {x y t1 t2 k : V} {K : ℕ} (hK1 : 1 ≤ K) (hK : K ≤ 2 ^ 33)
-    (hk : σ k = ofK (Parameters.addressOfIndex (K - 1)))
+    (hk : σ k = ofK (Common.Parameters.addressOfIndex (K - 1)))
     (h : (Atom.rangeCheck x y t1 t2 k).Holds Lm.read σ) : ∃ e < K, σ x = gen ^ e :=
   tb_rc_sound' hμ Lm hK1 hK hk h.1 h.2.1 h.2.2
 

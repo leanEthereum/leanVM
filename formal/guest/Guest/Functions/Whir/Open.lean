@@ -28,9 +28,11 @@ level `0` (`osHead_roots`, `LvIn`); the levels and the closing rounds run `whirL
 
 namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest
+  LeanVM.Guest.Functions Common.Parameters
 open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop
-open LeanVM.Protocol.Verifier
+  Common Common.KeccakHash
+open LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 

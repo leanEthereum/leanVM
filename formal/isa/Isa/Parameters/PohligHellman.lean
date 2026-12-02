@@ -28,6 +28,8 @@ module imports only the field: `PohligHellmanFirewall.lean` fails to build if th
 
 namespace LeanVM.Parameters
 
+open Common.Parameters
+
 @[expose] public section
 
 /-- `g^((2^64-1)/3)`, of order `3`. -/

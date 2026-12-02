@@ -26,7 +26,8 @@ from the compiled data by index. Both are decided over `J`, by index. `kr_weight
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.BytecodeLevel
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+  LeanVM.Guest.BytecodeLevel Common.Parameters
 
 @[expose] public section
 

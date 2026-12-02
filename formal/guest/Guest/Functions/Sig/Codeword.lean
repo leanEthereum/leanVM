@@ -20,6 +20,7 @@ dispatch takes are its selector's exponent (`logG`, the unique exponent below th
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
+  Common.Parameters
 open LeanVM.Protocol.Verifier
 
 @[expose] public section

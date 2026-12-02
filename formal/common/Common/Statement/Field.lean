@@ -31,7 +31,7 @@ a `K` word, a `K` word as bytes, and a digest as two `E` elements.
 
 @[expose] public section
 
-namespace LeanVM.Parameters
+namespace Common.Parameters
 
 open CompPoly.Extension Polynomial
 
@@ -112,17 +112,17 @@ def K.ofLane (w : UInt64) : K := BF64.ofBitVec w.toBitVec
 /-- The 64-bit lane of a `K` word: bit `i` is the coefficient of `x^i`. -/
 def K.lane (a : K) : UInt64 := ⟨a.toBitVec⟩
 
-end LeanVM.Parameters
+end Common.Parameters
 
-namespace LeanVM.Protocol.KeccakHash
+namespace Common.KeccakHash
 
-open LeanVM.Parameters LeanVM.Semantics
+open Common.Parameters Common
 
 /-- The eight little-endian bytes of a `K` word. -/
-def _root_.LeanVM.Parameters.K.toBytes (a : K) : List UInt8 := wordBytes a.lane
+def _root_.Common.Parameters.K.toBytes (a : K) : List UInt8 := wordBytes a.lane
 
 /-- The 16 bytes of an `E` word: its two limbs' bytes, `y^0` first. -/
-def _root_.LeanVM.Parameters.E.toBytes (x : E) : List UInt8 :=
+def _root_.Common.Parameters.E.toBytes (x : E) : List UInt8 :=
   K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)
 
 /-- A digest as the two field elements a transcript carries it in, its 128-bit halves
@@ -139,11 +139,11 @@ def digestFromHalves (halves : E × E) : Digest256 :=
   #v[(halves.1.limb 0).lane, (halves.1.limb 1).lane, (halves.2.limb 0).lane,
     (halves.2.limb 1).lane]
 
-end LeanVM.Protocol.KeccakHash
+end Common.KeccakHash
 
-namespace LeanVM.Protocol.Verifier
+namespace Common.Parameters
 
-open LeanVM.Parameters
+open Common.Parameters
 
 /-- The 64-bit word `n` in limb `0`. -/
 def eOfNat (n : ℕ) : E := ofK (K.ofBits n)
@@ -151,6 +151,6 @@ def eOfNat (n : ℕ) : E := ofK (K.ofBits n)
 /-- The generator `x` whose powers index the bytecode and the memory: `g` in limb `0`. -/
 def gen : E := eOfNat 2
 
-end LeanVM.Protocol.Verifier
+end Common.Parameters
 
 end

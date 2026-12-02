@@ -34,6 +34,7 @@ Plugged into the readers written over a logarithm:
 namespace LeanVM.Guest.Fast
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
+  Common.Parameters
 open LeanVM.Guest.Value LeanVM.Guest.Functions LeanVM.Guest.Located
 
 @[expose] public section
@@ -66,12 +67,12 @@ def cursorLenWith (dl : K → Option ℕ) (p q : E) : ℕ :=
     n ≤ 2 ^ 32 ∧ q = E.ofLimbs (p.limb 0 * a) (p.limb 1 * a)).getD 0
 
 theorem mul_gen_pow_eq (p : E) (n : ℕ) :
-    p * gen ^ n = E.ofLimbs (p.limb 0 * Parameters.g ^ n) (p.limb 1 * Parameters.g ^ n) := by
+    p * gen ^ n = E.ofLimbs (p.limb 0 * Common.Parameters.g ^ n) (p.limb 1 * Common.Parameters.g ^ n) := by
   rw [gen_pow_eq_ofK, eq_ofLimbs p, ofLimbs_mul_ofK]
   simp only [ofLimbs_limb0, ofLimbs_limb1]
 
 theorem limbQuot_mul_gen_pow {p : E} (hp : p ≠ 0) (n : ℕ) :
-    limbQuot p (p * gen ^ n) = Parameters.g ^ n := by
+    limbQuot p (p * gen ^ n) = Common.Parameters.g ^ n := by
   unfold limbQuot
   rw [mul_gen_pow_eq]
   simp only [ofLimbs_limb0, ofLimbs_limb1]
@@ -90,8 +91,8 @@ theorem limbQuot_zero (q : E) : limbQuot 0 q = 0 := by
 theorem cursorLenWith_eq {dl : K → Option ℕ} (hdl : DiscreteLogSpec dl) :
     cursorLenWith dl = VerifySub.cursorLen := by
   funext p q
-  have hsound : ∀ {a : K} {n : ℕ}, dl a = some n → Parameters.g ^ n = a := fun h ↦ ((hdl _ _).1 h).1
-  have hcompl : ∀ n < 2 ^ 64 - 1, dl (Parameters.g ^ n) = some n := fun n hn ↦ (hdl _ _).2 ⟨rfl, hn⟩
+  have hsound : ∀ {a : K} {n : ℕ}, dl a = some n → Common.Parameters.g ^ n = a := fun h ↦ ((hdl _ _).1 h).1
+  have hcompl : ∀ n < 2 ^ 64 - 1, dl (Common.Parameters.g ^ n) = some n := fun n hn ↦ (hdl _ _).2 ⟨rfl, hn⟩
   simp only [cursorLenWith]
   cases h : dl (limbQuot p q) with
   | none =>

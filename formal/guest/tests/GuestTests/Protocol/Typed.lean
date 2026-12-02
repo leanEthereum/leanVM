@@ -42,7 +42,7 @@ A plain file, so `#guard` evaluates the compiled definitions.
 
 namespace LeanVMTests.Protocol.Batch
 
-open LeanVM.Parameters LeanVM.Protocol Iop Snark
+open LeanVM.Parameters LeanVM.Protocol Iop Snark Common.Parameters
 open scoped NNReal
 
 /-! ## The combination -/
@@ -102,7 +102,7 @@ its message.
 
 namespace LeanVMTests.Protocol.ComponentPolynomial
 
-open LeanVM.Parameters LeanVM.Arithmetization LeanVM.Protocol Air.Flat CPoly
+open LeanVM.Parameters LeanVM.Arithmetization LeanVM.Protocol Air.Flat CPoly Common.Parameters
 
 /-! ## One expression -/
 
@@ -238,6 +238,7 @@ state's permutation are also decided in the kernel, on the definitions themselve
 namespace LeanVMTests.Protocol.KeccakHash
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash
+  Common Common.KeccakHash Common.Parameters
 
 /-- The bytes `0, 1, …, n - 1`, modulo `256`. -/
 def ramp (n : ℕ) : List UInt8 := (List.range n).map Nat.toUInt8
@@ -315,7 +316,7 @@ example : keccakF1600 (Vector.replicate 25 0) = keccakFZero := by decide +kernel
   #v[Keccak.lane s 0, Keccak.lane s 1, Keccak.lane s 2, Keccak.lane s 3]
 
 /- `hash_words` of the words `1, 2`: the sixteen bytes `01 00 … 00 02 00 … 00`. -/
-#guard Id.run (LeanVM.Protocol.Compile.merkleLeafDigestWith (m := Id) LeanVM.Semantics.keccakF1600
+#guard Id.run (Common.Transcript.merkleLeafDigestWith (m := Id) Common.keccakF1600
     [K.ofBits 1, K.ofBits 2]) =
   #v[0x7f99c7cdf41edaab, 0xfd627cf8bdca2ecd, 0x82f07915d8dc54b2, 0x3a8f3df9f4f1347b]
 
@@ -613,8 +614,8 @@ of `LeanVM.KnowledgeSoundness`, locked in `GuestTests.Protocol.Typed`), with the
 depends on.
 -/
 
-open LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.LeanIsa LeanVM
-open LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.LeanIsa LeanVM Common
+open LeanVM.Protocol.KeccakHash Common.KeccakHash
 
 example (prog : LeanIsaProgram) (input : PublicInput) (proof : Iop.Proof) :
     verify prog input proof = Id.run (verifierWithHash (m := Id) keccak256 keccakF1600 prog input proof) :=
@@ -661,7 +662,7 @@ These use the existing `Weight.pair` inner-product definition. A phase-facing ba
 constructor remains the opening phase's responsibility.
 -/
 
-open LeanVM.Parameters CompPoly CMlPolynomialEval OracleComp
+open LeanVM.Parameters CompPoly CMlPolynomialEval OracleComp Common.Parameters
 open scoped NNReal ENNReal
 
 private def u : E := E.ofLimbs 0 1
@@ -829,7 +830,7 @@ are named as definitions before a guard uses them.
 
 namespace LeanVMTests.Protocol.SideProduct
 
-open LeanVM.Parameters LeanVM.Protocol Snark CompPoly.Extension
+open LeanVM.Parameters LeanVM.Protocol Snark CompPoly.Extension Common.Parameters
 
 /-- A tuple with distinct coordinates: coordinate `i` is the polynomial whose bits are `i + 1`. -/
 def t : Vector K 16 := Vector.ofFn fun i ↦ K.ofBits (i.val + 1)

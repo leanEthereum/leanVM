@@ -11,10 +11,12 @@ costs `Price.op o a b`, the operation's `CostMachine.Op.price` with both fetches
 `Price.op_add_lt` gives an addition's on one-limb operands.
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term MachineEncoding encodeValue)
-open LeanVM.CostMachine (Op limbs)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term MachineEncoding encodeValue)
+open Cost.Machine
+open Cost.Machine (Op limbs)
 
 @[expose] public section
 
@@ -185,4 +187,4 @@ end Price
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

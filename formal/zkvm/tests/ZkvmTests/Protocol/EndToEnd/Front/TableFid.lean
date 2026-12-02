@@ -22,7 +22,7 @@ section
 
 namespace LeanVMTests.Protocol.EndToEnd.Front.BusPadding
 
-open LeanVM.Parameters LeanVM.Protocol Snark LeanVM.Protocol.Verifier Iop
+open LeanVM.Parameters LeanVM.Protocol Snark LeanVM.Protocol.Verifier Iop Common.Parameters
 open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front Snark.Gadgets
 
 #guard (List.range 8).all fun x ↦ (List.range 9).all fun n ↦
@@ -62,7 +62,7 @@ section
 
 namespace LeanVMTests.Protocol.EndToEnd.Front.Stack
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier Common.Parameters
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
 
 /-- Blocks named by their index, with ties among the sizes. -/
@@ -144,6 +144,7 @@ section
 namespace LeanVMTests.Protocol.EndToEnd.Front.TableFid
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Snark
+  Common.Parameters
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
 open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front Snark.Gadgets Snark.TableSumcheck
 open CompPoly CPoly

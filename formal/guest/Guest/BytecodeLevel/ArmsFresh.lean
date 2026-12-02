@@ -23,6 +23,7 @@ from its body for the others (`armTemps`). So `ArmsFresh` holds (`armsFresh`), a
 namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 
 @[expose] public section
 

@@ -34,6 +34,7 @@ not part of the statement:
 namespace LeanVM.Extraction
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Pcs.Extraction
+  Common.Parameters
 open LeanVM.Protocol.Verifier Pcs.Parameters.Whir
 
 @[expose] public section

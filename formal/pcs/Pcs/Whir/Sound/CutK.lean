@@ -26,8 +26,7 @@ the cut's value that commutes with the non-final levels' traces (`whirLevelsGF_e
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Pcs.Parameters Iop Pcs.Verifier
-  Iop.VerifierProgram
+open Common.Parameters Pcs.Parameters Iop Pcs.Verifier Iop.VerifierProgram
 
 @[expose] public section
 

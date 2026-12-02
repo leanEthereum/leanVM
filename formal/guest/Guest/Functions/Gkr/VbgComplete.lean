@@ -36,7 +36,9 @@ values' buffer.
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common.Parameters Common.Transcript
 
 open LeanVM.Guest.Functions.ForwardEval
 
@@ -46,8 +48,8 @@ open LeanVM.Guest.Functions.ForwardEval
 
 theorem tb_ofK_gpow_mul (e k : ℕ) : ofK (addressOfIndex e) * gen ^ k = ofK (addressOfIndex (e +
     k)) := by
-  rw [gen_pow_eq_ofK, ← ofK_mul, Parameters.addressOfIndex, Parameters.addressOfIndex,
-      Parameters.addressOfIndex, ← pow_add]
+  rw [gen_pow_eq_ofK, ← ofK_mul, Common.Parameters.addressOfIndex, Common.Parameters.addressOfIndex,
+      Common.Parameters.addressOfIndex, ← pow_add]
 
 /-- A run's word at `g^(e + a)`, read from `g^e`. -/
 theorem tb_reads_load {rd : Reader} {e a : ℕ} {ws : List E} (h : ReadsAt rd (ofK (addressOfIndex (e + a))) ws)

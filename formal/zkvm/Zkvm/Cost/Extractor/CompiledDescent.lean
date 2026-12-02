@@ -17,7 +17,7 @@ levels with it (`descTraceF`), and the stack's lanes (`stackA`).
 namespace LeanVM.Ram.Extractor
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier Pcs.Whir.Sound
+open Common.KeccakHash LeanVM.Protocol.Verifier Pcs.Whir.Sound
 open LeanVM.Protocol.EndToEnd.Sound Pcs.Whir.Fast
 open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AgreementSet LeanVM.Extraction.AgreementSet.Direct
 

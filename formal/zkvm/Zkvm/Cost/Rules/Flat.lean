@@ -16,7 +16,9 @@ public import Zkvm.Cost.Lang
 
 namespace LeanVM.Ram.Lang.Flat
 
-open LeanVM.Parameters LeanVM.Semantics
+open Cost.Ram.Lang
+
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 @[expose] public section
 
@@ -43,7 +45,10 @@ end LeanVM.Ram.Lang.Flat
 
 namespace LeanVM.Ram
 
-open LeanVM.Ram.Lang (MachineProgram Includes encodeValue)
+open Cost.Ram
+
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineProgram Includes encodeValue)
 open LeanVM.Ram.Lang.Flat LeanVM.Semantics
 
 public section

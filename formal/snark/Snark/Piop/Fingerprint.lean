@@ -51,7 +51,7 @@ Counts are `Nat.card`s, so no enumeration of `E` is assumed. Written from the sp
 
 namespace Snark
 
-open LeanVM.Parameters
+open Common.Parameters
 open scoped ENNReal
 
 @[expose] public section

@@ -23,6 +23,7 @@ import Zkvm.Verifier.Load
 namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
+  Common.Parameters
 open LeanVM.Guest.Memory LeanVM.Protocol.Verifier LeanVM.Guest.Value.Keccak
 
 @[expose] public section
@@ -30,7 +31,7 @@ open LeanVM.Guest.Memory LeanVM.Protocol.Verifier LeanVM.Guest.Value.Keccak
 variable {rd : Reader}
 
 theorem cellOfBytes_cellBytes (x : E) : Hints.cellOfBytes (cellBytes x) = x := by
-  have hl : ∀ a : K, (K.toBytes a).length = 8 := fun a => by simp [K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
+  have hl : ∀ a : K, (K.toBytes a).length = 8 := fun a => by simp [K.toBytes, Common.KeccakHash.wordBytes]
   conv_rhs => rw [eq_ofLimbs x]
   rw [Hints.cellOfBytes, cellBytes, kOfBytes_kBytes_append, List.drop_left' (hl _),
     ← List.append_nil (K.toBytes (x.limb 1)), kOfBytes_kBytes_append]

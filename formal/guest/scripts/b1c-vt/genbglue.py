@@ -85,8 +85,8 @@ public import Guest.Functions.Tables.VerifyTables.SelFw
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 

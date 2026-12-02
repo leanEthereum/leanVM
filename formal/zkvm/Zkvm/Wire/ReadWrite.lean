@@ -34,7 +34,7 @@ The pruning idea and its formalization on leanerVM's main branch are scaraven's
 
 namespace LeanVM.Wire
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open Common.Parameters LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile Common
 
 public section
 

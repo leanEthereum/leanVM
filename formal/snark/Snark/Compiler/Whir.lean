@@ -40,7 +40,7 @@ extractor is constant along a round past the answer (`rootOod` returns right aft
 
 namespace Snark
 
-open LeanVM.Parameters Iop
+open Common.Parameters Iop
 open Iop.VerifierProgram
 open Iop.PolyCommitment (oodError)
 open scoped ENNReal

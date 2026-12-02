@@ -53,6 +53,7 @@ The instance's columns are given as arrays `cols`, indexed by the verifier's glo
 namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common.Parameters
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete
 open Iop (Column)
@@ -244,6 +245,7 @@ executable's result.
 namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.EndToEnd.Complete
+  Common.Parameters
 
 @[expose] public section
 
@@ -301,6 +303,7 @@ section
 namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Protocol.EndToEnd
+  Common.Parameters
 open Iop.Prover LeanVM.Protocol.EndToEnd.Complete Snark.SumcheckComplete Finset
 open Snark.Piop (multilinearEval_boolPoint child)
 
@@ -664,6 +667,7 @@ section
 namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Protocol.EndToEnd
+  Common.Parameters
 open LeanVM.Protocol.EndToEnd.Complete Finset
 open Snark.Piop (up mulPairs length_mulPairs getD_mulPairs up_add up_succ length_up prod_up
   multilinearEval_child child)
@@ -871,6 +875,7 @@ section
 namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common.Parameters
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
 open Iop.Prover LeanVM.Protocol.EndToEnd.Complete
 open Iop (Column)
@@ -1170,7 +1175,7 @@ section
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Iop.Prover Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Iop.Prover Finset Common.Parameters
 open Iop (boolPoint)
 open LeanVM.Protocol.EndToEnd.Complete (consPart formPart FormsDeg2
   multilinearEval_boolPoint_getD)
@@ -1467,6 +1472,7 @@ the table weight's factors at `pre` (`preWeight`):
 namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common.Parameters
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Finset
 open Iop (boolPoint)
 open LeanVM.Protocol.EndToEnd.Complete
@@ -1607,6 +1613,7 @@ section
 namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common.Parameters
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop.Prover Finset
 open Iop (boolPoint)
 open Snark.SumcheckComplete (coeffsOf hSumcheck)
@@ -2046,7 +2053,7 @@ equality kernel of its point on the whole stack. The scatter adds them in place
 
 namespace LeanVM.Prover.Enc
 
-open LeanVM.Parameters Iop.Prover Iop Pcs.Whir.Complete LeanVM.Protocol Pcs
+open LeanVM.Parameters Iop.Prover Iop Pcs.Whir.Complete LeanVM.Protocol Pcs Common.Parameters
 open LeanVM.Protocol.EndToEnd LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
@@ -2117,7 +2124,7 @@ theorem eqEval_selector {μ v y : ℕ} (hv : v ≤ μ) (hy : y < 2 ^ μ) (index 
   have hpow : 2 ^ μ = 2 ^ (μ - v) * 2 ^ v := by rw [← pow_add, Nat.sub_add_cancel hv]
   have hyv : y / 2 ^ v < 2 ^ (μ - v) := Nat.div_lt_of_lt_mul (by rw [mul_comm, ← hpow]; exact hy)
   rw [← Front.boolPoint_mod (μ - v) (index / 2 ^ v),
-    Complete.eqEval_boolPoint_boolPoint _ _ _ (Nat.mod_lt _ (Nat.two_pow_pos _)) hyv]
+    Snark.Piop.eqEval_boolPoint_boolPoint _ _ _ (Nat.mod_lt _ (Nat.two_pow_pos _)) hyv]
   by_cases h : y / 2 ^ v = index / 2 ^ v % 2 ^ (μ - v)
   · simp [h]
   · simp [h, Ne.symm h]
@@ -2207,7 +2214,7 @@ theorem ringWeight_boolPoint {point f g : List E} {v : ℕ} (hlen : point.length
     (hf : f.length = 8) (hg : g.length = 8) {j : ℕ} (hj : j < 2 ^ v) :
     ringWeight point (boolPoint v j) (ringCoefficients f g) =
       ringPhi f g ((eqKernel point).getD j 0) := by
-  rw [Front.ringWeight_eq_sum, ringPhi_eq_sum hf hg, eqKernel_getD_eqAt _ (by rw [hlen]; exact hj)]
+  rw [Pcs.Ring.ringWeight_eq_sum, ringPhi_eq_sum hf hg, eqKernel_getD_eqAt _ (by rw [hlen]; exact hj)]
   refine sum_congr rfl fun k _ ↦ ?_
   rw [Front.eqAt_frob, ← Front.eqEval_boolPoint_eqAt, List.length_map, hlen]
 
@@ -2410,6 +2417,7 @@ The modules: `Keccak/Tables` (loops, equality tables, folded tables, coefficient
 namespace LeanVM.Prover.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr
+  Common.Parameters
 open LeanVM.Protocol Iop LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete
 
@@ -2486,7 +2494,7 @@ section
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Common.Parameters
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Snark.SumcheckComplete
 open Iop.Prover Pcs.Whir.Complete

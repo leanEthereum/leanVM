@@ -25,7 +25,7 @@ For specifications: `reach_of_bind_after` (a run of `p.bind f` at a node of `p` 
 
 namespace Snark
 
-open LeanVM.Parameters Iop Iop.VerifierProgram
+open Common.Parameters Iop Iop.VerifierProgram
 open scoped ENNReal
 
 @[expose] public section

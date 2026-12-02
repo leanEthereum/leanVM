@@ -29,8 +29,10 @@ namespace LeanVM.Guest.Child
 
 open Iop.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Common
+  Common.Parameters
 open LeanVM.Protocol.Compile Snark LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+  Common.Transcript
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
 open Iop.Prover (Commits Follows)
 open LeanVM.Protocol.KeccakHash
@@ -143,7 +145,7 @@ theorem run_of_follows_sendList {β : Type} {R : Commits → Unit → β → Pro
     | read k =>
       simp only [Script.sendList, Follows] at hf
       obtain ⟨b, sp', e, hR⟩ := run_of_follows_sendList H F xs (k x) cs hf
-        (Id.run (Compile.absorb F sp x dsObserve)) ((absorbI_ground F sp x dsObserve).trans hg) rest
+        (Id.run (Common.Transcript.absorb F sp x dsObserve)) ((absorbI_ground F sp x dsObserve).trans hg) rest
         os roots
       refine ⟨b, sp', ?_, hR⟩
       simp only [Snark.runWithHash, List.cons_append, hg]

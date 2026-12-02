@@ -43,7 +43,7 @@ All of it is characteristic two: `E` has `1 + 1 = 0`.
 
 namespace Iop
 
-open LeanVM.Parameters Finset
+open Common.Parameters Finset
 
 @[expose] public section
 

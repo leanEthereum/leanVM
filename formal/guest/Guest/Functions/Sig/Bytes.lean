@@ -25,7 +25,7 @@ Everything goes through `leBytes n k`, the `k` low little-endian bytes of `n`.
 
 namespace LeanVM.Guest.Functions.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Common Common.Parameters
 open LeanVM.Protocol.Verifier Iop LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 
 @[expose] public section

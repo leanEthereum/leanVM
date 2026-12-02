@@ -55,7 +55,7 @@ set_option Elab.async false
 
 namespace LeanVMTests.Arithmetization.Statement
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Common Common.Parameters
 open Air.Flat (Component EnsembleWitness)
 
 /-! ## The fixture: `mul_128bit_word` with closed walks -/
@@ -907,7 +907,7 @@ example (L : Vector K 25) (c rA : K) (cnt : ℕ → K) : WellShapedData (walkW L
 one kernel evaluation of Keccak-f[1600], in its scalar form (`keccakF_eq_keccakFScalar`). -/
 theorem keccak_lanes :
     ∀ l : Fin 25, stateLanes (keccakF1600 (laneState fun l ↦ kLin[l])) l = kLout[l] := by
-  rw [LeanVM.Fast.Keccak.keccakF_eq_keccakFScalar]
+  rw [Common.Fast.Keccak.keccakF_eq_keccakFScalar]
   decide +kernel
 
 /-- The honest `KECCAK` row satisfies the relation. -/

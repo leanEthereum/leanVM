@@ -37,7 +37,7 @@ blocks added and the side's total. This module states what it computes:
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.EndToEnd
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.EndToEnd Common.Parameters
 open LeanVM.Protocol.EndToEnd.Front Snark.Gadgets Finset
 
 @[expose] public section

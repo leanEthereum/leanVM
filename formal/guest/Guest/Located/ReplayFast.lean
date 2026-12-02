@@ -41,7 +41,8 @@ the function level's `gLog` searches the `2^34` powers. Here:
 
 namespace LeanVM.Guest.Located
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check Common
+  Common.Parameters
 open LeanVM.Guest.Exec LeanVM.Guest.Functions LeanVM.Extraction LeanVM.Extraction.Fast
 
 @[expose] public section
@@ -96,7 +97,7 @@ def DiscreteLogSpec (dl : K → Option ℕ) : Prop :=
   ∀ x n, dl x = some n ↔ addressOfIndex n = x ∧ n < 2 ^ 64 - 1
 
 theorem gpow_mod_order (e : ℕ) : addressOfIndex (e % (2 ^ 64 - 1)) = addressOfIndex e := by
-  show Parameters.g ^ _ = Parameters.g ^ _
+  show Common.Parameters.g ^ _ = Common.Parameters.g ^ _
   rw [← orderOf_g, pow_mod_orderOf]
 
 section Log

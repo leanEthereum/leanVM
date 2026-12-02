@@ -16,7 +16,7 @@ The executable prover is an honest prover (`LeanVM.completeness_holds`, `Zkvm/En
 namespace LeanVM.Prover
 
 open Snark Snark.Prover
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Common
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
 open OracleComp

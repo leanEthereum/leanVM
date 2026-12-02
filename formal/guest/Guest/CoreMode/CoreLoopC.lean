@@ -32,6 +32,7 @@ call, or a call into the function's own entry), is the loop's tail call (`tail_n
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Bridge (AlignCtx Zip ZOk fwdJ flowAtom isaFlowHint stmtsOf stmtsSub zok_stmts Pairs
   walk_ret_cons walk_callIf_cons)
 open LeanVM.Guest.Check (getF)

@@ -22,7 +22,7 @@ The relation of an oracle (`OracleInstance.Holds`) is the tuple relation `Holds`
 
 namespace Snark.M3.Generic
 
-open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval Iop
+open Common.Parameters CompPoly CPoly CMlPolynomialEval Iop
 
 @[expose] public section
 
@@ -200,7 +200,7 @@ The claim pools have the sizes the instance fixes (`busClaims`, `tableClaims`, `
 
 namespace Snark
 
-open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval M3.Generic
+open Common.Parameters CompPoly CPoly CMlPolynomialEval M3.Generic
 
 @[expose] public section
 

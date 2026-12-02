@@ -34,7 +34,9 @@ heap hints there too.
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen)
+  Common.Parameters
+open Common.Parameters
+open Common.Parameters (gen)
 open LeanVM.Guest.Functions.Digest (atomsIn)
 
 @[expose] public section
@@ -172,7 +174,7 @@ theorem dupStep {rd : Reader} {f : FnId} {σ : Val} {es : List Ev} {vs : List V}
     simp only [Ev.hintAddrs, hintDest?, destHeap?, Option.bind_some, List.mem_map, List.mem_range] at hA
     obtain ⟨k, hk, rfl⟩ := hA
     refine ⟨β + 4 * (a + x) + k, ?_, by omega, by omega⟩
-    rw [v7, limb_gen_pow, Parameters.addressOfIndex, Parameters.addressOfIndex, Parameters.addressOfIndex,
+    rw [v7, limb_gen_pow, Common.Parameters.addressOfIndex, Common.Parameters.addressOfIndex, Common.Parameters.addressOfIndex,
       ← pow_add]
     congr 1; omega
   · rw [hc] at hcm
@@ -277,8 +279,8 @@ theorem l5Step {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
     · simp only [Ev.hintAddrs, hintDest?, destHeap?, Option.bind_some, List.mem_map, List.mem_range] at hA
       obtain ⟨k, hk, rfl⟩ := hA
       refine Or.inr ⟨β + 24 * x + k, ?_, by omega, by nlinarith⟩
-      rw [v33, limb_gen_pow, Parameters.addressOfIndex, Parameters.addressOfIndex,
-        Parameters.addressOfIndex, ← pow_add]
+      rw [v33, limb_gen_pow, Common.Parameters.addressOfIndex, Common.Parameters.addressOfIndex,
+        Common.Parameters.addressOfIndex, ← pow_add]
       congr 1; omega
     · simp only [Ev.hintAddrs, hintDest?, destHeap?, Option.bind_some, List.mem_map, List.mem_range] at hA
       obtain ⟨k, hk, rfl⟩ := hA
@@ -447,7 +449,7 @@ theorem gpow_of_loadHolds {κ : ℕ} (hκ : κ < 64) {M : MemoryImage κ} {x d :
   obtain ⟨a, rfl⟩ := (isInK_iff x).mp hk
   rw [gen_pow_eq_ofK]
   congr 1
-  simpa [Parameters.addressOfIndex] using he
+  simpa [Common.Parameters.addressOfIndex] using he
 
 theorem gen_one_add_ne {b : ℕ} (h : 1 + gen ^ b ≠ 0) : 0 < b := by
   rcases Nat.eq_zero_or_pos b with rfl | hb

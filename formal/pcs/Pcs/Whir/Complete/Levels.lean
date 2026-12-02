@@ -15,7 +15,8 @@ import Pcs.Whir.SubspaceAt
 
 namespace Pcs.Whir.Complete
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol Iop Pcs.Verifier LeanVM.Protocol.Compile Iop.Prover Pcs.Prover Pcs.Prover.Enc Finset
+open Common.Parameters Pcs.Parameters Iop Pcs.Verifier Common.Transcript Iop.Prover Pcs.Prover
+  Pcs.Prover.Enc Finset Common.Grinding
 
 @[expose] public section
 

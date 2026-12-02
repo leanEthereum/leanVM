@@ -11,9 +11,9 @@ the types' encodings), the measures their recursions decrease, and Init's merge 
 exposed copy (`Cost/Lang/InitLib.lean`).
 -/
 
-namespace LeanVM.Ram.Library
+namespace Cost.Ram.Library
 
-open LeanVM.Ram.Lang
+open Cost.Ram.Lang
 
 -- The product in `K`, one body every product calls (`Rule.kMulCall`).
 ram_compile kMulC := @Rule.kMulFn
@@ -36,4 +36,4 @@ ram_measure InitLib.mergeList := fun _ xs ys _ ↦ xs.length + ys.length
 
 ram_measure InitLib.mergeSortList := fun _ xs _ ↦ xs.length
 
-end LeanVM.Ram.Library
+end Cost.Ram.Library

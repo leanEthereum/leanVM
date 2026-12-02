@@ -16,9 +16,9 @@ public import Iop.Statement.Stack
 On points of `μ` coordinates, a product of one affine function per coordinate (`AffineProd`) is the multilinear extension of its values on the cube (`isMultilinearFn_affineProd`, characteristic two: `eq(b, p) = 1 + b + p` on a bit `b`; `sum_cube_prod`: a sum over the cube of such a product is the product of the sums over each bit). A combination of multilinear functions is multilinear (`isMultilinearFn_sum`). `prod_range_shift` and `prod_range_lt` write a product over some of the coordinates as one over all of them.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Front
+namespace Pcs.Ring
 
-open LeanVM.Parameters Iop Pcs
+open Common.Parameters Iop Pcs
 
 @[expose] public section
 
@@ -55,7 +55,7 @@ theorem sum_cube_prod (G : ℕ → E → E) :
       sum_cube_prod G μ, ← mul_add]
 
 /-- `eq_eval` of two lists is the product over their common length. -/
-theorem eqEval_eq_prod (a b : List E) :
+theorem eqEval_eq_prod_min (a b : List E) :
     eqEval a b = ∏ i ∈ Finset.range (min a.length b.length),
       (1 + a.getD i 0 + b.getD i 0) := by
   induction a generalizing b with
@@ -89,7 +89,7 @@ theorem isMultilinearFn_affineProd {μ : ℕ} {f : List E → E} (hf : AffinePro
   have hterm : ∀ x : Fin (2 ^ μ), f (boolPoint μ x) * eqEval (boolPoint μ x) p =
       ∏ i ∈ Finset.range μ, ((α i + β i * cubeBit x i) * (1 + cubeBit x i + p.getD i 0)) :=
     fun x ↦ by
-      rw [hf _ (hlen x), eqEval_eq_prod, hlen, hp, min_self, ← Finset.prod_mul_distrib]
+      rw [hf _ (hlen x), eqEval_eq_prod_min, hlen, hp, min_self, ← Finset.prod_mul_distrib]
       refine Finset.prod_congr rfl fun i hi ↦ ?_
       rw [boolPoint_getD μ x i (Finset.mem_range.mp hi)]
   simp only [hterm]
@@ -142,4 +142,4 @@ theorem prod_range_lt (f : ℕ → E) {m μ : ℕ} (h : m ≤ μ) :
   exact Finset.prod_congr rfl fun i hi ↦ by simp [Finset.mem_range.mp hi]
 
 end
-end LeanVM.Protocol.EndToEnd.Front
+end Pcs.Ring

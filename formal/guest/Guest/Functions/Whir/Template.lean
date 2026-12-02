@@ -43,6 +43,7 @@ into a helper specialized on that rate's row (`level_positions`, `level_queries`
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Protocol
+  Common.Parameters
 
 @[expose] public section
 

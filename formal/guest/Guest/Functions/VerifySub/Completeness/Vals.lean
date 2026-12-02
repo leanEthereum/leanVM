@@ -39,8 +39,10 @@ arguments and the words read. In the carried sponge's terms (`Fs`):
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Tables
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash LeanVM.Protocol.Compile
+  LeanVM.Protocol.Verifier Common Common.KeccakHash Common.Parameters Common.Transcript
 
 @[expose] public section
 

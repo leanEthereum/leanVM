@@ -32,7 +32,9 @@ evaluation (`rstσ`); its value at the `ret` is `ringTarget` by the soundness th
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+  Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+  Common.Parameters
 open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
@@ -151,8 +153,8 @@ def l13Lin (bs bm bc : ℕ) (s chs : List E) : Main.Layout :=
 theorem l13_relIn_lin {rd : Reader} {bs bm bc : ℕ} {s chs : List E} (hs : s.length = 64)
     (hc : chs.length = 16) (hL : MemL rd (l13Lin bs bm bc s chs)) :
     coreProgram.RelIn rd (RegionL (l13Lin bs bm bc s chs)) fn_idx% «ring_switch_target_loop0»
-      [1, ofK (Parameters.addressOfIndex bm), ofK (Parameters.addressOfIndex bs),
-        ofK (Parameters.addressOfIndex bc)] [] := by
+      [1, ofK (Common.Parameters.addressOfIndex bm), ofK (Common.Parameters.addressOfIndex bs),
+        ofK (Common.Parameters.addressOfIndex bc)] [] := by
   have := l13_relIn hs hc (hL (bs, s) (by simp [l13Lin])) (hL (bm, chs) (by simp [l13Lin]))
     (hL (bc, chainWords s (chs.drop 8)) (by simp [l13Lin])) (R := RegionL (l13Lin bs bm bc s chs))
     (fun i hi => by
@@ -168,7 +170,7 @@ theorem l13_relIn_lin {rd : Reader} {bs bm bc : ℕ} {s chs : List E} (hs : s.le
 
 /-- The evaluated valuation of `ring_switch_target`'s body, its chain at `g^b`. -/
 noncomputable def rstσ (rd : Reader) (sl mc : E) (b : ℕ) : Val :=
-  Functions.Val.ofArgs (ev rd (fun _ => ofK (Parameters.addressOfIndex b)) [sl, mc] rstT)
+  Functions.Val.ofArgs (ev rd (fun _ => ofK (Common.Parameters.addressOfIndex b)) [sl, mc] rstT)
 
 theorem rt_mem_rstT {s : Stmt} (h : s ∈ rstPre) : s ∈ rstT := by
   rw [rstT_split]; exact List.mem_append_left _ h
@@ -176,29 +178,29 @@ theorem rt_mem_rstT {s : Stmt} (h : s ∈ rstPre) : s ∈ rstT := by
 /-- **`ring_switch_target`'s statements hold** on their evaluated valuation, over the honest chain,
 and its `ret` is `ringTarget`. -/
 theorem rst_sigma {rd : Reader} {bs bm b : ℕ} {s chs : List E} (hs : s.length = 64)
-    (hc : chs.length = 16) (hsl : ReadsAt rd (ofK (Parameters.addressOfIndex bs)) s)
-    (hmc : ReadsAt rd (ofK (Parameters.addressOfIndex bm)) chs)
-    (hch : ReadsAt rd (ofK (Parameters.addressOfIndex b)) (chainWords s (chs.drop 8))) :
-    rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b (.n (val% «ring_switch_target» "slices")) =
-        ofK (Parameters.addressOfIndex bs) ∧
-      rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b (.n (val% «ring_switch_target» "map_challenges")) =
-        ofK (Parameters.addressOfIndex bm) ∧
-      rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b (.n (val% «ring_switch_target» "rs_chain")) =
-        ofK (Parameters.addressOfIndex b) ∧
-      rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b (.n (val% «ring_switch_target» "s2#0")) = 1 ∧
-      rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b (.n (val% «ring_switch_target» "sums")) =
-        ofK (Parameters.addressOfIndex b) * gen ^ 64 ∧
+    (hc : chs.length = 16) (hsl : ReadsAt rd (ofK (Common.Parameters.addressOfIndex bs)) s)
+    (hmc : ReadsAt rd (ofK (Common.Parameters.addressOfIndex bm)) chs)
+    (hch : ReadsAt rd (ofK (Common.Parameters.addressOfIndex b)) (chainWords s (chs.drop 8))) :
+    rstσ rd (ofK (Common.Parameters.addressOfIndex bs)) (ofK (Common.Parameters.addressOfIndex bm)) b (.n (val% «ring_switch_target» "slices")) =
+        ofK (Common.Parameters.addressOfIndex bs) ∧
+      rstσ rd (ofK (Common.Parameters.addressOfIndex bs)) (ofK (Common.Parameters.addressOfIndex bm)) b (.n (val% «ring_switch_target» "map_challenges")) =
+        ofK (Common.Parameters.addressOfIndex bm) ∧
+      rstσ rd (ofK (Common.Parameters.addressOfIndex bs)) (ofK (Common.Parameters.addressOfIndex bm)) b (.n (val% «ring_switch_target» "rs_chain")) =
+        ofK (Common.Parameters.addressOfIndex b) ∧
+      rstσ rd (ofK (Common.Parameters.addressOfIndex bs)) (ofK (Common.Parameters.addressOfIndex bm)) b (.n (val% «ring_switch_target» "s2#0")) = 1 ∧
+      rstσ rd (ofK (Common.Parameters.addressOfIndex bs)) (ofK (Common.Parameters.addressOfIndex bm)) b (.n (val% «ring_switch_target» "sums")) =
+        ofK (Common.Parameters.addressOfIndex b) * gen ^ 64 ∧
       (∀ st ∈ rstPre, SHolds (coreProgram.Rel rd) rd
-        (rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b) st) ∧
-      rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b (.n (val% «ring_switch_target» "s6#0")) =
+        (rstσ rd (ofK (Common.Parameters.addressOfIndex bs)) (ofK (Common.Parameters.addressOfIndex bm)) b) st) ∧
+      rstσ rd (ofK (Common.Parameters.addressOfIndex bs)) (ofK (Common.Parameters.addressOfIndex bm)) b (.n (val% «ring_switch_target» "s6#0")) =
         ringTarget s (chs.take ringMapWidth) (chs.drop ringMapWidth) := by
-  set sl := ofK (Parameters.addressOfIndex bs)
-  set mc := ofK (Parameters.addressOfIndex bm)
+  set sl := ofK (Common.Parameters.addressOfIndex bs)
+  set mc := ofK (Common.Parameters.addressOfIndex bm)
   obtain ⟨σ, hσdef⟩ : ∃ σ, σ = rstσ rd sl mc b := ⟨_, rfl⟩
   rw [← hσdef]
-  obtain ⟨-, -, hgs⟩ := ev_spec rd (fun _ => ofK (Parameters.addressOfIndex b)) rstT [sl, mc] rst_chk
+  obtain ⟨-, -, hgs⟩ := ev_spec rd (fun _ => ofK (Common.Parameters.addressOfIndex b)) rstT [sl, mc] rst_chk
   rw [show [sl, mc].length = 2 from rfl, rst_stores, ← rstσ, ← hσdef] at hgs
-  have gA : ∀ a ∈ rtAtoms rstPre, Good rd rstS (fun _ => ofK (Parameters.addressOfIndex b)) σ a :=
+  have gA : ∀ a ∈ rtAtoms rstPre, Good rd rstS (fun _ => ofK (Common.Parameters.addressOfIndex b)) σ a :=
     fun a ha => hgs (.atom a) (rt_mem_rstT (rt_mem_atoms ha))
   have hpar : ∀ i (hi : i < 2), σ (.n i) = [sl, mc].getD i 0 := fun i hi => by
     rw [hσdef]; exact ev_params rd _ (l := [sl, mc]) rst_chk (by simpa using hi)
@@ -211,12 +213,12 @@ theorem rst_sigma {rd : Reader} {bs bm b : ℕ} {s chs : List E} (hs : s.length 
           .atom (.const (.n (val% «ring_switch_target» "sums~0")) (word 27 0)),
       .atom (.mul (.n (val% «ring_switch_target» "sums")) (.n (val% «ring_switch_target» "rs_chain")) (.n (val% «ring_switch_target» "sums~0")))], st ∈ rstPre := fun st h ↦ by
     simp only [rstPre, List.mem_append]; exact Or.inl (Or.inl (Or.inr (by simp at h ⊢; tauto)))
-  have e2 : σ (.n (val% «ring_switch_target» "rs_chain")) = ofK (Parameters.addressOfIndex b) :=
+  have e2 : σ (.n (val% «ring_switch_target» "rs_chain")) = ofK (Common.Parameters.addressOfIndex b) :=
     gA _ (mA _ (by simp [rstPre]) : Atom.hint (.alloc (.n (val% «ring_switch_target» "rs_chain")) 72) ∈ rtAtoms rstPre)
   have e11 : σ (.n (val% «ring_switch_target» "s2#0")) = 1 := by
     rw [← word_one]; exact gA (.const (.n (val% «ring_switch_target» "s2#0")) (word 1 0)) (mA _ (hmem _ (by simp)))
   have e12 : σ (.n (val% «ring_switch_target» "sums~0")) = word 27 0 := gA (.const (.n (val% «ring_switch_target» "sums~0")) (word 27 0)) (mA _ (hmem _ (by simp)))
-  have e13 : σ (.n (val% «ring_switch_target» "sums")) = ofK (Parameters.addressOfIndex b) * gen ^ 64 := by
+  have e13 : σ (.n (val% «ring_switch_target» "sums")) = ofK (Common.Parameters.addressOfIndex b) * gen ^ 64 := by
     have := gA _ (mA _ (hmem _ (by simp)) : Atom.mul (.n (val% «ring_switch_target» "sums")) (.n (val% «ring_switch_target» "rs_chain")) (.n (val% «ring_switch_target» "sums~0")) ∈ rtAtoms rstPre)
     simp only [Good] at this
     rw [ite_pos' ⟨by decide, by decide⟩] at this
@@ -304,29 +306,29 @@ theorem rst_hσ {bs bm : ℕ} {s chs : List E} (hs : s.length = 64) (hc : chs.le
     (rd : Reader) (hB : MemL rd (bufL (fp + fs fn_idx% «ring_switch_target») [72]
       [chainWords s (chs.drop 8)])) (hLin : MemL rd [(bs, s), (bm, chs)]) (o : List E × Main.Layout)
     (ho1 : o.1 = []) :
-    ∃ σ : Val, (fn% «ring_switch_target»).params.map σ = [ofK (Parameters.addressOfIndex bs),
-        ofK (Parameters.addressOfIndex bm)] ∧ (∀ s ∈ rstPre, DispOk σ s) ∧
+    ∃ σ : Val, (fn% «ring_switch_target»).params.map σ = [ofK (Common.Parameters.addressOfIndex bs),
+        ofK (Common.Parameters.addressOfIndex bm)] ∧ (∀ s ∈ rstPre, DispOk σ s) ∧
       Stmt.HoldsList (coreProgram.Rel rd) rd σ (fn% «ring_switch_target»).body False
         (fun r => r = [ringTarget s (chs.take ringMapWidth) (chs.drop ringMapWidth)]) ∧
       (rstPre.filterMap Main.Stmt.allocSz).map (fun x => x.2.elim id fun s => logG (σ s)) = [72] ∧
       ((rstPre.filterMap Main.Stmt.allocSz).map Prod.fst).map σ =
-        (bases (fp + fs fn_idx% «ring_switch_target») [72]).map (fun b => ofK (Parameters.addressOfIndex b)) ∧
+        (bases (fp + fs fn_idx% «ring_switch_target») [72]).map (fun b => ofK (Common.Parameters.addressOfIndex b)) ∧
       CallsMatch σ ((rstPre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ))
-        [⟨fn_idx% «ring_switch_target_loop0», true, [1, ofK (Parameters.addressOfIndex bm),
-            ofK (Parameters.addressOfIndex bs),
-          ofK (Parameters.addressOfIndex (fp + fs fn_idx% «ring_switch_target»))],
+        [⟨fn_idx% «ring_switch_target_loop0», true, [1, ofK (Common.Parameters.addressOfIndex bm),
+            ofK (Common.Parameters.addressOfIndex bs),
+          ofK (Common.Parameters.addressOfIndex (fp + fs fn_idx% «ring_switch_target»))],
           l13Lin bs bm (fp + fs fn_idx% «ring_switch_target») s chs, Returns []⟩] [o] ∧
-      (∀ q ∈ rstPre.flatMap (loadsEv σ), ∃ i, (σ q.1).limb 0 * Parameters.addressOfIndex q.2 =
-          Parameters.addressOfIndex i ∧
+      (∀ q ∈ rstPre.flatMap (loadsEv σ), ∃ i, (σ q.1).limb 0 * Common.Parameters.addressOfIndex q.2 =
+          Common.Parameters.addressOfIndex i ∧
         (RegionL [(bs, s), (bm, chs)] i ∨
           RegionL (bufL (fp + fs fn_idx% «ring_switch_target») [72] [chainWords s (chs.drop 8)]) i)) := by
   set b := fp + fs fn_idx% «ring_switch_target»
-  have hsl : ReadsAt rd (ofK (Parameters.addressOfIndex bs)) s := hLin (bs, s) (by simp)
-  have hmc : ReadsAt rd (ofK (Parameters.addressOfIndex bm)) chs := hLin (bm, chs) (by simp)
-  have hch : ReadsAt rd (ofK (Parameters.addressOfIndex b)) (chainWords s (chs.drop 8)) :=
+  have hsl : ReadsAt rd (ofK (Common.Parameters.addressOfIndex bs)) s := hLin (bs, s) (by simp)
+  have hmc : ReadsAt rd (ofK (Common.Parameters.addressOfIndex bm)) chs := hLin (bm, chs) (by simp)
+  have hch : ReadsAt rd (ofK (Common.Parameters.addressOfIndex b)) (chainWords s (chs.drop 8)) :=
     hB (b, chainWords s (chs.drop 8)) (by simp [bufL, bases])
   obtain ⟨e0, e1, e2, e11, e13, hS, e270⟩ := rst_sigma hs hc hsl hmc hch
-  set σ := rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b
+  set σ := rstσ rd (ofK (Common.Parameters.addressOfIndex bs)) (ofK (Common.Parameters.addressOfIndex bm)) b
   have hcw : (chainWords s (chs.drop 8)).length = 72 := chainWords_length _ _
   refine ⟨σ, ?_, fun st hst => ?_, ?_, ?_, ?_, ?_, ?_⟩
   · show [Core.V.n (val% «ring_switch_target» "slices"), .n (val% «ring_switch_target» "map_challenges")].map σ = _

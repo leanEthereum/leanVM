@@ -35,7 +35,7 @@ For a scheme ready for WHIR's compiler with its extractor (`PolyCommitment.WhirR
 
 namespace Snark
 
-open LeanVM.Parameters Iop
+open Common.Parameters Iop
 open Iop.PolyCommitment (oodError)
 open Iop.Prover (Script)
 

@@ -28,8 +28,10 @@ coverage slot or a claim's cells. Soundness's `monoOk` gives the chain's check, 
 
 namespace LeanVM.Guest.Functions.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Guest.Value.Keccak Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.KeccakHash Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest.Memory (atomUnplaced)
 open LeanVM.Guest.Functions (CompleteAtD CompleteAtDTB Returns LowDef)

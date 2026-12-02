@@ -14,10 +14,12 @@ above it, so the dictionary stays (`DictOK.frame`). A body ends with a put (`Bod
 `BodyRuns.regs`) or an allocation at the heap pointer (`BodyRuns.alloc`).
 -/
 
-namespace LeanVM.Ram
+namespace Cost.Ram
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation)
-open LeanVM.CostMachine (Instruction Program State Op limbs)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation)
+open Cost.Machine
+open Cost.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
 
@@ -348,4 +350,4 @@ theorem RunsS.prim {P : MachineProgram} {env : List MachineValue} {d d' : Dict}
 
 end
 
-end LeanVM.Ram
+end Cost.Ram

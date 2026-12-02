@@ -26,7 +26,7 @@ claims by their descriptions.
 
 namespace Pcs.Prover
 
-open LeanVM.Parameters Pcs.Parameters Iop Pcs.Verifier LeanVM.Protocol.Compile Iop.Prover
+open Common.Parameters Pcs.Parameters Iop Pcs.Verifier Common.Transcript Iop.Prover
 
 /-! ## Ring switching -/
 

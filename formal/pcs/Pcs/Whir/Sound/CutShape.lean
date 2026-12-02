@@ -20,8 +20,7 @@ public import Pcs.Verifier.Moves
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol Iop
-  Pcs.Verifier Pcs.Whir.Sound
+open Common.Parameters Pcs.Parameters Common Iop Pcs.Verifier Pcs.Whir.Sound
 
 @[expose] public section
 

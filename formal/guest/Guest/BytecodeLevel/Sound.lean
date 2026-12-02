@@ -49,6 +49,7 @@ are `SoundFacts.lean`'s.
 namespace LeanVM.Guest.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
+  Common.Parameters
 open LeanVM.Guest.Exec
 
 @[expose] public section

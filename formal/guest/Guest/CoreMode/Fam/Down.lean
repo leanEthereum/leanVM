@@ -27,6 +27,7 @@ top-level atom satisfying `p` before any statement that can return, so on every 
 namespace LeanVM.Guest.Res
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 
 @[expose] public section
 

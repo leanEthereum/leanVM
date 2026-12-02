@@ -16,9 +16,12 @@ runs from the input array to the decoding's encoding (`decoderProgram_spec`, by
 
 namespace LeanVM.Ram.End
 
+open Cost.Ram
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Node LeanVM.Guest LeanVM.Guest.End
 open LeanVM.Ram.Decoder
-open LeanVM.Ram.Lang (encodeValue)
+open Cost.Ram.Lang
+open Cost.Ram.Lang (encodeValue)
 
 @[expose] public section
 
@@ -27,7 +30,7 @@ theorem decoderProgram_spec {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) (hl : WithinLimits t) :
     RunsBodyS decoderProgram 0 Dict.empty
       [encodeValue (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray]
-      (encodeValue (CostMachine.encode (decode t.memory)))
+      (encodeValue (Cost.Machine.encode (decode t.memory)))
       (decoderFlatD Dict.empty (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray).1
       (decoderPrice (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray) := by
   rw [← decoderFlatD_encode hv hl]
@@ -39,7 +42,7 @@ theorem decoder_price_le (input : PublicInput) (t : Execution guestProgram)
     decoderPrice (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray ≤
       Dec.parse * (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).length +
         Dec.core t.stepCount t.logMemorySize +
-        Dec.flat * (CostMachine.encode (decode t.memory)).length := by
+        Dec.flat * (Cost.Machine.encode (decode t.memory)).length := by
   have h := Price.Dec.decoderPrice_le hv hl
   unfold Price.Dec.decConst Price.Dec.readersConst Price.Dec.readersWord Price.Dec.dlB at h
   unfold Dec.core Dec.parse Dec.flat Dec.coreStep Dec.coreWord Dec.coreConst
@@ -65,10 +68,12 @@ end LeanVM.Ram.End
 
 namespace LeanVM.CostMachine
 
+open Cost.Machine
+
 /-- **The guest decoder's program**: the compiled decoder (`Ram.End.decoderProgram`), on the
 statement's machine. -/
 @[expose] public def guestWitnessDecoderProgram : Program :=
-  Ram.compile Ram.End.decoderProgram
+  Cost.Ram.compile Ram.End.decoderProgram
 
 /-- **Knowledge soundness of the guest decoder's program.** -/
 public theorem guestWitnessDecoderProgram_sound :

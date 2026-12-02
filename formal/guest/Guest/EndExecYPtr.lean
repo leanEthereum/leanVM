@@ -26,6 +26,7 @@ Left open, `WitPtrRes`: the heap witness pointers no atom of the spine pins, a p
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Prover.Exec
 
 @[expose] public section
@@ -36,7 +37,7 @@ def WitPtrRes : Prop :=
   ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, ∀ f σ bufs kids,
     I.t = .node f σ bufs kids → ∀ fn, coreProgram.find? f = some fn → ∀ S p off len,
       Ev.atom (.hint (.witness S (.heap p off len))) ∈ I.t.events coreProgram →
-        Bridge.ptrOk (Bridge.spine fn.body) p = false → ∃ b < maxCells, σ p = ofK (Parameters.g ^ b)
+        Bridge.ptrOk (Bridge.spine fn.body) p = false → ∃ b < maxCells, σ p = ofK (Common.Parameters.g ^ b)
 
 end
 
@@ -44,7 +45,7 @@ public section
 
 /-- A word the reference holds at an address is at a power below `2^κ`. -/
 theorem read_pow {r : Ref} {a : K} {v : E} (h : r.img.read a = some v) (hκ : r.κ ≤ 28) :
-    ∃ i < maxCells, a = Parameters.g ^ i := by
+    ∃ i < maxCells, a = Common.Parameters.g ^ i := by
   obtain ⟨i, hi, -⟩ := (MemoryImage.read_eq_some_iff (by omega) r.img).mp h
   have : (i : ℕ) < 2 ^ 28 := lt_of_lt_of_le i.isLt (Nat.pow_le_pow_right (by norm_num) hκ)
   exact ⟨i, by unfold maxCells; omega, hi⟩
@@ -56,7 +57,7 @@ theorem ptr_pow {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
     (hin : p ∈ allocDsts (I.t.events coreProgram) ∨ ∃ d off, Ev.atom (.load d p off) ∈ I.t.events coreProgram)
     (hw : (∃ d, Ev.atom (.load d p 0) ∈ I.t.events coreProgram) ∨
       ∃ a len, Ev.atom a ∈ I.t.events coreProgram ∧ atomHeapDest? a = some (p, 0, len + 1)) :
-    ∃ b < maxCells, σ p = ofK (Parameters.g ^ b) := by
+    ∃ b < maxCells, σ p = ofK (Common.Parameters.g ^ b) := by
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   obtain ⟨rd, hHon, hHX⟩ := hr.honest
   -- the tree's atoms hold on the reference

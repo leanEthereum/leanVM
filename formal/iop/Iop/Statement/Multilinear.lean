@@ -21,8 +21,8 @@ excess entry is ignored, as `zip` ignores it.
 
 namespace Iop
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier
-open LeanVM.Semantics
+open Common.Parameters Common.Parameters
+open Common
 
 /-- The integer value of a `K` word: its bits as a natural number. -/
 def kToNat (a : K) : ℕ := a.toBitVec.toNat

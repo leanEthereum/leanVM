@@ -27,6 +27,7 @@ honest memory, and any memory covering its writes (`Covers`), reads each named v
 namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section

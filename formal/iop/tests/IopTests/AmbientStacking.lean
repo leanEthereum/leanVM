@@ -21,7 +21,7 @@ field, with the pad term dropped as the mutation.
 
 namespace IopTests
 
-open LeanVM.Parameters Iop CompPoly CMlPolynomialEval
+open Common.Parameters Iop CompPoly CMlPolynomialEval
 
 @[expose] public section
 

@@ -27,8 +27,10 @@ level queries, `ladder_lastQ`).
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Guest.Functions Common Common.Parameters
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Pcs.Verifier Common Common.Transcript
 
 @[expose] public section
 
@@ -66,8 +68,8 @@ theorem endsAny_bind_right {p : VerifierProgram α} {f : α → VerifierProgram 
 /-! ## The primitives -/
 
 theorem absorb_ground (π : KeccakState → Id KeccakState) (sp : Sponge) (x : E) (t : ℕ) :
-    (Id.run (Compile.absorb π sp x t)).ground = sp.ground := by
-  unfold Compile.absorb
+    (Id.run (Common.Transcript.absorb π sp x t)).ground = sp.ground := by
+  unfold Common.Transcript.absorb
   split <;> rfl
 
 theorem squeeze_ground (π : KeccakState → Id KeccakState) (sp : Sponge) :
@@ -104,7 +106,7 @@ theorem endsAny_read_bind (k : E → VerifierProgram α) (hk : ∀ x, EndsClear 
   | _ :: _, some _, h => exact absurd h (by rintro ⟨⟩)
   | x :: xs, none, h =>
     refine hk x _ a st' ?_ h
-    show (Id.run (Compile.absorb keccakF1600 ⟨S, P, none⟩ x dsObserve)).ground = none
+    show (Id.run (Common.Transcript.absorb keccakF1600 ⟨S, P, none⟩ x dsObserve)).ground = none
     rw [absorb_ground]
 
 theorem endsAny_readE : EndsAny VerifierProgram.readScalar :=

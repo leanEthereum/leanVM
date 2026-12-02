@@ -43,7 +43,8 @@ public input cells hold the digest `D`, a run of `main`'s body over `C` gives th
 namespace LeanVM.Guest.Located
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
+  Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node Common
 open LeanVM.Guest.Functions LeanVM.Guest.Functions.Main LeanVM.Guest.Functions.Digest
 
 @[expose] public section

@@ -21,7 +21,8 @@ stores into its callee's frame (`words_eq`).
 
 namespace LeanVM.Guest.Local
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Core LeanVM.Guest.Check
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Core
+  LeanVM.Guest.Check Common.Parameters
 
 public section
 

@@ -28,7 +28,10 @@ The per-stack relations are the candidate-set seams read at one stack: `¬ Kecca
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
+open Common
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+  Common.Parameters
 open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open _root_.Pcs Snark.Gadgets
 open Pcs.Whir.Sound (G64 Moves discount_le)

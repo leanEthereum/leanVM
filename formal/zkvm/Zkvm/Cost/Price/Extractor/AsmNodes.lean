@@ -26,6 +26,8 @@ operation, `bigMod l` a remainder by a number of `l` limbs.
 
 namespace LeanVM.Ram.Price.Ext
 
+open Cost.Ram Cost.Ram.Price Cost.Ram.Price.Ext
+
 open LeanVM.Ram.Price
 
 @[expose] public section

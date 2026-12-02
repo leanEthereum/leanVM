@@ -18,13 +18,13 @@ which the pack rounds' loops read and write.
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
 @[expose] public section
 
 /-- The word at `p·g^k` lies in the region `R`. -/
 def InR (R : ℕ → Prop) (p : E) (k : ℕ) : Prop :=
-  ∃ i, p.limb 0 * Parameters.addressOfIndex k = Parameters.addressOfIndex i ∧ R i
+  ∃ i, p.limb 0 * Common.Parameters.addressOfIndex k = Common.Parameters.addressOfIndex i ∧ R i
 
 /-- The record's offsets a pack round's iteration reads and writes. -/
 def roundRecOffs : List ℕ := [0, 11, 22, 33, 44, 55, 66, 1, 12, 23, 34, 45, 56, 67]

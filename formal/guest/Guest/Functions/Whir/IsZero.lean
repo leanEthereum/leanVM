@@ -24,7 +24,8 @@ field). `vc` computes its condition; the hint is forced, so the relation is its 
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 

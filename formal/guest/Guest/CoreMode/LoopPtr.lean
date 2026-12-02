@@ -24,7 +24,7 @@ run are read through a reader consistent with the memory (`RdW`, mode to heap) o
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core Common.Parameters
 open LeanVM.Prover.Exec (St Mem maxCells)
 open LeanVM.Guest.Mode (IdxVal RW HW PW MonoVal LTF TermAt RetAll entryAbs stOf)
 

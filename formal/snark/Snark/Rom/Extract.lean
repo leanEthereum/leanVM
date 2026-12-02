@@ -6,7 +6,7 @@ import Snark.Sponge.KeccakHash
 public import Snark.Sponge.RunWithHash
 
 -- LeanVM/Protocol/Compile/Rom/Log.lean
-open Iop LeanVM.Protocol LeanVM.Protocol.Compile
+open Iop Common.Transcript Common
 
 section
 
@@ -65,7 +65,7 @@ input names its statement for answers without collisions (`Seeds.inj`).
 
 namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Snark.KeccakHash
+open Common.Parameters Common Common.KeccakHash Snark.KeccakHash
 open scoped ENNReal
 
 @[expose] public section
@@ -728,7 +728,7 @@ climb runs in `Option`, a missing answer failing it.
 
 namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.KeccakHash
 
 @[expose] public section
 

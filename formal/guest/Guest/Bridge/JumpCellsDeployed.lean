@@ -21,7 +21,8 @@ public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  LeanVM.Node Common.Parameters
 open LeanVM.Guest.End (Budget work hdrOf bytecode mainEntry)
 open LeanVM.Guest.Budget (MainCompleteP)
 

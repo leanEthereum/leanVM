@@ -27,7 +27,7 @@ definitions, and `rcOf_sound`, what one record's atoms give, which `main`'s proo
 
 namespace LeanVM.Guest.Functions.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
 
 @[expose] public section
 

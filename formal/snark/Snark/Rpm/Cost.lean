@@ -53,8 +53,8 @@ strategy committing well-shaped words, then the verifier, make at most
 
 namespace Snark.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
-open Snark.Rom LeanVM.Protocol.KeccakHash Snark.KeccakHash
+open Common.Parameters Common Common.Transcript Iop
+open Snark.Rom Common.KeccakHash Snark.KeccakHash
 open Snark.Prover (Tree buildTreeWithHash leafDigestsWithHash parentsWithHash levelsWithHash searchM findNonceM)
 open OracleComp OracleSpec
 
@@ -190,8 +190,8 @@ theorem allQ_duplex (sp : Sponge) : AllQueriesSatisfy (duplex callKeccakF1600 sp
   allQueriesSatisfy_bind (allQ_queryF _) fun _ ↦ allQ_pure _
 
 theorem allQ_absorb (sp : Sponge) (x : E) (tag : ℕ) :
-    AllQueriesSatisfy (Compile.absorb callKeccakF1600 sp x tag) Short := by
-  unfold Compile.absorb
+    AllQueriesSatisfy (Common.Transcript.absorb callKeccakF1600 sp x tag) Short := by
+  unfold Common.Transcript.absorb
   split
   · exact allQueriesSatisfy_bind (allQ_duplex sp) fun _ ↦ allQ_pure _
   · exact allQueriesSatisfy_bind (allQ_pure _) fun _ ↦ allQ_pure _

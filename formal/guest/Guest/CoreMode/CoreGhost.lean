@@ -24,6 +24,7 @@ cells) are to be shown at the new valuation.
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+  Common.Parameters
 open LeanVM.Guest.Bridge (stmtsOf Zip zok_stmts)
 
 public section

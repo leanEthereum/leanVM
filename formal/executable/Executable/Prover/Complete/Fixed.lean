@@ -22,7 +22,7 @@ open scoped ENNReal
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Common
 open Common (RandomPermutationOracles queryPermutation lazyRandomPermutationOracles
   runWithRandomPermutation)
 

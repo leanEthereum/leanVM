@@ -25,9 +25,12 @@ invariant `WF`):
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram LeanVM.Ram.Extractor LeanVM.Semantics LeanVM.Protocol
-open LeanVM.Extraction.AgreementSet.Direct Common Tr
-open LeanVM.Protocol.KeccakHash (rate)
+open Cost.Ram
+
+open LeanVM.Ram LeanVM.Ram.Extractor LeanVM.Semantics LeanVM.Protocol Common
+open LeanVM.Extraction.AgreementSet.Direct Tr
+open Common.KeccakHash
+open Common.KeccakHash (rate)
 
 public section
 

@@ -20,9 +20,9 @@ round the verifier runs (`count ≤ 5`).
 
 namespace Iop
 
-open LeanVM.Parameters
-open LeanVM.Semantics
-open LeanVM.Protocol.Compile
+open Common.Parameters
+open Common
+open Common.Transcript Common.Grinding
 
 /-- Fail on `none`: lift a pure step that can fail into the verifier. -/
 def liftOption {α : Type} : Option α → VerifierProgram α

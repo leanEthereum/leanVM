@@ -31,7 +31,7 @@ with `q a b`. `walk_partnered`: then every such atom on a path has its partner o
 
 namespace LeanVM.Guest.Core
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 open LeanVM.Prover.Exec (wordNat bitWord)
 
 @[expose] public section

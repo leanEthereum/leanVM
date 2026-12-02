@@ -23,6 +23,8 @@ its heap's base and largest frame (`extractorProgram_supported`, `extractorProgr
 
 namespace LeanVM.Ram.End
 
+open Cost.Ram
+
 @[expose] public section
 
 /-- **The evaluation.** -/

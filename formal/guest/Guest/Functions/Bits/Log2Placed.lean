@@ -42,7 +42,9 @@ public import Guest.Data.NameStrings
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common.Parameters
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -90,17 +92,17 @@ theorem length_expTableWords : expTableWords.length = 236 := by
   simp [expTableWords, length_etWordsN]
 
 theorem memL_single {rd : Reader} {b : ℕ} {w : List E} (h : MemL rd [(b, w)]) :
-    ReadsAt rd (ofK (Parameters.addressOfIndex b)) w := h _ (List.mem_singleton_self _)
+    ReadsAt rd (ofK (Common.Parameters.addressOfIndex b)) w := h _ (List.mem_singleton_self _)
 
 theorem expTables_of_memL {rd : Reader} {sqE : ℕ} (h : MemL rd (log2Lin sqE)) :
-    ExpTables rd (ofK (Parameters.addressOfIndex sqE)) := by
+    ExpTables rd (ofK (Common.Parameters.addressOfIndex sqE)) := by
   refine (expTables_iff_words _ _).2 fun o ho ↦ ?_
   have := memL_single h o (by rw [length_expTableWords]; exact ho)
   rwa [← List.getD_eq_getElem _ (0 : E)] at this
 
 theorem limb_ofK_gpow_gen_off (b n off : ℕ) :
-    (ofK (Parameters.addressOfIndex b) * gen ^ n).limb 0 * Parameters.addressOfIndex off =
-        Parameters.addressOfIndex (b + n + off) := by
+    (ofK (Common.Parameters.addressOfIndex b) * gen ^ n).limb 0 * Common.Parameters.addressOfIndex off =
+        Common.Parameters.addressOfIndex (b + n + off) := by
   rw [gen_pow_eq_ofK, ← ofK_mul, limb_ofK]
   simp only [Fin.isValue, Fin.val_zero, ↓reduceIte]
   rw [gpow_add', gpow_add']
@@ -183,10 +185,10 @@ theorem asgHint_exact {rd : Reader} {σ : Val} {e : ℕ} (he : e < 2 ^ 36) (e0 :
 exact on the memory. -/
 theorem asg_completeAtBE (κ : ℕ) (hκ4 : 4 ≤ κ) (sqE e : ℕ) (he : e < 2 ^ 36) :
     CompleteAtDTBR fs cert κ fn_idx% «assert_small_g_power» (log2Lin sqE)
-      [gen ^ e, ofK (Parameters.addressOfIndex sqE)] (Returns [])
+      [gen ^ e, ofK (Common.Parameters.addressOfIndex sqE)] (Returns [])
       (fun rd t => t.pops coreProgram rd = [] ∧ t.Every (ExactAt coreProgram rd)) (fs fn_idx% «assert_small_g_power») := by
   have h := completeAt_leafBE (fs := fs) (cert := cert) (Q := fun rd => ExactAt coreProgram rd)
-    find_assert_small_g_power asg_not_loop κ (log2Lin sqE) [gen ^ e, ofK (Parameters.addressOfIndex sqE)] [] []
+    find_assert_small_g_power asg_not_loop κ (log2Lin sqE) [gen ^ e, ofK (Common.Parameters.addressOfIndex sqE)] [] []
     (fun _ ↦ []) (fun _ ↦ []) (fun _ ↦ List.Forall₂.nil) ?_
   · simpa only [List.sum_nil, Nat.add_zero] using h
   intro fp rd hlow _ hLin
@@ -334,7 +336,7 @@ theorem lc_holds_iff (fl : ℕ) (C : CallRel) (rd : Reader) (σ : Val) (kret : L
 
 /-- `assert_small_g_power`'s call on `g^e` and the table at `sqE`. -/
 def asgKid (sqE e : ℕ) : Kid :=
-  ⟨fn_idx% «assert_small_g_power», true, [gen ^ e, ofK (Parameters.addressOfIndex sqE)], log2Lin sqE,
+  ⟨fn_idx% «assert_small_g_power», true, [gen ^ e, ofK (Common.Parameters.addressOfIndex sqE)], log2Lin sqE,
     Returns []⟩
 
 /-- The run of its frame `log2_ceil_in_the_exponent` hints the bits into. -/
@@ -375,13 +377,13 @@ theorem lce_completeAtBE (fl : ℕ) (hfl : fl < 34) {name : FnId} {fn : Fn}
     (hf : coreProgram.find? name = some fn) (hp : fn.params = [.n (valf% «log2_ceil_in_the_exponent» "g_N"), .n (valf% «log2_ceil_in_the_exponent» "g_squares")])
     (hb : fn.body = lcBody fl) (hl : coreProgram.loop name = false) (κ : ℕ) (hκ6 : 6 ≤ κ)
     (N sqE : ℕ) (hN : N < 2 ^ 34) (hL : max fl (log2Ceil N) < 34) :
-    CompleteAtDTBR fs cert κ name (log2Lin sqE) [gen ^ N, ofK (Parameters.addressOfIndex sqE)]
+    CompleteAtDTBR fs cert κ name (log2Lin sqE) [gen ^ N, ofK (Common.Parameters.addressOfIndex sqE)]
       (Returns [gen ^ max fl (log2Ceil N)]) (fun rd t => t.Every (ExactAt coreProgram rd))
       (fs name + 2 * fs fn_idx% «assert_small_g_power») := by
   intro fp
   set L := max fl (log2Ceil N) with hLdef
   set b := fp + fs name with hbdef
-  set q : E := ofK (Parameters.addressOfIndex sqE) with hq
+  set q : E := ofK (Common.Parameters.addressOfIndex sqE) with hq
   have hle : N ≤ 2 ^ L := log2Ceil_le_iff.mp (le_max_right _ _)
   have hflL : fl ≤ L := le_max_left _ _
   have h2L : 2 ^ L < 2 ^ 34 := Nat.pow_lt_pow_right (by decide) hL
