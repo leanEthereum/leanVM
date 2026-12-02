@@ -1,10 +1,24 @@
 # The theorems whose axioms check-all.sh checks from guest's build, outside it
-# (tools/axiom-footprint.sh, on the module Guest), the end theorems among them. snark's and zkvm's
-# end theorems and the wire encoding's are checked by check-all.sh's snark and zkvm, the executable
-# prover's by its executable.
+# (tools/axiom-footprint.sh, on the module Guest), every theorem guest/Guest.lean pins with
+# `#print axioms` among them (check-all.sh fails otherwise). snark's and zkvm's end theorems and the
+# wire encoding's are checked by check-all.sh's snark and zkvm, the executable prover's by its
+# executable.
 Guest.theorems_hold
+Guest.theorems_hold_of
 Guest.corollaries_hold
 Guest.corollaries_of_theorems
+LeanVM.Guest.Batch.children_sound
+LeanVM.Guest.Batch.batch_rpm
+LeanVM.Guest.Batch.batch_rpm_bits
+LeanVM.Guest.End.guest_knowledge
+LeanVM.Guest.Binding.digest_binds
+LeanVM.Guest.End.aggregate_sound_outer
+LeanVM.Guest.Budget.guest_complete
+LeanVM.Guest.Budget.guestComplete_mono
+LeanVM.Guest.Budget.guest_complete_numeric
+LeanVM.Guest.EndExec.execute_guest_complete
+LeanVM.Guest.EndExec.aggregate_complete_exec
+LeanVM.Guest.EndExec.honestExecution_complete_on_accepted_children
 LeanVM.knowledgeSoundness_holds
 LeanVM.soundnessRpmAS_le_statement
 LeanVM.completeness_holds

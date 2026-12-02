@@ -191,15 +191,33 @@ build() {
 
 # Check the listed declarations in the workspace that built them: guest's after `together`, and for
 # the projects guest's build of leanVM's libraries built (`leanvm_built`) once it has; `executable`'s in
-# its own, which guest's does not see.
+# its own, which guest's does not see. First, every theorem a top file (`DIR/M.lean` for each module `M`
+# of `MODULES`) pins with `#print axioms` must be listed (`pins_listed`), so that the check outside the
+# build sees each one.
 axioms_in="" leanvm_built=" "
-axioms() { bg "$1: axiom footprint" axioms_of "$@"; }
+axioms() {
+  pins_listed "$@"
+  bg "$1: axiom footprint" axioms_of "$@"
+}
 axioms_of() {
   local dir=$1 modules=$2 checker="$PWD/tools/axiom-footprint.sh" at; shift 2
   at=${axioms_in:-$dir}
   case $leanvm_built in *" $dir "*) at=guest ;; esac
   [ "$dir" != executable ] || at=executable
   (cd "$at" && capped lake env bash "$checker" "$dir" "$modules" "$@")
+}
+pins_listed() {
+  local dir=$1 modules=$2 m file name prints names; shift 2
+  for m in $modules; do
+    file="$dir/${m//.//}.lean"
+    prints=$(grep -cE '^[[:space:]]*#print[[:space:]]+axioms' "$file" || true)
+    names=$(sed -nE "s/.*info: '(.*)' depends on axioms.*/\1/p" "$file")
+    [ "$prints" -eq "$(printf '%s' "$names" | grep -c . || true)" ] ||
+      fail "$file: a \`#print axioms\` without its \`#guard_msgs\` info naming the theorem"
+    for name in $names; do
+      case " $* " in *" $name "*) ;; *) fail "$file pins $name, which check-all.sh's \`axioms $dir\` does not list" ;; esac
+    done
+  done
 }
 
 # The statements: every project's `Statement/`, definitions and end statements only, importing Mathlib,
@@ -221,11 +239,11 @@ statement() {
   for d in "${STATEMENT_DIRS[@]}"; do no_escapes "$d"; done
   no_escapes fast_fields
   lakefiles
+  # read from each file's header by `tools/layering-scan.py` (multi-line imports, comments and guillemet
+  # names included)
   step "statements: import only Mathlib, VCVio, CompPoly, fast_fields and statements"
-  if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake "${STATEMENT_DIRS[@]}" \
-      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields)\.|(Common|Cost|Iop|Pcs|Isa|Snark|Zkvm|Guest|Sphincs|LeanDa|LeanXmss|Executable)\.Statement\.|all[[:space:]]+Guest\.Statement\.Data\.)'; then
-    fail "a statement imports more than Mathlib, VCVio, CompPoly, fast_fields and statements, or \`import all\` beyond Statement.Data"
-  fi
+  python3 -I tools/layering-scan.py . "${STATEMENT_DIRS[@]}" ||
+    fail "a statement imports more than Mathlib, VCVio, CompPoly, fast_fields and statements, or \`import all\` beyond Guest.Statement.Data"
   if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake fast_fields \
       | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(Mathlib|CompPoly|FastFields)\.'; then
     fail "fast_fields imports more than Mathlib, CompPoly and itself"
@@ -246,7 +264,9 @@ common() {
   axioms common Common Common.indifferentiability Common.transfer Common.transfer2 \
     Common.keccak256_transfer Common.keccak256_transfer2 \
     Common.SufCma.rpm_le_romB Common.SufCma.stronglyUnforgeable_of_romBoundAdv \
-    Common.SeedDuplex.duplex_le
+    Common.SeedDuplex.duplex_le Common.pathsOf_ideal2 Common.not_keccakNF_of_pad Common.keccakNF_blockTo \
+    Common.runK_relabel Common.runK_expand Common.isWeightBound_expand_iff "Common.run'_romImpl_evalDistEq_eager" \
+    Common.run_rerun
 }
 
 # The cost machine and its compiler: no end theorem of its own (its theorems are pinned where they are used,
@@ -264,7 +284,9 @@ iop() {
   no_escapes iop
   cache_get iop
   build iop 'Iop'
-  axioms iop Iop Iop.rbrSound_of_spec \
+  axioms iop Iop Iop.rbrSound_of_spec Iop.rbrSoundRel_of_spec Iop.rbrSoundRel_iff \
+    Iop.ClaimReduction.Sound.mono Iop.ClaimReduction.sound_pure Iop.ClaimReduction.Sound.frame \
+    Iop.ClaimReduction.Sound.comp Iop.ClaimReduction.Complete.comp Iop.ClaimReduction.Sound.refuting \
     Iop.PolyCommitment.whirSound_of_sound Iop.PolyCommitment.extractorAgrees_of_sound \
     Iop.PolyCommitment.whirReady_of_sound
 }
@@ -278,11 +300,13 @@ pcs() {
   axioms pcs Pcs Pcs.theorems_hold
 }
 
-# The machine: no end theorem; its executor's theorems are pinned in `Isa.lean`.
+# The machine: no end theorem; its executor's theorems are pinned in `Isa.lean`. Built by guest's build of
+# leanVM's libraries instead when that ran first (`guest isa`, as CI runs it).
 isa() {
   no_escapes isa
   cache_get isa
   build isa 'Isa'
+  axioms isa Isa LeanVM.Prover.Exec.execute_sound LeanVM.Prover.Exec.execute_complete
 }
 
 # The generic SNARK: its end theorems (`Snark.lean`). Built by guest's build of leanVM's libraries instead
@@ -296,7 +320,8 @@ snark() {
     Snark.whirCompiledKnowledgeSound_holds Snark.extractorsAgree_holds \
     Snark.Piop.stackBy_sound Snark.Piop.stackBy_complete Snark.Piop.stacking_sound \
     Snark.Piop.stacking_complete Snark.Piop.stackBeside_sound Snark.Piop.stackBeside_complete \
-    Snark.Piop.sumcheck_sound Snark.Piop.sumcheck_complete \
+    Snark.Piop.sumcheck_sound Snark.Piop.sumcheck_complete Snark.Piop.gkrReduction_sound \
+    Snark.Piop.gkrReduction_complete \
     Snark.M3.Generic.OracleInstance.holds_iff Snark.M3.Generic.core_sound \
     Snark.M3.Generic.stacked_sound \
     Snark.compiledIopKnowledgeSound_holds Snark.compiledIopComplete_holds \
@@ -313,6 +338,12 @@ zkvm() {
   cache_get zkvm
   build zkvm 'Zkvm'
   axioms zkvm Zkvm Zkvm.theorems_hold \
+    LeanVM.knowledgeSoundness_holds LeanVM.CostMachine.knowledgeExtractorProgram_sound \
+    LeanVM.Ram.End.extractorComputedBy_eq LeanVM.Ram.End.extractor_total_le LeanVM.Ram.knowledgeSoundness_of_agree \
+    LeanVM.soundnessRpmAS_le_statement LeanVM.knowledgeSoundnessBound_le LeanVM.knowledgeSoundnessBound_lt_half \
+    LeanVM.batchKnowledgeSoundness_pairs LeanVM.completenessError_le LeanVM.completeness_holds \
+    LeanVM.Rpm.completenessRpm_le LeanVM.keccak256_eq_rpm LeanVM.verifyDeferredWith_of_leanVmVerifier \
+    LeanVM.verifyDeferred_of_leanVmVerifier LeanVM.Prover.Exec.execute_completeX \
     LeanVM.Wire.roundTrip LeanVM.Wire.oneEncoding
 }
 

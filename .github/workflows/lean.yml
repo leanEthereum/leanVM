@@ -51,16 +51,13 @@ jobs:
         run: |
           bash formal/tools/test-lakefile-scan.sh
           python3 -I formal/tools/lakefile-scan.py formal
-      # No project imports a module of a project it does not require by the lakefiles (`layering-scan.py`):
-      # Lake would build it only in a workspace that holds both, guest's, not in the project's own.
-      - name: Keep each project to the projects it requires
-        run: python3 -I formal/tools/layering-scan.py formal
-      # The statements import Mathlib, VCVio, CompPoly, `fast_fields` and statements, nothing of the proofs (and `fast_fields` only Mathlib, CompPoly and
-      # itself), and `import all` only of the guest's generated data (`Guest.Statement.Data`); an indented import line counts too.
-      - name: Keep the statement apart from the proofs
+      # No project imports a module of a project it does not require by the lakefiles, and the statements import
+      # Mathlib, VCVio, CompPoly, `fast_fields` and statements, nothing of the proofs, and `import all` only of the
+      # guest's generated data (`Guest.Statement.Data`), read from each file's header (`layering-scan.py`).
+      # `fast_fields` imports only Mathlib, CompPoly and itself; an indented import line counts too.
+      - name: Keep each project to the projects it requires, and the statements apart from the proofs
         run: |
-          ! grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake formal/common/Common/Statement formal/cost/Cost/Statement formal/iop/Iop/Statement formal/pcs/Pcs/Statement formal/isa/Isa/Statement formal/snark/Snark/Statement formal/zkvm/Zkvm/Statement formal/lean_xmss/LeanXmss/Statement formal/lean_sphincs/Sphincs/Statement formal/lean_da/LeanDa/Statement formal/guest/Guest/Statement formal/executable/Executable/Statement \
-              | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields)\.|(Common|Cost|Iop|Pcs|Isa|Snark|Zkvm|Guest|Sphincs|LeanDa|LeanXmss|Executable)\.Statement\.|all[[:space:]]+Guest\.Statement\.Data\.)' &&
+          python3 -I formal/tools/layering-scan.py formal
           ! grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake formal/fast_fields \
               | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(Mathlib|CompPoly|FastFields)\.'
       - name: Restore the Lake build
@@ -171,7 +168,9 @@ jobs:
             Common.indifferentiability Common.transfer Common.transfer2 \
             Common.keccak256_transfer Common.keccak256_transfer2 \
             Common.SufCma.rpm_le_romB Common.SufCma.stronglyUnforgeable_of_romBoundAdv \
-            Common.SeedDuplex.duplex_le 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+            Common.SeedDuplex.duplex_le Common.pathsOf_ideal2 Common.not_keccakNF_of_pad Common.keccakNF_blockTo \
+            Common.runK_relabel Common.runK_expand Common.isWeightBound_expand_iff "Common.run'_romImpl_evalDistEq_eager" \
+            Common.run_rerun 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
 
   lean-xmss-formalization:
     runs-on: ubuntu-latest

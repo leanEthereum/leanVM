@@ -2,7 +2,8 @@
 # Tests `lakefile-scan.py` on small project directories: each lakefile below but the first sets
 # `debug.skipKernelTC` for Lake, the TOML ones through escapes that a search of the text does not see.
 # Then `layering-scan.py` on three small projects, `c` requiring `b` requiring `a`: each imports what it
-# requires, directly or not, and the probes import what they do not.
+# requires, directly or not, and the probes import what they do not; the statements' imports; and
+# `escape-scan.py` on files that hide an escape behind a guillemet name or a path's end.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 work=$(mktemp -d)
@@ -41,6 +42,19 @@ expect_status 1 escaped_inline_table
 toml escaped_argument 'moreLeanArgs = ["-Ddeb\u0075g.skipKernel\u0054C=true"]'
 expect_status 1 escaped_argument
 grep -F "'-Ddebug.skipKernelTC=true'" "$work/escaped_argument.out"
+
+# `lean`'s own options that trust code or load it, in its and its server's arguments
+toml lean_args_clean 'moreLeanArgs = ["-DmaxHeartbeats=400000"]'
+expect_status 0 lean_args_clean
+toml trust_level 'moreLeanArgs = ["--trust=0"]'
+expect_status 1 trust_level
+grep -F "a \`lean\` argument that trusts or loads code" "$work/trust_level.out"
+toml trust_short 'weakLeanArgs = ["-t", "0"]'
+expect_status 1 trust_short
+toml plugin 'moreServerArgs = ["--plugin=x.so"]'
+expect_status 1 plugin
+toml plugin_escaped 'moreLeanArgs = ["--pl\u0075gin", "x.so"]'
+expect_status 1 plugin_escaped
 
 # Lake reads a `lakefile.lean` before the `lakefile.toml` beside it.
 toml lean_lakefile ''
@@ -103,4 +117,57 @@ printf '\n[[lean_lib]]\nname = "BExtra"\nglobs = ["A.+"]\n' >> "$work/layering_s
 expect_status 1 layering_shared_root layering-scan.py
 grep -F "the module root \`A\` is also a's" "$work/layering_shared_root.out"
 
-echo "lakefile-scan, layering-scan: all cases behave"
+# a guillemet name is a name: `«/-»` opens no comment hiding the import after it
+layered layering_guillemet
+printf 'module\n\npublic import A.«/-»\nimport C.X\n' > "$work/layering_guillemet/b/B/Y.lean"
+expect_status 1 layering_guillemet layering-scan.py
+grep -F "b/B/Y.lean:4: imports C.X, of c, which b does not require" "$work/layering_guillemet.out"
+
+# a statement imports Mathlib, VCVio, CompPoly, FastFields and statements; `import all` only of the
+# guest's data, from the guest's statement
+statements() {
+  layered "$1"
+  project "$1" guest Guest c
+  mkdir -p "$work/$1/a/A/Statement" "$work/$1/c/C/Statement" "$work/$1/guest/Guest/Statement/Data"
+  printf 'module\n\npublic import Mathlib.Data.Nat.Basic\npublic import VCVio\n' > "$work/$1/a/A/Statement/S.lean"
+  printf 'module\n\npublic import A.Statement.S\n-- import C.X\npublic import CompPoly\n' \
+    > "$work/$1/c/C/Statement/S.lean"
+  printf 'module\n\npublic import C.Statement.S\nimport all Guest.Statement.Data.Bytecode\n' \
+    > "$work/$1/guest/Guest/Statement/T.lean"
+}
+statements statements_clean
+expect_status 0 statements_clean layering-scan.py
+
+statements statement_proof
+printf 'module\n\npublic import A.Statement.S\npublic\n  import  C.X\n' > "$work/statement_proof/c/C/Statement/P.lean"
+expect_status 1 statement_proof layering-scan.py
+grep -F "c/C/Statement/P.lean:5: a statement imports C.X" "$work/statement_proof.out"
+
+statements statement_import_all
+printf 'module\n\nimport all A.Statement.S\n' > "$work/statement_import_all/c/C/Statement/P.lean"
+printf 'module\n\nimport all Guest.Statement.Data.Bytecode\n' > "$work/statement_import_all/c/C/Statement/Q.lean"
+expect_status 1 statement_import_all layering-scan.py
+grep -F "c/C/Statement/P.lean:3: a statement imports all of A.Statement.S" "$work/statement_import_all.out"
+grep -F "c/C/Statement/Q.lean:3: a statement imports all of Guest.Statement.Data.Bytecode" \
+  "$work/statement_import_all.out"
+
+# `escape-scan.py`: `expect_status EXPECTED NAME escape-scan.py` on `$work/NAME`, a git work tree
+escapes() {
+  rm -rf "${work:?}/$1"
+  mkdir -p "$work/$1/executable/Executable/Prover/Fast"
+  git -C "$work/$1" init -q
+  printf '%s\n' "$2" > "$work/$1/$3"
+}
+escapes escape_clean 'def «x» := 0 -- sorry' X.lean
+expect_status 0 escape_clean escape-scan.py
+escapes escape_guillemet 'def «/-» := 0
+theorem t : True := sorry' X.lean
+expect_status 1 escape_guillemet escape-scan.py
+grep -F "X.lean:2: theorem t : True := sorry" "$work/escape_guillemet.out"
+escapes escape_modify_env 'run_cmd Lean.modifyEnv id' X.lean
+expect_status 1 escape_modify_env escape-scan.py
+# the fast copy's `setEnv` is allowed at its path in this tree only, not at any path ending as it does
+escapes escape_copy_elsewhere 'run_cmd Lean.setEnv (← Lean.getEnv)' executable/Executable/Prover/Fast/Copy.lean
+expect_status 1 escape_copy_elsewhere escape-scan.py
+
+echo "lakefile-scan, layering-scan, escape-scan: all cases behave"

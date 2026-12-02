@@ -13,10 +13,14 @@ Fails, listing each hit as `file:line: import`, on:
 * an import, in a `.lean` file under `FORMAL_DIR/P` (its tests, executables and scripts included), of a
   root of a project `P` does not require: Lake builds it in a workspace that holds that project
   (`guest`'s), never in `P`'s own;
-* a root two projects declare, and a local `require` that names no project.
+* a root two projects declare, and a local `require` that names no project;
+* in a statement, a file under `FORMAL_DIR/P/R/Statement/` (`R` a root of `P`), an import of anything but
+  Mathlib, VCVio, CompPoly, FastFields and the projects' statements (`R'.Statement.*`), and an `import all`
+  of anything but the guest's data (`Guest.Statement.Data.*`, from the guest's statement alone).
 
 The imports are read from each file's header (`module`, then `public`, `meta`, `import`, `all` and the
-module names), past comments, so an `import` in a docstring passes. With `PATH`s, only the files under
+module names), past comments, so an `import` in a docstring passes; guillemet names (`A.«/-»`) are names,
+not comments. With `PATH`s, only the files under
 them are searched. Directories named `.lake` are not searched. `check-all.sh` runs it on each project it
 checks, and the CI on every one; `bash tools/test-lakefile-scan.sh` tests it.
 """
@@ -25,8 +29,12 @@ import re
 import sys
 import tomllib
 
-IDENT = re.compile(r"(?:«[^»]*»|[^\s«»/()\[\]{},:;\-][^\s«»/()\[\]{},:;]*)(?:\.(?:«[^»]*»|[^\s.«»/()\[\]{},:;]+))*")
+IDENT = re.compile(r"(?:«[^»]*»|[^\s.«»/()\[\]{},:;\-][^\s.«»/()\[\]{},:;]*)(?:\.(?:«[^»]*»|[^\s.«»/()\[\]{},:;]+))*")
 HEADER_WORDS = {"module", "public", "private", "meta", "all"}
+# What a statement may import besides the projects' statements.
+STATEMENT_EXTERNAL = {"Mathlib", "VCVio", "CompPoly", "FastFields"}
+# The guest's data, the one `import all` of a statement, and the statement that may write it.
+DATA, DATA_IMPORTER = "Guest.Statement.Data.", os.path.join("guest", "Guest", "Statement")
 
 
 def projects(formal: str) -> list[str]:
@@ -87,7 +95,8 @@ def read_lakefiles(formal: str) -> tuple[dict[str, str], dict[str, set[str]], li
 
 
 def strip_comments(text: str) -> str:
-    """The text with comments blanked, lines kept (a comment still open at the end blanked too)."""
+    """The text with comments blanked, lines kept (a comment still open at the end blanked too);
+    a guillemet name (`«/-»`) is kept whole."""
     out = []
     i, n, depth = 0, len(text), 0
     while i < n:
@@ -112,14 +121,19 @@ def strip_comments(text: str) -> str:
             j = n if j < 0 else j
             out.append(" " * (j - i))
             i = j
+        elif text[i] == "«":
+            j = text.find("»", i + 1)
+            j = n if j < 0 else j + 1
+            out.append(text[i:j])
+            i = j
         else:
             out.append(text[i])
             i += 1
     return "".join(out)
 
 
-def header_imports(path: str) -> list[tuple[int, str]]:
-    """The modules the header imports, with their lines."""
+def header_imports(path: str) -> list[tuple[int, str, bool]]:
+    """The modules the header imports, with their lines and whether `import all`."""
     size = 1 << 12
     with open(path, encoding="utf-8", errors="replace") as f:
         text = f.read(size)
@@ -132,10 +146,10 @@ def header_imports(path: str) -> list[tuple[int, str]]:
             size *= 2
 
 
-def parse_header(code: str) -> tuple[list[tuple[int, str]], bool]:
+def parse_header(code: str) -> tuple[list[tuple[int, str, bool]], bool]:
     """The header's imports, and whether the header ended within `code` (a token after it)."""
     imports = []
-    pos, n, expect_name = 0, len(code), False
+    pos, n, expect_name, all_ = 0, len(code), False, False
     while True:
         while pos < n and code[pos].isspace():
             pos += 1
@@ -146,9 +160,11 @@ def parse_header(code: str) -> tuple[list[tuple[int, str]], bool]:
             return imports, True
         word = m.group(0)
         if expect_name:
-            if word != "all":
-                imports.append((code.count("\n", 0, pos) + 1, word))
-                expect_name = False
+            if word == "all":
+                all_ = True
+            else:
+                imports.append((code.count("\n", 0, pos) + 1, word, all_))
+                expect_name, all_ = False, False
         elif word == "import":
             expect_name = True
         elif word not in HEADER_WORDS:
@@ -180,10 +196,21 @@ def scan(formal: str, paths: list[str]) -> list[str]:
             hits.append(f"{top}: not in a project of {formal}")
             continue
         for path in lean_files(top):
-            for line, module in header_imports(path):
+            parts = os.path.relpath(os.path.abspath(path), formal_abs).split(os.sep)
+            statement = len(parts) > 3 and owner.get(parts[1]) == project and parts[2] == "Statement"
+            for line, module, all_ in header_imports(path):
                 q = owner.get(first(module))
                 if q is not None and q not in closure[project]:
                     hits.append(f"{path}:{line}: imports {module}, of {q}, which {project} does not require")
+                if not statement:
+                    continue
+                names = module.split(".")
+                if not (first(module) in STATEMENT_EXTERNAL or (q is not None and names[1:2] == ["Statement"])):
+                    hits.append(f"{path}:{line}: a statement imports {module}, neither Mathlib, VCVio, CompPoly, "
+                                f"FastFields nor a statement")
+                if all_ and not (module.startswith(DATA) and os.path.join(*parts[:3]) == DATA_IMPORTER):
+                    hits.append(f"{path}:{line}: a statement imports all of {module}: only the guest's statement "
+                                f"imports all, of its data ({DATA}*)")
     return hits
 
 
