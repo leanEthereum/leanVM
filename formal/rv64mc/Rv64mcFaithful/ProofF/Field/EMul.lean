@@ -33,9 +33,9 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Li
     EMulC env p i need := by
   have hC' := keepAbove hC
   rv_autoTH hp with [hL] using [hC']
-  · have f1 := frameW_of hret1_14
-    have f2 := frameW_of hret2_14
-    have f3 := frameW_of hret3_14
+  · have f1 : FrameW _ _ _ := hret1_14
+    have f2 : FrameW _ _ _ := hret2_14
+    have f3 : FrameW _ _ _ := hret3_14
     show FrameW _ _ _
     rv_frameTH
     all_goals simp only [hpre_2]; exact stackW_sub 80 rfl (by omega)
@@ -58,3 +58,7 @@ end Rv64mc.ProofF.Field.EMul
 /-- info: 'Rv64mc.ProofF.Field.EMul.total_image' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.ProofF.Field.EMul.total_image
+
+/-- info: 'Rv64mc.ProofF.Field.EMul.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.ProofF.Field.EMul.total

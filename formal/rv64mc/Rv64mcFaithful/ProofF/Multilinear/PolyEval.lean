@@ -18,12 +18,11 @@
   * `body`, `total`, `total_image`
 -/
 
-import Rv64mcFaithful.ProofF.Multilinear.Slice
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Slice
 import Rv64mcFaithful.ProofF.Field.Clmul
 import Rv64mcFaithful.ProofF.Shared.Contracts.Field
 import Rv64mcFaithful.ProofF.Shared.Lemmas.Exec
 import Rv64mcFaithful.ProofF.Shared.Lemmas.FieldBlocks
-import Rv64mc.Proof.Multilinear.PolyEval
 import Rv64mc.GenF.Link.Verifier.Multilinear
 import Rv64mc.TacticH.SymTH
 
@@ -31,7 +30,6 @@ namespace Rv64mc.ProofF.Multilinear.PolyEval
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Spec.Field Rv64mc.ProofF.Shared
 open Rv64mc.ProofF.Shared.Contracts (ClmulC PolyEvalC ESliceH)
-open Rv64mc.Proof.Multilinear.PolyEval (hor hor_step hor_len hor_zero step_limbs back_ptr exit_iff start_ptr)
 open Rv64mc.GenF.Verifier.Multilinear.PolyEval (Link tmpl)
 
 /-- The loop's head (label 48) about to read coefficient `j`. -/
@@ -67,8 +65,7 @@ theorem body {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Lin
   have hC' := keepAbove hC
   refine Total.loop (I := rvIsa) (Inv env cs pt ret top regs m) fun j R M hI ih => ?_
   obtain ⟨hj, -, -, -, -, -, -, -, hF, -, hcode, hkeep⟩ := id hI
-  have hb := hs.1.2.1
-  simp only [List.length_map, Layouts.E.byteSize] at hb
+  have hb := hs.bound
   have hval : ((Model.limbs (hor cs pt j)).1, (Model.limbs (hor cs pt j)).2) =
       ((Model.eMul (Model.limbs (hor cs pt (j + 1))) (Model.limbs pt)).1 ^^^ (Model.limbs cs[j]).1,
         (Model.eMul (Model.limbs (hor cs pt (j + 1))) (Model.limbs pt)).2 ^^^ (Model.limbs cs[j]).2) := by
@@ -95,18 +92,18 @@ theorem body {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Lin
       rw [this, e8, eMul_eq_halves]
       field_norm
       ac_rfl
-    · have f1 := frameW_of hret1_14
-      have f2 := frameW_of hret2_14
-      have f3 := frameW_of hret3_14
+    · have f1 : FrameW _ _ _ := hret1_14
+      have f2 : FrameW _ _ _ := hret2_14
+      have f3 : FrameW _ _ _ := hret3_14
       rv_frameTH
       all_goals exact stackW_sub 112 rfl (by omega)
     · rw [hret3_19, hret2_19, hret1_19, hcode]
     · intro a ha
       rw [hret3_18 a ha, hret2_18 a ha, hret1_18 a ha, hkeep a ha]
   · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  · have f1 := frameW_of hret1_14
-    have f2 := frameW_of hret2_14
-    have f3 := frameW_of hret3_14
+  · have f1 : FrameW _ _ _ := hret1_14
+    have f2 : FrameW _ _ _ := hret2_14
+    have f3 : FrameW _ _ _ := hret3_14
     show FrameW _ _ _
     rv_frameTH
     · rw [h2]; exact fun _ h => h
@@ -132,23 +129,23 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Li
   intro cs pt
   have hC' := keepAbove hC
   rv_autoTH hp with [hL] using [hC']
-  all_goals have hb := hpre_6.1
-  all_goals simp only [List.length_map, Layouts.E.byteSize] at hb
+  all_goals have hb := hpre_6
+  all_goals simp only [List.length_map, GenF.Layouts.E.byteSize] at hb
   · show FrameW _ _ _
     rv_frameTH
   iterate 2
     have h0 : cs = [] := List.length_eq_zero_iff.1 (by
       have := congrArg BitVec.toNat hc
-      rw [List.length_map, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
       exact this)
     subst h0
     simp [Model.polyEvalRust, Model.limbs_zero, Model.eZero]
-  have h0 : cs.length ≠ 0 := fun h => hc (by rw [List.length_map, h])
+  have h0 : cs.length ≠ 0 := fun h => hc (by rw [h])
   rw [hpre_2] at hpre_8
-  refine body (top := top) hp hL hC hn ⟨⟨hpre_5, hpre_6⟩, hpre_7, hpre_8⟩ hpre_3 hpre_11 hpre_12 hk hpre_2
+  refine body (top := top) hp hL hC hn ⟨hpre_5, ⟨hpre_6, hpre_7⟩, hpre_8⟩ hpre_3 hpre_11 hpre_12 hk hpre_2
     (cs.length - 1) _ _ ?_
   refine ⟨by omega, rfl, rfl, rfl, rfl, ?_, ?_, ?_, ?_, ?_, ?_, fun _ _ => rfl⟩
-  · rw [List.length_map]; exact start_ptr (by omega) (by omega)
+  · exact start_ptr (by omega) (by omega)
   · rw [show cs.length - 1 + 1 = cs.length by omega, hor_len, Model.limbs_zero]; rfl
   · rw [show cs.length - 1 + 1 = cs.length by omega, hor_len, Model.limbs_zero]; rfl
   · rv_frameTH
@@ -170,3 +167,7 @@ end Rv64mc.ProofF.Multilinear.PolyEval
 -/
 #guard_msgs in
 #print axioms Rv64mc.ProofF.Multilinear.PolyEval.total_image
+
+/-- info: 'Rv64mc.ProofF.Multilinear.PolyEval.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.ProofF.Multilinear.PolyEval.total

@@ -19,7 +19,7 @@
   * the tactic `field_norm`
 -/
 
-import Rv64mc.Proof.Field.U128
+import Rv64mcFaithful.ProofF.Shared.Lemmas.FieldModel
 
 namespace Rv64mc.ProofF.Shared
 
@@ -75,3 +75,15 @@ macro "field_norm" : tactic => `(tactic| (
     BitVec.xor_zero, BitVec.zero_xor, BitVec.zero_shiftLeft, BitVec.or_zero, BitVec.zero_or]))
 
 end Rv64mc.ProofF.Shared
+
+/-- info: 'Rv64mc.ProofF.Shared.hi128_clmul_shr63' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.ProofF.Shared.hi128_clmul_shr63
+
+/-- info: 'Rv64mc.ProofF.Shared.eMul_eq_halves' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.ProofF.Shared.eMul_eq_halves
+
+/-- info: 'Rv64mc.ProofF.Shared.eMul_eq_halves'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.ProofF.Shared.eMul_eq_halves'

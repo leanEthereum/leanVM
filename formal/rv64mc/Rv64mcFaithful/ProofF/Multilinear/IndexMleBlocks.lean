@@ -4,11 +4,11 @@
   **Block lemmas for `index_mle`**: the faithful image keeps only the first limb of `index_mle`'s running power `g`
   of `GEN`, whose second limb is zero (`GEN`'s is, and `E::square` keeps it so: `eSquare_snd_zero`). So its product
   `c * (1 + g)` takes two carry-less products (`clmul_zero_right` drops the third), and its square of `g` is
-  `Model.eSquare` of `(g0, 0)` with the second operand's spreads gone (`eSquare_fst_zero`).
+  `Model.eSquare` of `(g0, 0)` with the second operand's spreads gone.
 
   ## Main results
 
-  * `clmul_zero_right`, `eSquare_snd_zero`, `eSquare_fst_zero`, `eSquare_fst_spread`
+  * `clmul_zero_right`, `eSquare_snd_zero`, `eSquare_fst_spread`
   * `limbs_one_add`: `1 + x`'s limbs in the code's order
 -/
 
@@ -37,15 +37,6 @@ theorem eSquare_snd_zero (a : BitVec 64) : (Model.eSquare (a, 0#64)).2 = 0#64 :=
   decide +kernel
 
 theorem sprU_zero : sprU 0#64 = 0#64 := by decide +kernel
-
-/-- **The square of `(g0, 0)`'s first limb**, as `index_mle` computes it. -/
-theorem eSquare_fst_zero (g : BitVec 64) : (Model.eSquare (g, 0#64)).1 =
-    let H := sprU (g >>> 32 &&& 0xffffffff#64) &&& 0x5555555555555555#64
-    let L := sprU (g &&& 0xffffffff#64) &&& 0x5555555555555555#64
-    let v := H ^^^ (H >>> 61 ||| H >>> 60)
-    L ^^^ v ^^^ v <<< 1 ^^^ v <<< 3 ^^^ v <<< 4 := by
-  rw [eSquare_fst]
-  simp only [BitVec.zero_ushiftRight, BitVec.zero_and, sprU_zero, BitVec.xor_zero]
 
 /-- **The square of `(g0, 0)`'s first limb** on `spread g0`'s words, with the high word's top-bit term dropped
 and its two spill terms joined by `|||` (their bits are disjoint), as the code computes it. -/

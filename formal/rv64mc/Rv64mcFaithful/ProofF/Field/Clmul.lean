@@ -18,15 +18,13 @@
 
 import Rv64mcFaithful.ProofF.Shared.Contracts.Field
 import Rv64mcFaithful.ProofF.Shared.Lemmas.Exec
-import Rv64mc.Proof.Field.U128
-import Rv64mc.Proof.Field.Reverse
-import Rv64mc.Proof.Field.ClmulLow
+import Rv64mcFaithful.ProofF.Shared.Lemmas.FieldModel
 import Rv64mc.GenF.Link.Verifier.Field
 import Rv64mc.TacticH.SymTH
 
 namespace Rv64mc.ProofF.Field.Clmul
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Field Rv64mc.Proof.Field.ClmulLow Rv64mc.ProofF.Shared
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Field Rv64mc.ProofF.Shared
 open Rv64mc.ProofF.Shared.Contracts (ClmulC)
 open Rv64mc.GenF.Verifier.Field.Clmul (Link tmpl)
 
@@ -78,3 +76,7 @@ end Rv64mc.ProofF.Field.Clmul
 /-- info: 'Rv64mc.ProofF.Field.Clmul.total_image' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.ProofF.Field.Clmul.total_image
+
+/-- info: 'Rv64mc.ProofF.Field.Clmul.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.ProofF.Field.Clmul.total
