@@ -107,12 +107,42 @@ fn lean_constants_match_rust() {
     for (file, source, name, value) in [
         (LEAN_VERIFIER, &parameters, "minLogStack", MIN_STACKED_LOG),
         (LEAN_VERIFIER, &parameters, "maxLogStack", MAX_STACKED_LOG),
-        (LEAN_GRINDING, &grinding, "securityBits", verifier::SECURITY_BITS as usize),
-        (LEAN_VERIFIER, &parameters, "queryGrindingBits", verifier::QUERY_GRINDING_BITS as usize),
-        (LEAN_VERIFIER, &parameters, "foldGrindingBits", verifier::FOLD_GRINDING_BITS as usize),
-        (LEAN_VERIFIER, &parameters, "batchGrindingBits", verifier::BATCH_GRINDING_BITS as usize),
-        (LEAN_VERIFIER, &parameters, "oodGrindingBits", verifier::OOD_GRINDING_BITS as usize),
-        (LEAN_VERIFIER, &parameters, "maxStackedClaims", verifier::MAX_STACKED_CLAIMS),
+        (
+            LEAN_GRINDING,
+            &grinding,
+            "securityBits",
+            verifier::SECURITY_BITS as usize,
+        ),
+        (
+            LEAN_VERIFIER,
+            &parameters,
+            "queryGrindingBits",
+            verifier::QUERY_GRINDING_BITS as usize,
+        ),
+        (
+            LEAN_VERIFIER,
+            &parameters,
+            "foldGrindingBits",
+            verifier::FOLD_GRINDING_BITS as usize,
+        ),
+        (
+            LEAN_VERIFIER,
+            &parameters,
+            "batchGrindingBits",
+            verifier::BATCH_GRINDING_BITS as usize,
+        ),
+        (
+            LEAN_VERIFIER,
+            &parameters,
+            "oodGrindingBits",
+            verifier::OOD_GRINDING_BITS as usize,
+        ),
+        (
+            LEAN_VERIFIER,
+            &parameters,
+            "maxStackedClaims",
+            verifier::MAX_STACKED_CLAIMS,
+        ),
     ] {
         assert!(
             source.contains(&format!("def {name} : ℕ := {value}\n")),
