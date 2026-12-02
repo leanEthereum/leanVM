@@ -174,9 +174,9 @@ def CommittedPin : Prop :=
 /-- **P11b to P11d at the head's cut**: from the first claim, the tables and the output words, the layers and the
 openings match `formal/`'s rest, ending in `KOut`. -/
 def KecRest {C : X86.Pilot.Prove2Model.Callees} (Kd : KecDeps C) (wt : C.Wt) (cl : C.Cl) (cols : Array (Array K))
-    (τ : ℕ) (ev : List (List E × List E)) : Prop :=
+    (τ : ℕ) (ev : List (List E × List E)) (ts : Trees) : Prop :=
   ∀ seg rl : List V, seg.length = keccakSegmentBits → rl.length = keccakLaneBits →
-    Match (fun o k' (_ : Unit) nt => KOut (colK cols) τ o k' ∧ 1 ≤ nt) 1 false
+    Match (fun o k' (_ : Unit) nt => KOut (colK cols) τ o k' ∧ nt = ts) ts false
       (fromHead Kd.callees (Kd.wk wt) (Kd.sh wt) (Kd.cm wt) (Kd.inst cl)
         (outputWordsM (Kd.sh wt) (Kd.cm wt) (Kd.inst cl) (wordWeightsM (Kd.sh wt) (firstM (Kd.inst cl) seg rl))).1
         (wordWeightsM (Kd.sh wt) (firstM (Kd.inst cl) seg rl)) 0 (firstM (Kd.inst cl) seg rl) (tablesM (Kd.sh wt)))
@@ -200,8 +200,9 @@ theorem stackLog_eq {sh : Shape} (h : sh.segments = keccakSegments) : sh.stackLo
 committed outputs' value), then `KecRest`. -/
 theorem head_match {C : X86.Pilot.Prove2Model.Callees} (Kd : KecDeps C) (hc : CommittedPin) {wt : C.Wt} {cl : C.Cl}
     {cols : Array (Array K)} {τ : ℕ} {ev : List (List E × List E)}
-    (hf : KecFacts Kd wt cl cols τ (ev.getD opKeccak ([], [])).1) (hr : KecRest Kd wt cl cols τ ev) :
-    Match (fun o k' (_ : Unit) nt => KOut (colK cols) τ o k' ∧ 1 ≤ nt) 1 false (Kd.prove wt cl)
+    (hf : KecFacts Kd wt cl cols τ (ev.getD opKeccak ([], [])).1) {ts : Trees}
+    (hr : KecRest Kd wt cl cols τ ev ts) :
+    Match (fun o k' (_ : Unit) nt => KOut (colK cols) τ o k' ∧ nt = ts) ts false (Kd.prove wt cl)
       (verifyKeccak τ (ev.getD opKeccak ([], [])).1 (lanesK ev))
       (keccakProve (colK cols) (τ - 4) (ev.getD opKeccak ([], [])).1 (lanesK ev)) := by
   have hlen : (Kd.inst cl).length = (Kd.sh wt).nLog := by rw [hf.instLen, hf.nLog]
@@ -229,8 +230,8 @@ theorem keccak_match {D : Deps} {G : Guest} (Kd : KecDeps D.C) (hK : KecIs D.C K
     (En : Env D G) (cl : D.C.Cl) (ev' ev : List (List E × List E))
     (hev : ev'.getD opKeccak ([], []) = ev.getD opKeccak ([], []))
     (hf : KecFacts Kd (D.C.noVirt En.wt) cl En.W.cols (tauK En.W.layout) (ev.getD opKeccak ([], [])).1)
-    (hr : KecRest Kd (D.C.noVirt En.wt) cl En.W.cols (tauK En.W.layout) ev) :
-    Match (fun o k' kc nt => kRel En o k' kc ∧ 1 ≤ nt) 1 false (D.C.keccak (D.C.noVirt En.wt) cl)
+    (hr : KecRest Kd (D.C.noVirt En.wt) cl En.W.cols (tauK En.W.layout) ev En.trees0) :
+    Match (fun o k' kc nt => kRel En o k' kc ∧ nt = En.trees0) En.trees0 false (D.C.keccak (D.C.noVirt En.wt) cl)
       (keccakPhase En.W.layout ev')
       (Script.alongside (keccakPhase En.W.layout ev)
         (keccakPhaseProve (En.W.layout.tableLogHeights.getD opKeccak 0) En.W.cols ev)) := by
@@ -249,9 +250,9 @@ theorem keccak_field {D : Deps} {G : Guest} (Kd : KecDeps D.C) (hK : KecIs D.C K
     (hcl : ∀ En bu bus' bus cl ev' ev, buR En bu bus' bus → clR En cl ev' ev →
       ev'.getD opKeccak ([], []) = ev.getD opKeccak ([], []) ∧
       KecFacts Kd (D.C.noVirt En.wt) cl En.W.cols (tauK En.W.layout) (ev.getD opKeccak ([], [])).1 ∧
-      KecRest Kd (D.C.noVirt En.wt) cl En.W.cols (tauK En.W.layout) ev) :
+      KecRest Kd (D.C.noVirt En.wt) cl En.W.cols (tauK En.W.layout) ev En.trees0) :
     ∀ (En : Env D G) bu bus' bus cl ev' ev, buR En bu bus' bus → clR En cl ev' ev →
-      Match (fun o k' kc nt => kRel En o k' kc ∧ 1 ≤ nt) 1 false (D.C.keccak (D.C.noVirt En.wt) cl)
+      Match (fun o k' kc nt => kRel En o k' kc ∧ nt = En.trees0) En.trees0 false (D.C.keccak (D.C.noVirt En.wt) cl)
         (keccakPhase En.W.layout ev')
         (Script.alongside (keccakPhase En.W.layout ev)
           (keccakPhaseProve (En.W.layout.tableLogHeights.getD opKeccak 0) En.W.cols ev)) := by

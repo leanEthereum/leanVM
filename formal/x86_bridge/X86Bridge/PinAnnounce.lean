@@ -67,12 +67,13 @@ def ReadsTo {γ : Type} : VerifierProgram γ → List E → γ → Prop
 
 /-- **Sends match reads**: the model's sends of `xs` beside the script's sends of their values, against a program
 that reads those values and returns `a`. -/
-theorem match_sendAll {γ : Type} {nt : Nat} {a : γ} :
+theorem match_sendAll {γ : Type} {nt : Trees} {a : γ} :
     ∀ (xs : List V) (P : VerifierProgram γ), ReadsTo P (xs.map vE) a →
-      Match (fun (_ : Unit) a' (_ : Unit) _ => a' = a) nt false (Mv.sendAll xs) P (Script.sendList (xs.map vE))
+      Match (fun (_ : Unit) a' (_ : Unit) ts => a' = a ∧ ts = nt) nt false (Mv.sendAll xs) P
+        (Script.sendList (xs.map vE))
   | [], P, h => by
     cases P with
-    | ret a' => exact Match.ret h
+    | ret a' => exact Match.ret ⟨h, rfl⟩
     | _ => exact absurd h id
   | x :: xs, P, h => by
     cases P with

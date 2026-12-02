@@ -97,7 +97,7 @@ theorem sim_grindE0 : Sim (fun _ _ => True) (Mv.grindE 0) (Script.ret ()) := .gr
 /-- **A simulation of a script that follows the verifier is a `Match`**: the Rust's moves are the verifier's beside
 `alongside`, the results related through the script's. `held` only before a sample. -/
 theorem match_of_sim {α β γ : Type} [Inhabited γ] {R : α → β → Prop} {R' : Commits → β → γ → Prop}
-    {Q : α → γ → γ → Nat → Prop} {nt : Nat} {cs : Commits}
+    {Q : α → γ → γ → Trees → Prop} {nt : Trees} {cs : Commits}
     (hQ : ∀ a b c, R a b → R' cs b c → Q a c c nt)
     {M : Mv α} {S : Script β} (hs : Sim R M S) :
     ∀ {P : VerifierProgram γ}, Follows R' S P cs → ∀ {held : Bool}, (held = false ∨ ∃ k, M = .sample k) →
@@ -180,8 +180,8 @@ theorem alongside_corr {β β' γ : Type} [Inhabited γ] {R : β → β' → Pro
   | .query _, .commit _ _, h, _ => h.elim
 
 /-- A `Match` with the Rust's moves mapped: the results through `f`. -/
-theorem match_map {α α' γ β : Type} {Q : α' → γ → β → Nat → Prop} (f : α → α') :
-    ∀ {nt : Nat} {held : Bool} {M : Mv α} {P : VerifierProgram γ} {S : Script β},
+theorem match_map {α α' γ β : Type} {Q : α' → γ → β → Trees → Prop} (f : α → α') :
+    ∀ {nt : Trees} {held : Bool} {M : Mv α} {P : VerifierProgram γ} {S : Script β},
       Match (fun a a' b nt => Q (f a) a' b nt) nt held M P S → Match Q nt held (M.bind fun a => .ret (f a)) P S := by
   intro nt held M P S h
   induction h with

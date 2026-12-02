@@ -46,8 +46,8 @@ theorem bus_match_open {D : X86.Model.LeanVmCore.Prover.Deps} {G : X86.Pilot.Nod
     {blk : D.C.Wt → List (List Blk)} {cls : D.C.In → D.C.Wt → List (List (BitVec 64))} {toB : Out → D.C.Bu}
     (hB : BalanceIs D blk cls toB) (hI : ∀ E : Env D G, BusInput E.W.layout E.W.cols ⟨blk E.wt, cls E.x E.wt⟩)
     (hO : ∀ E : Env D G, BusOpen E.W.layout E.W.cols ⟨blk E.wt, cls E.x E.wt⟩) :
-    ∀ E : Env D G, Match (fun bu bus' bus nt => buRel toB E bu bus' bus ∧ 1 ≤ nt) 1 false (D.C.balance E.x E.wt)
-      (verifyBusBalance computedBytecodeValue E.W.layout)
+    ∀ E : Env D G, Match (fun bu bus' bus nt => buRel toB E bu bus' bus ∧ nt = E.trees0) E.trees0 false
+      (D.C.balance E.x E.wt) (verifyBusBalance computedBytecodeValue E.W.layout)
       (Script.alongside (verifyBusBalance computedBytecodeValue E.W.layout) (busFast E.W.layout E.W.cols)) :=
   bus_match hB fun E => busPins_of (hI E) (hO E)
 

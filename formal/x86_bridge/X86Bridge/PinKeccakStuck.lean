@@ -44,8 +44,8 @@ inductive NoGS {α : Type} : Mv α → Prop where
   | hint {ps : List X86.Pilot.StackOpenModel.Path} {k : Mv α} (h : NoGS k) : NoGS (.hint ps k)
 
 /-- **No `Match` of a stuck script by a program without `grindS`.** -/
-theorem match_not_stuck {α γ β : Type} {Q : α → γ → β → Nat → Prop} {nt : Nat} {held : Bool} {M : Mv α}
-    {P : VerifierProgram γ} {S : Script β} (hm : Match Q nt held M P S) (hM : NoGS M) : ¬ Stuck S := by
+theorem match_not_stuck {α γ β : Type} {Q : α → γ → β → Trees → Prop} {nt : Trees} {held : Bool}
+    {M : Mv α} {P : VerifierProgram γ} {S : Script β} (hm : Match Q nt held M P S) (hM : NoGS M) : ¬ Stuck S := by
   revert hM
   induction hm with
   | ret _ => intro _ h; cases h
@@ -58,7 +58,10 @@ theorem match_not_stuck {α γ β : Type} {Q : α → γ → β → Nat → Prop
   | commit _ _ _ ih =>
     intro hM h
     cases hM with | send hM => cases hM with | send hM => cases h with | commit h => exact ih hM h
-  | query _ _ ih => intro hM h; cases hM with | hint hM => cases h with | query h => exact ih [] hM (h [])
+  | query hi _ ih =>
+    intro hM h
+    obtain ⟨r, hr⟩ := answerT_some _ hi
+    cases hM with | hint hM => cases h with | query h => exact ih r hr hM (h r)
 
 /-! ## Stuck scripts -/
 
@@ -126,16 +129,16 @@ theorem keccakProve_stuck (col : ℕ → K) (P : ℕ) (inst output : List E) :
   exact .send (layersProve_stuck col P 0 _ _ _)
 
 /-- **No model program without `grindS` matches the raw Keccak script.** -/
-theorem no_match_keccak {α γ : Type} {Q : α → γ → Unit → Nat → Prop} {nt : Nat} {held : Bool} {M : Mv α}
-    {P : VerifierProgram γ} (τ : ℕ) (cols : Array (Array K)) (ev : List (List E × List E)) (hM : NoGS M) :
+theorem no_match_keccak {α γ : Type} {Q : α → γ → Unit → Trees → Prop} {nt : Trees} {held : Bool}
+    {M : Mv α} {P : VerifierProgram γ} (τ : ℕ) (cols : Array (Array K)) (ev : List (List E × List E)) (hM : NoGS M) :
     ¬ Match Q nt held M P (keccakPhaseProve τ cols ev) :=
   fun hm => match_not_stuck hm hM (keccakProve_stuck _ _ _ _)
 
 /-! ## `grindS` beside `grind_sample` -/
 
 /-- **A `grindS` then a sample matches `formal/`'s `grind_sample` and its challenge.** -/
-theorem match_grindSample {α γ β : Type} {Q : α → γ → β → Nat → Prop} {nt bits : Nat} (h0 : 0 < bits)
-    (h64 : bits < 64) {k : V → Mv α} {P : E → VerifierProgram γ} {S : E → Script β}
+theorem match_grindSample {α γ β : Type} {Q : α → γ → β → Trees → Prop} {nt : Trees} {bits : Nat}
+    (h0 : 0 < bits) (h64 : bits < 64) {k : V → Mv α} {P : E → VerifierProgram γ} {S : E → Script β}
     (h : ∀ c, Match Q nt false (k c) (P (vE c)) (S (vE c))) :
     Match Q nt false (.grindS bits (.sample k)) (.grind bits (.sample P)) ((Script.grindSample bits).bind S) := by
   unfold Script.grindSample
@@ -147,7 +150,7 @@ theorem layerBits_lt : grindingBits (productBits - 1) < 64 := by decide
 
 /-- **The obstruction is gone**: the layer's `grind_sample` is stuck, and a `grindS` matches it. -/
 theorem grindSample_matched : ∃ M : Mv V,
-    Match (fun (a : V) (a' b : E) (_ : Nat) => vE a = a' ∧ a' = b) 0 false M
+    Match (fun (a : V) (a' b : E) (_ : Trees) => vE a = a' ∧ a' = b) [] false M
       (.grind (grindingBits (productBits - 1)) (.sample .ret))
       ((Script.grindSample (grindingBits (productBits - 1))).bind Script.ret) ∧
     Stuck ((Script.grindSample (grindingBits (productBits - 1))).bind Script.ret) := by

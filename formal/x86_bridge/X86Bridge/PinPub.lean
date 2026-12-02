@@ -36,11 +36,11 @@ def piRel {D : Deps} {G : Guest} (E : Env D G) (rpi : X86.Model.V) (pub' pub : L
 
 /-- **P10** (`ProvePhases.pub` at `piR := piRel`). -/
 theorem pub_match {D : Deps} {G : Guest} (E : Env D G) :
-    Match (fun rpi pub' pub nt => piRel E rpi pub' pub ∧ 1 ≤ nt) 1 false
+    Match (fun rpi pub' pub nt => piRel E rpi pub' pub ∧ nt = E.trees0) E.trees0 false
       X86.Pilot.StackOpenModel.Mv.sampleE (publicInputPhase E.W.layout E.pd)
       (Script.alongside (publicInputPhase E.W.layout E.pd) Script.sampleE) := by
   rw [publicInputPhase_eq]
-  exact Match.sample fun _ => Match.ret ⟨⟨rfl, rfl⟩, Nat.le_refl 1⟩
+  exact Match.sample fun _ => Match.ret ⟨⟨rfl, rfl⟩, rfl⟩
 
 end X86Bridge.Pin
 

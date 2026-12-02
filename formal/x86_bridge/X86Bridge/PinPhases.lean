@@ -90,19 +90,19 @@ structure ProveOpen (D : Deps) : Type 1 where
   openSplit : ∀ cm w cls ring, D.C.openM cm w cls ring = (ringM cm w cls ring).bind (openRest cm w cls ring)
   /-- P8: the bus. -/
   bus : ∀ E : Env D guestP,
-    Match (fun bu bus' bus nt => buR E bu bus' bus ∧ 1 ≤ nt) 1 false (D.C.balance E.x E.wt)
+    Match (fun bu bus' bus nt => buR E bu bus' bus ∧ nt = E.trees0) E.trees0 false (D.C.balance E.x E.wt)
     (verifyBusBalance computedBytecodeValue E.W.layout)
     (Script.alongside (verifyBusBalance computedBytecodeValue E.W.layout) (busFast E.W.layout E.W.cols))
   /-- P9: the table sumcheck, with its grind and `xi`. -/
   table : ∀ (E : Env D guestP) bu bus' bus, buR E bu bus' bus →
-    Match (fun cl ev' ev nt => clR E cl ev' ev ∧ 1 ≤ nt) 1 false
+    Match (fun cl ev' ev nt => clR E cl ev' ev ∧ nt = E.trees0) E.trees0 false
       ((X86.Pilot.StackOpenModel.Mv.grindE (X86.Pilot.Prove2Model.grindBits (xiBase + 3 - 1))).bind fun _ =>
         X86.Pilot.StackOpenModel.Mv.sampleE.bind fun xi => D.C.table E.wt bu xi)
       (tablePhase E.W.layout bus')
       (Script.alongside (tablePhase E.W.layout bus) (tableFast E.W.cols E.W.layout.tableLogHeights bus))
   /-- P11: the Keccak reduction. -/
   keccak : ∀ (E : Env D guestP) bu bus' bus cl ev' ev, buR E bu bus' bus → clR E cl ev' ev →
-    Match (fun o k' kc nt => kR E o k' kc ∧ 1 ≤ nt) 1 false (D.C.keccak (D.C.noVirt E.wt) cl)
+    Match (fun o k' kc nt => kR E o k' kc ∧ nt = E.trees0) E.trees0 false (D.C.keccak (D.C.noVirt E.wt) cl)
       (keccakPhase E.W.layout ev')
       (Script.alongside (keccakPhase E.W.layout ev)
         (KeccakGkr.keccakPhaseProve (E.W.layout.tableLogHeights.getD opKeccak 0) E.W.cols ev))
@@ -110,7 +110,7 @@ structure ProveOpen (D : Deps) : Type 1 where
   ring : ∀ (E : Env D guestP) cm ood oodS bu bus' bus cl ev' ev rpi pub' pub o k' kc,
     cmRel (oodDeps D.C) E cm ood oodS →
     buR E bu bus' bus → clR E cl ev' ev → piRel E rpi pub' pub → kR E o k' kc →
-    Match (fun a rv rs nt => ringR E a rv rs ∧ 1 ≤ nt) 1 false
+    Match (fun a rv rs nt => ringR E a rv rs ∧ nt = E.trees0) E.trees0 false
       (ringM cm (D.C.noVirt E.wt)
         (D.C.slots (D.C.noVirt E.wt) bu cl rpi ++ (intoPcs o (D.C.qOff (D.C.noVirt E.wt))).1)
         (intoPcs o (D.C.qOff (D.C.noVirt E.wt))).2)
@@ -119,7 +119,7 @@ structure ProveOpen (D : Deps) : Type 1 where
   opening : ∀ (E : Env D guestP) cm ood oodS bu bus' bus cl ev' ev rpi pub' pub o k' kc a rv rs,
     cmRel (oodDeps D.C) E cm ood oodS →
     buR E bu bus' bus → clR E cl ev' ev → piRel E rpi pub' pub → kR E o k' kc → ringR E a rv rs →
-    Match (fun _ _ _ _ => True) 1 false
+    Match (fun _ _ _ _ => True) E.trees0 false
       (openRest cm (D.C.noVirt E.wt)
         (D.C.slots (D.C.noVirt E.wt) bu cl rpi ++ (intoPcs o (D.C.qOff (D.C.noVirt E.wt))).1)
         (intoPcs o (D.C.qOff (D.C.noVirt E.wt))).2 a)

@@ -69,12 +69,12 @@ given the root's pin and `stackLog ≤ maxLogStack` (`annRet_stackLog (P.annRet 
 theorem commit_match {D : Deps} {G : Guest} (root : D.C.Wt → Nat → Nat → Hash) (En : Env D G)
     (small : En.W.layout.stackLog ≤ Whir.maxLogStack)
     (hroot : RootOk (root En.wt (D.C.mu En.la) En.rate) (stackRoot En.W.layout.stackLog En.rate En.W.stack)) :
-    Match (fun _ _ _ nt => 1 ≤ nt) 0 false (commitMOf root En.wt (D.C.mu En.la) En.rate)
+    Match (fun _ _ _ nt => nt = En.trees0) [] false (commitMOf root En.wt (D.C.mu En.la) En.rate)
       (commitStack En.W.layout.stackLog En.rate)
       (Script.commitS (stackWordFast En.W.layout.stackLog En.rate En.W.stack)) := by
   obtain ⟨wd, hc⟩ := commitStack_eq ⟨witness_stackLog En.wit, small, En.rateOk.1, En.rateOk.2⟩
   rw [hc, commitMOf_eq]
-  exact Match.commit (vE_root0 hroot) (vE_root1 hroot) (Match.ret (Nat.le_refl 1))
+  exact Match.commit (vE_root0 hroot) (vE_root1 hroot) (Match.ret rfl)
 
 end X86Bridge.Pin
 

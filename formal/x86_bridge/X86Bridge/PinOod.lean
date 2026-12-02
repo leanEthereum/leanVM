@@ -159,7 +159,7 @@ theorem sbind_assoc {α β γ : Type} (S : Script α) (f : α → Script β) (g 
   | query k ih => simp only [Script.bind, ih]
 
 /-- **`sample_vec(n)` beside `n` samples**: each challenge read as `E` on both sides. -/
-theorem match_sampleN {α γ β : Type} {Q : α → γ → β → Nat → Prop} {nt : Nat} :
+theorem match_sampleN {α γ β : Type} {Q : α → γ → β → Trees → Prop} {nt : Trees} :
     ∀ (n : Nat) {held : Bool} (kM : List X86.Model.V → Mv α) (kP : List E → VerifierProgram γ)
       (kS : List E → Script β), (held = true → 0 < n) →
       (∀ zs : List X86.Model.V, zs.length = n → Match Q nt false (kM zs) (kP (zs.map vE)) (kS (zs.map vE))) →
@@ -205,7 +205,7 @@ theorem oodFast_eq (n : Nat) (stack : Array K) : oodFast n stack = .grind false 
 /-- **P7** (`ProvePhases.ood` at `O := oodDeps D.C`, `cmR := cmRel O`). -/
 theorem ood_match {D : Deps} {G : Guest} (O : OodDeps D.C) (hes : EqSumsOk O.eqSums) (En : Env D G)
     (hf : OodFacts O En) :
-    Match (fun cm ood oodS nt => cmRel O En cm ood oodS ∧ 1 ≤ nt) 1 false
+    Match (fun cm ood oodS nt => cmRel O En cm ood oodS ∧ nt = En.trees0) En.trees0 false
       (oodMOf O En.wt (D.C.mu En.la) En.rate) (readOod En.W.layout.stackLog)
       (oodFast En.W.layout.stackLog En.W.stack) := by
   rw [oodMOf_eq, readOod_eq, oodFast_eq]
@@ -214,7 +214,7 @@ theorem ood_match {D : Deps} {G : Guest} (O : OodDeps D.C) (hes : EqSumsOk O.eqS
   refine match_sampleN _ _ _ _ (fun _ => stackLog_pos En) fun zs hz => ?_
   have he : vE ((O.eqSums zs [O.q En.wt]).getD 0 0) = mleK En.W.stack (zs.map vE) := by
     rw [hes _ _ (by have := hf.small; unfold Whir.maxLogStack at this; omega), hz, hf.stack]
-  refine Match.send he (Match.ret ⟨⟨zs, hz, ?_, rfl, rfl⟩, Nat.le_refl 1⟩)
+  refine Match.send he (Match.ret ⟨⟨zs, hz, ?_, rfl, rfl⟩, rfl⟩)
   rw [hf.mu]
 
 end X86Bridge.Pin

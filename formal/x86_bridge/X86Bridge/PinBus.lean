@@ -140,9 +140,9 @@ theorem sim_rest {L : LeanVM.Protocol.Verifier.Layout} {cols : Array (Array K)} 
 
 /-- **P8 at the model**: `prove_balance` beside the bus phase, given its statements. -/
 theorem bus_match_model {L : LeanVM.Protocol.Verifier.Layout} {cols : Array (Array K)} {I : In} (h : BusPins L cols I)
-    {Q : Out → BusResult → BusResult → Nat → Prop}
-    (hQ : ∀ o d, OutRel L o d → Q o (busOfData L cols d) (busOfData L cols d) 1) :
-    Match Q 1 false (X86.Model.LeanVmCore.Bus.balance I.trees I.cols) (verifyBusBalance computedBytecodeValue L)
+    {Q : Out → BusResult → BusResult → Trees → Prop}
+    {ts : Trees} (hQ : ∀ o d, OutRel L o d → Q o (busOfData L cols d) (busOfData L cols d) ts) :
+    Match Q ts false (X86.Model.LeanVmCore.Bus.balance I.trees I.cols) (verifyBusBalance computedBytecodeValue L)
       (Script.alongside (verifyBusBalance computedBytecodeValue L) (busFast L cols)) := by
   obtain ⟨hc16, hmu1, hmu2, hmu0, h64⟩ := h.head
   rw [busFast_eq, alongside_bind_ret]
@@ -166,7 +166,7 @@ theorem bus_match_model {L : LeanVM.Protocol.Verifier.Layout} {cols : Array (Arr
   rw [hP, require_bind_true h64] at hF ⊢
   rw [hM]
   have hQ' : ∀ (o : Out) (d : BusData) (b : BusResult), OutRel L o d →
-      (fun (_ : Commits) (d : BusData) (b : BusResult) => b = busOfData L cols d) [] d b → Q o b b 1 := by
+      (fun (_ : Commits) (d : BusData) (b : BusResult) => b = busOfData L cols d) [] d b → Q o b b ts := by
     intro o d b ho hb
     subst hb
     exact hQ o d ho
@@ -215,13 +215,13 @@ def buRel (toB : Out → D.C.Bu) (E : Env D G) (bu : D.C.Bu) (bus' bus : BusResu
 theorem bus_match {blk : D.C.Wt → List (List Blk)} {cls : D.C.In → D.C.Wt → List (List (BitVec 64))}
     {toB : Out → D.C.Bu} (hB : BalanceIs D blk cls toB)
     (hP : ∀ E : Env D G, BusPins E.W.layout E.W.cols ⟨blk E.wt, cls E.x E.wt⟩) :
-    ∀ E : Env D G, Match (fun bu bus' bus nt => buRel toB E bu bus' bus ∧ 1 ≤ nt) 1 false (D.C.balance E.x E.wt)
-      (verifyBusBalance computedBytecodeValue E.W.layout)
+    ∀ E : Env D G, Match (fun bu bus' bus nt => buRel toB E bu bus' bus ∧ nt = E.trees0) E.trees0 false
+      (D.C.balance E.x E.wt) (verifyBusBalance computedBytecodeValue E.W.layout)
       (Script.alongside (verifyBusBalance computedBytecodeValue E.W.layout) (busFast E.W.layout E.W.cols)) := by
   intro E
   rw [hB]
   refine match_map toB (bus_match_model (I := ⟨blk E.wt, cls E.x E.wt⟩) (hP E) fun o d ho => ?_)
-  exact ⟨⟨o, rfl, rfl, d, ho, rfl⟩, Nat.le_refl 1⟩
+  exact ⟨⟨o, rfl, rfl, d, ho, rfl⟩, rfl⟩
 
 end
 

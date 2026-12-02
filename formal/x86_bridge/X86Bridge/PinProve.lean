@@ -83,6 +83,9 @@ def seed : KeccakState := Id.run (spongeSeedWith kf (bytecodeWords guestProgram)
 def s0 : PS := X86.Pilot.Prove2Model.seed (ivWords G.iv) (piWords E.pi)
 /-- The model's program after the checks. -/
 def rest : Mv Res := restBuild D.C E.x E.wt E.la E.logMem E.rate E.st
+/-- **The trees after the commitment**: the stack's level-0 tree, at height `stackLog - 6 + rate`. -/
+def trees0 : Trees :=
+  [Id.run (buildTreeM kf (E.W.layout.stackLog - 6 + E.rate) (stackWordFast E.W.layout.stackLog E.rate E.W.stack))]
 
 end Env
 
@@ -131,39 +134,39 @@ structure ProvePhases (D : Deps) (G : Guest) : Type 1 where
   annRet : ∀ E : Env D G,
     ReadsTo (readAnnouncedSizes (bytecodeWords guestProgram)) (E.W.announce E.rate) (E.W.layout, E.rate)
   /-- P6: the stack's commitment (`Callees.commit`'s `add_root`). -/
-  commit : ∀ E : Env D G, Match (fun _ _ _ nt => 1 ≤ nt) 0 false
+  commit : ∀ E : Env D G, Match (fun _ _ _ nt => nt = E.trees0) [] false
     (Mv.sendAll (hashToScalars (D.C.root E.wt (D.C.mu E.la) E.rate)))
     (commitStack E.W.layout.stackLog E.rate) (Script.commitS (stackWordFast E.W.layout.stackLog E.rate E.W.stack))
   /-- P7: the out-of-domain sample (`Callees.commit`'s rest). -/
-  ood : ∀ E : Env D G, Match (fun cm ood oodS nt => cmR E cm ood oodS ∧ 1 ≤ nt) 1 false
+  ood : ∀ E : Env D G, Match (fun cm ood oodS nt => cmR E cm ood oodS ∧ nt = E.trees0) E.trees0 false
     (X86.Model.Pcs.StackOpen.ood X86.Model.Primitives.Multilinear.eqSums (D.C.cmOf E.wt (D.C.mu E.la) E.rate)
       (D.C.q E.wt) (D.C.mu E.la))
     (readOod E.W.layout.stackLog) (oodFast E.W.layout.stackLog E.W.stack)
   /-- P8: the bus. -/
-  bus : ∀ E : Env D G, Match (fun bu bus' bus nt => buR E bu bus' bus ∧ 1 ≤ nt) 1 false (D.C.balance E.x E.wt)
-    (verifyBusBalance computedBytecodeValue E.W.layout)
+  bus : ∀ E : Env D G, Match (fun bu bus' bus nt => buR E bu bus' bus ∧ nt = E.trees0) E.trees0 false
+    (D.C.balance E.x E.wt) (verifyBusBalance computedBytecodeValue E.W.layout)
     (Script.alongside (verifyBusBalance computedBytecodeValue E.W.layout) (busFast E.W.layout E.W.cols))
   /-- P9: the table sumcheck, with its grind and `xi`. -/
   table : ∀ (E : Env D G) bu bus' bus, buR E bu bus' bus →
-    Match (fun cl ev' ev nt => clR E cl ev' ev ∧ 1 ≤ nt) 1 false
+    Match (fun cl ev' ev nt => clR E cl ev' ev ∧ nt = E.trees0) E.trees0 false
       ((X86.Pilot.StackOpenModel.Mv.grindE (X86.Pilot.Prove2Model.grindBits (xiBase + 3 - 1))).bind fun _ =>
         X86.Pilot.StackOpenModel.Mv.sampleE.bind fun xi => D.C.table E.wt bu xi)
       (tablePhase E.W.layout bus')
       (Script.alongside (tablePhase E.W.layout bus) (tableFast E.W.cols E.W.layout.tableLogHeights bus))
   /-- P10: the public input's challenge `r_pi`. -/
-  pub : ∀ E : Env D G, Match (fun rpi pub' pub nt => piR E rpi pub' pub ∧ 1 ≤ nt) 1 false
+  pub : ∀ E : Env D G, Match (fun rpi pub' pub nt => piR E rpi pub' pub ∧ nt = E.trees0) E.trees0 false
     X86.Pilot.StackOpenModel.Mv.sampleE (publicInputPhase E.W.layout E.pd)
     (Script.alongside (publicInputPhase E.W.layout E.pd) Script.sampleE)
   /-- P11: the Keccak reduction. -/
   keccak : ∀ (E : Env D G) bu bus' bus cl ev' ev, buR E bu bus' bus → clR E cl ev' ev →
-    Match (fun o k' kc nt => kR E o k' kc ∧ 1 ≤ nt) 1 false (D.C.keccak (D.C.noVirt E.wt) cl)
+    Match (fun o k' kc nt => kR E o k' kc ∧ nt = E.trees0) E.trees0 false (D.C.keccak (D.C.noVirt E.wt) cl)
       (keccakPhase E.W.layout ev')
       (Script.alongside (keccakPhase E.W.layout ev)
         (KeccakGkr.keccakPhaseProve (E.W.layout.tableLogHeights.getD opKeccak 0) E.W.cols ev))
   /-- P12: ring switching, on the claims `finish_claims` and the Keccak reduction give. -/
   ring : ∀ (E : Env D G) cm ood oodS bu bus' bus cl ev' ev rpi pub' pub o k' kc, cmR E cm ood oodS →
     buR E bu bus' bus → clR E cl ev' ev → piR E rpi pub' pub → kR E o k' kc →
-    Match (fun a rv rs nt => ringR E a rv rs ∧ 1 ≤ nt) 1 false
+    Match (fun a rv rs nt => ringR E a rv rs ∧ nt = E.trees0) E.trees0 false
       (ringM cm (D.C.noVirt E.wt)
         (D.C.slots (D.C.noVirt E.wt) bu cl rpi ++ (intoPcs o (D.C.qOff (D.C.noVirt E.wt))).1)
         (intoPcs o (D.C.qOff (D.C.noVirt E.wt))).2)
@@ -171,7 +174,7 @@ structure ProvePhases (D : Deps) (G : Guest) : Type 1 where
   /-- P13, P14: the stacked opening. -/
   opening : ∀ (E : Env D G) cm ood oodS bu bus' bus cl ev' ev rpi pub' pub o k' kc a rv rs, cmR E cm ood oodS →
     buR E bu bus' bus → clR E cl ev' ev → piR E rpi pub' pub → kR E o k' kc → ringR E a rv rs →
-    Match (fun _ _ _ _ => True) 1 false
+    Match (fun _ _ _ _ => True) E.trees0 false
       (openRest cm (D.C.noVirt E.wt)
         (D.C.slots (D.C.noVirt E.wt) bu cl rpi ++ (intoPcs o (D.C.qOff (D.C.noVirt E.wt))).1)
         (intoPcs o (D.C.qOff (D.C.noVirt E.wt))).2 a)
@@ -190,10 +193,10 @@ theorem seed_env {D : Deps} {G : Guest} (P : ProvePhases D G) (E : Env D G) : Re
 
 /-- **P5's announcement** as a phase. -/
 theorem announce_env {D : Deps} {G : Guest} (P : ProvePhases D G) (E : Env D G) :
-    Match (fun _ a' _ _ => a' = (E.W.layout, E.rate)) 0 false
+    Match (fun _ a' _ nt => a' = (E.W.layout, E.rate) ∧ nt = []) [] false
       (X86.Pilot.StackOpenModel.Mv.sendAll (X86.Pilot.Prove2Model.announce E.logMem (D.C.rows E.la) E.rate))
       (readAnnouncedSizes (bytecodeWords guestProgram)) (Script.sendList (E.W.announce E.rate)) := by
-  have h := match_sendAll (nt := 0) _ _ ((P.annV E).symm ▸ P.annRet E)
+  have h := match_sendAll (nt := []) _ _ ((P.annV E).symm ▸ P.annRet E)
   rw [P.annV E] at h
   exact h
 
@@ -276,9 +279,6 @@ theorem runM_none {α β : Type} {A : Mv α} {f : α → Mv β} {s : PS} (h : ru
 
 theorem bindM_eq {α β : Type} (A : Mv α) (f : α → Mv β) : (A >>= f) = A.bind f := rfl
 
-theorem trees_one {σ : PState} {nt : Nat} (h1 : 1 ≤ nt) (h : nt ≤ σ.trees.length) : 1 ≤ σ.trees.length :=
-  Nat.le_trans h1 h
-
 /-- **The phases compose**: the model's run after the checks and the honest script's run agree. -/
 theorem agree_run {D : Deps} {G : Guest} (P : ProvePhases D G) (E : Env D G) {fuel : Nat}
     (hfuel : fuel = fuelP) :
@@ -290,30 +290,30 @@ theorem agree_run {D : Deps} {G : Guest} (P : ProvePhases D G) (E : Env D G) {fu
   unfold Env.rest restBuild
   simp only [bindM_eq]
   -- the announcement
-  rcases phase_match (announce_env P E) hfuel (seed_env P E) rfl (Nat.zero_le _) with
-    ⟨hx, hy⟩ | ⟨u1, s1, a1, b1, σ₁, n1, hx, hy, hr1, hg1, hq1, -⟩
+  rcases phase_match (announce_env P E) hfuel (seed_env P E) rfl rfl with
+    ⟨hx, hy⟩ | ⟨u1, s1, a1, b1, σ₁, hx, hy, hr1, hg1, hq1, ht1⟩
   · exact agree_congrL (runM_none hx) (agree_congr (noneI fuel hy _ _ _) (Or.inl ⟨rfl, rfl⟩))
   subst hq1
   refine agree_congrL (runM_some hx) (agree_congr (stepI fuel hy _ _ _) ?_)
   dsimp only
   rw [X86.Pilot.Prove2Model.Callees.commit, X86.Pilot.WitPModel.bind_assoc]
   -- the commitment
-  rcases phase_match (P.commit E) hfuel hr1 (by rw [hg1]; rfl) (Nat.zero_le _) with
-    ⟨hx, hy⟩ | ⟨u2, s2, a2, b2, σ₂, n2, hx, hy, hr2, hg2, hq2, ht2⟩
+  rcases phase_match (P.commit E) hfuel hr1 (by rw [hg1]; rfl) ht1 with
+    ⟨hx, hy⟩ | ⟨u2, s2, a2, b2, σ₂, hx, hy, hr2, hg2, hq2⟩
   · exact agree_congrL (runM_none hx) (agree_congr (noneI fuel hy _ _ _) (Or.inl ⟨rfl, rfl⟩))
   refine agree_congrL (runM_some hx) (agree_congr (stepI fuel hy _ _ _) ?_)
   dsimp only
   -- the out-of-domain sample
-  rcases phase_match (P.ood E) hfuel hr2 (by rw [hg2]; rfl) (trees_one hq2 ht2) with
-    ⟨hx, hy⟩ | ⟨cm, s3, ood, oodS, σ₃, n3, hx, hy, hr3, hg3, ⟨hc3, hq3⟩, ht3⟩
+  rcases phase_match (P.ood E) hfuel hr2 (by rw [hg2]; rfl) hq2 with
+    ⟨hx, hy⟩ | ⟨cm, s3, ood, oodS, σ₃, hx, hy, hr3, hg3, ⟨hc3, hq3⟩⟩
   · exact agree_congrL (runM_none hx) (agree_congr (noneI fuel hy _ _ _) (Or.inl ⟨rfl, rfl⟩))
   refine agree_congrL (runM_some hx) (agree_congr (stepI fuel hy _ _ _) ?_)
   dsimp only
   unfold restCommit
   simp only [bindM_eq]
   -- the bus
-  rcases phase_match (P.bus E) hfuel hr3 (by rw [hg3]; rfl) (trees_one hq3 ht3) with
-    ⟨hx, hy⟩ | ⟨bu, s4, bus', bus, σ₄, n4, hx, hy, hr4, hg4, ⟨hc4, hq4⟩, ht4⟩
+  rcases phase_match (P.bus E) hfuel hr3 (by rw [hg3]; rfl) hq3 with
+    ⟨hx, hy⟩ | ⟨bu, s4, bus', bus, σ₄, hx, hy, hr4, hg4, ⟨hc4, hq4⟩⟩
   · exact agree_congrL (runM_none hx) (agree_congr (noneI fuel hy _ _ _) (Or.inl ⟨rfl, rfl⟩))
   refine agree_congrL (runM_some hx) (agree_congr (stepI fuel hy _ _ _) ?_)
   dsimp only
@@ -323,24 +323,24 @@ theorem agree_run {D : Deps} {G : Guest} (P : ProvePhases D G) (E : Env D G) {fu
         X86.Pilot.StackOpenModel.Mv.sampleE.bind fun xi => D.C.table E.wt bu xi).bind
         fun cl => restClaims D.C cm (D.C.noVirt E.wt) bu cl E.st := rfl
   rw [e5]
-  rcases phase_match (P.table E bu bus' bus hc4) hfuel hr4 (by rw [hg4]; rfl) (trees_one hq4 ht4) with
-    ⟨hx, hy⟩ | ⟨cl, s5, ev', ev, σ₅, n5, hx, hy, hr5, hg5, ⟨hc5, hq5⟩, ht5⟩
+  rcases phase_match (P.table E bu bus' bus hc4) hfuel hr4 (by rw [hg4]; rfl) hq4 with
+    ⟨hx, hy⟩ | ⟨cl, s5, ev', ev, σ₅, hx, hy, hr5, hg5, ⟨hc5, hq5⟩⟩
   · exact agree_congrL (runM_none hx) (agree_congr (noneI fuel hy _ _ _) (Or.inl ⟨rfl, rfl⟩))
   refine agree_congrL (runM_some hx) (agree_congr (stepI fuel hy _ _ _) ?_)
   dsimp only
   unfold restClaims
   simp only [bindM_eq]
   -- the public input
-  rcases phase_match (P.pub E) hfuel hr5 (by rw [hg5]; rfl) (trees_one hq5 ht5) with
-    ⟨hx, hy⟩ | ⟨rpi, s6, pub', pub, σ₆, n6, hx, hy, hr6, hg6, ⟨hc6, hq6⟩, ht6⟩
+  rcases phase_match (P.pub E) hfuel hr5 (by rw [hg5]; rfl) hq5 with
+    ⟨hx, hy⟩ | ⟨rpi, s6, pub', pub, σ₆, hx, hy, hr6, hg6, ⟨hc6, hq6⟩⟩
   · exact agree_congrL (runM_none hx) (agree_congr (noneI fuel hy _ _ _) (Or.inl ⟨rfl, rfl⟩))
   refine agree_congrL (runM_some hx) (agree_congr (stepI fuel hy _ _ _) ?_)
   dsimp only
   unfold restSlots
   simp only [bindM_eq]
   -- the Keccak reduction
-  rcases phase_match (P.keccak E bu bus' bus cl ev' ev hc4 hc5) hfuel hr6 (by rw [hg6]; rfl) (trees_one hq6 ht6) with
-    ⟨hx, hy⟩ | ⟨o, s7, ⟨kOut, kPoint, kSlices⟩, kc, σ₇, n7, hx, hy, hr7, hg7, ⟨hc7, hq7⟩, ht7⟩
+  rcases phase_match (P.keccak E bu bus' bus cl ev' ev hc4 hc5) hfuel hr6 (by rw [hg6]; rfl) hq6 with
+    ⟨hx, hy⟩ | ⟨o, s7, ⟨kOut, kPoint, kSlices⟩, kc, σ₇, hx, hy, hr7, hg7, ⟨hc7, hq7⟩⟩
   · exact agree_congrL (runM_none hx) (agree_congr (noneI fuel hy _ _ _) (Or.inl ⟨rfl, rfl⟩))
   refine agree_congrL (runM_some hx) (agree_congr (stepI fuel hy _ _ _) ?_)
   dsimp only
@@ -349,15 +349,15 @@ theorem agree_run {D : Deps} {G : Guest} (P : ProvePhases D G) (E : Env D G) {fu
   rw [P.openSplit, X86.Pilot.WitPModel.bind_assoc]
   -- ring switching
   rcases phase_match (P.ring E cm ood oodS bu bus' bus cl ev' ev rpi pub' pub o (kOut, kPoint, kSlices) kc hc3 hc4
-      hc5 hc6 hc7) hfuel hr7 (by rw [hg7]; rfl) (trees_one hq7 ht7) with
-    ⟨hx, hy⟩ | ⟨a8, s8, ⟨rt, rwt⟩, rs, σ₈, n8, hx, hy, hr8, hg8, ⟨hc8, hq8⟩, ht8⟩
+      hc5 hc6 hc7) hfuel hr7 (by rw [hg7]; rfl) hq7 with
+    ⟨hx, hy⟩ | ⟨a8, s8, ⟨rt, rwt⟩, rs, σ₈, hx, hy, hr8, hg8, ⟨hc8, hq8⟩⟩
   · exact agree_congrL (runM_none hx) (agree_congr (noneI fuel hy _ _ _) (Or.inl ⟨rfl, rfl⟩))
   refine agree_congrL (runM_some hx) (agree_congr (stepI fuel hy _ _ _) ?_)
   dsimp only
   -- the stacked opening
   rcases phase_match (P.opening E cm ood oodS bu bus' bus cl ev' ev rpi pub' pub o (kOut, kPoint, kSlices) kc a8
-      (rt, rwt) rs hc3 hc4 hc5 hc6 hc7 hc8) hfuel hr8 (by rw [hg8]; rfl) (trees_one hq8 ht8) with
-    ⟨hx, hy⟩ | ⟨u9, s9, a9, b9, σ₉, n9, hx, hy, hr9, -, -, -⟩
+      (rt, rwt) rs hc3 hc4 hc5 hc6 hc7 hc8) hfuel hr8 (by rw [hg8]; rfl) hq8 with
+    ⟨hx, hy⟩ | ⟨u9, s9, a9, b9, σ₉, hx, hy, hr9, -, -⟩
   · exact agree_congrL (runM_none hx) (agree_congr (lastNoneI fuel hy _) (Or.inl ⟨rfl, rfl⟩))
   refine agree_congrL (runM_some hx) (agree_congr (lastI fuel hy _) ?_)
   exact agree_congr (runFromState_ret kf fuel _ _ _) (Or.inr ⟨E.st, s9, σ₉, rfl, rfl, hr9⟩)

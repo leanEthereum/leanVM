@@ -10,18 +10,19 @@ public import X86.Model.KeccakGkr.GrindSample
 
 The Rust models (`Prove2Model`, `StackOpenModel`, `WitPModel`) are programs of transcript moves (`Mv`) run against the
 prover state (`PS`) by `LeanVmCore.Prover.runM`; `formal/`'s honest prover runs a phase as the verifier's program
-beside a script (`Phases.phaseRun`) on its state (`PState`). `Match Q nt held M P S` says the moves of `M` are those of
+beside a script (`Phases.phaseRun`) on its state (`PState`). `Match Q ts held M P S` says the moves of `M` are those of
 `P` beside `S`, value for value (`vE`): a send beside a read and a script send of its value, a sample beside samples
 (for every challenge), a grind of `0 < bits < 64` beside a proof of work of `bits` bits (no challenge usable outside
 `K`), a `grindS` (`grind_sample`) of `0 < bits < 64` beside one whose challenge is usable outside `K`, a grind of zero
 bits or a hint beside nothing, two sends of a Merkle root's halves beside a commitment, a hint beside an opening of a
-committed tree (`i < nt`, every rows). `held` says a grind's challenge waits for the next sample, `nt` how many trees
-are committed; at the end `Q` relates the three results and the trees.
+committed tree (`i < ts.length`, the rows the tree answers, `answerT`, as `formal/`'s `Follows` takes `answerOf`).
+`held` says a grind's challenge waits for the next sample, `ts` the trees committed so far (a commitment appends its
+tree); at the end `Q` relates the three results and the trees.
 
 `phase_match`, the reusable core of every per-phase pin: from related states (`Rel`: `PRel` of the lanes, the held
-challenge and the stream), `runM M` and the phase's run agree (`PhaseRel`): both find no nonce, or both end, the
-states related and the results in `Q`. The Merkle hints `M` pushes and the openings the phase appends are not related
-here (the openings' pins).
+challenge and the stream) and the trees `ts`, `runM M` and the phase's run agree (`PhaseRel`): both find no nonce, or
+both end, the states related and the results and the trees in `Q`. The Merkle hints `M` pushes and the openings the
+phase appends are not related here (the openings' pins).
 -/
 
 @[expose] public section
@@ -47,36 +48,49 @@ abbrev fuelP : Nat := 2 ^ 64 - 1
 four scalars waiting. -/
 def Rel (s : PS) (σ : PState) : Prop := PRel (fsOfT s.t s.ground) s.stream σ ∧ s.t.n ≤ 4
 
-/-- **The moves of `M` are those of `P` beside `S`**, `held` a challenge waiting, `nt` trees committed. -/
-inductive Match {α γ β : Type} (Q : α → γ → β → Nat → Prop) : Nat → Bool → Mv α → VerifierProgram γ → Script β →
-    Prop where
-  | ret {nt : Nat} {a : α} {a' : γ} {b : β} (h : Q a a' b nt) : Match Q nt false (.ret a) (.ret a') (.ret b)
-  | send {nt : Nat} {x : V} {e : E} {k : Mv α} {P : E → VerifierProgram γ} {S : Script β} (he : vE x = e)
-      (h : Match Q nt false k (P e) S) : Match Q nt false (.send x k) (.read P) (.send e S)
-  | sample {nt : Nat} {held : Bool} {k : V → Mv α} {P : E → VerifierProgram γ} {S : E → Script β}
-      (h : ∀ c, Match Q nt false (k c) (P (vE c)) (S (vE c))) : Match Q nt held (.sample k) (.sample P) (.sample S)
-  | grind {nt bits : Nat} {k : Mv α} {P : VerifierProgram γ} {S : Script β} (h0 : 0 < bits) (h64 : bits < 64)
-      (h : Match Q nt true k P S) : Match Q nt false (.grind bits k) (.grind bits P) (.grind false S)
-  | grindS {nt bits : Nat} {k : Mv α} {P : VerifierProgram γ} {S : Script β} (h0 : 0 < bits) (h64 : bits < 64)
-      (h : Match Q nt true k P S) : Match Q nt false (.grindS bits k) (.grind bits P) (.grind true S)
-  | grind0 {nt : Nat} {held : Bool} {k : Mv α} {P : VerifierProgram γ} {S : Script β}
-      (h : Match Q nt held k P S) : Match Q nt held (.grind 0 k) P S
-  | hint {nt : Nat} {held : Bool} {ps : List X86.Pilot.StackOpenModel.Path} {k : Mv α} {P : VerifierProgram γ}
-      {S : Script β} (h : Match Q nt held k P S) : Match Q nt held (.hint ps k) P S
-  | commit {nt : Nat} {x1 x2 : V} {k : Mv α} {ht w : Nat} {P : VerifierProgram γ} {word : Word} {S : Script β}
+/-- The trees committed so far. -/
+abbrev Trees : Type := List Tree
+
+/-- **The rows the `i`-th tree answers** at the positions `qs`: `openAt`'s, `formal/`'s `answerOf`. -/
+def answerT (ts : Trees) (i : Nat) (qs : List Nat) : Option (List (List K)) :=
+  ts[i]?.map fun tree => qs.map fun q => tree.word (q % 2 ^ tree.height)
+
+theorem answerT_some {ts : Trees} {i : Nat} (qs : List Nat) (hi : i < ts.length) :
+    ∃ rows, answerT ts i qs = some rows :=
+  ⟨_, by unfold answerT; rw [List.getElem?_eq_getElem hi]; rfl⟩
+
+/-- **The moves of `M` are those of `P` beside `S`**, `held` a challenge waiting, `ts` the trees committed. -/
+inductive Match {α γ β : Type} (Q : α → γ → β → Trees → Prop) :
+    Trees → Bool → Mv α → VerifierProgram γ → Script β → Prop where
+  | ret {ts : Trees} {a : α} {a' : γ} {b : β} (h : Q a a' b ts) : Match Q ts false (.ret a) (.ret a') (.ret b)
+  | send {ts : Trees} {x : V} {e : E} {k : Mv α} {P : E → VerifierProgram γ} {S : Script β} (he : vE x = e)
+      (h : Match Q ts false k (P e) S) : Match Q ts false (.send x k) (.read P) (.send e S)
+  | sample {ts : Trees} {held : Bool} {k : V → Mv α} {P : E → VerifierProgram γ} {S : E → Script β}
+      (h : ∀ c, Match Q ts false (k c) (P (vE c)) (S (vE c))) : Match Q ts held (.sample k) (.sample P) (.sample S)
+  | grind {ts : Trees} {bits : Nat} {k : Mv α} {P : VerifierProgram γ} {S : Script β} (h0 : 0 < bits)
+      (h64 : bits < 64) (h : Match Q ts true k P S) : Match Q ts false (.grind bits k) (.grind bits P) (.grind false S)
+  | grindS {ts : Trees} {bits : Nat} {k : Mv α} {P : VerifierProgram γ} {S : Script β} (h0 : 0 < bits)
+      (h64 : bits < 64) (h : Match Q ts true k P S) : Match Q ts false (.grindS bits k) (.grind bits P) (.grind true S)
+  | grind0 {ts : Trees} {held : Bool} {k : Mv α} {P : VerifierProgram γ} {S : Script β}
+      (h : Match Q ts held k P S) : Match Q ts held (.grind 0 k) P S
+  | hint {ts : Trees} {held : Bool} {ps : List X86.Pilot.StackOpenModel.Path} {k : Mv α} {P : VerifierProgram γ}
+      {S : Script β} (h : Match Q ts held k P S) : Match Q ts held (.hint ps k) P S
+  | commit {ts : Trees} {x1 x2 : V} {k : Mv α} {ht w : Nat} {P : VerifierProgram γ} {word : Word} {S : Script β}
       (h1 : vE x1 = (digestHalves (Id.run (buildTreeM kf ht word)).root).1)
-      (h2 : vE x2 = (digestHalves (Id.run (buildTreeM kf ht word)).root).2) (h : Match Q (nt + 1) false k P S) :
-      Match Q nt false (.send x1 (.send x2 k)) (.commit ht w P) (.commit word S)
-  | query {nt : Nat} {held : Bool} {ps : List X86.Pilot.StackOpenModel.Path} {k : Mv α} {i : Nat} {qs : List Nat}
-      {P : List (List K) → VerifierProgram γ} {S : List (List K) → Script β} (hi : i < nt)
-      (h : ∀ rows, Match Q nt held k (P rows) (S rows)) : Match Q nt held (.hint ps k) (.query i qs P) (.query S)
+      (h2 : vE x2 = (digestHalves (Id.run (buildTreeM kf ht word)).root).2)
+      (h : Match Q (ts ++ [Id.run (buildTreeM kf ht word)]) false k P S) :
+      Match Q ts false (.send x1 (.send x2 k)) (.commit ht w P) (.commit word S)
+  | query {ts : Trees} {held : Bool} {ps : List X86.Pilot.StackOpenModel.Path} {k : Mv α} {i : Nat} {qs : List Nat}
+      {P : List (List K) → VerifierProgram γ} {S : List (List K) → Script β} (hi : i < ts.length)
+      (h : ∀ rows, answerT ts i qs = some rows → Match Q ts held k (P rows) (S rows)) :
+      Match Q ts held (.hint ps k) (.query i qs P) (.query S)
 
 /-- **The two runs agree**: neither ends (no nonce), or both end, the states related, nothing held, and the results
-and the trees in `Q`. -/
-def PhaseRel {α γ β : Type} (Q : α → γ → β → Nat → Prop) (x : Option (α × PS)) (y : Option (PhaseEnd γ β)) :
-    Prop :=
-  (x = none ∧ y = none) ∨ ∃ a s' a' b σ' nt, x = some (a, s') ∧ y = some (.done a' (some (.ret b)) σ') ∧
-    Rel s' σ' ∧ s'.ground = none ∧ Q a a' b nt ∧ nt ≤ σ'.trees.length
+and the trees after in `Q`. -/
+def PhaseRel {α γ β : Type} (Q : α → γ → β → Trees → Prop) (x : Option (α × PS))
+    (y : Option (PhaseEnd γ β)) : Prop :=
+  (x = none ∧ y = none) ∨ ∃ a s' a' b σ', x = some (a, s') ∧ y = some (.done a' (some (.ret b)) σ') ∧
+    Rel s' σ' ∧ s'.ground = none ∧ Q a a' b σ'.trees
 
 /-! ## The steps -/
 
@@ -242,18 +256,18 @@ theorem phaseRun_query {γ β : Type} (fuel : Nat) {i : Nat} {qs : List Nat} {P 
 
 /-! ## The core -/
 
-/-- **A matching program runs as its phase**: from related states (the held challenge as `held` says, the trees at
-least `nt`), `runM M` and `phaseRun` of `P` beside `S` (the nonces below `u64::MAX`) agree (`PhaseRel`). -/
-theorem phase_match {α γ β : Type} {Q : α → γ → β → Nat → Prop} {nt : Nat} {held : Bool} {M : Mv α}
-    {P : VerifierProgram γ} {S : Script β} (hm : Match Q nt held M P S) {fuel : Nat} (hfuel : fuel = fuelP) :
-    ∀ {s : PS} {σ : PState}, Rel s σ → s.ground.isSome = held → nt ≤ σ.trees.length →
+/-- **A matching program runs as its phase**: from related states (the held challenge as `held` says, the trees
+`ts`), `runM M` and `phaseRun` of `P` beside `S` (the nonces below `u64::MAX`) agree (`PhaseRel`). -/
+theorem phase_match {α γ β : Type} {Q : α → γ → β → Trees → Prop} {ts : Trees} {held : Bool} {M : Mv α}
+    {P : VerifierProgram γ} {S : Script β} (hm : Match Q ts held M P S) {fuel : Nat} (hfuel : fuel = fuelP) :
+    ∀ {s : PS} {σ : PState}, Rel s σ → s.ground.isSome = held → σ.trees = ts →
       PhaseRel Q (runM M s) (Id.run (phaseRun kf fuel P (some S) σ)) := by
   induction hm with
   | ret hq =>
     intro s σ hr hg ht
     have hg' : s.ground = none := Option.not_isSome_iff_eq_none.1 (by simp [hg])
-    exact Or.inr ⟨_, s, _, _, σ, _, rfl, rfl, hr, hg', hq, ht⟩
-  | @send nt x e k P S he _ ih =>
+    exact Or.inr ⟨_, s, _, _, σ, rfl, rfl, hr, hg', ht ▸ hq⟩
+  | @send ts x e k P S he _ ih =>
     intro s σ hr hg ht
     have hg' : s.ground = none := Option.not_isSome_iff_eq_none.1 (by simp [hg])
     have hx : runM (.send x k) s = runM k (s.send x) := by simp only [runM, hg', ↓reduceIte]
@@ -263,7 +277,7 @@ theorem phase_match {α γ β : Type} {Q : α → γ → β → Nat → Prop} {n
     rw [he] at hr'
     rw [hx, hy]
     exact ih hr' hg ht
-  | @sample nt held k P S _ ih =>
+  | @sample ts held k P S _ ih =>
     intro s σ hr hg ht
     have hy : Id.run (phaseRun kf fuel (.sample P) (some (.sample S)) σ) =
         Id.run (phaseRun kf fuel (P (Id.run (LeanVM.FvEntry.Phases.sample kf σ)).1)
@@ -284,7 +298,7 @@ theorem phase_match {α γ β : Type} {Q : α → γ → β → Nat → Prop} {n
       obtain ⟨r1, r2⟩ := sample_held hr hgr
       rw [hx, ← r2]
       exact ih _ r1 rfl ht
-  | @grind nt bits k P S h0 h64 _ ih =>
+  | @grind ts bits k P S h0 h64 _ ih =>
     intro s σ hr hg ht
     have hg' : s.ground = none := Option.not_isSome_iff_eq_none.1 (by simp [hg])
     have hy : Id.run (phaseRun kf fuel (.grind bits P) (some (.grind false S)) σ) =
@@ -311,12 +325,12 @@ theorem phase_match {α γ β : Type} {Q : α → γ → β → Nat → Prop} {n
         X86Bridge.Transcript.phaseRun_grind hfs hr.2 hN hlt P S
       have hr' : Rel (s.grind n) (grindState σ n) := ⟨e2, Nat.zero_le _⟩
       have hg2 : (s.grind n).ground.isSome = true := rfl
-      have ht2 : nt ≤ (grindState σ n).trees.length := by
+      have ht2 : (grindState σ n).trees = ts := by
         unfold grindState
         exact ht
       rw [hx, hy2]
       exact ih hr' hg2 ht2
-  | @grindS nt bits k P S h0 h64 _ ih =>
+  | @grindS ts bits k P S h0 h64 _ ih =>
     intro s σ hr hg ht
     have hg' : s.ground = none := Option.not_isSome_iff_eq_none.1 (by simp [hg])
     have hy : Id.run (phaseRun kf fuel (.grind bits P) (some (.grind true S)) σ) =
@@ -334,22 +348,22 @@ theorem phase_match {α γ β : Type} {Q : α → γ → β → Nat → Prop} {n
       have hx : runM (.grindS bits k) s = runM k (s.grind n) := by
         simp only [runM, h0, h64, hg', hn, and_self, ↓reduceIte]
       obtain ⟨e1, hr'⟩ := grindK_some hr hg' hfuel hn
-      have ht2 : nt ≤ (grindState σ n).trees.length := by
+      have ht2 : (grindState σ n).trees = ts := by
         unfold grindState
         exact ht
       rw [hx, e1]
       exact ih hr' rfl ht2
-  | @grind0 nt held k P S _ ih =>
+  | @grind0 ts held k P S _ ih =>
     intro s σ hr hg ht
     have hx : runM (.grind 0 k) s = runM k s := by simp only [runM, ↓reduceIte]
     rw [hx]
     exact ih hr hg ht
-  | @hint nt held ps k P S _ ih =>
+  | @hint ts held ps k P S _ ih =>
     intro s σ hr hg ht
     have hx : runM (.hint ps k) s = runM k { s with merkle := s.merkle ++ [ps] } := rfl
     rw [hx]
     exact ih hr hg ht
-  | @commit nt x1 x2 k ht' w P word S h1 h2 _ ih =>
+  | @commit ts x1 x2 k ht' w P word S h1 h2 _ ih =>
     intro s σ hr hg ht
     have hg' : s.ground = none := Option.not_isSome_iff_eq_none.1 (by simp [hg])
     have hx : runM (.send x1 (.send x2 k)) s = runM k ((s.send x1).send x2) := by
@@ -372,21 +386,24 @@ theorem phase_match {α γ β : Type} {Q : α → γ → β → Nat → Prop} {n
       exact c1
     rw [hx, hy]
     refine ih hr' hg ?_
-    rw [c2, List.length_append, List.length_singleton]
-    omega
-  | @query nt held ps k i qs P S hi _ ih =>
+    rw [c2, ht]
+  | @query ts held ps k i qs P S hi _ ih =>
     intro s σ hr hg ht
     have hx : runM (.hint ps k) s = runM k { s with merkle := s.merkle ++ [ps] } := rfl
     obtain ⟨tree, htr⟩ : ∃ tree, σ.trees[i]? = some tree :=
-      ⟨σ.trees[i]'(by omega), List.getElem?_eq_getElem (by omega)⟩
+      ⟨σ.trees[i]'(by rw [ht]; exact hi), List.getElem?_eq_getElem _⟩
     have ho : openAt i qs σ = some (qs.map fun q => tree.word (q % 2 ^ tree.height),
         { σ with openings := σ.openings ++ [qs.map tree.opening] }) := by
       unfold openAt
       rw [htr]
       rfl
+    have ha : answerT ts i qs = some (qs.map fun q => tree.word (q % 2 ^ tree.height)) := by
+      unfold answerT
+      rw [← ht, htr]
+      rfl
     have hy := phaseRun_query fuel (P := P) (S := S) ho
     rw [hx, hy]
-    exact ih _ ⟨⟨hr.1.fs, hr.1.pend, hr.1.stream⟩, hr.2⟩ hg ht
+    exact ih _ ha ⟨⟨hr.1.fs, hr.1.pend, hr.1.stream⟩, hr.2⟩ hg ht
 
 end X86Bridge.Pin
 
