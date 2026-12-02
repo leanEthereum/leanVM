@@ -1,0 +1,8 @@
+# The end and gate theorems whose statements fv-mergeq pins: MODULE THEOREM HASH (the type's Expr.hash, printed by the
+# axiom check as `MQAX PIN`). A submission that changes one is rejected unless the lead flags it (MQ_LEAD_IDS); the
+# lead then lands the new hash here (lead-only file). Only the type is pinned, not the definitions it names.
+X86.Pilot.EndGate X86.Pilot.EndGate.pre_satisfiable 1762496212
+X86.Pilot.T0End X86.Pilot.T0End.endMT_of 982803095
+X86.Pilot.EndMTGate X86.Pilot.EndMTGate.endMT_gate 1911077823
+X86Bridge.EndGuestPinned X86Bridge.EndSpec.fvEndStatementP 1287834271
+X86Bridge.EndPinnedGate X86Bridge.EndSpec.fvEndStatementP_gate 2599689315

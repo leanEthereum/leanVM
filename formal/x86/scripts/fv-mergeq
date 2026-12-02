@@ -15,7 +15,10 @@ x86_bridge and lean_vm, from the tree's imports) built on a dedicated copy: x86'
 (h2:/root/fv-mq), the bridge's and lean_vm's on MQ_BR_HOST:MQ_BR_DIR (by default the same copy, after x86; two
 copies build in parallel). Then the axioms (at most propext, Classical.choice, Quot.sound) of the named theorems
 (resolved in the built environment, a short name by unique suffix), of every theorem of the changed modules and of
-every rebuilt end or gate module. If HEAD is still the tree's base, the tree is committed on the branch (git
+every rebuilt end or gate module, failing closed (lean's exit status, one SWEEP per module, one verdict per name),
+and the end and gate theorems' statements against mq-pins.txt. Trusted files, lakefiles and toolchains, and a changed
+pinned statement, need the lead's flag: the worker's MQ_LEAD_IDS (submission ids), never a manifest line. The lint,
+mkall.sh and measure.py run as HEAD has them. If HEAD is still the tree's base, the tree is committed on the branch (git
 plumbing: only the submission's paths, as built), the index and the untouched working-tree files follow, and the
 branch is pushed. Results go to .git/fv-mq/results/ID.txt, which fv-submit --wait-id reads.
 """
@@ -47,6 +50,23 @@ X86_GATES = {'X86.Cfg.EndStatement', 'X86.Pilot.EndAssume', 'X86.Pilot.EndGate',
              'X86.Pilot.EndMTGate', 'X86.Pilot.Program'}
 BR_GATES = {'X86Bridge.EndSpec', 'X86Bridge.EndGuest', 'X86Bridge.EndGuestPins', 'X86Bridge.EndGuestPinned',
             'X86Bridge.EndPinnedGate'}
+# Trusted text (formal/AGENTS.md: the end statements' trusted files, formal/Statement), the build's configuration and
+# the queue's own gates: only a submission the lead flags (MQ_LEAD_IDS) may touch them; an agent's `trusted` manifest
+# line does nothing here. Keep fv-submit's TRUSTED in step.
+TRUSTED = [r'formal/x86/X86/(Basic|Infix|Labels)\.lean', r'formal/x86/X86/Cfg/EndStatement[^/]*\.lean',
+           r'formal/x86/X86/Cfg/(EndConc|ConcState|TsoState)\.lean',
+           r'formal/x86/X86/Spec/(Alloc|Frame|Image|Mem|Word)\.lean', r'formal/x86_bridge/X86Bridge/Basic\.lean',
+           r'formal/lean_vm/LeanVM/FvEntry/Prove\.lean', r'formal/Statement/.*',
+           r'formal/(.*/)?(lakefile\.(lean|toml)|lake-manifest\.json|lean-toolchain)',
+           r'formal/x86/scripts/(fv-mergeq|fv-submit|lint\.py|mq-pins\.txt)']
+# Submission ids the lead allows to touch TRUSTED and to change a pinned statement (comma-separated; the worker's
+# environment, never a manifest).
+LEAD_IDS = {s for s in os.environ.get('MQ_LEAD_IDS', '').replace(' ', ',').split(',') if s}
+# The checks' scripts run as HEAD has them, not as the submission does.
+HEAD_SCRIPTS = ['formal/x86/scripts/lint.py', 'formal/x86/scripts/auto/mkall.sh', 'formal/x86/scripts/auto/measure.py']
+# The end and gate theorems whose statements (the type's hash) are pinned: MODULE NAME HASH per line, read at base.
+PINS = 'formal/x86/scripts/mq-pins.txt'
+AX_TIMEOUT = int(os.environ.get('MQ_AX_TIMEOUT', '3600'))
 OWN_ROOTS = {'X86', 'X86Bridge', 'LeanVM', 'LeanVMTests'}
 OK_AXIOMS = {'propext', 'Classical.choice', 'Quot.sound'}
 TRAILER = 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
@@ -119,6 +139,38 @@ def merge3(ours, base, theirs):
         return r.stdout if r.returncode == 0 else None
 
 
+class head_scripts:
+    """While open, the tree's HEAD_SCRIPTS are HEAD's (base's) versions; the submission's are restored after."""
+
+    def __init__(self, base, tree):
+        self.base, self.tree, self.saved = base, tree, {}
+
+    def __enter__(self):
+        for p in HEAD_SCRIPTS:
+            t = os.path.join(self.tree, p)
+            self.saved[p] = (open(t, 'rb').read(), os.stat(t).st_mode) if os.path.isfile(t) else None
+            b = blob_at(self.base, p)
+            if b is None:
+                raise Reject('lint', f'{p}: not in HEAD (the checks run HEAD\'s scripts)')
+            open(t, 'wb').write(cat_blob(b))
+            os.chmod(t, 0o755)
+        return self
+
+    def __exit__(self, *exc):
+        for p, v in self.saved.items():
+            t = os.path.join(self.tree, p)
+            if v is None:
+                os.remove(t)
+            else:
+                open(t, 'wb').write(v[0])
+                os.chmod(t, v[1] & 0o777)
+        return False
+
+
+def trusted(path):
+    return any(re.fullmatch(t, path) for t in TRUSTED)
+
+
 def apply_job(job, jdir, base, tree):
     """Writes the submission into the tree; returns {path: (content or None, mode)}."""
     changes, conflicts = {}, []
@@ -163,8 +215,9 @@ def apply_job(job, jdir, base, tree):
             os.chmod(t, 0o755 if mode == '100755' else 0o644)
     # X86/Auto/All.lean from the tree's X86/Auto modules (tracked plus submitted, nothing else).
     allp = 'formal/x86/X86/Auto/All.lean'
-    subprocess.run(['bash', os.path.join(tree, 'formal/x86/scripts/auto/mkall.sh')], check=True,
-                   env={**os.environ, 'LC_ALL': 'C'})
+    with head_scripts(base, tree):
+        subprocess.run(['bash', os.path.join(tree, 'formal/x86/scripts/auto/mkall.sh')], check=True,
+                       env={**os.environ, 'LC_ALL': 'C'})
     new = open(os.path.join(tree, allp), 'rb').read()
     old_b = blob_at(base, allp)
     if old_b is None or cat_blob(old_b) != new:
@@ -359,6 +412,11 @@ run_cmd do
           n := n + 1
           unless ← report "sweep" c do bad := bad + 1
       logInfo m!"MQAX SWEEP {{m}} {{n}} {{bad}}"
+  for s in ({pins} : List String) do
+    match env.find? s.toName with
+    | some ci => logInfo m!"MQAX PIN {{s}} {{ci.type.hash}}"
+    | none => logInfo m!"MQAX PIN {{s}} none"
+  logInfo m!"MQAX DONE"
 '''
 
 
@@ -366,37 +424,101 @@ def lean_str(s):
     return '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"'
 
 
-def axioms(h, pkg, mods, names):
-    """Axiom check in the host's built environment: (lines, resolved names, bad lines, unknown/ambiguous lines)."""
+def axioms(h, pkg, mods, names, pins):
+    """Axiom check in the host's built environment, failing closed (judge_ax). pins: {name: hash at base}."""
     src = AXCHK.format(imports='\n'.join(f'import {m}' for m in sorted(mods)),
                        names='[' + ', '.join(lean_str(n) for n in names) + ']',
-                       mods='[' + ', '.join(f'`{m}' for m in sorted(mods)) + ']')
+                       mods='[' + ', '.join(f'`{m}' for m in sorted(mods)) + ']',
+                       pins='[' + ', '.join(lean_str(n) for n in sorted(pins)) + ']')
     s = (f'D={h["dir"]}\nmkdir -p $D/.mq\n' + env_lines(h) + heredoc('Ax.lean', src) +
          f'cd $D/formal/{pkg} || exit 97\n'
          # The kernel replays the modules' own declarations (scripts/replay.sh): nothing added past the kernel.
-         f'for m in {" ".join(sorted(mods))}; do timeout 3600 lake env leanchecker $m > /dev/null 2>&1 || '
-         f'echo "MQAX REPLAYFAILED $m"; done\n'
-         f'timeout 3600 lake env lean $D/.mq/Ax.lean 2>&1 | cut -c1-600 | head -20000\n')
+         f'for m in {" ".join(sorted(mods))}; do if timeout {AX_TIMEOUT} lake env leanchecker $m > $D/.mq/lc.log 2>&1;'
+         f' then echo "MQAX REPLAYOK $m"; else echo "MQAX REPLAYFAILED $m"; tail -5 $D/.mq/lc.log | cut -c1-300; fi;'
+         f' done\n'
+         f'timeout {AX_TIMEOUT} lake env lean $D/.mq/Ax.lean > $D/.mq/ax.out 2>&1; echo "MQRC $?"\n'
+         f'grep -a "MQAX" $D/.mq/ax.out\n'
+         f'grep -av "MQAX" $D/.mq/ax.out | head -100 | cut -c1-300\nexit 0\n')
     rc, out = ssh(h['host'], s)
-    lines = [l[l.index('MQAX'):] for l in out.split('\n') if 'MQAX' in l]
-    other = [l for l in out.split('\n') if l.strip() and 'MQAX' not in l]
-    if other and not lines:
-        raise Reject('axioms', 'the axiom check did not run:\n' + '\n'.join(other[:40]))
-    resolved, bad, unres = {}, [], {}
-    for l in lines:
-        w = l.split()
-        if w[1] in ('OK', 'BAD') and w[2] != 'sweep':
-            resolved[w[2]] = l
-        if w[1] in ('BAD', 'NOMODULE', 'REPLAYFAILED') or (w[1] == 'SWEEP' and w[-1] != '0'):
-            bad.append(l)
-        if w[1] in ('UNKNOWN', 'AMBIGUOUS'):
-            unres[w[2]] = l
-    sweeps = [l for l in lines if l.split()[1] == 'SWEEP']
-    return resolved, bad, unres, sweeps, other
+    return judge_ax(rc, out, mods, names, pins)
+
+
+def judge_ax(rc, out, mods, names, pins):
+    """Reads an axiom run's output, failing closed: the script and lean exited 0, one REPLAYOK and one SWEEP (no bad
+    theorem) per module, as many swept theorems as the SWEEP lines count, one verdict per named theorem, one PIN per
+    pinned theorem, and DONE; anything else rejects. Returns (resolved {name: line}, unresolved {name: line}, sweep
+    lines, pin changes [(name, old, new)])."""
+    rows = out.split('\n')
+    lines = [l[l.index('MQAX'):].split() for l in rows if 'MQAX' in l]
+    other = [l for l in rows if l.strip() and 'MQAX' not in l and not l.startswith('MQRC ')]
+    rcs = [l.split()[1] for l in rows if l.startswith('MQRC ')]
+    errs = []
+    if rc != 0:
+        errs.append(f'the check script exited {rc}')
+    if rcs != ['0']:
+        errs.append('lean ' + (f'exited {rcs[0]}' + (' (killed: past MQ_AX_TIMEOUT)' if rcs[0] == '124' else '')
+                               if len(rcs) == 1 else 'did not report its exit status'))
+    count = lambda kind, arg=None: [w for w in lines if len(w) > 1 and w[1] == kind and (arg is None or
+                                                                                       (len(w) > 2 and w[2] == arg))]
+    resolved, unres, sweeps, changed = {}, {}, [], []
+    swept = 0
+    for m in sorted(mods):
+        ok, bad = count('REPLAYOK', m), count('REPLAYFAILED', m)
+        if len(ok) != 1 or bad:
+            errs.append(f'leanchecker {m}: ' + ('failed' if bad else f'{len(ok)} REPLAYOK lines'))
+        sw = count('SWEEP', m)
+        if len(sw) != 1 or len(sw[0]) != 5 or not sw[0][3].isdigit():
+            errs.append(f'{m}: {len(sw)} SWEEP lines (one expected)')
+        else:
+            sweeps.append(' '.join(sw[0]))
+            swept += int(sw[0][3])
+            if sw[0][4] != '0':
+                errs.append(' '.join(sw[0]))
+    if len([w for w in lines if len(w) > 2 and w[1] in ('OK', 'BAD') and w[2] == 'sweep']) != swept:
+        errs.append('the swept theorems do not match the SWEEP counts')
+    errs += [' '.join(w) for w in lines if len(w) > 2 and w[1] == 'BAD' and w[2] == 'sweep']
+    for n in names:
+        v = [w for w in lines if len(w) > 2 and w[1] in ('OK', 'BAD', 'UNKNOWN', 'AMBIGUOUS') and w[2] == n]
+        if len(v) != 1:
+            errs.append(f'{n}: {len(v)} verdicts (one expected)')
+        elif v[0][1] == 'OK':
+            resolved[n] = ' '.join(v[0])
+        elif v[0][1] == 'BAD':
+            errs.append(' '.join(v[0]))
+        else:
+            unres[n] = ' '.join(v[0])
+    for n, old in sorted(pins.items()):
+        v = count('PIN', n)
+        if len(v) != 1 or len(v[0]) != 4:
+            errs.append(f'{n}: {len(v)} PIN lines (one expected)')
+        elif v[0][3] != old:
+            changed.append((n, old, v[0][3]))
+    known = {'OK', 'BAD', 'UNKNOWN', 'AMBIGUOUS', 'SWEEP', 'REPLAYOK', 'REPLAYFAILED', 'PIN', 'DONE'}
+    for w in lines:
+        if len(w) < 2 or w[1] not in known:
+            errs.append('unexpected line: ' + ' '.join(w)[:300])
+    if len(count('DONE')) != 1:
+        errs.append('the check did not finish (no DONE line)')
+    if errs:
+        raise Reject('axioms', '\n'.join(errs) + ('\n--- other output:\n' + '\n'.join(other[:60]) if other else ''))
+    return resolved, unres, sweeps, changed
 
 
 # ---------------------------------------------------------------------------------------------------------------
 # One submission.
+
+def load_pins(base):
+    """{module: {theorem: type hash}} from PINS as base has it (none before the file exists)."""
+    b = blob_at(base, PINS)
+    out = {}
+    for l in (cat_blob(b).decode() if b else '').split('\n'):
+        w = l.split('#')[0].split()
+        if w:
+            if len(w) != 3:
+                raise Infra(f'{PINS}: bad line {l!r}')
+            out.setdefault(w[0], {})[w[1]] = w[2]
+    return out
+
 
 def lint(tree, changes, job):
     lean = [os.path.join(tree, p) for p, (d, _) in changes.items() if d is not None and p.endswith('.lean')
@@ -447,7 +569,9 @@ def plan(tree, changes, job):
                     missing.append(f'{p}: imports {i}, in neither HEAD nor the submission{hint}')
     if missing:
         raise Reject('imports', '\n'.join(missing))
-    return dict(changed=changed, existing=existing, x86=x86, br=br, lv=lv, skipped=sorted((allm & bad) - changed))
+    lvmods = {m for m in existing if pkg_of[m] == 'lean_vm'}
+    return dict(changed=changed, existing=existing, x86=x86, br=br, lv=lv, lvmods=lvmods, pkg_of=pkg_of,
+                skipped=sorted((allm & bad) - changed))
 
 
 def groups(keys):
@@ -465,7 +589,7 @@ def run_hosts(tree, pl, names):
     if pl['x86']:
         jobs['x86'] = [('x86', pl['x86'])]
     if pl['br'] or pl['lv']:
-        jobs['bridge'] = (([('lean_vm', ['LeanVM'])] if pl['lv'] else []) +
+        jobs['bridge'] = (([('lean_vm', ['LeanVM', *pl['lvmods']])] if pl['lv'] else []) +
                           ([('x86_bridge', pl['br'])] if pl['br'] else []))
     res, errs = {}, {}
 
@@ -492,32 +616,38 @@ def run_hosts(tree, pl, names):
             failed.append(f'--- {k} ({HOSTS[k]["host"]}):\n{err}')
     if failed:
         raise Reject('build', '\n'.join(failed))
-    # Axioms: names resolved first on x86's copy, then the rest (and the bridge's own modules) on the bridge's.
-    left, lines = list(names), []
-    unres = {}
+    # Axioms: names resolved first on x86's copy, then the rest (and the bridge's own modules) on the bridge's, then
+    # the changed lean_vm modules on the bridge's copy. Every changed module present must be swept.
+    left, lines, unres, pinc, swept = list(names), [], {}, [], set()
+    runs = []
     if 'x86' in res:
-        mods = (pl['existing'] & pl['x86']) | (pl['x86'] & X86_GATES)
-        if mods:
-            r, bad, un, sw, other = axioms(HOSTS['x86'], 'x86', mods, left)
-            if bad:
-                raise Reject('axioms', '\n'.join(bad))
-            lines += list(r.values()) + sw
-            left = [n for n in left if n not in r]
-            unres.update(un)
-    if 'bridge' in res and (pl['br'] or left):
-        mods = (pl['existing'] & pl['br']) | (pl['br'] & BR_GATES)
-        if mods:
-            r, bad, un, sw, other = axioms(HOSTS['bridge'], 'x86_bridge', mods, left)
-            if bad:
-                raise Reject('axioms', '\n'.join(bad))
-            lines += list(r.values()) + sw
-            left = [n for n in left if n not in r]
-            unres.update(un)
+        runs.append(('x86', 'x86', (pl['existing'] & pl['x86']) | (pl['x86'] & X86_GATES), True))
+    if 'bridge' in res:
+        runs.append(('bridge', 'x86_bridge', (pl['existing'] & pl['br']) | (pl['br'] & BR_GATES), True))
+        runs.append(('bridge', 'lean_vm', pl['lvmods'], False))
+    for k, pkg, mods, look in runs:
+        if not mods:
+            continue
+        pins = {n: hsh for m in mods for n, hsh in pl['pins'].get(m, {}).items()}
+        r, un, sw, ch = axioms(HOSTS[k], pkg, mods, left if look else [], pins)
+        lines += list(r.values()) + sw
+        left = [n for n in left if n not in r]
+        unres.update(un)
+        pinc += ch
+        swept |= {l.split()[2] for l in sw}
+    if pl['existing'] - swept:
+        raise Reject('axioms', 'changed modules not swept: ' + ' '.join(sorted(pl['existing'] - swept)))
     if left:
         raise Reject('axioms', '\n'.join(unres.get(n, f'MQAX UNKNOWN {n} (no environment to look it up in)')
                                          for n in left) +
                      '\n(name a theorem of the submitted or rebuilt modules; a short name must be a unique suffix)\n'
                      + '\n'.join(lines))
+    for n, old, new in pinc:
+        lines.append(f'MQAX PINCHANGED {n} {old} -> {new}')
+    if pinc and not pl['lead']:
+        raise Reject('pins', 'a pinned end or gate statement changed (its type; formal/x86/scripts/mq-pins.txt): '
+                     'the lead lands this (the worker started with MQ_LEAD_IDS=<id>)\n'
+                     + '\n'.join(f'{n}: {old} -> {new}' for n, old, new in pinc))
     return report, lines
 
 
@@ -604,14 +734,26 @@ def process(jid):
         base = git('rev-parse', f'refs/heads/{BRANCH}')
         tree = make_tree(base)
         changes = apply_job(job, jdir, base, tree)
+        lead = jid in LEAD_IDS
         for p in changes:
             if not p.startswith(SUBMITTABLE):
                 raise Reject('paths', f'{p}: the queue takes formal/x86, formal/x86_bridge and formal/lean_vm only')
-        lint(tree, changes, job)
+        tr = sorted(p for p in changes if trusted(p))
+        if tr and not lead:
+            raise Reject('trusted', 'trusted files (only the lead lands them: the worker started with '
+                         f'MQ_LEAD_IDS={jid}; a `trusted` manifest line does not):\n' + '\n'.join(tr))
+        if 'sweep' in job['theorems']:
+            raise Reject('axioms', '`theorem sweep`: a reserved word of the check')
+        with head_scripts(base, tree):
+            lint(tree, changes, job)
         pl = plan(tree, changes, job)
+        pl['lead'] = lead
+        pl['pins'] = load_pins(base)
         log(f'{jid}: base {base[:10]}, {len(changes)} paths, {len(pl["x86"])} x86 and {len(pl["br"])} bridge targets'
             + (', lean_vm' if pl['lv'] else ''))
         report, axlines = run_hosts(tree, pl, job['theorems'])
+        if lead:
+            report.append('lead-flagged (MQ_LEAD_IDS): trusted files ' + (', '.join(tr) if tr else 'none'))
         if job.get('dry_run'):
             return '\n'.join([f'CHECKED (dry run, not committed) {job["message"].split(chr(10))[0]}',
                               f'time: {int(time.time() - t0)} s; base {base[:10]}', *report,
@@ -661,7 +803,8 @@ def run(once):
         os.remove(stop)
     for j in os.listdir(os.path.join(QDIR, 'running')):  # a worker killed mid-submission
         shutil.move(os.path.join(QDIR, 'running', j), os.path.join(QDIR, 'pending', j))
-    log(f'fv-mergeq: started (pid {os.getpid()}, cache {"on" if CACHE else "off"})')
+    log(f'fv-mergeq: started (pid {os.getpid()}, cache {"on" if CACHE else "off"}'
+        + (f', lead ids {" ".join(sorted(LEAD_IDS))})' if LEAD_IDS else ')'))
     unpushed, backoff = False, 0
     try:
         while not os.path.exists(stop):

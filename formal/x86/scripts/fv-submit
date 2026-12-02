@@ -16,7 +16,8 @@ The manifest (one item per line, `#` comments):
   theorem NAME                    a theorem whose axioms must be propext, Classical.choice, Quot.sound (a short name
                                   is resolved by the queue: unique suffix match)
   build MODULE                    an extra module to build
-  trusted                         allow trusted files (the lead only)
+  trusted                         the lead's submission of trusted files: passes this script's check only; the
+                                  queue rejects it unless the lead started the worker with MQ_LEAD_IDS=<its id>
   dry-run                         every check, but no commit (`CHECKED` instead of `ACCEPTED`)
   message                         the rest of the manifest is the commit message (conventional title)
 
@@ -28,9 +29,13 @@ import hashlib, json, os, re, secrets, shutil, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, '../../..'))
-TRUSTED = [r'formal/x86/X86/Basic\.lean', r'formal/x86/X86/Cfg/EndStatement[^/]*\.lean',
-           r'formal/x86/X86/Cfg/EndConc\.lean', r'formal/x86/X86/Spec/Alloc\.lean', r'formal/Statement/.*',
-           r'formal/[^/]+/(lakefile\.(lean|toml)|lake-manifest\.json|lean-toolchain)']
+# fv-mergeq's TRUSTED (keep in step): the queue enforces it, this only fails early.
+TRUSTED = [r'formal/x86/X86/(Basic|Infix|Labels)\.lean', r'formal/x86/X86/Cfg/EndStatement[^/]*\.lean',
+           r'formal/x86/X86/Cfg/(EndConc|ConcState|TsoState)\.lean',
+           r'formal/x86/X86/Spec/(Alloc|Frame|Image|Mem|Word)\.lean', r'formal/x86_bridge/X86Bridge/Basic\.lean',
+           r'formal/lean_vm/LeanVM/FvEntry/Prove\.lean', r'formal/Statement/.*',
+           r'formal/(.*/)?(lakefile\.(lean|toml)|lake-manifest\.json|lean-toolchain)',
+           r'formal/x86/scripts/(fv-mergeq|fv-submit|lint\.py|mq-pins\.txt)']
 GENERATED = {'formal/x86/X86/Auto/All.lean'}
 TITLE = re.compile(r'^[a-z]+(\([^)]*\))?!?: \S')
 
@@ -107,7 +112,7 @@ def check(job):
         errs.append('a path is listed twice')
     for p in paths:
         if not job['trusted'] and any(re.fullmatch(t, p) for t in TRUSTED):
-            errs.append(f'{p}: a trusted file (the lead submits it, with `trusted`)')
+            errs.append(f'{p}: a trusted file (only the lead lands it)')
     for f in job['files']:
         if not os.path.isfile(f['src']):
             errs.append(f"{f['path']}: no file {f['src']}")
