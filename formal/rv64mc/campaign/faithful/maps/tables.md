@@ -1,0 +1,157 @@
+# Map: `verifier::layout::tables` on the faithful image (wave L1, for wave L4)
+
+The template is `Rv64mc/GenF/Tmpl/Verifier/Layout/Tables.lean` (`GenF.Idx` 120, 2,823 instructions, entry `0x80027bcc` in `out/genF.elf`, `imageF.sha256` `8174ecc2...`). Label `N` is the instruction at `0x80027bcc + 4N` and the executor's state `⟨i, 2N, ret, top⟩`. A one-line-per-instruction listing is written by `scratchpad/run-wl1/pp2.sh <template>`; the call list below (`calls.txt` there) and the back-edges were read off it by script, and the Rust is `crates/verifier/src/layout.rs` `tables()` (lines 519 to 540), `flushes_set`, `flushes_deref`, `flushes_jump`, `flushes_keccak` and the `Flushes` methods (lines 145 to 195, 231 to 400).
+
+Throughout: `sp` is the function's own stack pointer (entry `sp` minus `0x600`); `sret = a0` at entry, saved at `sp + 0x10`; `ALLOC = 0xa0002008` is in `s1` (`x9`) and `ALLOC + 8` (the `HoleList`) in `s0` (`x8`) from label 40 to the end.
+
+## 0. What the function is
+
+`tables()` takes no argument but the result's slot. It builds the six `Table`s (`XOR`, `MUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`, in that order in the result) and returns the `Vec<Table>` (capacity 6, length 6, one buffer of `0x1e0 = 6 * 80` bytes). Inlined into it: `flushes_keccak` (but for its closure 3, the `limb` closure, which stays a call), `flushes_set`, `flushes_deref`, `flushes_jump`, the `table` closure (`padding: vec![ZERO; width]`: one allocation and a `memset`), the `KECCAK` padding's output lanes (`keccak_f` on a zero state, then 25 stores), `Flushes::default`, `Flushes::memory` and `Flushes::memory_if` inside `flushes_keccak` (each down to one `Flushes::counted` call), `Form::term`, `constant`, and most `col` and `prod` (as two allocations, an optional `E::pow`, and the header stores), `Form::sum` and `Form + Form` (as `add_scaled` and the inlined drop of the right operand). `flushes_arith` stays a call (twice), as do `Flushes::state_derived`, `Flushes::bytecode`, `Flushes::counted`, `Flushes::memory`, `Flushes::memory_cols`.
+
+**Value.** The result is a constant: `Model.tablesRust` (`Rv64mc/Model/Layout.lean`, line 737), whose tables are the Model's `flushesArithRust 0 false`, `flushesArithRust 1 true`, `flushesSetRust`, `flushesDerefRust`, `flushesJumpRust`, `flushesKeccakRust` with their paddings (`keccakPaddingRust` for `KECCAK`). The post is `VecAtH 80 TableAtH m' sret tablesRust bufs` (`Shared/Repr/Layout.lean`), fresh, `live' ~ bufs ++ live`.
+
+**No panic, no Model failure.** The only callee besides the allocator and the frozen contracts that can stop is `halt` at label 2822, reached from label 2821 only, which every inlined `allocate_first_fit` failure jumps to (36 sites). Every bounds check on the constant arrays (`O_M[cell]` at label 417, the `TOWER_LANES` and the `keccak_cell_lanes` tables) is on constants the code itself loops over and is folded or dead. So the contract is a plain `ContractTH` with `HeapStop`: `Pre` is `own = []` and `HdrH live [] sp sret 24`; no `Fail`.
+
+**Heap.** 36 `allocate_first_fit` sites and 45 `deallocate` sites inlined here (81, `waves.md` 3.6), plus every callee's. Observed on `chain4-rate1-flip` (capture census, one call): peak above `τ` 58,616 bytes, drift 58,616, net live 57,760. The temporaries freed inside (the right operands of `+`, the `values` arrays and `address` forms of `memory`, the `operands` vectors' contents moved into `bytecode`) are allocated and freed in strict nesting, so a summary `P` charging every allocation (no reuse credit) is a constant near 60 KB; `D = P`. State `tablesP` as a closed constant computed by a `Nat` function of its atoms (`WFcommon.md` 6: never unfold a closed sum under `omega`).
+
+## 1. Layouts (`GenF.Layouts`)
+
+- `Table` (80 bytes): `padding: Vec<E>` at 0 (cap, ptr, len), `flushes` at 24 (`push` at 24, `pull` at 48, each a `Vec<Vec<Form>>`), `opcode` at 72.
+- `Form` (24 bytes) is its `terms` vector; a term is 40 bytes (monomial `Vec<usize>` at 0, `E` at 24). `Flushes` is 48 bytes.
+- The inlined `Form::term(vec![..], c)` writes a monomial of capacity = length (8 or 16 bytes, aligned to 16), a one-term buffer (40 bytes), and the `Form` header `(1, buf, 1)`. `constant(c)` has the empty monomial (`(0, 8, 0)`, no allocation): one allocation of 40 bytes. An empty `Form` or `Vec` is `(0, 8, 0)`.
+
+## 2. The frame (`0x600` bytes)
+
+| slot (from `sp`) | holds | live |
+| --- | --- | --- |
+| `0x598` to `0x5f8` | `s11` .. `s0`, `ra` (saved 1 to 13, restored 2806 to 2818) | whole function |
+| `0x10` | `sret` | whole function (read at 2802) |
+| `0x4c0` to `0x4e8` | `KECCAK`'s `Flushes` (`push`, `pull`) while it is built | 16 to 1171 |
+| `0x120` to `0x2b8` | the `even`/`odd` cell-lane tables of `keccak_cell_lanes` (two arrays of 13 `(Option, Option)` pairs, 32 bytes each), written 203 to 335 | 203 to 1165 |
+| `0x2c0` to `0x458` | the second lane table (`0x2c0 + 32 cell`); also the scratch slot of the result of each inlined allocation (`0x2c0`: ptr, `0x2c8`: nonzero, `0x2d0`: size) before 203; `keccak_f`'s 200-byte state 1209 to 1241 | |
+| `0x470` to `0x4b8` | the two `(side, lanes, flag, missing)` tuples of the side loop, 40 bytes each | 323 to 1165 |
+| `0x18` | the side loop's next index (`side + 1`) | 337 to 1165 |
+| `0x20` | `KECCAK_CNT + 13 side` (`0x41 + 13 side`), the count base | 363 to 1165 |
+| `0x28` | `side` | 351 to 1165 |
+| `0x30`, `0x568`, `0x580`, `0x60`, `0x68` | the `limb` closure's environment (`lanes`, `flag`, `missing` tag and value), pointed at from `0x90..0xa0` | 354 to 1165 |
+| `0x508` to `0x538` | `values: [Form; 2]` of the current cell | 402 to the cell's drops |
+| `0xf0`, `0x538` | closure 3's two results, then reused for `address` and `counter` forms | inside the cell |
+| `0x460` to `0x488` | an accumulating `Form` (`Form::sum`'s `acc` at `0x460`, the right operand at `0x478`) | each `+` group |
+| final values, written as each table completes and read by the epilogue 2686 to 2805: | | |
+| `0x30` to `0x58` | `KECCAK`'s `Flushes` (moved from `0x4c0` at 1197 to 1208) | 1203 to 2805 |
+| `0x60` to `0x88` | `XOR`'s `Flushes` (`flushes_arith` result) | after 1310 |
+| `0x90` to `0xb8` | `MUL`'s `Flushes` | after 1346 |
+| `0xc0` to `0xe8` | `SET`'s `Flushes` | after the `SET` part |
+| `0x538` to `0x560` | `DEREF`'s `Flushes` | 2188 to 2805 |
+| `0x120` to `0x148` | `JUMP`'s `Flushes` | after 2655 |
+| `0x28`, `0x20`, `0x18` | the `XOR`, `MUL`, `SET` paddings' pointers (capacities and lengths are the constants 13, 13, 7) | after their `memset`s |
+
+Callee-saved registers holding finished values at the epilogue: `s5` (`x21`) the tables' buffer (from 1303), `s3` (`x19`) the `KECCAK` padding's pointer (from 1189), `s2` (`x18`) the `DEREF` padding's, `s0` (`x8`) the `JUMP` padding's (2685), and the opcodes `1`..`5` in `s9`, `s10`, `s8`, `s6`, `s4` (`x25`, `x26`, `x24`, `x22`, `x20`). **Each cut after 1300 must name these registers and slots** (frame-slot invariants are the main human work, `waves.md` risk 3).
+
+## 3. Regions
+
+| # | labels | instr. | Rust | calls | allocator sites |
+| --- | --- | --- | --- | --- | --- |
+| R0 | 0 to 202 | 203 | prologue; `KECCAK`: `Flushes::default` (16 to 21), `state_step(PC, FP)` (`col` ×2, `state_derived`), the 12 operands `col(i, 0)` into a `Vec<Form>` (one allocation of `0x120`, then `col` into the buffer), `bytecode(PC, KECCAK_CNT_BC, OP_KECCAK, operands)` | 17 | 1 aff |
+| R1 | 203 to 336 | 134 | `keccak_cell_lanes(false)`, `(true)` as two constant tables, the side tuples | 0 | 0 |
+| R2 | 337 to 1165 | 829 | the side loop (2 sides) and the cell loop (13 cells): closure 3 twice (`values`), then four arms (below), then the drops; back-edges 1153, 1165 to 366, exit 368 to 337, 339 to 1166 | 51 | 20 aff, 21 dealloc |
+| R3 | 1166 to 1296 | 131 | `table(OP_KECCAK, ..)`: padding (aff `0x5c0`, `memset`), `keccak_f` on a zero state (`memset` of 200 stack bytes), the 25 output lanes stored at padding `40..65` | 4 | 1 aff |
+| R4 | 1297 to 1389 | 93 | the result's buffer (aff `0x1e0`); `flushes_arith(XOR, false)`, its padding; `flushes_arith(MUL, true)`, its padding | 7 | 3 aff |
+| R5 | 1390 to 1567 | 178 | `flushes_set` inlined: `state_step`, operands (aff `0x78`, `col` ×3, `constant(ZERO)` ×2 inlined), `bytecode`, `memory_cols(prod(FP, O, 0), CNT, &K)`; `SET`'s padding | 14 | 5 aff |
+| R6 | 1568 to 2064 | 497 | `flushes_deref` inlined, the `store` pair: `Form::sum` of `gated(V3[0])` and two products (5 `add_scaled`, each with the inlined drop of its operand), then of `gated(V3[1])` (3) | 32 | 16 dealloc |
+| R7 | 2065 to 2299 | 235 | `flushes_deref`'s flushes: `state_step`, operands (aff `0x78`, `col` ×5), `bytecode`, `memory_cols` ×2, `memory(prod(PTR, O2, 0), CNT_TARGET, &store)`; `store` dropped; `DEREF`'s padding | 22 | 2 aff, 4 dealloc |
+| R8 | 2300 to 2685 | 386 | `flushes_jump` inlined: `next_pc`, `next_fp` (4 `+`, each `add_scaled` and a drop), `state_derived`, operands (aff `0x78`, `col` ×3, `constant(ZERO)` ×2), `bytecode`, `memory_cols` ×3; `JUMP`'s padding | 34 | 4 aff, 8 dealloc |
+| R9 | 2686 to 2820 | 135 | `vec![..]`: the six tables written into the buffer, the result header at `sret`, epilogue | 0 | 0 |
+| R10 | 2821 to 2822 | 2 | the allocation failure: `halt` | 1 | |
+
+**R2's arms** (label 408 dispatches on `side` at `0x28` and `cell` in `s3`):
+- side 0, `cell < 4` (416 to 460): `address = prod(FP, O_M[cell], 0)` inlined (aff 16, aff 40; `gpow(0)` folded), to 939.
+- side 0, `4 ≤ cell < 8` (895 to 942): `prod(FP, O_TAIL, cell - 4)` inlined (aff 16, `E::pow`, aff 40); `cell = 8` and `cell ≥ 9` (943 to 954): the `prod` call (exponent `cell - 9`, or `O_B8` at 0); all to 955.
+- side 0 tail (955 to 1035): `memory(address, count, &values)` inlined: `constant(SEP_MEM)` (aff 40), `col(count, 1)` inlined (aff 8, `E::pow`, aff 40), then `Flushes::counted`; drops of the prefix and of `values` (1036 to 1165, three inlined form drops with their loops).
+- side 1, `cell = 0` (461 to 598): `memory(prod(FP, O_OUT, 0), ..)` inlined as above; drops at 575 to 598, then 881 to 894 and the shared drop tail from 1088.
+- side 1, `cell ≥ 1` (599 to 894): `memory_if(flag, prod(FP, O_OUT, cell), count, &values)`: `prod` inlined (with `E::pow`), `counter = col(count, 0) + prod(flag, count, 1) + prod(flag, count, 0)` (two `add_scaled`, each followed by the inlined drop of its right operand), `constant(SEP_MEM)`, `counted`; drops.
+
+## 4. Loops
+
+37 back-edges, 19 heads:
+- **The side loop**, head 337 (back-edge 368 when `cell = 13`), 2 iterations, exit 339 to 1166. Invariant: `KECCAK`'s `Flushes` at `0x4c0` equal to the Model's `flushesKeccakRust` folded over the sides done (`(List.range keccakCellsRust).foldl (keccakCellRust side ...)` per side, `Model/Layout.lean` around line 700), the lane tables and the tuples unchanged, `s0`, `s1`, `s2 = 1`, `s9 = 8` constant, the operands' and `state_step`'s pushes done; heap: the `Flushes`' blocks live and owned by the frame's value, nothing else new.
+- **The cell loop**, head 366, back-edges 1153 and 1165 (the two exits of the last drop), 13 iterations per side. Invariant as the side loop's, with the cells `< s3` of the current side folded (`keccakCellRust side lanes flag missing f cell`).
+- **17 inlined drops of a `Form`**, each two back-edges (the monomial scan skips a zero capacity, or frees and continues): heads 1066, 1102, 1138 (R2's drop tail), 1620, 1675, 1729, 1783, 1837 (the first `Form::sum`), 1910, 1964, 2018 (the second), 2207, 2240 (the `store` pair's drop), 2330, 2377, 2431, 2478 (`flushes_jump`'s `+`). Each is the same 10-instruction loop as `drop_glue::<Vec<Vec<Form>>>`'s innermost (`Drop/DropGlueVecVecForm/Inner.lean`: free each monomial with a non-zero capacity, then the terms' buffer): **prove it once** as a site lemma over the loop's registers (the cursor, the end, the `Form`'s blocks `formB`) and apply it 17 times.
+
+## 5. Call sites and contracts
+
+182 calls: `allocate_first_fit` 36 (inlined `__rust_alloc`: the result in a stack slot, `used += size` stored at `ALLOC` after, failure to 2821; `alloc_site`, `alloc_site_err`), `deallocate` 45 (inlined `dealloc`, `used -= size`; `dealloc_site`), `col` 33 (`ColC`), `prod` 18 (`ProdC`), `Form::add_scaled` 14 (`AddScaledC`, weight `ONE` = `(1, 0)` at every site), `memset` 7 (`MemsetGH`: 5 heap paddings, `0x5c0`, `0xd0` ×2, `0x70`, `0xe0` ×2, and one stack, 200 bytes for `keccak_f`), `memory_cols` 6, `E::pow` 5 (`EPowC`, base `GEN = (2, 0)`), `bytecode` 4, `state_derived` 4, `counted` 3, `flushes_arith` 2, `closure3` 2, `memory` 1, `keccak_f` 1 (`KeccakFC`, on `sp + 0x2c0`), `halt` 1 (`HaltH`).
+
+| contract | owner | sites (labels) |
+| --- | --- | --- |
+| `ColC` | L1 | 27, 32, 59, 70, 81, 92, 104, 116, 127, 139, 151, 163, 175, 187, 1390, 1395, 1419, 1424, 1429, 1568, 1871, 2065, 2070, 2093, 2098, 2103, 2109, 2114, 2361, 2462, 2527, 2532, 2537 |
+| `ProdC` | L1 | 954, 1512, 1575, 1582, 1588, 1594, 1877, 1884, 2153, 2167, 2179, 2308, 2314, 2409, 2415, 2618, 2633, 2647 |
+| `AddScaledC` | L1 | 737, 805, 1610, 1664, 1719, 1773, 1827, 1900, 1954, 2008, 2320, 2367, 2421, 2468 |
+| `Flushes::state_derived` (L2) | L2 | 37, 1400, 2075, 2509 |
+| `Flushes::bytecode` (L2) | L2 | 202, 1506, 2147, 2611 |
+| `Flushes::counted` (L2) | L2 | 573, 858, 1035 |
+| `Flushes::memory` (L2) | L2 | 2173 |
+| `Flushes::memory_cols` (L2) | L2 | 1520, 2161, 2187, 2626, 2641, 2655 |
+| `flushes_keccak` closure 3 (L2) | L2 | 387, 395 |
+| `flushes_arith` (L3) | L3 | 1310 (`XOR`, `false`), 1346 (`MUL`, `true`) |
+| `EPowC` | F1 | 541, 621, 706, 917, 1003 |
+| `MemsetGH` | T1 | 1196, 1213 (stack), 1329, 1367, 1551, 2284, 2685 |
+| `KeccakFC` | T1 | 1216 |
+| `HaltH` | P1 | 2822 |
+| aff (inlined `__rust_alloc`) | P1 | 46, 428, 446, 466, 483, 502, 527, 549, 605, 629, 649, 664, 686, 714, 763, 781, 831, 901, 925, 960, 989, 1011, 1183, 1297, 1316, 1353, 1406, 1436, 1455, 1538, 2081, 2272, 2515, 2544, 2562, 2673 |
+| `deallocate` (inlined `dealloc`) | P1 | 581, 590, 745, 754, 813, 822, 866, 875, 886, 1043, 1052, 1075, 1089, 1111, 1125, 1147, 1161, 1629, 1643, 1684, 1698, 1738, 1752, 1792, 1806, 1846, 1860, 1919, 1933, 1973, 1987, 2027, 2041, 2216, 2229, 2249, 2262, 2339, 2353, 2386, 2400, 2440, 2454, 2487, 2501 |
+
+The L2 and L3 contracts do not exist yet: `tables` (L4) is proved after L2 and L3 freeze them. Their call sites here pin their shapes: each `Flushes` method takes `&mut Flushes` in `a0` (`sp + 0x4c0`, `0x120` or `0x538`) and **owns** it (it regrows `push` and `pull`), `counted`'s and `memory`'s `Form` arguments by reference (`a1` `sp + 0x538`, `a2` `sp + 0xf0`, suffix `a4`/`a5` the `values` array at `sp + 0x508`, length 2), `bytecode`'s `operands: Vec<Form>` by value (moved: its blocks pass to the callee, which consumes them), `state_derived`'s `npc`, `nfp` by value (moved), `memory_cols`' `address` by value and `columns` as a constant slice in `.rodata` (`d_c16_fd223b85` and the like, `a3`, `a4`).
+
+## 6. Parts and cuts
+
+32 parts (more than `waves.md`'s 23: the 182 calls at 8 a part need at least 23, and the calls cluster), each a theorem from the cut predicate at its first label to the next part's, at most 8 calls and about 150 instructions. Every cut names the frame slots of section 2 that are live there, the callee-saved registers, the ghost heap (`live` as the entry's plus the blocks of the values built so far, which the cut lists by name), and the Model value built so far.
+
+| part | labels | instr. | calls | ends at |
+| --- | --- | --- | --- | --- |
+| T1 | 0 to 59 | 60 | 5 (`col` ×2, `state_derived`, aff, `col`) | after 59 |
+| T2 | 60 to 151 | 92 | 8 (`col` ×8) | 152 |
+| T3 | 152 to 202 | 51 | 4 (`col` ×3, `bytecode`) | 203 |
+| T4 | 203 to 336 | 134 | 0 (the lane tables, the tuples) | 337 (side head) |
+| T5 | 337 to 365 | 29 | 0 (side step; exit to 1166) | 366 (cell head) |
+| T6 | 366 to 415 | 50 | 2 (closure 3 ×2) | the arm dispatch: 416, 461, 599 or 600 |
+| T7 | 416 to 460, 895 to 954 | 105 | 6 (arm side 0: address) | 955 |
+| T8 | 955 to 1035 | 81 | 5 (aff ×3, `E::pow`, `counted`) | 1036 |
+| T9 | 1036 to 1165 | 130 | 8 (drops: 3 inlined form drops, the prefix) | 366 (cell head) |
+| T10 | 461 to 573 | 113 | 7 (side 1, cell 0: address, constant, `col`, `counted`) | 574 |
+| T11 | 574 to 598, 881 to 894 | 39 | 3 (drops) | 1088 (inside T9: give T9 a second entry, or cut T9 at 1088) |
+| T12 | 599 to 706 | 108 | 7 (`memory_if`: address, `col(count, 0)`, `prod(flag, count, 1)` up to its `E::pow`) | 707 |
+| T13 | 707 to 805 | 99 | 7 (aff, `add_scaled`, drop, `prod(flag, count, 0)`, `add_scaled`) | 806 |
+| T14 | 806 to 880 | 75 | 6 (drops, constant, `counted`, drops) | 881 |
+| T15 | 1166 to 1296 | 131 | 4 (`KECCAK` padding, `memset` ×2, `keccak_f`) | 1297 |
+| T16 | 1297 to 1389 | 93 | 7 (result buffer, `flushes_arith` ×2, paddings) | 1390 |
+| T17 | 1390 to 1436 | 47 | 8 (`SET`: `state_step`, operands' buffer, `col` ×3, constant) | 1437 |
+| T18 | 1437 to 1567 | 131 | 6 (constant, `bytecode`, `prod`, `memory_cols`, padding, `memset`) | 1568 |
+| T19 | 1568 to 1610 | 43 | 6 (`DEREF` `store[0]`: `col`, `prod` ×4, `add_scaled`) | 1611 |
+| T20 | 1611 to 1719 | 109 | 6 (drop, `add_scaled`, drop, `add_scaled`) | 1720 |
+| T21 | 1720 to 1827 | 108 | 6 (drop, `add_scaled`, drop, `add_scaled`) | 1828 |
+| T22 | 1828 to 1900 | 73 | 6 (drop, `col`, `prod` ×2, `add_scaled`) | 1901 |
+| T23 | 1901 to 1987 | 87 | 5 (drop, `add_scaled`, drop) | 1988 |
+| T24 | 1988 to 2075 | 88 | 6 (`add_scaled`, drop, `state_step`) | 2076 |
+| T25 | 2076 to 2153 | 78 | 8 (operands' buffer, `col` ×5, `bytecode`, `prod`) | 2154 |
+| T26 | 2154 to 2199 | 46 | 5 (`memory_cols`, `prod`, `memory`, `prod`, `memory_cols`) | 2200 |
+| T27 | 2200 to 2299 | 100 | 6 (`store` dropped: two form drops; padding, `memset`) | 2300 |
+| T28 | 2300 to 2367 | 68 | 7 (`JUMP` `next_pc`: `prod` ×2, `add_scaled`, drop, `col`, `add_scaled`) | 2368 |
+| T29 | 2368 to 2462 | 95 | 8 (drop, `prod` ×2, `add_scaled`, drop, `col`) | 2463 |
+| T30 | 2463 to 2537 | 75 | 8 (`add_scaled`, drop, `state_derived`, operands' buffer, `col` ×3) | 2538 |
+| T31 | 2538 to 2685 | 148 | 11, to be cut at 2627 into 2538 to 2626 (5) and 2627 to 2685 (6) | 2686 |
+| T32 | 2686 to 2822 | 137 | 0 (+ `halt`) | return |
+
+With T31 split, **33 parts**; cut points 33 (32 internal cuts plus the entry), of which 2 are the loop heads 337 and 366 and 31 follow a call or a region boundary. The 17 drop loops sit inside parts through the shared site lemma (section 4), not as cuts.
+
+## 7. Shared sequences for L2's site macro (`waves.md` 3.6)
+
+1. **Inlined `__rust_alloc`** (36 here): `a0 = sp + slot`, `a1 = ALLOC + 8`, `a2 = 8`, `a3 = size`; call aff; load the slot's second word; `bnez` past a `j 2821`; `used += size` at `ALLOC`. One macro over the slot and the size; P1's `alloc_site` is the lemma.
+2. **Inlined `Form::term` / `prod` / `col` / `constant`** (about 20 here, and in `flushes_arith`): an aff of the monomial (8 or 16), the monomial's words, an optional `E::pow(GEN, e)`, an aff of 40, the term's five words, the `Form` header `(1, buf, 1)`. One lemma per shape (`col`-shaped, `prod`-shaped, `constant`-shaped), each giving `FormAtH` of `colRust`/`prodRust`/`constantRust` with its two blocks fresh.
+3. **`acc + form` (`Form::sum`, `Add`)** (14 here): move the right operand to a scratch slot, `add_scaled(acc, &tmp, ONE)`, then the **inlined drop of a `Form`** (the 10-instruction monomial loop, then the terms' buffer: two `dealloc` sites). One macro for the pair; the drop is section 4's lemma.
+4. **Inlined `dealloc`** (45): `a0 = ALLOC + 8`, `a1 = ptr`, `a2 = 8`, `a3 = size` (a shift of a capacity); call; `used -= a1`. `dealloc_site`.
+5. **`table(op, flushes)`'s padding** (6): aff `16 width`, `memset(ptr, 0, 16 width)`, the pointer kept in a slot or a callee-saved register.
+
+## 8. Not checked
+
+No cut predicate was run through `capture.py --cut` (this map is from the listing and the Rust). The capture census confirms the heap shape (`alloc`, one call per run, peak = drift 58,616 bytes on `chain4-rate1-flip`). Before L4 uses a cut, check it at its label with `capture.py --cut` (`WFcommon.md` 5).
