@@ -7,8 +7,9 @@ public import Isa.Statement.LeanIsa
 
 The bus code of each opcode, an instruction as sixteen `K` slots (specification §8.1), the program
 as the table of words the verifier reads (`bytecodeWords`), and the public input as its digest
-(`publicInputDigest`). The ISA (`Isa.Statement.LeanIsa`) knows none of this: it is how the proof
-system writes the ISA's objects down.
+(`publicInputDigest`); and back, the program and the public input from the bytes of the verifier's
+files (`decodeWords`, `decodeProgram`, `decodeDigest`). The ISA (`Isa.Statement.LeanIsa`) knows
+none of this: it is how the proof system writes the ISA's objects down.
 -/
 
 @[expose] public section
@@ -93,6 +94,131 @@ def publicInputDigest (input : PublicInput) : Digest256 :=
 words. -/
 def Semantics.PublicInput.ofDigest (d : Digest256) : PublicInput :=
   ⟨![K.ofLane d[0], K.ofLane d[1], K.ofLane d[2], K.ofLane d[3]]⟩
+
+end LeanVM
+
+/-! ## Decoding: the program and the public input from the verifier's files
+
+The bytecode file is the table of words, eight little-endian bytes each (`decodeWords`), and the
+words are a program's when they are `16 · 2^k` words that decode slot by slot to instructions and
+re-encode to themselves (`decodeProgram`), as the deployed verifier accepts a bytecode table
+(`is_valid_encoding_of_a_leanisa_program`, `crates/verifier/src/bytecode.rs`). The public input
+file is its 32 bytes, four little-endian words (`decodeDigest`). -/
+
+namespace LeanVM.Protocol.Verifier
+
+open Common Common.Parameters
+
+/-- The 64-bit word of eight little-endian bytes. -/
+def laneOfBytes (b : List UInt8) : UInt64 :=
+  UInt64.ofNat ((List.range 8).foldr (fun i acc ↦ (b.getD i 0).toNat + 256 * acc) 0)
+
+/-- Read `n` values of `size` bytes each with `decode`, and the bytes after them; `none` if the
+bytes run out (checked on the next `size` bytes, not on the length of all the rest). -/
+def readMany {α : Type} (size : ℕ) (decode : List UInt8 → α) :
+    ℕ → List UInt8 → Option (List α × List UInt8)
+  | 0, b => some ([], b)
+  | n + 1, b =>
+    if (b.take size).length = size then
+      (readMany size decode n (b.drop size)).map fun r ↦ (decode (b.take size) :: r.1, r.2)
+    else none
+
+/-- The `K` word of eight little-endian bytes. -/
+def kOfBytes (b : List UInt8) : K := K.ofLane (laneOfBytes b)
+
+/-- The digest of 32 bytes, its four words little-endian. -/
+def digestOfBytes (b : List UInt8) : Digest256 :=
+  Vector.ofFn fun j : Fin 4 ↦ laneOfBytes (b.drop (8 * j))
+
+/-- Read exactly the whole of a byte string as values of `size` bytes. -/
+def decodeAll {α : Type} (size : ℕ) (decode : List UInt8 → α) (b : List UInt8) :
+    Option (List α) :=
+  match readMany size decode (b.length / size) b with
+  | some (xs, []) => some xs
+  | _ => none
+
+/-- `bytecode.bin`: the bytecode's words. -/
+def decodeWords (b : List UInt8) : Option (List K) := decodeAll 8 kOfBytes b
+
+/-- `public_input.bin`: the 32-byte public input. -/
+def decodeDigest (b : List UInt8) : Option Digest256 :=
+  if b.length = 32 then some (digestOfBytes b) else none
+
+end LeanVM.Protocol.Verifier
+
+namespace LeanVM.Arithmetization
+
+open LeanVM.Parameters LeanVM.Semantics Common.Parameters
+
+/-- The opcode of a bus code. -/
+def opcodeOf? (c : K) : Option Opcode :=
+  [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].find? (·.busCode = c)
+
+/-- A flag word. -/
+def flagOf? (c : K) : Option Bool :=
+  if c = 0 then some false else if c = 1 then some true else none
+
+/-- The `DEREF` mode of its two flags. -/
+def derefModeOf? (fpc ffp : K) : Option DerefMode :=
+  if fpc = 0 ∧ ffp = 0 then some .cell
+  else if fpc = 1 ∧ ffp = 0 then some .pc
+  else if fpc = 0 ∧ ffp = 1 then some .fp
+  else none
+
+/-- The `KECCAK` output cells of its two flags `(out_two, out_all)`. -/
+def outCellsOf? (two all : K) : Option KeccakOutputCells :=
+  if two = 0 ∧ all = 0 then some .one
+  else if two = 1 ∧ all = 0 then some .two
+  else if two = 1 ∧ all = 1 then some .all
+  else none
+
+/-- The instruction of a bus entry (the inverse of `busEntry`, where it is one). -/
+def instrOf? (e : Array K) : Option LeanIsaInstruction := do
+  let op ← opcodeOf? (e.getD 0 0)
+  let x (i : ℕ) : K := e.getD i 0
+  match op with
+  | .xor => some (.xor (x 1) (x 2) (x 3))
+  | .mulNative => some (.mulNative (x 1) (x 2) (x 3))
+  | .setConstant => some (.setConstant (x 1) (E.ofLimbs (x 2) (x 3)))
+  | .deref => do
+    let mode ← derefModeOf? (x 4) (x 5)
+    some (.deref (x 1) (x 2) (x 3) mode)
+  | .jump => some (.jump (x 1) (x 2) (x 3))
+  | .keccak => do
+    let inOdd ← flagOf? (x 9)
+    let outOdd ← flagOf? (x 10)
+    let outCells ← outCellsOf? (x 11) (x 12)
+    some (.keccak ![x 1, x 2, x 3, x 4] (x 5) (x 6) (x 7) (x 8) inOdd outOdd outCells)
+
+/-- The program a bytecode table's shape and slots give: `16 · 2^logSize` words, `logSize` at most
+`maxLogBytecode`, instruction `i`'s bus entry its slots 3 to 15, words `i + 2^logSize · s`; not
+checked to re-encode to the table. -/
+def decodeTable (words : Array K) : Except String LeanIsaProgram := do
+  let n := words.size / 16
+  let logSize := Nat.log2 n
+  unless 16 * 2 ^ logSize = words.size do throw "the bytecode is not 16 · 2^k words"
+  if h : logSize ≤ maxLogBytecode then
+    let code ← (Array.range n).mapM fun i ↦
+      match instrOf? ((Array.range 13).map fun j ↦ words.getD (i + n * (3 + j)) 0) with
+      | some ins => pure ins
+      | none => throw s!"instruction {i} does not decode"
+    return ⟨logSize, h, fun i ↦ code.getD i.val (.jump 0 0 0)⟩
+  else throw "the bytecode is too long"
+
+end LeanVM.Arithmetization
+
+namespace LeanVM
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Common.Parameters
+
+/-- **The program a bytecode table encodes** (`bytecodeWords`' inverse): the program of its shape
+and slots (`decodeTable`), checked to re-encode to exactly the table. -/
+def decodeProgram (words : Array K) : Except String LeanIsaProgram :=
+  match decodeTable words with
+  | .ok program =>
+    if (bytecodeWords program).toArray = words then .ok program
+    else .error "the bytecode does not re-encode"
+  | .error e => .error e
 
 end LeanVM
 

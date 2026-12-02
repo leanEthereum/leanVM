@@ -504,6 +504,7 @@ executable() {
     LeanVM.Prover.proveRunsExecutableScript_holds LeanVM.Prover.prove_eq_honestComp \
     LeanVM.adaptiveCompleteness_holds LeanVM.completeness_of_choice LeanVM.completeness_fixed \
     LeanVM.Guest.Completeness.GuestChoice.toChoice_valid LeanVM.Wire.proveWithHash_wireDecodable \
+    LeanVM.verifyWire_sound_holds LeanVM.verifyWire_eq \
     LeanVM.Guest.Budget.guest_child_complete LeanVM.Guest.EndExec.guestExecution_complete_on_honest_children \
     LeanVM.Guest.EndExec.guestExecution_complete_on_verified_honest_children
   # The tests' runs too slow for the interpreter (`tests/SnarkTests/Runs.lean`), compiled.

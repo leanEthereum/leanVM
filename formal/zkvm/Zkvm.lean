@@ -149,7 +149,7 @@ prover: `executable`'s `LeanVM.adaptiveCompleteness_holds`. The bound is at most
 /-! ## The proof on the wire
 
 The end theorems are about structured proofs; the wire encoding is a compression layer
-(`Zkvm/Wire/Encoding.lean`: `Proof.toBytes`, `Proof.fromBytes`, transcriptions of leanVM's
+(`Proof.toBytes`, `Zkvm/Wire/Encoding.lean`, and `Proof.fromBytes`, `Zkvm/Statement/Wire.lean`, transcriptions of leanVM's
 `crates/verifier/src/wire.rs`). It is lossless on honest proofs and the only encoding of its
 proof:
 

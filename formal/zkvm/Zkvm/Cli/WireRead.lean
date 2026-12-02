@@ -1,7 +1,7 @@
 /-
   Zkvm.Cli.WireRead
 
-  The wire decoding (`Zkvm.Wire.Encoding`) compiled in linear time, for the drivers of `cli/`.
+  The wire decoding (`Zkvm.Statement.Wire`) compiled in linear time, for the drivers of `cli/`.
   No proof imports it.
 -/
 

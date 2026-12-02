@@ -8,7 +8,7 @@ import Zkvm.Statement.Verifier.Lib
 lean_vm's transcription of leanVM's one encoding of a proof (`crates/verifier/src/wire.rs`,
 each Merkle phase pruned to the siblings no other path gives, scaraven's idea,
 https://github.com/scaraven):
-`Proof.fromBytes` (`Zkvm.Wire.Encoding`), over Keccak-f[1600] in `Id`, and
+`Proof.fromBytes` (`Zkvm.Statement.Wire`), over Keccak-f[1600] in `Id`, and
 `Proof.toBytes` (`Zkvm.Wire.Encoding`), compiled, on byte files, so that
 `scripts/wire-diff.py` can set its results beside the Rust's (`scripts/wire-diff`,
 `leanvm-rust-wire`) on the same bytes:

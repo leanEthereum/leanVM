@@ -2,6 +2,8 @@ import Zkvm.Verifier
 import Zkvm.Wire.Encoding
 import Zkvm.Cli.Common
 import Executable.Prover.Fast.Verifier
+import Executable.Statement.ExecutableVerifier
+import Executable.Wire.Verifier
 
 /-!
 # `leanvm-verify`: the deployed verifier on a proof's files
@@ -16,11 +18,14 @@ proofs.
   (`stream.bin`) and the phases of unpruned Merkle paths (`merkle_phases.bin`, `readPhasesFile`);
   runs `Verifier.verify` (`Zkvm/Facts/Verifier.lean`, the statement's verifier compiled, on the
   program's bytecode words) on it.
-* `lake exe leanvm-verify <bytecode> <public input> <proof wire>`: the proof's one wire encoding
-  (`Proof::to_bytes`, `crates/verifier/src/wire.rs`, `proof.wire`), decoded with
-  `Proof.fromBytes` (`Zkvm/Wire/Encoding.lean`) over Keccak-f[1600], a proof that does not
-  decode rejected, as the deployed verifier does, then
-  `Verifier.verify` on the decoded proof.
+* `lake exe leanvm-verify <bytecode> <public input> <proof wire>`: the statement's verifier on a
+  proof's files (`LeanVM.verifyWire`, `Executable/Statement/ExecutableVerifier.lean`): the
+  bytecode decoded into the program it encodes (`decodeProgram`), the proof from its one wire
+  encoding (`Proof::to_bytes`, `crates/verifier/src/wire.rs`, `proof.wire`) with
+  `Proof.fromBytes` (`Zkvm/Statement/Wire.lean`) over Keccak-f[1600], anything that does not
+  decode rejected, as the deployed verifier does, then leanVM's verifier on them. It compiles as
+  `verifyWireFast` (`@[csimp]`, `LeanVM.verifyWire_eq`, `Executable/Wire/Verifier.lean`), which
+  runs `Verifier.verify` on the decoded words.
 * `lake exe leanvm-verify --batch`: one case per line of standard input, its three or four paths
   separated by tabs; one line per case, its verdict and its time in milliseconds, so that the
   fuzz pays the process's start once per batch of cases, not once per case.
@@ -56,13 +61,20 @@ def verifyStructured (bytecode publicInput stream : List UInt8) (phases : ByteAr
   | some words, some digest, some scalars, some openings => verify words digest ⟨scalars, openings⟩
   | _, _, _, _ => false
 
-/-- **The verifier on the wire**: decode the bytecode, the public input and the proof's bytes
-(`Proof.fromBytes`), and run `verify`; anything that does not decode is rejected. -/
-def verifyWire (bytecode publicInput proof : List UInt8) : Bool :=
+/-- **The verifier on the wire, compiled**: `LeanVM.verifyWire` as `LeanVM.verifyWire_eq` states
+it, compiled where `decodeProgram`, `Proof.fromBytes` and `verify` are their fast forms. -/
+def verifyWireFast (bytecode publicInput proof : List UInt8) : Bool :=
   match decodeWords bytecode, decodeDigest publicInput,
       Id.run (Proof.fromBytes (m := Id) keccakF1600 proof) with
-  | some words, some digest, some π => verify words digest π
+  | some words, some digest, some π =>
+    match LeanVM.decodeProgram words.toArray with
+    | .ok _ => verify words digest π
+    | .error _ => false
   | _, _, _ => false
+
+@[csimp] theorem verifyWire_eq_verifyWireFast : @LeanVM.verifyWire = @verifyWireFast :=
+  funext fun bytecode ↦ funext fun publicInput ↦ funext fun proof ↦
+    LeanVM.verifyWire_eq bytecode publicInput proof
 
 /-! ## The mutation positions of an honest proof (`--events`) -/
 
@@ -218,7 +230,7 @@ def verdictOf (paths : List String) : IO (Option Bool) := do
     return some (verifyStructured (← read bytecode) (← read publicInput) (← read stream)
       (← IO.FS.readBinFile phases))
   | [bytecode, publicInput, proof] =>
-    return some (verifyWire (← read bytecode) (← read publicInput) (← read proof))
+    return some (LeanVM.verifyWire (← read bytecode) (← read publicInput) (← read proof))
   | _ => return none
 
 /-- The verdict's line. -/

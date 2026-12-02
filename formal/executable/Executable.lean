@@ -9,6 +9,7 @@ public import Executable.Prover.EndExec
 public import Executable.Prover.Complete.Rpm
 public import Executable.Prover.Complete.Fixed
 public import Executable.Wire.HonestProver
+public import Executable.Wire.Verifier
 
 public section
 
@@ -36,7 +37,11 @@ and the executable prover's proofs:
   prover's proofs, with any hash, are within the wire round trip's hypotheses (`WireDecodable`,
   `zkvm/Zkvm/Statement/Wire.lean`), so `LeanVM.Wire.roundTrip` applies to them; the executable
   prover is the honest prover with Keccak-256 over its permutation
-  (`LeanVM.Prover.prove_eq_withHash`).
+  (`LeanVM.Prover.prove_eq_withHash`);
+* `LeanVM.verifyWire_sound_holds` (`Executable/Wire/Verifier.lean`): what the deployed verifier
+  on a proof's files (`LeanVM.verifyWire`) accepts decodes to a program, a public input and a
+  proof leanVM's verifier accepts; `leanvm-verify` compiles `verifyWire` as `LeanVM.verifyWire_eq`
+  states it.
 
 The other theorems pinned below are steps: an honest proof's child is acceptable
 (`LeanVM.Guest.Budget.guest_child_complete`, `Executable/Prover/EndChild.lean`), so the executor
@@ -79,6 +84,14 @@ example : LeanVM.AdaptiveCompleteness := LeanVM.adaptiveCompleteness_holds
 #guard_msgs in
 #print axioms LeanVM.Wire.proveWithHash_wireDecodable
 
+/-- info: 'LeanVM.verifyWire_sound_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.verifyWire_sound_holds
+
+/-- info: 'LeanVM.verifyWire_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.verifyWire_eq
+
 /-- info: 'LeanVM.Guest.Budget.guest_child_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Guest.Budget.guest_child_complete
@@ -116,6 +129,7 @@ theorem Executable.theorems_hold : Executable.Statement.Theorems where
   proveWireDecodable F program input execution ρ fuel _ hp :=
     LeanVM.Wire.proveWithHash_wireDecodable
       ((LeanVM.Prover.prove_eq_withHash (m := Id) F program input execution ρ fuel).symm.trans hp)
+  verifyWire_sound := LeanVM.verifyWire_sound_holds
 
 /-- info: 'Executable.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

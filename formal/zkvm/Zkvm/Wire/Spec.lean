@@ -18,7 +18,7 @@ public import Zkvm.Wire.Encoding
 /-!
 # The wire encoding: definitions and statements for the proofs
 
-The decoding `Proof.fromBytes π` (`Zkvm.Wire.Encoding`) hashes with
+The decoding `Proof.fromBytes π` (`Zkvm.Statement.Wire`) hashes with
 `keccak256With π`; `fromBytesWithHash H` is the same with any hash `H : Bytes → m Digest256`
 (`fromBytes_eq_withHash`), the form the proofs reason in (as `Snark.Sponge.WithHash` is for the
 verifier). The encoding `Proof.toBytes` (`Zkvm.Wire.Encoding`) hashes nothing.

@@ -41,7 +41,7 @@ def describe : Fault → String
 /-- The program a bytecode file decodes to, `decodeProgram` of its words. -/
 def programOf (bytes : ByteArray) : IO LeanIsaProgram := do
   let some words := wordsOfBytes bytes | throw (IO.userError "bad bytecode")
-  IO.ofExcept (decodeProgram words)
+  IO.ofExcept (LeanVM.decodeProgram words)
 
 /-- A program and the executor's decoding of its instructions (`opsOf`). -/
 abbrev Decoded := LeanIsaProgram × Except (ℕ × Fault) (List Op)

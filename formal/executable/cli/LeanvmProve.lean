@@ -47,7 +47,7 @@ def main (args : List String) : IO UInt32 := do
       | do IO.eprintln "bad bytecode"; return 2
     let some digest := decodeDigest (← read "public_input.bin") | do
       IO.eprintln "bad public input"; return 2
-    let prog ← match LeanVM.Cli.decodeProgram words with
+    let prog ← match LeanVM.decodeProgram words with
       | .ok p => pure p
       | .error e => do IO.eprintln e; return 2
     let input : PublicInput := ⟨fun i ↦ K.ofLane digest[i]⟩
