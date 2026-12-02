@@ -2,7 +2,7 @@
 
 These rules add to the repository's, [`../CONTRIBUTING.md`](../CONTRIBUTING.md), for the Lean proofs. [`AGENTS.md`](AGENTS.md) gives the build and the gate.
 
-A reviewer reads only `Statement/` and [`LIMITATIONS.md`](LIMITATIONS.md). The kernel checks the rest, so beyond correctness two things decide its quality:
+A reviewer reads only the projects' `Statement/` folders and [`LIMITATIONS.md`](LIMITATIONS.md). The kernel checks the rest, so beyond correctness two things decide its quality:
 
 - **Maintainability.** The proofs will have to change as the Rust, the guest and the dependencies move. Write them to be easy to update: elegant, easy to follow, and structured so that a change breaks one place, not many.
 - **Build time.** The Lean build is most of CI's time. CI rebuilds every module a change touches and everything that imports it, so a change low in the imports (`Statement/`, a core definition) rebuilds most of the project. Added kernel or elaboration work is a cost.

@@ -265,8 +265,8 @@ def header_imports(path: Path) -> list[str]:
 
 
 def source_files(pkg: Path) -> dict[tuple[str, ...], list[str]]:
-    """The imports of each file of the package and of its path dependencies, theirs included, by its path's parts (a
-    dependency's from its parent, so `Statement/X.lean` is `Statement.X`)."""
+    """The imports of each file of the package and of its path dependencies, theirs included, by its module name's
+    parts: from its package's directory, or its source directory (`tests/`, `cli/`)."""
     files = {}
     deps, todo = [], [pkg.resolve()]
     while todo:
@@ -276,13 +276,14 @@ def source_files(pkg: Path) -> dict[tuple[str, ...], list[str]]:
             if dep and dep != pkg.resolve() and dep not in deps:
                 deps.append(dep)
                 todo.append(dep)
-    for src, base in [(pkg, pkg), *((d, d.parent) for d in deps)]:
+    for src in [pkg, *deps]:
         for root, dirs, names in os.walk(src):
-            dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("target", "node_modules")]
+            dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("target", "node_modules", "scripts")]
             for name in names:
                 if name.endswith(".lean"):
                     path = Path(root) / name
-                    files[path.relative_to(base).with_suffix("").parts] = header_imports(path)
+                    parts = path.relative_to(src).with_suffix("").parts
+                    files[parts[1:] if parts[0] in ("tests", "cli") else parts] = header_imports(path)
     return files
 
 

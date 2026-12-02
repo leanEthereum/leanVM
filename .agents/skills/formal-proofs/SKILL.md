@@ -19,7 +19,7 @@ A proof never changes the statement it proves. If it seems to need to, use `form
    1. an inline `have` with its statement written out;
    2. a `private` lemma in the same file;
    3. a public lemma with a docstring in the module that owns the definition, when a second file needs it;
-   4. a generic lemma in the project's `To<Library>/` directory (as `lean_vm/LeanVM/ToMathlib/`), stated as the upstream library would state it.
+   4. a generic lemma in the project's `To<Library>/` directory (as `pcs/Pcs/ToMathlib/`), stated as the upstream library would state it.
 
    Do not create helpers with many parameters to save a few lines.
 4. **Prove once.** A proof you are about to copy for the next function, instance or row is a lemma or a generator rule: one theorem with generated instances, or `decide +kernel` on a checker proved sound (`formal/AGENTS.md`).

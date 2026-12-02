@@ -1,0 +1,55 @@
+/-
+  Guest.Functions.Da.Padding
+
+  `da_padding`'s core IR gives its meaning.
+-/
+
+module
+
+public import Guest.Functions.Main.Loops
+public import Guest.GuestConst
+-- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
+import Guest.Data.Consts
+import Guest.Functions.Common.Vc
+
+/-!
+# `da_padding`
+
+`da_padding(n_blob_g)`: `n_blob_g ≠ 1` (an inverse), `n_blob_g = g^r` with `r ≤ M` (a range check
+against `g^M`, `M = DA_MAX_ROWS`), and the returned `gap_g` with `gap_g · n_blob_g = g^M`, so
+`gap_g = g^(M - r)`.
+-/
+
+namespace LeanVM.Guest.Functions.Da
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
+
+@[expose] public section
+
+/-- The range check's bound `g^M`, a word of one limb below `g^64`. -/
+theorem word_gMax : word (2 ^ guest_const% DA_MAX_ROWS) 0 = gen ^ guest_const% DA_MAX_ROWS := word_two_pow (by decide)
+
+theorem da_padding_holds : da_padding_sound_Spec := by
+  intro rd hm args rets
+  rw [rel_iff_fnSem find_da_padding]
+  vc
+  rw [show (4294967296 : ℕ) = 2 ^ guest_const% DA_MAX_ROWS by decide, word_gMax]
+  rintro ⟨nb, rfl, inv, hinv, y, t1, l1, hk, t2, l2, x, hx, rfl⟩
+  obtain ⟨r, hr, rfl⟩ := rc_const hm (c := guest_const% DA_MAX_ROWS) (by decide) rfl ⟨l1, hk, l2⟩
+  have hr1 : r ≠ 0 := by
+    rintro rfl
+    rw [pow_zero, word_one, e_add_self, zero_mul] at hinv
+    exact zero_ne_one hinv
+  have hx' : x = gen ^ (guest_const% DA_MAX_ROWS - r) := by
+    refine mul_right_cancel₀ (gen_pow_ne_zero r) ?_
+    rw [← hx, ← pow_add]
+    congr 1
+    omega
+  refine ⟨r, by omega, by rw [maxRows_eq]; omega, rfl, ?_⟩
+  rw [hx', maxRows_eq]
+
+end
+end LeanVM.Guest.Functions.Da

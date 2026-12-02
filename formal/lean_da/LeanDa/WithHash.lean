@@ -1,13 +1,13 @@
 module
 
-public import Statement.LeanDa
+public import LeanDa.Statement.LeanDa
 public import Common.WithHash
 public import Common.DigestBytes
 
 /-!
 # LeanDA with a hash of its own
 
-The statement's LeanDA (`Statement/LeanDa.lean`) hashes with Keccak-256 over the permutation it is
+The statement's LeanDA (`LeanDa/Statement/LeanDa.lean`) hashes with Keccak-256 over the permutation it is
 given (`keccak256With`), to leanVM's digests. Benedikt Wagner's framework and its proofs reason
 with the hash a parameter of its own, `H`, answering `32` bytes, beside the sponge's permutation
 `P`: these are LeanDA's algorithms in that form, each the statement's definition with the hash a
@@ -27,9 +27,11 @@ set_option linter.unusedSectionVars false
 
 namespace LeanDa
 
-open LeanVM.Parameters (K.toBytes E.toBytes)
-open LeanVM.Semantics (KeccakState)
-open LeanVM.Protocol.KeccakHash (keccak256With littleEndianLane)
+open Common.Parameters (K.toBytes E.toBytes)
+open Common
+open Common (KeccakState)
+open Common.KeccakHash
+open Common.KeccakHash (keccak256With littleEndianLane)
 
 /-! ## Digests as bytes
 
@@ -42,7 +44,7 @@ byte-level pieces in that form, which `LeanDa.WithHashBridge` relates to the sta
 permutation. -/
 def keccakDigestBytes {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
     (bytes : List UInt8) : m DigestBytes :=
-  LeanVM.Protocol.Digest256.toBytes <$> keccak256With π bytes
+  Common.Digest256.toBytes <$> keccak256With π bytes
 
 /-- The 64 bytes of a pair of digests (`hash_pair`, `fill_levels`). -/
 def pairBytes (a b : DigestBytes) : List UInt8 := a.toList ++ b.toList
@@ -51,7 +53,7 @@ def pairBytes (a b : DigestBytes) : List UInt8 := a.toList ++ b.toList
 def countBytes (r : ℕ) : DigestBytes := (countDigest r).toBytes
 
 /-- The digest of 32 bytes: its four little-endian words (`Digest::words`). -/
-def digestOfBytes (bytes : DigestBytes) : LeanVM.Protocol.Digest256 :=
+def digestOfBytes (bytes : DigestBytes) : Common.Digest256 :=
   Vector.ofFn fun i : Fin 4 ↦ littleEndianLane bytes.toList i
 
 /-- The opening of a cell with its digests as bytes (the statement's `CellOpening`). -/
@@ -62,7 +64,7 @@ deriving Inhabited
 
 /-- An opening's bytes. -/
 def CellOpening.toBytes (opening : CellOpening) : ByteOpening :=
-  ⟨opening.path.map LeanVM.Protocol.Digest256.toBytes⟩
+  ⟨opening.path.map Common.Digest256.toBytes⟩
 
 /-! ## The challenge's sponge as the proofs read it
 
@@ -119,7 +121,7 @@ def powTag : K := K.ofBits 4
 /-- **The state a nonce is permuted from** (`absorb_nonce` on a copy of the seeded sponge whose
 last state is `y`): the nonce `E::new(nonce, 0)` with its tag over the rate, `y`'s capacity kept. -/
 def nonceInput (y : KeccakState) (nonce : ℕ) : KeccakState :=
-  duplexInput ⟨y, [(LeanVM.Protocol.Verifier.eOfNat nonce, powTag)]⟩
+  duplexInput ⟨y, [(Common.Parameters.eOfNat nonce, powTag)]⟩
 
 /-- The challenge an answer draws: its lanes `0, 1` (`E::new(state[0], state[1])`). -/
 def chalOfState (y : KeccakState) : E := ofLimbs (K.ofLane y[0]) (K.ofLane y[1])

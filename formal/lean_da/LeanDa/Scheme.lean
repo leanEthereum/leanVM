@@ -4,7 +4,7 @@ public import CompPoly.Fields.Binary.BF64
 public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 public import VCVio.OracleComp.Constructions.SampleableType
 public import Mathlib.Algebra.Algebra.ZMod
-public import Statement.LeanDa
+public import LeanDa.Statement.LeanDa
 public import Mathlib.LinearAlgebra.Lagrange
 public import LeanDa.WithHash
 
@@ -14,10 +14,10 @@ section
 /-!
 # The fields `K = GF(2^64)` and `E = GF(2^128)`
 
-CompPoly's carriers, as `formal/Statement/Field.lean` defines them: `K` is `BF64`, a `BitVec 64`
+CompPoly's carriers, as `common/Common/Statement/Field.lean` defines them: `K` is `BF64`, a `BitVec 64`
 whose bit `i` is the coefficient of `x^i` in `GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`
 (`crates/primitives/src/field/gf2_64.rs`, `F64`), and `E = K[y]/(y^2 + x·y + 1)` (`F128`, limbs
-`c0 + c1·y`), its modulus proved irreducible in `Statement/Field.lean`.
+`c0 + c1·y`), its modulus proved irreducible in `Common/Statement/Field.lean`.
 
 The domain of the Reed-Solomon code is spanned over `GF(2)` by `e_c = x^c`
 (`doc/leanvm/body/d-novel-basis.tex`, the basis of Annex D), so its point of index `b` is the
@@ -82,7 +82,7 @@ specified in `doc/leanvm/body/10-ethereum.tex`
   security game models it as one random oracle on the root.
 * **The deployed algorithms** (`commit.rs`, `vhat` in `aggregation`'s `placeholders.rs`,
   `verifier/src/da.rs`, `verifier/src/transcript.rs`). The crate's computations,
-  transcribed computably on lists, for `lean_vm` to state the aggregation node's DA claim with:
+  transcribed computably on lists, for `guest` to state the guest node's DA claim with:
   `commitCodewords`, the tree of blob trees level by level, which is `commitCells` of the matrix
   (`commitCodewords_eq_commitCells`, `LeanDa.Commitment`); the challenge's sponge (`Sponge`,
   `LeanDa.WithHash`); the table of the subspace polynomials at the basis (`subspaceRow`, the
@@ -92,7 +92,7 @@ The row count `r` is a parameter. The crate takes `1 ≤ r ≤ maxRows` (`BlobMa
 count with a `BlobCountError`, `commit.rs`, `lib.rs`);
 the statements hold for `r ≤ maxRows`. So are the hash `H` and the sponge's permutation `P`: the
 crate's are Keccak-256 (Ethereum's: rate `136` bytes, padding `0x01 ‖ 0^* ‖ 0x80`,
-`verifier/src/hash.rs`) and the Keccak-f[1600] it is built on, which `lean_vm` supplies,
+`verifier/src/hash.rs`) and the Keccak-f[1600] it is built on, which `common` supplies,
 and the statements hold for every `H` and `P`.
 
 Part of `lean_da`, which instantiates Benedikt Wagner's framework for erasure code commitments

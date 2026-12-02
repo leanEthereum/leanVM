@@ -159,12 +159,11 @@ padding is any injective map from messages to nonempty block lists with a decode
 (`Padding`). The monad `m` is arbitrary: `π` may be a pure function (`Id`), a query to a random
 permutation oracle (`OracleComp`), or any other effect.
 
-The concrete instance is Keccak-256, as leanVM computes it (`crates/verifier/src/hash.rs`,
-`keccak_hash`): the state is 200 bytes, the 25 little-endian 64-bit lanes of Keccak-f[1600]; the
-rate is its first 136 bytes, the capacity its last 64 bytes (512 bits); the digest is its first 32
-bytes; the padding is `0x01 ‖ 0^* ‖ 0x80` (Keccak's domain byte `0x01`, not SHA-3's `0x06`), merged
-into `0x81` when one byte is left in the last block. `keccak256With π` is this sponge over any
-permutation `π` of the 200-byte state.
+The concrete instance is Keccak-256: the state is 200 bytes, the 25 little-endian 64-bit lanes of
+Keccak-f[1600]; the rate is its first 136 bytes, the capacity its last 64 bytes (512 bits); the
+digest is its first 32 bytes; the padding is `0x01 ‖ 0^* ‖ 0x80` (Keccak's domain byte `0x01`,
+not SHA-3's `0x06`), merged into `0x81` when one byte is left in the last block.
+`keccak256With π` is this sponge over any permutation `π` of the 200-byte state.
 
 The padding is injective with a computable decoder (`keccakPadding`): the decoder strips the
 padding and accepts exactly the padded messages.

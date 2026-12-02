@@ -1,0 +1,39 @@
+/-
+  Guest.Functions.Main.MainGoals
+
+  `main`'s honest oracle and words on an honest run, which its callees' placed completeness reads
+  (`hLmain`).
+-/
+
+module
+
+public import Guest.Functions.Main.MainHonest
+public import Guest.Data.NameStrings
+
+/-!
+# `main`'s callees on an honest run
+
+`hm`, `hLmain`: `main`'s honest oracle and words at `fp` (its buffers `hOwn`, then
+`exponent_tables`' table).
+-/
+
+namespace LeanVM.Guest.Functions.Main
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node Common
+open LeanVM.Guest.Functions (CompleteAtD Returns bufL)
+
+@[expose] public section
+
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
+  (w : NodeWitness)
+
+/-- `main`'s honest oracle at `fp`. -/
+abbrev hm : MainIn := (hData iv s w).toIn fs fp
+
+/-- **`main`'s honest words at `fp`**: its buffers, then `exponent_tables`' table. -/
+abbrev hLmain : Functions.Main.Layout :=
+  bufL (fp + fs fn_idx% «main») (mSizes (hData iv s w)) (hOwn iv s w) ++ etL (hData iv s w) fs fp
+
+end
+end LeanVM.Guest.Functions.Main

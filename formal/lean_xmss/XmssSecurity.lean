@@ -1,15 +1,17 @@
 import XmssSecurity.Rpm
-import Common.WithHash
+import LeanXmss.WithHash
+import LeanXmss.Statement.Theorems
 
 /-! # The end theorem of leanXMSS
 
 `XmssSecurity.leanXmss_rpm_security` (`XmssSecurity/Rpm.lean`) proves
-`LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable` (`Statement/LeanXmss.lean`): in the
+`LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable` (`LeanXmss/Statement/LeanXmss.lean`): in the
 random-permutation model, an adversary that itself makes at most `q` calls of `π` and `π⁻¹` and at
 most `lifetime = 2^32` signing requests forges with probability at most `(q + 2^10) · 2^-127`; key
 generation, the signer's hashing (its randomizer grinding included) and the forgery's verification
 are not charged to `q`. Its proof passes through the random-oracle model at the adversary's own
-count (`leanXmss_rom_adversary_bound`, a step). -/
+count (`leanXmss_rom_adversary_bound`, a step). `LeanXmss.theorems_hold` (at the end) proves the
+project's end theorems, `LeanXmss.Statement.Theorems` (`LeanXmss/Statement/Theorems.lean`). -/
 
 example : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable :=
     XmssSecurity.leanXmss_rpm_security
@@ -42,3 +44,11 @@ example : Bridge.romAdversarySlack + 1 = LeanXmss.RandomPermutationModel.securit
 #print axioms leanXmss_rpm_security
 
 end XmssSecurity
+
+/-- **The end theorems of leanXMSS**, `LeanXmss/Statement/Theorems.lean`. -/
+theorem LeanXmss.theorems_hold : LeanXmss.Statement.Theorems where
+  leanXmssStronglyUnforgeable := XmssSecurity.leanXmss_rpm_security
+
+/-- info: 'LeanXmss.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms LeanXmss.theorems_hold

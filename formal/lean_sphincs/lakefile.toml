@@ -1,6 +1,6 @@
 name = "lean-sphincs-security"
 version = "0.1.0"
-defaultTargets = ["Sphincs", "FORS"]
+defaultTargets = ["SphincsStatement", "Sphincs", "FORS"]
 
 [leanOptions]
 warningAsError = true
@@ -11,11 +11,6 @@ relaxedAutoImplicit = false
 weak.linter.unusedSectionVars = false
 # `[Params]` has no free variables, which `linter.concreteInstances` would reject.
 weak.linter.concreteInstances = false
-
-# The statement: definitions and end statements only (`Statement/`).
-[[require]]
-name = "statement"
-path = "../Statement"
 
 # The proofs shared by the projects: the random-permutation model's indifferentiability and
 # transfers, the duplex lemma.
@@ -45,6 +40,11 @@ name = "PolyFun"
 git = "https://github.com/Verified-zkEVM/PolyFun"
 rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
 
+# leanSPHINCS, the statement's (`Sphincs/Statement/LeanSphincs.lean`): definitions only, importing no proof.
+[[lean_lib]]
+name = "SphincsStatement"
+globs = ["Sphincs.Statement.+"]
+
 # The bridge from upstream's model to the statement, and the end theorem.
 [[lean_lib]]
 name = "Sphincs"
@@ -54,9 +54,9 @@ name = "FORS"
 # `FORS.lean` imports every module; `FORS/Axioms.lean` checks their axioms.
 roots = ["FORS", "FORS.Axioms"]
 
-# The crates' known answers (EthLib vectors, leanSPHINCS's KAT) against the statement's key
-# generation, signer and verifier, compiled (cli/SignatureKat.lean); not a default target.
+# The crate's known answers (EthLib vectors, leanSPHINCS's KAT) against the statement's key
+# generation, signer and verifier, compiled (cli/SphincsKat.lean); not a default target.
 [[lean_exe]]
-name = "signature-kat"
-root = "SignatureKat"
+name = "sphincs-kat"
+root = "SphincsKat"
 srcDir = "cli"

@@ -1,6 +1,6 @@
 # The Lean and the Rust: pitfalls
 
-`Statement/` is the specification, and the Rust and the guest follow it in the same pull request. The verifier, the ISA, the executor, hash inputs, encodings and protocol parameters exist on both sides, so keep them easy to compare: the same structure (`Statement/Verifier/` follows `crates/verifier/src`'s modules), the same names in Lean's case (`foo_bar` is `fooBar`), the same order of operations. A different shape hides a disagreement.
+`Statement/` is the specification, and the Rust and the guest follow it in the same pull request. The verifier, the ISA, the executor, hash inputs, encodings and protocol parameters exist on both sides, so keep them easy to compare: the same structure (`zkvm/Zkvm/Statement/Verifier/` follows `crates/verifier/src`'s modules), the same names in Lean's case (`foo_bar` is `fooBar`), the same order of operations. A different shape hides a disagreement.
 
 - When the Lean changes, find everything the Rust side must change with it: constants, helpers, the types read, the checks a caller makes before the call.
 - Where the Lean's structure departs from the Rust's, say where and why in a comment next to the line (`CONTRIBUTING.md`, "Writing", D5). Inside `Statement/`, comments cite no Rust (F4): name the `doc/leanvm` section or describe the step in its own terms.
@@ -16,7 +16,7 @@ Fields:
 
 Bytes, limbs and order:
 
-- Byte order, limb order and lane order agree on both sides. Keccak lanes are little-endian 64-bit words (`Statement/Keccak.lean`).
+- Byte order, limb order and lane order agree on both sides. Keccak lanes are little-endian 64-bit words (`common/Common/Statement/Keccak.lean`).
 - Sizes, padding and padding rows agree on both sides (a table padded to a power of two, a message padded to a block). An off-by-one in a size is a different statement.
 
 Fiat-Shamir and the verifier:

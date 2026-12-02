@@ -1,0 +1,150 @@
+module
+
+public import Mathlib.Data.Nat.Notation
+public import Common.Statement.Grinding
+
+/-!
+# The polynomial commitment scheme's constants
+
+The WHIR parameters and the stacked claims' cap, as the verifier and the scheme
+(`Pcs/Statement/Whir.lean`, `Pcs/Statement/Scheme.lean`) read them. A test outside `formal/`
+reads `queryTable` and these constants from this file by path.
+-/
+
+@[expose] public section
+
+/-!
+## The WHIR parameters
+
+The deployed WHIR parameters: the ladder geometry (`ladderShape`) and the query counts
+(`queryTable`). The specification describes the protocol these parameters instantiate (Annex B,
+`fig:protocol`) and gives no numbers.
+
+An opening of a stack of `2^μ` elements of `K` at rate `2^-R` runs a *ladder* of levels
+(`ladderShape`): each level folds some variables, opens `queries` positions and, but for the last,
+commits its folded lane; the final level closes the variables that remain with a sumcheck.
+-/
+
+namespace Pcs.Parameters.Whir
+
+/-- Variables folded at level 0: the lane fold. -/
+def initialFold : ℕ := 6
+
+/-- Variables folded at every later level. -/
+def subsequentFold : ℕ := 4
+
+/-- Bits the Reed-Solomon domain shrinks by after level 0, so that the rate exponent rises by
+`initialFold - initialReduction`. -/
+def initialReduction : ℕ := 3
+
+/-- Bits the domain shrinks by after every later level. -/
+def subsequentReduction : ℕ := 1
+
+/-- Folding stops once at most this many variables remain; the final level closes them with a
+sumcheck. -/
+def residualMaxLog : ℕ := 5
+
+/-- Grinding bits before each level's query positions are sampled. -/
+def queryGrindingBits : ℕ := 17
+
+/-- Grinding bits before each fold round's `(α, β)`. -/
+def foldGrindingBits : ℕ := 7
+
+/-- Grinding bits before the stacked opening's batching: the ring-switching map and `λ`. A
+non-final level's `λ` is drawn with its query positions, in the same message, after their grind. -/
+def batchGrindingBits : ℕ := 13
+
+/-- Grinding bits before every commitment's out-of-domain point, the stack's (`readOod`) and
+each later level's. -/
+def oodGrindingBits : ℕ := 15
+
+/-- The smallest stack the PCS commits, a smaller witness padded up to it. -/
+def minLogStack : ℕ := 16
+
+def maxLogStack : ℕ := 30
+
+/-- One level of an opening, in the notation of Annex B. -/
+structure Level where
+  /-- `ℓ_i`: the fold rounds it makes. -/
+  fold : ℕ
+  /-- `ν_i`: the rate exponent of its commitment's code. -/
+  logInvRate : ℕ
+  /-- `ω_i`: the positions queried. -/
+  queries : ℕ
+  deriving DecidableEq
+
+/-- The levels after the first, as pairs (fold, rate exponent): while more than `residualMaxLog`
+variables remain, fold `subsequentFold` of them (or all that remain) at the rate exponent the
+previous level's fold and the pending domain reduction give. `fuel` bounds the recursion; every
+level folds at least one variable, so `remaining` fuel is enough. -/
+def levelsFrom : (fuel remaining prevFold prevRate reduction : ℕ) → List (ℕ × ℕ)
+  | 0, _, _, _, _ => []
+  | fuel + 1, remaining, prevFold, prevRate, reduction =>
+    if remaining ≤ residualMaxLog then []
+    else
+      let rate := prevRate + prevFold - reduction
+      let fold := min subsequentFold remaining
+      (fold, rate) :: levelsFrom fuel (remaining - fold) fold rate subsequentReduction
+
+/-- The ladder's geometry, a pair (fold, rate exponent) per level, for a stack of `2^μ` elements at
+rate exponent `logInvRate`. -/
+def ladderShape (μ logInvRate : ℕ) : List (ℕ × ℕ) :=
+  (initialFold, logInvRate) ::
+    levelsFrom μ (μ - initialFold) initialFold logInvRate initialReduction
+
+/-- The query counts: row `R - 1` for the rate exponent `R`, entry `μ - minLogStack` for the
+stack size `μ`, one count per level. They are tabulated, not derived: a search minimises each
+level's queries subject to the round-by-round target `2^-securityBits` of Annex B's Theorem
+`thm:rbr`, through an exact integer check of each count, which this file does not restate. -/
+def queryTable : List (List (List ℕ)) := [
+  [[230, 60, 42], [225, 58, 38], [222, 57, 35], [220, 56, 34], [219, 55, 33, 27],
+   [218, 55, 32, 25], [218, 55, 32, 24], [218, 55, 32, 23], [218, 55, 32, 23, 20],
+   [218, 55, 32, 23, 19], [218, 55, 32, 23, 18], [218, 55, 32, 23, 18], [218, 55, 32, 23, 18, 16],
+   [218, 55, 32, 23, 18, 15], [218, 55, 32, 23, 18, 15]],
+  [[112, 47, 35], [111, 46, 32], [110, 45, 31], [110, 45, 29], [109, 44, 29, 24],
+   [109, 44, 28, 23], [109, 44, 28, 22], [109, 44, 28, 21], [109, 44, 28, 21, 18],
+   [109, 44, 28, 21, 17], [109, 44, 28, 21, 17], [109, 44, 28, 21, 17], [109, 44, 28, 21, 17, 15],
+   [109, 44, 28, 21, 17, 15], [109, 44, 28, 21, 17, 15]],
+  [[74, 39, 30], [74, 38, 28], [73, 37, 27], [73, 37, 26], [73, 37, 25, 22],
+   [73, 37, 25, 20], [73, 37, 25, 20], [73, 37, 25, 19], [73, 37, 25, 19, 17], [73, 37, 25, 19, 16],
+   [73, 37, 25, 19, 16], [73, 37, 25, 19, 16], [73, 37, 25, 19, 16, 15], [73, 37, 25, 19, 16, 14],
+   [73, 37, 25, 19, 16, 15]],
+  [[56, 33, 27], [55, 32, 25], [55, 32, 24], [55, 32, 23], [55, 32, 23, 20],
+   [55, 32, 23, 19], [55, 32, 23, 18], [55, 32, 23, 18], [55, 32, 23, 18, 16], [55, 32, 23, 18, 15],
+   [55, 32, 23, 18, 15], [55, 32, 23, 18, 15], [55, 32, 23, 18, 15, 14], [55, 32, 23, 18, 16, 14],
+   [55, 32, 23, 18, 16, 14]]]
+
+def Admissible (μ logInvRate : ℕ) : Prop :=
+  minLogStack ≤ μ ∧ μ ≤ maxLogStack ∧ 1 ≤ logInvRate ∧ logInvRate ≤ 4
+
+instance {μ logInvRate : ℕ} : Decidable (Admissible μ logInvRate) :=
+  inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _))
+
+/-- The ladder of an admissible stack size and rate: the geometry of `ladderShape` paired with
+the tabulated query counts, level by level. `none` outside the window, and `none` if the table did
+not have one count per level, so that no level is silently dropped. It takes the stack size `μ`;
+the proof announces the rate exponent with the sizes. -/
+def ladder (μ logInvRate : ℕ) : Option (List Level) :=
+  if Admissible μ logInvRate then
+    let geometry := ladderShape μ logInvRate
+    let queries := (queryTable.getD (logInvRate - 1) []).getD (μ - minLogStack) []
+    if geometry.length = queries.length then
+      some (List.zipWith (fun (g : ℕ × ℕ) q ↦ ⟨g.1, g.2, q⟩) geometry queries)
+    else none
+  else none
+
+end Pcs.Parameters.Whir
+
+/-! ## The stacked claims' cap
+
+The security target and the grinding rule are `Common/Statement/Grinding.lean`'s. -/
+
+namespace Pcs.Verifier
+
+/-- The stacked opening's batching is accounted for up to this many claims, the ring-switched
+one included. -/
+def maxStackedClaims : ℕ := 512
+
+end Pcs.Verifier
+
+end

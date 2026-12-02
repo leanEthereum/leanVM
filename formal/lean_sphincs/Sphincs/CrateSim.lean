@@ -10,7 +10,7 @@ public import FORS.Scheme.RandomOracle
 
 `Scheme/RandomOracle.lean` writes the crate's `key_gen` and `sign` (leanVM main `40f877dc`,
 `crates/lean_sphincs/src/scheme.rs`) in FORS's primitives and types, function for
-function as `Statement/LeanSphincs.lean` transcribes them (`KeyGenerationAndSigning`). Here, their
+function as `Sphincs/Statement/LeanSphincs.lean` transcribes them (`KeyGenerationAndSigning`). Here, their
 queries answered by Keccak-256 over `π` (`schemeHashOverPermutation`), they are the statement's
 (`simulateQ_keygen`, `simulateQ_sign`), through the maps of the keys and signatures of
 `Sphincs/Model.lean`: the layers reversed (`toLayer`), each node's domain the statement's

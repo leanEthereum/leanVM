@@ -1,0 +1,70 @@
+# The polynomial commitment scheme the verifier opens: the stacked WHIR opening with ring
+# switching, its completeness and its round-by-round knowledge soundness by list decoding, stated in
+# `iop`'s round-by-round language, and stacked WHIR as `iop`'s polynomial commitment interface. It
+# requires neither `isa`, `snark` nor `zkvm`: the PIOP and the end-to-end proof (`zkvm`) are built
+# on it.
+name = "pcs"
+version = "0.1.0"
+defaultTargets = ["PcsStatement", "PcsProofs"]
+# Tests are `#guard`s and `example`s checked while the test library compiles.
+testDriver = "PcsTests"
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+pp.unicode.fun = true
+
+# The shared base: the fields `K` and `E` and their lemmas, the sponge and the Merkle openings.
+[[require]]
+name = "common"
+path = "../common"
+
+# The verifier language, its round-by-round calculus and the polynomial commitment interface.
+[[require]]
+name = "iop"
+path = "../iop"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+[[require]]
+name = "CompPoly"
+git = "https://github.com/Verified-zkEVM/CompPoly"
+rev = "afb9b1363984a70f10e24bd597f6ff40ebc8afbb"
+
+# Root requirements take precedence over inherited manifests. Mathlib stays on the release
+# matching the toolchain.
+[[require]]
+name = "Arklib"
+git = "https://github.com/Verified-zkEVM/ArkLib"
+rev = "608f550b89b881cc1c9c6c32825fcc61b53c96ab"
+
+[[require]]
+name = "VCVio"
+git = "https://github.com/Verified-zkEVM/VCVio"
+rev = "f1e63c780de398fb62206dd5890f27e1ad64e0e6"
+
+[[require]]
+name = "PolyFun"
+git = "https://github.com/Verified-zkEVM/PolyFun"
+rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
+
+# The statement: the scheme, its parameters and the verifier programs it runs, importing no proof.
+[[lean_lib]]
+name = "PcsStatement"
+globs = ["Pcs.Statement.+"]
+
+[[lean_lib]]
+name = "PcsProofs"
+globs = ["Pcs.*"]
+
+[[lean_lib]]
+# Tests deliberately load full module bodies for kernel evaluation and axiom inspection.
+name = "PcsTests"
+srcDir = "tests"
+globs = ["PcsTests.+"]
+allowNonModules = true

@@ -26,10 +26,9 @@ open scoped ENNReal
 
 namespace Common
 
-open LeanVM.Protocol
 
 /-- The statement's Keccak state, `25` lanes (`Common.KState` is the bytes'). -/
-local notation "LState" => LeanVM.Semantics.KeccakState
+local notation "LState" => Common.KeccakState
 
 /-! ## Keccak-256 over `π`, through a simulation and in permutation calls -/
 
@@ -65,16 +64,16 @@ def digestState (d : DigestBytes) : LState := Vector.ofFn fun i ↦ KeccakHash.l
 
 /-- The digest of a final state: the bytes of its first four lanes (`keccak256With`). -/
 def digestOf (s : LState) : DigestBytes :=
-  Digest256.toBytes #v[LeanVM.Semantics.Keccak.lane s 0, LeanVM.Semantics.Keccak.lane s 1,
-    LeanVM.Semantics.Keccak.lane s 2, LeanVM.Semantics.Keccak.lane s 3]
+  Digest256.toBytes #v[Common.Keccak.lane s 0, Common.Keccak.lane s 1,
+    Common.Keccak.lane s 2, Common.Keccak.lane s 3]
 
 theorem digestOf_digestState (d : DigestBytes) : digestOf (digestState d) = d := by
-  have h : (#v[LeanVM.Semantics.Keccak.lane (digestState d) 0,
-      LeanVM.Semantics.Keccak.lane (digestState d) 1,
-      LeanVM.Semantics.Keccak.lane (digestState d) 2,
-      LeanVM.Semantics.Keccak.lane (digestState d) 3] : Digest256) = LeanVM.Digest256.ofRpm d := by
-    simp [LeanVM.Semantics.Keccak.lane, digestState, LeanVM.Digest256.ofRpm]
-  rw [digestOf, h, LeanVM.Rpm.toBytes_ofRpm]
+  have h : (#v[Common.Keccak.lane (digestState d) 0,
+      Common.Keccak.lane (digestState d) 1,
+      Common.Keccak.lane (digestState d) 2,
+      Common.Keccak.lane (digestState d) 3] : Digest256) = Common.Rpm.Digest256.ofRpm d := by
+    simp [Common.Keccak.lane, digestState, Common.Rpm.Digest256.ofRpm]
+  rw [digestOf, h, Common.Rpm.toBytes_ofRpm]
 
 /-- The cost of Keccak-256 over `π` on `m`: one call per block of the padded message. -/
 theorem keccakK_bind {β : Type} (m : List UInt8) (f : DigestBytes → OracleComp RandomPermutationOracles β) :

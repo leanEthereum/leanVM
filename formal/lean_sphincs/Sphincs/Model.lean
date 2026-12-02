@@ -1,7 +1,7 @@
 module
 
 public import FORS.GraphView.Position
-public import Statement.LeanSphincs
+public import Sphincs.Statement.LeanSphincs
 public import Common.WithHash
 import Common.SequenceFin
 
@@ -192,12 +192,11 @@ theorem simulateQ_oracleHash (input : FORS.HashInput) :
     simulateQ σ (FORS.Concrete.oracleHash (m := OracleComp FORS.HashSpec) input) =
       keccakHash queryPermutation input := by
   change simulateQ σ
-    (LeanXmss.Verification.oracleHashWithHash (m := OracleComp SchemeHashSpec) input) = _
-  simp only [LeanXmss.Verification.oracleHashWithHash, simulateQ_HasQuery_query,
-    schemeHashOverPermutation,
+    (HasQuery.query (spec := SchemeHashSpec) (m := OracleComp SchemeHashSpec) input) = _
+  simp only [simulateQ_HasQuery_query, schemeHashOverPermutation,
     keccak256OverPermutation, keccakHash, Functor.map_map]
   refine congrArg (· <$> _) (funext fun digest ↦ ?_)
-  simp only [digestBytesEquivBitVec_apply, LeanVM.Protocol.Digest256.toBytes, Vector.toList]
+  simp only [digestBytesEquivBitVec_apply, Common.Digest256.toBytes, Vector.toList]
 
 /-! ### Binds
 

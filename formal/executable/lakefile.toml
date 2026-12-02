@@ -1,0 +1,76 @@
+# The executable prover and its command-line tools: leanVM's honest prover, compiled, proved to be
+# its honest script compiled, the guest's prover from a node's statement and witness, proved
+# complete, and the compiled verifier, executor and prover the differential tests run. Nothing
+# requires it.
+name = "executable"
+version = "0.1.0"
+defaultTargets = ["ExecutableStatement", "ExecutableProofs"]
+# Tests are `#guard`s and `example`s checked while the test library compiles.
+testDriver = "ExecutableTests"
+# guest's packages: this workspace builds beside guest's, from the same packages and their builds.
+packagesDir = "../guest/.lake/packages"
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+pp.unicode.fun = true
+
+# The guest program, and through it every other project and their packages, at guest's versions.
+[[require]]
+name = "guest"
+path = "../guest"
+
+# The statement: definitions and end statements only, importing no proof.
+[[lean_lib]]
+name = "ExecutableStatement"
+globs = ["Executable.Statement.+"]
+
+[[lean_lib]]
+name = "ExecutableProofs"
+globs = ["Executable.*"]
+
+[[lean_lib]]
+# Tests deliberately load full module bodies for kernel evaluation and axiom inspection.
+name = "ExecutableTests"
+srcDir = "tests"
+globs = ["ExecutableTests.+"]
+allowNonModules = true
+
+# The statement's executor (`LeanVM.Prover.Exec.execute`), compiled, against the Rust interpreter's
+# executions (cli/LeanvmExecute.lean); not a default target.
+[[lean_exe]]
+name = "leanvm-execute"
+root = "LeanvmExecute"
+srcDir = "cli"
+
+# The statement's honest prover (`LeanVM.Prover.prove`), compiled, on a program, its public input
+# and an execution (cli/LeanvmProve.lean): writes the proof in the four-file format; not a
+# default target. guest/scripts/prover-diff.py runs it against the Lean and the Rust verifier.
+[[lean_exe]]
+name = "leanvm-prove"
+root = "LeanvmProve"
+srcDir = "cli"
+
+# The deployed verifier, compiled, on the four proof files of the Rust prover; not a default
+# target. guest/scripts/fuzz-verifier.py runs it against the Rust verifier, and reads the mutation
+# positions of an honest proof from its `--events` mode.
+[[lean_exe]]
+name = "leanvm-verify"
+root = "LeanvmVerify"
+srcDir = "cli"
+
+# The guest's prover in Lean from a node's statement and witness (cli/GuestRun.lean): the honest
+# streams, the executor, against the Rust's execution, the honest prover and the verifier; not a
+# default target.
+[[lean_exe]]
+name = "guest-run"
+root = "GuestRun"
+srcDir = "cli"
+
+# The tests' runs too slow for the interpreter (cli/ExecutableTestRuns.lean, `SnarkTests/Runs.lean`):
+# check-all runs it after `lake test`.
+[[lean_exe]]
+name = "executable-test-runs"
+root = "ExecutableTestRuns"
+srcDir = "cli"

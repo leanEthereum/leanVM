@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What an edit rebuilds, from the import graph of the seven projects and the recorded build times.
+"""What an edit rebuilds, from the import graph of the thirteen projects and the recorded build times.
 
   python3 -I tools/deps.py cone MODULE|FILE ...   what changing these modules' interface rebuilds
   python3 -I tools/deps.py slow [N]               the N slowest modules, and what rebuilds them
@@ -26,14 +26,15 @@ from collections import defaultdict
 from functools import lru_cache
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROJECTS = ["Statement", "fast_fields", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm"]
+PROJECTS = ["fast_fields", "common", "cost", "iop", "pcs", "isa", "snark", "zkvm", "lean_xmss", "lean_sphincs", "lean_da", "guest",
+            "executable"]
 IMPORT = re.compile(r"^(public\s+)?(meta\s+)?import\s+(all\s+)?(\S+)")
 
 
 def module_name(project, path):
-    """`Statement/X.lean` is `Statement.X`; elsewhere a module is named from its project's
+    """A module is named from its project's directory (`Statement/X.lean` is `Statement.X`), or its
     source directory (`tests/` for the tests, `cli/` for the executables)."""
-    rel = os.path.relpath(path, ROOT if project == "Statement" else os.path.join(ROOT, project))
+    rel = os.path.relpath(path, os.path.join(ROOT, project))
     rel = rel[:-len(".lean")]
     for src in ("tests/", "cli/"):
         if rel.startswith(src):
@@ -174,7 +175,7 @@ def read_times():
 
 
 def family(m):
-    """`LeanVM.Guest.Checked.F3` is `LeanVM.Guest.Checked`: a module's directory."""
+    """`Guest.Checked.F3` is `Guest.Checked`: a module's directory."""
     parts = m.split(".")
     return ".".join(parts[:-1]) or m
 

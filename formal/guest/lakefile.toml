@@ -1,0 +1,176 @@
+# The guest program: one leanISA program, proved with leanVM's proof system (`zkvm`),
+# aggregating leanXMSS and leanSPHINCS signatures and LeanDA blobs, and recursively its own proofs.
+name = "guest"
+version = "0.1.0"
+defaultTargets = ["GuestStatement", "GuestProofs"]
+# Tests are `#guard`s and `example`s checked while the test library compiles.
+testDriver = "GuestTests"
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+pp.unicode.fun = true
+
+# The generic SNARK: the polynomial IOP compiler and the Fiat-Shamir transform.
+[[require]]
+name = "snark"
+path = "../snark"
+
+# leanVM's proof system: the verifier, the prover, knowledge soundness and completeness.
+[[require]]
+name = "zkvm"
+path = "../zkvm"
+
+# The machine (`Isa/Statement/LeanIsa.lean`, the executor `Isa/Statement/Execute.lean`).
+[[require]]
+name = "isa"
+path = "../isa"
+
+# The shared base: Keccak-256, the random-permutation model, the fields, the duplex sponge.
+[[require]]
+name = "common"
+path = "../common"
+
+# The verifier language, its round-by-round calculus and the interfaces of a polynomial IOP and a
+# polynomial commitment scheme.
+[[require]]
+name = "iop"
+path = "../iop"
+
+# The cost machine and its compiler (`Cost/Statement/Machine.lean`, `Cost/Compiler.lean`).
+[[require]]
+name = "cost"
+path = "../cost"
+
+[[require]]
+name = "pcs"
+path = "../pcs"
+
+# The signature schemes and LeanDA, whose security formal/lean_xmss, formal/lean_sphincs and formal/lean_da
+# prove: the guest's modules import what is left of their Scheme modules, built here with this
+# package's toolchain and dependencies, so they come first: a later requirement's versions take precedence.
+[[require]]
+name = "lean-xmss-security"
+path = "../lean_xmss"
+
+[[require]]
+name = "lean-sphincs-security"
+path = "../lean_sphincs"
+
+[[require]]
+name = "lean-da-security"
+path = "../lean_da"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+[[require]]
+name = "CompPoly"
+git = "https://github.com/Verified-zkEVM/CompPoly"
+rev = "afb9b1363984a70f10e24bd597f6ff40ebc8afbb"
+
+# Clean's last main commit on this toolchain before `ProverData` became a structure (f3abad7c);
+# from d7b65e4a its `Vector.get_eq_getElem` also clashes with Batteries' (imported through CompPoly).
+# Older Clean, before its bus API changed (0d764091, b4af9072), no longer builds on this Mathlib.
+[[require]]
+name = "Clean"
+git = "https://github.com/Verified-zkEVM/clean"
+rev = "b41c196b10cf0f389d2badf5e19e1435e78e6d98"
+
+# Root requirements take precedence over inherited manifests. Mathlib stays on the release
+# matching the toolchain.
+[[require]]
+name = "Arklib"
+git = "https://github.com/Verified-zkEVM/ArkLib"
+rev = "608f550b89b881cc1c9c6c32825fcc61b53c96ab"
+
+# Native probability carriers and the free monads used by Protocol oracle computations.
+[[require]]
+name = "VCVio"
+git = "https://github.com/Verified-zkEVM/VCVio"
+rev = "f1e63c780de398fb62206dd5890f27e1ad64e0e6"
+
+[[require]]
+name = "PolyFun"
+git = "https://github.com/Verified-zkEVM/PolyFun"
+rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
+
+# The statement: definitions and end statements only, importing no proof.
+[[lean_lib]]
+name = "GuestStatement"
+globs = ["Guest.Statement.+"]
+
+[[lean_lib]]
+name = "GuestProofs"
+globs = ["Guest.*"]
+
+# `nat_hex%` and `data%` (`Guest/Packed/NatLit.lean`, `Guest/DataLit.lean`), compiled
+# to native libraries that every module importing them loads, so that the interpreter does not read
+# the certificates' literals. After `GuestProofs`, whose glob also matches them: Lake resolves a module to
+# the last library that has it.
+[[lean_lib]]
+name = "Literals"
+roots = ["Guest.Packed.NatLit", "Guest.DataLit"]
+precompileModules = true
+
+[[lean_lib]]
+# Tests deliberately load full module bodies for kernel evaluation and axiom inspection.
+name = "GuestTests"
+srcDir = "tests"
+globs = ["GuestTests.+"]
+allowNonModules = true
+
+# Writes the certificates of the guest's compiled functions (`Guest/Data/Cert*.lean`,
+# `Pows.lean`) and the kernel's checks of them; `--check` fails when they are stale, as CI runs it.
+[[lean_exe]]
+name = "guest-cert"
+root = "GuestCert"
+srcDir = "cli"
+
+# Writes the guest's core IR as data (`Guest/Data/Core*.lean`); `--check` fails when it
+# is stale, as CI runs it.
+[[lean_exe]]
+name = "guest-core"
+root = "GuestCore"
+srcDir = "cli"
+
+# The guest's mirror and honest hint generator against real aggregations (cli/GuestDiff.lean): on
+# the cases the exporter's ignored test `guest_diff` writes; not a default target.
+[[lean_exe]]
+name = "guest-diff"
+root = "GuestDiff"
+srcDir = "cli"
+
+# Writes the guest's kernel-checked memory check (`Guest/Memory/GuestMem*`); `--check` fails
+# when it is stale.
+[[lean_exe]]
+name = "guest-memory"
+root = "GuestMemory"
+srcDir = "cli"
+
+# The Rust vectors' costly checks, compiled (cli/NodeVectors.lean): the guest's IV against the
+# statement's `deployedIv guest`, and the DA vector digests; CI runs it after `lake test`.
+[[lean_exe]]
+name = "node-vectors"
+root = "NodeVectors"
+srcDir = "cli"
+
+# EthLib's test vectors of the signature schemes on the statement's leanSPHINCS and leanXMSS,
+# compiled (cli/SchemeVectors.lean): key generation, signing and verification against the crate's;
+# CI runs it after `lake test`.
+[[lean_exe]]
+name = "scheme-vectors"
+root = "SchemeVectors"
+srcDir = "cli"
+
+# The tests' runs too slow for the interpreter, compiled (cli/TestRuns.lean, `LeanVMTests/Runs.lean`):
+# check-all runs it, under `lake env` (it reads the guest's core data from its `.olean`), after
+# `lake test`.
+[[lean_exe]]
+name = "test-runs"
+root = "TestRuns"
+srcDir = "cli"

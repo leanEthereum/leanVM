@@ -1,0 +1,611 @@
+# The function of a file or a declaration, where the source names none, decided by reading it (rewrite.py --fn-map): `FILE F`, `FILE@decl F`, `tie T F`; `F` a function, a family `f__L`, `f__L_loop0`, or functions `f,g` one template serves; `align NAME F`: positions in the list `NAME` are `F`'s body's.
+Guest/Functions/Sig/XmssSegT.lean main_loop2
+Guest/Functions/Bits/SmallGPower.lean assert_small_g_power
+Guest/Functions/Ring/WeightComplete.lean ring_switch_weight
+Guest/Functions/Eq/RsRows.lean@rs_eq_rows_L0_body rs_eq_rows__L0
+Guest/Functions/Eq/PlusOne.lean plus_one_run__L
+# Functions/Gkr: the layer's templates GlT.glBody assembles before its renamed tail (checked by glIs_layers), the loop's (glIs_loops), verify_bus_gkr_loop0's body (l8Check), the layers' and last layers' bodies (GlCLayers)
+tie glPre gkr_layer__L
+tie glHeadRounds gkr_layer__L
+tie glHeadStore0 gkr_layer__L
+tie glHeadStoreP gkr_layer__L
+tie glHeadStore gkr_layer__L
+tie glLoopCall0 gkr_layer__L
+tie glLoopCallP gkr_layer__L
+tie glLoopCall gkr_layer__L
+tie glTailSetup0 gkr_layer__L
+tie glTailSetupP gkr_layer__L
+tie glTailSetup gkr_layer__L
+tie glTailRounds gkr_layer__L
+tie glPad gkr_layer__L
+tie glLoopPre gkr_layer__L_loop0
+tie glLoopRounds gkr_layer__L_loop0
+tie glLoopPost gkr_layer__L_loop0
+tie l8Body verify_bus_gkr_loop0
+tie glcLsBody gkr_layers__L
+tie glcLsLBody gkr_layers__L_loop0
+tie glcLastBody gkr_last_layers__L
+# VerifySub
+Guest/Functions/VerifySub/Bus.lean verify_sub
+Guest/Functions/VerifySub/Completeness/Body.lean verify_sub
+Guest/Functions/VerifySub/Completeness/Vals.lean verify_sub
+Guest/Functions/VerifySub/Completeness/ValsB.lean verify_sub
+Guest/Functions/VerifySub/CLoads.lean verify_sub
+Guest/Functions/VerifySub/CMatch.lean verify_sub
+Guest/Functions/VerifySub/ChildPopsHon.lean verify_sub
+Guest/Functions/VerifySub/Ctab.lean verify_sub
+Guest/Functions/VerifySub/Dispatch.lean verify_sub
+Guest/Functions/VerifySub/Front.lean verify_sub
+Guest/Functions/VerifySub/Known.lean verify_sub
+Guest/Functions/VerifySub/Lam.lean verify_sub
+Guest/Functions/VerifySub/Mid.lean verify_sub
+Guest/Functions/VerifySub/Ood.lean verify_sub
+Guest/Functions/VerifySub/Proof.lean verify_sub
+Guest/Functions/VerifySub/SoundFront.lean verify_sub
+Guest/Functions/VerifySub/Tail.lean verify_sub
+Guest/Functions/VerifySub/NodePops.lean@cpPop certify_placement
+Guest/Functions/VerifySub/NodePops.lean@vtPops verify_tables
+Guest/Functions/VerifySub/NodePops.lean@vsPops verify_sub
+Guest/Functions/VerifySub/NodePops.lean@vs_pops verify_sub
+Guest/Functions/VerifySub/NodeShapes.lean@vsStreamA verify_sub
+Guest/Functions/VerifySub/NodeShapes.lean@vsLogsA verify_sub
+Guest/Functions/VerifySub/NodeShapes.lean@vsCpS verify_sub
+Guest/Functions/VerifySub/NodeShapes.lean@vsOsS verify_sub
+Guest/Functions/VerifySub/NodeShapes.lean@cpOrdA certify_placement
+Guest/Functions/VerifySub/NodeShapes.lean@vtOrdA verify_tables
+Guest/Functions/VerifySub/NodeShapes.lean@vtZcA verify_tables
+Guest/Functions/VerifySub/ChildPops.lean@vsPops_honest verify_sub
+Guest/Functions/VerifySub/ChildPops.lean@vs_child_pops verify_sub
+Guest/Functions/VerifySub/ChildPops.lean@cpPop_honest certify_placement
+Guest/Functions/VerifySub/CompleteBP.lean@cpσ_136 certify_placement
+Guest/Functions/VerifySub/Completeness/ValsB.lean@vs_maps verify_sub
+# Opening: the loop's parameters and guard, the main function's frame (every specialization names them alike)
+Guest/Functions/Opening/QueriesMain.lean@oqLoopParams opening_queries__L_loop0
+Guest/Functions/Opening/QueriesMain.lean@oqGuard_hc opening_queries__L_loop0
+Guest/Functions/Opening/QueriesMain.lean@oqLoop1_hc opening_queries__L_loop0
+Guest/Functions/Opening/QueriesMain.lean@oqLoop0_hc opening_queries__L_loop0
+Guest/Functions/Opening/QueriesMain.lean@loop_params opening_queries__L_loop0
+Guest/Functions/Opening/QueriesWalk.lean@oqGuard_next opening_queries__L_loop0
+Guest/Functions/Opening/Witness.lean@oqIterOf opening_queries__L_loop0
+Guest/Functions/Opening/Witness.lean@oqLoopArgs opening_queries__L
+Guest/Functions/Opening/Witness.lean@oqsOf opening_queries__L
+# Main
+Guest/Functions/Main/AggAbsorb.lean aggregate_claims_loop0
+Guest/Functions/Main/AggL25CChk.lean aggregate_claims_loop0
+Guest/Functions/Main/AggAt.lean aggregate_claims
+Guest/Functions/Main/AggAtT.lean aggregate_claims
+Guest/Functions/Main/AggBody.lean aggregate_claims
+Guest/Functions/Main/AggComplete.lean aggregate_claims
+Guest/Functions/Main/AggMainCChk.lean aggregate_claims
+Guest/Functions/Main/Aggregate.lean aggregate_claims
+Guest/Functions/Main/BatchPops.lean aggregate_claims
+Guest/Functions/Main/AggL26CChk.lean@l26Stores aggregate_claims_loop1
+Guest/Functions/Main/AggL26CChk.lean@isL26Load aggregate_claims_loop1
+Guest/Functions/Main/AggL26CChk.lean@l27Stores aggregate_claims_loop2
+Guest/Functions/Main/AggL26CChk.lean@isL27Load aggregate_claims_loop2
+Guest/Functions/Main/AggSqueeze.lean@l26Ok aggregate_claims_loop1
+Guest/Functions/Main/AggSqueeze.lean@l27Ok aggregate_claims_loop2
+Guest/Functions/Main/KidCChk.lean main_loop4
+Guest/Functions/Main/KidBlockC.lean main_loop4
+Guest/Functions/Main/MainGoalsHL5T.lean main_loop4
+Guest/Functions/Main/L5Pops.lean main_loop4
+Guest/Functions/Main/RawCChk.lean main_loop3
+Guest/Functions/Main/RawAtSP.lean main_loop3
+Guest/Functions/Main/RawAt.lean@rawS_relIn main_loop3
+Guest/Functions/Main/RawAtP.lean@l2Pre_pops main_loop2
+Guest/Functions/Main/Loops.lean@l3Ok main_loop2
+Guest/Functions/Main/Loops.lean@l4Ok main_loop3
+Guest/Functions/Main/Loops.lean@l5Ok main_loop4
+Guest/Functions/Main/LoopsC.lean@rawX_of_out main_loop2
+Guest/Functions/Main/MainCChk.lean main
+Guest/Functions/Main/MainAt.lean main
+Guest/Functions/Main/MainCore.lean main
+Guest/Functions/Main/MainCoreThm.lean main
+Guest/Functions/Main/MainPops.lean main
+Guest/Functions/Main/HintsX.lean main
+Guest/Functions/Main/Facts.lean main
+Guest/Functions/Main/Decode.lean main
+Guest/Functions/Main/Digests.lean main
+Guest/Functions/Main/Holders.lean main
+Guest/Functions/Main/Interface.lean main
+Guest/Functions/Main/Kids.lean main
+Guest/Functions/Main/Sound.lean main
+Guest/Functions/Main/SoundV.lean main
+Guest/Functions/Main/SoundVX.lean main
+Guest/Functions/Main/World.lean main
+Guest/Functions/Main/Final.lean main
+Guest/Functions/Main/ExpTablesAt.lean exponent_tables
+# Da
+Guest/Functions/Da/Blob.lean da_verify_blob_loop0
+Guest/Functions/Da/BlobDefs.lean da_verify_blob_loop0
+Guest/Functions/Da/CellLAt.lean da_verify_blob_loop0
+Guest/Functions/Da/BlobLAt.lean da_verify_loop0
+Guest/Functions/Da/CellComplete.lean da_verify_cell
+Guest/Functions/Da/DvAt.lean da_verify
+Guest/Functions/Da/Verify.lean da_verify
+Guest/Functions/Da/DvShape.lean@dvCallsS da_verify
+Guest/Functions/Da/DvShape.lean@dvQ da_verify
+Guest/Functions/Da/DvShape.lean@padQ da_pad
+Guest/Functions/Da/Expand.lean da_expand__L
+Guest/Functions/Da/ExpAt.lean da_expand__L
+Guest/Functions/Da/Factors.lean da_factors__L
+Guest/Functions/Da/FacAt.lean da_factors__L
+Guest/Functions/Da/FacCChk.lean da_factors__L
+Guest/Functions/Da/LoopsCChk.lean@blobLPre da_verify_loop0
+Guest/Functions/Da/LoopsCChk.lean@padLPre da_pad_loop0
+Guest/Functions/Da/LoopsCChk.lean@cellLPre da_verify_blob_loop0
+Guest/Functions/Da/LoopsCChk.lean@cellLBody da_verify_blob_loop0
+Guest/Functions/Da/OffAt.lean da_column_offsets
+Guest/Functions/Da/OffCChk.lean da_column_offsets
+Guest/Functions/Da/Offsets.lean@offZeroA da_column_offsets
+Guest/Functions/Da/Offsets.lean@offStepA da_column_offsets
+Guest/Functions/Da/Offsets.lean@offBlockS da_column_offsets
+Guest/Functions/Da/Offsets.lean@offP da_column_offsets
+Guest/Functions/Da/Offsets.lean@offOk da_column_offsets
+Guest/Functions/Da/Padding.lean da_padding
+Guest/Functions/Da/PaddingAt.lean da_padding
+Guest/Functions/Da/VecCChk.lean da_vector
+Guest/Functions/Da/VerifyDefs.lean@bOk da_verify_loop0
+Guest/Functions/Da/VerifyDefs.lean@padLOk da_pad_loop0
+Guest/Functions/Da/VerifyDefs.lean@wsOff da_weights
+Guest/Functions/Da/VerifyDefs.lean@wsLeaf da_weights
+Guest/Functions/Da/Weights.lean da_weights
+Guest/Functions/Da/WeightsAt.lean da_weights
+Guest/Functions/Da/Offsets.lean@da_column_offsets_val da_column_offsets
+# Digest: each function's own declarations; the generic frame and loop walks (anyOk, grpOk, monoOk, loop steps) stay parametric; a proof over every `*_last__L{k}` by its family
+Guest/Functions/Digest/ChildDigest.lean child_claim_list_digest
+Guest/Functions/Digest/ChildList.lean@child_claim_list_any_sound child_claim_list_any
+Guest/Functions/Digest/ChildListAt.lean child_claim_list_any
+Guest/Functions/Digest/ChildListAt0.lean child_claim_list_any
+Guest/Functions/Digest/ChildListCChk.lean@cccOk child_claim_list_last__L
+Guest/Functions/Digest/ChildListDefs.lean@cclP child_claim_list_last__L
+Guest/Functions/Digest/ChildListDefs.lean@cclOk child_claim_list_last__L
+Guest/Functions/Digest/ChildMono.lean@child_claim_list_mono_sound child_claim_list_mono
+Guest/Functions/Digest/ClaimList.lean@tail_sound claim_list_tail
+Guest/Functions/Digest/ClaimList.lean@claim_list_digest_sound claim_list_digest
+Guest/Functions/Digest/ClaimListAt.lean claim_list_digest
+Guest/Functions/Digest/ClaimListCBig2.lean claim_list_chain_loop0
+Guest/Functions/Digest/ClaimListCBig5.lean claim_list_chain_loop0
+Guest/Functions/Digest/ClaimListCChk.lean@clSplitS claim_list_digest
+Guest/Functions/Digest/ClaimListCChk.lean@clBigS claim_list_digest
+Guest/Functions/Digest/ClaimListCChk.lean@clGrpS claim_list_digest
+Guest/Functions/Digest/ClaimListCChk.lean@clDispS claim_list_digest
+Guest/Functions/Digest/ClaimListCLast.lean@tail_rel_of claim_list_tail
+Guest/Functions/Digest/ClaimListDefs.lean@clOk claim_list_last__L
+Guest/Functions/Digest/ClaimListDefs.lean@bigWin claim_list_chain_loop0
+Guest/Functions/Digest/ClaimListPops.lean@clLastWitOk claim_list_last__L
+Guest/Functions/Digest/ClaimListPops.lean@tail_pops claim_list_tail
+Guest/Functions/Digest/ClaimListPops.lean@cl_valid_pops claim_list_digest
+Guest/Functions/Digest/ClaimListsAtM.lean child_claim_list_digest
+Guest/Functions/Digest/ClaimListsAtT.lean child_claim_list_digest
+Guest/Functions/Digest/MonoAt.lean child_claim_list_mono
+Guest/Functions/Digest/MonoAt0.lean child_claim_list_mono
+Guest/Functions/Digest/MonoCChk.lean@mlcSide child_claim_list_mono_last__L
+Guest/Functions/Digest/MonoCChk.lean@mlcOk child_claim_list_mono_last__L
+Guest/Functions/Digest/MonoCChk.lean@mcWin child_claim_list_mono_loop0
+Guest/Functions/Digest/MonoCLasts.lean child_claim_list_mono_last__L
+Guest/Functions/Digest/MonoDefs.lean@endOf child_claim_list_mono_last__L
+Guest/Functions/Digest/MonoDefs.lean@mlOk child_claim_list_mono_last__L
+Guest/Functions/Digest/MonoDefs.lean@monoWinOk child_claim_list_mono_loop0
+Guest/Functions/Digest/Range.lean list_split
+Guest/Functions/Digest/ChildList.lean@childLast_sound child_claim_list_last__L
+Guest/Functions/Digest/ChildListCore.lean@ccl_core child_claim_list_last__L
+Guest/Functions/Digest/ChildMono.lean@monoLast_sound child_claim_list_mono_last__L
+Guest/Functions/Digest/ClaimList.lean@claimLast_sound claim_list_last__L
+Guest/Functions/Digest/ClaimListCLast.lean@claimLast_complete claim_list_last__L
+Guest/Functions/Digest/MonoCLasts.lean@mlc_core child_claim_list_mono_last__L
+# Selectors: each specialization family by its file
+Guest/Functions/Selectors/BlockSelector.lean block_selector__L
+Guest/Functions/Selectors/BlockSelectorTab.lean block_selector_tab__L
+Guest/Functions/Selectors/ColumnSelector.lean column_selector__L
+Guest/Functions/Selectors/IndexMle.lean index_mle__L
+Guest/Functions/Selectors/SelPartial.lean sel_partial_nibble__L
+Guest/Functions/Selectors/SelPartialComplete.lean sel_partial_nibble__L
+Guest/Functions/Selectors/SelectorTables.lean selector_tables
+Guest/Functions/Selectors/SelectorTablesAt.lean selector_tables
+Guest/Functions/Selectors/SelectorTablesComplete.lean selector_tables
+Guest/Functions/Selectors/SharedTables.lean@lpPre shared_selector_tables_loop0
+Guest/Functions/Selectors/SharedTables.lean@lpBody shared_selector_tables_loop0
+Guest/Functions/Selectors/SharedTables.lean@lpCheck shared_selector_tables_loop0
+Guest/Functions/Selectors/SharedTables.lean@lpFound shared_selector_tables_loop0
+Guest/Functions/Selectors/SharedTables.lean@lp_step shared_selector_tables_loop0
+Guest/Functions/Selectors/SharedTables.lean@ssPre shared_selector_tables
+Guest/Functions/Selectors/SharedTables.lean@ssCheck shared_selector_tables
+Guest/Functions/Selectors/SharedTables.lean@ssFound shared_selector_tables
+Guest/Functions/Selectors/SharedTables.lean@shared_selector_tables_holds shared_selector_tables
+Guest/Functions/Selectors/SharedTablesComplete.lean@lp_iter shared_selector_tables_loop0
+Guest/Functions/Selectors/SharedTotal.lean shared_selector_tables
+Guest/Functions/Selectors/SharedVals.lean shared_selector_tables
+Guest/Functions/Selectors/SharedWeight.lean shared_selector_tables
+# Fs
+Guest/Functions/FiatShamir/MessageSound.lean opening_message__L
+Guest/Functions/FiatShamir/MessageT.lean opening_message__L
+# Bits
+Guest/Functions/Bits/BusGrindPlacedE.lean bus_grind_check__L
+Guest/Functions/Bits/Grind.lean grind_check__L
+Guest/Functions/Bits/GrindPlaced.lean grind_check__L
+Guest/Functions/Bits/Log2Placed.lean@asgHint assert_small_g_power
+Guest/Functions/Bits/Log2Placed.lean@asgHint_exact assert_small_g_power
+Guest/Functions/Bits/Log2Placed.lean@lcCall1 log2_ceil_in_the_exponent__L
+Guest/Functions/Bits/Log2Placed.lean@lcCall2 log2_ceil_in_the_exponent__L
+Guest/Functions/Bits/Log2Placed.lean@lcSites log2_ceil_in_the_exponent__L
+Guest/Functions/Bits/QueryWindows.lean decode_query_windows__L
+Guest/Functions/Bits/QueryWindowsAt.lean decode_query_windows__L
+Guest/Functions/Bits/QueryWindowsComplete.lean decode_query_windows__L
+Guest/Functions/Bits/QueryWindowsT.lean decode_query_windows__L
+# Eq
+Guest/Functions/Eq/EqPrefix.lean eq_prefix_run__L
+Guest/Functions/Eq/EqPrefixRev.lean eq_prefix_run_rev__L
+Guest/Functions/Eq/FoldFinal.lean fold_final_msg__L
+Guest/Functions/Eq/RsWords.lean rs_eq_run
+# Exact
+Guest/Functions/Exact/ColumnSelector.lean column_selector__L
+Guest/Functions/Exact/GPower.lean g_power_of_word
+Guest/Functions/Exact/Padding.lean padding_weight__L
+Guest/Functions/Exact/RsEqRun.lean rs_eq_run
+Guest/Functions/Exact/SharedTables.lean shared_selector_tables
+Guest/Functions/Exact/VkExact.lean verify_keccak
+Guest/Functions/Exact/VtOwn.lean verify_tables
+# Place: the level functions' proofs over their families
+Guest/Functions/Place/LpProof.lean level_positions__L
+Guest/Functions/Place/LqProof.lean level_queries__L
+Guest/Functions/Place/OsQPlace.lean@sqEb decode_query_windows__L
+Guest/Functions/Place/OsQPlace.lean@sqGroupRuns_mem decode_query_windows__L
+Guest/Functions/Place/LqProofP.lean level_queries__L
+Guest/Functions/Place/LrLoops.lean@lrLoop1_iter level_residual__L_loop0
+Guest/Functions/Place/LrLoops.lean@lrLoop2_iter level_residual__L_loop1
+Guest/Functions/Place/LrProof.lean level_residual__L
+# Placement
+Guest/Functions/Placement/Certify.lean certify_placement
+Guest/Functions/Placement/CertifyAt.lean certify_placement
+Guest/Functions/Placement/CertifyComplete.lean certify_placement
+# Ring
+Guest/Functions/Ring/Loop14Complete.lean ring_switch_target_loop0
+Guest/Functions/Ring/TargetComplete.lean ring_switch_target
+# Terminal
+Guest/Functions/Terminal/Blocks.lean check_opening_terminal
+Guest/Functions/Terminal/Body.lean check_opening_terminal
+Guest/Functions/Terminal/Claims.lean check_opening_terminal
+Guest/Functions/Terminal/ClaimsComplete.lean check_opening_terminal
+Guest/Functions/Terminal/HoldsOf.lean check_opening_terminal
+Guest/Functions/Terminal/Support.lean check_opening_terminal
+Guest/Functions/Terminal/Template.lean check_opening_terminal
+Guest/Functions/Terminal/TermEval.lean check_opening_terminal
+Guest/Functions/Terminal/TermFacts.lean check_opening_terminal
+Guest/Functions/Terminal/PiChain.lean check_opening_terminal_loop0
+Guest/Functions/Terminal/EqPrefixIn.lean eq_prefix_run__L
+# Whir: the level functions' templates over their families
+Guest/Functions/Whir/HelperT.lean@lpBody level_positions__L
+Guest/Functions/Whir/HelperT.lean@lqBody level_queries__L
+Guest/Functions/Whir/HelperT.lean@lrBody level_residual__L
+Guest/Functions/Whir/LpSound.lean level_positions__L
+Guest/Functions/Whir/LqSound.lean level_queries__L
+Guest/Functions/Whir/LrSound.lean@lr_sound level_residual__L
+Guest/Functions/Whir/LrSound.lean@lrLoop1_step level_residual__L_loop0
+Guest/Functions/Whir/LrSound.lean@lrLoop2_step level_residual__L_loop1
+Guest/Functions/Whir/Template.lean@sqLoopBody level_positions__L_loop0
+Guest/Functions/Whir/SqLoop.lean@sqLoopA level_positions__L_loop0
+Guest/Functions/Whir/SqLoop.lean@sqLoop_step level_positions__L_loop0
+Guest/Functions/Whir/CSqLoop.lean level_positions__L_loop0
+Guest/Functions/Whir/CHead.lean@osHead_complete open_stacked__L
+Guest/Functions/Whir/Open.lean@osHead_roots open_stacked__L
+Guest/Functions/Whir/Open.lean@open_generic open_stacked__L
+# Merkle
+Guest/Functions/Merkle/CapPops.lean level_queries__L
+# Functions/Tables: verify_tables' chunks (VerifyTables/Base: core% «verify_tables» c0 ..), its body read by position and flattened (vtPre, vtAt, vtEvL), the generated slice templates checked against the chunks (VerifyTables/*T, VerifyTablesComplete/FData, FWin, ZBase, ZSetup, ZTail), the call statements of its body (VerifyTablesComplete/ARelIn); its loop's, shared_selector_tables' and padding_weight's bodies
+tie vtChunk verify_tables
+tie vtPre verify_tables
+tie vtAt verify_tables
+tie vtEvL verify_tables
+tie vtAirRest verify_tables
+tie vtAirT verify_tables
+tie vtBoffT verify_tables
+tie vtEvRest verify_tables
+tie vtEvalT verify_tables
+tie vtFwSelT verify_tables
+tie vtIdxcT verify_tables
+tie vtPad5T verify_tables
+tie vtPadT verify_tables
+tie vtRank0T verify_tables
+tie vtRankT verify_tables
+tie vtSelT verify_tables
+tie zBlk verify_tables
+tie zRest verify_tables
+tie zTRest verify_tables
+tie zTail verify_tables
+tie epcCall verify_tables
+tie imCall verify_tables
+tie loopCall verify_tables
+tie otrCall verify_tables
+tie porCall verify_tables
+tie pwCall verify_tables
+tie shCall verify_tables
+tie l10Body verify_tables_loop0
+tie lpPreC shared_selector_tables_loop0
+tie ssDisp shared_selector_tables
+tie pwBody0 padding_weight__L0
+tie pwBody1 padding_weight__L1
+tie pwBody padding_weight__L
+# Functions/Tables files about verify_tables' body and its valuations throughout (each header read), for the declarations that name no template
+Guest/Functions/Tables/VerifyTablesComplete/BBc.lean verify_tables
+Guest/Functions/Tables/VerifyTables/BcShare.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/BMain.lean verify_tables
+Guest/Functions/Tables/VerifyTables/ZcRun.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/FFinal.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/AGlue.lean verify_tables
+Guest/Functions/Tables/VerifyTables/Fresh.lean verify_tables
+Guest/Functions/Tables/VerifyTables/AsmTotals.lean verify_tables
+Guest/Functions/Tables/VerifyTables/ZcCert.lean verify_tables
+Guest/Functions/Tables/VerifyTables/Pi.lean verify_tables
+Guest/Functions/Tables/VerifyTables/VerifyTables.lean verify_tables
+Guest/Functions/Tables/VerifyTables/AsmFinal.lean verify_tables
+Guest/Functions/Tables/VerifyTables/Fw.lean verify_tables
+Guest/Functions/Tables/VerifyTables/AsmClaims.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/AMain.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/FComplete.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/ZSetup.lean verify_tables
+Guest/Functions/Tables/VerifyTables/AsmForms.lean verify_tables
+Guest/Functions/Tables/VerifyTables/Shared.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/ABound.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/ZTail.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/ARelIn.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/AWeight.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/BAll.lean verify_tables
+Guest/Functions/Tables/VerifyTables/Base.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/SAll.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/FWin.lean verify_tables
+Guest/Functions/Tables/VerifyTables/Sort.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/SShared.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/Calls.lean verify_tables
+Guest/Functions/Tables/VerifyTables/Pads.lean verify_tables
+Guest/Functions/Tables/VerifyTables/SelFw.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/SSortAll.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/BBase.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/SP2.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/SPads.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/SLoads.lean verify_tables
+Guest/Functions/Tables/VerifyTables/SelsAll.lean verify_tables
+Guest/Functions/Tables/VerifyTablesComplete/FData.lean verify_tables
+Guest/Functions/Tables/Kids/Loop10.lean verify_tables_loop0
+Guest/Functions/Tables/Kids/Shared.lean shared_selector_tables
+Guest/Functions/Tables/Kids/BlockSelTab.lean block_selector_tab__L
+# Functions/Sig: the xmss segment's pops (each declaration about main_loop2's segment)
+Guest/Functions/Sig/XmssSegPops.lean main_loop2
+# files about one function's own numbering throughout (each header read), for the declarations that name no template; left out: canonically renumbered (Gkr Root, VbgOdd, GlTail, GlCTail, GlCLoop), mixed (GlCIn, GlCInLs, Holds, PackComplete*, PackLoop, CopyLoopIn), generic (Codeword*, Xmss{T,Layer,Core,Step}: verify_lean_xmss' own template)
+Guest/Functions/Gkr/VbgLoads.lean verify_bus_gkr
+Guest/Functions/Gkr/VbgAt.lean verify_bus_gkr
+Guest/Functions/KeccakGkr/VkCJ.lean verify_keccak
+Guest/Functions/KeccakGkr/VkCU.lean verify_keccak
+Guest/Functions/KeccakGkr/VkChain.lean verify_keccak
+Guest/Functions/KeccakGkr/VkCDK.lean verify_keccak
+Guest/Functions/KeccakGkr/VkCR.lean verify_keccak
+Guest/Functions/KeccakGkr/VkCB.lean verify_keccak
+Guest/Functions/KeccakGkr/VkCT.lean verify_keccak
+Guest/Functions/KeccakGkr/VkCC.lean verify_keccak
+Guest/Functions/KeccakGkr/VkStep.lean verify_keccak
+Guest/Functions/KeccakGkr/VkCQ.lean verify_keccak
+Guest/Functions/KeccakGkr/VkCL.lean verify_keccak
+Guest/Functions/KeccakGkr/StepCores.lean verify_keccak
+Guest/Functions/KeccakGkr/LayerT.lean keccak_layer__L
+Guest/Functions/KeccakGkr/LayerSecA.lean keccak_layer__L
+Guest/Functions/KeccakGkr/LayerCF.lean keccak_layer__L
+Guest/Functions/KeccakGkr/LayerCLift1.lean keccak_layer__L
+Guest/Functions/KeccakGkr/LayerCSpec.lean keccak_layer__L
+Guest/Functions/KeccakGkr/LayerCA.lean keccak_layer__L
+Guest/Functions/KeccakGkr/LayerCG1.lean keccak_layer__L
+Guest/Functions/KeccakGkr/LayerCE.lean keccak_layer__L
+Guest/Functions/KeccakGkr/PlainCompleteIn.lean keccak_plain_rounds__L
+Guest/Functions/Sig/SphincsSoundDigest.lean verify_sig_lean_sphincs
+Guest/Functions/Sig/SphincsFieldsComplete.lean verify_sig_lean_sphincs
+Guest/Functions/Sig/SphincsDigestT.lean verify_sig_lean_sphincs
+Guest/Functions/Sig/SphincsT.lean verify_sig_lean_sphincs
+Guest/Functions/Sig/SphincsDigestComplete.lean verify_sig_lean_sphincs
+Guest/Functions/Sig/SphincsBottomComplete.lean verify_sig_lean_sphincs
+Guest/Functions/Sig/SphincsCompleteConv.lean verify_sig_lean_sphincs
+Guest/Functions/Sig/SpWotsSound.lean sp_wots
+Guest/Functions/Sig/SpWotsT.lean sp_wots
+Guest/Functions/Sig/SpWotsLayout.lean sp_wots
+Guest/Functions/Sig/XmssSegDigestC.lean main_loop2
+Guest/Functions/Sig/XmssSegSound.lean main_loop2
+Guest/Functions/Sig/XmssSegPathC.lean main_loop2
+Guest/Functions/Sig/XmssSegStepC.lean main_loop2
+Guest/Functions/Sig/XmssSegCwC.lean main_loop2
+Guest/Functions/Sig/XmssSegArms.lean main_loop2
+Guest/CoreMode/Fn/column_selector/CsQ.lean check_opening_terminal
+Guest/CoreMode/Fn/child_claim_list_mono/MonoDefs.lean child_claim_list_mono
+Guest/CoreMode/Fn/child_claim_list_mono/MonoReplay.lean@loop0_facts child_claim_list_mono_loop0
+Guest/CoreMode/Fn/child_claim_list_mono/MonoReplay.lean@loop1_facts child_claim_list_mono_loop1
+Guest/CoreMode/Fn/certify_placement/ResCp.lean certify_placement
+Guest/CoreMode/Fn/column_selector/ResCs.lean column_selector__L
+Guest/CoreMode/Fn/verify_bus_gkr/ResGkrL.lean@GlLQ gkr_layer__L_loop0
+Guest/CoreMode/Fn/verify_bus_gkr/ResGkrL.lean@gll_next gkr_layer__L_loop0
+Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@gll_atoms gkr_layer__L_loop0
+Guest/CoreMode/Fn/verify_bus_gkr/ResGkrQ.lean@GlQ gkr_layer__L
+Guest/CoreMode/Fn/verify_bus_gkr/ResGkrQ.lean@GlastQ gkr_last_layers__L
+Guest/CoreMode/Fn/verify_bus_gkr/ResGkrQ.lean@GlsLQ gkr_layers__L_loop0
+Guest/CoreMode/Fn/verify_bus_gkr/ResGkrQ.lean@GlsQ gkr_layers__L
+Guest/CoreMode/Fn/verify_bus_gkr/ResGkrQ.lean@VbgQ verify_bus_gkr
+Guest/CoreMode/Fn/verify_keccak/ResSt.lean@VkQ verify_keccak
+Guest/CoreMode/Fn/verify_sub/Front.lean verify_sub
+Guest/CoreMode/Fn/verify_tables/ResVt.lean@VtQ verify_tables
+Guest/CoreMode/Fn/verify_tables/ResVt.lean@vt_cur13 verify_tables
+Guest/CoreMode/Fn/verify_tables/ResVt.lean@vt_zc_front verify_tables
+Guest/CoreMode/Fn/verify_tables/ResVtG.lean verify_tables
+Guest/CoreMode/Fn/verify_tables/ResVtL.lean@VtLQ verify_tables_loop0
+Guest/CoreMode/Fn/verify_tables/ResVtL.lean@l10ArgsV verify_tables
+Guest/CoreMode/Fn/verify_tables/ResVtL.lean@vt_facts verify_tables
+Guest/CoreMode/Fn/verify_tables/EndExecCoreVt.lean@VtExps verify_tables
+Guest/CoreMode/Fn/verify_tables/EndExecCoreVt.lean@vt_exps verify_tables
+Guest/CoreMode/Fn/child_claim_list_mono/EndExecCoreMono.lean@ml_inst child_claim_list_mono_last__L
+Guest/CoreMode/Fn/child_claim_list_mono/EndExecCoreMono.lean@mlGlF child_claim_list_mono_last__L
+Guest/CoreMode/Fn/certify_placement/Data.lean certify_placement
+Guest/CoreMode/Fn/certify_placement/Fam.lean certify_placement
+Guest/CoreMode/Fn/certify_placement/Sound.lean certify_placement
+Guest/CoreMode/Fn/check_opening_terminal/Data.lean check_opening_terminal
+Guest/CoreMode/Fn/check_opening_terminal/Sound.lean check_opening_terminal
+Guest/CoreMode/Fn/child_claim_list_mono_last/Data.lean child_claim_list_mono_last__L
+Guest/CoreMode/Fn/child_claim_list_mono_last/Sound.lean child_claim_list_mono_last__L
+Guest/CoreMode/Fn/column_selector/Data.lean column_selector__L
+Guest/CoreMode/Fn/da_pad/Data.lean da_pad
+Guest/CoreMode/Fn/da_pad/Fam.lean da_pad
+Guest/CoreMode/Fn/da_pad/Sound.lean da_pad
+Guest/CoreMode/Fn/da_verify/Fam.lean da_verify
+Guest/CoreMode/Fn/da_verify/Sound.lean da_verify
+Guest/CoreMode/Fn/gkr_last_layers/Data.lean gkr_last_layers__L
+Guest/CoreMode/Fn/gkr_layer/Data.lean gkr_layer__L
+Guest/CoreMode/Fn/gkr_layer/Fam.lean gkr_layer__L
+Guest/CoreMode/Fn/gkr_layer/Sound.lean gkr_layer__L
+Guest/CoreMode/Fn/gkr_layers/Data.lean gkr_layers__L
+Guest/CoreMode/Fn/gkr_layers/Sound.lean gkr_layers__L
+Guest/CoreMode/Fn/keccak_layer/Data.lean keccak_layer__L
+Guest/CoreMode/Fn/keccak_layer/Fam.lean keccak_layer__L
+Guest/CoreMode/Fn/keccak_layer/Sound.lean keccak_layer__L
+Guest/CoreMode/Fn/log2_ceil_in_the_exponent/Data.lean log2_ceil_in_the_exponent__L
+Guest/CoreMode/Fn/log2_ceil_in_the_exponent/Sound.lean log2_ceil_in_the_exponent__L
+Guest/CoreMode/Fn/rs_eq_run/Fam.lean rs_eq_run
+Guest/CoreMode/Fn/rs_eq_run/Sound.lean rs_eq_run
+Guest/CoreMode/Fn/shared_selector_tables/Fam.lean shared_selector_tables
+Guest/CoreMode/Fn/shared_selector_tables/Sound.lean shared_selector_tables
+Guest/CoreMode/Fn/verify_bus_gkr/Data.lean verify_bus_gkr
+Guest/CoreMode/Fn/verify_keccak/Data.lean verify_keccak
+Guest/CoreMode/Fn/verify_keccak/Fam.lean verify_keccak
+Guest/CoreMode/Fn/verify_keccak/Sound.lean verify_keccak
+Guest/CoreMode/Fn/verify_sub/Fam.lean verify_sub
+Guest/CoreMode/Fn/verify_sub/Sound.lean verify_sub
+Guest/CoreMode/Fn/verify_tables/Data.lean verify_tables
+Guest/CoreMode/Fn/verify_tables/Fam.lean verify_tables
+Guest/CoreMode/Fn/verify_tables/Sound.lean verify_tables
+# lists whose positions are a body's
+align vtPre verify_tables
+align vbgBody verify_bus_gkr
+align vbgPre verify_bus_gkr
+align mPre main
+align monoFlat child_claim_list_mono
+align anyFlat child_claim_list_any
+align cellPre da_verify_cell
+align vecP da_vector
+align wsP da_weights
+align dvP da_verify
+align aggP aggregate_claims
+align sBody verify_sig_lean_sphincs
+# Functions/Gkr: the layer's tail in the canonical numbering (`glRho 0 0`, `gkr_layer__L0_L0`'s), and the templates and lemmas at `p = 0` named by it
+Guest/Functions/Gkr/GlTail.lean gkr_layer__L0_L0
+Guest/Functions/Gkr/GlCTail.lean gkr_layer__L0_L0
+Guest/Functions/Gkr/GlT.lean@glLoopCall0 gkr_layer__L0_L0
+Guest/Functions/Gkr/GlT.lean@glTailSetup0 gkr_layer__L0_L0
+Guest/Functions/Gkr/GlT.lean@glKids gkr_layer__L0_L0
+Guest/Functions/Gkr/GlT.lean@glCheck gkr_layer__L0_L0
+Guest/Functions/Gkr/GlT.lean@glY gkr_layer__L0_L0
+Guest/Functions/Gkr/GlT.lean@glNext gkr_layer__L0_L0
+Guest/Functions/Gkr/GlCMid.lean@glc_lcall gkr_layer__L0_L0
+Guest/Functions/Gkr/GlCMid.lean@glc_tsetup gkr_layer__L0_L0
+Guest/Functions/Gkr/GlCLayer.lean@glKids_load gkr_layer__L0_L0
+Guest/Functions/Gkr/GlCLayer.lean@glc_layer gkr_layer__L0_L0
+Guest/Functions/Gkr/GlLayer.lean@gl_layer gkr_layer__L0_L0
+Guest/Functions/Gkr/Holds.lean verify_bus_gkr
+# Read per declaration (review round m29): templates and valuations of one function, family or set of loops
+Guest/Functions/Da/Levels.lean@dlOk da_levels__L
+Guest/Functions/Da/LevelsSound.lean@dl_sound da_levels__L
+Guest/Functions/Da/LevelsComplete.lean@dl_complete da_levels__L
+Guest/Functions/Da/LevelsCDefs.lean@lvlCall da_levels__L
+Guest/Functions/Da/LevelsCDefs.lean@dlCEntryOk da_levels__L
+Guest/Functions/Da/LoopsCChk.lean@dv_loops_shape da_verify_blob_loop0
+Guest/Functions/Whir/CHonComp.lean@body_of open_stacked__L
+Guest/Functions/Tables/Padding.lean@PwStepOk padding_weight__L
+Guest/Functions/Tables/Padding.lean@padding_weight_iff padding_weight__L
+Guest/Functions/Tables/Padding.lean@pwCheck padding_weight__L
+Guest/Functions/Tables/Padding.lean@pwFound padding_weight__L
+Guest/Functions/Exact/Padding.lean@pw_pathExact padding_weight__L0
+Guest/Functions/Place/SqAt.lean@sqDecArgs level_positions__L_loop0
+Guest/Functions/Place/SqAt.lean@sqLoopPre_loadsEq level_positions__L_loop0
+Guest/Functions/Place/SqAt.lean@sqLoopPre_loads level_positions__L_loop0
+Guest/Functions/Place/SqAt.lean@SqIterC level_positions__L_loop0
+Guest/Functions/Place/SqAtE.lean@sqLoop_iterE level_positions__L_loop0
+Guest/Functions/Main/HintsX.lean@dupPre main_loop0,main_loop1
+Guest/Functions/Main/HintsX.lean@dupStep main_loop0,main_loop1
+Guest/Functions/Main/HintsX.lean@dupLoopStep main_loop0,main_loop1
+Guest/Functions/Main/DupPops.lean@mfA main_loop0,main_loop1
+Guest/Functions/Main/DupPops.lean@mfPre main_loop0,main_loop1
+Guest/Functions/Main/DupPops.lean@mf_pops main_loop0,main_loop1
+Guest/Functions/Da/Offsets.lean@offLoopA da_column_offsets_loop0,da_column_offsets_loop1,da_column_offsets_loop2,da_column_offsets_loop3,da_column_offsets_loop4,da_column_offsets_loop5,da_column_offsets_loop6
+Guest/Functions/KeccakGkr/CopyLoop.lean@copyLoopT verify_keccak_loop0,verify_keccak_loop1,verify_keccak_loop2
+Guest/Functions/KeccakGkr/CopyLoop.lean@copyLoop_step verify_keccak_loop0,verify_keccak_loop1,verify_keccak_loop2
+Guest/Functions/KeccakGkr/CopyLoop.lean@copyLoop_sound verify_keccak_loop0,verify_keccak_loop1,verify_keccak_loop2
+Guest/Functions/KeccakGkr/CopyLoopIn.lean@copyLoop_relIn_step verify_keccak_loop0,verify_keccak_loop1,verify_keccak_loop2
+Guest/Functions/KeccakGkr/CopyLoopIn.lean@copyLoop_relIn verify_keccak_loop0,verify_keccak_loop1,verify_keccak_loop2
+Guest/Functions/Gkr/GlCInLs.lean@glcLastPre gkr_last_layers__L
+Guest/Functions/Gkr/GlCInLs.lean@glcLsPre gkr_layers__L
+Guest/Functions/Gkr/GlCInLs.lean@glcLs_callSF gkr_layers__L
+Guest/Functions/KeccakGkr/PackComplete.lean@pack8S keccak_layer__L_loop0
+Guest/Functions/KeccakGkr/PackComplete.lean@pack8S_round keccak_layer__L_loop0
+Guest/Functions/KeccakGkr/PackComplete.lean@remK keccak_layer__L_loop1
+Guest/Functions/KeccakGkr/PackComplete.lean@packRemS keccak_layer__L_loop1
+Guest/Functions/Gkr/GlCLoop.lean@glcPre gkr_layer__L_loop0
+Guest/Functions/Gkr/GlCLoop.lean@glcPost gkr_layer__L_loop0
+Guest/Functions/Gkr/GlCLoop.lean@glcBody gkr_layer__L_loop0
+Guest/Functions/Gkr/GlCLoop.lean@glcPar6 gkr_layer__L_loop0
+Guest/Functions/KeccakGkr/PackCompleteIn.lean@pack8LoadOk keccak_layer__L_loop0
+Guest/Functions/KeccakGkr/PackCompleteIn.lean@packRemLoadOk keccak_layer__L_loop1
+Guest/Functions/Gkr/GlCIn.lean@glLoopPostA gkr_layer__L_loop0
+Guest/Functions/Gkr/GlCIn.lean@glLoopNext gkr_layer__L_loop0
+Guest/Functions/Gkr/GlCIn.lean@glLA gkr_layer__L
+Guest/Functions/Opening/QueriesWalk.lean@oqLoop1Pre opening_queries__L_loop0
+Guest/Functions/Opening/QueriesWalk.lean@oqLoop1Pre_length opening_queries__L_loop0
+Guest/Functions/Gkr/GlsWords.lean@glLRest gkr_layer__L
+Guest/Functions/Gkr/GlsWords.lean@glChk gkr_layer__L
+Guest/Functions/Gkr/GlsWords.lean@gl_totalLeOn gkr_layer__L
+Guest/Functions/Gkr/GlsWords.lean@glLast_totalLeOn gkr_last_layers__L
+Guest/Functions/Gkr/GlsWords.lean@glsl_total gkr_layers__L_loop0
+Guest/Functions/Opening/QueriesComplete3.lean@oqWin_complete walk_path__L
+Guest/Functions/Opening/QueriesComplete3.lean@oqPath_complete walk_path__L
+Guest/Functions/Opening/QueriesComplete3.lean@oqCap_complete walk_path__L
+Guest/Functions/Opening/QueriesComplete3.lean@walk_block walk_path__L
+Guest/Functions/KeccakGkr/PackLoop.lean@pkZs keccak_layer__L_loop0
+Guest/Functions/Gkr/GlCInZeta.lean@vbz_calls verify_bus_gkr_loop0
+Guest/Functions/Gkr/VbgC.lean@vbR7 verify_bus_gkr
+Guest/Exact/SphincsPinned.lean@sBitsAtoms verify_sig_lean_sphincs
+Guest/Lift/XmssLeaf.lean@segLoad main_loop2
+Guest/Lift/Sig.lean@loads_seg main_loop2
+Guest/Functions/Sig/SphincsTopComplete.lean@layer_stage_vals verify_sig_lean_sphincs
+Guest/Functions/Sig/SphincsSoundHt.lean@sLayerPre_cells verify_sig_lean_sphincs
+Guest/Functions/Sig/SphincsSoundHt.lean@sLayerPre_sound verify_sig_lean_sphincs
+Guest/Functions/Sig/SphincsHtComplete.lean@sLayerBlk_complete_vals verify_sig_lean_sphincs
+Guest/Functions/Sig/SphincsBytes.lean@sFromMarks_sound verify_sig_lean_sphincs
+Guest/Fast/Main.lean main
+Guest/SoundFacts.lean main
+Guest/CompletenessBounds/MainCount.lean@mainCallW main
+Guest/CompletenessBounds/MvCount.lean da_pad
+Guest/Fast/Whir.lean@oqIterA opening_queries__L_loop0
+Guest/Fast/Whir.lean@oqsOfN opening_queries__L
+Guest/Fast/Whir.lean@oqsOfA opening_queries__L
+Guest/Fast/Whir.lean@vsPiOfS verify_sub
+Guest/Fast/Whir.lean@vsPiOfA verify_sub
+Guest/Fast/Da.lean@dvBlobLVN da_verify
+Guest/Fast/Sphincs.lean verify_sig_lean_sphincs
+Guest/BytecodeLevel/Sound.lean verify_sub
+Guest/CoreMode/Fn/check_opening_terminal/TermQ.lean verify_sub
+Guest/CoreMode/Fn/verify_keccak/ResSt.lean verify_sub
+Guest/CoreMode/Fn/verify_tables/ExpQv.lean verify_sub
+Guest/CoreMode/Fn/verify_bus_gkr/ResGkrQ.lean@vbgQ_step verify_sub
+Guest/CoreMode/Fn/verify_bus_gkr/ResGkrQ.lean@glsLQ_step gkr_layers__L_loop0
+Guest/CoreMode/Fn/verify_bus_gkr/ResGkrQ.lean@glastQ_step gkr_layers__L
+Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@glLsLArgs gkr_layers__L_loop0
+Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@glLastArgs gkr_last_layers__L
+Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@glLoopArgs gkr_layer__L
+Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@glLoopArgs_eq gkr_layer__L
+Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@glLoopParams_eq gkr_layer__L_loop0
+Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@gl_idx gkr_layer__L
+Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@glParams_eq gkr_layer__L
+Guest/CoreMode/Fn/child_claim_list_mono/ResM.lean@monoSite_of child_claim_list_mono
+Guest/CoreMode/Fn/child_claim_list_mono/ResM.lean@nzVal_ml0 child_claim_list_mono_last__L0
+Guest/CoreMode/Fn/child_claim_list_mono/ResMR.lean child_claim_list_mono_last__L
+Guest/CoreMode/Fn/keccak_layer/ResStL.lean@LayQ keccak_layer__L
+Guest/CoreMode/Fn/keccak_layer/ResStL.lean@stepCall verify_keccak
+Guest/CoreMode/Fn/keccak_layer/ResStP.lean@stArgs keccak_layer__L
+Guest/CoreMode/Fn/keccak_layer/ResStP.lean@layIdx_facts keccak_layer__L
+Guest/CoreMode/Fn/verify_tables/ResVtL.lean@l10_next verify_tables_loop0
+Guest/CoreMode/Fn/check_opening_terminal/ResE.lean check_opening_terminal
+Guest/CoreMode/Fam/TermDefs.lean column_selector__L
+Guest/WalkKnown.lean@loop_cutsKnown opening_queries__L_loop0
+Guest/WalkOs.lean@os_tup open_stacked__L
+Guest/WalkOs.lean@os_cutsKnown open_stacked__L

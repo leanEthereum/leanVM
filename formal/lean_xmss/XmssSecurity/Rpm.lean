@@ -9,10 +9,11 @@ public import XmssSecurity.Proof.ForgeryCases
 public import XmssSecurity.Proof.OwnSecondLane
 public import XmssSecurity.Proof.Bridge.Seed
 public import Common.Signature
-public import Statement.LeanXmss
-public import Common.WithHash
+public import LeanXmss.Statement.LeanXmss
+public import LeanXmss.WithHash
 public import Common.AdvBudget
-public import Common.XmssCost
+public import LeanXmss.Cost
+public import LeanXmss.WithHashBridge
 public import Common.StaticSwap
 
 -- XmssSecurity/Proof/CappedExactFirstLaneTransportReduction.lean
@@ -4693,7 +4694,7 @@ calls of the adversary itself and `lifetime` signing requests, success at most
 (`romBoundAdv`), passes to the crate's key, the seed `S_0` kept (`romBoundAdvFromSeed`), and moves
 to the random-permutation model by `Common.SufCma.stronglyUnforgeable_of_romBoundAdv`, whose
 indifferentiability term the worst-case costs of key generation, the signer and the verifier
-(`Common.XmssCost`) keep below one unit `2^-127`.
+(`LeanXmss.Cost`) keep below one unit `2^-127`.
 -/
 open OracleComp OracleSpec ENNReal Common Common.SufCma
 
@@ -4775,18 +4776,18 @@ theorem romBoundAdvFromSeed : RomBoundAdv LeanXmss.RandomPermutationModel.scheme
 `π` and `π⁻¹` and at most `lifetime` signing requests forges with probability at most
 `(q + 2^10) · 2^-127`. The statement's scheme is the hash-query scheme over `π`
 (`LeanXmss.RandomPermutationModel.scheme_eq`), whose key generation, signer and verifier make at
-most `Common.XmssCost.keygenCost`, `signCost` and `verifyCost` permutation calls. -/
+most `LeanXmss.Cost.keygenCost`, `signCost` and `verifyCost` permutation calls. -/
 theorem leanXmss_rpm_security : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable := by
   apply LeanXmss.RandomPermutationModel.leanXmssStronglyUnforgeable_of_overPermutation
   have h := stronglyUnforgeable_of_romBoundAdv LeanXmss.RandomPermutationModel.schemeWithHashFromSeed
     (by norm_num) romBoundAdvFromSeed
     (fun seed ↦ LeanXmss.RandomPermutationModel.scheme_eq ▸
-      Common.XmssCost.sufCmaScheme_generateKeys_cost seed)
+      LeanXmss.Cost.sufCmaScheme_generateKeys_cost seed)
     (fun sk r ↦ LeanXmss.RandomPermutationModel.scheme_eq ▸
-      Common.XmssCost.sufCmaScheme_sign_cost sk r)
+      LeanXmss.Cost.sufCmaScheme_sign_cost sk r)
     (fun pk f ↦ LeanXmss.RandomPermutationModel.scheme_eq ▸
-      Common.XmssCost.sufCmaScheme_verify_cost pk f)
-    Common.XmssCost.total_le
+      LeanXmss.Cost.sufCmaScheme_verify_cost pk f)
+    LeanXmss.Cost.total_le
   exact h
 
 end XmssSecurity

@@ -10,7 +10,7 @@ public import Common.Lemmas
 /-!
 # Lanes and bytes
 
-The statement holds a Keccak state as `25` lanes of `64` bits (`LeanVM.Semantics.KeccakState`) and
+The statement holds a Keccak state as `25` lanes of `64` bits (`Common.KeccakState`) and
 Keccak-256 as `keccak256With` over a permutation of the lanes; the proofs of `common` hold a state
 as bytes (`Common.KState`: 32 digest bytes, 104 more bytes of the rate, 64 bytes of capacity) and
 Keccak-256 as the sponge over a permutation of the bytes (`Common.keccak256With`). Byte `8i + k`
@@ -34,17 +34,17 @@ is byte `k` of lane `i`, little-endian (`KState.toRpm`, `Digest256.ofRpm`).
 open OracleComp OracleSpec
 open scoped ENNReal
 
-namespace LeanVM
+namespace Common.Rpm
 
-open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open Common Common.KeccakHash
 
 /-- The 200 bytes of a Keccak state, as `common` splits them (32 digest bytes, 104 more bytes
-of the rate, 64 bytes of capacity): byte `8i + k` is byte `k` of lane `i`, little-endian
-(`keccak_hash`'s `u64::from_le_bytes`, `crates/verifier/src/hash.rs`). -/
+of the rate, 64 bytes of capacity): byte `8i + k` is byte `k` of lane `i`, little-endian, as
+Keccak reads its lanes from bytes. -/
 def KState.toRpm (s : KeccakState) : Common.KState :=
   Common.KState.ofBytes (s.toList.flatMap wordBytes)
 
-/-- A digest of 32 bytes as four little-endian words (`Digest::words`, `hash.rs`). -/
+/-- A digest of 32 bytes as four little-endian words (`Digest256::words`, `hash.rs`). -/
 def Digest256.ofRpm (d : Common.DigestBytes) : Digest256 :=
   #v[littleEndianLane d.toList 0, littleEndianLane d.toList 1, littleEndianLane d.toList 2,
       littleEndianLane d.toList 3]
@@ -54,11 +54,11 @@ def permQueryToRpm : Common.PermutationQuery KeccakState → Common.PermutationQ
   | .forward x => .forward (KState.toRpm x)
   | .inverse y => .inverse (KState.toRpm y)
 
-end LeanVM
+end Common.Rpm
 
-namespace LeanVM.Rpm
+namespace Common.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open Common.Parameters Common Common.KeccakHash
 
 /-! ## A lane and its bytes -/
 
@@ -535,8 +535,8 @@ theorem leLane_append_left (l r : List UInt8) (i : ℕ) (h : 8 * i + 8 ≤ l.len
 monad: the sponge of rate 136 bytes and capacity 512 bits, with the Keccak padding, from the zero
 state, its first 32 bytes read as four little-endian lanes. -/
 theorem keccak256With_rpm (data : List UInt8) :
-    keccak256With (lanePerm π) data = Digest256.ofRpm <$> Common.keccak256With π data := by
-  rw [keccak256With, absorbWith_lanePerm π (data.length / rate) _ data rfl, toRpm_zero, Common.keccak256With,
+    KeccakHash.keccak256With (lanePerm π) data = Digest256.ofRpm <$> Common.keccak256With π data := by
+  rw [KeccakHash.keccak256With, absorbWith_lanePerm π (data.length / rate) _ data rfl, toRpm_zero, Common.keccak256With,
     Common.spongeWith, bind_map_left, Functor.map_map, map_eq_bind_pure_comp]
   refine bind_congr fun y ↦ ?_
   have e : ∀ i (hi : i < 4), Keccak.lane (KState.ofRpm y) i = littleEndianLane y.1.1.toList i := by
@@ -556,7 +556,7 @@ end Sponge
 
 /-- Keccak-256 over `keccakF1600` is the deployed Keccak-256. -/
 theorem keccak256With_keccakF (data : List UInt8) :
-    keccak256With (m := Id) keccakF1600 data = keccak256 data := rfl
+    KeccakHash.keccak256With (m := Id) keccakF1600 data = keccak256 data := rfl
 
 /-- **The deployed Keccak-256 is `common`'s Keccak-256 sponge** (`Common.keccak256With`) over
 the deployed Keccak-f[1600] read on bytes. -/
@@ -814,11 +814,11 @@ theorem toBytes_eq_toRpm (d : Digest256) : d.toBytes = Digest256.toRpm d := by
 theorem toBytes_ofRpm (d : Common.DigestBytes) : (Digest256.ofRpm d).toBytes = d := by
   rw [toBytes_eq_toRpm, digestToRpm_ofRpm]
 
-end LeanVM.Rpm
+end Common.Rpm
 
 namespace Common
 
-open LeanVM LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Rpm
+open Common.KeccakHash Common.Rpm
 
 /-- **A game of the model with its permutation queries read on bytes**: coins and Keccak-256 as
 they are, a query `π x` or `π⁻¹ y` on lanes the query on the bytes of `x` or `y`, its answer read
@@ -830,9 +830,9 @@ def relabel : QueryImpl KSpecH (OracleComp KSpecB)
 
 /-- The lanes' lazily sampled permutation, through the bytes. -/
 theorem lazyPerm_eq_lanePerm :
-    (fun x ↦ Common.lazyRandomPermutation (.forward x) : LeanVM.Semantics.KeccakState →
-        StateT (PermutationEdges LeanVM.Semantics.KeccakState) ProbComp LeanVM.Semantics.KeccakState) =
-      lanePerm (fun x ↦ KState.toRpm <$> Common.lazyRandomPermutation (S := LeanVM.Semantics.KeccakState)
+    (fun x ↦ Common.lazyRandomPermutation (.forward x) : Common.KeccakState →
+        StateT (PermutationEdges Common.KeccakState) ProbComp Common.KeccakState) =
+      lanePerm (fun x ↦ KState.toRpm <$> Common.lazyRandomPermutation (S := Common.KeccakState)
         (.forward (KState.ofRpm x))) := by
   funext s
   simp only [lanePerm, Functor.map_map]

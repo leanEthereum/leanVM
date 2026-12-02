@@ -1,0 +1,410 @@
+module
+
+public import Guest.Fast.WhirTablesCheck
+public import Guest.Functions.Common.Spec
+public import Guest.Fast.LogG
+public import Guest.Fast.Common
+public import Guest.Fast.FunctionNames
+public import Guest.Functions.VerifySub.Proof
+import Guest.ValRef
+import Guest.Data.ValNames.«verify_sub»
+import Iop.ToMathlib.List
+
+/-!
+# `verify_sub`'s child proof reader, computable
+
+`vsPiOf rd σ V` (`Functions/VerifySub/Proof.lean`) reads the child proof off `verify_sub`'s valuation,
+the memory and the frame map `V : FnId → …`, through `open_stacked`'s template at the size `m`
+and rate `r` (`osCfgR m (r - 1)`: `osQCalls`, `osWordsLen`) and classical exponent searches
+(`dispatchIdx`, `rateOf`). `vsPiOfN rd σ Vn cl` reads the same words off the literal tables of
+`Fast/WhirTables.lean`, the frames numbered (`Vn k = V (canonIndex k)`,
+`Fast/FunctionNames.lean`) and the cursor's length a parameter `cl` (`cursorLen`);
+`vsPiOfN_eq`: they are equal; `openNames_eq`: `open_stacked`'s specializations are the functions
+`openStackedIdx m`.
+
+* `oqsOfN`: `opening_queries`' queries (`oqsOf`), its loop's frames numbered;
+* `levelOsN`: a level's openings (`osLevelW`) from its `level_queries` dispatch in numbers
+  (`OsCall`), read off the callee's frame and its `opening_queries` call's.
+
+**Off arrays, consecutive cells incrementally.** `vsPiOfA T rd σ Vn cl` reads the same proof off
+the tables `T` (`WhirTabs`: the lanes of `g^k`, the stream words and the calls of each candidate),
+built once by the caller (`whirTabs`), and reads consecutive cells by stepping the address by `g`
+(`wordsFrom`: `readN`, `wordsAt`), a query's windows once each, their exponents off the lanes
+(`winLogsFrom`, `winPosOfW`: `winPosOf`, whose `gLog7` searches the powers of `g` per bit), each
+query's position once (`oqQueryAt`),
+each loop iteration's frame at `x·g^j` by stepping `x` (`oqItersFrom`), the loop's other
+arguments once (`oqLoopArgs σ`, an argument), the selected candidate and its `open_stacked`
+frame once (`vsPiOfM`, `vsPiOfAt`); `vsPiOfA_tabs`: at `whirTabs` it is `vsPiOfN`.
+-/
+
+namespace LeanVM.Guest.Fast
+
+open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir
+  Common.Parameters
+open LeanVM.Guest.Functions.VerifySub LeanVM.Guest.Functions.Sig LeanVM.Protocol.Compile Iop
+  LeanVM.Protocol.Verifier Common.Parameters Common.Transcript
+
+@[expose] public section
+
+/-- **The queries of `opening_queries`** of a level of cap depth `cd` from its frame `σ` and its
+loop the frames `loop` of `Vn` (`oqsOf`). -/
+def oqsOfN (s : Oq) (cd odd loop N : ℕ) (rd : Reader) (σ : Val) (Vn : NFrames) : List QW :=
+  (if odd = 1 then [oqQueryW s cd rd (σ (.n 16)) 17 true σ] else []) ++
+    (List.range N).flatMap fun j ↦ oqIterOf s cd rd (Vn loop (gen ^ j :: oqLoopArgs s σ) [])
+
+/-- The shape of the call `c`'s callee. -/
+def OsCall.shape (c : OsCall) : OqShape := oqShapeAt c.sh
+
+/-- **A level's openings** from its `level_queries` dispatch `c`, the caller's frame `σ`
+(`osLevelW`): the `opening_queries` call's in the callee's frame `Vq`. -/
+def levelOsN (rd : Reader) (σ : Val) (Vn : NFrames) (c : OsCall) : List Opening :=
+  let A := c.args.map fun k ↦ σ (.n k)
+  let Vq := Vn c.lq A (c.rets.map fun k ↦ σ (.n k))
+  (oqsOfN c.shape.oq c.cd c.odd c.loop c.N rd
+    (Vn c.fn (osOqArgs Vq A c.N c.odd) [Vq (.n 18)]) Vn).map (toOpening rd (Vq (.n 7)) c.cd c.depth)
+
+/-- **The child proof `verify_sub` checks** (`vsPiOf`), the frames numbered, `cl` the cursor's
+length (`cursorLen`). -/
+def vsPiOfN (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E → E → ℕ) : Proof :=
+  let m := logGT (σ (.n (val% «verify_sub» "size_sel"))) 11
+  let j := logGT (σ (.n (val% «verify_sub» "rate_sel"))) 4 * 11 + m
+  let fr := Vn (openStackedIdx m) (vsOsArgs σ) (vsOsRets σ)
+  ⟨wordsAt rd (σ (.n (val% «verify_sub» "stream")))
+      (cl (σ (.n (val% «verify_sub» "stream"))) (σ (.n (val% «verify_sub» "sumcheck_target~2")))) ++
+      readN rd (fr (.n 9)) (osWordsTab.getD j 0),
+    (osCallsTab.getD j []).map (levelOsN rd fr Vn)⟩
+
+/-! ## Equal to the original -/
+
+/-- `open_stacked`'s specializations are the functions `openStackedIdx m`. -/
+theorem openNames_eq :
+    openNames = (List.range ligNSizes).map fun m ↦ canonIndex (openStackedIdx m) := by
+  decide +kernel
+
+theorem gIdx_eq_logGT (N : ℕ) (hN : N ≤ 256) (x : E) : gIdx N x = logGT x N := by
+  rw [← logG_eq_logGT _ hN]
+  unfold gIdx logG
+  congr 2
+
+theorem dispatchIdx_eq_logGT (x : E) : dispatchIdx x = logGT x 11 :=
+  gIdx_eq_logGT 11 (by norm_num) x
+
+theorem rateOf_sub_one (x : E) : VerifySub.rateOf x - 1 = logGT x 4 := by
+  unfold VerifySub.rateOf
+  rw [gIdx_eq_logGT 4 (by norm_num) x, Nat.add_sub_cancel]
+
+theorem map_vIdx {σ : Val} : ∀ {l : List V}, l.all isN = true →
+    (l.map vIdx).map (fun k ↦ σ (.n k)) = l.map σ
+  | [], _ => rfl
+  | v :: l, h => by
+      simp only [List.all_cons, Bool.and_eq_true, isN, beq_iff_eq] at h
+      simp only [List.map_cons, vIdx, map_vIdx h.2, ← h.1]
+
+theorem oqsOfN_eq (s : Oq) (cd odd loop N : ℕ) (rd : Reader) (σ : Val) (Fm : FrameMap) :
+    oqsOfN s cd odd loop N rd σ (fun k ↦ Fm (canonIndex k)) =
+      oqsOf s cd odd (canonIndex loop) N rd σ Fm := rfl
+
+theorem levelOsN_eq (rd : Reader) (σ : Val) (Fm : FrameMap) {c : OsCfg} {r : OsCall}
+    {q : ℕ × OsLv × List V × List V} (h : callMatch c r q = true) :
+    levelOsN rd σ (fun k ↦ Fm (canonIndex k)) r =
+      osLevelW rd Fm c q.1 q.2.1 (q.2.2.1.map σ) (q.2.2.2.map σ) := by
+  obtain ⟨lvl, lv, args, rets⟩ := q
+  obtain ⟨sh, lq, fn, loop, N, odd, depth, cd, rargs, rrets⟩ := r
+  simp only [callMatch, Bool.and_eq_true, beq_iff_eq] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs, hlq⟩, hn⟩, hl⟩, hN⟩, hodd⟩, hdep⟩, hcd⟩, hra⟩, hrr⟩, ha⟩, hr⟩ := h
+  subst hN hodd hdep hcd hra hrr
+  have hs' : oqShapeAt sh = oqShapeOf (osOqName c lvl lv) := eq_of_shapeBEq hs
+  dsimp only [levelOsN, osLevelW, OsCall.shape]
+  rw [oqsOfN_eq]
+  simp only [map_vIdx ha, map_vIdx hr, hn, hl, hlq, hs']
+
+theorem map_zip_eq {α β γ : Type} {g : α → γ} {h : β → γ} :
+    ∀ {l₁ : List α} {l₂ : List β}, l₁.length = l₂.length →
+      (∀ p ∈ l₁.zip l₂, g p.1 = h p.2) → l₁.map g = l₂.map h
+  | [], [], _, _ => rfl
+  | a :: l₁, b :: l₂, hl, hp => by
+      simp only [List.map_cons]
+      rw [hp (a, b) (by simp), map_zip_eq (by simpa using hl)
+        (fun p hm ↦ hp p (List.mem_cons_of_mem _ hm))]
+  | [], _ :: _, hl, _ => by simp at hl
+  | _ :: _, [], hl, _ => by simp at hl
+
+theorem vsPiOfN_eq (rd : Reader) (σ : Val) (Fm : FrameMap) :
+    vsPiOfN rd σ (fun k ↦ Fm (canonIndex k)) cursorLen = vsPiOf rd σ Fm := by
+  have hm := logG_lt (σ (.n (val% «verify_sub» "size_sel"))) (bound := 11) (by norm_num)
+  rw [logG_eq_logGT _ (by norm_num)] at hm
+  have hr := logG_lt (σ (.n (val% «verify_sub» "rate_sel"))) (bound := 4) (by norm_num)
+  rw [logG_eq_logGT _ (by norm_num)] at hr
+  unfold vsPiOfN vsPiOf piOfW vsOsW open_stacked_osW
+  rw [dispatchIdx_eq_logGT, rateOf_sub_one]
+  generalize logGT (σ (.n (val% «verify_sub» "size_sel"))) 11 = m at hm ⊢
+  generalize logGT (σ (.n (val% «verify_sub» "rate_sel"))) 4 = ri at hr ⊢
+  have hj : ri * 11 + m < ligNSizes * ligNRates := by unfold ligNSizes ligNRates; omega
+  have hjm : (ri * 11 + m) % ligNSizes = m := by unfold ligNSizes; omega
+  have hjr : (ri * 11 + m) / ligNSizes = ri := by unfold ligNSizes; omega
+  have hname : canonIndex (openStackedIdx m) = openNames.getD m 0 := by
+    rw [openNames_eq, List.getD_map_range _ hm]
+  obtain ⟨hlen, hok⟩ := callsOK _ hj
+  unfold osQCalls osCfgAt at hlen hok
+  rw [hjm, hjr] at hlen hok
+  have hw : osWordsTab.getD (ri * 11 + m) 0 = osWordsLen (osCfgR m ri) := by
+    rw [osWordsTab_eq, List.getD_map_range _ hj, osCfgAt, hjm, hjr]
+  dsimp only
+  rw [hname, hw, osLevelsW_eq, Proof.mk.injEq]
+  refine ⟨rfl, ?_⟩
+  exact map_zip_eq hlen fun p hp ↦ levelOsN_eq rd _ Fm (List.all_eq_true.mp hok p hp)
+
+/-! ## Consecutive cells, incrementally -/
+
+/-- **The `n` words from the address `a` on**, each address the last's times `g` (`0` where the
+memory has none). -/
+def wordsFrom (rd : Reader) : K → ℕ → List E
+  | _, 0 => []
+  | a, n + 1 => (rd a).getD 0 :: wordsFrom rd (a * Common.Parameters.g) n
+
+theorem wordsFrom_gpow (rd : Reader) (a : K) : ∀ n k, wordsFrom rd (a *
+    Common.Parameters.addressOfIndex k) n =
+    (List.range' k n).map fun i ↦ (rd (a * Common.Parameters.addressOfIndex i)).getD 0
+  | 0, _ => rfl
+  | n + 1, k => by
+    rw [wordsFrom, List.range'_succ, List.map_cons,
+      show a * Common.Parameters.addressOfIndex k * Common.Parameters.g = a * Common.Parameters.addressOfIndex (k + 1) by
+        show a * Common.Parameters.g ^ k * Common.Parameters.g = a * Common.Parameters.g ^ (k + 1)
+        rw [pow_succ, mul_assoc],
+      wordsFrom_gpow rd a n (k + 1)]
+
+theorem wordsFrom_eq (rd : Reader) (a : K) (n : ℕ) :
+    wordsFrom rd a n = (List.range n).map fun i ↦ (rd (a * Common.Parameters.addressOfIndex i)).getD
+        0 := by
+  have h := wordsFrom_gpow rd a n 0
+  rw [show a * Common.Parameters.addressOfIndex 0 = a
+      by show a * Common.Parameters.g ^ 0 = a; rw [pow_zero, mul_one]] at h
+  rw [h, List.range_eq_range']
+
+theorem readN_eq_wordsAt (rd : Reader) (p : E) (n : ℕ) : readN rd p n = wordsAt rd p n := rfl
+
+theorem wordsAt_eq_wordsFrom (rd : Reader) (p : E) (n : ℕ) :
+    wordsAt rd p n = wordsFrom rd (p.limb 0) n := by
+  rw [wordsFrom_eq]; rfl
+
+/-! ## A query's position, its windows read once -/
+
+/-- **The `n` windows' exponents from the address `a` on** (each below `128`, off the lanes
+`lanes`: `logGTWith`), each address the last's times `g` (`0` where the memory has none). -/
+def winLogsFrom (lanes : List ℕ) (rd : Reader) : K → ℕ → List ℕ
+  | _, 0 => []
+  | a, n + 1 => logGTWith lanes ((rd a).getD 0) 128 :: winLogsFrom lanes rd (a * Common.Parameters.g) n
+
+theorem winLogsFrom_eq_map (lanes : List ℕ) (rd : Reader) :
+    ∀ (a : K) (n : ℕ), winLogsFrom lanes rd a n =
+      (wordsFrom rd a n).map fun w ↦ logGTWith lanes w 128
+  | _, 0 => rfl
+  | a, n + 1 => by
+    rw [winLogsFrom, wordsFrom, List.map_cons, winLogsFrom_eq_map lanes rd (a * Common.Parameters.g) n]
+
+/-- `gLog7` off the lanes. -/
+theorem gLog7_eq_logGT (x : E) : gLog7 x = logGT x 128 := by
+  rw [← logG_eq_logGT _ (by norm_num)]
+  unfold gLog7 logG
+  congr 2
+  funext n
+  rw [LeanVM.Guest.Value.gen_pow_eq_ofK]
+  simp only [eq_comm]
+
+/-- The windows' exponents, off `gLanes`, are `gLog7`'s. -/
+theorem winLogsFrom_gLanes (rd : Reader) (bp : E) (n : ℕ) :
+    winLogsFrom gLanes rd (bp.limb 0) n = (List.range n).map fun i ↦ gLog7 (memRead rd bp i) := by
+  rw [winLogsFrom_eq_map, wordsFrom_eq, List.map_map]
+  apply List.map_congr_left
+  intro i _
+  rw [Function.comp_apply, gLog7_eq_logGT, ← logGTWith_gLanes]
+  rfl
+
+/-- The number whose bits, low first, are `bs`. -/
+def bitsB : List Bool → ℕ
+  | [] => 0
+  | b :: bs => (if b then 1 else 0) + 2 * bitsB bs
+
+theorem bitsB_append (l : List Bool) (b : Bool) :
+    bitsB (l ++ [b]) = bitsB l + 2 ^ l.length * (if b then 1 else 0) := by
+  induction l with
+  | nil => simp [bitsB]
+  | cons x l ih =>
+    show (if x then 1 else 0) + 2 * bitsB (l ++ [b]) =
+      ((if x then 1 else 0) + 2 * bitsB l) + 2 ^ (l.length + 1) * (if b then 1 else 0)
+    rw [ih, pow_succ]
+    ring
+
+theorem bitsVal_eq_bitsB (f : ℕ → Bool) : ∀ n,
+    LeanVM.Guest.Value.bitsVal f n = bitsB ((List.range n).map f)
+  | 0 => rfl
+  | n + 1 => by
+    rw [LeanVM.Guest.Value.bitsVal, bitsVal_eq_bitsB f n, List.range_succ, List.map_append,
+      List.map_singleton, bitsB_append, List.length_map, List.length_range]
+    cases f n <;> rfl
+
+/-- Bit `l` of a position of depth `d`, cap depth `cd`, from its windows' exponents `logs`
+(`winPosOf`'s). -/
+def winBit (logs : List ℕ) (d cd l : ℕ) : Bool :=
+  (logs.getD (qwAt d cd l) 0).testBit (l - (qwWin d cd (qwAt d cd l)).1)
+
+/-- The position of depth `d`, cap depth `cd`, its windows' exponents `logs` given. -/
+def winPosAt (logs : List ℕ) (d cd : ℕ) : ℕ := bitsB ((List.range d).map (winBit logs d cd))
+
+/-- **The position whose windows the run at `bp` holds** (`winPosOf`), its `qwN d cd` windows
+read in a row, each's exponent once, off the lanes. -/
+def winPosOfW (lanes : List ℕ) (rd : Reader) (bp : E) (d cd : ℕ) : ℕ :=
+  winPosAt (winLogsFrom lanes rd (bp.limb 0) (qwN d cd)) d cd
+
+/-- The window holding a bit is one of the position's. -/
+theorem qwAt_lt_qwN (d cd l : ℕ) : qwAt d cd l < qwN d cd := by
+  unfold qwAt qwN qwNp
+  split_ifs <;> omega
+
+theorem winPosOfW_eq (rd : Reader) (bp : E) (d cd : ℕ) :
+    winPosOfW gLanes rd bp d cd = winPosOf rd bp d cd := by
+  rw [winPosOfW, winPosAt, winPosOf, bitsVal_eq_bitsB, winLogsFrom_gLanes]
+  congr 1
+  apply List.map_congr_left
+  intro l _
+  rw [winBit, List.getD_eq_getElem?_getD, List.getElem?_map,
+    List.getElem?_range (qwAt_lt_qwN d cd l)]
+  rfl
+
+/-! ## The queries, each position once, the loop's frames stepped -/
+
+/-- The query hinted at `b`, its position `pos` given (`oqQueryW`). -/
+def oqQueryAt (s : Oq) (σ : Val) (b : ℕ) (emit : Bool) (pos : ℕ) : QW :=
+  (pos, oqRow s b σ, oqSibsOf s.pd (oqCh s b emit) σ)
+
+/-- **The query hinted at `b`**, its position read once off its windows (`oqQueryW`). -/
+def oqQueryA (s : Oq) (lanes : List ℕ) (cd : ℕ) (rd : Reader) (bp : E) (b : ℕ) (emit : Bool)
+    (σ : Val) : QW :=
+  oqQueryAt s σ b emit (winPosOfW lanes rd bp (s.pd + cd) cd)
+
+theorem oqQueryA_eq (s : Oq) (cd : ℕ) (rd : Reader) (bp : E) (b : ℕ) (emit : Bool) (σ : Val) :
+    oqQueryA s gLanes cd rd bp b emit σ = oqQueryW s cd rd bp b emit σ := by
+  rw [oqQueryA, oqQueryAt, oqQueryW, winPosOfW_eq]
+
+/-- A loop iteration's queries, from its frame (`oqIterOf`). -/
+def oqIterA (s : Oq) (lanes : List ℕ) (cd : ℕ) (rd : Reader) (σ : Val) : List QW :=
+  if s.base = 1 then
+    [oqQueryA s lanes cd rd (σ (.n 14)) 15 true σ,
+      oqQueryA s lanes cd rd (σ (.n (oqE1 s + 1))) (oqE1 s + 2) false σ]
+  else [oqQueryA s lanes cd rd (σ (.n 13)) 14 true σ]
+
+theorem oqIterA_eq (s : Oq) (cd : ℕ) (rd : Reader) (σ : Val) :
+    oqIterA s gLanes cd rd σ = oqIterOf s cd rd σ := by
+  simp only [oqIterA, oqIterOf, oqQueryA_eq]
+
+/-- **The loop's iterations from the frame at `x`**, `n` of them, the next at `x·g`: each the
+queries of the frame of the loop's call `x :: la` (`la` the loop's other arguments). -/
+def oqItersFrom (s : Oq) (lanes : List ℕ) (cd loop : ℕ) (rd : Reader) (Vn : NFrames)
+    (la : List E) : ℕ → E → List QW
+  | 0, _ => []
+  | n + 1, x =>
+    oqIterA s lanes cd rd (Vn loop (x :: la) []) ++ oqItersFrom s lanes cd loop rd Vn la n (x * gen)
+
+theorem oqItersFrom_gen (s : Oq) (cd loop : ℕ) (rd : Reader) (Vn : NFrames) (la : List E) :
+    ∀ n k, oqItersFrom s gLanes cd loop rd Vn la n (gen ^ k) =
+      (List.range' k n).flatMap fun j ↦ oqIterOf s cd rd (Vn loop (gen ^ j :: la) [])
+  | 0, _ => rfl
+  | n + 1, k => by
+    rw [oqItersFrom, ← pow_succ, oqItersFrom_gen s cd loop rd Vn la n (k + 1), List.range'_succ,
+      List.flatMap_cons, oqIterA_eq]
+
+/-- **`opening_queries`' queries** (`oqsOfN`): its loop's other arguments read once, each
+iteration's frame at the next power of `g`, each query's position once. -/
+def oqsOfA (s : Oq) (lanes : List ℕ) (cd odd loop N : ℕ) (rd : Reader) (σ : Val)
+    (Vn : NFrames) : List QW :=
+  (if odd = 1 then [oqQueryA s lanes cd rd (σ (.n 16)) 17 true σ] else []) ++
+    oqItersFrom s lanes cd loop rd Vn (oqLoopArgs s σ) N 1
+
+theorem oqsOfA_eq (s : Oq) (cd odd loop N : ℕ) (rd : Reader) (σ : Val) (Vn : NFrames) :
+    oqsOfA s gLanes cd odd loop N rd σ Vn = oqsOfN s cd odd loop N rd σ Vn := by
+  have h := oqItersFrom_gen s cd loop rd Vn (oqLoopArgs s σ) N 0
+  rw [pow_zero] at h
+  unfold oqsOfA oqsOfN
+  rw [h, oqQueryA_eq, List.range_eq_range']
+
+/-- A level's openings, the frame `fr` of its `level_queries` callee and the `opening_queries`
+call's argument words `a` given (`levelOsN`). -/
+def levelOsAt (lanes : List ℕ) (rd : Reader) (fr : Val) (Vn : NFrames) (c : OsCall) (a : List E) :
+    List Opening :=
+  (oqsOfA c.shape.oq lanes c.cd c.odd c.loop c.N rd
+    (Vn c.fn a [fr (.n 18)]) Vn).map (toOpening rd (fr (.n 7)) c.cd c.depth)
+
+/-- The `opening_queries` call's argument words (`osOqArgs`), the powers of `g` taken in `K`. -/
+def oqCallArgs (fr : Val) (A : List E) (N odd : ℕ) : List E :=
+  [fr (.n 13), fr (.n 15), A.getD 1 0, A.getD 2 0, A.getD 3 0, A.getD 4 0, A.getD 5 0,
+    ofK (Common.Parameters.g ^ N), ofK (Common.Parameters.g ^ odd)]
+
+theorem oqCallArgs_eq (fr : Val) (A : List E) (N odd : ℕ) :
+    oqCallArgs fr A N odd = osOqArgs fr A N odd := by
+  simp only [oqCallArgs, osOqArgs, LeanVM.Guest.Value.gen_pow_eq_ofK]
+
+/-- A level's openings, the `level_queries` dispatch's argument words `A` and the callee's frame
+`fr` given: the `opening_queries` call's argument words read once. -/
+def levelOsQ (lanes : List ℕ) (rd : Reader) (A : List E) (fr : Val) (Vn : NFrames) (c : OsCall) :
+    List Opening :=
+  levelOsAt lanes rd fr Vn c (oqCallArgs fr A c.N c.odd)
+
+/-- A level's openings, the `level_queries` dispatch's argument words `A` given: its callee's frame
+read once. -/
+def levelOsF (lanes : List ℕ) (rd : Reader) (σ : Val) (Vn : NFrames) (c : OsCall) (A : List E) :
+    List Opening :=
+  levelOsQ lanes rd A (Vn c.lq A (c.rets.map fun k ↦ σ (.n k))) Vn c
+
+/-- **A level's openings** (`levelOsN`), its dispatch's argument words read once. -/
+def levelOsA (lanes : List ℕ) (rd : Reader) (σ : Val) (Vn : NFrames) (c : OsCall) :
+    List Opening :=
+  levelOsF lanes rd σ Vn c (c.args.map fun k ↦ σ (.n k))
+
+theorem levelOsA_eq (rd : Reader) (σ : Val) (Vn : NFrames) (c : OsCall) :
+    levelOsA gLanes rd σ Vn c = levelOsN rd σ Vn c := by
+  rw [levelOsA, levelOsF, levelOsQ, levelOsAt, levelOsN, oqsOfA_eq, oqCallArgs_eq]
+
+/-- `open_stacked`'s tables, as arrays: the lanes of `g^k` (`gLanes`), each size and rate's stream
+words (`osWordsTab`) and `level_queries` dispatches (`osCallsTab`). -/
+structure WhirTabs where
+  lanes : List ℕ
+  words : Array ℕ
+  calls : Array (List OsCall)
+
+/-- **`open_stacked`'s tables**, built from the literals. -/
+def whirTabs : WhirTabs := ⟨gLanes, osWordsTab.toArray, osCallsTab.toArray⟩
+
+/-- The child proof, the index `j` of its size and rate and the frame `fr` of its `open_stacked`
+call given (`vsPiOfN`). -/
+def vsPiOfAt (T : WhirTabs) (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E → E → ℕ) (j : ℕ)
+    (fr : Val) : Proof :=
+  ⟨wordsFrom rd ((σ (.n (val% «verify_sub» "stream"))).limb 0)
+      (cl (σ (.n (val% «verify_sub» "stream"))) (σ (.n (val% «verify_sub» "sumcheck_target~2")))) ++
+      wordsFrom rd ((fr (.n 9)).limb 0) (T.words.getD j 0),
+    (T.calls.getD j []).map (levelOsA T.lanes rd fr Vn)⟩
+
+/-- The child proof, its size `m` and the index `j` of its size and rate given: the frame of
+`open_stacked__L{m}`'s call read once. -/
+def vsPiOfM (T : WhirTabs) (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E → E → ℕ) (m j : ℕ) :
+    Proof :=
+  vsPiOfAt T rd σ Vn cl j (Vn (openStackedIdx m) (vsOsArgs σ) (vsOsRets σ))
+
+/-- The child proof, its size `m` given. -/
+def vsPiOfS (T : WhirTabs) (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E → E → ℕ) (m : ℕ) :
+    Proof :=
+  vsPiOfM T rd σ Vn cl m (logGTWith T.lanes (σ (.n (val% «verify_sub» "rate_sel"))) 4 * 11 + m)
+
+/-- **The child proof `verify_sub` checks, off the tables `T`** (`vsPiOfN`). -/
+def vsPiOfA (T : WhirTabs) (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E → E → ℕ) : Proof :=
+  vsPiOfS T rd σ Vn cl (logGTWith T.lanes (σ (.n (val% «verify_sub» "size_sel"))) 11)
+
+/-- **Off the tables built, the reader is `vsPiOfN`.** -/
+theorem vsPiOfA_tabs (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E → E → ℕ) :
+    vsPiOfA whirTabs rd σ Vn cl = vsPiOfN rd σ Vn cl := by
+  have hl : levelOsA gLanes rd = levelOsN rd := funext fun σ ↦ funext fun Vn ↦ funext fun c ↦
+    levelOsA_eq rd σ Vn c
+  simp only [vsPiOfA, vsPiOfS, vsPiOfM, vsPiOfAt, vsPiOfN, whirTabs, logGTWith_gLanes,
+    List.getD_toArray, hl, ← wordsAt_eq_wordsFrom, readN_eq_wordsAt]
+
+end
+end LeanVM.Guest.Fast

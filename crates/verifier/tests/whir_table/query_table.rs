@@ -1,4 +1,4 @@
-//! Pins both verifiers' `WHIR_QUERIES`, the Rust one's and the Lean one's (`formal/Statement/LeanVmVerifier.lean`),
+//! Pins both verifiers' `WHIR_QUERIES`, the Rust one's and the Lean one's (`formal/pcs/Pcs/Statement/Parameters.lean`),
 //! against the search, and the Lean verifier's constants against the Rust one's.
 
 use crate::search::{self, WhirLevelConfig};
@@ -8,7 +8,8 @@ use verifier::{
     MIN_STACKED_LOG,
 };
 
-const LEAN_VERIFIER: &str = "Statement/LeanVmVerifier.lean";
+const LEAN_VERIFIER: &str = "pcs/Pcs/Statement/Parameters.lean";
+const LEAN_GRINDING: &str = "common/Common/Statement/Grinding.lean";
 
 /// A table's entries, per rate, per stack size in the window, each a list `[q,…]`.
 fn entries(queries: impl Fn(usize, usize) -> Vec<usize>) -> Vec<Vec<String>> {
@@ -83,7 +84,7 @@ fn whir_query_table_matches_the_search() {
 }
 
 /// Regenerates the literals the pins above check: the rows go over `WHIR_QUERIES` in `crates/verifier/src/whir.rs`,
-/// the last line over `queryTable` in `formal/Statement/LeanVmVerifier.lean`.
+/// the last line over `queryTable` in `formal/pcs/Pcs/Statement/Parameters.lean`.
 /// `cargo test --release -p verifier --test whir_table print_whir_query_table -- --ignored --nocapture`
 #[test]
 #[ignore = "manual table regeneration"]
@@ -101,20 +102,51 @@ fn print_whir_query_table() {
 /// drift below the target.
 #[test]
 fn lean_constants_match_rust() {
-    let source = read_formal(LEAN_VERIFIER);
-    for (name, value) in [
-        ("minLogStack", MIN_STACKED_LOG),
-        ("maxLogStack", MAX_STACKED_LOG),
-        ("securityBits", verifier::SECURITY_BITS as usize),
-        ("queryGrindingBits", verifier::QUERY_GRINDING_BITS as usize),
-        ("foldGrindingBits", verifier::FOLD_GRINDING_BITS as usize),
-        ("batchGrindingBits", verifier::BATCH_GRINDING_BITS as usize),
-        ("oodGrindingBits", verifier::OOD_GRINDING_BITS as usize),
-        ("maxStackedClaims", verifier::MAX_STACKED_CLAIMS),
+    let parameters = read_formal(LEAN_VERIFIER);
+    let grinding = read_formal(LEAN_GRINDING);
+    for (file, source, name, value) in [
+        (LEAN_VERIFIER, &parameters, "minLogStack", MIN_STACKED_LOG),
+        (LEAN_VERIFIER, &parameters, "maxLogStack", MAX_STACKED_LOG),
+        (
+            LEAN_GRINDING,
+            &grinding,
+            "securityBits",
+            verifier::SECURITY_BITS as usize,
+        ),
+        (
+            LEAN_VERIFIER,
+            &parameters,
+            "queryGrindingBits",
+            verifier::QUERY_GRINDING_BITS as usize,
+        ),
+        (
+            LEAN_VERIFIER,
+            &parameters,
+            "foldGrindingBits",
+            verifier::FOLD_GRINDING_BITS as usize,
+        ),
+        (
+            LEAN_VERIFIER,
+            &parameters,
+            "batchGrindingBits",
+            verifier::BATCH_GRINDING_BITS as usize,
+        ),
+        (
+            LEAN_VERIFIER,
+            &parameters,
+            "oodGrindingBits",
+            verifier::OOD_GRINDING_BITS as usize,
+        ),
+        (
+            LEAN_VERIFIER,
+            &parameters,
+            "maxStackedClaims",
+            verifier::MAX_STACKED_CLAIMS,
+        ),
     ] {
         assert!(
             source.contains(&format!("def {name} : ℕ := {value}\n")),
-            "set {name} in formal/{LEAN_VERIFIER} to {value}"
+            "set {name} in formal/{file} to {value}"
         );
     }
 }

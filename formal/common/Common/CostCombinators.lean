@@ -1,17 +1,17 @@
 module
 
 public import Common.QueryCost
-public import Statement.HashSignatures
+public import Common.Statement.HashSignatures
 
 @[expose] public section
 
 /-!
 # Worst-case permutation calls of the hash-based combinators
 
-Bounds on every path (`QueryCostAtMost`) of the shared combinators of `Statement/HashSignatures.lean`
+Bounds on every path (`QueryCostAtMost`) of the shared combinators of `Common/Statement/HashSignatures.lean`
 (`sequenceFin`, `walkChain`, `foldPath`, `buildTree`) from bounds on their steps, and the cost of a
 Keccak-256 hash over `π` in permutation calls: `⌊n / 136⌋ + 1` for `n` bytes. The schemes' key
-generation, signer and verifier are bounded with them (`Common.XmssCost`, `Common.SphincsCost`).
+generation, signer and verifier are bounded with them (`LeanXmss.Cost`, `Common.SphincsCost`).
 -/
 
 open OracleComp OracleSpec
@@ -115,10 +115,9 @@ end Combinators
 
 section Hash
 
-open LeanVM.Protocol
 
 /-- The statement's Keccak state, `25` lanes. -/
-local notation "LState" => LeanVM.Semantics.KeccakState
+local notation "LState" => Common.KeccakState
 
 /-- Absorbing `n + 1` blocks over `π`, then `g`: within `Q' + (n + 1)` permutation calls when `g`
 is within `Q'` from every state. -/
@@ -164,8 +163,8 @@ theorem keccak256With_cost (d : List UInt8) :
     QueryCostAtMost (KeccakHash.keccak256With queryPermutation d) permutationCallCost
       (d.length / 136 + 1) := by
   have h := isWeightBound_absorbWith (g := fun state ↦
-      (pure #v[LeanVM.Semantics.Keccak.lane state 0, LeanVM.Semantics.Keccak.lane state 1,
-        LeanVM.Semantics.Keccak.lane state 2, LeanVM.Semantics.Keccak.lane state 3] :
+      (pure #v[Common.Keccak.lane state 0, Common.Keccak.lane state 1,
+        Common.Keccak.lane state 2, Common.Keccak.lane state 3] :
         OracleComp RandomPermutationOracles _))
     (fun _ ↦ isWeightBound_pure _ _ 0) (d.length / KeccakHash.rate) (Vector.replicate 25 0) d
   simpa [KeccakHash.keccak256With, KeccakHash.rate] using h

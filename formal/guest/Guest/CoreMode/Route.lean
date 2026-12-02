@@ -1,0 +1,382 @@
+/-
+  Guest.CoreMode.Route
+
+  What ties a function's core data to the deployed guest's tables, so that the tree track's honest
+  frames give its honest valuations.
+-/
+
+module
+
+public import Guest.CoreMode.Core
+public import Guest.CoreMode.CoreResG
+public import Guest.CoreMode.LoopBC
+public import Guest.Bridge.ProgAlDefs
+public import Guest.BytecodeLevel.Cells
+public import Guest.Bridge.JumpCellsPack
+
+/-!
+# Core data of the deployed guest
+
+`CfOk Cf`: `Cf` is compiled function `j`'s: its entry, its core function (`coreOf j`), its
+alignment's context (`Bridge.ctxOf j`), and its frame holds its values where the tree track's
+honest frames have them (`honB`): its body the core route's shape, its parameters `V.n k` at cells `2 + k`, its returned values at
+their cells, each dereferenced pointer at its certificate cell within the frame, no hint-only cell; not the prologue;
+and its heap certificate's residuals of the families the honest frames make true (`resOk`).
+-/
+
+namespace LeanVM.Guest.CoreMode
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+
+@[expose] public section
+
+/-- **What the route's checks read of a compiled function** (`FnV.of`): its values' cells, its hint-only values and
+its frame size, which a generated check states from the function's own data (`FnV.of_tie`) rather than look up. -/
+structure FnV where
+  locs : List ℕ
+  ex : List (ℕ × ℕ)
+  fs : ℕ
+
+/-- Compiled function `j`'s (`certOf`, `Bridge.extraOf`, `BytecodeLevel.fsN`). -/
+noncomputable def FnV.of (j : ℕ) : FnV := ⟨(certOf j).locs, Bridge.extraOf j, BytecodeLevel.fsN j⟩
+
+theorem FnV.of_locs (j : ℕ) : (FnV.of j).locs = (certOf j).locs := rfl
+theorem FnV.of_ex (j : ℕ) : (FnV.of j).ex = Bridge.extraOf j := rfl
+theorem FnV.of_fs (j : ℕ) : (FnV.of j).fs = BytecodeLevel.fsN j := rfl
+
+/-- A value at its cell `c v` within the frame of `D`, not a hint-only value. -/
+def valCell (c : V → ℕ) (D : FnV) (v : V) : Bool :=
+  (D.ex.lookup v.idx).isNone && decide (v.idx < 2 ^ 30) && decide (2 ≤ c v) && decide (c v < D.fs)
+
+/-- A dereferenced pointer (`ptrOf`) at its cell `c`, within the frame, not a hint-only value. -/
+def ptrCellAt (c : V → ℕ) (D : FnV) : Stmt → Bool
+  | .atom a => match ptrOf a with
+    | some p => valCell c D p
+    | none => true
+  | _ => true
+
+/-- A `ret`'s values at their cells `c`, within the frame, not hint-only values. -/
+def retCellAt (c : V → ℕ) (D : FnV) : Stmt → Bool
+  | .ret vs => vs.all (valCell c D)
+  | _ => true
+
+/-- A value at its certificate cell within the frame, not a hint-only value. -/
+noncomputable abbrev cellB (j : ℕ) : V → Bool := valCell (BytecodeLevel.cellJ j) (FnV.of j)
+
+/-- A dereferenced pointer at its certificate cell. -/
+noncomputable abbrev ptrCellB (j : ℕ) : Stmt → Bool := ptrCellAt (BytecodeLevel.cellJ j) (FnV.of j)
+
+/-- A `ret`'s values at their certificate cells. -/
+noncomputable abbrev retCellB (j : ℕ) : Stmt → Bool := retCellAt (BytecodeLevel.cellJ j) (FnV.of j)
+
+/-- A frame run's first value at its certificate cell, not a hint-only value. -/
+noncomputable def faCellB (j : ℕ) : Stmt → Bool
+  | .atom (.frameAddr _ (r :: _)) => ((Bridge.extraOf j).lookup r.idx).isNone && decide (r.idx < 2 ^ 30)
+  | _ => true
+
+/-- Where frame run cells are guaranteed (`faNeed`), the frame runs' first values at their cells (`HonB.fa`). -/
+noncomputable def faOkB (j : ℕ) (Cf : CFun) : Bool := !faNeedK Cf || stmtsAll (faCellB j) Cf.fn.body
+
+/-- Not a `match`. -/
+def notMatch : Stmt → Bool
+  | .match_ .. => false
+  | _ => true
+
+/-- Not a `dispatch`. -/
+def notDsp : Stmt → Bool
+  | .dispatch .. => false
+  | _ => true
+
+/-- No `match` among the statements. -/
+def noMatch (l : List Stmt) : Bool := l.all notMatch
+
+/-- No `dispatch` among the statements. -/
+def noDsp (l : List Stmt) : Bool := l.all notDsp
+
+/-- Statement `s` is the atom `b`. -/
+def isAtom (b : Atom) : Stmt → Bool
+  | .atom a => decide (a = b)
+  | _ => false
+
+/-- Atom `b` is once among the statements of `B`, nested ones included. -/
+def onceB (B : List Stmt) (b : Atom) : Bool := Nat.beq ((Bridge.stmtsOf B).countP (isAtom b)) 1
+
+/-- A top-level atom of `ss` that is once among the statements of `B`. -/
+def onceAfter (B ss : List Stmt) : Bool :=
+  ss.any fun s ↦ match s with
+    | .atom b => onceB B b
+    | _ => false
+
+/-- **The `match`es of a branch of a top-level `ite`**, `B` the body: at the branch's top level, each on a
+selector at its cell used by a top-level atom before it (`seen`, the body's then the branch's, each atom remembered
+by `up`), no `match` in its arms, and a top-level atom after it in the branch once in `B` (a path through the other
+branch walks none of its events). -/
+def selBrK (ok : V → Bool) (B : List Stmt) (up : Atom → List Atom → List Atom) :
+    List Atom → List Stmt → Bool
+  | _, [] => true
+  | seen, .atom a :: ss => selBrK ok B up (up a seen) ss
+  | seen, .match_ x arms :: ss => ok x && seen.any (fun a ↦ decide (x ∈ Memory.atomUses a)) &&
+      noMatch (Bridge.stmtsArms arms) && onceAfter B ss && selBrK ok B up seen ss
+  | seen, .ite _ z n :: ss => noMatch (Bridge.stmtsOf z) && noMatch (Bridge.stmtsOf n) && selBrK ok B up seen ss
+  | seen, .ret _ :: ss => selBrK ok B up seen ss
+  | seen, .call .. :: ss => selBrK ok B up seen ss
+  | seen, .callIf .. :: ss => selBrK ok B up seen ss
+  | seen, .dispatch .. :: ss => selBrK ok B up seen ss
+
+/-- **Each `match` and `dispatch` of a body at its top level, or a `match` at the top level of a top-level
+`ite`'s branch** (`selBrK`), `B` the body: its selector used by a top-level atom before it (`seen`, each atom
+remembered by `up`; a dispatch's, or a parameter of `ps`) and at its cell (`ok`); no other `match` nested, none
+past a `ret`. -/
+def selGoK (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom → List Atom → List Atom) :
+    List Atom → List Stmt → Bool
+  | _, [] => true
+  | seen, .atom a :: ss => selGoK ok ps B up (up a seen) ss
+  | seen, .match_ x arms :: ss => ok x && seen.any (fun a ↦ decide (x ∈ Memory.atomUses a)) &&
+      noMatch (Bridge.stmtsArms arms) && selGoK ok ps B up seen ss
+  | seen, .ite _ z n :: ss => selBrK ok B up seen z && selBrK ok B up seen n && selGoK ok ps B up seen ss
+  | _, .ret _ :: ss => noMatch (Bridge.stmtsOf ss) && noDsp (Bridge.stmtsOf ss)
+  | seen, .call .. :: ss => selGoK ok ps B up seen ss
+  | seen, .callIf .. :: ss => selGoK ok ps B up seen ss
+  | seen, .dispatch x .. :: ss => ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) &&
+      selGoK ok ps B up seen ss
+
+/-- **`selBrK` for the kernel**: the nested statements walked by the recursor (`stmtsAll`, `armsAll`), not listed by
+`Bridge.stmtsOf` (`selBrK_eq_F`). -/
+noncomputable def selBrF (ok : V → Bool) (B : List Stmt) (up : Atom → List Atom → List Atom) :
+    List Atom → List Stmt → Bool
+  | _, [] => true
+  | seen, .atom a :: ss => selBrF ok B up (up a seen) ss
+  | seen, .match_ x arms :: ss => ok x && seen.any (fun a ↦ decide (x ∈ Memory.atomUses a)) &&
+      armsAll notMatch arms && onceAfter B ss && selBrF ok B up seen ss
+  | seen, .ite _ z n :: ss => stmtsAll notMatch z && stmtsAll notMatch n && selBrF ok B up seen ss
+  | seen, .ret _ :: ss => selBrF ok B up seen ss
+  | seen, .call .. :: ss => selBrF ok B up seen ss
+  | seen, .callIf .. :: ss => selBrF ok B up seen ss
+  | seen, .dispatch .. :: ss => selBrF ok B up seen ss
+
+/-- **`selGoK` for the kernel** (`selGoK_eq_F`). -/
+noncomputable def selGoF (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom → List Atom → List Atom) :
+    List Atom → List Stmt → Bool
+  | _, [] => true
+  | seen, .atom a :: ss => selGoF ok ps B up (up a seen) ss
+  | seen, .match_ x arms :: ss => ok x && seen.any (fun a ↦ decide (x ∈ Memory.atomUses a)) &&
+      armsAll notMatch arms && selGoF ok ps B up seen ss
+  | seen, .ite _ z n :: ss => selBrF ok B up seen z && selBrF ok B up seen n && selGoF ok ps B up seen ss
+  | _, .ret _ :: ss => stmtsAll notMatch ss && stmtsAll notDsp ss
+  | seen, .call .. :: ss => selGoF ok ps B up seen ss
+  | seen, .callIf .. :: ss => selGoF ok ps B up seen ss
+  | seen, .dispatch x .. :: ss => ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) &&
+      selGoF ok ps B up seen ss
+
+theorem selBrK_eq_F (ok : V → Bool) (B : List Stmt) (up : Atom → List Atom → List Atom) :
+    ∀ (seen : List Atom) (l : List Stmt), selBrK ok B up seen l = selBrF ok B up seen l
+  | _, [] => rfl
+  | seen, s :: ss => by
+    cases s <;> simp only [selBrK, selBrF, armsAll_eq, stmtsAll_eq, noMatch, selBrK_eq_F ok B up _ ss]
+
+theorem selGoK_eq_F (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom → List Atom → List Atom) :
+    ∀ (seen : List Atom) (l : List Stmt), selGoK ok ps B up seen l = selGoF ok ps B up seen l
+  | _, [] => rfl
+  | seen, s :: ss => by
+    cases s <;> simp only [selGoK, selGoF, armsAll_eq, stmtsAll_eq, noMatch, noDsp, selBrK_eq_F,
+      selGoK_eq_F ok ps B up _ ss]
+
+/-- `selBrK` remembering every top-level atom. -/
+noncomputable abbrev selBr (j : ℕ) (B : List Stmt) : List Atom → List Stmt → Bool := selBrK (cellB j) B List.cons
+
+/-- `selGoK` remembering every top-level atom. -/
+noncomputable abbrev selGo (j : ℕ) (ps : List V) (B : List Stmt) : List Atom → List Stmt → Bool :=
+  selGoK (cellB j) ps B List.cons
+
+/-- An atom using a value of the bitset `S`. -/
+def keepB (S : ℕ) (a : Atom) : Bool := (Memory.atomUses a).any fun v ↦ Nat.testBit S v.idx
+
+/-- `seen` with `a` when it uses a value of the bitset `S`, the selectors the generator names: a long body's
+selectors' check remembers only those top-level atoms (`selGo_of_keepL`), not every one. -/
+def keepIn (S : ℕ) (a : Atom) (seen : List Atom) : List Atom := bif keepB S a then a :: seen else seen
+
+/-- Function `j`'s frame (`D`) holds `fn`'s parameters at cells `2 + k` and its pointers and returned values at their
+cells, `c` its values' cells; `j` not the prologue. -/
+noncomputable def honAt (c : V → ℕ) (D : FnV) (j : ℕ) (fn : Fn) : Bool :=
+  D.locs.all (fun c ↦ Nat.blt c (2 ^ Bridge.cellBits)) && (bodyCore fn.body || loopBC fn) &&
+    stmtsAll (ptrCellAt c D) fn.body && paramsN fn.params 0 &&
+    ((List.range fn.params.length).all fun k ↦ Nat.beq (c (V.n k)) (2 + k) && decide (2 + k < D.fs)) &&
+    stmtsAll (retCellAt c D) fn.body && Nat.blt 0 j &&
+    (selGoK (valCell c D) fn.params fn.body List.cons [] fn.body || loopBC fn)
+
+/-- `honAt` at the certificate's cells. -/
+noncomputable abbrev honB (j : ℕ) (fn : Fn) : Bool := honAt (BytecodeLevel.cellJ j) (FnV.of j) j fn
+
+/-- `honAt` but for its passes over the body (`bodyCore`, `ptrCellAt`, `retCellAt`, the selectors), which a long body
+checks apart. -/
+def honRestAt (c : V → ℕ) (D : FnV) (j : ℕ) (fn : Fn) : Bool :=
+  D.locs.all (fun c ↦ Nat.blt c (2 ^ Bridge.cellBits)) && paramsN fn.params 0 &&
+    ((List.range fn.params.length).all fun k ↦ Nat.beq (c (V.n k)) (2 + k) && decide (2 + k < D.fs)) && Nat.blt 0 j
+
+/-- `honRestAt` at the certificate's cells. -/
+noncomputable abbrev honRest (j : ℕ) (fn : Fn) : Bool := honRestAt (BytecodeLevel.cellJ j) (FnV.of j) j fn
+
+theorem honB_of {j : ℕ} {fn : Fn} (h1 : (bodyCore fn.body || loopBC fn) = true)
+    (h2 : (Bridge.stmtsOf fn.body).all (ptrCellB j) = true) (h3 : (Bridge.stmtsOf fn.body).all (retCellB j) = true)
+    (h4 : (selGo j fn.params fn.body [] fn.body || loopBC fn) = true) (h5 : honRest j fn = true) : honB j fn = true := by
+  simp only [honRest, honRestAt, Bool.and_eq_true] at h5
+  obtain ⟨⟨⟨r1, r2⟩, r3⟩, r4⟩ := h5
+  simp only [honB, honAt, stmtsAll_eq, Bool.and_eq_true]
+  exact ⟨⟨⟨⟨⟨⟨⟨r1, h1⟩, h2⟩, r2⟩, r3⟩, h3⟩, r4⟩, h4⟩
+
+/-! ## The selectors' check, remembering fewer atoms -/
+
+/-- `up` remembers no atom but the one it is given. -/
+def UpSub (up : Atom → List Atom → List Atom) : Prop := ∀ a s, ∀ b ∈ up a s, b ∈ a :: s
+
+theorem keepIn_sub (S : ℕ) : UpSub (keepIn S) := fun a s b hb ↦ by
+  unfold keepIn at hb
+  generalize keepB S a = c at hb
+  cases c
+  · exact List.mem_cons_of_mem _ hb
+  · exact hb
+
+private theorem up_mono {up : Atom → List Atom → List Atom} (hu : UpSub up) {a : Atom} {s s' : List Atom}
+    (h : ∀ b ∈ s', b ∈ s) : ∀ b ∈ up a s', b ∈ a :: s := fun b hb ↦
+  (List.mem_cons.mp (hu a s' b hb)).elim (fun e ↦ e ▸ List.mem_cons_self) fun hb ↦ List.mem_cons_of_mem _ (h b hb)
+
+private theorem any_mono {p : Atom → Bool} {s s' : List Atom} (h : ∀ b ∈ s', b ∈ s) (ha : s'.any p = true) :
+    s.any p = true :=
+  let ⟨b, hb, hp⟩ := List.any_eq_true.mp ha; List.any_eq_true.mpr ⟨b, h b hb, hp⟩
+
+theorem selBr_of_up {ok : V → Bool} {B : List Stmt} {up : Atom → List Atom → List Atom} (hu : UpSub up) :
+    ∀ (ss : List Stmt) (s s' : List Atom), (∀ b ∈ s', b ∈ s) → selBrK ok B up s' ss = true → selBrK ok B List.cons s ss = true
+  | [], _, _, _, _ => by simp [selBrK]
+  | st :: ss, s, s', hs, h => by
+    cases st with
+    | atom a => simp only [selBrK] at h ⊢; exact selBr_of_up hu ss _ _ (up_mono hu hs) h
+    | match_ x arms =>
+      simp only [selBrK, Bool.and_eq_true] at h ⊢
+      exact ⟨⟨⟨⟨h.1.1.1.1, any_mono hs h.1.1.1.2⟩, h.1.1.2⟩, h.1.2⟩, selBr_of_up hu ss _ _ hs h.2⟩
+    | ite c z n =>
+      simp only [selBrK, Bool.and_eq_true] at h ⊢
+      exact ⟨h.1, selBr_of_up hu ss _ _ hs h.2⟩
+    | ret _ => simp only [selBrK] at h ⊢; exact selBr_of_up hu ss _ _ hs h
+    | call f a r => simp only [selBrK] at h ⊢; exact selBr_of_up hu ss _ _ hs h
+    | callIf c f a => simp only [selBrK] at h ⊢; exact selBr_of_up hu ss _ _ hs h
+    | dispatch x fs a r => simp only [selBrK] at h ⊢; exact selBr_of_up hu ss _ _ hs h
+
+theorem selGo_of_up {ok : V → Bool} {ps : List V} {B : List Stmt} {up : Atom → List Atom → List Atom} (hu : UpSub up) :
+    ∀ (ss : List Stmt) (s s' : List Atom), (∀ b ∈ s', b ∈ s) → selGoK ok ps B up s' ss = true →
+      selGoK ok ps B List.cons s ss = true
+  | [], _, _, _, _ => by simp [selGoK]
+  | st :: ss, s, s', hs, h => by
+    cases st with
+    | atom a => simp only [selGoK] at h ⊢; exact selGo_of_up hu ss _ _ (up_mono hu hs) h
+    | match_ x arms =>
+      simp only [selGoK, Bool.and_eq_true] at h ⊢
+      exact ⟨⟨⟨h.1.1.1, any_mono hs h.1.1.2⟩, h.1.2⟩, selGo_of_up hu ss _ _ hs h.2⟩
+    | ite c z n =>
+      simp only [selGoK, Bool.and_eq_true] at h ⊢
+      exact ⟨⟨selBr_of_up hu z _ _ hs h.1.1, selBr_of_up hu n _ _ hs h.1.2⟩, selGo_of_up hu ss _ _ hs h.2⟩
+    | ret _ => simp only [selGoK] at h ⊢; exact h
+    | call f a r => simp only [selGoK] at h ⊢; exact selGo_of_up hu ss _ _ hs h
+    | callIf c f a => simp only [selGoK] at h ⊢; exact selGo_of_up hu ss _ _ hs h
+    | dispatch x fs args rets =>
+      simp only [selGoK, Bool.and_eq_true, Bool.or_eq_true] at h ⊢
+      exact ⟨⟨h.1.1, h.1.2.imp id (any_mono hs)⟩, selGo_of_up hu ss _ _ hs h.2⟩
+
+/-! ## The cells from the alignment context's trie -/
+
+theorem valCell_congr {c c' : V → ℕ} {D : FnV}
+    (h : ∀ v : V, v.idx < 2 ^ 30 → D.ex.lookup v.idx = none → c v = c' v) : valCell c D = valCell c' D := by
+  funext v
+  unfold valCell
+  cases hx : (D.ex.lookup v.idx).isNone
+  · simp
+  · by_cases hi : v.idx < 2 ^ 30
+    · rw [h v hi (Option.isNone_iff_eq_none.mp hx)]
+    · have : decide (v.idx < 2 ^ 30) = false := decide_eq_false hi
+      simp only [Bool.true_and, this, Bool.false_and]
+
+/-- **The certificate's cells are the alignment context's** (`X`, built from them: `AlignCtx.locAt`, a lookup in its
+packed chunks' trie) where `valCell` reads them: a long body's windows read the cells there, not by a walk of the
+certificate's list. -/
+theorem valCell_cellJ {j : ℕ} {C : Check.Cert} {ex : List (ℕ × ℕ)} {fs entry halt len : ℕ} {main : Bool}
+    {p : BytecodeLevel.Plumb} {pows : Exec.PowTree} {jt : Exec.Trie ℕ} {ents : List (FnId × ℕ)} {X : Bridge.AlignCtx}
+    (hC : certOf j = C.withPows Data.powTree) (hex : Bridge.extraOf j = ex) (hfs : BytecodeLevel.fsN j = fs)
+    (hX : Bridge.AlignCtx.ofData C.locs ex entry main p pows jt ents halt len = X)
+    (hl : C.locs.all (fun c ↦ Nat.blt c (2 ^ Bridge.cellBits)) = true) :
+    valCell (BytecodeLevel.cellJ j) (FnV.of j) = valCell (fun v ↦ X.locAt v.idx) ⟨C.locs, ex, fs⟩ := by
+  have hl' : (certOf j).locs = C.locs := by rw [hC]; cases C; rfl
+  rw [FnV.of, hl', hex, hfs]
+  refine valCell_congr fun v hi hx ↦ ?_
+  rw [← hX, Bridge.locAt_ofData hl hx hi, BytecodeLevel.cellJ, hl']
+
+/-- The cells fit, from a context with its cells packed (`AlignCtx.ofPacked`) that is equal to the one built from them. -/
+theorem locs_all_of_eq {locs : List ℕ} {ex : List (ℕ × ℕ)} {entry halt len : ℕ} {main : Bool}
+    {p : BytecodeLevel.Plumb} {pows : Exec.PowTree} {jt : Exec.Trie ℕ} {ents : List (FnId × ℕ)} {Y : Bridge.AlignCtx}
+    (h : Bridge.AlignCtx.ofData locs ex entry main p pows jt ents halt len = Y) (hY : Y.locOk = true) :
+    locs.all (fun c ↦ Nat.blt c (2 ^ Bridge.cellBits)) = true := by
+  rw [← hY, ← h, ← Bridge.locOkK_eq]; rfl
+
+theorem ptrCellAt_congr {c c' : V → ℕ} {D D' : FnV} (h : valCell c D = valCell c' D') :
+    ptrCellAt c D = ptrCellAt c' D' := by
+  funext s
+  unfold ptrCellAt
+  rw [h]
+
+theorem retCellAt_congr {c c' : V → ℕ} {D D' : FnV} (h : valCell c D = valCell c' D') :
+    retCellAt c D = retCellAt c' D' := by
+  funext s
+  unfold retCellAt
+  rw [h]
+
+theorem selGo_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (BytecodeLevel.cellJ j) (FnV.of j) = valCell c D)
+    (ps : List V) (B : List Stmt) : selGo j ps B = selGoK (valCell c D) ps B List.cons := by
+  unfold selGo cellB
+  rw [h]
+
+/-- **Core data of the deployed guest's function `j`.** -/
+def CfOk (Cf : CFun) : Prop :=
+  ∃ j, j < nFns ∧ (fnOf j).entryPc = Cf.frame.entry ∧ coreOf j = Cf.fn ∧ Bridge.ctxOf j = Cf.X ∧
+    (honB j Cf.fn && resOk Cf && glOk Cf && faOkB j Cf) = true
+
+
+/-- **Core data of the deployed guest**, from the tables' entries of function `j` and its checks. -/
+theorem cfOk_of {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {P : BytecodeLevel.Plumb} {ex : List (ℕ × ℕ)}
+    {en : List (FnId × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {Cf : CFun} (hj : j < nFns)
+    (hf : fnOf j = f) (hcf : coreOf j = cf) (hC : certOf j = C.withPows Data.powTree) (hP : BytecodeLevel.plumbOf j = P)
+    (ht : (Bridge.extraOf j, Bridge.entsOf j, Bridge.adviceOf j) = (ex, en, d)) (he : f.entryPc = Cf.frame.entry)
+    (hfn : cf = Cf.fn)
+    (hX : Bridge.AlignCtx.ofData C.locs ex f.entryPc (j == 1) P Data.powTree Data.jtTrie en Bridge.alignHalt
+      f.instructionCount = Cf.X)
+    (hb : (honB j Cf.fn && resOk Cf && glOk Cf && faOkB j Cf) = true) : CfOk Cf := by
+  simp only [Prod.mk.injEq] at ht
+  obtain ⟨hex, hen, -⟩ := ht
+  have hl : (certOf j).locs = C.locs := by rw [hC]; cases C; rfl
+  refine ⟨j, hj, by rw [hf, he], by rw [hcf, hfn], ?_, hb⟩
+  rw [← hX, Bridge.ctxOf, hl, hex, hen, hf, hP]
+
+/-- **`FnV.of` from the tables at `j`** (the glue's `Fn.«k».tie`) and its frame size (`Checked.fsEq`). -/
+theorem FnV.of_tie {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {P : BytecodeLevel.Plumb} {ex : List (ℕ × ℕ)}
+    {en : List (FnId × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {fs : ℕ}
+    (ht : fnOf j = f ∧ coreOf j = cf ∧ certOf j = C.withPows Data.powTree ∧ BytecodeLevel.plumbOf j = P ∧
+      (Bridge.extraOf j, Bridge.entsOf j, Bridge.adviceOf j) = (ex, en, d)) (hfs : BytecodeLevel.fsN j = fs) :
+    FnV.of j = ⟨C.locs, ex, fs⟩ := by
+  obtain ⟨-, -, hC, -, he⟩ := ht
+  simp only [Prod.mk.injEq] at he
+  rw [FnV.of, hC, he.1, hfs]
+  cases C
+  rfl
+
+/-- `cfOk_of` from the tables at `j` as one fact (the glue's `Fn.«k».tie`, so the route names a function by its
+key, its index only in the glue). -/
+theorem cfOk_of_tie {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {P : BytecodeLevel.Plumb} {ex : List (ℕ × ℕ)}
+    {en : List (FnId × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {Cf : CFun} (hj : j < nFns)
+    (ht : fnOf j = f ∧ coreOf j = cf ∧ certOf j = C.withPows Data.powTree ∧ BytecodeLevel.plumbOf j = P ∧
+      (Bridge.extraOf j, Bridge.entsOf j, Bridge.adviceOf j) = (ex, en, d)) (he : f.entryPc = Cf.frame.entry)
+    (hfn : cf = Cf.fn)
+    (hX : Bridge.AlignCtx.ofData C.locs ex f.entryPc (j == 1) P Data.powTree Data.jtTrie en Bridge.alignHalt
+      f.instructionCount = Cf.X)
+    (hb : (honB j Cf.fn && resOk Cf && glOk Cf && faOkB j Cf) = true) : CfOk Cf :=
+  cfOk_of hj ht.1 ht.2.1 ht.2.2.1 ht.2.2.2.1 ht.2.2.2.2 he hfn hX hb
+
+end
+
+end LeanVM.Guest.CoreMode

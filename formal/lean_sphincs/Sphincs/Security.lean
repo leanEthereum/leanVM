@@ -9,7 +9,7 @@ public import FORS
 # leanSPHINCS in the random-permutation model
 
 **The end theorem.** `Sphincs.leanSphincsStronglyUnforgeable` proves
-`Sphincs.LeanSphincsStronglyUnforgeable` (`Statement/LeanSphincs.lean`): an adversary that itself
+`Sphincs.LeanSphincsStronglyUnforgeable` (`Sphincs/Statement/LeanSphincs.lean`): an adversary that itself
 makes at most `q` calls of `π` and `π⁻¹` and at most `1,182,000,000` signing requests forges with
 probability at most `(q + 2^19) · 2^-127`; the signer's hashing, its WOTS+C counter search
 included, key generation and the forgery's verification are not charged to `q`. The route: the

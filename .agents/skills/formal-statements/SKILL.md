@@ -1,6 +1,6 @@
 ---
 name: formal-statements
-description: Write or change a Lean definition or theorem statement in leanVM's formal/, above all in the trusted statement formal/Statement/, the specification the Rust follows. Use when asked to state, specify, define, formalize or change what is proved, to add or drop a hypothesis, to change an end theorem in Statement/Theorems.lean, or when a proof seems to need a statement change. Covers sources, hypotheses, vacuity and tautology checks, and the statement-change protocol.
+description: Write or change a Lean definition or theorem statement in leanVM's formal/, above all in the trusted statement, the projects' Statement/ folders (formal/<project>/<Root>/Statement/), the specification the Rust follows. Use when asked to state, specify, define, formalize or change what is proved, to add or drop a hypothesis, to change an end theorem in a project's Statement/Theorems.lean, or when a proof seems to need a statement change. Covers sources, hypotheses, vacuity and tautology checks, and the statement-change protocol.
 ---
 
 # Write a statement
@@ -9,7 +9,7 @@ The statement is the deliverable, and the proof is replaceable. A wrong statemen
 
 The rules are `formal/CONTRIBUTING.md`, "Keep the trusted base small", "Change the statement" and "The Lean and the Rust". This skill is the procedure. Proof mechanics are `formal-proofs`'s.
 
-**Done means:** every new or changed declaration cites its source (a `doc/leanvm` label, a paper) by name; each hypothesis has a reason; one witness satisfies all the hypotheses together; the substitution test fails; a change to `formal/Statement/` is stated clearly in the pull request, with the reason.
+**Done means:** every new or changed declaration cites its source (a `doc/leanvm` label, a paper) by name; each hypothesis has a reason; one witness satisfies all the hypotheses together; the substitution test fails; a change to a project's `Statement/` is stated clearly in the pull request, with the reason.
 
 ## 1. The Lean is the specification
 
@@ -36,7 +36,7 @@ Vacuity and tautology both compile. Run the checks of [`references/vacuity.md`](
 4. The substitution test: replace the object by another of the same shape. If the same proof still works, the statement restates rather than specifies.
 5. An error bound is below one at the deployed parameters. A predicate that must reject something has a rejected case in the tests.
 
-## 4. Changing formal/Statement/
+## 4. Changing a project's Statement/
 
 If you change `Statement/`, say so clearly in the pull request: the old and the new statement, and why. Give the witness from section 3 and update `formal/LIMITATIONS.md` if a limitation changes. A change only to docstrings or comments needs none of this.
 

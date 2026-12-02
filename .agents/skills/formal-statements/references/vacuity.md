@@ -13,7 +13,7 @@ theorem foo (x : K) (h₁ : P x) (h₂ : Q x) : R x := ...
 example : P c ∧ Q c := by decide
 ```
 
-If you cannot build one, the statement is vacuous or its satisfiability is a real question: say which. Keep the witness as a guard theorem in the project's `tests/` (`lean_vm/tests/LeanVMTests/` for `lean_vm`), with a docstring naming the definition it guards. It fails when someone tightens the definition past what the deployed instance satisfies; a comment does not.
+If you cannot build one, the statement is vacuous or its satisfiability is a real question: say which. Keep the witness as a guard theorem in the project's `tests/` (`guest/tests/GuestTests/` for `guest`), with a docstring naming the definition it guards. It fails when someone tightens the definition past what the deployed instance satisfies; a comment does not.
 
 Where vacuity comes from:
 
@@ -54,7 +54,7 @@ The repair: state the semantic form as the specification and derive the mechanic
 
 ## Bounds and rejections
 
-- An error bound must be below one at the deployed parameters (`Statement/LeanVmVerifier.lean`'s constants). Prove or evaluate that, and keep it in the tests.
+- An error bound must be below one at the deployed parameters (`pcs/Pcs/Statement/Parameters.lean`'s constants). Prove or evaluate that, and keep it in the tests.
 - A predicate that must reject some inputs has a rejected case in the tests, so a definition that accepts everything fails.
 
 ## Degenerate forms
