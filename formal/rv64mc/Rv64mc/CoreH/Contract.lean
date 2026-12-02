@@ -35,6 +35,7 @@
   * `HeapW.stack`, `HeapW.out`, `HeapW.static`: what the write set contains
   * `HeapW.keeps`: a word outside the heap, the allocator's static, the stack and `Out` is kept
   * `HeapW.static_apart`: the write set misses the static data where `Out` does
+  * `HeapW.mono_own`: a write set owning more is larger
   * `HeapStop.mono`, `GhostOk.bottom_le_hi`
   * `ContractTH.call`, `ContractH.call`, `ScopedTH.call`, `ScopedH.call`
 -/
@@ -117,6 +118,15 @@ theorem static_apart (hO : ∀ a, Out regs m a → a.toNat < env.staticLo.toNat 
   · exact hO a h
   · omega
   · omega
+
+/-- **A write set owning more is larger.** -/
+theorem mono_own {own' : List Hole} (ho : ∀ b ∈ own, b ∈ own') (h : HeapW env live own Out regs m a) :
+    HeapW env live own' Out regs m a := by
+  rcases h with h | h | h | ⟨h₁, h₂, hp⟩
+  · exact Or.inl h
+  · exact Or.inr (Or.inl h)
+  · exact Or.inr (Or.inr (Or.inl h))
+  · exact Or.inr (Or.inr (Or.inr ⟨h₁, h₂, fun ⟨b, hb, hbo, hm⟩ => hp ⟨b, hb, fun h => hbo (ho b h), hm⟩⟩))
 
 end HeapW
 
@@ -260,6 +270,9 @@ theorem ScopedH.call (h : ScopedH env p f need Pre Post Out P) (hf : p[fn]? = so
 end Calls
 
 /-! ## Axioms -/
+
+/-- info: 'Rv64mc.HoldsTH.of_forall' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms HoldsTH.of_forall
 
 /-- info: 'Rv64mc.ContractTH.call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms ContractTH.call
