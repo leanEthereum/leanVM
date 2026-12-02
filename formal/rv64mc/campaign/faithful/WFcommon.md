@@ -39,10 +39,17 @@ All are in `Rv64mc/CoreH/Contract.lean`, over `HoldsTH` with a write set `W`. `P
 Every post is the Model's value, case by case on the Model, so that `CompleteVerdict` can use it:
 
 - A function returning `Result`: `match <Model.f args>.run t with | some (v, t') => <Ok tag> ∧ <v at the result> ∧ TranscriptAtH … t' | none => <Err tag>`. The tag is pinned in both cases. `Err` exactly when the Model fails.
-- A function returning a plain value whose mirror is `Option` (`none` only where the Rust panics): `∀ v, Model = some v → result = v`, with the exact panic stop of section 2.
+- A function returning a plain value whose mirror is `Option` (`none` only where the Rust panics): a return implies the Model succeeded with that value, `∃ v, Model = some v ∧ result = v`, with the exact panic stop of section 2 (stop only where the Model is `none`). Never the one-sided `∀ v, Model = some v → result = v`: it lets a return carry anything where the Model fails, so a caller that cannot exclude the failure before the call can prove neither its next access safe nor its own two-sided post (review of batch I, `review-wi-A.md`, R1-1). The same holds of every `ContractXTH`/`ScopedXTH`: its `Post` must imply `¬ Fail`, so that the stop is exact both ways.
 - A `collect::<Result<…>>` (`GenericShunt`): its residual exactly, `Err` stored iff the Model's `mapM` fails.
 - Never the soundness-only form "binary `Ok` → Model `some`". A post that cannot be two-sided needs the lead's approval and a note under `status.md`'s table.
 - Reuse the legacy `Spec/` post where it is Env-free (import it); otherwise restate it over `EnvH` and the `Shared/Repr` predicates, in your area's `Defs.lean`, with a docstring citing the legacy module. On the Model side, a new mirror step gets its `Comp` lemma next to its `SimR` (`Model/Transcript.lean`'s `Comp.bind` composes them), in a faithful module, never in `Model/`.
+
+### Rules from the review of batch I (`review-wi-A.md`)
+
+- **`Fail` is reviewed per contract** (R1-2): `Fail := True` makes the stop a bare `a0 = 2`. Every frozen `Fail` must be the Model's failure on the arguments, stated as such, and is listed in its `status.md` row; a reviewer checks it against the Model.
+- **No-heap functions that can panic** (R1-4): plain `HoldsTH` with `W := fun regs m a => StackW env (regs .x2) (Out regs m) a` (exactly this form, R1-7, which `HoldsTH.call_keep`/`call_keep_apart` match) and the stop `fun _ _ r' _ => r' .x10 = 2 ∧ Fail regs m`, with `Fail` the Model's failure; no `Room` term.
+- **`ContractXTH.call`'s room arithmetic** (R1-3): until a `τ₀ P₀` lift and a named exact-stop predicate with its `mono` lemma land in `CoreH` (owner: the first track that needs it, in a shared module, announced to the coordinator), do the arithmetic at the call site with `HeapStop.mono`'s pattern; never copy a helper.
+- **`MerkleC` is `alloc`, not scoped** (R1-6): it returns a live `Vec<&[K]>` (`status.md`), so it carries `bufs` and the provenance clause.
 
 ## 4. Heap posts, provenance, peaks and drifts
 
