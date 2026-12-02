@@ -31,7 +31,8 @@ def e_mul(a0, a1, b0, b1):
 
 class EMulC(Contract):
     """`<E as Mul>::mul(a, b)`: `a = (a0, a1)`, `b = (a2, a3)`, the product's limbs in `(a0, a1)`; writes its stack
-    only; no stop. Mutation `emul-swap` swaps the reference's limbs."""
+    only; no stop. Mutation `emul-swap` swaps the Python reference's limbs, `model-perturb` adds one to the Lean
+    side's first limb."""
     name = 'EMulC'
     modules = ('Verifier.Field.E.AsMul.Mul',)
 
@@ -42,12 +43,17 @@ class EMulC(Contract):
         return None if (r[10], r[11]) == want else 'product differs'
 
     model_imports = ('Rv64mc.Model.Field',)
-    model_src = '''open Rv64mc.Model in
+    MODEL_SRC = '''open Rv64mc.Model in
 def f : List Nat → String
   | [a0, a1, b0, b1] =>
     let r := eMul (BitVec.ofNat 64 a0, BitVec.ofNat 64 a1) (BitVec.ofNat 64 b0, BitVec.ofNat 64 b1)
     s!"{r.1.toNat} {r.2.toNat}"
   | _ => "bad"'''
+
+    @property
+    def model_src(self):
+        src = self.MODEL_SRC
+        return src.replace('r.1.toNat}', 'r.1.toNat + 1}') if 'model-perturb' in MUT else src
 
     def model_args(self, c, r):
         return tuple(c.regs[10:14])
