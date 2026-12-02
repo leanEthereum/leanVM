@@ -68,7 +68,8 @@ buffers are the blocks `cbs`:
   apart from the slot;
 * the claim's header (88 bytes): 8-aligned, readable, on the caller's stack or inside a block in use (`StableAt`,
   so that no allocation or store of the call reaches it), apart from the slot and the transcript; the claim
-  `KeccakClaimAtH`, its blocks in use;
+  `KeccakClaimAtH`, its blocks in use (so no allocation of the call hands them out) and 8-aligned (the code reads
+  its buffers by doublewords);
 * the scalars and the shape (`VlArgs`). -/
 def VlPre (env : EnvH) (t : Model.TState) (shape : Model.KeccakShape) (step : Nat) (c : KeccakClaim)
     (cbs : List Hole) (live own : List Hole) (_τ : Nat) (regs : Reg → Word) (m : MachineState) : Prop :=
@@ -85,21 +86,25 @@ def VlPre (env : EnvH) (t : Model.TState) (shape : Model.KeccakShape) (step : Na
         GenF.Layouts.ResultKeccakClaim.byteSize ∧
       Spec.Transcript.Apart (regs .x15) GenF.Layouts.KeccakClaim.byteSize (regs .x11)
         GenF.Layouts.Transcript.byteSize ∧
-      KeccakClaimAtH m (regs .x15) c cbs ∧ ∀ b ∈ cbs, b ∈ live) ∧
+      KeccakClaimAtH m (regs .x15) c cbs ∧ (∀ b ∈ cbs, b ∈ live) ∧ ∀ b ∈ cbs, b.addr % 8 = 0) ∧
     VlArgs shape step c regs
 
 /-- **`verify_layer`'s result, two-sided**: where the Model has `some (c', t')`, `Ok`'s claim `c'` in the slot, its
-blocks fresh, the transcript at `t'` (its proof's blocks still in use); where it has `none`, `Err`'s niche in the
-slot's first word and the live set unchanged. -/
+blocks fresh and 8-aligned, the transcript at `t'` (its proof's blocks still in use, its proof reference unchanged,
+both regions still where `TrHomeH` puts them), so that `verify_keccak` can make the next call on the result and the
+same transcript (the slot's placement and the scalars are the caller's, as at this call); where it has `none`,
+`Err`'s niche in the slot's first word and the live set unchanged. -/
 def VlPost (env : EnvH) (t : Model.TState) (shape : Model.KeccakShape) (step : Nat) (c : KeccakClaim)
-    (live _own : List Hole) (_τ : Nat) (regs : Reg → Word) (_m : MachineState) (_r' : Reg → Word)
+    (live _own : List Hole) (_τ : Nat) (regs : Reg → Word) (m : MachineState) (_r' : Reg → Word)
     (m' : MachineState) (live' : List Hole) : Prop :=
   match (Model.verifyLayerRust shape step c).run t with
   | some (c', t') =>
       m'.getMem (regs .x10) ≠ BitVec.ofNat 64 GenF.Layouts.ResultKeccakClaim.Err.tag ∧
         (∃ bufs, FreshH live live' bufs ∧
-          KeccakClaimAtH m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultKeccakClaim.Ok.f0) c' bufs) ∧
-        TranscriptAtH env m' (regs .x11) t' ∧ TrLiveH env live' [] m' (regs .x11) t'
+          KeccakClaimAtH m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultKeccakClaim.Ok.f0) c' bufs ∧
+          ∀ b ∈ bufs, b.addr % 8 = 0) ∧
+        TranscriptAtH env m' (regs .x11) t' ∧ TrLiveH env live' [] m' (regs .x11) t' ∧
+        proofAddrH m' (regs .x11) = proofAddrH m (regs .x11) ∧ TrHomeH live' (regs .x2) (regs .x11) m'
   | none => m'.getMem (regs .x10) = BitVec.ofNat 64 GenF.Layouts.ResultKeccakClaim.Err.tag ∧ live' = live
 
 /-- What it writes besides its stack and the heap: the slot, and the transcript's sponge and offsets (`TrOut`). -/

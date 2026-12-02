@@ -38,6 +38,7 @@ import Rv64mcFaithful.ProofF.Keccak.Callees
 import Rv64mcFaithful.ProofF.Alloc.AllocateFirstFitDefs
 import Rv64mcFaithful.ProofF.Alloc.DeallocateDefs
 import Rv64mc.GenF.Tmpl.Verifier.Keccak.Open
+import Rv64mcFaithful.ProofF.Keccak.LinearTranspose.Defs
 
 namespace Rv64mc.ProofF.Keccak.Open
 
@@ -45,6 +46,7 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Keccak.Pending Rv64mc.ProofF.Alloc.Hyps
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.ProofF.Alloc.Deallocate (DeallocSpecTC)
+open Rv64mc.ProofF.Keccak.LinearTranspose (DataWords)
 open Rv64mc.GenF.Verifier.Keccak.Open (Link tmpl)
 
 /-- **The program and its callees**: `open`'s template at `i`, its links, the image's allocator, the callees'
@@ -64,7 +66,7 @@ structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (nS nE n
   hSI : AbortsH env p L.sliceIndexFail.idx 0
   hPB : AbortsH env p L.panicBoundsCheck.idx 0
   hH : HaltH env p L.halt.idx
-  hdat : (L.d_c8_d07a1b83.addr, 0x8888888888888888#64) ∈ env.data
+  hdat : DataWords env L.d_c8_d07a1b83.addr Rv64mc.GenF.Verifier.Keccak.Open.d_c8_d07a1b83_words
   roomS : env.stackLimit.toNat + 0x770 + nS ≤ top.toNat
   roomE : env.stackLimit.toNat + 0x770 + nE ≤ top.toNat
   roomC : env.stackLimit.toNat + 0x770 + nC ≤ top.toNat
@@ -104,7 +106,8 @@ def EntryGoal : Prop :=
 
 /-- **O-fill**: one tag of the equalities. -/
 def FillGoal : Prop :=
-  ∀ (X : Ctx) Q ret rest k r M, X.env = env → Fx env p i L nS nE nC X.top X.m → FillAt X k r M →
+  ∀ (X : Ctx) Q ret rest k r M, X.env = env → Fx env p i L nS nE nC X.top X.m → Entry X need ret →
+    FillAt X k r M →
     (∀ r' M', FillAt X (k + 1) r' M' → AtO p i Q ret X.top rest 130 r' M') →
     (∀ r' M', SumAt X r' M' → AtO p i Q ret X.top rest 138 r' M') → AtO p i Q ret X.top rest 130 r M
 
@@ -208,7 +211,7 @@ theorem lanes_of_parts (hL : LaneGoal env p i L nS nE nC need) (hI : InnerGoal e
     exact inner _ 0 r₁ M₁ rfl hin
 
 /-- **`OpenC` from the goals**, at every `need` with room for the frame and the callees (`Fx`'s `room…`). -/
-theorem total_of_parts (hA : EntryGoal env p i L nS nE nC need) (hF : FillGoal env p i L nS nE nC)
+theorem total_of_parts (hA : EntryGoal env p i L nS nE nC need) (hF : FillGoal env p i L nS nE nC need)
     (hB : SumGoal env p i L nS nE nC need) (hC : LoopsGoal env p i L nS nE nC need)
     (hS : SegGoal env p i L nS nE nC need) (hL : LaneGoal env p i L nS nE nC need)
     (hI : InnerGoal env p i L nS nE nC need) (hT : LatchGoal env p i L nS nE nC need)
@@ -234,7 +237,7 @@ theorem total_of_parts (hA : EntryGoal env p i L nS nE nC need) (hF : FillGoal e
     | _ d ih =>
       intro k r M hd hk'
       have := hk'.2.2.2.2.2.2.1
-      refine hF X Q ret rest k r M rfl F hk' (fun r' M' h => ih _ (by omega) (k + 1) r' M' rfl h)
+      refine hF X Q ret rest k r M rfl F hE hk' (fun r' M' h => ih _ (by omega) (k + 1) r' M' rfl h)
         fun r' M' hs => ?_
       refine hB X Q ret rest r' M' rfl F hE hst hs (fun slot v' t' r₁ M₁ hl => ?_)
         fun r₁ M₁ he => hR X Q ret rest r₁ M₁ rfl F hE hrt he

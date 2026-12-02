@@ -8,9 +8,10 @@
   is total. Instruction `2 N` of the template's body is label `N`.
 
   `Ok V L need` bundles what every part may use: the template at `V.i` with its link `L`, the callees' contracts
-  (`Callees`), the image's allocator, the entry's `HoldsTH` precondition and the contract's two continuations (the
-  return, `hk`; the stop, `hstop`). The stops of the parts (the allocations' failures at labels 695 and 1230, and a
-  callee's `HeapStop`) go to `hstop`; every panic stub is unreachable under `VlPre` (the map's section 6).
+  (`Callees`), the image's allocator, the static data the code reads (`VlDataAt`, `Data.lean`), the entry's `HoldsTH`
+  precondition and the contract's two continuations (the return, `hk`; the stop, `hstop`). The stops of the parts (the
+  allocations' failures at labels 695 and 1230, and a callee's `HeapStop`) go to `hstop`; every panic stub is
+  unreachable under `VlPre` (the map's section 6).
 
   ## Main definitions
 
@@ -24,6 +25,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Keccak.VerifyLayer.Cuts
+import Rv64mcFaithful.ProofF.Keccak.VerifyLayer.Data
 import Rv64mcFaithful.ProofF.Keccak.Callees
 import Rv64mcFaithful.ProofF.Keccak.ZipNew
 import Rv64mcFaithful.ProofF.Keccak.SumLocal.Defs
@@ -67,6 +69,7 @@ structure Ok (V : Ent) (L : Link) (need : Nat) : Prop where
   hL : L.WF V.p
   callees : Callees V.env V.p L need
   hae : V.env.alloc = AllocEnv.image
+  data : VlDataAt V.env L
   pre : HoldsTH.pre V.env need (fun regs m => VlPre V.env V.t V.shape V.step V.c V.cbs V.live [] V.τ regs m ∧
     HeapPre V.env.alloc V.live [] V.τ m) V.ret V.top V.regs V.m
   hk : ∀ r' m', HoldsTH.post V.env (fun regs m r' m' => HeapPost V.env.alloc V.live [] V.τ (vlPR regs m)
@@ -109,9 +112,11 @@ def GS0 : Prop := ∀ V L need seg z r M, Ok V L need → C449 V seg z r M →
   (∀ r' M', z + 1 < 64 → C449 V seg (z + 1) r' M' → At V 898 r' M') →
   (∀ r' M', C361 V seg r' M' → At V 722 r' M') → At V 898 r M
 
-/-- **V-S, the product** (labels 361 to 420): `iota += weight · sum`; to the next segment's head. -/
+/-- **V-S, the product** (labels 361 to 420): `iota += weight · sum`; to the next segment's head, or, where no
+segment is left (`x14 = 0` at label 420), past the segments. -/
 def GS2 : Prop := ∀ V L need seg r M, Ok V L need → C361 V seg r M →
-  (∀ r' M', C421 V (seg + 1) r' M' → At V 842 r' M') → At V 722 r M
+  (∀ r' M', seg + 1 < V.shape.segments → C421 V (seg + 1) r' M' → At V 842 r' M') →
+  (∀ r' M', seg + 1 = V.nseg → C459 V r' M' → At V 918 r' M') → At V 722 r M
 
 /-- **V-T, the entry** (labels 459 to 464): to `E::sum(mu)`'s head. -/
 def GT0 : Prop := ∀ V L need r M, Ok V L need → C459 V r M →
@@ -149,7 +154,7 @@ def GW2 : Prop := ∀ V L need r M, Ok V L need → C764 V r M → (∀ r' M', C
 
 /-- **V-X** (labels 857 to 1092): one instance weight; to the next or past the fifteenth. -/
 def GX : Prop := ∀ V L need i r M, Ok V L need → C857 V i r M →
-  (∀ r' M', i + 1 ≤ 15 → C857 V (i + 1) r' M' → At V 1714 r' M') → (∀ r' M', C1093 V r' M' → At V 2186 r' M') →
+  (∀ r' M', i + 1 < 15 → C857 V (i + 1) r' M' → At V 1714 r' M') → (∀ r' M', C1093 V r' M' → At V 2186 r' M') →
   At V 1714 r M
 
 /-- **V-Y** (labels 1093 to 1184): the last weight, `kappa`, `poly_eval`. -/
@@ -231,6 +236,7 @@ def GRet : Prop := ∀ V L need r M, Ok V L need → C1572 V r M → At V 3144 r
 /-- **`verify_layer` meets `VerifyLayerC`** from its parts' goals. -/
 theorem total_of_parts {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link}
     (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hC : Callees env p L need) (hae : env.alloc = AllocEnv.image)
+    (hD : VlDataAt env L)
     (hA : GA) (hP : ∀ k, k < 14 → GP k) (hQ : GQ) (hR : GR) (hS1 : GS1) (hS0 : GS0) (hS2 : GS2) (hT0 : GT0)
     (hT1 : GT1) (hE0 : GE0) (hU : GU) (hV : GV) (hW1 : GW1) (hW2 : GW2) (hX : GX) (hY : GY) (hZ : GZ)
     (hZ0 : GZ0) (hZ1 : GZ1) (hAA : GAA) (hAB : GAB) (hAC : GAC) (hAD : GAD) (hE1a : GE1a) (hE1b : GE1b)
@@ -240,7 +246,7 @@ theorem total_of_parts {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L :
   have hown : own = [] := hpre.1.2.2.2.1.1.1
   subst hown
   let V : Ent := ⟨env, p, i, Q, ret, top, rest, regs, m, live, τ, t, shape, step, c, cbs⟩
-  have O : Ok V L need := ⟨hp, hL, hC, hae, hpre, hk, hstop⟩
+  have O : Ok V L need := ⟨hp, hL, hC, hae, hD, hpre, hk, hstop⟩
   -- the tail, backwards from the epilogue
   have k1572 : ∀ r M, C1572 V r M → At V 3144 r M := fun r M h => hRet V L need r M O h
   have k1561 : ∀ r M, C1561 V r M → At V 3122 r M := fun r M h => hL0 V L need r M O h k1572
@@ -296,7 +302,8 @@ theorem total_of_parts {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L :
       (fun n R M' ⟨seg, hn, h⟩ ih => ?_) _ _ _ ⟨seg, rfl, h⟩
     have hseg : seg ≤ V.nseg := by obtain ⟨_, _, _, _, _, _, _, hs, -⟩ := h; exact hs
     have k361 : ∀ r' M', C361 V seg r' M' → At V 722 r' M' := fun r' M' h' =>
-      hS2 V L need seg r' M' O h' fun r'' M'' h'' => ih _ _ _ (by omega) ⟨seg + 1, rfl, h''⟩
+      hS2 V L need seg r' M' O h' (fun r'' M'' _ h'' => ih _ _ _ (by omega) ⟨seg + 1, rfl, h''⟩)
+        (fun r'' M'' _ h'' => k459 r'' M'' h'')
     have k449 : ∀ z r' M', C449 V seg z r' M' → At V 898 r' M' := by
       intro z r' M' h'
       refine Total.loop (I := rvIsa) (fun n R M'' => ∃ z, n = 64 - z ∧ C449 V seg z R M'')

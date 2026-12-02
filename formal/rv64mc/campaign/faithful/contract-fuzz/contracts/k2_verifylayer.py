@@ -161,7 +161,7 @@ class VerifyLayerC(Contract):
         x, e = c.regs, c.emu
         cl = claim_at(e, x[15])
         return dict(claim=cl, log_steps=x[12], depth=x[13], step=x[14], checked=e.rb(x[11] + 352) & 1,
-                    npoint=e.peek(x[15] + 40))
+                    npoint=e.peek(x[15] + 40), proof0=e.peek(x[11] + 328))
 
     def P(self, c):
         return vl_p(c.regs[12], c.emu.peek(c.regs[15] + 40))
@@ -234,6 +234,15 @@ class VerifyLayerC(Contract):
             return 'point is not the first sumcheck\'s'
         if res['mu'][0] != 16 or len(res['point'][2]) != d['npoint']:
             return 'lengths'
+        if any(p % 8 for p, _ in self.bufs(c, r)):
+            return 'a result buffer is not 8-aligned'
+        if e.peek(c.regs[11] + 328) != d['proof0']:
+            return 'the transcript\'s proof reference moved'
+        live, sp = c.cap.live, c.sp
+        for a, n in ((c.regs[11], 360), (d['proof0'], 48)):
+            if not (a % 8 == 0 and ((sp <= a and a + n <= STACKTOP) or
+                                    any(b <= a and a + n <= b + z for b, (z, _) in live.items()))):
+                return 'TrHomeH after the call'
         return None
 
     def site(self, c):
@@ -246,6 +255,7 @@ class VerifyLayerC(Contract):
 def _frame(cap):
     """The current `verify_layer` frame and its contract call's records (`k`), or None if not checked."""
     f = cap.stack[-1]
+
     cons = f.cons or []
     rec = None
     for cc in cons:
@@ -262,6 +272,10 @@ def common(cap, f):
     for k, r in enumerate(SAVED):
         if cap.peek(x[2] + 0x4d8 - 8 * k) != f.regs[r]:
             return 'saved x%d' % r
+    for cc in f.cons or []:
+        if cc.con.name == 'VerifyLayerC' and cc.data is not None:
+            if cap.peek(f.regs[11] + 328) != cc.data['proof0']:
+                return 'the transcript\'s proof reference moved'
     return None
 
 
@@ -374,7 +388,7 @@ def cut_proj_done(cap):
         return 'projected'
     if k is not None:
         k['projected'] = want
-    return None
+    return first(mu_ptr_ok(cap, f), None if cap.peek(x[2] + 0x258) == 16 else '0x258')
 
 
 def cut_iota_head(cap):
@@ -395,14 +409,14 @@ def cut_iota_head(cap):
     npt, pb = cap.peek(ca + 40), f.regs[12] - 4
     segs = read_es(cap, segp, min(1 << (npt - pb), 64))
     nseg = min(segments(depth), 1 << (npt - pb))
-    if not seg <= nseg:
-        return 'seg %d past %d' % (seg, nseg)
+    if not (seg <= nseg and seg < segments(depth)):
+        return 'seg %d past %d or the segments' % (seg, nseg)
     want = iota(segs, segments(depth), depth, step, wts, seg)
     if (x[24], x[20]) != want:
         return 'iota prefix at seg %d' % seg
     if x[14] != segments(depth) - seg or x[26] != 64 or x[23] != cap.peek(ca + 64):
         return 'x14, x26 or x23'
-    r = io_ok(cap, f, segp, npt, pb)
+    r = first(io_ok(cap, f, segp, npt, pb), mu_ptr_ok(cap, f))
     if r:
         return r
     if k is not None:
@@ -414,6 +428,10 @@ def io_ok(cap, f, segp, npt, pb):
     """`Io`'s slots: `!step`, the round constants' table, `weights.ptr + 8`, the segments' end, the projected value's
     limbs."""
     sp, ca = cap.x[2], f.regs[15]
+    if cap.peek(sp + 0x258) != 16:
+        return '0x258'
+    if segp not in cap.live or cap.live[segp][0] != align_size(16 * cap.peek(sp + 0x2b0)):
+        return 'the segments\' capacity at 0x2b0'
     if cap.peek(sp + 0x228) != (~f.regs[14]) & M64:
         return '!step'
     if cap.peek(sp + 0x220) != (cap.peek(ca + 56) + 8) & M64:
@@ -421,7 +439,7 @@ def io_ok(cap, f, segp, npt, pb):
     if cap.peek(sp + 0x230) != segp + 16 * (1 << (npt - pb)):
         return 'segments end'
     t = cap.peek(sp + 0x218)
-    if [cap.peek(t + 8 * k) for k in range(24)] != RC[:24]:
+    if t % 8 or not in_window(t, 192) or [cap.peek(t + 8 * k) for k in range(24)] != RC[:24]:
         return 'round constants table'
     product = read_es(cap, cap.peek(sp + 0x58), 47)
     pr = projected(mu_of(cap, f), product)
@@ -447,7 +465,7 @@ def cut_iota_acc(cap):
     segs = read_es(cap, cap.peek(x[2] + 0x210), seg + 1)
     if (x[9], x[19]) != segs[seg] or x[26] != 64:
         return 'weight'
-    return None
+    return mu_ptr_ok(cap, f)
 
 
 def cut_iota_done(cap):
@@ -500,7 +518,7 @@ def cut_bit_head(cap):
     want = esum(wts[j] for j in range(z) if const >> j & 1)
     if (x[27], x[8]) != want:
         return 'bit loop prefix at z %d' % z
-    return None
+    return mu_ptr_ok(cap, f)
 
 
 def cut_mu_sum_head(cap):
@@ -550,7 +568,20 @@ def cut_fill_head(cap):
         b = x[15] + 24 * j
         if cap.peek(b) != 1 or (cap.peek(b + 8), cap.peek(b + 16)) != pt[j]:
             return 'entry %d' % j
-    return None
+    if x[11] != 1 or x[24] != cap.peek(ca + 40) or cap.peek(x[2] + 0x238) != cap.peek(ca + 40):
+        return 'x11, x24 or 0x238'
+    return kappa_ok(cap, KSLOTS, KREGS1249)
+
+
+def cut_fill_done(cap):
+    """Label 1257: `x24` the point's length, the kappa tables."""
+    f, _ = _frame(cap)
+    r = common(cap, f)
+    if r:
+        return r
+    if cap.x[24] != cap.peek(f.regs[15] + 40):
+        return 'x24'
+    return kappa_ok(cap, KSLOTS, KREGS1249)
 
 
 def cut_grind(cap):
@@ -579,6 +610,8 @@ def cut_powers_head(cap):
     got = read_es(cap, sp + 0x2b0, 24)
     if got[:b] != p[:b] or any(v != ONE for v in got[b:]):
         return 'powers prefix at b %d' % b
+    if x[21] != x[25] ^ x[26]:
+        return 'x21'
     if k is not None:
         k['s'] = s
     return None
@@ -641,12 +674,53 @@ def cut_mu_head(cap):
     sp = x[2]
     i = x[1]
     mup = cap.peek(sp + 0x38)
-    if not 1 <= i <= 15 or x[20] != mup + 16 * i + 8:
+    if not 1 <= i < 15 or x[20] != mup + 16 * i + 8:
         return 'i or cursor'
     s = (cap.peek(sp + 0x30), cap.peek(sp + 0x28))
     if read_es(cap, mup, i) != instance_weights(s)[:i]:
         return 'instance weights prefix at %d' % i
     return first(copies_ok(cap, s, COPIES857), consts_ok(cap))
+
+
+KSLOTS1185 = [(408, 1, True), (416, 2, True), (424, 0, False), (432, 0, True), (440, 7, False), (448, 5, False), (456,
+    6, False), (464, 7, True), (472, 5, True), (480, 6, True), (488, 9, False), (496, 9, True), (504, 4, False), (512,
+    11, False), (536, 4, True), (544, 10, False), (552, 11, True), (560, 8, False), (576, 13, False), (584, 10, True),
+    (592, 8, True), (600, 12, False), (608, 13, True)]
+KSLOTS = [(392, 14, True), (400, 12, True), (408, 1, True), (416, 2, True), (424, 0, False), (432, 0, True), (440, 7,
+    False), (448, 5, False), (456, 6, False), (464, 7, True), (472, 5, True), (480, 6, True), (488, 9, False), (496,
+    9, True), (504, 4, False), (512, 11, False), (520, 14, False), (536, 4, True), (544, 10, False), (552, 11, True),
+    (560, 8, False), (576, 13, False), (584, 10, True), (592, 8, True), (600, 12, False), (608, 13, True)]
+KREGS1185 = [(8, 14, False), (9, 2, False), (18, 1, False), (19, 3, False), (20, 14, True), (21, 15, False), (22, 12,
+    True), (26, 3, True), (27, 15, True)]
+KREGS1249 = [(9, 2, False), (18, 1, False), (19, 3, False), (20, 14, True), (21, 15, False), (26, 3, True), (27, 15,
+    True)]
+KREGS = [(9, 2, False), (18, 1, False), (19, 3, False), (21, 15, False), (26, 3, True), (27, 15, True)]
+
+
+def point_cap_ok(cap):
+    """`x23` the point's capacity: its buffer (`0x170`) is a block in use of `alignSize (16 x23)` bytes."""
+    pp = cap.peek(cap.x[2] + 0x170)
+    if pp not in cap.live or cap.live[pp][0] != align_size(16 * cap.x[23]):
+        return 'x23 is not the point\'s capacity'
+    return None
+
+
+def mu_ptr_ok(cap, f):
+    return None if cap.x[21] == cap.peek(f.regs[15] + 8) else 'x21 is not mu\'s pointer'
+
+
+def kappa_ok(cap, slots_tbl, regs_tbl):
+    """`KSl`, `KRg`: the instance weights' limbs where `kappaSlots*`, `kappaRegs*` say."""
+    sp = cap.x[2]
+    s = (cap.peek(sp + 0x30), cap.peek(sp + 0x28))
+    w = instance_weights(s)
+    for off, i, hi in slots_tbl:
+        if cap.peek(sp + off) != w[i][1 if hi else 0]:
+            return 'kappa slot %x' % off
+    for r, i, hi in regs_tbl:
+        if cap.x[r] != w[i][1 if hi else 0]:
+            return 'kappa register x%d' % r
+    return None
 
 
 def cut_mu_done(cap):
@@ -663,7 +737,7 @@ def cut_mu_done(cap):
         return 'mu'
     if k is not None:
         k['mu'] = mu
-    return None
+    return kappa_ok(cap, KSLOTS1185, KREGS1185)
 
 
 def cut_sumcheck1(cap):
@@ -675,6 +749,9 @@ def cut_sumcheck1(cap):
     if r:
         return r
     sp = x[2]
+    r = kappa_ok(cap, KSLOTS, KREGS)
+    if r:
+        return r
     if cap.peek(sp + 0x2b0) == M64:
         if k is not None:
             k['callee_err'] = 'sumcheck 1'
@@ -693,6 +770,12 @@ def cut_layer(cap):
     if r:
         return r
     sp = x[2]
+    r = kappa_ok(cap, KSLOTS, KREGS)
+    if r:
+        return r
+    r = point_cap_ok(cap)
+    if r:
+        return r
     if k is not None:
         k['t'] = read_es(cap, x[25], 3) if x[24] == 3 else None
         k['at_local'] = (x[10], x[11])
@@ -705,7 +788,7 @@ def cut_sample(cap):
     headers in the frame."""
     f, k = _frame(cap)
     x = cap.x
-    r = first(common(cap, f), regs(cap, {21: f.regs[11], 24: 3}))
+    r = first(common(cap, f), regs(cap, {21: f.regs[11], 24: 3}), point_cap_ok(cap))
     if r:
         return r
     sp = x[2]
@@ -729,6 +812,36 @@ def cut_epilogue(cap):
     result's."""
     f, _ = _frame(cap)
     return common(cap, f)
+
+
+def cut_ok_drops(cap):
+    """Label 1658: `x19` the result, `x13` the next weights' capacity (`0x440`), `x26` `eq_lane`'s pointer (`0x150`),
+    `x23` the point's capacity, `0x238` the point's length."""
+    f, _ = _frame(cap)
+    x, sp = cap.x, cap.x[2]
+    return first(common(cap, f), regs(cap, {19: f.regs[10], 13: cap.peek(sp + 0x440), 26: cap.peek(sp + 0x150)}),
+                 point_cap_ok(cap), None if cap.peek(sp + 0x238) == cap.peek(f.regs[15] + 40) else '0x238')
+
+
+def cut_layer_fail(cap):
+    """Label 1444: `x20` the result, `x18` the product's capacity, `x22` its pointer, `x23` the point's capacity,
+    `0x238` the point's length."""
+    f, _ = _frame(cap)
+    x, sp = cap.x, cap.x[2]
+    return first(common(cap, f), regs(cap, {20: f.regs[10], 18: cap.peek(sp + 0x50), 22: cap.peek(sp + 0x58)}),
+                 point_cap_ok(cap), None if cap.peek(sp + 0x238) == cap.peek(f.regs[15] + 40) else '0x238')
+
+
+def cut_err_tag(name, reg):
+    """A forwarded `Err` (labels 1487, 1508): the niche in `x<reg>`."""
+    def pred(cap):
+        f, k = _frame(cap)
+        if k is not None:
+            k.setdefault('callee_err', name)
+        sp = cap.x[2]
+        return first(common(cap, f), regs(cap, {reg: M64} if reg is not None else {}),
+                     None if (cap.peek(sp + 8), cap.peek(sp + 0x10)) == (0xa0002008, 0xa0002010) else 'allocator slots')
+    return pred
 
 
 def light(label, want_regs=None):
@@ -776,18 +889,18 @@ CUTS = {
     'vl-product-fail': (MOD, pc(1193), light(1193)),
     'vl-w2': (MOD, pc(764), cut_w2),
     'vl-mu-built': (MOD, pc(1093), light(1093)),
-    'vl-fill-done': (MOD, pc(1257), light(1257)),
-    'vl-ok-drops': (MOD, pc(1658), light(1658, {19: lambda e: e[10]})),
-    'vl-layer-fail': (MOD, pc(1444), light(1444)),
-    'vl-ladder-local': (MOD, pc(1519), light(1519)),
-    'vl-ladder-point': (MOD, pc(1529), light(1529)),
-    'vl-ladder-eqs': (MOD, pc(1539), light(1539)),
+    'vl-fill-done': (MOD, pc(1257), cut_fill_done),
+    'vl-ok-drops': (MOD, pc(1658), cut_ok_drops),
+    'vl-layer-fail': (MOD, pc(1444), cut_layer_fail),
+    'vl-ladder-local': (MOD, pc(1519), light(1519, {8: lambda e: 0xa0002008, 9: lambda e: 0xa0002010})),
+    'vl-ladder-point': (MOD, pc(1529), light(1529, {8: lambda e: 0xa0002008, 9: lambda e: 0xa0002010})),
+    'vl-ladder-eqs': (MOD, pc(1539), light(1539, {8: lambda e: 0xa0002008, 9: lambda e: 0xa0002010})),
     'vl-ladder-product': (MOD, pc(1561), light(1561)),
     'vl-err-scalars': (MOD, pc(333), cut_err('next_scalars 47')),
     'vl-err-grind': (MOD, pc(555), cut_err('grind_check')),
-    'vl-err-sumcheck1': (MOD, pc(1487), cut_err('sumcheck 1')),
-    'vl-err-sumcheck2': (MOD, pc(1497), cut_err('sumcheck 2')),
-    'vl-err-scalars3': (MOD, pc(1508), cut_err('next_scalars 3')),
+    'vl-err-sumcheck1': (MOD, pc(1487), cut_err_tag('sumcheck 1', 22)),
+    'vl-err-sumcheck2': (MOD, pc(1497), cut_err_tag('sumcheck 2', None)),
+    'vl-err-scalars3': (MOD, pc(1508), cut_err_tag('next_scalars 3', 10)),
 }
 for _i, _l in enumerate(JOINS):
     CUTS['vl-join-%d' % _i] = (MOD, pc(_l), diamond(_i))

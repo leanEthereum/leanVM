@@ -103,6 +103,8 @@ structure TranscriptAtBH (env : EnvH) (m : MachineState) (a : Word) (t : Model.T
   openingOffset :
     m.getMem (a + BitVec.ofNat 64 GenF.Layouts.Transcript.opening_offset) = BitVec.ofNat 64 t.openingOffset
   checked : m.getByte (a + BitVec.ofNat 64 GenF.Layouts.Transcript.checked) = Spec.Transcript.boolByte t.checked
+  /-- Every block 8-aligned: the code reads the stream and the openings by doublewords (`WFcommon.md` 3). -/
+  blocks_aligned : ∀ b ∈ bs, b.addr % 8 = 0
 
 /-- **The transcript at `a` is `t`.** -/
 def TranscriptAtH (env : EnvH) (m : MachineState) (a : Word) (t : Model.TState) : Prop :=
@@ -246,7 +248,7 @@ end Keep
 theorem TranscriptAtBH.keep {env : EnvH} {m m' : MachineState} {a : Word} {t : Model.TState} {bs : List Hole}
     (h : TranscriptAtBH env m a t bs) (hk : ∀ w, TrFoot a (proofAddrH m a) bs w → m'.getMem w = m.getMem w) :
     TranscriptAtBH env m' a t bs := by
-  obtain ⟨hs1, hs2, hal, hnw, hsp, ⟨hqa, hqn, b₁, b₂, hst, hop, rfl⟩, hap, hbh, hba, ho1, ho2, hch⟩ := h
+  obtain ⟨hs1, hs2, hal, hnw, hsp, ⟨hqa, hqn, b₁, b₂, hst, hop, rfl⟩, hap, hbh, hba, ho1, ho2, hch, hbal⟩ := h
   simp only [GenF.Layouts.Transcript.byteSize, GenF.Layouts.Proof.byteSize, TrFoot] at hnw hk hqn
   have hin : ∀ k, k + 8 ≤ 360 → m'.getMem (a + BitVec.ofNat 64 k) = m.getMem (a + BitVec.ofNat 64 k) :=
     fun k hk' => keep_off (n := 360) hnw hk' fun w hw => hk w (.inl hw)
@@ -258,7 +260,7 @@ theorem TranscriptAtBH.keep {env : EnvH} {m m' : MachineState} {a : Word} {t : M
     fun x j k => by
     rw [BitVec.add_assoc]; congr 1; apply BitVec.eq_of_toNat_eq; simp
   refine ⟨hs1, hs2, hal, by simpa using hnw, ?_, ?_, hq ▸ hap, hbh, hq ▸ hba, by rw [hin _ (by decide)]; exact ho1,
-    by rw [hin _ (by decide)]; exact ho2, ?_⟩
+    by rw [hin _ (by decide)]; exact ho2, ?_, hbal⟩
   · have h0 : (a + BitVec.ofNat 64 GenF.Layouts.Transcript.sponge).toNat = a.toNat :=
       toNat_add_lt (k := 0) (by omega)
     refine hsp.keep (by rw [h0]; simp only [Layouts.Sponge.byteSize]; omega) fun w hw => hk w (.inl ?_)
@@ -323,6 +325,16 @@ def TrHomeH (live : List Hole) (sp a : Word) (m : MachineState) : Prop :=
   Drop.Claim.HdrAtN live [] sp a.toNat GenF.Layouts.Transcript.byteSize ∧
     Drop.Claim.HdrAtN live [] sp (proofAddrH m a).toNat GenF.Layouts.Proof.byteSize
 
+/-- **A region an allocating callee writes, or reads across its allocations** (`WFcommon.md` 3, `OffFree`): 8-aligned,
+and on the caller's stack or inside a block in use (`Drop.Claim.HdrAtN live [] sp`), or wholly outside the heap
+(a constant slice in the static data, as `verify_layer`'s `&[None; LOCAL_BITS]`) and apart from the allocator's
+static, so that no allocation hands it out and no allocator call writes it. To be reconciled with track T's `OffFree`
+when it lands. -/
+def OffFreeH (env : EnvH) (live : List Hole) (sp a : Word) (n : Nat) : Prop :=
+  Drop.Claim.HdrAtN live [] sp a.toNat n ∨
+    (a.toNat % 8 = 0 ∧ (a.toNat + n ≤ env.alloc.bottom ∨ env.alloc.top ≤ a.toNat) ∧
+      (a.toNat + n ≤ env.alloc.heap ∨ env.alloc.heap + env.alloc.statSize ≤ a.toNat))
+
 /-- What a transcript callee writes of it: the sponge and the two offsets (`checked` and the proof reference kept). -/
 def TrOut (a w : Word) : Prop :=
   a.toNat ≤ w.toNat ∧ w.toNat < a.toNat + GenF.Layouts.Transcript.proof ∨
@@ -333,8 +345,9 @@ def TrOut (a w : Word) : Prop :=
 `Model.TM.sample`'s value, the transcript its next state; it writes its stack and the sponge, and never stops. -/
 def SampleC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ t, HoldsTH env p i need (fun regs m => TrArg env (regs .x2) (regs .x10) t m)
-    (fun regs _ r' m' => r' .x10 = (Model.limbs t.sponge.sample.1).1 ∧ r' .x11 = (Model.limbs t.sponge.sample.1).2 ∧
-      TranscriptAtH env m' (regs .x10) { t with sponge := t.sponge.sample.2 })
+    (fun regs m r' m' => r' .x10 = (Model.limbs t.sponge.sample.1).1 ∧ r' .x11 = (Model.limbs t.sponge.sample.1).2 ∧
+      TranscriptAtH env m' (regs .x10) { t with sponge := t.sponge.sample.2 } ∧
+      proofAddrH m' (regs .x10) = proofAddrH m (regs .x10))
     (fun regs _ a => StackW env (regs .x2) (fun w => (regs .x10).toNat ≤ w.toNat ∧
       w.toNat < (regs .x10).toNat + GenF.Layouts.Sponge.byteSize) a)
 
@@ -344,7 +357,8 @@ where `Model.TM.grindCheck` succeeds, and an error (`a0` not the niche) exactly 
 the sponge and the stream offset, and never stops. -/
 def GrindCheckC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ t, HoldsTH env p i need (fun regs m => TrArg env (regs .x2) (regs .x10) t m ∧ (regs .x11).toNat < 2 ^ 32)
-    (fun regs _ r' m' => match (Model.TM.grindCheck (regs .x11).toNat).run t with
+    (fun regs m r' m' => proofAddrH m' (regs .x10) = proofAddrH m (regs .x10) ∧
+      match (Model.TM.grindCheck (regs .x11).toNat).run t with
       | some ((), t') => r' .x10 = BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag ∧ TranscriptAtH env m' (regs .x10) t'
       | none => r' .x10 ≠ BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag)
     (fun regs _ a => StackW env (regs .x2) (TrOut (regs .x10)) a)
@@ -372,8 +386,11 @@ allocated. It writes its stack, the slot, the transcript's sponge and offsets, a
 def NextScalarsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ t, ContractTH env p i need
     (fun live own _ regs m => own = [] ∧ TrArg env (regs .x2) (regs .x11) t m ∧ TrLiveH env live own m (regs .x11) t ∧
-      TrHomeH live (regs .x2) (regs .x11) m ∧ SlotArg env (regs .x2) (regs .x10) (regs .x11) GenF.Layouts.ResultVecE.byteSize)
-    (fun live _ _ regs _ _ m' live' => match (Model.TM.nextScalars (regs .x12).toNat).run t with
+      TrHomeH live (regs .x2) (regs .x11) m ∧
+      SlotArg env (regs .x2) (regs .x10) (regs .x11) GenF.Layouts.ResultVecE.byteSize ∧
+      OffFreeH env live (regs .x2) (regs .x10) GenF.Layouts.ResultVecE.byteSize)
+    (fun live _ _ regs m _ m' live' => proofAddrH m' (regs .x11) = proofAddrH m (regs .x11) ∧
+      TrHomeH live' (regs .x2) (regs .x11) m' ∧ match (Model.TM.nextScalars (regs .x12).toNat).run t with
       | some (xs, t') => m'.getMem (regs .x10) ≠ BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.tag ∧
           (∃ bufs, FreshH live live' bufs ∧ EVecAtH m' (regs .x10) (xs.map Model.limbs) bufs) ∧
           TranscriptAtH env m' (regs .x11) t' ∧ TrLiveH env live' [] m' (regs .x11) t'
@@ -410,10 +427,14 @@ writes its stack, the slot, the transcript's sponge and offsets, and stops only 
 def SumcheckC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ t claim eqs, ContractTH env p i need
     (fun live own _ regs m => own = [] ∧ TrArg env (regs .x2) (regs .x11) t m ∧ TrLiveH env live own m (regs .x11) t ∧
-      TrHomeH live (regs .x2) (regs .x11) m ∧ SlotArg env (regs .x2) (regs .x10) (regs .x11) GenF.Layouts.ResultVecEE.byteSize ∧
+      TrHomeH live (regs .x2) (regs .x11) m ∧
+      SlotArg env (regs .x2) (regs .x10) (regs .x11) GenF.Layouts.ResultVecEE.byteSize ∧
       regs .x12 = (Model.limbs claim).1 ∧ regs .x13 = (Model.limbs claim).2 ∧
-      2 ≤ (regs .x14).toNat ∧ (regs .x14).toNat < 2 ^ 32 ∧ OptSliceH env (regs .x2) (regs .x15) (regs .x16) eqs m)
-    (fun live _ _ regs _ _ m' live' => match (Model.TM.sumcheck claim (regs .x14).toNat eqs).run t with
+      2 ≤ (regs .x14).toNat ∧ (regs .x14).toNat < 2 ^ 32 ∧ OptSliceH env (regs .x2) (regs .x15) (regs .x16) eqs m ∧
+      OffFreeH env live (regs .x2) (regs .x10) GenF.Layouts.ResultVecEE.byteSize ∧
+      (eqs = [] ∨ OffFreeH env live (regs .x2) (regs .x15) (GenF.Layouts.OptionE.byteSize * eqs.length)))
+    (fun live _ _ regs m _ m' live' => proofAddrH m' (regs .x11) = proofAddrH m (regs .x11) ∧
+      TrHomeH live' (regs .x2) (regs .x11) m' ∧ match (Model.TM.sumcheck claim (regs .x14).toNat eqs).run t with
       | some ((pt, c), t') => m'.getMem (regs .x10) ≠ BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.tag ∧
           (∃ bufs, FreshH live live' bufs ∧
             EVecAtH m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.VecEE.f0) (pt.map Model.limbs) bufs) ∧
@@ -439,9 +460,10 @@ the Model does not mirror), owning nothing. It returns a fresh `Vec<E>` of `Mode
 stack and the slot, and stops only without room. -/
 def EqKernelC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ pt, ContractTH env p i need
-    (fun _ own _ regs m => own = [] ∧ (regs .x10).toNat % 8 = 0 ∧
+    (fun live own _ regs m => own = [] ∧ (regs .x10).toNat % 8 = 0 ∧
       DstOk env (regs .x2) (regs .x10) GenF.Layouts.Vec.byteSize ∧ ESliceH env (regs .x2) (regs .x11) (regs .x12) pt m ∧
-      pt.length < 59)
+      pt.length < 59 ∧ OffFreeH env live (regs .x2) (regs .x10) GenF.Layouts.Vec.byteSize ∧
+      (pt = [] ∨ OffFreeH env live (regs .x2) (regs .x11) (GenF.Layouts.E.byteSize * pt.length)))
     (fun live _ _ regs _ _ m' live' => ∃ bufs, FreshH live live' bufs ∧
       EVecAtH m' (regs .x10) ((Model.eqKernelRust pt).map Model.limbs) bufs)
     (fun regs _ w => (regs .x10).toNat ≤ w.toNat ∧ w.toNat < (regs .x10).toNat + GenF.Layouts.Vec.byteSize)

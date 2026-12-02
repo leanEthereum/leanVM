@@ -5,7 +5,7 @@
 # allocated), `HeapStop` at `P`. Each cut predicate checks the frame, the registers and the row at its label against
 # the Model's values. `MUT`: `k2open-row-off` (the reference row's first element perturbed), `k2open-cut-seg` (the
 # segment cut expects one segment more). Standard library only.
-from contracts.common import Contract, dst_ok, stop_exact, MUT
+from contracts.common import Contract, dst_ok, in_window, stop_exact, BOT, TOP, STACKTOP, MUT
 from contracts.k2_pending import home_ok
 from contracts.field import e_mul
 from llff import align_size
@@ -113,7 +113,37 @@ def args(regs, em):
                 point=point, w=w)
 
 
-def pre_fail(a, sp, res):
+def hdr_at(live, sp, a, n):
+    """`HdrAtN live [] sp a n`: 8-aligned, on the caller's stack or inside a block in use."""
+    if a % 8:
+        return False
+    return (sp <= a and a + n <= STACKTOP) or any(b <= a and a + n <= b + z for b, (z, *_r) in live.items())
+
+
+def claim_blocks(em, c):
+    """The claim's three buffers' blocks (`mu`, `point`, `weights`), `(ptr, alignSize (16 cap))` where `cap > 0`."""
+    out = []
+    for o in (0x0, 0x18, 0x30):
+        cap, ptr = em.peek(c + o), em.peek(c + o + 8)
+        if cap:
+            out.append((ptr, align_size(16 * cap)))
+    return out
+
+
+def pre_fail(a, sp, res, em=None, live=None):
+    if em is not None:
+        c, t = a['c'], a['t']
+        if not (sp <= res and res + 1064 <= STACKTOP):
+            return 'result slot not on the caller stack'
+        if live is not None and not hdr_at(live, sp, c, 88):
+            return 'claim header'
+        for p_, z in claim_blocks(em, c):
+            if not (t + 360 <= p_ or p_ + z <= t):
+                return 'a claim block meets the transcript'
+        for o, n in ((0x18, len(a['point'])), (0x30, len(a['w']))):
+            ptr = em.peek(c + o + 8)
+            if ptr % 8 or (n and not in_window(ptr, 16 * n)):
+                return 'claim buffer at %x' % o
     ls, depth, first, count = a['ls'], a['depth'], a['first'], a['count']
     if res % 8 or not dst_ok(sp, res, 1064):
         return 'result slot'
@@ -170,12 +200,16 @@ class OpenC(Contract):
         return pre_fail(a, c.sp, c.regs[10])
 
     def snap(self, c):
-        return args(c.regs, c.emu)
+        a = args(c.regs, c.emu)
+        a['proof'] = c.emu.peek(c.regs[11] + 328)
+        return a
 
     def post(self, c, r):
         em, res, a = c.emu, c.regs[10], c.data
         if em.peek(res) == M64:
             return None
+        if em.peek(c.regs[11] + 328) != a['proof']:
+            return 'the transcript proof pointer moved'
         cap, ptr, ln = em.peek(res), em.peek(res + 8), em.peek(res + 16)
         sb = slot_bits(a['depth'])
         if ln != sb or cap < ln:
@@ -247,10 +281,31 @@ def regs_kept(cap, f):
     return None
 
 
+_PA = {}
+
+
+def proof_kept(cap, f):
+    """`Tr0`'s and `Mid`'s `proofAddrH M a1 = proofAddrH m a1`: the transcript's proof pointer as at the first cut of
+    the call."""
+    key = (id(cap), f.seq0, f.sp)
+    v = cap.peek(f.regs[11] + 328)
+    if len(_PA) > 256:
+        _PA.clear()
+    return None if _PA.setdefault(key, v) == v else 'the transcript proof pointer moved'
+
+
+def w_at(cap, f, sp, w):
+    """`WAt`: the weights at `0x70`, in the heap, 8-aligned."""
+    p_ = cap.peek(sp + 0x70)
+    if p_ % 8 or not (BOT <= p_ and p_ + 16 * len(w) <= TOP) or vec(cap, p_, len(w)) != w:
+        return 'weights at 0x70'
+    return None
+
+
 def cut_fill(cap):
     """`FillAt k` at label 65: the equalities' buffer from `x27`, `k` tags zero, `x10` at tag `k`."""
     f = cap.stack[-1]
-    r = frame_base(cap, f) or after_args(cap, f) or regs_kept(cap, f)
+    r = frame_base(cap, f) or after_args(cap, f) or regs_kept(cap, f) or proof_kept(cap, f)
     if r:
         return r
     x, R = cap.x, f.regs
@@ -271,7 +326,7 @@ def cut_fill(cap):
 def cut_sumcheck(cap):
     """`SumAt` at label 69: every tag zero (`List.replicate slotBits none`)."""
     f = cap.stack[-1]
-    r = frame_base(cap, f) or after_args(cap, f) or regs_kept(cap, f)
+    r = frame_base(cap, f) or after_args(cap, f) or regs_kept(cap, f) or proof_kept(cap, f)
     if r:
         return r
     x, R = cap.x, f.regs
@@ -318,9 +373,11 @@ def sample(cap, name):
 
 def cut_loops(cap):
     """`LoopsAt` at label 123: the slot's `Vec`, the value, the two kernels' headers and contents, the row zero, the
-    equalities freed."""
+    equalities freed; `x22` the claim; the transcript's proof where it was."""
     f = cap.stack[-1]
-    r = frame_base(cap, f) or after_args(cap, f)
+    r = frame_base(cap, f) or after_args(cap, f) or proof_kept(cap, f)
+    if r is None and cap.x[22] != f.regs[14]:
+        r = 'x22 not the claim'
     if r:
         return r
     sp, R = cap.x[2], f.regs
@@ -364,7 +421,7 @@ def cut_seg(cap):
         return r
     x, sp, R = cap.x, cap.x[2], f.regs
     S, T, w = kernels(cap, f, sp)
-    r = headers(cap, f, sp, w)
+    r = headers(cap, f, sp, w) or w_at(cap, f, sp, w) or proof_kept(cap, f)
     if r:
         return r
     seg = x[12]
@@ -399,7 +456,7 @@ def cut_lane(cap):
         return r
     x, sp, R = cap.x, cap.x[2], f.regs
     S, T, w = kernels(cap, f, sp)
-    r = headers(cap, f, sp, w)
+    r = headers(cap, f, sp, w) or w_at(cap, f, sp, w) or proof_kept(cap, f)
     if r:
         return r
     seg, lane = cap.peek(sp + 0x88) - 1, x[12] - 1
@@ -439,6 +496,9 @@ def cut_inner(cap):
         return r
     x, sp, R = cap.x, cap.x[2], f.regs
     S, T, w = kernels(cap, f, sp)
+    r = w_at(cap, f, sp, w) or proof_kept(cap, f)
+    if r:
+        return r
     seg, lane = cap.peek(sp + 0x88) - 1, cap.peek(sp + 0x170) - 1
     first = R[15]
     z, rem = divmod(x[13] - (sp + 0x2f8), 16)
@@ -465,6 +525,9 @@ def cut_latch(cap):
         return r
     sp, R = cap.x[2], f.regs
     S, T, w = kernels(cap, f, sp)
+    r = w_at(cap, f, sp, w) or proof_kept(cap, f)
+    if r:
+        return r
     seg, lane = cap.peek(sp + 0x88) - 1, cap.peek(sp + 0x170) - 1
     if vec(cap, sp + 0x2f0, 64) != open_row(S, T, w, R[15], seg, lane + 1):
         return 'row after lane %d' % lane

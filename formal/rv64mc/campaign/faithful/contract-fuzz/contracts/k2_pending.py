@@ -5,7 +5,7 @@
 # slot's tag, the point's length and the transcript's structure after it; `eq_kernel` against a Python
 # `eq_kernel` over `E`. `MUT` names a deliberate mutation: `k2-sample-swap`, `k2-grind-off`, `k2-ns-off1`,
 # `k2-sc-len`, `k2-ek-one`.
-from contracts.common import Contract, read_ok, dst_ok, apart, stop_exact, BOT, TOP, MUT
+from contracts.common import Contract, read_ok, dst_ok, apart, stop_exact, BOT, TOP, ALLOC, ALLOC_SIZE, MUT
 from contracts.field import e_mul
 from llff import align_size
 import bcmodel
@@ -80,7 +80,7 @@ def tr_pre(c, a, heap):
         return 'offsets'
     live = c.cap.live
     for p, z in bs:
-        if not (BOT <= p and p + z <= TOP) or not apart(p, z, a, TR) or not apart(p, z, q, PROOF):
+        if p % 8 or not (BOT <= p and p + z <= TOP) or not apart(p, z, a, TR) or not apart(p, z, q, PROOF):
             return 'block %x apart' % p
         if heap and (p not in live or live[p][0] < z):
             return 'block %x not in use' % p
@@ -89,6 +89,12 @@ def tr_pre(c, a, heap):
             if not home_ok(c, x, n):
                 return 'TrHomeH %x' % x
     return None
+
+
+def off_free(c, x, n):
+    """`OffFreeH env live sp x n`: `home_ok`, or 8-aligned and wholly outside the heap."""
+    return home_ok(c, x, n) or (x % 8 == 0 and (x + n <= BOT or TOP <= x) and
+                                not (x < ALLOC + ALLOC_SIZE and ALLOC < x + n))
 
 
 def home_ok(c, x, n):
@@ -125,6 +131,16 @@ def sample(s):
     return (s['st'][0], s['st'][1])
 
 
+def placed(c, a, heap):
+    """The chaining facts of the posts: the proof's address kept, and for a heap callee `TrHomeH` after it."""
+    q = c.emu.peek(a + OFF_PROOF)
+    if q != c.data['q']:
+        return 'proof address changed'
+    if heap and not (home_ok(c, a, TR) and home_ok(c, q, PROOF)):
+        return 'TrHomeH after'
+    return None
+
+
 def same_sponge(e, a, s):
     got = sponge(e, a)
     if got['st'] != s['st'] or got['pend'] != s['pend'] or got['ground'] != s['ground']:
@@ -157,6 +173,9 @@ class SampleC(Contract):
         return tr_state(c.emu, c.regs[10])
 
     def post(self, c, r):
+        f = placed(c, c.regs[10], False)
+        if f:
+            return f
         s = copy_sp(c.data['sp'])
         v = sample(s)
         if 'k2-sample-swap' in MUT:
@@ -187,6 +206,9 @@ class GrindCheckC(Contract):
 
     def post(self, c, r):
         e, a, bits, t = c.emu, c.regs[10], c.regs[11], c.data
+        f = placed(c, a, False)
+        if f:
+            return f
         s = copy_sp(t['sp'])
         ok, so = True, t['so']
         if bits:
@@ -226,6 +248,8 @@ class NextScalarsC(Contract):
         s, a = c.regs[10], c.regs[11]
         if s % 8 or not dst_ok(c.sp, s, 24) or not apart(s, 24, a, TR):
             return 'slot'
+        if not off_free(c, s, 24):
+            return 'OffFreeH slot'
         return tr_pre(c, a, True)
 
     def snap(self, c):
@@ -237,6 +261,9 @@ class NextScalarsC(Contract):
 
     def post(self, c, r):
         e, slot, a, n, t = c.emu, c.regs[10], c.regs[11], c.regs[12], c.data
+        f = placed(c, a, True)
+        if f:
+            return f
         if not self.ok(c):
             return None if e.peek(slot) == NICHE else 'Err tag'
         cap, ptr, ln = vec(e, slot)
@@ -292,6 +319,10 @@ class SumcheckC(Contract):
         s, a, cnt, p, n = x[10], x[11], x[14], x[15], x[16]
         if s % 8 or not dst_ok(c.sp, s, 40) or not apart(s, 40, a, TR):
             return 'slot'
+        if not off_free(c, s, 40):
+            return 'OffFreeH slot'
+        if n and not off_free(c, p, 24 * n):
+            return 'OffFreeH equalities'
         if not 2 <= cnt < 1 << 32:
             return 'count'
         if n and (p % 8 or not read_ok(c.sp, p, 24 * n)):
@@ -306,6 +337,9 @@ class SumcheckC(Contract):
 
     def post(self, c, r):
         e, slot, a, n = c.emu, c.regs[10], c.regs[11], c.regs[16]
+        f = placed(c, a, True)
+        if f:
+            return f
         if e.peek(slot) == NICHE:
             return None
         cap, ptr, ln = vec(e, slot)
@@ -356,8 +390,10 @@ class EqKernelC(Contract):
 
     def pre(self, c):
         s, p, n, sp = c.regs[10], c.regs[11], c.regs[12], c.sp
-        if s % 8 or not dst_ok(sp, s, 24):
+        if s % 8 or not dst_ok(sp, s, 24) or not off_free(c, s, 24):
             return 'slot'
+        if n and not off_free(c, p, 16 * n):
+            return 'OffFreeH point'
         if n >= 59:
             return 'len'
         if n and (p % 8 or not read_ok(sp, p, 16 * n)):

@@ -31,11 +31,12 @@
 
   ## Main definitions
 
-  * `shapeOf`, `packBitsOf`, `OpenPre`, `OpenPost`, `OpenOut`, `openP`, `openD`, `OpenC`
+  * `shapeOf`, `vecPtrAt`, `BufRd`, `OpenPre`, `OpenPost`, `OpenOut`, `openP`, `openD`, `OpenC`
 -/
 
 import Rv64mcFaithful.ProofF.Keccak.Pending
 import Rv64mcFaithful.ProofF.Shared.Repr.Keccak
+import Rv64mcFaithful.ProofF.Drop.DropGlueClaimDefs
 
 namespace Rv64mc.ProofF.Keccak.Open
 
@@ -49,36 +50,51 @@ def shapeOf (regs : Reg → Word) : Model.KeccakShape := ⟨(regs .x12).toNat, (
 /-- The claim's `point` coordinates the segment kernel takes: `|point| - pack_bits`. -/
 def tailOf (c : KeccakClaim) (logSteps : Nat) : Nat := c.point.length - (logSteps - 4)
 
-/-- **`open`'s precondition**, owning nothing: the transcript `t` at `a1` (writable, its proof's blocks in use and
-not owned); the result slot at `a0` (8-aligned, writable, apart from the transcript); the claim `c` at `a4` owning
-`bsc` (in use; its 88 bytes readable, apart from the slot and the transcript); the value `v`'s limbs in `a7`, `t3`;
-and the bounds that rule out every panic. -/
+/-- The claim's `Vec` at field `o` (`point` or `weights`): its buffer pointer. -/
+def vecPtrAt (regs : Reg → Word) (m : MachineState) (o : Nat) : Word :=
+  m.getMem (regs .x14 + BitVec.ofNat 64 (o + GenF.Layouts.Vec.ptr))
+
+/-- **A claim's buffer the code reads by doublewords**: its pointer 8-aligned, its `16 n` bytes in a window. -/
+def BufRd (ptr : Word) (n : Nat) : Prop := ptr.toNat % 8 = 0 ∧ inWindow ptr (GenF.Layouts.E.byteSize * n) = true
+
+/-- **`open`'s precondition**, owning nothing: the transcript `t` at `a1` (writable, at home, its proof's blocks in
+use and not owned); the result slot at `a0` on the caller's stack (8-aligned, apart from the transcript), so that no
+allocation or free reaches it; the claim `c` at `a4` owning `bsc`: its 88-byte header on the caller's stack or inside
+a block in use (`HdrAtN`), its blocks in use and apart from the transcript, apart from the slot, its `point` and
+`weights` buffers 8-aligned and in a window; the value `v`'s limbs in `a7`, `t3`; and the bounds that rule out every
+panic. -/
 def OpenPre (env : EnvH) (t : Model.TState) (c : KeccakClaim) (bsc : List Hole) (v : E) (live own : List Hole)
     (_τ : Nat) (regs : Reg → Word) (m : MachineState) : Prop :=
   own = [] ∧ TrArg env (regs .x2) (regs .x11) t m ∧ TrLiveH env live own m (regs .x11) t ∧
     TrHomeH live (regs .x2) (regs .x11) m ∧
     SlotArg env (regs .x2) (regs .x10) (regs .x11) GenF.Layouts.ResultLayerOut.byteSize ∧
+    (regs .x2).toNat ≤ (regs .x10).toNat ∧ (regs .x10).toNat + GenF.Layouts.ResultLayerOut.byteSize ≤ 0xc0000000 ∧
     KeccakClaimAtH m (regs .x14) c bsc ∧ (∀ b ∈ bsc, b ∈ live) ∧
-    (regs .x14).toNat % 8 = 0 ∧ ReadOk env (regs .x2) (regs .x14) GenF.Layouts.KeccakClaim.byteSize ∧
+    Drop.Claim.HdrAtN live [] (regs .x2) (regs .x14).toNat GenF.Layouts.KeccakClaim.byteSize ∧
+    (∀ b ∈ bsc, ApartB (regs .x11) GenF.Layouts.Transcript.byteSize b) ∧
     Spec.Transcript.Apart (regs .x14) GenF.Layouts.KeccakClaim.byteSize (regs .x10)
       GenF.Layouts.ResultLayerOut.byteSize ∧
     Spec.Transcript.Apart (regs .x14) GenF.Layouts.KeccakClaim.byteSize (regs .x11) GenF.Layouts.Transcript.byteSize ∧
+    BufRd (vecPtrAt regs m GenF.Layouts.KeccakClaim.point) c.point.length ∧
+    BufRd (vecPtrAt regs m GenF.Layouts.KeccakClaim.weights) c.weights.length ∧
     regs .x17 = (Model.limbs v).1 ∧ regs .x28 = (Model.limbs v).2 ∧
     (regs .x13).toNat ≤ 24 ∧ 4 ≤ (regs .x12).toNat ∧ (regs .x12).toNat - 4 ≤ c.point.length ∧
     tailOf c (regs .x12).toNat < 59 ∧ (regs .x16).toNat ≤ 2 ^ tailOf c (regs .x12).toNat ∧
     25 * ((regs .x15).toNat + (regs .x16).toNat) ≤ 2 ^ (shapeOf regs).slotBits ∧ c.weights.length ≤ 1600
 
 /-- **`open`'s result, two-sided**: where `Model.openRust` has a value, the slot is `Ok` with a fresh `Vec<E>` of the
-slot's challenges, the row's 64 `E`s at `+ 0x18`, the value at `+ 0x418`, and the transcript at its next state; where
+slot's challenges, the row's 64 `E`s at `+ 0x18`, the value at `+ 0x418`, and the transcript at its next state, its
+proof where it was (so that `verify_keccak`'s second call finds the transcript at home); where
 it fails, the slot's first word is the niche and nothing is left allocated. -/
 def OpenPost (env : EnvH) (t : Model.TState) (c : KeccakClaim) (v : E) (live _own : List Hole) (_τ : Nat)
-    (regs : Reg → Word) (_m : MachineState) (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
+    (regs : Reg → Word) (m : MachineState) (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
   match (Model.openRust (shapeOf regs) c (regs .x15).toNat (regs .x16).toNat v).run t with
   | some ((slot, row, v'), t') =>
     m'.getMem (regs .x10) ≠ BitVec.ofNat 64 GenF.Layouts.ResultLayerOut.Err.tag ∧
       (∃ bufs, FreshH live live' bufs ∧ EVecAtH m' (regs .x10) (slot.map Model.limbs) bufs) ∧
       EListAtH m' (regs .x10 + 0x18#64) (row.map Model.limbs) ∧ EAtH m' (regs .x10 + 0x418#64) (Model.limbs v') ∧
-      TranscriptAtH env m' (regs .x11) t' ∧ TrLiveH env live' [] m' (regs .x11) t'
+      TranscriptAtH env m' (regs .x11) t' ∧ TrLiveH env live' [] m' (regs .x11) t' ∧
+      proofAddrH m' (regs .x11) = proofAddrH m (regs .x11)
   | none => m'.getMem (regs .x10) = BitVec.ofNat 64 GenF.Layouts.ResultLayerOut.Err.tag ∧ live' = live
 
 /-- What it writes besides its stack and the heap's free and fresh blocks: the result slot, the transcript's sponge

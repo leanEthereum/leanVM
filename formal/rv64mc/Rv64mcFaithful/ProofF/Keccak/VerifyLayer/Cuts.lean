@@ -110,12 +110,16 @@ def Base (V : Ent) (bs : List Hole) (spent : Nat) (r : Reg → Word) (M : Machin
 /-- **The transcript at the Model's state `tk`**, its proof's blocks among the entry's blocks in use, never the
 call's own (`_bs`, the call's blocks, is unused and kept so that every cut reads alike). -/
 def Tr (V : Ent) (_bs : List Hole) (tk : Model.TState) (M : MachineState) : Prop :=
-  TranscriptAtH V.env M V.tr tk ∧ TrLiveH V.env V.live [] M V.tr tk
+  TranscriptAtH V.env M V.tr tk ∧ TrLiveH V.env V.live [] M V.tr tk ∧ proofAddrH M V.tr = proofAddrH V.m V.tr
 
 /-- **A buffer of `E`s** at `ptr` of capacity `cap` holding `xs`, owning `b` (`BufH`). -/
 def EBuf (M : MachineState) (ptr : Word) (cap : Nat) (xs : List E) (b : List Hole) : Prop :=
   BufH ptr (GenF.Layouts.E.byteSize * cap) b ∧ xs.length ≤ cap ∧
     ptr.toNat + GenF.Layouts.E.byteSize * cap < 2 ^ 64 ∧ EListAt M ptr (xs.map Model.limbs)
+
+/-- `mu`'s buffer pointer, read from the claim's header. -/
+def muPtr (V : Ent) (M : MachineState) : Word :=
+  M.getMem (V.ca + BitVec.ofNat 64 (GenF.Layouts.KeccakClaim.mu + GenF.Layouts.Vec.ptr))
 
 /-- `x` holds the limbs of `e`. -/
 def LimbsIn (lo hi : Word) (e : E) : Prop := lo = (Model.limbs e).1 ∧ hi = (Model.limbs e).2
@@ -162,6 +166,12 @@ def Sl1 (V : Ent) (M : MachineState) (pcap : Nat) (pptr : Word) : Prop :=
     M.getMem (V.sl 0x50) = BitVec.ofNat 64 pcap ∧ M.getMem (V.sl 0x58) = pptr ∧
     M.getMem (V.sl 0x238) = BitVec.ofNat 64 47
 
+/-- **The product's check** (`whenChecked (require (projected + iota · Σ mu = value))`), passed or skipped at `t1`:
+carried from label 549 to the end, where the whole run's equation needs it. -/
+def PC (V : Ent) (product : List E) (t1 : Model.TState) : Prop :=
+  (Model.TM.whenChecked (Model.TM.require (Model.projectedRust V.c.mu product +
+    Model.iotaRust V.shape V.step V.c * Model.sumRust V.c.mu = V.c.value))).run t1 = some ((), t1)
+
 /-- **The product** (`next_scalars(47)`'s `Ok`): the Model's step, the vector's buffer `bP`, the transcript at `t1`. -/
 def Prod (V : Ent) (product : List E) (t1 : Model.TState) (pcap : Nat) (pptr : Word) (bP : List Hole)
     (M : MachineState) : Prop :=
@@ -187,7 +197,7 @@ def C74 (V : Ent) (c : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
     Sl1 V M pcap pptr ∧ M.getMem (V.sl 0x200) = BitVec.ofNat 64 V.shape.logSteps ∧ Masks V M ∧
     M.getMem (V.sl 0x258) = 16#64 ∧ V.t.checked ∧
     r .x20 = BitVec.ofNat 64 c ∧ r .x16 = 16#64 ∧
-    r .x21 = M.getMem (V.ca + BitVec.ofNat 64 (GenF.Layouts.KeccakClaim.mu + GenF.Layouts.Vec.ptr)) ∧
+    r .x21 = muPtr V M ∧
     r .x17 = pptr + BitVec.ofNat 64 (16 * c + 8) ∧
     LimbsIn (r .x8) (r .x24) (projAcc V.c.mu product c)
 
@@ -198,7 +208,7 @@ def J (V : Ent) (c k : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
     Prod V product t1 pcap pptr bP M ∧ Sl1 V M pcap pptr ∧
     M.getMem (V.sl 0x200) = BitVec.ofNat 64 V.shape.logSteps ∧ Masks V M ∧ M.getMem (V.sl 0x258) = 16#64 ∧
     V.t.checked ∧ r .x20 = BitVec.ofNat 64 c ∧ r .x16 = 16#64 ∧
-    r .x21 = M.getMem (V.ca + BitVec.ofNat 64 (GenF.Layouts.KeccakClaim.mu + GenF.Layouts.Vec.ptr)) ∧
+    r .x21 = muPtr V M ∧
     r .x17 = pptr + BitVec.ofNat 64 (16 * c + 8) ∧ LimbsIn (r .x8) (r .x24) (projAcc V.c.mu product c) ∧
     (k < 13 → r .x10 = 1#64 <<< c) ∧ LimbsIn (r .x25) (r .x26) (funcAcc V.c.mu c (k + 3))
 
@@ -209,13 +219,16 @@ def joinLabel : List Nat := [101, 111, 121, 131, 141, 151, 161, 171, 182, 193, 2
 def C300 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ product t1 pcap pptr bP, Base V bP (nsD 47) r M ∧ Tr V bP t1 M ∧ Prod V product t1 pcap pptr bP M ∧
     Sl1 V M pcap pptr ∧ M.getMem (V.sl 0x200) = BitVec.ofNat 64 V.shape.logSteps ∧ V.t.checked ∧
+    M.getMem (V.sl 0x258) = 16#64 ∧ r .x21 = muPtr V M ∧
     LimbsIn (r .x8) (r .x24) (Model.projectedRust V.c.mu product)
 
 /-! ## `iota` (labels 300 to 458) -/
 
-/-- **The round constants' table at `a`** (the static data's `KECCAK_RC`, 24 words). -/
+/-- **The round constants' table at `a`** (the static data's `KECCAK_RC`, 24 words): 8-aligned, its 192 bytes in a
+window (label 440 loads through it), each word the Model's. -/
 def RcTab (M : MachineState) (a : Word) : Prop :=
-  ∀ k, k < 24 → M.getMem (a + BitVec.ofNat 64 (8 * k)) = Model.keccakRCRust.getD k 0#64
+  a.toNat % 8 = 0 ∧ inWindow a 192 = true ∧
+    ∀ k, k < 24 → M.getMem (a + BitVec.ofNat 64 (8 * k)) = Model.keccakRCRust.getD k 0#64
 
 /-- **`iota`'s state** after `eq_kernel(&point[pack_bits..])`: the segments' vector (`0x210` its pointer, its block
 `bS`, `2^(point.len - pack_bits)` elements), the projected value spilled (`0x1f0` its low limb, `0x200` its high
@@ -224,8 +237,9 @@ segments' end (`sptr + 16 · 2^(point.len - pack_bits)`) at `0x230`. -/
 def Io (V : Ent) (product : List E) (t1 : Model.TState) (pcap : Nat) (pptr : Word) (bP bS : List Hole)
     (sptr : Word) (M : MachineState) : Prop :=
   Prod V product t1 pcap pptr bP M ∧ Sl1 V M pcap pptr ∧ V.t.checked ∧
-    EBuf M sptr (2 ^ (V.c.point.length - V.pb)) (Model.eqKernelRust (V.c.point.drop V.pb)) bS ∧
-    M.getMem (V.sl 0x210) = sptr ∧
+    (∃ scap, M.getMem (V.sl 0x2b0) = BitVec.ofNat 64 scap ∧
+      EBuf M sptr scap (Model.eqKernelRust (V.c.point.drop V.pb)) bS) ∧
+    M.getMem (V.sl 0x210) = sptr ∧ M.getMem (V.sl 0x258) = 16#64 ∧
     M.getMem (V.sl 0x1f0) = (Model.limbs (Model.projectedRust V.c.mu product)).1 ∧
     M.getMem (V.sl 0x200) = (Model.limbs (Model.projectedRust V.c.mu product)).2 ∧
     M.getMem (V.sl 0x228) = ~~~(BitVec.ofNat 64 V.step) ∧ RcTab M (M.getMem (V.sl 0x218)) ∧
@@ -233,16 +247,17 @@ def Io (V : Ent) (product : List E) (t1 : Model.TState) (pcap : Nat) (pptr : Wor
       GenF.Layouts.Vec.ptr)) + 8#64 ∧
     M.getMem (V.sl 0x230) = sptr + BitVec.ofNat 64 (16 * 2 ^ (V.c.point.length - V.pb))
 
-/-- **Label 421, the segment loop's head** after `seg` segments (`seg ≤ segments`): `seg` in `x25`, the cursor
+/-- **Label 421, the segment loop's head** after `seg` segments (`seg ≤ nseg`, and `seg < segments`: the count's
+exit at label 420 is taken before 421): `seg` in `x25`, the cursor
 `x16 = sptr + 16 seg`, `depth` in `x15`, the count left in `x14` (the first entry sets it in the register, the loop
 reloads it from `0x248`), `(x24, x20)` the first `seg` terms of `iota`, `x23` the weights' length, `x26 = 64`. -/
 def C421 (V : Ent) (seg : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
-  ∃ product t1 pcap pptr bP bS sptr, seg ≤ V.nseg ∧
+  ∃ product t1 pcap pptr bP bS sptr, seg ≤ V.nseg ∧ seg < V.shape.segments ∧
     Base V (bP ++ bS) (nsD 47 + ekD (V.c.point.length - V.pb)) r M ∧ Tr V (bP ++ bS) t1 M ∧
     Io V product t1 pcap pptr bP bS sptr M ∧
     r .x25 = BitVec.ofNat 64 seg ∧ r .x16 = sptr + BitVec.ofNat 64 (16 * seg) ∧
     r .x15 = BitVec.ofNat 64 V.shape.depth ∧ r .x26 = 64#64 ∧ r .x23 = BitVec.ofNat 64 V.c.weights.length ∧
-    r .x14 = BitVec.ofNat 64 (V.shape.segments - seg) ∧
+    r .x14 = BitVec.ofNat 64 (V.shape.segments - seg) ∧ r .x21 = muPtr V M ∧
     LimbsIn (r .x24) (r .x20) (iotaAcc V.shape V.step V.c seg)
 
 /-- **Label 449, the bit loop's head** at `z < 64` of segment `seg` (`seg < segments`): `C421`'s state for `seg`
@@ -258,7 +273,7 @@ def C449 (V : Ent) (seg z : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
     M.getMem (V.sl 0x250) = (Model.limbs (iotaAcc V.shape V.step V.c seg)).1 ∧
     M.getMem (V.sl 0x260) = (Model.limbs (iotaAcc V.shape V.step V.c seg)).2 ∧
     LimbsIn (r .x9) (r .x19) ((Model.eqKernelRust (V.c.point.drop V.pb)).getD seg 0) ∧
-    r .x11 = rc V.shape V.step seg ∧ r .x10 = BitVec.ofNat 64 z ∧
+    r .x11 = rc V.shape V.step seg ∧ r .x10 = BitVec.ofNat 64 z ∧ r .x21 = muPtr V M ∧
     r .x12 = M.getMem (V.ca + BitVec.ofNat 64 (GenF.Layouts.KeccakClaim.weights + GenF.Layouts.Vec.ptr)) +
       BitVec.ofNat 64 (16 * z + 8) ∧
     LimbsIn (r .x27) (r .x8) (rcAcc V.c.weights (rc V.shape V.step seg) z)
@@ -275,14 +290,14 @@ def C361 (V : Ent) (seg : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
     M.getMem (V.sl 0x250) = (Model.limbs (iotaAcc V.shape V.step V.c seg)).1 ∧
     M.getMem (V.sl 0x260) = (Model.limbs (iotaAcc V.shape V.step V.c seg)).2 ∧
     LimbsIn (r .x9) (r .x19) ((Model.eqKernelRust (V.c.point.drop V.pb)).getD seg 0) ∧
-    LimbsIn (r .x27) (r .x8) (rcAcc V.c.weights (rc V.shape V.step seg) 64)
+    LimbsIn (r .x27) (r .x8) (rcAcc V.c.weights (rc V.shape V.step seg) 64) ∧ r .x21 = muPtr V M
 
 /-- **Label 459, past `iota`**: `(x24, x20)` the whole `iota`, `mu`'s pointer `x21`. -/
 def C459 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ product t1 pcap pptr bP bS sptr,
     Base V (bP ++ bS) (nsD 47 + ekD (V.c.point.length - V.pb)) r M ∧ Tr V (bP ++ bS) t1 M ∧
     Io V product t1 pcap pptr bP bS sptr M ∧
-    r .x21 = M.getMem (V.ca + BitVec.ofNat 64 (GenF.Layouts.KeccakClaim.mu + GenF.Layouts.Vec.ptr)) ∧
+    r .x21 = muPtr V M ∧
     M.getMem (V.sl 0x258) = 16#64 ∧ LimbsIn (r .x24) (r .x20) (Model.iotaRust V.shape V.step V.c)
 
 /-- **Label 465, `E::sum(mu)`'s head** after `k < 16` elements: the cursor `x21 = mu + 16 k + 8`, the end
@@ -291,7 +306,7 @@ def C465 (V : Ent) (k : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ product t1 pcap pptr bP bS sptr, k < 16 ∧
     Base V (bP ++ bS) (nsD 47 + ekD (V.c.point.length - V.pb)) r M ∧ Tr V (bP ++ bS) t1 M ∧
     Io V product t1 pcap pptr bP bS sptr M ∧
-    r .x21 = M.getMem (V.ca + BitVec.ofNat 64 (GenF.Layouts.KeccakClaim.mu + GenF.Layouts.Vec.ptr)) +
+    r .x21 = muPtr V M +
       BitVec.ofNat 64 (16 * k + 8) ∧
     r .x10 = M.getMem (V.ca + BitVec.ofNat 64 (GenF.Layouts.KeccakClaim.mu + GenF.Layouts.Vec.ptr)) +
       BitVec.ofNat 64 264 ∧
@@ -304,8 +319,7 @@ def C1193 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ product t1 pcap pptr bP bS sptr,
     Base V (bP ++ bS) (nsD 47 + ekD (V.c.point.length - V.pb)) r M ∧ Tr V (bP ++ bS) t1 M ∧
     Io V product t1 pcap pptr bP bS sptr M ∧
-    Model.projectedRust V.c.mu product + Model.iotaRust V.shape V.step V.c * Model.sumRust V.c.mu ≠ V.c.value ∧
-    M.getMem (V.sl 0x2b0) = BitVec.ofNat 64 (2 ^ (V.c.point.length - V.pb))
+    Model.projectedRust V.c.mu product + Model.iotaRust V.shape V.step V.c * Model.sumRust V.c.mu ≠ V.c.value
 
 /-! ## The instance weights (labels 549 to 1184) -/
 
@@ -314,9 +328,7 @@ segments freed; `x9` the transcript, `x8` the result, `x18`, `x22`, `x20` the pr
 def C549 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ product t1 pcap pptr bP, Base V bP (nsD 47 + ekD (V.c.point.length - V.pb)) r M ∧ Tr V bP t1 M ∧
     Prod V product t1 pcap pptr bP M ∧
-    (Model.TM.whenChecked (Model.TM.require (Model.projectedRust V.c.mu product +
-      Model.iotaRust V.shape V.step V.c * Model.sumRust V.c.mu = V.c.value))).run t1 = some ((), t1) ∧
-    r .x9 = V.tr ∧ r .x8 = V.res ∧ r .x18 = BitVec.ofNat 64 pcap ∧ r .x22 = pptr ∧ r .x20 = 47#64 ∧
+    PC V product t1 ∧ r .x9 = V.tr ∧ r .x8 = V.res ∧ r .x18 = BitVec.ofNat 64 pcap ∧ r .x22 = pptr ∧ r .x20 = 47#64 ∧
     M.getMem (V.sl 0x1f8) = BitVec.ofNat 64 V.step ∧ M.getMem (V.sl 0x208) = BitVec.ofNat 64 V.shape.depth ∧
     M.getMem (V.sl 0x60) = V.ca
 
@@ -330,7 +342,8 @@ def Samp (t1 : Model.TState) (s : E) (t2 : Model.TState) : Prop :=
 def C627 (V : Ent) (b : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ product t1 pcap pptr bP s t2, 1 ≤ b ∧ b < 24 ∧
     Base V bP (nsD 47 + ekD (V.c.point.length - V.pb)) r M ∧ Tr V bP t2 M ∧ Prod V product t1 pcap pptr bP M ∧
-    Samp t1 s t2 ∧ LimbsIn (r .x25) (r .x26) s ∧ r .x23 = V.sl (0x2c0 + 16 * (b - 1)) ∧ r .x24 = V.sl 0x430 ∧
+    PC V product t1 ∧ Samp t1 s t2 ∧ LimbsIn (r .x25) (r .x26) s ∧ r .x21 = r .x25 ^^^ r .x26 ∧
+    r .x23 = V.sl (0x2c0 + 16 * (b - 1)) ∧ r .x24 = V.sl 0x430 ∧
     EListAt M (V.sl 0x2b0) ((powersAcc s b).map Model.limbs) ∧
     M.getMem (V.sl 0x40) = V.tr ∧ M.getMem (V.sl 0x48) = V.res ∧ M.getMem (V.sl 0x60) = V.ca ∧
     M.getMem (V.sl 0x50) = BitVec.ofNat 64 pcap ∧ M.getMem (V.sl 0x58) = pptr ∧ M.getMem (V.sl 0x238) = 47#64
@@ -339,7 +352,7 @@ def C627 (V : Ent) (b : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
 def C684 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ product t1 pcap pptr bP s t2,
     Base V bP (nsD 47 + ekD (V.c.point.length - V.pb)) r M ∧ Tr V bP t2 M ∧ Prod V product t1 pcap pptr bP M ∧
-    Samp t1 s t2 ∧ LimbsIn (r .x25) (r .x26) s ∧
+    PC V product t1 ∧ Samp t1 s t2 ∧ LimbsIn (r .x25) (r .x26) s ∧
     EListAt M (V.sl 0x2b0) ((Model.instancePowersRust s).map Model.limbs) ∧
     M.getMem (V.sl 0x40) = V.tr ∧ M.getMem (V.sl 0x48) = V.res ∧ M.getMem (V.sl 0x60) = V.ca ∧
     M.getMem (V.sl 0x50) = BitVec.ofNat 64 pcap ∧ M.getMem (V.sl 0x58) = pptr ∧ M.getMem (V.sl 0x238) = 47#64
@@ -394,18 +407,19 @@ def Consts (V : Ent) (M : MachineState) : Prop := ∀ q ∈ embedConsts, M.getMe
 def C764 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ product t1 pcap pptr bP s t2 mptr bM,
     Base V (bP ++ bM) (nsD 47 + ekD (V.c.point.length - V.pb) + alignSize 256) r M ∧ Tr V (bP ++ bM) t2 M ∧
-    Prod V product t1 pcap pptr bP M ∧ Samp t1 s t2 ∧ MuBuf V s mptr bM M ∧ r .x20 = mptr ∧
+    Prod V product t1 pcap pptr bP M ∧ PC V product t1 ∧ Samp t1 s t2 ∧ MuBuf V s mptr bM M ∧ r .x20 = mptr ∧
     EListAt M (V.sl 0x2b0) ((Model.instancePowersRust s).map Model.limbs) ∧ Copies V s copies764 M ∧
     LimbsIn (r .x11) (r .x10) ((Model.instanceWeightsRust s).getD 0 0) ∧
     M.getMem (V.sl 0x40) = V.tr ∧ M.getMem (V.sl 0x48) = V.res ∧ M.getMem (V.sl 0x60) = V.ca ∧
     M.getMem (V.sl 0x50) = BitVec.ofNat 64 pcap ∧ M.getMem (V.sl 0x58) = pptr ∧ M.getMem (V.sl 0x238) = 47#64
 
-/-- **Label 857, the instance weights' loop** at `1 ≤ i ≤ 15`: the first `i` weights in `mu`'s buffer, the cursor
+/-- **Label 857, the instance weights' loop** at `1 ≤ i < 15` (the loop tests `i ≠ 15` at its bottom, label 1092,
+and runs for `i = 1 .. 14`; the sixteenth weight is V-Y's): the first `i` weights in `mu`'s buffer, the cursor
 `x20 = mptr + 16 i + 8`, `i` in `x1`. -/
 def C857 (V : Ent) (i : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
-  ∃ product t1 pcap pptr bP s t2 mptr bM, 1 ≤ i ∧ i ≤ 15 ∧
+  ∃ product t1 pcap pptr bP s t2 mptr bM, 1 ≤ i ∧ i < 15 ∧
     Base V (bP ++ bM) (nsD 47 + ekD (V.c.point.length - V.pb) + alignSize 256) r M ∧ Tr V (bP ++ bM) t2 M ∧
-    Prod V product t1 pcap pptr bP M ∧ Samp t1 s t2 ∧ Mu0 V s mptr bM M ∧
+    Prod V product t1 pcap pptr bP M ∧ PC V product t1 ∧ Samp t1 s t2 ∧ Mu0 V s mptr bM M ∧
     r .x1 = BitVec.ofNat 64 i ∧ r .x20 = mptr + BitVec.ofNat 64 (16 * i + 8) ∧
     EListAt M mptr (((Model.instanceWeightsRust s).take i).map Model.limbs) ∧
     Copies V s copies857 M ∧ Consts V M ∧
@@ -417,20 +431,62 @@ it, write it and call `poly_eval`). -/
 def C1093 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ product t1 pcap pptr bP s t2 mptr bM,
     Base V (bP ++ bM) (nsD 47 + ekD (V.c.point.length - V.pb) + alignSize 256) r M ∧ Tr V (bP ++ bM) t2 M ∧
-    Prod V product t1 pcap pptr bP M ∧ Samp t1 s t2 ∧ Mu0 V s mptr bM M ∧
+    Prod V product t1 pcap pptr bP M ∧ PC V product t1 ∧ Samp t1 s t2 ∧ Mu0 V s mptr bM M ∧
     r .x20 = mptr + BitVec.ofNat 64 (16 * 15 + 8) ∧
     EListAt M mptr (((Model.instanceWeightsRust s).take 15).map Model.limbs) ∧ Copies V s copies857 M ∧
     M.getMem (V.sl 0x40) = V.tr ∧ M.getMem (V.sl 0x48) = V.res ∧ M.getMem (V.sl 0x60) = V.ca ∧
     M.getMem (V.sl 0x50) = BitVec.ofNat 64 pcap ∧ M.getMem (V.sl 0x58) = pptr ∧ M.getMem (V.sl 0x238) = 47#64
+
+/-- An instance weight's limb: `(index, high limb)`. -/
+def wLimb (s : E) (q : Nat × Bool) : Word :=
+  if q.2 then (Model.limbs ((Model.instanceWeightsRust s).getD q.1 0)).2
+  else (Model.limbs ((Model.instanceWeightsRust s).getD q.1 0)).1
+
+/-- **Where `kappa`'s inputs are from label 1185 on** (the layer's check, labels 1355 to 1404, reads `E::sum(mu)`
+from them): the frame slots and the callee-saved registers V-X and V-Y leave the instance weights' limbs in,
+`(offset or register, weight, high limb)`. Read off the dynamic state, checked at every visit by `capture.py`'s
+cuts `vl-mu-done` to `vl-layer`. Labels 1216, 1217 and 1238 move `x22`, `x8` and `x20` to `0x190`, `0x208`, `0x188`
+(so `0x208`, `depth`'s slot until label 791, holds `w14`'s low limb from 1217 on). -/
+def kappaSlots1185 : List (Nat × Nat × Bool) :=
+  [(0x198, 1, true), (0x1a0, 2, true), (0x1a8, 0, false), (0x1b0, 0, true), (0x1b8, 7, false), (0x1c0, 5, false),
+    (0x1c8, 6, false), (0x1d0, 7, true), (0x1d8, 5, true), (0x1e0, 6, true), (0x1e8, 9, false), (0x1f0, 9, true),
+    (0x1f8, 4, false), (0x200, 11, false), (0x218, 4, true), (0x220, 10, false), (0x228, 11, true), (0x230, 8, false),
+    (0x240, 13, false), (0x248, 10, true), (0x250, 8, true), (0x258, 12, false), (0x260, 13, true)]
+
+/-- The slots from label 1239 on: `kappaSlots1185` and the three moved. -/
+def kappaSlots : List (Nat × Nat × Bool) :=
+  kappaSlots1185 ++ [(0x188, 14, true), (0x190, 12, true), (0x208, 14, false)]
+
+/-- The registers at label 1185. -/
+def kappaRegs1185 : List (Reg × Nat × Bool) :=
+  [(.x8, 14, false), (.x9, 2, false), (.x18, 1, false), (.x19, 3, false), (.x20, 14, true), (.x21, 15, false), (.x22,
+    12, true), (.x26, 3, true), (.x27, 15, true)]
+
+/-- The registers in the fill (labels 1239 to 1266): `x20` still holds `w14`'s high limb. -/
+def kappaRegs1249 : List (Reg × Nat × Bool) :=
+  [(.x9, 2, false), (.x18, 1, false), (.x19, 3, false), (.x20, 14, true), (.x21, 15, false), (.x26, 3, true), (.x27,
+    15, true)]
+
+/-- The registers from label 1267 on (the callees keep them: callee-saved). -/
+def kappaRegs : List (Reg × Nat × Bool) :=
+  [(.x9, 2, false), (.x18, 1, false), (.x19, 3, false), (.x21, 15, false), (.x26, 3, true), (.x27, 15, true)]
+
+/-- **The slots hold the instance weights' limbs.** -/
+def KSl (V : Ent) (s : E) (tbl : List (Nat × Nat × Bool)) (M : MachineState) : Prop :=
+  ∀ q ∈ tbl, M.getMem (V.sl q.1) = wLimb s q.2
+
+/-- **The registers hold the instance weights' limbs.** -/
+def KRg (s : E) (tbl : List (Reg × Nat × Bool)) (r : Reg → Word) : Prop := ∀ q ∈ tbl, r q.1 = wLimb s q.2
 
 /-- **Label 1185, `poly_eval`'s return**: `mu`'s 16 weights written (`instanceWeightsRust s`), the value
 `polyEvalRust product s` in `(x10, x11)`. -/
 def C1185 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ product t1 pcap pptr bP s t2 mptr bM,
     Base V (bP ++ bM) (nsD 47 + ekD (V.c.point.length - V.pb) + alignSize 256) r M ∧ Tr V (bP ++ bM) t2 M ∧
-    Prod V product t1 pcap pptr bP M ∧ Samp t1 s t2 ∧ Mu0 V s mptr bM M ∧
+    Prod V product t1 pcap pptr bP M ∧ PC V product t1 ∧ Samp t1 s t2 ∧ Mu0 V s mptr bM M ∧
     EListAt M mptr ((Model.instanceWeightsRust s).map Model.limbs) ∧
     LimbsIn (r .x10) (r .x11) (Model.polyEvalRust product s) ∧
+    KSl V s kappaSlots1185 M ∧ KRg s kappaRegs1185 r ∧
     M.getMem (V.sl 0x40) = V.tr ∧ M.getMem (V.sl 0x48) = V.res ∧ M.getMem (V.sl 0x60) = V.ca ∧
     M.getMem (V.sl 0x50) = BitVec.ofNat 64 pcap ∧ M.getMem (V.sl 0x58) = pptr
 
@@ -439,7 +495,7 @@ def C1185 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
 /-- **What holds from label 1185 on**: `C1185`'s Model state, `mu` built, the value `v0 = polyEval product s`. -/
 def Mid (V : Ent) (product : List E) (t1 : Model.TState) (pcap : Nat) (pptr : Word) (bP : List Hole) (s : E)
     (t2 : Model.TState) (mptr : Word) (bM : List Hole) (M : MachineState) : Prop :=
-  Prod V product t1 pcap pptr bP M ∧ Samp t1 s t2 ∧ Mu0 V s mptr bM M ∧
+  Prod V product t1 pcap pptr bP M ∧ PC V product t1 ∧ Samp t1 s t2 ∧ Mu0 V s mptr bM M ∧
     EListAt M mptr ((Model.instanceWeightsRust s).map Model.limbs) ∧
     M.getMem (V.sl 0x40) = V.tr ∧ M.getMem (V.sl 0x48) = V.res ∧ M.getMem (V.sl 0x60) = V.ca ∧
     M.getMem (V.sl 0x50) = BitVec.ofNat 64 pcap ∧ M.getMem (V.sl 0x58) = pptr
@@ -458,8 +514,9 @@ def C1249 (V : Ent) (k : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
       BitVec.ofNat 64 (16 * k + 8) ∧
     r .x10 = eptr + BitVec.ofNat 64 (24 * k + 16) ∧
     r .x8 = eptr + BitVec.ofNat 64 (24 * V.c.point.length + 16) ∧
-    LimbsIn (r .x23) (r .x25) (Model.polyEvalRust product s) ∧
-    M.getMem (V.sl 0x238) = BitVec.ofNat 64 V.c.point.length
+    LimbsIn (r .x23) (r .x25) (Model.polyEvalRust product s) ∧ r .x11 = 1#64 ∧
+    r .x24 = BitVec.ofNat 64 V.c.point.length ∧ M.getMem (V.sl 0x238) = BitVec.ofNat 64 V.c.point.length ∧
+    KSl V s kappaSlots M ∧ KRg s kappaRegs1249 r
 
 /-- **Label 1257, `equalities` filled** (`point.map some`; an empty point allocates nothing: `eptr = 8`, `bE = []`),
 the first `sumcheck`'s arguments being set up. -/
@@ -469,7 +526,8 @@ def C1257 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
       alignSize (24 * V.c.point.length)) r M ∧ Tr V (bP ++ bM ++ bE) t2 M ∧
     Mid V product t1 pcap pptr bP s t2 mptr bM M ∧ BufH eptr (24 * V.c.point.length) bE ∧ r .x15 = eptr ∧
     OptionsAtH M eptr (V.c.point.map some) ∧ LimbsIn (r .x23) (r .x25) (Model.polyEvalRust product s) ∧
-    r .x24 = BitVec.ofNat 64 V.c.point.length ∧ M.getMem (V.sl 0x238) = BitVec.ofNat 64 V.c.point.length
+    r .x24 = BitVec.ofNat 64 V.c.point.length ∧ M.getMem (V.sl 0x238) = BitVec.ofNat 64 V.c.point.length ∧
+    KSl V s kappaSlots M ∧ KRg s kappaRegs1249 r
 
 /-- **The first `sumcheck`'s `Ok`**: the Model's step from `t2` on `polyEval product s`, degree 3, the claim's
 point. -/
@@ -484,6 +542,7 @@ def C1267 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ product t1 pcap pptr bP s t2 mptr bM eptr bE,
     Mid V product t1 pcap pptr bP s t2 mptr bM M ∧ BufH eptr (24 * V.c.point.length) bE ∧
     M.getMem (V.sl 0x210) = eptr ∧ M.getMem (V.sl 0x238) = BitVec.ofNat 64 V.c.point.length ∧ r .x20 = V.tr ∧
+    KSl V s kappaSlots M ∧ KRg s kappaRegs r ∧
     match (Model.TM.sumcheck (Model.polyEvalRust product s) 3 (V.c.point.map some)).run t2 with
     | some ((point, v1), t3) => ∃ bPt, Base V (bP ++ bM ++ bE ++ bPt) (nsD 47 + ekD (V.c.point.length - V.pb) +
           alignSize 256 + alignSize (24 * V.c.point.length) + scD V.c.point.length) r M ∧
@@ -529,7 +588,7 @@ def C1351 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
     Tr V (bP ++ bM ++ bE ++ bPt ++ bL ++ bT ++ bZ ++ bN) t5 M ∧
     Bufs V point lp tt v2 cpt bPt bL bT bZ bN r M ∧ M.getMem (V.sl 0x238) = BitVec.ofNat 64 V.c.point.length ∧
     Model.atLocalRust V.c.weights (Model.eqKernelRust (lp.take 6)) (Model.eqKernelRust (lp.drop 6)) = some al ∧
-    LimbsIn (r .x10) (r .x11) al
+    LimbsIn (r .x10) (r .x11) al ∧ r .x23 = BitVec.ofNat 64 cpt ∧ KSl V s kappaSlots M ∧ KRg s kappaRegs r
 
 /-- **Label 1589, `sample`'s call**: the layer's check passed (or was skipped), `x21` the transcript, the buffers. -/
 def C1589 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
@@ -544,7 +603,7 @@ def C1589 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
     Base V (bP ++ bM ++ bE ++ bPt ++ bL ++ bT ++ bZ ++ bN) (spentL V) r M ∧
     Tr V (bP ++ bM ++ bE ++ bPt ++ bL ++ bT ++ bZ ++ bN) t5 M ∧
     Bufs V point lp tt v2 cpt bPt bL bT bZ bN r M ∧ M.getMem (V.sl 0x238) = BitVec.ofNat 64 V.c.point.length ∧
-    r .x21 = V.tr ∧ r .x22 = pptr
+    r .x21 = V.tr ∧ r .x22 = pptr ∧ r .x23 = BitVec.ofNat 64 cpt
 
 /-- **Label 1444, `KeccakLayer`**: the layer's check failed on the checked transcript; every buffer still to free.
 -/
@@ -558,7 +617,9 @@ def C1444 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
       Model.TM.require (atLocal * (Model.sumRust (Model.instanceWeightsRust s) * tt.getD 0 0 +
         (Model.sumRust (Model.instanceWeightsRust s) + tt.getD 1 0) * tt.getD 2 0) = v2))).run t5 = none ∧
     Base V (bP ++ bM ++ bE ++ bPt ++ bL ++ bT ++ bZ ++ bN) (spentL V) r M ∧
-    Bufs V point lp tt v2 cpt bPt bL bT bZ bN r M ∧ r .x20 = V.res
+    Bufs V point lp tt v2 cpt bPt bL bT bZ bN r M ∧ r .x20 = V.res ∧ r .x18 = BitVec.ofNat 64 pcap ∧
+    M.getMem (V.sl 0x238) = BitVec.ofNat 64 V.c.point.length ∧
+    r .x22 = pptr ∧ r .x23 = BitVec.ofNat 64 cpt
 
 /-! ## The `Ok` path's tail (labels 1589 to 1736) -/
 
@@ -576,7 +637,9 @@ def C1658 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
     Bufs V point lp tt v2 cpt bPt bL bT bZ bN r M ∧
     KeccakClaimAtH M V.res c' (bM ++ bPt ++ bW) ∧
     (∃ xs : List E, EVecAtH M (V.sl 0x440) (xs.map Model.limbs) bX) ∧ r .x19 = V.res ∧
-    r .x9 = 0xa0002008#64 ∧ r .x18 = 0xa0002010#64 ∧ r .x22 = pptr ∧ r .x8 = M.getMem (V.sl 0x448)
+    r .x9 = 0xa0002008#64 ∧ r .x18 = 0xa0002010#64 ∧ r .x22 = pptr ∧ r .x8 = M.getMem (V.sl 0x448) ∧
+    r .x13 = M.getMem (V.sl 0x440) ∧ r .x26 = M.getMem (V.sl 0x150) ∧ r .x23 = BitVec.ofNat 64 cpt ∧
+    M.getMem (V.sl 0x238) = BitVec.ofNat 64 V.c.point.length
 
 /-! ## The error paths' drops (labels 1444 to 1571) and the epilogue -/
 
@@ -591,15 +654,17 @@ def C1487 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ bP bM bE pcap pptr eptr, ErrSt V (bP ++ bM ++ bE) (nsD 47 + ekD (V.c.point.length - V.pb) + alignSize 256 +
       alignSize (24 * V.c.point.length)) r M ∧
     BufH pptr (16 * pcap) bP ∧ M.getMem (V.sl 0x50) = BitVec.ofNat 64 pcap ∧ M.getMem (V.sl 0x58) = pptr ∧
+    M.getMem (V.sl 0x8) = 0xa0002008#64 ∧ M.getMem (V.sl 0x10) = 0xa0002010#64 ∧
     (∃ mptr, M.getMem (V.sl 0x38) = mptr ∧ BufH mptr 256 bM) ∧
     BufH eptr (24 * V.c.point.length) bE ∧ M.getMem (V.sl 0x210) = eptr ∧
-    M.getMem (V.sl 0x238) = BitVec.ofNat 64 V.c.point.length
+    M.getMem (V.sl 0x238) = BitVec.ofNat 64 V.c.point.length ∧ r .x22 = 0xffffffffffffffff#64
 
 /-- **Label 1497, the second `sumcheck`'s `Err` forwarded**: the point too (`x23` cap, `x24` ptr). -/
 def C1497 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ bP bM bE bPt pcap pptr eptr, ErrSt V (bP ++ bM ++ bE ++ bPt) (nsD 47 + ekD (V.c.point.length - V.pb) +
       alignSize 256 + alignSize (24 * V.c.point.length) + scD V.c.point.length) r M ∧
     BufH pptr (16 * pcap) bP ∧ M.getMem (V.sl 0x50) = BitVec.ofNat 64 pcap ∧ M.getMem (V.sl 0x58) = pptr ∧
+    M.getMem (V.sl 0x8) = 0xa0002008#64 ∧ M.getMem (V.sl 0x10) = 0xa0002010#64 ∧
     (∃ mptr, M.getMem (V.sl 0x38) = mptr ∧ BufH mptr 256 bM) ∧
     BufH eptr (24 * V.c.point.length) bE ∧ M.getMem (V.sl 0x210) = eptr ∧
     BufH (r .x24) (16 * (r .x23).toNat) bPt ∧ M.getMem (V.sl 0x238) = BitVec.ofNat 64 V.c.point.length
@@ -609,17 +674,21 @@ def C1508 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ bP bM bE bPt bL pcap pptr eptr, ErrSt V (bP ++ bM ++ bE ++ bPt ++ bL) (nsD 47 + ekD (V.c.point.length - V.pb) +
       alignSize 256 + alignSize (24 * V.c.point.length) + scD V.c.point.length + scD 11) r M ∧
     BufH pptr (16 * pcap) bP ∧ M.getMem (V.sl 0x50) = BitVec.ofNat 64 pcap ∧ M.getMem (V.sl 0x58) = pptr ∧
+    M.getMem (V.sl 0x8) = 0xa0002008#64 ∧ M.getMem (V.sl 0x10) = 0xa0002010#64 ∧
     (∃ mptr, M.getMem (V.sl 0x38) = mptr ∧ BufH mptr 256 bM) ∧
     BufH eptr (24 * V.c.point.length) bE ∧ M.getMem (V.sl 0x210) = eptr ∧
-    (∃ pp cp, M.getMem (V.sl 0x170) = pp ∧ BufH pp (16 * cp) bPt) ∧
+    (∃ pp cp, M.getMem (V.sl 0x170) = pp ∧ BufH pp (16 * cp) bPt ∧ r .x23 = BitVec.ofNat 64 cp) ∧
+    r .x10 = 0xffffffffffffffff#64 ∧
     (∃ cl lptr, M.getMem (V.sl 0x178) = BitVec.ofNat 64 cl ∧ M.getMem (V.sl 0x180) = lptr ∧ BufH lptr (16 * cl) bL) ∧
     M.getMem (V.sl 0x238) = BitVec.ofNat 64 V.c.point.length
 
 /-- **The ladder** (labels 1519, 1529, 1539, 1561): from the step `n` on (`n = 3` from 1519: `local`, then the
 point, then `equalities` and `mu`, then `product`), the blocks still to free; `x20` `local`'s capacity, `x23` the
-point's, `x19` the point's length, `x18` the product's capacity, `x22` its pointer, `x9` the `HoleList`. -/
+point's, `x19` the point's length, `x18` the product's capacity, `x22` its pointer; above the last step `x8` the
+allocator's static and `x9` its `HoleList` (label 1561 is also entered from 557 and 1213 with other `x8`, `x9`,
+and sets its own from `ALLOCATOR`). -/
 def Ladder (V : Ent) (n : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
-  ∃ bs spent, ErrSt V bs spent r M ∧ r .x9 = 0xa0002010#64 ∧
+  ∃ bs spent, ErrSt V bs spent r M ∧ (n ≠ 0 → r .x8 = 0xa0002008#64 ∧ r .x9 = 0xa0002010#64) ∧
     (∃ pcap bP,
     M.getMem (V.sl 0x50) = BitVec.ofNat 64 pcap ∧ r .x18 = BitVec.ofNat 64 pcap ∧ r .x22 = M.getMem (V.sl 0x58) ∧
       BufH (r .x22) (16 * pcap) bP ∧

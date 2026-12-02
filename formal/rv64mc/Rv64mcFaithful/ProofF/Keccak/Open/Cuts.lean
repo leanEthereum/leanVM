@@ -16,7 +16,7 @@
 
   ## Main definitions
 
-  * `Ctx`, `Fr`, `Al`, `Kept`, `Masks`, `Hp`, `rowSeg`, `rowLane`, `rowInner`, `pieces`
+  * `Ctx`, `Fr`, `Al`, `Kept`, `Masks`, `Hp`, `Tr0`, `WAt`, `rowSeg`, `rowLane`, `rowInner`, `pieces`
   * `FillAt`, `SumAt`, `LoopsAt`, `SegAt`, `LaneAt`, `InnerAt`, `LatchAt`, `OkAt`, `ErrAt`
 -/
 
@@ -143,6 +143,8 @@ def Hp (X : Ctx) (M : MachineState) (lv : List Hole) (δ : Nat) : Prop :=
 /-- The equalities' block `eqb` at `x27`, fresh, with the blocks in use `eqb :: live`. -/
 def EqB (X : Ctx) (r : Reg → Word) (M : MachineState) (eqb : Hole) : Prop :=
   eqb.addr = (r .x27).toNat ∧ eqb.size = X.a24 ∧ eqb ∉ X.live ∧ Hp X M (eqb :: X.live) X.a24 ∧
+    ApartB (X.regs .x11) GenF.Layouts.Transcript.byteSize eqb ∧
+    ApartB (proofAddrH X.m (X.regs .x11)) GenF.Layouts.Proof.byteSize eqb ∧
     r .x26 = BitVec.ofNat 64 X.sb ∧ r .x25 = BitVec.ofNat 64 (24 * X.sb)
 
 /-- The masks the loops keep in the frame (labels 183 to 191) and the four class masks in registers. -/
@@ -157,17 +159,23 @@ def Masks (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
 
 /-! ## Before `sumcheck` -/
 
+/-- **The transcript before `sumcheck`**: at the entry's state, its proof's blocks the entry's, its proof where it
+was. -/
+def Tr0 (X : Ctx) (M : MachineState) : Prop :=
+  TranscriptAtH X.env M (X.regs .x11) X.t ∧ TrLiveH X.env X.live [] M (X.regs .x11) X.t ∧
+    proofAddrH M (X.regs .x11) = proofAddrH X.m (X.regs .x11)
+
 /-- **The fill loop's head** (label 65), `k` tags written: `x10` at tag `k < slotBits`, `x11` at the last. -/
 def FillAt (X : Ctx) (k : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
-  Fr X r M ∧ Al X M ∧ Kept X r ∧ r .x8 = 0xa0002008#64 ∧ TranscriptAtH X.env M (X.regs .x11) X.t ∧
+  Fr X r M ∧ Al X M ∧ Kept X r ∧ r .x8 = 0xa0002008#64 ∧ Tr0 X M ∧
     (∃ eqb, EqB X r M eqb) ∧ k < X.sb ∧ r .x10 = r .x27 + BitVec.ofNat 64 (24 * k) ∧
     r .x11 = r .x27 + BitVec.ofNat 64 (24 * (X.sb - 1)) ∧
     ∀ j < k, M.getMem (r .x27 + BitVec.ofNat 64 (24 * j)) = 0#64
 
 /-- **`sumcheck`'s set-up** (label 69): the equalities `vec![None; slotBits]` at `x27`. -/
 def SumAt (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
-  Fr X r M ∧ Al X M ∧ Kept X r ∧ TranscriptAtH X.env M (X.regs .x11) X.t ∧ (∃ eqb, EqB X r M eqb) ∧
-    OptionsAtH M (r .x27) (List.replicate X.sb none)
+  Fr X r M ∧ Al X M ∧ Kept X r ∧ Tr0 X M ∧ (∃ eqb, EqB X r M eqb) ∧
+    OptionsAtH M (r .x27) (List.replicate X.sb none) ∧ KeccakClaimAtH M (X.regs .x14) X.c X.bsc
 
 /-- **`sumcheck` failed** (label 1851): its `Err` in the frame (the niche at `0x2f0`), the error's words in `x10`,
 `x9`, `x8`, the equalities still to free. -/
@@ -189,11 +197,13 @@ def Mid (X : Ctx) (slot : List E) (v' : E) (t' : Model.TState) (M : MachineState
     EVecAtH M (X.at_ 0x6f0) ((Model.eqKernelRust slot).map Model.limbs) bT ∧
     (∀ b ∈ bS, b ∉ X.live ∧ b.stop ≤ X.τ + X.a24 + scD X.sb) ∧ (∀ b ∈ bSeg ++ bT, b ∉ X.live) ∧
     Hp X M (bT ++ bSeg ++ bS ++ X.live) (X.a24 + scD X.sb + ekD (X.c.point.length - X.pb) + ekD X.sb) ∧
-    TranscriptAtH X.env M (X.regs .x11) t' ∧ TrLiveH X.env X.live [] M (X.regs .x11) t'
+    TranscriptAtH X.env M (X.regs .x11) t' ∧ TrLiveH X.env X.live [] M (X.regs .x11) t' ∧
+    proofAddrH M (X.regs .x11) = proofAddrH X.m (X.regs .x11)
 
 /-- **The loops' set-up** (label 123): `Mid`, the row zero. -/
 def LoopsAt (X : Ctx) (slot : List E) (v' : E) (t' : Model.TState) (r : Reg → Word) (M : MachineState) : Prop :=
-  Fr X r M ∧ Al X M ∧ ∃ bS bSeg bT, Mid X slot v' t' M bS bSeg bT ∧
+  Fr X r M ∧ Al X M ∧ r .x22 = X.regs .x14 ∧ KeccakClaimAtH M (X.regs .x14) X.c X.bsc ∧
+    (∃ bS bSeg bT, Mid X slot v' t' M bS bSeg bT) ∧
     EListAtH M (X.at_ 0x2f0) ((List.replicate 64 (0 : E)).map Model.limbs)
 
 /-- The loops' cursors in the frame (labels 130 to 165): the kernels' pointers and lengths, the weights' pointer, the
@@ -206,9 +216,17 @@ def Hd (X : Ctx) (M : MachineState) : Prop :=
     M.getMem (X.at_ 0x48) = M.getMem (X.at_ 0x70) + BitVec.ofNat 64 (16 * min 64 X.W.length) ∧
     M.getMem (X.at_ 0x50) = BitVec.ofNat 64 (X.W.length - min 64 X.W.length)
 
-/-- What every loop cut keeps: `Mid`, `Hd`, `Masks`, `x8`'s and the saved frame. -/
+/-- **The weights the loops read**, at their pointer in `0x70`: holding `W`, 8-aligned, inside the heap (the
+weights' buffer is a block in use), so that no store into the frame reaches them. -/
+def WAt (X : Ctx) (M : MachineState) : Prop :=
+  let P := M.getMem (X.at_ 0x70)
+  EListAtH M P (X.W.map Model.limbs) ∧ X.env.alloc.bottom ≤ P.toNat ∧ P.toNat + 16 * X.W.length ≤ X.env.alloc.top ∧
+    P.toNat % 8 = 0
+
+/-- What every loop cut keeps: `Mid`, `Hd`, `WAt`, `Masks` and the saved frame. -/
 def Loop (X : Ctx) (slot : List E) (v' : E) (t' : Model.TState) (r : Reg → Word) (M : MachineState) : Prop :=
-  Fr X r M ∧ Al X M ∧ Hd X M ∧ Masks X r M ∧ (∃ bS bSeg bT, Mid X slot v' t' M bS bSeg bT) ∧ X.W ≠ []
+  Fr X r M ∧ Al X M ∧ Hd X M ∧ WAt X M ∧ Masks X r M ∧ (∃ bS bSeg bT, Mid X slot v' t' M bS bSeg bT) ∧
+    X.W ≠ []
 
 /-- **A segment's body** (label 201): segment `seg < count` in `x12`, the row after `seg` segments; the remaining
 `Masks` registers `x5`, `x6`, `x17`. -/
