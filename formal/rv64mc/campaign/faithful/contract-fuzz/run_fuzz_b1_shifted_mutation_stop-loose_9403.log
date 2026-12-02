@@ -1,0 +1,11 @@
+FAIL shifted stop halt2 no room False
+FAIL shifted stop halt2 no room False
+FAIL shifted stop halt2 no room False
+FAIL shifted stop halt2 no room False
+FAIL shifted stop halt2 no room False
+FAIL shifted stop halt2 no room False
+FAIL shifted stop halt2 no room False
+FAIL shifted stop halt2 no room False
+FAIL shifted stop halt2 no room False
+FAIL shifted stop halt2 no room False
+fuzz_b1 shifted n=200 seed=9403 mutation=stop-loose: FAIL=10 ok n=0=64 ok n=1=30 ok n=2=95
