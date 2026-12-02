@@ -19,7 +19,7 @@ public import VCVio.OracleComp.QueryTracking.WriterCost
 # The stack's commitment
 
 * `commitSpec`: the stack's commitment (`commitStack`), from a start that is never invalid to any
-  postcondition `Post` created at the root, and `commitSpec_D`, its invalid state right after the
+  postcondition `Post` created at the root, and `commitSpec_invalid`, its invalid state right after the
   root;
 * `commitStack_after_ret`: its runs that return are one commitment of level 0's shape.
 -/
@@ -46,7 +46,7 @@ noncomputable def commitSpec (Post : Unit → List Ev → Prop) (logN logInvRate
       exact Spec.commitP _ _ (fun _ _ h _ ↦ h.elim) hT
 
 /-- The invalid state of the stack's root, right after it: the postcondition. -/
-theorem commitSpec_D (Post : Unit → List Ev → Prop) {logN logInvRate : ℕ} (hT : T ≤ εmax)
+theorem commitSpec_invalid (Post : Unit → List Ev → Prop) {logN logInvRate : ℕ} (hT : T ≤ εmax)
     {level : Whir.Level} {rest : List Whir.Level}
     (hc : Whir.ladder logN logInvRate = some (level :: rest)) (h₀ : List Ev) (e : Ev) :
     (commitSpec Post logN logInvRate hT).Invalid h₀ [e] ↔ Post () (h₀ ++ [e]) := by
@@ -54,7 +54,7 @@ theorem commitSpec_D (Post : Unit → List Ev → Prop) {logN logInvRate : ℕ} 
       some (level :: rest, [], [e]) := by
     rw [hc]
     exact VerifierProgram.retSplit_of_after (VerifierProgram.ret (level :: rest)) [] [e] rfl
-  rw [commitSpec, Spec.bind_D, Spec.bindD_after hs (List.cons_ne_nil _ _)]
+  rw [commitSpec, Spec.bind_invalid, Spec.bindInvalid_after hs (List.cons_ne_nil _ _)]
   simp only [List.append_nil]
   rfl
 

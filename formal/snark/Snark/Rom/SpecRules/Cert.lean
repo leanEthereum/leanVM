@@ -104,7 +104,7 @@ noncomputable def _root_.Iop.Spec.toCert (S : Spec P (fun _ ↦ False) (fun b _ 
   final hl ha hD := by simpa using S.post (reach_nil_iff.2 hl) ha hD
 
 /-- The invalid state of the certificate is the specification's from the empty history. -/
-theorem _root_.Iop.Spec.toCert_D (S : Spec P (fun _ ↦ False) (fun b _ ↦ b = false) εmax L 0) :
+theorem _root_.Iop.Spec.toCert_invalid (S : Spec P (fun _ ↦ False) (fun b _ ↦ b = false) εmax L 0) :
     S.toCert.Invalid = S.Invalid [] := rfl
 
 open Classical in

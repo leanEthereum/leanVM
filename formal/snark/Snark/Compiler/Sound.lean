@@ -233,7 +233,7 @@ noncomputable def _root_.Iop.Spec.anchor {p : VerifierProgram α}
 
 /-- The anchored invalid state is the invalid state past the start of a run from the empty
 history. -/
-theorem _root_.Iop.Spec.anchor_D {p : VerifierProgram α}
+theorem _root_.Iop.Spec.anchor_invalid {p : VerifierProgram α}
     {Post : α → List Ev → Prop} {εmax L T : ℝ≥0∞}
     (S : Spec p (fun _ ↦ False) Post εmax L T) (h₀ l : List Ev) :
     S.anchor.Invalid h₀ l ↔ S.Invalid h₀ l ∧ h₀ = [] ∧ l ≠ [] := Iff.rfl
@@ -274,10 +274,10 @@ noncomputable def _root_.Iop.PolyCommitment.rootSpec (hC : C.Sound) {μ R : ℕ}
   Spec.congr (hC.commit_eq hadm).symm (Spec.commitP _ _ (fun _ _ h _ ↦ h.elim) hT)
 
 /-- The invalid state of the root, right after it: the postcondition. -/
-theorem _root_.Iop.PolyCommitment.rootSpec_D (hC : C.Sound) {μ R : ℕ} (hadm : C.Admissible μ R)
+theorem _root_.Iop.PolyCommitment.rootSpec_invalid (hC : C.Sound) {μ R : ℕ} (hadm : C.Admissible μ R)
     (Post : Unit → List Ev → Prop) {εmax T : ℝ≥0∞} (hT : T ≤ εmax) (h₀ : List Ev) (e : Ev) :
     (rootSpec hC hadm Post hT).Invalid h₀ [e] ↔ Post () (h₀ ++ [e]) := by
-  rw [rootSpec, Spec.congr_D]
+  rw [rootSpec, Spec.congr_invalid]
   exact Iff.rfl
 
 end
@@ -444,14 +444,14 @@ theorem openingClaims_retSplit_root {e : Ev} (hce : (C.commit μ R).after [e] = 
 include hC hadm hP in
 /-- **The invalid state right after the root** is the root's: wherever the root's commitment `e`
 leaves the root alone. -/
-theorem prefixSpec_D (hL : L ≤ ε) (hε : C.err ≤ ε) {h₀ : List Ev} {e : Ev}
+theorem prefixSpec_invalid (hL : L ≤ ε) (hε : C.err ≤ ε) {h₀ : List Ev} {e : Ev}
     (hce : (C.commit μ R).after [e] = some (.ret ()))
     (hpost : RootInvalid C μ R (commits (h₀ ++ [e]))) :
     (prefixSpec hC hadm P hP hL hε).Invalid h₀ [e] := by
-  rw [prefixSpec, Spec.congr_D]
-  refine (Spec.bindD_some (VerifierProgram.retSplit_self hce)).2
+  rw [prefixSpec, Spec.congr_invalid]
+  refine (Spec.bindInvalid_some (VerifierProgram.retSplit_self hce)).2
     ⟨fun _ ↦ ?_, Spec.start_invalid _ _ hpost⟩
-  exact (rootSpec_D hC hadm _ _ h₀ e).2 hpost
+  exact (rootSpec_invalid hC hadm _ _ h₀ e).2 hpost
 
 end Prefix
 

@@ -90,14 +90,14 @@ def Spec.retInv (S : Spec p Pre Post εmax L T) (Q : α → Prop)
   bound := S.bound
 
 /-- The invalid state of a weakened specification is unchanged. -/
-theorem Spec.mono_D {Pre' : List Ev → Prop} {Post' : α → List Ev → Prop} {εmax' L' T' : ENNReal}
+theorem Spec.mono_invalid {Pre' : List Ev → Prop} {Post' : α → List Ev → Prop} {εmax' L' T' : ENNReal}
     (S : Spec p Pre Post εmax L T) (hPre : ∀ h, Pre' h → Pre h)
     (hPost : ∀ a h, Post a h → Post' a h) (hε : εmax ≤ εmax') (hL : L ≤ L') (hT : T' ≤ T) :
     (S.mono hPre hPost hε hL hT).Invalid = S.Invalid := rfl
 
 /-- The invalid state of a specification transported along an equality of programs is
 unchanged. -/
-theorem Spec.congr_D {p' : VerifierProgram α} (h : p = p') (S : Spec p Pre Post εmax L T) :
+theorem Spec.congr_invalid {p' : VerifierProgram α} (h : p = p') (S : Spec p Pre Post εmax L T) :
     (S.congr h).Invalid = S.Invalid := by
   subst h; rfl
 

@@ -315,7 +315,7 @@ example {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds X)
 def toyProg : VerifierProgram Bool := .read fun x ↦ .sample fun c ↦ .ret (decide (c = x))
 
 /-- The invalid state: the history is empty or is one scalar (the challenge is still to come). -/
-def toyD (h : List Ev) : Prop := h = [] ∨ ∃ x, h = [Ev.read x]
+def toyInvalid (h : List Ev) : Prop := h = [] ∨ ∃ x, h = [Ev.read x]
 
 theorem toy_after_nil : toyProg.after [] = some toyProg := by simp [VerifierProgram.after]
 
@@ -323,7 +323,7 @@ theorem toy_after_read (x : E) :
     toyProg.after [Ev.read x] = some (.sample fun c ↦ .ret (decide (c = x))) := by
   simp [toyProg, VerifierProgram.after]
 
-theorem toy_after_of_toyD {h : List Ev} {p : VerifierProgram Bool} (hD : toyD h)
+theorem toy_after_of_toyInvalid {h : List Ev} {p : VerifierProgram Bool} (hD : toyInvalid h)
     (ha : toyProg.after h = some p) :
     p = toyProg ∨ ∃ x, p = .sample fun c ↦ .ret (decide (c = x)) := by
   rcases hD with rfl | ⟨x, rfl⟩
@@ -333,13 +333,13 @@ theorem toy_after_of_toyD {h : List Ev} {p : VerifierProgram Bool} (hD : toyD h)
     exact Or.inr ⟨x, (Option.some.inj ha).symm⟩
 
 theorem toy_esc (x : E) :
-    esc toyD [Ev.read x] (.sample fun c ↦ .ret (decide (c = x))) =
+    esc toyInvalid [Ev.read x] (.sample fun c ↦ .ret (decide (c = x))) =
       (Fintype.card E : ℝ≥0∞)⁻¹ := by
   rw [esc_sample]
-  have hpt : ∀ c : E, esc toyD ([Ev.read x] ++ [Ev.sample c]) (.ret (decide (c = x))) =
+  have hpt : ∀ c : E, esc toyInvalid ([Ev.read x] ++ [Ev.sample c]) (.ret (decide (c = x))) =
       if c = x then 1 else 0 := by
     intro c
-    have hD : ¬ toyD [Ev.read x, Ev.sample c] := by
+    have hD : ¬ toyInvalid [Ev.read x, Ev.sample c] := by
       rintro (h | ⟨y, h⟩) <;> simp at h
     by_cases hc : c = x
     · subst hc
@@ -350,7 +350,7 @@ theorem toy_esc (x : E) :
 /-- The invalid-state certificate of the tiny program: a group leaves the invalid state only if
 the challenge hits the scalar. -/
 noncomputable def toyCert : Cert toyProg where
-  Invalid := toyD
+  Invalid := toyInvalid
   ε := fun _ ↦ (Fintype.card E : ℝ≥0∞)⁻¹
   read := by
     intro h k x _ ha hD
@@ -359,10 +359,10 @@ noncomputable def toyCert : Cert toyProg where
     · rw [toy_after_read] at ha; cases ha
   grind := by
     intro h b k _ ha hD
-    rcases toy_after_of_toyD hD ha with h1 | ⟨x, h1⟩ <;> cases h1
+    rcases toy_after_of_toyInvalid hD ha with h1 | ⟨x, h1⟩ <;> cases h1
   commit := by
     intro h ht w k word _ ha _ hD
-    rcases toy_after_of_toyD hD ha with h1 | ⟨x, h1⟩ <;> cases h1
+    rcases toy_after_of_toyInvalid hD ha with h1 | ⟨x, h1⟩ <;> cases h1
   group := by
     intro h p _ _ ha hp hD
     rcases hD with rfl | ⟨x, rfl⟩
@@ -374,7 +374,7 @@ noncomputable def toyCert : Cert toyProg where
       exact le_of_eq (toy_esc x)
   final := by
     intro h _ ha hD
-    rcases toy_after_of_toyD hD ha with h1 | ⟨x, h1⟩ <;> cases h1
+    rcases toy_after_of_toyInvalid hD ha with h1 | ⟨x, h1⟩ <;> cases h1
 
 /-- The trivial invalid-state predicate is not a certificate: the accepting verdict refutes it. -/
 theorem not_cert_of_always_invalid : ¬ ∃ C : Cert toyProg, ∀ h, C.Invalid h := by
@@ -546,7 +546,7 @@ example {P : VerifierProgram Bool} {εmax L : ENNReal}
     (S : Spec P (fun _ ↦ False) (fun b _ ↦ b = false) εmax L 0)
     (hstart : S.Invalid [] [] → S.V [] [] ≤ εmax) (h : List Ev) :
     (2 : ENNReal)⁻¹ ^ grindBits h * S.toCert.ε h ≤ εmax ∧ S.toCert.Invalid = S.Invalid [] :=
-  ⟨S.toCert_bound hstart h, S.toCert_D⟩
+  ⟨S.toCert_bound hstart h, S.toCert_invalid⟩
 
 /-! ## A program and its certificate -/
 
@@ -619,13 +619,13 @@ theorem cert_bound (h : List Ev) :
   (spec.toCertOfEntry_bound zero_le h).trans_eq ε0_eq
 
 /-- The certificate's invalid state holds at the start. -/
-theorem cert_D_nil : cert.Invalid [] := by
+theorem cert_invalid_nil : cert.Invalid [] := by
   rw [cert, Spec.toCertOfEntry_invalid]
   exact spec.start_invalid [] rfl
 
 /-- The certificate's invalid state holds after the prover's scalar. -/
-theorem cert_D_read (x : E) : cert.Invalid [Ev.read x] :=
-  cert.read (h := []) x .nil (by simp [prog, readScalar, after]; rfl) cert_D_nil
+theorem cert_invalid_read (x : E) : cert.Invalid [Ev.read x] :=
+  cert.read (h := []) x .nil (by simp [prog, readScalar, after]; rfl) cert_invalid_nil
 
 /-! ## The continuation error is charged at returns in an invalid state -/
 

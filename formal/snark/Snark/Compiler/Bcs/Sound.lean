@@ -58,7 +58,7 @@ theorem extractorTransfer_holds : ExtractorTransfer := by
       finalQuery := hfq
       Good := Good
       cert := fun x ↦ Bcs.cert (St x) (S x) (hS2 x)
-      cert_nil := fun x ↦ Bcs.cert_D_nil (St x) (S x) (hS2 x)
+      cert_nil := fun x ↦ Bcs.cert_invalid_nil (St x) (S x) (hS2 x)
       cert_bound := fun x h ↦ Bcs.cert_bound (St x) (S x) (hS2 x) (hε x) (hSt x) (hS1 x)
         (fun _ hr ↦ grindBits_le_of_reachable (hres x).grindBits hr) h
       extract_good := hext }

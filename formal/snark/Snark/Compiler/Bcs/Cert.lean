@@ -155,7 +155,7 @@ variable {x : X} {E : List Ev → Option (W x)} (St : StateFunction (I.accepts x
 open Classical in
 /-- **The invalid state**: the state `0` until `E` finds a witness, `S`'s invalid state from then
 on. -/
-noncomputable def certD (h : List Ev) : Prop :=
+noncomputable def certInvalid (h : List Ev) : Prop :=
   if Ext I x E h then S.Invalid [] h else ¬ St.St h
 
 open Classical in
@@ -176,10 +176,10 @@ theorem accepts_reach {h : List Ev} (hr : (I.verifier x).Reachable h) : (I.accep
 
 include hfirst in
 /-- A prover move preserves the invalid state. -/
-theorem certD_move {h : List Ev} {e : Ev} (hr : (I.verifier x).Reachable (h ++ [e]))
-    (he : EndsMove [e]) (hS : S.Invalid [] h → S.Invalid [] (h ++ [e])) (hD : certD (E := E) St S h) :
-    certD (E := E) St S (h ++ [e]) := by
-  unfold certD at hD ⊢
+theorem certInvalid_move {h : List Ev} {e : Ev} (hr : (I.verifier x).Reachable (h ++ [e]))
+    (he : EndsMove [e]) (hS : S.Invalid [] h → S.Invalid [] (h ++ [e])) (hD : certInvalid (E := E) St S h) :
+    certInvalid (E := E) St S (h ++ [e]) := by
+  unfold certInvalid at hD ⊢
   by_cases hE : Ext I x E h
   · rw [ite_eq_left hE] at hD
     rw [ite_eq_left (hE.append _)]
@@ -195,37 +195,37 @@ theorem certD_move {h : List Ev} {e : Ev} (hr : (I.verifier x).Reachable (h ++ [
 include hfirst in
 /-- **The invalid-state certificate** of the verifier. -/
 noncomputable def cert : CertG (I.verifier x) Good where
-  Invalid := certD (E := E) St S
+  Invalid := certInvalid (E := E) St S
   ε := certε (E := E) St S
-  read {h k} c hl ha hD := certD_move St S hfirst (.read c hl ha) (by simp [EndsMove])
+  read {h k} c hl ha hD := certInvalid_move St S hfirst (.read c hl ha) (by simp [EndsMove])
     (S.read c (reach_nil_iff.2 hl) ha) hD
-  grind {h b k} hl ha hD := certD_move St S hfirst (.grind hl ha) (by simp [EndsMove])
+  grind {h b k} hl ha hD := certInvalid_move St S hfirst (.grind hl ha) (by simp [EndsMove])
     (S.grind (reach_nil_iff.2 hl) ha) hD
-  commit {h ht w k} word hl ha hw hD := certD_move St S hfirst (.commit word hl ha hw)
+  commit {h ht w k} word hl ha hw hD := certInvalid_move St S hfirst (.commit word hl ha hw)
     (by simp [EndsMove]) (S.commit word (reach_nil_iff.2 hl) ha hw) hD
   group {h p} hl hb ha _ hD := by
-    unfold certD at hD
+    unfold certInvalid at hD
     unfold certε
     by_cases hE : Ext I x E h
     · rw [ite_eq_left hE] at hD
       rw [ite_eq_left hE]
       have hc : (I.verifier x).Reachable h ∧ Boundary h ∧ S.Invalid [] h := ⟨hl, hb, hD⟩
-      rw [esc_congr (D := certD (E := E) St S) (D' := S.Invalid []) p h fun m _ ↦ by
-        show certD (E := E) St S (h ++ m) ↔ _
-        unfold certD
+      rw [esc_congr (D := certInvalid (E := E) St S) (D' := S.Invalid []) p h fun m _ ↦ by
+        show certInvalid (E := E) St S (h ++ m) ↔ _
+        unfold certInvalid
         rw [ite_eq_left (hE.append m)]]
       simp only [Spec.certε, hc]
       exact Spec.esc_le S p hl ha
     · rw [ite_eq_right hE] at hD
       rw [ite_eq_right hE, ite_eq_left ⟨hl, hb, hD⟩,
-        esc_congr (D := certD (E := E) St S) (D' := fun h' ↦ ¬ St.St h') p h fun m hm ↦ by
-          show certD (E := E) St S (h ++ m) ↔ _
-          unfold certD
+        esc_congr (D := certInvalid (E := E) St S) (D' := fun h' ↦ ¬ St.St h') p h fun m hm ↦ by
+          show certInvalid (E := E) St S (h ++ m) ↔ _
+          unfold certInvalid
           rw [ite_eq_right fun h' ↦ hE (ext_of_noMoves hm h')],
         flipVCont_of_after (accepts_after ha), flipProbCont_zero]
       exact esc_le_flipProb St.St p h
   final {h} hl ha hD := by
-    unfold certD at hD
+    unfold certInvalid at hD
     by_cases hE : Ext I x E h
     · rw [ite_eq_left hE] at hD
       simpa using S.post (reach_nil_iff.2 hl) ha hD
@@ -234,9 +234,9 @@ noncomputable def cert : CertG (I.verifier x) Good where
       rw [accepts_after ha]
       simp [VerifierProgram.require]
 
-theorem cert_D_nil : (cert St S hfirst).Invalid [] := by
-  show certD (E := E) St S []
-  unfold certD
+theorem cert_invalid_nil : (cert St S hfirst).Invalid [] := by
+  show certInvalid (E := E) St S []
+  unfold certInvalid
   split_ifs with hE
   · exact hfirst [] .nil (.inl rfl) (firstWitness_nil hE)
   · exact fun h ↦ St.empty.1 h

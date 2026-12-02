@@ -272,7 +272,7 @@ end BatchPre
 variable {M : ℕ} {bytecode : List K}
 
 /-- **The batching's invalid state**: past a prefix, the invalid state of its certificate on the rest. -/
-def batchD (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (h : List Ev) : Prop :=
+def batchInvalid (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (h : List Ev) : Prop :=
   ∃ (p : BatchPre M bytecode) (h' : List Ev), h = p.hist ++ h' ∧ (p.cert hb).Invalid h'
 
 open Classical in
@@ -287,8 +287,8 @@ section Cert
 
 variable (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length)
 
-theorem batchD_iff (hM : M ≤ 2 ^ 64 - 1) (p : BatchPre M bytecode) (h' : List Ev) :
-    batchD (M := M) hb (p.hist ++ h') ↔ (p.cert hb).Invalid h' := by
+theorem batchInvalid_iff (hM : M ≤ 2 ^ 64 - 1) (p : BatchPre M bytecode) (h' : List Ev) :
+    batchInvalid (M := M) hb (p.hist ++ h') ↔ (p.cert hb).Invalid h' := by
   constructor
   · rintro ⟨q, h'', he, hD⟩
     obtain ⟨rfl, rfl⟩ := BatchPre.hist_inj hM he
@@ -312,34 +312,34 @@ theorem batchCertε_eq (hM : M ≤ 2 ^ 64 - 1) (p : BatchPre M bytecode) (h' : L
 
 /-- **The batching's certificate.** -/
 noncomputable def batchCert (hM : M ≤ 2 ^ 64 - 1) : Cert (boundedBatchingProgram M bytecode) where
-  Invalid := batchD (M := M) hb
+  Invalid := batchInvalid (M := M) hb
   ε := batchCertε (M := M) hb
   read := by
     intro h k e hr ha hD
     obtain ⟨p, h', rfl, hDp⟩ := hD
     have hap := p.after_hist hM
-    rw [List.append_assoc, batchD_iff hb hM]
+    rw [List.append_assoc, batchInvalid_iff hb hM]
     exact (p.cert hb).read e (reachable_drop hap p.commits_hist hr h' rfl)
       (by rwa [after_drop hap] at ha) hDp
   grind := by
     intro h b k hr ha hD
     obtain ⟨p, h', rfl, hDp⟩ := hD
     have hap := p.after_hist hM
-    rw [List.append_assoc, batchD_iff hb hM]
+    rw [List.append_assoc, batchInvalid_iff hb hM]
     exact (p.cert hb).grind (reachable_drop hap p.commits_hist hr h' rfl)
       (by rwa [after_drop hap] at ha) hDp
   commit := by
     intro h ht w k word hr ha hw hD
     obtain ⟨p, h', rfl, hDp⟩ := hD
     have hap := p.after_hist hM
-    rw [List.append_assoc, batchD_iff hb hM]
+    rw [List.append_assoc, batchInvalid_iff hb hM]
     exact (p.cert hb).commit word (reachable_drop hap p.commits_hist hr h' rfl)
       (by rwa [after_drop hap] at ha) hw hDp
   group := by
     intro h q hr hbd ha hq hD
     obtain ⟨p, h', rfl, hDp⟩ := hD
     have hap := p.after_hist hM
-    rw [esc_drop (h₀ := p.hist) p.commits_hist (batchD_iff hb hM p), batchCertε_eq hb hM]
+    rw [esc_drop (h₀ := p.hist) p.commits_hist (batchInvalid_iff hb hM p), batchCertε_eq hb hM]
     exact (p.cert hb).group (reachable_drop hap p.commits_hist hr h' rfl)
       (boundary_drop hbd) (by rwa [after_drop hap] at ha) hq hDp
   final := by

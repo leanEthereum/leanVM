@@ -218,14 +218,14 @@ noncomputable def preSpec (he : oodError (C.listMax μ R) μ < 1) :
 
 include hC hadm in
 /-- The invalid state right after a root that leaves the root alone. -/
-theorem preSpec_D_root (he : oodError (C.listMax μ R) μ < 1) {e : Ev}
+theorem preSpec_invalid_root (he : oodError (C.listMax μ R) μ < 1) {e : Ev}
     (hce : (C.commit μ R).after [e] = some (.ret ())) (hpost : RootInvalid C μ R (commits [e])) :
     (preSpec hC hadm he).Invalid [] [e] := by
   unfold preSpec
-  rw [Spec.bind_D]
-  refine (Spec.bindD_some (VerifierProgram.retSplit_self hce)).2
+  rw [Spec.bind_invalid]
+  refine (Spec.bindInvalid_some (VerifierProgram.retSplit_self hce)).2
     ⟨fun _ ↦ ?_, Spec.start_invalid _ _ hpost⟩
-  rw [Spec.congr_D]
+  rw [Spec.congr_invalid]
   exact hpost
 
 /-- **No candidate of the root's word consistent with `ood` is valid.** -/
@@ -399,7 +399,7 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
   set ht := (C.rootShape μ R).1
   set w := (C.rootShape μ R).2
   have hroot : ∀ e, (C.commit μ R).after [e] = some (.ret ()) → RootInvalid C μ R (commits [e]) →
-      (preSpec hC hadm he).Invalid [] [e] := fun e hce hpost ↦ preSpec_D_root hC hadm he hce hpost
+      (preSpec hC hadm he).Invalid [] [e] := fun e hce hpost ↦ preSpec_invalid_root hC hadm he hce hpost
   generalize preSpec hC hadm he = Spre at hroot
   have Srest := restSpec hC hadm P hP hε
   rw [compile_eq_rootOod] at hg ⊢
@@ -440,7 +440,7 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
         · have hD : Spre.Invalid [] l := by
             by_contra hd
             exact hn ((whirState_none dec Spre Srest hs h0).2 ⟨hd, (reach_snoc_prefix hr).2⟩)
-          exact Spre.D_move hr he hD
+          exact Spre.invalid_move hr he hD
       · -- The answer: the rest starts in an invalid state, or the valid region's state is `0`.
         obtain ⟨rfl, rfl⟩ := retSplit_concat hs hs'
         obtain ⟨hr, -⟩ := reach_of_reach_bind_of_retSplit hl hs'
@@ -457,7 +457,7 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
             by_contra hd
             exact hn ((whirState_none dec Spre Srest hs h0).2
               ⟨hd, (reach_snoc_prefix hr).2⟩)
-          have hpost := Spre.post hr ha (Spre.D_move hr he hD)
+          have hpost := Spre.post hr ha (Spre.invalid_move hr he hD)
           rw [List.nil_append] at hpost
           have hreg : RegionI C μ R Valid ood (l ++ [e]) := by
             intro W hW q hq hh hval
@@ -486,7 +486,7 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
         have hD : PreI C μ R Valid ood l₁ ∧ (Srest ood).Invalid l₁ l₂ := by
           by_contra hd
           exact hn ((hI hs hv).2 ⟨hd, (reach_snoc_prefix hr).2⟩)
-        exact fun h ↦ h.1 ⟨hD.1, (Srest ood).D_move hr he hD.2⟩
+        exact fun h ↦ h.1 ⟨hD.1, (Srest ood).invalid_move hr he hD.2⟩
   · -- An accepted run has state `1`.
     intro l a hl ha
     rcases hs : (rootOod C μ R).retSplit l with _ | ⟨ood, l₁, l₂⟩

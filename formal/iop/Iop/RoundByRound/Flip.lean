@@ -57,7 +57,7 @@ theorem NoMoves.not_endsMove {m : List Ev} (hm : NoMoves m) (hne : m ≠ []) : �
   exact hm e (by simp)
 
 /-- **A prover move preserves the invalid state**, read off the move's event. -/
-theorem Spec.D_move {p : VerifierProgram α} {Pre : List Ev → Prop} {Post : α → List Ev → Prop}
+theorem Spec.invalid_move {p : VerifierProgram α} {Pre : List Ev → Prop} {Post : α → List Ev → Prop}
     {εmax L T : ℝ≥0∞} (S : Spec p Pre Post εmax L T) {h₀ l : List Ev} {e : Ev}
     (hl : p.Reach h₀ (l ++ [e])) (he : EndsMove [e]) (hD : S.Invalid h₀ l) : S.Invalid h₀ (l ++ [e]) := by
   generalize hL : l ++ [e] = L' at hl
@@ -419,7 +419,7 @@ theorem rbrSoundRel_of_spec {p : VerifierProgram α} {h₀ : List Ev} {Pre : Lis
   · intro l e hl he hn
     have hDl : S.Invalid h₀ l := (hD hn).resolve_right (reach_snoc_prefix hl).2
     rw [hSt _ (by simp)]
-    exact fun h ↦ h.1 (S.D_move hl he hDl)
+    exact fun h ↦ h.1 (S.invalid_move hl he hDl)
   · intro l a hl ha ho
     by_contra hn
     rcases hD hn with h | h

@@ -92,7 +92,7 @@ noncomputable def _root_.Iop.Spec.restrictStart {p : VerifierProgram α}
     exact S.bound hl hne hm hD.1
 
 /-- The restricted invalid state is the invalid state from a start satisfying `P`. -/
-theorem _root_.Iop.Spec.restrictStart_D {p : VerifierProgram α}
+theorem _root_.Iop.Spec.restrictStart_invalid {p : VerifierProgram α}
     {Post : α → List Ev → Prop} {εmax L T : ℝ≥0∞} (S : Spec p (fun _ ↦ False) Post εmax L T)
     (P : List Ev → Prop) (h₀ l : List Ev) :
     (S.restrictStart P).Invalid h₀ l ↔ S.Invalid h₀ l ∧ P h₀ := Iff.rfl

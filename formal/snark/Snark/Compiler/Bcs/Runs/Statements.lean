@@ -262,7 +262,7 @@ variable {G : X → List Ev → Prop} (C : ∀ x, CertG (program x) (G x))
 
 /-- **The invalid state for every statement**: past a statement's root, its certificate's
 invalid state on the rest. -/
-def Seeding.anyD (h : List Ev) : Prop :=
+def Seeding.anyInvalid (h : List Ev) : Prop :=
   ∃ x, σ.stmtHistory x <+: h ∧ (C x).Invalid (h.drop (σ.stmtHistory x).length)
 
 open Classical in
@@ -276,8 +276,8 @@ noncomputable def Seeding.anyε (h : List Ev) : ℝ≥0∞ :=
 def Seeding.anyG (G : X → List Ev → Prop) (h : List Ev) : Prop :=
   ∃ x h', h = σ.stmtHistory x ++ h' ∧ G x h'
 
-theorem Seeding.anyD_iff (hσ : σ.Valid) (x : X) (h' : List Ev) :
-    σ.anyD program C (σ.stmtHistory x ++ h') ↔ (C x).Invalid h' := by
+theorem Seeding.anyInvalid_iff (hσ : σ.Valid) (x : X) (h' : List Ev) :
+    σ.anyInvalid program C (σ.stmtHistory x ++ h') ↔ (C x).Invalid h' := by
   constructor
   · rintro ⟨x', hx', hD⟩
     obtain rfl := σ.eq_of_prefix hσ hx' (List.prefix_append _ _)
@@ -296,47 +296,47 @@ theorem Seeding.anyε_eq (hσ : σ.Valid) (x : X) (h' : List Ev) :
     exact absurd ⟨x, List.prefix_append _ _⟩ hx
 
 /-- An invalid history is past a root. -/
-theorem Seeding.anyD_split {h : List Ev} (hD : σ.anyD program C h) :
+theorem Seeding.anyInvalid_split {h : List Ev} (hD : σ.anyInvalid program C h) :
     ∃ x h', h = σ.stmtHistory x ++ h' ∧ (C x).Invalid h' := by
   obtain ⟨x, ⟨h', rfl⟩, hD⟩ := hD
   exact ⟨x, h', rfl, by simpa using hD⟩
 
 /-- **The certificate of every statement**, for a valid seeding. -/
 noncomputable def Seeding.anyCert (hσ : σ.Valid) : CertG (σ.anyProgram program) (σ.anyG G) where
-  Invalid := σ.anyD program C
+  Invalid := σ.anyInvalid program C
   ε := σ.anyε program C
   read := by
     intro h k e hr ha hD
-    obtain ⟨x, h', rfl, hDx⟩ := σ.anyD_split program C hD
+    obtain ⟨x, h', rfl, hDx⟩ := σ.anyInvalid_split program C hD
     have hax := σ.after_stmtHistory program hσ x
-    rw [List.append_assoc, σ.anyD_iff program C hσ]
+    rw [List.append_assoc, σ.anyInvalid_iff program C hσ]
     exact (C x).read e (reachable_drop hax (σ.commits_stmtHistory x) hr h' rfl)
       (by rwa [after_drop hax] at ha) hDx
   grind := by
     intro h b k hr ha hD
-    obtain ⟨x, h', rfl, hDx⟩ := σ.anyD_split program C hD
+    obtain ⟨x, h', rfl, hDx⟩ := σ.anyInvalid_split program C hD
     have hax := σ.after_stmtHistory program hσ x
-    rw [List.append_assoc, σ.anyD_iff program C hσ]
+    rw [List.append_assoc, σ.anyInvalid_iff program C hσ]
     exact (C x).grind (reachable_drop hax (σ.commits_stmtHistory x) hr h' rfl)
       (by rwa [after_drop hax] at ha) hDx
   commit := by
     intro h ht w k word hr ha hw hD
-    obtain ⟨x, h', rfl, hDx⟩ := σ.anyD_split program C hD
+    obtain ⟨x, h', rfl, hDx⟩ := σ.anyInvalid_split program C hD
     have hax := σ.after_stmtHistory program hσ x
-    rw [List.append_assoc, σ.anyD_iff program C hσ]
+    rw [List.append_assoc, σ.anyInvalid_iff program C hσ]
     exact (C x).commit word (reachable_drop hax (σ.commits_stmtHistory x) hr h' rfl)
       (by rwa [after_drop hax] at ha) hw hDx
   group := by
     intro h p hr hb ha hp hD
-    obtain ⟨x, h', rfl, hDx⟩ := σ.anyD_split program C hD
+    obtain ⟨x, h', rfl, hDx⟩ := σ.anyInvalid_split program C hD
     have hax := σ.after_stmtHistory program hσ x
-    rw [esc_drop (h₀ := σ.stmtHistory x) (σ.commits_stmtHistory x) (σ.anyD_iff program C hσ x),
+    rw [esc_drop (h₀ := σ.stmtHistory x) (σ.commits_stmtHistory x) (σ.anyInvalid_iff program C hσ x),
       σ.anyε_eq program C hσ]
     exact (C x).group (reachable_drop hax (σ.commits_stmtHistory x) hr h' rfl)
       (boundary_drop hb) (by rwa [after_drop hax] at ha) hp hDx
   final := by
     intro h hr ha hD
-    obtain ⟨x, h', rfl, hDx⟩ := σ.anyD_split program C hD
+    obtain ⟨x, h', rfl, hDx⟩ := σ.anyInvalid_split program C hD
     have hax := σ.after_stmtHistory program hσ x
     exact ⟨x, h', rfl, (C x).final (reachable_drop hax (σ.commits_stmtHistory x) hr h' rfl)
       (by rwa [after_drop hax] at ha) hDx⟩
@@ -377,7 +377,7 @@ theorem Seeding.invalidPrefix_of (hσ : σ.Valid) {x : X} {π : Proof} {c : Kecc
     Snark.Rom.InvalidPrefix (σ.anyCert program C hσ) (σ.toSeeds hσ) (x, π) c := by
   refine ⟨σ.stmtHistory x ++ h₀, ?_,
     by show (σ.stmtHistory x).length ≤ _; rw [List.length_append]; omega, ?_,
-    (σ.anyD_iff program C hσ x h₀).mpr hD⟩
+    (σ.anyInvalid_iff program C hσ x h₀).mpr hD⟩
   · change σ.stmtHistory x ++ h₀ <+: extractedFrom (fun y ↦ c (.inl y)) (fun t ↦ c (.inr t))
       (σ.toSeed x) (nodeAt (σ.anyProgram program) (σ.stmtHistory x)) (σ.stmtHistory x) π
     rw [σ.nodeAt_stmtHistory program hσ, extractedFrom_eq _ _ _ _ _ _ hv]

@@ -262,7 +262,7 @@ variable (O : OpeningIface)
 
 /-- **The invalid state for every statement**: past a statement's root, its certificate's invalid
 state on the rest. -/
-def anyD (h : List Ev) : Prop :=
+def anyInvalid (h : List Ev) : Prop :=
   ∃ x, stmtHistory x <+: h ∧ (stmtCert O x.1 x.2).Invalid (h.drop (stmtHistory x).length)
 
 open Classical in
@@ -272,8 +272,8 @@ noncomputable def anyε (h : List Ev) : ℝ≥0∞ :=
     (stmtCert O hx.choose.1 hx.choose.2).ε (h.drop (stmtHistory hx.choose).length)
   else 0
 
-theorem anyD_iff (x : Statement) (h' : List Ev) :
-    anyD O (stmtHistory x ++ h') ↔ (stmtCert O x.1 x.2).Invalid h' := by
+theorem anyInvalid_iff (x : Statement) (h' : List Ev) :
+    anyInvalid O (stmtHistory x ++ h') ↔ (stmtCert O x.1 x.2).Invalid h' := by
   constructor
   · rintro ⟨x', hx', hD⟩
     obtain rfl := stmt_eq_of_prefix hx' (List.prefix_append _ _)
@@ -292,7 +292,7 @@ theorem anyε_eq (x : Statement) (h' : List Ev) :
     exact absurd ⟨x, List.prefix_append _ _⟩ hx
 
 /-- A history in an invalid state is past a root. -/
-theorem anyD_split {h : List Ev} (hD : anyD O h) :
+theorem anyInvalid_split {h : List Ev} (hD : anyInvalid O h) :
     ∃ x h', h = stmtHistory x ++ h' ∧ (stmtCert O x.1 x.2).Invalid h' := by
   obtain ⟨x, ⟨h', rfl⟩, hD⟩ := hD
   exact ⟨x, h', rfl, by simpa using hD⟩
@@ -303,39 +303,39 @@ def anyG (h : List Ev) : Prop :=
 
 /-- **The certificate of every statement.** -/
 noncomputable def anyCert : CertG anyProgram (anyG O) where
-  Invalid := anyD O
+  Invalid := anyInvalid O
   ε := anyε O
   read := by
     intro h k e hr ha hD
-    obtain ⟨x, h', rfl, hDx⟩ := anyD_split O hD
+    obtain ⟨x, h', rfl, hDx⟩ := anyInvalid_split O hD
     have hax := after_stmtHistory x
-    rw [List.append_assoc, anyD_iff]
+    rw [List.append_assoc, anyInvalid_iff]
     exact (stmtCert O x.1 x.2).read e
       (reachable_drop hax (commits_stmtHistory x) hr h' rfl) (by rwa [after_drop hax] at ha) hDx
   grind := by
     intro h b k hr ha hD
-    obtain ⟨x, h', rfl, hDx⟩ := anyD_split O hD
+    obtain ⟨x, h', rfl, hDx⟩ := anyInvalid_split O hD
     have hax := after_stmtHistory x
-    rw [List.append_assoc, anyD_iff]
+    rw [List.append_assoc, anyInvalid_iff]
     exact (stmtCert O x.1 x.2).grind
       (reachable_drop hax (commits_stmtHistory x) hr h' rfl) (by rwa [after_drop hax] at ha) hDx
   commit := by
     intro h ht w k word hr ha hw hD
-    obtain ⟨x, h', rfl, hDx⟩ := anyD_split O hD
+    obtain ⟨x, h', rfl, hDx⟩ := anyInvalid_split O hD
     have hax := after_stmtHistory x
-    rw [List.append_assoc, anyD_iff]
+    rw [List.append_assoc, anyInvalid_iff]
     exact (stmtCert O x.1 x.2).commit word
       (reachable_drop hax (commits_stmtHistory x) hr h' rfl) (by rwa [after_drop hax] at ha) hw hDx
   group := by
     intro h p hr hb ha hp hD
-    obtain ⟨x, h', rfl, hDx⟩ := anyD_split O hD
+    obtain ⟨x, h', rfl, hDx⟩ := anyInvalid_split O hD
     have hax := after_stmtHistory x
-    rw [esc_drop (h₀ := stmtHistory x) (commits_stmtHistory x) (anyD_iff O x), anyε_eq]
+    rw [esc_drop (h₀ := stmtHistory x) (commits_stmtHistory x) (anyInvalid_iff O x), anyε_eq]
     exact (stmtCert O x.1 x.2).group (reachable_drop hax (commits_stmtHistory x) hr h' rfl)
       (boundary_drop hb) (by rwa [after_drop hax] at ha) hp hDx
   final := by
     intro h hr ha hD
-    obtain ⟨x, h', rfl, hDx⟩ := anyD_split O hD
+    obtain ⟨x, h', rfl, hDx⟩ := anyInvalid_split O hD
     have hax := after_stmtHistory x
     exact ⟨x, h', rfl, (stmtCert O x.1 x.2).final
       (reachable_drop hax (commits_stmtHistory x) hr h' rfl) (by rwa [after_drop hax] at ha) hDx⟩
@@ -388,7 +388,7 @@ theorem invalidPrefix_of_invalidPrefixRun {x : Statement} {π : Proof} {c : Kecc
   obtain ⟨h₀, hh₀, hb, hD⟩ := hd
   refine ⟨stmtHistory x ++ h₀, ?_,
     by show (stmtHistory x).length ≤ _; rw [List.length_append]; omega, ?_,
-    (anyD_iff O x h₀).mpr hD⟩
+    (anyInvalid_iff O x h₀).mpr hD⟩
   · change stmtHistory x ++ h₀ <+: extractedFrom (fun y ↦ c (.inl y)) (fun t ↦ c (.inr t))
       (leanVmSeed (bytecodeWords x.1) (publicInputDigest x.2)) (nodeAt anyProgram (stmtHistory x))
       (stmtHistory x) π

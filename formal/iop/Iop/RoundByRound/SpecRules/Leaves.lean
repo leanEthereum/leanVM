@@ -457,7 +457,7 @@ private theorem reach_sampleE {h₀ l : List Ev} (hl : sampleChallenge.Reach h�
     rcases ih with rfl | ⟨y, rfl⟩ <;> simp [sampleChallenge, after] at ha
 
 /-- The invalid state of `Spec.sampleE`. -/
-def sampleD (Pre : List Ev → Prop) (Post : E → List Ev → Prop) (h₀ l : List Ev) : Prop :=
+def sampleInvalid (Pre : List Ev → Prop) (Post : E → List Ev → Prop) (h₀ l : List Ev) : Prop :=
   match l with
   | [] => Pre h₀
   | [Ev.sample c] => Post c (h₀ ++ [Ev.sample c])
@@ -467,7 +467,7 @@ open Classical in
 /-- The potential of `Spec.sampleE` after the challenge. -/
 noncomputable def sampleG (Pre : List Ev → Prop) (Post : E → List Ev → Prop) (T : ENNReal)
     (h₀ l : List Ev) : ENNReal :=
-  if sampleD Pre Post h₀ l then min 1 T else 1
+  if sampleInvalid Pre Post h₀ l then min 1 T else 1
 
 theorem sampleG_le_one {Pre : List Ev → Prop} {Post : E → List Ev → Prop} {T : ENNReal}
     (h₀ l : List Ev) : sampleG Pre Post T h₀ l ≤ 1 := by
@@ -480,7 +480,7 @@ noncomputable def sampleE {Post : E → List Ev → Prop} (e : ENNReal)
     (h : ∀ h₀, Pre h₀ → (Fintype.card E : ENNReal)⁻¹ *
       ((Finset.univ.filter fun c ↦ ¬ Post c (h₀ ++ [Ev.sample c])).card : ENNReal) ≤ e) :
     Spec VerifierProgram.sampleChallenge Pre Post εmax (e + T) T where
-  Invalid := sampleD Pre Post
+  Invalid := sampleInvalid Pre Post
   V h₀ l := match l with
     | [] => (Fintype.card E : ENNReal)⁻¹ * ∑ c : E, sampleG Pre Post T h₀ [Ev.sample c]
     | _ => sampleG Pre Post T h₀ l
@@ -494,7 +494,7 @@ noncomputable def sampleE {Post : E → List Ev → Prop} (e : ENNReal)
     have hg : ∀ c, sampleG Pre Post T h₀ [Ev.sample c] ≤
         (if ¬ Post c (h₀ ++ [Ev.sample c]) then 1 else 0) + T := by
       intro c
-      unfold sampleG sampleD
+      unfold sampleG sampleInvalid
       by_cases hc : Post c (h₀ ++ [Ev.sample c])
       · simp [hc]
       · simp [hc]
@@ -568,7 +568,7 @@ private theorem reach_queryP {i : ℕ} {ps : List ℕ} {h₀ l : List Ev}
     rcases ih with rfl | ⟨y, -, rfl⟩ <;> simp [queryOpenings, after] at ha
 
 /-- The invalid state of `Spec.queryP`. -/
-def queryD (Pre : List Ev → Prop) (Post : List (List K) → List Ev → Prop) (h₀ l : List Ev) :
+def queryInvalid (Pre : List Ev → Prop) (Post : List (List K) → List Ev → Prop) (h₀ l : List Ev) :
     Prop :=
   match l with
   | [] => Pre h₀
@@ -581,11 +581,11 @@ the continuation error. -/
 noncomputable def queryP {Post : List (List K) → List Ev → Prop} (i : ℕ) (ps : List ℕ)
     (h : ∀ h₀ rows, Pre h₀ → answer h₀ i ps = some rows → Post rows (h₀ ++ [Ev.query rows])) :
     Spec (VerifierProgram.queryOpenings i ps) Pre Post εmax T T where
-  Invalid := queryD Pre Post
-  V h₀ l := if queryD Pre Post h₀ l then min 1 T else 1
+  Invalid := queryInvalid Pre Post
+  V h₀ l := if queryInvalid Pre Post h₀ l then min 1 T else 1
   le_one _ _ := by split_ifs <;> simp
   start_invalid _ h := h
-  start_V _ h := by simp [queryD, h]
+  start_V _ h := by simp [queryInvalid, h]
   read := by
     intro _ _ _ _ hl ha
     rcases reach_queryP hl with
@@ -610,8 +610,8 @@ noncomputable def queryP {Post : List (List K) → List Ev → Prop} (i : ℕ) (
       obtain ⟨rfl, rfl, -⟩ := ha
       by_cases hP : Pre h₀
       · have := h h₀ rows hP (by simpa using hans)
-        simp [queryD, hP, this]
-      · simp only [queryD, hP, ite_false]
+        simp [queryInvalid, hP, this]
+      · simp only [queryInvalid, hP, ite_false]
         split_ifs <;> simp
     · simp [VerifierProgram.queryOpenings, after] at ha
   moveEnd := by
@@ -655,7 +655,7 @@ noncomputable def noMoveV (p : VerifierProgram α) (Post : α → List Ev → Pr
   | none => 1
 
 /-- The invalid state of `Spec.ofNoMove`: `Post` at the returns. -/
-def noMoveD (p : VerifierProgram α) (Post : α → List Ev → Prop) (h₀ l : List Ev) : Prop :=
+def noMoveInvalid (p : VerifierProgram α) (Post : α → List Ev → Prop) (h₀ l : List Ev) : Prop :=
   match p.after l with
   | some (VerifierProgram.ret a) => Post a (h₀ ++ l)
   | _ => True
@@ -667,7 +667,7 @@ noncomputable def ofNoMove {p : VerifierProgram α} {e : ENNReal}
     (hnm : ∀ {h₀ l q}, p.Reach h₀ l → p.after l = some q → ¬ q.IsMove)
     (he : e < 1) (h : ∀ h₀, Pre h₀ → escRet Post h₀ [] p ≤ e) :
     Spec p Pre Post εmax (e + T) T where
-  Invalid := noMoveD p Post
+  Invalid := noMoveInvalid p Post
   V := noMoveV p Post T
   le_one h₀ l := by
     unfold noMoveV
@@ -675,7 +675,7 @@ noncomputable def ofNoMove {p : VerifierProgram α} {e : ENNReal}
     · exact retExp_le_one (fun _ _ ↦ by split_ifs <;> simp) _ _ _
     · exact le_rfl
   start_invalid h₀ hPre := by
-    unfold noMoveD
+    unfold noMoveInvalid
     split
     · rename_i a ha
       simp only [after, Option.some.injEq] at ha
@@ -712,15 +712,15 @@ noncomputable def ofNoMove {p : VerifierProgram α} {e : ENNReal}
   moveEnd := by intro _ _ _ hl ha hm; exact absurd hm (hnm hl ha)
   retEnd := by
     intro h₀ l a hl ha hD
-    simp only [noMoveD, ha] at hD
+    simp only [noMoveInvalid, ha] at hD
     simp [noMoveV, ha, retExp, hD]
   retInvalid := by
     intro h₀ l a hl ha hD
-    simp only [noMoveD, ha] at hD
+    simp only [noMoveInvalid, ha] at hD
     simp [noMoveV, ha, retExp, hD]
   post := by
     intro h₀ l a hl ha hD
-    simpa only [noMoveD, ha] using hD
+    simpa only [noMoveInvalid, ha] using hD
   bound := by
     intro h₀ l hl hne hm
     cases hl with

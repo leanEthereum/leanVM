@@ -131,12 +131,12 @@ noncomputable def bodySpec (a : Verifier.Layout × ℕ) :
   else Spec.dead
 
 /-- At admissible announced sizes, `bodySpec`'s invalid state is `realSpec`'s at the chosen sizes. -/
-theorem bodySpec_D (a : Verifier.Layout × ℕ) (h : AdmAt prog a) :
+theorem bodySpec_invalid (a : Verifier.Layout × ℕ) (h : AdmAt prog a) :
     (bodySpec O prog input a).Invalid = (realSpec O prog input (s := h.choose) (ρ := a.2)
       h.choose_spec.2.1 (by rw [μs, ← h.choose_spec.1]; exact h.choose_spec.2.2)).Invalid := by
   unfold bodySpec
   simp only [h, ↓reduceDIte]
-  exact (Spec.mono_D _ _ _ _ _ _).trans (Spec.congr_D _ _)
+  exact (Spec.mono_invalid _ _ _ _ _ _).trans (Spec.congr_invalid _ _)
 
 /-- `verify_execution` on the claim-list form, returning the announced value and the opening's
 trace. -/
@@ -228,11 +228,11 @@ theorem leanVmProgramG_ne_ret (bytecode : List K) (pd : Digest256)
 
 variable (prog input) in
 /-- The state is never invalid at the empty history: the announced sizes are not at stake. -/
-theorem leanVmSpec_D_nil (bytecode : List K) : ¬ (leanVmSpec O prog input bytecode).Invalid [] [] := by
+theorem leanVmSpec_invalid_nil (bytecode : List K) : ¬ (leanVmSpec O prog input bytecode).Invalid [] [] := by
   intro hD
   rw [leanVmSpec] at hD
-  erw [Spec.congr_D] at hD
-  exact ((Spec.bindD_none
+  erw [Spec.congr_invalid] at hD
+  exact ((Spec.bindInvalid_none
     (retSplit_eq_none_of_after rfl (leanVmProgramG_ne_ret bytecode _))).1 hD).2.2 rfl
 
 variable (prog input) in
@@ -250,7 +250,7 @@ theorem leanVmCert_bound (bytecode : List K) (h : List Ev) :
     (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * (leanVmCert O prog input bytecode).ε h ≤ εmsg := by
   by_cases hr : (leanVmVerifierProgram bytecode (publicInputDigest input)).Reachable h
   · rw [min_eq_left (grindBits_le_of_reachable _ _ hr)]
-    exact Spec.toCertG_bound _ (fun hD ↦ absurd hD (leanVmSpec_D_nil O prog input bytecode)) h
+    exact Spec.toCertG_bound _ (fun hD ↦ absurd hD (leanVmSpec_invalid_nil O prog input bytecode)) h
   · change (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * Spec.certε _ h ≤ εmsg
     simp only [Spec.certε, hr, false_and, ↓reduceIte, mul_zero, zero_le]
 
@@ -286,7 +286,7 @@ the composed linear Σ-IOP (`leanVmLsi`).
   specification of what is extracted, not an algorithm).
 * `invalidPrefix_of_not_extracted`: a proof accepted while the extractor finds no good candidate
   has an invalid boundary prefix: right after the stack's root the certificate's invalid state is
-  `Snark.RootInvalid` (`leanVmSpec_D_commit`), "level 0's shape"; the shape is the root's
+  `Snark.RootInvalid` (`leanVmSpec_invalid_commit`), "level 0's shape"; the shape is the root's
   (`Whir.Params.shape_commitStack`), on the run's well-shaped commitment.
 -/
 
@@ -359,20 +359,20 @@ theorem readOod_bind_ne_ret {β : Type} (μ : ℕ) (f : StackClaim → VerifierP
 
 /-- The invalid state of `verify_execution` after the announced sizes, right after the stack's root: the
 root's postcondition. -/
-theorem realSpec_D {s : Sizes} {ρ : ℕ} (hs : s.Admissible prog)
+theorem realSpec_invalid {s : Sizes} {ρ : ℕ} (hs : s.Admissible prog)
     (hadm : Whir.Admissible (μs prog s) ρ) {h₀ : List Ev} {e : Ev}
     (hce : (commitStack (μs prog s) ρ).after [e] = some (.ret ()))
     (hpost : Snark.RootInvalid O.pcs (μs prog s) ρ (commits (h₀ ++ [e]))) :
     (realSpec O prog input hs hadm).Invalid h₀ [e] := by
-  rw [realSpec, Spec.congr_D]
-  refine (Spec.bindD_none (Snark.openingClaims_retSplit_root (C := O.pcs) _ hce)).2 ?_
-  rw [Spec.mono_D]
-  exact Snark.prefixSpec_D O.pcs_sound hadm _ _ le_rfl le_rfl hce hpost
+  rw [realSpec, Spec.congr_invalid]
+  refine (Spec.bindInvalid_none (Snark.openingClaims_retSplit_root (C := O.pcs) _ hce)).2 ?_
+  rw [Spec.mono_invalid]
+  exact Snark.prefixSpec_invalid O.pcs_sound hadm _ _ le_rfl le_rfl hce hpost
 
 /-- **After the stack's root, the certificate's invalid state is the root's**: along a history
 where `readAnnouncedSizes` returned the layout of admissible sizes `s` and the root was committed
 by `e`, the state is invalid if the commitments have level 0's shape. -/
-theorem leanVmSpec_D_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
+theorem leanVmSpec_invalid_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
     (hl₁ : (readAnnouncedSizes (bytecodeWords prog)).after l₁ =
       some (.ret (verifierLayout prog s, ρ)))
     (hg : Good prog (verifierLayout prog s, ρ) s) {e : Ev}
@@ -409,17 +409,17 @@ theorem leanVmSpec_D_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
   rw [VerifierProgram.bind_ret] at hq₂
   have hs₂ := retSplit_eq_none_of_after hq₂ hne₂
   rw [leanVmSpec]
-  erw [Spec.congr_D]
-  refine (Spec.bindD_none hs₀).2 ⟨?_, rfl, by simp⟩
-  refine (Spec.bindD_none hs₁).2 ?_
+  erw [Spec.congr_invalid]
+  refine (Spec.bindInvalid_none hs₀).2 ⟨?_, rfl, by simp⟩
+  refine (Spec.bindInvalid_none hs₁).2 ?_
   rw [veSpec]
-  refine (Spec.bindD_after (VerifierProgram.retSplit_of_after _ l₁ [e] hl₁)
+  refine (Spec.bindInvalid_after (VerifierProgram.retSplit_of_after _ l₁ [e] hl₁)
     (List.cons_ne_nil _ _)).2 ?_
-  apply (Spec.bindD_none hs₂).2
+  apply (Spec.bindInvalid_none hs₂).2
   have hex : AdmAt prog (verifierLayout prog s, ρ) := ⟨s, rfl, hg.2.1, hg.2.2⟩
   have hs' : hex.choose = s := verifierLayout_injective prog hex.choose_spec.1.symm
-  rw [bodySpec_D O prog input _ hex]
-  refine realSpec_D O prog input _ _ ?_ ?_
+  rw [bodySpec_invalid O prog input _ hex]
+  refine realSpec_invalid O prog input _ _ ?_ ?_
   · rw [hs']; exact hce
   · rw [hs', List.nil_append]; exact hpost
 
@@ -577,7 +577,7 @@ theorem invalidPrefixRun_of_verify {c : KeccakCalls.QueryCache} {π : Proof}
   have hinvalid : Snark.RootInvalid O.pcs (μs prog s) ρ (commits (l₁ ++ [e])) :=
     ⟨hshape, firstWordC_of_shape hshape⟩
   exact ⟨l₁ ++ [e], hpre, by rw [he]; exact boundary_append_commit _ _ _ _,
-    leanVmSpec_D_commit O prog input hl₁ ⟨rfl, hs, hadm⟩ hce' hinvalid⟩
+    leanVmSpec_invalid_commit O prog input hl₁ ⟨rfl, hs, hadm⟩ hce' hinvalid⟩
 
 
 /-- **Accepted, and the extractor fails, is an invalid prefix and not a good run**: the prefix of
