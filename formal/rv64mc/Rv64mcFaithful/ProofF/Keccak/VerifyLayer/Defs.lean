@@ -48,7 +48,7 @@ namespace Rv64mc.ProofF.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Keccak.Pending
-open Rv64mc.ProofF.BytecodeNew (ReadOk DstOk)
+open Rv64mc.ProofF.Shared (ReadOk DstOk)
 open Rv64mc.ProofF.Keccak.NextWeights (StableAt nwP)
 open Rv64mc.ProofF.Keccak.LinearTranspose (ltP)
 

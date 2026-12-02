@@ -5,10 +5,8 @@
   section 7). Each is to be replaced by its owner's statement at the merge, every use re-pointed; until then they
   live in this namespace so that merging the owners' modules causes no clash.
 
-  * **Verbatim** (the owner's text, character for character, checked against `formal/rv64mc-faithful-wf2`'s head
-    `41e3b5c64`): `PolyEvalC` (`Shared/Contracts/Multilinear.lean`, last changed in `b9be43ce5`), `EMulC`
-    (`Shared/Contracts/Field.lean`, last changed in `0402fd1e6`), over F's `EListAtH` and `ESliceH`, which
-    `Keccak/Callees.lean` copies and this namespace re-exports. `DuplexC` is track W's draft for T2
+  * **The owners'**, re-exported from the faithful base (F1 merged): `PolyEvalC`, `EMulC`, `EListAtH`, `ESliceH`
+    (`Shared/Contracts/{Multilinear,Field}.lean`). `DuplexC` is track W's draft for T2
     (`formal/rv64mc-faithful-ww1`, `Whir/Pending.lean`), verbatim.
   * **Drafted here, not yet stated by their owners** (the owner must check each against its own statement):
     `TranscriptAtH` and its pieces (T, `waves.md` 2.2), `SampleC`, `GrindCheckC` (T2), `NextScalarsC` (T3),
@@ -25,7 +23,7 @@
   ## Main definitions
 
   * `InBlocks`, `PathAtH`, `PhaseAtH`, `ProofAtBH`, `TranscriptAtBH`, `TranscriptAtH`, `TrLiveH`, `TrFoot`
-  * `EMulC`, `PolyEvalC`, `DuplexC` (verbatim); `EListAtH`, `ESliceH` re-exported from `Keccak/Callees.lean`
+  * `DuplexC` (verbatim); `EMulC`, `PolyEvalC`, `EListAtH`, `ESliceH` re-exported from `Shared/Contracts`
   * `SampleC`, `GrindCheckC`, `NextScalarsC`, `SumcheckC`, `EqKernelC` (drafts)
 
   ## Main results
@@ -41,13 +39,15 @@ import Rv64mc.Model.Merkle
 import Rv64mcFaithful.ProofF.Shared.Repr.Vec
 import Rv64mcFaithful.ProofF.BytecodeNew.Cut
 import Rv64mcFaithful.ProofF.Drop.DropGlueClaimDefs
-import Rv64mcFaithful.ProofF.Keccak.Callees
+import Rv64mcFaithful.ProofF.Shared.Contracts.Field
+import Rv64mcFaithful.ProofF.Shared.Contracts.Multilinear
+import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
 
 namespace Rv64mc.ProofF.Keccak.Pending
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Shared
 open Rv64mc.Spec.Field Rv64mc.Spec.Multilinear
-open Rv64mc.ProofF.BytecodeNew (ReadOk DstOk)
+open Rv64mc.ProofF.Shared (ReadOk DstOk)
 open Rv64mc.ProofF.Drop.Claim (HdrAtN)
 open Rv64mc.GenF (Layouts.Vec.cap Layouts.Vec.ptr Layouts.Vec.len)
 
@@ -285,21 +285,11 @@ theorem TranscriptAtBH.keep {env : EnvH} {m m' : MachineState} {a : Word} {t : M
         toNat_add_lt (k := 352) (by omega)
       rw [toNat_alignToDword, h352]; omega
 
-/-! ## Track F's contracts, verbatim (`formal/rv64mc-faithful-wf2` at `41e3b5c64`) -/
+/-! ## Track F's contracts, from the faithful base -/
 
--- F's `EListAtH` and `ESliceH` (`b9be43ce5`), as `Keccak/Callees.lean` copies them, under this namespace too.
-export Rv64mc.ProofF.Keccak.Callees (EListAtH ESliceH)
-
-/-- **`<E as Mul>::mul(self, rhs)`** (F's `EMulC`, verbatim). -/
-def EMulC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  HoldsTH env p i need (fun _ _ => True) EMul.Post (fun regs _ a => StackW env (regs .x2) (fun _ => False) a)
-
-/-- **`poly_eval(coefficients, point)`** (F's `PolyEvalC`, verbatim). -/
-def PolyEvalC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ cs pt, HoldsTH env p i need
-    (fun regs m => ESliceH env (regs .x2) (regs .x10) (regs .x11) cs m ∧
-      regs .x12 = (Model.limbs pt).1 ∧ regs .x13 = (Model.limbs pt).2)
-    (PolyEval.Post cs pt) (fun regs _ a => StackW env (regs .x2) (fun _ => False) a)
+-- F's `EListAtH`, `ESliceH`, `EMulC` and `PolyEvalC` (`Shared/Contracts/{Multilinear,Field}.lean`), under this
+-- namespace too, so that its users name them as before.
+export Rv64mc.ProofF.Shared.Contracts (EListAtH ESliceH EMulC PolyEvalC)
 
 /-- **`Sponge::duplex(&mut self)`** (W's draft for T2, `Whir/Pending.lean`, verbatim). -/
 def DuplexC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=

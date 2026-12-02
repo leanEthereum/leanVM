@@ -18,7 +18,7 @@ namespace Rv64mc.ProofF.Keccak.LinearTranspose
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.GenF.Verifier.Keccak.LinearTransposeE (Link tmpl)
-open Rv64mc.ProofF.Keccak.Callees (MemsetGH)
+open Rv64mc.ProofF.Shared (MemsetGH)
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.Proof.Keccak (PairsAt)
 open Rv64mc.Proof.Keccak.LinearTranspose (gF colsF outE)

@@ -33,7 +33,7 @@ open Rv64mc.ProofF.Alloc.Hyps Rv64mc.ProofF.Alloc.Deallocate
 open Rv64mc.ProofF.BytecodeNew.Front (toNat_ofNat_lt)
 open Rv64mc.ProofF.Drop.VecVecForm (Wr HS hs_next hs_read hs_post free_step FreePre freePre_intro free_contract
   allocA hs_init allocAt_above le_alignSize hs_block toNat_addc word_eq ne_of_toNat_ne getMem_setMem_lt)
-open Rv64mc.ProofF.Shared (KeccakClaimAtH EVecAtH PVecAtH BufH PVecAtH.blocks)
+open Rv64mc.ProofF.Shared (KeccakClaimAtH EVecAtH PVecAtH BufH VecAtH PVecAtH.blocks VecAtH.header)
 
 variable {env : EnvH} {live own : List Hole} {m0 : MachineState}
 
@@ -98,8 +98,12 @@ theorem vec_site {M : MachineState} {v : Word} {xs : List (Word × Word)} {bs : 
       M.getMem (v + 0#64) = BitVec.ofNat 64 cap ∧ M.getMem (v + 8#64) = ptr ∧ cap < 2 ^ 64 ∧
       ptr.toNat + 16 * cap < 2 ^ 64 ∧ ((cap = 0 ∧ bs = []) ∨
         (cap ≠ 0 ∧ bs = [⟨ptr.toNat, alignSize (16 * cap)⟩])) := by
-  obtain ⟨cap, ptr, hc, hp, -, -, hlt, hov, hbuf⟩ := PVecAtH.blocks h
-  refine ⟨cap, ptr, hc, hp, hlt, hov, ?_⟩
+  have h' := h
+  unfold EVecAtH PVecAtH at h'
+  obtain ⟨cap, -, hc, -, hlt, hov, -, -⟩ := VecAtH.header h'
+  obtain ⟨buf, hbuf, rfl⟩ := PVecAtH.blocks h
+  rw [hc, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt] at hbuf
+  refine ⟨cap, _, hc, rfl, hlt, hov, ?_⟩
   rcases hbuf with ⟨h0, rfl⟩ | ⟨hpos, b, rfl, ha, hs⟩
   · exact .inl ⟨by simp only [GenF.Layouts.E.byteSize] at h0; omega, rfl⟩
   · refine .inr ⟨by simp only [GenF.Layouts.E.byteSize] at hpos; omega, ?_⟩

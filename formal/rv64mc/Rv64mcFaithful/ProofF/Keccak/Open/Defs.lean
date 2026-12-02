@@ -42,7 +42,7 @@ namespace Rv64mc.ProofF.Keccak.Open
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Keccak.Pending
-open Rv64mc.ProofF.BytecodeNew (ReadOk DstOk)
+open Rv64mc.ProofF.Shared (ReadOk DstOk)
 
 /-- The shape `open` is called with: `log_steps` in `a2`, `depth` in `a3`. -/
 def shapeOf (regs : Reg → Word) : Model.KeccakShape := ⟨(regs .x12).toNat, (regs .x13).toNat⟩
