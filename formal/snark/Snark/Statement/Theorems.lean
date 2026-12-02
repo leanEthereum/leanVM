@@ -28,10 +28,6 @@ structure Theorems : Prop where
   words list decoded) to a verifier round-by-round knowledge sound for WHIR's extractor
   (`Compiler/Whir.lean`). -/
   whirCompiledKnowledgeSound : Snark.WhirCompiledKnowledgeSound
-  /-- On a run where the scheme's extractor finds a candidate consistent with the out-of-domain
-  claim, of which there is at most one, it returns WHIR's extractor's stack
-  (`Compiler/Whir.lean`). -/
-  extractorsAgree : Snark.ExtractorsAgree
   /-- WHIR's compiler returning an IOP (Theorem 7.5): a linear Σ-IOP sound as a claim reduction
   compiles with any scheme in WHIR's sense to an IOP round-by-round knowledge sound for WHIR's
   extractor (`Compiler/CompiledIop.lean`). -/

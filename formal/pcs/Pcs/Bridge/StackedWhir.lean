@@ -2,7 +2,7 @@
   Pcs.Bridge.StackedWhir
 
   The stacked WHIR opening as a polynomial commitment scheme of the interface `iop` states
-  (`Compiler.PolyCommitment`, `Pcs.stackedWhir`), sound and complete by pcs's contracts.
+  (`Iop.PolyCommitment`, `Pcs.stackedWhir`), sound and complete by pcs's contracts.
 -/
 
 module
@@ -17,7 +17,7 @@ public import Pcs.Statement.Scheme
 /-!
 # Stacked WHIR as a polynomial commitment scheme
 
-`Pcs.stackedWhir thr listMax ext` (`Pcs/Statement/StackedWhir.lean`) is the interface `Compiler.PolyCommitment` filled with the stacked opening at the level-0 threshold `thr`, the list bound `listMax` and the opening extractor `ext`.
+`Pcs.stackedWhir thr listMax ext` (`Pcs/Statement/StackedWhir.lean`) is the interface `Iop.PolyCommitment` filled with the stacked opening at the level-0 threshold `thr`, the list bound `listMax` and the opening extractor `ext`.
 
 * `stackedWhir_sound`: pcs's soundness contract (`StackedOpeningSoundWith thr listMax ext`) makes it
   sound. Its pooled relation and extraction are pcs's (`Pooled`, `ExtractsGood`, the root alone of

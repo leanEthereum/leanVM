@@ -94,16 +94,13 @@ noncomputable abbrev leanVmIop (D : NearDecoder) : Iop leanVmPiop.Statement lean
 /-- The scheme is sound. -/
 theorem leanVmPcs_sound (D : NearDecoder) : (leanVmPcs D).Sound := (openingIface D).pcs_sound
 
-/-- **leanVM's IOP is SNARK-ready with error `2^-125`**: the announced sizes are admissible and
-commit nothing, leanVM's reduction is knowledge sound there, and a valid stack's halting run is
-a valid execution within leanVM's limits. -/
+/-- **leanVM's IOP is SNARK-ready with error `2^-125`**: the announced sizes are admissible,
+leanVM's reduction is knowledge sound there, and a valid stack's halting run is a valid execution
+within leanVM's limits. -/
 theorem leanVmPiop_sound (D : NearDecoder) : leanVmPiop.Sound (leanVmPcs D) εmsg where
   admissible h := by
     obtain ⟨s, hg, -⟩ := EndToEnd.Sound.good_of_readSizes h
     exact hg.2.2
-  commits_nil h := by
-    obtain ⟨s, -, rfl⟩ := EndToEnd.Sound.good_of_readSizes h
-    exact Snark.Rom.commits_map_read _
   reduction {x l a} h := by
     obtain ⟨s, ⟨hlay, hs, hadm⟩, -⟩ := EndToEnd.Sound.good_of_readSizes h
     obtain ⟨layout, ρ⟩ := a

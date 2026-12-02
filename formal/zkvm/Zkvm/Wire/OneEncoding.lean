@@ -545,26 +545,6 @@ theorem readProof_toBytes {proof : Proof} (hw : WireDecodable h proof) :
 
 end Phase
 
-/-- The reader/writer inverses the pruning's round trip uses (`Zkvm.Wire.ReadWrite`), as one
-hypothesis; kept for the modules stated against it before `ReadWrite` landed. -/
-structure ReadWriteFacts : Prop where
-  readU32_u32Bytes : ∀ (n : ℕ) (rest : Bytes), n < 2 ^ 32 →
-    readU32 (Prover.u32Bytes n ++ rest) = some (n, rest)
-  readU32s_u32Bytes : ∀ (ns : List ℕ) (rest : Bytes), (∀ n ∈ ns, n < 2 ^ 32) →
-    readU32s ns.length (ns.flatMap Prover.u32Bytes ++ rest) = some (ns, rest)
-  readDigests_digestBytes : ∀ (ds : List Digest256) (rest : Bytes),
-    readDigests ds.length (ds.flatMap digestBytes ++ rest) = some (ds, rest)
-  readRows_toBytes : ∀ (w : ℕ) (rows : List (List K)) (rest : Bytes), (∀ r ∈ rows, r.length = w) →
-    readRows w rows.length (rows.flatMap (·.flatMap K.toBytes) ++ rest) = some (rows, rest)
-  readWords_toBytes : ∀ (ws : List K) (rest : Bytes),
-    readWords ws.length (ws.flatMap K.toBytes ++ rest) = some (ws, rest)
-
-/-- `readProof_toBytes` under the hypothesis `ReadWriteFacts`, which it no longer needs. -/
-theorem ReadWriteFacts.readProof_toBytes (_F : ReadWriteFacts) {h : Bytes → Digest256}
-    {proof : Proof} (hw : WireDecodable h proof) :
-    readProof proof.toBytes = some (proof.stream, proof.openings.map prunePhase) :=
-  LeanVM.Wire.readProof_toBytes hw
-
 end LeanVM.Wire
 
 end

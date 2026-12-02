@@ -1,6 +1,7 @@
-# leanVM's proof system: the verifier, the honest prover, and their knowledge soundness and
-# completeness in the random-permutation model, for executions of leanISA programs (`isa`), an
-# instance of the generic SNARK (`snark`).
+# leanVM's proof system: the verifier, the proof's wire encoding, the specification's honest prover,
+# and knowledge soundness (for an extractor compiled to the cost machine) and completeness for every
+# honest prover in the random-permutation model, for executions of leanISA programs (`isa`), an
+# instance of the generic SNARK (`snark`). The executable prover is `executable`'s.
 name = "zkvm"
 version = "0.1.0"
 defaultTargets = ["ZkvmStatement", "ZkvmProofs"]

@@ -26,7 +26,7 @@ claim last (`openingClaims`). Its honest prover (`compiledProver`) commits the s
 answers the OOD point with the stack's extension (`stackAt`), runs the reduction's script beside
 the verifier (`Script.alongside`) and opens the claims (`C.honestOpening`).
 
-**Knowledge soundness of the compiled IOP** is stated in WHIR's round-by-round terms (`WhirCompiledKnowledgeSound`, `Compiler/Whir.lean`), and for the IOP compiled after an announcement (`Compiler/SnarkIop.lean`). Its composed extractor (`compiledExtractor`) runs the scheme's extractor on the claims and the split of the run where the opening starts.
+**Knowledge soundness of the compiled IOP** is stated in WHIR's round-by-round terms (`WhirCompiledKnowledgeSound`, `Compiler/Whir.lean`), and for the IOP compiled after an announcement (`Compiler/SnarkIop.lean`).
 
 **Completeness of the compiled IOP** (`CompiledComplete`): for every complete scheme
 (`PolyCommitment.Complete`), the compiled honest prover makes the compiled verifier accept for
@@ -103,17 +103,6 @@ def compiledProver (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R : ℕ) (
   let ood ← honestOod C.oodGrind μ q
   let cs ← Script.alongside (P.prog ()) S
   C.honestOpening μ R q (cs ++ [ood])
-
-open Classical in
-/-- **The composed extractor**: on a history `h` that splits as `h₀ ++ l` where `openingClaims`
-returned `claims` after `h₀` (the split is unique where it exists), the scheme's extractor on the
-claims, `h₀` and the opening's transcript `l`. -/
-noncomputable def compiledExtractor (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R : ℕ)
-    (h : List Ev) : Option (Column μ) :=
-  if hs : ∃ s : List StackClaim × List Ev × List Ev,
-      h = s.2.1 ++ s.2.2 ∧ (openingClaims C P μ R).after s.2.1 = some (.ret s.1) then
-    C.ext μ R hs.choose.1 hs.choose.2.1 hs.choose.2.2
-  else none
 
 /-- **The compiled IOP is complete**, for every complete polynomial commitment scheme: at
 admissible sizes, for a linear Σ-IOP complete with the script `S` from the stack `q` to fewer than

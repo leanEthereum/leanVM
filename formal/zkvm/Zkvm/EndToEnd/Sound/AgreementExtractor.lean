@@ -25,7 +25,7 @@ public import Zkvm.EndToEnd.Sound.Theorem
    `Pcs/Whir/Params/Opening.lean`), run as the list decoder's candidates are
    (`candidateExecution`).
 
-It is the extractor of leanVM's cut (`Compiler.cutExtractOn`, `Zkvm/EndToEnd/Instance.lean`),
+It is the extractor of leanVM's cut (`Snark.cutExtractOn`, `Zkvm/EndToEnd/Instance.lean`),
 whose knowledge soundness is the BCS transformation's (`Snark/Compiler/Bcs/Rom.lean`). The
 replay reads at most `rootCap` roots.
 -/

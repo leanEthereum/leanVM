@@ -2,7 +2,7 @@
   Pcs.Statement.StackedWhir
 
   The stacked WHIR opening as a polynomial commitment scheme of the interface `iop` states
-  (`Compiler.PolyCommitment`), its list decoder, and what it is to meet the interface.
+  (`Iop.PolyCommitment`), its list decoder, and what it is to meet the interface.
 -/
 
 module
@@ -13,7 +13,7 @@ public import Iop.Statement.Interface.WhirSound
 /-!
 # Stacked WHIR as a polynomial commitment scheme
 
-`stackedWhir thr listMax ext` is the interface (`Compiler.PolyCommitment`) filled with the stacked opening at the level-0 threshold `thr`, the list bound `listMax` and the opening extractor `ext`: the commitment `commitStack`, one level-0 word of `2^(μ − 6 + R)` leaves of `2^6` words; the opening `verifyStackedOpening` of at most `maxStackedClaims` claims; the honest word `stackWordFast` and opening `openingByWeights`; the candidates `Candidates μ R (thr μ R)`; the lead `(J − 1)·L/|E|` of the batching challenge (`eBatchOf`), the error `εmsg = 2^-125`, and the OOD grind `oodGrindingBits = 15`. Its list decoder `stackedDecoder thr` lists the candidates at the threshold.
+`stackedWhir thr listMax ext` is the interface (`Iop.PolyCommitment`) filled with the stacked opening at the level-0 threshold `thr`, the list bound `listMax` and the opening extractor `ext`: the commitment `commitStack`, one level-0 word of `2^(μ − 6 + R)` leaves of `2^6` words; the opening `verifyStackedOpening` of at most `maxStackedClaims` claims; the honest word `stackWordFast` and opening `openingByWeights`; the candidates `Candidates μ R (thr μ R)`; the lead `(J − 1)·L/|E|` of the batching challenge (`eBatchOf`), the error `εmsg = 2^-125`, and the OOD grind `oodGrindingBits = 15`. Its list decoder `stackedDecoder thr` lists the candidates at the threshold.
 
 * `StackedWhirSound`: for some threshold, list bound and extractor that meet pcs's own contract `StackedOpeningSoundWith` (so the list bound is the contract's: `C(L, 2)·μ ≤ 2^18` and `(maxStackedClaims + 1)·L ≤ 2^16` at every admissible shape, and the opening is round-by-round knowledge sound at that threshold), stacked WHIR is sound (`PolyCommitment.Sound`) and a scheme in WHIR's sense with its list decoder (`PolyCommitment.WhirSound`).
 * `StackedWhirComplete`: at every threshold, list bound and extractor, stacked WHIR is complete (`PolyCommitment.Complete`).

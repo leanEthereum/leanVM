@@ -25,10 +25,8 @@ with no hypothesis, the compiled IOP and the BCS argument of the theorem chain (
 
 * `Snark.compiledComplete_holds` (`Snark/Compiler/Complete.lean`): a polynomial IOP on one stack
   compiles with any complete polynomial commitment scheme to a complete verifier;
-* `Snark.whirCompiledKnowledgeSound_holds` and
-  `Snark.extractorsAgree_holds` (`Snark/Compiler/Whir.lean`): the compilation in WHIR's
-  round-by-round terms (Theorem 7.5, with proofs of work), for any scheme in WHIR's sense; and the
-  agreement of WHIR's extractor with the scheme's on good runs;
+* `Snark.whirCompiledKnowledgeSound_holds` (`Snark/Compiler/Whir.lean`): the compilation in WHIR's
+  round-by-round terms (Theorem 7.5, with proofs of work), for any scheme in WHIR's sense;
 * `Snark.compiledIopKnowledgeSound_holds` and `Snark.compiledIopComplete_holds`
   (`Snark/Compiler/CompiledIop.lean`): WHIR's compiler returning an IOP (`Iop`), from a linear
   Σ-IOP sound (complete) as a claim reduction;
@@ -68,10 +66,6 @@ The generic PIOP blocks' theorems are pinned here too: stacking through a layout
 /-- info: 'Snark.whirCompiledKnowledgeSound_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Snark.whirCompiledKnowledgeSound_holds
-
-/-- info: 'Snark.extractorsAgree_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Snark.extractorsAgree_holds
 
 /-- info: 'Snark.Piop.stackBy_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -161,7 +155,6 @@ The generic PIOP blocks' theorems are pinned here too: stacking through a layout
 theorem Snark.theorems_hold : Snark.Statement.Theorems where
   compiledComplete := Snark.compiledComplete_holds
   whirCompiledKnowledgeSound := Snark.whirCompiledKnowledgeSound_holds
-  extractorsAgree := Snark.extractorsAgree_holds
   compiledIopKnowledgeSound := Snark.compiledIopKnowledgeSound_holds
   compiledIopComplete := Snark.compiledIopComplete_holds
   bcsKnowledgeSound := Snark.bcsKnowledgeSound_holds

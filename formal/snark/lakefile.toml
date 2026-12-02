@@ -19,7 +19,7 @@ name = "common"
 path = "../common"
 
 # The verifier language, its round-by-round calculus, and the interfaces the compiler takes: a
-# polynomial IOP (`Reduction`) and a polynomial commitment scheme (`PolyCommitment`).
+# polynomial IOP (`LinearSigmaIop Unit`) and a polynomial commitment scheme (`PolyCommitment`).
 [[require]]
 name = "iop"
 path = "../iop"

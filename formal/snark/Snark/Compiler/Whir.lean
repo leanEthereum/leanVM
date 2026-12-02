@@ -1,8 +1,7 @@
 /-
   Snark.Compiler.Whir
 
-  The polynomial IOP compiler in WHIR's terms (`Compiler.WhirCompiledKnowledgeSound`) and the
-  agreement of the two extractors on good runs (`Compiler.ExtractorsAgree`).
+  The polynomial IOP compiler in WHIR's terms (`Snark.WhirCompiledKnowledgeSound`).
 -/
 
 module
@@ -392,7 +391,7 @@ theorem ne_nil_of_retSplit {C : PolyCommitment} {μ R ht w : ℕ}
 
 open Classical in
 /-- **The compiled IOP is round-by-round knowledge sound in WHIR's sense**:
-`Compiler.WhirCompiledKnowledgeSound`. -/
+`Snark.WhirCompiledKnowledgeSound`. -/
 theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
   intro C dec hC μ R hadm P Valid ε L hR hQ hε he hg Wit Rel decode hdec
   have hP := hR.refuting hQ
@@ -590,51 +589,6 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
       · rw [whirErrors_cons hs hne, grindDiscount_eq hg64, grindBits_append hne] at hlt
         have hbd := (Srest ood).bound hr hne ((endsMove_append hne).1 hm) hD.2
         exact absurd ((mul_le_mul_of_nonneg_left hle zero_le).trans hbd) (not_le.2 hlt)
-
-/-! ## The extractors agree -/
-
-/-- **The extractors agree on good runs**: `Compiler.ExtractorsAgree`. -/
-theorem extractorsAgree_holds : ExtractorsAgree := by
-  intro C hC dec hd μ R hadm P cs ood h₀ l hh hgood huniq
-  obtain ⟨l', hl', W, hW, q, hq, hqc, hqh⟩ := hgood
-  obtain rfl := List.append_cancel_left hl'
-  -- The composed extractor reads the split where the opening started.
-  have hcomp : compiledExtractor C P μ R (h₀ ++ l) = some q := by
-    have hex : ∃ s : List StackClaim × List Ev × List Ev,
-        h₀ ++ l = s.2.1 ++ s.2.2 ∧ (openingClaims C P μ R).after s.2.1 = some (.ret s.1) :=
-      ⟨(cs ++ [ood], h₀, l), rfl, hh⟩
-    rw [compiledExtractor, dite_eq_left hex]
-    obtain ⟨he, hs'⟩ := hex.choose_spec
-    generalize hex.choose = s at he hs' ⊢
-    obtain ⟨cs', h₀', l''⟩ := s
-    dsimp only at he hs' ⊢
-    obtain rfl : h₀' = h₀ := ret_prefix_unique ⟨_, he.symm⟩ ⟨l, rfl⟩ hs' hh
-    obtain rfl : l'' = l := (List.append_cancel_left he).symm
-    rw [hh, Option.some.injEq, VerifierProgram.ret.injEq] at hs'
-    subst hs'
-    exact hq
-  rw [hcomp]
-  -- WHIR's extractor reads the out-of-domain answer, the last claim.
-  rw [openingClaims_eq_rootOod] at hh
-  obtain ⟨o, l₁, l₂, rfl, h1, h2⟩ := after_bind_ret hh
-  obtain ⟨cs', m₁, m₂, rfl, -, h3⟩ := after_bind_ret h2
-  obtain ⟨-, hcs⟩ := after_ret_eq h3
-  obtain ⟨-, ho⟩ := List.append_inj' hcs rfl
-  rw [List.singleton_inj.1 ho] at h1
-  have hs : (rootOod C μ R).retSplit (l₁ ++ (m₁ ++ m₂) ++ l) =
-      some (ood, l₁, m₁ ++ m₂ ++ l) :=
-    retSplit_eq_some_iff.2 ⟨by simp, h1⟩
-  rw [whirExtractor_of_split hs]
-  obtain ⟨W₀, m, y, rfl⟩ := rootOod_ret (hC.commit_eq hadm) h1
-  have hfw : ∀ (ht w : ℕ) (W' : Word) (rest : List Ev),
-      firstWordC (commits (Ev.commit ht w W' :: rest)) = some W' := fun _ _ _ _ ↦ by
-    simp [commits, firstWordC]
-  simp only [List.cons_append] at hW huniq
-  rw [hfw] at hW
-  obtain rfl := Option.some.inj hW
-  rw [hfw, Option.bind_some]
-  exact (oodDecode_eq hd hadm hqc (not_not.1 hqh)
-    fun q' hq' hh' ↦ huniq _ (hfw _ _ _ _) q' hq' q hqc hh' (not_not.1 hqh)).symm
 
 end
 end Snark

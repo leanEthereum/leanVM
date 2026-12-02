@@ -2,7 +2,7 @@
   Pcs.Bridge.StackedWhirRbr
 
   Stacked WHIR as a polynomial commitment scheme in WHIR's sense
-  (`Compiler.PolyCommitment.WhirSound`): its candidates list decoded, its opening round-by-round
+  (`Iop.PolyCommitment.WhirSound`): its candidates list decoded, its opening round-by-round
   sound for the proximity claim, by pcs's contract.
 -/
 

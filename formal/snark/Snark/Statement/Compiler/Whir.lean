@@ -4,7 +4,7 @@
   The polynomial IOP compiler in WHIR's terms (Arnon, Chiesa, Fenzi, Yogev, ePrint 2024/1586,
   Construction 7.4 and Theorem 7.5): a polynomial commitment scheme whose opening is
   round-by-round sound with a list decoder, the compiled IOP round-by-round knowledge sound with
-  WHIR's extractor, and the agreement of that extractor with the scheme's on good runs.
+  WHIR's extractor.
 -/
 
 module
@@ -52,16 +52,6 @@ It needs every proof of work of the compiled verifier to have at most `64` bits,
 Fiat-Shamir theorems do. Mutual correlated agreement is not a hypothesis: it is inside the
 opening's round-by-round soundness, which the scheme proves (for stacked WHIR, pcs's contract).
 One committed stack, as in `Compiler/Iop.lean`.
-
-**The extractors agree** (`ExtractorsAgree`): on a run of the compiled verifier past the point
-`h₀` where `openingClaims` returned the claims `cs ++ [ood]`, if the scheme's extractor finds
-there a candidate of the root's word consistent with the out-of-domain claim (the postcondition of
-`PolyCommitment.Sound`'s opening contract, `ExtractsGood`, for the bad stacks those violating
-`ood`, which the contract gives wherever the opening accepts in its doom: from the root alone the
-pooled relation for those bad stacks holds, `ood` being one of the claims), and at most one
-candidate is consistent with `ood` (the out-of-domain point separated the list), then the
-composed extractor of `Compiler/Iop.lean` (`compiledExtractor`, the scheme's) returns WHIR's
-extractor's stack.
 -/
 
 @[expose] public section
@@ -138,21 +128,6 @@ def WhirCompiledKnowledgeSound : Prop :=
         (∀ q, Valid q → ∃ w, decode q = some w ∧ Rel w) →
         RbrKnowledgeSound (compile C P μ R) [] Rel (whirErrors C μ R L ε)
           fun h ↦ (whirExtractor C dec μ R h).bind decode
-
-/-- **The extractors agree on good runs**, for every sound scheme and every list decoder of its
-words: where `openingClaims` returned `cs ++ [ood]` at `h₀`, and on the run `h₀ ++ l` the scheme's
-extractor finds a candidate of the root's word consistent with `ood` (`ExtractsGood` for the bad
-stacks violating `ood`), of which there is at most one, the composed extractor
-(`compiledExtractor`) and WHIR's extractor (`whirExtractor`) return the same stack. -/
-def ExtractorsAgree : Prop :=
-  ∀ (C : PolyCommitment), C.Sound → ∀ (dec : ListDecoder), C.ListDecodes dec →
-    ∀ {μ R : ℕ}, C.Admissible μ R → ∀ (P : LinearSigmaIop Unit) (cs : List StackClaim)
-      (ood : StackClaim) (h₀ l : List Ev),
-      (openingClaims C P μ R).after h₀ = some (.ret (cs ++ [ood])) →
-      C.ExtractsGood μ R (cs ++ [ood]) (fun q ↦ ¬ StackClaim.Holds μ ood q) h₀ (h₀ ++ l) →
-      (∀ W, firstWordC (commits h₀) = some W → ∀ q ∈ C.cands μ R W, ∀ q' ∈ C.cands μ R W,
-        StackClaim.Holds μ ood q → StackClaim.Holds μ ood q' → q = q') →
-      compiledExtractor C P μ R (h₀ ++ l) = whirExtractor C dec μ R (h₀ ++ l)
 
 end Snark
 

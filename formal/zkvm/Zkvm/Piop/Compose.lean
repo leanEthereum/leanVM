@@ -72,7 +72,7 @@ theorem veBodyG_eq (thr listMax : ℕ → ℕ → ℕ) (ext : Pcs.OpeningExtract
     VerifierProgram.pure_eq, VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
 
 /-- **The body after the announced sizes is the compiled IOP** of leanVM's linear Σ-IOP with
-stacked WHIR (`Compiler.compile`), at any threshold, list bound and extractor. -/
+stacked WHIR (`Snark.compile`), at any threshold, list bound and extractor. -/
 theorem veBody_eq_compile (thr listMax : ℕ → ℕ → ℕ) (ext : Pcs.OpeningExtractor) (pd : Digest256)
     (layout : Verifier.Layout) (ρ : ℕ) :
     veBody computedBytecodeValue pd layout ρ = Snark.compile (Pcs.stackedWhir thr listMax ext)

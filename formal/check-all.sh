@@ -317,7 +317,7 @@ snark() {
   build snark 'Snark'
   axioms snark Snark Snark.theorems_hold \
     Snark.compiledComplete_holds \
-    Snark.whirCompiledKnowledgeSound_holds Snark.extractorsAgree_holds \
+    Snark.whirCompiledKnowledgeSound_holds \
     Snark.Piop.stackBy_sound Snark.Piop.stackBy_complete Snark.Piop.stacking_sound \
     Snark.Piop.stacking_complete Snark.Piop.stackBeside_sound Snark.Piop.stackBeside_complete \
     Snark.Piop.sumcheck_sound Snark.Piop.sumcheck_complete Snark.Piop.gkrReduction_sound \

@@ -1,7 +1,7 @@
 /-
   Snark.Compiler.Complete
 
-  Completeness of the compiled polynomial IOP (`Compiler.CompiledComplete`), for any complete
+  Completeness of the compiled polynomial IOP (`Snark.CompiledComplete`), for any complete
   polynomial commitment scheme: the honest root, the OOD answer, the reduction's script beside the
   reduction, then the scheme's completeness after a history whose only commitment is the honest
   root.
@@ -53,7 +53,7 @@ theorem runBoth_oodSample (bits : ℕ) {μ : ℕ} (q : Column μ) (h : List Ev) 
   rw [runBoth_bind chal _ _ _ _ _ _ h1, runBoth_bind chal _ _ _ _ _ _ hr]
   rfl
 
-/-- **The compiled IOP is complete**: `Compiler.CompiledComplete`. -/
+/-- **The compiled IOP is complete**: `Snark.CompiledComplete`. -/
 theorem compiledComplete_holds : CompiledComplete := by
   intro C hc μ R hadm P q S hP chal
   have hW := hc.word_wellShaped hadm q

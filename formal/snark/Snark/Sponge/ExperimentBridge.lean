@@ -26,12 +26,12 @@ recorded (`Rpm.runAdversaryThen`).
   lazy permutation after it answers the two calls as the model does
   (`lazy_comp_keccakCallsOverQueryPermutation`), and a computation that commutes with simulation
   is so answered (leanVM's prover: `simulateQ_proveWithHash`). An argument's verifier and compiled script over `π`
-  are the two-call ones so answered (`Compiler.Argument.verifier_queryPermutation`,
-  `Snark/Compiler/Bcs/Calls.lean`; `Compiler.Argument.prover_queryPermutation`).
+  are the two-call ones so answered (`Snark.Argument.verifier_queryPermutation`,
+  `Snark/Compiler/Bcs/Calls.lean`; `Snark.Argument.prover_queryPermutation`).
 * `logged_run`: the adversary run with its queries recorded (`Common.loggedOracles`), then against
   the lazy permutation, is its run with its permutation queries recorded, the coins left out;
   hence an argument's knowledge-soundness experiment is the two-call one
-  (`Compiler.Argument.map_knowledgeExperiment`, `Snark/Compiler/Bcs/Rpm.lean`).
+  (`Snark.Argument.map_knowledgeExperiment`, `Snark/Compiler/Bcs/Rpm.lean`).
 -/
 
 open OracleComp OracleSpec

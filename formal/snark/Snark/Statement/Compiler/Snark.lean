@@ -288,7 +288,7 @@ def program (x : S.Statement) : VerifierProgram Bool := do
 def argument : Argument := ⟨S.Statement, S.seeding, S.program C⟩
 
 /-- **The IOP is SNARK-ready for `C` with error `ε`**: at every announcement the program returns,
-the scheme is admissible, nothing was committed, the linear Σ-IOP is sound as a claim reduction
+the scheme is admissible, the linear Σ-IOP is sound as a claim reduction
 from `Valid` to its claims holding after a commitment (`ClaimReduction.Sound`), with error `ε`, a
 lead `L ≤ ε` and the opening's lead for `C.maxClaims` claims as allowance, it returns fewer than
 `C.maxClaims` claims with multiaffine weights, and every valid stack decodes to a witness of the
@@ -297,8 +297,6 @@ structure Sound (ε : ENNReal) : Prop where
   /-- The scheme is admissible at an announcement. -/
   admissible : ∀ {x l a}, (S.announce x).after l = some (.ret a) →
     C.Admissible (S.stackLog x a) (S.rate x a)
-  /-- The announcement commits nothing. -/
-  commits_nil : ∀ {x l a}, (S.announce x).after l = some (.ret a) → commits l = []
   /-- The linear Σ-IOP is knowledge sound. -/
   reduction : ∀ {x l a}, (S.announce x).after l = some (.ret a) → ∃ L ≤ ε,
     (S.reduction x a).Sound (fun h ↦ commits h ≠ []) (fun _ q ↦ S.Valid x a q)

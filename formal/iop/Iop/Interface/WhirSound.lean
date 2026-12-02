@@ -1,8 +1,8 @@
 /-
   Iop.Interface.WhirSound
 
-  A sound polynomial commitment scheme (`Compiler.PolyCommitment.Sound`) is a scheme in WHIR's
-  sense (`Compiler.PolyCommitment.WhirSound`) with any list decoder of its words.
+  A sound polynomial commitment scheme (`Iop.PolyCommitment.Sound`) is a scheme in WHIR's
+  sense (`Iop.PolyCommitment.WhirSound`) with any list decoder of its words.
 -/
 
 module

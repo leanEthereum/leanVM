@@ -430,7 +430,7 @@ theorem programSpecA_D_ood (hS : S.Sound C ε) {l₀ l : List Ev} {ood : StackCl
 
 /-- **Where WHIR's extractor first finds a witness**, the agreement's doom holds: that is the
 out-of-domain answer, at which the out-of-domain claim agrees. -/
-theorem programSpecA_D_first (hS : S.Sound C ε) {h : List Ev}
+theorem programSpecA_D_first (hS : S.Sound C ε) (hro : ReadsOnly (S.announce x)) {h : List Ev}
     (hr : (S.program C x).Reach [] h) (hw : (S.toIop C (fun _ _ ↦ .ret ())).FirstWitness x
       (S.whirExt C dec x) h) :
     (S.programSpecA hC hε x hS).D [] h := by
@@ -478,7 +478,7 @@ theorem programSpecA_D_first (hS : S.Sound C ε) {h : List Ev}
     exact reach_of_bind_after hcomp ho
   obtain ⟨honly, hma⟩ := rootOod_ret_data hcm hroot ho
   have hc₀ : commits (l₀ ++ l₁) = commits l₁ := by
-    rw [commits_append, hS.commits_nil ha, List.nil_append]
+    rw [commits_append, hro.commits_nil ha, List.nil_append]
   refine S.programSpecA_D_ood hC hε x a hS hr ha ho ?_
   rw [hc₀]
   obtain ⟨hmem, hhold⟩ := hu.exists.choose_spec
@@ -493,7 +493,7 @@ end SnarkPiop
 theorem snarkIopAgrees_holds : SnarkIopAgrees := by
   intro S C dec ε hC hε hS hro prover x
   refine ⟨S.programSpecA hC hε x hS, fun hD ↦ absurd hD (S.programSpecA_D_nil hC hε x hS),
-    fun h hr _ hw ↦ S.programSpecA_D_first hC hε x hS hr hw⟩
+    fun h hr _ hw ↦ S.programSpecA_D_first hC hε x hS (hro x) hr hw⟩
 
 /-- **The SNARK's argument is knowledge sound for an extractor of its cut**:
 `SnarkArgumentKnowledgeSound`. -/

@@ -43,13 +43,13 @@ in doom, every group of challenges at most `εmsg = 2^-125` after the grind befo
 
 After the announced sizes (dead: no doom; unless the announced value is the verifier's layout at
 admissible sizes `s` with an admissible WHIR shape, the rest is dead), `verify_execution` is the
-polynomial IOP compiler's verifier (`Compiler.compile`, `veBody_eq_compile`) for stacked WHIR as
+polynomial IOP compiler's verifier (`Snark.compile`, `veBody_eq_compile`) for stacked WHIR as
 a polynomial commitment scheme (`Pcs.stackedWhir`, `Pcs/Bridge/StackedWhir.lean`) and leanVM's
 linear Σ-IOP (`leanVmLsi`, `Zkvm/Piop/Compose.lean`): the M3 front, the Keccak reduction, ring
 switching and stacking, returning the ring claim and the column claims on the stack. Its
 specification (`realSpec`) is the compiler's (`Snark/Compiler/Sound.lean`):
 
-1. the stack's root (`rootSpec`), creating `Compiler.RootDoom`: the commitments are the root
+1. the stack's root (`rootSpec`), creating `Snark.RootDoom`: the commitments are the root
    alone, of level 0's shape;
 2. the root's OOD sample (`commitOodSpec`): after its grind, the point separates the candidates
    except with probability `C(L₀, 2)·μ/|E|` (`Pcs.StackedOpeningSoundWith.ood_row`), and then at
@@ -60,7 +60,7 @@ specification (`realSpec`) is the compiler's (`Snark/Compiler/Sound.lean`):
 4. the stacked opening (`OpeningIface.stackedSpec`, the statement's contract, on the ghost program
    returning its trace), from `Pcs.Pooled`: every member of the level-0 list violates one of
    `ring :: claims ++ [ood]`, the one left by the OOD sample a front claim or the ring claim, every
-   other the OOD claim (`exists_violated_of_ood`), sequenced by `Compiler.appendOpening`.
+   other the OOD claim (`exists_violated_of_ood`), sequenced by `Snark.appendOpening`.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound
@@ -80,8 +80,8 @@ section Phases
 variable (O : OpeningIface) (prog : LeanIsaProgram) (input : PublicInput) {s : Sizes} {ρ : ℕ}
 
 /-- **`verify_execution` after the announced sizes, at admissible sizes**: the compiled run up to
-the opening (`Compiler.prefixSpec` for stacked WHIR: the root, its OOD sample, leanVM's linear
-Σ-IOP on the invalid candidate left), then the ghost opening (`Compiler.appendOpening`). -/
+the opening (`Snark.prefixSpec` for stacked WHIR: the root, its OOD sample, leanVM's linear
+Σ-IOP on the invalid candidate left), then the ghost opening (`Snark.appendOpening`). -/
 noncomputable def realSpec (hs : s.Admissible prog) (hadm : Whir.Admissible (μs prog s) ρ) :
     Spec (veBodyG computedBytecodeValue (publicInputDigest input) (verifierLayout prog s) ρ)
       (fun _ ↦ False) (goodTr O prog input s ρ) εmsg 0 0 :=
@@ -280,7 +280,7 @@ the composed linear Σ-IOP (`leanVmLsi`).
   specification of what is extracted, not an algorithm).
 * `doomed_of_not_extracted`: a proof accepted while the extractor finds no good candidate has a
   doomed boundary prefix: right after the stack's root the certificate's doom is
-  `Compiler.RootDoom` (`leanVmSpec_D_commit`), "level 0's shape"; the shape is the root's
+  `Snark.RootDoom` (`leanVmSpec_D_commit`), "level 0's shape"; the shape is the root's
   (`Whir.Params.shape_commitStack`), on the run's well-shaped commitment.
 -/
 
