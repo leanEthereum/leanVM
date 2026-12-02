@@ -41,13 +41,13 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Transcript.Transcript.NextScalars` | T | 3 | 195 | 5 | alloc | `NextScalarsC` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Verifier.Transcript.Sumcheck` | T | 4 | 542 | 6 | alloc | `SumcheckC` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Verifier.RingSwitch.RingSwitch` | T | 5 | 2481 | 8 | alloc |  | todo |  |  |  |
-| `Verifier.Field.Clmul` | F | 1 | 273 | 0 | none | `ClmulC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Field.E.AsMul.Mul` | F | 1 | 75 | 0 | none | `EMulC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Field.E.Pow` | F | 1 | 227 | 2 | none | `EPowC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Multilinear.IndexMle` | F | 1 | 204 | 1 | none | `IndexMleC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Multilinear.PolyEval` | F | 1 | 101 | 1 | none | `PolyEvalC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Multilinear.Dot` | F | 1 | 114 | 1 | none | `DotC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Multilinear.EqEval` | F | 1 | 110 | 1 | none | `EqEvalC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Field.Clmul` | F | 1 | 273 | 0 | none | `ClmulC` (`Shared/Contracts/Field`) | closed | `Field.Clmul.total_image` | env (class mask in `env.data`) | `6ef454231` |
+| `Verifier.Field.E.AsMul.Mul` | F | 1 | 75 | 0 | none | `EMulC` (`Shared/Contracts/Field`) | closed | `Field.EMul.total_image` | env | `6ef454231` |
+| `Verifier.Field.E.Pow` | F | 1 | 227 | 2 | none | `EPowC` (`Shared/Contracts/Field`) | closed | `Field.EPow.total_image` | env (two `env.data` words) | `99bfa3e09` |
+| `Verifier.Multilinear.IndexMle` | F | 1 | 204 | 1 | none | `IndexMleC` (`Shared/Contracts/Multilinear`) | closed | `Multilinear.IndexMle.total_image` | env | `8bcdffeba` |
+| `Verifier.Multilinear.PolyEval` | F | 1 | 101 | 1 | none | `PolyEvalC` (`Shared/Contracts/Multilinear`) | closed | `Multilinear.PolyEval.total_image` | env | `0fce2b8c8` |
+| `Verifier.Multilinear.Dot` | F | 1 | 114 | 1 | none | `DotC` (`Shared/Contracts/Multilinear`), Fail `dotRust = none` | image | `Multilinear.Dot.total_image` | env, `AbortsH` (`assert_failed`) | `472eb914e` |
+| `Verifier.Multilinear.EqEval` | F | 1 | 110 | 1 | none | `EqEvalC` (`Shared/Contracts/Multilinear`), Fail `eqEvalRust = none` | image | `Multilinear.EqEval.total_image` | env, `AbortsH` (`assert_failed`) | `472eb914e` |
 | `Verifier.Multilinear.MultilinearEvalK` | F | 2 | 492 | 0 | none |  | todo |  |  |  |
 | `Verifier.Field.K.Inv` | F | 2 | 948 | 3 | none | `KInvC` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Verifier.Multilinear.Scaler.New` | F | 2 | 293 | 3 | alloc |  | todo |  |  |  |
