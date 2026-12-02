@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Check inter-project Lake layering and statement-only import boundaries under `formal/`.
+"""Check inter-project Lake layering, statement-only import boundaries, and CODEOWNERS coverage under `formal/`.
 
-  python3 -I formal/tools/statement-scan.py FORMAL_DIR
+  python3 -I formal/tools/statement-scan.py [--codeowners PATH] [--list-closure] FORMAL_DIR
 
-Two checks, both using a real Lean header parser (skipping `--` and nested `/- ... -/` comments):
+Three checks, using a real Lean header parser (skipping `--` and nested `/- ... -/` comments):
 
 1. Lake project layering: each directory `FORMAL_DIR/P` with a `lakefile.toml` owns the module roots
    declared by its libraries and executables. Fails if two projects declare the same root, if a local
@@ -14,12 +14,19 @@ Two checks, both using a real Lean header parser (skipping `--` and nested `/- .
    `FORMAL_DIR/P/<Root>/Statement/` directory.
    - `FORMAL_DIR/Statement/` may import only `Mathlib`, `VCVio`, `CompPoly`, `FastFields`,
      `Statement`, and `all Statement.Data.*` (never `Kraken`, `Elf`, or proof projects).
-   - `SphincsAsm/Statement/` may import only `Mathlib`, `VCVio`, `CompPoly`, `FastFields`,
-     `Statement`, `Kraken`, `SphincsAsm.Statement.*`, pure ELF host/layout definitions in `Elf`
-     (never `Sym`), pure wire decoders (`Native.Bytes`, `Native.Sphincs.Layout`), and pure ingested
-     assembly/label data (`NativeRustc{X64,Arm}.Rodata.Names`, `NativeRustc{X64,Arm}.Code.*`).
+   - `SphincsAsm/Statement/` (and `XmssAsm/Statement/`) may import only `Mathlib`, `VCVio`,
+     `CompPoly`, `FastFields`, `Statement`, `Kraken`, `*.Statement.*`, pure ELF host/layout
+     definitions in `Elf` (never `Sym`), pure wire decoders (`Native.Bytes`, `Native.Codec`,
+     `Native.Keccak.*`, `Native.{Sphincs,Xmss}.Layout`), and pure ingested assembly/label data
+     (`NativeRustc{X64,Arm}.Rodata.Names`, `NativeRustc{X64,Arm}.{Code,Wrapper.Code}.*`).
    - Any other per-project `<Root>/Statement/` may import only `Mathlib`, `VCVio`, `CompPoly`,
      `FastFields`, `Statement`, and `*.Statement.*`.
+
+3. CODEOWNERS coverage (when `--codeowners PATH` is passed): checks that every local file in the
+   transitive import closure of all discovered `Statement/` directories, every adjacent root
+   witness file, the formal guard tools (`formal/tools/{statement,escape,lakefile}-scan.py`),
+   pinned assembly hashes (`formal/*/rustc/SHA256SUMS`), and the CODEOWNERS file itself are matched
+   by a rule with at least one `@owner` (using last-match-wins GitHub CODEOWNERS semantics).
 """
 
 import os
@@ -275,10 +282,72 @@ def build_module_index(formal: str) -> dict[str, str]:
     return index
 
 
-def scan(formal: str) -> list[str]:
+def _glob_to_regex(pat: str) -> re.Pattern[str]:
+    """Translate a GitHub CODEOWNERS path pattern to a regex over repo-relative `/` paths."""
+    trailing_slash = pat.endswith("/")
+    body = pat.rstrip("/")
+    anchored = body.startswith("/") or ("/" in body)
+    if body.startswith("/"):
+        body = body[1:]
+    out: list[str] = []
+    i, n = 0, len(body)
+    while i < n:
+        if body[i : i + 2] == "**":
+            if i + 2 < n and body[i + 2] == "/":
+                out.append("(?:.*/)?")
+                i += 3
+            else:
+                out.append(".*")
+                i += 2
+        elif body[i] == "*":
+            out.append("[^/]*")
+            i += 1
+        elif body[i] == "?":
+            out.append("[^/]")
+            i += 1
+        else:
+            out.append(re.escape(body[i]))
+            i += 1
+    expr = "".join(out)
+    if anchored:
+        full = f"^{expr}/.+$" if trailing_slash else f"^{expr}$"
+    else:
+        full = f"^(?:.*/)?{expr}/.+$" if trailing_slash else f"^(?:.*/)?{expr}$"
+    return re.compile(full)
+
+
+def parse_codeowners(path: str) -> list[tuple[re.Pattern[str], list[str]]]:
+    rules: list[tuple[re.Pattern[str], list[str]]] = []
+    with open(path, encoding="utf-8") as f:
+        for raw in f:
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split()
+            pat = parts[0]
+            clean_owners: list[str] = []
+            for tok in parts[1:]:
+                if tok.startswith("#"):
+                    break
+                clean_owners.append(tok)
+            rules.append((_glob_to_regex(pat), clean_owners))
+    return rules
+
+
+def codeowners_for(rel_path: str, rules: list[tuple[re.Pattern[str], list[str]]]) -> list[str]:
+    """Last matching rule wins, matching GitHub CODEOWNERS semantics."""
+    matched: list[str] = []
+    for rx, owners in rules:
+        if rx.match(rel_path):
+            matched = owners
+    return matched
+
+
+def scan_with_closure(formal: str) -> tuple[list[str], list[str]]:
     owner, closure, hits = read_lakefiles(formal)
     mod_index = build_module_index(formal)
     imports_cache: dict[str, list[tuple[int, str, bool]]] = {}
+    guarded_paths: set[str] = set()
 
     def get_imports(path: str) -> list[tuple[int, str, bool]]:
         if path not in imports_cache:
@@ -295,7 +364,7 @@ def scan(formal: str) -> list[str]:
                     hits.append(f"{path}:{line}: imports `{module}` from `{q}`, which `{p}` does not require")
 
         # 2. Statement import-fence, transitive-closure, and body check for `formal/Statement` and
-        #    any `formal/P/<Root>/Statement/` directory or `formal/P/<Root>/Statement.lean` file.
+        #    any `formal/P/<Root>/Statement/` directory.
         stmt_files: list[tuple[str, str]] = []
         if p == "Statement":
             for path in lean_files(p_dir):
@@ -306,8 +375,18 @@ def scan(formal: str) -> list[str]:
                 if os.path.isdir(cand_dir):
                     for path in lean_files(cand_dir):
                         stmt_files.append((entry, path))
+                    # Guard adjacent root witness files (e.g. `SphincsAsm/{X64,Arm}.lean` or `<Root>.lean`).
+                    root_lean = os.path.join(p_dir, f"{entry}.lean")
+                    if os.path.isfile(root_lean):
+                        guarded_paths.add(os.path.abspath(root_lean))
+                    root_dir = os.path.join(p_dir, entry)
+                    for name in sorted(os.listdir(root_dir)):
+                        cand_witness = os.path.join(root_dir, name)
+                        if name.endswith(".lean") and os.path.isfile(cand_witness):
+                            guarded_paths.add(os.path.abspath(cand_witness))
 
         for root, path in stmt_files:
+            guarded_paths.add(os.path.abspath(path))
             imports, body, body_line = header_imports_and_body(path)
             body_pat = FORBIDDEN_STMT_BODY_BASE if p == "Statement" else FORBIDDEN_STMT_BODY_PROJ
             for off, line_text in enumerate(body.split("\n")):
@@ -337,16 +416,78 @@ def scan(formal: str) -> list[str]:
                 seen.add(key)
                 target_path = mod_index.get(module)
                 if target_path is not None:
+                    guarded_paths.add(os.path.abspath(target_path))
                     for tline, tmod, tall in get_imports(target_path):
                         queue.append((target_path, tline, tmod, tall, next_in_code, via + [module]))
+
+        # Guard pinned assembly hashes and LeanVM's root witness if present.
+        sha_path = os.path.join(p_dir, "rustc", "SHA256SUMS")
+        if os.path.isfile(sha_path):
+            guarded_paths.add(os.path.abspath(sha_path))
+        if p == "lean_vm":
+            root_vm = os.path.join(p_dir, "LeanVM.lean")
+            if os.path.isfile(root_vm):
+                guarded_paths.add(os.path.abspath(root_vm))
+
+    for tool in ("statement-scan.py", "escape-scan.py", "lakefile-scan.py"):
+        tool_path = os.path.join(formal, "tools", tool)
+        if os.path.isfile(tool_path):
+            guarded_paths.add(os.path.abspath(tool_path))
+
+    return hits, sorted(guarded_paths)
+
+
+def scan(formal: str) -> list[str]:
+    hits, _ = scan_with_closure(formal)
+    return hits
+
+
+def check_codeowners(formal: str, codeowners_path: str, guarded_paths: list[str]) -> list[str]:
+    if not os.path.isfile(codeowners_path):
+        return [f"{codeowners_path}: CODEOWNERS file not found"]
+    rules = parse_codeowners(codeowners_path)
+    repo_root = os.path.dirname(os.path.abspath(formal))
+    hits: list[str] = []
+    targets = list(guarded_paths) + [os.path.abspath(codeowners_path)]
+    for abs_path in sorted(set(targets)):
+        rel = os.path.relpath(abs_path, repo_root).replace(os.sep, "/")
+        if rel.startswith("../"):
+            continue
+        owners = codeowners_for(rel, rules)
+        if not owners:
+            hits.append(f"{codeowners_path}: statement/guard file `{rel}` has no CODEOWNERS rule with owners")
     return hits
 
 
 def main(args: list[str]) -> int:
-    if len(args) != 1:
-        print("usage: statement-scan.py FORMAL_DIR", file=sys.stderr)
+    codeowners_path: str | None = None
+    list_closure = False
+    pos: list[str] = []
+    i = 0
+    while i < len(args):
+        if args[i] == "--codeowners":
+            if i + 1 >= len(args):
+                print("usage: statement-scan.py [--codeowners PATH] [--list-closure] FORMAL_DIR", file=sys.stderr)
+                return 2
+            codeowners_path = args[i + 1]
+            i += 2
+        elif args[i] == "--list-closure":
+            list_closure = True
+            i += 1
+        else:
+            pos.append(args[i])
+            i += 1
+    if len(pos) != 1:
+        print("usage: statement-scan.py [--codeowners PATH] [--list-closure] FORMAL_DIR", file=sys.stderr)
         return 2
-    hits = scan(args[0])
+    formal = pos[0]
+    hits, guarded = scan_with_closure(formal)
+    if codeowners_path is not None:
+        hits += check_codeowners(formal, codeowners_path, guarded)
+    if list_closure:
+        repo_root = os.path.dirname(os.path.abspath(formal))
+        for p in guarded:
+            print(os.path.relpath(p, repo_root).replace(os.sep, "/"))
     for h in hits:
         print(h)
     if hits:

@@ -252,6 +252,7 @@ python3 "$here/check-linked-elf.py" --arch aarch64 --allow-stripped "$tmp/arm_st
 "$native/.lake/build/bin/check-linked-elf-arm" --no-wrappers "$tmp/arm_test"
 python3 "$here/test-check-linked-elf-lean.py"
 python3 "$here/fuzz-elf-decoders.py"
+bash "$here/test-gates-mutation.sh"
 
 echo "=== 8. Concrete AArch64 Kraken step1 across all 23 KAT vectors ==="
 "$native/.lake/build/bin/run-elf-arm" --layout "$tmp/arm_layout.json" --crates "$crates"

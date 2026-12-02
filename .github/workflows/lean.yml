@@ -50,7 +50,7 @@ jobs:
         run: |
           bash formal/tools/test-lakefile-scan.sh
           python3 -I formal/tools/lakefile-scan.py formal
-          python3 -I formal/tools/statement-scan.py formal
+          python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
       # The statement imports Mathlib, VCVio, CompPoly, `fast_fields` and itself, nothing of the proofs (and `fast_fields` only Mathlib, CompPoly and itself), and
       # `import all` only of its own generated data (`Statement.Data`); an indented import line counts too.
       - name: Keep the statement apart from the proofs
@@ -466,7 +466,7 @@ jobs:
           formal/tools/test-statement-scan.sh
           python3 -I formal/tools/escape-scan.py formal/elf formal/lean_sig_asm
           python3 -I formal/tools/lakefile-scan.py formal
-          python3 -I formal/tools/statement-scan.py formal
+          python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
       - name: Restore the Lake build
         id: lake-cache
         uses: actions/cache/restore@v4
@@ -524,6 +524,9 @@ jobs:
         run: |
           (cd bindings && cargo build --release -p lean-pq-native)
           formal/lean_sig_asm/run/empirical-check.sh --callers native,go
+      - name: Report the trusted surface
+        if: always()
+        run: formal/lean_sig_asm/run/report.sh >> "$GITHUB_STEP_SUMMARY"
       - name: Save the Lake build
         if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4

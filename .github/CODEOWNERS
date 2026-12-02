@@ -1,0 +1,47 @@
+# Formal verification statement and trusted-boundary ownership.
+# Enforced in CI by `formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal`:
+# every file in the transitive local import closure of `formal/Statement/` and any
+# `formal/<pkg>/<Root>/Statement/` directory must match a rule with owners below.
+
+# Guard infrastructure and CI workflows
+/.github/CODEOWNERS @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/.github/workflows/lean.yml @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/tools/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+
+# Core protocol statements, fast_fields statement dependency, and root witness
+/formal/Statement/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/fast_fields/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_vm/LeanVM.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+
+# Assembly-route statements, root witnesses, and transitive pure statement dependencies
+/formal/lean_sig_asm/SphincsAsm/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/XmssAsm/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/Native/Bytes.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/Native/Codec.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/Native/Keccak/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/Native/Sphincs/Layout.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/Native/Xmss/Layout.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcArm/Code/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcArm/Rodata/Names.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcArm/Wrapper/Code/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcX64/Code/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcX64/Rodata/Names.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcX64/Wrapper/Code/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/rustc/SHA256SUMS @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+
+# Reusable ELF host, binary decoder, bridge, and assembly ingestion dependencies of statements
+/formal/elf/Elf/ElfWitness.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/elf/Elf/ReadRegions.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/elf/Elf/Binary/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/elf/Elf/Arm/Basic.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/elf/Elf/Arm/BinaryBridge.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/elf/Elf/Arm/Data.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/elf/Elf/Arm/Host.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/elf/Elf/Arm/Restrict.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/elf/Elf/Arm/Spec/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/elf/Elf/X64/Basic.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/elf/Elf/X64/BinaryBridge.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/elf/Elf/X64/Data.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/elf/Elf/X64/Restrict.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/elf/Elf/X64/Spec/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/elf/RustcIngest/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens

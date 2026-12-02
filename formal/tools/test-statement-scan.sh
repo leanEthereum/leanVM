@@ -143,4 +143,51 @@ if python3 -I "$TOOLS/escape-scan.py" "$TMP/esc/runcmd_escape.lean" >/dev/null 2
 fi
 echo "PASS [reject] escape-scan: run_cmd + setBool + addDecl rejected outside allowlist"
 
+# 7. CODEOWNERS coverage tests (positive, missing transitive dep, ownerless last-match override)
+mkdir -p "$TMP/co_repo/formal" "$TMP/co_repo/.github"
+make_tree "$TMP/co_repo/formal"
+mkdir -p "$TMP/co_repo/formal/lean_sig_asm/Native/Sphincs"
+cat > "$TMP/co_repo/formal/lean_sig_asm/Native/Sphincs/Layout.lean" <<'EOF'
+module
+def pkSize : Nat := 32
+EOF
+cat > "$TMP/co_repo/formal/lean_sig_asm/SphincsAsm/Statement/X64.lean" <<'EOF'
+module
+public import Statement.LeanSphincs
+public import Native.Sphincs.Layout
+def Foo : Prop := True
+EOF
+cat > "$TMP/co_repo/formal/lean_sig_asm/SphincsAsm/X64.lean" <<'EOF'
+module
+public import SphincsAsm.Statement.X64
+EOF
+cat > "$TMP/co_repo/.github/CODEOWNERS" <<'EOF'
+/.github/CODEOWNERS @owner
+/formal/Statement/ @owner
+/formal/lean_sig_asm/SphincsAsm/ @owner
+/formal/lean_sig_asm/Native/Sphincs/Layout.lean @owner
+EOF
+if ! python3 -I "$TOOLS/statement-scan.py" --codeowners "$TMP/co_repo/.github/CODEOWNERS" "$TMP/co_repo/formal"; then
+  echo "FAIL: statement-scan.py --codeowners rejected complete CODEOWNERS" >&2
+  exit 1
+fi
+echo "PASS [accept] statement-scan --codeowners: full transitive closure covered"
+
+# Remove transitive Layout.lean rule -> must reject
+grep -v 'Layout.lean' "$TMP/co_repo/.github/CODEOWNERS" > "$TMP/co_repo/.github/CODEOWNERS.missing"
+if python3 -I "$TOOLS/statement-scan.py" --codeowners "$TMP/co_repo/.github/CODEOWNERS.missing" "$TMP/co_repo/formal" >/dev/null 2>&1; then
+  echo "FAIL: statement-scan.py --codeowners missed uncovered transitive dependency" >&2
+  exit 1
+fi
+echo "PASS [reject] statement-scan --codeowners: missing transitive Layout.lean rejected"
+
+# Append ownerless rule overriding Layout.lean (last-match-wins) -> must reject
+cp "$TMP/co_repo/.github/CODEOWNERS" "$TMP/co_repo/.github/CODEOWNERS.cleared"
+echo "/formal/lean_sig_asm/Native/Sphincs/Layout.lean" >> "$TMP/co_repo/.github/CODEOWNERS.cleared"
+if python3 -I "$TOOLS/statement-scan.py" --codeowners "$TMP/co_repo/.github/CODEOWNERS.cleared" "$TMP/co_repo/formal" >/dev/null 2>&1; then
+  echo "FAIL: statement-scan.py --codeowners missed ownerless last-match override" >&2
+  exit 1
+fi
+echo "PASS [reject] statement-scan --codeowners: ownerless last-match-wins override rejected"
+
 echo "ALL SCANNER TESTS PASSED"

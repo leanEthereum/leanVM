@@ -45,7 +45,7 @@ jobs:
           formal/tools/test-statement-scan.sh
           python3 -I formal/tools/escape-scan.py formal/elf formal/lean_sig_asm
           python3 -I formal/tools/lakefile-scan.py formal
-          python3 -I formal/tools/statement-scan.py formal
+          python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
       - name: Restore the Lake build
         uses: actions/cache/restore@v4
         with:
