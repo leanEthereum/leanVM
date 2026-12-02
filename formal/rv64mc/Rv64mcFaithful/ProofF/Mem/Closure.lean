@@ -1,8 +1,8 @@
 /-
   Rv64mcFaithful.ProofF.Mem.Closure
 
-  **Wave T1's closure at the faithful image**: the C wrapper `memcpy` meets `MemcpyGH` (through
-  `compiler_builtins`' body), so `MemcpyH`; with them the allocator's contracts (`alloc_image_m`) lose their
+  **Wave T1's closure at the faithful image**: the C wrappers `memcpy` and `memmove` meet `MemcpyGH` and
+  `MemmoveGH` (through `compiler_builtins`' bodies), so `MemcpyH`; with them the allocator's contracts (`alloc_image_m`) lose their
   `MemcpyH` premise, `keccak_f` meets `KeccakFC` from environment facts only, and `Bytecode::new`'s exact-stop
   contract (`newContractT_image`) needs only `KeccakH` (wave T2) besides environment facts.
 
@@ -11,13 +11,14 @@
 
   ## Main results
 
-  * `memcpy_image`, `memcpyH_image`
+  * `memcpy_image`, `memmove_image`, `memcpyH_image`
   * `alloc_image_c`: `alloc_image_m` with no machine hypothesis
   * `keccakF_closed`
   * `newContractT_image_k`: `Bytecode::new` from `KeccakH` alone
 -/
 
 import Rv64mcFaithful.ProofF.Mem.MemcpyImage
+import Rv64mcFaithful.ProofF.Mem.MemmoveImage
 import Rv64mcFaithful.ProofF.Mem.Memset
 import Rv64mcFaithful.ProofF.Mem.Wrappers
 import Rv64mcFaithful.ProofF.Hash.KeccakFImage
@@ -36,6 +37,11 @@ open Rv64mc.ProofF.Alloc.Deallocate (DeallocSpecTC)
 theorem memcpy_image (env : EnvH) {need : Nat} (hn : 16 ≤ need) :
     MemcpyGH env (liftProg GenF.fns) GenF.Idx.Memcpy need :=
   Wrappers.memcpy GenF.Memcpy.tmpl_eq GenF.Memcpy.wf (Memcpy.builtins_image env hn)
+
+/-- **The C wrapper `memmove` of the faithful image meets `MemmoveGH`**, at every stack need from 16. -/
+theorem memmove_image (env : EnvH) {need : Nat} (hn : 16 ≤ need) :
+    MemmoveGH env (liftProg GenF.fns) GenF.Idx.Memmove need :=
+  Wrappers.memmove GenF.Memmove.tmpl_eq GenF.Memmove.wf (Memmove.builtins_image env hn)
 
 /-- **`memcpy` of the faithful image meets the pilot's `MemcpyH`**, on a heap whose end is 8-aligned. -/
 theorem memcpyH_image (env : EnvH) (htop : env.alloc.top % 8 = 0) {need : Nat} (hn : 16 ≤ need) :
@@ -102,3 +108,7 @@ end Rv64mc.ProofF.Mem.Closure
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Rv64mc.ProofF.Mem.Closure.newContractT_image_k
+
+/-- info: 'Rv64mc.ProofF.Mem.Closure.memmove_image' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.ProofF.Mem.Closure.memmove_image
