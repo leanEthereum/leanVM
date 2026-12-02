@@ -1160,6 +1160,8 @@ def cut_ladder(n):
             return 'Ladder: the product\'s buffer (x22, x18)'
         if n and (x[8], x[9]) != (0xa0002008, 0xa0002010):
             return 'Ladder: x8, x9'
+        if n == 0 and x[18] == 0:
+            return 'Ladder 0: the product is not empty'
         if n >= 1:
             if not buf_ok(cap, cap.peek(sp + 0x38), 256) or not buf_ok(cap, cap.peek(sp + 0x210), 24 * d['npoint']):
                 return 'Ladder: mu or equalities'

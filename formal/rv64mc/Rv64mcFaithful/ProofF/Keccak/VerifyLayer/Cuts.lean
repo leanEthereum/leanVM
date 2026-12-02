@@ -703,7 +703,7 @@ def Ladder (V : Ent) (n : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ bs spent, ErrSt V bs spent r M ∧ (n ≠ 0 → r .x8 = 0xa0002008#64 ∧ r .x9 = 0xa0002010#64) ∧
     (∃ pcap bP, r .x18 = BitVec.ofNat 64 pcap ∧ BufH (r .x22) (16 * pcap) bP ∧
       match n with
-      | 0 => bs = bP
+      | 0 => bs = bP ∧ pcap ≠ 0
       | 1 => ∃ bM bE, (∃ mptr, M.getMem (V.sl 0x38) = mptr ∧ BufH mptr 256 bM) ∧
           (∃ eptr, M.getMem (V.sl 0x210) = eptr ∧ BufH eptr (24 * V.c.point.length) bE) ∧
           r .x19 = BitVec.ofNat 64 V.c.point.length ∧ bs = bP ++ bM ++ bE
