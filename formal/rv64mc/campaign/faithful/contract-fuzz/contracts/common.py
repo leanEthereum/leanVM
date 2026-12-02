@@ -32,7 +32,8 @@ def dst_ok(sp, a, n):
 
 def off_free(live, a, n):
     """`OffFree env live a n`: empty, outside the heap, or inside a block in use (`live`: address to size)."""
-    return n == 0 or a + n <= BOT or TOP <= a or any(b <= a and a + n <= b + s for b, s in live.items())
+    outside = (a + n <= BOT or TOP <= a) and (a + n <= ALLOC or ALLOC + ALLOC_SIZE <= a)
+    return n == 0 or outside or any(b <= a and a + n <= b + s for b, s in live.items())
 
 
 def in_heap(a, n):

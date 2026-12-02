@@ -18,6 +18,11 @@
   Model is `none` and the call stops with `a0 = 2` (`Fail`). Where the Model is `none` otherwise (the stream
   exhausted, or the nonce's proof of work short), the call returns an `Err`.
 
+  Each `some` post also says the transcript's `proof` reference is the one it had (`proofAddr m' a = proofAddr m a`),
+  so a caller re-establishes the next call's `TranscPre` (`verify_bus_balance` and `sumcheck` call back to back). An
+  `Err` post says nothing of the transcript: the Rust may leave it half-advanced (`GrindingNonce` after the nonce's
+  absorption), and every caller propagates the `Err`.
+
   **Where things lie** (`TranscPre`): the transcript writable (`DstOk`, 360 bytes) and 8-aligned, its `Proof`'s 48
   bytes readable (`ReadOk`), the proof's blocks in the heap (`ProofAtH`), and every block apart from the
   transcript; a result slot writable, apart from the transcript, the `Proof` and its blocks. Each writes its stack,
@@ -25,7 +30,7 @@
 
   ## Main definitions
 
-  * `OffFree`, `Apart`, `DuplexC`, `SampleC`, `TranscPre`, `nextScalarFail`, `NextScalarC`, `grindFail`, `GrindCheckC`
+  * `DuplexC`, `SampleC`, `TranscPre`, `nextScalarFail`, `NextScalarC`, `grindFail`, `GrindCheckC`
   * `nextScalarsFail`, `collectCaps`, `collectP`, `ResultVecEAt`, `NextScalarsC`
 -/
 
@@ -39,14 +44,7 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap.Llff
 open Rv64mc.Spec.Transcript (SpongeAt ResultEAt)
 
 
-/-- **`[a, a + n)` safe from an allocating callee's allocations**: empty, outside the heap, or inside a block in use
-(which the callee's `HeapW` keeps but for its `Out`). A free hole may be handed out and overwritten. -/
-def OffFree (env : EnvH) (live : List Hole) (a : Word) (n : Nat) : Prop :=
-  n = 0 ∨ a.toNat + n ≤ env.alloc.bottom ∨ env.alloc.top ≤ a.toNat ∨
-    ∃ b ∈ live, b.addr ≤ a.toNat ∧ a.toNat + n ≤ b.addr + b.size
-
-/-- `[a, a + n)` and `[b, b + k)` apart. -/
-def Apart (a : Word) (n : Nat) (b : Word) (k : Nat) : Prop := a.toNat + n ≤ b.toNat ∨ b.toNat + k ≤ a.toNat
+export Rv64mc.Spec.Transcript (Apart)
 
 /-- **`Sponge::duplex(&mut self)`** (wave W1's statement): the sponge `r` at `a0` (8-aligned, in the heap or the
 caller's stack) becomes `r.duplex`; it writes its stack and the sponge's bytes, and never stops. -/
@@ -92,8 +90,9 @@ def NextScalarC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
       Apart (regs .x10) GenF.Layouts.ResultE.byteSize (regs .x11) GenF.Layouts.Transcript.byteSize ∧
       Apart (regs .x10) GenF.Layouts.ResultE.byteSize (proofAddr m (regs .x11)) GenF.Layouts.Proof.byteSize ∧
       ∀ b ∈ bs, Apart (BitVec.ofNat 64 b.addr) b.size (regs .x10) GenF.Layouts.ResultE.byteSize)
-    (fun regs _ _ m' => match Model.TM.nextScalar.run t with
-      | some (v, t') => ResultEAt m' (regs .x10) (some v) ∧ TranscriptAtH env m' (regs .x11) t' bs
+    (fun regs m _ m' => match Model.TM.nextScalar.run t with
+      | some (v, t') => ResultEAt m' (regs .x10) (some v) ∧ TranscriptAtH env m' (regs .x11) t' bs ∧
+          proofAddr m' (regs .x11) = proofAddr m (regs .x11)
       | none => ResultEAt m' (regs .x10) none ∧ ¬ nextScalarFail t)
     (fun regs _ a => StackW env (regs .x2)
       (fun a => ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultE.byteSize) ∨
@@ -112,9 +111,9 @@ the transcript. -/
 def GrindCheckC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ (t : Model.TState) (bs : List Hole), HoldsTH env p i need
     (fun regs m => TranscPre env (regs .x2) (regs .x10) t bs m ∧ (regs .x11).toNat < 2 ^ 32)
-    (fun regs _ r' m' => match (Model.TM.grindCheck (regs .x11).toNat).run t with
+    (fun regs m r' m' => match (Model.TM.grindCheck (regs .x11).toNat).run t with
       | some ((), t') => r' .x10 = BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag ∧
-          TranscriptAtH env m' (regs .x10) t' bs
+          TranscriptAtH env m' (regs .x10) t' bs ∧ proofAddr m' (regs .x10) = proofAddr m (regs .x10)
       | none => r' .x10 ≠ BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag ∧ ¬ grindFail (regs .x11).toNat t)
     (fun regs _ a => StackW env (regs .x2)
       (fun a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.Transcript.byteSize) a)
@@ -158,9 +157,10 @@ def NextScalarsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
       OffFree env live (regs .x11) GenF.Layouts.Transcript.byteSize ∧
       OffFree env live (proofAddr m (regs .x11)) GenF.Layouts.Proof.byteSize ∧
       ∀ b ∈ bs, Apart (BitVec.ofNat 64 b.addr) b.size (regs .x10) GenF.Layouts.ResultVecE.byteSize)
-    (fun live _ _ regs _ _ m' live' => match (Model.TM.nextScalars (regs .x12).toNat).run t with
+    (fun live _ _ regs m _ m' live' => match (Model.TM.nextScalars (regs .x12).toNat).run t with
       | some (vs, t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
-          ResultVecEAt m' (regs .x10) (some (vs.map Model.limbs)) bufs ∧ TranscriptAtH env m' (regs .x11) t' bs
+          ResultVecEAt m' (regs .x10) (some (vs.map Model.limbs)) bufs ∧ TranscriptAtH env m' (regs .x11) t' bs ∧
+          proofAddr m' (regs .x11) = proofAddr m (regs .x11)
       | none => live'.Perm live ∧ ResultVecEAt m' (regs .x10) none [] ∧ ¬ nextScalarsFail (regs .x12).toNat t)
     (fun regs _ a => ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultVecE.byteSize) ∨
       ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + GenF.Layouts.Transcript.byteSize))

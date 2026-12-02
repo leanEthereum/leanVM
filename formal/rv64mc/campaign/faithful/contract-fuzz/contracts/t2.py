@@ -179,6 +179,8 @@ class NextScalarC(Contract):
             return 'Ok slot'
         if e.peek(a + TR_STREAM) != t['off'] + 1:
             return 'stream offset'
+        if e.peek(a + TR_PROOF) != t['proof']:
+            return 'proof reference changed'
         return None if sponge_eq(e, a, t['sponge']) else 'sponge differs'
 
     def out(self, c, a):
@@ -237,6 +239,8 @@ class GrindCheckC(Contract):
             return None if r[10] != OK_UNIT else 'Ok where the Model fails'
         if r[10] != OK_UNIT:
             return 'Err where the Model succeeds'
+        if e.peek(a + TR_PROOF) != t['proof']:
+            return 'proof reference changed'
         if e.peek(a + TR_STREAM) != t['off']:
             return 'stream offset'
         return None if sponge_eq(e, a, t['sponge']) else 'sponge differs'
@@ -324,6 +328,8 @@ class NextScalarsC(Contract):
             return 'Vec header'
         if [(e.peek(ptr + 16 * k), e.peek(ptr + 16 * k + 8)) for k in range(ln)] != vs:
             return 'scalars differ'
+        if e.peek(a + TR_PROOF) != t['proof']:
+            return 'proof reference changed'
         if e.peek(a + TR_STREAM) != t['off']:
             return 'stream offset'
         return None if sponge_eq(e, a, t['sponge']) else 'sponge differs'

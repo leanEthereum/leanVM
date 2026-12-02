@@ -60,6 +60,8 @@ class ConcatVecEC(Base):
         if r:
             return r
         a = c.regs[11]
+        if a % 8:
+            return 'a1 unaligned'
         if not read_ok(c.sp, a, 48) or not apart(c.regs[10], 24, a, 48) or not off_free(live_sizes(c), a, 48):
             return 'headers'
         if 16 * (c.emu.peek(a + 16) + c.emu.peek(a + 40)) > (1 << 63) - 1:
@@ -92,6 +94,8 @@ class ConcatSliceEC(Base):
         if r:
             return r
         a, n = c.regs[11], c.regs[12]
+        if n == 0 or a % 8:
+            return 'ss empty or a1 unaligned'
         if not read_ok(c.sp, a, 16 * n) or not apart(c.regs[10], 24, a, 16 * n) or \
                 not off_free(live_sizes(c), a, 16 * n):
             return 'slices'
@@ -134,6 +138,8 @@ class FromElemOptEC(Base):
         if r:
             return r
         a = c.regs[11]
+        if a % 8:
+            return 'a1 unaligned'
         if not read_ok(c.sp, a, 24) or not apart(c.regs[10], 24, a, 24) or not off_free(live_sizes(c), a, 24):
             return 'element'
         return None if 24 * c.regs[12] <= (1 << 63) - 1 else 'too many'

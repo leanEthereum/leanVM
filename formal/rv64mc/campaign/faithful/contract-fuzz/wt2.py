@@ -15,8 +15,9 @@ sys.path.insert(0, HERE)
 import emu, emu_fast
 from contracts import common
 if len(sys.argv) > 6 and sys.argv[6] == '1':
-    common.MUT.update({'duplex-skip-tag', 'sample-swap', 'next-noobserve', 'grind-mask-off1'})
-from contracts import t2
+    common.MUT.update({'duplex-skip-tag', 'sample-swap', 'next-noobserve', 'grind-mask-off1', 'runtime-P-zero',
+                       'scalars-P-low'})
+from contracts import t2, t2c
 
 BOT = 0x20000000; SP = 0xbffff000; STACKLIM = 0xb0000000; RET = 0x80000000
 F = dict(duplex=0x80008f50, sample=0x80011084, nextscalar=0x80010670, grind=0x80010510)
@@ -27,13 +28,13 @@ def bump(k): stats[k] = stats.get(k, 0) + 1
 def fail(*a):
     print('FAIL', MODE, *a); bump('FAIL')
 
-def go(pc, args):
+def go(pc, args, limit=5_000_000):
     E.x = [rng.getrandbits(64) for _ in range(32)]; E.x[0] = 0; E.x[2] = SP
     for i, v in enumerate(args): E.x[10 + i] = v
     saved = list(E.x)
     E.written = set(); E.steps = 0
     try:
-        r = E.run(pc, RET, 5_000_000)
+        r = E.run(pc, RET, limit)
         for i in [2, 8, 9] + list(range(18, 28)):
             if E.x[i] != saved[i]: return 'abi'
         return r
@@ -175,6 +176,66 @@ def t_sretfree():
     got = [(E.peek(ptr + 16 * k), E.peek(ptr + 16 * k + 8)) for k in range(min(ln, 64))]
     bump('post holds' if (ln == len(want) and got == want) else 'post broken')
 
+CONCAT_SLICE = 0x8002aa08; FROM_ELEM_OPT = 0x8000438c
+
+def t_badargs():
+    # the review's three negative controls (R1-2 to R1-4): each excluded case breaks the code or its post
+    E.reset()
+    empty_heap()
+    case = rng.choice(['odd-a1', 'ss-empty', 'a1-used'])
+    sret = SP + 0x40
+    if case == 'odd-a1':
+        hdr = SP + 0x100 + rng.choice([1, 2, 4])
+        for v in range(2): E.poke(hdr + 24 * v, 0); E.poke(hdr + 24 * v + 8, 8); E.poke(hdr + 24 * v + 16, 0)
+        r = go(CONCAT_VEC, [sret, hdr])
+        bump('odd-a1 ' + ('fault' if r.startswith('fault') else 'NOT CAUGHT ' + r))
+    elif case == 'ss-empty':
+        arr = SP + 0x200
+        for k in range(4): E.poke(arr + 8 * k, rng.getrandbits(64))
+        r = go(CONCAT_SLICE, [sret, arr, 0], 200_000)
+        ok = r == 'ret' and E.peek(sret + 16) == 0
+        bump('ss-empty ' + ('NOT CAUGHT' if ok else 'broken'))
+    else:
+        o = (rng.getrandbits(64), rng.getrandbits(64))
+        E.poke(ALLOC, 1); E.poke(ALLOC + 8, o[0])  # `used` and the next word hold the element's tag and limb
+        n = rng.randrange(1, 6)
+        r = go(FROM_ELEM_OPT, [sret, ALLOC, n])
+        ptr, ln = E.peek(sret + 8), E.peek(sret + 16)
+        good = r == 'ret' and ln == n and all(E.peek(ptr + 24 * k) == 1 and E.peek(ptr + 24 * k + 8) == o[0]
+                                                for k in range(n))
+        bump('a1-used ' + ('NOT CAUGHT' if good else 'broken'))
+
+NEXT_SCALARS = 0x80010798
+
+def t_peak():
+    # fresh heap (the top at its bottom, tau = BOT): the result's buffer ends by tau + P, and not by tau + P'
+    # for the mutated P' (`runtime-P-zero`, `scalars-P-low`), so the peak claim is exercised
+    E.reset()
+    empty_heap()
+    which = rng.choice(['concat', 'scalars'])
+    if which == 'concat':
+        hdr = SP + 0x100; bufs = [SP + 0x400, SP + 0x800]; lens = [rng.randrange(0, 9), rng.randrange(1, 9)]
+        for v in range(2):
+            E.poke(hdr + 24 * v, lens[v]); E.poke(hdr + 24 * v + 8, bufs[v]); E.poke(hdr + 24 * v + 16, lens[v])
+        r = go(CONCAT_VEC, [SP + 0x40, hdr])
+        P = t2c.alloc_p(16 * sum(lens))
+    else:
+        tr = SP + 0x100; q = SP + 0x800; buf = SP + 0x1000
+        n = rng.randrange(1, 40); E.poke(tr + 320, 0); E.poke(tr, 0)
+        for k in range(25): E.poke(tr + 24 + 8 * k, rng.getrandbits(64))
+        for k in range(n): E.poke(buf + 16 * k, rng.getrandbits(64)); E.poke(buf + 16 * k + 8, rng.getrandbits(64))
+        E.poke(q, n); E.poke(q + 8, buf); E.poke(q + 16, n)
+        E.poke(tr + 328, q); E.poke(tr + 336, 0); E.poke(tr + 352, 1)
+        cnt = rng.randrange(1, n + 1)
+        r = go(NEXT_SCALARS, [SP + 0x40, tr, cnt])
+        P = t2.collect_p(cnt)
+    if r != 'ret': fail('peak run', which, r); return
+    hs = []; pnt = E.peek(SELF + 8)
+    while pnt: hs.append((pnt, E.peek(pnt))); pnt = E.peek(pnt + 8)
+    top_used = next((a for a, z in hs if a + z == TOP), TOP)  # the last hole runs to TOP: its start is the top
+    if top_used > BOT + P: fail('peak', which, top_used - BOT, P); return
+    bump('ok ' + which)
+
 t0 = time.time()
 for _ in range(N):
     if MODE in ('duplex', 'sample'): t_sponge(MODE)
@@ -182,5 +243,7 @@ for _ in range(N):
     elif MODE == 'grind': t_grind()
     elif MODE == 'unaligned': t_unaligned()
     elif MODE == 'sretfree': t_sretfree()
+    elif MODE == 'badargs': t_badargs()
+    elif MODE == 'peak': t_peak()
     else: sys.exit('mode?')
 print(MODE, N, 'seed', SEED, 'mut' if common.MUT else '', sorted(stats.items()), '%.0fs' % (time.time() - t0))
