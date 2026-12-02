@@ -27,6 +27,7 @@ namespace Rv64mc.ProofF.Layout.AddScaled
 
 open LeanVM.Protocol.Verifier Rv64mc.Model Rv64mc.Heap.Llff
 open Rv64mc.ProofF.Shared.Contracts (growsP)
+export Rv64mc.ProofF.Shared.Contracts (capTo)
 
 /-! ## The outer fold -/
 
@@ -74,11 +75,6 @@ theorem pre_length_le (hk : k ≤ g.terms.length) : (pre f g w k).length ≤ f.t
 
 /-! ## `grow_one`'s chain -/
 
-/-- **The capacity the chain from `c` reaches for `n` elements**: `c` if it holds them, else the chain's next. -/
-def capTo (c n : ℕ) : ℕ := if n ≤ c then c else capTo (max (2 * c) 4) n
-termination_by n - c
-decreasing_by omega
-
 theorem capTo_of_le {c n : ℕ} (h : n ≤ c) : capTo c n = c := by rw [capTo]; simp only [h, ↓reduceIte]
 
 theorem capTo_of_lt {c n : ℕ} (h : c < n) : capTo c n = capTo (max (2 * c) 4) n := by
@@ -91,14 +87,14 @@ theorem growsP_of_lt {sz c n : ℕ} (h : c < n) :
   rw [growsP]; simp only [show ¬ n ≤ c by omega, ↓reduceIte]
 
 theorem le_capTo (c n : ℕ) : n ≤ capTo c n := by
-  induction c using capTo.induct n with
+  induction c using Rv64mc.ProofF.Shared.Contracts.capTo.induct n with
   | case1 c h => rw [capTo_of_le h]; exact h
   | case2 c h ih => rw [capTo_of_lt (by omega)]; exact ih
 
 /-- **One push**: the capacity holds `n + 1` unless the vector was full (`n = capTo c n`), when it grows once. -/
 theorem capTo_succ (c n : ℕ) :
     capTo c (n + 1) = if n = capTo c n then max (2 * capTo c n) 4 else capTo c n := by
-  induction c using capTo.induct n with
+  induction c using Rv64mc.ProofF.Shared.Contracts.capTo.induct n with
   | case1 c h =>
     rw [capTo_of_le h]
     by_cases e : n = c
@@ -111,7 +107,7 @@ theorem capTo_succ (c n : ℕ) :
 /-- **One push's allocation**: none unless the vector was full, then the next capacity's buffer. -/
 theorem growsP_succ (sz c n : ℕ) : growsP sz c (n + 1) =
     growsP sz c n + if n = capTo c n then alignSize (sz * max (2 * capTo c n) 4) else 0 := by
-  induction c using capTo.induct n with
+  induction c using Rv64mc.ProofF.Shared.Contracts.capTo.induct n with
   | case1 c h =>
     rw [capTo_of_le h, growsP_of_le h]
     by_cases e : n = c

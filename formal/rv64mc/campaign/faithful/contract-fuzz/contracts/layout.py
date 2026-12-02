@@ -124,6 +124,13 @@ def grows_p(sz, c, n):
     return t
 
 
+def cap_to(c, n):
+    """`capTo`: the capacity `grow_one`'s chain reaches from `c` for `n` elements."""
+    while n > c:
+        c = max(2 * c, 4)
+    return c
+
+
 def clone_cost(f):
     return bufcost(40, len(f)) + mono_cost(f)
 
@@ -263,6 +270,8 @@ class AddScaledC(Contract):
             return 'value differs'
         if any(b in live and b not in own for b in bs):
             return 'bufs not fresh or recycled'
+        if c.emu.peek(c.regs[10]) != cap_to(cap, len(h)):
+            return 'capacity is not capTo'
         return None
 
     def out(self, c, a):

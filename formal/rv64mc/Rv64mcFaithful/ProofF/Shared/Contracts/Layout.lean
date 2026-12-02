@@ -44,6 +44,12 @@ def growsP (sz c n : Nat) : Nat :=
 termination_by n - c
 decreasing_by omega
 
+/-- **The capacity `grow_one`'s chain reaches from `c` for `n` elements**: `c` if it holds them, else the chain's
+next, `max (2 c) 4`. -/
+def capTo (c n : Nat) : Nat := if n ≤ c then c else capTo (max (2 * c) 4) n
+termination_by n - c
+decreasing_by omega
+
 /-- **A buffer of `n` elements of `sz` bytes**: none when `n = 0`, else `alignSize (sz n)`. -/
 def bufCost (sz n : Nat) : Nat := if n = 0 then 0 else alignSize (sz * n)
 
@@ -65,11 +71,14 @@ def AddScaledPre (f g : Form) (live own : List Hole) (_τ : Nat) (regs : Reg →
       ((regs .x10).toNat + GenF.Layouts.Form.byteSize ≤ b.addr ∨ b.stop ≤ (regs .x10).toNat)
 
 /-- **`add_scaled`'s postcondition, exact**: `self` is `addScaledRust f g w` (`w` the weight, `a2`, `a3`), owning
-`bufs`, fresh or recycled; the live set is `bufs` and the entry's without `own`, up to order. -/
-def AddScaledPost (f g : Form) (live own : List Hole) (_τ : Nat) (regs : Reg → Word) (_m : MachineState)
+`bufs`, fresh or recycled; the live set is `bufs` and the entry's without `own`, up to order; the capacity is
+`capTo`'s from the entry's for the result's length. -/
+def AddScaledPost (f g : Form) (live own : List Hole) (_τ : Nat) (regs : Reg → Word) (m : MachineState)
     (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
   ∃ bufs, FormAtH m' (regs .x10) (Model.addScaledRust f g (Model.ofLimbsW (regs .x12, regs .x13))) bufs ∧
-    live'.Perm (bufs ++ live.diff own) ∧ ∀ b ∈ bufs, b ∉ live ∨ b ∈ own
+    live'.Perm (bufs ++ live.diff own) ∧ (∀ b ∈ bufs, b ∉ live ∨ b ∈ own) ∧
+    memNat m' (regs .x10).toNat = capTo (memNat m (regs .x10).toNat)
+      (Model.addScaledRust f g (Model.ofLimbsW (regs .x12, regs .x13))).terms.length
 
 /-- **The frozen contract of `Form::add_scaled`** (track L, wave L1), function `i` of `p` with `need` bytes of
 stack: for every `f`, `g`, the total contract with `AddScaledPre`, `AddScaledPost`, `self`'s header (`a0`, 24

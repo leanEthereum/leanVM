@@ -12,14 +12,15 @@
 # `Pre` excluded), `reserve` (`cap - len < n`: `do_reserve_and_handle` runs), `noreserve` (`n <= cap - len`), `full`
 # (`reserve` on a nearly full heap: the stops). MUTATION: `pre-apart` restores the frozen `Pre`'s unconditional
 # apartness of the slice from the header (every `empty` state then fails `pre`), `cap-off` expects one more than
-# `specExtendCap` (every return fails), `stop-loose` accepts no stop (every stop fails).
+# `specExtendCap` (every return fails), `stop-loose` accepts no stop (every stop fails), `as-cap-off` expects one more than `capTo` (every
+# `as-*` return fails).
 import sys, os, random
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import emu
 from llff import align_size
 from bcmodel import hi as top_of
-from contracts.layout import read_forms, read_slice, clone_cost, Bad
+from contracts.layout import read_forms, read_form, read_slice, clone_cost, add_scaled, cap_to, Bad
 
 ELF, MODE, N, SEED = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
 MUT = sys.argv[5] if len(sys.argv) > 5 else ''
@@ -237,7 +238,54 @@ def case():
     bump('ok ' + ('reserve' if n > cap - ln else 'no reserve'))
 
 
+def as_case():
+    """`add_scaled(self, other, w)`: `self` (sorted distinct monomials) at `HDR`, `other` at `SRC`, weight `w`."""
+    H = Heap()
+    pool = sorted({tuple(rng.randrange(0, 6) for _ in range(rng.randrange(0, 3))) for _ in range(12)})
+    fm = sorted(rng.sample(pool, rng.randrange(0, min(4, len(pool)) + 1)))
+    f = tuple((m, (rng.getrandbits(64), rng.getrandbits(64))) for m in fm)
+    if MODE == 'as-grow':
+        gm = [m for m in pool if m not in fm][:rng.randrange(1, 4)] or [(99,)]
+    else:
+        gm = rng.sample(pool, rng.randrange(1, 4))
+    g = tuple((m, (rng.getrandbits(64), rng.getrandbits(64))) for m in gm)
+    cap = len(f) if MODE == 'as-grow' else len(f) + len(g) + rng.randrange(0, 3)
+    for at, t, cp in ((HDR, f, cap), (SRC, g, len(g))):
+        tp = H.block(40 * cp) if cp else 8
+        E.poke(at, cp); E.poke(at + 8, tp); E.poke(at + 16, len(t))
+        for j, (m, (c0, c1)) in enumerate(t):
+            q = tp + 40 * j
+            mp = H.block(8 * len(m)) if m else 8
+            for i, v in enumerate(m):
+                E.poke(mp + 8 * i, v)
+            for o, v in ((0, len(m)), (8, mp), (16, len(m)), (24, c0), (32, c1)):
+                E.poke(q + o, v)
+    H.close(False)
+    live = list(H.live)
+    _, own = read_form(E, HDR)
+    w = (rng.getrandbits(64), rng.getrandbits(64))
+    E.x = [rng.getrandbits(64) for _ in range(32)]
+    E.x[0], E.x[2], E.x[10], E.x[11], E.x[12], E.x[13] = 0, SP, HDR, SRC, w[0], w[1]
+    E.written, E.steps = set(), 0
+    try:
+        E.run(F['Verifier.Layout.Form.AddScaled'], RET)
+    except (emu.Halt, emu.Fault) as e:
+        fail('run', e)
+        return
+    h, bs = read_form(E, HDR)
+    if h != add_scaled(f, g, w):
+        fail('post value')
+        return
+    if any(b in live and b not in own for b in bs):
+        fail('post bufs not fresh or recycled')
+        return
+    if E.peek(HDR) != cap_to(cap, len(h)) + (1 if MUT == 'as-cap-off' else 0):
+        fail('post capacity', E.peek(HDR), cap_to(cap, len(h)))
+        return
+    bump('ok ' + ('grow' if E.peek(HDR) > cap else 'no grow'))
+
+
 for _ in range(N):
-    case()
+    as_case() if MODE.startswith('as-') else case()
 print('fuzz_l1b %s n=%d seed=%d mutation=%s: %s' % (MODE, N, SEED, MUT or '-', ' '.join(
     '%s=%d' % kv for kv in sorted(stats.items()))))
