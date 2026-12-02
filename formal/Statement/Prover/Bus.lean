@@ -24,20 +24,20 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
 
 /-- `stackOffsets`' order of blocks of the given log-sizes: the stable sort of the indices by
 size, larger first. -/
-def blockOrder (sizes : List ℕ) : List ℕ :=
+def blockOrder (sizes : List Nat) : List Nat :=
   (List.range sizes.length).mergeSort fun i j ↦ decide (sizes.getD j 0 ≤ sizes.getD i 0)
 
 /-- A side's leaves: the blocks' tables `tab b` in `stackOffsets`' order, padded with ones to
 `2^D` entries. -/
-def stackA (sizes : List ℕ) (tab : ℕ → Array E) (D : ℕ) : Array E :=
+def stackA (sizes : List Nat) (tab : Nat → Array E) (D : Nat) : Array E :=
   let body := (blockOrder sizes).foldl (fun acc b ↦ acc ++ tab b) #[]
   body ++ Array.replicate (2 ^ D - body.size) 1
 
 /-- A side's block log-sizes: the framework's, then the tables' blocks'. -/
-def sideLogs (fw : List ℕ) (blocks : List BusBlock) : List ℕ := fw ++ blocks.map (·.logRows)
+def sideLogs (fw : List Nat) (blocks : List BusBlock) : List Nat := fw ++ blocks.map (·.logRows)
 
 /-- `1, a, a², …`, `n` terms, by running products. -/
-def powsA (a : E) (n : ℕ) : Array E :=
+def powsA (a : E) (n : Nat) : Array E :=
   (Nat.fold n (fun _ _ (acc : Array E × E) ↦ (acc.1.push acc.2, acc.2 * a))
     (Array.emptyWithCapacity n, 1)).1
 
@@ -45,7 +45,7 @@ def powsA (a : E) (n : ℕ) : Array E :=
 
 /-- Row `x` of a table whose first global column is `base`, of `width` columns, as a function of
 the local column (`0` past the width). -/
-def busRowOf (cols : Array (Array K)) (base width x : ℕ) (i : ℕ) : E :=
+def busRowOf (cols : Array (Array K)) (base width x : Nat) (i : Nat) : E :=
   if i < width then ofK ((cols.getD (base + i) #[]).getD x 0) else 0
 
 /-- A table block's leaves: `β` plus the block's fingerprint at every executed row of its owner,
@@ -65,8 +65,8 @@ def stateTabA (β : E) (w : List E) (pc : E) : Array E :=
 
 /-- The memory block's leaves: `β` plus the fingerprint of `(sepMem, gʸ, count_y, m_y)`, the
 word `m_y` its two limbs, the powers of `g` read off `pows`. -/
-def memTabA (cols : Array (Array K)) (logMem : ℕ) (pows : Array E) (β : E) (w : List E)
-    (cnt : ℕ → E) : Array E :=
+def memTabA (cols : Array (Array K)) (logMem : Nat) (pows : Array E) (β : E) (w : List E)
+    (cnt : Nat → E) : Array E :=
   let w5 := w.take 5
   let m0 := cols.getD memory0 #[]
   let m1 := cols.getD memory1 #[]
@@ -75,7 +75,7 @@ def memTabA (cols : Array (Array K)) (logMem : ℕ) (pows : Array E) (β : E) (w
 
 /-- The bytecode block's leaves: `β` plus the fingerprint of `(sepBytecode, gʸ, count_y)` and of
 the instruction's sixteen slots. -/
-def bcTabA (bc : Array K) (logBc : ℕ) (pows : Array E) (β : E) (w : List E) (cnt : ℕ → E) :
+def bcTabA (bc : Array K) (logBc : Nat) (pows : Array E) (β : E) (w : List E) (cnt : Nat → E) :
     Array E :=
   let w3 := w.take 3
   let wA := w.toArray
@@ -86,7 +86,7 @@ def bcTabA (bc : Array K) (logBc : ℕ) (pows : Array E) (β : E) (w : List E) (
 
 /-- The push side's blocks: the framework (counts one), then the tables'. -/
 def pushTabA (cols : Array (Array K)) (layout : Layout) (pows : Array E) (β : E) (w : List E) :
-    ℕ → Array E
+    Nat → Array E
   | 0 => stateTabA β w (Protocol.Verifier.gpow 0)
   | 1 => memTabA cols layout.logMemory pows β w fun _ ↦ 1
   | 2 => bcTabA layout.bytecode.toArray layout.logBytecode pows β w fun _ ↦ 1
@@ -94,7 +94,7 @@ def pushTabA (cols : Array (Array K)) (layout : Layout) (pows : Array E) (β : E
 
 /-- The pull side's blocks: the framework (the final counts), then the tables'. -/
 def pullTabA (cols : Array (Array K)) (layout : Layout) (pows : Array E) (β : E) (w : List E) :
-    ℕ → Array E
+    Nat → Array E
   | 0 => stateTabA β w (Protocol.Verifier.gpow (2 ^ layout.logBytecode - 1))
   | 1 => memTabA cols layout.logMemory pows β w fun y ↦
       ofK ((cols.getD memoryFinalCounters #[]).getD y 0)
@@ -103,14 +103,14 @@ def pullTabA (cols : Array (Array K)) (layout : Layout) (pows : Array E) (β : E
   | b + 3 => tableTabA cols β w (layout.pull.getD b default)
 
 /-- The count side's blocks: the count cells. -/
-def countTabA (cols : Array (Array K)) (layout : Layout) (b : ℕ) : Array E :=
+def countTabA (cols : Array (Array K)) (layout : Layout) (b : Nat) : Array E :=
   tableTabA cols 0 [1] (layout.count.getD b default)
 
 /-! ## The bytecode's share -/
 
 /-- The stacked bytecode's slots at `low`: slot `x`'s `2^logBc` words' extension at `low`,
 `P(low, x)` (the first three slots hold zeros). -/
-def bytecodeSlotsA (bc : Array K) (logBc : ℕ) (low : List E) : Array E :=
+def bytecodeSlotsA (bc : Array K) (logBc : Nat) (low : List E) : Array E :=
   Array.ofFn (n := 2 ^ busBits) fun x ↦
     mleK (bc.extract (x.1 * 2 ^ logBc) ((x.1 + 1) * 2 ^ logBc)) low
 

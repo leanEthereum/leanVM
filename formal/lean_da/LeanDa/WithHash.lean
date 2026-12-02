@@ -82,10 +82,10 @@ def rateLanes : ℕ := 16
 def digestWord (d : DigestBytes) (i : ℕ) : K := K.ofLane (littleEndianLane d.toList i)
 
 /-- The element `c0 + c1·y` (`E::new`). -/
-def ofLimbs (c0 c1 : K) : E := CompPoly.Extension.Ext.ofVector #v[c0, c1]
+def ofLimbs (c0 c1 : K) : E := ⟨c0, c1⟩
 
 /-- Limb `i` of an element, the coefficient of `y^i`. -/
-def limb (x : E) (i : Fin 2) : K := CompPoly.Extension.Ext.coeff x i
+def limb (x : E) (i : Fin 2) : K := LeanVM.Parameters.E.limb x i
 
 /-- **The sponge** (`Sponge`): the lanes the last permutation left, and the scalars absorbed
 since with their tags (`pending[..n_pending]`; the challenge absorbs one nonce at a time). -/

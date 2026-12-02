@@ -38,7 +38,7 @@ program's query bound, each query at most `2^32` permutation calls. `batch_rpm_b
 and `QV ≤ 2^96`, at most `(QA + QV + 1) · max(2M - 3, 8) · 2^-130 + 5 (QA + QV)² · 2^-256`, the
 per-query `max(2M - 3, 8) · 2^-130` being `batchε M`: a round's `2/|E|`, or `λ`'s `(2M - 3)/|E|`
 through its proof of work of `2` bits (`RomSpec.lean`); `batch_stream_sound_holds` is it as
-`BatchingStreamSound`. `batch_sound_holds`, the end statement `BatchingSound`, follows: given
+`BatchingStreamSound`. `batch_sound_holds`, the end statement's VCVio form `BatchingSoundVcv`, follows: given
 children are batched as the stream's (`runBatching_node_eq_bounded`).
 
 The proof is `Rpm.detRun_le_rom` with `batch_rom` (and, for an adversary with coins, first
@@ -415,7 +415,7 @@ theorem prEvent_run'_bind_pure_le {β γ δ : Type}
   · rw [prEvent_eq_zero_of_forall_not _ _ h]
     exact zero_le
 
-/-- **`BatchingSound` for any bytecode and bound `M`**, from `BatchingStreamSound`. -/
+/-- **`BatchingSoundVcv` for any bytecode and bound `M`**, from `BatchingStreamSound`. -/
 theorem batch_node_sound {M : ℕ} {bytecode : List K}
     (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (hM : M ≤ 2 ^ 64 - 1)
     (A : OracleComp Common.RandomPermutationOracles (List ChildClaims × BatchingHints)) {QA : ℕ}
@@ -447,7 +447,7 @@ theorem batch_node_sound {M : ℕ} {bytecode : List K}
       ⟨hE.1, cs, hE.2.1, hE.2.2.1, ⟨_, (batchingStream_split cs h).symm⟩, hE.2.2.2⟩⟩
   · exact Or.inr fun _ hE ↦ hg ⟨hE.2.1, hE.2.2.1⟩
 
-/-- Past `2^128` queries `BatchingSound`'s bound exceeds one. -/
+/-- Past `2^128` queries `BatchingSoundVcv`'s bound exceeds one. -/
 theorem one_le_batchingSoundBound {Q : ℕ} (hQ : 2 ^ 128 < Q) :
     1 ≤ (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
       5 * (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 :=

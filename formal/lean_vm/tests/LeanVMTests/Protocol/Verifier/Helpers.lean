@@ -176,7 +176,7 @@ example : ¬ Evaluations.Le [] (claimedBytecodeValue (claimAt 1)) computedByteco
 
 /-- A true claim on the bytecode: `[1]`'s value at the empty point is `1`. -/
 example : multilinearEval ([1].map ofK) (claimAt 1).bytecodePoint = (claimAt 1).bytecodeValue := by
-  simp [multilinearEval, claimAt, ofK]
+  simp [multilinearEval, claimAt, ofK, E.one_def]
 
 end LeanVMTests.Protocol.Verifier.Deferred
 

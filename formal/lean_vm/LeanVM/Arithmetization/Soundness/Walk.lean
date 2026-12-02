@@ -11,8 +11,6 @@ module
 public import LeanVM.Semantics.Lemmas
 public import Statement.LeanIsa
 public import LeanVM.Facts.IsaWith
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 
 @[expose] public section
 

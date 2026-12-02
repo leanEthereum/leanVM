@@ -16,6 +16,7 @@ public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Memory.SizeTotal
 public import Statement.LeanVmGuest
+public import Common.RandomPermutation
 
 /-!
 # `verify_tables`' words

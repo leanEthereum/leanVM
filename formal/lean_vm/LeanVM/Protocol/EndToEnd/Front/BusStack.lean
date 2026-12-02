@@ -9,6 +9,7 @@
 
 module
 
+public import Common.FieldBridge
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 public import LeanVM.Protocol.ToCompPoly.AmbientStacking
 public import Statement.Verifier.Lib

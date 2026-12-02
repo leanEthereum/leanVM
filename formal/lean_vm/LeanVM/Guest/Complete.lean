@@ -7,6 +7,7 @@
 
 module
 
+import LeanVM.Facts.CommittedSize
 public import LeanVM.Protocol.LeanVM
 public import LeanVM.Guest.Start
 public import LeanVM.Guest.Limits
@@ -15,11 +16,10 @@ public import LeanVM.Guest.ChildShape
 public import LeanVM.Semantics.KeccakCells
 public import LeanVM.Facts.Verifier
 public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 public import Statement.LeanVmGuest
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
+public import Common.RandomPermutation
 
 /-!
 # Completeness
@@ -144,7 +144,8 @@ theorem words_le_of_size {b : Budget} {u : Work} (h : b.size u ≤ 2 ^ 30) :
 /-- The committed size of a run on `2^logMem n` words is `sizeOf n` at its counts. -/
 theorem committedSize_eq_sizeOf {n : ℕ} (L : MemoryImage (Memory.logMem n)) (steps : ℕ) :
     (⟨_, L, steps⟩ : Execution guestProgram).committedSize =
-      sizeOf n (⟨_, L, steps⟩ : Execution guestProgram).opcodeCount := rfl
+      sizeOf n (⟨_, L, steps⟩ : Execution guestProgram).opcodeCount := by
+  simp only [Execution.committedSize_eq_clog, sizeOf]
 
 /-! ## The statement -/
 

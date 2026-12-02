@@ -12,7 +12,6 @@
 module
 
 public import Statement.Keccak
-public import Mathlib.Tactic.IntervalCases
 
 /-!
 # The compiled Keccak
@@ -49,7 +48,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 /-! ## The round -/
 
 /-- `Keccak.rot`, inlined: at a constant offset it compiles to two shifts. -/
-@[inline] def rotInline (x : UInt64) (n : ℕ) : UInt64 :=
+@[inline] def rotInline (x : UInt64) (n : Nat) : UInt64 :=
   if n = 0 then x else (x <<< n.toUInt64) ||| (x >>> (64 - n).toUInt64)
 
 /-- `Keccak.rot` compiles inlined. -/
@@ -126,8 +125,8 @@ def roundLanes (a : KeccakState) (rc : UInt64) : KeccakState :=
 
 /-- Position `p` after writes `g i` at `π i` for each `i` of `l` in turn: the last write there, or
 what was there. -/
-private theorem getElem_foldl_setIfInBounds {α : Type} {n : ℕ} (π : ℕ → ℕ) (g : ℕ → α) :
-    ∀ (l : List ℕ) (b : Vector α n) (p : ℕ) (hp : p < n),
+private theorem getElem_foldl_setIfInBounds {α : Type} {n : Nat} (π : Nat → Nat) (g : Nat → α) :
+    ∀ (l : List Nat) (b : Vector α n) (p : Nat) (hp : p < n),
       (l.foldl (fun b i ↦ b.setIfInBounds (π i) (g i)) b)[p] =
         ((l.reverse.find? (π · = p)).map g).getD b[p]
   | [], b, p, hp => by simp
@@ -139,7 +138,7 @@ private theorem getElem_foldl_setIfInBounds {α : Type} {n : ℕ} (π : ℕ → 
     | some k => simp
 
 /-- The lane ρ and π move to position `p`: `keccakPi (rhoPiSrc[p]) = p`. -/
-private def rhoPiSrc : List ℕ :=
+private def rhoPiSrc : List Nat :=
   [0, 6, 12, 18, 24, 3, 9, 10, 16, 22, 1, 7, 13, 19, 20, 4, 5, 11, 17, 23, 2, 8, 14, 15, 21]
 
 private theorem find_keccakPi : ∀ p < 25,
@@ -153,17 +152,21 @@ private theorem find_keccakPi : ∀ p < 25,
   apply Vector.ext
   intro j hj
   simp only [Keccak.round]
-  interval_cases j <;> simp only [Keccak.lane, Array.getD_eq_getD_getElem?, Vector.size_toArray,
-    Fin.is_lt, getElem?_pos, Vector.getElem_toArray, Option.getD_some, Vector.getElem?_toArray,
-    UInt64.xor_assoc, Vector.toArray_ofFn, keccakRho, List.getD_eq_getElem?_getD,
-    getElem_foldl_setIfInBounds, find_keccakPi, rhoPiSrc, List.length_cons, List.length_nil,
-    zero_add, Nat.reduceAdd, Option.map_some, Vector.getElem_replicate, Array.size_ofFn,
-    Nat.ofNat_pos, Array.getElem_ofFn, List.getElem_cons_zero, Nat.mod_succ, Nat.lt_add_one,
-    Nat.reduceLT, Nat.one_mod, Nat.one_lt_ofNat, Nat.zero_mod, tsub_self, List.getElem_cons_succ,
-    Nat.reduceMod, Vector.getElem_setIfInBounds_self, roundLanes, Vector.getElem_mk,
-    List.getElem_toArray, ne_eq, zero_ne_one, not_false_eq_true, Vector.getElem_setIfInBounds_ne,
-    Vector.getElem_ofFn, OfNat.zero_ne_ofNat, Nat.mod_self, add_zero, tsub_zero,
-    Nat.add_one_sub_one, Nat.reduceSub]
+  match j, hj with
+  | n + 25, h => exact absurd h (by omega)
+  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ | 10, _ | 11, _ | 12, _
+  | 13, _ | 14, _ | 15, _ | 16, _ | 17, _ | 18, _ | 19, _ | 20, _ | 21, _ | 22, _ | 23, _ | 24, _ =>
+    simp only [Keccak.lane, Array.getD_eq_getD_getElem?, Vector.size_toArray,
+      Fin.is_lt, getElem?_pos, Vector.getElem_toArray, Option.getD_some, Vector.getElem?_toArray,
+      UInt64.xor_assoc, Vector.toArray_ofFn, keccakRho, List.getD_eq_getElem?_getD,
+      getElem_foldl_setIfInBounds, find_keccakPi, rhoPiSrc, List.length_cons, List.length_nil,
+      Nat.zero_add, Nat.reduceAdd, Option.map_some, Vector.getElem_replicate, Array.size_ofFn,
+      Array.getElem_ofFn, List.getElem_cons_zero, Nat.mod_succ, Nat.lt_add_one,
+      Nat.reduceLT, Nat.one_mod, Nat.zero_mod, Nat.sub_self, List.getElem_cons_succ,
+      Nat.reduceMod, Vector.getElem_setIfInBounds_self, roundLanes, Vector.getElem_mk,
+      List.getElem_toArray, ne_eq, Nat.zero_ne_one, not_false_eq_true, Vector.getElem_setIfInBounds_ne,
+      Vector.getElem_ofFn, Nat.reduceEqDiff, Nat.mod_self, Nat.add_zero, Nat.sub_zero,
+      Nat.add_one_sub_one, Nat.reduceSub]
 
 /-- `keccakF1600`, restated. -/
 def keccakFLanes (a : KeccakState) : KeccakState := keccakRC.foldl Keccak.round a
@@ -179,7 +182,7 @@ def keccakRCArray : Array UInt64 := keccakRC.toArray
 /-- Keccak-f[1600] from round `i` on, the state's lanes held in scalars: `roundLanes` with the
 lane `k` read from `ak`, the next round's lanes passed on, so that the compiled loop allocates
 only the final state. -/
-def keccakLoop (i : ℕ)
+def keccakLoop (i : Nat)
     (a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23
       a24 : UInt64) :
     KeccakState :=
@@ -251,7 +254,7 @@ def keccakLoop (i : ℕ)
 termination_by 24 - i
 
 /-- The loop from round `i` on a state's lanes is the rounds from `i` on. -/
-theorem keccakLoop_lanes (i : ℕ) (a : KeccakState) :
+theorem keccakLoop_lanes (i : Nat) (a : KeccakState) :
     keccakLoop i
       (Keccak.lane a 0) (Keccak.lane a 1) (Keccak.lane a 2) (Keccak.lane a 3) (Keccak.lane a 4)
       (Keccak.lane a 5) (Keccak.lane a 6) (Keccak.lane a 7) (Keccak.lane a 8) (Keccak.lane a 9)
@@ -276,7 +279,11 @@ theorem keccakLoop_lanes (i : ℕ) (a : KeccakState) :
     rw [this, List.foldl_nil]
     apply Vector.ext
     intro j hj
-    interval_cases j <;> simp [Keccak.lane, Array.getD_eq_getD_getElem?]
+    match j, hj with
+    | n + 25, h => exact absurd h (by omega)
+    | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ | 10, _ | 11, _ | 12, _
+    | 13, _ | 14, _ | 15, _ | 16, _ | 17, _ | 18, _ | 19, _ | 20, _ | 21, _ | 22, _ | 23, _ | 24, _ =>
+      simp [Keccak.lane, Array.getD_eq_getD_getElem?]
 termination_by 24 - i
 
 /-- Keccak-f[1600] on scalars. -/
@@ -297,12 +304,12 @@ permutation allocates its final state only. -/
 /-! ## The blocks and the hash -/
 
 /-- `littleEndianLane` reading the bytes from an array. -/
-def leLaneArray (bytes : Array UInt8) (i : ℕ) : UInt64 :=
+def leLaneArray (bytes : Array UInt8) (i : Nat) : UInt64 :=
   (List.range 8).foldl
     (fun acc k ↦ acc ||| ((bytes.getD (8 * i + k) 0).toUInt64 <<< (8 * k).toUInt64)) 0
 
 /-- **Reading a lane from the bytes as an array is `littleEndianLane`.** -/
-theorem leLane_eq_leLaneArray (bytes : List UInt8) (i : ℕ) :
+theorem leLane_eq_leLaneArray (bytes : List UInt8) (i : Nat) :
     littleEndianLane bytes i = leLaneArray bytes.toArray i := by
   have h : ∀ j, bytes.toArray.getD j 0 = bytes.getD j 0 := fun j ↦ by
     simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
@@ -315,7 +322,7 @@ def absorbBlockArray (state : KeccakState) (block : List UInt8) : KeccakState :=
     if i.val < 17 then Keccak.lane state i ^^^ leLaneArray bytes i else Keccak.lane state i)
 
 /-- `absorbWith` with Keccak-f[1600], without the monad. -/
-def absorbBlocks : (blocks : ℕ) → KeccakState → List UInt8 → KeccakState
+def absorbBlocks : (blocks : Nat) → KeccakState → List UInt8 → KeccakState
   | 0, state, data => absorbBlockArray state (padBlock data)
   | blocks + 1, state, data =>
     absorbBlocks blocks (absorbBlockArray state (data.take rate)) (data.drop rate)
@@ -326,7 +333,7 @@ def keccak256Blocks (data : List UInt8) : Digest256 :=
   #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3]
 
 /-- `absorbWith` over Keccak-f[1600] in `Id` is `absorbBlocks`. -/
-theorem absorbWith_eq_absorbBlocks : ∀ (blocks : ℕ) (state : KeccakState) (data : List UInt8),
+theorem absorbWith_eq_absorbBlocks : ∀ (blocks : Nat) (state : KeccakState) (data : List UInt8),
     absorbWith (m := Id) (fun s ↦ pure (keccakF1600 s)) blocks state data =
       absorbBlocks blocks state data
   | 0, state, data => by
@@ -366,7 +373,7 @@ def absorbBlockWithArray (state : KeccakState) (block : List UInt8) : m KeccakSt
     if i.val < 17 then Keccak.lane state i ^^^ leLaneArray bytes i else Keccak.lane state i)
 
 /-- `absorbWith`, with `absorbBlockWithArray`. -/
-def absorbWithArray : (blocks : ℕ) → KeccakState → List UInt8 → m KeccakState
+def absorbWithArray : (blocks : Nat) → KeccakState → List UInt8 → m KeccakState
   | 0, state, data => absorbBlockWithArray π state (padBlock data)
   | blocks + 1, state, data => do
     let state ← absorbBlockWithArray π state (data.take rate)
@@ -378,7 +385,7 @@ def keccak256WithArray (data : List UInt8) : m Digest256 := do
   pure #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3]
 
 /-- `absorbWith` is `absorbWithArray`. -/
-theorem absorbWith_eq_absorbWithArray : ∀ (blocks : ℕ) (state : KeccakState) (data : List UInt8),
+theorem absorbWith_eq_absorbWithArray : ∀ (blocks : Nat) (state : KeccakState) (data : List UInt8),
     absorbWith π blocks state data = absorbWithArray π blocks state data
   | 0, state, data => by
     simp only [absorbWith, absorbWithArray, absorbBlockWith, absorbBlockWithArray,

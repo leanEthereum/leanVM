@@ -710,12 +710,12 @@ namespace XmssSecurity
 abbrev SeedHit := DerivationSeedHit
 
 theorem probEvent_seedHit_le (input : HashInput) :
-    Pr{let x ← sampleMasterSeed}[(SeedHit input) x] ≤ 1 / ((2 ^ 256 : Nat) : ℝ≥0∞) :=
+    Pr{let x ← uniformMasterSeed}[(SeedHit input) x] ≤ 1 / ((2 ^ 256 : Nat) : ℝ≥0∞) :=
   probEvent_derivationSeedHit_le input
 
 /-- `hit input seed`, an input naming a seed, holds for at most one uniform seed in `2^256`. -/
 def GuessBound (hit : HashInput → MasterSeed → Prop) : Prop :=
-  ∀ input, Pr{let x ← sampleMasterSeed}[(hit input) x] ≤ 1 / ((2 ^ 256 : Nat) : ℝ≥0∞)
+  ∀ input, Pr{let x ← uniformMasterSeed}[(hit input) x] ≤ 1 / ((2 ^ 256 : Nat) : ℝ≥0∞)
 
 theorem guessBound_seedHit : GuessBound SeedHit := probEvent_seedHit_le
 
@@ -726,7 +726,7 @@ def SeedHitLog (hit : HashInput → MasterSeed → Prop) (inputs : List HashInpu
 /-- A list chosen independently of the seed contributes at most one 256-bit guess per input. -/
 theorem probEvent_seedHitLog_le {hit : HashInput → MasterSeed → Prop} (hhit : GuessBound hit)
     (inputs : List HashInput) :
-    Pr{let x ← sampleMasterSeed}[(SeedHitLog hit inputs) x] ≤ inputs.length / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
+    Pr{let x ← uniformMasterSeed}[(SeedHitLog hit inputs) x] ≤ inputs.length / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
   induction inputs with
   | nil =>
       have hempty : SeedHitLog hit [] = fun _ => False := by
@@ -740,7 +740,7 @@ theorem probEvent_seedHitLog_le {hit : HashInput → MasterSeed → Prop} (hhit 
         simp [SeedHitLog]
       rw [hevent]
       calc
-        _ ≤ Pr{let x ← sampleMasterSeed}[(hit input) x] + Pr{let x ← sampleMasterSeed}[(SeedHitLog hit inputs) x] :=
+        _ ≤ Pr{let x ← uniformMasterSeed}[(hit input) x] + Pr{let x ← uniformMasterSeed}[(SeedHitLog hit inputs) x] :=
           prEvent_or_le _ _ _
         _ ≤ 1 / ((2 ^ 256 : Nat) : ℝ≥0∞) + inputs.length / ((2 ^ 256 : Nat) : ℝ≥0∞) :=
           add_le_add (hhit input) ih
@@ -1066,20 +1066,20 @@ open scoped Classical in
 theorem probOutput_stopBefore_seed_le {hit : HashInput → MasterSeed → Prop} (hhit : GuessBound hit)
     {α : Type} (computation : OracleComp OracleWorld α)
     (cache : QueryCache HashSpec) (q : Nat) (hbound : HashQueryBound computation cache q) :
-    Pr{let x ← (sampleMasterSeed >>= fun seed =>
+    Pr{let x ← (uniformMasterSeed >>= fun seed =>
       (simulateQ romImpl (stopBefore (hashBad (fun input => hit input seed)) computation)).run' cache)}[x = none] ≤
         q / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
   classical
   let trace := (simulateQ romImpl (traceHashes computation)).run' cache
   calc
-    _ = Pr{let x ← (sampleMasterSeed >>= fun seed =>
+    _ = Pr{let x ← (uniformMasterSeed >>= fun seed =>
         (fun result => decide (SeedHitLog hit result.2 seed)) <$> trace)}[x = true] := by
       simp only [OracleComp.prEvent_bind_eq_tsum, probOutput_stopBefore_none, prEvent_map,
         decide_eq_true_eq]
       rfl
     _ = Pr{let x ← (trace >>= fun result =>
-        (fun seed => decide (SeedHitLog hit result.2 seed)) <$> sampleMasterSeed)}[x = true] := by
-      have hswap := OracleComp.EvalDistEq.bind_bind_swap sampleMasterSeed trace
+        (fun seed => decide (SeedHitLog hit result.2 seed)) <$> uniformMasterSeed)}[x = true] := by
+      have hswap := OracleComp.EvalDistEq.bind_bind_swap uniformMasterSeed trace
         (fun seed result => (pure (decide (SeedHitLog hit result.2 seed)) : ProbComp Bool))
       simp only [bind_pure_comp] at hswap
       exact hswap.prEvent_eq (· = true)
@@ -1098,14 +1098,14 @@ theorem probEvent_random_cache_change_le {hit : HashInput → MasterSeed → Pro
     (initial : MasterSeed → QueryCache HashSpec) (cache : QueryCache HashSpec)
     (hagree : ∀ seed, AgreeOutside (fun input => hit input seed) (initial seed) cache)
     (q : Nat) (hbound : HashQueryBound computation cache q) (event : α → Prop) :
-    Pr{let x ← sampleMasterSeed >>= fun seed => (simulateQ romImpl computation).run' (initial seed)}[event x] ≤
+    Pr{let x ← uniformMasterSeed >>= fun seed => (simulateQ romImpl computation).run' (initial seed)}[event x] ≤
       Pr{let x ← (simulateQ romImpl computation).run' cache}[event x] + q / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
   classical
   let stopped := fun seed =>
     (simulateQ romImpl (stopBefore (hashBad (fun input => hit input seed)) computation)).run' cache
   calc
-    _ ≤ Pr{let x ← sampleMasterSeed >>= fun _ => (simulateQ romImpl computation).run' cache}[event x] +
-        Pr{let x ← sampleMasterSeed >>= stopped}[x = none] := by
+    _ ≤ Pr{let x ← uniformMasterSeed >>= fun _ => (simulateQ romImpl computation).run' cache}[event x] +
+        Pr{let x ← uniformMasterSeed >>= stopped}[x = none] := by
       simp only [OracleComp.prEvent_bind_eq_tsum, OracleComp.prEvent_bind_eq_tsum, ← tsum_add]
       exact tsum_le_tsum fun seed =>
         (mul_le_mul' le_rfl (probEvent_cache_change_le (fun input => hit input seed)
@@ -1144,7 +1144,7 @@ theorem exists_seed_not_hit {hit : HashInput → MasterSeed → Prop} (hhit : Gu
   classical
   by_contra h
   have hall : ∀ seed, SeedHitLog hit inputs seed := by simpa using h
-  have hone : Pr{let x ← sampleMasterSeed}[(SeedHitLog hit inputs) x] = 1 :=
+  have hone : Pr{let x ← uniformMasterSeed}[(SeedHitLog hit inputs) x] = 1 :=
     OracleComp.prEvent_eq_one_of_forall_mem_support _ _ fun seed _ => hall seed
   have hlt : (inputs.length : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) < 1 :=
     ENNReal.div_lt_of_lt_mul (by rw [one_mul]; exact_mod_cast hsize)
@@ -4597,9 +4597,9 @@ def toRealEntry (entry : (_ : SignRequest) × Option Signature) :
   ⟨toRealReq entry.1, entry.2.map (toRealSig entry.1.leafIndex)⟩
 
 theorem valid_map (log : QueryLog SigningSpec) :
-    LeanXmss.SigningTranscript.NoLeafIndexReused (log.map toRealEntry) ↔ SigningTranscript.Valid
+    LeanXmss.SigningTranscript.NoLeafIndexReusedVcv (log.map toRealEntry) ↔ SigningTranscript.Valid
         log := by
-  simp only [LeanXmss.SigningTranscript.NoLeafIndexReused, SigningTranscript.Valid, List.map_map]
+  simp only [LeanXmss.SigningTranscript.NoLeafIndexReusedVcv, SigningTranscript.Valid, List.map_map]
   rfl
 
 theorem contains_map (log : QueryLog SigningSpec) (forgery : LeanXmss.Forgery) :
@@ -4643,12 +4643,12 @@ noncomputable def realRest (adversary : LeanXmss.Security.Adversary) (publicKey 
         LeanXmss.Security.signingOracle secretKey) (adversary.main publicKey)).run
   let verified ← liftM (LeanXmss.Verification.verifyWithHash publicKey forgery.message forgery.signature :
     OracleComp LeanXmss.HashSpec Bool)
-  return decide (LeanXmss.SigningTranscript.NoLeafIndexReused log ∧ ¬LeanXmss.SigningTranscript.Contains log forgery) &&
+  return decide (LeanXmss.SigningTranscript.NoLeafIndexReusedVcv log ∧ ¬LeanXmss.SigningTranscript.Contains log forgery) &&
     verified
 
 theorem gameCore_eq (adversary : LeanXmss.Security.Adversary) :
     LeanXmss.Security.gameCore adversary = (do
-      let seed ← liftM HashSig.sampleMasterSeed
+      let seed ← liftM HashSig.uniformMasterSeed
       let keys ← liftM (LeanXmss.KeyGenerationAndSigning.keygenFromSeedWithHash seed)
       realRest adversary keys.1 keys.2) := rfl
 
@@ -4781,7 +4781,7 @@ noncomputable def realAfterSeed (adversary : LeanXmss.Security.Adversary) (seed 
 
 /-- The real game with `S` sampled uniformly rather than hashed from the key's seed. -/
 noncomputable def innerGame (adversary : LeanXmss.Security.Adversary) : OracleComp OracleWorld Bool :=
-  (liftM sampleMasterSeed : OracleComp OracleWorld _) >>= realAfterSeed adversary
+  (liftM uniformMasterSeed : OracleComp OracleWorld _) >>= realAfterSeed adversary
 
 theorem erases_afterKeygen (adversary : LeanXmss.Security.Adversary) {seed : MasterSeed} {d : Derivations}
     {result : (Digest × (TopIndex → Option (Randomness × Encoding))) × QueryLog HashSpec}
@@ -4798,7 +4798,7 @@ theorem lift_hash_romImpl {α : Type} (c : OracleComp HashSpec α) :
 
 /-- The inner game's winning distribution is the table game's. -/
 theorem evalDist_innerGame (adversary : LeanXmss.Security.Adversary) :
-    ((simulateQ romImpl (innerGame adversary)).run' ∅) =ᵈ (sampleMasterSeed >>= tableGame adversary) := by
+    ((simulateQ romImpl (innerGame adversary)).run' ∅) =ᵈ (uniformMasterSeed >>= tableGame adversary) := by
   rw [innerGame, run'_lift_sample_bind]
   apply EvalDistEq.bind_right
   intro seed
@@ -4827,7 +4827,7 @@ theorem probOutput_countHashQueries (computation : OracleComp OracleWorld Bool) 
 /-- The inner game's winning probability is the table game's. -/
 theorem innerGame_eq_tableGame (adversary : LeanXmss.Security.Adversary) :
     Pr{let x ← (simulateQ romImpl (innerGame adversary)).run' ∅}[x = true] =
-      Pr{let x ← sampleMasterSeed >>= tableGame adversary}[x = true] :=
+      Pr{let x ← uniformMasterSeed >>= tableGame adversary}[x = true] :=
   (evalDist_innerGame adversary).prEvent_eq (· = true)
 
 /-! ## Budgets -/
@@ -4902,7 +4902,7 @@ theorem guessBound_keySeedHit : GuessBound KeySeedHit := by
       exact propext ⟨fun h => bytesLE_injective 32 (List.append_cancel_left (h.symm.trans hkey)),
         fun h => h ▸ hkey⟩
     rw [hevent]
-    simp [sampleMasterSeed, MasterSeed, SampleableType.prEvent_uniformSample_eq_singleton]
+    simp [uniformMasterSeed, MasterSeed, SampleableType.prEvent_uniformSample_eq_singleton]
   · have hempty : KeySeedHit input = fun _ => False := by
       funext keySeed
       exact propext ⟨fun h => hexists ⟨keySeed, h⟩, False.elim⟩
@@ -4919,10 +4919,10 @@ theorem agreeOutside_keySeedCache (keySeed seed : MasterSeed) :
 /-- The real game: sample `S_0`, hash it into `S`, then play the real game from `S`. -/
 theorem gameCore_eq_seedHash (adversary : LeanXmss.Security.Adversary) :
     (LeanXmss.Security.gameCore adversary : OracleComp OracleWorld Bool) =
-      (liftM sampleMasterSeed : OracleComp OracleWorld _) >>= fun keySeed =>
+      (liftM uniformMasterSeed : OracleComp OracleWorld _) >>= fun keySeed =>
         liftM (OracleWorld.query (.inr (LeanXmss.seedHashInput keySeed))) >>= realAfterSeed adversary := by
   rw [gameCore_eq]
-  refine congrArg (fun k => (liftM sampleMasterSeed : OracleComp OracleWorld _) >>= k)
+  refine congrArg (fun k => (liftM uniformMasterSeed : OracleComp OracleWorld _) >>= k)
     (funext fun keySeed => ?_)
   rw [keygenFromSeed_eq, liftM_bind, bind_assoc]
   rfl
@@ -4932,8 +4932,8 @@ theorem run_seedHash (keySeed : MasterSeed) :
       (fun seed => (seed, keySeedCache keySeed seed)) <$> ($ᵗ HashOutput : ProbComp HashOutput) :=
   QueryImpl.withCaching_run_none _ (QueryCache.empty_apply _)
 
-theorem evalDist_sampleMasterSeed : (sampleMasterSeed) =ᵈ ($ᵗ HashOutput : ProbComp HashOutput) := by
-  unfold sampleMasterSeed
+theorem evalDist_sampleMasterSeed : (uniformMasterSeed) =ᵈ ($ᵗ HashOutput : ProbComp HashOutput) := by
+  unfold uniformMasterSeed
   exact EvalDistEq.of_forall_prEvent_eq fun p =>
     SampleableType.prEvent_uniformSample_inst_irrel (α := HashOutput) _ _ p
 
@@ -4948,7 +4948,7 @@ theorem seededBudget (adversary : LeanXmss.Security.Adversary) (q : Nat) (hq : q
   refine hashQueryBound_of_seed_caches guessBound_keySeedHit _ (q - 1) [] (keySeedCache · seed) ∅
     (by simp only [List.length_nil]; omega) (fun keySeed _ => agreeOutside_keySeedCache keySeed seed)
     fun keySeed _ => ?_
-  have hkey := hashQueryBound_of_sampling_bind sampleMasterSeed _ ∅ q hgame keySeed (by
+  have hkey := hashQueryBound_of_sampling_bind uniformMasterSeed _ ∅ q hgame keySeed (by
     rw [OracleComp.support_eq_of_evalDistEq evalDist_sampleMasterSeed]
     exact mem_support_uniformSample HashOutput)
   exact (hashQueryBound_query_bind _ _ ∅ q hkey (seed, keySeedCache keySeed seed) (by
@@ -4967,7 +4967,7 @@ theorem forgeAdvantage_le_inner (adversary : LeanXmss.Security.Adversary) (q : N
     rw [← probOutput_countHashQueries, simulateQ_countHashQueries]
     rfl
   have hreal : ((simulateQ romImpl (LeanXmss.Security.gameCore adversary : OracleComp OracleWorld Bool)).run' ∅) =ᵈ
-      (sampleMasterSeed >>= fun seed => sampleMasterSeed >>= fun keySeed =>
+      (uniformMasterSeed >>= fun seed => uniformMasterSeed >>= fun keySeed =>
         (simulateQ romImpl (realAfterSeed adversary seed)).run' (keySeedCache keySeed seed)) := by
     rw [gameCore_eq_seedHash, run'_lift_sample_bind]
     simp only [run'_query_bind, run_seedHash, bind_map_left]
@@ -5045,12 +5045,12 @@ theorem cleanBudget (adversary : LeanXmss.Security.Adversary) (q : Nat) (hq : q 
 /-- Dropping the programmed entries costs a seed guess per hash call after key generation. -/
 theorem tableGame_le_clean (adversary : LeanXmss.Security.Adversary) (q : Nat) (hq : q < 2 ^ 256)
     (hbound : SeededBudget adversary q) :
-    Pr{let x ← sampleMasterSeed >>= tableGame adversary}[x = true] ≤
+    Pr{let x ← uniformMasterSeed >>= tableGame adversary}[x = true] ≤
       Pr{let x ← cleanGame adversary}[x = true] + ((q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
-  have hswap : (sampleMasterSeed >>= tableGame adversary) =ᵈ (do
+  have hswap : (uniformMasterSeed >>= tableGame adversary) =ᵈ (do
       let d ← drawDerivations
       let p ← (simulateQ randomOracle (honestRun d).withQueryLog).run ∅
-      let seed ← sampleMasterSeed
+      let seed ← uniformMasterSeed
       (simulateQ romImpl (Seeded.gameRest (tableScheme d.rnd) (toModelAdversary adversary)
         (modelPublicKey d p.1) (modelSecretKey d p.1))).run' (overlay (progCache seed d) p.2)) := by
     unfold tableGame

@@ -31,7 +31,7 @@ def ExplainsStatement (statement : NodeStatement) (decoding : Decoding) : Prop :
     ∃ p ∈ collisionCandidates decoding.iv decoding.statement (deployedIv Guest.guestProgram)
       statement, Collides p.1 p.2
 
-open OracleComp OracleSpec in
+open Classical in
 /-- **The outer verifier's acceptance, explained.** In the random-permutation experiment of
 `LeanVm.lean`, the adversary, querying `π` and `π⁻¹`, outputs a proof. The event: the verifier
 accepts it as a proof of the guest program on the digest, under the deployed IV, of a statement
@@ -41,14 +41,15 @@ the execution the knowledge extractor `extractor` reads off the adversary's tran
 proof does not explain `statement`: no execution is extracted, or the decoder program
 `guestWitnessDecoder`, run on it within its budget (`LeanVmGuest.lean`), outputs the encoding of no
 decoding that explains `statement` (`ExplainsStatement`). It composes `KnowledgeSoundness`,
-`GuestKnowledgeSoundness` and `StatementDigestBinds`; its probability is at most
-`knowledgeSoundnessBound Q`, for `Q` queries to `π`, `π⁻¹`. The digest, the IV and the
-collisions are of the deployed Keccak-256. -/
+`GuestKnowledgeSoundness` and `StatementDigestBinds`; its probability, against the lazily sampled
+permutation, is at most `knowledgeSoundnessBound Q`, for `Q` queries to `π`, `π⁻¹`. The digest, the
+IV and the collisions are of the deployed Keccak-256. The event is decided classically. -/
 def AggregateSound (guestWitnessDecoder : LeanVM.CostMachine.Program)
     (extractor : StraightLineExtractor) : Prop :=
-  ∀ (adversary : RandomPermutationAdversary) (Q : ℕ),
-    Common.QueryCostAtMost adversary Common.permutationCallCost Q →
-    Pr{let outcome ← knowledgeSoundnessExperiment adversary}[∃ statement : NodeStatement,
+  ∀ (adversary : RandomPermutationAdversary) (Q : Nat),
+    adversary.QueryCostAtMost Rpm.permutationCallCost Q →
+    Rpm.Pr (Rpm.run (knowledgeSoundnessExperiment adversary)) (fun outcome ↦
+      ∃ statement : NodeStatement,
       outcome.accepted ∧ outcome.program = Guest.guestProgram ∧
       publicInputDigest outcome.input =
         statementDigest (deployedIv Guest.guestProgram) statement ∧
@@ -59,7 +60,7 @@ def AggregateSound (guestWitnessDecoder : LeanVM.CostMachine.Program)
           (guestWitnessDecoderBudget execution)
           (CostMachine.encodeGuestWitnessDecoderInput outcome.program execution) =
             some (CostMachine.encode decoding) ∧
-        ExplainsStatement statement decoding] ≤
+        ExplainsStatement statement decoding) ≤
       knowledgeSoundnessBound Q
 
 end LeanVM.Node
@@ -77,7 +78,7 @@ structure GuestChoice where
   /-- Its witness. -/
   witness : NodeWitness
   /-- The commitment's rate exponent. -/
-  ρ : ℕ
+  ρ : Nat
 
 /-- **A guest choice in scope**: a node `GuestExecutionComplete` covers (`NodeRelation` under the
 deployed IV, `DeployedLimits`), a valid rate, and no Keccak-256 collision in a child's openings
@@ -91,28 +92,28 @@ def GuestChoice.Valid (c : GuestChoice) : Prop :=
 then the guest's prover (`LeanVM.Guest.guestProve`, `LeanVmGuestProver.lean`: the advice from the
 statement and the witness, the executor, then the honest prover, trying `2^35` nonces per proof of
 work) on it and the verifier's verdict on its proof of the guest program on the statement's digest
-under the deployed IV (`proveAndVerify`), all over the same `π`, the whole game run against the
-lazily sampled permutation. The outcome is the choice and the verdict. -/
-noncomputable def guestCompletenessExperiment
-    (adversary : OracleComp Common.RandomPermutationOracles GuestChoice) :
-    ProbComp (GuestChoice × Bool) :=
-  Common.runWithRandomPermutation do
-    let c ← adversary
-    let accepted ← proveAndVerify guestProgram
-      (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) c.statement))
-      (guestProve Common.queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 35))
-    return (c, accepted)
+under the deployed IV (`proveAndVerify`), all over the same `π` (`Rpm.queryPermutation`). The
+outcome is the choice and the verdict. -/
+def guestCompletenessExperiment (adversary : Rpm.RpmComp GuestChoice) :
+    Rpm.RpmComp (GuestChoice × Bool) := do
+  let c ← adversary
+  let accepted ← proveAndVerify Rpm.queryPermutation guestProgram
+    (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) c.statement))
+    (guestProve Rpm.queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 35))
+  return (c, accepted)
 
-open OracleComp OracleSpec in
+open Classical in
 /-- **The guest's prover makes a proof the verifier accepts.** In the random-permutation model, an
-adversary of at most `Q` queries to `π` and `π⁻¹` (its coins free) chooses a node's statement and
-witness and a rate; the choice is in scope (`GuestChoice.Valid`) and yet the guest's prover makes
-no proof, or the verifier rejects it, with probability at most `completenessBound Q` (`2^-256` for
-a choice fixed in advance, `Q = 0`). From `GuestExecutionComplete` and `Completeness`. -/
+adversary of at most `Q` queries to `π` and `π⁻¹` on every path (its coins free) chooses a node's
+statement and witness and a rate; against the lazily sampled permutation, the choice is in scope
+(`GuestChoice.Valid`) and yet the guest's prover makes no proof, or the verifier rejects it, with
+probability at most `completenessBound Q` (`2^-256` for a choice fixed in advance, `Q = 0`). From
+`GuestExecutionComplete` and `Completeness`. Being in scope is decided classically. -/
 def GuestProverComplete : Prop :=
-  ∀ (adversary : OracleComp Common.RandomPermutationOracles GuestChoice) (Q : ℕ),
-    Common.QueryCostAtMost adversary Common.permutationCallCost Q →
-    Pr{let outcome ← guestCompletenessExperiment adversary}[outcome.1.Valid ∧ outcome.2 = false] ≤
+  ∀ (adversary : Rpm.RpmComp GuestChoice) (Q : Nat),
+    adversary.QueryCostAtMost Rpm.permutationCallCost Q →
+    Rpm.Pr (Rpm.run (guestCompletenessExperiment adversary))
+        (fun outcome ↦ outcome.1.Valid ∧ outcome.2 = false) ≤
       completenessBound Q
 
 end LeanVM.Guest.Completeness

@@ -9,8 +9,6 @@ module
 
 public import LeanVM.Parameters.Generator
 public import Statement.LeanIsa
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 
 /-!
 # Opcodes and instance caps

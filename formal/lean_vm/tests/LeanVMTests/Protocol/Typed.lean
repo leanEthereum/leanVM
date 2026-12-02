@@ -27,6 +27,7 @@ import LeanVM.Protocol.Fingerprint
 import LeanVM.Protocol.ToArkLib.Typed.SendChecked
 import LeanVM.Protocol.ToArkLib.Typed.SampleChallenge
 import LeanVM.Protocol.ToArkLib.Typed.Append
+import Common.RandomPermutation
 
 -- tests/LeanVMTests/Protocol/Batch.lean
 section
@@ -627,9 +628,9 @@ numbers, with the axioms each depends on.
 
 open LeanVM.Semantics LeanVM
 
-example {A : RandomPermutationAdversary} {Q : ℕ}
+example {A : RandomPermutationAdversaryVcv} {Q : ℕ}
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
-    Pr{let z ← knowledgeSoundnessExperiment A}[z.accepted = true ∧
+    Pr{let z ← knowledgeSoundnessExperimentVcv A}[z.accepted = true ∧
       ¬ ∃ t, transcriptExtractor z.program z.input z.transcript z.proof = some t ∧
         ValidExecution z.program z.input t] ≤
       (Q + 2 ^ 14 : ENNReal) * (2 : ENNReal)⁻¹ ^ 125 +
@@ -641,7 +642,7 @@ example (q : ℕ) : rpmError q = (q ^ 2 : ENNReal) / 2 ^ 508 := rfl
 
 example : verifierPermCalls = 13708 * 2 ^ 30 := rfl
 
-example : KnowledgeSoundness transcriptExtractor := knowledgeSoundness_holds
+example : KnowledgeSoundnessVcv transcriptExtractor := knowledgeSoundness_holds
 
 /--
 info: 'LeanVM.knowledgeSoundness_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -668,7 +669,7 @@ section
 
 Statement locks of `LeanVM/Protocol/LeanVMSound.lean`: the verifier for any hash and permutation,
 the deployed verifier, and the numbers of the two-oracle random-oracle model (a step of the proof
-of `LeanVM.KnowledgeSoundness`, locked in `LeanVMTests.Protocol.Typed`), with the axioms each
+of `LeanVM.KnowledgeSoundnessVcv`, locked in `LeanVMTests.Protocol.Typed`), with the axioms each
 depends on.
 -/
 
@@ -901,8 +902,8 @@ def e0 : E := 0
 def e1 : E := 1
 
 /-- A challenge off `K`: slot `i`'s weight is `x^(3i + 7)`-ish plus `y` times another word. -/
-def α : Fin 16 → E := fun i ↦ ofK (K.ofBits (3 * i.val + 7)) + Ext.gen * ofK (K.ofBits (i.val + 1))
-def β : E := Ext.gen * Ext.gen + ofK (K.ofBits 5)
+def α : Fin 16 → E := fun i ↦ ofK (K.ofBits (3 * i.val + 7)) + y * ofK (K.ofBits (i.val + 1))
+def β : E := y * y + ofK (K.ofBits 5)
 
 /-- The indicator of slot `k`. -/
 def ind (k : Fin 16) : Fin 16 → E := fun i ↦ if i = k then 1 else 0

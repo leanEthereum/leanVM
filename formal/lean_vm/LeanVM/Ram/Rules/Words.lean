@@ -259,15 +259,8 @@ theorem kBEq {t u : Term} {a b : K} {c d : ℕ} (h : Runs P env t (encodeValue a
     (hb : Runs P env u (encodeValue b) d) :
     Runs P env (.primitive .equal [t, u]) (encodeValue (a == b)) (c + d + Price.word) := by
   have : (a == b) = (a.lane == b.lane) := by
-    obtain ⟨x⟩ := a
-    obtain ⟨y⟩ := b
-    by_cases hxy : x = y
-    · subst hxy; simp [K.lane]
-    · have h1 : (⟨x⟩ : UInt64) ≠ ⟨y⟩ := fun e ↦ hxy (by cases e; rfl)
-      have h2 : ((⟨x⟩ : K) == ⟨y⟩) = false := by
-        show (x == y) = false
-        simp [hxy]
-      simp [K.lane, h1, h2]
+    rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq]
+    exact ⟨fun h ↦ h ▸ rfl, fun h ↦ K.lane_injective h⟩
   rw [this]
   exact wordBEq (a := a.lane) (b := b.lane) h hb
 

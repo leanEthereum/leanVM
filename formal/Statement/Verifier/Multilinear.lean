@@ -1,6 +1,6 @@
 module
 
-public import Statement.Field
+public import Statement.LeanIsa
 
 /-!
 # Verifier arithmetic
@@ -25,15 +25,15 @@ open LeanVM.Parameters
 open LeanVM.Semantics
 
 /-- The integer value of a `K` word: its bits as a natural number. -/
-def kToNat (a : K) : ℕ := a.toBitVec.toNat
+def kToNat (a : K) : Nat := a.lane.toNat
 
 /-- The two limbs of `e` as one 128-bit integer, limb `0` lowest: the bits `sampleQueries`
 reads. -/
-def eToNat (e : E) : ℕ :=
+def eToNat (e : E) : Nat :=
   kToNat (e.limb 0) + 2 ^ 64 * kToNat (e.limb 1)
 
 /-- `g^index`: `Parameters.addressOfIndex index`, the same power in `K`, in limb `0`. -/
-def gpow (index : ℕ) : E := gen ^ index
+def gpow (index : Nat) : E := gen ^ index
 
 /-- The sum from `0`, left to right. -/
 def sumE (values : List E) : E := values.foldl (· + ·) 0
@@ -42,12 +42,12 @@ def sumE (values : List E) : E := values.foldl (· + ·) 0
 def prodE (values : List E) : E := values.foldl (· * ·) 1
 
 /-- `acc, acc·base, acc·base², …`, `count` terms. -/
-def powersFrom (acc base : E) : ℕ → List E
+def powersFrom (acc base : E) : Nat → List E
   | 0 => []
   | count + 1 => acc :: powersFrom (acc * base) base count
 
 /-- `1, base, base², …`, `count` terms. -/
-def powers (base : E) (count : ℕ) : List E := powersFrom 1 base count
+def powers (base : E) (count : Nat) : List E := powersFrom 1 base count
 
 /-- The `2^|point|` equality weights at `point`, the first coordinate the lowest bit. -/
 def eqKernel (point : List E) : List E :=
@@ -64,15 +64,8 @@ empty result. -/
 def multilinearEval (mle point : List E) : E :=
   (point.foldl (fun cur r ↦ foldPairs r cur) mle).headD 0
 
-/-- The bit length of a natural number, `0` at `0`. -/
-def bitLength (n : ℕ) : ℕ := if n = 0 then 0 else Nat.log2 n + 1
-
-/-- The bit length of `value - 1`, saturating: the least `h` with `value ≤ 2^h`, and `0` at
-`value = 0`, the height of a table with no row. -/
-def log2Ceil (value : ℕ) : ℕ := bitLength (value - 1)
-
 /-- The exponent of a power of two, `none` otherwise. -/
-def log2Strict (value : ℕ) : Option ℕ :=
+def log2Strict (value : Nat) : Option Nat :=
   if 0 < value ∧ value &&& (value - 1) = 0 then some (bitLength value - 1) else none
 
 /-- `Π (1 + x + y)` over the pairs `(x, y)` of `left` and `right`. -/
@@ -85,7 +78,7 @@ def dot (left right : List E) : E :=
 
 /-- `pad_n(point)`, the multilinear extension of `[z ≥ n]` for `n ≤ 2^|point|`, unrolled from
 the low bit (`doc/leanvm`, Lemma `lem:suffix`). -/
-def paddingWeight (point : List E) (n : ℕ) : E :=
+def paddingWeight (point : List E) (n : Nat) : E :=
   (1 + eOfNat ((n >>> point.length) % 2)) *
     point.zipIdx.foldl (fun pad (r, k) ↦
       let b := eOfNat ((n >>> k) % 2)
@@ -106,7 +99,7 @@ def polyEval (coefficients : List E) (point : E) : E :=
   coefficients.foldr (fun c acc ↦ acc * point + c) 0
 
 /-- The low `length` bits of `selector` as `0/1` elements, lowest first. -/
-def selectorPoint (selector length : ℕ) : List E :=
+def selectorPoint (selector length : Nat) : List E :=
   (List.range length).map fun bit ↦ eOfNat ((selector >>> bit) % 2)
 
 end LeanVM.Protocol.Verifier

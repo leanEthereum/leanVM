@@ -155,8 +155,12 @@ theorem ofBits_mulN (a b : ℕ) : K.ofBits (mulN a b) = K.ofBits a * K.ofBits b 
     rw [BitVec.toNat_ofNat]
     rfl
   rw [ha, hb, UInt64.toNat_zero] at h
+  apply K.toBF_injective
+  rw [K.toBF_mul]
+  show BF64.ofBitVec (BitVec.ofNat 64 (mulN a b)) =
+    BF64.ofBitVec (BitVec.ofNat 64 a) * BF64.ofBitVec (BitVec.ofNat 64 b)
   rw [BF64.mul_def, BF64.mul_eq_mulShift]
-  unfold K.ofBits mulN
+  unfold mulN
   rw [mulShiftK_eq]
   congr 1
   apply BitVec.eq_of_toNat_eq

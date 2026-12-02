@@ -2,7 +2,7 @@
   LeanVM.Guest.Batch.Transcript
 
   The batching's transcript over any permutation (`batchWith`) is the verifier program
-  `nodeBatchingProgram` run on its stream; so `BatchingSound`.
+  `nodeBatchingProgram` run on its stream; so `BatchingSoundVcv`.
 -/
 
 module
@@ -18,7 +18,7 @@ import LeanVM.Guest.Start
 `nodeBatchingProgram` makes on the batching's stream, over any permutation in any monad
 (`batchWith_eq_runBatching`): the program's reads absorb what the transcript observes, the proof of
 work and the samples are the same calls, and the final value's read, after a squeeze, calls nothing.
-Where `batchWith`'s checks fail it defers nothing; so `BatchingSound` follows from
+Where `batchWith`'s checks fail it defers nothing; so `BatchingSoundVcv` follows from
 `batch_node_sound` (`batch_sound_holds`).
 -/
 
@@ -213,19 +213,48 @@ theorem batchWith_eq_runBatching {bytecode : List K} (cs : List ChildClaims) (h 
 
 end Generic
 
-/-! ## The end statement -/
+/-! ## The batching game in VCVio
 
-/-- **`BatchingSound`, its event on the outcome's projections**: where its checks pass, the batching
+`Statement/LeanVmGuest.lean`'s batching game over the statement's model (`batchingGame`,
+`BatchingSound`), in VCVio: the adversary a computation over `Common.RandomPermutationOracles`, the
+bound in `ℝ≥0∞`. `Guest/Batch/End.lean` proves the statement's form from it. -/
+
+/-- A batching adversary, in VCVio: children and hints. -/
+abbrev BatchingAdversaryVcv : Type :=
+  OracleComp Common.RandomPermutationOracles (List ChildClaims × BatchingHints)
+
+/-- **The batching game**, in VCVio: the adversary's children and hints, then `batchWith` over `π`
+on them, for the guest program's bytecode; the children and the claim deferred. -/
+def batchingGameVcv (adversary : BatchingAdversaryVcv) :
+    OracleComp Common.RandomPermutationOracles (List ChildClaims × Option BytecodeClaim) := do
+  let (children, hints) ← adversary
+  let deferred ← batchWith Common.queryPermutation (Nat.log2 (bytecodeWords guestProgram).length)
+    children hints
+  pure (children, deferred)
+
+/-- **The batching in the random-permutation model**, in VCVio (`BatchingSound`'s). -/
+def BatchingSoundVcv : Prop :=
+  let bytecode := bytecodeWords guestProgram
+  ∀ (adversary : BatchingAdversaryVcv) (Q : ℕ),
+    Common.QueryCostAtMost adversary Common.permutationCallCost Q →
+    Pr{let (children, deferred) ← Common.runWithRandomPermutation (batchingGameVcv adversary)}[
+      (∃ claim ∈ deferred, claim.HoldsWithShape bytecode) ∧ ¬ ChildBytecodeClaimsHold bytecode children] ≤
+      (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
+        5 * (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+
+/-! ## The end statement, in its VCVio form -/
+
+/-- **`BatchingSoundVcv`, its event on the outcome's projections**: where its checks pass, the batching
 over `π` is the program `batch_node_sound` bounds (`batchWith_eq_runBatching`), at the guest's
 bytecode (`2^23` words) and `M = 17`, where `QV = 261` and `31 · 2^-130 ≤ 2^-125`; elsewhere it
 defers nothing. -/
-theorem batch_sound_aux (A : BatchingAdversary) (Q : ℕ)
+theorem batch_sound_aux (A : BatchingAdversaryVcv) (Q : ℕ)
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
-    Pr{let outcome ← Common.runWithRandomPermutation (batchingGame A)}[
+    Pr{let outcome ← Common.runWithRandomPermutation (batchingGameVcv A)}[
       (∃ claim ∈ outcome.2, claim.HoldsWithShape (bytecodeWords guestProgram)) ∧
         ¬ ChildBytecodeClaimsHold (bytecodeWords guestProgram) outcome.1] ≤
       (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 + 5 * (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
-  unfold batchingGame
+  unfold batchingGameVcv
   have hb : (bytecodeWords guestProgram).length = 2 ^ 23 := LeanVM.Guest.End.bytecode_length
   have hlog : Nat.log2 (bytecodeWords guestProgram).length = 23 := by rw [hb, Nat.log2_two_pow]
   have hQV : batchingQueryBound (bytecodeWords guestProgram) (maxRecursions + 1) ≤ 511 := by
@@ -270,9 +299,9 @@ theorem batch_sound_aux (A : BatchingAdversary) (Q : ℕ)
           norm_num
       _ = _ := by rw [h125]; ring
 
-/-- **`BatchingSound`** (`batch_sound_aux`). -/
-theorem batch_sound_holds : BatchingSound := by
-  dsimp only [BatchingSound]
+/-- **`BatchingSoundVcv`** (`batch_sound_aux`). -/
+theorem batch_sound_holds : BatchingSoundVcv := by
+  dsimp only [BatchingSoundVcv]
   intro A Q hA
   refine le_trans (le_of_eq ?_) (batch_sound_aux A Q hA)
   congr 1

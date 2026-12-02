@@ -12,6 +12,7 @@ public import LeanVM.Guest.Hints
 public import LeanVM.Guest.AcceptableChild
 import LeanVM.Wire.ReadWrite
 import LeanVM.Protocol.Verifier.Load
+public import Common.RandomPermutation
 
 /-!
 # The statement's witness generation is the proofs' hint generator

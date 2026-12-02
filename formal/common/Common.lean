@@ -14,6 +14,13 @@ import Common.SequenceFin
 import Common.XmssCost
 import Common.SphincsCost
 import Common.ByteArray
+import Common.Probability
+import Common.FieldBridge
+import Common.FieldModulus
+import Common.RandomPermutation
+import Common.Log2Ceil
+import Common.SufCmaRpm
+import Common.SchemeNaturality
 
 /-! The random-permutation model and the indifferentiability of the sponge (Keccak-256) from a
 random oracle, with one oracle (`H`) or two (`H` and direct permutation calls `F`), the transfer of
@@ -102,3 +109,6 @@ main theorems ever grows beyond Lean's three standard axioms. -/
 #guard_msgs (whitespace := lax) in
 #print axioms Common.run_rerun
 
+/-- info: 'Rpm.Pr_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Rpm.Pr_run

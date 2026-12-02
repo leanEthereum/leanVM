@@ -537,10 +537,7 @@ theorem padRowK_keccak_getD (i : ℕ) (hi : i < 92) :
     Option.map_some, Option.getD_some, keccakOut_eq]
   by_cases h : 40 ≤ i ∧ i < 65
   · rw [ite_eq_left ⟨ho, h⟩, dite_eq_left h, laneState_zero]
-    simp only [stateLanes, K.ofLane, K.ofBits]
-    congr 1
-    apply BitVec.eq_of_toNat_eq
-    simp
+    simp only [stateLanes, K.ofBits, UInt64.ofNat_toNat]
   · rw [ite_eq_right (fun h' ↦ h h'.2), dite_eq_right h]
 
 /-- The public row a padding row holds: the verifier's (`padRowK`) for an opcode table, zero for

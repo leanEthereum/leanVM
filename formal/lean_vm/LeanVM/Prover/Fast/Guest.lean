@@ -1,5 +1,6 @@
 import LeanVM.Prover.Fast.Prover
 import Statement.LeanVmGuestProver
+import Common.RandomPermutation
 
 /-!
 # The guest's prover, compiled with the fast prover

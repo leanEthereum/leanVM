@@ -20,12 +20,11 @@ public import LeanXmss.Scheme
 public import Statement.LeanSphincs
 public import LeanDa.Scheme
 public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 public import LeanVM.Facts.Verifier
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Facts.BytecodeShape
+public import Common.RandomPermutation
 
 @[expose] public section
 
@@ -40,7 +39,7 @@ composed with the protocol's theorems in the random-permutation model (`Statemen
 * `aggregate_knowledge`: in the random-permutation experiment, the verifier accepts a proof of the
   guest from which no execution is extracted (`transcriptExtractor`, on the adversary's transcript), or
   the extracted one does not decode (`ExplainsPublicInput`), with probability at most
-  `knowledgeSoundnessBound Q` for `Q` queries: `KnowledgeSoundness`
+  `knowledgeSoundnessBoundVcv Q` for `Q` queries: `KnowledgeSoundnessVcv`
   (`knowledgeSoundness_holds`) and `guest_knowledge`.
 * `aggregate_sound_outer : MemoryAggregateSound decode`: with `decode_binds`, an accepted
   aggregate's statement `s`, under the deployed IV and of the guest's shape, is the one the extracted execution
@@ -62,15 +61,15 @@ open OracleComp OracleSpec in
 (`Statement/Corollaries.lean`) with the decoding of the extracted execution read off its memory by
 `decode` instead of output by a decoder program; `Ram/End/Decoder.lean` relates the two. -/
 def MemoryAggregateSound (decode : MemoryDecoder)
-    (extractor : StraightLineExtractor) : Prop :=
-  ∀ (A : RandomPermutationAdversary) (Q : ℕ),
+    (extractor : StraightLineExtractorVcv) : Prop :=
+  ∀ (A : RandomPermutationAdversaryVcv) (Q : ℕ),
     Common.QueryCostAtMost A Common.permutationCallCost Q →
-    Pr{let z ← knowledgeSoundnessExperiment A}[∃ s : NodeStatement, z.accepted ∧ z.program = Guest.guestProgram ∧
+    Pr{let z ← knowledgeSoundnessExperimentVcv A}[∃ s : NodeStatement, z.accepted ∧ z.program = Guest.guestProgram ∧
       publicInputDigest z.input = statementDigest (deployedIv Guest.guestProgram) s ∧
       s.deferredClaim.HasBytecodeShape (bytecodeWords Guest.guestProgram) ∧
       ¬ ∃ t, extractor z.program z.input z.transcript z.proof = some t ∧
         ExplainsStatement s (decode t.memory)] ≤
-      knowledgeSoundnessBound Q
+      knowledgeSoundnessBoundVcv Q
 
 end LeanVM.Node
 
@@ -86,14 +85,14 @@ variable {W : Val → Reader → FrameMap → NodeWitness}
 /-- **The aggregate's soundness, its witness named**, for any decoder `dec` of which
 `MemoryGuestKnowledge` holds: in the random-permutation experiment, the verifier accepts a proof of
 the guest from which no execution is extracted, or the extracted one does not decode by `dec`
-(`ExplainsPublicInput`), with probability at most the bound of `KnowledgeSoundness`. -/
+(`ExplainsPublicInput`), with probability at most the bound of `KnowledgeSoundnessVcv`. -/
 theorem aggregate_knowledge_dec {dec : MemoryDecoder} (h : MemoryGuestKnowledge dec)
-    (A : RandomPermutationAdversary) (Q : ℕ)
+    (A : RandomPermutationAdversaryVcv) (Q : ℕ)
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
-    Pr{let z ← knowledgeSoundnessExperiment A}[z.accepted ∧ z.program = guestProgram ∧
+    Pr{let z ← knowledgeSoundnessExperimentVcv A}[z.accepted ∧ z.program = guestProgram ∧
       ¬ ∃ t, transcriptExtractor z.program z.input z.transcript z.proof = some t ∧
         ExplainsPublicInput z.input (dec t.memory)] ≤
-      knowledgeSoundnessBound Q := by
+      knowledgeSoundnessBoundVcv Q := by
   refine le_trans (prEvent_mono _ _ _ ?_) (knowledgeSoundness_holds A Q hA)
   rintro ⟨prog, input, π, b, T⟩ ⟨hb, hprog, hno⟩
   dsimp only at hprog
@@ -103,17 +102,17 @@ theorem aggregate_knowledge_dec {dec : MemoryDecoder} (h : MemoryGuestKnowledge 
   exact hno ⟨t, hx, h input t hv⟩
 
 /-- **The aggregate's soundness, its witness named**, for `main`'s witness function `W`. -/
-theorem aggregate_knowledge_of (h : SoundHyps W) (A : RandomPermutationAdversary) (Q : ℕ)
+theorem aggregate_knowledge_of (h : SoundHyps W) (A : RandomPermutationAdversaryVcv) (Q : ℕ)
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
-    Pr{let z ← knowledgeSoundnessExperiment A}[z.accepted ∧ z.program = guestProgram ∧
+    Pr{let z ← knowledgeSoundnessExperimentVcv A}[z.accepted ∧ z.program = guestProgram ∧
       ¬ ∃ t, transcriptExtractor z.program z.input z.transcript z.proof = some t ∧
         ExplainsPublicInput z.input (decodeWith W t.memory)] ≤
-      knowledgeSoundnessBound Q :=
+      knowledgeSoundnessBoundVcv Q :=
   aggregate_knowledge_dec (guest_knowledge_of h) A Q hA
 
 /-- **What the outer verifier's acceptance establishes** (`MemoryAggregateSound`), in the
 random-permutation model, for any decoder `dec` of which `MemoryGuestKnowledge` holds: except with
-probability the bound of `KnowledgeSoundness`, an accepted aggregate's statement `s`, under the
+probability the bound of `KnowledgeSoundnessVcv`, an accepted aggregate's statement `s`, under the
 deployed IV and of the guest's shape, is the one the execution the extractor reads off the proof
 and the transcript decodes, with a witness holding it, or that execution's decoding and `s` give an
 explicit Keccak-256 collision. -/
@@ -145,18 +144,18 @@ theorem aggregate_sound_outer_V {piOf : Reader → Val → FrameMap → Protocol
 /-- **The aggregate's soundness, its witness named**, for the deployed guest and its decoder: in
 the random-permutation experiment, the verifier accepts a proof of the guest from which no
 execution is extracted, or the extracted one does not decode (`ExplainsPublicInput`), with probability at
-most `knowledgeSoundnessBound Q`. -/
-theorem aggregate_knowledge (A : RandomPermutationAdversary) (Q : ℕ)
+most `knowledgeSoundnessBoundVcv Q`. -/
+theorem aggregate_knowledge (A : RandomPermutationAdversaryVcv) (Q : ℕ)
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
-    Pr{let z ← knowledgeSoundnessExperiment A}[z.accepted ∧ z.program = guestProgram ∧
+    Pr{let z ← knowledgeSoundnessExperimentVcv A}[z.accepted ∧ z.program = guestProgram ∧
       ¬ ∃ t, transcriptExtractor z.program z.input z.transcript z.proof = some t ∧
         ExplainsPublicInput z.input (decode t.memory)] ≤
-      knowledgeSoundnessBound Q :=
+      knowledgeSoundnessBoundVcv Q :=
   aggregate_knowledge_dec guest_knowledge A Q hA
 
 /-- **What the outer verifier's acceptance establishes** (`MemoryAggregateSound`), for the deployed
 guest and its decoder, in the random-permutation model: except with probability
-`knowledgeSoundnessBound Q`, an accepted aggregate's statement `s`, under
+`knowledgeSoundnessBoundVcv Q`, an accepted aggregate's statement `s`, under
 the deployed IV and of the guest's shape, is the one the execution the
 extractor reads off the proof and the adversary's transcript (one is extracted) decodes, with a
 witness holding it, or that execution's decoding and `s` give an explicit Keccak-256 collision. -/

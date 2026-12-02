@@ -1,13 +1,11 @@
 module
 
-public import Mathlib.Data.Nat.Notation
-
 /-!
 # Keccak
 
 Keccak-f[1600] as leanVM computes it, and Keccak-256 over any permutation of its state, in any
 monad (`keccak256With`), the deployed one over Keccak-f[1600] (`keccak256`). Every party hashes with
-Keccak-256 over the permutation it is given, `π` in the model (`RandomPermutation.lean`). The
+Keccak-256 over the permutation it is given, `π` in the model (`Probability.lean`). The
 permutation's state is one type throughout, `KeccakState`: `25` lanes of `64` bits, lane `x + 5y`
 at index `x + 5y`.
 
@@ -16,6 +14,13 @@ The hash is Keccak-256 as Ethereum computes it: rate `136` bytes, the message pa
 -/
 
 @[expose] public section
+
+/-- Two functions on `Fin n` are equal when they agree at each point, which is decidable when each
+value's equality is. The structures that hold such functions (instructions, cells, keys,
+signatures) derive their equality from it (`attribute [local instance]`). -/
+@[instance_reducible] def decEqFinFunction {n : Nat} {β : Fin n → Type} [∀ i, DecidableEq (β i)] :
+    DecidableEq ((i : Fin n) → β i) := fun f g ↦
+  decidable_of_iff (∀ i, f i = g i) ⟨funext, fun h _ ↦ h ▸ rfl⟩
 
 namespace LeanVM.Parameters
 
@@ -29,12 +34,12 @@ def keccakRC : List UInt64 := [
   0x8000000080008081, 0x8000000000008080, 0x0000000080000001, 0x8000000080008008]
 
 /-- The rotation of each lane, by index `x + 5y`. -/
-def keccakRho : List ℕ :=
+def keccakRho : List Nat :=
   [0, 1, 62, 28, 27, 36, 44, 6, 55, 20, 3, 10, 43, 25, 39, 41, 45, 15, 21, 8, 18, 2, 61, 56, 14]
 
 /-- The lane permutation: where lane `i = x + 5y` lands,
 `⌊i/5⌋ + 5 · ((2 · (i % 5) + 3 · ⌊i/5⌋) % 5)`. -/
-def keccakPi (i : ℕ) : ℕ := i / 5 + 5 * ((2 * (i % 5) + 3 * (i / 5)) % 5)
+def keccakPi (i : Nat) : Nat := i / 5 + 5 * ((2 * (i % 5) + 3 * (i / 5)) % 5)
 
 end LeanVM.Parameters
 
@@ -50,10 +55,10 @@ abbrev KeccakState := Vector UInt64 25
 namespace Keccak
 
 /-- Lane `i` of a state, `0` past the end. -/
-def lane (a : KeccakState) (i : ℕ) : UInt64 := a.toArray.getD i 0
+def lane (a : KeccakState) (i : Nat) : UInt64 := a.toArray.getD i 0
 
 /-- Rotate a lane left by `n < 64` bits. -/
-def rot (x : UInt64) (n : ℕ) : UInt64 :=
+def rot (x : UInt64) (n : Nat) : UInt64 :=
   if n = 0 then x else (x <<< n.toUInt64) ||| (x >>> (64 - n).toUInt64)
 
 /-- One round of Keccak-f[1600] with the round constant `rc`: θ, then ρ and π
@@ -96,7 +101,7 @@ namespace KeccakHash
 /-! ### Keccak-256 -/
 
 /-- The rate: a block is `136` bytes, `17` lanes. -/
-def rate : ℕ := 136
+def rate : Nat := 136
 
 /-- The padding's first byte, after the message. -/
 def padFirst : UInt8 := 0x01
@@ -106,7 +111,7 @@ def padLast : UInt8 := 0x80
 
 /-- The little-endian 64-bit word of bytes `8i` to `8i + 7` of a byte string, missing bytes
 `0`. -/
-def littleEndianLane (bytes : List UInt8) (i : ℕ) : UInt64 :=
+def littleEndianLane (bytes : List UInt8) (i : Nat) : UInt64 :=
   (List.range 8).foldl (fun acc k ↦ acc ||| ((bytes.getD (8 * i + k) 0).toUInt64 <<<
       (8 * k).toUInt64)) 0
 
@@ -128,7 +133,7 @@ def padBlock (remainingBytes : List UInt8) : List UInt8 :=
 
 /-- Absorb `data` into `state` with `π`: `wholeBlockCount` whole blocks of `136` bytes, then the
 padded last block, which holds the remaining `0` to `135` bytes. -/
-def absorbWith : (wholeBlockCount : ℕ) → KeccakState → List UInt8 → m KeccakState
+def absorbWith : (wholeBlockCount : Nat) → KeccakState → List UInt8 → m KeccakState
   | 0, state, data => absorbBlockWith π state (padBlock data)
   | wholeBlockCount + 1, state, data => do
     let state ← absorbBlockWith π state (data.take rate)

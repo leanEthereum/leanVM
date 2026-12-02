@@ -11,8 +11,6 @@ module
 public import Statement.Verifier.Lib
 public import Statement.Prover.Script
 import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
 import LeanVM.Protocol.Field
 public import Mathlib.Data.FinEnum
 public import Mathlib.Data.Fintype.Pi

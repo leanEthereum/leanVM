@@ -15,6 +15,7 @@ meta import LeanVM.Guest.KernelLit
 public import LeanVM.Guest.Code
 public import LeanVM.Guest.FunctionTable
 public import Statement.LeanVmGuest
+public import Common.RandomPermutation
 
 /-!
 # The guest bytecode

@@ -13,6 +13,8 @@ import LeanVM.Protocol.Extraction.Extractor
 public import LeanVM.Protocol.RunWithHash
 public import Statement.LeanVm
 public import CompPoly.Univariate.Basic
+public import LeanVM.Protocol.ExperimentVcv
+public import Common.RandomPermutation
 
 /-!
 # The verifier, the prover and the experiments with a hash of their own
@@ -240,7 +242,7 @@ noncomputable def Rpm.runAdversaryThen {α β : Type}
   return ((z, v), transcript)
 
 /-- **The random-permutation experiment**: the verifier on the adversary's statement and proof. -/
-noncomputable abbrev soundnessExperimentWithHash (A : RandomPermutationAdversary) :
+noncomputable abbrev soundnessExperimentWithHash (A : RandomPermutationAdversaryVcv) :
     ProbComp ExperimentOutcomeWithHash :=
   Rpm.runAdversaryThen A fun z ↦ verifierWithHash callKeccak256 callKeccakF1600 z.1.1 z.1.2 z.2
 

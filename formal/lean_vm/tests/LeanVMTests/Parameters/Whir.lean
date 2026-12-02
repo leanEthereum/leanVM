@@ -24,16 +24,15 @@ open LeanVM.Parameters
 /-- The size Clean sees is `2^64`. -/
 example : FiniteField.size K = 2 ^ 64 := rfl
 
-/-- With Clean's `FiniteField.toField` in scope, instance search still finds CompPoly's field. -/
-example : (inferInstance : Field K) = BF64.instField := rfl
+/-- With Clean's `FiniteField.toField` in scope, instance search still finds the bridge's field. -/
+example : (inferInstance : Field K) = LeanVM.Parameters.instFieldK := rfl
 
 /-- `fromNat` inverts `val`, through the interface's own lemma. -/
 example (x : K) : FiniteField.fromNat (FiniteField.val x) = x := FiniteField.fromNat_val x
 
 /-! ## Kernel reduction in a plain file -/
 
-/-- `y^2 = x·y + 1` computes in the kernel to the word with limbs `(1, g)`; in a `module` the
-same `decide` is stuck on CompPoly's `Ext.ofFn`. -/
+/-- `y^2 = x·y + 1` computes in the kernel to the word with limbs `(1, g)`. -/
 example : y ^ 2 = E.ofLimbs 1 g := by decide +kernel
 
 /-- The predicate decides on words built through `ofK` and `y`. -/

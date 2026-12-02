@@ -6,6 +6,7 @@
 
 module
 
+public import Common.FieldBridge
 import LeanVM.Parameters.Whir
 public import Statement.Verifier.Lib
 

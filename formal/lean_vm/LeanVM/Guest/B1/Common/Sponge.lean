@@ -94,6 +94,9 @@ def absorb (s : Fs) (x : E) (t : ℕ) : Fs :=
 /-- Absorb scalars in order, each with the tag `t`. -/
 def absorbAll (s : Fs) (xs : List E) (t : ℕ) : Fs := xs.foldl (fun s x ↦ s.absorb x t) s
 
+theorem absorbAll_cons (s : Fs) (x : E) (xs : List E) (t : ℕ) :
+    s.absorbAll (x :: xs) t = (s.absorb x t).absorbAll xs t := rfl
+
 /-- Squeeze a challenge: a permutation, its state's challenge (`squeeze`, `challengeOf`). -/
 def squeeze (s : Fs) : E × Fs := (challengeOf s.perm, ⟨capOf s.perm, []⟩)
 

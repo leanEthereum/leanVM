@@ -3,6 +3,7 @@ module
 public import LeanVM.Ram.Output
 public import LeanVM.Ram.InputBound
 public import Statement.LeanVmGuest
+public import Common.RandomPermutation
 
 /-!
 # The end budgets on the RAM

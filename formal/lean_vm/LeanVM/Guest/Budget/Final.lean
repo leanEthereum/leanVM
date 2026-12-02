@@ -49,8 +49,8 @@ def mainBudget (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bvf : ℕ → ℕ →
 children's claims (`SignatureClaimsHeld`), so are fewer than the coverage slots, below `2^23`. -/
 theorem claims_lt {s : NodeStatement} {w : NodeWitness} (hl : GuestLimits s w) :
     s.claims.xmss.length < 2 ^ 23 ∧ s.claims.sphincs.length < 2 ^ 23 := by
-  have hx := hl.signatureClaimsHeld.2.2.1.length_le
-  have hs := hl.signatureClaimsHeld.2.2.2.length_le
+  have hx := List.Subperm.length_le hl.signatureClaimsHeld.2.2.1
+  have hs := List.Subperm.length_le hl.signatureClaimsHeld.2.2.2
   have hc := hl.coverageSlotsBelow2Pow23
   have hx' := List.sum_le_sum (l := w.children)
     (f := fun ch ↦ ch.statement.claims.xmss.length)

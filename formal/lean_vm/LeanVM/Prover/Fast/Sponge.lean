@@ -1,3 +1,4 @@
+import Common.FieldBridge
 import Statement.Verifier.Lib
 
 /-!

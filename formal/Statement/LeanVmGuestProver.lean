@@ -48,30 +48,30 @@ def group (pushes : List (String × Entry)) : Streams :=
 /-! ## The guest's constants -/
 
 /-- The guest's `CLAIM_GROUP`: the claims a claim list's digest absorbs per group. -/
-def claimGroup : ℕ := 17
+def claimGroup : Nat := 17
 
 /-- The guest's `CLAIM_BIG`: the claims the main list loop absorbs per frame, `8` groups. -/
-def claimBig : ℕ := claimGroup * 8
+def claimBig : Nat := claimGroup * 8
 
 /-- The guest's `DIGIT_GROUP`: the leanSPHINCS codeword digits it dispatches on at a time. -/
-def digitGroup : ℕ := 3
+def digitGroup : Nat := 3
 
 /-- The guest's `LX_DIGIT_GROUP`: the leanXMSS codeword digits it dispatches on at a time. -/
-def lxDigitGroup : ℕ := 4
+def lxDigitGroup : Nat := 4
 
 /-- The guest's `LX_WINDOW`: the leaf index bits a leanXMSS path dispatch covers. -/
-def lxWindow : ℕ := 8
+def lxWindow : Nat := 8
 
 /-- The guest's `STREAM_CAP`: a child's proof stream is zero-padded to it. -/
-def streamCap : ℕ := 8192
+def streamCap : Nat := 8192
 
 /-- The bits of a query position the guest reads per window. -/
-def queryWindowBits : ℕ := 6
+def queryWindowBits : Nat := 6
 
 /-! ## Encodings -/
 
 /-- `count(n)`: `g^n`. -/
-def count (n : ℕ) : E := gpow n
+def count (n : Nat) : E := gpow n
 
 /-- 16 bytes as a cell, limb `0` the first 8. -/
 def cellOfBytes (b : List UInt8) : E :=
@@ -90,7 +90,7 @@ def exponentBytes (bytes : List UInt8) : Entry :=
 
 /-- How a list of `n` claims splits into whole frames of `claimBig`, then whole groups of
 `claimGroup`, then the rest (`list_split`). -/
-def listSplit (n : ℕ) : Entry :=
+def listSplit (n : Nat) : Entry :=
   [count (n / claimBig), count (n % claimBig / claimGroup), count (n % claimBig % claimGroup)]
 
 /-- A list's split (`signers_split`), if it is not empty, then one push per item. -/
@@ -100,12 +100,12 @@ def listPushes (item : String) (entries : List Entry) : List (String × Entry) :
 
 /-- A codeword's digits as the guest dispatches on them: `size` at a time, then the rest, each
 group's index little endian in base 4, in the exponent. -/
-def digitHints (size : ℕ) (digits : List ℕ) : List Entry :=
+def digitHints (size : Nat) (digits : List Nat) : List Entry :=
   (List.range ((digits.length + size - 1) / size)).map fun i ↦
     [count (((digits.drop (size * i)).take size).foldr (· + 4 * ·) 0)]
 
 /-- The leanSPHINCS digits' pushes (`digits`): `digitGroup` at a time, one push each. -/
-def digitGroups (digits : List ℕ) : List (String × Entry) :=
+def digitGroups (digits : List Nat) : List (String × Entry) :=
   (digitHints digitGroup digits).map ("digits", ·)
 
 /-- The ordered children of a node and its sibling: the sibling first when `right`. -/
@@ -117,7 +117,7 @@ def ordered (right : Bool) (node sibling : BitVec 128) : Entry :=
 /-- A claim takes its declared slot if it is free, else the next duplicate slot. The state is
 which declared slots are taken, and the duplicates so far. -/
 def takeSlot {α : Type} [BEq α] (declared : List α) (slotState : List Bool × List α) (claim : α) :
-    ℕ × (List Bool × List α) :=
+    Nat × (List Bool × List α) :=
   match (List.range declared.length).find? fun j ↦
       declared[j]? == some claim && !(slotState.1.getD j true) with
   | some j => (j, (slotState.1.set j true, slotState.2))
@@ -125,7 +125,7 @@ def takeSlot {α : Type} [BEq α] (declared : List α) (slotState : List Bool ×
 
 /-- The slots of claims taken in order. -/
 def takeSlots {α : Type} [BEq α] (declared : List α) :
-    List Bool × List α → List α → List ℕ × (List Bool × List α)
+    List Bool × List α → List α → List Nat × (List Bool × List α)
   | slotState, [] => ([], slotState)
   | slotState, claim :: claims =>
     let (slot, slotState) := takeSlot declared slotState claim
@@ -134,7 +134,7 @@ def takeSlots {α : Type} [BEq α] (declared : List α) :
 
 /-- The slots of lists of claims taken in order. -/
 def takeSlotsAll {α : Type} [BEq α] (declared : List α) :
-    List Bool × List α → List (List α) → List (List ℕ) × (List Bool × List α)
+    List Bool × List α → List (List α) → List (List Nat) × (List Bool × List α)
   | slotState, [] => ([], slotState)
   | slotState, claims :: claimLists =>
     let (slots, slotState) := takeSlots declared slotState claims
@@ -146,9 +146,9 @@ structure CoverageRegion (α : Type) where
   /-- The duplicate claims, in slot order. -/
   duplicates : List α
   /-- The slot of each raw signature's claim. -/
-  directSlots : List ℕ
+  directSlots : List Nat
   /-- The slots of each child's claims. -/
-  childSlots : List (List ℕ)
+  childSlots : List (List Nat)
 
 /-- The region of the declared claims `declared`: the raw signatures' claims take their slots, then
 the children's. -/
@@ -287,7 +287,7 @@ def daHints (c : DaClaim) (w : Da.MatrixWitness) : List (String × Entry) :=
 
 /-- The program returning, beside its value, every query it makes: the commitment opened and the
 positions, in order. -/
-def recordQueries {α : Type} : VerifierProgram α → VerifierProgram (α × List (ℕ × List ℕ))
+def recordQueries {α : Type} : VerifierProgram α → VerifierProgram (α × List (Nat × List Nat))
   | .ret a => .ret (a, [])
   | .fail => .fail
   | .read k => .read fun x ↦ recordQueries (k x)
@@ -300,7 +300,7 @@ def recordQueries {α : Type} : VerifierProgram α → VerifierProgram (α × Li
 /-- The queries the deferring verifier makes on a child's proof (`verifyDeferred` over the bytecode
 `bytecode` and the IV `iv`), each with the height of the commitment it opens; none if it
 rejects the proof or its fresh claim. -/
-def childQueries (bytecode : List K) (iv : Digest256) (c : Child) : List (ℕ × List ℕ) :=
+def childQueries (bytecode : List K) (iv : Digest256) (c : Child) : List (Nat × List Nat) :=
   match Id.run (Compile.run (m := Id) keccakF1600
       (recordQueries (deferringVerifierProgram c.freshClaim bytecode (statementDigest iv
           c.statement)))
@@ -311,7 +311,7 @@ def childQueries (bytecode : List K) (iv : Digest256) (c : Child) : List (ℕ ×
 
 /-- An opening's climb from tree index `index` (the root `1`, a leaf of a depth-`d` tree at
 `2^d` plus its position): per level, the node's index, the node and its sibling; and the root. -/
-def climbSteps : ℕ → Digest256 → List Digest256 → List (ℕ × Digest256 × Digest256) × Digest256
+def climbSteps : Nat → Digest256 → List Digest256 → List (Nat × Digest256 × Digest256) × Digest256
   | _, node, [] => ([], node)
   | index, node, s :: ss =>
     let parent := if index % 2 = 0 then keccak256 (digestBytes node ++ digestBytes s)
@@ -320,7 +320,7 @@ def climbSteps : ℕ → Digest256 → List Digest256 → List (ℕ × Digest256
     ((index, node, s) :: steps, root)
 
 /-- The sibling of a step's node. -/
-def stepSibling (step : ℕ × Digest256 × Digest256) : Entry := digestCells step.2.2
+def stepSibling (step : Nat × Digest256 × Digest256) : Entry := digestCells step.2.2
 
 /-- A leaf's words as the guest's cells: level `0`'s a `K` word each, a deeper level's an `E` word
 of two `K` words each. -/
@@ -331,7 +331,7 @@ def leafCells (first : Bool) (leaf : List K) : Entry :=
 
 /-- A level's cap depth: whole windows below the root, the last ending from
 `log2 count - 5` to five levels below that, and at least two levels deep. -/
-def capDepthOf (count depth : ℕ) : ℕ :=
+def capDepthOf (count depth : Nat) : Nat :=
   let near := min (max (log2Ceil count - (queryWindowBits - 1)) 2) depth
   depth - (depth - near) / queryWindowBits * queryWindowBits
 
@@ -339,7 +339,7 @@ def capDepthOf (count depth : ℕ) : ℕ :=
 count and its phase of openings: per opening its leaf's cells (`merkle_leaf_rows`) and the siblings
 below the cap, climbing from its leaf (`merkle_children`), then the level's cap nodes
 (`merkle_caps`) and their parents' activity flags (`merkle_cap_active`). -/
-def levelHints (first : Bool) (depth count : ℕ) (phase : List Opening) : List (String × Entry) :=
+def levelHints (first : Bool) (depth count : Nat) (phase : List Opening) : List (String × Entry) :=
   let capDepth := capDepthOf count depth
   let pathDepth := depth - capDepth
   let climbs := phase.map fun o ↦
@@ -358,23 +358,23 @@ def levelHints (first : Bool) (depth count : ℕ) (phase : List Opening) : List 
 
 /-- Every level's Merkle hints, each level with its phase of the proof's openings, the first
 `first`. -/
-def merkleHints (first : Bool) : List (ℕ × List ℕ) → List (List Opening) → List (String × Entry)
+def merkleHints (first : Bool) : List (Nat × List Nat) → List (List Opening) → List (String × Entry)
   | (depth, positions) :: rest, phase :: phases =>
     levelHints first depth positions.length phase ++ merkleHints false rest phases
   | _, _ => []
 
 /-- A side's blocks in the order the stacked leaf cube lays them out, by offset. -/
-def blockOrder (sizes : List ℕ) : List ℕ :=
+def blockOrder (sizes : List Nat) : List Nat :=
   let offsets := (stackOffsets sizes).1
   (List.range sizes.length).mergeSort fun i j ↦ offsets.getD i 0 ≤ offsets.getD j 0
 
 /-- A list with each run of equal neighbours kept once. -/
-def runHeads : List ℕ → List ℕ
+def runHeads : List Nat → List Nat
   | a :: b :: l => if a = b then runHeads (b :: l) else a :: runHeads (b :: l)
   | l => l
 
 /-- The group of each key of a run, numbered from `next`: a group is a maximal run of one key. -/
-def runGroups : ℕ → Option ℕ → List ℕ → List ℕ
+def runGroups : Nat → Option Nat → List Nat → List Nat
   | _, _, [] => []
   | next, prev, k :: ks =>
       if prev = some k then (next - 1) :: runGroups next prev ks
@@ -382,7 +382,7 @@ def runGroups : ℕ → Option ℕ → List ℕ → List ℕ
 
 /-- A bus block's kappa source, as a key: the framework's three blocks `0` to `2`, a table's block
 its table. -/
-def blockKey (b : BusBlock) : ℕ := 3 + b.owner
+def blockKey (b : BusBlock) : Nat := 3 + b.owner
 
 /-- Every side's block groups in layout order, each as `g` to its index over the three sides,
 once per group, whose blocks are consecutive (`block_group_order`): push and pull after the
@@ -393,19 +393,19 @@ def blockGroupOrder (layout : Layout) : Entry :=
   let sides := [(framework ++ layout.push.map (·.logRows), [0, 1, 2] ++ layout.push.map blockKey),
     (framework ++ layout.pull.map (·.logRows), [0, 1, 2] ++ layout.pull.map blockKey),
     (layout.count.map (·.logRows), layout.count.map blockKey)]
-  (sides.foldl (fun (acc : Entry × ℕ) side ↦
+  (sides.foldl (fun (acc : Entry × Nat) side ↦
     let groups := runGroups acc.2 none side.2
     (acc.1 ++ (runHeads ((blockOrder side.1).map (groups.getD · 0))).map count,
       acc.2 + (runHeads groups).length)) ([], 0)).1
 
 /-- The committed columns: every global column but the `KECCAK` value lanes. -/
-def committedColumns (layout : Layout) : List ℕ :=
+def committedColumns (layout : Layout) : List Nat :=
   (List.range layout.placements.length).filter fun c ↦
     (keccakSlot c).isNone ∧ c ∉ keccakOutputColumns
 
 /-- A global column's kappa source, as a key: the memory's two limbs and its final counts `0`, the
 bytecode's final counts `1`, `q_keccak` `2`, a table's columns their table. -/
-def colKey (c : ℕ) : ℕ :=
+def colKey (c : Nat) : Nat :=
   if c < 3 then 0 else if c < 5 then c - 2 else 3 + (globalColumnBases.filter (· ≤ c)).length
 
 /-- The committed columns' groups in stack order, each as `g` to its index, once per group,
@@ -436,19 +436,19 @@ def childHints (bytecode : List K) (iv : Digest256) (c : Child) : List (String �
 /-! ## The node -/
 
 /-- Whether a list is strictly increasing. -/
-def increasing : List ℕ → Bool
+def increasing : List Nat → Bool
   | a :: b :: l => a < b && increasing (b :: l)
   | _ => true
 
 /-- The gaps between strictly increasing slots, each from the slot after the previous one. -/
-def slotGaps : ℕ → List ℕ → List ℕ
+def slotGaps : Nat → List Nat → List Nat
   | _, [] => []
   | next, o :: os => (o - next) :: slotGaps (o + 1) os
 
 /-- A child's slots in one scheme's region, if any: the split, then, strictly increasing, the
 flag `1` (`child_mono`) and the gaps (`child_claim_gap`), else the flag `0` and the slots
 (`child_claim_index`). -/
-def childSlotPushes (offsets : List ℕ) : List (String × Entry) :=
+def childSlotPushes (offsets : List Nat) : List (String × Entry) :=
   if offsets = [] then [] else
     ("signers_split", listSplit offsets.length) ::
       if increasing offsets then
@@ -465,7 +465,7 @@ def batchPushes (h : BatchingHints) : List (String × Entry) :=
 /-- The DA digest the node publishes, as the slot of `da_digests` it picks (`da_pick`): its own
 (`n`, the children's count) when it checks a matrix or publishes zeros, else the first child whose
 DA digest it publishes. -/
-def daPick (s : NodeStatement) (w : NodeWitness) : ℕ :=
+def daPick (s : NodeStatement) (w : NodeWitness) : Nat :=
   if w.daMatrix.isSome || s.claims.daDigest == zeroDigest then w.children.length
   else (w.children.findIdx? fun c ↦ c.statement.claims.daDigest == s.claims.daDigest).getD w.children.length
 
@@ -527,7 +527,7 @@ statement's digest under `guest`'s IV, with the guest's advice; the execution, o
 fault it stops at. `guest` is `guestProgram`, an argument so that a run may pass an equal program
 whose instructions read faster. -/
 def guestExecution (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness) :
-    Except (ℕ × Exec.Fault) (Execution guest) :=
+    Except (Nat × Exec.Fault) (Execution guest) :=
   let iv := deployedIv guest
   Exec.execute guest (PublicInput.ofDigest (statementDigest iv s))
     (guestAdvice (bytecodeWords guest) iv s w)
@@ -536,7 +536,7 @@ def guestExecution (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness
 nonces per proof of work) proof of the guest's execution on the node; `none` if the executor
 stops. -/
 def guestProve {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
-    (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness) (ρ fuel : ℕ) :
+    (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness) (ρ fuel : Nat) :
     m (Option Proof) :=
   match guestExecution guest s w with
   | .ok t => prove π guest (PublicInput.ofDigest (statementDigest (deployedIv guest) s)) t ρ fuel

@@ -1,6 +1,8 @@
 module
 
+public import Common.FieldBridge
 public import Statement.LeanVmGuest
+public import Common.RandomPermutation
 
 /-!
 # The compiler's language
@@ -338,13 +340,6 @@ instance : MachineEncoding Proof :=
 instance {program : Semantics.LeanIsaProgram} : MachineEncoding (Execution program) :=
   ⟨fun execution ↦ .constructor 0 [encodeValue execution.logMemorySize,
     encodeFiniteFunction execution.memory, encodeValue execution.stepCount]⟩
-
-/-- **The extractor's input**: the program, the public input, the transcript's permutation
-queries, the proof. -/
-def encodeLeanVmKnowledgeExtractorInput (program : Semantics.LeanIsaProgram) (input : PublicInput)
-    (transcript : OracleQueryLog) (proof : Proof) : MachineValue :=
-  .constructor 0 [encodeValue program, encodeValue input,
-    encodeValue (permutationQueries transcript), encodeValue proof]
 
 end
 

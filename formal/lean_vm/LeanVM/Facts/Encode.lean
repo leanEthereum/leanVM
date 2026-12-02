@@ -6,7 +6,9 @@
 
 module
 
+public import Common.FieldBridge
 public import Statement.LeanVmGuest
+public import Common.RandomPermutation
 
 /-!
 # The statement's encodings, unfolded

@@ -71,8 +71,7 @@ theorem after_readN_ret : ∀ (n : ℕ) {l : List Ev} {xs : List E},
         | cons e l₂ => cases e <;> simp [VerifierProgram.after] at h3
 
 /-- A word is the word of its integer value. -/
-theorem ofBits_kToNat (k : K) : K.ofBits (kToNat k) = k := by
-  cases k; simp [K.ofBits, kToNat, BF64.ofBitVec]
+theorem ofBits_kToNat (k : K) : K.ofBits (kToNat k) = k := K.ofBits_toNat k
 
 /-- A scalar with a zero upper limb is `eOfNat` of its low limb's value. -/
 theorem eq_eOfNat_of_limbs {x : E} (h1 : x.limb 1 = 0) : x = eOfNat (kToNat (x.limb 0)) := by

@@ -6,7 +6,9 @@
 
 module
 
+public import Common.FieldBridge
 public import Statement.LeanVmGuestCompleteness
+public import Common.RandomPermutation
 
 @[expose] public section
 

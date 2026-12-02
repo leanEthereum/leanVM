@@ -15,6 +15,7 @@ public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.WithHash
 import LeanVM.Protocol.LeanIsa.Complete
 import LeanVM.Arithmetization.Completeness.Theorem
+public import Common.RandomPermutation
 
 /-!
 # The honest prover of a child

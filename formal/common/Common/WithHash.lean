@@ -1,13 +1,14 @@
 module
 
 public import Statement.LeanXmss
+public import Common.SufCma
 public import Common.Defs
 
 /-!
 # The SUF-CMA game and leanXMSS with a hash oracle
 
 The statement's SUF-CMA game and leanXMSS are over the permutation `π` alone
-(`Statement/RandomPermutation.lean`, `Statement/LeanXmss.lean`): every hash is Keccak-256 over `π`.
+(`Statement/Probability.lean`, `Statement/LeanXmss.lean`): every hash is Keccak-256 over `π`.
 The proofs reason with the hash a query of its own (`LeanXmss.HashSpec`, the game's
 `SufCma.SchemeHashSpec`), which a random oracle answers in the random-oracle steps and Keccak-256
 over `π` in the random-permutation model (`SufCma.schemeHashOverPermutation`). These are those
@@ -353,7 +354,7 @@ verifier, and the winning condition: a valid transcript without the forgery
 noncomputable def schemeWithHash :
     SchemeWithHash MasterSeed PublicKey SchemeSeedKey SigningRequest
       (Option Signature) Forgery where
-  sample := sampleMasterSeed
+  sample := uniformMasterSeed
   keygen := KeyGenerationAndSigning.keygenFromSeedWithHash
   sign sk request :=
     KeyGenerationAndSigning.signWithHash (m := OracleComp HashSpec) sk request.leafIndex
@@ -361,7 +362,7 @@ noncomputable def schemeWithHash :
   verify pk forgery :=
     Verification.verifyWithHash (m := OracleComp HashSpec) pk forgery.message forgery.signature
   win log forgery :=
-    decide (SigningTranscript.NoLeafIndexReused log ∧
+    decide (SigningTranscript.NoLeafIndexReusedVcv log ∧
       ¬SignerReturnedForgery SigningRequest.message log forgery.message forgery.signature)
 
 attribute [local irreducible] KeyGenerationAndSigning.treeNodeWithHash

@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsFields
 public import LeanVM.Guest.B1.Sig.SphincsBytes
+import Common.SequenceFin
 public import LeanVM.Guest.WithHashBridge
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
@@ -523,7 +524,7 @@ theorem hmsgDigest_cells (R seed root : E) (msg : HashSig.Message) :
     keccakHash_keccakF1600, Id.run, bind, pure, sequenceFin_id]
   rw [Sphincs.truncateMessageDigest]
   apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_ofNat, Sphincs.digestValue]
+  simp only [BitVec.toNat_ofNat, Common.digestValue_eq_sum]
   have k : ∀ c : Sphincs.DigestCall, (Node.keccakBits
       (HashSig.littleEndianBytes 16 (cellVal R) ++ HashSig.littleEndianBytes 16 (cellVal seed) ++
         HashSig.littleEndianBytes 16 (cellVal root) ++ HashSig.littleEndianBytes 32 msg ++

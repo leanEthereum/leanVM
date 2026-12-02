@@ -36,13 +36,13 @@ namespace LeanVM.Protocol.Compile
 open LeanVM.Parameters LeanVM.Semantics
 
 /-- The tag of a scalar the prover sent. -/
-def dsObserve : ℕ := 1
+def dsObserve : Nat := 1
 
 /-- The tag of a proof-of-work nonce. -/
-def dsPowNonce : ℕ := 4
+def dsPowNonce : Nat := 4
 
 /-- The scalars that wait to be absorbed, four lanes each. -/
-def rateScalars : ℕ := 4
+def rateScalars : Nat := 4
 
 /-- The duplex sponge: the Keccak state, the scalars waiting to be absorbed (at most
 `rateScalars`), each with its tag, and the challenge a grind drew. -/
@@ -50,12 +50,12 @@ structure Sponge where
   /-- The Keccak state the last permutation left. -/
   state : KeccakState
   /-- The scalars waiting to be absorbed, each with its tag, in order. -/
-  pending : List (E × ℕ)
+  pending : List (E × Nat)
   /-- The challenge a grind's permutation drew, which the next squeeze returns. -/
   ground : Option E := none
 
 /-- The rate lanes of the waiting scalars: each its two limbs, a zero lane, then its tag. -/
-def pendingLanes (pending : List (E × ℕ)) : List UInt64 :=
+def pendingLanes (pending : List (E × Nat)) : List UInt64 :=
   pending.flatMap fun (x, tag) ↦ [(x.limb 0).lane, (x.limb 1).lane, 0, tag.toUInt64]
 
 /-- The input of a permutation: the waiting scalars' lanes, zeros up to lane `16`, then the
@@ -86,7 +86,7 @@ def duplex (sponge : Sponge) : m Sponge := do
 
 /-- Absorb a scalar with a tag: a full queue is permuted first. No ground challenge may wait:
 the verifier's runs (`run`, below) reject there. -/
-def absorb (sponge : Sponge) (x : E) (tag : ℕ) : m Sponge := do
+def absorb (sponge : Sponge) (x : E) (tag : Nat) : m Sponge := do
   let sponge ← if sponge.pending.length = rateScalars then duplex π sponge else pure sponge
   pure { sponge with pending := sponge.pending ++ [(x, tag)] }
 
@@ -127,13 +127,13 @@ inductive VerifierProgram (α : Type) : Type where
   | sample (k : E → VerifierProgram α)
   /-- Check a proof of work of `bits` bits, the nonce read, absorbed and permuted. The programs
   build it with `bits ≥ 1` only (`grindProofOfWork`). -/
-  | grind (bits : ℕ) (k : VerifierProgram α)
+  | grind (bits : Nat) (k : VerifierProgram α)
   /-- Read a Merkle root as two scalars (`digestFromHalves`), the committed matrix being
   `2^height` rows of `width` words. -/
-  | commit (height width : ℕ) (k : VerifierProgram α)
+  | commit (height width : Nat) (k : VerifierProgram α)
   /-- Open rows of the `i`-th commitment at `positions`, each with its authentication path;
   continue with the rows. -/
-  | query (i : ℕ) (positions : List ℕ) (k : List (List K) → VerifierProgram α)
+  | query (i : Nat) (positions : List Nat) (k : List (List K) → VerifierProgram α)
 
 namespace VerifierProgram
 
@@ -157,7 +157,7 @@ instance : Monad VerifierProgram where
 def readScalar : VerifierProgram E := read ret
 
 /-- Read `n` prover scalars, in order. -/
-def readScalars : ℕ → VerifierProgram (List E)
+def readScalars : Nat → VerifierProgram (List E)
   | 0 => ret []
   | n + 1 => do
     let x ← readScalar
@@ -168,7 +168,7 @@ def readScalars : ℕ → VerifierProgram (List E)
 def sampleChallenge : VerifierProgram E := sample ret
 
 /-- Sample `n` challenges, in order. -/
-def sampleChallenges : ℕ → VerifierProgram (List E)
+def sampleChallenges : Nat → VerifierProgram (List E)
   | 0 => ret []
   | n + 1 => do
     let x ← sampleChallenge
@@ -177,14 +177,14 @@ def sampleChallenges : ℕ → VerifierProgram (List E)
 
 /-- Check a proof of work of `bits` bits. A grind of zero bits is nothing: no nonce, no
 permutation, no step of the program. -/
-def grindProofOfWork (bits : ℕ) : VerifierProgram Unit :=
+def grindProofOfWork (bits : Nat) : VerifierProgram Unit :=
   if bits = 0 then ret () else grind bits (ret ())
 
 /-- Read a commitment to a matrix of `2^height` rows of `width` words. -/
-def readCommitment (height width : ℕ) : VerifierProgram Unit := commit height width (ret ())
+def readCommitment (height width : Nat) : VerifierProgram Unit := commit height width (ret ())
 
 /-- Open rows of the `i`-th commitment. -/
-def queryOpenings (i : ℕ) (positions : List ℕ) : VerifierProgram (List (List K)) := query i
+def queryOpenings (i : Nat) (positions : List Nat) : VerifierProgram (List (List K)) := query i
     positions ret
 
 /-- Reject unless `c` holds. -/
@@ -199,13 +199,13 @@ abbrev Bytes : Type := List UInt8
 
 /-- The proof-of-work predicate on the third lane of the permutation that absorbed the nonce: its
 low `bits` bits are zero, all `64` of them from `64` bits on. -/
-def powOk (bits : ℕ) (pow : UInt64) : Bool := decide (pow.toNat % 2 ^ bits = 0)
+def powOk (bits : Nat) (pow : UInt64) : Bool := decide (pow.toNat % 2 ^ bits = 0)
 
 /-- One Merkle opening: the position it opens, the leaf's words and the siblings from the leaf
 up. -/
 structure Opening where
   /-- The position of the leaf. -/
-  leafIndex : ℕ
+  leafIndex : Nat
   /-- The leaf's words. -/
   leaf : List K
   /-- The siblings from the leaf up. -/
@@ -229,7 +229,7 @@ structure VerifierProgramState where
   /-- The phases of openings not yet read. -/
   openings : List (List Opening)
   /-- The roots read so far, each with its tree's height and width. -/
-  roots : List (Digest256 × ℕ × ℕ)
+  roots : List (Digest256 × Nat × Nat)
 
 section Run
 
@@ -237,7 +237,7 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- Climb a Merkle path from `node` at position `q`: at each level the position's low bit says
 whether `node` is the left child. -/
-def climb : Digest256 → ℕ → List Digest256 → m Digest256
+def climb : Digest256 → Nat → List Digest256 → m Digest256
   | node, _, [] => pure node
   | node, q, s :: ss => do
     let parent ← if q % 2 = 0 then keccak256With π (digestBytes node ++ digestBytes s)
@@ -249,7 +249,7 @@ abbrev merkleLeafDigestWith (leaf : List K) : m Digest256 := keccak256With π (l
 
 /-- Check one opening against a root of the given shape at position `position`: its shape,
 then its leaf hashed (`merkleLeafDigestWith`) and climbed to the root (`climb`). -/
-def openOne (root : Digest256) (height width position : ℕ) (opening : Opening) : m Bool :=
+def openOne (root : Digest256) (height width position : Nat) (opening : Opening) : m Bool :=
   if opening.leaf.length = width ∧ opening.path.length = height then do
     let top ← climb π (← merkleLeafDigestWith π opening.leaf) position opening.path
     pure (decide (top.toList = root.toList))
@@ -257,8 +257,8 @@ def openOne (root : Digest256) (height width position : ℕ) (opening : Opening)
 
 /-- Open every position in order, consuming one opening each; the leaves, and the openings
 left. -/
-def openAll (root : Digest256) (height width : ℕ) :
-    List ℕ → List Opening → m (Option (List (List K) × List Opening))
+def openAll (root : Digest256) (height width : Nat) :
+    List Nat → List Opening → m (Option (List (List K) × List Opening))
   | [], os => pure (some ([], os))
   | _ :: _, [] => pure none
   | q :: qs, o :: os => do
@@ -271,7 +271,7 @@ def openAll (root : Digest256) (height width : ℕ) :
 `width` words and every path `height` siblings, then unless the phase's positions are `positions`,
 in order, then unless each path climbs to `root`, in order (at its position, which is the
 query's). The leaves. -/
-def openPhase (root : Digest256) (height width : ℕ) (positions : List ℕ) (phase : List Opening) :
+def openPhase (root : Digest256) (height width : Nat) (positions : List Nat) (phase : List Opening) :
     m (Option (List (List K))) :=
   if (∀ opening ∈ phase, opening.leaf.length = width ∧ opening.path.length = height) ∧
       phase.map Opening.leafIndex = positions then do

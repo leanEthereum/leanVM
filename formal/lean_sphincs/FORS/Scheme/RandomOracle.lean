@@ -3006,7 +3006,7 @@ def derivePublicSeed {m : Type → Type} [Monad m] [HasQuery HashSpec m] (seed :
 def derivePrf {m : Type → Type} [Monad m] [HasQuery HashSpec m] (seed : MasterSeed) : m HashOutput :=
   Concrete.oracleHash (keySeedInput seed 1)
 
-noncomputable def sampleMasterSeed : ProbComp MasterSeed :=
+noncomputable def uniformMasterSeed : ProbComp MasterSeed :=
   letI := SampleableType.ofFintype MasterSeed
   $ᵗ MasterSeed
 
@@ -3508,7 +3508,7 @@ noncomputable def signingOracle (sk : Seeded.SecretKey) :
 the verification of its forgery. It wins when the forgery verifies, the adversary asked for at most
 `signatureLimit` signatures, and no signing answer was the forgery. -/
 noncomputable def gameCore (adversary : Adversary) : OracleComp OracleWorld Bool := do
-  let seed ← liftM sampleMasterSeed
+  let seed ← liftM uniformMasterSeed
   let (pk, sk) ← liftM (Seeded.keygen seed)
   let ((forgery, log) : Forgery × QueryLog SigningSpec) ←
     (simulateQ (QueryImpl.ofLift OracleWorld

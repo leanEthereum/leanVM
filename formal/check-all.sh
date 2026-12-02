@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Builds and checks the statement package (with `fast_fields`, which it requires) and the five proof
-# projects as .github/workflows/lean.yml does, one after another, each in its own directory with its
-# own manifest, then lean_vm against this repository's Rust (`leanvm`). The files derived from the
-# guest are not committed: the first build that reads them writes them (`regen-guest.sh`), so
-# `statement`, `lean_vm`, `leanvm` and `lean` need cargo. `lake build` at the root runs it.
+# Builds and checks the statement package and the five proof projects as .github/workflows/lean.yml
+# does, one after another, each in its own directory with its own manifest, then lean_vm against this
+# repository's Rust (`leanvm`). The files derived from the guest are not committed: the first build
+# that reads them writes them (`regen-guest.sh`), so `statement`, `lean_vm`, `leanvm` and `lean` need
+# cargo. `lake build` at the root runs it.
 #
 #   ./check-all.sh [lean] [vectors] [statement] [common] [lean_xmss] [lean_sphincs] [lean_da] [lean_vm] [leanvm]
 #   (default: all seven; `lean` is the first six, built together first, `vectors` is `leanvm`)
@@ -178,30 +178,26 @@ axioms_of() {
   (cd "${axioms_in:-$dir}" && capped lake env bash "$checker" "$dir" "$modules" "$@")
 }
 
-# The statement: definitions and end statements only, importing Mathlib, VCVio, CompPoly, `fast_fields`
-# and itself, and `import all` only of its own generated data (`Statement.Data`).
+# The statement: definitions and end statements only, importing `Std` (beside Lean's prelude) and itself, and
+# `import all` only of its own generated data (`Statement.Data`); its lakefile requires nothing.
 # Its generated guest data is heavy, so its modules are admitted by memory.
 lakefiles() {
   once lakefiles || return 0
-  step "lakefiles: no option that skips the kernel"
-  python3 -I tools/lakefile-scan.py . || fail "a lakefile sets an option that skips the kernel"
+  step "lakefiles: no option that skips the kernel, and the statement requires nothing"
+  bash tools/test-lakefile-scan.sh >&2 || fail "lakefile-scan.py misses a planted violation"
+  python3 -I tools/lakefile-scan.py . || fail "a lakefile skips the kernel, or the statement requires a package"
 }
 
 statement() {
   no_escapes Statement
-  no_escapes fast_fields
   lakefiles
-  step "Statement: imports only Mathlib, VCVio, CompPoly, fast_fields and itself"
-  if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake Statement \
-      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields|Statement)\.|all[[:space:]]+Statement\.Data\.)'; then
-    fail "Statement imports more than Mathlib, VCVio, CompPoly, fast_fields and itself, or \`import all\` beyond Statement.Data"
-  fi
-  if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake fast_fields \
-      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(Mathlib|CompPoly|FastFields)\.'; then
-    fail "fast_fields imports more than Mathlib, CompPoly and itself"
-  fi
-  cache_get Statement
   export_guest
+  if once "imports:Statement"; then
+    step "Statement: imports only Std and itself, its generated data included"
+    bash tools/test-import-scan.sh >&2 || fail "import-scan.py misses a planted violation"
+    python3 -I tools/import-scan.py Statement --allow Std. Statement. --allow-all Statement.Data. \
+      || fail "Statement imports more than Lean core and itself, or \`import all\` beyond Statement.Data"
+  fi
   if once "build:Statement"; then
     step "Statement: build, its modules admitted by memory"
     python3 -I lake-build.py Statement
@@ -210,6 +206,12 @@ statement() {
 
 common() {
   no_escapes common
+  no_escapes fast_fields
+  if once "imports:fast_fields"; then
+    step "fast_fields: imports only Mathlib, CompPoly and itself"
+    python3 -I tools/import-scan.py fast_fields --allow Mathlib. CompPoly. FastFields. \
+      || fail "fast_fields imports more than Mathlib, CompPoly and itself"
+  fi
   cache_get common
   build common 'Common'
   axioms common Common Common.indifferentiability Common.transfer Common.transfer2 \
@@ -248,7 +250,7 @@ lean_da() {
 EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove leanvm-execute guest-run test-runs)
 RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove leanvm-execute guest-run)
 
-# The projects' targets (`fast_fields`' through the statement's) and lean_vm's executables in one build from
+# The projects' targets (`fast_fields`' through common's) and lean_vm's executables in one build from
 # lean_vm, whose workspace holds the other six, so that their modules build beside lean_vm's instead of one
 # project after another. The projects' own builds below are then skipped.
 TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @statement/Statement @common/Common
@@ -262,7 +264,7 @@ together() {
   done
   # Mathlib's cache in lean_vm's workspace alone: the other projects build in it, from its packages, and their axioms
   # are asked there, so their own packages are never read.
-  for p in Statement common lean_xmss lean_sphincs lean_da; do once "cache:$p" || true; done
+  for p in common lean_xmss lean_sphincs lean_da; do once "cache:$p" || true; done
   cache_get lean_vm
   # the checks that need no build but their executables, during the regeneration
   if wants lean_vm; then lean_vm_runs; fi

@@ -11,6 +11,7 @@ public import LeanVM.Protocol.Verifier.DeferredShape
 public import LeanVM.Protocol.Verifier.ClaimHolds
 public import Statement.LeanVm
 import LeanVM.Protocol.WithHashBridge
+public import Common.RandomPermutation
 
 /-!
 # The claim an accepted proof defers

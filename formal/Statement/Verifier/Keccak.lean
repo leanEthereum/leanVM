@@ -23,28 +23,28 @@ open LeanVM.Protocol.Compile
 /-! ### Constants -/
 
 /-- A pack's bits embed in a polynomial of `24` coefficients. -/
-def embedBits : ℕ := 24
+def embedBits : Nat := 24
 
 /-- `2 · embedBits − 1`: the product of two embeddings has `47` coefficients. -/
-def productBits : ℕ := 2 * embedBits - 1
+def productBits : Nat := 2 * embedBits - 1
 
 /-! ### The embedding -/
 
 /-- Sixteen bits embed in a binary polynomial of degree at most `23`,
 bit `i` of a number the coefficient of `x^i`; entry `i` is the embedding of unit vector `i`. -/
-def rmfeEmbed : List ℕ :=
+def rmfeEmbed : List Nat :=
   [0x40c50b, 0x7f79f2, 0x4b4e0a, 0x72740c, 0x5357da, 0x1d1c9e, 0x04be6e, 0x785246, 0x097cdc,
     0x109e7e, 0x1f1454, 0x213cfc, 0x4cfcc8, 0x775770, 0x187386, 0x818a16]
 
 /-- A product of two embeddings projects to the AND of what they embed; bit `i` of the projection
 is the parity of the product's coefficients in mask `i`. -/
-def rmfeProject : List ℕ :=
+def rmfeProject : List Nat :=
   [0x1, 0x7fffffffffff, 0x274e9d3a74e9, 0x1d3a74e9d3a7, 0x65cb972e5cb9, 0x5cb972e5cb97,
     0x6690aec7cd21, 0x5d8f9a42bb1f, 0x73485763e690, 0x3750967c6ea1, 0x12cf8dd4259f,
     0x1ba84b3e3750, 0x0ad0c9f715a1, 0x064fb8ad0c9f, 0x456864fb8ad0, 0x400000000000]
 
 /-- The loop of `carryless`: while `b ≠ 0`, add `a` if `b`'s low bit is set, then shift. -/
-def carrylessAux : (fuel a b out : ℕ) → ℕ
+def carrylessAux : (fuel a b out : Nat) → Nat
   | 0, _, _, out => out
   | fuel + 1, a, b, out =>
     if b = 0 then out
@@ -52,7 +52,7 @@ def carrylessAux : (fuel a b out : ℕ) → ℕ
 
 /-- `carryless a b`: the product of two binary polynomials, the cost machine's carry-less
 product (`CostMachine.lean`). -/
-def carryless (a b : ℕ) : ℕ := carrylessAux b a b 0
+def carryless (a b : Nat) : Nat := carrylessAux b a b 0
 
 /-! ### Claims and the round's linear map -/
 
@@ -70,7 +70,7 @@ structure KeccakClaim where
   deriving Inhabited
 
 /-- The position `k` columns along from `j`, in the same row and slice. -/
-def keccakAlong (j k : ℕ) : ℕ :=
+def keccakAlong (j k : Nat) : Nat :=
   let lane := j / 64
   let z := j % 64
   64 * ((lane % 5 + k) % 5 + 5 * (lane / 5)) + z
@@ -101,7 +101,7 @@ def keccakInstanceWeights (s : E) : List E :=
 
 /-- A layer: a claim on the states `step` layers below the committed outputs becomes one on the
 states a layer further down. -/
-def verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) : VerifierProgram KeccakClaim := do
+def verifyKeccakLayer (logSteps step : Nat) (claim : KeccakClaim) : VerifierProgram KeccakClaim := do
   let packBits := logSteps - 4
   -- 1] The product polynomial: the claim's weighted sum of the packs' unprojected chi.
   let product ← VerifierProgram.readScalars productBits
@@ -141,7 +141,7 @@ def verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) : VerifierProg
   return ⟨t0 + beta * (t1 + beta * t2), mu, point, keccakLinearTranspose weights⟩
 
 /-- The layers, `step` from `0` to `keccakDepth - 1`. -/
-def keccakLayers (logSteps : ℕ) : List ℕ → KeccakClaim → VerifierProgram KeccakClaim
+def keccakLayers (logSteps : Nat) : List Nat → KeccakClaim → VerifierProgram KeccakClaim
   | [], claim => return claim
   | step :: steps, claim => do
     let claim ← verifyKeccakLayer logSteps step claim
@@ -153,7 +153,7 @@ def keccakLayers (logSteps : ℕ) : List ℕ → KeccakClaim → VerifierProgram
 `(slot, z)`, its position weights on the slots of the states it speaks of, scaled by the segment;
 `first` is the state segment `0` claims, and only the first `count` segments' states are committed.
 The slots above the states (`qkeccakSlots …`), which carry `KECCAK` columns, weigh nothing. -/
-def keccakSlotWeights (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ) : List (List E) :=
+def keccakSlotWeights (logSteps : Nat) (claim : KeccakClaim) (first count : Nat) : List (List E) :=
   let segments := eqKernel (claim.point.drop (logSteps - 4))
   let weights := claim.weights.toArray
   let rows : Array (Array E) := (List.range count).foldl (fun rows segment ↦
@@ -167,7 +167,7 @@ def keccakSlotWeights (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ)
 there, and what is left to match. The sumcheck draws nothing from the weights, so computing them
 after it or before is the same. Folding the table of rows by the slot's challenges sums each slot's
 row scaled by `eq(slot, ·)`. -/
-def keccakOpen (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ) (value : E) :
+def keccakOpen (logSteps : Nat) (claim : KeccakClaim) (first count : Nat) (value : E) :
     VerifierProgram (List E × List E × E) := do
   let (slot, value) ← sumcheck value 3 (List.replicate qkeccakSlotBits none)
   let rows := slot.foldl (fun rows challenge ↦
@@ -192,7 +192,7 @@ lanes `output` at `inst`; the others are committed. It leaves openings of `q_kec
 outputs as words at one point (column claims), and the column's 64 slices at another (the point and
 the slices, for ring switching). The `KECCAK` table's point and lanes always have the shape the
 reduction needs, its log-height at least `keccakMinStepsLog`, so the shape is not checked. -/
-def verifyKeccak (logSteps : ℕ) (inst output : List E) : VerifierProgram
+def verifyKeccak (logSteps : Nat) (inst output : List E) : VerifierProgram
     (List ColumnClaim × List E × List E) := do
   let packBits := logSteps - 4
   -- One message, the segment then the lane: the first claim is multilinear in them.

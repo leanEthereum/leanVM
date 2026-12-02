@@ -8,8 +8,6 @@
 module
 
 public import Statement.LeanIsa
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 public import LeanVM.Parameters.Isa
 
 /-!
@@ -162,10 +160,6 @@ theorem LeanIsaProgram.fetch_zero (prog : LeanIsaProgram) : prog.fetch 0 = none 
 
 /-- A lane is the lane of its word. -/
 @[simp] theorem K.lane_ofLane (w : UInt64) : (K.ofLane w).lane = w := rfl
-
-/-- Lanes determine words. -/
-theorem K.lane_injective : Function.Injective K.lane := fun a b h ↦ by
-  rw [← K.ofLane_lane a, ← K.ofLane_lane b, h]
 
 /-! ## Step -/
 

@@ -62,7 +62,7 @@ pub fn lean_op(op: &Op) -> String {
                 OutCells::All => "all",
             };
             format!(
-                ".keccak ![a {m0}, a {m1}, a {m2}, a {m3}] (a {tail}) (a {b8}) (a {cap}) (a {out}) {in_odd} {out_odd} .{out_cells}"
+                ".keccak (quad (a {m0}) (a {m1}) (a {m2}) (a {m3})) (a {tail}) (a {b8}) (a {cap}) (a {out}) {in_odd} {out_odd} .{out_cells}"
             )
         }
     }
@@ -214,10 +214,10 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
     // the proofs' table: the compiled functions over the offset-form blocks
     let table: Vec<String> = (0..guest.fn_ranges.len()).map(|i| format!("f{i}")).collect();
     let mut body = records;
-    writeln!(body, "/-- The log of the bytecode size. -/\ndef logSize : ℕ := {log_size}\n").unwrap();
+    writeln!(body, "/-- The log of the bytecode size. -/\ndef logSize : Nat := {log_size}\n").unwrap();
     writeln!(
         body,
-        "/-- The compiled functions' instructions; the padding `SET fp[0] = 0` follows. -/\ndef codeLen : ℕ := {code_len}\n"
+        "/-- The compiled functions' instructions; the padding `SET fp[0] = 0` follows. -/\ndef codeLen : Nat := {code_len}\n"
     )
     .unwrap();
     let rows: Vec<String> = table.chunks(16).map(|row| format!("  {}", row.join(", "))).collect();

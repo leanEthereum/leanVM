@@ -7,6 +7,7 @@ public import Common.Defs
 public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 import Statement.LeanVm
 public import LeanVM.Protocol.Extraction.Fast.SortedMap
+import Common.RandomPermutation
 
 -- LeanVM/Protocol/Extraction/Fast/Unpad.lean
 section

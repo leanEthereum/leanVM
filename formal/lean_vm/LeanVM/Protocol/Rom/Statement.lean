@@ -13,18 +13,17 @@ public import LeanVM.Protocol.Errors
 import LeanVM.Facts.Verifier
 import LeanVM.Protocol.Extraction.Defs
 import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 public import VCVio.EvalDist.ProbabilityNotation
 public import LeanVM.Protocol.WithHash
+public import Common.RandomPermutation
 
 /-!
 # The two-oracle random-oracle model, a step of the proofs
 
 The statements are in the random-permutation model (`Statement/LeanVm.lean`: `KnowledgeSoundness`,
-`Completeness`). Their proofs (`LeanVM/Protocol/LeanVMRpm.lean`) go through the model defined here,
+`Completeness`; proved in their VCVio forms, `LeanVM/Protocol/ExperimentVcv.lean`). Their proofs (`LeanVM/Protocol/LeanVMRpm.lean`) go through the model defined here,
 in which Keccak-256 is a lazily sampled random function from byte strings to digests and
 Keccak-f[1600] an independent lazily sampled random function from states to states (the calls
 `HashSpec` of `Statement/LeanVm.lean`, answered by `HashSpec.randomOracle`): `common`'s

@@ -12,12 +12,11 @@ public import LeanXmss.Scheme
 public import Statement.LeanSphincs
 public import LeanDa.Scheme
 public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 public import LeanVM.Facts.Verifier
 public import LeanVM.Protocol.KeccakHash
 public import LeanVM.Facts.ClaimBytes
 public import LeanVM.Facts.BytecodeShape
+public import Common.RandomPermutation
 
 /-!
 # The statement's digest binds
@@ -77,7 +76,7 @@ theorem length_eBytes (x : E) : (E.toBytes x).length = 16 := rfl
 
 theorem eBytes_inj {x y : E} (h : E.toBytes x = E.toBytes y) : x = y := by
   obtain ⟨h1, h2⟩ := List.append_inj h rfl
-  apply CompPoly.Extension.Ext.ext
+  apply E.ext
   rintro ⟨i, hi⟩
   match i, hi with
   | 0, _ => exact kBytes_inj h1

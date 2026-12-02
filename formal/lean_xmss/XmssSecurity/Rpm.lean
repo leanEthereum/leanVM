@@ -14,6 +14,7 @@ public import Common.WithHash
 public import Common.AdvBudget
 public import Common.XmssCost
 public import Common.StaticSwap
+public import XmssSecurity.Natural
 
 -- XmssSecurity/Proof/CappedExactFirstLaneTransportReduction.lean
 section
@@ -4636,7 +4637,7 @@ theorem leanXmss_security_lt (q : Nat) (hq : q < 2 ^ 127) (adversary : LeanXmss.
   calc LeanXmss.Security.forgeAdvantage adversary
       ≤ Pr{let x ← (simulateQ romImpl (innerGame adversary)).run' ∅}[x = true] +
         ((Q - 1 : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := forgeAdvantage_le_inner adversary Q hseeded
-    _ = Pr{let x ← sampleMasterSeed >>= tableGame adversary}[x = true] +
+    _ = Pr{let x ← uniformMasterSeed >>= tableGame adversary}[x = true] +
         ((Q - 1 : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := by rw [innerGame_eq_tableGame]
     _ ≤ Pr{let x ← cleanGame adversary}[x = true] +
         ((Q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) +
@@ -4771,23 +4772,34 @@ theorem romBoundAdvFromSeed : RomBoundAdv LeanXmss.RandomPermutationModel.scheme
     Bridge.romAdversarySlack LeanXmss.lifetime :=
   LeanXmss.RandomPermutationModel.keptKey.romBoundAdv keptKey_reruns romBoundAdv
 
-/-- **leanXMSS in the random-permutation model**: an adversary that itself makes at most `q` calls of
-`π` and `π⁻¹` and at most `lifetime` signing requests forges with probability at most
-`(q + 2^10) · 2^-127`. The statement's scheme is the hash-query scheme over `π`
+/-- **leanXMSS in the random-permutation model, in VCVio**: an adversary that itself makes at most
+`q` calls of `π` and `π⁻¹` and at most `lifetime` signing requests forges with probability at most
+`(q + 2^10) · 2^-127`. VCVio's scheme is the hash-query scheme over `π`
 (`LeanXmss.RandomPermutationModel.scheme_eq`), whose key generation, signer and verifier make at
 most `Common.XmssCost.keygenCost`, `signCost` and `verifyCost` permutation calls. -/
-theorem leanXmss_rpm_security : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable := by
+theorem leanXmss_rpm_security_vcv : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeableVcv := by
   apply LeanXmss.RandomPermutationModel.leanXmssStronglyUnforgeable_of_overPermutation
   have h := stronglyUnforgeable_of_romBoundAdv LeanXmss.RandomPermutationModel.schemeWithHashFromSeed
     (by norm_num) romBoundAdvFromSeed
     (fun seed ↦ LeanXmss.RandomPermutationModel.scheme_eq ▸
-      Common.XmssCost.sufCmaScheme_generateKeys_cost seed)
+      Common.XmssCost.sufCmaSchemeVcv_generateKeys_cost seed)
     (fun sk r ↦ LeanXmss.RandomPermutationModel.scheme_eq ▸
-      Common.XmssCost.sufCmaScheme_sign_cost sk r)
+      Common.XmssCost.sufCmaSchemeVcv_sign_cost sk r)
     (fun pk f ↦ LeanXmss.RandomPermutationModel.scheme_eq ▸
-      Common.XmssCost.sufCmaScheme_verify_cost pk f)
+      Common.XmssCost.sufCmaSchemeVcv_verify_cost pk f)
     Common.XmssCost.total_le
   exact h
+
+/-- **leanXMSS in the random-permutation model** (`LeanXmssStronglyUnforgeable`): an adversary that
+itself makes at most `q` calls of `π` and `π⁻¹` and at most `lifetime` signing requests forges with
+probability at most `(q + 2^10) / 2^127`. `leanXmss_rpm_security_vcv` carried to the statement's
+model by `Rpm.SufCma.stronglyUnforgeable_of_vcv`: read in VCVio, the statement's algorithms are
+VCVio's (`XmssSecurity/Natural.lean`) and its seed VCVio's uniform seed. -/
+theorem leanXmss_rpm_security : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable :=
+  Rpm.SufCma.stronglyUnforgeable_of_vcv _ _ _ Rpm.SufCma.toOracleComp_sampleMasterSeed
+    Rpm.SufCma.masterSeedCoins_evalDistEq LeanXmss.RandomPermutationModel.toOracleComp_keygenFromSeed
+    LeanXmss.RandomPermutationModel.toOracleComp_sign LeanXmss.RandomPermutationModel.toOracleComp_verify
+    LeanXmss.RandomPermutationModel.sufCmaScheme_winningCondition leanXmss_rpm_security_vcv
 
 end XmssSecurity
 end

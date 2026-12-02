@@ -34,7 +34,7 @@ signer, the verifier, and the winning condition (`FORS.SigningTranscript`). -/
 noncomputable def modelScheme :
     SchemeWithHash FORS.MasterSeed FORS.PublicKey FORS.Seeded.SecretKey FORS.Message
       (Option FORS.Signature) FORS.Forgery where
-  sample := FORS.sampleMasterSeed
+  sample := FORS.uniformMasterSeed
   keygen := FORS.Seeded.keygen
   sign sk message := (FORS.Seeded.sign sk message : OracleComp FORS.HashSpec _)
   verify pk forgery :=
@@ -59,7 +59,7 @@ secret key (`FORS.Crate.keygen`, `FORS.Crate.sign`); the model's verifier and wi
 noncomputable def crateScheme :
     SchemeWithHash FORS.MasterSeed FORS.PublicKey FORS.MasterSeed FORS.Message
       (Option FORS.Signature) FORS.Forgery where
-  sample := FORS.sampleMasterSeed
+  sample := FORS.uniformMasterSeed
   keygen seed := (FORS.Crate.keygen seed : OracleComp FORS.HashSpec _)
   sign seed message := (FORS.Crate.sign seed message : OracleComp FORS.HashSpec _)
   verify := modelScheme.verify

@@ -1,11 +1,10 @@
 module
 
-public import CompPoly.Fields.Binary.BF64
 public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 public import VCVio.OracleComp.Constructions.SampleableType
 public import Mathlib.Algebra.Algebra.ZMod
 public import Statement.LeanDa
-public import Mathlib.LinearAlgebra.Lagrange
+public import Common.FieldBridge
 public import LeanDa.WithHash
 
 -- LeanDa/Field.lean
@@ -35,6 +34,15 @@ namespace LeanDa
 instance : Fact (Nat.Prime (ringChar (ZMod 2))) := ⟨by rw [ZMod.ringChar_zmod_n]; exact Nat.prime_two⟩
 
 instance : Fact (Fintype.card (ZMod 2) = 2) := ⟨ZMod.card 2⟩
+
+/-- `K` is a `GF(2)`-algebra, being of characteristic two. -/
+instance : Algebra (ZMod 2) K := ZMod.algebra K 2
+
+/-- The embedding `K ↪ E` as the `y^0` limb, a ring map (`ofK`). -/
+abbrev ι : K →+* E := algebraMap K E
+
+/-- `e_c = x^c` for `c < 16`, the start of the basis of Annex D. -/
+def basis (c : Fin 16) : K := K.ofBits (2 ^ (c : ℕ))
 
 end
 

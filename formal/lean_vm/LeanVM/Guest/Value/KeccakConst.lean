@@ -14,14 +14,13 @@ public import Statement.LeanSphincs
 public import Statement.LeanXmss
 import LeanDa.Scheme
 public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 import LeanVM.Facts.Verifier
 public import LeanVM.Guest.Batch.Def
 public import LeanDa.WithHash
 import LeanDa.Commitment
 public import LeanVM.Guest.WithHash
 import LeanVM.Guest.Value.KeccakEval
+import Common.RandomPermutation
 
 /-!
 # Baked Keccak constants

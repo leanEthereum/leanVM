@@ -12,6 +12,7 @@ public import LeanVM.Guest.Batch.Def
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
+public import Common.RandomPermutation
 
 /-!
 # The batching's constants

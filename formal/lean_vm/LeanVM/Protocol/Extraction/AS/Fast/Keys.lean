@@ -1,5 +1,6 @@
 module
 
+public import Common.FieldBridge
 public import LeanVM.Ram.Tables.Keys
 public import Statement.Keccak
 import Mathlib.Tactic.Positivity

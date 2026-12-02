@@ -3,6 +3,7 @@ module
 public import LeanVM.Protocol.ExperimentBridge
 public import LeanVM.Guest.WithHash
 import LeanVM.Prover.Refine
+public import Common.RandomPermutation
 
 @[expose] public section
 

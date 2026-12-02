@@ -163,7 +163,8 @@ syntax "step_simp" " [" Lean.Parser.Tactic.simpLemma,* "]" : tactic
 
 macro_rules
   | `(tactic| step_simp [$ls,*]) => `(tactic| simp (disch := reg_omega) only [Instruction.step,
-      State.assign, Function.update_self, Function.update_of_ne, Op.eval, Nat.add_le_add_iff_left,
+      State.assign, LeanVM.CostMachine.update_eq_update, Function.update_self, Function.update_of_ne,
+      Op.eval, Nat.add_le_add_iff_left,
       ne_eq, one_ne_zero, not_false_eq_true, not_true_eq_false, ite_true, ite_false,
       Nat.add_zero, $ls,*])
 

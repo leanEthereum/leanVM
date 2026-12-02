@@ -15,8 +15,6 @@ public import Statement.LeanSphincs
 public import Statement.LeanXmss
 import LeanDa.Scheme
 public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Value.KeccakLayout
 public import LeanVM.Guest.CoreData
@@ -26,6 +24,7 @@ import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.Data.NameStrings
+import Common.RandomPermutation
 
 /-!
 # The digests: meanings (TRIAGE G #86-89, #94, #95)

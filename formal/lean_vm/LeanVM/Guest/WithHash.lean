@@ -15,6 +15,7 @@ public import LeanVM.Protocol.WithHash
 public import Statement.LeanVmGuestCompleteness
 public import LeanVM.Guest.Batch.Bounded
 public import Common.DigestBytes
+public import Common.RandomPermutation
 
 @[expose] public section
 

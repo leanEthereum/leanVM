@@ -938,7 +938,7 @@ namespace FORS.Security.Internalize
 variable [Params]
 open Completeness SeedCoupling Short
 
-attribute [local irreducible] count2 leftRun rightRun sampleMasterSeed
+attribute [local irreducible] count2 leftRun rightRun uniformMasterSeed
 
 /-! ### The internalized game only queries short inputs -/
 
@@ -1889,7 +1889,7 @@ noncomputable def gameAfterSeedDet (adversary : Adversary) (seed : MasterSeed) :
 
 theorem gameCore_eq_sampling (adversary : Adversary) :
     gameCore adversary =
-      (liftM sampleMasterSeed : OracleComp OracleWorld MasterSeed) >>= gameAfterSeedDet adversary :=
+      (liftM uniformMasterSeed : OracleComp OracleWorld MasterSeed) >>= gameAfterSeedDet adversary :=
   rfl
 
 theorem gameAfterSeedDet_eq (adversary : Adversary) (seed : MasterSeed) :
@@ -1945,14 +1945,14 @@ theorem experiment_eq_rightRun (adversary : Adversary) :
   rw [experiment, rightRun, ← simulateQ_countHashQueries]
   rfl
 
-attribute [local irreducible] sampleMasterSeed in
+attribute [local irreducible] uniformMasterSeed in
 theorem evalDist_experiment_internalize (adversary : Adversary) :
     experiment (internalize adversary) =ᵈ
       (fun result => result.1) <$> leftRun (gameCore adversary) ∅ := by
   rw [experiment_eq_rightRun, gameCore_eq_sampling, gameCore_eq_sampling,
-    show leftRun ((liftM sampleMasterSeed : OracleComp OracleWorld MasterSeed) >>=
+    show leftRun ((liftM uniformMasterSeed : OracleComp OracleWorld MasterSeed) >>=
         gameAfterSeedDet adversary) ∅ =
-      leftRun ((liftM sampleMasterSeed : OracleComp OracleWorld MasterSeed) >>=
+      leftRun ((liftM uniformMasterSeed : OracleComp OracleWorld MasterSeed) >>=
         gameAfterSeedDet adversary) (merge ∅ ∅) by rw [merge_empty],
     leftRun_bind, rightRun_bind, map_bind, map_bind]
   symm
@@ -2657,7 +2657,7 @@ theorem noRepeat_internalize_memoAdv (adversary : Adversary) :
   rw [← Memo.internalize_memoAdv]
   exact ForsPotential.noRepeat_internalize_adversary _ (Memo.memoAdv_noRepeat adversary)
 
-attribute [local irreducible] experiment sampleMasterSeed
+attribute [local irreducible] experiment uniformMasterSeed
 
 end FORS.Security.Det
 end

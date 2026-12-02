@@ -17,6 +17,7 @@ import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 public import LeanVM.Facts.BytecodeShape
 public import LeanVM.Facts.MerkleLeaf
+public import Common.RandomPermutation
 
 /-!
 # A child the guest program accepts

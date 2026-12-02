@@ -1,6 +1,7 @@
 import LeanVM.Protocol.EndToEnd.Complete.Statement
 import LeanVMTests.Arithmetization.Completeness.Fixture
 import LeanVM.Protocol.WithHash
+import LeanVM.Facts.CommittedSize
 
 /-!
 # Completeness within the budget, locked
@@ -104,7 +105,7 @@ theorem committedSize_le {prog : LeanIsaProgram} {t : Execution prog} {rf : Regi
   have h3 := height_le h hn .deref
   have h4 := height_le h hn .jump
   have h5 := keccakHeight_le h hn
-  simp only [Execution.committedSize]
+  simp only [Execution.committedSize_eq_clog]
   omega
 
 /-- **The former caps imply the budget**: at most `2^19` steps, `2^23` words of memory and `2^23`
@@ -245,7 +246,7 @@ theorem committedSize_le_of_jumps {prog : LeanIsaProgram} (t : Execution prog)
     (h0 : ∀ op, op ≠ .jump → t.opcodeCount op = 0) {a : ℕ} (hj : 2 ^ Nat.clog 2 (t.opcodeCount
         .jump) ≤ a) :
     t.committedSize ≤ 4 * 2 ^ t.logMemorySize + 2 ^ prog.logSize + 14 * a + 47157 := by
-  simp only [Execution.committedSize, h0 .xor (by decide), h0 .mulNative (by decide),
+  simp only [Execution.committedSize_eq_clog, h0 .xor (by decide), h0 .mulNative (by decide),
     h0 .setConstant (by decide), h0 .deref (by decide), h0 .keccak (by decide),
     Nat.clog_zero_right, pow_zero, show max 0 9 = 9 from rfl]
   omega

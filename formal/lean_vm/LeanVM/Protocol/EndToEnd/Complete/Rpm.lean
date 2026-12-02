@@ -6,13 +6,14 @@ public import LeanVM.Protocol.Rpm.Generic
 import Common.Linear
 import LeanVM.Protocol.EndToEnd.Complete.Theorem
 import LeanVM.Protocol.LeanIsa.Complete
+public import Common.RandomPermutation
 
 @[expose] public section
 
 /-!
 # Completeness in the random-permutation model
 
-`LeanVM.completeness_holds : Completeness` (`Statement/LeanVm.lean`): an adversary querying `π`
+`LeanVM.completeness_holds : CompletenessVcv` (`LeanVM/Protocol/ExperimentVcv.lean`): an adversary querying `π`
 and `π⁻¹` chooses the statement, the execution and the rate, and the honest prover proves it.
 
 * In distribution, the experiment is the adversary's run, then the honest prover and the verifier
@@ -25,7 +26,7 @@ and `π⁻¹` chooses the statement, the execution and the rate, and the honest 
   rejected (`one_le_powPot_at`), and each of the `Q + completenessQueries` queries raises it in
   expectation by at most `missK 27 ^ 2^35` (`Rom.prEvent_romExperiment_le_powPot`).
 
-The errors are within `completenessBound Q` (`completenessErrors_le`); the bound on a fixed statement
+The errors are within `completenessBoundVcv Q` (`completenessErrors_le`); the bound on a fixed statement
 follows (`completeness_fixed`, `Complete/Fixed.lean`).
 -/
 
@@ -156,7 +157,7 @@ private def proveThenVerify? (c : CompletenessChoice) : OracleComp KeccakCalls B
 /-- The prover then the verifier over `π`, against the lazy permutation, is `proveThenVerify?`
 against the model's answers to the two calls. -/
 private theorem lazy_proveThenVerify (c : CompletenessChoice) :
-    simulateQ lazyRandomPermutationOracles (proveAndVerify c.program c.input
+    simulateQ lazyRandomPermutationOracles (proveAndVerify queryPermutation c.program c.input
         (Prover.prove queryPermutation c.program c.input c.execution c.ρ (2 ^ 35))) =
       simulateQ keccakCallsOverRandomPermutation (proveThenVerify? c) := by
   rw [proveAndVerify, ← simulateQ_lazy_keccakCallsOverQueryPermutation, proveThenVerify?,
@@ -169,8 +170,8 @@ private theorem lazy_proveThenVerify (c : CompletenessChoice) :
 
 /-- **The experiment over `π` is the adversary's run, then the honest prover and the verifier with
 the two calls.** -/
-private theorem completenessExperiment_eq (B : CompletenessAdversary) :
-    completenessExperiment B =
+private theorem completenessExperiment_eq (B : CompletenessAdversaryVcv) :
+    completenessExperimentVcv B =
       (simulateQ loggedRandomPermutationOracles B).run ([], []) >>= fun p ↦
         (fun v ↦ (p.1, v)) <$>
           (simulateQ keccakCallsOverRandomPermutation (proveThenVerify? p.1)).run' p.2.1 := by
@@ -180,7 +181,7 @@ private theorem completenessExperiment_eq (B : CompletenessAdversary) :
           (simulateQ lazyRandomPermutationOracles (f p.1)).run' p.2 := by
     intro f
     simp only [simulateQ_bind, StateT.run'_eq, StateT.run_bind, map_bind]
-  rw [completenessExperiment, runWithRandomPermutation, hsplit,
+  rw [completenessExperimentVcv, runWithRandomPermutation, hsplit,
     ← logged_run_forget B [] [], bind_map_left]
   refine bind_congr fun p ↦ ?_
   dsimp only
@@ -189,8 +190,8 @@ private theorem completenessExperiment_eq (B : CompletenessAdversary) :
 
 /-- **The experiment over `π` is, in distribution, the adversary then `proveThenVerify`**: no
 proof is a rejection, as the empty proof's is (`noProof_evalDistEq`). -/
-theorem completenessExperiment_evalDistEq (B : CompletenessAdversary) :
-    completenessExperiment B =ᵈ
+theorem completenessExperiment_evalDistEq (B : CompletenessAdversaryVcv) :
+    completenessExperimentVcv B =ᵈ
       Prod.fst <$> runAdversaryThen B proveThenVerify := by
   rw [completenessExperiment_eq]
   have hR : Prod.fst <$> runAdversaryThen B proveThenVerify =
@@ -210,7 +211,7 @@ theorem completenessExperiment_evalDistEq (B : CompletenessAdversary) :
 theorem completenessErrors_le (Q : ℕ) :
     ((Q + completenessQueries (2 ^ 35) : ℕ) : ℝ≥0∞) * missK 27 ^ (2 ^ 35) +
         rpmError (Q + completenessPermCalls (2 ^ 35)) ≤
-      completenessBound Q := by
+      completenessBoundVcv Q := by
   have hq : completenessQueries (2 ^ 35) ≤ 2 ^ 52 := by norm_num [completenessQueries]
   have hp : completenessPermCalls (2 ^ 35) ≤ 2 ^ 82 := by
     norm_num [completenessPermCalls, completenessQueries]
@@ -218,7 +219,7 @@ theorem completenessErrors_le (Q : ℕ) :
     exact_mod_cast Nat.add_le_add_left hq Q
   have hp' : ((Q + completenessPermCalls (2 ^ 35) : ℕ) : ℝ≥0∞) ≤ Q + 2 ^ 82 := by
     exact_mod_cast Nat.add_le_add_left hp Q
-  rw [completenessBound, rpmError, ENNReal.div_eq_inv_mul, ENNReal.inv_pow,
+  rw [completenessBoundVcv, rpmError, ENNReal.div_eq_inv_mul, ENNReal.inv_pow,
     mul_comm _ (_ ^ 2)]
   exact add_le_add (mul_le_mul' hq' missK_pow_le)
     (mul_le_mul' (pow_le_pow_left₀ bot_le hp' 2) le_rfl)
@@ -234,7 +235,7 @@ open Common (RandomPermutationOracles queryPermutation lazyRandomPermutationOrac
 
 /-- **Completeness holds** (in the random-permutation model), for the honest prover
 `LeanVM.Prover.prove`. -/
-theorem completeness_holds : Completeness := by
+theorem completeness_holds : CompletenessVcv := by
   intro B Q hB
   -- the statement's event
   let E : CompletenessChoice × Bool → Prop := fun z ↦ z.1.Valid ∧ z.2 = false

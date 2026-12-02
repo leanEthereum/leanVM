@@ -104,11 +104,11 @@ theorem assembleArray_eq (fns : List CompiledFunction) (logSize : ℕ) (h : logS
 /-- `KECCAK`'s read offsets in offset form: read cell `c` of the instruction `toLeanIsaInstruction` gives is at
 the frame offset `keccakInOff … c`. -/
 theorem keccakInOffset_gpow (m0 m1 m2 m3 tail b8 cap : ℕ) (c : Fin 13) :
-    keccakInputCellOffset ![addressOfIndex m0, addressOfIndex m1, addressOfIndex m2, addressOfIndex
-        m3] (addressOfIndex tail) (addressOfIndex b8) (addressOfIndex cap) c =
+    keccakInputCellOffset (quad (addressOfIndex m0) (addressOfIndex m1) (addressOfIndex m2)
+        (addressOfIndex m3)) (addressOfIndex tail) (addressOfIndex b8) (addressOfIndex cap) c =
       addressOfIndex (keccakInOff m0 m1 m2 m3 tail b8 cap c.val) := by
-  fin_cases c <;> simp [keccakInputCellOffset, keccakInOff, addressOfIndex, ← pow_add, ← pow_succ',
-      Nat.add_comm]
+  fin_cases c <;> simp [keccakInputCellOffset, keccakInOff, addressOfIndex, quad, ← pow_add,
+      ← pow_succ', Nat.add_comm]
 
 /-- `KECCAK`'s write offsets in offset form: written cell `k` is at `out + k`. -/
 theorem keccakOutOffset_gpow (out k : ℕ) : g ^ k * addressOfIndex out = addressOfIndex (out +

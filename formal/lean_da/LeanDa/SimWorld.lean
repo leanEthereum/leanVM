@@ -1,6 +1,7 @@
 module
 
 public import LeanDa.ReedSolomon
+public import LeanDa.Subspace
 public import PqDas.Defs
 public import Common.SimDefs
 public import Common.Duplex.Calls
@@ -72,28 +73,29 @@ theorem tensor_eq (z : Fin 13 → E) (u : Fin (2 ^ 13)) : tensor z u = ∏ j ∈
   rw [tensor, bitsOf, Finset.prod_filter]
 
 theorem novelX_eval (u : Fin (2 ^ 13)) (x : K) :
-    (novelX u).eval x = ∏ j ∈ bitsOf u, (normalizedSubspacePolynomial j).eval x := by
-  unfold novelX AdditiveNTT.Xⱼ normalizedSubspacePolynomial
+    (novelX u).eval x = ∏ j ∈ bitsOf u, normalizedSubspacePolynomial j x := by
+  unfold novelX AdditiveNTT.Xⱼ
   rw [eval_prod, bitsOf, Finset.prod_filter]
   refine Finset.prod_congr rfl fun i _ ↦ ?_
-  rw [eval_pow, Nat.getBit_eq_testBit]
+  rw [eval_pow, Nat.getBit_eq_testBit, normalizedSubspacePolynomial_eq_normalizedW]
   split_ifs <;> simp
 
 /-- The dual codeword of challenges `z_0 … z_12`: `∏_j (1 + z_j Ŵ_j(x))` on the domain. -/
 noncomputable def dualTensorAt (z : Fin 13 → E) (b : Fin (2 ^ 14)) : E :=
-  ∏ j : Fin 13, (1 + z j * ι ((normalizedSubspacePolynomial j).eval (point b)))
+  ∏ j : Fin 13, (1 + z j * ι (normalizedSubspacePolynomial j (point b)))
 
 /-- The challenges `z^(2^j)` of one challenge `z`. -/
 def powersOf (z : E) (j : Fin 13) : E := z ^ 2 ^ (j : ℕ)
 
 /-- The deployed dual codeword is that of the challenges `z^(2^j)`. -/
-theorem dualCodewordAt_eq (z : E) : dualCodewordAt z = dualTensorAt (powersOf z) := rfl
+theorem dualCodewordAt_eq (z : E) : dualCodewordAt z = dualTensorAt (powersOf z) :=
+  funext (dualCodewordAt_eq_prod z)
 
 /-- **The dual codeword is the encoding of the tensor**: `L(x) = Σ_u (⊗_j (1, z_j))_u Xᵤ(x)`. -/
 theorem dual_eq_sum (z : Fin 13 → E) (b : Fin (2 ^ 14)) :
     dualTensorAt z b = ∑ u, tensor z u * ι ((novelX u).eval (point b)) := by
   rw [dualTensorAt, Finset.prod_one_add, Finset.powerset_univ,
-    ← bitsOf_bijective.sum_comp fun t ↦ ∏ j ∈ t, z j * ι ((normalizedSubspacePolynomial j).eval (point b))]
+    ← bitsOf_bijective.sum_comp fun t ↦ ∏ j ∈ t, z j * ι (normalizedSubspacePolynomial j (point b))]
   refine Finset.sum_congr rfl fun u _ ↦ ?_
   rw [tensor_eq, novelX_eval, map_prod, ← Finset.prod_mul_distrib]
 
@@ -127,7 +129,7 @@ noncomputable def membershipPoly (w : Row) : E[X] :=
 
 theorem dot_dual_eq_sum (w : Row) (z : Fin 13 → E) :
     innerProduct (dualTensorAt z) w = ∑ u, novelCoeff w u * tensor z u := by
-  simp only [innerProduct, dual_eq_sum, Finset.sum_mul, novelCoeff]
+  simp only [innerProduct_eq_sum, dual_eq_sum, Finset.sum_mul, novelCoeff]
   rw [Finset.sum_comm]
   refine Finset.sum_congr rfl fun u _ ↦ Finset.sum_congr rfl fun b _ ↦ ?_
   ring
@@ -338,10 +340,10 @@ section
 namespace LeanDa
 
 /-- Uniform sampling of `K` through its bits. -/
-instance : SampleableType K := SampleableType.ofEquiv BF64.equivFin.symm
+instance : SampleableType K := SampleableType.ofEquiv LeanVM.Parameters.K.equivFin.symm
 
 /-- Uniform sampling of `E` limb by limb. -/
-instance : SampleableType E := SampleableType.ofEquiv (CompPoly.Extension.Ext.equivFn _).symm
+instance : SampleableType E := SampleableType.ofEquiv LeanVM.Parameters.E.equivFn.symm
 
 variable (H : List UInt8 → Common.DigestBytes)
 
@@ -396,7 +398,7 @@ theorem toBytes_eq_shift (a : K) :
   have ht8 : t < 8 := List.mem_range.mp ht
   refine UInt8.toNat_inj.mp ?_
   simp only [Nat.toUInt8, UInt8.toNat_ofNat', UInt64.toNat_toUInt8, UInt64.toNat_shiftRight,
-    Nat.toUInt64, UInt64.toNat_ofNat', LeanVM.Parameters.K.lane]
+    Nat.toUInt64, UInt64.toNat_ofNat']
   rw [Nat.mod_eq_of_lt (show 8 * t < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show 8 * t < 64 by omega)]
   rfl
 
@@ -422,7 +424,7 @@ def lanePerm {m : Type → Type} [Monad m] (π : KState → m KState) (L : Lanes
 
 /-- **A lane's bytes**, little endian. -/
 def laneBytes : K ≃ Vector UInt8 8 :=
-  BF64.equivFin.trans <| (finCongr (show 2 ^ 64 = 256 ^ 8 by norm_num)).trans <|
+  LeanVM.Parameters.K.equivFin.trans <| (finCongr (show 2 ^ 64 = 256 ^ 8 by norm_num)).trans <|
     finFunctionFinEquiv.symm.trans <|
       (Equiv.arrowCongr (Equiv.refl _) Common.uInt8EquivFin.symm).trans
         (arrayVectorEquivFin UInt8 8).symm
@@ -611,7 +613,7 @@ def lanesDrawEquiv : (Fin 3 → K) ≃ Draw where
     fin_cases a <;> rfl
   right_inv d := by
     obtain ⟨x, k⟩ := d
-    refine Prod.ext (CompPoly.Extension.Ext.ext fun i ↦ ?_) rfl
+    refine Prod.ext (LeanVM.Parameters.E.ext fun i ↦ ?_) rfl
     obtain ⟨i, hi⟩ := i
     have hi' : i < 2 := hi
     interval_cases i <;> rfl
@@ -739,6 +741,7 @@ theorem daDec_iff (iv : Common.DigestBytes) (x : KState) (r : Common.DigestBytes
 theorem nonceInput_lane0 (y : Lanes) (a : ℕ) :
     (nonceInput y a)[0] = (K.ofBits a).lane := by
   have h : limb (LeanVM.Protocol.Verifier.eOfNat a) 0 = K.ofBits a := by
+    rw [LeanVM.Protocol.Verifier.eOfNat, LeanVM.Parameters.ofK_def]
     rfl
   simp [nonceInput, duplexInput, rateLanes, rateWords, h]
 
@@ -953,7 +956,7 @@ theorem testBit_kBytes (a : K) {t j : ℕ} (ht : t < 8) (hj : j < 8) :
 
 theorem kBytes_injective : Function.Injective LeanVM.Parameters.K.toBytes := by
   intro a b h
-  apply BF64.ext
+  apply LeanVM.Parameters.K.ext
   apply BitVec.eq_of_toNat_eq
   refine Nat.eq_of_testBit_eq fun i ↦ ?_
   by_cases hi : i < 64
@@ -981,7 +984,7 @@ theorem eBytes_injective : Function.Injective LeanVM.Parameters.E.toBytes := by
   intro x y h
   unfold LeanVM.Parameters.E.toBytes at h
   obtain ⟨h0, h1⟩ := List.append_inj h (by rw [length_kBytes, length_kBytes])
-  refine CompPoly.Extension.Ext.ext fun i ↦ ?_
+  refine LeanVM.Parameters.E.ext fun i ↦ ?_
   fin_cases i
   · exact kBytes_injective h0
   · exact kBytes_injective h1
@@ -1181,16 +1184,22 @@ theorem encodeMatrix_firstHalf {r : ℕ} (c : Fin (r * 128) → Cell) (h : ∀ i
     Fin.ext (by simp only; omega)
   rw [h1, h2, pos_posRow_posCell]
 
+/-- LeanDA's erasure code encodes by `encodeMatrix`. -/
+theorem leanDaErasureCode_encode {r : ℕ} (msg : Fin r → Payload) :
+    (leanDaErasureCode r).encode msg = encodeMatrix msg := by
+  -- By rewriting: a check by `rfl` would unfold the encoding's sums.
+  rw [leanDaErasureCode]
+
 /-- A matrix is a codeword when every row is. -/
 theorem mem_code_iff {r : ℕ} (c : Fin (r * 128) → Cell) :
     c ∈ (leanDaErasureCode r).code ↔ ∀ i, matrixRow c i ∈ rsCode := by
   constructor
   · rintro ⟨msg, rfl⟩ i
-    change matrixRow (encodeMatrix msg) i ∈ rsCode
-    rw [rowOf_encodeMatrix]
+    rw [leanDaErasureCode_encode, rowOf_encodeMatrix]
     exact encodeRow_mem _
   · intro h
-    exact ⟨fun i ↦ firstHalf (matrixRow c i), encodeMatrix_firstHalf c h⟩
+    exact ⟨fun i ↦ firstHalf (matrixRow c i), by
+      rw [leanDaErasureCode_encode, encodeMatrix_firstHalf c h]⟩
 
 /-! ## The membership test -/
 
@@ -1213,13 +1222,9 @@ theorem membershipCheckOpt_of_mem_code {r : ℕ} {c : Fin (r * 128) → Cell}
   | none => exact (membershipCheckOpt_none c).mpr h
   | some z => exact h z
 
-theorem card_K : Fintype.card K = 2 ^ 64 := by
-  rw [← Nat.card_eq_fintype_card]
-  exact BF64.nat_card_bf64
+theorem card_K : Fintype.card K = 2 ^ 64 := LeanVM.Parameters.K.card
 
-theorem card_E : Fintype.card E = 2 ^ 128 := by
-  rw [← Nat.card_eq_fintype_card, CompPoly.Extension.Ext.nat_card_ext]
-  norm_num [LeanVM.Parameters.eParams]
+theorem card_E : Fintype.card E = 2 ^ 128 := LeanVM.Parameters.E.card
 
 /-! ### The label the nonce search selects
 
@@ -1294,8 +1299,7 @@ theorem mem_code_of_forall_check {r : ℕ} {c : Fin (r * 128) → Cell}
   exact hz₀ ((membershipCheck_iff z₀ c).mp (h z₀) i)
 
 /-- A `K` word's lane determines it (the proof of work's lane). -/
-theorem lane_injective : Function.Injective K.lane := fun _ _ h ↦
-  BF64.toBitVec_injective (congrArg UInt64.toBitVec h)
+theorem lane_injective : Function.Injective K.lane := LeanVM.Parameters.K.lane_injective
 
 /-- **Valid proofs of work**: at most `2^54` of the `2^64` lanes have `10` low zero bits. -/
 theorem card_valid_le :

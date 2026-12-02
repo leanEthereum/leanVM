@@ -10,12 +10,11 @@ module
 public import Statement.LeanVm
 public import LeanVM.Facts.Verifier
 public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 public import LeanVM.Protocol.EndToEnd.Front.PubPhase
 public import LeanVM.Guest.JumpTable
 public import Statement.LeanVmGuest
 public import LeanVM.Facts.Guest
+public import Common.RandomPermutation
 
 /-!
 # The run's start

@@ -47,7 +47,7 @@ choice (`decoderFlatD_encode`). That it runs no verifier, only the machine
   statement `s` under the deployed IV, `s` of the guest's shape, while no
   execution is extracted from the proof and the adversary's transcript, or the extracted one does
   not decode to the deployed IV, `s` and a witness holding it, nor give a Keccak-256 collision
-  among `collisionCandidates`, with probability at most the bound of `KnowledgeSoundness`.
+  among `collisionCandidates`, with probability at most the bound of `KnowledgeSoundnessVcv`.
 * `decode_binds`: a consumer whose statement `s₀` (its deferred claim of the bytecode's shape) has,
   under the IV
   `iv`, the public input's digest learns that the decoded IV and statement are `iv` and `s₀`,

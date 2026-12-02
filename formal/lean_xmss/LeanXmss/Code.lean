@@ -1,6 +1,7 @@
 module
 
 public import LeanXmss.Scheme
+public import Common.SequenceFin
 
 @[expose] public section
 
@@ -84,19 +85,19 @@ theorem weight_pow (B : Nat) :
   rw [h1, Finset.prod_univ_sum, Fintype.piFinset_univ]
   apply Finset.sum_congr rfl
   intro x _
-  rw [Finset.prod_pow_eq_pow_sum]
-  rfl
+  rw [Finset.prod_pow_eq_pow_sum, Common.digitSum_eq_sum]
 
 /-- The number of digit words of sum `s`. -/
 def codeCount (s : Nat) : Nat := (Finset.univ.filter (fun x : Encoding => digitSum x = s)).card
 
 theorem sum_lt_175 (x : Encoding) : digitSum x < 175 := by
-  have : digitSum x ≤ ∑ _i : ChainIndex, 3 :=
-    Finset.sum_le_sum (fun i _ => Nat.le_of_lt_succ (x i).isLt)
-  simp only [Finset.sum_const, Finset.card_univ, smul_eq_mul] at this
+  rw [Common.digitSum_eq_sum]
+  refine lt_of_le_of_lt (Finset.sum_le_sum (g := fun _ : ChainIndex => 3)
+    (fun i _ => Nat.le_of_lt_succ (x i).isLt)) ?_
+  simp only [Finset.sum_const, Finset.card_univ, smul_eq_mul]
   have hcard : Fintype.card ChainIndex = 58 := by simp [chainCount]
-  rw [hcard] at this
-  omega
+  rw [hcard]
+  decide
 
 set_option maxRecDepth 100000 in
 theorem sum_encoding_pow (B : Nat) :

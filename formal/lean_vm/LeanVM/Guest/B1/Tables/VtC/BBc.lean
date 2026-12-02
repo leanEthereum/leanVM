@@ -202,9 +202,7 @@ theorem vtB_fresh (hl : args.length = 21) {xs w : List E} (hxl : xs.length = 4)
     have h1 : S4.absorb (σ (.n (val% «verify_tables» "x@5"))) dsObserve =
         ⟨capOf S4.perm, [(σ (.n (val% «verify_tables» "x@5")), dsObserve)]⟩ := by
       simp [Fs.absorb, hS4d, rateScalars]
-    rw [vtBcF, hS4, hw3]
-    show (S4.absorb (σ (.n (val% «verify_tables» "x@5"))) dsObserve).absorbAll [σ (.n (val% «verify_tables» "x@6")), σ (.n (val% «verify_tables» "x@7"))] dsObserve = S7
-    rw [h1, absorbAll_short _ _ _ (by simp)]
+    rw [vtBcF, hS4, hw3, Fs.absorbAll_cons, h1, absorbAll_short _ _ _ (by simp)]
     rfl
   have hin2 : ([.n (val% «verify_tables» "rate[0]@2"), .n (val% «verify_tables» "rate[1]@2"), .n (val% «verify_tables» "rate[2]@2"), .n (val% «verify_tables» "rate[3]@2"), .n (val% «verify_tables» "rate[4]@2"), .n (val% «verify_tables» "rate[5]@2"), .n (val% «verify_tables» "rate[6]@2"), .n (val% «verify_tables» "rate[7]@2"), .n (val% «verify_tables» "nxt[8]@1"),
       .n (val% «verify_tables» "nxt[9]@1"), .n (val% «verify_tables» "nxt[10]@1"), .n (val% «verify_tables» "nxt[11]@1"), .n (val% «verify_tables» "nxt[12]@1")] : List V).map σ = rateOf S7.pend ++ S7.cap := by

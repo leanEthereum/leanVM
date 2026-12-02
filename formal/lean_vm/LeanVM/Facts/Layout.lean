@@ -9,6 +9,8 @@ module
 
 public import Statement.Verifier.Layout
 import LeanVM.ToMathlib.List
+import Mathlib.Tactic.Ring
+import Common.FieldBridge
 
 /-!
 # The stack's layout

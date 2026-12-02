@@ -35,7 +35,7 @@ def toLeanIsaInstructionFast : OffsetInstruction → LeanIsaInstruction
   | .deref o1 o2 o3 mode => .deref (gpowFast o1) (gpowFast o2) (gpowFast o3) mode
   | .jump oc od of => .jump (gpowFast oc) (gpowFast od) (gpowFast of)
   | .keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd outCells =>
-      .keccak ![gpowFast m0, gpowFast m1, gpowFast m2, gpowFast m3]
+      .keccak (quad (gpowFast m0) (gpowFast m1) (gpowFast m2) (gpowFast m3))
           (gpowFast tail) (gpowFast b8) (gpowFast cap) (gpowFast out)
         inOdd outOdd outCells
 

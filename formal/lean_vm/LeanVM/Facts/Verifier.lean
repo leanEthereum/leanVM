@@ -10,8 +10,6 @@
 module
 
 public import Statement.Field
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 public import Statement.Fast.Keccak
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Statement.Verifier.Lib

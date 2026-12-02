@@ -59,18 +59,18 @@ encoding, nothing where it fails. -/
 theorem extractorFlatD_encode (prog : LeanIsaProgram) (input : PublicInput) (T : OracleQueryLog)
     (π : Proof) :
     (extractorFlatD Dict.empty
-        (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray).2 =
+        (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray).2 =
       match transcriptExtractor prog input T π with
       | some t => CostMachine.encode t
       | none => [] := by
-  have h := extractF_eq prog input (permutationQueries T) π
+  have h := extractF_eq prog input (permutationQueriesVcv T) π
   unfold extractF at h
-  change _ = match extractL prog input (permutationQueries T) π with
+  change _ = match extractL prog input (permutationQueriesVcv T) π with
     | some t => CostMachine.encode t
     | none => []
   rw [extractorFlatD, readExtractorInput_encode, ← h]
   dsimp only
-  rcases extractFD Dict.empty prog input (permutationQueries T) π with ⟨d, _ | t⟩
+  rcases extractFD Dict.empty prog input (permutationQueriesVcv T) π with ⟨d, _ | t⟩
   · rfl
   · exact flatExecution_eq t
 

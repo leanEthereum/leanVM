@@ -23,10 +23,10 @@ route is the leanXMSS one (`XmssSecurity/Rpm.lean`):
   `Sphincs/ModelRpm.lean`): `crateScheme_romBoundAdv`;
 * `Common.SufCma.stronglyUnforgeable_of_romBoundAdv` moves it to the random-permutation model, the
   worst-case permutation calls of key generation, the signer and the verifier
-  (`Common.SphincsCost`, stated for the statement's scheme and read back on the crate's copy
+  (`Common.SphincsCost`, stated for VCVio's scheme and read back on the crate's copy
   through the maps, `crate_keygen_cost`, `crate_sign_cost`, `crate_verify_cost`) keeping the
   indifferentiability term below one unit: `crateScheme_stronglyUnforgeableAdv`;
-* the statement's game is the crate's copy's against the adversary read through the maps
+* VCVio's game is the crate's copy's against the adversary read through the maps
   (`Transport.forgeryGame_eq`), which neither adds a call of `π` or `π⁻¹` nor a signing request
   (`mapAdversary_cost`): `stronglyUnforgeableAdv_of_model`.
 -/
@@ -88,8 +88,8 @@ local notation "σ" => schemeHashOverPermutation
 theorem crate_keygen_cost (seed : FORS.MasterSeed) :
     QueryCostAtMost (crateScheme.overPermutation.generateKeys seed) permutationCallCost
       SphincsCost.KeyGenerationAndSigning.keygenCost := by
-  have h := SphincsCost.sufCmaScheme_generateKeys_cost seed
-  have heq : RandomPermutationModel.sufCmaScheme.generateKeys seed =
+  have h := SphincsCost.sufCmaSchemeVcv_generateKeys_cost seed
+  have heq : RandomPermutationModel.sufCmaSchemeVcv.generateKeys seed =
       (fun keys ↦ (ofModelPublicKey keys.1, keys.2)) <$>
         crateScheme.overPermutation.generateKeys seed :=
     (simulateQ_crateKeygen seed).symm
@@ -99,8 +99,8 @@ theorem crate_keygen_cost (seed : FORS.MasterSeed) :
 theorem crate_sign_cost (seed : FORS.MasterSeed) (message : FORS.Message) :
     QueryCostAtMost (crateScheme.overPermutation.sign seed message) permutationCallCost
       SphincsCost.KeyGenerationAndSigning.signCost := by
-  have h := SphincsCost.sufCmaScheme_sign_cost seed message
-  have heq : RandomPermutationModel.sufCmaScheme.sign seed message =
+  have h := SphincsCost.sufCmaSchemeVcv_sign_cost seed message
+  have heq : RandomPermutationModel.sufCmaSchemeVcv.sign seed message =
       Option.map ofModelSignature <$> crateScheme.overPermutation.sign seed message :=
     (simulateQ_crateSign seed message).symm
   rw [heq] at h
@@ -109,9 +109,9 @@ theorem crate_sign_cost (seed : FORS.MasterSeed) (message : FORS.Message) :
 theorem crate_verify_cost (publicKey : FORS.PublicKey) (forgery : FORS.Forgery) :
     QueryCostAtMost (crateScheme.overPermutation.verify publicKey forgery) permutationCallCost
       SphincsCost.Verification.verifyCost := by
-  have h := SphincsCost.sufCmaScheme_verify_cost (ofModelPublicKey publicKey)
+  have h := SphincsCost.sufCmaSchemeVcv_verify_cost (ofModelPublicKey publicKey)
     ⟨forgery.message, ofModelSignature forgery.signature⟩
-  have heq : RandomPermutationModel.sufCmaScheme.verify (ofModelPublicKey publicKey)
+  have heq : RandomPermutationModel.sufCmaSchemeVcv.verify (ofModelPublicKey publicKey)
       ⟨forgery.message, ofModelSignature forgery.signature⟩ =
       crateScheme.overPermutation.verify publicKey forgery := by
     have hv := (simulateQ_verify (ofModelPublicKey publicKey) forgery.message
@@ -131,9 +131,9 @@ theorem crateScheme_stronglyUnforgeableAdv {c : ℕ} (h : AdvBound c) :
     crate_keygen_cost (fun seed message ↦ crate_sign_cost seed message) crate_verify_cost
     SphincsCost.total_le
 
-/-! ## The statement's scheme, through the maps -/
+/-! ## VCVio's scheme, through the maps -/
 
-/-- The map of an adversary against the statement's scheme to one against the crate's copy adds
+/-- The map of an adversary against VCVio's scheme to one against the crate's copy adds
 no call of `π` or `π⁻¹` and no signing request: each query is forwarded, a signing answer read
 through the map. -/
 theorem mapAdversary_cost {PK₁ PK₂ Req Resp₁ Resp₂ F₁ F₂ : Type} (pkMap : PK₁ → PK₂)
@@ -148,11 +148,11 @@ theorem mapAdversary_cost {PK₁ PK₂ Req Resp₁ Resp₂ F₁ F₂ : Type} (pk
   · exact (isWeightBound_query _ _).mono le_rfl
   · exact isWeightBound_map _ ((isWeightBound_query _ _).mono le_rfl)
 
-/-- **The statement's leanSPHINCS at the adversary's own count**, from the model's: the
-statement's game is the crate's copy's against the mapped adversary, which makes the same calls of
+/-- **VCVio's leanSPHINCS at the adversary's own count**, from the model's: VCVio's
+game is the crate's copy's against the mapped adversary, which makes the same calls of
 `π` and `π⁻¹` and the same signing requests. -/
 theorem stronglyUnforgeableAdv_of_model {c : ℕ} (h : AdvBound c) :
-    StronglyUnforgeable RandomPermutationModel.sufCmaScheme signatureLimit (c + 1) 127 := by
+    StronglyUnforgeable RandomPermutationModel.sufCmaSchemeVcv signatureLimit (c + 1) 127 := by
   intro q main hq hn
   have hgame := Transport.forgeryGame_eq crateScheme limitedScheme
     ofModelPublicKey id (Option.map ofModelSignature) toModelForgery rfl
@@ -166,9 +166,9 @@ theorem stronglyUnforgeableAdv_of_model {c : ℕ} (h : AdvBound c) :
       _ pk (hq (ofModelPublicKey pk)))
     (fun pk ↦ mapAdversary_cost ofModelPublicKey (Option.map ofModelSignature) toModelForgery main
       _ pk (hn (ofModelPublicKey pk)))
-  have hlimit := Transport.forgeryGame_winningCondition_congr RandomPermutationModel.sufCmaScheme
+  have hlimit := Transport.forgeryGame_winningCondition_congr RandomPermutationModel.sufCmaSchemeVcv
     limitedScheme.winningCondition (fun log forgery hlen ↦ by
-      simp [limitedScheme, RandomPermutationModel.sufCmaScheme, hlen]) main hn
+      simp [limitedScheme, RandomPermutationModel.sufCmaSchemeVcv, hlen]) main hn
   rw [forgeryGame_overPermutation, ← hgame] at key
   rw [← hlimit]
   exact key

@@ -2,6 +2,7 @@ module
 
 public import Common.CostCombinators
 public import Statement.LeanSphincs
+public import Common.SufCma
 import VCVio.EvalDist.List
 
 @[expose] public section
@@ -412,21 +413,21 @@ theorem total_le : keygenCost + signatureLimit * signCost + verifyCost ≤ 2 ^ 1
     encodingAttemptLimit, forsTreeCount, forsTreeHeight, layerCount]
   norm_num
 
-/-- The statement's key generation (`Sphincs.RandomPermutationModel.sufCmaScheme`). -/
-theorem sufCmaScheme_generateKeys_cost (seed : MasterSeed) :
-    QueryCostAtMost (RandomPermutationModel.sufCmaScheme.generateKeys seed) permutationCallCost
+/-- Key generation of VCVio's scheme (`Sphincs.RandomPermutationModel.sufCmaSchemeVcv`). -/
+theorem sufCmaSchemeVcv_generateKeys_cost (seed : MasterSeed) :
+    QueryCostAtMost (RandomPermutationModel.sufCmaSchemeVcv.generateKeys seed) permutationCallCost
       keygenCost :=
   keygenFromSeed_cost seed
 
-/-- The statement's signer, on one message. -/
-theorem sufCmaScheme_sign_cost (secretKey : SecretKey) (message : Message) :
-    QueryCostAtMost (RandomPermutationModel.sufCmaScheme.sign secretKey message)
+/-- The signer of VCVio's scheme, on one message. -/
+theorem sufCmaSchemeVcv_sign_cost (secretKey : SecretKey) (message : Message) :
+    QueryCostAtMost (RandomPermutationModel.sufCmaSchemeVcv.sign secretKey message)
       permutationCallCost signCost :=
   sign_cost _ _
 
-/-- The statement's verifier. -/
-theorem sufCmaScheme_verify_cost (publicKey : Sphincs.PublicKey) (forgery : Forgery) :
-    QueryCostAtMost (RandomPermutationModel.sufCmaScheme.verify publicKey forgery)
+/-- The verifier of VCVio's scheme. -/
+theorem sufCmaSchemeVcv_verify_cost (publicKey : Sphincs.PublicKey) (forgery : Forgery) :
+    QueryCostAtMost (RandomPermutationModel.sufCmaSchemeVcv.verify publicKey forgery)
       permutationCallCost verifyCost :=
   verify_cost _ _ _
 

@@ -8,6 +8,7 @@
 
 module
 
+public import Common.FieldBridge
 import LeanVM.Parameters.Field
 public import Mathlib.Algebra.Polynomial.BigOperators
 public import Mathlib.Algebra.CharP.Two

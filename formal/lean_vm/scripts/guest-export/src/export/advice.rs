@@ -159,7 +159,7 @@ pub fn data_files() -> Vec<File> {
             for (k, part) in body.chunks(HINTS_PER_DEF).enumerate() {
                 parts.push(format!("adviceFn{j}p{k}"));
                 defs.push_str(&format!(
-                    "/-- `{name}`: its hints by pc, part {k}. -/\ndef adviceFn{j}p{k} : List (ℕ × List Hint) :=\n  [{}]\n\n",
+                    "/-- `{name}`: its hints by pc, part {k}. -/\ndef adviceFn{j}p{k} : List (Nat × List Hint) :=\n  [{}]\n\n",
                     part.join(",\n    ")
                 ));
                 if defs.len() >= HINT_MODULE_BYTES {
@@ -170,7 +170,7 @@ pub fn data_files() -> Vec<File> {
         };
         // A function in parts has its record in `AdviceHints`, which imports every part.
         let record = format!(
-            "/-- `{name}`: its entry, length and hints by pc. -/\ndef adviceFn{j} : ℕ × ℕ × List (ℕ × List Hint) :=\n  ({entry}, {len}, {list})\n\n"
+            "/-- `{name}`: its entry, length and hints by pc. -/\ndef adviceFn{j} : Nat × Nat × List (Nat × List Hint) :=\n  ({entry}, {len}, {list})\n\n"
         );
         if body.len() <= HINTS_PER_DEF {
             defs.push_str(&record);
@@ -191,9 +191,9 @@ pub fn data_files() -> Vec<File> {
         "The guest's advice of `LeanVM/Guest/Data/Advice.lean` as data: `main`'s frame size and the\n  compiler's hints by pc, each function's with its entry and length, in layout order.",
         &imports.join("\n"),
     ) + &split_records + &format!(
-        "/-- `main`'s frame size. -/\ndef adviceMainFrame : ℕ := {main_frame}\n\n\
-         /-- The functions' hints, in layout order. -/\ndef adviceFns : List (ℕ × ℕ × List (ℕ × List Hint)) := [{}]\n\n\
-         /-- The hints by pc. -/\ndef adviceHints : List (ℕ × List Hint) := (adviceFns.map (·.2.2)).flatten\n\n\
+        "/-- `main`'s frame size. -/\ndef adviceMainFrame : Nat := {main_frame}\n\n\
+         /-- The functions' hints, in layout order. -/\ndef adviceFns : List (Nat × Nat × List (Nat × List Hint)) := [{}]\n\n\
+         /-- The hints by pc. -/\ndef adviceHints : List (Nat × List Hint) := (adviceFns.map (·.2.2)).flatten\n\n\
          end\nend LeanVM.Guest.Data\n",
         names.join(", ")
     );

@@ -25,8 +25,8 @@ env:
   LEAN_ABORT_ON_PANIC: "1"
 
 jobs:
-  # The statement: definitions and end statements only (`Statement/`), what every other job proves, and the
-  # `@[csimp]` lemmas of `fast_fields/`, which it requires.
+  # The statement: definitions and end statements only (`Statement/`), what every other job proves. It
+  # requires no package and imports only `Std`, beside Lean's prelude.
   statement:
     runs-on: ubuntu-latest
     steps:
@@ -43,31 +43,28 @@ jobs:
         run: cargo run --release --manifest-path scripts/guest-export/Cargo.toml -- .
       - name: Forbid proof escapes
         run: |
-          python3 -I formal/tools/escape-scan.py formal/Statement formal/fast_fields
+          python3 -I formal/tools/escape-scan.py formal/Statement
       # No lakefile sets an option that skips the kernel (`debug.skipKernelTC`, any `debug.` option), read
-      # as TOML so that no escape hides one, and no project's lakefile is Lean (`lakefile-scan.py`).
-      - name: Forbid kernel-skipping options in the lakefiles
+      # as TOML so that no escape hides one, no project's lakefile is Lean, and the statement requires no
+      # package (`lakefile-scan.py`).
+      - name: Forbid kernel-skipping options in the lakefiles, and the statement's requirements
         run: |
           bash formal/tools/test-lakefile-scan.sh
           python3 -I formal/tools/lakefile-scan.py formal
-      # The statement imports Mathlib, VCVio, CompPoly, `fast_fields` and itself, nothing of the proofs (and `fast_fields` only Mathlib, CompPoly and itself), and
-      # `import all` only of its own generated data (`Statement.Data`); an indented import line counts too.
-      - name: Keep the statement apart from the proofs
+      # The statement imports `Std` (beside Lean's prelude) and itself, nothing of the proofs or of any library, and
+      # `import all` only of its own generated data (`Statement.Data`), read as Lean reads a header.
+      - name: Keep the statement apart from the proofs and the libraries
         run: |
-          ! grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake formal/Statement \
-              | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields|Statement)\.|all[[:space:]]+Statement\.Data\.)' &&
-          ! grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake formal/fast_fields \
-              | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(Mathlib|CompPoly|FastFields)\.'
+          bash formal/tools/test-import-scan.sh
+          python3 -I formal/tools/import-scan.py formal/Statement --allow Std. Statement. --allow-all Statement.Data.
       - name: Restore the Lake build
         id: lake-cache
         uses: actions/cache/restore@v4
         with:
           path: |
             formal/Statement/.lake
-            !formal/Statement/.lake/packages/mathlib/.lake
-            formal/fast_fields/.lake/build
-          key: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Statement/lean-toolchain', 'formal/Statement/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
-          restore-keys: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Statement/lean-toolchain', 'formal/Statement/lake-manifest.json', 'formal/*/lakefile.*') }}-
+          key: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Statement/lean-toolchain', 'formal/Statement/lake-manifest.json', 'formal/Statement/lakefile.toml') }}-${{ hashFiles('formal/Statement/**/*.lean') }}
+          restore-keys: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Statement/lean-toolchain', 'formal/Statement/lake-manifest.json', 'formal/Statement/lakefile.toml') }}-
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/Statement
@@ -76,7 +73,7 @@ jobs:
           test: false
           lint: false
           use-github-cache: false
-          use-mathlib-cache: auto
+          use-mathlib-cache: false
       # Lean keeps its huge-page heap: `lake-build.py` disables transparent huge pages unless faults compact in the background.
       - name: Huge pages without synchronous compaction
         run: echo defer | sudo tee /sys/kernel/mm/transparent_hugepage/defrag
@@ -91,8 +88,6 @@ jobs:
         with:
           path: |
             formal/Statement/.lake
-            !formal/Statement/.lake/packages/mathlib/.lake
-            formal/fast_fields/.lake/build
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
 
   common:
@@ -101,7 +96,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Forbid proof escapes
         run: |
-          python3 -I formal/tools/escape-scan.py formal/common
+          python3 -I formal/tools/escape-scan.py formal/common formal/fast_fields
+      - name: Keep fast_fields to Mathlib, CompPoly and itself
+        run: python3 -I formal/tools/import-scan.py formal/fast_fields --allow Mathlib. CompPoly. FastFields.
       # Restored on every run; saved only from main (below), so a pull request's runs write no cache.
       - name: Restore the Lake build
         id: lake-cache

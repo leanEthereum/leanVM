@@ -33,7 +33,7 @@ def mleA (t : Array E) (point : List E) : E :=
 def mleK (t : Array K) (point : List E) : E := mleA (t.map ofK) point
 
 /-- `Σ_{i < n} f i`, as a loop. -/
-def sumRange (n : ℕ) (f : ℕ → E) : E := Nat.fold n (fun i _ acc ↦ acc + f i) 0
+def sumRange (n : Nat) (f : Nat → E) : E := Nat.fold n (fun i _ acc ↦ acc + f i) 0
 
 end LeanVM.Prover
 

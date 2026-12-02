@@ -110,12 +110,12 @@ def main(check=False):
                  '(`tie`), its frame size its own (`fsEq`). -/\n\nnamespace LeanVM.Guest\n\npublic section\n\n')
         for k in ks:
             j = adv[name[k]]
-            a.append(f'abbrev Fn.«{k}».advice := Data.adviceFn{j}\nabbrev Fn.«{k}».idx : ℕ := {j}\n'
+            a.append(f'abbrev Fn.«{k}».advice := Data.adviceFn{j}\nabbrev Fn.«{k}».idx : Nat := {j}\n'
                      f'theorem Fn.«{k}».advAt : Data.adviceFns[idx]? = some advice := by\n'
                      f'  rw [show idx = {ADV_S * (j // ADV_S)} + {j % ADV_S} from rfl, ← List.getElem?_drop, '
                      f'CoreMode.AdvDrop.d{j // ADV_S}]; rfl\n')
             if k in jt0:
-                a.append(f'abbrev Fn.«{k}».jt0 : ℕ := {jt0[k]}\n')
+                a.append(f'abbrev Fn.«{k}».jt0 : Nat := {jt0[k]}\n')
             if j in link:
                 c.append(f'theorem Fn.«{k}».code_mem : code ∈ Data.functions := Checked.code{j} ▸ End.fnOf_mem (by decide)\n')
             if tied(j):

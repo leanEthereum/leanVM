@@ -6,10 +6,12 @@ import Common.WithHash
 `XmssSecurity.leanXmss_rpm_security` (`XmssSecurity/Rpm.lean`) proves
 `LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable` (`Statement/LeanXmss.lean`): in the
 random-permutation model, an adversary that itself makes at most `q` calls of `π` and `π⁻¹` and at
-most `lifetime = 2^32` signing requests forges with probability at most `(q + 2^10) · 2^-127`; key
+most `lifetime = 2^32` signing requests forges with probability at most `(q + 2^10) / 2^127`; key
 generation, the signer's hashing (its randomizer grinding included) and the forgery's verification
 are not charged to `q`. Its proof passes through the random-oracle model at the adversary's own
-count (`leanXmss_rom_adversary_bound`, a step). -/
+count (`leanXmss_rom_adversary_bound`, a step), then VCVio's game
+(`leanXmss_rpm_security_vcv`), which the statement's is once read in VCVio
+(`Rpm.SufCma.stronglyUnforgeable_of_vcv`). -/
 
 example : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable :=
     XmssSecurity.leanXmss_rpm_security

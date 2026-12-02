@@ -10,6 +10,7 @@ module
 
 public import Statement.LeanVmGuestProver
 public import LeanVM.Facts.BytecodeShape
+public import Common.RandomPermutation
 
 namespace LeanVM.Guest.Batch
 

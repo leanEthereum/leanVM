@@ -190,8 +190,11 @@ def _root_.LeanVM.Protocol.Verifier.BytecodeClaim.HoldsWithShape (bytecode : Lis
 
 Each of `NodeRelation`'s conditions, with what it reads, then the relation. -/
 
+/-- `l₁` is a sub-multiset of `l₂`: some permutation of `l₁` is a sublist of `l₂`. -/
+def IsSubMultiset {α : Type} (l₁ l₂ : List α) : Prop := ∃ l : List α, l.Perm l₁ ∧ l.Sublist l₂
+
 /-- **Every signature claim is held**: every raw signature verifies its claim (at any leaf
-index), and the declared leanXMSS claims are a sub-multiset (`List.Subperm`) of the raw signatures'
+index), and the declared leanXMSS claims are a sub-multiset (`IsSubMultiset`) of the raw signatures'
 claims and the entries of the children's statements' lists: a claim declared `n` times is held `n`
 times, each raw signature or child's entry holding one (`main`, `child_claims`,
 `child_claims_mono`, `lean_ethereum.py`: each declared claim has a coverage slot of its own, written
@@ -199,9 +202,9 @@ once, and each holder writes one slot); likewise for leanSPHINCS. -/
 def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
   (∀ raw ∈ witness.xmssSignatures, LeanXmss.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∧
   (∀ raw ∈ witness.sphincsSignatures, Sphincs.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∧
-  statement.claims.xmss.Subperm (witness.xmssSignatures.map (·.1) ++
+  IsSubMultiset statement.claims.xmss (witness.xmssSignatures.map (·.1) ++
     (witness.children.map (·.statement.claims.xmss)).flatten) ∧
-  statement.claims.sphincs.Subperm (witness.sphincsSignatures.map (·.1) ++
+  IsSubMultiset statement.claims.sphincs (witness.sphincsSignatures.map (·.1) ++
     (witness.children.map (·.statement.claims.sphincs)).flatten)
 
 /-- **The matrix opens the DA claim `⟨root, z⟩`** (`da_verify`, `lean_ethereum.py`): `1` to
@@ -316,37 +319,39 @@ end LeanVM.Guest
 namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
-open scoped ENNReal
 
 /-- Each child's fresh and carried bytecode claims hold. -/
 def ChildBytecodeClaimsHold (bytecode : List K) (children : List ChildClaims) : Prop :=
   ∀ child ∈ children, child.freshClaim.HoldsWithShape bytecode ∧ child.carriedClaim.HoldsWithShape bytecode
 
-/-- A batching adversary: children and hints. -/
-abbrev BatchingAdversary : Type :=
-  OracleComp Common.RandomPermutationOracles (List ChildClaims × BatchingHints)
+/-- A batching adversary: a computation of the model (`Rpm.RpmComp`) that outputs children and
+hints. -/
+abbrev BatchingAdversary : Type := Rpm.RpmComp (List ChildClaims × BatchingHints)
 
-/-- **The batching game**: the adversary's children and hints, then `batchWith` over `π` on them,
-for the guest program's bytecode; the children and the claim deferred. -/
+/-- **The batching game**: the adversary's children and hints, then `batchWith` over `π`
+(`Rpm.queryPermutation`) on them, for the guest program's bytecode; the children and the claim
+deferred. -/
 def batchingGame (adversary : BatchingAdversary) :
-    OracleComp Common.RandomPermutationOracles (List ChildClaims × Option BytecodeClaim) := do
+    Rpm.RpmComp (List ChildClaims × Option BytecodeClaim) := do
   let (children, hints) ← adversary
-  let deferred ← batchWith Common.queryPermutation (Nat.log2 (bytecodeWords guestProgram).length)
+  let deferred ← batchWith Rpm.queryPermutation (Nat.log2 (bytecodeWords guestProgram).length)
     children hints
   pure (children, deferred)
 
+open Classical in
 /-- **The batching in the random-permutation model**: for an adversary of at most `Q` queries to `π`
-and `π⁻¹` (its coins free), the batching defers a claim that holds of the guest program's bytecode
-while a child's claim is false with probability at most
-`(Q + 2^9) · 2^-125 + 5 (Q + 2^9)² · 2^-256`. -/
+and `π⁻¹` on every path (`Rpm.permutationCallCost`, its coins free), against the lazily sampled
+permutation, the batching defers a claim that holds of the guest program's bytecode while a child's
+claim is false with probability at most `(Q + 2^9) / 2^125 + 5 (Q + 2^9)² / 2^256`. The event is
+decided classically. -/
 def BatchingSound : Prop :=
   let bytecode := bytecodeWords guestProgram
-  ∀ (adversary : BatchingAdversary) (Q : ℕ),
-    Common.QueryCostAtMost adversary Common.permutationCallCost Q →
-    Pr{let (children, deferred) ← Common.runWithRandomPermutation (batchingGame adversary)}[
-      (∃ claim ∈ deferred, claim.HoldsWithShape bytecode) ∧ ¬ ChildBytecodeClaimsHold bytecode children] ≤
-      (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
-        5 * (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+  ∀ (adversary : BatchingAdversary) (Q : Nat),
+    adversary.QueryCostAtMost Rpm.permutationCallCost Q →
+    Rpm.Pr (Rpm.run (batchingGame adversary))
+        (fun outcome ↦ (∃ claim ∈ outcome.2, claim.HoldsWithShape bytecode) ∧
+          ¬ ChildBytecodeClaimsHold bytecode outcome.1) ≤
+      ((Q : Rat) + 2 ^ 9) / 2 ^ 125 + 5 * ((Q : Rat) + 2 ^ 9) ^ 2 / 2 ^ 256
 
 end LeanVM.Guest.Batch
 
@@ -388,7 +393,7 @@ instance : Encode Decoding := .via fun d ↦ (d.iv, d.statement, d.witness)
 /-- **The decoder's input**: the program and its execution (the memory's log-size `κ`, its `2^κ`
 words, the steps). -/
 def encodeGuestWitnessDecoderInput (program : Semantics.LeanIsaProgram)
-    (execution : Execution program) : List ℕ :=
+    (execution : Execution program) : List Nat :=
   encode program ++ encode execution
 
 end LeanVM.CostMachine
@@ -401,7 +406,7 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-- **The bound on the guest decoder program's size** (`CostMachine.Program.size`): the compiled
 decoder's size and a slack of `134`, less than one leanXMSS signature's encoding. -/
-def guestWitnessDecoderSizeBound : ℕ := 166952
+def guestWitnessDecoderSizeBound : Nat := 166952
 
 /-- **The decoding explains the public input `input`**: its IV and statement have the input's
 digest (the statement is the one the input commits to), and its witness holds that statement's
@@ -415,7 +420,7 @@ def ExplainsPublicInput (input : PublicInput) (decoding : Decoding) : Prop :=
 the most the decoder's run may cost, in the machine's price, `2^18·steps + 2^22·2^κ + 2^35`. Its
 constants are the deployed guest program's, and `program` is only ever
 `LeanVM.Guest.guestProgram`. -/
-def guestWitnessDecoderBudget {program : LeanIsaProgram} (execution : Execution program) : ℕ :=
+def guestWitnessDecoderBudget {program : LeanIsaProgram} (execution : Execution program) : Nat :=
   2 ^ 18 * execution.stepCount + 2 ^ 22 * 2 ^ execution.logMemorySize + 2 ^ 35
 
 /-- **Knowledge soundness of the leanISA guest program, its witness named**: on every valid

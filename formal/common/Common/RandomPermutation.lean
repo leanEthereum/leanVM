@@ -11,11 +11,12 @@ public import VCVio.EvalDist.Monad.UniformTable
 public import Statement.Keccak
 
 /-!
-# The random-permutation model
+# The random-permutation model in VCVio
 
-The model (namespace `Common`) over the state of
-Keccak-f[1600] (`KeccakState`, `Keccak.lean`): `π` and `π⁻¹` lazily sampled, a query cost bounded
-on every path, the model's oracles and a game's run, and a computation's queries recorded.
+The model (namespace `Common`) in VCVio, over the state of Keccak-f[1600] (`KeccakState`,
+`Statement/Keccak.lean`): `π` and `π⁻¹` lazily sampled, a query cost bounded on every path, the
+model's oracles and a game's run, and a computation's queries recorded. The statement's model is
+`Statement/Probability.lean`'s (namespace `Rpm`); `Common/Probability.lean` proves it this one.
 -/
 
 @[expose] public section
@@ -123,6 +124,13 @@ permutation from no edge. -/
 noncomputable def runWithRandomPermutation {α : Type}
     (game : OracleComp RandomPermutationOracles α) : ProbComp α :=
   (simulateQ lazyRandomPermutationOracles game).run' []
+
+/-- A game mapped, then run, is the game run, then mapped. -/
+theorem runWithRandomPermutation_map {α β : Type} (f : α → β)
+    (oa : OracleComp RandomPermutationOracles α) :
+    runWithRandomPermutation (f <$> oa) = f <$> runWithRandomPermutation oa := by
+  simp only [runWithRandomPermutation, simulateQ_map, StateT.run'_eq, StateT.run_map,
+    Functor.map_map]
 
 /-- A transcript: the queries of the model's oracles with their answers, in order (VCVio's
 `QueryLog`): coins, `π` and `π⁻¹`. -/

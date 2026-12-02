@@ -11,6 +11,7 @@ public import LeanVM.Protocol.Extraction.Merkle
 import LeanVM.Protocol.Extraction.Run
 import Statement.LeanVm
 import LeanVM.Protocol.WithHash
+import Common.RandomPermutation
 
 /-!
 # The keys of the extractor's evaluations

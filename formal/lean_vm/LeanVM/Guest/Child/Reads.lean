@@ -14,6 +14,7 @@ public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Guest.AcceptableChild
 import LeanVM.ToMathlib.List
+public import Common.RandomPermutation
 
 /-!
 # The stream an accepted proof carries

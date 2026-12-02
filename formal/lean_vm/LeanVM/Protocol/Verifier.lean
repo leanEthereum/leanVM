@@ -7,11 +7,10 @@
 
 module
 
+public import Common.FieldBridge
 public import Statement.Verifier.Lib
 import LeanVM.Facts.Verifier
 import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
 
 /-!
 # The verifier on its files

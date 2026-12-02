@@ -452,7 +452,7 @@ def extractM (prog : LeanIsaProgram) (input : PublicInput)
 /-- **Wherever the skeleton's extractor returns an execution, the indexed one returns it.** -/
 theorem extractM_of_ASF {prog : LeanIsaProgram} {input : PublicInput} {T : OracleQueryLog}
     {π : Proof} {t : Execution prog} (h : transcriptExtractorASF W prog input T π = some t) :
-    extractM W prog input (permutationQueries T) π = some t := by
+    extractM W prog input (permutationQueriesVcv T) π = some t := by
   unfold transcriptExtractorASF extractASF at h
   simp only at h
   obtain ⟨seed, hseed, h⟩ := Option.bind_eq_some_iff.mp h
@@ -465,8 +465,8 @@ theorem extractM_of_ASF {prog : LeanIsaProgram} {input : PublicInput} {T : Oracl
   simp only [seedWithHash, fiatShamirIvWithHash, bind, Option.bind, hiv'] at hseed ⊢
   simp only [hseed]
   have hfin : ∀ r, finishAS W prog input (lookupEvaluation (keccakEvaluationsOfTranscript
-      (permutationQueries T))) ((keccakEvaluationsOfTranscript (permutationQueries T)).map (·.1)) r =
-        finishW W prog input (wordM (permutationQueries T)) r := fun r ↦ by
+      (permutationQueriesVcv T))) ((keccakEvaluationsOfTranscript (permutationQueriesVcv T)).map (·.1)) r =
+        finishW W prog input (wordM (permutationQueriesVcv T)) r := fun r ↦ by
     rw [finishAS_eq]
     unfold wordM Extraction.committedWordC
     simp only [leavesOf_eq]

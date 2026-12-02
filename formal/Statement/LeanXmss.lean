@@ -15,8 +15,6 @@ instantiated with it, and the end statement
 
 @[expose] public section
 
-open OracleComp OracleSpec ENNReal
-
 /-!
 ## leanXMSS
 
@@ -42,6 +40,8 @@ with bottom key `idx`, in bottom tree `idx / 2^16`.
 namespace LeanXmss
 
 open HashSig
+
+attribute [local instance] decEqFinFunction
 
 /-! ### leanXMSS's parameters, types and hash-input layout -/
 
@@ -438,13 +438,10 @@ structure Forgery where
   signature : Signature
 deriving DecidableEq
 
-/-- The signing oracle answers a request with a signature, or `none` if the signer fails. -/
-abbrev SigningOracleSpec := SigningRequest →ₒ Option Signature
-
 namespace SigningTranscript
 
 /-- A transcript is valid when no leaf index occurs twice. -/
-abbrev NoLeafIndexReused (log : QueryLog SigningOracleSpec) : Prop :=
+abbrev NoLeafIndexReused (log : Rpm.SufCma.SigningLog SigningRequest (Option Signature)) : Prop :=
   (log.map fun entry => entry.1.leafIndex).Nodup
 
 end SigningTranscript
@@ -453,12 +450,12 @@ end SigningTranscript
 
 namespace RandomPermutationModel
 
-open Common Common.SufCma
+open Rpm Rpm.SufCma
 
 /-- leanXMSS in the generic SUF-CMA game, over `π` (`queryPermutation`): the seed, key generation,
 the signer of a request, the verifier, and the winning condition: a valid transcript without the
 forgery (`SignerReturnedForgery`). -/
-noncomputable def sufCmaScheme :
+def sufCmaScheme :
     Scheme MasterSeed PublicKey SecretKey SigningRequest (Option Signature) Forgery where
   sampleSeed := sampleMasterSeed
   generateKeys := KeyGenerationAndSigning.keygenFromSeed queryPermutation
@@ -474,7 +471,7 @@ def securitySlack : Nat := 2 ^ 10
 
 /-- **leanXMSS in the random-permutation model**: an adversary that itself makes at most `q` calls
 of `π` and `π⁻¹` and at most `lifetime = 2^32` signing requests forges with probability at most
-`(q + 2^10) · 2^-127` (`StronglyUnforgeable` at 127 bits). The signer's hashing, its randomizer
+`(q + 2^10) / 2^127` (`StronglyUnforgeable` at 127 bits). The signer's hashing, its randomizer
 grinding included, key generation and the forgery's verification are not charged to `q`. The
 adversary chooses each request's leaf index, and a run that requests one twice is a loss
 (`NoLeafIndexReused`), which makes the bound of `2^32` requests implied. -/

@@ -85,6 +85,7 @@ theorem paddedCell_cellsOfRows (rows : List (List E)) {i j : ℕ} (hi : i < rows
 theorem paddedCell_cellsOfRows_of_le (rows : List (List E)) {i : ℕ} (hi : rows.length ≤ i)
     (j : ℕ) : paddedCell (cellsOfRows rows) i j = 0 := by
   simp only [paddedCell, show ¬(i < rows.length ∧ j < 128) from fun h ↦ by omega, ↓reduceDIte]
+  rfl
 
 /-- A codeword's blob root, its tree built level by level, is the model's. -/
 theorem listBlobRoot_eq {rows : List (List E)} (hrows : ∀ row ∈ rows, row.length = 2 ^ logM)

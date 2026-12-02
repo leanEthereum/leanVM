@@ -1,14 +1,17 @@
 module
 
+public import Common.FieldBridge
 public import Statement.CostMachine
 import LeanVM.Facts.Encode
 import LeanVM.Protocol.Verifier.Cost
 import LeanVM.Wire.Honest
+public import LeanVM.Protocol.ExperimentVcv
+public import Common.RandomPermutation
 
 /-!
 # An accepted proof's extractor input is short
 
-The extractor program reads its whole input, `CostMachine.encodeLeanVmKnowledgeExtractorInput`, while
+The extractor program reads its whole input, `CostMachine.encodeLeanVmKnowledgeExtractorInputVcv`, while
 its budget depends only on the announced stack size and the number of permutation queries. Where
 the verifier accepts, the input is at most `inputBound N` numbers, `N` the permutation queries:
 
@@ -342,12 +345,12 @@ the program's log-size. -/
 theorem extractorInput_length_le_at {program : LeanIsaProgram} {input : PublicInput}
     {proof : Proof} (transcript : Common.OracleQueryLog)
     (h : true ∈ support (leanVmVerifier π program input proof)) :
-    (CostMachine.encodeLeanVmKnowledgeExtractorInput program input transcript proof).length ≤
-      inputBoundAt program.logSize (permutationQueries transcript).length := by
-  unfold CostMachine.encodeLeanVmKnowledgeExtractorInput inputBoundAt
+    (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv program input transcript proof).length ≤
+      inputBoundAt program.logSize (permutationQueriesVcv transcript).length := by
+  unfold CostMachine.encodeLeanVmKnowledgeExtractorInputVcv inputBoundAt
   have h1 := encode_program_length_le program
   have h2 := encode_input_length input
-  have h3 := encode_queries_length (permutationQueries transcript)
+  have h3 := encode_queries_length (permutationQueriesVcv transcript)
   have h4 := encode_proof_length_le π h
   simp only [List.length_append]
   omega
@@ -358,8 +361,8 @@ monad whose support is exact. -/
 theorem extractorInput_length_le {program : LeanIsaProgram} {input : PublicInput} {proof : Proof}
     (transcript : Common.OracleQueryLog)
     (h : true ∈ support (leanVmVerifier π program input proof)) :
-    (CostMachine.encodeLeanVmKnowledgeExtractorInput program input transcript proof).length ≤
-      inputBound (permutationQueries transcript).length :=
+    (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv program input transcript proof).length ≤
+      inputBound (permutationQueriesVcv transcript).length :=
   (extractorInput_length_le_at π transcript h).trans (inputBoundAt_le program.logSize_le)
 
 end Accepts
@@ -369,20 +372,20 @@ end Accepts
 theorem extractorInput_length_le_of_accepts {program : LeanIsaProgram} {input : PublicInput}
     {proof : Proof} (transcript : Common.OracleQueryLog)
     (h : Accepts program input proof) :
-    (CostMachine.encodeLeanVmKnowledgeExtractorInput program input transcript proof).length ≤
-      inputBound (permutationQueries transcript).length :=
+    (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv program input transcript proof).length ≤
+      inputBound (permutationQueriesVcv transcript).length :=
   extractorInput_length_le Common.queryPermutation transcript h
 
 /-- **The extractor's input is short on every accepted outcome** of the knowledge-soundness
 experiment. -/
-theorem extractorInput_length_le_of_mem_support {adversary : RandomPermutationAdversary}
-    {outcome : ExperimentOutcome}
-    (ho : outcome ∈ support (knowledgeSoundnessExperiment adversary))
+theorem extractorInput_length_le_of_mem_support {adversary : RandomPermutationAdversaryVcv}
+    {outcome : ExperimentOutcomeVcv}
+    (ho : outcome ∈ support (knowledgeSoundnessExperimentVcv adversary))
     (hacc : outcome.accepted = true) :
-    (CostMachine.encodeLeanVmKnowledgeExtractorInput outcome.program outcome.input outcome.transcript
-        outcome.proof).length ≤ inputBound (permutationQueries outcome.transcript).length := by
+    (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv outcome.program outcome.input outcome.transcript
+        outcome.proof).length ≤ inputBound (permutationQueriesVcv outcome.transcript).length := by
   refine extractorInput_length_le Common.queryPermutation _ ?_
-  unfold knowledgeSoundnessExperiment Common.runWithRandomPermutation at ho
+  unfold knowledgeSoundnessExperimentVcv Common.runWithRandomPermutation at ho
   have ho := OracleComp.support_simulateQ_run'_subset _ _ _ ho
   rw [mem_support_bind_iff] at ho
   obtain ⟨⟨⟨⟨program, input⟩, proof⟩, transcript⟩, -, ho⟩ := ho

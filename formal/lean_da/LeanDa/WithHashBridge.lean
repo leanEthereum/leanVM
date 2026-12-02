@@ -194,7 +194,6 @@ theorem freshSpongeInput_toBytes (iv : LeanVM.Protocol.Digest256) (root : Digest
   simp only [freshSpongeInput, seedInput, Vector.getElem_ofFn, digestWord, digestOfBytes]
   split_ifs with h1 h2 <;> try rfl
   rw [hiv, LeanVM.Rpm.leLane_lanesBytes _ _ (by simpa using h1), Vector.getElem_toList]
-  rfl
 
 /-- **The statement's challenge is the proofs' duplex's.** -/
 theorem membershipChallengeM_eq_withHash [LawfulMonad m] (root : Digest256) :

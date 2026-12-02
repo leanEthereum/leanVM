@@ -2168,7 +2168,7 @@ noncomputable def gameAfterSeedAdv (adversary : Adversary) (seed : MasterSeed) :
 /-- The random-oracle experiment counting key generation, the adversary's own hash calls and the
 verification's, but not the signer's: whether the adversary won, and that count. -/
 noncomputable def experimentAdv (adversary : Adversary) : ProbComp (Bool × Nat) :=
-  (simulateQ romImpl ((liftM sampleMasterSeed : OracleComp OracleWorld MasterSeed) >>=
+  (simulateQ romImpl ((liftM uniformMasterSeed : OracleComp OracleWorld MasterSeed) >>=
     gameAfterSeedAdv adversary)).run' ∅
 
 omit [Params] in
@@ -2207,8 +2207,8 @@ theorem fst_gameAfterSeedAdv (adversary : Adversary) (seed : MasterSeed) :
 
 theorem fst_experimentAdv (adversary : Adversary) :
     Prod.fst <$> experimentAdv adversary = (simulateQ romImpl (gameCore adversary)).run' ∅ := by
-  have h : (liftM sampleMasterSeed : OracleComp OracleWorld MasterSeed) >>= gameAfterSeedDet adversary =
-      Prod.fst <$> ((liftM sampleMasterSeed : OracleComp OracleWorld MasterSeed) >>=
+  have h : (liftM uniformMasterSeed : OracleComp OracleWorld MasterSeed) >>= gameAfterSeedDet adversary =
+      Prod.fst <$> ((liftM uniformMasterSeed : OracleComp OracleWorld MasterSeed) >>=
         gameAfterSeedAdv adversary) := by
     simp only [map_bind, fst_gameAfterSeedAdv]
   rw [experimentAdv, gameCore_eq_sampling, h, simulateQ_map]
@@ -2498,7 +2498,7 @@ open SeedModel _root_.FORS.Security.Graph Assembly Eager in
 theorem evalDist_experimentAdv_fixed (adversary : Adversary) :
     experimentAdv (internalize adversary) =ᵈ (do
       let material ← sampleMaterial
-      let seed ← sampleMasterSeed
+      let seed ← uniformMasterSeed
       let answers ← $ᵗ CanonicalGraphLabels
       let table ← $ᵗ Eager.Table
       simulateQ (fixedRom (extend (preparedCache material seed answers) table))
@@ -3773,7 +3773,7 @@ theorem per_sampleDet (adversary : Adversary) (q : Nat) (material : Material) (s
 
 /-! ### The whole game -/
 
-attribute [local irreducible] experiment sampleMasterSeed
+attribute [local irreducible] experiment uniformMasterSeed
 
 /-- **Seed elimination from a uniform `SK.seed`.** If the seed-free capped win of the internalized
 memoizing adversary in the fresh-randomizer graph-view game is at most `B` for every table of walk
@@ -3787,7 +3787,7 @@ theorem budgetedWinAdv_le_seedFreeH (adversary : Adversary) (q : Nat) (B : ℝ�
   calc
     _ = Pr{let result ← (do
           let material ← sampleMaterial
-          let seed ← sampleMasterSeed
+          let seed ← uniformMasterSeed
           let answers ← $ᵗ CanonicalGraphLabels
           let table ← $ᵗ Eager.Table
           simulateQ (fixedRom (extend (preparedCache material seed answers) table))
@@ -3796,7 +3796,7 @@ theorem budgetedWinAdv_le_seedFreeH (adversary : Adversary) (q : Nat) (B : ℝ�
       (evalDist_experimentAdv_fixed adversary).prEvent_eq _
     _ = Pr{let result ← (do
           let material ← sampleMaterial
-          let seed ← sampleMasterSeed
+          let seed ← uniformMasterSeed
           let answers ← $ᵗ CanonicalGraphLabels
           let table ← $ᵗ Eager.Table
           let rnd ← $ᵗ RTable
@@ -3810,14 +3810,14 @@ theorem budgetedWinAdv_le_seedFreeH (adversary : Adversary) (q : Nat) (B : ℝ�
       exact evalDist_table_split (prf material) (SeedModel.parameter material) _
     _ ≤ Pr{let x ← (do
           let material ← sampleMaterial
-          let _seed ← sampleMasterSeed
+          let _seed ← uniformMasterSeed
           let answers ← $ᵗ CanonicalGraphLabels
           let table ← $ᵗ Eager.Table
           let rnd ← $ᵗ RTable
           detRun (internalize adversary) q material answers table rnd)}[Win x] +
         Pr{let pair ← (do
           let material ← sampleMaterial
-          let seed ← sampleMasterSeed
+          let seed ← uniformMasterSeed
           let answers ← $ᵗ CanonicalGraphLabels
           let table ← $ᵗ Eager.Table
           let rnd ← $ᵗ RTable
@@ -3836,7 +3836,7 @@ theorem budgetedWinAdv_le_seedFreeH (adversary : Adversary) (q : Nat) (B : ℝ�
       refine add_le_add ?_ ?_
       · have hsteps : ∀ steps : LTable, Pr{let z ← (do
             let material ← sampleMaterial
-            let _seed ← sampleMasterSeed
+            let _seed ← uniformMasterSeed
             let answers ← $ᵗ CanonicalGraphLabels
             let table ← $ᵗ Eager.Table
             let lows ← ($ᵗ LTable : ProbComp LTable)
@@ -3856,7 +3856,7 @@ theorem budgetedWinAdv_le_seedFreeH (adversary : Adversary) (q : Nat) (B : ℝ�
             (noRepeat_internalize_memoAdv adversary) q
         have hsplit : Pr{let z ← (do
             let material ← sampleMaterial
-            let _seed ← sampleMasterSeed
+            let _seed ← uniformMasterSeed
             let answers ← $ᵗ CanonicalGraphLabels
             let table ← $ᵗ Eager.Table
             let rnd ← $ᵗ RTable
@@ -3864,7 +3864,7 @@ theorem budgetedWinAdv_le_seedFreeH (adversary : Adversary) (q : Nat) (B : ℝ�
           Pr{let z ← (do
             let steps ← ($ᵗ LTable : ProbComp LTable)
             let material ← sampleMaterial
-            let _seed ← sampleMasterSeed
+            let _seed ← uniformMasterSeed
             let answers ← $ᵗ CanonicalGraphLabels
             let table ← $ᵗ Eager.Table
             let lows ← ($ᵗ LTable : ProbComp LTable)
@@ -3874,7 +3874,7 @@ theorem budgetedWinAdv_le_seedFreeH (adversary : Adversary) (q : Nat) (B : ℝ�
             (OracleComp.EvalDistEq.bind_bind_swap sampleMaterial ($ᵗ LTable : ProbComp LTable) _)
           refine EvalDistEq.bind_right _ fun material => ?_
           refine EvalDistEq.trans ?_
-            (OracleComp.EvalDistEq.bind_bind_swap sampleMasterSeed ($ᵗ LTable : ProbComp LTable) _)
+            (OracleComp.EvalDistEq.bind_bind_swap uniformMasterSeed ($ᵗ LTable : ProbComp LTable) _)
           refine EvalDistEq.bind_right _ fun _ => ?_
           refine EvalDistEq.trans ?_
             (OracleComp.EvalDistEq.bind_bind_swap ($ᵗ CanonicalGraphLabels) ($ᵗ LTable : ProbComp LTable) _)
@@ -3895,16 +3895,16 @@ theorem budgetedWinAdv_le_seedFreeH (adversary : Adversary) (q : Nat) (B : ℝ�
           · exact Or.inr ⟨input, hmem, hinput⟩
         · -- `SK.seed`: drawn independently of the seed-free run
           refine probEvent_bind_le_of _ _ _ _ fun material => ?_
-          rw [(OracleComp.EvalDistEq.bind_bind_swap sampleMasterSeed
+          rw [(OracleComp.EvalDistEq.bind_bind_swap uniformMasterSeed
             ($ᵗ CanonicalGraphLabels) _).prEvent_eq]
           refine probEvent_bind_le_of _ _ _ _ fun answers => ?_
-          rw [(OracleComp.EvalDistEq.bind_bind_swap sampleMasterSeed
+          rw [(OracleComp.EvalDistEq.bind_bind_swap uniformMasterSeed
             ($ᵗ Eager.Table) _).prEvent_eq]
           refine probEvent_bind_le_of _ _ _ _ fun table => ?_
-          rw [(OracleComp.EvalDistEq.bind_bind_swap sampleMasterSeed
+          rw [(OracleComp.EvalDistEq.bind_bind_swap uniformMasterSeed
             ($ᵗ RTable) _).prEvent_eq]
           refine probEvent_bind_le_of _ _ _ _ fun rnd => ?_
-          refine le_trans (marked_hit_le sampleMasterSeed (fun seed input => SeedGuess.SeedHit input seed)
+          refine le_trans (marked_hit_le uniformMasterSeed (fun seed input => SeedGuess.SeedHit input seed)
             (1 / (2 : ℝ≥0∞) ^ 256) SeedGuess.seedHit_probability_le
             (detRun (internalize adversary) q material answers table rnd) (fun result => result.2) q
             (fun result hresult => costRunH_cap_cost_le _ _ _ q result hresult)
@@ -3915,7 +3915,7 @@ theorem budgetedWinAdv_le_seedFreeH (adversary : Adversary) (q : Nat) (B : ℝ�
           refine probEvent_bind_le_of _ _ _ _ fun parameterOutput => ?_
           refine probEvent_bind_le_of _ _ _ _ fun outputs => ?_
           have hprog : ∀ key : HashOutput, (do
-              let seed ← sampleMasterSeed
+              let seed ← uniformMasterSeed
               let answers ← $ᵗ CanonicalGraphLabels
               let table ← $ᵗ Eager.Table
               let rnd ← $ᵗ RTable
@@ -3923,7 +3923,7 @@ theorem budgetedWinAdv_le_seedFreeH (adversary : Adversary) (q : Nat) (B : ℝ�
                 detRun (internalize adversary) q ((parameterOutput, key), outputs) answers table rnd :
                 ProbComp ((MasterSeed × HashOutput) × (Option Bool × List (Entry HashInput)))) =
               (fun pair => ((pair.1, key), pair.2)) <$> (do
-                let seed ← sampleMasterSeed
+                let seed ← uniformMasterSeed
                 let answers ← $ᵗ CanonicalGraphLabels
                 let table ← $ᵗ Eager.Table
                 let rnd ← $ᵗ RTable
@@ -3934,7 +3934,7 @@ theorem budgetedWinAdv_le_seedFreeH (adversary : Adversary) (q : Nat) (B : ℝ�
             rfl
           simp only [hprog]
           have hcost : ∀ pair ∈ support (do
-                let seed ← sampleMasterSeed
+                let seed ← uniformMasterSeed
                 let answers ← $ᵗ CanonicalGraphLabels
                 let table ← $ᵗ Eager.Table
                 let rnd ← $ᵗ RTable

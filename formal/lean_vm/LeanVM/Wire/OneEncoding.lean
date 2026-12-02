@@ -197,7 +197,7 @@ theorem regroup_limbWords :
     have ih := regroup_limbWords s
     rw [List.length_cons, List.range_succ_eq_map, List.map_cons, List.map_map]
     refine congrArg₂ List.cons ?_ (Eq.trans ?_ ih)
-    · simpa [limbWords] using (CompPoly.Extension.Ext.ext fun i ↦ by fin_cases i <;> rfl :
+    · simpa [limbWords] using (E.ext fun i ↦ by fin_cases i <;> rfl :
         E.ofLimbs (x.limb 0) (x.limb 1) = x)
     · apply List.map_congr_left
       intro i _

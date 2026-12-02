@@ -50,6 +50,10 @@ open LeanVM.CostMachine (Instruction Program State Op limbs)
 
 @[expose] public section
 
+/-- The statement's memory update is Mathlib's `Function.update`, the same definition. -/
+@[simp] theorem _root_.LeanVM.CostMachine.update_eq_update (m : ℕ → ℕ) (d v : ℕ) :
+    LeanVM.CostMachine.update m d v = Function.update m d v := rfl
+
 /-! ## Registers -/
 
 /-- Never written: reads `0`. -/

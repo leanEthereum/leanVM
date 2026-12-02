@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Ram.Lang.Flat.Parse
 import LeanVM.Facts.Encode
+public import LeanVM.Protocol.ExperimentVcv
 
 /-!
 # The input readers, for the compiler
@@ -718,11 +719,11 @@ theorem readProof_at {i : ℕ} {π : Proof} (h : At A i (CostMachine.encode π))
 /-- **The extractor's input reads back.** -/
 theorem readExtractorInput_encode (prog : LeanIsaProgram) (input : PublicInput)
     (T : OracleQueryLog) (π : Proof) :
-    readExtractorInput (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray =
-      some (prog, input, permutationQueries T, π) := by
-  have h := at_whole (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π)
+    readExtractorInput (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray =
+      some (prog, input, permutationQueriesVcv T, π) := by
+  have h := at_whole (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π)
   change At _ 0 (CostMachine.encode prog ++ CostMachine.encode input.lanes ++
-    ((permutationQueries T).length :: (permutationQueries T).flatMap CostMachine.encode) ++
+    ((permutationQueriesVcv T).length :: (permutationQueriesVcv T).flatMap CostMachine.encode) ++
     CostMachine.encode π) at h
   simp only [At.append, At.cons, Nat.zero_add, List.length_append, List.length_cons,
     len_k4] at h

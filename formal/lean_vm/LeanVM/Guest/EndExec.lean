@@ -15,6 +15,7 @@ public import Statement.LeanVmGuestCompleteness
 public import LeanVM.Guest.CoreMode.Route
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
+public import Common.RandomPermutation
 
 /-!
 # The executor on the guest

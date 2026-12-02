@@ -2868,7 +2868,7 @@ end Concrete
 
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 
-noncomputable def sampleMasterSeed : ProbComp MasterSeed :=
+noncomputable def uniformMasterSeed : ProbComp MasterSeed :=
   letI := SampleableType.ofFintype MasterSeed
   $ᵗ MasterSeed
 

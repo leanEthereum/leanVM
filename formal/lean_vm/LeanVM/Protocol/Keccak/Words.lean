@@ -13,8 +13,8 @@ import LeanVM.Parameters.Field
 /-!
 # Words and their bits
 
-`K = GF(2^64)` is CompPoly's `BF64`, a `BitVec 64` whose bit `z` is the coefficient of `x^z`,
-and its addition is XOR. Hence a word is the sum of its bits times the powers of `x`, the powers
+`K = GF(2^64)` is a 64-bit lane whose bit `z` is the coefficient of `x^z`, and its addition is
+XOR. Hence a word is the sum of its bits times the powers of `x`, the powers
 being the words `K.ofBits (2^z)` (`word_eq_sum`); lifted to `E`, the verifier's `E(1 << z)`
 (`eOfNat (2^z)`) are those powers (`ofK_ofLane`).
 -/
@@ -36,7 +36,7 @@ theorem toBitVec_sum_getLsbD (bv : BitVec 64) :
     rw [Finset.sum_range_succ, toBitVec_add, BitVec.getLsbD_xor,
       toBitVec_sum_getLsbD bv n (by omega) i hi]
     have hpow : (K.ofBits (2 ^ n)).toBitVec.getLsbD i = decide (n = i) := by
-      rw [K.ofBits, BF64.toBitVec_ofBitVec, BitVec.getLsbD_ofNat, Nat.testBit_two_pow]
+      rw [K.toBitVec_ofBits, BitVec.getLsbD_ofNat, Nat.testBit_two_pow]
       simp [hi]
     by_cases hb : bv.getLsbD n
     · rw [ite_eq_left hb, hpow]
@@ -52,15 +52,16 @@ theorem toBitVec_sum_getLsbD (bv : BitVec 64) :
 
 /-- **A word is the sum of its bits times the powers of `x`.** -/
 theorem word_eq_sum (bv : BitVec 64) :
-    BF64.ofBitVec bv = ∑ z ∈ range 64, (if bv.getLsbD z then K.ofBits (2 ^ z) else 0) := by
-  refine BF64.ext (BitVec.eq_of_getLsbD_eq fun i hi ↦ ?_)
+    K.ofBitVec bv = ∑ z ∈ range 64, (if bv.getLsbD z then K.ofBits (2 ^ z) else 0) := by
+  refine K.ext (BitVec.eq_of_getLsbD_eq fun i hi ↦ ?_)
   rw [toBitVec_sum_getLsbD bv 64 le_rfl i hi]
   simp [hi]
 
 /-- A 64-bit lane in `E`: its bits times `K(1 << z)` (`keccak.rs`). -/
 theorem ofK_ofLane (w : UInt64) :
     ofK (K.ofLane w) = ∑ z ∈ range 64, bitE (w.toBitVec.getLsbD z) * eOfNat (2 ^ z) := by
-  rw [K.ofLane, word_eq_sum, show ofK = algebraMap K E from rfl, map_sum]
+  rw [show K.ofLane w = K.ofBitVec w.toBitVec from rfl, word_eq_sum,
+    show ofK = algebraMap K E from rfl, map_sum]
   refine Finset.sum_congr rfl fun z _ ↦ ?_
   cases w.toBitVec.getLsbD z <;> simp [eOfNat, bitE]
 

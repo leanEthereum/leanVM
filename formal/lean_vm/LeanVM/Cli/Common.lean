@@ -165,7 +165,7 @@ def instrOf? (e : Array K) : Option LeanIsaInstruction := do
     let inOdd ← flagOf? (x 9)
     let outOdd ← flagOf? (x 10)
     let outCells ← outCellsOf? (x 11) (x 12)
-    some (.keccak ![x 1, x 2, x 3, x 4] (x 5) (x 6) (x 7) (x 8) inOdd outOdd outCells)
+    some (.keccak (quad (x 1) (x 2) (x 3) (x 4)) (x 5) (x 6) (x 7) (x 8) inOdd outOdd outCells)
 
 /-- The program a bytecode table encodes: `16 · 2^logSize` words, word `i + 2^logSize · s` slot
 `s` of instruction `i`; checked to re-encode to the same words. -/

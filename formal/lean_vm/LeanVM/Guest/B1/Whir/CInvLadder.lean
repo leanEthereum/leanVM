@@ -6,6 +6,7 @@
 
 module
 
+public import Common.FieldBridge
 public import Statement.Verifier.Lib
 
 /-!

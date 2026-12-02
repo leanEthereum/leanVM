@@ -2,6 +2,7 @@ module
 
 public import Common.CostCombinators
 public import Statement.LeanXmss
+public import Common.SufCma
 
 @[expose] public section
 
@@ -299,21 +300,21 @@ theorem total_le : keygenCost + lifetime * signCost + verifyCost ≤ 2 ^ 128 := 
     lifetime, layerCount, layerHeight, chainCount, randomizerAttemptLimit]
   norm_num
 
-/-- The statement's key generation (`LeanXmss.RandomPermutationModel.sufCmaScheme`). -/
-theorem sufCmaScheme_generateKeys_cost (seed : MasterSeed) :
-    QueryCostAtMost (RandomPermutationModel.sufCmaScheme.generateKeys seed) permutationCallCost
+/-- Key generation of VCVio's scheme (`LeanXmss.RandomPermutationModel.sufCmaSchemeVcv`). -/
+theorem sufCmaSchemeVcv_generateKeys_cost (seed : MasterSeed) :
+    QueryCostAtMost (RandomPermutationModel.sufCmaSchemeVcv.generateKeys seed) permutationCallCost
       keygenCost :=
   keygenFromSeed_cost seed
 
-/-- The statement's signer, on one request. -/
-theorem sufCmaScheme_sign_cost (secretKey : SecretKey) (request : SigningRequest) :
-    QueryCostAtMost (RandomPermutationModel.sufCmaScheme.sign secretKey request)
+/-- The signer of VCVio's scheme, on one request. -/
+theorem sufCmaSchemeVcv_sign_cost (secretKey : SecretKey) (request : SigningRequest) :
+    QueryCostAtMost (RandomPermutationModel.sufCmaSchemeVcv.sign secretKey request)
       permutationCallCost signCost :=
   sign_cost _ _ _
 
-/-- The statement's verifier. -/
-theorem sufCmaScheme_verify_cost (publicKey : PublicKey) (forgery : Forgery) :
-    QueryCostAtMost (RandomPermutationModel.sufCmaScheme.verify publicKey forgery)
+/-- The verifier of VCVio's scheme. -/
+theorem sufCmaSchemeVcv_verify_cost (publicKey : PublicKey) (forgery : Forgery) :
+    QueryCostAtMost (RandomPermutationModel.sufCmaSchemeVcv.verify publicKey forgery)
       permutationCallCost verifyCost :=
   verify_cost _ _ _
 

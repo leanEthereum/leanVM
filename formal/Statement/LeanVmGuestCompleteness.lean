@@ -44,7 +44,7 @@ namespace Completeness
 
 /-- **The bytes an opening's climb hashes at `level`** (`climb`): the node it has reached there and
 the sibling its path carries, the left one first. -/
-def climbInput (opening : Opening) (level : ℕ) : Bytes :=
+def climbInput (opening : Opening) (level : Nat) : Bytes :=
   let node := Id.run do
     climb (m := Id) keccakF1600 (← merkleLeafDigestWith (m := Id) keccakF1600 opening.leaf)
       opening.leafIndex (opening.path.take level)

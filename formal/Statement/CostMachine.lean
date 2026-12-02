@@ -28,7 +28,7 @@ namespace LeanVM.CostMachine
 @[expose] public section
 
 /-- A number's 64-bit limbs, at least one. -/
-def limbs (n : ℕ) : ℕ := n.log2 / 64 + 1
+def limbs (n : Nat) : Nat := n.log2 / 64 + 1
 
 /-- The operations on numbers: `+`, truncated `-`, `·`, `/` (by `0`: `0`), `and`, `xor`, the shifts,
 the carry-less product (as polynomials over `GF(2)`), `<` (`1` or `0`). -/
@@ -36,7 +36,7 @@ inductive Op where
   | add | sub | mul | div | and | xor | shiftLeft | shiftRight | carrylessMultiply | lessThan
 
 /-- An operation's result. -/
-def Op.eval : Op → ℕ → ℕ → ℕ
+def Op.eval : Op → Nat → Nat → Nat
   | .add, a, b => a + b
   | .sub, a, b => a - b
   | .mul, a, b => a * b
@@ -51,7 +51,7 @@ def Op.eval : Op → ℕ → ℕ → ℕ
 /-- An operation's price: the most limbs of an operand or its result (for a product, quotient or
 carry-less product, the product of the operands' limb counts if more); a comparison's, the limbs of
 its shorter operand. -/
-def Op.price (o : Op) (a b : ℕ) : ℕ :=
+def Op.price (o : Op) (a b : Nat) : Nat :=
   match o with
   | .lessThan => min (limbs a) (limbs b)
   | .mul | .div | .carrylessMultiply => max (limbs (o.eval a b)) (limbs a * limbs b)
@@ -60,19 +60,19 @@ def Op.price (o : Op) (a b : ℕ) : ℕ :=
 /-- The instructions. -/
 inductive Instruction where
   /-- `m[d] := n`. -/
-  | const (d n : ℕ)
+  | const (d n : Nat)
   /-- `m[d] := m[a] o m[b]`. -/
-  | op (o : Op) (d a b : ℕ)
+  | op (o : Op) (d a b : Nat)
   /-- `m[d] := m[m[a]]`. -/
-  | load (d a : ℕ)
+  | load (d a : Nat)
   /-- `m[m[a]] := m[v]`. -/
-  | store (a v : ℕ)
+  | store (a v : Nat)
   /-- If `m[c] ≠ 0`, `pc := m[a]`. -/
-  | jumpIf (c a : ℕ)
+  | jumpIf (c a : Nat)
   /-- `m[d] :=` the next input number (`0` once the input is exhausted). -/
-  | input (d : ℕ)
+  | input (d : Nat)
   /-- Output `m[v]`. -/
-  | output (v : ℕ)
+  | output (v : Nat)
 
 /-- A program: its instructions. -/
 abbrev Program := List Instruction
@@ -80,15 +80,19 @@ abbrev Program := List Instruction
 /-- The machine's state: the program counter, the memory, the input left, the output so far, the
 price so far. -/
 structure State where
-  pc : ℕ
-  m : ℕ → ℕ
-  input : List ℕ
-  output : List ℕ
-  cost : ℕ
+  pc : Nat
+  m : Nat → Nat
+  input : List Nat
+  output : List Nat
+  cost : Nat
+
+/-- The memory `m` with cell `d` set to `v`. -/
+def update (m : Nat → Nat) (d v : Nat) : Nat → Nat :=
+  fun a ↦ if h : a = d then Eq.ndrec (motive := fun _ ↦ Nat) v h.symm else m a
 
 /-- `m[d] := v` at price `c`, `pc` advanced. -/
-def State.assign (s : State) (d v c : ℕ) : State :=
-  { s with pc := s.pc + 1, m := Function.update s.m d v, cost := s.cost + c }
+def State.assign (s : State) (d v c : Nat) : State :=
+  { s with pc := s.pc + 1, m := update s.m d v, cost := s.cost + c }
 
 /-- One step: an instruction's effect and price, `pc` advanced unless it jumps. -/
 def Instruction.step (s : State) : Instruction → State
@@ -101,28 +105,28 @@ def Instruction.step (s : State) : Instruction → State
   | .output v => { s with pc := s.pc + 1, output := s.output ++ [s.m v], cost := s.cost + 1 }
 
 /-- The state where the run stops (`pc` past the last instruction), within `fuel` steps. -/
-def run (program : Program) : (fuel : ℕ) → State → Option State
+def run (program : Program) : (fuel : Nat) → State → Option State
   | 0, _ => none
   | n + 1, s => match program[s.pc]? with
     | none => some s
     | some i => run program n (i.step s)
 
 /-- The numbers an instruction is written with. -/
-def Instruction.numbers : Instruction → List ℕ
+def Instruction.numbers : Instruction → List Nat
   | .const d n => [d, n]
   | .op _ d a b => [d, a, b]
   | .load d a | .store d a | .jumpIf d a => [d, a]
   | .input d | .output d => [d]
 
 /-- A program's size: the limbs of the numbers it is written with. -/
-def Program.size (program : Program) : ℕ :=
+def Program.size (program : Program) : Nat :=
   ((program.flatMap Instruction.numbers).map limbs).sum
 
 /-- **The output within a size bound and a budget**: the output of `program` on `input` (preceded
 by its length) if its size is at most `sizeBound` and the run's price, the sum of its steps'
 prices, is at most `budget`; `none` otherwise. Every step costs at least `1`, so `budget + 1` fuel
 never stops a run of price at most `budget`. -/
-def outputWithin (program : Program) (sizeBound budget : ℕ) (input : List ℕ) : Option (List ℕ) :=
+def outputWithin (program : Program) (sizeBound budget : Nat) (input : List Nat) : Option (List Nat) :=
   if program.size ≤ sizeBound then
     (run program (budget + 1) ⟨0, fun _ ↦ 0, input.length :: input, [], 0⟩).bind fun s ↦
       if s.cost ≤ budget then some s.output else none
@@ -138,34 +142,39 @@ choice among constructors as the constructor's index and its fields. -/
 /-- A machine encoding of `α`. -/
 class Encode (α : Type) where
   /-- The numbers of `a`. -/
-  encode : α → List ℕ
+  encode : α → List Nat
 
 export Encode (encode)
 
 /-- The encoding of `α` as that of `f a`. -/
 abbrev Encode.via {α β : Type} [Encode β] (f : α → β) : Encode α := ⟨fun a ↦ encode (f a)⟩
 
-open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile
 
 variable {α β : Type} [Encode α] [Encode β]
 
-instance : Encode ℕ := ⟨fun n ↦ [n]⟩
+instance : Encode Nat := ⟨fun n ↦ [n]⟩
 instance : Encode (α × β) := ⟨fun (a, b) ↦ encode a ++ encode b⟩
 instance : Encode (List α) := ⟨fun l ↦ l.length :: l.flatMap encode⟩
-instance {n : ℕ} : Encode (Fin n → α) := ⟨fun f ↦ (List.ofFn f).flatMap encode⟩
+instance {n : Nat} : Encode (Fin n → α) := ⟨fun f ↦ (List.ofFn f).flatMap encode⟩
 
-instance {n : ℕ} : Encode (Fin n) := .via (·.val)
+instance {n : Nat} : Encode (Fin n) := .via (·.val)
 instance : Encode UInt64 := .via (·.toNat)
-instance {w : ℕ} : Encode (BitVec w) := .via (·.toNat)
+instance {w : Nat} : Encode (BitVec w) := .via (·.toNat)
 instance : Encode Bool := .via (·.toNat)
 instance : Encode K := .via (·.lane)
 instance : Encode E := .via (·.limb)
-instance {n : ℕ} : Encode (Vector α n) := .via (·.get)
+instance {n : Nat} : Encode (Vector α n) := .via (·.get)
 instance : Encode (Option α) := .via (·.toList)
 instance : Encode DerefMode := .via (·.ctorIdx)
 instance : Encode KeccakOutputCells := .via (·.ctorIdx)
-instance {S : Type} [Encode S] : Encode (PermutationQuery S) :=
-  .via fun | .forward x => (0, x) | .inverse y => (1, y)
+/-- A query of the model: `π x` as `0` then `x`, `π⁻¹ y` as `1` then `y`, a coin of `n` as `2` then
+`n` (the extractor's input has none: `permutationQueries` leaves the coins out). -/
+instance : Encode Rpm.Query where
+  encode
+    | .forward x => 0 :: encode x
+    | .inverse y => 1 :: encode y
+    | .coin n => [2, n]
 
 instance : Encode LeanIsaInstruction where
   encode
@@ -188,12 +197,12 @@ instance {program : Semantics.LeanIsaProgram} : Encode (Execution program) :=
 /-- **The extractor's input**: the program, the public input, the transcript's permutation
 queries, the proof. -/
 def encodeLeanVmKnowledgeExtractorInput (program : Semantics.LeanIsaProgram) (input : PublicInput)
-    (transcript : OracleQueryLog) (proof : Proof) : List ℕ :=
+    (transcript : RpmLog) (proof : Proof) : List Nat :=
   encode program ++ encode input ++ encode (permutationQueries transcript) ++ encode proof
 
 /-- **An execution from its encoding**: the memory's log-size `κ`, its `2^κ` words' limbs (each
 modulo `2^64`), the steps; `none` on any other length. -/
-def decodeExecution (program : Semantics.LeanIsaProgram) : List ℕ → Option (Execution program)
+def decodeExecution (program : Semantics.LeanIsaProgram) : List Nat → Option (Execution program)
   | κ :: rest =>
     if h : rest.length = 2 * 2 ^ κ + 1 then
       some ⟨κ, fun i ↦ E.ofLimbs (K.ofLane (rest[2 * i.val]'(by omega)).toUInt64)
@@ -208,12 +217,12 @@ def decodeExecution (program : Semantics.LeanIsaProgram) : List ℕ → Option (
 extractor's run may cost, in the machine's price, `2^35 + μ·2^(μ + 21) + 2^18·N`. `lean_vm`
 proves the compiled extractor's price within it on a transcript of at most `2^128` permutation
 queries and a proof the verifier can accept. -/
-def leanVmKnowledgeExtractorBudget (stackLog permutationQueryCount : ℕ) : ℕ :=
+def leanVmKnowledgeExtractorBudget (stackLog permutationQueryCount : Nat) : Nat :=
   2 ^ 35 + stackLog * 2 ^ (stackLog + 21) + 2 ^ 18 * permutationQueryCount
 
 /-- The stack log-size a proof of `program` announces (`Verifier.announcedLayoutAndRate`), `0` if
 it announces none. -/
-def announcedStackLog (program : Semantics.LeanIsaProgram) (proof : Protocol.Compile.Proof) : ℕ :=
+def announcedStackLog (program : Semantics.LeanIsaProgram) (proof : Protocol.Compile.Proof) : Nat :=
   ((Protocol.Verifier.announcedLayoutAndRate (bytecodeWords program) proof.stream).map
     (·.1.stackLog)).getD 0
 
@@ -226,13 +235,12 @@ end LeanVM.CostMachine
 namespace LeanVM
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open Common
 
 @[expose] public section
 
 /-- **The bound on the extractor program's size** (`CostMachine.Program.size`): the compiled
 extractor's size and a slack of `120`, less than one leanXMSS signature's encoding. -/
-def leanVmKnowledgeExtractorSizeBound : ℕ := 288534
+def leanVmKnowledgeExtractorSizeBound : Nat := 288534
 
 /-- **The extractor a program computes**: the program, of size at most
 `leanVmKnowledgeExtractorSizeBound`, run on the encoded statement, transcript and proof

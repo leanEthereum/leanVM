@@ -68,12 +68,6 @@ theorem placement_index_eq (layout : LayoutLite) (column : ℕ) :
 
 ram_rewrite placement_index_eq
 
-/-- `K`'s embedding in `E`: the limbs `(a, 0)`. -/
-theorem ofBase_eq (a : K) : (CompPoly.Extension.Ext.ofBase a : E) = E.ofLimbs a 0 :=
-  ofK_eq_ofLimbs a
-
-ram_rewrite ofBase_eq
-
 /-- The zero vector (`Vector.zero`, not exposed). -/
 theorem vecZero {α : Type} [Zero α] {n : ℕ} :
     (Vector.zero : Vector α n) = Vector.mk (Array.replicate n 0) Array.size_replicate := by

@@ -14,6 +14,7 @@ public import LeanVM.Protocol.Verifier.DeferredShape
 public import Statement.LeanVmGuest
 public import Statement.LeanVmGuestCompleteness
 public import LeanVM.Guest.AcceptableChild
+public import Common.RandomPermutation
 
 /-!
 # The limits of the guest's completeness

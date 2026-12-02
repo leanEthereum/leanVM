@@ -424,7 +424,7 @@ def streamWords (stream : List E) : List K :=
     rw [ih]; simp; ring
 
 private theorem ofLimbs_limbs (x : E) : E.ofLimbs (x.limb 0) (x.limb 1) = x :=
-  CompPoly.Extension.Ext.ext fun i ↦ by fin_cases i <;> rfl
+  E.ext fun i ↦ by fin_cases i <;> rfl
 
 /-- The first element of a regrouped stream is its first two words. -/
 theorem streamOfWords_succ (length : ℕ) (a b : K) (words : List K) :

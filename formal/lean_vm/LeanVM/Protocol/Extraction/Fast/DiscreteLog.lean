@@ -134,7 +134,7 @@ makes it reduce a `match` on `discreteLog x`. -/
 /-! ## The baby steps -/
 
 theorem lane_inj {a b : K} (h : a.lane.toNat = b.lane.toNat) : a = b :=
-  BF64.toBitVec_injective (congrArg UInt64.toBitVec (UInt64.toNat_inj.1 h))
+  K.lane_injective (UInt64.toNat_inj.1 h)
 
 theorem mem_powPairsBy (b : K) (k v : ℕ) :
     ∀ (n j : ℕ), (k, v) ∈ powPairsBy b n j (b ^ j) ↔ j ≤ v ∧ v < j + n ∧ k = (b ^ v).lane.toNat

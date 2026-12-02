@@ -296,12 +296,12 @@ theorem cellOf128_eq_eOfNat128 {n : Nat} (h : n < 2 ^ 128) :
     cellOf128 (BitVec.ofNat 128 n) = eOfNat128 n := by
   simp only [cellOf128, eOfNat128]
   congr 1
-  · apply BF64.toBitVec_injective
-    simp only [K.ofBits, BF64.toBitVec_ofBitVec]
+  · apply K.toBitVec_injective
+    simp only [K.toBitVec_ofBitVec, K.toBitVec_ofBits]
     apply BitVec.eq_of_toNat_eq
     simp [BitVec.extractLsb'_toNat]
-  · apply BF64.toBitVec_injective
-    simp only [K.ofBits, BF64.toBitVec_ofBitVec]
+  · apply K.toBitVec_injective
+    simp only [K.toBitVec_ofBitVec, K.toBitVec_ofBits]
     apply BitVec.eq_of_toNat_eq
     simp only [BitVec.extractLsb'_toNat, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
     rw [Nat.mod_eq_of_lt h]

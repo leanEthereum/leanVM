@@ -110,7 +110,7 @@ def jt0Of(n):
     """The glue's first jump-table slot of `n` (`CoreMode/GlueA/*.lean`), or None."""
     if not JT0S:
         for f in glob.glob(os.path.join(OUT_GLUE, '*.lean')):
-            for k, v in re.findall(r'^abbrev Fn\.«([^»]+)»\.jt0 : ℕ := (\d+)$', open(f, encoding='utf-8').read(), re.M):
+            for k, v in re.findall(r'^abbrev Fn\.«([^»]+)»\.jt0 : Nat := (\d+)$', open(f, encoding='utf-8').read(), re.M):
                 JT0S[k] = int(v)
     return JT0S.get(n)
 

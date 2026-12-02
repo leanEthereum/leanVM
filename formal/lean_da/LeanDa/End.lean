@@ -10,16 +10,18 @@ public import LeanDa.WithHashBridge
 /-!
 # LeanDA's end theorems: completeness, position binding, the membership test's soundness
 
-The end statements of `Statement/LeanDa.lean` name no argument system.
+The end statements of `Statement/LeanDa.lean` name no argument system. Their binding statements are
+proved here in VCVio's form (`LeanDaPositionBindingVCVio`, `LeanDaMembershipSoundVCVio`), which
+`LeanDa.EndRpm` carries to the statement's model.
 
 * **Completeness** (`leanDa_complete`), for every function `π` on the Keccak state: an honest
   opening verifies (`verifyCell_openCell`, for any hash), and a matrix of codewords commits to its
   root and passes the membership test on every challenge (`membershipCheckOpt_of_mem_code`).
-* **Position binding** (`leanDa_positionBinding_rpm`): the game is the game with the hash oracle
+* **Position binding** (`leanDa_positionBinding_vcvio`): the game is the game with the hash oracle
   (`posBindingGameH`, `LeanDa.SimWorld`), each hash call expanded into its permutation calls
   (`positionBindingGame_eq_expand`), so the bound is `leanDa_positionBinding_rpmH`'s
   (`LeanDa.PositionBinding`): a win is a collision of `H`.
-* **The membership test's soundness** (`leanDa_membershipSound_rpm`). The adversary, its root and
+* **The membership test's soundness** (`leanDa_membershipSound_vcvio`). The adversary, its root and
   matrix, is a code-binding adversary that opens no cell (`memAdv`), its proof the matrix, for the
   oracle-free argument that accepts everything (`acceptAll`) and the extractor that returns the
   proof (`proofMatrix`). For them the straight-line verdict (`tailH`, `LeanDa.Straight`) is the
@@ -48,6 +50,61 @@ attribute [local irreducible] QueryCostAtMost
 
 namespace LeanDa
 
+/-! ## The games in VCVio
+
+The end statements' games (`Statement/LeanDa.lean`) with the adversary a computation of VCVio
+(`OracleComp RandomPermutationOracles`), run against VCVio's lazily sampled permutation
+(`runWithRandomPermutation`), with their bounds in `ℝ≥0∞`: the forms proved here, which
+`LeanDa.EndRpm` carries to the statement's. -/
+
+/-- A position-binding adversary of VCVio: a commitment, a position, and two cells with their
+openings. -/
+abbrev PositionBindingAdversaryVCVio (r : ℕ) :=
+  OracleComp RandomPermutationOracles
+    (LeanVM.Protocol.Digest256 × Fin (r * cellsPerRow) × Cell × CellOpening × Cell × CellOpening)
+
+/-- **The position-binding game in VCVio**: the adversary, then the two openings' verifications;
+it wins when both verify, at two different cells. -/
+def positionBindingGameVCVio (r : ℕ) (adversary : PositionBindingAdversaryVCVio r) :
+    OracleComp RandomPermutationOracles Bool := do
+  let (commitment, position, cell, opening, cell', opening') ← adversary
+  let b ← verifyCellWith queryPermutation r commitment position cell opening
+  let b' ← verifyCellWith queryPermutation r commitment position cell' opening'
+  pure (decide (cell ≠ cell') && b && b')
+
+/-- A membership adversary of VCVio: a root and a matrix. -/
+abbrev MembershipAdversaryVCVio (r : ℕ) :=
+  OracleComp RandomPermutationOracles (LeanVM.Protocol.Digest256 × (Fin (r * cellsPerRow) → Cell))
+
+/-- **The membership game in VCVio**: the adversary, then the relation's check of its root and
+matrix (`relationWith` over `π`); the verdict and the matrix. -/
+noncomputable def membershipGameVCVio (r : ℕ) (adversary : MembershipAdversaryVCVio r) :
+    OracleComp RandomPermutationOracles (Bool × (Fin (r * cellsPerRow) → Cell)) := do
+  let (root, cells) ← adversary
+  let accepted ← relationWith queryPermutation root cells
+  pure (accepted, cells)
+
+/-- **LeanDA is position binding, in VCVio**: for every adversary whose game makes at most `Q`
+calls of `π` and `π⁻¹` on every path, it opens a position to two different cells with probability
+at most `(Q + 1)² · 2^-256`. -/
+abbrev LeanDaPositionBindingVCVio : Prop :=
+  ∀ (r : ℕ) (adversary : PositionBindingAdversaryVCVio r) (Q : ℕ),
+    QueryCostAtMost (positionBindingGameVCVio r adversary) permutationCallCost Q →
+      Pr{let b ← runWithRandomPermutation (positionBindingGameVCVio r adversary)}[b = true] ≤
+        ((Q : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+
+/-- **LeanDA's membership test is sound, in VCVio**: for at most `maxRows` rows and every
+adversary that itself makes at most `Q` calls of `π` and `π⁻¹` on every path, its matrix
+satisfies the relation at its root and yet is not a matrix of codewords with probability at most
+`(Q + 2^10) · 2^-125 + (Q + 2^19)² · 2^-247`. -/
+abbrev LeanDaMembershipSoundVCVio : Prop :=
+  ∀ (r : ℕ), r ≤ maxRows → ∀ (adversary : MembershipAdversaryVCVio r) (Q : ℕ),
+    QueryCostAtMost adversary permutationCallCost Q →
+      Pr{let out ← runWithRandomPermutation (membershipGameVCVio r adversary)}[
+          out.1 = true ∧ ¬ IsCodewordMatrix out.2] ≤
+        ((Q : ℝ≥0∞) + 2 ^ 10) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
+          ((Q : ℝ≥0∞) + 2 ^ 19) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 247
+
 /-! ## Completeness -/
 
 /-- **LeanDA is complete, for every function `π`** (`LeanDaComplete`): the honest opening verifies
@@ -59,7 +116,8 @@ theorem leanDa_complete : LeanDaComplete := by
   · rw [verifyCellM_eq_withHash, commitCells_eq_withHash, openCell_eq_withHash]
     exact (congrArg Id.run (verifyCellM_id (hashOver π) r _ _ _ _)).trans
       (verifyCell_openCell (hashOver π) hr cells position)
-  · have hcode : encodeMatrix message ∈ (leanDaErasureCode r).code := ⟨message, rfl⟩
+  · have hcode : encodeMatrix message ∈ (leanDaErasureCode r).code :=
+      ⟨message, leanDaErasureCode_encode message⟩
     have hcomm : commitCellsMWithHash (m := Id) (keccakDigestBytes (fun x ↦ pure (π x)))
         (encodeMatrix message) = pure (commitCellsWithHash (hashOver π) (encodeMatrix message)) :=
       commitCellsM_eval (fun x ↦ x) (fun _ ↦ rfl) (fun _ _ ↦ rfl) _ _ (fun _ ↦ rfl) _
@@ -118,11 +176,11 @@ def positionBindingOutBytes {r : ℕ}
 
 /-- **The position-binding game is the game with the hash oracle, expanded**, for the argument
 that accepts everything, the adversary's digests read as bytes. -/
-theorem positionBindingGame_eq_expand (r : ℕ) (adversary : PositionBindingAdversary r) :
-    positionBindingGame r adversary =
+theorem positionBindingGame_eq_expand (r : ℕ) (adversary : PositionBindingAdversaryVCVio r) :
+    positionBindingGameVCVio r adversary =
       simulateQ expand (posBindingGameH r (trivialArgument r)
         (fun _ ↦ positionBindingOutBytes <$> simulateQ embed adversary)) := by
-  unfold positionBindingGame posBindingGameH
+  unfold positionBindingGameVCVio posBindingGameH
   have h0 : (liftM (trivialArgument r).setup : OracleComp KSpecH Unit) = pure () := rfl
   rw [h0, pure_bind, bind_map_left, simulateQ_bind, simulateQ_expand_embed]
   refine bind_congr fun out ↦ ?_
@@ -130,10 +188,10 @@ theorem positionBindingGame_eq_expand (r : ℕ) (adversary : PositionBindingAdve
   by_cases h : cell = cell' <;> simp [trivialArgument, expand_verifyCellM, verifyCellM_eq_withHash,
     keccakDigestBytes_queryPermutation, positionBindingOutBytes, h]
 
-/-- **LeanDA is position binding in the random-permutation model** (`LeanDaPositionBinding`): the
+/-- **LeanDA is position binding in the random-permutation model** (`LeanDaPositionBindingVCVio`): the
 game is the game with the hash oracle, expanded, with the same distribution and the same
 permutation calls. -/
-theorem leanDa_positionBinding_rpm : LeanDaPositionBinding := by
+theorem leanDa_positionBinding_vcvio : LeanDaPositionBindingVCVio := by
   intro r adversary Q hQ
   rw [positionBindingGame_eq_expand, isWeightBound_expand_iff] at hQ
   rw [positionBindingGame_eq_expand, runK_expand]
@@ -162,13 +220,13 @@ def withNoOpening (out : Common.DigestBytes × (Fin (r * 128) → Cell)) :
     CbOut r (Fin (r * 128) → Cell) := (out, [])
 
 /-- The membership adversary with its root as bytes. -/
-def byteAdversary (adversary : MembershipAdversary r) :
+def byteAdversary (adversary : MembershipAdversaryVCVio r) :
     OracleComp RandomPermutationOracles (Common.DigestBytes × (Fin (r * 128) → Cell)) :=
   (fun out ↦ (out.1.toBytes, out.2)) <$> adversary
 
 /-- **The membership adversary as a code-binding adversary on byte states** that opens no cell:
 its root, and its matrix as the proof. -/
-def memAdv (adversary : MembershipAdversary r) : CodeBindingAdvB r Unit (Fin (r * 128) → Cell) :=
+def memAdv (adversary : MembershipAdversaryVCVio r) : CodeBindingAdvB r Unit (Fin (r * 128) → Cell) :=
   fun _ ↦ withNoOpening r <$> simulateQ relabel (simulateQ embed (byteAdversary r adversary))
 
 open Classical in
@@ -180,46 +238,41 @@ theorem notCodeword_eq_true_iff (cells : Fin (r * 128) → Cell) :
     notCodeword r cells = true ↔ ¬ IsCodewordMatrix cells := by
   classical
   have h : IsCodewordMatrix cells ↔ cells ∈ (leanDaErasureCode r).code :=
-    ⟨fun ⟨m, hm⟩ ↦ ⟨m, hm.symm⟩, fun ⟨m, hm⟩ ↦ ⟨m, hm.symm⟩⟩
+    ⟨fun ⟨m, hm⟩ ↦ ⟨m, (leanDaErasureCode_encode m).trans hm.symm⟩,
+      fun ⟨m, hm⟩ ↦ ⟨m, hm.symm.trans (leanDaErasureCode_encode m)⟩⟩
   simp [notCodeword, h]
 
 /-! ### The game, with its event as a verdict -/
 
 /-- **The membership game with its event as a verdict**: the relation holds and the matrix is not
 a matrix of codewords. -/
-noncomputable def memGame (adversary : MembershipAdversary r) :
+noncomputable def memGame (adversary : MembershipAdversaryVCVio r) :
     OracleComp RandomPermutationOracles Bool := do
   let out ← adversary
   let ok ← relationWith queryPermutation out.1 out.2
   pure (ok && notCodeword r out.2)
 
 /-- The same with the hash oracle. -/
-noncomputable def memGameH (adversary : MembershipAdversary r) : OracleComp KSpecH Bool := do
+noncomputable def memGameH (adversary : MembershipAdversaryVCVio r) : OracleComp KSpecH Bool := do
   let out ← simulateQ embed (byteAdversary r adversary)
   let ok ← relationMWithHash hK pK out.1 out.2
   pure (ok && notCodeword r out.2)
 
-theorem runWithRandomPermutation_map {α β : Type} (f : α → β)
-    (G : OracleComp RandomPermutationOracles α) :
-    runWithRandomPermutation (f <$> G) = f <$> runWithRandomPermutation G := by
-  rw [runWithRandomPermutation, runWithRandomPermutation, simulateQ_map, StateT.run'_eq,
-    StateT.run'_eq, StateT.run_map, Functor.map_map, Functor.map_map]
-
 /-- **The game's event is the verdict.** -/
-theorem prEvent_membershipGame (adversary : MembershipAdversary r) :
-    Pr{let out ← runWithRandomPermutation (membershipGame r adversary)}[
+theorem prEvent_membershipGame (adversary : MembershipAdversaryVCVio r) :
+    Pr{let out ← runWithRandomPermutation (membershipGameVCVio r adversary)}[
         out.1 = true ∧ ¬ IsCodewordMatrix out.2] =
       Pr{let b ← runWithRandomPermutation (memGame r adversary)}[b = true] := by
   have e : memGame r adversary =
       (fun out : Bool × (Fin (r * 128) → Cell) ↦ out.1 && notCodeword r out.2) <$>
-        membershipGame r adversary := by
-    simp only [memGame, membershipGame, map_bind, map_pure]
+        membershipGameVCVio r adversary := by
+    simp only [memGame, membershipGameVCVio, map_bind, map_pure]
   rw [e, runWithRandomPermutation_map, prEvent_map]
   refine prEvent_congr_of_support _ _ _ fun z _ ↦ ?_
   rw [Bool.and_eq_true, notCodeword_eq_true_iff]
 
 /-- **The game is the game with the hash oracle, expanded.** -/
-theorem memGame_eq_expand (adversary : MembershipAdversary r) :
+theorem memGame_eq_expand (adversary : MembershipAdversaryVCVio r) :
     memGame r adversary = simulateQ expand (memGameH r adversary) := by
   simp only [memGame, memGameH, simulateQ_bind, simulateQ_pure, simulateQ_expand_embed,
     expand_relationM, relationM_eq_withHash, keccakDigestBytes_queryPermutation, byteAdversary,
@@ -279,7 +332,7 @@ theorem duplex_memPost (crs : Unit) (out : CbOut r (Fin (r * 128) → Cell)) :
 /-! ### The game in the two-oracle form -/
 
 /-- **The membership game is its two-oracle form**, the relation's check the verifier's part. -/
-theorem relabel_memGameH (adversary : MembershipAdversary r) :
+theorem relabel_memGameH (adversary : MembershipAdversaryVCVio r) :
     simulateQ relabel (memGameH r adversary) =
       simulateQ (toOne (E := KRest) (C := KCap)) (rpmGame2 (liftM (acceptAll r).setup)
         (fun crs ↦ memAdv r adversary ((), crs)) (memPost r)) := by
@@ -296,7 +349,7 @@ theorem relabel_memGameH (adversary : MembershipAdversary r) :
   rfl
 
 /-- **The adversary's calls are the calls of its code-binding game**, which opens no cell. -/
-theorem isWeightBound_memAdv (adversary : MembershipAdversary r) (Q : ℕ)
+theorem isWeightBound_memAdv (adversary : MembershipAdversaryVCVio r) (Q : ℕ)
     (hQ : QueryCostAtMost adversary permutationCallCost Q) :
     QueryCostAtMost (codeBindingGame2 r (acceptAll r) (memAdv r adversary)) permCalls2 Q := by
   have hQ' : QueryCostAtMost (byteAdversary r adversary) permutationCallCost Q :=
@@ -318,7 +371,7 @@ theorem isWeightBound_memAdv (adversary : MembershipAdversary r) (Q : ℕ)
   exact isWeightBound_pure _ _ _
 
 /-- The calls of the two-oracle game: the adversary's and the relation's check. -/
-theorem isWeightBound_memGame2 (adversary : MembershipAdversary r) (Q : ℕ)
+theorem isWeightBound_memGame2 (adversary : MembershipAdversaryVCVio r) (Q : ℕ)
     (hQ : QueryCostAtMost (codeBindingGame2 r (acceptAll r) (memAdv r adversary)) permCalls2 Q) :
     QueryCostAtMost (rpmGame2 (liftM (acceptAll r).setup)
       (fun crs ↦ memAdv r adversary ((), crs)) (memPost r)) permCalls2 (ksCalls r Q) :=
@@ -384,9 +437,9 @@ theorem run'_memPost_eq (crs : Unit) (out : CbOut r (Fin (r * 128) → Cell)) (h
 /-- **From the random-permutation model to the simulated world**: the two-oracle transfer, of the
 adversary's calls and the relation's check, the nonce search read as the selection over the root's
 draws, and the duplex lemma, of the adversary's calls. -/
-theorem membershipGame_le_G (adversary : MembershipAdversary r) (Q : ℕ)
+theorem membershipGame_le_G (adversary : MembershipAdversaryVCVio r) (Q : ℕ)
     (hQ : QueryCostAtMost (codeBindingGame2 r (acceptAll r) (memAdv r adversary)) permCalls2 Q) :
-    Pr{let out ← runWithRandomPermutation (membershipGame r adversary)}[
+    Pr{let out ← runWithRandomPermutation (membershipGameVCVio r adversary)}[
         out.1 = true ∧ ¬ IsCodewordMatrix out.2] ≤
       prT ((acceptAll r).setup >>= fun crs ↦ idealT r (memAdv r adversary) crs
         (tailH r (acceptAll r) (proofMatrix r) crs)) +
@@ -505,13 +558,13 @@ theorem membership_rest_le (Q K : ℕ) (hK : K ≤ Q + 2 ^ 65) :
   linarith [t1, t3, t4, t5, t6, e7, e8, hsplit]
 
 /-- **LeanDA's membership test is sound in the random-permutation model**
-(`LeanDaMembershipSound`), by the straight-line argument built on Benedikt Wagner's framework and
+(`LeanDaMembershipSoundVCVio`), by the straight-line argument built on Benedikt Wagner's framework and
 games (`LeanDa.StraightBound`), for the argument that accepts everything: the transfer to the
 two-oracle model and the duplex lemma (`membershipGame_le_G`), then the event, the straight-line
 verdict of an adversary that opens no cell, is a bad cache of the world with `H` and the draws
 lazily sampled (`prT_idealT_tailH_le`: the hash's bad events, a selected accepting draw among the
 adversary's, and the check's one fresh try). -/
-theorem leanDa_membershipSound_rpm : LeanDaMembershipSound := by
+theorem leanDa_membershipSound_vcvio : LeanDaMembershipSoundVCVio := by
   intro r hrM adversary Q hQ
   have hQ2 := isWeightBound_memAdv r adversary Q hQ
   have hN : maxRows = 32 := rfl

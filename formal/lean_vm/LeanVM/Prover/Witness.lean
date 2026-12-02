@@ -1,6 +1,7 @@
 module
 
 public import Statement.Prover.Columns
+import LeanVM.Facts.CommittedSize
 public import LeanVM.Arithmetization.Completeness.Theorem
 public import LeanVM.Protocol.Extraction.Run
 public import LeanVM.Protocol.EndToEnd.Front.LayoutStack
@@ -10,6 +11,7 @@ public import LeanVM.Protocol.LeanIsa.Complete
 public import LeanVM.Protocol.EndToEnd.Complete.Claims
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 public import LeanVM.Protocol.EndToEnd.Complete.Small
+public import Common.RandomPermutation
 
 -- LeanVM/Prover/WitnessRun.lean
 section
@@ -775,7 +777,7 @@ theorem traceBounds_of (hv : ValidExecution prog input t) (hcap : t.committedSiz
     have hk : 2 ^ Nat.clog 2 (t.opcodeCount .keccak) ≤ 2 ^ max (Nat.clog 2 (t.opcodeCount
         .keccak)) 9 :=
       Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)
-    simp only [Execution.committedSize]
+    simp only [Execution.committedSize_eq_clog]
     cases op <;> omega
   have h28 : (2 : ℕ) ^ 30 ≤ 2 ^ maxLogRows := Nat.pow_le_pow_right (by norm_num) (by decide)
   rw [Execution.count_runSkels, ← hcount]
@@ -1594,7 +1596,7 @@ theorem childFor_trace (hv : ValidExecution prog input t)
     have hk : 2 ^ Nat.clog 2 (t.opcodeCount .keccak) ≤ 2 ^ max (Nat.clog 2 (t.opcodeCount
         .keccak)) 9 :=
       Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)
-    simp only [Execution.committedSize]
+    simp only [Execution.committedSize_eq_clog]
     cases op <;> omega
   have hcap : (2 : ℕ) ^ 30 ≤ 2 ^ maxLogRows := Nat.pow_le_pow_right (by norm_num) (by decide)
   have hrows : ∀ op, t.runRows op ≤ 2 ^ maxLogRows := fun op ↦ by
@@ -1627,7 +1629,7 @@ theorem childFor_trace (hv : ValidExecution prog input t)
     have e : tableOpcode 0 = .xor ∧ tableOpcode 1 = .mulNative ∧ tableOpcode 2 = .setConstant ∧
         tableOpcode 3 = .deref ∧ tableOpcode 4 = .jump ∧ tableOpcode 5 = .keccak := by decide
     rw [blocks_total_eq, hmem, pow_add 2 _ 6]
-    simp only [Sizes.τ, hr, e, Execution.committedSize]
+    simp only [Sizes.τ, hr, e, Execution.committedSize_eq_clog]
     have f0 : tableLogFloors.getD ((0 : Fin 6) : ℕ) 0 = 0 := rfl
     have f1 : tableLogFloors.getD ((1 : Fin 6) : ℕ) 0 = 0 := rfl
     have f2 : tableLogFloors.getD ((2 : Fin 6) : ℕ) 0 = 0 := rfl

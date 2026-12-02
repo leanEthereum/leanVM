@@ -11,7 +11,7 @@ We care about both, and they often pull apart: find the right balance, and where
 
 ## Keep the trusted base small
 
-The trusted base is what a reviewer must trust: `Statement/` and every library definition it uses (Mathlib, VCVio, CompPoly), with Lean's kernel. We want it as small as possible. A new definition, import or library in `Statement/` grows it and needs a reason. A change that shrinks it is always welcome.
+The trusted base is what a reviewer must trust: `Statement/` and the parts of Lean core it uses (with `Std`), with Lean's kernel. `Statement/` requires no library: its fields and its probability are its own, and the proofs bridge them to Mathlib, VCVio and CompPoly. We want it as small as possible. A new definition or import in `Statement/` grows it and needs a reason. A library in `Statement/` is not accepted. A change that shrinks it is always welcome.
 
 ## Change the statement
 

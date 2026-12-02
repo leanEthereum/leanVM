@@ -8,5 +8,5 @@
 
 module
 
+public import Common.FieldBridge
 import Statement.Verifier.Lib
-public import CompPoly.Fields.Binary.BF64

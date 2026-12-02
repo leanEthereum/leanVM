@@ -134,12 +134,12 @@ theorem rootCap_le : Sound.rootCap ≤ 2 ^ 16 := by decide
 
 /-- **The agreement-set extractor's error fits the end statement's bound**: for `Q ≤ 2^128`
 queries, with the transfer to the random-permutation model, at most
-`knowledgeSoundnessBound Q`. The new terms, the fresh hit
+`knowledgeSoundnessBoundVcv Q`. The new terms, the fresh hit
 `2^-127` and the fresh roots `V · rootCap · 2^-256`, are each at most `2^-125`, as are the
 transfer's, and `Q + V + 3 ≤ Q + 2^14`. -/
 theorem soundnessRpmAS_le_statement {Q : ℕ} (hQ : Q ≤ 2 ^ 128) :
     soundnessErrorAS Q + rpmError (Q + verifierPermCalls) ≤
-      knowledgeSoundnessBound Q := by
+      knowledgeSoundnessBoundVcv Q := by
   have hA3 : ((Q + verifierQueries : ℕ) : ℝ≥0∞) + 3 ≤ (Q + 2 ^ 14 : ℝ≥0∞) := by
     have h : Q + verifierQueries + 3 ≤ Q + 2 ^ 14 := by
       rw [Nat.add_assoc]
@@ -175,7 +175,7 @@ theorem soundnessRpmAS_le_statement {Q : ℕ} (hQ : Q ≤ 2 ^ 128) :
   have h5 : ((5 * (Q + verifierQueries) : ℕ) : ℝ≥0∞) / 2 ^ 256 =
       5 * ((Q + verifierQueries : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
     rw [Nat.cast_mul, div_eq_mul_inv, ENNReal.inv_pow, Nat.cast_ofNat]
-  unfold soundnessErrorAS knowledgeSoundnessBound
+  unfold soundnessErrorAS knowledgeSoundnessBoundVcv
   rw [h5]
   calc ((Q + verifierQueries : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 125 +
           5 * ((Q + verifierQueries : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 256) +

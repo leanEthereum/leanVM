@@ -14,6 +14,7 @@ import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.Data.NameStrings
+public import Common.RandomPermutation
 
 /-!
 # LeanDA: meanings

@@ -1,7 +1,9 @@
 module
 
+public import Common.FieldBridge
 public import Statement.LeanVmGuest
 import LeanVM.Facts.Encode
+public import Common.RandomPermutation
 
 /-!
 # The flat encoders of an execution and of a decoding

@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Prover.ExecuteHint
+import Common.Log2Ceil
 
 /-!
 # The executor's logarithms are complete
@@ -193,6 +194,7 @@ theorem Dlog.log_complete {D : Dlog} (hD : D.Ok) (hS : D.Small) {k b : ℕ} (hk 
     (hb : b ≤ 2 ^ 30) : ∃ D', D.log (g ^ k) b = (some k, D') ∧ D'.Ok ∧ D'.Small := by
   have hkb : k < 2 ^ 30 := by omega
   unfold Dlog.log
+  simp only [Protocol.Verifier.log2Ceil_eq_clog]
   split
   · rename_i k' hk'
     have := hS.noted _ _ hk'

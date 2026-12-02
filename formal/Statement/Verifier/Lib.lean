@@ -24,7 +24,7 @@ open LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
 /-- The announced sizes, read and checked, and the layout they give: the layout and the WHIR rate
 exponent. -/
-def readAnnouncedSizes (bytecode : List K) : VerifierProgram (Layout × ℕ) := do
+def readAnnouncedSizes (bytecode : List K) : VerifierProgram (Layout × Nat) := do
   let announced ← VerifierProgram.readScalars (2 + tables.length)
   VerifierProgram.require (announced.all fun value ↦ value.limb 1 = 0)
   let logMemory := kToNat ((announced.headD 0).limb 0)
@@ -222,7 +222,7 @@ open LeanVM.Parameters LeanVM.Protocol.Compile
 
 /-- The announced layout and rate exponent of a stream, read by the program's own
 `readAnnouncedSizes` (`runPure`). -/
-def announcedLayoutAndRate (bytecode : List K) (stream : List E) : Option (Layout × ℕ) :=
+def announcedLayoutAndRate (bytecode : List K) (stream : List E) : Option (Layout × Nat) :=
   (runPure (readAnnouncedSizes bytecode) ⟨⟨default, [], none⟩, stream, [], []⟩).map (·.1)
 
 end LeanVM.Protocol.Verifier

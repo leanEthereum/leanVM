@@ -2,8 +2,8 @@
   LeanVM.Protocol.LeanVMRpmAS
 
   Knowledge soundness of the leanVM verifier in the random-permutation model, for the
-  agreement-set extractor over any near-tuple decoder: the end statement `KnowledgeSoundness` of
-  `Statement/LeanVm.lean`, for that extractor.
+  agreement-set extractor over any near-tuple decoder: `KnowledgeSoundnessVcv`
+  (`LeanVM/Protocol/ExperimentVcv.lean`, the end statement's VCVio form), for that extractor.
 -/
 
 module
@@ -25,8 +25,8 @@ public import Mathlib.Analysis.Complex.ExponentialBounds
 
 `transcriptExtractorAS D`: the agreement-set extractor (`Sound.extractAS`, over the near-tuple
 decoder `D`) on the Keccak-256 evaluations of the adversary's transcript and the answers of its
-first forward queries (`Rpm.firstForward`). `knowledgeSoundnessAS_holds`: it satisfies the end
-statement `KnowledgeSoundness`, with its bound unchanged.
+first forward queries (`Rpm.firstForward`). `knowledgeSoundnessAS_holds`: it satisfies
+`KnowledgeSoundnessVcv`, with its bound unchanged.
 
 The proof uses the transfer of `LeanVM.Protocol.LeanVMRpm`. The transcript's evaluations are the cache's hash answers (`Rpm.transcriptHashes_eq_of_mem_support`)
 and its first forward answers extend the cache's `F` answers (`Rpm.cacheF_firstForward`); the
@@ -74,8 +74,8 @@ noncomputable def transcriptExtractorASWithHash (D : NearDecoder) (prog : LeanIs
 
 /-- **The agreement-set extractor in the random-permutation model**, on the adversary's
 transcript, its coins left out. -/
-noncomputable def transcriptExtractorAS (D : NearDecoder) : StraightLineExtractor :=
-  fun prog input T proof ↦ transcriptExtractorASWithHash D prog input (permutationQueries T) proof
+noncomputable def transcriptExtractorAS (D : NearDecoder) : StraightLineExtractorVcv :=
+  fun prog input T proof ↦ transcriptExtractorASWithHash D prog input (permutationQueriesVcv T) proof
 
 /-- The adversary breaks soundness for the agreement-set extractor, in the experiment with the two
 calls. -/
@@ -161,7 +161,7 @@ theorem knowledgeSoundnessRpmAS (D : NearDecoder) {A : DetAdversary} {Q : ℕ}
   exact knowledgeSoundnessAS_coins D (isWeightBound_romAdv hA)
 
 /-- The same, for an adversary with coins. -/
-theorem knowledgeSoundnessRpmAS_coins (D : NearDecoder) {B : RandomPermutationAdversary} {Q : ℕ}
+theorem knowledgeSoundnessRpmAS_coins (D : NearDecoder) {B : RandomPermutationAdversaryVcv} {Q : ℕ}
     (hB : Common.QueryCostAtMost B Common.permutationCallCost Q) :
     Pr{let z ← soundnessExperimentWithHash B}[BreaksASWithHash D z] ≤
       soundnessErrorAS Q + rpmError (Q + verifierPermCalls) := by
@@ -170,11 +170,11 @@ theorem knowledgeSoundnessRpmAS_coins (D : NearDecoder) {B : RandomPermutationAd
 
 end Rpm
 
-/-- **Past `2^128` queries the bound of `KnowledgeSoundness` exceeds one**: its first term alone is
+/-- **Past `2^128` queries the bound of `KnowledgeSoundnessVcv` exceeds one**: its first term alone is
 above `2^128 · 2^-125 = 8`. -/
 theorem one_le_knowledgeSoundnessBound {Q : ℕ} (hQ : 2 ^ 128 < Q) :
-    1 ≤ knowledgeSoundnessBound Q := by
-  unfold knowledgeSoundnessBound
+    1 ≤ knowledgeSoundnessBoundVcv Q := by
+  unfold knowledgeSoundnessBoundVcv
   exact le_add_right (Common.one_le_mul_inv_two_pow (le_add_right (by
     exact_mod_cast (by norm_num : 2 ^ 125 ≤ 2 ^ 128).trans hQ.le)))
 
@@ -182,7 +182,7 @@ theorem one_le_knowledgeSoundnessBound {Q : ℕ} (hQ : 2 ^ 128 < Q) :
 model), over any near-tuple decoder, with the end statement's bound: `soundnessRpmAS_le_statement`
 up to `2^128` queries, `one_le_knowledgeSoundnessBound` past them. -/
 theorem knowledgeSoundnessAS_holds (D : NearDecoder) :
-    KnowledgeSoundness (transcriptExtractorAS D) := by
+    KnowledgeSoundnessVcv (transcriptExtractorAS D) := by
   intro A Q hQ
   rcases le_or_gt Q (2 ^ 128) with hcap | hcap
   · have := (Rpm.knowledgeSoundnessRpmAS_coins D hQ).trans (soundnessRpmAS_le_statement hcap)

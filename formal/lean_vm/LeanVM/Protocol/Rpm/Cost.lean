@@ -13,8 +13,6 @@ import Statement.LeanVm
 import Common.Transfer
 import LeanVM.Facts.Verifier
 import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
 import Common.Prob
 public import LeanVM.Protocol.WithHash
 import Common.ByteArray
@@ -28,6 +26,7 @@ public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
 public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
 public import Mathlib.Tactic
 public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
+import Common.RandomPermutation
 
 @[expose] public section
 

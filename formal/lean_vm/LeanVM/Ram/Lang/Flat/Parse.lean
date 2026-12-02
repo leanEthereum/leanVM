@@ -4,6 +4,7 @@ public import Statement.LeanVmGuest
 public import LeanVM.Ram.Lang.Rewrite
 import LeanVM.Parameters.Field
 import LeanVM.Facts.Encode
+public import Common.RandomPermutation
 
 /-!
 # Parsers of the statement's flat encodings

@@ -36,13 +36,13 @@ def signingOracle (sk : LeanXmss.SchemeSeedKey) :
 
 /-- Sample the master seed, then run all parties with one shared hash oracle. -/
 noncomputable def gameCore (adversary : Adversary) : OracleComp OracleWorld Bool := do
-  let seed ← liftM sampleMasterSeed
+  let seed ← liftM uniformMasterSeed
   let (pk, sk) ← liftM (KeyGenerationAndSigning.keygenFromSeedWithHash seed)
   let ((forgery, log) : Forgery × QueryLog SigningOracleSpec) ←
     (simulateQ (QueryImpl.ofLift OracleWorld (WriterT (QueryLog SigningOracleSpec) (OracleComp OracleWorld)) +
       signingOracle sk) (adversary.main pk)).run
   let verified ← liftM (Verification.verifyWithHash pk forgery.message forgery.signature : OracleComp HashSpec Bool)
-  return decide (SigningTranscript.NoLeafIndexReused log ∧ ¬SigningTranscript.Contains log forgery)
+  return decide (SigningTranscript.NoLeafIndexReusedVcv log ∧ ¬SigningTranscript.Contains log forgery)
       && verified
 
 /-- Forward private sampling for free; answer hash queries consistently and count every call,

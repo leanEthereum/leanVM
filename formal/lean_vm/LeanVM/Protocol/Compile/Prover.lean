@@ -12,8 +12,6 @@ module
 public import Statement.Verifier.Lib
 import LeanVM.Facts.Verifier
 import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
 public import LeanVM.Protocol.Compile.Prog
 public import Statement.Prover.Run
 public import LeanVM.Protocol.KeccakHash

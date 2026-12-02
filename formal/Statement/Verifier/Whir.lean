@@ -46,7 +46,7 @@ open LeanVM.Protocol.Compile
 
 /-- The loop of `sampleQueries`: each sample yields up to `128 / depth` positions of `depth`
 bits, low bits first, from the 128-bit integer of its two limbs. -/
-def sampleQueriesAux (depth : ℕ) : ℕ → ℕ → VerifierProgram (List ℕ)
+def sampleQueriesAux (depth : Nat) : Nat → Nat → VerifierProgram (List Nat)
   | 0, _ => return []
   | fuel + 1, remaining =>
     if remaining = 0 then return []
@@ -59,7 +59,7 @@ def sampleQueriesAux (depth : ℕ) : ℕ → ℕ → VerifierProgram (List ℕ)
 
 /-- `count` query positions in a block of `2^depth` rows. `count` rounds of fuel suffice: each
 yields `min(128 / depth, remaining) ≥ 1` positions, as `depth ≤ 64`. -/
-def sampleQueries (depth count : ℕ) : VerifierProgram (List ℕ) := sampleQueriesAux depth count count
+def sampleQueries (depth count : Nat) : VerifierProgram (List Nat) := sampleQueriesAux depth count count
 
 /-- A deeper level's leaf words regrouped into the `E` values they encode, two per lane. A
 trailing odd word, which the leaf width rules out, is dropped. -/
@@ -69,7 +69,7 @@ def extRow : List K → List E
 
 /-- The layers of `subspaceRoots`: square-and-shift the layer by the last root, pop the next
 root. -/
-def subspaceRootsAux : ℕ → K → List K → List K
+def subspaceRootsAux : Nat → K → List K → List K
   | 0, _, _ => []
   | n + 1, last, layer =>
     match layer.map fun value ↦ value * value + last * value with
@@ -78,7 +78,7 @@ def subspaceRootsAux : ℕ → K → List K → List K
 
 /-- `1`, then the `logN` subspace polynomials' normalizers, the subspaces spanned by powers of
 `x`, so in `K`. -/
-def subspaceRoots (logN : ℕ) : List K :=
+def subspaceRoots (logN : Nat) : List K :=
   1 :: subspaceRootsAux logN 1 ((List.range logN).map fun i ↦ K.ofBits (2 ^ (i + 1)))
 
 /-- The loop of `subspaceAt`: `What_i(x)` from `W_i(x)`, then `W_(i+1) = W_i^2 + W_i(β_i)·W_i`. -/
@@ -89,12 +89,12 @@ def subspaceAtAux : List (K × K) → K → List K
 
 /-- The normalized subspace polynomials `What_i(x) = W_i(x) / W_i(β_i)` for `i ≤ mu` (`⁻¹` maps
 zero to zero). -/
-def subspaceAt (mu : ℕ) (x : K) : List K :=
+def subspaceAt (mu : Nat) (x : K) : List K :=
   subspaceAtAux ((subspaceRoots mu).map fun root ↦ (root, root⁻¹)) x
 
 /-- `X_c(x) = Π_{c_i = 1} What_i(x)` for every `c < count`, doubling the basis by each `What_i`
 until it has `count` elements (Annex D's novel basis). -/
-def novelBasis (what : List K) (count : ℕ) : List K :=
+def novelBasis (what : List K) (count : Nat) : List K :=
   (what.foldl (fun basis value ↦
     if count ≤ basis.length then basis else basis ++ basis.map (· * value)) [1]).take count
 
@@ -124,7 +124,7 @@ def foldRow (values : List E) (x : K) (rounds : List FoldRound) : E :=
 /-- The level's batched query claims as one weight at `point`,
 `Σ_q w_q Π_k (1 + p_k (1 + What_k(x_q)))`, the novel-basis column weight of Annex D, Lemma
 `lem:colweight`. -/
-def inducedWeight (messageLog : ℕ) (queries : List ℕ) (queryWeights point : List E) : E :=
+def inducedWeight (messageLog : Nat) (queries : List Nat) (queryWeights point : List E) : E :=
   (List.zip queryWeights queries).foldl (fun total (weight, query) ↦
     let what := subspaceAt messageLog (K.ofBits query)
     total + (List.zip point what).foldl
@@ -135,7 +135,7 @@ structure GluedClaim where
   /-- The power of the level's `λ` it was glued with. -/
   scalar : E
   /-- How many fold rounds preceded the level. -/
-  foldStart : ℕ
+  foldStart : Nat
   /-- Its weight at the terminal point, restricted to the level's message coordinates. -/
   weightAt : List E → E
 
@@ -167,7 +167,7 @@ def foldRound (s : WhirState) : VerifierProgram (WhirState × FoldRound) := do
   return ({ s with claim := claim, alphas := s.alphas ++ [alpha] }, ⟨alpha, beta⟩)
 
 /-- A level's fold rounds, in order. -/
-def foldRounds : ℕ → WhirState → VerifierProgram (WhirState × List FoldRound)
+def foldRounds : Nat → WhirState → VerifierProgram (WhirState × List FoldRound)
   | 0, s => return (s, [])
   | n + 1, s => do
     let (s, round) ← foldRound s
@@ -176,21 +176,21 @@ def foldRounds : ℕ → WhirState → VerifierProgram (WhirState × List FoldRo
 
 /-- The shape of the commitment a level opens: `2^(μ + rate)` leaves of `width` words, `μ` the
 variables left after the level's folds. -/
-def levelShape (messageLogBefore : ℕ) (level : Whir.Level) (width : ℕ) : ℕ × ℕ :=
+def levelShape (messageLogBefore : Nat) (level : Whir.Level) (width : Nat) : Nat × Nat :=
   (messageLogBefore - level.fold + level.logInvRate, width)
 
 /-- Glue a non-final level's claims into the running claim: the out-of-domain claim with `λ`,
 its weight `eq(point, ·)`, then the query batch with `λ²`, its weight the induced one. -/
-def glueLevel (s : WhirState) (lam : E) (mu : ℕ) (oodPoint : List E) (oodValue : E)
-    (queries : List ℕ) (queryWeights : List E) (batched : E) : WhirState :=
+def glueLevel (s : WhirState) (lam : E) (mu : Nat) (oodPoint : List E) (oodValue : E)
+    (queries : List Nat) (queryWeights : List E) (batched : E) : WhirState :=
   { s with claim := s.claim + lam * oodValue + lam * lam * batched,
            glued := s.glued ++ [⟨lam, s.alphas.length, fun x ↦ eqEval oodPoint x⟩,
              ⟨lam * lam, s.alphas.length, inducedWeight mu queries queryWeights⟩] }
 
 /-- One level of `verifyWhir` and every level after it. `index` is the level's index, which is
 also the index of the commitment it opens; `laneFolds` is level 0's fold. -/
-def whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
-    ℕ → List Whir.Level → WhirState → VerifierProgram Unit
+def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
+    Nat → List Whir.Level → WhirState → VerifierProgram Unit
   | _, [], _ => VerifierProgram.fail
   | index, level :: rest, s => do
     let (s, rounds) ← foldRounds level.fold s
@@ -242,14 +242,14 @@ def whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
 /-- The WHIR opening of a `logN`-variable stack at rate exponent `logInvRate` against `target`,
 the root being commitment `0`; `evaluateBasis` is the claims' weight, read at the terminal point
 rotated left by level 0's fold. -/
-def verifyWhir (logN logInvRate : ℕ) (target : E) (evaluateBasis : List E → E) : VerifierProgram
+def verifyWhir (logN logInvRate : Nat) (target : E) (evaluateBasis : List E → E) : VerifierProgram
     Unit := do
   let config ← liftOption (Whir.ladder logN logInvRate)
   whirLevels logN ((config.head?.map (·.fold)).getD 0) evaluateBasis 0 config ⟨target, [], []⟩
 
 /-- Read the stack's root (step 2 of `verifyExecution`): commitment `0`, the shape level `0`
 opens it at. -/
-def commitStack (logN logInvRate : ℕ) : VerifierProgram Unit := do
+def commitStack (logN logInvRate : Nat) : VerifierProgram Unit := do
   let config ← liftOption (Whir.ladder logN logInvRate)
   match config with
   | [] => VerifierProgram.fail
@@ -261,7 +261,7 @@ def commitStack (logN logInvRate : ℕ) : VerifierProgram Unit := do
 grind, a point `z` of the stack's variables, then the stack's multilinear at `z`; its claim
 `eq(z, ·)` is the last of the stacked opening's. A later level reads its point the same way, inline
 in `whirLevels`. -/
-def readOod (stackLog : ℕ) : VerifierProgram StackClaim := do
+def readOod (stackLog : Nat) : VerifierProgram StackClaim := do
   VerifierProgram.grindProofOfWork Whir.oodGrindingBits
   let z ← VerifierProgram.sampleChallenges stackLog
   let value ← VerifierProgram.readScalar
@@ -270,7 +270,7 @@ def readOod (stackLog : ℕ) : VerifierProgram StackClaim := do
 /-- The stacked opening: at most `maxStackedClaims` claims, batched with the powers of one
 challenge into one WHIR opening. The challenge takes no grind of its own: it is drawn right after
 the ring switch's map, one verifier message under that grind. -/
-def verifyStackedOpening (stackLog logInvRate : ℕ) (claims : List StackClaim) : VerifierProgram
+def verifyStackedOpening (stackLog logInvRate : Nat) (claims : List StackClaim) : VerifierProgram
     Unit := do
   VerifierProgram.require (claims.length ≤ maxStackedClaims)
   let scales := powers (← VerifierProgram.sampleChallenge) claims.length

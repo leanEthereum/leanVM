@@ -16,6 +16,7 @@ public import LeanVM.Protocol.Compile.Rom.Complete
 public import LeanVM.Protocol.Verifier.Cost
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.WithHash
+public import Common.RandomPermutation
 
 /-!
 # The runner is the specification's prover

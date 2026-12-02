@@ -4,6 +4,7 @@ public import LeanVM.Ram.Lang
 public import Statement.LeanVm
 public import LeanVM.Parameters.Field
 public import CompPoly.Univariate.Basic
+public import Common.RandomPermutation
 
 /-!
 # Values of the cost machine for the extractor's data

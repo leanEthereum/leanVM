@@ -18,6 +18,7 @@ import all Statement.Verifier.Whir
 import all Statement.Verifier.Keccak
 import all Statement.Verifier.RingSwitch
 import all Statement.Verifier.Lib
+public import Common.RandomPermutation
 
 /-!
 # The announced stack size

@@ -1409,10 +1409,10 @@ theorem parseSeed_eq_some_iff (input : HashInput) (seed : MasterSeed) :
 
 /-- Each fixed byte input contributes at most one equality guess against a uniform hidden seed. -/
 theorem seedHit_probability_le (input : HashInput) :
-    Pr{let x ← sampleMasterSeed}[(SeedHit input) x] ≤ 1 / (2 : ℝ≥0∞) ^ 256 := by
+    Pr{let x ← uniformMasterSeed}[(SeedHit input) x] ≤ 1 / (2 : ℝ≥0∞) ^ 256 := by
   classical
   let := SampleableType.ofFintype MasterSeed
-  rw [show sampleMasterSeed = ($ᵗ MasterSeed : ProbComp MasterSeed) from rfl,
+  rw [show uniformMasterSeed = ($ᵗ MasterSeed : ProbComp MasterSeed) from rfl,
     SampleableType.prEvent_uniformSample]
   have hcard : (Finset.univ.filter (SeedHit input)).card ≤ 1 := by
     apply Finset.card_le_one.mpr
@@ -2092,11 +2092,11 @@ theorem simulateQ_countHashQueries {α : Type} (computation : OracleComp OracleW
 /-- Uniform hidden seed sampling can be moved after seed-independent material sampling.
 The oracle cache in the continuation remains programmed at the sampled seed's addresses. -/
 theorem evalDist_seeded_prepared {α : Type} (next : MasterSeed → OracleComp OracleWorld α) :
-    ((simulateQ romImpl ((liftM sampleMasterSeed : OracleComp OracleWorld MasterSeed) >>= next)).run' ∅) =ᵈ (sampleMaterial >>= fun material => sampleMasterSeed >>= fun seed =>
+    ((simulateQ romImpl ((liftM uniformMasterSeed : OracleComp OracleWorld MasterSeed) >>= next)).run' ∅) =ᵈ (sampleMaterial >>= fun material => uniformMasterSeed >>= fun seed =>
         (simulateQ romImpl (next seed)).run' (programCache ∅ seed material)) := by
   simp only [simulateQ_bind, StateT.run'_eq, StateT.run_bind, run_lift_prob,
     bind_map_left, map_bind]
-  refine EvalDistEq.trans (my := sampleMasterSeed >>= fun seed => sampleMaterial >>= fun material =>
+  refine EvalDistEq.trans (my := uniformMasterSeed >>= fun seed => sampleMaterial >>= fun material =>
     (simulateQ romImpl (next seed)).run' (programCache ∅ seed material)) ?_ ?_
   · exact EvalDistEq.bind_right _ fun seed => evalDist_prepared_continuation (next seed) seed
   · exact OracleComp.EvalDistEq.bind_bind_swap _ _ _

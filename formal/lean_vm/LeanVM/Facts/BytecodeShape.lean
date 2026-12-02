@@ -8,6 +8,7 @@ module
 
 public import Statement.LeanVmGuest
 public import LeanVM.Protocol.Verifier.ClaimHolds
+public import Common.RandomPermutation
 
 @[expose] public section
 

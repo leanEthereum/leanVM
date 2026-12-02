@@ -15,9 +15,8 @@ import LeanVM.Protocol.KeccakHash
 import Statement.LeanVm
 import LeanVM.Facts.Verifier
 import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
 import LeanVM.Semantics.Lemmas
+import Common.RandomPermutation
 
 /-!
 # The public input

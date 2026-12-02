@@ -47,11 +47,11 @@ Then the SUF-CMA game of `Statement/SufCma.lean` with that signer, and the end s
 
 @[expose] public section
 
-open OracleComp OracleSpec ENNReal
-
 namespace Sphincs
 
 open HashSig
+
+attribute [local instance] decEqFinFunction
 
 /-! ### The instance: parameters, types, and hash-input layout -/
 
@@ -354,7 +354,7 @@ abbrev MessageDigest := BitVec (8 * digestByteCount)
 
 /-- `D_0 ‖ D_1` as one little-endian number, call `0` in the low `256` bits. -/
 def digestValue (outputs : DigestCall → HashOutput) : Nat :=
-  ∑ call : DigestCall, (outputs call).toNat * 2 ^ (256 * call.val)
+  (List.ofFn fun call : DigestCall ↦ (outputs call).toNat * 2 ^ (256 * call.val)).sum
 
 /-- `Trunc_m(D_0 ‖ D_1)`, the first 34 bytes of the calls. -/
 def truncateMessageDigest (outputs : DigestCall → HashOutput) : MessageDigest :=
@@ -787,13 +787,13 @@ deriving DecidableEq
 
 namespace RandomPermutationModel
 
-open Common Common.SufCma
+open Rpm Rpm.SufCma
 
 /-- leanSPHINCS in the generic SUF-CMA game, over `π` (`queryPermutation`): the seed `SK.seed`, key
 generation, the deterministic signer, the verifier, and the winning condition: a forgery the signer
 did not return (`SignerReturnedForgery`). The signature limit is the end statement's bound on the
 signing requests. -/
-noncomputable def sufCmaScheme :
+def sufCmaScheme :
     Scheme MasterSeed PublicKey SecretKey Message (Option Signature) Forgery where
   sampleSeed := sampleMasterSeed
   generateKeys := KeyGenerationAndSigning.keygenFromSeed queryPermutation
@@ -808,14 +808,14 @@ end RandomPermutationModel
 
 section EndStatement
 
-open Common.SufCma
+open Rpm.SufCma
 
 /-- The additive constant of leanSPHINCS's bound, in units of `2^-127`. -/
 def securitySlack : Nat := 2 ^ 19
 
 /-- **leanSPHINCS in the random-permutation model**: an adversary that itself makes at most `q`
 calls of `π` and `π⁻¹` and at most `N = 1,182,000,000` signing requests forges with probability at
-most `(q + 2^19) · 2^-127` (`StronglyUnforgeable` at 127 bits). The signer's hashing, its WOTS+C
+most `(q + 2^19) / 2^127` (`StronglyUnforgeable` at 127 bits). The signer's hashing, its WOTS+C
 counter search included, key generation and the forgery's verification are not charged to `q`.
 Proved by `Sphincs.leanSphincsStronglyUnforgeable`. A key past its signature limit, which the signer
 does not count, is not covered: keeping within it is the key holder's duty. -/

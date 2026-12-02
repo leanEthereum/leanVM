@@ -296,9 +296,9 @@ end KeyGenerationAndSigning
 
 namespace RandomPermutationModel
 
-/-- **The statement's leanXMSS is the hash-query scheme with the crate's key, over `π`.** -/
-theorem scheme_eq : sufCmaScheme = schemeWithHashFromSeed.overPermutation := by
-  simp only [sufCmaScheme, schemeWithHashFromSeed, KeptKey.scheme, keptKey,
+/-- **VCVio's leanXMSS is the hash-query scheme with the crate's key, over `π`.** -/
+theorem scheme_eq : sufCmaSchemeVcv = schemeWithHashFromSeed.overPermutation := by
+  simp only [sufCmaSchemeVcv, schemeWithHashFromSeed, KeptKey.scheme, keptKey,
     SchemeWithHash.overPermutation]
   congr 1
   · funext keySeed
@@ -316,8 +316,8 @@ theorem scheme_eq : sufCmaScheme = schemeWithHashFromSeed.overPermutation := by
 /-- **leanXMSS in the random-permutation model, from the hash-query scheme over `π`.** -/
 theorem leanXmssStronglyUnforgeable_of_overPermutation
     (h : StronglyUnforgeable schemeWithHashFromSeed.overPermutation lifetime securitySlack 127) :
-    LeanXmssStronglyUnforgeable := by
-  rw [LeanXmssStronglyUnforgeable, scheme_eq]
+    LeanXmssStronglyUnforgeableVcv := by
+  rw [LeanXmssStronglyUnforgeableVcv, scheme_eq]
   exact h
 
 end RandomPermutationModel

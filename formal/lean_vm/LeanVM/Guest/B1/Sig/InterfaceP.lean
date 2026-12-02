@@ -14,13 +14,12 @@ public import LeanXmss.Scheme
 public import Statement.LeanSphincs
 public import LeanDa.Scheme
 public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 public import LeanVM.Facts.Verifier
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.Pack.verify_sig_lean_sphincs.Core
 public import LeanVM.Guest.B1.Sig.XmssSegT
 public import LeanVM.Guest.B1.Sig.Frame
+public import Common.RandomPermutation
 
 /-!
 # The signature verifiers' interface
@@ -82,7 +81,7 @@ def cellVal (c : E) : BitVec 128 := (c.limb 1).toBitVec ++ (c.limb 0).toBitVec
 
 /-- The cell of a 128-bit value. -/
 def cellOf128 (v : BitVec 128) : E :=
-  E.ofLimbs (BF64.ofBitVec (v.extractLsb' 0 64)) (BF64.ofBitVec (v.extractLsb' 64 64))
+  E.ofLimbs (K.ofBitVec (v.extractLsb' 0 64)) (K.ofBitVec (v.extractLsb' 64 64))
 
 /-- The 256-bit value of two cells, the first low. -/
 def cellPairVal (lo hi : E) : BitVec 256 := cellVal hi ++ cellVal lo

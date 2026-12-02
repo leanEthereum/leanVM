@@ -10,12 +10,10 @@ The sizes and types both schemes use; their tweakable hash's input and truncatio
 `truncateHash`), each scheme laying out its own address; and, over a permutation `π` in any monad
 (namespace `HashSig.OverPermutation`), the hash `H` (`keccakHash`), the hash chains and Merkle paths
 every chain and path of both schemes instantiates (`walkChain`, `foldPath`), and leanXMSS's Merkle
-trees (`buildTree`).
+trees (`buildTree`); the key's seed, drawn in the random-permutation model (`sampleMasterSeed`).
 -/
 
 @[expose] public section
-
-open OracleComp OracleSpec ENNReal
 
 namespace HashSig
 
@@ -78,7 +76,7 @@ def digestDigits {n : Nat} (digest : Digest) (i : Fin n) : WinternitzDigit :=
   (digest.extractLsb' (winternitzBits * i.val) winternitzBits).toFin
 
 /-- The sum of a word's digits. -/
-def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat := ∑ i, (word i).val
+def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat := (List.ofFn fun i ↦ (word i).val).sum
 
 /-- `prefix || address || payload`: the input of both schemes' tweakable hash
 `Truncate_16(H(prefix || address || payload))`. The prefix is a scheme's 16-byte public value
@@ -86,10 +84,14 @@ def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat := ∑ i, (word 
 def hasherInput (hashPrefix : PublicParameter) (address payload : HashInput) : HashInput :=
   littleEndianBytes 16 hashPrefix ++ address ++ payload
 
-/-- **The key's seed `S_0`**, sampled uniformly. -/
-noncomputable def sampleMasterSeed : ProbComp MasterSeed :=
-  letI := SampleableType.ofFintype MasterSeed
-  $ᵗ MasterSeed
+/-- The number of seeds `S_0`, `2^256`. -/
+def masterSeedCount : Nat := 2 ^ 256
+
+/-- **The key's seed `S_0`**, uniform in the random-permutation model: a coin over the
+`masterSeedCount` seeds, read as a 256-bit number. -/
+def sampleMasterSeed : Rpm.RpmComp MasterSeed :=
+  (fun i : Fin (masterSeedCount - 1 + 1) ↦ BitVec.ofNat 256 i.val) <$>
+    Rpm.Comp.ask (Rpm.Query.coin (masterSeedCount - 1))
 
 namespace OverPermutation
 

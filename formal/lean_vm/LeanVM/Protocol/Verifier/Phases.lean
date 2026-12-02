@@ -7,6 +7,7 @@
 
 module
 
+public import Common.FieldBridge
 import LeanVM.Protocol.Compile.Prog
 public import Statement.Verifier.Lib
 public import ArkLib.OracleReduction.OracleInterface

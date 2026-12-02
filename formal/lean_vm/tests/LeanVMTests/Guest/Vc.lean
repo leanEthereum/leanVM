@@ -271,8 +271,8 @@ example : keccakOuts 844 1 = [844] := rfl
 
 /-- The instruction's read addresses are the offsets `keccakIns`, its written ones `keccakOuts`. -/
 example (c : Fin 13) :
-    keccakInputCellOffset ![addressOfIndex 139, addressOfIndex 140, addressOfIndex 141,
-        addressOfIndex 142] (addressOfIndex 143) (addressOfIndex 147) (addressOfIndex 29) c =
+    keccakInputCellOffset (LeanVM.Semantics.quad (addressOfIndex 139) (addressOfIndex 140)
+        (addressOfIndex 141) (addressOfIndex 142)) (addressOfIndex 143) (addressOfIndex 147) (addressOfIndex 29) c =
       addressOfIndex ((keccakIns 139 140 141 142 143 147 29).getD c 0) := by
   rw [keccakInOffset_gpow, keccakIns_getD _ _ _ _ _ _ _ c.isLt]
 
@@ -756,7 +756,8 @@ example (iv : Digest256) (v : E) (hints : BatchingHints) :
   have hlog : Nat.log2 bytecode.length = 23 := by rw [bytecode_length, Nat.log2_two_pow]
   refine ⟨⟨[], [], [], none, hints⟩, ?_⟩
   unfold NodeRelation SignatureClaimsHeld DaDigestHeld ChildrenProven DeferredClaimBatched
-  refine ⟨⟨by simp, by simp, by simp [emptyStatement], by simp [emptyStatement]⟩,
+  refine ⟨⟨by simp, by simp, ⟨[], by simp [emptyStatement], by simp⟩,
+    ⟨[], by simp [emptyStatement], by simp⟩⟩,
     by simp [emptyStatement], by simp, ?_⟩
   simp [emptyStatement, BytecodeClaim.HasZeroPoint, hlog]
 

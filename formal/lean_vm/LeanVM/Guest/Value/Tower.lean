@@ -12,8 +12,6 @@ public import LeanVM.Parameters.Field
 import LeanVM.Guest.Value.FieldBits
 public import Statement.Verifier.Lib
 public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 import CompPoly.Fields.Binary.BF64.Impl
 
 /-!
@@ -158,9 +156,7 @@ def coordBasis (i : ℕ) : E := eOfNat128 (2 ^ i)
 theorem kToNat_ofBits (n : ℕ) : kToNat (K.ofBits n) = n % 2 ^ 64 := by
   simp [kToNat, K.ofBits]
 
-theorem ofBits_kToNat (a : K) : K.ofBits (kToNat a) = a := by
-  apply BF64.toBitVec_injective
-  simp [K.ofBits, kToNat]
+theorem ofBits_kToNat (a : K) : K.ofBits (kToNat a) = a := K.ofBits_toNat a
 
 theorem kToNat_lt (a : K) : kToNat a < 2 ^ 64 := a.toBitVec.isLt
 

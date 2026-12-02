@@ -10,6 +10,7 @@ public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.B1.Digest.Statement
 public import Statement.LeanVmGuest
 public import LeanVM.Guest.Data.NameStrings
+public import Common.RandomPermutation
 
 /-!
 # A child's statement digest, placed

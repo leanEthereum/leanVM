@@ -17,12 +17,11 @@ public import Statement.LeanSphincs
 public import Statement.LeanXmss
 import LeanDa.Scheme
 public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.CoreData
 public import Statement.LeanVmGuestBatching
 import LeanVM.Facts.Verifier
+public import Common.RandomPermutation
 
 /-!
 # `verify_sub` (TRIAGE G #71): the interface
