@@ -35,7 +35,7 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Alloc.Vec.SpecFromElem.E.AsSpecFromElem.FromElemGlobal` | T | 3 | 67 | 1 | alloc |  | todo |  |  |  |
 | `Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal` | T | 3 | 86 | 3 | alloc | `FromElemOptEC` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Core.Ptr.DropGlueRingWeight` | T | 3 | 34 | 0 | consume |  | todo |  |  |  |
-| `Verifier.Transcript.Transcript.Merkle` | T | 3 | 376 | 9 | scoped | `MerkleC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Transcript.Transcript.Merkle` | T | 3 | 376 | 9 | alloc | `MerkleC` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Alloc.Slice.SliceRefSliceE.AsConcatE.Concat` | T | 3 | 97 | 4 | alloc | `ConcatSliceEC` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Alloc.Slice.SliceVecE.AsConcatE.Concat` | T | 3 | 112 | 3 | alloc | `ConcatVecEC` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Verifier.Transcript.Transcript.NextScalars` | T | 3 | 195 | 5 | alloc | `NextScalarsC` (planned, `waves.md` 2.3) | todo |  |  |  |
@@ -146,3 +146,5 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 
 - `P1` rows: `open` lists the frozen callee contracts the image theorem still takes besides environment facts (`hae : env.alloc = AllocEnv.image`, `Bytecode::new`'s `htag0`, `htag1`). The allocator's `grow_one`, `do_reserve` and `finish_grow` are closed by `Alloc.alloc_image_m` up to `MemcpyH` (T1); `Bytecode::new` by `BytecodeNew.newContractT_image` up to `MemcpyGH`, `MemsetH` (T1) and `KeccakH` (T2).
 - `heap` is the plan's; batch I's capture census (`contract-fuzz/run_capture_census_*.log`) compares it with every dynamic call on the fixtures, and `wi-defence.md` lists the disagreements. A row's owner corrects it when the contract is frozen.
+- Batch I's census (`contract-fuzz/run_capture_census_701.log`, 72 runs over the 12 fixtures) changed one row: `Transcript::merkle` is `alloc`, not `scoped` as `waves.md` 3.1 has it: it returns `Result<Vec<&[K]>, VerifierError>`, and its `Vec` buffer is live on return at all 37 calls. Observed narrower than declared (allowed, the owner decides): `main` and `verify_stacked_opening` scoped, `drop<Enumerate<IntoIter<.., 3>>>` none on the fixtures. Never reached on the fixtures: `drop<RingWeight>` and the 13 panic stubs.
+- The existing `MemsetH` (`BytecodeNew/Defs.lean`, destination in the heap) fails its `Pre` at the 1,410,877 `memset` calls of the fixtures whose destination is the caller's stack (12 sites, `keccak_f` among them); it holds at the 1,968 heap calls, `Bytecode::new`'s among them. The planned `MemsetGH` held at every call (`run_capture_memcpy_memset_703.log`).
