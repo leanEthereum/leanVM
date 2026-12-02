@@ -115,3 +115,37 @@ Builds (module only, after the slot wait): `Claim` 31 s, `ClaimsFrom` 16 s, `Shi
 - The pending copies (2.6): if F changes `ClmulC` or its helpers, `Layout/Pending.lean` and `FieldPending.lean` must follow.
 - `FormAtH` is mine until L freezes theirs; the term layout (`VecUsizeE`) is read from `GenF.Layouts`, but L may name the pieces differently.
 - `TryMapC` is fuzzed only on the fixtures (22 calls, `memory` always two elements, no failed allocation): its `Fail` arm and its stops are exercised by no run and not yet proved.
+
+## 6. Amendments after review wb1 (`review-wb1.md`), on `formal/rv64mc-faithful-wb1b`
+
+The image theorems and the six contracts stand unchanged. Fix commits, for merging into `wb1`: `a3c2d25e0` (R1-10: helpers to `Shared/Lemmas/Store.lean`, `subK` to `toNat_neg`), `75c307003` (R1-5, R1-11), `df2f7b666` (R1-3, R1-6, R1-7, R1-8), `6010c2a6cc` (R1-1, R1-2, and the `FormEvalPre` alignment change below); this amendment is in the defence commit of wave B1b.
+
+- **R1-1 (major), `MulBlock` false as stated.** `MulBlock` (`FormEval/Cut.lean`) takes `Rd env top` for both words of the column element; `mono_step` passes `rd0`, `rd1` (`6010c2a6cc`). `cut_form_eval.py` (new) runs `Form::evaluate` from random forms and checks every cut predicate at its pc: seed 9501, 2000 forms, 0 failures, 823 states with the column in the spill slots now excluded by `Rd`; the old `MulBlock` (mutation `mulblock-no-rd`) fails 194 times, 48 of them its conclusion. `MulBlock` itself is now proved (`46f6ae77c0`, wave B1b).
+- **R1-2 (major), `HX` unreachable on the empty form.** `HX` asks only `Saves` (the thirteen saves `epi` reads, `Consts.saves`), so the empty form, which jumps to 812 at instruction 21, reaches it; `cut_form_eval.py` checks `HX` on 536 empty forms (`6010c2a6cc`).
+- **R1-3 (major), `TryMapC` fuzzed without a random-state run.** The reviewer's `try_map` mode is committed in `fuzz_b1.py` (`df2f7b666`): seeds 9501 and 9511, 5000 cases each, 0 failures (`run_fuzz_b1_try_map_95{01,11}.log`: about 600 returns, 45 stops without room and 4100 stops with `Fail` per seed); with the other modes at seed 9601 (3000 cases), 0 failures. `TryMapC`'s `fuzzed` is now backed by fixtures and random states.
+- **R1-5.** `FieldPending.lean` now names the state of F's branch it copies (introduced at `88747d58a`, `eMul_eq_halves'` and `stackW_sub` from later F commits, `frameW_of` kept), not "verbatim from one commit"; `Pending.lean`'s `ClmulC` is verbatim from `ed4b1d0c9` (checked against F's file). Both stay: the `Table::constraints` and `Form::evaluate` proofs of wave B1b import them.
+- **R1-6.** `fuzz_b1.py`'s `check_new`: on return `used` grows by exactly `P`, every returned block is fresh (apart from each block in use at entry and from each other) and ends at most `tau + D`; applied in `try_map`, `claim`, `claims_from`, `shifted`, `constraints`.
+- **R1-7.** `t_claims_from` builds two genuine claims (each point empty, or a `Vec<E>` owning a block in use) with the slot apart from the array; `t_claim` varies the empty point's pointer (8, 16, 0, the stack, the heap).
+- **R1-8.** Mutations `frame-tight` (the slot dropped from the write set) and `prov-live` (the returned blocks counted as in use at entry), caught in every allocating mode (`run_fuzz_b1_*_mutation_*_9602.log`); for `form_eval`, which neither allocates nor writes outside its stack, both are vacuous by design.
+- **R1-9.** `RdH` versus F's `ESliceH`: F's predicate is not in this base; the reconciliation is the lead's at the merge (`FormEvalC`'s column can take `ESliceH` there).
+- **R1-10.** `subK` removed (it was `Heap/Step.lean`'s `toNat_neg`); `le_alignSize` lives in `Shared/Lemmas/Copy.lean` (the other five copies are outside this wave's files, for the lead); `shl4`, `disj_head`, `copy_elems`, the claim's stores, the `Vec` header's stores and `readAtH_keep` moved to `Shared/Lemmas/Store.lean` (`a3c2d25e0`). Not moved: each proof's `mem0`/`mem0_frame`/`affR`, because each function saves a different number of registers at different offsets and allocates a different size; a generic `saves top [(offset, value)]` and `affArgs slot self size` with one frame lemma is the proposal, best done by the lead when the next tracks' copies are known.
+- **R1-11.** The `status.md` rows of `TryMapC`, `ConstraintsC`, `FormEvalC` name `TryMapFail`, `ConstraintsFail`, `FormFail` (`75c307003`).
+- **R1-13.** Section 1's table should read `fixtures only` for `try_map` before `df2f7b666`; section 2.6's "verbatim" is corrected as in R1-5; `Form::evaluate`'s parts are amended as in R1-1 and R1-2.
+- **R1-14.** `FormEvalC`'s `total` (wave B1b) states in its docstring where `cols.length < 2^28` comes from (the column's `RdH` range, bounded by the stack window or the heap's end).
+- **R1-4.** `Shifted.run` is split (`86dc49f2d`, wave B1b item 1): `run` 191,930, `step` 921,086, `exitT` 111,414 heartbeats.
+
+### Frozen statement changed (approved by the lead)
+
+`FormEvalPre` (`Layout/FormEval/Defs.lean`), the `Form`'s blocks. Before:
+
+```lean
+    (∀ b ∈ bs, env.alloc.bottom ≤ b.addr ∧ b.addr + b.size ≤ env.alloc.top) ∧
+```
+
+After (`6010c2a6cc`):
+
+```lean
+    (∀ b ∈ bs, env.alloc.bottom ≤ b.addr ∧ b.addr + b.size ≤ env.alloc.top ∧ b.addr % 8 = 0) ∧
+```
+
+Why: `getMem` is a map keyed by address while an 8-byte load reads the aligned doublewords around its address, so at a misaligned buffer `FormAtH`'s `getMem` facts say nothing about what the code loads. Counterexample: the terms' buffer at `0x20000004`, one term with an empty monomial and coefficient `c`: `FormAtH` holds with `getMem (ptr + 24) = c.1`, the code's load at `ptr + 24` reads `mem 0x20000018` and `mem 0x20000020`, and the post fails. Callers have the alignment from `Canon.block` (every block in use is 8-aligned). Track L, which owns `FormAtH`/`TermAtH`, must carry it over (the lead tells L). The other five contracts were checked against the alignment and `OffFree` rules (`dd4323aa8b`) and the three T2 rules (`809c8ccdac`) and are unchanged: every doubleword-read buffer states `% 8` (directly, through `ReadAtH`/`SliceAt`, or for `try_map`'s `memory` through its blocks being in use); every region written or read across an allocation is on the caller's stack (above the allocator's static) or inside a block in use; the bottom-tested loops (`from_iter`, `Form::evaluate`'s two) are entered only after their emptiness tests; no B1 function updates a structure in place, and the frames (`HeapW`) keep every input the caller passes on.
