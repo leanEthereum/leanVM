@@ -101,13 +101,13 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Keccak.Open` | K | 2 | 1900 | 5 | alloc |  | todo |  |  |  |
 | `Verifier.Keccak.VerifyLayer` | K | 2 | 1850 | 14 | alloc |  | todo |  |  |  |
 | `Verifier.Keccak.VerifyKeccak` | K | 3 | 1245 | 17 | alloc |  | todo |  |  |  |
-| `Verifier.Layout.Col` | L | 1 | 68 | 0 | alloc |  | todo |  |  |  |
-| `Verifier.Layout.Prod` | L | 1 | 78 | 0 | alloc |  | todo |  |  |  |
-| `Core.Ptr.DropGlueVecBusBlock` | L | 1 | 122 | 6 | consume |  | todo |  |  |  |
-| `Core.Ptr.DropGlueLayout` | L | 1 | 96 | 2 | consume |  | todo |  |  |  |
-| `Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend` | L | 1 | 146 | 6 | alloc |  | todo |  |  |  |
-| `Verifier.Layout.Form.AddScaled` | L | 1 | 325 | 12 | alloc | `AddScaledC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat` | L | 1 | 87 | 0 | alloc |  | todo |  |  |  |
+| `Verifier.Layout.Col` | L | 1 | 68 | 0 | alloc | `ColC` (`Layout/Defs`) | image | `Layout.Col.total_image` | `EPowC` | `322d0cd06` |
+| `Verifier.Layout.Prod` | L | 1 | 78 | 0 | alloc | `ProdC` (`Layout/Defs`) | image | `Layout.Prod.total_image` | `EPowC` | `83adc4b34` |
+| `Core.Ptr.DropGlueVecBusBlock` | L | 1 | 122 | 6 | consume | `DropBBSpecT` (`Drop/DropGlueVecBusBlockDefs`) | closed | `Drop.VecVecForm.bb_total_image` | env | `20c9bfbfc` |
+| `Core.Ptr.DropGlueLayout` | L | 1 | 96 | 2 | consume | `DropLayoutSpecT` (`Drop/DropGlueLayoutDefs`) | closed | `Drop.VecVecForm.layout_total_image` | env | `20c9bfbfc` |
+| `Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend` | L | 1 | 146 | 6 | alloc | `SpecExtendFormC` (`Layout/Defs`) | parts 3/6 |  |  | `ddcf5a3e09` |
+| `Verifier.Layout.Form.AddScaled` | L | 1 | 325 | 12 | alloc | `AddScaledC` (`Shared/Contracts/Layout`) | parts 11/14 |  |  | `301fd2c292` |
+| `Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat` | L | 1 | 87 | 0 | alloc | `ConcatFormC` (`Layout/Defs`) | fuzzed |  |  | `bbac9f024` |
 | `Verifier.Layout.Flushes.StateDerived` | L | 2 | 168 | 2 | alloc |  | todo |  |  |  |
 | `Verifier.Layout.FlushesKeccak.Closure3` | L | 2 | 322 | 8 | alloc |  | todo |  |  |  |
 | `Verifier.Layout.Flushes.Counted` | L | 2 | 183 | 6 | alloc |  | todo |  |  |  |
@@ -150,3 +150,4 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 - The existing `MemsetH` (`BytecodeNew/Defs.lean`, destination in the heap) fails its `Pre` at the 1,410,877 `memset` calls of the fixtures whose destination is the caller's stack (12 sites, `keccak_f` among them); it holds at the 1,968 heap calls, `Bytecode::new`'s among them. The planned `MemsetGH` held at every call (`run_capture_memcpy_memset_703.log`).
 - Environment facts of wave T1's image theorems (for E3; each discharged at the image by a kernel check): `htop : env.alloc.top % 8 = 0` (`Mem.Memset.memsetH_image`, `Mem.Closure.memcpyH_image`, `Mem.Closure.alloc_image_c`; `AllocEnv.image`'s heap end `0x78000000`); `hsl : env.stackLimit.toNat % 8 = 0` (`Hash.KeccakF.keccakF_image`, `Mem.Closure.keccakF_closed`; the image's `0xb0000000`); `KeccakFData env` (`keccak_f`'s round constants, `π` and `ρ` tables in `env.data` at the image's link addresses, `Shared/Contracts/Hash.lean`; non-vacuous: `Hash.envT_t1`); `Mem.Closure.newContractT_image_k` also takes `Bytecode::new`'s `hae`, `htag0`, `htag1`. The other T1 rows' image theorems take none.
 - Wave B1 (`wb1-defence.md`): `ClaimC`, `ClaimsFromC` and `ShiftedC` at the image; wave B1b (`wb1b-defence.md`): all six closed (only environment facts: `hae`, and the class mask's word in `env.data` for `Table::constraints` and `Form::evaluate`), `Shifted.run` split below 1M; `FormEvalPre`'s blocks 8-aligned (approved statement change, for track L's `FormAtH`). Pending reconciliation: `Layout/Pending.lean` (track F's `ClmulC`), `Layout/FieldPending.lean` (track F's field helpers), `FormEval/Defs.lean`'s `FormAtH` (track L's).
+- Wave L1 (track L): `ColC`, `ProdC`, `SpecExtendFormC`, `ConcatFormC` are track-internal (`Layout/Defs.lean`), `AddScaledC` the frozen shared one; none has a `Fail` (the Model functions never fail; every stop is `HeapStop`). `SpecExtendFormC` was corrected after its freeze (`f226a6f9e`: the old elements' blocks in use), with no other user. `Col` and `Prod` are `image` with track F's `EPowC` open (`Field.EPow.total_image` closes it with its two `env.data` facts at the lead's closure). `parts i/n` for `add_scaled` and `spec_extend` counts the proved part modules (`Layout/AddScaled/`, `Layout/SpecExtend/`); `wl1-defence.md` lists what remains.
