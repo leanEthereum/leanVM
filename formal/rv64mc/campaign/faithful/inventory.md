@@ -4,7 +4,7 @@ The image is `guest/`'s, sha256 `8174ecc22341b43a41eceb4add848e61a07815d17e21551
 
 Regenerate the call graph with `python3 -I campaign/scripts/callgraph.py . OUT.json GenF` (`Gen` for today's) from `formal/rv64mc`, after `scripts/regen.sh`.
 
-**Owed to F1:** the faithful image has no `Layouts.lean` (rustc's type layouts, which `Gen/Layouts.lean` gives today's proofs). `scripts/type-layouts.sh` probes a copy of the crate's source and serves the legacy guest only; F1 adapts it to `guest/` (or replaces it) for the layouts its heap framework needs, and the switch commit drops its legacy form with `guest-legacy/`.
+**Layouts:** batch I adapted `scripts/type-layouts.sh` to `guest/`: by default it writes the faithful image's type layouts (`layoutsF.txt`) to the generated `Rv64mc/GenF/Layouts.lean` (namespace `Rv64mc.GenF.Layouts`), and `--legacy` writes `Rv64mc/Gen/Layouts.lean` as before; the switch commit drops the legacy form with `guest-legacy/`.
 
 ## Summary
 

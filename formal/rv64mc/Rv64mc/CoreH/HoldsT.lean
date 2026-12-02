@@ -20,7 +20,7 @@
 
   ## Main results
 
-  * `HoldsTH.call`, `HoldsTH.mono_need`, `HoldsTH.mono_stop`, `HoldsTH.mono_post`
+  * `HoldsTH.call`, `HoldsTH.mono_need`, `HoldsTH.mono_stop`, `HoldsTH.mono_post`, `HoldsTH.mono_pre`
   * `HoldsTH.of_forall_frame`, `HoldsTH.of_forall`: a contract quantified over a ghost gives one whose precondition
     names it
   * `WindowsH.stack`, `stackObj`, `heap`, `heapObj`, `alloc`, `data`, `dataSub`, `noCodeAt`, `callee`, `after`
@@ -220,6 +220,13 @@ theorem of_forall_frame {X : Type} {Pre : X → (Reg → Word) → MachineState 
       obtain ⟨hq', hf'⟩ := hpo r' m' hf hq
       exact hk r' m' ⟨⟨ha, hf', hs', hq'⟩, hc'⟩
 
+/-- **A stronger precondition.** -/
+theorem mono_pre (h : HoldsTH env p f need Pre Post W Stop) {Pre' : (Reg → Word) → MachineState → Prop}
+    (hp : ∀ regs m, Pre' regs m → Pre regs m) : HoldsTH env p f need Pre' Post W Stop :=
+  Isa.TContract.mono h
+    (fun _ _ _ _ ⟨⟨he, hs, hst, hpr, hal⟩, hw⟩ => ⟨⟨he, hs, hst, hp _ _ hpr, hal⟩, hw⟩)
+    (fun _ _ _ _ _ _ _ hq => hq) fun _ _ _ _ _ _ _ hs => hs
+
 /-- **A contract for every ghost `x` gives one whose precondition names some `x`**, with that `x`'s postcondition,
 write set and stop weakened to ones that do not mention it. The windows are available to the weakening. -/
 theorem of_forall {X : Type} {Pre : X → (Reg → Word) → MachineState → Prop}
@@ -237,5 +244,13 @@ theorem of_forall {X : Type} {Pre : X → (Reg → Word) → MachineState → Pr
     ⟨x, hx, fun r' m' hf hq => ⟨hpo r' m' hq, hf.mono hW⟩, hS⟩
 
 end HoldsTH
+
+/-! ## Axioms -/
+
+/-- info: 'Rv64mc.HoldsTH.mono_pre' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms HoldsTH.mono_pre
+
+/-- info: 'Rv64mc.HoldsTH.of_forall' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms HoldsTH.of_forall
 
 end Rv64mc

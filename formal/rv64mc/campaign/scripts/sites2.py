@@ -1,9 +1,15 @@
+# sites2.py NAME [GEN]: every call site of the link field NAME (`L.<NAME>.idx`) in the templates of Rv64mc/GEN
+# (default Gen; GenF for the faithful image), with the instructions that last set a0 to a2 before it. Run from
+# formal/rv64mc.
 import re,sys,glob
 target=sys.argv[1]
+GEN=sys.argv[2] if len(sys.argv)>2 else 'Gen'
 def short(x):
-    x=x.replace('LinstrR.','').replace('Expr.','').replace('BinOp.','').replace('Reg.','').replace('Op.','').replace('0x000000000000','0x').replace('LOperand.','')
+    for a,b in [('LinstrR.',''),('Expr.',''),('BinOp.',''),('Reg.',''),('Op.',''),('0x000000000000','0x'),
+                ('LOperand.','')]:
+        x=x.replace(a,b)
     return x
-for f in sorted(glob.glob('Rv64mc/Gen/Tmpl/**/*.lean',recursive=True)):
+for f in sorted(glob.glob('Rv64mc/%s/Tmpl/**/*.lean'%GEN,recursive=True)):
     lines=[l.strip() for l in open(f) if 'Linstr' in l]
     ins=[l for l in lines if 'Llabel' not in l]
     for k,l in enumerate(ins):

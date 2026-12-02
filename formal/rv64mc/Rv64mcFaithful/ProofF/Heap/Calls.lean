@@ -11,6 +11,11 @@
   caller's `AllocAt` to the continuation's `AllocAt` of the new live set, the callee's abort discharged into the
   caller's `HeapStop` at a peak at least as high. A machine proof calls them where the executor stops at the call.
 
+  **A call that reaches no allocator** (`HoldsTH.call_keep`, `HoldsTH.call_keep_apart`): a plain `HoldsTH` writing its
+  stack and `Out` (`StackW`, the shape of `memcpy` or `keccak_hash`) keeps the caller's ghost allocator in memory
+  (`allocAt_keep'`) where `Out` misses the allocator's static and, inside the heap, lies in blocks in use, which no
+  hole meets (`hole_free`).
+
   ## Main definitions
 
   * `GrowPreH`, `GrowPostH`, `FgPreH`, `FgPostH`, `fgD`
@@ -19,6 +24,7 @@
 
   * `GrowSummaryT.contractTH`, `GrowSpecT.contractTH`, `FinishGrowSummaryT.contractTH`, `FinishGrowSpecT.contractTH`
   * `rustAlloc_call`, `grow_call`
+  * `HoldsTH.call_keep`, `HoldsTH.call_keep_apart`
 -/
 
 import Rv64mcFaithful.ProofF.Heap.Step
@@ -187,6 +193,60 @@ theorem grow_call {al : Nat} {sz : (Reg → Word) → Nat} {nc : (Reg → Word) 
   ContractTH.call (hG.contractTH hae) hf hi hc hstack hst halign hwin hA hown hτ hpre
     (fun fr st r' m' hs ha => hstop fr st r' m' (HeapStop.mono hs hP) ha) hk
 
+/-- **A call of a function that reaches no allocator keeps the caller's allocator**: `HoldsTH.call` for a callee
+writing its stack and `Out`, where every `Out` address misses the allocator's static and, inside the heap, lies in a
+block in use; the continuation also receives the caller's ghost allocator `g` in memory, with the same live set. -/
+theorem _root_.Rv64mc.HoldsTH.call_keep {Pre : (Reg → Word) → MachineState → Prop}
+    {Post Stop : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
+    {Out : (Reg → Word) → MachineState → Word → Prop}
+    (h : HoldsTH env p f need Pre Post (fun regs m a => StackW env (regs .x2) (Out regs m) a) Stop)
+    (hf : p[fn]? = some fd) (hi : fd.body[pc]? = some (.Lcall ret tgt)) (hc : rvIsa.callee p regs tgt = some f)
+    (hstack : env.stackLimit.toNat + need ≤ (regs .x2).toNat) (hst : env.Static m)
+    (hpre : Pre (updReg regs .x1 ret) m) (halign : (regs .x2).toNat % 16 = 0) (hwin : WindowsH env (regs .x2) m)
+    (hA : AllocAt env.alloc m g live)
+    (hout : ∀ a, Out (updReg regs .x1 ret) m a →
+      ¬ (env.alloc.heap ≤ a.toNat ∧ a.toNat < env.alloc.heap + env.alloc.statSize) ∧
+        (env.alloc.bottom ≤ a.toNat → a.toNat < env.alloc.top → ∃ b ∈ live, b.Mem a.toNat))
+    (hstop : ∀ fr st r' m', Stop (updReg regs .x1 ret) m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
+    (hk : ∀ r' m', AllocAt env.alloc m' g live → AbiRegs (regs .x2) (updReg regs .x1 ret) r' →
+      FrameW (StackW env (regs .x2) (Out (updReg regs .x1 ret) m)) m m' → env.Static m' → m'.code = m.code →
+      Post (updReg regs .x1 ret) m r' m' → rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc + 1, rv, top⟩ :: rest, r', m'⟩) :
+    rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ := by
+  have e2 : (updReg regs .x1 ret) .x2 = regs .x2 := by simp [updReg_apply]
+  refine h.call hf hi hc hstack hst hpre halign hwin hstop fun r' m' ha hfr hs hcd hp => ?_
+  have hfr' : FrameW (StackW env (regs .x2) (Out (updReg regs .x1 ret) m)) m m' := by rw [← e2]; exact hfr
+  refine hk r' m' (allocAt_keep' hA hfr' fun a hw => ?_) ha hfr' hs hcd hp
+  have hsl := env.stat_le_stack
+  have hly := env.layout
+  rcases hw with hw | hw
+  · exact ⟨by omega, fun g' hg hm => by have := (hole_free hA.1 hg hm).2.1; omega⟩
+  · refine ⟨(hout a hw).1, fun g' hg hm => ?_⟩
+    obtain ⟨h1, h2, h3⟩ := hole_free hA.1 hg hm
+    obtain ⟨b, hb, hbm⟩ := (hout a hw).2 h1 h2
+    exact h3 b hb hbm
+
+/-- **`HoldsTH.call_keep` where `Out` misses the allocator's static and the whole heap.** -/
+theorem _root_.Rv64mc.HoldsTH.call_keep_apart {Pre : (Reg → Word) → MachineState → Prop}
+    {Post Stop : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
+    {Out : (Reg → Word) → MachineState → Word → Prop}
+    (h : HoldsTH env p f need Pre Post (fun regs m a => StackW env (regs .x2) (Out regs m) a) Stop)
+    (hf : p[fn]? = some fd) (hi : fd.body[pc]? = some (.Lcall ret tgt)) (hc : rvIsa.callee p regs tgt = some f)
+    (hstack : env.stackLimit.toNat + need ≤ (regs .x2).toNat) (hst : env.Static m)
+    (hpre : Pre (updReg regs .x1 ret) m) (halign : (regs .x2).toNat % 16 = 0) (hwin : WindowsH env (regs .x2) m)
+    (hA : AllocAt env.alloc m g live)
+    (hout : ∀ a, Out (updReg regs .x1 ret) m a →
+      ¬ (env.alloc.heap ≤ a.toNat ∧ a.toNat < env.alloc.heap + env.alloc.statSize) ∧
+        ¬ (env.alloc.bottom ≤ a.toNat ∧ a.toNat < env.alloc.top))
+    (hstop : ∀ fr st r' m', Stop (updReg regs .x1 ret) m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
+    (hk : ∀ r' m', AllocAt env.alloc m' g live → AbiRegs (regs .x2) (updReg regs .x1 ret) r' →
+      FrameW (StackW env (regs .x2) (Out (updReg regs .x1 ret) m)) m m' → env.Static m' → m'.code = m.code →
+      Post (updReg regs .x1 ret) m r' m' → rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc + 1, rv, top⟩ :: rest, r', m'⟩) :
+    rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ :=
+  h.call_keep hf hi hc hstack hst hpre halign hwin hA
+    (fun a ho => ⟨(hout a ho).1, fun h1 h2 => ((hout a ho).2 ⟨h1, h2⟩).elim⟩) hstop hk
+
 end Calls
 
 /-! ## Axioms -/
@@ -200,5 +260,11 @@ end Calls
 
 /-- info: 'Rv64mc.ProofF.Heap.grow_call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms grow_call
+
+/-- info: 'Rv64mc.HoldsTH.call_keep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms HoldsTH.call_keep
+
+/-- info: 'Rv64mc.HoldsTH.call_keep_apart' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms HoldsTH.call_keep_apart
 
 end Rv64mc.ProofF.Heap
