@@ -79,16 +79,16 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3` | B | 1 | 121 | 0 | alloc | `TryMapC` (`Bus/TryMap/Defs`); Fail `TryMapFail`: a column at or past `memory`'s length | closed | `Bus.TryMap.total_image` | env | `d4447b6f93` |
 | `Verifier.Layout.Form.Evaluate` | B | 1 | 834 | 3 | none | `FormEvalC` (`Layout/FormEval/Defs`); Fail `FormFail`: a monomial's index at or past the column's length | closed | `Layout.FormEval.total_image` | env (the class mask in `env.data`) | `913d80bf79` |
 | `Verifier.Layout.Table.Constraints` | B | 1 | 186 | 0 | alloc | `ConstraintsC` (`Layout/TableConstraints/Defs`); Fail `ConstraintsFail`: `JUMP` with at most 13 columns | closed | `Layout.TableConstraints.total_image` | env (the class mask in `env.data`) | `6d0c877744` |
-| `Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal` | B | 2 | 200 | 4 | alloc |  | todo |  |  |  |
-| `Alloc.Vec.SpecFromElem.VecForm.AsSpecFromElem.FromElemGlobal` | B | 2 | 276 | 12 | alloc |  | todo |  |  |  |
-| `Core.Ptr.DropGlueBusLayout` | B | 2 | 34 | 0 | consume |  | todo |  |  |  |
-| `Core.Ptr.DropGlueEnumerateIntoIteHf1b15719` | B | 2 | 44 | 2 | consume |  | todo |  |  |  |
-| `Core.Ptr.DropGlueVecColumnClaim` | B | 2 | 57 | 2 | consume |  | todo |  |  |  |
-| `Verifier.Bus.BusLayout` | B | 2 | 186 | 6 | alloc |  | todo |  |  |  |
-| `Verifier.Bus.VerifyBusBalance.Closure2` | B | 2 | 167 | 0 | alloc |  | todo |  |  |  |
-| `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter` | B | 2 | 69 | 1 | alloc |  | todo |  |  |  |
-| `Verifier.Bytecode.Bytecode.Evaluate` | B | 3 | 724 | 7 | scoped |  | todo |  |  |  |
-| `Verifier.Bus.TableSumcheck` | B | 3 | 1573 | 24 | alloc |  | todo |  |  |  |
+| `Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal` | B | 2 | 200 | 4 | alloc | `FromElemFormC` (`Bus/FromElemForm/Defs`) | fuzzed |  |  |  |
+| `Alloc.Vec.SpecFromElem.VecForm.AsSpecFromElem.FromElemGlobal` | B | 2 | 276 | 12 | alloc | `FromElemFormsC` (`Bus/FromElemForms/Defs`) | fuzzed |  |  |  |
+| `Core.Ptr.DropGlueBusLayout` | B | 2 | 34 | 0 | consume | `DropBusLayoutC` (`Drop/DropGlueBusDefs`) | fuzzed |  |  |  |
+| `Core.Ptr.DropGlueEnumerateIntoIteHf1b15719` | B | 2 | 44 | 2 | consume | `DropSidesC` (`Drop/DropGlueBusDefs`) | fuzzed |  |  |  |
+| `Core.Ptr.DropGlueVecColumnClaim` | B | 2 | 57 | 2 | consume | `DropVecColumnClaimC` (`Drop/DropGlueBusDefs`) | fuzzed |  |  |  |
+| `Verifier.Bus.BusLayout` | B | 2 | 186 | 6 | alloc | `BusLayoutC` (`Bus/BusLayout/Defs`) | fuzzed |  |  |  |
+| `Verifier.Bus.VerifyBusBalance.Closure2` | B | 2 | 167 | 0 | alloc | `FrameworkC` (`Bus/Framework/Defs`); Fail `frameworkRust` fails (`weights` shorter than five) | fuzzed |  |  |  |
+| `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter` | B | 2 | 69 | 1 | alloc | `SelectorsC` (`Bus/Selectors/Defs`) | fuzzed |  |  |  |
+| `Verifier.Bytecode.Bytecode.Evaluate` | B | 3 | 724 | 7 | scoped | `EvaluateC` (`Bytecode/Evaluate/Defs`); Fail `EvaluateFail` (a position past the low table, where the Model's `getD` falls back) | fuzzed |  |  |  |
+| `Verifier.Bus.TableSumcheck` | B | 3 | 1573 | 24 | alloc | `TableSumcheckC` (`Bus/TableSumcheck/Defs`); Fail `TableSumcheckFail` (`sumcheck`'s, a row's `next_scalars`', or the terminal's panic: `dotRust` fails, `JUMP`'s or a form's column index) | fuzzed |  |  |  |
 | `Verifier.Bus.VerifyBusBalance` | B | 4 | 3601 | 38 | alloc |  | todo |  |  |  |
 | `Verifier.Keccak.KeccakShape.Segments` | K | 1 | 32 | 0 | none |  | todo |  |  |  |
 | `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter` | K | 1 | 181 | 2 | alloc |  | todo |  |  |  |
