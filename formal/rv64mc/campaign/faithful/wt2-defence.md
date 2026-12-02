@@ -774,3 +774,47 @@ def NextScalarsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
     (fun regs _ => collectP (regs .x12).toNat) (fun regs _ => collectP (regs .x12).toNat)
     (fun _ _ _ regs _ => nextScalarsFail (regs .x12).toNat t)
 ```
+
+## Proofs: `keccak_hash`, `Sponge::duplex`, `Transcript::sample`, the `Bytecode::new` closure
+
+Commits `f0428e0257` (duplex, sample) and `3d01abeaea` (keccak_hash, the closure), with the review wt2-proofs round 1 nits in the commit that adds this section.
+
+**Theorems.**
+
+* `Hash.KeccakHash.keccakHash_image` (`Hash/KeccakHashImage.lean`): `KeccakH` at the image from `KeccakFData env`, `hsl : env.stackLimit.toNat % 8 = 0` and `1152 ≤ need`.
+* `Transcript.Duplex.duplex_image` (`Transcript/DuplexImage.lean`): `DuplexC` from the same facts and `880 ≤ need`.
+* `Transcript.Sample.sample_image` (`Transcript/SampleImage.lean`): `SampleC` from the same facts and `896 ≤ need`.
+* `Hash.Closed.newContractT_image_c`, `newContract_image_c`, `newContractTH_image_c` (`Hash/Closed.lean`): `Bytecode::new`'s three contracts at `needNew 0 16 1152` from five environment facts and nothing else: `hae` (the image's allocator), `htag0`, `htag1` (`TAG`'s two words in `env.data`), `KeccakFData` (`keccak_f`'s tables) and `hsl`. The `_le` corollaries (`newContractT_image_le`, `newContract_image_le`, `newContractTH_image_le`) give the same at every `need ≥ needNew 0 16 1152` by `HoldsTH.mono_need`. Every theorem is pinned to `[propext, Classical.choice, Quot.sound]`.
+
+**`keccak_hash`'s map.** The module docstring of `Hash/KeccakHash/Defs.lean` is the function's map: the frame's layout (the saved registers, the state's lanes at `laneA`, the last block's buffer, the tail's length), and each cut with its label and invariant: the absorb loop's head (51, `Head`), three cuts within a block (173, 273, 373, `Mid`), the block XORed in (476, `Absorbed`), the join after the full blocks (496, `Join`), the zeroed buffer (517, `Buf`), the padded block (583, `PadIn`), after the last permutation (586, `Fin`) and the digest written (650, `Done`). The part files (`Entry`, `BlockA` to `BlockD`, `Permute`, `Tail`, `Pad`, `Exit`) each prove the edges between consecutive cuts. A reviewer reads the docstring before the parts.
+
+**Heartbeats** (`#count_heartbeats in` under `Elab.async false`; a raise is about 1.5 times the measurement, all under 1M).
+
+| declaration | measured | `maxHeartbeats` |
+| --- | --- | --- |
+| `KeccakHash.pad_ok` | 466,728 | 700000 |
+| `KeccakHash.digest_ok` | 294,028 | 450000 (and `maxRecDepth 4000`) |
+| `KeccakHash.entry_ok` | 219,089 | 330000 |
+| `KeccakHash.blockA` | 210,738 | 320000 |
+| `KeccakHash.blockB`, `blockC`, `blockD` | 197,435, 197,490, 201,267 | 300000 each |
+| `KeccakHash.permute_ok` | 171,628 | default 200000 |
+| `KeccakHash.tail_ok` | 170,709 | default 200000 |
+| `KeccakHash.ret_ok`, `perm_ok`, `loop_ok` | 53,349, 9,660, 2,310 | default |
+| `Duplex.mid` | 265,363 | 400000 |
+| `Sample.total` | 145,384 | default |
+| `Duplex.tail`, `head`, `total` | 91,875, 56,205, 14,699 | default |
+
+`permute_ok` and `tail_ok` run at the default with 86% of it used: a Lean or tactic change that slows them by a sixth fails them. They are left unraised on purpose (a raise is for a measurement over the default); a failure there means raising them, not a broken proof.
+
+**Imported legacy lemmas** (the legacy `Rv64mc.Proof` tree, not re-proved):
+
+* keccak_hash: `KeccakHashT.full_toNat`; `KeccakHashP.Defs` (`St`, `St_succ`, `length_St`, `length_keccakFRust`, `keccakHashRust_eq`); `XorBlockLanes` (`asm8`, `getElem_xorBlockRust`, `length_xorBlockRust`); `KeccakHashP.Tail2` (`BytesAt.setByte_set`, `truncate_xor`, `length_padBlockRust`); `DigestWords.fromLeBytes_eq_packBytes`; `getMem_of_bytes`. The data's bytes are legacy `Spec.Runtime.bytesFrom` (re-exported in `Defs.lean`; the local copy `bytesOf` is gone), and a negative stack offset's value is `Alloc.Deallocate.toNat_add_neg'` (the local copy `off_toNat` is gone).
+* duplex, sample: the `Proof/Transcript` `Sample`, `Common`, `Bytes` and `SpongeMem` lemmas; `Model.duplexLanes_getD`, `duplexLanes_length`, `duplex_inv`.
+
+These are about the Model and byte lists, not about the legacy image, so they carry over unchanged.
+
+**Not done.**
+
+* `next_scalar` and `grind_check` (`NextScalarC`, `GrindCheckC`): in progress, not in this merge; they come in a later one with the R1-6 lemmas (`Shared/Lemmas/Transcript.lean` announces them, including `OffFree.mono`, `TranscSlotPre.next` and `TranscPre.callee` without `hlim`).
+* `next_scalars` (`NextScalarsC`), `concat` (`ConcatVecEC`, `ConcatSliceEC`), `from_elem<Option<E>>` (`FromElemOptEC`), `Transcript::merkle` (`MerkleC`): frozen and fuzzed, proofs in T3; `sumcheck` (`SumcheckC`) in T4.
+* The five environment facts of `Bytecode::new` stay hypotheses here; they are facts about the image's environment, discharged where the top-level theorem fixes `env`.

@@ -43,9 +43,9 @@ theorem permute_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (h
   have hst := hK.2.2.1
   have hcode := hK.2.2.2
   have htop := hW.top_le
-  have hlen := length_bytesOf m (regs .x11) (regs .x12).toNat
+  have hlen := length_bytesFrom m (regs .x11) (regs .x12).toNat
   unfold Head Join at *
-  generalize bytesOf m (regs .x11) (regs .x12).toNat = bs at hl hhead hjoin hlen
+  generalize bytesFrom m (regs .x11) (regs .x12).toNat = bs at hl hhead hjoin hlen
   have hFR : env.stackLimit.toNat + 0x1f0 ≤ top.toNat := hroom
   have hwa := wordsAt_of_lanes (by omega) htop (by omega) hl
   have hkfw := hkf (Model.xorBlockRust (St bs j) ((bs.drop (136 * j)).take 136))
@@ -56,8 +56,8 @@ theorem permute_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (h
   rv_introT hR
   rv_symTH hp stop [102, 992] with [hL] using [hkfw]
   all_goals
-    have e1 : (top + 18446744073709551120#64).toNat = top.toNat - 0x1f0 := off_toNat rfl (by omega)
-    have e2 : (top + 18446744073709551176#64).toNat = top.toNat - 0x1b8 := off_toNat rfl (by omega)
+    have e1 : (top + 18446744073709551120#64).toNat = top.toNat - 0x1f0 := toNat_add_neg' rfl (by omega)
+    have e2 : (top + 18446744073709551176#64).toNat = top.toNat - 0x1b8 := toNat_add_neg' rfl (by omega)
     have hkf' : ∀ a : Word, ¬ (env.stackLimit.toNat ≤ a.toNat ∧ a.toNat < top.toNat - 0x1f0) →
         ¬ (top.toNat - 0x1b8 ≤ a.toNat ∧ a.toNat < top.toNat - 0x1b8 + 200) → m1.getMem a = M.getMem a :=
       fun a h1 h2 => hret1_14 a fun hw => by
@@ -67,8 +67,8 @@ theorem permute_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (h
     have hkw : FrameW (BodyW env top) M m1 := fun a ha => hkf' a (fun h => ha ⟨h.1, by omega⟩)
       (fun h => ha ⟨by omega, by omega⟩)
     have h30' : m1.getMem (top + 18446744073709551168#64) = BitVec.ofNat 64 ((regs .x12).toNat % 136) := by
-      rw [hkf' _ (by rw [off_toNat (k := 0x1c0) rfl (by omega)]; omega)
-        (by rw [off_toNat (k := 0x1c0) rfl (by omega)]; omega)]
+      rw [hkf' _ (by rw [toNat_add_neg' (k := 0x1c0) rfl (by omega)]; omega)
+        (by rw [toNat_add_neg' (k := 0x1c0) rfl (by omega)]; omega)]
       exact h30
     have hw25 := lanes_of_words hret1_16 (Proof.Hash.KeccakHashP.length_keccakFRust hl25)
   · have hq : j + 1 < (regs .x12).toNat / 136 := by

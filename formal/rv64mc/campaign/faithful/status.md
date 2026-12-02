@@ -24,11 +24,11 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Core.Panicking.AssertFailedUsizeUsize` | T | 1 | 5 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.assertFailedUsizeUsize_image` | env | `346e62c79` |
 | `Rustc.RustAllocErrorHandler` | T | 1 | 2 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.rustAllocErrorHandler_image` | env | `346e62c79` |
 | `Alloc.Alloc.HandleAllocError` | T | 1 | 7 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.handleAllocError_image` | env | `346e62c79` |
-| `Verifier.Hash.KeccakHash` | T | 2 | 665 | 1 | none | `KeccakH` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Transcript.Sponge.Duplex` | T | 2 | 70 | 0 | none | `DuplexC` (`Shared/Contracts/Transcript`) | fuzzed |  |  |  |
+| `Verifier.Hash.KeccakHash` | T | 2 | 665 | 1 | none | `KeccakH` (`Shared/Contracts/Hash`) | closed | `Hash.KeccakHash.keccakHash_image` | env (`KeccakFData`, stack limit 8-aligned; `1152 ≤ need`) | `3d01abeaea` |
+| `Verifier.Transcript.Sponge.Duplex` | T | 2 | 70 | 0 | none | `DuplexC` (`Shared/Contracts/Transcript`) | closed | `Transcript.Duplex.duplex_image` | env (`KeccakFData`, stack limit 8-aligned; `880 ≤ need`) | `f0428e0257` |
 | `Verifier.Transcript.Transcript.GrindCheck` | T | 2 | 88 | 0 | none | `GrindCheckC` (`Shared/Contracts/Transcript`) | fuzzed |  |  |  |
 | `Verifier.Transcript.Transcript.NextScalar` | T | 2 | 74 | 0 | none | `NextScalarC` (`Shared/Contracts/Transcript`) | fuzzed |  |  |  |
-| `Verifier.Transcript.Transcript.Sample` | T | 2 | 19 | 0 | none | `SampleC` (`Shared/Contracts/Transcript`) | fuzzed |  |  |  |
+| `Verifier.Transcript.Transcript.Sample` | T | 2 | 19 | 0 | none | `SampleC` (`Shared/Contracts/Transcript`) | closed | `Transcript.Sample.sample_image` | env (`KeccakFData`, stack limit 8-aligned; `896 ≤ need`) | `f0428e0257` |
 | `Verifier.RingSwitch.Frobenius8` | T | 3 | 123 | 1 | none |  | todo |  |  |  |
 | `Alloc.Boxed.BoxNewUninit` | T | 3 | 24 | 0 | alloc |  | todo |  |  |  |
 | `Alloc.Vec.VecE.AsClone.Clone` | T | 3 | 43 | 0 | alloc |  | todo |  |  |  |
@@ -140,7 +140,7 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Alloc.RawVec.RawVecTVecUsizeEE.GrowOne` | P1 |  | 31 | 0 | alloc | `GrowOneSpecT` (`Alloc/Hyps`) | image | `Alloc.alloc_image_m` | `MemcpyH` | `e692b0c9d` |
 | `Alloc.RawVec.RawVecU16.GrowOne` | P1 |  | 31 | 0 | alloc | `GrowOneSpecT` (`Alloc/Hyps`) | image | `Alloc.alloc_image_m` | `MemcpyH` | `e692b0c9d` |
 | `Alloc.RawVec.RawVecVecForm.GrowOne` | P1 |  | 31 | 0 | alloc | `GrowOneSpecT` (`Alloc/Hyps`) | image | `Alloc.alloc_image_m` | `MemcpyH` | `e692b0c9d` |
-| `Verifier.Bytecode.Bytecode.New` | P1 |  | 951 | 25 | alloc | `NewContract`, `NewContractT` (`BytecodeNew/Cut`) | image | `BytecodeNew.newContractT_image` | `MemcpyGH`, `MemsetH`, `KeccakH` | `a36135c70` |
+| `Verifier.Bytecode.Bytecode.New` | P1 |  | 951 | 25 | alloc | `NewContract`, `NewContractT` (`BytecodeNew/Cut`) | closed | `Hash.Closed.newContractT_image_c`, `newContract_image_c`, `newContractTH_image_c` (`_le`: every stack from `needNew 0 16 1152`) | env: `hae` (the image's allocator), `htag0`, `htag1` (`TAG`'s two words), `KeccakFData`, `hsl` (stack limit 8-aligned) | `3d01abeaea` |
 
 ## Notes
 

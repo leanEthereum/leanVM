@@ -30,7 +30,7 @@ theorem blockD {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : 
   obtain ⟨hsN, hsw, hss⟩ := blk_win C hj
   have hb := blk_byte C hK.2.1 hj
   unfold Absorbed at hk
-  generalize bytesOf m (regs .x11) (regs .x12).toNat = bs at hb hl hk hw hby
+  generalize bytesFrom m (regs .x11) (regs .x12).toNat = bs at hb hl hk hw hby
   generalize hs : regs .x11 + BitVec.ofNat 64 (136 * j) = s at hsN hsw hss hb h19
   have hW := C.win
   have hroom := C.room

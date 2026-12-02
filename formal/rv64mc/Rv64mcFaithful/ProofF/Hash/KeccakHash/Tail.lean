@@ -51,8 +51,8 @@ theorem tail_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp :
     · obtain ⟨hw, -⟩ := C.data (by omega); exact toNat_add_ofNat (by omega)
   have hremN : (BitVec.ofNat 64 ((regs .x12).toNat % 136)).toNat = (regs .x12).toNat % 136 := by
     rw [BitVec.toNat_ofNat]; omega
-  have e1 : (top + 18446744073709551120#64).toNat = top.toNat - 0x1f0 := off_toNat rfl (by omega)
-  have e3 : (top + 18446744073709551376#64).toNat = top.toNat - 0xf0 := off_toNat rfl (by omega)
+  have e1 : (top + 18446744073709551120#64).toNat = top.toNat - 0x1f0 := toNat_add_neg' rfl (by omega)
+  have e3 : (top + 18446744073709551376#64).toNat = top.toNat - 0xf0 := toNat_add_neg' rfl (by omega)
   have htop := hW.top_le
   have hwf := hW.winFacts
   unfold WinFacts at hwf
@@ -98,19 +98,19 @@ theorem tail_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp :
   refine hk _ _ ⟨hK2, rfl, rfl, h30, rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩,
     fun l hl' => ?_, ?bytes⟩
   case bytes =>
-    have hlenB : ((bytesOf m (regs .x11) (regs .x12).toNat).drop (136 * ((regs .x12).toNat / 136)) ++
+    have hlenB : ((bytesFrom m (regs .x11) (regs .x12).toNat).drop (136 * ((regs .x12).toNat / 136)) ++
         (List.replicate 136 (0 : BitVec 8)).drop ((regs .x12).toNat % 136)).length = 136 := by
-      simp only [List.length_append, List.length_drop, length_bytesOf, List.length_replicate]; omega
+      simp only [List.length_append, List.length_drop, length_bytesFrom, List.length_replicate]; omega
     refine ⟨by rw [hlenB, e3]; omega, fun k hk => ?_⟩
     have ek : (top + 18446744073709551376#64 + BitVec.ofNat 64 k).toNat = top.toNat - 0xf0 + k := by
       rw [toNat_add_ofNat (by rw [e3]; omega), e3]
     rw [hlenB] at hk
     by_cases hkr : k < (regs .x12).toNat % 136
     · rw [hret2_16 k hkr, BitVec.add_assoc, ← BitVec.ofNat_add, data_byte C hK1.2.1 (by omega),
-        List.getElem_append_left (by simp only [List.length_drop, length_bytesOf]; omega), List.getElem_drop]
-      simp only [bytesOf, List.getElem_map, List.getElem_range]
+        List.getElem_append_left (by simp only [List.length_drop, length_bytesFrom]; omega), List.getElem_drop]
+      simp only [bytesFrom, List.getElem_map, List.getElem_range]
     · rw [hret2_17 _ (by rw [ek, e3]; omega) (by rw [ek, e1]; omega), hret1_16 k hk,
-        List.getElem_append_right (by simp only [List.length_drop, length_bytesOf]; omega), List.getElem_drop,
+        List.getElem_append_right (by simp only [List.length_drop, length_bytesFrom]; omega), List.getElem_drop,
         List.getElem_replicate]
       rfl
   · have h := sl 18446744073709551120 (by decide) (by decide) (by decide)

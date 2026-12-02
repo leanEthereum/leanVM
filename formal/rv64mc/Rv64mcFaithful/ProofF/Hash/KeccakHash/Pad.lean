@@ -37,10 +37,10 @@ theorem pad_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : 
   have hremN : (BitVec.ofNat 64 ((regs .x12).toNat % 136)).toNat = (regs .x12).toNat % 136 := by
     rw [BitVec.toNat_ofNat]; have := (regs .x12).isLt; omega
   have hrem : (regs .x12).toNat % 136 < 136 := Nat.mod_lt _ (by decide)
-  have e3 : (top + 18446744073709551376#64).toNat = top.toNat - 0xf0 := off_toNat rfl (by omega)
-  have hlen := length_bytesOf m (regs .x11) (regs .x12).toNat
+  have e3 : (top + 18446744073709551376#64).toNat = top.toNat - 0xf0 := toNat_add_neg' rfl (by omega)
+  have hlen := length_bytesFrom m (regs .x11) (regs .x12).toNat
   unfold PadIn at hk
-  set bs := bytesOf m (regs .x11) (regs .x12).toNat with hbs
+  set bs := bytesFrom m (regs .x11) (regs .x12).toNat with hbs
   clear_value bs
   have htl : (bs.drop (136 * ((regs .x12).toNat / 136))).length = (regs .x12).toNat % 136 := by
     rw [List.length_drop, hlen]; omega

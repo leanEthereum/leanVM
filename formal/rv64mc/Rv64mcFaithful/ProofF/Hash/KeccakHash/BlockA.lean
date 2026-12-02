@@ -30,7 +30,7 @@ theorem blockA {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : 
   obtain ⟨hsN, hsw, hss⟩ := blk_win C hj
   have hb := blk_byte C hK.2.1 hj
   unfold Mid at hk
-  generalize bytesOf m (regs .x11) (regs .x12).toNat = bs at hb hl hk
+  generalize bytesFrom m (regs .x11) (regs .x12).toNat = bs at hb hl hk
   generalize hs : regs .x11 + BitVec.ofNat 64 (136 * j) = s at hsN hsw hss hb h19
   have hb0 : M.getByte s = bs.getD (136 * j + 0) 0 := by simpa using hb 0 (by decide)
   have hW := C.win

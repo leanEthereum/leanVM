@@ -5,7 +5,7 @@
   (`Rv64mc.GenF.Verifier.Hash.KeccakHash`, 665 instructions at `0x8001ca64`, a frame of `0x1f0` bytes, `xor_block`
   inlined). Label `N` is the instruction at `0x8001ca64 + 4N`, the executor's program counter `2N`. `top` is the
   entry's stack pointer, `sp = top - 0x1f0` the function's; `out`, `data`, `n` the entry's `a0`, `a1`, `a2`, the
-  data's bytes `bs = bytesOf m data n` in the entry's memory, `q = n / 136` the full blocks.
+  data's bytes `bs = bytesFrom m data n` in the entry's memory, `q = n / 136` the full blocks.
 
   **The frame.** The prologue saves `ra`, `s0` to `s11` at `top - 8` to `top - 0x68` (`Kept`'s `Saved`, as
   `keccak_f`'s). The state's `25` lanes are at `sp + 0x38` (`top - 0x1b8`, `laneA`), the last block's buffer at
@@ -22,7 +22,7 @@
 
   ## Main definitions
 
-  * `FRAME`, `bytesOf`, `outW`, `Ctx`, `Kept`, `Fix`, `laneA`, `wd`, `xl`, `Lanes`, `BodyW`, `padSt`
+  * `FRAME`, `outW`, `Ctx`, `Kept`, `Fix`, `laneA`, `wd`, `xl`, `Lanes`, `BodyW`, `padSt`
   * `Head`, `Mid`, `Absorbed`, `JRegs`, `Join`, `TRegs`, `Buf`, `PadIn`, `Fin`, `Done`
 
   ## Main results
@@ -38,6 +38,7 @@ import Rv64mcFaithful.ProofF.RingSwitch.Help
 import Rv64mc.Proof.Hash.KeccakHashP.Tail2
 import Rv64mc.Proof.Hash.DigestWords
 import Rv64mc.TacticH.SymTH
+import Rv64mcFaithful.ProofF.Alloc.Deallocate.Walk
 
 namespace Rv64mc.ProofF.Hash.KeccakHash
 
@@ -47,13 +48,12 @@ open Rv64mc.ProofF.Shared (ReadOk)
 open Rv64mc.Proof.Runtime.SavedT (Saved)
 open Rv64mc.ProofF.RingSwitch (slotOffs slotVals)
 open Rv64mc.Proof.Hash.KeccakHashP (St)
+export Rv64mc.ProofF.Alloc.Deallocate (toNat_add_neg')
 
 /-- The frame the prologue allocates. -/
 abbrev FRAME : Nat := 0x1f0
 
-/-- The `n` bytes from `a` in `m`. -/
-def bytesOf (m : MachineState) (a : Word) (n : Nat) : List (BitVec 8) :=
-  (List.range n).map fun k => m.getByte (a + BitVec.ofNat 64 k)
+export Rv64mc.Spec.Runtime (bytesFrom)
 
 /-- The digest's `32` bytes at `a0`, as a write set. -/
 def outW (regs : Reg → Word) (a : Word) : Prop :=
@@ -104,22 +104,22 @@ def Lanes (top : Word) (bs : List (BitVec 8)) (j g : Nat) (M : MachineState) : P
 def Head (env : EnvH) (ret top : Word) (regs : Reg → Word) (m : MachineState) (j : Nat) (R : Reg → Word)
     (M : MachineState) : Prop :=
   Kept env ret top regs m M ∧ Fix top regs R M ∧ j < (regs .x12).toNat / 136 ∧
-    R .x19 = regs .x11 + BitVec.ofNat 64 (136 * j) ∧ Lanes top (bytesOf m (regs .x11) (regs .x12).toNat) j 0 M
+    R .x19 = regs .x11 + BitVec.ofNat 64 (136 * j) ∧ Lanes top (bytesFrom m (regs .x11) (regs .x12).toNat) j 0 M
 
 /-- **Within block `j`** (labels 173, 273, 373, `g = 4, 8, 12`): the first `g` words XORed in, the next word's two
 halves in `a5` and `a4` (their OR), the byte `8 g + 9` of the block in `r`. -/
 def Mid (env : EnvH) (ret top : Word) (regs : Reg → Word) (m : MachineState) (j g : Nat) (r : Reg) (R : Reg → Word)
     (M : MachineState) : Prop :=
   Kept env ret top regs m M ∧ Fix top regs R M ∧ j < (regs .x12).toNat / 136 ∧
-    R .x19 = regs .x11 + BitVec.ofNat 64 (136 * j) ∧ Lanes top (bytesOf m (regs .x11) (regs .x12).toNat) j g M ∧
-    R .x15 ||| R .x14 = wd (bytesOf m (regs .x11) (regs .x12).toNat) j g ∧
-    R r = BitVec.zeroExtend 64 ((bytesOf m (regs .x11) (regs .x12).toNat).getD (136 * j + (8 * g + 9)) 0)
+    R .x19 = regs .x11 + BitVec.ofNat 64 (136 * j) ∧ Lanes top (bytesFrom m (regs .x11) (regs .x12).toNat) j g M ∧
+    R .x15 ||| R .x14 = wd (bytesFrom m (regs .x11) (regs .x12).toNat) j g ∧
+    R r = BitVec.zeroExtend 64 ((bytesFrom m (regs .x11) (regs .x12).toNat).getD (136 * j + (8 * g + 9)) 0)
 
 /-- **Block `j` XORed in** (label 476): all `17` words, before `keccak_f`. -/
 def Absorbed (env : EnvH) (ret top : Word) (regs : Reg → Word) (m : MachineState) (j : Nat) (R : Reg → Word)
     (M : MachineState) : Prop :=
   Kept env ret top regs m M ∧ Fix top regs R M ∧ j < (regs .x12).toNat / 136 ∧
-    R .x19 = regs .x11 + BitVec.ofNat 64 (136 * j) ∧ Lanes top (bytesOf m (regs .x11) (regs .x12).toNat) j 17 M
+    R .x19 = regs .x11 + BitVec.ofNat 64 (136 * j) ∧ Lanes top (bytesFrom m (regs .x11) (regs .x12).toNat) j 17 M
 
 /-- The lanes `0` to `14` of `st` in the registers the join holds them in. -/
 def JRegs (st : List Word) (R : Reg → Word) : Prop :=
@@ -133,8 +133,8 @@ too. -/
 def Join (env : EnvH) (ret top : Word) (regs : Reg → Word) (m : MachineState) (R : Reg → Word) (M : MachineState) :
     Prop :=
   Kept env ret top regs m M ∧ Fix top regs R M ∧
-    Lanes top (bytesOf m (regs .x11) (regs .x12).toNat) ((regs .x12).toNat / 136) 0 M ∧
-    JRegs (St (bytesOf m (regs .x11) (regs .x12).toNat) ((regs .x12).toNat / 136)) R
+    Lanes top (bytesFrom m (regs .x11) (regs .x12).toNat) ((regs .x12).toNat / 136) 0 M ∧
+    JRegs (St (bytesFrom m (regs .x11) (regs .x12).toNat) ((regs .x12).toNat / 136)) R
 
 /-- The tail's lanes `0` to `14` of `st` where the tail's part keeps them: nine in callee-saved registers, six in
 the frame's first slots. -/
@@ -154,9 +154,9 @@ def Buf (env : EnvH) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
     Prop :=
   Kept env ret top regs m M ∧ R .x2 = top + 0xfffffffffffffe10#64 ∧ R .x8 = regs .x10 ∧
     R .x18 = BitVec.ofNat 64 ((regs .x12).toNat % 136) ∧ R .x19 = top + 18446744073709551376#64 ∧
-    TRegs top (St (bytesOf m (regs .x11) (regs .x12).toNat) ((regs .x12).toNat / 136)) R M ∧
-    Lanes top (bytesOf m (regs .x11) (regs .x12).toNat) ((regs .x12).toNat / 136) 0 M ∧
-    BytesAt M (top + 18446744073709551376#64) ((bytesOf m (regs .x11) (regs .x12).toNat).drop
+    TRegs top (St (bytesFrom m (regs .x11) (regs .x12).toNat) ((regs .x12).toNat / 136)) R M ∧
+    Lanes top (bytesFrom m (regs .x11) (regs .x12).toNat) ((regs .x12).toNat / 136) 0 M ∧
+    BytesAt M (top + 18446744073709551376#64) ((bytesFrom m (regs .x11) (regs .x12).toNat).drop
       (136 * ((regs .x12).toNat / 136)) ++ (List.replicate 136 0).drop ((regs .x12).toNat % 136))
 
 /-- The state the last block leaves before `keccak_f`: the padded tail XORed into `St bs q`. -/
@@ -167,29 +167,29 @@ def padSt (bs : List (BitVec 8)) (n : Nat) : List Word :=
 def PadIn (env : EnvH) (ret top : Word) (regs : Reg → Word) (m : MachineState) (R : Reg → Word) (M : MachineState) :
     Prop :=
   Kept env ret top regs m M ∧ R .x2 = top + 0xfffffffffffffe10#64 ∧ R .x8 = regs .x10 ∧
-    ∀ l < 25, M.getMem (laneA top l) = (padSt (bytesOf m (regs .x11) (regs .x12).toNat) (regs .x12).toNat).getD l 0
+    ∀ l < 25, M.getMem (laneA top l) = (padSt (bytesFrom m (regs .x11) (regs .x12).toNat) (regs .x12).toNat).getD l 0
 
 /-- **After the last permutation** (label 586): the final state at `sp + 0x38`. -/
 def Fin (env : EnvH) (ret top : Word) (regs : Reg → Word) (m : MachineState) (R : Reg → Word) (M : MachineState) :
     Prop :=
   Kept env ret top regs m M ∧ R .x2 = top + 0xfffffffffffffe10#64 ∧ R .x8 = regs .x10 ∧
     ∀ l < 25, M.getMem (laneA top l) =
-      (Model.keccakFRust (padSt (bytesOf m (regs .x11) (regs .x12).toNat) (regs .x12).toNat)).getD l 0
+      (Model.keccakFRust (padSt (bytesFrom m (regs .x11) (regs .x12).toNat) (regs .x12).toNat)).getD l 0
 
 /-- **The digest written** (label 650): the hash's `32` bytes at `out`, before the epilogue. -/
 def Done (env : EnvH) (ret top : Word) (regs : Reg → Word) (m : MachineState) (R : Reg → Word) (M : MachineState) :
     Prop :=
   Kept env ret top regs m M ∧ R .x2 = top + 0xfffffffffffffe10#64 ∧
-    DigestAt M (regs .x10) (Model.keccakHashRust (bytesOf m (regs .x11) (regs .x12).toNat))
+    DigestAt M (regs .x10) (Model.keccakHashRust (bytesFrom m (regs .x11) (regs .x12).toNat))
 
 /-! ## The data -/
 
-theorem bytesOf_getD {m : MachineState} {a : Word} {n k : Nat} (hk : k < n) :
-    (bytesOf m a n).getD k 0 = m.getByte (a + BitVec.ofNat 64 k) := by
-  simp [bytesOf, List.getD_eq_getElem?_getD, hk]
+theorem bytesFrom_getD {m : MachineState} {a : Word} {n k : Nat} (hk : k < n) :
+    (bytesFrom m a n).getD k 0 = m.getByte (a + BitVec.ofNat 64 k) := by
+  simp [bytesFrom, List.getD_eq_getElem?_getD, hk]
 
-theorem length_bytesOf (m : MachineState) (a : Word) (n : Nat) : (bytesOf m a n).length = n := by
-  simp [bytesOf]
+theorem length_bytesFrom (m : MachineState) (a : Word) (n : Nat) : (bytesFrom m a n).length = n := by
+  simp [bytesFrom]
 
 /-- The data's bytes, in a window, apart from the frame and the digest's slot, as numbers. -/
 theorem Ctx.data {env : EnvH} {top : Word} {regs : Reg → Word} {m : MachineState} (C : Ctx env top regs m)
@@ -238,10 +238,10 @@ theorem data_byte {env : EnvH} {top : Word} {regs : Reg → Word} {m M : Machine
 theorem blk_byte {env : EnvH} {top : Word} {regs : Reg → Word} {m M : MachineState} (C : Ctx env top regs m)
     (hF : FrameW (StackW env top (outW regs)) m M) {j : Nat} (hj : j < (regs .x12).toNat / 136) :
     ∀ c < 136, M.getByte (regs .x11 + BitVec.ofNat 64 (136 * j) + BitVec.ofNat 64 c) =
-      (bytesOf m (regs .x11) (regs .x12).toNat).getD (136 * j + c) 0 := by
+      (bytesFrom m (regs .x11) (regs .x12).toNat).getD (136 * j + c) 0 := by
   intro c hc
   have hk : 136 * j + c < (regs .x12).toNat := by omega
-  rw [bytesOf_getD hk, BitVec.add_assoc, ← BitVec.ofNat_add, data_byte C hF hk]
+  rw [bytesFrom_getD hk, BitVec.add_assoc, ← BitVec.ofNat_add, data_byte C hF hk]
 
 /-- Block `j` at `s3`, as numbers: in a window, apart from the stack. -/
 theorem blk_win {env : EnvH} {top : Word} {regs : Reg → Word} {m : MachineState} (C : Ctx env top regs m) {j : Nat}
@@ -257,11 +257,6 @@ theorem blk_win {env : EnvH} {top : Word} {regs : Reg → Word} {m : MachineStat
   have e : (regs .x11 + BitVec.ofNat 64 (136 * j)).toNat = (regs .x11).toNat + 136 * j := toNat_add_ofNat (by omega)
   rw [e]
   omega
-
-/-- A negative offset `c = 2^64 - k` from `t`, as a number. -/
-theorem off_toNat {t c : Word} {k : Nat} (hc : c.toNat + k = 2 ^ 64) (hk : k ≤ t.toNat) :
-    (t + c).toNat = t.toNat - k := by
-  rw [BitVec.toNat_add]; have := t.isLt; omega
 
 /-- **The next block's address**, and the last block's end reached exactly after the last full block. -/
 theorem next_blk {env : EnvH} {top : Word} {regs : Reg → Word} {m : MachineState} (C : Ctx env top regs m) {j : Nat}

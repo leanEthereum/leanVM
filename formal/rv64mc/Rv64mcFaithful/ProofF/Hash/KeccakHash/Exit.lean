@@ -41,7 +41,7 @@ theorem perm_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp :
   have htop := hW.top_le
   have hFR : env.stackLimit.toNat + 0x1f0 ≤ top.toNat := hroom
   unfold Fin at hk
-  set ws := padSt (bytesOf m (regs .x11) (regs .x12).toNat) (regs .x12).toNat with hws
+  set ws := padSt (bytesFrom m (regs .x11) (regs .x12).toNat) (regs .x12).toNat with hws
   clear_value ws
   have hl25 : ws.length = 25 := by
     rw [hws, padSt, Proof.Hash.XorBlockLanes.length_xorBlockRust, Proof.Hash.KeccakHashP.length_St]
@@ -52,8 +52,8 @@ theorem perm_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp :
   have hR := And.intro h2 h8
   rv_introT hR
   rv_symTH hp stop [1172] with [hL] using [hkfw]
-  have e1 : (top + 18446744073709551120#64).toNat = top.toNat - 0x1f0 := off_toNat rfl (by omega)
-  have e2 : (top + 18446744073709551176#64).toNat = top.toNat - 0x1b8 := off_toNat rfl (by omega)
+  have e1 : (top + 18446744073709551120#64).toNat = top.toNat - 0x1f0 := toNat_add_neg' rfl (by omega)
+  have e2 : (top + 18446744073709551176#64).toNat = top.toNat - 0x1b8 := toNat_add_neg' rfl (by omega)
   have hkw : FrameW (BodyW env top) M m1 := fun a ha => hret1_14 a fun hw => ha (by
     unfold StackW Shared.stateW at hw
     simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte, e1, e2] at hw
@@ -81,9 +81,9 @@ theorem digest_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp
   have holo := C.olo
   have hohi := C.ohi
   have hFR : env.stackLimit.toNat + 0x1f0 ≤ top.toNat := hroom
-  have hlen := length_bytesOf m (regs .x11) (regs .x12).toNat
+  have hlen := length_bytesFrom m (regs .x11) (regs .x12).toNat
   unfold Done at hk
-  set bs := bytesOf m (regs .x11) (regs .x12).toNat with hbs
+  set bs := bytesFrom m (regs .x11) (regs .x12).toNat with hbs
   clear_value bs
   have hR := And.intro h2 h8
   rv_introT hR
