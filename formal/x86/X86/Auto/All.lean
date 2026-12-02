@@ -85,6 +85,7 @@ public import X86.Auto.CalleeKits
 public import X86.Auto.CalleesV
 public import X86.Auto.CarveOff
 public import X86.Auto.Cases
+public import X86.Auto.Census
 public import X86.Auto.Cmd
 public import X86.Auto.Cuts
 public import X86.Auto.DedupBy
