@@ -21,7 +21,7 @@ namespace Rv64mc.ProofF.Field.ESumChain
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Shared
 open Rv64mc.ProofF.Alloc.Hyps Rv64mc.ProofF.Alloc.Deallocate Rv64mc.ProofF.Shared.Contracts
-open Rv64mc.ProofF.Drop.VecVecForm (HS Wr At hs_init)
+open Rv64mc.ProofF.Drop.VecVecForm (At hs_init)
 open Rv64mc.GenF.Verifier.Field.E.SumChainIntoIterEIntoIterE (Link tmpl)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needD : Nat} {top : Word}
@@ -88,7 +88,7 @@ theorem loop1_step (F : Fx env p i L needD top m0) {regs : Reg → Word} {es : L
   obtain ⟨hv, hlo, hhi, e0, e8⟩ := hI.read F.hae hH (fun _ h => List.mem_append_left _ h) hj
   have hlt := hI.2.2.2.1
   have hle := hI.2.2.1
-  have hal := hI.2.2.2.2.1
+  have hal := hI.al hj
   have wx0 : inWindow (ptr + BitVec.ofNat 64 (16 * j)) 8 = true := by rw [inWindow_iff, hv]; omega
   have ax0 : (ptr + BitVec.ofNat 64 (16 * j)).toNat % 8 = 0 := by rw [hv]; omega
   have hv8 : (ptr + BitVec.ofNat 64 (16 * j) + 8#64).toNat = ptr.toNat + 16 * j + 8 := by
@@ -186,9 +186,13 @@ theorem entry (F : Fx env p i L needD top m0) {regs : Reg → Word} {τ : Nat} {
       exact k90 _ _ ⟨rfl, k23, k24, k25, k26, k27, hkeep, hF, hS', hcode⟩ ⟨rfl, rfl, rfl, rfl⟩ rfl rfl hH
     | some es =>
       obtain ⟨buf, cap, ptr, e0, hb0, -, -, -, hI⟩ := dec hxa
-      have := congrArg BitVec.toNat (e0.symm.trans hc)
-      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hI.buf_lt] at this
-      exact absurd this hb0
+      have h0 : buf = 0 := by
+        have := congrArg BitVec.toNat (e0.symm.trans hc)
+        rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hI.buf_lt] at this
+      subst h0
+      obtain rfl : es = [] := hb0.resolve_right (· rfl)
+      obtain rfl := hI.zero F.hae hH fun _ h => List.mem_append_left _ h
+      exact k90 _ _ ⟨rfl, k23, k24, k25, k26, k27, hkeep, hF, hS', hcode⟩ ⟨rfl, rfl, rfl, rfl⟩ rfl rfl hH
   · cases xs with
     | none => exact absurd hxa.1 hc_1
     | some es =>
