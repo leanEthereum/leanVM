@@ -49,6 +49,7 @@ Every post is the Model's value, case by case on the Model, so that `CompleteVer
 - **`Fail` is reviewed per contract** (R1-2): `Fail := True` makes the stop a bare `a0 = 2`. Every frozen `Fail` must be the Model's failure on the arguments, stated as such, and is listed in its `status.md` row; a reviewer checks it against the Model.
 - **No-heap functions that can panic** (R1-4): plain `HoldsTH` with `W := fun regs m a => StackW env (regs .x2) (Out regs m) a` (exactly this form, R1-7, which `HoldsTH.call_keep`/`call_keep_apart` match) and the stop `fun _ _ r' _ => r' .x10 = 2 ∧ Fail regs m`, with `Fail` the Model's failure; no `Room` term.
 - **`ContractXTH.call`'s room arithmetic** (R1-3): until a `τ₀ P₀` lift and a named exact-stop predicate with its `mono` lemma land in `CoreH` (owner: the first track that needs it, in a shared module, announced to the coordinator), do the arithmetic at the call site with `HeapStop.mono`'s pattern; never copy a helper.
+- **`capture.py`'s `stop` hook** (review wi-B round 2, R2-4): every contract with `stops = True` overrides `stop` with its exact form (`stop_exact` for `a0 = 2 ∧ (¬ Room ∨ Fail)`, `stop_fail` for `a0 = 2 ∧ Fail`); the default, a bare `a0 = 2`, checks less than the Lean statement. Before a contract is frozen, run `capture.py` on all twelve fixtures (honest, flipped, truncated), not only `hint-rate4` (R2-1).
 - **`MerkleC` is `alloc`, not scoped** (R1-6): it returns a live `Vec<&[K]>` (`status.md`), so it carries `bufs` and the provenance clause.
 
 ## 4. Heap posts, provenance, peaks and drifts
