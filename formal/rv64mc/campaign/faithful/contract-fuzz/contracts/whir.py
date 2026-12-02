@@ -1,6 +1,7 @@
-# Wave W1's contracts (`Rv64mcFaithful/ProofF/Whir/Contracts.lean`) and the pending `DuplexC`
-# (`Whir/Pending.lean`), each with a Python port of its Model function (`Rv64mc/Model/Whir.lean`,
-# `Rv64mc/Model/Sponge.lean`), definition by definition. `MUT` names a deliberate mutation:
+# Wave W1's contracts (`Rv64mcFaithful/ProofF/Whir/Contracts.lean`) and `DuplexC`
+# (T2's, `Shared/Contracts/Transcript.lean`), each with a Python port of its Model function (`Rv64mc/Model/Whir.lean`,
+# `Rv64mc/Model/Sponge.lean`), definition by definition. `MUT` names a deliberate mutation (`queries-pre-bl0` drops a
+# `Pre` conjunct, `foldrow-stop-room` narrows a stop):
 #   lanes-noreverse   `lanesOfRust` keeps level 0's row in order
 #   at-root           `SubspaceRust.at` multiplies by the root instead of the inverse
 #   roots-layer-off   `subspaceRootsLoop`'s layer starts at `K(1)` (`i` from 0) instead of `K(2)`
@@ -458,7 +459,7 @@ class SampleQueriesC(HeapC):
         sret, t, bl, sp = c.regs[10], c.regs[11], c.regs[12], c.sp
         if not slot_h(sp, sret, RESULT_VEC):
             return 'SlotH sret'
-        if bl == 0:
+        if bl == 0 and 'queries-pre-bl0' not in MUT:
             return 'block_length 0'
         if sponge_at(c.emu, t) is None:
             return 'SpongeAt'
@@ -562,6 +563,8 @@ class FoldRowC(HeapC):
         return 0
 
     def fail_ok(self, c):
+        if 'foldrow-stop-room' in MUT:
+            return False
         return c.data is not None and self.want(c) is None
 
     def site(self, c):

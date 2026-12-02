@@ -3,7 +3,7 @@
 
   **`sample_queries` is total** (`SampleQueriesC`, `Whir/Contracts.lean`) over any program holding its template, the
   image's allocator and de Bruijn table (`Ent`), from the contracts of `allocate_first_fit`, `halt`,
-  `capacity_overflow` and `Sponge::duplex` (`Whir.Pending.DuplexC`). The entry (`entry`), the result's buffer
+  `capacity_overflow` and `Sponge::duplex` (`Shared.DuplexC`). The entry (`entry`), the result's buffer
   (`alloc_ok`), then the two loops (`loops`, by induction on the positions left: the outer body `outer`, the inner
   body `chunk` then `push`), every path ending at the exit (`fin`).
 
@@ -50,7 +50,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p
     (hmul : (0xa00003d0#64, 0x0218a392cd3d5dbf#64) ∈ env.data)
     (htab : ∀ k (h : k < 9), (0xa0000640#64 + BitVec.ofNat 64 (8 * k), tabW[k]) ∈ env.data)
     (haff : AffSpecT env p L.allocateFirstFit.idx) (hhalt : HaltH env p L.halt.idx)
-    (hcov : AbortsH env p L.capacityOverflow.idx 0) {needD : Nat} (hdup : Pending.DuplexC env p L.duplex.idx needD)
+    (hcov : AbortsH env p L.capacityOverflow.idx 0) {needD : Nat} (hdup : Shared.DuplexC env p L.duplex.idx needD)
     {need : Nat} (hn : 176 + needD ≤ need) : SampleQueriesC env p i need := by
   intro t live own τ Q ret top rest regs m hpre hstop hk
   obtain ⟨⟨⟨hra, hsp⟩, hstk, hst, ⟨hP, hH⟩, hal⟩, hW⟩ := hpre

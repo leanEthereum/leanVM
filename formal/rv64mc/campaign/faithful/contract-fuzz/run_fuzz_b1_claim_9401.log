@@ -1,0 +1,1 @@
+fuzz_b1 claim n=3000 seed=9401 mutation=-: ok n=0=735 ok n=1=403 ok n=2=1457 stop ok=76

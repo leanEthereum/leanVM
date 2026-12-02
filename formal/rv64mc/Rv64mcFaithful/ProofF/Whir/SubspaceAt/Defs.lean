@@ -20,7 +20,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Whir.Contracts
-import Rv64mcFaithful.ProofF.Whir.Pending
+import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
 import Rv64mcFaithful.ProofF.Shared.Contracts.Field
 import Rv64mcFaithful.ProofF.Heap.Step
 import Rv64mcFaithful.ProofF.Alloc.AllocateFirstFitDefs

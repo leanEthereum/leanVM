@@ -228,7 +228,7 @@ def case_queries(g, cap):
     holes, live, addrs, tau = g.heap([360])
     cap.setup(holes, live)
     sret = SP + 8 * rng.randrange(0, 8)
-    t, _ = place(rng, cap, 360, addrs[0], SP + 128)
+    t, _ = place(rng, cap, 360, addrs[0], SP + 128, allow_input=False)  # the sponge is written: DstOk
     rand_sponge(g, cap, t)
     k = rng.random()
     if k < 0.75:
@@ -236,6 +236,8 @@ def case_queries(g, cap):
     else:
         bl = rng.choice([3, 5, 6, 7, 12, M64, (1 << 63) + 1, rng.getrandbits(64) | 3])
     count = rng.choice(list(range(0, 12)) + [rng.randrange(0, 300), 218, 230, 1000, 1 << 40, 1 << 61, M64])
+    if 'queries-pre-bl0' in MUT and rng.random() < 0.3:
+        bl = 0
     return [sret, t, bl, count], tau
 
 

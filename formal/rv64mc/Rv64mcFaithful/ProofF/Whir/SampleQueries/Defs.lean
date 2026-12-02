@@ -16,7 +16,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Whir.Contracts
-import Rv64mcFaithful.ProofF.Whir.Pending
+import Rv64mcFaithful.ProofF.Shared.Contracts.Transcript
 import Rv64mcFaithful.ProofF.Heap.Step
 import Rv64mcFaithful.ProofF.Alloc.AllocateFirstFitDefs
 import Rv64mc.TacticH.SymTH
@@ -69,7 +69,7 @@ structure Ent (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (needD 
   haff : AffSpecT env p L.allocateFirstFit.idx
   hhalt : HaltH env p L.halt.idx
   hcov : AbortsH env p L.capacityOverflow.idx 0
-  hdup : Pending.DuplexC env p L.duplex.idx needD
+  hdup : Shared.DuplexC env p L.duplex.idx needD
   ra : regs .x1 = ret
   sp : regs .x2 = top
   stk : env.stackLimit.toNat + 176 + needD ≤ top.toNat

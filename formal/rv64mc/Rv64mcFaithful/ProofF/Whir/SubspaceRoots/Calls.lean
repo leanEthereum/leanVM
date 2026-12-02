@@ -13,7 +13,7 @@
 import Rv64mcFaithful.ProofF.Whir.SubspaceRoots.Defs
 import Rv64mcFaithful.ProofF.Alloc.Hyps
 import Rv64mc.Proof.Transcript.Bytes
-import Rv64mcFaithful.ProofF.Whir.Pending
+import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
 
 namespace Rv64mc.ProofF.Whir.SubspaceRoots
 
