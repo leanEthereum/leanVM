@@ -6,6 +6,7 @@
   on `Err`, `memcpy`), the two claims' twelve stores and the return.
 -/
 
+import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
 import Rv64mcFaithful.ProofF.Bus.TryMap.Nz3
 import Rv64mc.TacticH.SymTH
 import Rv64mcFaithful.ProofF.Shared.Lemmas.ColumnClaim
@@ -15,7 +16,6 @@ namespace Rv64mc.ProofF.Bus.TryMap
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Shared
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT AffW AffPost)
-open Rv64mc.ProofF.BytecodeNew (MemcpyGH)
 open Rv64mc.GenF.Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3 (Link tmpl)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {need : Nat}

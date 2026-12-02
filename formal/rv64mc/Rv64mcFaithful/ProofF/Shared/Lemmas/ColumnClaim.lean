@@ -10,7 +10,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Repr.Bus
-import Rv64mcFaithful.ProofF.Shared.Lemmas.Copy
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Move
 
 namespace Rv64mc.ProofF.Shared
 

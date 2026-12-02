@@ -15,6 +15,9 @@
   * `run`: the exact-stop contract over a fixed ghost allocator; `total`, `total_image`
 -/
 
+import Rv64mcFaithful.ProofF.Runtime.Panics
+import Rv64mcFaithful.ProofF.Mem.Closure
+import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
 import Rv64mcFaithful.ProofF.Bus.TryMap.Nz1
 import Rv64mcFaithful.ProofF.Bus.TryMap.Z
 import Rv64mcFaithful.ProofF.Alloc.AllocateFirstFitImage
@@ -27,7 +30,6 @@ namespace Rv64mc.ProofF.Bus.TryMap
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Shared
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT AffW AffPost)
-open Rv64mc.ProofF.BytecodeNew (MemcpyGH)
 open Rv64mc.ProofF.Bus.Claim (SliceAt)
 open Rv64mc.GenF.Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3 (Link tmpl)
 
@@ -109,9 +111,7 @@ open MachineChecked.RiscV.Lift in
 `MemcpyGH` and track T's panic stub `panic_bounds_check`, for every `need` at least its own. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : GenF.Needs.Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3 ≤ need)
-    (hM : MemcpyGH env (liftProg GenF.fns) GenF.Idx.Memcpy GenF.Needs.Memcpy)
-    (hB : AbortsH env (liftProg GenF.fns) GenF.Idx.Core.Panicking.PanicBoundsCheck
-      GenF.Needs.Core.Panicking.PanicBoundsCheck) :
+ :
     TryMapC env (liftProg GenF.fns) GenF.Idx.Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3 need :=
   total GenF.Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3.tmpl_eq
     GenF.Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3.wf rfl (needM := GenF.Needs.Memcpy)
@@ -120,7 +120,8 @@ theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
         omega)
     (by unfold GenF.Needs.Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3 at hn
         unfold GenF.Needs.Core.Panicking.PanicBoundsCheck; omega)
-    hae (Alloc.AllocateFirstFit.total_image env) hM (Alloc.Halt.halt_image env) hB
+    hae (Alloc.AllocateFirstFit.total_image env) (Mem.Closure.memcpy_image env (by unfold GenF.Needs.Memcpy; omega))
+    (Alloc.Halt.halt_image env) (Runtime.Panics.panicBoundsCheck_image env _)
 
 end Rv64mc.ProofF.Bus.TryMap
 

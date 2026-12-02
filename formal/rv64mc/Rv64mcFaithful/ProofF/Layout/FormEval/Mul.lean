@@ -20,7 +20,8 @@
 -/
 
 import Rv64mcFaithful.ProofF.Layout.FormEval.Cut
-import Rv64mcFaithful.ProofF.Layout.FieldPending
+import Rv64mcFaithful.ProofF.Shared.Lemmas.FieldBlocks
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Exec
 import Rv64mc.Proof.Field.Reverse
 import Rv64mc.Proof.Field.ClmulLow
 import Rv64mc.GenF.Tmpl.Verifier.Layout.Form.Evaluate
@@ -29,9 +30,10 @@ import Rv64mcFaithful.ProofF.Heap.Step
 
 namespace Rv64mc.ProofF.Layout.FormEval
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.ProofF.Shared Rv64mc.Spec.Field
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Spec.Field
+open Rv64mc.ProofF.Shared hiding lo128_join hi128_join bswap classMask_0 classMask_1 classMask_2 classMask_3 reverse_net
+  swapBits
 open LeanVM.Parameters LeanVM.Protocol.Verifier
-open Rv64mc.ProofF.Layout.Pending (total_upd)
 open Rv64mc.ProofF.Heap (toNat_neg)
 open Rv64mc.Proof.Field.ClmulLow (classMask_0 classMask_1 classMask_2 classMask_3)
 open Rv64mc.GenF.Verifier.Layout.Form.Evaluate (Link tmpl)
@@ -218,18 +220,18 @@ theorem mulBlock {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp 
       rw [show (1431655765#64 + 1431655765#64 <<< 32 : BitVec 64) = 0x5555555555555555#64 by decide]
       simp only [m5_shl1_shr63]
       try simp only [hnet0, hnet1, hnets]
-      rw [Rv64mc.ProofF.Layout.Pending.eMul_eq_halves, lo128_clmulB, lo128_clmulB, lo128_clmulB, hi128_clmulB,
+      rw [Rv64mc.ProofF.Shared.eMul_eq_halves, lo128_clmulB, lo128_clmulB, lo128_clmulB, hi128_clmulB,
         hi128_clmulB, hi128_clmulB]
       rw [clmulLow_shr63 v.2 e.2]
       simp only [← hra0, ← hrb0, ← hlr0, ← hh0, ← hl0, ← hra1, ← hrb1, ← hlr1, ← hh1, ← hl1, ← hras,
         ← hrbs, ← hlrs, ← hhs, ← hls]
-      simp only [Rv64mc.ProofF.Layout.Pending.reduce64, BitVec.ushiftRight_xor_distrib,
+      simp only [Rv64mc.ProofF.Shared.reduce64, BitVec.ushiftRight_xor_distrib,
         BitVec.ushiftRight_or_distrib, BitVec.shiftLeft_xor_distrib, BitVec.shiftLeft_or_distrib, shr1_shl1,
         and_fe_shr63,
-        Rv64mc.ProofF.Layout.Pending.shr_shr_zero _ (show 64 ≤ 1 + 63 by decide),
-        Rv64mc.ProofF.Layout.Pending.shr_shr_zero _ (show 64 ≤ 63 + 63 by decide),
-        Rv64mc.ProofF.Layout.Pending.shr_shr_zero _ (show 64 ≤ 63 + 61 by decide),
-        Rv64mc.ProofF.Layout.Pending.shr_shr_zero _ (show 64 ≤ 63 + 60 by decide),
+        Rv64mc.ProofF.Shared.shr_shr_zero _ (show 64 ≤ 1 + 63 by decide),
+        Rv64mc.ProofF.Shared.shr_shr_zero _ (show 64 ≤ 63 + 63 by decide),
+        Rv64mc.ProofF.Shared.shr_shr_zero _ (show 64 ≤ 63 + 61 by decide),
+        Rv64mc.ProofF.Shared.shr_shr_zero _ (show 64 ≤ 63 + 60 by decide),
         BitVec.xor_zero, BitVec.zero_xor, BitVec.zero_shiftLeft, BitVec.or_zero, BitVec.zero_or]
       ac_rfl
   · rv_mem; rfl

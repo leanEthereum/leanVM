@@ -6,6 +6,7 @@
   then `nz2_of`.
 -/
 
+import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
 import Rv64mcFaithful.ProofF.Bus.TryMap.Nz2
 
 namespace Rv64mc.ProofF.Bus.TryMap
@@ -13,7 +14,6 @@ namespace Rv64mc.ProofF.Bus.TryMap
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Shared
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT AffW AffPost)
-open Rv64mc.ProofF.BytecodeNew (MemcpyGH)
 open Rv64mc.ProofF.Bus.Claim (SliceAt)
 open Rv64mc.GenF.Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3 (Link tmpl)
 

@@ -15,6 +15,8 @@
   * `run`: the exact contract over a fixed ghost allocator; `total`, `total_image`
 -/
 
+import Rv64mcFaithful.ProofF.Mem.Closure
+import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
 import Rv64mcFaithful.ProofF.Bus.ClaimsFrom.Defs
 import Rv64mcFaithful.ProofF.Bus.Claim
 import Rv64mcFaithful.ProofF.Shared.Lemmas.ColumnClaim
@@ -27,7 +29,6 @@ namespace Rv64mc.ProofF.Bus.ClaimsFrom
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Shared
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT AffW AffPost)
-open Rv64mc.ProofF.BytecodeNew (MemcpyGH)
 open Rv64mc.GenF.Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From (Link tmpl)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {need : Nat}
@@ -330,12 +331,13 @@ open MachineChecked.RiscV.Lift in
 `MemcpyGH` (track T), for every `need` at least its 80 bytes. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : GenF.Needs.Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From ≤ need)
-    (hM : MemcpyGH env (liftProg GenF.fns) GenF.Idx.Memcpy GenF.Needs.Memcpy) :
+ :
     ClaimsFromC env (liftProg GenF.fns) GenF.Idx.Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From need :=
   total GenF.Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From.tmpl_eq
     GenF.Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From.wf rfl (needM := GenF.Needs.Memcpy)
     (by unfold GenF.Needs.Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From at hn; unfold GenF.Needs.Memcpy; omega)
-    hae (Alloc.AllocateFirstFit.total_image env) hM (Alloc.Halt.halt_image env)
+    hae (Alloc.AllocateFirstFit.total_image env) (Mem.Closure.memcpy_image env (by unfold GenF.Needs.Memcpy; omega))
+    (Alloc.Halt.halt_image env)
 
 end Rv64mc.ProofF.Bus.ClaimsFrom
 

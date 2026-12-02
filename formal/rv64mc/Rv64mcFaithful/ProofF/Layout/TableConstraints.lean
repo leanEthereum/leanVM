@@ -12,7 +12,7 @@
   loads (pc 61), where the loaded registers are renamed to the columns' words at entry (`total_upd`; `x9`, reloaded
   after the spill, through one `getMem_setMem_ne` step), and before the stores (pc 305), where the run is handed to
   `tail` with the four results named by the Model's limbs (`val24`, `val25`, `val13`, `val10`, each
-  `eMul_eq_halves`, `field_norm_b1`, `ac_rfl`); `tail` runs from there to the return over an abstract register file,
+  `eMul_eq_halves`, `field_norm`, `ac_rfl`); `tail` runs from there to the return over an abstract register file,
   so that its terms stay small.
 
   ## Main results
@@ -22,9 +22,12 @@
   * `total`, `total_image`
 -/
 
+import Rv64mcFaithful.ProofF.Runtime.Panics
+import Rv64mcFaithful.ProofF.Field.Clmul
 import Rv64mcFaithful.ProofF.Layout.TableConstraints.Defs
-import Rv64mcFaithful.ProofF.Layout.Pending
-import Rv64mcFaithful.ProofF.Layout.FieldPending
+import Rv64mcFaithful.ProofF.Shared.Contracts.Field
+import Rv64mcFaithful.ProofF.Shared.Lemmas.FieldBlocks
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Exec
 import Rv64mcFaithful.ProofF.Bus.Claim
 import Rv64mcFaithful.ProofF.Shared.Lemmas.Store
 import Rv64mc.GenF.Tmpl.Verifier.Layout.Table.Constraints
@@ -38,7 +41,7 @@ namespace Rv64mc.ProofF.Layout.TableConstraints
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Shared
 open LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Spec.Field
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT AffW AffPost)
-open Rv64mc.ProofF.Layout.Pending (ClmulC keepAbove frameW_of stackW_sub eMul_eq_halves total_upd)
+open Rv64mc.ProofF.Shared.Contracts (ClmulC)
 open Rv64mc.GenF.Verifier.Layout.Table.Constraints (Link tmpl)
 
 /-- The memory after the thirteen saves. -/
@@ -176,7 +179,7 @@ theorem val24 (a0 a1 b0 b1 f0 f1 : Word) :
       (Model.eAdd (f0, f1) (Model.eMul (a0, a1) (b0, b1))).1 := by
   rw [eMul_eq_halves]
   simp only [Model.eAdd]
-  field_norm_b1
+  field_norm
   ac_rfl
 
 /-- **The code's value of the first constraint's high limb** (`a`, `b`, `f`: the limbs of columns 5, 12 and 13). -/
@@ -210,7 +213,7 @@ theorem val25 (a0 a1 b0 b1 f0 f1 : Word) :
       (Model.eAdd (f0, f1) (Model.eMul (a0, a1) (b0, b1))).2 := by
   rw [eMul_eq_halves]
   simp only [Model.eAdd]
-  field_norm_b1
+  field_norm
   ac_rfl
 
 /-- **The code's value of the second constraint's low limb, `condition * (flag + 1)`** (`a`, `b`, `f`: the
@@ -229,7 +232,7 @@ theorem val13 (a0 a1 f0 f1 : Word) :
       (a0) (f0 ^^^ 1#64)))) = (Model.eMul (a0, a1) (Model.eAdd (f0, f1) Model.eOne)).1 := by
   rw [eMul_eq_halves]
   simp only [Model.eAdd, Model.eOne, BitVec.xor_zero]
-  field_norm_b1
+  field_norm
   ac_rfl
 
 /-- **The code's value of the second constraint's high limb** (`a`, `b`, `f`: the limbs of columns 5, 12 and 13). -/
@@ -266,7 +269,7 @@ theorem val10 (a0 a1 f0 f1 : Word) :
       (Model.eMul (a0, a1) (Model.eAdd (f0, f1) Model.eOne)).2 := by
   rw [eMul_eq_halves]
   simp only [Model.eAdd, Model.eOne, BitVec.xor_zero]
-  field_norm_b1
+  field_norm
   ac_rfl
 
 /-- **The four stores of the two constraints** into the block at `q`. -/
@@ -738,16 +741,16 @@ open MachineChecked.RiscV.Lift in
 `panic_bounds_check`'s `AbortsH` (track T), for every `need` at least its 304 bytes. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : GenF.Needs.Verifier.Layout.Table.Constraints ≤ need)
-    (hC : ClmulC env (liftProg GenF.fns) GenF.Idx.Verifier.Field.Clmul GenF.Needs.Verifier.Field.Clmul)
-    (hB : AbortsH env (liftProg GenF.fns) GenF.Idx.Core.Panicking.PanicBoundsCheck
-      GenF.Needs.Core.Panicking.PanicBoundsCheck) :
+    (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) :
     ConstraintsC env (liftProg GenF.fns) GenF.Idx.Verifier.Layout.Table.Constraints need :=
   total GenF.Verifier.Layout.Table.Constraints.tmpl_eq GenF.Verifier.Layout.Table.Constraints.wf rfl
     (needC := GenF.Needs.Verifier.Field.Clmul) (needB := GenF.Needs.Core.Panicking.PanicBoundsCheck)
     (by unfold GenF.Needs.Verifier.Layout.Table.Constraints at hn; unfold GenF.Needs.Verifier.Field.Clmul; omega)
     (by unfold GenF.Needs.Verifier.Layout.Table.Constraints at hn
         unfold GenF.Needs.Core.Panicking.PanicBoundsCheck; omega)
-    hae (Alloc.AllocateFirstFit.total_image env) hC hB (Alloc.Halt.halt_image env)
+    hae (Alloc.AllocateFirstFit.total_image env)
+    (Field.Clmul.total_image env hd (by unfold GenF.Needs.Verifier.Field.Clmul; omega)) (Runtime.Panics.panicBoundsCheck_image env _)
+    (Alloc.Halt.halt_image env)
 
 end Rv64mc.ProofF.Layout.TableConstraints
 

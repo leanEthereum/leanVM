@@ -16,7 +16,7 @@
   * `readAtH_keep`: a `ReadAtH` range as numbers, outside a scoped contract's write set
 -/
 
-import Rv64mcFaithful.ProofF.Shared.Lemmas.Copy
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Move
 import Rv64mcFaithful.ProofF.Shared.Repr.Bus
 import Rv64mc.CoreH.Contract
 

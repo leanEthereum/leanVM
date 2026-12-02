@@ -15,6 +15,8 @@
   * `run`: the exact contract over a fixed ghost allocator; `total`, `total_image`
 -/
 
+import Rv64mcFaithful.ProofF.Mem.Closure
+import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
 import Rv64mcFaithful.ProofF.Bus.Claim.Defs
 import Rv64mcFaithful.ProofF.Shared.Lemmas.Store
 import Rv64mcFaithful.ProofF.Heap.Step
@@ -31,7 +33,6 @@ namespace Rv64mc.ProofF.Bus.Claim
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Shared
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT AffW AffPost)
-open Rv64mc.ProofF.BytecodeNew (MemcpyGH)
 open Rv64mc.GenF.Verifier.Bus.VerifyBusBalance.Closure0 (Link tmpl)
 
 /-- The memory at the allocation: the ten saves. -/
@@ -291,12 +292,12 @@ open MachineChecked.RiscV.Lift in
 (track T), for every `need` at least its 128 bytes. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : GenF.Needs.Verifier.Bus.VerifyBusBalance.Closure0 ≤ need)
-    (hM : MemcpyGH env (liftProg GenF.fns) GenF.Idx.Memcpy GenF.Needs.Memcpy) :
+ :
     ClaimC env (liftProg GenF.fns) GenF.Idx.Verifier.Bus.VerifyBusBalance.Closure0 need :=
   total GenF.Verifier.Bus.VerifyBusBalance.Closure0.tmpl_eq GenF.Verifier.Bus.VerifyBusBalance.Closure0.wf rfl
     (needM := GenF.Needs.Memcpy)
     (by unfold GenF.Needs.Verifier.Bus.VerifyBusBalance.Closure0 at hn; unfold GenF.Needs.Memcpy; omega) hae
-    (Alloc.AllocateFirstFit.total_image env) hM
+    (Alloc.AllocateFirstFit.total_image env) (Mem.Closure.memcpy_image env (by unfold GenF.Needs.Memcpy; omega))
     (Alloc.Halt.halt_image env)
 
 end Rv64mc.ProofF.Bus.Claim
