@@ -36,8 +36,9 @@ theorem usizeVecAtH_of {M : MachineState} {a q : Word} {ms : List Nat} (hn : ms.
     UsizeVecAtH M a ms [⟨q.toNat, alignSize (8 * ms.length)⟩] := by
   refine ⟨ms.length, q, [⟨q.toNat, alignSize (8 * ms.length)⟩], List.replicate ms.length [], ?_, hp, hl,
     le_refl _,
-    by omega, hq, .inr ⟨by omega, _, rfl, rfl, rfl⟩, by simp, fun k h _ => ⟨he k h, by simp⟩, by simp⟩
-  rw [show GenF.Layouts.Vec.cap = 0 from rfl, word_add_zero]; exact hc
+    by omega, hq, .inr ⟨by show 0 < 8 * _; omega, _, rfl, rfl, rfl⟩, by simp, fun k h _ => ⟨he k h, by simp⟩, by simp⟩
+  show M.getMem (a + BitVec.ofNat 64 0) = _
+  rw [word_add_zero]; exact hc
 
 /-- **A one-term `Form` `(ms, c)` at `a`**, owning its terms' buffer at `q2` (one 40-byte term) and its monomial's
 buffer at `q1` (`ms`, nonempty): from the `Form`'s header, the term's header and coefficient, and the monomial's
