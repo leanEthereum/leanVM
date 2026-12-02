@@ -15,20 +15,27 @@
     `HoldsTH` with `HeapW`, no stop, `HeapPost` at drift `0`, the live set the entry's without exactly the freed
     blocks). A half is `None` (its buffer word `0`) or an `IntoIter` (`IntoIterEAtH`).
 
+  * `PowersC` (wave F3): `powers(base, count) -> Vec<E>`, `Model.powersM` of `base`'s limbs: `ContractTH` in the
+    `alloc` shape (`WFcommon.md` sections 2 to 4), the result's header at the `sret` slot `a0` (`SlotH`), owning the
+    one buffer it returns (`FreshBufs`), peak and drift `alignSize (16 count)` (none for `count = 0`); it stops only
+    without `Room` (`capacity_overflow`, where `16 count` overflows, has no `Room` either).
+
   The owner's theorems: `Field.Clmul.total_image`, `Field.EMul.total_image`, `Field.EPow.total_image`,
-  `Field.KInv.total_image`, `Field.ESumChain.total_image`, each at the image's function for every `need` at least
-  its `GenF.Needs` value.
+  `Field.KInv.total_image`, `Field.ESumChain.total_image`, `Field.Powers.total_image`, each at the image's function
+  for every `need` at least its `GenF.Needs` value.
 
   ## Main definitions
 
   * `ClmulC`, `EMulC`, `EPowPost`, `EPowC`, `KInvC`
   * `IntoIterEAtH`, `OptIntoIterEAtH`, `ChainHdr`, `ESumChainPre`, `ESumChainC`
+  * `powersP`, `PowersPre`, `PowersPost`, `PowersC`
 -/
 
 import Rv64mc.CoreH.Contract
 import Rv64mc.Spec.Field.EMul
 import Rv64mc.Spec.Field.KInv
 import Rv64mcFaithful.ProofF.Shared.Repr.Vec
+import Rv64mcFaithful.ProofF.Shared.Repr.Multilinear
 
 namespace Rv64mc.ProofF.Shared.Contracts
 
@@ -101,5 +108,32 @@ def ESumChainC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
       r' .x11 = (Model.eSum (xs.getD [] ++ ys.getD [])).2 ∧
       HeapPost env.alloc live own τ 0 (fun live' => live' = live.diff (ba ++ bb) ∧ ∀ b ∈ ba ++ bb, b ∉ live') m')
     (HeapW env live own fun _ _ _ => False)
+
+open Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Shared in
+/-- **`powers`' peak and drift** for `count` terms: the result's buffer (`Vec::with_capacity(count)`), none for
+`count = 0`. -/
+def powersP (count : Nat) : Nat := if count = 0 then 0 else alignSize (GenF.Layouts.E.byteSize * count)
+
+open Rv64mc.Heap.Llff Rv64mc.ProofF.Shared in
+/-- **`powers`' arguments**: it owns nothing; the result's `Vec` header at `a0` (`SlotH`); `base`'s limbs in `a1`,
+`a2` and `count` in `a3`, any. -/
+def PowersPre (live own : List Hole) (_τ : Nat) (regs : Reg → Word) (_m : MachineState) : Prop :=
+  own = [] ∧ SlotH live own (regs .x2) (regs .x10) GenF.Layouts.Vec.byteSize
+
+open Rv64mc.Heap.Llff Rv64mc.ProofF.Shared in
+/-- **`powers`' result**: `Model.powersM (a1, a2) a3`, the `count` powers `1, base, base^2, ...`, as a `Vec<E>` at
+`a0` (`EVecAtH`) owning the returned blocks `bufs` (`FreshBufs`). -/
+def PowersPost (live own : List Hole) (_τ : Nat) (regs : Reg → Word) (_m : MachineState) (_r' : Reg → Word)
+    (m' : MachineState) (live' : List Hole) : Prop :=
+  ∃ bufs, FreshBufs live own bufs live' ∧
+    EVecAtH m' (regs .x10) (Model.powersM (regs .x11, regs .x12) (regs .x13).toNat) bufs
+
+open Rv64mc.ProofF.Shared in
+/-- **`powers(base, count)`**, total: `Model.powersM`, `ContractTH` in the `alloc` shape at peak and drift
+`powersP count`; it writes its stack, the slot, the allocator's static and the heap outside the blocks in use, and
+stops only without `Room`. The owner's theorem: `Field.Powers.total_image`. -/
+def PowersC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ContractTH env p i need PowersPre PowersPost (SlotOut GenF.Layouts.Vec.byteSize)
+    (fun regs _ => powersP (regs .x13).toNat) (fun regs _ => powersP (regs .x13).toNat)
 
 end Rv64mc.ProofF.Shared.Contracts
