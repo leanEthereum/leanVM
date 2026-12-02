@@ -13,15 +13,14 @@
     (branch `formal/rv64mc-faithful-wf3`, head `d76389af93`): `PlacementAtH`, `UsizeSliceH`, `KeptH`, `SlotH`,
     `SlotOut`, `FreshBufs`; `stackOffsetsP`, `StackOffsetsPre`, `StackOffsetsPost`, `StackOffsetsC`, `eqAboveP`,
     `EqAbovePre`, `EqAbovePost`, `EqAboveC`, `eqKernelD`, `eqKernelP`, `EqKernelPre`, `EqKernelPost`, `EqKernelC`.
-  * Track T (wave T2), at `a162425533` (branch `formal/rv64mc-faithful-wt2`, cleared by T2's round-2 review):
-    `Shared/Repr/Transcript.lean` (`InHeapB`, `DigestAtH`, `PathAtH`, `PhaseAtH`, `ProofAtH`, `proofAddr`,
-    `TranscriptAtH`), `Shared/Contracts/Mem.lean`'s `OffFree`, `Shared/Contracts/Transcript.lean` (`TranscPre`,
-    `nextScalarFail`, `NextScalarC`, `grindFail`, `GrindCheckC`, `nextScalarsFail`, `collectCaps`, `collectP`,
-    `ResultVecEAt`, `NextScalarsC`), `Shared/Contracts/Runtime.lean`'s `allocP`.
-  * Track T, `sumcheck`'s panic and peak (`roundPolyFail`, `sumcheckFail`, `sumcheckP`) from
-    `Shared/Contracts/Sumcheck.lean` at `7936c16f4e`, **provisional**: `SumcheckC` is not cleared (T is fixing it).
-    `table_sumcheck`'s exact stop names `sumcheck`'s panic and its peak `sumcheck`'s; re-point the three definitions
-    at T's fixed commit, and put `SumcheckC` where the placeholder says.
+  * Track T (wave T2), at `d1befeef4f` (branch `formal/rv64mc-faithful-wt2`, every statement cleared by T2's
+    round-2 review): `Shared/Repr/Transcript.lean` (`InHeapB`, `DigestAtH`, `PathAtH`, `PhaseAtH`, `ProofAtH`,
+    `proofAddr`, `TranscriptAtH`), `Shared/Contracts/Mem.lean`'s `OffFree`, `Shared/Contracts/Transcript.lean`
+    (`TranscPre`, `nextScalarFail`, `NextScalarC`, `grindFail`, `GrindCheckC`, `TranscSlotPre`, `nextScalarsFail`,
+    `collectCaps`, `collectP`, `ResultVecEAt`, `NextScalarsC`), `Shared/Contracts/Runtime.lean`'s `allocP`,
+    `Shared/Contracts/Merkle.lean`'s `InputOk`, `Shared/Contracts/Sumcheck.lean` (`roundPolyFail`, `sumcheckFail`,
+    `sumcheckP`, `SumcheckC`). Proofs that chain transcript calls use T's `OffFree.mono` and `TranscSlotPre`
+    re-establishment lemmas when they land, not copies here.
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Repr.Vec
@@ -268,7 +267,7 @@ def EqKernelC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
 
 end F
 
-/-! ## Track T (wave T2): transcript representations and contracts at `a162425533` -/
+/-! ## Track T (wave T2): transcript representations and contracts at `d1befeef4f` -/
 
 section T
 
@@ -390,6 +389,18 @@ def GrindCheckC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
       (fun a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.Transcript.byteSize) a)
     (fun regs _ r' _ => r' .x10 = 2 ∧ grindFail (regs .x11).toNat t)
 
+/-- **Where a heap-using transcript method's transcript and result slot lie**, for a callee whose stack pointer is
+`sp`: the transcript `t` at `a` owning `bs` (`TranscPre`), the proof's blocks in use, the transcript and its `Proof`
+off the free heap; the slot's `n` bytes at `slot` writable, 8-aligned, off the free heap, apart from the transcript,
+the `Proof` and the proof's blocks (the result's slices borrow those). -/
+def TranscSlotPre (env : EnvH) (live bs : List Hole) (sp a slot : Word) (n : Nat) (t : Model.TState)
+    (m : MachineState) : Prop :=
+  (∀ b ∈ bs, b ∈ live) ∧ TranscPre env sp a t bs m ∧ OffFree env live a GenF.Layouts.Transcript.byteSize ∧
+    OffFree env live (proofAddr m a) GenF.Layouts.Proof.byteSize ∧
+    DstOk env sp slot n ∧ slot.toNat % 8 = 0 ∧ OffFree env live slot n ∧
+    Apart slot n a GenF.Layouts.Transcript.byteSize ∧ Apart slot n (proofAddr m a) GenF.Layouts.Proof.byteSize ∧
+    ∀ b ∈ bs, Apart (BitVec.ofNat 64 b.addr) b.size slot n
+
 /-- `next_scalars`' failure: some step of `Model.TM.nextScalars n` fails at `absorb`'s assertion. -/
 def nextScalarsFail : Nat → Model.TState → Prop
   | 0, _ => False
@@ -418,14 +429,8 @@ was; it stops only without `Room` for `collectP count` or at the panic (`nextSca
 `collectP count`. It writes its stack, the slot, the transcript and the heap outside the blocks in use. -/
 def NextScalarsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ (t : Model.TState) (bs : List Hole), ContractXTH env p i need
-    (fun live own _ regs m => own = [] ∧ (∀ b ∈ bs, b ∈ live) ∧ TranscPre env (regs .x2) (regs .x11) t bs m ∧
-      DstOk env (regs .x2) (regs .x10) GenF.Layouts.ResultVecE.byteSize ∧ (regs .x10).toNat % 8 = 0 ∧
-      Apart (regs .x10) GenF.Layouts.ResultVecE.byteSize (regs .x11) GenF.Layouts.Transcript.byteSize ∧
-      Apart (regs .x10) GenF.Layouts.ResultVecE.byteSize (proofAddr m (regs .x11)) GenF.Layouts.Proof.byteSize ∧
-      OffFree env live (regs .x10) GenF.Layouts.ResultVecE.byteSize ∧
-      OffFree env live (regs .x11) GenF.Layouts.Transcript.byteSize ∧
-      OffFree env live (proofAddr m (regs .x11)) GenF.Layouts.Proof.byteSize ∧
-      ∀ b ∈ bs, Apart (BitVec.ofNat 64 b.addr) b.size (regs .x10) GenF.Layouts.ResultVecE.byteSize)
+    (fun live own _ regs m => own = [] ∧
+      TranscSlotPre env live bs (regs .x2) (regs .x11) (regs .x10) GenF.Layouts.ResultVecE.byteSize t m)
     (fun live _ _ regs m _ m' live' => match (Model.TM.nextScalars (regs .x12).toNat).run t with
       | some (vs, t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
           ResultVecEAt m' (regs .x10) (some (vs.map Model.limbs)) bufs ∧ TranscriptAtH env m' (regs .x11) t' bs ∧
@@ -439,11 +444,12 @@ def NextScalarsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
 /-- **A result buffer's peak and drift**: its block, none for no bytes. -/
 def allocP (bytes : Nat) : Nat := if bytes = 0 then 0 else alignSize bytes
 
-/-! ### `sumcheck`'s panic and peak, from `Shared/Contracts/Sumcheck.lean` at `7936c16f4e` (provisional)
+/-! ### `Shared/Contracts/Merkle.lean`'s `InputOk`, `Shared/Contracts/Sumcheck.lean` -/
 
-`SumcheckC` goes here, verbatim, from T's fixed commit (the coordinator forwards it); it is not cleared at
-`7936c16f4e`. The three definitions below are its panic and its peak, which `table_sumcheck`'s exact stop and peak
-name: re-point them at the fixed commit too. -/
+/-- **A read-only input of `n` bytes at `x`**: readable, off the free heap, apart from the transcript at `a` (which
+the callee writes before it reads the input). -/
+def InputOk (env : EnvH) (live : List Hole) (sp a x : Word) (n : Nat) : Prop :=
+  ReadOk env sp x n ∧ OffFree env live x n ∧ (n = 0 ∨ Apart x n a GenF.Layouts.Transcript.byteSize)
 
 /-- `sumcheck_round_poly`'s panic, for the equality `e`: `absorb`'s assertion in `next_scalar` (no equality),
 `next_scalars` or `grind_check`, each reached only where the steps before it succeed. -/
@@ -470,6 +476,50 @@ def sumcheckP (count rounds : Nat) : Nat :=
   if rounds = 0 then 0
   else allocP (GenF.Layouts.E.byteSize * rounds) + collectP (count - 1) + alignSize (2 * GenF.Layouts.E.byteSize) +
     allocP (GenF.Layouts.E.byteSize * count)
+
+/-- **`sumcheck`** (`Model.TM.sumcheck`; legacy `Spec/Transcript/Sumcheck.lean`, `SumcheckS.lean`'s equalities in the
+static data), owning nothing: for every transcript `t` owning `bs`, claim `claim` and equalities `eqs`, where
+`Model.TM.sumcheck claim count eqs` gives `((point, c), t')`, `Ok` with a `Vec<E>` of `point` whose buffer (none for
+no round) is new and in use, the final claim `c`, and the transcript `t'`; where it is `none` without a panic, an
+`Err` and the live set as it was. It stops only without `Room` for `sumcheckP` or at `absorb`'s panic
+(`sumcheckFail`). Drift the point's buffer. It writes its stack, the slot, the transcript and the heap outside the
+blocks in use.
+
+`Pre`, each conjunct's reason (the capture's call sites: `verify_stacked_opening`, `table_sumcheck`,
+`verify_bus_balance` (two), `verify_layer` (two), `verify_keccak` and `keccak::open` pass the slot and the transcript
+on their stack, the equalities in a heap block, in the static data, or none; `count` 3, 4 or 5):
+* `own = []`: it frees no block it is given.
+* `TranscSlotPre`: the transcript and its proof read and written across every round's allocations; the slot (40
+  bytes, `GenF.Layouts.ResultVecEE`) written last.
+* `a2`, `a3`: the claim's limbs.
+* `2 ≤ count`: the rounds' `count - 2` and `count - 1` do not wrap (`Model.Sim.sumcheck`'s hypothesis); a wrapped
+  count would ask `next_scalars` for `2^64 - 1` scalars, past the peak.
+* `a6 = |eqs|`, `InputOk`, `OptEAtH` of the equalities: an equality read at each round's start, after the previous
+  round's allocations and transcript writes; each `Option<E>`'s tag `0` or `1` (the code tests the tag against `1`,
+  and adds it to `count - 1` for the grind's numerator). -/
+def SumcheckC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ∀ (t : Model.TState) (bs : List Hole) (claim : E) (eqs : List (Option E)), ContractXTH env p i need
+    (fun live own _ regs m => own = [] ∧
+      TranscSlotPre env live bs (regs .x2) (regs .x11) (regs .x10) GenF.Layouts.ResultVecEE.byteSize t m ∧
+      regs .x12 = (Model.limbs claim).1 ∧ regs .x13 = (Model.limbs claim).2 ∧ 2 ≤ (regs .x14).toNat ∧
+      regs .x16 = BitVec.ofNat 64 eqs.length ∧
+      InputOk env live (regs .x2) (regs .x11) (regs .x15) (GenF.Layouts.OptionE.byteSize * eqs.length) ∧
+      (eqs = [] ∨ (regs .x15).toNat % 8 = 0) ∧
+      ∀ k (h : k < eqs.length),
+        OptEAtH m (regs .x15 + BitVec.ofNat 64 (GenF.Layouts.OptionE.byteSize * k)) (eqs[k].map Model.limbs))
+    (fun live _ _ regs m _ m' live' => match (Model.TM.sumcheck claim (regs .x14).toNat eqs).run t with
+      | some ((point, c), t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
+          EVecAtH m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.VecEE.f0) (point.map Model.limbs) bufs ∧
+          EAtH m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.VecEE.f1) (Model.limbs c) ∧
+          TranscriptAtH env m' (regs .x11) t' bs ∧ proofAddr m' (regs .x11) = proofAddr m (regs .x11)
+      | none => live'.Perm live ∧ m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.tagOffset) =
+          BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.tag ∧ ¬ sumcheckFail (regs .x14).toNat eqs ([], claim) t)
+    (fun regs _ a =>
+      ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultVecEE.byteSize) ∨
+        ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + GenF.Layouts.Transcript.byteSize))
+    (fun regs _ => sumcheckP (regs .x14).toNat (regs .x16).toNat)
+    (fun regs _ => allocP (GenF.Layouts.E.byteSize * (regs .x16).toNat))
+    (fun _ _ _ regs _ => sumcheckFail (regs .x14).toNat eqs ([], claim) t)
 
 end T
 
