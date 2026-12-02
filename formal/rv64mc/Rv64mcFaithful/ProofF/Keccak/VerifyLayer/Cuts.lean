@@ -55,6 +55,7 @@ structure Ent where
   live : List Hole
   τ : Nat
   t : Model.TState
+  bs : List Hole
   shape : Model.KeccakShape
   step : Nat
   c : KeccakClaim
@@ -107,10 +108,11 @@ def Heap (V : Ent) (bs : List Hole) (spent : Nat) (M : MachineState) : Prop :=
 def Base (V : Ent) (bs : List Hole) (spent : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
   r .x2 = V.sp ∧ Saved V M ∧ FrameW (Wr V) V.m M ∧ V.env.Static M ∧ M.code = V.m.code ∧ Heap V bs spent M
 
-/-- **The transcript at the Model's state `tk`**, its proof's blocks among the entry's blocks in use, never the
-call's own (`_bs`, the call's blocks, is unused and kept so that every cut reads alike). -/
+/-- **The transcript at the Model's state `tk`**, owning the entry's proof blocks `V.bs` (T's explicit form, carried
+from the entry), its proof where it was (`_bs`, the call's blocks, is unused and kept so that every cut reads
+alike). -/
 def Tr (V : Ent) (_bs : List Hole) (tk : Model.TState) (M : MachineState) : Prop :=
-  TranscriptAtH V.env M V.tr tk ∧ TrLiveH V.env V.live [] M V.tr tk ∧ proofAddrH M V.tr = proofAddrH V.m V.tr
+  TranscriptAtH V.env M V.tr tk V.bs ∧ proofAddr M V.tr = proofAddr V.m V.tr
 
 /-- **A buffer of `E`s** at `ptr` of capacity `cap` holding `xs`, owning `b` (`BufH`). -/
 def EBuf (M : MachineState) (ptr : Word) (cap : Nat) (xs : List E) (b : List Hole) : Prop :=
@@ -717,6 +719,6 @@ heap as `VlPost` says, at some ghost allocator in memory whose live set is a `Po
 def C1572 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
   r .x2 = V.sp ∧ Saved V M ∧ FrameW (Wr V) V.m M ∧ V.env.Static M ∧ M.code = V.m.code ∧
     HeapPost V.env.alloc V.live [] V.τ (vlPR V.regs V.m)
-      (VlPost V.env V.t V.shape V.step V.c V.live [] V.τ V.regs V.m r M) M
+      (VlPost V.env V.t V.bs V.shape V.step V.c V.live [] V.τ V.regs V.m r M) M
 
 end Rv64mc.ProofF.Keccak.VerifyLayer

@@ -14,12 +14,13 @@
 -/
 
 import Rv64mcFaithful.ProofF.Keccak.LinearTranspose.Defs
+import Rv64mcFaithful.ProofF.Shared.Contracts.Hash
 import Rv64mc.GenF.Link.Verifier.Keccak
 
 namespace Rv64mc.ProofF.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64
-open Rv64mc.ProofF.Keccak.LinearTranspose (DataWords)
+open Rv64mc.ProofF.Shared (DataWords)
 
 namespace TV
 export _root_.Rv64mc.GenF.Verifier.Keccak.VerifyLayer (link d_c8_d403398f_words d_c8_c68c9e46_words

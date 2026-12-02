@@ -13,7 +13,9 @@
   first word not the niche) with the slot's `Vec`, the row, the value and the transcript's next state exactly where
   the Model has a value; `Err` (the niche) with nothing left allocated exactly where it fails.
 
-  **What `Pre` excludes** (no `Fail`: the only stop left is `HeapStop`, the allocation at label 52 or a callee's):
+  **The stop** is T's exact shape (`ContractXTH`): `a0 = 2` without `Room` for `openP` (the allocation at label 52 or
+  a callee's) or at `sumcheck`'s panic (`openFail`: `absorb`'s assertion, the Model's failure by panic), which needs
+  nothing of the transcript's ground challenge from `verify_keccak`. **What `Pre` excludes**, every other panic:
   * `depth ≤ 24`: the prologue computes `slot_bits` by comparisons of `depth` that give `5` above `12`, where the Model
     gives `log2_ceil(25 · 0) = 0` above `24`;
   * `4 ≤ log_steps ≤ |point| + 4`: `claim.point[pack_bits..]` (`slice_index_fail` otherwise, `pack_bits` wrapping
@@ -57,17 +59,18 @@ def vecPtrAt (regs : Reg → Word) (m : MachineState) (o : Nat) : Word :=
 /-- **A claim's buffer the code reads by doublewords**: its pointer 8-aligned, its `16 n` bytes in a window. -/
 def BufRd (ptr : Word) (n : Nat) : Prop := ptr.toNat % 8 = 0 ∧ inWindow ptr (GenF.Layouts.E.byteSize * n) = true
 
-/-- **`open`'s precondition**, owning nothing: the transcript `t` at `a1` (writable, at home, its proof's blocks in
-use and not owned); the result slot at `a0` on the caller's stack (8-aligned, apart from the transcript), so that no
-allocation or free reaches it; the claim `c` at `a4` owning `bsc`: its 88-byte header on the caller's stack or inside
+/-- **`open`'s precondition**, owning nothing: the transcript `t` at `a1` owning `bs` through its proof and the
+result slot at `a0` as T's heap-using transcript methods ask them (`TranscSlotPre`: the transcript writable and off
+the free heap, its proof's blocks in use, the slot 8-aligned, writable, off the free heap and apart from the
+transcript, the `Proof` and its blocks), the slot moreover on the caller's stack, so that no allocation or free
+reaches it; the claim `c` at `a4` owning `bsc`: its 88-byte header on the caller's stack or inside
 a block in use (`HdrAtN`), its blocks in use and apart from the transcript, apart from the slot, its `point` and
 `weights` buffers 8-aligned and in a window; the value `v`'s limbs in `a7`, `t3`; and the bounds that rule out every
 panic. -/
-def OpenPre (env : EnvH) (t : Model.TState) (c : KeccakClaim) (bsc : List Hole) (v : E) (live own : List Hole)
-    (_τ : Nat) (regs : Reg → Word) (m : MachineState) : Prop :=
-  own = [] ∧ TrArg env (regs .x2) (regs .x11) t m ∧ TrLiveH env live own m (regs .x11) t ∧
-    TrHomeH live (regs .x2) (regs .x11) m ∧
-    SlotArg env (regs .x2) (regs .x10) (regs .x11) GenF.Layouts.ResultLayerOut.byteSize ∧
+def OpenPre (env : EnvH) (t : Model.TState) (bs : List Hole) (c : KeccakClaim) (bsc : List Hole) (v : E)
+    (live own : List Hole) (_τ : Nat) (regs : Reg → Word) (m : MachineState) : Prop :=
+  own = [] ∧
+    TranscSlotPre env live bs (regs .x2) (regs .x11) (regs .x10) GenF.Layouts.ResultLayerOut.byteSize t m ∧
     (regs .x2).toNat ≤ (regs .x10).toNat ∧ (regs .x10).toNat + GenF.Layouts.ResultLayerOut.byteSize ≤ 0xc0000000 ∧
     KeccakClaimAtH m (regs .x14) c bsc ∧ (∀ b ∈ bsc, b ∈ live) ∧
     Drop.Claim.HdrAtN live [] (regs .x2) (regs .x14).toNat GenF.Layouts.KeccakClaim.byteSize ∧
@@ -82,23 +85,31 @@ def OpenPre (env : EnvH) (t : Model.TState) (c : KeccakClaim) (bsc : List Hole) 
     tailOf c (regs .x12).toNat < 59 ∧ (regs .x16).toNat ≤ 2 ^ tailOf c (regs .x12).toNat ∧
     25 * ((regs .x15).toNat + (regs .x16).toNat) ≤ 2 ^ (shapeOf regs).slotBits ∧ c.weights.length ≤ 1600
 
-/-- **`open`'s result, two-sided**: where `Model.openRust` has a value, the slot is `Ok` with a fresh `Vec<E>` of the
-slot's challenges, the row's 64 `E`s at `+ 0x18`, the value at `+ 0x418`, and the transcript at its next state, its
-proof where it was (so that `verify_keccak`'s second call finds the transcript at home); where
-it fails, the slot's first word is the niche and nothing is left allocated. -/
-def OpenPost (env : EnvH) (t : Model.TState) (c : KeccakClaim) (v : E) (live _own : List Hole) (_τ : Nat)
-    (regs : Reg → Word) (m : MachineState) (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
+/-- **`open`'s panic**: `sumcheck`'s (`sumcheckFail`, `absorb`'s assertion), its first and only transcript call, of
+degree `3` over `slotBits` rounds without equalities from the value `v`; no other callee can panic under `OpenPre`. -/
+def openFail (t : Model.TState) (v : E) (regs : Reg → Word) : Prop :=
+  sumcheckFail 3 (List.replicate (shapeOf regs).slotBits none) ([], v) t
+
+/-- **`open`'s result, two-sided**: where `Model.openRust` has a value, the slot is `Ok` with a `Vec<E>` of the
+slot's challenges whose buffer is new and in use (the live set a permutation of it and the entry's, T's form), the
+row's 64 `E`s at `+ 0x18`, the value at `+ 0x418`, and the transcript at its next state owning the same `bs`, its
+proof where it was (so that `verify_keccak`'s second call finds it); where it fails without a panic, the slot's
+first word is the niche, the live set as it was, and no panic (`¬ openFail`). -/
+def OpenPost (env : EnvH) (t : Model.TState) (bs : List Hole) (c : KeccakClaim) (v : E) (live _own : List Hole)
+    (_τ : Nat) (regs : Reg → Word) (m : MachineState) (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) :
+    Prop :=
   match (Model.openRust (shapeOf regs) c (regs .x15).toNat (regs .x16).toNat v).run t with
   | some ((slot, row, v'), t') =>
     m'.getMem (regs .x10) ≠ BitVec.ofNat 64 GenF.Layouts.ResultLayerOut.Err.tag ∧
-      (∃ bufs, FreshH live live' bufs ∧ EVecAtH m' (regs .x10) (slot.map Model.limbs) bufs) ∧
+      (∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
+        EVecAtH m' (regs .x10) (slot.map Model.limbs) bufs) ∧
       EListAtH m' (regs .x10 + 0x18#64) (row.map Model.limbs) ∧ EAtH m' (regs .x10 + 0x418#64) (Model.limbs v') ∧
-      TranscriptAtH env m' (regs .x11) t' ∧ TrLiveH env live' [] m' (regs .x11) t' ∧
-      proofAddrH m' (regs .x11) = proofAddrH m (regs .x11)
-  | none => m'.getMem (regs .x10) = BitVec.ofNat 64 GenF.Layouts.ResultLayerOut.Err.tag ∧ live' = live
+      TranscriptAtH env m' (regs .x11) t' bs ∧ proofAddr m' (regs .x11) = proofAddr m (regs .x11)
+  | none => m'.getMem (regs .x10) = BitVec.ofNat 64 GenF.Layouts.ResultLayerOut.Err.tag ∧ live'.Perm live ∧
+      ¬ openFail t v regs
 
-/-- What it writes besides its stack and the heap's free and fresh blocks: the result slot, the transcript's sponge
-and offsets (`TrOut`). -/
+/-- What it writes besides its stack and the heap's free and fresh blocks: the result slot, the transcript
+(`TrOut`, as T's callees write it). -/
 def OpenOut (regs : Reg → Word) (_m : MachineState) (w : Word) : Prop :=
   (regs .x10).toNat ≤ w.toNat ∧ w.toNat < (regs .x10).toNat + GenF.Layouts.ResultLayerOut.byteSize ∨
     TrOut (regs .x11) w
@@ -119,10 +130,11 @@ def openP (regs : Reg → Word) (m : MachineState) : Nat :=
 def openD (regs : Reg → Word) (_m : MachineState) : Nat :=
   alignSize (24 * (shapeOf regs).slotBits) + scD (shapeOf regs).slotBits
 
-/-- **The total contract of `keccak::open`**, with `need` bytes of stack: from `OpenPre`, `OpenPost` at drift
-`openD`, writing its stack, `OpenOut`, the allocator's static and the heap outside the blocks in use; it stops only
-with `HeapStop` at `openP` (no `Room`). -/
+/-- **The total contract of `keccak::open`**, with `need` bytes of stack, in T's exact-stop shape: from `OpenPre`,
+`OpenPost` at drift `openD`, writing its stack, `OpenOut`, the allocator's static and the heap outside the blocks
+in use; it stops (`a0 = 2`) only without `Room` for `openP` or at `sumcheck`'s panic (`openFail`). -/
 def OpenC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ t c bsc v, ContractTH env p i need (OpenPre env t c bsc v) (OpenPost env t c v) OpenOut openP openD
+  ∀ t bs c bsc v, ContractXTH env p i need (OpenPre env t bs c bsc v) (OpenPost env t bs c v) OpenOut openP openD
+    fun _ _ _ regs _ => openFail t v regs
 
 end Rv64mc.ProofF.Keccak.Open

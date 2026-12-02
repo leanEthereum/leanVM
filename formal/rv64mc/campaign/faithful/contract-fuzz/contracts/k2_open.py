@@ -6,7 +6,9 @@
 # the Model's values. `MUT`: `k2open-row-off` (the reference row's first element perturbed), `k2open-cut-seg` (the
 # segment cut expects one segment more). Standard library only.
 from contracts.common import Contract, dst_ok, in_window, stop_exact, BOT, TOP, STACKTOP, MUT
-from contracts.k2_pending import home_ok
+from contracts.k2_pending import open_fail
+from contracts.t2 import collect_p
+from contracts.t2b import heap_pre, sumcheck_p
 from contracts.field import e_mul
 from llff import align_size
 
@@ -174,8 +176,8 @@ def ek_p(n):
 
 
 def sc_p(count, n):
-    """`Pending.scP`."""
-    return align_size(16 * n) + 2 * align_size(16 * (2 * count + 4)) + 3 * align_size(16 * (count + 1))
+    """`Pending.scP`: T's `sumcheckP`."""
+    return sumcheck_p(count, n)
 
 
 def p_open(a):
@@ -195,13 +197,15 @@ class OpenC(Contract):
     def pre(self, c):
         a = args(c.regs, c.emu)
         tr = c.regs[11]
-        if not (home_ok(c, tr, 360) and home_ok(c, c.emu.peek(tr + 0x148), 48)):
-            return 'TrHomeH'
+        f = heap_pre(c, tr, c.regs[10], 1064)
+        if f:
+            return 'TranscSlotPre: ' + f
         return pre_fail(a, c.sp, c.regs[10])
 
     def snap(self, c):
         a = args(c.regs, c.emu)
         a['proof'] = c.emu.peek(c.regs[11] + 328)
+        a['fail'] = open_fail(c, c.regs[11], slot_bits(a['depth']), (c.regs[17], c.regs[28]))
         return a
 
     def post(self, c, r):
@@ -227,7 +231,7 @@ class OpenC(Contract):
         return None
 
     def stop(self, c, x, mem):
-        return stop_exact(c, x, self.P(c), False)
+        return stop_exact(c, x, self.P(c), bool(c.data and c.data.get('fail')))
 
     def bufs(self, c, r):
         em, res = c.emu, c.regs[10]

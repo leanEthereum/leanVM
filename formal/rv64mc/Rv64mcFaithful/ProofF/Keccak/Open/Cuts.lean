@@ -35,6 +35,7 @@ structure Ctx where
   m : MachineState
   top : Word
   t : Model.TState
+  bs : List Hole
   c : KeccakClaim
   bsc : List Hole
   v : E
@@ -144,7 +145,7 @@ def Hp (X : Ctx) (M : MachineState) (lv : List Hole) (δ : Nat) : Prop :=
 def EqB (X : Ctx) (r : Reg → Word) (M : MachineState) (eqb : Hole) : Prop :=
   eqb.addr = (r .x27).toNat ∧ eqb.size = X.a24 ∧ eqb ∉ X.live ∧ Hp X M (eqb :: X.live) X.a24 ∧
     ApartB (X.regs .x11) GenF.Layouts.Transcript.byteSize eqb ∧
-    ApartB (proofAddrH X.m (X.regs .x11)) GenF.Layouts.Proof.byteSize eqb ∧
+    ApartB (proofAddr X.m (X.regs .x11)) GenF.Layouts.Proof.byteSize eqb ∧
     r .x26 = BitVec.ofNat 64 X.sb ∧ r .x25 = BitVec.ofNat 64 (24 * X.sb)
 
 /-- The masks the loops keep in the frame (labels 183 to 191) and the four class masks in registers. -/
@@ -159,11 +160,11 @@ def Masks (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
 
 /-! ## Before `sumcheck` -/
 
-/-- **The transcript before `sumcheck`**: at the entry's state, its proof's blocks the entry's, its proof where it
-was. -/
+/-- **The transcript before `sumcheck`**: at the entry's state, owning the entry's proof blocks `X.bs` (T's explicit
+form), its proof where it was. -/
 def Tr0 (X : Ctx) (M : MachineState) : Prop :=
-  TranscriptAtH X.env M (X.regs .x11) X.t ∧ TrLiveH X.env X.live [] M (X.regs .x11) X.t ∧
-    proofAddrH M (X.regs .x11) = proofAddrH X.m (X.regs .x11)
+  TranscriptAtH X.env M (X.regs .x11) X.t X.bs ∧
+    proofAddr M (X.regs .x11) = proofAddr X.m (X.regs .x11)
 
 /-- **The fill loop's head** (label 65), `k` tags written: `x10` at tag `k < slotBits`, `x11` at the last. -/
 def FillAt (X : Ctx) (k : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
@@ -197,8 +198,8 @@ def Mid (X : Ctx) (slot : List E) (v' : E) (t' : Model.TState) (M : MachineState
     EVecAtH M (X.at_ 0x6f0) ((Model.eqKernelRust slot).map Model.limbs) bT ∧
     (∀ b ∈ bS, b ∉ X.live ∧ b.stop ≤ X.τ + X.a24 + scD X.sb) ∧ (∀ b ∈ bSeg ++ bT, b ∉ X.live) ∧
     Hp X M (bT ++ bSeg ++ bS ++ X.live) (X.a24 + scD X.sb + ekD (X.c.point.length - X.pb) + ekD X.sb) ∧
-    TranscriptAtH X.env M (X.regs .x11) t' ∧ TrLiveH X.env X.live [] M (X.regs .x11) t' ∧
-    proofAddrH M (X.regs .x11) = proofAddrH X.m (X.regs .x11)
+    TranscriptAtH X.env M (X.regs .x11) t' X.bs ∧
+    proofAddr M (X.regs .x11) = proofAddr X.m (X.regs .x11)
 
 /-- **The loops' set-up** (label 123): `Mid`, the row zero. -/
 def LoopsAt (X : Ctx) (slot : List E) (v' : E) (t' : Model.TState) (r : Reg → Word) (M : MachineState) : Prop :=

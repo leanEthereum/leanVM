@@ -37,6 +37,7 @@ import Rv64mcFaithful.ProofF.Keccak.Open.Cuts
 import Rv64mcFaithful.ProofF.Shared.Contracts.Field
 import Rv64mcFaithful.ProofF.Shared.Contracts.Multilinear
 import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
+import Rv64mcFaithful.ProofF.Shared.Contracts.Hash
 import Rv64mcFaithful.ProofF.Alloc.AllocateFirstFitDefs
 import Rv64mcFaithful.ProofF.Alloc.DeallocateDefs
 import Rv64mc.GenF.Tmpl.Verifier.Keccak.Open
@@ -48,7 +49,6 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Keccak.Pending Rv64mc.ProofF.Alloc.Hyps
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.ProofF.Alloc.Deallocate (DeallocSpecTC)
-open Rv64mc.ProofF.Keccak.LinearTranspose (DataWords)
 open Rv64mc.GenF.Verifier.Keccak.Open (Link tmpl)
 
 /-- **The program and its callees**: `open`'s template at `i`, its links, the image's allocator, the callees'
@@ -63,7 +63,7 @@ structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (nS nE n
   hS : SumcheckC env p L.sumcheck.idx nS
   hE : EqKernelC env p L.eqKernel.idx nE
   hMs : Rv64mc.ProofF.Shared.MemsetGH env p L.memset.idx 0
-  hMc : BytecodeNew.MemcpyGH env p L.memcpy.idx nC
+  hMc : Rv64mc.ProofF.Shared.MemcpyGH env p L.memcpy.idx nC
   hD : DeallocSpecTC env p L.deallocate.idx 80
   hSI : AbortsH env p L.sliceIndexFail.idx 0
   hPB : AbortsH env p L.panicBoundsCheck.idx 0
@@ -81,22 +81,23 @@ abbrev AtO (p : Lprog (Op Reg) Reg) (i : Nat) (Q : State rvIsa → Prop) (ret to
     (pc : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
   rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, pc, ret, top⟩ :: rest, r, M⟩
 
-/-- **The stop continuation** `OpenC` gives: `HeapStop` at `openP`. -/
+/-- **The stop continuation** `OpenC` gives, T's exact stop: `a0 = 2`, without `Room` at `openP` or at
+`sumcheck`'s panic (`openFail`). -/
 def Stops (X : Ctx) (p : Lprog (Op Reg) Reg) (Q : State rvIsa → Prop) : Prop :=
-  ∀ fr st r' m', HeapStop X.env.alloc X.τ (openP X.regs X.m) X.regs X.m r' m' →
+  ∀ fr st r' m', r' .x10 = 2 ∧ (¬ Room X.env.alloc X.τ (openP X.regs X.m) ∨ openFail X.t X.v X.regs) →
     rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩
 
 /-- **The return continuation** `OpenC` gives: `OpenPost` under `HeapPost` at `openD`, the frame `HeapW`. -/
 def Rets (X : Ctx) (p : Lprog (Op Reg) Reg) (Q : State rvIsa → Prop) (ret : Word) (rest : List Frame) : Prop :=
   ∀ r' m', HoldsTH.post X.env
       (fun regs m r' m' => HeapPost X.env.alloc X.live [] X.τ (openD regs m)
-        (OpenPost X.env X.t X.c X.v X.live [] X.τ regs m r' m') m')
+        (OpenPost X.env X.t X.bs X.c X.v X.live [] X.τ regs m r' m') m')
       (HeapW X.env X.live [] OpenOut) ret X.top X.regs X.m r' m' →
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩
 
 /-- The entry's facts, as `OpenC` gives them (`HoldsTH.pre`, own `[]`). -/
 def Entry (X : Ctx) (need : Nat) (ret : Word) : Prop :=
-  HoldsTH.pre X.env need (fun regs m => OpenPre X.env X.t X.c X.bsc X.v X.live [] X.τ regs m ∧
+  HoldsTH.pre X.env need (fun regs m => OpenPre X.env X.t X.bs X.c X.bsc X.v X.live [] X.τ regs m ∧
     HeapPre X.env.alloc X.live [] X.τ m) ret X.top X.regs X.m
 
 variable (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (nS nE nC need : Nat)
@@ -221,10 +222,10 @@ theorem total_of_parts (hA : EntryGoal env p i L nS nE nC need) (hF : FillGoal e
     (hfx : ∀ top m, WindowsH env top m → top.toNat % 16 = 0 → env.stackLimit.toNat + need ≤ top.toNat →
       Fx env p i L nS nE nC top m) :
     OpenC env p i need := by
-  intro t c bsc v live own τ Q ret top rest regs m hpre hstop hk
+  intro t bs c bsc v live own τ Q ret top rest regs m hpre hstop hk
   have hown : own = [] := hpre.1.2.2.2.1.1.1
   subst hown
-  let X : Ctx := ⟨env, regs, m, top, t, c, bsc, v, live, τ⟩
+  let X : Ctx := ⟨env, regs, m, top, t, bs, c, bsc, v, live, τ⟩
   have hE : Entry X need ret := hpre
   have F : Fx env p i L nS nE nC top m := hfx top m hpre.2 hpre.1.2.2.2.2 hpre.1.2.1
   have hst : Stops X p Q := hstop

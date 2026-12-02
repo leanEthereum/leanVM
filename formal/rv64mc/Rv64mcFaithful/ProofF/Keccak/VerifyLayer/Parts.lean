@@ -9,9 +9,9 @@
 
   `Ok V L need` bundles what every part may use: the template at `V.i` with its link `L`, the callees' contracts
   (`Callees`), the image's allocator, the static data the code reads (`VlDataAt`, `Data.lean`), the entry's `HoldsTH`
-  precondition and the contract's two continuations (the return, `hk`; the stop, `hstop`). The stops of the parts (the
-  allocations' failures at labels 695 and 1230, and a callee's `HeapStop`) go to `hstop`; every panic stub is
-  unreachable under `VlPre` (the map's section 6).
+  precondition and the contract's two continuations (the return, `hk`; the stop, `hstop`, T's exact stop). The stops
+  of the parts (the allocations' failures at labels 695 and 1230, a callee's `HeapStop`, and a transcript callee's
+  panic, which `vlFail` collects) go to `hstop`; every panic stub is unreachable under `VlPre` (the map's section 6).
 
   ## Main definitions
 
@@ -72,13 +72,14 @@ structure Ok (V : Ent) (L : Link) (need : Nat) : Prop where
   callees : Callees V.env V.p L need
   hae : V.env.alloc = AllocEnv.image
   data : VlDataAt V.env L
-  pre : HoldsTH.pre V.env need (fun regs m => VlPre V.env V.t V.shape V.step V.c V.cbs V.live [] V.τ regs m ∧
+  pre : HoldsTH.pre V.env need (fun regs m => VlPre V.env V.t V.bs V.shape V.step V.c V.cbs V.live [] V.τ regs m ∧
     HeapPre V.env.alloc V.live [] V.τ m) V.ret V.top V.regs V.m
   hk : ∀ r' m', HoldsTH.post V.env (fun regs m r' m' => HeapPost V.env.alloc V.live [] V.τ (vlPR regs m)
-      (VlPost V.env V.t V.shape V.step V.c V.live [] V.τ regs m r' m') m') (HeapW V.env V.live [] VlOut)
+      (VlPost V.env V.t V.bs V.shape V.step V.c V.live [] V.τ regs m r' m') m') (HeapW V.env V.live [] VlOut)
       V.ret V.top V.regs V.m r' m' →
     rvIsa.Total V.p stmtCtx (WinOk V.p) V.Q ⟨V.rest, r', m'⟩
-  hstop : ∀ fr st r' m', HeapStop V.env.alloc V.τ (vlPR V.regs V.m) V.regs V.m r' m' →
+  hstop : ∀ fr st r' m',
+    r' .x10 = 2 ∧ (¬ Room V.env.alloc V.τ (vlPR V.regs V.m) ∨ vlFail V.shape V.step V.c V.t) →
     rvIsa.accept V.p stmtCtx ⟨fr :: st, r', m'⟩ → V.Q ⟨fr :: st, r', m'⟩
 
 /-! ## The goals, by part (labels in the comments; `pc = 2 label`) -/
@@ -244,10 +245,10 @@ theorem total_of_parts {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L :
     (hZ0 : GZ0) (hZ1 : GZ1) (hAA : GAA) (hAB : GAB) (hAC : GAC) (hAD : GAD) (hE1a : GE1a) (hE1b : GE1b)
     (hE1c : GE1c) (hE1d : GE1d) (hL3 : GL3) (hL2 : GL2) (hL1 : GL1) (hL0 : GL0) (hRet : GRet) :
     VerifyLayerC env p i need := by
-  intro t shape step c cbs live own τ Q ret top rest regs m hpre hstop hk
+  intro t bs shape step c cbs live own τ Q ret top rest regs m hpre hstop hk
   have hown : own = [] := hpre.1.2.2.2.1.1.1
   subst hown
-  let V : Ent := ⟨env, p, i, Q, ret, top, rest, regs, m, live, τ, t, shape, step, c, cbs⟩
+  let V : Ent := ⟨env, p, i, Q, ret, top, rest, regs, m, live, τ, t, bs, shape, step, c, cbs⟩
   have O : Ok V L need := ⟨hp, hL, hC, hae, hD, hpre, hk, hstop⟩
   -- the tail, backwards from the epilogue
   have k1572 : ∀ r M, C1572 V r M → At V 3144 r M := fun r M h => hRet V L need r M O h

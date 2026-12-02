@@ -9,7 +9,9 @@
 # `MUT` names a deliberate mutation: `vl-post-value` (the reference's `value` with `t1` and `t2` swapped),
 # `vl-cut-proj` (the projected accumulator's reference off by one term).
 from contracts.common import Contract, in_window, dst_ok, read_ok, stop_exact, MUT, STACKLIM, STACKTOP
-from contracts.k2_pending import home_ok
+from contracts.k2_pending import vl_fail
+from contracts.t2 import collect_p
+from contracts.t2b import heap_pre, sumcheck_p
 from contracts.field import e_mul
 from contracts.k1_lineartranspose import linear_transpose
 from contracts.k1_laneweights import lane_weights
@@ -101,8 +103,8 @@ def read_vec(e, a):
 
 
 def ns_p(n):
-    """`Pending.nsP`: `next_scalars`' vector and one regrowth."""
-    return 2 * align_size(16 * (2 * n + 4))
+    """`Pending.nsP`: T's `collectP`."""
+    return collect_p(n)
 
 
 def ek_p(n):
@@ -111,8 +113,8 @@ def ek_p(n):
 
 
 def sc_p(count, n):
-    """`Pending.scP count n`: the point, `next_scalars`' transients and the message's three parts."""
-    return align_size(16 * n) + ns_p(count) + 3 * align_size(16 * (count + 1))
+    """`Pending.scP count n`: T's `sumcheckP`."""
+    return sumcheck_p(count, n)
 
 
 def vl_p(log_steps, npt):
@@ -139,8 +141,9 @@ class VerifyLayerC(Contract):
             return 'slot'
         if not (tr % 8 == 0 and dst_ok(sp, tr, 360) and read_ok(sp, tr, 360)):
             return 'transcript'
-        if not (home_ok(c, tr, 360) and home_ok(c, e.peek(tr + 0x148), 48)):
-            return 'TrHomeH'
+        f = heap_pre(c, tr, a0, 88)
+        if f:
+            return 'TranscSlotPre: ' + f
         if not (ca % 8 == 0 and read_ok(sp, ca, 88)) or (ca < a0 + 88 and a0 < ca + 88):
             return 'claim header'
         if not (depth <= 24 and step < depth and 4 <= log_steps):
@@ -160,8 +163,9 @@ class VerifyLayerC(Contract):
     def snap(self, c):
         x, e = c.regs, c.emu
         cl = claim_at(e, x[15])
+        pt = cl['point'][2] or []
         return dict(claim=cl, log_steps=x[12], depth=x[13], step=x[14], checked=e.rb(x[11] + 352) & 1,
-                    npoint=e.peek(x[15] + 40), proof0=e.peek(x[11] + 328))
+                    npoint=e.peek(x[15] + 40), proof0=e.peek(x[11] + 328), fail=vl_fail(c, x[11], pt))
 
     def P(self, c):
         return vl_p(c.regs[12], c.emu.peek(c.regs[15] + 40))
@@ -186,7 +190,7 @@ class VerifyLayerC(Contract):
 
     def stop(self, c, x, mem):
         d = c.data or {}
-        return stop_exact(c, x, self.P(c), False)
+        return stop_exact(c, x, self.P(c), bool(d.get('fail')))
 
     def post(self, c, r):
         d, e, a0 = c.data, c.emu, c.regs[10]
