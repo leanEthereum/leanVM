@@ -10,12 +10,12 @@
 
   ## Main definitions
 
-  * `regs4`
+  * `regs4`, `IvMid1`, `IvMid2`
 
   ## Main results
 
   * `ra_post`, `ra_post2`, `input_facts`, `galloc_none`, `galloc_some`, `newHeadT_eq`, `tag_eq`, `preimage_eq`,
-    `nb_formula`, `iv_ok`
+    `nb_formula`, `iv_pre`, `iv_free`, `iv_outer`, `iv_ok`
 -/
 
 import Rv64mcFaithful.ProofF.BytecodeNew.Front.Outer
@@ -159,21 +159,46 @@ theorem nb_formula {len : Nat} (h16 : len % 16 = 0) (hl : len < 2 ^ 64) :
     rw [toNat_ofNat_lt (by omega)]
     simp; omega
 
--- measured 2470k (`#count_heartbeats`, `Elab.async false`): five executor runs, six calls, the heap's bookkeeping
-set_option maxHeartbeats 3700000 in
+/-- **At the preimage's free** (label 287): the preimage's block at `q` allocated (`h₁` from `h₀`), the IV at
+`sp + 96`, the slots at `sp + 16` and `sp + 40`, the frames since `M`, `deallocate`'s arguments. -/
+def IvMid1 (env : EnvH) (L : Link) (sp res base : Word) (ws : List Word) (E : List Hole) (h₀ : LHeap)
+    (M : MachineState) (q : Nat) (h₁ : LHeap) (R : Reg → Word) (M' : MachineState) : Prop :=
+  (R .x1 = L.s4.hi ∧ R .x2 = sp ∧ R .x8 = L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo + 8#64 ∧
+    R .x9 = L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo ∧ R .x10 = L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo + 8#64 ∧
+    R .x11 = BitVec.ofNat 64 q ∧ R .x12 = 1#64 ∧ R .x13 = BitVec.ofNat 64 (8 * ws.length) + 9#64 ∧
+    R .x18 = BitVec.ofNat 64 (8 * ws.length) + 9#64 ∧ R .x21 = base) ∧
+  (q % 8 = 0 ∧ env.alloc.bottom ≤ q ∧ q + (16 + 8 * ws.length) ≤ env.alloc.top) ∧
+  h₀.list.allocate (9 + 8 * ws.length) 1 = some (q, 16 + 8 * ws.length, h₁.list) ∧
+  AllocAt env.alloc M' h₁ (⟨q, 16 + 8 * ws.length⟩ :: E) ∧ FrameW (WrN env sp E) M M' ∧
+  M'.getMem (sp + 16#64) = res ∧ M'.getMem (sp + 40#64) = BitVec.ofNat 64 ws.length ∧
+  DigestAt M' (sp + 96#64) (fiatShamirIvRust ws) ∧ env.Static M' ∧ M'.code = M.code
+
+/-- **At the outer vector's allocation** (label 306): the preimage freed (`newHeadT` down to the outer vector's
+allocation from `l₂`), the IV and the slots kept, `__rust_alloc(24 nb, 8)`'s arguments. -/
+def IvMid2 (env : EnvH) (L : Link) (sp res base : Word) (ws : List Word) (E : List Hole) (h₀ : LHeap)
+    (M : MachineState) (l₁ l₂ : HoleList) (u : Nat) (R : Reg → Word) (M' : MachineState) : Prop :=
+  (R .x1 = L.s5.hi ∧ R .x2 = sp ∧ R .x8 = L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo + 8#64 ∧
+    R .x9 = L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo ∧ R .x10 = BitVec.ofNat 64 (24 * ((ws.length + 16383) / 16384)) ∧
+    R .x11 = 8#64 ∧ R .x18 = BitVec.ofNat 64 ((ws.length + 16383) / 16384) ∧ R .x21 = base) ∧
+  newHeadT ws h₀.list = (l₂.allocate (24 * (chunksW 16384 ws).length) 8).map
+    (fun r => (r.2.2, ⟨r.1, r.2.1⟩, max l₁.hi r.2.2.hi)) ∧
+  AllocAt env.alloc M' ⟨l₂, u⟩ E ∧ FrameW (WrN env sp E) M M' ∧ M'.getMem (sp + 16#64) = res ∧
+  M'.getMem (sp + 40#64) = BitVec.ofNat 64 ws.length ∧ DigestAt M' (sp + 96#64) (fiatShamirIvRust ws) ∧
+  env.Static M' ∧ M'.code = M.code
+
+-- measured 306k (`#count_heartbeats`, `Elab.async false`): one executor run, four calls, the preimage's bytes
+set_option maxHeartbeats 500000 in
 set_option rv_sym.heap true in
-/-- **The IV and the outer vector** (labels 255 to 316): `__rust_alloc(9 + 8 len, 1)`, `TAG` (from the static data,
-below the stack and above the heap) and the words copied, `keccak_hash` into the frame, the preimage freed
-(`deallocate`, `used -=`), `nb`, `__rust_alloc(24 nb, 8)`, the outer loop's registers and slots: to `OutHd 0`, the
-trace `newHeadT`'s exactly, or a stop only where `newHeadT` is `none`. -/
-theorem iv_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
-    (hL : L.WF p) (hae : env.alloc = AllocEnv.image) (hD : L.d_ALLOCATOR.addr = 0xa0002008#64)
+/-- **The IV** (labels 255 to 286): `__rust_alloc(9 + 8 len, 1)`, `TAG` (from the static data, below the stack and
+above the heap) and the words copied, `keccak_hash` into the frame: to `IvMid1`, or a stop only where `newHeadT` is
+`none`. -/
+theorem iv_pre {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
+    (hL : L.WF p) (hae : env.alloc = AllocEnv.image)
     (htag0 : (L.d_c9_3a1b317b.addr, 0x762d6d766e61656c#64) ∈ env.data)
     (htag1 : (L.d_c9_3a1b317b.addr + 8#64, 0x31#64) ∈ env.data)
     (htagR : env.alloc.top ≤ L.d_c9_3a1b317b.addr.toNat ∧ L.d_c9_3a1b317b.addr.toNat + 16 ≤ env.stackLimit.toNat)
-    {needA needC needK : Nat} (hra : RustAllocSpecT env p L.rustAlloc.idx needA)
+    {needA needC needK needD : Nat} (hra : RustAllocSpecT env p L.rustAlloc.idx needA)
     (hcpy : MemcpyGH env p L.memcpy.idx needC) (hkec : KeccakH env p L.keccakHash.idx needK)
-    {needD : Nat} (hdea : Rv64mc.ProofF.Alloc.Deallocate.DeallocSpecTC env p L.deallocate.idx needD)
     {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame}
     {sp res base : Word} {ws : List Word} {E : List Hole} {h₀ : LHeap} {M0 : MachineState} {R : Reg → Word}
     {M : MachineState} (hok : VOk env sp res base ws M0 R M) (hA : AllocAt env.alloc M h₀ E)
@@ -182,10 +207,8 @@ theorem iv_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p
     (hsp : sp.toNat + 0x130 ≤ 0xc0000000) (hal : sp.toNat % 16 = 0)
     (hstop : ∀ fr st r' m', r' .x10 = 2 → newHeadT ws h₀.list = none →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-    (hk : ∀ bp R' M', OutHd env sp res base bp ws E h₀ M0 0 R' M' →
-      (∃ l₁ o pk₀, newHeadT ws h₀.list = some (l₁, o, pk₀) ∧
-        o.size = alignSize (24 * (chunksW 16384 ws).length)) →
-      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 634, ret, top⟩ :: rest, R', M'⟩) :
+    (hk : ∀ q h₁ R' M', IvMid1 env L sp res base ws E h₀ M q h₁ R' M' →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 574, ret, top⟩ :: rest, R', M'⟩) :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 510, ret, top⟩ :: rest, R, M⟩ := by
   obtain ⟨hv, x2, x10, x9, x11, x12, s28, hV⟩ := hok
   obtain ⟨hlk, hk30⟩ := valid_length hv
@@ -370,7 +393,45 @@ theorem iv_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p
         (by rw [toNat_alignToDword, ek]; omega) hw']
   have hIV : DigestAt m4 (sp + 96#64) (fiatShamirIvRust ws) := by
     rw [fiatShamirIvRust, ← hpre]; exact hret4_16
-  -- the preimage freed
+  obtain ⟨t₁, hal1, -⟩ := galloc_some hga
+  have ht1 : t₁ = 16 + 8 * ws.length := by
+    rw [← align9 (n := ws.length) (by omega)]; exact (hA.1.2.2.1.alloc_spec ⟨8, rfl⟩ hal1).1
+  subst ht1
+  refine hk q h₁ _ _ ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, ⟨hq8, by omega, by omega⟩, hal1, hA4,
+    hF, hS16, hS40, hIV, ?_, ?_⟩
+  · rv_staticTH
+  · rw [hret4_17, hret3_18, hret2_18, hret1_17, MachineState.code_setMem]
+
+-- measured 177k (`#count_heartbeats`, `Elab.async false`): one executor run, one call, the free's frames
+set_option maxHeartbeats 300000 in
+set_option rv_sym.heap true in
+/-- **The preimage freed** (labels 287 to 305): `deallocate` (`used -=`), `nb`, the outer vector's size: from
+`IvMid1` to `IvMid2`. -/
+theorem iv_free {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
+    (hL : L.WF p) (hae : env.alloc = AllocEnv.image) (hD : L.d_ALLOCATOR.addr = 0xa0002008#64)
+    {needA needC needK needD : Nat} (hdea : Rv64mc.ProofF.Alloc.Deallocate.DeallocSpecTC env p L.deallocate.idx needD)
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {sp res base : Word} {ws : List Word}
+    {E : List Hole} {h₀ h₁ : LHeap} {q : Nat} {M : MachineState} {R : Reg → Word} {M' : MachineState}
+    (hv : validEncodingRust ws = true) (hm : IvMid1 env L sp res base ws E h₀ M q h₁ R M')
+    (hw : WindowsH env sp M) (hsl : env.stackLimit.toNat + max needA (max needC (max needK needD)) ≤ sp.toNat)
+    (hsp : sp.toNat + 0x130 ≤ 0xc0000000) (hal : sp.toNat % 16 = 0)
+    (hk : ∀ l₁ l₂ u R' M'', IvMid2 env L sp res base ws E h₀ M l₁ l₂ u R' M'' →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 612, ret, top⟩ :: rest, R', M''⟩) :
+    rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 574, ret, top⟩ :: rest, R, M'⟩ := by
+  obtain ⟨hR, ⟨hq8, hqb, hqe⟩, hal1, hA4, hF, hS16, hS40, hIV, hSt, hcd⟩ := hm
+  have hw' := hw.after hcd
+  clear hw
+  obtain ⟨hlk, hk30⟩ := valid_length hv
+  have hk30' := Nat.pow_le_pow_right (show 0 < 2 by norm_num) hk30
+  have hpos : 1 ≤ 2 ^ Nat.log2 (ws.length / 16) := Nat.one_le_two_pow
+  have hwf := hw'.winFacts
+  unfold WinFacts at hwf
+  have e16 : (sp + 16#64).toNat = sp.toNat + 16 := toNat_off (by omega)
+  have e40 : (sp + 40#64).toNat = sp.toNat + 40 := toNat_off (by omega)
+  have e96 : (sp + 96#64).toNat = sp.toNat + 96 := toNat_off (by omega)
+  have hqt : q < 2 ^ 64 := by omega
+  have eqn : (BitVec.ofNat 64 q).toNat = q := toNat_ofNat_lt hqt
+  rv_introT hR
   have hDl := hdea h₁.list
   have hA8 : (L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo + 8#64).toNat = env.alloc.heap + 8 := by
     rw [hL.d_ALLOCATOR, hD, (imgFacts hae).1]; rfl
@@ -435,12 +496,82 @@ theorem iv_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p
     allocAt_keep hA6 ((FrameW.refl _ _).setMem (a := sp + 24#64) rfl) fun a ha => by
       subst ha; exact ⟨by omega, by omega⟩
   obtain ⟨⟨hb7, ht7, hc7, hu7⟩, hm71, hm72, hm73, hm74, hm75, hm76⟩ := id hA7
-  have hR2 := hra hae ⟨l₂, h₁.used - (16 + 8 * ws.length)⟩ E
-  obtain ⟨t₁, hal1, hu1⟩ := galloc_some hga
-  have ht1 : t₁ = 16 + 8 * ws.length := by
-    rw [← align9 (n := ws.length) (by omega)]; exact (hA.1.2.2.1.alloc_spec ⟨8, rfl⟩ hal1).1
-  subst ht1
   have hNH := newHeadT_eq hal1 hdl
+  -- the memory: the frames since `M`, the high stack kept
+  let Wl : Word → Prop := fun a => (env.stackLimit.toNat ≤ a.toNat ∧ a.toNat < sp.toNat) ∨
+    (env.alloc.heap ≤ a.toNat ∧ a.toNat < env.alloc.heap + env.alloc.statSize) ∨
+    (env.alloc.bottom ≤ a.toNat ∧ a.toNat < env.alloc.top ∧ ∀ b ∈ E, ¬ b.Mem a.toNat)
+  have hWl : ∀ a, Wl a → WrN env sp E a := fun a h => by
+    rcases h with h | h | h
+    · exact .inl ⟨h.1, by omega⟩
+    · exact .inr (.inl h)
+    · exact .inr (.inr h)
+  have hF6' := hF6.mono (W' := Wl) fun a h => by
+    rcases h with h | h | h | ⟨h1, h2', h3⟩
+    · exact .inl ⟨h.1, by simp [updReg_apply, Tactic.rf] at h; omega⟩
+    · exact h.elim
+    · exact .inr (.inl h)
+    · exact .inr (.inr ⟨h1, h2', fun b hb' hm => h3 ⟨b, hb', by simp, hm⟩⟩)
+  have hhi : ∀ a : Word, sp.toNat ≤ a.toNat → a.toNat < sp.toNat + 0x130 → a ≠ sp + 24#64 →
+      ((m1.setMem (L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo) (m1.getMem (L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo) -
+        r1 .x11)).setMem (sp + 24#64) 8#64).getMem a = M'.getMem a := fun a h1 h2' h3 => by
+    rw [MachineState.getMem_setMem_ne h3, hF6' a ?_]
+    rintro (h | h | ⟨-, h4, -⟩) <;> omega
+  have ne : ∀ a b : Word, a.toNat ≠ b.toNat → a ≠ b := fun _ _ => Tactic.ne_of_toNat
+  refine hk h₁.list l₂ _ _ _ ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, hNH, hA7,
+    (hF.trans hF6' hWl).trans ((FrameW.refl (WrN env sp E) _).setMem (a := sp + 24#64) (v := 8#64)
+      (.inl ⟨by omega, by omega⟩)) fun _ h => h, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [hhi _ (by rw [e16]; omega) (by rw [e16]; omega) (ne _ _ (by rw [e16, e24]; omega))]; exact hS16
+  · rw [hhi _ (by rw [e40]; omega) (by rw [e40]; omega) (ne _ _ (by rw [e40, e24]; omega))]; exact hS40
+  · refine ⟨hIV.1, bytesKeep hIV.2 fun b hb1 hb2 => ?_⟩
+    have h32 : (fiatShamirIvRust ws).length = 32 := hIV.1
+    rw [e96] at hb1 hb2
+    rw [h32] at hb2
+    rw [hhi _ (by omega) (by omega) (ne _ _ (by rw [e24]; omega))]
+  · rv_staticTH
+  · rv_closeTH
+
+set_option rv_sym.heap true in
+/-- **The outer vector** (labels 306 to 316): `__rust_alloc(24 nb, 8)`, the outer loop's registers and slots: from
+`IvMid2` to `OutHd 0`, or a stop only where `newHeadT` is `none`. -/
+theorem iv_outer {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
+    (hL : L.WF p) (hae : env.alloc = AllocEnv.image) (hD : L.d_ALLOCATOR.addr = 0xa0002008#64)
+    {needA needC needK needD : Nat} (hra : RustAllocSpecT env p L.rustAlloc.idx needA)
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {sp res base : Word} {ws : List Word}
+    {E : List Hole} {h₀ : LHeap} {M0 M : MachineState} {l₁ l₂ : HoleList} {u : Nat} {R : Reg → Word}
+    {M' : MachineState} (hv : validEncodingRust ws = true) (hV : VFrame env sp M0 M)
+    (hIn : InputAt env sp E M base ws) (hw : WindowsH env sp M)
+    (hm : IvMid2 env L sp res base ws E h₀ M l₁ l₂ u R M')
+    (hsl : env.stackLimit.toNat + max needA (max needC (max needK needD)) ≤ sp.toNat)
+    (hsp : sp.toNat + 0x130 ≤ 0xc0000000) (hal : sp.toNat % 16 = 0)
+    (hstop : ∀ fr st r' m', r' .x10 = 2 → newHeadT ws h₀.list = none →
+      rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+    (hk : ∀ bp R' M', OutHd env sp res base bp ws E h₀ M0 0 R' M' →
+      (∃ l₁ o pk₀, newHeadT ws h₀.list = some (l₁, o, pk₀) ∧
+        o.size = alignSize (24 * (chunksW 16384 ws).length)) →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 634, ret, top⟩ :: rest, R', M'⟩) :
+    rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 612, ret, top⟩ :: rest, R, M'⟩ := by
+  obtain ⟨hR, hNH, hA7, hF2, hS16, hS40, hIV, hSt, hcd⟩ := hm
+  have hw' := hw.after hcd
+  clear hw
+  obtain ⟨hlk, hk30⟩ := valid_length hv
+  have hk30' := Nat.pow_le_pow_right (show 0 < 2 by norm_num) hk30
+  have hpos : 1 ≤ 2 ^ Nat.log2 (ws.length / 16) := Nat.one_le_two_pow
+  have hfit := hIn.fit
+  have hwf := hw'.winFacts
+  unfold WinFacts at hwf
+  have hnb := nb_eq ws
+  have hnb1 : 1 ≤ (ws.length + 16383) / 16384 := by omega
+  have hnbl : (ws.length + 16383) / 16384 ≤ 2 ^ 20 := by omega
+  have e16 : (sp + 16#64).toNat = sp.toNat + 16 := toNat_off (by omega)
+  have e24 : (sp + 24#64).toNat = sp.toNat + 24 := toNat_off (by omega)
+  have e40 : (sp + 40#64).toNat = sp.toNat + 40 := toNat_off (by omega)
+  have e96 : (sp + 96#64).toNat = sp.toNat + 96 := toNat_off (by omega)
+  have hAa : (L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo).toNat = env.alloc.heap := by
+    rw [hL.d_ALLOCATOR, hD, (imgFacts hae).1]; rfl
+  obtain ⟨⟨hb7, ht7, hc7, hu7⟩, hm71, hm72, hm73, hm74, hm75, hm76⟩ := id hA7
+  have hR2 := hra hae ⟨l₂, u⟩ E
+  rv_introT hR
   rv_symTH hp stop [634] with [hL] using [hR2]
   all_goals try exact ⟨1, rfl⟩
   all_goals try (rw [toNat_ofNat_lt (by omega)]; simp only [show (8#64 : Word).toNat = 8 from rfl]; omega)
@@ -457,7 +588,7 @@ theorem iv_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p
   have ht2 := (hA7.1.2.2.1.alloc_spec ⟨1, rfl⟩ hal2).1
   subst ht2
   have hNH' : newHeadT ws h₀.list = some (h₃.list, ⟨p₀, alignSize (24 * (chunksW 16384 ws).length)⟩,
-      max h₁.list.hi h₃.list.hi) := by rw [hNH, hnb, hal2]; rfl
+      max l₁.hi h₃.list.hi) := by rw [hNH, hnb, hal2]; rfl
   have hob := hg3.1.2.2.1.block _ (List.mem_cons_self ..)
   rw [hg3.1.1, hg3.1.2.1] at hob
   simp only [Hole.stop] at hob
@@ -471,37 +602,25 @@ theorem iv_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p
     · exact .inl ⟨h.1, by omega⟩
     · exact .inr (.inl h)
     · exact .inr (.inr h)
-  have hF6' := hF6.mono (W' := Wl) fun a h => by
-    rcases h with h | h | h | ⟨h1, h2', h3⟩
-    · exact .inl ⟨h.1, by simp [updReg_apply, Tactic.rf] at h; omega⟩
-    · exact h.elim
-    · exact .inr (.inl h)
-    · exact .inr (.inr ⟨h1, h2', fun b hb' hm => h3 ⟨b, hb', by simp, hm⟩⟩)
   have hF7 : ∀ a, ¬ Wl a → m1.getMem a = _ := fun a ha => hret1_14 a fun h => ha (by
     rcases h with h | h | h | ⟨h1, h2', h3⟩
     · exact .inl ⟨h.1, by simp [updReg_apply, Tactic.rf] at h; omega⟩
     · exact h.elim
     · exact .inr (.inl h)
     · exact .inr (.inr ⟨h1, h2', fun b hb' hm => h3 ⟨b, hb', by simp, hm⟩⟩))
-  have hF7h : ∀ a : Word, sp.toNat ≤ a.toNat → a.toNat < sp.toNat + 0x130 → a ≠ sp + 24#64 →
-      m1.getMem a = m4.getMem a := fun a h1 h2' h3 => by
-    rw [hF7 a ?_, MachineState.getMem_setMem_ne h3, hF6' a ?_]
-    · rintro (h | h | ⟨-, h4, -⟩) <;> omega
-    · rintro (h | h | ⟨-, h4, -⟩) <;> omega
+  have hF7h : ∀ a : Word, sp.toNat ≤ a.toNat → a.toNat < sp.toNat + 0x130 → m1.getMem a = M'.getMem a :=
+    fun a h1 h2' => hF7 a (by rintro (h | h | ⟨-, h4, -⟩) <;> omega)
   have e8 : (sp + 8#64).toNat = sp.toNat + 8 := toNat_off (by omega)
   have e72 : (sp + 72#64).toNat = sp.toNat + 72 := toNat_off (by omega)
   have ne : ∀ a b : Word, a.toNat ≠ b.toNat → a ≠ b := fun _ _ => Tactic.ne_of_toNat
   have hS40'' : m1.getMem (sp + 40#64) = BitVec.ofNat 64 ws.length := by
-    rw [hF7h _ (by rw [e40]; omega) (by rw [e40]; omega) (ne _ _ (by rw [e40, e24]; omega))]; exact hS40
+    rw [hF7h _ (by rw [e40]; omega) (by rw [e40]; omega)]; exact hS40
   obtain ⟨hVf, hVs, hVc⟩ := hV
   have hx9 : L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo = BitVec.ofNat 64 env.alloc.heap :=
     BitVec.eq_of_toNat_eq (by rw [hAa, toNat_ofNat_lt (by have := (imgFacts hae).1; omega)])
   have hFMM : FrameW (WrN env sp E) M (((m1.setMem (sp + 24#64) (r1 .x10)).setMem (sp + 8#64)
       (BitVec.ofNat 64 ((ws.length + 16383) / 16384))).setMem (sp + 72#64) 9223372036854775800#64) := by
-    have g1 := hF.trans hF6' hWl
-    have g2 := g1.trans ((FrameW.refl (WrN env sp E) _).setMem (a := sp + 24#64) (v := 8#64)
-      (.inl ⟨by omega, by omega⟩)) fun _ h => h
-    have g3 := g2.trans (hF7 : FrameW Wl _ m1) hWl
+    have g3 := hF2.trans (hF7 : FrameW Wl _ m1) hWl
     exact g3.trans ((((FrameW.refl (WrN env sp E) _).setMem (.inl ⟨by omega, by omega⟩)).setMem
       (.inl ⟨by omega, by omega⟩)).setMem (.inl ⟨by omega, by omega⟩)) fun _ h => h
   have hFM := (hVf.mono fun a h => (.inl h : WrN env sp E a)).trans hFMM fun _ h => h
@@ -525,7 +644,7 @@ theorem iv_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p
   · rw [MachineState.getMem_setMem_ne (ne _ _ (by rw [e16, e72]; omega)),
       MachineState.getMem_setMem_ne (ne _ _ (by rw [e16, e8]; omega)),
       MachineState.getMem_setMem_ne (ne _ _ (by rw [e16, e24]; omega)),
-      hF7h _ (by rw [e16]; omega) (by rw [e16]; omega) (ne _ _ (by rw [e16, e24]; omega))]
+      hF7h _ (by rw [e16]; omega) (by rw [e16]; omega)]
     exact hS16
   · rw [MachineState.getMem_setMem_ne (ne _ _ (by rw [e24, e72]; omega)),
       MachineState.getMem_setMem_ne (ne _ _ (by rw [e24, e8]; omega)), MachineState.getMem_setMem_eq]
@@ -541,12 +660,51 @@ theorem iv_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p
     rw [MachineState.getMem_setMem_ne (ne _ _ (by rw [e72]; omega)),
       MachineState.getMem_setMem_ne (ne _ _ (by rw [e8]; omega)),
       MachineState.getMem_setMem_ne (ne _ _ (by rw [e24]; omega)),
-      hF7h _ (by omega) (by omega) (ne _ _ (by rw [e24]; omega))]
+      hF7h _ (by omega) (by omega)]
   · exact hFMM
   · rv_staticTH
   · rv_closeTH
+
+/-- **The IV and the outer vector** (labels 255 to 316): `__rust_alloc(9 + 8 len, 1)`, `TAG` (from the static data,
+below the stack and above the heap) and the words copied, `keccak_hash` into the frame, the preimage freed
+(`deallocate`, `used -=`), `nb`, `__rust_alloc(24 nb, 8)`, the outer loop's registers and slots: to `OutHd 0`, the
+trace `newHeadT`'s exactly, or a stop only where `newHeadT` is `none`. -/
+theorem iv_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
+    (hL : L.WF p) (hae : env.alloc = AllocEnv.image) (hD : L.d_ALLOCATOR.addr = 0xa0002008#64)
+    (htag0 : (L.d_c9_3a1b317b.addr, 0x762d6d766e61656c#64) ∈ env.data)
+    (htag1 : (L.d_c9_3a1b317b.addr + 8#64, 0x31#64) ∈ env.data)
+    (htagR : env.alloc.top ≤ L.d_c9_3a1b317b.addr.toNat ∧ L.d_c9_3a1b317b.addr.toNat + 16 ≤ env.stackLimit.toNat)
+    {needA needC needK : Nat} (hra : RustAllocSpecT env p L.rustAlloc.idx needA)
+    (hcpy : MemcpyGH env p L.memcpy.idx needC) (hkec : KeccakH env p L.keccakHash.idx needK)
+    {needD : Nat} (hdea : Rv64mc.ProofF.Alloc.Deallocate.DeallocSpecTC env p L.deallocate.idx needD)
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame}
+    {sp res base : Word} {ws : List Word} {E : List Hole} {h₀ : LHeap} {M0 : MachineState} {R : Reg → Word}
+    {M : MachineState} (hok : VOk env sp res base ws M0 R M) (hA : AllocAt env.alloc M h₀ E)
+    (hIn : InputAt env sp E M base ws) (hw : WindowsH env sp M)
+    (hsl : env.stackLimit.toNat + max needA (max needC (max needK needD)) ≤ sp.toNat)
+    (hsp : sp.toNat + 0x130 ≤ 0xc0000000) (hal : sp.toNat % 16 = 0)
+    (hstop : ∀ fr st r' m', r' .x10 = 2 → newHeadT ws h₀.list = none →
+      rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+    (hk : ∀ bp R' M', OutHd env sp res base bp ws E h₀ M0 0 R' M' →
+      (∃ l₁ o pk₀, newHeadT ws h₀.list = some (l₁, o, pk₀) ∧
+        o.size = alignSize (24 * (chunksW 16384 ws).length)) →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 634, ret, top⟩ :: rest, R', M'⟩) :
+    rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 510, ret, top⟩ :: rest, R, M⟩ :=
+  iv_pre hp hL hae htag0 htag1 htagR hra hcpy hkec hok hA hIn hw hsl hsp hal hstop fun _ _ _ _ h1 =>
+    iv_free hp hL hae hD hdea hok.1 h1 hw hsl hsp hal fun _ _ _ _ _ h2 =>
+      iv_outer hp hL hae hD hra hok.1 hok.2.2.2.2.2.2.2 hIn hw h2 hsl hsp hal hstop hk
+
 
 end Rv64mc.ProofF.BytecodeNew.Front
 
 /-- info: 'Rv64mc.ProofF.BytecodeNew.Front.iv_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Rv64mc.ProofF.BytecodeNew.Front.iv_ok
+
+/-- info: 'Rv64mc.ProofF.BytecodeNew.Front.iv_pre' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.BytecodeNew.Front.iv_pre
+
+/-- info: 'Rv64mc.ProofF.BytecodeNew.Front.iv_free' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.BytecodeNew.Front.iv_free
+
+/-- info: 'Rv64mc.ProofF.BytecodeNew.Front.iv_outer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.BytecodeNew.Front.iv_outer
