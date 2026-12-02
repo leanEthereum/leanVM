@@ -36,14 +36,14 @@ sys.path.insert(0, HERE)
 import emu, emu_fast, llff, bcmodel, census_map, model_route
 from llff import align_size
 from contracts.common import BOT, TOP, ALLOC, ALLOC_SIZE, STACKLIM, STACKTOP, STATIC, INPUT, MUT
-from contracts import mem, hash as chash, field
+from contracts import mem, hash as chash, field, layout
 
 ROOT = os.path.normpath(os.path.join(HERE, '../../..'))
 SELF = ALLOC + 8
 ABI = (8, 9) + tuple(range(18, 28))
 F_AFF, F_DEALLOC, F_HALT = 0x80000c3c, 0x800009a4, 0x8002b77c
 CONTRACTS = {'keccak': [chash.KeccakH()], 'memcpy': [mem.MemcpyGH()], 'memset': [mem.MemsetH(), mem.MemsetGH()],
-             'emul': [field.EMulC()]}
+             'emul': [field.EMulC()], 'l1': layout.ALL}
 
 
 def funcs():
