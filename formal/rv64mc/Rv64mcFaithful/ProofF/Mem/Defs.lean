@@ -65,7 +65,8 @@ def MemmoveGH (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
       (fun a => (regs .x10).toNat / 8 * 8 ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + (regs .x12).toNat) a)
 
 /-- **`memcmp(a, b, n)`**: `a0` is `memcmpVal` of the `n` bytes from `a` and the `n` bytes from `b` (the difference
-of the first two that differ, as `u8`s widened, or zero); it writes nothing and never stops. Its arguments: both
+of the first two that differ, as `u8`s widened, or zero); it writes at most its stack (it writes nothing), in
+`StackW`'s form so that a caller's `call_keep` matches it, and never stops. Its arguments: both
 strings readable. -/
 def MemcmpH (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   HoldsTH env p i need
@@ -73,7 +74,7 @@ def MemcmpH (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
       ReadOk env (regs .x2) (regs .x11) (regs .x12).toNat)
     (fun regs m r' _ => r' .x10 =
       memcmpVal (bytesFrom m (regs .x10) (regs .x12).toNat) (bytesFrom m (regs .x11) (regs .x12).toNat))
-    (fun _ _ _ => False)
+    (fun regs _ a => StackW env (regs .x2) (fun _ => False) a)
 
 /-- **`MemsetH` follows from `MemsetGH`** at the same stack: a destination in the heap, 8-aligned, is in the heap
 by `DstOk`'s second case, and its doublewords are the pilot's write set; the bytes set are `MemsetGH`'s first
