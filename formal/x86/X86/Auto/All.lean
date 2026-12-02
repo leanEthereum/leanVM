@@ -1,6 +1,34 @@
 module
 
 -- Every X86/Auto module, so that a name clash between two of them fails the build.
+public import X86.Auto.ADSAsm
+public import X86.Auto.ADSCalls
+public import X86.Auto.ADSCuts
+public import X86.Auto.ADSDefs
+public import X86.Auto.ADSInvBase
+public import X86.Auto.ADSInvc158
+public import X86.Auto.ADSInvc239
+public import X86.Auto.ADSInvc279
+public import X86.Auto.ADSInvc295
+public import X86.Auto.ADSInvc304
+public import X86.Auto.ADSInvc418
+public import X86.Auto.ADSInvc447
+public import X86.Auto.ADSInvc458
+public import X86.Auto.ADSInvc468
+public import X86.Auto.ADSInvc77
+public import X86.Auto.ADSOE
+public import X86.Auto.ADSOc158
+public import X86.Auto.ADSOc239
+public import X86.Auto.ADSOc279
+public import X86.Auto.ADSOc295
+public import X86.Auto.ADSOc304
+public import X86.Auto.ADSOc418
+public import X86.Auto.ADSOc447
+public import X86.Auto.ADSOc458
+public import X86.Auto.ADSOc468
+public import X86.Auto.ADSOc77
+public import X86.Auto.ADSSc447
+public import X86.Auto.ADSTpl
 public import X86.Auto.ARPCall
 public import X86.Auto.ARPCuts
 public import X86.Auto.ARPDefs
@@ -415,6 +443,7 @@ public import X86.Auto.SampleV
 public import X86.Auto.SiteAlloc
 public import X86.Auto.SiteMem
 public import X86.Auto.SiteRet
+public import X86.Auto.Split
 public import X86.Auto.StackArgs
 public import X86.Auto.StdAlloc
 public import X86.Auto.StdCall

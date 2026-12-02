@@ -1,0 +1,15 @@
+{"fn": "Deferred_aggregate_deferred_claims_4926358f", "prefix": "ADS", "ns": "X86.Auto.ADS",
+ "opens": "X86 X86.Sym X86.Auto.Split X86.Code.F.Deferred_aggregate_deferred_claims_4926358f",
+ "pre": "X86.Pilot.ADDefs.Pre K Kc", "post": "Post K", "params": "(K Kc : Nat)", "cutargs": "k K Kc m",
+ "imports": ["X86.Auto.ADSCalls"],
+ "callees": {
+  "hash_from_state": ["hhfs", "Hhfs"], "keccak_f": ["hkf", "Hkf"], "memcpy": ["hmc", "Hmc"],
+  "5g_pow": ["hgp", "Hgp"], "6absorb": ["hab", "Hab"], "grind_from": ["hgf", "Hgf"], "7reserve": ["hrs", "Hrs"],
+  "spec_from_elem": ["hfe", "Hfe"], "6powers": ["hpw", "Hpw"], "eq_table_serial": ["heq", "Heq"],
+  "4axpy": ["hax", "Hax"], "8deferred5round": ["hrd", "Hrd Kc"], "spec_from_iter": ["hfi", "Hfi"],
+  "map_collect": ["hdr", "Hdr"], "Hints4push": ["hhp", "Hhp Kc"], "malloc": ["hmal", "Hmal"],
+  "free": ["hfr", "Hfr"]},
+ "cuts": [{"name": "c77", "at": ".L_5"}, {"name": "c158", "at": ".L_14"}, {"name": "c239", "at": ".L_20"},
+  {"name": "c279", "at": ".L_27"}, {"name": "c295", "at": ".L_30"}, {"name": "c304", "at": 304},
+  {"name": "c418", "at": ".L_45"}, {"name": "c447", "at": ".L_49"}, {"name": "c458", "at": ".L_51"},
+  {"name": "c468", "at": ".L_53"}]}
