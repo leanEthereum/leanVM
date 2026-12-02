@@ -15,7 +15,7 @@
 
   ## Main definitions
 
-  * `mem0`, `affR`, `hdr`: the saves, the callee's arguments at the allocation, the header's stores
+  * `mem0`, `affR`, `vecHdr`: the saves, the callee's arguments at the allocation, the header's stores
   * `Inv`: the loop's head
 
   ## Main results
@@ -25,6 +25,7 @@
 
 import Rv64mcFaithful.ProofF.Bus.Shifted.Defs
 import Rv64mcFaithful.ProofF.Bus.Claim
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Store
 import Rv64mc.GenF.Tmpl.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapHe708b3b5.FromIter
 import Rv64mc.GenF.Link.Alloc.Vec
 import Rv64mc.TacticH.SymTH
@@ -34,7 +35,6 @@ namespace Rv64mc.ProofF.Bus.Shifted
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Shared
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT AffW AffPost)
-open Rv64mc.ProofF.Bus.Claim (subK disj_head)
 open Rv64mc.GenF.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapHe708b3b5.FromIter (Link tmpl)
 
 /-- The memory after the six saves. -/
@@ -50,7 +50,7 @@ theorem mem0_frame {env : EnvH} {m : MachineState} {top ret : Word} {regs : Reg 
     FrameW (fun a => top.toNat - 48 ≤ a.toNat ∧ a.toNat < top.toNat) m (mem0 m top ret regs) := by
   have e : ∀ k, 8 ≤ k → k ≤ 48 → ∀ c : Word, c.toNat + k = 2 ^ 64 →
       top.toNat - 48 ≤ (top + c).toNat ∧ (top + c).toNat < top.toNat := fun k h1 h2 c hc => by
-    rw [subK hc (by omega)]; omega
+    rw [toNat_neg hc (by omega)]; omega
   unfold mem0
   exact (((((((FrameW.refl _ m).setMem (e 8 (by omega) (by omega) _ rfl)).setMem
     (e 16 (by omega) (by omega) _ rfl)).setMem (e 24 (by omega) (by omega) _ rfl)).setMem
@@ -65,12 +65,12 @@ theorem mem0_read {m : MachineState} {top ret : Word} {regs : Reg → Word} (h :
     (mem0 m top ret regs).getMem (top + 18446744073709551584#64) = regs .x18 ∧
     (mem0 m top ret regs).getMem (top + 18446744073709551576#64) = regs .x19 ∧
     (mem0 m top ret regs).getMem (top + 18446744073709551568#64) = regs .x20 := by
-  have e8 : (top + 18446744073709551608#64).toNat = top.toNat - 8 := subK rfl (by omega)
-  have e16 : (top + 18446744073709551600#64).toNat = top.toNat - 16 := subK rfl (by omega)
-  have e24 : (top + 18446744073709551592#64).toNat = top.toNat - 24 := subK rfl (by omega)
-  have e32 : (top + 18446744073709551584#64).toNat = top.toNat - 32 := subK rfl (by omega)
-  have e40 : (top + 18446744073709551576#64).toNat = top.toNat - 40 := subK rfl (by omega)
-  have e48 : (top + 18446744073709551568#64).toNat = top.toNat - 48 := subK rfl (by omega)
+  have e8 : (top + 18446744073709551608#64).toNat = top.toNat - 8 := toNat_neg rfl (by omega)
+  have e16 : (top + 18446744073709551600#64).toNat = top.toNat - 16 := toNat_neg rfl (by omega)
+  have e24 : (top + 18446744073709551592#64).toNat = top.toNat - 24 := toNat_neg rfl (by omega)
+  have e32 : (top + 18446744073709551584#64).toNat = top.toNat - 32 := toNat_neg rfl (by omega)
+  have e40 : (top + 18446744073709551576#64).toNat = top.toNat - 40 := toNat_neg rfl (by omega)
+  have e48 : (top + 18446744073709551568#64).toNat = top.toNat - 48 := toNat_neg rfl (by omega)
   unfold mem0
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
   (repeat rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by simp only [e8, e16, e24, e32, e40, e48]; omega))]
@@ -83,76 +83,6 @@ def affR (L : Link) (top : Word) (bytes : Word) : Reg → Word
   | .x12 => 8#64
   | .x13 => bytes
   | _ => 0
-
-/-- **The header's three stores** at `a`: capacity, pointer, length. -/
-def hdr (M : MachineState) (a n q : Word) : MachineState :=
-  ((M.setMem a n).setMem (a + 8#64) q).setMem (a + 16#64) n
-
-/-- The header's stores write the 24 bytes from `a` only. -/
-theorem hdr_keep {M : MachineState} {a n q y : Word} (ha : a.toNat + 24 ≤ 2 ^ 64)
-    (hy : ¬ (a.toNat ≤ y.toNat ∧ y.toNat < a.toNat + 24)) : (hdr M a n q).getMem y = M.getMem y := by
-  have e : ∀ k : Nat, k < 24 → (a + BitVec.ofNat 64 k).toNat = a.toNat + k := fun k hk => toNat_add_lt (by omega)
-  have ne : ∀ k : Nat, k < 24 → y ≠ a + BitVec.ofNat 64 k := fun k hk h => by
-    have := congrArg BitVec.toNat h; rw [e k hk] at this; omega
-  unfold hdr
-  rw [MachineState.getMem_setMem_ne (ne 16 (by omega)), MachineState.getMem_setMem_ne (ne 8 (by omega)),
-    MachineState.getMem_setMem_ne (by simpa using ne 0 (by omega))]
-
-/-- **The header's stores make the `Vec<E>`**: `n` elements of `es` from `q` in `M` (outside the header), the buffer
-`BufH`. -/
-theorem vecAt_hdr {M : MachineState} {a q : Word} {es : List (Word × Word)} {bs : List Hole}
-    (ha : a.toNat + 24 ≤ 2 ^ 64) (hlen : es.length < 2 ^ 60) (hq : q.toNat + 16 * es.length < 2 ^ 64)
-    (hb : BufH q (16 * es.length) bs)
-    (hap : es.length = 0 ∨ q.toNat + 16 * es.length ≤ a.toNat ∨ a.toNat + 24 ≤ q.toNat)
-    (he : ∀ k (h : k < es.length), EAtH M (q + BitVec.ofNat 64 (16 * k)) es[k]) :
-    EVecAtH (hdr M a (BitVec.ofNat 64 es.length) q) a es bs := by
-  have e : ∀ k : Nat, k < 24 → (a + BitVec.ofNat 64 k).toNat = a.toNat + k := fun k hk => toNat_add_lt (by omega)
-  have r0 : (hdr M a (BitVec.ofNat 64 es.length) q).getMem (a + BitVec.ofNat 64 Layouts.Vec.cap) =
-      BitVec.ofNat 64 es.length := by
-    unfold hdr; simp
-  have r1 : (hdr M a (BitVec.ofNat 64 es.length) q).getMem (a + BitVec.ofNat 64 Layouts.Vec.ptr) = q := by
-    unfold hdr; simp [Layouts.Vec.ptr]
-  have r2 : (hdr M a (BitVec.ofNat 64 es.length) q).getMem (a + BitVec.ofNat 64 Layouts.Vec.len) =
-      BitVec.ofNat 64 es.length := by
-    unfold hdr; simp [Layouts.Vec.len]
-  refine ⟨es.length, q, bs, List.replicate es.length [], r0, r1, r2, le_refl _, by omega, by omega, hb,
-    by simp, fun k h _ => ⟨?_, by simp⟩, by simp⟩
-  obtain ⟨h0, h1⟩ := he k h
-  have hq' : (q + BitVec.ofNat 64 (16 * k)).toNat = q.toNat + 16 * k := toNat_add_lt (by omega)
-  have hq8 : (q + BitVec.ofNat 64 (16 * k) + BitVec.ofNat 64 GenF.Layouts.E.c1).toNat = q.toNat + 16 * k + 8 := by
-    rw [toNat_add_lt (by simp only [GenF.Layouts.E.c1]; omega), hq']
-  refine ⟨?_, ?_⟩
-  · rw [hdr_keep ha (by simp only [GenF.Layouts.E.c0, BitVec.add_zero]; rw [hq']; omega)]; exact h0
-  · rw [hdr_keep ha (by rw [hq8]; omega)]; exact h1
-
-/-- **What a callee reads at `ReadAtH`**: on the caller's stack or inside the heap, and outside the entry's write
-set (the caller's stack is above it; a block in use is protected). -/
-theorem readAtH_keep {env : EnvH} {live : List Hole} {g : LHeap} (hg : GhostOk env.alloc g live)
-    {regs : Reg → Word} {m : MachineState} {a : Word} {n : Nat} (hsp : env.stackLimit.toNat ≤ (regs .x2).toNat)
-    (h : ReadAtH live (regs .x2) a n) :
-    a.toNat % 8 = 0 ∧ (((regs .x2).toNat ≤ a.toNat ∧ a.toNat + n ≤ 0xc0000000) ∨
-      (env.alloc.bottom ≤ a.toNat ∧ a.toNat + n ≤ env.alloc.top)) ∧
-    ∀ y : Word, a.toNat ≤ y.toNat → y.toNat < a.toNat + n →
-      ¬ HeapW env live [] (fun _ _ _ => False) regs m y := by
-  have hly := env.layout
-  have hst := env.stat_le_stack
-  have hao := env.alloc_ok.2.2.1
-  obtain ⟨h8, h | ⟨b, hb, h1, h2⟩⟩ := h
-  · refine ⟨h8, .inl h, fun y hy1 hy2 hw => ?_⟩
-    rcases hw with ⟨-, hw⟩ | hw | ⟨-, hw⟩ | ⟨-, hw, -⟩
-    · omega
-    · exact hw
-    · omega
-    · omega
-  · have hk := hg.2.2.1.block b hb
-    rw [hg.1, hg.2.1] at hk
-    simp only [Hole.stop] at hk
-    refine ⟨h8, .inr ⟨by omega, by omega⟩, fun y hy1 hy2 hw => ?_⟩
-    rcases hw with ⟨hw1, -⟩ | hw | ⟨hw1, hw2⟩ | ⟨-, -, hw⟩
-    · omega
-    · exact hw
-    · omega
-    · exact hw ⟨b, hb, by simp, by simp only [Hole.Mem, Hole.stop]; omega⟩
 
 /-- **The loop's head** (label 40), `k + 1` elements left of `n = |fs|`: the registers, the allocator with the new
 block `⟨q, sz⟩` in use, the words outside the entry's write set and the saves kept, the first `n - 1 - k` elements
@@ -219,18 +149,18 @@ theorem run (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hD : L.d_ALLOCATOR.addr 
   all_goals have hlim : env.stackLimit.toNat + 80 ≤ top.toNat := by omega
   -- the empty slice: the frame, then the post
   · intro a ha
-    change (hdr (mem0 m top ret regs) (regs .x10) 0#64 8#64).getMem a = _
-    rw [hdr_keep (by omega) fun h => ha (HeapW.out h)]
+    change (vecHdr (mem0 m top ret regs) (regs .x10) 0#64 8#64).getMem a = _
+    rw [vecHdr_keep (by omega) fun h => ha (HeapW.out h)]
     exact mem0_frame (env := env) (by omega) a fun h => ha (HeapW.stack (by omega) (by rw [hpre_2]; exact h.2))
   · have h0 : fs.length = 0 := by
       have : 16 * fs.length = 0 := by rw [← hB, hc]; simp
       omega
     have hfs : fs = [] := List.eq_nil_of_length_eq_zero h0
     subst hfs
-    change ∃ h' live', AllocAt env.alloc (hdr (mem0 m top ret regs) (regs .x10) 0#64 8#64) h' live' ∧ _
-    refine ⟨g, live, allocAt_keep hM0 (fun a ha => hdr_keep (by omega) ha) fun a ha => ⟨by omega, by omega⟩,
+    change ∃ h' live', AllocAt env.alloc (vecHdr (mem0 m top ret regs) (regs .x10) 0#64 8#64) h' live' ∧ _
+    refine ⟨g, live, allocAt_keep hM0 (fun a ha => vecHdr_keep (by omega) ha) fun a ha => ⟨by omega, by omega⟩,
       ⟨fun b hb _ => hb, fun b hb hn => absurd hb hn⟩, [], rfl, by simp, ?_⟩
-    exact vecAt_hdr (es := []) (q := 8#64) (by omega) (by simp) (by simp) (BufH.nil _) (.inl rfl)
+    exact vecAt_vecHdr (es := []) (q := 8#64) (by omega) (by simp) (by simp) (BufH.nil _) (.inl rfl)
       (fun k h => absurd h (by simp))
   -- `allocate_first_fit`'s precondition
   · have := hM0.2.2.2.2.2.2
@@ -253,11 +183,11 @@ theorem run (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hD : L.d_ALLOCATOR.addr 
   all_goals
     have hfr : FrameW (AffW g.list.holes (affR L top (m.getMem (regs .x11 + 8#64) - m.getMem (regs .x11)))
       (mem0 m top ret regs)) (mem0 m top ret regs) m1 := hret1_14
-  all_goals have e48 : (top + 18446744073709551568#64).toNat = top.toNat - 48 := subK rfl (by omega)
-  all_goals have e56 : (top + 18446744073709551560#64).toNat = top.toNat - 56 := subK rfl (by omega)
-  all_goals have e64 : (top + 18446744073709551552#64).toNat = top.toNat - 64 := subK rfl (by omega)
-  all_goals have e72 : (top + 18446744073709551544#64).toNat = top.toNat - 72 := subK rfl (by omega)
-  all_goals have e80 : (top + 18446744073709551536#64).toNat = top.toNat - 80 := subK rfl (by omega)
+  all_goals have e48 : (top + 18446744073709551568#64).toNat = top.toNat - 48 := toNat_neg rfl (by omega)
+  all_goals have e56 : (top + 18446744073709551560#64).toNat = top.toNat - 56 := toNat_neg rfl (by omega)
+  all_goals have e64 : (top + 18446744073709551552#64).toNat = top.toNat - 64 := toNat_neg rfl (by omega)
+  all_goals have e72 : (top + 18446744073709551544#64).toNat = top.toNat - 72 := toNat_neg rfl (by omega)
+  all_goals have e80 : (top + 18446744073709551536#64).toNat = top.toNat - 80 := toNat_neg rfl (by omega)
   all_goals
     have hs8 : (top + 18446744073709551552#64).toNat = (top + 18446744073709551544#64).toNat + 8 := by
       rw [e64, e72]; omega
@@ -358,16 +288,16 @@ theorem run (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hD : L.d_ALLOCATOR.addr 
     have hW' : ∀ M' : MachineState, M'.code = M.code → WindowsH env top M' := fun M' h => hW.after h
     have hE14 : (m1.getMem (top + 18446744073709551544#64) + 8#64 +
         (m.getMem (regs .x11 + 8#64) - m.getMem (regs .x11)) >>> 4 <<< 4).toNat = q + 8 + 16 * fs.length := by
-      rw [hx8, BitVec.toNat_add, BitVec.toNat_add, Claim.shl4 (by rw [BitVec.toNat_ofNat]; omega), hq]
+      rw [hx8, BitVec.toNat_add, BitVec.toNat_add, shl4 (by rw [BitVec.toNat_ofNat]; omega), hq]
       simp only [BitVec.toNat_ofNat]; omega
     have hstep : (m1.getMem (top + 18446744073709551544#64) + BitVec.ofNat 64 (8 + 16 * j) + 16#64).toNat =
         q + 8 + 16 * j + 16 := by
       rw [BitVec.toNat_add, aq1]; simp only [BitVec.toNat_ofNat]; omega
-    have e8 : (top + 18446744073709551608#64).toNat = top.toNat - 8 := subK rfl (by omega)
-    have e16 : (top + 18446744073709551600#64).toNat = top.toNat - 16 := subK rfl (by omega)
-    have e24 : (top + 18446744073709551592#64).toNat = top.toNat - 24 := subK rfl (by omega)
-    have e32 : (top + 18446744073709551584#64).toNat = top.toNat - 32 := subK rfl (by omega)
-    have e40 : (top + 18446744073709551576#64).toNat = top.toNat - 40 := subK rfl (by omega)
+    have e8 : (top + 18446744073709551608#64).toNat = top.toNat - 8 := toNat_neg rfl (by omega)
+    have e16 : (top + 18446744073709551600#64).toNat = top.toNat - 16 := toNat_neg rfl (by omega)
+    have e24 : (top + 18446744073709551592#64).toNat = top.toNat - 24 := toNat_neg rfl (by omega)
+    have e32 : (top + 18446744073709551584#64).toNat = top.toNat - 32 := toNat_neg rfl (by omega)
+    have e40 : (top + 18446744073709551576#64).toNat = top.toNat - 40 := toNat_neg rfl (by omega)
     have hao := env.alloc_ok.2.2.1
     have hfreeW : ∀ (W : (Reg → Word) → MachineState → Word → Prop) (y : Word), q + 16 * j ≤ y.toNat →
         y.toNat < q + 16 * j + 16 → HeapW env live [] W regs m y := fun W y h1 h2 =>
@@ -468,7 +398,7 @@ theorem run (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hD : L.d_ALLOCATOR.addr 
         (m1.getMem (top + 18446744073709551544#64))).setMem (regs .x10 + 16#64) (BitVec.ofNat 64 fs.length) = Mf
     all_goals
       have hMfk : ∀ y : Word, ¬ ((regs .x10).toNat ≤ y.toNat ∧ y.toNat < (regs .x10).toNat + 24) →
-          Mf.getMem y = M'.getMem y := fun y hy => by rw [← hMf]; exact hdr_keep (M := M') (by omega) hy
+          Mf.getMem y = M'.getMem y := fun y hy => by rw [← hMf]; exact vecHdr_keep (M := M') (by omega) hy
       have hMs : ∀ y : Word, top.toNat - 48 ≤ y.toNat → y.toNat < top.toNat →
           Mf.getMem y = (mem0 m top ret regs).getMem y := fun y h1 h2 => by
         rw [hMfk y (by omega), hSv' y h1 h2]
@@ -499,7 +429,7 @@ theorem run (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hD : L.d_ALLOCATOR.addr 
       rw [← hMf]
       have hl : ((fs.map (beta + ·)).map Model.limbs).length = fs.length := by simp
       rw [← hl]
-      exact vecAt_hdr (by omega) (by rw [hl]; omega) (by rw [hl, hq]; omega)
+      exact vecAt_vecHdr (by omega) (by rw [hl]; omega) (by rw [hl, hq]; omega)
         (.inr ⟨by rw [hl]; omega, _, rfl, hq.symm, rfl⟩) (.inr (.inl (by rw [hl, hq]; omega)))
         fun t ht => by
           simp only [List.getElem_map]

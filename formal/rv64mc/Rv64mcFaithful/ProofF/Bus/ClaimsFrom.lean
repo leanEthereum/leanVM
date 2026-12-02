@@ -28,7 +28,6 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT AffW AffPost)
 open Rv64mc.ProofF.BytecodeNew (MemcpyGH)
-open Rv64mc.ProofF.Bus.Claim (subK disj_head)
 open Rv64mc.GenF.Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From (Link tmpl)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {need : Nat}
@@ -45,7 +44,7 @@ theorem mem0_frame {env : EnvH} {m : MachineState} {top ret : Word} {regs : Reg 
     FrameW (fun a => env.stackLimit.toNat ≤ a.toNat ∧ a.toNat < top.toNat) m (mem0 m top ret regs) := by
   have e : ∀ k, 8 ≤ k → k ≤ 40 → ∀ c : Word, c.toNat + k = 2 ^ 64 →
       env.stackLimit.toNat ≤ (top + c).toNat ∧ (top + c).toNat < top.toNat := fun k h1 h2 c hc => by
-    rw [subK hc (by omega)]; omega
+    rw [toNat_neg hc (by omega)]; omega
   unfold mem0
   exact ((((((FrameW.refl _ m).setMem (e 8 (by omega) (by omega) _ rfl)).setMem
     (e 16 (by omega) (by omega) _ rfl)).setMem (e 24 (by omega) (by omega) _ rfl)).setMem
@@ -141,10 +140,10 @@ theorem run (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hD : L.d_ALLOCATOR.addr 
   all_goals have hc1 : ColumnClaimAtH m (regs .x11 + 48#64) c1 b1 := ⟨hpre_18, hpre_19, hpre_20, hpre_21, hpre_22⟩
   all_goals clear hpre_13 hpre_14 hpre_15 hpre_16 hpre_17 hpre_18 hpre_19 hpre_20 hpre_21 hpre_22
   all_goals clear hpre_27 hpre_28 hpre_29 hpre_30 hpre_31 hpre_32
-  all_goals have e40 : (top + 18446744073709551576#64).toNat = top.toNat - 40 := subK rfl (by omega)
-  all_goals have e48 : (top + 18446744073709551568#64).toNat = top.toNat - 48 := subK rfl (by omega)
-  all_goals have e56 : (top + 18446744073709551560#64).toNat = top.toNat - 56 := subK rfl (by omega)
-  all_goals have e64 : (top + 18446744073709551552#64).toNat = top.toNat - 64 := subK rfl (by omega)
+  all_goals have e40 : (top + 18446744073709551576#64).toNat = top.toNat - 40 := toNat_neg rfl (by omega)
+  all_goals have e48 : (top + 18446744073709551568#64).toNat = top.toNat - 48 := toNat_neg rfl (by omega)
+  all_goals have e56 : (top + 18446744073709551560#64).toNat = top.toNat - 56 := toNat_neg rfl (by omega)
+  all_goals have e64 : (top + 18446744073709551552#64).toNat = top.toNat - 64 := toNat_neg rfl (by omega)
   all_goals have hx2 : top.toNat ≤ (regs .x10).toNat := by rw [← hpre_2]; exact hpre_6
   all_goals have hx2' : top.toNat ≤ (regs .x11).toNat := by rw [← hpre_2]; exact hpre_9
   -- `allocate_first_fit`'s precondition
