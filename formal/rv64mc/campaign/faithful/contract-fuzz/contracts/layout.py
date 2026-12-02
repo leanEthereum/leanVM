@@ -316,6 +316,8 @@ class SpecExtendFormC(Contract):
             return 'slice meets header'
         if any(b not in live or b in own or not apart(a, 24, b) for b in sbs):
             return 'source blocks'
+        if any(b not in live or b in own or not apart(a, 24, b) for b in ebs):
+            return 'element blocks'
         if any(b not in live for b in own):
             return 'own not live'
         c.pre_data = (fs, src, own, ebs, live, e.peek(a))

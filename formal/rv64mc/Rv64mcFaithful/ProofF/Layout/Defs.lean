@@ -81,13 +81,16 @@ block in use that the call does not own. -/
 def SrcH (live own : List Hole) (sp : Word) (a n : Nat) : Prop := n = 0 ∨ HdrH live own sp a n
 
 /-- **`spec_extend`'s precondition**: the vector `fs` at `a0` (its header where `HdrH` says), owning its buffer
-`own` (`oldBlocks`, the only block the call may free) and its elements' blocks `ebs`; the source slice `src` from
+`own` (`oldBlocks`, the only block the call may free) and its elements' blocks `ebs`, in use, not owned and apart
+from the header; the source slice `src` from
 `a1` to `a2`, where `SrcH` says, apart from the header, its blocks in use and not owned. -/
 def SpecExtendPre (fs src : List Form) (ebs : List Hole) (live own : List Hole) (_τ : Nat) (regs : Reg → Word)
     (m : MachineState) : Prop :=
   HdrH live own (regs .x2) (regs .x10).toNat GenF.Layouts.Vec.byteSize ∧
     own = oldBlocks (memNat m (regs .x10).toNat) (memNat m ((regs .x10).toNat + 8)) GenF.Layouts.Form.byteSize ∧
     FormsAtH m (regs .x10) fs (own ++ ebs) ∧
+    (∀ b ∈ ebs, b ∈ live ∧ b ∉ own ∧
+      ((regs .x10).toNat + GenF.Layouts.Vec.byteSize ≤ b.addr ∨ b.stop ≤ (regs .x10).toNat)) ∧
     (regs .x12).toNat = (regs .x11).toNat + GenF.Layouts.Form.byteSize * src.length ∧
     SrcH live own (regs .x2) (regs .x11).toNat (GenF.Layouts.Form.byteSize * src.length) ∧
     ((regs .x10).toNat + GenF.Layouts.Vec.byteSize ≤ (regs .x11).toNat ∨ (regs .x12).toNat ≤ (regs .x10).toNat) ∧
