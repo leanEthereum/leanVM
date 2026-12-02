@@ -5,6 +5,7 @@ public import X86.Auto.ADSAsm
 public import X86.Auto.ADSCalls
 public import X86.Auto.ADSCuts
 public import X86.Auto.ADSDefs
+public import X86.Auto.ADSEnt
 public import X86.Auto.ADSInvBase
 public import X86.Auto.ADSInvc158
 public import X86.Auto.ADSInvc239
