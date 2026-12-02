@@ -40,13 +40,11 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 /-- A leanXMSS key and a message it signed, at a leaf index the claim does not record. -/
 abbrev LeanXmssClaim : Type := HashSig.PublicKey × HashSig.Message
 
-/-- A leanSPHINCS key and a message it signed. -/
 abbrev LeanSphincsClaim : Type := Sphincs.PublicKey × HashSig.Message
 
 /-- **A DA claim**: a blob matrix's commitment and the membership challenge whose dual codeword
 its rows are orthogonal to. A statement carries the claim's digest (`daClaimDigest`). -/
 structure DaClaim where
-  /-- The commitment to the matrix's codewords. -/
   daRoot : Digest256
   /-- The membership challenge `z`, which the guest program reads as a hint (`da_challenge`,
   `lean_ethereum.py`); the deployed outer verifier derives it from the root
@@ -57,16 +55,11 @@ structure DaClaim where
 /-- A node's claims: leanXMSS claims, leanSPHINCS claims, and its DA digest: a DA claim's
 `daClaimDigest`, or `zeroDigest` without one. -/
 structure NodeClaims where
-  /-- The leanXMSS claims. -/
   xmss : List LeanXmssClaim
-  /-- The leanSPHINCS claims. -/
   sphincs : List LeanSphincsClaim
-  /-- The DA digest. -/
   daDigest : Digest256
 
-/-- A node's statement: its claims and its deferred claim. -/
 structure NodeStatement where
-  /-- Its signature and DA claims. -/
   claims : NodeClaims
   /-- The claim on the bytecode it defers to its parent: its value at a point. -/
   deferredClaim : BytecodeClaim
@@ -82,8 +75,6 @@ def claimBytes {PublicKey : Type} (publicKeyBytes : PublicKey → List UInt8)
     (claim : PublicKey × HashSig.Message) : List UInt8 :=
   publicKeyBytes claim.1 ++ HashSig.littleEndianBytes 32 claim.2
 
-/-- The bytes `claimListDigest publicKeyBytes claims` hashes: the claims' bytes one after the
-other. -/
 def claimListPreimage {PublicKey : Type} (publicKeyBytes : PublicKey → List UInt8)
     (claims : List (PublicKey × HashSig.Message)) : List UInt8 :=
   claims.flatMap (claimBytes publicKeyBytes)
@@ -131,7 +122,6 @@ open LeanVM.Parameters
 
 /-- What holds a DA claim: a matrix of codewords. -/
 structure MatrixWitness where
-  /-- The codewords, one per row, their symbols in `E`. -/
   rows : List (List E)
 
 end LeanVM.Da
@@ -141,32 +131,21 @@ namespace LeanVM.Node
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
-/-- A child of a node: its statement, its proof, and what the proof claims of the bytecode. -/
 structure Child where
-  /-- The child's node statement. -/
   statement : NodeStatement
   /-- The claim on the bytecode its proof makes. -/
   freshClaim : BytecodeClaim
-  /-- Its proof. -/
   proof : Proof
 
-/-- What a node holds its statement by: its children, its raw signatures with the claims they
-sign, the blob matrix it checks directly with the DA claim it opens (if any), and the batching's
-hints. -/
 structure NodeWitness where
-  /-- The children. -/
   children : List Child
-  /-- The raw leanXMSS signatures, each with the claim it signs. -/
   xmssSignatures : List (LeanXmssClaim × LeanXmss.Signature)
-  /-- The raw leanSPHINCS signatures, each with the claim it signs. -/
   sphincsSignatures : List (LeanSphincsClaim × Sphincs.Signature)
   /-- The blob matrix the node checks directly, with the DA claim it opens. -/
   daMatrix : Option (DaClaim × Da.MatrixWitness)
   /-- The prover's part of the batching of the children's deferred claims. -/
   batchingHints : BatchingHints
 
-/-- What the node batches of each child under `iv`: its public input, its proof's claim and its
-statement's deferred claim. -/
 def NodeWitness.childClaims (witness : NodeWitness) (iv : Digest256) : List ChildClaims :=
   witness.children.map fun child ↦
     ⟨statementDigest iv child.statement, child.freshClaim, child.statement.deferredClaim⟩
@@ -240,8 +219,6 @@ def ChildrenProven (bytecode : List K) (iv : Digest256) (witness : NodeWitness) 
     verifyDeferred bytecode iv (statementDigest iv child.statement) child.freshClaim
       child.proof = true
 
-/-- **The deferred claim batches the children's**: the zero point without children, else `batch`'s
-output on the children's claims, with points of `log₂ |bytecode|` coordinates. -/
 def DeferredClaimBatched (bytecode : List K) (iv : Digest256) (statement : NodeStatement)
     (witness : NodeWitness) : Prop :=
   if witness.children = [] then statement.deferredClaim.HasZeroPoint bytecode
@@ -262,9 +239,7 @@ def NodeRelation (bytecode : List K) (iv : Digest256) (statement : NodeStatement
 structure Decoding where
   /-- The IV of the statement's digest. -/
   iv : Digest256
-  /-- The node statement. -/
   statement : NodeStatement
-  /-- Its witness. -/
   witness : NodeWitness
 
 /-- **The candidate collisions** of two statements' digests: the pairs of inputs of the three
@@ -278,7 +253,6 @@ def collisionCandidates (iv : Digest256) (statement : NodeStatement) (iv' : Dige
     (claimListPreimage Sphincs.PublicKey.toBytes statement.claims.sphincs,
       claimListPreimage Sphincs.PublicKey.toBytes statement'.claims.sphincs)]
 
-/-- **A Keccak-256 collision**: two different inputs with one digest. -/
 def Collides (input input' : List UInt8) : Prop := input ≠ input' ∧ keccak256 input = keccak256 input'
 
 /-- **The statement's digest binds the IV and the statement**: two statements whose deferred
@@ -292,7 +266,6 @@ def StatementDigestBinds : Prop :=
     (iv = iv' ∧ statement = statement') ∨
       ∃ p ∈ collisionCandidates iv statement iv' statement', Collides p.1 p.2
 
-/-- The Fiat-Shamir IV of the guest's bytecode, under which its proofs are made. -/
 abbrev deployedIv (guest : LeanIsaProgram) : Digest256 := fiatShamirIv (bytecodeWords guest)
 
 end LeanVM.Node
@@ -318,16 +291,12 @@ namespace LeanVM.Guest.Batch
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
 open scoped ENNReal
 
-/-- Each child's fresh and carried bytecode claims hold. -/
 def ChildBytecodeClaimsHold (bytecode : List K) (children : List ChildClaims) : Prop :=
   ∀ child ∈ children, child.freshClaim.HoldsWithShape bytecode ∧ child.carriedClaim.HoldsWithShape bytecode
 
-/-- A batching adversary: children and hints. -/
 abbrev BatchingAdversary : Type :=
   OracleComp Common.RandomPermutationOracles (List ChildClaims × BatchingHints)
 
-/-- **The batching game**: the adversary's children and hints, then `batchWith` over `π` on them,
-for the guest program's bytecode; the children and the claim deferred. -/
 def batchingGame (adversary : BatchingAdversary) :
     OracleComp Common.RandomPermutationOracles (List ChildClaims × Option BytecodeClaim) := do
   let (children, hints) ← adversary
@@ -385,8 +354,6 @@ instance : Encode NodeWitness := .via fun w ↦
   (w.children, w.xmssSignatures, w.sphincsSignatures, w.daMatrix, w.batchingHints)
 instance : Encode Decoding := .via fun d ↦ (d.iv, d.statement, d.witness)
 
-/-- **The decoder's input**: the program and its execution (the memory's log-size `κ`, its `2^κ`
-words, the steps). -/
 def encodeGuestWitnessDecoderInput (program : Semantics.LeanIsaProgram)
     (execution : Execution program) : List ℕ :=
   encode program ++ encode execution
@@ -407,10 +374,6 @@ def ExplainsPublicInput (input : PublicInput) (decoding : Decoding) : Prop :=
     NodeRelation (bytecodeWords Guest.guestProgram) decoding.iv decoding.statement
       decoding.witness
 
-/-- **The guest decoder's budget** on an execution of `steps` steps on a memory of `2^κ` words:
-the most the decoder's run may cost, in the machine's price, `2^18·steps + 2^22·2^κ + 2^35`. Its
-constants are the deployed guest program's, and `program` is only ever
-`LeanVM.Guest.guestProgram`. -/
 def guestWitnessDecoderBudget {program : LeanIsaProgram} (execution : Execution program) : ℕ :=
   2 ^ 18 * execution.stepCount + 2 ^ 22 * 2 ^ execution.logMemorySize + 2 ^ 35
 

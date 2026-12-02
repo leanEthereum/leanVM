@@ -48,8 +48,6 @@ def tablePhase (layout : Layout) (bus : BusResult) : VerifierProgram (List (List
   let target := dot formPowers bus.totals
   tableSumcheck layout.tableLogHeights bus.forms constraintPowers formPowers bus.point target
 
-/-- The tables' column claims: each table's evaluations at its point, on the table's global
-columns. -/
 def tableColumnClaims (evaluations : List (List E × List E)) : List ColumnClaim :=
   (globalColumnBases.zip evaluations).flatMap fun (base, point, values) ↦
     values.zipIdx.map fun (value, column) ↦ ⟨base + column, point, value⟩
@@ -114,8 +112,6 @@ def verifyExecution (bytecodeValue : List K → List E → E → VerifierProgram
 
 /-! ### The fixed polynomial's value -/
 
-/-- The deployed verifier's check of the fixed polynomial: its value at the point is the claimed
-value. -/
 def computedBytecodeValue (words : List K) (point : List E) (value : E) : VerifierProgram Unit :=
   VerifierProgram.require (multilinearEval (words.map ofK) point = value)
 
@@ -136,13 +132,10 @@ def claimedBytecodeValue (claim : BytecodeClaim) (_ : List K) (point : List E) (
 
 /-! ### The programs -/
 
-/-- **The leanVM verifier program**: `verifyExecution` with the fixed polynomial evaluated,
-accepting when every step passes. -/
 def leanVmVerifierProgram (bytecode : List K) (publicInput : Digest256) : VerifierProgram Bool := do
   verifyExecution computedBytecodeValue bytecode publicInput
   return true
 
-/-- The verifier program with the fixed polynomial's claimed point and value held to `claim`. -/
 def deferringVerifierProgram (claim : BytecodeClaim) (bytecode : List K) (publicInput : Digest256) :
     VerifierProgram Bool := do
   verifyExecution (claimedBytecodeValue claim) bytecode publicInput
@@ -150,7 +143,6 @@ def deferringVerifierProgram (claim : BytecodeClaim) (bytecode : List K) (public
 
 /-! ### The seed and the compiled verifier -/
 
-/-- The proof system's version tag, as bytes. -/
 def versionTag : Bytes := "leanvm-v1".toUTF8.toList
 
 section Hash
@@ -171,7 +163,6 @@ def spongeSeedWith (bytecode : List K) (publicInput : Digest256) : m KeccakState
   let fiatShamirIv ← fiatShamirIvWith π bytecode
   π (seedInput fiatShamirIv publicInput)
 
-/-- The compiled verifier over the permutation `π`: the program run on the proof from the seed. -/
 def verifyWith (bytecode : List K) (publicInput : Digest256) (proof : Proof) : m Bool := do
   let seed ← spongeSeedWith π bytecode publicInput
   runProof π (leanVmVerifierProgram bytecode publicInput) seed proof
@@ -186,11 +177,9 @@ def verifyDeferredWith (bytecode : List K) (iv publicInput : Digest256) (claim :
 
 end Hash
 
-/-- The deployed IV, over Keccak-f[1600]. -/
 def fiatShamirIv (bytecode : List K) : Digest256 :=
   Id.run (fiatShamirIvWith (m := Id) keccakF1600 bytecode)
 
-/-- The deployed deferring verifier, over Keccak-f[1600]. -/
 def verifyDeferred (bytecode : List K) (iv publicInput : Digest256) (claim : BytecodeClaim)
     (proof : Proof) : Bool :=
   Id.run (verifyDeferredWith (m := Id) keccakF1600 bytecode iv publicInput claim proof)
@@ -220,8 +209,6 @@ namespace LeanVM.Protocol.Verifier
 
 open LeanVM.Parameters LeanVM.Protocol.Compile
 
-/-- The announced layout and rate exponent of a stream, read by the program's own
-`readAnnouncedSizes` (`runPure`). -/
 def announcedLayoutAndRate (bytecode : List K) (stream : List E) : Option (Layout × ℕ) :=
   (runPure (readAnnouncedSizes bytecode) ⟨⟨default, [], none⟩, stream, [], []⟩).map (·.1)
 

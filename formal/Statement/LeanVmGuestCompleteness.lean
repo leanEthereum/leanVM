@@ -27,13 +27,10 @@ child's stack log at most `30` and rate in `[1, 4]` (`readAnnouncedSizes`), a bl
 `LeanDa.maxRows` rows (`MatrixWitness.Opens`), and the declared claims at most the claims held
 (`SignatureClaimsHeld`). -/
 structure DeployedLimits (statement : NodeStatement) (witness : NodeWitness) : Prop where
-  /-- At most `2^17` claims in the children's lists, in all. -/
   atMost2Pow17ChildClaims :
     (witness.children.map fun child ↦
       child.statement.claims.xmss.length + child.statement.claims.sphincs.length).sum ≤ 2 ^ 17
-  /-- At most `2048` raw leanXMSS signatures. -/
   atMost2048Xmss : witness.xmssSignatures.length ≤ 2048
-  /-- At most `512` raw leanSPHINCS signatures. -/
   atMost512Sphincs : witness.sphincsSignatures.length ≤ 512
 
 /-! ## The guest program's completeness -/

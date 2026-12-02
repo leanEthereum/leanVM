@@ -67,8 +67,6 @@ def extRow : List K → List E
   | c0 :: c1 :: rest => E.ofLimbs c0 c1 :: extRow rest
   | _ => []
 
-/-- The layers of `subspaceRoots`: square-and-shift the layer by the last root, pop the next
-root. -/
 def subspaceRootsAux : ℕ → K → List K → List K
   | 0, _, _ => []
   | n + 1, last, layer =>
@@ -98,7 +96,6 @@ def novelBasis (what : List K) (count : ℕ) : List K :=
   (what.foldl (fun basis value ↦
     if count ≤ basis.length then basis else basis ++ basis.map (· * value)) [1]).take count
 
-/-- `P(x) = Σ_c p_c·X_c(x)`, in the novel basis. -/
 def novelEval (coefficients : List E) (what : List K) : E :=
   sumE (List.zipWith (fun p b ↦ p * ofK b) coefficients (novelBasis what coefficients.length))
 
@@ -109,7 +106,6 @@ structure FoldRound where
   /-- `β`, the combiner's coefficient of `X`. -/
   beta : E
 
-/-- One fold of `foldRow`: adjacent lanes `(f, g)` become `g + (α + β·x)·f`. -/
 def foldLanes (x : K) (round : FoldRound) : List E → List E
   | f :: g :: rest => (g + (round.alpha + round.beta * ofK x) * f) ::
     foldLanes x round rest
@@ -144,11 +140,9 @@ structure GluedClaim where
 /-- The running state of `verifyWhir`: the running `claim`, every fold round's `α` so far, and
 the glued claims so far. -/
 structure WhirState where
-  /-- `claim`: the running claim. -/
   claim : E
   /-- `alphas`: every fold round's `α` so far, the coordinates the weight is folded at. -/
   alphas : List E
-  /-- `glued`: the glued claims so far. -/
   glued : List GluedClaim
 
 /-- One fold round: the four scalars `u0, w, c0, c1`
@@ -166,7 +160,6 @@ def foldRound (s : WhirState) : VerifierProgram (WhirState × FoldRound) := do
     alpha * beta * (c0 + c1)
   return ({ s with claim := claim, alphas := s.alphas ++ [alpha] }, ⟨alpha, beta⟩)
 
-/-- A level's fold rounds, in order. -/
 def foldRounds : ℕ → WhirState → VerifierProgram (WhirState × List FoldRound)
   | 0, s => return (s, [])
   | n + 1, s => do

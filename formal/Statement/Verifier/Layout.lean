@@ -34,7 +34,6 @@ lanes and the state after every `keccakDepth` rounds but the last, a lane per sl
 slots left over the `KECCAK` table's own first committed columns (`keccakSlot`). -/
 def qkeccak : ℕ := 4
 
-/-- A `K` word's bits. -/
 def kBits : ℕ := 64
 
 /-- The Keccak reduction commits a step's state every `12` rounds. -/
@@ -43,7 +42,6 @@ def keccakDepth : ℕ := 12
 /-- The segments of a permutation's `24` rounds, `keccakDepth` rounds each. -/
 def keccakSegments : ℕ := 24 / keccakDepth
 
-/-- The bits of a segment index. -/
 def keccakSegmentBits : ℕ := log2Ceil keccakSegments
 
 /-- The bits of a `q_keccak` slot index, for `25` lanes in each of `keccakSegments` states: lane
@@ -54,21 +52,17 @@ def qkeccakSlotBits : ℕ := log2Ceil (25 * keccakSegments)
 /-- The Keccak reduction is sized for at least one block of `512` steps. -/
 def keccakMinStepsLog : ℕ := 9
 
-/-- A state's bits, `64 · 25`. -/
 def keccakBits : ℕ := 1600
 
 /-- A bit position is `z + 64 · lane`, in a cube of `2^11`. -/
 def keccakLocalBits : ℕ := 11
 
-/-- The bits of a lane's index, `25 ≤ 2^5`. -/
 def keccakLaneBits : ℕ := 5
 
-/-- The bus separators of the state, memory and bytecode tuples. -/
 def sepState : E := 1
 def sepMem : E := gen
 def sepBytecode : E := gen ^ 2
 
-/-- The opcodes' numbers: `XOR`, `MUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`. -/
 def opXor : ℕ := 0
 def opMul : ℕ := 1
 def opSet : ℕ := 2
@@ -111,44 +105,34 @@ def stackOffsets (sizes : List ℕ) : List ℕ × ℕ :=
 /-- A polynomial of degree at most two in a table's columns: monomial (sorted column indices) to
 coefficient, in insertion order (a form's value does not depend on the order). -/
 structure Form where
-  /-- The monomials, each with its coefficient. -/
   terms : List (List ℕ × E) := []
   deriving Inhabited
 
-/-- Add `c` into the coefficient of `m`, appending the monomial if it is new. -/
 def addTerm : List (List ℕ × E) → List ℕ → E → List (List ℕ × E)
   | [], m, c => [(m, 0 + c)]
   | (m', c') :: rest, m, c =>
     if m' = m then (m', c' + c) :: rest else (m', c') :: addTerm rest m c
 
-/-- Add `weight · other`. -/
 def Form.addScaled (f other : Form) (weight : E) : Form :=
   ⟨other.terms.foldl (fun acc t ↦ addTerm acc t.1 (weight * t.2)) f.terms⟩
 
-/-- The sum of two forms. -/
 def Form.add (f g : Form) : Form := f.addScaled g 1
 
-/-- The sum of the forms; the empty sum is the zero polynomial. -/
 def Form.sum (forms : List Form) : Form := forms.foldl Form.add {}
 
-/-- The form's value: `Σ c · Π column(i)` over the terms. -/
 def Form.evaluate (f : Form) (column : ℕ → E) : E :=
   sumE (f.terms.map fun t ↦ t.1.foldl (fun acc i ↦ acc * column i) t.2)
 
-/-- The constant `value`. -/
 def Form.const (value : E) : Form := ⟨[([], value)]⟩
 
-/-- `g^exponent · x_index`. -/
 def Form.col (index : ℕ) (exponent : ℕ := 0) : Form := ⟨[([index], gpow exponent)]⟩
 
-/-- `g^exponent · x_a · x_b`. -/
 def Form.prod (a b : ℕ) (exponent : ℕ := 0) : Form := ⟨[([min a b, max a b], gpow exponent)]⟩
 
 /-! ### Flushes -/
 
 /-- A table's bus flushes: the tuples it pushes and pulls, in pairs. -/
 structure Flushes where
-  /-- The tuples pushed. -/
   push : List (List Form) := []
   /-- The tuples pulled, each paired with the push at its position. -/
   pull : List (List Form) := []
@@ -156,7 +140,6 @@ structure Flushes where
 
 namespace Flushes
 
-/-- Add a push and the pull paired with it. -/
 def pair (f : Flushes) (push pull : List Form) : Flushes := ⟨f.push ++ [push], f.pull ++ [pull]⟩
 
 /-- The state flush: pull the state `(pc, fp)`, push the next state `(npc, nfp)`. -/
@@ -167,7 +150,6 @@ def stateDerived (f : Flushes) (pc fp : ℕ) (npc nfp : Form) : Flushes :=
 def stateStep (f : Flushes) (pc fp : ℕ) : Flushes :=
   f.stateDerived pc fp (Form.col pc 1) (Form.col fp)
 
-/-- A pull at `count` and a push at `counter`, the same otherwise. -/
 def counted (f : Flushes) (pre : List Form) (counter : Form) (count : ℕ) (suffix : List Form) :
     Flushes :=
   f.pair (pre ++ [counter] ++ suffix) (pre ++ [Form.col count] ++ suffix)
@@ -206,15 +188,12 @@ def arithColumns : List String :=
   ["pc", "fp", "o_a", "o_b", "o_c", "va_0", "va_1", "vb_0", "vb_1", "cnt_a", "cnt_b", "cnt_c",
     "cnt_bc"]
 
-/-- The `SET` table's columns. -/
 def setColumns : List String := ["pc", "fp", "o", "k_0", "k_1", "cnt", "cnt_bc"]
 
-/-- The `DEREF` table's columns. -/
 def derefColumns : List String :=
   ["pc", "fp", "o1", "o2", "o3", "f_pc", "f_fp", "ptr", "v3_0", "v3_1", "cnt_ptr", "cnt_target",
     "cnt_local", "cnt_bc"]
 
-/-- The `JUMP` table's columns. -/
 def jumpColumns : List String :=
   ["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc", "v_fp", "cnt_c", "cnt_d", "cnt_f", "cnt_bc",
     "w", "b"]
@@ -226,7 +205,6 @@ def decimalNumeral (n : ℕ) : String :=
   else if n < 100 then (Char.ofNat (48 + n / 10)).toString ++ (Char.ofNat (48 + n % 10)).toString
   else toString n
 
-/-- The names of the `25` lanes of a state, with a prefix: `prefix_0, …, prefix_24`. -/
 def laneNames (namePrefix : String) : List String :=
   (List.range 25).map fun l ↦ namePrefix ++ "_" ++ decimalNumeral l
 
@@ -241,16 +219,12 @@ def keccakColumns : List String :=
     "odd_out", "out_two", "out_all", "free"] ++ laneNames "in" ++ laneNames "out" ++
     (List.range 26).map (fun c ↦ "cnt_" ++ decimalNumeral c) ++ ["cnt_bc"]
 
-/-- The local column of input lane `0`. -/
 def keccakIn : ℕ := columnIndexByName keccakColumns "in_0"
 
-/-- The local column of output lane `0`. -/
 def keccakOut : ℕ := columnIndexByName keccakColumns "out_0"
 
-/-- The local column of the first read count. -/
 def keccakCnt : ℕ := columnIndexByName keccakColumns "cnt_0"
 
-/-- The slots of `q_keccak` the states take, `25` lanes for each segment. -/
 def qkeccakSlots : ℕ := 25 * keccakSegments
 
 /-- The slots of `q_keccak` left over, `2^qkeccakSlotBits - qkeccakSlots`, which carry
@@ -345,7 +319,6 @@ def flushesJump : Flushes :=
   let f := f.memoryCols (Form.prod fp (c "o_d")) (c "cnt_d") [c "v_pc"]
   f.memoryCols (Form.prod fp (c "o_f")) (c "cnt_f") [c "v_fp"]
 
-/-- The `JUMP` table's constraints: `b + cond·w` and `cond·(b + 1)`. -/
 def jumpConstraints (columns : List E) : List E :=
   let c := columnIndexByName jumpColumns
   let condition := columns.getD (c "v_cond") 0
@@ -408,21 +381,17 @@ def flushesKeccak : Flushes :=
 structure Table where
   /-- Its opcode, also its index in `tables`. -/
   opcode : ℕ
-  /-- Its columns' names, in order. -/
   columns : List String
-  /-- Its bus flushes. -/
   flushes : Flushes
   /-- Its constraints, as a function of a row's evaluations. -/
   constraints : List E → List E := fun _ ↦ []
   deriving Inhabited
 
-/-- The number of columns. -/
 def Table.width (t : Table) : ℕ := t.columns.length
 
 /-- The number of constraints, read off the zero row. -/
 def Table.nConstraints (t : Table) : ℕ := (t.constraints (List.replicate t.width 0)).length
 
-/-- The columns whose name starts with `cnt`. -/
 def Table.countColumns (t : Table) : List ℕ :=
   (t.columns.zipIdx.filter fun (name, _) ↦ name.startsWith "cnt").map (·.2)
 
@@ -444,7 +413,6 @@ def Table.padding (t : Table) : List E :=
       eOfNat (Keccak.lane output (i - keccakOut)).toNat
     else 0
 
-/-- Each table's width. -/
 def tableWidths : List ℕ := tables.map Table.width
 
 /-- Each table's first global column. -/
@@ -475,9 +443,7 @@ placements, and the table blocks', in the side's block order. -/
 structure BusLayout where
   /-- The log-size of the stacked leaf cube. -/
   depth : ℕ
-  /-- The framework blocks' placements. -/
   framework : List Placement
-  /-- The table blocks' placements, in the side's block order. -/
   tables : List Placement
 
 /-- A side's layout: its framework blocks, of log-sizes `frameworkLogRows`, and its table
@@ -496,7 +462,6 @@ structure ColumnClaim where
   column : ℕ
   /-- The point, over the column's own variables. -/
   point : List E
-  /-- The claimed value. -/
   value : E
   deriving Inhabited
 
@@ -511,13 +476,9 @@ structure Layout where
   logMemory : ℕ
   /-- The bytecode's log-size, in tuples of `2^busBits` words. -/
   logBytecode : ℕ
-  /-- The bytecode's words. -/
   bytecode : List K
-  /-- The push side's blocks. -/
   push : List BusBlock
-  /-- The pull side's blocks. -/
   pull : List BusBlock
-  /-- The count side's blocks. -/
   count : List BusBlock
   /-- Every global column's placement; `none` for a `KECCAK` output lane. -/
   placements : List (Option Placement)
@@ -555,7 +516,6 @@ def keccakSlot (column : ℕ) : Option ℕ :=
     keccakSlotOf (column - globalColumnBases.getD opKeccak 0)
   else none
 
-/-- The global columns of the `KECCAK` output lanes, in lane order. -/
 def keccakOutputColumns : List ℕ :=
   (List.range 25).map (globalColumnBases.getD opKeccak 0 + keccakOut + ·)
 

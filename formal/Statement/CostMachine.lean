@@ -36,7 +36,6 @@ the carry-less product (as polynomials over `GF(2)`), `<` (`1` or `0`). -/
 inductive Op where
   | add | sub | mul | div | and | xor | shiftLeft | shiftRight | carrylessMultiply | lessThan
 
-/-- An operation's result. -/
 def Op.eval : Op → ℕ → ℕ → ℕ
   | .add, a, b => a + b
   | .sub, a, b => a - b
@@ -58,7 +57,6 @@ def Op.price (o : Op) (a b : ℕ) : ℕ :=
   | .mul | .div | .carrylessMultiply => max (limbs (o.eval a b)) (limbs a * limbs b)
   | _ => max (limbs (o.eval a b)) (max (limbs a) (limbs b))
 
-/-- The instructions. -/
 inductive Instruction where
   /-- `m[d] := n`. -/
   | const (d n : ℕ)
@@ -75,7 +73,6 @@ inductive Instruction where
   /-- Output `m[v]`. -/
   | output (v : ℕ)
 
-/-- A program: its instructions. -/
 abbrev Program := List Instruction
 
 /-- The machine's state: the program counter, the memory, the input left, the output so far, the
@@ -87,7 +84,6 @@ structure State where
   output : List ℕ
   cost : ℕ
 
-/-- `m[d] := v` at price `c`, `pc` advanced. -/
 def State.assign (s : State) (d v c : ℕ) : State :=
   { s with pc := s.pc + 1, m := Function.update s.m d v, cost := s.cost + c }
 
@@ -108,14 +104,12 @@ def run (program : Program) : (fuel : ℕ) → State → Option State
     | none => some s
     | some i => run program n (i.step s)
 
-/-- The numbers an instruction is written with. -/
 def Instruction.numbers : Instruction → List ℕ
   | .const d n => [d, n]
   | .op _ d a b => [d, a, b]
   | .load d a | .store d a | .jumpIf d a => [d, a]
   | .input d | .output d => [d]
 
-/-- A program's size: the limbs of the numbers it is written with. -/
 def Program.size (program : Program) : ℕ :=
   ((program.flatMap Instruction.numbers).map limbs).sum
 
@@ -140,14 +134,11 @@ then its elements; a function on `Fin n`, its values in order (its length is in 
 other type is encoded as one of these (`Encode.via`): a structure as the tuple of its fields, a
 choice among constructors as the constructor's index and its fields. -/
 
-/-- A machine encoding of `α`. -/
 class Encode (α : Type) where
-  /-- The numbers of `a`. -/
   encode : α → List ℕ
 
 export Encode (encode)
 
-/-- The encoding of `α` as that of `f a`. -/
 abbrev Encode.via {α β : Type} [Encode β] (f : α → β) : Encode α := ⟨fun a ↦ encode (f a)⟩
 
 open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile
@@ -186,12 +177,9 @@ instance : Encode PublicInput := .via (·.lanes)
 instance : Encode Semantics.LeanIsaProgram := ⟨fun p ↦ encode p.logSize ++ encode p.instructions⟩
 instance : Encode Opening := .via fun o ↦ (o.leafIndex, o.leaf, o.path)
 instance : Encode Proof := .via fun π ↦ (π.stream, π.openings)
-/-- An execution: its memory's log-size `κ`, its `2^κ` words, its steps. -/
 instance {program : Semantics.LeanIsaProgram} : Encode (Execution program) :=
   ⟨fun t ↦ encode t.logMemorySize ++ encode t.memory ++ encode t.stepCount⟩
 
-/-- **The extractor's input**: the program, the public input, the transcript's permutation
-queries, the proof. -/
 def encodeLeanVmKnowledgeExtractorInput (program : Semantics.LeanIsaProgram) (input : PublicInput)
     (transcript : OracleQueryLog) (proof : Proof) : List ℕ :=
   encode program ++ encode input ++ encode (permutationQueries transcript) ++ encode proof
@@ -208,16 +196,9 @@ def decodeExecution (program : Semantics.LeanIsaProgram) : List ℕ → Option (
 
 /-! ## The extractor's budget -/
 
-/-- **The extractor's budget**, for a proof announcing a stack of `2^μ` elements
-(`stackLog = μ`) and a transcript of `N = permutationQueryCount` permutation queries: the most the
-extractor's run may cost, in the machine's price, `2^35 + μ·2^(μ + 21) + 2^18·N`. `lean_vm`
-proves the compiled extractor's price within it on a transcript of at most `2^128` permutation
-queries and a proof the verifier can accept. -/
 def leanVmKnowledgeExtractorBudget (stackLog permutationQueryCount : ℕ) : ℕ :=
   2 ^ 35 + stackLog * 2 ^ (stackLog + 21) + 2 ^ 18 * permutationQueryCount
 
-/-- The stack log-size a proof of `program` announces (`Verifier.announcedLayoutAndRate`), `0` if
-it announces none. -/
 def announcedStackLog (program : Semantics.LeanIsaProgram) (proof : Protocol.Compile.Proof) : ℕ :=
   ((Protocol.Verifier.announcedLayoutAndRate (bytecodeWords program) proof.stream).map
     (·.1.stackLog)).getD 0
