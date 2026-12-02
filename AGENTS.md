@@ -39,7 +39,7 @@ Everything else exists once, leaves first:
 - `bindings/`: language bindings of the schemes and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
 - `doc/leanvm/`: the LaTeX spec. `cd doc/leanvm && latexmk -pdf main.tex` builds into the gitignored `.build/` (delete it if latexmk fails oddly). Sections `body/01` to `10`, annexes `a` (ring switching), `b` (PCS), `c` (Keccak GKR), `d` (NTT). Run `make-drafts.sh` after adding, renaming or renumbering a section.
 - `doc/lean_xmss/`, `doc/lean_sphincs/`: the schemes' specs.
-- `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). `formal/Statement/` holds what is proved, `formal/LIMITATIONS.md` what is not, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`).
+- `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). `formal/Statement/` holds what is proved, `formal/LIMITATIONS.md` what is not, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`). `formal/lean_circuit/` proves leanCircuit's leaves over the Clean circuits (`crates/lean_circuit/clean`), its statements in `formal/lean_circuit/LeanCircuitFormal/Spec/`.
 
 Rules:
 
@@ -55,6 +55,7 @@ Rules:
 - **Anything that breaks old proofs or signatures**: `PROTOCOL_VERSION` (`CONTRIBUTING.md`, "Versions").
 - **A protocol change**: both prover trees, the three verifiers, `formal/`. An optimization: experimental alone.
 - **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs, the executor (both trees' `cpu/execute.rs`, in `formal/Statement/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Statement/LeanVmGuestProver.lean`'s `honestPushes`), the wire encoding in `formal/lean_vm/LeanVM/Wire/Encoding.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
+- **The Clean circuits (`crates/lean_circuit/clean`) or `verifier::circuit`**: `formal/lean_circuit` in the same PR, its proofs and its Lean circuit verifier (`Spec/Verifier*.lean`, checked against the Rust by `formal/lean_circuit/scripts/vectors.sh`). A change made for provability keeps `generate.sh`'s artifacts byte-identical.
 - **The zkDSL compiler's accepted language or output**: its Lean front end, `formal/lean_vm/LeanVM/Guest/Source.lean` and `Expand.lean`. If the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`.
 - **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/lean_vm/tests/LeanVMTests/Guest/Programs.lean` (`formal/lean_vm/scripts/regen-guest.sh`), the count in `tests/LeanVMTests/Guest/Expand.lean`.
 - **The layout** (`placements_of`, the schema): both provers and all three verifiers (`crates/verifier`'s `layout.rs`). `col_kappas` stays derived from `col_kappa_sources`.

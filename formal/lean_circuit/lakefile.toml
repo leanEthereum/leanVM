@@ -1,0 +1,56 @@
+name = "lean-circuit-formal"
+version = "0.1.0"
+defaultTargets = ["LeanCircuitFormal"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+
+# The statement: definitions and end statements only (`Statement/`).
+[[require]]
+name = "statement"
+path = "../Statement"
+
+# The Clean circuits the deployed leanCircuit proves: their generators, `Ir` and compiler.
+[[require]]
+name = "lean-circuit-clean"
+path = "../../crates/lean_circuit/clean"
+
+[[require]]
+name = "Clean"
+git = "https://github.com/Verified-zkEVM/clean"
+rev = "b41c196b10cf0f389d2badf5e19e1435e78e6d98"
+
+[[require]]
+name = "CompPoly"
+git = "https://github.com/Verified-zkEVM/CompPoly"
+rev = "afb9b1363984a70f10e24bd597f6ff40ebc8afbb"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+[[require]]
+name = "VCVio"
+git = "https://github.com/Verified-zkEVM/VCVio.git"
+rev = "f1e63c780de398fb62206dd5890f27e1ad64e0e6"
+
+[[require]]
+name = "PolyFun"
+git = "https://github.com/Verified-zkEVM/PolyFun"
+rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
+
+[[lean_lib]]
+name = "LeanCircuitFormal"
+globs = ["LeanCircuitFormal", "LeanCircuitFormal.+"]
+
+# The leanCircuit verifier (`LeanCircuitFormal.Spec.Verifier`), compiled, on a circuit's `LCIR1`
+# bytes, a public input and a proof's files (cli/CircuitVerify.lean); `scripts/vectors.sh` runs it
+# against the Rust verifier's verdicts. Not a default target.
+[[lean_exe]]
+name = "circuit-verify"
+root = "CircuitVerify"
+srcDir = "cli"

@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Builds and checks the statement package (with `fast_fields`, which it requires) and the five proof
+# Builds and checks the statement package (with `fast_fields`, which it requires) and the six proof
 # projects as .github/workflows/lean.yml does, one after another, each in its own directory with its
-# own manifest, then lean_vm against this repository's Rust (`leanvm`). The files derived from the
-# guest are not committed: the first build that reads them writes them (`regen-guest.sh`), so
-# `statement`, `lean_vm`, `leanvm` and `lean` need cargo. `lake build` at the root runs it.
+# own manifest, then lean_vm and lean_circuit against this repository's Rust (`leanvm`, `leancircuit`). The
+# files derived from the guest are not committed: the first build that reads them writes them
+# (`regen-guest.sh`), so `statement`, `lean_vm`, `leanvm` and `lean` need cargo. `lake build` at the root runs
+# it.
 #
-#   ./check-all.sh [lean] [vectors] [statement] [common] [lean_xmss] [lean_sphincs] [lean_da] [lean_vm] [leanvm]
-#   (default: all seven; `lean` is the first six, built together first, `vectors` is `leanvm`)
+#   ./check-all.sh [lean] [vectors] [statement] [common] [lean_xmss] [lean_sphincs] [lean_da] [lean_vm] [lean_circuit] [leanvm] [leancircuit]
+#   (default: all nine; `lean` is the first seven, the first six built together first, `vectors` is `leanvm` and
+#   `leancircuit`)
 #
 # The compiled checks and `lean` run under a virtual-memory cap of LEAN_VMEM_KB (default 40 GB);
 # `lake` itself cannot, as it reserves about 1 GB of address space per job: every build runs in
@@ -244,6 +246,26 @@ lean_da() {
     LeanDa.leanDa_membershipSound_rpm LeanDa.commitCodewords_eq_commitCells
 }
 
+# leanCircuit's leaves, over the Clean circuits the deployed aggregation proves (`crates/lean_circuit/clean`,
+# which the project requires by path and which is scanned too). Its own workspace: it requires the Clean
+# project, which the others do not.
+lean_circuit() {
+  no_escapes lean_circuit
+  no_escapes ../crates/lean_circuit/clean
+  cache_get lean_circuit
+  build lean_circuit 'LeanCircuitFormal'
+  bg "lean_circuit: axiom footprint" axioms_own lean_circuit LeanCircuitFormal LeanCircuitFormal.theorems_hold \
+    LeanCircuitFormal.xmssLeafSound LeanCircuitFormal.xmssStatementBinds
+}
+axioms_own() { local axioms_in=""; axioms_of "$@"; }
+
+# Against this repository's Rust: the Lean reference of the circuit verifier and the Rust verifier agree on
+# honest proofs and their mutations (`lean_circuit/scripts/vectors.sh`).
+leancircuit() {
+  command -v cargo > /dev/null || fail "leancircuit: needs cargo; name the other projects to skip it"
+  bg "leancircuit: Rust-vs-Lean circuit verifier differential (vectors.sh)" lean_circuit/scripts/vectors.sh
+}
+
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
 EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove leanvm-execute guest-run test-runs)
 RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove leanvm-execute guest-run)
@@ -386,16 +408,17 @@ prover_diff() {
   rm -rf "$pd"
 }
 
-# `lean`: the seven Lean projects; `vectors`: the checks against leanVM's Rust.
+# `lean`: the eight Lean projects; `vectors`: the checks against leanVM's and leanCircuit's Rust.
 projects=()
 for p in "$@"; do
   case $p in
-    lean) projects+=(together statement common lean_xmss lean_sphincs lean_da lean_vm) ;;
-    vectors) projects+=(leanvm) ;;
+    lean) projects+=(together statement common lean_xmss lean_sphincs lean_da lean_vm lean_circuit) ;;
+    vectors) projects+=(leanvm leancircuit) ;;
     *) projects+=("$p") ;;
   esac
 done
-[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_xmss lean_sphincs lean_da lean_vm leanvm)
+[ ${#projects[@]} -gt 0 ] ||
+  projects=(together statement common lean_xmss lean_sphincs lean_da lean_vm lean_circuit leanvm leancircuit)
 # what the early build takes the early part of: the lean_vm builds and executables to come
 for p in "${projects[@]}"; do
   case $p in
@@ -406,7 +429,7 @@ for p in "${projects[@]}"; do
 done
 for p in "${projects[@]}"; do
   case $p in
-    together | statement | common | lean_xmss | lean_sphincs | lean_da | lean_vm | leanvm) "$p" ;;
+    together | statement | common | lean_xmss | lean_sphincs | lean_da | lean_vm | lean_circuit | leanvm | leancircuit) "$p" ;;
     *) fail "unknown project $p" ;;
   esac
 done

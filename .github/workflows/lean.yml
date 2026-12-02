@@ -328,6 +328,65 @@ jobs:
           name: lean-da-axioms
           path: ${{ runner.temp }}/axioms.txt
 
+  # leanCircuit's leaves, over the Clean circuits in `crates/lean_circuit/clean`, which the project requires by path:
+  # a change to them, to the statement or to the project re-checks it. Then the Lean reference of the circuit verifier
+  # against the Rust verifier, on honest proofs and their mutations.
+  lean-circuit-formalization:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Forbid proof escapes
+        run: |
+          python3 -I formal/tools/escape-scan.py formal/lean_circuit
+          python3 -I formal/tools/escape-scan.py crates/lean_circuit/clean
+      - name: Restore the Lake build
+        id: lake-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            formal/lean_circuit/.lake
+            !formal/lean_circuit/.lake/packages/mathlib/.lake
+            crates/lean_circuit/clean/.lake/build
+            formal/Statement/.lake/build
+            formal/fast_fields/.lake/build
+          key: lake-lean-circuit-${{ runner.os }}-${{ hashFiles('formal/lean_circuit/lean-toolchain', 'formal/lean_circuit/lake-manifest.json', 'formal/*/lakefile.*', 'crates/lean_circuit/clean/lakefile.toml') }}-${{ hashFiles('formal/lean_circuit/**/*.lean', 'crates/lean_circuit/clean/**/*.lean', 'formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
+          restore-keys: lake-lean-circuit-${{ runner.os }}-${{ hashFiles('formal/lean_circuit/lean-toolchain', 'formal/lean_circuit/lake-manifest.json', 'formal/*/lakefile.*', 'crates/lean_circuit/clean/lakefile.toml') }}-
+      # Builds the default target, whose root module checks the end theorems' axioms with `#guard_msgs`.
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal/lean_circuit
+          use-github-cache: false
+      - name: Forbid deprecated API
+        working-directory: formal/lean_circuit
+        run: |
+          lake build 2>&1 | tee "$RUNNER_TEMP/build.log"
+          ! grep -E '^warning: LeanCircuitFormal.*has been deprecated' "$RUNNER_TEMP/build.log"
+      - name: Check the axiom footprint
+        working-directory: formal/lean_circuit
+        run: |
+          set -o pipefail
+          lake env bash ../tools/axiom-footprint.sh lean_circuit LeanCircuitFormal \
+            LeanCircuitFormal.theorems_hold LeanCircuitFormal.xmssLeafSound \
+            LeanCircuitFormal.xmssStatementBinds 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: The Lean circuit verifier against the Rust
+        run: formal/lean_circuit/scripts/vectors.sh
+      - name: Save the Lake build
+        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            formal/lean_circuit/.lake
+            !formal/lean_circuit/.lake/packages/mathlib/.lake
+            crates/lean_circuit/clean/.lake/build
+            formal/Statement/.lake/build
+            formal/fast_fields/.lake/build
+          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lean-circuit-axioms
+          path: ${{ runner.temp }}/axioms.txt
+
   # `lean_vm` models the verifier and the prover's proofs of this repository, and imports the statement (`Statement/`), what is left of the two signature
   # schemes' and LeanDA's Scheme modules, and `common`, so a change to any of them re-checks it. It also holds the checks
   # against the Rust it transcribes (the files derived from the guest, written from it, and the differentials), so a

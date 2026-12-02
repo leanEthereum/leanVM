@@ -53,25 +53,20 @@ def one : Expr := const 1
 
 def col (idx : Nat) : Expr := ⟨#[(.linear idx, 1)]⟩
 
-def canonicalize (raw : Array (Monomial × UInt64)) : Expr := Id.run do
-  let sorted := raw.qsort fun a b => Monomial.ord a.1 b.1 == .lt
-  let mut merged : Array (Monomial × UInt64) := #[]
-  for (m, c) in sorted do
-    if c == 0 then
-      continue
-    if h : merged.size > 0 then
-      let last := merged[merged.size - 1]
-      if last.1 == m then
-        let sum := last.2 ^^^ c
-        if sum == 0 then
-          merged := merged.pop
-        else
-          merged := merged.set! (merged.size - 1) (m, sum)
-      else
-        merged := merged.push (m, c)
-    else
-      merged := merged.push (m, c)
-  return ⟨merged⟩
+/-- Append a term to sorted terms, merging it into an equal last monomial and dropping zeros. -/
+def mergeTerm (merged : Array (Monomial × UInt64)) (t : Monomial × UInt64) :
+    Array (Monomial × UInt64) :=
+  if t.2 == 0 then merged
+  else if merged.size > 0 then
+    let last := merged[merged.size - 1]!
+    if last.1 == t.1 then
+      let sum := last.2 ^^^ t.2
+      if sum == 0 then merged.pop else merged.set! (merged.size - 1) (t.1, sum)
+    else merged.push t
+  else merged.push t
+
+def canonicalize (raw : Array (Monomial × UInt64)) : Expr :=
+  ⟨(raw.toList.mergeSort fun a b => Monomial.ord a.1 b.1 != .gt).foldl mergeTerm #[]⟩
 
 def add (a b : Expr) : Expr :=
   canonicalize (a.terms ++ b.terms)
@@ -80,14 +75,12 @@ def scale (e : Expr) (k : UInt64) : Expr :=
   if k == 0 then zero
   else canonicalize (e.terms.map fun (m, c) => (m, mulKWord c k))
 
-def mul (a b : Expr) : Except String Expr := do
-  let mut acc : Array (Monomial × UInt64) := #[]
-  for (m1, c1) in a.terms do
-    for (m2, c2) in b.terms do
-      match Monomial.times m1 m2 with
-      | some m => acc := acc.push (m, mulKWord c1 c2)
-      | none => throw "polynomial degree exceeds 2"
-  return canonicalize acc
+def mul (a b : Expr) : Except String Expr :=
+  let prods := a.terms.toList.flatMap fun t1 => b.terms.toList.map fun t2 =>
+    (Monomial.times t1.1 t2.1, mulKWord t1.2 t2.2)
+  if prods.all (·.1.isSome) then
+    .ok (canonicalize (prods.filterMap fun p => p.1.map (·, p.2)).toArray)
+  else .error "polynomial degree exceeds 2"
 
 end Expr
 
@@ -104,24 +97,17 @@ def Separable.at (s : Separable) (z : UInt64) : UInt64 := Id.run do
     acc := mulKWord acc (if (z >>> k.toUInt64) &&& 1 == 0 then a else b)
   return acc
 
-def Separable.times (a b : Separable) : Separable := Id.run do
+def Separable.times (a b : Separable) : Separable :=
   let n := max a.factors.size b.factors.size
-  let mut factors : Array (UInt64 × UInt64) := Array.mkEmpty n
-  for k in [:n] do
-    let (a0, a1) := if k < a.factors.size then a.factors[k]! else (1, 1)
-    let (b0, b1) := if k < b.factors.size then b.factors[k]! else (1, 1)
-    factors := factors.push (mulKWord a0 b0, mulKWord a1 b1)
-  return { coeff := mulKWord a.coeff b.coeff, factors }
+  let factors := (Array.range n).map fun k =>
+    let (a0, a1) := a.factors.getD k (1, 1)
+    let (b0, b1) := b.factors.getD k (1, 1)
+    (mulKWord a0 b0, mulKWord a1 b1)
+  { coeff := mulKWord a.coeff b.coeff, factors }
 
 /-- Smallest `k` such that `2^k >= n` (matching `verifier::multilinear::log2_ceil`). -/
-def log2Ceil (n : UInt64) : Nat := Id.run do
-  if n <= 1 then return 0
-  let mut k := 0
-  let mut p : UInt64 := 1
-  while p < n do
-    p := p <<< 1
-    k := k + 1
-  return k
+def log2Ceil (n : UInt64) : Nat :=
+  if n ≤ 1 then 0 else (n.toNat - 1).log2 + 1
 
 /-- A structure column: either separable terms or registered values. -/
 inductive Structure where
@@ -154,14 +140,9 @@ def scaled (s : Structure) (c : UInt64) : Structure :=
 
 def times (a b : Structure) : Structure :=
   match a, b with
-  | .separable ta, .separable tb => Id.run do
-    let mut out : Array Separable := #[]
-    for x in ta do
-      for y in tb do
-        let prod := Separable.times x y
-        if prod.coeff != 0 then
-          out := out.push prod
-    return .separable out
+  | .separable ta, .separable tb =>
+    .separable (ta.toList.flatMap fun x =>
+      (tb.toList.map (Separable.times x)).filter (·.coeff != 0)).toArray
   | _, _ => panic! "Structure.times does not support registered columns"
 
 /-- `g^(base + sum_k steps[k] * z_k)`. -/
@@ -186,29 +167,21 @@ def bitIndicator (bit : Nat) : Structure :=
   .separable #[{ coeff := 1, factors }]
 
 /-- `sum_v values[v] * [low bits of z == v]` (`values.size` a power of two). -/
-def byLowBits (values : Array UInt64) : Structure := Id.run do
+def byLowBits (values : Array UInt64) : Structure :=
   let bits := log2Ceil values.size.toUInt64
-  let mut out := empty
-  for v in [:values.size] do
+  (List.range values.size).foldl (fun out v =>
     let val := values[v]!
-    if val != 0 then
-      out := add out (scaled (pattern v.toUInt64 bits) val)
-  return out
+    if val != 0 then add out (scaled (pattern v.toUInt64 bits) val) else out) empty
 
 /-- Indicator of `z < n` over `bits` row index bits, matching `verifier::circuit::Structure::less_than`. -/
-def lessThan (n : UInt64) (bits : Nat) : Structure := Id.run do
-  if n == ((1 : UInt64) <<< bits.toUInt64) then
-    return constant 1
-  let mut terms : Array Separable := #[]
-  for k in [:bits] do
+def lessThan (n : UInt64) (bits : Nat) : Structure :=
+  if n == ((1 : UInt64) <<< bits.toUInt64) then constant 1
+  else .separable ((List.range bits).filterMap fun k =>
     if (n >>> k.toUInt64) &&& 1 == 1 then
-      let mut factors : Array (UInt64 × UInt64) := Array.replicate bits (1, 1)
-      factors := factors.set! k (1, 0)
-      for j in [k + 1 : bits] do
-        let bit := (n >>> j.toUInt64) &&& 1
-        factors := factors.set! j (if bit == 0 then (1, 0) else (0, 1))
-      terms := terms.push { coeff := 1, factors }
-  return .separable terms
+      some { coeff := 1, factors := (Array.range bits).map fun j =>
+        if j < k then (1, 1) else if j = k then (1, 0)
+        else if (n >>> j.toUInt64) &&& 1 == 0 then (1, 0) else (0, 1) }
+    else none).toArray
 
 /-- Indicator of rows other than row 0. -/
 def notFirst (bits : Nat) : Structure :=

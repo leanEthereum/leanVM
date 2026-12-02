@@ -51,18 +51,16 @@ def compileDirection : Channel.Direction → Ir.Direction
 /-- Compile a Clean `AbstractInteraction K` into a leanCircuit `Ir.Flush`. -/
 def compileInteraction (cmap : ChannelMap) (i : AbstractInteraction K) : Except String Ir.Flush := do
   let gate ← extractGate i.mult
-  let mut coords : Array Ir.Expr := #[]
-  if i.channel.name != "dynamic" then
-    let chanId ← lookupChannel cmap i.channel.name
-    coords := coords.push (Ir.Expr.const chanId)
-  for expr in i.msg.toArray do
-    let compiled ← compileExpr expr
-    coords := coords.push compiled
+  let chan ← if i.channel.name != "dynamic" then do
+      let chanId ← lookupChannel cmap i.channel.name
+      pure [Ir.Expr.const chanId]
+    else pure []
+  let msg ← i.msg.toList.mapM compileExpr
   return {
     direction := compileDirection i.direction
     gate := gate
     label := i.channel.name
-    coords := coords
+    coords := (chan ++ msg).toArray
   }
 
 /-- Map standard Clean channel names to symbolic `Ir.ChannelTag`s for parameterized table blueprints. -/
@@ -125,6 +123,18 @@ def compileCleanBlueprint
     flushes := flushes
   }
 
+/-- Compile one flat operation of a row body onto the constraints and flushes so far. -/
+def compileFlatOp (cmap : ChannelMap) (acc : Array Ir.Expr × Array Ir.Flush) :
+    FlatOperation K → Except String (Array Ir.Expr × Array Ir.Flush)
+  | .assert e => do
+    let compiled ← compileExpr e
+    return (if compiled.terms.isEmpty then acc.1 else acc.1.push compiled, acc.2)
+  | .interact i => do
+    let fl ← compileInteraction cmap i
+    return (acc.1, acc.2.push fl)
+  | .witness _ _ => pure acc
+  | .lookup _ => throw "Clean lookups are not directly supported; express them as channel interactions"
+
 /--
 Compile a Clean `Circuit K Unit` row body into an `Ir.Table`.
 
@@ -142,39 +152,27 @@ def compileCleanTable
     (cmap : ChannelMap)
     (body : Circuit K Unit) : Except String Ir.Table := do
   let (_, ops) := body columns.size
-  let flat := Operations.toFlat ops
-  let mut cols := columns
-  let mut constraints : Array Ir.Expr := #[]
-  let mut flushes : Array Ir.Flush := #[]
-  for op in flat do
-    match op with
-    | .assert e =>
-      let compiled ← compileExpr e
-      if !compiled.terms.isEmpty then
-        constraints := constraints.push compiled
-    | .interact i =>
-      let fl ← compileInteraction cmap i
-      flushes := flushes.push fl
-    | .witness _ _ => pure ()
-    | .lookup _ => throw "Clean lookups are not directly supported; express them as channel interactions"
+  let (constraints, flushes) ← (Operations.toFlat ops).foldlM (compileFlatOp cmap) (#[], #[])
   -- Match `TableBuilder::build`: pin committed flush gates to zero on padding rows.
   let mut commGates : Array Nat := #[]
   for fl in flushes do
     if let some g := fl.gate then
-      if h : g < cols.size then
-        match cols[g].kind with
+      if h : g < columns.size then
+        match columns[g].kind with
         | .committed _ =>
           if !commGates.contains g then
             commGates := commGates.push g
         | .structure _ => pure ()
   let sortedGates := commGates.qsort (· < ·)
-  if !sortedGates.isEmpty && rows < ((1 : UInt64) <<< logHeight.toUInt64) then
-    let padIdx := cols.size
-    cols := cols.push { name := "padding row", kind := .structure (Ir.Structure.paddingIndicator rows logHeight) }
-    for g in sortedGates do
-      let prod ← Ir.Expr.mul (Ir.Expr.col padIdx) (Ir.Expr.col g)
-      if !prod.terms.isEmpty then
-        constraints := constraints.push prod
+  let padded := !sortedGates.isEmpty && rows < ((1 : UInt64) <<< logHeight.toUInt64)
+  let padCol : Ir.Column :=
+    { name := "padding row", kind := .structure (Ir.Structure.paddingIndicator rows logHeight) }
+  let cols := if padded then columns.push padCol else columns
+  let constraints ← if padded then
+      sortedGates.foldlM (fun cs g => do
+        let prod ← Ir.Expr.mul (Ir.Expr.col columns.size) (Ir.Expr.col g)
+        return if prod.terms.isEmpty then cs else cs.push prod) constraints
+    else pure constraints
   return {
     name := name
     rows := rows

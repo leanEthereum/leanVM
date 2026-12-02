@@ -117,6 +117,90 @@ theorem xmssPathFlip_sound (env : Environment K)
 
 /-! ## Full leanXMSS Clean circuit (`n` signatures) -/
 
+/-- `xmss sig`: one row per signature. -/
+def xmssSigBody (n64 claimCh msgReqs pathStart pathWire : UInt64) (chains : ChainsInfo)
+    (sponge : SpongeInfo) : TB Unit := do
+  let bits := Ir.log2Ceil n64
+  let claim ← TB.committedArray "claim" CLAIM_LANES
+  let e ← TB.committedArray "e" 2
+  let r0 ← TB.committedArray "r0" 2
+  let r1 ← TB.committedArray "r1" 2
+  let d0 ← TB.committedArray "d0" 2
+  let d1 ← TB.committedArray "d1" 2
+  let bottomRoot ← TB.committedArray "bottom root" 2
+  let root := #[claim[0]!, claim[1]!]
+  let pp := #[claim[2]!, claim[3]!]
+  let claimId ← TB.structureCol "claim id" (rowIds 0 1 bits)
+  TB.pull (#[constWord claimCh, claimId] ++ claim)
+
+  for theta in [:2] do
+    let hi := layerHi theta
+    let eTheta := e[theta]!
+    let req ← TB.structureCol s!"msg req {theta}" (rowIds (msgReqs + theta.toUInt64) 2 bits)
+    let message := if theta == 0 then claim.extract 4 8 else bottomRoot
+    let rand := if theta == 0 then r0 else r1
+    let dig := if theta == 0 then d0 else d1
+    let msgLanes := #[pp[0]!, pp[1]!, eTheta + constWord (address TWEAK_MSG 0 hi 0), constWord 0]
+      ++ message ++ rand
+    TB.emit (keccakCall req (oneBlockExpr msgLanes) (.digest16 dig) none)
+
+    let key := #[pp[0]!, pp[1]!, eTheta + constWord (address TWEAK_CHAIN 0 hi 0)]
+    let (cStart, cEnd) := ChainsInfo.wireExponents theta.toUInt64
+    let startId ← TB.structureCol s!"chain start {theta}" (rowIds cStart 130 bits)
+    let endId ← TB.structureCol s!"chain end {theta}" (rowIds cEnd 130 bits)
+    TB.push (chains.startTuple startId key)
+    TB.pull (chains.endTuple endId dig[0]! dig[1]! key)
+
+    let layerId ← TB.structureCol s!"layer id {theta}" (rowIds theta.toUInt64 2 bits)
+    let leafAddr := eTheta + constWord (address TWEAK_LEAF 0 hi 0)
+    TB.push #[constWord sponge.headerChannel, layerId, pp[0]!, pp[1]!, leafAddr]
+    TB.push #[constWord pathStart, layerId, eTheta, pp[0]!, pp[1]!]
+
+    let pathEnd ← TB.structureCol s!"path end {theta}" (rowIds (16 * theta.toUInt64 + 16) 32 bits)
+    let idx := if theta == 0 then e[1]! else constWord 0
+    let rt := if theta == 0 then bottomRoot else root
+    TB.pull #[constWord pathWire, pathEnd, idx, rt[0]!, rt[1]!, pp[0]!, pp[1]!]
+
+/-- `xmss path`: 16 rows per layer. -/
+def xmssPathBody (pathRows pathReqs pathStart pathWire : UInt64) (sponge : SpongeInfo) :
+    TB Unit := do
+  let bits := Ir.log2Ceil pathRows
+  let bit ← TB.boolean "bit"
+  let nextIndex ← TB.committed "next index"
+  let current ← TB.committedArray "current" 2
+  let sibling ← TB.committedArray "sibling" 2
+  let parent ← TB.committedArray "parent" 2
+  let pathPp ← TB.committedArray "pp" 2
+  let classes := (Array.range 32).map fun cls =>
+    let level := (cls % 16 + 1).toUInt64
+    let theta := cls / 16
+    address TWEAK_NODE 0 (level ||| layerHi theta) 0
+  let tweakLane ← TB.structureCol "node tweak" (Ir.Structure.byLowBits classes)
+  let leafLevel ← TB.structureCol "leaf level" (Ir.Structure.pattern 0 4)
+  let upperLevel ← TB.structureCol "upper level"
+    (Ir.Structure.add (Ir.Structure.constant 1) (Ir.Structure.pattern 0 4))
+  let index := nextIndex * constWord 2 + bit
+  let flip (a b : Expression K) : Expression K := bit * (a + b)
+  let left0 := current[0]! + flip current[0]! sibling[0]!
+  let left1 := current[1]! + flip current[1]! sibling[1]!
+  let right0 := sibling[0]! + flip current[0]! sibling[0]!
+  let right1 := sibling[1]! + flip current[1]! sibling[1]!
+  let req ← TB.structureCol "req" (rowIds pathReqs 1 bits)
+  let nodeLanes := #[pathPp[0]!, pathPp[1]!, nextIndex + tweakLane, constWord 0, left0, left1, right0, right1]
+  TB.emit (keccakCall req (oneBlockExpr nodeLanes) (.digest16 parent) none)
+
+  let startId ← TB.structureCol "layer id" (Ir.Structure.gpowAffine 0 (highSteps 4 1 bits))
+  TB.flush .pull #[constWord pathStart, startId, index, pathPp[0]!, pathPp[1]!] (some leafLevel)
+
+  let (leafBase, leafStride) := sponge.digestRequests
+  let leafReq ← TB.structureCol "leaf req" (Ir.Structure.gpowAffine leafBase (highSteps 4 leafStride bits))
+  TB.emit (keccakOutputs leafReq (.digest16 current) (some leafLevel))
+
+  let id ← TB.structureCol "id" (rowIds 0 1 bits)
+  let nextId ← TB.structureCol "next id" (rowIds 1 1 bits)
+  TB.flush .pull #[constWord pathWire, id, index, current[0]!, current[1]!, pathPp[0]!, pathPp[1]!] (some upperLevel)
+  TB.push #[constWord pathWire, nextId, nextIndex, parent[0]!, parent[1]!, pathPp[0]!, pathPp[1]!]
+
 def buildXmssCircuit (n : Nat) : Except String Ir.Circuit := do
   if n == 0 then throw "leanXMSS requires at least one signature"
   let ch0 : Ir.Channels := {}
@@ -148,89 +232,13 @@ def buildXmssCircuit (n : Nat) : Except String Ir.Circuit := do
   }
   tables := tables.push spongeTbl
 
-  -- `xmss sig`: one row per signature.
-  let (_, sigTbl) ← TB.run "xmss sig" n64 shared.cmap do
-    let bits := Ir.log2Ceil n64
-    let claim ← TB.committedArray "claim" CLAIM_LANES
-    let e ← TB.committedArray "e" 2
-    let r0 ← TB.committedArray "r0" 2
-    let r1 ← TB.committedArray "r1" 2
-    let d0 ← TB.committedArray "d0" 2
-    let d1 ← TB.committedArray "d1" 2
-    let bottomRoot ← TB.committedArray "bottom root" 2
-    let root := #[claim[0]!, claim[1]!]
-    let pp := #[claim[2]!, claim[3]!]
-    let claimId ← TB.structureCol "claim id" (rowIds 0 1 bits)
-    TB.pull (#[constWord claimCh, claimId] ++ claim)
-
-    for theta in [:2] do
-      let hi := layerHi theta
-      let eTheta := e[theta]!
-      let req ← TB.structureCol s!"msg req {theta}" (rowIds (msgReqs + theta.toUInt64) 2 bits)
-      let message := if theta == 0 then claim.extract 4 8 else bottomRoot
-      let rand := if theta == 0 then r0 else r1
-      let dig := if theta == 0 then d0 else d1
-      let msgLanes := #[pp[0]!, pp[1]!, eTheta + constWord (address TWEAK_MSG 0 hi 0), constWord 0]
-        ++ message ++ rand
-      TB.emit (keccakCall req (oneBlockExpr msgLanes) (.digest16 dig) none)
-
-      let key := #[pp[0]!, pp[1]!, eTheta + constWord (address TWEAK_CHAIN 0 hi 0)]
-      let (cStart, cEnd) := ChainsInfo.wireExponents theta.toUInt64
-      let startId ← TB.structureCol s!"chain start {theta}" (rowIds cStart 130 bits)
-      let endId ← TB.structureCol s!"chain end {theta}" (rowIds cEnd 130 bits)
-      TB.push (chains.startTuple startId key)
-      TB.pull (chains.endTuple endId dig[0]! dig[1]! key)
-
-      let layerId ← TB.structureCol s!"layer id {theta}" (rowIds theta.toUInt64 2 bits)
-      let leafAddr := eTheta + constWord (address TWEAK_LEAF 0 hi 0)
-      TB.push #[constWord sponge.headerChannel, layerId, pp[0]!, pp[1]!, leafAddr]
-      TB.push #[constWord pathStart, layerId, eTheta, pp[0]!, pp[1]!]
-
-      let pathEnd ← TB.structureCol s!"path end {theta}" (rowIds (16 * theta.toUInt64 + 16) 32 bits)
-      let idx := if theta == 0 then e[1]! else constWord 0
-      let rt := if theta == 0 then bottomRoot else root
-      TB.pull #[constWord pathWire, pathEnd, idx, rt[0]!, rt[1]!, pp[0]!, pp[1]!]
+  let (_, sigTbl) ← TB.run "xmss sig" n64 shared.cmap
+    (xmssSigBody n64 claimCh msgReqs pathStart pathWire chains sponge)
   tables := tables.push sigTbl
 
-  -- `xmss path`: 16 rows per layer.
   let pathRows := LEVELS.toUInt64 * layers
-  let (_, pathTbl) ← TB.run "xmss path" pathRows shared.cmap do
-    let bits := Ir.log2Ceil pathRows
-    let bit ← TB.boolean "bit"
-    let nextIndex ← TB.committed "next index"
-    let current ← TB.committedArray "current" 2
-    let sibling ← TB.committedArray "sibling" 2
-    let parent ← TB.committedArray "parent" 2
-    let pathPp ← TB.committedArray "pp" 2
-    let classes := (Array.range 32).map fun cls =>
-      let level := (cls % 16 + 1).toUInt64
-      let theta := cls / 16
-      address TWEAK_NODE 0 (level ||| layerHi theta) 0
-    let tweakLane ← TB.structureCol "node tweak" (Ir.Structure.byLowBits classes)
-    let leafLevel ← TB.structureCol "leaf level" (Ir.Structure.pattern 0 4)
-    let upperLevel ← TB.structureCol "upper level"
-      (Ir.Structure.add (Ir.Structure.constant 1) (Ir.Structure.pattern 0 4))
-    let index := nextIndex * constWord 2 + bit
-    let flip (a b : Expression K) : Expression K := bit * (a + b)
-    let left0 := current[0]! + flip current[0]! sibling[0]!
-    let left1 := current[1]! + flip current[1]! sibling[1]!
-    let right0 := sibling[0]! + flip current[0]! sibling[0]!
-    let right1 := sibling[1]! + flip current[1]! sibling[1]!
-    let req ← TB.structureCol "req" (rowIds pathReqs 1 bits)
-    let nodeLanes := #[pathPp[0]!, pathPp[1]!, nextIndex + tweakLane, constWord 0, left0, left1, right0, right1]
-    TB.emit (keccakCall req (oneBlockExpr nodeLanes) (.digest16 parent) none)
-
-    let startId ← TB.structureCol "layer id" (Ir.Structure.gpowAffine 0 (highSteps 4 1 bits))
-    TB.flush .pull #[constWord pathStart, startId, index, pathPp[0]!, pathPp[1]!] (some leafLevel)
-
-    let (leafBase, leafStride) := sponge.digestRequests
-    let leafReq ← TB.structureCol "leaf req" (Ir.Structure.gpowAffine leafBase (highSteps 4 leafStride bits))
-    TB.emit (keccakOutputs leafReq (.digest16 current) (some leafLevel))
-
-    let id ← TB.structureCol "id" (rowIds 0 1 bits)
-    let nextId ← TB.structureCol "next id" (rowIds 1 1 bits)
-    TB.flush .pull #[constWord pathWire, id, index, current[0]!, current[1]!, pathPp[0]!, pathPp[1]!] (some upperLevel)
-    TB.push #[constWord pathWire, nextId, nextIndex, parent[0]!, parent[1]!, pathPp[0]!, pathPp[1]!]
+  let (_, pathTbl) ← TB.run "xmss path" pathRows shared.cmap
+    (xmssPathBody pathRows pathReqs pathStart pathWire sponge)
   tables := tables.push pathTbl
 
   let (claimsInfo, claimsTbl, _ch, reqs) ← buildClaimList shared ch claimCh reqs n64

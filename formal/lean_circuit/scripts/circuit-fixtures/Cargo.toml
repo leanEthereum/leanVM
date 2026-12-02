@@ -1,0 +1,12 @@
+# The fixtures of `scripts/vectors.sh`: honest proofs of leanCircuit circuits by the Rust prover (`crates/lean_circuit`)
+# and mutations of them, each with the Rust verifier's verdict (`verifier::circuit::verify_circuit`).
+[package]
+name = "circuit-fixtures"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+verifier = { path = "../../../../crates/verifier" }
+lean_circuit = { path = "../../../../crates/lean_circuit" }
+lean_da = { path = "../../../../crates/lean_da" }

@@ -1,0 +1,9 @@
+# lean_circuit's Rust helpers, built against this repository's crates (`../../..`): not a member of leanVM's workspace,
+# with its own lock and target directory (`target/`).
+[workspace]
+resolver = "3"
+members = ["circuit-fixtures"]
+
+# No LTO: the fixtures do not need it.
+[profile.release]
+codegen-units = 16
