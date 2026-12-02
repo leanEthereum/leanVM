@@ -4,26 +4,26 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 
 | function | track | wave | instr | be | heap | contract | state | theorem | open | commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `CompilerBuiltins.Mem.Memcpy` | T | 1 | 132 | 9 | none | `MemcpyGH` (through `memcpy`) (planned, `waves.md` 2.3) | todo |  |  |  |
-| `CompilerBuiltins.Mem.Memmove` | T | 1 | 276 | 19 | none |  | todo |  |  |  |
-| `Memcmp` | T | 1 | 12 | 1 | none | `MemcmpH` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Memset` | T | 1 | 38 | 3 | none | `MemsetGH`, `MemsetH` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Core.Panicking.PanicNounwindFmt` | T | 1 | 2 | 0 | none |  | todo |  |  |  |
-| `Memcpy` | T | 1 | 2 | 0 | none | `MemcpyGH`, `MemcpyH` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Memmove` | T | 1 | 2 | 0 | none | `MemmoveGH` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Alloc.Vec.VecAnyAny.Remove.AssertFailed` | T | 1 | 16 | 0 | none |  | todo |  |  |  |
-| `Alloc.Vec.VecAnyAny.SplitOff.AssertFailed` | T | 1 | 16 | 0 | none |  | todo |  |  |  |
-| `Core.Panicking.AssertFailedInner` | T | 1 | 2 | 0 | none |  | todo |  |  |  |
-| `Core.Panicking.Panic` | T | 1 | 2 | 0 | none |  | todo |  |  |  |
-| `Core.Panicking.PanicBoundsCheck` | T | 1 | 2 | 0 | none |  | todo |  |  |  |
-| `Core.Panicking.PanicConst.PanicConstDivByZero` | T | 1 | 2 | 0 | none |  | todo |  |  |  |
-| `Core.Result.UnwrapFailed` | T | 1 | 2 | 0 | none |  | todo |  |  |  |
-| `Core.Slice.Index.SliceIndexFail` | T | 1 | 2 | 0 | none |  | todo |  |  |  |
-| `Rustc.RdlAllocErrorHandler` | T | 1 | 15 | 0 | none |  | todo |  |  |  |
-| `Verifier.Hash.KeccakF` | T | 1 | 390 | 2 | none | `KeccakFC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Core.Panicking.AssertFailedUsizeUsize` | T | 1 | 5 | 0 | none |  | todo |  |  |  |
-| `Rustc.RustAllocErrorHandler` | T | 1 | 2 | 0 | none |  | todo |  |  |  |
-| `Alloc.Alloc.HandleAllocError` | T | 1 | 7 | 0 | none |  | todo |  |  |  |
+| `CompilerBuiltins.Mem.Memcpy` | T | 1 | 132 | 9 | none | `MemcpyGH` (`Shared/Contracts/Mem`) | closed | `Mem.Memcpy.builtins_image` | env | `1a5bf3ec0` |
+| `CompilerBuiltins.Mem.Memmove` | T | 1 | 276 | 19 | none | `MemmoveGH` (`Shared/Contracts/Mem`) | closed | `Mem.Memmove.builtins_image` | env | `1a2bcb496` |
+| `Memcmp` | T | 1 | 12 | 1 | none | `MemcmpH` (`Shared/Contracts/Mem`) | closed | `Mem.Memcmp.memcmp_image` | env | `e5e08df55` |
+| `Memset` | T | 1 | 38 | 3 | none | `MemsetGH`, `MemsetH` (`Shared/Contracts/Mem`, `BytecodeNew/Defs`) | closed | `Mem.Memset.memset_image`, `memsetH_image` | env (`memsetH_image`: heap end 8-aligned) | `346e62c79` |
+| `Core.Panicking.PanicNounwindFmt` | T | 1 | 2 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.panicNounwindFmt_image` | env | `346e62c79` |
+| `Memcpy` | T | 1 | 2 | 0 | none | `MemcpyGH`, `MemcpyH` (`Shared/Contracts/Mem`, `BytecodeNew/Defs`) | closed | `Mem.Closure.memcpy_image`, `memcpyH_image` | env (`memcpyH_image`: heap end 8-aligned) | `30a4fc972` |
+| `Memmove` | T | 1 | 2 | 0 | none | `MemmoveGH` (`Shared/Contracts/Mem`) | closed | `Mem.Closure.memmove_image` | env | `1a2bcb496` |
+| `Alloc.Vec.VecAnyAny.Remove.AssertFailed` | T | 1 | 16 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.removeAssertFailed_image` | env | `346e62c79` |
+| `Alloc.Vec.VecAnyAny.SplitOff.AssertFailed` | T | 1 | 16 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.splitOffAssertFailed_image` | env | `346e62c79` |
+| `Core.Panicking.AssertFailedInner` | T | 1 | 2 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.assertFailedInner_image` | env | `346e62c79` |
+| `Core.Panicking.Panic` | T | 1 | 2 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.panic_image` | env | `346e62c79` |
+| `Core.Panicking.PanicBoundsCheck` | T | 1 | 2 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.panicBoundsCheck_image` | env | `346e62c79` |
+| `Core.Panicking.PanicConst.PanicConstDivByZero` | T | 1 | 2 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.panicConstDivByZero_image` | env | `346e62c79` |
+| `Core.Result.UnwrapFailed` | T | 1 | 2 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.unwrapFailed_image` | env | `346e62c79` |
+| `Core.Slice.Index.SliceIndexFail` | T | 1 | 2 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.sliceIndexFail_image` | env | `346e62c79` |
+| `Rustc.RdlAllocErrorHandler` | T | 1 | 15 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.rdlAllocErrorHandler_image` | env | `346e62c79` |
+| `Verifier.Hash.KeccakF` | T | 1 | 390 | 2 | none | `KeccakFC` (`Shared/Contracts/Hash`) | closed | `Mem.Closure.keccakF_closed` | env (`KeccakFData`, stack limit 8-aligned) | `465b07d30` |
+| `Core.Panicking.AssertFailedUsizeUsize` | T | 1 | 5 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.assertFailedUsizeUsize_image` | env | `346e62c79` |
+| `Rustc.RustAllocErrorHandler` | T | 1 | 2 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.rustAllocErrorHandler_image` | env | `346e62c79` |
+| `Alloc.Alloc.HandleAllocError` | T | 1 | 7 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.handleAllocError_image` | env | `346e62c79` |
 | `Verifier.Hash.KeccakHash` | T | 2 | 665 | 1 | none | `KeccakH` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Verifier.Transcript.Sponge.Duplex` | T | 2 | 70 | 0 | none | `DuplexC` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Verifier.Transcript.Transcript.GrindCheck` | T | 2 | 88 | 0 | none | `GrindCheckC` (planned, `waves.md` 2.3) | todo |  |  |  |
@@ -148,3 +148,4 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 - `heap` is the plan's; batch I's capture census (`contract-fuzz/run_capture_census_*.log`) compares it with every dynamic call on the fixtures, and `wi-defence.md` lists the disagreements. A row's owner corrects it when the contract is frozen.
 - Batch I's census (`contract-fuzz/run_capture_census_701.log`, 72 runs over the 12 fixtures) changed one row: `Transcript::merkle` is `alloc`, not `scoped` as `waves.md` 3.1 has it: it returns `Result<Vec<&[K]>, VerifierError>`, and its `Vec` buffer is live on return at all 37 calls. Observed narrower than declared (allowed, the owner decides): `main` and `verify_stacked_opening` scoped, `drop<Enumerate<IntoIter<.., 3>>>` none on the fixtures. Never reached on the fixtures: `drop<RingWeight>` and the 13 panic stubs.
 - The existing `MemsetH` (`BytecodeNew/Defs.lean`, destination in the heap) fails its `Pre` at the 1,410,877 `memset` calls of the fixtures whose destination is the caller's stack (12 sites, `keccak_f` among them); it holds at the 1,968 heap calls, `Bytecode::new`'s among them. The planned `MemsetGH` held at every call (`run_capture_memcpy_memset_703.log`).
+- Environment facts of wave T1's image theorems (for E3; each discharged at the image by a kernel check): `htop : env.alloc.top % 8 = 0` (`Mem.Memset.memsetH_image`, `Mem.Closure.memcpyH_image`, `Mem.Closure.alloc_image_c`; `AllocEnv.image`'s heap end `0x78000000`); `hsl : env.stackLimit.toNat % 8 = 0` (`Hash.KeccakF.keccakF_image`, `Mem.Closure.keccakF_closed`; the image's `0xb0000000`); `KeccakFData env` (`keccak_f`'s round constants, `π` and `ρ` tables in `env.data` at the image's link addresses, `Shared/Contracts/Hash.lean`; non-vacuous: `Hash.envT_t1`); `Mem.Closure.newContractT_image_k` also takes `Bytecode::new`'s `hae`, `htag0`, `htag1`. The other T1 rows' image theorems take none.
