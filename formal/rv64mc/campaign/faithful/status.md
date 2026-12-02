@@ -56,7 +56,7 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Multilinear.StackOffsets` | F | 3 | 137 | 6 | alloc | `StackOffsetsC` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Core.Ptr.DropGlueVecTStackWeightEE` | F | 3 | 102 | 7 | consume |  | todo |  |  |  |
 | `Verifier.Multilinear.Placement.EqAbove` | F | 3 | 102 | 1 | scoped | `EqAboveC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Field.Powers` | F | 3 | 154 | 2 | alloc | `PowersC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Field.Powers` | F | 3 | 154 | 2 | alloc | `PowersC` (`Shared/Contracts/Field`) | closed | `Field.Powers.total_image` | env (`clmul`'s class mask in `env.data`) |  |
 | `Verifier.Multilinear.Placement.StackPoint` | F | 3 | 95 | 1 | alloc |  | todo |  |  |  |
 | `Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45` | F | 3 | 100 | 3 | alloc |  | todo |  |  |  |
 | `Verifier.Multilinear.EqKernel` | F | 4 | 1012 | 5 | alloc | `EqKernelC` (planned, `waves.md` 2.3) | todo |  |  |  |
