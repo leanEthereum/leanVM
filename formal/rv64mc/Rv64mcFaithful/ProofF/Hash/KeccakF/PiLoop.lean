@@ -12,9 +12,6 @@
 
 import Rv64mcFaithful.ProofF.Hash.KeccakF.Cut
 
-set_option linter.unusedSimpArgs false
-set_option linter.unusedTactic false
-
 namespace Rv64mc.ProofF.Hash.KeccakF
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV
@@ -169,12 +166,11 @@ theorem pi_loop {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp :
   have hR := And.intro h2 (And.intro h8 (And.intro h19 (And.intro h21 (And.intro h10 (And.intro h11 h12)))))
   rv_introT hR
   rv_symTH hp stop [422]
-  all_goals try simp only [hrho4, hpiw, hthj, rot_reg _ (rho_lt _ hj)]
-  all_goals first
+  all_goals simp only [hrho4, hpiw, hthj, rot_reg _ (rho_lt _ hj)]
+  all_goals try first
     | (rw [inWindow_iff, eQ]; omega)
     | (rw [eQ]; have := C.al; omega)
     | exact hW.noCodeAt_of_code hcode (by rw [inWindow_iff, eQ]; omega) (by decide)
-    | skip
   · have hlast := idx_last (d := L.d_c200_f4afdee4.hi + L.d_c200_f4afdee4.lo) (j := 25 - n) (by omega) (by omega)
     have hn1 : n ≠ 1 := fun h1 => hc (hlast.2 (by omega))
     have e := show 25 - (n - 1) = 25 - n + 1 by omega

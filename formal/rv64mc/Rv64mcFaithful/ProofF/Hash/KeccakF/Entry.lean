@@ -17,9 +17,6 @@
 
 import Rv64mcFaithful.ProofF.Hash.KeccakF.Cut
 
-set_option linter.unusedSimpArgs false
-set_option linter.unusedTactic false
-
 namespace Rv64mc.ProofF.Hash.KeccakF
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV
@@ -28,7 +25,7 @@ open Rv64mc.GenF.Verifier.Hash.KeccakF (Link tmpl d_c192_f8e6964a_words d_c200_f
 open Rv64mc.Proof.Hash.KeccakF (stAt RCAt thetaR piR rcAt_of_copy)
 open Rv64mc.Proof.Runtime.SavedT (Saved)
 open Rv64mc.ProofF.RingSwitch (slotOffs slotVals saved_frame getMem_setMem_off slot_toNat)
-open Rv64mc.ProofF.BytecodeNew (MemcpyGH)
+open Rv64mc.ProofF.Shared (MemcpyGH)
 
 /-- **After `memcpy`** (label 21): the round constants' copy made, the state's lanes `ws` in place. -/
 def Copied (env : EnvH) (ret top : Word) (regs : Reg → Word) (m : MachineState) (ws : List Word) (R : Reg → Word)
@@ -98,7 +95,7 @@ theorem copied_of {env : EnvH} {L : Link} {ret top : Word} {regs R : Reg → Wor
     refine saved_frame (X := saves top regs m) ?_ hf fun c hc' => ?_
     · simp (disch := decide) only [Saved, saves, getMem_setMem_off,
         MachineState.getMem_setMem_eq, and_true, h1]
-    · have := slot_toNat (top := top) (by omega) hc'; beta_reduce; omega
+    · have := slot_toNat (top := top) (by omega) hc'; omega
   case fr =>
     intro a ha
     have hs1 : ¬ (top.toNat - 104 ≤ a.toNat ∧ a.toNat < top.toNat) := fun h => ha (.inl ⟨by omega, h.2⟩)

@@ -26,7 +26,7 @@ namespace Rv64mc.ProofF.Hash.KeccakF
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV
 open Rv64mc.GenF.Verifier.Hash.KeccakF (Link tmpl d_c192_f8e6964a_words d_c200_f4afdee4_words
   d_c100_179d68cc_words)
-open Rv64mc.ProofF.BytecodeNew (MemcpyGH DstOk)
+open Rv64mc.ProofF.Shared (MemcpyGH DstOk)
 open Rv64mc.ProofF.Mem (MemsetGH)
 
 /-- **`keccak_f` keeps its contract** at a link whose tables hold their words, with an 8-aligned stack limit. -/

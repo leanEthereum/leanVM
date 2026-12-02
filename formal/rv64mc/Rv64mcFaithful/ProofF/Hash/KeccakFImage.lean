@@ -15,7 +15,7 @@ import Rv64mcFaithful.ProofF.Hash.KeccakF
 namespace Rv64mc.ProofF.Hash.KeccakF
 
 open MachineChecked.RiscV.Lift
-open Rv64mc.ProofF.BytecodeNew (MemcpyGH)
+open Rv64mc.ProofF.Shared (MemcpyGH)
 open Rv64mc.ProofF.Mem (MemsetGH)
 
 /-- **`keccak_f` of the faithful image keeps its contract**, with `640` bytes of frame above the more `memcpy` or

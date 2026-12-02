@@ -14,9 +14,6 @@
 import Rv64mcFaithful.ProofF.Hash.KeccakF.Cut
 import Rv64mcFaithful.ProofF.Hash.KeccakF.Algebra
 
-set_option linter.unusedSimpArgs false
-set_option linter.unusedTactic false
-
 namespace Rv64mc.ProofF.Hash.KeccakF
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV
@@ -111,6 +108,7 @@ theorem chi_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : 
           Nat.reduceAdd, b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15, b16, b17, b18, b19,
           b20, b21, b22, b23, b24, hrcs, xor_allOnes]
         first | with_reducible exact chiA _ _ _ | with_reducible exact chiB _ _ _ | with_reducible exact chi0 _ _ _ _
-    all_goals (rv_mem; with_reducible rfl)
+    rv_mem
+    with_reducible rfl
 
 end Rv64mc.ProofF.Hash.KeccakF

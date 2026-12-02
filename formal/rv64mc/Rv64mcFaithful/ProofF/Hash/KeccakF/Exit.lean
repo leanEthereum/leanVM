@@ -11,15 +11,11 @@
 
 import Rv64mcFaithful.ProofF.Hash.KeccakF.Cut
 
-set_option linter.unusedSimpArgs false
-set_option linter.unusedTactic false
-
 namespace Rv64mc.ProofF.Hash.KeccakF
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV
 open Rv64mc.GenF.Verifier.Hash.KeccakF (Link tmpl)
 open Rv64mc.Proof.Runtime.SavedT (Saved)
-open Rv64mc.ProofF.RingSwitch (slotOffs slotVals)
 open Rv64mc.Proof.Hash.KeccakF (length_stAt)
 
 set_option rv_sym.heap true in
@@ -35,7 +31,7 @@ theorem exit_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 750, ret, top⟩ :: rest, R, M⟩ := by
   obtain ⟨⟨hS, hF, hst, hcode⟩, h2, hl⟩ := hE
   obtain ⟨-, hfit, htop⟩ := C.sep
-  simp only [Saved, slotOffs, slotVals] at hS
+  simp only [Saved] at hS
   obtain ⟨s1, s8, s9, s18, s19, s20, s21, s22, s23, s24, s25, s26, s27, -⟩ := hS
   have hR : R .x2 = top + 0xfffffffffffffd80#64 := h2
   rv_introT hR

@@ -500,11 +500,9 @@ theorem Ctx.rhoWin {env : EnvH} {L : Link} {top : Word} {regs : Reg → Word} {m
       inWindow (L.d_c100_179d68cc.hi + L.d_c100_179d68cc.lo) 104 = true :=
   table_win C.win C.rho (by decide) (by decide)
 
-end Rv64mc.ProofF.Hash.KeccakF
-
 /-- **`kf_frame C`**: `FrameW (LoopW …) M X` through the stores of `X` into the frame's slots and the state, each
 store's place by `loopW_state0`, `loopW_state`, `loopW_slot` (no `omega`). -/
-macro "kf_frame " C:term : tactic => `(tactic| (
+scoped macro "kf_frame " C:term : tactic => `(tactic| (
   repeat' (first | with_reducible refine Rv64mc.FrameW.setMem ?_ ?_ | with_reducible exact Rv64mc.FrameW.refl _ _)
   all_goals first
     | with_reducible exact Rv64mc.ProofF.Hash.KeccakF.loopW_state0 $C
@@ -512,7 +510,7 @@ macro "kf_frame " C:term : tactic => `(tactic| (
     | with_reducible exact Rv64mc.ProofF.Hash.KeccakF.loopW_slot $C (by decide)))
 
 /-- **`kf_static C`**: `env.Static X` through the stores of `X` into the frame's slots and the state. -/
-macro "kf_static " C:term : tactic => `(tactic| (
+scoped macro "kf_static " C:term : tactic => `(tactic| (
   repeat' (first
     | with_reducible refine Rv64mc.EnvH.static_setMem ?_ (Rv64mc.ProofF.Hash.KeccakF.loopW_static $C ?_)
     | with_reducible assumption)
@@ -523,9 +521,11 @@ macro "kf_static " C:term : tactic => `(tactic| (
 
 /-- **`kf_read C`**: a read of a frame slot or of a lane of the state through the stores of a part, each passed by
 its offset or by the frame's place apart from the state. -/
-macro "kf_read " C:term : tactic => `(tactic| (
+scoped macro "kf_read " C:term : tactic => `(tactic| (
   simp (disch := decide) only [Rv64mc.ProofF.RingSwitch.getMem_setMem_off,
     Rv64mc.ProofF.Hash.KeccakF.getMem_setMem_base_off, Rv64mc.ProofF.Hash.KeccakF.getMem_setMem_off_base,
     Rv64mc.ProofF.Hash.KeccakF.getMem_setMem_state_slot $C, Rv64mc.ProofF.Hash.KeccakF.getMem_setMem_state0_slot $C,
     Rv64mc.ProofF.Hash.KeccakF.getMem_setMem_slot_state $C, Rv64mc.ProofF.Hash.KeccakF.getMem_setMem_slot_state0 $C,
     RiscvZkvm.Rv64.MachineState.getMem_setMem_eq]))
+
+end Rv64mc.ProofF.Hash.KeccakF

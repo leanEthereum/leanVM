@@ -12,9 +12,6 @@
 import Rv64mcFaithful.ProofF.Hash.KeccakF.Cut
 import Rv64mcFaithful.ProofF.Hash.KeccakF.Algebra
 
-set_option linter.unusedSimpArgs false
-set_option linter.unusedTactic false
-
 namespace Rv64mc.ProofF.Hash.KeccakF
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV
@@ -55,25 +52,20 @@ theorem theta1_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp
   case code => simp only [MachineState.code_setMem]; exact hcode
   case d0 =>
     rv_mem
-    simp only [s9, s12, s13, s14, s19, c0_code, c1_code, c2_code, c3_code, c4_code, ← rotl1, dR, Nat.reduceAdd,
-      Nat.reduceMod]
+    simp only [s9, s14, s19, c1_code, c4_code, ← rotl1, dR, Nat.reduceAdd, Nat.reduceMod]
     exact BitVec.xor_comm _ _
   case d1 =>
     rv_mem
-    simp only [s9, s12, s13, s14, s19, c0_code, c1_code, c2_code, c3_code, c4_code, ← rotl1, dR, Nat.reduceAdd,
-      Nat.reduceMod]
+    simp only [s12, c0_code, c2_code, ← rotl1, dR, Nat.reduceAdd, Nat.reduceMod]
   case d2 =>
     rv_mem
-    simp only [s9, s12, s13, s14, s19, c0_code, c1_code, c2_code, c3_code, c4_code, ← rotl1, dR, Nat.reduceAdd,
-      Nat.reduceMod]
+    simp only [s13, c1_code, c3_code, ← rotl1, dR, Nat.reduceAdd, Nat.reduceMod]
   case d3 =>
     rv_mem
-    simp only [s9, s12, s13, s14, s19, c0_code, c1_code, c2_code, c3_code, c4_code, ← rotl1, dR, Nat.reduceAdd,
-      Nat.reduceMod]
+    simp only [s9, s12, s14, s19, c2_code, c4_code, ← rotl1, dR, Nat.reduceAdd, Nat.reduceMod]
   case d4 =>
     rv_mem
-    simp only [s9, s12, s13, s14, s19, c0_code, c1_code, c2_code, c3_code, c4_code, ← rotl1, dR, Nat.reduceAdd,
-      Nat.reduceMod]
+    simp only [s13, c0_code, c3_code, ← rotl1, dR, Nat.reduceAdd, Nat.reduceMod]
     exact BitVec.xor_comm _ _
   all_goals (rv_mem; first | with_reducible rfl | with_reducible assumption)
 

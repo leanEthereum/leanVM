@@ -11,9 +11,6 @@
 
 import Rv64mcFaithful.ProofF.Hash.KeccakF.Cut
 
-set_option linter.unusedSimpArgs false
-set_option linter.unusedTactic false
-
 namespace Rv64mc.ProofF.Hash.KeccakF
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV
@@ -86,7 +83,7 @@ theorem theta3_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp
         simp only [Nat.reduceMul, Nat.reduceMod]
         kf_read C
         try simp only [s20, s21, s22, s23]
-        first | with_reducible rfl | exact BitVec.xor_comm _ _
+        exact BitVec.xor_comm _ _
   all_goals (rv_mem; with_reducible rfl)
 
 end Rv64mc.ProofF.Hash.KeccakF
