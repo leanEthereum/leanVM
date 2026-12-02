@@ -1,4 +1,4 @@
-use super::cells::{count, pack_16_bytes};
+use super::cells::count;
 use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, bytecode_vars};
 use super::error::AggregateError;
 use super::guest::{GUEST_SOURCE, compile_guest, unified_guest};
@@ -147,28 +147,23 @@ fn protocol_version_pins_the_guest() {
     );
 }
 
-/// The guest builds a leanXMSS address as its type's cell plus `lo`,
-/// `hi · 2^32` and `step · 2^61` in the low lane, and the top layer's flag, which
-/// must be the native address's bytes.
+/// The guest builds leanXMSS addresses with leanSPHINCS's constants: the two schemes' addresses are one layout.
 #[test]
 fn guest_addresses_are_the_native_ones() {
-    let cell = |tw| pack_16_bytes(&lean_xmss::internals::address(&tw));
-    let top = cell(lean_xmss::internals::tweak(0, lean_xmss::internals::TOP, 0));
-    for tag in [
-        lean_xmss::internals::TWEAK_CHAIN,
-        lean_xmss::internals::TWEAK_LEAF,
-        lean_xmss::internals::TWEAK_NODE,
-        lean_xmss::internals::TWEAK_MSG,
-    ] {
-        for layer in 0..2 {
-            for (hi, lo, step) in [(0u32, 0u32, 0usize), (5, 0x1234_5678, 2), (16, u32::MAX, 0)] {
-                let tw = lean_xmss::internals::tweak(tag, lean_xmss::internals::layer_hi(layer, hi), lo).step(step);
-                let fields = F128::new(u64::from(lo) | u64::from(hi) << 32 | (step as u64) << 61, 0);
-                let guest =
-                    cell(lean_xmss::internals::tweak(tag, 0, 0)) + fields + if layer == 1 { top } else { F128::ZERO };
-                assert_eq!(guest, cell(tw));
-            }
-        }
+    use lean_sphincs::internals::Adrs as Sp;
+    use lean_xmss::internals::{self as lx, Adrs as Lx};
+    for (layer, tree, key, z, j) in [(0, 0x1234u64, 0x5678u32, 3u32, 0x9au32), (1, 0, 0xffff, 15, 1)] {
+        let x = Lx::new(layer, tree)
+            .with_type(lx::TREE)
+            .with_key_pair(key)
+            .with_tree_height(z)
+            .with_tree_index(j);
+        let s = Sp::new(layer, tree)
+            .with_type(lx::TREE)
+            .with_key_pair(key)
+            .with_tree_height(z)
+            .with_tree_index(j);
+        assert_eq!(x.as_bytes(), s.as_bytes());
     }
 }
 
@@ -212,13 +207,18 @@ fn forged_lean_sphincs_hints_are_rejected() {
 }
 
 /// A leanXMSS signature's leaf index and codeword are bound in-circuit: a node whose
-/// hints change the index, dispatch a path window other than the index's, or
+/// hints change an address cell holding index bytes (a key pair, a high byte's part,
+/// the bottom tree, a node's index), dispatch a path window other than the index's, or
 /// dispatch a digit group other than the digest's fails the guest's run.
 #[test]
 fn forged_lean_xmss_hints_are_rejected() {
     let signers = get_signers::<StableProver>(1);
-    let forgeries: [Forgery; 3] = [
-        Box::new(|hints: &mut Hints| hints.entry_mut("lx_index", 0)[0] += F128::ONE),
+    let forgeries: [Forgery; 7] = [
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_keys", 0)[0] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_keys", 0)[3] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_keys", 0)[5] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_node_hi", 0)[3] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_node_hi", 0)[12] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_windows", 0)[0] *= count(1)),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_digits", 0)[0] *= count(1)),
     ];

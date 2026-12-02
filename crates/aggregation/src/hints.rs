@@ -9,8 +9,7 @@ use primitives::field::F128;
 
 // Both schemes' one-time keys go through the guest's one WOTS+C walk: the same chain
 // length and digits dispatched a group at a time. leanSPHINCS groups DIGIT_GROUP
-// digits, the last chain alone; leanXMSS LX_DIGIT_GROUP, then the rest. A chain step's
-// address leaves out the chain index in leanXMSS, where it follows the value.
+// digits, the last chain alone; leanXMSS LX_DIGIT_GROUP, then the rest.
 pub(super) const DIGIT_GROUP: usize = 3;
 /// The guest's `LX_DIGIT_GROUP`.
 pub(super) const LX_DIGIT_GROUP: usize = 4;
@@ -22,8 +21,10 @@ const _: () = assert!(
 const _: () = assert!(
     lean_xmss::internals::W == lean_sphincs::internals::W && !lean_xmss::internals::V.is_multiple_of(LX_DIGIT_GROUP)
 );
-// A leaf index is the two layers' indices, which the guest dispatches on a window at a time.
-const _: () = assert!(lean_xmss::LOG_LIFETIME == 32 && lean_xmss::internals::LAYER_HEIGHT.is_multiple_of(LX_WINDOW));
+// A leaf index is the two layers' indices, which the guest dispatches on a window at a time, two a layer.
+const _: () = assert!(lean_xmss::LOG_LIFETIME == 32 && lean_xmss::internals::LAYER_HEIGHT == 2 * LX_WINDOW);
+// The guest names a chain's three step bases.
+const _: () = assert!(lean_xmss::internals::CHAIN_LEN == 4);
 // The guest reads the leanSPHINCS digest as this shape lays it out: the FORS leaves
 // fill the first call's first 30 bytes, each byte in at most two of them, the tree
 // index's three bytes follow, the last in the second call, then the bottom leaf.
@@ -109,28 +110,42 @@ fn digit_hints(codeword: &[u8], size: usize) -> impl Iterator<Item = Vec<F128>> 
     })
 }
 
-/// One leanXMSS signature's witness: its leaf index shifted by each multiple of
-/// `LX_WINDOW` and those windows in the exponent, then per layer, bottom first, the
-/// sibling of every node on the path, the randomizer, the codeword's digits and the
-/// chain values they start from.
+/// One leanXMSS signature's witness: its leaf index's bytes in the exponent, the address cells holding them (each
+/// layer's key pair cell and its high byte's part, then the bottom tree's cell and its high byte's part), each
+/// layer's high byte shifted into its bottom-window nodes' indices, then per layer, bottom first, the randomizer, the
+/// codeword's digits, the chain values they start from, and the sibling of every node on the path.
 pub(super) fn lean_xmss_hints(
     pk: &LeanXmssPublicKey,
     sig: &LeanXmssSignature,
     message: &lean_xmss::Message,
 ) -> Result<SubHints, AggregateError> {
-    use lean_xmss::internals::{codeword, layer_index, layer_root, message_digest, sig_bottom, sig_top};
+    use lean_xmss::internals::{
+        Adrs, codeword, key_adrs, layer_index, layer_root, message_digest, sig_bottom, sig_top,
+    };
     let pp = lean_xmss::internals::pk_public_param(pk);
-    let index = u64::from(sig.leaf_index());
-    let windows = (0..lean_xmss::LOG_LIFETIME).step_by(LX_WINDOW).map(|s| index >> s);
+    let index = sig.leaf_index();
+    let byte = |w: usize| (index >> (LX_WINDOW * w)) & 0xff;
+    let a0 = |adrs: Adrs| pack_16_bytes(&adrs.as_bytes()[..16]);
+    let a1 = |adrs: Adrs| pack_16_bytes(&adrs.as_bytes()[16..]);
+    let e = |layer| layer_index(index, layer);
+    let at = Adrs::new(0, 0);
+    let keys = vec![
+        a1(key_adrs(0, e(0), 0)),
+        a1(at.with_key_pair(byte(1) << 8)),
+        a1(key_adrs(1, e(1), 0)),
+        a1(at.with_key_pair(byte(3) << 8)),
+        a0(key_adrs(0, e(0), 0)),
+        a0(Adrs::new(0, u64::from(byte(3)) << 8)),
+    ];
+    let node_hi = [1, 3].into_iter().flat_map(|w| {
+        (0..LX_WINDOW).map(move |r| pack_16_bytes(&at.with_tree_index(byte(w) << (LX_WINDOW - 1 - r)).as_bytes()[16..]))
+    });
     let mut hints: SubHints = vec![
-        ("lx_index", windows.clone().map(|x| F128::new(x, 0)).collect()),
-        (
-            "lx_windows",
-            windows.map(|x| count((x % (1 << LX_WINDOW)) as usize)).collect(),
-        ),
+        ("lx_windows", (0..4).map(|w| count(byte(w) as usize)).collect()),
+        ("lx_keys", keys),
+        ("lx_node_hi", node_hi.collect()),
     ];
     let (bottom, top) = (sig_bottom(sig), sig_top(sig));
-    let e = |layer| layer_index(sig.leaf_index(), layer);
     let (bottom_codeword, root) =
         layer_root(pp, 0, e(0), message, bottom, |_| {}).ok_or(AggregateError::InvalidSignature)?;
     // The top layer's root is the key's, which the guest checks against the claim: only its codeword is needed.

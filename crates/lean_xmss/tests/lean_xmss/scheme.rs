@@ -124,16 +124,14 @@ fn known_answer() {
     );
 }
 
-/// The address layout, and `Th` as the leanVM hash of `P | A | M`.
+/// `Th` as the leanVM hash of `P | ADRS | M`.
 #[test]
 fn address_layout() {
-    let tw = tweak(TWEAK_NODE, layer_hi(1, 0x12), 0x89abcdef).step(5);
-    assert_eq!(address(&tw)[..8], [0xef, 0xcd, 0xab, 0x89, 0x12, 0x00, 0x80, 0xa3]);
-    assert_eq!(address(&tw)[8..], [0; 8]);
+    let adrs = node_adrs(1, 3, 0x1234);
     let pp: PublicParam = std::array::from_fn(|i| i as u8 + 1);
     let payload = [9u8; N];
-    let input = [&pp[..], &address(&tw), &payload].concat();
-    assert_eq!(th(&pp, &tw, &payload)[..], keccak256::hash(&input)[..N]);
+    let input = [&pp[..], adrs.as_bytes(), &payload].concat();
+    assert_eq!(th(&pp, &adrs, &payload)[..], keccak256::hash(&input)[..N]);
 }
 
 /// Detect changes to the encoding predicate through its grinding cost.

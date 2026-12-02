@@ -410,9 +410,9 @@ MONO_REC = KECCAK_STATE + 2
 # --------------------------------------------------------- WOTS+C (host-supplied)
 # Both schemes' one-time keys: chains of CHAIN_LENGTH positions, whose digits are
 # dispatched a group at a time (leanSPHINCS DIGIT_GROUP and the last chain alone,
-# leanXMSS LX_DIGIT_GROUP and the rest), and the leanXMSS address, a cell whose low
-# lane is lo:32 | hi:24 | type:5 | step:3; TW_* hold the type. Every 16-byte native
-# value is one cell.
+# leanXMSS LX_DIGIT_GROUP and the rest). Every 16-byte native value is one cell, and
+# both schemes address a hash with FIPS 205's 32-byte address, two cells (the SP_*
+# address constants).
 W = W_PLACEHOLDER
 CHAIN_LENGTH = 2 ** W
 CHAIN_STEPS = CHAIN_LENGTH - 1
@@ -424,18 +424,10 @@ DIGIT_SUMS = DIGIT_SUMS_PLACEHOLDER
 # ----------------------------------------------------- leanXMSS (host-supplied)
 # Two layers of trees of height LX_HEIGHT over keys of LX_V chains. A layer's digest
 # is a codeword when its first LX_V digits sum to LX_TARGET_SUM and the rest are
-# zero. An address is a cell whose low lane is lo:32 | hi:24 | type:5 | step:3, TW_*
-# holding the type; LX_TOP is the top layer's flag where an address holds it.
-TW_CHAIN = TW_CHAIN_PLACEHOLDER
-TW_LEAF = TW_LEAF_PLACEHOLDER
-TW_NODE = TW_NODE_PLACEHOLDER
-TW_MSG = TW_MSG_PLACEHOLDER
-HI_MUL = 2 ** 32
-STEP_MUL = 2 ** 61
+# zero.
 LX_V = LX_V_PLACEHOLDER
 LX_TARGET_SUM = LX_TARGET_SUM_PLACEHOLDER
 LX_HEIGHT = LX_HEIGHT_PLACEHOLDER
-LX_TOP = LX_TOP_PLACEHOLDER
 # The path is dispatched LX_WINDOW index bits at a time (`lx_window`), LX_LAYER_WINDOWS a layer.
 LX_WINDOW = LX_WINDOW_PLACEHOLDER
 LX_LAYER_WINDOWS = LX_HEIGHT // LX_WINDOW
@@ -448,11 +440,6 @@ LX_DIGIT_TAIL = LX_V % LX_DIGIT_GROUP
 LX_TAIL_GROUPS = CHAIN_LENGTH ** LX_DIGIT_TAIL
 LX_DIGIT_DISPATCHES = LX_V // LX_DIGIT_GROUP + 1
 LX_GROUP_SIZES = LX_GROUP_SIZES_PLACEHOLDER
-# Where a chain index lives (`walk`): the zero cell for 0, powers[LX_TAG_LOG[i]] for a power
-# of two (slot 0), else LX_TAG_SLOT[i] - 1 of the LX_N_TAGS carried tags.
-LX_TAG_SLOT = LX_TAG_SLOT_PLACEHOLDER
-LX_TAG_LOG = LX_TAG_LOG_PLACEHOLDER
-LX_N_TAGS = LX_N_TAGS_PLACEHOLDER
 
 # -------------------------------------------------- leanSPHINCS (host-supplied)
 # The scheme's own letters, prefixed SP_: under each bottom leaf a FORS instance of
@@ -3867,10 +3854,10 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
 
 # =============================== WOTS+C, both schemes ===============================
 # Every addressed hash input is P | A | M with P, each value of M and each half of A
-# 16 bytes (A is one cell in leanXMSS, two in leanSPHINCS), so each is one cell: a
+# 16 bytes, so each is one cell: a
 # hash's output feeds the next hash where it lands, and a hinted value needs no check
 # of its own, every cell being a 16-byte value. A chain's steps land in
-# fixed slots of a `walks` run, so its tip is one cell whatever the digit, read there
+# fixed slots of a `walks` run and its last in a `tips` run, so its tip is one cell whatever the digit, read there
 # by the leaf's hash.
 
 
@@ -3887,49 +3874,46 @@ def is_child(node, kids, k: Const, bit):
 
 
 @inline
-def chain_tip(walks, i: Const):
-    # Chain i's tip, in the last of its CHAIN_STEPS slots of `walks`.
-    tip = walks[(i + 1) * CHAIN_STEPS - 1]
-    return tip
-
-
-@inline
-def walk(at, pp, walks, tags, powers, i: Const, k: Const, lx: Const):
-    # Walk chain i from position k to its end, the step leaving position s landing in
-    # chain i's slot s of `walks`, so the tip is chain_tip(walks, i) whatever k is. A
-    # leanSPHINCS step's address is at[0] and at[1] with i and s added, the value last;
-    # a leanXMSS one carries only s, at[s] computed once per key, i riding after the
-    # value, read off a cell set outside the dispatch (the zero cell, `powers` or
-    # `tags`), so an arm names it rather than setting it again.
-    if const(lx == 1):
-        if const(i == 0):
-            tag = 0
-        elif const(LX_TAG_SLOT[i] == 0):
-            tag = powers[LX_TAG_LOG[i]]
-        else:
-            tag = tags[LX_TAG_SLOT[i] - 1]
+def walk(pp, a0, b0, b1, b2, cis, walks, tips, i: Const, k: Const, lx: Const):
+    # Walk chain i from position k to its end, the step leaving position s < CHAIN_STEPS - 1
+    # landing in chain i's slot s of `walks` and the last in tips[i], so its tip is there
+    # whatever k is, and the tips are one run, which the leaf's hash reads in place. A
+    # step's address is a0 and an A1 holding the key pair, i and s, the value last.
+    # leanXMSS's A1 is the key's with s added (b0, b1, b2, set once per layer) plus i's
+    # constant, cis[i], set once per signature (none for chain 0); leanSPHINCS's is b0
+    # plus a constant for i and s.
     if const(k == CHAIN_STEPS):
-        hint_witness(walks[(i + 1) * CHAIN_STEPS - 1:(i + 1) * CHAIN_STEPS], "chain_starts")
+        hint_witness(tips[i:i + 1], "chain_starts")
     else:
         value = hint_witness("chain_starts")
         for s in unroll(k, CHAIN_STEPS):
-            o = CHAIN_STEPS * i + s
             if const(lx == 1):
-                keccak([pp, at[s]], [value, tag], walks[o:o + 1])
+                adr = b0
+                if const(s == 1):
+                    adr = b1
+                if const(s == 2):
+                    adr = b2
+                if const(i != 0):
+                    adr = adr + cis[i]
             else:
-                keccak([pp, at[0]], [at[1] + const(i * SP_WORD2_MUL + s * SP_WORD3_MUL_0), value], walks[o:o + 1])
-            value = walks[o]
+                adr = b0 + const(i * SP_WORD2_MUL + s * SP_WORD3_MUL_0)
+            if const(s + 1 == CHAIN_STEPS):
+                keccak([pp, a0], [adr, value], tips[i:i + 1])
+            else:
+                o = (CHAIN_STEPS - 1) * i + s
+                keccak([pp, a0], [adr, value], walks[o:o + 1])
+                value = walks[o]
     return
 
 
 @inline
-def walk_group(at, pp, walks, tags, first: Const, n: Const, k: Const, lx: Const, powers, product, encoded):
+def walk_group(pp, a0, b0, b1, b2, cis, walks, tips, first: Const, n: Const, k: Const, lx: Const, powers, product, encoded):
     # The n chains from `first` on, at the digits of k (its low n), one dispatch for
     # all of them. Folds the digits' sum into `product`, in the exponent (`powers[s]` is
     # GEN ** s), and the digits into `encoded`, where the encoding digest holds them:
     # leanXMSS's low first, leanSPHINCS's most significant first in each byte (base_2b).
     for r in unroll(0, n):
-        walk(at, pp, walks, tags, powers, first + r, (k // CHAIN_LENGTH ** r) % CHAIN_LENGTH, lx)
+        walk(pp, a0, b0, b1, b2, cis, walks, tips, first + r, (k // CHAIN_LENGTH ** r) % CHAIN_LENGTH, lx)
     if const(lx == 1):
         digits = const(k % CHAIN_LENGTH ** n * CHAIN_LENGTH ** first)
     else:
@@ -3940,114 +3924,142 @@ def walk_group(at, pp, walks, tags, first: Const, n: Const, k: Const, lx: Const,
 
 
 @inline
-def leaf_word(p0, p1, walks, j: Const):
-    # Word j of a one-time leaf's input: the prefix (p0, p1), then the chain tips.
-    w = p0
+def th_word(pp, a0, a1, run, first: Const, stride: Const, j: Const):
+    # Word j of a T_l input: PK.seed, the address, then the values, value i at
+    # run[first + stride i] (the FORS roots, or a one-time key's chain tips).
+    w = pp
     if const(j == 1):
-        w = p1
-    if const(j != 0):
-        if const(j != 1):
-            w = chain_tip(walks, j - 2)
+        w = a0
+    if const(j == 2):
+        w = a1
+    if const(j // 3 != 0):
+        w = run[first + stride * (j - 3)]
     return w
-
-
-@inline
-def wots_leaf(p0, p1, walks, n: Const, leaf):
-    # The hash of the prefix (p0, p1) and the n chain tips, each read where its walk left it.
-    keccak_cells([leaf_word(p0, p1, walks, j) for j in unroll(0, n + 2)], leaf)
-    return
 
 
 # ========================= leanXMSS signature verification ========================
 
 
 @inline
-def lx_levels(cur, pp, powers, his, out, w: Const, k: Const):
-    # The LX_WINDOW path levels from LX_WINDOW * w, whose index bits are k's, from `cur`
-    # into out. A node's order against its hinted sibling is k's bit, and a parent's
-    # address holds `leaf_index >> (level + 1)`: his[w + 1] shifted up by what is left of
-    # the window, k's higher bits added. Nothing is above the top window.
+def lx_levels(run, pp, a0, nh, out, w: Const, k: Const):
+    # The LX_WINDOW path levels from LX_WINDOW * w, whose index bits are k's, from run[0]
+    # into out[0]. A node's order against its hinted sibling is k's bit; the right child
+    # is the hash's tail, read in place where it was hinted or hashed (`pad_tail`). A
+    # parent's address is FIPS 205's: its height, then its index in its layer's tree, big
+    # endian. In a layer's top window that index is k's higher bits alone, a constant; in
+    # its bottom window k's higher bits are its low ones, and the top window's byte,
+    # shifted in above them, is nh's, hinted for the bottom window and pinned by the top.
     for r in unroll(0, LX_WINDOW):
-        tag = const(TW_NODE + ((LX_WINDOW * w + r) % LX_HEIGHT + 1) * HI_MUL + (LX_WINDOW * w + r) // LX_HEIGHT * LX_TOP + k // 2 ** (r + 1))
-        if const(w + 1 == LX_WINDOWS):
-            at = tag
-        elif const(r + 1 == LX_WINDOW):
-            at = his[w + 1] + tag
+        h = LX_WINDOW * (w // 2) + r
+        if const(w % 2 == 1):
+            at = const(SP_TREE + (LX_WINDOW + r + 1) * SP_WORD2_MUL + (k // 2 ** (r + 1)) * SP_WORD3_MUL_0)
+            nh[h] = const((k * 2 ** (LX_WINDOW - 1 - r)) % 256 * SP_WORD3_MUL_0 + (k * 2 ** (LX_WINDOW - 1 - r)) // 256 * SP_WORD3_MUL_1)
         else:
-            at = his[w + 1] * powers[LX_WINDOW - 1 - r] + tag
+            at = nh[h] + const(SP_TREE + (r + 1) * SP_WORD2_MUL + (k // 2 ** (r + 1)) * SP_WORD3_MUL_0)
         if const(r + 1 == LX_WINDOW):
             parent = out
         else:
-            parent = StackBuf(1)
-        sibling = hint_witness("lx_path")
+            parent = StackBuf(4)
         if const((k // 2 ** r) % 2 == 0):
-            keccak([pp, at], [cur, sibling], parent)
+            sib = StackBuf(4)
+            hint_witness(sib[0:1], "lx_path")
+            keccak([pp, a0], [at, run[0]], parent[0:1], tail=sib[0:4], len=80, pad_tail=1)
         else:
-            keccak([pp, at], [sibling, cur], parent)
-        cur = parent[0]
+            sibling = hint_witness("lx_path")
+            keccak([pp, a0], [at, sibling], parent[0:1], tail=run[0:4], len=80, pad_tail=1)
+        run = parent
     return
 
 
 @inline
-def lx_window(cur, pp, powers, his, out, w: Const, k: Const):
-    # Window w of the path (`lx_levels`). Returns his[w] as his[w + 1] and k spell it,
-    # which the dispatch writes where the hinted his[w] already is: so the index the
-    # signature's addresses use is the one its path takes.
-    lx_levels(cur, pp, powers, his, out, w, k)
-    return his[w + 1] * powers[LX_WINDOW] + const(k)
+def lx_window(run, pp, a0, nh, keys, out, w: Const, k: Const):
+    # Window w of the path (`lx_levels`). Returns what the hinted address cells holding
+    # index byte w, k, must be (`verify_lean_xmss`), which the dispatch writes where they
+    # already are: a cell from its high byte's part and k, or that part, k alone.
+    lx_levels(run, pp, a0, nh, out, w, k)
+    return keys[1] + const(k * SP_KEY_MUL_0)
 
 
 @inline
-def lx_top_window(cur, pp, powers, his, out, w: Const, k: Const):
-    # The top window, nothing above it: his[w] is k alone.
-    lx_levels(cur, pp, powers, his, out, w, k)
-    return const(k)
+def lx_window_1(run, pp, a0, nh, keys, out, w: Const, k: Const):
+    lx_levels(run, pp, a0, nh, out, w, k)
+    return const(k * SP_KEY_MUL_1)
 
 
 @inline
-def verify_lean_xmss(signer, tags):
+def lx_window_2(run, pp, a0, nh, keys, out, w: Const, k: Const):
+    lx_levels(run, pp, a0, nh, out, w, k)
+    return keys[3] + const(k * SP_KEY_MUL_0), keys[5] + const(k * SP_TREE_MUL_0)
+
+
+@inline
+def lx_window_3(run, pp, a0, nh, keys, out, w: Const, k: Const):
+    lx_levels(run, pp, a0, nh, out, w, k)
+    return const(k * SP_KEY_MUL_1), const(k * SP_TREE_MUL_1)
+
+
+@inline
+def verify_lean_xmss(signer):
     # `signer` is one 4-cell entry of the leanXMSS coverage table: the pubkey's
     # merkle root and public parameter, then the message that pubkey signed. The
     # bottom layer signs the message, the top layer the bottom root.
     pp = signer[GEN]
 
-    # The leaf index rides the signature, so every address is derived here from it. It
-    # is advice: his[v] is `leaf_index >> (LX_WINDOW * v)`, a field's value, and each window
-    # of LX_WINDOW bits is hinted again in the exponent, range checked and dispatched on
-    # by the path (`lx_window`). Each arm pins his[w] to his[w + 1] and its own bits, and
-    # the top one has nothing above it, so his[0] is the index the windows spell. Any
-    # index is one some signature may carry; the digests and the root this signature
-    # must reach bind it.
-    his = StackBuf(LX_WINDOWS)
-    hint_witness(his, "lx_index")
+    # The leaf index rides the signature: its LX_WINDOWS bytes, low first, each hinted in
+    # the exponent, range checked and dispatched on by the path (`lx_window`). Any index is
+    # one some signature may carry; the digests and the root this signature must reach
+    # bind it. The address cells holding its bytes are hinted, and the arm of each byte
+    # pins them: keys holds each layer's key pair cell (A1, type WOTS_HASH) and its high
+    # byte's part, then the bottom tree's cell (A0) and its high byte's part.
     windows = StackBuf(LX_WINDOWS)
     hint_witness(windows, "lx_windows")
+    keys = StackBuf(6)
+    hint_witness(keys, "lx_keys")
+    nh = StackBuf(2 * LX_WINDOW)
+    hint_witness(nh, "lx_node_hi")
+    for w in unroll(0, LX_WINDOWS):
+        assert log(windows[w]) < LX_WINDOW_ARMS
     powers = StackBuf(LX_DIGIT_GROUP * CHAIN_STEPS + 1)
     for s in unroll(0, LX_DIGIT_GROUP * CHAIN_STEPS + 1):
         powers[s] = GEN ** s
+    # The constants both layers add to a key's A1, set once: each chain index i at cis[i],
+    # then steps 1 and 2, the types WOTS_ENC and WOTS_PK, and the top layer's A0.
+    cis = StackBuf(LX_V + 5)
+    for i in unroll(1, LX_V):
+        cis[i] = const(i * SP_WORD2_MUL)
+    cis[LX_V] = const(SP_WORD3_MUL_0)
+    cis[LX_V + 1] = const(2 * SP_WORD3_MUL_0)
+    cis[LX_V + 2] = const(SP_WOTS_ENC)
+    cis[LX_V + 3] = const(SP_WOTS_PK)
+    cis[LX_V + 4] = const(SP_LAYER_MUL)
     for layer in unroll(0, 2):
+        key = keys[2 * layer]
         if const(layer == 0):
-            idx = his[0]
+            a0 = keys[4]
         else:
-            idx = his[LX_LAYER_WINDOWS] + LX_TOP
-        # D = Th(P, A, M | R), one block: 80 bytes at the bottom, and 64 at the top,
-        # where M is the bottom root.
-        rho = hint_witness("randomizer")
+            a0 = cis[LX_V + 4]
+        k1 = key + cis[LX_V]
+        k2 = key + cis[LX_V + 1]
+        # D = Th(P, ADRS_enc, M | R), one block: 96 bytes at the bottom, and 80 at the
+        # top, where M is the bottom root. The tail is read in place (`pad_tail`).
+        enc_at = key + cis[LX_V + 2]
         digest = StackBuf(1)
+        tail = StackBuf(4)
         if const(layer == 0):
-            keccak([pp, idx + TW_MSG], [signer[GEN ** 2], signer[GEN ** 3]], digest, tail=[rho, 0, 0, 0], len=80)
+            tail[0] = signer[GEN ** 3]
+            hint_witness(tail[1:2], "randomizer")
+            keccak([pp, a0], [enc_at, signer[GEN ** 2]], digest, tail=tail[0:4], len=96, pad_tail=1)
         else:
-            keccak([pp, idx + TW_MSG], [root, rho], digest)
+            hint_witness(tail[0:1], "randomizer")
+            keccak([pp, a0], [enc_at, root], digest, tail=tail[0:4], len=80, pad_tail=1)
 
         # The codeword: LX_DIGIT_GROUP digits at a time, hinted in the exponent, range
         # checked and dispatched once, the arm walking every chain's remaining steps
         # and folding its digits in: their sums into a product that must be the
         # target sum, and the digits, each where the digest holds it, into D, which
         # also checks the digits past LX_V are zero.
-        steps = StackBuf(CHAIN_STEPS)
-        for st in unroll(0, CHAIN_STEPS):
-            steps[st] = idx + const(TW_CHAIN + st * STEP_MUL)
-        walks = StackBuf(LX_V * CHAIN_STEPS)
+        walks = StackBuf(LX_V * (CHAIN_STEPS - 1))
+        tips = StackBuf(LX_V)
         digit_product = 1
         encoded = 0
         groups = StackBuf(LX_DIGIT_DISPATCHES)
@@ -4058,24 +4070,29 @@ def verify_lean_xmss(signer, tags):
         # Back to back, each arm entering the next dispatch. The last group's table is as
         # wide as the others, its range check what keeps it to LX_DIGIT_TAIL digits.
         for p in unroll(0, LX_DIGIT_DISPATCHES):
-            digit_product, encoded = match(log(groups[p]), range(0, LX_DIGIT_GROUPS), lambda k: walk_group(steps, pp, walks, tags, LX_DIGIT_GROUP * p, LX_GROUP_SIZES[p], k, 1, powers, digit_product, encoded))
+            digit_product, encoded = match(log(groups[p]), range(0, LX_DIGIT_GROUPS), lambda k: walk_group(pp, a0, key, k1, k2, cis, walks, tips, LX_DIGIT_GROUP * p, LX_GROUP_SIZES[p], k, 1, powers, digit_product, encoded))
         digest[0] = encoded  # the digits, stored where D already is
         assert digit_product == GEN ** LX_TARGET_SUM
 
-        # The one-time leaf, then the path to the layer's root, a window at a time.
-        leaf = StackBuf(1)
-        wots_leaf(pp, idx + TW_LEAF, walks, LX_V, leaf)
-        cur = leaf[0]
+        # The one-time leaf, T_v over the chain tips, then the path to the layer's root,
+        # a window at a time.
+        leaf = StackBuf(4)
+        pk_at = key + cis[LX_V + 3]
+        keccak_cells([th_word(pp, a0, pk_at, tips, 0, 1, j) for j in unroll(0, LX_V + 3)], leaf[0:1])
+        run = leaf
         for v in unroll(0, LX_LAYER_WINDOWS):
             w = layer * LX_LAYER_WINDOWS + v
-            out = StackBuf(1)
-            assert log(windows[w]) < LX_WINDOW_ARMS
-            if const(w + 1 == LX_WINDOWS):
-                his[w] = match(log(windows[w]), range(0, LX_WINDOW_ARMS), lambda k: lx_top_window(cur, pp, powers, his, out, w, k))
-            else:
-                his[w] = match(log(windows[w]), range(0, LX_WINDOW_ARMS), lambda k: lx_window(cur, pp, powers, his, out, w, k))
-            cur = out[0]
-        root = cur
+            out = StackBuf(4)
+            if const(w == 0):
+                keys[0] = match(log(windows[w]), range(0, LX_WINDOW_ARMS), lambda k: lx_window(run, pp, a0, nh, keys, out, w, k))
+            if const(w == 1):
+                keys[1] = match(log(windows[w]), range(0, LX_WINDOW_ARMS), lambda k: lx_window_1(run, pp, a0, nh, keys, out, w, k))
+            if const(w == 2):
+                keys[2], keys[4] = match(log(windows[w]), range(0, LX_WINDOW_ARMS), lambda k: lx_window_2(run, pp, a0, nh, keys, out, w, k))
+            if const(w == 3):
+                keys[3], keys[5] = match(log(windows[w]), range(0, LX_WINDOW_ARMS), lambda k: lx_window_3(run, pp, a0, nh, keys, out, w, k))
+            run = out
+        root = run[0]
     assert root == signer[1]
     return
 
@@ -4215,20 +4232,6 @@ def sp_fors_tree(pp, a0, a1, bits0, bits1, vals, roots, c: Const):
     return
 
 
-@inline
-def sp_word(pp, a0, a1, run, first: Const, stride: Const, j: Const):
-    # Word j of a T_l input: PK.seed, the address, then the values, value i at
-    # run[first + stride i] (the FORS roots, or a one-time key's chain tips).
-    w = pp
-    if const(j == 1):
-        w = a0
-    if const(j == 2):
-        w = a1
-    if const(j // 3 != 0):
-        w = run[first + stride * (j - 3)]
-    return w
-
-
 def sp_wots(pp, a0, a1, encoding):
     # The leaf of the one-time key whose address is (a0, a1), a1 of type WOTS_HASH and
     # so its key pair alone, and whose encoding digest is `encoding`. The codeword:
@@ -4237,28 +4240,26 @@ def sp_wots(pp, a0, a1, encoding):
     # digits in: their sums into a product that must be the target sum, and the
     # digits, each group where the digest holds it, into the digest. One function for
     # the three layers.
-    at = [a0, a1]
-    walks = StackBuf(SP_V * CHAIN_STEPS)
+    walks = StackBuf(SP_V * (CHAIN_STEPS - 1))
+    tips = StackBuf(SP_V)
     powers = StackBuf(DIGIT_GROUP * CHAIN_STEPS + 1)
     for s in unroll(0, DIGIT_GROUP * CHAIN_STEPS + 1):
         powers[s] = GEN ** s
     digit_product = 1
     encoded = 0
-    # A leanSPHINCS chain index rides its step's address, so the chain-index table a
-    # leanXMSS walk reads is unused here and `powers` stands in for it.
     for p in unroll(0, SP_V // DIGIT_GROUP):
         group = hint_witness("digits")
         assert log(group) < DIGIT_GROUPS
-        digit_product, encoded = match(log(group), range(0, DIGIT_GROUPS), lambda k: walk_group(at, pp, walks, powers, DIGIT_GROUP * p, DIGIT_GROUP, k, 0, powers, digit_product, encoded))
+        digit_product, encoded = match(log(group), range(0, DIGIT_GROUPS), lambda k: walk_group(pp, a0, a1, a1, a1, powers, walks, tips, DIGIT_GROUP * p, DIGIT_GROUP, k, 0, powers, digit_product, encoded))
     # The chain the groups leave over.
     group = hint_witness("digits")
     assert log(group) < CHAIN_LENGTH
-    digit_product, encoded = match(log(group), range(0, CHAIN_LENGTH), lambda k: walk_group(at, pp, walks, powers, SP_V - 1, 1, k, 0, powers, digit_product, encoded))
+    digit_product, encoded = match(log(group), range(0, CHAIN_LENGTH), lambda k: walk_group(pp, a0, a1, a1, a1, powers, walks, tips, SP_V - 1, 1, k, 0, powers, digit_product, encoded))
     assert encoded == encoding
     assert digit_product == GEN ** SP_TARGET_SUM
     leaf = StackBuf(1)
     pk_at = a1 + const(SP_WOTS_PK)
-    keccak_cells([sp_word(pp, a0, pk_at, walks, CHAIN_STEPS - 1, CHAIN_STEPS, j) for j in unroll(0, SP_V + 3)], leaf)
+    keccak_cells([th_word(pp, a0, pk_at, tips, 0, 1, j) for j in unroll(0, SP_V + 3)], leaf)
     return leaf[0]
 
 
@@ -4385,7 +4386,7 @@ def verify_sig_lean_sphincs(signer, byte_bits):
         sp_fors_tree(pp, a0_b, fors_at, bits0, bits1, vals, roots, c)
     fors_pk = StackBuf(1)
     roots_at = key_b + const(SP_FORS_ROOTS)
-    keccak_cells([sp_word(pp, a0_b, roots_at, roots, 0, 1, j) for j in unroll(0, 3 + SP_FORS_TREES)], fors_pk)
+    keccak_cells([th_word(pp, a0_b, roots_at, roots, 0, 1, j) for j in unroll(0, 3 + SP_FORS_TREES)], fors_pk)
 
     # ---- the hypertree: each layer's one-time key signs what the layer below gives ----
     # The bottom key is in the digest's tree at its leaf; the middle key in that tree's
@@ -4953,12 +4954,6 @@ def main():
     byte_bits = HeapBuf(SP_BYTE_VALUES)
     for v in unroll(0, SP_BYTE_VALUES):
         byte_bits[GEN ** v] = v
-    # The chain indices a leanXMSS chain step hashes after its value, those no other
-    # cell holds (`walk`), set once here and carried through the signature loop.
-    lx_tags = StackBuf(LX_N_TAGS)
-    for i in unroll(1, LX_V):
-        if const(LX_TAG_SLOT[i] != 0):
-            lx_tags[LX_TAG_SLOT[i] - 1] = i
     for xi in mul_range(1, n_raw_x_g):
         idx = hint_witness("raw_index")
         # The runtime bound is small by `assert_gpow(n_total_g)` above (its log below
@@ -4967,7 +4962,7 @@ def main():
         # leanXMSS region, so a raw leanXMSS signature covers no leanSPHINCS claim.
         assert log(idx) < log(lx_slots_g)
         cover[idx] = xi
-        verify_lean_xmss(lx_table * (idx ** 4), lx_tags)
+        verify_lean_xmss(lx_table * (idx ** 4))
     for xj in mul_range(1, n_raw_s_g):
         off_hint = hint_witness("sp_raw_index")
         assert log(off_hint) < log(lean_sphincs_slots_g)

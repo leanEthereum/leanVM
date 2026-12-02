@@ -1,7 +1,7 @@
 //! The one-time signature, WOTS+C: `v` hash chains of `2^w - 1` steps, and a
 //! target-sum code in place of the Winternitz checksum.
 //!
-//! A layer's message digest is `Th(P, A, M | R)`, read as `DIGITS` digits of `w`
+//! A layer's message digest is `Th(P, ADRS_enc, M | R)`, read as `DIGITS` digits of `w`
 //! bits, little endian. It is a codeword when its last `ZERO_DIGITS` digits are
 //! zero, so those have no chain, and the other `v` sum to `T`. The signer grinds the
 //! randomizer `R` until it is, one permutation a trial.
@@ -16,53 +16,44 @@ pub fn layer_index(leaf_index: LeafIndex, layer: usize) -> u32 {
     (leaf_index as u64 >> (layer * LAYER_HEIGHT)) as u32
 }
 
-/// The starts of the `v` chains of key `e` on `layer`. One hash of the seed gives
-/// two of them: chains `2t` and `2t + 1` are its two halves.
-pub(crate) fn wots_secrets(pp: &PublicParam, seed: &SchemeSeed, layer: usize, e: u32) -> [Digest; V] {
-    let mut secrets = [[0u8; N]; V];
-    for (t, pair) in secrets.as_chunks_mut::<2>().0.iter_mut().enumerate() {
-        *pair = th_pair(pp, &prf_tweak(layer, t as u32, e), seed);
-    }
-    secrets
+/// The address of secret `i` of key `e` on `layer`.
+fn prf_adrs(layer: usize, e: u32, i: usize) -> Adrs {
+    key_adrs(layer, e, WOTS_PRF).with_chain(i as u32)
 }
 
-/// `steps` steps of chain `i` from position `start`. A step's address carries the
-/// position it leaves, and the chain index rides after the value, so the address is
-/// the same for every chain of a key.
+/// The starts of the `v` chains of key `e` on `layer`, one `PRF` each.
+pub(crate) fn wots_secrets(pp: &PublicParam, seed: &SchemeSeed, layer: usize, e: u32) -> [Digest; V] {
+    core::array::from_fn(|i| th(pp, &prf_adrs(layer, e, i), seed.as_bytes()))
+}
+
+/// `chain`: `steps` steps of chain `i` from position `start`; a step's hash
+/// address is the position it leaves.
 pub fn chain(pp: &PublicParam, layer: usize, e: u32, i: usize, start: usize, steps: usize, value: Digest) -> Digest {
     debug_assert!(start + steps < CHAIN_LEN);
     (start..start + steps).fold(value, |current, from| {
-        let (tw, payload) = chain_input(layer, e, i, from, current);
-        th_digests(pp, &tw, &payload)
+        let (adrs, payload) = chain_input(layer, e, i, from, current);
+        th_digests(pp, &adrs, &payload)
     })
 }
 
-/// The address of secret hash `t` of key `e` on `layer`.
-fn prf_tweak(layer: usize, t: u32, e: u32) -> Tweak {
-    tweak(TWEAK_PRF, layer_hi(layer, t), e)
-}
-
 /// The hash input of the step of chain `i` of key `e` leaving position `from`.
-fn chain_input(layer: usize, e: u32, i: usize, from: usize, value: Digest) -> (Tweak, [Digest; 2]) {
-    let tw = tweak(TWEAK_CHAIN, layer_hi(layer, 0), e).step(from);
-    (tw, [value, (i as u128).to_le_bytes()])
+fn chain_input(layer: usize, e: u32, i: usize, from: usize, value: Digest) -> (Adrs, [Digest; 1]) {
+    let adrs = key_adrs(layer, e, WOTS_HASH)
+        .with_chain(i as u32)
+        .with_hash(from as u32);
+    (adrs, [value])
 }
 
-/// The address of key `e`'s leaf on `layer`.
-fn leaf_tweak(layer: usize, e: u32) -> Tweak {
-    tweak(TWEAK_LEAF, layer_hi(layer, 0), e)
-}
-
-/// The Merkle leaf of a one-time key: `Th` over its `v` chain ends.
+/// The Merkle leaf of a one-time key: `T_v` over its `v` chain ends.
 pub(crate) fn wots_leaf_hash(pp: &PublicParam, layer: usize, e: u32, ends: &[Digest; V]) -> Digest {
-    th_digests(pp, &leaf_tweak(layer, e), ends)
+    th_digests(pp, &key_adrs(layer, e, WOTS_PK), ends)
 }
 
-/// The digest key `e` on `layer` signs: `Th(P, A, M | R)`, `M` the message at the
+/// The digest key `e` on `layer` signs: `Th(P, ADRS_enc, M | R)`, `M` the message at the
 /// bottom and the bottom root at the top.
 pub fn message_digest(pp: &PublicParam, layer: usize, e: u32, randomizer: &Randomizer, message: &[u8]) -> Digest {
     keccak256::truncate(
-        hasher(pp, &tweak(TWEAK_MSG, layer_hi(layer, 0), e))
+        hasher(pp, &key_adrs(layer, e, WOTS_ENC))
             .update(message)
             .update(randomizer)
             .finalize(),
@@ -122,12 +113,12 @@ pub(crate) fn wots_sign(
     message: &[u8],
 ) -> Option<(Randomizer, [Digest; V])> {
     let base = {
-        let mut hasher = hasher(pp, &tweak(TWEAK_RANDOMIZER, layer_hi(layer, 0), e));
+        let mut hasher = hasher(pp, &key_adrs(layer, e, RANDOMIZER));
         hasher.update(seed.as_bytes()).update(message);
         u128::from_le_bytes(hasher.finalize()[..RANDOMIZER_LEN].try_into().unwrap())
     };
-    let address = address(&tweak(TWEAK_MSG, layer_hi(layer, 0), e));
-    let input = [pp.as_slice(), &address, message, &[0; RANDOMIZER_LEN]].concat();
+    let adrs = key_adrs(layer, e, WOTS_ENC);
+    let input = [pp.as_slice(), adrs.as_bytes(), message, &[0; RANDOMIZER_LEN]].concat();
     let randomizer = base.wrapping_add(u128::from(least_trial(&input, base)?)).to_le_bytes();
     let x = codeword(&message_digest(pp, layer, e, &randomizer, message))?;
     let secrets = wots_secrets(pp, seed, layer, e);
@@ -185,18 +176,20 @@ pub(crate) fn wots_public_leaves(
     first: u32,
     n: usize,
 ) -> Vec<Digest> {
-    const PAIRS: usize = V / 2;
     let seed: [Digest; 2] = *seed.as_bytes().as_chunks().0.as_array().unwrap();
-    let prf = (0..n * PAIRS).map(|k| (prf_tweak(layer, (k % PAIRS) as u32, first + (k / PAIRS) as u32), seed));
-    // Chain `i` of the `k`th key at `k * V + i`, chains `2t` and `2t + 1` the halves of secret hash `t`.
-    let mut values: Vec<Digest> = th_many(pp, prf).as_flattened().as_chunks().0.to_vec();
+    // Chain `i` of the `k`th key at `k * V + i`.
+    let prf = (0..n * V).map(|k| (prf_adrs(layer, first + (k / V) as u32, k % V), seed));
+    let mut values = th_digests_many(pp, prf);
     for from in 0..CHAIN_LEN - 1 {
         let steps = values.iter().enumerate();
         let steps = steps.map(|(k, &value)| chain_input(layer, first + (k / V) as u32, k % V, from, value));
         values = th_digests_many(pp, steps);
     }
     let ends = values.as_chunks::<V>().0.iter().enumerate();
-    th_digests_many(pp, ends.map(|(k, &ends)| (leaf_tweak(layer, first + k as u32), ends)))
+    th_digests_many(
+        pp,
+        ends.map(|(k, &ends)| (key_adrs(layer, first + k as u32, WOTS_PK), ends)),
+    )
 }
 
 #[cfg(all(test, feature = "std"))]
