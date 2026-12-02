@@ -56,10 +56,10 @@ def addScaledP (f g : Form) (cap : Nat) : Nat :=
   growsP GenF.Layouts.VecUsizeE.byteSize cap (f.terms.length + g.terms.length) + monoCost g
 
 /-- **`add_scaled`'s precondition**: `self` the `Form` `f` at `a0`, owning exactly `own`, its header where `HdrH`
-says; `other` the `Form` `g` at `a1`, its header where `HdrH` says, its blocks in use, not owned, and apart from
-`self`'s header. -/
+says, its blocks distinct; `other` the `Form` `g` at `a1`, its header where `HdrH` says, its blocks in use, not
+owned, and apart from `self`'s header. -/
 def AddScaledPre (f g : Form) (live own : List Hole) (_τ : Nat) (regs : Reg → Word) (m : MachineState) : Prop :=
-  HdrH live own (regs .x2) (regs .x10).toNat GenF.Layouts.Form.byteSize ∧ FormAtH m (regs .x10) f own ∧
+  HdrH live own (regs .x2) (regs .x10).toNat GenF.Layouts.Form.byteSize ∧ FormAtH m (regs .x10) f own ∧ own.Nodup ∧
     HdrH live own (regs .x2) (regs .x11).toNat GenF.Layouts.Form.byteSize ∧
     ∃ gbs, FormAtH m (regs .x11) g gbs ∧ ∀ b ∈ gbs, b ∈ live ∧ b ∉ own ∧
       ((regs .x10).toNat + GenF.Layouts.Form.byteSize ≤ b.addr ∨ b.stop ≤ (regs .x10).toNat)

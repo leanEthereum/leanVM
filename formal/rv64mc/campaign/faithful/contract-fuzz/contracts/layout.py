@@ -236,6 +236,8 @@ class AddScaledC(Contract):
             g, gbs = read_form(e, x[11])
         except Bad as b:
             return 'FormAtH: %s' % b
+        if len(set(own)) != len(own):
+            return 'own not Nodup'
         if not hdr_h(c, live, own, x[10], 24) or not hdr_h(c, live, own, x[11], 24):
             return 'HdrH'
         if any(b not in live or b in own or not apart(x[10], 24, b) for b in gbs):

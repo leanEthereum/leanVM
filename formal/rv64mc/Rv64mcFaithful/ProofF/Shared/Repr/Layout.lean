@@ -22,7 +22,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Repr.Vec
-import Rv64mc.Spec.Layout.Repr
+import Rv64mc.Model.Layout
 
 namespace Rv64mc.ProofF.Shared
 
@@ -74,9 +74,17 @@ def BusBlockAtH (M : MachineState) (a : Word) (b : BusBlock) (bs : List Hole) : 
     M.getMem (a + BitVec.ofNat 64 GenF.Layouts.BusBlock.owner) = BitVec.ofNat 64 b.owner ∧
     FormsAtH M (a + BitVec.ofNat 64 GenF.Layouts.BusBlock.coordinates) b.coordinates bs
 
-/-- **An `Option<Placement>` at `a`** (the legacy `Spec.Layout.OptPlacementAt`, Env-free, reused). -/
-def OptPlacementAtH (M : MachineState) (a : Word) (o : Option Model.PlacementRust) : Prop :=
-  Spec.Layout.OptPlacementAt M a o
+/-- **An `Option<Placement>` at `a`** (`GenF.Layouts.OptionPlacement`): tag `None` for `none`; else tag `Some` and
+the placement at the payload, its `variables` below `2^64` and its `index` (the shape of track F's `PlacementAtH`,
+inline until that is in the base). -/
+def OptPlacementAtH (M : MachineState) (a : Word) : Option Model.PlacementRust → Prop
+  | none => M.getMem (a + BitVec.ofNat 64 GenF.Layouts.OptionPlacement.tagOffset) =
+      BitVec.ofNat 64 GenF.Layouts.OptionPlacement.None.tag
+  | some p => M.getMem (a + BitVec.ofNat 64 GenF.Layouts.OptionPlacement.tagOffset) =
+        BitVec.ofNat 64 GenF.Layouts.OptionPlacement.Some.tag ∧ p.variableCount < 2 ^ 64 ∧
+      M.getMem (a + BitVec.ofNat 64 (GenF.Layouts.OptionPlacement.Some.f0 + GenF.Layouts.Placement.variables)) =
+        BitVec.ofNat 64 p.variableCount ∧
+      M.getMem (a + BitVec.ofNat 64 (GenF.Layouts.OptionPlacement.Some.f0 + GenF.Layouts.Placement.index)) = p.index
 
 /-- **A `Layout` at `a`**, borrowing the bytecode at `bc`, owning `bs`: its tables', then its push, pull and count
 blocks', then its placements' and table heights' buffers. -/
