@@ -1,0 +1,21 @@
+capture.py --mode contracts --contracts k1laneweights --mutate k1lw-swap --seed 1491 --jobs 8 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words
+mode contracts, contracts k1laneweights, mutations k1lw-swap, cuts -, windows on, seed 1491, 2 runs
+run chain4-rate1: 38700 words, 184831937 steps, 129s, halt 0; allocations 11221, frees 11221
+run fibonacci-rate4: 16664 words, 114356401 steps, 88s, halt 0; allocations 8638, frees 8638
+LaneWeightsC: 24 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 24
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Keccak.VerifyLayer (Core.Array.TryFromFnNeverShortCircuHc949fc7d) 80022018 | sret caller stack; eq_lane heap block, len 32 | Pre held: 24
+  [chain4-rate1] post at Verifier.Keccak.VerifyLayer ra 80022018: weight 0 differs; args bfffebb0 2007a330 20 c0c5bff3e56e8423; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak > Verifier.Keccak.VerifyLayer
+  [chain4-rate1] post at Verifier.Keccak.VerifyLayer ra 80022018: weight 0 differs; args bfffebb0 2007a4a0 20 3f2ddac8479591da; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak > Verifier.Keccak.VerifyLayer
+  [chain4-rate1] post at Verifier.Keccak.VerifyLayer ra 80022018: weight 0 differs; args bfffebb0 2007a500 20 ee762f6ea9ab4e44; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak > Verifier.Keccak.VerifyLayer
+  [chain4-rate1] post at Verifier.Keccak.VerifyLayer ra 80022018: weight 0 differs; args bfffebb0 2007a4a0 20 b4c2b2941076ac4a; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak > Verifier.Keccak.VerifyLayer
+  [chain4-rate1] post at Verifier.Keccak.VerifyLayer ra 80022018: weight 0 differs; args bfffebb0 2007a500 20 b53e5a507ec25775; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak > Verifier.Keccak.VerifyLayer
+  [chain4-rate1] post at Verifier.Keccak.VerifyLayer ra 80022018: weight 0 differs; args bfffebb0 2007a4a0 20 c57008f9bcb5206f; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak > Verifier.Keccak.VerifyLayer
+  [chain4-rate1] post at Verifier.Keccak.VerifyLayer ra 80022018: weight 0 differs; args bfffebb0 2007a500 20 eebc889daee0df9b; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak > Verifier.Keccak.VerifyLayer
+  [chain4-rate1] post at Verifier.Keccak.VerifyLayer ra 80022018: weight 0 differs; args bfffebb0 2007a4a0 20 c652d19c0a3c3351; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak > Verifier.Keccak.VerifyLayer
+  [chain4-rate1] post at Verifier.Keccak.VerifyLayer ra 80022018: weight 0 differs; args bfffebb0 2007a500 20 10545ce228e230c0; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak > Verifier.Keccak.VerifyLayer
+  [chain4-rate1] post at Verifier.Keccak.VerifyLayer ra 80022018: weight 0 differs; args bfffebb0 2007a4a0 20 e7574200a0ba42b; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak > Verifier.Keccak.VerifyLayer
+  [chain4-rate1] post at Verifier.Keccak.VerifyLayer ra 80022018: weight 0 differs; args bfffebb0 2007a500 20 c18585a8fa5df036; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak > Verifier.Keccak.VerifyLayer
+  [chain4-rate1] post at Verifier.Keccak.VerifyLayer ra 80022018: weight 0 differs; args bfffebb0 2007a4a0 20 5ad90648ea1f8fa2; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak > Verifier.Keccak.VerifyLayer
+summary: contracts k1laneweights, 2 runs, 24 calls checked, 24 failures (Pre 0, other 24), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 129s (LaneWeightsC 24 calls, Pre fails 0, other failures 24)
+rc=1

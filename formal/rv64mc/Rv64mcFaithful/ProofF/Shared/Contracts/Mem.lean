@@ -13,7 +13,7 @@
 
   ## Main definitions
 
-  * `ReadOk`, `DstOk`, `MemcpyGH`, `MemsetGH`, `MemmoveGH`, `MemcmpH`
+  * `ReadOk`, `DstOk`, `OffFree`, `MemcpyGH`, `MemsetGH`, `MemmoveGH`, `MemcmpH`
 -/
 
 import Rv64mc.CoreH.HoldsT
@@ -21,7 +21,7 @@ import Rv64mc.Spec.Runtime.Mem
 
 namespace Rv64mc.ProofF.Shared
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap.Llff
 open Rv64mc.Spec.Runtime (memcmpVal bytesFrom)
 
 /-- **`n` bytes from `a` are readable** by a callee whose stack pointer is `sp`: their doublewords lie in a window
@@ -91,5 +91,14 @@ def MemcmpH (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
     (fun regs m r' _ => r' .x10 =
       memcmpVal (bytesFrom m (regs .x10) (regs .x12).toNat) (bytesFrom m (regs .x11) (regs .x12).toNat))
     (fun regs _ a => StackW env (regs .x2) (fun _ => False) a)
+
+/-- **`[a, a + n)` safe from an allocating callee's allocations**: empty; or outside the heap and outside the
+allocator's static (which every allocation writes); or inside a block in use (which the callee's `HeapW` keeps but
+for its `Out`). A free hole may be handed out and overwritten. -/
+def OffFree (env : EnvH) (live : List Hole) (a : Word) (n : Nat) : Prop :=
+  n = 0 ∨
+    ((a.toNat + n ≤ env.alloc.bottom ∨ env.alloc.top ≤ a.toNat) ∧
+      (a.toNat + n ≤ env.alloc.heap ∨ env.alloc.heap + env.alloc.statSize ≤ a.toNat)) ∨
+    ∃ b ∈ live, b.addr ≤ a.toNat ∧ a.toNat + n ≤ b.addr + b.size
 
 end Rv64mc.ProofF.Shared
