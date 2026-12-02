@@ -43,12 +43,12 @@ def RdH (env : EnvH) (sp a : Word) (n : Nat) : Prop :=
 /-- **The Model's failure**: a monomial's index past the column. -/
 def FormFail (f : Form) (cols : List E) : Prop := ∃ t ∈ f.terms, ∃ i ∈ t.1, cols.length ≤ i
 
-/-- **The precondition**: the `Form` `f` at `a0` owning `bs` (header `RdH`, every block inside the heap); the
-column `cols`, `a2` of them from `a1`, empty or `RdH`. -/
+/-- **The precondition**: the `Form` `f` at `a0` owning `bs` (header `RdH`, every block inside the heap and
+8-aligned, as every block in use is); the column `cols`, `a2` of them from `a1`, empty or `RdH`. -/
 def FormEvalPre (env : EnvH) (f : Form) (cols : List E) (bs : List Hole) (regs : Reg → Word) (m : MachineState) :
     Prop :=
   RdH env (regs .x2) (regs .x10) 24 ∧ FormAtH m (regs .x10) f bs ∧
-    (∀ b ∈ bs, env.alloc.bottom ≤ b.addr ∧ b.addr + b.size ≤ env.alloc.top) ∧
+    (∀ b ∈ bs, env.alloc.bottom ≤ b.addr ∧ b.addr + b.size ≤ env.alloc.top ∧ b.addr % 8 = 0) ∧
     cols.length = (regs .x12).toNat ∧ (cols = [] ∨ RdH env (regs .x2) (regs .x11) (16 * cols.length)) ∧
     ∀ k (h : k < cols.length), EAtH m (regs .x11 + BitVec.ofNat 64 (16 * k)) (Model.limbs cols[k])
 

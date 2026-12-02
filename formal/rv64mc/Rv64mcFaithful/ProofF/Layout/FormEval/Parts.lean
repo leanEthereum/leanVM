@@ -37,12 +37,12 @@ theorem epi (hp : p[i]? = some (tmpl L)) (hra : regs .x1 = ret) (hsp : regs .x2 
     (hW : WindowsH env top m0) (hroom : env.stackLimit.toNat + 0x150 ≤ top.toNat) (h16 : top.toNat % 16 = 0)
     (hk : Cont env p Q ret top rest f cols regs m0) {r : Reg → Word} {M : MachineState}
     (hX : HX env f cols top regs m0 r M) : At p i Q ret top rest 1624 r M := by
-  obtain ⟨h2, h13, h11, hnf, ⟨ptrT, nT, hC⟩, hfr, hst, hcode⟩ := hX
+  obtain ⟨h2, h13, h11, hnf, hC, hfr, hst, hcode⟩ := hX
   have hR := h2
   unfold At
   rv_introT hR
   rv_symTH hp
-  obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, -⟩ := hC
+  obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13⟩ := hC
   apply hk
   exact ⟨⟨⟨rfl, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13⟩,
     hfr.mono fun a h => .inl (by rw [hsp]; exact h), hst, hnf, h13, h11⟩, hcode⟩
@@ -188,7 +188,7 @@ theorem mono_step (hp : p[i]? = some (tmpl L)) (hL : L.WF p) {needB : Nat}
         (regs .x11 + BitVec.ofNat 64 (16 * f.terms[k].1[j])).toNat + 8 := by
       rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega
     refine hMB Q ret top rest _ M m0 regs ptrT _ (Model.limbs (tvJ cols f.terms[k] j))
-      (Model.limbs cols[f.terms[k].1[j]]) ?_ hW ?_ ?_ h16 hC ?_ ?_ ?_ ?_ ?_ ?_
+      (Model.limbs cols[f.terms[k].1[j]]) ?_ hW ?_ ?_ h16 hC ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
     · rfl
     · exact ⟨hfr, hst, hcode⟩
     · exact Nat.le_trans (Nat.le_add_right _ needB) hroom
@@ -203,6 +203,10 @@ theorem mono_step (hp : p[i]? = some (tmpl L)) (hL : L.WF p) {needB : Nat}
       rw [hidx, ha, inWindow_iff]; rw [ht8] at w1; omega
     · show (regs .x11 + (M.getMem (mptr + BitVec.ofNat 64 (8 * j)) <<< 4)).toNat % 8 = 0
       rw [hidx, ha]; exact rd0.2.1
+    · show Rd env top (regs .x11 + (M.getMem (mptr + BitVec.ofNat 64 (8 * j)) <<< 4))
+      rw [hidx, ha]; exact rd0
+    · show Rd env top (regs .x11 + (M.getMem (mptr + BitVec.ofNat 64 (8 * j)) <<< 4) + 8#64)
+      rw [hidx, ha]; exact rd1
     intro r' M' h2' hv hx12 hx11 hK hFr
     obtain ⟨hfr', hst', hcode'⟩ := hFr
     have hv1 : r' .x15 = (Model.limbs (tvJ cols f.terms[k] (j + 1))).1 := by
@@ -295,7 +299,7 @@ theorem tail_step (hp : p[i]? = some (tmpl L)) (hW : WindowsH env top m0)
       rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt hn64] at this
       exact this
     apply hX
-    refine ⟨rfl, ?_, ?_, notFail_of_good (hkl ▸ hg), ⟨_, _, hC⟩, hfr, hst, hcode⟩
+    refine ⟨rfl, ?_, ?_, notFail_of_good (hkl ▸ hg), hC.saves, hfr, hst, hcode⟩
     · show _ ^^^ _ = _; rw [e1, hkl, accK_len]
     · show _ ^^^ _ = _; rw [e2, hkl, accK_len]
   · -- the next term

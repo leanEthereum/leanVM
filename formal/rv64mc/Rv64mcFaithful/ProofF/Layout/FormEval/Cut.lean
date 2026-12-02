@@ -10,7 +10,7 @@
   ## Main definitions
 
   * `colF`, `accK`, `tvJ`, `GoodK`: the Model's partial sum, partial term value and the indices checked so far
-  * `Consts`, `Fr`, `Rd`, `MonoAt`, `ColAt`, `HT`, `HM`, `H61`, `HX`, `MulBlock`
+  * `Consts`, `Saves`, `Fr`, `Rd`, `MonoAt`, `ColAt`, `HT`, `HM`, `H61`, `HX`, `MulBlock`
 
   ## Main results
 
@@ -108,6 +108,21 @@ def Consts (top : Word) (regs : Reg → Word) (ptrT nT : Word) (M : MachineState
   M.getMem (top + 18446744073709551448#64) = 0x0f0f0f0f0f0f0f0f#64 ∧
   M.getMem (top + 18446744073709551328#64) = 0x33333333#64 ∧ M.getMem (top + 18446744073709551320#64) = 0x55555555#64
 
+/-- **The thirteen saves of the entry's `regs`**, all the epilogue reads (`Consts`' first thirteen). -/
+def Saves (top : Word) (regs : Reg → Word) (M : MachineState) : Prop :=
+  M.getMem (top + 18446744073709551608#64) = regs .x1 ∧ M.getMem (top + 18446744073709551600#64) = regs .x8 ∧
+  M.getMem (top + 18446744073709551592#64) = regs .x9 ∧ M.getMem (top + 18446744073709551584#64) = regs .x18 ∧
+  M.getMem (top + 18446744073709551576#64) = regs .x19 ∧ M.getMem (top + 18446744073709551568#64) = regs .x20 ∧
+  M.getMem (top + 18446744073709551560#64) = regs .x21 ∧ M.getMem (top + 18446744073709551552#64) = regs .x22 ∧
+  M.getMem (top + 18446744073709551544#64) = regs .x23 ∧ M.getMem (top + 18446744073709551536#64) = regs .x24 ∧
+  M.getMem (top + 18446744073709551528#64) = regs .x25 ∧ M.getMem (top + 18446744073709551520#64) = regs .x26 ∧
+  M.getMem (top + 18446744073709551512#64) = regs .x27
+
+theorem Consts.saves {top : Word} {regs : Reg → Word} {ptrT nT : Word} {M : MachineState}
+    (h : Consts top regs ptrT nT M) : Saves top regs M :=
+  let ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, _⟩ := h
+  ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13⟩
+
 /-- **The memory kept**: outside the stack below `top` as at entry, the static data, the code. -/
 def Fr (env : EnvH) (top : Word) (m0 M : MachineState) : Prop :=
   FrameW (fun a => env.stackLimit.toNat ≤ a.toNat ∧ a.toNat < top.toNat) m0 M ∧ env.Static M ∧ M.code = m0.code
@@ -144,12 +159,13 @@ def H61 (env : EnvH) (f : Form) (cols : List E) (top : Word) (regs : Reg → Wor
     r .x16 = (Model.limbs (termValue (colF cols) f.terms[k])).2 ∧ GoodK f cols (k + 1) ∧
     Acc f cols top k M ∧ Consts top regs ptrT (BitVec.ofNat 64 f.terms.length) M ∧ Fr env top m0 M
 
-/-- **The epilogue** (label 812): the Model's value in `(x13, x11)`, no failure. -/
+/-- **The epilogue** (label 812): the Model's value in `(x13, x11)`, no failure, the saves (all it reads: on the
+empty form's path the prologue reaches it before the other constants are stored). -/
 def HX (env : EnvH) (f : Form) (cols : List E) (top : Word) (regs : Reg → Word) (m0 : MachineState)
     (r : Reg → Word) (M : MachineState) : Prop :=
   r .x2 = top + 18446744073709551280#64 ∧ r .x13 = (Model.limbs (formEvaluateRust f cols)).1 ∧
     r .x11 = (Model.limbs (formEvaluateRust f cols)).2 ∧ ¬ FormFail f cols ∧
-    (∃ ptrT nT, Consts top regs ptrT nT M) ∧ Fr env top m0 M
+    Saves top regs M ∧ Fr env top m0 M
 
 /-- **A word read through `Fr`**: 8-aligned, in a window, outside the stack below `top`. -/
 def Rd (env : EnvH) (top a : Word) : Prop :=
@@ -171,7 +187,8 @@ abbrev At (p : Lprog (Op Reg) Reg) (i : Nat) (Q : State rvIsa → Prop) (ret top
   rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, pc, ret, top⟩ :: rest, r, M⟩
 
 /-- **The product's obligation** (labels 85 to 810, straight-line, no call): from the value `v` in `(x15, x16)`,
-the column's element `e` at `colptr + 16 x14` (the column's pointer in its frame slot), the frame's masks, the run
+the column's element `e` at `colptr + 16 x14` (the column's pointer in its frame slot), both its words outside the
+stack below `top` (`Rd`: the block spills to the frame before it reads the high limb), the frame's masks, the run
 reaches label 810 with `Model.eMul v e` in `(x15, x16)`, `x12 - 1`, `x11 + 8`, `sp` kept, every frame slot but the
 product's spills (`0x048` to `0x0a0`, `0x0d8`) kept, and the memory outside the stack kept. -/
 def MulBlock (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) : Prop :=
@@ -182,6 +199,7 @@ def MulBlock (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) : Prop :=
     (r .x15, r .x16) = v →
     M.getMem (regs .x11 + (r .x14 <<< 4)) = e.1 → M.getMem (regs .x11 + (r .x14 <<< 4) + 8#64) = e.2 →
     inWindow (regs .x11 + (r .x14 <<< 4)) 16 = true → (regs .x11 + (r .x14 <<< 4)).toNat % 8 = 0 →
+    Rd env top (regs .x11 + (r .x14 <<< 4)) → Rd env top (regs .x11 + (r .x14 <<< 4) + 8#64) →
     (∀ r' M', r' .x2 = r .x2 → (r' .x15, r' .x16) = Model.eMul v e → r' .x12 = r .x12 + 0xffffffffffffffff#64 →
       r' .x11 = r .x11 + 8#64 →
       (∀ o : Word, (o.toNat < 0x48 ∨ 0xa8 ≤ o.toNat) → o.toNat < 0x150 → o.toNat ≠ 0xd8 →
