@@ -1,6 +1,7 @@
 module
 
 public import Native.Bytes
+public import Native.Sphincs.Layout
 public import Statement.LeanXmss
 
 /-!
@@ -17,6 +18,12 @@ the leaf index as one.
 | `4 .. 7` | the message |
 | `8` | the leaf index |
 | `9 + 150 l ..` | layer `l`'s signature: the randomizer (2 words), chain `i` at `2 + 2 i` (58 chains), the path's level `j` at `118 + 2 j` (16 levels) |
+
+The crate's own byte encodings (`crates/lean_xmss/src/scheme.rs`), which `xmss_verify` takes:
+the 32-byte public key is the root then the public parameter (`decodePk`), the message 32 bytes
+(`decodeMsg`), the 2404-byte signature the leaf index as a little-endian `u32` then the bottom and
+the top layer, each 1200 bytes: the randomizer, the 58 chain values, the 16 path nodes
+(`decodeSig`).
 -/
 
 @[expose] public section
@@ -65,5 +72,28 @@ def decode (w : Nat → UInt64) : PublicKey × Message × Signature :=
         { randomizer := d b
           chainValues := fun i => d (b + 2 + 2 * i.val)
           authenticationPath := fun j => d (b + 118 + 2 * j.val) } })
+
+open Native.SphincsVerifier (leNatBytes sliceBytes)
+
+/-- Decode a 32-byte public key (`merkle_root || public_param`). -/
+def decodePk (pk : List UInt8) : PublicKey :=
+  { root := BitVec.ofNat 128 (leNatBytes (sliceBytes pk 0 16))
+    parameter := BitVec.ofNat 128 (leNatBytes (sliceBytes pk 16 16)) }
+
+/-- Decode a 32-byte message. -/
+def decodeMsg (msg : List UInt8) : Message :=
+  BitVec.ofNat 256 (leNatBytes (sliceBytes msg 0 32))
+
+/-- Byte offset of layer `l` in the 2404-byte signature. -/
+def sigByteLayerOff (l : Nat) : Nat := 4 + 1200 * l
+
+/-- Decode a 2404-byte signature. -/
+def decodeSig (sig : List UInt8) : Signature :=
+  let d := fun off => BitVec.ofNat 128 (leNatBytes (sliceBytes sig off 16))
+  { leafIndex := ⟨leNatBytes (sliceBytes sig 0 4) % 2 ^ 32, Nat.mod_lt _ (by decide)⟩
+    layers := fun l =>
+      { randomizer := d (sigByteLayerOff l.val)
+        chainValues := fun i => d (sigByteLayerOff l.val + 16 + 16 * i.val)
+        authenticationPath := fun j => d (sigByteLayerOff l.val + 944 + 16 * j.val) } }
 
 end Native.XmssVerifier

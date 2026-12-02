@@ -9,3 +9,8 @@ public import NativeRustcArm.Hasher.Finalize
 public import NativeRustcArm.InlineTh.Model
 public import NativeRustcArm.InlineTh.Final
 public import NativeRustcArm.Sym.Test.Keccak
+public import NativeRustcArm.Rodata
+public import NativeRustcArm.LayerRead
+public import NativeRustcArm.WotsLeaf
+public import NativeRustcArm.Xmss
+public import NativeRustcArm.Sym.Test.Xmss

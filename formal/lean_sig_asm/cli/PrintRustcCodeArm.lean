@@ -6,6 +6,8 @@ import NativeRustcArm.Code.Common.Memset
 import NativeRustcArm.Code.Common.KeccakF
 import NativeRustcArm.Code.Common.Update
 import NativeRustcArm.Code.Common.Finalize
+import NativeRustcArm.Code.Xmss
+import NativeRustcArm.Code.XmssAlign
 
 /-!
 # `print-rustc-code-arm`
@@ -48,6 +50,7 @@ private def commonCode : Program :=
 public def main (args : List String) : IO UInt32 := do
   let prog? : Option (Program × Program × (String → Nat)) := match args with
     | ["common", _] => some (commonCode, [], fun _ => 0)
+    | ["xmss", _] => some (NativeRustcArm.Xmss.code, NativeRustcArm.Xmss.rodata, NativeRustcArm.Xmss.dataAlign)
     | _ => none
   match prog?, args with
   | some (code, rodata, dataAlign), [_, path] =>
