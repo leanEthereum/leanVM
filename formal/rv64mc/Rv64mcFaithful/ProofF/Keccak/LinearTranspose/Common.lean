@@ -204,9 +204,11 @@ theorem w_load {env : EnvH} {top w len : Word} {ws : List E} {m M : MachineState
       inWindow (w + BitVec.ofNat 64 (16 * j)) 8 = true ∧ (w + BitVec.ofNat 64 (16 * j)).toNat % 8 = 0 ∧
       inWindow (w + BitVec.ofNat 64 (16 * j) + 8#64) 8 = true ∧
       (w + BitVec.ofNat 64 (16 * j) + 8#64).toNat % 8 = 0 := by
-  obtain ⟨⟨-, hE⟩, h8, hwin⟩ := hsl
+  obtain ⟨-, hE, hwin⟩ := hsl
+  replace hE : EListAt m w (ws.map Model.limbs) := hE
   have hne : ws ≠ [] := List.ne_nil_of_length_pos (by omega)
-  obtain ⟨hwin, hout⟩ := hwin.resolve_left hne
+  obtain ⟨h8, hwin, hout⟩ := hwin.resolve_left hne
+  simp only [GenF.Layouts.E.byteSize] at hwin hout
   rw [inWindow_iff] at hwin
   have e0 : (w + BitVec.ofNat 64 (16 * j)).toNat = w.toNat + 16 * j := by
     rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega

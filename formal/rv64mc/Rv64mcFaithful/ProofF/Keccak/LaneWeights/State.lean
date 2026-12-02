@@ -330,7 +330,8 @@ theorem slice_lo {need needC needM : Nat} {p : Lprog (Op Reg) Reg} {i : Nat} {L 
     (F : Fx env p i L need needC needM top m regs eqLane beta)
     (hF : FrameW (fun a => StackW env top (fun _ => False) a) m M) {k : Nat} (hk : k < eqLane.length) {a : Word}
     (ha : a.toNat = (regs .x11).toNat + 16 * k) : M.getMem a = (Model.limbs (eqLane.getD k 0)).1 := by
-  obtain ⟨⟨-, hE⟩, -, hw⟩ := F.slice
+  obtain ⟨-, hE, hw⟩ := F.slice
+  replace hE : EListAt m (regs .x11) (eqLane.map Model.limbs) := hE
   have hE1 := hE.1
   have he := (hE.2 k (by simpa using hk)).1
   have hlen := F.len
@@ -341,9 +342,9 @@ theorem slice_lo {need needC needM : Nat} {p : Lprog (Op Reg) Reg} {i : Nat} {L 
   rw [hF a ?_, hea, he]
   · simp [List.getD_eq_getElem?_getD, hk]
   · rintro (⟨h1, h2⟩ | h)
-    · rcases hw with h0 | ⟨-, ho⟩
+    · rcases hw with h0 | ⟨-, -, ho⟩
       · rw [h0] at hk; simp at hk
-      · omega
+      · simp only [GenF.Layouts.E.byteSize] at ho; omega
     · exact h
 
 /-- **The slice's element `k` at the entry**: its high limb, at the slice's pointer plus `16 k + 8`. -/
@@ -351,7 +352,8 @@ theorem slice_hi {need needC needM : Nat} {p : Lprog (Op Reg) Reg} {i : Nat} {L 
     (F : Fx env p i L need needC needM top m regs eqLane beta)
     (hF : FrameW (fun a => StackW env top (fun _ => False) a) m M) {k : Nat} (hk : k < eqLane.length) {a : Word}
     (ha : a.toNat = (regs .x11).toNat + 16 * k + 8) : M.getMem a = (Model.limbs (eqLane.getD k 0)).2 := by
-  obtain ⟨⟨-, hE⟩, -, hw⟩ := F.slice
+  obtain ⟨-, hE, hw⟩ := F.slice
+  replace hE : EListAt m (regs .x11) (eqLane.map Model.limbs) := hE
   have hE1 := hE.1
   have he := (hE.2 k (by simpa using hk)).2
   have hlen := F.len
@@ -362,9 +364,9 @@ theorem slice_hi {need needC needM : Nat} {p : Lprog (Op Reg) Reg} {i : Nat} {L 
   rw [hF a ?_, hea, he]
   · simp [List.getD_eq_getElem?_getD, hk]
   · rintro (⟨h1, h2⟩ | h)
-    · rcases hw with h0 | ⟨-, ho⟩
+    · rcases hw with h0 | ⟨-, -, ho⟩
       · rw [h0] at hk; simp at hk
-      · omega
+      · simp only [GenF.Layouts.E.byteSize] at ho; omega
     · exact h
 
 end Rv64mc.ProofF.Keccak.LaneWeights

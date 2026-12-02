@@ -49,7 +49,7 @@ theorem MapAt.obj {env : EnvH} {sp a : Word} {ws zs ls : List E} {m : MachineSta
 /-- A slice of the precondition, its length the list's, at the entry's stack pointer. -/
 theorem ESliceH.norm {env : EnvH} {sp top a len : Word} {xs : List E} {m : MachineState}
     (h : ESliceH env sp a len xs m) (hs : sp = top) : ESliceH env top a (BitVec.ofNat 64 xs.length) xs m := by
-  subst hs; obtain ⟨⟨-, he⟩, ha, hw⟩ := h; exact ⟨⟨by simp, he⟩, ha, hw⟩
+  subst hs; obtain ⟨-, he, hw⟩ := h; exact ⟨by simp, he, hw⟩
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needD needC : Nat} {L : Link}
 
@@ -74,7 +74,7 @@ theorem head (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hnD : 160 + needD ≤ n
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 228, ret, top⟩ :: rest, R, M⟩ := by
   obtain ⟨h2, h17, h19, hk0, hkN, h20, h8, h9, hacc, hS, hfr, hst, hcode⟩ := hI
   have hn64 : ws.length < 2 ^ 64 := by
-    have := hWs.1.2.1; simp only [List.length_map, Layouts.E.byteSize] at this; omega
+    have := hWs.2.1.1; simp only [List.length_map, GenF.Layouts.E.byteSize] at this; omega
   have hR := And.intro h2 (And.intro h17 (And.intro h19 (And.intro h20 (And.intro h8 h9))))
   rv_introT hR
   rv_symTH hp stop [86] with [hL, hstk]
@@ -117,8 +117,8 @@ theorem total (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hnD : 160 + needD ≤ 
   all_goals
     obtain ⟨-, -, -, hWs, h16, hLs, h40, h48, -, -, -, hZs⟩ := hpre_11.elim
     have hl64 : (pairs ws ls).length < 2 ^ 64 := by
-      have := hLs.1.2.1; have := pairs_length ws ls
-      simp only [List.length_map, Layouts.E.byteSize] at *; omega
+      have := hLs.2.1.1; have := pairs_length ws ls
+      simp only [List.length_map, GenF.Layouts.E.byteSize] at *; omega
     rw [h48, h40, ← pairs_length] at hc
   · -- the loop, every pair left
     have hN : 0 < (pairs ws ls).length := Nat.pos_of_ne_zero fun h => hc (by rw [h])
@@ -135,10 +135,9 @@ theorem total (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hnD : 160 + needD ≤ 
           rw [h40, Nat.sub_self]; simp)
     · exact (show m.getMem (regs .x10 + 8#64) - m.getMem (regs .x10 + 40#64) * m.getMem (regs .x10 + 16#64) =
         BitVec.ofNat 64 (ws.length - 64 * ((pairs ws ls).length - (pairs ws ls).length)) by
-          rw [h40, hWs.1.1]; simp)
+          rw [h40, hWs.1]; simp)
     · rw [Nat.sub_self]; exact Acc.zero ws zs ls
     all_goals rv_closeTH
-    · rw [hZs.1.1, List.length_map]
     · rw [h16]; rfl
   · -- an empty zip: zero
     have hN : (pairs ws ls).length = 0 := by

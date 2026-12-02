@@ -10,10 +10,12 @@
     `drop<keccak::Claim>` frees them.
   * `Vec<(Vec<E>, Vec<E>)>` (48-byte elements, `GenF.Layouts.VecEVecE`): each pair's two `Vec<E>`s; it owns its
     buffer's block, then each pair's two buffers' blocks (`VecAtH`'s order).
+  * A returned `Vec`'s slot (`sret`, 24 bytes) on the caller's stack, 8-aligned (`VecSlotOk`), as `from_iter` and
+    `linear_transpose` ask it.
 
   ## Main definitions
 
-  * `KeccakClaimAtH`, `EPairAtH`, `EVecPairsAtH`
+  * `KeccakClaimAtH`, `EPairAtH`, `EVecPairsAtH`, `VecSlotOk`
 
   ## Main results
 
@@ -63,5 +65,11 @@ theorem PVecAtH.blocks {α : Type} {sz : Nat} {ElemAt : MachineState → Word �
     exact (h9 k (by omega) hk).2
   rw [he, List.append_nil]
   exact ⟨cap, ptr, h1, h2, h3, h4, h5, h6, h7⟩
+
+/-- **A returned `Vec`'s slot** at `a0`: its 24 bytes on the caller's stack (at or above `sp`, below the stack's
+top), 8-aligned. -/
+def VecSlotOk (regs : Reg → Word) : Prop :=
+  (regs .x2).toNat ≤ (regs .x10).toNat ∧ (regs .x10).toNat + GenF.Layouts.Vec.byteSize ≤ 0xc0000000 ∧
+    (regs .x10).toNat % 8 = 0
 
 end Rv64mc.ProofF.Shared

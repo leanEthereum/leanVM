@@ -44,15 +44,14 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC needM : Nat} {
     rv_staticTH
   rv_symTH hp with [hL] using [hC', hM]
   have F : Fx env p i L need needC needM top m regs eqLane beta := ⟨hp, hL, hC', hM, hn, hnM, hpre_3, hpre_14,
-    hpre_15, hpre_5, hpre_2 ▸ hpre_6, ⟨⟨hpre_7, hpre_8⟩, hpre_9, hpre_2 ▸ hpre_10⟩, hpre_11⟩
+    hpre_15, hpre_5, hpre_2 ▸ hpre_6, ⟨hpre_7, ⟨hpre_8, hpre_9⟩, hpre_2 ▸ hpre_10⟩, hpre_11⟩
   obtain ⟨hq, -⟩ := slice_facts F
   have hlen := F.len
   refine Total.loop (I := rvIsa) (fun k R M => ∃ j, k = 25 - j ∧ Hd env m top ret regs eqLane beta j R M)
     (fun k R M ⟨j, hkj, hH⟩ ih => partA F hH fun _ _ h1 => partB F h1 fun _ _ h2 =>
       partC F h2 (fun _ _ h3 => ih _ _ _ (by have := h3.1; omega) ⟨j + 1, rfl, h3⟩)
         (fun _ _ h3 => tail F hpre_2 hk h3)) 25 _ _ ⟨0, rfl, by decide, rfl, ?_, rfl, rfl, rfl, ?_, ?_, ?_⟩
-  · show BitVec.ofNat 64 (List.map Model.limbs eqLane).length = _
-    simp
+  · rfl
   · show (regs .x11 + 8#64).toNat = _
     rw [toNat_add_ofNat (by omega)]
   · show (top + 18446744073709551120#64).toNat = _

@@ -24,11 +24,13 @@
 import Rv64mcFaithful.ProofF.Drop.DropGlueClaimDefs
 import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecForm
 import Rv64mc.GenF.Tmpl.Core.Ptr.DropGlueClaim
+import Rv64mcFaithful.ProofF.BytecodeNew.Front.Valid
 
 namespace Rv64mc.ProofF.Drop.Claim
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap LeanVM.Protocol.Verifier
 open Rv64mc.ProofF.Alloc.Hyps Rv64mc.ProofF.Alloc.Deallocate
+open Rv64mc.ProofF.BytecodeNew.Front (toNat_ofNat_lt)
 open Rv64mc.ProofF.Drop.VecVecForm (Wr HS hs_next hs_read hs_post free_step FreePre freePre_intro free_contract
   allocA hs_init allocAt_above le_alignSize hs_block toNat_addc word_eq ne_of_toNat_ne getMem_setMem_lt)
 open Rv64mc.ProofF.Shared (KeccakClaimAtH EVecAtH PVecAtH BufH PVecAtH.blocks)
@@ -102,9 +104,6 @@ theorem vec_site {M : MachineState} {v : Word} {xs : List (Word × Word)} {bs : 
   · exact .inl ⟨by simp only [GenF.Layouts.E.byteSize] at h0; omega, rfl⟩
   · refine .inr ⟨by simp only [GenF.Layouts.E.byteSize] at hpos; omega, ?_⟩
     cases b; simp only at ha hs; subst ha hs; rfl
-
-theorem toNat_ofNat_lt {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n := by
-  rw [BitVec.toNat_ofNat]; omega
 
 /-- A capacity's byte size, `cap << 4`, below `2^64`. -/
 theorem shl4 {w : Word} {n : Nat} (hw : w.toNat = n) (h : 16 * n < 2 ^ 64) : (w <<< 4).toNat = 16 * n := by

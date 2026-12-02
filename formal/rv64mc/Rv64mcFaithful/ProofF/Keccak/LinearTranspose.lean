@@ -3,7 +3,7 @@
 
   **`linear_transpose::<E>` meets `LinearTransposeC`** over any program holding its template
   (`LinearTranspose/Defs.lean`), from its callees' contracts as hypotheses: `memset` (`MemsetGH`, track T's),
-  `allocate_first_fit` (`AffSpecT`), `halt` (`HaltH`), the two panic stubs (`AbortsH`), and the tables' words
+  `allocate_first_fit` (`AffSpecT`), `halt` (`HaltH`), `assert_failed` (`AbortsH`), and the tables' words
   (`LtDataAt`). The parts: `entry` (the prologue, the length check, `g` zeroed), `fill` (`g`), `cols_entry` and
   `cols` (the column sums), `alloc` (the result's block), `rstep` (the result, by induction), and the return here.
 
@@ -69,11 +69,11 @@ set_option rv_sym.heap true in
 /-- **`linear_transpose::<E>` meets its contract**, from its callees'. -/
 theorem total (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
     (hL : L.WF p) (hD : LtDataAt env L) (hA : LtAddr L) (hA8 : L.d_c8_e5d50e4a.addr.toNat % 8 = 0)
-    (hO : Offs env.alloc) (hDA : L.d_ALLOCATOR.addr.toNat = env.alloc.heap) {needM needA needB : Nat}
+    (hO : Offs env.alloc) (hDA : L.d_ALLOCATOR.addr.toNat = env.alloc.heap) {needM needA : Nat}
     (hms : MemsetGH env p L.memset.idx needM) (haf : AbortsH env p L.assertFailedUsizeUsize.idx needA)
-    (hpb : AbortsH env p L.panicBoundsCheck.idx needB) (haff : AffSpecT env p L.allocateFirstFit.idx)
+    (haff : AffSpecT env p L.allocateFirstFit.idx)
     (hhalt : HaltH env p L.halt.idx) {need : Nat} (hnM : 30816 + needM ≤ need) (hnA : 30816 + needA ≤ need)
-    (hnB : 30816 + needB ≤ need) : LinearTransposeC env p i need := by
+    : LinearTransposeC env p i need := by
   intro ws live own τ Q ret top rest regs m hpre hstop hk
   have hpre' := hpre
   obtain ⟨⟨⟨hra, hsp⟩, hstk, hst, ⟨⟨hown, hsl, hslot⟩, hH⟩, hal⟩, hW⟩ := hpre'
@@ -83,10 +83,10 @@ theorem total (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
     (fun hl fr st r' m' h2 hacc => hstop fr st r' m' ⟨h2, .inr ?_⟩ hacc)
     fun hlen R M hR hK => ?_
   · unfold LtFail Model.linearTransposeRust; simp only [hl, ↓reduceIte]
-  have hlim' : env.stackLimit.toNat + 30816 + needB ≤ top.toNat := by omega
+  have hlim' : env.stackLimit.toNat + 30816 ≤ top.toNat := by omega
   have hlimM : env.stackLimit.toNat + 30816 + needM ≤ top.toNat := by omega
   rw [hsp] at hsl
-  refine fill env p i L hp hL hpb hD hA hlen hW hlim' hal hsl (fun R1 M1 hR1 hK1 hg1 => ?_) hR hK
+  refine fill env p i L hp hL hD hA hlen hW hlim' hal hsl (fun R1 M1 hR1 hK1 hg1 => ?_) hR hK
   refine cols_entry env p i L hp hL hms hW hlimM hal hR1 hK1 hg1 fun R2 M2 hR2 hK2 hg2 hc2 => ?_
   refine cols env p i L hp hW hlim hal (fun R3 M3 hR3 hK3 hg3 hc3 => ?_) 1599 0 R2 M2 rfl hR2 hK2 hg2 hc2
   refine alloc env p i L hp hL hD hO hDA hA8 haff hhalt hsp hW hlim hal hH
@@ -100,7 +100,7 @@ theorem total (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
     (And.intro b25 (And.intro b26 b27))))))))
   rv_introT hR
   obtain ⟨hs5, hf5, hst5, hc5, ⟨h', hA', hhi'⟩, hfr5, hb5, he5, hp85⟩ := hK5
-  obtain ⟨ha8, hta, hac⟩ := hslot
+  obtain ⟨hta, hac, ha8⟩ := hslot
   rw [hsp] at hta
   simp only [GenF.Layouts.Vec.byteSize] at hac
   have e8 : (regs .x10 + 8#64).toNat = (regs .x10).toNat + 8 := by

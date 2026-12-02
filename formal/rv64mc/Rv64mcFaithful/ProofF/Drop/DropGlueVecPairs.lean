@@ -30,7 +30,8 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF
 open Rv64mc.ProofF.Alloc.Hyps Rv64mc.ProofF.Alloc.Deallocate
 open Rv64mc.ProofF.Drop.VecVecForm (Wr HS hs_post FreePre freePre_intro free_contract allocA allocAt_above
   le_alignSize toNat_addc word_eq ne_of_toNat_ne rd At)
-open Rv64mc.ProofF.Drop.Claim (HdrAtN site_gen hdr_keptN vec_site toNat_ofNat_lt shl4)
+open Rv64mc.ProofF.Drop.Claim (HdrAtN site_gen hdr_keptN vec_site shl4)
+open Rv64mc.ProofF.BytecodeNew.Front (toNat_ofNat_lt)
 open Rv64mc.ProofF.Shared (EVecPairsAtH EPairAtH EVecAtH VecAtH BufH)
 open Rv64mc.GenF.Core.Ptr.DropGlueVecTVecEVecEE (Link tmpl)
 

@@ -56,11 +56,13 @@ theorem inner {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needD needC : Nat} {
   have hjw : 64 * j < ws.length := by omega
   have hjl : j < ls.length := by omega
   have hn64 : ws.length < 2 ^ 64 := by
-    have := hWs.1.2.1; simp only [List.length_map, Layouts.E.byteSize] at this; omega
+    have := hWs.2.1.1; simp only [List.length_map, GenF.Layouts.E.byteSize] at this; omega
   have hC1 := slice_chain hfr ht (chunk_slice hWs hjw) a.1 a.2
   have hZ1 := slice_chain hfr ht hZs a.1 a.2
-  obtain ⟨⟨-, hLe⟩, hLa, hLw⟩ := hLs
-  obtain ⟨hLw, hLo⟩ := hLw.resolve_left (fun h => by simp [h] at hjl)
+  obtain ⟨-, hLe, hLw⟩ := hLs
+  replace hLe : EListAt m Qp (ls.map Model.limbs) := hLe
+  obtain ⟨hLa, hLw, hLo⟩ := hLw.resolve_left (fun h => by simp [h] at hjl)
+  simp only [GenF.Layouts.E.byteSize] at hLw hLo
   obtain ⟨w0, e0⟩ := win_sub (o := 16 * j) (w := 8) hLw (by omega)
   obtain ⟨w1, e1⟩ := win_sub (o := 16 * j + 8) (w := 8) hLw (by omega)
   have hM : ∀ b : Word, b.toNat < env.stackLimit.toNat ∨ top.toNat ≤ b.toNat → M.getMem b = m.getMem b :=
@@ -88,9 +90,9 @@ theorem inner {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needD needC : Nat} {
   rv_symTH hp stop [100] with [hL, hnD, hstk] using [hDj]
   · rw [addm8]; exact w0
   · exact w1
-  · rw [s14]; exact hZ1.1.2
+  · rw [s14]; exact hZ1.2.1.2
   · rw [s14]; exact hZ1.2.2
-  · exact hC1.1.2
+  · exact hC1.2.1.2
   · exact hC1.2.2
   · exact ⟨hs_1, atLocal_none hj hs_2⟩
   · obtain ⟨d, hd, hd0, hd1⟩ := hret1_16
