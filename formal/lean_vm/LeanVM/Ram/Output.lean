@@ -9,7 +9,7 @@ import LeanVM.Ram.Rules.Kit
 
 The prelude reads the input into an array and calls function `0` on it with the dictionary empty
 (the memory above the heap never written), the entry's run (`RunsBodyS`) returns the output list,
-the epilogue writes it out: `outputWithin_of_runsBody`. The price is the run's plus the input's
+the epilogue writes it out: `output_of_runsBody`. The price is the run's plus the input's
 and the output's (`Price.io`).
 -/
 
@@ -52,25 +52,22 @@ private theorem runs_of_body {P : MachineProgram} {l out : List ℕ} {d : Dict} 
     simp only [Price.io, preludePrice, initState] at this ⊢
     omega
 
-/-- `outputWithin` within its size bound: the run's output, if within the budget. -/
-private theorem outputWithin_eq {Q : Program} {S B : ℕ} {l : List ℕ} (h : Q.size ≤ S) :
-    CostMachine.outputWithin Q S B l = (CostMachine.run Q (B + 1) (initState l)).bind fun s ↦
-      if s.cost ≤ B then some s.output else none := by
-  unfold CostMachine.outputWithin; rw [ite_eq_left h]; rfl
-
 /-- **The output**: where function `0` maps the input array to the list `out` at price `c` from
-the empty dictionary, and the heap stays below `heapCap` (`heapBound`), the compiled program
-outputs `out` within any size bound above its size and any budget above `c + Price.io`. -/
-theorem outputWithin_of_runsBody {P : MachineProgram} {l out : List ℕ} {d : Dict} {c S B : ℕ}
+the empty dictionary, and the heap stays below `heapCap` (`heapBound`), the compiled program, of
+size at most `maxProgramSize`, outputs `out` within any budget above `c + Price.io`. -/
+theorem output_of_runsBody {P : MachineProgram} {l out : List ℕ} {d : Dict} {c B : ℕ}
     (hP : RamSupported P = true)
     (h : RunsBodyS P 0 Dict.empty [encodeValue l.toArray] (encodeValue out) d c)
-    (hS : (compile P).size ≤ S) (hH : heapBound P l.length c ≤ heapCap)
+    (hS : (compile P).size ≤ CostMachine.maxProgramSize) (hH : heapBound P l.length c ≤ heapCap)
     (hB : c + Price.io P l.length out.length ≤ B) :
-    CostMachine.outputWithin (compile P) S B l = some out := by
+    CostMachine.output (compile P) B l = some out := by
   obtain ⟨s', hs, hend, hout, hcost⟩ := runs_of_body hP h hH
   have hr : CostMachine.run (compile P) (B + 1) (initState l) = some s' :=
     run_of_steps hs hend (by simp only [initState]; omega)
-  rw [outputWithin_eq hS, hr, Option.bind_some, ite_eq_left (by omega), hout]
+  unfold CostMachine.output
+  rw [ite_eq_left hS]
+  change (CostMachine.run (compile P) (B + 1) (initState l)).bind _ = _
+  rw [hr, Option.bind_some, ite_eq_left (by omega), hout]
 
 end
 

@@ -73,7 +73,7 @@ theorem own_digest (MF : MainFacts C rd σ) :
     unfold decStmt; simp only [gLog_lg]
   have eD : (decStmt σ rd).claims.daDigest = daDigestAt rd σ (lg σ 405) := by
     unfold decStmt; simp only [gLog_lg]
-  have hdef : (decStmt σ rd).deferredClaim.cells = cells := by
+  have hdef : (decStmt σ rd).deferredClaim.toWords = cells := by
     unfold decStmt; simp only; rw [readCells_of_readsAt hreads hlen]; exact deferOfCells_cells hlen
   have hxd : digestBytes (claimListDigest HashSig.PublicKey.toBytes (decStmt σ rd).claims.xmss) =
       cellsBytes [σ (.n (val% «main» "xd_0")), σ (.n (val% «main» "xd_1"))] := by
@@ -124,7 +124,7 @@ theorem kid_digest (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 6, KidOk C rd σ
     rw [hs]; exact digestBytes_of_cells k.sdig
   have hda := (daDigestAt_of_loads k.da0 k.da1).2
   have hdef :
-      (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)).cells = (K c).defer := by
+      (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)).toWords = (K c).defer := by
     rw [readCells_of_readsAt k.defreads k.deflen]; exact deferOfCells_cells k.deflen
   have hst := statementDigest_parts (iv := decIv σ)
     (s := ⟨⟨(List.range (K c).ex).map fun j => xmssAt rd (σ (.n (val% «main» "lx_table"))) ((K c).ox j),

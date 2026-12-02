@@ -24,7 +24,6 @@ namespace LeanVM.Protocol.Verifier
 open LeanVM.Parameters
 open LeanVM.Semantics
 
-/-- The integer value of a `K` word: its bits as a natural number. -/
 def kToNat (a : K) : Nat := a.lane.toNat
 
 /-- The two limbs of `e` as one 128-bit integer, limb `0` lowest: the bits `sampleQueries`
@@ -35,25 +34,21 @@ def eToNat (e : E) : Nat :=
 /-- `g^index`: `Parameters.addressOfIndex index`, the same power in `K`, in limb `0`. -/
 def gpow (index : Nat) : E := gen ^ index
 
-/-- The sum from `0`, left to right. -/
 def sumE (values : List E) : E := values.foldl (· + ·) 0
 
 /-- The product from `1`, left to right, as the GKR step takes a child's. -/
 def prodE (values : List E) : E := values.foldl (· * ·) 1
 
-/-- `acc, acc·base, acc·base², …`, `count` terms. -/
 def powersFrom (acc base : E) : Nat → List E
   | 0 => []
   | count + 1 => acc :: powersFrom (acc * base) base count
 
-/-- `1, base, base², …`, `count` terms. -/
 def powers (base : E) (count : Nat) : List E := powersFrom 1 base count
 
 /-- The `2^|point|` equality weights at `point`, the first coordinate the lowest bit. -/
 def eqKernel (point : List E) : List E :=
   point.foldl (fun out r ↦ out.map (· * (1 + r)) ++ out.map (· * r)) [1]
 
-/-- One fold of `multilinearEval`: adjacent pairs `(a, b)` become `a·(1 + r) + b·r`. -/
 def foldPairs (r : E) : List E → List E
   | a :: b :: rest => (a * (1 + r) + b * r) :: foldPairs r rest
   | _ => []
@@ -68,11 +63,11 @@ def multilinearEval (mle point : List E) : E :=
 def log2Strict (value : Nat) : Option Nat :=
   if 0 < value ∧ value &&& (value - 1) = 0 then some (bitLength value - 1) else none
 
-/-- `Π (1 + x + y)` over the pairs `(x, y)` of `left` and `right`. -/
+/-- The multilinear equality polynomial `eq(left, right) = Π (x·y + (1 + x)(1 + y))`, which is
+`Π (1 + x + y)` in characteristic two. -/
 def eqEval (left right : List E) : E :=
   (List.zipWith (fun x z ↦ 1 + x + z) left right).foldl (· * ·) 1
 
-/-- `Σ x·y` over the pairs `(x, y)` of `left` and `right`. -/
 def dot (left right : List E) : E :=
   (List.zipWith (· * ·) left right).foldl (· + ·) 0
 
@@ -98,7 +93,6 @@ def indexMle (point : List E) : E := indexMleFrom gen point 1
 def polyEval (coefficients : List E) (point : E) : E :=
   coefficients.foldr (fun c acc ↦ acc * point + c) 0
 
-/-- The low `length` bits of `selector` as `0/1` elements, lowest first. -/
 def selectorPoint (selector length : Nat) : List E :=
   (List.range length).map fun bit ↦ eOfNat ((selector >>> bit) % 2)
 

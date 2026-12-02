@@ -493,7 +493,7 @@ theorem agg_core {m : ℕ} {cpi cfresh ccarried dst tabs : E}
   have hch0 := hmem.chain 0 (Nat.zero_le _)
   rw [pow_zero, one_pow, mul_one] at hch0
   have hdst := hmem.dst
-  have hdl : (aggOut cs h).cells.length = 24 := by simp [aggOut, BytecodeClaim.cells, hptl]
+  have hdl : (aggOut cs h).toWords.length = 24 := by simp [aggOut, BytecodeClaim.toWords, hptl]
   have hstores : ∀ a ∈ aggStores, a.Holds rd σ := by
     intro a haS
     simp only [aggStores, List.mem_append, List.mem_map, List.mem_range, List.mem_flatMap,
@@ -534,16 +534,16 @@ theorem agg_core {m : ℕ} {cpi cfresh ccarried dst tabs : E}
       have e := hdst k (by rw [hdl]; omega)
       rw [← List.getD_eq_getElem _ 0] at e
       rw [e4, (L196 k hk).1]
-      have : (aggOut cs h).cells.getD k 0 = (aggRun cs h).1.1.getD k 0 := by
-        rw [aggOut, BytecodeClaim.cells, List.getD_append _ _ _ _ (by rw [hptl]; exact hk)]
+      have : (aggOut cs h).toWords.getD k 0 = (aggRun cs h).1.1.getD k 0 := by
+        rw [aggOut, BytecodeClaim.toWords, List.getD_append _ _ _ _ (by rw [hptl]; exact hk)]
       rw [this] at e
       exact e
     · show LoadHolds rd (σ (.n (val% «aggregate_claims» "defer_stmt"))) 23 (σ (.n (val% «aggregate_claims» "bytecode_star")))
       have e := hdst 23 (by rw [hdl]; omega)
       rw [← List.getD_eq_getElem _ 0] at e
       rw [e4, v7]
-      have : (aggOut cs h).cells.getD 23 0 = h.finalBytecodeValue := by
-        rw [aggOut, BytecodeClaim.cells, List.getD_append_right _ _ _ _ (by rw [hptl]), hptl]
+      have : (aggOut cs h).toWords.getD 23 0 = h.finalBytecodeValue := by
+        rw [aggOut, BytecodeClaim.toWords, List.getD_append_right _ _ _ _ (by rw [hptl]), hptl]
         rfl
       rw [this] at e
       exact e

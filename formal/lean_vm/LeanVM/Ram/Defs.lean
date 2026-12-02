@@ -228,7 +228,7 @@ def CodeAt (Q : Program) (pc : ℕ) (code : List Instruction) : Prop :=
 /-- The reserve a node's code leaves for its consumer: one `fetch` and one `fwd`. -/
 def reserve (a : ℕ) : ℕ := 4 * a
 
-/-- The machine's initial state on the input `l` (`CostMachine.outputWithin`'s). -/
+/-- The machine's initial state on the input `l` (`CostMachine.output`'s). -/
 def initState (l : List ℕ) : State := ⟨0, fun _ ↦ 0, l.length :: l, [], 0⟩
 
 /-! ## Snippets -/

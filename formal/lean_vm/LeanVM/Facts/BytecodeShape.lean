@@ -7,8 +7,9 @@
 module
 
 public import Statement.LeanVmGuest
-public import LeanVM.Protocol.Verifier.ClaimHolds
+public import Common.FieldBridge
 public import Common.RandomPermutation
+public import Statement.Verifier.Lib
 
 @[expose] public section
 

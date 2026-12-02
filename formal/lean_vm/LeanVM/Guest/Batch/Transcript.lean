@@ -97,7 +97,7 @@ theorem forIn_observe (xs : List E) (sp : Sponge) :
 
 theorem forIn_children (cs : List ChildClaims) (sp : Sponge) :
     (forIn cs PUnit.unit (fun c _ ↦ do
-        forIn (padToRate c.words) PUnit.unit fun x _ ↦ do
+        forIn (padToRate c.toWords) PUnit.unit fun x _ ↦ do
           observe F x
           pure (ForInStep.yield PUnit.unit)
         pure (ForInStep.yield PUnit.unit)) : StateT Sponge m PUnit).run sp =
@@ -163,9 +163,9 @@ transcript from a seed defers a claim that holds exactly where the program accep
 for call. -/
 theorem batchWith_go_eq (seed : KeccakState) {bytecode : List K} (cs : List ChildClaims)
     (h : BatchingHints) (hr : h.sumcheckMessages.length = Nat.log2 bytecode.length) :
-    (fun d ↦ decide (∃ c, d = some c ∧ c.HoldsWithShape bytecode)) <$>
+    (fun d ↦ decide (∃ c, d = some c ∧ c.Holds bytecode)) <$>
         (batchWith.go F cs h).run' ⟨seed, [], none⟩ =
-      runProof F (nodeBatchingProgram (BytecodeClaim.HoldsWithShape bytecode) bytecode cs)
+      runProof F (nodeBatchingProgram (BytecodeClaim.Holds bytecode) bytecode cs)
         seed ⟨batchingStream cs h, []⟩ := by
   rw [batchStream_eq]
   unfold runProof nodeBatchingProgram
@@ -199,9 +199,9 @@ open Classical in
 /-- **The batching over `F` is the program run from its seeding**, where its checks pass. -/
 theorem batchWith_eq_runBatching {bytecode : List K} (cs : List ChildClaims) (h : BatchingHints)
     (hc : BatchChecks (Nat.log2 bytecode.length) cs h) :
-    (fun d ↦ decide (∃ c, d = some c ∧ c.HoldsWithShape bytecode)) <$>
+    (fun d ↦ decide (∃ c, d = some c ∧ c.Holds bytecode)) <$>
         batchWith F (Nat.log2 bytecode.length) cs h =
-      runBatching F (nodeBatchingProgram (BytecodeClaim.HoldsWithShape bytecode) bytecode cs)
+      runBatching F (nodeBatchingProgram (BytecodeClaim.Holds bytecode) bytecode cs)
         ⟨batchingStream cs h, []⟩ := by
   classical
   unfold BatchChecks at hc
@@ -238,7 +238,7 @@ def BatchingSoundVcv : Prop :=
   ∀ (adversary : BatchingAdversaryVcv) (Q : ℕ),
     Common.QueryCostAtMost adversary Common.permutationCallCost Q →
     Pr{let (children, deferred) ← Common.runWithRandomPermutation (batchingGameVcv adversary)}[
-      (∃ claim ∈ deferred, claim.HoldsWithShape bytecode) ∧ ¬ ChildBytecodeClaimsHold bytecode children] ≤
+      (∃ claim ∈ deferred, claim.Holds bytecode) ∧ ¬ ChildBytecodeClaimsHold bytecode children] ≤
       (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
         5 * (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
 
@@ -251,7 +251,7 @@ defers nothing. -/
 theorem batch_sound_aux (A : BatchingAdversaryVcv) (Q : ℕ)
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
     Pr{let outcome ← Common.runWithRandomPermutation (batchingGameVcv A)}[
-      (∃ claim ∈ outcome.2, claim.HoldsWithShape (bytecodeWords guestProgram)) ∧
+      (∃ claim ∈ outcome.2, claim.Holds (bytecodeWords guestProgram)) ∧
         ¬ ChildBytecodeClaimsHold (bytecodeWords guestProgram) outcome.1] ≤
       (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 + 5 * (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
   unfold batchingGameVcv
@@ -270,9 +270,7 @@ theorem batch_sound_aux (A : BatchingAdversaryVcv) (Q : ℕ)
     · rw [← batchWith_eq_runBatching _ cs h hg, bind_map_left]
       refine prEvent_run'_bind_pure_le _ _ _ _ _ _ _ (Or.inl ⟨rfl, fun d hE ↦ ?_⟩)
       obtain ⟨⟨c, hc, hcs⟩, hnot⟩ := hE
-      exact ⟨decide_eq_true ⟨c, Option.mem_def.mp hc, hcs⟩, Nat.lt_succ_of_le hg.1, hg.2.2,
-        fun hall ↦ hnot fun x hx ↦
-          ⟨⟨by rw [(hg.2.2 x hx).1, hlog, hb], (hall x hx).1⟩, (hall x hx).2⟩⟩
+      exact ⟨decide_eq_true ⟨c, Option.mem_def.mp hc, hcs⟩, Nat.lt_succ_of_le hg.1, hg.2.2, hnot⟩
     · have e : batchWith Common.queryPermutation (Nat.log2 (bytecodeWords guestProgram).length) cs h =
           pure none := by
         unfold batchWith

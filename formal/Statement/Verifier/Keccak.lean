@@ -43,7 +43,6 @@ def rmfeProject : List Nat :=
     0x6690aec7cd21, 0x5d8f9a42bb1f, 0x73485763e690, 0x3750967c6ea1, 0x12cf8dd4259f,
     0x1ba84b3e3750, 0x0ad0c9f715a1, 0x064fb8ad0c9f, 0x456864fb8ad0, 0x400000000000]
 
-/-- The loop of `carryless`: while `b ≠ 0`, add `a` if `b`'s low bit is set, then shift. -/
 def carrylessAux : (fuel a b out : Nat) → Nat
   | 0, _, _, out => out
   | fuel + 1, a, b, out =>
@@ -56,10 +55,7 @@ def carryless (a b : Nat) : Nat := carrylessAux b a b 0
 
 /-! ### Claims and the round's linear map -/
 
-/-- A claim: its value, the weight of each instance of a pack, its point (a pack index, then a
-segment index), and the weight of each bit position. -/
 structure KeccakClaim where
-  /-- The claimed value. -/
   value : E
   /-- The weight of each instance of a pack. -/
   mu : List E

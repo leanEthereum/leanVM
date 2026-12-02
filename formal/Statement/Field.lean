@@ -130,7 +130,6 @@ instance : Inv K := ⟨K.inv⟩
 /-- Decode a polynomial-basis word, reducing its integer representation modulo `2^64`. -/
 def K.ofBits (n : Nat) : K := ⟨UInt64.ofNat n⟩
 
-/-- `g = x`, the word `0x2`. Its order `2^64 - 1` is proved (`orderOf_g`), not assumed. -/
 def g : K := K.ofBits 0x2
 
 /-! ## `E` and its limbs -/
@@ -162,7 +161,6 @@ states their defining equations. -/
 
 namespace LeanVM.Parameters
 
-/-- The embedding `K ↪ E` as the `y^0` limb. -/
 def ofK (a : K) : E := ⟨a, 0⟩
 
 /-- `0` of `E`. -/
@@ -171,7 +169,6 @@ def E.zero : E := ⟨0, 0⟩
 /-- `1` of `E`. -/
 def E.one : E := ⟨1, 0⟩
 
-/-- The sum, limb by limb. -/
 def E.add (x y : E) : E := ⟨x.c0 + y.c0, x.c1 + y.c1⟩
 
 /-- The product, `y^2` reduced to `x·y + 1`:
@@ -215,7 +212,6 @@ instance : Mul E := ⟨E.mul⟩
 instance : Pow E Nat := ⟨E.pow⟩
 instance : Inv E := ⟨E.inv⟩
 
-/-- A word lies in `K`: its `y` limb is zero. -/
 def IsInK (x : E) : Prop := x.limb 1 = 0
 
 instance : DecidablePred IsInK :=
@@ -224,18 +220,18 @@ instance : DecidablePred IsInK :=
 /-- Exponent addressing: index `i` is the address `g ^ i`. -/
 abbrev addressOfIndex (i : Nat) : K := g ^ i
 
+/-- The eight little-endian bytes of a `K` word. -/
+def K.toBytes (a : K) : List UInt8 := Protocol.KeccakHash.wordBytes a.lane
+
+/-- The 16 bytes of an `E` word: its two limbs' bytes, `y^0` first. -/
+def E.toBytes (x : E) : List UInt8 :=
+  K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)
+
 end LeanVM.Parameters
 
 namespace LeanVM.Protocol.KeccakHash
 
 open LeanVM.Parameters LeanVM.Semantics
-
-/-- The eight little-endian bytes of a `K` word. -/
-def _root_.LeanVM.Parameters.K.toBytes (a : K) : List UInt8 := wordBytes a.lane
-
-/-- The 16 bytes of an `E` word: its two limbs' bytes, `y^0` first. -/
-def _root_.LeanVM.Parameters.E.toBytes (x : E) : List UInt8 :=
-  K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)
 
 /-- A digest as the two field elements a transcript carries it in, its 128-bit halves
 `E(w0, w1)`, `E(w2, w3)`. -/
@@ -243,7 +239,6 @@ def digestHalves (digest : Digest256) : E × E :=
   (E.ofLimbs (K.ofLane digest[0]) (K.ofLane digest[1]),
     E.ofLimbs (K.ofLane digest[2]) (K.ofLane digest[3]))
 
-/-- A digest's two cells, `digestHalves`'s. -/
 def digestCells (digest : Digest256) : List E := [(digestHalves digest).1, (digestHalves digest).2]
 
 /-- The digest two field elements encode, the inverse of `digestHalves`. -/
@@ -257,7 +252,6 @@ namespace LeanVM.Protocol.Verifier
 
 open LeanVM.Parameters
 
-/-- The 64-bit word `n` in limb `0`. -/
 def eOfNat (n : Nat) : E := ofK (K.ofBits n)
 
 /-- The generator `x` whose powers index the bytecode and the memory: `g` in limb `0`. -/

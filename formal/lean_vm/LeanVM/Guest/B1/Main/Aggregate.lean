@@ -93,9 +93,9 @@ theorem memAt_of_reads {p : E} {xs : List E} (h : ReadsAt rd p xs) {k : ℕ} (hk
 
 theorem childCells_eq (cc : ChildClaims) (h1 : cc.freshClaim.bytecodePoint.length = 23)
     (h2 : cc.carriedClaim.bytecodePoint.length = 23) :
-    Batch.childCells cc = cc.words ++ [0, 0] := by
-  have hl : cc.words.length = 50 := by
-    simp [ChildClaims.words, digestCells, BytecodeClaim.cells, h1, h2]
+    Batch.childCells cc = cc.toWords ++ [0, 0] := by
+  have hl : cc.toWords.length = 50 := by
+    simp [ChildClaims.toWords, digestCells, BytecodeClaim.toWords, h1, h2]
   rw [Batch.childCells, Batch.padToRate, hl]
   rfl
 
@@ -113,53 +113,53 @@ theorem kid_words {cpi cfresh ccarried : E} {c : ℕ} {cc : ChildClaims}
   have b23 : bytecodeVars = 23 := rfl
   rw [b23] at h1 h2
   rw [e24]
-  have hfl : (BytecodeClaim.cells cc.freshClaim).length = 24 := by simp [BytecodeClaim.cells, h1]
-  have hcl : cc.carriedClaim.cells.length = 24 := by simp [BytecodeClaim.cells, h2]
+  have hfl : (BytecodeClaim.toWords cc.freshClaim).length = 24 := by simp [BytecodeClaim.toWords, h1]
+  have hcl : cc.carriedClaim.toWords.length = 24 := by simp [BytecodeClaim.toWords, h2]
   have pf := (readsAt_append.mp (show ReadsAt rd _ (cc.freshClaim.bytecodePoint ++
     [cc.freshClaim.bytecodeValue]) from hf)).1
   have pc := (readsAt_append.mp (show ReadsAt rd _ (cc.carriedClaim.bytecodePoint ++
     [cc.carriedClaim.bytecodeValue]) from hc)).1
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · rw [memAt_of_reads hf (by omega)]
-    simp [BytecodeClaim.cells, List.getD_eq_getElem?_getD, h1]
+    simp [BytecodeClaim.toWords, List.getD_eq_getElem?_getD, h1]
   · rw [memAt_of_reads hc (by omega)]
-    simp [BytecodeClaim.cells, List.getD_eq_getElem?_getD, h2]
+    simp [BytecodeClaim.toWords, List.getD_eq_getElem?_getD, h2]
   · rw [readsAt_memRun pf, h1]
   · rw [readsAt_memRun pc, h2]
   · rw [childCells_eq cc h1 h2]
-    have hwl : (cc.words ++ [0, 0]).length = 52 := by
-      simp [ChildClaims.words, digestCells, BytecodeClaim.cells, h1, h2]
+    have hwl : (cc.toWords ++ [0, 0]).length = 52 := by
+      simp [ChildClaims.toWords, digestCells, BytecodeClaim.toWords, h1, h2]
     refine list_eq_of_getD (n := 52) (by simp [l25Words]) hwl fun w hw => ?_
     have lhs : (l25Words rd cpi cfresh ccarried (gen ^ c)).getD w 0 =
         l25Word rd cpi cfresh ccarried (gen ^ c) w := by
       simp [l25Words, List.getD_eq_getElem?_getD, hw]
-    rw [lhs, l25Word, ChildClaims.words, digestCells, e2, e24]
+    rw [lhs, l25Word, ChildClaims.toWords, digestCells, e2, e24]
     generalize hA2 : ([(digestHalves cc.publicInput).1, (digestHalves cc.publicInput).2] :
       List E) = A2
     have hA : A2.length = 2 := by rw [← hA2]; rfl
-    have hAF : (A2 ++ BytecodeClaim.cells cc.freshClaim).length = 26 := by simp [hA, hfl]
-    have hAFC : (A2 ++ BytecodeClaim.cells cc.freshClaim ++ cc.carriedClaim.cells).length = 50 := by
+    have hAF : (A2 ++ BytecodeClaim.toWords cc.freshClaim).length = 26 := by simp [hA, hfl]
+    have hAFC : (A2 ++ BytecodeClaim.toWords cc.freshClaim ++ cc.carriedClaim.toWords).length = 50 := by
       simp [hA, hfl, hcl]
     by_cases ha : w < 50
-    · rw [List.getD_append (A2 ++ BytecodeClaim.cells cc.freshClaim ++ cc.carriedClaim.cells) [0, 0] 0 w
+    · rw [List.getD_append (A2 ++ BytecodeClaim.toWords cc.freshClaim ++ cc.carriedClaim.toWords) [0, 0] 0 w
         (by rw [hAFC]; exact ha)]
       by_cases hb : w < 26
-      · rw [List.getD_append (A2 ++ BytecodeClaim.cells cc.freshClaim) cc.carriedClaim.cells 0 w
+      · rw [List.getD_append (A2 ++ BytecodeClaim.toWords cc.freshClaim) cc.carriedClaim.toWords 0 w
           (by rw [hAF]; exact hb)]
         by_cases hc2 : w < 2
-        · rw [ite_pos' hc2, List.getD_append A2 (BytecodeClaim.cells cc.freshClaim) 0 w (by rw [hA]; exact hc2),
+        · rw [ite_pos' hc2, List.getD_append A2 (BytecodeClaim.toWords cc.freshClaim) 0 w (by rw [hA]; exact hc2),
             ← hA2]
           rcases (show w = 0 ∨ w = 1 by omega) with rfl | rfl
           · exact memAt_of_load ((loadHolds_mul_gen_pow rd _ _ _ _).mpr hp0)
           · exact memAt_of_load ((loadHolds_mul_gen_pow rd _ _ _ _).mpr hp1)
         · rw [ite_neg' hc2, ite_pos' hb,
-            List.getD_append_right A2 (BytecodeClaim.cells cc.freshClaim) 0 w (by rw [hA]; omega), hA,
+            List.getD_append_right A2 (BytecodeClaim.toWords cc.freshClaim) 0 w (by rw [hA]; omega), hA,
             memAt_of_reads hf (by omega)]
       · rw [ite_neg' (show ¬ w < 2 by omega), ite_neg' hb, ite_pos' ha,
-          List.getD_append_right (A2 ++ BytecodeClaim.cells cc.freshClaim) cc.carriedClaim.cells 0 w
+          List.getD_append_right (A2 ++ BytecodeClaim.toWords cc.freshClaim) cc.carriedClaim.toWords 0 w
             (by rw [hAF]; omega), hAF, memAt_of_reads hc (by omega)]
     · rw [ite_neg' (show ¬ w < 2 by omega), ite_neg' (show ¬ w < 26 by omega), ite_neg' ha,
-        List.getD_append_right (A2 ++ BytecodeClaim.cells cc.freshClaim ++ cc.carriedClaim.cells) [0, 0] 0 w
+        List.getD_append_right (A2 ++ BytecodeClaim.toWords cc.freshClaim ++ cc.carriedClaim.toWords) [0, 0] 0 w
           (by rw [hAFC]; omega), hAFC]
       rcases (show w = 50 ∨ w = 51 by omega) with rfl | rfl <;> rfl
 
@@ -310,7 +310,7 @@ def MeaningAggregateClaimsW (rd : Reader) (h : BatchingHints) : List E → List 
   | [ncg, cpi, cfresh, ccarried, dst, tabs], rets => WinTabs rd tabs →
       ∀ m, 1 ≤ m → m ≤ 16 → ncg = gen ^ m →
       rets = [] ∧ ∃ out : BytecodeClaim,
-        out.bytecodePoint.length = bytecodeVars ∧ ReadsAt rd dst out.cells ∧
+        out.bytecodePoint.length = bytecodeVars ∧ ReadsAt rd dst out.toWords ∧
         ∀ cs : List ChildClaims, cs.length = m →
           (∀ c (hc : c < cs.length), ChildWordsAt rd cpi cfresh ccarried c cs[c]) →
           Batch.batchCore cs h = some out
@@ -378,10 +378,10 @@ theorem aggregate_claims_val {C : CallRel} {rd : Reader} (hm : MemOk rd)
     σ (.n (val% «aggregate_claims» "fs_perm.nxt[11]")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[12]"))], []⟩).1.1, σ (.n (val% «aggregate_claims» "bytecode_star"))⟩, hptl, ?_, ?_⟩
   · -- the claim written
     intro k hk
-    simp only [BytecodeClaim.cells, List.length_append, List.length_cons, List.length_nil,
+    simp only [BytecodeClaim.toWords, List.length_append, List.length_cons, List.length_nil,
       hptl] at hk
     by_cases hk23 : k < 23
-    · rw [show (BytecodeClaim.cells ⟨(bsRun rounds (σ (.n (val% «aggregate_claims» "bc_running@1"))) ⟨[σ (.n (val% «aggregate_claims» "fs_perm.nxt[8]")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[9]")),
+    · rw [show (BytecodeClaim.toWords ⟨(bsRun rounds (σ (.n (val% «aggregate_claims» "bc_running@1"))) ⟨[σ (.n (val% «aggregate_claims» "fs_perm.nxt[8]")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[9]")),
         σ (.n (val% «aggregate_claims» "fs_perm.nxt[10]")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[11]")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[12]"))], []⟩).1.1, σ (.n (val% «aggregate_claims» "bytecode_star"))⟩)[k] = _ from
         List.getElem_append_left (by rw [hptl]; exact hk23)]
       obtain ⟨h1, h2⟩ := hout k hk23
@@ -390,9 +390,9 @@ theorem aggregate_claims_val {C : CallRel} {rd : Reader} (hm : MemOk rd)
       exact load_sound h2 hat
     · have hk' : k = 23 := by omega
       subst hk'
-      rw [show (BytecodeClaim.cells ⟨(bsRun rounds (σ (.n (val% «aggregate_claims» "bc_running@1"))) ⟨[σ (.n (val% «aggregate_claims» "fs_perm.nxt[8]")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[9]")),
+      rw [show (BytecodeClaim.toWords ⟨(bsRun rounds (σ (.n (val% «aggregate_claims» "bc_running@1"))) ⟨[σ (.n (val% «aggregate_claims» "fs_perm.nxt[8]")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[9]")),
         σ (.n (val% «aggregate_claims» "fs_perm.nxt[10]")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[11]")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[12]"))], []⟩).1.1, σ (.n (val% «aggregate_claims» "bytecode_star"))⟩)[23] = σ (.n (val% «aggregate_claims» "bytecode_star")) by
-          simp [BytecodeClaim.cells, List.getElem_append_right, hptl]]
+          simp [BytecodeClaim.toWords, List.getElem_append_right, hptl]]
       exact load_sound hl7 hat
   -- the batching
   intro cs hcl hcw

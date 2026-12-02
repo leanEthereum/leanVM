@@ -149,7 +149,7 @@ end CostMachine
 def extractorComputedByVcv (knowledgeExtractorProgram : CostMachine.Program) :
     StraightLineExtractorVcv :=
   fun program input transcript proof ↦
-    (CostMachine.outputWithin knowledgeExtractorProgram leanVmKnowledgeExtractorSizeBound
+    (CostMachine.output knowledgeExtractorProgram
         (CostMachine.leanVmKnowledgeExtractorBudget (CostMachine.announcedStackLog program proof)
           (permutationQueriesVcv transcript).length)
         (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv program input transcript proof)).bind

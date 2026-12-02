@@ -102,13 +102,13 @@ theorem mainGoalStB {bytecode : List K} (hR : NodeRelation bytecode iv s w)
     (hbl : bytecode.length = 2 ^ bytecodeVars) {SB : FnId → ℕ}
     (hT : TotalLe coreProgram fs fn_idx% «statement_digest» (fun _ => SB fn_idx% «statement_digest»)) :
     MainGoalStB fs cert fp iv s w SB := by
-  have hlen : s.deferredClaim.cells.length = 24 := by
+  have hlen : s.deferredClaim.toWords.length = 24 := by
     have h1 : s.deferredClaim.bytecodePoint.length = Nat.log2 bytecode.length := hR.hasBytecodeShape
     rw [hbl, Nat.log2_two_pow] at h1
-    simp [BytecodeClaim.cells, h1, bytecodeVars]
+    simp [BytecodeClaim.toWords, h1, bytecodeVars]
   refine statement_completeAtB fs cert _ hT fun rd h => ?_
   have h9 := mf_reads fs fp iv s w h (i := 9) (by omega)
-  exact ⟨s.deferredClaim.cells, hlen, h9, congrArg digestCells (statementDigest_of_parts
+  exact ⟨s.deferredClaim.toWords, hlen, h9, congrArg digestCells (statementDigest_of_parts
     (digestBytes_eq_cells _) (digestBytes_eq_cells _) (digestBytes_eq_cells _)
     (digestBytes_eq_cells _) rfl)⟩
 

@@ -7,7 +7,7 @@ public import Statement.Probability
 
 The SUF-CMA game of a hash-based signature scheme in the random-permutation model, over the model's
 computations (`Probability.lean`, namespace `Rpm`): a scheme over `π` (`SufCma.Scheme`), the
-forgery game, and `bits` bits of security (`StronglyUnforgeable`): the adversary's own calls of `π`
+forgery game, and `securityBits` bits of security (`StronglyUnforgeable`): the adversary's own calls of `π`
 and `π⁻¹` bound its winning probability; the honest parties' hashing is not charged to it. The game
 has one key and 32-byte messages. leanXMSS and leanSPHINCS are stated with it.
 -/
@@ -46,11 +46,8 @@ structure Scheme (Seed PublicKey SecretKey SigningRequest SigningResponse Forger
   /-- Sample the secret seed, from coins alone: the schemes' samplers call neither `π` nor `π⁻¹`
   (`sampleMasterSeed`), which the game would not charge. -/
   sampleSeed : RpmComp Seed
-  /-- Generate the keys from the seed. -/
   generateKeys : Seed → RpmComp (PublicKey × SecretKey)
-  /-- Answer a signing request. -/
   sign : SecretKey → SigningRequest → RpmComp SigningResponse
-  /-- Verify a claimed forgery. -/
   verify : PublicKey → Forgery → RpmComp Bool
   /-- The transcript and the forgery make a win (when the forgery verifies). -/
   winningCondition : SigningLog SigningRequest SigningResponse → Forgery → Bool
@@ -88,13 +85,10 @@ def forgeryGame
   let verified ← scheme.verify keys.1 outcome.1
   pure (scheme.winningCondition outcome.2 outcome.1 && verified)
 
-/-- **The adversary's own permutation calls**: a call of `π` or `π⁻¹` costs one; a coin and a
-signing request cost nothing. -/
 def adversaryPermutationCost : AdversaryQuery SigningRequest → Nat
   | .inl q => permutationCallCost q
   | .inr _ => 0
 
-/-- **The adversary's signing requests**: one each; a coin and a permutation call nothing. -/
 def signingRequestCost : AdversaryQuery SigningRequest → Nat
   | .inl _ => 0
   | .inr _ => 1
@@ -109,8 +103,8 @@ def StronglyUnforgeable
     (scheme : Scheme Seed PublicKey SecretKey SigningRequest SigningResponse Forgery)
     (maxSignings slack securityBits : Nat) : Prop :=
   ∀ (q : Nat) (adversary : Adversary PublicKey SigningRequest SigningResponse Forgery),
-    (∀ pk, (adversary pk).QueryCostAtMost adversaryPermutationCost q) →
-    (∀ pk, (adversary pk).QueryCostAtMost signingRequestCost maxSignings) →
+    (∀ pk : PublicKey, (adversary pk).QueryCostAtMost adversaryPermutationCost q) →
+    (∀ pk : PublicKey, (adversary pk).QueryCostAtMost signingRequestCost maxSignings) →
       Pr (run (forgeryGame scheme adversary)) (· = true) ≤ ((q : Rat) + slack) / 2 ^ securityBits
 
 end SufCma

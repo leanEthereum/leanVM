@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Protocol.Verifier.DeferredShape
-public import LeanVM.Protocol.Verifier.ClaimHolds
 public import Statement.LeanVm
 import LeanVM.Protocol.WithHashBridge
 public import Common.RandomPermutation
@@ -172,12 +171,16 @@ theorem run_claimed_of_computed (k : Unit → VerifierProgram Bool) {st : Verifi
   simp only [Option.bind_some] at h
   rw [hy] at h
   by_cases hv : multilinearEval (bytecode.map ofK) y.bytecodePoint = y.value
-  · refine ⟨⟨y.bytecodePoint, y.value⟩, hv, ?_⟩
-    rw [execSplit, VerifierProgram.bind_assoc, runWithHash_bind, hp]
-    simp only [Option.bind_some]
-    rw [← h, hy]
-    simp only [claimedBytecodeValue, computedBytecodeValue, VerifierProgram.require, hv,
-      and_self, ↓reduceIte]
+  · have hrun : Compile.runWithHash H F ((verifyExecution (claimedBytecodeValue
+        ⟨y.bytecodePoint, y.value⟩) bytecode publicInput).bind k) st = some r := by
+      rw [execSplit, VerifierProgram.bind_assoc, runWithHash_bind, hp]
+      simp only [Option.bind_some]
+      rw [← h, hy]
+      simp only [claimedBytecodeValue, computedBytecodeValue, VerifierProgram.require, hv,
+        and_self, ↓reduceIte]
+    obtain ⟨u, hu, -⟩ := VerifierProgram.returns_bind (VerifierProgram.returns_of_run H F hrun)
+    rw [verifyExecution_claims] at hu
+    exact ⟨⟨y.bytecodePoint, y.value⟩, ⟨(verifyExecution_shaped hu).2, hv⟩, hrun⟩
   · exfalso
     simp only [computedBytecodeValue, VerifierProgram.require, hv, ↓reduceIte,
       VerifierProgram.bind] at h

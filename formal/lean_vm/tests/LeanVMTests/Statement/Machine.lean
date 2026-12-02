@@ -7,8 +7,8 @@ The machine is trusted (`Statement/CostMachine.lean`), so its prices are pinned 
 
 * each operation's result and price, in 64-bit limbs;
 * programs: the input preceded by its length, `load`/`store` priced by the address, a loop,
-  a run that never stops, a jump past the end stopping it, and `outputWithin` at its size and
-  budget and one below each;
+  a run that never stops, a jump past the end stopping it, a program's size, `output` at its
+  price and one below, and at the size bound and one above;
 * a compiled program (`Ram.compile`) run end to end.
 -/
 
@@ -40,31 +40,36 @@ open LeanVM.CostMachine
 /-! ## Programs -/
 
 -- Size `3`, price `2`.
-#guard outputWithin [.const 5 7, .output 5] 3 2 [] == some [7]
-#guard outputWithin [.const 5 7, .output 5] 2 2 [] == none
-#guard outputWithin [.const 5 7, .output 5] 3 1 [] == none
+#guard Program.size [.const 5 7, .output 5] == 3
+#guard output [.const 5 7, .output 5] 2 [] == some [7]
+#guard output [.const 5 7, .output 5] 1 [] == none
 
 -- The input's length first, then `0` once it is exhausted.
-#guard outputWithin [.input 1, .input 2, .input 3, .output 1, .output 2, .output 3] 100 100 [9] ==
+#guard output [.input 1, .input 2, .input 3, .output 1, .output 2, .output 3] 100 [9] ==
   some [1, 9, 0]
 
 -- At address `2^64`, a `store` and a `load` cost `2` each: price `7`, size `10`.
 def memory : Program := [.const 0 (2 ^ 64), .const 1 5, .store 0 1, .load 2 0, .output 2]
-#guard outputWithin memory 10 7 [] == some [5]
-#guard outputWithin memory 10 6 [] == none
-#guard outputWithin memory 9 7 [] == none
+#guard memory.size == 10
+#guard output memory 7 [] == some [5]
+#guard output memory 6 [] == none
 
 -- `m[0]` counts down from `3`, jumping back to `pc = m[2] = 3`: price `10`, size `12`.
 def countdown : Program :=
   [.const 0 3, .const 1 1, .const 2 3, .op .sub 0 0 1, .jumpIf 0 2, .output 0]
-#guard outputWithin countdown 12 10 [] == some [0]
-#guard outputWithin countdown 12 9 [] == none
+#guard countdown.size == 12
+#guard output countdown 10 [] == some [0]
+#guard output countdown 9 [] == none
 
 -- A jump back to `pc = m[1] = 0` forever outputs nothing.
-#guard outputWithin [.const 0 1, .jumpIf 0 1] 100 1000 [] == none
+#guard output [.const 0 1, .jumpIf 0 1] 1000 [] == none
 
 -- A jump past the last instruction stops the run.
-#guard outputWithin [.const 0 1, .const 1 100, .jumpIf 0 1, .output 0] 100 3 [] == some []
+#guard output [.const 0 1, .const 1 100, .jumpIf 0 1, .output 0] 3 [] == some []
+
+-- A constant of `2^20 - 1` limbs: size `2^20`, the bound, runs; one more limb, none.
+#guard output [.const 0 (2 ^ (64 * (2 ^ 20 - 2)))] 1 [] == some []
+#guard output [.const 0 (2 ^ (64 * (2 ^ 20 - 1)))] 1 [] == none
 
 /-! ## A compiled program -/
 
@@ -72,8 +77,8 @@ open LeanVM.Ram LeanVM.Ram.Lang in
 /-- Function `0` returns the list `[7, 8]`: size `137`, price `88` on a two-number input. -/
 def compiled : Program := compile (MachineProgram.ofList [(0, .literal (encodeValue [7, 8]))])
 
-#guard outputWithin compiled 137 88 [4, 5] == some [7, 8]
-#guard outputWithin compiled 136 88 [4, 5] == none
-#guard outputWithin compiled 137 87 [4, 5] == none
+#guard compiled.size == 137
+#guard output compiled 88 [4, 5] == some [7, 8]
+#guard output compiled 87 [4, 5] == none
 
 end LeanVMTests.Statement.Machine

@@ -68,12 +68,9 @@ def oodGrindingBits : Nat := 15
 /-- The smallest stack the PCS commits, a smaller witness padded up to it. -/
 def minLogStack : Nat := 16
 
-/-- The largest stack the PCS commits, the cap every size shares. -/
 def maxLogStack : Nat := 30
 
-/-- One level of an opening: the number of fold rounds it makes (`ℓ_i`), the rate exponent of
-the code its commitment is in (`ν_i`), and the number of positions queried (`ω_i`), in the
-notation of Annex B. -/
+/-- One level of an opening, in the notation of Annex B. -/
 structure Level where
   /-- `ℓ_i`: the fold rounds it makes. -/
   fold : Nat
@@ -96,8 +93,8 @@ def levelsFrom : (fuel remaining prevFold prevRate reduction : Nat) → List (Na
       let fold := min subsequentFold remaining
       (fold, rate) :: levelsFrom fuel (remaining - fold) fold rate subsequentReduction
 
-/-- The ladder geometry of a `μ`-variable stack at rate exponent `logInvRate`: level 0 folds
-`initialFold` at that rate, then `levelsFrom`. -/
+/-- The ladder's geometry, a pair (fold, rate exponent) per level, for a stack of `2^μ` elements at
+rate exponent `logInvRate`. -/
 def ladderShape (μ logInvRate : Nat) : List (Nat × Nat) :=
   (initialFold, logInvRate) ::
     levelsFrom μ (μ - initialFold) initialFold logInvRate initialReduction
@@ -124,8 +121,6 @@ def queryTable : List (List (List Nat)) := [
    [55, 32, 23, 18, 15], [55, 32, 23, 18, 15], [55, 32, 23, 18, 15, 14], [55, 32, 23, 18, 16, 14],
    [55, 32, 23, 18, 16, 14]]]
 
-/-- The window the parameters are defined on: the stacking window and the rate exponents `1`
-to `4`. -/
 def Admissible (μ logInvRate : Nat) : Prop :=
   minLogStack ≤ μ ∧ μ ≤ maxLogStack ∧ 1 ≤ logInvRate ∧ logInvRate ≤ 4
 
