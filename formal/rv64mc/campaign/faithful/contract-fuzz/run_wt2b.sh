@@ -9,3 +9,7 @@ r run_wt2b_sumcheck_762.log sumcheck 3000 762
 r run_wt2b_merkle_mut_861.log merkle 500 861 merkle-P-temp
 r run_wt2b_sumcheck_mut_862.log sumcheck 500 862 sumcheck-panic-err
 wait
+# Negative controls (review wt2-contracts round 3): an odd queries or equalities pointer faults where it is loaded.
+H=$(cd "$(dirname "$0")" && pwd); ELF=$H/../../../out/genF.elf
+timeout 1800 python3 -I $H/wt2b.py $H $ELF oddq 500 765 > $H/run_wt2b_oddq_765.log 2>&1
+timeout 1800 python3 -I $H/wt2b.py $H $ELF oddeq 500 766 > $H/run_wt2b_oddeq_766.log 2>&1

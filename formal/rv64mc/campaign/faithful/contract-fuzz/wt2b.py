@@ -36,6 +36,9 @@ stats = {}
 M64 = (1 << 64) - 1
 
 
+ODD = 0  # `oddq`, `oddeq`: the queries' or equalities' pointer moved off 8-alignment
+
+
 def bump(k):
     stats[k] = stats.get(k, 0) + 1
 
@@ -229,7 +232,7 @@ def t_merkle():
                 E.put_bytes(sbb + 32 * k, s_)
             put_vec(a + 24, len(sb), sbb, len(sb))
             E.poke(a + 48, li)
-    qb = bm.alloc(8 * len(qs)) if qs else 8
+    qb = bm.alloc(8 * len(qs) + 8) + ODD if qs else 8
     for k, x in enumerate(qs):
         E.poke(qb + 8 * k, x)
     put_sponge(TR, rng.random() < 0.2)
@@ -246,6 +249,10 @@ def t_merkle():
     D = t2b.alloc_p(16 * len(qs))
     room = common.room(tau, P)
     r = go(F['merkle'], [SLOT, TR, ROOT, bl, qb, len(qs), w])
+    if ODD:  # the negative control: an odd queries pointer faults where a query is loaded (if the code gets there)
+        bump('fault' if r.startswith('fault') else 'stop' if r == 'halt2' else
+             'no load ' + kind if kind != 'ok' or not qs else 'NOT CAUGHT')
+        return
     if r == 'halt2':
         if room:
             fail('stops with Room', kind, 'P', P, 'tau', hex(tau))
@@ -302,7 +309,9 @@ def t_sumcheck():
         E.poke(sb + 16 * k + 8, rng.getrandbits(64))
     put_vec(q, ns, sb, ns)
     put_vec(q + 24, 0, 8, 0)
-    eb = ARR if rng.random() < 0.3 else (bm.alloc(24 * rounds) if rounds else 8)
+    eb = ARR if rng.random() < 0.3 else (bm.alloc(24 * rounds + 8) if rounds else 8)
+    if rounds:
+        eb += ODD
     for k, e_ in enumerate(eqs):
         E.poke(eb + 24 * k, 0 if e_ is None else 1)
         E.poke(eb + 24 * k + 8, rng.getrandbits(64) if e_ is None else e_[0])
@@ -320,6 +329,10 @@ def t_sumcheck():
     D = 0 if 'sumcheck-D-zero' in common.MUT else t2b.alloc_p(16 * rounds)
     room = common.room(tau, P)
     r = go(F['sumcheck'], [SLOT, TR, claim[0], claim[1], count, eb, rounds])
+    if ODD:  # the negative control: an odd equalities pointer faults where a tag is loaded
+        bump('fault' if r.startswith('fault') else 'stop' if r == 'halt2' else
+             'no load ' + kind if not rounds or kind != 'ok' else 'NOT CAUGHT')
+        return
     if r == 'halt2':
         if room and kind != 'panic':
             fail('stops with Room and no panic', kind, 'P', P)
@@ -364,9 +377,11 @@ def t_sumcheck():
 
 t0 = time.time()
 for _ in range(N):
-    if MODE == 'merkle':
+    if MODE in ('oddq', 'oddeq'):
+        ODD = rng.choice([1, 2, 4])
+    if MODE in ('merkle', 'oddq'):
         t_merkle()
-    elif MODE == 'sumcheck':
+    elif MODE in ('sumcheck', 'oddeq'):
         t_sumcheck()
     else:
         sys.exit('mode?')
