@@ -77,7 +77,7 @@ Each is a `def <Name>C (env : EnvH) (p) (i need : Nat) : Prop` in `WFcommon.md` 
 | `NextScalarsC` | `next_scalars` | T3 | B, E, K, W | alloc |
 | `ConcatVecEC`, `ConcatSliceEC` | `[Vec<E>]::concat`, `[&[E]]::concat` | T3 | B, F, K, W | alloc |
 | `FromElemOptEC` | `from_elem<Option<E>>` | T3 | W | alloc |
-| `MerkleC` | `Transcript::merkle` | T3 | W | scoped |
+| `MerkleC` | `Transcript::merkle` | T3 | W | alloc (batch I's census: it returns `Vec<&[K]>`) |
 | `SumcheckC` | `sumcheck` | T4 | B, K, W | alloc |
 | `ClmulC` | `clmul` | F1 | B, K, L, T, W | none |
 | `EMulC`, `EPowC` | `E::mul`, `E::pow` | F1 | B, K, W; B, L | none |
@@ -132,7 +132,7 @@ Area modules: `ProofF/Mem/`, `ProofF/Hash/`, `ProofF/Transcript/`, `ProofF/Runti
 | 3 | `Vec<E>::clone` | 2 | 43 / 0 | 3 (1) | aff (proved); memcpy (this track) | adapt: `Spec/Runtime/CloneR` | alloc | 1 |
 | 3 | `from_elem<Option<E>>` | 3 | 86 / 3 | 3 (1) | aff (proved) | adapt: `Spec/Runtime/FromElemOpt` | alloc | 1 |
 | 3 | `from_elem<E>` | 3 | 67 / 1 | 4 (1) | aff (proved); memset (this track) | adapt: `Spec/Runtime/Vec` (zeroed `vec!`) | alloc | 1 |
-| 3 | `Transcript::merkle` | 4 | 376 / 9 | 14 (3) | __rust_alloc (proved); aff (proved); dealloc (proved); keccak_f (this track); keccak_hash (this track); memcmp (this track); memcpy (this track); memset (this track) | adapt: `Spec/Transcript/Merkle`, `MerkleR`, `TM.merkle` (`MerklePath::root`, `hash_pair`, `hash_leaf` inlined) | scoped | 4 |
+| 3 | `Transcript::merkle` | 4 | 376 / 9 | 14 (3) | __rust_alloc (proved); aff (proved); dealloc (proved); keccak_f (this track); keccak_hash (this track); memcmp (this track); memcpy (this track); memset (this track) | adapt: `Spec/Transcript/Merkle`, `MerkleR`, `TM.merkle` (`MerklePath::root`, `hash_pair`, `hash_leaf` inlined) | alloc (returns `Vec<&[K]>`; batch I's census) | 4 |
 | 3 | `drop<RingWeight>` | 4 | 34 / 0 | 2 (2) | dealloc (proved) | new: the type's buffers (`RingWeightAtH`) | consume | 1 |
 | 3 | `next_scalars` | 7 | 195 / 5 | 10 (3) | Sponge::duplex (this track); aff (proved); dealloc (proved); do_reserve (proved) | adapt: `Spec/Transcript/NextScalars`, `TM.nextScalars` | alloc | 2 |
 | 3 | `[Vec<E>]::concat` | 7 | 112 / 3 | 7 (3) | aff (proved); do_reserve (proved); memcpy (this track) | adapt: `Spec/Runtime/ConcatVec` | alloc | 1 |
