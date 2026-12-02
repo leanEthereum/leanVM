@@ -25,20 +25,20 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Rustc.RustAllocErrorHandler` | T | 1 | 2 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.rustAllocErrorHandler_image` | env | `346e62c79` |
 | `Alloc.Alloc.HandleAllocError` | T | 1 | 7 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.handleAllocError_image` | env | `346e62c79` |
 | `Verifier.Hash.KeccakHash` | T | 2 | 665 | 1 | none | `KeccakH` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Transcript.Sponge.Duplex` | T | 2 | 70 | 0 | none | `DuplexC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Transcript.Transcript.GrindCheck` | T | 2 | 88 | 0 | none | `GrindCheckC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Transcript.Transcript.NextScalar` | T | 2 | 74 | 0 | none | `NextScalarC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Transcript.Transcript.Sample` | T | 2 | 19 | 0 | none | `SampleC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Transcript.Sponge.Duplex` | T | 2 | 70 | 0 | none | `DuplexC` (`Shared/Contracts/Transcript`) | fuzzed |  |  |  |
+| `Verifier.Transcript.Transcript.GrindCheck` | T | 2 | 88 | 0 | none | `GrindCheckC` (`Shared/Contracts/Transcript`) | fuzzed |  |  |  |
+| `Verifier.Transcript.Transcript.NextScalar` | T | 2 | 74 | 0 | none | `NextScalarC` (`Shared/Contracts/Transcript`) | fuzzed |  |  |  |
+| `Verifier.Transcript.Transcript.Sample` | T | 2 | 19 | 0 | none | `SampleC` (`Shared/Contracts/Transcript`) | fuzzed |  |  |  |
 | `Verifier.RingSwitch.Frobenius8` | T | 3 | 123 | 1 | none |  | todo |  |  |  |
 | `Alloc.Boxed.BoxNewUninit` | T | 3 | 24 | 0 | alloc |  | todo |  |  |  |
 | `Alloc.Vec.VecE.AsClone.Clone` | T | 3 | 43 | 0 | alloc |  | todo |  |  |  |
 | `Alloc.Vec.SpecFromElem.E.AsSpecFromElem.FromElemGlobal` | T | 3 | 67 | 1 | alloc |  | todo |  |  |  |
-| `Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal` | T | 3 | 86 | 3 | alloc | `FromElemOptEC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal` | T | 3 | 86 | 3 | alloc | `FromElemOptEC` (`Shared/Contracts/Runtime`) | fuzzed |  |  |  |
 | `Core.Ptr.DropGlueRingWeight` | T | 3 | 34 | 0 | consume |  | todo |  |  |  |
 | `Verifier.Transcript.Transcript.Merkle` | T | 3 | 376 | 9 | alloc | `MerkleC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Alloc.Slice.SliceRefSliceE.AsConcatE.Concat` | T | 3 | 97 | 4 | alloc | `ConcatSliceEC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Alloc.Slice.SliceVecE.AsConcatE.Concat` | T | 3 | 112 | 3 | alloc | `ConcatVecEC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Transcript.Transcript.NextScalars` | T | 3 | 195 | 5 | alloc | `NextScalarsC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Alloc.Slice.SliceRefSliceE.AsConcatE.Concat` | T | 3 | 97 | 4 | alloc | `ConcatSliceEC` (`Shared/Contracts/Runtime`) | fuzzed |  |  |  |
+| `Alloc.Slice.SliceVecE.AsConcatE.Concat` | T | 3 | 112 | 3 | alloc | `ConcatVecEC` (`Shared/Contracts/Runtime`) | fuzzed |  |  |  |
+| `Verifier.Transcript.Transcript.NextScalars` | T | 3 | 195 | 5 | alloc | `NextScalarsC` (`Shared/Contracts/Transcript`) | fuzzed |  |  |  |
 | `Verifier.Transcript.Sumcheck` | T | 4 | 542 | 6 | alloc | `SumcheckC` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Verifier.RingSwitch.RingSwitch` | T | 5 | 2481 | 8 | alloc |  | todo |  |  |  |
 | `Verifier.Field.Clmul` | F | 1 | 273 | 0 | none | `ClmulC` (`Shared/Contracts/Field`) | closed | `Field.Clmul.total_image` | env (class mask in `env.data`) | `6ef454231` |

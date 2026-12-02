@@ -51,7 +51,7 @@ sys.path.insert(0, HERE)
 import emu, emu_fast, llff, bcmodel, census_map, model_route
 from llff import align_size
 from contracts.common import BOT, TOP, ALLOC, ALLOC_SIZE, STACKLIM, STACKTOP, STATIC, INPUT, MUT
-from contracts import t1, t2, mem, hash as chash, field, runtime, main as cmain
+from contracts import t1, t2, t2b, t2c, mem, hash as chash, field, runtime, main as cmain
 
 ROOT = os.path.normpath(os.path.join(HERE, '../../..'))
 ABI = (8, 9) + tuple(range(18, 28))
@@ -64,7 +64,10 @@ CONTRACTS = {'keccak': [chash.KeccakH()], 'memcpy': [mem.MemcpyGH()], 'memset': 
              'probe-main-nostop': [cmain.MainNoStopProbe()], 'memmove': [t1.MemmoveGH()],
              'memcmp': [t1.MemcmpH()], 'keccakf': [t1.KeccakFC()], 'aborts': [t1.AbortsH()],
              'duplex': [t2.DuplexC()], 'sample': [t2.SampleC()], 'nextscalar': [t2.NextScalarC()],
-             'grind': [t2.GrindCheckC()], 'nextscalars': [t2.NextScalarsC()]}
+             'grind': [t2.GrindCheckC()], 'nextscalars': [t2.NextScalarsC()],
+             'concatvec': [t2c.ConcatVecEC()], 'concatslice': [t2c.ConcatSliceEC()],
+             'fromelemopt': [t2c.FromElemOptEC()],
+             'merkle': [t2b.MerkleC()], 'sumcheck': [t2b.SumcheckC()]}
 DEFAULT_CONTRACTS = ['keccak', 'memcpy', 'memset', 'emul']
 # The negative controls implemented here (the contract modules have their own, `contracts/`):
 MUTATIONS = {

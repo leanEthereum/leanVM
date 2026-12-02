@@ -1,0 +1,94 @@
+/-
+  Rv64mcFaithful.ProofF.Shared.Contracts.Runtime
+
+  **Track T's frozen contracts of the `Vec` runtime** (`waves.md` 2.3, wave T3's functions, frozen in T2): two
+  `concat`s and `vec![o; n]` for `Option<E>`. Each allocates its result's buffer, one block of
+  `alignSize (size * n)` bytes (none for `n = 0`: the code skips the allocation), and returns it, so each is a
+  `ContractTH` (`alloc`) owning nothing: the live set grows by that block alone (`live' ~ bufs ++ live`), which is
+  new (`b ∉ live`), its peak and drift the block's size; it stops only without `Room` for that size. `RawVec`'s
+  `capacity_overflow` (a byte size past `isize::MAX`) is excluded by the `Pre` (`… ≤ 2 ^ 63 - 1`), which every
+  caller shows from its arguments' own buffers in the heap.
+
+  * `ConcatVecEC`: `[a, b].concat()` on two `Vec<E>`s (the image's code is specialized to two): `sret` in `a0`,
+    the two headers at `a1` and `a1 + 24`; the result `xs ++ ys`. Legacy `Spec/Runtime/ConcatVec.lean`.
+  * `ConcatSliceEC`: `[&[E]]::concat`: `sret` in `a0`, the slices (`&[E]`, 16 bytes each) from `a1`, their count
+    in `a2`; the result the slices' elements in order. Legacy `Spec/Runtime/ConcatSlice.lean`.
+  * `FromElemOptEC`: `vec![o; n]`: `sret` in `a0`, the element's address in `a1`, `n` in `a2`; the result `n`
+    copies of `o`. Legacy `Spec/Runtime/FromElemOpt.lean`.
+
+  ## Main definitions
+
+  * `allocP`, `ConcatVecEC`, `SliceEAt`, `ConcatSliceEC`, `FromElemOptEC`
+-/
+
+import Rv64mcFaithful.ProofF.Shared.Contracts.Transcript
+
+namespace Rv64mc.ProofF.Shared
+
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap.Llff
+
+/-- **A result buffer's peak and drift**: its block, none for no bytes. -/
+def allocP (bytes : Nat) : Nat := if bytes = 0 then 0 else alignSize bytes
+
+/-- `sret`'s 24 bytes writable, 8-aligned, apart from every block in use. -/
+def SretOk (env : EnvH) (live : List Hole) (regs : Reg → Word) : Prop :=
+  DstOk env (regs .x2) (regs .x10) 24 ∧ (regs .x10).toNat % 8 = 0 ∧
+    ∀ b ∈ live, Apart (BitVec.ofNat 64 b.addr) b.size (regs .x10) 24
+
+/-- The result: a new buffer, the live set grown by it alone, the `Vec<E>` of `es` at `sret`. -/
+def FreshEVec (live : List Hole) (regs : Reg → Word) (m' : MachineState) (live' : List Hole)
+    (es : List (Word × Word)) : Prop :=
+  ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧ EVecAtH m' (regs .x10) es bufs
+
+/-- **`<[Vec<E>] as Concat<E>>::concat`** on two vectors: for `xs` at `a1` owning `bx` and `ys` at `a1 + 24` owning
+`by'`, their blocks in use, the headers readable and apart from `sret`, a new `Vec<E>` of `xs ++ ys` at `sret`. -/
+def ConcatVecEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ∀ (xs ys : List (Word × Word)) (bx by' : List Hole), ContractTH env p i need
+    (fun live own _ regs m => own = [] ∧ EVecAtH m (regs .x11) xs bx ∧ EVecAtH m (regs .x11 + 24#64) ys by' ∧
+      (∀ b ∈ bx ++ by', b ∈ live) ∧ ReadOk env (regs .x2) (regs .x11) 48 ∧ SretOk env live regs ∧
+      Apart (regs .x10) 24 (regs .x11) 48 ∧ 16 * (xs.length + ys.length) ≤ 2 ^ 63 - 1)
+    (fun live _ _ regs _ _ m' live' => FreshEVec live regs m' live' (xs ++ ys))
+    (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24)
+    (fun regs m => allocP (16 * ((m.getMem (regs .x11 + 16#64)).toNat + (m.getMem (regs .x11 + 40#64)).toNat)))
+    (fun regs m => allocP (16 * ((m.getMem (regs .x11 + 16#64)).toNat + (m.getMem (regs .x11 + 40#64)).toNat)))
+
+/-- **The `&[E]` at `a` is `es`**: its pointer and length (`GenF.Layouts.SliceE`), the elements readable by a callee
+whose stack pointer is `sp`. -/
+def SliceEAt (env : EnvH) (sp : Word) (M : MachineState) (a : Word) (es : List (Word × Word)) : Prop :=
+  M.getMem (a + BitVec.ofNat 64 GenF.Layouts.SliceE.len) = BitVec.ofNat 64 es.length ∧
+    ReadOk env sp (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.SliceE.ptr)) (16 * es.length) ∧
+    ∀ k (h : k < es.length), EAtH M (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.SliceE.ptr) +
+      BitVec.ofNat 64 (16 * k)) es[k]
+
+/-- **`<[&[E]] as Concat<E>>::concat`**: for the slices `ss` from `a1` (count in `a2`), readable, apart from `sret`,
+a new `Vec<E>` of `ss.flatten` at `sret`. -/
+def ConcatSliceEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ∀ ss : List (List (Word × Word)), ContractTH env p i need
+    (fun live own _ regs m => own = [] ∧ regs .x12 = BitVec.ofNat 64 ss.length ∧
+      ReadOk env (regs .x2) (regs .x11) (16 * ss.length) ∧
+      (∀ k (h : k < ss.length), SliceEAt env (regs .x2) m (regs .x11 + BitVec.ofNat 64 (16 * k)) ss[k] ∧
+        Apart (m.getMem (regs .x11 + BitVec.ofNat 64 (16 * k))) (16 * ss[k].length) (regs .x10) 24) ∧
+      SretOk env live regs ∧ Apart (regs .x10) 24 (regs .x11) (16 * ss.length) ∧
+      16 * ss.flatten.length ≤ 2 ^ 63 - 1)
+    (fun live _ _ regs _ _ m' live' => FreshEVec live regs m' live' ss.flatten)
+    (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24)
+    (fun regs m => allocP (16 * (((List.range (regs .x12).toNat).map fun k =>
+      (m.getMem (regs .x11 + BitVec.ofNat 64 (16 * k + 8))).toNat).sum)))
+    (fun regs m => allocP (16 * (((List.range (regs .x12).toNat).map fun k =>
+      (m.getMem (regs .x11 + BitVec.ofNat 64 (16 * k + 8))).toNat).sum)))
+
+/-- **`<Option<E> as SpecFromElem>::from_elem`** (`vec![o; n]`): for the element `o` at `a1`, readable and apart
+from `sret`, `n = a2` with `24 n` at most `isize::MAX`, a new `Vec<Option<E>>` of `n` copies of `o` at `sret`. -/
+def FromElemOptEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ∀ o : Option (Word × Word), ContractTH env p i need
+    (fun live own _ regs m => own = [] ∧ OptEAtH m (regs .x11) o ∧
+      ReadOk env (regs .x2) (regs .x11) GenF.Layouts.OptionE.byteSize ∧ SretOk env live regs ∧
+      Apart (regs .x10) 24 (regs .x11) GenF.Layouts.OptionE.byteSize ∧
+      GenF.Layouts.OptionE.byteSize * (regs .x12).toNat ≤ 2 ^ 63 - 1)
+    (fun live _ _ regs _ _ m' live' => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
+      OptEVecAtH m' (regs .x10) (List.replicate (regs .x12).toNat o) bufs)
+    (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24)
+    (fun regs _ => allocP (GenF.Layouts.OptionE.byteSize * (regs .x12).toNat))
+    (fun regs _ => allocP (GenF.Layouts.OptionE.byteSize * (regs .x12).toNat))
+
+end Rv64mc.ProofF.Shared
