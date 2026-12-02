@@ -20,10 +20,13 @@
     (a + stream_offset) = BitVec.ofNat 64 o) (hk : M' agrees with M on the proof word, the opening offset, checked,
     the `Proof`'s 48 bytes and the blocks) (hle : o ≤ t.proof.stream.length) : TranscriptAtH env M' a { t with
     sponge := s, streamOffset := o } bs`: the update every transcript method makes.
-  * `TranscPre.callee (h : TranscPre env sp a t bs m) (hsp : sp'.toNat ≤ sp.toNat) (hlim : env.stackLimit.toNat ≤
-    sp'.toNat) : TranscPre env sp' a t bs m`: a caller's `TranscPre` at its callee's lower stack pointer, as far as
-    `ReadOk`/`DstOk` are monotone in it (they are: both ask the region at or above the stack pointer or off the
-    stack).
+  * `TranscPre.callee (h : TranscPre env sp a t bs m) (hsp : sp'.toNat ≤ sp.toNat) : TranscPre env sp' a t bs m`:
+    a caller's `TranscPre` at its callee's lower stack pointer (`ReadOk`/`DstOk` are monotone in it).
+  * `OffFree.mono (h : OffFree env live a n) (hl : ∀ b ∈ live, b ∈ live') : OffFree env live' a n`: after every call
+    that adds a block.
+  * `TranscSlotPre.next`: the next call's `TranscSlotPre` from a heap-using transcript call's `some` post, bundling
+    `TranscPre.callee`, `OffFree.mono` and the post's `proofAddr m' a = proofAddr m a` (with the caller's facts that
+    its slot and inputs are kept).
   * `InHeapB.of_canon (hat : AllocAt env.alloc M h live) (hb : b ∈ live) : InHeapB env b` and `OffFree.of_block
     (hb : b ∈ live) (hlo : b.addr ≤ a.toNat) (hhi : a.toNat + n ≤ b.addr + b.size) : OffFree env live a n`: from
     `Canon.block` (every block in use 8-aligned inside the heap).
