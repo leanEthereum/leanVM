@@ -36,7 +36,7 @@ programs (`LeanVM.CostMachine.knowledgeExtractorProgram`,
 the cost machine (`GuestKnowledgeSoundness`, `Guest/Statement/LeanVmGuest.lean`):
 `LeanVM.CostMachine.guestWitnessDecoderProgram`, the proofs' decoder `LeanVM.Guest.End.decode`
 written for the compiler (`Guest/Cost/Decoder/`), compiled to the machine (`Ram.compile`,
-`Cost/Compile.lean`), within `guestWitnessDecoderSizeBound` (`Guest/Cost/End/DecoderSize.lean`) and
+`Cost/Compile.lean`), within `Cost.Machine.maxProgramSize` (`Guest/Cost/End/DecoderSize.lean`) and
 computing `decode` on every valid execution within leanVM's limits within its budget
 (`Guest/Cost/End/DecoderFacts.lean`: `decoderFacts`, its price `Guest/Cost/Price/Decoder/`).
 `theorems_hold` and `corollaries_hold` take no hypothesis (the `example` after `theorems_hold` pins

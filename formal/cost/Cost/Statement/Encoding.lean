@@ -19,14 +19,11 @@ namespace Cost.Machine
 
 @[expose] public section
 
-/-- A machine encoding of `α`. -/
 class Encode (α : Type) where
-  /-- The numbers of `a`. -/
   encode : α → List ℕ
 
 export Encode (encode)
 
-/-- The encoding of `α` as that of `f a`. -/
 abbrev Encode.via {α β : Type} [Encode β] (f : α → β) : Encode α := ⟨fun a ↦ encode (f a)⟩
 
 open Common.Parameters

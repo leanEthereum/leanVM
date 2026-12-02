@@ -252,8 +252,8 @@ theorem _root_.LeanVM.Node.NodeRelation.hasBytecodeShape {bytecode : List K} {iv
   DeferredClaimBatched.hasBytecodeShape h.2.2.2
 
 /-- A deferred claim that holds of the bytecode has its shape. -/
-theorem _root_.LeanVM.Protocol.Verifier.BytecodeClaim.HoldsWithShape.hasBytecodeShape
-    {bytecode : List K} {claim : BytecodeClaim} (h : claim.HoldsWithShape bytecode) :
+theorem _root_.LeanVM.Protocol.Verifier.BytecodeClaim.Holds.hasBytecodeShape
+    {bytecode : List K} {claim : BytecodeClaim} (h : claim.Holds bytecode) :
     claim.HasBytecodeShape bytecode := by
   rw [BytecodeClaim.HasBytecodeShape, ← h.1, Nat.log2_two_pow]
 

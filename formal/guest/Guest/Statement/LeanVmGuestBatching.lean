@@ -15,29 +15,32 @@ The guest program runs it in `aggregate_claims` (`guests/lean_ethereum.py`).
 
 @[expose] public section
 
+/-! ## The claims -/
+
+namespace LeanVM.Protocol.Verifier.BytecodeClaim
+
+open Common.Parameters
+
+def toWords (claim : BytecodeClaim) : List E :=
+  claim.bytecodePoint ++ [claim.bytecodeValue]
+
+end LeanVM.Protocol.Verifier.BytecodeClaim
+
 namespace LeanVM.Node
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Common Common.Parameters
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
-/-! ## The claims -/
-
-/-- A claim's cells: the point, then the value. -/
-def _root_.LeanVM.Protocol.Verifier.BytecodeClaim.cells (claim : BytecodeClaim) : List E :=
-  claim.bytecodePoint ++ [claim.bytecodeValue]
-
 /-- What a node knows of one child. -/
 structure ChildClaims where
-  /-- The child's public input. -/
   publicInput : Digest256
   /-- The claim the child's proof makes. -/
   freshClaim : BytecodeClaim
   /-- The claim the child's statement defers. -/
   carriedClaim : BytecodeClaim
 
-/-- A child's words: its public input's two cells, then its two claims. -/
-def ChildClaims.words (child : ChildClaims) : List E :=
-  digestCells child.publicInput ++ child.freshClaim.cells ++ child.carriedClaim.cells
+def ChildClaims.toWords (child : ChildClaims) : List E :=
+  digestCells child.publicInput ++ child.freshClaim.toWords ++ child.carriedClaim.toWords
 
 /-- The prover's part of a batching (`bc_sumcheck_msgs`, `bc_star_hint`). -/
 structure BatchingHints where
@@ -48,7 +51,6 @@ structure BatchingHints where
   /-- The bytecode's value at the sumcheck's final point. -/
   finalBytecodeValue : E
 
-/-- The batching transcript's label. -/
 def batchingLabel : List UInt8 := "leanvm/recursion-aggregation/v1".toUTF8.toList
 
 end LeanVM.Node
@@ -67,31 +69,27 @@ def maxRecursions : ℕ := 16
 guest skips it at zero bits). -/
 def batchLambdaGrindBits : ℕ := grindingBits (2 * maxRecursions - 1)
 
-/-- The zeros that pad `wordCount` words to a whole rate. -/
-def zerosToWholeRate (wordCount : ℕ) : ℕ := (rateScalars - wordCount % rateScalars) % rateScalars
+/-- The number of zeros that pad `wordCount` words to a whole rate. -/
+def ratePadding (wordCount : ℕ) : ℕ := (rateScalars - wordCount % rateScalars) % rateScalars
 
-/-- Words padded with zeros to a whole rate. -/
 def padToRate (words : List E) : List E :=
-  words ++ List.replicate (zerosToWholeRate words.length) 0
+  words ++ List.replicate (ratePadding words.length) 0
 
-/-- The weights of `λ`: child `i`'s pair `(λ^(2i), λ^(2i+1))`, for its fresh and carried claims. -/
 def lambdaPowers (challenge : E) (childCount : ℕ) : List (E × E) :=
   (List.range childCount).map fun i ↦ (challenge ^ (2 * i), challenge ^ (2 * i + 1))
 
-/-- The children's claimed values, weighted. -/
 def batchedClaim (children : List ChildClaims) (lambdas : List (E × E)) : E :=
   sumE (List.zipWith (fun child l ↦
     l.1 * child.freshClaim.bytecodeValue + l.2 * child.carriedClaim.bytecodeValue) children lambdas)
 
-/-- The `λ`-weighted sum of `eq(p, point)` over the children's claim points `p`. -/
 def batchedBytecodeWeight (children : List ChildClaims) (lambdas : List (E × E))
     (point : List E) : E :=
   sumE (List.zipWith (fun child l ↦
     l.1 * eqEval child.freshClaim.bytecodePoint point +
       l.2 * eqEval child.carriedClaim.bytecodePoint point) children lambdas)
 
-/-- **A round's polynomial**, of degree two, from the claim before it and its message
-`(g(1), g(∞))`: `g(0) = claim + g(1)`, `g(x) = (g(∞)·x + g(0) + g(1) + g(∞))·x + g(0)`. -/
+/-- **A round's polynomial** `g` at `x`, of degree two, from the claim before the round and its
+message `(g(1), g(∞))`, `g(∞)` the leading coefficient: `g(0) + g(1)` is the claim. -/
 def sumcheckRoundPolynomial (claim : E) (g : E × E) (x : E) : E :=
   let g1 := g.1
   let gInf := g.2
@@ -104,11 +102,9 @@ section Transcript
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- Absorb a scalar. -/
 def observe (x : E) : StateT Sponge m Unit :=
   fun sp ↦ (fun sp' ↦ ((), sp')) <$> Common.Transcript.absorb π sp x dsObserve
 
-/-- Squeeze a challenge. -/
 def sample : StateT Sponge m E := Common.Transcript.squeeze π
 
 /-- A proof of work of `bits ≥ 1` bits on `nonce` (`absorbNonce`): whether the permutation's third
@@ -140,11 +136,10 @@ def batchWith (vars : ℕ) (children : List ChildClaims) (h : BatchingHints) :
     go.run' ⟨seed, [], none⟩
   else pure none
 where
-  /-- The transcript. -/
   go : StateT Sponge m (Option BytecodeClaim) := do
     for x in padToRate [gpow children.length] do observe (m := m) π x
     for c in children do
-      for x in padToRate c.words do observe (m := m) π x
+      for x in padToRate c.toWords do observe (m := m) π x
     if ← grind (m := m) π batchLambdaGrindBits h.lambdaGrindNonce then
       let lambdas := lambdaPowers (← sample (m := m) π) children.length
       let (r, final) ← batchRounds (m := m) π (batchedClaim children lambdas) h.sumcheckMessages
@@ -155,7 +150,6 @@ where
 
 end Transcript
 
-/-- **The deployed batching**: `batchWith` over Keccak-f[1600]. -/
 def batch (vars : ℕ) (children : List ChildClaims) (h : BatchingHints) :
     Option BytecodeClaim :=
   Id.run (batchWith keccakF1600 vars children h)

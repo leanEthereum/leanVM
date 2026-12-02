@@ -41,7 +41,7 @@ leanVM's argument (`Snark.Argument.knowledgeExperiment` of `leanVmArgument`, `Le
 adversary, querying `π` and `π⁻¹`, outputs a statement and a proof. The event: the verifier
 accepts it as a proof of the guest program on the digest, under the deployed IV, of a statement
 `statement` whose deferred claim holds of the guest program's bytecode
-(`BytecodeClaim.HoldsWithShape`, as the deployed outer verifier checks by recomputing it), and yet
+(`BytecodeClaim.Holds`, as the deployed outer verifier checks by recomputing it), and yet
 the execution the knowledge extractor `extractor` reads off the adversary's transcript and the
 proof does not explain `statement`: no execution is extracted, or the decoder program
 `guestWitnessDecoder`, run on it within its budget (`LeanVmGuest.lean`), outputs the encoding of no
@@ -57,11 +57,10 @@ def AggregateSound (guestWitnessDecoder : Cost.Machine.Program)
       outcome.accepted ∧ outcome.statement.1 = Guest.guestProgram ∧
       publicInputDigest outcome.statement.2 =
         statementDigest (deployedIv Guest.guestProgram) statement ∧
-      statement.deferredClaim.HoldsWithShape (bytecodeWords Guest.guestProgram) ∧
-      ¬ ∃ execution, ∃ decoding : Decoding,
+      statement.deferredClaim.Holds (bytecodeWords Guest.guestProgram) ∧
+      ¬ ∃ execution : Execution outcome.statement.1, ∃ decoding : Decoding,
         extractor outcome.statement outcome.transcript outcome.proof = some execution ∧
-        Cost.Machine.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
-          (guestWitnessDecoderBudget execution)
+        Cost.Machine.output guestWitnessDecoder (guestWitnessDecoderBudget execution)
           (CostMachine.encodeGuestWitnessDecoderInput outcome.statement.1 execution) =
             some (Cost.Machine.encode decoding) ∧
         ExplainsStatement statement decoding] ≤

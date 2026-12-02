@@ -22,7 +22,6 @@ open Common
 /-- `Φ`'s challenges come in two rows of this many, `f_p` then `g_b`. -/
 def ringMapWidth : ℕ := 8
 
-/-- `value^(2^(8p))`, by `8p` squarings. -/
 def frobenius8 (value : E) (p : ℕ) : E := value ^ 2 ^ (ringMapWidth * p)
 
 /-- The inner stage `Ψ(v) = Σ_b g_b v^(2^b)`. -/

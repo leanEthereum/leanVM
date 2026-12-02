@@ -9,7 +9,6 @@
 module
 
 public import Zkvm.Facts.Verifier
-public import Zkvm.Verifier.ClaimHolds
 public import Zkvm.Verifier.Claims
 public import Iop.RoundByRound.Returns
 import Iop.RoundByRound.Prog
@@ -190,7 +189,7 @@ theorem claimed_le_computed {bytecode : List K} {c : BytecodeClaim} (hc : c.Hold
   split
   · next h =>
     obtain ⟨rfl, rfl⟩ := h
-    simp only [show multilinearEval (bytecode.map ofK) c.bytecodePoint = c.bytecodeValue from hc,
+    simp only [show multilinearEval (bytecode.map ofK) c.bytecodePoint = c.bytecodeValue from hc.2,
       ↓reduceIte]
     exact .ret _
   · exact .fail _

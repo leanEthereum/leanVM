@@ -148,7 +148,7 @@ theorem forIn_observe_run (xs : List E) (sp : Sponge) :
 
 theorem forIn_children_run (cs : List ChildClaims) (sp : Sponge) :
     (forIn cs PUnit.unit (fun c _ ↦ do
-        forIn (padToRate c.words) PUnit.unit fun x _ ↦ do
+        forIn (padToRate c.toWords) PUnit.unit fun x _ ↦ do
           observe (m := Id) keccakF1600 x
           pure (ForInStep.yield PUnit.unit)
         pure (ForInStep.yield PUnit.unit)) : StateT Sponge Id PUnit).run sp =

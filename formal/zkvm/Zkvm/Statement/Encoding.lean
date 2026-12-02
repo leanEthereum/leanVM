@@ -42,7 +42,6 @@ def derefFlags : DerefMode → K × K
   | .pc => (1, 0)
   | .fp => (0, 1)
 
-/-- A layout flag as the bytecode carries it: `0` or `1`. -/
 def layoutFlagWord (b : Bool) : K := if b then 1 else 0
 
 /-- `KECCAK`'s output flags `(out_two, out_all)`: whether output cell `1` is written, and whether

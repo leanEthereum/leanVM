@@ -21,7 +21,6 @@ namespace LeanVM.Parameters
 /-- The least memory log-size, `2^1` cells, the public input's two. -/
 def minLogMem : ℕ := 1
 
-/-- The greatest memory log-size, `2^30` cells. -/
 def maxLogMem : ℕ := 30
 
 end LeanVM.Parameters

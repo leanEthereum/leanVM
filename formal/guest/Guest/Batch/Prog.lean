@@ -45,33 +45,33 @@ open LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier LeanVM.Node Comm
 
 /-! ## The cells -/
 
-theorem padRate_eq (ws : List E) : padToRate ws = ws ++ List.replicate (zerosToWholeRate ws.length) 0 := rfl
+theorem padRate_eq (ws : List E) : padToRate ws = ws ++ List.replicate (ratePadding ws.length) 0 := rfl
 
 theorem length_words {bytecode : List K} {c : ChildClaims} (hc : ChildHasBytecodeShape bytecode c) :
-    c.words.length = childWordCount (Nat.log2 bytecode.length) := by
+    c.toWords.length = childWordCount (Nat.log2 bytecode.length) := by
   obtain ⟨h1, h2⟩ := hc
-  simp [ChildClaims.words, digestCells, BytecodeClaim.cells, childWordCount, h1, h2]
+  simp [ChildClaims.toWords, digestCells, BytecodeClaim.toWords, childWordCount, h1, h2]
   omega
 
 /-- A child of the bytecode's shapes has `childWordCount` words, then the padding. -/
 theorem childCells_eq {bytecode : List K} {c : ChildClaims} (hc : ChildHasBytecodeShape bytecode c) :
-    childCells c = c.words ++
-      List.replicate (zerosToWholeRate (childWordCount (Nat.log2 bytecode.length))) 0 := by
+    childCells c = c.toWords ++
+      List.replicate (ratePadding (childWordCount (Nat.log2 bytecode.length))) 0 := by
   rw [childCells, padRate_eq, length_words hc]
 
 theorem length_childCells {bytecode : List K} {c : ChildClaims} (hc : ChildHasBytecodeShape bytecode c) :
     (childCells c).length =
-      childWordCount (Nat.log2 bytecode.length) + zerosToWholeRate (childWordCount (Nat.log2 bytecode.length)) := by
+      childWordCount (Nat.log2 bytecode.length) + ratePadding (childWordCount (Nat.log2 bytecode.length)) := by
   rw [childCells_eq hc, List.length_append, length_words hc, List.length_replicate]
 
 /-- A child of the bytecode's shapes is read back off its words. -/
 theorem parseChild_words {bytecode : List K} {c : ChildClaims} (hc : ChildHasBytecodeShape bytecode c) :
-    parseChild (Nat.log2 bytecode.length) c.words = c := by
+    parseChild (Nat.log2 bytecode.length) c.toWords = c := by
   obtain ⟨pi, ⟨bp, bv⟩, ⟨bp', bv'⟩⟩ := c
   obtain ⟨h1, h2⟩ := hc
   generalize Nat.log2 bytecode.length = nB at *
   subst h1
-  simp [parseChild, ChildClaims.words, digestCells, BytecodeClaim.cells,
+  simp [parseChild, ChildClaims.toWords, digestCells, BytecodeClaim.toWords,
     digestOfScalars_digestScalars, List.getD_eq_getElem?_getD, List.drop_append, h2, List.drop_eq_nil_of_le]
 
 /-- The padded words are read back off. -/
@@ -83,13 +83,13 @@ theorem parseChild_childCells {bytecode : List K} {c : ChildClaims} (hc : ChildH
   obtain ⟨h1, h2⟩ := hc
   generalize Nat.log2 bytecode.length = nB at *
   subst h1
-  simp [parseChild, ChildClaims.words, digestCells, BytecodeClaim.cells,
+  simp [parseChild, ChildClaims.toWords, digestCells, BytecodeClaim.toWords,
     List.getD_eq_getElem?_getD, List.drop_append, h2,
     List.drop_eq_nil_of_le]
 
 theorem drop_childCells {bytecode : List K} {c : ChildClaims} (hc : ChildHasBytecodeShape bytecode c) :
     (childCells c).drop (childWordCount (Nat.log2 bytecode.length)) =
-      List.replicate (zerosToWholeRate (childWordCount (Nat.log2 bytecode.length))) 0 := by
+      List.replicate (ratePadding (childWordCount (Nat.log2 bytecode.length))) 0 := by
   rw [childCells_eq hc, List.drop_left' (length_words hc)]
 
 /-- The count's power is read back below `M ≤ 2^64 - 1`. -/
@@ -282,7 +282,7 @@ theorem runsTo_readChild {bytecode : List K} {c : ChildClaims} (hc : ChildHasByt
   have h := (runsTo_readN' hg (childCells c) (length_childCells hc)).bind
     (f := fun xs ↦ do
       VerifierProgram.require (xs.drop (childWordCount (Nat.log2 bytecode.length)) =
-        List.replicate (zerosToWholeRate (childWordCount (Nat.log2 bytecode.length))) 0)
+        List.replicate (ratePadding (childWordCount (Nat.log2 bytecode.length))) 0)
       return parseChild (Nat.log2 bytecode.length) xs)
     ((runsTo_require (drop_childCells hc) _).bind
       (f := fun _ ↦ VerifierProgram.ret (parseChild (Nat.log2 bytecode.length) (childCells c)))
@@ -375,7 +375,7 @@ theorem runProof_batchAny {M : ℕ} (hM : M ≤ 2 ^ 64 - 1) {bytecode : List K}
     (hr : h.sumcheckMessages.length = Nat.log2 bytecode.length) :
     Id.run (runProofWithHash keccak256 keccakF1600 (boundedBatchingProgram M bytecode) batchSeed
         ⟨batchingStream cs h, []⟩) = true ↔
-      ∃ d, batchCore cs h = some d ∧ d.HoldsWithShape bytecode := by
+      ∃ d, batchCore cs h = some d ∧ d.Holds bytecode := by
   have hstream : batchingStream cs h = childCountCells cs.length ++ (cs.flatMap childCells ++
       (h.lambdaGrindNonce :: (h.sumcheckMessages.flatMap (fun g ↦ [g.1, g.2]) ++
         [h.finalBytecodeValue]))) := by

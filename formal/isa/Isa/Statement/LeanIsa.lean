@@ -51,20 +51,15 @@ open LeanVM.Parameters Common.Parameters
 /-! ## Memory -/
 
 open Classical in
-/-- The index of an address: `some i` when `address = g^i` with `i < 2^κ`, otherwise `none`. -/
 noncomputable def addressIndex? (κ : ℕ) (address : K) : Option (Fin (2 ^ κ)) :=
   if h : ∃ i : Fin (2 ^ κ), address = addressOfIndex i then some (Classical.choose h) else none
 
-/-- A memory of `2^κ` words, by index. -/
 abbrev MemoryImage (κ : ℕ) : Type := Fin (2 ^ κ) → E
 
-/-- The word at address `address`, if `address` is an address. -/
 noncomputable def MemoryImage.read {κ : ℕ} (memory : MemoryImage κ) (address : K) : Option E :=
   (addressIndex? κ address).map memory
 
-/-- The public input: 256 bits, as four `K` lanes. -/
 structure PublicInput where
-  /-- Its four `64`-bit lanes, as `K` words. -/
   lanes : Fin 4 → K
   deriving DecidableEq
 
@@ -84,7 +79,6 @@ inductive DerefMode
   | cell
   /-- The return address, `g² · pc`: two instructions on. -/
   | pc
-  /-- The frame pointer, `fp`. -/
   | fp
   deriving DecidableEq
 
@@ -92,21 +86,16 @@ inductive DerefMode
 first two (a 256-bit digest), or all thirteen (a state a later block reads). The program fixes
 it, never the prover. -/
 inductive KeccakOutputCells
-  /-- The first output cell. -/
   | one
-  /-- The first two output cells. -/
   | two
-  /-- All thirteen output cells. -/
   | all
   deriving DecidableEq
 
-/-- The number of output cells written: `1`, `2` or `13`. -/
 def KeccakOutputCells.cellCount : KeccakOutputCells → ℕ
   | .one => 1
   | .two => 2
   | .all => 13
 
-/-- The six instructions. -/
 inductive LeanIsaInstruction
   /-- `[o_C] = [o_A] + [o_B]`. -/
   | xor (oA oB oC : K)
@@ -128,7 +117,6 @@ inductive LeanIsaInstruction
       (outCells : KeccakOutputCells)
   deriving DecidableEq
 
-/-- The opcode of an instruction. -/
 def LeanIsaInstruction.opcode : LeanIsaInstruction → Opcode
   | .xor .. => .xor
   | .mulNative .. => .mulNative
@@ -139,14 +127,10 @@ def LeanIsaInstruction.opcode : LeanIsaInstruction → Opcode
 
 /-- A program: `2^logSize ≤ 2^30` instructions, instruction `i` at address `g^i`. -/
 structure LeanIsaProgram where
-  /-- The log-size: `2^logSize` instructions. -/
   logSize : ℕ
-  /-- At most `2^30` instructions. -/
   logSize_le : logSize ≤ maxLogBytecode
-  /-- Instruction `i`, at address `g^i`. -/
   instructions : Fin (2 ^ logSize) → LeanIsaInstruction
 
-/-- The instruction at address `pc`. -/
 noncomputable def LeanIsaProgram.fetch (program : LeanIsaProgram) (pc : K) : Option
     LeanIsaInstruction :=
   (addressIndex? program.logSize pc).map program.instructions
@@ -202,8 +186,6 @@ instance {input : Fin 13 → E} {inOdd : Bool} {output : Fin 13 → E} {outOdd :
     Decidable (KeccakCellsRelation input inOdd output outOdd outCells) := by
   unfold KeccakCellsRelation; infer_instance
 
-/-- The address of read cell `c` relative to the frame: `o_m₀, …, o_m₃`, then `g^k · o_tail`
-(`k < 4`), `o_b8`, then `g^k · o_cap` (`k < 4`). -/
 def keccakInputCellOffset (om : Fin 4 → K) (otail ob8 ocap : K) (c : Fin 13) : K :=
   if h : c.val < 4 then om ⟨c.val, h⟩
   else if c.val < 8 then g ^ (c.val - 4) * otail
@@ -221,7 +203,6 @@ def readFirstCells (read : K → Option E) (fp : K) (offset : Fin 13 → K) (cou
 
 /-! ## One step -/
 
-/-- The registers: the program counter and the frame pointer. -/
 structure Registers (F : Type) where
   /-- The program counter: the address of the next instruction. -/
   pc : F
@@ -235,10 +216,8 @@ decides. -/
 instance {F : Type} [DecidableEq F] : DecidableEq (Registers F) := fun x y ↦
   decidable_of_iff (x.pc = y.pc ∧ x.fp = y.fp) (by cases x; cases y; simp)
 
-/-- The next instruction, same frame: `(g · pc, fp)`. -/
 def Registers.next (registers : Registers K) : Registers K := ⟨g * registers.pc, registers.fp⟩
 
-/-- What a `DEREF` stores: the local word `[o₃]`, the return address `g² · pc`, or `fp`. -/
 def derefSource : DerefMode → Registers K → E → E
   | .cell, _, v3 => v3
   | .pc, registers, _ => ofK (g ^ 2 * registers.pc)
@@ -287,12 +266,10 @@ def executeWith (read : K → Option E) (registers : Registers K) :
     guard (KeccakCellsRelation input inOdd output outOdd outCells)
     pure registers.next
 
-/-- Execute an instruction on `memory`. -/
 noncomputable def execute {κ : ℕ} (memory : MemoryImage κ) (registers : Registers K) :
     LeanIsaInstruction → Option (Registers K) :=
   executeWith memory.read registers
 
-/-- One step: fetch the instruction at `pc` and execute it. -/
 noncomputable def step {κ : ℕ} (program : LeanIsaProgram) (memory : MemoryImage κ)
     (registers : Registers K) : Option (Registers K) :=
   program.fetch registers.pc >>= execute memory registers
@@ -305,17 +282,14 @@ abbrev pcInitial : K := 1
 /-- The initial `fp`: `main`'s frame, `g^0 = 1`. -/
 abbrev fpInitial : K := 1
 
-/-- The final `pc`: the last bytecode slot, `g^(2^logSize − 1)`. -/
 def LeanIsaProgram.pcFinal (program : LeanIsaProgram) : K :=
   addressOfIndex (2 ^ program.logSize - 1)
 
 /-- The final `fp`: `main`'s frame again. -/
 abbrev fpFinal : K := 1
 
-/-- The initial state `(pcInitial, fpInitial)`. -/
 def Registers.initial : Registers K := ⟨pcInitial, fpInitial⟩
 
-/-- The final state `(pcFinal, fpFinal)`, where the machine halts. -/
 def Registers.final (program : LeanIsaProgram) : Registers K := ⟨program.pcFinal, fpFinal⟩
 
 /-- `n` steps from `r`, halting in the final state: `none` if a step fails or the machine halts
@@ -333,11 +307,9 @@ noncomputable def run {κ : ℕ} (program : LeanIsaProgram) (memory : MemoryImag
 /-- An execution: a memory of `2^logMemorySize` words (`2^κ` in the specification) and a number of
 steps. -/
 structure Execution (program : LeanIsaProgram) where
-  /-- `κ`: the memory holds `2^κ` words. -/
   logMemorySize : ℕ
   /-- The memory, fixed before the run and only read. -/
   memory : MemoryImage logMemorySize
-  /-- The number of steps the run takes. -/
   stepCount : ℕ
 
 /-- The memory holds the public input in words `0`, `1`. -/
@@ -346,8 +318,6 @@ def HoldsPublicInput {program : LeanIsaProgram} (input : PublicInput)
   execution.memory.read (addressOfIndex 0) = some input.word0 ∧
     execution.memory.read (addressOfIndex 1) = some input.word1
 
-/-- **A valid execution** of `program` on `input`: the memory holds the public input, and
-`execution.stepCount` steps from the initial state halt in the final state. -/
 def ValidExecution (program : LeanIsaProgram) (input : PublicInput)
     (execution : Execution program) : Prop :=
   HoldsPublicInput input execution ∧
@@ -367,7 +337,6 @@ noncomputable def opcodeCountInRun {κ : ℕ} (program : LeanIsaProgram) (memory
       (if ins.opcode = opcode then 1 else 0) + opcodeCountInRun program memory opcode n r'
     | _, _ => 0
 
-/-- The number of instructions of opcode `opcode` an execution executes. -/
 noncomputable def Execution.opcodeCount {program : LeanIsaProgram} (execution : Execution program)
     (opcode : Opcode) : ℕ :=
   opcodeCountInRun program execution.memory opcode execution.stepCount Registers.initial

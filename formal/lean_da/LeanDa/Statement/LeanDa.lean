@@ -55,7 +55,6 @@ open Common.Transcript (Sponge absorbNonce squeeze seedInput climb)
 elements when a program starts. -/
 noncomputable instance : Fintype K := Fintype.ofEquiv (Fin (2 ^ 64)) BF64.equivFin.symm
 
-/-- `K` is a `GF(2)`-algebra, being of characteristic two. -/
 instance : Algebra (ZMod 2) K := ZMod.algebra K 2
 
 /-- The embedding `K ↪ E` as the `y^0` limb. -/
@@ -114,19 +113,15 @@ abbrev logK : ℕ := 13
 /-- Codeword symbols per row, as a logarithm: rate one half. -/
 abbrev logM : ℕ := 14
 
-/-- Symbols per cell. -/
 abbrev cellSymbols : ℕ := 128
 
-/-- Cells per codeword. -/
 abbrev cellsPerRow : ℕ := 128
 
 /-- The log of the most rows a commitment holds. -/
 def logMaxRows : ℕ := 5
 
-/-- The most rows a commitment holds, a power of two. -/
 def maxRows : ℕ := 2 ^ logMaxRows
 
-/-- `omega` on the shapes' constants, unfolded. -/
 local macro "cell_omega" : tactic =>
   `(tactic| (dsimp only [cellSymbols, cellsPerRow, logM] at *; omega))
 
@@ -150,34 +145,28 @@ noncomputable def interpolate (p : Payload) : E[X] :=
 /-- **The systematic encoding of a payload**: its polynomial's values on all `2^14` points. -/
 noncomputable def encodeRow (p : Payload) : Row := fun b ↦ (interpolate p).eval (ι (point b))
 
-/-- Cell `j` of a codeword: its symbols `128 j … 128 j + 127`. -/
 def rowCell (row : Row) (j : Fin cellsPerRow) : Cell :=
   fun s ↦ row ⟨cellSymbols * j + s, by cell_omega⟩
 
-/-- The position of cell `j` of row `i`. -/
 def cellPosition {r : ℕ} (i : Fin r) (j : Fin cellsPerRow) : Fin (r * cellsPerRow) :=
   ⟨cellsPerRow * i + j, by cell_omega⟩
 
-/-- The row of a position. -/
 def positionRow {r : ℕ} (p : Fin (r * cellsPerRow)) : Fin r :=
   ⟨p / cellsPerRow, by cell_omega⟩
 
-/-- The cell of a position within its row. -/
 def positionCell {r : ℕ} (p : Fin (r * cellsPerRow)) : Fin cellsPerRow :=
   ⟨p % cellsPerRow, by cell_omega⟩
 
-/-- The cells of a matrix of encoded payloads. -/
 noncomputable def encodeMatrix {r : ℕ} (message : Fin r → Payload) :
     Fin (r * cellsPerRow) → Cell :=
   fun p ↦ rowCell (encodeRow (message (positionRow p))) (positionCell p)
 
-/-- Row `i` of a matrix given by its cells. -/
 def matrixRow {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) (i : Fin r) : Row :=
   fun b ↦ cells (cellPosition i ⟨b / cellSymbols, by cell_omega⟩)
     ⟨b % cellSymbols, by cell_omega⟩
 
 /-- The cells of the matrix whose rows are `rows`, codewords as lists of symbols: cell `j` of row
-`i` at position `128 i + j`. -/
+`i` at position `128 i + j`, a symbol a row lacks `0`. -/
 def cellsOfRows (rows : List (List E)) : Fin (rows.length * cellsPerRow) → Cell :=
   fun p s ↦ (rows.getD (p / cellsPerRow) []).getD (cellSymbols * (p % cellsPerRow) + s) 0
 
@@ -199,7 +188,6 @@ def countDigest (r : ℕ) : Digest256 := Vector.ofFn fun i : Fin 4 ↦ UInt64.of
 def paddedCell {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) (i j : ℕ) : Cell :=
   if h : i < r ∧ j < cellsPerRow then cells (cellPosition ⟨i, h.1⟩ ⟨j, h.2⟩) else 0
 
-/-- The other node of the pair of node `index`. -/
 def sibling (index : ℕ) : ℕ := if index % 2 = 0 then index + 1 else index - 1
 
 /-- The opening of a cell: its path in its blob's tree, then its blob root's in the tree over the
@@ -209,14 +197,13 @@ structure CellOpening where
   path : List Digest256
 deriving Inhabited
 
-/-- `leanDA/rs-membership/v1`, the label of the challenge's transcript. -/
+/-- The label of the membership challenge's transcript. -/
 def membershipLabel : List UInt8 := "leanDA/rs-membership/v1".toUTF8.toList
 
 section Monadic
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- One level up a Merkle tree: node `i` hashes nodes `2i` and `2i + 1`, their 64 bytes. -/
 def merkleLevelUpWith (nodeAt : ℕ → m Digest256) (i : ℕ) : m Digest256 := do
   let a ← nodeAt (2 * i)
   let b ← nodeAt (2 * i + 1)
@@ -244,14 +231,10 @@ those of the zero codeword). -/
 def blobRootWith {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) (i : ℕ) : m Digest256 :=
   merkleRootWith π 7 (cellLeavesWith π cells i)
 
-/-- **The commitment to a matrix**: the Merkle root of the padded rows' blob roots, hashed with the
-row count (`countDigest`). -/
 def commitCellsWith {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) : m Digest256 := do
   let tree ← merkleRootWith π logMaxRows (blobRootWith π cells)
   keccak256With π (digestBytes tree ++ digestBytes (countDigest r))
 
-/-- The honest opening of a position: the cell's path in its blob's tree, then its blob root's in
-the tree over the blob roots. -/
 def openCellWith {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) (p : Fin (r * cellsPerRow)) :
     m CellOpening := do
   let low ← merklePathWith π 7 (cellLeavesWith π cells (positionRow p)) (positionCell p)
@@ -281,7 +264,6 @@ and the ground challenge it draws. -/
 test's error `(2^13 - 1) / 2^128`. -/
 def membershipGrindingBits : ℕ := 10
 
-/-- A nonce's proof of work is valid when its low `membershipGrindingBits` bits are zero. -/
 def powValid (pow : UInt64) : Bool := pow.toNat % 2 ^ membershipGrindingBits = 0
 
 /-- The nonces the search tries: the values of a 64-bit word, each in limb `0` (`eOfNat`). -/
@@ -306,8 +288,6 @@ def grindWith : ℕ → ℕ → m (Option E)
 
 end Search
 
-/-- **The challenge `z` of a root**, as this section draws it: the sponge seeded with the label's
-hash and the root, then `grindWith` from nonce `0`. -/
 def membershipChallengeWith (root : Digest256) : m (Option E) := do
   let iv ← keccak256With π membershipLabel
   let state ← π (seedInput iv root)
@@ -315,12 +295,10 @@ def membershipChallengeWith (root : Digest256) : m (Option E) := do
 
 end Monadic
 
-/-- **The commitment to a matrix** over a permutation `π` (`commitCellsWith` over `Id`). -/
 def commitCells (π : KeccakState → KeccakState) {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) :
     Digest256 :=
   Id.run (commitCellsWith (fun x ↦ pure (π x)) cells)
 
-/-- The honest opening of a position over a permutation `π` (`openCellWith` over `Id`). -/
 def openCell (π : KeccakState → KeccakState) {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell)
     (p : Fin (r * cellsPerRow)) : CellOpening :=
   Id.run (openCellWith (fun x ↦ pure (π x)) cells p)
@@ -341,7 +319,6 @@ noncomputable def dualCodewordAt (z : E) (b : Fin (2 ^ logM)) : E :=
 `da_verify`). -/
 noncomputable def innerProduct (L : Fin (2 ^ logM) → E) (row : Row) : E := ∑ b, L b * row b
 
-/-- **The membership check**: every row is orthogonal to the dual codeword of `z`. -/
 noncomputable def membershipCheck {r : ℕ} (z : E) (cells : Fin (r * cellsPerRow) → Cell) :
     Bool :=
   decide (∀ i : Fin r, innerProduct (dualCodewordAt z) (matrixRow cells i) = 0)
@@ -357,7 +334,6 @@ noncomputable def membershipCheckOpt {r : ℕ} (z : Option E) (cells : Fin (r * 
 
 /-! ## The relation: a matrix commits to a root and passes the root's membership test -/
 
-/-- **A matrix of codewords**: the cells of `r` encoded payloads. -/
 def IsCodewordMatrix {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) : Prop :=
   ∃ message : Fin r → Payload, cells = encodeMatrix message
 
@@ -379,13 +355,11 @@ guarantees of LeanDA's commitment and of its membership test. An argument that p
 with knowledge, over the same `π`, composes them into Wagner's code binding, which is not stated
 here; leanVM's, whose relation uses the deployed Keccak-f[1600], does not. -/
 
-/-- A position-binding adversary: a commitment, a position, and two cells with their openings. -/
+/-- A position-binding adversary: a commitment, a position, two cells and their openings. -/
 abbrev PositionBindingAdversary (r : ℕ) :=
   OracleComp RandomPermutationOracles
     (Digest256 × Fin (r * cellsPerRow) × Cell × CellOpening × Cell × CellOpening)
 
-/-- **The position-binding game**: the adversary, then the two openings' verifications; it wins
-when both verify, at two different cells. -/
 def positionBindingGame (r : ℕ) (adversary : PositionBindingAdversary r) :
     OracleComp RandomPermutationOracles Bool := do
   let (commitment, position, cell, opening, cell', opening') ← adversary
@@ -397,8 +371,6 @@ def positionBindingGame (r : ℕ) (adversary : PositionBindingAdversary r) :
 abbrev MembershipAdversary (r : ℕ) :=
   OracleComp RandomPermutationOracles (Digest256 × (Fin (r * cellsPerRow) → Cell))
 
-/-- **The membership game**: the adversary, then the relation's check of its root and matrix
-(`relationWith` over `π`); the verdict and the matrix. -/
 noncomputable def membershipGame (r : ℕ) (adversary : MembershipAdversary r) :
     OracleComp RandomPermutationOracles (Bool × (Fin (r * cellsPerRow) → Cell)) := do
   let (root, cells) ← adversary

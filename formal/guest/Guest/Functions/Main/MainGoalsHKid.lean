@@ -145,7 +145,7 @@ def hKid (c : ℕ) : KidH where
   cs := (w.children.map fun ch => digestHalves (claimListDigest Sphincs.PublicKey.toBytes ch.statement.claims.sphincs)).getD c
     (0, 0)
   da := (w.children.map fun ch => digestHalves ch.statement.claims.daDigest).getD c (0, 0)
-  defer := (w.children.map fun ch => ch.statement.deferredClaim.cells).getD c []
+  defer := (w.children.map fun ch => ch.statement.deferredClaim.toWords).getD c []
 
 variable {s w}
 
@@ -171,7 +171,7 @@ theorem hKid_da {c : ℕ} (hc : c < w.children.length) :
     (hKid s w c).da = digestHalves w.children[c].statement.claims.daDigest := getD_map_lt _ _ _ hc
 
 theorem hKid_defer {c : ℕ} (hc : c < w.children.length) :
-    (hKid s w c).defer = w.children[c].statement.deferredClaim.cells := getD_map_lt _ _ _ hc
+    (hKid s w c).defer = w.children[c].statement.deferredClaim.toWords := getD_map_lt _ _ _ hc
 
 /-- **Child `c`'s statement digest**, as `main_loop4` computes it, is the child's statement's. -/
 theorem hKid_pi {c : ℕ} (hc : c < w.children.length) :

@@ -8,12 +8,12 @@ public import Mathlib.Logic.Function.Basic
 
 **The machine.** A random-access machine: memory cells `m[0], m[1], …` hold natural numbers,
 initially `0`. A program is a list of instructions, run from `pc = 0` until `pc` is past the last
-one. It takes its input, a list of numbers preceded by its length, one number at a time
-(`input`), and outputs numbers one at a time (`output`), with no length prefix. `outputWithin`
-runs a program within bounds on its size and its price. The memory is an unbounded array: an
-access through a computed address (`load`, `store`) costs the address's limbs, and the cells an
-instruction names directly are fixed by the program. An idealization: a real machine pays a
-logarithmic factor more for sparse addresses.
+one. It takes its input, a list of numbers preceded by its length, one number at a time (the `input`
+instruction), and outputs numbers one at a time (the `output` instruction), with no length prefix.
+The function `output` runs a program of size at most `maxProgramSize` within a budget on its price.
+The memory is an unbounded array: an access through a computed address (`load`, `store`) costs the
+address's limbs, and the cells an instruction names directly are fixed by the program. An
+idealization: a real machine pays a logarithmic factor more for sparse addresses.
 
 **The prices** are trusted, not a hypothesis: they give the budgets of
 `KnowledgeSoundness (extractorComputedBy P)` and `GuestKnowledgeSoundness` their meaning. A step
@@ -35,7 +35,6 @@ namespace Cost.Machine
 /-- A number's 64-bit limbs, at least one. -/
 def limbs (n : ℕ) : ℕ := n.log2 / 64 + 1
 
-/-- The loop of `carryless`: while `b ≠ 0`, add `a` if `b`'s low bit is set, then shift. -/
 def carrylessAux : (fuel a b out : ℕ) → ℕ
   | 0, _, _, out => out
   | fuel + 1, a, b, out =>
@@ -51,7 +50,6 @@ the carry-less product (as polynomials over `GF(2)`), `<` (`1` or `0`). -/
 inductive Op where
   | add | sub | mul | div | and | xor | shiftLeft | shiftRight | carrylessMultiply | lessThan
 
-/-- An operation's result. -/
 def Op.eval : Op → ℕ → ℕ → ℕ
   | .add, a, b => a + b
   | .sub, a, b => a - b
@@ -73,7 +71,6 @@ def Op.price (o : Op) (a b : ℕ) : ℕ :=
   | .mul | .div | .carrylessMultiply => max (limbs (o.eval a b)) (limbs a * limbs b)
   | _ => max (limbs (o.eval a b)) (max (limbs a) (limbs b))
 
-/-- The instructions. -/
 inductive Instruction where
   /-- `m[d] := n`. -/
   | const (d n : ℕ)
@@ -90,7 +87,6 @@ inductive Instruction where
   /-- Output `m[v]`. -/
   | output (v : ℕ)
 
-/-- A program: its instructions. -/
 abbrev Program := List Instruction
 
 /-- The machine's state: the program counter, the memory, the input left, the output so far, the
@@ -102,7 +98,6 @@ structure State where
   output : List ℕ
   cost : ℕ
 
-/-- `m[d] := v` at price `c`, `pc` advanced. -/
 def State.assign (s : State) (d v c : ℕ) : State :=
   { s with pc := s.pc + 1, m := Function.update s.m d v, cost := s.cost + c }
 
@@ -123,23 +118,24 @@ def run (program : Program) : (fuel : ℕ) → State → Option State
     | none => some s
     | some i => run program n (i.step s)
 
-/-- The numbers an instruction is written with. -/
 def Instruction.numbers : Instruction → List ℕ
   | .const d n => [d, n]
   | .op _ d a b => [d, a, b]
   | .load d a | .store d a | .jumpIf d a => [d, a]
   | .input d | .output d => [d]
 
-/-- A program's size: the limbs of the numbers it is written with. -/
 def Program.size (program : Program) : ℕ :=
   ((program.flatMap Instruction.numbers).map limbs).sum
 
-/-- **The output within a size bound and a budget**: the output of `program` on `input` (preceded
-by its length) if its size is at most `sizeBound` and the run's price, the sum of its steps'
-prices, is at most `budget`; `none` otherwise. Every step costs at least `1`, so `budget + 1` fuel
-never stops a run of price at most `budget`. -/
-def outputWithin (program : Program) (sizeBound budget : ℕ) (input : List ℕ) : Option (List ℕ) :=
-  if program.size ≤ sizeBound then
+/-- **The largest program size** (`Program.size`): `2^20` limbs. -/
+def maxProgramSize : ℕ := 2 ^ 20
+
+/-- **The output within a budget**: the output of `program` on `input` (preceded by its length) if
+its size is at most `maxProgramSize` and the run's price, the sum of its steps' prices, is at
+most `budget`; `none` otherwise. Every step costs at least `1`, so `budget + 1` fuel never stops a
+run of price at most `budget`. -/
+def output (program : Program) (budget : ℕ) (input : List ℕ) : Option (List ℕ) :=
+  if program.size ≤ maxProgramSize then
     (run program (budget + 1) ⟨0, fun _ ↦ 0, input.length :: input, [], 0⟩).bind fun s ↦
       if s.cost ≤ budget then some s.output else none
   else none

@@ -41,7 +41,6 @@ def busGrindingBits (mu : ℕ) : ℕ := grindingBits (2 ^ mu)
 structure GkrState where
   /-- The push, pull and count trees' values. -/
   values : List E
-  /-- The point they are at. -/
   point : List E
 
 /-- One step of `step` levels of the GKR walk: a grind and the combiner, the sumcheck, every
@@ -91,15 +90,11 @@ leaves the stacked bytecode at (the claim an aggregate defers), the GKR point (w
 sumcheck reuses), each table's form per side (`forms[table][side]`), and the three sides'
 totals. -/
 structure BusResult where
-  /-- The framework columns' claims. -/
   claims : List ColumnClaim
   /-- The bytecode's point: the GKR point's low coordinates, then the slot sumcheck's. -/
   bytecodePoint : List E
-  /-- The GKR point. -/
   point : List E
-  /-- Each table's form per side. -/
   forms : List (List Form)
-  /-- The three sides' totals. -/
   totals : List E
   deriving Inhabited
 

@@ -107,7 +107,7 @@ theorem aggregate_claims_completeAtTBRE (fs : FnId → ℕ) (cert : FnId → V �
     (hcw : ∀ rd, Main.MemL rd Lin → ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cfresh ccarried c cs[c])
     (htabs : ∀ rd, LowDef 16 rd → Main.MemL rd Lin → WinTabs rd tabs)
     (htR : ∀ e < 2 ^ 11, ∃ i, (tabs * gen ^ e).limb 0 * addressOfIndex 0 = addressOfIndex i ∧ Main.RegionL Lin i)
-    (hdst : (ds, out.cells) ∈ Lin) :
+    (hdst : (ds, out.toWords) ∈ Lin) :
     CompleteAtDTBR fs cert 16 fn_idx% «aggregate_claims» Lin [gen ^ m, cpi, cfresh, ccarried, gen ^ ds, tabs]
       (Returns []) (fun rd t => (aggHonest m t ∧ t.pops coreProgram rd = Hints.batchPushes h) ∧
         t.Every (ExactAt coreProgram rd)) (aggB fs SB SK m) := by
@@ -331,8 +331,8 @@ theorem aggregate_claims_completeAtTBRE (fs : FnId → ℕ) (cert : FnId → V �
         (by omega))⟩
       show (σ (.n (val% «aggregate_claims» "bc_wsum"))).limb 0 * addressOfIndex 0 = _
       rw [hV.v188]; exact limb0_gen_pow_mul _ _
-    · have hcl2 : (aggOut cs h).cells.length = 24 := by
-        simp [aggOut, BytecodeClaim.cells, aggRun, bsRun_len, hrl]
+    · have hcl2 : (aggOut cs h).toWords.length = 24 := by
+        simp [aggOut, BytecodeClaim.toWords, aggRun, bsRun_len, hrl]
       refine ⟨ds + k, ?_, Or.inr (Or.inl (regionL_of_mem hdst (by rw [hcl2]; exact hk)))⟩
       show (σ (.n (val% «aggregate_claims» "defer_stmt"))).limb 0 * addressOfIndex k = _
       rw [hV.e4]; exact limb0_gen_pow_mul _ _

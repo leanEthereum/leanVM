@@ -41,12 +41,8 @@ namespace LeanVM.Guest.Completeness
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Node
 
-/-- **A guest completeness adversary's choice**: a node's statement and witness, and the
-commitment's rate exponent `ρ`. -/
 structure GuestChoice where
-  /-- The node's statement. -/
   statement : NodeStatement
-  /-- Its witness. -/
   witness : NodeWitness
   /-- The commitment's rate exponent. -/
   ρ : ℕ

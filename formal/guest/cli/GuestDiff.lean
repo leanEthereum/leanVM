@@ -96,7 +96,7 @@ def nodeRel (c : Case) : List (String × Bool) :=
       ("the leaf defers the bytecode at zero", s.deferredClaim.bytecodePoint.all (· == 0))
     else ("the batching defers the statement's claim",
       (Batch.batch (Nat.log2 bytecode.length) (w.childClaims c.iv) w.batchingHints).map
-        BytecodeClaim.cells == some s.deferredClaim.cells)]
+        BytecodeClaim.toWords == some s.deferredClaim.toWords)]
 
 /-- `Limits`' parts, each by name. -/
 def limits (c : Case) : List (String × Bool) :=

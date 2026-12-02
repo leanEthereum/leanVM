@@ -47,10 +47,7 @@ def rmfeProject : List ℕ :=
 
 /-! ### Claims and the round's linear map -/
 
-/-- A claim: its value, the weight of each instance of a pack, its point (a pack index, then a
-segment index), and the weight of each bit position. -/
 structure KeccakClaim where
-  /-- The claimed value. -/
   value : E
   /-- The weight of each instance of a pack. -/
   mu : List E

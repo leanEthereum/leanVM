@@ -52,7 +52,7 @@ theorem l5Segs_honest {bytecode : List K} {iv : Digest256} {s : NodeStatement} {
       gen ^ es c = Hints.count w.children[c].statement.claims.sphincs.length ∧
       SameStreams (px c) (Hints.childSlotPushes ((xPlan s w).childSlots.getD c [])) ∧
       SameStreams (ps c) (Hints.childSlotPushes ((sPlan s w).childSlots.getD c [])) ∧
-      defer c = w.children[c].statement.deferredClaim.cells ∧
+      defer c = w.children[c].statement.deferredClaim.toWords ∧
       [(da c).1, (da c).2] = digestCells w.children[c].statement.claims.daDigest ∧
       SameStreams (pv c) (Hints.childHints bytecode iv w.children[c])) :
     SameStreams ((List.range' 0 w.children.length).flatMap fun c =>

@@ -38,7 +38,6 @@ instance : Encode PublicInput := .via (·.lanes)
 instance : Encode Semantics.LeanIsaProgram := ⟨fun p ↦ encode p.logSize ++ encode p.instructions⟩
 instance : Encode Opening := .via fun o ↦ (o.leafIndex, o.leaf, o.path)
 instance : Encode Proof := .via fun π ↦ (π.stream, π.openings)
-/-- An execution: its memory's log-size `κ`, its `2^κ` words, its steps. -/
 instance {program : Semantics.LeanIsaProgram} : Encode (Execution program) :=
   ⟨fun t ↦ encode t.logMemorySize ++ encode t.memory ++ encode t.stepCount⟩
 

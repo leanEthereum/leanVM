@@ -18,7 +18,6 @@ The hash is Keccak-256 as Ethereum computes it: rate `136` bytes, the message pa
 
 namespace Common.Parameters
 
-/-- The round constants of the `24` rounds. -/
 def keccakRC : List UInt64 := [
   0x0000000000000001, 0x0000000000008082, 0x800000000000808A, 0x8000000080008000,
   0x000000000000808B, 0x0000000080000001, 0x8000000080008081, 0x8000000000008009,
@@ -48,7 +47,6 @@ abbrev KeccakState := Vector UInt64 25
 
 namespace Keccak
 
-/-- Lane `i` of a state, `0` past the end. -/
 def lane (a : KeccakState) (i : ℕ) : UInt64 := a.toArray.getD i 0
 
 /-- Rotate a lane left by `n < 64` bits. -/
@@ -61,7 +59,7 @@ def round (a : KeccakState) (rc : UInt64) : KeccakState :=
   let c : Vector UInt64 5 := Vector.ofFn fun x ↦
     lane a x ^^^ lane a (x + 5) ^^^ lane a (x + 10) ^^^ lane a (x + 15) ^^^ lane a (x + 20)
   let cAt := fun x ↦ c.toArray.getD x 0
-  -- θ: `a[i] ^^^ c[(i + 4) % 5] ^^^ rot c[(i + 1) % 5] 1`
+  -- θ
   let a : KeccakState := Vector.ofFn fun i ↦
     lane a i ^^^ cAt ((i.val + 4) % 5) ^^^ rot (cAt ((i.val + 1) % 5)) 1
   -- ρ and π
@@ -77,7 +75,6 @@ def round (a : KeccakState) (rc : UInt64) : KeccakState :=
 
 end Keccak
 
-/-- **Keccak-f[1600]**: the `24` rounds. -/
 def keccakF1600 (a : KeccakState) : KeccakState := keccakRC.foldl Keccak.round a
 
 end Common
@@ -97,14 +94,10 @@ namespace KeccakHash
 /-- The rate: a block is `136` bytes, `17` lanes. -/
 def rate : ℕ := 136
 
-/-- The padding's first byte, after the message. -/
 def padFirst : UInt8 := 0x01
 
-/-- The padding's last byte, the block's last. -/
 def padLast : UInt8 := 0x80
 
-/-- The little-endian 64-bit word of bytes `8i` to `8i + 7` of a byte string, missing bytes
-`0`. -/
 def littleEndianLane (bytes : List UInt8) (i : ℕ) : UInt64 :=
   (List.range 8).foldl (fun acc k ↦ acc ||| ((bytes.getD (8 * i + k) 0).toUInt64 <<<
       (8 * k).toUInt64)) 0
@@ -113,8 +106,6 @@ section With
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- Absorb one block of `136` bytes with the permutation `π`: XOR its `17` lanes into the rate,
-then permute. -/
 def absorbBlockWith (state : KeccakState) (block : List UInt8) : m KeccakState :=
   π (Vector.ofFn fun i ↦
     if i.val < 17 then Keccak.lane state i ^^^ littleEndianLane block i else Keccak.lane state i)
@@ -133,25 +124,20 @@ def absorbWith : (wholeBlockCount : ℕ) → KeccakState → List UInt8 → m Ke
     let state ← absorbBlockWith π state (data.take rate)
     absorbWith wholeBlockCount state (data.drop rate)
 
-/-- **Keccak-256 over a permutation `π`**, in any monad: `⌊len/136⌋` whole blocks, then the
-padded last one, from the zero state; the digest is the first four lanes. -/
 def keccak256With (data : List UInt8) : m Digest256 := do
   let state ← absorbWith π (data.length / rate) (Vector.replicate 25 0) data
   pure #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3]
 
 end With
 
-/-- **Keccak-256 of a byte string**: Keccak-256 over Keccak-f[1600]. -/
 def keccak256 (data : List UInt8) : Digest256 :=
   Id.run (keccak256With (fun s ↦ pure (keccakF1600 s)) data)
 
 /-! ### Bytes of words and digests -/
 
-/-- The eight little-endian bytes of a 64-bit word. -/
 def wordBytes (w : UInt64) : List UInt8 :=
   (List.range 8).map fun k ↦ (w >>> (8 * k).toUInt64).toUInt8
 
-/-- The 32 bytes of a digest: its words, little-endian. -/
 def digestBytes (digest : Digest256) : List UInt8 := digest.toList.flatMap wordBytes
 
 end KeccakHash
