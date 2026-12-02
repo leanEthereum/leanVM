@@ -77,12 +77,12 @@ def t_sponge(which):
     if w: fail('frame', w); return
     bump('ok ground' if g and which == 'sample' else 'ok')
 
-def put_transcript():
+def put_transcript(unaligned=False):
     tr = rng.choice([SP + 0x100 + 8 * rng.randrange(0, 32), BOT + 0x10000 + 8 * rng.randrange(0, 512)])
     q = rng.choice([SP + 0x800, BOT + 0x20000])
     put_sponge(tr)
     n = rng.randrange(0, 7)
-    buf = BOT + 0x40000 + 16 * rng.randrange(0, 64)
+    buf = BOT + 0x40000 + 8 * rng.randrange(0, 128) + (rng.choice([1, 2, 4]) if unaligned else 0)
     for k in range(n): E.poke(buf + 16 * k, rng.getrandbits(64)); E.poke(buf + 16 * k + 8, rng.getrandbits(64))
     E.poke(q, n + rng.randrange(0, 3)); E.poke(q + 8, buf); E.poke(q + 16, n)
     E.poke(tr + 328, q); E.poke(tr + 336, rng.randrange(0, n + 1)); E.poke(tr + 344, 0)
@@ -135,10 +135,52 @@ def t_grind():
     if w: fail('frame', w); return
     bump('ok ' + kind)
 
+def t_unaligned():
+    # the Pre's alignment is needed: an unaligned stream buffer faults where a scalar is read
+    E.reset()
+    tr = put_transcript(True)
+    t = t2.read_transcript(E, tr)
+    which = rng.choice(['nextscalar', 'grind'])
+    args = [SP + 0x40, tr] if which == 'nextscalar' else [tr, rng.randrange(1, 33)]
+    reads = t['off'] < t['len'] and t['sponge']['ground'] is None
+    r = go(F[which], args)
+    if reads and not r.startswith('fault'): fail('no fault', which, r); return
+    bump('fault' if reads else 'no read')
+
+TOP = 0x78000000; ALLOC = 0xa0002008; SELF = ALLOC + 8
+CONCAT_VEC = 0x8002a848
+
+def empty_heap():
+    # one hole, the whole heap (`fuzz.py`'s `put_holes([(BOT, TOP - BOT)])`), nothing in use
+    E.poke(ALLOC, 0); E.poke(SELF, 0); E.poke(SELF + 16, BOT); E.poke(SELF + 24, TOP); E.poke(SELF + 32, 0)
+    E.poke(SELF + 8, BOT); E.poke(BOT, TOP - BOT); E.poke(BOT + 8, 0)
+
+def t_sretfree():
+    # `SretOk`'s `OffFree` is needed: `sret` in the free hole the allocation hands out is overwritten
+    E.reset()
+    empty_heap()
+    hdr = SP + 0x100
+    bufs = [SP + 0x400, SP + 0x800]
+    lens = [rng.randrange(1, 9), rng.randrange(1, 9)]
+    want = []
+    for v in range(2):
+        E.poke(hdr + 24 * v, lens[v]); E.poke(hdr + 24 * v + 8, bufs[v]); E.poke(hdr + 24 * v + 16, lens[v])
+        for k in range(lens[v]):
+            x = (rng.getrandbits(64), rng.getrandbits(64))
+            E.poke(bufs[v] + 16 * k, x[0]); E.poke(bufs[v] + 16 * k + 8, x[1]); want.append(x)
+    sret = BOT + 8 * rng.randrange(0, 2 * (lens[0] + lens[1]))  # inside the block the allocation returns
+    r = go(CONCAT_VEC, [sret, hdr])
+    if r != 'ret': bump('run ' + r); return
+    cap, ptr, ln = E.peek(sret), E.peek(sret + 8), E.peek(sret + 16)
+    got = [(E.peek(ptr + 16 * k), E.peek(ptr + 16 * k + 8)) for k in range(min(ln, 64))]
+    bump('post holds' if (ln == len(want) and got == want) else 'post broken')
+
 t0 = time.time()
 for _ in range(N):
     if MODE in ('duplex', 'sample'): t_sponge(MODE)
     elif MODE == 'nextscalar': t_next()
     elif MODE == 'grind': t_grind()
+    elif MODE == 'unaligned': t_unaligned()
+    elif MODE == 'sretfree': t_sretfree()
     else: sys.exit('mode?')
 print(MODE, N, 'seed', SEED, 'mut' if common.MUT else '', sorted(stats.items()), '%.0fs' % (time.time() - t0))

@@ -3,7 +3,7 @@
 # deliberate mutation: `duplex-skip-tag` (the reference writes a zero tag), `sample-swap` (limbs swapped),
 # `next-noobserve` (the reference does not absorb), `grind-mask-off1` (the mask one bit short).
 import bcmodel
-from contracts.common import Contract, read_ok, dst_ok, apart, stop_fail, MUT
+from contracts.common import Contract, read_ok, dst_ok, apart, stop_fail, off_free, MUT
 
 M64 = (1 << 64) - 1
 SPONGE, TRANSCRIPT, PROOF = 328, 360, 48
@@ -85,6 +85,8 @@ def transc_pre(c, a):
         return 'proof overlaps transcript'
     if t['cap'] and not apart(t['ptr'], 16 * t['cap'], a, TRANSCRIPT):
         return 'stream buffer overlaps transcript'
+    if t['cap'] and t['ptr'] % 8:
+        return 'stream buffer unaligned (ProofAtH: InHeapB)'
     if t['off'] > t['len'] or not sponge_ok(t['sponge']):
         return 'TranscriptAtH shape'
     return None
@@ -279,6 +281,11 @@ class NextScalarsC(Contract):
         t = read_transcript(c.emu, a)
         if not apart(res, 24, a, TRANSCRIPT) or not apart(res, 24, t['proof'], PROOF):
             return 'slot overlaps'
+        live = {b: s for b, (s, _) in c.cap.live.items()}
+        if not (off_free(live, res, 24) and off_free(live, a, TRANSCRIPT) and off_free(live, t['proof'], PROOF)):
+            return 'OffFree'
+        if t['cap'] and not apart(t['ptr'], 16 * t['cap'], res, 24):
+            return 'slot overlaps the stream'
         return None
 
     def snap(self, c):

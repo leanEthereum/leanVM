@@ -2,7 +2,7 @@
 # `FromElemOptEC`, each `alloc` with one new buffer (none for no bytes), peak and drift its `alignSize`, the stop
 # exact (no `Room`). Mutations: `concat-swap` (the reference `ys ++ xs`), `fromelem-n1` (one copy short),
 # `runtime-P-zero` (peak and drift 0).
-from contracts.common import Contract, read_ok, dst_ok, apart, stop_exact, in_window, STACKLIM, MUT
+from contracts.common import Contract, read_ok, dst_ok, apart, stop_exact, in_window, off_free, STACKLIM, MUT
 from llff import align_size
 
 
@@ -10,14 +10,15 @@ def alloc_p(nbytes):
     return 0 if nbytes == 0 or 'runtime-P-zero' in MUT else align_size(nbytes)
 
 
+def live_sizes(c):
+    return {b: s for b, (s, _) in c.cap.live.items()}
+
+
 def sret_ok(c):
     res = c.regs[10]
     if res % 8 or not dst_ok(c.sp, res, 24):
         return 'DstOk sret'
-    for b, (s, _) in c.cap.live.items():
-        if not apart(b, s, res, 24):
-            return 'sret in a block in use'
-    return None
+    return None if off_free(live_sizes(c), res, 24) else 'sret in a free hole'
 
 
 def evec(e, a):
@@ -59,7 +60,7 @@ class ConcatVecEC(Base):
         if r:
             return r
         a = c.regs[11]
-        if not read_ok(c.sp, a, 48) or not apart(c.regs[10], 24, a, 48):
+        if not read_ok(c.sp, a, 48) or not apart(c.regs[10], 24, a, 48) or not off_free(live_sizes(c), a, 48):
             return 'headers'
         if 16 * (c.emu.peek(a + 16) + c.emu.peek(a + 40)) > (1 << 63) - 1:
             return 'too long'
@@ -91,7 +92,8 @@ class ConcatSliceEC(Base):
         if r:
             return r
         a, n = c.regs[11], c.regs[12]
-        if not read_ok(c.sp, a, 16 * n) or not apart(c.regs[10], 24, a, 16 * n):
+        if not read_ok(c.sp, a, 16 * n) or not apart(c.regs[10], 24, a, 16 * n) or \
+                not off_free(live_sizes(c), a, 16 * n):
             return 'slices'
         for p, ln in self.slices(c):
             if ln == 0:
@@ -99,8 +101,8 @@ class ConcatSliceEC(Base):
             # `ESliceH`'s nonempty case: 8-aligned, in a window, off the callee's stack; apart from `sret`
             if p % 8 or not in_window(p, 16 * ln) or not (p + 16 * ln <= STACKLIM or c.sp <= p):
                 return 'ESliceH'
-            if not apart(p, 16 * ln, c.regs[10], 24):
-                return 'a slice overlaps sret'
+            if not apart(p, 16 * ln, c.regs[10], 24) or not off_free(live_sizes(c), p, 16 * ln):
+                return 'a slice overlaps sret or lies in a free hole'
         if 16 * sum(ln for _, ln in self.slices(c)) > (1 << 63) - 1:
             return 'too long'
         return None
@@ -132,7 +134,7 @@ class FromElemOptEC(Base):
         if r:
             return r
         a = c.regs[11]
-        if not read_ok(c.sp, a, 24) or not apart(c.regs[10], 24, a, 24):
+        if not read_ok(c.sp, a, 24) or not apart(c.regs[10], 24, a, 24) or not off_free(live_sizes(c), a, 24):
             return 'element'
         return None if 24 * c.regs[12] <= (1 << 63) - 1 else 'too many'
 

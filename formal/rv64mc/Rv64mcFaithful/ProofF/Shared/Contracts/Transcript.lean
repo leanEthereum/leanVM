@@ -25,7 +25,7 @@
 
   ## Main definitions
 
-  * `DuplexC`, `SampleC`, `TranscPre`, `nextScalarFail`, `NextScalarC`, `grindFail`, `GrindCheckC`
+  * `OffFree`, `Apart`, `DuplexC`, `SampleC`, `TranscPre`, `nextScalarFail`, `NextScalarC`, `grindFail`, `GrindCheckC`
   * `nextScalarsFail`, `collectCaps`, `collectP`, `ResultVecEAt`, `NextScalarsC`
 -/
 
@@ -38,6 +38,12 @@ namespace Rv64mc.ProofF.Shared
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap.Llff
 open Rv64mc.Spec.Transcript (SpongeAt ResultEAt)
 
+
+/-- **`[a, a + n)` safe from an allocating callee's allocations**: empty, outside the heap, or inside a block in use
+(which the callee's `HeapW` keeps but for its `Out`). A free hole may be handed out and overwritten. -/
+def OffFree (env : EnvH) (live : List Hole) (a : Word) (n : Nat) : Prop :=
+  n = 0 ∨ a.toNat + n ≤ env.alloc.bottom ∨ env.alloc.top ≤ a.toNat ∨
+    ∃ b ∈ live, b.addr ≤ a.toNat ∧ a.toNat + n ≤ b.addr + b.size
 
 /-- `[a, a + n)` and `[b, b + k)` apart. -/
 def Apart (a : Word) (n : Nat) (b : Word) (k : Nat) : Prop := a.toNat + n ≤ b.toNat ∨ b.toNat + k ≤ a.toNat
@@ -148,7 +154,10 @@ def NextScalarsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
       DstOk env (regs .x2) (regs .x10) GenF.Layouts.ResultVecE.byteSize ∧ (regs .x10).toNat % 8 = 0 ∧
       Apart (regs .x10) GenF.Layouts.ResultVecE.byteSize (regs .x11) GenF.Layouts.Transcript.byteSize ∧
       Apart (regs .x10) GenF.Layouts.ResultVecE.byteSize (proofAddr m (regs .x11)) GenF.Layouts.Proof.byteSize ∧
-      ∀ b ∈ live, Apart (BitVec.ofNat 64 b.addr) b.size (regs .x10) GenF.Layouts.ResultVecE.byteSize)
+      OffFree env live (regs .x10) GenF.Layouts.ResultVecE.byteSize ∧
+      OffFree env live (regs .x11) GenF.Layouts.Transcript.byteSize ∧
+      OffFree env live (proofAddr m (regs .x11)) GenF.Layouts.Proof.byteSize ∧
+      ∀ b ∈ bs, Apart (BitVec.ofNat 64 b.addr) b.size (regs .x10) GenF.Layouts.ResultVecE.byteSize)
     (fun live _ _ regs _ _ m' live' => match (Model.TM.nextScalars (regs .x12).toNat).run t with
       | some (vs, t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
           ResultVecEAt m' (regs .x10) (some (vs.map Model.limbs)) bufs ∧ TranscriptAtH env m' (regs .x11) t' bs

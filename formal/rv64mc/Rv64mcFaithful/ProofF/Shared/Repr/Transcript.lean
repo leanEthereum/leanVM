@@ -8,7 +8,7 @@
   * `PathAtH M a o bs`: the `MerklePath` at `a` is `MerklePathRust.ofOpening o`: its leaf a `Vec<K>`, its siblings a
     `Vec<Digest>` (32 bytes each), its position; it owns `bs`, the leaf's buffer then the siblings'.
   * `ProofAtH M q pf bs`: the `Proof` at `q` is `pf`: its stream a `Vec<E>` of `pf.stream`'s limbs and its openings a
-    `Vec<Vec<MerklePath>>`, owning `bs` (every buffer, in order), each block inside the heap.
+    `Vec<Vec<MerklePath>>`, owning `bs` (every buffer, in order), each block inside the heap, 8-aligned.
   * `TranscriptAtH env M a t bs`: the transcript at `a` is `t` (`GenF.Layouts.Transcript`): its sponge, its proof
     (through the reference at `proof`, owning `bs`), the two offsets within the proof, and the `checked` byte. The
     `Transcript` and its `Proof` themselves may lie in the heap or on a caller's stack; a contract says where.
@@ -26,8 +26,10 @@ namespace Rv64mc.ProofF.Shared
 open RiscvZkvm.Rv64 Rv64mc.Heap.Llff LeanVM.Parameters LeanVM.Protocol.Compile
 open Rv64mc.Spec.Transcript (SpongeAt boolByte)
 
-/-- **A block inside the heap.** -/
-def InHeapB (env : EnvH) (b : Hole) : Prop := env.alloc.bottom ≤ b.addr ∧ b.addr + b.size ≤ env.alloc.top
+/-- **A block inside the heap, 8-aligned** (as every block the allocator hands out is): the code reads a buffer's
+words with aligned doubleword loads. -/
+def InHeapB (env : EnvH) (b : Hole) : Prop :=
+  env.alloc.bottom ≤ b.addr ∧ b.addr + b.size ≤ env.alloc.top ∧ b.addr % 8 = 0
 
 /-- **A `Digest` at `a`**: its 32 bytes. -/
 def DigestAtH (M : MachineState) (a : Word) (d : List (BitVec 8)) : Prop := DigestAt M a d

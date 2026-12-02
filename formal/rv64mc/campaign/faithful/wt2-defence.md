@@ -64,3 +64,183 @@ def ConcatSliceEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
     (fun live _ _ regs _ _ m' live' => FreshEVec live regs m' live' (ss.flatten.map Model.limbs))
     (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24)
 ```
+
+## Frozen statements changed (alignment and `OffFree`)
+
+- **What.** (1) `InHeapB` (`ProofAtH`'s blocks) adds `b.addr % 8 = 0`. (2) `OffFree env live a n` (empty, outside the heap, or inside a block in use) in `Contracts/Transcript.lean`; `SretOk` asks `OffFree` of `sret` in place of its apartness from every block in use; `NextScalarsC` asks `OffFree` of its slot, the transcript and the `Proof`'s 48 bytes, and the slot apart from the proof's blocks; `ConcatVecEC`, `ConcatSliceEC`, `FromElemOptEC` ask `OffFree` of every input the code reads after its allocation (the headers, the slices' array and each nonempty slice's elements, the element). Approved by the lead.
+- **Why.** (1) `next_scalar` and `grind_check` read stream elements with aligned doubleword loads: with the buffer at `0x20040004` both fault (`unaligned load 20040004 at 800106ac`, `... at 80010558`; `scratchpad/t2/cex_unaligned.py`), and nothing in the old `Pre` excluded it, so `NextScalarC` and `GrindCheckC` were false. Every block the allocator hands out is 8-aligned, the fact `ESliceH.of_eVecAtH` already takes. (2) An allocating callee may hand out a free hole and write it: a `sret` (or an input) there is overwritten. The old `SretOk` asked `sret` apart from every block in use, which with `DstOk` admitted exactly a free hole.
+- **Evidence.** Negative controls: `wt2.py unaligned 500 736`, the code faults at every case that reads a scalar from an unaligned buffer (`('fault', 210), ('no read', 290)`); `wt2.py sretfree 300 737`, `concat` with `sret` in the hole its allocation takes breaks its post every time (`('post broken', 300)`). Positive: the unit runs with 8-aligned buffers (`run_wt2_nextscalar_735.log`, `run_wt2_grind_735.log`, 0 failures) and the capture rerun on every fixture with the amended references (`run_capture_t2_761.log`, see the commit).
+
+- `InHeapB`, before:
+
+```lean
+def InHeapB (env : EnvH) (b : Hole) : Prop := env.alloc.bottom ≤ b.addr ∧ b.addr + b.size ≤ env.alloc.top
+```
+
+  after:
+
+```lean
+def InHeapB (env : EnvH) (b : Hole) : Prop :=
+  env.alloc.bottom ≤ b.addr ∧ b.addr + b.size ≤ env.alloc.top ∧ b.addr % 8 = 0
+```
+
+- `SretOk`, before:
+
+```lean
+def SretOk (env : EnvH) (live : List Hole) (regs : Reg → Word) : Prop :=
+  DstOk env (regs .x2) (regs .x10) 24 ∧ (regs .x10).toNat % 8 = 0 ∧
+    ∀ b ∈ live, Apart (BitVec.ofNat 64 b.addr) b.size (regs .x10) 24
+```
+
+  after:
+
+```lean
+def SretOk (env : EnvH) (live : List Hole) (regs : Reg → Word) : Prop :=
+  DstOk env (regs .x2) (regs .x10) 24 ∧ (regs .x10).toNat % 8 = 0 ∧ OffFree env live (regs .x10) 24
+```
+
+- `NextScalarsC`, before:
+
+```lean
+def NextScalarsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ∀ (t : Model.TState) (bs : List Hole), ContractXTH env p i need
+    (fun live own _ regs m => own = [] ∧ (∀ b ∈ bs, b ∈ live) ∧ TranscPre env (regs .x2) (regs .x11) t bs m ∧
+      DstOk env (regs .x2) (regs .x10) GenF.Layouts.ResultVecE.byteSize ∧ (regs .x10).toNat % 8 = 0 ∧
+      Apart (regs .x10) GenF.Layouts.ResultVecE.byteSize (regs .x11) GenF.Layouts.Transcript.byteSize ∧
+      Apart (regs .x10) GenF.Layouts.ResultVecE.byteSize (proofAddr m (regs .x11)) GenF.Layouts.Proof.byteSize ∧
+      ∀ b ∈ live, Apart (BitVec.ofNat 64 b.addr) b.size (regs .x10) GenF.Layouts.ResultVecE.byteSize)
+    (fun live _ _ regs _ _ m' live' => match (Model.TM.nextScalars (regs .x12).toNat).run t with
+      | some (vs, t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
+          ResultVecEAt m' (regs .x10) (some (vs.map Model.limbs)) bufs ∧ TranscriptAtH env m' (regs .x11) t' bs
+      | none => live'.Perm live ∧ ResultVecEAt m' (regs .x10) none [] ∧ ¬ nextScalarsFail (regs .x12).toNat t)
+    (fun regs _ a => ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultVecE.byteSize) ∨
+      ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + GenF.Layouts.Transcript.byteSize))
+    (fun regs _ => collectP (regs .x12).toNat) (fun regs _ => collectP (regs .x12).toNat)
+    (fun _ _ _ regs _ => nextScalarsFail (regs .x12).toNat t)
+```
+
+  after:
+
+```lean
+def NextScalarsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ∀ (t : Model.TState) (bs : List Hole), ContractXTH env p i need
+    (fun live own _ regs m => own = [] ∧ (∀ b ∈ bs, b ∈ live) ∧ TranscPre env (regs .x2) (regs .x11) t bs m ∧
+      DstOk env (regs .x2) (regs .x10) GenF.Layouts.ResultVecE.byteSize ∧ (regs .x10).toNat % 8 = 0 ∧
+      Apart (regs .x10) GenF.Layouts.ResultVecE.byteSize (regs .x11) GenF.Layouts.Transcript.byteSize ∧
+      Apart (regs .x10) GenF.Layouts.ResultVecE.byteSize (proofAddr m (regs .x11)) GenF.Layouts.Proof.byteSize ∧
+      OffFree env live (regs .x10) GenF.Layouts.ResultVecE.byteSize ∧
+      OffFree env live (regs .x11) GenF.Layouts.Transcript.byteSize ∧
+      OffFree env live (proofAddr m (regs .x11)) GenF.Layouts.Proof.byteSize ∧
+      ∀ b ∈ bs, Apart (BitVec.ofNat 64 b.addr) b.size (regs .x10) GenF.Layouts.ResultVecE.byteSize)
+    (fun live _ _ regs _ _ m' live' => match (Model.TM.nextScalars (regs .x12).toNat).run t with
+      | some (vs, t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
+          ResultVecEAt m' (regs .x10) (some (vs.map Model.limbs)) bufs ∧ TranscriptAtH env m' (regs .x11) t' bs
+      | none => live'.Perm live ∧ ResultVecEAt m' (regs .x10) none [] ∧ ¬ nextScalarsFail (regs .x12).toNat t)
+    (fun regs _ a => ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultVecE.byteSize) ∨
+      ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + GenF.Layouts.Transcript.byteSize))
+    (fun regs _ => collectP (regs .x12).toNat) (fun regs _ => collectP (regs .x12).toNat)
+    (fun _ _ _ regs _ => nextScalarsFail (regs .x12).toNat t)
+```
+
+- `ConcatVecEC`, before:
+
+```lean
+def ConcatVecEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ∀ (xs ys : List (Word × Word)) (bx by' : List Hole), ContractTH env p i need
+    (fun live own _ regs m => own = [] ∧ EVecAtH m (regs .x11) xs bx ∧ EVecAtH m (regs .x11 + 24#64) ys by' ∧
+      (∀ b ∈ bx ++ by', b ∈ live) ∧ ReadOk env (regs .x2) (regs .x11) 48 ∧ SretOk env live regs ∧
+      Apart (regs .x10) 24 (regs .x11) 48 ∧ 16 * (xs.length + ys.length) ≤ 2 ^ 63 - 1)
+    (fun live _ _ regs _ _ m' live' => FreshEVec live regs m' live' (xs ++ ys))
+    (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24)
+    (fun regs m => allocP (16 * ((m.getMem (regs .x11 + 16#64)).toNat + (m.getMem (regs .x11 + 40#64)).toNat)))
+    (fun regs m => allocP (16 * ((m.getMem (regs .x11 + 16#64)).toNat + (m.getMem (regs .x11 + 40#64)).toNat)))
+```
+
+  after:
+
+```lean
+def ConcatVecEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ∀ (xs ys : List (Word × Word)) (bx by' : List Hole), ContractTH env p i need
+    (fun live own _ regs m => own = [] ∧ EVecAtH m (regs .x11) xs bx ∧ EVecAtH m (regs .x11 + 24#64) ys by' ∧
+      (∀ b ∈ bx ++ by', b ∈ live) ∧ ReadOk env (regs .x2) (regs .x11) 48 ∧ OffFree env live (regs .x11) 48 ∧
+      SretOk env live regs ∧
+      Apart (regs .x10) 24 (regs .x11) 48 ∧ 16 * (xs.length + ys.length) ≤ 2 ^ 63 - 1)
+    (fun live _ _ regs _ _ m' live' => FreshEVec live regs m' live' (xs ++ ys))
+    (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24)
+    (fun regs m => allocP (16 * ((m.getMem (regs .x11 + 16#64)).toNat + (m.getMem (regs .x11 + 40#64)).toNat)))
+    (fun regs m => allocP (16 * ((m.getMem (regs .x11 + 16#64)).toNat + (m.getMem (regs .x11 + 40#64)).toNat)))
+```
+
+- `ConcatSliceEC`, before:
+
+```lean
+def ConcatSliceEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ∀ ss : List (List E), ContractTH env p i need
+    (fun live own _ regs m => own = [] ∧ regs .x12 = BitVec.ofNat 64 ss.length ∧
+      ReadOk env (regs .x2) (regs .x11) (16 * ss.length) ∧
+      (∀ k (h : k < ss.length), SliceEAt env (regs .x2) m (regs .x11 + BitVec.ofNat 64 (16 * k)) ss[k] ∧
+        (ss[k] = [] ∨
+          Apart (m.getMem (regs .x11 + BitVec.ofNat 64 (16 * k))) (16 * ss[k].length) (regs .x10) 24)) ∧
+      SretOk env live regs ∧ Apart (regs .x10) 24 (regs .x11) (16 * ss.length) ∧
+      16 * ss.flatten.length ≤ 2 ^ 63 - 1)
+    (fun live _ _ regs _ _ m' live' => FreshEVec live regs m' live' (ss.flatten.map Model.limbs))
+    (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24)
+    (fun regs m => allocP (16 * (((List.range (regs .x12).toNat).map fun k =>
+      (m.getMem (regs .x11 + BitVec.ofNat 64 (16 * k + 8))).toNat).sum)))
+    (fun regs m => allocP (16 * (((List.range (regs .x12).toNat).map fun k =>
+      (m.getMem (regs .x11 + BitVec.ofNat 64 (16 * k + 8))).toNat).sum)))
+```
+
+  after:
+
+```lean
+def ConcatSliceEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ∀ ss : List (List E), ContractTH env p i need
+    (fun live own _ regs m => own = [] ∧ regs .x12 = BitVec.ofNat 64 ss.length ∧
+      ReadOk env (regs .x2) (regs .x11) (16 * ss.length) ∧ OffFree env live (regs .x11) (16 * ss.length) ∧
+      (∀ k (h : k < ss.length), SliceEAt env (regs .x2) m (regs .x11 + BitVec.ofNat 64 (16 * k)) ss[k] ∧
+        (ss[k] = [] ∨
+          Apart (m.getMem (regs .x11 + BitVec.ofNat 64 (16 * k))) (16 * ss[k].length) (regs .x10) 24 ∧
+            OffFree env live (m.getMem (regs .x11 + BitVec.ofNat 64 (16 * k))) (16 * ss[k].length))) ∧
+      SretOk env live regs ∧ Apart (regs .x10) 24 (regs .x11) (16 * ss.length) ∧
+      16 * ss.flatten.length ≤ 2 ^ 63 - 1)
+    (fun live _ _ regs _ _ m' live' => FreshEVec live regs m' live' (ss.flatten.map Model.limbs))
+    (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24)
+    (fun regs m => allocP (16 * (((List.range (regs .x12).toNat).map fun k =>
+      (m.getMem (regs .x11 + BitVec.ofNat 64 (16 * k + 8))).toNat).sum)))
+    (fun regs m => allocP (16 * (((List.range (regs .x12).toNat).map fun k =>
+      (m.getMem (regs .x11 + BitVec.ofNat 64 (16 * k + 8))).toNat).sum)))
+```
+
+- `FromElemOptEC`, before:
+
+```lean
+def FromElemOptEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ∀ o : Option (Word × Word), ContractTH env p i need
+    (fun live own _ regs m => own = [] ∧ OptEAtH m (regs .x11) o ∧
+      ReadOk env (regs .x2) (regs .x11) GenF.Layouts.OptionE.byteSize ∧ SretOk env live regs ∧
+      Apart (regs .x10) 24 (regs .x11) GenF.Layouts.OptionE.byteSize ∧
+      GenF.Layouts.OptionE.byteSize * (regs .x12).toNat ≤ 2 ^ 63 - 1)
+    (fun live _ _ regs _ _ m' live' => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
+      OptEVecAtH m' (regs .x10) (List.replicate (regs .x12).toNat o) bufs)
+    (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24)
+    (fun regs _ => allocP (GenF.Layouts.OptionE.byteSize * (regs .x12).toNat))
+    (fun regs _ => allocP (GenF.Layouts.OptionE.byteSize * (regs .x12).toNat))
+```
+
+  after:
+
+```lean
+def FromElemOptEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ∀ o : Option (Word × Word), ContractTH env p i need
+    (fun live own _ regs m => own = [] ∧ OptEAtH m (regs .x11) o ∧
+      ReadOk env (regs .x2) (regs .x11) GenF.Layouts.OptionE.byteSize ∧
+      OffFree env live (regs .x11) GenF.Layouts.OptionE.byteSize ∧ SretOk env live regs ∧
+      Apart (regs .x10) 24 (regs .x11) GenF.Layouts.OptionE.byteSize ∧
+      GenF.Layouts.OptionE.byteSize * (regs .x12).toNat ≤ 2 ^ 63 - 1)
+    (fun live _ _ regs _ _ m' live' => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
+      OptEVecAtH m' (regs .x10) (List.replicate (regs .x12).toNat o) bufs)
+    (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24)
+    (fun regs _ => allocP (GenF.Layouts.OptionE.byteSize * (regs .x12).toNat))
+    (fun regs _ => allocP (GenF.Layouts.OptionE.byteSize * (regs .x12).toNat))
+```

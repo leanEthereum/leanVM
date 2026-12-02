@@ -7,7 +7,8 @@
   `ContractTH` (`alloc`) owning nothing: the live set grows by that block alone (`live' ~ bufs ++ live`), which is
   new (`b ∉ live`), its peak and drift the block's size; it stops only without `Room` for that size. `RawVec`'s
   `capacity_overflow` (a byte size past `isize::MAX`) is excluded by the `Pre` (`… ≤ 2 ^ 63 - 1`), which every
-  caller shows from its arguments' own buffers in the heap.
+  caller shows from its arguments' own buffers in the heap. Everything the code reads or writes after its
+  allocation (`sret`, the inputs' headers and elements) is `OffFree`: a free hole may be handed out.
 
   * `ConcatVecEC`: `[a, b].concat()` on two `Vec<E>`s (the image's code is specialized to two): `sret` in `a0`,
     the two headers at `a1` and `a1 + 24`; the result `xs ++ ys`. Legacy `Spec/Runtime/ConcatVec.lean`.
@@ -31,10 +32,10 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap.Llff LeanVM.Parameters
 /-- **A result buffer's peak and drift**: its block, none for no bytes. -/
 def allocP (bytes : Nat) : Nat := if bytes = 0 then 0 else alignSize bytes
 
-/-- `sret`'s 24 bytes writable, 8-aligned, apart from every block in use. -/
+/-- `sret`'s 24 bytes writable, 8-aligned, and safe from the callee's allocation (`OffFree`: outside the heap or
+inside a block in use). -/
 def SretOk (env : EnvH) (live : List Hole) (regs : Reg → Word) : Prop :=
-  DstOk env (regs .x2) (regs .x10) 24 ∧ (regs .x10).toNat % 8 = 0 ∧
-    ∀ b ∈ live, Apart (BitVec.ofNat 64 b.addr) b.size (regs .x10) 24
+  DstOk env (regs .x2) (regs .x10) 24 ∧ (regs .x10).toNat % 8 = 0 ∧ OffFree env live (regs .x10) 24
 
 /-- The result: a new buffer, the live set grown by it alone, the `Vec<E>` of `es` at `sret`. -/
 def FreshEVec (live : List Hole) (regs : Reg → Word) (m' : MachineState) (live' : List Hole)
@@ -46,7 +47,8 @@ def FreshEVec (live : List Hole) (regs : Reg → Word) (m' : MachineState) (live
 def ConcatVecEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ (xs ys : List (Word × Word)) (bx by' : List Hole), ContractTH env p i need
     (fun live own _ regs m => own = [] ∧ EVecAtH m (regs .x11) xs bx ∧ EVecAtH m (regs .x11 + 24#64) ys by' ∧
-      (∀ b ∈ bx ++ by', b ∈ live) ∧ ReadOk env (regs .x2) (regs .x11) 48 ∧ SretOk env live regs ∧
+      (∀ b ∈ bx ++ by', b ∈ live) ∧ ReadOk env (regs .x2) (regs .x11) 48 ∧ OffFree env live (regs .x11) 48 ∧
+      SretOk env live regs ∧
       Apart (regs .x10) 24 (regs .x11) 48 ∧ 16 * (xs.length + ys.length) ≤ 2 ^ 63 - 1)
     (fun live _ _ regs _ _ m' live' => FreshEVec live regs m' live' (xs ++ ys))
     (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24)
@@ -66,10 +68,11 @@ nonempty one apart from `sret` (an empty slice's pointer is never constrained: i
 def ConcatSliceEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ ss : List (List E), ContractTH env p i need
     (fun live own _ regs m => own = [] ∧ regs .x12 = BitVec.ofNat 64 ss.length ∧
-      ReadOk env (regs .x2) (regs .x11) (16 * ss.length) ∧
+      ReadOk env (regs .x2) (regs .x11) (16 * ss.length) ∧ OffFree env live (regs .x11) (16 * ss.length) ∧
       (∀ k (h : k < ss.length), SliceEAt env (regs .x2) m (regs .x11 + BitVec.ofNat 64 (16 * k)) ss[k] ∧
         (ss[k] = [] ∨
-          Apart (m.getMem (regs .x11 + BitVec.ofNat 64 (16 * k))) (16 * ss[k].length) (regs .x10) 24)) ∧
+          Apart (m.getMem (regs .x11 + BitVec.ofNat 64 (16 * k))) (16 * ss[k].length) (regs .x10) 24 ∧
+            OffFree env live (m.getMem (regs .x11 + BitVec.ofNat 64 (16 * k))) (16 * ss[k].length))) ∧
       SretOk env live regs ∧ Apart (regs .x10) 24 (regs .x11) (16 * ss.length) ∧
       16 * ss.flatten.length ≤ 2 ^ 63 - 1)
     (fun live _ _ regs _ _ m' live' => FreshEVec live regs m' live' (ss.flatten.map Model.limbs))
@@ -84,7 +87,8 @@ from `sret`, `n = a2` with `24 n` at most `isize::MAX`, a new `Vec<Option<E>>` o
 def FromElemOptEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ o : Option (Word × Word), ContractTH env p i need
     (fun live own _ regs m => own = [] ∧ OptEAtH m (regs .x11) o ∧
-      ReadOk env (regs .x2) (regs .x11) GenF.Layouts.OptionE.byteSize ∧ SretOk env live regs ∧
+      ReadOk env (regs .x2) (regs .x11) GenF.Layouts.OptionE.byteSize ∧
+      OffFree env live (regs .x11) GenF.Layouts.OptionE.byteSize ∧ SretOk env live regs ∧
       Apart (regs .x10) 24 (regs .x11) GenF.Layouts.OptionE.byteSize ∧
       GenF.Layouts.OptionE.byteSize * (regs .x12).toNat ≤ 2 ^ 63 - 1)
     (fun live _ _ regs _ _ m' live' => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
