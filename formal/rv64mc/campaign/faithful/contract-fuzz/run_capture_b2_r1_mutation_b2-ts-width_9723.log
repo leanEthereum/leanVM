@@ -1,0 +1,14 @@
+capture.py --contracts table_sumcheck --mutate b2-ts-width --jobs 4 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3.words
+mode contracts, contracts table_sumcheck, mutations b2-ts-width, cuts -, windows on, seed 0, 4 runs
+run fibonacci-rate4: 16664 words, 114356401 steps, 65s, halt 0; allocations 8638, frees 8638
+run hint-rate4: 16152 words, 113321094 steps, 66s, halt 0; allocations 8592, frees 8592
+run unroll-rate4: 16664 words, 114169209 steps, 65s, halt 0; allocations 8641, frees 8641
+run match-arms-rate3: 22149 words, 126709430 steps, 73s, halt 0; allocations 8999, frees 8999
+TableSumcheckC: 4 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 4
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Walk (Verifier.Bus.TableSumcheck) 8000810c | tables 6 heights 6 forms 6 | Pre held: 4
+  [fibonacci-rate4] post at Verifier.Walk ra 8000810c: row 0 width 13, TABLE_WIDTHS says 13; args bffffc48 200286c0 6 2001fe68; stack Start > Main > Verifier.Walk
+  [hint-rate4] post at Verifier.Walk ra 8000810c: row 0 width 13, TABLE_WIDTHS says 13; args bffffc48 20028528 6 2001fcf8; stack Start > Main > Verifier.Walk
+  [unroll-rate4] post at Verifier.Walk ra 8000810c: row 0 width 13, TABLE_WIDTHS says 13; args bffffc48 20028788 6 200004e0; stack Start > Main > Verifier.Walk
+  [match-arms-rate3] post at Verifier.Walk ra 8000810c: row 0 width 13, TABLE_WIDTHS says 13; args bffffc48 2002df98 6 20025740; stack Start > Main > Verifier.Walk
+summary: contracts table_sumcheck, 4 runs, 4 calls checked, 4 failures (Pre 0, other 4), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 73s (TableSumcheckC 4 calls, Pre fails 0, other failures 4)

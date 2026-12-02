@@ -9,7 +9,8 @@
 # `b2-framework-nobs` drops `bytecode_share`, `b2-selector-flip` flips the selector bits, `b2-eval-low` splits the
 # point one coordinate lower, `b2-forms-n` asks one row fewer, `b2-drop-noptr` leaves the claims' points out of the
 # drop's blocks, `b2-bl-first` leaves `tables`' buffer out of `BusLayout`'s, `b2-sides-all` counts the tuples before
-# `start` too, `b2-ts-rows` asks one row more, `b2-layout-P0` charges no peak, `b2-fe-cap` expects a capacity of four.
+# `start` too, `b2-ts-rows` asks one row more, `b2-layout-P0` charges no peak, `b2-fe-cap` expects a capacity of four, `b2-ts-width` expects each table one
+# column wider.
 from contracts.common import Contract, MUT, STACKTOP, BOT, TOP, stop_exact, stop_fail, read_ok, in_window
 from contracts.field import e_mul
 from llff import align_size
@@ -265,6 +266,8 @@ class BusLayoutC(Contract):
             return 'sizes'
         if a4 and not (a3 % 8 == 0 and kept(c, a3, 48 * a4)):
             return 'blocks'
+        if a4 and not read_ok(c.sp, a3, 48 * a4):
+            return 'blocks not readable (review R1-2)'
         if 16 * (a2 + a4) > (1 << 63) - 1:
             return 'count'
         return None
@@ -645,6 +648,7 @@ class EvaluateC(Contract):
 
 
 N_CONSTRAINTS = [0, 0, 0, 0, 2, 0]
+TABLE_WIDTHS = [13, 13, 7, 14, 14, 92]
 WIDTH_SEEN = {}
 
 
@@ -663,6 +667,8 @@ class TableSumcheckC(Contract):
 
     def pre(self, c):
         a = self.args(c)
+        if not c.sp + 32 <= STACKTOP:
+            return 'stack words past the top (review R1-1)'
         if not (a['slot'] % 8 == 0 and (on_caller_stack(c, a['slot'], 24) or in_live(c, a['slot'], 24))):
             return 'slot'
         tr = a['tr']
@@ -672,6 +678,8 @@ class TableSumcheckC(Contract):
             return 'slot and transcript'
         if a['tn'] and not (a['tp'] % 8 == 0 and kept(c, a['tp'], 80 * a['tn'])):
             return 'tables'
+        if a['tn'] and not readable(c, a['tp'], 80 * a['tn']):
+            return 'tables not ReadAtH (review R1-1)'
         ops = [c.emu.peek(a['tp'] + 80 * k + 72) for k in range(a['tn'])]
         if any(o >= 6 for o in ops):
             return 'opcode'
@@ -680,6 +688,8 @@ class TableSumcheckC(Contract):
             return 'heights'
         if a['fn'] and not (a['fp'] % 8 == 0 and kept(c, a['fp'], 24 * a['fn'])):
             return 'forms'
+        if a['fn'] and not readable(c, a['fp'], 24 * a['fn']):
+            return 'forms not ReadAtH (review R1-1)'
         for k in range(a['fn']):
             if not all(block_live(c, b) and b[0] % 8 == 0 for b in forms_blocks(c, a['fp'] + 24 * k)):
                 return 'form blocks'
@@ -695,6 +705,11 @@ class TableSumcheckC(Contract):
         a = self.args(c)
         ops = [c.emu.peek(a['tp'] + 80 * k + 72) for k in range(a['tn'])]
         return a, ops, words(c, a['hp'], a['hn']), c.emu.peek(a['tr'] + 0x148)
+
+    def stream(self, c):
+        """The proof's stream and the transcript's cursor (`TranscriptAtH`: `proof` at 328, `stream_offset` at 336)."""
+        q = c.emu.peek(c.data[0]['tr'] + 328)
+        return es(c, c.emu.peek(q + 8), c.emu.peek(q + 16)), c.emu.peek(c.data[0]['tr'] + 336)
 
     def rows(self, c):
         cap, ptr, ln = words(c, c.regs[10], 3)
@@ -722,6 +737,15 @@ class TableSumcheckC(Contract):
             w = len(row[1][3])
             if WIDTH_SEEN.setdefault(ops[k], w) != w:
                 return 'row %d width' % k
+            if w != TABLE_WIDTHS[ops[k]] + (1 if 'b2-ts-width' in MUT else 0):
+                return 'row %d width %d, TABLE_WIDTHS says %d' % (k, w, TABLE_WIDTHS[ops[k]])
+        stream, off = self.stream(c)
+        cur = off - sum(len(row[1][3]) for row in rows)
+        for k, row in enumerate(rows):
+            w = len(row[1][3])
+            if cur < 0 or row[1][3] != stream[cur:cur + w]:
+                return 'row %d evaluations are not the stream at the cursor' % k
+            cur += w
         return None
 
     def out(self, c, a):

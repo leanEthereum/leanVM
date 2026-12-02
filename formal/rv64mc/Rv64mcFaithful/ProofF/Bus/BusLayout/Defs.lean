@@ -15,7 +15,8 @@
   slice (`UsizeSliceH`, F's) kept by the call (`KeptH`: read after the first allocation; the caller's stack, or an
   empty slice with the dangling pointer `8` for the count side). The blocks `bl`: `a4` of them, `48` bytes apart,
   each `log_rows` word `bl[k].logRows` (nothing else of a block is read), kept by the call (`KeptH`: inside
-  `layout`'s `push`, `pull` or `count` buffer, a block in use), 8-aligned when there is one. `16 (a2 + a4)` at most
+  `layout`'s `push`, `pull` or `count` buffer, a block in use), 8-aligned and readable (`ReadOk`, review R1-2: `KeptH`
+alone places no byte in a window) when there is one. `16 (a2 + a4)` at most
   `isize::MAX` (the sizes' and placements' byte counts are computed without a check).
 
   **`Post`.** The Model's `busLayoutRust fl bl` at `a0`: `framework` and `tables` as `Vec<Placement>` (`PlacementAtH`,
@@ -49,8 +50,8 @@ def BlocksLogRowsAt (m : MachineState) (a : Word) (bl : List BusBlock) : Prop :=
         BitVec.ofNat 64 bl[k].logRows
 
 /-- **The precondition**: nothing owned; the slot 8-aligned on the caller's stack; the framework's sizes `fl`
-(`UsizeSliceH`) and the blocks `bl` (`BlocksLogRowsAt`, `a4` of them), both kept (`KeptH`); the byte counts below
-`isize::MAX`. -/
+(`UsizeSliceH`) and the blocks `bl` (`BlocksLogRowsAt`, `a4` of them), both kept (`KeptH`), the blocks readable
+(`ReadOk`: in a window, outside the callee's stack); the byte counts below `isize::MAX`. -/
 def BusLayoutPre (env : EnvH) (fl : List Nat) (bl : List BusBlock) (live own : List Hole) (_τ : Nat)
     (regs : Reg → Word) (m : MachineState) : Prop :=
   own = [] ∧ (regs .x2).toNat ≤ (regs .x10).toNat ∧
@@ -59,6 +60,7 @@ def BusLayoutPre (env : EnvH) (fl : List Nat) (bl : List BusBlock) (live own : L
     KeptH env live own (regs .x2) (regs .x11) (usizeBytes * fl.length) ∧
     regs .x14 = BitVec.ofNat 64 bl.length ∧ BlocksLogRowsAt m (regs .x13) bl ∧
     KeptH env live own (regs .x2) (regs .x13) (GenF.Layouts.BusBlock.byteSize * bl.length) ∧
+    (bl = [] ∨ ReadOk env (regs .x2) (regs .x13) (GenF.Layouts.BusBlock.byteSize * bl.length)) ∧
     GenF.Layouts.Placement.byteSize * (fl.length + bl.length) ≤ 2 ^ 63 - 1
 
 /-- **The postcondition**: `busLayoutRust fl bl` at `a0`, its placements' buffers `bf` and `bt` new, the live set

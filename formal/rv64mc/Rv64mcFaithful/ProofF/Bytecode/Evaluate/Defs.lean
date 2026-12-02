@@ -7,16 +7,17 @@
   checks the size first (`point.len() < 64` and `len = 2^point.len()`, else `Err(MultilinearSize)` with nothing
   allocated); then calls `eq_kernel` (F's `EqKernelC`) on the low `min(len, 14)` coordinates and on the rest, sums each
   block's members against the low table (`clmul`, F's `ClmulC`, for the word products), weighs the blocks by the high
-  table, frees both tables and writes `Ok`. Scoped: it frees what it allocates and nothing it is given.
+  table, writes `Ok`, then frees both tables. Scoped: it frees what it allocates and nothing it is given.
 
   **Its panic.** `low_weights[i]` is bounds-checked: a position at or past the low table's `2^min(n, 14)` entries,
   in a block the zip with the high table reaches, panics, where the Model's `getD` falls back (`EvaluateFail`; a
   bytecode `Bytecode::new` built has none, which the caller shows from its Model). The stop is `ScopedXTH`'s.
 
-  **`Pre`.** The slot 8-aligned, in a window, on the caller's stack or in a block in use (`SlotH`, F's; written last).
-  The bytecode's 64-byte header readable across the allocations (`ReadAtH`: `verify_bus_balance` passes
-  `layout.bytecode`), `BytecodeAtH` owning `bbs`, each block in use and 8-aligned (its words and positions are read
-  with aligned loads). The point a slice (`ESliceH`) kept by the call (`KeptH`), as `EqKernelC` asks.
+  **`Pre`.** The slot 8-aligned, in a window, on the caller's stack or in a block in use (`SlotH`, F's; `Ok` is
+  stored before both tables are freed, harmless: a free writes only inside its block). The bytecode's 64-byte
+  header readable across the allocations (`ReadAtH`: `verify_bus_balance` passes `layout.bytecode`), `BytecodeAtH`
+  owning `bbs`, each block in use and 8-aligned (its words and positions are read with aligned loads). The
+  point a slice (`ESliceH`) kept by the call (`KeptH`), as `EqKernelC` asks.
 
   **`Post`.** No panic, and the Model's `Result` at the slot (`ResultEAt`); the live set as it was (`ScopedXTH`).
 

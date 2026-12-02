@@ -15,13 +15,14 @@
 
   **Its panics** (`TableSumcheckFail`): `sumcheck`'s (`sumcheckFail`), a row's `next_scalars`' (`nextScalarsFail`),
   and in the terminal, for some table it reaches: `Table::constraints`' column index (`JUMP` with at most 13 columns),
-  `dot`'s length assertions (the constraints against `n_constraints` powers, the forms' values against the form
-  powers: where the Model's `dotRust` fails) and `Form::evaluate`'s column index (`FormFail`, where the Model's
-  `getD` falls back). Each is reached only where every step before it succeeds; the stop is `ContractXTH`'s. The
-  other bounds checks are excluded by `Pre` (each is a fact of the layout `walk` passes): `equality_point[variable]`
-  (`n ≤ |equality_point|`), `weights[index]` (no more heights than tables), `N_CONSTRAINTS[opcode]` and
-  `TABLE_WIDTHS[opcode]` (every opcode below `6`, where the Model's `getD` falls back), `constraint_powers[cursor..]`
-  (the tables' constraints at most the powers), `vec![None; n]`'s `capacity_overflow`.
+  `dot`'s length assertion on the forms' values against the form powers (where the Model's `dotRust` fails; the
+  constraints' against their `n_constraints` powers cannot fail, `TableRust.constraints` giving that many) and
+  `Form::evaluate`'s column index (`FormFail`, where the Model's `getD` falls back). Each is reached only where every
+  step before it succeeds; the stop is `ContractXTH`'s. The other bounds checks are excluded by `Pre` (each is a
+  fact of the layout `walk` passes): `equality_point[variable]` (`n ≤ |equality_point|`), `weights[index]` (no more
+  heights than tables), `N_CONSTRAINTS[opcode]` and `TABLE_WIDTHS[opcode]` (every opcode below `6`, where the
+  Model's `getD` falls back), `constraint_powers[cursor..]` (the tables' constraints at most the powers),
+  `vec![None; n]`'s `capacity_overflow`.
 
   **`Pre`.** Nothing owned. The transcript `t` at word 3, owning `bs`, and the slot (24 bytes, written on every
   exit), as a heap-using transcript method asks (T's `TranscSlotPre`, as `SumcheckC` and `NextScalarsC` ask it of
@@ -29,7 +30,9 @@
   heap and apart from both and from the proof's blocks. Every input slice kept by the call (`KeptH`: each lies
   inside a `Layout` buffer or a caller's vector, blocks in use): the tables' opcode words, the heights
   (`UsizeSliceH`), the bus forms (`FormsAtH`, L's, each block in use and 8-aligned), the three `E` slices
-  (`ESliceH`).
+  (`ESliceH`). The tables and the bus forms also readable where they are placed (`ReadAtH`: on the caller's stack or
+  inside one block in use; review R1-1, `KeptH` alone places no byte in a window), and the four stack words below
+  the stack's top.
 
   **`Post`.** No panic; where `tableSumcheckRust` gives `(rows, t')`, `Ok` with a `Vec<(Vec<E>, Vec<E>)>` of `rows`
   (`RowsAtH`) owning new blocks, the live set those blocks and the entry's, the transcript `t'` at the same address
@@ -42,6 +45,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Bus.Pending
+import Rv64mcFaithful.ProofF.Shared.Repr.Bus
 import Rv64mc.Model.Bus
 
 namespace Rv64mc.ProofF.Bus.TableSumcheck
@@ -81,12 +85,12 @@ def rowsFail : List Model.TableRust → Model.TState → Prop
       ∃ vs t', (Model.TM.nextScalars tb.width).run t = some (vs, t') ∧ rowsFail rest t'
 
 /-- **The terminal's panic**, for some table the terminal's loop reaches (`tables`, `rows` and `bus_forms` zipped;
-the weights are as many as the tables): `JUMP`'s column index, the constraints' `dot` (their count against
-`n_constraints`), a form's column index (`FormFail`), the forms' `dot` (their count against the form powers). -/
+the weights are as many as the tables): `JUMP`'s column index, a form's column index (`FormFail`), the forms' `dot`
+(their count against the form powers). -/
 def termsFail (tables : List Model.TableRust) (rows : List (List E × List E)) (busForms : List (List Form))
     (fps : List E) : Prop :=
   ∃ x ∈ (tables.zip rows).zip busForms,
-    (x.1.1.opcode = 4 ∧ x.1.2.2.length ≤ 13) ∨ (x.1.1.constraints x.1.2.2).length ≠ x.1.1.nConstraints ∨
+    (x.1.1.opcode = 4 ∧ x.1.2.2.length ≤ 13) ∨
       (∃ f ∈ x.2, ∃ tm ∈ f.terms, ∃ i ∈ tm.1, x.1.2.2.length ≤ i) ∨ fps.length ≠ x.2.length
 
 /-- **`table_sumcheck`'s panic**: `sumcheck`'s; else a row's; else, where checked, the terminal's. -/
@@ -115,6 +119,8 @@ def TableSumcheckPre (env : EnvH) (tables : List Model.TableRust) (heights : Lis
     (cps fps eqp : List E) (target : E) (t : Model.TState) (bs : List Hole) (live own : List Hole) (_τ : Nat)
     (regs : Reg → Word) (m : MachineState) : Prop :=
   own = [] ∧
+    -- the four stack words, read after the transcript and the slot are written
+    (regs .x2).toNat + 32 ≤ 0xc0000000 ∧
     -- the slot and the transcript
     TranscSlotPre env live bs (regs .x2) (trAddr regs m) (regs .x10) GenF.Layouts.ResultTableEvaluations.byteSize t m ∧
     -- the tables' opcodes
@@ -122,6 +128,7 @@ def TableSumcheckPre (env : EnvH) (tables : List Model.TableRust) (heights : Lis
     (regs .x11).toNat + GenF.Layouts.Table.byteSize * tables.length < 2 ^ 64 ∧
     (tables = [] ∨ (regs .x11).toNat % 8 = 0 ∧
       KeptH env live [] (regs .x2) (regs .x11) (GenF.Layouts.Table.byteSize * tables.length)) ∧
+    (tables = [] ∨ ReadAtH live (regs .x2) (regs .x11) (GenF.Layouts.Table.byteSize * tables.length)) ∧
     (∀ k (h : k < tables.length), tables[k].opcode < 6 ∧
       m.getMem (regs .x11 + BitVec.ofNat 64 (GenF.Layouts.Table.byteSize * k + GenF.Layouts.Table.opcode)) =
         BitVec.ofNat 64 tables[k].opcode) ∧
@@ -133,6 +140,7 @@ def TableSumcheckPre (env : EnvH) (tables : List Model.TableRust) (heights : Lis
     (regs .x15).toNat + GenF.Layouts.Vec.byteSize * busForms.length < 2 ^ 64 ∧
     (busForms = [] ∨ (regs .x15).toNat % 8 = 0 ∧
       KeptH env live [] (regs .x2) (regs .x15) (GenF.Layouts.Vec.byteSize * busForms.length)) ∧
+    (busForms = [] ∨ ReadAtH live (regs .x2) (regs .x15) (GenF.Layouts.Vec.byteSize * busForms.length)) ∧
     (∀ k (h : k < busForms.length), ∃ bk,
       FormsAtH m (regs .x15 + BitVec.ofNat 64 (GenF.Layouts.Vec.byteSize * k)) busForms[k] bk ∧
         ∀ b ∈ bk, b ∈ live ∧ b.addr % 8 = 0) ∧
