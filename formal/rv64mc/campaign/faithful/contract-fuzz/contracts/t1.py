@@ -1,7 +1,7 @@
 # Wave T1's contracts besides `MemcpyGH` and `MemsetGH` (`mem.py`): `MemmoveGH`, `MemcmpH` (`ProofF/Mem/Defs.lean`)
 # and `KeccakFC` (`ProofF/Hash/KeccakF/Defs.lean`). `MUT` names a deliberate mutation.
 import bcmodel
-from contracts.common import Contract, read_ok, dst_ok, MUT
+from contracts.common import Contract, read_ok, dst_ok, stop_abort, MUT
 from contracts.mem import _edge_bytes
 
 
@@ -111,3 +111,21 @@ class KeccakFC(Contract):
 
     def site(self, c):
         return c.region(c.regs[10], 200)
+
+
+class AbortsH(Contract):
+    """The panic stubs (`Runtime/Panics.lean`): never return; stop only with `a0 = 2`; write at most their stack."""
+    name = 'AbortsH'
+    modules = ('Core.Panicking.Panic', 'Core.Panicking.PanicBoundsCheck', 'Core.Slice.Index.SliceIndexFail',
+               'Core.Result.UnwrapFailed', 'Core.Panicking.AssertFailedInner',
+               'Core.Panicking.PanicConst.PanicConstDivByZero', 'Core.Panicking.AssertFailedUsizeUsize',
+               'Alloc.Vec.VecAnyAny.Remove.AssertFailed', 'Alloc.Vec.VecAnyAny.SplitOff.AssertFailed',
+               'Core.Panicking.PanicNounwindFmt', 'Rustc.RdlAllocErrorHandler', 'Rustc.RustAllocErrorHandler',
+               'Alloc.Alloc.HandleAllocError', 'Core.Panicking.PanicFmt')
+    stops = True
+
+    def post(self, c, r):
+        return 'returned'
+
+    def stop(self, c, x, mem):
+        return stop_abort(c, x)
