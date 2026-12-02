@@ -22,7 +22,7 @@ import Rv64mcFaithful.ProofF.Mem.Memmove.Defs
 
 namespace Rv64mc.ProofF.Mem.Memmove
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.ProofF.Shared
 open Rv64mc.Proof.Runtime.CopyT (bat extractByte_getMem extractByte_shr_or_shl extractByte_load shamt or_eq_add
   and1_zero and2_zero and4_zero ofNat_toNat')
 open Rv64mc.Proof.Runtime.MoveT (Regs Regs.upd toNat_dec extractByte_zext_getByte slot_addr)
@@ -48,11 +48,11 @@ def SInv (env : EnvH) (ret top : Word) (regs : Reg → Word) (m : MachineState) 
 
 /-- The suffix, a byte at a time from its end. -/
 theorem loopS_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) :
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) :
     ∀ c r M, SInv env ret top regs m c r M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 350, ret, top⟩ :: rest, r, M⟩ := by
   refine Total.loop (I := rvIsa) (SInv env ret top regs m) fun c r M ⟨hR, hI, h17, h14, h11, hc0, hcn⟩ ih => ?_
-  fx_facts F hI
+  copy_facts F hI.1.1
   have hx2 := hR.2.1
   have hv : extractByte ((M.getByte (r .x14)).zeroExtend 64) 0 = bat m ((regs .x11).toNat + (c - 1)) := by
     rw [extractByte_zext_getByte, show (r .x14).toNat = (regs .x11).toNat + (c - 1) by omega]
@@ -62,30 +62,30 @@ theorem loopS_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs
   have h14' : (r .x14 + 0xffffffffffffffff#64).toNat = (r .x14).toNat - 1 := toNat_dec (by omega)
   have hI0 : BInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m M (c - 1 + 1) := by
     rwa [Nat.sub_add_cancel hc0]
-  have hI' := hI0.byte F.toFx h17' (by omega) hv
+  have hI' := hI0.byte F.toCopyFx h17' (by omega) hv
   rv_symTH hp stop [492] with [hx2]
   · have hc' := BitVec.lt_def.1 hc
     rw [h17'] at hc'
     refine ih (c - 1) _ _ (by omega) ⟨by regs_ok hR, hI', ?_, ?_, ?_, by omega, by omega⟩ <;> tnorm <;> omega
   · have hc' := BitVec.le_def.1 hc
     rw [h17'] at hc'
-    refine ret_ok hp F.toFx hk hsp (by regs_ok hR) (BInv.toF ?_)
+    refine ret_ok hp F.toCopyFx hk hsp (by regs_ok hR) (BInv.toF ?_)
     rwa [show c - 1 = 0 by omega] at hI'
 
 /-- The suffix, `c` bytes, from its end: `x17` and `x14` one past the destination's and the source's. -/
 theorem sfx_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) {c : Nat} {r : Reg → Word} {M : MachineState}
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) {c : Nat} {r : Reg → Word} {M : MachineState}
     (hR : Regs ret top regs r) (hI : BInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m M c)
     (h17 : (r .x17).toNat = (regs .x10).toNat + c) (h14 : (r .x14).toNat = (regs .x11).toNat + c)
     (h12 : (r .x12).toNat = c) (hcn : c ≤ (regs .x12).toNat) :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 344, ret, top⟩ :: rest, r, M⟩ := by
-  fx_facts F hI
+  copy_facts F hI.1.1
   have hx2 := hR.2.1
   have h11 : (r .x17 - r .x12).toNat = (regs .x10).toNat := by rw [BitVec.toNat_sub]; omega
   rv_symTH hp stop [350, 492] with [hx2]
   · have hc' := BitVec.le_def.1 hc
     rw [h11] at hc'
-    refine ret_ok hp F.toFx hk hsp (by regs_ok hR) (BInv.toF ?_)
+    refine ret_ok hp F.toCopyFx hk hsp (by regs_ok hR) (BInv.toF ?_)
     rwa [show c = 0 by omega] at hI
   · have hc' := BitVec.lt_def.1 hc
     rw [h11] at hc'
@@ -121,13 +121,13 @@ scoped macro "mid_ok " hm:term : tactic => `(tactic| ((repeat (apply Mid.upd _ (
 
 /-- After the doublewords: the suffix, `jw % 8` bytes. -/
 theorem after_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw : Nat} {r : Reg → Word} {M : MachineState}
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw : Nat} {r : Reg → Word} {M : MachineState}
     (hR : Regs ret top regs r) (hM : Mid regs r jw)
     (hI : BInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m M (jw % 8)) :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 338, ret, top⟩ :: rest, r, M⟩ := by
   obtain ⟨h13, h14, h15, h16, hd8, hj8, hjn⟩ := hM
   have hdn := F.dn
-  have hsw := F.sbytes
+  have hsw := F.swin
   have hx2 := hR.2.1
   have hw : (BitVec.ofNat 64 (jw - jw % 8)).toNat = jw - jw % 8 := by rw [BitVec.toNat_ofNat]; omega
   have hA : (r .x13 + r .x16).toNat = (regs .x10).toNat + jw % 8 := by rw [h16, toNat_add_neg (by omega)]; omega
@@ -148,12 +148,12 @@ def GInv (env : EnvH) (ret top : Word) (regs : Reg → Word) (m : MachineState) 
 set_option maxHeartbeats 780000 in -- one executor run: the loop body and its exit
 /-- The doublewords of a source as aligned as the destination, from the end. -/
 theorem loopG_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) (jw : Nat) :
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) (jw : Nat) :
     ∀ j r M, GInv env ret top regs m jw j r M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 212, ret, top⟩ :: rest, r, M⟩ := by
   refine Total.loop (I := rvIsa) (GInv env ret top regs m jw)
     fun j r M ⟨hR, hM, hI, h12, h11, h7, hj0, hjw, hj8, hs8⟩ ih => ?_
-  fx_facts F hI
+  copy_facts F hI.1.1
   have hx2 := hR.2.1
   have hM' := hM
   obtain ⟨h13, h14, h15, h16, hd8, hjw8, hjn⟩ := hM'
@@ -168,7 +168,7 @@ theorem loopG_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs
     rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega
   have hI0 : BInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m M (j - 8 + 8) := by
     rwa [Nat.sub_add_cancel (by omega)]
-  have hI' := hI0.word F.toFx h12' (by omega) (by omega) hv
+  have hI' := hI0.word F.toCopyFx h12' (by omega) (by omega) hv
   rv_symTH hp stop [338] with [hx2]
   · have hc' := BitVec.lt_def.1 hc
     rw [h12', h7] at hc'
@@ -184,13 +184,13 @@ theorem loopG_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs
 
 /-- The doublewords of a source as aligned as the destination. -/
 theorem alB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw : Nat} {r : Reg → Word} {M : MachineState}
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw : Nat} {r : Reg → Word} {M : MachineState}
     (hR : Regs ret top regs r) (hM : Mid regs r jw)
     (hI : BInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m M jw)
     (h7 : (r .x7).toNat = (regs .x10).toNat + jw % 8) (h11 : (r .x11).toNat = (regs .x11).toNat)
     (hs8 : ((regs .x11).toNat + jw) % 8 = 0) :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 204, ret, top⟩ :: rest, r, M⟩ := by
-  fx_facts F hI
+  copy_facts F hI.1.1
   have hx2 := hR.2.1
   have hM' := hM
   obtain ⟨h13, h14, h15, h16, hd8, hjw8, hjn⟩ := hM'
@@ -209,7 +209,7 @@ theorem alB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .
 /-- The destination's first doubleword, from the scratch doubleword (the bytes from `o` on, the source's from
     `jw % 8`) and `x28` (the first `o` bytes of the source doubleword after them). -/
 theorem lastB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o : Nat} {r : Reg → Word} {M : MachineState}
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o : Nat} {r : Reg → Word} {M : MachineState}
     (hR : Regs ret top regs r) (hM : Mid regs r jw)
     (hI : BInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m M (jw % 8 + 8))
     (ho1 : 0 < o) (ho8 : o < 8) (h11 : (r .x11).toNat = (regs .x10).toNat + jw % 8 + 8)
@@ -217,7 +217,7 @@ theorem lastB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs
     (hP : ∀ t, t < o → extractByte (r .x28) t = bat m ((regs .x11).toNat + jw % 8 + 8 - o + t))
     (hS : ∀ t, o ≤ t → t < 8 → bat M (top.toNat - 16 + t) = bat m ((regs .x11).toNat + jw % 8 - o + t)) :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 324, ret, top⟩ :: rest, r, M⟩ := by
-  fx_facts F hI
+  copy_facts F hI.1.1
   have hx2 := hR.2.1
   have hs16 := slot_addr hx2 (by omega)
   have hM' := hM
@@ -232,16 +232,16 @@ theorem lastB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs
     · rw [hP _ (by omega)]; congr 1; omega
   have h11' : (r .x11 + 0xfffffffffffffff8#64).toNat = (regs .x10).toNat + jw % 8 := by
     rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega
-  have hI' := hI.word F.toFx h11' (by omega) (by omega) hv
+  have hI' := hI.word F.toCopyFx h11' (by omega) (by omega) hv
   rv_symTH hp stop [325] with [hx2]
-  refine slot_load (r .x2) hp rfl (by tnorm) hW (by omega) (by omega) (by omega) ?_
+  refine slot_load (r .x2) hp (by body_at) (by tnorm) hW (by omega) (by omega) (by omega) ?_
   rv_symTH hp stop [338]
   exact after_ok hp F hk hsp (jw := jw) (by regs_ok hR) (by mid_ok hM) hI'
 
 set_option maxHeartbeats 350000 in -- one executor run and the word into the scratch doubleword
 /-- `load_aligned_end_partial`'s word: the last four bytes into the scratch doubleword, `c` copied before them. -/
 theorem endWordB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o c : Nat} {r : Reg → Word}
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o c : Nat} {r : Reg → Word}
     {M : MachineState} (hR : Regs ret top regs r) (hM : Mid regs r jw)
     (hI : BInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m M (jw % 8 + 8))
     (ho1 : 0 < o) (ho8 : o < 8) (hso : ((regs .x11).toNat + jw) % 8 = o)
@@ -252,7 +252,7 @@ theorem endWordB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (r
     (hS : ∀ t, o ≤ t → t < o + c → bat M (top.toNat - 16 + t) = bat m ((regs .x11).toNat + jw % 8 - o + t))
     (hc4 : o + c + 4 = 8) :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 316, ret, top⟩ :: rest, r, M⟩ := by
-  fx_facts F hI
+  copy_facts F hI.1.1
   have hx2 := hR.2.1
   have hM' := hM
   obtain ⟨h13, h14, h15, h16, hd8, hjw8, hjn⟩ := hM'
@@ -261,15 +261,15 @@ theorem endWordB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (r
   have hX : (r .x17 + r .x12).toNat = top.toNat - 16 + (o + c) := by rw [BitVec.toNat_add]; omega
   clear hdw h13 h14 h15 h16 hd8
   obtain ⟨hI', hS'⟩ := bslot_copy_from (w := .b4) (lo := o) (i := o + c) (B := (regs .x11).toNat + jw % 8 - o)
-    (X := r .x17 + r .x12) (v := (UnOp.sext .b4).eval (Tactic.loadVal .b4 M (r .x6 + r .x12))) hI F.toFx hS hX
+    (X := r .x17 + r .x12) (v := (UnOp.sext .b4).eval (Tactic.loadVal .b4 M (r .x6 + r .x12))) hI F.toCopyFx hS hX
     (by rw [hX, hb4]; omega) (by rw [hb4]; omega) (fun u hu => by
       have := extractByte_load (M := M) (x := r .x6 + r .x12) (u := u) true (by rw [hA, hb4]; omega) hu
       simp only [↓reduceIte] at this
       rw [this, hA]
       exact (F.read hI (by omega) (by omega) (by omega)).trans (by congr 1; omega))
   rv_symTH hp stop [323] with [hx2]
-  refine slot_store (r .x17 + r .x12) ((UnOp.sext .b4).eval (Tactic.loadVal .b4 M (r .x6 + r .x12))) hp rfl
-    (by tnorm) rfl hW hcode (by omega) (by rw [hX, hb4]; omega)
+  refine slot_store (r .x17 + r .x12) ((UnOp.sext .b4).eval (Tactic.loadVal .b4 M (r .x6 + r .x12))) hp
+    (by body_at) (by tnorm) (by rfl) hW hcode (by omega) (by rw [hX, hb4]; omega)
     (by rw [hX, hb4]; omega) ?_
   refine lastB_ok hp F hk hsp (jw := jw) (o := o) (by regs_ok hR) (by mid_ok hM) hI' ho1 ho8 ?_ ?_ ?_ ?_
   any_goals (tnorm; assumption)
@@ -277,7 +277,7 @@ theorem endWordB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (r
 
 /-- `load_aligned_end_partial` at its word: `x5 = 8 - o`, its bits below 4 copied. -/
 theorem endBit2B_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o c : Nat} {r : Reg → Word}
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o c : Nat} {r : Reg → Word}
     {M : MachineState} (hR : Regs ret top regs r) (hM : Mid regs r jw)
     (hI : BInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m M (jw % 8 + 8))
     (ho1 : 0 < o) (ho8 : o < 8) (hso : ((regs .x11).toNat + jw) % 8 = o)

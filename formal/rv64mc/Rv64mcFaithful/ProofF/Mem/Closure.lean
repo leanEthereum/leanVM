@@ -2,9 +2,10 @@
   Rv64mcFaithful.ProofF.Mem.Closure
 
   **Wave T1's closure at the faithful image**: the C wrappers `memcpy` and `memmove` meet `MemcpyGH` and
-  `MemmoveGH` (through `compiler_builtins`' bodies), so `MemcpyH`; with them the allocator's contracts (`alloc_image_m`) lose their
-  `MemcpyH` premise, `keccak_f` meets `KeccakFC` from environment facts only, and `Bytecode::new`'s exact-stop
-  contract (`newContractT_image`) needs only `KeccakH` (wave T2) besides environment facts.
+  `MemmoveGH` (through `compiler_builtins`' bodies), so `MemcpyH`; with them the allocator's contracts
+  (`alloc_image_m`) lose their `MemcpyH` premise, `keccak_f` meets `KeccakFC` from environment facts only, and
+  `Bytecode::new`'s exact-stop contract (`newContractT_image`) needs only `KeccakH` (wave T2) besides environment
+  facts.
 
   The environment facts: the heap's end 8-aligned (`AllocEnv.image`'s), the stack limit 8-aligned (the image's
   `0xb0000000`), `keccak_f`'s tables (`KeccakFData`), and `Bytecode::new`'s `hae`, `htag0`, `htag1`.

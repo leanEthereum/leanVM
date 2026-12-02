@@ -1,7 +1,7 @@
 /-
   Rv64mcFaithful.ProofF.Mem.Memcpy
 
-  **`compiler_builtins::mem::memcpy` is total against `MemcpyGH`** (`BytecodeNew/Cut.lean`) on any program holding
+  **`compiler_builtins::mem::memcpy` is total against `MemcpyGH`** (`Shared/Contracts/Mem.lean`) on any program holding
   its template: from a readable source and a destination in the heap or the caller's stack, the two ranges apart, it
   returns with the `n` bytes copied, every other byte outside its stack kept, writing only its 16-byte frame and the
   destination's doublewords, every load and store in a window. Below 16 bytes it copies a byte at a time (`loopD_ok`);
@@ -18,9 +18,8 @@ import Rv64mcFaithful.ProofF.Mem.Memcpy.Words
 
 namespace Rv64mc.ProofF.Mem.Memcpy
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Tactic
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Tactic Rv64mc.ProofF.Shared
 open Rv64mc.Proof.Runtime.CopyT (toNat_neg_and7)
-open Rv64mc.ProofF.BytecodeNew (ReadOk DstOk MemcpyGH)
 open Rv64mc.GenF.CompilerBuiltins.Mem.Memcpy (Link tmpl)
 
 /-- **The entry's facts** of a nonempty copy, from `MemcpyGH`'s precondition. -/
@@ -33,7 +32,7 @@ theorem fx_of {env : EnvH} {top dst src : Word} {n need : Nat} {m : MachineState
     rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (lt_of_le_of_lt (Nat.div_mul_le_self _ 8) src.isLt)
   have hw' := inWindow_iff.1 hw
   rw [hS] at hw'
-  refine ⟨hwin, by omega, hal, by omega, hoff, hD.resolve_left hn0, hdisj⟩
+  exact ⟨⟨hwin, by omega, hal, by omega, hoff, hD.resolve_left hn0⟩, hdisj⟩
 
 /-- **`memcpy` is total**, with any stack of at least its 16-byte frame. -/
 theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link}
@@ -43,8 +42,8 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link}
   have hR0 : Regs ret top regs (updReg regs .x2 (regs .x2 + 0xfffffffffffffff0#64)) := by
     refine ⟨by simp [updReg_apply, hra], ?_⟩
     simp [AbiRegs, updReg_apply, hsp]
-  have hI0 : Inv env top (regs .x10) (regs .x11) (regs .x12).toNat m m 0 := Inv.start hst
-  have hk' : Cont env p Q ret top rest regs m := hk
+  have hI0 : CopyInv env top (regs .x10) (regs .x11) (regs .x12).toNat m m 0 := CopyInv.start hst
+  have hk' : CopyCont env p Q ret top rest regs m := hk
   clear hk
   have h16 : (16#64 : Word).toNat = 16 := rfl
   by_cases hn0 : (regs .x12).toNat = 0

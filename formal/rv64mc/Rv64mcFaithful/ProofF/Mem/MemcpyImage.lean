@@ -15,7 +15,7 @@ import Rv64mc.GenF.Link.Misc
 namespace Rv64mc.ProofF.Mem.Memcpy
 
 open MachineChecked.RiscV.Lift
-open Rv64mc.ProofF.BytecodeNew (MemcpyGH)
+open Rv64mc.ProofF.Shared (MemcpyGH)
 
 /-- **`compiler_builtins::mem::memcpy` of the faithful image is total**, in every environment. -/
 theorem builtins_image (env : EnvH) {need : Nat} (hneed : 16 ≤ need) :

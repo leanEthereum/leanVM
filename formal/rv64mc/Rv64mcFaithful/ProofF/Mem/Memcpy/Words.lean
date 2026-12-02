@@ -19,7 +19,7 @@ import Rv64mcFaithful.ProofF.Mem.Memcpy.Aligned
 
 namespace Rv64mc.ProofF.Mem.Memcpy
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Tactic
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Tactic Rv64mc.ProofF.Shared
 open Rv64mc.Proof.Runtime.CopyT (bat toNat_and_not7)
 open Rv64mc.GenF.CompilerBuiltins.Mem.Memcpy (Link tmpl)
 
@@ -28,8 +28,8 @@ variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State r
 
 /-- With the destination aligned after `j` bytes: the doublewords, by the source's alignment. -/
 theorem words_ok (hp : p[i]? = some (tmpl L)) (F : Fx env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) {j : Nat} {r : Reg → Word} {M : MachineState}
-    (hR : Regs ret top regs r) (hI : Inv env top (regs .x10) (regs .x11) (regs .x12).toNat m M j)
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) {j : Nat} {r : Reg → Word} {M : MachineState}
+    (hR : Regs ret top regs r) (hI : CopyInv env top (regs .x10) (regs .x11) (regs .x12).toNat m M j)
     (h13 : (r .x13).toNat = j) (h14 : (r .x14).toNat = (regs .x10).toNat + j) (ha14 : (r .x14).toNat % 8 = 0)
     (hj : j ≤ 7) (hn : 16 ≤ (regs .x12).toNat) (h11 : r .x11 = regs .x11) (h12 : r .x12 = regs .x12) :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 32, ret, top⟩ :: rest, r, M⟩ := by
@@ -63,23 +63,24 @@ theorem words_ok (hp : p[i]? = some (tmpl L)) (F : Fx env top (regs .x10) (regs 
 /-- The bytes up to the destination's first 8-byte boundary, `mis` of them, at the loop's head with `c` left. -/
 def AInv (env : EnvH) (ret top : Word) (regs : Reg → Word) (m : MachineState) (mis c : Nat) (r : Reg → Word)
     (M : MachineState) : Prop :=
-  Regs ret top regs r ∧ Inv env top (regs .x10) (regs .x11) (regs .x12).toNat m M (mis - c) ∧ (r .x15).toNat = c ∧
+  Regs ret top regs r ∧ CopyInv env top (regs .x10) (regs .x11) (regs .x12).toNat m M (mis - c) ∧ (r .x15).toNat = c ∧
     0 < c ∧ c ≤ mis ∧ (r .x16).toNat = (regs .x10).toNat + (mis - c) ∧
     (r .x17).toNat = (regs .x11).toNat + (mis - c) ∧ (r .x13).toNat = mis ∧ (r .x14).toNat = (regs .x10).toNat + mis ∧
     (r .x14).toNat % 8 = 0 ∧ mis ≤ 7 ∧ 16 ≤ (regs .x12).toNat ∧ r .x11 = regs .x11 ∧ r .x12 = regs .x12
 
 /-- The bytes up to the destination's first 8-byte boundary. -/
 theorem loopA_ok (hp : p[i]? = some (tmpl L)) (F : Fx env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) (mis : Nat) :
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) (mis : Nat) :
     ∀ c r M, AInv env ret top regs m mis c r M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 20, ret, top⟩ :: rest, r, M⟩ := by
   refine Total.loop (I := rvIsa) (AInv env ret top regs m mis)
     fun c r M ⟨hR, hI, h15, hc0, hcm, h16, h17, h13, h14, ha14, hm7, hn, h11, h12⟩ ih => ?_
-  fx_facts F hI
+  copy_facts F hI.1
+  have hN := F.nums
   have hv : extractByte ((M.getByte (r .x17)).zeroExtend 64) 0 =
       bat m ((regs .x11).toNat + (mis - c)) := by
-    rw [extractByte_zext_getByte, h17]; exact hI.read F (by omega) (by omega) (by omega)
-  have hI' := hI.byte F (x := r .x16) h16 (by omega) hv
+    rw [extractByte_zext_getByte, h17]; exact F.read hI (by omega) (by omega) (by omega)
+  have hI' := hI.byte F.toCopyFx (x := r .x16) h16 (by omega) hv
   have h15' := toNat_dec (a := r .x15) (by omega)
   clear hv
   hide hG := [hR, hI, F, hk, hN, ih, hI', h15, h13, h14, ha14, h11, h12]

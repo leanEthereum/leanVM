@@ -1,12 +1,12 @@
 /-
   Rv64mcFaithful.ProofF.Mem.Memmove
 
-  **`compiler_builtins`' `memmove` meets `MemmoveGH`** (`Mem/Defs.lean`) on any program holding its template: it
-  saves `s0` in its 16-byte frame, then copies forward when `dst - src` (wrapping) is at least `n` (`Memmove/Fwd.lean`'s
-  `fwd_ok`) and backward otherwise (`Memmove/Bwd.lean`'s `bwd_ok`), and returns with `[dst, dst + n)` holding what
-  `[src, src + n)` held at the entry, every other byte outside its stack kept. The direction keeps the ranges'
-  overlap harmless: forward, no destination byte is a source byte at or after it (`FxF`); backward, none is one
-  before it (`FxB`).
+  **`compiler_builtins`' `memmove` meets `MemmoveGH`** (`Shared/Contracts/Mem.lean`) on any program holding its
+  template: it saves `s0` in its 16-byte frame, then copies forward when `dst - src` (wrapping) is at least `n`
+  (`Memmove/Fwd.lean`'s `fwd_ok`) and backward otherwise (`Memmove/Bwd.lean`'s `bwd_ok`), and returns with
+  `[dst, dst + n)` holding what `[src, src + n)` held at the entry, every other byte outside its stack kept. The
+  direction keeps the ranges' overlap harmless: forward, no destination byte is a source byte at or after it
+  (`FxF`); backward, none is one before it (`FxB`).
 
   ## Main results
 
@@ -19,22 +19,21 @@ import Rv64mcFaithful.ProofF.Mem.Memmove.Bwd
 
 namespace Rv64mc.ProofF.Mem.Memmove
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.ProofF.Shared
 open Rv64mc.Proof.Runtime.MoveT (Regs Regs.upd)
 open scoped Rv64mc.Proof.Runtime.MoveT
-open Rv64mc.ProofF.BytecodeNew (ReadOk DstOk)
 open Rv64mc.GenF.CompilerBuiltins.Mem.Memmove (Link tmpl)
 
 /-- The entry's facts, from `MemmoveGH`'s precondition, at least one byte. -/
 theorem fx_of {env : EnvH} {top dst src : Word} {n : Nat} {m : MachineState} (hW : WindowsH env top m)
     (hroom : env.stackLimit.toNat + 16 ≤ top.toNat) (hal : top.toNat % 16 = 0) (hn : n ≠ 0)
-    (hrd : ReadOk env top src n) (hds : DstOk env top dst n) : Fx env top dst src n m := by
+    (hrd : ReadOk env top src n) (hds : DstOk env top dst n) : CopyFx env top dst src n m := by
   rcases hrd with h | ⟨hw, hso⟩
   · exact absurd h hn
   rcases hds with h | hd
   · exact absurd h hn
   rw [inWindow_iff, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := src.isLt; omega)] at hw
-  exact ⟨hW, hroom, hal, by omega, hd, by omega, hso⟩
+  exact ⟨hW, hroom, hal, by omega, hso, hd⟩
 
 /-- **`memmove` meets `MemmoveGH`**, with at least its 16-byte frame. -/
 theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link}
@@ -49,7 +48,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link}
   have hIF : FInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m
       (Tactic.storeMem .b8 m (regs .x2 + 0xfffffffffffffff8#64) (regs .x8)) 0 := by
     rw [h8]; exact FInv.start hroom hal hst
-  have hk' : Cont env p Q ret top rest regs m := hk
+  have hk' : CopyCont env p Q ret top rest regs m := hk
   have hs8 : (regs .x2 + 0xfffffffffffffff8#64).toNat = top.toNat - 8 := by
     rw [hsp]; exact Rv64mc.Proof.Runtime.MoveT.toNat_top8 (by omega)
   clear hk

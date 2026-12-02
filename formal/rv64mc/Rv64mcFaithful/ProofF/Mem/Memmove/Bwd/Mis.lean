@@ -22,7 +22,7 @@ import Rv64mcFaithful.ProofF.Mem.Memmove.Bwd.End
 
 namespace Rv64mc.ProofF.Mem.Memmove
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.ProofF.Shared
 open Rv64mc.Proof.Runtime.CopyT (bat extractByte_getMem extractByte_shr_or_shl extractByte_load shamt or_eq_add
   and1_zero and2_zero and4_zero toNat_shl3)
 open Rv64mc.Proof.Runtime.MoveT (Regs Regs.upd slot_addr toNat_top8)
@@ -47,14 +47,14 @@ def HInv (env : EnvH) (ret top : Word) (regs : Reg → Word) (m : MachineState) 
 set_option maxHeartbeats 600000 in -- one executor run: the loop body, its load and store stepped by hand
 /-- The doublewords of a misaligned source, from the end, each reassembled from two source doublewords. -/
 theorem loopH_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o nt : Nat} (ho1 : 0 < o) (ho8 : o < 8)
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o nt : Nat} (ho1 : 0 < o) (ho8 : o < 8)
     (hso : ((regs .x11).toNat + jw) % 8 = o) :
     ∀ j r M, HInv env ret top regs m jw o nt j r M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 90, ret, top⟩ :: rest, r, M⟩ := by
   refine Total.loop (I := rvIsa) (HInv env ret top regs m jw o nt)
     fun j r M hH ih => ?_
   obtain ⟨hR, hM, hI, h29, h17, -, hnt, hP, h30, h7, h12, h6, hj0, hjw, hj8⟩ := id hH
-  fx_facts F hI
+  copy_facts F hI.1.1
   have hx2 := hR.2.1
   have hM' := hM
   obtain ⟨h13, h14, h15, h16, hd8, hjw8, hjn⟩ := hM'
@@ -86,7 +86,7 @@ theorem loopH_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs
     · rw [hP _ (by omega)]; exact bat_eq (by omega)
   have hI0 : BInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m M (j - 8 + 8) := by
     rwa [Nat.sub_add_cancel (by omega)]
-  have hI' := hI0.word F.toFx hD (by omega) (by omega) hv
+  have hI' := hI0.word F.toCopyFx hD (by omega) (by omega) hv
   have h5 : True → r .x5 = 0#64 - BitVec.ofNat 64 nt := fun _ => hH.2.2.2.2.2.1
   have hcur' : True → _ := fun _ => hcur
   clear hI0 hH hv hcur
@@ -137,7 +137,7 @@ theorem loopH_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs
 /-- After `load_aligned_partial`: the scratch doubleword holds the source's `o` bytes up to its `jw`-th; to the
     loop over the destination's doublewords, or with one doubleword only, to its last. -/
 theorem prevB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o nt : Nat} {r : Reg → Word}
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o nt : Nat} {r : Reg → Word}
     {M : MachineState} (hR : Regs ret top regs r) (hM : Mid regs r jw)
     (hI : BInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m M jw)
     (ho1 : 0 < o) (ho8 : o < 8) (hso : ((regs .x11).toNat + jw) % 8 = o)
@@ -148,7 +148,7 @@ theorem prevB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs
     (hS : ∀ t, t < o → bat M (top.toNat - 16 + t) = bat m ((regs .x11).toNat + jw - o + t)) {pc : Nat}
     (hpc : pc = 74 ∨ pc = 278) :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, pc, ret, top⟩ :: rest, r, M⟩ := by
-  fx_facts F hI
+  copy_facts F hI.1.1
   have hx2 := hR.2.1
   have hs16 := slot_addr hx2 (by omega)
   have hM' := hM
@@ -167,7 +167,7 @@ theorem prevB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs
   clear hR hM h16 h14 h15
   rcases hpc with rfl | rfl
   · rv_symTH hp stop [75] with [hx2]
-    refine slot_load (r .x2) hp rfl (by tnorm) hW (by omega) (by omega) (by omega) ?_
+    refine slot_load (r .x2) hp (by body_at) (by tnorm) hW (by omega) (by omega) (by omega) ?_
     rv_symTH hp stop [90, 288] through [82]
     · have hc' := BitVec.le_def.1 hc
       rw [h30] at hc'
@@ -198,7 +198,7 @@ theorem prevB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs
       · tnorm; exact s2
       · tnorm; exact h6
   · rv_symTH hp stop [279] with [hx2]
-    refine slot_load (r .x2) hp rfl (by tnorm) hW (by omega) (by omega) (by omega) ?_
+    refine slot_load (r .x2) hp (by body_at) (by tnorm) hW (by omega) (by omega) (by omega) ?_
     rv_symTH hp stop [90, 288] through [82]
     · have hc' := BitVec.lt_def.1 hc
       rw [h30] at hc'
@@ -231,7 +231,7 @@ theorem prevB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs
 
 /-- The last byte of `load_aligned_partial`, at `x28 = o - 1`. -/
 theorem lastByteB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o nt : Nat} {r : Reg → Word}
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o nt : Nat} {r : Reg → Word}
     {M : MachineState} (hR : Regs ret top regs r) (hM : Mid regs r jw)
     (hI : BInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m M jw)
     (ho1 : 0 < o) (ho8 : o < 8) (hso : ((regs .x11).toNat + jw) % 8 = o)
@@ -242,7 +242,7 @@ theorem lastByteB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (
     (h28 : (r .x28).toNat + 1 = o)
     (hS : ∀ t, t < o - 1 → bat M (top.toNat - 16 + t) = bat m ((regs .x11).toNat + jw - o + t)) :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 268, ret, top⟩ :: rest, r, M⟩ := by
-  fx_facts F hI
+  copy_facts F hI.1.1
   have hx2 := hR.2.1
   have hs16 := slot_addr hx2 (by omega)
   have hb1 : Width.b1.bytes = 1 := rfl
@@ -252,7 +252,7 @@ theorem lastByteB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (
   have hXn : (r .x2 + r .x28).toNat = top.toNat - 16 + (o - 1) := by rw [BitVec.toNat_add, hs16]; omega
   have hY : (r .x29 + r .x28).toNat = (regs .x11).toNat + jw - o + (o - 1) := by rw [BitVec.toNat_add]; omega
   obtain ⟨hI', hS'⟩ := bslot_copy_from (w := .b1) (lo := 0) (i := o - 1) (B := (regs .x11).toNat + jw - o)
-    (X := r .x2 + r .x28) (v := Tactic.loadVal .b1 M (r .x29 + r .x28)) hI F.toFx (fun t _ ht => hS t ht) hXn
+    (X := r .x2 + r .x28) (v := Tactic.loadVal .b1 M (r .x29 + r .x28)) hI F.toCopyFx (fun t _ ht => hS t ht) hXn
     (by rw [hXn]; exact Nat.mod_one _) (by rw [hb1]; omega) (fun u hu => by
       have := extractByte_load (M := M) (x := r .x29 + r .x28) (u := u) false (Nat.mod_one _) hu
       simp only [Bool.false_eq_true, ↓reduceIte] at this
@@ -264,8 +264,8 @@ theorem lastByteB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (
   have hM'' : True → Mid regs r jw := fun _ => hM
   clear hR hM
   rv_symTH hp stop [277] with [hx2]
-  refine slot_store (r .x2 + r .x28) (Tactic.loadVal .b1 M (r .x29 + r .x28)) hp rfl (by tnorm; exact hor)
-    rfl hW hcode (by omega) (by rw [hXn, hb1]; omega) (by rw [hXn]; exact Nat.mod_one _) ?_
+  refine slot_store (r .x2 + r .x28) (Tactic.loadVal .b1 M (r .x29 + r .x28)) hp (by body_at)
+    (by tnorm; exact hor) (by rfl) hW hcode (by omega) (by rw [hXn, hb1]; omega) (by rw [hXn]; exact Nat.mod_one _) ?_
   have hR := hR' trivial
   have hM := hM'' trivial
   refine prevB_ok hp F hk hsp (jw := jw) (o := o) (nt := nt) (by regs_ok hR) (by mid_ok hM) hI' ho1 ho8 hso
@@ -276,7 +276,7 @@ theorem lastByteB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (
 /-- `load_aligned_partial` at its last chunk, at either of its two copies: a byte if `o` is odd, the bytes below
 `o`'s low bit copied. -/
 theorem bit0B_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o nt : Nat} {r : Reg → Word}
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o nt : Nat} {r : Reg → Word}
     {M : MachineState} (hR : Regs ret top regs r) (hM : Mid regs r jw)
     (hI : BInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m M jw)
     (ho1 : 0 < o) (ho8 : o < 8) (hso : ((regs .x11).toNat + jw) % 8 = o)
@@ -306,7 +306,7 @@ theorem bit0B_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs
 /-- `load_aligned_partial`'s halfword, at its store: the two bytes after the `c` copied (`c` four if `o` is at least
 4), then the byte or not. -/
 theorem halfStB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o nt c : Nat} {r : Reg → Word}
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o nt c : Nat} {r : Reg → Word}
     {M : MachineState} (hR : Regs ret top regs r) (hM : Mid regs r jw)
     (hI : BInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m M jw)
     (ho1 : 0 < o) (ho8 : o < 8) (hso : ((regs .x11).toNat + jw) % 8 = o)
@@ -319,13 +319,13 @@ theorem halfStB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (re
     (hS : ∀ t, t < c → bat M (top.toNat - 16 + t) = bat m ((regs .x11).toNat + jw - o + t))
     (hc4 : c = o / 4 * 4) (hb1 : o % 4 / 2 = 1) :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 261, ret, top⟩ :: rest, r, M⟩ := by
-  fx_facts F hI
+  copy_facts F hI.1.1
   have hx2 := hR.2.1
   have hb2 : Width.b2.bytes = 2 := rfl
   obtain ⟨hI', hS'⟩ := bslot_copy_from (w := .b2) (lo := 0) (i := c) (B := (regs .x11).toNat + jw - o)
-    (X := r .x31) (v := r .x30) hI F.toFx (fun t _ ht => hS t ht) h31 (by rw [h31, hb2]; omega)
+    (X := r .x31) (v := r .x30) hI F.toCopyFx (fun t _ ht => hS t ht) h31 (by rw [h31, hb2]; omega)
     (by rw [hb2]; omega) hv
-  refine slot_store (r .x31) (r .x30) hp rfl (by tnorm) rfl hW hcode
+  refine slot_store (r .x31) (r .x30) hp (by body_at) (by tnorm) (by rfl) hW hcode
     (by omega) (by rw [h31, hb2]; omega) (by rw [h31, hb2]; omega) ?_
   have hX28 := toNat_sext4_add (k := 2) h28 (by omega)
   rv_symTH hp stop [264] with [hx2]
@@ -335,7 +335,7 @@ theorem halfStB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (re
 
 /-- `load_aligned_partial`'s halfword: `x28 = c` bytes copied, `o`'s bit 1 set. -/
 theorem halfMB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o nt c : Nat} {r : Reg → Word}
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o nt c : Nat} {r : Reg → Word}
     {M : MachineState} (hR : Regs ret top regs r) (hM : Mid regs r jw)
     (hI : BInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m M jw)
     (ho1 : 0 < o) (ho8 : o < 8) (hso : ((regs .x11).toNat + jw) % 8 = o)
@@ -347,7 +347,7 @@ theorem halfMB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (reg
     (hS : ∀ t, t < c → bat M (top.toNat - 16 + t) = bat m ((regs .x11).toNat + jw - o + t))
     (hc4 : c = o / 4 * 4) (hb1 : o % 4 / 2 = 1) :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 252, ret, top⟩ :: rest, r, M⟩ := by
-  fx_facts F hI
+  copy_facts F hI.1.1
   have hx2 := hR.2.1
   have hs16 := slot_addr hx2 (by omega)
   have hjn := hM.2.2.2.2.2.2
@@ -372,7 +372,7 @@ theorem halfMB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (reg
 
 /-- `load_aligned_partial`'s word, `o` at least 4: the first four of the source's `o` bytes, at its store. -/
 theorem wordMB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o nt : Nat} {r : Reg → Word}
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o nt : Nat} {r : Reg → Word}
     {M : MachineState} (hR : Regs ret top regs r) (hM : Mid regs r jw)
     (hI : BInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m M jw)
     (ho1 : 0 < o) (ho8 : o < 8) (hso : ((regs .x11).toNat + jw) % 8 = o) (ho4 : 4 ≤ o)
@@ -381,7 +381,7 @@ theorem wordMB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (reg
     (h17 : (r .x17).toNat = (regs .x10).toNat + jw + nt) (h5 : r .x5 = 0#64 - BitVec.ofNat 64 nt) (hnt : nt < 8)
     (hn : jw + nt = (regs .x12).toNat) (h29 : (r .x29).toNat + o = (regs .x11).toNat + jw) :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 242, ret, top⟩ :: rest, r, M⟩ := by
-  fx_facts F hI
+  copy_facts F hI.1.1
   have hx2 := hR.2.1
   have hs16 := slot_addr hx2 (by omega)
   have hjn := hM.2.2.2.2.2.2
@@ -389,7 +389,7 @@ theorem wordMB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (reg
   have h14 := hM.2.1
   have hb4 : Width.b4.bytes = 4 := rfl
   obtain ⟨hI', hS'⟩ := bslot_copy_from (w := .b4) (lo := 0) (i := 0) (B := (regs .x11).toNat + jw - o)
-    (X := r .x2) (v := (UnOp.sext .b4).eval (Tactic.loadVal .b4 M (r .x29))) hI F.toFx
+    (X := r .x2) (v := (UnOp.sext .b4).eval (Tactic.loadVal .b4 M (r .x29))) hI F.toCopyFx
     (fun t _ ht => absurd ht (Nat.not_lt_zero _)) (by rw [hs16]; rfl) (by rw [hs16, hb4]; omega)
     (by rw [hb4]; omega) (fun u hu => by
       have := extractByte_load (M := M) (x := r .x29) (u := u) (w := .b4) true (by rw [hb4]; omega) hu
@@ -401,8 +401,8 @@ theorem wordMB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (reg
   have hM'' : True → Mid regs r jw := fun _ => hM
   clear hR hM
   rv_symTH hp stop [245] with [hx2]
-  refine slot_store (r .x2) ((UnOp.sext .b4).eval (Tactic.loadVal .b4 M (r .x29))) hp rfl (by tnorm)
-    rfl hW hcode (by omega) (by rw [hs16, hb4]; omega) (by rw [hs16, hb4]; omega) ?_
+  refine slot_store (r .x2) ((UnOp.sext .b4).eval (Tactic.loadVal .b4 M (r .x29))) hp (by body_at)
+    (by tnorm) (by rfl) hW hcode (by omega) (by rw [hs16, hb4]; omega) (by rw [hs16, hb4]; omega) ?_
   rv_symTH hp stop [70, 252] with [hx2]
   all_goals have hR := hR' trivial
   all_goals have hM := hM'' trivial
@@ -420,7 +420,7 @@ theorem wordMB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (reg
 /-- `load_aligned_partial`: the source's `o` bytes up to its `jw`-th into the scratch doubleword, a word, a halfword
 and a byte as `o`'s bits say. -/
 theorem misB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o nt : Nat} {r : Reg → Word}
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw o nt : Nat} {r : Reg → Word}
     {M : MachineState} (hR : Regs ret top regs r) (hM : Mid regs r jw)
     (hI : BInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m M jw)
     (ho1 : 0 < o) (ho8 : o < 8) (hso : ((regs .x11).toNat + jw) % 8 = o)
@@ -429,7 +429,7 @@ theorem misB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs 
     (h17 : (r .x17).toNat = (regs .x10).toNat + jw + nt) (h5 : r .x5 = 0#64 - BitVec.ofNat 64 nt) (hnt : nt < 8)
     (hn : jw + nt = (regs .x12).toNat) :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 56, ret, top⟩ :: rest, r, M⟩ := by
-  fx_facts F hI
+  copy_facts F hI.1.1
   have hx2 := hR.2.1
   have hs16 := slot_addr hx2 (by omega)
   have hjn := hM.2.2.2.2.2.2
@@ -437,13 +437,13 @@ theorem misB_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs 
   have h14 := hM.2.1
   have hb8 : Width.b8.bytes = 8 := rfl
   have hY : (r .x14 - r .x6).toNat = (regs .x11).toNat + jw - o := by rw [BitVec.toNat_sub]; omega
-  have hI1 := hI.slot (w := .b8) (x := r .x2) (v := 0#64) F.toFx (by omega) (by rw [hb8]; omega)
+  have hI1 := hI.slot (w := .b8) (x := r .x2) (v := 0#64) F.toCopyFx (by omega) (by rw [hb8]; omega)
     (by rw [hs16]; show _ % 8 = 0; omega)
   have hR' : True → Regs ret top regs r := fun _ => hR
   have hM'' : True → Mid regs r jw := fun _ => hM
   clear hR hM
   rv_symTH hp stop [63] with [hx2]
-  refine slot_store (r .x2) 0#64 hp rfl (by tnorm) rfl hW hcode (by omega)
+  refine slot_store (r .x2) 0#64 hp (by body_at) (by tnorm) (by rfl) hW hcode (by omega)
     (by rw [hs16]; show _ + 8 ≤ _; omega) (by rw [hs16]; show _ % 8 = 0; omega) ?_
   rv_symTH hp stop [70, 242, 252] with [hx2]
   all_goals have hR := hR' trivial

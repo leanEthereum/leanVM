@@ -21,7 +21,7 @@ import Rv64mcFaithful.ProofF.Mem.Memmove.Bwd.Mis
 
 namespace Rv64mc.ProofF.Mem.Memmove
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.ProofF.Shared
 open Rv64mc.Proof.Runtime.CopyT (bat toNat_and_not7)
 open Rv64mc.Proof.Runtime.MoveT (Regs Regs.upd toNat_dec extractByte_zext_getByte)
 open scoped Rv64mc.Proof.Runtime.MoveT
@@ -35,7 +35,7 @@ variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State r
 /-- After the prefix, the bytes from `jw = n - nt` on copied, the destination's end `jw` 8-byte aligned: the
     doublewords, by the source's alignment. -/
 theorem mid_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw nt : Nat} {r : Reg → Word}
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) {jw nt : Nat} {r : Reg → Word}
     {M : MachineState} (hR : Regs ret top regs r)
     (hI : BInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m M jw)
     (hn : jw + nt = (regs .x12).toNat) (hnt : nt < 8) (h16n : 16 ≤ (regs .x12).toNat)
@@ -44,7 +44,7 @@ theorem mid_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .
     (h5 : r .x5 = 0#64 - BitVec.ofNat 64 nt) (h11 : (r .x11).toNat = (regs .x11).toNat)
     (h12 : (r .x12).toNat = (regs .x12).toNat) (h17 : (r .x17).toNat = (regs .x10).toNat + (regs .x12).toNat) :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 42, ret, top⟩ :: rest, r, M⟩ := by
-  fx_facts F hI
+  copy_facts F hI.1.1
   have hx2 := hR.2.1
   have hnt' : (BitVec.ofNat 64 nt).toNat = nt := by rw [BitVec.toNat_ofNat]; omega
   have hA : (r .x14 + r .x5).toNat = (regs .x11).toNat + jw := by
@@ -97,12 +97,12 @@ def EInv (env : EnvH) (ret top : Word) (regs : Reg → Word) (m : MachineState) 
 
 /-- The prefix, a byte at a time from its end. -/
 theorem loopE_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) (jw nt : Nat) :
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) (jw nt : Nat) :
     ∀ j r M, EInv env ret top regs m jw nt j r M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 30, ret, top⟩ :: rest, r, M⟩ := by
   refine Total.loop (I := rvIsa) (EInv env ret top regs m jw nt) fun j r M hE ih => ?_
   obtain ⟨hR, hI, h6, h16, h13, hjw, hjn, hn, hnt, h16n, hd8, h14, h15, -, h11, h12, h17⟩ := id hE
-  fx_facts F hI
+  copy_facts F hI.1.1
   have hx2 := hR.2.1
   have hv : extractByte ((M.getByte (r .x16)).zeroExtend 64) 0 = bat m ((regs .x11).toNat + (j - 1)) := by
     rw [extractByte_zext_getByte, show (r .x16).toNat = (regs .x11).toNat + (j - 1) by omega]
@@ -111,7 +111,7 @@ theorem loopE_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs
     rw [toNat_dec (by omega)]; omega
   have hI0 : BInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m M (j - 1 + 1) := by
     rwa [Nat.sub_add_cancel (by omega)]
-  have hI' := hI0.byte F.toFx h6' (by omega) hv
+  have hI' := hI0.byte F.toCopyFx h6' (by omega) hv
   have h5 := hE.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have h5' : True → _ := fun _ => h5
   have hR' : True → Regs ret top regs r := fun _ => hR
@@ -145,12 +145,12 @@ theorem loopE_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs
 
 /-- **The backward copy**, from its first instruction after `memmove`'s choice of direction, nothing copied yet. -/
 theorem bwd_ok (hp : p[i]? = some (tmpl L)) (F : FxB env top (regs .x10) (regs .x11) (regs .x12).toNat m)
-    (hk : Cont env p Q ret top rest regs m) (hsp : regs .x2 = top) {r : Reg → Word} {M : MachineState}
+    (hk : CopyCont env p Q ret top rest regs m) (hsp : regs .x2 = top) {r : Reg → Word} {M : MachineState}
     (hR : Regs ret top regs r)
     (hI : BInv env top (regs .x10) (regs .x11) (regs .x12).toNat (regs .x8) m M (regs .x12).toNat)
     (h11 : r .x11 = regs .x11) (h12 : r .x12 = regs .x12) :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 8, ret, top⟩ :: rest, r, M⟩ := by
-  fx_facts F hI
+  copy_facts F hI.1.1
   have hx2 := hR.2.1
   have h10 := hR.2.2.2
   have e10 := congrArg BitVec.toNat h10

@@ -7,12 +7,12 @@
   `c`'s low byte eight times (`pat`, built by a `mulhu`), then the bytes after them (label 33 again). The legacy
   proof of the same loops over another splat (`Proof/Runtime/MemsetBytesT.lean`) gives the byte bookkeeping `Fill`,
   reused: each loop's invariant (`TailInv`, `DwInv`, `HeadInv`) carries the bytes written so far, the frame over
-  the write set (`Wr`), the static data and the code (`Base`); each is `Total.loop` with the bytes left as the
-  measure, stepped by `rv_symTH`, the destination's numbers from `DstOk` (`Dst`).
+  the write set (`DstW`), the static data and the code (`Base`); each is `Total.loop` with the bytes left as the
+  measure, stepped by `rv_symTH`, the destination's numbers from `DstOk` (`DstNums`).
 
   ## Main definitions
 
-  * `pat`, `Wr`, `Base`, `Dst`, `TailInv`, `DwInv`, `HeadInv`
+  * `pat`, `Base`, `TailInv`, `DwInv`, `HeadInv`
 
   ## Main results
 
@@ -21,6 +21,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Mem.Defs
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Dst
 import Rv64mc.Proof.Runtime.MemsetBytesT
 import Rv64mc.TacticH.SymTH
 import Rv64mc.GenF.Link.Misc
@@ -28,7 +29,7 @@ import Rv64mc.GenF.Link.Misc
 namespace Rv64mc.ProofF.Mem.Memset
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift
-open Rv64mc.ProofF.BytecodeNew (DstOk)
+open Rv64mc.ProofF.Shared (DstOk DstW DstNums)
 open Rv64mc.GenF.Memset (Link tmpl)
 open Rv64mc.Proof.Runtime.MemsetBytesT (Fill)
 
@@ -57,64 +58,13 @@ theorem extractByte_pat (c : Word) {k : Nat} (hk : k < 8) : extractByte (pat c) 
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link}
 
-/-- The write set: the stack below the entry `sp`, the doublewords from `dst` rounded down to `dst + n`. -/
-def Wr (env : EnvH) (regs : Reg → Word) (a : Word) : Prop :=
-  StackW env (regs .x2)
-    (fun a => (regs .x10).toNat / 8 * 8 ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + (regs .x12).toNat) a
-
 /-- What every loop keeps: the registers the contract keeps, `c` in `x11`, the frame, the static data, the code. -/
 def Base (env : EnvH) (ret top : Word) (regs : Reg → Word) (m : MachineState) (R : Reg → Word)
     (M : MachineState) : Prop :=
-  AbiRegs top regs R ∧ R .x1 = ret ∧ R .x11 = regs .x11 ∧ FrameW (Wr env regs) m M ∧ env.Static M ∧
-    M.code = m.code
-
-/-- The destination's bytes in a window apart from the static data, as numbers, where there are some. -/
-def Dst (env : EnvH) (regs : Reg → Word) : Prop :=
-  0 < (regs .x12).toNat ∧ (regs .x10).toNat + (regs .x12).toNat < 2 ^ 64 ∧
-    ((env.staticHi.toNat ≤ (regs .x10).toNat / 8 * 8 ∧ (regs .x2).toNat ≤ (regs .x10).toNat / 8 * 8) ∨
-      (regs .x10).toNat + (regs .x12).toNat ≤ env.staticLo.toNat)
+  AbiRegs top regs R ∧ R .x1 = ret ∧ R .x11 = regs .x11 ∧
+    FrameW (DstW env (regs .x2) (regs .x10) (regs .x12).toNat) m M ∧ env.Static M ∧ M.code = m.code
 
 variable {regs : Reg → Word} {m M : MachineState}
-
-/-- `DstOk`'s numbers, where there are bytes. -/
-theorem dst_of {top : Word} {m : MachineState} (hw : WindowsH env top m)
-    (hsp : env.stackLimit.toNat ≤ (regs .x2).toNat) (h : DstOk env (regs .x2) (regs .x10) (regs .x12).toNat)
-    (hn : 0 < (regs .x12).toNat) : Dst env regs := by
-  have hW := hw.winFacts
-  unfold WinFacts at hW
-  have := env.layout
-  rcases h with h | h | h
-  · omega
-  · refine ⟨hn, by omega, .inl ⟨?_, h.1⟩⟩
-    have := env.alloc_ok
-    omega
-  · exact ⟨hn, by omega, .inr (by omega)⟩
-
-/-- A byte store inside the destination keeps the frame and the static data. -/
-theorem byte_ok (hd : Dst env regs) (hF : FrameW (Wr env regs) m M) (hS : env.Static M) {x : Word}
-    (h1 : (regs .x10).toNat ≤ x.toNat) (h2 : x.toNat < (regs .x10).toNat + (regs .x12).toNat) (c : BitVec 8) :
-    FrameW (Wr env regs) m (M.setByte x c) ∧ env.Static (M.setByte x c) := by
-  have ha := toNat_alignToDword' x
-  refine ⟨hF.setByte (.inr ⟨by omega, by omega⟩), EnvH.static_setByte hS ?_⟩
-  unfold Dst at hd
-  omega
-
-/-- An aligned doubleword store inside the destination keeps the frame and the static data. -/
-theorem dword_ok (hd : Dst env regs) (hF : FrameW (Wr env regs) m M) (hS : env.Static M) {x : Word}
-    (h1 : (regs .x10).toNat ≤ x.toNat) (h2 : x.toNat + 8 ≤ (regs .x10).toNat + (regs .x12).toNat) (v : Word) :
-    FrameW (Wr env regs) m (M.setMem x v) ∧ env.Static (M.setMem x v) := by
-  refine ⟨hF.setMem (.inr ⟨by omega, by omega⟩), EnvH.static_setMem hS ?_⟩
-  unfold Dst at hd
-  omega
-
-/-- `Fill` to the end is the post's bytes. -/
-theorem post_of {c : BitVec 8} (hd : Dst env regs)
-    (h : Fill m M (regs .x10).toNat (regs .x12).toNat c ((regs .x10).toNat + (regs .x12).toNat)) :
-    (∀ k, k < (regs .x12).toNat → M.getByte (regs .x10 + BitVec.ofNat 64 k) = c) ∧
-      ∀ a : Word, ¬ ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + (regs .x12).toNat) →
-        ¬ (env.stackLimit.toNat ≤ a.toNat ∧ a.toNat < (regs .x2).toNat) → M.getByte a = m.getByte a := by
-  have := h.setPost hd.2.1
-  exact ⟨this.1, fun a ha _ => this.2 a (by unfold InRange; omega)⟩
 
 /-- `k - 1` as the code computes it. -/
 theorem pred_toNat {k : Nat} (h0 : 0 < k) (h : k < 2 ^ 64) :
@@ -140,7 +90,8 @@ def DwInv (env : EnvH) (ret top : Word) (regs : Reg → Word) (m : MachineState)
 
 /-- The doubleword loop's entry, from the first doubleword boundary `x14` with `x12` bytes left and `x13` the
 doublewords' end. -/
-theorem dwInv_of {ret top : Word} {R : Reg → Word} (hd : Dst env regs) (hB : Base env ret top regs m R M)
+theorem dwInv_of {ret top : Word} {R : Reg → Word} (hd : DstNums env (regs .x2) (regs .x10) (regs .x12).toNat)
+    (hB : Base env ret top regs m R M)
     (hal : (R .x14).toNat % 8 = 0) (hlo : (regs .x10).toNat ≤ (R .x14).toNat)
     (hn : (R .x14).toNat + (R .x12).toNat = (regs .x10).toNat + (regs .x12).toNat) (h8 : 8 ≤ (R .x12).toNat)
     (h13 : R .x13 = R .x14 + (R .x12 &&& 18446744073709551608#64)) (h15 : R .x15 = pat (regs .x11))
@@ -172,8 +123,8 @@ theorem total (hp : p[i]? = some (tmpl L)) (need : Nat) : MemsetGH env p i need 
     refine Total.loop (I := rvIsa) _ fun k R M hI ih => ?_
     have hI' := hI
     obtain ⟨⟨-, -, -, hF, hS, -⟩, -, hk0, hlo, hend, hf⟩ := hI'
-    have hd := dst_of hpre_7 (by rw [hpre_2]; omega) hpre_5 (by omega)
-    have hok := byte_ok hd hF hS hlo (by omega) ((regs .x11).truncate 8)
+    have hd := DstNums.of hpre_7 (by rw [hpre_2]; omega) hpre_5 (by omega)
+    have hok := hd.byte_ok hF hS hlo (by omega) ((regs .x11).truncate 8)
     have hf' := hf.byte (x := R .x13) (v := (regs .x11).truncate 8) rfl hlo (by omega) hd.2.1 rfl
     have hk1 := pred_toNat hk0 (by have := hd.2.1; omega)
     have hx : (R .x13 + 1#64).toNat = (R .x13).toNat + 1 := toNat_add_ofNat (by have := hd.2.1; omega)
@@ -192,7 +143,7 @@ theorem total (hp : p[i]? = some (tmpl L)) (need : Nat) : MemsetGH env p i need 
     all_goals
       have he : k = 1 := by have := congrArg BitVec.toNat hc; rw [hk1] at this; simp at this; omega
       subst he
-      have hpost := post_of hd (by rw [← hend]; exact hf')
+      have hpost := hd.post_of (by rw [← hend]; exact hf')
     · exact hpost.1
     · exact hpost.2
   have hDw : ∀ k R M, DwInv env ret top regs m k R M →
@@ -200,8 +151,8 @@ theorem total (hp : p[i]? = some (tmpl L)) (need : Nat) : MemsetGH env p i need 
     refine Total.loop (I := rvIsa) _ fun k R M hI ih => ?_
     have hI' := hI
     obtain ⟨⟨-, -, -, hF, hS, -⟩, hal, hlo, hend, hk8, hk0, hend3, hpat, hf⟩ := hI'
-    have hd := dst_of hpre_7 (by rw [hpre_2]; omega) hpre_5 (by omega)
-    have hok := dword_ok hd hF hS hlo (by omega) (pat (regs .x11))
+    have hd := DstNums.of hpre_7 (by rw [hpre_2]; omega) hpre_5 (by omega)
+    have hok := hd.dword_ok hF hS hlo (by omega) (pat (regs .x11))
     have hf' := hf.dword (x := R .x14) (v := pat (regs .x11)) rfl hal hlo (by omega) hd.2.1
       (fun k hk => extractByte_pat _ hk)
     have hx : (R .x14 + 8#64).toNat = (R .x14).toNat + 8 := toNat_add_ofNat (by have := hd.2.1; omega)
@@ -239,7 +190,7 @@ theorem total (hp : p[i]? = some (tmpl L)) (need : Nat) : MemsetGH env p i need 
       rw [hx] at h1
       rw [hy] at h2
       have he : (regs .x10).toNat + (regs .x12).toNat = (R .x14).toNat + 8 := by omega
-      have hpost := post_of hd (by rw [he]; exact hf')
+      have hpost := hd.post_of (by rw [he]; exact hf')
     · exact hpost.1
     · exact hpost.2
   have hHead : ∀ k R M, HeadInv env ret top regs m k R M →
@@ -248,8 +199,8 @@ theorem total (hp : p[i]? = some (tmpl L)) (need : Nat) : MemsetGH env p i need 
     have hI' := hI
     obtain ⟨hB, -, hk0, hlo, hend, h14, hal, h13, h12, h16, hf⟩ := hI'
     obtain ⟨-, -, -, hF, hS, -⟩ := hB
-    have hd := dst_of hpre_7 (by rw [hpre_2]; omega) hpre_5 (by omega)
-    have hok := byte_ok hd hF hS hlo (by omega) ((regs .x11).truncate 8)
+    have hd := DstNums.of hpre_7 (by rw [hpre_2]; omega) hpre_5 (by omega)
+    have hok := hd.byte_ok hF hS hlo (by omega) ((regs .x11).truncate 8)
     have hf' := hf.byte (x := R .x16) (v := (regs .x11).truncate 8) rfl hlo (by omega) hd.2.1 rfl
     have hk1 := pred_toNat hk0 (by have := hd.2.1; omega)
     have hx : (R .x16 + 1#64).toNat = (R .x16).toNat + 1 := toNat_add_ofNat (by have := hd.2.1; omega)
@@ -289,19 +240,19 @@ theorem total (hp : p[i]? = some (tmpl L)) (need : Nat) : MemsetGH env p i need 
   · rv_symTH hp
     · exact fun _ _ => rfl
     · intro k hk
-      have hd := dst_of hpre_7 (by rw [hpre_2]; omega) hpre_5 (by omega)
+      have hd := DstNums.of hpre_7 (by rw [hpre_2]; omega) hpre_5 (by omega)
       have := BitVec.le_def.1 hc
       rw [BitVec.toNat_add, Nat.mod_eq_of_lt hd.2.1] at this
       omega
     · exact fun _ _ _ => rfl
-    · have hd := dst_of hpre_7 (by rw [hpre_2]; omega) hpre_5 (by
+    · have hd := DstNums.of hpre_7 (by rw [hpre_2]; omega) hpre_5 (by
         have := BitVec.lt_def.1 hc; rw [BitVec.toNat_add] at this; omega)
       refine hTail (regs .x12).toNat _ _
         ⟨⟨by abi, rfl, rfl, FrameW.refl _ _, hpre_4, rfl⟩, ?_, hd.1, le_refl _, rfl, Fill.refl⟩
       change regs .x12 = _; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
     all_goals exfalso; have := BitVec.le_def.1 hc_1; simp at this; omega
   -- at least 16: the bytes to a doubleword boundary, the doublewords, the bytes after them
-  · have hd := dst_of hpre_7 (by rw [hpre_2]; omega) hpre_5 (by omega)
+  · have hd := DstNums.of hpre_7 (by rw [hpre_2]; omega) hpre_5 (by omega)
     have h13 := Proof.Runtime.CopyT.toNat_neg_and7 (regs .x10)
     have hx : (regs .x10 + (0#64 - regs .x10 &&& 7#64)).toNat =
         (regs .x10).toNat + (8 - (regs .x10).toNat % 8) % 8 := by

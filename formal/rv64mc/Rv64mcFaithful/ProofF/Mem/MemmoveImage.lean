@@ -15,6 +15,7 @@ import Rv64mc.GenF.Link.Misc
 namespace Rv64mc.ProofF.Mem.Memmove
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift
+open Rv64mc.ProofF.Shared (MemmoveGH)
 
 /-- **`memmove` of the faithful image meets `MemmoveGH`**, with at least its 16-byte frame. -/
 theorem builtins_image (env : EnvH) {need : Nat} (hneed : 16 ≤ need) :
