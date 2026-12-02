@@ -87,7 +87,7 @@ These rules cover all prose: documents, `AGENTS.md` and the skills, Rust and Lea
 - **R1.** After the summary, a public Rust item's doc comment says what a caller needs and the types do not show, such as an obligation no type enforces. Then `# Errors` for a `Result`, `# Panics` for a panic an input can reach, `# Safety` for an `unsafe fn`'s contract.
 - **R2.** Give every `unsafe` block a `// SAFETY:` comment that says why the contract holds at that call.
 - **F1.** After the imports, give each Lean file a module docstring (`/-! ... -/`): a title, then what the file states or proves.
-- **F2.** Give a definition or a theorem a docstring (`/-- ... -/`) that states its meaning and every hypothesis that changes it, in prose. A theorem's docstring is its statement in English.
+- **F2.** Give a non-trivial definition or theorem a docstring (`/-- ... -/`) that states its meaning and every hypothesis that changes it, in prose. A theorem's docstring is its statement in English. When the code reads naturally and is simple to understand, it needs no docstring (D1), except an end statement.
 - **F3.** Put a transcription note or a proof step in an ordinary comment next to its line, not in the docstring.
 - **F4.** In `formal/Statement/`, a comment cites no Rust (`formal/AGENTS.md`, "Statement"). Elsewhere, cite by name. [`formal/CONTRIBUTING.md`](formal/CONTRIBUTING.md) and [`formal/AGENTS.md`](formal/AGENTS.md) hold the rest for `formal/`.
 

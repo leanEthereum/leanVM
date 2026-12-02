@@ -57,7 +57,7 @@ theorem vs_kidsAt_getD (ks : List KidD) (outs : List (List E × Main.Layout)) (j
 theorem vs_obligations {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256}
     {c : Child} (S : ChildSegs bytecode iv c) (fs : FnId → ℕ) {sqE outE : ℕ}
     {Lin : Main.Layout} {κ : ℕ} (hκ : 14 ≤ κ) (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin)
-    (hout : (outE, BytecodeClaim.cells c.freshClaim) ∈ Lin) (hcm : VsCallsMatch S sqE outE Lin) :
+    (hout : (outE, BytecodeClaim.toWords c.freshClaim) ∈ Lin) (hcm : VsCallsMatch S sqE outE Lin) :
     let K := fun fp ↦ S.kids (bases (fp + fs fn_idx% «verify_sub») (vsSizes)) sqE
     let own := fun fp ↦ bufL (fp + fs fn_idx% «verify_sub») (vsSizes) S.ownW
     let args := vsArgs iv c sqE outE

@@ -124,12 +124,12 @@ theorem sphincsPreimage_inj {l l' : List LeanSphincsClaim}
       obtain ⟨rfl, rfl, rfl⟩ := claimBytes_inj h
       rfl) h
 
-/-- Two deferred claims with the same cells and points of the same length are equal. -/
-theorem cells_inj {c c' : BytecodeClaim}
-    (hb : c.bytecodePoint.length = c'.bytecodePoint.length) (h : c.cells = c'.cells) : c = c' := by
+/-- Two deferred claims with the same words and points of the same length are equal. -/
+theorem toWords_inj {c c' : BytecodeClaim}
+    (hb : c.bytecodePoint.length = c'.bytecodePoint.length) (h : c.toWords = c'.toWords) : c = c' := by
   obtain ⟨b, v⟩ := c
   obtain ⟨b', v'⟩ := c'
-  simp only [BytecodeClaim.cells] at h hb
+  simp only [BytecodeClaim.toWords] at h hb
   obtain ⟨h1, h2⟩ := List.append_inj h hb
   simp only [List.cons.injEq, and_true] at h2
   subst h1 h2
@@ -153,7 +153,7 @@ theorem statementPreimage_inj {iv iv' : Digest256} {s s' : NodeStatement}
   obtain ⟨h1, h2⟩ := List.append_inj h12 (by simp [digestBytes_length])
   have hcells := flatMap_inj (n := 16) (by decide) length_eBytes (fun _ _ ↦ eBytes_inj) h5
   exact ⟨digestBytes_injective h1, digestBytes_injective h2, digestBytes_injective h3,
-    digestBytes_injective h4, cells_inj hb hcells⟩
+    digestBytes_injective h4, toWords_inj hb hcells⟩
 
 /-! ## The binding -/
 

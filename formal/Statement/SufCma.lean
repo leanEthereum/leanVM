@@ -6,7 +6,7 @@ public import Statement.RandomPermutation
 # The SUF-CMA game
 
 The SUF-CMA game of a hash-based signature scheme in the random-permutation model (`SufCma`): a
-scheme over `π`, the forgery game, and `bits` bits of security (`StronglyUnforgeable`): the
+scheme over `π`, the forgery game, and `securityBits` bits of security (`StronglyUnforgeable`): the
 adversary's own calls of `π` and `π⁻¹` bound its winning probability; the honest parties' hashing
 is not charged to it. The game has one key and 32-byte messages.
 leanXMSS and leanSPHINCS are stated with it.
@@ -29,13 +29,9 @@ forgery `Forgery`, and the winning condition on the signing transcript and the f
 generation, the signer and the verifier hash with Keccak-256 over `π`
 (`keccak256With queryPermutation`). -/
 structure Scheme (Seed PublicKey SecretKey SigningRequest SigningResponse Forgery : Type) where
-  /-- Sample the secret seed. -/
   sampleSeed : ProbComp Seed
-  /-- Generate the keys from the seed. -/
   generateKeys : Seed → OracleComp RandomPermutationOracles (PublicKey × SecretKey)
-  /-- Answer a signing request. -/
   sign : SecretKey → SigningRequest → OracleComp RandomPermutationOracles SigningResponse
-  /-- Verify a claimed forgery. -/
   verify : PublicKey → Forgery → OracleComp RandomPermutationOracles Bool
   /-- The transcript and the forgery make a win (when the forgery verifies). -/
   winningCondition : QueryLog (SigningRequest →ₒ SigningResponse) → Forgery → Bool
@@ -69,13 +65,10 @@ noncomputable def forgeryGame
   let verified ← scheme.verify pk forgery
   return scheme.winningCondition log forgery && verified
 
-/-- **The adversary's own permutation calls**: a call of `π` or `π⁻¹` costs one; a coin and a
-signing request cost nothing. -/
 def adversaryPermutationCost : RandomPermutationOracles.Domain ⊕ SigningRequest → ℕ
   | .inl t => permutationCallCost t
   | .inr _ => 0
 
-/-- **The adversary's signing requests**: one each; a coin and a permutation call nothing. -/
 def signingRequestCost : RandomPermutationOracles.Domain ⊕ SigningRequest → ℕ
   | .inl _ => 0
   | .inr _ => 1
@@ -89,10 +82,10 @@ and the forgery's verification are the game's, not charged to `q`. -/
 def StronglyUnforgeable
     (scheme : Scheme Seed PublicKey SecretKey SigningRequest SigningResponse Forgery)
     (maxSignings slack securityBits : ℕ) : Prop :=
-  ∀ q, ∀ adversary : PublicKey →
+  ∀ q : ℕ, ∀ adversary : PublicKey →
       OracleComp (RandomPermutationOracles + (SigningRequest →ₒ SigningResponse)) Forgery,
-    (∀ pk, QueryCostAtMost (adversary pk) adversaryPermutationCost q) →
-    (∀ pk, QueryCostAtMost (adversary pk) signingRequestCost maxSignings) →
+    (∀ pk : PublicKey, QueryCostAtMost (adversary pk) adversaryPermutationCost q) →
+    (∀ pk : PublicKey, QueryCostAtMost (adversary pk) signingRequestCost maxSignings) →
       Pr{let b ← runWithRandomPermutation (forgeryGame scheme adversary)}[b = true] ≤
         ((q : ℝ≥0∞) + slack) * (2 : ℝ≥0∞)⁻¹ ^ securityBits
 

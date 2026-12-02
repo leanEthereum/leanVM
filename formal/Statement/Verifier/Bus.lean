@@ -25,7 +25,6 @@ open LeanVM.Parameters
 open LeanVM.Semantics
 open LeanVM.Protocol.Compile
 
-/-- Fail on `none`: lift a pure step that can fail into the verifier. -/
 def liftOption {α : Type} : Option α → VerifierProgram α
   | none => VerifierProgram.fail
   | some a => VerifierProgram.ret a
@@ -44,8 +43,8 @@ def sumcheckRoundPoly (count : ℕ) (claim : E) : Option E → VerifierProgram (
     VerifierProgram.grindProofOfWork (grindingBits (count - 1 + 1))
     return (claim + eqFactor * sumE tail) :: tail
 
-/-- One round per entry of `equalities`, each reading its polynomial and sampling its challenge;
-the challenges in order, and the final claim. -/
+/-- A sumcheck from `claim`, a round per equality factor (`none` in plain mode), each reading its
+polynomial and sampling its challenge; the challenges in order, and the final claim. -/
 def sumcheck (claim : E) (count : ℕ) : List (Option E) → VerifierProgram (List E × E)
   | [] => return ([], claim)
   | equality :: equalities => do
@@ -78,7 +77,6 @@ def busGrindingBits (mu : ℕ) : ℕ := grindingBits (2 ^ mu)
 structure GkrState where
   /-- The push, pull and count trees' values. -/
   values : List E
-  /-- The point they are at. -/
   point : List E
 
 /-- One step of `step` levels of the GKR walk: a grind and the combiner, the sumcheck, every
@@ -128,15 +126,11 @@ leaves the stacked bytecode at (the claim an aggregate defers), the GKR point (w
 sumcheck reuses), each table's form per side (`forms[table][side]`), and the three sides'
 totals. -/
 structure BusResult where
-  /-- The framework columns' claims. -/
   claims : List ColumnClaim
   /-- The bytecode's point: the GKR point's low coordinates, then the slot sumcheck's. -/
   bytecodePoint : List E
-  /-- The GKR point. -/
   point : List E
-  /-- Each table's form per side. -/
   forms : List (List Form)
-  /-- The three sides' totals. -/
   totals : List E
   deriving Inhabited
 

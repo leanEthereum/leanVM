@@ -49,11 +49,9 @@ open HashSig
 def chainCount : Nat := 58
 /-- `T`, the sum of a codeword's `v` digits. -/
 def targetSum : Nat := 106
-/-- The layers of XMSS trees: `2`. -/
 def layerCount : Nat := 2
 /-- `h`, the height of each layer's trees. -/
 def layerHeight : Nat := 16
-/-- Leaf indices `idx < 2^32`. -/
 def lifetime : Nat := 2 ^ (layerCount * layerHeight)
 /-- Randomizer trials per one-time signature, `A_max`. -/
 def randomizerAttemptLimit : Nat := 2 ^ 32
@@ -75,9 +73,7 @@ abbrev Encoding := ChainIndex → WinternitzDigit
 parameter `P`, which key generation derived from it. The deployed key also caches the top tree and
 the bottom trees it used last, hashes that this signer computes again. -/
 structure SecretKey where
-  /-- `S_0`. -/
   keySeed : MasterSeed
-  /-- `P`. -/
   parameter : PublicParameter
 
 /-- The bottom layer, whose keys sign messages. -/
@@ -90,8 +86,6 @@ def keyIndexOnLayer (leafIndex : LeafIndex) (layer : Layer) : KeyIndex :=
   ⟨leafIndex.val / 2 ^ (layerHeight * layer.val),
     Nat.lt_of_le_of_lt (Nat.div_le_self _ _) leafIndex.isLt⟩
 
-/-- One layer's signature: the randomizer, the `v` revealed chain values and the authentication
-path. -/
 structure LayerSignature where
   /-- The randomizer `R0 + c` that makes the message digest a codeword. -/
   randomizer : Randomizer
@@ -103,17 +97,13 @@ deriving DecidableEq
 
 /-- The leaf index, then the bottom layer's signature and the top layer's: 2404 bytes. -/
 structure Signature where
-  /-- The leaf index `idx` it signs with. -/
   leafIndex : LeafIndex
-  /-- Each layer's signature. -/
   layers : Layer → LayerSignature
 deriving DecidableEq
 
-/-- `hi` on layer `l`: the top layer sets bit 23. -/
 def layerHi (layer : Layer) (field : Nat) : Nat := field + 2 ^ 23 * layer.val
 
-/-- The address of a hash call: its type `tag < 32`, a chain step `step < 8`, and two fields
-`hi < 2^24` and `lo < 2^32`. -/
+/-- A hash call's address `A`, field by field; `addressBytes` lays it out in 16 bytes. -/
 structure TweakFields where
   /-- The hash call's type. -/
   tag : BitVec 5
@@ -125,16 +115,14 @@ structure TweakFields where
   lo : BitVec 32
 deriving DecidableEq
 
-/-- The 16 address bytes `lo || hi || (tag + 32 * step) || 0^64`. -/
+/-- The 16 address bytes `lo || hi || (tag + 32 * step) || 0^64`, each field little-endian. -/
 def addressBytes (fields : TweakFields) : HashInput :=
   littleEndianBytes 4 fields.lo ++ littleEndianBytes 3 fields.hi ++
     littleEndianBytes 1 (fields.step ++ fields.tag) ++ littleEndianBytes 8 0
 
-/-- Convert the four integer fields to their fixed widths. -/
 def tweakFields (tag step hi lo : Nat) : TweakFields :=
   ⟨BitVec.ofNat 5 tag, BitVec.ofNat 3 step, BitVec.ofNat 24 hi, BitVec.ofNat 32 lo⟩
 
-/-- `P || A || payload`, the input of every tweakable hash call at the address `fields`. -/
 def thInput (parameter : PublicParameter) (fields : TweakFields) (payload : HashInput) :
     HashInput :=
   hasherInput parameter (addressBytes fields) payload
@@ -142,17 +130,13 @@ def thInput (parameter : PublicParameter) (fields : TweakFields) (payload : Hash
 /-- The verification hash domains. A node at `level` is the node of tree level `level`, its index
 global on the bottom layer (`idx / 2^level`). -/
 inductive HashDomain where
-  /-- A step of a chain of key `key`. -/
   | chain (layer : Layer) (key : KeyIndex) (step : ChainStep)
   /-- Key `key`'s leaf, the hash of its chain ends. -/
   | leaf (layer : Layer) (key : KeyIndex)
-  /-- A tree's node at `level`, index `nodeIndex`. -/
   | node (layer : Layer) (level : Nat) (nodeIndex : Nat)
-  /-- The message digest under key `key`. -/
   | message (layer : Layer) (key : KeyIndex)
 deriving DecidableEq
 
-/-- The types: `1` a chain step, `2` a leaf, `3` a node, `12` a message digest. -/
 def hashDomainFields : HashDomain → TweakFields
   | .chain layer key step => tweakFields 1 step (layerHi layer 0) key
   | .leaf layer key => tweakFields 2 0 (layerHi layer 0) key
@@ -165,18 +149,14 @@ def seedTag : HashInput := [0x6c, 0x65, 0x61, 0x6e, 0x58, 0x4d, 0x53, 0x53]
 /-- The seed derivations: the parameter (under `P = 0`), and the starts of chains `2t` and `2t + 1`
 of a one-time key, the two halves of one hash. -/
 inductive KeygenDomain where
-  /-- The public parameter `P`. -/
   | parameter
-  /-- The starts of chains `2t` and `2t + 1` of key `key`, `t = chainPairIndex`. -/
   | oneTimeChainPair (layer : Layer) (key : KeyIndex) (chainPairIndex : ChainPairIndex)
 deriving DecidableEq
 
-/-- The types: `5` the parameter, `0` a pair of chain starts (`hi` the pair, `lo` the key). -/
 def keygenDomainFields : KeygenDomain → TweakFields
   | .parameter => tweakFields 5 0 0 0
   | .oneTimeChainPair layer key chainPairIndex => tweakFields 0 0 (layerHi layer chainPairIndex) key
 
-/-- The pair of chains a chain belongs to. -/
 def chainPair (chain : ChainIndex) : ChainPairIndex :=
   ⟨chain.val / 2, by have h : chain.val < 58 := chain.isLt; show chain.val / 2 < 29; omega⟩
 
@@ -184,8 +164,6 @@ def chainPair (chain : ChainIndex) : ChainPairIndex :=
 def upperHalfOfHash (output : HashOutput) : Digest :=
   output.extractLsb' digestBits digestBits
 
-/-- The half of a hash output that starts chain `chainIndex`: the first for even `chainIndex`, the
-second for odd `chainIndex`. -/
 def hashHalfForChain (chainIndex : Nat) (output : HashOutput) : Digest :=
   if chainIndex % 2 = 0 then truncateHash output else upperHalfOfHash output
 
@@ -221,7 +199,6 @@ abbrev Valid (digest : Digest) : Prop :=
   digest.toNat / 2 ^ (winternitzBits * chainCount) = 0 ∧
     digitSum (digestDigits digest : Encoding) = targetSum
 
-/-- The word a digest encodes, its first `v` digits, if it is a codeword. -/
 def decode (digest : Digest) : Option Encoding :=
   if Valid digest then some (digestDigits digest) else none
 
@@ -236,14 +213,12 @@ open HashSig.OverPermutation
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- The tweakable hash at a hash domain's address. -/
 abbrev tweakableHash (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput) :
     m Digest :=
   th π parameter (hashDomainFields domain) payload
 
 /-! #### The one-time signature -/
 
-/-- `value || LE_16(i)`, the payload of a chain step of chain `i`. -/
 def chainPayload (chainIndex : ChainIndex) (value : Digest) : HashInput :=
   littleEndianBytes 16 value ++ littleEndianBytes 16 (BitVec.ofNat 128 chainIndex.val)
 
@@ -258,7 +233,6 @@ def recoverChain (parameter : PublicParameter) (layer : Layer) (key : KeyIndex)
     (chainIndex : ChainIndex) (digit : WinternitzDigit) (value : Digest) : m Digest :=
   chainWalk π parameter layer key chainIndex digit.val (chainLength - 1 - digit.val) value
 
-/-- The one-time leaf: the hash of the `v` chain ends. -/
 def leafHash (parameter : PublicParameter) (layer : Layer) (key : KeyIndex)
     (endpoints : ChainIndex → Digest) : m Digest :=
   tweakableHash π parameter (.leaf layer key) (digestsPayload endpoints)
@@ -287,7 +261,6 @@ def treeFold (parameter : PublicParameter) (layer : Layer) (key : KeyIndex)
   foldPath (fun level nodeIndex ↦ tweakableHash π parameter (.node layer (level + 1) nodeIndex))
     key.val fun level ↦ if h : level < layerHeight then path ⟨level, h⟩ else 0
 
-/-- The root a layer's signature by key `e` reaches from `message`, or nothing. -/
 def layerRoot (parameter : PublicParameter) (layer : Layer) (key : KeyIndex) (message : HashInput)
     (layerSignature : LayerSignature) : m (Option Digest) := do
   let some leaf ← otsLeaf π parameter layer key message layerSignature.randomizer
@@ -331,14 +304,12 @@ def otsSecrets (parameter : PublicParameter) (layer : Layer) (key : KeyIndex) (s
       (littleEndianBytes 32 seed)
   return fun chainIndex => hashHalfForChain chainIndex.val (outputs (chainPair chainIndex))
 
-/-- The chain ends of a one-time key. -/
 def oneTimePublicKey (parameter : PublicParameter) (layer : Layer) (key : KeyIndex)
     (seed : MasterSeed) : m (ChainIndex → Digest) := do
   let secrets ← otsSecrets π parameter layer key seed
   sequenceFin fun chainIndex =>
     chainWalk π parameter layer key chainIndex 0 (chainLength - 1) (secrets chainIndex)
 
-/-- The randomizer trials `R0 + c, R0 + c + 1, ...`, stopping at the first codeword. -/
 def otsSignFrom (parameter : PublicParameter) (layer : Layer) (key : KeyIndex) (seed : MasterSeed)
     (message : HashInput) (randomizerBase : Randomizer) :
     Nat → Nat → m (Option (Randomizer × (ChainIndex → Digest)))
@@ -373,7 +344,6 @@ def treeNode (parameter : PublicParameter) (layer : Layer) (seed : MasterSeed) :
       leafHash π parameter layer key (← oneTimePublicKey π parameter layer key seed))
     fun level nodeIndex ↦ tweakableHash π parameter (.node layer (level + 1) nodeIndex)
 
-/-- The authentication path of key `e`: at level `level`, the sibling of `e / 2^level`. -/
 def treePath (parameter : PublicParameter) (layer : Layer) (seed : MasterSeed) (key : KeyIndex) :
     m (Fin layerHeight → Digest) :=
   sequenceFin fun level =>
@@ -391,7 +361,6 @@ def keygenFromSeed (masterSeed : MasterSeed) : m (PublicKey × SecretKey) := do
   let root ← treeNode π parameter topLayer seed layerHeight 0
   return (⟨root, parameter⟩, ⟨masterSeed, parameter⟩)
 
-/-- One layer's signature by key `e` of `message`: the one-time signature and the path. -/
 def signLayer (seed : MasterSeed) (parameter : PublicParameter) (layer : Layer) (key : KeyIndex)
     (message : HashInput) : m (Option LayerSignature) := do
   let some (randomizer, values) ← otsSign π parameter layer key seed message | return none
@@ -422,28 +391,21 @@ end KeyGenerationAndSigning
 
 /-! ## Signing requests, forgeries and transcripts -/
 
-/-- A signing request: a leaf index and a 32-byte message. -/
 structure SigningRequest where
-  /-- The leaf index to sign with. -/
   leafIndex : LeafIndex
-  /-- The message. -/
   message : Message
 deriving DecidableEq
 
 /-- A claimed forgery: a message and a signature, which carries its leaf index. -/
 structure Forgery where
-  /-- The message. -/
   message : Message
-  /-- Its claimed signature. -/
   signature : Signature
 deriving DecidableEq
 
-/-- The signing oracle answers a request with a signature, or `none` if the signer fails. -/
 abbrev SigningOracleSpec := SigningRequest →ₒ Option Signature
 
 namespace SigningTranscript
 
-/-- A transcript is valid when no leaf index occurs twice. -/
 abbrev NoLeafIndexReused (log : QueryLog SigningOracleSpec) : Prop :=
   (log.map fun entry => entry.1.leafIndex).Nodup
 

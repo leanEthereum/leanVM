@@ -134,7 +134,7 @@ theorem loadAt_map {rd : Reader} {p : E} {n : ℕ} {f : ℕ → E}
 /-- **`AggMem` off a memory holding `aggregate_claims`' buffers and the claim at `dst`.** -/
 theorem aggMem_of_memL {rd : Reader} {cfresh ccarried dst : E} {cs : List ChildClaims}
     {h : BatchingHints} {b0 : ℕ} (hm : MemL rd (aggOwn cs.length cfresh ccarried cs h b0))
-    (hdst : ReadsAt rd dst (aggOut cs h).cells) :
+    (hdst : ReadsAt rd dst (aggOut cs h).toWords) :
     AggMem rd cfresh ccarried dst cs h (aggPtrsAt cs.length b0) := by
   have M : ∀ {b : ℕ} {xs : List E}, (b, xs) ∈ aggOwn cs.length cfresh ccarried cs h b0 →
       ReadsAt rd (gen ^ b) xs := fun hq => reads_of_memL hm hq

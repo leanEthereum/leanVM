@@ -42,7 +42,6 @@ def leanVmVerifier {m : Type → Type} [Monad m] (π : KeccakState → m KeccakS
     (program : LeanIsaProgram) (input : PublicInput) (proof : Proof) : m Bool :=
   verifyWith π (bytecodeWords program) (publicInputDigest input) proof
 
-/-- A statement: a program and a public input. -/
 abbrev ProgramAndInput : Type := LeanIsaProgram × PublicInput
 
 /-! ### The committed size -/
@@ -72,14 +71,9 @@ access to `π` and `π⁻¹` that outputs a statement and a proof. -/
 abbrev RandomPermutationAdversary : Type :=
   OracleComp RandomPermutationOracles (ProgramAndInput × Proof)
 
-/-- **An outcome of the experiment**: the statement and proof the adversary outputs, the
-verifier's verdict, and the adversary's transcript. -/
 structure ExperimentOutcome where
-  /-- The adversary's program. -/
   program : LeanIsaProgram
-  /-- Its public input. -/
   input : PublicInput
-  /-- Its proof. -/
   proof : Proof
   /-- The verifier accepted the proof. -/
   accepted : Bool
@@ -119,7 +113,7 @@ statement and proof, and the execution `extractor` extracts from the transcript 
 not a valid execution of the program on the public input (no execution, `none`, is a break). -/
 def BreaksKnowledgeSoundness (extractor : StraightLineExtractor) (outcome : ExperimentOutcome) :
     Prop :=
-  outcome.accepted ∧ ¬ ∃ execution,
+  outcome.accepted ∧ ¬ ∃ execution : Execution outcome.program,
     extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
       ValidExecution outcome.program outcome.input execution
 
@@ -142,14 +136,9 @@ def KnowledgeSoundness (extractor : StraightLineExtractor) : Prop :=
 
 /-! ### Completeness -/
 
-/-- **A completeness adversary's choice**: a program, a public input, an execution of the program,
-and the commitment's rate exponent `ρ`. -/
 structure CompletenessChoice where
-  /-- The program. -/
   program : LeanIsaProgram
-  /-- Its public input. -/
   input : PublicInput
-  /-- An execution of the program. -/
   execution : Execution program
   /-- The commitment's rate exponent. -/
   ρ : ℕ
@@ -163,8 +152,6 @@ def CompletenessChoice.Valid (c : CompletenessChoice) : Prop :=
 oracle access to `π` and `π⁻¹` that outputs its choice. -/
 abbrev CompletenessAdversary : Type := OracleComp RandomPermutationOracles CompletenessChoice
 
-/-- **The prover, then the verifier**: the prover `prover`, then the verifier's verdict on its proof
-of `program` on `input`, both over `π`; no proof is a failure. -/
 def proveAndVerify (program : LeanIsaProgram) (input : PublicInput)
     (prover : OracleComp RandomPermutationOracles (Option Proof)) :
     OracleComp RandomPermutationOracles Bool := do

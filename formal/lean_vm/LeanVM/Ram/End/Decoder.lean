@@ -24,13 +24,13 @@ open LeanVM.Ram.Lang (MachineProgram encodeValue)
 @[expose] public section
 
 /-- **What the compiled decoder `P` must provide**, for a decoder of executions `decoder`: the
-compilation covers it, its size within the bound, its static cells and frames below `2^24`; on
-every valid execution of the guest, its function `0` runs from the input array to the encoding of
-`decoder`'s decoding at `price`, within the parse's (`Dec.parse` a number), the core's
+compilation covers it, its size within `maxProgramSize`, its static cells and frames below
+`2^24`; on every valid execution of the guest, its function `0` runs from the input array to the
+encoding of `decoder`'s decoding at `price`, within the parse's (`Dec.parse` a number), the core's
 (`Dec.core`) and the flattening's (`Dec.flat` a number). -/
 structure DecoderFacts (P : MachineProgram) (decoder : Execution guestProgram → Decoding) where
   supported : RamSupported P = true
-  size_le : (compile P).size ≤ guestWitnessDecoderSizeBound
+  size_le : (compile P).size ≤ CostMachine.maxProgramSize
   layout : (layoutOf P).heapBase + (layoutOf P).maxFrame < 2 ^ 24
   price : Execution guestProgram → ℕ
   spec : ∀ input t, ValidExecution guestProgram input t → ∃ d, RunsBodyS P 0 Dict.empty
@@ -51,7 +51,7 @@ theorem guestKnowledge_of_facts {P : MachineProgram} {decoder : Execution guestP
   have hn := decoderInput_length_le t
   have hc := decoder_total_le (P := P) (by have := F.layout; omega) (F.price_le input t hv)
     le_rfl le_rfl le_rfl hn (ho input t hv)
-  refine ⟨decoder t, outputWithin_of_runsBody F.supported hrun F.size_le ?_
+  refine ⟨decoder t, output_of_runsBody F.supported hrun F.size_le ?_
     (hc.trans (decoderBudget_le_statement t)), hx input t hv⟩
   exact decoder_heap_le F.layout hv.1.2.1 hv.stepCount_lt hn (Nat.le_of_add_right_le hc)
 

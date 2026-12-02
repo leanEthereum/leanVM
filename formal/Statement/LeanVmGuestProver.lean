@@ -15,14 +15,13 @@ trusted (`Prover/Execute.lean`).
 
 The streams are the pushes of an honest aggregation on its normal form, read off `s` and `w`: the
 children's fresh claims (`c.freshClaim`; `childQueries` replays each child's proof with the
-deferring verifier), each child's carried
-claim (`c.statement.deferredClaim`), the batching's hints (`w.batchingHints`), a leaf's deferred value
-(`s.deferredClaim`, which the guest does not check), a blob matrix's membership challenge
-(`DaClaim.membershipChallenge`) and the DA digest's slot (`daPick`). The raw signatures are taken
-in the witness's order, repeats included, where the deployed prover sorts and deduplicates them.
-On normal-form inputs the streams are the deployed prover's, entry for entry (`guest-diff` checks
-it on real aggregations). A signature's hints are its scheme's own definitions over
-Keccak-f[1600].
+deferring verifier), each child's carried claim (`c.statement.deferredClaim`), the batching's hints
+(`w.batchingHints`), a leaf's deferred value (`s.deferredClaim`, which the guest does not check), a
+blob matrix's membership challenge (`DaClaim.membershipChallenge`) and the DA digest's slot
+(`daPick`). The raw signatures are taken in the witness's order, repeats included, where the
+deployed prover sorts and deduplicates them. On normal-form inputs the streams are the deployed
+prover's, entry for entry (`guest-diff` checks it on real aggregations). A signature's hints are its
+scheme's own definitions over Keccak-f[1600].
 -/
 
 @[expose] public section
@@ -65,26 +64,23 @@ def lxWindow : ℕ := 8
 /-- The guest's `STREAM_CAP`: a child's proof stream is zero-padded to it. -/
 def streamCap : ℕ := 8192
 
-/-- The bits of a query position the guest reads per window. -/
+/-- The guest's `QW`: the bits of a query position it dispatches on at a time. -/
 def queryWindowBits : ℕ := 6
 
 /-! ## Encodings -/
 
-/-- `count(n)`: `g^n`. -/
+/-- A number in the exponent, `g^n`, as the guest reads counts and indices. -/
 def count (n : ℕ) : E := gpow n
 
 /-- 16 bytes as a cell, limb `0` the first 8. -/
 def cellOfBytes (b : List UInt8) : E :=
   E.ofLimbs (K.ofLane (littleEndianLane b 0)) (K.ofLane (littleEndianLane b 1))
 
-/-- A byte string's 16-byte cells. -/
 def cellsOfBytes (b : List UInt8) : List E :=
   (List.range (b.length / 16)).map fun i ↦ cellOfBytes (b.drop (16 * i))
 
-/-- A 128-bit value as its cell. -/
 def cell128 (v : BitVec 128) : E := cellOfBytes (HashSig.littleEndianBytes 16 v)
 
-/-- Bytes, each in the exponent. -/
 def exponentBytes (bytes : List UInt8) : Entry :=
   bytes.map fun b ↦ count b.toNat
 
@@ -104,11 +100,9 @@ def digitHints (size : ℕ) (digits : List ℕ) : List Entry :=
   (List.range ((digits.length + size - 1) / size)).map fun i ↦
     [count (((digits.drop (size * i)).take size).foldr (· + 4 * ·) 0)]
 
-/-- The leanSPHINCS digits' pushes (`digits`): `digitGroup` at a time, one push each. -/
 def digitGroups (digits : List ℕ) : List (String × Entry) :=
   (digitHints digitGroup digits).map ("digits", ·)
 
-/-- The ordered children of a node and its sibling: the sibling first when `right`. -/
 def ordered (right : Bool) (node sibling : BitVec 128) : Entry :=
   if right then [cell128 sibling, cell128 node] else [cell128 node, cell128 sibling]
 
@@ -123,7 +117,6 @@ def takeSlot {α : Type} [BEq α] (declared : List α) (slotState : List Bool ×
   | some j => (j, (slotState.1.set j true, slotState.2))
   | none => (declared.length + slotState.2.length, (slotState.1, slotState.2 ++ [claim]))
 
-/-- The slots of claims taken in order. -/
 def takeSlots {α : Type} [BEq α] (declared : List α) :
     List Bool × List α → List α → List ℕ × (List Bool × List α)
   | slotState, [] => ([], slotState)
@@ -132,7 +125,6 @@ def takeSlots {α : Type} [BEq α] (declared : List α) :
     let (slots, slotState) := takeSlots declared slotState claims
     (slot :: slots, slotState)
 
-/-- The slots of lists of claims taken in order. -/
 def takeSlotsAll {α : Type} [BEq α] (declared : List α) :
     List Bool × List α → List (List α) → List (List ℕ) × (List Bool × List α)
   | slotState, [] => ([], slotState)
@@ -319,7 +311,6 @@ def climbSteps : ℕ → Digest256 → List Digest256 → List (ℕ × Digest256
     let (steps, root) := climbSteps (index / 2) parent ss
     ((index, node, s) :: steps, root)
 
-/-- The sibling of a step's node. -/
 def stepSibling (step : ℕ × Digest256 × Digest256) : Entry := digestCells step.2.2
 
 /-- A leaf's words as the guest's cells: level `0`'s a `K` word each, a deeper level's an `E` word
@@ -368,7 +359,6 @@ def blockOrder (sizes : List ℕ) : List ℕ :=
   let offsets := (stackOffsets sizes).1
   (List.range sizes.length).mergeSort fun i j ↦ offsets.getD i 0 ≤ offsets.getD j 0
 
-/-- A list with each run of equal neighbours kept once. -/
 def runHeads : List ℕ → List ℕ
   | a :: b :: l => if a = b then runHeads (b :: l) else a :: runHeads (b :: l)
   | l => l
@@ -435,7 +425,6 @@ def childHints (bytecode : List K) (iv : Digest256) (c : Child) : List (String �
 
 /-! ## The node -/
 
-/-- Whether a list is strictly increasing. -/
 def increasing : List ℕ → Bool
   | a :: b :: l => a < b && increasing (b :: l)
   | _ => true
@@ -497,7 +486,7 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
   ((w.children.zip xr.childSlots).zip sr.childSlots).flatMap (fun ((c, xs), ss) ↦
     ("child_meta", [count c.statement.claims.xmss.length, count c.statement.claims.sphincs.length]) ::
       childSlotPushes xs ++ childSlotPushes ss ++
-      [("child_defer", c.statement.deferredClaim.cells), ("child_da", digestCells c.statement.claims.daDigest)] ++
+      [("child_defer", c.statement.deferredClaim.toWords), ("child_da", digestCells c.statement.claims.daDigest)] ++
       childHints bytecode iv c) ++
   (if w.children = [] then [("leaf_defer", [s.deferredClaim.bytecodeValue])] else batchPushes w.batchingHints) ++
   (w.daMatrix.map (fun c ↦ daHints c.1 c.2)).getD [] ++

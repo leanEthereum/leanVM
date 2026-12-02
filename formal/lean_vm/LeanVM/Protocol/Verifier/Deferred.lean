@@ -9,7 +9,6 @@
 module
 
 public import LeanVM.Facts.Verifier
-public import LeanVM.Protocol.Verifier.ClaimHolds
 public import LeanVM.Protocol.Verifier.Claims
 import LeanVM.Protocol.Compile.Prog
 import LeanVM.Protocol.WithHash
@@ -232,7 +231,7 @@ theorem claimed_le_computed {bytecode : List K} {c : BytecodeClaim} (hc : c.Hold
   split
   · next h =>
     obtain ⟨rfl, rfl⟩ := h
-    simp only [show multilinearEval (bytecode.map ofK) c.bytecodePoint = c.bytecodeValue from hc,
+    simp only [show multilinearEval (bytecode.map ofK) c.bytecodePoint = c.bytecodeValue from hc.2,
       ↓reduceIte]
     exact .ret _
   · exact .fail _

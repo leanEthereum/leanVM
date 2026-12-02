@@ -83,7 +83,7 @@ structure AggMem (rd : Reader) (cfresh ccarried dst : E) (cs : List ChildClaims)
   pt : ReadsAt rd P.pt (aggRun cs h).1.1
   pt1 : ReadsAt rd P.pt1 ((aggRun cs h).1.1.map (1 + ·))
   w : ∀ c ≤ cs.length, LoadHolds rd (P.w * gen ^ c) 0 (weightAt cs h c)
-  dst : ReadsAt rd dst (aggOut cs h).cells
+  dst : ReadsAt rd dst (aggOut cs h).toWords
 
 /-! ## Honest rows -/
 

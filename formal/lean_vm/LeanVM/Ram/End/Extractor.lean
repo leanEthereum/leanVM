@@ -110,12 +110,12 @@ structure StackFacts : Prop where
     t.logMemorySize ≤ CostMachine.announcedStackLog prog π
 
 /-- **What the compiled extractor `P` must provide**: the compilation covers it, its size within
-the bound, its static cells and frames below `2^24`; its function `0` runs from the input array to
-`extractorOutput (transcriptExtractor …)` at `price`, which, where the verifier accepts with at
-most `2^128` queries, is within `extractorPriceBound`. -/
+`maxProgramSize`, its static cells and frames below `2^24`; its function `0` runs from the input
+array to `extractorOutput (transcriptExtractor …)` at `price`, which, where the verifier accepts
+with at most `2^128` queries, is within `extractorPriceBound`. -/
 structure ExtractorFacts (P : MachineProgram) where
   supported : RamSupported P = true
-  size_le : (compile P).size ≤ leanVmKnowledgeExtractorSizeBound
+  size_le : (compile P).size ≤ CostMachine.maxProgramSize
   layout : (layoutOf P).heapBase + (layoutOf P).maxFrame < 2 ^ 24
   price : (prog : LeanIsaProgram) → PublicInput → OracleQueryLog → Proof → ℕ
   spec : ∀ prog input T π, ∃ d, RunsBodyS P 0 Dict.empty
@@ -132,10 +132,10 @@ variable {P : MachineProgram}
 
 /-- **The compiled extractor's output** within the statement's budget: the extraction's
 encoding. -/
-theorem outputWithin_extractor (F : ExtractorFacts P) (hS : StackFacts) {prog : LeanIsaProgram}
+theorem output_extractor (F : ExtractorFacts P) (hS : StackFacts) {prog : LeanIsaProgram}
     {input : PublicInput} {T : OracleQueryLog} {π : Proof}
     (hN : (permutationQueries T).length ≤ 2 ^ 128) (hacc : Accepts prog input π) :
-    CostMachine.outputWithin (compile P) leanVmKnowledgeExtractorSizeBound
+    CostMachine.output (compile P)
         (CostMachine.leanVmKnowledgeExtractorBudget (CostMachine.announcedStackLog prog π)
           (permutationQueries T).length)
         (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π) =
@@ -159,7 +159,7 @@ theorem outputWithin_extractor (F : ExtractorFacts P) (hS : StackFacts) {prog : 
       omega
   have hc := extractor_total_le (P := P) (by have := F.layout; omega)
     (hS.stackLog_ge prog input π hacc) (F.price_le prog input T π hacc hN) hn ho
-  exact outputWithin_of_runsBody F.supported hrun F.size_le
+  exact output_of_runsBody F.supported hrun F.size_le
     (extractor_heap_le F.layout hμ hN hn (Nat.le_of_add_right_le hc)) hc
 
 /-- **The extractor the compiled program computes is `transcriptExtractor`** on inputs of at
@@ -168,8 +168,8 @@ theorem extractorComputedBy_eq (F : ExtractorFacts P) (hS : StackFacts) {prog : 
     {input : PublicInput} {T : OracleQueryLog} {π : Proof}
     (hN : (permutationQueries T).length ≤ 2 ^ 128) (hacc : Accepts prog input π) :
     extractorComputedBy (compile P) prog input T π = transcriptExtractor prog input T π := by
-  change (CostMachine.outputWithin (compile P) _ _ _).bind (CostMachine.decodeExecution prog) = _
-  rw [outputWithin_extractor F hS hN hacc]
+  change (CostMachine.output (compile P) _ _).bind (CostMachine.decodeExecution prog) = _
+  rw [output_extractor F hS hN hacc]
   exact decodeExecution_extractorOutput _
 
 /-- **Knowledge soundness of the compiled extractor**: it agrees with `transcriptExtractor`
