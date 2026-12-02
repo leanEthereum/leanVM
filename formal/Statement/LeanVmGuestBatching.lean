@@ -68,6 +68,7 @@ def maxRecursions : ℕ := 16
 guest skips it at zero bits). -/
 def batchLambdaGrindBits : ℕ := grindingBits (2 * maxRecursions - 1)
 
+/-- The number of zeros that pad `wordCount` words to a whole rate. -/
 def ratePadding (wordCount : ℕ) : ℕ := (rateScalars - wordCount % rateScalars) % rateScalars
 
 def padToRate (words : List E) : List E :=
@@ -86,6 +87,8 @@ def batchedBytecodeWeight (children : List ChildClaims) (lambdas : List (E × E)
     l.1 * eqEval child.freshClaim.bytecodePoint point +
       l.2 * eqEval child.carriedClaim.bytecodePoint point) children lambdas)
 
+/-- **A round's polynomial** `g` at `x`, of degree two, from the claim before the round and its
+message `(g(1), g(∞))`, `g(∞)` the leading coefficient: `g(0) + g(1)` is the claim. -/
 def sumcheckRoundPolynomial (claim : E) (g : E × E) (x : E) : E :=
   let g1 := g.1
   let gInf := g.2

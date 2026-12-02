@@ -60,7 +60,7 @@ def round (a : KeccakState) (rc : UInt64) : KeccakState :=
   let c : Vector UInt64 5 := Vector.ofFn fun x ↦
     lane a x ^^^ lane a (x + 5) ^^^ lane a (x + 10) ^^^ lane a (x + 15) ^^^ lane a (x + 20)
   let cAt := fun x ↦ c.toArray.getD x 0
-  -- θ: `a[i] ^^^ c[(i + 4) % 5] ^^^ rot c[(i + 1) % 5] 1`
+  -- θ
   let a : KeccakState := Vector.ofFn fun i ↦
     lane a i ^^^ cAt ((i.val + 4) % 5) ^^^ rot (cAt ((i.val + 1) % 5)) 1
   -- ρ and π

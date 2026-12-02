@@ -7,13 +7,12 @@ public import Statement.LeanVm
 
 **The machine.** A random-access machine: memory cells `m[0], m[1], …` hold natural numbers,
 initially `0`. A program is a list of instructions, run from `pc = 0` until `pc` is past the last
-one. It takes its input, a list of numbers preceded by its length, one number at a time (the
-`input` instruction), and outputs numbers one at a time (the `output` instruction), with no length
-prefix. The function `output` runs a program of size at most `maxProgramSize` within a budget on
-its price. The memory is an unbounded array:
-an access through a computed address (`load`, `store`) costs the address's limbs, and the cells an
-instruction names directly are fixed by the program. An idealization: a real machine pays a
-logarithmic factor more for sparse addresses.
+one. It takes its input, a list of numbers preceded by its length, one number at a time (the `input`
+instruction), and outputs numbers one at a time (the `output` instruction), with no length prefix.
+The function `output` runs a program of size at most `maxProgramSize` within a budget on its price.
+The memory is an unbounded array: an access through a computed address (`load`, `store`) costs the
+address's limbs, and the cells an instruction names directly are fixed by the program. An
+idealization: a real machine pays a logarithmic factor more for sparse addresses.
 
 **The prices** are trusted, not a hypothesis: they give the budgets of
 `KnowledgeSoundness (extractorComputedBy P)` and `GuestKnowledgeSoundness` their meaning. A step
@@ -113,8 +112,7 @@ def Instruction.numbers : Instruction → List ℕ
 def Program.size (program : Program) : ℕ :=
   ((program.flatMap Instruction.numbers).map limbs).sum
 
-/-- **The largest program size** (`Program.size`): `2^20` limbs, so a program holds no large
-table. -/
+/-- **The largest program size** (`Program.size`): `2^20` limbs. -/
 def maxProgramSize : ℕ := 2 ^ 20
 
 /-- **The output within a budget**: the output of `program` on `input` (preceded by its length) if
@@ -216,9 +214,8 @@ open Common
 
 @[expose] public section
 
-/-- **The extractor a program computes**: the program, of size at most
-`CostMachine.maxProgramSize` (`CostMachine.output`), run on the encoded statement, transcript and
-proof
+/-- **The extractor a program computes**: the program, of size at most `CostMachine.maxProgramSize`
+(`CostMachine.output`), run on the encoded statement, transcript and proof
 (`encodeLeanVmKnowledgeExtractorInput`) within the budget at the transcript's number of permutation
 queries and the stack size the proof announces (`leanVmKnowledgeExtractorBudget`,
 `announcedStackLog`), its output parsed as an execution (`decodeExecution`); `none` if the program

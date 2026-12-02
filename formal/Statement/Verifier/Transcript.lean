@@ -39,7 +39,7 @@ def dsObserve : ℕ := 1
 
 def dsPowNonce : ℕ := 4
 
-/-- The scalars that wait to be absorbed, four lanes each. -/
+/-- At most this many scalars wait to be absorbed: the rate's `16` lanes, four per scalar. -/
 def rateScalars : ℕ := 4
 
 /-- The duplex sponge: the Keccak state, the scalars waiting to be absorbed (at most
@@ -227,6 +227,8 @@ def openOne (root : Digest256) (height width position : ℕ) (opening : Opening)
     pure (decide (top.toList = root.toList))
   else pure false
 
+/-- Open every position in order, consuming one opening each (`openOne`); the leaves, and the
+openings left. -/
 def openAll (root : Digest256) (height width : ℕ) :
     List ℕ → List Opening → m (Option (List (List K) × List Opening))
   | [], os => pure (some ([], os))
@@ -240,7 +242,7 @@ def openAll (root : Digest256) (height width : ℕ) :
 /-- Open one phase of a commitment of the given shape at `positions`: reject unless every leaf is
 `width` words and every path `height` siblings, then unless the phase's positions are `positions`,
 in order, then unless each path climbs to `root`, in order (at its position, which is the
-query's). The leaves. -/
+query's); the leaves. -/
 def openPhase (root : Digest256) (height width : ℕ) (positions : List ℕ) (phase : List Opening) :
     m (Option (List (List K))) :=
   if (∀ opening ∈ phase, opening.leaf.length = width ∧ opening.path.length = height) ∧

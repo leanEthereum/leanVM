@@ -142,7 +142,6 @@ def LeanIsaInstruction.opcode : LeanIsaInstruction → Opcode
 structure LeanIsaProgram where
   logSize : ℕ
   logSize_le : logSize ≤ maxLogBytecode
-  /-- Instruction `i`, at address `g^i`. -/
   instructions : Fin (2 ^ logSize) → LeanIsaInstruction
 
 noncomputable def LeanIsaProgram.fetch (program : LeanIsaProgram) (pc : K) : Option
@@ -290,6 +289,7 @@ noncomputable def step {κ : ℕ} (program : LeanIsaProgram) (memory : MemoryIma
 
 /-! ## Valid executions -/
 
+/-- The initial `pc`: the first bytecode slot, `g^0 = 1`. -/
 abbrev pcInitial : K := 1
 
 /-- The initial `fp`: `main`'s frame, `g^0 = 1`. -/
@@ -320,7 +320,6 @@ noncomputable def run {κ : ℕ} (program : LeanIsaProgram) (memory : MemoryImag
 /-- An execution: a memory of `2^logMemorySize` words (`2^κ` in the specification) and a number of
 steps. -/
 structure Execution (program : LeanIsaProgram) where
-  /-- `κ`: the memory holds `2^κ` words. -/
   logMemorySize : ℕ
   /-- The memory, fixed before the run and only read. -/
   memory : MemoryImage logMemorySize

@@ -39,6 +39,7 @@ namespace LeanVM.Parameters.Whir
 /-- Variables folded at level 0: the lane fold. -/
 def initialFold : ℕ := 6
 
+/-- Variables folded at every later level. -/
 def subsequentFold : ℕ := 4
 
 /-- Bits the Reed-Solomon domain shrinks by after level 0, so that the rate exponent rises by
@@ -71,9 +72,7 @@ def minLogStack : ℕ := 16
 
 def maxLogStack : ℕ := 30
 
-/-- One level of an opening: the number of fold rounds it makes (`ℓ_i`), the rate exponent of
-the code its commitment is in (`ν_i`), and the number of positions queried (`ω_i`), in the
-notation of Annex B. -/
+/-- One level of an opening, in the notation of Annex B. -/
 structure Level where
   /-- `ℓ_i`: the fold rounds it makes. -/
   fold : ℕ
@@ -96,6 +95,8 @@ def levelsFrom : (fuel remaining prevFold prevRate reduction : ℕ) → List (�
       let fold := min subsequentFold remaining
       (fold, rate) :: levelsFrom fuel (remaining - fold) fold rate subsequentReduction
 
+/-- The ladder's geometry, a pair (fold, rate exponent) per level, for a stack of `2^μ` elements at
+rate exponent `logInvRate`. -/
 def ladderShape (μ logInvRate : ℕ) : List (ℕ × ℕ) :=
   (initialFold, logInvRate) ::
     levelsFrom μ (μ - initialFold) initialFold logInvRate initialReduction

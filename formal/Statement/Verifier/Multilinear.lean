@@ -69,6 +69,8 @@ def log2Ceil (value : ℕ) : ℕ := bitLength (value - 1)
 def log2Strict (value : ℕ) : Option ℕ :=
   if 0 < value ∧ value &&& (value - 1) = 0 then some (bitLength value - 1) else none
 
+/-- The multilinear equality polynomial `eq(left, right) = Π (x·y + (1 + x)(1 + y))`, which is
+`Π (1 + x + y)` in characteristic two. -/
 def eqEval (left right : List E) : E :=
   (List.zipWith (fun x z ↦ 1 + x + z) left right).foldl (· * ·) 1
 

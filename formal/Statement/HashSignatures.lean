@@ -36,7 +36,7 @@ abbrev Message := BitVec 256
 /-- The public parameter `P`, `128` bits, prefixed to every addressed (tweakable) hash call. -/
 abbrev PublicParameter := BitVec 128
 abbrev Randomizer := Digest
-/-- A Winternitz digit, a chain's position: `0` to `chainLength - 1`. -/
+/-- A Winternitz digit: a position on a hash chain. -/
 abbrev WinternitzDigit := Fin chainLength
 /-- A step along a chain, from position `t` to `t + 1`: `0` to `chainLength - 2`. -/
 abbrev ChainStep := Fin (chainLength - 1)

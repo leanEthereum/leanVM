@@ -6,6 +6,10 @@ public import Statement.LeanVmVerifier
 
 /-!
 # The verifier's layout
+
+The bus's constants, the instruction tables (their columns, bus flushes and constraints,
+`doc/leanvm`, `sec:tables`), and the layout the verifier derives from the bytecode and the
+announced sizes (`buildLayout`): each side's bus blocks and every column's place in the stack.
 -/
 
 @[expose] public section
@@ -57,8 +61,11 @@ def keccakBits : ℕ := 1600
 /-- A bit position is `z + 64 · lane`, in a cube of `2^11`. -/
 def keccakLocalBits : ℕ := 11
 
+/-- The bits of a lane index, `25 ≤ 2^5`. -/
 def keccakLaneBits : ℕ := 5
 
+/-- The domain separator of the state tuples on the bus; `sepMem` and `sepBytecode` are the
+memory's and the bytecode's (`doc/leanvm`, `sec:m3`). -/
 def sepState : E := 1
 def sepMem : E := gen
 def sepBytecode : E := gen ^ 2
@@ -150,6 +157,7 @@ def stateDerived (f : Flushes) (pc fp : ℕ) (npc nfp : Form) : Flushes :=
 def stateStep (f : Flushes) (pc fp : ℕ) : Flushes :=
   f.stateDerived pc fp (Form.col pc 1) (Form.col fp)
 
+/-- A pull with the column `count` and a push with `counter` in its place, the same otherwise. -/
 def counted (f : Flushes) (pre : List Form) (counter : Form) (count : ℕ) (suffix : List Form) :
     Flushes :=
   f.pair (pre ++ [counter] ++ suffix) (pre ++ [Form.col count] ++ suffix)
@@ -225,6 +233,7 @@ def keccakOut : ℕ := columnIndexByName keccakColumns "out_0"
 
 def keccakCnt : ℕ := columnIndexByName keccakColumns "cnt_0"
 
+/-- The slots of `q_keccak` the states take, `25` lanes per segment. -/
 def qkeccakSlots : ℕ := 25 * keccakSegments
 
 /-- The slots of `q_keccak` left over, `2^qkeccakSlotBits - qkeccakSlots`, which carry
@@ -319,6 +328,8 @@ def flushesJump : Flushes :=
   let f := f.memoryCols (Form.prod fp (c "o_d")) (c "cnt_d") [c "v_pc"]
   f.memoryCols (Form.prod fp (c "o_f")) (c "cnt_f") [c "v_fp"]
 
+/-- The `JUMP` table's constraints, `b + v_cond·w` and `v_cond·(b + 1)`: together they force
+`b = [v_cond ≠ 0]` (`doc/leanvm`, `sec:tab-jump`). -/
 def jumpConstraints (columns : List E) : List E :=
   let c := columnIndexByName jumpColumns
   let condition := columns.getD (c "v_cond") 0
@@ -419,8 +430,8 @@ def tableWidths : List ℕ := tables.map Table.width
 def globalColumnBases : List ℕ :=
   (List.range tables.length).map fun t ↦ globalColumnCount + (tableWidths.take t).sum
 
-/-- Each table's least log-height, `0` but for
-`KECCAK`, the Keccak reduction's block of steps. -/
+/-- Each table's least log-height, `0` but for `KECCAK`, the Keccak reduction's block of
+steps. -/
 def tableLogFloors : List ℕ := [0, 0, 0, 0, 0, keccakMinStepsLog]
 
 /-! ### The bus layout -/
@@ -492,9 +503,8 @@ structure Layout where
 def Layout.placement (layout : Layout) (column : ℕ) : Placement :=
   (layout.placements.getD column none).getD default
 
-/-- The claim as an equality weight on the
-stack; `none` for a column nothing commits (a `KECCAK` output lane), whose claim never reaches
-the stack. -/
+/-- The claim as an equality weight on the stack; `none` for a column nothing commits (a
+`KECCAK` output lane), whose claim never reaches the stack. -/
 def ColumnClaim.onStack (c : ColumnClaim) (layout : Layout) : Option StackClaim :=
   (layout.placements.getD c.column none).map fun placement ↦
     (fun x ↦ eqEval (placement.stackPoint c.point layout.stackLog) x, c.value)
@@ -526,11 +536,10 @@ def columnKappas (logMemory logBytecode : ℕ) (tableLogHeights : List ℕ) : Li
   [logMemory, logMemory, logMemory, logBytecode, qkeccakKappa] ++
     tables.flatMap fun t ↦ List.replicate t.width (tableLogHeights.getD t.opcode 0)
 
-/-- The placements of every column, and the stack's log-size: the
-committed columns (every column but those with a `q_keccak` slot, the `KECCAK` input lanes and
-the table's first fourteen committed columns, and the `KECCAK` output lanes: `101` of `165`)
-stacked by `stackOffsets`, a column with a slot at `q_keccak`'s offset plus its slot's `2^κ`
-words, an output lane nowhere. -/
+/-- The placements of every column, and the stack's log-size: the committed columns (every
+column but those with a `q_keccak` slot, the `KECCAK` input lanes and the table's first fourteen
+committed columns, and the `KECCAK` output lanes) stacked by `stackOffsets`, a column with a slot
+at `q_keccak`'s offset plus its slot's `2^κ` words, an output lane nowhere. -/
 def placementsOf (kappas : List ℕ) : List (Option Placement) × ℕ :=
   let blockCols := (List.range kappas.length).filter fun c ↦
     (keccakSlot c).isNone ∧ c ∉ keccakOutputColumns

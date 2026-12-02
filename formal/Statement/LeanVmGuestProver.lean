@@ -15,14 +15,13 @@ trusted (`Prover/Execute.lean`).
 
 The streams are the pushes of an honest aggregation on its normal form, read off `s` and `w`: the
 children's fresh claims (`c.freshClaim`; `childQueries` replays each child's proof with the
-deferring verifier), each child's carried
-claim (`c.statement.deferredClaim`), the batching's hints (`w.batchingHints`), a leaf's deferred value
-(`s.deferredClaim`, which the guest does not check), a blob matrix's membership challenge
-(`DaClaim.membershipChallenge`) and the DA digest's slot (`daPick`). The raw signatures are taken
-in the witness's order, repeats included, where the deployed prover sorts and deduplicates them.
-On normal-form inputs the streams are the deployed prover's, entry for entry (`guest-diff` checks
-it on real aggregations). A signature's hints are its scheme's own definitions over
-Keccak-f[1600].
+deferring verifier), each child's carried claim (`c.statement.deferredClaim`), the batching's hints
+(`w.batchingHints`), a leaf's deferred value (`s.deferredClaim`, which the guest does not check), a
+blob matrix's membership challenge (`DaClaim.membershipChallenge`) and the DA digest's slot
+(`daPick`). The raw signatures are taken in the witness's order, repeats included, where the
+deployed prover sorts and deduplicates them. On normal-form inputs the streams are the deployed
+prover's, entry for entry (`guest-diff` checks it on real aggregations). A signature's hints are its
+scheme's own definitions over Keccak-f[1600].
 -/
 
 @[expose] public section
@@ -65,11 +64,12 @@ def lxWindow : ℕ := 8
 /-- The guest's `STREAM_CAP`: a child's proof stream is zero-padded to it. -/
 def streamCap : ℕ := 8192
 
-/-- The bits of a query position the guest reads per window. -/
+/-- The guest's `QW`: the bits of a query position it dispatches on at a time. -/
 def queryWindowBits : ℕ := 6
 
 /-! ## Encodings -/
 
+/-- A number in the exponent, `g^n`, as the guest reads counts and indices. -/
 def count (n : ℕ) : E := gpow n
 
 /-- 16 bytes as a cell, limb `0` the first 8. -/

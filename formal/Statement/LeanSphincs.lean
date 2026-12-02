@@ -55,7 +55,6 @@ open HashSig
 
 /-! ### The instance: parameters, types, and hash-input layout -/
 
-/-- The encoding counter's bits, `32` (4 bytes). -/
 def counterBits : Nat := 32
 /-- `v`, the chains of a one-time key, `64`. -/
 def chainCount : Nat := 64

@@ -103,6 +103,7 @@ deriving DecidableEq
 
 def layerHi (layer : Layer) (field : Nat) : Nat := field + 2 ^ 23 * layer.val
 
+/-- A hash call's address `A`, field by field; `addressBytes` lays it out in 16 bytes. -/
 structure TweakFields where
   /-- The hash call's type. -/
   tag : BitVec 5
@@ -114,6 +115,7 @@ structure TweakFields where
   lo : BitVec 32
 deriving DecidableEq
 
+/-- The 16 address bytes `lo || hi || (tag + 32 * step) || 0^64`, each field little-endian. -/
 def addressBytes (fields : TweakFields) : HashInput :=
   littleEndianBytes 4 fields.lo ++ littleEndianBytes 3 fields.hi ++
     littleEndianBytes 1 (fields.step ++ fields.tag) ++ littleEndianBytes 8 0

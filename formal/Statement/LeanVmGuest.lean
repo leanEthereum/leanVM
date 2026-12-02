@@ -107,8 +107,8 @@ def statementPreimage (iv : Digest256) (statement : NodeStatement) : List UInt8 
     statement.deferredClaim.toWords.flatMap E.toBytes
 
 /-- **The statement's digest under `iv`**, a node's public input (`statement_digest`,
-`lean_ethereum.py`). The cells carry no lengths: the digest tells two deferred claims apart only
-at one shape. -/
+`lean_ethereum.py`). The deferred claim's words carry no length: the digest tells two deferred
+claims apart only at one shape. -/
 def statementDigest (iv : Digest256) (statement : NodeStatement) : Digest256 :=
   keccak256 (statementPreimage iv statement)
 
@@ -169,9 +169,10 @@ structure NodeWitness where
   sphincsSignatures : List (LeanSphincsClaim × Sphincs.Signature)
   /-- The blob matrix the node checks directly, with the DA claim it opens. -/
   daMatrix : Option (DaClaim × Da.MatrixWitness)
-  /-- The prover's part of the batching of the children's deferred claims. -/
   batchingHints : BatchingHints
 
+/-- What the node batches of each child under `iv`: its public input (its statement's digest),
+its proof's claim and its statement's deferred claim. -/
 def NodeWitness.childClaims (witness : NodeWitness) (iv : Digest256) : List ChildClaims :=
   witness.children.map fun child ↦
     ⟨statementDigest iv child.statement, child.freshClaim, child.statement.deferredClaim⟩
@@ -214,6 +215,8 @@ def ChildrenProven (bytecode : List K) (iv : Digest256) (witness : NodeWitness) 
     verifyDeferred bytecode iv (statementDigest iv child.statement) child.freshClaim
       child.proof = true
 
+/-- **The deferred claim batches the children's**: the zero point without children, else `batch`'s
+output on their claims. -/
 def DeferredClaimBatched (bytecode : List K) (iv : Digest256) (statement : NodeStatement)
     (witness : NodeWitness) : Prop :=
   if witness.children = [] then statement.deferredClaim.HasZeroPoint bytecode
@@ -289,6 +292,8 @@ open scoped ENNReal
 def ChildBytecodeClaimsHold (bytecode : List K) (children : List ChildClaims) : Prop :=
   ∀ child ∈ children, child.freshClaim.Holds bytecode ∧ child.carriedClaim.Holds bytecode
 
+/-- A batching adversary in the random-permutation model: a computation with private coins and
+oracle access to `π` and `π⁻¹` that outputs children's claims and the batching's hints. -/
 abbrev BatchingAdversary : Type :=
   OracleComp Common.RandomPermutationOracles (List ChildClaims × BatchingHints)
 
@@ -369,6 +374,8 @@ def ExplainsPublicInput (input : PublicInput) (decoding : Decoding) : Prop :=
     NodeRelation (bytecodeWords Guest.guestProgram) decoding.iv decoding.statement
       decoding.witness
 
+/-- The decoder's budget, with the deployed guest's constants: `program` is only ever
+`Guest.guestProgram`. -/
 def guestWitnessDecoderBudget {program : LeanIsaProgram} (execution : Execution program) : ℕ :=
   2 ^ 18 * execution.stepCount + 2 ^ 22 * 2 ^ execution.logMemorySize + 2 ^ 35
 

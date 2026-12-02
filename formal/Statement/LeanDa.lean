@@ -161,6 +161,8 @@ def matrixRow {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) (i : Fin r) : R
   fun b ↦ cells (cellPosition i ⟨b / cellSymbols, by cell_omega⟩)
     ⟨b % cellSymbols, by cell_omega⟩
 
+/-- The cells of the matrix whose rows are `rows`, codewords as lists of symbols: cell `j` of row
+`i` at position `128 i + j`, a symbol a row lacks `0`. -/
 def cellsOfRows (rows : List (List E)) : Fin (rows.length * cellsPerRow) → Cell :=
   fun p s ↦ (rows.getD (p / cellsPerRow) []).getD (cellSymbols * (p % cellsPerRow) + s) 0
 
@@ -191,7 +193,7 @@ structure CellOpening where
   path : List Digest256
 deriving Inhabited
 
-/-- `leanDA/rs-membership/v1`, the label of the challenge's transcript. -/
+/-- The label of the membership challenge's transcript. -/
 def membershipLabel : List UInt8 := "leanDA/rs-membership/v1".toUTF8.toList
 
 section Monadic
@@ -229,8 +231,6 @@ def commitCellsWith {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) : m Diges
   let tree ← merkleRootWith π logMaxRows (blobRootWith π cells)
   keccak256With π (digestBytes tree ++ digestBytes (countDigest r))
 
-/-- The honest opening of a position: the cell's path in its blob's tree, then its blob root's in
-the tree over the blob roots. -/
 def openCellWith {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) (p : Fin (r * cellsPerRow)) :
     m CellOpening := do
   let low ← merklePathWith π 7 (cellLeavesWith π cells (positionRow p)) (positionCell p)
@@ -351,6 +351,7 @@ guarantees of LeanDA's commitment and of its membership test. An argument that p
 with knowledge, over the same `π`, composes them into Wagner's code binding, which is not stated
 here; leanVM's, whose relation uses the deployed Keccak-f[1600], does not. -/
 
+/-- A position-binding adversary: a commitment, a position, two cells and their openings. -/
 abbrev PositionBindingAdversary (r : ℕ) :=
   OracleComp RandomPermutationOracles
     (Digest256 × Fin (r * cellsPerRow) × Cell × CellOpening × Cell × CellOpening)
@@ -362,6 +363,7 @@ def positionBindingGame (r : ℕ) (adversary : PositionBindingAdversary r) :
   let b' ← verifyCellWith queryPermutation r commitment position cell' opening'
   pure (decide (cell ≠ cell') && b && b')
 
+/-- A membership adversary: a root and a matrix. -/
 abbrev MembershipAdversary (r : ℕ) :=
   OracleComp RandomPermutationOracles (Digest256 × (Fin (r * cellsPerRow) → Cell))
 

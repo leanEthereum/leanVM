@@ -43,6 +43,8 @@ def sumcheckRoundPoly (count : ℕ) (claim : E) : Option E → VerifierProgram (
     VerifierProgram.grindProofOfWork (grindingBits (count - 1 + 1))
     return (claim + eqFactor * sumE tail) :: tail
 
+/-- A sumcheck from `claim`, a round per equality factor (`none` in plain mode), each reading its
+polynomial and sampling its challenge; the challenges in order, and the final claim. -/
 def sumcheck (claim : E) (count : ℕ) : List (Option E) → VerifierProgram (List E × E)
   | [] => return ([], claim)
   | equality :: equalities => do

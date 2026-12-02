@@ -67,6 +67,8 @@ def extRow : List K → List E
   | c0 :: c1 :: rest => E.ofLimbs c0 c1 :: extRow rest
   | _ => []
 
+/-- The loop of `subspaceRoots`: square-and-shift the layer by the last root, then pop the next
+root. -/
 def subspaceRootsAux : ℕ → K → List K → List K
   | 0, _, _ => []
   | n + 1, last, layer =>
@@ -141,7 +143,7 @@ structure GluedClaim where
 the glued claims so far. -/
 structure WhirState where
   claim : E
-  /-- `alphas`: every fold round's `α` so far, the coordinates the weight is folded at. -/
+  /-- Every fold round's `α` so far, the coordinates the weight is folded at. -/
   alphas : List E
   glued : List GluedClaim
 
@@ -167,8 +169,8 @@ def foldRounds : ℕ → WhirState → VerifierProgram (WhirState × List FoldRo
     let (s, rounds) ← foldRounds n s
     return (s, round :: rounds)
 
-/-- The shape of the commitment a level opens: `2^(μ + rate)` leaves of `width` words, `μ` the
-variables left after the level's folds. -/
+/-- The shape `(height, width)` of the commitment a level opens: `2^height = 2^(μ + rate)` leaves
+of `width` words, `μ` the variables left after the level's folds. -/
 def levelShape (messageLogBefore : ℕ) (level : Whir.Level) (width : ℕ) : ℕ × ℕ :=
   (messageLogBefore - level.fold + level.logInvRate, width)
 
