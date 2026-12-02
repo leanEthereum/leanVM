@@ -51,7 +51,7 @@ sys.path.insert(0, HERE)
 import emu, emu_fast, llff, bcmodel, census_map, model_route
 from llff import align_size
 from contracts.common import BOT, TOP, ALLOC, ALLOC_SIZE, STACKLIM, STACKTOP, STATIC, INPUT, MUT
-from contracts import mem, hash as chash, field, runtime, main as cmain, k1
+from contracts import t1, mem, hash as chash, field, runtime, main as cmain, k1
 
 ROOT = os.path.normpath(os.path.join(HERE, '../../..'))
 ABI = (8, 9) + tuple(range(18, 28))
@@ -61,7 +61,8 @@ MOD_HALT = 'VerifierRv64.Halt'
 MOD_START = 'Start'
 CONTRACTS = {'keccak': [chash.KeccakH()], 'memcpy': [mem.MemcpyGH()], 'memset': [mem.MemsetH(), mem.MemsetGH()],
              'emul': [field.EMulC()], 'clone': [runtime.CloneEC()], 'main-stop': [cmain.MainStopC()],
-             'probe-main-nostop': [cmain.MainNoStopProbe()]}
+             'probe-main-nostop': [cmain.MainNoStopProbe()], 'memmove': [t1.MemmoveGH()],
+             'memcmp': [t1.MemcmpH()], 'keccakf': [t1.KeccakFC()], 'aborts': [t1.AbortsH()]}
 CONTRACTS.update(k1.CONTRACTS)
 DEFAULT_CONTRACTS = ['keccak', 'memcpy', 'memset', 'emul']
 # The negative controls implemented here (the contract modules have their own, `contracts/`):
