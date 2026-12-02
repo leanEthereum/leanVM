@@ -48,11 +48,11 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Multilinear.PolyEval` | F | 1 | 101 | 1 | none | `PolyEvalC` (`Shared/Contracts/Multilinear`) | closed | `Multilinear.PolyEval.total_image` | env | `0fce2b8c8` |
 | `Verifier.Multilinear.Dot` | F | 1 | 114 | 1 | none | `DotC` (`Shared/Contracts/Multilinear`), Fail `dotRust = none` | image | `Multilinear.Dot.total_image` | env, `AbortsH` (`assert_failed`) | `472eb914e` |
 | `Verifier.Multilinear.EqEval` | F | 1 | 110 | 1 | none | `EqEvalC` (`Shared/Contracts/Multilinear`), Fail `eqEvalRust = none` | image | `Multilinear.EqEval.total_image` | env, `AbortsH` (`assert_failed`) | `472eb914e` |
-| `Verifier.Multilinear.MultilinearEvalK` | F | 2 | 492 | 0 | none |  | todo |  |  |  |
-| `Verifier.Field.K.Inv` | F | 2 | 948 | 3 | none | `KInvC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Multilinear.Scaler.New` | F | 2 | 293 | 3 | alloc |  | todo |  |  |  |
-| `Verifier.Field.Scaled.Mul` | F | 2 | 290 | 0 | none |  | todo |  |  |  |
-| `Verifier.Field.E.SumChainIntoIterEIntoIterE` | F | 2 | 77 | 2 | consume | `ESumChainC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Multilinear.MultilinearEvalK` | F | 2 | 492 | 0 | none | `MultilinearEvalKC` (`Multilinear/MultilinearEvalK/Defs`) | closed | `Multilinear.MultilinearEvalK.total_image` | env | `41e3b5c64` |
+| `Verifier.Field.K.Inv` | F | 2 | 948 | 3 | none | `KInvC` (`Shared/Contracts/Field`) | closed | `Field.KInv.total_image` | env | `dab9922a5` |
+| `Verifier.Multilinear.Scaler.New` | F | 2 | 293 | 3 | alloc | `ScalerNewC` (`Multilinear/ScalerNew/Defs`) | image | `Multilinear.ScalerNew.total_image` | env, `MemsetH`, `HaltH` | `cd7778cee` |
+| `Verifier.Field.Scaled.Mul` | F | 2 | 290 | 0 | none | `ScaledMulC` (`Field/ScaledMul/Defs`) | closed | `Field.ScaledMul.total_image` | env | `41e3b5c64` |
+| `Verifier.Field.E.SumChainIntoIterEIntoIterE` | F | 2 | 77 | 2 | consume | `ESumChainC` (`Shared/Contracts/Field`) | closed | `Field.ESumChain.total_image` | env | `74b752d07` |
 | `Verifier.Multilinear.StackOffsets` | F | 3 | 137 | 6 | alloc | `StackOffsetsC` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Core.Ptr.DropGlueVecTStackWeightEE` | F | 3 | 102 | 7 | consume |  | todo |  |  |  |
 | `Verifier.Multilinear.Placement.EqAbove` | F | 3 | 102 | 1 | scoped | `EqAboveC` (planned, `waves.md` 2.3) | todo |  |  |  |
