@@ -1,8 +1,7 @@
 module
 
-public import NativeRustcArm.Code.Common.Memcpy
-public import NativeRustcArm.Code.Common.Memset
-public import NativeRustcArm.Code.Common.KeccakF
-public import NativeRustcArm.Code.Common.Update
-public import NativeRustcArm.Code.Common.Finalize
-public import NativeRustcArm.Code.Infix
+public import NativeRustcArm.Code.Sphincs.Offsets
+public import NativeRustcArm.Code.Sphincs.Labels
+public meta import RustcIngest.Arm
+
+ingest_arm "NativeRustcArm" "NativeRustcArm/Code.lean"
