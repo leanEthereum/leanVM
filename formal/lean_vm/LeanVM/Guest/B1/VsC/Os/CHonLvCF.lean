@@ -164,32 +164,52 @@ theorem finC_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {lane : ℕ} {
 
 /-! ## The closing rounds -/
 
-theorem tailWords_seg : ∀ (pairs : List (E × E)) (j : ℕ), j < pairs.length →
-    ((tailWords pairs).drop (2 * j)).take 2 = [(pairs.getD j (0, 0)).1, (pairs.getD j (0, 0)).2]
+theorem tailWords_seg : ∀ (pairs : List (E × E × E)) (j : ℕ), j < pairs.length →
+    ((tailWords pairs).drop (3 * j)).take 3 =
+      [(pairs.getD j (0, 0, 0)).1, (pairs.getD j (0, 0, 0)).2.1, (pairs.getD j (0, 0, 0)).2.2]
   | [], _, h => absurd h (by simp)
-  | (a, b) :: rest, 0, _ => by simp [tailWords]
-  | (a, b) :: rest, j + 1, h => by
+  | (a, b, n) :: rest, 0, _ => by simp [tailWords]
+  | (a, b, n) :: rest, j + 1, h => by
     have := tailWords_seg rest j (by simp at h; omega)
     simp only [tailWords, List.flatMap_cons, List.getD_cons_succ] at this ⊢
-    rw [show 2 * (j + 1) = 2 + 2 * j by ring, ← List.drop_drop, List.drop_left' (by simp)]
+    rw [show 3 * (j + 1) = 3 + 3 * j by ring, ← List.drop_drop, List.drop_left' (by simp)]
     exact this
 
-theorem tailWords_lengthO (pairs : List (E × E)) : (tailWords pairs).length = 2 * pairs.length := by
-  induction pairs with
-  | nil => rfl
-  | cons p rest ih => simp only [tailWords, List.flatMap_cons, List.length_append] at ih ⊢; simp [ih]; ring
+theorem tailWords_lengthO (pairs : List (E × E × E)) : (tailWords pairs).length = 3 * pairs.length :=
+  tailWords_length pairs
 
-theorem tailRun_cap_length : ∀ (pairs : List (E × E)) (cap : List E) (cl : E), cap.length = 5 →
+theorem tailRun_cap_length : ∀ (pairs : List (E × E × E)) (cap : List E) (cl : E), cap.length = 5 →
     (tailRun pairs cap cl).2.2.length = 5
   | [], _, _, h => h
-  | (c0, c2) :: rest, cap, cl, _ => by
+  | (c0, c2, n) :: rest, cap, cl, _ => by
     rw [tailRun_cons]
-    exact tailRun_cap_length rest _ _ (by simp [Fs.squeeze, capOf])
+    exact tailRun_cap_length rest _ _ (by simp [tailG_eq, capOf])
+
+/-- **Each closing round's grind passes** at the capacity `tailRun` reaches before it, whatever the
+claim. -/
+theorem tailGrinds_at : ∀ (pairs : List (E × E × E)) (cap : List E) (cl : E), TailGrinds pairs cap →
+    ∀ j < pairs.length, ((⟨(tailRun (pairs.take j) cap cl).2.2, []⟩ : Fs).absorbAll
+      [(pairs.getD j (0, 0, 0)).1, (pairs.getD j (0, 0, 0)).2.1] dsObserve).GrindOk tailGrind
+        (pairs.getD j (0, 0, 0)).2.2
+  | [], _, _, _, _, h => absurd h (by simp)
+  | (c0, c2, n) :: rest, cap, cl, ⟨hg, hr⟩, j, hj => by
+    rcases j with _ | j
+    · simpa [tailRun] using hg
+    · have := tailGrinds_at rest _ (c0 + (tailG cap c0 c2 n).1 * (cl + (1 + (tailG cap c0 c2 n).1) * c2)) hr j
+        (by simp at hj; omega)
+      simpa [List.take_succ_cons, tailRun_cons] using this
+
+/-- **The window tables are fixed** on the node's memories. -/
+theorem fixedAt_tabs {c : OsCfg} {b : ℕ} {own : List (List E)} {cur tabs : E} {xs : List E} :
+    FixedAt c b own cur tabs xs tabs (2 ^ winTabBits) :=
+  ⟨(List.range (2 ^ winTabBits)).map eOfNat, by simp, fun _ _ ht _ i hi ↦ by
+    simp only [List.length_map, List.length_range] at hi
+    simpa using ht i hi⟩
 
 /-- **The closing rounds' calls and challenges**, as `body_of` takes them. -/
 theorem tailC_from {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} (hS : HonStatic h.c) (hNm : HonNames h.c)
     (hsuf : tailWords h.Lf.fw.pairs <:+ xs) (hpl : h.Lf.fw.pairs.length = h.c.yrLog)
-    (hcap5 : (h.Lf.F3 h.logN).cap.length = 5) :
+    (hcap5 : (h.Lf.F3 h.logN).cap.length = 5) (hgr : TailGrinds h.Lf.fw.pairs (h.Lf.F3 h.logN).cap) :
     ∀ C rd, OsHA C rd h.c b h.own cur tabs xs →
       TailC C rd (osPtrA h.c b (13 + h.c.yrLevel)) tabs 0 h.Lf.fw.pairs
         (h.capAt h.c.levels.length) (h.claimAt h.c.levels.length)
@@ -205,20 +225,23 @@ theorem tailC_from {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} (hS : HonSt
   have hrT := h.tail_reads hS hH.2.2.1 (by rw [hTl]; exact hS.ylog)
   refine tailC_of _ 0 _ _ _ (fun j hj ↦ ?_) (fun j hj ↦ ?_)
   · have hc5 := tailRun_cap_length (h.Lf.fw.pairs.take j) _ h.cl1F hcap5
-    refine osH_named hH hNm.1 (tail_pre hc5 ?_) ?_
-    · have := segR hH.1 hsuf (k := 2 * j) (m := 2) (by rw [tailWords_lengthO]; omega)
+    refine osH_named hH hNm.1 (tail_pre hc5 ?_ (tailGrinds_at _ _ h.cl1F hgr j hj) hH.2.1) ?_
+    · have := segR hH.1 hsuf (k := 3 * j) (m := 3) (by rw [tailWords_lengthO]; omega)
       rw [tailWords_seg _ _ hj] at this
       rw [mul_gen_pow_add]
       exact this
     · intro q hq
       simp only [OsKind.spec, tailSpec, List.mem_cons, List.not_mem_nil, or_false] at hq
-      subst hq
       obtain ⟨f0, f1, f2, f3, f4, he⟩ := five_of hc5
-      dsimp only
-      rw [he]
-      show FixedAt _ _ _ _ _ _ (cur * gen ^ (xs.length - (tailWords h.Lf.fw.pairs).length) * gen ^ (2 * j)) 2
-      rw [mul_gen_pow_add]
-      exact segF hsuf (by rw [tailWords_lengthO]; omega)
+      rcases hq with rfl | rfl
+      · dsimp only
+        rw [he]
+        show FixedAt _ _ _ _ _ _ (cur * gen ^ (xs.length - (tailWords h.Lf.fw.pairs).length) * gen ^ (3 * j)) 3
+        rw [mul_gen_pow_add]
+        exact segF hsuf (by rw [tailWords_lengthO]; omega)
+      · dsimp only
+        rw [he]
+        exact fixedAt_tabs
   · have := hrT j (by rw [hTl, ← hpl]; exact hj)
     rw [Nat.zero_add]
     rw [← List.getD_eq_getElem _ 0] at this

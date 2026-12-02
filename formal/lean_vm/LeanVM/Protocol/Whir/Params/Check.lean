@@ -24,12 +24,12 @@ fold rounds' own check (`AffineCombiner.levelOK`, which it includes):
   κ_(i−1)` with `κ_(−1) = μ`; `κ + R ≤ 64`, `1 ≤ R`, `1 ≤ k ≤ 2^κ`, `k < Aend`;
 * the list each level starts on, at the level's degree `d = 2^κ − 1 + k` (every round is analysed
   at it), is defined (`n d < A₀²`) and its bound `jlStart` is `jl n A₀ d`;
-* each level's queries: `((Aend − 1)/n)^t ≤ 2^-(125 − q)` (`afterGrind q`), i.e. `2^-125` after the
+* each level's queries: `((Aend − 1)/n)^t ≤ 2^-(128 − q)` (`afterGrind q`), i.e. `2^-128` after the
   `q`-bit grind, `q = Whir.queryGrindingBits`;
 * each level with a next one: its query message, which also draws the next level's batching `λ`,
-  `((Aend − 1)/n)^t + (t + 1) L'/|E| ≤ 2^-(125 − q)`, as
-  `(Aend − 1)^t 2^128 + (t + 1) L' n^t ≤ n^t 2^(q + 3)` (`countBits q`), and the
-  next level's out-of-domain point, `C(L', 2) κ ≤ 2^(countBits o)` (`2^-125` after its grind of
+  `((Aend − 1)/n)^t + (t + 1) L'/|E| ≤ 2^-(128 − q)`, as
+  `(Aend − 1)^t 2^128 + (t + 1) L' n^t ≤ n^t 2^q` (`countBits q`), and the
+  next level's out-of-domain point, `C(L', 2) κ ≤ 2^(countBits o)` (`2^-128` after its grind of
   `o = Whir.oodGrindingBits` bits), with `1 ≤ κ`;
 * level `0`: its rate is the shape's and it folds the `2^6` lanes (`k₀ = 6`), the threshold exceeds the degree (`d₀ < A₀`),
   its list bound is at most `166`, the stacked opening's batching with the ring switch's map and
@@ -53,7 +53,7 @@ def afterGrind (g : ℕ) : ℕ := LeanVM.Protocol.Compile.securityBits - g
 /-- The bits a count over `|E| = 2^128` may take before a grind of `g` bits: `g + 128 - securityBits`. -/
 def countBits (g : ℕ) : ℕ := g + 128 - LeanVM.Protocol.Compile.securityBits
 
-theorem countBits_eq (g : ℕ) : countBits g = g + 3 := by
+theorem countBits_eq (g : ℕ) : countBits g = g := by
   unfold countBits LeanVM.Protocol.Compile.securityBits
   omega
 

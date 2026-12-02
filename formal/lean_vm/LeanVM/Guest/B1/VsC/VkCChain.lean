@@ -41,16 +41,17 @@ theorem chainOk_at {L : ℕ} : ∀ {steps : List ℕ} {c : KeccakClaim} {s : Fs}
       let ck := (chainEnd (steps.take k) c s (Ts.take k)).1
       let sk := (chainEnd (steps.take k) c s (Ts.take k)).2
       let T := Ts.getD k default
-      T.1.length = productBits ∧ (sk.absorbAll T.1 dsObserve).GrindOk sGrindBits T.2.1 ∧
-        T.2.2.1.length = ck.point.length ∧ T.2.2.2.1.length = keccakLocalBits ∧
+      T.1.length = productBits ∧ T.2.2.1.length = ck.point.length ∧
+        T.2.2.2.1.length = keccakLocalBits ∧
+        LayerGrinds ck sk T.1 T.2.1 T.2.2.1 T.2.2.2.1 T.2.2.2.2.1 T.2.2.2.2.2 ∧
         projectedOf ck T.1 + keccakIota L (steps.getD k 0) ck * sumE ck.mu = ck.value ∧
-        LayerFinal ck sk T.1 T.2.1 T.2.2.1 T.2.2.2.1 T.2.2.2.2 ∧
+        LayerFinal ck sk T.1 T.2.1 T.2.2.1 T.2.2.2.1 T.2.2.2.2.1 ∧
         chainEnd (steps.take (k + 1)) c s (Ts.take (k + 1)) =
-          (layerClaim ck sk T.1 T.2.1 T.2.2.1 T.2.2.2.1 T.2.2.2.2,
-            (layerBeta ck sk T.1 T.2.1 T.2.2.1 T.2.2.2.1 T.2.2.2.2).2)
+          (layerClaim ck sk T.1 T.2.1 T.2.2.1 T.2.2.2.1 T.2.2.2.2.1 T.2.2.2.2.2,
+            (layerBeta ck sk T.1 T.2.1 T.2.2.1 T.2.2.2.1 T.2.2.2.2.1 T.2.2.2.2.2).2)
   | a :: steps, c, s, T :: Ts, h, 0, _ => by
-    obtain ⟨h1, hg, h2, h3, h4, h5, -⟩ := h
-    exact ⟨h1, hg, h2, h3, h4, h5, rfl⟩
+    obtain ⟨h1, h2, h3, hg, h4, h5, -⟩ := h
+    exact ⟨h1, h2, h3, hg, h4, h5, rfl⟩
   | a :: steps, c, s, T :: Ts, h, k + 1, hk => by
     have := chainOk_at h.2.2.2.2.2.2 k (by simpa using hk)
     simpa [chainEnd] using this
@@ -65,7 +66,7 @@ theorem chainOk_point {L : ℕ} : ∀ {steps : List ℕ} {c : KeccakClaim} {s : 
     have ih := chainOk_point h.2.2.2.2.2.2 k (by simpa using hk)
     simp only [List.take_succ_cons, chainEnd]
     rw [ih]
-    exact packRunF_chs_length _ _ _ _ h.2.2.1
+    exact packRunF_chs_length _ _ _ _ h.2.1
   | [], _, _, _, _, k + 1, hk => absurd hk (by simp)
   | _ :: _, _, _, [], h, _ + 1, _ => h.elim
 
@@ -106,13 +107,17 @@ theorem ok_Ts (h : D.Ok) : D.Ts.length = 12 := chainOk_length h.2.2.2.2.2.1
 
 theorem chain_at (h : D.Ok) {k : ℕ} (hk : k < 12) :
     let T := D.T k
-    T.1.length = productBits ∧ ((D.chain k).2.absorbAll T.1 dsObserve).GrindOk sGrindBits T.2.1 ∧
-      T.2.2.1.length = (D.chain k).1.point.length ∧ T.2.2.2.1.length = keccakLocalBits ∧
+    T.1.length = productBits ∧ T.2.2.1.length = (D.chain k).1.point.length ∧
+      T.2.2.2.1.length = keccakLocalBits ∧
+      LayerGrinds (D.chain k).1 (D.chain k).2 T.1 T.2.1 T.2.2.1 T.2.2.2.1 T.2.2.2.2.1
+        T.2.2.2.2.2 ∧
       projectedOf (D.chain k).1 T.1 + keccakIota D.τ k (D.chain k).1 * sumE (D.chain k).1.mu =
         (D.chain k).1.value ∧
-      LayerFinal (D.chain k).1 (D.chain k).2 T.1 T.2.1 T.2.2.1 T.2.2.2.1 T.2.2.2.2 ∧
-      D.chain (k + 1) = (layerClaim (D.chain k).1 (D.chain k).2 T.1 T.2.1 T.2.2.1 T.2.2.2.1 T.2.2.2.2,
-        (layerBeta (D.chain k).1 (D.chain k).2 T.1 T.2.1 T.2.2.1 T.2.2.2.1 T.2.2.2.2).2) := by
+      LayerFinal (D.chain k).1 (D.chain k).2 T.1 T.2.1 T.2.2.1 T.2.2.2.1 T.2.2.2.2.1 ∧
+      D.chain (k + 1) = (layerClaim (D.chain k).1 (D.chain k).2 T.1 T.2.1 T.2.2.1 T.2.2.2.1
+          T.2.2.2.2.1 T.2.2.2.2.2,
+        (layerBeta (D.chain k).1 (D.chain k).2 T.1 T.2.1 T.2.2.1 T.2.2.2.1 T.2.2.2.2.1
+          T.2.2.2.2.2).2) := by
   have := chainOk_at h.2.2.2.2.2.1 k (by simpa [keccakDepth] using hk)
   have hg : (List.range keccakDepth).getD k 0 = k := by
     rw [List.getD_eq_getElem _ _ (by simpa [keccakDepth] using hk), List.getElem_range]
@@ -120,11 +125,10 @@ theorem chain_at (h : D.Ok) {k : ℕ} (hk : k < 12) :
   exact this
 
 theorem c0_point (h : D.Ok) : D.c0.point.length = D.τ - 3 := by
-  simp only [c0, vkFirst, inst, seg, sq1, List.length_append, List.length_drop, List.length_take,
-    squeezeN_fst_length]
+  simp only [c0, vkFirst, inst, seg, List.length_append, List.length_drop, List.length_take,
+    List.length_cons, List.length_nil]
   have h1 := h.1
   have h2 := h.2.2.1
-  rw [keccakSegmentBits_eq]
   omega
 
 /-- The specialization layer `k` runs: the first, or a later one. -/
@@ -144,7 +148,7 @@ theorem chain_s0 (h : D.Ok) {k : ℕ} (hk : k < 12) :
     simp only [LayerData.s0, layer, firstOf, hne, ↓reduceIte, plainStart]
     rw [he]
     simp only [layerBeta]
-    exact squeeze_snd_eq _
+    exact fs_eta (grindSqueeze_state _ _ _).2
 
 theorem chain_point (h : D.Ok) {k : ℕ} (hk : k ≤ 12) : (D.chain k).1.point.length = D.τ - 3 := by
   have := chainOk_point h.2.2.2.2.2.1 k (by simpa [keccakDepth] using hk)
@@ -163,19 +167,19 @@ theorem layer_cap (h : D.Ok) {k : ℕ} (hk : k < 12) : (D.layer k).cap.length = 
   · obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
     obtain ⟨-, -, -, -, -, -, he⟩ := D.chain_at h (k := j) (by omega)
     simp only [layer, he, layerBeta]
-    simp [Fs.squeeze, capOf]
+    exact (grindSqueeze_state _ _ _).1
 
 /-- **Layer `k`'s facts**: what `layer_completeAtF` takes of its data. -/
 theorem layer_facts (h : D.Ok) {k : ℕ} (hk : k < 12) :
     (D.layer k).product.length = 47 ∧
-      (((D.layer k).s0 (firstOf k)).absorbAll (D.layer k).product dsObserve).GrindOk sGrindBits
-        (D.layer k).nonce ∧
+      LayerGrinds (D.layer k).c ((D.layer k).s0 (firstOf k)) (D.layer k).product (D.layer k).nonce
+        (D.layer k).packMsgs (D.layer k).localMsgs (D.layer k).t (D.layer k).nb ∧
       (D.layer k).packMsgs.length = (D.layer k).y ∧ (D.layer k).localMsgs.length = 11 ∧
       projectedOf (D.layer k).c (D.layer k).product +
         keccakIota D.τ k (D.layer k).c * sumE (D.layer k).c.mu = (D.layer k).c.value ∧
       LayerFinal (D.layer k).c ((D.layer k).s0 (firstOf k)) (D.layer k).product (D.layer k).nonce
         (D.layer k).packMsgs (D.layer k).localMsgs (D.layer k).t := by
-  obtain ⟨h1, hg, h2, h3, h4, h5, -⟩ := D.chain_at h hk
+  obtain ⟨h1, h2, h3, hg, h4, h5, -⟩ := D.chain_at h hk
   rw [← D.chain_s0 h hk]
   exact ⟨h1, hg, h2, h3, h4, h5⟩
 

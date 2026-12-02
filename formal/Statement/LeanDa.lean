@@ -296,9 +296,9 @@ Drawn from the root by the duplex sponge of the leanVM verifier (`Verifier/Trans
 one, which anyone deriving the challenge finds. -/
 
 /-- `MEMBERSHIP_GRINDING_BITS` (`verifier/src/da.rs`): `grinding_bits(2^13 - 1)`, the bits
-that bring the membership test's error `(2^13 - 1) / 2^128` to `2^-125`,
-`⌈log₂ (2^13 - 1)⌉ - (128 - 125) = 10` (`transcript.rs`). -/
-def membershipGrindingBits : ℕ := 10
+that bring the membership test's error `(2^13 - 1) / 2^128` to `2^-128`,
+`⌈log₂ (2^13 - 1)⌉ - (128 - 128) = 13` (`transcript.rs`). -/
+def membershipGrindingBits : ℕ := 13
 
 /-- A nonce's proof of work is valid when its low `membershipGrindingBits` bits are zero
 (`& mask == 0`, `verifier/src/da.rs`). -/
@@ -458,14 +458,14 @@ abbrev LeanDaPositionBinding : Prop :=
 soundness, with LeanDA's grind): for at most `maxRows` rows and every adversary that itself makes
 at most `Q` calls of `π` and `π⁻¹` on every path (the relation's check, the game's, is not
 charged), its matrix satisfies the relation at its root and yet is not a matrix of codewords with
-probability at most `(Q + 2^10) · 2^-125 + (Q + 2^19)² · 2^-247` (`statement.tex` explains both
+probability at most `(Q + 2^13) · 2^-128 + (Q + 2^19)² · 2^-247` (`statement.tex` explains both
 terms). Proved by `LeanDa.leanDa_membershipSound_rpm`. -/
 abbrev LeanDaMembershipSound : Prop :=
   ∀ (r : ℕ), r ≤ maxRows → ∀ (adversary : MembershipAdversary r) (Q : ℕ),
     QueryCostAtMost adversary permutationCallCost Q →
       Pr{let out ← runWithRandomPermutation (membershipGame r adversary)}[
           out.1 = true ∧ ¬ IsCodewordMatrix out.2] ≤
-        ((Q : ℝ≥0∞) + 2 ^ 10) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
+        ((Q : ℝ≥0∞) + 2 ^ 13) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
           ((Q : ℝ≥0∞) + 2 ^ 19) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 247
 
 end LeanDa

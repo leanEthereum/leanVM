@@ -2,12 +2,13 @@
   LeanVM.Guest.B1.VsC.Os.KindsA
 
   `open_stacked`'s straight named callees placed: `opening_message__L{n}_L1` at every deployed
-  `n`, `fold_final_msg__L{n}`, `opening_tail_round`.
+  `n`, `fold_final_msg__L{n}`; `opening_tail_round`'s in `Os/TailA.lean`.
 -/
 
 module
 
 public import LeanVM.Guest.B1.VsC.LeavesA
+public import LeanVM.Guest.B1.VsC.Os.TailA
 import LeanVM.Guest.CoreRef
 
 /-!
@@ -18,8 +19,8 @@ specialization), so `leafAtA_leafIn` places its `CallCompletes0` (`LeafAtA`: blo
 ending at its cursor, no words of its own) in any region holding its arrays' cells:
 `opening_message_leafA` (every `(n, 1) ∈ omDeployed`: the cursor's `n + 1` words and the output's
 `n`), `fold_final_msg_leafA` (every `foldFinalMsgNames` entry: the message's `2^n` words and the
-point's `n`; its `CallCompletes0` by `ff_complete0`), `opening_tail_round_leafA` (the cursor's two
-words).
+point's `n`; its `CallCompletes0` by `ff_complete0`). `opening_tail_round`, whose grind hints its
+windows and reads the window tables, is placed in `Os/TailA.lean` (`opening_tail_round_leafA`).
 -/
 
 namespace LeanVM.Guest.B1.VsC
@@ -115,27 +116,6 @@ theorem fold_final_msg_leafA (kd : ℕ) {p : String × ℕ} (hp : p ∈ foldFina
   rcases hq with rfl | rfl
   · exact hmr
   · exact hpr
-
-/-! ## `opening_tail_round` -/
-
-set_option maxRecDepth 100000 in
-theorem otr_place : ∃ fn, coreProgram.find? "opening_tail_round" = some fn ∧ straightChecks fn.body = true ∧
-    leafPlaceOk "opening_tail_round" fn 8 [(5, 2)] = true :=
-  ⟨_, find_opening_tail_round, by decide +kernel, by decide +kernel⟩
-
-/-- **`opening_tail_round` completes placed**, its cursor's two cells in `R`. -/
-theorem opening_tail_round_leafA (kd : ℕ) (f0 f1 f2 f3 f4 cur claim tabs c0 c2 : E) {R : ℕ → Prop}
-    (hc : ArrIn R cur 2) :
-    LeafAtA fs al cert kd "opening_tail_round" [f0, f1, f2, f3, f4, cur, claim, tabs]
-      (otrRets f0 f1 f2 f3 f4 cur claim c0 c2) R (fun _ => True) (fun rd ↦ ReadsAt rd cur [c0, c2])
-      PostQuiet := by
-  obtain ⟨fn, hf, hck, hpl⟩ := otr_place
-  refine leafAtA_leafIn hf hpl (fun q hq => ?_)
-    (callCompletes0_of_rel_straight hf hck fun rd _ h ↦
-      (opening_tail_round_holds rd _ _).mpr ⟨c0, c2, h, rfl⟩)
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
-  subst hq
-  exact hc
 
 end
 

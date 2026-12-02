@@ -105,6 +105,12 @@ def omTail (n nonce : ℕ) : List Atom × ℕ × ℕ :=
       [.keccak ([.n (omW (4 * K) + 1), .n (omW (4 * K) + 2), .n (omW (4 * K + 1) + 1),
         .n (omW (4 * K + 1) + 2), .n (e + 1), .n (e + 2), .n (e + 3), .n (e + 4)] ++ run5 (omCap K))
         (run13 (e + 5)) false false], e + 5, e + 18)
+  else if n - 4 * K = 3 then
+    ([.load (.n e) (.n (valf% «opening_message» "cursor")) n, .copy (.n (e + 1)) (.n e),
+      .const (.n (e + 2)) (word 0 dsPowNonce)] ++
+      [.keccak ([.n (omW (4 * K) + 1), .n (omW (4 * K) + 2), .n (omW (4 * K + 1) + 1),
+        .n (omW (4 * K + 1) + 2), .n (omW (4 * K + 2) + 1), .n (omW (4 * K + 2) + 2), .n (e + 1),
+        .n (e + 2)] ++ run5 (omCap K)) (run13 (e + 3)) false false], e + 3, e + 16)
   else
     ([.load (.n e) (.n (valf% «opening_message» "cursor")) n, .copy (.n (e + 1)) (.n e), .const (.n (e + 2)) (word 0 dsPowNonce)] ++
       padAs (e + 3) ++

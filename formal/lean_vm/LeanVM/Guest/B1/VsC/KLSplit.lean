@@ -23,9 +23,9 @@ the dispatch on `rem_g`, the atoms `lP3`, then its return. On a valuation readin
 `g^j1` and `rem_g` as `g^j2`, its walk is the straight body `lPre first j1 j2` with the two
 dispatches entered as calls (`layer_walk`). The kernel checks the atoms (`layer_atoms`): their
 `HeapBuf`s (the point, the local point, the next claim's lanes and flips), no `frameAddr`, no heap
-hint, no witness hint, every hint trivially exact or the inlined `grind_check`'s, every load through
-the claim, the cursor, `out`, the cursor after the pack rounds, the claim's lanes and local point,
-the layer's buffers or `grind_check`'s table pointers.
+hint, no witness hint, every hint trivially exact or one of the inlined `grind_check`s' (`gcBlocks`: `s`'s, the position
+rounds', `β`'s), every load through the claim, the cursor, `out`, the cursor after the pack rounds,
+the claim's lanes and local point, the layer's buffers or the `grind_check`s' table pointers.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub.KL
@@ -155,15 +155,15 @@ def lAtoms (first : ℕ) : List Stmt := lP1 first ++ packMid (preOff first) ++ l
 /-- The pointers the layer loads through, with their bounds. -/
 def ldPs (first : ℕ) : List (V × ℕ) :=
   [(.n (valf% «keccak_layer» "claim"), kcSize), (.n (valf% «keccak_layer» "cursor@1"), 48),
-    (.n (valf% «keccak_layer» "out"), kcSize), (.n (layOff first + 802), 36),
-    (.n (layOff first + 1240), 25), (.n (layOff first + 809), 11),
-    (.n (tW first + 25), 25), (.n (topV (tW first) + 3), 7)] ++
-    if first = 1 then [] else [(.n (layOff first + 1241), 11)]
+    (.n (valf% «keccak_layer» "out"), kcSize), (.n (layOff first + 802), 48),
+    (.n (layOff first + 1955), 25), (.n (layOff first + 809), 11),
+    (.n (tW first + 90), 25), (.n (topV (tW first) + 3), 7)] ++
+    if first = 1 then [] else [(.n (layOff first + 1956), 11)]
 
-/-- A load through one of `ldPs`, or a table read of the inlined `grind_check`. -/
+/-- A load through one of `ldPs`, or a table read of one of the inlined `grind_check`s. -/
 def ldOk (first : ℕ) (a : Atom) : Bool :=
   ldIn (ldPs first) a || match a with
-    | .load _ p off => (gcPtrs 3 (preOff first + 544)).contains p && off == 0
+    | .load _ p off => (gcBlocks first).any (fun g ↦ (gcPtrs g.1 g.2.1).contains p) && off == 0
     | _ => false
 
 /-- A load. -/
@@ -176,9 +176,13 @@ def noHeapHint : Atom → Bool
   | .hint h => ((hintDest? h).bind destHeap?).isNone
   | _ => true
 
-/-- An atom of the inlined `grind_check`'s. -/
-def inGc (first : ℕ) (a : Atom) : Bool := (atomsL (gcInlineT 3 (preOff first + 544)
-  (.n (preOff first + 532)) (.n (valf% «keccak_layer» "tabs")))).contains a
+/-- One of the inlined `grind_check`s. -/
+def gcBlockT (g : ℕ × ℕ × ℕ) : List Stmt :=
+  gcInlineT g.1 g.2.1 (.n g.2.2) (.n (valf% «keccak_layer» "tabs"))
+
+/-- An atom of one of the inlined `grind_check`s. -/
+def inGc (first : ℕ) (a : Atom) : Bool :=
+  (gcBlocks first).any fun g ↦ (atomsL (gcBlockT g)).contains a
 
 /-- **What the kernel checks of a layer's atoms.** -/
 def layerAtomsOk (first : ℕ) : Bool :=
@@ -186,7 +190,7 @@ def layerAtomsOk (first : ℕ) : Bool :=
     (atomsL (lAtoms first)).all noHeapHint && (atomsL (lAtoms first)).all VsC.atomQuiet &&
     (atomsL (lAtoms first)).all (fun a ↦ VsC.trivExact a || inGc first a) &&
     decide ((lAtoms first).filterMap Stmt.allocSz = [(.n (preOff first + 782), .inr (.n (valf% «keccak_layer» "y_g"))),
-      (.n (preOff first + 810), .inl 11), (.n (tW first + 25), .inl 25), (.n (topV (tW first) + 3), .inl 7)]) &&
+      (.n (preOff first + 810), .inl 11), (.n (tW first + 90), .inl 25), (.n (topV (tW first) + 3), .inl 7)]) &&
     decide ((lAtoms first).filterMap Stmt.addrS = []) && decide ((lAtoms first).filterMap Stmt.callS = [])
 
 set_option maxRecDepth 100000 in
@@ -207,13 +211,45 @@ theorem layer_atoms4 {first : ℕ} (hf : first < 2) :
 set_option maxRecDepth 100000 in
 theorem layer_atoms5 {first : ℕ} (hf : first < 2) :
     (lAtoms first).filterMap Stmt.allocSz = [(.n (preOff first + 782), .inr (.n (valf% «keccak_layer» "y_g"))),
-      (.n (preOff first + 810), .inl 11), (.n (tW first + 25), .inl 25), (.n (topV (tW first) + 3), .inl 7)] ∧
+      (.n (preOff first + 810), .inl 11), (.n (tW first + 90), .inl 25), (.n (topV (tW first) + 3), .inl 7)] ∧
     (lAtoms first).filterMap Stmt.addrS = [] ∧ (lAtoms first).filterMap Stmt.callS = [] := by
   interval_cases first <;> exact ⟨by decide +kernel, by decide +kernel, by decide +kernel⟩
 
-theorem gc_mem {first : ℕ} (hf : first < 2) {s : Stmt} (hs : s ∈ gcInlineT 3 (preOff first + 544)
-    (.n (preOff first + 532)) (.n (valf% «keccak_layer» "tabs"))) : s ∈ layerT first := by
-  interval_cases first <;> norm_num [preOff] at hs <;> simp [layerT, sqT, hs]
+theorem gcBlocks_ok {first : ℕ} (hf : first < 2) : ∀ g ∈ gcBlocks first,
+    g.1 ∈ grindBitsDeployed ∧ g.2.2 < g.2.1 ∧ valf% «keccak_layer» "tabs" < g.2.1 := by
+  have h : (gcBlocks first).all (fun g ↦ decide (g.1 ∈ grindBitsDeployed) && decide (g.2.2 < g.2.1) &&
+      decide (valf% «keccak_layer» "tabs" < g.2.1)) = true := by
+    interval_cases first <;> decide +kernel
+  intro g hg
+  have := List.all_eq_true.mp h g hg
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at this
+  exact ⟨this.1.1, this.1.2, this.2⟩
+
+theorem gc_mem {first : ℕ} (hf : first < 2) {g : ℕ × ℕ × ℕ} (hg : g ∈ gcBlocks first) {s : Stmt}
+    (hs : s ∈ gcBlockT g) : s ∈ layerT first := by
+  simp only [gcBlocks, List.mem_append, List.mem_cons, List.mem_map, List.mem_range,
+    List.not_mem_nil, or_false] at hg
+  rcases hg with (rfl | ⟨i, hi, rfl⟩) | rfl
+  · simp only [gcBlockT] at hs
+    interval_cases first <;> norm_num [preOff] at hs <;> simp [layerT, sqT, hs]
+  · have h1 : s ∈ localRoundT (.n (layOff first + 802)) (.n (layOff first + 809))
+        (if i = 0 then .n (layOff first + 803) else .n (layOff first + 810 + 97 * (i - 1) + 96))
+        (.n (valf% «keccak_layer» "tabs"))
+        (if i = 0 then cap5 (layOff first + 804)
+          else localRoundsT.capV' (layOff first + 810 + 97 * (i - 1) + 20)) i
+        (layOff first + 810 + 97 * i) := by
+      simp only [localRoundT, List.mem_append]
+      exact Or.inl (Or.inr hs)
+    have h2 : s ∈ localS (layOff first) :=
+      List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩, h1⟩
+    rw [layerT_sections]
+    simp [h2]
+  · have h1 : s ∈ tailT (layOff first) (tW first) (tV first) := by
+      rw [tailT_split, tailPre]
+      exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+        (List.mem_append_left _ (List.mem_append_right _ hs))))
+    rw [layerT_sections]
+    simp [h1]
 
 end
 end LeanVM.Guest.B1.VerifySub.KL

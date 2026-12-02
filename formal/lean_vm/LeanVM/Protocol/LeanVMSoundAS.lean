@@ -22,7 +22,7 @@ From tag `formal-bus-archive`, `Protocol/LeanVMSoundAS.lean` and the experiment'
 adversary of at most `Q` queries, the verifier accepts while the agreement-set extractor
 (`Relation.extractAS` on the adversary's answers) does not return a valid execution with
 probability at most `soundnessErrorAS Q`: the random-oracle theorem's
-`(Q + V) · (2^-125 + 5 (Q + V) / 2^256)`, `V = leanVmQueryBound` (an accepted proof whose extracted
+`(Q + V) · (2^-128 + 5 (Q + V) / 2^256)`, `V = leanVmQueryBound` (an accepted proof whose extracted
 history is not a good run is doomed at the stack's root, `Relation.doomedRun_of_verify`), a fresh
 hit of the final query's proof of work, `2^-127` once in all (`Relation.prEvent_logged2_hit_le`),
 and a fresh hash answer of the verifier that is a root the replay reads, `rootCap · 2^-256` per

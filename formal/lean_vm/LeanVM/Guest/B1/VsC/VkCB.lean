@@ -9,7 +9,6 @@ module
 public import LeanVM.Guest.B1.VsC.VkCA
 public import LeanVM.Guest.B1.KeccakGkr.VkFirst
 public import LeanVM.Guest.B1.VsC.VkEqTreeC
-public import LeanVM.Guest.B1.VsC.KLSpec
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
@@ -20,7 +19,7 @@ import LeanVM.Guest.Data.ValNames.«verify_keccak»
 pointers whose words the memory holds, holds on an evaluated valuation.
 
 `vkFirst_complete`: on `verify_keccak`'s evaluated valuation, the instance coordinates at `z_vals`,
-the lane coordinates at `86`, the segment coordinate at `67`, the output lanes at `8` and the three
+the lane coordinates at `r_lane`, the segment coordinate at `segment`, the output lanes at `8` and the three
 equality trees' levels in memory, the record's words are computed (the instance weights, the lanes'
 pointer, the claim's value) and the section holds once its stores do.
 -/
@@ -35,6 +34,15 @@ open LeanVM.Protocol.KeccakGkr LeanVM.Guest.B1.Fwd Finset LeanVM.Guest.B1.Verify
 
 variable {C : CallRel} {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val}
 
+/-- None of the atoms `as` is a store. -/
+def vkNoneIn (as S : List Atom) : Bool := as.all fun a ↦ !S.contains a
+
+theorem not_mem_of_vkNoneIn {as S : List Atom} (h : vkNoneIn as S = true) : ∀ a ∈ as, a ∉ S := by
+  intro a ha hm
+  have h' := List.all_eq_true.mp h a ha
+  rw [List.contains_iff_mem.mpr hm] at h'
+  exact absurd h' (by decide)
+
 /-- A load through one of the pointers `ps`, at an offset in its range. -/
 def ldR (ps : List (V × ℕ × ℕ)) : Atom → Bool
   | .load _ p off => ps.any fun q ↦ q.1 == p && decide (q.2.1 ≤ off) && decide (off < q.2.2)
@@ -45,12 +53,12 @@ memory holds. -/
 theorem loads_complete {B : List Stmt} (hall : B.all isAtom = true) (hσ : ∀ v, σ v = σ (.n v.idx))
     (hg : ∀ s ∈ B, GoodS rd S w σ s)
     {ps : List (V × ℕ × ℕ)} (hl : (resid (atomsL B)).all (ldR ps) = true)
-    (hS : noneIn (resid (atomsL B)) S = true)
+    (hS : vkNoneIn (resid (atomsL B)) S = true)
     (hW : ∀ q ∈ ps, ∀ off, q.2.1 ≤ off → off < q.2.2 → ∃ v, LoadHolds rd (σ q.1) off v) :
     ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd σ B next kret := by
   refine fun hn ↦ block_holds hall hσ hg (fun a ha ↦ Or.inr ?_) hn
   have hl' := List.all_eq_true.mp hl a ha
-  have hS' := not_mem_of_noneIn hS a ha
+  have hS' := not_mem_of_vkNoneIn hS a ha
   cases a with
   | load d p off =>
     simp only [ldR, List.any_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hl'
@@ -60,17 +68,17 @@ theorem loads_complete {B : List Stmt} (hall : B.all isAtom = true) (hσ : ∀ v
   | _ => simp [ldR] at hl'
 
 /-- The pairs' dot product of the first record: the lane weights and the output lanes. -/
-abbrev vkFirstPD : List Stmt := pairsDotT (.n (val% «verify_keccak» "lane_tree")) (.n (val% «verify_keccak» "output_lanes")) (consecOffs 30 0 25) 341
+abbrev vkFirstPD : List Stmt := pairsDotT (.n (val% «verify_keccak» "lane_tree")) (.n (val% «verify_keccak» "output_lanes")) (consecOffs 30 0 25) 408
 
 theorem vkFirst_kernel :
-    noneIn (eqtreeReads (.n (val% «verify_keccak» "z_vals")) (.n (val% «verify_keccak» "mu_tree")) 0 159 4) vkSt = true ∧
-    noneIn (eqtreeReads (.n (val% «verify_keccak» "r_lane")) (.n (val% «verify_keccak» "lane_tree")) 0 230 5) vkSt = true ∧
-    noneIn (eqtreeReads (.n (val% «verify_keccak» "segment")) (.n (val% «verify_keccak» "segment_tree")) 0 338 1) vkSt = true ∧
-    noneIn ((List.range 16).map fun i ↦ .load (.n ((val% «verify_keccak» "s36.u0.s0#0") + i)) (.n (val% «verify_keccak» "mu_tree")) (14 + i)) vkSt = true ∧
+    vkNoneIn (eqtreeReads (.n (val% «verify_keccak» "z_vals")) (.n (val% «verify_keccak» "mu_tree")) 0 226 4) vkSt = true ∧
+    vkNoneIn (eqtreeReads (.n (val% «verify_keccak» "r_lane")) (.n (val% «verify_keccak» "lane_tree")) 0 297 5) vkSt = true ∧
+    vkNoneIn (eqtreeReads (.n (val% «verify_keccak» "segment")) (.n (val% «verify_keccak» "segment_tree")) 0 405 1) vkSt = true ∧
+    vkNoneIn ((List.range 16).map fun i ↦ .load (.n ((val% «verify_keccak» "s36.u0.s0#0") + i)) (.n (val% «verify_keccak» "mu_tree")) (14 + i)) vkSt = true ∧
     vkFirstPD.all isAtom = true ∧
     (resid (atomsL vkFirstPD)).all (ldR [(.n (val% «verify_keccak» "lane_tree"), 30, 55), (.n (val% «verify_keccak» "output_lanes"), 0, 25)]) = true ∧
-    noneIn (resid (atomsL vkFirstPD)) vkSt = true ∧
-    noneIn [.load (.n (val% «verify_keccak» "s45#0")) (.n (val% «verify_keccak» "segment_tree")) 1] vkSt = true := by
+    vkNoneIn (resid (atomsL vkFirstPD)) vkSt = true ∧
+    vkNoneIn [.load (.n (val% «verify_keccak» "s45#0")) (.n (val% «verify_keccak» "segment_tree")) 1] vkSt = true := by
   decide +kernel
 
 set_option maxRecDepth 20000 in
@@ -97,13 +105,13 @@ theorem vkFirst_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ vkF
       next → Stmt.HoldsList C rd σ vkFirstT next kret := by
   obtain ⟨k1, k2, k3, k4, k5, k7, k8, k9⟩ := vkFirst_kernel
   have gA : ∀ a, Stmt.atom a ∈ vkFirstT → Good rd vkSt w σ a := fun a h ↦ hg _ h
-  have mE1 : ∀ s ∈ eqtreeT (.n (val% «verify_keccak» "z_vals")) (.n (val% «verify_keccak» "mu_tree")) 0 159 4, s ∈ vkFirstT := fun s hs ↦ by
+  have mE1 : ∀ s ∈ eqtreeT (.n (val% «verify_keccak» "z_vals")) (.n (val% «verify_keccak» "mu_tree")) 0 226 4, s ∈ vkFirstT := fun s hs ↦ by
     rw [vkFirstT]; exact (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs))))))))
-  have mCW : ∀ s ∈ copyWordsT (.n (val% «verify_keccak» "mu_tree")) (.n (val% «verify_keccak» "claims")) 14 6 213 16, s ∈ vkFirstT := fun s hs ↦ by
+  have mCW : ∀ s ∈ copyWordsT (.n (val% «verify_keccak» "mu_tree")) (.n (val% «verify_keccak» "claims")) 14 6 280 16, s ∈ vkFirstT := fun s hs ↦ by
     rw [vkFirstT]; exact (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs)))))))
-  have mE2 : ∀ s ∈ eqtreeT (.n (val% «verify_keccak» "r_lane")) (.n (val% «verify_keccak» "lane_tree")) 0 230 5, s ∈ vkFirstT := fun s hs ↦ by
+  have mE2 : ∀ s ∈ eqtreeT (.n (val% «verify_keccak» "r_lane")) (.n (val% «verify_keccak» "lane_tree")) 0 297 5, s ∈ vkFirstT := fun s hs ↦ by
     rw [vkFirstT]; exact (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs)))))
-  have mE3 : ∀ s ∈ eqtreeT (.n (val% «verify_keccak» "segment")) (.n (val% «verify_keccak» "segment_tree")) 0 338 1, s ∈ vkFirstT := fun s hs ↦ by
+  have mE3 : ∀ s ∈ eqtreeT (.n (val% «verify_keccak» "segment")) (.n (val% «verify_keccak» "segment_tree")) 0 405 1, s ∈ vkFirstT := fun s hs ↦ by
     rw [vkFirstT]; exact (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs)))
   have mPD : ∀ s ∈ vkFirstPD, s ∈ vkFirstT := fun s hs ↦ by
     rw [vkFirstT]; exact (List.mem_append_left _ (List.mem_append_right _ hs))
@@ -123,9 +131,9 @@ theorem vkFirst_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ vkF
   have e381 : σ (.n (val% «verify_keccak» "s40#1")) = σ (.n (val% «verify_keccak» "lane_tree")) * gen ^ 30 := by rw [m381, c380, word_2p30]
   -- the trees
   have E1 : ∀ {next : Prop} {kret : List E → Prop}, next →
-      Stmt.HoldsList C rd σ (eqtreeT (.n (val% «verify_keccak» "z_vals")) (.n (val% «verify_keccak» "mu_tree")) 0 159 4) next kret :=
+      Stmt.HoldsList C rd σ (eqtreeT (.n (val% «verify_keccak» "z_vals")) (.n (val% «verify_keccak» "mu_tree")) 0 226 4) next kret :=
     fun hn ↦ eqtree_complete (by norm_num)
-      (fun s hs ↦ hg s (mE1 s hs)) (not_mem_of_noneIn k1)
+      (fun s hs ↦ hg s (mE1 s hs)) (not_mem_of_vkNoneIn k1)
       (rs := chis.take 4) (by simp; omega)
       (fun t ht ↦ by
         have : (chis.take 4).getD t 0 = chis.getD t 0 := by
@@ -133,14 +141,14 @@ theorem vkFirst_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ vkF
         rw [this, zero_add]; exact hzv t ht)
       hT203 hn
   have E2 : ∀ {next : Prop} {kret : List E → Prop}, next →
-      Stmt.HoldsList C rd σ (eqtreeT (.n (val% «verify_keccak» "r_lane")) (.n (val% «verify_keccak» "lane_tree")) 0 230 5) next kret :=
+      Stmt.HoldsList C rd σ (eqtreeT (.n (val% «verify_keccak» "r_lane")) (.n (val% «verify_keccak» "lane_tree")) 0 297 5) next kret :=
     fun hn ↦ eqtree_complete (by norm_num)
-      (fun s hs ↦ hg s (mE2 s hs)) (not_mem_of_noneIn k2)
+      (fun s hs ↦ hg s (mE2 s hs)) (not_mem_of_vkNoneIn k2)
       (rs := rl) hrlL (fun t ht ↦ by rw [zero_add]; exact hrl t ht) hT274 hn
   have E3 : ∀ {next : Prop} {kret : List E → Prop}, next →
-      Stmt.HoldsList C rd σ (eqtreeT (.n (val% «verify_keccak» "segment")) (.n (val% «verify_keccak» "segment_tree")) 0 338 1) next kret :=
+      Stmt.HoldsList C rd σ (eqtreeT (.n (val% «verify_keccak» "segment")) (.n (val% «verify_keccak» "segment_tree")) 0 405 1) next kret :=
     fun hn ↦ eqtree_complete (by norm_num)
-      (fun s hs ↦ hg s (mE3 s hs)) (not_mem_of_noneIn k3)
+      (fun s hs ↦ hg s (mE3 s hs)) (not_mem_of_vkNoneIn k3)
       (rs := [r0]) rfl (fun t ht ↦ by obtain rfl : t = 0 := by omega
                                       simpa using hseg)
       (fun t h1 h2 i hi ↦ by
@@ -149,11 +157,11 @@ theorem vkFirst_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ vkF
   -- the instance weights copied
   have e258 : ∀ i < 16, σ (.n ((val% «verify_keccak» "s36.u0.s0#0") + i)) = (eqKernel (chis.take 4)).getD i 0 := by
     intro i hi
-    have g : Good rd vkSt w σ (.load (.n (213 + i)) (.n (val% «verify_keccak» "mu_tree")) (14 + i)) :=
+    have g : Good rd vkSt w σ (.load (.n (280 + i)) (.n (val% «verify_keccak» "mu_tree")) (14 + i)) :=
       gA _ (mCW _ (by
         simp only [copyWordsT, List.mem_flatten, List.mem_map, List.mem_range]
         exact ⟨_, ⟨i, hi, rfl⟩, by simp⟩))
-    refine load_val g (not_mem_of_noneIn k4 _ (by simp only [List.mem_map, List.mem_range]; exact ⟨i, hi, rfl⟩)) ?_
+    refine load_val g (not_mem_of_vkNoneIn k4 _ (by simp only [List.mem_map, List.mem_range]; exact ⟨i, hi, rfl⟩)) ?_
     have := hT203 4 (by norm_num) le_rfl i (by norm_num; omega)
     rw [List.take_take, min_self] at this
     simpa using this
@@ -186,7 +194,7 @@ theorem vkFirst_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ vkF
     (by simp [consecOffs]) (PD (next := True) (kret := fun _ ↦ True) trivial)
   simp only [consecOffs, List.length_map, List.length_range, pairsDotV] at hdot
   have l485 : LoadHolds rd (σ (.n (val% «verify_keccak» "segment_tree"))) 1 ((eqKernel [r0]).getD 1 0) := hT382 1 (by norm_num)
-  have e485 := load_val g485 (not_mem_of_noneIn k9 _ (by simp)) l485
+  have e485 := load_val g485 (not_mem_of_vkNoneIn k9 _ (by simp)) l485
   have e487 : σ (.n (val% «verify_keccak» "s45#2")) = σ (.n (val% «verify_keccak» "x@1")) + (eqKernel [r0]).getD 1 0 *
       ∑ k ∈ range 25, (eqKernel rl).getD k 0 * outs.getD k 0 := by
     rw [a487, m486, e485, hdot]

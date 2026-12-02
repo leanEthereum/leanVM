@@ -149,26 +149,26 @@ theorem handFact_ch_ring_rows (op : Opcode) (C₁ C₂ : ℕ) {rd : Reader} {σ 
   cases op <;> simp only [AffV.proj, Aff.eval, B2C.opIdx, List.map_cons, List.map_nil, List.sum_cons,
     List.sum_nil, List.getD_cons_zero, List.getD_cons_succ, av, ac] <;> omega
 
-/-! ## `link_rounds__L1_L0` -/
+/-! ## `link_rounds__L1_L1` -/
 
-theorem chhand_link_L1_L0 : Data.chhandJ (idx% «link_rounds__L1_L0») = some ⟨[.n 43], [(10, 18446744073709551616)],
-    ⟨[16, 40, 23, 53, 4, 3], [(10, [13, 21, 18, 32, 2, 4])]⟩, [(.n 54, 0), (.n 56, 0), (.n 55, 1048577)]⟩ := by
+theorem chhand_link_L1_L1 : Data.chhandJ (idx% «link_rounds__L1_L1») = some ⟨[.n 43], [(10, 18446744073709551616)],
+    ⟨[34, 102, 33, 110, 7, 3], [(10, [37, 104, 30, 108, 6, 4])]⟩, [(.n 54, 0), (.n 56, 0), (.n 55, 1048577)]⟩ := by
   rfl
 
-theorem chcert_link_L1_L0 : Data.chcertJ (idx% «link_rounds__L1_L0») = .stat [] ⟨[16, 40, 23, 53, 4, 3], [(8, [4, 6, 5, 8, 1, 1])]⟩ [] := by
+theorem chcert_link_L1_L1 : Data.chcertJ (idx% «link_rounds__L1_L1») = .stat [] ⟨[34, 102, 33, 110, 7, 3], [(8, [10, 26, 8, 27, 2, 1])]⟩ [] := by
   rfl
 
 set_option maxRecDepth 100000 in
-/-- **`link_rounds__L1_L0`'s cycle hand fact**, from its path. -/
-theorem handFact_ch_link_L1_L0 (op : Opcode) (C₁ C₂ : ℕ) {rd : Reader} {σ : Val}
-    (h : PathHolds coreProgram rd "link_rounds__L1_L0" σ) :
-    HandFact coreProgram (chCertAt op C₁ C₂) (chHandAt op C₁ C₂) (chOut op) "link_rounds__L1_L0" σ := by
+/-- **`link_rounds__L1_L1`'s cycle hand fact**, from its path. -/
+theorem handFact_ch_link_L1_L1 (op : Opcode) (C₁ C₂ : ℕ) {rd : Reader} {σ : Val}
+    (h : PathHolds coreProgram rd "link_rounds__L1_L1" σ) :
+    HandFact coreProgram (chCertAt op C₁ C₂) (chHandAt op C₁ C₂) (chOut op) "link_rounds__L1_L1" σ := by
   obtain ⟨q, r, hq, hr, hv, hc⟩ := link_rounds_vals (Or.inl rfl) h
-  refine handFact_ch_of op C₁ C₂ (coreIdx_of_name (j := idx% «link_rounds__L1_L0») rfl) (by decide) (by decide)
-    (by decide) chhand_link_L1_L0 chcert_link_L1_L0 fun fn hfn => ?_
-  have e := Option.some.inj (hfn.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L1_L0») rfl))
+  refine handFact_ch_of op C₁ C₂ (coreIdx_of_name (j := idx% «link_rounds__L1_L1») rfl) (by decide) (by decide)
+    (by decide) chhand_link_L1_L1 chcert_link_L1_L1 fun fn hfn => ?_
+  have e := Option.some.inj (hfn.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L1_L1») rfl))
   subst e
-  have hp : (fn% «link_rounds__L1_L0»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9] := rfl
+  have hp : (fn% «link_rounds__L1_L1»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9] := rfl
   rw [hp]
   dsimp only
   set ps : List E := [V.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9].map σ with hps
@@ -179,26 +179,26 @@ theorem handFact_ch_link_L1_L0 (op : Opcode) (C₁ C₂ : ℕ) {rd : Reader} {σ
   cases op <;> simp only [AffV.proj, Aff.eval, B2C.opIdx, List.map_cons, List.map_nil, List.sum_cons,
     List.sum_nil, List.getD_cons_zero, List.getD_cons_succ, av, ac] <;> omega
 
-/-! ## `link_rounds__L7_L0` -/
+/-! ## `link_rounds__L7_L3` -/
 
-theorem chhand_link_L7_L0 : Data.chhandJ (idx% «link_rounds__L7_L0») = some ⟨[.n 43], [(10, 18446744073709551616)],
-    ⟨[52, 58, 36, 71, 4, 6], [(10, [61, 45, 37, 56, 2, 8])]⟩, [(.n 54, 0), (.n 56, 0), (.n 55, 1048577)]⟩ := by
+theorem chhand_link_L7_L3 : Data.chhandJ (idx% «link_rounds__L7_L3») = some ⟨[.n 43], [(10, 18446744073709551616)],
+    ⟨[70, 138, 49, 128, 7, 9], [(10, [85, 152, 51, 132, 6, 12])]⟩, [(.n 54, 0), (.n 56, 0), (.n 55, 1048577)]⟩ := by
   rfl
 
-theorem chcert_link_L7_L0 : Data.chcertJ (idx% «link_rounds__L7_L0») = .stat [] ⟨[52, 58, 36, 71, 4, 6], [(8, [16, 12, 10, 14, 1, 2])]⟩ [] := by
+theorem chcert_link_L7_L3 : Data.chcertJ (idx% «link_rounds__L7_L3») = .stat [] ⟨[70, 138, 49, 128, 7, 9], [(8, [22, 38, 13, 33, 2, 3])]⟩ [] := by
   rfl
 
 set_option maxRecDepth 100000 in
-/-- **`link_rounds__L7_L0`'s cycle hand fact**, from its path. -/
-theorem handFact_ch_link_L7_L0 (op : Opcode) (C₁ C₂ : ℕ) {rd : Reader} {σ : Val}
-    (h : PathHolds coreProgram rd "link_rounds__L7_L0" σ) :
-    HandFact coreProgram (chCertAt op C₁ C₂) (chHandAt op C₁ C₂) (chOut op) "link_rounds__L7_L0" σ := by
+/-- **`link_rounds__L7_L3`'s cycle hand fact**, from its path. -/
+theorem handFact_ch_link_L7_L3 (op : Opcode) (C₁ C₂ : ℕ) {rd : Reader} {σ : Val}
+    (h : PathHolds coreProgram rd "link_rounds__L7_L3" σ) :
+    HandFact coreProgram (chCertAt op C₁ C₂) (chHandAt op C₁ C₂) (chOut op) "link_rounds__L7_L3" σ := by
   obtain ⟨q, r, hq, hr, hv, hc⟩ := link_rounds_vals (Or.inr (Or.inr (Or.inl rfl))) h
-  refine handFact_ch_of op C₁ C₂ (coreIdx_of_name (j := idx% «link_rounds__L7_L0») rfl) (by decide) (by decide)
-    (by decide) chhand_link_L7_L0 chcert_link_L7_L0 fun fn hfn => ?_
-  have e := Option.some.inj (hfn.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L7_L0») rfl))
+  refine handFact_ch_of op C₁ C₂ (coreIdx_of_name (j := idx% «link_rounds__L7_L3») rfl) (by decide) (by decide)
+    (by decide) chhand_link_L7_L3 chcert_link_L7_L3 fun fn hfn => ?_
+  have e := Option.some.inj (hfn.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L7_L3») rfl))
   subst e
-  have hp : (fn% «link_rounds__L7_L0»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9] := rfl
+  have hp : (fn% «link_rounds__L7_L3»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9] := rfl
   rw [hp]
   dsimp only
   set ps : List E := [V.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9].map σ with hps
@@ -209,26 +209,26 @@ theorem handFact_ch_link_L7_L0 (op : Opcode) (C₁ C₂ : ℕ) {rd : Reader} {σ
   cases op <;> simp only [AffV.proj, Aff.eval, B2C.opIdx, List.map_cons, List.map_nil, List.sum_cons,
     List.sum_nil, List.getD_cons_zero, List.getD_cons_succ, av, ac] <;> omega
 
-/-! ## `link_rounds__L6_L0` -/
+/-! ## `link_rounds__L6_L3` -/
 
-theorem chhand_link_L6_L0 : Data.chhandJ (idx% «link_rounds__L6_L0») = some ⟨[.n 43], [(10, 18446744073709551616)],
-    ⟨[46, 55, 39, 68, 4, 6], [(10, [53, 41, 41, 52, 2, 8])]⟩, [(.n 54, 0), (.n 56, 0), (.n 55, 1048577)]⟩ := by
+theorem chhand_link_L6_L3 : Data.chhandJ (idx% «link_rounds__L6_L3») = some ⟨[.n 43], [(10, 18446744073709551616)],
+    ⟨[64, 132, 42, 125, 7, 6], [(10, [77, 144, 43, 128, 6, 8])]⟩, [(.n 54, 0), (.n 56, 0), (.n 55, 1048577)]⟩ := by
   rfl
 
-theorem chcert_link_L6_L0 : Data.chcertJ (idx% «link_rounds__L6_L0») = .stat [] ⟨[46, 55, 39, 68, 4, 6], [(8, [14, 11, 11, 13, 1, 2])]⟩ [] := by
+theorem chcert_link_L6_L3 : Data.chcertJ (idx% «link_rounds__L6_L3») = .stat [] ⟨[64, 132, 42, 125, 7, 6], [(8, [20, 36, 11, 32, 2, 2])]⟩ [] := by
   rfl
 
 set_option maxRecDepth 100000 in
-/-- **`link_rounds__L6_L0`'s cycle hand fact**, from its path. -/
-theorem handFact_ch_link_L6_L0 (op : Opcode) (C₁ C₂ : ℕ) {rd : Reader} {σ : Val}
-    (h : PathHolds coreProgram rd "link_rounds__L6_L0" σ) :
-    HandFact coreProgram (chCertAt op C₁ C₂) (chHandAt op C₁ C₂) (chOut op) "link_rounds__L6_L0" σ := by
+/-- **`link_rounds__L6_L3`'s cycle hand fact**, from its path. -/
+theorem handFact_ch_link_L6_L3 (op : Opcode) (C₁ C₂ : ℕ) {rd : Reader} {σ : Val}
+    (h : PathHolds coreProgram rd "link_rounds__L6_L3" σ) :
+    HandFact coreProgram (chCertAt op C₁ C₂) (chHandAt op C₁ C₂) (chOut op) "link_rounds__L6_L3" σ := by
   obtain ⟨q, r, hq, hr, hv, hc⟩ := link_rounds_vals (Or.inr (Or.inl rfl)) h
-  refine handFact_ch_of op C₁ C₂ (coreIdx_of_name (j := idx% «link_rounds__L6_L0») rfl) (by decide) (by decide)
-    (by decide) chhand_link_L6_L0 chcert_link_L6_L0 fun fn hfn => ?_
-  have e := Option.some.inj (hfn.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L6_L0») rfl))
+  refine handFact_ch_of op C₁ C₂ (coreIdx_of_name (j := idx% «link_rounds__L6_L3») rfl) (by decide) (by decide)
+    (by decide) chhand_link_L6_L3 chcert_link_L6_L3 fun fn hfn => ?_
+  have e := Option.some.inj (hfn.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L6_L3») rfl))
   subst e
-  have hp : (fn% «link_rounds__L6_L0»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9] := rfl
+  have hp : (fn% «link_rounds__L6_L3»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9] := rfl
   rw [hp]
   dsimp only
   set ps : List E := [V.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9].map σ with hps
@@ -239,26 +239,26 @@ theorem handFact_ch_link_L6_L0 (op : Opcode) (C₁ C₂ : ℕ) {rd : Reader} {σ
   cases op <;> simp only [AffV.proj, Aff.eval, B2C.opIdx, List.map_cons, List.map_nil, List.sum_cons,
     List.sum_nil, List.getD_cons_zero, List.getD_cons_succ, av, ac] <;> omega
 
-/-! ## `link_rounds__L8_L1` -/
+/-! ## `link_rounds__L8_L4` -/
 
-theorem chhand_link_L8_L1 : Data.chhandJ (idx% «link_rounds__L8_L1») = some ⟨[.n 43], [(10, 18446744073709551616)],
-    ⟨[76, 144, 52, 131, 7, 9], [(10, [93, 160, 54, 136, 6, 12])]⟩, [(.n 54, 0), (.n 56, 0), (.n 55, 1048577)]⟩ := by
+theorem chhand_link_L8_L4 : Data.chhandJ (idx% «link_rounds__L8_L4») = some ⟨[.n 43], [(10, 18446744073709551616)],
+    ⟨[76, 144, 52, 131, 7, 9], [(10, [93, 160, 55, 136, 6, 12])]⟩, [(.n 54, 0), (.n 56, 0), (.n 55, 1048577)]⟩ := by
   rfl
 
-theorem chcert_link_L8_L1 : Data.chcertJ (idx% «link_rounds__L8_L1») = .stat [] ⟨[76, 144, 52, 131, 7, 9], [(8, [24, 40, 14, 34, 2, 3])]⟩ [] := by
+theorem chcert_link_L8_L4 : Data.chcertJ (idx% «link_rounds__L8_L4») = .stat [] ⟨[76, 144, 52, 131, 7, 9], [(8, [24, 40, 14, 34, 2, 3])]⟩ [] := by
   rfl
 
 set_option maxRecDepth 100000 in
-/-- **`link_rounds__L8_L1`'s cycle hand fact**, from its path. -/
-theorem handFact_ch_link_L8_L1 (op : Opcode) (C₁ C₂ : ℕ) {rd : Reader} {σ : Val}
-    (h : PathHolds coreProgram rd "link_rounds__L8_L1" σ) :
-    HandFact coreProgram (chCertAt op C₁ C₂) (chHandAt op C₁ C₂) (chOut op) "link_rounds__L8_L1" σ := by
+/-- **`link_rounds__L8_L4`'s cycle hand fact**, from its path. -/
+theorem handFact_ch_link_L8_L4 (op : Opcode) (C₁ C₂ : ℕ) {rd : Reader} {σ : Val}
+    (h : PathHolds coreProgram rd "link_rounds__L8_L4" σ) :
+    HandFact coreProgram (chCertAt op C₁ C₂) (chHandAt op C₁ C₂) (chOut op) "link_rounds__L8_L4" σ := by
   obtain ⟨q, r, hq, hr, hv, hc⟩ := link_rounds_vals (Or.inr (Or.inr (Or.inr (Or.inl rfl)))) h
-  refine handFact_ch_of op C₁ C₂ (coreIdx_of_name (j := idx% «link_rounds__L8_L1») rfl) (by decide) (by decide)
-    (by decide) chhand_link_L8_L1 chcert_link_L8_L1 fun fn hfn => ?_
-  have e := Option.some.inj (hfn.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L8_L1») rfl))
+  refine handFact_ch_of op C₁ C₂ (coreIdx_of_name (j := idx% «link_rounds__L8_L4») rfl) (by decide) (by decide)
+    (by decide) chhand_link_L8_L4 chcert_link_L8_L4 fun fn hfn => ?_
+  have e := Option.some.inj (hfn.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L8_L4») rfl))
   subst e
-  have hp : (fn% «link_rounds__L8_L1»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9] := rfl
+  have hp : (fn% «link_rounds__L8_L4»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9] := rfl
   rw [hp]
   dsimp only
   set ps : List E := [V.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9].map σ with hps
@@ -269,26 +269,26 @@ theorem handFact_ch_link_L8_L1 (op : Opcode) (C₁ C₂ : ℕ) {rd : Reader} {σ
   cases op <;> simp only [AffV.proj, Aff.eval, B2C.opIdx, List.map_cons, List.map_nil, List.sum_cons,
     List.sum_nil, List.getD_cons_zero, List.getD_cons_succ, av, ac] <;> omega
 
-/-! ## `link_rounds__L9_L1` -/
+/-! ## `link_rounds__L9_L4` -/
 
-theorem chhand_link_L9_L1 : Data.chhandJ (idx% «link_rounds__L9_L1») = some ⟨[.n 43], [(10, 18446744073709551616)],
-    ⟨[82, 150, 56, 134, 7, 9], [(10, [101, 168, 61, 140, 6, 12])]⟩, [(.n 54, 0), (.n 56, 0), (.n 55, 1048577)]⟩ := by
+theorem chhand_link_L9_L4 : Data.chhandJ (idx% «link_rounds__L9_L4») = some ⟨[.n 43], [(10, 18446744073709551616)],
+    ⟨[82, 150, 56, 134, 7, 9], [(10, [101, 168, 62, 140, 6, 12])]⟩, [(.n 54, 0), (.n 56, 0), (.n 55, 1048577)]⟩ := by
   rfl
 
-theorem chcert_link_L9_L1 : Data.chcertJ (idx% «link_rounds__L9_L1») = .stat [] ⟨[82, 150, 56, 134, 7, 9], [(8, [26, 42, 16, 35, 2, 3])]⟩ [] := by
+theorem chcert_link_L9_L4 : Data.chcertJ (idx% «link_rounds__L9_L4») = .stat [] ⟨[82, 150, 56, 134, 7, 9], [(8, [26, 42, 16, 35, 2, 3])]⟩ [] := by
   rfl
 
 set_option maxRecDepth 100000 in
-/-- **`link_rounds__L9_L1`'s cycle hand fact**, from its path. -/
-theorem handFact_ch_link_L9_L1 (op : Opcode) (C₁ C₂ : ℕ) {rd : Reader} {σ : Val}
-    (h : PathHolds coreProgram rd "link_rounds__L9_L1" σ) :
-    HandFact coreProgram (chCertAt op C₁ C₂) (chHandAt op C₁ C₂) (chOut op) "link_rounds__L9_L1" σ := by
+/-- **`link_rounds__L9_L4`'s cycle hand fact**, from its path. -/
+theorem handFact_ch_link_L9_L4 (op : Opcode) (C₁ C₂ : ℕ) {rd : Reader} {σ : Val}
+    (h : PathHolds coreProgram rd "link_rounds__L9_L4" σ) :
+    HandFact coreProgram (chCertAt op C₁ C₂) (chHandAt op C₁ C₂) (chOut op) "link_rounds__L9_L4" σ := by
   obtain ⟨q, r, hq, hr, hv, hc⟩ := link_rounds_vals (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl))))) h
-  refine handFact_ch_of op C₁ C₂ (coreIdx_of_name (j := idx% «link_rounds__L9_L1») rfl) (by decide) (by decide)
-    (by decide) chhand_link_L9_L1 chcert_link_L9_L1 fun fn hfn => ?_
-  have e := Option.some.inj (hfn.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L9_L1») rfl))
+  refine handFact_ch_of op C₁ C₂ (coreIdx_of_name (j := idx% «link_rounds__L9_L4») rfl) (by decide) (by decide)
+    (by decide) chhand_link_L9_L4 chcert_link_L9_L4 fun fn hfn => ?_
+  have e := Option.some.inj (hfn.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L9_L4») rfl))
   subst e
-  have hp : (fn% «link_rounds__L9_L1»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9] := rfl
+  have hp : (fn% «link_rounds__L9_L4»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9] := rfl
   rw [hp]
   dsimp only
   set ps : List E := [V.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9].map σ with hps
@@ -299,26 +299,26 @@ theorem handFact_ch_link_L9_L1 (op : Opcode) (C₁ C₂ : ℕ) {rd : Reader} {σ
   cases op <;> simp only [AffV.proj, Aff.eval, B2C.opIdx, List.map_cons, List.map_nil, List.sum_cons,
     List.sum_nil, List.getD_cons_zero, List.getD_cons_succ, av, ac] <;> omega
 
-/-! ## `link_rounds__L10_L1` -/
+/-! ## `link_rounds__L10_L4` -/
 
-theorem chhand_link_L10_L1 : Data.chhandJ (idx% «link_rounds__L10_L1») = some ⟨[.n 43], [(10, 18446744073709551616)],
-    ⟨[88, 156, 54, 137, 7, 9], [(10, [109, 176, 58, 144, 6, 12])]⟩, [(.n 54, 0), (.n 56, 0), (.n 55, 1048577)]⟩ := by
+theorem chhand_link_L10_L4 : Data.chhandJ (idx% «link_rounds__L10_L4») = some ⟨[.n 43], [(10, 18446744073709551616)],
+    ⟨[88, 156, 54, 137, 7, 9], [(10, [109, 176, 59, 144, 6, 12])]⟩, [(.n 54, 0), (.n 56, 0), (.n 55, 1048577)]⟩ := by
   rfl
 
-theorem chcert_link_L10_L1 : Data.chcertJ (idx% «link_rounds__L10_L1») = .stat [] ⟨[88, 156, 54, 137, 7, 9], [(8, [28, 44, 15, 36, 2, 3])]⟩ [] := by
+theorem chcert_link_L10_L4 : Data.chcertJ (idx% «link_rounds__L10_L4») = .stat [] ⟨[88, 156, 54, 137, 7, 9], [(8, [28, 44, 15, 36, 2, 3])]⟩ [] := by
   rfl
 
 set_option maxRecDepth 100000 in
-/-- **`link_rounds__L10_L1`'s cycle hand fact**, from its path. -/
-theorem handFact_ch_link_L10_L1 (op : Opcode) (C₁ C₂ : ℕ) {rd : Reader} {σ : Val}
-    (h : PathHolds coreProgram rd "link_rounds__L10_L1" σ) :
-    HandFact coreProgram (chCertAt op C₁ C₂) (chHandAt op C₁ C₂) (chOut op) "link_rounds__L10_L1" σ := by
+/-- **`link_rounds__L10_L4`'s cycle hand fact**, from its path. -/
+theorem handFact_ch_link_L10_L4 (op : Opcode) (C₁ C₂ : ℕ) {rd : Reader} {σ : Val}
+    (h : PathHolds coreProgram rd "link_rounds__L10_L4" σ) :
+    HandFact coreProgram (chCertAt op C₁ C₂) (chHandAt op C₁ C₂) (chOut op) "link_rounds__L10_L4" σ := by
   obtain ⟨q, r, hq, hr, hv, hc⟩ := link_rounds_vals (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr rfl))))) h
-  refine handFact_ch_of op C₁ C₂ (coreIdx_of_name (j := idx% «link_rounds__L10_L1») rfl) (by decide) (by decide)
-    (by decide) chhand_link_L10_L1 chcert_link_L10_L1 fun fn hfn => ?_
-  have e := Option.some.inj (hfn.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L10_L1») rfl))
+  refine handFact_ch_of op C₁ C₂ (coreIdx_of_name (j := idx% «link_rounds__L10_L4») rfl) (by decide) (by decide)
+    (by decide) chhand_link_L10_L4 chcert_link_L10_L4 fun fn hfn => ?_
+  have e := Option.some.inj (hfn.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L10_L4») rfl))
   subst e
-  have hp : (fn% «link_rounds__L10_L1»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9] := rfl
+  have hp : (fn% «link_rounds__L10_L4»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9] := rfl
   rw [hp]
   dsimp only
   set ps : List E := [V.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9].map σ with hps

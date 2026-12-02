@@ -58,7 +58,7 @@ def lArr (s cbp : ℕ) : List (E × ℕ) :=
   VsC.klArrays (VsC.ptrAtV (c + D.o201 + 22 * s)) (D.recPtrs c s cbp).1 (D.recPtrs c s cbp).2.1
     (D.recPtrs c s cbp).2.2.1 (D.recPtrs c s cbp).2.2.2 (VsC.ptrAtV (curE + D.lcur s))
     (VsC.ptrAtV (c + D.o201 + 22 * (s + 1))) (VsC.ptrAtV tbE) (D.τ - 3)
-    (VsC.klXs (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2).length
+    (VsC.klXs (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2.1 (D.T s).2.2.2.2.2).length
 
 /-- What layer `s` loads from: `verify_keccak`'s buffers, the stream, the window table, the previous
 layer's buffers at `cbp`. -/
@@ -77,9 +77,9 @@ def LP (s cbp fp e : ℕ) : Prop :=
       VsC.ptrAtV (c + D.o201 + 22 * (s + 1)), keccakIota D.τ s (D.layer s).c, VsC.ptrAtV tbE]
     ((layerBeta (D.layer s).c (plainStart (firstOf s) [(D.layer s).cap.getD 0 0, (D.layer s).cap.getD 1 0,
         (D.layer s).cap.getD 2 0, (D.layer s).cap.getD 3 0, (D.layer s).cap.getD 4 0] D.committed)
-        (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2).2.cap ++
+        (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2.1 (D.T s).2.2.2.2.2).2.cap ++
       [VsC.ptrAtV (curE + D.lcur s) *
-        gen ^ (VsC.klXs (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2).length])
+        gen ^ (VsC.klXs (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2.1 (D.T s).2.2.2.2.2).length])
     (D.lR c curE tbE s cbp) (VsC.klOwn (fp + fs (lname s)) (D.τ - 3))
     (fun rd => ReadsAt rd (VsC.ptrAtV (c + D.o201 + 22 * (s + 1)))
         (VsC.klOutW ((D.layer s).next (firstOf s)) (fp + fs (lname s)) (D.τ - 3)) →
@@ -88,7 +88,7 @@ def LP (s cbp fp e : ℕ) : Prop :=
       VsC.ClaimRecAt rd (firstOf s = 1) (VsC.ptrAtV (c + D.o201 + 22 * s)) (D.recPtrs c s cbp).1
         (D.recPtrs c s cbp).2.1 (D.recPtrs c s cbp).2.2.1 (D.recPtrs c s cbp).2.2.2 (D.layer s).c (D.τ - 3) ∧
       ReadsAt rd (VsC.ptrAtV (curE + D.lcur s))
-        (VsC.klXs (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2) ∧
+        (VsC.klXs (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2.1 (D.T s).2.2.2.2.2) ∧
       ReadsAt rd (VsC.ptrAtV (c + D.o201 + 22 * (s + 1)))
         (VsC.klOutW ((D.layer s).next (firstOf s)) (fp + fs (lname s)) (D.τ - 3)))
     PostQuiet (fs (lname s)) fp (fp + fs (lname s)) e

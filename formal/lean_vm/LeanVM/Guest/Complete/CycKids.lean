@@ -64,23 +64,23 @@ theorem cyc_of_pathIn (hrel : NodeRelation guestBytecode guestSeed s w) (hlim : 
     · obtain rfl := N hi wh_nodeIdx.nd
       exact da_verify_cyc hlim op hp
     · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
-        (coreProgram[175]?).map Fn.name = some "link_rounds__L1_L0")
-      exact handFact_ch_link_L1_L0 op _ _ hp.pathHolds
+        (coreProgram[175]?).map Fn.name = some "link_rounds__L1_L1")
+      exact handFact_ch_link_L1_L1 op _ _ hp.pathHolds
     · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
-        (coreProgram[542]?).map Fn.name = some "link_rounds__L7_L0")
-      exact handFact_ch_link_L7_L0 op _ _ hp.pathHolds
+        (coreProgram[542]?).map Fn.name = some "link_rounds__L7_L3")
+      exact handFact_ch_link_L7_L3 op _ _ hp.pathHolds
     · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
-        (coreProgram[543]?).map Fn.name = some "link_rounds__L6_L0")
-      exact handFact_ch_link_L6_L0 op _ _ hp.pathHolds
+        (coreProgram[543]?).map Fn.name = some "link_rounds__L6_L3")
+      exact handFact_ch_link_L6_L3 op _ _ hp.pathHolds
     · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
-        (coreProgram[544]?).map Fn.name = some "link_rounds__L8_L1")
-      exact handFact_ch_link_L8_L1 op _ _ hp.pathHolds
+        (coreProgram[544]?).map Fn.name = some "link_rounds__L8_L4")
+      exact handFact_ch_link_L8_L4 op _ _ hp.pathHolds
     · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
-        (coreProgram[545]?).map Fn.name = some "link_rounds__L9_L1")
-      exact handFact_ch_link_L9_L1 op _ _ hp.pathHolds
+        (coreProgram[545]?).map Fn.name = some "link_rounds__L9_L4")
+      exact handFact_ch_link_L9_L4 op _ _ hp.pathHolds
     · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
-        (coreProgram[546]?).map Fn.name = some "link_rounds__L10_L1")
-      exact handFact_ch_link_L10_L1 op _ _ hp.pathHolds
+        (coreProgram[546]?).map Fn.name = some "link_rounds__L10_L4")
+      exact handFact_ch_link_L10_L4 op _ _ hp.pathHolds
   · obtain ⟨nm, hnm, hn⟩ := vsIdx_names _ hi
     exact absurd (name_at hf rfl hn ▸ hnm) hv
 

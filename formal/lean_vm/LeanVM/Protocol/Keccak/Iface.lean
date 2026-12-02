@@ -30,9 +30,9 @@ and runs `verifyKeccak` there (`keccakValidity_eq`). On a stack `q`, `q_keccak`'
   (`colTrue_of_holds`, `slicesTrue_of_ringClaimHolds`), at the shapes its returns have
   (`returns_verifyKeccak`).
 
-`keccakValiditySpec` is `gkrSpec` at one candidate (`L₀ = 1`): its lead `6/|E|`, each layer's
-evaluation point `46/|E|` after its `3`-bit grind, every other round at most `3/|E|`, all within
-`εmsg`. `keccakIface : KeccakIface`.
+`keccakValiditySpec` is `gkrSpec` at one candidate (`L₀ = 1`): lead `0` (it starts with a grind),
+every group `d/|E|` after its grind of `grindingBits d` bits (`d` is `6`, `46`, `3` or `2`), within
+`εmsg` (`grindingBits_discount`). `keccakIface : KeccakIface`.
 -/
 
 namespace LeanVM.Protocol.KeccakGkr
@@ -117,6 +117,7 @@ theorem returns_verifyKeccak {h : ℕ} {inst output : List E}
   rw [verifyKeccak_eq] at hr
   obtain ⟨_, hs, hr⟩ := VerifierProgram.returns_bind hr
   have hs : KeccakGkr.KeccakShape h inst output := VerifierProgram.returns_require hs
+  obtain ⟨_, -, hr⟩ := VerifierProgram.returns_bind hr
   unfold gkrProg at hr
   obtain ⟨seg, hseg, hr⟩ := VerifierProgram.returns_bind hr
   obtain ⟨lanesPt, -, hr⟩ := VerifierProgram.returns_bind hr
@@ -429,10 +430,10 @@ theorem h46_le : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (productBits - 1) * (((1 :
   rw [Nat.cast_one, one_mul, errE_eq, show productBits - 1 = 46 from rfl]
   exact grindingBits_discount 46
 
-theorem small_le {d : ℕ} (hd : d ≤ 8) : ((1 : ℕ) : ℝ≥0∞) * errE d ≤ εmsg := by
-  have := grindingBits_discount d
-  rw [grindingBits_eq_zero_of_le hd, pow_zero, one_mul] at this
-  rwa [Nat.cast_one, one_mul, errE_eq]
+theorem small_le (d : ℕ) :
+    (2 : ℝ≥0∞)⁻¹ ^ grindingBits d * (((1 : ℕ) : ℝ≥0∞) * errE d) ≤ εmsg := by
+  rw [Nat.cast_one, one_mul, errE_eq]
+  exact grindingBits_discount d
 
 open Classical in
 /-- **The Keccak reduction on the link's end**, at the candidates `S` (at most one). -/
@@ -441,7 +442,7 @@ noncomputable def keccakValiditySpec (layout : Layout) (link : LinkEnd)
     (hqk : layout.placements.getD qkeccak none = some qkp) (S : Set (Column layout.stackLog))
     (hS : S.Subsingleton) (T : ENNReal) (hT : T ≤ εmsg) :
     Spec (keccakValidity layout link) (fun _ ↦ KPre layout link S) (fun r _ ↦ KPost layout qkp S r)
-      εmsg (((keccakSegmentBits + keccakLaneBits : ℕ) : ENNReal) / Fintype.card E + T) T := by
+      εmsg 0 T := by
   refine Spec.congr (keccakValidity_eq layout link).symm ?_
   rcases ho : lanesOf (link.columns.getD opKeccak ([], [])).2 with _ | lanes
   · exact Spec.congr rfl ((Spec.fail).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl zero_le le_rfl)
@@ -455,15 +456,15 @@ noncomputable def keccakValiditySpec (layout : Layout) (link : LinkEnd)
       have hi' : (link.columns.getD opKeccak ([], [])).1.length = P + 4 := hi.trans hP
       have hcard : ∀ _ : List Ev, (S).ncard ≤ 1 := fun _ ↦ (Set.ncard_le_one hS.finite).2 hS
       have S0 := Spec.retInv (gkrSpec (C := fun _ ↦ S) (L₀ := 1) (εmax := εmsg) (T := T)
-        (fun _ _ _ ↦ rfl) hcard (fun _ ↦ True) (fun q ↦ colOf layout q) P hi' ho25 hT h46_le
-        (small_le (by norm_num)))
+        (fun _ _ _ ↦ rfl) hcard (fun _ ↦ True) (fun q ↦ colOf layout q) P hi' ho25 hT
+        (small_le _) h46_le (small_le 3) (small_le 2))
         (fun r ↦ (∀ c ∈ r.1, c.column = qkeccak ∧ c.point.length = P + 4 + 6) ∧
           r.2.1.length = P + 4 + 6) fun r hr ↦ by
           obtain ⟨-, h1, h2, -, -⟩ := returns_verifyKeccak hr
           exact ⟨h1, h2⟩
       rw [hP]
       refine S0.mono (fun _ hpre q hq ⟨hout, hmid, _⟩ ↦ ?_) (fun r _ ⟨hpost, hcl, hpt⟩ q hq ↦ ?_)
-        le_rfl ?_ le_rfl
+        le_rfl le_rfl le_rfl
       · rcases hpre q hq with hf | hd
         · exact not_outClaims_of_fail hs ho hi hf (hP ▸ hout)
         · exact not_midAgree_of_defect hi hd (hP ▸ hmid)
@@ -471,8 +472,6 @@ noncomputable def keccakValiditySpec (layout : Layout) (link : LinkEnd)
         simp only [not_or, not_not] at hboth
         exact hpost q hq ⟨fun c hc ↦ colTrue_of_holds q (hcl c hc).1 (hcl c hc).2
           (hboth.1 c hc), slicesTrue_of_ringClaimHolds hqk q hpt hboth.2, trivial⟩
-      · rw [show keccakSegmentBits + keccakLaneBits = 6 from rfl, Nat.cast_one, one_mul, errE_eq]
-        exact le_self_add
     · exact Spec.congr (verifyKeccak_eq _ _ _).symm
         ((Spec.require (Post := fun _ _ ↦ False) fun _ _ hc ↦ absurd hc hsh).bind'
           fun _ ↦ Spec.dead)

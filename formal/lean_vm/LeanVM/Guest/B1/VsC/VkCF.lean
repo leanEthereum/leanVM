@@ -15,7 +15,7 @@ import LeanVM.Guest.Data.ValNames.«verify_keccak»
 # The inputs' check and the return, completely
 
 `vkFin_complete`: on `verify_keccak`'s evaluated valuation, the last claim's point, local point
-and lanes, the slot point at `1324` and the slices in memory, and the guest's check holding at
+and lanes, the slot point at `in_slot` and the slices in memory, and the guest's check holding at
 them, the section holds and returns its words.
 -/
 
@@ -55,7 +55,7 @@ theorem vkFin_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ st ∈ vkFi
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h))))))))
-  have mLD : ∀ st ∈ (List.range 64).map (fun z ↦ Stmt.atom (.load (.n (1976 + z)) (.n (val% «verify_keccak» "slices")) z)),
+  have mLD : ∀ st ∈ (List.range 64).map (fun z ↦ Stmt.atom (.load (.n (2043 + z)) (.n (val% «verify_keccak» "slices")) z)),
       st ∈ vkFinT := fun st h ↦ by
     rw [vkFinT]
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
@@ -69,17 +69,17 @@ theorem vkFin_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ st ∈ vkFi
     rw [vkFinT]
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_right _ h)))
-  have mCP : ∀ st ∈ (List.range 5).map (fun j ↦ Stmt.atom (.copy (.n (3359 + j)) (.n (1735 + j)))),
+  have mCP : ∀ st ∈ (List.range 5).map (fun j ↦ Stmt.atom (.copy (.n (3426 + j)) (.n (1802 + j)))),
       st ∈ vkFinT := fun st h ↦ by
     rw [vkFinT]; exact List.mem_append_left _ (List.mem_append_right _ h)
   have gA : ∀ a, Stmt.atom a ∈ vkFinT → Good rd vkSt w σ a := fun a h ↦ hg _ h
   -- the pointers
   have e4977 : σ (.n (val% «verify_keccak» "last_point")) = pp :=
-    load_val (gA (.load (.n (val% «verify_keccak» "last_point")) (.n (val% «verify_keccak» "claims")) 266) (by simp [vkFinT])) (not_mem_of_noneIn k1 _ (by simp)) hpp
+    load_val (gA (.load (.n (val% «verify_keccak» "last_point")) (.n (val% «verify_keccak» "claims")) 266) (by simp [vkFinT])) (not_mem_of_vkNoneIn k1 _ (by simp)) hpp
   have e5212 : σ (.n (val% «verify_keccak» "last_local")) = lc :=
-    load_val (gA (.load (.n (val% «verify_keccak» "last_local")) (.n (val% «verify_keccak» "claims")) 268) (by simp [vkFinT])) (not_mem_of_noneIn k1 _ (by simp)) hlc
+    load_val (gA (.load (.n (val% «verify_keccak» "last_local")) (.n (val% «verify_keccak» "claims")) 268) (by simp [vkFinT])) (not_mem_of_vkNoneIn k1 _ (by simp)) hlc
   have e6363 : σ (.n (val% «verify_keccak» "last_lanes")) = lp :=
-    load_val (gA (.load (.n (val% «verify_keccak» "last_lanes")) (.n (val% «verify_keccak» "claims")) 267) (by simp [vkFinT])) (not_mem_of_noneIn k1 _ (by simp)) hlp
+    load_val (gA (.load (.n (val% «verify_keccak» "last_lanes")) (.n (val% «verify_keccak» "claims")) 267) (by simp [vkFinT])) (not_mem_of_vkNoneIn k1 _ (by simp)) hlp
   have m4978 := mulG (by norm_num) (by norm_num)
     (gA (.mul (.n (val% «verify_keccak» "s72#0")) (.n (val% «verify_keccak» "last_point")) (.n (val% «verify_keccak» "pack_g"))) (by simp [vkFinT]))
   have hseg : LoadHolds rd (σ (.n (val% «verify_keccak» "s72#0"))) 0 (point.getD (τ - 4) 0) := by
@@ -105,7 +105,7 @@ theorem vkFin_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ st ∈ vkFi
   -- the slices read
   have eLD : ∀ z < 64, σ (.n ((val% «verify_keccak» "level[0]") + z)) = slices.getD z 0 := fun z hz ↦
     load_val (gA _ (mLD _ (List.mem_map.mpr ⟨z, List.mem_range.mpr hz, rfl⟩)))
-      (not_mem_of_noneIn k1 _ (List.mem_append_right _ (List.mem_map.mpr ⟨z, List.mem_range.mpr hz, rfl⟩)))
+      (not_mem_of_vkNoneIn k1 _ (List.mem_append_right _ (List.mem_map.mpr ⟨z, List.mem_range.mpr hz, rfl⟩)))
       (by rw [List.getD_eq_getElem _ _ (by omega)]; exact hsl z (by omega))
   -- the shifts
   have FT : ∀ {next : Prop} {kret : List E → Prop}, next →
@@ -166,7 +166,7 @@ theorem vkFin_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ st ∈ vkFi
   refine ⟨by rw [e4977]; exact hpp, m4978, SL ⟨by rw [e5212]; exact hlc, ?_⟩⟩
   rw [holdsList_map_atoms]
   refine ⟨fun z hz ↦ ?_, FT ⟨by rw [e6363]; exact hlp, FA ?_⟩⟩
-  · show LoadHolds rd (σ (.n (val% «verify_keccak» "slices"))) z (σ (.n (1976 + z)))
+  · show LoadHolds rd (σ (.n (val% «verify_keccak» "slices"))) z (σ (.n (2043 + z)))
     rw [eLD z hz, List.getD_eq_getElem _ _ (by omega)]; exact hsl z (by omega)
   rw [k14]
   refine ⟨m6578, by rw [e6578]; exact e_add_self _, c6579, a6580, c6581, c6582, m6583,

@@ -140,53 +140,48 @@ noncomputable def doomGrind (hst : Stable C) (A : β → Prop) (Q : Prop) (b : �
 theorem discount_le (b : ℕ) (hT : T ≤ εmax) : (2 : ℝ≥0∞)⁻¹ ^ b * T ≤ εmax :=
   le_trans (mul_le_of_le_one_left zero_le (pow_le_one₀ zero_le (by norm_num))) hT
 
-/-- A grind for a numerator at most `8` is of zero bits. -/
-theorem grindingBits_le_eight {n : ℕ} (hn : n ≤ 8) : grindingBits n = 0 := by
-  unfold grindingBits
-  split_ifs with h
-  · rfl
-  · have : Nat.log2 (n - 1) < 3 := (Nat.log2_lt (by omega)).2 (by omega)
-    simp only [securityBits]
-    omega
-
-/-- The grind before a layer's evaluation point, for the product's degree `46`, is of three
+/-- The grind before a layer's evaluation point, for the product's degree `46`, is of six
 bits. -/
-theorem grindingBits_product : grindingBits (productBits - 1) = 3 := by
+theorem grindingBits_product : grindingBits (productBits - 1) = 6 := by
   have h : Nat.log2 45 = 5 := by
     rw [Nat.log2_eq_iff (by norm_num)]
     norm_num
   simp [grindingBits, securityBits, productBits, embedBits, h]
 
-theorem grindLead_le' (b : ℕ) (hT : T ≤ εmax) : (if b = 0 then T else 0) ≤ εmax := by
-  split
-  · exact hT
+/-- A grind's lead is within `εmax` when its discounted follower's is. -/
+theorem grindLead_le' (b : ℕ) (hT : (2 : ℝ≥0∞)⁻¹ ^ b * T ≤ εmax) :
+    (if b = 0 then T else 0) ≤ εmax := by
+  split_ifs with hb
+  · rwa [hb, pow_zero, one_mul] at hT
   · exact zero_le
 
 /-- **A round's message**: the reads keep doom, and the message the program builds passes the
-round's check; the grind for the round's degree that follows (zero bits at every round the
-verifier runs) keeps it. Lead `0`. -/
-noncomputable def roundSpec (hst : Stable C) (A : β → Prop) (hT : T ≤ εmax) (count : ℕ)
-    (hc : 2 ≤ count) (claim : E) (mode : Option E) :
+round's check; the grind for the round's degree that follows keeps it, discounting the
+follower's lead `T` (`hT`). Lead `0`. -/
+noncomputable def roundSpec (hst : Stable C) (A : β → Prop) (count : ℕ)
+    (hc : 2 ≤ count) (claim : E) (mode : Option E)
+    (hT : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (count - 1 + if mode.isSome then 1 else 0) * T ≤ εmax) :
     Spec (sumcheckRoundPoly count claim mode) (Doomed C A)
       (fun msg h ↦ msg.length = count ∧
         RoundSplit mode claim (polyEval msg 0) (polyEval msg 1) ∧ Doomed C A h) εmax 0 T :=
   match mode with
   | none =>
+    have hT : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (count - 1) * T ≤ εmax := by simpa using hT
     (doomRead hst A (grindLead_le' _ hT)).bind' fun c0 ↦
       (readNSpec hst A (grindLead_le' _ hT) (count - 2)).bind' fun tail ↦
-      (doomGrind hst A (tail.length = count - 2) (grindingBits (count - 1))
-        (discount_le _ hT)).bind' fun _ ↦
+      (doomGrind hst A (tail.length = count - 2) (grindingBits (count - 1)) hT).bind' fun _ ↦
       (Spec.ret (c0 :: (claim + sumE tail) :: tail)).mono
         (fun _ h ↦ ⟨by simp [h.1]; omega, split_none c0 claim tail, h.2⟩) (fun _ _ h ↦ h)
         le_rfl le_rfl le_rfl
   | some r =>
+    have hT : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (count - 1 + 1) * T ≤ εmax := by simpa using hT
     Spec.congr (p := VerifierProgram.readScalars (count - 2 + 1) >>= fun tail ↦
         VerifierProgram.grindProofOfWork (grindingBits (count - 1 + 1)) >>= fun _ ↦
         VerifierProgram.ret ((claim + r * sumE tail) :: tail)) (by
           simp only [sumcheckRoundPoly, show count - 2 + 1 = count - 1 by omega]; rfl) <|
       (doomReadN hst A (grindLead_le' _ hT) (count - 2)).bind' fun tail ↦
-      (doomGrind hst A (tail.length = count - 2 + 1) (grindingBits (count - 1 + 1))
-        (discount_le _ hT)).bind' fun _ ↦
+      (doomGrind hst A (tail.length = count - 2 + 1) (grindingBits (count - 1 + 1)) hT).bind'
+        fun _ ↦
         (Spec.ret ((claim + r * sumE tail) :: tail)).mono
           (fun _ h ↦ ⟨by simp [h.1]; omega, split_some r claim tail, h.2⟩) (fun _ _ h ↦ h)
           le_rfl le_rfl le_rfl
@@ -217,12 +212,13 @@ theorem plain_escape {F : β → List E → E} {d N : ℕ} (hF : PlainFamily F d
 variable [Finite β] {L₀ : ℕ}
 
 /-- **Plain sumcheck rounds** as a specification: from doom of `claim = F q acc` to doom of
-`final = F q (acc ++ point)`, each challenge escaping at `L₀ · d/|E|`. Lead `T` (`0` when a
-round is left, the follower's otherwise). -/
+`final = F q (acc ++ point)`, each challenge escaping at `L₀ · d/|E|`, after the round's grind of
+`grindingBits (count - 1)` bits (`he`). Lead `T` (`0` when a round is left, the follower's
+otherwise). -/
 noncomputable def sumcheckSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀)
     (R : β → Prop) {F : β → List E → E} {d N : ℕ} (hF : PlainFamily F d N) {count : ℕ}
     (hc : 2 ≤ count) (hcd : count - 1 ≤ d) (hT : T ≤ εmax)
-    (he : (L₀ : ℝ≥0∞) * errE d + T ≤ εmax) :
+    (he : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (count - 1) * ((L₀ : ℝ≥0∞) * errE d + T) ≤ εmax) :
     (n : ℕ) → (acc : List E) → (claim : E) → acc.length + n ≤ N →
       Spec (sumcheck claim count (List.replicate n none))
         (Doomed C (fun q ↦ claim = F q acc ∧ R q))
@@ -233,7 +229,8 @@ noncomputable def sumcheckSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ 
         Doomed C (fun q ↦ res.2 = F q (acc ++ res.1) ∧ R q) h) ([], claim)).mono
       (fun _ h ↦ ⟨rfl, by simpa using h⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
   | n + 1, acc, claim, hN => by
-    refine ((roundSpec (T := (L₀ : ℝ≥0∞) * errE d + T) hst _ he count hc claim none).mono
+    refine ((roundSpec (T := (L₀ : ℝ≥0∞) * errE d + T) hst _ count hc claim none
+      (by simpa using he)).mono
       (fun _ h ↦ h) (fun msg h (hm : msg.length = count ∧ _ ∧ _) ↦ hm) le_rfl zero_le
       le_rfl).bind' fun msg ↦ ?_
     by_cases hm : msg.length = count
@@ -282,11 +279,12 @@ theorem eq_escape {F : β → List E → E} {r : List E} {d : ℕ} (hF : EqFamil
 
 /-- **The equality-mode rounds** of `keccakPackRounds` at the point `r`, from the challenges
 `acc` drawn (`rs = r.drop acc.length` left): from doom of `value = F q acc` to doom of
-`value' = F q (acc ++ point)`, each challenge escaping at `L₀ · (d + 1)/|E|`. Lead `0`
-when a round is left. -/
+`value' = F q (acc ++ point)`, each challenge escaping at `L₀ · (d + 1)/|E|`, after the round's
+grind of `grindingBits 3` bits (`he`). Lead `0` when a round is left. -/
 noncomputable def packSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀)
     (R : β → Prop) {F : β → List E → E} {r : List E} {d : ℕ} (hF : EqFamily F r d)
-    (hd : 2 ≤ d) (hT : T ≤ εmax) (he : (L₀ : ℝ≥0∞) * errE (d + 1) + T ≤ εmax) :
+    (hd : 2 ≤ d) (hT : T ≤ εmax)
+    (he : (2 : ℝ≥0∞)⁻¹ ^ grindingBits 3 * ((L₀ : ℝ≥0∞) * errE (d + 1) + T) ≤ εmax) :
     (rs : List E) → (acc : List E) → (value : E) → rs = r.drop acc.length →
       Spec (keccakPackRounds rs value)
         (Doomed C (fun q ↦ value = F q acc ∧ R q))
@@ -307,9 +305,9 @@ noncomputable def packSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀
       have := congrArg List.head? hrs
       rw [List.head?_drop, List.getElem?_eq_getElem hlt] at this
       simpa using this.symm
-    refine ((roundSpec (T := (L₀ : ℝ≥0∞) * errE (d + 1) + T) hst _ he 3 (by norm_num) value
-      (some rk)).mono (fun _ h ↦ h) (fun msg h (hm : msg.length = 3 ∧ _ ∧ _) ↦ hm) le_rfl
-      zero_le le_rfl).bind' fun msg ↦ ?_
+    refine ((roundSpec (T := (L₀ : ℝ≥0∞) * errE (d + 1) + T) hst _ 3 (by norm_num) value
+      (some rk) (by simpa using he)).mono (fun _ h ↦ h)
+      (fun msg h (hm : msg.length = 3 ∧ _ ∧ _) ↦ hm) le_rfl zero_le le_rfl).bind' fun msg ↦ ?_
     by_cases hm : msg.length = 3
     · refine ((doomSample (εmax := εmax) (T := T) hst hcard
         (fun q ↦ (∀ x, polyEval msg x = F q (acc ++ [x])) ∧ R q)

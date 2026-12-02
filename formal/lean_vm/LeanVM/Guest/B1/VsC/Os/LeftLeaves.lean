@@ -160,22 +160,34 @@ theorem osLeaf_spf (kd : ℕ) {n : ℕ} (hn : n ∈ spfDeployed) {a r : List E}
   rwa [hl1] at this
 
 /-- **`opening_tail_round` placed** from its meaning on `rd0` and its fixed loads. -/
-theorem osLeaf_tail (kd : ℕ) {a r : List E}
-    (hpre : MeaningOpeningTailRound rd0 a r) (hfx : OsFixedA c b own cur tabs xs .tail a)
+theorem osLeaf_tail (kd : ℕ) (hkd : 11 ≤ kd) {a r : List E}
+    (hpre : MeaningOpeningTailRound rd0 a r ∧ WinTabs rd0 (a.getD 7 0))
+    (hfx : OsFixedA c b own cur tabs xs .tail a)
     (h0 : OsNF c b own cur tabs xs rd0) (hS : OsNF c b own cur tabs xs (restrict rd0 S)) :
     LeafAtA fs al cert kd "opening_tail_round" a r S (fun _ => True) (OsNF c b own cur tabs xs) PostQuiet := by
+  obtain ⟨hm, ht0⟩ := hpre
   obtain ⟨f0, f1, f2, f3, f4, cu, claim, tb, rfl⟩ : ∃ f0 f1 f2 f3 f4 cu claim tb,
       a = [f0, f1, f2, f3, f4, cu, claim, tb] := by
     rcases a with _ | ⟨f0, _ | ⟨f1, _ | ⟨f2, _ | ⟨f3, _ | ⟨f4, _ | ⟨cu, _ | ⟨cl, _ | ⟨tb, _ | ⟨x, a⟩⟩⟩⟩⟩⟩⟩⟩⟩ <;>
-      first | exact ⟨_, _, _, _, _, _, _, _, rfl⟩ | exact absurd hpre (by unfold MeaningOpeningTailRound; simp)
-  obtain ⟨c0, c2, hc, hr⟩ := hpre
-  obtain ⟨w1, hl1, hw1⟩ := fixedA_at hfx (q := (5, 2)) (by simp [OsKind.spec, tailSpec])
+      first | exact ⟨_, _, _, _, _, _, _, _, rfl⟩ | exact absurd hm (by unfold MeaningOpeningTailRound; simp)
+  obtain ⟨c0, c2, n, hc, hg, hr⟩ := hm ht0
+  obtain ⟨w1, hl1, hw1⟩ := fixedA_at hfx (q := (5, 3)) (by simp [OsKind.spec, tailSpec])
+  obtain ⟨w2, hl2, hw2⟩ := fixedA_at hfx (q := (7, 2 ^ winTabBits)) (by simp [OsKind.spec, tailSpec])
   have hw1' := fixed_eq h0 hw1 hc (by rw [hl1]; rfl)
+  have htw : ReadsAt rd0 tb ((List.range (2 ^ winTabBits)).map eOfNat) := fun i hi ↦ by
+    rw [List.length_map, List.length_range] at hi
+    rw [List.getElem_map, List.getElem_range]
+    exact ht0 i hi
+  have hw2' := fixed_eq h0 hw2 htw (by rw [List.length_map, List.length_range, hl2])
   rw [hr]
-  refine leafAtA_pre (opening_tail_round_leafA fs al cert kd f0 f1 f2 f3 f4 cu claim tb c0 c2 ?_)
-    fun rd hrd => hw1' rd hrd
-  have := arrIn_of_fixed hS hw1
-  rwa [hl1] at this
+  refine leafAtA_pre (opening_tail_round_leafA fs al cert hkd f0 f1 f2 f3 f4 cu claim tb c0 c2 n hg ?_ ?_)
+    fun rd hrd => ⟨hw1' rd hrd, fun i hi ↦ by
+      have h := hw2' rd hrd i (by rw [List.length_map, List.length_range]; exact hi)
+      rwa [List.getElem_map, List.getElem_range] at h⟩
+  · have := arrIn_of_fixed hS hw1
+    rwa [hl1] at this
+  · have := arrIn_of_fixed hS hw2
+    rwa [hl2] at this
 
 /-- **`fold_final_msg__L{n}` placed** from its meaning on `rd0` and its fixed loads. -/
 theorem osLeaf_ffm (kd : ℕ) {p : String × ℕ} (hp : p ∈ foldFinalMsgNames) {a r : List E}

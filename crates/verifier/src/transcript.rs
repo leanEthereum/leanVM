@@ -138,7 +138,7 @@ impl Sponge {
 }
 
 /// Round-by-round target (bits): every verifier message's error, after its grind, is at most `2^-SECURITY_BITS`.
-pub const SECURITY_BITS: u32 = 125;
+pub const SECURITY_BITS: u32 = 128;
 
 /// The grind before a verifier message whose round-by-round error is `numerator / |E|`, `|E| = 2^128`: the fewest
 /// bits that bring it to `2^-SECURITY_BITS`. A message of degree `d` in its challenges has numerator `d`.

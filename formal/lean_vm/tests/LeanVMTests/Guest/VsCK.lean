@@ -20,9 +20,9 @@ import LeanVM.Guest.B1.VsC.VkPM
 #guard_msgs in
 #print axioms LeanVM.Guest.B1.VsC.lr_placed
 
-/-- info: 'LeanVM.Guest.B1.VsC.plain_core' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.VsC.plain_placedG' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.VsC.plain_core
+#print axioms LeanVM.Guest.B1.VsC.plain_placedG
 
 /-- info: 'LeanVM.Guest.B1.VsC.plain60_placed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

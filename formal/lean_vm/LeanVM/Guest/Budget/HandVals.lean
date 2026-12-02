@@ -256,22 +256,22 @@ theorem lr_vals {name loop : String} {lasts : List String} {fn : Fn} (hf : coreP
     ring
   exact ⟨qv, rv, hqv16, hrv4, ⟨hqg, by omega⟩, ⟨hcg, by omega⟩⟩
 
-/-- `link_rounds__{L1_L0, L6_L0, L7_L0, L8_L1, L9_L1, L10_L1}`, the link's round functions. -/
+/-- `link_rounds__{L1_L1, L6_L3, L7_L3, L8_L4, L9_L4, L10_L4}`, the link's round functions. -/
 def LinkRoundsName (f : String) : Prop :=
-  f = "link_rounds__L1_L0" ∨ f = "link_rounds__L6_L0" ∨ f = "link_rounds__L7_L0" ∨
-    f = "link_rounds__L8_L1" ∨ f = "link_rounds__L9_L1" ∨ f = "link_rounds__L10_L1"
+  f = "link_rounds__L1_L1" ∨ f = "link_rounds__L6_L3" ∨ f = "link_rounds__L7_L3" ∨
+    f = "link_rounds__L8_L4" ∨ f = "link_rounds__L9_L4" ∨ f = "link_rounds__L10_L4"
 
 set_option maxRecDepth 100000 in
 /-- **The link's round functions' virtual value**: `v43 = g^q`, their count `v8 = g^(4q + r)`. -/
 theorem link_rounds_vals {f : String} (hf : LinkRoundsName f) {σ : Val} (h : PathHolds coreProgram rd f σ) :
     ∃ q r, q < 16 ∧ r < 4 ∧ GPow (σ (.n 43)) q ∧ GPow (σ (.n 8)) (4 * q + r) := by
   rcases hf with rfl | rfl | rfl | rfl | rfl | rfl
-  · exact lr_vals (coreProgram_find?_at (j := idx% «link_rounds__L1_L0») rfl) lrMain_L1_L0_body h
-  · exact lr_vals (coreProgram_find?_at (j := idx% «link_rounds__L6_L0») rfl) lrMain_L6_L0_body h
-  · exact lr_vals (coreProgram_find?_at (j := idx% «link_rounds__L7_L0») rfl) lrMain_L7_L0_body h
-  · exact lr_vals (coreProgram_find?_at (j := idx% «link_rounds__L8_L1») rfl) lrMain_L8_L1_body h
-  · exact lr_vals (coreProgram_find?_at (j := idx% «link_rounds__L9_L1») rfl) lrMain_L9_L1_body h
-  · exact lr_vals (coreProgram_find?_at (j := idx% «link_rounds__L10_L1») rfl) lrMain_L10_L1_body h
+  · exact lr_vals (coreProgram_find?_at (j := idx% «link_rounds__L1_L1») rfl) lrMain_L1_L1_body h
+  · exact lr_vals (coreProgram_find?_at (j := idx% «link_rounds__L6_L3») rfl) lrMain_L6_L3_body h
+  · exact lr_vals (coreProgram_find?_at (j := idx% «link_rounds__L7_L3») rfl) lrMain_L7_L3_body h
+  · exact lr_vals (coreProgram_find?_at (j := idx% «link_rounds__L8_L4») rfl) lrMain_L8_L4_body h
+  · exact lr_vals (coreProgram_find?_at (j := idx% «link_rounds__L9_L4») rfl) lrMain_L9_L4_body h
+  · exact lr_vals (coreProgram_find?_at (j := idx% «link_rounds__L10_L4») rfl) lrMain_L10_L4_body h
 
 /-! ## `claim_list_digest`, `child_claim_list_digest`: `list_split`'s returns, on a nonempty list -/
 

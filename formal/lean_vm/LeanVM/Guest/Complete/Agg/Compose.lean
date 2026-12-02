@@ -69,8 +69,10 @@ structure AggLeftAt (al : String → Bool) (k : ℕ) (s : NodeStatement) (w : No
     AReg al s w cover c fp i
   bs : ∀ rd, APre al s w cover c rd →
     MeaningBatchSumcheck 25 rd ([V.n 230, .n 231, .n 232, .n 233, .n 234, .n 460, .n 457, .n 458, .n 5].map
-      (aV al s w cover c)) ([V.n 461, .n 462, .n 463, .n 464, .n 465, .n 466].map (aV al s w cover c))
-  regbs : ∀ i, bsReg (aB c w.children.length 0 + 1) (aB c w.children.length 8) i → AReg al s w cover c fp i
+      (aV al s w cover c)) ([V.n 461, .n 462, .n 463, .n 464, .n 465, .n 466].map (aV al s w cover c)) ∧
+      WinTabs rd (aV al s w cover c (.n 5))
+  regbs : ∀ i, bsReg (aB c w.children.length 0 + 1) (aB c w.children.length 8)
+    (mGS al (mainCounts s w) + winTabAt) i → AReg al s w cover c fp i
   pre3 : ∀ rd, APre al s w cover c rd → ∀ j < w.children.length, ∃ pw w0 : E,
     LoadHolds rd (ptrAt (aB c w.children.length 1) * gen ^ j) 0 (ptrAt (mBase (mainCounts s w) 6 + 55 * j)) ∧
     LoadHolds rd (ptrAt (aB c w.children.length 2) * gen ^ j) 0 (ptrAt (mBase (mainCounts s w) 7 + 26 * j)) ∧
@@ -95,7 +97,7 @@ theorem runHypT_of_eq {k : ℕ} {σ0 : Val} {o : ℕ → E} {a : ℕ} {Own R D :
     {as as' : List Atom} (h : as = as') (h' : RunHypT k σ0 o a Own R D Pre O as') :
     RunHypT k σ0 o a Own R D Pre O as := h ▸ h'
 
-theorem aB_eqs (c m : ℕ) : aB c m 4 = c + 51 + m + m + 13 * (m + 1) ∧ aB c m 7 = aB c m 4 + 6 + 126 + m ∧
+theorem aB_eqs (c m : ℕ) : aB c m 4 = c + 76 + m + m + 13 * (m + 1) ∧ aB c m 7 = aB c m 4 + 6 + 126 + m ∧
     aB c m 8 = aB c m 7 + 2 * (m + 1) ∧ aB c m 9 = aB c m 8 + 25 := by
   have h := fun j (hj : j + 1 < 11) => aB_succ c m j hj
   have h0 := h 0 (by norm_num)
@@ -152,7 +154,7 @@ theorem aggWinHyp_of_left (hk : 11 ≤ k) (hr : NodeRelation guestBytecode guest
   have pa : ∀ i < 6, aV al s w cover c (.n i) = (aggArgs al (mainCounts s w)).getD i 0 := fun i hi => aV_param hi
   -- the runs' sizes
   have s0 : (allocs (aV al s w cover c) ((atomsOf ((aggP.drop 0).take 42)).map Memory.Ev.atom)).sum =
-      51 + w.children.length + w.children.length + 13 * (w.children.length + 1) := by
+      76 + w.children.length + w.children.length + 13 * (w.children.length + 1) := by
     rw [allocs_mapAtom, aW_allocK.1]
     simp only [List.map_cons, List.map_nil, allocSz, v0, v29]
     rw [logG_gen_pow (by omega), logG_gen_pow (by omega)]
@@ -216,10 +218,17 @@ theorem aggWinHyp_of_left (hk : 11 ≤ k) (hr : NodeRelation guestBytecode guest
   have g7 : (([V.n 230, .n 231, .n 232, .n 233, .n 234, .n 460, .n 457, .n 458, .n 5] : List V).map
       (aV al s w cover c)).getD 7 0 = ptrAt (aB c w.children.length 8) := by
     simp only [List.map_cons, List.map_nil, List.getD_cons_succ, List.getD_cons_zero]; exact p458
+  have v5 : aV al s w cover c (.n 5) = ptrAt (mGS al (mainCounts s w) + winTabAt) := aV_param (by norm_num)
+  have g8 : (([V.n 230, .n 231, .n 232, .n 233, .n 234, .n 460, .n 457, .n 458, .n 5] : List V).map
+      (aV al s w cover c)).getD 8 0 = ptrAt (mGS al (mainCounts s w) + winTabAt) := by
+    simp only [List.map_cons, List.map_nil, List.getD_cons_succ, List.getD_cons_zero]; exact v5
   have glen : (([V.n 230, .n 231, .n 232, .n 233, .n 234, .n 460, .n 457, .n 458, .n 5] : List V).map
       (aV al s w cover c)).length = 9 := by simp
-  have hbs := agg_bs_atEveryB (al := al) (k := k) (Pre := APre al s w cover c) (T := 2 ^ 61) (β := 0) coreProgram_wf
-    glen g5 g7 H.bs
+  have hbs := agg_bs_atEveryB (al := al) (k := k) (Pre := APre al s w cover c) (T := 2 ^ 61) (β := 0) hk
+    glen g5 g7 g8 fun rd h => by
+      obtain ⟨hm, hw⟩ := H.bs rd h
+      rw [v5] at hw
+      exact ⟨hm, hw⟩
   have hB : ∀ f, lpBlk B2C.fs f w.children.length + 0 ≤ 2 ^ 51 := fun f => by
     have := lpBlk_le16 f w.children.length
     have : w.children.length * 2 ^ 16 ≤ 16 * 2 ^ 16 := Nat.mul_le_mul_right _ hn
@@ -238,7 +247,7 @@ theorem aggWinHyp_of_left (hk : 11 ≤ k) (hr : NodeRelation guestBytecode guest
       (c + (allocs (aV al s w cover c) (aEs (aV al s w cover c))).sum)
     rw [hA]; exact aWo_in hl _ _ _
   have s0' : (allocs (aVal (aRd0 al s w cover c) (aOrc w c) (aggArgs al (mainCounts s w))) ((atomsOf ((aggP.drop 0).take 42)).map Memory.Ev.atom)).sum =
-      51 + w.children.length + w.children.length + 13 * (w.children.length + 1) := s0
+      76 + w.children.length + w.children.length + 13 * (w.children.length + 1) := s0
   have s2' : (allocs (aVal (aRd0 al s w cover c) (aOrc w c) (aggArgs al (mainCounts s w))) ((atomsOf ((aggP.drop 43).take 433)).map Memory.Ev.atom)).sum =
       6 + 126 + w.children.length := s2
   have s4' : (allocs (aVal (aRd0 al s w cover c) (aOrc w c) (aggArgs al (mainCounts s w))) ((atomsOf ((aggP.drop 477).take 11)).map Memory.Ev.atom)).sum =

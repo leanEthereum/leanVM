@@ -301,26 +301,21 @@ end Moves
 
 /-! ## The grinds' widths -/
 
-/-- A grind of `grindingBits N` bits has at most `64` bits for `N ≤ 2^67`. -/
-theorem grindingBits_le_sixtyFour {N : ℕ} (hN : N ≤ 2 ^ 67) : grindingBits N ≤ 64 := by
+/-- A grind of `grindingBits N` bits has at most `B` bits for `N ≤ 2^B`. -/
+theorem grindingBits_le_of {N B : ℕ} (hN : N ≤ 2 ^ B) : grindingBits N ≤ B := by
   unfold grindingBits
   split_ifs with h
   · omega
-  · have : Nat.log2 (N - 1) < 67 := (Nat.log2_lt (by omega)).2 (by omega)
+  · have : Nat.log2 (N - 1) < B := (Nat.log2_lt (by omega)).2 (by omega)
     simp only [securityBits]
     omega
+
+/-- A grind of `grindingBits N` bits has at most `64` bits for `N ≤ 2^64`. -/
+theorem grindingBits_le_sixtyFour {N : ℕ} (hN : N ≤ 2 ^ 64) : grindingBits N ≤ 64 :=
+  grindingBits_le_of hN
 
 /-- The proofs of work the leanVM verifier checks: at most `64` bits. -/
 abbrev G64 : ℕ → Prop := (· ≤ 64)
-
-/-- A grind of `grindingBits N` bits has at most `B` bits for `N ≤ 2^(B+3)`. -/
-theorem grindingBits_le_of {N B : ℕ} (hN : N ≤ 2 ^ (B + 3)) : grindingBits N ≤ B := by
-  unfold grindingBits
-  split_ifs with h
-  · omega
-  · have : Nat.log2 (N - 1) < B + 3 := (Nat.log2_lt (by omega)).2 (by omega)
-    simp only [securityBits]
-    omega
 
 end
 end LeanVM.Protocol.Compile

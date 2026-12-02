@@ -22,6 +22,9 @@ def contract(d, c):
 
 
 # the tree and cap depths whose windows cross a limb, whose contracts the bus era did not write
-CONTRACTS = {'decode_query_windows__L%d_L%d' % dc: contract(*dc) for dc in [(9, 3), (10, 4), (11, 5), (14, 2), (14, 8)]}
+from fnrules import unwritten_shapes
+CONTRACTS = {'decode_query_windows__L%d_L%d' % dc: contract(*dc)
+             for dc in sorted({(9, 3), (10, 4), (11, 5), (14, 2), (14, 8)} | set(unwritten_shapes('decode_query_windows').values()))}
 
 OWN = []
+

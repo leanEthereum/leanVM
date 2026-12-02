@@ -141,8 +141,9 @@ structure BatchingHints where
   /-- The nonce of the proof of work before the batching challenge, sent only if it is of nonzero
   bits (`Batch.lambdaGrindNonceCells`). -/
   lambdaGrindNonce : E
-  /-- Each round's message `(g(1), g(∞))`. -/
-  sumcheckMessages : List (E × E)
+  /-- Each round's message `(g(1), g(∞), nonce)`: the nonce of the round's proof of work, sent only
+  if it is of nonzero bits (`Batch.sumcheckRoundCells`). -/
+  sumcheckMessages : List (E × E × E)
   /-- The bytecode's value at the sumcheck's final point. -/
   finalBytecodeValue : E
 
@@ -165,7 +166,7 @@ def maxRecursions : ℕ := 16
 /-- The bits of the proof of work before the batching challenges: `λ`'s powers weigh at most
 `2 · maxRecursions` claims, and each fresh claim's values are folded at the `splitLog` column
 challenges: `grinding_bits(2 · MAX_RECURSIONS - 1 + SPLIT_LOG)` (`BATCH_LAM_GRIND_BITS`,
-`crates/aggregation/src/deferred.rs`), `3` at `maxRecursions = 16`; at zero bits the batching
+`crates/aggregation/src/deferred.rs`), `6` at `maxRecursions = 16`; at zero bits the batching
 neither reads nor absorbs a nonce (`grindProofOfWork`; the guest program's
 `const(BATCH_LAM_GRIND_BITS == 0)`). -/
 def batchLambdaGrindBits : ℕ := grindingBits (2 * maxRecursions - 1 + splitLog)
@@ -175,13 +176,15 @@ zero bits (`aggregate_deferred_claims`'s `messages`; `BC_LAM_WORDS`, `lean_ether
 def lambdaGrindNonceCells (hints : BatchingHints) : List E :=
   if batchLambdaGrindBits = 0 then [] else [hints.lambdaGrindNonce]
 
-/-- A round's cells in the batching's messages: `(g(1), g(∞))`. A round, of degree two, grinds
-`grindingBits 2` bits (`absorb_round`), zero at `securityBits = 125`, so it sends no nonce and
-`BatchingHints` holds none (`BC_ROUND_WORDS = 2`, `lean_ethereum.py`). Were `grindingBits 2`
-nonzero, `sumcheckRoundsProgram` would read a nonce these cells lack: the guest program's
-completeness proofs (`lean_vm`) and the comparison of the guest's streams with the Rust's
-(`guest-diff`) would fail, until `BatchingHints` carried the rounds' nonces. -/
-def sumcheckRoundCells (g : E × E) : List E := [g.1, g.2]
+/-- A round's nonce in the batching's messages: a round, of degree two, grinds `grindingBits 2`
+bits (`absorb_round`), so it sends its nonce unless that is of zero bits (`BC_ROUND_WORDS`,
+`lean_ethereum.py`: `2 + nonces(ROUND2_GRIND_BITS)`). -/
+def roundGrindNonceCells (nonce : E) : List E :=
+  if grindingBits 2 = 0 then [] else [nonce]
+
+/-- A round's cells in the batching's messages: `g(1)`, `g(∞)`, then the round's nonce if it grinds
+(`roundGrindNonceCells`), the order `sumcheckRoundsProgram` reads them in. -/
+def sumcheckRoundCells (g : E × E × E) : List E := [g.1, g.2.1] ++ roundGrindNonceCells g.2.2
 
 /-- The zeros that pad `wordCount` words to a whole rate. -/
 def zerosToWholeRate (wordCount : ℕ) : ℕ := (rateScalars - wordCount % rateScalars) % rateScalars
@@ -284,8 +287,8 @@ noncomputable def runBatching {m : Type → Type} [Monad m] (π : KeccakState �
   runProof π program seed proof
 
 /-- The stream of a node's batching: the count's and the children's cells, the proof of work's
-nonce, if it grinds (`lambdaGrindNonceCells`), the sumcheck's messages `(g(1), g(∞))`
-(`sumcheckRoundCells`), the final value. -/
+nonce, if it grinds (`lambdaGrindNonceCells`), the sumcheck's messages `(g(1), g(∞))` and each
+round's nonce, if it grinds (`sumcheckRoundCells`), the final value. -/
 def batchingStream (children : List ChildClaims) (hints : BatchingHints) : List E :=
   cellsBeforeChallenge children ++ lambdaGrindNonceCells hints ++
     hints.sumcheckMessages.flatMap sumcheckRoundCells ++ [hints.finalBytecodeValue]

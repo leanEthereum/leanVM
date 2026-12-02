@@ -9,15 +9,17 @@ module
 
 public import LeanVM.Guest.B1.Fs.TailRoundP
 public import LeanVM.Guest.B1.Sumcheck.Run
+public import LeanVM.Guest.B1.Link.RoundRun
 
 /-!
 # The closing rounds
 
-`tailRun pairs cap claim`: round by round, the two words `c0, c2` absorbed on the capacity, the
-challenge `r` squeezed, the claim `c0 + r (claim + (1 + r) c2)` (`opening_tail_round`'s);
-the challenges, the final claim and the capacity left. `sumcheck_tail_run`: `sumcheck claim 3`
-over `n` plain rounds runs it. `tailRun_add`: the claim enters linearly, with the factor the
-product of the challenges.
+`tailRun rounds cap claim`: round by round, the two words `c0, c2` absorbed on the capacity, the
+nonce `n` ground (`tailGrind`, one bit) and the challenge `r` drawn (`tailG`), the claim
+`c0 + r (claim + (1 + r) c2)` (`opening_tail_round`'s); the challenges, the final claim and the
+capacity left. `TailGrinds rounds cap`: every round's grind passes. `sumcheck_tail_run`:
+`sumcheck claim 3` over `n` plain rounds runs it. `tailRun_add`: the claim enters linearly, with the
+factor the product of the challenges.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -27,49 +29,78 @@ open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- The closing rounds on the words `pairs`, from the capacity `cap` and the claim: the
-challenges, the final claim, the capacity left. -/
-def tailRun : List (E × E) → List E → E → List E × E × List E
+/-- A closing round's grind and challenge: `c0, c2` absorbed on the capacity `cap`, the nonce `n`
+ground; the challenge and the sponge after it. -/
+def tailG (cap : List E) (c0 c2 n : E) : E × Fs :=
+  ((⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).grindSqueeze tailGrind n
+
+/-- The closing rounds on the words `rounds` (`c0`, `c2`, the nonce), from the capacity `cap` and
+the claim: the challenges, the final claim, the capacity left. -/
+def tailRun : List (E × E × E) → List E → E → List E × E × List E
   | [], cap, claim => ([], claim, cap)
-  | (c0, c2) :: rest, cap, claim =>
-    let s := (⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve
-    let t := tailRun rest s.squeeze.2.cap (c0 + s.squeeze.1 * (claim + (1 + s.squeeze.1) * c2))
-    (s.squeeze.1 :: t.1, t.2.1, t.2.2)
+  | (c0, c2, n) :: rest, cap, claim =>
+    let g := tailG cap c0 c2 n
+    let t := tailRun rest g.2.cap (c0 + g.1 * (claim + (1 + g.1) * c2))
+    (g.1 :: t.1, t.2.1, t.2.2)
+
+/-- **Every closing round's grind passes**, from the capacity `cap`. -/
+def TailGrinds : List (E × E × E) → List E → Prop
+  | [], _ => True
+  | (c0, c2, n) :: rest, cap =>
+    ((⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).GrindOk tailGrind n ∧
+      TailGrinds rest (tailG cap c0 c2 n).2.cap
 
 /-- The words of the closing rounds. -/
-def tailWords (pairs : List (E × E)) : List E := pairs.flatMap fun p ↦ [p.1, p.2]
+def tailWords (rounds : List (E × E × E)) : List E := rounds.flatMap fun p ↦ [p.1, p.2.1, p.2.2]
 
-/-- **`sumcheck claim 3` over plain rounds runs the closing rounds.** -/
-theorem sumcheck_tail_run : ∀ (pairs : List (E × E)) (cap : List E) (claim : E),
-    RunsTo (sumcheck claim 3 (List.replicate pairs.length none)) ⟨cap, []⟩ (tailWords pairs)
-      ((tailRun pairs cap claim).1, (tailRun pairs cap claim).2.1)
-      ⟨(tailRun pairs cap claim).2.2, []⟩
-  | [], cap, claim => runsTo_sumcheck_nil _ _ _
-  | (c0, c2) :: rest, cap, claim => by
-    have ih := sumcheck_tail_run rest
-      ((⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.cap
-      (c0 + ((⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1 *
-        (claim + (1 + ((⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1) * c2))
-    have h := runsTo_sumcheck_cons (runsTo_roundPolyNone ⟨cap, []⟩ claim c0 [c2] 3 rfl (by decide))
-      (s1 := ((⟨cap, []⟩ : Fs).absorb c0 dsObserve).absorbAll [c2] dsObserve)
-      (by
-        rw [← tail_eval]
-        exact ih)
+theorem tailWords_length : ∀ rounds : List (E × E × E), (tailWords rounds).length = 3 * rounds.length
+  | [] => rfl
+  | p :: ps => by
+    rw [show tailWords (p :: ps) = [p.1, p.2.1, p.2.2] ++ tailWords ps from rfl, List.length_append,
+      tailWords_length ps]
+    simp; ring
+
+/-- A closing round's grind and challenge, by the nonce's permutation. -/
+theorem tailG_eq (cap : List E) (c0 c2 n : E) : tailG cap c0 c2 n =
+    (challengeOf (((⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).nonceState n),
+      ⟨capOf (((⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).nonceState n), []⟩) :=
+  Fs.grindSqueeze_pos _ (by decide) n
+
+/-- The sponge after a closing round has nothing waiting. -/
+theorem tailG_snd (cap : List E) (c0 c2 n : E) : (tailG cap c0 c2 n).2 = ⟨(tailG cap c0 c2 n).2.cap, []⟩ := by
+  rw [tailG_eq]
+
+/-- **`sumcheck claim 3` over plain rounds runs the closing rounds**, their grinds passing. -/
+theorem sumcheck_tail_run : ∀ (rounds : List (E × E × E)) (cap : List E) (claim : E),
+    TailGrinds rounds cap →
+    RunsTo (sumcheck claim 3 (List.replicate rounds.length none)) ⟨cap, []⟩ (tailWords rounds)
+      ((tailRun rounds cap claim).1, (tailRun rounds cap claim).2.1)
+      ⟨(tailRun rounds cap claim).2.2, []⟩
+  | [], cap, claim, _ => runsTo_sumcheck_nil _ _ _
+  | (c0, c2, n) :: rest, cap, claim, ⟨hok, hrest⟩ => by
+    have ih := sumcheck_tail_run rest (tailG cap c0 c2 n).2.cap
+      (c0 + (tailG cap c0 c2 n).1 * (claim + (1 + (tailG cap c0 c2 n).1) * c2)) hrest
+    rw [← tailG_snd] at ih
+    have h := Link.runsTo_sumcheck_round ⟨cap, []⟩ claim c0 [c2] 3 rfl n hok
+      (rest := List.replicate rest.length none) (by rw [← tail_eval]; exact ih)
+    have hw : c0 :: [c2] ++ grindWords (grindingBits (3 - 1)) n ++ tailWords rest =
+        tailWords ((c0, c2, n) :: rest) := by
+      simp [grindWords, tailWords, show grindingBits (3 - 1) ≠ 0 by decide]
+    rw [hw] at h
     exact h
 
 /-- **The claim enters the closing rounds linearly**, with the factor the product of their
 challenges. -/
-theorem tailRun_add : ∀ (pairs : List (E × E)) (cap : List E) (claim D : E),
-    (tailRun pairs cap (claim + D)).2.1 = (tailRun pairs cap claim).2.1 +
-      (tailRun pairs cap claim).1.prod * D ∧
-      (tailRun pairs cap (claim + D)).1 = (tailRun pairs cap claim).1 ∧
-      (tailRun pairs cap (claim + D)).2.2 = (tailRun pairs cap claim).2.2
+theorem tailRun_add : ∀ (rounds : List (E × E × E)) (cap : List E) (claim D : E),
+    (tailRun rounds cap (claim + D)).2.1 = (tailRun rounds cap claim).2.1 +
+      (tailRun rounds cap claim).1.prod * D ∧
+      (tailRun rounds cap (claim + D)).1 = (tailRun rounds cap claim).1 ∧
+      (tailRun rounds cap (claim + D)).2.2 = (tailRun rounds cap claim).2.2
   | [], _, _, _ => by simp [tailRun]
-  | (c0, c2) :: rest, cap, claim, D => by
-    set r := ((⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1
+  | (c0, c2, n) :: rest, cap, claim, D => by
+    set r := (tailG cap c0 c2 n).1
     have e : c0 + r * (claim + D + (1 + r) * c2) = c0 + r * (claim + (1 + r) * c2) + r * D := by ring
-    obtain ⟨h1, h2, h3⟩ := tailRun_add rest
-      ((⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.cap
+    obtain ⟨h1, h2, h3⟩ := tailRun_add rest (tailG cap c0 c2 n).2.cap
       (c0 + r * (claim + (1 + r) * c2)) (r * D)
     simp only [tailRun, List.prod_cons]
     rw [e, h1, h2, h3]

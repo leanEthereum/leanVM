@@ -86,34 +86,34 @@ theorem lrs_sound {rd : Reader} {nt1 b1 nt2 b2 : ℕ} {rows cols : String}
 /-! ## The specializations -/
 
 set_option maxRecDepth 100000 in
-theorem link_row_side_L6_sound (rd : Reader) (hgc : GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_row_side__L6" args rets → MeaningLRS 7 0 6 0 rd args rets :=
-  lrs_sound (fun _ _ ↦ link_rounds_L7_L0_sound rd (fun _ ↦ hgc) _ _)
-    (fun _ _ ↦ link_rounds_L6_L0_sound rd (fun _ ↦ hgc) _ _)
+theorem link_row_side_L6_sound (rd : Reader) (hgc : GcSoundLink rd) (args rets : List E) :
+    coreProgram.Rel rd "link_row_side__L6" args rets → MeaningLRS 7 3 6 3 rd args rets :=
+  lrs_sound (fun _ _ ↦ link_rounds_L7_L3_sound rd (fun _ ↦ hgc.1) _ _)
+    (fun _ _ ↦ link_rounds_L6_L3_sound rd (fun _ ↦ hgc.1) _ _)
     (coreProgram_find?_at (j := idx% «link_row_side__L6») rfl) rfl
     (stmtsEqb_sound (by decide +kernel)) args rets
 
 set_option maxRecDepth 100000 in
-theorem link_row_side_L7_sound (rd : Reader) (hgc : GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_row_side__L7" args rets → MeaningLRS 8 1 7 0 rd args rets :=
-  lrs_sound (fun _ _ ↦ link_rounds_L8_L1_sound rd (fun _ ↦ hgc) _ _)
-    (fun _ _ ↦ link_rounds_L7_L0_sound rd (fun _ ↦ hgc) _ _)
+theorem link_row_side_L7_sound (rd : Reader) (hgc : GcSoundLink rd) (args rets : List E) :
+    coreProgram.Rel rd "link_row_side__L7" args rets → MeaningLRS 8 4 7 3 rd args rets :=
+  lrs_sound (fun _ _ ↦ link_rounds_L8_L4_sound rd (fun _ ↦ hgc.2) _ _)
+    (fun _ _ ↦ link_rounds_L7_L3_sound rd (fun _ ↦ hgc.1) _ _)
     (coreProgram_find?_at (j := idx% «link_row_side__L7») rfl) rfl
     (stmtsEqb_sound (by decide +kernel)) args rets
 
 set_option maxRecDepth 100000 in
-theorem link_row_side_L8_sound (rd : Reader) (hgc : GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_row_side__L8" args rets → MeaningLRS 9 1 8 1 rd args rets :=
-  lrs_sound (fun _ _ ↦ link_rounds_L9_L1_sound rd (fun _ ↦ hgc) _ _)
-    (fun _ _ ↦ link_rounds_L8_L1_sound rd (fun _ ↦ hgc) _ _)
+theorem link_row_side_L8_sound (rd : Reader) (hgc : GcSoundLink rd) (args rets : List E) :
+    coreProgram.Rel rd "link_row_side__L8" args rets → MeaningLRS 9 4 8 4 rd args rets :=
+  lrs_sound (fun _ _ ↦ link_rounds_L9_L4_sound rd (fun _ ↦ hgc.2) _ _)
+    (fun _ _ ↦ link_rounds_L8_L4_sound rd (fun _ ↦ hgc.2) _ _)
     (coreProgram_find?_at (j := idx% «link_row_side__L8») rfl) rfl
     (stmtsEqb_sound (by decide +kernel)) args rets
 
 set_option maxRecDepth 100000 in
-theorem link_row_side_L9_sound (rd : Reader) (hgc : GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_row_side__L9" args rets → MeaningLRS 10 1 9 1 rd args rets :=
-  lrs_sound (fun _ _ ↦ link_rounds_L10_L1_sound rd (fun _ ↦ hgc) _ _)
-    (fun _ _ ↦ link_rounds_L9_L1_sound rd (fun _ ↦ hgc) _ _)
+theorem link_row_side_L9_sound (rd : Reader) (hgc : GcSoundLink rd) (args rets : List E) :
+    coreProgram.Rel rd "link_row_side__L9" args rets → MeaningLRS 10 4 9 4 rd args rets :=
+  lrs_sound (fun _ _ ↦ link_rounds_L10_L4_sound rd (fun _ ↦ hgc.2) _ _)
+    (fun _ _ ↦ link_rounds_L9_L4_sound rd (fun _ ↦ hgc.2) _ _)
     (coreProgram_find?_at (j := idx% «link_row_side__L9») rfl) rfl
     (stmtsEqb_sound (by decide +kernel)) args rets
 

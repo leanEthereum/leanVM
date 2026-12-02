@@ -15,8 +15,8 @@ public import LeanVM.Guest.CoreMode.Fn.verify_sub.StreamVk
 
 `VsPos σ E`: `stream ≠ 0`; `[108] = g^a`, `[460] = g^b`, `[115]·[412] = g^n`; `link_row_side`'s arm `j`
 (`σ1070 = g^j`) and `open_stacked`'s `m` (`σ489 = g^m`); `cursor@3 = stream·g^p3`,
-`p3 = 16 + 2(a + b) + n·S + 6·S'` (`rowStrides j`); `kb[7] = g^h`, `9 ≤ h ≤ 24`; `cursor@4 = stream·g^p4`,
-`p4 = p3 + 144 + 24(h - 3) + 1106` (`verify_keccak`'s words, `vs_c2920x`); the end
+`p3 = 17 + 3(a + b) + n·S + 6·S'` (`rowStrides j`); `kb[7] = g^h`, `9 ≤ h ≤ 24`; `cursor@4 = stream·g^p4`,
+`p4 = p3 + 144 + 36(h - 3) + 1267` (`verify_keccak`'s words, `vs_c2920x`); the end
 `E = p4 + 1 + K`, `osRoom[m] ≤ K`. `vsPos_of`: at every honest instance, given `OsCurSpec`. `streamQ_of_pos`: then
 every read and run of `streamCell`, `streamRun` is `stream·g^i`, `i < E`. `vsStreamQ_of : OsCurSpec → VsStreamQ al D`.
 -/
@@ -35,9 +35,9 @@ def VsPos (σ : Val) (E : ℕ) : Prop :=
   ∃ a b n j m K p3 p4 h : ℕ, σ (.n 55) ≠ 0 ∧ σ (.n 108) = gen ^ a ∧ a ≤ 32 ∧ σ (.n 460) = gen ^ b ∧ b ≤ 24 ∧
     σ (.n 115) * σ (.n 412) = gen ^ n ∧ n < 64 ∧ j < 4 ∧ σ (.n 1070) = ofK (addressOfIndex j) ∧ m < 15 ∧
     σ (.n 489) = ofK (addressOfIndex m) ∧
-    p3 = 16 + 2 * (a + b) + n * (rowStrides.getD j (0, 0)).1 + 6 * (rowStrides.getD j (0, 0)).2 ∧
+    p3 = 17 + 3 * (a + b) + n * (rowStrides.getD j (0, 0)).1 + 6 * (rowStrides.getD j (0, 0)).2 ∧
     σ (.n 1076) = σ (.n 55) * gen ^ p3 ∧ σ (.n 2920) = σ (.n 55) * gen ^ p4 ∧ σ (.n 120) = gen ^ h ∧ 9 ≤ h ∧
-    h ≤ 24 ∧ p4 = p3 + 144 + (24 * (h - 3) + 1106) ∧ osRoom.getD m 0 ≤ K ∧ E = p4 + 1 + K
+    h ≤ 24 ∧ p4 = p3 + 144 + (36 * (h - 3) + 1267) ∧ osRoom.getD m 0 ≤ K ∧ E = p4 + 1 + K
 
 /-- `verify_sub`'s atoms the positions read. -/
 def vsPosAtoms : List Atom :=
@@ -78,12 +78,12 @@ theorem cellW {w : ℕ → E} {bs : List (ℕ × ℕ)} {o : ℕ} :
 theorem rep_gen {x : E} {z : ℕ} (hx : x = gen ^ z) (hz : z < 2 ^ 34) : rep x = some z := by
   rw [hx, Value.gen_pow_eq_ofK, rep_of (by unfold capE; omega)]
 
-/-- `open_stacked`'s reads past `cursor@4`: at least `103`. -/
-theorem osRoom_ge : ∀ m < 15, 103 ≤ osRoom.getD m 0 := by decide
+/-- `open_stacked`'s reads past `cursor@4`: at least `105`. -/
+theorem osRoom_ge : ∀ m < 15, 105 ≤ osRoom.getD m 0 := by decide
 
 /-- The row side's reads past its rows lie before its end, its strides the contract's. -/
 theorem lrsRoom_ok : ∀ j < 4, (lrsRoom.getD j (0, 0)).1 = (rowStrides.getD j (0, 0)).1 ∧
-    (lrsRoom.getD j (0, 0)).2 < 16 + 6 * (rowStrides.getD j (0, 0)).2 := by decide
+    (lrsRoom.getD j (0, 0)).2 < 17 + 6 * (rowStrides.getD j (0, 0)).2 := by decide
 
 /-- **Every stream read and run of the family lies before the end**, at its positions. -/
 theorem streamQ_of_pos {σ : Val} {E : ℕ} (P : VsPos σ E) (g : List CCond) (hg : ∀ x ∈ g, x.Holds σ) :
@@ -91,7 +91,7 @@ theorem streamQ_of_pos {σ : Val} {E : ℕ} (P : VsPos σ E) (g : List CCond) (h
       ∀ q, streamRun g q = true → ∀ x, q.Set (vw σ) x → ∃ i < E, x = (σ (.n 55) * gen ^ i).limb 0 := by
   obtain ⟨a, b, n, j, m, K, p3, p4, hh, -, h108, ha, h460, hb, hn, hn64, hj, h1070, hm, h489, hp3, h1076, h2920,
     h120, hh9, hh24, h34, hK, rfl⟩ := P
-  have hK103 : 103 ≤ K := le_trans (osRoom_ge m hm) hK
+  have hK105 : 105 ≤ K := le_trans (osRoom_ge m hm) hK
   set s := σ (.n 55)
   have hS := lrsRoom_ok j hj
   -- the row side's arm among the conditions is `j`
@@ -99,14 +99,14 @@ theorem streamQ_of_pos {σ : Val} {E : ℕ} (P : VsPos σ E) (g : List CCond) (h
     ofK_aoi_inj (by omega) (by omega) ((armOf_holds hg h).symm.trans h1070)
   have arm489 : ∀ m', armOf g 489 = some m' → m' < 15 → m' = m := fun m' h h15 ↦
     ofK_aoi_inj (by omega) (by omega) ((armOf_holds hg h).symm.trans h489)
-  have w2 : prodW (vw σ) [(55, 1), (108, 2), (460, 2)] = s * gen ^ (2 * a + 2 * b) := by
+  have w2 : prodW (vw σ) [(55, 1), (108, 3), (460, 3)] = s * gen ^ (3 * a + 3 * b) := by
     simp only [prodW, vw, h108, h460, pow_one, mul_one]; ring
-  have wrow : ∀ S, prodW (vw σ) [(55, 1), (108, 2), (115, S), (412, S), (460, 2)] =
-      s * gen ^ (2 * a + 2 * b + n * S) := by
+  have wrow : ∀ S, prodW (vw σ) [(55, 1), (108, 3), (115, S), (412, S), (460, 3)] =
+      s * gen ^ (3 * a + 3 * b + n * S) := by
     intro S
     simp only [prodW, vw, h108, h460, pow_one, mul_one]
-    rw [show s * ((gen ^ a) ^ 2 * (σ (.n 115) ^ S * (σ (.n 412) ^ S * (gen ^ b) ^ 2))) =
-      s * ((gen ^ a) ^ 2 * ((σ (.n 115) * σ (.n 412)) ^ S * (gen ^ b) ^ 2)) by ring, hn]
+    rw [show s * ((gen ^ a) ^ 3 * (σ (.n 115) ^ S * (σ (.n 412) ^ S * (gen ^ b) ^ 3))) =
+      s * ((gen ^ a) ^ 3 * ((σ (.n 115) * σ (.n 412)) ^ S * (gen ^ b) ^ 3)) by ring, hn]
     ring
   obtain ⟨hL1, hL2⟩ := hS
   set S := (rowStrides.getD j (0, 0)).1
@@ -136,7 +136,7 @@ theorem streamQ_of_pos {σ : Val} {E : ℕ} (P : VsPos σ E) (g : List CCond) (h
     · -- `link_rounds`' returned cursor
       simp only [CCell.mk.injEq] at hc
       obtain ⟨rfl, rfl⟩ := hc
-      exact key (2 * a + 2 * b + 15) (by rw [w2]; ring) (by omega)
+      exact key (3 * a + 3 * b + 16) (by rw [w2]; ring) (by omega)
     · -- the words past the row side's rows
       cases hB : armOf g 1070 with
       | none => simp [hB] at hc
@@ -144,24 +144,24 @@ theorem streamQ_of_pos {σ : Val} {E : ℕ} (P : VsPos σ E) (g : List CCond) (h
         simp only [hB, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq, decide_eq_true_eq] at hc
         obtain ⟨⟨⟨h4, rfl⟩, h16⟩, hK'⟩ := hc
         obtain rfl := arm1070 a' hB h4
-        refine key (2 * a + 2 * b + n * (lrsRoom.getD a' (0, 0)).1 + o) (by rw [wrow]; ring) ?_
+        refine key (3 * a + 3 * b + n * (lrsRoom.getD a' (0, 0)).1 + o) (by rw [wrow]; ring) ?_
         rw [hL1]
         generalize n * S = N at *
         omega
   · simp only [CRun.Set, CoreMode.RunSet] at hx
     obtain ⟨ylo, yhi, i, -, hhi, -, hiy, rfl⟩ := hx
     simp only [streamRun, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, Nat.beq_eq] at hq
-    rcases hq with (⟨⟨⟨⟨rfl, ho⟩, rfl⟩, rfl⟩, rfl⟩ | hq) | hq
+    rcases hq with (⟨⟨⟨⟨⟨rfl, -⟩, ho⟩, rfl⟩, rfl⟩, rfl⟩ | hq) | hq
     swap
     · -- `verify_keccak`'s words, its residue runs at `cursor@3·g^144`
       simp only [Nat.ble_eq, Nat.blt_eq] at hq
       obtain ⟨⟨⟨⟨⟨rfl, ho1⟩, ho2⟩, rfl⟩, rfl⟩, rfl⟩ := hq
-      have e : (idxC (.mono ⟨[(120, 1)], 44⟩)).valW (vw σ) = gen ^ (hh + 44) := by
-        show CCell.valW (vw σ) ⟨[(120, 1)], 44⟩ = _
+      have e : (idxC (.mono ⟨[(120, 1)], 33⟩)).valW (vw σ) = gen ^ (hh + 33) := by
+        show CCell.valW (vw σ) ⟨[(120, 1)], 33⟩ = _
         rw [cellW]; simp only [prodW, vw, pow_one, mul_one, h120]; ring
       rw [e, rep_gen rfl (by omega), Option.some.injEq] at hhi
       subst hhi
-      refine ⟨p3 + o + 24 * i, by omega, ?_⟩
+      refine ⟨p3 + o + 36 * i, by omega, ?_⟩
       rw [cellW, ← Value.gen_pow_eq_ofK]
       simp only [prodW, vw, pow_one, mul_one, h1076]
       refine congrArg (fun z : E ↦ z.limb 0) ?_
@@ -172,7 +172,8 @@ theorem streamQ_of_pos {σ : Val} {E : ℕ} (P : VsPos σ E) (g : List CCond) (h
         rw [cellW]; simp only [prodW, vw, pow_one, mul_one, h108, h460]; ring
       rw [e, rep_gen rfl (by omega), Option.some.injEq] at hhi
       subst hhi
-      refine ⟨o + 2 * i, by omega, ?_⟩
+      simp only [Nat.blt_eq] at ho
+      refine ⟨o + 3 * i, by omega, ?_⟩
       rw [cellW, ← Value.gen_pow_eq_ofK]
       simp only [prodW, vw, pow_one, mul_one]
       rw [mul_assoc, ← pow_add]
@@ -189,7 +190,7 @@ theorem streamQ_of_pos {σ : Val} {E : ℕ} (P : VsPos σ E) (g : List CCond) (h
           rw [cellW]; simp only [prodW, vw, pow_one, mul_one, pow_zero, hn]
         rw [e, rep_gen rfl (by omega), Option.some.injEq] at hhi
         subst hhi
-        refine ⟨2 * a + 2 * b + o + S * i, ?_, ?_⟩
+        refine ⟨3 * a + 3 * b + o + S * i, ?_, ?_⟩
         · have hSi : S * (i + 1) ≤ S * n := Nat.mul_le_mul_left S (by omega)
           rw [Nat.mul_add, mul_comm S n] at hSi
           generalize n * S = N at *
@@ -245,17 +246,17 @@ theorem vsPos_of (hOs : OsCurSpec) (hR : RefH (layB al) (D r) r) (hr : r.Ok) {I 
   obtain ⟨hS1, hS2⟩ := rowStrides_le j hj
   set S := (rowStrides.getD j (0, 0)).1
   set S' := (rowStrides.getD j (0, 0)).2
-  have h1076 : σ (.n 1076) = σ (.n 55) * gen ^ (16 + 2 * (a + b) + n * S + 6 * S') := by
+  have h1076 : σ (.n 1076) = σ (.n 55) * gen ^ (17 + 3 * (a + b) + n * S + 6 * S') := by
     rw [c1076, c772, c580, hwab]; ring
-  have h2920 : σ (.n 2920) = σ (.n 55) * gen ^ (16 + 2 * (a + b) + n * S + 6 * S' + 144 + (24 * (hh - 3) + 1106)) :=
+  have h2920 : σ (.n 2920) = σ (.n 55) * gen ^ (17 + 3 * (a + b) + n * S + 6 * S' + 144 + (36 * (hh - 3) + 1267)) :=
     by rw [c2920, h1076]; ring
   have hnS : n * S ≤ 64 * 12 := Nat.mul_le_mul (by omega) hS1
-  refine ⟨16 + 2 * (a + b) + n * S + 6 * S' + 144 + (24 * (hh - 3) + 1106) + 1 + K,
+  refine ⟨17 + 3 * (a + b) + n * S + 6 * S' + 144 + (36 * (hh - 3) + 1267) + 1 + K,
     by rw [show (2 : ℕ) ^ 34 = 17179869184 by norm_num]; omega,
     ⟨a, b, n, j, m, K, _, _, hh, hs, h108, ha, h460, hb, hn, hn64, hj, h1070, hm15, h489, rfl, h1076, h2920, h120,
       hh9, hh24, rfl, hroom, rfl⟩, ?_⟩
   have e : σ (.n 4009) * σ (.n 55) =
-      gen ^ (16 + 2 * (a + b) + n * S + 6 * S' + 144 + (24 * (hh - 3) + 1106) + 1 + K) * σ (.n 55) := by
+      gen ^ (17 + 3 * (a + b) + n * S + 6 * S' + 144 + (36 * (hh - 3) + 1267) + 1 + K) * σ (.n 55) := by
     rw [← a9, c3996, h2920]; ring
   exact mul_right_cancel₀ hs e
 

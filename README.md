@@ -43,7 +43,7 @@
 
 leanVM is designed for security:
 
- * 125-bit ROM (62-bit QROM) soundness
+ * 128-bit ROM (64-bit QROM) soundness
  * no proximity gap conjecture
  * end-to-end formal verification
  * a traditional hash function (Keccak-256)

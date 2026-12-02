@@ -13,7 +13,8 @@ public import LeanVM.Guest.B1.Whir.LastRun
 /-!
 # The final level, backwards
 
-`sumcheck_inv`: `n` plain rounds of `sumcheck _ 3` read their words `tailWords pairs`; they return `tailRun`'s.
+`sumcheck_inv`: `n` plain rounds of `sumcheck _ 3` read their words `tailWords pairs` (two
+coefficients and a nonce a round), their grinds passing; they return `tailRun`'s.
 
 `FinW`: what the final level reads after its folds: the lane, the query nonce, the phase, the
 closing rounds' words; `FinW.qS`, `qs`, `F3`, `tail`, `wend`. `FinOk`: `levelLast_run`'s
@@ -32,58 +33,62 @@ open LeanVM.Guest.B1.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of
 
 /-! ## The closing rounds -/
 
-theorem tailRun_cons (c0 c2 : E) (rest : List (E × E)) (cap : List E) (claim : E) :
-    tailRun ((c0, c2) :: rest) cap claim =
-      let s := (⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve
-      let t := tailRun rest s.squeeze.2.cap (c0 + s.squeeze.1 * (claim + (1 + s.squeeze.1) * c2))
-      (s.squeeze.1 :: t.1, t.2.1, t.2.2) := rfl
+theorem tailRun_cons (c0 c2 n : E) (rest : List (E × E × E)) (cap : List E) (claim : E) :
+    tailRun ((c0, c2, n) :: rest) cap claim =
+      let g := tailG cap c0 c2 n
+      let t := tailRun rest g.2.cap (c0 + g.1 * (claim + (1 + g.1) * c2))
+      (g.1 :: t.1, t.2.1, t.2.2) := rfl
 
-/-- **`n` plain closing rounds, backwards.** -/
+/-- **`n` plain closing rounds, backwards**, their grinds passing. -/
 theorem sumcheck_inv : ∀ (n : ℕ) {claim : E} {cap xs : List E} {os : List (List Opening)}
     {R : List (Digest × ℕ × ℕ)} {a : List E × E} {st1 : TSt},
     (∃ sp, (⟨cap, []⟩ : Fs).Carries sp) →
     runTc (sumcheck claim 3 (List.replicate n none)) ⟨⟨cap, []⟩, none, xs, os, R⟩ = some (a, st1) →
-    ∃ pairs xs', pairs.length = n ∧ xs = tailWords pairs ++ xs' ∧
+    ∃ pairs xs', pairs.length = n ∧ xs = tailWords pairs ++ xs' ∧ TailGrinds pairs cap ∧
       a = ((tailRun pairs cap claim).1, (tailRun pairs cap claim).2.1) ∧
       st1 = ⟨⟨(tailRun pairs cap claim).2.2, []⟩, none, xs', os, R⟩
   | 0, claim, cap, xs, os, R, a, st1, _, h => by
     have e := runTc_ret_inv (α := List E × E) h
     simp only [Prod.mk.injEq] at e
     obtain ⟨rfl, rfl⟩ := e
-    exact ⟨[], xs, rfl, rfl, rfl, rfl⟩
-  | n + 1, claim, cap, xs, os, R, a, st1, hc, h => by
+    exact ⟨[], xs, rfl, rfl, trivial, rfl, rfl⟩
+  | n + 1, claim, cap, xs, os, R, a, st1, _, h => by
     rw [List.replicate_succ] at h
     unfold sumcheck at h
     obtain ⟨msg, st2, h1, h2⟩ := runTc_bind_some h
-    have h1c := h1
     unfold sumcheckRoundPoly at h1
     obtain ⟨c0, xs1, hs1, -, h1⟩ := runTc_readE h1
-    obtain ⟨tl, xs2, htl, hs2, -⟩ := runTc_readScalars (3 - 2) _ _ rfl h1
+    obtain ⟨tl, xs2, htl, hs2, h1⟩ := runTc_readScalars (3 - 2) _ _ rfl h1
     obtain ⟨c2, rfl⟩ : ∃ c2, tl = [c2] := by
       match tl, htl with
       | [c2], _ => exact ⟨c2, rfl⟩
-    simp only at hs1 hs2
-    have hxs : xs = [c0, c2] ++ xs2 := by rw [hs1, hs2]; rfl
-    rw [hxs] at h1c
-    have hf := runsTo_roundPolyNone ⟨cap, []⟩ claim c0 [c2] 3 rfl (by decide)
-    obtain ⟨emsg, est2⟩ := runTc_detTo h1c hf hc (noPacked_sumcheckRoundPoly _ _ _)
-    subst emsg est2
+    obtain ⟨nn, xs3, hs3, -, hp, h1⟩ := runTc_grindPoW (show grindingBits (3 - 1) ≠ 0 by decide) h1
+    simp only at hs1 hs2 hs3 hp h1
+    have e1 := runTc_ret_inv h1
+    simp only [Prod.mk.injEq] at e1
+    obtain ⟨rfl, rfl⟩ := e1
+    have hxs : xs = [c0, c2, nn] ++ xs3 := by rw [hs1, hs2, hs3]; rfl
     set s := (⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve with hs
     have es : ((⟨cap, []⟩ : Fs).absorb c0 dsObserve).absorbAll [c2] dsObserve = s := rfl
-    rw [es] at h2
-    have h3 := runTc_sampleE_none h2 rfl
+    rw [es] at hp h2
+    have hok : s.GrindOk tailGrind nn := Or.inr hp
+    have hg := tailG_eq cap c0 c2 nn
+    rw [← hs] at hg
+    have h3 := runTc_sampleE_some h2 rfl
     obtain ⟨p, st3, h4, h5⟩ := runTc_bind_some h3
-    have hc1 : ∃ sp, (⟨s.squeeze.2.cap, []⟩ : Fs).Carries sp := ⟨⟨s.perm, [], none⟩, rfl, rfl, rfl⟩
-    have h4' : runTc (sumcheck (polyEval [c0, claim + sumE [c2], c2] s.squeeze.1) 3
-        (List.replicate n none)) ⟨⟨s.squeeze.2.cap, []⟩, none, xs2, os, R⟩ = some (p, st3) := h4
+    have hc1 : ∃ sp, (⟨(tailG cap c0 c2 nn).2.cap, []⟩ : Fs).Carries sp := by
+      rw [hg]; exact ⟨⟨s.nonceState nn, [], none⟩, rfl, rfl, rfl⟩
+    have h4' : runTc (sumcheck (polyEval [c0, claim + sumE [c2], c2] (tailG cap c0 c2 nn).1) 3
+        (List.replicate n none)) ⟨⟨(tailG cap c0 c2 nn).2.cap, []⟩, none, xs3, os, R⟩ = some (p, st3) := by
+      rw [hg]; exact h4
     rw [← tail_eval] at h4'
-    obtain ⟨pairs, xs', hl, hx, ea, est⟩ := sumcheck_inv n hc1 h4'
+    obtain ⟨pairs, xs', hl, hx, hgr, ea, est⟩ := sumcheck_inv n hc1 h4'
     subst ea est
     have e := runTc_ret_inv h5
     simp only [Prod.mk.injEq] at e
     obtain ⟨rfl, rfl⟩ := e
-    refine ⟨(c0, c2) :: pairs, xs', by simp [hl], by rw [hxs, hx]; rfl, ?_, ?_⟩
-    · rw [tailRun_cons]
+    refine ⟨(c0, c2, nn) :: pairs, xs', by simp [hl], by rw [hxs, hx]; rfl, ⟨hok, hgr⟩, ?_, ?_⟩
+    · rw [tailRun_cons, hg]
     · rw [tailRun_cons]
 
 
@@ -95,7 +100,7 @@ structure FinW where
   fold : List E
   nn : E
   phase : List Opening
-  pairs : List (E × E)
+  pairs : List (E × E × E)
 
 namespace FinW
 
@@ -148,6 +153,7 @@ structure FinOk (logN index : ℕ) (level : Whir.Level) (s : WhirState) (rounds 
       novelEval W.fold (subspaceAt (logN - s.alphas.length)
         (K.ofBits (W.qs F (logN - s.alphas.length + level.logInvRate) level.queries)[k]))
   plen2 : W.pairs.length = logN - s.alphas.length
+  grinds : TailGrinds W.pairs (W.F3 F (logN - s.alphas.length + level.logInvRate) level.queries).cap
 
 /-- The checks of an accepted `require` over the zipped queries, pointwise. -/
 theorem zip_all_get {qs : List ℕ} {rows : List (List K)} {P : ℕ × List K → Bool}
@@ -212,7 +218,7 @@ theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : Whi
       ⟨⟨((⟨capOf (W0.qS F), []⟩ : Fs).squeezeN (sqCount (128 / d) level.queries - 1)).2.cap, []⟩,
         none, xs2, orest, R⟩ = some (p, st3) := by
     rw [← e3]; exact h4
-  obtain ⟨pairs, xs', hpl, hx, -, -⟩ := sumcheck_inv mu hc3 h4'
+  obtain ⟨pairs, xs', hpl, hx, hgr, -, -⟩ := sumcheck_inv mu hc3 h4'
   set W : FinW := ⟨fold, nn, phase, pairs⟩ with hW
   have hxs : xs = W.words ++ xs' := by
     rw [hs1, hs2, hx]; simp [FinW.words, hW]
@@ -224,11 +230,11 @@ theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : Whi
     simp only [hrows, List.getElem_map, decide_eq_true_eq] at hr
     exact hr
   have hfw := levelLast_run logN laneFolds index level s rounds F R hroot fold hfl nn (by decide) hP hQ
-    hp1 (W.qs F d level.queries) rfl (W.F3 F d level.queries) rfl phase hl hopen hidx hreq pairs hpl
+    hp1 (W.qs F d level.queries) rfl (W.F3 F d level.queries) rfl phase hl hopen hidx hreq pairs hpl hgr
   rw [hxs, hos, show phase :: orest = [phase] ++ orest from rfl] at h0
   obtain ⟨ea, est⟩ := runTc_det h0 hfw hc (noPacked_levelLast _ _ _ _ _ _)
-  exact ⟨W, xs', orest, hxs, hos, ⟨⟨root, height, width, hroot, hopen⟩, hfl, hp1, hl, hidx, hreq, hpl⟩,
-    ea, est⟩
+  exact ⟨W, xs', orest, hxs, hos, ⟨⟨root, height, width, hroot, hopen⟩, hfl, hp1, hl, hidx, hreq, hpl,
+    hgr⟩, ea, est⟩
 
 end
 end LeanVM.Guest.B1.Whir

@@ -156,12 +156,12 @@ abbrev LinkTerminalCompleteAB (w : ℕ) (name : String) (β : ℕ) : Prop :=
   LinkTerminalCompleteAE fs al cert k w name (EndLe · β ·)
 /-- **The link callees `verify_sub` enters, their ends bounded** (`VsLinkCalleesA`'s fields). -/
 structure VsLinkCalleesAB : Prop where
-  rounds_L1_L0 : LinkRoundsCompleteAB fs al cert k 1 0 "link_rounds__L1_L0" 22
-  rounds_L6_L0 : LinkRoundsCompleteAB fs al cert k 6 0 "link_rounds__L6_L0" 22
-  rounds_L7_L0 : LinkRoundsCompleteAB fs al cert k 7 0 "link_rounds__L7_L0" 22
-  rounds_L8_L1 : LinkRoundsCompleteAB fs al cert k 8 1 "link_rounds__L8_L1" 22
-  rounds_L9_L1 : LinkRoundsCompleteAB fs al cert k 9 1 "link_rounds__L9_L1" 22
-  rounds_L10_L1 : LinkRoundsCompleteAB fs al cert k 10 1 "link_rounds__L10_L1" 22
+  rounds_L1_L1 : LinkRoundsCompleteAB fs al cert k 1 1 "link_rounds__L1_L1" 22
+  rounds_L6_L3 : LinkRoundsCompleteAB fs al cert k 6 3 "link_rounds__L6_L3" 22
+  rounds_L7_L3 : LinkRoundsCompleteAB fs al cert k 7 3 "link_rounds__L7_L3" 22
+  rounds_L8_L4 : LinkRoundsCompleteAB fs al cert k 8 4 "link_rounds__L8_L4" 22
+  rounds_L9_L4 : LinkRoundsCompleteAB fs al cert k 9 4 "link_rounds__L9_L4" 22
+  rounds_L10_L4 : LinkRoundsCompleteAB fs al cert k 10 4 "link_rounds__L10_L4" 22
   squeeze_packed : SqueezePackedCompleteAB fs al cert k 22
   terminal : ∀ w, 19 ≤ w → w ≤ 24 → LinkTerminalCompleteAB fs al cert k w (ltNames.getD (w - 19) "") 22
 
@@ -272,8 +272,8 @@ end
 
 /-- The link callees, their bounds forgotten. -/
 theorem VsLinkCalleesAB.toA (h : VsLinkCalleesAB fs al cert k) : VsLinkCalleesA fs al cert k :=
-  ⟨h.rounds_L1_L0.toA, h.rounds_L6_L0.toA, h.rounds_L7_L0.toA, h.rounds_L8_L1.toA, h.rounds_L9_L1.toA,
-    h.rounds_L10_L1.toA, h.squeeze_packed.toA, fun w h1 h2 => (h.terminal w h1 h2).toA⟩
+  ⟨h.rounds_L1_L1.toA, h.rounds_L6_L3.toA, h.rounds_L7_L3.toA, h.rounds_L8_L4.toA, h.rounds_L9_L4.toA,
+    h.rounds_L10_L4.toA, h.squeeze_packed.toA, fun w h1 h2 => (h.terminal w h1 h2).toA⟩
 
 /-- **`verify_sub`'s callees**, their bounds forgotten, `open_stacked`'s given. -/
 theorem VsCalleesEndA.toA (h : VsCalleesEndA fs al cert k)

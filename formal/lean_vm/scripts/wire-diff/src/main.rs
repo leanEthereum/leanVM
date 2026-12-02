@@ -88,11 +88,11 @@ fn vector() -> Vec<u8> {
         _ => hash_pair(&leaf(2 * i), &leaf(2 * i + 1)),
     };
     let proof = Proof {
-        stream: vec![E::new(1, 2)],
+        stream: vec![E::new(1, 2), E::new(300, 0)],
         merkle_openings: vec![open(4, &[3, 1, 3], 3, node, |q| rows[q])],
     };
     let bytes = proof.to_bytes();
-    assert_eq!(bytes.len(), (4 + 16) + 4 + (4 + 3 * 4) + 3 * 4 + 2 * 2 * 8 + 2 * 32);
+    assert_eq!(bytes.len(), (4 + 1 + 16 + 2) + 4 + (4 + 3 * 4) + 3 * 4 + 2 * 2 * 8 + 2 * 32);
     assert_eq!(Proof::from_bytes(&bytes), Some(proof));
     assert_eq!(Proof::from_bytes(&[&bytes[..], &[0]].concat()), None);
     bytes

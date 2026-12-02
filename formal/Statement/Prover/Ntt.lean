@@ -92,16 +92,16 @@ where
 
 /-! ## The committed words -/
 
-/-- The codewords of the stack's 64 lanes: lane `u` encodes the block of `2^(μ-6)` cells at
-`u·2^(μ-6)`. -/
+/-- The codewords of the stack's `2^initialFold` lanes (`Whir.initialFold`, `INITIAL_FOLDING_FACTOR`): lane `u`
+encodes the block of `2^(μ - initialFold)` cells at `u·2^(μ - initialFold)`. -/
 def stackCodes (μ R : ℕ) (stack : Array K) : Array (Array K) :=
-  let κ := μ - 6
+  let κ := μ - Whir.initialFold
   let tws := nttTwiddles (κ + R) κ
-  Array.ofFn (n := 64) fun u ↦
+  Array.ofFn (n := 2 ^ Whir.initialFold) fun u ↦
     ntt tws κ R (Array.ofFn (n := 2 ^ κ) fun v ↦ stack.getD (v.val + 2 ^ κ * u.val) 0)
 
-/-- **The stack's level-0 word**: leaf `p` holds the 64 lanes' codeword entries at `x_p`, in
-reverse lane order. -/
+/-- **The stack's level-0 word**: leaf `p` holds the `2^initialFold` lanes' codeword entries at
+`x_p`, in reverse lane order. -/
 @[macro_inline] def stackWordFast (μ R : ℕ) (stack : Array K) : Word :=
   stackWordOf (stackCodes μ R stack)
 where
@@ -109,7 +109,7 @@ where
   them (`stackWordFast` is inlined where it is used, so that `codes` is evaluated before the
   closure is formed). -/
   stackWordOf (codes : Array (Array K)) (p : ℕ) : List K :=
-    ((List.range 64).map fun u ↦ (codes.getD u #[]).getD p 0).reverse
+    ((List.range (2 ^ Whir.initialFold)).map fun u ↦ (codes.getD u #[]).getD p 0).reverse
 
 /-- The codewords of a level's lanes, limb by limb: entry `2j + l` encodes limb `l` of the lane
 `j`, `x ↦ g[j + 2^k·x]`. -/

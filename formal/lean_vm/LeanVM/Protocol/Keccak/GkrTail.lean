@@ -59,17 +59,19 @@ theorem final_in (P : ℕ) (col : ℕ → K) (claim : KeccakClaim) (hshape : Cla
 variable {β : Type} [Finite β] {C : List Ev → Set β} {L₀ : ℕ} {εmax T : ℝ≥0∞}
 
 open Classical in
-/-- **The inputs' opening.** Lead `0`; the ten sumcheck challenges' groups `L₀·2/|E|`, the
-follower's lead `T` after the slices. -/
+/-- **The inputs' opening.** Lead `0`; the ten sumcheck challenges' groups `L₀·2/|E|`, each after
+a grind of `grindingBits 2` bits (`h2`), the follower's lead `T` after the slices. -/
 noncomputable def inputSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) (R : β → Prop)
     (qk : β → ℕ → K) (P : ℕ) (claim : KeccakClaim) (hshape : ClaimShape P claim)
-    (outs : List ColumnClaim) (hT : T ≤ εmax) (h2 : (L₀ : ℝ≥0∞) * errE 2 ≤ εmax) :
+    (outs : List ColumnClaim) (hT : T ≤ εmax)
+    (h2 : (2 : ℝ≥0∞)⁻¹ ^ grindingBits 2 * ((L₀ : ℝ≥0∞) * errE 2) ≤ εmax) :
     Spec (inputTail (P + 4) claim outs)
       (Doomed C (fun q ↦ ClaimTrue (statesAt (P + 4) (qk q) 12) P claim ∧ R q))
       (fun res h ↦ res.1 = outs ∧
         Doomed C (fun q ↦ slicesTrue (P + 4) (qk q) res.2.1 res.2.2 ∧ R q) h) εmax 0 T :=
   have h0 : (0 : ℝ≥0∞) ≤ εmax := zero_le
-  have he : (L₀ : ℝ≥0∞) * errE 2 + 0 ≤ εmax := by rw [add_zero]; exact h2
+  have he : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (3 - 1) * ((L₀ : ℝ≥0∞) * errE 2 + 0) ≤ εmax := by
+    rw [add_zero]; exact h2
   ((sumcheckSpec (T := 0) hst hcard R (Fl_plainFamily P qk claim) (count := 3) (by norm_num)
     (by norm_num) h0 he 4 [] claim.value (by simp)).mono
     (fun _ hd ↦ Doomed.mono hd fun q ⟨hv, hR⟩ ↦ ⟨by rw [ClaimTrue, ← Fl_nil, hv], hR⟩)

@@ -47,10 +47,17 @@ impl AggregateProof {
         encode(&self.bytecode_point, &self.proof.to_bytes())
     }
 
-    /// The VM proof's scalar stream length, and its encoding's length in bytes: the bench's.
+    /// The VM proof's scalar stream length, the stream's encoding's length in bytes (its length word included), and the
+    /// whole VM proof's encoding's length in bytes: the bench's.
     #[doc(hidden)]
-    pub fn __vm_proof_shape(&self) -> (usize, usize) {
-        (self.proof.stream.len(), self.proof.to_bytes().len())
+    pub fn __vm_proof_shape(&self) -> (usize, usize, usize) {
+        let stream_only = verifier::Proof {
+            stream: self.proof.stream.clone(),
+            merkle_openings: Vec::new(),
+        };
+        // Less the empty phase list's count word.
+        let stream_bytes = stream_only.to_bytes().len() - 4;
+        (self.proof.stream.len(), stream_bytes, self.proof.to_bytes().len())
     }
 
     /// Decode a proof, `None` if the bytes are not one. This does not verify: call [`Self::verify`].

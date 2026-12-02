@@ -16,9 +16,9 @@ callees are such; its loops' blocks hold on their evaluated valuations. Lean's t
 #guard_msgs in
 #print axioms LeanVM.Guest.Complete.callCompletes_free
 
-/-- info: 'LeanVM.Guest.Complete.agg_bs_free' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Complete.Agg.bs_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.Complete.agg_bs_free
+#print axioms LeanVM.Guest.Complete.Agg.bs_complete
 
 /-- info: 'LeanVM.Guest.Complete.agg_loop0_free' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -19,7 +19,8 @@ import LeanVM.Protocol.Whir.Sound.Code
 On the final level the prover sends the folded lane's coefficients, so no list is involved: after
 the query group the verifier holds a claim about its low part `res` itself, and the tail
 (`sumcheck s.claim 3 (List.replicate mu none)`, `crates/verifier/src/whir.rs`) is a plain
-sumcheck on it, each round's degree-two polynomial with a `0`-bit grind.
+sumcheck on it, each round's degree-two polynomial with a grind of `grindingBits 2` bits, which
+discounts the round's challenge (`tailSpec`'s `hεT`).
 
 * `tailMsg τ res n`: the low part folded by the tail challenges `τ` so far, as a message on `n`
   lane bits (the remaining variables) and no message bits.
@@ -100,7 +101,8 @@ theorem sumcheck_succ (claim : E) (n : ℕ) :
 variable (Φ res)
 
 /-- **The tail rounds' specification.** -/
-noncomputable def tailSpec {εmax : ENNReal} (hεT : eTail ≤ εmax) :
+noncomputable def tailSpec {εmax : ENNReal}
+    (hεT : (2 : ENNReal)⁻¹ ^ grindingBits (3 - 1) * eTail ≤ εmax) :
     (n : ℕ) → (τ : List E) → (target : E) →
       Spec (sumcheck target 3 (List.replicate n none)) (fun _ ↦ TailInv Φ res τ n target)
         (fun x _ ↦ TailDone Φ res (τ ++ x.1) x.2) εmax 0 0
@@ -108,7 +110,7 @@ noncomputable def tailSpec {εmax : ENNReal} (hεT : eTail ≤ εmax) :
       (fun _ h ↦ ⟨by simpa using h.1, by simpa using h.2.2⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
   | n + 1, τ, target => Spec.congr (sumcheck_succ target n).symm <|
     (roundPolyInv (fun _ ↦ TailInv Φ res τ (n + 1) target) target (T := eTail + 0)
-        (by simpa using hεT)).bind' fun quad ↦
+        (by rwa [add_zero])).bind' fun quad ↦
     (Spec.sampleE (Pre := fun _ ↦ QuadOK quad target ∧ TailInv Φ res τ (n + 1) target)
         (Post := fun c _ ↦ TailMid Φ res τ n c quad) (εmax := εmax) (T := 0) eTail
         fun _ hp ↦ by

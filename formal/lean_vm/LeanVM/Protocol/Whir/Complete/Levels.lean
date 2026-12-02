@@ -167,7 +167,7 @@ theorem follows_sampleQueriesS (depth : ℕ) (cs : List Committed) : ∀ (fuel r
 
 /-! ## The tail sumcheck -/
 
-theorem grindingBits_two : grindingBits 2 = 0 := by decide
+theorem grindingBits_two : grindingBits 2 = 1 := by decide
 
 /-- **The tail sumcheck follows the verifier's**: from the claim `⟨w, g⟩` on tables of `2^n`
 entries, it ends at the challenges' point on the claim `w̃(r) g̃(r)`. -/
@@ -189,12 +189,13 @@ theorem follows_tail (cs : List Committed) : ∀ (n : ℕ) (w g : Array E), w.si
   | n + 1, w, g, hw, hg => by
     simp only [List.replicate_succ, sumcheckBy, sumcheck, wire, roundGrind, Option.isSome_none,
       Bool.false_eq_true, ite_false, add_zero, List.length_cons,
-      Nat.add_one_sub_one, grindingBits_two, Script.grindBits, ite_true, List.headD_cons,
+      Nat.add_one_sub_one, grindingBits_two, Script.grindBits, Script.grindS, one_ne_zero,
+      ite_false, List.headD_cons,
       List.drop_succ_cons, List.drop_zero, sumcheckRoundPoly, VerifierProgram.grindProofOfWork,
       VerifierProgram.bind_eq, VerifierProgram.pure_eq, Script.sendList, Script.sampleE,
       VerifierProgram.readScalar, VerifierProgram.readScalars, VerifierProgram.sampleChallenge,
       Script.bind, VerifierProgram.bind, List.length_nil, zero_add]
-    refine Wins.read (Wins.read (Wins.sample fun c ↦ ?_))
+    refine Wins.read (Wins.read (Wins.grind (by norm_num) (Wins.sample fun c ↦ ?_)))
     have hW : w.toList.length = g.toList.length := by simp [hw, hg]
     have hE : Even w.toList.length := by simp [hw, pow_succ]
     have hpoly := polyEval_roundQuad c w.toList g.toList hW hE

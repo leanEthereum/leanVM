@@ -99,7 +99,7 @@ theorem wins_commitStack (hW : witness? prog input t = some W) {ρ : ℕ} (hρ :
   have hadm := admissible_witness hW hρ
   obtain ⟨q₀, rest, hc, -⟩ := LeanVM.Protocol.Whir.Complete.exists_ladder hadm
   have hS := stack_size_witness hW
-  have hshape : WellShaped (2 ^ 6) (stackWordFast W.layout.stackLog ρ W.stack) := by
+  have hshape : WellShaped (2 ^ Protocol.EndToEnd.laneBits) (stackWordFast W.layout.stackLog ρ W.stack) := by
     have := LeanVM.Protocol.Whir.Complete.wellShaped_stackWord W.layout.stackLog ρ (stackColumn W hS)
     rwa [← Enc.stackWordFast_eq (by have := hadm.2.1; simp [Whir.maxLogStack] at this; omega)]
       at this

@@ -13,7 +13,8 @@ public import LeanVM.Guest.Data.NameStrings
 
 The call windows of `wAgg` take their callee's `AtEvery` (`winsHypT_cif_of_atEvery`,
 `winsHypT_call_of_atEvery`). `atEvery_of_completesA`: a callee
-placed at every position past its block (`agg_bs_callCompletesA`) gives it for that block. `agg_loop{0,1,2,3}_atEvery`, `agg_bs_atEvery`: the five callees so.
+placed at every position past its block gives it for that block. `agg_loop{0,1,2,3}_atEvery`: the four loops so;
+the batching sumcheck is placed by `agg_bs_atEveryB` (`SumcheckR.lean`).
 -/
 
 namespace LeanVM.Guest.Complete.Agg
@@ -97,12 +98,6 @@ theorem agg_loop3_atEvery (hm : m < 2 ^ 34) (hm0 : m ≠ 0) {ilf ilc ipt ich iw 
       (lpBlk B2C.fs name% «aggregate_claims_loop3» m) 0 T β :=
   atEveryB_of_loop (args := fun j => gen ^ j :: gen ^ m :: [ptrAt ilf, ptrAt ilc, ptrAt ipt, ptrAt ich, ptrAt iw, eqc,
     lam]) hm0 (agg_loop3_callAtA hm hpre hR)
-
-theorem agg_bs_atEvery (hwf : coreProgram.Wf) {args rets : List E} (hlen : args.length = 9) {bm bp : ℕ}
-    (hm : args.getD 5 0 = ptrAt bm) (hp : args.getD 7 0 = ptrAt bp)
-    (hpre : ∀ rd, Pre rd → MeaningBatchSumcheck 25 rd args rets) :
-    ∃ B, AtEvery al k "batch_sumcheck__L25" args rets (argRegion args [(5, 50), (7, 25)]) Pre FreePost B 0 :=
-  atEvery_of_completesA (agg_bs_callCompletesA hwf k hlen hm hp hpre)
 
 end
 

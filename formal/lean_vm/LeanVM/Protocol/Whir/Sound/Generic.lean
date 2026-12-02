@@ -88,18 +88,20 @@ theorem quadOK_roundPoly (σ c₀ c₂ : E) :
   ring
 
 /-- **A round polynomial** keeps a commitment invariant and has `q(0) + q(1) = σ`; its grind,
-for degree two, is of `0` bits. -/
-noncomputable def roundPolyInv (I : CInv) (σ : E) (hT : T ≤ εmax) :
+for degree two (`grindingBits 2` bits), discounts the follower's lead `T` (`hT`). -/
+noncomputable def roundPolyInv (I : CInv) (σ : E)
+    (hT : (2 : ENNReal)⁻¹ ^ grindingBits (3 - 1) * T ≤ εmax) :
     Spec (sumcheckRoundPoly 3 σ none) (fun h ↦ I (commits h))
       (fun q h ↦ QuadOK q σ ∧ I (commits h)) εmax 0 T :=
-  have hb0 : grindingBits (3 - 1) = 0 := by decide
-  (readInv I (T := T) hT).bind' fun c₀ ↦
-    (readNInv I hT 1).bind' fun tail ↦
-      ((Spec.grindP (Pre := fun h ↦ tail.length = 1 ∧ I (commits h))
+  have hL : (if grindingBits (3 - 1) = 0 then T else 0) ≤ εmax := by
+    split_ifs with hb
+    · rwa [hb, pow_zero, one_mul] at hT
+    · exact zero_le
+  (readInv I hL).bind' fun c₀ ↦
+    (readNInv I hL 1).bind' fun tail ↦
+      (Spec.grindP (Pre := fun h ↦ tail.length = 1 ∧ I (commits h))
         (Post := fun _ h ↦ tail.length = 1 ∧ I (commits h)) (grindingBits (3 - 1))
-        (fun h₀ hp ↦ by simpa [Spec.grindEvs, hb0] using hp)
-        (T := T) (by simpa [hb0] using hT)).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl
-          (by simp [hb0]) le_rfl).bind' fun _ ↦
+        (fun h₀ hp ↦ by unfold Spec.grindEvs; split <;> simpa using hp) hT).bind' fun _ ↦
       (Spec.ret (c₀ :: (σ + sumE tail) :: tail)).mono
         (fun h hI ↦ ⟨by
           obtain ⟨hl, -⟩ := hI

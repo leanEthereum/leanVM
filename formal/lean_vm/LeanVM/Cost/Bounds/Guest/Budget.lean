@@ -301,13 +301,13 @@ theorem guestDecoderPriceAt_le_budget_add {M κ steps : ℕ} (hκ : κ ≤ 30) (
     _ ≤ _ := by
       have hκ' : (74 * κ + 121) * 2 ^ κ ≤ (70 * κ + 374) * 2 ^ κ :=
         Nat.mul_le_mul_right _ (by omega)
-      have h0 : 3590181 * (1193 * lg + 8086) ≤ 2 ^ 37 * lg + 2 ^ 37 * 16 - 3017977468 - 17940 -
+      have h0 : 3655294 * (1193 * lg + 8086) ≤ 2 ^ 37 * lg + 2 ^ 37 * 16 - 3086979549 - 17940 -
           23146593 - (74 * 19 + 121) * 2 ^ 19 - 42 - 39 := by omega
       unfold guestDecoderAddressTablesPrice guestDecoderWitnessPriceAt
         guestDecoderFrameLookupCountAt
       rw [Nat.mul_comm _ (steps + 1)]
-      have e1 : (3590181 + 8 * M) * (1193 * lg + 8086) =
-          3590181 * (1193 * lg + 8086) + (9544 * lg + 64688) * M := by ring
+      have e1 : (3655294 + 8 * M) * (1193 * lg + 8086) =
+          3655294 * (1193 * lg + 8086) + (9544 * lg + 64688) * M := by ring
       have e2 : (6478922 + 9544 * lg) * M = 6414234 * M + (9544 * lg + 64688) * M := by ring
       rw [e1, e2]
       omega

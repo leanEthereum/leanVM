@@ -89,8 +89,7 @@ theorem squeezeN_emp : ∀ (n : ℕ) (c : List E), ((⟨c, []⟩ : Fs).squeezeN 
   | n + 1, c => squeezeN_emp n (capOf (Fs.perm ⟨c, []⟩))
 
 theorem grindingBits_ne {n : ℕ} (h : 9 ≤ n) : grindingBits n ≠ 0 := by
-  have : 3 ≤ Nat.log2 (n - 1) := (Nat.le_log2 (by omega)).2 (show 2 ^ 3 ≤ n - 1 by norm_num; omega)
-  have e : (128 - securityBits) = 3 := rfl
+  have e : (128 - securityBits) = 0 := rfl
   unfold grindingBits
   split <;> omega
 
@@ -226,7 +225,7 @@ theorem lk2Ok_nat {layout : Layout} {r : ℕ} {link : LinkEnd} {rest : List E}
   have hrT : ∀ rd, HoldsWords rd x.Wo → ReadsAt rd (ptrAt x.sI) T := fun rd hW => by
     have := VsC.readsAt_drop (m := 13) (hrd rd hW)
     rwa [hb18, htl] at this
-  have hlI : L.wsI.length = 2 * x.wdS := by rw [hL.lenI, hwd]; simp [natRoundLen]; ring
+  have hlI : L.wsI.length = 3 * x.wdS := by rw [hL.lenI, hwd]; simp [natRoundLen]; ring
   have hTl : T.length = L.wsI.length + 1 + L.wsR.length + L.wsC.length + L.msg.length + tl.length := by
     simp [hT]; omega
   have hlM := hL.lenM
@@ -505,7 +504,7 @@ set_option maxRecDepth 100000 in
 set_option maxHeartbeats 1000000 in
 /-- **(G2)** The `KECCAK` of window `13` writes the native capacity after `m1`. -/
 theorem VsCtx.g2_of {rest : List E} (hw : x.c.proof.stream.drop 12 = L.words x.lay ++ rest)
-    (hbits : L.bits x.lay ≠ 0) (hwd : L.chunks.width ≠ 0) (hlI : L.wsI.length = L.chunks.width * natRoundLen 1 0)
+    (hbits : L.bits x.lay ≠ 0) (hwd : L.chunks.width ≠ 0) (hlI : L.wsI.length = L.chunks.width * natRoundLen 1 1)
     (hret : CausalRule x.ret) (hb18 : x.bw.getD 18 [] = padStream x.c.proof.stream)
     (hrd0 : ReadsAt x.rd0 (ptrAt (x.base 18)) (x.bw.getD 18 []))
     (r767 : ∀ j < 7, ∀ σ, x.ret (767 + j) σ = (chainLast ⟨[], 0, 0⟩ (x.natLI L)).cells.getD j 0) :

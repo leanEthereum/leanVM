@@ -163,12 +163,12 @@ theorem stLoops_okA {al : String → Bool} {D : Ref → RefD} : ∀ c ∈ stLoop
   intro c hc
   simp only [stLoops, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl | rfl | rfl | rfl | rfl
-  · exact lr_stOk (nt := 1) (bits := 0) (main := name% «link_rounds__L1_L0») (by decide) rfl rfl
-  · exact lr_stOk (nt := 6) (bits := 0) (main := name% «link_rounds__L6_L0») (by decide) rfl rfl
-  · exact lr_stOk (nt := 7) (bits := 0) (main := name% «link_rounds__L7_L0») (by decide) rfl rfl
-  · exact lr_stOk (nt := 8) (bits := 1) (main := name% «link_rounds__L8_L1») (by decide) rfl rfl
-  · exact lr_stOk (nt := 9) (bits := 1) (main := name% «link_rounds__L9_L1») (by decide) rfl rfl
-  · exact lr_stOk (nt := 10) (bits := 1) (main := name% «link_rounds__L10_L1») (by decide) rfl rfl
+  · exact lr_stOk (nt := 1) (bits := 1) (main := name% «link_rounds__L1_L1») (by decide) rfl rfl
+  · exact lr_stOk (nt := 6) (bits := 3) (main := name% «link_rounds__L6_L3») (by decide) rfl rfl
+  · exact lr_stOk (nt := 7) (bits := 3) (main := name% «link_rounds__L7_L3») (by decide) rfl rfl
+  · exact lr_stOk (nt := 8) (bits := 4) (main := name% «link_rounds__L8_L4») (by decide) rfl rfl
+  · exact lr_stOk (nt := 9) (bits := 4) (main := name% «link_rounds__L9_L4») (by decide) rfl rfl
+  · exact lr_stOk (nt := 10) (bits := 4) (main := name% «link_rounds__L10_L4») (by decide) rfl rfl
 
 /-- **Its family** (`lr_retCur`), aligned. -/
 theorem fams_okA {al : String → Bool} {D : Ref → RefD} : ∀ c ∈ fams, OwnOkA al D c := by

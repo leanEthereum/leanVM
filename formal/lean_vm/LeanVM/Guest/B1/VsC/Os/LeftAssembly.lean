@@ -157,7 +157,7 @@ theorem osKidsAt_of_post (al : String → Bool) (k : ℕ) (hk : 11 ≤ k) (hr1 :
     (osLoadCells CC c ic it xs) (osPre ic it xs) (fun i h => Or.inl h) hRb hRS (fun _ h => h) cs hch
     (fun rd => HoldsWords rd (osWords CC c (HA).own (osWq al CC fun l => osLpC al CC l (cs l)))) (fun _ => False)
     (fun _ h => h) hv h0 hS0 _ le_rfl f1 (fun c' hc' => hcall c' (by rw [hcl]; exact List.mem_append_left _ hc'))
-  obtain ⟨e, heT, hT⟩ := hR.kidsAtF_tailB (cur := ptrAt ic) (tabs := ptrAt it) al k σ0 rd0 c
+  obtain ⟨e, heT, hT⟩ := hR.kidsAtF_tailB (cur := ptrAt ic) (tabs := ptrAt it) al k hk σ0 rd0 c
     (fun i => R i ∨ ownData B2C.cert fp c (openName (minOpenLog + (μ - minOpenLog))) (allocs σ0 (ESS σ0)) (ESS σ0) i)
     (osLoadCells CC c ic it xs) (osPre ic it xs) hRb hRS (fun _ h => h)
     (fun rd => HoldsWords rd (osWords CC c (HA).own (osWq al CC fun l => osLpC al CC l (cs l)))) (fun _ => False)

@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.VsC.RoundsSpecA
 
-  `link_rounds__L{1,6,7}_L0` complete placed.
+  `link_rounds` complete placed from its loop's and its last arms'.
 -/
 
 module
@@ -11,13 +11,14 @@ public import LeanVM.Guest.B1.VsC.TerminalA
 import LeanVM.Guest.CoreRef
 
 /-!
-# `link_rounds` with no grind, placed
+# `link_rounds`, placed
 
 The loop's and last arms' hypotheses of `lr_main_placed` with no grind: `lrLoopA0` (from
 `lrL_callAtA0`), `lrLastA_placed0` (`k ≥ 1`, from `lrl_placed0`, its cursors located by `CurChain`,
-vacuous without it), `lrLastA_copy0` (`k = 0`, the record copied, by `callAtA_leaf0`). Then the three
-specializations with no grind: `link_rounds_L1_L0_completeA`, `link_rounds_L6_L0_completeA`,
-`link_rounds_L7_L0_completeA`.
+vacuous without it); and at any grind `lrLastA_copy0` (`k = 0`, the record copied, by
+`callAtA_leaf0`). Every deployed specialization grinds (`1` bit at the index side, `3` or `4` at the
+row sides): `link_rounds_L{nt}_L{b}_completeA_of` from its loop's and last arms' completeness, which
+`RoundsSpecA1.lean` proves at a grind (`LinkGrindLeft`).
 -/
 
 namespace LeanVM.Guest.B1.VsC
@@ -77,261 +78,219 @@ theorem lrLastA_copy0 {kd nt bits : ℕ} {name : String} {f : Fn} (hpure : coreP
 /-! ## The specializations -/
 
 set_option maxRecDepth 100000 in
-theorem lrLChecks0_L1 : lrLChecks0 1 "__loop0_link_rounds__L1_L0" = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem lrl_L1_L0_L1_checks :
-    lrlChecks (lrLastBody 1 0 1) = true ∧ leafB (lrLastBody 1 0 1) = true := ⟨by decide +kernel, by decide +kernel⟩
-
-set_option maxRecDepth 100000 in
-theorem lrl_L1_L0_L2_checks :
-    lrlChecks (lrLastBody 1 0 2) = true ∧ leafB (lrLastBody 1 0 2) = true := ⟨by decide +kernel, by decide +kernel⟩
-
-set_option maxRecDepth 100000 in
-theorem lrl_L1_L0_L3_checks :
-    lrlChecks (lrLastBody 1 0 3) = true ∧ leafB (lrLastBody 1 0 3) = true := ⟨by decide +kernel, by decide +kernel⟩
-
-set_option maxRecDepth 100000 in
-theorem lrl_L1_L0_L0_pure : coreProgram.PureIn ["link_rounds_last__L1_L0_L0"] := by
+theorem lrl_L1_L1_L0_pure : coreProgram.PureIn ["link_rounds_last__L1_L1_L0"] := by
   intro g hg fn hf
   simp only [List.mem_singleton] at hg
   subst hg
-  rw [coreProgram_find?_at (j := idx% «link_rounds_last__L1_L0_L0») rfl] at hf
+  rw [coreProgram_find?_at (j := idx% «link_rounds_last__L1_L1_L0») rfl] at hf
   obtain rfl := Option.some.inj hf
   decide +kernel
 
 set_option maxRecDepth 100000 in
-/-- **`link_rounds__L1_L0` completes placed.** -/
-theorem link_rounds_L1_L0_completeA (k : ℕ) :
-    LinkRoundsCompleteAE fs al cert k 1 0 "link_rounds__L1_L0" (fun c e => FsSmall fs → e ≤ c + 2 ^ 21) := by
-  refine lr_main_placed (by norm_num) (coreProgram_find?_at (j := idx% «link_rounds__L1_L0») rfl) (by decide +kernel)
-    rfl lrMain_L1_L0_body rfl (coreProgram_find?_at (j := idx% «link_rounds__L1_L0_loop0») rfl) rfl
-    (lrLoopA0 (by norm_num) (by norm_num) (coreProgram_find?_at (j := idx% «link_rounds__L1_L0_loop0») rfl)
-      (by decide +kernel) rfl lrLoop_L1_L0_body lrLChecks0_L1) fun r hr => ?_
-  interval_cases r
-  · exact lrLastA_copy0 lrl_L1_L0_L0_pure (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L0_L0») rfl)
-      (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (lrl_L1_L0_L0_complete k)
-  · exact lrLastA_placed0 (by norm_num) (by norm_num) (by norm_num)
-      (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L0_L1») rfl) (by decide +kernel) rfl lrl_L1_L0_L1_body
-      lrl_L1_L0_L1_checks.1 lrl_L1_L0_L1_checks.2
-  · exact lrLastA_placed0 (by norm_num) (by norm_num) (by norm_num)
-      (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L0_L2») rfl) (by decide +kernel) rfl lrl_L1_L0_L2_body
-      lrl_L1_L0_L2_checks.1 lrl_L1_L0_L2_checks.2
-  · exact lrLastA_placed0 (by norm_num) (by norm_num) (by norm_num)
-      (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L0_L3») rfl) (by decide +kernel) rfl lrl_L1_L0_L3_body
-      lrl_L1_L0_L3_checks.1 lrl_L1_L0_L3_checks.2
-
-set_option maxRecDepth 100000 in
-theorem lrLChecks0_L6 : lrLChecks0 6 "__loop0_link_rounds__L6_L0" = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem lrl_L6_L0_L1_checks :
-    lrlChecks (lrLastBody 6 0 1) = true ∧ leafB (lrLastBody 6 0 1) = true := ⟨by decide +kernel, by decide +kernel⟩
-
-set_option maxRecDepth 100000 in
-theorem lrl_L6_L0_L2_checks :
-    lrlChecks (lrLastBody 6 0 2) = true ∧ leafB (lrLastBody 6 0 2) = true := ⟨by decide +kernel, by decide +kernel⟩
-
-set_option maxRecDepth 100000 in
-theorem lrl_L6_L0_L3_checks :
-    lrlChecks (lrLastBody 6 0 3) = true ∧ leafB (lrLastBody 6 0 3) = true := ⟨by decide +kernel, by decide +kernel⟩
-
-set_option maxRecDepth 100000 in
-theorem lrl_L6_L0_L0_pure : coreProgram.PureIn ["link_rounds_last__L6_L0_L0"] := by
-  intro g hg fn hf
-  simp only [List.mem_singleton] at hg
-  subst hg
-  rw [coreProgram_find?_at (j := idx% «link_rounds_last__L6_L0_L0») rfl] at hf
-  obtain rfl := Option.some.inj hf
-  decide +kernel
-
-set_option maxRecDepth 100000 in
-/-- **`link_rounds__L6_L0` completes placed.** -/
-theorem link_rounds_L6_L0_completeA (k : ℕ) :
-    LinkRoundsCompleteAE fs al cert k 6 0 "link_rounds__L6_L0" (fun c e => FsSmall fs → e ≤ c + 2 ^ 21) := by
-  refine lr_main_placed (by norm_num) (coreProgram_find?_at (j := idx% «link_rounds__L6_L0») rfl) (by decide +kernel)
-    rfl lrMain_L6_L0_body rfl (coreProgram_find?_at (j := idx% «link_rounds__L6_L0_loop0») rfl) rfl
-    (lrLoopA0 (by norm_num) (by norm_num) (coreProgram_find?_at (j := idx% «link_rounds__L6_L0_loop0») rfl)
-      (by decide +kernel) rfl lrLoop_L6_L0_body lrLChecks0_L6) fun r hr => ?_
-  interval_cases r
-  · exact lrLastA_copy0 lrl_L6_L0_L0_pure (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L0_L0») rfl)
-      (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (lrl_L6_L0_L0_complete k)
-  · exact lrLastA_placed0 (by norm_num) (by norm_num) (by norm_num)
-      (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L0_L1») rfl) (by decide +kernel) rfl lrl_L6_L0_L1_body
-      lrl_L6_L0_L1_checks.1 lrl_L6_L0_L1_checks.2
-  · exact lrLastA_placed0 (by norm_num) (by norm_num) (by norm_num)
-      (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L0_L2») rfl) (by decide +kernel) rfl lrl_L6_L0_L2_body
-      lrl_L6_L0_L2_checks.1 lrl_L6_L0_L2_checks.2
-  · exact lrLastA_placed0 (by norm_num) (by norm_num) (by norm_num)
-      (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L0_L3») rfl) (by decide +kernel) rfl lrl_L6_L0_L3_body
-      lrl_L6_L0_L3_checks.1 lrl_L6_L0_L3_checks.2
-
-set_option maxRecDepth 100000 in
-theorem lrLChecks0_L7 : lrLChecks0 7 "__loop0_link_rounds__L7_L0" = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem lrl_L7_L0_L1_checks :
-    lrlChecks (lrLastBody 7 0 1) = true ∧ leafB (lrLastBody 7 0 1) = true := ⟨by decide +kernel, by decide +kernel⟩
-
-set_option maxRecDepth 100000 in
-theorem lrl_L7_L0_L2_checks :
-    lrlChecks (lrLastBody 7 0 2) = true ∧ leafB (lrLastBody 7 0 2) = true := ⟨by decide +kernel, by decide +kernel⟩
-
-set_option maxRecDepth 100000 in
-theorem lrl_L7_L0_L3_checks :
-    lrlChecks (lrLastBody 7 0 3) = true ∧ leafB (lrLastBody 7 0 3) = true := ⟨by decide +kernel, by decide +kernel⟩
-
-set_option maxRecDepth 100000 in
-theorem lrl_L7_L0_L0_pure : coreProgram.PureIn ["link_rounds_last__L7_L0_L0"] := by
-  intro g hg fn hf
-  simp only [List.mem_singleton] at hg
-  subst hg
-  rw [coreProgram_find?_at (j := idx% «link_rounds_last__L7_L0_L0») rfl] at hf
-  obtain rfl := Option.some.inj hf
-  decide +kernel
-
-set_option maxRecDepth 100000 in
-/-- **`link_rounds__L7_L0` completes placed.** -/
-theorem link_rounds_L7_L0_completeA (k : ℕ) :
-    LinkRoundsCompleteAE fs al cert k 7 0 "link_rounds__L7_L0" (fun c e => FsSmall fs → e ≤ c + 2 ^ 21) := by
-  refine lr_main_placed (by norm_num) (coreProgram_find?_at (j := idx% «link_rounds__L7_L0») rfl) (by decide +kernel)
-    rfl lrMain_L7_L0_body rfl (coreProgram_find?_at (j := idx% «link_rounds__L7_L0_loop0») rfl) rfl
-    (lrLoopA0 (by norm_num) (by norm_num) (coreProgram_find?_at (j := idx% «link_rounds__L7_L0_loop0») rfl)
-      (by decide +kernel) rfl lrLoop_L7_L0_body lrLChecks0_L7) fun r hr => ?_
-  interval_cases r
-  · exact lrLastA_copy0 lrl_L7_L0_L0_pure (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L0_L0») rfl)
-      (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (lrl_L7_L0_L0_complete k)
-  · exact lrLastA_placed0 (by norm_num) (by norm_num) (by norm_num)
-      (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L0_L1») rfl) (by decide +kernel) rfl lrl_L7_L0_L1_body
-      lrl_L7_L0_L1_checks.1 lrl_L7_L0_L1_checks.2
-  · exact lrLastA_placed0 (by norm_num) (by norm_num) (by norm_num)
-      (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L0_L2») rfl) (by decide +kernel) rfl lrl_L7_L0_L2_body
-      lrl_L7_L0_L2_checks.1 lrl_L7_L0_L2_checks.2
-  · exact lrLastA_placed0 (by norm_num) (by norm_num) (by norm_num)
-      (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L0_L3») rfl) (by decide +kernel) rfl lrl_L7_L0_L3_body
-      lrl_L7_L0_L3_checks.1 lrl_L7_L0_L3_checks.2
-
-set_option maxRecDepth 100000 in
-theorem lrl_L8_L1_L0_pure : coreProgram.PureIn ["link_rounds_last__L8_L1_L0"] := by
-  intro g hg fn hf
-  simp only [List.mem_singleton] at hg
-  subst hg
-  rw [coreProgram_find?_at (j := idx% «link_rounds_last__L8_L1_L0») rfl] at hf
-  obtain rfl := Option.some.inj hf
-  decide +kernel
-
-set_option maxRecDepth 100000 in
-/-- **`link_rounds__L8_L1` completes placed** from its loop's and its last arms' with rounds (the
+/-- **`link_rounds__L1_L1` completes placed** from its loop's and its last arms' with rounds (the
 record copy is proved). -/
-theorem link_rounds_L8_L1_completeA_of (k : ℕ)
-    (hloop : LrLoopA fs al cert k 8 1 "__loop0_link_rounds__L8_L1")
-    (h1 : LrLastA fs al cert k 8 1 "link_rounds_last__L8_L1_L1" 1)
-    (h2 : LrLastA fs al cert k 8 1 "link_rounds_last__L8_L1_L2" 2)
-    (h3 : LrLastA fs al cert k 8 1 "link_rounds_last__L8_L1_L3" 3) :
-    LinkRoundsCompleteAE fs al cert k 8 1 "link_rounds__L8_L1" (fun c e => FsSmall fs → e ≤ c + 2 ^ 21) := by
-  refine lr_main_placed (by norm_num) (coreProgram_find?_at (j := idx% «link_rounds__L8_L1») rfl) (by decide +kernel)
-    rfl lrMain_L8_L1_body rfl (coreProgram_find?_at (j := idx% «link_rounds__L8_L1_loop0») rfl) rfl hloop
+theorem link_rounds_L1_L1_completeA_of (k : ℕ)
+    (hloop : LrLoopA fs al cert k 1 1 "__loop0_link_rounds__L1_L1")
+    (h1 : LrLastA fs al cert k 1 1 "link_rounds_last__L1_L1_L1" 1)
+    (h2 : LrLastA fs al cert k 1 1 "link_rounds_last__L1_L1_L2" 2)
+    (h3 : LrLastA fs al cert k 1 1 "link_rounds_last__L1_L1_L3" 3) :
+    LinkRoundsCompleteAE fs al cert k 1 1 "link_rounds__L1_L1" (fun c e => FsSmall fs → e ≤ c + 2 ^ 21) := by
+  refine lr_main_placed (by norm_num) (coreProgram_find?_at (j := idx% «link_rounds__L1_L1») rfl) (by decide +kernel)
+    rfl lrMain_L1_L1_body rfl (coreProgram_find?_at (j := idx% «link_rounds__L1_L1_loop0») rfl) rfl hloop
     fun r hr => ?_
   interval_cases r
-  · exact lrLastA_copy0 lrl_L8_L1_L0_pure (coreProgram_find?_at (j := idx% «link_rounds_last__L8_L1_L0») rfl)
-      (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (lrl_L8_L1_L0_complete k)
+  · exact lrLastA_copy0 lrl_L1_L1_L0_pure (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L1_L0») rfl)
+      (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (lrl_L1_L1_L0_complete k)
   · exact h1
   · exact h2
   · exact h3
 
 set_option maxRecDepth 100000 in
-theorem lrl_L9_L1_L0_pure : coreProgram.PureIn ["link_rounds_last__L9_L1_L0"] := by
+theorem lrl_L6_L3_L0_pure : coreProgram.PureIn ["link_rounds_last__L6_L3_L0"] := by
   intro g hg fn hf
   simp only [List.mem_singleton] at hg
   subst hg
-  rw [coreProgram_find?_at (j := idx% «link_rounds_last__L9_L1_L0») rfl] at hf
+  rw [coreProgram_find?_at (j := idx% «link_rounds_last__L6_L3_L0») rfl] at hf
   obtain rfl := Option.some.inj hf
   decide +kernel
 
 set_option maxRecDepth 100000 in
-/-- **`link_rounds__L9_L1` completes placed** from its loop's and its last arms' with rounds (the
+/-- **`link_rounds__L6_L3` completes placed** from its loop's and its last arms' with rounds (the
 record copy is proved). -/
-theorem link_rounds_L9_L1_completeA_of (k : ℕ)
-    (hloop : LrLoopA fs al cert k 9 1 "__loop0_link_rounds__L9_L1")
-    (h1 : LrLastA fs al cert k 9 1 "link_rounds_last__L9_L1_L1" 1)
-    (h2 : LrLastA fs al cert k 9 1 "link_rounds_last__L9_L1_L2" 2)
-    (h3 : LrLastA fs al cert k 9 1 "link_rounds_last__L9_L1_L3" 3) :
-    LinkRoundsCompleteAE fs al cert k 9 1 "link_rounds__L9_L1" (fun c e => FsSmall fs → e ≤ c + 2 ^ 21) := by
-  refine lr_main_placed (by norm_num) (coreProgram_find?_at (j := idx% «link_rounds__L9_L1») rfl) (by decide +kernel)
-    rfl lrMain_L9_L1_body rfl (coreProgram_find?_at (j := idx% «link_rounds__L9_L1_loop0») rfl) rfl hloop
+theorem link_rounds_L6_L3_completeA_of (k : ℕ)
+    (hloop : LrLoopA fs al cert k 6 3 "__loop0_link_rounds__L6_L3")
+    (h1 : LrLastA fs al cert k 6 3 "link_rounds_last__L6_L3_L1" 1)
+    (h2 : LrLastA fs al cert k 6 3 "link_rounds_last__L6_L3_L2" 2)
+    (h3 : LrLastA fs al cert k 6 3 "link_rounds_last__L6_L3_L3" 3) :
+    LinkRoundsCompleteAE fs al cert k 6 3 "link_rounds__L6_L3" (fun c e => FsSmall fs → e ≤ c + 2 ^ 21) := by
+  refine lr_main_placed (by norm_num) (coreProgram_find?_at (j := idx% «link_rounds__L6_L3») rfl) (by decide +kernel)
+    rfl lrMain_L6_L3_body rfl (coreProgram_find?_at (j := idx% «link_rounds__L6_L3_loop0») rfl) rfl hloop
     fun r hr => ?_
   interval_cases r
-  · exact lrLastA_copy0 lrl_L9_L1_L0_pure (coreProgram_find?_at (j := idx% «link_rounds_last__L9_L1_L0») rfl)
-      (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (lrl_L9_L1_L0_complete k)
+  · exact lrLastA_copy0 lrl_L6_L3_L0_pure (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L3_L0») rfl)
+      (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (lrl_L6_L3_L0_complete k)
   · exact h1
   · exact h2
   · exact h3
 
 set_option maxRecDepth 100000 in
-theorem lrl_L10_L1_L0_pure : coreProgram.PureIn ["link_rounds_last__L10_L1_L0"] := by
+theorem lrl_L7_L3_L0_pure : coreProgram.PureIn ["link_rounds_last__L7_L3_L0"] := by
   intro g hg fn hf
   simp only [List.mem_singleton] at hg
   subst hg
-  rw [coreProgram_find?_at (j := idx% «link_rounds_last__L10_L1_L0») rfl] at hf
+  rw [coreProgram_find?_at (j := idx% «link_rounds_last__L7_L3_L0») rfl] at hf
   obtain rfl := Option.some.inj hf
   decide +kernel
 
 set_option maxRecDepth 100000 in
-/-- **`link_rounds__L10_L1` completes placed** from its loop's and its last arms' with rounds (the
+/-- **`link_rounds__L7_L3` completes placed** from its loop's and its last arms' with rounds (the
 record copy is proved). -/
-theorem link_rounds_L10_L1_completeA_of (k : ℕ)
-    (hloop : LrLoopA fs al cert k 10 1 "__loop0_link_rounds__L10_L1")
-    (h1 : LrLastA fs al cert k 10 1 "link_rounds_last__L10_L1_L1" 1)
-    (h2 : LrLastA fs al cert k 10 1 "link_rounds_last__L10_L1_L2" 2)
-    (h3 : LrLastA fs al cert k 10 1 "link_rounds_last__L10_L1_L3" 3) :
-    LinkRoundsCompleteAE fs al cert k 10 1 "link_rounds__L10_L1" (fun c e => FsSmall fs → e ≤ c + 2 ^ 21) := by
-  refine lr_main_placed (by norm_num) (coreProgram_find?_at (j := idx% «link_rounds__L10_L1») rfl) (by decide +kernel)
-    rfl lrMain_L10_L1_body rfl (coreProgram_find?_at (j := idx% «link_rounds__L10_L1_loop0») rfl) rfl hloop
+theorem link_rounds_L7_L3_completeA_of (k : ℕ)
+    (hloop : LrLoopA fs al cert k 7 3 "__loop0_link_rounds__L7_L3")
+    (h1 : LrLastA fs al cert k 7 3 "link_rounds_last__L7_L3_L1" 1)
+    (h2 : LrLastA fs al cert k 7 3 "link_rounds_last__L7_L3_L2" 2)
+    (h3 : LrLastA fs al cert k 7 3 "link_rounds_last__L7_L3_L3" 3) :
+    LinkRoundsCompleteAE fs al cert k 7 3 "link_rounds__L7_L3" (fun c e => FsSmall fs → e ≤ c + 2 ^ 21) := by
+  refine lr_main_placed (by norm_num) (coreProgram_find?_at (j := idx% «link_rounds__L7_L3») rfl) (by decide +kernel)
+    rfl lrMain_L7_L3_body rfl (coreProgram_find?_at (j := idx% «link_rounds__L7_L3_loop0») rfl) rfl hloop
     fun r hr => ?_
   interval_cases r
-  · exact lrLastA_copy0 lrl_L10_L1_L0_pure (coreProgram_find?_at (j := idx% «link_rounds_last__L10_L1_L0») rfl)
-      (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (lrl_L10_L1_L0_complete k)
+  · exact lrLastA_copy0 lrl_L7_L3_L0_pure (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L3_L0») rfl)
+      (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (lrl_L7_L3_L0_complete k)
+  · exact h1
+  · exact h2
+  · exact h3
+
+set_option maxRecDepth 100000 in
+theorem lrl_L8_L4_L0_pure : coreProgram.PureIn ["link_rounds_last__L8_L4_L0"] := by
+  intro g hg fn hf
+  simp only [List.mem_singleton] at hg
+  subst hg
+  rw [coreProgram_find?_at (j := idx% «link_rounds_last__L8_L4_L0») rfl] at hf
+  obtain rfl := Option.some.inj hf
+  decide +kernel
+
+set_option maxRecDepth 100000 in
+/-- **`link_rounds__L8_L4` completes placed** from its loop's and its last arms' with rounds (the
+record copy is proved). -/
+theorem link_rounds_L8_L4_completeA_of (k : ℕ)
+    (hloop : LrLoopA fs al cert k 8 4 "__loop0_link_rounds__L8_L4")
+    (h1 : LrLastA fs al cert k 8 4 "link_rounds_last__L8_L4_L1" 1)
+    (h2 : LrLastA fs al cert k 8 4 "link_rounds_last__L8_L4_L2" 2)
+    (h3 : LrLastA fs al cert k 8 4 "link_rounds_last__L8_L4_L3" 3) :
+    LinkRoundsCompleteAE fs al cert k 8 4 "link_rounds__L8_L4" (fun c e => FsSmall fs → e ≤ c + 2 ^ 21) := by
+  refine lr_main_placed (by norm_num) (coreProgram_find?_at (j := idx% «link_rounds__L8_L4») rfl) (by decide +kernel)
+    rfl lrMain_L8_L4_body rfl (coreProgram_find?_at (j := idx% «link_rounds__L8_L4_loop0») rfl) rfl hloop
+    fun r hr => ?_
+  interval_cases r
+  · exact lrLastA_copy0 lrl_L8_L4_L0_pure (coreProgram_find?_at (j := idx% «link_rounds_last__L8_L4_L0») rfl)
+      (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (lrl_L8_L4_L0_complete k)
+  · exact h1
+  · exact h2
+  · exact h3
+
+set_option maxRecDepth 100000 in
+theorem lrl_L9_L4_L0_pure : coreProgram.PureIn ["link_rounds_last__L9_L4_L0"] := by
+  intro g hg fn hf
+  simp only [List.mem_singleton] at hg
+  subst hg
+  rw [coreProgram_find?_at (j := idx% «link_rounds_last__L9_L4_L0») rfl] at hf
+  obtain rfl := Option.some.inj hf
+  decide +kernel
+
+set_option maxRecDepth 100000 in
+/-- **`link_rounds__L9_L4` completes placed** from its loop's and its last arms' with rounds (the
+record copy is proved). -/
+theorem link_rounds_L9_L4_completeA_of (k : ℕ)
+    (hloop : LrLoopA fs al cert k 9 4 "__loop0_link_rounds__L9_L4")
+    (h1 : LrLastA fs al cert k 9 4 "link_rounds_last__L9_L4_L1" 1)
+    (h2 : LrLastA fs al cert k 9 4 "link_rounds_last__L9_L4_L2" 2)
+    (h3 : LrLastA fs al cert k 9 4 "link_rounds_last__L9_L4_L3" 3) :
+    LinkRoundsCompleteAE fs al cert k 9 4 "link_rounds__L9_L4" (fun c e => FsSmall fs → e ≤ c + 2 ^ 21) := by
+  refine lr_main_placed (by norm_num) (coreProgram_find?_at (j := idx% «link_rounds__L9_L4») rfl) (by decide +kernel)
+    rfl lrMain_L9_L4_body rfl (coreProgram_find?_at (j := idx% «link_rounds__L9_L4_loop0») rfl) rfl hloop
+    fun r hr => ?_
+  interval_cases r
+  · exact lrLastA_copy0 lrl_L9_L4_L0_pure (coreProgram_find?_at (j := idx% «link_rounds_last__L9_L4_L0») rfl)
+      (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (lrl_L9_L4_L0_complete k)
+  · exact h1
+  · exact h2
+  · exact h3
+
+set_option maxRecDepth 100000 in
+theorem lrl_L10_L4_L0_pure : coreProgram.PureIn ["link_rounds_last__L10_L4_L0"] := by
+  intro g hg fn hf
+  simp only [List.mem_singleton] at hg
+  subst hg
+  rw [coreProgram_find?_at (j := idx% «link_rounds_last__L10_L4_L0») rfl] at hf
+  obtain rfl := Option.some.inj hf
+  decide +kernel
+
+set_option maxRecDepth 100000 in
+/-- **`link_rounds__L10_L4` completes placed** from its loop's and its last arms' with rounds (the
+record copy is proved). -/
+theorem link_rounds_L10_L4_completeA_of (k : ℕ)
+    (hloop : LrLoopA fs al cert k 10 4 "__loop0_link_rounds__L10_L4")
+    (h1 : LrLastA fs al cert k 10 4 "link_rounds_last__L10_L4_L1" 1)
+    (h2 : LrLastA fs al cert k 10 4 "link_rounds_last__L10_L4_L2" 2)
+    (h3 : LrLastA fs al cert k 10 4 "link_rounds_last__L10_L4_L3" 3) :
+    LinkRoundsCompleteAE fs al cert k 10 4 "link_rounds__L10_L4" (fun c e => FsSmall fs → e ≤ c + 2 ^ 21) := by
+  refine lr_main_placed (by norm_num) (coreProgram_find?_at (j := idx% «link_rounds__L10_L4») rfl) (by decide +kernel)
+    rfl lrMain_L10_L4_body rfl (coreProgram_find?_at (j := idx% «link_rounds__L10_L4_loop0») rfl) rfl hloop
+    fun r hr => ?_
+  interval_cases r
+  · exact lrLastA_copy0 lrl_L10_L4_L0_pure (coreProgram_find?_at (j := idx% «link_rounds_last__L10_L4_L0») rfl)
+      (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (lrl_L10_L4_L0_complete k)
   · exact h1
   · exact h2
   · exact h3
 
 /-! ## The link callees -/
 
-/-- **What is left of the link callees**: `link_rounds`' loop helpers and its last arms with rounds
-at one bit of grind (`nt = 8, 9, 10`). -/
+/-- **What is left of the link callees**: `link_rounds`' loop helpers and its last arms with rounds,
+each grinding (`1` bit at the index side, `3` or `4` at the row sides). -/
 structure LinkGrindLeft (fs : String → ℕ) (al : String → Bool) (cert : String → V → ℕ) (k : ℕ) : Prop where
-  loop_L8 : LrLoopA fs al cert k 8 1 "__loop0_link_rounds__L8_L1"
-  last_L8_L1 : LrLastA fs al cert k 8 1 "link_rounds_last__L8_L1_L1" 1
-  last_L8_L2 : LrLastA fs al cert k 8 1 "link_rounds_last__L8_L1_L2" 2
-  last_L8_L3 : LrLastA fs al cert k 8 1 "link_rounds_last__L8_L1_L3" 3
-  loop_L9 : LrLoopA fs al cert k 9 1 "__loop0_link_rounds__L9_L1"
-  last_L9_L1 : LrLastA fs al cert k 9 1 "link_rounds_last__L9_L1_L1" 1
-  last_L9_L2 : LrLastA fs al cert k 9 1 "link_rounds_last__L9_L1_L2" 2
-  last_L9_L3 : LrLastA fs al cert k 9 1 "link_rounds_last__L9_L1_L3" 3
-  loop_L10 : LrLoopA fs al cert k 10 1 "__loop0_link_rounds__L10_L1"
-  last_L10_L1 : LrLastA fs al cert k 10 1 "link_rounds_last__L10_L1_L1" 1
-  last_L10_L2 : LrLastA fs al cert k 10 1 "link_rounds_last__L10_L1_L2" 2
-  last_L10_L3 : LrLastA fs al cert k 10 1 "link_rounds_last__L10_L1_L3" 3
+  loop_L1_L1 : LrLoopA fs al cert k 1 1 "__loop0_link_rounds__L1_L1"
+  last_L1_L1_L1 : LrLastA fs al cert k 1 1 "link_rounds_last__L1_L1_L1" 1
+  last_L1_L1_L2 : LrLastA fs al cert k 1 1 "link_rounds_last__L1_L1_L2" 2
+  last_L1_L1_L3 : LrLastA fs al cert k 1 1 "link_rounds_last__L1_L1_L3" 3
+  loop_L6_L3 : LrLoopA fs al cert k 6 3 "__loop0_link_rounds__L6_L3"
+  last_L6_L3_L1 : LrLastA fs al cert k 6 3 "link_rounds_last__L6_L3_L1" 1
+  last_L6_L3_L2 : LrLastA fs al cert k 6 3 "link_rounds_last__L6_L3_L2" 2
+  last_L6_L3_L3 : LrLastA fs al cert k 6 3 "link_rounds_last__L6_L3_L3" 3
+  loop_L7_L3 : LrLoopA fs al cert k 7 3 "__loop0_link_rounds__L7_L3"
+  last_L7_L3_L1 : LrLastA fs al cert k 7 3 "link_rounds_last__L7_L3_L1" 1
+  last_L7_L3_L2 : LrLastA fs al cert k 7 3 "link_rounds_last__L7_L3_L2" 2
+  last_L7_L3_L3 : LrLastA fs al cert k 7 3 "link_rounds_last__L7_L3_L3" 3
+  loop_L8_L4 : LrLoopA fs al cert k 8 4 "__loop0_link_rounds__L8_L4"
+  last_L8_L4_L1 : LrLastA fs al cert k 8 4 "link_rounds_last__L8_L4_L1" 1
+  last_L8_L4_L2 : LrLastA fs al cert k 8 4 "link_rounds_last__L8_L4_L2" 2
+  last_L8_L4_L3 : LrLastA fs al cert k 8 4 "link_rounds_last__L8_L4_L3" 3
+  loop_L9_L4 : LrLoopA fs al cert k 9 4 "__loop0_link_rounds__L9_L4"
+  last_L9_L4_L1 : LrLastA fs al cert k 9 4 "link_rounds_last__L9_L4_L1" 1
+  last_L9_L4_L2 : LrLastA fs al cert k 9 4 "link_rounds_last__L9_L4_L2" 2
+  last_L9_L4_L3 : LrLastA fs al cert k 9 4 "link_rounds_last__L9_L4_L3" 3
+  loop_L10_L4 : LrLoopA fs al cert k 10 4 "__loop0_link_rounds__L10_L4"
+  last_L10_L4_L1 : LrLastA fs al cert k 10 4 "link_rounds_last__L10_L4_L1" 1
+  last_L10_L4_L2 : LrLastA fs al cert k 10 4 "link_rounds_last__L10_L4_L2" 2
+  last_L10_L4_L3 : LrLastA fs al cert k 10 4 "link_rounds_last__L10_L4_L3" 3
 
-/-- **The link callees `verify_sub` enters complete placed**, from what is left at one bit of grind. -/
+/-- **The link callees `verify_sub` enters complete placed**, from what is left. -/
 theorem vsLinkCalleesA_of (k : ℕ) (h : LinkGrindLeft fs al cert k) : VsLinkCalleesA fs al cert k :=
-  ⟨(link_rounds_L1_L0_completeA k).toA, (link_rounds_L6_L0_completeA k).toA, (link_rounds_L7_L0_completeA k).toA,
-    (link_rounds_L8_L1_completeA_of k h.loop_L8 h.last_L8_L1 h.last_L8_L2 h.last_L8_L3).toA,
-    (link_rounds_L9_L1_completeA_of k h.loop_L9 h.last_L9_L1 h.last_L9_L2 h.last_L9_L3).toA,
-    (link_rounds_L10_L1_completeA_of k h.loop_L10 h.last_L10_L1 h.last_L10_L2 h.last_L10_L3).toA,
+  ⟨(link_rounds_L1_L1_completeA_of k h.loop_L1_L1 h.last_L1_L1_L1 h.last_L1_L1_L2 h.last_L1_L1_L3).toA, (link_rounds_L6_L3_completeA_of k h.loop_L6_L3 h.last_L6_L3_L1 h.last_L6_L3_L2 h.last_L6_L3_L3).toA,
+    (link_rounds_L7_L3_completeA_of k h.loop_L7_L3 h.last_L7_L3_L1 h.last_L7_L3_L2 h.last_L7_L3_L3).toA, (link_rounds_L8_L4_completeA_of k h.loop_L8_L4 h.last_L8_L4_L1 h.last_L8_L4_L2 h.last_L8_L4_L3).toA,
+    (link_rounds_L9_L4_completeA_of k h.loop_L9_L4 h.last_L9_L4_L1 h.last_L9_L4_L2 h.last_L9_L4_L3).toA, (link_rounds_L10_L4_completeA_of k h.loop_L10_L4 h.last_L10_L4_L1 h.last_L10_L4_L2 h.last_L10_L4_L3).toA,
     (squeeze_packed_completeA k).toA, fun w h1 h2 => (link_terminal_completeA k w h1 h2).toA⟩
 
 /-- **The link callees `verify_sub` enters complete placed, their ends within `2^22` of their
-cursors**, from what is left at one bit of grind, every frame below `2^16`. -/
+cursors**, from what is left, every frame below `2^16`. -/
 theorem vsLinkCalleesAB_of (k : ℕ) (h : LinkGrindLeft fs al cert k) (hfs : FsSmall fs) :
     VsLinkCalleesAB fs al cert k :=
   have m : ∀ c e : ℕ, (FsSmall fs → e ≤ c + 2 ^ 21) → EndLe c 22 e := fun c e h' _ => by
     have := h' hfs; omega
-  ⟨(link_rounds_L1_L0_completeA k).mono m, (link_rounds_L6_L0_completeA k).mono m,
-    (link_rounds_L7_L0_completeA k).mono m,
-    (link_rounds_L8_L1_completeA_of k h.loop_L8 h.last_L8_L1 h.last_L8_L2 h.last_L8_L3).mono m,
-    (link_rounds_L9_L1_completeA_of k h.loop_L9 h.last_L9_L1 h.last_L9_L2 h.last_L9_L3).mono m,
-    (link_rounds_L10_L1_completeA_of k h.loop_L10 h.last_L10_L1 h.last_L10_L2 h.last_L10_L3).mono m,
+  ⟨(link_rounds_L1_L1_completeA_of k h.loop_L1_L1 h.last_L1_L1_L1 h.last_L1_L1_L2 h.last_L1_L1_L3).mono m, (link_rounds_L6_L3_completeA_of k h.loop_L6_L3 h.last_L6_L3_L1 h.last_L6_L3_L2 h.last_L6_L3_L3).mono m,
+    (link_rounds_L7_L3_completeA_of k h.loop_L7_L3 h.last_L7_L3_L1 h.last_L7_L3_L2 h.last_L7_L3_L3).mono m, (link_rounds_L8_L4_completeA_of k h.loop_L8_L4 h.last_L8_L4_L1 h.last_L8_L4_L2 h.last_L8_L4_L3).mono m,
+    (link_rounds_L9_L4_completeA_of k h.loop_L9_L4 h.last_L9_L4_L1 h.last_L9_L4_L2 h.last_L9_L4_L3).mono m, (link_rounds_L10_L4_completeA_of k h.loop_L10_L4 h.last_L10_L4_L1 h.last_L10_L4_L2 h.last_L10_L4_L3).mono m,
     (squeeze_packed_completeA k).mono m, fun w h1 h2 => (link_terminal_completeA k w h1 h2).mono m⟩
 
 end

@@ -125,7 +125,7 @@ theorem asPrice_le (N ℓ : ℕ) (lay : LayoutLite) (ρ : ℕ) (tr : WhirTrace)
   rw [e2]
   unfold headPrice finishPrice bytecodeWordsPrice bodyReplayPrice at *
   rw [transcriptIndexPrice_split]
-  have hwc : wordConst ≤ 70000000000000 := by unfold wordConst; norm_num
+  have hwc : wordConst ≤ 90000000000000 := by unfold wordConst; norm_num
   linarith
 
 end

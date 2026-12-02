@@ -7,9 +7,9 @@ import LeanVM.Guest.CoreRef
 /-!
 # `aggregate_claims`' callees, free
 
-Its four loops and the batching sumcheck have no witness hint in their subtrees and every computed
-hint pinned locally (kernel evaluation), so each completes where its relation holds
-(`callCompletes_free`).
+Its four loops have no witness hint in their subtrees and every computed hint pinned locally
+(kernel evaluation), so each completes where its relation holds (`callCompletes_free`). The
+batching sumcheck grinds each round, so its windows are hints of its own (`Agg/SumcheckC.lean`).
 -/
 
 namespace LeanVM.Guest.Complete
@@ -40,10 +40,6 @@ theorem agg_loop2_free : NoWitG name% «aggregate_claims_loop2» ∧ ExactFreeG 
 set_option maxRecDepth 100000 in
 theorem agg_loop3_free : NoWitG name% «aggregate_claims_loop3» ∧ ExactFreeG name% «aggregate_claims_loop3» :=
   free_of (by decide +kernel : freeAt name% «aggregate_claims_loop3» idx% «aggregate_claims_loop3» = true)
-
-set_option maxRecDepth 100000 in
-theorem agg_bs_free : NoWitG "batch_sumcheck__L25" ∧ ExactFreeG "batch_sumcheck__L25" :=
-  free_of (by decide +kernel : freeAt "batch_sumcheck__L25" idx% «batch_sumcheck__L25» = true)
 
 end
 end LeanVM.Guest.Complete

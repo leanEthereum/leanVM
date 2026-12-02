@@ -30,14 +30,15 @@ from the bit position's rounds on. Sections:
 * `prodT` (`Prod`): the product's 47 coefficients read and absorbed, and their projection, each
   coefficient times its reader (`KECCAK_PROJ_OUT`);
 * `checkT`: the projection plus `ι·κ` against the claim's value;
-* `sqT`: the grind of `3` bits and the squeeze of `s`; `rmfeBlockT` (`LayerRmfe`): the instance weights at `s`;
+* `sqT`: the grind of `6` bits and the squeeze of `s`; `rmfeBlockT` (`LayerRmfe`): the instance weights at `s`;
 * `hornerT`: the product at `s`;
 * `packT`: the pack rounds, two dispatches to `layer_rounds`;
-* `localRoundsT`, `tReadsT`: the eleven position rounds, `t`;
+* `localRoundsT`, `tReadsT`: the eleven position rounds, each with its grind of `2` bits, `t`;
 * `eqfT` (`EqFrame`): the lane weights of the local point;
 * `weightT`: the claim's weights at the local point (first: `lanesEqT`; later: `shiftsT` and
   `formT`, `keccak_shifts_eq` and `keccak_form`);
-* `tailT`: the final check, the squeeze of `β`, the next claim's record, and its weights where
+* `tailT`: the final check, the grind of `1` bit and the squeeze of `β`, the next claim's record,
+  and its weights where
   `ι` can flip (`lflipT`, `slice_weight`).
 -/
 
@@ -56,7 +57,7 @@ theorem holdsList_map_atoms (n : ℕ) (A : ℕ → Atom) : ∀ (next : Prop) (kr
     Stmt.HoldsList C rd σ ((List.range n).map fun i ↦ .atom (A i)) next kret ↔
       (∀ i < n, (A i).Holds rd σ) ∧ next := by
   induction n with
-  | zero => intro next kret; simp [Stmt.HoldsList]
+  | zero => intro next kret; simp
   | succ n ih =>
     intro next kret
     rw [List.range_succ, List.map_append, holdsList_append, ih]
@@ -246,18 +247,18 @@ def sqIns : ℕ → List V
 
 /-- The grind before `s` and its squeeze: the nonce read at the cursor's word `47`
 (`fs_absorb_nonce`), its permutation (outputs from `preOff first + 531`, after the full queue's at
-`first = 1`), `grind_check` of `3` bits inlined on its output `1` (`gcInlineT`, its own values from
+`first = 1`), `grind_check` of `6` bits inlined on its output `1` (`gcInlineT`, its own values from
 `preOff first + 544`), and `s` its output `0`, `preOff first + 531`. -/
 def sqT (first : ℕ) : List Stmt :=
   if first = 1 then
     [keccakA (sqIns 1) ((List.range 13).map fun k ↦ .n (530 + k))] ++ fsNonceT (.n (valf% «keccak_layer» "cursor@1")) 47 543 ++
       padRunT 546 ++
       [keccakA (permIns 1 [.n 544, .n 545] 547 (cap5 538)) ((List.range 13).map fun k ↦ .n (551 + k))] ++
-        gcInlineT 3 564 (.n 552) (.n (valf% «keccak_layer» "tabs"))
+        gcInlineT 6 564 (.n 552) (.n (valf% «keccak_layer» "tabs"))
   else
     fsNonceT (.n (valf% «keccak_layer» "cursor@1")) 47 528 ++
       [keccakA (sqIns 0) ((List.range 13).map fun k ↦ .n (531 + k))] ++
-        gcInlineT 3 544 (.n 532) (.n (valf% «keccak_layer» "tabs"))
+        gcInlineT 6 544 (.n 532) (.n (valf% «keccak_layer» "tabs"))
 
 /-- The product at `s`, Horner from the top coefficient `a 46`, from the value `b`. -/
 def hornerT (a : ℕ → ℕ) (s b : ℕ) : List Stmt :=
@@ -307,11 +308,11 @@ def packT (o : ℕ) : List Stmt :=
 
 /-- `t`'s three words. -/
 def tReadsT (o : ℕ) : List Stmt :=
-  fsNextT (.n (o + 802)) 33 (o + 1162) ++ fsNextT (.n (o + 802)) 34 (o + 1165) ++
-    fsNextT (.n (o + 802)) 35 (o + 1168)
+  fsNextT (.n (o + 802)) 44 (o + 1877) ++ fsNextT (.n (o + 802)) 45 (o + 1880) ++
+    fsNextT (.n (o + 802)) 46 (o + 1883)
 
 /-- The lane weights of the local point (`f_lanes[LANE_OFF + i]`). -/
-def laneW (o i : ℕ) : ℕ := eqfVal (o + 1171) 5 25 4 i
+def laneW (o i : ℕ) : ℕ := eqfVal (o + 1886) 5 25 4 i
 
 /-! ## The first claim's weight -/
 
@@ -506,22 +507,22 @@ def formAll (lp : V) (sh f : ℕ → ℕ) (B : ℕ) : List Stmt × ℕ × ℕ :=
 /-- The weight section. -/
 def weightT (first o : ℕ) : List Stmt :=
   if first = 1 then
-    .atom (.load (.n (o + 1240)) (.n (valf% «keccak_layer» "claim")) 3) :: lanesEqT (.n (o + 1240)) (.n (o + 809)) (laneW o)
-      (o + 1241)
+    .atom (.load (.n (o + 1955)) (.n (valf% «keccak_layer» "claim")) 3) :: lanesEqT (.n (o + 1955)) (.n (o + 809)) (laneW o)
+      (o + 1956)
   else
-    [.atom (.load (.n (o + 1240)) (.n (valf% «keccak_layer» "claim")) 3), .atom (.load (.n (o + 1241)) (.n (valf% «keccak_layer» "claim")) 4)] ++
-      shiftsT (.n (o + 1241)) (.n (o + 809)) (o + 1242) ++
-      (formAll (.n (o + 1240)) (shiftsV (o + 1242)) (laneW o) (shiftsEnd (o + 1242))).1
+    [.atom (.load (.n (o + 1955)) (.n (valf% «keccak_layer» "claim")) 3), .atom (.load (.n (o + 1956)) (.n (valf% «keccak_layer» "claim")) 4)] ++
+      shiftsT (.n (o + 1956)) (.n (o + 809)) (o + 1957) ++
+      (formAll (.n (o + 1955)) (shiftsV (o + 1957)) (laneW o) (shiftsEnd (o + 1957))).1
 
 /-- The weight's value. -/
 def weightVal (first o : ℕ) : ℕ :=
-  if first = 1 then o + 1350
-  else (formAll (.n (o + 1240)) (shiftsV (o + 1242)) (laneW o) (shiftsEnd (o + 1242))).2.2
+  if first = 1 then o + 2065
+  else (formAll (.n (o + 1955)) (shiftsV (o + 1957)) (laneW o) (shiftsEnd (o + 1957))).2.2
 
 /-- The value after the weight section. -/
 def weightEnd (first o : ℕ) : ℕ :=
-  if first = 1 then o + 1351
-  else (formAll (.n (o + 1240)) (shiftsV (o + 1242)) (laneW o) (shiftsEnd (o + 1242))).2.1
+  if first = 1 then o + 2066
+  else (formAll (.n (o + 1955)) (shiftsV (o + 1957)) (laneW o) (shiftsEnd (o + 1957))).2.1
 
 /-- The next claim's lanes: `f[x] + β (f[x - 1] + β f[x - 2])` in each row, from `B`. -/
 def lanesOutT (beta : ℕ) (f : ℕ → ℕ) (lp B : ℕ) : List Stmt :=
@@ -564,7 +565,7 @@ def lflipT (lp : V) (sl : ℕ → ℕ) (top top1 i b : ℕ) : List Stmt :=
             (.n (b + 5 + 4 * k)))]).flatten
 
 /-- The slice tree of the local point's first five coordinates, from `E0`. -/
-def sliceB (W : ℕ) : ℕ := W + 126
+def sliceB (W : ℕ) : ℕ := W + 191
 
 /-- The top coordinate, `top`; `top1 = 1 + top` at `+ 2`; the flips' buffer at `+ 3`. -/
 def topV (W : ℕ) : ℕ := eqfEnd 5 32 (sliceB W)
@@ -572,39 +573,41 @@ def topV (W : ℕ) : ℕ := eqfEnd 5 32 (sliceB W)
 /-- The flips, from `topV W + 4`, each `43` values; then their stores and the flips' pointer. -/
 def lflipsT (W : ℕ) : List Stmt :=
   ((List.range 7).map fun i ↦
-    lflipT (.n (W + 25)) (eqfVal (sliceB W) 5 32 4) (topV W) (topV W + 2) i (topV W + 4 + 43 * i) ++
+    lflipT (.n (W + 90)) (eqfVal (sliceB W) 5 32 4) (topV W) (topV W + 2) i (topV W + 4 + 43 * i) ++
       [.atom (.load (.n (topV W + 4 + 43 * i + 42)) (.n (topV W + 3)) i)]).flatten
 
-/-- The final check, the squeeze of `β`, the next claim's record, its flips, the return; `W` the
-first value, `wv` the weight's. -/
+/-- The final check, the grind and the squeeze of `β` (the nonce at the cursor's word `47`,
+`grind_check` of one bit inlined on the permutation's output `1`, its own values from `W + 22`), the
+next claim's record, its flips, the return; `W` the first value, `wv` the weight's. -/
 def tailT (o W wv : ℕ) : List Stmt :=
   [.atom (.copy (.n W) (.n wv)),
-    .atom (.mul (.n (W + 1)) (.n (o + 687)) (.n (o + 1162))),
-    .atom (.add (.n (W + 2)) (.n (o + 687)) (.n (o + 1165))),
-    .atom (.mul (.n (W + 3)) (.n (W + 2)) (.n (o + 1168))),
+    .atom (.mul (.n (W + 1)) (.n (o + 687)) (.n (o + 1877))),
+    .atom (.add (.n (W + 2)) (.n (o + 687)) (.n (o + 1880))),
+    .atom (.mul (.n (W + 3)) (.n (W + 2)) (.n (o + 1883))),
     .atom (.add (.n (W + 4)) (.n (W + 1)) (.n (W + 3))),
     .atom (.mul (.n (W + 5)) (.n W) (.n (W + 4))),
-    .atom (.assertEq (.n (W + 5)) (.n (o + 1161))),
-    .atom (.const (.n (W + 6)) (word 0 0)), .atom (.const (.n (W + 7)) (word 0 0)),
-    keccakA ([.n (o + 1163), .n (o + 1164), .n (o + 1166), .n (o + 1167), .n (o + 1169),
-      .n (o + 1170), .n (W + 6), .n (W + 7)] ++ cap5 (o + 1149))
-      ((List.range 13).map fun k ↦ .n (W + 8 + k))] ++
-  [.atom (.mul (.n (W + 21)) (.n (W + 8)) (.n (o + 1168))),
-    .atom (.add (.n (W + 22)) (.n (o + 1165)) (.n (W + 21))),
-    .atom (.mul (.n (W + 23)) (.n (W + 8)) (.n (W + 22))),
-    .atom (.add (.n (W + 24)) (.n (o + 1162)) (.n (W + 23))),
-    .atom (.load (.n (W + 24)) (.n (valf% «keccak_layer» "out")) 0), .atom (.load (.n (o + 781)) (.n (valf% «keccak_layer» "out")) 2),
-    .atom (.load (.n (o + 809)) (.n (valf% «keccak_layer» "out")) 4), .atom (.hint (.alloc (.n (W + 25)) 25))] ++
-  lanesOutT (W + 8) (laneW o) (W + 25) (W + 26) ++
-  [.atom (.load (.n (W + 25)) (.n (valf% «keccak_layer» "out")) 3)] ++
+    .atom (.assertEq (.n (W + 5)) (.n (o + 1876)))] ++
+  fsNonceT (.n (o + 802)) 47 (W + 6) ++
+  [keccakA ([.n (o + 1878), .n (o + 1879), .n (o + 1881), .n (o + 1882), .n (o + 1884),
+      .n (o + 1885), .n (W + 7), .n (W + 8)] ++ cap5 (o + 1800))
+      ((List.range 13).map fun k ↦ .n (W + 9 + k))] ++
+  gcInlineT 1 (W + 22) (.n (W + 10)) (.n (valf% «keccak_layer» "tabs")) ++
+  [.atom (.mul (.n (W + 86)) (.n (W + 9)) (.n (o + 1883))),
+    .atom (.add (.n (W + 87)) (.n (o + 1880)) (.n (W + 86))),
+    .atom (.mul (.n (W + 88)) (.n (W + 9)) (.n (W + 87))),
+    .atom (.add (.n (W + 89)) (.n (o + 1877)) (.n (W + 88))),
+    .atom (.load (.n (W + 89)) (.n (valf% «keccak_layer» "out")) 0), .atom (.load (.n (o + 781)) (.n (valf% «keccak_layer» "out")) 2),
+    .atom (.load (.n (o + 809)) (.n (valf% «keccak_layer» "out")) 4), .atom (.hint (.alloc (.n (W + 90)) 25))] ++
+  lanesOutT (W + 9) (laneW o) (W + 90) (W + 91) ++
+  [.atom (.load (.n (W + 90)) (.n (valf% «keccak_layer» "out")) 3)] ++
   eqfT (.n (o + 809)) 0 5 32 (sliceB W) ++
   [.atom (.load (.n (topV W)) (.n (o + 809)) 5), .atom (.const (.n (topV W + 1)) (word 1 0)),
     .atom (.add (.n (topV W + 2)) (.n (topV W + 1)) (.n (topV W))),
     .atom (.hint (.alloc (.n (topV W + 3)) 7))] ++
   lflipsT W ++
   [.atom (.load (.n (topV W + 3)) (.n (valf% «keccak_layer» "out")) 5)] ++
-  (List.range 5).map (fun j ↦ .atom (.copy (.n (topV W + 305 + j)) (.n (W + 16 + j)))) ++
-  [.atom (.const (.n (topV W + 310)) (word 68719476736 0)),
+  (List.range 5).map (fun j ↦ .atom (.copy (.n (topV W + 305 + j)) (.n (W + 17 + j)))) ++
+  [.atom (.const (.n (topV W + 310)) (word 281474976710656 0)),
     .atom (.mul (.n (topV W + 311)) (.n (o + 802)) (.n (topV W + 310))),
     .atom (.copy (.n (topV W + 312)) (.n (topV W + 311))),
     .ret [.n (topV W + 305), .n (topV W + 306), .n (topV W + 307), .n (topV W + 308),
@@ -619,8 +622,8 @@ def layerT (first : ℕ) : List Stmt :=
     hornerT (fun k ↦ ((prodTab first).getD k default).a) (preOff first + 531) (preOff first + 689) ++
     packT (preOff first) ++
     localRoundsT (.n (layOff first + 802)) (.n (layOff first + 809)) (.n (layOff first + 803))
-      (cap5 (layOff first + 804)) (layOff first + 810) 11 ++
-    tReadsT (layOff first) ++ eqfT (.n (layOff first + 809)) 6 5 25 (layOff first + 1171) ++
+      (.n (valf% «keccak_layer» "tabs")) (cap5 (layOff first + 804)) (layOff first + 810) 11 ++
+    tReadsT (layOff first) ++ eqfT (.n (layOff first + 809)) 6 5 25 (layOff first + 1886) ++
     weightT first (layOff first) ++
     tailT (layOff first) (weightEnd first (layOff first)) (weightVal first (layOff first))
 

@@ -91,12 +91,12 @@ def lrW (nt bits : ℕ) : ℕ := nt + 1 + if bits = 0 then 0 else 1
 
 /-- **`link_rounds`' specializations**: `n_tail`, `bits`, the function, its loop. -/
 def lrSpecs : List (ℕ × ℕ × String × String) :=
-  [(1, 0, name% «link_rounds__L1_L0», name% «link_rounds__L1_L0_loop0»),
-    (6, 0, name% «link_rounds__L6_L0», name% «link_rounds__L6_L0_loop0»),
-    (7, 0, name% «link_rounds__L7_L0», name% «link_rounds__L7_L0_loop0»),
-    (8, 1, name% «link_rounds__L8_L1», name% «link_rounds__L8_L1_loop0»),
-    (9, 1, name% «link_rounds__L9_L1», name% «link_rounds__L9_L1_loop0»),
-    (10, 1, name% «link_rounds__L10_L1», name% «link_rounds__L10_L1_loop0»)]
+  [(1, 1, name% «link_rounds__L1_L1», name% «link_rounds__L1_L1_loop0»),
+    (6, 3, name% «link_rounds__L6_L3», name% «link_rounds__L6_L3_loop0»),
+    (7, 3, name% «link_rounds__L7_L3», name% «link_rounds__L7_L3_loop0»),
+    (8, 4, name% «link_rounds__L8_L4», name% «link_rounds__L8_L4_loop0»),
+    (9, 4, name% «link_rounds__L9_L4», name% «link_rounds__L9_L4_loop0»),
+    (10, 4, name% «link_rounds__L10_L4», name% «link_rounds__L10_L4_loop0»)]
 
 /-- **What a specialization's facts are**: its loop's shape (`lrLoopBody`), its body (`lrMainBody`), its frame cells
 `7`, `10` holding `cursor`, `count_g`, its call of the loop at its site, the loop's callers. -/
@@ -116,56 +116,56 @@ end
 public section
 
 set_option maxRecDepth 100000 in
-theorem lrSpec_L1_L0 : LrSpec 1 0 name% «link_rounds__L1_L0» name% «link_rounds__L1_L0_loop0» :=
-  ⟨by decide, ⟨fn% «link_rounds__L1_L0_loop0», coreProgram_find?_at (j := idx% «link_rounds__L1_L0_loop0») rfl,
-    by decide +kernel, by decide +kernel, by decide +kernel, B1.Link.lrLoop_L1_L0_body⟩,
-    ⟨fn% «link_rounds__L1_L0», fn_idx% «link_rounds__L1_L0», _,
-      coreProgram_find?_at (j := idx% «link_rounds__L1_L0») rfl, by decide +kernel, B1.Link.lrMain_L1_L0_body,
+theorem lrSpec_L1_L1 : LrSpec 1 1 name% «link_rounds__L1_L1» name% «link_rounds__L1_L1_loop0» :=
+  ⟨by decide, ⟨fn% «link_rounds__L1_L1_loop0», coreProgram_find?_at (j := idx% «link_rounds__L1_L1_loop0») rfl,
+    by decide +kernel, by decide +kernel, by decide +kernel, B1.Link.lrLoop_L1_L1_body⟩,
+    ⟨fn% «link_rounds__L1_L1», fn_idx% «link_rounds__L1_L1», _,
+      coreProgram_find?_at (j := idx% «link_rounds__L1_L1») rfl, by decide +kernel, B1.Link.lrMain_L1_L1_body,
       by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
       by decide +kernel⟩, by decide +kernel⟩
 
 set_option maxRecDepth 100000 in
-theorem lrSpec_L6_L0 : LrSpec 6 0 name% «link_rounds__L6_L0» name% «link_rounds__L6_L0_loop0» :=
-  ⟨by decide, ⟨fn% «link_rounds__L6_L0_loop0», coreProgram_find?_at (j := idx% «link_rounds__L6_L0_loop0») rfl,
-    by decide +kernel, by decide +kernel, by decide +kernel, B1.Link.lrLoop_L6_L0_body⟩,
-    ⟨fn% «link_rounds__L6_L0», fn_idx% «link_rounds__L6_L0», _,
-      coreProgram_find?_at (j := idx% «link_rounds__L6_L0») rfl, by decide +kernel, B1.Link.lrMain_L6_L0_body,
+theorem lrSpec_L6_L3 : LrSpec 6 3 name% «link_rounds__L6_L3» name% «link_rounds__L6_L3_loop0» :=
+  ⟨by decide, ⟨fn% «link_rounds__L6_L3_loop0», coreProgram_find?_at (j := idx% «link_rounds__L6_L3_loop0») rfl,
+    by decide +kernel, by decide +kernel, by decide +kernel, B1.Link.lrLoop_L6_L3_body⟩,
+    ⟨fn% «link_rounds__L6_L3», fn_idx% «link_rounds__L6_L3», _,
+      coreProgram_find?_at (j := idx% «link_rounds__L6_L3») rfl, by decide +kernel, B1.Link.lrMain_L6_L3_body,
       by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
       by decide +kernel⟩, by decide +kernel⟩
 
 set_option maxRecDepth 100000 in
-theorem lrSpec_L7_L0 : LrSpec 7 0 name% «link_rounds__L7_L0» name% «link_rounds__L7_L0_loop0» :=
-  ⟨by decide, ⟨fn% «link_rounds__L7_L0_loop0», coreProgram_find?_at (j := idx% «link_rounds__L7_L0_loop0») rfl,
-    by decide +kernel, by decide +kernel, by decide +kernel, B1.Link.lrLoop_L7_L0_body⟩,
-    ⟨fn% «link_rounds__L7_L0», fn_idx% «link_rounds__L7_L0», _,
-      coreProgram_find?_at (j := idx% «link_rounds__L7_L0») rfl, by decide +kernel, B1.Link.lrMain_L7_L0_body,
+theorem lrSpec_L7_L3 : LrSpec 7 3 name% «link_rounds__L7_L3» name% «link_rounds__L7_L3_loop0» :=
+  ⟨by decide, ⟨fn% «link_rounds__L7_L3_loop0», coreProgram_find?_at (j := idx% «link_rounds__L7_L3_loop0») rfl,
+    by decide +kernel, by decide +kernel, by decide +kernel, B1.Link.lrLoop_L7_L3_body⟩,
+    ⟨fn% «link_rounds__L7_L3», fn_idx% «link_rounds__L7_L3», _,
+      coreProgram_find?_at (j := idx% «link_rounds__L7_L3») rfl, by decide +kernel, B1.Link.lrMain_L7_L3_body,
       by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
       by decide +kernel⟩, by decide +kernel⟩
 
 set_option maxRecDepth 100000 in
-theorem lrSpec_L8_L1 : LrSpec 8 1 name% «link_rounds__L8_L1» name% «link_rounds__L8_L1_loop0» :=
-  ⟨by decide, ⟨fn% «link_rounds__L8_L1_loop0», coreProgram_find?_at (j := idx% «link_rounds__L8_L1_loop0») rfl,
-    by decide +kernel, by decide +kernel, by decide +kernel, B1.Link.lrLoop_L8_L1_body⟩,
-    ⟨fn% «link_rounds__L8_L1», fn_idx% «link_rounds__L8_L1», _,
-      coreProgram_find?_at (j := idx% «link_rounds__L8_L1») rfl, by decide +kernel, B1.Link.lrMain_L8_L1_body,
+theorem lrSpec_L8_L4 : LrSpec 8 4 name% «link_rounds__L8_L4» name% «link_rounds__L8_L4_loop0» :=
+  ⟨by decide, ⟨fn% «link_rounds__L8_L4_loop0», coreProgram_find?_at (j := idx% «link_rounds__L8_L4_loop0») rfl,
+    by decide +kernel, by decide +kernel, by decide +kernel, B1.Link.lrLoop_L8_L4_body⟩,
+    ⟨fn% «link_rounds__L8_L4», fn_idx% «link_rounds__L8_L4», _,
+      coreProgram_find?_at (j := idx% «link_rounds__L8_L4») rfl, by decide +kernel, B1.Link.lrMain_L8_L4_body,
       by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
       by decide +kernel⟩, by decide +kernel⟩
 
 set_option maxRecDepth 100000 in
-theorem lrSpec_L9_L1 : LrSpec 9 1 name% «link_rounds__L9_L1» name% «link_rounds__L9_L1_loop0» :=
-  ⟨by decide, ⟨fn% «link_rounds__L9_L1_loop0», coreProgram_find?_at (j := idx% «link_rounds__L9_L1_loop0») rfl,
-    by decide +kernel, by decide +kernel, by decide +kernel, B1.Link.lrLoop_L9_L1_body⟩,
-    ⟨fn% «link_rounds__L9_L1», fn_idx% «link_rounds__L9_L1», _,
-      coreProgram_find?_at (j := idx% «link_rounds__L9_L1») rfl, by decide +kernel, B1.Link.lrMain_L9_L1_body,
+theorem lrSpec_L9_L4 : LrSpec 9 4 name% «link_rounds__L9_L4» name% «link_rounds__L9_L4_loop0» :=
+  ⟨by decide, ⟨fn% «link_rounds__L9_L4_loop0», coreProgram_find?_at (j := idx% «link_rounds__L9_L4_loop0») rfl,
+    by decide +kernel, by decide +kernel, by decide +kernel, B1.Link.lrLoop_L9_L4_body⟩,
+    ⟨fn% «link_rounds__L9_L4», fn_idx% «link_rounds__L9_L4», _,
+      coreProgram_find?_at (j := idx% «link_rounds__L9_L4») rfl, by decide +kernel, B1.Link.lrMain_L9_L4_body,
       by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
       by decide +kernel⟩, by decide +kernel⟩
 
 set_option maxRecDepth 100000 in
-theorem lrSpec_L10_L1 : LrSpec 10 1 name% «link_rounds__L10_L1» name% «link_rounds__L10_L1_loop0» :=
-  ⟨by decide, ⟨fn% «link_rounds__L10_L1_loop0», coreProgram_find?_at (j := idx% «link_rounds__L10_L1_loop0») rfl,
-    by decide +kernel, by decide +kernel, by decide +kernel, B1.Link.lrLoop_L10_L1_body⟩,
-    ⟨fn% «link_rounds__L10_L1», fn_idx% «link_rounds__L10_L1», _,
-      coreProgram_find?_at (j := idx% «link_rounds__L10_L1») rfl, by decide +kernel, B1.Link.lrMain_L10_L1_body,
+theorem lrSpec_L10_L4 : LrSpec 10 4 name% «link_rounds__L10_L4» name% «link_rounds__L10_L4_loop0» :=
+  ⟨by decide, ⟨fn% «link_rounds__L10_L4_loop0», coreProgram_find?_at (j := idx% «link_rounds__L10_L4_loop0») rfl,
+    by decide +kernel, by decide +kernel, by decide +kernel, B1.Link.lrLoop_L10_L4_body⟩,
+    ⟨fn% «link_rounds__L10_L4», fn_idx% «link_rounds__L10_L4», _,
+      coreProgram_find?_at (j := idx% «link_rounds__L10_L4») rfl, by decide +kernel, B1.Link.lrMain_L10_L4_body,
       by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
       by decide +kernel⟩, by decide +kernel⟩
 
@@ -175,12 +175,12 @@ theorem lrSpec_all {nt bits : ℕ} {main loop : String} (h : (nt, bits, main, lo
   simp only [lrSpecs, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at h
   rcases h with ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩ |
     ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩
-  · exact lrSpec_L1_L0
-  · exact lrSpec_L6_L0
-  · exact lrSpec_L7_L0
-  · exact lrSpec_L8_L1
-  · exact lrSpec_L9_L1
-  · exact lrSpec_L10_L1
+  · exact lrSpec_L1_L1
+  · exact lrSpec_L6_L3
+  · exact lrSpec_L7_L3
+  · exact lrSpec_L8_L4
+  · exact lrSpec_L9_L4
+  · exact lrSpec_L10_L4
 
 theorem lrSpecs_not_main : ∀ e ∈ lrSpecs, e.2.2.2 ≠ "main" := by decide
 

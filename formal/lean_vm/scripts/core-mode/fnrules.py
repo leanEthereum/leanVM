@@ -446,5 +446,31 @@ def shapes(f):
             for k in re.findall(r'abbrev «(%s__L\d+(?:_L\d+)*)» :' % re.escape(f), t)}
 
 
+def written_names(f):
+    """The specializations of `f` whose contracts are written (`contracts/*.lean`, kept by `sigc.py` while their
+    layout holds), by core name."""
+    import glob
+    out = set()
+    for p in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'contracts', '*.lean')):
+        out |= set(re.findall(r'Fn\.«(%s__L\d+(?:_L\d+)*(?:_loop\d+)?)»\.csig' % re.escape(f), open(p, encoding='utf-8').read()))
+    return out
+
+
+def written_contract(k):
+    """The written contract of `k` (`contracts/*.lean`): its literal's fields past the entry, on one line."""
+    for p in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'contracts', '*.lean')):
+        m = re.search(r'noncomputable def Fn\.«%s»\.csig : Mode\.Sig :=\n\s*⟨Fn\.«[^»]+»\.entry, (.*?)⟩\n'
+                      r'(?=\s*(?:noncomputable|end\b|$))' % re.escape(k), open(p, encoding='utf-8').read(), re.S)
+        if m:
+            return ' '.join(m.group(1).split())
+    raise KeyError(k)
+
+
+def unwritten_shapes(f):
+    """`shapes(f)` less the specializations whose contracts are written: those a rule file must give."""
+    w = written_names(f)
+    return {k: s for k, s in shapes(f).items() if k not in w}
+
+
 # last: a rule file may use the helpers above (`param`, `guest_const`, `val`, `valf`, `pos`, `shapes`)
 MODS = _load()

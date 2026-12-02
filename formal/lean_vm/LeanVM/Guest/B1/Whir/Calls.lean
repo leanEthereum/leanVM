@@ -22,7 +22,7 @@ def lvWords (c : OsCfg) (lvl : ℕ) (lv : OsLv) : ℕ :=
 
 /-- The stream words candidate `c` reads. -/
 def osWordsLen (c : OsCfg) : ℕ :=
-  (c.levels.zipIdx.map fun (lv, l) ↦ lvWords c l lv).sum + 2 * c.yrLog
+  (c.levels.zipIdx.map fun (lv, l) ↦ lvWords c l lv).sum + 3 * c.yrLog
 
 /-- The state before a level's queries. -/
 def osPreQ (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : OsSt :=

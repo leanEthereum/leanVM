@@ -8,7 +8,8 @@ module
 
 public import LeanVM.Guest.B1.VsC.KLPlacedA
 public import LeanVM.Guest.B1.VsC.KRoundsAll
-public import LeanVM.Guest.B1.VsC.RoundsC1
+public import LeanVM.Guest.B1.Bits.GrindRc
+public import LeanVM.Guest.Memory.LowDef
 public import LeanVM.Guest.B1.KeccakGkr.LayerHolds
 public import LeanVM.Guest.B1.Bits.GrindWin
 public import LeanVM.Guest.Complete.ComposeRd
@@ -24,7 +25,7 @@ the forward evaluation `layerσ` with the oracle `layerW` (its `HeapBuf`s at `cb
 `cb + y + 11`, `cb + y + 36`, the dispatches' honest returns, the honest windows); before the memory
 `σ0`, the empty memory's patched with the honest values the dispatches read. Its two dispatches
 enter `layer_rounds__L{16⌊y/16⌋}` and `__L{y mod 16}` (`layer_rounds_placed`) one after the other
-past its `HeapBuf`s; its events hold by `layer_body_complete` (`walk_sat`), its `grind_check`'s
+past its `HeapBuf`s; its events hold by `layer_body_complete` (`walk_sat`), its `grind_check`s'
 hints are exact (`gcInline_exact_of_shape`), every load is in the caller's arrays or its buffers.
 -/
 

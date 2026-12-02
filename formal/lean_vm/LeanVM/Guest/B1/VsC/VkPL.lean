@@ -147,10 +147,10 @@ theorem honestX_of_mem (h : D.Ok)
     D.HonestX fs al cert k c curE chiE zvE tbE (D.val rd c curE chiE olE zvE slE tbE) := by
   have hτ1 := h.1
   set σ := D.val rd c curE chiE olE zvE slE tbE with hσd
-  obtain ⟨-, p5, p6, p7, -, p9, p10, h17, -, -, a58, -, e61, e63, -, -, -, -, e191, -, a201, -,
-    a274, -, -⟩ := head_first h hm hσd
+  obtain ⟨-, p5, p6, p7, -, p9, p10, h17, -, -, a58, -, e61, e63, -, -, -, -, -, -, e191, -, a201,
+    -, a274, -, -⟩ := head_first h hm hσd
   obtain ⟨eL, e13, e3691, z7, z8, eO, -, ewr, -, e3972, e3974, -⟩ := out_on h hm hσd p6 p9 h17 a58 a274
-  have e3699 : σ (.n (val% «verify_keccak» "cursor@14")) = VsC.ptrAtV (curE + D.lcur 12 + 12) := by
+  have e3699 : σ (.n (val% «verify_keccak» "cursor@14")) = VsC.ptrAtV (curE + D.lcur 12 + 18) := by
     rw [show (val% «verify_keccak» "cursor@14") = (val% «verify_keccak» "fs0@14") + 5 from rfl,
       eO 5 (by norm_num), oRets_cur h]
   obtain ⟨e3976, e3977, e1251, eI, e4104, e4107, z16a, z16b, eS, -⟩ := in_on h hm hσd p6 p9 p10 a201 e3699
@@ -187,7 +187,7 @@ theorem honestX_of_mem (h : D.Ok)
     have hc : oCall.2.2.1 = cap5 (val% «verify_keccak» "fs0@13") ++ [.n (val% «verify_keccak» "fs0@14~7"),
         .n (val% «verify_keccak» "fs0@14~8"), .n (val% «verify_keccak» "cursor@13"), .n (val% «verify_keccak» "x@1"),
         .n (val% «verify_keccak» "out_slot"), .n (val% «verify_keccak» "tabs")] := rfl
-    rw [hc, List.map_append, show cap5 (val% «verify_keccak» "fs0@13") = cap5 910 from rfl, eL, oArgs]
+    rw [hc, List.map_append, show cap5 (val% «verify_keccak» "fs0@13") = cap5 977 from rfl, eL, oArgs]
     simp only [List.map_cons, List.map_nil]
     rw [z7, z8, e13, e191, e3691, p11]
   · simp only [l1Call, List.map_cons, List.map_nil, clArgs]
@@ -210,7 +210,7 @@ theorem honestX_of_mem (h : D.Ok)
     rw [hc, List.map_append, cap5_eq _ D.I.2.2.cap (I_ok h).2 (fun j hj ↦ by
       rw [eI j (by omega), iRets, List.getD_append _ _ _ _ (by rw [(I_ok h).2]; exact hj)]), sArgs]
     simp only [List.map_cons, List.map_nil]
-    have e15 : σ (.n (val% «verify_keccak» "cursor@15")) = D.cL curE * gen ^ (2 * 6) * gen * gen ^ (2 * 4) := by
+    have e15 : σ (.n (val% «verify_keccak» "cursor@15")) = D.cL curE * gen ^ (3 * 6) * gen * gen ^ (3 * 4) := by
       rw [show (val% «verify_keccak» "cursor@15") = (val% «verify_keccak» "fs0@15") + 5 from rfl, eI 5 (by norm_num),
         iRets, List.getD_append_right _ _ _ _ (by rw [(I_ok h).2]), (I_ok h).2]; rfl
     have elow : σ (.n (val% «verify_keccak» "low_value")) = D.I.2.1 := by

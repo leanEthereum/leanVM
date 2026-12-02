@@ -91,7 +91,7 @@ def Coefs.budget (C : Coefs) (it : NodeItems) : ℕ :=
     C.sphincs * it.sphincs + (it.rows.map fun r ↦ C.matrix + C.row * r).getD 0 + C.fixed
 
 /-- `NodeWitness.memoryBudget`'s coefficients. -/
-def Coefs.deployed : Coefs := ⟨66, 457265, 1400, 7500, 131072, 122000, 41297⟩
+def Coefs.deployed : Coefs := ⟨66, 505777, 1400, 7500, 131072, 122000, 42648⟩
 
 /-- The coefficients the count needs, but the child's (a hypothesis of each theorem). -/
 structure Coefs.Covers (C : Coefs) : Prop where

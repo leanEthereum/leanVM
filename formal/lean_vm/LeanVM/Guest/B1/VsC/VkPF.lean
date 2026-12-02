@@ -36,19 +36,21 @@ variable {D : VkData} {rd : Reader} {c curE chiE olE zvE slE tbE : ℕ} {ls : �
 
 set_option maxRecDepth 20000 in
 /-- **The body, on the layout.** -/
-theorem body_holds (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ : Val}
+theorem body_holds (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls)
+    (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
+      wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2) {σ : Val}
     (hσd : σ = D.val rd c curE chiE olE zvE slE tbE) :
     Stmt.HoldsList (fun _ _ _ ↦ True) rd σ vkT False
       (fun r ↦ r = capOf D.sF.perm ++ [VsC.ptrAtV curE * gen ^ D.xs.length, D.word]) := by
-  obtain ⟨-, -, p6, -, -, p9, p10, h17, -, -, a58, -, -, -, -, -, -, -, -, -, a201, -,
+  obtain ⟨-, -, p6, -, -, p9, p10, h17, -, -, a58, -, -, -, -, -, -, -, -, -, -, -, a201, -,
     a274, -, HF⟩ := head_first h hm hσd
   obtain ⟨-, -, -, -, -, eO, e3701, -, -, -, -, HO⟩ := out_on h hm hσd p6 p9 h17 a58 a274
-  have e3699 : σ (.n (val% «verify_keccak» "cursor@14")) = VsC.ptrAtV (curE + D.lcur 12 + 12) := by
+  have e3699 : σ (.n (val% «verify_keccak» "cursor@14")) = VsC.ptrAtV (curE + D.lcur 12 + 18) := by
     rw [show (val% «verify_keccak» "cursor@14") = (val% «verify_keccak» "fs0@14") + 5 from rfl,
       eO 5 (by norm_num), oRets_cur h]
   obtain ⟨-, -, e1251, -, e4104, e4107, -, -, e4110, -, hcp, HI⟩ :=
     in_on h hm hσd p6 p9 p10 a201 e3699
-  have e4115 : σ (.n (val% «verify_keccak» "cursor@16")) = VsC.ptrAtV (curE + D.lcur 12 + 33) := by
+  have e4115 : σ (.n (val% «verify_keccak» "cursor@16")) = VsC.ptrAtV (curE + D.lcur 12 + 49) := by
     rw [show (val% «verify_keccak» "cursor@16") = (val% «verify_keccak» "fs0@16") + 5 from rfl,
       e4110 5 (by norm_num), sRets, List.getD_append_right _ _ _ _ (by rw [(S_ok h).2]), (S_ok h).2]
     simp only [Nat.sub_self, List.getD_cons_zero, cL, ptr_mul_gen, ptr_mul_gen1]
@@ -59,9 +61,9 @@ theorem body_holds (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ
     rfl
   obtain ⟨-, -, -, -, HFn⟩ := fin_on h hm hσd p9 p10 h17 a201 e4104 e4107 e4116 e1251
   rw [vkT, holdsList_append, holdsList_append, holdsList_append, holdsList_append]
-  refine HF (steps_holds h hm hσd h17 a201 a274 (HO (HI (HFn ?_))))
+  refine HF hrc (steps_holds h hm hσd h17 a201 a274 (HO (HI (HFn ?_))))
   rw [hcp, e4115, e3701, ptr_mul_gen, ptr_mul_gen, xs_len h,
-    show curE + D.lcur 12 + 33 + 64 = curE + (D.lcur 12 + 97) by omega]
+    show curE + D.lcur 12 + 49 + 64 = curE + (D.lcur 12 + 113) by omega]
   rfl
 
 theorem val_57 (h : D.Ok) {σ : Val} (hσd : σ = D.val rd c curE chiE olE zvE slE tbE)
@@ -119,8 +121,8 @@ theorem layer_call (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ
       (stepCall s).2.2.1.map σ = D.layArgs c curE tbE s ∧
       (stepCall s).2.2.2.map σ = (D.layer s).rets (firstOf s) (VsC.ptrAtV (curE + D.lcur s)) := by
   have hτ1 := h.1
-  obtain ⟨-, p5, -, -, -, -, -, h17, h33, h47, -, -, -, -, -, -, -, hcap0, -, ecells, a201, -,
-    a274, -, -⟩ := head_first h hm hσd
+  obtain ⟨-, p5, -, -, -, -, -, h17, h33, h47, -, -, -, -, -, -, -, -, -, hcap0, -, ecells, a201,
+    -, a274, -, -⟩ := head_first h hm hσd
   obtain ⟨hio, h0, hL, -⟩ := step_on' h hm hσd hs h17 a201 a274
   have hy := D.layer_y h hs.le
   have p11 : σ (.n (val% «verify_keccak» "tabs")) = VsC.ptrAtV tbE := by rw [hσd]; exact val_tabs h
@@ -140,7 +142,7 @@ theorem layer_call (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ
       simp only [cells, ↓reduceIte] at ecells ⊢
       simp only [List.cons.injEq, and_true]
       refine ⟨(Prod.ext_iff.1 ecells).1, (Prod.ext_iff.1 ecells).2,
-        by rw [e1, p5, ptr_mul_gen1]; simp [lcur], by rw [e3, hy], by rw [h33, hy],
+        by rw [e1, p5, ptr_mul_gen]; simp [lcur], by rw [e3, hy], by rw [h33, hy],
         by rw [h47, hy], by rw [a201]; rfl, by rw [e5, a201, ptr_mul_gen], hio, p11⟩
     · simp only [stepCall, ↓reduceIte, List.map_map, Function.comp_def]
       apply List.ext_getElem (by simp [hRL])

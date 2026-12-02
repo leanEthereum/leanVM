@@ -92,7 +92,7 @@ theorem tpKc_le (hg : ℕ → ℕ) : ∀ t kc, tpKc B2C.fs al hg t kc ≤ kc + t
 
 theorem ph7Fp_le (wd kc : ℕ) : ph7Fp B2C.fs al wd kc ≤ kc + 2 ^ 17 + 15 := by
   unfold ph7Fp
-  have := allocBase_le (al "link_rounds__L1_L0") (leafEnd B2C.fs al (seNames.getD (wd - 19) "") kc)
+  have := allocBase_le (al "link_rounds__L1_L1") (leafEnd B2C.fs al (seNames.getD (wd - 19) "") kc)
   have := leafEnd_le (al := al) (seNames.getD (wd - 19) "") kc
   omega
 
@@ -146,7 +146,7 @@ within `2^β`. -/
 structure EcSteps (β sl : ℕ) : Prop where
   s4 : x.ec 4 ≤ x.fpc + B2C.fs "certify_stack" + 2 ^ 20
   s6 : x.ec 6 ≤ x.fpsp + B2C.fs "squeeze_packed" + 2 ^ 22
-  s7 : x.ec 7 ≤ ph7Fp B2C.fs x.al x.wdS (x.ec 6) + B2C.fs "link_rounds__L1_L0" + 2 ^ 22
+  s7 : x.ec 7 ≤ ph7Fp B2C.fs x.al x.wdS (x.ec 6) + B2C.fs "link_rounds__L1_L1" + 2 ^ 22
   s9 : x.ec 9 ≤ allocBase (x.al (lrsNames.getD (chunkCount x.wdS - 6) "")) (ph8End B2C.fs x.al x.wdS (x.ec 7)) +
     B2C.fs (lrsNames.getD (chunkCount x.wdS - 6) "") + 2 ^ 23
   s12 : x.ec 12 = ph11End B2C.fs x.al x.nS x.h0S (x.ec 9)
@@ -165,7 +165,7 @@ theorem hend_of_steps {β sl : ℕ} (hβ : β ≤ 39) (hp : x.p ≤ 32) (h : x.E
   have f2 := x.fpsp_le
   have a4 := fs_lt16 "certify_stack"
   have a6 := fs_lt16 "squeeze_packed"
-  have a7 := fs_lt16 "link_rounds__L1_L0"
+  have a7 := fs_lt16 "link_rounds__L1_L1"
   have p7 := ph7Fp_le (al := x.al) x.wdS (x.ec 6)
   have p8 := allocFs_le (al := x.al) (lrsNames.getD (chunkCount x.wdS - 6) "") (ph8End B2C.fs x.al x.wdS (x.ec 7))
   have p8' := ph8End_le (al := x.al) x.wdS (x.ec 7)

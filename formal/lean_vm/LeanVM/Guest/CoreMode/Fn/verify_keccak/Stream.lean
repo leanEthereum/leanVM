@@ -66,8 +66,8 @@ theorem rep_genE {n : ℕ} (hn : n < 4294967296) : rep (gen ^ n) = some n := by
   rw [gen_pow_eq_ofK]; exact rep_of (by unfold capE; omega)
 
 theorem stQ_hi {σ : Val} {h : ℕ} (h24 : h ≤ 24) (hE : StEx σ h) :
-    rep ((idxC stQ.hi).valW (vw σ)) = some (24 * (h + 44)) := by
-  have : stIdx h stQ.hi = some (24 * (h + 44)) := by
+    rep ((idxC stQ.hi).valW (vw σ)) = some (36 * (h + 33)) := by
+  have : stIdx h stQ.hi = some (36 * (h + 33)) := by
     simp [stQ, stIdx, stSum, stEx]; omega
   rw [stIdx_val hE this, rep_genE (by omega)]
 
@@ -100,12 +100,12 @@ theorem stRun_sub {σ : Val} {h : ℕ} (h9 : 9 ≤ h) (h24 : h ≤ 24) (hE : StE
   rw [stIdx_val hE hl, rep_genE hl32, Option.some.injEq] at e1
   rw [stIdx_val hE hu, rep_genE hu32, Option.some.injEq] at e2
   subst e1 e2
-  have hlt : t + q.base.off + q.stride * j < 24 * (h + 44) := by
+  have hlt : t + q.base.off + q.stride * j < 36 * (h + 33) := by
     rcases hlu with hlu | hlu
     · omega
     · have : q.stride * j ≤ q.stride * (u - 1) := Nat.mul_le_mul_left _ (by omega)
       omega
-  refine ⟨0, 24 * (h + 44), t + q.base.off + q.stride * j, rep_const (by unfold capE; omega), stQ_hi h24 hE,
+  refine ⟨0, 36 * (h + 33), t + q.base.off + q.stride * j, rep_const (by unfold capE; omega), stQ_hi h24 hE,
     Nat.zero_le _, hlt, ?_⟩
   have hv : q.base.valW (vw σ) = σ (.n 5) * gen ^ (t + q.base.off) := by
     rw [CCell.valW, hb]

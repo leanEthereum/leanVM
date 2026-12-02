@@ -6,7 +6,7 @@ public import LeanVM.Guest.B1.Bits.GrindFwd
 /-!
 # `aggregate_claims`' second run, the inlined grind
 
-`grind_check(nxt[1], tabs, 3)` inlined (`aggGrindA`, `gcInlineT 3 91 (.n 79) (.n 5)`) on the honest
+`grind_check(nxt[1], tabs, 6)` inlined (`aggGrindA`, `gcInlineT 6 91 (.n 79) (.n 5)`) on the honest
 valuation. Its evaluation memory need not hold the low words its range checks read, so the grind's
 completeness (`gcInline_holds_of_good`) runs on `rdTot (aRd0 …)`, the evaluation memory made total
 (`0` where undefined), which reads as it does (`good_rdTot`). The proof of work passes by the
@@ -64,26 +64,26 @@ theorem grind_split : (∀ x ∈ aggGrindA, isNL x = true ∨
       ∃ q ∈ gRc, x = .rangeCheck (.n q.1) (.n q.2.1) (.n q.2.2.1) (.n q.2.2.2.1) (.n q.2.2.2.2.1)) ∧
     aggGrindA.all fwdB = true ∧
     (∀ q ∈ gLd, Atom.mul (.n q.2.1) (.n 5) (.n q.2.2) ∈ aggGrindA ∧ Atom.load (.n q.1) (.n q.2.1) 0 ∉ storesOf 6 aggP) ∧
-    Atom.hint (.windowsExp (.n 79) 3 11 5 (.stack [.n 91, .n 92, .n 93, .n 94, .n 95])) ∈ aggGrindA ∧
-    Atom.hint (.windowsExp (.n 79) 58 6 1 (.stack [.n 96])) ∈ aggGrindA ∧
-    (∀ a ∈ storesOf 6 aggP, loadInto 91 (91 + (gcLen 3 - 2)) a = false) ∧ 3 ∈ grindBitsDeployed := by
+    Atom.hint (.windowsExp (.n 79) 6 11 5 (.stack [.n 91, .n 92, .n 93, .n 94, .n 95])) ∈ aggGrindA ∧
+    Atom.hint (.windowsExp (.n 79) 61 3 1 (.stack [.n 96])) ∈ aggGrindA ∧
+    (∀ a ∈ storesOf 6 aggP, loadInto 91 (91 + (gcLen 6 - 2)) a = false) ∧ 6 ∈ grindBitsDeployed := by
   decide +kernel
 
-theorem gcW_3 : gcW 3 = 5 := rfl
-theorem gcTop_3 : gcTop 3 = 6 := rfl
+theorem gcW_6 : gcW 6 = 5 := rfl
+theorem gcTop_6 : gcTop 6 = 3 := rfl
 
 /-- **The windows are powers below the table's length.** -/
-theorem gcWin_pow (W : E) {j : ℕ} (hj : j ≤ 5) : ∃ e, gcWin 3 W j = gen ^ e ∧ (j < 5 → e < 2 ^ 11) ∧ (j = 5 → e < 64) := by
+theorem gcWin_pow (W : E) {j : ℕ} (hj : j ≤ 5) : ∃ e, gcWin 6 W j = gen ^ e ∧ (j < 5 → e < 2 ^ 11) ∧ (j = 5 → e < 8) := by
   by_cases h5 : j = 5
   · subst h5
-    refine ⟨gcV 3 W 0, ?_, fun h => absurd h (by norm_num), fun _ => ?_⟩
+    refine ⟨gcV 6 W 0, ?_, fun h => absurd h (by norm_num), fun _ => ?_⟩
     · unfold gcWin; exact gv_top
-    · have := gcV_zero_lt (b := 3) (by rfl) W
-      rwa [gcTop_3] at this
-  · refine ⟨gcV 3 W (5 - j) % 2 ^ 11, ?_, fun _ => Nat.mod_lt _ (by positivity), fun h => absurd h h5⟩
+    · have := gcV_zero_lt (b := 6) (by rfl) W
+      rwa [gcTop_6] at this
+  · refine ⟨gcV 6 W (5 - j) % 2 ^ 11, ?_, fun _ => Nat.mod_lt _ (by positivity), fun h => absurd h h5⟩
     unfold gcWin
-    rw [show 2 + j = gcW 3 + 2 - (5 - j) by rw [gcW_3]; omega]
-    exact gv_win (by omega) (by rw [gcW_3]; omega)
+    rw [show 2 + j = gcW 6 + 2 - (5 - j) by rw [gcW_6]; omega]
+    exact gv_win (by omega) (by rw [gcW_6]; omega)
 
 /-- **A range check of two powers** reads defined words on a memory defined low. -/
 theorem memT_rc_pow {rd : Reader} {σ : Val} {x y t1 t2 kk : V} {e n k : ℕ}
@@ -163,7 +163,7 @@ theorem w2_grindT (hr : NodeRelation guestBytecode guestSeed s w) (hne : w.child
   have hT : mGS al (mainCounts s w) + winTabAt + 2 ^ winTabBits ≤ mLo al (mainCounts s w) := by
     unfold mLo expTabLen; omega
   -- the windows
-  have hwv : ∀ j ≤ 5, aV al s w cover c (.n (91 + j)) = gcWin 3 W j := by
+  have hwv : ∀ j ≤ 5, aV al s w cover c (.n (91 + j)) = gcWin 6 W j := by
     intro j hj
     by_cases h5 : j = 5
     · subst h5
@@ -173,9 +173,9 @@ theorem w2_grindT (hr : NodeRelation guestBytecode guestSeed s w) (hne : w.child
         (by simp; omega)
       rw [this]
       interval_cases j <;> rfl
-  have hwin : ∀ j ≤ gcW 3, aOrc w c (91 + j) = gcWin 3 (aV al s w cover c (.n 79)) j := by
+  have hwin : ∀ j ≤ gcW 6, aOrc w c (91 + j) = gcWin 6 (aV al s w cover c (.n 79)) j := by
     intro j hj
-    rw [gcW_3] at hj
+    rw [gcW_6] at hj
     rw [v79]
     interval_cases j <;> rfl
   -- the tables on the total reader
@@ -187,7 +187,7 @@ theorem w2_grindT (hr : NodeRelation guestBytecode guestSeed s w) (hne : w.child
     show some ((aRd0 al s w cover c _).getD 0) = _
     rw [(aRd0_tab hl hc hlo hmw hn').1]
     rfl
-  have hg : ∀ st ∈ gcInlineT 3 91 (.n 79) (.n 5), GoodS (rdTot (aRd0 al s w cover c)) (storesOf 6 aggP) (aOrc w c) (aV al s w cover c) st := by
+  have hg : ∀ st ∈ gcInlineT 6 91 (.n 79) (.n 5), GoodS (rdTot (aRd0 al s w cover c)) (storesOf 6 aggP) (aOrc w c) (aV al s w cover c) st := by
     intro st hst
     rw [← w2_grind] at hst
     obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hst
@@ -195,9 +195,9 @@ theorem w2_grindT (hr : NodeRelation guestBytecode guestSeed s w) (hne : w.child
   have hv := gcInline_vals_of_good hb3 (w := .n 79) (tabs := .n 5) (by decide) (by decide) hg hS
     (hrc_rdTot _) hTab hwin
   -- the proof of work
-  have hlow : ((aV al s w cover c (.n 79)).limb 0).lane.toNat % 2 ^ 3 = 0 := by
+  have hlow : ((aV al s w cover c (.n 79)).limb 0).lane.toNat % 2 ^ 6 = 0 := by
     have hp := (batched_of_run (aBatched hr hne)).1
-    rw [show Batch.batchLambdaGrindBits = 3 by decide] at hp
+    rw [show Batch.batchLambdaGrindBits = 6 by decide] at hp
     rw [v79, hW, aN, aggN]
     exact (grindOk_iff (s := aggAbs (aCs w)) (by norm_num) _).mp (Or.inr hp)
   have hH := gcInline_holds_of_good (C := fun _ _ _ => True) hb3 (w := .n 79) (tabs := .n 5) (by decide) (by decide)
@@ -210,8 +210,8 @@ theorem w2_grindT (hr : NodeRelation guestBytecode guestSeed s w) (hne : w.child
   have hrcv : ∀ q ∈ gRc, ∃ e n, aV al s w cover c (.n q.1) = gen ^ e ∧ aV al s w cover c (.n q.2.2.2.2.1) = gen ^ n ∧
       e ≤ n ∧ n < 2 ^ 11 := by
     have hit : ∀ i, 1 ≤ i → i ≤ 5 → aV al s w cover c (.n (91 + (5 + 9 * i) - 2)) = gen ^ 2047 := fun i h1 h5 => by
-      rw [hv (5 + 9 * i) (by omega) (by unfold gcLen; rw [gcW_3]; omega),
-        show 5 + 9 * i = gcW 3 + 9 * i + 0 by rw [gcW_3, Nat.add_zero], gv_iter (by omega) (by rw [gcW_3]; omega) (by norm_num)]
+      rw [hv (5 + 9 * i) (by omega) (by unfold gcLen; rw [gcW_6]; omega),
+        show 5 + 9 * i = gcW 6 + 9 * i + 0 by rw [gcW_6, Nat.add_zero], gv_iter (by omega) (by rw [gcW_6]; omega) (by norm_num)]
       show wBound 11 = _
       rw [wBound_eq (by norm_num)]
       norm_num
@@ -222,12 +222,12 @@ theorem w2_grindT (hr : NodeRelation guestBytecode guestSeed s w) (hne : w.child
     simp only [gRc, List.mem_cons, List.mem_nil_iff, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl | rfl | rfl
     · obtain ⟨e, he, -, he5⟩ := gcWin_pow W (j := 5) le_rfl
-      refine ⟨e, 63, (hwv 5 le_rfl).trans he, ?_, by have := he5 rfl; omega, by norm_num⟩
-      have h97 : aV al s w cover c (.n 97) = gcVals (rdTot (aRd0 al s w cover c)) 3 (aV al s w cover c (.n 79))
+      refine ⟨e, 7, (hwv 5 le_rfl).trans he, ?_, by have := he5 rfl; omega, by norm_num⟩
+      have h97 : aV al s w cover c (.n 97) = gcVals (rdTot (aRd0 al s w cover c)) 6 (aV al s w cover c (.n 79))
           (aV al s w cover c (.n 5)) 8 := hv 8 (by norm_num) (by decide)
       rw [h97]
       unfold gcVals
-      simp only [gcW_3, gcTop_3]
+      simp only [gcW_6, gcTop_6]
       norm_num [wBound_eq]
     · obtain ⟨e, he, hle⟩ := hw 4 (by norm_num)
       exact ⟨e, 2047, he, hit 1 (by norm_num) (by norm_num), hle, by norm_num⟩

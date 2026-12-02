@@ -6,7 +6,10 @@ file formats, read without hashing, and the running of their child processes.
     `u64` position, its `u32` leaf length and that many `u64` words, its `u32` sibling count and
     that many 32-byte digests (`parse_phases`);
   * `proof.wire`, the one wire encoding (`Proof::to_bytes`, `crates/verifier/src/wire.rs`): the
-    `u32` stream length and the stream, 16 bytes a scalar; the `u32` phase count; per phase its
+    `u32` stream length and the stream in chunks of `STREAM_CHUNK` scalars, each led by a flag byte
+    whose bit `k` marks scalar `k` in the base field (its high word zero), written as its low word in
+    shortest LEB128, any other scalar as its two words, 16 bytes (`encode_stream`); the `u32` phase
+    count; per phase its
     `u32` query count and positions, its `u32` height, leaf width and row width, the row of every
     distinct position, ascending, and the carried siblings (`parse_wire`, `Wire`, `Phase`).
 
@@ -25,6 +28,36 @@ def u32(value: int) -> bytes:
 
 def u64(value: int) -> bytes:
     return struct.pack("<Q", value)
+
+
+# The stream's encoding -------------------------------------------------------------------------
+
+# Scalars per flag byte (`STREAM_CHUNK`, `crates/verifier/src/wire.rs`).
+STREAM_CHUNK = 8
+
+
+def leb128(value: int) -> bytes:
+    """`value`'s shortest unsigned LEB128."""
+    out = bytearray()
+    while True:
+        byte, value = value & 0x7F, value >> 7
+        out.append(byte | (0x80 if value else 0))
+        if not value:
+            return bytes(out)
+
+
+def encode_stream(stream: bytes) -> bytes:
+    """The stream's scalars, 16 bytes each (`stream.bin`: the low word, then the high word), as
+    `Proof::to_bytes` writes them after the length: in chunks of `STREAM_CHUNK`, each led by its flag
+    byte, a scalar in the base field as its low word in shortest LEB128, any other as its 16 bytes."""
+    scalars = [stream[i:i + 16] for i in range(0, len(stream), 16)]
+    out = bytearray()
+    for c in range(0, len(scalars), STREAM_CHUNK):
+        chunk = scalars[c:c + STREAM_CHUNK]
+        out.append(sum(1 << k for k, x in enumerate(chunk) if x[8:] == bytes(8)))
+        for x in chunk:
+            out += leb128(int.from_bytes(x[:8], "little")) if x[8:] == bytes(8) else x
+    return bytes(out)
 
 
 # The structured openings ----------------------------------------------------------------------
@@ -114,14 +147,17 @@ class Phase:
 
 
 class Wire:
-    """A proof as its encoding gives it."""
+    """A proof as its encoding gives it: its stream's scalars, 16 bytes each, and its phases.
+    `parse_wire` also records where each scalar's encoding starts (`scalar_at`) and where the
+    stream's ends (`stream_end`)."""
 
     def __init__(self, stream: bytes, phases: list):
         self.stream, self.phases = stream, phases
+        self.scalar_at, self.stream_end = [], None
 
     def encode(self, stream_count=None, phase_count=None) -> bytes:
         out = bytearray(u32(len(self.stream) // 16 if stream_count is None else stream_count))
-        out += self.stream
+        out += encode_stream(self.stream)
         out += u32(len(self.phases) if phase_count is None else phase_count)
         for phase in self.phases:
             out += phase.encode()
@@ -144,7 +180,25 @@ def parse_wire(data: bytes) -> tuple:
     def read_u32():
         return struct.unpack("<I", take(4))[0]
 
-    stream = take(16 * read_u32())
+    def read_leb128():
+        value, shift = 0, 0
+        while True:
+            byte = take(1)[0]
+            value |= (byte & 0x7F) << shift
+            if not byte & 0x80:
+                return value
+            shift += 7
+            if shift > 63:
+                raise ValueError("LEB128 too long")
+
+    count = read_u32()
+    scalars, scalar_at = [], []
+    for c in range(0, count, STREAM_CHUNK):
+        flags = take(1)[0]
+        for k in range(min(STREAM_CHUNK, count - c)):
+            scalar_at.append(offset)
+            scalars.append(u64(read_leb128()) + bytes(8) if flags >> k & 1 else take(16))
+    stream, stream_end = b"".join(scalars), offset
     phases, offsets = [], []
     for _ in range(read_u32()):
         start = offset
@@ -162,7 +216,9 @@ def parse_wire(data: bytes) -> tuple:
         offsets.append((start, rows_at, siblings_at, offset))
     if offset != len(data):
         raise ValueError("trailing bytes")
-    return Wire(stream, phases), offsets
+    wire = Wire(stream, phases)
+    wire.scalar_at, wire.stream_end = scalar_at, stream_end
+    return wire, offsets
 
 
 # Child processes --------------------------------------------------------------------------------

@@ -145,30 +145,30 @@ theorem lrs_completeAE (hfs : FsSmall fs) {k d b1 b2 : ℕ} {rows cols name : St
 /-! ## The specializations, bounded -/
 
 set_option maxRecDepth 100000 in
-theorem link_row_side_L6_completeAE (hfs : FsSmall fs) (k : ℕ) (h7 : LinkRoundsCompleteAE fs al cert k 7 0 "link_rounds__L7_L0" (EndU 21))
-    (h6 : LinkRoundsCompleteAE fs al cert k 6 0 "link_rounds__L6_L0" (EndU 21)) :
-    LinkRowSideCompleteAE fs al cert k 6 0 0 "link_row_side__L6" (EndU 23) :=
+theorem link_row_side_L6_completeAE (hfs : FsSmall fs) (k : ℕ) (h7 : LinkRoundsCompleteAE fs al cert k 7 3 "link_rounds__L7_L3" (EndU 21))
+    (h6 : LinkRoundsCompleteAE fs al cert k 6 3 "link_rounds__L6_L3" (EndU 21)) :
+    LinkRowSideCompleteAE fs al cert k 6 3 3 "link_row_side__L6" (EndU 23) :=
   lrs_completeAE hfs h7 h6 (coreProgram_find?_at (j := idx% «link_row_side__L6») rfl) rfl
     (stmtsEqb_sound (by decide +kernel))
 
 set_option maxRecDepth 100000 in
-theorem link_row_side_L7_completeAE (hfs : FsSmall fs) (k : ℕ) (h8 : LinkRoundsCompleteAE fs al cert k 8 1 "link_rounds__L8_L1" (EndU 21))
-    (h7 : LinkRoundsCompleteAE fs al cert k 7 0 "link_rounds__L7_L0" (EndU 21)) :
-    LinkRowSideCompleteAE fs al cert k 7 1 0 "link_row_side__L7" (EndU 23) :=
+theorem link_row_side_L7_completeAE (hfs : FsSmall fs) (k : ℕ) (h8 : LinkRoundsCompleteAE fs al cert k 8 4 "link_rounds__L8_L4" (EndU 21))
+    (h7 : LinkRoundsCompleteAE fs al cert k 7 3 "link_rounds__L7_L3" (EndU 21)) :
+    LinkRowSideCompleteAE fs al cert k 7 4 3 "link_row_side__L7" (EndU 23) :=
   lrs_completeAE hfs h8 h7 (coreProgram_find?_at (j := idx% «link_row_side__L7») rfl) rfl
     (stmtsEqb_sound (by decide +kernel))
 
 set_option maxRecDepth 100000 in
-theorem link_row_side_L8_completeAE (hfs : FsSmall fs) (k : ℕ) (h9 : LinkRoundsCompleteAE fs al cert k 9 1 "link_rounds__L9_L1" (EndU 21))
-    (h8 : LinkRoundsCompleteAE fs al cert k 8 1 "link_rounds__L8_L1" (EndU 21)) :
-    LinkRowSideCompleteAE fs al cert k 8 1 1 "link_row_side__L8" (EndU 23) :=
+theorem link_row_side_L8_completeAE (hfs : FsSmall fs) (k : ℕ) (h9 : LinkRoundsCompleteAE fs al cert k 9 4 "link_rounds__L9_L4" (EndU 21))
+    (h8 : LinkRoundsCompleteAE fs al cert k 8 4 "link_rounds__L8_L4" (EndU 21)) :
+    LinkRowSideCompleteAE fs al cert k 8 4 4 "link_row_side__L8" (EndU 23) :=
   lrs_completeAE hfs h9 h8 (coreProgram_find?_at (j := idx% «link_row_side__L8») rfl) rfl
     (stmtsEqb_sound (by decide +kernel))
 
 set_option maxRecDepth 100000 in
-theorem link_row_side_L9_completeAE (hfs : FsSmall fs) (k : ℕ) (h10 : LinkRoundsCompleteAE fs al cert k 10 1 "link_rounds__L10_L1" (EndU 21))
-    (h9 : LinkRoundsCompleteAE fs al cert k 9 1 "link_rounds__L9_L1" (EndU 21)) :
-    LinkRowSideCompleteAE fs al cert k 9 1 1 "link_row_side__L9" (EndU 23) :=
+theorem link_row_side_L9_completeAE (hfs : FsSmall fs) (k : ℕ) (h10 : LinkRoundsCompleteAE fs al cert k 10 4 "link_rounds__L10_L4" (EndU 21))
+    (h9 : LinkRoundsCompleteAE fs al cert k 9 4 "link_rounds__L9_L4" (EndU 21)) :
+    LinkRowSideCompleteAE fs al cert k 9 4 4 "link_row_side__L9" (EndU 23) :=
   lrs_completeAE hfs h10 h9 (coreProgram_find?_at (j := idx% «link_row_side__L9») rfl) rfl
     (stmtsEqb_sound (by decide +kernel))
 
@@ -178,10 +178,10 @@ theorem VsCalleesEndU.row_sideE {k : ℕ} (hfs : FsSmall fs) (h : VsCalleesEndU 
       LinkRowSideCompleteAE fs al cert k d (lrsGrind d).1 (lrsGrind d).2 (lrsNames.getD (d - 6) "") (EndU 23) := by
   intro d h1 h2
   interval_cases d
-  exacts [link_row_side_L6_completeAE hfs k h.rounds_L7_L0 h.rounds_L6_L0,
-    link_row_side_L7_completeAE hfs k h.rounds_L8_L1 h.rounds_L7_L0,
-    link_row_side_L8_completeAE hfs k h.rounds_L9_L1 h.rounds_L8_L1,
-    link_row_side_L9_completeAE hfs k h.rounds_L10_L1 h.rounds_L9_L1]
+  exacts [link_row_side_L6_completeAE hfs k h.rounds_L7_L3 h.rounds_L6_L3,
+    link_row_side_L7_completeAE hfs k h.rounds_L8_L4 h.rounds_L7_L3,
+    link_row_side_L8_completeAE hfs k h.rounds_L9_L4 h.rounds_L8_L4,
+    link_row_side_L9_completeAE hfs k h.rounds_L10_L4 h.rounds_L9_L4]
 
 end
 end LeanVM.Guest.B1.VsC

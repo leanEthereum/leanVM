@@ -293,12 +293,12 @@ theorem agg_pre2 (hr : NodeRelation guestBytecode guestSeed s w) (hok : Children
       List.getD_append_right _ _ _ _ (by omega), show 25 - (w.children[j]).statement.deferredClaim.bytecodePoint.length = 0 by omega]
     rfl
 
-theorem bsRun_cap5 : ∀ (rounds : List (E × E)) (claim : E) (s : Fs), s.cap.length = 5 →
+theorem bsRun_cap5 : ∀ (rounds : List (E × E × E)) (claim : E) (s : Fs), s.cap.length = 5 →
     (bsRun rounds claim s).2.cap.length = 5
   | [], _, _, h => h
-  | (_, _) :: rest, _, _, _ => by
+  | (_, _, _) :: rest, _, _, _ => by
     simp only [bsRun]
-    exact bsRun_cap5 rest _ _ (by simp [Fs.squeeze, capOf_length])
+    exact bsRun_cap5 rest _ _ (by simp [Fs.grindSqueeze, Fs.squeeze]; split <;> simp [capOf_length])
 
 theorem list5 {l : List E} (h : l.length = 5) : l = [l.getD 0 0, l.getD 1 0, l.getD 2 0, l.getD 3 0, l.getD 4 0] := by
   match l, h with
@@ -310,7 +310,8 @@ theorem agg_bs (hr : NodeRelation guestBytecode guestSeed s w) (hne : w.children
     (hc : c < 2 ^ 62) :
     ∀ rd, APre al s w cover c rd →
       MeaningBatchSumcheck 25 rd ([V.n 230, .n 231, .n 232, .n 233, .n 234, .n 460, .n 457, .n 458, .n 5].map
-        (aV al s w cover c)) ([V.n 461, .n 462, .n 463, .n 464, .n 465, .n 466].map (aV al s w cover c)) := by
+        (aV al s w cover c)) ([V.n 461, .n 462, .n 463, .n 464, .n 465, .n 466].map (aV al s w cover c)) ∧
+      WinTabs rd (aV al s w cover c (.n 5)) := by
   intro rd hA
   obtain ⟨h25, hp25, -, -⟩ := aBatched_facts hr hne
   have hl := aLists_length (s := s) h25 hp25
@@ -377,20 +378,29 @@ theorem agg_bs (hr : NodeRelation guestBytecode guestSeed s w) (hne : w.children
   obtain ⟨hq0, hlen0⟩ := aWo_get (c := c) hl (j := 0) (by norm_num)
   obtain ⟨hq8, hlen8⟩ := aWo_get (c := c) hl (j := 8) (by norm_num)
   have hpt : (aggRun (aCs w) w.batchingHints).1.1.length = 25 := hp25
-  have hml : (w.batchingHints.sumcheckMessages.flatMap fun g => [g.1, g.2]).length = 50 := by
-    rw [flatMap_length_const (n := 2) (fun _ _ => rfl), h25]
+  have hml : (w.batchingHints.sumcheckMessages.flatMap fun g => [g.1, g.2.1, g.2.2]).length = 75 := by
+    rw [flatMap_length_const (n := 3) (fun _ _ => rfl), h25]
   have hn1 : (Batch.lambdaGrindNonceCells w.batchingHints).length = 1 := by
     simp [Batch.lambdaGrindNonceCells, show Batch.batchLambdaGrindBits ≠ 0 by decide]
+  have hwt : WinTabs rd (aV al s w cover c (.n 5)) := by
+    rw [show aV al s w cover c (.n 5) = ptrAt (mGS al (mainCounts s w) + winTabAt) from aV_param (by norm_num),
+      ← ptrAt_mul_gen_pow]
+    exact winTabs_of_expWinTab hA.1.2.2.1
   simp only [List.map_cons, List.map_nil, MeaningBatchSumcheck]
-  refine ⟨w.batchingHints.sumcheckMessages, h25, ?_, ?_⟩
+  refine ⟨⟨w.batchingHints.sumcheckMessages, h25, ?_, ?_⟩, hwt⟩
   · intro k hk
     refine load_at hO hq0 (i := 1) v460 (by rw [hlen0]; simp only [aBufs, List.getD_cons_zero]; omega) ?_
     rw [show (aLists s w).getD 0 [] = Batch.lambdaGrindNonceCells w.batchingHints ++
-      w.batchingHints.sumcheckMessages.flatMap Batch.sumcheckRoundCells from rfl,
+      w.batchingHints.sumcheckMessages.flatMap Batch.sumcheckRoundCells from rfl, Batch.sumcheckRoundCells_eq,
       List.getD_append_right _ _ _ _ (by omega), hn1, Nat.add_sub_cancel_left]
     exact List.getD_eq_getElem _ _ _
-  · simp only [hrun]
-    refine ⟨fun k hk => load_at hO hq8 (i := 0) (by rw [p458, Nat.add_zero]) (by rw [hlen8]; simp [aBufs]; omega) ?_, ?_⟩
+  · have hok : bsOk w.batchingHints.sumcheckMessages (aV al s w cover c (.n 457))
+        ⟨[aV al s w cover c (.n 230), aV al s w cover c (.n 231), aV al s w cover c (.n 232),
+          aV al s w cover c (.n 233), aV al s w cover c (.n 234)], []⟩ := by
+      rw [hs, v457]; exact aBatched_ok hr hne
+    simp only [hrun]
+    refine ⟨fun k hk => load_at hO hq8 (i := 0) (by rw [p458, Nat.add_zero]) (by rw [hlen8]; simp [aBufs]; omega) ?_, ?_,
+      fun _ => hok⟩
     · rw [Nat.zero_add, show (aLists s w).getD 8 [] = aPt w from rfl, aPt]
       exact List.getD_eq_getElem _ _ _
     · rw [list5 hc5, v466, ← vr 0 (by norm_num), ← vr 1 (by norm_num), ← vr 2 (by norm_num), ← vr 3 (by norm_num),

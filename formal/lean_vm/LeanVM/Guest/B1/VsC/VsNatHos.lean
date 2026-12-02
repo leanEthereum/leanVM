@@ -336,7 +336,7 @@ open LeanVM.Guest.B1.Link
 
 /-- **`.n 779`, natively**: `m1`, the stream's word past the index side's rounds (vsnat2's `g2_of`, its load). -/
 theorem VsCtx.m1_nat {rest : List E} (hw : x.c.proof.stream.drop 12 = L.words x.lay ++ rest)
-    (hbits : L.bits x.lay ≠ 0) (hwd : L.chunks.width ≠ 0) (hlI : L.wsI.length = L.chunks.width * natRoundLen 1 0)
+    (hbits : L.bits x.lay ≠ 0) (hwd : L.chunks.width ≠ 0) (hlI : L.wsI.length = L.chunks.width * natRoundLen 1 1)
     (hret : CausalRule x.ret) (hb18 : x.bw.getD 18 [] = padStream x.c.proof.stream)
     (hrd0 : ReadsAt x.rd0 (ptrAt (x.base 18)) (x.bw.getD 18 []))
     (r767 : ∀ j < 7, ∀ σ, x.ret (767 + j) σ = (chainLast ⟨[], 0, 0⟩ (x.natLI L)).cells.getD j 0) :

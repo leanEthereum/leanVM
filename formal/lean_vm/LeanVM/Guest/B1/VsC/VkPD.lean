@@ -35,7 +35,7 @@ theorem mem_steps : ∀ s < 12, ∀ st ∈ stepT s (stepB s) (stepCap s) (stepCu
   simp only [List.mem_append]
   interval_cases s <;> simp only [stepB, stepCap, stepCur, stepCb, stepPn] at hst <;> tauto
 
-theorem step_bounds : ∀ s < 12, 157 ≤ stepT0 s (stepB s) ∧ 19 ≤ stepB s ∧
+theorem step_bounds : ∀ s < 12, 224 ≤ stepT0 s (stepB s) ∧ 19 ≤ stepB s ∧
     stepCb s < stepT0 s (stepB s) ∧ stepPn s < stepT0 s (stepB s) := by decide +kernel
 
 theorem stepCb_eq : ∀ s < 12, 2 ≤ s → stepCb s = stepPn (s - 1) := by decide
@@ -58,7 +58,7 @@ theorem step_on (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ : 
     (hcb : 1 ≤ s → σ (.n (stepCb s)) = σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * (s - 1)))
     (hpn : 1 ≤ s → σ (.n (stepPn s)) = σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * s)) :
     σ (.n (stepT0 s (stepB s) - 1)) = keccakIota D.τ s (D.layer s).c ∧
-    (s = 0 → σ (.n (stepT0 s (stepB s) + 1)) = σ (.n (val% «verify_keccak» "cursor@1")) * gen ∧
+    (s = 0 → σ (.n (stepT0 s (stepB s) + 1)) = σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ 2 ∧
       σ (.n (stepT0 s (stepB s) + 3)) = gen ^ (D.τ - 3) ∧
       σ (.n (stepT0 s (stepB s) + 5)) = σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * 1)) ∧
     (s ≠ 0 → σ (.n (stepT0 s (stepB s))) = 0 ∧ σ (.n (stepT0 s (stepB s) + 1)) = 0 ∧
@@ -155,7 +155,7 @@ theorem step_on' (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ :
     (h201 : σ (.n (val% «verify_keccak» "claims")) = VsC.ptrAtV (c + D.o201))
     (h274 : σ (.n (val% «verify_keccak» "lane_tree")) = VsC.ptrAtV (c + D.o274)) :
     σ (.n (stepT0 s (stepB s) - 1)) = keccakIota D.τ s (D.layer s).c ∧
-    (s = 0 → σ (.n (stepT0 s (stepB s) + 1)) = σ (.n (val% «verify_keccak» "cursor@1")) * gen ∧
+    (s = 0 → σ (.n (stepT0 s (stepB s) + 1)) = σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ 2 ∧
       σ (.n (stepT0 s (stepB s) + 3)) = gen ^ (D.τ - 3) ∧
       σ (.n (stepT0 s (stepB s) + 5)) = σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * 1)) ∧
     (s ≠ 0 → σ (.n (stepT0 s (stepB s))) = 0 ∧ σ (.n (stepT0 s (stepB s) + 1)) = 0 ∧

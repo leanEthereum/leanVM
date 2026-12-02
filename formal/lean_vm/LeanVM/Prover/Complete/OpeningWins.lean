@@ -307,7 +307,7 @@ theorem commitOpenWins_of (hring : RingSwitchHonest) : CommitOpenWins := by
     · rw [List.mem_singleton] at hc
       subst hc
       exact ood_facts hS hood
-  have hμ6 : 6 ≤ W.layout.stackLog := le_trans (by decide) hadm.1
+  have hμ6 : EndToEnd.laneBits ≤ W.layout.stackLog := le_trans (by decide) hadm.1
   have hc : stackCommitted W ρ =
       Whir.Complete.stackCommitted W.layout.stackLog ρ (stackColumn W hS) := by
     obtain ⟨q₀, rest, hcl', -⟩ := exists_ladder hadm

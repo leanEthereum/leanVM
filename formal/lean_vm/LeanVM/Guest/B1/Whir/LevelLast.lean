@@ -17,7 +17,8 @@ public import LeanVM.Guest.B1.Whir.DataSpec
 # The final level and the closing rounds, soundly
 
 * `osTailRounds_sound`, `osTail_sound`: the closing rounds (`opening_tail_round` calls) run
-  `tailRun` over their words, the challenges stored in `tail_challenges`.
+  `tailRun` over their words (two coefficients and a nonce a round), their grinds passing, the
+  challenges stored in `tail_challenges`.
 * `osLevelLast_sound`: from `LvIn`, the final level's template and the closing rounds run
   `foldRounds` then `levelLast`: the lane read into `final_msg`, its normalized copy checked by
   `opening_queries` against every query (`novelSum_eq_novelEval`), the closing claim the guest's
@@ -38,16 +39,16 @@ variable {C : CallRel} {rd : Reader} {σ : Val}
 
 /-- **One `opening_tail_round` call**, its challenge stored at `tch·g^j`. -/
 theorem osTailRound_sound (hT : ∀ a r, C "opening_tail_round" a r → MeaningOpeningTailRound rd a r)
-    {tch j : ℕ} {s : OsSt} (hfs : s.fs.length = 5) (hco : s.co < u128Bound)
-    (hok : AllOk C rd σ (osTailRound tch j s).1) :
-    ∃ c0 c2 : E, ReadsAt rd (s.cur σ) [c0, c2] ∧
-      (osTailRound tch j s).2.F σ =
-        ⟨((⟨(s.F σ).cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.cap, []⟩ ∧
+    (hwt : WinTabs rd (σ (.n osTabs))) {tch j : ℕ} {s : OsSt} (hfs : s.fs.length = 5)
+    (hco : s.co < u128Bound) (hok : AllOk C rd σ (osTailRound tch j s).1) :
+    ∃ c0 c2 n : E, ReadsAt rd (s.cur σ) [c0, c2, n] ∧
+      ((⟨(s.F σ).cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).GrindOk tailGrind n ∧
+      (osTailRound tch j s).2.F σ = ⟨(tailG (s.F σ).cap c0 c2 n).2.cap, []⟩ ∧
       σ (.n (osTailRound tch j s).2.claim) =
-        c0 + ((⟨(s.F σ).cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1 *
-          (σ (.n s.claim) + (1 + ((⟨(s.F σ).cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1) * c2) ∧
-      LoadHolds rd (σ (.n tch)) j ((⟨(s.F σ).cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1 ∧
-      (osTailRound tch j s).2.cur σ = s.cur σ * gen ^ 2 ∧ (osTailRound tch j s).2.fs.length = 5 ∧
+        c0 + (tailG (s.F σ).cap c0 c2 n).1 *
+          (σ (.n s.claim) + (1 + (tailG (s.F σ).cap c0 c2 n).1) * c2) ∧
+      LoadHolds rd (σ (.n tch)) j (tailG (s.F σ).cap c0 c2 n).1 ∧
+      (osTailRound tch j s).2.cur σ = s.cur σ * gen ^ 3 ∧ (osTailRound tch j s).2.fs.length = 5 ∧
       (osTailRound tch j s).2.co = 0 := by
   obtain ⟨f0, f1, f2, f3, f4, hf⟩ := fs_five s hfs
   unfold osTailRound at hok ⊢
@@ -59,49 +60,54 @@ theorem osTailRound_sound (hT : ∀ a r, C "opening_tail_round" a r → MeaningO
   have hM := hT _ _ hc
   simp only [hf, List.cons_append, List.nil_append, List.map_cons, List.map_nil, osRun,
     List.range_succ, List.range_zero, Nat.add_zero, MeaningOpeningTailRound] at hM
-  obtain ⟨c0, c2, hrd, hret⟩ := hM
+  obtain ⟨c0, c2, n, hrd, hgok, hret⟩ := hM hwt
   rw [ecu] at hrd hret
   have hcap : (s.F σ).cap = [σ (.n f0), σ (.n f1), σ (.n f2), σ (.n f3), σ (.n f4)] := by
     simp [OsSt.F, hf]
   rw [hcap]
-  simp only [Fs.squeeze, capOf, List.cons_append, List.nil_append, List.cons.injEq] at hret
+  rw [Fs.grindSqueeze_pos _ (show tailGrind ≠ 0 by decide)] at hret
+  simp only [capOf, List.cons_append, List.nil_append, List.cons.injEq] at hret
   obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7, -⟩ := hret
-  refine ⟨c0, c2, hrd, ?_, ?_, ?_, ?_, rfl, rfl⟩
-  · simp only [OsSt.F, List.map_cons, List.map_nil, e0, e1, e2, e3, e4, Fs.squeeze, capOf]
-  · rw [e6]; rfl
-  · rw [e7] at hl; exact hl
+  refine ⟨c0, c2, n, hrd, hgok, ?_, ?_, ?_, ?_, rfl, rfl⟩
+  · simp only [OsSt.F, List.map_cons, List.map_nil, e0, e1, e2, e3, e4, tailG_eq, capOf]
+  · rw [e6, tailG_eq]
+  · rw [e7] at hl; rw [tailG_eq]; exact hl
   · simp only [OsSt.cur, pow_zero, mul_one]; exact e5
 
 /-- **The closing rounds `j .. j + n - 1`** run `tailRun` over their words from the carried
-capacity and the guest's claim, the challenges stored from `tch·g^j`. -/
+capacity and the guest's claim, their grinds passing, the challenges stored from `tch·g^j`. -/
 theorem osTailRounds_sound (hT : ∀ a r, C "opening_tail_round" a r → MeaningOpeningTailRound rd a r)
+    (hwt : WinTabs rd (σ (.n osTabs)))
     (tch : ℕ) : ∀ (n j : ℕ) (s : OsSt), s.fs.length = 5 → s.co < u128Bound →
       AllOk C rd σ (osTailRounds tch j n s).1 →
-      ∃ pairs : List (E × E), pairs.length = n ∧ ReadsAt rd (s.cur σ) (tailWords pairs) ∧
-        (osTailRounds tch j n s).2.F σ = ⟨(tailRun pairs (s.F σ).cap (σ (.n s.claim))).2.2, []⟩ ∧
-        σ (.n (osTailRounds tch j n s).2.claim) = (tailRun pairs (s.F σ).cap (σ (.n s.claim))).2.1 ∧
+      ∃ rounds : List (E × E × E), rounds.length = n ∧ ReadsAt rd (s.cur σ) (tailWords rounds) ∧
+        TailGrinds rounds (s.F σ).cap ∧
+        (osTailRounds tch j n s).2.F σ = ⟨(tailRun rounds (s.F σ).cap (σ (.n s.claim))).2.2, []⟩ ∧
+        σ (.n (osTailRounds tch j n s).2.claim) = (tailRun rounds (s.F σ).cap (σ (.n s.claim))).2.1 ∧
         (∀ i < n, LoadHolds rd (σ (.n tch)) (j + i)
-          ((tailRun pairs (s.F σ).cap (σ (.n s.claim))).1.getD i 0)) ∧
-        (tailRun pairs (s.F σ).cap (σ (.n s.claim))).1.length = n ∧
-        (osTailRounds tch j n s).2.cur σ = s.cur σ * gen ^ (2 * n) ∧
+          ((tailRun rounds (s.F σ).cap (σ (.n s.claim))).1.getD i 0)) ∧
+        (tailRun rounds (s.F σ).cap (σ (.n s.claim))).1.length = n ∧
+        (osTailRounds tch j n s).2.cur σ = s.cur σ * gen ^ (3 * n) ∧
         (osTailRounds tch j n s).2.fs.length = 5 ∧ (osTailRounds tch j n s).2.co < u128Bound
   | 0, j, s, hfs, hco, _ => by
-    refine ⟨[], rfl, readsAt_nil _ _, rfl, rfl, fun i h ↦ absurd h (Nat.not_lt_zero _), rfl,
-      by simp [osTailRounds], hfs, hco⟩
+    refine ⟨[], rfl, readsAt_nil _ _, trivial, rfl, rfl, fun i h ↦ absurd h (Nat.not_lt_zero _),
+      rfl, by simp [osTailRounds], hfs, hco⟩
   | n + 1, j, s, hfs, hco, hok => by
     simp only [osTailRounds] at hok ⊢
     rw [allOk_append] at hok
-    obtain ⟨c0, c2, hrd0, hF0, hcl0, hl0, hcur0, hfs0, hco0⟩ := osTailRound_sound hT hfs hco hok.1
-    obtain ⟨pairs, hpl, hrd, hF, hcl, hst, hTl, hcur, hfs', hco'⟩ :=
-      osTailRounds_sound hT tch n (j + 1) (osTailRound tch j s).2 hfs0
+    obtain ⟨c0, c2, nn, hrd0, hg0, hF0, hcl0, hl0, hcur0, hfs0, hco0⟩ :=
+      osTailRound_sound hT hwt hfs hco hok.1
+    obtain ⟨rounds, hpl, hrd, hgr, hF, hcl, hst, hTl, hcur, hfs', hco'⟩ :=
+      osTailRounds_sound hT hwt tch n (j + 1) (osTailRound tch j s).2 hfs0
         (by rw [hco0]; unfold u128Bound; positivity) hok.2
-    have hcap1 : ((osTailRound tch j s).2.F σ).cap =
-        ((⟨(s.F σ).cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.cap := by rw [hF0]
+    have hcap1 : ((osTailRound tch j s).2.F σ).cap = (tailG (s.F σ).cap c0 c2 nn).2.cap := by
+      rw [hF0]
     rw [hcap1, hcl0] at hF hcl hst hTl
-    refine ⟨(c0, c2) :: pairs, by simp [hpl], ?_, ?_, ?_, ?_, ?_, ?_, hfs', hco'⟩
-    · have e : tailWords ((c0, c2) :: pairs) = [c0, c2] ++ tailWords pairs := rfl
+    rw [hcap1] at hgr
+    refine ⟨(c0, c2, nn) :: rounds, by simp [hpl], ?_, ⟨hg0, hgr⟩, ?_, ?_, ?_, ?_, ?_, hfs', hco'⟩
+    · have e : tailWords ((c0, c2, nn) :: rounds) = [c0, c2, nn] ++ tailWords rounds := rfl
       rw [e]
-      exact readsAt_append hrd0 (by rw [show [c0, c2].length = 2 from rfl, ← hcur0]; exact hrd)
+      exact readsAt_append hrd0 (by rw [show [c0, c2, nn].length = 3 from rfl, ← hcur0]; exact hrd)
     · rw [hF]; rfl
     · rw [hcl]; rfl
     · intro i hi
@@ -129,9 +135,10 @@ theorem osTail_rts (c : OsCfg) (s : OsSt) : (osTail c s).2.1.rts = s.rts :=
 
 /-- **The closing rounds** into `tail_challenges` at `tch`. -/
 theorem osTail_sound (hT : ∀ a r, C "opening_tail_round" a r → MeaningOpeningTailRound rd a r)
-    {c : OsCfg} {s : OsSt} (hfs : s.fs.length = 5) (hco : s.co < u128Bound)
-    (hok : AllOk C rd σ (osTail c s).1) :
-    ∃ pairs : List (E × E), pairs.length = c.yrLog ∧ ReadsAt rd (s.cur σ) (tailWords pairs) ∧
+    (hwt : WinTabs rd (σ (.n osTabs))) {c : OsCfg} {s : OsSt} (hfs : s.fs.length = 5)
+    (hco : s.co < u128Bound) (hok : AllOk C rd σ (osTail c s).1) :
+    ∃ pairs : List (E × E × E), pairs.length = c.yrLog ∧ ReadsAt rd (s.cur σ) (tailWords pairs) ∧
+      TailGrinds pairs (s.F σ).cap ∧
       (osTail c s).2.1.F σ = ⟨(tailRun pairs (s.F σ).cap (σ (.n s.claim))).2.2, []⟩ ∧
       σ (.n (osTail c s).2.1.claim) = (tailRun pairs (s.F σ).cap (σ (.n s.claim))).2.1 ∧
       ReadsAt rd (σ (.n (osTail c s).2.2)) (tailRun pairs (s.F σ).cap (σ (.n s.claim))).1 ∧
@@ -139,12 +146,12 @@ theorem osTail_sound (hT : ∀ a r, C "opening_tail_round" a r → MeaningOpenin
   unfold osTail at hok ⊢
   simp only [allOk_append] at hok
   obtain ⟨⟨-, hR⟩, -⟩ := hok
-  obtain ⟨pairs, hpl, hrd, hF, hcl, hst, hTl, -, -, -⟩ :=
-    osTailRounds_sound hT (s.k + 1) c.yrLog 0 { s with k := s.k + 2 } hfs hco hR
+  obtain ⟨pairs, hpl, hrd, hgr, hF, hcl, hst, hTl, -, -, -⟩ :=
+    osTailRounds_sound hT hwt (s.k + 1) c.yrLog 0 { s with k := s.k + 2 } hfs hco hR
   have eF : OsSt.F σ { s with k := s.k + 2 } = OsSt.F σ s := rfl
-  rw [eF] at hF hcl hst hTl
-  dsimp only at hF hcl hst hTl
-  refine ⟨pairs, hpl, hrd, hF, hcl, fun i hi ↦ ?_, hTl⟩
+  rw [eF] at hgr hF hcl hst hTl
+  dsimp only at hgr hF hcl hst hTl
+  refine ⟨pairs, hpl, hrd, hgr, hF, hcl, fun i hi ↦ ?_, hTl⟩
   have := hst i (by rw [← hTl]; exact hi)
   rw [Nat.zero_add, List.getD_eq_getElem _ _ hi] at this
   exact this
@@ -159,15 +166,16 @@ theorem osTail_co_zero (c : OsCfg) (s : OsSt) (h : 1 ≤ c.yrLog) : (osTail c s)
   show (osTailRounds (s.k + 1) 0 c.yrLog { s with k := s.k + 2 }).2.co = 0
   rw [hn]; exact osTailRounds_co_zero _ _ _ _
 
-/-- **The closing rounds' cursor**: two words a round past the state's. -/
+/-- **The closing rounds' cursor**: three words a round past the state's. -/
 theorem osTail_cur (hT : ∀ a r, C "opening_tail_round" a r → MeaningOpeningTailRound rd a r)
-    {c : OsCfg} {s : OsSt} (hfs : s.fs.length = 5) (hco : s.co < u128Bound)
-    (hok : AllOk C rd σ (osTail c s).1) : (osTail c s).2.1.cur σ = s.cur σ * gen ^ (2 * c.yrLog) := by
+    (hwt : WinTabs rd (σ (.n osTabs))) {c : OsCfg} {s : OsSt} (hfs : s.fs.length = 5)
+    (hco : s.co < u128Bound) (hok : AllOk C rd σ (osTail c s).1) :
+    (osTail c s).2.1.cur σ = s.cur σ * gen ^ (3 * c.yrLog) := by
   unfold osTail at hok
   simp only [allOk_append] at hok
   obtain ⟨⟨-, hR⟩, -⟩ := hok
-  obtain ⟨-, -, -, -, -, -, -, hcur, -⟩ :=
-    osTailRounds_sound hT (s.k + 1) c.yrLog 0 { s with k := s.k + 2 } hfs hco hR
+  obtain ⟨-, -, -, -, -, -, -, -, hcur, -⟩ :=
+    osTailRounds_sound hT hwt (s.k + 1) c.yrLog 0 { s with k := s.k + 2 } hfs hco hR
   exact hcur
 
 /-! ## The final level -/
@@ -218,13 +226,6 @@ structure FinCalls (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (lvl : ℕ
     MeaningVerifyMerkleCap lv.capDepth rd a r
   tail : ∀ a r, C "opening_tail_round" a r → MeaningOpeningTailRound rd a r
 
-theorem tailWords_length : ∀ pairs : List (E × E), (tailWords pairs).length = 2 * pairs.length
-  | [] => rfl
-  | p :: ps => by
-    rw [show tailWords (p :: ps) = [p.1, p.2] ++ tailWords ps from rfl, List.length_append,
-      tailWords_length ps]
-    simp; ring
-
 /-- **The final level and the closing rounds, soundly.** -/
 theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
     (hle : CallRel.Le C (coreProgram.Rel rd)) (hwt : WinTabs rd (σ (.n osTabs)))
@@ -235,7 +236,7 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
     (hok : AllOk C rd σ (osLevel c lvl lv st).1)
     (hokT : AllOk C rd σ (osTail c (osLevel c lvl lv st).2).1) (lane : ℕ) :
     ∃ (xs gs fold T : List E),
-      xs.length = lvWords c lvl lv + 2 * c.yrLog ∧ ReadsAt rd (st.cur σ) xs ∧
+      xs.length = lvWords c lvl lv + 3 * c.yrLog ∧ ReadsAt rd (st.cur σ) xs ∧
       (osTail c (osLevel c lvl lv st).2).2.1.cur σ = st.cur σ * gen ^ xs.length ∧
       gs.length = lv.folds ∧ fold.length = c.yrLen + lv.folds ∧ T.length = c.yrLog ∧
       RunsWith ((foldRounds level.fold ws).bind fun p ↦ levelLast logN lane lvl level p.1 p.2)
@@ -430,7 +431,8 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
   have hfsq : q.2.fs.length = 5 := by rw [eqfs]; exact hSq.fs
   have hcoq : q.2.co < u128Bound := by
     rw [eqco, hSq.co, show gr.2.co = m.2.co from rfl, hM.co]; unfold u128Bound; positivity
-  obtain ⟨pairs, hpl, hrdT, hFT, hclT, hT, hTl⟩ := osTail_sound (c := c) hcal.tail hfsq hcoq hokT
+  obtain ⟨pairs, hpl, hrdT, hgrT, hFT, hclT, hT, hTl⟩ :=
+    osTail_sound (c := c) hcal.tail hwt hfsq hcoq hokT
   -- the Spec's level
   set os := wsq.map (toOpening rd (Vq (.n 7)) lv.capDepth lv.depth) with hos
   set ws1 : WhirState :=
@@ -442,6 +444,7 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
   have hqF3 : (q.2.F σ).cap = F3.cap := by rw [hqF, hsqF]
   have hqcl : σ (.n q.2.claim) = σ (.n f.2.claim) := by rw [eqcl]
   rw [hqF3, hqcl] at hFT hclT hT hTl
+  rw [hqF3] at hgrT
   obtain ⟨tadd1, tadd2, tadd3⟩ := tailRun_add pairs F3.cap (σ (.n f.2.claim)) (gs.prod * D)
   set T := (tailRun pairs F3.cap (σ (.n f.2.claim))).1 with hTd
   have hrun1 := levelLast_run logN lane lvl level ws1 rounds' (f.2.F σ) R hin.R fold
@@ -460,7 +463,7 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
         rw [List.getD_eq_getElem _ _ hkw]
         simp only [hos, List.getElem_map]
         rfl
-      rw [e, hmu]; exact hreq k hk) pairs (by rw [hmu, hpl])
+      rw [e, hmu]; exact hreq k hk) pairs (by rw [hmu, hpl]) hgrT
   rw [hmu] at hrun1
   have hws1c : ws1.claim = σ (.n f.2.claim) + gs.prod * D := rfl
   rw [hws1c, tadd1, tadd2, tadd3] at hrun1
@@ -475,7 +478,7 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
     · rw [hx0, ← hcur0, show (fold ++ [nn]).length = c.yrLen + lv.folds + 1 by simp [hfl],
         ← hM.cur, show m.2.cur σ = gr.2.cur σ from rfl, ← hSq.cur, ← hqcur]
       exact hrdT
-  · rw [osTail_cur hcal.tail hfsq hcoq hokT, hqcur, hSq.cur, show gr.2.cur σ = m.2.cur σ from rfl, hM.cur,
+  · rw [osTail_cur hcal.tail hwt hfsq hcoq hokT, hqcur, hSq.cur, show gr.2.cur σ = m.2.cur σ from rfl, hM.cur,
       hcur0]
     simp only [List.length_append, List.length_cons, List.length_nil, hx0, hfl, tailWords_length, hpl]
     ring

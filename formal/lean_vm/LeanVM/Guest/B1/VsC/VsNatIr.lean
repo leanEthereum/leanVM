@@ -284,7 +284,7 @@ set_option maxHeartbeats 1000000 in
 /-- **Window `13`'s cells** (vsnat2's `g2_of`, all thirteen): `.n 772` is `m1`'s cursor in the stream, and the
 `KECCAK`'s first five outputs `782 ..= 786` are the native fresh coefficients. -/
 theorem VsCtx.g2_cells {rest : List E} (hw : x.c.proof.stream.drop 12 = L.words x.lay ++ rest)
-    (hbits : L.bits x.lay ≠ 0) (hwd : L.chunks.width ≠ 0) (hlI : L.wsI.length = L.chunks.width * natRoundLen 1 0)
+    (hbits : L.bits x.lay ≠ 0) (hwd : L.chunks.width ≠ 0) (hlI : L.wsI.length = L.chunks.width * natRoundLen 1 1)
     (hret : CausalRule x.ret) (hb18 : x.bw.getD 18 [] = padStream x.c.proof.stream)
     (hrd0 : ReadsAt x.rd0 (ptrAt (x.base 18)) (x.bw.getD 18 []))
     (r767 : ∀ j < 7, ∀ σ, x.ret (767 + j) σ = (chainLast ⟨[], 0, 0⟩ (x.natLI L)).cells.getD j 0) :
@@ -570,7 +570,7 @@ theorem VsCtx.irReads_nat {link : LinkEnd} {rest : List E}
       padTo_getD (by simp; omega), rangeMap_getD _ (by omega)]
     rfl
   -- window `13`
-  have hlI : L.wsI.length = L.chunks.width * natRoundLen 1 0 := hL.lenI
+  have hlI : L.wsI.length = L.chunks.width * natRoundLen 1 1 := hL.lenI
   obtain ⟨e772, hm1, hfr⟩ := x.g2_cells hw hbits (by omega) hlI hret hb1.front.b18 (VsCtx.reads18 hok hbw) r767
   -- `state_ends`, `index_side`
   have hzs : x.zsS = (natLets x L).zeta := x.zsS_nat hL htab h4

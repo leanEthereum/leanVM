@@ -170,7 +170,7 @@ theorem prob_world_not_good_le (hr : r ≤ maxRows) (A : CodeBindingAdvB r Crs P
       (n := nLabels)) (tailH r ps ext crs out l)) hgCalls Q₃) (hN : Q₁ + 1 + Q₃ ≤ N) :
     Pr{let z ← (simulateQ GW.romImpl (advSim r A crs >>= tailL r ps ext L crs)).run ∅}[
         ¬ Good r z.2] ≤
-      Q₁ * (65 * N / 2 ^ 256) + Q₂ * ((2 ^ 13 - 1) / 2 ^ 138) +
+      Q₁ * (65 * N / 2 ^ 256) + Q₂ * ((2 ^ 13 - 1) / 2 ^ 141) +
         ((2 ^ 13 - 1) / 2 ^ 128 + Q₃ * (65 * N / 2 ^ 256)) := by
   have hf0 : GFin ∅ := ⟨by simp [domH], by simp [domG]⟩
   have hs0 : gSize ∅ = 0 := by simp [gSize, domH, domG]
@@ -194,7 +194,7 @@ theorem finRange_getElem_val (n : ℕ) : ∀ i (hi : i < (List.finRange n).lengt
     ((List.finRange n)[i]).val = i := fun i hi ↦ by simp
 
 /-- **The straight-line verdict's probability**, for an adversary of `Q` permutation calls and
-`r ≤ maxRows` rows: at most `N · 65 N / 2^256 + Q · 2^-10 · (2^13 - 1) / 2^128 + (2^13 - 1) / 2^128`
+`r ≤ maxRows` rows: at most `N · 65 N / 2^256 + Q · 2^-13 · (2^13 - 1) / 2^128 + (2^13 - 1) / 2^128`
 for `N = 2 Q + 2^20`: the hash's bad events, a fresh draw the adversary's call makes selected and
 accepting, and the one fresh try of the verifier's nonce search. -/
 theorem prT_idealT_tailH_le (A : CodeBindingAdvB r Crs Proof) (Q : ℕ) (hr : r ≤ maxRows)
@@ -202,7 +202,7 @@ theorem prT_idealT_tailH_le (A : CodeBindingAdvB r Crs Proof) (Q : ℕ) (hr : r 
     (hg : QueryCostAtMost (advSim r A crs) gwCalls Q) :
     prT (idealT r A crs (tailH r ps ext crs)) ≤
       ((2 * Q + 2 ^ 20 : ℕ) : ℝ≥0∞) * (65 * ((2 * Q + 2 ^ 20 : ℕ) : ℝ≥0∞) / 2 ^ 256) +
-        (Q * ((2 ^ 13 - 1) / 2 ^ 138) + (2 ^ 13 - 1) / 2 ^ 128) := by
+        (Q * ((2 ^ 13 - 1) / 2 ^ 141) + (2 ^ 13 - 1) / 2 ^ 128) := by
   have hL : logMaxRows = 5 := rfl
   have hN : maxRows = 32 := rfl
   have hread : ∀ d c, Good r c →
@@ -226,10 +226,10 @@ theorem prT_idealT_tailH_le (A : CodeBindingAdvB r Crs Proof) (Q : ℕ) (hr : r 
   have hQ : ((2 * Q + 1 : ℕ) : ℝ≥0∞) + ((commitCalls r + (9 + logMaxRows) : ℕ) : ℝ≥0∞) ≤
       ((2 * Q + 2 ^ 20 : ℕ) : ℝ≥0∞) := by
     rw [← Nat.cast_add]; exact_mod_cast (by unfold commitCalls; omega)
-  calc ((2 * Q + 1 : ℕ) : ℝ≥0∞) * x + (Q : ℝ≥0∞) * ((2 ^ 13 - 1) / 2 ^ 138) +
+  calc ((2 * Q + 1 : ℕ) : ℝ≥0∞) * x + (Q : ℝ≥0∞) * ((2 ^ 13 - 1) / 2 ^ 141) +
         ((2 ^ 13 - 1) / 2 ^ 128 + ((commitCalls r + (9 + logMaxRows) : ℕ) : ℝ≥0∞) * x)
       = (((2 * Q + 1 : ℕ) : ℝ≥0∞) + ((commitCalls r + (9 + logMaxRows) : ℕ) : ℝ≥0∞)) * x +
-          ((Q : ℝ≥0∞) * ((2 ^ 13 - 1) / 2 ^ 138) + (2 ^ 13 - 1) / 2 ^ 128) := by ring
+          ((Q : ℝ≥0∞) * ((2 ^ 13 - 1) / 2 ^ 141) + (2 ^ 13 - 1) / 2 ^ 128) := by ring
     _ ≤ _ := by gcongr
 
 end Ideal

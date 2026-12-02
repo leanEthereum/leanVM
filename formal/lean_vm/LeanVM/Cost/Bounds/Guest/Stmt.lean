@@ -20,7 +20,7 @@ application of `main`'s valuation `σ`, the declared claims at most `2^34` of ea
   **`decStmt_cost`** (the logarithm's tables `D` given, `GLogBound P D G`): the two counts at
   most `X` (`2^34` always, `2^κ` on a valid run), `decStmtPrice G R S X = 7·S + 3·G +
   decStmtAtPrice R X X + 71`;
-* `aggRounds_cost`, **`aggHints_cost`**: `47·S + 46·R + 138055`.
+* `aggRounds_cost`, **`aggHints_cost`**: `77·S + 76·R + 229400`.
 -/
 
 namespace LeanVM.Cost.Bounds.Guest
@@ -190,28 +190,30 @@ theorem decStmt_cost (D : LeanVM.Extraction.Fast.DiscreteLogTables)
   unfold decStmtPrice
   omega
 
-/-- The sumcheck's rounds the batching hints (`aggRoundsC`): at most `50·S + 50·R + 151000`. -/
+/-- The sumcheck's rounds the batching hints (`aggRoundsC`), three words a round (`g(1)`, `g(∞)`,
+the round's nonce): at most `75·S + 75·R + 226200`. -/
 theorem aggRounds_cost (hP : Includes P Decoder.aggRoundsC.costDeps) :
-    machineCost P Decoder.aggRoundsC.costIdx [rdV, σV] ≤ 50 * S + 50 * R + 151000 := by
+    machineCost P Decoder.aggRoundsC.costIdx [rdV, σV] ≤ 75 * S + 75 * R + 226200 := by
   rw [Decoder.aggRoundsC.costEq P hP rd rdV hrd σ σV hσ, show bytecodeVars = 25 from rfl]
   have m := rangeMap_le P (by includes) (by includes) _
     (.closure Decoder.aggRoundsC.lam0.costIdx [rdV, σV])
     (fun k ↦ RunsApp.of_spec (Decoder.aggRoundsC.lam0.costSpec P (by includes) rd rdV hrd σ σV hσ k))
-    (2 * S + 2 * R + 5993) 25 25 le_rfl (by norm_num) (fun k hk ↦ by
+    (3 * S + 3 * R + 9000) 25 25 le_rfl (by norm_num) (fun k hk ↦ by
       rw [appCost_fn, List.cons_append, List.cons_append, List.nil_append,
         Decoder.aggRoundsC.lam0.costEq P (by includes) rd rdV hrd σ σV hσ, List.length_cons,
         List.length_cons, List.length_nil]
-      have := memAt_cost P hrd hR (by includes) (σ (.n (val% «aggregate_claims» "bc_msgs"))) (1 + 2 * k) (by omega)
-      have := memAt_cost P hrd hR (by includes) (σ (.n (val% «aggregate_claims» "bc_msgs"))) (2 + 2 * k) (by omega)
+      have := memAt_cost P hrd hR (by includes) (σ (.n (val% «aggregate_claims» "bc_msgs"))) (1 + 3 * k) (by omega)
+      have := memAt_cost P hrd hR (by includes) (σ (.n (val% «aggregate_claims» "bc_msgs"))) (2 + 3 * k) (by omega)
+      have := memAt_cost P hrd hR (by includes) (σ (.n (val% «aggregate_claims» "bc_msgs"))) (3 + 3 * k) (by omega)
       have := hS (.n (val% «aggregate_claims» "bc_msgs"))
       limbs_one
       omega)
   omega
 
 /-- **The batching's hints** (`aggHintsC`): the nonce, the rounds, the bytecode's value: at most
-`52·S + 51·R + 154200`. -/
+`77·S + 76·R + 229400`. -/
 theorem aggHints_cost (hP : Includes P Decoder.aggHintsC.costDeps) :
-    machineCost P Decoder.aggHintsC.costIdx [rdV, σV] ≤ 52 * S + 51 * R + 154200 := by
+    machineCost P Decoder.aggHintsC.costIdx [rdV, σV] ≤ 77 * S + 76 * R + 229400 := by
   rw [Decoder.aggHintsC.costEq P hP rd rdV hrd σ σV hσ]
   have := aggRounds_cost P hσ hS hrd hR (by includes)
   have := memAt_cost P hrd hR (by includes) (σ (.n (val% «aggregate_claims» "bc_msgs"))) 0 (by norm_num)

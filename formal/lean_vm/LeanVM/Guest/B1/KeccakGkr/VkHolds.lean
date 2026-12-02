@@ -39,9 +39,10 @@ theorem readsAt_single {rd : Reader} {p a : E} (h : LoadHolds rd p 0 a) : ReadsA
   interval_cases k
   exact h
 
-/-- **`verify_keccak`** on a reader where `keccak_layer` has its meaning. -/
-theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) :
-    KeccakSectionSound rd := by
+/-- **`verify_keccak`** on a reader where `keccak_layer` has its meaning and `grind_check` of `3`
+and `1` bits is sound. -/
+theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) (hG3 : GcSoundOn rd 3)
+    (hG1 : GcSoundOn rd 1) : KeccakSectionSound rd := by
   intro args rets hrel
   obtain ⟨σ, hpar, hb⟩ := (rel_iff_sem find_vk args rets).mp hrel
   rw [show (fn% «verify_keccak»).params = [.n (val% «verify_keccak» "fs0@1"), .n (val% «verify_keccak» "fs1@1"), .n (val% «verify_keccak» "fs2@1"), .n (val% «verify_keccak» "fs3@1"), .n (val% «verify_keccak» "fs4@1"), .n (val% «verify_keccak» "cursor@1"), .n (val% «verify_keccak» "tau_g"), .n (val% «verify_keccak» "chi"), .n (val% «verify_keccak» "output_lanes"),
@@ -57,8 +58,8 @@ theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) :
       holdsList_append, holdsList_append,
     holdsList_append] at hb
   -- the head
-  replace hb := vkHeadT_holds hτ1 hτ2 htg hb
-  obtain ⟨h17, -, h33, h47, hzw, hloop11, h64, hsq1, hsq5, h89, hrl, ⟨l191, p191⟩, hb⟩ := hb
+  replace hb := vkHeadT_holds hτ1 hτ2 htg hG3 htabs hb
+  obtain ⟨h17, -, h33, h47, hzw, hloop11, h64, ln, hok, hsq1, hsq5, h89, hrl, ⟨l191, p191⟩, hb⟩ := hb
   have hzv : ∀ i < 4, LoadHolds rd (σ (.n (val% «verify_keccak» "z_vals"))) i (chis.getD i 0) := by
     intro i hi
     obtain ⟨a, b⟩ := hzw i hi
@@ -79,7 +80,7 @@ theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) :
       simpa using hd
     · rw [hlen4, ← h17, ← h64]
       exact readsAt_single h89
-  generalize hrlE : (List.range 5).map (fun i ↦ σ (.n (88 + 13 * i))) = rl at hsq5
+  generalize hrlE : (List.range 5).map (fun i ↦ σ (.n (155 + 13 * i))) = rl at hsq5
   have hrlL : rl.length = 5 := by rw [← hrlE]; simp
   have hrlLoad : ∀ i < 5, LoadHolds rd (σ (.n (val% «verify_keccak» "r_lane"))) i (rl.getD i 0) := by
     intro i hi
@@ -100,16 +101,16 @@ theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) :
   obtain ⟨xsL, c', hxsL, hrunL, hcr', h3690, hb⟩ := hb
   -- the committed outputs
   replace hb := vkOutT_holds (L := fun lane ↦ (eqKernel rl).getD lane 0) hτ1 hτ2 htg h17
-    (fun lane hl v hv ↦ loadHolds_unique hv (hlanes lane (by omega))) h64 h89 hb
-  obtain ⟨mO, slotO, hmOL, hmOR, hO, hslotO, h3699, ⟨l3701, p3701⟩, hchk, hcpO, hb⟩ := hb
+    (fun lane hl v hv ↦ loadHolds_unique hv (hlanes lane (by omega))) h64 h89 hG1 htabs hb
+  obtain ⟨mO, slotO, hmOL, hmOR, hgO, hO, hslotO, h3699, ⟨l3701, p3701⟩, hchk, hcpO, hb⟩ := hb
   have hslotOL : slotO.length = 6 := by
     have := plainRun_length mO (σ (.n (val% «verify_keccak» "x@1")))
       ⟨[σ (.n (val% «verify_keccak» "fs0@13")), σ (.n (val% «verify_keccak» "fs1@13")), σ (.n (val% «verify_keccak» "fs2@13")), σ (.n (val% «verify_keccak» "fs3@13")), σ (.n (val% «verify_keccak» "fs4@13"))], []⟩
     rw [hO, hmOL] at this; exact this
   -- the inputs
-  replace hb := vkInT_holds htg hcr' p3701 hb
-  obtain ⟨mI, mS, low, slotI, hmIL, hmIR, hI, hlow, h3985, h4104, hmSL, hmSR, hS, hslotI, h4107,
-    h4115, hslR, hslL, hpl, hpc, h1251, hb⟩ := hb
+  replace hb := vkInT_holds htg hcr' p3701 hG1 htabs hb
+  obtain ⟨mI, mS, low, slotI, hmIL, hmIR, hgI, hI, hlow, h3985, h4104, hmSL, hmSR, hgS, hS, hslotI,
+    h4107, h4115, hslR, hslL, hpl, hpc, h1251, hb⟩ := hb
   have hlowL : low.length = 4 := by
     have := plainRun_length mI c'.value
       ((⟨[σ (.n (val% «verify_keccak» "fs0@14")), σ (.n (val% «verify_keccak» "fs1@14")), σ (.n (val% «verify_keccak» "fs2@14")), σ (.n (val% «verify_keccak» "fs3@14")), σ (.n (val% «verify_keccak» "fs4@14"))], []⟩ : Fs).absorb
@@ -122,7 +123,7 @@ theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) :
   -- the final check
   replace hb := vkFinT_holds hτ1 hτ2 h17 hcr' hslotIL hslotI hslL h1251 hb
   obtain ⟨lanes, loc, -, hlocL, hw, hform, hF, hSh, hpoint, hret⟩ := hb
-  generalize hslE : (List.range 64).map (fun z ↦ σ (.n (slB 1340 z))) = slices at hslR hpl hpc
+  generalize hslE : (List.range 64).map (fun z ↦ σ (.n (slB 1407 z))) = slices at hslR hpl hpc
   have hslices : slices.length = 64 := by rw [← hslE]; simp
   have hptL : c'.point.length = τ - 3 := hcr'.2.1
   have hfin : multilinearEval c'.mu low *
@@ -133,29 +134,33 @@ theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) :
     refine Finset.sum_congr rfl fun z hz ↦ ?_
     rw [← hslE, List.getD_eq_getElem _ _ (by simpa using hz), List.getElem_map,
       List.getElem_range]
-  have habs : (⟨(cap5 148).map σ, []⟩ : Fs).absorb (σ (.n (val% «verify_keccak» "x@1"))) dsObserve =
+  have habs : (⟨(cap5 215).map σ, []⟩ : Fs).absorb (σ (.n (val% «verify_keccak» "x@1"))) dsObserve =
       ⟨[σ (.n (val% «verify_keccak» "nxt[8]@6")), σ (.n (val% «verify_keccak» "nxt[9]@6")), σ (.n (val% «verify_keccak» "nxt[10]@6")), σ (.n (val% «verify_keccak» "nxt[11]@6")), σ (.n (val% «verify_keccak» "nxt[12]@6"))], [(σ (.n (val% «verify_keccak» "x@1")), dsObserve)]⟩ := by
     simp [Fs.absorb, cap5, rateScalars]
   have hrun := vk_runsTo τ (chis.take τ) outs
-    ⟨by simp only [List.length_take]; omega, houtsL, by omega⟩ (by rw [keccakSegmentBits_eq]; exact hsq1)
-    (by rw [show keccakLaneBits = 5 from rfl]; exact hsq5) (by rw [habs]; exact hrunL) hmOL hO
+    ⟨by simp only [List.length_take]; omega, houtsL, by omega⟩ hok hsq1
+    (by rw [show keccakLaneBits = 5 from rfl]; exact hsq5) (by rw [habs]; exact hrunL) hmOL hgO hO
     (vk_out_check (chis.take τ) outs (σ (.n (val% «verify_keccak» "x@1"))) (σ (.n (val% «verify_keccak» "nxt[0]@1"))) rl hlen4 hslotOL hchk)
-    hmIL hI hmSL hS hslices hfin
+    hmIL hgI hI hmSL hgS hS hslices hfin
   refine ⟨_, _, _, slices, _, _, ?_, hrun, hpl, ?_, ?_, ?_, ?_, ?_, hslices, ?_⟩
   · -- the words read at the cursor
     simp only [List.append_assoc]
     rw [readsAt_append, readsAt_append, readsAt_append, readsAt_append, readsAt_append,
-      readsAt_append]
-    simp only [List.length_singleton, pow_one, length_flatMap_pairs, hmOL, hmIL, hmSL]
-    refine ⟨readsAt_single l191, hxsL, ?_, ?_, ?_, ?_, ?_⟩
-    · rw [← h3690]; exact hmOR
-    · rw [← h3690, show 2 * 6 = 12 from rfl, ← h3699]; exact readsAt_single l3701
-    · rw [← h3690, show 2 * 6 = 12 from rfl, ← h3699]; exact hmIR
-    · rw [← h3690, show 2 * 6 = 12 from rfl, ← h3699, show 2 * 4 = 8 from rfl, ← h3985]
-      exact hmSR
-    · rw [← h3690, show 2 * 6 = 12 from rfl, ← h3699, show 2 * 4 = 8 from rfl, ← h3985,
-        ← h4115]
-      exact hslR
+      readsAt_append, readsAt_append]
+    simp only [List.length_singleton, pow_one, length_flatMap_triples, hmOL, hmIL, hmSL]
+    refine ⟨readsAt_single ln, readsAt_single (by rw [← pow_one gen, loadHolds_mul_gen_pow]; exact l191),
+      ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [mul_assoc, ← sq]; exact hxsL
+    · convert hmOR using 2
+      rw [h3690]; ring
+    · convert readsAt_single l3701 using 2
+      rw [h3699, h3690]; ring
+    · convert hmIR using 2
+      rw [h3699, h3690]; ring
+    · convert hmSR using 2
+      rw [h3985, h3699, h3690]; ring
+    · convert hslR using 2
+      rw [h4115, h3985, h3699, h3690]; ring
   · -- the committed outputs' point at `z_vals`
     rw [List.take_append_drop, readsAt_append, List.length_take, Nat.min_eq_left hchiL]
     refine ⟨fun k hk ↦ ?_, hslotO⟩
@@ -197,7 +202,7 @@ theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) :
     omega
   · -- the returns
     rw [← hret, hpc]
-    simp only [List.length_cons, List.length_nil, List.length_append, length_flatMap_pairs, hmOL, hmIL, hmSL,
+    simp only [List.length_cons, List.length_nil, List.length_append, length_flatMap_triples, hmOL, hmIL, hmSL,
       hslices, h4115, h3985, h3699, h3690, List.cons_append, List.nil_append, List.cons.injEq,
       and_true, true_and]
     ring
@@ -207,6 +212,8 @@ memory image. -/
 theorem keccak_section_sound {κ : ℕ} (hκ : κ ≤ 32) (hκ' : winTabBits ≤ κ) (L : MemoryImage κ) :
     KeccakSectionSound L.read :=
   verify_keccak_holds_of L.read (keccak_layer_holds hκ hκ' L)
+    (gcSoundOn_image hκ (le_trans (by decide) hκ') L (by decide))
+    (gcSoundOn_image hκ (le_trans (by decide) hκ') L (by decide))
 
 end
 end LeanVM.Guest.B1.VerifySub

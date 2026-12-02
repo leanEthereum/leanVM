@@ -16,7 +16,7 @@ public import LeanVM.Guest.B1.VsC.EqTreeC
 (`pkC = g^88`), the eq tensor of the packed point (`.n 10`'s words `50 ..< 54`) into `.n 11` (`eqtreeAt`, its stores by
 `eqtreeAt_complete` on the evaluation memory), `.n 751 = g^(w - 19)`; its `RunHyp` by `runHyp_bufs`. `vsC_w10`
 (statement `672`): `state_ends__L{w}`, a leaf. `vsC_w11` (statements `673 ..< 686`): the rounds' claim `lrClaim`.
-`vsC_w12` (statement `686`): `link_rounds__L1_L0`, at a given end. `vsPh7_wins` from numeric hypotheses.
+`vsC_w12` (statement `686`): `link_rounds__L1_L1`, at a given end. `vsPh7_wins` from numeric hypotheses.
 -/
 
 namespace LeanVM.Guest.B1.VsC
@@ -58,9 +58,9 @@ def vsC11 : List Atom :=
     .mul (.n 763) (.n 753) (.n 762), .add (.n 764) (.n 757) (.n 763), .const (.n 765) (word 365917469723852800 0),
     .mul (.n 766) (.n 4) (.n 765)]
 
-/-- Statement `686`: `link_rounds__L1_L0`. -/
+/-- Statement `686`: `link_rounds__L1_L1`. -/
 def vsC12s : Stmt :=
-  .call "link_rounds__L1_L0" [.n 680, .n 681, .n 682, .n 683, .n 684, .n 580, .n 764, .n 12, .n 409, .n 766]
+  .call "link_rounds__L1_L1" [.n 680, .n 681, .n 682, .n 683, .n 684, .n 580, .n 764, .n 12, .n 409, .n 766]
     [.n 767, .n 768, .n 769, .n 770, .n 771, .n 772, .n 773]
 
 /-- The rounds' claim from `state_ends`' two products and the packed opening's words `6`, `7`. -/
@@ -125,7 +125,7 @@ variable {fs : String → ℕ} {al : String → Bool} {cert : String → V → �
 on the evaluation memory and on every memory with `Pre` and the words held, own; word `50 + t` the packed point's
 coordinate `rs[t]`, words `6`, `7` the claim's `x6`, `x7`), the eq buffer `.n 11` at `b11` (its words `xs11`, the
 point's eq tensor level by level, own), `.n 408 = g^n`, `.n 409 = g^w`; `state_ends`' arrays (`wd` words at
-`b10 + 89 + n`, and at `.n 8`'s `b8`; own), its preconditions and returns; `link_rounds__L1_L0`'s `CallAtA` on its
+`b10 + 89 + n`, and at `.n 8`'s `b8`; own), its preconditions and returns; `link_rounds__L1_L1`'s `CallAtA` on its
 arguments' values at a given end `ec`, its returns the oracle's; `K` at `ec`. -/
 theorem vsPh7_wins (ha : args.length = 6) {st : St} {K : St → Prop}
     {b8 b10 b11 b12 qt n wd : ℕ} {xs10 xs11 rs zs cs : List E} {x6 x7 : E}
@@ -144,12 +144,12 @@ theorem vsPh7_wins (ha : args.length = 6) {st : St} {K : St → Prop}
     (hse : w 752 = prodE (zs.map (1 + ·)) ∧ w 753 = endsProd cs zs)
     (h12 : vsVal rd0 w args (.n 12) = ptrAt b12) (h4 : vsVal rd0 w args (.n 4) = ptrAt qt)
     {Rc Dc : ℕ → Prop} {Oc Pc : Reader → Prop} {Qc : Reader → Tree → Prop} {Bc ec : ℕ}
-    (hc : CallAtA fs al cert k "link_rounds__L1_L0"
+    (hc : CallAtA fs al cert k "link_rounds__L1_L1"
       [w 680, w 681, w 682, w 683, w 684, w 580, lrClaim (w 752) (w 753) x6 x7, ptrAt b12, gen ^ wd,
         ptrAt qt * word 365917469723852800 0]
       [w 767, w 768, w 769, w 770, w 771, w 772, w 773] Rc Dc Oc Pc Qc Bc
-      (allocBase (al "link_rounds__L1_L0") (leafEnd fs al (seNames.getD (wd - 19) "") st.kc))
-      (allocBase (al "link_rounds__L1_L0") (leafEnd fs al (seNames.getD (wd - 19) "") st.kc) + Bc) ec)
+      (allocBase (al "link_rounds__L1_L1") (leafEnd fs al (seNames.getD (wd - 19) "") st.kc))
+      (allocBase (al "link_rounds__L1_L1") (leafEnd fs al (seNames.getD (wd - 19) "") st.kc) + Bc) ec)
     (hRc : ∀ i, Rc i → (R i ∨ Own i) ∨ st.D i) (hPc : ∀ rd, Pre rd ∧ st.O rd → Pc rd)
     (hK : K ⟨st.a, ec, fun rd => st.O rd ∧ Oc rd, fun i => st.D i ∨ Dc i, st.Qs ++ [PostQuiet, Qc]⟩) :
     WinsHyp fs al cert k (vsVal rd0 w args) w Own R Pre [vsC_w9, vsC_w10, vsC_w11, vsC_w12] st K := by
@@ -272,7 +272,7 @@ theorem vsPh7_wins (ha : args.length = 6) {st : St} {K : St → Prop}
       r10s (.n 753) (by simp)]
   have e766 : σ (.n 766) = ptrAt qt * word 365917469723852800 0 := by
     rw [mf11 766 4 765 (by simp [vsC11]) (by omega) (by omega), h4, cs11 765 (word 365917469723852800 0) (by simp [vsC11])]
-  -- `link_rounds__L1_L0`
+  -- `link_rounds__L1_L1`
   have r12 : ∀ v ∈ [V.n 767, .n 768, .n 769, .n 770, .n 771, .n 772, .n 773], σ v = w v.idx :=
     vsVal_retC (rd0 := rd0) (w := w) ha vsC12_eq
   have r8 : ∀ v ∈ [V.n 680, .n 681, .n 682, .n 683, .n 684], σ v = w v.idx :=
@@ -289,7 +289,7 @@ theorem vsPh7_wins (ha : args.length = 6) {st : St} {K : St → Prop}
     rw [r12 (.n 767) (by simp), r12 (.n 768) (by simp), r12 (.n 769) (by simp), r12 (.n 770) (by simp),
       r12 (.n 771) (by simp), r12 (.n 772) (by simp), r12 (.n 773) (by simp)]
   rw [← hargs12, ← hrets12] at hc
-  refine winsHyp_call_at (g := "link_rounds__L1_L0") rfl hc (fun i hi => (hRc i hi).imp_right Or.inl)
+  refine winsHyp_call_at (g := "link_rounds__L1_L1") rfl hc (fun i hi => (hRc i hi).imp_right Or.inl)
     (fun rd hp => hPc rd ⟨hp.1, hp.2.1⟩) ?_
   rw [WinsHyp]
   exact st_congr hK rfl (fun rd => by simp) (fun i => by simp) (by simp)

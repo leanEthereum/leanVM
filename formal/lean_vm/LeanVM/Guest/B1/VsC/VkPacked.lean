@@ -108,6 +108,7 @@ theorem pf_verifyKeccak {τ : ℕ} {inst outs : List E}
     (hs : inst.length = τ ∧ outs.length = keccakStateLanes ∧ 4 ≤ τ) :
     PackedFree (verifyKeccak τ inst outs) := by
   rw [VerifySub.verifyKeccak_body τ inst outs hs]
+  refine PackedFree.bind (pf_grind _) fun _ ↦ ?_
   refine PackedFree.bind (pf_sampleChallenges _) fun _ ↦ ?_
   refine PackedFree.bind (pf_sampleChallenges _) fun _ ↦ ?_
   refine PackedFree.bind pf_readScalar fun _ ↦ ?_

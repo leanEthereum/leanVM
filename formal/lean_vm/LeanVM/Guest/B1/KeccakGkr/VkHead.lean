@@ -125,14 +125,14 @@ theorem copyWordsT_holds {src dst : V} {sOff dOff b n : ℕ} {next : Prop} {kret
 
 /-- A squeeze with nothing waiting. -/
 theorem sqZeroT_holds {capb o : ℕ} {cap : List E} (hcap : (cap5 capb).map σ = cap)
-    (hz : ∀ k < 4, σ (.n ((val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]") + k)) = 0) {next : Prop} {kret : List E → Prop}
+    (hz : ∀ k < 4, σ (.n ((val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s2.t.s0#0[1]") + k)) = 0) {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (sqZeroT capb o) next kret) :
     σ (.n o) = (⟨cap, []⟩ : Fs).squeeze.1 ∧
       (cap5 (o + 8)).map σ = (⟨cap, []⟩ : Fs).squeeze.2.cap ∧ next := by
   rw [sqZeroT] at h
   simp only [keccakA, Stmt.HoldsList, Stmt.Holds] at h
   obtain ⟨hk, hn⟩ := h
-  have hin : ([V.n (val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[2]"), .n (val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[3]"), .n (val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[4]")] ++ cap5 capb).map σ =
+  have hin : ([V.n (val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s2.t.s0#0[2]"), .n (val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s2.t.s0#0[3]"), .n (val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s2.t.s0#0[4]")] ++ cap5 capb).map σ =
       rateOf (⟨cap, []⟩ : Fs).pend ++ (⟨cap, []⟩ : Fs).cap := by
     rw [List.map_append, hcap, rateOf_nil]
     simp [hz 0 (by omega), hz 1 (by omega), hz 2 (by omega), hz 3 (by omega)]
@@ -141,25 +141,62 @@ theorem sqZeroT_holds {capb o : ℕ} {cap : List E} (hcap : (cap5 capb).map σ =
   rw [← this.2]
   simp [cap5, List.range_succ]
 
-/-- **The six squeezes**: the segment coordinate, then the five lane coordinates. -/
-theorem vkSqueezesT_holds {cap0 : List E} (hcap : (cap5 12).map σ = cap0)
-    (hz : ∀ k < 4, σ (.n ((val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]") + k)) = 0) {next : Prop} {kret : List E → Prop}
+/-- **The segment's grind** of `3` bits, where `grind_check` is sound: the nonce at the cursor's
+word `0`, the grind passing, its challenge (value `77`) and capacity (`85 ..`), and the zero cells
+the later squeezes read. -/
+theorem vkGrindT_holds (hG : GcSoundOn rd 3) (ht : WinTabs rd (σ (.n (val% «verify_keccak» "tabs"))))
+    {cap0 : List E} (hcap : (cap5 12).map σ = cap0) {next : Prop} {kret : List E → Prop}
+    (h : Stmt.HoldsList C rd σ vkGrindT next kret) :
+    LoadHolds rd (σ (.n (val% «verify_keccak» "cursor@1"))) 0 (σ (.n 69)) ∧
+      (⟨cap0, []⟩ : Fs).GrindOk segGrindBits (σ (.n 69)) ∧
+      (⟨cap0, []⟩ : Fs).grindSqueeze segGrindBits (σ (.n 69)) =
+        (σ (.n 77), ⟨(cap5 85).map σ, []⟩) ∧
+      (∀ k < 4, σ (.n ((val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s2.t.s0#0[1]") + k)) = 0) ∧ next := by
+  simp only [vkGrindT, holdsList_append, holds_fsNonceT, holds_padRunT, PadRunOk, keccakA,
+    Stmt.HoldsList, Stmt.Holds] at h
+  obtain ⟨⟨ln, pn⟩, ⟨-, z1, z2, z3, z4⟩, hk, h⟩ := h
+  obtain ⟨pow, hn⟩ := hG ht h
+  have sn := fsNonce_scalar pn
+  have hgs := grind_atom (s := ⟨cap0, []⟩) (n := σ (.n 69)) (bits := segGrindBits) (o := 77)
+    (by rw [segGrindBits_eq]; decide) (by simp [rateScalars]) hk (by
+      rw [← hcap]
+      dsimp only [List.nil_append]
+      rw [rateOf_one, ← sn]
+      simp only [List.map_cons, List.map_append, z1, z2, z3, z4]
+      rfl) (by rw [segGrindBits_eq]; exact pow)
+  refine ⟨ln, hgs.1, ?_, fun k hk ↦ ?_, hn⟩
+  · rw [hgs.2]
+    rfl
+  · interval_cases k
+    · exact z1
+    · exact z2
+    · exact z3
+    · exact z4
+
+/-- **The segment's grind and the five squeezes**: the segment coordinate, then the five lane
+coordinates. -/
+theorem vkSqueezesT_holds (hG : GcSoundOn rd 3)
+    (ht : WinTabs rd (σ (.n (val% «verify_keccak» "tabs")))) {cap0 : List E}
+    (hcap : (cap5 12).map σ = cap0) {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ vkSqueezesT next kret) :
-    (⟨cap0, []⟩ : Fs).squeezeN 1 = ([σ (.n (val% «verify_keccak» "nxt[0]@1"))], ⟨(cap5 82).map σ, []⟩) ∧
-      (⟨(cap5 82).map σ, []⟩ : Fs).squeezeN 5 =
-        ((List.range 5).map (fun i ↦ σ (.n (88 + 13 * i))), ⟨(cap5 148).map σ, []⟩) ∧
+    LoadHolds rd (σ (.n (val% «verify_keccak» "cursor@1"))) 0 (σ (.n 69)) ∧
+      (⟨cap0, []⟩ : Fs).GrindOk segGrindBits (σ (.n 69)) ∧
+      (⟨cap0, []⟩ : Fs).grindSqueeze segGrindBits (σ (.n 69)) =
+        (σ (.n (val% «verify_keccak» "nxt[0]@1")), ⟨(cap5 85).map σ, []⟩) ∧
+      (⟨(cap5 85).map σ, []⟩ : Fs).squeezeN 5 =
+        ((List.range 5).map (fun i ↦ σ (.n (155 + 13 * i))), ⟨(cap5 215).map σ, []⟩) ∧
       LoadHolds rd (σ (.n (val% «verify_keccak» "segment"))) 0 (σ (.n (val% «verify_keccak» "nxt[0]@1"))) ∧
-      (∀ i < 5, LoadHolds rd (σ (.n (val% «verify_keccak» "r_lane"))) i (σ (.n (88 + 13 * i)))) ∧ next := by
+      (∀ i < 5, LoadHolds rd (σ (.n (val% «verify_keccak» "r_lane"))) i (σ (.n (155 + 13 * i)))) ∧ next := by
   rw [vkSqueezesT, holdsList_append, holdsList_append, holdsList_range_flatten _ _
     (fun _ ↦ rfl)] at h
-  obtain ⟨q0c, q0p, h⟩ := sqZeroT_holds hcap hz h
+  obtain ⟨ln, hok, hgs, hz, h⟩ := vkGrindT_holds hG ht hcap h
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   obtain ⟨l86, -, hall, hn⟩ := h
-  have step : ∀ i < 5, σ (.n (88 + 13 * i)) =
-        (⟨(cap5 (if i = 0 then 82 else 83 + 13 * i)).map σ, []⟩ : Fs).squeeze.1 ∧
-      (cap5 (96 + 13 * i)).map σ =
-        (⟨(cap5 (if i = 0 then 82 else 83 + 13 * i)).map σ, []⟩ : Fs).squeeze.2.cap ∧
-      LoadHolds rd (σ (.n (val% «verify_keccak» "r_lane"))) i (σ (.n (88 + 13 * i))) := by
+  have step : ∀ i < 5, σ (.n (155 + 13 * i)) =
+        (⟨(cap5 (if i = 0 then 85 else 150 + 13 * i)).map σ, []⟩ : Fs).squeeze.1 ∧
+      (cap5 (163 + 13 * i)).map σ =
+        (⟨(cap5 (if i = 0 then 85 else 150 + 13 * i)).map σ, []⟩ : Fs).squeeze.2.cap ∧
+      LoadHolds rd (σ (.n (val% «verify_keccak» "r_lane"))) i (σ (.n (155 + 13 * i))) := by
     intro i hi
     have hb := hall i hi
     rw [holdsList_append] at hb
@@ -167,30 +204,26 @@ theorem vkSqueezesT_holds {cap0 : List E} (hcap : (cap5 12).map σ = cap0)
     simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at hb
     refine ⟨q1, ?_, hb⟩
     rw [← q2]; congr 2; omega
-  refine ⟨?_, ?_, l86, fun i hi ↦ (step i hi).2.2, hn⟩
-  · simp only [Fs.squeezeN]
-    rw [← q0c]
-    have : (⟨cap0, []⟩ : Fs).squeeze.2 = ⟨(cap5 82).map σ, []⟩ := by
-      rw [show ((⟨cap0, []⟩ : Fs).squeeze.2) = ⟨(⟨cap0, []⟩ : Fs).squeeze.2.cap, []⟩ from rfl, ← q0p]
-    rw [this]
-  · have hs : ∀ i < 5, (⟨(cap5 (if i = 0 then 82 else 83 + 13 * i)).map σ, []⟩ : Fs).squeeze.2 =
-        ⟨(cap5 (96 + 13 * i)).map σ, []⟩ := by
-      intro i hi
-      rw [show (⟨(cap5 (if i = 0 then 82 else 83 + 13 * i)).map σ, []⟩ : Fs).squeeze.2 =
-        ⟨(⟨(cap5 (if i = 0 then 82 else 83 + 13 * i)).map σ, []⟩ : Fs).squeeze.2.cap, []⟩ from rfl,
-        ← (step i hi).2.1]
-    have s0 := step 0 (by omega); have s1 := step 1 (by omega); have s2 := step 2 (by omega)
-    have s3 := step 3 (by omega); have s4 := step 4 (by omega)
-    have h0 := hs 0 (by omega); have h1 := hs 1 (by omega); have h2 := hs 2 (by omega)
-    have h3 := hs 3 (by omega); have h4 := hs 4 (by omega)
-    simp only [↓reduceIte, Nat.reduceMul, Nat.reduceAdd, Nat.one_ne_zero,
-      OfNat.ofNat_ne_zero] at s0 s1 s2 s3 s4 h0 h1 h2 h3 h4
-    simp only [Fs.squeezeN, List.range_succ, List.range_zero, List.nil_append, List.map_cons,
-      List.map_nil, List.cons_append, Nat.reduceMul, Nat.reduceAdd]
-    rw [h0, h1, h2, h3, h4, ← s0.1, ← s1.1, ← s2.1, ← s3.1, ← s4.1]
+  refine ⟨ln, hok, hgs, ?_, l86, fun i hi ↦ (step i hi).2.2, hn⟩
+  have hs : ∀ i < 5, (⟨(cap5 (if i = 0 then 85 else 150 + 13 * i)).map σ, []⟩ : Fs).squeeze.2 =
+      ⟨(cap5 (163 + 13 * i)).map σ, []⟩ := by
+    intro i hi
+    rw [show (⟨(cap5 (if i = 0 then 85 else 150 + 13 * i)).map σ, []⟩ : Fs).squeeze.2 =
+      ⟨(⟨(cap5 (if i = 0 then 85 else 150 + 13 * i)).map σ, []⟩ : Fs).squeeze.2.cap, []⟩ from rfl,
+      ← (step i hi).2.1]
+  have s0 := step 0 (by omega); have s1 := step 1 (by omega); have s2 := step 2 (by omega)
+  have s3 := step 3 (by omega); have s4 := step 4 (by omega)
+  have h0 := hs 0 (by omega); have h1 := hs 1 (by omega); have h2 := hs 2 (by omega)
+  have h3 := hs 3 (by omega); have h4 := hs 4 (by omega)
+  simp only [↓reduceIte, Nat.reduceMul, Nat.reduceAdd, Nat.one_ne_zero,
+    OfNat.ofNat_ne_zero] at s0 s1 s2 s3 s4 h0 h1 h2 h3 h4
+  simp only [Fs.squeezeN, List.range_succ, List.range_zero, List.nil_append, List.map_cons,
+    List.map_nil, List.cons_append, Nat.reduceMul, Nat.reduceAdd]
+  rw [h0, h1, h2, h3, h4, ← s0.1, ← s1.1, ← s2.1, ← s3.1, ← s4.1]
 
-/-- **`verify_keccak`'s head**. -/
+/-- **`verify_keccak`'s head**, where `grind_check` of `3` bits is sound. -/
 theorem vkHeadT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (htg : σ (.n (val% «verify_keccak» "tau_g")) = gen ^ τ)
+    (hG : GcSoundOn rd 3) (ht : WinTabs rd (σ (.n (val% «verify_keccak» "tabs"))))
     {next : Prop} {kret : List E → Prop} (h : Stmt.HoldsList C rd σ vkHeadT next kret) :
     σ (.n (val% «verify_keccak» "pack_g")) = gen ^ (τ - 4) ∧ σ (.n (val% «verify_keccak» "s5#1")) = gen ^ (τ - 3) ∧
     σ (.n 29) = gen ^ ((τ - 3) / krStep) ∧ σ (.n 48) = gen ^ ((τ - 3) % krStep) ∧
@@ -199,13 +232,16 @@ theorem vkHeadT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (htg : σ 
     (1 + σ (.n (val% «verify_keccak» "pack_g")) ≠ 0 → C name% «verify_keccak_loop0» [1, σ (.n (val% «verify_keccak» "pack_g")), σ (.n (val% «verify_keccak» "point")),
         σ (.n (val% «verify_keccak» "chi")) * gen ^ 4] []) ∧
     σ (.n (val% «verify_keccak» "segment")) = σ (.n (val% «verify_keccak» "point")) * σ (.n (val% «verify_keccak» "pack_g")) ∧
-    (⟨[σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))], []⟩ : Fs).squeezeN 1 =
-      ([σ (.n (val% «verify_keccak» "nxt[0]@1"))], ⟨(cap5 82).map σ, []⟩) ∧
-    (⟨(cap5 82).map σ, []⟩ : Fs).squeezeN 5 =
-      ((List.range 5).map (fun i ↦ σ (.n (88 + 13 * i))), ⟨(cap5 148).map σ, []⟩) ∧
+    LoadHolds rd (σ (.n (val% «verify_keccak» "cursor@1"))) 0 (σ (.n 69)) ∧
+    (⟨[σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))], []⟩ : Fs).GrindOk
+      segGrindBits (σ (.n 69)) ∧
+    (⟨[σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))], []⟩ : Fs).grindSqueeze
+      segGrindBits (σ (.n 69)) = (σ (.n (val% «verify_keccak» "nxt[0]@1")), ⟨(cap5 85).map σ, []⟩) ∧
+    (⟨(cap5 85).map σ, []⟩ : Fs).squeezeN 5 =
+      ((List.range 5).map (fun i ↦ σ (.n (155 + 13 * i))), ⟨(cap5 215).map σ, []⟩) ∧
     LoadHolds rd (σ (.n (val% «verify_keccak» "segment"))) 0 (σ (.n (val% «verify_keccak» "nxt[0]@1"))) ∧
-    (∀ i < 5, LoadHolds rd (σ (.n (val% «verify_keccak» "r_lane"))) i (σ (.n (88 + 13 * i)))) ∧
-    (LoadHolds rd (σ (.n (val% «verify_keccak» "cursor@1"))) 0 (σ (.n (val% «verify_keccak» "x@1"))) ∧ FsPackOk σ (.n (val% «verify_keccak» "x@1")) (153 + 1) dsObserve) ∧
+    (∀ i < 5, LoadHolds rd (σ (.n (val% «verify_keccak» "r_lane"))) i (σ (.n (155 + 13 * i)))) ∧
+    (LoadHolds rd (σ (.n (val% «verify_keccak» "cursor@1"))) 1 (σ (.n (val% «verify_keccak» "x@1"))) ∧ FsPackOk σ (.n (val% «verify_keccak» "x@1")) (220 + 1) dsObserve) ∧
     next := by
   rw [vkHeadT, holdsList_append, holdsList_append, holdsList_append, holdsList_append,
     holdsList_append, holdsList_map_atoms] at h
@@ -214,21 +250,14 @@ theorem vkHeadT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (htg : σ 
   obtain ⟨h18, h20, h34, h48, h⟩ := vkBits_holds hτ1 hτ2 htg h
   obtain ⟨hcw, h⟩ := copyWordsT_holds h
   simp only [vkPointT, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
-  obtain ⟨e57, e58, -, e60, e61, e62, e63, e64, -, hcall, e65, -, z69, z70, z71, z72, h⟩ := h
-  have hz : ∀ k < 4, σ (.n ((val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]") + k)) = 0 := by
-    intro k hk
-    interval_cases k
-    · rw [z69, word_zero]
-    · rw [z70, word_zero]
-    · rw [z71, word_zero]
-    · rw [z72, word_zero]
+  obtain ⟨e57, e58, -, e60, e61, e62, e63, e64, -, hcall, e65, h⟩ := h
   have hcap : (cap5 12).map σ = [σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))] := by
     simp only [cap5, List.map_cons, List.map_nil]
     rw [hcp 0 (by omega), hcp 1 (by omega), hcp 2 (by omega), hcp 3 (by omega), hcp 4 (by omega)]
-  obtain ⟨q1, q5, l86, lr, h⟩ := vkSqueezesT_holds hcap hz h
+  obtain ⟨ln, hok, hgs, q5, l86, lr, h⟩ := vkSqueezesT_holds hG ht hcap h
   obtain ⟨⟨lv, pv⟩, hn⟩ := (holds_fsNextT _ _ _ _ _).1 h
   refine ⟨h18, h20, h34, h48, fun i hi ↦ ⟨by simpa using (hcw i hi).1, by simpa using (hcw i hi).2⟩,
-    fun hne ↦ ?_, e65, q1, q5, l86, lr, ⟨lv, pv⟩, hn⟩
+    fun hne ↦ ?_, e65, ln, hok, hgs, q5, l86, lr, ⟨lv, pv⟩, hn⟩
   have := hcall (by rw [e61, e60, word_one]; exact hne)
   simp only [List.map_cons, List.map_nil, e62, e64, e63, word_one, word_16] at this
   exact this

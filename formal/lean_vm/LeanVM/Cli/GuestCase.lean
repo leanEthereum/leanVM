@@ -164,15 +164,18 @@ def caseR : R Case := do
   expect "raw_sphincs"; let sphincs ← many rawSphincsR
   expect "da_witness"; let da ← daR
   expect "batch"
-  let pairs := fun (xs : List E) => (List.range (xs.length / 2)).map fun i => (xs[2 * i]!, xs[2 * i + 1]!)
+  -- A round's words, `g(1)`, `g(∞)` and its nonce if it grinds (`Batch.sumcheckRoundCells`).
+  let w := if grindingBits 2 = 0 then 2 else 3
+  let rounds := fun (xs : List E) => (List.range (xs.length / w)).map fun i =>
+    (xs[w * i]!, xs[w * i + 1]!, if grindingBits 2 = 0 then 0 else xs[w * i + 2]!)
   let bc ← many eR
   let stars ← many eR
-  -- The lambda grind's nonce, if it grinds, leads `bc_sumcheck_msgs`, then the rounds' pairs (a
-  -- round grinds no nonce, `Batch.sumcheckRoundCells`); a leaf batches nothing.
+  -- The lambda grind's nonce, if it grinds, leads `bc_sumcheck_msgs`, then the rounds' words; a
+  -- leaf batches nothing.
   let hints : BatchingHints :=
-    if Batch.batchLambdaGrindBits = 0 then ⟨0, pairs bc, stars.getD 0 0⟩ else
+    if Batch.batchLambdaGrindBits = 0 then ⟨0, rounds bc, stars.getD 0 0⟩ else
     match bc with
-    | nonce :: rounds => ⟨nonce, pairs rounds, stars.getD 0 0⟩
+    | nonce :: rs => ⟨nonce, rounds rs, stars.getD 0 0⟩
     | [] => ⟨0, [], stars.getD 0 0⟩
   expect "streams"
   let streams ← many do

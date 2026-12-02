@@ -36,6 +36,7 @@ structure BodyFacts (h : OsHD) (args xs : List E) (lane : ℕ) (w : WhirEnd) : P
   tsuf : tailWords h.Lf.fw.pairs <:+ xs
   pl : h.Lf.fw.pairs.length = h.c.yrLog
   f3 : (h.Lf.F3 h.logN).cap.length = 5
+  tg : TailGrinds h.Lf.fw.pairs (h.Lf.F3 h.logN).cap
   finS : FinStatic h.c h.G h.T h.recs
   rrun : ∀ i < h.c.yrLevel, RecRun h i
   ylen : 2 ^ h.c.yrLog = h.c.yrLen
@@ -110,7 +111,7 @@ theorem body_gen {h : OsHD} {args xs : List E} {lane : ℕ} {w : WhirEnd} {cur t
           LoadsIn (OsM h.c b h.own cur tabs xs) (osBodyA h.c) σ' ∧ WinEx (osBodyA h.c) σ') := by
   have hy := F.lv.yrE
   obtain ⟨ri, hri, hsel, hpt⟩ := F.sel
-  have hxe : xs.length - (h.xsAt h.c.levels.length).length + 2 * h.c.yrLog = xs.length := by
+  have hxe : xs.length - (h.xsAt h.c.levels.length).length + 3 * h.c.yrLog = xs.length := by
     have hn : ¬ h.c.levels.length ≤ h.c.yrLevel := by have := F.lv.hs.yr; omega
     have hxa : h.xsAt h.c.levels.length = tailWords h.Lf.fw.pairs := by simp only [OsHD.xsAt, hn, ↓reduceIte]
     rw [hxa]
@@ -132,7 +133,7 @@ theorem body_gen {h : OsHD} {args xs : List E} {lane : ℕ} {w : WhirEnd} {cur t
       rw [e1, e2]
       exact ⟨r0, r1, fun r hr ↦ h.posTot_load F.lv.hs hH.2.2.1 hr⟩)
     (fun st σ hq ↦ F.lv.levels rd0 hl0 st σ hq) (fun l _ ↦ h.D_eq l)
-    (fun l hl ↦ h.rootA F.lv.hs hl) F.pl (fun C rd hH ↦ tailC_from F.lv.hs F.lv.nm F.tsuf F.pl F.f3 C rd (osHA_of_hm (fun _ _ h ↦ h.1) hH))
+    (fun l hl ↦ h.rootA F.lv.hs hl) F.pl (fun C rd hH ↦ tailC_from F.lv.hs F.lv.nm F.tsuf F.pl F.f3 F.tg C rd (osHA_of_hm (fun _ _ h ↦ h.1) hH))
     (fun C rd hH ↦ tail_zero F.lv.hs (osHA_of_hm (fun _ _ h ↦ h.1) hH).2.2.1 F.pl)
     (fun σ hsf hok hrt hrv hp hqp ht htc hcl hcb ↦ (fin_of F.lv.hs F.lv.nm F.finS F.lv.len F.rrun F.ylen F.fold
       F.ffm (b := b) (cur := cur) (tabs := tabs) (xs := xs) (D := h.D) (fun l hl ↦ ⟨rfl, F.res l hl⟩) F.slow σ hsf hok hrt

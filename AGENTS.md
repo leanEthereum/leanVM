@@ -129,7 +129,7 @@ cargo leanvm-bench --prover stable fibonacci --n <steps>
 
 Security and Fiat-Shamir:
 
-- Every verifier message has at most `2^-125` round-by-round error after its grind (`SECURITY_BITS`). Outside the PCS's fixed grinds, an error of `N/|E|` grinds `ceil(log2 N) - 3` bits, none for `N <= 8` (`grinding_bits`).
+- Every verifier message has at most `2^-128` round-by-round error after its grind (`SECURITY_BITS`). Outside the PCS's fixed grinds, an error of `N/|E|` grinds `ceil(log2 N)` bits, none for `N <= 1` (`grinding_bits`).
 - The PCS folds with the affine combiner of [CWYZ26] (ePrint 2026/2863), Annex B.
 - `verifier::TAG` and every Fiat-Shamir label stay at `v1` until leanVM ships on Ethereum.
 - `ProverState::add_scalar` and `Transcript::next_scalar` bind into the transcript. Never re-observe data that rode the stream.

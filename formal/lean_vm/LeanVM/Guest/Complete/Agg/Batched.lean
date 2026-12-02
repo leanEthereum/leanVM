@@ -15,7 +15,7 @@ public import LeanVM.Protocol.Relation.Link.Valid
   They discharge `A0Pre`'s sponge hypotheses (`agg_loop0_completes`'s `hst`).
 * `batched_of_run`: the converse of `runBatching_of_carried`. A batching the program accepts
   (`DeferredClaimBatched`'s run) passes the proof of work, has `deferredVariableCount bytecode`
-  rounds, its final claim is the hinted value times the batched weight (the guest's one
+  rounds, each passing its proof of work (`rounds_ok`, `bsOk`), its final claim is the hinted value times the batched weight (the guest's one
   `assert`), and its outcome is the sumcheck's challenges with the hinted value.
 -/
 
@@ -116,10 +116,10 @@ theorem run_read_nil {β : Type} (f : E → VerifierProgram β) (sp : Sponge) (o
   rw [prog_bind_eq, run_bind]; rfl
 
 /-- **The sumcheck's rounds reject a stream of fewer rounds**, one word after them. -/
-theorem rounds_short : ∀ (rounds : List (E × E)) (claim : E) (s : Fs) (sp : Sponge), s.Carries sp →
+theorem rounds_short : ∀ (rounds : List (E × E × E)) (claim : E) (s : Fs) (sp : Sponge), s.Carries sp →
     ∀ (n : ℕ), rounds.length < n → ∀ (x : E) (os : List (List Opening)) (roots : List (Digest × ℕ × ℕ)),
       runId (Batch.sumcheckRoundsProgram claim n)
-        ⟨sp, rounds.flatMap (fun g ↦ [g.1, g.2]) ++ [x], os, roots⟩ = none
+        ⟨sp, rounds.flatMap (fun g ↦ [g.1, g.2.1, g.2.2]) ++ [x], os, roots⟩ = none
   | [], claim, s, sp, hs, n, hn, x, os, roots => by
     obtain ⟨j, rfl⟩ : ∃ j, n = j + 1 := ⟨n - 1, by simp at hn; omega⟩
     rw [Batch.sumcheckRoundsProgram_succ]
@@ -128,23 +128,69 @@ theorem rounds_short : ∀ (rounds : List (E × E)) (claim : E) (s : Fs) (sp : S
     simp only [List.flatMap_nil, List.nil_append]
     rw [e1]
     exact run_read_nil _ sp1 os roots
-  | (g1, gInf) :: rest, claim, s, sp, hs, n, hn, x, os, roots => by
+  | (g1, gInf, n0) :: rest, claim, s, sp, hs, n, hn, x, os, roots => by
     obtain ⟨j, rfl⟩ : ∃ j, n = j + 1 := ⟨n - 1, by simp at hn; omega⟩
-    rw [Batch.sumcheckRoundsProgram_succ]
+    rw [Batch.sumcheckRoundsProgram_succ, ← Batch.grindRound_eq]
     simp only [List.flatMap_cons, List.cons_append, List.nil_append]
     obtain ⟨sp1, hs1, e1⟩ := run_bind_of (runsTo_readE s g1) hs
-      (gInf :: (rest.flatMap (fun g ↦ [g.1, g.2]) ++ [x])) os roots
+      (gInf :: n0 :: (rest.flatMap (fun g ↦ [g.1, g.2.1, g.2.2]) ++ [x])) os roots
     rw [List.singleton_append] at e1
     rw [e1]
     obtain ⟨sp2, hs2, e2⟩ := run_bind_of (runsTo_readE (s.absorb g1 dsObserve) gInf) hs1
-      (rest.flatMap (fun g ↦ [g.1, g.2]) ++ [x]) os roots
+      (n0 :: (rest.flatMap (fun g ↦ [g.1, g.2.1, g.2.2]) ++ [x])) os roots
     rw [List.singleton_append] at e2
     rw [e2]
-    obtain ⟨sp3, hs3, e3⟩ := run_bind_of (runsTo_sampleE ((s.absorb g1 dsObserve).absorb gInf dsObserve))
-      hs2 (rest.flatMap (fun g ↦ [g.1, g.2]) ++ [x]) os roots
-    rw [List.nil_append] at e3
-    rw [e3]
-    exact run_none_bind (rounds_short rest _ _ sp3 hs3 j (by simp at hn; omega) x os roots) _
+    set s2 := (s.absorb g1 dsObserve).absorb gInf dsObserve
+    have hb : grindingBits 2 ≠ 0 := by rw [Batch.grindingBits_two]; exact one_ne_zero
+    rw [run_grind_bind hb _ hs2]
+    split
+    · set N := s2.nonceState n0
+      obtain ⟨sp3, hs3, e3⟩ := run_bindG_of (runsFromG_sample (capOf N) (challengeOf N))
+        (sp := ⟨N, [], some (challengeOf N)⟩) ⟨rfl, rfl, rfl⟩
+        (rest.flatMap (fun g ↦ [g.1, g.2.1, g.2.2]) ++ [x]) os roots
+      rw [List.nil_append] at e3
+      rw [e3]
+      exact run_none_bind (rounds_short rest _ _ sp3 hs3 j (by simp at hn; omega) x os roots) _
+    · rfl
+
+/-- **An accepted run of the rounds passes every round's proof of work** (`bsOk`), on the stream of
+their words: a failing proof of work rejects. -/
+theorem rounds_ok : ∀ (rounds : List (E × E × E)) (claim : E) (s : Fs) (sp : Sponge), s.Carries sp →
+    ∀ (rest : List E) (os : List (List Opening)) (roots : List (Digest × ℕ × ℕ)),
+      runId (Batch.sumcheckRoundsProgram claim rounds.length)
+        ⟨sp, rounds.flatMap (fun g ↦ [g.1, g.2.1, g.2.2]) ++ rest, os, roots⟩ ≠ none →
+      bsOk rounds claim s
+  | [], _, _, _, _, _, _, _, _ => trivial
+  | (g1, gInf, n0) :: rounds, claim, s, sp, hs, rest, os, roots, hne => by
+    rw [List.length_cons, Batch.sumcheckRoundsProgram_succ, ← Batch.grindRound_eq] at hne
+    simp only [List.flatMap_cons, List.cons_append, List.nil_append] at hne
+    obtain ⟨sp1, hs1, e1⟩ := run_bind_of (runsTo_readE s g1) hs
+      (gInf :: n0 :: (rounds.flatMap (fun g ↦ [g.1, g.2.1, g.2.2]) ++ rest)) os roots
+    rw [List.singleton_append] at e1
+    rw [e1] at hne
+    obtain ⟨sp2, hs2, e2⟩ := run_bind_of (runsTo_readE (s.absorb g1 dsObserve) gInf) hs1
+      (n0 :: (rounds.flatMap (fun g ↦ [g.1, g.2.1, g.2.2]) ++ rest)) os roots
+    rw [List.singleton_append] at e2
+    rw [e2] at hne
+    set s2 := (s.absorb g1 dsObserve).absorb gInf dsObserve with hs2d
+    have hb : grindingBits 2 ≠ 0 := by rw [Batch.grindingBits_two]; exact one_ne_zero
+    rw [run_grind_bind hb _ hs2] at hne
+    split at hne
+    · rename_i hpow
+      set N := s2.nonceState n0 with hN
+      obtain ⟨sp3, hs3, e3⟩ := run_bindG_of (runsFromG_sample (capOf N) (challengeOf N))
+        (sp := ⟨N, [], some (challengeOf N)⟩) ⟨rfl, rfl, rfl⟩
+        (rounds.flatMap (fun g ↦ [g.1, g.2.1, g.2.2]) ++ rest) os roots
+      rw [List.nil_append] at e3
+      rw [e3] at hne
+      have hok : s2.GrindOk (grindingBits 2) n0 := Or.inr hpow
+      have hgs : s2.grindSqueeze (grindingBits 2) n0 = (challengeOf N, ⟨capOf N, []⟩) :=
+        Fs.grindSqueeze_pos s2 hb n0
+      refine ⟨hok, ?_⟩
+      simp only [← hs2d, hgs]
+      refine rounds_ok rounds _ _ sp3 hs3 rest os roots fun hn ↦ hne ?_
+      exact run_none_bind hn _
+    · exact absurd rfl hne
 
 /-! ## The batching, converse -/
 
@@ -168,6 +214,9 @@ theorem batched_of_run {cs : List ChildClaims} {h : BatchingHints} {bytecode : L
       ⟨Batch.batchingStream cs h, []⟩ = true) :
     powOk Batch.batchLambdaGrindBits (Keccak.lane (aggN cs h.lambdaGrindNonce) 2) = true ∧
       h.sumcheckMessages.length = deferredVariableCount bytecode ∧
+      bsOk h.sumcheckMessages
+        (Batch.batchedClaim cs (aggLam cs h.lambdaGrindNonce) (aggCols cs h.lambdaGrindNonce).1)
+        (aggCols cs h.lambdaGrindNonce).2 ∧
       (aggRun cs h).1.2 = h.finalBytecodeValue *
         Batch.batchedBytecodeWeight cs (aggLam cs h.lambdaGrindNonce)
           (aggCols cs h.lambdaGrindNonce).1 (aggRun cs h).1.1 ∧
@@ -188,7 +237,7 @@ theorem batched_of_run {cs : List ChildClaims} {h : BatchingHints} {bytecode : L
   -- the children's cells
   unfold Batch.nodeBatchingProgram at hF
   obtain ⟨sp1, hs1, e1⟩ := run_bind_of (runsTo_readN aggS0 (Batch.cellsBeforeChallenge cs)) carries_aggS0
-    ([h.lambdaGrindNonce] ++ (h.sumcheckMessages.flatMap (fun g ↦ [g.1, g.2]) ++ [h.finalBytecodeValue]))
+    ([h.lambdaGrindNonce] ++ (h.sumcheckMessages.flatMap (fun g ↦ [g.1, g.2.1, g.2.2]) ++ [h.finalBytecodeValue]))
     [] []
   rw [e1] at hF
   simp only [] at hF
@@ -210,11 +259,11 @@ theorem batched_of_run {cs : List ChildClaims} {h : BatchingHints} {bytecode : L
   simp only [] at hF
   obtain ⟨sp2, hs2, e2⟩ := run_bindG_of (runsFromG_sample (capOf N) (challengeOf N))
     (sp := ⟨N, [], some (challengeOf N)⟩) ⟨rfl, rfl, rfl⟩
-    (h.sumcheckMessages.flatMap (fun g ↦ [g.1, g.2]) ++ [h.finalBytecodeValue]) [] []
+    (h.sumcheckMessages.flatMap (fun g ↦ [g.1, g.2.1, g.2.2]) ++ [h.finalBytecodeValue]) [] []
   rw [List.nil_append] at e2
   rw [e2] at hF
   obtain ⟨sp3, hs3, e3⟩ := run_bind_of (runsTo_sampleN splitLog (⟨capOf N, []⟩ : Fs)) hs2
-    (h.sumcheckMessages.flatMap (fun g ↦ [g.1, g.2]) ++ [h.finalBytecodeValue]) [] []
+    (h.sumcheckMessages.flatMap (fun g ↦ [g.1, g.2.1, g.2.2]) ++ [h.finalBytecodeValue]) [] []
   rw [List.nil_append] at e3
   rw [e3] at hF
   -- the rounds
@@ -226,9 +275,13 @@ theorem batched_of_run {cs : List ChildClaims} {h : BatchingHints} {bytecode : L
     rw [run_none_bind (rounds_short h.sumcheckMessages claim s3 sp3 hs3 _ hlt h.finalBytecodeValue [] [])
       _] at hF
     exact absurd hF (by simp)
-  · refine ⟨heq, ?_⟩
-    rw [← heq] at hF
-    obtain ⟨sp4, hs4, e4⟩ := run_bind_of (runsTo_rounds h.sumcheckMessages claim s3) hs3
+  · rw [← heq] at hF
+    have hok : bsOk h.sumcheckMessages claim s3 := by
+      refine rounds_ok h.sumcheckMessages claim s3 sp3 hs3 [h.finalBytecodeValue] [] [] fun hn ↦ ?_
+      rw [run_none_bind hn] at hF
+      exact absurd hF (by simp)
+    refine ⟨heq, hok, ?_⟩
+    obtain ⟨sp4, hs4, e4⟩ := run_bind_of (runsTo_rounds h.sumcheckMessages claim s3 hok) hs3
       [h.finalBytecodeValue] [] []
     rw [e4] at hF
     obtain ⟨sp5, -, e5⟩ := run_bind_of (runsTo_readE (bsRun h.sumcheckMessages claim s3).2
@@ -247,19 +300,28 @@ theorem batched_of_run {cs : List ChildClaims} {h : BatchingHints} {bytecode : L
       cases hd : h.sumcheckMessages.drop (deferredVariableCount bytecode) with
       | nil => simp at hd; omega
       | cons g rest => exact ⟨g, rest, rfl⟩
-    have hsplit : h.sumcheckMessages.flatMap (fun g ↦ [g.1, g.2]) ++ [h.finalBytecodeValue] =
-        (h.sumcheckMessages.take (deferredVariableCount bytecode)).flatMap (fun g ↦ [g.1, g.2]) ++
-          (g.1 :: (g.2 :: (rest.flatMap (fun g ↦ [g.1, g.2]) ++ [h.finalBytecodeValue]))) := by
+    have hsplit : h.sumcheckMessages.flatMap (fun g ↦ [g.1, g.2.1, g.2.2]) ++ [h.finalBytecodeValue] =
+        (h.sumcheckMessages.take (deferredVariableCount bytecode)).flatMap (fun g ↦ [g.1, g.2.1, g.2.2]) ++
+          (g.1 :: (g.2.1 :: (g.2.2 :: (rest.flatMap (fun g ↦ [g.1, g.2.1, g.2.2]) ++
+            [h.finalBytecodeValue])))) := by
       conv_lhs => rw [← List.take_append_drop (deferredVariableCount bytecode) h.sumcheckMessages, hdrop]
       simp
     rw [hsplit] at hF
-    have hr := runsTo_rounds (h.sumcheckMessages.take (deferredVariableCount bytecode)) claim s3
+    have hok : bsOk (h.sumcheckMessages.take (deferredVariableCount bytecode)) claim s3 := by
+      refine rounds_ok _ claim s3 sp3 hs3
+        (g.1 :: (g.2.1 :: (g.2.2 :: (rest.flatMap (fun g ↦ [g.1, g.2.1, g.2.2]) ++ [h.finalBytecodeValue]))))
+        [] [] fun hn ↦ ?_
+      rw [htk] at hn
+      rw [run_none_bind hn] at hF
+      exact absurd hF (by simp)
+    have hr := runsTo_rounds (h.sumcheckMessages.take (deferredVariableCount bytecode)) claim s3 hok
     rw [htk] at hr
     obtain ⟨sp4, hs4, e4⟩ := run_bind_of hr hs3
-      (g.1 :: (g.2 :: (rest.flatMap (fun g ↦ [g.1, g.2]) ++ [h.finalBytecodeValue]))) [] []
+      (g.1 :: (g.2.1 :: (g.2.2 :: (rest.flatMap (fun g ↦ [g.1, g.2.1, g.2.2]) ++ [h.finalBytecodeValue]))))
+      [] []
     rw [e4] at hF
     obtain ⟨sp5, -, e5⟩ := run_bind_of (runsTo_readE _ g.1) hs4
-      (g.2 :: (rest.flatMap (fun g ↦ [g.1, g.2]) ++ [h.finalBytecodeValue])) [] []
+      (g.2.1 :: (g.2.2 :: (rest.flatMap (fun g ↦ [g.1, g.2.1, g.2.2]) ++ [h.finalBytecodeValue]))) [] []
     rw [List.singleton_append] at e5
     rw [e5] at hF
     rw [run_require_bind] at hF

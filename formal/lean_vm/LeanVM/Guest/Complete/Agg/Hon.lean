@@ -16,7 +16,7 @@ permutation `aN w`, the column challenges `aCols w`, `λ = aLam w` and the sumch
 
 * **The oracle** `aOrc w c`: the eleven `HeapBuf` pointers at their bases `aB c m j`
   (`bases c (aBufs m)`), `bc_star_hint`, the grind's windows of the nonce permutation's cell `1`
-  (`gcWin 3`), the sumcheck's returns (the sponge's capacity after it, the final claim).
+  (`gcWin 6`), the sumcheck's returns (the sponge's capacity after it, the final claim).
 * **The own words** `aWo s w c`: the buffers' honest contents `aLists s w` (`bc_msgs` the hints'
   cells, the claims' pointer tables, `absorb`'s rows `rowW (absSt m cs c)`, `col`, `eqtree`'s levels,
   the folded values, `bc_chain`'s records, the point, the point plus one, the weights) at the bases.
@@ -107,7 +107,7 @@ noncomputable def aPt (w : NodeWitness) : List E := (aggRun (aCs w) w.batchingHi
 sumcheck's returns. -/
 noncomputable def aOrc (w : NodeWitness) (c : ℕ) (i : ℕ) : E :=
   let m := w.children.length
-  let win := gcWin 3 (cellsOfState (aN w) false 1)
+  let win := gcWin 6 (cellsOfState (aN w) false 1)
   let cap := (aggRun (aCs w) w.batchingHints).2.cap
   match i with
   | 6 => ptrAt (aB c m 0)
@@ -199,8 +199,8 @@ theorem aLists_length {s : NodeStatement} {w : NodeWitness} (h25 : w.batchingHin
     (hp : (aPt w).length = 25) : (aLists s w).map List.length = aBufs w.children.length := by
   have hn : (Batch.lambdaGrindNonceCells w.batchingHints).length = 1 := by
     simp [Batch.lambdaGrindNonceCells, show Batch.batchLambdaGrindBits ≠ 0 by decide]
-  have hm : (w.batchingHints.sumcheckMessages.flatMap Batch.sumcheckRoundCells).length = 50 := by
-    rw [flatMap_length_const (n := 2) (fun _ _ => rfl), h25]
+  have hm : (w.batchingHints.sumcheckMessages.flatMap Batch.sumcheckRoundCells).length = 75 := by
+    rw [flatMap_length_const (n := 3) (fun _ _ => by rw [Batch.sumcheckRoundCells_eq]; rfl), h25]
   have hc : (aCols w).length = 6 := Whir.squeezeN_length splitLog _
   have h3 : ((List.range (w.children.length + 1)).flatMap fun j =>
       rowW (absSt w.children.length (aCs w) j)).length = 13 * (w.children.length + 1) := by

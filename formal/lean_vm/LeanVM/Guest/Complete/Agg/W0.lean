@@ -34,7 +34,7 @@ theorem fresh_len {w : NodeWitness} (hok : ChildrenOk guestBytecode guestSeed w)
 
 /-- `aW0`'s atoms. -/
 def w0A : List Atom :=
-  [.hint (.alloc (.n 6) 51), .hint (.witness "bc_sumcheck_msgs" (.heap (.n 6) 0 51)),
+  [.hint (.alloc (.n 6) 76), .hint (.witness "bc_sumcheck_msgs" (.heap (.n 6) 0 76)),
     .hint (.witness "bc_star_hint" (.stack [.n 7])), .hint (.allocDyn (.n 8) (.n 0)),
     .hint (.allocDyn (.n 9) (.n 0)),
     .const (.n 10) (word 1562680967124014521 0), .const (.n 11) (word 7666384441264927334 11925545048015809408),
@@ -57,7 +57,7 @@ theorem w0_mem : ∀ x ∈ w0A, x ∈ atomsOf aggP := by decide +kernel
 
 set_option maxRecDepth 200000 in
 theorem w0_shape : allocDsts (w0A.map Ev.atom) = [.n 6, .n 8, .n 9, .n 30] ∧
-    w0A.filterMap allocK = [.inl 51, .inr (.n 0), .inr (.n 0), .inr (.n 29)] := by
+    w0A.filterMap allocK = [.inl 76, .inr (.n 0), .inr (.n 0), .inr (.n 29)] := by
   decide +kernel
 
 /-- An atom asking nothing of the valuation beyond its equations. -/
@@ -82,9 +82,9 @@ theorem w0_split : w0A.all pureB = true ∧
     ∀ x ∈ w0A, isNL x = true ∨ ∃ i < 13, x = .load (.n (10 + i)) (.n 30) i := by
   decide +kernel
 
-/-- The heap words `w0A`'s hints write: `bc_sumcheck_msgs`' `51` words from `bc_msgs`. -/
+/-- The heap words `w0A`'s hints write: `bc_sumcheck_msgs`' `76` words from `bc_msgs`. -/
 theorem w0_hints (σ : Val) : heapHintAddrs σ (w0A.map Ev.atom) =
-    (List.range 51).map fun k => (σ (.n 6)).limb 0 * addressOfIndex (0 + k) := by
+    (List.range 76).map fun k => (σ (.n 6)).limb 0 * addressOfIndex (0 + k) := by
   simp [w0A, heapHintAddrs, Ev.hintAddrs, hintDest?, destHeap?]
 
 /-- Row `0`'s rate cells: the packed count, three packed zeros. -/
@@ -151,7 +151,7 @@ theorem runHypT_w0 {k fp a : ℕ} {es : List Memory.Ev} {D : ℕ → Prop} {O : 
   have v29 : aV al s w cover c (.n 29) = gen ^ (13 * (w.children.length + 1)) :=
     (aVal_sizes (aggArgs_length _ _) rfl).1
   have s3 : ∀ i < 13, i < (aBufs w.children.length).getD 3 0 := fun i hi => by simp [aBufs]; omega
-  have s0 : ∀ i < 51, i < (aBufs w.children.length).getD 0 0 := fun i hi => by simpa [aBufs] using hi
+  have s0 : ∀ i < 76, i < (aBufs w.children.length).getD 0 0 := fun i hi => by simpa [aBufs] using hi
   have row : ∀ i < 13, aV al s w cover c (.n (10 + i)) = ((aLists s w).getD 3 []).getD i 0 := fun i hi => by
     rw [w0_row i hi]
     show _ = ((List.range (w.children.length + 1)).flatMap fun j => rowW (absSt w.children.length (aCs w) j)).getD i 0

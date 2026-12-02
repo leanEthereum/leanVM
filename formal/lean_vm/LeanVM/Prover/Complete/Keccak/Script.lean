@@ -283,6 +283,20 @@ theorem sampleN (cs : List Committed) :
     obtain ⟨rfl, hl, rfl, rfl⟩ := h
     exact ⟨rfl, by simp [hl], rfl, rfl⟩
 
+/-- Receiving `n + 1` challenges meets sampling them, from either flag. -/
+theorem sampleN_succ (g : Bool) (cs : List Committed) (n : ℕ) :
+    Wins B (fun a b g' cs' ↦ a = b ∧ a.length = n + 1 ∧ g' = false ∧ cs' = cs)
+      (VerifierProgram.sampleChallenges (n + 1)) (Script.sampleN (n + 1)) g cs := by
+  show Wins B _ (VerifierProgram.sampleChallenge.bind fun x ↦
+    (VerifierProgram.sampleChallenges n).bind fun xs ↦ .ret (x :: xs))
+    (Script.sampleE.bind fun x ↦ (Script.sampleN n).bind fun xs ↦ .ret (x :: xs)) g cs
+  refine LeanVM.Prover.Wins.bind (fun a b g' cs' h ↦ ?_) _ _ _ _ (sampleE g cs)
+  obtain ⟨rfl, rfl, hcs⟩ := h
+  subst hcs
+  refine LeanVM.Prover.Wins.bind (fun a' b' g'' cs'' h ↦ ?_) _ _ _ _ (sampleN cs' n)
+  obtain ⟨rfl, hl, rfl, rfl⟩ := h
+  exact ⟨rfl, by simp [hl], rfl, rfl⟩
+
 /-- A proof of work of `bits ≤ B` bits. -/
 theorem grindBits {bits : ℕ} (hb : bits ≤ B) (cs : List Committed) :
     Wins B (fun _ _ g' cs' ↦ (bits = 0 → g' = false) ∧ cs' = cs)

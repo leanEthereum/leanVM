@@ -113,7 +113,7 @@ variable {σ : Val} {RN : ℕ → Prop}
 set_option maxHeartbeats 2000000 in
 /-- **The callees complete one after the other** from `c + τ + 412`, on calls carrying their honest
 words. -/
-theorem vk_kids (hL : VsC.KeccakLayerCompleteA fs al cert k) (h : D.Ok)
+theorem vk_kids (hk : 11 ≤ k) (hL : VsC.KeccakLayerCompleteA fs al cert k) (h : D.Ok)
     (hRN : ∀ i, ((c ≤ i ∧ i < c + D.τ + 412) ∨ D.LinR curE chiE olE zvE slE i ∨
       (tbE ≤ i ∧ i < tbE + 2 ^ winTabBits)) → RN i) {cs : List Call}
     (hH : D.HonestCalls fs al cert k c curE chiE zvE tbE σ cs) :
@@ -154,7 +154,7 @@ theorem vk_kids (hL : VsC.KeccakLayerCompleteA fs al cert k) (h : D.Ok)
       (tail := [⟨"keccak_plain_rounds__L6_L0", ao, ro, true⟩, ⟨name% «verify_keccak_loop1», a1, [], true⟩,
         ⟨"keccak_plain_rounds__L4_L1", ai, ri, true⟩, ⟨"keccak_plain_rounds__L6_L0", as', rs', true⟩,
         ⟨name% «verify_keccak_loop2», a2, [], true⟩]) (Qt := List.replicate 5 PostQuiet)
-      (fun O Dacc hW hO hD ↦ kids_tail h hRN hao hro ha1 hai hri has' hrs' ha2 O Dacc hW hO hD)
+      (fun O Dacc hW hO hD ↦ kids_tail hk h hRN hao hro ha1 hai hri has' hrs' ha2 O Dacc hW hO hD)
       12 le_rfl (fun rd => HoldsWords rd (D.WoP fs al cert k c curE tbE) ∧ True) (fun i => False ∨ False)
       (fun rd h ↦ h.1) (fun _ _ j hj ↦ absurd hj (by omega)) (fun j hj ↦ absurd hj (by omega))
     have e0 : (D.posP fs al cert k c curE tbE 0).1 = D.l0end fs al c := rfl

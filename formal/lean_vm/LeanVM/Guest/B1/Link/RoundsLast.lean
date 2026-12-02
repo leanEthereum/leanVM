@@ -16,7 +16,7 @@ import LeanVM.Guest.CoreRef
 `link_rounds_last(rd, out, pts, tabs, n_tail, bits, k)` (G) reads a record (the capacity's five
 cells, the cursor, the claim) at `rd`, runs `k < 4` rounds and stores the record after them at
 `out`, the challenges at `pts[0 .. k)`. Its meaning (`MeaningLRLast`): a chain of `k` rounds from
-the record read to the record stored, given `grind_check`'s soundness (`GcSound1`) and, when the
+the record read to the record stored, given `grind_check`'s soundness at `bits` (`GcSound`) and, when the
 rounds grind, the windows table at `tabs`.
 -/
 
@@ -76,7 +76,7 @@ theorem lrl0_sound {nt bits : ℕ} {name : String} {f : Fn} (hfind : coreProgram
 
 /-- **`k ≥ 1`**: the record read, `k` rounds, the record stored. -/
 theorem lrl_sound {nt bits k : ℕ} {rd : Reader} (hnt : 1 ≤ nt) (hnt' : nt ≤ 32)
-    (hk : bits = 0 ∨ (bits = 1 ∧ nt % 4 ≠ 3)) (hk0 : k ≠ 0) (hgc : bits ≠ 0 → GcSound1 rd)
+    (hk0 : k ≠ 0) (hgc : bits ≠ 0 → GcSound bits rd)
     {name : String} {f : Fn} (hfind : coreProgram.find? name = some f)
     (hparams : f.params = [.n 0, .n 1, .n 2, .n 3]) (hbody : f.body = lrLastBody nt bits k)
     (args rets : List E) :
@@ -101,7 +101,7 @@ theorem lrl_sound {nt bits k : ℕ} {rd : Reader} (hnt : 1 ≤ nt) (hnt' : nt �
     rw [hrs]; exact hR
   simp only [List.map_cons, List.map_nil]
   refine ⟨by rw [← hret, h0], fun hw ↦ ?_⟩
-  obtain ⟨l, hl, hc, hlast, hpts, -⟩ := lrRounds_sound hnt hnt' hk (fun hb ↦ ⟨hgc hb, hw hb⟩) k 11
+  obtain ⟨l, hl, hc, hlast, hpts, -⟩ := lrRounds_sound hnt hnt' (fun hb ↦ ⟨hgc hb, hw hb⟩) k 11
     [4, 5, 6, 7, 8] 9 10 none hR' (fun z hz ↦ absurd hz (by simp))
   rw [hrs] at hlast
   refine ⟨_, l, rfl, readsAt_cells rfl (fun j hj ↦ match j, hj with
@@ -116,142 +116,142 @@ theorem lrl_sound {nt bits k : ℕ} {rd : Reader} (hnt : 1 ≤ nt) (hnt' : nt �
 /-! ## The specializations -/
 
 set_option maxRecDepth 100000 in
-theorem lrl_L1_L0_L0_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L1_L0_L0" args rets → MeaningLRLast 1 0 0 rd args rets :=
-  lrl0_sound (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L0_L0») rfl) rfl lrl_L1_L0_L0_body rd args rets
+theorem lrl_L1_L1_L0_sound (rd : Reader) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L1_L1_L0" args rets → MeaningLRLast 1 1 0 rd args rets :=
+  lrl0_sound (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L1_L0») rfl) rfl lrl_L1_L1_L0_body rd args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L1_L0_L1_sound (rd : Reader) (hgc : 0 ≠ 0 → GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L1_L0_L1" args rets → MeaningLRLast 1 0 1 rd args rets :=
-  lrl_sound (by decide) (by decide) (Or.inl rfl) (by decide) hgc
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L0_L1») rfl) rfl lrl_L1_L0_L1_body args rets
+theorem lrl_L1_L1_L1_sound (rd : Reader) (hgc : 1 ≠ 0 → GcSound 1 rd) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L1_L1_L1" args rets → MeaningLRLast 1 1 1 rd args rets :=
+  lrl_sound (by decide) (by decide) (by decide) hgc
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L1_L1») rfl) rfl lrl_L1_L1_L1_body args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L1_L0_L2_sound (rd : Reader) (hgc : 0 ≠ 0 → GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L1_L0_L2" args rets → MeaningLRLast 1 0 2 rd args rets :=
-  lrl_sound (by decide) (by decide) (Or.inl rfl) (by decide) hgc
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L0_L2») rfl) rfl lrl_L1_L0_L2_body args rets
+theorem lrl_L1_L1_L2_sound (rd : Reader) (hgc : 1 ≠ 0 → GcSound 1 rd) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L1_L1_L2" args rets → MeaningLRLast 1 1 2 rd args rets :=
+  lrl_sound (by decide) (by decide) (by decide) hgc
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L1_L2») rfl) rfl lrl_L1_L1_L2_body args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L1_L0_L3_sound (rd : Reader) (hgc : 0 ≠ 0 → GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L1_L0_L3" args rets → MeaningLRLast 1 0 3 rd args rets :=
-  lrl_sound (by decide) (by decide) (Or.inl rfl) (by decide) hgc
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L0_L3») rfl) rfl lrl_L1_L0_L3_body args rets
+theorem lrl_L1_L1_L3_sound (rd : Reader) (hgc : 1 ≠ 0 → GcSound 1 rd) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L1_L1_L3" args rets → MeaningLRLast 1 1 3 rd args rets :=
+  lrl_sound (by decide) (by decide) (by decide) hgc
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L1_L3») rfl) rfl lrl_L1_L1_L3_body args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L7_L0_L0_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L7_L0_L0" args rets → MeaningLRLast 7 0 0 rd args rets :=
-  lrl0_sound (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L0_L0») rfl) rfl lrl_L7_L0_L0_body rd args rets
+theorem lrl_L7_L3_L0_sound (rd : Reader) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L7_L3_L0" args rets → MeaningLRLast 7 3 0 rd args rets :=
+  lrl0_sound (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L3_L0») rfl) rfl lrl_L7_L3_L0_body rd args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L7_L0_L1_sound (rd : Reader) (hgc : 0 ≠ 0 → GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L7_L0_L1" args rets → MeaningLRLast 7 0 1 rd args rets :=
-  lrl_sound (by decide) (by decide) (Or.inl rfl) (by decide) hgc
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L0_L1») rfl) rfl lrl_L7_L0_L1_body args rets
+theorem lrl_L7_L3_L1_sound (rd : Reader) (hgc : 3 ≠ 0 → GcSound 3 rd) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L7_L3_L1" args rets → MeaningLRLast 7 3 1 rd args rets :=
+  lrl_sound (by decide) (by decide) (by decide) hgc
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L3_L1») rfl) rfl lrl_L7_L3_L1_body args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L7_L0_L2_sound (rd : Reader) (hgc : 0 ≠ 0 → GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L7_L0_L2" args rets → MeaningLRLast 7 0 2 rd args rets :=
-  lrl_sound (by decide) (by decide) (Or.inl rfl) (by decide) hgc
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L0_L2») rfl) rfl lrl_L7_L0_L2_body args rets
+theorem lrl_L7_L3_L2_sound (rd : Reader) (hgc : 3 ≠ 0 → GcSound 3 rd) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L7_L3_L2" args rets → MeaningLRLast 7 3 2 rd args rets :=
+  lrl_sound (by decide) (by decide) (by decide) hgc
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L3_L2») rfl) rfl lrl_L7_L3_L2_body args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L7_L0_L3_sound (rd : Reader) (hgc : 0 ≠ 0 → GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L7_L0_L3" args rets → MeaningLRLast 7 0 3 rd args rets :=
-  lrl_sound (by decide) (by decide) (Or.inl rfl) (by decide) hgc
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L0_L3») rfl) rfl lrl_L7_L0_L3_body args rets
+theorem lrl_L7_L3_L3_sound (rd : Reader) (hgc : 3 ≠ 0 → GcSound 3 rd) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L7_L3_L3" args rets → MeaningLRLast 7 3 3 rd args rets :=
+  lrl_sound (by decide) (by decide) (by decide) hgc
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L3_L3») rfl) rfl lrl_L7_L3_L3_body args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L6_L0_L0_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L6_L0_L0" args rets → MeaningLRLast 6 0 0 rd args rets :=
-  lrl0_sound (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L0_L0») rfl) rfl lrl_L6_L0_L0_body rd args rets
+theorem lrl_L6_L3_L0_sound (rd : Reader) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L6_L3_L0" args rets → MeaningLRLast 6 3 0 rd args rets :=
+  lrl0_sound (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L3_L0») rfl) rfl lrl_L6_L3_L0_body rd args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L6_L0_L1_sound (rd : Reader) (hgc : 0 ≠ 0 → GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L6_L0_L1" args rets → MeaningLRLast 6 0 1 rd args rets :=
-  lrl_sound (by decide) (by decide) (Or.inl rfl) (by decide) hgc
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L0_L1») rfl) rfl lrl_L6_L0_L1_body args rets
+theorem lrl_L6_L3_L1_sound (rd : Reader) (hgc : 3 ≠ 0 → GcSound 3 rd) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L6_L3_L1" args rets → MeaningLRLast 6 3 1 rd args rets :=
+  lrl_sound (by decide) (by decide) (by decide) hgc
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L3_L1») rfl) rfl lrl_L6_L3_L1_body args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L6_L0_L2_sound (rd : Reader) (hgc : 0 ≠ 0 → GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L6_L0_L2" args rets → MeaningLRLast 6 0 2 rd args rets :=
-  lrl_sound (by decide) (by decide) (Or.inl rfl) (by decide) hgc
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L0_L2») rfl) rfl lrl_L6_L0_L2_body args rets
+theorem lrl_L6_L3_L2_sound (rd : Reader) (hgc : 3 ≠ 0 → GcSound 3 rd) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L6_L3_L2" args rets → MeaningLRLast 6 3 2 rd args rets :=
+  lrl_sound (by decide) (by decide) (by decide) hgc
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L3_L2») rfl) rfl lrl_L6_L3_L2_body args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L6_L0_L3_sound (rd : Reader) (hgc : 0 ≠ 0 → GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L6_L0_L3" args rets → MeaningLRLast 6 0 3 rd args rets :=
-  lrl_sound (by decide) (by decide) (Or.inl rfl) (by decide) hgc
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L0_L3») rfl) rfl lrl_L6_L0_L3_body args rets
+theorem lrl_L6_L3_L3_sound (rd : Reader) (hgc : 3 ≠ 0 → GcSound 3 rd) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L6_L3_L3" args rets → MeaningLRLast 6 3 3 rd args rets :=
+  lrl_sound (by decide) (by decide) (by decide) hgc
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L3_L3») rfl) rfl lrl_L6_L3_L3_body args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L8_L1_L0_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L8_L1_L0" args rets → MeaningLRLast 8 1 0 rd args rets :=
-  lrl0_sound (coreProgram_find?_at (j := idx% «link_rounds_last__L8_L1_L0») rfl) rfl lrl_L8_L1_L0_body rd args rets
+theorem lrl_L8_L4_L0_sound (rd : Reader) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L8_L4_L0" args rets → MeaningLRLast 8 4 0 rd args rets :=
+  lrl0_sound (coreProgram_find?_at (j := idx% «link_rounds_last__L8_L4_L0») rfl) rfl lrl_L8_L4_L0_body rd args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L8_L1_L1_sound (rd : Reader) (hgc : 1 ≠ 0 → GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L8_L1_L1" args rets → MeaningLRLast 8 1 1 rd args rets :=
-  lrl_sound (by decide) (by decide) (Or.inr ⟨rfl, by decide⟩) (by decide) hgc
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L8_L1_L1») rfl) rfl lrl_L8_L1_L1_body args rets
+theorem lrl_L8_L4_L1_sound (rd : Reader) (hgc : 4 ≠ 0 → GcSound 4 rd) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L8_L4_L1" args rets → MeaningLRLast 8 4 1 rd args rets :=
+  lrl_sound (by decide) (by decide) (by decide) hgc
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L8_L4_L1») rfl) rfl lrl_L8_L4_L1_body args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L8_L1_L2_sound (rd : Reader) (hgc : 1 ≠ 0 → GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L8_L1_L2" args rets → MeaningLRLast 8 1 2 rd args rets :=
-  lrl_sound (by decide) (by decide) (Or.inr ⟨rfl, by decide⟩) (by decide) hgc
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L8_L1_L2») rfl) rfl lrl_L8_L1_L2_body args rets
+theorem lrl_L8_L4_L2_sound (rd : Reader) (hgc : 4 ≠ 0 → GcSound 4 rd) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L8_L4_L2" args rets → MeaningLRLast 8 4 2 rd args rets :=
+  lrl_sound (by decide) (by decide) (by decide) hgc
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L8_L4_L2») rfl) rfl lrl_L8_L4_L2_body args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L8_L1_L3_sound (rd : Reader) (hgc : 1 ≠ 0 → GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L8_L1_L3" args rets → MeaningLRLast 8 1 3 rd args rets :=
-  lrl_sound (by decide) (by decide) (Or.inr ⟨rfl, by decide⟩) (by decide) hgc
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L8_L1_L3») rfl) rfl lrl_L8_L1_L3_body args rets
+theorem lrl_L8_L4_L3_sound (rd : Reader) (hgc : 4 ≠ 0 → GcSound 4 rd) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L8_L4_L3" args rets → MeaningLRLast 8 4 3 rd args rets :=
+  lrl_sound (by decide) (by decide) (by decide) hgc
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L8_L4_L3») rfl) rfl lrl_L8_L4_L3_body args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L9_L1_L0_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L9_L1_L0" args rets → MeaningLRLast 9 1 0 rd args rets :=
-  lrl0_sound (coreProgram_find?_at (j := idx% «link_rounds_last__L9_L1_L0») rfl) rfl lrl_L9_L1_L0_body rd args rets
+theorem lrl_L9_L4_L0_sound (rd : Reader) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L9_L4_L0" args rets → MeaningLRLast 9 4 0 rd args rets :=
+  lrl0_sound (coreProgram_find?_at (j := idx% «link_rounds_last__L9_L4_L0») rfl) rfl lrl_L9_L4_L0_body rd args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L9_L1_L1_sound (rd : Reader) (hgc : 1 ≠ 0 → GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L9_L1_L1" args rets → MeaningLRLast 9 1 1 rd args rets :=
-  lrl_sound (by decide) (by decide) (Or.inr ⟨rfl, by decide⟩) (by decide) hgc
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L9_L1_L1») rfl) rfl lrl_L9_L1_L1_body args rets
+theorem lrl_L9_L4_L1_sound (rd : Reader) (hgc : 4 ≠ 0 → GcSound 4 rd) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L9_L4_L1" args rets → MeaningLRLast 9 4 1 rd args rets :=
+  lrl_sound (by decide) (by decide) (by decide) hgc
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L9_L4_L1») rfl) rfl lrl_L9_L4_L1_body args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L9_L1_L2_sound (rd : Reader) (hgc : 1 ≠ 0 → GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L9_L1_L2" args rets → MeaningLRLast 9 1 2 rd args rets :=
-  lrl_sound (by decide) (by decide) (Or.inr ⟨rfl, by decide⟩) (by decide) hgc
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L9_L1_L2») rfl) rfl lrl_L9_L1_L2_body args rets
+theorem lrl_L9_L4_L2_sound (rd : Reader) (hgc : 4 ≠ 0 → GcSound 4 rd) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L9_L4_L2" args rets → MeaningLRLast 9 4 2 rd args rets :=
+  lrl_sound (by decide) (by decide) (by decide) hgc
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L9_L4_L2») rfl) rfl lrl_L9_L4_L2_body args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L9_L1_L3_sound (rd : Reader) (hgc : 1 ≠ 0 → GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L9_L1_L3" args rets → MeaningLRLast 9 1 3 rd args rets :=
-  lrl_sound (by decide) (by decide) (Or.inr ⟨rfl, by decide⟩) (by decide) hgc
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L9_L1_L3») rfl) rfl lrl_L9_L1_L3_body args rets
+theorem lrl_L9_L4_L3_sound (rd : Reader) (hgc : 4 ≠ 0 → GcSound 4 rd) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L9_L4_L3" args rets → MeaningLRLast 9 4 3 rd args rets :=
+  lrl_sound (by decide) (by decide) (by decide) hgc
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L9_L4_L3») rfl) rfl lrl_L9_L4_L3_body args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L10_L1_L0_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L10_L1_L0" args rets → MeaningLRLast 10 1 0 rd args rets :=
-  lrl0_sound (coreProgram_find?_at (j := idx% «link_rounds_last__L10_L1_L0») rfl) rfl lrl_L10_L1_L0_body rd args rets
+theorem lrl_L10_L4_L0_sound (rd : Reader) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L10_L4_L0" args rets → MeaningLRLast 10 4 0 rd args rets :=
+  lrl0_sound (coreProgram_find?_at (j := idx% «link_rounds_last__L10_L4_L0») rfl) rfl lrl_L10_L4_L0_body rd args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L10_L1_L1_sound (rd : Reader) (hgc : 1 ≠ 0 → GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L10_L1_L1" args rets → MeaningLRLast 10 1 1 rd args rets :=
-  lrl_sound (by decide) (by decide) (Or.inr ⟨rfl, by decide⟩) (by decide) hgc
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L10_L1_L1») rfl) rfl lrl_L10_L1_L1_body args rets
+theorem lrl_L10_L4_L1_sound (rd : Reader) (hgc : 4 ≠ 0 → GcSound 4 rd) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L10_L4_L1" args rets → MeaningLRLast 10 4 1 rd args rets :=
+  lrl_sound (by decide) (by decide) (by decide) hgc
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L10_L4_L1») rfl) rfl lrl_L10_L4_L1_body args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L10_L1_L2_sound (rd : Reader) (hgc : 1 ≠ 0 → GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L10_L1_L2" args rets → MeaningLRLast 10 1 2 rd args rets :=
-  lrl_sound (by decide) (by decide) (Or.inr ⟨rfl, by decide⟩) (by decide) hgc
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L10_L1_L2») rfl) rfl lrl_L10_L1_L2_body args rets
+theorem lrl_L10_L4_L2_sound (rd : Reader) (hgc : 4 ≠ 0 → GcSound 4 rd) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L10_L4_L2" args rets → MeaningLRLast 10 4 2 rd args rets :=
+  lrl_sound (by decide) (by decide) (by decide) hgc
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L10_L4_L2») rfl) rfl lrl_L10_L4_L2_body args rets
 
 set_option maxRecDepth 100000 in
-theorem lrl_L10_L1_L3_sound (rd : Reader) (hgc : 1 ≠ 0 → GcSound1 rd) (args rets : List E) :
-    coreProgram.Rel rd "link_rounds_last__L10_L1_L3" args rets → MeaningLRLast 10 1 3 rd args rets :=
-  lrl_sound (by decide) (by decide) (Or.inr ⟨rfl, by decide⟩) (by decide) hgc
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L10_L1_L3») rfl) rfl lrl_L10_L1_L3_body args rets
+theorem lrl_L10_L4_L3_sound (rd : Reader) (hgc : 4 ≠ 0 → GcSound 4 rd) (args rets : List E) :
+    coreProgram.Rel rd "link_rounds_last__L10_L4_L3" args rets → MeaningLRLast 10 4 3 rd args rets :=
+  lrl_sound (by decide) (by decide) (by decide) hgc
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L10_L4_L3») rfl) rfl lrl_L10_L4_L3_body args rets
 
 end
 end LeanVM.Guest.B1.Link

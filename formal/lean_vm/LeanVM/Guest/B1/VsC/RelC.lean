@@ -1,15 +1,14 @@
 /-
   LeanVM.Guest.B1.VsC.RelC
 
-  `fold_final_msg`, `opening_tail_round` and `squeeze_point_from` complete, layout-free, from
-  their relations' completeness.
+  `fold_final_msg` and `squeeze_point_from` complete, layout-free, from their relations'
+  completeness.
 -/
 
 module
 
 public import LeanVM.Guest.B1.VsC.Fwd
 public import LeanVM.Guest.B1.Eq.FoldFinal
-public import LeanVM.Guest.B1.Fs.TailRound
 public import LeanVM.Guest.B1.Fs.SqueezePoint
 import LeanVM.Guest.CoreRef
 
@@ -23,7 +22,6 @@ stores: the caller's).
 
 * `fold_final_msg_complete`: `fold_final_msg__L{n}`, `2 ≤ n ≤ 5`, on `m` (`2^n` words) at `msg` and
   `ps` (`n` words) at `point`, returns `multilinearEval m ps`.
-* `opening_tail_round_complete`: on `[c0, c2]` at `cur`, its meaning's words.
 * `squeeze_point_from_complete`: `squeeze_point_from__L{n}`, `6 ≤ n ≤ 30`, on a memory holding the
   challenges at `point`, returns the capacity after them.
 -/
@@ -78,20 +76,6 @@ theorem fold_final_msg_complete (kd : ℕ) : ∀ p ∈ foldFinalMsgNames, FoldFi
   rcases hp with rfl | rfl | rfl | rfl
   exacts [fold_final_msg_L2_complete kd, fold_final_msg_L3_complete kd,
     fold_final_msg_L4_complete kd, fold_final_msg_L5_complete kd]
-
-/-! ## `opening_tail_round` -/
-
-/-- `opening_tail_round`'s returns on the round's two words. -/
-def otrRets (f0 f1 f2 f3 f4 cur claim c0 c2 : E) : List E :=
-  let s := (⟨[f0, f1, f2, f3, f4], []⟩ : Fs).absorbAll [c0, c2] dsObserve
-  s.squeeze.2.cap ++ [cur * gen ^ 2, c0 + s.squeeze.1 * (claim + (1 + s.squeeze.1) * c2), s.squeeze.1]
-
-/-- **`opening_tail_round` completes** on a memory holding the round's words `[c0, c2]` at `cur`. -/
-theorem opening_tail_round_complete (kd : ℕ) (f0 f1 f2 f3 f4 cur claim tabs c0 c2 : E) :
-    CallCompletes kd "opening_tail_round" [f0, f1, f2, f3, f4, cur, claim, tabs]
-      (otrRets f0 f1 f2 f3 f4 cur claim c0 c2) (fun rd ↦ ReadsAt rd cur [c0, c2]) PostQuiet :=
-  callCompletes_of_rel_straight find_opening_tail_round (by decide +kernel) fun rd _ h ↦
-    (opening_tail_round_holds rd _ _).mpr ⟨c0, c2, h, rfl⟩
 
 /-! ## `squeeze_point_from` -/
 

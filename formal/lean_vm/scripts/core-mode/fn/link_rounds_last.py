@@ -37,6 +37,6 @@ def contract(t, b, k):
 
 # specialized on `n_tail`, `bits` and `k`
 CONTRACTS = {'link_rounds_last__L%d_L%d_L%d' % (t, b, k): contract(t, b, k)
-             for t in range(0, 16) for b in range(0, 4) for k in range(0, 4)}
+             for t in range(0, 16) for b in range(0, 8) for k in range(0, 4)}
 
 OWN = []

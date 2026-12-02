@@ -85,7 +85,7 @@ theorem roundError_grind (count : ℕ) :
     (2 : ℝ≥0∞)⁻¹ ^ grindingBits (count - 1) * roundError count ≤ εmsg :=
   grindingBits_discount (count - 1)
 
-/-- A grind of no bits leaves a round's error within `εmsg`: its numerator is at most `8`. -/
+/-- A grind of no bits leaves a round's error within `εmsg`: its numerator is at most `1`. -/
 theorem roundError_le_of_grind_zero {count : ℕ} (h : grindingBits (count - 1) = 0) :
     roundError count ≤ εmsg := by
   simpa [h] using roundError_grind count

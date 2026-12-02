@@ -1,7 +1,7 @@
 /-
   LeanVM.Protocol.Relation.Whole
 
-  The leanVM verifier program's doom certificate: from no doom, every group within `2^-125`
+  The leanVM verifier program's doom certificate: from no doom, every group within `2^-128`
   after its grind, an accepting run good.
 -/
 
@@ -19,7 +19,7 @@ stacked opening's trace; dropping them it is `leanVmVerifierProgram` (`leanVmPro
 accepting run is **good** (`GoodRun`) when the trace the ghost returns there is good from the bad
 stacks (`OpeningIface.TraceGood`, `StackBad`): its descent ends on a candidate of the stack's word
 that satisfies the relation. **`leanVmCert`**: the certificate the random-oracle theorem takes,
-accepting from doom only good runs, every escape within `2^-125` after its grind
+accepting from doom only good runs, every escape within `2^-128` after its grind
 (`leanVmCert_bound`). It rests on the phases' interfaces and on ring switching's facts
 (`RingFactsOf`).
 -/
@@ -231,7 +231,7 @@ theorem bodyDataSpec_D_commit (KI : KeccakIface) (input : PublicInput) {bytecode
         exact hp.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl)
 
 /-- **The specification of the leanVM verifier program**: from no doom, every group at most
-`2^-125` after its grind, lead `0`, and an accepting return in doom a good run. -/
+`2^-128` after its grind, lead `0`, and an accepting return in doom a good run. -/
 @[irreducible] noncomputable def leanVmSpec (KI : KeccakIface) (bytecode : List K) (input : PublicInput)
     (hRF : RingFactsOf input bytecode) :
     Spec (leanVmVerifierProgram bytecode (publicInputDigest input)) (fun _ ↦ False)
@@ -314,7 +314,7 @@ theorem leanVmSpec_D_nil (KI : KeccakIface) (bytecode : List K) (input : PublicI
   exact congr_D_nil _ _ (leanVmSpecG_D_nil O LI KI bytecode input hRF)
 
 /-- **The certificate's bound**: every escape bound, discounted by the proof of work before its
-group, is at most `2^-125`. -/
+group, is at most `2^-128`. -/
 theorem leanVmCert_bound (KI : KeccakIface) (bytecode : List K) (input : PublicInput)
     (hRF : RingFactsOf input bytecode) (h : List Ev) :
     (2 : ℝ≥0∞)⁻¹ ^ grindBits h * (leanVmCert O LI KI bytecode input hRF).ε h ≤ εmsg :=

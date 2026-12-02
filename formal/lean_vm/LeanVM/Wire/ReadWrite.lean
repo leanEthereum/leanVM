@@ -18,8 +18,8 @@ import Mathlib.Algebra.Order.BigOperators.Group.Finset
 Each reader of `Proof.fromBytes` reads back its writer's bytes and the rest untouched
 (`readU32_u32Bytes`, `readWords_toBytes`, `readRows_toBytes`, …), and,
 conversely, what a reader accepts is its writer's bytes of what it returns
-(`readU32_eq_some_iff`, `readWords_eq_some_iff`, …: the one encoding of each field). The stream
-travels as its elements' limbs, regrouped in twos as `readProof` does (`streamOfWords`).
+(`readU32_eq_some_iff`, `readWords_eq_some_iff`, …: the one encoding of each field). The stream's
+chunks, flag bytes and LEB128 words are `LeanVM.Wire.Stream`'s.
 
 The base facts are about one 64-bit lane: `littleEndianLane` of a word's bytes is the word
 (`littleEndianLane_wordBytes_append`), and the bytes of the lane of eight bytes are those bytes
@@ -403,62 +403,6 @@ theorem readRows_toBytes {w : ℕ} {rows : List (List K)} (hrows : ∀ r ∈ row
     (rest : List UInt8) :
     readRows w rows.length (rows.flatMap (·.flatMap K.toBytes) ++ rest) = some (rows, rest) :=
   readRows_eq_some_iff.mpr ⟨rfl, hrows, rfl⟩
-
-/-! ## The stream -/
-
-/-- The stream `readProof` regroups from its words: element `i` is the words `2 i, 2 i + 1` as
-its limbs (`F128::new`). -/
-def streamOfWords (length : ℕ) (words : List K) : List E :=
-  (List.range length).map fun i ↦ E.ofLimbs (words.getD (2 * i) 0) (words.getD (2 * i + 1) 0)
-
-/-- The words a stream travels as: each element's two limbs. -/
-def streamWords (stream : List E) : List K :=
-  stream.flatMap fun x ↦ [x.limb 0, x.limb 1]
-
-@[simp] theorem length_streamWords (stream : List E) :
-    (streamWords stream).length = 2 * stream.length := by
-  induction stream with
-  | nil => rfl
-  | cons x stream ih =>
-    simp only [streamWords, List.flatMap_cons, List.length_append] at ih ⊢
-    rw [ih]; simp; ring
-
-private theorem ofLimbs_limbs (x : E) : E.ofLimbs (x.limb 0) (x.limb 1) = x :=
-  CompPoly.Extension.Ext.ext fun i ↦ by fin_cases i <;> rfl
-
-/-- The first element of a regrouped stream is its first two words. -/
-theorem streamOfWords_succ (length : ℕ) (a b : K) (words : List K) :
-    streamOfWords (length + 1) (a :: b :: words) =
-      E.ofLimbs a b :: streamOfWords length words := by
-  simp only [streamOfWords, List.range_succ_eq_map, List.map_cons, List.map_map]
-  refine congrArg₂ _ rfl (List.map_congr_left fun i _ ↦ ?_)
-  simp only [Function.comp_apply, List.getD_eq_getElem?_getD,
-    show 2 * (i + 1) = 2 * i + 2 by ring, List.getElem?_cons_succ]
-
-/-- Regrouping a stream's words gives the stream. -/
-theorem streamOfWords_streamWords :
-    ∀ stream : List E, streamOfWords stream.length (streamWords stream) = stream
-  | [] => rfl
-  | x :: stream => by
-    rw [streamWords, List.flatMap_cons, ← streamWords, List.length_cons, List.cons_append,
-      List.cons_append, List.nil_append, streamOfWords_succ,
-      streamOfWords_streamWords stream, ofLimbs_limbs]
-
-/-- The words of a stream regrouped from `2 * length` words are those words. -/
-theorem streamWords_streamOfWords :
-    ∀ (length : ℕ) {words : List K}, words.length = 2 * length →
-      streamWords (streamOfWords length words) = words
-  | 0, words, h => by simp_all [streamOfWords, streamWords]
-  | length + 1, a :: b :: words, h => by
-    rw [streamOfWords_succ, streamWords, List.flatMap_cons, ← streamWords,
-      streamWords_streamOfWords length (by simp at h; omega)]
-    rfl
-  | length + 1, [], h => by simp at h
-  | length + 1, [_], h => by simp at h; omega
-
-@[simp] theorem length_streamOfWords (length : ℕ) (words : List K) :
-    (streamOfWords length words).length = length := by
-  simp [streamOfWords]
 
 end
 

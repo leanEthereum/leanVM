@@ -29,7 +29,7 @@ program accepts their stream with the hints `aggHints rd σ` and that claim as i
 * the absorbing rows (`aggregate_claims_loop0`, `a0_step`) carry the sponge after the count and the
   first `c` children's words (`absorb_rows`);
 * the last absorbing row is permuted, the nonce absorbed with the tag `4` and permuted, the
-  inlined grind on that permutation's cell `1` is its proof of work, `λ` its cell `0`;
+  inlined grind on that permutation's cell `1` is its proof of work (`6` bits), `λ` its cell `0`;
 * six permutations squeeze the column challenges into `col` (`sqChain_sound`), `eqtree` writes
   their equality table (`tree_sound`), and `aggregate_claims_loop1` folds each fresh claim's values
   against it (`foldColumns`, `fvAcc_eq_foldColumns`);
@@ -274,34 +274,40 @@ theorem absorb_head (m : ℕ) : aggS0.absorbAll (Batch.childCountCells m) dsObse
   rw [headCells_eq, absorbAll_short aggS0 _ dsObserve (by simp [aggS0])]
   rfl
 
-theorem pairs_getD : ∀ (l : List (E × E)) (i : ℕ),
-    (l.flatMap fun g => [g.1, g.2]).getD (2 * i) 0 = (l.getD i 0).1 ∧
-      (l.flatMap fun g => [g.1, g.2]).getD (2 * i + 1) 0 = (l.getD i 0).2
+theorem triples_getD : ∀ (l : List (E × E × E)) (i : ℕ),
+    (l.flatMap fun g => [g.1, g.2.1, g.2.2]).getD (3 * i) 0 = (l.getD i 0).1 ∧
+      (l.flatMap fun g => [g.1, g.2.1, g.2.2]).getD (3 * i + 1) 0 = (l.getD i 0).2.1 ∧
+      (l.flatMap fun g => [g.1, g.2.1, g.2.2]).getD (3 * i + 2) 0 = (l.getD i 0).2.2
   | [], _ => by simp
   | p :: l, 0 => by simp
   | p :: l, i + 1 => by
-    have ih := pairs_getD l i
+    have ih := triples_getD l i
     simp only [List.flatMap_cons, List.cons_append, List.nil_append] at ih ⊢
-    rw [show 2 * (i + 1) = 2 * i + 1 + 1 by ring, List.getD_cons_succ, List.getD_cons_succ,
-      List.getD_cons_succ, List.getD_cons_succ, List.getD_cons_succ]
+    rw [show 3 * (i + 1) = 3 * i + 1 + 1 + 1 by ring, show 3 * i + 1 + 1 + 1 + 1 = 3 * i + 1 + 1 + 1 + 1 from rfl,
+      List.getD_cons_succ, List.getD_cons_succ, List.getD_cons_succ, List.getD_cons_succ, List.getD_cons_succ,
+      List.getD_cons_succ, List.getD_cons_succ, List.getD_cons_succ, List.getD_cons_succ, List.getD_cons_succ]
     exact ih
 
-/-- Rounds read from memory one word past `p` are the memory's at `1 + 2k`, `2 + 2k`. -/
-theorem rounds_of_reads {rd : Reader} {p : E} {rounds : List (E × E)} {n : ℕ}
-    (hl : rounds.length = n) (h : ReadsAt rd (p * gen) (rounds.flatMap fun g => [g.1, g.2])) :
-    rounds = (List.range n).map fun k => (memAt rd p (1 + 2 * k), memAt rd p (2 + 2 * k)) := by
-  have hlen : (rounds.flatMap fun g => [g.1, g.2]).length = 2 * n := by
+/-- Rounds read from memory one word past `p` are the memory's at `1 + 3k`, `2 + 3k`, `3 + 3k`. -/
+theorem rounds_of_reads {rd : Reader} {p : E} {rounds : List (E × E × E)} {n : ℕ}
+    (hl : rounds.length = n) (h : ReadsAt rd (p * gen) (rounds.flatMap fun g => [g.1, g.2.1, g.2.2])) :
+    rounds = (List.range n).map fun k =>
+      (memAt rd p (1 + 3 * k), memAt rd p (2 + 3 * k), memAt rd p (3 + 3 * k)) := by
+  have hlen : (rounds.flatMap fun g => [g.1, g.2.1, g.2.2]).length = 3 * n := by
     simp [List.length_flatMap, hl, mul_comm]
   refine List.ext_getElem (by simp [hl]) fun k h1 h2 => ?_
   have hk : k < n := by omega
-  obtain ⟨e0, e1⟩ := pairs_getD rounds k
-  have l0 := h (2 * k) (by omega)
-  have l1 := h (2 * k + 1) (by omega)
+  obtain ⟨e0, e1, e2⟩ := triples_getD rounds k
+  have l0 := h (3 * k) (by omega)
+  have l1 := h (3 * k + 1) (by omega)
+  have l2 := h (3 * k + 2) (by omega)
   rw [← List.getD_eq_getElem _ 0, e0, ← pow_one gen, loadHolds_mul_gen_pow] at l0
   rw [← List.getD_eq_getElem _ 0, e1, ← pow_one gen, loadHolds_mul_gen_pow,
-    show 1 + (2 * k + 1) = 2 + 2 * k by omega] at l1
+    show 1 + (3 * k + 1) = 2 + 3 * k by omega] at l1
+  rw [← List.getD_eq_getElem _ 0, e2, ← pow_one gen, loadHolds_mul_gen_pow,
+    show 1 + (3 * k + 2) = 3 + 3 * k by omega] at l2
   simp only [List.getElem_map, List.getElem_range]
-  rw [memAt_of_load l0, memAt_of_load l1, List.getD_eq_getElem _ _ h1]
+  rw [memAt_of_load l0, memAt_of_load l1, memAt_of_load l2, List.getD_eq_getElem _ _ h1]
 
 /-- The cells of a nonce's permutation: the nonce's two cells, six zeros, the capacity of the
 permutation of four waiting scalars. -/
@@ -345,9 +351,12 @@ theorem aggregate_claims_holds : AggregateClaimsSound := by
         exact ⟨h1 _ _ _ _ _ _ _ rfl, h2⟩)
       (fun hne => by simpa using guard_sound hg33 hall hne)
   -- the sumcheck
-  have hbsm := (batch_sumcheck_holds rd _ _).mp (call_of_flat hall hbs)
+  have hgc1 : Link.GcSound1 rd := by
+    obtain ⟨κ, -, hκ, L, rfl⟩ := hm
+    exact Link.gcSound1_image hκ (le_trans (by decide) (winTabBits_le_of_winTabs hκ L hW)) L
+  have hbsm := batch_sumcheck_sound rd hgc1 _ _ (call_of_flat hall hbs)
   simp only [List.map_cons, List.map_nil, MeaningBatchSumcheck] at hbsm
-  obtain ⟨rounds, hrl, hrd, hpt, hrets⟩ := hbsm
+  obtain ⟨rounds, hrl, hrd, hpt, hrets, hbok⟩ := hbsm
   rw [genMul_sound hg109 hat] at hrd
   have hrnd : rounds = aggRounds rd σ := rounds_of_reads hrl hrd
   obtain ⟨brun, hrun_def⟩ : ∃ r, r = bsRun rounds (σ (.n (val% «aggregate_claims» "bc_running@1")))
@@ -452,7 +461,7 @@ theorem aggregate_claims_holds : AggregateClaimsSound := by
       rwa [show aggNo.getD c default = .n (78 + c) by
         simp [aggNo, List.getD_eq_getElem?_getD, hc]] at this
   -- the proof of work and `λ`
-  have hpow : ((σ (.n (val% «aggregate_claims» "nxt[1]@2"))).limb 0).lane.toNat % 2 ^ 3 = 0 := by
+  have hpow : ((σ (.n (val% «aggregate_claims» "nxt[1]@2"))).limb 0).lane.toNat % 2 ^ 6 = 0 := by
     have hgh := allIn_holds hgr hat (fun _ _ _ => True) (fun _ => True)
     rw [aggGrindA_eq] at hgh
     obtain ⟨κ, -, hκ, L, rfl⟩ := hm
@@ -462,7 +471,7 @@ theorem aggregate_claims_holds : AggregateClaimsSound := by
     q 1 (by omega)
   have hpowOk : powOk Batch.batchLambdaGrindBits
       (Keccak.lane (aggN cs (aggHints rd σ).lambdaGrindNonce) 2) = true := by
-    have := (grindOk_iff (s := aggAbs cs) (bits := 3) (by omega)
+    have := (grindOk_iff (s := aggAbs cs) (bits := 6) (by omega)
       (aggHints rd σ).lambdaGrindNonce).mpr (by rw [← aggN, ← q1]; exact hpow)
     exact this.resolve_left (by omega)
   have hlam : σ (.n (val% «aggregate_claims» "nxt[0]@2")) = challengeOf (aggN cs (aggHints rd σ).lambdaGrindNonce) := by
@@ -643,7 +652,14 @@ theorem aggregate_claims_holds : AggregateClaimsSound := by
       Batch.batchedBytecodeWeight cs (aggLam cs (aggHints rd σ).lambdaGrindNonce)
         (aggCols cs (aggHints rd σ).lambdaGrindNonce).1 (aggRun cs (aggHints rd σ)).1.1 := by
     rw [hrun, ← hcols, hfinv, hw, ← h115, assertEq_sound hae hat, isMul_sound hm195 hat]
-  have key := runBatching_of_carried hpowOk hrl' hfin
+  have hbok' : bsOk (aggHints rd σ).sumcheckMessages
+      (Batch.batchedClaim cs (aggLam cs (aggHints rd σ).lambdaGrindNonce) (aggCols cs (aggHints rd σ).lambdaGrindNonce).1)
+      (aggCols cs (aggHints rd σ).lambdaGrindNonce).2 := by
+    rw [← hcols, hclaim, hcaps]
+    show bsOk (aggRounds rd σ) _ _
+    rw [← hrnd]
+    exact hbok hW
+  have key := runBatching_of_carried hpowOk hrl' hbok' hfin
   rw [hrun, hfinv] at key
   exact key
 

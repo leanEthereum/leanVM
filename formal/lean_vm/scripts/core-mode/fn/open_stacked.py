@@ -141,7 +141,8 @@ def split(k):
 from sigseed import sig as _sig, cell as _cell, num as _num, run as _run
 from fnrules import guest_const as _gc
 
-STREAM = [103, 109, 119, 137, 132, 138, 148, 166, 161, 167, 177, 195, 190, 196, 206]
+# per stack log `16 + m` (`verify_sub.py`'s `OS_ROOM`, `CoreMode.Own.verify_sub.osRoom`)
+STREAM = [105, 112, 123, 142, 134, 141, 152, 171, 163, 170, 181, 200, 192, 199, 210]
 _PT = _gc('SIZE_BITS') + _gc('QKECCAK_SLOT_LOG')
 
 

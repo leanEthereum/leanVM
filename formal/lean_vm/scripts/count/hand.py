@@ -238,7 +238,7 @@ VS_MAX = {'c': 32, 'p': 19, 'w': 24, 'n': 24, 'tau': 24}
 TAU_MAX = 24
 QKECCAK_SLOT_LOG = 6
 # `verify_sub`'s virtual parameters, by the callee they are passed to.
-VS_USE = {'hint_stream': 'c', 'squeeze_packed': 'p', 'link_rounds__L1_L0': 'w', 'link_row_side__L6': 'n',
+VS_USE = {'hint_stream': 'c', 'squeeze_packed': 'p', 'link_rounds__L1_L1': 'w', 'link_row_side__L6': 'n',
           'link_row_side__L7': 'n', 'link_row_side__L8': 'n', 'link_row_side__L9': 'n',
           'check_stack_terminal': 'n', 'verify_keccak': 'tau'}
 # The functions whose outer bound is the node's (`main` their only caller): a symbolic constant, zero here.

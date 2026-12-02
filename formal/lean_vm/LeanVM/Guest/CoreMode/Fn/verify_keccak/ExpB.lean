@@ -32,21 +32,23 @@ theorem vk_exps {r : Ref} (hR : RefH (layB al) (D r) r) {I : Inst} (hI : I ∈ i
     σ (.n 18) = gen ^ (h - 4) ∧ σ (.n 29) = gen ^ ((h - 3) / krStep) ∧ σ (.n 48) = gen ^ ((h - 3) % krStep) := by
   obtain ⟨args, rets, hvI⟩ := inst_validA hR hI ht
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hvI EndExec.find_vk
-  rw [vk_body, vkT, holdsList_append] at hb
-  obtain ⟨e18, -, e29, e48, -⟩ := vkHeadT_holds h1 (by omega) htg hb
+  rw [vk_body] at hb
+  simp only [vkT, vkHeadT, List.append_assoc] at hb
+  rw [holdsList_append, holdsList_map_atoms, holdsList_append] at hb
+  obtain ⟨e18, -, e29, e48, -⟩ := vkBits_holds h1 (by omega) htg hb.2
   exact ⟨e18, e29, e48⟩
 
 /-- **Step `0`'s claim point is the point** at an honest instance: both values are loaded at `claims·g^KC_POINT`
-(top-level `load`s of value `156` at offset `2`). -/
+(top-level `load`s of value `223` at offset `2`). -/
 theorem vk_ptEq {r : Ref} (hR : RefH (layB al) (D r) r) {I : Inst} (hI : I ∈ instsR al D r) {σ : Val}
     {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node "verify_keccak" σ bufs kids) :
-    σ (.n 443) = σ (.n 62) := by
+    σ (.n 510) = σ (.n 62) := by
   obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_validA hR hI ht
   obtain rfl : fn' = fn% «verify_keccak» := Option.some.inj (hf'.symm.trans EndExec.find_vk)
   have hall : ∀ a ∈ LeanVM.Guest.Res.topAtoms (fn% «verify_keccak»).body, a.Holds r.img.read σ :=
     fun a ha ↦ hh _ (LeanVM.Guest.EndExec.topAtoms_on_path hw ha)
-  have h1 := hall (.load (.n 62) (.n 156) 2) (by decide +kernel)
-  have h2 := hall (.load (.n 443) (.n 156) 2) (by decide +kernel)
+  have h1 := hall (.load (.n 62) (.n 223) 2) (by decide +kernel)
+  have h2 := hall (.load (.n 510) (.n 223) 2) (by decide +kernel)
   simp only [Atom.Holds, LoadHolds] at h1 h2
   exact Option.some.inj (h2.2.symm.trans h1.2)
 

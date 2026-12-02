@@ -74,29 +74,29 @@ import LeanVM.Guest.Complete.CycHands
 #guard_msgs in
 #print axioms LeanVM.Guest.Complete.handFact_ch_ring_rows
 
-/-- info: 'LeanVM.Guest.Complete.handFact_ch_link_L1_L0' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Complete.handFact_ch_link_L1_L1' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.Complete.handFact_ch_link_L1_L0
+#print axioms LeanVM.Guest.Complete.handFact_ch_link_L1_L1
 
-/-- info: 'LeanVM.Guest.Complete.handFact_ch_link_L6_L0' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Complete.handFact_ch_link_L6_L3' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.Complete.handFact_ch_link_L6_L0
+#print axioms LeanVM.Guest.Complete.handFact_ch_link_L6_L3
 
-/-- info: 'LeanVM.Guest.Complete.handFact_ch_link_L7_L0' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Complete.handFact_ch_link_L7_L3' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.Complete.handFact_ch_link_L7_L0
+#print axioms LeanVM.Guest.Complete.handFact_ch_link_L7_L3
 
-/-- info: 'LeanVM.Guest.Complete.handFact_ch_link_L8_L1' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Complete.handFact_ch_link_L8_L4' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.Complete.handFact_ch_link_L8_L1
+#print axioms LeanVM.Guest.Complete.handFact_ch_link_L8_L4
 
-/-- info: 'LeanVM.Guest.Complete.handFact_ch_link_L9_L1' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Complete.handFact_ch_link_L9_L4' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.Complete.handFact_ch_link_L9_L1
+#print axioms LeanVM.Guest.Complete.handFact_ch_link_L9_L4
 
-/-- info: 'LeanVM.Guest.Complete.handFact_ch_link_L10_L1' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Complete.handFact_ch_link_L10_L4' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.Complete.handFact_ch_link_L10_L1
+#print axioms LeanVM.Guest.Complete.handFact_ch_link_L10_L4
 
 /-- info: 'LeanVM.Guest.Complete.kids_every_of_offNode' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

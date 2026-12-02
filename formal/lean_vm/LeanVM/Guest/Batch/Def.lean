@@ -40,17 +40,22 @@ def grind (bits : ℕ) (nonce : E) : Chain Bool := do
   return powOk bits r.1
 
 /-- The rounds of a batching sumcheck from the running claim: each round absorbs `g(1)` and
-`g(∞)`, squeezes the challenge, and folds the round polynomial (`batch_sumcheck`,
-`lean_ethereum.py`; `absorb_round`, `crates/aggregation/src/deferred.rs`). The challenges and the
-final claim. -/
-def batchRounds : E → List (E × E) → Chain (List E × E)
-  | claim, [] => return ([], claim)
-  | claim, (g1, gInf) :: rest => do
+`g(∞)`, checks a proof of work of `grindingBits 2` bits on its nonce (none at zero bits), squeezes
+the challenge, and folds the round polynomial (`batch_sumcheck`, `lean_ethereum.py`;
+`absorb_round`, `crates/aggregation/src/deferred.rs`). The challenges and the final claim, or
+`none` at a failed proof of work. -/
+def batchRounds : E → List (E × E × E) → Chain (Option (List E × E))
+  | claim, [] => return some ([], claim)
+  | claim, (g1, gInf, nonce) :: rest => do
     observe g1
     observe gInf
-    let r ← sample
-    let (rs, final) ← batchRounds (Guest.Batch.sumcheckRoundPolynomial claim (g1, gInf) r) rest
-    return (r :: rs, final)
+    let ok ← if grindingBits 2 = 0 then pure true else grind (grindingBits 2) nonce
+    if ok then
+      let r ← sample
+      match ← batchRounds (Guest.Batch.sumcheckRoundPolynomial claim (g1, gInf) r) rest with
+      | some (rs, final) => return some (r :: rs, final)
+      | none => return none
+    else return none
 
 /-- The batching transcript's initial state (`FiatShamirState::from_label`): Keccak-f of the
 label's hash in lanes `0..4`, the other lanes zero. The guest program bakes its capacity
@@ -78,10 +83,12 @@ where
       for _ in List.range splitLog do
         column := column ++ [← sample]
       let lambdas := Guest.Batch.lambdaPowers lam children.length
-      let (r, final) ← batchRounds (Guest.Batch.batchedClaim children lambdas column) h.sumcheckMessages
-      if final = h.finalBytecodeValue * Guest.Batch.batchedBytecodeWeight children lambdas column r then
-        return some ⟨r, h.finalBytecodeValue⟩
-      else return none
+      match ← batchRounds (Guest.Batch.batchedClaim children lambdas column) h.sumcheckMessages with
+      | some (r, final) =>
+        if final = h.finalBytecodeValue * Guest.Batch.batchedBytecodeWeight children lambdas column r then
+          return some ⟨r, h.finalBytecodeValue⟩
+        else return none
+      | none => return none
     else return none
 
 end

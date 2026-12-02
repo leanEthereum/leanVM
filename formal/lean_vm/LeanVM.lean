@@ -134,9 +134,9 @@ the specification calculus and the compiled verifier's query bound. -/
 #guard_msgs in
 #print axioms LeanVM.Protocol.Verifier.isTotalQueryBound_leanVm
 
-/-- info: 'LeanVM.Protocol.Verifier.leanVmQueryBound_add_three_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Protocol.Verifier.leanVmQueryBound_add_four_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Protocol.Verifier.leanVmQueryBound_add_three_le
+#print axioms LeanVM.Protocol.Verifier.leanVmQueryBound_add_four_le
 
 /-- info: 'LeanVM.Protocol.Compile.grindBits_le_of_reachable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

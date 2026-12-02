@@ -16,9 +16,9 @@ public import LeanVM.Guest.B1.KeccakGkr.VkOut
 
 * `eqLevels rs n`: an equality tree's levels, `eqKernel` of the first `t` coordinates for
   `t = 1 … n`, as `eqtree` stores them (`eqLevels_getD`).
-* For a `VkData` `D` with `D.Ok`: `D.xs` split (`xs_reads`: the committed word, layer `s`'s words
-  at `lcur s`, the openings' rounds, the word and the slices after them); the sponges after the
-  layers and after each opening, empty (`L_ok`, `O_ok`, …).
+* For a `VkData` `D` with `D.Ok`: `D.xs` split (`xs_reads`: the segment grind's nonce, the
+  committed word, layer `s`'s words at `lcur s`, the openings' rounds, the word and the slices
+  after them); the sponges after the layers and after each opening, empty (`L_ok`, `O_ok`, …).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -119,55 +119,58 @@ variable {D : VkData}
 theorem layer_xs (s : ℕ) : (D.layer s).xs = ltXs (D.T s) := rfl
 
 theorem ltXs_length (h : D.Ok) {s : ℕ} (hs : s < 12) :
-    (ltXs (D.T s)).length = 48 + 2 * (D.τ - 3) + 36 := by
+    (ltXs (D.T s)).length = 96 + 3 * (D.τ - 3) := by
   rw [← layer_xs]
   obtain ⟨hpl, -, hpm, hlm, -, -⟩ := D.layer_facts h hs
   rw [KL.xs_length hpl hpm hlm, D.layer_y h (by omega)]
-  omega
 
 /-- Where layer `s` reads, past the cursor. -/
-def lcur (D : VkData) (s : ℕ) : ℕ := 1 + s * (48 + 2 * (D.τ - 3) + 36)
+def lcur (D : VkData) (s : ℕ) : ℕ := 2 + s * (96 + 3 * (D.τ - 3))
 
-theorem xs_eq (h : D.Ok) : D.xs = [D.committed] ++ (List.range 12).flatMap (fun s ↦ ltXs (D.T s)) ++
-    (D.mO.flatMap (fun m ↦ [m.1, m.2]) ++ [D.word] ++ D.mI.flatMap (fun m ↦ [m.1, m.2]) ++
-      D.mS.flatMap (fun m ↦ [m.1, m.2]) ++ D.slices) := by
+theorem xs_eq (h : D.Ok) : D.xs = [D.nonce, D.committed] ++
+    (List.range 12).flatMap (fun s ↦ ltXs (D.T s)) ++
+    (D.mO.flatMap (fun m ↦ [m.1, m.2.1, m.2.2]) ++ [D.word] ++
+      D.mI.flatMap (fun m ↦ [m.1, m.2.1, m.2.2]) ++ D.mS.flatMap (fun m ↦ [m.1, m.2.1, m.2.2]) ++
+        D.slices) := by
   rw [xs, flatMap_eq_range D.Ts ltXs, ok_Ts h]
   simp only [List.append_assoc]
   rfl
 
-theorem xs_len (h : D.Ok) : D.xs.length = D.lcur 12 + 97 := by
-  obtain ⟨-, -, -, -, -, -, hmO, hmI, hmS, hsl, -, -⟩ := id h
+theorem xs_len (h : D.Ok) : D.xs.length = D.lcur 12 + 113 := by
+  obtain ⟨-, -, -, -, -, -, hmO, hmI, hmS, hsl, -⟩ := id h
   rw [xs_eq h]
-  simp only [List.length_append, List.length_singleton, length_flatMap_pairs, hmO, hmI, hmS, hsl,
-    flatMap_range_length _ (fun k hk ↦ ltXs_length h hk), lcur]
+  simp only [List.length_append, List.length_cons, List.length_nil, length_flatMap_triples, hmO,
+    hmI, hmS, hsl, flatMap_range_length _ (fun k hk ↦ ltXs_length h hk), lcur]
 
 /-- **The stream, split.** -/
 theorem xs_reads (h : D.Ok) {rd : Reader} {curE : ℕ} (hr : ReadsAt rd (VsC.ptrAtV curE) D.xs) :
-    LoadHolds rd (VsC.ptrAtV curE) 0 D.committed ∧
+    LoadHolds rd (VsC.ptrAtV curE) 0 D.nonce ∧ LoadHolds rd (VsC.ptrAtV curE) 1 D.committed ∧
       (∀ s < 12, ReadsAt rd (VsC.ptrAtV (curE + D.lcur s)) (ltXs (D.T s))) ∧
-      ReadsAt rd (VsC.ptrAtV (curE + D.lcur 12)) (D.mO.flatMap fun m ↦ [m.1, m.2]) ∧
-      LoadHolds rd (VsC.ptrAtV (curE + D.lcur 12 + 12)) 0 D.word ∧
-      ReadsAt rd (VsC.ptrAtV (curE + D.lcur 12 + 13)) (D.mI.flatMap fun m ↦ [m.1, m.2]) ∧
-      ReadsAt rd (VsC.ptrAtV (curE + D.lcur 12 + 21)) (D.mS.flatMap fun m ↦ [m.1, m.2]) ∧
-      ReadsAt rd (VsC.ptrAtV (curE + D.lcur 12 + 33)) D.slices := by
-  obtain ⟨-, -, -, -, -, -, hmO, hmI, hmS, -, -, -⟩ := id h
-  have hc : ∀ k < 12, (ltXs (D.T k)).length = 48 + 2 * (D.τ - 3) + 36 :=
+      ReadsAt rd (VsC.ptrAtV (curE + D.lcur 12)) (D.mO.flatMap fun m ↦ [m.1, m.2.1, m.2.2]) ∧
+      LoadHolds rd (VsC.ptrAtV (curE + D.lcur 12 + 18)) 0 D.word ∧
+      ReadsAt rd (VsC.ptrAtV (curE + D.lcur 12 + 19)) (D.mI.flatMap fun m ↦ [m.1, m.2.1, m.2.2]) ∧
+      ReadsAt rd (VsC.ptrAtV (curE + D.lcur 12 + 31)) (D.mS.flatMap fun m ↦ [m.1, m.2.1, m.2.2]) ∧
+      ReadsAt rd (VsC.ptrAtV (curE + D.lcur 12 + 49)) D.slices := by
+  obtain ⟨-, -, -, -, -, -, hmO, hmI, hmS, -⟩ := id h
+  have hc : ∀ k < 12, (ltXs (D.T k)).length = 96 + 3 * (D.τ - 3) :=
     fun k hk ↦ ltXs_length h hk
   rw [xs_eq h] at hr
-  refine ⟨?_, fun s hs ↦ ?_, ?_⟩
+  refine ⟨?_, ?_, fun s hs ↦ ?_, ?_⟩
   · have := (readsAt_append.1 (readsAt_append.1 hr).1).1 0 (by simp)
     simpa using this
+  · have := (readsAt_append.1 (readsAt_append.1 hr).1).1 1 (by simp)
+    simpa using this
   · rw [flatMap_range_split _ hs] at hr
-    have := readsAt_mid (A := [D.committed] ++ (List.range s).flatMap fun s ↦ ltXs (D.T s))
+    have := readsAt_mid (A := [D.nonce, D.committed] ++ (List.range s).flatMap fun s ↦ ltXs (D.T s))
       (by simpa only [List.append_assoc] using hr)
     rw [ptr_mul_gen, List.length_append, flatMap_range_length _ (fun k hk ↦ hc k (by omega))] at this
     simpa [lcur, Nat.add_assoc, Nat.add_comm] using this
   · have h1 := (readsAt_append.1 hr).2
     rw [ptr_mul_gen, List.length_append, flatMap_range_length _ hc] at h1
-    simp only [List.length_singleton] at h1
-    rw [show curE + (1 + 12 * (48 + 2 * (D.τ - 3) + 36)) = curE + D.lcur 12 by simp [lcur]]
-      at h1
-    simp only [readsAt_append, length_flatMap_pairs, hmO, hmI, List.length_append,
+    simp only [List.length_cons, List.length_nil] at h1
+    rw [show curE + (0 + 1 + 1 + 12 * (96 + 3 * (D.τ - 3))) = curE + D.lcur 12 by
+      simp [lcur]] at h1
+    simp only [readsAt_append, length_flatMap_triples, hmO, hmI, List.length_append,
       List.length_singleton, ptr_mul_gen] at h1
     obtain ⟨⟨⟨⟨r1, r2⟩, r3⟩, r4⟩, r5⟩ := h1
     refine ⟨r1, by simpa using r2 0 (by simp), by simpa using r3, ?_, ?_⟩
@@ -180,7 +183,7 @@ theorem layer_zero_c : (D.layer 0).c = D.c0 := rfl
 
 theorem rl_length : D.rl.length = 5 := squeezeN_fst_length _ _
 
-theorem seg_length : D.seg.length = 1 := squeezeN_fst_length _ _
+theorem seg_length : D.seg.length = 1 := rfl
 
 theorem inst4 (h : D.Ok) : (D.inst.take 4).length = 4 := by
   have := h.2.2.1; have := h.1
@@ -213,20 +216,21 @@ theorem locPt_length (h : D.Ok) {s : ℕ} (hs : s < 12) :
 theorem sq_ok (t : Fs) : t.squeeze.2 = ⟨t.squeeze.2.cap, []⟩ ∧ t.squeeze.2.cap.length = 5 :=
   ⟨squeeze_snd_eq t, by simp [Fs.squeeze, capOf]⟩
 
-theorem plainRun_sq : ∀ (ms : List (E × E)) (v : E) (s : Fs), ms ≠ [] →
-    ∃ t : Fs, (plainRun ms v s).2.2 = t.squeeze.2
+theorem plainRun_sq : ∀ (ms : List (E × E × E)) (v : E) (s : Fs), ms ≠ [] →
+    ∃ (t : Fs) (n : E), (plainRun ms v s).2.2 = (t.grindSqueeze grindBits2 n).2
   | [], _, _, h => absurd rfl h
-  | [(c0, c2)], _, s, _ => ⟨(s.absorb c0 dsObserve).absorb c2 dsObserve, by simp only [plainRun]⟩
+  | [(c0, c2, n)], _, s, _ => ⟨s.absorbAll [c0, c2] dsObserve, n, by simp only [plainRun]⟩
   | m :: m' :: ms, v, s, _ => by
-    obtain ⟨c0, c2⟩ := m
+    obtain ⟨c0, c2, n⟩ := m
     rw [plainRun_cons_snd]
     exact plainRun_sq (m' :: ms) _ _ (by simp)
 
-theorem plainRun_ok (ms : List (E × E)) (v : E) (s : Fs) (h : ms ≠ []) :
+theorem plainRun_ok (ms : List (E × E × E)) (v : E) (s : Fs) (h : ms ≠ []) :
     (plainRun ms v s).2.2 = ⟨(plainRun ms v s).2.2.cap, []⟩ ∧
       (plainRun ms v s).2.2.cap.length = 5 := by
-  obtain ⟨t, ht⟩ := plainRun_sq ms v s h
-  rw [ht]; exact sq_ok t
+  obtain ⟨t, n, ht⟩ := plainRun_sq ms v s h
+  rw [ht]
+  exact ⟨fs_eta (grindSqueeze_state _ _ _).2, (grindSqueeze_state _ _ _).1⟩
 
 theorem L_eq (h : D.Ok) : D.L = D.chain 12 := by
   simp only [chain, L, keccakDepth]
@@ -234,7 +238,7 @@ theorem L_eq (h : D.Ok) : D.L = D.chain 12 := by
 
 theorem L_ok (h : D.Ok) : D.L.2 = ⟨D.L.2.cap, []⟩ ∧ D.L.2.cap.length = 5 := by
   rw [L_eq h, D.layer_succ h (by norm_num : 11 < 12)]
-  exact sq_ok _
+  exact ⟨fs_eta (grindSqueeze_state _ _ _).2, (grindSqueeze_state _ _ _).1⟩
 
 theorem O_ok (h : D.Ok) : D.O.2.2 = ⟨D.O.2.2.cap, []⟩ ∧ D.O.2.2.cap.length = 5 :=
   plainRun_ok _ _ _ (by rw [← List.length_pos_iff_ne_nil, h.2.2.2.2.2.2.1]; norm_num)
@@ -307,20 +311,20 @@ def cL (curE : ℕ) : E := VsC.ptrAtV (curE + D.lcur 12)
 /-- The committed outputs' rounds' arguments and returns. -/
 def oArgs (curE zvE tbE : ℕ) : List E :=
   D.L.2.cap ++ [0, 0, D.cL curE, D.committed, VsC.ptrAtV zvE * gen ^ D.τ, VsC.ptrAtV tbE]
-def oRets (curE : ℕ) : List E := D.O.2.2.cap ++ [D.cL curE * gen ^ (2 * 6), D.O.2.1]
+def oRets (curE : ℕ) : List E := D.O.2.2.cap ++ [D.cL curE * gen ^ (3 * 6), D.O.2.1]
 
 /-- The inputs' rounds' arguments and returns. -/
 def iArgs (curE zvE tbE : ℕ) : List E :=
   D.O.2.2.cap ++ [(Keccak.scalarCells D.word dsObserve).1, (Keccak.scalarCells D.word dsObserve).2,
-    D.cL curE * gen ^ (2 * 6) * gen, D.L.1.value, VsC.ptrAtV zvE * gen ^ 39, VsC.ptrAtV tbE]
-def iRets (curE : ℕ) : List E := D.I.2.2.cap ++ [D.cL curE * gen ^ (2 * 6) * gen * gen ^ (2 * 4), D.I.2.1]
+    D.cL curE * gen ^ (3 * 6) * gen, D.L.1.value, VsC.ptrAtV zvE * gen ^ 39, VsC.ptrAtV tbE]
+def iRets (curE : ℕ) : List E := D.I.2.2.cap ++ [D.cL curE * gen ^ (3 * 6) * gen * gen ^ (3 * 4), D.I.2.1]
 
 /-- The inputs' opening's rounds' arguments and returns. -/
 def sArgs (curE zvE tbE : ℕ) : List E :=
-  D.I.2.2.cap ++ [0, 0, D.cL curE * gen ^ (2 * 6) * gen * gen ^ (2 * 4), D.I.2.1,
+  D.I.2.2.cap ++ [0, 0, D.cL curE * gen ^ (3 * 6) * gen * gen ^ (3 * 4), D.I.2.1,
     VsC.ptrAtV zvE * gen ^ 39 * gen ^ D.τ, VsC.ptrAtV tbE]
 def sRets (curE : ℕ) : List E :=
-  D.S.2.2.cap ++ [D.cL curE * gen ^ (2 * 6) * gen * gen ^ (2 * 4) * gen ^ (2 * 6), D.S.2.1]
+  D.S.2.2.cap ++ [D.cL curE * gen ^ (3 * 6) * gen * gen ^ (3 * 4) * gen ^ (3 * 6), D.S.2.1]
 
 /-- The rate cells layer `s` starts with: the committed word's for the first. -/
 def cells (s : ℕ) : E × E := if s = 0 then Keccak.scalarCells D.committed dsObserve else (0, 0)

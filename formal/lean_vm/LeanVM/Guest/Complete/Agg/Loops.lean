@@ -5,7 +5,7 @@ public import LeanVM.Guest.Complete.Agg.Loop0
 public import LeanVM.Guest.Complete.Agg.Loop1
 public import LeanVM.Guest.Complete.Agg.Loop2
 public import LeanVM.Guest.Complete.Agg.Loop3
-public import LeanVM.Guest.B1.Sumcheck.Batch
+public import LeanVM.Guest.Complete.Agg.SumcheckC
 
 /-!
 # `aggregate_claims`' loops complete
@@ -14,7 +14,7 @@ A loop free of witness hints whose block holds at every counter below `m` comple
 call `[1, g^m, …]` (`loop_callCompletes`, from `loopF_complete` and `callCompletes_free`), popping
 nothing, every node exact. `agg_loop{0,1,2,3}_completes`: `aggregate_claims`' four loops, on
 memories where each child's words of its block (`a{0,1,2,3}_block`) hold. `agg_bs_completes`: the
-batching sumcheck completes where its meaning holds (`batch_sumcheck_holds`).
+batching sumcheck completes where its meaning holds with the window tables (`bs_complete`).
 -/
 
 namespace LeanVM.Guest.Complete.Agg
@@ -109,12 +109,12 @@ theorem agg_loop3_completes (hwf : coreProgram.Wf) (k : ℕ) {m : ℕ} (hm : 0 <
     have ⟨_, _, _, _, h1, h2, h3, h4, h5, h6, h7, h8⟩ := hp c hc
     a3_block h1 h2 h3 h4 h5 h6 h7 h8
 
-/-- **The batching sumcheck completes** where its meaning holds. -/
-theorem agg_bs_completes (hwf : coreProgram.Wf) (k : ℕ) (args rets : List E) :
+/-- **The batching sumcheck completes** where its meaning holds with the window tables at its
+ninth argument, on a memory defined on its first `2^11` words at least (`bs_complete`). -/
+theorem agg_bs_completes {k : ℕ} (hk : 11 ≤ k) (args rets : List E) :
     CallCompletes k "batch_sumcheck__L25" args rets
-      (fun rd => MeaningBatchSumcheck 25 rd args rets) FreePost :=
-  callCompletes_free hwf agg_bs_free.1 agg_bs_free.2 fun rd _ hp =>
-    (batch_sumcheck_holds rd args rets).mpr hp
+      (fun rd => MeaningBatchSumcheck 25 rd args rets ∧ WinTabs rd (args.getD 8 0)) FreePost :=
+  (bs_complete hk args rets).toCallCompletes
 
 end
 end LeanVM.Guest.Complete.Agg

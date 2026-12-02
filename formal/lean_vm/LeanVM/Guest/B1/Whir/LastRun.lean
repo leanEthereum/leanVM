@@ -15,7 +15,8 @@ public import LeanVM.Guest.B1.Whir.TailRun
 
 `levelLast_run`: from a sponge with nothing waiting, the final lane `fold` read, the query nonce
 read and its grind passing, the positions sampled from its challenge, one phase of openings at
-the positions passing `openOne` and the final check, the closing rounds' words `pairs`:
+the positions passing `openOne` and the final check, the closing rounds' words `rounds`, their grinds
+passing:
 `levelLast` returns the rotated point, the glued weight, the lane's low part at the tail
 challenges and the closing claim (`tailRun`).
 -/
@@ -63,7 +64,8 @@ theorem levelLast_run (logN laneFolds index : ℕ) (level : Whir.Level) (s : Whi
     (hreq : ∀ k (hk : k < qs.length) (ho : k < os.length),
       foldRow (specLanes index os[k].leaf) (K.ofBits qs[k]) rounds =
         novelEval fold (subspaceAt (logN - s.alphas.length) (K.ofBits qs[k])))
-    (pairs : List (E × E)) (hpl : pairs.length = logN - s.alphas.length) :
+    (pairs : List (E × E × E)) (hpl : pairs.length = logN - s.alphas.length)
+    (hgr : TailGrinds pairs F3.cap) :
     RunsWith (levelLast logN laneFolds index level s rounds) F (fold ++ [nn] ++ tailWords pairs) [os] R
       ⟨(s.alphas ++ (tailRun pairs F3.cap s.claim).1).drop laneFolds ++
           (s.alphas ++ (tailRun pairs F3.cap s.claim).1).take laneFolds,
@@ -94,7 +96,7 @@ theorem levelLast_run (logN laneFolds index : ℕ) (level : Whir.Level) (s : Whi
     exact hreq k hk (by omega)
   have h5 := RunsWith.toW (runsWith_require hreq' F3 R)
   have hF3' : F3 = ⟨F3.cap, []⟩ := by rw [hF3]; exact squeezeN_mk _ _
-  have h6 := RunsTo.toW (sumcheck_tail_run pairs F3.cap s.claim) R
+  have h6 := RunsTo.toW (sumcheck_tail_run pairs F3.cap s.claim hgr) R
   rw [← hF3', hpl] at h6
   have h7 := RunsWith.toW (runsWith_ret (⟨(s.alphas ++ (tailRun pairs F3.cap s.claim).1).drop laneFolds ++
           (s.alphas ++ (tailRun pairs F3.cap s.claim).1).take laneFolds,

@@ -134,15 +134,15 @@ theorem gcWin_top {b : ℕ} (hs : b + 11 * gcW b + gcTop b = 64) (x : E) :
 /-- **The six windows' words** (`vsWinL`) from the oracle's honest windows of the three grinded words. -/
 theorem vsHW_of_gcWin {σ : Val} {w : ℕ → E}
     (h15 : ∀ j ≤ gcW 15, w (512 + j) = gcWin 15 (σ (.n 500)) j)
-    (h2 : ∀ j ≤ gcW 2, w (581 + j) = gcWin 2 (σ (.n 574)) j)
+    (h2 : ∀ j ≤ gcW 5, w (581 + j) = gcWin 5 (σ (.n 574)) j)
     (h13 : ∀ j ≤ gcW 13, w (2943 + j) = gcWin 13 (σ (.n 2931)) j) :
     ∀ q ∈ vsWinL, ∀ i < q.2.2.2.1, w (q.2.2.2.2 + i) =
       ofK (g ^ ((wordNat (σ (.n q.1)) >>> (q.2.1 + i * q.2.2.1)) % 2 ^ q.2.2.1)) := by
   have w15 : gcW 15 = 4 := rfl
-  have w2 : gcW 2 = 5 := rfl
+  have w2 : gcW 5 = 5 := rfl
   have w13 : gcW 13 = 4 := rfl
   have t15 : gcTop 15 = 5 := rfl
-  have t2 : gcTop 2 = 7 := rfl
+  have t2 : gcTop 5 = 4 := rfl
   have t13 : gcTop 13 = 7 := rfl
   intro q hq i hi
   simp only [vsWinL, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -154,7 +154,7 @@ theorem vsHW_of_gcWin {σ : Val} {w : ℕ → E}
     exact (h15 4 (by omega)).trans e
   · rw [h2 i (by omega), gcWin_low (by rw [w2, t2]) _ (by omega)]
   · obtain rfl : i = 0 := by omega
-    have e := gcWin_top (b := 2) (by rw [w2, t2]) (σ (.n 574))
+    have e := gcWin_top (b := 5) (by rw [w2, t2]) (σ (.n 574))
     rw [w2, t2] at e
     exact (h2 5 (by omega)).trans e
   · rw [h13 i (by omega), gcWin_low (by rw [w13, t13]) _ (by omega)]
@@ -174,13 +174,13 @@ variable {rd1 rd0 : Reader} {args : List E} {cur p : ℕ} {ret : ℕ → (ℕ �
 theorem vsW_gcWin (ha : args.length = 6) (hr : CausalRule ret) (hf : VsFresh rd1 rd0 (vsW rd1 args cur p ret) args) :
     (∀ j ≤ gcW 15, vsW rd1 args cur p ret (512 + j) =
       gcWin 15 (vsVal rd0 (vsW rd1 args cur p ret) args (.n 500)) j) ∧
-    (∀ j ≤ gcW 2, vsW rd1 args cur p ret (581 + j) =
-      gcWin 2 (vsVal rd0 (vsW rd1 args cur p ret) args (.n 574)) j) ∧
+    (∀ j ≤ gcW 5, vsW rd1 args cur p ret (581 + j) =
+      gcWin 5 (vsVal rd0 (vsW rd1 args cur p ret) args (.n 574)) j) ∧
     (∀ j ≤ gcW 13, vsW rd1 args cur p ret (2943 + j) =
       gcWin 13 (vsVal rd0 (vsW rd1 args cur p ret) args (.n 2931)) j) := by
   obtain ⟨t500, t574, t2931⟩ := vsGrind_tIdx
   have w15 : gcW 15 = 4 := rfl
-  have w2 : gcW 2 = 5 := rfl
+  have w2 : gcW 5 = 5 := rfl
   have w13 : gcW 13 = 4 := rfl
   refine ⟨fun j hj => ?_, fun j hj => ?_, fun j hj => ?_⟩
   · rw [← vsVal_congr ha hf (v := .n 500) t500, vsW_eq ha hr]

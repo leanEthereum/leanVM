@@ -208,7 +208,7 @@ def winAtom (v start width count o : ℕ) : Atom :=
 
 /-- `verify_sub`'s six `windowsExp` hints: the grinds' windows. -/
 def vsWinL : List (ℕ × ℕ × ℕ × ℕ × ℕ) :=
-  [(500, 15, 11, 4, 512), (500, 59, 5, 1, 516), (574, 2, 11, 5, 581), (574, 57, 7, 1, 586),
+  [(500, 15, 11, 4, 512), (500, 59, 5, 1, 516), (574, 5, 11, 5, 581), (574, 60, 4, 1, 586),
     (2931, 13, 11, 4, 2943), (2931, 57, 7, 1, 2947)]
 
 /-- `verify_sub`'s computed hints no `assertNe` pins: the bits of `.n 240`, the limbs of its first two

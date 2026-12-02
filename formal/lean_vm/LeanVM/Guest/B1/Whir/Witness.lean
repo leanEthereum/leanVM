@@ -21,7 +21,7 @@ and the frame map `V`, reading words only.
   words a round: two nonces and five scalars, `opening_round`), a non-final level's message
   (the next root and the high part, `2 + folds`), its two out-of-domain values, its query nonce and
   its batching nonce, the final level's lane (`yrLen + folds`) and query nonce, and the closing
-  rounds' two words each (no grind: `grindingBits 2 = 0`);
+  rounds' three words each (two scalars and the nonce of their grind of `grindingBits 2 = 1` bit);
 * `osQCallOf c lvl lv s`: the arguments and returns of level `lvl`'s `level_queries` dispatch
   from the state `s` before it (`osPreQ`); its `opening_queries` call is in the callee's frame
   (`osOqArgs`: the cap and flags its hints, then its own arguments but `λ`);

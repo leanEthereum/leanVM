@@ -87,7 +87,7 @@ def encode (input output : String) : IO String := do
       else "encoded roundtrip-differs"
 
 /-- The proof of wire.rs's test `proof_round_trips_through_its_one_encoding`: the stream
-`[F128::new(1, 2)]`, and one phase, `open(4, &[3, 1, 3], 3, node, row)` on the rows
+`[F128::new(1, 2), F128::new(300, 0)]` (one element of `E`, one of `K`), and one phase, `open(4, &[3, 1, 3], 3, node, row)` on the rows
 `[0, 0, 1], [0, 2, 3], [0, 0, 4], [0, 5, 0]`: each query's position, its row (three words, so
 unpadded), and its siblings, the leaf `q ^ 1` and the node `(q >> 1) ^ 1` above. -/
 def vectorProof : Proof :=
@@ -100,14 +100,14 @@ def vectorProof : Proof :=
     | _, i => keccak256 (digestBytes (leaf (2 * i)) ++ digestBytes (leaf (2 * i + 1)))
   let path (q : ℕ) : Opening :=
     ⟨q, row q, (List.range 2).map fun level ↦ node level ((q >>> level) ^^^ 1)⟩
-  ⟨[E.ofLimbs (K.ofLane 1) (K.ofLane 2)], [[3, 1, 3].map path]⟩
+  ⟨[E.ofLimbs (K.ofLane 1) (K.ofLane 2), E.ofLimbs (K.ofLane 300) 0], [[3, 1, 3].map path]⟩
 
 /-- `vector`: the test's assertions on `Proof.toBytes vectorProof`, then its bytes. -/
 def vector (output : String) : IO String := do
   let bytes := vectorProof.toBytes
   let decoded := (Proof.fromBytes (m := Id) permutation bytes).map plain
   let longer := Proof.fromBytes (m := Id) permutation (bytes ++ [0])
-  if bytes.length ≠ (4 + 16) + 4 + (4 + 3 * 4) + 3 * 4 + 2 * 2 * 8 + 2 * 32 then
+  if bytes.length ≠ (4 + 1 + 16 + 2) + 4 + (4 + 3 * 4) + 3 * 4 + 2 * 2 * 8 + 2 * 32 then
     return s!"vector-fails length {bytes.length}"
   if decoded ≠ some (plain vectorProof) then return "vector-fails round trip"
   if longer.isSome then return "vector-fails a byte more decodes"

@@ -119,13 +119,13 @@ theorem layer_pre (h : D.Ok) {s : ℕ} (hs : s < 12) {rd : Reader} (hP : D.PreI 
         (D.recPtrs c s (D.posP fs al cert k c curE tbE s).2).2.2.1
         (D.recPtrs c s (D.posP fs al cert k c curE tbE s).2).2.2.2 (D.layer s).c (D.τ - 3) ∧
       ReadsAt rd (VsC.ptrAtV (curE + D.lcur s))
-        (VsC.klXs (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2) ∧
+        (VsC.klXs (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2.1 (D.T s).2.2.2.2.2) ∧
       ReadsAt rd (VsC.ptrAtV (c + D.o201 + 22 * (s + 1)))
         (VsC.klOutW ((D.layer s).next (firstOf s))
           (D.lfp fs al cert k c curE tbE s + fs (lname s)) (D.τ - 3)) := by
   obtain ⟨htb, -, -, hcur, -⟩ := hP
   obtain ⟨-, -, mcw, -, mo, -⟩ := own_mem hW
-  refine ⟨htb, ?_, (xs_reads h hcur).2.1 s hs, mo s hs⟩
+  refine ⟨htb, ?_, (xs_reads h hcur).2.2.1 s hs, mo s hs⟩
   rcases s with _ | j
   · have hr := rec0 h hW
     have hcw : ∀ k < 4, LoadHolds rd (VsC.ptrAtV (c + D.o201)) k ((D.cw0 c).getD k 0) :=
@@ -165,11 +165,14 @@ theorem layRets_eq (h : D.Ok) {s : ℕ} (hs : s < 12) :
     (D.layer s).rets (firstOf s) (VsC.ptrAtV (curE + D.lcur s)) =
       (layerBeta (D.layer s).c (plainStart (firstOf s) [(D.layer s).cap.getD 0 0, (D.layer s).cap.getD 1 0,
           (D.layer s).cap.getD 2 0, (D.layer s).cap.getD 3 0, (D.layer s).cap.getD 4 0] D.committed)
-          (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2).2.cap ++
+          (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2.1 (D.T s).2.2.2.2.2).2.cap ++
         [VsC.ptrAtV (curE + D.lcur s) *
-          gen ^ (VsC.klXs (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2).length] := by
-  have hl : (VsC.klXs (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2).length =
-      48 + 2 * (D.layer s).y + 36 := by rw [D.layer_y h hs.le]; exact ltXs_length h hs
+          gen ^ (VsC.klXs (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2.1 (D.T s).2.2.2.2.2).length] := by
+  have hl : (VsC.klXs (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2.1 (D.T s).2.2.2.2.2).length =
+      48 + 3 * (D.layer s).y + 48 := by
+    rw [D.layer_y h hs.le, show (VsC.klXs (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1
+      (D.T s).2.2.2.2.1 (D.T s).2.2.2.2.2) = ltXs (D.T s) from rfl, ltXs_length h hs]
+    omega
   rw [hl, LayerData.rets, LayerData.beta, LayerData.s0, ← cap_eq h hs]
   rfl
 
@@ -299,14 +302,32 @@ theorem kid_taken0 {RN : ℕ → Prop} {Pre O : Reader → Prop} {Dacc : ℕ →
   rw [e]
   exact hrest
 
-theorem plainRegion_ptr {a b n : ℕ} {R : ℕ → Prop} (h1 : ∀ t < 2 * n, R (a + t)) (h2 : ∀ t < n, R (b + t)) :
-    VsC.PlainRegion (VsC.ptrAtV a) (VsC.ptrAtV b) n R :=
-  ⟨fun t ht ↦ ⟨a + t, ptr_addr a t, h1 t ht⟩, fun t ht ↦ ⟨b + t, ptr_addr b t, h2 t ht⟩⟩
+theorem plainRegion_ptr {a b tb n : ℕ} {R : ℕ → Prop} (h1 : ∀ t < 3 * n, R (a + t))
+    (h2 : ∀ t < n, R (b + t)) (h3 : ∀ t < 2 ^ winTabBits, R (tb + t)) :
+    VsC.PlainRegion (VsC.ptrAtV a) (VsC.ptrAtV b) (VsC.ptrAtV tb) n R :=
+  ⟨fun t ht ↦ ⟨a + t, ptr_addr a t, h1 t ht⟩, fun t ht ↦ ⟨b + t, ptr_addr b t, h2 t ht⟩,
+    fun t ht ↦ ⟨tb + t, ptr_addr tb t, h3 t ht⟩⟩
+
+/-- The sponge the committed outputs' rounds start from. -/
+theorem O_start (h : D.Ok) : plainStart 0 D.L.2.cap 0 = D.L.2 := by
+  simp only [plainStart, show ¬ ((0 : ℕ) = 1) by decide, ↓reduceIte]
+  rw [← (L_ok h).1]
+
+/-- The sponge the inputs' rounds start from. -/
+theorem I_start (h : D.Ok) : plainStart 1 D.O.2.2.cap D.word = D.O.2.2.absorb D.word dsObserve := by
+  simp only [plainStart, ↓reduceIte]
+  conv_rhs => rw [(O_ok h).1]
+  simp [Fs.absorb, rateScalars]
+
+/-- The sponge the inputs' opening's rounds start from. -/
+theorem S_start (h : D.Ok) : plainStart 0 D.I.2.2.cap 0 = D.I.2.2 := by
+  simp only [plainStart, show ¬ ((0 : ℕ) = 1) by decide, ↓reduceIte]
+  rw [← (I_ok h).1]
 
 set_option maxHeartbeats 4000000 in
 /-- **The closing calls**: the committed outputs' rounds, `verify_keccak_loop1`, the inputs'
 rounds, their opening's, `verify_keccak_loop2`. -/
-theorem kids_tail (h : D.Ok)
+theorem kids_tail (hk : 11 ≤ k) (h : D.Ok)
     (hRN : ∀ i, ((c ≤ i ∧ i < c + D.τ + 412) ∨ D.LinR curE chiE olE zvE slE i ∨
       (tbE ≤ i ∧ i < tbE + 2 ^ winTabBits)) → RN i)
     {ao ro a1 ai ri as' rs' a2 : List V}
@@ -333,11 +354,18 @@ theorem kids_tail (h : D.Ok)
   have hmO : D.mO.length = 6 := h.2.2.2.2.2.2.1
   have hmI : D.mI.length = 4 := h.2.2.2.2.2.2.2.1
   have hmS : D.mS.length = 6 := h.2.2.2.2.2.2.2.2.1
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hgO, hgI, hgS⟩ := id h
   obtain ⟨l0, l1, l2, l3, l4, hL5⟩ := five_of_length' (L_ok h).2
   obtain ⟨o0, o1, o2, o3, o4, hO5⟩ := five_of_length' (O_ok h).2
   obtain ⟨i0, i1, i2, i3, i4, hI5⟩ := five_of_length' (I_ok h).2
   have hlin : ∀ i, D.LinR curE chiE olE zvE slE i → RN i ∨ Dacc i :=
     fun i hi ↦ Or.inl (hRN i (Or.inr (Or.inl hi)))
+  have hlinT : ∀ i, (D.LinR curE chiE olE zvE slE i ∨ (tbE ≤ i ∧ i < tbE + 2 ^ winTabBits)) →
+      RN i ∨ Dacc i :=
+    fun i hi ↦ Or.inl (hRN i (hi.elim (fun h ↦ Or.inr (Or.inl h)) (fun h ↦ Or.inr (Or.inr h))))
+  have htab : ∀ t < 2 ^ winTabBits,
+      D.LinR curE chiE olE zvE slE (tbE + t) ∨ (tbE ≤ tbE + t ∧ tbE + t < tbE + 2 ^ winTabBits) :=
+    fun t ht ↦ Or.inr ⟨by omega, by omega⟩
   have hcur : ∀ t, D.lcur 12 + t < D.xs.length → D.LinR curE chiE olE zvE slE (curE + D.lcur 12 + t) :=
     fun t ht ↦ Or.inl ⟨by omega, by omega⟩
   have hpt : ∀ t, t < D.point.length →
@@ -345,7 +373,7 @@ theorem kids_tail (h : D.Ok)
     fun t ht ↦ Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨by omega, by omega⟩))))
   have hop : ∀ t, t < D.op.length → D.LinR curE chiE olE zvE slE (zvE + t) :=
     fun t ht ↦ Or.inr (Or.inr (Or.inr (Or.inl ⟨by omega, by omega⟩)))
-  have hlc : D.lcur 12 + 97 = D.xs.length := hxL.symm
+  have hlc : D.lcur 12 + 113 = D.xs.length := hxL.symm
   have lc : ∀ {x y : ℕ}, D.LinR curE chiE olE zvE slE x → x = y → D.LinR curE chiE olE zvE slE y :=
     fun h e ↦ e ▸ h
   -- the point's parts
@@ -367,21 +395,23 @@ theorem kids_tail (h : D.Ok)
   have hrunO := O_run h 0
   rw [hL5] at hrunO
   refine kid_taken0 (Bc := fs "keccak_plain_rounds__L6_L0") (ec := D.eo fs al cert k c curE tbE)
-    (Rc := D.LinR curE chiE olE zvE slE) (Oc := fun _ => True) hlin ?_ ?_
+    (Rc := fun i => D.LinR curE chiE olE zvE slE i ∨ (tbE ≤ i ∧ i < tbE + 2 ^ winTabBits))
+    (Oc := fun _ => True) hlinT ?_ ?_
   · rw [hao, hro, oArgs, oRets, hL5]
-    have hc := plain60_placed (fs := fs) (al := al) (cert := cert) (k := k) (f0 := l0) (f1 := l1) (f2 := l2)
-      (f3 := l3) (f4 := l4) (p0 := 0) (p1 := 0) (cur := D.cL curE) (value := D.committed)
+    have hc := plain60_placed (fs := fs) (al := al) (cert := cert) (k := k) hk (f0 := l0) (f1 := l1)
+      (f2 := l2) (f3 := l3) (f4 := l4) (p0 := 0) (p1 := 0) (cur := D.cL curE) (value := D.committed)
       (pt := VsC.ptrAtV zvE * gen ^ D.τ) (tabs := VsC.ptrAtV tbE) (w := 0) hmO
-      (R := D.LinR curE chiE olE zvE slE)
+      (by rw [← hL5, O_start h]; exact hgO)
+      (R := fun i => D.LinR curE chiE olE zvE slE i ∨ (tbE ≤ i ∧ i < tbE + 2 ^ winTabBits))
       (by rw [cL, ptr_mul_gen]
-          exact plainRegion_ptr (fun t ht ↦ hcur t (by omega))
-            (fun t ht ↦ lc (hop (D.τ + t) (by omega)) (by omega)))
+          exact plainRegion_ptr (fun t ht ↦ Or.inl (hcur t (by omega)))
+            (fun t ht ↦ Or.inl (lc (hop (D.τ + t) (by omega)) (by omega))) htab)
       (allocBase (al "keccak_plain_rounds__L6_L0") (D.q12 fs al cert k c curE tbE))
       (allocBase (al "keccak_plain_rounds__L6_L0") (D.q12 fs al cert k c curE tbE) + fs "keccak_plain_rounds__L6_L0")
     rw [VsC.plainRetsW, hrunO] at hc
     refine hc.mono (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun rd hpo ↦ ?_) (fun _ _ _ h ↦ h)
-    obtain ⟨-, -, -, hcr, hzv, -⟩ := hpo.1
-    refine ⟨(xs_reads h hcr).2.2.1, ?_⟩
+    obtain ⟨htb, -, -, hcr, hzv, -⟩ := hpo.1
+    refine ⟨htb, (xs_reads h hcr).2.2.2.1, ?_⟩
     rw [hrunO]
     rw [op_eq] at hzv
     have := (readsAt_append.1 hzv).2
@@ -413,45 +443,53 @@ theorem kids_tail (h : D.Ok)
   have hrunI := I_run h
   rw [hO5] at hrunI
   refine kid_taken0 (Bc := fs "keccak_plain_rounds__L4_L1") (ec := D.ei fs al cert k c curE tbE)
-    (Rc := D.LinR curE chiE olE zvE slE) (Oc := fun _ => True) hlin ?_ ?_
+    (Rc := fun i => D.LinR curE chiE olE zvE slE i ∨ (tbE ≤ i ∧ i < tbE + 2 ^ winTabBits))
+    (Oc := fun _ => True) hlinT ?_ ?_
   · rw [hai, hri, iArgs, iRets, hO5]
-    have hc := plain41_placed (fs := fs) (al := al) (cert := cert) (k := k) (f0 := o0) (f1 := o1) (f2 := o2)
-      (f3 := o3) (f4 := o4) (p0 := (Keccak.scalarCells D.word dsObserve).1)
-      (p1 := (Keccak.scalarCells D.word dsObserve).2) (cur := D.cL curE * gen ^ (2 * 6) * gen)
+    have hc := plain41_placed (fs := fs) (al := al) (cert := cert) (k := k) hk (f0 := o0) (f1 := o1)
+      (f2 := o2) (f3 := o3) (f4 := o4) (p0 := (Keccak.scalarCells D.word dsObserve).1)
+      (p1 := (Keccak.scalarCells D.word dsObserve).2) (cur := D.cL curE * gen ^ (3 * 6) * gen)
       (value := D.L.1.value) (pt := VsC.ptrAtV zvE * gen ^ 39) (tabs := VsC.ptrAtV tbE) (w := D.word) rfl hmI
-      (R := D.LinR curE chiE olE zvE slE)
+      (by rw [← hO5, I_start h]; exact hgI)
+      (R := fun i => D.LinR curE chiE olE zvE slE i ∨ (tbE ≤ i ∧ i < tbE + 2 ^ winTabBits))
       (by rw [cL, ptr_mul_gen, ptr_mul_gen1, ptr_mul_gen]
-          exact plainRegion_ptr (fun t ht ↦ lc (hcur (13 + t) (by omega)) (by omega))
-            (fun t ht ↦ by have := hpt t (by omega); rw [hq39] at this; exact lc this (by omega)))
+          exact plainRegion_ptr (fun t ht ↦ Or.inl (lc (hcur (19 + t) (by omega)) (by omega)))
+            (fun t ht ↦ by
+              have := hpt t (by omega); rw [hq39] at this; exact Or.inl (lc this (by omega))) htab)
       (allocBase (al "keccak_plain_rounds__L4_L1") (D.e1 fs al cert k c curE tbE))
       (allocBase (al "keccak_plain_rounds__L4_L1") (D.e1 fs al cert k c curE tbE) + fs "keccak_plain_rounds__L4_L1")
     rw [VsC.plainRetsW, hrunI] at hc
     refine hc.mono (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun rd hpo ↦ ?_) (fun _ _ _ h ↦ h)
-    obtain ⟨-, -, -, hcr, -, hpp, -⟩ := hpo.1
-    refine ⟨?_, by rw [hrunI]; exact (hpt3 rd hpp).1⟩
+    obtain ⟨htb, -, -, hcr, -, hpp, -⟩ := hpo.1
+    refine ⟨htb, ?_, by rw [hrunI]; exact (hpt3 rd hpp).1⟩
     rw [cL, ptr_mul_gen, ptr_mul_gen1]
-    exact (xs_reads h hcr).2.2.2.2.1
+    exact (xs_reads h hcr).2.2.2.2.2.1
   -- the inputs' opening's rounds
   have hrunS := S_run h 0
   rw [hI5] at hrunS
   refine kid_taken0 (Bc := fs "keccak_plain_rounds__L6_L0") (ec := D.es fs al cert k c curE tbE)
-    (Rc := D.LinR curE chiE olE zvE slE) (Oc := fun _ => True) hlin ?_ ?_
+    (Rc := fun i => D.LinR curE chiE olE zvE slE i ∨ (tbE ≤ i ∧ i < tbE + 2 ^ winTabBits))
+    (Oc := fun _ => True) hlinT ?_ ?_
   · rw [has, hrs, sArgs, sRets, hI5]
-    have hc := plain60_placed (fs := fs) (al := al) (cert := cert) (k := k) (f0 := i0) (f1 := i1) (f2 := i2)
-      (f3 := i3) (f4 := i4) (p0 := 0) (p1 := 0) (cur := D.cL curE * gen ^ (2 * 6) * gen * gen ^ (2 * 4))
+    have hc := plain60_placed (fs := fs) (al := al) (cert := cert) (k := k) hk (f0 := i0) (f1 := i1)
+      (f2 := i2) (f3 := i3) (f4 := i4) (p0 := 0) (p1 := 0)
+      (cur := D.cL curE * gen ^ (3 * 6) * gen * gen ^ (3 * 4))
       (value := D.I.2.1) (pt := VsC.ptrAtV zvE * gen ^ 39 * gen ^ D.τ) (tabs := VsC.ptrAtV tbE) (w := 0) hmS
-      (R := D.LinR curE chiE olE zvE slE)
+      (by rw [← hI5, S_start h]; exact hgS)
+      (R := fun i => D.LinR curE chiE olE zvE slE i ∨ (tbE ≤ i ∧ i < tbE + 2 ^ winTabBits))
       (by rw [cL, ptr_mul_gen, ptr_mul_gen1, ptr_mul_gen, ptr_mul_gen, ptr_mul_gen]
-          exact plainRegion_ptr (fun t ht ↦ lc (hcur (21 + t) (by omega)) (by omega))
-            (fun t ht ↦ by have := hpt (D.τ + t) (by omega); rw [hq39] at this; exact lc this (by omega)))
+          exact plainRegion_ptr (fun t ht ↦ Or.inl (lc (hcur (31 + t) (by omega)) (by omega)))
+            (fun t ht ↦ by
+              have := hpt (D.τ + t) (by omega); rw [hq39] at this; exact Or.inl (lc this (by omega)))
+            htab)
       (allocBase (al "keccak_plain_rounds__L6_L0") (D.ei fs al cert k c curE tbE))
       (allocBase (al "keccak_plain_rounds__L6_L0") (D.ei fs al cert k c curE tbE) + fs "keccak_plain_rounds__L6_L0")
     rw [VsC.plainRetsW, hrunS] at hc
     refine hc.mono (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun rd hpo ↦ ?_) (fun _ _ _ h ↦ h)
-    obtain ⟨-, -, -, hcr, -, hpp, -⟩ := hpo.1
-    refine ⟨?_, by rw [hrunS]; exact (hpt3 rd hpp).2.2⟩
+    obtain ⟨htb, -, -, hcr, -, hpp, -⟩ := hpo.1
+    refine ⟨htb, ?_, by rw [hrunS]; exact (hpt3 rd hpp).2.2⟩
     rw [cL, ptr_mul_gen, ptr_mul_gen1, ptr_mul_gen]
-    exact (xs_reads h hcr).2.2.2.2.2.1
+    exact (xs_reads h hcr).2.2.2.2.2.2.1
   -- `verify_keccak_loop2`
   refine kid_taken0 (Bc := lpB fs name% «verify_keccak_loop2» (D.τ - 4) 0) (ec := D.eF fs al cert k c curE tbE)
     (Rc := fun i => D.LinR curE chiE olE zvE slE i ∨

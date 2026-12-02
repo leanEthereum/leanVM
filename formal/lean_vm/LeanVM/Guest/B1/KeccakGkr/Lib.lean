@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
 public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.B1.Common.Atoms
+public import LeanVM.Guest.B1.Bits.Grind
 
 /-!
 # B1-d: shared lemmas
@@ -19,7 +20,9 @@ public import LeanVM.Guest.B1.Common.Atoms
 * `rateOf_nil` … `rateOf_four`: the rate cells of `k ≤ 4` waiting scalars (`Keccak.scalarCells`);
 * `squeeze_atom`: the atom on the rate cells of `s.pend` and the capacity `s.cap`, followed by
   `challenge_from_state` on its output `0`, is `s.squeeze`: the challenge, and the capacity
-  cells `8..12` of its outputs;
+  cells `8..12` of its outputs; `grind_atom`: the atom on the rate cells of `s.pend` and a nonce,
+  its output `1` passing `grind_check`, is `s.grindSqueeze`; `gcSoundOn_of_shape`: `grind_check`
+  inlined is sound on a memory image at any number of bits its windows tile;
 * `fsNext_scalar`: `fs_next`'s two cells are the scalar's rate cells.
 -/
 
@@ -63,6 +66,14 @@ theorem rateCell_snd (ps : List (E × ℕ)) (k : ℕ) (hk : k < ps.length) :
 theorem rateOf_nil : rateOf [] = [0, 0, 0, 0, 0, 0, 0, 0] := by
   simp only [rateOf, range8, List.map_cons, List.map_nil,
     Keccak.rateCell_past [] (Nat.zero_le _)]
+
+theorem rateOf_one (a : E × ℕ) :
+    rateOf [a] = [(Keccak.scalarCells a.1 a.2).1, (Keccak.scalarCells a.1 a.2).2, 0, 0, 0, 0, 0, 0] := by
+  have h0 : Keccak.rateCell [a] 0 = (Keccak.scalarCells a.1 a.2).1 := rateCell_fst [a] 0 (by simp)
+  have h1 : Keccak.rateCell [a] 1 = (Keccak.scalarCells a.1 a.2).2 := rateCell_snd [a] 0 (by simp)
+  have h : ∀ k, 2 ≤ k → Keccak.rateCell [a] k = 0 := fun k hk ↦ Keccak.rateCell_past [a] (by simpa)
+  simp only [rateOf, range8, List.map_cons, List.map_nil, h0, h1, h 2 (by omega), h 3 (by omega),
+    h 4 (by omega), h 5 (by omega), h 6 (by omega), h 7 (by omega)]
 
 theorem rateOf_two (a b : E × ℕ) :
     rateOf [a, b] = [(Keccak.scalarCells a.1 a.2).1, (Keccak.scalarCells a.1 a.2).2,
@@ -147,6 +158,45 @@ theorem squeeze_atom {ins outs : List V} {b : ℕ} {s : Fs}
     rw [e]
     simp only [Fs.squeeze, Fs.perm]
     interval_cases i <;> rfl
+
+/-! ## A grind -/
+
+/-- **A grind's permutation as an atom** (`fs_absorb_nonce`, then `grind_check`): a `KECCAK` atom
+in the even layouts on the rate cells of the waiting scalars and the nonce `n` (tag
+`DS_POW_NONCE`) and the capacity, writing `o .. o + 12`, whose output `o + 1` has its low `bits`
+bits zero: the grind passes, and its challenge and sponge are the output `o` and the outputs
+`o + 8 ..`. -/
+theorem grind_atom {ins : List V} {o bits : ℕ} {s : Fs} {n : E} (hb : bits ≠ 0)
+    (hlen : s.pend.length ≠ rateScalars)
+    (hk : (Atom.keccak ins ((List.range 13).map fun k ↦ .n (o + k)) false false).Holds rd σ)
+    (hin : ins.map σ = rateOf (s.pend ++ [(n, dsPowNonce)]) ++ s.cap)
+    (hpow : ((σ (.n (o + 1))).limb 0).lane.toNat % 2 ^ bits = 0) :
+    s.GrindOk bits n ∧ s.grindSqueeze bits n = (σ (.n o),
+      ⟨[σ (.n (o + 8)), σ (.n (o + 9)), σ (.n (o + 10)), σ (.n (o + 11)), σ (.n (o + 12))], []⟩) := by
+  obtain ⟨-, -, hout⟩ := keccak_outs hk
+  have hst : s.nonceState n = permOf (ins.map σ) := by
+    rw [Fs.nonceState, hin]
+    simp only [Fs.absorb, hlen, ↓reduceIte]
+    rfl
+  have hc : ∀ k (hk : k < 13), σ (.n (o + k)) = cellsOfState (s.nonceState n) false ⟨k, hk⟩ := by
+    intro k hk
+    rw [hst]
+    have := hout k hk
+    simpa [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hk] using this
+  have h0 := hc 0 (by omega)
+  rw [Nat.add_zero] at h0
+  obtain ⟨hok, h1, h2⟩ := grindSqueeze_cells hb n _ _ h0 (hc 1 (by omega)) hpow
+  refine ⟨hok, Prod.ext h1 ?_⟩
+  rw [h2, hc 8 (by omega), hc 9 (by omega), hc 10 (by omega), hc 11 (by omega), hc 12 (by omega)]
+  rfl
+
+/-- **`grind_check` inlined is sound on a memory image** at `b` bits, wherever its windows tile
+the lane above `b` (`gcSoundOn_image` for the bits outside `grindBitsDeployed`). -/
+theorem gcSoundOn_of_shape {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ) {b : ℕ}
+    (hs : 1 ≤ gcTop b ∧ gcTop b ≤ 11 ∧ b + 11 * gcW b + gcTop b = 64) : GcSoundOn L.read b := by
+  intro C σ o w tabs next kret ht h
+  obtain ⟨hh, hi, htl, hn⟩ := (holds_gcInlineT b o w tabs next kret).mp h
+  exact ⟨gc_sound hκ hκ11 L hs ht hh hi htl, hn⟩
 
 /-! ## Words -/
 

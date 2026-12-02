@@ -49,7 +49,7 @@ theorem stepCore_of_flips {s b : ℕ} (hs : s < 12) (hb : 19 ≤ b) (hσ : ∀ v
       st ∈ stepCore s b := fun st h ↦
     List.mem_append_left _ (List.mem_append_left _ h)
   have e0 : σ (.n b) = pp :=
-    load_val (gA _ (mA _ (by simp))) (not_mem_of_noneIn k1 _ (by simp)) hpp
+    load_val (gA _ (mA _ (by simp))) (not_mem_of_vkNoneIn k1 _ (by simp)) hpp
   have m1 := mulG (by omega) (by omega)
     (gA (.mul (.n (b + 1)) (.n b) (.n (val% «verify_keccak» "pack_g"))) (mA _ (by simp)))
   -- the segment weights
@@ -57,7 +57,7 @@ theorem stepCore_of_flips {s b : ℕ} (hs : s < 12) (hb : 19 ≤ b) (hσ : ∀ v
     rw [m1, e0, h17, loadHolds_mul_gen_pow, List.getD_eq_getElem _ _ (by omega)]
     exact hpt _ (by omega)
   have e2 : σ (.n (b + 2)) = c.point.getD (τ - 4) 0 :=
-    load_val (gA _ (mA _ (by simp [eqfLevel0T]))) (not_mem_of_noneIn k1 _ (by simp)) hr
+    load_val (gA _ (mA _ (by simp [eqfLevel0T]))) (not_mem_of_vkNoneIn k1 _ (by simp)) hr
   have c3 : σ (.n (b + 3)) = word 1 0 :=
     gA (.const (.n (b + 3)) (word 1 0)) (mA _ (by simp [eqfLevel0T]))
   have a4 : σ (.n (b + 4)) = σ (.n (b + 3)) + σ (.n (b + 2)) :=
@@ -132,7 +132,7 @@ theorem flipsL_complete {s b : ℕ} (hs1 : 1 ≤ s) (hσ : ∀ v, σ v = σ (.n 
     have m0 : Stmt.atom (.load (.n (b + 6 + 2 * j)) (.n (val% «verify_keccak» "claims")) (22 * s + 5)) ∈ flipsT s (b + 6) := by
       simp only [flipsT, List.mem_flatten, List.mem_map, List.mem_range]
       exact ⟨_, ⟨j, hj, rfl⟩, by simp [flipT, hs0, flipSz]⟩
-    exact load_val (w := w) (hg _ (mem_stepCoreF m0)) (not_mem_of_noneIn k6 _ (load_mem_resid m0))
+    exact load_val (w := w) (hg _ (mem_stepCoreF m0)) (not_mem_of_vkNoneIn k6 _ (load_mem_resid m0))
       hfl
   have HF : ∀ {next : Prop} {kret : List E → Prop}, next →
       Stmt.HoldsList C rd σ (flipsT s (b + 6)) next kret :=
@@ -150,16 +150,16 @@ theorem flipsL_complete {s b : ℕ} (hs1 : 1 ≤ s) (hσ : ∀ v, σ v = σ (.n 
   exact ⟨hfl', HF⟩
 
 /-- **The first step's call, completely.** -/
-theorem tail0_complete {T : ℕ} (hT : 157 ≤ T) {cap : List ℕ} {cur cb pn io : ℕ}
+theorem tail0_complete {T : ℕ} (hT : 224 ≤ T) {cap : List ℕ} {cur cb pn io : ℕ}
     (hg : ∀ st ∈ stepTailT 0 T cap cur cb pn io, GoodS rd vkSt w σ st) {τ : ℕ}
     (h17 : σ (.n (val% «verify_keccak» "pack_g")) = gen ^ (τ - 4)) (hτ : 4 ≤ τ) :
-    σ (.n (T + 1)) = σ (.n (val% «verify_keccak» "cursor@1")) * gen ∧ σ (.n (T + 3)) = gen ^ (τ - 3) ∧
+    σ (.n (T + 1)) = σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ 2 ∧ σ (.n (T + 3)) = gen ^ (τ - 3) ∧
       σ (.n (T + 5)) = σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * 1) ∧
       ∀ {next : Prop} {kret : List E → Prop}, next →
         Stmt.HoldsList (fun _ _ _ ↦ True) rd σ (stepTailT 0 T cap cur cb pn io) next kret := by
   have gA : ∀ a, Stmt.atom a ∈ stepTailT 0 T cap cur cb pn io → Good rd vkSt w σ a :=
     fun a h ↦ hg _ h
-  have c0 : σ (.n T) = word 2 0 := gA (.const (.n T) (word 2 0)) (by simp [stepTailT])
+  have c0 : σ (.n T) = word 4 0 := gA (.const (.n T) (word 4 0)) (by simp [stepTailT])
   have m1 := mulG (by omega) (by omega) (gA (.mul (.n (T + 1)) (.n (val% «verify_keccak» "cursor@1")) (.n T)) (by simp [stepTailT]))
   have c2 : σ (.n (T + 2)) = word 2 0 := gA (.const (.n (T + 2)) (word 2 0)) (by simp [stepTailT])
   have m3 := mulG (by omega) (by omega)
@@ -168,7 +168,8 @@ theorem tail0_complete {T : ℕ} (hT : 157 ≤ T) {cap : List ℕ} {cur cb pn io
     gA (.const (.n (T + 4)) (word 4194304 0)) (by simp [stepTailT])
   have m5 := mulG (by omega) (by omega)
     (gA (.mul (.n (T + 5)) (.n (val% «verify_keccak» "claims")) (.n (T + 4))) (by simp [stepTailT]))
-  have e1 : σ (.n (T + 1)) = σ (.n (val% «verify_keccak» "cursor@1")) * gen := by rw [m1, c0, word_gen]
+  have e1 : σ (.n (T + 1)) = σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ 2 := by
+    rw [m1, c0, show (word 4 0 : E) = gen ^ 2 from word_two_pow (a := 2) (by norm_num)]
   have e3 : σ (.n (T + 3)) = gen ^ (τ - 3) := by
     rw [m3, h17, c2, word_gen, ← pow_succ]; congr 1; omega
   have e5 : σ (.n (T + 5)) = σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * 1) := by rw [m5, c4, word_g22]

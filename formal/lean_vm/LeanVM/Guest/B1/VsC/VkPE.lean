@@ -52,7 +52,7 @@ theorem step_rets (h : D.Ok) {s : ℕ} (hs : s < 12) {j : ℕ} (hj : j < 6) :
   exact w_layer hs hj
 
 theorem beta_cap_length (s : ℕ) : ((D.layer s).beta (firstOf s)).2.cap.length = 5 :=
-  (sq_ok _).2
+  (grindSqueeze_state _ _ _).1
 
 theorem rets_cap (h : D.Ok) {s : ℕ} (hs : s < 12) {cur : E} {j : ℕ} (hj : j < 5) :
     ((D.layer s).rets (firstOf s) cur).getD j 0 = (D.chain (s + 1)).2.cap.getD j 0 := by
@@ -71,7 +71,7 @@ theorem rets_cur (h : D.Ok) {s : ℕ} (hs : s < 12) :
 theorem L_cap (h : D.Ok) (j : ℕ) :
     D.L.2.cap.getD j 0 = (D.chain 12).2.cap.getD j 0 := by rw [L_eq h]
 
-theorem oRets_cur (h : D.Ok) : (D.oRets curE).getD 5 0 = VsC.ptrAtV (curE + D.lcur 12 + 12) := by
+theorem oRets_cur (h : D.Ok) : (D.oRets curE).getD 5 0 = VsC.ptrAtV (curE + D.lcur 12 + 18) := by
   rw [oRets, List.getD_append_right _ _ _ _ (by rw [(O_ok h).2]), (O_ok h).2]
   simp [cL, ptr_mul_gen]
 
@@ -83,7 +83,7 @@ theorem out_on (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ : V
     (h17 : σ (.n (val% «verify_keccak» "pack_g")) = gen ^ (D.τ - 4))
     (h58 : σ (.n (val% «verify_keccak» "point")) = VsC.ptrAtV c)
     (h274 : σ (.n (val% «verify_keccak» "lane_tree")) = VsC.ptrAtV (c + D.o274)) :
-    (cap5 910).map σ = D.L.2.cap ∧ σ (.n (val% «verify_keccak» "cursor@13")) = D.cL curE ∧
+    (cap5 977).map σ = D.L.2.cap ∧ σ (.n (val% «verify_keccak» "cursor@13")) = D.cL curE ∧
       σ (.n (val% «verify_keccak» "out_slot")) = VsC.ptrAtV zvE * gen ^ D.τ ∧
       σ (.n (val% «verify_keccak» "fs0@14~7")) = 0 ∧ σ (.n (val% «verify_keccak» "fs0@14~8")) = 0 ∧
       (∀ j < 7, σ (.n ((val% «verify_keccak» "fs0@14") + j)) = (D.oRets curE).getD j 0) ∧
@@ -105,7 +105,7 @@ theorem out_on (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ : V
     rw [calls_good h oCall (by simp [vkCalls]) _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)]
     exact w_o hj
   have hcL : D.L.2.cap.length = 5 := (L_ok h).2
-  have e3699 : σ (.n (val% «verify_keccak» "cursor@14")) = VsC.ptrAtV (curE + D.lcur 12 + 12) := by
+  have e3699 : σ (.n (val% «verify_keccak» "cursor@14")) = VsC.ptrAtV (curE + D.lcur 12 + 18) := by
     rw [show (val% «verify_keccak» "cursor@14") = (val% «verify_keccak» "fs0@14") + 5 from rfl,
       eO 5 (by norm_num), oRets_cur h]
   have e3700 : σ (.n (val% «verify_keccak» "out_value")) = D.O.2.1 := by
@@ -114,7 +114,7 @@ theorem out_on (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ : V
     rfl
   -- the memory
   obtain ⟨m58, -, -, -, -, -, m274, -, -⟩ := own_mem hm.own
-  obtain ⟨-, -, -, mword, -⟩ := xs_reads h hm.cur
+  obtain ⟨-, -, -, -, mword, -⟩ := xs_reads h hm.cur
   have hslot : ReadsAt rd (σ (.n (val% «verify_keccak» "z_vals")) * σ (.n (val% «verify_keccak» "tau_g"))) D.O.1 := by
     rw [h9, h6]
     have mop := hm.zv
@@ -202,8 +202,8 @@ theorem in_on (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ : Va
     (h9 : σ (.n (val% «verify_keccak» "z_vals")) = VsC.ptrAtV zvE)
     (h10 : σ (.n (val% «verify_keccak» "slices")) = VsC.ptrAtV slE)
     (h201 : σ (.n (val% «verify_keccak» "claims")) = VsC.ptrAtV (c + D.o201))
-    (h3699 : σ (.n (val% «verify_keccak» "cursor@14")) = VsC.ptrAtV (curE + D.lcur 12 + 12)) :
-    σ (.n (val% «verify_keccak» "fs0@15~8")) = VsC.ptrAtV (curE + D.lcur 12 + 12) * gen ∧
+    (h3699 : σ (.n (val% «verify_keccak» "cursor@14")) = VsC.ptrAtV (curE + D.lcur 12 + 18)) :
+    σ (.n (val% «verify_keccak» "fs0@15~8")) = VsC.ptrAtV (curE + D.lcur 12 + 18) * gen ∧
       σ (.n (val% «verify_keccak» "fs0@15~9")) = D.L.1.value ∧
       σ (.n (val% «verify_keccak» "fs0@15~11")) = VsC.ptrAtV zvE * gen ^ 39 ∧
       (∀ j < 7, σ (.n ((val% «verify_keccak» "fs0@15") + j)) = (D.iRets curE).getD j 0) ∧
@@ -211,7 +211,7 @@ theorem in_on (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ : Va
       σ (.n (val% «verify_keccak» "in_slot")) = VsC.ptrAtV zvE * gen ^ 39 * gen ^ D.τ ∧
       σ (.n (val% «verify_keccak» "fs0@16~7")) = 0 ∧ σ (.n (val% «verify_keccak» "fs0@16~8")) = 0 ∧
       (∀ j < 7, σ (.n ((val% «verify_keccak» "fs0@16") + j)) = (D.sRets curE).getD j 0) ∧
-      D.sF.pend.length = rateScalars ∧ capOf D.sF.perm = (cap5 1735).map σ ∧
+      D.sF.pend.length = rateScalars ∧ capOf D.sF.perm = (cap5 1802).map σ ∧
       ∀ {next : Prop} {kret : List E → Prop}, next →
         Stmt.HoldsList (fun _ _ _ ↦ True) rd σ vkInT next kret := by
   have hτ1 := h.1
@@ -223,7 +223,7 @@ theorem in_on (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ : Va
   have hrec := last_rec hm
   rw [outWs_last h] at hrec
   obtain ⟨-, -, -, -, -, -, -, -, m3987⟩ := own_mem hm.own
-  obtain ⟨-, -, -, -, -, -, msl⟩ := xs_reads h hm.cur
+  obtain ⟨-, -, -, -, -, -, -, msl⟩ := xs_reads h hm.cur
   have hmuL : D.L.1.mu.length = 16 := by rw [L_next h]; exact keccakInstanceWeights_length _
   have hv : LoadHolds rd (σ (.n (val% «verify_keccak» "claims"))) 264 D.L.1.value := by
     rw [h201]; simpa using hrec 0 (by norm_num)
@@ -251,11 +251,11 @@ theorem in_on (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ : Va
   -- the calls' returns
   have hw : ∀ j < 7, D.w c curE ((val% «verify_keccak» "fs0@16") + j) = (D.sRets curE).getD j 0 :=
     fun j hj ↦ w_s hj
-  have hcur : ReadsAt rd (D.w c curE 1333) D.slices := by
-    rw [show (1333 : ℕ) = (val% «verify_keccak» "fs0@16") + 5 from rfl, hw 5 (by norm_num), sRets,
+  have hcur : ReadsAt rd (D.w c curE 1400) D.slices := by
+    rw [show (1400 : ℕ) = (val% «verify_keccak» "fs0@16") + 5 from rfl, hw 5 (by norm_num), sRets,
       List.getD_append_right _ _ _ _ (by rw [(S_ok h).2]), (S_ok h).2]
     simp only [Nat.sub_self, List.getD_cons_zero, cL, ptr_mul_gen, ptr_mul_gen1]
-    rw [show curE + D.lcur 12 + 2 * 6 + 1 + 2 * 4 + 2 * 6 = curE + D.lcur 12 + 33 by omega]
+    rw [show curE + D.lcur 12 + 3 * 6 + 1 + 3 * 4 + 3 * 6 = curE + D.lcur 12 + 49 by omega]
     exact msl
   obtain ⟨e3976, e3977, e3979, e3980, e4104, e4107, e4110, -, hpl, hcp, H⟩ :=
     vkIn_complete hσ hg hv (I1_length h) hlow hT hmuL hmu h.2.2.2.2.2.2.2.2.2.1 hcur
@@ -325,7 +325,7 @@ theorem fin_on (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ : V
     (Sh := fun r ↦ ∑ z ∈ range 64, D.slices.getD z 0 * eqAt (loc.take 6) ((z + r) % 64))
     (fun _ _ ↦ rfl) (fun _ _ ↦ rfl) (μ := 1) (one_mul _)
   rw [one_mul] at hdot
-  have hchk := h.2.2.2.2.2.2.2.2.2.2.2
+  have hchk := h.2.2.2.2.2.2.2.2.2.2.2.1
   rw [hdot] at hchk
   obtain ⟨e4977, e6580, e6581, e6583, H⟩ := vkFin_complete hσ hg (by omega) h17 hpp' hpt hptL
     hlc hloc hlocL hlp hlanes hlen hslot (S1_length h) (by rw [h10]; exact hm.sl)

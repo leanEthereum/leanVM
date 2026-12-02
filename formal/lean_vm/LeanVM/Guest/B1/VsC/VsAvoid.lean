@@ -135,7 +135,7 @@ theorem gcWin_lt {b j : ℕ} (w : E) (hb : 64 ≤ b + 11 * gcW b + 11) (hj : j �
     exact lt_of_lt_of_le (kToNat_lt _) (Nat.pow_le_pow_right (by norm_num) (by omega))
 
 theorem gcW_15 : gcW 15 = 4 := rfl
-theorem gcW_2 : gcW 2 = 5 := rfl
+theorem gcW_5 : gcW 5 = 5 := rfl
 theorem gcW_13 : gcW 13 = 4 := rfl
 
 theorem expTabLen_win : 178 + 2 ^ 11 ≤ expTabLen := by decide
@@ -297,7 +297,7 @@ theorem w_win (hr : CausalRule x.ret) {i : ℕ}
   rcases h with h | h | h
   · simp only [h, and_self, ↓reduceIte]; exact gcWin_lt _ (by decide) (by rw [gcW_15]; omega)
   · simp only [show (512 ≤ i ∧ i ≤ 516) = False from eq_false (by omega), h, and_self, ↓reduceIte]
-    exact gcWin_lt _ (by decide) (by rw [gcW_2]; omega)
+    exact gcWin_lt _ (by decide) (by rw [gcW_5]; omega)
   · simp only [show (512 ≤ i ∧ i ≤ 516) = False from eq_false (by omega),
       show (581 ≤ i ∧ i ≤ 586) = False from eq_false (by omega), h, and_self, ↓reduceIte]
     exact gcWin_lt _ (by decide) (by rw [gcW_13]; omega)

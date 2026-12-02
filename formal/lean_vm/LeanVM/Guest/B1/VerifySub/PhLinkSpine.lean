@@ -25,7 +25,7 @@ import Mathlib.Tactic.IntervalCases
 
 The section's statements that move the transcript, as templates checked by the kernel: the
 out-of-domain value's message with the link grind's nonce (`vsLkOmT`, `485 .. 487`), the inline
-`grind_check` of `LINK_GRIND_BITS = 2` (`488 .. 536`), the packed count's `vanish` check and
+`grind_check` of `LINK_GRIND_BITS = 5` (`488 .. 536`), the packed count's `vanish` check and
 `squeeze_packed` (`vsLkVanishT`, `537 .. 574`), `link_rounds` over the index point, `m1` and the
 fresh coefficients' permutation (`vsLkIdxT`, `684 .. 695`), the `link_row_side` dispatch
 (`vsLkRowT`, `963 .. 969`), `packed_message` (`vsLkMsgT`, `1303`).
@@ -99,7 +99,7 @@ theorem vsLkVanishT_eq : (vsPre.drop 537).take 38 = vsLkVanishT := stmtsEqb_soun
 def vsLkIdxT : List Stmt := (
   .atom (.const (.n 765) (word 365917469723852800 0)) ::
   .atom (.mul (.n 766) (.n 4) (.n 765)) ::
-  .call "link_rounds__L1_L0" [.n 680, .n 681, .n 682, .n 683, .n 684, .n 580, .n 764, .n 12, .n 409, .n 766] [.n 767, .n 768, .n 769, .n 770, .n 771, .n 772, .n 773] ::
+  .call "link_rounds__L1_L1" [.n 680, .n 681, .n 682, .n 683, .n 684, .n 580, .n 764, .n 12, .n 409, .n 766] [.n 767, .n 768, .n 769, .n 770, .n 771, .n 772, .n 773] ::
   .atom (.copy (.n 774) (.n 767)) ::
   .atom (.copy (.n 775) (.n 768)) ::
   .atom (.copy (.n 776) (.n 769)) ::
@@ -133,7 +133,7 @@ def vsLkMsgT : List Stmt := (
 
 theorem vsLkMsgT_eq : (vsPre.drop 1303).take 1 = vsLkMsgT := stmtsEqb_sound (by decide +kernel)
 
-theorem vsLkGrindT_eq : (vsPre.drop 488).take 49 = gcInlineAt 2 581 178 (.n 574) (.n 4) :=
+theorem vsLkGrindT_eq : (vsPre.drop 488).take 49 = gcInlineAt 5 581 178 (.n 574) (.n 4) :=
   stmtsEqb_sound (by decide +kernel)
 
 /-- `verify_sub`'s statements 19 to 22: the zero cells. -/
@@ -272,7 +272,7 @@ theorem VsRun.linkFront {bytecode : List K} {κ : ℕ} {L : MemoryImage κ} {C :
       ReadsAt L.read (σ (.n 679)) (pkSqueeze p [σ (.n 575), σ (.n 576), σ (.n 577), σ (.n 578), σ (.n 579)]).1 ∧
       [σ (.n 680), σ (.n 681), σ (.n 682), σ (.n 683), σ (.n 684)] =
         (pkSqueeze p [σ (.n 575), σ (.n 576), σ (.n 577), σ (.n 578), σ (.n 579)]).2 ∧
-      RunsToG (VerifierProgram.grindProofOfWork 2) (vsF3 L.read σ) [nn] ()
+      RunsToG (VerifierProgram.grindProofOfWork 5) (vsF3 L.read σ) [nn] ()
         [σ (.n 575), σ (.n 576), σ (.n 577), σ (.n 578), σ (.n 579)] (σ (.n 573)) := by
   have Sh := R.shapeOk
   obtain ⟨-, hwin, h11⟩ := R.pre
@@ -308,7 +308,7 @@ theorem VsRun.linkFront {bytecode : List K} {κ : ℕ} {L : MemoryImage κ} {C :
   -- the grind
   have hG := R.slice vsLkGrindT_eq
   obtain ⟨hpow, -⟩ := gcInlineAt_sound R.hκ h11 L (by decide) (winTabs_of_expWinTab hwin) hG
-  have hok : (vsF3 L.read σ).GrindOk 2 nn :=
+  have hok : (vsF3 L.read σ).GrindOk 5 nn :=
     (grindOk_iff (by decide) nn).mpr (by rw [← hS, ← r574]; exact hpow)
   have hrunG := runsToG_grind (by decide) (vsF3 L.read σ) nn (hok.resolve_left (by decide))
   rw [← hS, ← hcap, Keccak.challengeOf_cells, ← r573] at hrunG
@@ -379,21 +379,24 @@ theorem VsRun.linkIdx {bytecode : List K} {κ : ℕ} {L : MemoryImage κ} {C : C
   have Sh := R.shapeOk
   have hI := R.slice vsLkIdxT_eq
   simp only [vsLkIdxT, Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil] at hI
-  obtain ⟨-, -, hlr, i3, i4, i5, i6, i7, i8, i9, i10, i11, -⟩ := hI
-  simp only [Atom.Holds] at i3 i4 i5 i6 i7 i8 i9 i10
+  obtain ⟨w765, w766, hlr, i3, i4, i5, i6, i7, i8, i9, i10, i11, -⟩ := hI
+  simp only [Atom.Holds] at w765 w766 i3 i4 i5 i6 i7 i8 i9 i10
   have hZ := R.slice vsZeroT_eq
   simp only [vsZeroT, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at hZ
   obtain ⟨z25, z26, z27, z28, -⟩ := hZ
   -- the rounds
-  have M := Link.link_rounds_L1_L0_sound L.read (fun h ↦ absurd rfl h) _ _ (R.hle _ _ _ hlr)
+  obtain ⟨-, hwin, h11⟩ := R.pre
+  have M := Link.link_rounds_L1_L1_sound L.read (fun _ ↦ gcSound1_image R.hκ h11 L) _ _ (R.hle _ _ _ hlr)
   simp only [Link.MeaningLR] at M
   obtain ⟨cnt, hcnt, hcg, hch⟩ := M
-  obtain ⟨l, hll, hchain, hpt, hret⟩ := hch (fun h ↦ absurd rfl h)
+  have hwt : WinTabs L.read (σ (.n 766)) := by
+    rw [w766, w765, word_winTab]; exact winTabs_of_expWinTab hwin
+  obtain ⟨l, hll, hchain, hpt, hret⟩ := hch fun _ ↦ hwt
   have hcw : cnt = linkWidth (vsLayout bytecode σ) := by
     have := Sh.widthLe
     exact Digest.gen_pow_inj' (by omega) (by omega) (hcg.symm.trans Sh.gW)
   obtain ⟨ws, hws, hcur, hrun⟩ := chain_runsTo gb2 hchain
-  have h5 := chainLast_cap_length (rd := L.read) (nt := 1) (bits := 0) rfl hchain
+  have h5 := chainLast_cap_length (rd := L.read) (nt := 1) (bits := 1) rfl hchain
   obtain ⟨a, b, c, d, e, u, v, hcells, hst⟩ := cells_eq_seven h5
   rw [hcells] at hret
   simp only [List.cons.injEq] at hret
@@ -492,7 +495,7 @@ theorem VsRun.linkRow {bytecode : List K} {κ : ℕ} {L : MemoryImage κ} {C : C
         ⟨[σ (.n 1071), σ (.n 1072), σ (.n 1073), σ (.n 1074), σ (.n 1075)], []⟩ := by
   have Sh := R.shapeOk
   obtain ⟨-, hwin, h11⟩ := R.pre
-  have hgc : GcSound1 L.read := gcSound1_image R.hκ h11 L
+  have hgc : GcSoundLink L.read := gcSoundLink_image R.hκ h11 L
   obtain ⟨c', hc', hcd⟩ := Sh.chunks
   rw [hc] at hc'
   obtain rfl : c = c' := Option.some.inj hc'
@@ -697,7 +700,7 @@ theorem VsRun.linkRun {bytecode : List K} {κ : ℕ} {L : MemoryImage κ} {C : C
     refine RunsTo.of_eq (xs := [] ++ ([nn] ++ ([] ++ ([] ++ (ws ++ (σ (.n 779) :: (ws1 ++ (ws2 ++
       message)))))))) ?_ rfl (by simp) rfl rfl
     refine RunsTo.bind (lkRunsTo_liftOption c _) ?_
-    have hgb : grindingBits (max (linkRows (vsLayout bytecode σ) + 3 + bytecodeSlotBits) (c.width + 1)) = 2 := by
+    have hgb : grindingBits (max (linkRows (vsLayout bytecode σ) + 3 + bytecodeSlotBits) (c.width + 1)) = 5 := by
       rw [hcw]; exact linkGrind_bits Sh.rowsLe Sh.widthGe Sh.widthLe
     show RunsTo (VerifierProgram.grindProofOfWork (grindingBits (max (linkRows (vsLayout bytecode σ) + 3 +
       bytecodeSlotBits) (c.width + 1))) >>= _) _ _ _ _

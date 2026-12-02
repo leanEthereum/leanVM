@@ -38,9 +38,9 @@ placed, and `aggregate_claims` placed from its windows' hypotheses (`atEvery_agg
 #guard_msgs in
 #print axioms LeanVM.Guest.Complete.Agg.batched_of_run
 
-/-- info: 'LeanVM.Guest.Complete.Agg.agg_bs_callCompletesA' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Complete.Agg.bs_placed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.Complete.Agg.agg_bs_callCompletesA
+#print axioms LeanVM.Guest.Complete.Agg.bs_placed
 
 /-- info: 'LeanVM.Guest.Complete.Agg.agg_loop1_callAtA' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -118,9 +118,9 @@ placed, and `aggregate_claims` placed from its windows' hypotheses (`atEvery_agg
 #guard_msgs in
 #print axioms LeanVM.Guest.Complete.Agg.agg_loop3_atEvery
 
-/-- info: 'LeanVM.Guest.Complete.Agg.agg_bs_atEvery' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Complete.Agg.agg_bs_atEveryB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.Complete.Agg.agg_bs_atEvery
+#print axioms LeanVM.Guest.Complete.Agg.agg_bs_atEveryB
 
 /-- info: 'LeanVM.Guest.Complete.Agg.callAtA_wrap' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -254,9 +254,9 @@ placed, and `aggregate_claims` placed from its windows' hypotheses (`atEvery_agg
 #guard_msgs in
 #print axioms LeanVM.Guest.Complete.Agg.agg_fieldB_of_left
 
-/-- info: 'LeanVM.Guest.Complete.Agg.agg_bs_atEvery'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Complete.Agg.bs_complete_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.Complete.Agg.agg_bs_atEvery'
+#print axioms LeanVM.Guest.Complete.Agg.bs_complete_of
 
 /-- info: 'LeanVM.Guest.Complete.Agg.agg_reg0' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

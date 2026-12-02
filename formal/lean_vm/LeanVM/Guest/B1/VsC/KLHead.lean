@@ -80,11 +80,11 @@ theorem prodTab_a_eq {first : ℕ} (hf : first < 2) {prod : List E} (hpl : prod.
 theorem grind_cell {s : Fs} {n : E} {b : ℕ}
     (hout : ∀ k (hk : k < 13), σ (((List.range 13).map fun j ↦ V.n (b + j)).getD k default) =
       cellsOfState (s.nonceState n) false ⟨k, hk⟩)
-    (hok : s.GrindOk sGrindBits n) : ((σ (.n (b + 1))).limb 0).lane.toNat % 2 ^ 3 = 0 := by
+    (hok : s.GrindOk sGrindBits n) : ((σ (.n (b + 1))).limb 0).lane.toNat % 2 ^ 6 = 0 := by
   have h1 := hout 1 (by omega)
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map,
     List.getElem?_range (by omega : 1 < 13), Option.map_some, Option.getD_some] at h1
-  rw [sGrindBits_eq, grindOk_iff (by decide : (3 : ℕ) ≠ 0)] at hok
+  rw [sGrindBits_eq, grindOk_iff (by decide : (6 : ℕ) ≠ 0)] at hok
   rw [h1]
   exact hok
 
@@ -106,9 +106,9 @@ theorem sqT_complete {first : ℕ} (hf : first < 2) {s : Fs} (hs : SpOk σ s (ca
     (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
       wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
     (ht : WinTabs rd (σ (.n (valf% «keccak_layer» "tabs"))))
-    (hSg : ∀ a ∈ S, loadInto (preOff first + 544) (preOff first + 544 + (gcLen 3 - 2)) a = false)
-    (hwin : ∀ j ≤ gcW 3, w (preOff first + 544 + j) =
-      gcWin 3 (cellsOfState (s.nonceState n) false ⟨1, by omega⟩) j) :
+    (hSg : ∀ a ∈ S, loadInto (preOff first + 544) (preOff first + 544 + (gcLen 6 - 2)) a = false)
+    (hwin : ∀ j ≤ gcW 6, w (preOff first + 544 + j) =
+      gcWin 6 (cellsOfState (s.nonceState n) false ⟨1, by omega⟩) j) :
     σ (.n (nonceV first)) = n ∧
       σ (.n (preOff first + 532)) = cellsOfState (s.nonceState n) false ⟨1, by omega⟩ ∧
       s.grindSqueeze sGrindBits n =
@@ -137,11 +137,11 @@ theorem sqT_complete {first : ℕ} (hf : first < 2) {s : Fs} (hs : SpOk σ s (ca
     obtain ⟨-, hsq⟩ := grind_sq (s := s) (n := n) (b := 531) hout hpow
     have h532 : σ (.n (532)) = cellsOfState (s.nonceState n) false ⟨1, by omega⟩ := grind_out1 hout
     refine ⟨e528, grind_out1 hout, hsq, fun {next kret} hnx ↦ ?_⟩
-    have hgi : ∀ st ∈ gcInlineT 3 (544) (.n (532)) (.n (valf% «keccak_layer» "tabs")), GoodS rd S w σ st :=
+    have hgi : ∀ st ∈ gcInlineT 6 (544) (.n (532)) (.n (valf% «keccak_layer» "tabs")), GoodS rd S w σ st :=
       fun st h ↦ hg st (by
         simp only [sqT, show (0 : ℕ) ≠ 1 by decide, ↓reduceIte]
         exact List.mem_append_right _ h)
-    have HG : Stmt.HoldsList C rd σ (gcInlineT 3 (544) (.n (532)) (.n (valf% «keccak_layer» "tabs"))) next kret :=
+    have HG : Stmt.HoldsList C rd σ (gcInlineT 6 (544) (.n (532)) (.n (valf% «keccak_layer» "tabs"))) next kret :=
       gcInline_holds_of_good (by decide) (by decide) (by decide) hgi hSg hrc ht
         (fun j hj ↦ by rw [h532]; exact hwin j hj) hpow hnx
     simp only [sqT, show (0 : ℕ) ≠ 1 by decide, ↓reduceIte, holdsList_append, holds_fsNonceT,
@@ -184,11 +184,11 @@ theorem sqT_complete {first : ℕ} (hf : first < 2) {s : Fs} (hs : SpOk σ s (ca
     obtain ⟨-, hsq⟩ := grind_sq (s := s) (n := n) (b := 551) hout hpow
     have h552 : σ (.n (552)) = cellsOfState (s.nonceState n) false ⟨1, by omega⟩ := grind_out1 hout
     refine ⟨e543, grind_out1 hout, hsq, fun {next kret} hnx ↦ ?_⟩
-    have hgi : ∀ st ∈ gcInlineT 3 (564) (.n (552)) (.n (valf% «keccak_layer» "tabs")), GoodS rd S w σ st :=
+    have hgi : ∀ st ∈ gcInlineT 6 (564) (.n (552)) (.n (valf% «keccak_layer» "tabs")), GoodS rd S w σ st :=
       fun st h ↦ hg st (by
         simp only [sqT, ↓reduceIte]
         exact List.mem_append_right _ h)
-    have HG : Stmt.HoldsList C rd σ (gcInlineT 3 (564) (.n (552)) (.n (valf% «keccak_layer» "tabs"))) next kret :=
+    have HG : Stmt.HoldsList C rd σ (gcInlineT 6 (564) (.n (552)) (.n (valf% «keccak_layer» "tabs"))) next kret :=
       gcInline_holds_of_good (by decide) (by decide) (by decide) hgi hSg hrc ht
         (fun j hj ↦ by rw [h552]; exact hwin j hj) hpow hnx
     simp only [sqT, ↓reduceIte, holdsList_append, holds_fsNonceT, holds_padRunT,
@@ -211,9 +211,9 @@ theorem layerA_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (
     (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
       wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
     (ht : WinTabs rd (σ (.n (valf% «keccak_layer» "tabs"))))
-    (hSg : ∀ a ∈ S, loadInto (preOff first + 544) (preOff first + 544 + (gcLen 3 - 2)) a = false)
-    (hwin : ∀ j ≤ gcW 3, w (preOff first + 544 + j) =
-      gcWin 3 (cellsOfState (((plainStart first [σ (.n (valf% «keccak_layer» "fs0")), σ (.n (valf% «keccak_layer» "fs1")), σ (.n (valf% «keccak_layer» "fs2")), σ (.n (valf% «keccak_layer» "fs3")), σ (.n (valf% «keccak_layer» "fs4"))] w0).absorbAll
+    (hSg : ∀ a ∈ S, loadInto (preOff first + 544) (preOff first + 544 + (gcLen 6 - 2)) a = false)
+    (hwin : ∀ j ≤ gcW 6, w (preOff first + 544 + j) =
+      gcWin 6 (cellsOfState (((plainStart first [σ (.n (valf% «keccak_layer» "fs0")), σ (.n (valf% «keccak_layer» "fs1")), σ (.n (valf% «keccak_layer» "fs2")), σ (.n (valf% «keccak_layer» "fs3")), σ (.n (valf% «keccak_layer» "fs4"))] w0).absorbAll
         prod dsObserve).nonceState n) false ⟨1, by omega⟩) j) :
     σ (.n (nonceV first)) = n ∧ (prodTab first).map (fun p ↦ σ (.n p.a)) = prod ∧
       σ (.n (preOff first + 532)) = cellsOfState (((plainStart first

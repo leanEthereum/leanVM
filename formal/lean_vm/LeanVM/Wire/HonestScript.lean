@@ -2,7 +2,7 @@
   LeanVM.Wire.HonestScript
 
   Every word the honest script commits has rows of one length, at most `wireMaxLeafWords`: the
-  stack's level-0 word (`64` words a row) and each deeper WHIR level's (`2 · 2^fold` words, at most
+  stack's level-0 word (`2^initialFold = 32` words a row) and each deeper WHIR level's (`2 · 2^fold` words, at most
   `32`).
 -/
 
@@ -14,7 +14,7 @@ public import LeanVM.Wire.HonestShape
 # The honest script's committed words
 
 `WordsOK (honestScript W ρ publicInput)` (`wordsOK_honestScript`). The script commits twice over:
-the stack (`stackWordFast`, the `64` lanes' codeword entries at a position) and each non-final WHIR
+the stack (`stackWordFast`, the `2^initialFold` lanes' codeword entries at a position) and each non-final WHIR
 level's folded lane (`levelWordFast`, `2^fold` lanes of two limbs). The phases it runs beside the
 verifier's (`Script.alongside`) commit nothing, since the verifier's phase commits nothing there
 (`NoOpenA`): `alongside` commits only where the program does. The deeper levels fold at most `4`
@@ -246,7 +246,7 @@ theorem length_levelWord (κ k R : ℕ) (g : Array E) (p : ℕ) :
   simp [levelWordFast, levelWordFast.levelWordOf, Nat.mul_comm]
 
 theorem length_stackWord (μ R : ℕ) (stack : Array K) (p : ℕ) :
-    (stackWordFast μ R stack p).length = 64 := by
+    (stackWordFast μ R stack p).length = 2 ^ Whir.initialFold := by
   simp [stackWordFast, stackWordFast.stackWordOf]
 
 /-- The deeper levels' folds give words of at most `wireMaxLeafWords` words a row. -/
@@ -312,7 +312,7 @@ theorem wordsOK_honestScript (W : Witness) (ρ : ℕ) (publicInput : Digest) :
     WordsOK (honestScript W ρ publicInput) := by
   unfold honestScript
   refine WordsOK.bind (wordsOK_sendList _) fun _ ↦ ?_
-  refine WordsOK.bind (wordsOK_commitS (le_refl 64) (length_stackWord _ _ _)) fun _ ↦ ?_
+  refine WordsOK.bind (wordsOK_commitS (by decide) (length_stackWord _ _ _)) fun _ ↦ ?_
   refine WordsOK.bind (wordsOK_oodFast _ _) fun _ ↦ ?_
   refine WordsOK.bind (wordsOK_alongside _ _ (noOpenA_verifyLink _)) fun link ↦ ?_
   refine WordsOK.bind (wordsOK_alongside _ _ (noOpenA_bindPublicInput _ _)) fun _ ↦ ?_

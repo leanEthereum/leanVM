@@ -92,7 +92,7 @@ section
 variable {al : String → Bool} {k : ℕ} {s : NodeStatement} {w : NodeWitness} {cover : List E} {c : ℕ}
 
 /-- **The grind's windows** on the honest valuation: the oracle's. -/
-theorem aV_win : ∀ j ≤ 5, aV al s w cover c (.n (91 + j)) = gcWin 3 (cellsOfState (aN w) false 1) j := by
+theorem aV_win : ∀ j ≤ 5, aV al s w cover c (.n (91 + j)) = gcWin 6 (cellsOfState (aN w) false 1) j := by
   obtain ⟨-, -, -, hw1, hw2, -, -⟩ := grind_split
   intro j hj
   by_cases h5 : j = 5
@@ -114,16 +114,16 @@ theorem aggExactAt (hr : NodeRelation guestBytecode guestSeed s w) (hd : Deploye
   obtain ⟨-, -, -, -, -, -, hb3⟩ := grind_split
   rw [aV_eq]
   have h79 : over aTL (aV al s w cover c) rd (.n 79) = aV al s w cover c (.n 79) := over_eq (by decide)
-  have hv : ∀ j ≤ gcW 3, over aTL (aV al s w cover c) rd (.n (91 + j)) =
-      gcWin 3 (over aTL (aV al s w cover c) rd (.n 79)) j := by
+  have hv : ∀ j ≤ gcW 6, over aTL (aV al s w cover c) rd (.n (91 + j)) =
+      gcWin 6 (over aTL (aV al s w cover c) rd (.n 79)) j := by
     intro j hj
-    rw [gcW_3] at hj
+    rw [gcW_6] at hj
     have e : over aTL (aV al s w cover c) rd (.n (91 + j)) = aV al s w cover c (.n (91 + j)) :=
       over_eq (by interval_cases j <;> decide)
     rw [e, h79, v79, aV_win j hj]
   have hgx : ∀ a ∈ aggGrindA, a.Exact rd (over aTL (aV al s w cover c) rd) := by
     intro a ha
-    obtain ⟨a', ha', hx⟩ := gcInline_exact_of_wins (gc_shape 3 hb3) (o := 91) (w := .n 79) (tabs := .n 5) hv
+    obtain ⟨a', ha', hx⟩ := gcInline_exact_of_wins (gc_shape 6 hb3) (o := 91) (w := .n 79) (tabs := .n 5) hv
       (.atom a) (by rw [← w2_grind]; exact List.mem_map_of_mem ha)
     cases ha'
     exact hx rd

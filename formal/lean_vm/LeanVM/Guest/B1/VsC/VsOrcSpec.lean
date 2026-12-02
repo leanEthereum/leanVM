@@ -83,7 +83,7 @@ noncomputable def vsPsH (seed : Digest) (c : Child) (σ : Val) : List (List Pop)
 /-! ## The non-leaf callees' calls at a frame and an end
 
 Each is its completeness statement's `CallAtA` at the frame `fp`, ending at `e`: `certify_stack`
-(`CertifyStackCompleteA`), `squeeze_packed` (`SqueezePackedCompleteA`), `link_rounds__L1_L0`
+(`CertifyStackCompleteA`), `squeeze_packed` (`SqueezePackedCompleteA`), `link_rounds__L1_L1`
 (`LinkRoundsCompleteA` at `(1, 0)`), `link_row_side__L{d}` (`LinkRowSideCompleteA`). A context pins each end
 at `x.ec i` (`Ret1`, `Bw2`), so the returns `ret` fixes after it may name positions past it. -/
 
@@ -113,15 +113,15 @@ def SpCall (fs : String → ℕ) (al : String → Bool) (cert : String → V →
     (fun rd ↦ ReadsAt rd out (pkSqueeze p [f0, f1, f2, f3, f4]).1)
     PostQuiet (fs "squeeze_packed") fp (fp + fs "squeeze_packed") e
 
-/-- `link_rounds__L1_L0`'s call at the frame `fp`, ending at `e`. -/
+/-- `link_rounds__L1_L1`'s call at the frame `fp`, ending at `e`. -/
 def LrCall (fs : String → ℕ) (al : String → Bool) (cert : String → V → ℕ) (k : ℕ)
     (f0 f1 f2 f3 f4 cur cl point tabs : E) (l : List (E × RSt)) (nw fp e : ℕ) : Prop :=
-  CallAtA fs al cert k "link_rounds__L1_L0" [f0, f1, f2, f3, f4, cur, cl, point, gen ^ l.length, tabs]
+  CallAtA fs al cert k "link_rounds__L1_L1" [f0, f1, f2, f3, f4, cur, cl, point, gen ^ l.length, tabs]
     (chainLast ⟨[f0, f1, f2, f3, f4], cur, cl⟩ l).cells
     (ptrRegion (lrArrays cur point tabs nw l.length)) (fun _ => False) (fun _ => True)
-    (fun rd ↦ ((0 : ℕ) ≠ 0 → WinTabs rd tabs) ∧ RoundChain rd 1 0 ⟨[f0, f1, f2, f3, f4], cur, cl⟩ l ∧
+    (fun rd ↦ ((1 : ℕ) ≠ 0 → WinTabs rd tabs) ∧ RoundChain rd 1 1 ⟨[f0, f1, f2, f3, f4], cur, cl⟩ l ∧
       ReadsAt rd point (l.map Prod.fst))
-    PostQuiet (fs "link_rounds__L1_L0") fp (fp + fs "link_rounds__L1_L0") e
+    PostQuiet (fs "link_rounds__L1_L1") fp (fp + fs "link_rounds__L1_L1") e
 
 /-- `link_row_side__L{d}`'s call at the frame `fp`, ending at `e`. -/
 def LrsCall (fs : String → ℕ) (al : String → Bool) (cert : String → V → ℕ) (k d : ℕ)
@@ -152,8 +152,8 @@ theorem spCall_of (h : SqueezePackedCompleteA fs al cert k) {f0 f1 f2 f3 f4 out 
     ∃ e, SpCall fs al cert k f0 f1 f2 f3 f4 out p fp e :=
   h f0 f1 f2 f3 f4 out p fp hp hb
 
-/-- `link_rounds__L1_L0`'s completeness gives its call at some end. -/
-theorem lrCall_of (h : LinkRoundsCompleteA fs al cert k 1 0 "link_rounds__L1_L0") {f0 f1 f2 f3 f4 cur cl point tabs : E}
+/-- `link_rounds__L1_L1`'s completeness gives its call at some end. -/
+theorem lrCall_of (h : LinkRoundsCompleteA fs al cert k 1 1 "link_rounds__L1_L1") {f0 f1 f2 f3 f4 cur cl point tabs : E}
     {l : List (E × RSt)} {nw fp : ℕ} (hl : l.length < 64) (hc : cur ≠ 0)
     (hcur : (chainLast ⟨[f0, f1, f2, f3, f4], cur, cl⟩ l).cur = cur * gen ^ nw)
     (hb : PtrsBelow (lrArrays cur point tabs nw l.length) fp) :
@@ -174,9 +174,9 @@ theorem lrsCall_of (h : VsLinkCalleesA fs al cert k) {d : ℕ} (h6 : 6 ≤ d) (h
 
 end
 
-/-- `link_rounds__L1_L0`'s frame: past `state_ends__L{wd}`'s leaf at `kc`. -/
+/-- `link_rounds__L1_L1`'s frame: past `state_ends__L{wd}`'s leaf at `kc`. -/
 def ph7Fp (fs : String → ℕ) (al : String → Bool) (wd kc : ℕ) : ℕ :=
-  allocBase (al "link_rounds__L1_L0") (leafEnd fs al (seNames.getD (wd - 19) "") kc)
+  allocBase (al "link_rounds__L1_L1") (leafEnd fs al (seNames.getD (wd - 19) "") kc)
 
 /-- The callees' cursor after `Ph8`'s two leaves, `index_side__L{wd}` and `index_mle__L{wd}`, from `kc`. -/
 def ph8End (fs : String → ℕ) (al : String → Bool) (wd kc : ℕ) : ℕ :=
@@ -193,7 +193,7 @@ def ph11End (fs : String → ℕ) (al : String → Bool) (n h kc : ℕ) : ℕ :=
 /-- **A placement and the honest choices**: the alignment flags, the child, the placement, a memory `rdP`
 satisfying `Pre`, the callees' end cursors `ec`, the own buffers' words, the extra cells, the callees' return
 rule. The non-leaf callees' ends, each pinned by its call in `Ret1`, `Bw2` or `Bw3`: `ec 4` `certify_stack`,
-`ec 6` `squeeze_packed` (`Carry6`'s cursor), `ec 7` `link_rounds__L1_L0`, `ec 9` `link_row_side__L{cc}`,
+`ec 6` `squeeze_packed` (`Carry6`'s cursor), `ec 7` `link_rounds__L1_L1`, `ec 9` `link_row_side__L{cc}`,
 `ec 12` `Ph12`'s start (`Ph11`'s leaves past `ec 9`, `Carry11`'s cursor), `ec 13` `link_terminal__L{w}`,
 `ec 14` `verify_keccak`, `ec 15` `ring_switch_target`, `ec 16` `open_stacked__L{s}`. -/
 structure VsCtx where
@@ -389,7 +389,7 @@ structure Lk2.Ok (L : Lk2) (x : VsCtx) : Prop where
   hcur : (Link.chainLast (ph7St0 x.w (x.bw.getD 4 [])) L.l).cur = x.w 580 * gen ^ L.nw
   hcells : (Link.chainLast ⟨[], 0, 0⟩ L.l).cells.length = 7
   hch : L.l.map Prod.fst = x.rsS
-  hc : ∀ rd, HoldsWords rd x.Wo → x.Pre rd → Link.RoundChain rd 1 0 (ph7St0 x.w (x.bw.getD 4 [])) L.l
+  hc : ∀ rd, HoldsWords rd x.Wo → x.Pre rd → Link.RoundChain rd 1 1 (ph7St0 x.w (x.bw.getD 4 [])) L.l
   r767 : ∀ j < 7, ∀ σ, x.ret (767 + j) σ = (Link.chainLast ⟨[], 0, 0⟩ L.l).cells.getD j 0
   h772 : (Link.chainLast ⟨[], 0, 0⟩ L.l).cells.getD 5 0 = ptrAt L.b772
   hbIn : x.base 18 ≤ L.b772 ∧ L.b772 + 1 + L.nw1 + L.nw2 ≤ x.base 18 + 256 * x.p
@@ -412,7 +412,7 @@ structure Lk2.Ok (L : Lk2) (x : VsCtx) : Prop where
     ((Link.chainLast ⟨[], 0, 0⟩ L.l2).cells.take 5)).length = 6
   rpm : ∀ j < 6, ∀ σ, x.ret (1287 + j) σ = (pmRets (((x.bw.getD 18 []).drop (L.bm - x.base 18)).take 144)
     ((Link.chainLast ⟨[], 0, 0⟩ L.l2).cells.take 5)).getD j 0
-  /-- `link_rounds__L1_L0`'s call on the index side's chain, at its frame past `x.ec 6`, pinned to end at
+  /-- `link_rounds__L1_L1`'s call on the index side's chain, at its frame past `x.ec 6`, pinned to end at
   `x.ec 7`. -/
   crd : LrCall B2C.fs x.al B2C.cert 17 (x.w 680) (x.w 681) (x.w 682) (x.w 683) (x.w 684) (x.w 580)
     (lrClaim (x.w 752) (x.w 753) ((x.bw.getD 4 []).getD 6 0) ((x.bw.getD 4 []).getD 7 0)) (ptrAt (x.base 6))
@@ -637,12 +637,12 @@ end VsCtx
 
 /-- **The Fiat-Shamir facts `Ph5` and `Ph6` take** (vsnat's target): on the honest context, the guest's
 transcript is the native verifier's, so the out-of-domain grind's word `.n 500` has its low `15` bits zero, the
-link grind's `w 574` its low `2`; the out-of-domain point is the sponge's squeezes (`squeeze_point_from`'s
+link grind's `w 574` its low `5`; the out-of-domain point is the sponge's squeezes (`squeeze_point_from`'s
 returns, the words it leaves in `.n 22`), the opening message `opening_message`'s returns on the stream's words
 `11`, `12` (word `11` in `.n 23`). -/
 structure VsFsChecks1 (x : VsCtx) : Prop where
   hlow5 : ((x.σ0 (.n 500)).limb 0).lane.toNat % 2 ^ 15 = 0
-  hlow6 : ((x.w 574).limb 0).lane.toNat % 2 ^ 2 = 0
+  hlow6 : ((x.w 574).limb 0).lane.toNat % 2 ^ 5 = 0
   hspf : [x.w 566, x.w 567, x.w 568, x.w 569, x.w 570] = x.spf.2.cap
   hP22 : ∀ k < (x.σ0 (.n 499) :: x.spf.1).length, (x.bw.getD 16 [])[k]? = (x.σ0 (.n 499) :: x.spf.1)[k]?
   hom : [x.w 573, x.w 574, x.w 575, x.w 576, x.w 577, x.w 578, x.w 579, x.w 580] =

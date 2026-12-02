@@ -364,14 +364,12 @@ theorem vector_getD {n : ℕ} (v : Vector K n) (i : ℕ) : v.getD i 0 = v.toArra
 theorem stackWordFast_eq {μ : ℕ} (hμ : μ ≤ 64) (R : ℕ) (q : Column μ) :
     stackWordFast μ R q.values.toArray = stackWord μ R q := by
   funext p
-  simp only [stackWordFast, stackWordFast.stackWordOf, stackWord, laneBits]
+  simp only [stackWordFast, stackWordFast.stackWordOf, stackWord, laneBits, Whir.initialFold]
   refine congrArg List.reverse ?_
-  rw [show (2 : ℕ) ^ 6 = 64 from rfl]
   refine List.map_congr_left fun u hu ↦ ?_
-  have hu' : u < 64 := by simpa using hu
-  rw [stackCodes, getD_ofFn _ _ _ hu']
-  simp only
-  rw [ntt_getD' (by omega)]
+  have hu' : u < 2 ^ 6 := by simpa using hu
+  simp only [stackCodes, Whir.initialFold]
+  rw [getD_ofFn _ _ _ hu', ntt_getD' (by omega)]
   congr 2
   funext x
   rw [getD_ofFn _ _ _ (bitsToNat_lt x), blockK, vector_getD]

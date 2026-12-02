@@ -39,18 +39,18 @@ theorem split6 {B : ℕ} (hB : 6 ≤ B) {cap : List E} {x : E}
   simp only [List.cons.injEq, and_true] at this
   exact ⟨this.1.symm, this.2⟩
 
-theorem stepEnd_0 : stepEnd 0 443 = 484 := by decide +kernel
-theorem stepEnd_1 : stepEnd 1 484 = 519 := by decide +kernel
-theorem stepEnd_2 : stepEnd 2 519 = 553 := by decide +kernel
-theorem stepEnd_3 : stepEnd 3 553 = 596 := by decide +kernel
-theorem stepEnd_4 : stepEnd 4 596 = 637 := by decide +kernel
-theorem stepEnd_5 : stepEnd 5 637 = 680 := by decide +kernel
-theorem stepEnd_6 : stepEnd 6 680 = 713 := by decide +kernel
-theorem stepEnd_7 : stepEnd 7 713 = 754 := by decide +kernel
-theorem stepEnd_8 : stepEnd 8 754 = 792 := by decide +kernel
-theorem stepEnd_9 : stepEnd 9 792 = 835 := by decide +kernel
-theorem stepEnd_10 : stepEnd 10 835 = 876 := by decide +kernel
-theorem stepEnd_11 : stepEnd 11 876 = 916 := by decide +kernel
+theorem stepEnd_0 : stepEnd 0 510 = 551 := by decide +kernel
+theorem stepEnd_1 : stepEnd 1 551 = 586 := by decide +kernel
+theorem stepEnd_2 : stepEnd 2 586 = 620 := by decide +kernel
+theorem stepEnd_3 : stepEnd 3 620 = 663 := by decide +kernel
+theorem stepEnd_4 : stepEnd 4 663 = 704 := by decide +kernel
+theorem stepEnd_5 : stepEnd 5 704 = 747 := by decide +kernel
+theorem stepEnd_6 : stepEnd 6 747 = 780 := by decide +kernel
+theorem stepEnd_7 : stepEnd 7 780 = 821 := by decide +kernel
+theorem stepEnd_8 : stepEnd 8 821 = 859 := by decide +kernel
+theorem stepEnd_9 : stepEnd 9 859 = 902 := by decide +kernel
+theorem stepEnd_10 : stepEnd 10 902 = 943 := by decide +kernel
+theorem stepEnd_11 : stepEnd 11 943 = 983 := by decide +kernel
 
 /-- **The twelve steps**: each layer reads the claim at `claims·g^(22 s)` and writes
 the next one `KC_SIZE = 22` words on. -/
@@ -60,16 +60,16 @@ theorem vkStepsT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h17 : σ
     (hcr : ClaimRec rd ((1 : ℕ) = 1) (σ (.n (val% «verify_keccak» "claims"))) c (τ - 3))
     (hL0 : ∀ v, LoadHolds rd (σ (.n (val% «verify_keccak» "lane_tree"))) 30 v → v = L0)
     (hw0 : ∀ z < 64, c.weights.getD z 0 = L0 * gen ^ z)
-    (hpk : FsPackOk σ (.n (val% «verify_keccak» "x@1")) (153 + 1) dsObserve)
+    (hpk : FsPackOk σ (.n (val% «verify_keccak» "x@1")) (220 + 1) dsObserve)
     (hK : keccak_layer_Spec rd) (htabs : WinTabs rd (σ (.n (val% «verify_keccak» "tabs"))))
     {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ vkStepsT next kret) :
-    ∃ (xs : List E) (c' : KeccakClaim), ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@1")) * gen) xs ∧
+    ∃ (xs : List E) (c' : KeccakClaim), ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ 2) xs ∧
       RunsTo (keccakLayers τ (List.range keccakDepth) c)
         ⟨[σ (.n (val% «verify_keccak» "nxt[8]@6")), σ (.n (val% «verify_keccak» "nxt[9]@6")), σ (.n (val% «verify_keccak» "nxt[10]@6")), σ (.n (val% «verify_keccak» "nxt[11]@6")), σ (.n (val% «verify_keccak» "nxt[12]@6"))], [(σ (.n (val% «verify_keccak» "x@1")), dsObserve)]⟩
         xs c' ⟨[σ (.n (val% «verify_keccak» "fs0@13")), σ (.n (val% «verify_keccak» "fs1@13")), σ (.n (val% «verify_keccak» "fs2@13")), σ (.n (val% «verify_keccak» "fs3@13")), σ (.n (val% «verify_keccak» "fs4@13"))], []⟩ ∧
       ClaimRec rd ((0 : ℕ) = 1) (σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * 12)) c' (τ - 3) ∧
-      σ (.n (val% «verify_keccak» "cursor@13")) = σ (.n (val% «verify_keccak» "cursor@1")) * gen * gen ^ xs.length ∧ next := by
+      σ (.n (val% «verify_keccak» "cursor@13")) = σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ 2 * gen ^ xs.length ∧ next := by
   rw [vkStepsT] at h
   simp only [List.append_assoc] at h
   rw [holdsList_append] at h
@@ -78,76 +78,76 @@ theorem vkStepsT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h17 : σ
   obtain ⟨k1, u1⟩ := split6 (by norm_num) e0
   simp only [Nat.reduceSub] at k1 u1 o0
   rw [holdsList_append] at h
-  obtain ⟨xs1, c2, cap2, hx1, r1, hc2, o1, e1, h⟩ := stepT_holdsL (s := 1) (b := 484)
+  obtain ⟨xs1, c2, cap2, hx1, r1, hc2, o1, e1, h⟩ := stepT_holdsL (s := 1) (b := 551)
     (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 (by simp) o0 hc1 hK htabs h
   rw [stepEnd_1] at e1 o1
   obtain ⟨k2, u2⟩ := split6 (by norm_num) e1
   simp only [Nat.reduceSub] at k2 u2 o1
   rw [← k1] at r1
   rw [holdsList_append] at h
-  obtain ⟨xs2, c3, cap3, hx2, r2, hc3, o2, e2, h⟩ := stepT_holdsL (s := 2) (b := 519)
+  obtain ⟨xs2, c3, cap3, hx2, r2, hc3, o2, e2, h⟩ := stepT_holdsL (s := 2) (b := 586)
     (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o0 o1 hc2 hK htabs h
   rw [stepEnd_2] at e2 o2
   obtain ⟨k3, u3⟩ := split6 (by norm_num) e2
   simp only [Nat.reduceSub] at k3 u3 o2
   rw [← k2] at r2
   rw [holdsList_append] at h
-  obtain ⟨xs3, c4, cap4, hx3, r3, hc4, o3, e3, h⟩ := stepT_holdsL (s := 3) (b := 553)
+  obtain ⟨xs3, c4, cap4, hx3, r3, hc4, o3, e3, h⟩ := stepT_holdsL (s := 3) (b := 620)
     (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o1 o2 hc3 hK htabs h
   rw [stepEnd_3] at e3 o3
   obtain ⟨k4, u4⟩ := split6 (by norm_num) e3
   simp only [Nat.reduceSub] at k4 u4 o3
   rw [← k3] at r3
   rw [holdsList_append] at h
-  obtain ⟨xs4, c5, cap5, hx4, r4, hc5, o4, e4, h⟩ := stepT_holdsL (s := 4) (b := 596)
+  obtain ⟨xs4, c5, cap5, hx4, r4, hc5, o4, e4, h⟩ := stepT_holdsL (s := 4) (b := 663)
     (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o2 o3 hc4 hK htabs h
   rw [stepEnd_4] at e4 o4
   obtain ⟨k5, u5⟩ := split6 (by norm_num) e4
   simp only [Nat.reduceSub] at k5 u5 o4
   rw [← k4] at r4
   rw [holdsList_append] at h
-  obtain ⟨xs5, c6, cap6, hx5, r5, hc6, o5, e5, h⟩ := stepT_holdsL (s := 5) (b := 637)
+  obtain ⟨xs5, c6, cap6, hx5, r5, hc6, o5, e5, h⟩ := stepT_holdsL (s := 5) (b := 704)
     (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o3 o4 hc5 hK htabs h
   rw [stepEnd_5] at e5 o5
   obtain ⟨k6, u6⟩ := split6 (by norm_num) e5
   simp only [Nat.reduceSub] at k6 u6 o5
   rw [← k5] at r5
   rw [holdsList_append] at h
-  obtain ⟨xs6, c7, cap7, hx6, r6, hc7, o6, e6, h⟩ := stepT_holdsL (s := 6) (b := 680)
+  obtain ⟨xs6, c7, cap7, hx6, r6, hc7, o6, e6, h⟩ := stepT_holdsL (s := 6) (b := 747)
     (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o4 o5 hc6 hK htabs h
   rw [stepEnd_6] at e6 o6
   obtain ⟨k7, u7⟩ := split6 (by norm_num) e6
   simp only [Nat.reduceSub] at k7 u7 o6
   rw [← k6] at r6
   rw [holdsList_append] at h
-  obtain ⟨xs7, c8, cap8, hx7, r7, hc8, o7, e7, h⟩ := stepT_holdsL (s := 7) (b := 713)
+  obtain ⟨xs7, c8, cap8, hx7, r7, hc8, o7, e7, h⟩ := stepT_holdsL (s := 7) (b := 780)
     (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o5 o6 hc7 hK htabs h
   rw [stepEnd_7] at e7 o7
   obtain ⟨k8, u8⟩ := split6 (by norm_num) e7
   simp only [Nat.reduceSub] at k8 u8 o7
   rw [← k7] at r7
   rw [holdsList_append] at h
-  obtain ⟨xs8, c9, cap9, hx8, r8, hc9, o8, e8, h⟩ := stepT_holdsL (s := 8) (b := 754)
+  obtain ⟨xs8, c9, cap9, hx8, r8, hc9, o8, e8, h⟩ := stepT_holdsL (s := 8) (b := 821)
     (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o6 o7 hc8 hK htabs h
   rw [stepEnd_8] at e8 o8
   obtain ⟨k9, u9⟩ := split6 (by norm_num) e8
   simp only [Nat.reduceSub] at k9 u9 o8
   rw [← k8] at r8
   rw [holdsList_append] at h
-  obtain ⟨xs9, c10, cap10, hx9, r9, hc10, o9, e9, h⟩ := stepT_holdsL (s := 9) (b := 792)
+  obtain ⟨xs9, c10, cap10, hx9, r9, hc10, o9, e9, h⟩ := stepT_holdsL (s := 9) (b := 859)
     (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o7 o8 hc9 hK htabs h
   rw [stepEnd_9] at e9 o9
   obtain ⟨k10, u10⟩ := split6 (by norm_num) e9
   simp only [Nat.reduceSub] at k10 u10 o9
   rw [← k9] at r9
   rw [holdsList_append] at h
-  obtain ⟨xs10, c11, cap11, hx10, r10, hc11, o10, e10, h⟩ := stepT_holdsL (s := 10) (b := 835)
+  obtain ⟨xs10, c11, cap11, hx10, r10, hc11, o10, e10, h⟩ := stepT_holdsL (s := 10) (b := 902)
     (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o8 o9 hc10 hK htabs h
   rw [stepEnd_10] at e10 o10
   obtain ⟨k11, u11⟩ := split6 (by norm_num) e10
   simp only [Nat.reduceSub] at k11 u11 o10
   rw [← k10] at r10
-  obtain ⟨xs11, c12, cap12, hx11, r11, hc12, o11, e11, h⟩ := stepT_holdsL (s := 11) (b := 876)
+  obtain ⟨xs11, c12, cap12, hx11, r11, hc12, o11, e11, h⟩ := stepT_holdsL (s := 11) (b := 943)
     (by norm_num) (by norm_num) hτ1 hτ2 h17 h33 h47 o9 o10 hc11 hK htabs h
   rw [stepEnd_11] at e11 o11
   obtain ⟨k12, u12⟩ := split6 (by norm_num) e11
@@ -179,7 +179,7 @@ theorem vkStepsT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h17 : σ
     readsAt_append.2 ⟨hx2, by rw [← u3]; exact R3⟩
   have R1 : ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@2"))) (xs1 ++ (xs2 ++ (xs3 ++ (xs4 ++ (xs5 ++ (xs6 ++ (xs7 ++ (xs8 ++ (xs9 ++ (xs10 ++ (xs11 ++ []))))))))))) :=
     readsAt_append.2 ⟨hx1, by rw [← u2]; exact R2⟩
-  have R0 : ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@1")) * gen) (xs0 ++ (xs1 ++ (xs2 ++ (xs3 ++ (xs4 ++ (xs5 ++ (xs6 ++ (xs7 ++ (xs8 ++ (xs9 ++ (xs10 ++ (xs11 ++ [])))))))))))) :=
+  have R0 : ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ 2) (xs0 ++ (xs1 ++ (xs2 ++ (xs3 ++ (xs4 ++ (xs5 ++ (xs6 ++ (xs7 ++ (xs8 ++ (xs9 ++ (xs10 ++ (xs11 ++ [])))))))))))) :=
     readsAt_append.2 ⟨hx0, by rw [← u1]; exact R1⟩
   refine ⟨xs0 ++ (xs1 ++ (xs2 ++ (xs3 ++ (xs4 ++ (xs5 ++ (xs6 ++ (xs7 ++ (xs8 ++ (xs9 ++ (xs10 ++ (xs11 ++ []))))))))))), c12, R0, ?_, hc12, ?_, h⟩
   · rw [k12] at run

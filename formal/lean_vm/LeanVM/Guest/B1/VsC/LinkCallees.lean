@@ -191,30 +191,30 @@ theorem link_row_side_complete {kd d b1 b2 : ℕ} {rows cols name : String} {f :
 /-! ## The specializations -/
 
 set_option maxRecDepth 100000 in
-theorem link_row_side_L6_complete (kd : ℕ) (h7 : LinkRoundsComplete kd 7 0 "link_rounds__L7_L0")
-    (h6 : LinkRoundsComplete kd 6 0 "link_rounds__L6_L0") :
-    LinkRowSideComplete kd 6 0 0 "link_row_side__L6" :=
+theorem link_row_side_L6_complete (kd : ℕ) (h7 : LinkRoundsComplete kd 7 3 "link_rounds__L7_L3")
+    (h6 : LinkRoundsComplete kd 6 3 "link_rounds__L6_L3") :
+    LinkRowSideComplete kd 6 3 3 "link_row_side__L6" :=
   link_row_side_complete h7 h6 (coreProgram_find?_at (j := idx% «link_row_side__L6») rfl) rfl
     (stmtsEqb_sound (by decide +kernel))
 
 set_option maxRecDepth 100000 in
-theorem link_row_side_L7_complete (kd : ℕ) (h8 : LinkRoundsComplete kd 8 1 "link_rounds__L8_L1")
-    (h7 : LinkRoundsComplete kd 7 0 "link_rounds__L7_L0") :
-    LinkRowSideComplete kd 7 1 0 "link_row_side__L7" :=
+theorem link_row_side_L7_complete (kd : ℕ) (h8 : LinkRoundsComplete kd 8 4 "link_rounds__L8_L4")
+    (h7 : LinkRoundsComplete kd 7 3 "link_rounds__L7_L3") :
+    LinkRowSideComplete kd 7 4 3 "link_row_side__L7" :=
   link_row_side_complete h8 h7 (coreProgram_find?_at (j := idx% «link_row_side__L7») rfl) rfl
     (stmtsEqb_sound (by decide +kernel))
 
 set_option maxRecDepth 100000 in
-theorem link_row_side_L8_complete (kd : ℕ) (h9 : LinkRoundsComplete kd 9 1 "link_rounds__L9_L1")
-    (h8 : LinkRoundsComplete kd 8 1 "link_rounds__L8_L1") :
-    LinkRowSideComplete kd 8 1 1 "link_row_side__L8" :=
+theorem link_row_side_L8_complete (kd : ℕ) (h9 : LinkRoundsComplete kd 9 4 "link_rounds__L9_L4")
+    (h8 : LinkRoundsComplete kd 8 4 "link_rounds__L8_L4") :
+    LinkRowSideComplete kd 8 4 4 "link_row_side__L8" :=
   link_row_side_complete h9 h8 (coreProgram_find?_at (j := idx% «link_row_side__L8») rfl) rfl
     (stmtsEqb_sound (by decide +kernel))
 
 set_option maxRecDepth 100000 in
-theorem link_row_side_L9_complete (kd : ℕ) (h10 : LinkRoundsComplete kd 10 1 "link_rounds__L10_L1")
-    (h9 : LinkRoundsComplete kd 9 1 "link_rounds__L9_L1") :
-    LinkRowSideComplete kd 9 1 1 "link_row_side__L9" :=
+theorem link_row_side_L9_complete (kd : ℕ) (h10 : LinkRoundsComplete kd 10 4 "link_rounds__L10_L4")
+    (h9 : LinkRoundsComplete kd 9 4 "link_rounds__L9_L4") :
+    LinkRowSideComplete kd 9 4 4 "link_row_side__L9" :=
   link_row_side_complete h10 h9 (coreProgram_find?_at (j := idx% «link_row_side__L9») rfl) rfl
     (stmtsEqb_sound (by decide +kernel))
 
@@ -222,21 +222,21 @@ theorem link_row_side_L9_complete (kd : ℕ) (h10 : LinkRoundsComplete kd 10 1 "
 /-! ## The link's part of `verify_sub`'s callees -/
 
 /-- **The link callees `verify_sub` enters, layout-free**: `link_rounds` at the index side's
-`(1, 0)` and at the four row sides' two specializations, `squeeze_packed`, and
+`(1, 1)` and at the four row sides' two specializations, `squeeze_packed`, and
 `link_terminal__L{w}`; `link_row_side` follows (`VsLinkCallees.row_side`). The route proves the
 placed form, `VsLinkCalleesA` (`vsLinkCalleesA_complete`). -/
 structure VsLinkCallees (kd : ℕ) : Prop where
-  rounds_L1_L0 : LinkRoundsComplete kd 1 0 "link_rounds__L1_L0"
-  rounds_L6_L0 : LinkRoundsComplete kd 6 0 "link_rounds__L6_L0"
-  rounds_L7_L0 : LinkRoundsComplete kd 7 0 "link_rounds__L7_L0"
-  rounds_L8_L1 : LinkRoundsComplete kd 8 1 "link_rounds__L8_L1"
-  rounds_L9_L1 : LinkRoundsComplete kd 9 1 "link_rounds__L9_L1"
-  rounds_L10_L1 : LinkRoundsComplete kd 10 1 "link_rounds__L10_L1"
+  rounds_L1_L1 : LinkRoundsComplete kd 1 1 "link_rounds__L1_L1"
+  rounds_L6_L3 : LinkRoundsComplete kd 6 3 "link_rounds__L6_L3"
+  rounds_L7_L3 : LinkRoundsComplete kd 7 3 "link_rounds__L7_L3"
+  rounds_L8_L4 : LinkRoundsComplete kd 8 4 "link_rounds__L8_L4"
+  rounds_L9_L4 : LinkRoundsComplete kd 9 4 "link_rounds__L9_L4"
+  rounds_L10_L4 : LinkRoundsComplete kd 10 4 "link_rounds__L10_L4"
   squeeze_packed : SqueezePackedComplete kd
   terminal : ∀ w, 19 ≤ w → w ≤ 24 → LinkTerminalComplete kd w (ltNames.getD (w - 19) "")
 
 /-- The row side's grind bits at chunk count `d`: the rows', then the pointer columns'. -/
-def lrsGrind (d : ℕ) : ℕ × ℕ := if d = 6 then (0, 0) else if d = 7 then (1, 0) else (1, 1)
+def lrsGrind (d : ℕ) : ℕ × ℕ := if d = 6 then (3, 3) else if d = 7 then (4, 3) else (4, 4)
 
 /-- The row sides' names, `link_row_side__L{d}`, `6 ≤ d ≤ 9`. -/
 def lrsNames : List String := ["link_row_side__L6", "link_row_side__L7", "link_row_side__L8", "link_row_side__L9"]
@@ -246,10 +246,10 @@ theorem VsLinkCallees.row_side {kd : ℕ} (h : VsLinkCallees kd) :
     ∀ d, 6 ≤ d → d ≤ 9 → LinkRowSideComplete kd d (lrsGrind d).1 (lrsGrind d).2 (lrsNames.getD (d - 6) "") := by
   intro d h1 h2
   interval_cases d
-  exacts [link_row_side_L6_complete kd h.rounds_L7_L0 h.rounds_L6_L0,
-    link_row_side_L7_complete kd h.rounds_L8_L1 h.rounds_L7_L0,
-    link_row_side_L8_complete kd h.rounds_L9_L1 h.rounds_L8_L1,
-    link_row_side_L9_complete kd h.rounds_L10_L1 h.rounds_L9_L1]
+  exacts [link_row_side_L6_complete kd h.rounds_L7_L3 h.rounds_L6_L3,
+    link_row_side_L7_complete kd h.rounds_L8_L4 h.rounds_L7_L3,
+    link_row_side_L8_complete kd h.rounds_L9_L4 h.rounds_L8_L4,
+    link_row_side_L9_complete kd h.rounds_L10_L4 h.rounds_L9_L4]
 
 end
 end LeanVM.Guest.B1.VsC

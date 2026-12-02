@@ -48,7 +48,7 @@ theorem zipIdx_words (c : OsCfg) : ∀ (lvs : List OsLv) (k : ℕ),
   | lv :: rest, k => by
     rw [List.zipIdx_cons, List.map_cons, List.sum_cons, zipIdx_words c rest (k + 1), lvsWords]
 
-theorem osWordsLen_eq (c : OsCfg) : osWordsLen c = lvsWords c 0 c.levels + 2 * c.yrLog := by
+theorem osWordsLen_eq (c : OsCfg) : osWordsLen c = lvsWords c 0 c.levels + 3 * c.yrLog := by
   rw [osWordsLen, ← zipIdx_words c c.levels 0]
 
 theorem osReadN_of_readsAt {p : E} {xs : List E} (h : ReadsAt rd p xs) :

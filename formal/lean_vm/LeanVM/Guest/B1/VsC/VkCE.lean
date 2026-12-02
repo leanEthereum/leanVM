@@ -36,18 +36,18 @@ theorem not_mem_of_contains {a : Atom} {S : List Atom} (h : S.contains a = false
 set_option maxRecDepth 20000 in
 /-- **The slices, completely.** -/
 theorem slices_complete (hσ : ∀ v, σ v = σ (.n v.idx))
-    (hg : ∀ st ∈ slicesT (.n (val% «verify_keccak» "cursor@16")) 1335 1340, GoodS rd vkSt w σ st)
+    (hg : ∀ st ∈ slicesT (.n (val% «verify_keccak» "cursor@16")) 1402 1407, GoodS rd vkSt w σ st)
     {slices : List E} (hslL : slices.length = 64)
     (hcur : ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@16"))) slices) (hsl : ReadsAt rd (σ (.n (val% «verify_keccak» "slices"))) slices) :
-    (∀ z < 64, σ (.n (slB 1340 z)) = slices.getD z 0) ∧
-      ((⟨(cap5 1335).map σ, []⟩ : Fs).absorbAll slices dsObserve).pend.length = rateScalars ∧
-      capOf ((⟨(cap5 1335).map σ, []⟩ : Fs).absorbAll slices dsObserve).perm =
-        (cap5 (slP 1340 16 + 8)).map σ ∧
+    (∀ z < 64, σ (.n (slB 1407 z)) = slices.getD z 0) ∧
+      ((⟨(cap5 1402).map σ, []⟩ : Fs).absorbAll slices dsObserve).pend.length = rateScalars ∧
+      capOf ((⟨(cap5 1402).map σ, []⟩ : Fs).absorbAll slices dsObserve).perm =
+        (cap5 (slP 1407 16 + 8)).map σ ∧
       ∀ {next : Prop} {kret : List E → Prop}, next →
-        Stmt.HoldsList C rd σ (slicesT (.n (val% «verify_keccak» "cursor@16")) 1335 1340) next kret := by
+        Stmt.HoldsList C rd σ (slicesT (.n (val% «verify_keccak» "cursor@16")) 1402 1407) next kret := by
   obtain ⟨k1, k3⟩ := vkSlices_ker
   -- each read
-  have mR : ∀ z < 64, ∀ st ∈ fsNextT (.n (val% «verify_keccak» "cursor@16")) z (slB 1340 z), st ∈ slicesT (.n (val% «verify_keccak» "cursor@16")) 1335 1340 := by
+  have mR : ∀ z < 64, ∀ st ∈ fsNextT (.n (val% «verify_keccak» "cursor@16")) z (slB 1407 z), st ∈ slicesT (.n (val% «verify_keccak» "cursor@16")) 1402 1407 := by
     intro z hz st h
     rw [slicesT]
     refine List.mem_append_left _ (List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨z / 4,
@@ -55,10 +55,10 @@ theorem slices_complete (hσ : ∀ v, σ v = σ (.n v.idx))
         List.mem_map.mpr ⟨z % 4, List.mem_range.mpr (Nat.mod_lt _ (by norm_num)), rfl⟩,
         List.mem_append_left _ ?_⟩)⟩)
     rw [Nat.div_add_mod]; exact h
-  have R : ∀ z < 64, σ (.n (slB 1340 z)) = slices.getD z 0 := by
+  have R : ∀ z < 64, σ (.n (slB 1407 z)) = slices.getD z 0 := by
     intro z hz
     have hm := mR z hz _ List.mem_cons_self
-    have hns : Atom.load (.n (slB 1340 z)) (.n (val% «verify_keccak» "cursor@16")) z ∉ vkSt := by
+    have hns : Atom.load (.n (slB 1407 z)) (.n (val% «verify_keccak» "cursor@16")) z ∉ vkSt := by
       have := List.all_eq_true.mp k3 _ (load_mem_resid hm)
       simp only [slRes, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq,
         Bool.not_eq_true'] at this
@@ -69,7 +69,7 @@ theorem slices_complete (hσ : ∀ v, σ v = σ (.n v.idx))
       hns (v := slices.getD z 0) (by rw [List.getD_eq_getElem _ _ (by omega)]; exact hcur z (by omega))
     exact e
   have H : ∀ {next : Prop} {kret : List E → Prop}, next →
-      Stmt.HoldsList C rd σ (slicesT (.n (val% «verify_keccak» "cursor@16")) 1335 1340) next kret :=
+      Stmt.HoldsList C rd σ (slicesT (.n (val% «verify_keccak» "cursor@16")) 1402 1407) next kret :=
     fun hn ↦ block_holds (S := vkSt) (w := w) k1 hσ hg
       (fun a ha ↦ by
         have hs := List.all_eq_true.mp k3 a ha
@@ -80,12 +80,12 @@ theorem slices_complete (hσ : ∀ v, σ v = σ (.n v.idx))
           rcases hs with ⟨⟨rfl, hoff⟩, hns⟩ | ⟨⟨⟨rfl, hoff⟩, rfl⟩, -⟩
           · exact Or.inr (side_load (not_mem_of_contains hns) (hcur off (by omega)))
           · left
-            show LoadHolds rd (σ (.n (val% «verify_keccak» "slices"))) off (σ (.n (slB 1340 off)))
+            show LoadHolds rd (σ (.n (val% «verify_keccak» "slices"))) off (σ (.n (slB 1407 off)))
             rw [R off hoff, List.getD_eq_getElem _ _ (by omega)]
             exact hsl off (by omega)
         | _ => simp [slRes] at hs) hn
   obtain ⟨-, -, hpl, hcap, -⟩ := slicesT_holds (H (next := True) (kret := fun _ ↦ True) trivial)
-  have hm : (List.range 64).map (fun z ↦ σ (.n (slB 1340 z))) = slices := by
+  have hm : (List.range 64).map (fun z ↦ σ (.n (slB 1407 z))) = slices := by
     apply List.ext_getElem (by simp [hslL])
     intro k h1 h2
     simp only [List.getElem_map, List.getElem_range]
@@ -102,29 +102,29 @@ theorem vkIn_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ st ∈ vkInT
       LoadHolds rd (σ (.n (val% «verify_keccak» "low_tree"))) (2 ^ t - 2 + i) ((eqKernel (low.take t)).getD i 0))
     {mu : List E} (hmuL : mu.length = 16)
     (hmu : ∀ k < 16, LoadHolds rd (σ (.n (val% «verify_keccak» "claims"))) (270 + k) (mu.getD k 0))
-    {slices : List E} (hslL : slices.length = 64) (hcur : ReadsAt rd (w 1333) slices)
+    {slices : List E} (hslL : slices.length = 64) (hcur : ReadsAt rd (w 1400) slices)
     (hsl : ReadsAt rd (σ (.n (val% «verify_keccak» "slices"))) slices) :
     σ (.n (val% «verify_keccak» "fs0@15~8")) = σ (.n (val% «verify_keccak» "cursor@14")) * gen ∧ σ (.n (val% «verify_keccak» "fs0@15~9")) = v12 ∧ σ (.n (val% «verify_keccak» "fs0@15~11")) = σ (.n (val% «verify_keccak» "z_vals")) * gen ^ 39 ∧
-      (∀ j < 7, σ (.n ((val% «verify_keccak» "fs0@15") + j)) = w (1198 + j)) ∧ σ (.n (val% «verify_keccak» "mu_at_low@16")) = multilinearEval mu low ∧
-      σ (.n (val% «verify_keccak» "in_slot")) = σ (.n (val% «verify_keccak» "z_vals")) * gen ^ 39 * σ (.n (val% «verify_keccak» "tau_g")) ∧ (∀ j < 7, σ (.n ((val% «verify_keccak» "fs0@16") + j)) = w (1328 + j)) ∧
-      (∀ z < 64, σ (.n (slB 1340 z)) = slices.getD z 0) ∧
-      ((⟨(List.range 5).map fun j ↦ w (1328 + j), []⟩ : Fs).absorbAll slices dsObserve).pend.length =
+      (∀ j < 7, σ (.n ((val% «verify_keccak» "fs0@15") + j)) = w (1265 + j)) ∧ σ (.n (val% «verify_keccak» "mu_at_low@16")) = multilinearEval mu low ∧
+      σ (.n (val% «verify_keccak» "in_slot")) = σ (.n (val% «verify_keccak» "z_vals")) * gen ^ 39 * σ (.n (val% «verify_keccak» "tau_g")) ∧ (∀ j < 7, σ (.n ((val% «verify_keccak» "fs0@16") + j)) = w (1395 + j)) ∧
+      (∀ z < 64, σ (.n (slB 1407 z)) = slices.getD z 0) ∧
+      ((⟨(List.range 5).map fun j ↦ w (1395 + j), []⟩ : Fs).absorbAll slices dsObserve).pend.length =
         rateScalars ∧
-      capOf ((⟨(List.range 5).map fun j ↦ w (1328 + j), []⟩ : Fs).absorbAll slices dsObserve).perm =
-        (cap5 1735).map σ ∧
+      capOf ((⟨(List.range 5).map fun j ↦ w (1395 + j), []⟩ : Fs).absorbAll slices dsObserve).perm =
+        (cap5 1802).map σ ∧
       ∀ {next : Prop} {kret : List E → Prop}, next →
         Stmt.HoldsList (fun _ _ _ ↦ True) rd σ vkInT next kret := by
   obtain ⟨k1, k2, k3, k5, k6⟩ := vkIn_ker
-  have mEQ : ∀ st ∈ eqtreeT (.n (val% «verify_keccak» "z_vals")) (.n (val% «verify_keccak» "low_tree")) 39 1206 4, st ∈ vkInT := fun st h ↦ by
+  have mEQ : ∀ st ∈ eqtreeT (.n (val% «verify_keccak» "z_vals")) (.n (val% «verify_keccak» "low_tree")) 39 1273 4, st ∈ vkInT := fun st h ↦ by
     rw [vkInT]; exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_append_right _ h))))
   have mPD : ∀ st ∈ vkInPD, st ∈ vkInT := fun st h ↦ by
     rw [vkInT]; exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_right _ h)))
-  have mCP : ∀ st ∈ (List.range 5).map (fun j ↦ Stmt.atom (.copy (.n (1335 + j)) (.n (1328 + j)))),
+  have mCP : ∀ st ∈ (List.range 5).map (fun j ↦ Stmt.atom (.copy (.n (1402 + j)) (.n (1395 + j)))),
       st ∈ vkInT := fun st h ↦ by
     rw [vkInT]; exact List.mem_append_left _ (List.mem_append_right _ h)
-  have mSL : ∀ st ∈ slicesT (.n (val% «verify_keccak» "cursor@16")) 1335 1340, st ∈ vkInT := fun st h ↦ by
+  have mSL : ∀ st ∈ slicesT (.n (val% «verify_keccak» "cursor@16")) 1402 1407, st ∈ vkInT := fun st h ↦ by
     rw [vkInT]; exact List.mem_append_right _ h
   have gA : ∀ a, Stmt.atom a ∈ vkInT → Good rd vkSt w σ a := fun a h ↦ hg _ h
   -- the atoms
@@ -132,7 +132,7 @@ theorem vkIn_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ st ∈ vkInT
   have m3976 := mulG (by norm_num) (by norm_num)
     (gA (.mul (.n (val% «verify_keccak» "fs0@15~8")) (.n (val% «verify_keccak» "cursor@14")) (.n (val% «verify_keccak» "fs0@15~7"))) (by simp [vkInT]))
   have e3977 : σ (.n (val% «verify_keccak» "fs0@15~9")) = v12 :=
-    load_val (gA (.load (.n (val% «verify_keccak» "fs0@15~9")) (.n (val% «verify_keccak» "claims")) 264) (by simp [vkInT])) (not_mem_of_noneIn k1 _ (by simp)) hv
+    load_val (gA (.load (.n (val% «verify_keccak» "fs0@15~9")) (.n (val% «verify_keccak» "claims")) 264) (by simp [vkInT])) (not_mem_of_vkNoneIn k1 _ (by simp)) hv
   have c3978 : σ (.n (val% «verify_keccak» "fs0@15~10")) = word 549755813888 0 :=
     gA (.const (.n (val% «verify_keccak» "fs0@15~10")) (word 549755813888 0)) (by simp [vkInT])
   have m3979 := mulG (by norm_num) (by norm_num)
@@ -140,7 +140,7 @@ theorem vkIn_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ st ∈ vkInT
   have gc1 := hg (.call "keccak_plain_rounds__L4_L1" [.n (val% «verify_keccak» "fs0@14"), .n (val% «verify_keccak» "fs1@14"), .n (val% «verify_keccak» "fs2@14"), .n (val% «verify_keccak» "fs3@14"), .n (val% «verify_keccak» "fs4@14"),
     .n (val% «verify_keccak» "word_rate[0]"), .n (val% «verify_keccak» "word_rate[1]"), .n (val% «verify_keccak» "fs0@15~8"), .n (val% «verify_keccak» "fs0@15~9"), .n (val% «verify_keccak» "fs0@15~11"), .n (val% «verify_keccak» "tabs")] ((List.range 7).map fun j ↦ .n ((val% «verify_keccak» "fs0@15") + j)))
     (by simp [vkInT])
-  have e3980 : ∀ j < 7, σ (.n ((val% «verify_keccak» "fs0@15") + j)) = w (1198 + j) := fun j hj ↦
+  have e3980 : ∀ j < 7, σ (.n ((val% «verify_keccak» "fs0@15") + j)) = w (1265 + j) := fun j hj ↦
     gc1 _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)
   have c4105 : σ (.n (val% «verify_keccak» "in_slot~0")) = word 549755813888 0 :=
     gA (.const (.n (val% «verify_keccak» "in_slot~0")) (word 549755813888 0)) (by simp [vkInT])
@@ -153,14 +153,14 @@ theorem vkIn_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ st ∈ vkInT
   have gc2 := hg (.call "keccak_plain_rounds__L6_L0" [.n (val% «verify_keccak» "fs0@15"), .n (val% «verify_keccak» "fs1@15"), .n (val% «verify_keccak» "fs2@15"), .n (val% «verify_keccak» "fs3@15"), .n (val% «verify_keccak» "fs4@15"),
     .n (val% «verify_keccak» "fs0@16~7"), .n (val% «verify_keccak» "fs0@16~8"), .n (val% «verify_keccak» "cursor@15"), .n (val% «verify_keccak» "low_value"), .n (val% «verify_keccak» "in_slot"), .n (val% «verify_keccak» "tabs")] ((List.range 7).map fun j ↦ .n ((val% «verify_keccak» "fs0@16") + j)))
     (by simp [vkInT])
-  have e4110 : ∀ j < 7, σ (.n ((val% «verify_keccak» "fs0@16") + j)) = w (1328 + j) := fun j hj ↦
+  have e4110 : ∀ j < 7, σ (.n ((val% «verify_keccak» "fs0@16") + j)) = w (1395 + j) := fun j hj ↦
     gc2 _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)
   have ecp : ∀ j < 5, σ (.n ((val% «verify_keccak» "sp[0]@2") + j)) = σ (.n ((val% «verify_keccak» "fs0@16") + j)) := fun j hj ↦
     hg _ (mCP _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩))
   -- the low tree and `μ` at the low point
   have EQ : ∀ {next : Prop} {kret : List E → Prop}, next →
-      Stmt.HoldsList (fun _ _ _ ↦ True) rd σ (eqtreeT (.n (val% «verify_keccak» "z_vals")) (.n (val% «verify_keccak» "low_tree")) 39 1206 4) next kret :=
-    fun hn ↦ eqtree_complete (by norm_num) (fun st h ↦ hg st (mEQ st h)) (not_mem_of_noneIn k2)
+      Stmt.HoldsList (fun _ _ _ ↦ True) rd σ (eqtreeT (.n (val% «verify_keccak» "z_vals")) (.n (val% «verify_keccak» "low_tree")) 39 1273 4) next kret :=
+    fun hn ↦ eqtree_complete (by norm_num) (fun st h ↦ hg st (mEQ st h)) (not_mem_of_vkNoneIn k2)
       hlowL hlow hT hn
   have PD : ∀ {next : Prop} {kret : List E → Prop}, next →
       Stmt.HoldsList (fun _ _ _ ↦ True) rd σ vkInPD next kret :=
@@ -193,14 +193,14 @@ theorem vkIn_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ st ∈ vkInT
     (by simp [consecOffs]) (PD (next := True) (kret := fun _ ↦ True) trivial)
   simp only [consecOffs, List.length_map, List.length_range, pairsDotV] at hdot
   have e4104 : σ (.n (val% «verify_keccak» "mu_at_low@16")) = multilinearEval mu low := by
-    rw [show (1322 : ℕ) = 1260 + 4 * (16 - 1) + 2 from rfl, hdot,
+    rw [show (1389 : ℕ) = 1327 + 4 * (16 - 1) + 2 from rfl, hdot,
       multilinearEval_eqAt mu low hmuL hlowL]
     refine Finset.sum_congr rfl fun i hi ↦ ?_
     have hi' : i < 16 := Finset.mem_range.1 hi
     rw [eqKernel_getD]
     simp [hlowL, hi']
   -- the slices
-  have hc5 : (cap5 1335).map σ = (List.range 5).map fun j ↦ w (1328 + j) := by
+  have hc5 : (cap5 1402).map σ = (List.range 5).map fun j ↦ w (1395 + j) := by
     simp only [cap5, List.map_cons, List.map_nil, List.range_succ, List.range_zero, List.nil_append]
     rw [ecp 0 (by omega), ecp 1 (by omega), ecp 2 (by omega), ecp 3 (by omega), ecp 4 (by omega),
       e4110 0 (by omega), e4110 1 (by omega), e4110 2 (by omega), e4110 3 (by omega),
@@ -208,7 +208,7 @@ theorem vkIn_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ st ∈ vkInT
     rfl
   obtain ⟨esl, hpl, hcp, SL⟩ := slices_complete (C := fun _ _ _ ↦ True) hσ
     (fun st h ↦ hg st (mSL st h)) hslL
-    (by rw [show (1333 : ℕ) = 1328 + 5 from rfl, e4110 5 (by omega)]; exact hcur) hsl
+    (by rw [show (1400 : ℕ) = 1395 + 5 from rfl, e4110 5 (by omega)]; exact hcur) hsl
   rw [hc5] at hpl hcp
   refine ⟨by rw [m3976, c3975, word_gen], e3977, by rw [m3979, c3978, word_2p39], e3980, e4104,
     by rw [m4107, m4106, c4105, word_2p39], e4110, esl, hpl, hcp, fun {next kret} hn ↦ ?_⟩

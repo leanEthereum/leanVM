@@ -63,7 +63,7 @@ def weightedOf (x : Opcode → ℕ) : ℕ :=
 /-! ## The vectors, read off the family (`scripts/count/cycles.py --table`) -/
 
 /-- `main`'s inner constant. -/
-def mainV : Opcode → ℕ := v6 1374 614 2703 4759 77 169
+def mainV : Opcode → ℕ := v6 1524 1089 2779 5234 102 169
 /-- A declared claim's (the two claim-list digests). -/
 def declV : Opcode → ℕ := v6 5 1 1 5 1 1
 /-- A duplicate slot's loop. -/
@@ -81,9 +81,9 @@ def rowV : Opcode → ℕ := v6 33159 18365 2893 19643 780 2175
 /-- `da_verify`'s padding row. -/
 def padV : Opcode → ℕ := v6 1 6 6 7 2 0
 /-- The children's loop's iteration, the zero-challenge sum counted. -/
-def iterSumV : Opcode → ℕ := v6 99887 130680 30507 66245 13177 9533
+def iterSumV : Opcode → ℕ := v6 107944 147236 32915 79228 14467 10050
 /-- The children's loop's iteration, the zero-challenge sum absent. -/
-def iterZeroV : Opcode → ℕ := v6 77398 99889 14570 51991 11783 9533
+def iterZeroV : Opcode → ℕ := v6 84155 114665 16058 64154 12993 10050
 /-- A claim of a child's list in the children's loop. -/
 def claimV : Opcode → ℕ := v6 9 11 1 14 1 1
 /-- The children's loop's last frame. -/
@@ -197,7 +197,7 @@ theorem rows_le_count {K : Opcode → ℕ} {t : Execution guestProgram} (h : ∀
 
 /-- **The smallest coefficients the checker's count of instructions fits**, the children's loop's
 iteration `K`: steps below the budget and weighted rows within `31` times it less `2^15`. -/
-def Coefs.rowsC (K : Opcode → ℕ) : Coefs := ⟨60, rowsOf K + 637, 1057, 6570, 95546, 76993, 25224⟩
+def Coefs.rowsC (K : Opcode → ℕ) : Coefs := ⟨60, rowsOf K + 637, 1057, 6570, 95546, 76993, 26465⟩
 
 theorem cntJ_split (K : Opcode → ℕ) (op : Opcode) (it : NodeItems) :
     cntJ K op it = cntJ (fun _ ↦ 0) op it + K op * it.children.length := by
@@ -262,9 +262,9 @@ theorem iterZero_weighted : weightedOf iterZeroV + 6735 ≤ 31 * (rowsOf iterZer
 
 theorem iterSum_weighted : weightedOf iterSumV + 6735 ≤ 31 * (rowsOf iterSumV + 637) := by decide
 
-/-- The coefficients' values: the child's `265801` without the zero-challenge sum, `350666` with it. -/
-theorem rowsC_values : Coefs.rowsC iterZeroV = ⟨60, 265801, 1057, 6570, 95546, 76993, 25224⟩ ∧
-    Coefs.rowsC iterSumV = ⟨60, 350666, 1057, 6570, 95546, 76993, 25224⟩ := ⟨by rfl, by rfl⟩
+/-- The coefficients' values: the child's `302712` without the zero-challenge sum, `392477` with it. -/
+theorem rowsC_values : Coefs.rowsC iterZeroV = ⟨60, 302712, 1057, 6570, 95546, 76993, 26465⟩ ∧
+    Coefs.rowsC iterSumV = ⟨60, 392477, 1057, 6570, 95546, 76993, 26465⟩ := ⟨by rfl, by rfl⟩
 
 /-- **Fewer than `2^24` steps and a committed size of at most `2^30` from the budget**: at coefficients
 above `Coefs.rowsC K`, a valid execution whose instructions of each opcode are within the count and

@@ -28,10 +28,11 @@ nonce finds (`absorb`). Its callees:
 | `keccak_layer__L{first}` | `verifyKeccakLayer` on a claim record |
 | `layer_rounds__L{n}` | `n` equality-mode rounds of a layer's pack and segment (`LayerRounds.lean`) |
 
-Its grinds are of `0` bits at the deployed parameters (`grindingBits` of `2`, `3` and of the
-segment and lane's `keccakSegmentBits + keccakLaneBits`), plain permutations, but for the one before
-a layer's `s`, of `grindingBits (productBits - 1) = 3` bits: its nonce is the stream word at the
-cursor and `grind_check` reads the window table `tabs`.
+Every challenge follows a grind for its round's degree (`grindingBits`, at the deployed `128`
+bits): `1` bit for a round of degree two (`grindBits2`: the plain rounds and `β`), `2` for one of
+degree three (`grindBits3`: a layer's pack and position rounds), `3` before the segment and lane,
+`6` before a layer's `s`. Each nonce is the stream word after its round's coefficients, and
+`grind_check` reads the window table `tabs`.
 
 The pack rounds of a layer run in two calls of `layer_rounds`, dispatched on `step_g` (`0` or `16`
 rounds) and on `rem_g` (`0` to `15`). The inline helpers (`carry_step`, `carry_wrap`,
@@ -66,23 +67,53 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- `KC_SIZE = KC_MU + KECCAK_PACK`: a claim record's words. -/
 abbrev kcSize : ℕ := 22
 
+/-! ## Grinds -/
+
+/-- The grind before a challenge of a round of degree two, `grindingBits 2` (`ROUND2_GRIND_BITS`,
+`KECCAK_BETA_GRIND_BITS`). -/
+abbrev grindBits2 : ℕ := grindingBits 2
+
+/-- The grind before a challenge of a round of degree three, `grindingBits 3`
+(`ROUND3_GRIND_BITS`). -/
+abbrev grindBits3 : ℕ := grindingBits 3
+
+theorem grindBits2_eq : grindBits2 = 1 := by decide
+
+theorem grindBits3_eq : grindBits3 = 2 := by decide
+
+/-- **Rounds that absorb their words and grind**: round `(m, n)` absorbs the words `m`, grinds
+`bits` on the nonce `n` and takes its challenge (`Fs.grindSqueeze`); every grind passes. -/
+def GrindsOk (bits : ℕ) : List (List E × E) → Fs → Prop
+  | [], _ => True
+  | (m, n) :: rest, s => (s.absorbAll m dsObserve).GrindOk bits n ∧
+      GrindsOk bits rest ((s.absorbAll m dsObserve).grindSqueeze bits n).2
+
+/-- Rounds of two words and a nonce, `(w₁, w₂, n)`, as `GrindsOk` reads them. -/
+def grinds2 (ms : List (E × E × E)) : List (List E × E) := ms.map fun m ↦ ([m.1, m.2.1], m.2.2)
+
+/-- Rounds of three words and a nonce, `(w₁, w₂, w₃, n)`, as `GrindsOk` reads them. -/
+def grinds3 (ms : List (E × E × E × E)) : List (List E × E) :=
+  ms.map fun m ↦ ([m.1, m.2.1, m.2.2.1], m.2.2.2)
+
 /-! ## Rounds -/
 
-/-- One equality-mode round of degree two: after absorbing `g₁`, `g₂` and squeezing the challenge `c`, the normalized claim is `claim + (r + c)·g₁ + (r + c²)·g₂`, the evaluation of `sumcheckRoundPoly 3 claim (some r)`. Returns the challenge, claim and sponge. -/
-def eqRound (s : Fs) (g1 g2 r claim : E) : E × E × Fs :=
-  let q := (s.absorbAll [g1, g2] dsObserve).squeeze
+/-- One equality-mode round of degree two: after absorbing `g₁`, `g₂`, a grind of `grindBits3`
+on the nonce `n` and the challenge `c`, the normalized claim is `claim + (r + c)·g₁ + (r + c²)·g₂`,
+the evaluation of `sumcheckRoundPoly 3 claim (some r)`. Returns the challenge, claim and sponge. -/
+def eqRound (s : Fs) (g1 g2 r claim n : E) : E × E × Fs :=
+  let q := (s.absorbAll [g1, g2] dsObserve).grindSqueeze grindBits3 n
   (q.1, claim + (r + q.1) * g1 + (r + q.1 * q.1) * g2, q.2)
 
 /-! ## Plain rounds -/
 
 /-- **Plain rounds of degree two** (`sumcheck claim 3 (replicate n none)`): per round
-`c₀`, `c₂` absorbed, the challenge `c` squeezed, the claim `c₀ + c·((claim + c₂) + c·c₂)`
-(`polyEval [c₀, claim + c₂, c₂] c`). The challenges, the final claim and the final
-sponge. -/
-def plainRun : List (E × E) → E → Fs → List E × E × Fs
+`c₀`, `c₂` absorbed, a grind of `grindBits2` on the nonce `n`, the challenge `c`, the claim
+`c₀ + c·((claim + c₂) + c·c₂)` (`polyEval [c₀, claim + c₂, c₂] c`). The challenges, the final
+claim and the final sponge. -/
+def plainRun : List (E × E × E) → E → Fs → List E × E × Fs
   | [], v, s => ([], v, s)
-  | (c0, c2) :: rest, v, s =>
-    let q := ((s.absorb c0 dsObserve).absorb c2 dsObserve).squeeze
+  | (c0, c2, n) :: rest, v, s =>
+    let q := (s.absorbAll [c0, c2] dsObserve).grindSqueeze grindBits2 n
     let r := plainRun rest (c0 + q.1 * ((v + c2) + q.1 * c2)) q.2
     (q.1 :: r.1, r.2.1, r.2.2)
 
@@ -91,18 +122,20 @@ scalar `w` waiting, its rate cells `p0`, `p1`. -/
 def plainStart (k0 : ℕ) (cap : List E) (w : E) : Fs :=
   ⟨cap, if k0 = 1 then [(w, dsObserve)] else []⟩
 
-/-- **`keccak_plain_rounds(fs0..fs4, p0, p1, cursor, value, point, tabs, n, k0)`**: the
-`2n` stream words at the cursor are the rounds' `c₀`, `c₂`; and for every scalar `w` whose rate cells are `p0`, `p1` with `k0 = 1`
-(`Keccak.scalarCells w dsObserve`, the scalar waiting), the rounds (`plainRun`) store their
-challenges at `point`, and the function returns the final capacity, the cursor `2n` words on and
-the final claim. -/
+/-- **`keccak_plain_rounds(fs0..fs4, p0, p1, cursor, value, point, tabs, n, k0)`**: on the window
+table `tabs` (`WinTabs`, which the grinds read), the `3n` stream words at the cursor are the
+rounds' `c₀`, `c₂` and nonce; and for every scalar `w` whose rate cells are `p0`, `p1` with
+`k0 = 1` (`Keccak.scalarCells w dsObserve`, the scalar waiting), the rounds' grinds pass, the
+rounds (`plainRun`) store their challenges at `point`, and the function returns the final
+capacity, the cursor `3n` words on and the final claim. -/
 def MeaningPlainRounds (n k0 : ℕ) (rd : Reader) : List E → List E → Prop
-  | [f0, f1, f2, f3, f4, p0, p1, cur, value, point, _tabs], rets =>
-      ∃ rounds : List (E × E), rounds.length = n ∧
-        ReadsAt rd cur (rounds.flatMap fun c ↦ [c.1, c.2]) ∧
+  | [f0, f1, f2, f3, f4, p0, p1, cur, value, point, tabs], rets =>
+      WinTabs rd tabs → ∃ rounds : List (E × E × E), rounds.length = n ∧
+        ReadsAt rd cur (rounds.flatMap fun c ↦ [c.1, c.2.1, c.2.2]) ∧
         ∀ w : E, (k0 = 1 → (p0, p1) = Keccak.scalarCells w dsObserve) →
+          GrindsOk grindBits2 (grinds2 rounds) (plainStart k0 [f0, f1, f2, f3, f4] w) ∧
           let r := plainRun rounds value (plainStart k0 [f0, f1, f2, f3, f4] w)
-          ReadsAt rd point r.1 ∧ rets = r.2.2.cap ++ [cur * gen ^ (2 * n), r.2.1]
+          ReadsAt rd point r.1 ∧ rets = r.2.2.cap ++ [cur * gen ^ (3 * n), r.2.1]
   | _, _ => False
 
 /-- The two specializations: `(n, k0) = (6, 0)` (the slot, `QKECCAK_SLOT_LOG = 6`) and `(4, 1)`
@@ -114,9 +147,10 @@ def plainName : ℕ → String
 /-- The rounds of a specialization: `4` with a scalar waiting, else `6`. -/
 def plainCount (k0 : ℕ) : ℕ := if k0 = 1 then 4 else 6
 
-/-- `keccak_plain_rounds`' two specializations compute their meanings. -/
-def keccak_plain_rounds_SpecP (P : Program) : Prop :=
-  ∀ k0 < 2, ∀ (rd : Reader) (args rets : List E),
+/-- `keccak_plain_rounds`' two specializations compute their meanings on the reader `rd` (proved
+on a memory image, where `grind_check` has its meaning). -/
+def keccak_plain_rounds_SpecP (P : Program) (rd : Reader) : Prop :=
+  ∀ k0 < 2, ∀ (args rets : List E),
     P.Rel rd (plainName k0) args rets → MeaningPlainRounds (plainCount k0) k0 rd args rets
 
 /-! ## Claim records -/

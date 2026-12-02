@@ -17,7 +17,7 @@ import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
 
 `layerA_holds`: if `headT ++ prodT ++ checkT ++ sqT` holds, the product (the table's coefficients)
 is read at the cursor, its projection plus `ι·κ` is the claim's value (`projectedOf`),
-the nonce at the cursor's word `47` passes the grind of `3` bits, and `s` (value
+the nonce at the cursor's word `47` passes the grind of `6` bits, and `s` (value
 `preOff first + 531`) with the capacity after it (from `preOff first + 539`) is `layerSq` of the
 sponge the layer starts from. The readers (`headT`, a straight line of sums over the
 instance weights) are, by kernel evaluation of their masks, the projection's (`reader_proj`).
@@ -191,13 +191,13 @@ theorem proj_eq {muB : ℕ} {tab : List PPos} (hl : tab.length = 47) {c : Keccak
 /-! ## The grind and the squeeze -/
 
 /-- **A grind's permutation, then its challenge**: the permutation of the sponge `s'` that absorbed
-the nonce `n` (`nonceState`) writes its outputs from `b`, `grind_check` of `3` bits passes on its
+the nonce `n` (`nonceState`) writes its outputs from `b`, `grind_check` of `6` bits passes on its
 output `1`, and `s` is its output `0` copied to `b + 13`: the grind holds and `s`, with the
 capacity cells `b + 8 ..`, is the grind's squeeze. -/
 theorem grind_sq {s : Fs} {n : E} {b : ℕ}
     (hout : ∀ k (hk : k < 13), σ (((List.range 13).map fun j ↦ V.n (b + j)).getD k default) =
       cellsOfState (s.nonceState n) false ⟨k, hk⟩)
-    (hpow : ((σ (.n (b + 1))).limb 0).lane.toNat % 2 ^ 3 = 0) :
+    (hpow : ((σ (.n (b + 1))).limb 0).lane.toNat % 2 ^ 6 = 0) :
     s.GrindOk sGrindBits n ∧
       s.grindSqueeze sGrindBits n = (σ (.n b), ⟨(cap5 (b + 8)).map σ, []⟩) := by
   have h0 := hout 0 (by omega)
@@ -206,7 +206,7 @@ theorem grind_sq {s : Fs} {n : E} {b : ℕ}
     List.getElem?_range (by omega : 1 < 13), Option.map_some, Option.getD_some,
     Nat.add_zero] at h0 h1
   rw [sGrindBits_eq]
-  obtain ⟨hok, hc, hs⟩ := grindSqueeze_cells (s := s) (by decide : (3 : ℕ) ≠ 0) n _ _ h0 h1 hpow
+  obtain ⟨hok, hc, hs⟩ := grindSqueeze_cells (s := s) (by decide : (6 : ℕ) ≠ 0) n _ _ h0 h1 hpow
   have hcap := capOf_outs hout
   refine ⟨hok, Prod.ext ?_ ?_⟩
   · rw [hc]
@@ -217,7 +217,7 @@ theorem grind_sq {s : Fs} {n : E} {b : ℕ}
 the cursor's word `47`, the grind holds and its squeeze is `s` (`preOff first + 531`) with the
 capacity from `preOff first + 539`. -/
 theorem sqT_holds {first : ℕ} (hf : first < 2) {s : Fs} (hs : SpOk σ s (capF first, pendF first))
-    (hG : GcSoundOn rd 3) (ht : WinTabs rd (σ (.n (valf% «keccak_layer» "tabs"))))
+    (hG : GcSoundOn rd 6) (ht : WinTabs rd (σ (.n (valf% «keccak_layer» "tabs"))))
     {next : Prop} {kret : List E → Prop} (h : Stmt.HoldsList C rd σ (sqT first) next kret) :
     LoadHolds rd (σ (.n (valf% «keccak_layer» "cursor@1"))) 47 (σ (.n (nonceV first))) ∧
       s.GrindOk sGrindBits (σ (.n (nonceV first))) ∧
@@ -257,7 +257,7 @@ theorem sqT_holds {first : ℕ} (hf : first < 2) {s : Fs} (hs : SpOk σ s (capF 
 theorem layerA_holds {first : ℕ} (hf : first < 2) {y : ℕ} {c : KeccakClaim} {w : E}
     (hcr : ClaimRec rd (first = 1) (σ (.n (valf% «keccak_layer» "claim"))) c y)
     (hw : first = 1 → (σ (.n (valf% «keccak_layer» "p0")), σ (.n (valf% «keccak_layer» "p1"))) = Keccak.scalarCells w dsObserve)
-    (hG : GcSoundOn rd 3) (ht : WinTabs rd (σ (.n (valf% «keccak_layer» "tabs"))))
+    (hG : GcSoundOn rd 6) (ht : WinTabs rd (σ (.n (valf% «keccak_layer» "tabs"))))
     {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (headT first ++ prodT (.n (valf% «keccak_layer» "cursor@1")) (muB first) (prodTab first) ++
       checkT (accL first) ++ sqT first) next kret) :

@@ -17,8 +17,8 @@ import LeanVM.Guest.Data.ValNames.«aggregate_claims»
 # `aggregate_claims`: its statement
 
 `aggHints rd σ`: the batching's hints, read off `aggregate_claims`' valuation and the memory: the
-proof of work's nonce `bc_sumcheck_msgs[0]`, the `BYTECODE_VARS` rounds after it, the split
-program's value `bc_star_hint`.
+proof of work's nonce `bc_sumcheck_msgs[0]`, the `BYTECODE_VARS` rounds after it (`g(1)`, `g(∞)`
+and the round's nonce each), the split program's value `bc_star_hint`.
 
 `MeaningAggregateClaimsW rd h args rets`: for `n_children_g = g^m`, `1 ≤ m ≤ 16`, with the window
 tables at `tabs`, `aggregate_claims` returns nothing and writes at `defer_stmt` a claim of
@@ -39,10 +39,12 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 
 @[expose] public section
 
-/-- The sumcheck's rounds `aggregate_claims` hints, read off the memory at `bc_sumcheck_msgs`. -/
-noncomputable def aggRounds (rd : Reader) (σ : Val) : List (E × E) :=
-  (List.range bytecodeVars).map fun k => (memAt rd (σ (.n (val% «aggregate_claims» "bc_msgs"))) (1 + 2 * k),
-    memAt rd (σ (.n (val% «aggregate_claims» "bc_msgs"))) (2 + 2 * k))
+/-- The sumcheck's rounds `aggregate_claims` hints, read off the memory at `bc_sumcheck_msgs`: each
+round's `g(1)`, `g(∞)` and nonce. -/
+noncomputable def aggRounds (rd : Reader) (σ : Val) : List (E × E × E) :=
+  (List.range bytecodeVars).map fun k => (memAt rd (σ (.n (val% «aggregate_claims» "bc_msgs"))) (1 + 3 * k),
+    memAt rd (σ (.n (val% «aggregate_claims» "bc_msgs"))) (2 + 3 * k),
+    memAt rd (σ (.n (val% «aggregate_claims» "bc_msgs"))) (3 + 3 * k))
 
 /-- **`aggregate_claims`' hints**, read off its valuation and the memory: the proof of work's nonce,
 `bc_sumcheck_msgs`' first word, the rounds after it, the split program's value `bc_star_hint`. -/

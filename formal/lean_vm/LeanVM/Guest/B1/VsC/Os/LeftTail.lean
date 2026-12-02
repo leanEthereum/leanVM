@@ -134,7 +134,7 @@ set_option hygiene false in
 local notation "HH" => hR.osHonest (cur := cur) (tabs := tabs)
 
 /-- **The tail's callees complete in order** from any cursor, at the node's valuation. -/
-theorem kidsAtF_tail {cur tabs : E} (al : String → Bool) (k : ℕ) (σ0 : Val) (rd0 : Reader) (b : ℕ)
+theorem kidsAtF_tail {cur tabs : E} (al : String → Bool) (k : ℕ) (hk : 11 ≤ k) (σ0 : Val) (rd0 : Reader) (b : ℕ)
     (Rn Sc : ℕ → Prop) (Pre : Reader → Prop) (hRb : ∀ i, osBufCells CC b i → Rn i) (hRS : ∀ i, Sc i → Rn i)
     (hPre : ∀ rd, Pre rd → ReadsAt rd cur xs ∧ WinTabs rd tabs) (O : Reader → Prop) (Dacc : ℕ → Prop)
     (hO : ∀ rd, O rd → OsMemA rd CC b (HH).own)
@@ -158,7 +158,7 @@ theorem kidsAtF_tail {cur tabs : E} (al : String → Bool) (k : ℕ) (σ0 : Val)
     obtain ⟨hpre, hfx⟩ := hcall c hc .tail (by rw [hf]; exact osKindOf_tail)
     refine ⟨ht, quiet_of_leaf hRS ?_⟩
     rw [hf]
-    exact osLeaf_tail (fs := B2C.fs) (al := al) (cert := B2C.cert) k hpre hfx h0 hS0
+    exact osLeaf_tail (fs := B2C.fs) (al := al) (cert := B2C.cert) k hk hpre hfx h0 hS0
   · obtain ⟨hf, ht⟩ := callMatches_none hcm
     have hp := osFfm hm hr
     obtain ⟨hpre, hfx⟩ := hcall c hc (.ffm (CC).yrLog) (by rw [hf]; exact osKindOf_ffm hp)
@@ -197,7 +197,7 @@ theorem kidsAtF_tail {cur tabs : E} (al : String → Bool) (k : ℕ) (σ0 : Val)
 
 /-- **The tail's callees complete in order, their end bounded**, every frame at most `2^16` and every
 level's queries at most `2^10`. -/
-theorem kidsAtF_tailB {cur tabs : E} (al : String → Bool) (k : ℕ) (σ0 : Val) (rd0 : Reader) (b : ℕ)
+theorem kidsAtF_tailB {cur tabs : E} (al : String → Bool) (k : ℕ) (hk : 11 ≤ k) (σ0 : Val) (rd0 : Reader) (b : ℕ)
     (Rn Sc : ℕ → Prop) (Pre : Reader → Prop) (hRb : ∀ i, osBufCells CC b i → Rn i) (hRS : ∀ i, Sc i → Rn i)
     (hPre : ∀ rd, Pre rd → ReadsAt rd cur xs ∧ WinTabs rd tabs) (O : Reader → Prop) (Dacc : ℕ → Prop)
     (hO : ∀ rd, O rd → OsMemA rd CC b (HH).own)
@@ -222,7 +222,7 @@ theorem kidsAtF_tailB {cur tabs : E} (al : String → Bool) (k : ℕ) (σ0 : Val
     obtain ⟨hpre, hfx⟩ := hcall c hc .tail (by rw [hf]; exact osKindOf_tail)
     refine ⟨ht, quiet_of_leafB hRS (fun h0 => by have := h0 c.f; have := p16; have := p28; omega) ?_⟩
     rw [hf]
-    exact osLeaf_tail (fs := B2C.fs) (al := al) (cert := B2C.cert) k hpre hfx h0 hS0
+    exact osLeaf_tail (fs := B2C.fs) (al := al) (cert := B2C.cert) k hk hpre hfx h0 hS0
   · obtain ⟨hf, ht⟩ := callMatches_none hcm
     have hp := osFfm hm hr
     obtain ⟨hpre, hfx⟩ := hcall c hc (.ffm (CC).yrLog) (by rw [hf]; exact osKindOf_ffm hp)

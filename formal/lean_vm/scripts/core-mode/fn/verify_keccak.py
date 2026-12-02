@@ -30,10 +30,13 @@ WIN = 2 ** guest_const('WIN_TAB_BITS')
 # frame cells of `cursor`, `tau_g`, `chi`, `output_lanes`, `z_vals`, `slices`, `tabs` (parameter `i` at `2 + i`)
 CUR, TAU, CHI, OL, ZV, SL, TABS = 7, 8, 9, 10, 11, 12, 13
 QS, QV = guest_const('QKECCAK_SLOT_LOG'), guest_const('QKECCAK_VARS_CAP')
-# the proof stream: it reads `k = 24(h - 3) + 1106` words past `cursor` (`tau_g = g^h`), so no constant run holds them;
-# `ST_S` residue runs `⟨cursor·g^d, ST_S, 0, e(tau_g) + ST_HI⟩`, `d < ST_S`, the words `[0, 24(h + ST_HI))`, which
-# `verify_sub`'s stream has (`k` and at least `103` words of `open_stacked` past it)
-ST_S, ST_HI = 24, 44
+# the proof stream: it reads `k = 36(h - 3) + 1267` words past `cursor` (`tau_g = g^h`): the segment's nonce and the
+# committed value; `KECCAK_DEPTH = 12` layers of `48` product words and nonce, `3` words a dispatched round over
+# `h - 3` rounds, `11` local rounds of `4` and the last `3` and `β`'s nonce; the plain rounds' `18 + 12 + 18` words, the
+# word and the `64` slices; so no constant run holds them; `ST_S` residue runs `⟨cursor·g^d, ST_S, 0, e(tau_g) + ST_HI⟩`,
+# `d < ST_S`, the words `[0, 36(h + ST_HI))`, which `verify_sub`'s stream has (`k` and at least `106` words of
+# `open_stacked` past it)
+ST_S, ST_HI = 36, 33
 CONTRACTS = {'verify_keccak': sig(
     range(14), None, range(14, 21),
     preR=[run(cell(0, [(CUR, 1)]), num(0), ex(TAU, ST_HI), ST_S, d) for d in range(ST_S)] +
@@ -46,8 +49,9 @@ CONTRACTS = {'verify_keccak': sig(
 # its loop0's run `chi·g^4·[0, e(tau_g·g^-4))` inside `chi[0, e(tau_g))` (`der`'s `negshiftR`)
 FEATURES = {'verify_keccak': [{'der'}]}
 
-# step `0`'s claim point (value `443`, loaded from `claims·g^KC_POINT`) is the point (value `62`) stored there
-RES_EQ = {'verify_keccak': [((((443, 1),), 0), (((62, 1),), 0))]}
+# step `0`'s claim point (`claim_point@1`, loaded from `claims·g^KC_POINT`) is the point (value `62`) stored there
+from fnrules import val
+RES_EQ = {'verify_keccak': [((((val('verify_keccak', 'claim_point@1'), 1),), 0), (((62, 1),), 0))]}
 
 
 # the table height's lower bound `e(tau_g) >= KECCAK_MIN = 9`, carried from `verify_sub` with its upper bound
@@ -78,7 +82,8 @@ RUNS = [
     # the point's residue runs inside its whole run `[0, e(y_g))`
     ('subR', ((((29, 16), (62, 1)), 0), 1, ('num', 0), ('mono', (REM, 0))), _run(62, 0, 1, ('num', 0), ('mono', Y))),
     # loop2's reads of the last layer's point `[0, e(pack_g))` inside its whole run
-    ('subR', _run(1740, 0, 1, ('num', 0), ('mono', (P, 0))), _run(1740, 0, 1, ('num', 0), ('mono', Y))),
+    ('subR', _run(val('verify_keccak', 'last_point'), 0, 1, ('num', 0), ('mono', (P, 0))),
+     _run(val('verify_keccak', 'last_point'), 0, 1, ('num', 0), ('mono', Y))),
     # `z_vals`' pack coordinates `[4, e(tau_g))`, written by loops 1 and 2 at `z_vals·g^(4 + o)`
     ('subR', _run(9, 0, 1, ('num', 4), ('val', 6)), _run(9, 4, 1, ('num', 0), ('mono', (P, 0)))),
     ('subR', _run(9, QV, 1, ('num', 4), ('val', 6)), _run(9, QV + 4, 1, ('num', 0), ('mono', (P, 0)))),

@@ -2,7 +2,7 @@
   LeanVM.Protocol.Relation.Body
 
   The walk's body after the announced sizes, round by round: the commitment, its out-of-domain
-  sample, the front phases, ring switching and the stacked opening, every group within `2^-125`
+  sample, the front phases, ring switching and the stacked opening, every group within `2^-128`
   after its grind, an accepting return's trace good.
 -/
 
@@ -352,17 +352,6 @@ noncomputable def openTailSpec {bytecode : List K} {lm : ℕ} {rows : List ℕ} 
     (fun _ hp ↦ ⟨(hp.choose, hp.choose_spec.choose), hp.choose_spec.choose_spec.1,
       hp.choose_spec.choose_spec.2.1, hp⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
-/-- `7/|E|` is within `2^-125`. -/
-theorem front_lead_le :
-    (Fintype.card E : ℝ≥0∞)⁻¹ +
-      (((keccakSegmentBits + keccakLaneBits : ℕ) : ℝ≥0∞) / Fintype.card E + 0) ≤ εmsg := by
-  have h6 : keccakSegmentBits + keccakLaneBits = 6 := by decide
-  have h := discount_le 0 7 (by norm_num)
-  rw [pow_zero, one_mul] at h
-  refine le_trans (le_of_eq ?_) h
-  rw [h6, add_zero, ← one_div, ENNReal.div_add_div_same]
-  norm_num
-
 /-- The front phases' stage at the out-of-domain index `(z, y, cs)`. -/
 noncomputable def frontStageAt {bytecode : List K} {layout : Layout} {ρ : ℕ}
     (hA : Announced bytecode layout ρ) {qk : Placement}
@@ -377,7 +366,7 @@ noncomputable def frontStageAt {bytecode : List K} {layout : Layout} {ρ : ℕ}
   let S := oodCands (firstCands layout.stackLog ρ (O.thr₀ layout.stackLog ρ) cs) z y ∩
     {q | StackBad LI input layout q}
   have hS : S.Subsingleton := fun _ ha _ hb' ↦ hb'.1.2.2 _ ha.1.1 ha.1.2.1
-  refine ((frontSpecShaped LI KI hA input hqk S hS front_lead_le).withCommits
+  refine ((frontSpecShaped LI KI hA input hqk S hS).withCommits
     (noCommit_frontProg layout input)
     (fun c ↦ c = cs ∧ ood = oodClaim z y ∧ z.length = layout.stackLog ∧
       O.ShapeOK₀ layout.stackLog ρ cs ∧

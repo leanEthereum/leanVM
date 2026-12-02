@@ -22,8 +22,8 @@ def retEq (W : ℕ) : CRes := .eq ⟨[(73, 1)], 0⟩ ⟨[(5, 1), (8, W)], 0⟩
 
 /-- `link_rounds`' specializations with their round's words. -/
 def retSpecs : List (String × ℕ) :=
-  [(name% «link_rounds__L1_L0», 2), (name% «link_rounds__L6_L0», 7), (name% «link_rounds__L7_L0», 8),
-    (name% «link_rounds__L8_L1», 10), (name% «link_rounds__L9_L1», 11), (name% «link_rounds__L10_L1», 12)]
+  [(name% «link_rounds__L1_L1», 3), (name% «link_rounds__L6_L3», 8), (name% «link_rounds__L7_L3», 9),
+    (name% «link_rounds__L8_L4», 10), (name% «link_rounds__L9_L4», 11), (name% «link_rounds__L10_L4», 12)]
 
 /-- **Its family**: each specialization's returned cursor (`retEq`). -/
 noncomputable def fams : List (String × (Fn → CRes → Bool)) :=

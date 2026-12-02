@@ -18,8 +18,8 @@ public import LeanVM.Protocol.Link.Skeleton
   nothing and keep the sponge.
 * `runsTo_samplePacked5`: a packed draw of five challenges on any carried sponge is the cells
   `0 .. 4` of its next permutation (`Fs.perm`), the capacity after it.
-* `grindingBits_of`: `grindingBits N = k + 1 - 3` for `2^k < N ≤ 2^(k+1)`; the link's grind is
-  `2` bits (`linkGrind_bits`), its index rounds' `0`, its row rounds' as `link_row_side`'s arms.
+* `grindingBits_of`: `grindingBits N = k + 1` for `2^k < N ≤ 2^(k+1)`; the link's grind is `5` bits
+  (`linkGrind_bits`), its index rounds' `1`, its row rounds' as `link_row_side`'s arms (`3`, `4`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -64,7 +64,7 @@ theorem runsTo_samplePacked5 (s : Fs) :
 
 /-- `grindingBits` between powers of two. -/
 theorem grindingBits_of {N k : ℕ} (h1 : 2 ^ k < N) (h2 : N ≤ 2 ^ (k + 1)) :
-    grindingBits N = k + 1 - 3 := by
+    grindingBits N = k + 1 := by
   unfold grindingBits
   have hN : ¬ N ≤ 1 := by have := Nat.one_le_two_pow (n := k); omega
   simp only [hN, ↓reduceIte]
@@ -73,33 +73,33 @@ theorem grindingBits_of {N k : ℕ} (h1 : 2 ^ k < N) (h2 : N ≤ 2 ^ (k + 1)) :
   have a2 := (Nat.log2_lt h0).mpr (show N - 1 < 2 ^ (k + 1) by omega)
   have : Nat.log2 (N - 1) = k := by omega
   rw [this]
-  rfl
+  simp [securityBits]
 
-/-- **The link's grind**: `2` bits at every shape the guest accepts. -/
+/-- **The link's grind**: `5` bits at every shape the guest accepts. -/
 theorem linkGrind_bits {n w : ℕ} (hn : n ≤ 24) (hw1 : 19 ≤ w) (hw2 : w ≤ 24) :
-    grindingBits (max (n + 3 + bytecodeSlotBits) (w + 1)) = 2 := by
+    grindingBits (max (n + 3 + bytecodeSlotBits) (w + 1)) = 5 := by
   have h1 : 2 ^ 4 < max (n + 3 + bytecodeSlotBits) (w + 1) := by
     simp only [bytecodeSlotBits, Nat.max_def]; split_ifs <;> omega
   have h2 : max (n + 3 + bytecodeSlotBits) (w + 1) ≤ 2 ^ (4 + 1) := by
     simp only [bytecodeSlotBits, Nat.max_def]; split_ifs <;> omega
   rw [grindingBits_of h1 h2]
 
-theorem gb2 : grindingBits (1 + 1) = 0 := by
+theorem gb2 : grindingBits (1 + 1) = 1 := by
   rw [grindingBits_of (k := 0) (by norm_num) (by norm_num)]
 
-theorem gb7 : grindingBits (6 + 1) = 0 := by
+theorem gb7 : grindingBits (6 + 1) = 3 := by
   rw [grindingBits_of (k := 2) (by norm_num) (by norm_num)]
 
-theorem gb8 : grindingBits (7 + 1) = 0 := by
+theorem gb8 : grindingBits (7 + 1) = 3 := by
   rw [grindingBits_of (k := 2) (by norm_num) (by norm_num)]
 
-theorem gb9 : grindingBits (8 + 1) = 1 := by
+theorem gb9 : grindingBits (8 + 1) = 4 := by
   rw [grindingBits_of (k := 3) (by norm_num) (by norm_num)]
 
-theorem gb10 : grindingBits (9 + 1) = 1 := by
+theorem gb10 : grindingBits (9 + 1) = 4 := by
   rw [grindingBits_of (k := 3) (by norm_num) (by norm_num)]
 
-theorem gb11 : grindingBits (10 + 1) = 1 := by
+theorem gb11 : grindingBits (10 + 1) = 4 := by
   rw [grindingBits_of (k := 3) (by norm_num) (by norm_num)]
 
 /-- `packedChallenges` at the concrete tables. -/

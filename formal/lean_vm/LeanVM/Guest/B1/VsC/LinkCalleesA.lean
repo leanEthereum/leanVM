@@ -112,12 +112,12 @@ def LinkTerminalCompleteA (fs : String → ℕ) (al : String → Bool) (cert : S
 side's `(1, 0)` and the row sides' five specializations, `squeeze_packed`, `link_terminal__L{w}`.
 The row sides follow (`VsLinkCalleesA.row_side`, `RowSideA.lean`). -/
 structure VsLinkCalleesA (fs : String → ℕ) (al : String → Bool) (cert : String → V → ℕ) (k : ℕ) : Prop where
-  rounds_L1_L0 : LinkRoundsCompleteA fs al cert k 1 0 "link_rounds__L1_L0"
-  rounds_L6_L0 : LinkRoundsCompleteA fs al cert k 6 0 "link_rounds__L6_L0"
-  rounds_L7_L0 : LinkRoundsCompleteA fs al cert k 7 0 "link_rounds__L7_L0"
-  rounds_L8_L1 : LinkRoundsCompleteA fs al cert k 8 1 "link_rounds__L8_L1"
-  rounds_L9_L1 : LinkRoundsCompleteA fs al cert k 9 1 "link_rounds__L9_L1"
-  rounds_L10_L1 : LinkRoundsCompleteA fs al cert k 10 1 "link_rounds__L10_L1"
+  rounds_L1_L1 : LinkRoundsCompleteA fs al cert k 1 1 "link_rounds__L1_L1"
+  rounds_L6_L3 : LinkRoundsCompleteA fs al cert k 6 3 "link_rounds__L6_L3"
+  rounds_L7_L3 : LinkRoundsCompleteA fs al cert k 7 3 "link_rounds__L7_L3"
+  rounds_L8_L4 : LinkRoundsCompleteA fs al cert k 8 4 "link_rounds__L8_L4"
+  rounds_L9_L4 : LinkRoundsCompleteA fs al cert k 9 4 "link_rounds__L9_L4"
+  rounds_L10_L4 : LinkRoundsCompleteA fs al cert k 10 4 "link_rounds__L10_L4"
   squeeze_packed : SqueezePackedCompleteA fs al cert k
   terminal : ∀ w, 19 ≤ w → w ≤ 24 → LinkTerminalCompleteA fs al cert k w (ltNames.getD (w - 19) "")
 

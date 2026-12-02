@@ -18,7 +18,10 @@ import LeanVM.Guest.Data.ValNames.«verify_keccak»
 `step_ptrs`, `fin_ptrs`: the pointers the steps and the inputs' check load through, read from the
 claim records (the first claim's point is `point`, a later one's buffers are its layer's).
 `vk_loads`: every load of the body is through one of `vkGroups`, at an offset in its range (a
-kernel check). `loads_in`: each lands in the caller's words (`LinR`), the buffers or a layer's.
+kernel check). `gc_ptrs`, `gc_exact`: the segment grind's inlined `grind_check` reads the window
+table, and is exact.
+`loads_in`: each load lands in the caller's words (`LinR`), the window table, the buffers or a
+layer's.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -37,7 +40,7 @@ def stepGroups (s : ℕ) : List (V × ℕ × ℕ) :=
 
 /-- The pointers the body loads through, with their offsets' ranges. -/
 def vkGroups : List (V × ℕ × ℕ) :=
-  [(.n (val% «verify_keccak» "cursor@1"), 0, 1), (.n (val% «verify_keccak» "chi"), 0, 4),
+  [(.n (val% «verify_keccak» "cursor@1"), 0, 2), (.n (val% «verify_keccak» "chi"), 0, 4),
     (.n (val% «verify_keccak» "output_lanes"), 0, 25), (.n (val% «verify_keccak» "z_vals"), 0, 4),
     (.n (val% «verify_keccak» "z_vals"), 39, 43), (.n (val% «verify_keccak» "slices"), 0, 64),
     (.n (val% «verify_keccak» "segment"), 0, 1), (.n (val% «verify_keccak» "r_lane"), 0, 5),
@@ -47,7 +50,7 @@ def vkGroups : List (V × ℕ × ℕ) :=
     (.n (val% «verify_keccak» "s52#0"), 0, 1), (.n (val% «verify_keccak» "low_tree"), 0, 30),
     (.n (val% «verify_keccak» "cursor@16"), 0, 64), (.n (val% «verify_keccak» "in_slot"), 0, 6),
     (.n (val% «verify_keccak» "s72#0"), 0, 1), (.n (val% «verify_keccak» "last_local"), 0, 6),
-    (.n (val% «verify_keccak» "last_lanes"), 0, 25)] ++
+    (.n (val% «verify_keccak» "last_lanes"), 0, 25)] ++ (gcPtrs 3 90).map (fun p ↦ (p, 0, 1)) ++
     (List.range 12).flatMap stepGroups
 
 /-- A load through one of `vkGroups`. -/
@@ -55,6 +58,22 @@ def inGroups (q : V × ℕ) : Bool :=
   vkGroups.any fun g ↦ g.1 == q.1 && decide (g.2.1 ≤ q.2) && decide (q.2 < g.2.2)
 
 theorem vk_loads : (vkPre.filterMap LeanVM.Guest.B1.Stmt.loadS).all inGroups = true := by decide +kernel
+
+/-- The segment grind's inlined `grind_check`: no pin, in the head. -/
+theorem vk_gc_ker : (gcInlineT 3 90 (.n 78) (.n (val% «verify_keccak» "tabs"))).all
+    (fun s ↦ !pinB s) = true := by decide +kernel
+
+theorem mem_vkT_gc {s : Stmt} (hs : s ∈ gcInlineT 3 90 (.n 78) (.n (val% «verify_keccak» "tabs"))) :
+    s ∈ vkT := by
+  rw [vkT]
+  refine List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_left _ (List.mem_append_left _ ?_))))
+  rw [vkHeadT]
+  refine List.mem_append_left _ (List.mem_append_right _ ?_)
+  rw [vkSqueezesT]
+  refine List.mem_append_left _ (List.mem_append_left _ ?_)
+  rw [vkGrindT]
+  exact List.mem_append_right _ hs
 
 /-- A load at `ptr a` and `off`, inside a run `[b, b + n)` of `T`. -/
 theorem reg_at {T : ℕ → Prop} {b n : ℕ} (hT : ∀ i, b ≤ i → i < b + n → T i) {p : E} {a off : ℕ}
@@ -130,7 +149,7 @@ theorem step_ptrs (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ 
       · simp [recW, cw0]
       · simp [recW, outWs_length])
     rw [h2] at this
-    exact load_val (gA _ (mA _ (by simp))) (not_mem_of_noneIn k1 _ (by simp)) this
+    exact load_val (gA _ (mA _ (by simp))) (not_mem_of_vkNoneIn k1 _ (by simp)) this
   have m1 := mulG (by omega) (by omega) (gA _ (mA (.mul (.n (stepB s + 1)) (.n (stepB s))
     (.n (val% «verify_keccak» "pack_g"))) (by simp)))
   refine ⟨by rw [m1, e0, h17], fun k hk j hj ↦ ?_⟩
@@ -145,7 +164,7 @@ theorem step_ptrs (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ 
     simp [recW, outWs, VsC.klOutW]
   rw [h5] at l5
   exact load_val (w := D.w c curE) (hg _ (mem_stepCoreF m0))
-    (not_mem_of_noneIn k5 _ (load_mem_resid m0)) l5
+    (not_mem_of_vkNoneIn k5 _ (load_mem_resid m0)) l5
 
 /-- **The inputs' check's pointers.** -/
 theorem fin_ptrs (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ : Val}
@@ -164,21 +183,59 @@ theorem fin_ptrs (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ :
   rw [outWs_last h, ← h201] at hrec
   have e4977 : σ (.n (val% «verify_keccak» "last_point")) = VsC.ptrAtV (ls 11) :=
     load_val (gA (.load (.n (val% «verify_keccak» "last_point")) (.n (val% «verify_keccak» "claims")) 266)
-      (by simp [vkFinT])) (not_mem_of_noneIn k1 _ (by simp)) (by simpa using hrec 2 (by norm_num))
+      (by simp [vkFinT])) (not_mem_of_vkNoneIn k1 _ (by simp)) (by simpa using hrec 2 (by norm_num))
   have m4978 := mulG (by norm_num) (by norm_num)
     (gA (.mul (.n (val% «verify_keccak» "s72#0")) (.n (val% «verify_keccak» "last_point"))
       (.n (val% «verify_keccak» "pack_g"))) (by simp [vkFinT]))
   refine ⟨by rw [m4978, e4977, h17], ?_, ?_⟩
   · exact load_val (gA (.load (.n (val% «verify_keccak» "last_local")) (.n (val% «verify_keccak» "claims")) 268)
-      (by simp [vkFinT])) (not_mem_of_noneIn k1 _ (by simp)) (by simpa using hrec 4 (by norm_num))
+      (by simp [vkFinT])) (not_mem_of_vkNoneIn k1 _ (by simp)) (by simpa using hrec 4 (by norm_num))
   · exact load_val (gA (.load (.n (val% «verify_keccak» "last_lanes")) (.n (val% «verify_keccak» "claims")) 267)
-      (by simp [vkFinT])) (not_mem_of_noneIn k1 _ (by simp)) (by simpa using hrec 3 (by norm_num))
+      (by simp [vkFinT])) (not_mem_of_vkNoneIn k1 _ (by simp)) (by simpa using hrec 3 (by norm_num))
+
+/-- **The segment grind's table reads' pointers** are the window table's words. -/
+theorem gc_ptrs (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ : Val}
+    (hσd : σ = D.val rd c curE chiE olE zvE slE tbE) (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
+      wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
+    (e78 : σ (.n 78) = D.gw) :
+    ∀ p ∈ gcPtrs 3 90, ∃ e < 2 ^ 11, σ p = VsC.ptrAtV tbE * gen ^ e := by
+  have ptb : σ (.n (val% «verify_keccak» "tabs")) = VsC.ptrAtV tbE := by subst hσd; exact val_tabs h
+  have hg : ∀ s ∈ gcInlineT 3 90 (.n 78) (.n (val% «verify_keccak» "tabs")),
+      GoodS rd vkSt (D.w c curE) σ s := fun s hs ↦ by
+    subst hσd
+    exact (val_good h).2.1 s (mem_vkT_gc hs) (by
+      have := List.all_eq_true.mp vk_gc_ker s hs; simpa using this)
+  intro p hp
+  obtain ⟨e, he, hpe⟩ := gcPtrs_of_good (by decide) (by decide) (by decide) hg vk_noGrind' hrc
+    (by rw [ptb]; exact hm.tabs) (fun j hj ↦ by rw [e78]; exact w_win hj) p hp
+  exact ⟨e, he, by rw [hpe, ptb]⟩
+
+/-- **The segment grind's inlined `grind_check` is exact**: its atoms, its windows' hints among
+them, on a memory where the windows' range checks pass. -/
+theorem gc_exact (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ : Val}
+    (hσd : σ = D.val rd c curE chiE olE zvE slE tbE) (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E,
+      LoadHolds rd (gen ^ e) 0 t1 ∧ wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
+    (e78 : σ (.n 78) = D.gw) :
+    ∀ s ∈ gcInlineT 3 90 (.n 78) (.n (val% «verify_keccak» "tabs")), ∃ a, s = .atom a ∧ a.Exact rd σ := by
+  have ptb : σ (.n (val% «verify_keccak» "tabs")) = VsC.ptrAtV tbE := by subst hσd; exact val_tabs h
+  have hg : ∀ s ∈ gcInlineT 3 90 (.n 78) (.n (val% «verify_keccak» "tabs")),
+      GoodS rd vkSt (D.w c curE) σ s := fun s hs ↦ by
+    subst hσd
+    exact (val_good h).2.1 s (mem_vkT_gc hs) (by
+      have := List.all_eq_true.mp vk_gc_ker s hs; simpa using this)
+  have hv := gcInline_vals_of_good (by decide) (by decide) (by decide) hg vk_noGrind' hrc
+    (by rw [ptb]; exact hm.tabs) (fun j hj ↦ by rw [e78]; exact w_win hj)
+  intro s hs
+  obtain ⟨a, rfl, hx⟩ := gcInline_exact_of_vals (rd0 := rd) (by decide) hv s hs
+  exact ⟨a, rfl, hx rd⟩
 
 set_option maxRecDepth 20000 in
 /-- **Every load lands in the layout.** -/
 theorem loads_in (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ : Val}
-    (hσd : σ = D.val rd c curE chiE olE zvE slE tbE) {T : ℕ → Prop}
+    (hσd : σ = D.val rd c curE chiE olE zvE slE tbE) (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
+      wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2) {T : ℕ → Prop}
     (hLin : ∀ i, D.LinR curE chiE olE zvE slE i → T i)
+    (hTab : ∀ i, tbE ≤ i → i < tbE + 2 ^ winTabBits → T i)
     (hOwn : ∀ i, c ≤ i → i < c + D.τ + 412 → T i)
     (hLay : ∀ s < 12, ∀ i, ls s ≤ i → i < ls s + (D.τ - 3) + 43 → T i) :
     ∀ q ∈ vkPre.filterMap LeanVM.Guest.B1.Stmt.loadS,
@@ -188,14 +245,15 @@ theorem loads_in (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ :
   have hchis := h.2.2.1
   have houts : D.outs.length = 25 := h.2.2.2.1
   have hslL : D.slices.length = 64 := h.2.2.2.2.2.2.2.2.2.1
-  obtain ⟨-, p5, p6, p7, p8, p9, p10, h17, -, -, a58, -, -, -, e64, -, a90, -, -, -, a201, a203,
-    a274, a382, -⟩ := head_first h hm hσd
+  obtain ⟨-, p5, p6, p7, p8, p9, p10, h17, -, -, a58, -, -, -, e64, -, -, e78, a90, -, -, -, a201,
+    a203, a274, a382, -⟩ := head_first h hm hσd
+  have egc := gc_ptrs h hm hσd hrc e78
   obtain ⟨-, -, e3691, -, -, eO, -⟩ := out_on h hm hσd p6 p9 h17 a58 a274
-  have e3699 : σ (.n (val% «verify_keccak» "cursor@14")) = VsC.ptrAtV (curE + D.lcur 12 + 12) := by
+  have e3699 : σ (.n (val% «verify_keccak» "cursor@14")) = VsC.ptrAtV (curE + D.lcur 12 + 18) := by
     rw [show (val% «verify_keccak» "cursor@14") = (val% «verify_keccak» "fs0@14") + 5 from rfl,
       eO 5 (by norm_num), oRets_cur h]
   obtain ⟨-, -, -, -, -, e4107, -, -, e4110, -⟩ := in_on h hm hσd p6 p9 p10 a201 e3699
-  have e4115 : σ (.n (val% «verify_keccak» "cursor@16")) = VsC.ptrAtV (curE + D.lcur 12 + 33) := by
+  have e4115 : σ (.n (val% «verify_keccak» "cursor@16")) = VsC.ptrAtV (curE + D.lcur 12 + 49) := by
     rw [show (val% «verify_keccak» "cursor@16") = (val% «verify_keccak» "fs0@16") + 5 from rfl,
       e4110 5 (by norm_num), sRets, List.getD_append_right _ _ _ _ (by rw [(S_ok h).2]), (S_ok h).2]
     simp only [Nat.sub_self, List.getD_cons_zero, cL, ptr_mul_gen, ptr_mul_gen1]
@@ -230,17 +288,17 @@ theorem loads_in (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ :
   simp only at hp hlo hhi ⊢
   subst hp
   simp only [vkGroups, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
-    List.mem_flatMap, List.mem_range, Prod.mk.injEq] at hgm
+    List.mem_flatMap, List.mem_range, List.mem_map, Prod.mk.injEq] at hgm
   have hpL := point_length h
   have hoL := op_length h
   have hxL := xs_len h
   have hc0 := c0_point_length h
   have hq39 : qkeccakVarsCap = 39 := rfl
-  rcases hgm with (⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
+  rcases hgm with ((⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
     ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
     ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
     ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
-    ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩) | ⟨s, hs, hsg⟩
+    ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩) | ⟨a, ha, rfl, rfl, rfl⟩) | ⟨s, hs, hsg⟩
   · exact mLin (b := curE) (n := D.xs.length) (fun i h1 h2 ↦ Or.inl ⟨h1, h2⟩) p5 (by omega) (by omega)
   · exact mLin (b := chiE) (n := D.chis.length) (fun i h1 h2 ↦ Or.inr (Or.inl ⟨h1, h2⟩)) p7 (by omega)
       (by omega)
@@ -272,6 +330,13 @@ theorem loads_in (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ :
   · exact mLay 11 (by norm_num) (by rw [e4978, ptr_mul_gen]) (by omega) (by omega)
   · exact mLay 11 (by norm_num) e5212 (by omega) (by omega)
   · exact mLay 11 (by norm_num) e6363 (by omega) (by omega)
+  · -- the segment grind's table reads
+    obtain ⟨e, he, hpe⟩ := egc a ha
+    have h1 : (2 : ℕ) ^ winTabBits = 2048 := by decide
+    have h2 : (2 : ℕ) ^ 11 = 2048 := by norm_num
+    rw [h2] at he
+    refine reg_at (b := tbE) (n := 2 ^ winTabBits) hTab (a := tbE + e) (by rw [hpe, ptr_mul_gen])
+      (by omega) (by rw [h1]; omega)
   · -- a step's
     obtain ⟨hpp, hfl⟩ := step_ptrs h hm hσd hs h17 a201
     simp only [stepGroups, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,

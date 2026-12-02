@@ -81,8 +81,8 @@ end Paths
 theorem verify_sub_wh {C₁ C₂ : ℕ} {σ : Val} (h : VsNodeVals "verify_sub" σ) :
     HandFact coreProgram (whCertAt C₁ C₂) (whHandAt C₁ C₂) whOut "verify_sub" σ := by
   obtain ⟨⟨c, gc, hc⟩, h645, h409, h408, h120⟩ := h.1 rfl
-  refine handFact_of (j := 15) (n := 11) (bS := ⟨395519, [(6, 276), (7, 29), (8, 38), (9, 850), (10, 58)]⟩)
-    (bOS := ⟨427606, []⟩) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide)
+  refine handFact_of (j := 15) (n := 11) (bS := ⟨440863, [(6, 276), (7, 29), (8, 94), (9, 926), (10, 58)]⟩)
+    (bOS := ⟨476118, []⟩) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide)
     (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) SameOnPath.refl ?_
   intro fn hfn _
   have e := Option.some.inj (hfn.symm.trans (coreProgram_find?_at (j := idx% «verify_sub») rfl))
@@ -103,17 +103,17 @@ theorem verify_sub_wh {C₁ C₂ : ℕ} {σ : Val} (h : VsNodeVals "verify_sub" 
 /-! ## `verify_keccak` -/
 
 /-- The values `verify_keccak`'s words hand reads besides `v18`: each `v18 · g`. -/
-def vkVs : List ℕ := [475, 508, 542, 585, 626, 669, 702, 743, 781, 824, 865, 905]
+def vkVs : List ℕ := [542, 575, 609, 652, 693, 736, 769, 810, 848, 891, 932, 972]
 
 set_option maxRecDepth 100000 in
-theorem vk_atoms : (Atom.const (.n 17) (word 8070450532247928836 0) ∈ VsC.atomsOf ((fn% «verify_keccak»).body.take 894) ∧
-    Atom.mul (.n 18) (.n 6) (.n 17) ∈ VsC.atomsOf ((fn% «verify_keccak»).body.take 894)) ∧
-    ∀ k ∈ vkVs, Atom.const (.n (k - 1)) (word 2 0) ∈ VsC.atomsOf ((fn% «verify_keccak»).body.take 894) ∧
-      Atom.mul (.n k) (.n 18) (.n (k - 1)) ∈ VsC.atomsOf ((fn% «verify_keccak»).body.take 894) := by
+theorem vk_atoms : (Atom.const (.n 17) (word 8070450532247928836 0) ∈ VsC.atomsOf ((fn% «verify_keccak»).body.take 960) ∧
+    Atom.mul (.n 18) (.n 6) (.n 17) ∈ VsC.atomsOf ((fn% «verify_keccak»).body.take 960)) ∧
+    ∀ k ∈ vkVs, Atom.const (.n (k - 1)) (word 2 0) ∈ VsC.atomsOf ((fn% «verify_keccak»).body.take 960) ∧
+      Atom.mul (.n k) (.n 18) (.n (k - 1)) ∈ VsC.atomsOf ((fn% «verify_keccak»).body.take 960) := by
   decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem vk_noRet894 : Stmt.noRetListS ((fn% «verify_keccak»).body.take 894) = true := by decide +kernel
+theorem vk_noRet960 : Stmt.noRetListS ((fn% «verify_keccak»).body.take 960) = true := by decide +kernel
 
 theorem word2_eq : word 2 0 = gen := by
   rw [show (2 : ℕ) = 2 ^ 1 by norm_num, word_two_pow (by decide), pow_one]
@@ -129,9 +129,9 @@ theorem verify_keccak_wh {C₁ C₂ : ℕ} {σ : Val} (hp : PathIn coreProgram r
   obtain ⟨τ, h4, h24, e6⟩ := (hpre _ (coreProgram_find?_at (j := idx% «verify_keccak») rfl)).1 rfl
   rw [vk_params] at e6
   simp only [List.map_cons, List.map_nil, List.getD_cons_succ, List.getD_cons_zero] at e6
-  rw [← List.take_append_drop 894 (fn% «verify_keccak»).body] at hw
-  have hA : ∀ a, a ∈ VsC.atomsOf ((fn% «verify_keccak»).body.take 894) → a.Holds rd σ :=
-    fun a ha => hes _ (atom_mem_walk vk_noRet894 hw (atom_mem_of_atomsOf ha))
+  rw [← List.take_append_drop 960 (fn% «verify_keccak»).body] at hw
+  have hA : ∀ a, a ∈ VsC.atomsOf ((fn% «verify_keccak»).body.take 960) → a.Holds rd σ :=
+    fun a ha => hes _ (atom_mem_walk vk_noRet960 hw (atom_mem_of_atomsOf ha))
   obtain ⟨⟨m17, m18⟩, mk⟩ := vk_atoms
   have a17 : σ (.n 17) = word 8070450532247928836 0 := hA _ m17
   have a18 : σ (.n 18) = σ (.n 6) * σ (.n 17) := hA _ m18
@@ -143,8 +143,8 @@ theorem verify_keccak_wh {C₁ C₂ : ℕ} {σ : Val} (hp : PathIn coreProgram r
     have c2 : σ (.n k) = σ (.n 18) * σ (.n (k - 1)) := hA _ (mk k hk).2
     refine ⟨?_, by omega⟩
     rw [c2, c1, e18, word2_eq, ← pow_succ, show τ - 4 + 1 = τ - 3 by omega]
-  refine handFact_of (j := 8) (n := 25) (bS := ⟨37909, [(12, 46), (13, 1), (14, 1), (15, 1), (16, 1), (17, 1),
-      (18, 1), (19, 1), (20, 1), (21, 1), (22, 1), (23, 1), (24, 1)]⟩) (bOS := ⟨37909, [(6, 58)]⟩)
+  refine handFact_of (j := 8) (n := 25) (bS := ⟨65643, [(12, 46), (13, 1), (14, 1), (15, 1), (16, 1), (17, 1),
+      (18, 1), (19, 1), (20, 1), (21, 1), (22, 1), (23, 1), (24, 1)]⟩) (bOS := ⟨65643, [(6, 58)]⟩)
     (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide)
     rfl rfl (by decide +kernel) (by decide +kernel) SameOnPath.refl ?_
   intro fn hfn _
@@ -154,18 +154,18 @@ theorem verify_keccak_wh {C₁ C₂ : ℕ} {σ : Val} (hp : PathIn coreProgram r
   refine ⟨argsPre_gT (k := 12) (e := τ - 4) (by simpa using e18) (by omega), ?_⟩
   simp only [Aff.eval, argExp, List.map_cons, List.map_nil, List.cons_append, List.nil_append, List.sum_cons,
     List.sum_nil, List.getD_cons_succ, List.getD_cons_zero, g18.logG,
-      (gk 475 (by decide)).logG,
-      (gk 508 (by decide)).logG,
       (gk 542 (by decide)).logG,
-      (gk 585 (by decide)).logG,
-      (gk 626 (by decide)).logG,
-      (gk 669 (by decide)).logG,
-      (gk 702 (by decide)).logG,
-      (gk 743 (by decide)).logG,
-      (gk 781 (by decide)).logG,
-      (gk 824 (by decide)).logG,
-      (gk 865 (by decide)).logG,
-      (gk 905 (by decide)).logG,
+      (gk 575 (by decide)).logG,
+      (gk 609 (by decide)).logG,
+      (gk 652 (by decide)).logG,
+      (gk 693 (by decide)).logG,
+      (gk 736 (by decide)).logG,
+      (gk 769 (by decide)).logG,
+      (gk 810 (by decide)).logG,
+      (gk 848 (by decide)).logG,
+      (gk 891 (by decide)).logG,
+      (gk 932 (by decide)).logG,
+      (gk 972 (by decide)).logG,
     e6, logG_gen_pow (e := τ) (by omega)]
   omega
 
@@ -212,12 +212,12 @@ def isDisp4 : Option Stmt → Bool
   | some (.dispatch x fs _ _) => x == .n 0 && fs.length == 4
   | _ => false
 
-/-- `open_stacked__Lk`'s shape: its totals' atoms, its dispatch on `v0` at statement `660`, no return before it,
+/-- `open_stacked__Lk`'s shape: its totals' atoms, its dispatch on `v0` at statement `618`, no return before it,
 eleven parameters. -/
 noncomputable def osShapeOk (j : ℕ) (cs : List ℕ) : Bool :=
   match coreProgram[j]? with
-  | some fn => (VsC.atomsOf ((fn.body.take 31).drop 21) == osAtoms cs) && isDisp4 (fn.body[660]?) &&
-      Stmt.noRetListS (fn.body.take 661) && fn.params.length == 11
+  | some fn => (VsC.atomsOf ((fn.body.take 31).drop 21) == osAtoms cs) && isDisp4 (fn.body[618]?) &&
+      Stmt.noRetListS (fn.body.take 619) && fn.params.length == 11
   | none => false
 
 /-- The four totals are `g^t`. -/
@@ -256,21 +256,21 @@ theorem os_hand {f : String} {j c C : ℕ} {cs ts : List ℕ} {C₁ C₂ : ℕ} 
   obtain ⟨fn0, hf0, -, es, vs, hw, hes, -⟩ := hp
   rw [hfj] at hf0
   obtain rfl := Option.some.inj hf0
-  rw [← List.take_append_drop 661 fnj.body] at hw
+  rw [← List.take_append_drop 619 fnj.body] at hw
   have hA : ∀ a ∈ osAtoms cs, a.Holds rd σ := by
     intro a ha
     rw [← hat] at ha
     have hm1 := List.mem_of_mem_drop (atom_mem_of_atomsOf ha)
-    have hm2 : Stmt.atom a ∈ fnj.body.take 661 := by
-      have e : (fnj.body.take 661).take 31 = fnj.body.take 31 := by rw [List.take_take]; rfl
+    have hm2 : Stmt.atom a ∈ fnj.body.take 619 := by
+      have e : (fnj.body.take 619).take 31 = fnj.body.take 31 := by rw [List.take_take]; rfl
       rw [← e] at hm1
       exact List.mem_of_mem_take hm1
     exact hes _ (atom_mem_walk hnr hw hm2)
   -- the rate selector
-  obtain ⟨fs, args, rets, hd660, hfs⟩ := isDisp4_spec hdisp
-  have hmd : Stmt.dispatch (.n 0) fs args rets ∈ fnj.body.take 661 := by
-    have : (fnj.body.take 661)[660]? = some (Stmt.dispatch (.n 0) fs args rets) := by
-      rw [List.getElem?_take_of_lt (by norm_num)]; exact hd660
+  obtain ⟨fs, args, rets, hd618, hfs⟩ := isDisp4_spec hdisp
+  have hmd : Stmt.dispatch (.n 0) fs args rets ∈ fnj.body.take 619 := by
+    have : (fnj.body.take 619)[618]? = some (Stmt.dispatch (.n 0) fs args rets) := by
+      rw [List.getElem?_take_of_lt (by norm_num)]; exact hd618
     exact List.mem_of_getElem? this
   obtain ⟨es0, h0⟩ := pre_fall hnr hw
   obtain ⟨es1, h1⟩ := stmt_fall h0 hmd
@@ -383,49 +383,49 @@ theorem wh_node (hrel : NodeRelation guestBytecode guestSeed s w) (hlim : Deploy
     exact child_hand hrel hlim hp
   · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
       (coreProgram[259]?).map Fn.name = some "open_stacked__L0")
-    exact os_hand (j := 259) (c := 189058) (C := 189724) (cs := [14331240448, 3988258816, 21810380800, 650]) (ts := [333, 211, 154, 129]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
+    exact os_hand (j := 259) (c := 194442) (C := 195182) (cs := [14315817315503965518, 3988258816, 21810380800, 650]) (ts := [370, 211, 154, 129]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
   · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
       (coreProgram[260]?).map Fn.name = some "open_stacked__L1")
-    exact os_hand (j := 260) (c := 190412) (C := 191100) (cs := [29350380437504, 1947392, 87241523200, 972777519512027136]) (ts := [344, 200, 156, 119]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
+    exact os_hand (j := 260) (c := 197418) (C := 198126) (cs := [30054789568004096, 1947392, 87241523200, 9223372036854775983]) (ts := [354, 200, 156, 127]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
   · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
       (coreProgram[261]?).map Fn.name = some "open_stacked__L2")
-    exact os_hand (j := 261) (c := 194613) (C := 195271) (cs := [895702528, 7789568, 5452595200, 60798594969501696]) (ts := [329, 202, 152, 115]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
+    exact os_hand (j := 261) (c := 201997) (C := 202673) (cs := [458599694336, 3988258816, 2791728742400, 2600]) (ts := [338, 211, 161, 131]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
   · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
       (coreProgram[262]?).map Fn.name = some "open_stacked__L3")
-    exact os_hand (j := 262) (c := 201365) (C := 202021) (cs := [447851264, 15214, 170393600, 7599824371187712]) (ts := [328, 193, 147, 112]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
+    exact os_hand (j := 262) (c := 210100) (C := 210774) (cs := [229299847168, 1994129408, 170393600, 9223372036854775983]) (ts := [337, 210, 147, 127]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
   · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
       (coreProgram[263]?).map Fn.name = some "open_stacked__L4")
-    exact os_hand (j := 263) (c := 222449) (C := 223155) (cs := [15027394784002048, 16335908110336, 91479367430963200, 665600]) (ts := [353, 223, 176, 139]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
+    exact os_hand (j := 263) (c := 232986) (C := 233708) (cs := [3847013064704524288, 4181992476246016, 11709359031163289600, 85196800]) (ts := [361, 231, 183, 146]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
   · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
       (coreProgram[264]?).map Fn.name = some "open_stacked__L5")
-    exact os_hand (j := 264) (c := 226159) (C := 226845) (cs := [14675190218752, 1020994256896, 45739683715481600, 170393600]) (ts := [343, 219, 175, 147]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
+    exact os_hand (j := 264) (c := 237906) (C := 238624) (cs := [961753266176131072, 130687264882688, 5854679515581644800, 170393600]) (ts := [359, 226, 182, 147]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
   · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
       (coreProgram[265]?).map Fn.name = some "open_stacked__L6")
-    exact os_hand (j := 265) (c := 231449) (C := 232127) (cs := [917199388672, 255248564224, 5717460464435200, 42598400]) (ts := [339, 217, 172, 145]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
+    exact os_hand (j := 265) (c := 244220) (C := 244958) (cs := [7157908657751982759, 32671816220672, 365917469723852800, 42598400]) (ts := [369, 224, 178, 145]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
   · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
       (coreProgram[266]?).map Fn.name = some "open_stacked__L7")
-    exact os_hand (j := 266) (c := 238190) (C := 238862) (cs := [114649923584, 63812141056, 714682558054400, 2662400]) (ts := [336, 215, 169, 141]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
+    exact os_hand (j := 266) (c := 251242) (C := 251972) (cs := [6211976814143733805, 522749059530752, 45739683715481600, 2662400]) (ts := [365, 228, 175, 141]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
   · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
       (coreProgram[267]?).map Fn.name = some "open_stacked__L8")
-    exact os_hand (j := 267) (c := 253712) (C := 254434) (cs := [3847013064704524288, 66911879619936256, 7607, 21810380800]) (ts := [361, 235, 192, 154]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
+    exact os_hand (j := 267) (c := 266176) (C := 266936) (cs := [12682136550676698206, 9223372036854810629, 486848, 44667659878400]) (ts := [380, 255, 198, 165]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
   · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
       (coreProgram[268]?).map Fn.name = some "open_stacked__L9")
-    exact os_hand (j := 268) (c := 262819) (C := 263557) (cs := [7157908657751982759, 33455939809968128, 7607, 1363148800]) (ts := [369, 234, 192, 150]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
+    exact os_hand (j := 268) (c := 275468) (C := 276230) (cs := [6917529027643844775, 15816641891325182082, 243424, 2791728742400]) (ts := [381, 247, 197, 161]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
   · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
       (coreProgram[269]?).map Fn.name = some "open_stacked__L10")
-    exact os_hand (j := 269) (c := 274586) (C := 275320) (cs := [6401163182865383599, 16727969904984064, 2882303761517117678, 2726297600]) (ts := [367, 233, 187, 151]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
+    exact os_hand (j := 269) (c := 288294) (C := 289052) (cs := [6341068275338349103, 17129441182703681536, 7607, 5583457484800]) (ts := [379, 243, 192, 162]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
   · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
       (coreProgram[270]?).map Fn.name = some "open_stacked__L11")
-    exact os_hand (j := 270) (c := 284243) (C := 284965) (cs := [3847013064704524288, 261374529765376, 5854679515581644800, 10905190400]) (ts := [361, 227, 182, 153]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
+    exact os_hand (j := 270) (c := 298708) (C := 299460) (cs := [12321848580485763403, 13186539708940812575, 486848, 348966092800]) (ts := [376, 248, 198, 158]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
   · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
       (coreProgram[271]?).map Fn.name = some "open_stacked__L12")
-    exact os_hand (j := 271) (c := 297053) (C := 297801) (cs := [7692148163548828756, 13177532509686071341, 121712, 714682558054400]) (ts := [374, 245, 196, 169]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
+    exact os_hand (j := 271) (c := 312753) (C := 313553) (cs := [1448562982912, 71320576, 255248564224, 365917469723852800]) (ts := [400, 266, 217, 178]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
   · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
       (coreProgram[272]?).map Fn.name = some "open_stacked__L13")
-    exact os_hand (j := 272) (c := 304174) (C := 304914) (cs := [14315817315503965518, 7908320945662591041, 973696, 357341279027200]) (ts := [370, 246, 199, 168]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
+    exact os_hand (j := 272) (c := 320608) (C := 321400) (cs := [90535186432, 142641152, 15953035264, 2927339757790822400]) (ts := [396, 267, 213, 181]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
   · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
       (coreProgram[273]?).map Fn.name = some "open_stacked__L14")
-    exact os_hand (j := 273) (c := 311006) (C := 311748) (cs := [10184890557298379399, 15852670688344147018, 121712, 178670639513600]) (ts := [371, 250, 196, 167]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
+    exact os_hand (j := 273) (c := 327919) (C := 328713) (cs := [181070372864, 8915072, 63812141056, 4971973988617027611]) (ts := [397, 263, 215, 184]) (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) (by norm_num) hp
 
 /-! ## The loop -/
 

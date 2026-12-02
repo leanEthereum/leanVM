@@ -166,24 +166,24 @@ theorem lrMain_lastCall {loop : String} {lasts : List String} (hl : loop ∉ las
 
 /-- **`link_rounds`' specializations with their last arms**: `n_tail`, `bits`, the function, its loop, its arms. -/
 def lrlSpecs : List (ℕ × ℕ × String × String × List String) :=
-  [(1, 0, name% «link_rounds__L1_L0», name% «link_rounds__L1_L0_loop0»,
-      [name% «link_rounds_last__L1_L0_L0», name% «link_rounds_last__L1_L0_L1», name% «link_rounds_last__L1_L0_L2»,
-        name% «link_rounds_last__L1_L0_L3»]),
-    (6, 0, name% «link_rounds__L6_L0», name% «link_rounds__L6_L0_loop0»,
-      [name% «link_rounds_last__L6_L0_L0», name% «link_rounds_last__L6_L0_L1», name% «link_rounds_last__L6_L0_L2»,
-        name% «link_rounds_last__L6_L0_L3»]),
-    (7, 0, name% «link_rounds__L7_L0», name% «link_rounds__L7_L0_loop0»,
-      [name% «link_rounds_last__L7_L0_L0», name% «link_rounds_last__L7_L0_L1», name% «link_rounds_last__L7_L0_L2»,
-        name% «link_rounds_last__L7_L0_L3»]),
-    (8, 1, name% «link_rounds__L8_L1», name% «link_rounds__L8_L1_loop0»,
-      [name% «link_rounds_last__L8_L1_L0», name% «link_rounds_last__L8_L1_L1», name% «link_rounds_last__L8_L1_L2»,
-        name% «link_rounds_last__L8_L1_L3»]),
-    (9, 1, name% «link_rounds__L9_L1», name% «link_rounds__L9_L1_loop0»,
-      [name% «link_rounds_last__L9_L1_L0», name% «link_rounds_last__L9_L1_L1», name% «link_rounds_last__L9_L1_L2»,
-        name% «link_rounds_last__L9_L1_L3»]),
-    (10, 1, name% «link_rounds__L10_L1», name% «link_rounds__L10_L1_loop0»,
-      [name% «link_rounds_last__L10_L1_L0», name% «link_rounds_last__L10_L1_L1», name% «link_rounds_last__L10_L1_L2»,
-        name% «link_rounds_last__L10_L1_L3»])]
+  [(1, 1, name% «link_rounds__L1_L1», name% «link_rounds__L1_L1_loop0»,
+      [name% «link_rounds_last__L1_L1_L0», name% «link_rounds_last__L1_L1_L1», name% «link_rounds_last__L1_L1_L2»,
+        name% «link_rounds_last__L1_L1_L3»]),
+    (6, 3, name% «link_rounds__L6_L3», name% «link_rounds__L6_L3_loop0»,
+      [name% «link_rounds_last__L6_L3_L0», name% «link_rounds_last__L6_L3_L1», name% «link_rounds_last__L6_L3_L2»,
+        name% «link_rounds_last__L6_L3_L3»]),
+    (7, 3, name% «link_rounds__L7_L3», name% «link_rounds__L7_L3_loop0»,
+      [name% «link_rounds_last__L7_L3_L0», name% «link_rounds_last__L7_L3_L1», name% «link_rounds_last__L7_L3_L2»,
+        name% «link_rounds_last__L7_L3_L3»]),
+    (8, 4, name% «link_rounds__L8_L4», name% «link_rounds__L8_L4_loop0»,
+      [name% «link_rounds_last__L8_L4_L0», name% «link_rounds_last__L8_L4_L1», name% «link_rounds_last__L8_L4_L2»,
+        name% «link_rounds_last__L8_L4_L3»]),
+    (9, 4, name% «link_rounds__L9_L4», name% «link_rounds__L9_L4_loop0»,
+      [name% «link_rounds_last__L9_L4_L0», name% «link_rounds_last__L9_L4_L1», name% «link_rounds_last__L9_L4_L2»,
+        name% «link_rounds_last__L9_L4_L3»]),
+    (10, 4, name% «link_rounds__L10_L4», name% «link_rounds__L10_L4_loop0»,
+      [name% «link_rounds_last__L10_L4_L0», name% «link_rounds_last__L10_L4_L1», name% «link_rounds_last__L10_L4_L2»,
+        name% «link_rounds_last__L10_L4_L3»])]
 
 /-- **What a specialization's last arms are**: its body's dispatch's, distinct, not its loop nor `main`, each of `k`
 rounds of the template `lrLastBody`, not a loop, called by the specialization only, on the record and cursor's
@@ -207,141 +207,141 @@ end
 public section
 
 set_option maxRecDepth 100000 in
-theorem lrlSpec_L1_L0 : LrlSpec 1 0 name% «link_rounds__L1_L0» name% «link_rounds__L1_L0_loop0»
-    [name% «link_rounds_last__L1_L0_L0», name% «link_rounds_last__L1_L0_L1», name% «link_rounds_last__L1_L0_L2»,
-      name% «link_rounds_last__L1_L0_L3»] := by
-  refine ⟨by decide, by rw [coreProgram_find?_at (j := idx% «link_rounds__L1_L0») rfl, Option.map_some,
-    B1.Link.lrMain_L1_L0_body], by decide, by decide, rfl, by decide, ?_, by decide +kernel, ?_⟩
+theorem lrlSpec_L1_L1 : LrlSpec 1 1 name% «link_rounds__L1_L1» name% «link_rounds__L1_L1_loop0»
+    [name% «link_rounds_last__L1_L1_L0», name% «link_rounds_last__L1_L1_L1», name% «link_rounds_last__L1_L1_L2»,
+      name% «link_rounds_last__L1_L1_L3»] := by
+  refine ⟨by decide, by rw [coreProgram_find?_at (j := idx% «link_rounds__L1_L1») rfl, Option.map_some,
+    B1.Link.lrMain_L1_L1_body], by decide, by decide, rfl, by decide, ?_, by decide +kernel, ?_⟩
   · intro k hk
     simp only [List.length_cons, List.length_nil] at hk
     rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 by omega) with rfl | rfl | rfl | rfl
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L1_L0_L0») rfl, rfl, B1.Link.lrl_L1_L0_L0_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L1_L1_L0») rfl, rfl, B1.Link.lrl_L1_L1_L0_body,
         by decide +kernel⟩
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L1_L0_L1») rfl, rfl, B1.Link.lrl_L1_L0_L1_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L1_L1_L1») rfl, rfl, B1.Link.lrl_L1_L1_L1_body,
         by decide +kernel⟩
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L1_L0_L2») rfl, rfl, B1.Link.lrl_L1_L0_L2_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L1_L1_L2») rfl, rfl, B1.Link.lrl_L1_L1_L2_body,
         by decide +kernel⟩
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L1_L0_L3») rfl, rfl, B1.Link.lrl_L1_L0_L3_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L1_L1_L3») rfl, rfl, B1.Link.lrl_L1_L1_L3_body,
         by decide +kernel⟩
   · intro fM jm hf hj
-    obtain rfl : fM = fn% «link_rounds__L1_L0» :=
-      Option.some.inj (hf.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L1_L0») rfl))
-    obtain rfl : jm = fn_idx% «link_rounds__L1_L0» := Option.some.inj (hj.symm.trans (by decide +kernel))
+    obtain rfl : fM = fn% «link_rounds__L1_L1» :=
+      Option.some.inj (hf.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L1_L1») rfl))
+    obtain rfl : jm = fn_idx% «link_rounds__L1_L1» := Option.some.inj (hj.symm.trans (by decide +kernel))
     decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem lrlSpec_L6_L0 : LrlSpec 6 0 name% «link_rounds__L6_L0» name% «link_rounds__L6_L0_loop0»
-    [name% «link_rounds_last__L6_L0_L0», name% «link_rounds_last__L6_L0_L1», name% «link_rounds_last__L6_L0_L2»,
-      name% «link_rounds_last__L6_L0_L3»] := by
-  refine ⟨by decide, by rw [coreProgram_find?_at (j := idx% «link_rounds__L6_L0») rfl, Option.map_some,
-    B1.Link.lrMain_L6_L0_body], by decide, by decide, rfl, by decide, ?_, by decide +kernel, ?_⟩
+theorem lrlSpec_L6_L3 : LrlSpec 6 3 name% «link_rounds__L6_L3» name% «link_rounds__L6_L3_loop0»
+    [name% «link_rounds_last__L6_L3_L0», name% «link_rounds_last__L6_L3_L1», name% «link_rounds_last__L6_L3_L2»,
+      name% «link_rounds_last__L6_L3_L3»] := by
+  refine ⟨by decide, by rw [coreProgram_find?_at (j := idx% «link_rounds__L6_L3») rfl, Option.map_some,
+    B1.Link.lrMain_L6_L3_body], by decide, by decide, rfl, by decide, ?_, by decide +kernel, ?_⟩
   · intro k hk
     simp only [List.length_cons, List.length_nil] at hk
     rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 by omega) with rfl | rfl | rfl | rfl
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L6_L0_L0») rfl, rfl, B1.Link.lrl_L6_L0_L0_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L6_L3_L0») rfl, rfl, B1.Link.lrl_L6_L3_L0_body,
         by decide +kernel⟩
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L6_L0_L1») rfl, rfl, B1.Link.lrl_L6_L0_L1_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L6_L3_L1») rfl, rfl, B1.Link.lrl_L6_L3_L1_body,
         by decide +kernel⟩
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L6_L0_L2») rfl, rfl, B1.Link.lrl_L6_L0_L2_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L6_L3_L2») rfl, rfl, B1.Link.lrl_L6_L3_L2_body,
         by decide +kernel⟩
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L6_L0_L3») rfl, rfl, B1.Link.lrl_L6_L0_L3_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L6_L3_L3») rfl, rfl, B1.Link.lrl_L6_L3_L3_body,
         by decide +kernel⟩
   · intro fM jm hf hj
-    obtain rfl : fM = fn% «link_rounds__L6_L0» :=
-      Option.some.inj (hf.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L6_L0») rfl))
-    obtain rfl : jm = fn_idx% «link_rounds__L6_L0» := Option.some.inj (hj.symm.trans (by decide +kernel))
+    obtain rfl : fM = fn% «link_rounds__L6_L3» :=
+      Option.some.inj (hf.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L6_L3») rfl))
+    obtain rfl : jm = fn_idx% «link_rounds__L6_L3» := Option.some.inj (hj.symm.trans (by decide +kernel))
     decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem lrlSpec_L7_L0 : LrlSpec 7 0 name% «link_rounds__L7_L0» name% «link_rounds__L7_L0_loop0»
-    [name% «link_rounds_last__L7_L0_L0», name% «link_rounds_last__L7_L0_L1», name% «link_rounds_last__L7_L0_L2»,
-      name% «link_rounds_last__L7_L0_L3»] := by
-  refine ⟨by decide, by rw [coreProgram_find?_at (j := idx% «link_rounds__L7_L0») rfl, Option.map_some,
-    B1.Link.lrMain_L7_L0_body], by decide, by decide, rfl, by decide, ?_, by decide +kernel, ?_⟩
+theorem lrlSpec_L7_L3 : LrlSpec 7 3 name% «link_rounds__L7_L3» name% «link_rounds__L7_L3_loop0»
+    [name% «link_rounds_last__L7_L3_L0», name% «link_rounds_last__L7_L3_L1», name% «link_rounds_last__L7_L3_L2»,
+      name% «link_rounds_last__L7_L3_L3»] := by
+  refine ⟨by decide, by rw [coreProgram_find?_at (j := idx% «link_rounds__L7_L3») rfl, Option.map_some,
+    B1.Link.lrMain_L7_L3_body], by decide, by decide, rfl, by decide, ?_, by decide +kernel, ?_⟩
   · intro k hk
     simp only [List.length_cons, List.length_nil] at hk
     rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 by omega) with rfl | rfl | rfl | rfl
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L7_L0_L0») rfl, rfl, B1.Link.lrl_L7_L0_L0_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L7_L3_L0») rfl, rfl, B1.Link.lrl_L7_L3_L0_body,
         by decide +kernel⟩
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L7_L0_L1») rfl, rfl, B1.Link.lrl_L7_L0_L1_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L7_L3_L1») rfl, rfl, B1.Link.lrl_L7_L3_L1_body,
         by decide +kernel⟩
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L7_L0_L2») rfl, rfl, B1.Link.lrl_L7_L0_L2_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L7_L3_L2») rfl, rfl, B1.Link.lrl_L7_L3_L2_body,
         by decide +kernel⟩
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L7_L0_L3») rfl, rfl, B1.Link.lrl_L7_L0_L3_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L7_L3_L3») rfl, rfl, B1.Link.lrl_L7_L3_L3_body,
         by decide +kernel⟩
   · intro fM jm hf hj
-    obtain rfl : fM = fn% «link_rounds__L7_L0» :=
-      Option.some.inj (hf.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L7_L0») rfl))
-    obtain rfl : jm = fn_idx% «link_rounds__L7_L0» := Option.some.inj (hj.symm.trans (by decide +kernel))
+    obtain rfl : fM = fn% «link_rounds__L7_L3» :=
+      Option.some.inj (hf.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L7_L3») rfl))
+    obtain rfl : jm = fn_idx% «link_rounds__L7_L3» := Option.some.inj (hj.symm.trans (by decide +kernel))
     decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem lrlSpec_L8_L1 : LrlSpec 8 1 name% «link_rounds__L8_L1» name% «link_rounds__L8_L1_loop0»
-    [name% «link_rounds_last__L8_L1_L0», name% «link_rounds_last__L8_L1_L1», name% «link_rounds_last__L8_L1_L2»,
-      name% «link_rounds_last__L8_L1_L3»] := by
-  refine ⟨by decide, by rw [coreProgram_find?_at (j := idx% «link_rounds__L8_L1») rfl, Option.map_some,
-    B1.Link.lrMain_L8_L1_body], by decide, by decide, rfl, by decide, ?_, by decide +kernel, ?_⟩
+theorem lrlSpec_L8_L4 : LrlSpec 8 4 name% «link_rounds__L8_L4» name% «link_rounds__L8_L4_loop0»
+    [name% «link_rounds_last__L8_L4_L0», name% «link_rounds_last__L8_L4_L1», name% «link_rounds_last__L8_L4_L2»,
+      name% «link_rounds_last__L8_L4_L3»] := by
+  refine ⟨by decide, by rw [coreProgram_find?_at (j := idx% «link_rounds__L8_L4») rfl, Option.map_some,
+    B1.Link.lrMain_L8_L4_body], by decide, by decide, rfl, by decide, ?_, by decide +kernel, ?_⟩
   · intro k hk
     simp only [List.length_cons, List.length_nil] at hk
     rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 by omega) with rfl | rfl | rfl | rfl
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L8_L1_L0») rfl, rfl, B1.Link.lrl_L8_L1_L0_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L8_L4_L0») rfl, rfl, B1.Link.lrl_L8_L4_L0_body,
         by decide +kernel⟩
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L8_L1_L1») rfl, rfl, B1.Link.lrl_L8_L1_L1_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L8_L4_L1») rfl, rfl, B1.Link.lrl_L8_L4_L1_body,
         by decide +kernel⟩
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L8_L1_L2») rfl, rfl, B1.Link.lrl_L8_L1_L2_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L8_L4_L2») rfl, rfl, B1.Link.lrl_L8_L4_L2_body,
         by decide +kernel⟩
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L8_L1_L3») rfl, rfl, B1.Link.lrl_L8_L1_L3_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L8_L4_L3») rfl, rfl, B1.Link.lrl_L8_L4_L3_body,
         by decide +kernel⟩
   · intro fM jm hf hj
-    obtain rfl : fM = fn% «link_rounds__L8_L1» :=
-      Option.some.inj (hf.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L8_L1») rfl))
-    obtain rfl : jm = fn_idx% «link_rounds__L8_L1» := Option.some.inj (hj.symm.trans (by decide +kernel))
+    obtain rfl : fM = fn% «link_rounds__L8_L4» :=
+      Option.some.inj (hf.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L8_L4») rfl))
+    obtain rfl : jm = fn_idx% «link_rounds__L8_L4» := Option.some.inj (hj.symm.trans (by decide +kernel))
     decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem lrlSpec_L9_L1 : LrlSpec 9 1 name% «link_rounds__L9_L1» name% «link_rounds__L9_L1_loop0»
-    [name% «link_rounds_last__L9_L1_L0», name% «link_rounds_last__L9_L1_L1», name% «link_rounds_last__L9_L1_L2»,
-      name% «link_rounds_last__L9_L1_L3»] := by
-  refine ⟨by decide, by rw [coreProgram_find?_at (j := idx% «link_rounds__L9_L1») rfl, Option.map_some,
-    B1.Link.lrMain_L9_L1_body], by decide, by decide, rfl, by decide, ?_, by decide +kernel, ?_⟩
+theorem lrlSpec_L9_L4 : LrlSpec 9 4 name% «link_rounds__L9_L4» name% «link_rounds__L9_L4_loop0»
+    [name% «link_rounds_last__L9_L4_L0», name% «link_rounds_last__L9_L4_L1», name% «link_rounds_last__L9_L4_L2»,
+      name% «link_rounds_last__L9_L4_L3»] := by
+  refine ⟨by decide, by rw [coreProgram_find?_at (j := idx% «link_rounds__L9_L4») rfl, Option.map_some,
+    B1.Link.lrMain_L9_L4_body], by decide, by decide, rfl, by decide, ?_, by decide +kernel, ?_⟩
   · intro k hk
     simp only [List.length_cons, List.length_nil] at hk
     rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 by omega) with rfl | rfl | rfl | rfl
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L9_L1_L0») rfl, rfl, B1.Link.lrl_L9_L1_L0_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L9_L4_L0») rfl, rfl, B1.Link.lrl_L9_L4_L0_body,
         by decide +kernel⟩
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L9_L1_L1») rfl, rfl, B1.Link.lrl_L9_L1_L1_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L9_L4_L1») rfl, rfl, B1.Link.lrl_L9_L4_L1_body,
         by decide +kernel⟩
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L9_L1_L2») rfl, rfl, B1.Link.lrl_L9_L1_L2_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L9_L4_L2») rfl, rfl, B1.Link.lrl_L9_L4_L2_body,
         by decide +kernel⟩
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L9_L1_L3») rfl, rfl, B1.Link.lrl_L9_L1_L3_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L9_L4_L3») rfl, rfl, B1.Link.lrl_L9_L4_L3_body,
         by decide +kernel⟩
   · intro fM jm hf hj
-    obtain rfl : fM = fn% «link_rounds__L9_L1» :=
-      Option.some.inj (hf.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L9_L1») rfl))
-    obtain rfl : jm = fn_idx% «link_rounds__L9_L1» := Option.some.inj (hj.symm.trans (by decide +kernel))
+    obtain rfl : fM = fn% «link_rounds__L9_L4» :=
+      Option.some.inj (hf.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L9_L4») rfl))
+    obtain rfl : jm = fn_idx% «link_rounds__L9_L4» := Option.some.inj (hj.symm.trans (by decide +kernel))
     decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem lrlSpec_L10_L1 : LrlSpec 10 1 name% «link_rounds__L10_L1» name% «link_rounds__L10_L1_loop0»
-    [name% «link_rounds_last__L10_L1_L0», name% «link_rounds_last__L10_L1_L1», name% «link_rounds_last__L10_L1_L2»,
-      name% «link_rounds_last__L10_L1_L3»] := by
-  refine ⟨by decide, by rw [coreProgram_find?_at (j := idx% «link_rounds__L10_L1») rfl, Option.map_some,
-    B1.Link.lrMain_L10_L1_body], by decide, by decide, rfl, by decide, ?_, by decide +kernel, ?_⟩
+theorem lrlSpec_L10_L4 : LrlSpec 10 4 name% «link_rounds__L10_L4» name% «link_rounds__L10_L4_loop0»
+    [name% «link_rounds_last__L10_L4_L0», name% «link_rounds_last__L10_L4_L1», name% «link_rounds_last__L10_L4_L2»,
+      name% «link_rounds_last__L10_L4_L3»] := by
+  refine ⟨by decide, by rw [coreProgram_find?_at (j := idx% «link_rounds__L10_L4») rfl, Option.map_some,
+    B1.Link.lrMain_L10_L4_body], by decide, by decide, rfl, by decide, ?_, by decide +kernel, ?_⟩
   · intro k hk
     simp only [List.length_cons, List.length_nil] at hk
     rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 by omega) with rfl | rfl | rfl | rfl
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L10_L1_L0») rfl, rfl, B1.Link.lrl_L10_L1_L0_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L10_L4_L0») rfl, rfl, B1.Link.lrl_L10_L4_L0_body,
         by decide +kernel⟩
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L10_L1_L1») rfl, rfl, B1.Link.lrl_L10_L1_L1_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L10_L4_L1») rfl, rfl, B1.Link.lrl_L10_L4_L1_body,
         by decide +kernel⟩
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L10_L1_L2») rfl, rfl, B1.Link.lrl_L10_L1_L2_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L10_L4_L2») rfl, rfl, B1.Link.lrl_L10_L4_L2_body,
         by decide +kernel⟩
-    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L10_L1_L3») rfl, rfl, B1.Link.lrl_L10_L1_L3_body,
+    · exact ⟨_, coreProgram_find?_at (j := idx% «link_rounds_last__L10_L4_L3») rfl, rfl, B1.Link.lrl_L10_L4_L3_body,
         by decide +kernel⟩
   · intro fM jm hf hj
-    obtain rfl : fM = fn% «link_rounds__L10_L1» :=
-      Option.some.inj (hf.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L10_L1») rfl))
-    obtain rfl : jm = fn_idx% «link_rounds__L10_L1» := Option.some.inj (hj.symm.trans (by decide +kernel))
+    obtain rfl : fM = fn% «link_rounds__L10_L4» :=
+      Option.some.inj (hf.symm.trans (coreProgram_find?_at (j := idx% «link_rounds__L10_L4») rfl))
+    obtain rfl : jm = fn_idx% «link_rounds__L10_L4» := Option.some.inj (hj.symm.trans (by decide +kernel))
     decide +kernel
 
 theorem lrlSpec_all {nt bits : ℕ} {main loop : String} {lasts : List String}
@@ -349,12 +349,12 @@ theorem lrlSpec_all {nt bits : ℕ} {main loop : String} {lasts : List String}
   simp only [lrlSpecs, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at h
   rcases h with ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ |
     ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩
-  · exact lrlSpec_L1_L0
-  · exact lrlSpec_L6_L0
-  · exact lrlSpec_L7_L0
-  · exact lrlSpec_L8_L1
-  · exact lrlSpec_L9_L1
-  · exact lrlSpec_L10_L1
+  · exact lrlSpec_L1_L1
+  · exact lrlSpec_L6_L3
+  · exact lrlSpec_L7_L3
+  · exact lrlSpec_L8_L4
+  · exact lrlSpec_L9_L4
+  · exact lrlSpec_L10_L4
 
 end
 
@@ -366,17 +366,17 @@ theorem retSpecs_lrl {p : String × ℕ} (hp : p ∈ CoreMode.Own.link_rounds.re
     ∃ nt bits loop lasts, (nt, bits, p.1, loop, lasts) ∈ lrlSpecs ∧ lrW nt bits = p.2 := by
   simp only [CoreMode.Own.link_rounds.retSpecs, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
-  · exact ⟨1, 0, name% «link_rounds__L1_L0_loop0», [name% «link_rounds_last__L1_L0_L0», name% «link_rounds_last__L1_L0_L1», name% «link_rounds_last__L1_L0_L2», name% «link_rounds_last__L1_L0_L3»],
+  · exact ⟨1, 1, name% «link_rounds__L1_L1_loop0», [name% «link_rounds_last__L1_L1_L0», name% «link_rounds_last__L1_L1_L1», name% «link_rounds_last__L1_L1_L2», name% «link_rounds_last__L1_L1_L3»],
       by unfold lrlSpecs; simp, rfl⟩
-  · exact ⟨6, 0, name% «link_rounds__L6_L0_loop0», [name% «link_rounds_last__L6_L0_L0», name% «link_rounds_last__L6_L0_L1», name% «link_rounds_last__L6_L0_L2», name% «link_rounds_last__L6_L0_L3»],
+  · exact ⟨6, 3, name% «link_rounds__L6_L3_loop0», [name% «link_rounds_last__L6_L3_L0», name% «link_rounds_last__L6_L3_L1», name% «link_rounds_last__L6_L3_L2», name% «link_rounds_last__L6_L3_L3»],
       by unfold lrlSpecs; simp, rfl⟩
-  · exact ⟨7, 0, name% «link_rounds__L7_L0_loop0», [name% «link_rounds_last__L7_L0_L0», name% «link_rounds_last__L7_L0_L1», name% «link_rounds_last__L7_L0_L2», name% «link_rounds_last__L7_L0_L3»],
+  · exact ⟨7, 3, name% «link_rounds__L7_L3_loop0», [name% «link_rounds_last__L7_L3_L0», name% «link_rounds_last__L7_L3_L1», name% «link_rounds_last__L7_L3_L2», name% «link_rounds_last__L7_L3_L3»],
       by unfold lrlSpecs; simp, rfl⟩
-  · exact ⟨8, 1, name% «link_rounds__L8_L1_loop0», [name% «link_rounds_last__L8_L1_L0», name% «link_rounds_last__L8_L1_L1», name% «link_rounds_last__L8_L1_L2», name% «link_rounds_last__L8_L1_L3»],
+  · exact ⟨8, 4, name% «link_rounds__L8_L4_loop0», [name% «link_rounds_last__L8_L4_L0», name% «link_rounds_last__L8_L4_L1», name% «link_rounds_last__L8_L4_L2», name% «link_rounds_last__L8_L4_L3»],
       by unfold lrlSpecs; simp, rfl⟩
-  · exact ⟨9, 1, name% «link_rounds__L9_L1_loop0», [name% «link_rounds_last__L9_L1_L0», name% «link_rounds_last__L9_L1_L1», name% «link_rounds_last__L9_L1_L2», name% «link_rounds_last__L9_L1_L3»],
+  · exact ⟨9, 4, name% «link_rounds__L9_L4_loop0», [name% «link_rounds_last__L9_L4_L0», name% «link_rounds_last__L9_L4_L1», name% «link_rounds_last__L9_L4_L2», name% «link_rounds_last__L9_L4_L3»],
       by unfold lrlSpecs; simp, rfl⟩
-  · exact ⟨10, 1, name% «link_rounds__L10_L1_loop0», [name% «link_rounds_last__L10_L1_L0», name% «link_rounds_last__L10_L1_L1», name% «link_rounds_last__L10_L1_L2», name% «link_rounds_last__L10_L1_L3»],
+  · exact ⟨10, 4, name% «link_rounds__L10_L4_loop0», [name% «link_rounds_last__L10_L4_L0», name% «link_rounds_last__L10_L4_L1», name% «link_rounds_last__L10_L4_L2», name% «link_rounds_last__L10_L4_L3»],
       by unfold lrlSpecs; simp, rfl⟩
 
 end
@@ -595,95 +595,95 @@ theorem stLoops_okA {al : String → Bool} {D : Ref → RefD} : ∀ c ∈ stLoop
   simp only [stLoops, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl
-  · exact lrl_stOk (nt := 1) (bits := 0) (main := name% «link_rounds__L1_L0»)
-      (loop := name% «link_rounds__L1_L0_loop0»)
-      (lasts := [name% «link_rounds_last__L1_L0_L0», name% «link_rounds_last__L1_L0_L1»,
-        name% «link_rounds_last__L1_L0_L2», name% «link_rounds_last__L1_L0_L3»])
+  · exact lrl_stOk (nt := 1) (bits := 1) (main := name% «link_rounds__L1_L1»)
+      (loop := name% «link_rounds__L1_L1_loop0»)
+      (lasts := [name% «link_rounds_last__L1_L1_L0», name% «link_rounds_last__L1_L1_L1»,
+        name% «link_rounds_last__L1_L1_L2», name% «link_rounds_last__L1_L1_L3»])
       (by decide) (k := 1) (by decide) rfl rfl rfl
-  · exact lrl_stOk (nt := 1) (bits := 0) (main := name% «link_rounds__L1_L0»)
-      (loop := name% «link_rounds__L1_L0_loop0»)
-      (lasts := [name% «link_rounds_last__L1_L0_L0», name% «link_rounds_last__L1_L0_L1»,
-        name% «link_rounds_last__L1_L0_L2», name% «link_rounds_last__L1_L0_L3»])
+  · exact lrl_stOk (nt := 1) (bits := 1) (main := name% «link_rounds__L1_L1»)
+      (loop := name% «link_rounds__L1_L1_loop0»)
+      (lasts := [name% «link_rounds_last__L1_L1_L0», name% «link_rounds_last__L1_L1_L1»,
+        name% «link_rounds_last__L1_L1_L2», name% «link_rounds_last__L1_L1_L3»])
       (by decide) (k := 2) (by decide) rfl rfl rfl
-  · exact lrl_stOk (nt := 1) (bits := 0) (main := name% «link_rounds__L1_L0»)
-      (loop := name% «link_rounds__L1_L0_loop0»)
-      (lasts := [name% «link_rounds_last__L1_L0_L0», name% «link_rounds_last__L1_L0_L1»,
-        name% «link_rounds_last__L1_L0_L2», name% «link_rounds_last__L1_L0_L3»])
+  · exact lrl_stOk (nt := 1) (bits := 1) (main := name% «link_rounds__L1_L1»)
+      (loop := name% «link_rounds__L1_L1_loop0»)
+      (lasts := [name% «link_rounds_last__L1_L1_L0», name% «link_rounds_last__L1_L1_L1»,
+        name% «link_rounds_last__L1_L1_L2», name% «link_rounds_last__L1_L1_L3»])
       (by decide) (k := 3) (by decide) rfl rfl rfl
-  · exact lrl_stOk (nt := 6) (bits := 0) (main := name% «link_rounds__L6_L0»)
-      (loop := name% «link_rounds__L6_L0_loop0»)
-      (lasts := [name% «link_rounds_last__L6_L0_L0», name% «link_rounds_last__L6_L0_L1»,
-        name% «link_rounds_last__L6_L0_L2», name% «link_rounds_last__L6_L0_L3»])
+  · exact lrl_stOk (nt := 6) (bits := 3) (main := name% «link_rounds__L6_L3»)
+      (loop := name% «link_rounds__L6_L3_loop0»)
+      (lasts := [name% «link_rounds_last__L6_L3_L0», name% «link_rounds_last__L6_L3_L1»,
+        name% «link_rounds_last__L6_L3_L2», name% «link_rounds_last__L6_L3_L3»])
       (by decide) (k := 1) (by decide) rfl rfl rfl
-  · exact lrl_stOk (nt := 6) (bits := 0) (main := name% «link_rounds__L6_L0»)
-      (loop := name% «link_rounds__L6_L0_loop0»)
-      (lasts := [name% «link_rounds_last__L6_L0_L0», name% «link_rounds_last__L6_L0_L1»,
-        name% «link_rounds_last__L6_L0_L2», name% «link_rounds_last__L6_L0_L3»])
+  · exact lrl_stOk (nt := 6) (bits := 3) (main := name% «link_rounds__L6_L3»)
+      (loop := name% «link_rounds__L6_L3_loop0»)
+      (lasts := [name% «link_rounds_last__L6_L3_L0», name% «link_rounds_last__L6_L3_L1»,
+        name% «link_rounds_last__L6_L3_L2», name% «link_rounds_last__L6_L3_L3»])
       (by decide) (k := 2) (by decide) rfl rfl rfl
-  · exact lrl_stOk (nt := 6) (bits := 0) (main := name% «link_rounds__L6_L0»)
-      (loop := name% «link_rounds__L6_L0_loop0»)
-      (lasts := [name% «link_rounds_last__L6_L0_L0», name% «link_rounds_last__L6_L0_L1»,
-        name% «link_rounds_last__L6_L0_L2», name% «link_rounds_last__L6_L0_L3»])
+  · exact lrl_stOk (nt := 6) (bits := 3) (main := name% «link_rounds__L6_L3»)
+      (loop := name% «link_rounds__L6_L3_loop0»)
+      (lasts := [name% «link_rounds_last__L6_L3_L0», name% «link_rounds_last__L6_L3_L1»,
+        name% «link_rounds_last__L6_L3_L2», name% «link_rounds_last__L6_L3_L3»])
       (by decide) (k := 3) (by decide) rfl rfl rfl
-  · exact lrl_stOk (nt := 7) (bits := 0) (main := name% «link_rounds__L7_L0»)
-      (loop := name% «link_rounds__L7_L0_loop0»)
-      (lasts := [name% «link_rounds_last__L7_L0_L0», name% «link_rounds_last__L7_L0_L1»,
-        name% «link_rounds_last__L7_L0_L2», name% «link_rounds_last__L7_L0_L3»])
+  · exact lrl_stOk (nt := 7) (bits := 3) (main := name% «link_rounds__L7_L3»)
+      (loop := name% «link_rounds__L7_L3_loop0»)
+      (lasts := [name% «link_rounds_last__L7_L3_L0», name% «link_rounds_last__L7_L3_L1»,
+        name% «link_rounds_last__L7_L3_L2», name% «link_rounds_last__L7_L3_L3»])
       (by decide) (k := 1) (by decide) rfl rfl rfl
-  · exact lrl_stOk (nt := 7) (bits := 0) (main := name% «link_rounds__L7_L0»)
-      (loop := name% «link_rounds__L7_L0_loop0»)
-      (lasts := [name% «link_rounds_last__L7_L0_L0», name% «link_rounds_last__L7_L0_L1»,
-        name% «link_rounds_last__L7_L0_L2», name% «link_rounds_last__L7_L0_L3»])
+  · exact lrl_stOk (nt := 7) (bits := 3) (main := name% «link_rounds__L7_L3»)
+      (loop := name% «link_rounds__L7_L3_loop0»)
+      (lasts := [name% «link_rounds_last__L7_L3_L0», name% «link_rounds_last__L7_L3_L1»,
+        name% «link_rounds_last__L7_L3_L2», name% «link_rounds_last__L7_L3_L3»])
       (by decide) (k := 2) (by decide) rfl rfl rfl
-  · exact lrl_stOk (nt := 7) (bits := 0) (main := name% «link_rounds__L7_L0»)
-      (loop := name% «link_rounds__L7_L0_loop0»)
-      (lasts := [name% «link_rounds_last__L7_L0_L0», name% «link_rounds_last__L7_L0_L1»,
-        name% «link_rounds_last__L7_L0_L2», name% «link_rounds_last__L7_L0_L3»])
+  · exact lrl_stOk (nt := 7) (bits := 3) (main := name% «link_rounds__L7_L3»)
+      (loop := name% «link_rounds__L7_L3_loop0»)
+      (lasts := [name% «link_rounds_last__L7_L3_L0», name% «link_rounds_last__L7_L3_L1»,
+        name% «link_rounds_last__L7_L3_L2», name% «link_rounds_last__L7_L3_L3»])
       (by decide) (k := 3) (by decide) rfl rfl rfl
-  · exact lrl_stOk (nt := 8) (bits := 1) (main := name% «link_rounds__L8_L1»)
-      (loop := name% «link_rounds__L8_L1_loop0»)
-      (lasts := [name% «link_rounds_last__L8_L1_L0», name% «link_rounds_last__L8_L1_L1»,
-        name% «link_rounds_last__L8_L1_L2», name% «link_rounds_last__L8_L1_L3»])
+  · exact lrl_stOk (nt := 8) (bits := 4) (main := name% «link_rounds__L8_L4»)
+      (loop := name% «link_rounds__L8_L4_loop0»)
+      (lasts := [name% «link_rounds_last__L8_L4_L0», name% «link_rounds_last__L8_L4_L1»,
+        name% «link_rounds_last__L8_L4_L2», name% «link_rounds_last__L8_L4_L3»])
       (by decide) (k := 1) (by decide) rfl rfl rfl
-  · exact lrl_stOk (nt := 8) (bits := 1) (main := name% «link_rounds__L8_L1»)
-      (loop := name% «link_rounds__L8_L1_loop0»)
-      (lasts := [name% «link_rounds_last__L8_L1_L0», name% «link_rounds_last__L8_L1_L1»,
-        name% «link_rounds_last__L8_L1_L2», name% «link_rounds_last__L8_L1_L3»])
+  · exact lrl_stOk (nt := 8) (bits := 4) (main := name% «link_rounds__L8_L4»)
+      (loop := name% «link_rounds__L8_L4_loop0»)
+      (lasts := [name% «link_rounds_last__L8_L4_L0», name% «link_rounds_last__L8_L4_L1»,
+        name% «link_rounds_last__L8_L4_L2», name% «link_rounds_last__L8_L4_L3»])
       (by decide) (k := 2) (by decide) rfl rfl rfl
-  · exact lrl_stOk (nt := 8) (bits := 1) (main := name% «link_rounds__L8_L1»)
-      (loop := name% «link_rounds__L8_L1_loop0»)
-      (lasts := [name% «link_rounds_last__L8_L1_L0», name% «link_rounds_last__L8_L1_L1»,
-        name% «link_rounds_last__L8_L1_L2», name% «link_rounds_last__L8_L1_L3»])
+  · exact lrl_stOk (nt := 8) (bits := 4) (main := name% «link_rounds__L8_L4»)
+      (loop := name% «link_rounds__L8_L4_loop0»)
+      (lasts := [name% «link_rounds_last__L8_L4_L0», name% «link_rounds_last__L8_L4_L1»,
+        name% «link_rounds_last__L8_L4_L2», name% «link_rounds_last__L8_L4_L3»])
       (by decide) (k := 3) (by decide) rfl rfl rfl
-  · exact lrl_stOk (nt := 9) (bits := 1) (main := name% «link_rounds__L9_L1»)
-      (loop := name% «link_rounds__L9_L1_loop0»)
-      (lasts := [name% «link_rounds_last__L9_L1_L0», name% «link_rounds_last__L9_L1_L1»,
-        name% «link_rounds_last__L9_L1_L2», name% «link_rounds_last__L9_L1_L3»])
+  · exact lrl_stOk (nt := 9) (bits := 4) (main := name% «link_rounds__L9_L4»)
+      (loop := name% «link_rounds__L9_L4_loop0»)
+      (lasts := [name% «link_rounds_last__L9_L4_L0», name% «link_rounds_last__L9_L4_L1»,
+        name% «link_rounds_last__L9_L4_L2», name% «link_rounds_last__L9_L4_L3»])
       (by decide) (k := 1) (by decide) rfl rfl rfl
-  · exact lrl_stOk (nt := 9) (bits := 1) (main := name% «link_rounds__L9_L1»)
-      (loop := name% «link_rounds__L9_L1_loop0»)
-      (lasts := [name% «link_rounds_last__L9_L1_L0», name% «link_rounds_last__L9_L1_L1»,
-        name% «link_rounds_last__L9_L1_L2», name% «link_rounds_last__L9_L1_L3»])
+  · exact lrl_stOk (nt := 9) (bits := 4) (main := name% «link_rounds__L9_L4»)
+      (loop := name% «link_rounds__L9_L4_loop0»)
+      (lasts := [name% «link_rounds_last__L9_L4_L0», name% «link_rounds_last__L9_L4_L1»,
+        name% «link_rounds_last__L9_L4_L2», name% «link_rounds_last__L9_L4_L3»])
       (by decide) (k := 2) (by decide) rfl rfl rfl
-  · exact lrl_stOk (nt := 9) (bits := 1) (main := name% «link_rounds__L9_L1»)
-      (loop := name% «link_rounds__L9_L1_loop0»)
-      (lasts := [name% «link_rounds_last__L9_L1_L0», name% «link_rounds_last__L9_L1_L1»,
-        name% «link_rounds_last__L9_L1_L2», name% «link_rounds_last__L9_L1_L3»])
+  · exact lrl_stOk (nt := 9) (bits := 4) (main := name% «link_rounds__L9_L4»)
+      (loop := name% «link_rounds__L9_L4_loop0»)
+      (lasts := [name% «link_rounds_last__L9_L4_L0», name% «link_rounds_last__L9_L4_L1»,
+        name% «link_rounds_last__L9_L4_L2», name% «link_rounds_last__L9_L4_L3»])
       (by decide) (k := 3) (by decide) rfl rfl rfl
-  · exact lrl_stOk (nt := 10) (bits := 1) (main := name% «link_rounds__L10_L1»)
-      (loop := name% «link_rounds__L10_L1_loop0»)
-      (lasts := [name% «link_rounds_last__L10_L1_L0», name% «link_rounds_last__L10_L1_L1»,
-        name% «link_rounds_last__L10_L1_L2», name% «link_rounds_last__L10_L1_L3»])
+  · exact lrl_stOk (nt := 10) (bits := 4) (main := name% «link_rounds__L10_L4»)
+      (loop := name% «link_rounds__L10_L4_loop0»)
+      (lasts := [name% «link_rounds_last__L10_L4_L0», name% «link_rounds_last__L10_L4_L1»,
+        name% «link_rounds_last__L10_L4_L2», name% «link_rounds_last__L10_L4_L3»])
       (by decide) (k := 1) (by decide) rfl rfl rfl
-  · exact lrl_stOk (nt := 10) (bits := 1) (main := name% «link_rounds__L10_L1»)
-      (loop := name% «link_rounds__L10_L1_loop0»)
-      (lasts := [name% «link_rounds_last__L10_L1_L0», name% «link_rounds_last__L10_L1_L1»,
-        name% «link_rounds_last__L10_L1_L2», name% «link_rounds_last__L10_L1_L3»])
+  · exact lrl_stOk (nt := 10) (bits := 4) (main := name% «link_rounds__L10_L4»)
+      (loop := name% «link_rounds__L10_L4_loop0»)
+      (lasts := [name% «link_rounds_last__L10_L4_L0», name% «link_rounds_last__L10_L4_L1»,
+        name% «link_rounds_last__L10_L4_L2», name% «link_rounds_last__L10_L4_L3»])
       (by decide) (k := 2) (by decide) rfl rfl rfl
-  · exact lrl_stOk (nt := 10) (bits := 1) (main := name% «link_rounds__L10_L1»)
-      (loop := name% «link_rounds__L10_L1_loop0»)
-      (lasts := [name% «link_rounds_last__L10_L1_L0», name% «link_rounds_last__L10_L1_L1»,
-        name% «link_rounds_last__L10_L1_L2», name% «link_rounds_last__L10_L1_L3»])
+  · exact lrl_stOk (nt := 10) (bits := 4) (main := name% «link_rounds__L10_L4»)
+      (loop := name% «link_rounds__L10_L4_loop0»)
+      (lasts := [name% «link_rounds_last__L10_L4_L0», name% «link_rounds_last__L10_L4_L1»,
+        name% «link_rounds_last__L10_L4_L2», name% «link_rounds_last__L10_L4_L3»])
       (by decide) (k := 3) (by decide) rfl rfl rfl
 
 end

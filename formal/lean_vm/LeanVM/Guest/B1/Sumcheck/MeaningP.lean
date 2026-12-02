@@ -9,24 +9,24 @@ module
 
 public import LeanVM.Guest.B1.Common.Sponge
 public import LeanVM.Guest.GuestConst
+public import LeanVM.Guest.ExpTables
 
 /-!
 # Sumcheck rounds: meanings (TRIAGE G #30-32)
 
 For each function of the guest (`lean_ethereum.py`, G below) its meaning on its argument and
-return words, the Fiat-Shamir sponge as the guest carries it (`Fs`, `B1/Common/Sponge.lean`), and
-`…_SpecP P`, the statement that its relation in the program `P` is that meaning (`…_Spec` at
-`coreProgram`, `Meaning.lean`, proved as `…_holds`).
+return words, the Fiat-Shamir sponge as the guest carries it (`Fs`, `B1/Common/Sponge.lean`); that
+its relation in `coreProgram` implies that meaning is proved in `Batch.lean`.
 
 | function | meaning |
 | --- | --- |
-| `sumcheck_round4` (inlined) | one plain round of `sumcheck _ 4 [none]` (`sumcheckRoundPoly 4 claim none`, a sample), the sponge in a round record |
 | `batch_sumcheck__L25` | `Node.batchRounds`, 25 rounds |
 
-Each round's `fs_grind_squeeze` grinds `ROUND3_GRIND_BITS`, `ROUND5_GRIND_BITS`,
-`ROUND2_GRIND_BITS` bits, all zero as deployed (`grindingBits` of a degree at most `8`): its
-challenge is a plain squeeze (`Fs.grindSqueeze`), and the window table `tabs` each takes is
-not read.
+Each round's `fs_grind_squeeze` grinds `ROUND2_GRIND_BITS = grindingBits 2 = 1` bit: its nonce is
+the round's third word, `grind_check` inlined reads the window table `tabs`, and the challenge is
+the nonce's permutation's (`Fs.grindSqueeze`). Its soundness (`batch_sumcheck_sound`,
+`Batch.lean`) reads the proof of work from `grind_check`'s soundness on a memory image
+(`Link.GcSound1`).
 
 A round record (`ROUND_FS = 0`, `ROUND_CURSOR = 5`, `ROUND_CLAIM = 6`, `ROUND_SLOTS = 7`) holds a
 sponge's five capacity cells, a stream cursor and a claim in consecutive words (`fs_load`,
@@ -43,22 +43,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- A record's five capacity cells, its fields `stride` words apart from offset `off`. -/
 def CapAt (rd : Reader) (rec : E) (off stride : ℕ) (cap : List E) : Prop :=
   cap.length = 5 ∧ ∀ j (hj : j < cap.length), LoadHolds rd rec (off + j * stride) cap[j]
-
-/-! ## `sumcheck_round4` (TRIAGE #30) -/
-
-/-- **`sumcheck_round4(rd, msg_cursor, claim, tabs)`**: the record at `rd` carries the sponge's
-capacity; the three stream words at the cursor are the round polynomial's
-`c0, c2, c3` (`sumcheckRoundPoly 4 claim none`: `c1 = claim + c2 + c3`), absorbed, then the
-challenge `y` squeezed; the next record (`rd·g^7`) carries the sponge after it; the function
-returns the cursor three words on, the polynomial at `y` (`polyEval`) and `y`. -/
-def MeaningSumcheckRound4 (rd : Reader) : List E → List E → Prop
-  | [rec, cur, claim, _], rets =>
-      ∃ (cap : List E) (c0 c2 c3 : E), CapAt rd rec 0 1 cap ∧ ReadsAt rd cur [c0, c2, c3] ∧
-        let s := (⟨cap, []⟩ : Fs).absorbAll [c0, c2, c3] dsObserve
-        CapAt rd (rec * gen ^ 7) 0 1 s.squeeze.2.cap ∧
-        rets = [cur * gen ^ 3, polyEval [c0, claim + sumE [c2, c3], c2, c3] s.squeeze.1,
-          s.squeeze.1]
-  | _, _ => False
 
 /-! ## GKR rounds (TRIAGE #31)
 
@@ -99,32 +83,39 @@ def GkrRoundsOut (n : ℕ) (rd : Reader) (rec pt cur : E) : Prop :=
 
 /-! ## `batch_sumcheck` (TRIAGE #32) -/
 
-/-- `Node.batchRounds` on the carried sponge: per round `g(1)`, `g(∞)` absorbed, the challenge
-squeezed, the degree-2 round folded. The challenges, the final claim, the final sponge. -/
-def bsRun : List (E × E) → E → Fs → (List E × E) × Fs
+/-- `Node.batchRounds` on the carried sponge: per round `g(1)`, `g(∞)` absorbed, the round's proof
+of work of `grindingBits 2` bits on its nonce and the challenge drawn (`Fs.grindSqueeze`), the
+degree-2 round folded. The challenges, the final claim, the final sponge. -/
+def bsRun : List (E × E × E) → E → Fs → (List E × E) × Fs
   | [], claim, s => (([], claim), s)
-  | (g1, gInf) :: rest, claim, s =>
-    let r := ((s.absorb g1 dsObserve).absorb gInf dsObserve).squeeze
+  | (g1, gInf, n) :: rest, claim, s =>
+    let r := ((s.absorb g1 dsObserve).absorb gInf dsObserve).grindSqueeze (grindingBits 2) n
     let g0 := claim + g1
     let res := bsRun rest ((gInf * r.1 + (g0 + g1 + gInf)) * r.1 + g0) r.2
     ((r.1 :: res.1.1, res.1.2), res.2)
 
-/-- **`batch_sumcheck(fs0..fs4, msgs, running, point, tabs, n)`**: from the carried capacity
-(nothing waiting), the `n` rounds' words at `msgs` (`g(1)`, `g(∞)` per round) are
-`Node.batchRounds running rounds` (`bsRun`), its challenges stored at `point`; the function
-returns the final sponge's capacity and the final claim. -/
-def MeaningBatchSumcheck (n : ℕ) (rd : Reader) : List E → List E → Prop
-  | [f0, f1, f2, f3, f4, msgs, running, point, _], rets =>
-      ∃ rounds : List (E × E), rounds.length = n ∧
-        ReadsAt rd msgs (rounds.flatMap fun g ↦ [g.1, g.2]) ∧
-        let res := bsRun rounds running ⟨[f0, f1, f2, f3, f4], []⟩
-        ReadsAt rd point res.1.1 ∧ rets = res.2.cap ++ [res.1.2]
-  | _, _ => False
+/-- Every round's proof of work in `bsRun` passes (`Fs.GrindOk`). -/
+def bsOk : List (E × E × E) → E → Fs → Prop
+  | [], _, _ => True
+  | (g1, gInf, n) :: rest, claim, s =>
+    let s1 := (s.absorb g1 dsObserve).absorb gInf dsObserve
+    let r := s1.grindSqueeze (grindingBits 2) n
+    let g0 := claim + g1
+    s1.GrindOk (grindingBits 2) n ∧ bsOk rest ((gInf * r.1 + (g0 + g1 + gInf)) * r.1 + g0) r.2
 
-/-- `batch_sumcheck__L25`'s function in `P` is its meaning. -/
-def batch_sumcheck_SpecP (P : Program) : Prop :=
-  ∀ (rd : Reader) (args rets : List E),
-    P.Rel rd "batch_sumcheck__L25" args rets ↔ MeaningBatchSumcheck 25 rd args rets
+/-- **`batch_sumcheck(fs0..fs4, msgs, running, point, tabs, n)`**: from the carried capacity
+(nothing waiting), the `n` rounds' words at `msgs` (`g(1)`, `g(∞)` and the nonce per round) are
+`Node.batchRounds running rounds` (`bsRun`), its challenges stored at `point`; the function
+returns the final sponge's capacity and the final claim; with the window tables at `tabs`, every
+round's proof of work passes (`bsOk`). -/
+def MeaningBatchSumcheck (n : ℕ) (rd : Reader) : List E → List E → Prop
+  | [f0, f1, f2, f3, f4, msgs, running, point, tabs], rets =>
+      ∃ rounds : List (E × E × E), rounds.length = n ∧
+        ReadsAt rd msgs (rounds.flatMap fun g ↦ [g.1, g.2.1, g.2.2]) ∧
+        let res := bsRun rounds running ⟨[f0, f1, f2, f3, f4], []⟩
+        ReadsAt rd point res.1.1 ∧ rets = res.2.cap ++ [res.1.2] ∧
+        (WinTabs rd tabs → bsOk rounds running ⟨[f0, f1, f2, f3, f4], []⟩)
+  | _, _ => False
 
 end
 end LeanVM.Guest.B1

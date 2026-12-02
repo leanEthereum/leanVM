@@ -174,37 +174,37 @@ theorem mem_code_of_forall_check {r : ℕ} {c : Fin (r * 128) → Cell}
 theorem lane_injective : Function.Injective K.lane := fun _ _ h ↦
   BF64.toBitVec_injective (congrArg UInt64.toBitVec h)
 
-/-- **Valid proofs of work**: at most `2^54` of the `2^64` lanes have `10` low zero bits. -/
+/-- **Valid proofs of work**: at most `2^51` of the `2^64` lanes have `13` low zero bits. -/
 theorem card_valid_le :
-    (Finset.univ.filter fun k : K ↦ powValid k.lane = true).card ≤ 2 ^ 54 := by
+    (Finset.univ.filter fun k : K ↦ powValid k.lane = true).card ≤ 2 ^ 51 := by
   classical
   have hv : ∀ k : K, k ∈ Finset.univ.filter (fun k : K ↦ powValid k.lane = true) →
-      k.lane.toNat % 2 ^ 10 = 0 := fun k hk ↦ by
+      k.lane.toNat % 2 ^ 13 = 0 := fun k hk ↦ by
     have := (Finset.mem_filter.mp hk).2
     unfold powValid membershipGrindingBits at this
     exact of_decide_eq_true this
-  calc _ ≤ (Finset.range (2 ^ 54)).card := by
-        refine Finset.card_le_card_of_injOn (fun k ↦ k.lane.toNat / 2 ^ 10) (fun k _ ↦ ?_)
+  calc _ ≤ (Finset.range (2 ^ 51)).card := by
+        refine Finset.card_le_card_of_injOn (fun k ↦ k.lane.toNat / 2 ^ 13) (fun k _ ↦ ?_)
           (fun a ha b hb hab ↦ ?_)
         · have := k.lane.toNat_lt
-          show k.lane.toNat / 2 ^ 10 ∈ (Finset.range (2 ^ 54) : Set ℕ)
+          show k.lane.toNat / 2 ^ 13 ∈ (Finset.range (2 ^ 51) : Set ℕ)
           rw [Finset.mem_coe, Finset.mem_range]
           omega
         · have ha' := hv a (Finset.mem_coe.mp ha)
           have hb' := hv b (Finset.mem_coe.mp hb)
-          have hab' : a.lane.toNat / 2 ^ 10 = b.lane.toNat / 2 ^ 10 := hab
+          have hab' : a.lane.toNat / 2 ^ 13 = b.lane.toNat / 2 ^ 13 := hab
           have e : a.lane.toNat = b.lane.toNat := by
-            have h1 := Nat.div_add_mod a.lane.toNat (2 ^ 10)
-            have h2 := Nat.div_add_mod b.lane.toNat (2 ^ 10)
+            have h1 := Nat.div_add_mod a.lane.toNat (2 ^ 13)
+            have h2 := Nat.div_add_mod b.lane.toNat (2 ^ 13)
             omega
           exact lane_injective (UInt64.toNat_inj.mp e)
-    _ = 2 ^ 54 := Finset.card_range _
+    _ = 2 ^ 51 := Finset.card_range _
 
 /-- **A uniform draw has a valid proof of work and a challenge in `A`** with probability at most
-`2^-10 · |A| / 2^128`: the two parts of a draw are independent. -/
+`2^-13 · |A| / 2^128`: the two parts of a draw are independent. -/
 theorem prob_valid_accept_le {A : Finset E} (hA : A.card ≤ 2 ^ 13 - 1) :
     Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[powValid x.2.lane = true ∧ x.1 ∈ A] ≤
-      (2 ^ 13 - 1) / 2 ^ 138 := by
+      (2 ^ 13 - 1) / 2 ^ 141 := by
   classical
   rw [SampleableType.prEvent_uniformSample]
   have hf : (Finset.univ.filter fun x : Draw ↦ powValid x.2.lane = true ∧ x.1 ∈ A) =
@@ -215,11 +215,11 @@ theorem prob_valid_accept_le {A : Finset E} (hA : A.card ≤ 2 ^ 13 - 1) :
   have hV := card_valid_le
   calc ((A.card * (Finset.univ.filter fun k : K ↦ powValid k.lane = true).card : ℕ) : ℝ≥0∞) /
         ((2 ^ 128 * 2 ^ 64 : ℕ) : ℝ≥0∞)
-      ≤ (((2 ^ 13 - 1) * 2 ^ 54 : ℕ) : ℝ≥0∞) / ((2 ^ 128 * 2 ^ 64 : ℕ) : ℝ≥0∞) := by
+      ≤ (((2 ^ 13 - 1) * 2 ^ 51 : ℕ) : ℝ≥0∞) / ((2 ^ 128 * 2 ^ 64 : ℕ) : ℝ≥0∞) := by
         gcongr
-    _ = (2 ^ 13 - 1) / 2 ^ 138 := by
-        rw [show (2 ^ 128 * 2 ^ 64 : ℕ) = 2 ^ 54 * 2 ^ 138 by norm_num,
-          show ((2 ^ 13 - 1) * 2 ^ 54 : ℕ) = 2 ^ 54 * (2 ^ 13 - 1) by ring, Nat.cast_mul,
+    _ = (2 ^ 13 - 1) / 2 ^ 141 := by
+        rw [show (2 ^ 128 * 2 ^ 64 : ℕ) = 2 ^ 51 * 2 ^ 141 by norm_num,
+          show ((2 ^ 13 - 1) * 2 ^ 51 : ℕ) = 2 ^ 51 * (2 ^ 13 - 1) by ring, Nat.cast_mul,
           Nat.cast_mul, ENNReal.mul_div_mul_left _ _ (by simp) (by simp), ENNReal.natCast_sub]
         norm_num
 

@@ -17,7 +17,8 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerT
 `step_g = g^⌊y/16⌋` to `layer_rounds__L0` or `__L16` (`stepNames`), then one on `rem_g = g^(y % 16)`
 to `layer_rounds__L{y % 16}` (`remNames`) on the coordinates and challenges `16·⌊y/16⌋` on.
 `pack_rounds`: the two runs chain (`packRunF_append`) into `packRunF` of the claim's point, the
-messages read from the cursor and the challenges stored at `point`.
+messages read from the cursor, their grinds passing (`grindsOk_append`), and the challenges stored
+at `point`.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -36,14 +37,14 @@ theorem packRunF_nil (v : E) (s : Fs) : packRunF [] [] v s = ((v, []), s) := rfl
 
 /-- `packRunF` over a prefix of rounds, then the rest. -/
 theorem packRunF_append :
-    ∀ (A rest : List E) (MA restM : List (E × E)) (v : E) (s : Fs), MA.length = A.length →
+    ∀ (A rest : List E) (MA restM : List (E × E × E)) (v : E) (s : Fs), MA.length = A.length →
       packRunF (A ++ rest) (MA ++ restM) v s =
         (((packRunF rest restM (packRunF A MA v s).1.1 (packRunF A MA v s).2).1.1,
           (packRunF A MA v s).1.2 ++
             (packRunF rest restM (packRunF A MA v s).1.1 (packRunF A MA v s).2).1.2),
           (packRunF rest restM (packRunF A MA v s).1.1 (packRunF A MA v s).2).2)
   | [], rest, [], restM, v, s, _ => by simp [packRunF_nil]
-  | r :: A, rest, (g1, g2) :: MA, restM, v, s, h => by
+  | r :: A, rest, (g1, g2, n) :: MA, restM, v, s, h => by
     have h' : MA.length = A.length := by simpa using h
     rw [List.cons_append, List.cons_append, packRunF_cons, packRunF_cons,
       packRunF_append A rest MA restM _ _ h']
@@ -51,23 +52,37 @@ theorem packRunF_append :
   | [], _, _ :: _, _, _, _, h | _ :: _, _, [], _, _, _, h => by simp at h
 
 /-- The challenges are as many as the rounds. -/
-theorem packRunF_chs_length : ∀ (rs : List E) (ms : List (E × E)) (v : E) (s : Fs),
+theorem packRunF_chs_length : ∀ (rs : List E) (ms : List (E × E × E)) (v : E) (s : Fs),
     ms.length = rs.length → (packRunF rs ms v s).1.2.length = rs.length
   | [], [], _, _, _ => rfl
-  | r :: rs, (g1, g2) :: ms, v, s, h => by
+  | r :: rs, (g1, g2, n) :: ms, v, s, h => by
     rw [packRunF_cons]
     simp only [List.length_cons]
     rw [packRunF_chs_length rs ms _ _ (by simpa using h)]
   | [], _ :: _, _, _, h | _ :: _, [], _, _, h => by simp at h
 
 /-- The capacity stays five cells. -/
-theorem packRunF_cap_length : ∀ (rs : List E) (ms : List (E × E)) (v : E) (s : Fs),
+theorem packRunF_cap_length : ∀ (rs : List E) (ms : List (E × E × E)) (v : E) (s : Fs),
     s.cap.length = 5 → (packRunF rs ms v s).2.cap.length = 5
   | [], _, _, _, h => h
   | _ :: _, [], _, _, h => h
-  | r :: rs, (g1, g2) :: ms, v, s, _ => by
+  | r :: rs, (g1, g2, n) :: ms, v, s, _ => by
     simp only [packRunF]
-    exact packRunF_cap_length rs ms _ _ rfl
+    exact packRunF_cap_length rs ms _ _ (by
+      rw [Fs.grindSqueeze_pos _ (by rw [grindBits3_eq]; decide)]
+      rfl)
+
+/-- The grinds of a prefix of rounds, then of the rest from the sponge after the prefix. -/
+theorem grindsOk_append :
+    ∀ (A : List E) (MA restM : List (E × E × E)) (v : E) (s : Fs), MA.length = A.length →
+      GrindsOk grindBits3 (grinds2 MA) s →
+      GrindsOk grindBits3 (grinds2 restM) (packRunF A MA v s).2 →
+      GrindsOk grindBits3 (grinds2 (MA ++ restM)) s
+  | [], [], _, _, _, _, _, h => h
+  | r :: A, (g1, g2, n) :: MA, restM, v, s, hl, ⟨hok, hA⟩, hR =>
+    ⟨hok, grindsOk_append A MA restM (polyEval [v + r * sumE [g1, g2], g1, g2]
+      ((s.absorbAll [g1, g2] dsObserve).grindSqueeze grindBits3 n).1) _ (by simpa using hl) hA hR⟩
+  | [], _ :: _, _, _, _, h, _, _ | _ :: _, [], _, _, _, h, _, _ => by simp at h
 
 /-! ## Words -/
 
@@ -113,17 +128,18 @@ theorem remNames_getD {j : ℕ} (hj : j < 16) : remNames.getD j "" = lrNames.get
 /-- **The pack rounds**: the two dispatches' runs, on the coordinates `pts` at `prev_point`, chain
 into `packRunF` of `pts`, the messages read from the cursor `cur` and the challenges stored at
 `point`; the second dispatch returns its result, the cursor `2y` words on. -/
-theorem pack_rounds {pp pt sg rg cur hv tb : E} {capS pts r1 r2 : List E} {y j1 j2 : ℕ}
-    (hsg : sg = gen ^ (y / krStep)) (hrg : rg = gen ^ (y % krStep)) (hy32 : y < 32)
+theorem pack_rounds (hG : GcSoundOn rd 2) {pp pt sg rg cur hv tb : E} {capS pts r1 r2 : List E}
+    {y j1 j2 : ℕ} (ht : WinTabs rd tb) (hsg : sg = gen ^ (y / krStep)) (hrg : rg = gen ^ (y % krStep)) (hy32 : y < 32)
     (hcapS : capS.length = 5) (hpts : pts.length = y) (hpp : ReadsAt rd pp pts)
     (hj1 : j1 < 2) (hsgj : sg = gen ^ j1)
     (hr1 : coreProgram.Rel rd (stepNames.getD j1 "") (capS ++ [cur, hv, pp, pt, tb]) r1)
     (hj2 : j2 < 16) (hrgj : rg = gen ^ j2)
     (hr2 : coreProgram.Rel rd (remNames.getD j2 "") (r1 ++ [pp * sg ^ krStep, pt * sg ^ krStep, tb])
       r2) :
-    ∃ (msgs : List (E × E)) (chs capL : List E) (curL vL : E), r2 = capL ++ [curL, vL] ∧
-      capL.length = 5 ∧ msgs.length = y ∧ ReadsAt rd cur (msgs.flatMap fun m ↦ [m.1, m.2]) ∧
-      ReadsAt rd pt chs ∧ chs.length = y ∧ curL = cur * gen ^ (2 * y) ∧
+    ∃ (msgs : List (E × E × E)) (chs capL : List E) (curL vL : E), r2 = capL ++ [curL, vL] ∧
+      capL.length = 5 ∧ msgs.length = y ∧ ReadsAt rd cur (msgs.flatMap fun m ↦ [m.1, m.2.1, m.2.2]) ∧
+      GrindsOk grindBits3 (grinds2 msgs) ⟨capS, []⟩ ∧
+      ReadsAt rd pt chs ∧ chs.length = y ∧ curL = cur * gen ^ (3 * y) ∧
       (packRunF pts msgs hv ⟨capS, []⟩).1 = (vL, chs) ∧
       (packRunF pts msgs hv ⟨capS, []⟩).2 = ⟨capL, []⟩ := by
   have hlt : ∀ m, m < 32 → m < 2 ^ 64 - 1 := fun m hm ↦ by omega
@@ -134,21 +150,21 @@ theorem pack_rounds {pp pt sg rg cur hv tb : E} {capS pts r1 r2 : List E} {y j1 
   subst e1 e2
   rw [stepNames_getD hj1] at hr1
   rw [remNames_getD hj2] at hr2
-  have M1 := layer_rounds_sound _ (by simp [krStep] at hj1 ⊢; omega) rd _ _ hr1
+  have M1 := layer_rounds_sound _ (by simp [krStep] at hj1 ⊢; omega) rd hG _ _ hr1
   obtain ⟨c0, c1, c2, c3, c4, rfl⟩ : ∃ c0 c1 c2 c3 c4, capS = [c0, c1, c2, c3, c4] := by
     match capS, hcapS with
     | [c0, c1, c2, c3, c4], _ => exact ⟨c0, c1, c2, c3, c4, rfl⟩
   simp only [List.cons_append, List.nil_append, MeaningLayerRounds] at M1
-  obtain ⟨rs1, ms1, hrs1, hms1, hpp1, hcur1, hpt1, hpend1, hret1⟩ := M1
+  obtain ⟨rs1, ms1, hrs1, hms1, hpp1, hcur1, hg1, hpt1, hpend1, hret1⟩ := M1 ht
   set P1 := packRunF rs1 ms1 hv ⟨[c0, c1, c2, c3, c4], []⟩ with hP1
   have hcap1 : P1.2.cap.length = 5 := packRunF_cap_length _ _ _ _ rfl
   obtain ⟨d0, d1, d2, d3, d4, hd⟩ : ∃ d0 d1 d2 d3 d4, P1.2.cap = [d0, d1, d2, d3, d4] := by
     match P1.2.cap, hcap1 with
     | [d0, d1, d2, d3, d4], _ => exact ⟨d0, d1, d2, d3, d4, rfl⟩
-  have M2 := layer_rounds_sound _ (by simp [krStep] at hj2 ⊢; omega) rd _ _ hr2
+  have M2 := layer_rounds_sound _ (by simp [krStep] at hj2 ⊢; omega) rd hG _ _ hr2
   rw [hret1, hd] at M2
   simp only [List.cons_append, List.nil_append, MeaningLayerRounds] at M2
-  obtain ⟨rs2, ms2, hrs2, hms2, hpp2, hcur2, hpt2, hpend2, hret2⟩ := M2
+  obtain ⟨rs2, ms2, hrs2, hms2, hpp2, hcur2, hg2, hpt2, hpend2, hret2⟩ := M2 ht
   have hs1 : P1.2 = ⟨[d0, d1, d2, d3, d4], []⟩ := by
     rw [← hd, ← hpend1]
   set P2 := packRunF rs2 ms2 P1.1.1 ⟨[d0, d1, d2, d3, d4], []⟩ with hP2
@@ -167,12 +183,14 @@ theorem pack_rounds {pp pt sg rg cur hv tb : E} {capS pts r1 r2 : List E} {y j1 
       ((P2.1.1, P1.1.2 ++ P2.1.2), P2.2) := by
     rw [hpts', packRunF_append _ _ _ _ _ _ (by rw [hms1, hrs1]), ← hP1, hs1]
   refine ⟨ms1 ++ ms2, P1.1.2 ++ P2.1.2, P2.2.cap,
-    cur * gen ^ (2 * (krStep * (y / krStep))) * gen ^ (2 * (y % krStep)), P2.1.1, hret2,
-    packRunF_cap_length _ _ _ _ rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    cur * gen ^ (3 * (krStep * (y / krStep))) * gen ^ (3 * (y % krStep)), P2.1.1, hret2,
+    packRunF_cap_length _ _ _ _ rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [List.length_append, hms1, hms2]
     exact Nat.div_add_mod y krStep
-  · rw [List.flatMap_append, readsAt_append, length_flatMap_pairs, hms1]
+  · rw [List.flatMap_append, readsAt_append, length_flatMap_triples, hms1]
     exact ⟨hcur1, hcur2⟩
+  · have hg2' : GrindsOk grindBits3 (grinds2 ms2) P1.2 := by rw [hs1]; exact hg2
+    exact grindsOk_append _ _ _ hv _ (by rw [hms1, hrs1]) hg1 hg2'
   · rw [readsAt_append, hchs1, ← hsgk]
     exact ⟨hpt1, hpt2⟩
   · rw [List.length_append, hchs1, packRunF_chs_length _ _ _ _ (by rw [hms2, hrs2]), hrs2]

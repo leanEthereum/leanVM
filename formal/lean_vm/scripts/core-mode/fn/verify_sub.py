@@ -1,7 +1,7 @@
 """`verify_sub`'s contract (`sigc.py`): `verify_sub(pi_0, pi_1, seed_0, seed_1, g_squares, defer_out)` reads the exponent
 tables `g_squares[g^i]`, `i < WIN_TAB_AT + WIN_TAB_LEN` (`exponent_tables`': the squares, the nibble shares and the
 windows table, which its reads stay within), and leaves the fresh claim `defer_out[g^d]`, `d < DEFER_SIZE`, written."""
-from fnrules import guest_const
+from fnrules import guest_const, guest_arr
 from sigseed import sig, cell, num, run
 
 TAB = guest_const('WIN_TAB_AT') + guest_const('WIN_TAB_LEN')
@@ -83,9 +83,20 @@ def stream_cell(k, c):
     return k == 'verify_sub' and STREAM_FAM and any(b in _cursors() for b, _ in c[0])
 
 
-# `CoreMode.Own.verify_sub.osRoom`, `lrsRoom`
-OS_ROOM = [103, 109, 119, 137, 132, 138, 148, 166, 161, 167, 177, 195, 190, 196, 206]
-LRS_ROOM = [(8, 57), (10, 63), (11, 75), (12, 81)]
+# `CoreMode.Own.verify_sub.osRoom`, `lrsRoom`: `open_stacked__L{m}`'s words past `cursor@4` (stack log `16 + m`: per
+# level its fold rounds' `4` words and nonce, a non-final level's root halves, high part, OOD nonce and value and query
+# nonce, the final level's coefficients, query nonce and tail rounds), and the link's row side's stride `S` (a row
+# round's `W`) and last offset past the index side (its column rounds' `6·W` words from `IX_END + 1`)
+OS_ROOM = [105, 112, 123, 142, 134, 141, 152, 171, 163, 170, 181, 200, 192, 199, 210]
+# the index side's rounds: `W_IX` words a round (`g_1`, `g_2`, and the nonce if `ROUND2_GRIND_BITS > 0`) from
+# `stream·g^13`, the memory term `m1` at `stream·g_w^W_IX·g^(13 + W_IX)`, the row side from `IX_END = 14 + W_IX`
+W_IX = 2 + (1 if guest_const('ROUND2_GRIND_BITS') > 0 else 0)
+IX_END = 14 + W_IX
+_ROW = guest_arr('LINK_ROW_GRIND')
+_PTR = guest_arr('LINK_PTR_GRIND')
+# arms `a < 4` of `link_row_side`'s selector: `d = 6 + a` chunks, row rounds `link_rounds__L{d+1}_L{ROW[d]}`, column
+# rounds (`LINK_Q_VARS = 6`) `link_rounds__L{d}_L{PTR[d]}`
+LRS_ROOM = [((d + 2 + (1 if _ROW[d] else 0)), IX_END + 6 * (d + 1 + (1 if _PTR[d] else 0)) - 1) for d in range(6, 10)]
 
 
 def _arm(g, x):
@@ -100,18 +111,18 @@ def _cell(g, c):
     if bs == ((2920, 1),):
         m = _arm(g, 489)
         return o == 0 or (m is not None and m < 15 and 1 <= o <= OS_ROOM[m])
-    if (bs, o) == (((55, 1), (108, 2), (460, 2)), 15):
+    if (bs, o) == (((55, 1), (108, W_IX), (460, W_IX)), 13 + W_IX):
         return True
     a = _arm(g, 1070)
     if a is None or a >= 4:
         return False
     S, K = LRS_ROOM[a]
-    return bs == ((55, 1), (108, 2), (115, S), (412, S), (460, 2)) and 16 <= o <= K
+    return bs == ((55, 1), (108, W_IX), (115, S), (412, S), (460, W_IX)) and IX_END <= o <= K
 
 
 # `verify_keccak`'s stream runs at its cursor `cursor@3·g^144` (`[1076]·g^144`), `tau_g = kb[7]` (value `120`): the
 # `VK_S` residue runs `⟨[1076]·g^(144 + d), VK_S, 0, e(kb[7]) + VK_HI⟩` (`fn/verify_keccak.py`'s `ST_S`, `ST_HI`)
-VK_AT, VK_S, VK_HI = 144, 24, 44
+VK_AT, VK_S, VK_HI = 144, 36, 33
 
 
 def arg_bound_mono(k, x):
@@ -123,15 +134,15 @@ def _run(g, q):
     """`streamRun`."""
     (bs, o), S, lo, hi = q
     bs = tuple(map(tuple, bs))
-    if bs == ((55, 1),) and o in (13, 14) and S == 2 and tuple(lo) == ('num', 0) and \
+    if bs == ((55, 1),) and 13 <= o < 13 + W_IX and S == W_IX and tuple(lo) == ('num', 0) and \
             tuple(hi) == ('mono', (((108, 1), (460, 1)), 1)):
         return True
     if bs == ((1076, 1),) and VK_AT <= o < VK_AT + VK_S and S == VK_S and tuple(lo) == ('num', 0) and \
             tuple(hi) == ('mono', (((120, 1),), VK_HI)):
         return True
     a = _arm(g, 1070)
-    return a is not None and a < 4 and bs == ((55, 1), (108, 2), (460, 2)) and S == LRS_ROOM[a][0] and \
-        16 <= o < 16 + S and tuple(lo) == ('num', 0) and tuple(hi) == ('mono', (((115, 1), (412, 1)), 0))
+    return a is not None and a < 4 and bs == ((55, 1), (108, W_IX), (460, W_IX)) and S == LRS_ROOM[a][0] and \
+        IX_END <= o < IX_END + S and tuple(lo) == ('num', 0) and tuple(hi) == ('mono', (((115, 1), (412, 1)), 0))
 
 
 def stream_fam(k, r, g=()):

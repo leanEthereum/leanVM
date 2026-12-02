@@ -295,8 +295,8 @@ def write_cut(F, D, mod, pre, chk, j, RB, MB):
 
 COLS = [7, 9, 5, 10, 14, 68]
 # The words coefficients the checker's count fits (`Budget/HandCount.lean`'s `Coefs.checker*`), but the child's.
-WORDS = {'claim': 66, 'xmss': 1348, 'sphincs': 7336, 'matrix': 96774, 'row': 120875, 'fixed': 41297}
-WORDS_CHILD = {False: 456272 + 993, True: 372185 + 993}
+WORDS = {'claim': 66, 'xmss': 1348, 'sphincs': 7336, 'matrix': 96774, 'row': 120875, 'fixed': 42648}
+WORDS_CHILD = {False: 504784 + 993, True: 415857 + 993}
 
 
 def node_vectors(F):

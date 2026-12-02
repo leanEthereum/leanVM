@@ -161,7 +161,7 @@ theorem ec7_ex (hok : x.Ok) (hN : N.Ok x.seed x.c) (hc2 : (N.L.cap2 x.lay x.nF).
       ((N.L.cap2 x.lay x.nF).getD 2 0) ((N.L.cap2 x.lay x.nF).getD 3 0) ((N.L.cap2 x.lay x.nF).getD 4 0)
       (ptrAt x.sI) x.clI (ptrAt (x.base 6)) (ptrAt x.qt * word 365917469723852800 0) (x.natLI N.L) N.L.wsI.length
       (ph7Fp B2C.fs x.al x.wdS (x.ec6 N)) e ∧
-    e ≤ ph7Fp B2C.fs x.al x.wdS (x.ec6 N) + B2C.fs "link_rounds__L1_L0" + 2 ^ 21 := by
+    e ≤ ph7Fp B2C.fs x.al x.wdS (x.ec6 N) + B2C.fs "link_rounds__L1_L1" + 2 ^ 21 := by
   obtain ⟨hlay, hnF, hw19, hw24, -, hwd, -, -⟩ := ecLay hok hN
   have hL := hN.hL
   rw [← hnF, ← hlay] at hL
@@ -185,7 +185,7 @@ theorem ec7_ex (hok : x.Ok) (hN : N.Ok x.seed x.c) (hc2 : (N.L.cap2 x.lay x.nF).
       (x.natLI N.L).length = ([(x.sI, N.L.wsI.length), (x.base 6, x.wdS), (x.qt + 178, 2 ^ winTabBits)]).map
         fun q => (ptrAt q.1, q.2) := by
     rw [ecTabsPtr, hlen]; rfl
-  obtain ⟨e, hb, hc⟩ := ecHU.rounds_L1_L0 _ _ _ _ _ (ptrAt x.sI) x.clI (ptrAt (x.base 6))
+  obtain ⟨e, hb, hc⟩ := ecHU.rounds_L1_L1 _ _ _ _ _ (ptrAt x.sI) x.clI (ptrAt (x.base 6))
     (ptrAt x.qt * word 365917469723852800 0) (x.natLI N.L) N.L.wsI.length (ph7Fp B2C.fs x.al x.wdS (x.ec6 N))
     (by omega) (ecPtr_ne _) hcur (by
       rw [harr]
@@ -200,7 +200,7 @@ theorem ec7_spec (hok : x.Ok) (hN : N.Ok x.seed x.c) (hc2 : (N.L.cap2 x.lay x.nF
       ((N.L.cap2 x.lay x.nF).getD 2 0) ((N.L.cap2 x.lay x.nF).getD 3 0) ((N.L.cap2 x.lay x.nF).getD 4 0)
       (ptrAt x.sI) x.clI (ptrAt (x.base 6)) (ptrAt x.qt * word 365917469723852800 0) (x.natLI N.L) N.L.wsI.length
       (ph7Fp B2C.fs x.al x.wdS (x.ec6 N)) (x.ec7 N) ∧
-    x.ec7 N ≤ ph7Fp B2C.fs x.al x.wdS (x.ec6 N) + B2C.fs "link_rounds__L1_L0" + 2 ^ 21 :=
+    x.ec7 N ≤ ph7Fp B2C.fs x.al x.wdS (x.ec6 N) + B2C.fs "link_rounds__L1_L1" + 2 ^ 21 :=
   Classical.epsilon_spec (ec7_ex hok hN hc2 hin)
 
 theorem ec7_ge (hok : x.Ok) (hN : N.Ok x.seed x.c) (hc2 : (N.L.cap2 x.lay x.nF).length = 5)

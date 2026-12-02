@@ -189,29 +189,29 @@ Merkle hints' cap depth is the guest's at every opening shape. On Lean's three a
 #guard_msgs in
 #print axioms LeanVM.Guest.B1.VsC.lrRounds_complete0
 
-/-- info: 'LeanVM.Guest.B1.VsC.lrl_L10_L1_L0_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.VsC.lrl_L10_L4_L1_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.VsC.lrl_L10_L1_L0_complete
+#print axioms LeanVM.Guest.B1.VsC.lrl_L10_L4_L1_complete
 
-/-- info: 'LeanVM.Guest.B1.VsC.lrl_L7_L0_L3_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.VsC.lrl_L7_L3_L3_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.VsC.lrl_L7_L0_L3_complete
+#print axioms LeanVM.Guest.B1.VsC.lrl_L7_L3_L3_complete
 
-/-- info: 'LeanVM.Guest.B1.VsC.lrl_L1_L0_L1_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.VsC.lrl_L1_L1_L1_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.VsC.lrl_L1_L0_L1_complete
+#print axioms LeanVM.Guest.B1.VsC.lrl_L1_L1_L1_complete
 
-/-- info: 'LeanVM.Guest.B1.VsC.lrRounds_complete1' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.VsC.lrRounds_completeG' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.VsC.lrRounds_complete1
+#print axioms LeanVM.Guest.B1.VsC.lrRounds_completeG
 
-/-- info: 'LeanVM.Guest.B1.VsC.lrl_L8_L1_L1_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.VsC.lrl_L8_L4_L1_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.VsC.lrl_L8_L1_L1_complete
+#print axioms LeanVM.Guest.B1.VsC.lrl_L8_L4_L1_complete
 
-/-- info: 'LeanVM.Guest.B1.VsC.lrl_L10_L1_L3_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.VsC.lrl_L10_L4_L3_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.VsC.lrl_L10_L1_L3_complete
+#print axioms LeanVM.Guest.B1.VsC.lrl_L10_L4_L3_complete
 
 /-- info: 'LeanVM.Guest.Complete.callAtA_nodeRd' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -329,45 +329,45 @@ Merkle hints' cap depth is the guest's at every opening shape. On Lean's three a
 #guard_msgs in
 #print axioms LeanVM.Guest.B1.VsC.lrLastA_copy0
 
-/-- info: 'LeanVM.Guest.B1.VsC.link_rounds_L1_L0_completeA' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.VsC.link_rounds_L1_L1_completeA_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.VsC.link_rounds_L1_L0_completeA
+#print axioms LeanVM.Guest.B1.VsC.link_rounds_L1_L1_completeA_of
 
-/-- info: 'LeanVM.Guest.B1.VsC.link_rounds_L6_L0_completeA' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.VsC.link_rounds_L6_L3_completeA_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.VsC.link_rounds_L6_L0_completeA
+#print axioms LeanVM.Guest.B1.VsC.link_rounds_L6_L3_completeA_of
 
-/-- info: 'LeanVM.Guest.B1.VsC.link_rounds_L7_L0_completeA' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.VsC.link_rounds_L7_L3_completeA_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.VsC.link_rounds_L7_L0_completeA
+#print axioms LeanVM.Guest.B1.VsC.link_rounds_L7_L3_completeA_of
 
-/-- info: 'LeanVM.Guest.B1.VsC.link_rounds_L8_L1_completeA_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.VsC.link_rounds_L8_L4_completeA_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.VsC.link_rounds_L8_L1_completeA_of
+#print axioms LeanVM.Guest.B1.VsC.link_rounds_L8_L4_completeA_of
 
-/-- info: 'LeanVM.Guest.B1.VsC.link_rounds_L9_L1_completeA_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.VsC.link_rounds_L9_L4_completeA_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.VsC.link_rounds_L9_L1_completeA_of
+#print axioms LeanVM.Guest.B1.VsC.link_rounds_L9_L4_completeA_of
 
-/-- info: 'LeanVM.Guest.B1.VsC.link_rounds_L10_L1_completeA_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.VsC.link_rounds_L10_L4_completeA_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.VsC.link_rounds_L10_L1_completeA_of
+#print axioms LeanVM.Guest.B1.VsC.link_rounds_L10_L4_completeA_of
 
 /-- info: 'LeanVM.Guest.B1.VsC.vsLinkCalleesA_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Guest.B1.VsC.vsLinkCalleesA_of
 
-/-- info: 'LeanVM.Guest.B1.VsC.gcInlineT_load_one' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.VsC.gcInlineT_load' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.VsC.gcInlineT_load_one
+#print axioms LeanVM.Guest.B1.VsC.gcInlineT_load
 
 /-- info: 'LeanVM.Guest.B1.VsC.gcPtrs_of_vals' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Guest.B1.VsC.gcPtrs_of_vals
 
-/-- info: 'LeanVM.Guest.B1.VsC.lrRound_complete1' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.VsC.lrRound_completeG' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.VsC.lrRound_complete1
+#print axioms LeanVM.Guest.B1.VsC.lrRound_completeG
 
 /-- info: 'LeanVM.Guest.B1.VsC.lrRounds_loads1' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

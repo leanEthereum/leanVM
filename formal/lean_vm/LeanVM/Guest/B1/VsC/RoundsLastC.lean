@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.VsC.RoundsLastC
 
-  `link_rounds_last` completes layout-free: the record copied, or `k` rounds with no grind.
+  `link_rounds_last` completes layout-free: the record copied, or `k` rounds, with no grind or a grind.
 -/
 
 module
@@ -24,6 +24,9 @@ chain of `k` rounds, its challenges at `pts`, the record after it at `out`, the 
   loads reading `st`, the rounds holding by `lrRounds_complete0`, the stores writing the chain's
   challenges and last record. What the kernel checks per specialization (`lrlChecks`): the body's
   forward shape, its products forward, no hint, its stores through `out` and `pts` only.
+* `lrl_complete1`, `k ≥ 1` grinding `b ∈ grindBitsDeployed` bits (every deployed specialization):
+  the same, the grinds' windows from `winOracle` (`lrRounds_completeG`), on a memory defined on its
+  first `2^11` words (`lrlChecks1`).
 -/
 
 namespace LeanVM.Guest.B1.VsC
@@ -235,26 +238,26 @@ theorem lrl_complete0 {kd nt k : ℕ} {name : String} {f : Fn} (hnt : 1 ≤ nt) 
     | hint _ => simp [noHint] at this
     | _ => trivial
 
-/-! ## Rounds grinding one bit -/
+/-! ## Rounds grinding -/
 
-/-- What the kernel checks of `link_rounds_last`'s body at one bit: its forward shape, its products
+/-- What the kernel checks of `link_rounds_last`'s body with a grind: its forward shape, its products
 forward, no witness hint, its stores through `out` and `pts`, none into a grind's values. -/
-def lrlChecks1 (nt k : ℕ) (body : List Stmt) : Bool :=
+def lrlChecks1 (nt b k : ℕ) (body : List Stmt) : Bool :=
   (chk 4 body).isSome && (atomsOf body).all (fun a => mulFwdB a && atomQuiet a) &&
     (storesOf 4 body).all storeOutPtsB &&
     (storesOf 4 body).all fun a => (List.range k).all fun r =>
-      !loadInto (lrOg nt 2 3 r 11 [4, 5, 6, 7, 8] 9 10 none)
-        (lrOg nt 2 3 r 11 [4, 5, 6, 7, 8] 9 10 none + (gcLen 1 - 2)) a
+      !loadInto (lrOg nt b 2 3 r 11 [4, 5, 6, 7, 8] 9 10 none)
+        (lrOg nt b 2 3 r 11 [4, 5, 6, 7, 8] 9 10 none + (gcLen b - 2)) a
 
-/-- **`link_rounds_last__L{nt}_L1_L{k}` completes**, `k ≥ 1`, on a memory defined on its first
+/-- **`link_rounds_last__L{nt}_L{b}_L{k}` completes**, `k ≥ 1`, on a memory defined on its first
 `2^11` words at least (the grinds' range checks). -/
-theorem lrl_complete1 {kd nt k : ℕ} {name : String} {f : Fn} (hkd : 11 ≤ kd) (hnt : 1 ≤ nt)
-    (hnt' : nt ≤ 32) (hk3 : nt % 4 ≠ 3) (hk0 : k ≠ 0)
+theorem lrl_complete1 {kd nt b k : ℕ} {name : String} {f : Fn} (hkd : 11 ≤ kd) (hnt : 1 ≤ nt)
+    (hnt' : nt ≤ 32) (hb : b ∈ grindBitsDeployed) (hk0 : k ≠ 0)
     (hfind : coreProgram.find? name = some f) (hparams : f.params = [.n 0, .n 1, .n 2, .n 3])
-    (hbody : f.body = lrLastBody nt 1 k) (hck : lrlChecks1 nt k (lrLastBody nt 1 k) = true)
-    (hog : ((List.range k).map fun r => lrOg nt 2 3 r 11 [4, 5, 6, 7, 8] 9 10 none).Pairwise
-      (fun a b => a + gcW 1 < b)) :
-    LinkRoundsLastComplete0 kd nt 1 k name := by
+    (hbody : f.body = lrLastBody nt b k) (hck : lrlChecks1 nt b k (lrLastBody nt b k) = true)
+    (hog : ((List.range k).map fun r => lrOg nt b 2 3 r 11 [4, 5, 6, 7, 8] 9 10 none).Pairwise
+      (fun x y => x + gcW b < y)) :
+    LinkRoundsLastComplete0 kd nt b k name := by
   intro rp out pts tabs st l h5 hl
   obtain ⟨c0, c1, c2, c3, c4, cu, cl, hcells, rfl⟩ := cells_eq_seven h5
   rw [← hbody] at hck
@@ -262,24 +265,24 @@ theorem lrl_complete1 {kd nt k : ℕ} {name : String} {f : Fn} (hkd : 11 ≤ kd)
   obtain ⟨⟨⟨hc, hat⟩, hst⟩, hsg⟩ := hck
   obtain ⟨c', hc⟩ := Option.isSome_iff_exists.mp hc
   replace hc : chk [rp, out, pts, tabs].length f.body = some c' := hc
-  set rs := lrRounds nt 1 2 3 k 11 [4, 5, 6, 7, 8] 9 10 none with hrs
-  have hb : f.body = lrlPre nt 1 k ++ [.ret [.n rs.2.2.2.2.1]] := by rw [hbody, lrLastBody_eq hk0]
-  have hmemB : ∀ s ∈ lrlPre nt 1 k, s ∈ f.body := fun s hs => by rw [hb]; exact List.mem_append_left _ hs
+  set rs := lrRounds nt b 2 3 k 11 [4, 5, 6, 7, 8] 9 10 none with hrs
+  have hbd : f.body = lrlPre nt b k ++ [.ret [.n rs.2.2.2.2.1]] := by rw [hbody, lrLastBody_eq hk0]
+  have hmemB : ∀ s ∈ lrlPre nt b k, s ∈ f.body := fun s hs => by rw [hbd]; exact List.mem_append_left _ hs
   have hat' : ∀ a, Stmt.atom a ∈ f.body → mulFwdB a = true ∧ atomQuiet a = true := fun a ha => by
     simpa using hat a (mem_atomsOf' ha)
-  have hq : (atomsOf (lrlPre nt 1 k)).all atomQuiet = true := List.all_eq_true.mpr fun a ha =>
+  have hq : (atomsOf (lrlPre nt b k)).all atomQuiet = true := List.all_eq_true.mpr fun a ha =>
     (hat' a (hmemB _ (mem_of_mem_atomsOf ha))).2
-  let ogs : ℕ → ℕ := fun r => lrOg nt 2 3 r 11 [4, 5, 6, 7, 8] 9 10 none
+  let ogs : ℕ → ℕ := fun r => lrOg nt b 2 3 r 11 [4, 5, 6, 7, 8] 9 10 none
   let ps : Reader → List (ℕ × E) := fun rd => (List.range k).map fun r =>
     (ogs r, roundWord rd nt (chainLast ⟨[c0, c1, c2, c3, c4], cu, cl⟩ (l.take r)))
-  refine callCompletes0_straightRd (fun rd => fwdVal rd (winOracle (ps rd)) [rp, out, pts, tabs] f.body) hfind hb
-    (lrlPre_atoms nt 1 k) hq fun rd hlow hP => ?_
+  refine callCompletes0_straightRd (fun rd => fwdVal rd (winOracle b (ps rd)) [rp, out, pts, tabs] f.body) hfind hbd
+    (lrlPre_atoms nt b k) hq fun rd hlow hP => ?_
   obtain ⟨hrp, hwt, hch, hpts, hout⟩ := hP
-  set σ := fwdVal rd (winOracle (ps rd)) [rp, out, pts, tabs] f.body with hσ
-  have G : ∀ a, Stmt.atom a ∈ f.body → Good rd (storesOf 4 f.body) (winOracle (ps rd)) σ a := fwd_good hc
+  set σ := fwdVal rd (winOracle b (ps rd)) [rp, out, pts, tabs] f.body with hσ
+  have G : ∀ a, Stmt.atom a ∈ f.body → Good rd (storesOf 4 f.body) (winOracle b (ps rd)) σ a := fwd_good hc
   have p3 : σ (.n 3) = tabs := fwd_param hc (by norm_num)
-  have hW : ∀ r < k, ∀ j ≤ gcW 1, winOracle (ps rd) (ogs r + j) =
-      gcWin 1 (roundWord rd nt (chainLast ⟨[c0, c1, c2, c3, c4], cu, cl⟩ (l.take r))) j := by
+  have hW : ∀ r < k, ∀ j ≤ gcW b, winOracle b (ps rd) (ogs r + j) =
+      gcWin b (roundWord rd nt (chainLast ⟨[c0, c1, c2, c3, c4], cu, cl⟩ (l.take r))) j := by
     intro r hr j hj
     refine winOracle_at (p := (ogs r, _)) ?_ (List.mem_map.mpr ⟨r, List.mem_range.mpr hr, rfl⟩) hj
     simpa [ps, List.map_map, Function.comp_def] using hog
@@ -313,10 +316,10 @@ theorem lrl_complete1 {kd nt k : ℕ} {name : String} {f : Fn} (hkd : 11 ≤ kd)
   have hmR : ∀ a, Stmt.atom a ∈ rs.1 → Stmt.atom a ∈ f.body := fun a ha => hmemB _ (by
     simp only [lrlPre]
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ ha)))
-  obtain ⟨hR, hlast, -, -, -, -⟩ := lrRounds_complete1 (m := 3) (S := storesOf 4 f.body)
-    (w := winOracle (ps rd)) (σ := σ) (pts := 2) (tabs := 3) hnt hnt' hk3
+  obtain ⟨hR, hlast, -, -, -, -⟩ := lrRounds_completeG (m := 3) (S := storesOf 4 f.body)
+    (w := winOracle b (ps rd)) (σ := σ) (pts := 2) (tabs := 3) hnt hnt' hb
     (fun d p off h => by rcases hSp d p off h with rfl | rfl <;> simp) (hrc_of_lowDef hlow hkd)
-    (by rw [p3]; exact hwt one_ne_zero) k 11 [4, 5, 6, 7, 8] 9 10 none _ l
+    (by rw [p3]; exact hwt (ne_zero_of_deployed hb)) k 11 [4, 5, 6, 7, 8] 9 10 none _ l
     (by norm_num) (by norm_num) (by norm_num) (fun a ha => G a (hmR a ha))
     (fun d x y ha => by simpa [mulFwdB] using (hat' _ (hmR _ ha)).1)
     (fun a ha r hr => by simpa using hsg a ha r (List.mem_range.mpr hr)) hW
@@ -373,127 +376,136 @@ theorem lrl_complete1 {kd nt k : ℕ} {name : String} {f : Fn} (hkd : 11 ≤ kd)
 /-! ## The specializations -/
 
 set_option maxRecDepth 100000 in
-theorem lrl_L1_L0_L0_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 1 0 0 "link_rounds_last__L1_L0_L0" :=
-  lrl0_complete (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L0_L0») rfl) rfl lrl_L1_L0_L0_body
+theorem lrl_L1_L1_L0_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 1 1 0 "link_rounds_last__L1_L1_L0" :=
+  lrl0_complete (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L1_L0») rfl) rfl lrl_L1_L1_L0_body
 
 set_option maxRecDepth 100000 in
-theorem lrl_L6_L0_L0_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 6 0 0 "link_rounds_last__L6_L0_L0" :=
-  lrl0_complete (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L0_L0») rfl) rfl lrl_L6_L0_L0_body
+theorem lrl_L6_L3_L0_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 6 3 0 "link_rounds_last__L6_L3_L0" :=
+  lrl0_complete (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L3_L0») rfl) rfl lrl_L6_L3_L0_body
 
 set_option maxRecDepth 100000 in
-theorem lrl_L7_L0_L0_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 7 0 0 "link_rounds_last__L7_L0_L0" :=
-  lrl0_complete (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L0_L0») rfl) rfl lrl_L7_L0_L0_body
+theorem lrl_L7_L3_L0_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 7 3 0 "link_rounds_last__L7_L3_L0" :=
+  lrl0_complete (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L3_L0») rfl) rfl lrl_L7_L3_L0_body
 
 set_option maxRecDepth 100000 in
-theorem lrl_L8_L1_L0_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 8 1 0 "link_rounds_last__L8_L1_L0" :=
-  lrl0_complete (coreProgram_find?_at (j := idx% «link_rounds_last__L8_L1_L0») rfl) rfl lrl_L8_L1_L0_body
+theorem lrl_L8_L4_L0_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 8 4 0 "link_rounds_last__L8_L4_L0" :=
+  lrl0_complete (coreProgram_find?_at (j := idx% «link_rounds_last__L8_L4_L0») rfl) rfl lrl_L8_L4_L0_body
 
 set_option maxRecDepth 100000 in
-theorem lrl_L9_L1_L0_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 9 1 0 "link_rounds_last__L9_L1_L0" :=
-  lrl0_complete (coreProgram_find?_at (j := idx% «link_rounds_last__L9_L1_L0») rfl) rfl lrl_L9_L1_L0_body
+theorem lrl_L9_L4_L0_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 9 4 0 "link_rounds_last__L9_L4_L0" :=
+  lrl0_complete (coreProgram_find?_at (j := idx% «link_rounds_last__L9_L4_L0») rfl) rfl lrl_L9_L4_L0_body
 
 set_option maxRecDepth 100000 in
-theorem lrl_L10_L1_L0_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 10 1 0 "link_rounds_last__L10_L1_L0" :=
-  lrl0_complete (coreProgram_find?_at (j := idx% «link_rounds_last__L10_L1_L0») rfl) rfl lrl_L10_L1_L0_body
+theorem lrl_L10_L4_L0_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 10 4 0 "link_rounds_last__L10_L4_L0" :=
+  lrl0_complete (coreProgram_find?_at (j := idx% «link_rounds_last__L10_L4_L0») rfl) rfl lrl_L10_L4_L0_body
 
 set_option maxRecDepth 100000 in
-theorem lrl_L1_L0_L1_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 1 0 1 "link_rounds_last__L1_L0_L1" :=
-  lrl_complete0 (by decide) (by decide) (by decide)
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L0_L1») rfl) rfl lrl_L1_L0_L1_body (by decide +kernel)
-
-set_option maxRecDepth 100000 in
-theorem lrl_L1_L0_L2_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 1 0 2 "link_rounds_last__L1_L0_L2" :=
-  lrl_complete0 (by decide) (by decide) (by decide)
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L0_L2») rfl) rfl lrl_L1_L0_L2_body (by decide +kernel)
-
-set_option maxRecDepth 100000 in
-theorem lrl_L1_L0_L3_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 1 0 3 "link_rounds_last__L1_L0_L3" :=
-  lrl_complete0 (by decide) (by decide) (by decide)
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L0_L3») rfl) rfl lrl_L1_L0_L3_body (by decide +kernel)
-
-set_option maxRecDepth 100000 in
-theorem lrl_L6_L0_L1_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 6 0 1 "link_rounds_last__L6_L0_L1" :=
-  lrl_complete0 (by decide) (by decide) (by decide)
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L0_L1») rfl) rfl lrl_L6_L0_L1_body (by decide +kernel)
-
-set_option maxRecDepth 100000 in
-theorem lrl_L6_L0_L2_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 6 0 2 "link_rounds_last__L6_L0_L2" :=
-  lrl_complete0 (by decide) (by decide) (by decide)
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L0_L2») rfl) rfl lrl_L6_L0_L2_body (by decide +kernel)
-
-set_option maxRecDepth 100000 in
-theorem lrl_L6_L0_L3_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 6 0 3 "link_rounds_last__L6_L0_L3" :=
-  lrl_complete0 (by decide) (by decide) (by decide)
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L0_L3») rfl) rfl lrl_L6_L0_L3_body (by decide +kernel)
-
-set_option maxRecDepth 100000 in
-theorem lrl_L7_L0_L1_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 7 0 1 "link_rounds_last__L7_L0_L1" :=
-  lrl_complete0 (by decide) (by decide) (by decide)
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L0_L1») rfl) rfl lrl_L7_L0_L1_body (by decide +kernel)
-
-set_option maxRecDepth 100000 in
-theorem lrl_L7_L0_L2_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 7 0 2 "link_rounds_last__L7_L0_L2" :=
-  lrl_complete0 (by decide) (by decide) (by decide)
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L0_L2») rfl) rfl lrl_L7_L0_L2_body (by decide +kernel)
-
-set_option maxRecDepth 100000 in
-theorem lrl_L7_L0_L3_complete (kd : ℕ) : LinkRoundsLastComplete0 kd 7 0 3 "link_rounds_last__L7_L0_L3" :=
-  lrl_complete0 (by decide) (by decide) (by decide)
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L0_L3») rfl) rfl lrl_L7_L0_L3_body (by decide +kernel)
-
-set_option maxRecDepth 100000 in
-theorem lrl_L8_L1_L1_complete (kd : ℕ) (hkd : 11 ≤ kd) :
-    LinkRoundsLastComplete0 kd 8 1 1 "link_rounds_last__L8_L1_L1" :=
+theorem lrl_L1_L1_L1_complete (kd : ℕ) (hkd : 11 ≤ kd) :
+    LinkRoundsLastComplete0 kd 1 1 1 "link_rounds_last__L1_L1_L1" :=
   lrl_complete1 hkd (by decide) (by decide) (by decide) (by decide)
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L8_L1_L1») rfl) rfl lrl_L8_L1_L1_body (by decide +kernel) (by decide +kernel)
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L1_L1») rfl) rfl lrl_L1_L1_L1_body (by decide +kernel) (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L8_L1_L2_complete (kd : ℕ) (hkd : 11 ≤ kd) :
-    LinkRoundsLastComplete0 kd 8 1 2 "link_rounds_last__L8_L1_L2" :=
+theorem lrl_L1_L1_L2_complete (kd : ℕ) (hkd : 11 ≤ kd) :
+    LinkRoundsLastComplete0 kd 1 1 2 "link_rounds_last__L1_L1_L2" :=
   lrl_complete1 hkd (by decide) (by decide) (by decide) (by decide)
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L8_L1_L2») rfl) rfl lrl_L8_L1_L2_body (by decide +kernel) (by decide +kernel)
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L1_L2») rfl) rfl lrl_L1_L1_L2_body (by decide +kernel) (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L8_L1_L3_complete (kd : ℕ) (hkd : 11 ≤ kd) :
-    LinkRoundsLastComplete0 kd 8 1 3 "link_rounds_last__L8_L1_L3" :=
+theorem lrl_L1_L1_L3_complete (kd : ℕ) (hkd : 11 ≤ kd) :
+    LinkRoundsLastComplete0 kd 1 1 3 "link_rounds_last__L1_L1_L3" :=
   lrl_complete1 hkd (by decide) (by decide) (by decide) (by decide)
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L8_L1_L3») rfl) rfl lrl_L8_L1_L3_body (by decide +kernel) (by decide +kernel)
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L1_L1_L3») rfl) rfl lrl_L1_L1_L3_body (by decide +kernel) (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L9_L1_L1_complete (kd : ℕ) (hkd : 11 ≤ kd) :
-    LinkRoundsLastComplete0 kd 9 1 1 "link_rounds_last__L9_L1_L1" :=
+theorem lrl_L6_L3_L1_complete (kd : ℕ) (hkd : 11 ≤ kd) :
+    LinkRoundsLastComplete0 kd 6 3 1 "link_rounds_last__L6_L3_L1" :=
   lrl_complete1 hkd (by decide) (by decide) (by decide) (by decide)
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L9_L1_L1») rfl) rfl lrl_L9_L1_L1_body (by decide +kernel) (by decide +kernel)
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L3_L1») rfl) rfl lrl_L6_L3_L1_body (by decide +kernel) (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L9_L1_L2_complete (kd : ℕ) (hkd : 11 ≤ kd) :
-    LinkRoundsLastComplete0 kd 9 1 2 "link_rounds_last__L9_L1_L2" :=
+theorem lrl_L6_L3_L2_complete (kd : ℕ) (hkd : 11 ≤ kd) :
+    LinkRoundsLastComplete0 kd 6 3 2 "link_rounds_last__L6_L3_L2" :=
   lrl_complete1 hkd (by decide) (by decide) (by decide) (by decide)
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L9_L1_L2») rfl) rfl lrl_L9_L1_L2_body (by decide +kernel) (by decide +kernel)
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L3_L2») rfl) rfl lrl_L6_L3_L2_body (by decide +kernel) (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L9_L1_L3_complete (kd : ℕ) (hkd : 11 ≤ kd) :
-    LinkRoundsLastComplete0 kd 9 1 3 "link_rounds_last__L9_L1_L3" :=
+theorem lrl_L6_L3_L3_complete (kd : ℕ) (hkd : 11 ≤ kd) :
+    LinkRoundsLastComplete0 kd 6 3 3 "link_rounds_last__L6_L3_L3" :=
   lrl_complete1 hkd (by decide) (by decide) (by decide) (by decide)
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L9_L1_L3») rfl) rfl lrl_L9_L1_L3_body (by decide +kernel) (by decide +kernel)
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L6_L3_L3») rfl) rfl lrl_L6_L3_L3_body (by decide +kernel) (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L10_L1_L1_complete (kd : ℕ) (hkd : 11 ≤ kd) :
-    LinkRoundsLastComplete0 kd 10 1 1 "link_rounds_last__L10_L1_L1" :=
+theorem lrl_L7_L3_L1_complete (kd : ℕ) (hkd : 11 ≤ kd) :
+    LinkRoundsLastComplete0 kd 7 3 1 "link_rounds_last__L7_L3_L1" :=
   lrl_complete1 hkd (by decide) (by decide) (by decide) (by decide)
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L10_L1_L1») rfl) rfl lrl_L10_L1_L1_body (by decide +kernel) (by decide +kernel)
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L3_L1») rfl) rfl lrl_L7_L3_L1_body (by decide +kernel) (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L10_L1_L2_complete (kd : ℕ) (hkd : 11 ≤ kd) :
-    LinkRoundsLastComplete0 kd 10 1 2 "link_rounds_last__L10_L1_L2" :=
+theorem lrl_L7_L3_L2_complete (kd : ℕ) (hkd : 11 ≤ kd) :
+    LinkRoundsLastComplete0 kd 7 3 2 "link_rounds_last__L7_L3_L2" :=
   lrl_complete1 hkd (by decide) (by decide) (by decide) (by decide)
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L10_L1_L2») rfl) rfl lrl_L10_L1_L2_body (by decide +kernel) (by decide +kernel)
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L3_L2») rfl) rfl lrl_L7_L3_L2_body (by decide +kernel) (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L10_L1_L3_complete (kd : ℕ) (hkd : 11 ≤ kd) :
-    LinkRoundsLastComplete0 kd 10 1 3 "link_rounds_last__L10_L1_L3" :=
+theorem lrl_L7_L3_L3_complete (kd : ℕ) (hkd : 11 ≤ kd) :
+    LinkRoundsLastComplete0 kd 7 3 3 "link_rounds_last__L7_L3_L3" :=
   lrl_complete1 hkd (by decide) (by decide) (by decide) (by decide)
-    (coreProgram_find?_at (j := idx% «link_rounds_last__L10_L1_L3») rfl) rfl lrl_L10_L1_L3_body (by decide +kernel) (by decide +kernel)
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L7_L3_L3») rfl) rfl lrl_L7_L3_L3_body (by decide +kernel) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lrl_L8_L4_L1_complete (kd : ℕ) (hkd : 11 ≤ kd) :
+    LinkRoundsLastComplete0 kd 8 4 1 "link_rounds_last__L8_L4_L1" :=
+  lrl_complete1 hkd (by decide) (by decide) (by decide) (by decide)
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L8_L4_L1») rfl) rfl lrl_L8_L4_L1_body (by decide +kernel) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lrl_L8_L4_L2_complete (kd : ℕ) (hkd : 11 ≤ kd) :
+    LinkRoundsLastComplete0 kd 8 4 2 "link_rounds_last__L8_L4_L2" :=
+  lrl_complete1 hkd (by decide) (by decide) (by decide) (by decide)
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L8_L4_L2») rfl) rfl lrl_L8_L4_L2_body (by decide +kernel) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lrl_L8_L4_L3_complete (kd : ℕ) (hkd : 11 ≤ kd) :
+    LinkRoundsLastComplete0 kd 8 4 3 "link_rounds_last__L8_L4_L3" :=
+  lrl_complete1 hkd (by decide) (by decide) (by decide) (by decide)
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L8_L4_L3») rfl) rfl lrl_L8_L4_L3_body (by decide +kernel) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lrl_L9_L4_L1_complete (kd : ℕ) (hkd : 11 ≤ kd) :
+    LinkRoundsLastComplete0 kd 9 4 1 "link_rounds_last__L9_L4_L1" :=
+  lrl_complete1 hkd (by decide) (by decide) (by decide) (by decide)
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L9_L4_L1») rfl) rfl lrl_L9_L4_L1_body (by decide +kernel) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lrl_L9_L4_L2_complete (kd : ℕ) (hkd : 11 ≤ kd) :
+    LinkRoundsLastComplete0 kd 9 4 2 "link_rounds_last__L9_L4_L2" :=
+  lrl_complete1 hkd (by decide) (by decide) (by decide) (by decide)
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L9_L4_L2») rfl) rfl lrl_L9_L4_L2_body (by decide +kernel) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lrl_L9_L4_L3_complete (kd : ℕ) (hkd : 11 ≤ kd) :
+    LinkRoundsLastComplete0 kd 9 4 3 "link_rounds_last__L9_L4_L3" :=
+  lrl_complete1 hkd (by decide) (by decide) (by decide) (by decide)
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L9_L4_L3») rfl) rfl lrl_L9_L4_L3_body (by decide +kernel) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lrl_L10_L4_L1_complete (kd : ℕ) (hkd : 11 ≤ kd) :
+    LinkRoundsLastComplete0 kd 10 4 1 "link_rounds_last__L10_L4_L1" :=
+  lrl_complete1 hkd (by decide) (by decide) (by decide) (by decide)
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L10_L4_L1») rfl) rfl lrl_L10_L4_L1_body (by decide +kernel) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lrl_L10_L4_L2_complete (kd : ℕ) (hkd : 11 ≤ kd) :
+    LinkRoundsLastComplete0 kd 10 4 2 "link_rounds_last__L10_L4_L2" :=
+  lrl_complete1 hkd (by decide) (by decide) (by decide) (by decide)
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L10_L4_L2») rfl) rfl lrl_L10_L4_L2_body (by decide +kernel) (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+theorem lrl_L10_L4_L3_complete (kd : ℕ) (hkd : 11 ≤ kd) :
+    LinkRoundsLastComplete0 kd 10 4 3 "link_rounds_last__L10_L4_L3" :=
+  lrl_complete1 hkd (by decide) (by decide) (by decide) (by decide)
+    (coreProgram_find?_at (j := idx% «link_rounds_last__L10_L4_L3») rfl) rfl lrl_L10_L4_L3_body (by decide +kernel) (by decide +kernel)
 
 end
 end LeanVM.Guest.B1.VsC

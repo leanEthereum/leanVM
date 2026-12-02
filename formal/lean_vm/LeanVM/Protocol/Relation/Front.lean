@@ -24,9 +24,9 @@ input's claims, the reduction's `q_keccak` claims and its ring claim). Each phas
 and carries the others (`Spec.orConst`): the link turns its part, or the Keccak segments', into its
 end failing or the Keccak defect surviving at the `KECCAK` row point; the public input turns its
 part into its claims failing; the reduction turns the `KECCAK` output lanes' claims failing, or
-the defect, into its own claims failing. The link's last boundary, the public input's challenge
-and the reduction's first group are one group: the link's follower's lead is `1/|E|` plus the
-reduction's `6/|E|`.
+the defect, into its own claims failing. The link's last boundary and the public input's challenge
+are one group: the link's follower's lead is `1/|E|`, within `2^-128`, as the reduction starts
+with a grind (lead `0`).
 -/
 
 namespace LeanVM.Protocol.Relation
@@ -94,15 +94,15 @@ subsingleton `S`, the claims they leave fail on it. -/
 noncomputable def frontSpec (LI : LinkIface) (KI : KeccakIface) {bytecode : List K}
     {layout : Layout} {ρ : ℕ} (hA : Announced bytecode layout ρ) (input : PublicInput)
     {qk : Placement} (hqk : layout.placements.getD qkeccak none = some qk)
-    (S : Set (Column layout.stackLog)) (hS : S.Subsingleton) {T : ENNReal}
-    (hT : (Fintype.card E : ENNReal)⁻¹ +
-      (((keccakSegmentBits + keccakLaneBits : ℕ) : ENNReal) / Fintype.card E + T) ≤ εmsg) :
+    (S : Set (Column layout.stackLog)) (hS : S.Subsingleton) :
     Spec (frontProg layout input)
       (fun _ ↦ ∀ q ∈ S, ¬ (LI.LinkRel layout q ∧ PubRel layout input q ∧ KeccakRel layout q))
-      (fun r _ ↦ ∀ q ∈ S, ¬ FrontHolds layout qk q r) εmsg εmsg T := by
-  have hT2 : ((keccakSegmentBits + keccakLaneBits : ℕ) : ENNReal) / Fintype.card E + T ≤ εmsg :=
-    le_trans le_add_self hT
-  have hT3 : T ≤ εmsg := le_trans le_add_self hT2
+      (fun r _ ↦ ∀ q ∈ S, ¬ FrontHolds layout qk q r) εmsg εmsg 0 := by
+  have hT : (Fintype.card E : ENNReal)⁻¹ + 0 ≤ εmsg := by
+    have h := grindingBits_discount 1
+    rwa [grindingBits_eq_zero_of_le le_rfl, pow_zero, one_mul, Nat.cast_one, one_div,
+      ← add_zero (Fintype.card E : ENNReal)⁻¹] at h
+  have hT3 : (0 : ENNReal) ≤ εmsg := zero_le
   have hmin : ∀ {a b : ENNReal}, a ≤ b → min 1 a ≤ b := fun h ↦ (min_le_right _ _).trans h
   unfold frontProg
   -- The link, carrying the public input's part.
@@ -119,19 +119,18 @@ noncomputable def frontSpec (LI : LinkIface) (KI : KeccakIface) {bytecode : List
   swap
   · exact Spec.dead.mono (fun _ h ↦ hls h.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
   -- The public input, carrying the link's end.
-  refine Spec.bind ((pubSpec layout input S hS (εmax := εmsg)
-    (T := ((keccakSegmentBits + keccakLaneBits : ℕ) : ENNReal) / Fintype.card E + T)).orConst
-    (∀ q ∈ S, ¬ LinkEndHolds layout q link ∨ KeccakDefectAt layout q link) hT2
-    ((min_le_right _ _).trans le_add_self) |>.mono (fun _ h ↦ h.1.symm) (fun _ _ h ↦ h) le_rfl
+  refine Spec.bind ((pubSpec layout input S hS (εmax := εmsg) (T := 0)).orConst
+    (∀ q ∈ S, ¬ LinkEndHolds layout q link ∨ KeccakDefectAt layout q link) hT3
+    ((min_le_right _ _).trans zero_le) |>.mono (fun _ h ↦ h.1.symm) (fun _ _ h ↦ h) le_rfl
       le_rfl le_rfl) fun pub ↦ ?_
   -- The Keccak reduction, carrying the rest.
-  refine Spec.bind ((KI.keccakSpec bytecode layout ρ hA link hls qk hqk S hS T hT3).orConst
+  refine Spec.bind ((KI.keccakSpec bytecode layout ρ hA link hls qk hqk S hS 0 hT3).orConst
     ((∀ q ∈ S, ¬ ∀ c ∈ pub, ColumnClaimHolds layout q c) ∨
       ∀ q ∈ S, ¬ ((link.memoryValue =
         link.memoryScales.1 * rowMle link.memoryPoint (columnValue layout q memory0) +
           link.memoryScales.2 * rowMle link.memoryPoint (columnValue layout q memory1)) ∧
         (∀ c ∈ committedClaims link, ColumnClaimHolds layout q c) ∧ RingClaimHolds q link.ring))
-    hT3 ((min_le_right _ _).trans le_add_self) |>.mono ?_ (fun _ _ h ↦ h) le_rfl le_rfl le_rfl)
+    hT3 (min_le_right _ _) |>.mono ?_ (fun _ _ h ↦ h) le_rfl le_rfl le_rfl)
     fun kr ↦ ?_
   · intro _ h
     rcases h with h | h
@@ -203,13 +202,11 @@ theorem frontShape_of_returns (LI : LinkIface) (KI : KeccakIface) {bytecode : Li
 noncomputable def frontSpecShaped (LI : LinkIface) (KI : KeccakIface) {bytecode : List K}
     {layout : Layout} {ρ : ℕ} (hA : Announced bytecode layout ρ) (input : PublicInput)
     {qk : Placement} (hqk : layout.placements.getD qkeccak none = some qk)
-    (S : Set (Column layout.stackLog)) (hS : S.Subsingleton) {T : ENNReal}
-    (hT : (Fintype.card E : ENNReal)⁻¹ +
-      (((keccakSegmentBits + keccakLaneBits : ℕ) : ENNReal) / Fintype.card E + T) ≤ εmsg) :
+    (S : Set (Column layout.stackLog)) (hS : S.Subsingleton) :
     Spec (frontProg layout input)
       (fun _ ↦ ∀ q ∈ S, ¬ (LI.LinkRel layout q ∧ PubRel layout input q ∧ KeccakRel layout q))
-      (fun r _ ↦ (∀ q ∈ S, ¬ FrontHolds layout qk q r) ∧ FrontShape layout input r) εmsg εmsg T :=
-  (frontSpec LI KI hA input hqk S hS hT).retInv _ fun _ h ↦ frontShape_of_returns LI KI hA input h
+      (fun r _ ↦ (∀ q ∈ S, ¬ FrontHolds layout qk q r) ∧ FrontShape layout input r) εmsg εmsg 0 :=
+  (frontSpec LI KI hA input hqk S hS).retInv _ fun _ h ↦ frontShape_of_returns LI KI hA input h
 
 end
 

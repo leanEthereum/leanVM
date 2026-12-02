@@ -67,7 +67,7 @@ theorem calleesVs_600 : RangeOk calleesVs 600 200 := by unfold RangeOk; decide +
 theorem calleesVs_800 : RangeOk calleesVs 800 200 := by unfold RangeOk; decide +kernel
 theorem calleesVs_1000 : RangeOk calleesVs 1000 200 := by unfold RangeOk; decide +kernel
 theorem calleesVs_1200 : RangeOk calleesVs 1200 200 := by unfold RangeOk; decide +kernel
-theorem calleesVs_1400 : RangeOk calleesVs 1400 169 := by unfold RangeOk; decide +kernel
+theorem calleesVs_1400 : RangeOk calleesVs 1400 188 := by unfold RangeOk; decide +kernel
 
 /-- **Only the loop and `verify_sub` call a function of `vsNames`**, by the kernel. -/
 theorem calleesVs_ok : RangeOk calleesVs 0 coreProgram.length := by
@@ -239,22 +239,22 @@ theorem hand_of_pathIn (hrel : NodeRelation guestBytecode guestSeed s w) (hlim :
     · obtain rfl := N hi wh_nodeIdx.nd
       exact da_verify_hand hlim hp
     · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
-        (coreProgram[175]?).map Fn.name = some "link_rounds__L1_L0")
+        (coreProgram[175]?).map Fn.name = some "link_rounds__L1_L1")
       exact link_rounds_hand (Or.inl rfl) hp.pathHolds
     · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
-        (coreProgram[542]?).map Fn.name = some "link_rounds__L7_L0")
+        (coreProgram[542]?).map Fn.name = some "link_rounds__L7_L3")
       exact link_rounds_hand (Or.inr (Or.inr (Or.inl rfl))) hp.pathHolds
     · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
-        (coreProgram[543]?).map Fn.name = some "link_rounds__L6_L0")
+        (coreProgram[543]?).map Fn.name = some "link_rounds__L6_L3")
       exact link_rounds_hand (Or.inr (Or.inl rfl)) hp.pathHolds
     · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
-        (coreProgram[544]?).map Fn.name = some "link_rounds__L8_L1")
+        (coreProgram[544]?).map Fn.name = some "link_rounds__L8_L4")
       exact link_rounds_hand (Or.inr (Or.inr (Or.inr (Or.inl rfl)))) hp.pathHolds
     · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
-        (coreProgram[545]?).map Fn.name = some "link_rounds__L9_L1")
+        (coreProgram[545]?).map Fn.name = some "link_rounds__L9_L4")
       exact link_rounds_hand (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl))))) hp.pathHolds
     · obtain rfl := N hi (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel) :
-        (coreProgram[546]?).map Fn.name = some "link_rounds__L10_L1")
+        (coreProgram[546]?).map Fn.name = some "link_rounds__L10_L4")
       exact link_rounds_hand (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr rfl))))) hp.pathHolds
   · obtain ⟨nm, hnm, hn⟩ := vsIdx_names _ hi
     exact absurd (name_at hf rfl hn ▸ hnm) hv

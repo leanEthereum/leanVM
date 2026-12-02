@@ -172,9 +172,10 @@ bakes as `AGG_SEED_*`. -/
   0xc99f802c9aef9edd, 0xd2dc01646a279b0e, 0x5d0c9da7c6a96b8d, 0x971016a864ec6d1a,
   0x92ef5eb709b9fa89, 0x02359fac99c1f265]
 
-/- No children: the empty sumcheck closes on the zero claim, the nonce `0` passing the proof of
-work. -/
-#guard (batch [] ⟨0, [], 0⟩).isSome
+/- No children: the empty sumcheck closes on the zero claim, the nonce `35` the first to pass the
+`λ` grind's proof of work, the nonce `0` failing it. -/
+#guard (batch [] ⟨E.ofLimbs (K.ofBits 35) 0, [], 0⟩).isSome
+#guard (batch [] ⟨0, [], 0⟩).isNone
 
 /-! ## The Rust vectors -/
 

@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.VsC.RoundsLoopA1
 
-  `link_rounds`' loop helper grinding one bit completes placed, from any iteration.
+  `link_rounds`' loop helper grinding completes placed, from any iteration.
 -/
 
 module
@@ -11,17 +11,17 @@ public import LeanVM.Guest.B1.VsC.RoundsLastA1
 import LeanVM.Guest.CoreRef
 
 /-!
-# `link_rounds`' loop, placed, one bit of grind
+# `link_rounds`' loop, placed, a grind
 
-`__loop0_link_rounds__L{nt}_L1(x, N, recs, point, tabs)`, as with no grind (`RoundsLoopA.lean`):
+`__loop0_link_rounds__L{nt}_L{b}(x, N, recs, point, tabs)`, as with no grind (`RoundsLoopA.lean`):
 iteration `j` reads record `j`, runs four rounds of the chain from it, stores their challenges and
 the next record, and calls itself at `x·g` while `x·g ≠ N`. Each round inlines `grind_check` at one
 bit, so the valuation is per memory: the windows from `winOracle` over each round's `roundWord`
-(`lrRounds_complete1`, its hints exact), its range checks on `LowDef k`, `11 ≤ k`, its table reads
+(`lrRounds_completeG`, its hints exact), its range checks on `LowDef k`, `11 ≤ k`, its table reads
 at `tabs·g^e`, `e < 2^11`, in the region (`lrRounds_loads1`).
 
 `lrL_step1`: one iteration by `callAtA_nodeLRd`; `lrL_callAtA1`: from iteration `j` by induction;
-`lrLoopA1`: the statement `LrLoopA` at one bit.
+`lrLoopA1`: the statement `LrLoopA` with a grind.
 -/
 
 namespace LeanVM.Guest.B1.VsC
@@ -32,43 +32,43 @@ open LeanVM.Guest.Value
 
 @[expose] public section
 
-/-- What the kernel checks of the loop helper's body at one bit: `lrLChecks0`'s checks with the
+/-- What the kernel checks of the loop helper's body with a grind: `lrLChecks0`'s checks with the
 grinds' hints allowed (quiet), no store into a grind's values, the grinds' windows apart. -/
-def lrLChecks1 (nt : ℕ) (name : String) : Bool :=
-  (chk 5 (lrLoopBody nt 1 name)).isSome &&
-    lrLReads.all (fun a => !decide (a ∈ storesOf 5 (lrLoopBody nt 1 name))) &&
-    (atomsOf (lrLoopBody nt 1 name)).all (fun a => mulFwdB a && atomQuiet a) &&
-    (storesOf 5 (lrLoopBody nt 1 name)).all (fun a => match a with | .load _ p _ => decide (p.idx < 18) | _ => true) &&
-    (lrLPre nt 1 name).all Stmt.straight && (lrLPre nt 1 name).all plainSB &&
-    (lrLoopA nt 1).all (fun s => match s with | .atom _ => true | _ => false) &&
-    (storesOf 5 (lrLoopBody nt 1 name)).all (fun a => (List.range 4).all fun r =>
-      !loadInto (lrOg nt 12 4 r 20 [13, 14, 15, 16, 17] 18 19 none)
-        (lrOg nt 12 4 r 20 [13, 14, 15, 16, 17] 18 19 none + (gcLen 1 - 2)) a) &&
-    decide (((List.range 4).map fun r => lrOg nt 12 4 r 20 [13, 14, 15, 16, 17] 18 19 none).Pairwise
-      (fun a b => a + gcW 1 < b))
+def lrLChecks1 (nt b : ℕ) (name : String) : Bool :=
+  (chk 5 (lrLoopBody nt b name)).isSome &&
+    lrLReads.all (fun a => !decide (a ∈ storesOf 5 (lrLoopBody nt b name))) &&
+    (atomsOf (lrLoopBody nt b name)).all (fun a => mulFwdB a && atomQuiet a) &&
+    (storesOf 5 (lrLoopBody nt b name)).all (fun a => match a with | .load _ p _ => decide (p.idx < 18) | _ => true) &&
+    (lrLPre nt b name).all Stmt.straight && (lrLPre nt b name).all plainSB &&
+    (lrLoopA nt b).all (fun s => match s with | .atom _ => true | _ => false) &&
+    (storesOf 5 (lrLoopBody nt b name)).all (fun a => (List.range 4).all fun r =>
+      !loadInto (lrOg nt b 12 4 r 20 [13, 14, 15, 16, 17] 18 19 none)
+        (lrOg nt b 12 4 r 20 [13, 14, 15, 16, 17] 18 19 none + (gcLen b - 2)) a) &&
+    decide (((List.range 4).map fun r => lrOg nt b 12 4 r 20 [13, 14, 15, 16, 17] 18 19 none).Pairwise
+      (fun x y => x + gcW b < y))
 
 variable {fs : String → ℕ} {al : String → Bool} {cert : String → V → ℕ}
 
 set_option maxHeartbeats 2000000 in
-/-- **One iteration of the loop grinding one bit completes placed**, from its tail's completeness, on a
+/-- **One iteration of the loop grinding completes placed**, from its tail's completeness, on a
 memory defined on its first `2^11` words at least. -/
-theorem lrL_step1 {k : ℕ} (hk : 11 ≤ k) {nt : ℕ} (hnt : 1 ≤ nt) (hnt' : nt ≤ 32) (hk3 : nt % 4 ≠ 3) {name : String}
+theorem lrL_step1 {k : ℕ} (hk : 11 ≤ k) {nt b : ℕ} (hnt : 1 ≤ nt) (hnt' : nt ≤ 32) (hb : b ∈ grindBitsDeployed) {name : String}
     {fn : Fn}
     (hfind : coreProgram.find? name = some fn) (hlp : coreProgram.loop name = true)
-    (hparams : fn.params = [.n 0, .n 1, .n 2, .n 3, .n 4]) (hbody : fn.body = lrLoopBody nt 1 name)
-    (hck : lrLChecks1 nt name = true)
+    (hparams : fn.params = [.n 0, .n 1, .n 2, .n 3, .n 4]) (hbody : fn.body = lrLoopBody nt b name)
+    (hck : lrLChecks1 nt b name = true)
     {st0 : RSt} (h5 : st0.cap.length = 5) {l : List (E × RSt)} {q cm : ℕ} (hq : 4 * q ≤ l.length) (hq16 : q < 16)
     {point tabs : E} {R : ℕ → Prop}
     (hRp : ∀ t < l.length, ∃ i, point.limb 0 * addressOfIndex t = addressOfIndex i ∧ R i)
-    (hRc : ∀ t < l.length * rlen nt 1, ∃ i, st0.cur.limb 0 * addressOfIndex t = addressOfIndex i ∧ R i)
+    (hRc : ∀ t < l.length * rlen nt b, ∃ i, st0.cur.limb 0 * addressOfIndex t = addressOfIndex i ∧ R i)
     (hRo : ∀ i, cm ≤ i → i < cm + 7 * (q + 2) → R i)
     (hRt : ∀ t < 2 ^ 11, ∃ i, tabs.limb 0 * addressOfIndex t = addressOfIndex i ∧ R i)
     {j : ℕ} (hj : j < q) {fp c : ℕ} (hfc : fp + lrBlock fs name (q - j) ≤ c)
     (htail : j + 1 < q → ∀ fp' c', fp' + lrBlock fs name (q - (j + 1)) ≤ c' →
       CallAtA fs al cert k name [gen ^ (j + 1), gen ^ q, ptrAt cm, point, tabs] [] R (fun _ => False)
-        (fun _ => True) (LrLPreB nt 1 st0 l q cm point tabs) PostQuiet (lrBlock fs name (q - (j + 1))) fp' c' c') :
+        (fun _ => True) (LrLPreB nt b st0 l q cm point tabs) PostQuiet (lrBlock fs name (q - (j + 1))) fp' c' c') :
     CallAtA fs al cert k name [gen ^ j, gen ^ q, ptrAt cm, point, tabs] [] R (fun _ => False)
-      (fun _ => True) (LrLPreB nt 1 st0 l q cm point tabs) PostQuiet (lrBlock fs name (q - j)) fp c c := by
+      (fun _ => True) (LrLPreB nt b st0 l q cm point tabs) PostQuiet (lrBlock fs name (q - j)) fp c c := by
   have hblk : lrBlock fs name (q - j) = fs name + lrBlock fs name (q - (j + 1)) := by
     obtain ⟨m, hm⟩ : ∃ m, q - j = m + 1 := ⟨q - j - 1, by omega⟩
     rw [lrBlock, lrBlock, hm, show q - (j + 1) = m by omega, Nat.add_mul, one_mul]; ring
@@ -84,16 +84,16 @@ theorem lrL_step1 {k : ℕ} (hk : 11 ≤ k) {nt : ℕ} (hnt : 1 ≤ nt) (hnt' : 
   set args : List E := [gen ^ j, gen ^ q, ptrAt cm, point, tabs] with hargs
   have hc' : chk args.length fn.body = some c' := by rw [hbody]; exact hc
   -- the windows' oracle per memory: round `r`'s grind at `lrOg`, from the chain's state before it
-  let ogs : ℕ → ℕ := fun r => lrOg nt 12 4 r 20 [13, 14, 15, 16, 17] 18 19 none
+  let ogs : ℕ → ℕ := fun r => lrOg nt b 12 4 r 20 [13, 14, 15, 16, 17] 18 19 none
   let ps : Reader → List (ℕ × E) := fun rd => (List.range 4).map fun r =>
     (ogs r, roundWord rd nt (chainLast (lrRec st0 l j) ((lrSeg l j).take r)))
-  obtain ⟨σ, hσ⟩ : ∃ σ : Reader → Val, ∀ rd, σ rd = fwdVal rd (winOracle (ps rd)) args fn.body :=
+  obtain ⟨σ, hσ⟩ : ∃ σ : Reader → Val, ∀ rd, σ rd = fwdVal rd (winOracle b (ps rd)) args fn.body :=
     ⟨_, fun _ => rfl⟩
   set S := storesOf args.length fn.body with hS
-  have hSe : S = storesOf 5 (lrLoopBody nt 1 name) := by rw [hS, hbody]; rfl
-  set rs := lrLoopRounds nt 1 with hrs
+  have hSe : S = storesOf 5 (lrLoopBody nt b name) := by rw [hS, hbody]; rfl
+  set rs := lrLoopRounds nt b with hrs
   set Vv := rs.2.2.2.2.1 with hVv
-  have hmB : ∀ a, Stmt.atom a ∈ lrLoopA nt 1 → Stmt.atom a ∈ fn.body := fun a ha => by
+  have hmB : ∀ a, Stmt.atom a ∈ lrLoopA nt b → Stmt.atom a ∈ fn.body := fun a ha => by
     rw [hbody, lrLoopBody_pre, lrLPre]; exact List.mem_append_left _ (List.mem_append_left _ ha)
   have hmH : ∀ a, Stmt.atom a ∈ lrLHead → Stmt.atom a ∈ fn.body := fun a ha => hmB a (by
     rw [lrLoopA_eq]
@@ -101,11 +101,11 @@ theorem lrL_step1 {k : ℕ} (hk : 11 ≤ k) {nt : ℕ} (hnt : 1 ≤ nt) (hnt' : 
   have hmR : ∀ a, Stmt.atom a ∈ rs.1 → Stmt.atom a ∈ fn.body := fun a ha => hmB a (by
     rw [lrLoopA_eq]
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ ha)))
-  have hmS : ∀ a, Stmt.atom a ∈ lrLStores nt 1 → Stmt.atom a ∈ fn.body := fun a ha => hmB a (by
+  have hmS : ∀ a, Stmt.atom a ∈ lrLStores nt b → Stmt.atom a ∈ fn.body := fun a ha => hmB a (by
     rw [lrLoopA_eq]; exact List.mem_append_left _ (List.mem_append_right _ ha))
-  have hmT : ∀ a, Stmt.atom a ∈ lrLTail nt 1 → Stmt.atom a ∈ fn.body := fun a ha => hmB a (by
+  have hmT : ∀ a, Stmt.atom a ∈ lrLTail nt b → Stmt.atom a ∈ fn.body := fun a ha => hmB a (by
     rw [lrLoopA_eq]; exact List.mem_append_right _ ha)
-  have G : ∀ rd a, Stmt.atom a ∈ fn.body → Good rd S (winOracle (ps rd)) (σ rd) a := fun rd a ha => by
+  have G : ∀ rd a, Stmt.atom a ∈ fn.body → Good rd S (winOracle b (ps rd)) (σ rd) a := fun rd a ha => by
     rw [hσ]; exact fwd_good hc' a ha
   -- the values the memory does not change
   have hv : ∀ rd, σ rd (.n 0) = gen ^ j ∧ σ rd (.n 1) = gen ^ q ∧ σ rd (.n 2) = ptrAt cm ∧ σ rd (.n 3) = point ∧
@@ -143,8 +143,8 @@ theorem lrL_step1 {k : ℕ} (hk : 11 ≤ k) {nt : ℕ} (hnt : 1 ≤ nt) (hnt' : 
   have hv0 := hv (fun _ => none)
   rw [← hσ0] at hv0
   have h78 : σ0 (.n (Vv + 2)) = gen ^ (j + 1) + gen ^ q := hv0.2.2.2.2.2.2.2.1
-  obtain ⟨es, hes⟩ : ∃ es, es = (lrLPre nt 1 name).flatMap (slEvs σ0) := ⟨_, rfl⟩
-  have hesr : ∀ rd, (lrLPre nt 1 name).flatMap (slEvs (σ rd)) = es := fun rd => by
+  obtain ⟨es, hes⟩ : ∃ es, es = (lrLPre nt b name).flatMap (slEvs σ0) := ⟨_, rfl⟩
+  have hesr : ∀ rd, (lrLPre nt b name).flatMap (slEvs (σ rd)) = es := fun rd => by
     rw [hes]
     refine slEvs_congr _ fun c f args hm => ?_
     simp only [lrLPre, List.mem_append, List.mem_singleton, Stmt.callIf.injEq] at hm
@@ -157,7 +157,7 @@ theorem lrL_step1 {k : ℕ} (hk : 11 ≤ k) {nt : ℕ} (hnt : 1 ≤ nt) (hnt' : 
     rw [hes]; exact plainSB_parts hst hpl
   have hcalls : calls es = [⟨name, [.n (Vv + 4), .n 1, .n 2, .n 3, .n 4], [], decide (σ0 (.n (Vv + 2)) ≠ 0)⟩] := by
     rw [hes, (straight_parts σ0 _ hst).2.2.2]
-    have : (lrLoopA nt 1).filterMap Stmt.callS = [] := List.filterMap_eq_nil_iff.mpr fun s hs => by
+    have : (lrLoopA nt b).filterMap Stmt.callS = [] := List.filterMap_eq_nil_iff.mpr fun s hs => by
       have := hall s hs
       split at this <;> simp_all [Stmt.callS]
     simp [lrLPre, List.filterMap_append, this, Stmt.callS, mkCall, hVv, hrs]
@@ -232,30 +232,30 @@ theorem lrL_step1 {k : ℕ} (hk : 11 ≤ k) {nt : ℕ} (hnt : 1 ≤ nt) (hnt' : 
     have hsegl := lrSeg_length hj4
     have hsegp : ReadsAt rd (σ rd (.n 12)) ((lrSeg l j).map Prod.fst) := by rw [p12]; exact lrSeg_pts hpts hj4
     have hrc := hrc_of_lowDef hlow hk
-    have hwt' : WinTabs rd (σ rd (.n 4)) := by rw [p4]; exact hwt one_ne_zero
-    have hSg : ∀ a ∈ S, ∀ r < 4, loadInto (lrOg nt 12 4 r 20 [13, 14, 15, 16, 17] 18 19 none)
-        (lrOg nt 12 4 r 20 [13, 14, 15, 16, 17] 18 19 none + (gcLen 1 - 2)) a = false := fun a ha r hr => by
+    have hwt' : WinTabs rd (σ rd (.n 4)) := by rw [p4]; exact hwt (ne_zero_of_deployed hb)
+    have hSg : ∀ a ∈ S, ∀ r < 4, loadInto (lrOg nt b 12 4 r 20 [13, 14, 15, 16, 17] 18 19 none)
+        (lrOg nt b 12 4 r 20 [13, 14, 15, 16, 17] 18 19 none + (gcLen b - 2)) a = false := fun a ha r hr => by
       have := hsg a (by rw [hSe] at ha; exact ha)
       simp only [List.all_eq_true, List.mem_range, Bool.not_eq_true'] at this
       exact this r hr
-    have hW : ∀ r < 4, ∀ i ≤ gcW 1, winOracle (ps rd) (ogs r + i) =
-        gcWin 1 (roundWord rd nt (chainLast (lrRec st0 l j) ((lrSeg l j).take r))) i := by
+    have hW : ∀ r < 4, ∀ i ≤ gcW b, winOracle b (ps rd) (ogs r + i) =
+        gcWin b (roundWord rd nt (chainLast (lrRec st0 l j) ((lrSeg l j).take r))) i := by
       intro r hr i hi
       refine winOracle_at (p := (ogs r, _)) ?_ (List.mem_map.mpr ⟨r, List.mem_range.mpr hr, rfl⟩) hi
       simpa [ps, List.map_map, Function.comp_def] using hog
-    obtain ⟨hR, hlast, -, -, -, -⟩ := lrRounds_complete1 (m := 18) (S := S) (w := winOracle (ps rd)) (σ := σ rd)
-      (pts := 12) (tabs := 4) hnt hnt' hk3 hSp hrc hwt' 4 20 [13, 14, 15, 16, 17] 18 19 none _ _ (by norm_num)
+    obtain ⟨hR, hlast, -, -, -, -⟩ := lrRounds_completeG (m := 18) (S := S) (w := winOracle b (ps rd)) (σ := σ rd)
+      (pts := 12) (tabs := 4) hnt hnt' hb hSp hrc hwt' 4 20 [13, 14, 15, 16, 17] 18 19 none _ _ (by norm_num)
       (by norm_num) (by norm_num) (fun a ha => G rd a (hmR a ha)) hmf hSg hW (fun z hz => absurd hz (by simp))
       hst0 hsegl hseg hsegp
-    have hLd := lrRounds_loads1 (m := 18) (S := S) (w := winOracle (ps rd)) (σ := σ rd) (pts := 12) (tabs := 4)
-      hnt hnt' hk3 hSp hrc hwt' 4 20 [13, 14, 15, 16, 17] 18 19 none _ _ (by norm_num) (by norm_num) (by norm_num)
+    have hLd := lrRounds_loads1 (m := 18) (S := S) (w := winOracle b (ps rd)) (σ := σ rd) (pts := 12) (tabs := 4)
+      hnt hnt' hb hSp hrc hwt' 4 20 [13, 14, 15, 16, 17] 18 19 none _ _ (by norm_num) (by norm_num) (by norm_num)
       (fun a ha => G rd a (hmR a ha)) hmf hSg hW (fun z hz => absurd hz (by simp)) hst0 hsegl hseg hsegp
     rw [← lrRec_succ] at hlast
     have hlen : rs.2.1.length = 5 := lrRounds_cap_length _ _ _ _ _ _ _ _ _ _ rfl
-    have hlen' : (lrRounds nt 1 12 4 4 20 [13, 14, 15, 16, 17] 18 19 none).2.1.length = 5 := hlen
-    have hrs' : rs = lrRounds nt 1 12 4 4 20 [13, 14, 15, 16, 17] 18 19 none := rfl
+    have hlen' : (lrRounds nt b 12 4 4 20 [13, 14, 15, 16, 17] 18 19 none).2.1.length = 5 := hlen
+    have hrs' : rs = lrRounds nt b 12 4 4 20 [13, 14, 15, 16, 17] 18 19 none := rfl
     -- every atom of the iteration
-    have hA : ∀ a, Stmt.atom a ∈ lrLoopA nt 1 → a.Holds rd (σ rd) := by
+    have hA : ∀ a, Stmt.atom a ∈ lrLoopA nt b → a.Holds rd (σ rd) := by
       intro a ha
       rw [lrLoopA_eq] at ha
       simp only [List.mem_append] at ha
@@ -296,7 +296,7 @@ theorem lrL_step1 {k : ℕ} (hk : 11 ≤ k) {nt : ℕ} (hnt : 1 ≤ nt) (hnt' : 
         rcases ha with rfl | rfl | rfl | rfl | rfl <;>
           exact holds_of_good' (G rd _ (hmT _ (by simp [lrLTail]))) (by simp [needsSide])
     -- the hints are the rounds' grinds', exact
-    have hX : ∀ a, Stmt.atom a ∈ lrLoopA nt 1 → a.Exact rd (σ rd) := by
+    have hX : ∀ a, Stmt.atom a ∈ lrLoopA nt b → a.Exact rd (σ rd) := by
       intro a ha
       cases a with
       | hint hh =>
@@ -351,14 +351,14 @@ theorem lrL_step1 {k : ℕ} (hk : 11 ≤ k) {nt : ℕ} (hnt : 1 ≤ nt) (hnt' : 
             rw [p12, ← hi, gen_pow_eq_ofK, limb0_mul_ofK, mul_assoc, addressOfIndex, addressOfIndex,
               addressOfIndex, ← pow_add]
           · have hcr : (chainLast (lrRec st0 l j) ((lrSeg l j).take r)).cur =
-                st0.cur * gen ^ ((4 * j + r) * rlen nt 1) := by
+                st0.cur * gen ^ ((4 * j + r) * rlen nt b) := by
               have e : chainLast (lrRec st0 l j) ((lrSeg l j).take r) = chainLast st0 (l.take (4 * j + r)) := by
                 unfold lrRec lrSeg
                 rw [List.take_take, show min r 4 = r by omega, ← chainLast_append', ← List.take_add]
               rw [e, chain_cur st0 l hch _ (by omega)]
-            obtain ⟨i, hi, hRi⟩ := hRc ((4 * j + r) * rlen nt 1 + o) (by
-              have : (4 * j + r + 1) * rlen nt 1 ≤ l.length * rlen nt 1 := Nat.mul_le_mul_right _ (by omega)
-              have hR0 : rlen nt 1 = nt + 2 := by simp [rlen]
+            obtain ⟨i, hi, hRi⟩ := hRc ((4 * j + r) * rlen nt b + o) (by
+              have : (4 * j + r + 1) * rlen nt b ≤ l.length * rlen nt b := Nat.mul_le_mul_right _ (by omega)
+              have hR0 : rlen nt b = nt + 2 := by simp [rlen, ne_zero_of_deployed hb]
               rw [hR0] at this ⊢; nlinarith)
             refine ⟨i, ?_, Or.inr (Or.inl hRi)⟩
             rw [hq, hcr, ← hi, gen_pow_eq_ofK, limb0_mul_ofK, mul_assoc, addressOfIndex, addressOfIndex,
@@ -434,45 +434,45 @@ theorem lrL_step1 {k : ℕ} (hk : 11 ≤ k) {nt : ℕ} (hnt : 1 ≤ nt) (hnt' : 
           · split <;> trivial
       · rw [hcalls] at hp' ⊢; exact hp'
 
-/-- **The loop grinding one bit completes placed from iteration `j`**, at any frame past its block. -/
-theorem lrL_callAtA1 {k : ℕ} (hk : 11 ≤ k) {nt : ℕ} (hnt : 1 ≤ nt) (hnt' : nt ≤ 32) (hk3 : nt % 4 ≠ 3) {name : String}
+/-- **The loop grinding completes placed from iteration `j`**, at any frame past its block. -/
+theorem lrL_callAtA1 {k : ℕ} (hk : 11 ≤ k) {nt b : ℕ} (hnt : 1 ≤ nt) (hnt' : nt ≤ 32) (hb : b ∈ grindBitsDeployed) {name : String}
     {fn : Fn}
     (hfind : coreProgram.find? name = some fn) (hlp : coreProgram.loop name = true)
-    (hparams : fn.params = [.n 0, .n 1, .n 2, .n 3, .n 4]) (hbody : fn.body = lrLoopBody nt 1 name)
-    (hck : lrLChecks1 nt name = true)
+    (hparams : fn.params = [.n 0, .n 1, .n 2, .n 3, .n 4]) (hbody : fn.body = lrLoopBody nt b name)
+    (hck : lrLChecks1 nt b name = true)
     {st0 : RSt} (h5 : st0.cap.length = 5) {l : List (E × RSt)} {q cm : ℕ} (hq : 4 * q ≤ l.length) (hq16 : q < 16)
     {point tabs : E} {R : ℕ → Prop}
     (hRp : ∀ t < l.length, ∃ i, point.limb 0 * addressOfIndex t = addressOfIndex i ∧ R i)
-    (hRc : ∀ t < l.length * rlen nt 1, ∃ i, st0.cur.limb 0 * addressOfIndex t = addressOfIndex i ∧ R i)
+    (hRc : ∀ t < l.length * rlen nt b, ∃ i, st0.cur.limb 0 * addressOfIndex t = addressOfIndex i ∧ R i)
     (hRo : ∀ i, cm ≤ i → i < cm + 7 * (q + 2) → R i)
     (hRt : ∀ t < 2 ^ 11, ∃ i, tabs.limb 0 * addressOfIndex t = addressOfIndex i ∧ R i) :
     ∀ j < q, ∀ fp c, fp + lrBlock fs name (q - j) ≤ c →
       CallAtA fs al cert k name [gen ^ j, gen ^ q, ptrAt cm, point, tabs] [] R (fun _ => False)
-        (fun _ => True) (LrLPreB nt 1 st0 l q cm point tabs) PostQuiet (lrBlock fs name (q - j)) fp c c := by
+        (fun _ => True) (LrLPreB nt b st0 l q cm point tabs) PostQuiet (lrBlock fs name (q - j)) fp c c := by
   have key : ∀ t j, j + 1 + t = q → ∀ fp c, fp + lrBlock fs name (q - j) ≤ c →
       CallAtA fs al cert k name [gen ^ j, gen ^ q, ptrAt cm, point, tabs] [] R (fun _ => False)
-        (fun _ => True) (LrLPreB nt 1 st0 l q cm point tabs) PostQuiet (lrBlock fs name (q - j)) fp c c := by
+        (fun _ => True) (LrLPreB nt b st0 l q cm point tabs) PostQuiet (lrBlock fs name (q - j)) fp c c := by
     intro t
     induction t with
     | zero =>
       intro j hj fp c hfc
-      exact lrL_step1 hk hnt hnt' hk3 hfind hlp hparams hbody hck h5 hq hq16 hRp hRc hRo hRt
+      exact lrL_step1 hk hnt hnt' hb hfind hlp hparams hbody hck h5 hq hq16 hRp hRc hRo hRt
         (by omega) hfc (fun h' => absurd h' (by omega))
     | succ t ih =>
       intro j hj fp c hfc
-      exact lrL_step1 hk hnt hnt' hk3 hfind hlp hparams hbody hck h5 hq hq16 hRp hRc hRo hRt
+      exact lrL_step1 hk hnt hnt' hb hfind hlp hparams hbody hck h5 hq hq16 hRp hRc hRo hRt
         (by omega) hfc (fun _ => ih (j + 1) (by omega))
   intro j hj
   exact key (q - j - 1) j (by omega)
 
-/-- **`link_rounds`' loop grinding one bit completes placed** from its first iteration. -/
-theorem lrLoopA1 {k nt : ℕ} (hk : 11 ≤ k) (hnt : 1 ≤ nt) (hnt' : nt ≤ 32) (hk3 : nt % 4 ≠ 3) {name : String}
+/-- **`link_rounds`' loop grinding completes placed** from its first iteration. -/
+theorem lrLoopA1 {k nt b : ℕ} (hk : 11 ≤ k) (hnt : 1 ≤ nt) (hnt' : nt ≤ 32) (hb : b ∈ grindBitsDeployed) {name : String}
     {fn : Fn} (hfind : coreProgram.find? name = some fn) (hlp : coreProgram.loop name = true)
-    (hparams : fn.params = [.n 0, .n 1, .n 2, .n 3, .n 4]) (hbody : fn.body = lrLoopBody nt 1 name)
-    (hck : lrLChecks1 nt name = true) : LrLoopA fs al cert k nt 1 name := by
+    (hparams : fn.params = [.n 0, .n 1, .n 2, .n 3, .n 4]) (hbody : fn.body = lrLoopBody nt b name)
+    (hck : lrLChecks1 nt b name = true) : LrLoopA fs al cert k nt b name := by
   intro st0 l q cm point tabs R h5 hq hq16 hq0 hRp hRc hRo hRt fp c hfc
-  have := lrL_callAtA1 (fs := fs) (al := al) (cert := cert) (tabs := tabs) hk hnt hnt' hk3 hfind hlp hparams hbody
-    hck h5 hq hq16 hRp hRc hRo (fun t ht => hRt one_ne_zero t ht) 0 hq0 fp c (by simpa using hfc)
+  have := lrL_callAtA1 (fs := fs) (al := al) (cert := cert) (tabs := tabs) hk hnt hnt' hb hfind hlp hparams hbody
+    hck h5 hq hq16 hRp hRc hRo (fun t ht => hRt (ne_zero_of_deployed hb) t ht) 0 hq0 fp c (by simpa using hfc)
   rw [Nat.sub_zero] at this
   exact this
 

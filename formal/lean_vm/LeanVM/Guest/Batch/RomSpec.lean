@@ -3,8 +3,7 @@
 
   The doom specification of the batching after its children: children with a false claim leave
   the prover doomed, and each group of challenges escapes with probability at most
-  `max(2M + 2, 16) · 2^-131`, for fewer than `M` children, the group `(λ, column)` after its proof
-  of work.
+  `max(2M + 2, 64) · 2^-134`, for fewer than `M` children, each group after its proof of work.
 -/
 
 module
@@ -21,17 +20,18 @@ For children `cs` of the split program's shapes one of whose claims is false (`B
 `restSpec` is a specification (`LeanVM.Protocol.Compile.Spec`) of
 `batchingAfterChildren bytecode cs` from the empty history, with doom at the start, rejection at
 the end, and every group of challenges escaping doom with probability at most
-`batchε M = max(2M + 2, 16) · 2^-131`, for `n < M` children, discounted by the proof of work before
+`batchε M = max(2M + 2, 64) · 2^-134`, for `n < M` children, discounted by the proof of work before
 it:
 
 * **the group `λ`, then the `splitLog` column challenges `column`** (`groupBlock`, no prover move
   between them): the batched claim is the true one, the table's values at the claims' points, only
   at a fraction `(2n + 4)/|E| ≤ (2M + 2)/|E|` of them (`avg_gap_le`: the gaps' polynomial, of total
-  degree `2(n − 1) + splitLog`), and the proof of work of `batchLambdaGrindBits = 3` bits before
-  them brings that to `(2M + 2) · 2^-131`;
+  degree `2(n − 1) + splitLog`), and the proof of work of `batchLambdaGrindBits = 6` bits before
+  them brings that to `(2M + 2) · 2^-134`;
 * **a round**: the claim is not the cube sum after the earlier challenges (`cubeSum`); the
-  round's messages keep it, and its challenge breaks it at a root of the round's gap, a nonzero
-  quadratic: at most `2/|E| = 16 · 2^-131` (`quadratic_roots`);
+  round's messages and its proof of work keep it, and its challenge breaks it at a root of the
+  round's gap, a nonzero quadratic: at most `2/|E|` (`quadratic_roots`), which the round's proof of
+  work of `grindingBits 2 = 1` bit brings to `2^-128 = 64 · 2^-134`;
 * **the final value and the check**: the final claim, not the polynomial at the challenges,
   contradicts the check and the deferred claim's truth, so the program rejects.
 
@@ -51,34 +51,41 @@ open scoped ENNReal
 attribute [local instance 1100] LeanVM.Parameters.instFintypeK
 
 /-- The batching's escape bound per group of challenges, for fewer than `M` children:
-`max(2M + 2, 16) · 2^-131` (a round's `2/|E| = 16 · 2^-131`; the group `(λ, column)`'s
-`(2M + 2)/|E|`, discounted by its proof of work of `3` bits). -/
-noncomputable def batchε (M : ℕ) : ℝ≥0∞ := (max (2 * M + 2) 16 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 131
+`max(2M + 2, 64) · 2^-134` (a round's `2/|E|`, discounted by its proof of work of `1` bit,
+`64 · 2^-134 = 2^-128`; the group `(λ, column)`'s `(2M + 2)/|E|`, discounted by its proof of work of
+`6` bits). -/
+noncomputable def batchε (M : ℕ) : ℝ≥0∞ := (max (2 * M + 2) 64 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 134
 
 /-- `|E|⁻¹ = 2^-128`. -/
 theorem invE_eq : invE = (2 : ℝ≥0∞)⁻¹ ^ 128 := by
   have hc : Fintype.card E = 2 ^ 128 := by convert card_E
   rw [invE, hc, Nat.cast_pow, Nat.cast_ofNat, ENNReal.inv_pow]
 
-/-- A round's bound, `2/|E| = 16 · 2^-131`, is within `batchε M`. -/
-theorem invE_two_le_batchε (M : ℕ) : invE * 2 ≤ batchε M := by
-  have h8 : (2 : ℝ≥0∞) ^ 3 * (2 : ℝ≥0∞)⁻¹ ^ 3 = 1 := by
+/-- **A round's bound through its proof of work**: `2/|E|` discounted by `2⁻¹ ^ grindingBits 2`,
+`2^-128 = 64 · 2^-134`, is within `batchε M`. -/
+theorem grind_round_le_batchε (M : ℕ) :
+    (2 : ℝ≥0∞)⁻¹ ^ grindingBits 2 * (invE * 2 + 0) ≤ batchε M := by
+  have h1 : (2 : ℝ≥0∞)⁻¹ * 2 = 1 := ENNReal.inv_mul_cancel two_ne_zero ENNReal.ofNat_ne_top
+  have h6 : (2 : ℝ≥0∞) ^ 6 * (2 : ℝ≥0∞)⁻¹ ^ 6 = 1 := by
     rw [← mul_pow, ENNReal.mul_inv_cancel two_ne_zero ENNReal.ofNat_ne_top, one_pow]
-  calc invE * 2 = (2 : ℝ≥0∞)⁻¹ ^ 128 * 2 * ((2 : ℝ≥0∞) ^ 3 * (2 : ℝ≥0∞)⁻¹ ^ 3) := by
-        rw [invE_eq, h8, mul_one]
-    _ = ((16 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 131 := by push_cast; ring
+  calc (2 : ℝ≥0∞)⁻¹ ^ grindingBits 2 * (invE * 2 + 0)
+      = (2 : ℝ≥0∞)⁻¹ ^ 128 * ((2 : ℝ≥0∞)⁻¹ * 2) := by
+        rw [invE_eq, grindingBits_two, add_zero, pow_one]
+        ring
+    _ = (2 : ℝ≥0∞)⁻¹ ^ 128 * ((2 : ℝ≥0∞) ^ 6 * (2 : ℝ≥0∞)⁻¹ ^ 6) := by rw [h1, h6]
+    _ = ((64 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 134 := by push_cast; ring
     _ ≤ batchε M := by
         unfold batchε
         gcongr
         exact le_max_right _ _
 
-/-- **The group's bound through its proof of work**: `(2M + 2)/|E|` discounted by `2⁻¹ ^ 3` is
-`batchε M`'s first term. -/
+/-- **The group's bound through its proof of work**: `(2M + 2)/|E|` discounted by `2⁻¹ ^ 6` is
+within `batchε M`'s first term. -/
 theorem grind_group_le_batchε (M : ℕ) :
     (2 : ℝ≥0∞)⁻¹ ^ batchLambdaGrindBits * (invE * (2 * M + 2 : ℕ) + 0) ≤ batchε M := by
   calc (2 : ℝ≥0∞)⁻¹ ^ batchLambdaGrindBits * (invE * (2 * M + 2 : ℕ) + 0)
-      = ((2 * M + 2 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 131 := by
-        rw [invE_eq, show batchLambdaGrindBits = 3 by decide, add_zero]
+      = ((2 * M + 2 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 134 := by
+        rw [invE_eq, show batchLambdaGrindBits = 6 by decide, add_zero]
         ring
     _ ≤ batchε M := by
         unfold batchε
@@ -181,7 +188,7 @@ theorem round_bad {n : ℕ} {f : List E → E} (hf : QuadraticIn n f) {claim : E
 
 /-- **The rounds** from `claim`, after the challenges `pre`: a claim that is not the cube sum
 leaves a final claim that is not `f` at the challenges, each challenge escaping at most `2/|E|`
-of the time. -/
+of the time, discounted by the round's proof of work to within `batchε M`. -/
 noncomputable def roundsSpec (M : ℕ) {n : ℕ} {f : List E → E} (hf : QuadraticIn n f) :
     (k : ℕ) → (claim : E) → (pre : List E) → pre.length + k = n →
     Spec (sumcheckRoundsProgram claim k) (fun _ ↦ claim ≠ cubeSum n f pre)
@@ -195,13 +202,17 @@ noncomputable def roundsSpec (M : ℕ) {n : ℕ} {f : List E → E} (hf : Quadra
         (Post := fun _ _ ↦ claim ≠ cubeSum n f pre) (T := 0) (fun _ _ h ↦ h)
         (zero_le)).bind' fun g1 ↦
       (Spec.readE (Pre := fun _ ↦ claim ≠ cubeSum n f pre)
-          (Post := fun _ _ ↦ claim ≠ cubeSum n f pre) (T := batchε M + 0) (fun _ _ h ↦ h)
-          (add_zero _).le).bind' fun gInf ↦
+          (Post := fun _ _ ↦ claim ≠ cubeSum n f pre) (T := 0) (fun _ _ h ↦ h)
+          (zero_le)).bind' fun gInf ↦
+      ((Spec.grindPos (Pre := fun _ ↦ claim ≠ cubeSum n f pre)
+          (Post := fun _ _ ↦ claim ≠ cubeSum n f pre) (b := grindingBits 2) (T := invE * 2 + 0)
+          (by decide) (fun _ h ↦ h) (grind_round_le_batchε M)).congr
+          grindRound_eq).bind' fun _ ↦
         (Spec.sampleE (Pre := fun _ ↦ claim ≠ cubeSum n f pre)
             (Post := fun r _ ↦ sumcheckRoundPolynomial claim (g1, gInf) r ≠ cubeSum n f (pre ++ [r]))
-            (T := 0) (batchε M) fun _ h ↦ by
+            (T := 0) (invE * 2) fun _ h ↦ by
               refine (card_filter_le (round_bad hf (by omega) (g1, gInf) h)).trans ?_
-              exact le_of_eq_of_le (by simp) (invE_two_le_batchε M)).bind' fun r ↦
+              exact le_of_eq (by simp)).bind' fun r ↦
           (roundsSpec M hf k _ (pre ++ [r]) (by simp; omega)).bind' fun rest ↦
             (Spec.ret (r :: rest.1, rest.2)).mono (fun _ h ↦ by simpa using h)
               (fun _ _ h ↦ h) le_rfl le_rfl le_rfl

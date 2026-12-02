@@ -44,8 +44,8 @@ theorem grindingBits_cost (hP : Includes P Auto.LeanVM.Protocol.Compile.grinding
     machineCost P Auto.LeanVM.Protocol.Compile.grindingBits.c415.costIdx [encodeValue n] ≤ 1900 := by
   rw [Auto.LeanVM.Protocol.Compile.grindingBits.c415.costEq P hP]
   have hl1 : limbCount n ≤ 3 := limbs_le_wl (E := 128) (by omega)
-  have hs : securityBits = 125 := rfl
-  rw [hs, limbs_of_lt (by norm_num : (125 : ℕ) < 2 ^ 64), limbs_of_lt (by norm_num : 128 - 125 < 2 ^ 64)]
+  have hs : securityBits = 128 := rfl
+  rw [hs, limbs_of_lt (by norm_num : (128 : ℕ) < 2 ^ 64), limbs_of_lt (by norm_num : 128 - 128 < 2 ^ 64)]
   have hlog : Nat.log2 (n - 1) < 128 := by
     rcases Nat.eq_zero_or_pos (n - 1) with h0 | h0
     · rw [h0]; simp
@@ -148,8 +148,8 @@ open LeanVM.Cost.Auto.LeanVM.Protocol.EndToEnd.Sound
 theorem skConsts : keccakDepth = 12 ∧ keccakSegments = 2 ∧
     keccakSegmentBits = 1 ∧ keccakLaneBits = 5 ∧ keccakLocalBits = 11 ∧ qkeccakSlotBits = 6 ∧
     kBits = 64 ∧ ringMapWidth = 8 ∧ embedBits = 24 ∧ productBits = 47 ∧ opKeccak = 5 ∧
-    Whir.oodGrindingBits = 15 ∧ Whir.batchGrindingBits = 13 ∧ Whir.foldGrindingBits = 7 ∧
-    Whir.queryGrindingBits = 17 ∧ securityBits = 125 ∧ windowBits = 4 ∧ maxPointerWidth = 24 ∧
+    Whir.oodGrindingBits = 15 ∧ Whir.batchGrindingBits = 13 ∧ Whir.foldGrindingBits = 9 ∧
+    Whir.queryGrindingBits = 17 ∧ securityBits = 128 ∧ windowBits = 4 ∧ maxPointerWidth = 24 ∧
     bytecodeSlotBits = 4 ∧ nTables = 6 := by
   decide +kernel
 
@@ -386,18 +386,18 @@ theorem ladder_some_bounds {μ ρ : ℕ} {lv : List Whir.Level} (h : Whir.ladder
 /-- The ladders' facts at every admissible shape, by the kernel. -/
 theorem ladder_facts_all : ∀ μ < 31, ∀ ρ < 5, (Whir.ladder μ ρ).all (fun lv ↦
     decide ((∀ l ∈ lv, LevelOk l) ∧ lv.length ≤ 6 ∧ skLevelsPrice μ 0 lv ≤ 110000 ∧
-      (skLevels μ 0 lv).length ≤ 410)) = true := by
+      (skLevels μ 0 lv).length ≤ 440)) = true := by
   decide +kernel
 
 theorem ladder_facts {μ ρ : ℕ} {lv : List Whir.Level} (h : Whir.ladder μ ρ = some lv) :
     (∀ l ∈ lv, LevelOk l) ∧ lv.length ≤ 6 ∧ skLevelsPrice μ 0 lv ≤ 110000 ∧
-      (skLevels μ 0 lv).length ≤ 410 := by
+      (skLevels μ 0 lv).length ≤ 440 := by
   obtain ⟨h1, h2⟩ := ladder_some_bounds h
   have := ladder_facts_all μ h1 ρ h2
   rw [h] at this
   simpa using this
 
-theorem length_skWhir (μ ρ : ℕ) : (skWhir μ ρ).length ≤ 410 := by
+theorem length_skWhir (μ ρ : ℕ) : (skWhir μ ρ).length ≤ 440 := by
   unfold skWhir
   split
   · next lv h => exact (ladder_facts h).2.2.2

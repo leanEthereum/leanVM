@@ -17,7 +17,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 @[expose] public section
 
 /-- `keccak_plain_rounds_SpecP` at the guest's `coreProgram`. -/
-abbrev keccak_plain_rounds_Spec : Prop := keccak_plain_rounds_SpecP coreProgram
+abbrev keccak_plain_rounds_Spec (rd : Reader) : Prop := keccak_plain_rounds_SpecP coreProgram rd
 
 /-- `keccak_layer_SpecP` at the guest's `coreProgram`. -/
 abbrev keccak_layer_Spec (rd : Reader) : Prop := keccak_layer_SpecP coreProgram rd

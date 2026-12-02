@@ -317,10 +317,10 @@ theorem finEqs {logN lane index : ℕ} {L : LvAt} {w : WhirEnd} (hF : LvAt.FinSt
     exact squeezeN_mk _ _
   exact ⟨hc1, hS2, by rw [hF3], by rw [hF3]⟩
 
-theorem tailRun_length : ∀ (pairs : List (E × E)) (cap : List E) (cl : E),
+theorem tailRun_length : ∀ (pairs : List (E × E × E)) (cap : List E) (cl : E),
     (tailRun pairs cap cl).1.length = pairs.length
   | [], _, _ => rfl
-  | (_, _) :: rest, _, _ => by simp only [tailRun, List.length_cons, tailRun_length rest]
+  | (_, _, _) :: rest, _, _ => by simp only [tailRun, List.length_cons, tailRun_length rest]
 
 /-- **The final level's end**: with `tr` the guest's closing rounds from its capacity and claim
 after the folds, the terminal's target, inner sum, residual and point. -/
@@ -373,36 +373,28 @@ theorem finEnd_w {logN lane index : ℕ} {L : LvAt} {w : WhirEnd} (hF : LvAt.Fin
 
 /-- **The closing rounds' calls**, from each round's call at the state `tailRun` reaches before
 it and the challenges' loads. -/
-theorem tailC_of {C : CallRel} {rd : Reader} {pT tabs : E} : ∀ (pairs : List (E × E)) (j0 : ℕ)
+theorem tailC_of {C : CallRel} {rd : Reader} {pT tabs : E} : ∀ (pairs : List (E × E × E)) (j0 : ℕ)
     (cap : List E) (cl cur : E),
     (∀ j < pairs.length, C "opening_tail_round" ((tailRun (pairs.take j) cap cl).2.2 ++
-      [cur * gen ^ (2 * j), (tailRun (pairs.take j) cap cl).2.1, tabs])
-      (tailRets (tailRun (pairs.take j) cap cl).2.2 (cur * gen ^ (2 * j)) (tailRun (pairs.take j) cap cl).2.1
-        (pairs.getD j (0, 0)))) →
+      [cur * gen ^ (3 * j), (tailRun (pairs.take j) cap cl).2.1, tabs])
+      (tailRets (tailRun (pairs.take j) cap cl).2.2 (cur * gen ^ (3 * j)) (tailRun (pairs.take j) cap cl).2.1
+        (pairs.getD j (0, 0, 0)))) →
     (∀ j < pairs.length, LoadHolds rd pT (j0 + j) ((tailRun pairs cap cl).1.getD j 0)) →
     TailC C rd pT tabs j0 pairs cap cl cur
   | [], _, _, _, _, _, _ => trivial
-  | (c0, c2) :: rest, j0, cap, cl, cur, hc, hl => by
+  | (c0, c2, n) :: rest, j0, cap, cl, cur, hc, hl => by
     have h0 := hc 0 (by simp)
     simp only [List.take_zero, tailRun, Nat.mul_zero, pow_zero, mul_one, List.getD_cons_zero] at h0
     have l0 := hl 0 (by simp)
     simp only [tailRun_cons, List.getD_cons_zero, Nat.add_zero] at l0
-    have e7 : (tailRets cap cur cl (c0, c2)).getD 7 0 =
-        ((⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1 := by
-      simp [tailRets, Fs.squeeze, capOf]
+    have e7 : (tailRets cap cur cl (c0, c2, n)).getD 7 0 = (tailG cap c0 c2 n).1 := by
+      simp [tailRets, tailG_eq, capOf]
     refine ⟨h0, by rw [e7]; exact l0, ?_⟩
-    have e5 : (tailRets cap cur cl (c0, c2)).take 5 =
-        ((⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.cap := by
-      simp [tailRets, Fs.squeeze, capOf]
-    have e6 : (tailRets cap cur cl (c0, c2)).getD 6 0 =
-        c0 + ((⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1 *
-          (cl + (1 + ((⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1) * c2) := by
-      simp [tailRets, Fs.squeeze, capOf]
-    rw [e5, e6]
+    rw [tailRets_take, tailRets_claim]
     refine tailC_of rest (j0 + 1) _ _ _ (fun j hj ↦ ?_) (fun j hj ↦ ?_)
     · have := hc (j + 1) (by simp; omega)
       simp only [List.take_succ_cons, tailRun_cons, List.getD_cons_succ] at this
-      rw [show cur * gen ^ (2 * (j + 1)) = cur * gen ^ 2 * gen ^ (2 * j) by ring] at this
+      rw [show cur * gen ^ (3 * (j + 1)) = cur * gen ^ 3 * gen ^ (3 * j) by ring] at this
       exact this
     · have := hl (j + 1) (by simp; omega)
       simp only [tailRun_cons, List.getD_cons_succ] at this

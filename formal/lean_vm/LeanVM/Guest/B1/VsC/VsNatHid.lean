@@ -249,7 +249,7 @@ theorem VsCtx.w1077_nat (hret : CausalRule x.ret) (hcl : x.clI = L.claimI x.lay 
     vsW_retC (rfl : x.args.length = 6) hret (by decide) (r1071 6 (by norm_num))
   have hI : (chainLast ⟨[], 0, 0⟩ (x.natLI L)).cl = (L.endI x.lay x.nF).cl := by
     rw [chainLast_ne (l := x.natLI L) (natChain_ne hw0 _ _) _ ⟨L.cap2 x.lay x.nF, ptrAt x.sI, x.clI⟩]
-    exact (natChain_last_free 1 0 _ ⟨L.cap2 x.lay x.nF, ptrAt x.sI, x.clI⟩ ⟨L.cap2 x.lay x.nF, 0, L.claimI x.lay x.nF⟩
+    exact (natChain_last_free 1 1 _ ⟨L.cap2 x.lay x.nF, ptrAt x.sI, x.clI⟩ ⟨L.cap2 x.lay x.nF, 0, L.claimI x.lay x.nF⟩
       L.wsI rfl hcl).2
   have hR : (chainLast ⟨[], 0, 0⟩ (x.natLR L)).cl = (L.endR x.lay x.nF).cl := by
     rw [chainLast_ne (l := x.natLR L) (natChain_ne hR0 _ _) _

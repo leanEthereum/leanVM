@@ -29,7 +29,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 @[expose] public section
 
 /-- The closing rounds' challenges do not depend on the claim. -/
-theorem tailRun_fst (p : List (E × E)) (cap : List E) (a b : E) :
+theorem tailRun_fst (p : List (E × E × E)) (cap : List E) (a b : E) :
     (tailRun p cap a).1 = (tailRun p cap b).1 := by
   have := (tailRun_add p cap a (a + b)).2.1
   rw [show a + (a + b) = b by rw [← add_assoc, CharTwo.add_self_eq_zero, zero_add]] at this

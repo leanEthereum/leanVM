@@ -200,8 +200,8 @@ structure Ph6Hyp (fs : String → ℕ) (al : String → Bool) (cert : String →
   rt : ExpWinTab rd0 (ptrAt qt)
   hPt : ∀ rd, Pre rd → ExpWinTab rd (ptrAt qt)
   hRq : ∀ j < 2 ^ 11, R (qt + (j + 178))
-  hwin : ∀ j ≤ gcW 2, w (581 + j) = gcWin 2 (w 574) j
-  hlow : ((w 574).limb 0).lane.toNat % 2 ^ 2 = 0
+  hwin : ∀ j ≤ gcW 5, w (581 + j) = gcWin 5 (w 574) j
+  hlow : ((w 574).limb 0).lane.toNat % 2 ^ 5 = 0
   h9 : vsVal rd0 w args (.n 9) = ptrAt b9
   hsh : 3 < sh.length
   hf4 : sh[3] = f4
@@ -271,7 +271,7 @@ structure Ph7Hyp (fs : String → ℕ) (al : String → Bool) (cert : String →
   hse : w 752 = prodE (zs.map (1 + ·)) ∧ w 753 = endsProd cs zs
   h12 : vsVal rd0 w args (.n 12) = ptrAt b12
   h4 : vsVal rd0 w args (.n 4) = ptrAt qt
-  hc : CallAtA fs al cert k "link_rounds__L1_L0" [w 680, w 681, w 682, w 683, w 684, w 580, lrClaim (w 752) (w 753) x6 x7, ptrAt b12, gen ^ wd, ptrAt qt * word 365917469723852800 0] [w 767, w 768, w 769, w 770, w 771, w 772, w 773] Rc Dc Oc Pc Qc Bc (allocBase (al "link_rounds__L1_L0") (leafEnd fs al (seNames.getD (wd - 19) "") st.kc)) (allocBase (al "link_rounds__L1_L0") (leafEnd fs al (seNames.getD (wd - 19) "") st.kc) + Bc) ec
+  hc : CallAtA fs al cert k "link_rounds__L1_L1" [w 680, w 681, w 682, w 683, w 684, w 580, lrClaim (w 752) (w 753) x6 x7, ptrAt b12, gen ^ wd, ptrAt qt * word 365917469723852800 0] [w 767, w 768, w 769, w 770, w 771, w 772, w 773] Rc Dc Oc Pc Qc Bc (allocBase (al "link_rounds__L1_L1") (leafEnd fs al (seNames.getD (wd - 19) "") st.kc)) (allocBase (al "link_rounds__L1_L1") (leafEnd fs al (seNames.getD (wd - 19) "") st.kc) + Bc) ec
   hRc : ∀ i, Rc i → (R i ∨ Own i) ∨ st.D i
   hPc : ∀ rd, Pre rd ∧ st.O rd → Pc rd
 

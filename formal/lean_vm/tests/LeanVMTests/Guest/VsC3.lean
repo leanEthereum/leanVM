@@ -4,6 +4,7 @@ import LeanVM.Guest.B1.VsC.AsgC
 import LeanVM.Guest.B1.VsC.Log2C
 import LeanVM.Guest.B1.VsC.IndexMleC
 import LeanVM.Guest.B1.VsC.RelC
+import LeanVM.Guest.B1.VsC.Os.TailA
 import LeanVM.Guest.B1.VsC.FreeC
 import LeanVM.Guest.B1.VsC.RingColsC
 import LeanVM.Guest.B1.VsC.IsZeroC
@@ -70,9 +71,9 @@ the free callees, each in `CallCompletes` form. On Lean's three axioms.
 #guard_msgs in
 #print axioms LeanVM.Guest.B1.VsC.fold_final_msg_complete
 
-/-- info: 'LeanVM.Guest.B1.VsC.opening_tail_round_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.VsC.otr_complete0' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.VsC.opening_tail_round_complete
+#print axioms LeanVM.Guest.B1.VsC.otr_complete0
 
 /-- info: 'LeanVM.Guest.B1.VsC.squeeze_point_from_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

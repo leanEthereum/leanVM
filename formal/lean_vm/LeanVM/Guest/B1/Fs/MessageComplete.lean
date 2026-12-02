@@ -41,6 +41,8 @@ def omTailVal (n nonce : ℕ) (S0 S1 : KeccakState) (nn : E) (d : ℕ) : E :=
   else if n - 4 * omK n = 2 then
     (if d < 2 then nn else if d = 2 then word 0 dsPowNonce else if d < 5 then 0
       else cellsOfState S1 false (fin13 (d - 5)))
+  else if n - 4 * omK n = 3 then
+    (if d < 2 then nn else if d = 2 then word 0 dsPowNonce else cellsOfState S1 false (fin13 (d - 3)))
   else if d < 2 then nn else if d = 2 then word 0 dsPowNonce else if d = 3 then word 1 0
     else if d < 8 then 0 else cellsOfState S1 false (fin13 (d - 8))
 
@@ -200,6 +202,20 @@ theorem grp_getD1 {xs : List E} {g : ℕ} (h : xs.length = 4 * g + 1) :
     interval_cases i
     exact (e _ (by omega)).symm
 
+/-- The last group of three words. -/
+theorem grp_getD3 {xs : List E} {g : ℕ} (h : xs.length = 4 * g + 3) :
+    grp xs g = [xs.getD (4 * g) 0, xs.getD (4 * g + 1) 0, xs.getD (4 * g + 2) 0] := by
+  have e : ∀ j (hj : j < xs.length), xs.getD j 0 = xs[j] := fun j hj ↦ List.getD_eq_getElem _ _ hj
+  apply List.ext_getElem
+  · simp [grp]; omega
+  · intro i h1 h2
+    simp only [grp, List.getElem_take, List.getElem_drop]
+    simp only [List.length_cons, List.length_nil] at h2
+    interval_cases i
+    · exact (e _ (by omega)).symm
+    · exact (e _ (by omega)).symm
+    · exact (e _ (by omega)).symm
+
 theorem stCap_length (cap xs : List E) (hc : cap.length = 5) : ∀ g, (stCap cap xs g).length = 5
   | 0 => hc
   | _ + 1 => rfl
@@ -276,7 +292,7 @@ theorem om_complete {name : String} {f : Fn} (n nonce : ℕ) (hcase : OmCase n n
       cellsOfState (if nonce = 1 then S1 else S0) false c := by
     intro c
     have hc := c.isLt
-    rcases hcase with ⟨rfl, h4⟩ | ⟨rfl, h2⟩ | ⟨rfl, h4⟩ | ⟨rfl, h2⟩ | ⟨rfl, h1⟩
+    rcases hcase with ⟨rfl, h4⟩ | ⟨rfl, h2⟩ | ⟨rfl, h4⟩ | ⟨rfl, h2⟩ | ⟨rfl, h1⟩ | ⟨rfl, h3⟩
     · have he : omO (omK n) = omE n := by simp only [omE, omO, omK] at h4 ⊢; omega
       simp only [omTail, h4, ↓reduceIte]
       rw [he, vT c.val (by simp only [omTail, h4, ↓reduceIte]; omega)]
@@ -304,14 +320,22 @@ theorem om_complete {name : String} {f : Fn} (n nonce : ℕ) (hcase : OmCase n n
         show ¬ (5 + c.val < 2) by omega, show 5 + c.val ≠ 2 by omega, show ¬ (5 + c.val < 5) by omega]
       exact congrArg _ (fin13_eq (by omega))
     · simp only [omTail, h1, ↓reduceIte, show (1 : ℕ) ≠ 0 by decide, show (1 : ℕ) ≠ 4 by decide,
-        show (1 : ℕ) ≠ 2 by decide]
+        show (1 : ℕ) ≠ 2 by decide, show (1 : ℕ) ≠ 3 by decide]
       rw [show omE n + 8 + c.val = omE n + (8 + c.val) by ring,
         vT (8 + c.val) (by simp only [omTail, h1, ↓reduceIte, show (1 : ℕ) ≠ 0 by decide,
-          show (1 : ℕ) ≠ 4 by decide, show (1 : ℕ) ≠ 2 by decide]; omega)]
+          show (1 : ℕ) ≠ 4 by decide, show (1 : ℕ) ≠ 2 by decide, show (1 : ℕ) ≠ 3 by decide]; omega)]
       simp only [omTailVal, h1, ↓reduceIte, show (1 : ℕ) ≠ 0 by decide, show (1 : ℕ) ≠ 4 by decide,
-        show (1 : ℕ) ≠ 2 by decide,
+        show (1 : ℕ) ≠ 2 by decide, show (1 : ℕ) ≠ 3 by decide,
         show ¬ (8 + c.val < 2) by omega, show 8 + c.val ≠ 2 by omega, show 8 + c.val ≠ 3 by omega,
         show ¬ (8 + c.val < 8) by omega]
+      exact congrArg _ (fin13_eq (by omega))
+    · simp only [omTail, h3, ↓reduceIte, show (1 : ℕ) ≠ 0 by decide, show (3 : ℕ) ≠ 4 by decide,
+        show (3 : ℕ) ≠ 2 by decide]
+      rw [show omE n + 3 + c.val = omE n + (3 + c.val) by ring,
+        vT (3 + c.val) (by simp only [omTail, h3, ↓reduceIte, show (1 : ℕ) ≠ 0 by decide,
+          show (3 : ℕ) ≠ 4 by decide, show (3 : ℕ) ≠ 2 by decide]; omega)]
+      simp only [omTailVal, h3, ↓reduceIte, show (1 : ℕ) ≠ 0 by decide, show (3 : ℕ) ≠ 4 by decide,
+        show (3 : ℕ) ≠ 2 by decide, show ¬ (3 + c.val < 2) by omega, show 3 + c.val ≠ 2 by omega]
       exact congrArg _ (fin13_eq (by omega))
   -- the tail's atoms
   have htail : ∀ a ∈ (omTail n nonce).1, a.Holds rd σ := by
@@ -320,7 +344,7 @@ theorem om_complete {name : String} {f : Fn} (n nonce : ℕ) (hcase : OmCase n n
       intro b d hd hb hv
       rw [hb, vT d hd, hv, word_zero]
     have hKn : omK n ≤ omK n := le_rfl
-    rcases hcase with ⟨rfl, h4⟩ | ⟨rfl, h2⟩ | ⟨rfl, h4⟩ | ⟨rfl, h2⟩ | ⟨rfl, h1⟩
+    rcases hcase with ⟨rfl, h4⟩ | ⟨rfl, h2⟩ | ⟨rfl, h4⟩ | ⟨rfl, h2⟩ | ⟨rfl, h1⟩ | ⟨rfl, h3⟩
     · intro a ha
       simp only [omTail, h4, ↓reduceIte, List.mem_singleton] at ha
       subst ha
@@ -447,16 +471,16 @@ theorem om_complete {name : String} {f : Fn} (n nonce : ℕ) (hcase : OmCase n n
           rw [this, ← habs]
     · have hf : (omTail n 1).2.2 = omE n + 21 := by
         simp only [omTail, h1, ↓reduceIte, show (1 : ℕ) ≠ 0 by decide, show (1 : ℕ) ≠ 4 by decide,
-          show (1 : ℕ) ≠ 2 by decide]
+          show (1 : ℕ) ≠ 2 by decide, show (1 : ℕ) ≠ 3 by decide]
       have vnn : ∀ d, d < 2 → σ (.n (omE n + d)) = nn := fun d h2 ↦ by
         rw [vT d (by omega)]
         simp only [omTailVal, h1, ↓reduceIte, show (1 : ℕ) ≠ 0 by decide,
-          show (1 : ℕ) ≠ 4 by decide, show (1 : ℕ) ≠ 2 by decide, h2]
+          show (1 : ℕ) ≠ 4 by decide, show (1 : ℕ) ≠ 2 by decide, show (1 : ℕ) ≠ 3 by decide, h2]
       have v2 : σ (.n (omE n + 2)) = word 0 dsPowNonce := by
         rw [vT 2 (by omega)]; simp [omTailVal, h1]
       intro a ha
       simp only [omTail, h1, ↓reduceIte, show (1 : ℕ) ≠ 0 by decide, show (1 : ℕ) ≠ 4 by decide,
-        show (1 : ℕ) ≠ 2 by decide,
+        show (1 : ℕ) ≠ 2 by decide, show (1 : ℕ) ≠ 3 by decide,
         padAs, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ha
       rcases ha with ((rfl | rfl | rfl) | (rfl | rfl | rfl | rfl | rfl)) | rfl
       · show LoadHolds rd (σ (.n (valf% «opening_message» "cursor"))) n (σ (.n (omE n)))
@@ -486,7 +510,45 @@ theorem om_complete {name : String} {f : Fn} (n nonce : ℕ) (hcase : OmCase n n
           rfl
         · have := hOS c
           simp only [omTail, h1, ↓reduceIte, show (1 : ℕ) ≠ 0 by decide,
-            show (1 : ℕ) ≠ 4 by decide, show (1 : ℕ) ≠ 2 by decide] at this
+            show (1 : ℕ) ≠ 4 by decide, show (1 : ℕ) ≠ 2 by decide, show (1 : ℕ) ≠ 3 by decide] at this
+          rw [this, ← habs]
+    · have hf : (omTail n 1).2.2 = omE n + 16 := by
+        simp only [omTail, h3, ↓reduceIte, show (1 : ℕ) ≠ 0 by decide, show (3 : ℕ) ≠ 4 by decide,
+          show (3 : ℕ) ≠ 2 by decide]
+      have vnn : ∀ d, d < 2 → σ (.n (omE n + d)) = nn := fun d hd ↦ by
+        rw [vT d (by omega)]
+        simp only [omTailVal, h3, ↓reduceIte, show (1 : ℕ) ≠ 0 by decide,
+          show (3 : ℕ) ≠ 4 by decide, show (3 : ℕ) ≠ 2 by decide, hd]
+      have v2 : σ (.n (omE n + 2)) = word 0 dsPowNonce := by
+        rw [vT 2 (by omega)]; simp [omTailVal, h3]
+      intro a ha
+      simp only [omTail, h3, ↓reduceIte, show (1 : ℕ) ≠ 0 by decide, show (3 : ℕ) ≠ 4 by decide,
+        show (3 : ℕ) ≠ 2 by decide, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ha
+      rcases ha with (rfl | rfl | rfl) | rfl
+      · show LoadHolds rd (σ (.n (valf% «opening_message» "cursor"))) n (σ (.n (omE n)))
+        rw [e5, show omE n = omE n + 0 by ring, vnn 0 (by omega)]; exact hnn rfl
+      · show σ (.n (omE n + 1)) = σ (.n (omE n))
+        rw [vnn 1 (by omega), show omE n = omE n + 0 by ring, vnn 0 (by omega)]
+      · exact v2
+      · have hg := grp_getD3 (xs := xs) (g := omK n) (by omega)
+        have habs : (stF cap xs (omK n)).absorb nn dsPowNonce =
+            ⟨stCap cap xs (omK n), [(xs.getD (4 * omK n) 0, dsObserve),
+              (xs.getD (4 * omK n + 1) 0, dsObserve), (xs.getD (4 * omK n + 2) 0, dsObserve),
+              (nn, dsPowNonce)]⟩ := by
+          simp [Fs.absorb, stF, hg, rateScalars]
+        refine keccak_of_fs (s := ⟨stCap cap xs (omK n), [(xs.getD (4 * omK n) 0, dsObserve),
+          (xs.getD (4 * omK n + 1) 0, dsObserve), (xs.getD (4 * omK n + 2) 0, dsObserve),
+          (nn, dsPowNonce)]⟩) (by simp) (stCap_length cap xs rfl _) ?_ fun c ↦ ?_
+        · rw [List.map_append, capK _ hKn]
+          simp only [List.map_cons, List.map_nil, List.length_cons, List.length_nil]
+          rw [vW _ (by omega) 1 (by omega), vW _ (by omega) 2 (by omega),
+            vW (4 * omK n + 1) (by omega) 1 (by omega), vW (4 * omK n + 1) (by omega) 2 (by omega),
+            vW (4 * omK n + 2) (by omega) 1 (by omega), vW (4 * omK n + 2) (by omega) 2 (by omega),
+            vnn 1 (by omega), v2]
+          rfl
+        · have := hOS c
+          simp only [omTail, h3, ↓reduceIte, show (1 : ℕ) ≠ 0 by decide,
+            show (3 : ℕ) ≠ 4 by decide, show (3 : ℕ) ≠ 2 by decide] at this
           rw [this, ← habs]
   -- the copies out and the cursor
   have hfin : ∀ a ∈ omFinal n nonce (omTail n nonce).2.1 (omTail n nonce).2.2, a.Holds rd σ := by

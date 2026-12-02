@@ -201,6 +201,18 @@ theorem br_pl : (hdOf μ r Ls).Lf.fw.pairs.length = (osCfgR (μ - minOpenLog) (r
   show μ - (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).s1.alphas.length = _
   rw [hR.fin_s1]; omega
 
+theorem br_tg : TailGrinds (hdOf μ r Ls).Lf.fw.pairs ((hdOf μ r Ls).Lf.F3 (hdOf μ r Ls).logN).cap := by
+  obtain ⟨rw, W, hd, -, -, -, -, hok, -⟩ := hR.last
+  have hrw : (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).rw = rw := by unfold LvAt.rw; rw [hd]
+  have hfw : (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).fw = W := by unfold LvAt.fw; rw [hd]
+  rw [← hrw] at hok
+  show TailGrinds (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).fw.pairs
+    ((Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).F3 μ).cap
+  rw [hfw]
+  unfold LvAt.F3
+  rw [hd]
+  exact hok.grinds
+
 theorem br_tsuf : tailWords (hdOf μ r Ls).Lf.fw.pairs <:+ xs := by
   have hy := hR.yr
   obtain ⟨rw, W, hd, -, -, hxs, -⟩ := hR.last

@@ -162,21 +162,45 @@ theorem allAtoms_renameList (r : V → V) : ∀ {ss : List Stmt}, AllAtoms ss �
     obtain ⟨a, rfl⟩ := h s (by simp)
     exact allAtoms_cons (allAtoms_renameList r (ss := ss) fun t ht ↦ h t (by simp [ht]))
 
-theorem gcInlineT_atoms (o : ℕ) (w tabs : V) : AllAtoms (gcInlineT 1 o w tabs) :=
-  allAtoms_renameList _ (allAtoms_of_isAtomsB (by decide +kernel))
+theorem gcPre_atoms (b : ℕ) : AllAtoms (gcPre b) := by
+  unfold gcPre gcHead gcTailPre
+  refine allAtoms_append (allAtoms_append ?_ (allAtoms_map_flatten fun i _ ↦ ?_)) ?_
+  · intro s hs; simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
+    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
+  · intro s hs; simp only [gcIterAt, List.mem_cons, List.not_mem_nil, or_false] at hs
+    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
+  · intro s hs; simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
+    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
 
-/-- `grind_check` at one bit inlined is sound, from the windows table (`Bits/Grind`'s
-`gc_sound`, whose deployed list does not hold the link's one bit). -/
-def GcSound1 (rd : Reader) : Prop :=
+theorem gcInlineT_atoms (b o : ℕ) (w tabs : V) : AllAtoms (gcInlineT b o w tabs) :=
+  allAtoms_renameList _ (gcPre_atoms b)
+
+/-- `grind_check` at `b` bits inlined is sound, from the windows table (`Bits/Grind`'s
+`gc_sound`, whose deployed list does not hold the link's grinds). -/
+def GcSound (b : ℕ) (rd : Reader) : Prop :=
   ∀ {σ : Val} {o : ℕ} {w tabs : V}, WinTabs rd (σ tabs) →
-    (∀ a, Stmt.atom a ∈ gcInlineT 1 o w tabs → a.Holds rd σ) → ((σ w).limb 0).lane.toNat % 2 ^ 1 = 0
+    (∀ a, Stmt.atom a ∈ gcInlineT b o w tabs → a.Holds rd σ) → ((σ w).limb 0).lane.toNat % 2 ^ b = 0
 
-theorem gcSound1_image {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ) : GcSound1 L.read := by
+/-- `grind_check` at one bit, the index side's. -/
+abbrev GcSound1 (rd : Reader) : Prop := GcSound 1 rd
+
+theorem gcSound_image {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ) {b : ℕ}
+    (hb : 1 ≤ gcTop b ∧ gcTop b ≤ 11 ∧ b + 11 * gcW b + gcTop b = 64) : GcSound b L.read := by
   intro σ o w tabs ht hA
-  have h := (holdsList_atoms (C := fun _ _ _ ↦ True) (gcInlineT_atoms o w tabs) True (fun _ ↦ True)).mpr
+  have h := (holdsList_atoms (C := fun _ _ _ ↦ True) (gcInlineT_atoms b o w tabs) True (fun _ ↦ True)).mpr
     ⟨hA, trivial⟩
-  obtain ⟨hh, hi, htl, -⟩ := (holds_gcInlineT 1 o w tabs True _).mp h
-  exact gc_sound hκ hκ11 L (by decide) ht hh hi htl
+  obtain ⟨hh, hi, htl, -⟩ := (holds_gcInlineT b o w tabs True _).mp h
+  exact gc_sound hκ hκ11 L hb ht hh hi htl
+
+theorem gcSound1_image {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ) : GcSound1 L.read :=
+  gcSound_image hκ hκ11 L (by decide)
+
+/-- `grind_check` at the row side's bits, `3` and `4` (`LINK_ROW_GRIND`, `LINK_PTR_GRIND`). -/
+def GcSoundLink (rd : Reader) : Prop := GcSound 3 rd ∧ GcSound 4 rd
+
+theorem gcSoundLink_image {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ) :
+    GcSoundLink L.read :=
+  ⟨gcSound_image hκ hκ11 L (by decide), gcSound_image hκ hκ11 L (by decide)⟩
 
 /-! ## The round -/
 
@@ -191,9 +215,10 @@ section Round2
 variable {rd : Reader} {σ : Val} {nt bits o : ℕ} {cap : List ℕ} {cur cl tabs : ℕ} {pad : Option ℕ}
 
 theorem mem_lrRound_pre {a : Atom} (ha : Stmt.atom a ∈ (if bits = 0 then [] else
-      (if nt % 4 + 1 = 4 then [lrPerm o cap ((nt + 1) / 4)] else []) ++
-      [.atom (.load (.n (lrE o nt)) (.n cur) (nt + 1)), .atom (.copy (.n (lrE o nt + 1)) (.n (lrE o nt))),
-        .atom (.const (.n (lrE o nt + 2)) (word 0 4))]) ++
+      (if lrWrap nt bits then [lrPerm o cap ((nt + 1) / 4)] else []) ++
+      [.atom (.load (.n (lrE o nt bits)) (.n cur) (nt + 1)),
+        .atom (.copy (.n (lrE o nt bits + 1)) (.n (lrE o nt bits))),
+        .atom (.const (.n (lrE o nt bits + 2)) (word 0 4))]) ++
       (lrPadCells (lrP o nt bits) (lrK nt bits) pad).2.1) :
     Stmt.atom a ∈ lrRound nt bits o cap cur cl tabs pad := by
   unfold lrRound
@@ -203,9 +228,9 @@ theorem mem_lrRound_pre {a : Atom} (ha : Stmt.atom a ∈ (if bits = 0 then [] el
   · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr h))))
 
 theorem mem_lrRound_perm :
-    Stmt.atom (.keccak (lrCells o (nt + 1 - (nt % 4 + 1)) (nt % 4 + 1) ++
-      (if bits = 0 then [] else [.n (lrE o nt + 1), .n (lrE o nt + 2)]) ++
-      (lrPadCells (lrP o nt bits) (lrK nt bits) pad).1 ++ (lrCap o cap nt).map V.n)
+    Stmt.atom (.keccak (lrCells o (nt + 1 - lrKw nt bits) (lrKw nt bits) ++
+      (if bits = 0 then [] else [.n (lrE o nt bits + 1), .n (lrE o nt bits + 2)]) ++
+      (lrPadCells (lrP o nt bits) (lrK nt bits) pad).1 ++ (lrCap o cap (lrCapI nt bits)).map V.n)
       ((List.range 13).map fun j ↦ .n (lrF o nt bits pad + j)) false false) ∈
       lrRound nt bits o cap cur cl tabs pad := by
   unfold lrRound lrF
@@ -254,6 +279,10 @@ theorem mem_lrRound_last {a : Atom}
 
 end Round2
 
+/-- At most four scalars wait at the final permutation, the nonce included. -/
+theorem lrK_le (nt bits : ℕ) : lrK nt bits ≤ 4 := by
+  simp only [lrK, lrKw]; split_ifs <;> omega
+
 section Round3
 
 variable {rd : Reader} {σ : Val} {nt bits o : ℕ} {cap : List ℕ} {cur cl tabs : ℕ} {pad : Option ℕ}
@@ -269,7 +298,7 @@ theorem lr_pad (hpad : ∀ z, pad = some z → ∀ j < 4, σ (.n (z + j)) = 0) (
     fun a ha ↦ hA a (mem_lrRound_pre (List.mem_append_right _ ha))
   set P := lrP o nt bits
   set k := lrK nt bits with hk
-  have hk1 : 1 ≤ k := by simp only [hk, lrK]; omega
+  have hk1 : 1 ≤ k := by simp only [hk, lrK, lrKw]; split_ifs <;> omega
   unfold lrPadCells at mem ⊢
   by_cases h4 : k = 4
   · simp only [h4, ↓reduceIte, List.map_nil]
@@ -378,9 +407,9 @@ theorem lrXs_eq (σ : Val) (o nt : ℕ) : lrXs σ o nt = lrX σ o 0 :: lrT σ o 
 /-- **`link_round`'s template is one sum-check round**: its words at the cursor, its grind
 passing, and its outputs the carried sponge's after them, the claim the round polynomial at the
 challenge. -/
-theorem lrRound_sound (hnt : 1 ≤ nt) (hnt' : nt ≤ 32) (hk : bits = 0 ∨ (bits = 1 ∧ nt % 4 ≠ 3))
+theorem lrRound_soundP (hnt : 1 ≤ nt) (hnt' : nt ≤ 32)
     (hpad : ∀ z, pad = some z → ∀ j < 4, σ (.n (z + j)) = 0)
-    (hgc : bits ≠ 0 → GcSound1 rd ∧ WinTabs rd (σ (.n tabs))) :
+    (hpw : bits ≠ 0 → ((σ (.n (lrF o nt bits pad + 1))).limb 0).lane.toNat % 2 ^ bits = 0) :
     ∃ n : E, ReadsAt rd (σ (.n cur)) (lrXs σ o nt ++ grindWords bits n) ∧
       ((⟨cap.map (σ ∘ .n), []⟩ : Fs).absorbAll (lrXs σ o nt) dsObserve).GrindOk bits n ∧
       σ (.n (lrD o nt bits pad + 3)) =
@@ -403,9 +432,7 @@ theorem lrRound_sound (hnt : 1 ≤ nt) (hnt' : nt ≤ 32) (hk : bits = 0 ∨ (bi
   have hreads : ReadsAt rd (σ (.n cur)) (lrXs σ o nt) := fun i hi ↦ by
     simp only [lrXs, List.length_map, List.length_range] at hi
     simpa [lrXs] using (lr_scalar hA (i := i) (by omega)).1
-  have hkw : lrK nt bits ≤ 4 := by
-    rcases hk with rfl | ⟨rfl, h⟩ <;> simp only [lrK, ↓reduceIte, one_ne_zero] <;> omega
-  obtain ⟨hpz, hpad'⟩ := lr_pad hA hpad hkw
+  obtain ⟨hpz, hpad'⟩ := lr_pad hA hpad (lrK_le nt bits)
   have hperm := hA _ mem_lrRound_perm
   have hgrp : (lrCells o (nt + 1 - (nt % 4 + 1)) (nt % 4 + 1)).map σ = pendCells S.pend := by
     rw [lr_cells hA (by omega)]
@@ -442,11 +469,15 @@ theorem lrRound_sound (hnt : 1 ≤ nt) (hnt' : nt ≤ 32) (hk : bits = 0 ∨ (bi
       cellsOfState T false ⟨j, hj⟩) → (lrOutCap nt bits o pad).map (σ ∘ .n) = capOf T := fun h ↦ by
     rw [capOf_outs h, lrOutCap]
     rfl
-  rcases hk with rfl | ⟨rfl, hk3⟩
+  by_cases hb : bits = 0
   · -- no grind: a plain squeeze
+    subst hb
+    have hw : ¬ lrWrap nt 0 := fun h ↦ h.1 rfl
+    simp only [lrKw, lrCapI, hw, ↓reduceIte] at hperm
+    rw [show lrK nt 0 = nt % 4 + 1 by simp [lrK, lrKw, hw]] at hpz hperm
     have hc := keccakA_fs (s := S) hperm (by omega) (by
       simp only [List.map_append, hgrp, hpz]
-      simp only [↓reduceIte, List.map_nil, List.append_nil, hSl, lrK, Nat.add_zero, List.map_map]
+      simp only [List.map_nil, List.append_nil, hSl, List.map_map]
       rfl)
     have ho := outs_cells_of hc
     have ho0 := ho 0 (by norm_num)
@@ -456,48 +487,109 @@ theorem lrRound_sound (hnt : 1 ≤ nt) (hnt' : nt ≤ 32) (hk : bits = 0 ∨ (bi
       simp [Fs.grindSqueeze, Fs.squeeze, Keccak.challengeOf_cells]
     · simp only [Fs.grindSqueeze, ↓reduceIte, Fs.squeeze]
       exact hout ho
-  · -- one bit of grind: the nonce, its permutation, `grind_check`
+  · -- a grind: the nonce, its permutation (after the waiting four's, if they fill the rate),
+    -- `grind_check`
     have memP := fun a ha ↦ hA a (mem_lrRound_pre (List.mem_append_left _ ha))
-    have n0 := memP (.load (.n (lrE o nt)) (.n cur) (nt + 1)) (by simp)
-    have n1 := memP (.copy (.n (lrE o nt + 1)) (.n (lrE o nt))) (by simp)
-    have n2 := memP (.const (.n (lrE o nt + 2)) (word 0 4)) (by simp)
+    have n0 := memP (.load (.n (lrE o nt bits)) (.n cur) (nt + 1)) (by simp [hb])
+    have n1 := memP (.copy (.n (lrE o nt bits + 1)) (.n (lrE o nt bits))) (by simp [hb])
+    have n2 := memP (.const (.n (lrE o nt bits + 2)) (word 0 4)) (by simp [hb])
     simp only [Atom.Holds] at n0 n1 n2
-    set n := σ (.n (lrE o nt))
-    have hSn : S.absorb n dsPowNonce = ⟨S.cap, S.pend ++ [(n, dsPowNonce)]⟩ := by
-      simp only [Fs.absorb, hSl, rateScalars]
-      simp only [show nt % 4 + 1 ≠ 4 by omega, ↓reduceIte]
-    have hc := keccakA_fs (s := S.absorb n dsPowNonce) hperm (by rw [hSn]; simp [hSl]; omega) (by
-      rw [hSn]
-      simp only [List.map_append, hgrp, hpz]
-      simp only [one_ne_zero, ↓reduceIte, List.map_cons, List.map_nil, n1, n2, List.map_map,
-        lrK, pendCells, List.flatMap_append, List.flatMap_cons, List.flatMap_nil, scalarCells_eq,
-        List.length_append, List.length_singleton, hSl]
-      simp only [List.append_assoc, List.cons_append, List.nil_append]
-      rfl)
+    set n := σ (.n (lrE o nt bits))
+    have hc : cells13 (((List.range 13).map fun j ↦ V.n (lrF o nt bits pad + j)).map σ) =
+        cellsOfState (S.absorb n dsPowNonce).perm false := by
+      by_cases h3 : nt % 4 = 3
+      · -- the four waiting scalars' permutation first, then the nonce alone
+        have hw : lrWrap nt bits := ⟨hb, h3⟩
+        have ekw : lrKw nt bits = 0 := ite_eq_left hw
+        have eci : lrCapI nt bits = nt + 1 := ite_eq_left hw
+        have ek : lrK nt bits = 1 := by rw [lrK, ekw, ite_eq_right hb]
+        rw [ekw, eci, ek] at hperm
+        rw [ek] at hpz
+        have hp := memP (.keccak (lrCells o (4 * ((nt + 1) / 4) - 4) 4 ++
+            (lrCap o cap (4 * ((nt + 1) / 4) - 1)).map V.n)
+            ((List.range 13).map fun j ↦ .n (lrPermOut o ((nt + 1) / 4) + j)) false false) (by
+          rw [ite_eq_right hb, ite_eq_left hw]
+          simp [lrPerm])
+        have e4 : nt % 4 + 1 = 4 := by omega
+        rw [show 4 * ((nt + 1) / 4) - 4 = nt + 1 - 4 by omega,
+          show 4 * ((nt + 1) / 4) - 1 = nt by omega] at hp
+        rw [e4] at hgrp hSl
+        have hc1 := keccakA_fs (s := S) hp (by omega) (by
+          rw [List.map_append, hgrp, hSl, List.replicate_zero, List.append_nil, List.map_map]
+          rfl)
+        have hcap1 := capOf_outs (outs_cells_of hc1)
+        have hT : S.absorb n dsPowNonce = ⟨capOf S.perm, [(n, dsPowNonce)]⟩ := by
+          simp only [Fs.absorb, hSl, rateScalars, ↓reduceIte]
+        have hcapN : (lrCap o cap (nt + 1)).map (σ ∘ V.n) = capOf S.perm := by
+          rw [hcap1]
+          simp only [lrCap, show ¬ nt + 1 < 4 by omega, ↓reduceIte, List.map_map]
+          rfl
+        refine keccakA_fs (s := S.absorb n dsPowNonce) hperm (by rw [hT]; simp) ?_
+        rw [hT, ite_eq_right hb]
+        simp only [List.map_append, hpz, lrCells, List.range_zero, List.flatMap_nil, List.map_nil,
+          List.map_cons, n1, n2, List.nil_append]
+        rw [List.map_map, hcapN]
+        rfl
+      · -- the nonce joins the waiting scalars
+        have hw : ¬ lrWrap nt bits := fun h ↦ h3 h.2
+        have ekw : lrKw nt bits = nt % 4 + 1 := ite_eq_right hw
+        have eci : lrCapI nt bits = nt := ite_eq_right hw
+        have ek : lrK nt bits = nt % 4 + 1 + 1 := by rw [lrK, ekw, ite_eq_right hb]
+        rw [ekw, eci, ek] at hperm
+        rw [ek] at hpz
+        have hSn : S.absorb n dsPowNonce = ⟨S.cap, S.pend ++ [(n, dsPowNonce)]⟩ := by
+          simp only [Fs.absorb, hSl, rateScalars]
+          simp only [show nt % 4 + 1 ≠ 4 by omega, ↓reduceIte]
+        refine keccakA_fs (s := S.absorb n dsPowNonce) hperm (by rw [hSn]; simp [hSl]; omega) ?_
+        rw [hSn]
+        simp only [List.map_append, hgrp, hpz]
+        simp only [hb, ↓reduceIte, List.map_cons, List.map_nil, n1, n2, List.map_map,
+          pendCells, List.flatMap_append, List.flatMap_cons, List.flatMap_nil, scalarCells_eq,
+          List.length_append, List.length_singleton, hSl]
+        simp only [List.append_assoc, List.cons_append, List.nil_append]
+        rfl
     have ho := outs_cells_of hc
     have hns : (S.absorb n dsPowNonce).perm = S.nonceState n := rfl
     rw [hns] at ho
     have ho0 := ho 0 (by norm_num)
     simp only [Nat.add_zero] at ho0
-    obtain ⟨hg1, hwt⟩ := hgc one_ne_zero
-    have hpow := hg1 (o := lrF o nt 1 pad + 13) (w := .n (lrF o nt 1 pad + 1)) (tabs := .n tabs) hwt
-      fun a ha ↦ hA a (mem_lrRound_grind one_ne_zero ha)
+    have hpow := hpw hb
     rw [ho 1 (by norm_num)] at hpow
-    have hok : S.GrindOk 1 n := (grindOk_iff (by norm_num) n).mpr hpow
+    have hok : S.GrindOk bits n := (grindOk_iff hb n).mpr hpow
     refine ⟨n, ?_, hok, ?_, ?_, ?_, hcur, hcl, hpad'⟩
     · intro i hi
-      simp only [grindWords, one_ne_zero, ↓reduceIte, List.length_append, List.length_singleton,
+      simp only [grindWords, hb, ↓reduceIte, List.length_append, List.length_singleton,
         lrXs, List.length_map, List.length_range] at hi
       rcases Nat.lt_or_ge i (nt + 1) with h | h
       · rw [List.getElem_append_left (by simpa [lrXs] using h)]
         exact hreads i (by simpa [lrXs] using h)
       · obtain rfl : i = nt + 1 := by omega
         rw [List.getElem_append_right (by simp [lrXs])]
-        simpa [lrXs, grindWords] using n0
-    · rw [l3, Fs.grindSqueeze_pos S one_ne_zero n, ho0, Keccak.challengeOf_cells]
+        simpa [lrXs, grindWords, hb] using n0
+    · rw [l3, Fs.grindSqueeze_pos S hb n, ho0, Keccak.challengeOf_cells]
       rfl
-    · rw [Fs.grindSqueeze_pos S one_ne_zero n, hout ho]
-    · rw [Fs.grindSqueeze_pos S one_ne_zero n]
+    · rw [Fs.grindSqueeze_pos S hb n, hout ho]
+    · rw [Fs.grindSqueeze_pos S hb n]
+
+/-- **`link_round`'s template is one sum-check round**, `grind_check`'s soundness giving its
+proof of work. -/
+theorem lrRound_sound (hnt : 1 ≤ nt) (hnt' : nt ≤ 32)
+    (hpad : ∀ z, pad = some z → ∀ j < 4, σ (.n (z + j)) = 0)
+    (hgc : bits ≠ 0 → GcSound bits rd ∧ WinTabs rd (σ (.n tabs))) :
+    ∃ n : E, ReadsAt rd (σ (.n cur)) (lrXs σ o nt ++ grindWords bits n) ∧
+      ((⟨cap.map (σ ∘ .n), []⟩ : Fs).absorbAll (lrXs σ o nt) dsObserve).GrindOk bits n ∧
+      σ (.n (lrD o nt bits pad + 3)) =
+        (((⟨cap.map (σ ∘ .n), []⟩ : Fs).absorbAll (lrXs σ o nt) dsObserve).grindSqueeze bits n).1 ∧
+      (lrOutCap nt bits o pad).map (σ ∘ .n) =
+        (((⟨cap.map (σ ∘ .n), []⟩ : Fs).absorbAll (lrXs σ o nt) dsObserve).grindSqueeze bits n).2.cap ∧
+      (((⟨cap.map (σ ∘ .n), []⟩ : Fs).absorbAll (lrXs σ o nt) dsObserve).grindSqueeze bits n).2.pend = [] ∧
+      σ (.n (lrD o nt bits pad + 6)) = σ (.n cur) * gen ^ (nt + 1 + if bits = 0 then 0 else 1) ∧
+      σ (.n (lrD o nt bits pad + 8)) = polyEval (lrX σ o 0 :: (σ (.n cl) + sumE (lrT σ o nt)) :: lrT σ o nt)
+        (σ (.n (lrD o nt bits pad + 3))) ∧
+      ∀ z, lrPad nt bits o pad = some z → ∀ j < 4, σ (.n (z + j)) = 0 :=
+  lrRound_soundP hA hnt hnt' hpad fun hb ↦
+    (hgc hb).1 (o := lrF o nt bits pad + 13) (w := .n (lrF o nt bits pad + 1)) (tabs := .n tabs) (hgc hb).2
+      fun a ha ↦ hA a (mem_lrRound_grind hb ha)
 
 end Round5
 

@@ -16,8 +16,9 @@ import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 `val_good`: the honest valuation satisfies every statement of the body but the pins, its
 parameters are the arguments; `val_alloc`: its buffers' bases are the oracle's. `head_first`: on a
-memory holding the layout (`Mem`), the head and the first claim's record hold, and the values the
-rest reads are the honest ones.
+memory holding the layout (`Mem`), the values the rest reads are the honest ones, and where the
+windows' range checks pass the head (its segment's grind on the stream's nonce, the oracle at the
+inlined `grind_check`'s windows the honest ones, `w_win`) and the first claim's record hold.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -68,6 +69,14 @@ theorem rets_good {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {pre 
     subst hsx
     simp at hv
   | _ => simp [Stmt.callS] at hsx
+
+/-- No store of the body writes into the segment grind's inlined `grind_check`'s values. -/
+theorem vk_noGrind : vkSt.all (fun a ↦ !loadInto 90 (90 + (gcLen 3 - 2)) a) = true := by
+  decide +kernel
+
+theorem vk_noGrind' : ∀ a ∈ vkSt, loadInto 90 (90 + (gcLen 3 - 2)) a = false := fun a ha ↦ by
+  have := List.all_eq_true.mp vk_noGrind a ha
+  simpa using this
 
 namespace VkData
 
@@ -128,14 +137,16 @@ theorem head_first (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ
     σ (.n (val% «verify_keccak» "s17#4")) = VsC.ptrAtV chiE * gen ^ 4 ∧
     σ (.n (val% «verify_keccak» "segment")) = VsC.ptrAtV c * gen ^ (D.τ - 4) ∧
     σ (.n (val% «verify_keccak» "nxt[0]@1")) = D.seg.getD 0 0 ∧
-    σ (.n (val% «verify_keccak» "r_lane")) = VsC.ptrAtV (c + (D.τ - 3)) ∧ (cap5 148).map σ = (D.layer 0).cap ∧
+    σ (.n 69) = D.nonce ∧ σ (.n 78) = D.gw ∧
+    σ (.n (val% «verify_keccak» "r_lane")) = VsC.ptrAtV (c + (D.τ - 3)) ∧ (cap5 215).map σ = (D.layer 0).cap ∧
     σ (.n (val% «verify_keccak» "x@1")) = D.committed ∧
     (σ (.n (val% «verify_keccak» "value_rate[0]")), σ (.n (val% «verify_keccak» "value_rate[1]"))) = D.cells 0 ∧
     σ (.n (val% «verify_keccak» "claims")) = VsC.ptrAtV (c + D.o201) ∧
     σ (.n (val% «verify_keccak» "mu_tree")) = VsC.ptrAtV (c + D.τ + 288) ∧
     σ (.n (val% «verify_keccak» "lane_tree")) = VsC.ptrAtV (c + D.o274) ∧
     σ (.n (val% «verify_keccak» "segment_tree")) = VsC.ptrAtV (c + D.τ + 380) ∧
-    ∀ {next : Prop} {kret : List E → Prop}, next →
+    ∀ {next : Prop} {kret : List E → Prop}, (∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E,
+      LoadHolds rd (gen ^ e) 0 t1 ∧ wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2) → next →
       Stmt.HoldsList (fun _ _ _ ↦ True) rd σ (vkHeadT ++ vkFirstT) next kret := by
   have hσ : ∀ v, σ v = σ (.n v.idx) := by subst hσd; exact (val_good h).1
   have hG : ∀ s ∈ vkT, pinB s = false → GoodS rd vkSt (D.w c curE) σ s := by
@@ -170,7 +181,9 @@ theorem head_first (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ
     ha (.n (val% «verify_keccak» "segment_tree"), .inl 2) (by simp [vkAllocs])
   -- the memory
   obtain ⟨m58, m90, mcw, mmu, -, m203, m274, m382, -⟩ := own_mem hm.own
-  obtain ⟨mcom, -⟩ := xs_reads h hm.cur
+  obtain ⟨mnon, mcom, -⟩ := xs_reads h hm.cur
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hgseg, -⟩ := id h
+  have ptb : σ (.n (val% «verify_keccak» "tabs")) = VsC.ptrAtV tbE := by subst hσd; exact val_tabs h
   -- the head
   have mH : ∀ s ∈ vkHeadT, s ∈ vkT := fun s hs ↦ by
     rw [vkT]
@@ -184,28 +197,30 @@ theorem head_first (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ
       exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
         (List.mem_append_left _ (List.mem_append_right _ (by simp [vkBitsT]))))))) rfl
     exact (g (.n (21 + j)) (by simp; omega)).trans (w_bits hj)
-  obtain ⟨h17, -, h33, h47, e52, e60, e61, e63, e64, q1, q5, e191, -, fcells, HH⟩ :=
+  obtain ⟨h17, -, h33, h47, e52, e60, e61, e63, e64, e69, e78, q1, q5, e191, -, fcells, HH⟩ :=
     vkHead_complete (S := vkSt) (w := D.w c curE) hσ (fun s hs hp ↦ hG s (mH s hs) hp)
       (fun d off ↦ not_mem_of_noStoreVia vk_ker2.1 (p := .n (val% «verify_keccak» "chi")) (by simp) d off)
       (fun d off ↦ not_mem_of_noStoreVia vk_ker2.1 (p := .n (val% «verify_keccak» "cursor@1")) (by simp) d off)
       hτ1 hτ2 p6 hbits
-      (chis := D.chis) (by rw [p7]; exact hm.chi) (by have := h.2.2.1; omega) (committed := D.committed)
+      (chis := D.chis) (by rw [p7]; exact hm.chi) (by have := h.2.2.1; omega) (n := D.nonce)
+      (committed := D.committed) (by rw [p5]; exact mnon)
+      (by rw [p0, p1, p2, p3, p4, ← hf]; exact hgseg) (by rw [ptb]; exact hm.tabs) vk_noGrind'
+      (fun j hj ↦ by rw [w_win hj, p0, p1, p2, p3, p4, ← hf]; rfl)
       (by rw [p5]; exact mcom)
-  rw [p0, p1, p2, p3, p4, ← hf] at q1
-  have hsq1 : D.sq1 = ([σ (.n (val% «verify_keccak» "nxt[0]@1"))], ⟨(cap5 82).map σ, []⟩) := by
-    rw [sq1, keccakSegmentBits_eq]; exact q1
+  rw [p0, p1, p2, p3, p4, ← hf] at q1 e78
+  have hsq1 : D.sq1 = (σ (.n (val% «verify_keccak» "nxt[0]@1")), ⟨(cap5 85).map σ, []⟩) := q1
   have hseg : D.seg = [σ (.n (val% «verify_keccak» "nxt[0]@1"))] := by rw [seg, hsq1]
-  have hsq2 : D.sq2 = ((List.range 5).map (fun i ↦ σ (.n (88 + 13 * i))), ⟨(cap5 148).map σ, []⟩) := by
+  have hsq2 : D.sq2 = ((List.range 5).map (fun i ↦ σ (.n (155 + 13 * i))), ⟨(cap5 215).map σ, []⟩) := by
     rw [sq2, hsq1]; exact q5
-  have hrl : D.rl = (List.range 5).map (fun i ↦ σ (.n (88 + 13 * i))) := by rw [rl, hsq2]
-  have hcap0 : (cap5 148).map σ = (D.layer 0).cap := by
+  have hrl : D.rl = (List.range 5).map (fun i ↦ σ (.n (155 + 13 * i))) := by rw [rl, hsq2]
+  have hcap0 : (cap5 215).map σ = (D.layer 0).cap := by
     simp [layer, chain_zero, S0, hsq2, Fs.absorb, rateScalars]
   have e89 : σ (.n (val% «verify_keccak» "nxt[0]@1")) = D.seg.getD 0 0 := by rw [hseg]; rfl
   have e64' : σ (.n (val% «verify_keccak» "segment")) = VsC.ptrAtV c * gen ^ (D.τ - 4) := by rw [e64, a58, h17]
   have l64 : LoadHolds rd (σ (.n (val% «verify_keccak» "segment"))) 0 (σ (.n (val% «verify_keccak» "nxt[0]@1"))) := by
     rw [e64', loadHolds_mul_gen_pow, add_zero, e89, ← c0_point_seg h]
     exact readsAt_getD m58 (by rw [c0_point_length h]; omega)
-  have l90 : ∀ i < 5, LoadHolds rd (σ (.n (val% «verify_keccak» "r_lane"))) i (σ (.n (88 + 13 * i))) := by
+  have l90 : ∀ i < 5, LoadHolds rd (σ (.n (val% «verify_keccak» "r_lane"))) i (σ (.n (155 + 13 * i))) := by
     intro i hi
     have := readsAt_getD m90 (k := i) (by rw [rl_length]; exact hi)
     rw [a90]
@@ -279,11 +294,11 @@ theorem head_first (h : D.Ok) (hm : D.Mem rd c curE chiE olE zvE slE tbE ls) {σ
       (Finset.sum_congr rfl fun k hk ↦ ?_)
     simp [List.getD_eq_getElem?_getD, Finset.mem_range.1 hk]
   refine ⟨fun i hi ↦ ?_, p5, p6, p7, p8, p9, p10, h17, h33, h47, a58,
-    by rw [e60, h17], e61, by rw [e63, p7], e64', e89, a90, hcap0, e191, by rw [cells]; exact fcells,
-    a201, a203, a274, a382, fun {next kret} hn ↦ ?_⟩
+    by rw [e60, h17], e61, by rw [e63, p7], e64', e89, e69, e78, a90, hcap0, e191, by rw [cells]; exact fcells,
+    a201, a203, a274, a382, fun {next kret} hrc hn ↦ ?_⟩
   · interval_cases i <;> simp [p0, p1, p2, p3, p4, hf]
   · rw [holdsList_append]
-    exact HH l9 l64 l90 (HF s1 s2 s6 s3 s0 hn)
+    exact HH hrc l9 l64 l90 (HF s1 s2 s6 s3 s0 hn)
 
 end VkData
 

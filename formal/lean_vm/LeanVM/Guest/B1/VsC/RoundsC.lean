@@ -123,7 +123,7 @@ theorem lrP_le_lrF (o nt bits : ℕ) (pad : Option ℕ) : lrP o nt bits ≤ lrF 
 
 theorem le_lrD (o nt bits : ℕ) (pad : Option ℕ) : o ≤ lrD o nt bits pad := by
   have h1 := lrP_le_lrF o nt bits pad
-  have h2 : o ≤ lrP o nt bits := by unfold lrP lrE; omega
+  have h2 : o ≤ lrP o nt bits := by unfold lrP lrE; split_ifs <;> omega
   unfold lrD lrC
   omega
 
@@ -161,7 +161,7 @@ theorem lrRound_complete0 {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Va
       exact ⟨hl.1, by rw [hl.2]; rfl⟩
     · simp [needsSide, hmf d x y ha] at hn
     · exact absurd rfl hb0
-  obtain ⟨hstep', hpad'⟩ := lrRound_step hA hnt hnt' (Or.inl rfl) hpad (fun h => absurd rfl h)
+  obtain ⟨hstep', hpad'⟩ := lrRound_step hA hnt hnt' hpad (fun h => absurd rfl h)
   rw [hst] at hstep'
   obtain ⟨e1, e2⟩ := roundStep_det hstep' hstep
   exact ⟨hA, e1, e2, hpad'⟩

@@ -15,10 +15,11 @@ public import LeanVM.Guest.B1.VsC.KLHon
 # `verify_keccak`'s honest run
 
 `VkData`: `τ`, the carried capacity, the table sumcheck's point, the output lanes, and the words
-the run reads (the committed word, the layers' words `Ts`, the openings' rounds, the word, the
-slices). From them, on `verifyKeccak`'s run:
+the run reads (the segment grind's nonce, the committed word, the layers' words `Ts`, the openings'
+rounds with their nonces, the word, the slices). From them, on `verifyKeccak`'s run:
 
-* `seg`, `rl`, `s2`: the segment and lane coordinates squeezed, and the sponge after them;
+* `seg`, `rl`, `s2`: the segment coordinate after its grind and the lane coordinates squeezed, and
+  the sponge after them;
 * `c0`: the first claim; `chain k`: the claim and the sponge before layer `k`; `layer k`: layer
   `k`'s `LayerData`;
 * `O`, `I`, `S`: the committed outputs' opening, the inputs' sumcheck and opening;
@@ -42,12 +43,13 @@ structure VkData where
   f : List E
   chis : List E
   outs : List E
+  nonce : E
   committed : E
   Ts : List LT
-  mO : List (E × E)
+  mO : List (E × E × E)
   word : E
-  mI : List (E × E)
-  mS : List (E × E)
+  mI : List (E × E × E)
+  mS : List (E × E × E)
   slices : List E
 
 namespace VkData
@@ -57,14 +59,14 @@ variable (D : VkData)
 /-- The instance coordinates. -/
 def inst : List E := D.chis.take D.τ
 
-/-- The segment squeezed, and the sponge after it. -/
-def sq1 : List E × Fs := (⟨D.f, []⟩ : Fs).squeezeN keccakSegmentBits
+/-- The segment's grind and its challenge, and the sponge after it. -/
+def sq1 : E × Fs := (⟨D.f, []⟩ : Fs).grindSqueeze segGrindBits D.nonce
 
 /-- The lane coordinates squeezed, and the sponge after them. -/
 def sq2 : List E × Fs := D.sq1.2.squeezeN keccakLaneBits
 
 /-- The segment coordinate. -/
-def seg : List E := D.sq1.1
+def seg : List E := [D.sq1.1]
 
 /-- The lane coordinates. -/
 def rl : List E := D.sq2.1
@@ -85,7 +87,7 @@ def T (k : ℕ) : LT := D.Ts.getD k default
 /-- **Layer `k`'s data.** -/
 def layer (k : ℕ) : LayerData :=
   ⟨(D.chain k).2.cap, D.committed, (D.chain k).1, (D.T k).1, (D.T k).2.1, (D.T k).2.2.1,
-    (D.T k).2.2.2.1, (D.T k).2.2.2.2⟩
+    (D.T k).2.2.2.1, (D.T k).2.2.2.2.1, (D.T k).2.2.2.2.2⟩
 
 /-- The claim and the sponge after the layers. -/
 def L : KeccakClaim × Fs := chainEnd (List.range keccakDepth) D.c0 D.S0 D.Ts
@@ -110,8 +112,9 @@ def sF : Fs := D.S.2.2.absorbAll D.slices dsObserve
 
 /-- The words the run reads. -/
 def xs : List E :=
-  [D.committed] ++ D.Ts.flatMap ltXs ++ D.mO.flatMap (fun m ↦ [m.1, m.2]) ++ [D.word] ++
-    D.mI.flatMap (fun m ↦ [m.1, m.2]) ++ D.mS.flatMap (fun m ↦ [m.1, m.2]) ++ D.slices
+  [D.nonce] ++ [D.committed] ++ D.Ts.flatMap ltXs ++ D.mO.flatMap (fun m ↦ [m.1, m.2.1, m.2.2]) ++
+    [D.word] ++ D.mI.flatMap (fun m ↦ [m.1, m.2.1, m.2.2]) ++
+    D.mS.flatMap (fun m ↦ [m.1, m.2.1, m.2.2]) ++ D.slices
 
 /-- **What the honest run gives.** -/
 def Ok : Prop :=
@@ -120,7 +123,10 @@ def Ok : Prop :=
     D.mO.length = 6 ∧ D.mI.length = 4 ∧ D.mS.length = 6 ∧ D.slices.length = 64 ∧
     ((foldAll D.O.1 (keccakSlotWeights D.τ D.c0 1 1)).headD []).headD 0 * D.word = D.O.2.1 ∧
     multilinearEval D.L.1.mu D.I.1 *
-      dot ((foldAll D.S.1 (keccakSlotWeights D.τ D.L.1 0 2)).headD []) D.slices = D.S.2.1
+      dot ((foldAll D.S.1 (keccakSlotWeights D.τ D.L.1 0 2)).headD []) D.slices = D.S.2.1 ∧
+    (⟨D.f, []⟩ : Fs).GrindOk segGrindBits D.nonce ∧ GrindsOk grindBits2 (grinds2 D.mO) D.L.2 ∧
+    GrindsOk grindBits2 (grinds2 D.mI) (D.O.2.2.absorb D.word dsObserve) ∧
+    GrindsOk grindBits2 (grinds2 D.mS) D.I.2.2
 
 end VkData
 
@@ -138,11 +144,11 @@ theorem vkData_of_run {τ : ℕ} {f chis outs xs op point slices : List E} {word
   have hshape : (chis.take τ).length = τ ∧ outs.length = keccakStateLanes ∧ 4 ≤ τ :=
     ⟨by rw [List.length_take]; omega, houts, by omega⟩
   have hT := runsTo_toT (pf_verifyKeccak hshape) h hsp
-  obtain ⟨committed, Ts, mO, mI, mS, hok, hmO, hmI, hmS, hsl, hchkO, hchkI, hfin, hxs, hop, hpt⟩ :=
-    vi_vk hshape hT
-  refine ⟨⟨τ, f, chis, outs, committed, Ts, mO, word, mI, mS, slices⟩, rfl, rfl, rfl, rfl, rfl, rfl,
-    ⟨hτ1, hτ2, hchis, houts, hf, hok, hmO, hmI, hmS, hsl, hchkO, hchkI⟩, hxs.symm, hop.symm,
-    hpt.symm, hfin.symm⟩
+  obtain ⟨n, committed, Ts, mO, mI, mS, hg, hok, hmO, hmI, hmS, hsl, hgO, hgI, hgS, hchkO, hchkI,
+    hfin, hxs, hop, hpt⟩ := vi_vk hshape hT
+  refine ⟨⟨τ, f, chis, outs, n, committed, Ts, mO, word, mI, mS, slices⟩, rfl, rfl, rfl, rfl, rfl,
+    rfl, ⟨hτ1, hτ2, hchis, houts, hf, hok, hmO, hmI, hmS, hsl, hchkO, hchkI, hg, hgO, hgI, hgS⟩,
+    hxs.symm, hop.symm, hpt.symm, hfin.symm⟩
 
 end
 end LeanVM.Guest.B1.VerifySub

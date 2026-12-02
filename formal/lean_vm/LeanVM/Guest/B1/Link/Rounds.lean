@@ -77,14 +77,26 @@ def lrPadCells (P k : ℕ) (pad : Option ℕ) : List V × List Stmt × ℕ × Op
           .atom (.const (.n (P + 2)) (word 0 0)), .atom (.const (.n (P + 3)) (word 0 0)),
           .atom (.const (.n (P + 4)) (word 0 0))], P + 5, some (P + 1))
 
-/-- The first value after the scalars. -/
-def lrE (o nt : ℕ) : ℕ := o + lrSb nt + 4
+/-- The nonce's permutation wraps: `k = 4` scalars wait at the grind, so a permutation takes them
+first and the nonce waits alone (`fs_grind_squeeze`'s `k == 4` arm). -/
+abbrev lrWrap (nt bits : ℕ) : Prop := bits ≠ 0 ∧ nt % 4 = 3
 
-/-- The waiting scalars at the end, `nt % 4 + 1`, and with the nonce. -/
-def lrK (nt bits : ℕ) : ℕ := nt % 4 + 1 + if bits = 0 then 0 else 1
+/-- The first value after the scalars, and after the wrapping permutation's thirteen if any: the
+nonce's word when grinding. -/
+def lrE (o nt bits : ℕ) : ℕ := o + lrSb nt + 4 + if lrWrap nt bits then 13 else 0
+
+/-- The scalars waiting at the final permutation: none past a wrapping permutation. -/
+def lrKw (nt bits : ℕ) : ℕ := if lrWrap nt bits then 0 else nt % 4 + 1
+
+/-- The scalar whose capacity values the final permutation reads: past a wrapping permutation,
+the next one's. -/
+def lrCapI (nt bits : ℕ) : ℕ := if lrWrap nt bits then nt + 1 else nt
+
+/-- The waiting scalars at the end, and with the nonce. -/
+def lrK (nt bits : ℕ) : ℕ := lrKw nt bits + if bits = 0 then 0 else 1
 
 /-- The final permutation's padding start: after the nonce's three values when grinding. -/
-def lrP (o nt bits : ℕ) : ℕ := lrE o nt + if bits = 0 then 0 else 3
+def lrP (o nt bits : ℕ) : ℕ := lrE o nt bits + if bits = 0 then 0 else 3
 
 /-- The final permutation's first output. -/
 def lrF (o nt bits : ℕ) (pad : Option ℕ) : ℕ := (lrPadCells (lrP o nt bits) (lrK nt bits) pad).2.2.1
@@ -108,20 +120,20 @@ def lrD (o nt bits : ℕ) (pad : Option ℕ) : ℕ := lrC o nt bits pad + 3 * (n
 
 /-- **`link_round`'s expansion** from `o`: `nt ≥ 1` tail coefficients, `bits` of grind. -/
 def lrRound (nt bits o : ℕ) (cap : List ℕ) (cur cl tabs : ℕ) (pad : Option ℕ) : List Stmt :=
-  let E := lrE o nt
+  let E := lrE o nt bits
   let pc := lrPadCells (lrP o nt bits) (lrK nt bits) pad
   let F := pc.2.2.1
   let C := lrC o nt bits pad
   let D := lrD o nt bits pad
-  let k := nt % 4 + 1
+  let kw := lrKw nt bits
   ((List.range (nt + 1)).map (lrStep o cap cur)).flatten ++
   (if bits = 0 then []
-    else (if k = 4 then [lrPerm o cap ((nt + 1) / 4)] else []) ++
+    else (if lrWrap nt bits then [lrPerm o cap ((nt + 1) / 4)] else []) ++
       [.atom (.load (.n E) (.n cur) (nt + 1)), .atom (.copy (.n (E + 1)) (.n E)),
         .atom (.const (.n (E + 2)) (word 0 4))]) ++
   pc.2.1 ++
-  [.atom (.keccak (lrCells o (nt + 1 - k) k ++ (if bits = 0 then [] else [.n (E + 1), .n (E + 2)]) ++
-      pc.1 ++ (lrCap o cap nt).map V.n) ((List.range 13).map fun j ↦ .n (F + j)) false false)] ++
+  [.atom (.keccak (lrCells o (nt + 1 - kw) kw ++ (if bits = 0 then [] else [.n (E + 1), .n (E + 2)]) ++
+      pc.1 ++ (lrCap o cap (lrCapI nt bits)).map V.n) ((List.range 13).map fun j ↦ .n (F + j)) false false)] ++
   (if bits = 0 then [] else gcInlineT bits (F + 13) (.n (F + 1)) (.n tabs)) ++
   ((List.range (nt - 1)).map fun j' ↦
     let j := j' + 1
@@ -182,123 +194,123 @@ def lrLastBody (nt bits k : ℕ) : List Stmt :=
 /-! ## The bodies -/
 
 set_option maxRecDepth 100000 in
-theorem lrl_L1_L0_L0_body :
-    Fn.body (fn% «link_rounds_last__L1_L0_L0») = lrLastBody 1 0 0 :=
+theorem lrl_L1_L1_L0_body :
+    Fn.body (fn% «link_rounds_last__L1_L1_L0») = lrLastBody 1 1 0 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L1_L0_L1_body :
-    Fn.body (fn% «link_rounds_last__L1_L0_L1») = lrLastBody 1 0 1 :=
+theorem lrl_L1_L1_L1_body :
+    Fn.body (fn% «link_rounds_last__L1_L1_L1») = lrLastBody 1 1 1 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L1_L0_L2_body :
-    Fn.body (fn% «link_rounds_last__L1_L0_L2») = lrLastBody 1 0 2 :=
+theorem lrl_L1_L1_L2_body :
+    Fn.body (fn% «link_rounds_last__L1_L1_L2») = lrLastBody 1 1 2 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L1_L0_L3_body :
-    Fn.body (fn% «link_rounds_last__L1_L0_L3») = lrLastBody 1 0 3 :=
+theorem lrl_L1_L1_L3_body :
+    Fn.body (fn% «link_rounds_last__L1_L1_L3») = lrLastBody 1 1 3 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L7_L0_L0_body :
-    Fn.body (fn% «link_rounds_last__L7_L0_L0») = lrLastBody 7 0 0 :=
+theorem lrl_L7_L3_L0_body :
+    Fn.body (fn% «link_rounds_last__L7_L3_L0») = lrLastBody 7 3 0 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L7_L0_L1_body :
-    Fn.body (fn% «link_rounds_last__L7_L0_L1») = lrLastBody 7 0 1 :=
+theorem lrl_L7_L3_L1_body :
+    Fn.body (fn% «link_rounds_last__L7_L3_L1») = lrLastBody 7 3 1 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L7_L0_L2_body :
-    Fn.body (fn% «link_rounds_last__L7_L0_L2») = lrLastBody 7 0 2 :=
+theorem lrl_L7_L3_L2_body :
+    Fn.body (fn% «link_rounds_last__L7_L3_L2») = lrLastBody 7 3 2 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L7_L0_L3_body :
-    Fn.body (fn% «link_rounds_last__L7_L0_L3») = lrLastBody 7 0 3 :=
+theorem lrl_L7_L3_L3_body :
+    Fn.body (fn% «link_rounds_last__L7_L3_L3») = lrLastBody 7 3 3 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L6_L0_L0_body :
-    Fn.body (fn% «link_rounds_last__L6_L0_L0») = lrLastBody 6 0 0 :=
+theorem lrl_L6_L3_L0_body :
+    Fn.body (fn% «link_rounds_last__L6_L3_L0») = lrLastBody 6 3 0 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L6_L0_L1_body :
-    Fn.body (fn% «link_rounds_last__L6_L0_L1») = lrLastBody 6 0 1 :=
+theorem lrl_L6_L3_L1_body :
+    Fn.body (fn% «link_rounds_last__L6_L3_L1») = lrLastBody 6 3 1 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L6_L0_L2_body :
-    Fn.body (fn% «link_rounds_last__L6_L0_L2») = lrLastBody 6 0 2 :=
+theorem lrl_L6_L3_L2_body :
+    Fn.body (fn% «link_rounds_last__L6_L3_L2») = lrLastBody 6 3 2 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L6_L0_L3_body :
-    Fn.body (fn% «link_rounds_last__L6_L0_L3») = lrLastBody 6 0 3 :=
+theorem lrl_L6_L3_L3_body :
+    Fn.body (fn% «link_rounds_last__L6_L3_L3») = lrLastBody 6 3 3 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L8_L1_L0_body :
-    Fn.body (fn% «link_rounds_last__L8_L1_L0») = lrLastBody 8 1 0 :=
+theorem lrl_L8_L4_L0_body :
+    Fn.body (fn% «link_rounds_last__L8_L4_L0») = lrLastBody 8 4 0 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L8_L1_L1_body :
-    Fn.body (fn% «link_rounds_last__L8_L1_L1») = lrLastBody 8 1 1 :=
+theorem lrl_L8_L4_L1_body :
+    Fn.body (fn% «link_rounds_last__L8_L4_L1») = lrLastBody 8 4 1 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L8_L1_L2_body :
-    Fn.body (fn% «link_rounds_last__L8_L1_L2») = lrLastBody 8 1 2 :=
+theorem lrl_L8_L4_L2_body :
+    Fn.body (fn% «link_rounds_last__L8_L4_L2») = lrLastBody 8 4 2 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L8_L1_L3_body :
-    Fn.body (fn% «link_rounds_last__L8_L1_L3») = lrLastBody 8 1 3 :=
+theorem lrl_L8_L4_L3_body :
+    Fn.body (fn% «link_rounds_last__L8_L4_L3») = lrLastBody 8 4 3 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L9_L1_L0_body :
-    Fn.body (fn% «link_rounds_last__L9_L1_L0») = lrLastBody 9 1 0 :=
+theorem lrl_L9_L4_L0_body :
+    Fn.body (fn% «link_rounds_last__L9_L4_L0») = lrLastBody 9 4 0 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L9_L1_L1_body :
-    Fn.body (fn% «link_rounds_last__L9_L1_L1») = lrLastBody 9 1 1 :=
+theorem lrl_L9_L4_L1_body :
+    Fn.body (fn% «link_rounds_last__L9_L4_L1») = lrLastBody 9 4 1 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L9_L1_L2_body :
-    Fn.body (fn% «link_rounds_last__L9_L1_L2») = lrLastBody 9 1 2 :=
+theorem lrl_L9_L4_L2_body :
+    Fn.body (fn% «link_rounds_last__L9_L4_L2») = lrLastBody 9 4 2 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L9_L1_L3_body :
-    Fn.body (fn% «link_rounds_last__L9_L1_L3») = lrLastBody 9 1 3 :=
+theorem lrl_L9_L4_L3_body :
+    Fn.body (fn% «link_rounds_last__L9_L4_L3») = lrLastBody 9 4 3 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L10_L1_L0_body :
-    Fn.body (fn% «link_rounds_last__L10_L1_L0») = lrLastBody 10 1 0 :=
+theorem lrl_L10_L4_L0_body :
+    Fn.body (fn% «link_rounds_last__L10_L4_L0») = lrLastBody 10 4 0 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L10_L1_L1_body :
-    Fn.body (fn% «link_rounds_last__L10_L1_L1») = lrLastBody 10 1 1 :=
+theorem lrl_L10_L4_L1_body :
+    Fn.body (fn% «link_rounds_last__L10_L4_L1») = lrLastBody 10 4 1 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L10_L1_L2_body :
-    Fn.body (fn% «link_rounds_last__L10_L1_L2») = lrLastBody 10 1 2 :=
+theorem lrl_L10_L4_L2_body :
+    Fn.body (fn% «link_rounds_last__L10_L4_L2») = lrLastBody 10 4 2 :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrl_L10_L1_L3_body :
-    Fn.body (fn% «link_rounds_last__L10_L1_L3») = lrLastBody 10 1 3 :=
+theorem lrl_L10_L4_L3_body :
+    Fn.body (fn% «link_rounds_last__L10_L4_L3») = lrLastBody 10 4 3 :=
   stmtsEqb_sound (by decide +kernel)
 
 end

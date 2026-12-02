@@ -104,9 +104,12 @@ def log2_SpecP (P : Program) : Prop :=
 
 /-! ## `grind_check` (TRIAGE #21) -/
 
-/-- The grinds the guest checks (`grind_check` is inlined at each). -/
+/-- The grinds the guest checks (`grind_check` is inlined at each), at the 128-bit target: `ROUND2_GRIND_BITS`,
+`KECCAK_BETA_GRIND_BITS` (`1`), `ROUND3_GRIND_BITS` (`2`), `KECCAK_SEG_GRIND_BITS` and the link's rounds (`3`, `4`),
+`LINK_GRIND_BITS` (`5`), `KECCAK_S_GRIND_BITS` and `BATCH_LAM_GRIND_BITS` (`6`), `FOLD_GRIND_BITS` (`9`),
+`BATCH_GRIND_BITS` (`13`), `OOD_GRIND_BITS` (`15`), `QUERY_GRIND_BITS` (`17`). -/
 def grindBitsDeployed : List ℕ :=
-  [2, 3, 7, 13, 15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+  [1, 2, 3, 4, 5, 6, 9, 13, 15, 17]
 
 end
 end LeanVM.Guest.B1

@@ -22,7 +22,8 @@ import LeanVM.Guest.Data.ValNames.«verify_keccak»
   (`286`, at `c + o201`), the instance tree (`30`), the lane tree (`62`, at `c + o274`), the
   segment tree (`2`), the low tree (`30`). `D.Wo c ls`: the words it writes there, the records
   of the later claims pointing into the layers' buffers at `ls s` (`klOutW`).
-* `D.w c curE`: the oracle (the bits of `y`, the bases, the callees' returns); `D.val`: the honest
+* `D.w c curE`: the oracle (the bits of `y`, the segment grind's windows, the bases, the callees'
+  returns); `D.val`: the honest
   valuation. `D.Mem`: what a memory holds (the own words, the caller's words, each layer's next
   claim); `D.recs`: each claim's record (`ClaimRec`).
 -/
@@ -175,9 +176,15 @@ theorem bases_eq (c : ℕ) (h : 3 ≤ D.τ) :
 
 /-! ## The oracle -/
 
-/-- **The oracle**: the bits of `y`, the buffers' bases, the callees' returns. -/
+/-- The word the segment's inlined `grind_check` reads: the nonce's permutation's output `1`. -/
+noncomputable def gw : E :=
+  cellsOfState ((⟨D.f, []⟩ : Fs).nonceState D.nonce) false ⟨1, by omega⟩
+
+/-- **The oracle**: the bits of `y`, the segment grind's windows, the buffers' bases, the callees'
+returns. -/
 noncomputable def w (c curE : ℕ) (i : ℕ) : E :=
   if 21 ≤ i ∧ i < 26 then Value.bitE ((D.τ - 3).testBit (i - 21))
+  else if 90 ≤ i ∧ i < 96 then gcWin 3 D.gw (i - 90)
   else if i = val% «verify_keccak» "point" then VsC.ptrAtV c
   else if i = val% «verify_keccak» "r_lane" then VsC.ptrAtV (c + (D.τ - 3))
   else if i = val% «verify_keccak» "claims" then VsC.ptrAtV (c + D.o201)
@@ -223,6 +230,12 @@ variable {D}
 theorem w_bits {c curE j : ℕ} (hj : j < 5) : D.w c curE (21 + j) = Value.bitE ((D.τ - 3).testBit j) := by
   simp only [w, Nat.le_add_right, true_and, show 21 + j < 26 by omega, ↓reduceIte,
     Nat.add_sub_cancel_left]
+
+theorem w_win {c curE j : ℕ} (hj : j ≤ gcW 3) : D.w c curE (90 + j) = gcWin 3 D.gw j := by
+  have hW : gcW 3 = 5 := by decide
+  have hj' : j < 6 := by omega
+  simp only [w, show ¬ (21 ≤ 90 + j ∧ 90 + j < 26) by omega, show 90 ≤ 90 + j ∧ 90 + j < 96 by omega,
+    and_self, ↓reduceIte, Nat.add_sub_cancel_left]
 
 theorem w_o {c curE j : ℕ} (hj : j < 7) :
     D.w c curE ((val% «verify_keccak» "fs0@14") + j) = (D.oRets curE).getD j 0 := by

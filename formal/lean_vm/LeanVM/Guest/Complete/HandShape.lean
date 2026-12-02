@@ -55,7 +55,7 @@ theorem calleesOff_600 : RangeOk calleesOff 600 200 := by unfold RangeOk; decide
 theorem calleesOff_800 : RangeOk calleesOff 800 200 := by unfold RangeOk; decide +kernel
 theorem calleesOff_1000 : RangeOk calleesOff 1000 200 := by unfold RangeOk; decide +kernel
 theorem calleesOff_1200 : RangeOk calleesOff 1200 200 := by unfold RangeOk; decide +kernel
-theorem calleesOff_1400 : RangeOk calleesOff 1400 169 := by unfold RangeOk; decide +kernel
+theorem calleesOff_1400 : RangeOk calleesOff 1400 188 := by unfold RangeOk; decide +kernel
 
 /-- **No function calls `main`, and only `main` (and the loop itself) calls `da_verify` or the loop**, by the
 kernel. -/

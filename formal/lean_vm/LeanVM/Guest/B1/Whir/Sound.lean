@@ -63,7 +63,8 @@ theorem callees_of {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : Me
     fun n hn a r hc ↦ (squeeze_point_from_holds n hn L.read a r).mp (hle _ _ _ hc),
     fun p hp a r ha hc ↦ decode_query_windows_all_holds p hp hκ L a r ha hc,
     fun p hp a r hc ↦ (verify_merkle_cap_holds p hp L.read a r).mp (hle _ _ _ hc),
-    fun a r hc ↦ (opening_tail_round_holds L.read a r).mp (hle _ _ _ hc),
+    fun a r hc ↦ opening_tail_round_holds L.read
+      (gcSoundOn_image hκ (by have : winTabBits = 11 := rfl; omega) L (by decide)) a r (hle _ _ _ hc),
     fun p hp a r hc ↦ (fold_final_msg_holds p hp L.read a r).mp (hle _ _ _ hc),
     fun a r hc ↦ (is_zero_iff L.read a r).mp (hle _ _ _ hc),
     fun e he a r hc pos cs hp hf hy ↦ lrsTable_sound L.read he (hle _ _ _ hc) pos cs hp hf hy⟩

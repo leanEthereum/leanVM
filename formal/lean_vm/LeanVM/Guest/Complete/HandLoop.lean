@@ -51,7 +51,7 @@ theorem metaFree_600 : RangeOk metaFree 600 200 := by unfold RangeOk; decide +ke
 theorem metaFree_800 : RangeOk metaFree 800 200 := by unfold RangeOk; decide +kernel
 theorem metaFree_1000 : RangeOk metaFree 1000 200 := by unfold RangeOk; decide +kernel
 theorem metaFree_1200 : RangeOk metaFree 1200 200 := by unfold RangeOk; decide +kernel
-theorem metaFree_1400 : RangeOk metaFree 1400 169 := by unfold RangeOk; decide +kernel
+theorem metaFree_1400 : RangeOk metaFree 1400 188 := by unfold RangeOk; decide +kernel
 
 /-- **Only the loop hints `child_meta`**, by the kernel. -/
 theorem metaFree_ok : RangeOk metaFree 0 coreProgram.length := by

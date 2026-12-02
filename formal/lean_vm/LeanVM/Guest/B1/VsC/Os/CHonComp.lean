@@ -96,7 +96,7 @@ def OutT (h : OsHD) (b : ℕ) (tabs cur : E) (xs : List E) (σ' : Val) : Prop :=
     σ' (.n s.k) = gw yrLogCap ∧ σ' (.n (osTail c s).2.2) = osPtrA c b (13 + c.yrLevel) ∧
     t.F σ' = ⟨(tailRun h.Lf.fw.pairs (h.capAt c.levels.length) (h.claimAt c.levels.length)).2.2, []⟩ ∧
     σ' (.n t.claim) = (tailRun h.Lf.fw.pairs (h.capAt c.levels.length) (h.claimAt c.levels.length)).2.1 ∧
-    t.cur σ' = cur * gen ^ (xs.length - (h.xsAt c.levels.length).length + 2 * c.yrLog) ∧
+    t.cur σ' = cur * gen ^ (xs.length - (h.xsAt c.levels.length).length + 3 * c.yrLog) ∧
     (∀ l < c.levels.length, LvRate σ' c l (c.levels.getD l default)) ∧
     (∀ l < c.levels.length, RtVals σ' t.rts t.k l (c.levels.getD l default)) ∧
     cvOf (osTail c s).1 σ' = tailCV tabs h.Lf.fw.pairs (h.capAt c.levels.length) (h.claimAt c.levels.length)
@@ -120,7 +120,7 @@ theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E
     (ha0 : [args.getD 1 0, args.getD 2 0, args.getD 3 0, args.getD 4 0, args.getD 5 0] = h.capAt 0)
     (ha6 : args.getD 6 0 = h.claimAt 0) (ha9 : args.getD 9 0 = cur) (ha10 : args.getD 10 0 = tabs)
     (hx0 : (h.xsAt 0).length = xs.length) (hy1 : 1 ≤ h.c.yrLog)
-    (hxe : xs.length - (h.xsAt h.c.levels.length).length + 2 * h.c.yrLog = xs.length)
+    (hxe : xs.length - (h.xsAt h.c.levels.length).length + 3 * h.c.yrLog = xs.length)
     (hrate : ∀ l < h.c.levels.length, LvRate (Val.ofArgs args) h.c l (h.c.levels.getD l default))
     (hroot : ∀ C rd, HM M H C rd → LoadHolds rd (osPtrA h.c b 1) 0 (args.getD 7 0) ∧
       LoadHolds rd (osPtrA h.c b 1) 1 (args.getD 8 0) ∧

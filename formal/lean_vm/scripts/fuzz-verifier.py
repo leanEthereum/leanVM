@@ -188,10 +188,10 @@ def phase_cases(phases: list, data: dict, rng: random.Random) -> list:
 
 def wire_cases(parsed: tuple, events: dict, data: dict, rng: random.Random) -> list:
     wire, offsets = parsed  # `parse_wire`
-    phase_count_at = 4 + len(wire.stream)
+    phase_count_at = wire.stream_end
     cases = [("honest", "the honest wire proof", [("set", W, 0, data[W][:4])])]
     for name, first in events["phase"][2::3]:
-        cases.append(("wire", f"wire: {name} scalar {first} limb 0 bit 0", [flip(W, 4 + 16 * first)]))
+        cases.append(("wire", f"wire: {name} scalar {first} limb 0 bit 0", [flip(W, wire.scalar_at[first])]))
     cases += [
         ("wire", "wire: stream length + 1", [("set", W, 0, u32(events["stream_length"] + 1))]),
         ("wire", "wire: last byte dropped", [("truncate", W, 1)]),

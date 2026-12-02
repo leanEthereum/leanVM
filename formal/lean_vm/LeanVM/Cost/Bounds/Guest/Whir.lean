@@ -61,7 +61,7 @@ instance (s : Oq) : Decidable (OqOK s) := by unfold OqOK; infer_instance
 /-- A `level_queries` dispatch of the table and the `opening_queries` call in its callee: its
 shape's, its loop's and its words' bounds. -/
 @[expose] def CallOK (c : OsCall) : Prop :=
-  OqOK c.shape.oq ∧ c.odd ≤ 1 ∧ c.N ≤ 115 ∧ c.fn < 2 ^ 20 ∧ c.loop < 2 ^ 20 ∧ c.depth ≤ 28 ∧
+  OqOK c.shape.oq ∧ c.odd ≤ 1 ∧ c.N ≤ 118 ∧ c.fn < 2 ^ 20 ∧ c.loop < 2 ^ 20 ∧ c.depth ≤ 28 ∧
     c.args.length ≤ 6 ∧ c.rets.length ≤ 4 ∧ c.cd ≤ 8 ∧ c.sh < 2 ^ 20 ∧ c.lq < 2 ^ 20
 
 instance (c : OsCall) : Decidable (CallOK c) := by unfold CallOK; infer_instance
@@ -69,13 +69,13 @@ instance (c : OsCall) : Decidable (CallOK c) := by unfold CallOK; infer_instance
 theorem callOK_osCallsTab : osCallsTab.length = 60 ∧ (∀ cs ∈ osCallsTab, cs.length ≤ 6) ∧
     ∀ cs ∈ osCallsTab, ∀ c ∈ cs, CallOK c := by decide +kernel
 
-theorem osWordsTab_ok : osWordsTab.length = 60 ∧ ∀ x ∈ osWordsTab, x ≤ 206 := by decide +kernel
+theorem osWordsTab_ok : osWordsTab.length = 60 ∧ ∀ x ∈ osWordsTab, x ≤ 210 := by decide +kernel
 
 /-- `open_stacked`'s tables as arrays: the lanes below `2^64`, each size and rate's words at most
-`206`, its dispatches at most `6`, each of the table's shapes (`whirTabs_ok`). -/
+`210`, its dispatches at most `6`, each of the table's shapes (`whirTabs_ok`). -/
 structure WhirTabsOK (T : WhirTabs) : Prop where
   lanes : ∀ x ∈ T.lanes, x < 2 ^ 64
-  words : ∀ m, T.words.getD m 0 ≤ 206
+  words : ∀ m, T.words.getD m 0 ≤ 210
   calls : ∀ m, (T.calls.getD m []).length ≤ 6 ∧ ∀ c ∈ T.calls.getD m [], CallOK c
 
 theorem callOK_getD (m : ℕ) :
@@ -89,7 +89,7 @@ theorem callOK_getD (m : ℕ) :
 
 theorem whirTabs_ok : WhirTabsOK whirTabs := by
   refine ⟨gLanes_ok.2, fun m ↦ ?_, fun m ↦ ?_⟩
-  · show osWordsTab.toArray.getD m 0 ≤ 206
+  · show osWordsTab.toArray.getD m 0 ≤ 210
     rw [List.getD_toArray, List.getD_eq_getElem?_getD]
     cases hk : osWordsTab[m]? with
     | none => simp
@@ -840,13 +840,13 @@ include hσ hS
 
 /-- The queries' price. -/
 @[expose] def oqsPrice (R S F : ℕ) : ℕ :=
-  1 + (S + queryPrice R S + 21) + (9 * S + 1291) + (stepPrice R F * 115 + 5) + 14 + 20
+  1 + (S + queryPrice R S + 21) + (9 * S + 1291) + (stepPrice R F * 118 + 5) + 14 + 20
 
 /-- **The queries of `opening_queries`** (`oqsOfNC`, `oqsOfA`) of a level of cap depth `cd ≤ 8`,
-its odd query and `N ≤ 115` iterations: at most `oqsPrice R S F`. -/
+its odd query and `N ≤ 118` iterations: at most `oqsPrice R S F`. -/
 theorem oqsOfA_cost (hP : Includes P Decoder.oqsOfNC.costDeps) (s : Oq) (hs : OqOK s)
     (lanes : List ℕ) (hl : ∀ x ∈ lanes, x < 2 ^ 64) (cd : ℕ) (hcd : cd ≤ 8)
-    (odd loop N : ℕ) (hodd : odd ≤ 1) (hN : N ≤ 115) (hloop : loop < 2 ^ 64) :
+    (odd loop N : ℕ) (hodd : odd ≤ 1) (hN : N ≤ 118) (hloop : loop < 2 ^ 64) :
     machineCost P Decoder.oqsOfNC.costIdx [encodeValue s, encodeValue lanes, encodeValue cd,
       encodeValue odd, encodeValue loop, encodeValue N, rdV, σV, VnV] ≤ oqsPrice R S F := by
   rw [Decoder.oqsOfNC.costEq P hP s lanes cd odd loop N rd rdV hrd σ σV hσ Vn VnV hVn]
@@ -1011,7 +1011,7 @@ include hσ hS hVn hF
 /-- A level's price, the `level_queries` callee's frame `fr` (at most `S` a word) and its
 `opening_queries` call's argument words given. -/
 @[expose] def levelAtPrice (R S F : ℕ) : ℕ :=
-  2 * S + shapePrice + 28 + oqsPrice R (F + 10) F + ((openingPrice R + 10 + 13) * 231 + 3) + 57
+  2 * S + shapePrice + 28 + oqsPrice R (F + 10) F + ((openingPrice R + 10 + 13) * 237 + 3) + 57
 
 /-- **A level's openings, the `level_queries` callee's frame `fr` (here `σ`) and its
 `opening_queries` call's words `a` given** (`levelOsAtC`), from a dispatch of the table: at most
@@ -1057,7 +1057,7 @@ theorem levelOsAt_cost (hP : Includes P Decoder.levelOsAtC.costDeps) (lanes : Li
       have := toOpening_cost P hrd hR (by includes) (σ (.n 7)) c.cd c.depth w hccd (by omega)
         (lt_of_lt_of_le hw1 this) (by rw [hw2]; exact h3)
       omega)
-  have := Nat.mul_le_mul_left (openingPrice R + 10 + 13) (hlen.trans (by omega : 1 + 2 * c.N ≤ 231))
+  have := Nat.mul_le_mul_left (openingPrice R + 10 + 13) (hlen.trans (by omega : 1 + 2 * c.N ≤ 237))
   unfold levelAtPrice
   omega
 
@@ -1222,7 +1222,7 @@ theorem vsOsRets_cost (hP : Includes P Decoder.vsOsRetsC.costDeps) :
 
 /-- A child proof's price, the index of its size and rate and `open_stacked`'s frame given. -/
 @[expose] def vsAtPrice (R S F C L : ℕ) : ℕ :=
-  3 * S + C + ((R + 56) * L + 5) + (F + 10) + ((R + 56) * 206 + 5) + (11 * L + 3) +
+  3 * S + C + ((R + 56) * L + 5) + (F + 10) + ((R + 56) * 210 + 5) + (11 * L + 3) +
     ((levelPrice R (F + 10) F + 20 + 13) * 6 + 3) + 70
 
 /-- **A child's proof, the index `j` of its size and rate and the frame `fr` of its

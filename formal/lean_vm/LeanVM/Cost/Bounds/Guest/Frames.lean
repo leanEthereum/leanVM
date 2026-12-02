@@ -40,9 +40,9 @@ structure ReaderTabsOK (Tb : ReaderTabs) : Prop where
 
 theorem readerTabs_ok : ReaderTabsOK readerTabs := ⟨xmssTabs_ok, spTabs_ok, whirTabs_ok⟩
 
-/-- **The readers' tables, built once per decoding** (`readerTabsC`): at most `41956`. -/
+/-- **The readers' tables, built once per decoding** (`readerTabsC`): at most `42724`. -/
 theorem readerTabs_cost (hP : Includes P Decoder.readerTabsC.costDeps) :
-    machineCost P Decoder.readerTabsC.costIdx [] ≤ 41956 := by
+    machineCost P Decoder.readerTabsC.costIdx [] ≤ 42724 := by
   rw [Decoder.readerTabsC.costEq P hP]
   have := xmssTabs_cost P (by includes)
   have := spTabs_cost P (by includes)
@@ -115,13 +115,13 @@ theorem proofAtFrame_cost (hP : Includes P Decoder.proofAtFrameC.costDeps) (Tb :
   omega
 
 /-- **The batching's hints off `aggregate_claims`' frame** (`hintsAtFrameC`):
-`52·F + 51·R + 154686`. -/
+`77·F + 76·R + 230111`. -/
 theorem hintsAtFrame_cost (hP : Includes P Decoder.hintsAtFrameC.costDeps) {rd : Reader}
     {rdV : MachineValue} (hrd : ∀ a : K, RunsApp P rdV [encodeValue a] (encodeValue (rd a)))
     {R : ℕ} (hR : ∀ a : K, appCost P rdV [encodeValue a] ≤ R) (args : List E)
     (hlen : args.length ≤ 17) :
     machineCost P Decoder.hintsAtFrameC.costIdx [rdV, VnV, encodeValue args] ≤
-      52 * F + 51 * R + 154686 := by
+      77 * F + 76 * R + 230111 := by
   rw [Decoder.hintsAtFrameC.costEq P hP rd rdV hrd Vn VnV hVn]
   have hσ : ∀ v : V, RunsApp P (.closure Decoder.hintsAtFrameC.lam0.costIdx
       [VnV, encodeValue args, encodeValue ([] : List E)]) [encodeValue v]
@@ -187,11 +187,11 @@ theorem wV_cost (hP : Includes P Decoder.decWitNC.lam1.costDeps) (Tb : ReaderTab
   omega
 
 include hVn hF hrd hR in
-/-- The batching hints' witness function (`decWitNC.lam2`): `52·F + 51·R + 154692`. -/
+/-- The batching hints' witness function (`decWitNC.lam2`): `77·F + 76·R + 230117`. -/
 theorem wA_cost (hP : Includes P Decoder.decWitNC.lam2.costDeps) (args : List E)
     (hlen : args.length ≤ 17) :
     appCost P (.closure Decoder.decWitNC.lam2.costIdx [rdV, VnV]) [encodeValue args] ≤
-      52 * F + 51 * R + 154692 := by
+      77 * F + 76 * R + 230117 := by
   rw [appCost_fn, List.cons_append, List.cons_append, List.nil_append,
     Decoder.decWitNC.lam2.costEq P hP rd rdV hrd Vn VnV hVn, List.length_cons, List.length_cons, List.length_nil]
   have := hintsAtFrame_cost P hVn hF (by includes) hrd hR args hlen

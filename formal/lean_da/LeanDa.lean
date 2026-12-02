@@ -15,9 +15,9 @@ position binding holds with the bound `(Q + 1)² · 2^-256` for every number `Q`
 calls (`leanDa_positionBinding_rpm`, from `Q² / 2^256 + Q² / 2^508`); and its membership test is
 sound (`leanDa_membershipSound_rpm`): an adversary of `Q` permutation calls outputs a root and a
 matrix that satisfy the relation, the matrix not one of codewords, with probability at most
-`(Q + 2^10) · 2^-125 + (Q + 2^19)² · 2^-247`. The grind discounts the membership test's soundness
+`(Q + 2^13) · 2^-128 + (Q + 2^19)² · 2^-247`. The grind discounts the membership test's soundness
 `(2^13 - 1) / 2^128`: a draw the adversary's call makes is selected and accepting with probability
-at most `2^-10` of that, and the check's own nonce search for the root is one fresh try
+at most `2^-13` of that, and the check's own nonce search for the root is one fresh try
 (`LeanDa.StraightBad`).
 
 The proofs build on Benedikt Wagner's framework for erasure code commitments (`PqDas`, ported from

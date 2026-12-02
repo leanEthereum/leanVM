@@ -189,7 +189,7 @@ theorem toList_basisTableA {μ : ℕ} (hμ : 6 ≤ μ) (scales : List E) (descs 
       ((List.zip scales descs).foldl (fun acc (s, d) ↦ addClaim acc s d)
         (Array.replicate (2 ^ (6 + n)) 0)).getD (rotIndex 6 n i) 0 := by
     rw [Array.getElem_toList]
-    simp only [basisTableA, Array.getElem_ofFn]
+    simp only [basisTableA, Whir.initialFold, Array.getElem_ofFn]
     rw [hrot]
   have hrhs : (basisTable (6 + n) scales claims)[i] =
       batchedBasis scales claims ((boolPoint (6 + n) i).drop laneBits ++

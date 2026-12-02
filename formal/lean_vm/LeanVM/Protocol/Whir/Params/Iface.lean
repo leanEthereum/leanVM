@@ -3,7 +3,7 @@
 
   Ring switching and the stacked opening as the interface the soundness assembly takes: the ring
   claims merged into one stack claim, batched with the others at the challenge ring switching
-  draws in the same packed message, and opened by WHIR, every group within `2^-125` after its
+  draws in the same packed message, and opened by WHIR, every group within `2^-128` after its
   grind.
 -/
 
@@ -153,23 +153,17 @@ def RingOpenPre (μ R : ℕ) (S : Set (Column μ)) (rings : List RingClaim)
     (q ∈ S ∧ ∃ rc ∈ rings, ¬ Relation.RingClaimHolds q rc) ∨
       ∃ c ∈ others, ¬ Relation.StackClaimHolds c q
 
-/-- `N/|E|` ground by `b` bits, `N ≤ 2^(b+3)`, is within `2^-125`. -/
-theorem discount_le (b N : ℕ) (hN : N ≤ 2 ^ (b + 3)) :
+/-- `N/|E|` ground by `b` bits, `N ≤ 2^b`, is within `2^-128`. -/
+theorem discount_le (b N : ℕ) (hN : N ≤ 2 ^ b) :
     (2 : ℝ≥0∞)⁻¹ ^ b * ((N : ℝ≥0∞) / Fintype.card E) ≤ εmsg := by
-  have hN' : (N : ℝ≥0∞) ≤ 2 ^ (b + 3) := by exact_mod_cast hN
+  have hN' : (N : ℝ≥0∞) ≤ 2 ^ b := by exact_mod_cast hN
   rw [Protocol.card_E, εmsg, securityBits, Nat.cast_pow, Nat.cast_ofNat]
   have h2 : (2 : ℝ≥0∞)⁻¹ ^ b * 2 ^ b = 1 := by
     rw [← mul_pow, ENNReal.inv_mul_cancel (by norm_num) (by norm_num), one_pow]
   calc (2 : ℝ≥0∞)⁻¹ ^ b * ((N : ℝ≥0∞) / 2 ^ 128)
-      ≤ (2 : ℝ≥0∞)⁻¹ ^ b * (2 ^ (b + 3) / 2 ^ 128) := by gcongr
-    _ = (2 : ℝ≥0∞)⁻¹ ^ b * 2 ^ b * (2 ^ 3 / 2 ^ 128) := by
-        rw [pow_add, mul_div_assoc, mul_assoc]
-    _ = 2 ^ 3 / 2 ^ 128 := by rw [h2, one_mul]
-    _ = (2 : ℝ≥0∞)⁻¹ ^ 125 := by
-        rw [show (2 : ℝ≥0∞) ^ 128 = 2 ^ 3 * 2 ^ 125 by rw [← pow_add],
-          ENNReal.div_eq_inv_mul, ENNReal.mul_inv (by simp) (by simp),
-          mul_comm ((2 : ℝ≥0∞) ^ 3)⁻¹, mul_assoc, ENNReal.inv_mul_cancel (by simp) (by simp),
-          mul_one, ENNReal.inv_pow]
+      ≤ (2 : ℝ≥0∞)⁻¹ ^ b * (2 ^ b / 2 ^ 128) := by gcongr
+    _ = (2 : ℝ≥0∞)⁻¹ ^ b * 2 ^ b * (2 ^ 128)⁻¹ := by rw [div_eq_mul_inv, mul_assoc]
+    _ = (2 : ℝ≥0∞)⁻¹ ^ 128 := by rw [h2, one_mul, ENNReal.inv_pow]
 
 theorem commits_grind_sample (h₀ : List Ev) (b : ℕ) (cs : List E) :
     commits (h₀ ++ Spec.grindEvs b ++ [Ev.samplePacked cs]) = commits h₀ := by
@@ -294,7 +288,7 @@ theorem avg_ringOpen_le {μ R : ℕ} (h : Whir.Admissible μ R) {S : Set (Column
         ring
 
 /-- **Ring switching, then the stacked opening**: from `RingOpenPre`, the packed draw's group
-within `2^-125` after the `13`-bit grind (`lambda_row`), then WHIR at the drawn `λ`
+within `2^-128` after the `13`-bit grind (`lambda_row`), then WHIR at the drawn `λ`
 (`deployedStackedSpec`); an accepting return's trace is good. -/
 noncomputable def ringOpenSpec {μ R : ℕ} (h : Whir.Admissible μ R) (S : Set (Column μ))
     (rings : List RingClaim) (hrf : RingFacts μ rings) (others : List StackClaim)
@@ -314,7 +308,7 @@ noncomputable def ringOpenSpec {μ R : ℕ} (h : Whir.Admissible μ R) (S : Set 
   have hT : (2 : ℝ≥0∞)⁻¹ ^ Whir.batchGrindingBits *
       ((((maxStackedClaims + 2) * listMax₀ μ R : ℕ) : ℝ≥0∞) / Fintype.card E + 0) ≤ εmsg := by
     rw [add_zero]
-    exact discount_le _ _ (by rw [← countBits_eq]; exact hN)
+    exact discount_le _ _ (by rw [countBits_eq] at hN; exact hN)
   have S1 := Spec.bind' (Post := fun _ h' ↦ ∃ h₀,
       RingOpenPre μ R S rings others Bad (commits h₀) ∧
         h' = h₀ ++ Spec.grindEvs Whir.batchGrindingBits)
@@ -425,9 +419,9 @@ structure OpeningIface : Type where
     (Candidates μ R (thr₀ μ R) W).Finite
   card_candidates_le : ∀ {μ R : ℕ} (W : Word), Whir.Admissible μ R →
     (Candidates μ R (thr₀ μ R) W).ncard ≤ listMax₀ μ R
-  /-- The OOD row: `C(L₀, 2)·μ ≤ 2^(g + 3)`, `g = Whir.oodGrindingBits`. -/
+  /-- The OOD row: `C(L₀, 2)·μ ≤ 2^g`, `g = Whir.oodGrindingBits`. -/
   ood_row : ∀ {μ R : ℕ}, Whir.Admissible μ R →
-    (listMax₀ μ R).choose 2 * μ ≤ 2 ^ (Whir.oodGrindingBits + 3)
+    (listMax₀ μ R).choose 2 * μ ≤ 2 ^ Whir.oodGrindingBits
   /-- **A good trace ends on a candidate that is not bad.** -/
   TraceGood : ∀ μ : ℕ, ℕ → (Column μ → Prop) → WhirTrace → List (ℕ × ℕ × Word) → Prop
   traceGood_cands : ∀ {μ R : ℕ}, Whir.Admissible μ R → ∀ (Bad : Column μ → Prop)

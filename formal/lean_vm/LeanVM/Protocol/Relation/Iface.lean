@@ -95,9 +95,8 @@ structure KeccakIface : Type where
   /-- **The Keccak reduction, round by round**: from the link's `KECCAK` output-lane claims failing,
   or the Keccak defect surviving at their point, on every candidate, its `q_keccak` claims or its
   ring claim (the input slices on `q_keccak`) fail on the candidate; every group within `εmsg`
-  after its grind. Its first group (the segment and lane challenges, whose grind is zero bits)
-  joins the public input's challenge and the link's last boundary, so its lead is its own error
-  `(keccakSegmentBits + keccakLaneBits)/|E|` and the follower's. -/
+  after its grind. It starts with the grind before the segment and lane challenges, so its lead
+  is `0`. -/
   keccakSpec : ∀ (bytecode : List K) (layout : Layout) (ρ : ℕ), Announced bytecode layout ρ →
     ∀ (link : LinkEnd), LinkShape layout link →
     ∀ (qk : Placement), layout.placements.getD qkeccak none = some qk →
@@ -108,8 +107,7 @@ structure KeccakIface : Type where
           KeccakDefectAt layout q link)
       (fun r _ ↦ ∀ q ∈ S,
         ¬ (∀ c ∈ r.1, ColumnClaimHolds layout q c) ∨
-          ¬ RingClaimHolds q (keccakRingClaim qk r.2.1 r.2.2)) εmsg
-      (((keccakSegmentBits + keccakLaneBits : ℕ) : ENNReal) / Fintype.card E + T) T
+          ¬ RingClaimHolds q (keccakRingClaim qk r.2.1 r.2.2)) εmsg 0 T
   /-- What the reduction returns has its shape. -/
   keccakShape : ∀ (bytecode : List K) (layout : Layout) (ρ : ℕ), Announced bytecode layout ρ →
     ∀ (link : LinkEnd), LinkShape layout link →

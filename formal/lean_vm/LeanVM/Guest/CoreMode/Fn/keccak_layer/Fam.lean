@@ -17,10 +17,11 @@ open LeanVM.Guest LeanVM.Guest.Core
 @[expose] public section
 
 /-- **The dispatches' returned cursors**: in `keccak_layer__L{first}`, its values from the pack on offset by
-`o = 20·first`, the cursor the dispatch on `step_g` returns (value `o + 790`) is `cursor·step_g^32·g^48` (values `7`,
-`9`), and the one the dispatch on `rem_g` returns (`o + 803`) is that times `rem_g^2` (value `10`). -/
+`o = 20·first`, the cursor the dispatch on `step_g` returns (value `o + 790`) is `cursor·step_g^48·g^48` (values `7`,
+`9`: three words a round, `g₁`, `g₂` and the grind's nonce), and the one the dispatch on `rem_g` returns (`o + 803`)
+is that times `rem_g^3` (value `10`). -/
 def retEqs (o : ℕ) : List CRes :=
-  [.eq ⟨[(o + 790, 1)], 0⟩ ⟨[(7, 1), (9, 32)], 48⟩, .eq ⟨[(o + 803, 1)], 0⟩ ⟨[(7, 1), (9, 32), (10, 2)], 48⟩]
+  [.eq ⟨[(o + 790, 1)], 0⟩ ⟨[(7, 1), (9, 48)], 48⟩, .eq ⟨[(o + 803, 1)], 0⟩ ⟨[(7, 1), (9, 48), (10, 3)], 48⟩]
 
 /-- **Its point length** `y_g` (value `8`), as its caller computes it (`EndExec.KlQ`): `y_g = step_g^16·rem_g`, and
 `e(y_g) < n`, `e(step_g^16) < n`, `32 ≤ n < capE`. -/

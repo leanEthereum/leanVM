@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.VsC.RoundsLastA1
 
-  `link_rounds_last` grinding one bit completes placed.
+  `link_rounds_last` grinding completes placed.
 -/
 
 module
@@ -11,14 +11,14 @@ public import LeanVM.Guest.B1.VsC.RoundsMainA
 import LeanVM.Guest.CoreRef
 
 /-!
-# `link_rounds_last`, placed, one bit of grind
+# `link_rounds_last`, placed, a grind
 
-`lrl_placed1`: `link_rounds_last__L{nt}_L1_L{k}`, `k ≥ 1`, placed at any frame, ending at its
+`lrl_placed1`: `link_rounds_last__L{nt}_L{b}_L{k}`, `k ≥ 1`, placed at any frame, ending at its
 cursor, by `callAtA_straight` on vsc7's forward valuation per memory (`lrl_complete1`: the windows
 from `winOracle` over each round's `roundWord`), its loads located by `lrRounds_loads1`: the record's
 (`rp`, `out`), the challenges' (`pts`), the reads at each round's cursor (offsets `≤ nt + 1`, the
 nonce last), and `grind_check`'s reads of the window table at `tabs`. `lrLastA_placed1`: the
-statement `LrLastA` at one bit, its cursors located by `CurChain`, vacuous without it.
+statement `LrLastA` with a grind, its cursors located by `CurChain`, vacuous without it.
 -/
 
 namespace LeanVM.Guest.B1.VsC
@@ -30,7 +30,7 @@ open LeanVM.Guest.B1.Link LeanVM.Guest.Complete LeanVM.Guest.B1.Fwd LeanVM.Proto
 
 variable {fs : String → ℕ} {al : String → Bool} {cert : String → V → ℕ}
 
-/-- The region a chain grinding one bit reads: the record at `rp` and `out`, the challenges at
+/-- The region a chain grinding reads: the record at `rp` and `out`, the challenges at
 `pts`, each round's cursor run (its scalars and nonce), the window table at `tabs`. -/
 def LrlRegion1 (R : ℕ → Prop) (nt k : ℕ) (rp out pts tabs : E) (st : RSt) (l : List (E × RSt)) : Prop :=
   (∀ off < 7, ∃ i, rp.limb 0 * addressOfIndex off = addressOfIndex i ∧ R i) ∧
@@ -40,25 +40,25 @@ def LrlRegion1 (R : ℕ → Prop) (nt k : ℕ) (rp out pts tabs : E) (st : RSt) 
     R i) ∧
   ∀ t < 2 ^ 11, ∃ i, tabs.limb 0 * addressOfIndex t = addressOfIndex i ∧ R i
 
-/-- What the kernel checks of `link_rounds_last`'s body at one bit, placed: `lrlChecks1`, a leaf,
+/-- What the kernel checks of `link_rounds_last`'s body with a grind, placed: `lrlChecks1`, a leaf,
 no allocation, the grinds' windows apart. -/
-def lrlChecks1A (nt k : ℕ) (body : List Stmt) : Bool :=
-  lrlChecks1 nt k body && leafB body && (atomsOf body).all (fun a => !atomAllocB a) &&
-    decide (((List.range k).map fun r => lrOg nt 2 3 r 11 [4, 5, 6, 7, 8] 9 10 none).Pairwise
-      (fun a b => a + gcW 1 < b))
+def lrlChecks1A (nt b k : ℕ) (body : List Stmt) : Bool :=
+  lrlChecks1 nt b k body && leafB body && (atomsOf body).all (fun a => !atomAllocB a) &&
+    decide (((List.range k).map fun r => lrOg nt b 2 3 r 11 [4, 5, 6, 7, 8] 9 10 none).Pairwise
+      (fun x y => x + gcW b < y))
 
 set_option maxHeartbeats 2000000 in
-/-- **`link_rounds_last__L{nt}_L1_L{k}` completes placed**, `k ≥ 1`, on a memory defined on its
+/-- **`link_rounds_last__L{nt}_L{b}_L{k}` completes placed**, `k ≥ 1`, on a memory defined on its
 first `2^11` words at least. -/
-theorem lrl_placed1 {kd nt k : ℕ} {name : String} {f : Fn} (hkd : 11 ≤ kd) (hnt : 1 ≤ nt) (hnt' : nt ≤ 32)
-    (hk3 : nt % 4 ≠ 3) (hk0 : k ≠ 0)
+theorem lrl_placed1 {kd nt b k : ℕ} {name : String} {f : Fn} (hkd : 11 ≤ kd) (hnt : 1 ≤ nt) (hnt' : nt ≤ 32)
+    (hb : b ∈ grindBitsDeployed) (hk0 : k ≠ 0)
     (hfind : coreProgram.find? name = some f) (hlp : coreProgram.loop name = false)
-    (hparams : f.params = [.n 0, .n 1, .n 2, .n 3]) (hbody : f.body = lrLastBody nt 1 k)
-    (hck : lrlChecks1A nt k (lrLastBody nt 1 k) = true)
+    (hparams : f.params = [.n 0, .n 1, .n 2, .n 3]) (hbody : f.body = lrLastBody nt b k)
+    (hck : lrlChecks1A nt b k (lrLastBody nt b k) = true)
     {R : ℕ → Prop} (rp out pts tabs : E) (st : RSt) (l : List (E × RSt)) (h5 : st.cap.length = 5) (hl : l.length = k)
     (hR : LrlRegion1 R nt k rp out pts tabs st l) (fp c : ℕ) :
     CallAtA fs al cert kd name [rp, out, pts, tabs] [0] R (fun _ => False) (fun _ => True)
-      (fun rd ↦ ReadsAt rd rp st.cells ∧ (1 ≠ 0 → WinTabs rd tabs) ∧ RoundChain rd nt 1 st l ∧
+      (fun rd ↦ ReadsAt rd rp st.cells ∧ (b ≠ 0 → WinTabs rd tabs) ∧ RoundChain rd nt b st l ∧
         ReadsAt rd pts (l.map Prod.fst) ∧ ReadsAt rd out (chainLast st l).cells)
       PostQuiet (fs name) fp c c := by
   obtain ⟨c0, c1, c2, c3, c4, cu, cl, hcells, rfl⟩ := cells_eq_seven h5
@@ -69,28 +69,28 @@ theorem lrl_placed1 {kd nt k : ℕ} {name : String} {f : Fn} (hkd : 11 ≤ kd) (
   obtain ⟨⟨⟨hc, hat⟩, hst⟩, hsg⟩ := hck1
   obtain ⟨c', hc⟩ := Option.isSome_iff_exists.mp hc
   replace hc : chk [rp, out, pts, tabs].length f.body = some c' := hc
-  set rs := lrRounds nt 1 2 3 k 11 [4, 5, 6, 7, 8] 9 10 none with hrs
-  have hb : f.body = lrlPre nt 1 k ++ [.ret [.n rs.2.2.2.2.1]] := by rw [hbody, lrLastBody_eq hk0]
-  have hmemB : ∀ s ∈ lrlPre nt 1 k, s ∈ f.body := fun s hs => by rw [hb]; exact List.mem_append_left _ hs
+  set rs := lrRounds nt b 2 3 k 11 [4, 5, 6, 7, 8] 9 10 none with hrs
+  have hbd : f.body = lrlPre nt b k ++ [.ret [.n rs.2.2.2.2.1]] := by rw [hbody, lrLastBody_eq hk0]
+  have hmemB : ∀ s ∈ lrlPre nt b k, s ∈ f.body := fun s hs => by rw [hbd]; exact List.mem_append_left _ hs
   have hat' : ∀ a, Stmt.atom a ∈ f.body → mulFwdB a = true ∧ atomQuiet a = true := fun a ha => by
     simpa using hat a (mem_atomsOf' ha)
-  let ogs : ℕ → ℕ := fun r => lrOg nt 2 3 r 11 [4, 5, 6, 7, 8] 9 10 none
+  let ogs : ℕ → ℕ := fun r => lrOg nt b 2 3 r 11 [4, 5, 6, 7, 8] 9 10 none
   let ps : Reader → List (ℕ × E) := fun rd => (List.range k).map fun r =>
     (ogs r, roundWord rd nt (chainLast ⟨[c0, c1, c2, c3, c4], cu, cl⟩ (l.take r)))
   have hsum : c + ([] : List ℕ).sum = c := by simp
   rw [← hsum]
-  refine callAtA_straight (fun rd => fwdVal rd (winOracle (ps rd)) [rp, out, pts, tabs] f.body) [] []
+  refine callAtA_straight (fun rd => fwdVal rd (winOracle b (ps rd)) [rp, out, pts, tabs] f.body) [] []
     hfind hlp hleaf ⟨by simp, List.Pairwise.nil⟩ (fun _ _ => trivial) (fun _ h => h.elim)
     fun rd hlow _ hP => ?_
   obtain ⟨hrp, hwt, hch, hpts, hout⟩ := hP
-  set σ := fwdVal rd (winOracle (ps rd)) [rp, out, pts, tabs] f.body with hσ
-  have G : ∀ a, Stmt.atom a ∈ f.body → Good rd (storesOf 4 f.body) (winOracle (ps rd)) σ a := fwd_good hc
+  set σ := fwdVal rd (winOracle b (ps rd)) [rp, out, pts, tabs] f.body with hσ
+  have G : ∀ a, Stmt.atom a ∈ f.body → Good rd (storesOf 4 f.body) (winOracle b (ps rd)) σ a := fwd_good hc
   have p0 : σ (.n 0) = rp := fwd_param hc (by norm_num)
   have p1 : σ (.n 1) = out := fwd_param hc (by norm_num)
   have p2 : σ (.n 2) = pts := fwd_param hc (by norm_num)
   have p3 : σ (.n 3) = tabs := fwd_param hc (by norm_num)
-  have hW : ∀ r < k, ∀ j ≤ gcW 1, winOracle (ps rd) (ogs r + j) =
-      gcWin 1 (roundWord rd nt (chainLast ⟨[c0, c1, c2, c3, c4], cu, cl⟩ (l.take r))) j := by
+  have hW : ∀ r < k, ∀ j ≤ gcW b, winOracle b (ps rd) (ogs r + j) =
+      gcWin b (roundWord rd nt (chainLast ⟨[c0, c1, c2, c3, c4], cu, cl⟩ (l.take r))) j := by
     intro r hr j hj
     refine winOracle_at (p := (ogs r, _)) ?_ (List.mem_map.mpr ⟨r, List.mem_range.mpr hr, rfl⟩) hj
     simpa [ps, List.map_map, Function.comp_def] using hog
@@ -124,15 +124,15 @@ theorem lrl_placed1 {kd nt k : ℕ} {name : String} {f : Fn} (hkd : 11 ≤ kd) (
     simp only [lrlPre]
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ ha)))
   have hrc := hrc_of_lowDef hlow hkd
-  have hwt' : WinTabs rd (σ (.n 3)) := by rw [p3]; exact hwt one_ne_zero
-  obtain ⟨hR', hlast, -, -, -, -⟩ := lrRounds_complete1 (m := 3) (S := storesOf 4 f.body)
-    (w := winOracle (ps rd)) (σ := σ) (pts := 2) (tabs := 3) hnt hnt' hk3 hSp' hrc hwt' k 11
+  have hwt' : WinTabs rd (σ (.n 3)) := by rw [p3]; exact hwt (ne_zero_of_deployed hb)
+  obtain ⟨hR', hlast, -, -, -, -⟩ := lrRounds_completeG (m := 3) (S := storesOf 4 f.body)
+    (w := winOracle b (ps rd)) (σ := σ) (pts := 2) (tabs := 3) hnt hnt' hb hSp' hrc hwt' k 11
     [4, 5, 6, 7, 8] 9 10 none _ l (by norm_num) (by norm_num) (by norm_num) (fun a ha => G a (hmR a ha))
     (fun d x y ha => by simpa [mulFwdB] using (hat' _ (hmR _ ha)).1)
     (fun a ha r hr => by simpa using hsg a ha r (List.mem_range.mpr hr)) hW
     (fun z hz => absurd hz (by simp)) hst0 hl hch (by rw [p2]; exact hpts)
-  have hLd := lrRounds_loads1 (m := 3) (S := storesOf 4 f.body) (w := winOracle (ps rd)) (σ := σ) (pts := 2)
-    (tabs := 3) hnt hnt' hk3 hSp' hrc hwt' k 11 [4, 5, 6, 7, 8] 9 10 none _ l (by norm_num) (by norm_num)
+  have hLd := lrRounds_loads1 (m := 3) (S := storesOf 4 f.body) (w := winOracle b (ps rd)) (σ := σ) (pts := 2)
+    (tabs := 3) hnt hnt' hb hSp' hrc hwt' k 11 [4, 5, 6, 7, 8] 9 10 none _ l (by norm_num) (by norm_num)
     (by norm_num) (fun a ha => G a (hmR a ha))
     (fun d x y ha => by simpa [mulFwdB] using (hat' _ (hmR _ ha)).1)
     (fun a ha r hr => by simpa using hsg a ha r (List.mem_range.mpr hr)) hW
@@ -159,16 +159,16 @@ theorem lrl_placed1 {kd nt k : ℕ} {name : String} {f : Fn} (hkd : 11 ≤ kd) (
     simpa [RSt.cells, rstOf, List.getElem_append_right, hlen] using h
   have hmc : Stmt.atom (.const (.n rs.2.2.2.2.1) (word 0 0)) ∈ f.body := hmemB _ (by simp [lrlPre, ← hrs])
   have hV : σ (.n rs.2.2.2.2.1) = word 0 0 := G _ hmc
-  have hatoms : atomsOf f.body = atomsOf (lrlPre nt 1 k) := by rw [hb, atomsOf_append_ret]
+  have hatoms : atomsOf f.body = atomsOf (lrlPre nt b k) := by rw [hbd, atomsOf_append_ret]
   refine ⟨by rw [hparams]; exact fwd_params hc, fun vs hvs => ?_, fun a ha => ?_, ?_, ?_, fun A hA => ?_⟩
-  · rw [hb] at hvs
+  · rw [hbd] at hvs
     have := retOf_spec hvs
     obtain ⟨ss, he, -⟩ := this
     have := (List.append_inj' he rfl).2
     simp only [List.cons.injEq, Stmt.ret.injEq, and_true] at this
     subst this
     simp [hV, word_zero]
-  · rw [hb] at ha
+  · rw [hbd] at ha
     rcases List.mem_append.mp ha with ha | ha
     swap
     · simp at ha
@@ -233,20 +233,20 @@ theorem lrl_placed1 {kd nt k : ℕ} {name : String} {f : Fn} (hkd : 11 ≤ kd) (
         exact ⟨i, by rw [p1]; exact hi, Or.inr hRi⟩
       · cases h
 
-/-- **`LrLastA` at one bit**, from the placed leaf: the cursors located by `CurChain`. -/
-theorem lrLastA_placed1 {kd nt k : ℕ} (hkd : 11 ≤ kd) (hnt : 1 ≤ nt) (hnt' : nt ≤ 32) (hk3 : nt % 4 ≠ 3)
+/-- **`LrLastA` with a grind**, from the placed leaf: the cursors located by `CurChain`. -/
+theorem lrLastA_placed1 {kd nt b k : ℕ} (hkd : 11 ≤ kd) (hnt : 1 ≤ nt) (hnt' : nt ≤ 32) (hb : b ∈ grindBitsDeployed)
     (hk0 : k ≠ 0) {name : String} {f : Fn}
     (hfind : coreProgram.find? name = some f) (hlp : coreProgram.loop name = false)
-    (hparams : f.params = [.n 0, .n 1, .n 2, .n 3]) (hbody : f.body = lrLastBody nt 1 k)
-    (hck : lrlChecks1A nt k (lrLastBody nt 1 k) = true) :
-    LrLastA fs al cert kd nt 1 name k := by
+    (hparams : f.params = [.n 0, .n 1, .n 2, .n 3]) (hbody : f.body = lrLastBody nt b k)
+    (hck : lrlChecks1A nt b k (lrLastBody nt b k) = true) :
+    LrLastA fs al cert kd nt b name k := by
   intro R rp out pts tabs st l h5 hl hrp hout hpts hcur htab fp c
-  by_cases hcc : CurChain nt 1 st l
-  · refine lrl_placed1 hkd hnt hnt' hk3 hk0 hfind hlp hparams hbody hck rp out pts tabs st l h5 hl
-      ⟨hrp, hout, hpts, fun r hr off hoff => ?_, fun t ht => htab one_ne_zero t ht⟩ fp c
+  by_cases hcc : CurChain nt b st l
+  · refine lrl_placed1 hkd hnt hnt' hb hk0 hfind hlp hparams hbody hck rp out pts tabs st l h5 hl
+      ⟨hrp, hout, hpts, fun r hr off hoff => ?_, fun t ht => htab (ne_zero_of_deployed hb) t ht⟩ fp c
     have e := curChain_cur st l hcc r (by omega)
-    have hR1 : rlen nt 1 = nt + 2 := by simp [rlen]
-    obtain ⟨i, hi, hRi⟩ := hcur (r * rlen nt 1 + off) (by
+    have hR1 : rlen nt b = nt + 2 := by simp [rlen, ne_zero_of_deployed hb]
+    obtain ⟨i, hi, hRi⟩ := hcur (r * rlen nt b + off) (by
       rw [hR1] at *
       have : (r + 1) * (nt + 2) ≤ k * (nt + 2) := Nat.mul_le_mul_right _ (by omega)
       nlinarith)

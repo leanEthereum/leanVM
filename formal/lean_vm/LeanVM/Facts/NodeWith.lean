@@ -45,14 +45,18 @@ def grindWith (bits : ℕ) (nonce : E) : ChainWith (m := m) Bool := do
   return powOk bits r.1
 
 /-- `batchRounds` with the permutation `F`. -/
-def batchRoundsWith : E → List (E × E) → ChainWith (m := m) (List E × E)
-  | claim, [] => return ([], claim)
-  | claim, (g1, gInf) :: rest => do
+def batchRoundsWith : E → List (E × E × E) → ChainWith (m := m) (Option (List E × E))
+  | claim, [] => return some ([], claim)
+  | claim, (g1, gInf, nonce) :: rest => do
     observeWith F g1
     observeWith F gInf
-    let r ← sampleWith F
-    let (rs, final) ← batchRoundsWith (Guest.Batch.sumcheckRoundPolynomial claim (g1, gInf) r) rest
-    return (r :: rs, final)
+    let ok ← if grindingBits 2 = 0 then pure true else grindWith F (grindingBits 2) nonce
+    if ok then
+      let r ← sampleWith F
+      match ← batchRoundsWith (Guest.Batch.sumcheckRoundPolynomial claim (g1, gInf) r) rest with
+      | some (rs, final) => return some (r :: rs, final)
+      | none => return none
+    else return none
 
 /-- **`batch` with the permutation `F`, from the sponge state `s0`** (deployed: `batchSeed`). -/
 def batchWith (s0 : KeccakState) (children : List ChildClaims) (h : BatchingHints) :
@@ -70,11 +74,13 @@ where
       for _ in List.range splitLog do
         column := column ++ [← sampleWith F]
       let lambdas := Guest.Batch.lambdaPowers lam children.length
-      let (r, final) ← batchRoundsWith F (Guest.Batch.batchedClaim children lambdas column)
-        h.sumcheckMessages
-      if final = h.finalBytecodeValue * Guest.Batch.batchedBytecodeWeight children lambdas column r then
-        return some ⟨r, h.finalBytecodeValue⟩
-      else return none
+      match ← batchRoundsWith F (Guest.Batch.batchedClaim children lambdas column)
+          h.sumcheckMessages with
+      | some (r, final) =>
+        if final = h.finalBytecodeValue * Guest.Batch.batchedBytecodeWeight children lambdas column r then
+          return some ⟨r, h.finalBytecodeValue⟩
+        else return none
+      | none => return none
     else return none
 
 end With
@@ -85,12 +91,18 @@ theorem observeWith_id (x : E) : observeWith (m := Id) keccakF1600 x = observe x
 /-- Squeezing with Keccak-f is `sample`. -/
 theorem sampleWith_id : sampleWith (m := Id) keccakF1600 = sample := rfl
 
+/-- A proof of work with Keccak-f is `grind`. -/
+theorem grindWith_id (bits : ℕ) (nonce : E) : grindWith (m := Id) keccakF1600 bits nonce = grind bits nonce :=
+  rfl
+
 /-- The batching's rounds with Keccak-f are `batchRounds`. -/
-theorem batchRoundsWith_id : ∀ (claim : E) (rounds : List (E × E)),
+theorem batchRoundsWith_id : ∀ (claim : E) (rounds : List (E × E × E)),
     batchRoundsWith (m := Id) keccakF1600 claim rounds = batchRounds claim rounds
   | _, [] => rfl
-  | claim, (g1, gInf) :: rest => by
-    simp only [batchRoundsWith, batchRounds, observeWith_id, sampleWith_id, batchRoundsWith_id]
+  | claim, (g1, gInf, nonce) :: rest => by
+    unfold batchRoundsWith batchRounds
+    simp only [observeWith_id, sampleWith_id, grindWith_id, batchRoundsWith_id]
+    rfl
 
 end
 end LeanVM.Node

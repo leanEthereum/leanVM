@@ -62,7 +62,7 @@ def aW5 : W1 := .cif (.n 453) "__loop2_aggregate_claims" [.n 454, .n 0, .n 449, 
 /-- Statements `489 ..< 495`: the last record's claim, `bc_point`. -/
 noncomputable def aW6 : W1 := .run (atomsOf ((aggP.drop 489).take 6))
 
-/-- Statement `495`: `batch_sumcheck__L25` (`agg_bs_callCompletesA`). -/
+/-- Statement `495`: `batch_sumcheck__L25` (`agg_bs_atEveryB`). -/
 def aW7 : W1 := .call (.call "batch_sumcheck__L25" [.n 230, .n 231, .n 232, .n 233, .n 234, .n 460, .n 457, .n 458, .n 5]
   [.n 461, .n 462, .n 463, .n 464, .n 465, .n 466])
 

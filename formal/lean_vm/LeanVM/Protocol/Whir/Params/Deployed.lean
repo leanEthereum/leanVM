@@ -1,7 +1,7 @@
 /-
   LeanVM.Protocol.Whir.Params.Deployed
 
-  The deployed WHIR opening's codes and the round-by-round bounds of every group at `2^-125`,
+  The deployed WHIR opening's codes and the round-by-round bounds of every group at `2^-128`,
   read off the kernel-checked parameter check, and the stacked opening's specification at every
   admissible shape.
 -/
@@ -26,9 +26,9 @@ Level `i` of a shape's fold certificate `(κ, R, k, Aend, rounds)` is the code `
 (`codesOf μ R i`). From `shapeOK μ R = true` (`shapeOK_all`, every admissible shape):
 
 * `roundBoundsOf`: each level's fold rounds, from their certificate (`foldRoundBound_of_ok`),
-  at the level's degree, with `(α, β)`'s count at most `2^10 |E|` (the fold budget `2^10`
-  times `|E|`), `2^-125` after the `7`-bit grind;
-* `ladderOK_of_chain`: the ladder's groups (`MidOK`, `FinalOK`) within `εmsg = 2^-125` after
+  at the level's degree, with `(α, β)`'s count at most `2^9 |E|` (the fold budget `2^9`
+  times `|E|`), `2^-128` after the `9`-bit grind;
+* `ladderOK_of_chain`: the ladder's groups (`MidOK`, `FinalOK`) within `εmsg = 2^-128` after
   their grinds;
 * `listMax₀ μ R`, level 0's list bound, with the out-of-domain and
   batching rows `ood_row`, `lambda_row`, and the candidates' count `card_candidates_le`;
@@ -68,26 +68,27 @@ theorem natMul_inv_pow_le {N b k : ℕ} (h : N * 2 ^ k ≤ 2 ^ b) :
 theorem div_card (N : ℕ) : (N : ENNReal) / Fintype.card E = N * 2⁻¹ ^ 128 := by
   rw [card_E, Nat.cast_pow, Nat.cast_ofNat, div_eq_mul_inv, ENNReal.inv_pow]
 
-/-- The fold group's count `2^10 |E|` over `|E|²` is `2^10/|E|`. -/
+/-- The fold group's count `2^9 |E|` over `|E|²` is `2^9/|E|`. -/
 theorem budget_div_card_sq :
     (((AffineCombiner.foldBudget * Fintype.card E : ℕ) : ENNReal) / Fintype.card E ^ 2) =
-      ((2 ^ 10 : ℕ) : ENNReal) / Fintype.card E := by
+      ((2 ^ 9 : ℕ) : ENNReal) / Fintype.card E := by
   have hq0 : ((Fintype.card E : ℕ) : ENNReal) ≠ 0 := by simp [Fintype.card_ne_zero]
   have hqt : ((Fintype.card E : ℕ) : ENNReal) ≠ ⊤ := by simp
   rw [show (Fintype.card E : ENNReal) ^ 2 = (Fintype.card E : ENNReal) * (Fintype.card E) by
     ring, Nat.cast_mul, ENNReal.mul_div_mul_right _ _ hq0 hqt]
 
-/-- A group of error `N/|E|` ground by `g` bits is within `2^-125` when `N · 2^125 ≤ 2^(g+128)`. -/
-theorem grind_div_card_le {g N : ℕ} (h : N * 2 ^ 125 ≤ 2 ^ (g + 128)) :
+/-- A group of error `N/|E|` ground by `g` bits is within `2^-128` when `N ≤ 2^g`. -/
+theorem grind_div_card_le {g N : ℕ} (h : N ≤ 2 ^ g) :
     (2 : ENNReal)⁻¹ ^ g * ((N : ENNReal) / Fintype.card E) ≤ εmsg := by
   rw [div_card, εmsg, securityBits]
   calc (2 : ENNReal)⁻¹ ^ g * ((N : ENNReal) * 2⁻¹ ^ 128) = N * 2⁻¹ ^ (g + 128) := by
         rw [pow_add]; ring
-    _ ≤ _ := natMul_inv_pow_le h
+    _ ≤ _ := natMul_inv_pow_le (by rw [pow_add]; exact Nat.mul_le_mul_right _ h)
 
-theorem eTail_le : eTail ≤ εmsg := by
-  have h := natMul_inv_pow_le (N := 2) (b := 128) (k := 125) (by norm_num)
-  rw [eTail, show (2 : ENNReal) = ((2 : ℕ) : ENNReal) by norm_num, div_card, εmsg, securityBits]
+/-- A tail round's group `2/|E|` within `2^-128` after its grind. -/
+theorem eTail_le : (2 : ENNReal)⁻¹ ^ grindingBits (3 - 1) * eTail ≤ εmsg := by
+  have h := grindingBits_discount 2
+  rw [Nat.cast_ofNat] at h
   exact h
 
 theorem eQuery_eq (P : LevelCode) (t : ℕ) :
@@ -136,15 +137,13 @@ theorem eOod_eq {P P' : LevelCode} (hκ : 1 ≤ P.κ) :
   calc q⁻¹ ^ (m + 1) * (C * (k * q ^ m)) = q⁻¹ * (C * k) * (q⁻¹ * q) ^ m := by ring
     _ = q⁻¹ * (C * k) := by rw [hq1, one_pow, mul_one]
 
-/-- A count `N` with `N ≤ 2^(countBits g)`: `N/|E|` is within `2^-125` after a grind of `g` bits. -/
+/-- A count `N` with `N ≤ 2^(countBits g)`: `N/|E|` is within `2^-128` after a grind of `g` bits. -/
 theorem grind_count_le {g N : ℕ} (h : N ≤ 2 ^ countBits g) :
     (2 : ENNReal)⁻¹ ^ g * ((N : ENNReal) / Fintype.card E) ≤ εmsg := by
   rw [countBits_eq] at h
-  exact grind_div_card_le (by
-    calc N * 2 ^ 125 ≤ 2 ^ (g + 3) * 2 ^ 125 := Nat.mul_le_mul_right _ h
-      _ = 2 ^ (g + 128) := by ring)
+  exact grind_div_card_le h
 
-/-- The next level's out-of-domain point within `2^-125` after its grind, from
+/-- The next level's out-of-domain point within `2^-128` after its grind, from
 `C(L', 2) κ ≤ 2^(countBits oodGrindingBits)`. -/
 theorem eOod_le {P P' : LevelCode} (h : P'.listMax.choose 2 * P.κ ≤ 2 ^ countBits Whir.oodGrindingBits)
     (hκ : 1 ≤ P.κ) : (2 : ENNReal)⁻¹ ^ Whir.oodGrindingBits * eOod P P' ≤ εmsg := by
@@ -497,7 +496,7 @@ theorem traceGood_cands {μ R : ℕ} (h : Whir.Admissible μ R) (Bad : Column μ
 /-! ## The stacked opening -/
 
 /-- **The deployed stacked opening's specification** at the batching challenge `λ`: from
-`StackedPre` at level 0's threshold, every group within `εmsg = 2^-125` after its grind. -/
+`StackedPre` at level 0's threshold, every group within `εmsg = 2^-128` after its grind. -/
 noncomputable def deployedStackedSpec {μ R : ℕ} (h : Whir.Admissible μ R)
     (claims : List StackClaim) (hcl : ∀ c ∈ claims, IsMultiaffine μ c.1) (lam : E)
     (Bad : Column μ → Prop) :

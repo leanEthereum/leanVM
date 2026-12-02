@@ -172,43 +172,45 @@ theorem romRootCap_le : romRootCap ≤ 2 ^ 16 := by decide
 
 /-- **The agreement-set extractor's error fits the end statement's bound**: for `Q ≤ 2^128`
 queries, with the transfer to the random-permutation model, at most
-`(Q + 2^14) · 2^-125 + 5 (Q + 2^14)² · 2^-256`. The fresh hit `2^-127`, the fresh roots
-`V · romRootCap · 2^-256` and the transfer's error are each at most `2^-125`, and
-`V + 3 ≤ 2^14` (`leanVmQueryBound_add_three_le`). -/
+`(Q + 2^14) · 2^-128 + 5 (Q + 2^14)² · 2^-256`. The fresh hit `2^-127` is two units of `2^-128`,
+the fresh roots `V · romRootCap · 2^-256` and the transfer's error are each at most `2^-128`, and
+`V + 4 ≤ 2^14` (`leanVmQueryBound_add_four_le`). -/
 theorem soundnessRpmAS_le_statement {Q : ℕ} (hQ : Q ≤ 2 ^ 128) :
     soundnessErrorAS Q + rpmError (Q + Rpm.verifierPermCalls) ≤
-      (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
+      (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
         5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
-  have hA3 : ((Q + leanVmQueryBound : ℕ) : ℝ≥0∞) + 3 ≤ (Q + 2 ^ 14 : ℝ≥0∞) := by
-    have h : Q + leanVmQueryBound + 3 ≤ Q + 2 ^ 14 := by
-      have := leanVmQueryBound_add_three_le
+  have hA4 : ((Q + leanVmQueryBound : ℕ) : ℝ≥0∞) + 4 ≤ (Q + 2 ^ 14 : ℝ≥0∞) := by
+    have h : Q + leanVmQueryBound + 4 ≤ Q + 2 ^ 14 := by
+      have := leanVmQueryBound_add_four_le
       omega
     exact_mod_cast h
-  have hHit : (2 : ℝ≥0∞)⁻¹ ^ 127 ≤ (2 : ℝ≥0∞)⁻¹ ^ 125 := Common.inv_two_pow_le_of_le (by norm_num)
+  have hHit : (2 : ℝ≥0∞)⁻¹ ^ 127 = (2 : ℝ≥0∞)⁻¹ ^ 128 + (2 : ℝ≥0∞)⁻¹ ^ 128 := by
+    rw [← two_mul, show (2 : ℝ≥0∞)⁻¹ ^ 128 = 2⁻¹ ^ 127 * 2⁻¹ from pow_succ _ _, mul_comm,
+      mul_assoc, ENNReal.inv_mul_cancel (by norm_num) (by norm_num), mul_one]
   have hRoots : (leanVmQueryBound : ℝ≥0∞) * (romRootCap * (2 ^ 256 : ℝ≥0∞)⁻¹) ≤
-      (2 : ℝ≥0∞)⁻¹ ^ 125 := by
-    have hn : leanVmQueryBound * romRootCap ≤ 2 ^ 131 := by
+      (2 : ℝ≥0∞)⁻¹ ^ 128 := by
+    have hn : leanVmQueryBound * romRootCap ≤ 2 ^ 128 := by
       have := romRootCap_le
-      rw [leanVmQueryBound_eq]
-      calc 12672 * romRootCap ≤ 12672 * 2 ^ 16 := Nat.mul_le_mul_left _ this
-        _ ≤ 2 ^ 131 := by norm_num
+      calc leanVmQueryBound * romRootCap ≤ 2 ^ 14 * 2 ^ 16 :=
+            Nat.mul_le_mul ((Nat.le_add_right _ 4).trans leanVmQueryBound_add_four_le) this
+        _ ≤ 2 ^ 128 := by norm_num
     calc (leanVmQueryBound : ℝ≥0∞) * (romRootCap * (2 ^ 256 : ℝ≥0∞)⁻¹)
         = ((leanVmQueryBound * romRootCap : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
           rw [Nat.cast_mul, mul_assoc, ENNReal.inv_pow]
-      _ ≤ (2 : ℝ≥0∞) ^ 131 * (2 : ℝ≥0∞)⁻¹ ^ (131 + 125) := by
+      _ ≤ (2 : ℝ≥0∞) ^ 128 * (2 : ℝ≥0∞)⁻¹ ^ (128 + 128) := by
           gcongr
           exact_mod_cast hn
-      _ = (2 : ℝ≥0∞)⁻¹ ^ 125 := Common.two_pow_mul_inv_pow 131 125
+      _ = (2 : ℝ≥0∞)⁻¹ ^ 128 := Common.two_pow_mul_inv_pow 128 128
   have hP : Rpm.verifierPermCalls ≤ 2 ^ 128 :=
     calc Rpm.verifierPermCalls = leanVmQueryBound * 2 ^ 30 := rfl
       _ ≤ 2 ^ 14 * 2 ^ 30 :=
-        Nat.mul_le_mul_right _ ((Nat.le_add_right _ 3).trans leanVmQueryBound_add_three_le)
+        Nat.mul_le_mul_right _ ((Nat.le_add_right _ 4).trans leanVmQueryBound_add_four_le)
       _ = 2 ^ 44 := by rw [← pow_add]
       _ ≤ 2 ^ 128 := Nat.pow_le_pow_right (by norm_num) (by norm_num)
   have hq : Q + Rpm.verifierPermCalls ≤ 2 ^ 129 :=
     calc Q + Rpm.verifierPermCalls ≤ 2 ^ 128 + 2 ^ 128 := Nat.add_le_add hQ hP
       _ = 2 ^ 129 := by norm_num
-  have hR : rpmError (Q + Rpm.verifierPermCalls) ≤ (2 : ℝ≥0∞)⁻¹ ^ 125 :=
+  have hR : rpmError (Q + Rpm.verifierPermCalls) ≤ (2 : ℝ≥0∞)⁻¹ ^ 128 :=
     calc rpmError (Q + Rpm.verifierPermCalls)
         ≤ ((Q + Rpm.verifierPermCalls : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 379 :=
           Common.sq_div_le_mul_inv_pow (k := 129) 379 hq
@@ -216,43 +218,43 @@ theorem soundnessRpmAS_le_statement {Q : ℕ} (hQ : Q ≤ 2 ^ 128) :
           gcongr
           exact_mod_cast hq
       _ = (2 : ℝ≥0∞)⁻¹ ^ 250 := Common.two_pow_mul_inv_pow 129 250
-      _ ≤ (2 : ℝ≥0∞)⁻¹ ^ 125 := Common.inv_two_pow_le_of_le (by norm_num)
+      _ ≤ (2 : ℝ≥0∞)⁻¹ ^ 128 := Common.inv_two_pow_le_of_le (by norm_num)
   have h5 : ((5 * (Q + leanVmQueryBound) : ℕ) : ℝ≥0∞) / 2 ^ 256 =
       5 * ((Q + leanVmQueryBound : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
     rw [Nat.cast_mul, div_eq_mul_inv, ENNReal.inv_pow, Nat.cast_ofNat]
   unfold soundnessErrorAS
-  rw [h5]
-  calc ((Q + leanVmQueryBound : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 125 +
+  rw [h5, hHit]
+  calc ((Q + leanVmQueryBound : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 128 +
           5 * ((Q + leanVmQueryBound : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 256) +
-        (2 : ℝ≥0∞)⁻¹ ^ 127 + (leanVmQueryBound : ℝ≥0∞) * (romRootCap * (2 ^ 256 : ℝ≥0∞)⁻¹) +
+        ((2 : ℝ≥0∞)⁻¹ ^ 128 + (2 : ℝ≥0∞)⁻¹ ^ 128) +
+        (leanVmQueryBound : ℝ≥0∞) * (romRootCap * (2 ^ 256 : ℝ≥0∞)⁻¹) +
         rpmError (Q + Rpm.verifierPermCalls)
-      = ((Q + leanVmQueryBound : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
+      = ((Q + leanVmQueryBound : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
           5 * ((Q + leanVmQueryBound : ℕ) : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 +
-          ((2 : ℝ≥0∞)⁻¹ ^ 127 + (leanVmQueryBound : ℝ≥0∞) * (romRootCap * (2 ^ 256 : ℝ≥0∞)⁻¹) +
+          ((2 : ℝ≥0∞)⁻¹ ^ 128 + (2 : ℝ≥0∞)⁻¹ ^ 128 +
+            (leanVmQueryBound : ℝ≥0∞) * (romRootCap * (2 ^ 256 : ℝ≥0∞)⁻¹) +
             rpmError (Q + Rpm.verifierPermCalls)) := by ring
-    _ ≤ ((Q + leanVmQueryBound : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
+    _ ≤ ((Q + leanVmQueryBound : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
           5 * ((Q + leanVmQueryBound : ℕ) : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 +
-          ((2 : ℝ≥0∞)⁻¹ ^ 125 + (2 : ℝ≥0∞)⁻¹ ^ 125 + (2 : ℝ≥0∞)⁻¹ ^ 125) :=
-        add_le_add le_rfl (add_le_add (add_le_add hHit hRoots) hR)
-    _ = (((Q + leanVmQueryBound : ℕ) : ℝ≥0∞) + 3) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
+          ((2 : ℝ≥0∞)⁻¹ ^ 128 + (2 : ℝ≥0∞)⁻¹ ^ 128 + (2 : ℝ≥0∞)⁻¹ ^ 128 + (2 : ℝ≥0∞)⁻¹ ^ 128) :=
+        add_le_add le_rfl (add_le_add (add_le_add le_rfl hRoots) hR)
+    _ = (((Q + leanVmQueryBound : ℕ) : ℝ≥0∞) + 4) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
           5 * ((Q + leanVmQueryBound : ℕ) : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by ring
-    _ ≤ (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
+    _ ≤ (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
           5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
-        have hA : ((Q + leanVmQueryBound : ℕ) : ℝ≥0∞) ≤ (Q + 2 ^ 14 : ℝ≥0∞) := le_self_add.trans hA3
+        have hA : ((Q + leanVmQueryBound : ℕ) : ℝ≥0∞) ≤ (Q + 2 ^ 14 : ℝ≥0∞) := le_self_add.trans hA4
         gcongr
 
 /-- Past `2^128` queries the end statement's bound exceeds one. -/
 theorem one_le_statement {Q : ℕ} (hQ : ¬ Q ≤ 2 ^ 128) :
-    1 ≤ (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
+    1 ≤ (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
         5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
-  have hQ' : (2 : ℝ≥0∞) ^ 125 ≤ (Q : ℝ≥0∞) := by
-    have : 2 ^ 125 ≤ Q :=
-      ((Nat.pow_le_pow_right (by norm_num) (by norm_num : 125 ≤ 128)).trans
-        (Nat.le_of_lt (not_le.mp hQ)))
+  have hQ' : (2 : ℝ≥0∞) ^ 128 ≤ (Q : ℝ≥0∞) := by
+    have : 2 ^ 128 ≤ Q := Nat.le_of_lt (not_le.mp hQ)
     exact_mod_cast this
-  calc (1 : ℝ≥0∞) = (2 : ℝ≥0∞) ^ 125 * (2 : ℝ≥0∞)⁻¹ ^ 125 := by
+  calc (1 : ℝ≥0∞) = (2 : ℝ≥0∞) ^ 128 * (2 : ℝ≥0∞)⁻¹ ^ 128 := by
         rw [← mul_pow, ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_pow]
-    _ ≤ (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 := by
+    _ ≤ (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 := by
         gcongr
         exact hQ'.trans le_self_add
     _ ≤ _ := le_self_add

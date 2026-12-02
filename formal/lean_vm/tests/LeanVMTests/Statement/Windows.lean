@@ -22,11 +22,11 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest.B
 /-! ## Query counts -/
 
 /-- **Past `2^128` queries the knowledge soundness bound exceeds one**: its first term alone is at
-least `2^128 · 2^-125 = 8`. -/
+least `2^128 · 2^-128 = 1`. -/
 theorem one_le_knowledgeSoundnessBound {Q : ℕ} (hQ : 2 ^ 128 < Q) :
-    1 ≤ (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 + 5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
+    1 ≤ (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + 5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
   refine le_add_right (Common.one_le_mul_inv_two_pow ?_)
-  have : 2 ^ 125 ≤ Q + 2 ^ 14 := by omega
+  have : 2 ^ 128 ≤ Q + 2 ^ 14 := by omega
   exact_mod_cast this
 
 /-- `KnowledgeSoundness` capped at `Q ≤ 2^128`. -/
@@ -35,7 +35,7 @@ def KnowledgeSoundnessCapped (extractor : StraightLineExtractor) : Prop :=
     Common.QueryCostAtMost adversary Common.permutationCallCost Q → Q ≤ 2 ^ 128 →
     Pr{let outcome ← knowledgeSoundnessExperiment adversary}[
         BreaksKnowledgeSoundness extractor outcome] ≤
-      (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
+      (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
         5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
 
 theorem knowledgeSoundness_iff_capped (extractor : StraightLineExtractor) :
@@ -60,7 +60,7 @@ def AggregateSoundCapped (guest : LeanIsaProgram) (guestWitnessDecoder : LeanVM.
           (Cost.encodeGuestWitnessDecoderInput outcome.program execution) =
             some (Cost.encodeValue decoding) ∧
         ExplainsStatement guest statement decoding] ≤
-      (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
+      (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
         5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
 
 theorem aggregateSound_iff_capped (guest : LeanIsaProgram) (decoder : LeanVM.Cost.MachineProgram)
@@ -83,8 +83,8 @@ def BatchingSoundCapped : Prop :=
            runBatching Common.queryPermutation (boundedBatchingProgram M bytecode) output.2
          return (output, accepted))}[
       outcome.2 = true ∧ SomeChildClaimFalse bytecode M outcome.1.2] ≤
-      (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) * (max (2 * M + 2) 16 : ℕ) *
-          (2 : ℝ≥0∞)⁻¹ ^ 131 +
+      (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) * (max (2 * M + 2) 64 : ℕ) *
+          (2 : ℝ≥0∞)⁻¹ ^ 134 +
         5 * ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
 
 theorem batchingSound_iff_capped : BatchingSoundCapped ↔ BatchingSound :=

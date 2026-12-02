@@ -413,16 +413,16 @@ end Membership
 /-- **The terms besides the straight-line verdict's selected draws**: the transfer of `K ≤ Q + 2^65`
 calls (the relation's check among them), the duplex lemma and the hash's bad events among
 `2 Q + 2^20` hash queries are at most `(Q + 2^19)² · 2^-247`, and the membership test's two terms
-at most `(Q + 2^10) · 2^-125`. -/
+at most `(Q + 2^13) · 2^-128`. -/
 theorem membership_rest_le (Q K : ℕ) (hK : K ≤ Q + 2 ^ 65) :
     (K : ℝ≥0∞) ^ 2 / 2 ^ 508 + dupTerm Q +
         (((2 * Q + 2 ^ 20 : ℕ) : ℝ≥0∞) * (65 * ((2 * Q + 2 ^ 20 : ℕ) : ℝ≥0∞) / 2 ^ 256) +
-          ((Q : ℝ≥0∞) * ((2 ^ 13 - 1) / 2 ^ 138) + (2 ^ 13 - 1) / 2 ^ 128)) ≤
-      ((Q : ℝ≥0∞) + 2 ^ 10) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
+          ((Q : ℝ≥0∞) * ((2 ^ 13 - 1) / 2 ^ 141) + (2 ^ 13 - 1) / 2 ^ 128)) ≤
+      ((Q : ℝ≥0∞) + 2 ^ 13) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
         ((Q : ℝ≥0∞) + 2 ^ 19) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 247 := by
   calc _ ≤ (K : ℝ≥0∞) ^ 2 / 2 ^ 508 + dupTerm Q +
         (((2 * Q + 2 ^ 20 : ℕ) : ℝ≥0∞) * (65 * ((2 * Q + 2 ^ 20 : ℕ) : ℝ≥0∞) / 2 ^ 256) +
-          ((Q : ℝ≥0∞) * (2 ^ 13 / 2 ^ 138) + 2 ^ 13 / 2 ^ 128)) := by
+          ((Q : ℝ≥0∞) * (2 ^ 13 / 2 ^ 141) + 2 ^ 13 / 2 ^ 128)) := by
         gcongr <;> exact tsub_le_self
     _ ≤ _ := ?_
   unfold dupTerm
@@ -434,8 +434,8 @@ theorem membership_rest_le (Q K : ℕ) (hK : K ≤ Q + 2 ^ 65) :
     or_self, not_false_eq_true, ENNReal.mul_eq_top, pow_eq_zero_iff, OfNat.ofNat_ne_zero,
     ENNReal.add_eq_top, ENNReal.inv_eq_top, ENNReal.inv_eq_zero]
   push_cast
-  have t5 : (Q : ℝ) * (2 ^ 13 / 2 ^ 138) = Q * (2 : ℝ)⁻¹ ^ 125 := by norm_num
-  have t6 : (2 : ℝ) ^ 13 / 2 ^ 128 = 2 ^ 10 * (2 : ℝ)⁻¹ ^ 125 := by norm_num
+  have t5 : (Q : ℝ) * (2 ^ 13 / 2 ^ 141) = Q * (2 : ℝ)⁻¹ ^ 128 := by norm_num
+  have t6 : (2 : ℝ) ^ 13 / 2 ^ 128 = 2 ^ 13 * (2 : ℝ)⁻¹ ^ 128 := by norm_num
   have hA : (2 : ℝ) ^ 92 * 2 ^ 256 ≤ 2 ^ 508 := by
     rw [← pow_add]; exact pow_le_pow_right₀ (by norm_num) (by norm_num)
   have hB : (2 : ℝ) ^ 94 * 2 ^ 256 ≤ 2 ^ 576 := by
@@ -501,7 +501,7 @@ theorem leanDa_membershipSound_rpm : LeanDaMembershipSound := by
   have hS : prT ((acceptAll r).setup >>= fun crs ↦ idealT r (memAdv r adversary) crs
       (tailH r (acceptAll r) (proofMatrix r) crs)) ≤
       ((2 * Q + 2 ^ 20 : ℕ) : ℝ≥0∞) * (65 * ((2 * Q + 2 ^ 20 : ℕ) : ℝ≥0∞) / 2 ^ 256) +
-        ((Q : ℝ≥0∞) * ((2 ^ 13 - 1) / 2 ^ 138) + (2 ^ 13 - 1) / 2 ^ 128) :=
+        ((Q : ℝ≥0∞) * ((2 ^ 13 - 1) / 2 ^ 141) + (2 ^ 13 - 1) / 2 ^ 128) :=
     prEvent_bind_le_of_forall_le_of_support _ _ _ fun crs hcrs ↦ by
       obtain ⟨ha, hg⟩ := isWeightBound_advSim r (acceptAll r) (memAdv r adversary) Q hQ2 crs hcrs
       exact prT_idealT_tailH_le r (acceptAll r) (proofMatrix r) (memAdv r adversary) Q hrM crs

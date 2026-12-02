@@ -8,7 +8,7 @@ public import LeanVM.Guest.Complete.MainRunFacts
 /-!
 # `aggregate_claims`' `HeapBuf`s
 
-On `m` children, `aggregate_claims` allocates, in order, `bc_msgs` (`51`), `fresh_row` (`m`),
+On `m` children, `aggregate_claims` allocates, in order, `bc_msgs` (`76`), `fresh_row` (`m`),
 `carried_row` (`m`), `absorb` (`13 (m + 1)`), `col` (`6`), `eq_col_tree` (`126`), `fresh_val` (`m`),
 `bc_chain` (`2 (m + 1)`), `bc_point` (`25`), `bc_point1` (`25`) and `bc_wsum` (`m + 1`): `aBufs m`.
 
@@ -58,12 +58,12 @@ theorem allocs_mapAtom (σ : Val) : ∀ as : List Atom,
     cases allocK a <;> simp [ih]
 
 /-- `aggregate_claims`' `HeapBuf` sizes on `m` children, in allocation order. -/
-def aBufs (m : ℕ) : List ℕ := [51, m, m, 13 * (m + 1), 6, 126, m, 2 * (m + 1), 25, 25, m + 1]
+def aBufs (m : ℕ) : List ℕ := [76, m, m, 13 * (m + 1), 6, 126, m, 2 * (m + 1), 25, 25, m + 1]
 
 set_option maxRecDepth 200000 in
 /-- **The run windows' allocating atoms.** -/
 theorem aW_allocK :
-    (atomsOf ((aggP.drop 0).take 42)).filterMap allocK = [.inl 51, .inr (.n 0), .inr (.n 0), .inr (.n 29)] ∧
+    (atomsOf ((aggP.drop 0).take 42)).filterMap allocK = [.inl 76, .inr (.n 0), .inr (.n 0), .inr (.n 29)] ∧
     (atomsOf ((aggP.drop 43).take 433)).filterMap allocK = [.inl 6, .inl 126, .inr (.n 0)] ∧
     (atomsOf ((aggP.drop 477).take 11)).filterMap allocK = [.inr (.n 448)] ∧
     (atomsOf ((aggP.drop 489).take 6)).filterMap allocK = [.inl 25] ∧

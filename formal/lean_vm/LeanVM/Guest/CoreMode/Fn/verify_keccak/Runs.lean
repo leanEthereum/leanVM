@@ -95,7 +95,7 @@ theorem vkRuns_holds {σ : Val} {h : ℕ} (h1 : 9 ≤ h) (h2 : h ≤ 24) (htg : 
       fun j _ hj ↦ ⟨4 + j, by omega, by omega, by omega⟩
   · exact subR_gen (sq := 1) (sr := 1) v62 (vb 62 0) rfl rfl (rn 0 c0) rR (rn 0 c0) rY
       fun j _ hj ↦ ⟨(h - 3) / 16 * 16 + j, by omega, by omega, by omega⟩
-  · exact subR_gen (sq := 1) (sr := 1) (vb 1740 0) (vb 1740 0) rfl rfl (rn 0 c0) (rP 0 (by norm_num)) (rn 0 c0) rY
+  · exact subR_gen (sq := 1) (sr := 1) (vb 1807 0) (vb 1807 0) rfl rfl (rn 0 c0) (rP 0 (by norm_num)) (rn 0 c0) rY
       fun j _ hj ↦ ⟨j, by omega, by omega, by omega⟩
   · exact subR_gen (sq := 1) (sr := 1) (vb 9 0) (vb 9 4) rfl rfl (rn 4 c4) r6 (rn 0 c0) (rP 0 (by norm_num))
       fun j hj0 hj ↦ ⟨j - 4, by omega, by omega, by omega⟩

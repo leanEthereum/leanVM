@@ -33,10 +33,10 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 
 @[expose] public section
 
-theorem bsRun_len : ∀ (rounds : List (E × E)) (claim : E) (s : Fs),
+theorem bsRun_len : ∀ (rounds : List (E × E × E)) (claim : E) (s : Fs),
     (bsRun rounds claim s).1.1.length = rounds.length
   | [], _, _ => rfl
-  | (_, _) :: rest, _, _ => by simp [bsRun, bsRun_len rest]
+  | (_, _, _) :: rest, _, _ => by simp [bsRun, bsRun_len rest]
 
 /-! ## Absorbing a block of four -/
 

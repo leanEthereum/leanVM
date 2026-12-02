@@ -27,7 +27,7 @@ set_option maxRecDepth 200000 in
 theorem aggP_straight : aggP.all Stmt.straight = true := by decide +kernel
 
 set_option maxRecDepth 200000 in
-theorem aggP_skel : aggP.flatMap stmtSkel = [.wit "bc_sumcheck_msgs" (.heap (.n 6) 0 51),
+theorem aggP_skel : aggP.flatMap stmtSkel = [.wit "bc_sumcheck_msgs" (.heap (.n 6) 0 76),
     .wit "bc_star_hint" (.stack [.n 7]), .kid, .kid, .kid, .kid, .kid] := by decide +kernel
 
 set_option maxRecDepth 200000 in
@@ -83,7 +83,7 @@ theorem agg_kOk {σ : Val} (g1 : σ (.n 32) ≠ 0) (g2 : σ (.n 442) ≠ 0) (g3 
 /-- **`bc_msgs`' words** on a memory with the own words. -/
 theorem msgs_words (hr : NodeRelation guestBytecode guestSeed s w) (hne : w.children ≠ []) {rd : Reader}
     (hO : HoldsWords rd (aWo s w c)) :
-    Dest.words rd (aV al s w cover c) (.heap (.n 6) 0 51) = Batch.lambdaGrindNonceCells w.batchingHints ++
+    Dest.words rd (aV al s w cover c) (.heap (.n 6) 0 76) = Batch.lambdaGrindNonceCells w.batchingHints ++
       w.batchingHints.sumcheckMessages.flatMap Batch.sumcheckRoundCells := by
   obtain ⟨h25, hp25, -, -⟩ := aBatched_facts hr hne
   have hl := aLists_length (s := s) h25 hp25
@@ -91,7 +91,7 @@ theorem msgs_words (hr : NodeRelation guestBytecode guestSeed s w) (hne : w.chil
   obtain ⟨hq0, hlen0⟩ := aWo_get (c := c) hl (j := 0) (by norm_num)
   have e0 : (aLists s w).getD 0 [] = Batch.lambdaGrindNonceCells w.batchingHints ++
       w.batchingHints.sumcheckMessages.flatMap Batch.sumcheckRoundCells := rfl
-  have h51 : ((aLists s w).getD 0 []).length = 51 := by rw [hlen0]; simp [aBufs]
+  have h51 : ((aLists s w).getD 0 []).length = 76 := by rw [hlen0]; simp [aBufs]
   rw [← e0]
   refine List.ext_getElem (by simp only [Dest.words, List.length_map, List.length_range]; exact h51.symm)
     fun k h1 h2 => ?_
@@ -106,7 +106,7 @@ witness entries and its exactness. -/
 theorem aggK_of {k : ℕ} {Pre : Reader → Prop} {P : List Pop} {σ : Val} {st : St}
     (hQs : st.Qs = [FreePost, FreePost, FreePost, FreePost, FreePost])
     (g1 : σ (.n 32) ≠ 0) (g2 : σ (.n 442) ≠ 0) (g3 : σ (.n 453) ≠ 0) (g4 : σ (.n 571) ≠ 0)
-    (hpop : ∀ rd, st.O rd → [("bc_sumcheck_msgs", Dest.words rd (over aTL σ rd) (.heap (.n 6) 0 51)),
+    (hpop : ∀ rd, st.O rd → [("bc_sumcheck_msgs", Dest.words rd (over aTL σ rd) (.heap (.n 6) 0 76)),
       ("bc_star_hint", [over aTL σ rd (.n 7)])] = P)
     (hx : ∀ rd, LowDef k rd → Pre rd → st.O rd → ExactAt coreProgram rd "aggregate_claims" (over aTL σ rd)) :
     AggK k Pre (PopsPost P) σ st := by
@@ -123,7 +123,7 @@ theorem aggK_of {k : ℕ} {Pre : Reader → Prop} {P : List Pop} {σ : Val} {st 
 theorem agg_v7 : aV al s w cover c (.n 7) = w.batchingHints.finalBytecodeValue :=
   (aV_good agg_star_mem (.n 7) (by simp)).trans rfl
 
-theorem agg_e6 (rd : Reader) : ∀ v ∈ destUses (.heap (.n 6) 0 51),
+theorem agg_e6 (rd : Reader) : ∀ v ∈ destUses (.heap (.n 6) 0 76),
     over aTL (aV al s w cover c) rd v = aV al s w cover c v := by
   intro v hv
   simp [destUses] at hv
@@ -133,7 +133,7 @@ theorem agg_e6 (rd : Reader) : ∀ v ∈ destUses (.heap (.n 6) 0 51),
 /-- **The node's two witness entries** are `Prover.batchPushes`. -/
 theorem agg_pop (hr : NodeRelation guestBytecode guestSeed s w) (hne : w.children ≠ []) {rd : Reader}
     (hO : HoldsWords rd (aWo s w c)) :
-    [("bc_sumcheck_msgs", Dest.words rd (over aTL (aV al s w cover c) rd) (.heap (.n 6) 0 51)),
+    [("bc_sumcheck_msgs", Dest.words rd (over aTL (aV al s w cover c) rd) (.heap (.n 6) 0 76)),
       ("bc_star_hint", [over aTL (aV al s w cover c) rd (.n 7)])] = Prover.batchPushes w.batchingHints := by
   rw [destWords_congr (agg_e6 rd), msgs_words hr hne hO, over_eq aTL_free.2, agg_v7]
   rfl

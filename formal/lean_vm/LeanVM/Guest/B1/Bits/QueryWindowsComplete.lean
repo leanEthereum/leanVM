@@ -484,7 +484,7 @@ theorem qwWindows_complete {d cd base cut at0 : ℕ} {ns : ℕ → ℕ} : ∀ (i
 /-! ## A position's store and pointer -/
 
 omit hT hlow in
-theorem qwPos_eq {P cut d : ℕ} (hP : P < 2 ^ d) (hc : cut < d) (hd26 : d ≤ 28) :
+theorem qwPos_eq {P cut d : ℕ} (hP : P < 2 ^ d) (hc : cut < d) (hd32 : d ≤ 32) :
     eOfNat (P % 2 ^ cut) + cbWord cut * eOfNat (P / 2 ^ cut) = eOfNat P := by
   have hY : P / 2 ^ cut < 2 ^ (d - cut) := by
     rw [Nat.div_lt_iff_lt_mul (by positivity), ← Nat.pow_add, Nat.sub_add_cancel hc.le]
@@ -496,7 +496,7 @@ theorem qwPos_eq {P cut d : ℕ} (hP : P < 2 ^ d) (hc : cut < d) (hd26 : d ≤ 2
 omit hT hlow in
 theorem qwPr_complete {l : List E} {k : ℕ} (hl : l.length = k) {j base cut d : ℕ} {lo hi : V}
     {recon : Option V} {P : ℕ} {R : E} (hrec : recon = none → base = 0) (hP : P < 2 ^ d)
-    (hd : 1 ≤ d) (hd26 : d ≤ 28) (hbase : base + d ≤ 128) (hcut : cut = 64 - base % 64)
+    (hd : 1 ≤ d) (hd32 : d ≤ 32) (hbase : base + d ≤ 128) (hcut : cut = 64 - base % 64)
     (hj : j < Q.np) (hpos : LoadHolds rd Q.pos j (eOfNat P))
     (hpre : QwStab l fun σ ↦ σ lo = eOfNat (P % 2 ^ cut) ∧ (cut < d → σ hi = eOfNat (P / 2 ^ cut)) ∧
       σ (.n (valf% «decode_query_windows» "positions_out")) = Q.pos ∧ qwOpt σ recon = R) :
@@ -506,7 +506,7 @@ theorem qwPr_complete {l : List E} {k : ℕ} (hl : l.length = k) {j base cut d :
   suffices h : QwExt l (qwPr j base cut d k lo hi recon).2.1 fun σ ↦
       qwAK rd Q σ (qwPr j base cut d k lo hi recon).1 by
     refine (h.and_stab hpre).mono fun σ ⟨hA, hlo, hhi, _, hR⟩ ↦ ⟨hA, ?_⟩
-    rw [(qwPr_sound hA.ah hrec hP hd hd26 hbase hcut hlo hhi).2, hR]
+    rw [(qwPr_sound hA.ah hrec hP hd hd32 hbase hcut hlo hhi).2, hR]
   unfold qwPr
   by_cases hc : cut < d
   · rw [ite_pos' hc]
@@ -515,7 +515,7 @@ theorem qwPr_complete {l : List E} {k : ℕ} (hl : l.length = k) {j base cut d :
       cases recon with
       | none => exact absurd (hrec rfl) hb0
       | some rc => exact ⟨rc, rfl⟩
-    have hpE := qwPos_eq hP hc hd26
+    have hpE := qwPos_eq hP hc hd32
     refine ⟨[cbWord cut, cbWord cut * eOfNat (P / 2 ^ cut),
       eOfNat (P % 2 ^ cut) + cbWord cut * eOfNat (P / 2 ^ cut), cbWord base,
       cbWord base * eOfNat (P % 2 ^ cut), cbWord (base + cut),
@@ -625,7 +625,7 @@ theorem qwPos_complete {l : List E} {k : ℕ} (hl : l.length = k) {d cd : ℕ} (
       qwOpt σ (qwPos d cd j k recon).2.2 = R + eOfNat128 (2 ^ (j * d) * P) ∧
       (qwPos d cd j k recon).2.2.isSome = true := by
   have hd14 := hs.1
-  have hd26 := hs.2.1
+  have hd32 := hs.2.1
   have hwin := hs.2.2.2.2.2.1
   have hN1 : 1 ≤ qwN d cd := by unfold qwN; omega
   have hbase : j * d + d ≤ 128 := by
@@ -664,7 +664,7 @@ theorem qwPos_complete {l : List E} {k : ℕ} (hl : l.length = k) {d cd : ℕ} (
       (R := R)
       (lo := ((qwWindows d cd (j * d) cut (j * qwN d cd) 0 (qwN d cd) k none none).2.2.1.getD (.n (valf% «decode_query_windows» "squeezed_word"))))
       (hi := ((qwWindows d cd (j * d) cut (j * qwN d cd) 0 (qwN d cd) k none none).2.2.2.getD (.n (valf% «decode_query_windows» "squeezed_word"))))
-      (fun h0 ↦ by rw [hrec h0, Nat.zero_mul]) hP (by omega) hd26 hbase rfl (by omega) hpos
+      (fun h0 ↦ by rw [hrec h0, Nat.zero_mul]) hP (by omega) hd32 hbase rfl (by omega) hpos
       (((hpre.ext m1).and hs1).mono fun σ ⟨⟨_, hb, hR⟩, _, elo, ehi⟩ ↦
         ⟨?_, fun hc ↦ ?_, hb.1, hR⟩)).bind
       fun m2 hm2 hs2 ↦ qwPtr_complete hm2 hN1 hjn (by omega) hptr

@@ -210,7 +210,7 @@ structure FinalOK (P : LevelCode) (t : ℕ) (εmax : ENNReal) : Prop where
   hA : 1 ≤ P.A
   eQ : (2 : ENNReal)⁻¹ ^ Whir.queryGrindingBits * eQuery P t ≤ εmax
   eQ1 : eQuery P t < 1
-  eT : eTail ≤ εmax
+  eT : (2 : ENNReal)⁻¹ ^ grindingBits (3 - 1) * eTail ≤ εmax
 
 /-! ## Doom or a static condition -/
 

@@ -142,7 +142,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (2, "f7b7b7f243620589d38261d96465a04168cf5f44ccb05bcca7ee762883e60db9"),
+        (3, "1bd5dfbfa02536c6f328a4196a3cdcbe3c6e873132bfeeab24e368d31f926c9a"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -1510,7 +1510,7 @@ fn guest_jump_identities_match_native() {
 /// `MAX_WIDTH`.
 fn memory_budget(children: usize, child_claims: usize, xmss: usize, sphincs: usize, blob_rows: Option<usize>) -> usize {
     let blobs = blob_rows.map_or(0, |rows| 131_072 + 122_000 * rows);
-    66 * child_claims + 457_265 * children + 1_400 * xmss + 7_500 * sphincs + blobs + 41_297
+    66 * child_claims + 505_777 * children + 1_400 * xmss + 7_500 * sphincs + blobs + 42_648
 }
 
 /// The guest's memory against its budget ([`memory_budget`]): each shape's run within it, its cycles below its memory,
@@ -1569,7 +1569,7 @@ fn guest_memory_within_its_budget() {
     let small = run(&[], &xmss[..8], &[], 0).0;
     let (_, c_low) = run(&vec![small.clone(); 4], &xmss[..512], &[], 0);
     let (_, c_high) = run(&vec![small; 8], &xmss[..512], &[], 0);
-    increment("4 children", (c_low, c_high), 4 * (457_265 + 8 * 66));
+    increment("4 children", (c_low, c_high), 4 * (505_777 + 8 * 66));
     // Children with longer lists and larger proofs, the claims' cost and the proofs' within the budget.
     run(&vec![wide; 4], &xmss[..512], &[], 0);
     run(&vec![wider.clone(); 2], &[], &[], 0);
@@ -1591,6 +1591,6 @@ fn guest_memory_within_its_budget() {
     increment(
         "a child of 1025 claims, 1024 out of order",
         (d_low, d_high),
-        457_265 + 1_025 * 66,
+        505_777 + 1_025 * 66,
     );
 }

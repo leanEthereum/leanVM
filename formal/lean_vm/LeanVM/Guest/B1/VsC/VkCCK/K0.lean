@@ -12,8 +12,8 @@ namespace LeanVM.Guest.B1.VerifySub
 
 @[expose] public section
 
-theorem step_ker_0 : stepKer 0 443 := by decide +kernel
-theorem step_ker_1 : stepKer 1 484 := by decide +kernel
+theorem step_ker_0 : stepKer 0 510 := by decide +kernel
+theorem step_ker_1 : stepKer 1 551 := by decide +kernel
 
 end
 end LeanVM.Guest.B1.VerifySub

@@ -116,7 +116,7 @@ theorem argsPre_of {pre : List (ℕ × ℕ)} {args : List E} (hpre : ∀ q ∈ p
 
 /-- `main`'s inner bound at its values' exponents. -/
 theorem whmain_eval (args : List E) :
-    Data.whmainHand.b.eval args = 41235 + 5 * argExp args 0 + 5 * argExp args 1 + 15 * argExp args 2 +
+    Data.whmainHand.b.eval args = 42586 + 5 * argExp args 0 + 5 * argExp args 1 + 15 * argExp args 2 +
       15 * argExp args 3 + 16 * argExp args 4 + 16 * argExp args 5 + 1327 * argExp args 6 +
       7315 * argExp args 7 + 993 * argExp args 8 := by
   have hlt : ∀ q ∈ Data.whmainHand.b.cs, q.1 < 9 := by decide +kernel
@@ -126,7 +126,7 @@ theorem whmain_eval (args : List E) :
       coefOf Data.whmainHand.b.cs 6 = 1327 ∧ coefOf Data.whmainHand.b.cs 7 = 7315 ∧
       coefOf Data.whmainHand.b.cs 8 = 993 := by decide +kernel
   obtain ⟨c0, c1, c2, c3, c4, c5, c6, c7, c8⟩ := hco
-  have hc : Data.whmainHand.b.c = 41235 := rfl
+  have hc : Data.whmainHand.b.c = 42586 := rfl
   unfold Aff.eval
   rw [sum_coef (argExp args) 9 _ hlt, hc]
   simp only [Finset.sum_range_succ, Finset.sum_range_zero, c0, c1, c2, c3, c4, c5, c6, c7, c8]

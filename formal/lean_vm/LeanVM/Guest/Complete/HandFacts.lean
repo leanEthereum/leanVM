@@ -199,30 +199,30 @@ set_option maxRecDepth 100000 in
 theorem link_rounds_hand {f : String} (hf : LinkRoundsName f) (h : PathHolds coreProgram rd f σ) :
     HandFact coreProgram (whCertAt C₁ C₂) (whHandAt C₁ C₂) whOut f σ := by
   rcases hf with rfl | rfl | rfl | rfl | rfl | rfl
-  · exact lr_hand (j := 175) (c := 475) (d := 150) (d' := 38) (Or.inl rfl)
+  · exact lr_hand (j := 175) (c := 1088) (d := 374) (d' := 94) (Or.inl rfl)
       (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide)
       rfl rfl rfl (by decide +kernel) (by decide +kernel) (by norm_num)
-      (lr_params (coreProgram_find?_at (j := idx% «link_rounds__L1_L0») rfl) rfl) h
-  · exact lr_hand (j := 543) (c := 910) (d := 310) (d' := 78) (Or.inr (Or.inl rfl))
+      (lr_params (coreProgram_find?_at (j := idx% «link_rounds__L1_L1») rfl) rfl) h
+  · exact lr_hand (j := 543) (c := 1531) (d := 534) (d' := 134) (Or.inr (Or.inl rfl))
       (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide)
       rfl rfl rfl (by decide +kernel) (by decide +kernel) (by norm_num)
-      (lr_params (coreProgram_find?_at (j := idx% «link_rounds__L6_L0») rfl) rfl) h
-  · exact lr_hand (j := 542) (c := 951) (d := 326) (d' := 82) (Or.inr (Or.inr (Or.inl rfl)))
+      (lr_params (coreProgram_find?_at (j := idx% «link_rounds__L6_L3») rfl) rfl) h
+  · exact lr_hand (j := 542) (c := 1752) (d := 614) (d' := 154) (Or.inr (Or.inr (Or.inl rfl)))
       (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide)
       rfl rfl rfl (by decide +kernel) (by decide +kernel) (by norm_num)
-      (lr_params (coreProgram_find?_at (j := idx% «link_rounds__L7_L0») rfl) rfl) h
+      (lr_params (coreProgram_find?_at (j := idx% «link_rounds__L7_L3») rfl) rfl) h
   · exact lr_hand (j := 544) (c := 1834) (d := 646) (d' := 162) (Or.inr (Or.inr (Or.inr (Or.inl rfl))))
       (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide)
       rfl rfl rfl (by decide +kernel) (by decide +kernel) (by norm_num)
-      (lr_params (coreProgram_find?_at (j := idx% «link_rounds__L8_L1») rfl) rfl) h
+      (lr_params (coreProgram_find?_at (j := idx% «link_rounds__L8_L4») rfl) rfl) h
   · exact lr_hand (j := 545) (c := 1885) (d := 662) (d' := 166) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))
       (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide)
       rfl rfl rfl (by decide +kernel) (by decide +kernel) (by norm_num)
-      (lr_params (coreProgram_find?_at (j := idx% «link_rounds__L9_L1») rfl) rfl) h
-  · exact lr_hand (j := 546) (c := 1930) (d := 678) (d' := 170) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr rfl)))))
+      (lr_params (coreProgram_find?_at (j := idx% «link_rounds__L9_L4») rfl) rfl) h
+  · exact lr_hand (j := 546) (c := 1962) (d := 694) (d' := 174) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr rfl)))))
       (Data.nameT_spec (by rw [coreProgram_length]; decide) (by decide +kernel)) (by decide) (by decide) (by decide)
       rfl rfl rfl (by decide +kernel) (by decide +kernel) (by norm_num)
-      (lr_params (coreProgram_find?_at (j := idx% «link_rounds__L10_L1») rfl) rfl) h
+      (lr_params (coreProgram_find?_at (j := idx% «link_rounds__L10_L4») rfl) rfl) h
 
 end
 end LeanVM.Guest.Complete

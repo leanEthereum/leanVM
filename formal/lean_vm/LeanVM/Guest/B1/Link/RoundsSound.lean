@@ -36,13 +36,39 @@ def rstOf (σ : Val) (cap : List ℕ) (cur cl : ℕ) : RSt := ⟨cap.map (σ ∘
 
 theorem lrRound_step {rd : Reader} {σ : Val} {nt bits o : ℕ} {cap : List ℕ} {cur cl tabs : ℕ}
     {pad : Option ℕ} (hA : ∀ a, Stmt.atom a ∈ lrRound nt bits o cap cur cl tabs pad → a.Holds rd σ)
-    (hnt : 1 ≤ nt) (hnt' : nt ≤ 32) (hk : bits = 0 ∨ (bits = 1 ∧ nt % 4 ≠ 3))
+    (hnt : 1 ≤ nt) (hnt' : nt ≤ 32)
     (hpad : ∀ z, pad = some z → ∀ j < 4, σ (.n (z + j)) = 0)
-    (hgc : bits ≠ 0 → GcSound1 rd ∧ WinTabs rd (σ (.n tabs))) :
+    (hgc : bits ≠ 0 → GcSound bits rd ∧ WinTabs rd (σ (.n tabs))) :
     RoundStep rd nt bits (rstOf σ cap cur cl) (σ (.n (lrD o nt bits pad + 3)))
         (rstOf σ (lrOutCap nt bits o pad) (lrD o nt bits pad + 6) (lrD o nt bits pad + 8)) ∧
       ∀ z, lrPad nt bits o pad = some z → ∀ j < 4, σ (.n (z + j)) = 0 := by
-  obtain ⟨n, hr, hok, hy, hcap, hpend, hcur, hcl, hpad'⟩ := lrRound_sound hA hnt hnt' hk hpad hgc
+  obtain ⟨n, hr, hok, hy, hcap, hpend, hcur, hcl, hpad'⟩ := lrRound_sound hA hnt hnt' hpad hgc
+  rw [lrXs_eq] at hr hok hy hcap hpend
+  rw [absorbAll_cons] at hok hy hcap hpend
+  refine ⟨?_, hpad'⟩
+  unfold RoundStep
+  simp only [rstOf]
+  refine ⟨lrX σ o 0, lrT σ o nt, n, by simp [lrT], hr, hok, ?_, ?_, ?_⟩
+  · generalize hG : ((⟨cap.map (σ ∘ .n), []⟩ : Fs).absorb (lrX σ o 0) dsObserve |>.absorbAll
+      (lrT σ o nt) dsObserve |>.grindSqueeze bits n) = G at hy hcap hpend ⊢
+    obtain ⟨y', c', p'⟩ := G
+    simp only at hy hcap hpend
+    subst hy hcap hpend
+    rfl
+  · show σ (.n (lrD o nt bits pad + 6)) = _
+    rw [hcur, grindWords_length]
+  · exact hcl
+
+/-- **`lrRound_step` with the proof of work given.** -/
+theorem lrRound_stepP {rd : Reader} {σ : Val} {nt bits o : ℕ} {cap : List ℕ} {cur cl tabs : ℕ}
+    {pad : Option ℕ} (hA : ∀ a, Stmt.atom a ∈ lrRound nt bits o cap cur cl tabs pad → a.Holds rd σ)
+    (hnt : 1 ≤ nt) (hnt' : nt ≤ 32)
+    (hpad : ∀ z, pad = some z → ∀ j < 4, σ (.n (z + j)) = 0)
+    (hpw : bits ≠ 0 → ((σ (.n (lrF o nt bits pad + 1))).limb 0).lane.toNat % 2 ^ bits = 0) :
+    RoundStep rd nt bits (rstOf σ cap cur cl) (σ (.n (lrD o nt bits pad + 3)))
+        (rstOf σ (lrOutCap nt bits o pad) (lrD o nt bits pad + 6) (lrD o nt bits pad + 8)) ∧
+      ∀ z, lrPad nt bits o pad = some z → ∀ j < 4, σ (.n (z + j)) = 0 := by
+  obtain ⟨n, hr, hok, hy, hcap, hpend, hcur, hcl, hpad'⟩ := lrRound_soundP hA hnt hnt' hpad hpw
   rw [lrXs_eq] at hr hok hy hcap hpend
   rw [absorbAll_cons] at hok hy hcap hpend
   refine ⟨?_, hpad'⟩
@@ -71,7 +97,7 @@ theorem lrRounds_succ (nt bits pts tabs k o : ℕ) (cap : List ℕ) (cur cl : �
 
 /-- **`k` rounds in a row are a chain of rounds**, their challenges stored at `pts`. -/
 theorem lrRounds_sound {rd : Reader} {σ : Val} {nt bits pts tabs : ℕ} (hnt : 1 ≤ nt) (hnt' : nt ≤ 32)
-    (hk : bits = 0 ∨ (bits = 1 ∧ nt % 4 ≠ 3)) (hgc : bits ≠ 0 → GcSound1 rd ∧ WinTabs rd (σ (.n tabs))) :
+    (hgc : bits ≠ 0 → GcSound bits rd ∧ WinTabs rd (σ (.n tabs))) :
     ∀ (k o : ℕ) (cap : List ℕ) (cur cl : ℕ) (pad : Option ℕ),
       (∀ a, Stmt.atom a ∈ (lrRounds nt bits pts tabs k o cap cur cl pad).1 → a.Holds rd σ) →
       (∀ z, pad = some z → ∀ j < 4, σ (.n (z + j)) = 0) →
@@ -83,7 +109,7 @@ theorem lrRounds_sound {rd : Reader} {σ : Val} {nt bits pts tabs : ℕ} (hnt : 
         ∀ z, (lrRounds nt bits pts tabs k o cap cur cl pad).2.2.2.2.2 = some z → ∀ j < 4, σ (.n (z + j)) = 0
   | 0, o, cap, cur, cl, pad, _, hpad => ⟨[], rfl, trivial, rfl, readsAt_nil _ _, hpad⟩
   | k + 1, o, cap, cur, cl, pad, hA, hpad => by
-    obtain ⟨l, hl, hc, hlast, hpts, hpad1⟩ := lrRounds_sound hnt hnt' hk hgc k o cap cur cl pad
+    obtain ⟨l, hl, hc, hlast, hpts, hpad1⟩ := lrRounds_sound hnt hnt' hgc k o cap cur cl pad
       (fun a ha ↦ hA a (by rw [lrRounds_succ]; exact List.mem_append_left _ (List.mem_append_left _ ha))) hpad
     rw [lrRounds_succ] at hA ⊢
     generalize lrRounds nt bits pts tabs k o cap cur cl pad = prev at hA hlast hpad1 ⊢
@@ -91,7 +117,7 @@ theorem lrRounds_sound {rd : Reader} {σ : Val} {nt bits pts tabs : ℕ} (hnt : 
     dsimp only at hA hlast hpad1 ⊢
     have hR : ∀ a, Stmt.atom a ∈ lrRound nt bits o' cap' cur' cl' tabs pad' → a.Holds rd σ :=
       fun a ha ↦ hA a (List.mem_append_left _ (List.mem_append_right _ ha))
-    obtain ⟨hstep, hpad2⟩ := lrRound_step hR hnt hnt' hk hpad1 hgc
+    obtain ⟨hstep, hpad2⟩ := lrRound_step hR hnt hnt' hpad1 hgc
     have hy := hA (.load (.n (lrD o' nt bits pad' + 3)) (.n pts) k)
       (List.mem_append_right _ (List.mem_singleton.mpr rfl))
     simp only [Atom.Holds] at hy
@@ -110,16 +136,6 @@ theorem lrRounds_sound {rd : Reader} {σ : Val} {nt bits pts tabs : ℕ} (hnt : 
 
 /-- Every statement of the list is an atom, decided. -/
 theorem allAtoms_iff_forall {ss : List Stmt} : AllAtoms ss ↔ ∀ s ∈ ss, ∃ a, s = .atom a := Iff.rfl
-
-theorem gcPre_atoms (b : ℕ) : AllAtoms (gcPre b) := by
-  unfold gcPre gcHead gcTailPre
-  refine allAtoms_append (allAtoms_append ?_ (allAtoms_map_flatten fun i _ ↦ ?_)) ?_
-  · intro s hs; simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
-    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
-  · intro s hs; simp only [gcIterAt, List.mem_cons, List.not_mem_nil, or_false] at hs
-    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
-  · intro s hs; simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
-    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
 
 theorem lrRound_atoms (nt bits o : ℕ) (cap : List ℕ) (cur cl tabs : ℕ) (pad : Option ℕ) :
     AllAtoms (lrRound nt bits o cap cur cl tabs pad) := by

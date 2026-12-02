@@ -180,7 +180,7 @@ end GrindsLE
 
 /-! ## The verifier's pieces -/
 
-theorem grindsLE_sumcheckRoundPoly {count : ℕ} (hc : count ≤ 2 ^ 66) (claim : E) (e : Option E) :
+theorem grindsLE_sumcheckRoundPoly {count : ℕ} (hc : count ≤ 2 ^ 64) (claim : E) (e : Option E) :
     GrindsLE 64 (fun _ ↦ True) (sumcheckRoundPoly count claim e) := by
   cases e with
   | none =>
@@ -192,7 +192,7 @@ theorem grindsLE_sumcheckRoundPoly {count : ℕ} (hc : count ≤ 2 ^ 66) (claim 
     exact (GrindsLE.readN _).seq fun _ _ ↦
       (GrindsLE.grindP (grindingBits_le_sixtyFour (by omega))).seq fun _ _ ↦ GrindsLE.pure' _
 
-theorem grindsLE_sumcheck {count : ℕ} (hc : count ≤ 2 ^ 66) :
+theorem grindsLE_sumcheck {count : ℕ} (hc : count ≤ 2 ^ 64) :
     ∀ (eqs : List (Option E)) (claim : E), GrindsLE 64 (fun _ ↦ True) (sumcheck claim count eqs)
   | [], _ => by unfold sumcheck; exact GrindsLE.pure' _
   | e :: es, claim => by
@@ -346,8 +346,8 @@ theorem grindsLE_verifyLink
   refine GrindsLE.readE.seq fun _ _ ↦ ?_
   refine (GrindsLE.samplePackedE 5).seq fun _ _ ↦ ?_
   refine (hsplit _ _ _).seq fun _ _ ↦ ?_
-  have hrc : (roundCoefficients chunks.d).1 ≤ 2 ^ 66 := by simp only [roundCoefficients]; omega
-  have hcc : (roundCoefficients chunks.d).2 ≤ 2 ^ 66 := by simp only [roundCoefficients]; omega
+  have hrc : (roundCoefficients chunks.d).1 ≤ 2 ^ 64 := by simp only [roundCoefficients]; omega
+  have hcc : (roundCoefficients chunks.d).2 ≤ 2 ^ 64 := by simp only [roundCoefficients]; omega
   refine (grindsLE_sumcheck hrc _ _).seq fun _ _ ↦ ?_
   refine (grindsLE_sumcheck hcc _ _).seq fun _ _ ↦ ?_
   refine (GrindsLE.readPackedE _).seq fun _ _ ↦ ?_

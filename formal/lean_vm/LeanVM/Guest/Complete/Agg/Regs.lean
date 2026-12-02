@@ -32,7 +32,7 @@ theorem aReg_main {j i : ℕ} (hj : j < 10) (hl : mBase (mainCounts s w) j ≤ i
 
 theorem aBufs_getD (m : ℕ) : (aBufs m).getD 1 0 = m ∧ (aBufs m).getD 2 0 = m ∧
     (aBufs m).getD 3 0 = 13 * (m + 1) ∧ (aBufs m).getD 5 0 = 126 ∧ (aBufs m).getD 6 0 = m ∧
-    (aBufs m).getD 7 0 = 2 * (m + 1) ∧ (aBufs m).getD 0 0 = 51 ∧ (aBufs m).getD 8 0 = 25 ∧
+    (aBufs m).getD 7 0 = 2 * (m + 1) ∧ (aBufs m).getD 0 0 = 76 ∧ (aBufs m).getD 8 0 = 25 ∧
     (aBufs m).getD 9 0 = 25 ∧ (aBufs m).getD 10 0 = m + 1 := by
   simp [aBufs]
 
@@ -79,13 +79,15 @@ theorem agg_reg2 : ∀ j < w.children.length, ∀ i, A2Reg (aB c w.children.leng
   · exact aReg_own (j := 6) (by norm_num) (by omega) (by rw [b6]; omega)
   · exact aReg_main (j := 7) (by norm_num) (by omega) (by rw [m7]; omega)
 
-theorem agg_regbs : ∀ i, bsReg (aB c w.children.length 0 + 1) (aB c w.children.length 8) i →
-    AReg al s w cover c fp i := by
+theorem agg_regbs : ∀ i, bsReg (aB c w.children.length 0 + 1) (aB c w.children.length 8)
+    (mGS al (mainCounts s w) + winTabAt) i → AReg al s w cover c fp i := by
   intro i h
   obtain ⟨-, -, -, -, -, -, b0, b8, -⟩ := aBufs_getD w.children.length
-  rcases h with h | h
+  rcases h with h | h | h
   · exact aReg_own (j := 0) (by norm_num) (by omega) (by rw [b0]; omega)
   · exact aReg_own (j := 8) (by norm_num) (by omega) (by rw [b8]; omega)
+  · have hw : 2 ^ 11 = 2 ^ winTabBits := by decide
+    exact Or.inl (Or.inr ⟨by omega, by unfold expTabLen; omega⟩)
 
 theorem agg_reg3 : ∀ j < w.children.length, ∀ i, A3Reg (aB c w.children.length 1) (aB c w.children.length 2)
     (aB c w.children.length 10) (aB c w.children.length 7) (mBase (mainCounts s w) 6 + 55 * j)

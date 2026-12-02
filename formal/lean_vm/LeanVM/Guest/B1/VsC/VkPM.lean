@@ -20,7 +20,8 @@ import LeanVM.Guest.Data.ValNames.«verify_keccak»
 `vkFromLayerA`: `VkFromLayerA fs al cert k`. A memory holding the caller's words fixes its
 pointers as word indices (else no memory satisfies the precondition); the run is a `VkData`'s. If
 a memory holds the layout (`Mem`), `callAtA_nodeRd` on the honest valuation of such a memory
-before the memory, the callees by `vk_kids`, on each memory the body by `body_holds`; otherwise no
+before the memory, the callees by `vk_kids`, on each memory the body by `body_holds` (its exact
+atoms by `bits_exact` and `gc_exact`); otherwise no
 memory holding the callees' words satisfies the precondition. `verifyKeccakCompleteA`: with
 `KL.keccakLayerCompleteA`, the field `vsCalleesCompleteA_of_rest` takes.
 -/
@@ -53,9 +54,12 @@ theorem vkPre_quiet : vkPre.all VsC.stmtQuietB = true := by decide +kernel
 
 theorem vkPre_noHeap : vkPre.all VsC.noHeapHintB = true := by decide +kernel
 
-/-- The bits' hint aside, nothing of the body is computed. -/
+/-- The bits' hint and the segment grind's inlined `grind_check` aside, nothing of the body is
+computed. -/
 theorem vkPre_noComputed : vkPre.all (fun s ↦ stmtsEqb [s] [.atom (.hint (.bitsExp (.n 20) 5
-    (.stack [.n 21, .n 22, .n 23, .n 24, .n 25])))] || VsC.noComputedB s) = true := by decide +kernel
+    (.stack [.n 21, .n 22, .n 23, .n 24, .n 25])))] ||
+    (gcInlineT 3 90 (.n 78) (.n (val% «verify_keccak» "tabs"))).any (fun t ↦ stmtsEqb [s] [t]) ||
+    VsC.noComputedB s) = true := by decide +kernel
 
 /-- **The events don't depend on the valuation** past the copy loops' conditions. -/
 theorem evs_eq {σ σ' : Val} (h1 : σ (.n (val% «verify_keccak» "s17#1")) ≠ 0)
@@ -251,10 +255,11 @@ end VkData
 
 open VkData in
 set_option maxRecDepth 20000 in
-/-- **`verify_keccak` completes placed**, given its layers' placed completeness, its callees ending
-within `2^24` of its cursor when every frame is small. -/
+/-- **`verify_keccak` completes placed**, given its layers' placed completeness, on memories of at
+least `2^11` words (its grinds' window tables), its callees ending within `2^24` of its cursor
+when every frame is small. -/
 theorem vkFromLayerAE {fs : String → ℕ} {al : String → Bool} {cert : String → V → ℕ} {k : ℕ}
-    (hL : VsC.KeccakLayerCompleteA fs al cert k) :
+    (hL : VsC.KeccakLayerCompleteA fs al cert k) (hk : 11 ≤ k := by assumption) :
     VsC.VerifyKeccakCompleteAE fs al cert k (fun c e => VsC.FsSmall fs → e ≤ c + 2 ^ 24) := by
   intro f0 f1 f2 f3 f4 cur chi ol zv sl tabs τ chis outs xs op point slices word s' fp hτ1 hτ2 hchis houts
     hcar hrun hpend hsl hpb
@@ -291,7 +296,7 @@ theorem vkFromLayerAE {fs : String → ℕ} {al : String → Bool} {cert : Strin
   · -- no memory holds the layout: the callees' words and the own words, vacuously
     obtain ⟨σ, cs, hH⟩ := honest_exists (fs := fs) (al := al) (cert := cert) (k := k) (c := c) (curE := curE)
       (chiE := chiE) (zvE := zvE) (tbE := tbE) h
-    have hK := vk_kids (olE := olE) (slE := slE) hL h (fun i hi ↦ hRN_of (fp := fp) (es := []) h cert i hi) hH
+    have hK := vk_kids (olE := olE) (slE := slE) hk hL h (fun i hi ↦ hRN_of (fp := fp) (es := []) h cert i hi) hH
     obtain ⟨Wk, hle, hin, hdisj, hO, -⟩ := kidsAtF_words _ _ _ _ _ _ _ _ hK
     have hwo := wo_in h ls (fp + 2) (fp + fs "verify_keccak") (c := c)
     refine ⟨D.eF fs al cert k c curE tbE, fun hfs => eF_le hL h hfs, D.WoP fs al cert k c curE tbE ++ Wk, ⟨fun q hq ↦ ?_, ?_⟩,
@@ -327,7 +332,7 @@ theorem vkFromLayerAE {fs : String → ℕ} {al : String → Bool} {cert : Strin
     D.Dend fs al cert k c curE tbE, find_vk, ?_, fun _ h ↦ h.elim, ?_, fun _ _ ↦ trivial, ?_⟩⟩
   · rw [hal0, hsum, ← Nat.add_assoc]; exact wo_in h ls _ _
   · rw [hal0, hsum, ← Nat.add_assoc]
-    have hK := vk_kids (c := c) (curE := curE) (chiE := chiE) (olE := olE) (zvE := zvE) (slE := slE) (tbE := tbE) (σ := σ0) (cs := calls es) hL h
+    have hK := vk_kids (c := c) (curE := curE) (chiE := chiE) (olE := olE) (zvE := zvE) (slE := slE) (tbE := tbE) (σ := σ0) (cs := calls es) hk hL h
       (fun i hi ↦ hRN_of (fp := fp) (es := es) (c := c) (curE := curE) (chiE := chiE) (olE := olE) (zvE := zvE) (slE := slE) (tbE := tbE) h cert i hi) hH
     exact hK
   -- on a memory
@@ -343,7 +348,9 @@ theorem vkFromLayerAE {fs : String → ℕ} {al : String → Bool} {cert : Strin
     rw [vk_body, vkT_pre, walk_straight σ vkVs vkPre vkPre_kernel.1]
   have hwalk : walk σ (fn% «verify_keccak»).body = .ret es vkVs := by rw [hwalk', hes']
   have h17 := (head_first h hm hσd).2.2.2.2.2.2.2.1
-  have hsat := walk_sat (P := coreProgram) vkT vk_wf (body_holds h hm hσd)
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, e78, -⟩ := head_first h hm hσd
+  have hrc := gcRc_of_lowDef hk hl
+  have hsat := walk_sat (P := coreProgram) vkT vk_wf (body_holds h hm hrc hσd)
   rw [← vk_body, hwalk] at hsat
   obtain ⟨hevs, hret⟩ := hsat
   have hRN := hRN_of (fp := fp) (es := es) (c := c) (curE := curE) (chiE := chiE) (olE := olE) (zvE := zvE) (slE := slE) (tbE := tbE) h cert
@@ -357,8 +364,9 @@ theorem vkFromLayerAE {fs : String → ℕ} {al : String → Bool} {cert : Strin
     rw [← hes', Memory.loadAddrs_straight σ vkPre vkPre_kernel.1, loadS_eq, List.mem_map] at hA
     obtain ⟨q, hq, rfl⟩ := hA
     rw [hal0]
-    exact loads_in h hm hσd
+    exact loads_in h hm hσd hrc
       (fun i hi ↦ (hRN i (Or.inr (Or.inl hi))).elim (fun h ↦ Or.inr (Or.inl h)) Or.inl)
+      (fun i h1 h2 ↦ (hRN i (Or.inr (Or.inr ⟨h1, h2⟩))).elim (fun h ↦ Or.inr (Or.inl h)) Or.inl)
       (fun i h1 h2 ↦ (hRN i (Or.inl ⟨h1, h2⟩)).elim (fun h ↦ Or.inr (Or.inl h)) Or.inl)
       (fun s hs i h1 h2 ↦ Or.inr (Or.inr ⟨s, hs, h1, h2⟩)) q hq
   · intro A hA
@@ -371,20 +379,27 @@ theorem vkFromLayerAE {fs : String → ℕ} {al : String → Bool} {cert : Strin
     · obtain ⟨s, hs, hev⟩ := List.mem_flatMap.mp hev
       have := List.all_eq_true.mp vkPre_noComputed s hs
       simp only [Bool.or_eq_true] at this
-      rcases this with hh | hnc
+      rcases this with (hh | hgc) | hnc
       · obtain rfl := List.head_eq_of_cons_eq (stmtsEqb_sound hh)
         simp only [slEvs, List.mem_singleton] at hev
         subst hev
         rw [hσd]; exact bits_exact h
+      · obtain ⟨t, ht, he⟩ := List.any_eq_true.mp hgc
+        obtain rfl := List.head_eq_of_cons_eq (stmtsEqb_sound he)
+        obtain ⟨a, rfl, hx⟩ := gc_exact h hm hσd hrc e78 _ ht
+        simp only [slEvs, List.mem_singleton] at hev
+        subst hev
+        exact hx
       · exact VsC.exact_of_slEvs hnc hev
     · have hlen : (calls (vkPre.flatMap (slEvs σ))).length = 18 := by
         rw [(straight_parts σ vkPre vkPre_kernel.1).2.2.2, vkPre_kernel.2.2.2]; rfl
       rw [List.map_const', hlen]; exact hp
 
 
-/-- **`verify_keccak` completes placed**, given its layers' placed completeness. -/
-theorem vkFromLayerA {fs : String → ℕ} {al : String → Bool} {cert : String → V → ℕ} {k : ℕ} :
-    VsC.VkFromLayerA fs al cert k := fun hL => (vkFromLayerAE hL).toA
+/-- **`verify_keccak` completes placed**, given its layers' placed completeness, on memories of at
+least `2^11` words. -/
+theorem vkFromLayerA {fs : String → ℕ} {al : String → Bool} {cert : String → V → ℕ} {k : ℕ}
+    (hk : 11 ≤ k) : VsC.VkFromLayerA fs al cert k := fun hL => (vkFromLayerAE hL hk).toA
 
 /-- **`verify_keccak` completes placed, its end within `2^24` of its cursor**, every frame small. -/
 theorem verifyKeccakCompleteAB {fs : String → ℕ} {al : String → Bool} {cert : String → V → ℕ} {k : ℕ}
@@ -394,7 +409,7 @@ theorem verifyKeccakCompleteAB {fs : String → ℕ} {al : String → Bool} {cer
 /-- **`verify_keccak` completes placed**, its layers by `KL.keccakLayerCompleteA`. -/
 theorem verifyKeccakCompleteA {fs : String → ℕ} {al : String → Bool} {cert : String → V → ℕ} {k : ℕ}
     (hk : 11 ≤ k) : VsC.VerifyKeccakCompleteA fs al cert k :=
-  vkFromLayerA (KL.keccakLayerCompleteA hk)
+  vkFromLayerA hk (KL.keccakLayerCompleteA hk)
 
 end
 end LeanVM.Guest.B1.VerifySub

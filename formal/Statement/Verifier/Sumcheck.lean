@@ -10,9 +10,9 @@ A round polynomial of `count` coefficients is sent with one coefficient left out
 verifier derives from the running claim: in plain mode (`eq_factor = None`) `q(0) + q(1) = claim`
 fixes `c1`; in equality mode (`eq_factor = r`) `(1 + r)·q(0) + r·q(1) = claim` fixes `c0`
 (characteristic two). Each round's challenge follows a grind for the degree of the whole round
-polynomial, the equality factor included: `grindingBits (count - 1 + [eq])`, zero bits up to
-degree `8`. The link's rounds have up to `12` coefficients (`round_coefficients`, `link.rs`): its
-row rounds grind one bit at pointer widths `21` to `24`, its pointer-column rounds at `23` and `24`.
+polynomial, the equality factor included: `grindingBits (count - 1 + [eq])`, `⌈log₂⌉` of the degree at
+the 128-bit target (one bit at degree `2`, none only at degree `1`). The link's rounds have up to `12`
+coefficients (`round_coefficients`, `link.rs`): its row and pointer-column rounds grind `2` to `4` bits.
 -/
 
 @[expose] public section

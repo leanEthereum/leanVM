@@ -61,12 +61,12 @@ next claim's value, point, local point, lanes and flips. -/
 def layerSt (first : ℕ) : List Atom :=
   (List.range 16).map (fun i ↦ .load (.n (preOff first + rmfeStores.getD i 0)) (.n (valf% «keccak_layer» "out")) (6 + i)) ++
   [.load (.n (preOff first + 688)) (.n (valf% «keccak_layer» "out")) 1] ++
-  (List.range 11).map (fun i ↦ .load (.n (layOff first + 821 + 32 * i)) (.n (layOff first + 809)) i) ++
-  [.load (.n (tW first + 24)) (.n (valf% «keccak_layer» "out")) 0,
+  (List.range 11).map (fun i ↦ .load (.n (layOff first + 822 + 97 * i)) (.n (layOff first + 809)) i) ++
+  [.load (.n (tW first + 89)) (.n (valf% «keccak_layer» "out")) 0,
     .load (.n (layOff first + 781)) (.n (valf% «keccak_layer» "out")) 2,
     .load (.n (layOff first + 809)) (.n (valf% «keccak_layer» "out")) 4] ++
-  (List.range 25).map (fun i ↦ .load (.n (tW first + 29 + 4 * i)) (.n (tW first + 25)) i) ++
-  [.load (.n (tW first + 25)) (.n (valf% «keccak_layer» "out")) 3] ++
+  (List.range 25).map (fun i ↦ .load (.n (tW first + 94 + 4 * i)) (.n (tW first + 90)) i) ++
+  [.load (.n (tW first + 90)) (.n (valf% «keccak_layer» "out")) 3] ++
   (List.range 7).map (fun i ↦ .load (.n (topV (tW first) + 46 + 43 * i)) (.n (topV (tW first) + 3)) i) ++
   [.load (.n (topV (tW first) + 3)) (.n (valf% «keccak_layer» "out")) 5]
 
@@ -78,20 +78,40 @@ set_option maxRecDepth 100000 in
 theorem layer_stores {first : ℕ} (hf : first < 2) : storesOf 15 (layerT first) = layerSt first := by
   interval_cases first <;> decide +kernel
 
-/-- The stores load into none of the inlined `grind_check`'s values. -/
+/-- The layer's inlined `grind_check`s, as their bits, their own values' first and their word:
+`s`'s (`6` bits), the position rounds' (`2` bits each) and `β`'s (`1` bit). -/
+def gcBlocks (first : ℕ) : List (ℕ × ℕ × ℕ) :=
+  [(6, preOff first + 544, preOff first + 532)] ++
+    (List.range 11).map (fun i ↦ (2, layOff first + 810 + 97 * i + 25, layOff first + 810 + 97 * i + 13)) ++
+    [(1, tW first + 22, tW first + 10)]
+
+/-- The stores load into none of the inlined `grind_check`s' values. -/
 theorem layerSt_noGrind {first : ℕ} (hf : first < 2) :
-    ∀ a ∈ layerSt first, loadInto (preOff first + 544) (preOff first + 544 + (gcLen 3 - 2)) a = false := by
-  have h : (layerSt first).all
-      (fun a ↦ !loadInto (preOff first + 544) (preOff first + 544 + (gcLen 3 - 2)) a) = true := by
+    ∀ g ∈ gcBlocks first, ∀ a ∈ layerSt first,
+      loadInto g.2.1 (g.2.1 + (gcLen g.1 - 2)) a = false := by
+  have h : (gcBlocks first).all (fun g ↦ (layerSt first).all
+      (fun a ↦ !loadInto g.2.1 (g.2.1 + (gcLen g.1 - 2)) a)) = true := by
     interval_cases first <;> decide +kernel
-  intro a ha
-  simpa using List.all_eq_true.mp h a ha
+  intro g hg a ha
+  simpa using List.all_eq_true.mp (List.all_eq_true.mp h g hg) a ha
+
+theorem gcBlocks_s {first : ℕ} : (6, preOff first + 544, preOff first + 532) ∈ gcBlocks first := by
+  simp [gcBlocks]
+
+theorem gcBlocks_loc {first i : ℕ} (hi : i < 11) :
+    (2, layOff first + 810 + 97 * i + 25, layOff first + 810 + 97 * i + 13) ∈ gcBlocks first := by
+  simp only [gcBlocks, List.mem_append, List.mem_map, List.mem_range]
+  exact Or.inl (Or.inr ⟨i, hi, rfl⟩)
+
+theorem gcBlocks_b {first : ℕ} : (1, tW first + 22, tW first + 10) ∈ gcBlocks first := by
+  simp [gcBlocks]
 
 /-! ## Sections -/
 
 /-- The position rounds. -/
 def localS (o : ℕ) : List Stmt :=
-  localRoundsT (.n (o + 802)) (.n (o + 809)) (.n (o + 803)) (cap5 (o + 804)) (o + 810) 11
+  localRoundsT (.n (o + 802)) (.n (o + 809)) (.n (o + 803)) (.n (valf% «keccak_layer» "tabs"))
+    (cap5 (o + 804)) (o + 810) 11
 
 theorem layerT_sections (first : ℕ) : layerT first =
     secA1 first ++ (secA2 first ++ (rmfeBlockT (preOff first) ++ (hornerS first ++

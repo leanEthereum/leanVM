@@ -18,7 +18,8 @@ import Mathlib.Tactic.IntervalCases
 * `chain_cur`: a chain of `l` rounds of `nt` tail coefficients and `bits` of grind advances the cursor by
   `l·(nt + 1 + [bits ≠ 0])` words.
 * `vs_c580`: `opening_message` leaves the cursor at `stream·g^13`.
-* `vs_c772`: `link_rounds` leaves it `2w` words further, `g_w = g^w` (value `409`).
+* `vs_c772`: `link_rounds` leaves it `3w` words further (two coefficients and the grind's nonce a round),
+  `g_w = g^w` (value `409`).
 * `vs_c1076`: `link_row_side`'s arm `j` (`σ1070 = g^j`, `j < 4`) leaves `cursor@3` at `σ772·g·g^(n·S + 6·S')`,
   `g_n = g^n` (value `408`), `(S, S') = rowStrides j`.
 * `vs_c2920`: `cursor@4 = cursor@3·g^(144 + k)` (`verify_keccak`'s words, `phKeccak`).
@@ -35,7 +36,7 @@ open LeanVM.Guest.B1.VerifySub LeanVM.Protocol.Verifier
 def gw (bits : ℕ) : ℕ := if bits = 0 then 0 else 1
 
 /-- `link_row_side`'s arm `j`: the words of a row round and of a pointer-column round. -/
-def rowStrides : List (ℕ × ℕ) := [(8, 7), (10, 8), (11, 10), (12, 11)]
+def rowStrides : List (ℕ × ℕ) := [(9, 8), (10, 9), (11, 10), (12, 11)]
 
 end
 
@@ -81,20 +82,25 @@ theorem vs_c580 (R : VsRun bytecode L C V σ rets) : σ (.n 580) = σ (.n 55) * 
   obtain ⟨-, -, -, h, -⟩ := R.linkFront hc
   exact h
 
-/-- **Past the index side's rounds**: `link_rounds` reads two words a round, `g_w = g^w` rounds. -/
+/-- **Past the index side's rounds**: `link_rounds` reads three words a round (its two coefficients and the
+nonce of its one-bit grind), `g_w = g^w` rounds. -/
 theorem vs_c772 (R : VsRun bytecode L C V σ rets) :
-    ∃ w < 64, σ (.n 409) = gen ^ w ∧ σ (.n 772) = σ (.n 580) * gen ^ (2 * w) := by
+    ∃ w < 64, σ (.n 409) = gen ^ w ∧ σ (.n 772) = σ (.n 580) * gen ^ (3 * w) := by
+  obtain ⟨-, hwin, h11⟩ := R.pre
+  have hgc : GcSound1 L.read := gcSound1_image R.hκ h11 L
   have hI := R.slice vsLkIdxT_eq
-  simp only [vsLkIdxT, Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil] at hI
-  obtain ⟨-, -, hlr, -⟩ := hI
-  have M := link_rounds_L1_L0_sound L.read (fun h ↦ absurd rfl h) _ _ (R.hle _ _ _ hlr)
+  simp only [vsLkIdxT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at hI
+  obtain ⟨w0, w1, hlr, -⟩ := hI
+  have hwt : WinTabs L.read (σ (.n 766)) := by
+    rw [w1, w0, word_winTab]; exact winTabs_of_expWinTab hwin
+  have M := link_rounds_L1_L1_sound L.read (fun _ ↦ hgc) _ _ (R.hle _ _ _ hlr)
   simp only [MeaningLR] at M
   obtain ⟨cnt, hcnt, hcg, hch⟩ := M
-  obtain ⟨l, hll, hchain, -, hret⟩ := hch (fun h ↦ absurd rfl h)
+  obtain ⟨l, hll, hchain, -, hret⟩ := hch (fun _ ↦ hwt)
   have e := cells_cur (chainLast_cap_length rfl hchain) hret
   rw [chain_cur hchain, hll] at e
   refine ⟨cnt, hcnt, hcg, ?_⟩
-  rw [show (2 : ℕ) * cnt = cnt * (1 + 1 + gw 0) by simp [gw]; ring]
+  rw [show (3 : ℕ) * cnt = cnt * (1 + 1 + gw 1) by simp [gw]; ring]
   exact e
 
 /-- **Past the row side**: `link_row_side`'s arm `j` reads `n·S + 6·S'` words past `σ772·g`. -/
@@ -102,7 +108,7 @@ theorem vs_c1076 (R : VsRun bytecode L C V σ rets) :
     ∃ j < 4, ∃ n < 64, σ (.n 1070) = ofK (addressOfIndex j) ∧ σ (.n 408) = gen ^ n ∧
       σ (.n 1076) = σ (.n 772) * gen * gen ^ (n * (rowStrides.getD j (0, 0)).1 + 6 * (rowStrides.getD j (0, 0)).2) := by
   obtain ⟨-, hwin, h11⟩ := R.pre
-  have hgc : GcSound1 L.read := gcSound1_image R.hκ h11 L
+  have hgc : GcSoundLink L.read := gcSoundLink_image R.hκ h11 L
   have hW := R.slice vsLkRowT_eq
   simp only [vsLkRowT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at hW
   obtain ⟨w0, w1, w2, w3, -, -, ⟨j, hj, hsel, hcall⟩, -⟩ := hW

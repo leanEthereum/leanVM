@@ -67,7 +67,7 @@ theorem osLevels_sound {V : FrameMap} (hU : UnfoldsV rd C V)
       AllOk C rd σ (osLevels c lvl (lv :: lvs) st).1 →
       AllOk C rd σ (osTail c (osLevels c lvl (lv :: lvs) st).2).1 →
       ∃ (xs : List E) (recs' : List OsRec) (gs fold T : List E) (R' : List (Digest × ℕ × ℕ)),
-        xs.length = lvsWords c lvl (lv :: lvs) + 2 * c.yrLog ∧ ReadsAt rd (st.cur σ) xs ∧
+        xs.length = lvsWords c lvl (lv :: lvs) + 3 * c.yrLog ∧ ReadsAt rd (st.cur σ) xs ∧
         (osTail c (osLevels c lvl (lv :: lvs) st).2).2.1.cur σ = st.cur σ * gen ^ xs.length ∧
         RunsWith (whirLevelsOpen logN lane lvl cfg ws) (st.F σ) xs
           (osLevelsW rd V σ c lvl (lv :: lvs) st) R

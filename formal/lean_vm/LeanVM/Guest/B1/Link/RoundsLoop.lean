@@ -141,7 +141,7 @@ theorem readsAt_shift7 {rd : Reader} {p : E} {xs : List E} (h : ∀ j (hj : j < 
 
 /-- **An iteration's atoms** establish `LoopIter`. -/
 theorem lrLoop_iter {rd : Reader} {nt bits : ℕ} (hnt : 1 ≤ nt) (hnt' : nt ≤ 32)
-    (hk : bits = 0 ∨ (bits = 1 ∧ nt % 4 ≠ 3)) (hgc : bits ≠ 0 → GcSound1 rd) {σ : Val}
+    (hgc : bits ≠ 0 → GcSound bits rd) {σ : Val}
     (hA : ∀ a, Stmt.atom a ∈ lrLoopA nt bits → a.Holds rd σ) :
     LoopIter rd nt bits (σ (.n 0)) (σ (.n 2)) (σ (.n 3)) (σ (.n 4)) := by
   intro hw
@@ -182,7 +182,7 @@ theorem lrLoop_iter {rd : Reader} {nt bits : ℕ} (hnt : 1 ≤ nt) (hnt' : nt �
       unfold lrLoopA; rw [hrs]
       exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
         (by rw [← hrs]; exact ha))))
-  obtain ⟨l, hl, hc, hlast, hpts, -⟩ := lrRounds_sound hnt hnt' hk (fun hb ↦ ⟨hgc hb, hw hb⟩) 4 20
+  obtain ⟨l, hl, hc, hlast, hpts, -⟩ := lrRounds_sound hnt hnt' (fun hb ↦ ⟨hgc hb, hw hb⟩) 4 20
     [13, 14, 15, 16, 17] 18 19 none hR (fun z hz ↦ absurd hz (by simp))
   have hS : ∀ a ∈ ((List.range 5).map fun j ↦ Stmt.atom (.load (.n (rs.2.1.getD j 0)) (.n 9) (7 + j))) ++
       [.atom (.load (.n rs.2.2.1) (.n 9) 12), .atom (.load (.n rs.2.2.2.1) (.n 9) 13)],
@@ -225,7 +225,7 @@ theorem lrLoop_iter {rd : Reader} {nt bits : ℕ} (hnt : 1 ≤ nt) (hnt' : nt �
 /-- **The loop helper's relation**: from `x = g^0` to `N = g^q`, `1 ≤ q < ord g`, every iteration
 `j < q` establishes `LoopIter` at `g^j`. -/
 theorem lrLoop_rel {rd : Reader} {nt bits : ℕ} (hnt : 1 ≤ nt) (hnt' : nt ≤ 32)
-    (hk : bits = 0 ∨ (bits = 1 ∧ nt % 4 ≠ 3)) (hgc : bits ≠ 0 → GcSound1 rd) {name : String} {fn : Fn}
+    (hgc : bits ≠ 0 → GcSound bits rd) {name : String} {fn : Fn}
     (hf : coreProgram.find? name = some fn) (hparams : fn.params = [.n 0, .n 1, .n 2, .n 3, .n 4])
     (hbody : fn.body = lrLoopBody nt bits name) {q : ℕ} (hq1 : 1 ≤ q) (hq : q < ordG) (recs point tabs : E)
     (h : coreProgram.Rel rd name [gen ^ 0, gen ^ q, recs, point, tabs] []) :
@@ -269,7 +269,7 @@ theorem lrLoop_rel {rd : Reader} {nt bits : ℕ} (hnt : 1 ≤ nt) (hnt' : nt ≤
   rw [hparams] at hp
   simp only [List.map_cons, List.map_nil, List.cons.injEq] at hp
   obtain ⟨h0, -, h2, h3, h4, -⟩ := hp
-  have := lrLoop_iter hnt hnt' hk hgc hall'
+  have := lrLoop_iter hnt hnt' hgc hall'
   rwa [h0, h2, h3, h4] at this
 
 /-! ## `link_rounds` -/
@@ -332,7 +332,7 @@ theorem chainLast_cap_length {rd : Reader} {nt bits : ℕ} : ∀ {st : RSt} {l :
 
 /-- **`link_rounds`' template implies its meaning**, given its loop's and its last arms'. -/
 theorem lrMain_sound {rd : Reader} {nt bits : ℕ} (hnt : 1 ≤ nt) (hnt' : nt ≤ 32)
-    (hk : bits = 0 ∨ (bits = 1 ∧ nt % 4 ≠ 3)) (hgc : bits ≠ 0 → GcSound1 rd) {name loopName : String}
+    (hgc : bits ≠ 0 → GcSound bits rd) {name loopName : String}
     {lasts : List String} {fn loopFn : Fn} (hf : coreProgram.find? name = some fn)
     (hparams : fn.params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9])
     (hbody : fn.body = lrMainBody loopName lasts) (hlf : coreProgram.find? loopName = some loopFn)
@@ -392,7 +392,7 @@ theorem lrMain_sound {rd : Reader} {nt bits : ℕ} (hnt : 1 ≤ nt) (hnt' : nt �
       omega
     have hc := hcall hq0
     rw [c56, word_one, hqg, ← pow_zero gen] at hc
-    exact lrLoop_rel hnt hnt' hk hgc hlf hlp hlb (by omega) (by unfold ordG; omega) _ _ _ hc m hm
+    exact lrLoop_rel hnt hnt' hgc hlf hlp hlb (by omega) (by unfold ordG; omega) _ _ _ hc m hm
   have hchain : ∀ m ≤ qv, ∃ l : List (E × RSt), l.length = 4 * m ∧ RoundChain rd nt bits st0 l ∧
       ReadsAt rd (σ (.n 7)) (l.map Prod.fst) ∧ ReadsAt rd (σ (.n 53) * gen ^ (7 * m)) (chainLast st0 l).cells ∧
       (chainLast st0 l).cap.length = 5 := by
@@ -453,75 +453,75 @@ theorem lrMain_sound {rd : Reader} {nt bits : ℕ} (hnt : 1 ≤ nt) (hnt' : nt �
 /-! ## The bodies -/
 
 set_option maxRecDepth 100000 in
-theorem lrLoop_L1_L0_body :
-    Fn.body (fn% «link_rounds__L1_L0_loop0») = lrLoopBody 1 0 "__loop0_link_rounds__L1_L0" :=
+theorem lrLoop_L1_L1_body :
+    Fn.body (fn% «link_rounds__L1_L1_loop0») = lrLoopBody 1 1 "__loop0_link_rounds__L1_L1" :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrMain_L1_L0_body :
-    Fn.body (fn% «link_rounds__L1_L0») = lrMainBody "__loop0_link_rounds__L1_L0"
-      ["link_rounds_last__L1_L0_L0", "link_rounds_last__L1_L0_L1", "link_rounds_last__L1_L0_L2",
-        "link_rounds_last__L1_L0_L3"] :=
+theorem lrMain_L1_L1_body :
+    Fn.body (fn% «link_rounds__L1_L1») = lrMainBody "__loop0_link_rounds__L1_L1"
+      ["link_rounds_last__L1_L1_L0", "link_rounds_last__L1_L1_L1", "link_rounds_last__L1_L1_L2",
+        "link_rounds_last__L1_L1_L3"] :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrLoop_L7_L0_body :
-    Fn.body (fn% «link_rounds__L7_L0_loop0») = lrLoopBody 7 0 "__loop0_link_rounds__L7_L0" :=
+theorem lrLoop_L7_L3_body :
+    Fn.body (fn% «link_rounds__L7_L3_loop0») = lrLoopBody 7 3 "__loop0_link_rounds__L7_L3" :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrMain_L7_L0_body :
-    Fn.body (fn% «link_rounds__L7_L0») = lrMainBody "__loop0_link_rounds__L7_L0"
-      ["link_rounds_last__L7_L0_L0", "link_rounds_last__L7_L0_L1", "link_rounds_last__L7_L0_L2",
-        "link_rounds_last__L7_L0_L3"] :=
+theorem lrMain_L7_L3_body :
+    Fn.body (fn% «link_rounds__L7_L3») = lrMainBody "__loop0_link_rounds__L7_L3"
+      ["link_rounds_last__L7_L3_L0", "link_rounds_last__L7_L3_L1", "link_rounds_last__L7_L3_L2",
+        "link_rounds_last__L7_L3_L3"] :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrLoop_L6_L0_body :
-    Fn.body (fn% «link_rounds__L6_L0_loop0») = lrLoopBody 6 0 "__loop0_link_rounds__L6_L0" :=
+theorem lrLoop_L6_L3_body :
+    Fn.body (fn% «link_rounds__L6_L3_loop0») = lrLoopBody 6 3 "__loop0_link_rounds__L6_L3" :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrMain_L6_L0_body :
-    Fn.body (fn% «link_rounds__L6_L0») = lrMainBody "__loop0_link_rounds__L6_L0"
-      ["link_rounds_last__L6_L0_L0", "link_rounds_last__L6_L0_L1", "link_rounds_last__L6_L0_L2",
-        "link_rounds_last__L6_L0_L3"] :=
+theorem lrMain_L6_L3_body :
+    Fn.body (fn% «link_rounds__L6_L3») = lrMainBody "__loop0_link_rounds__L6_L3"
+      ["link_rounds_last__L6_L3_L0", "link_rounds_last__L6_L3_L1", "link_rounds_last__L6_L3_L2",
+        "link_rounds_last__L6_L3_L3"] :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrLoop_L8_L1_body :
-    Fn.body (fn% «link_rounds__L8_L1_loop0») = lrLoopBody 8 1 "__loop0_link_rounds__L8_L1" :=
+theorem lrLoop_L8_L4_body :
+    Fn.body (fn% «link_rounds__L8_L4_loop0») = lrLoopBody 8 4 "__loop0_link_rounds__L8_L4" :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrMain_L8_L1_body :
-    Fn.body (fn% «link_rounds__L8_L1») = lrMainBody "__loop0_link_rounds__L8_L1"
-      ["link_rounds_last__L8_L1_L0", "link_rounds_last__L8_L1_L1", "link_rounds_last__L8_L1_L2",
-        "link_rounds_last__L8_L1_L3"] :=
+theorem lrMain_L8_L4_body :
+    Fn.body (fn% «link_rounds__L8_L4») = lrMainBody "__loop0_link_rounds__L8_L4"
+      ["link_rounds_last__L8_L4_L0", "link_rounds_last__L8_L4_L1", "link_rounds_last__L8_L4_L2",
+        "link_rounds_last__L8_L4_L3"] :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrLoop_L9_L1_body :
-    Fn.body (fn% «link_rounds__L9_L1_loop0») = lrLoopBody 9 1 "__loop0_link_rounds__L9_L1" :=
+theorem lrLoop_L9_L4_body :
+    Fn.body (fn% «link_rounds__L9_L4_loop0») = lrLoopBody 9 4 "__loop0_link_rounds__L9_L4" :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrMain_L9_L1_body :
-    Fn.body (fn% «link_rounds__L9_L1») = lrMainBody "__loop0_link_rounds__L9_L1"
-      ["link_rounds_last__L9_L1_L0", "link_rounds_last__L9_L1_L1", "link_rounds_last__L9_L1_L2",
-        "link_rounds_last__L9_L1_L3"] :=
+theorem lrMain_L9_L4_body :
+    Fn.body (fn% «link_rounds__L9_L4») = lrMainBody "__loop0_link_rounds__L9_L4"
+      ["link_rounds_last__L9_L4_L0", "link_rounds_last__L9_L4_L1", "link_rounds_last__L9_L4_L2",
+        "link_rounds_last__L9_L4_L3"] :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrLoop_L10_L1_body :
-    Fn.body (fn% «link_rounds__L10_L1_loop0») = lrLoopBody 10 1 "__loop0_link_rounds__L10_L1" :=
+theorem lrLoop_L10_L4_body :
+    Fn.body (fn% «link_rounds__L10_L4_loop0») = lrLoopBody 10 4 "__loop0_link_rounds__L10_L4" :=
   stmtsEqb_sound (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem lrMain_L10_L1_body :
-    Fn.body (fn% «link_rounds__L10_L1») = lrMainBody "__loop0_link_rounds__L10_L1"
-      ["link_rounds_last__L10_L1_L0", "link_rounds_last__L10_L1_L1", "link_rounds_last__L10_L1_L2",
-        "link_rounds_last__L10_L1_L3"] :=
+theorem lrMain_L10_L4_body :
+    Fn.body (fn% «link_rounds__L10_L4») = lrMainBody "__loop0_link_rounds__L10_L4"
+      ["link_rounds_last__L10_L4_L0", "link_rounds_last__L10_L4_L1", "link_rounds_last__L10_L4_L2",
+        "link_rounds_last__L10_L4_L3"] :=
   stmtsEqb_sound (by decide +kernel)
 
 end

@@ -69,7 +69,7 @@ def cap2 : List E := (Link.pkSqueeze (pkCount (L.nDrawn layout)) (L.cap1 layout 
 def claimI : E := indexClaim layout L.chunks (L.drawn layout F)
 /-- The index side's chain from the cursor `cur` and the claim `cl`. -/
 def chainI (cur cl : E) : List (E × Link.RSt) :=
-  natChain 1 0 L.chunks.width ⟨L.cap2 layout F, cur, cl⟩ L.wsI
+  natChain 1 1 L.chunks.width ⟨L.cap2 layout F, cur, cl⟩ L.wsI
 /-- The index side's end. -/
 def endI : Link.RSt := Link.chainLast ⟨L.cap2 layout F, 0, L.claimI layout F⟩ (L.chainI layout F 0 (L.claimI layout F))
 /-- The index point. -/
@@ -107,11 +107,11 @@ def words : List E := grindWords (L.bits layout) L.n0 ++ (L.wsI ++ L.m1 :: (L.ws
 structure Ok (fc : FreshClaim) (link : LinkEnd) : Prop where
   chunks : Chunks.new (linkWidth layout) = some L.chunks
   grind : F.GrindOk (L.bits layout) L.n0
-  lenI : L.wsI.length = L.chunks.width * natRoundLen 1 0
+  lenI : L.wsI.length = L.chunks.width * natRoundLen 1 1
   lenR : L.wsR.length = linkRows layout * natRoundLen L.ntR (grindingBits (L.ntR + 1))
   lenC : L.wsC.length = linkQVars layout * natRoundLen L.ntC (grindingBits (L.ntC + 1))
   lenM : L.msg.length = 144
-  hI : ∀ (cur cl : E) rd, ReadsAt rd cur L.wsI → Link.RoundChain rd 1 0 ⟨L.cap2 layout F, cur, cl⟩ (L.chainI layout F cur cl)
+  hI : ∀ (cur cl : E) rd, ReadsAt rd cur L.wsI → Link.RoundChain rd 1 1 ⟨L.cap2 layout F, cur, cl⟩ (L.chainI layout F cur cl)
   hR : ∀ (cur cl : E) rd, ReadsAt rd cur L.wsR →
     Link.RoundChain rd L.ntR (grindingBits (L.ntR + 1)) ⟨L.cap4 layout F, cur, cl⟩ (L.chainR layout F cur cl)
   hC : ∀ (cur cl : E) rd, ReadsAt rd cur L.wsC →
@@ -148,7 +148,7 @@ theorem natLink_inv {fc : FreshClaim} {layout : Layout} (htab : layout.tables = 
   obtain ⟨sp2, hc2, h⟩ := natSamplePacked (linkDrawn_pos layout chunks) hc1 h
   -- the index side
   obtain ⟨a, st1, t1, h⟩ := natBind_np (noPacked_sumcheck _ _ _) hc2 h
-  obtain ⟨wsI, xs2, hlI, hx2, ea, est1, hchI⟩ := natChain_inv (nt := 1) (bits := 0) (by decide) chunks.width
+  obtain ⟨wsI, xs2, hlI, hx2, ea, est1, hchI⟩ := natChain_inv (nt := 1) (bits := 1) (by decide) chunks.width
     ⟨_, 0, _⟩ ⟨sp2, hc2⟩ t1
   obtain ⟨hc3, hst1⟩ := natEnd est1
   rw [ea, hst1] at h

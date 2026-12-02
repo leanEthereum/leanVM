@@ -125,17 +125,18 @@ def addClaim (acc : Array E) (s : E) : ClaimDesc → Array E
 
 /-- **The weight table of the starting claim** (`basisTable`): the claims batched by the powers
 `scales` on the cube of `2^μ` positions, at the rotated cube point, entry `i` at the stack position
-`⌊i / 64⌋ + 2^(μ-6)·(i mod 64)`. -/
+`⌊i / 2^f⌋ + 2^(μ-f)·(i mod 2^f)`, `f = initialFold`. -/
 def basisTableA (μ : ℕ) (scales : List E) (claims : List ClaimDesc) : Array E :=
   let N := (List.zip scales claims).foldl (fun acc (s, d) ↦ addClaim acc s d)
     (Array.replicate (2 ^ μ) 0)
-  Array.ofFn (n := 2 ^ μ) fun i ↦ N.getD (i.val / 2 ^ 6 + 2 ^ (μ - 6) * (i.val % 2 ^ 6)) 0
+  let f := Whir.initialFold
+  Array.ofFn (n := 2 ^ μ) fun i ↦ N.getD (i.val / 2 ^ f + 2 ^ (μ - f) * (i.val % 2 ^ f)) 0
 
 /-- The stack in the WHIR variable order (`stackTable`): entry `i` is the cell
-`⌊i / 64⌋ + 2^(μ-6)·(i mod 64)`. -/
+`⌊i / 2^f⌋ + 2^(μ-f)·(i mod 2^f)`, `f = initialFold`. -/
 def stackTableA (μ : ℕ) (stack : Array K) : Array E :=
-  Array.ofFn (n := 2 ^ μ) fun i ↦
-    ofK (stack.getD (i.val / 2 ^ 6 + 2 ^ (μ - 6) * (i.val % 2 ^ 6)) 0)
+  let f := Whir.initialFold
+  Array.ofFn (n := 2 ^ μ) fun i ↦ ofK (stack.getD (i.val / 2 ^ f + 2 ^ (μ - f) * (i.val % 2 ^ f)) 0)
 
 /-! ## Multiplication by `X` in the novel basis -/
 

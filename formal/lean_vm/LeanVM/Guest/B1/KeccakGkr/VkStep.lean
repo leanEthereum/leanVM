@@ -314,24 +314,24 @@ theorem stepT_holds0 {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h17 : σ (
     (hcr : ClaimRec rd ((1 : ℕ) = 1) (σ (.n (val% «verify_keccak» "claims"))) c (τ - 3))
     (hL0 : ∀ v, LoadHolds rd (σ (.n (val% «verify_keccak» "lane_tree"))) 30 v → v = L0)
     (hw0 : ∀ z < 64, c.weights.getD z 0 = L0 * gen ^ z)
-    (hpk : FsPackOk σ (.n (val% «verify_keccak» "x@1")) (153 + 1) dsObserve)
+    (hpk : FsPackOk σ (.n (val% «verify_keccak» "x@1")) (220 + 1) dsObserve)
     (hK : keccak_layer_Spec rd) (htabs : WinTabs rd (σ (.n (val% «verify_keccak» "tabs"))))
     {next : Prop} {kret : List E → Prop}
-    (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ (stepT 0 443 [148, 149, 150, 151, 152] 0 156 0)
+    (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ (stepT 0 510 [215, 216, 217, 218, 219] 0 223 0)
       next kret) :
-    ∃ (xs : List E) (c' : KeccakClaim) (cap' : List E), ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@1")) * gen) xs ∧
+    ∃ (xs : List E) (c' : KeccakClaim) (cap' : List E), ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ 2) xs ∧
       RunsTo (verifyKeccakLayer τ 0 c)
         ⟨[σ (.n (val% «verify_keccak» "nxt[8]@6")), σ (.n (val% «verify_keccak» "nxt[9]@6")), σ (.n (val% «verify_keccak» "nxt[10]@6")), σ (.n (val% «verify_keccak» "nxt[11]@6")), σ (.n (val% «verify_keccak» "nxt[12]@6"))], [(σ (.n (val% «verify_keccak» "x@1")), dsObserve)]⟩
         xs c' ⟨cap', []⟩ ∧
       ClaimRec rd ((0 : ℕ) = 1) (σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * 1)) c' (τ - 3) ∧
-      σ (.n (stepEnd 0 443 - 7)) = σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * 1) ∧
-      ((List.range 6).map fun j ↦ σ (.n (stepEnd 0 443 - 6 + j))) =
-        cap' ++ [σ (.n (val% «verify_keccak» "cursor@1")) * gen * gen ^ xs.length] ∧ next := by
+      σ (.n (stepEnd 0 510 - 7)) = σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * 1) ∧
+      ((List.range 6).map fun j ↦ σ (.n (stepEnd 0 510 - 6 + j))) =
+        cap' ++ [σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ 2 * gen ^ xs.length] ∧ next := by
   have hcr0 := hcr
   obtain ⟨-, hptL, -, -, -, ⟨pp, hpp, hpt⟩, -⟩ := hcr
   simp only [stepT] at h
   rw [holdsList_append, holdsList_append, holdsList_append] at h
-  obtain ⟨⟨hg0, hg1⟩, h⟩ := stepSeg_holds (b := 443) (off := 22 * 0 + 2) (by omega) hptL hpt h17
+  obtain ⟨⟨hg0, hg1⟩, h⟩ := stepSeg_holds (b := 510) (off := 22 * 0 + 2) (by omega) hptL hpt h17
     (by simpa using hpp) h
   obtain ⟨hfl, h⟩ := flipsT_holds0 hL0 h
   obtain ⟨hio, h⟩ := iotaSegT_holds (F := fun i ↦ c.weights.getD (2 ^ i - 1) 0) (by norm_num)
@@ -342,10 +342,11 @@ theorem stepT_holds0 {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h17 : σ (
         omega
       rw [hfl i hi, hw0 _ hz]) hg0 hg1 h
   rw [← keccakIota_eq (by norm_num) (by omega) hptL] at hio
-  set T := iotaSegEnd 0 (443 + 6 + flipSz 0 * (iotaUsed 0).length) with hT
+  set T := iotaSegEnd 0 (510 + 6 + flipSz 0 * (iotaUsed 0).length) with hT
   simp only [stepTailT, ↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   obtain ⟨e0, e1, e2, e3, e4, e5, hc, hn⟩ := h
-  have hcur : σ (.n (T + 1)) = σ (.n (val% «verify_keccak» "cursor@1")) * gen := by rw [e1, e0, word_gen]
+  have hcur : σ (.n (T + 1)) = σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ 2 := by
+    rw [e1, e0, show (4 : ℕ) = 2 ^ 2 from rfl, word_two_pow (by decide)]
   have hyg : σ (.n (T + 3)) = gen ^ (τ - 3) := by
     rw [e3, h17, e2, word_gen, ← pow_succ]; congr 1; omega
   have hout : σ (.n (T + 5)) = σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * 1) := by rw [e5, e4, word_g22]
@@ -355,7 +356,7 @@ theorem stepT_holds0 {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h17 : σ (
   obtain ⟨xs, c', cap', hxs, hrun, hcr', hrets⟩ := hm htabs (τ - 3) 0 c (σ (.n (val% «verify_keccak» "x@1")))
     (by omega) (by omega) rfl rfl rfl hcr0 (fun _ ↦ fsPackT_cells hpk) rfl
   rw [show τ - 3 + 3 = τ by omega] at hrun
-  have hE : stepEnd 0 443 = T + 12 := by simp only [stepEnd, ← hT, stepTailSz, ↓reduceIte]
+  have hE : stepEnd 0 510 = T + 12 := by simp only [stepEnd, ← hT, stepTailSz, ↓reduceIte]
   refine ⟨xs, c', cap', hxs, by simpa [plainStart] using hrun, hcr', ?_, ?_, hn⟩
   · rw [hE, show T + 12 - 7 = T + 5 by omega]; exact hout
   rw [← hrets, hE]

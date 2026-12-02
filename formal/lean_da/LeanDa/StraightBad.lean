@@ -23,9 +23,9 @@ to `d` and passes the membership test on its challenge, is a codeword.
 * **A fresh draw keeps a cache good** unless the search would select it, a valid proof of work
   after no valid cached one, and its challenge accepts the one matrix committed to the root (`H`
   injective: `commit_unique`), fixed before, which is not a codeword: a valid proof of work and an
-  accepting challenge are independent, at most `2^-10 · (2^13 - 1) / 2^128` (`prob_insertG_le`).
+  accepting challenge are independent, at most `2^-13 · (2^13 - 1) / 2^128` (`prob_insertG_le`).
 * So a run of `Q₁` queries, `Q₂` of them of draws, ends in a bad cache with probability at most
-  `Q₁ · 65 N / 2^256 + Q₂ · 2^-10 · (2^13 - 1) / 2^128` (`prob_run_not_good_le`, by the bad-event
+  `Q₁ · 65 N / 2^256 + Q₂ · 2^-13 · (2^13 - 1) / 2^128` (`prob_run_not_good_le`, by the bad-event
   budget with two weights, `prEvent_run_bad_le₂`).
 * **The verifier's reading of a root's draws**, label by label as the nonce search tries the
   nonces, spoils a good cache with probability at most `(2^13 - 1) / 2^128` in all
@@ -335,11 +335,11 @@ theorem prob_insertH_le {r : ℕ} {c : GCache} (hc : Good r c) (hfin : GFin c) {
 
 /-- **A fresh draw spoils a good cache** only if the nonce search would select it and its
 challenge accepts the one non-codeword matrix committed to the root: a valid proof of work and an
-accepting challenge, at most `2^-10 · (2^13 - 1) / 2^128` (`prob_valid_accept_le`). -/
+accepting challenge, at most `2^-13 · (2^13 - 1) / 2^128` (`prob_valid_accept_le`). -/
 theorem prob_insertG_le {r : ℕ} (hr : r ≤ maxRows) {c : GCache} (hc : Good r c) {d : Common.DigestBytes}
     {j : Fin nLabels} (hfresh : c (.inr (d, j)) = none) :
     Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[¬ Good r (c.cacheQuery (.inr (d, j)) x)] ≤
-      (2 ^ 13 - 1) / 2 ^ 138 := by
+      (2 ^ 13 - 1) / 2 ^ 141 := by
   classical
   by_cases hS : ∃ w : Fin (r * 128) → Cell, commitIn (fOf c) w ⊆ domH c ∧
       commitCellsWithHash (fOf c) w = d ∧ w ∉ (leanDaErasureCode r).code
@@ -358,22 +358,22 @@ theorem prob_insertG_le {r : ℕ} (hr : r ≤ maxRows) {c : GCache} (hc : Good r
           refine ⟨hnew.2.1, ?_⟩
           rw [mem_acceptSet]
           exact (membershipCheck_iff x.1 w₀).mp hm i
-      _ ≤ (2 ^ 13 - 1) / 2 ^ 138 := prob_valid_accept_le (card_acceptSet_le hi)
+      _ ≤ (2 ^ 13 - 1) / 2 ^ 141 := prob_valid_accept_le (card_acceptSet_le hi)
   · push Not at hS
     refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun x _ hx ↦
       hx (good_insertG hc hfresh fun _ w hw hd _ ↦ hS w hw hd)) zero_le
 
 /-- **The budget of a run of the world**: from a good cache of at most `N - Q₁` cached inputs and
 roots, a run of at most `Q₁` queries, `Q₂` of them of draws, ends in a bad cache with probability
-at most `Q₁ · 65 N / 2^256 + Q₂ · 2^-10 · (2^13 - 1) / 2^128`. -/
+at most `Q₁ · 65 N / 2^256 + Q₂ · 2^-13 · (2^13 - 1) / 2^128`. -/
 theorem prob_run_not_good_le (r : ℕ) (hr : r ≤ maxRows) {α : Type} (Y : OracleComp (unifSpec + GW) α) (c₀ : GCache)
     (hg : Good r c₀) (hf : GFin c₀) (N Q₁ Q₂ : ℕ) (h1 : QueryCostAtMost Y hgCalls Q₁)
     (h2 : QueryCostAtMost Y gwCalls Q₂) (hN : gSize c₀ + Q₁ ≤ N) :
     Pr{let z ← (simulateQ GW.romImpl Y).run c₀}[¬ Good r z.2] ≤
-      Q₁ * (65 * N / 2 ^ 256) + Q₂ * ((2 ^ 13 - 1) / 2 ^ 138) := by
+      Q₁ * (65 * N / 2 ^ 256) + Q₂ * ((2 ^ 13 - 1) / 2 ^ 141) := by
   classical
   have h := prEvent_run_bad_le₂ GW.romImpl (fun c ↦ ¬ Good r c) GFin hgCalls gwCalls gSize N
-    (65 * N / 2 ^ 256) ((2 ^ 13 - 1) / 2 ^ 138) (fun t c hc z hz ↦ gFin_step t c hc hz)
+    (65 * N / 2 ^ 256) ((2 ^ 13 - 1) / 2 ^ 141) (fun t c hc z hz ↦ gFin_step t c hc hz)
     (fun t c hc z hz ↦ gSize_step t c hc hz) ?_ Y Q₁ Q₂ h1 h2 c₀ hf hN
   · refine h.trans (le_of_eq ?_)
     simp [hg]

@@ -20,7 +20,7 @@ open LeanVM.Cost LeanVM.Cost.Decoder
 @[expose] public section
 
 #guard decTopC.costIdx == 903
-#guard compiledGuestWitnessDecoder.size == 257768
+#guard compiledGuestWitnessDecoder.size == 261026
 #guard compiledGuestWitnessDecoder.size ==
   guestLanesRowSize + 2 + otherBodiesSize + (decTopC.costIdx - decTopC.costDeps.length)
 #guard compiledGuestWitnessDecoder.size ≤ LeanVM.Node.guestWitnessDecoderSizeBound

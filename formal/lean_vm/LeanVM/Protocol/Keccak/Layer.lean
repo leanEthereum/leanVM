@@ -31,7 +31,8 @@ The reads keep doom with the alive predicate unchanged; a check replaces it by o
 check, implies it (`product_check`, `final_check`). The carried predicate `R` rides along.
 
 `layerSpec`: lead `0`; the groups' leads are `L₀·46/|E|` (`s`), `L₀·3/|E|` (each round) and
-`L₀·2/|E| + T` (`β`, then the follower's lead `T`).
+`L₀·2/|E| + T` (`β`, then the follower's lead `T`), each discounted by the grind before it
+(`grindingBits 46`, `grindingBits 3` and `grindingBits 2` bits).
 -/
 
 namespace LeanVM.Protocol.KeccakGkr
@@ -162,7 +163,7 @@ noncomputable def tailSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀
     (Tq : β → States) (P : ℕ) (claim : KeccakClaim) (hshape : ClaimShape P claim) (s : E)
     (res : E × List E) (hres : res.2.length = P + 1) (res2 : List E × E)
     (hres2 : res2.1.length = 11)
-    (hβ : (L₀ : ℝ≥0∞) * errE 2 + T ≤ εmax) :
+    (hβ : (2 : ℝ≥0∞)⁻¹ ^ grindingBits 2 * ((L₀ : ℝ≥0∞) * errE 2 + T) ≤ εmax) :
     Spec (layerTail claim s res res2)
       (Doomed C (fun q ↦ res2.2 = phi (Tq q) P s claim.weights res.2 res2.1 ∧ R q))
       (fun c h ↦ ClaimShape P c ∧ Doomed C (fun q ↦ ClaimTrue (Tq q) P c ∧ R q) h) εmax 0 T :=
@@ -176,7 +177,7 @@ noncomputable def tailSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀
       fun _ hpre hc ↦ Doomed.mono hpre.2 fun q ⟨ht, hR⟩ ↦
         ⟨final_check (Tq q) P s claim.weights res.2 res2.1 res2.2 t hres2
           hshape.2.2 ht hc, hR⟩).bind' fun _ ↦
-      ((doomGrind hst _ True (grindingBits 2) (discount_le _ hβ)).mono (fun _ h ↦ ⟨trivial, h⟩)
+      ((doomGrind hst _ True (grindingBits 2) hβ).mono (fun _ h ↦ ⟨trivial, h⟩)
         (fun _ _ h ↦ h.2) le_rfl le_rfl le_rfl).bind' fun _ ↦
       (doomSample (εmax := εmax) (T := T) hst hcard _
         (fun b q ↦ t.getD 0 0 + b * (t.getD 1 0 + b * t.getD 2 0) =
@@ -201,11 +202,13 @@ round's `L₀·3/|E|`, `β`'s `L₀·2/|E|` plus the follower's lead `T`. -/
 noncomputable def layerSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) (R : β → Prop)
     (Tq : β → States) (step P : ℕ) (claim : KeccakClaim) (hshape : ClaimShape P claim)
     (h46 : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (productBits - 1) * ((L₀ : ℝ≥0∞) * errE 46) ≤ εmax)
-    (h3 : (L₀ : ℝ≥0∞) * errE 3 ≤ εmax) (hβ : (L₀ : ℝ≥0∞) * errE 2 + T ≤ εmax) :
+    (h3 : (2 : ℝ≥0∞)⁻¹ ^ grindingBits 3 * ((L₀ : ℝ≥0∞) * errE 3) ≤ εmax)
+    (hβ : (2 : ℝ≥0∞)⁻¹ ^ grindingBits 2 * ((L₀ : ℝ≥0∞) * errE 2 + T) ≤ εmax) :
     Spec (verifyKeccakLayer (P + 4) step claim)
       (Doomed C (fun q ↦ ClaimTrue (afterRound (Tq q) step) P claim ∧ R q))
       (fun c h ↦ ClaimShape P c ∧ Doomed C (fun q ↦ ClaimTrue (Tq q) P c ∧ R q) h) εmax 0 T :=
-  have h3 : (L₀ : ℝ≥0∞) * errE 3 + 0 ≤ εmax := by rw [add_zero]; exact h3
+  have h3 : (2 : ℝ≥0∞)⁻¹ ^ grindingBits 3 * ((L₀ : ℝ≥0∞) * errE 3 + 0) ≤ εmax := by
+    rw [add_zero]; exact h3
   have h0 : (0 : ℝ≥0∞) ≤ εmax := zero_le
   have hb : grindingBits (productBits - 1) ≠ 0 := by rw [grindingBits_product]; norm_num
   Spec.congr (verifyKeccakLayer_eq P step claim).symm <|

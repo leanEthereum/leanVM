@@ -13,21 +13,21 @@ namespace LeanVMTests.Parameters.Whir
 
 open LeanVM.Parameters.Whir
 
-/-- `(55, 32, 23, 18, 15, 14)` at `μ = 28`, rate 1/16: six levels, the exponent rising by three
+/-- `(60, 33, 24, 20, 18, 17)` at `μ = 28`, rate 1/16: six levels, the exponent rising by three
 once and then by one per level, and two variables remain. -/
 example : ladder 28 4 =
-    some [⟨6, 4, 55⟩, ⟨4, 7, 32⟩, ⟨4, 10, 23⟩, ⟨4, 13, 18⟩, ⟨4, 16, 15⟩, ⟨4, 19, 14⟩] := by
+    some [⟨6, 4, 60⟩, ⟨4, 7, 33⟩, ⟨4, 10, 24⟩, ⟨4, 13, 20⟩, ⟨4, 16, 18⟩, ⟨4, 19, 17⟩] := by
   decide
 
-/-- `(230, 60, 42)` at `μ = 16`, the smallest stack, rate 1/2: level 0 folds six variables at
+/-- `(236, 61, 43)` at `μ = 16`, the smallest stack, rate 1/2: level 0 folds six variables at
 rate exponent 1, level 1 four at exponent `1 + 6 - 3 = 4`; six variables after level 1 are more
 than five, so a third level folds four more, and two remain. -/
-example : ladder 16 1 = some [⟨6, 1, 230⟩, ⟨4, 4, 60⟩, ⟨4, 7, 42⟩] := by decide
+example : ladder 16 1 = some [⟨6, 1, 236⟩, ⟨4, 4, 61⟩, ⟨4, 7, 43⟩] := by decide
 
-/-- `(55, 32, 23, 18, 16, 14)` at `μ = 30`, the largest stack, rate 1/16: six levels, and four
+/-- `(60, 34, 25, 20, 19, 18)` at `μ = 30`, the largest stack, rate 1/16: six levels, and four
 variables remain. -/
 example : ladder 30 4 =
-    some [⟨6, 4, 55⟩, ⟨4, 7, 32⟩, ⟨4, 10, 23⟩, ⟨4, 13, 18⟩, ⟨4, 16, 16⟩, ⟨4, 19, 14⟩] := by
+    some [⟨6, 4, 60⟩, ⟨4, 7, 34⟩, ⟨4, 10, 25⟩, ⟨4, 13, 20⟩, ⟨4, 16, 19⟩, ⟨4, 19, 18⟩] := by
   decide
 
 /-! ## Outside the window -/
@@ -46,7 +46,7 @@ example : queryTable.length = 4 ∧ ∀ row ∈ queryTable, row.length = 15 := b
 
 /-- With the initial domain reduction applied as the subsequent one (one bit), level 1 would sit
 at exponent `1 + 6 - 1 = 6`; with no reduction at all, at `7`. The pinned ladder has `4`. -/
-example : ladder 16 1 ≠ some [⟨6, 1, 230⟩, ⟨4, 6, 60⟩, ⟨4, 9, 42⟩] ∧
-    ladder 16 1 ≠ some [⟨6, 1, 230⟩, ⟨4, 7, 60⟩, ⟨4, 11, 42⟩] := by decide
+example : ladder 16 1 ≠ some [⟨6, 1, 236⟩, ⟨4, 6, 61⟩, ⟨4, 9, 43⟩] ∧
+    ladder 16 1 ≠ some [⟨6, 1, 236⟩, ⟨4, 7, 61⟩, ⟨4, 11, 43⟩] := by decide
 
 end LeanVMTests.Parameters.Whir

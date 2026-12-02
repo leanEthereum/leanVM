@@ -26,30 +26,20 @@ public section
 
 variable {al : String → Bool} {D : Ref → RefD} {r : Ref}
 
-/-- **A `layer_rounds__L{n}` call's returned cursor** (`layer_rounds_sound`): its cursor argument `·g^(2n)`. -/
-theorem lrCall_cur {rd : Reader} {n : ℕ} (hn : n ≤ 16) {σ : Val} {b : ℕ} {args : List E} (hl : args.length = 10)
+/-- **A `layer_rounds__L{n}` call's returned cursor** (`lr_retCur`): its cursor argument `·g^(3n)`. -/
+theorem lrCall_cur {rd : Reader} {n : ℕ} (hn : n ≤ 16) {σ : Val} {b : ℕ} {args : List E}
     (h : coreProgram.Rel rd (lrNames.getD n "") args ((List.range 7).map fun k ↦ σ (.n (b + k)))) :
-    σ (.n (b + 5)) = args.getD 5 0 * gen ^ (2 * n) := by
-  match args, hl with
-  | [f0, f1, f2, f3, f4, cur, v, pp, pt, tabs], _ =>
-    have hm := layer_rounds_sound n hn rd _ _ h
-    simp only [MeaningLayerRounds] at hm
-    obtain ⟨rs, ms, -, -, -, -, -, -, hr⟩ := hm
-    have hc : (packRunF rs ms v ⟨[f0, f1, f2, f3, f4], []⟩).2.cap.length = 5 := by
-      have := congrArg List.length hr
-      simp at this
-      omega
-    have h5 := congrArg (fun l ↦ l.getD 5 0) hr
-    rw [List.getD_append_right _ _ _ _ (by omega), hc] at h5
-    simpa using h5
+    σ (.n (b + 5)) = args.getD 5 0 * gen ^ (3 * n) := by
+  have := lr_retCur n hn h
+  simpa using this
 
 set_option maxHeartbeats 4000000 in
 /-- **`keccak_layer`'s returned cursors** at an honest instance: the dispatch on `step_g` returns
-`cursor·step_g^32·g^48`, the one on `rem_g` that times `rem_g^2` (`packT_holds`, `lrCall_cur`). -/
+`cursor·step_g^48·g^48`, the one on `rem_g` that times `rem_g^3` (`packT_holds`, `lrCall_cur`). -/
 theorem kl_retCur {first : ℕ} (hf : first < 2) (hR : RefH (layB al) (D r) r) {I : Inst} (hI : I ∈ instsR al D r)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node (layerName first) σ bufs kids) :
-    σ (.n (preOff first + 790)) = σ (.n 7) * σ (.n 9) ^ 32 * gen ^ 48 ∧
-      σ (.n (preOff first + 803)) = σ (.n 7) * σ (.n 9) ^ 32 * σ (.n 10) ^ 2 * gen ^ 48 := by
+    σ (.n (preOff first + 790)) = σ (.n 7) * σ (.n 9) ^ 48 * gen ^ 48 ∧
+      σ (.n (preOff first + 803)) = σ (.n 7) * σ (.n 9) ^ 48 * σ (.n 10) ^ 3 * gen ^ 48 := by
   obtain ⟨args, rets, hvI⟩ := inst_validA hR hI ht
   have hfb : ∃ fn, coreProgram.find? (layerName first) = some fn ∧ fn.body = layerT first := by
     interval_cases first
@@ -69,10 +59,10 @@ theorem kl_retCur {first : ℕ} (hf : first < 2) (hR : RefH (layB al) (D r) r) {
   have hn2 : remNames.getD j2 "" = lrNames.getD j2 "" := by interval_cases j2 <;> rfl
   have h1 := hc1.rel
   rw [hn1] at h1
-  have e1 := lrCall_cur (by omega) (by simp [cap5]) h1
+  have e1 := lrCall_cur (by omega) h1
   have h2 := hc2.rel
   rw [hn2] at h2
-  have e2 := lrCall_cur (by omega) (by simp) h2
+  have e2 := lrCall_cur (by omega) h2
   simp only [cap5, List.map_cons, List.map_nil, List.cons_append, List.nil_append, List.getD_cons_succ,
     List.getD_cons_zero] at e1
   rw [List.getD_append _ _ _ _ (by simp), show (List.range 7).map (fun k ↦ σ (.n (o + 785 + k))) =
@@ -81,8 +71,8 @@ theorem kl_retCur {first : ℕ} (hf : first < 2) (hR : RefH (layB al) (D r) r) {
   simp only [List.getD_cons_succ, List.getD_cons_zero] at e2
   rw [show o + 785 + 5 = o + 790 by omega] at e1 e2
   rw [show o + 798 + 5 = o + 803 by omega] at e2
-  have hs : σ (.n 9) ^ 32 = gen ^ (2 * (16 * j1)) := by rw [hsg, ← pow_mul]; ring_nf
-  have hr : σ (.n 10) ^ 2 = gen ^ (2 * j2) := by rw [hrg, ← pow_mul]; ring_nf
+  have hs : σ (.n 9) ^ 48 = gen ^ (3 * (16 * j1)) := by rw [hsg, ← pow_mul]; ring_nf
+  have hr : σ (.n 10) ^ 3 = gen ^ (3 * j2) := by rw [hrg, ← pow_mul]; ring_nf
   refine ⟨?_, ?_⟩
   · rw [e1, hs]; ring
   · rw [e2, e1, hs, hr]; ring

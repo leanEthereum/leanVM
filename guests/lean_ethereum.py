@@ -3189,7 +3189,7 @@ def verify_sub(pi_0, pi_1, seed_0, seed_1, g_squares, defer_out):
     # a state s being 1 + gs0 pc + gs1 fp.
     e0, ec = match(log(g_w * INV_GEN ** BYTECODE_LOG), range(0, LINK_W_ARMS), lambda k: state_ends(zeta, cbits, k + BYTECODE_LOG))
     claim = e0 * (1 + gs0 + gs1) + ec * (1 + gs0 * GEN ** (2 ** BYTECODE_LOG - 1) + gs1)
-    fs0, fs1, fs2, fs3, fs4, cursor, claim = link_rounds(fs0, fs1, fs2, fs3, fs4, cursor, claim, r_pt, g_w, tabs, 1, 0)
+    fs0, fs1, fs2, fs3, fs4, cursor, claim = link_rounds(fs0, fs1, fs2, fs3, fs4, cursor, claim, r_pt, g_w, tabs, 1, ROUND2_GRIND_BITS)
     # The memory term at r, then the five fresh coefficients from the one permutation taking it.
     sp = fs_cap(fs0, fs1, fs2, fs3, fs4)
     rate = StackBuf(8)

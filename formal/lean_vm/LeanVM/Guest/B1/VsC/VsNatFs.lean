@@ -420,7 +420,7 @@ theorem VsCtx.fsChecks1 {x : VsCtx} (hx : x.HonB) (hb18 : x.bw.getD 18 [] = padS
   -- the link grind
   have hn24 : hMax layout ≤ 24 := by obtain ⟨t, ht, e⟩ := hN.hn; rw [← e]; exact hN.h24 t ht
   have hwd : L.chunks.width = widthOf layout := chunks_width hL.chunks
-  have hbits : L.bits layout = 2 := by
+  have hbits : L.bits layout = 5 := by
     unfold LinkNat.bits
     rw [hwd]
     exact VerifySub.linkGrind_bits (n := linkRows layout) hn24 hN.hw19 hN.hw24

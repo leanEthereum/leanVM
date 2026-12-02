@@ -14,7 +14,8 @@ public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
 # A layer's honest run
 
 `LayerData`: the carried capacity, the waiting word, the claim, and the transcript (the product,
-the nonce, the pack rounds' and the position rounds' messages, `t`). From them, on the run
+the nonce before `s`, the pack rounds' and the position rounds' messages with their nonces, `t`, the
+nonce before `β`). From them, on the run
 `verifyKeccakLayer` makes (`layerSq`, `layerPack`, `layerLocal`, `layerBeta`, `layerClaim`):
 `run1`, `run2` the pack rounds of the two dispatches (`16⌊y/16⌋` rounds, then `y mod 16`), `r1`, `r2`
 their returns; `pack_split`: the pack rounds are the two in turn.
@@ -34,9 +35,10 @@ structure LayerData where
   c : KeccakClaim
   product : List E
   nonce : E
-  packMsgs : List (E × E)
-  localMsgs : List (E × E × E)
+  packMsgs : List (E × E × E)
+  localMsgs : List (E × E × E × E)
   t : E × E × E
+  nb : E
 
 namespace LayerData
 
@@ -68,11 +70,11 @@ def run2 : (E × List E) × Fs :=
 
 /-- The first dispatch's returns, from the cursor `cur` past the product and the nonce. -/
 def r1 (cur : E) : List E :=
-  (D.run1 first).2.cap ++ [cur * gen ^ 48 * gen ^ (2 * D.n1), (D.run1 first).1.1]
+  (D.run1 first).2.cap ++ [cur * gen ^ 48 * gen ^ (3 * D.n1), (D.run1 first).1.1]
 
 /-- The second dispatch's returns. -/
 def r2 (cur : E) : List E :=
-  (D.run2 first).2.cap ++ [cur * gen ^ 48 * gen ^ (2 * D.n1) * gen ^ (2 * (D.y % krStep)),
+  (D.run2 first).2.cap ++ [cur * gen ^ 48 * gen ^ (3 * D.n1) * gen ^ (3 * (D.y % krStep)),
     (D.run2 first).1.1]
 
 /-- The pack rounds. -/
@@ -82,10 +84,12 @@ def pack : (E × List E) × Fs := layerPack D.c (D.s0 first) D.product D.nonce D
 def loc : (List E × E) × Fs := layerLocal D.c (D.s0 first) D.product D.nonce D.packMsgs D.localMsgs
 
 /-- `β` and the sponge after it. -/
-def beta : E × Fs := layerBeta D.c (D.s0 first) D.product D.nonce D.packMsgs D.localMsgs D.t
+def beta : E × Fs :=
+  layerBeta D.c (D.s0 first) D.product D.nonce D.packMsgs D.localMsgs D.t D.nb
 
 /-- The next claim. -/
-def next : KeccakClaim := layerClaim D.c (D.s0 first) D.product D.nonce D.packMsgs D.localMsgs D.t
+def next : KeccakClaim :=
+  layerClaim D.c (D.s0 first) D.product D.nonce D.packMsgs D.localMsgs D.t D.nb
 
 /-- The pack challenges. -/
 def chs : List E := (D.pack first).1.2
@@ -95,26 +99,32 @@ def locPt : List E := (D.loc first).1.1
 
 /-- The words the layer reads. -/
 def xs : List E :=
-  D.product ++ [D.nonce] ++ D.packMsgs.flatMap (fun m ↦ [m.1, m.2]) ++
-    D.localMsgs.flatMap (fun m ↦ [m.1, m.2.1, m.2.2]) ++ [D.t.1, D.t.2.1, D.t.2.2]
+  D.product ++ [D.nonce] ++ D.packMsgs.flatMap (fun m ↦ [m.1, m.2.1, m.2.2]) ++
+    D.localMsgs.flatMap (fun m ↦ [m.1, m.2.1, m.2.2.1, m.2.2.2]) ++ [D.t.1, D.t.2.1, D.t.2.2] ++
+      [D.nb]
 
 /-- The next claim's record, its point, lanes, local point and flips at `pt`, `lp`, `lc`, `fl`. -/
 def outW (pt lp lc fl : E) : List E :=
   [(D.next first).value, sumE (D.next first).mu, pt, lp, lc, fl] ++ (D.next first).mu
 
 /-- The returns. -/
-def rets (cur : E) : List E := (D.beta first).2.cap ++ [cur * gen ^ (48 + 2 * D.y + 36)]
+def rets (cur : E) : List E := (D.beta first).2.cap ++ [cur * gen ^ (48 + 3 * D.y + 48)]
 
 end LayerData
 
 /-! ## The run's states -/
 
-theorem packRunF_cap : ∀ (rs : List E) (ms : List (E × E)) (v : E) (s : Fs),
+theorem grindSqueeze_state (s : Fs) (bits : ℕ) (n : E) :
+    (s.grindSqueeze bits n).2.cap.length = 5 ∧ (s.grindSqueeze bits n).2.pend = [] := by
+  unfold Fs.grindSqueeze
+  split <;> simp [Fs.squeeze, capOf]
+
+theorem packRunF_cap : ∀ (rs : List E) (ms : List (E × E × E)) (v : E) (s : Fs),
     s.cap.length = 5 → s.pend = [] →
     (packRunF rs ms v s).2.cap.length = 5 ∧ (packRunF rs ms v s).2.pend = []
-  | r :: rs, (g1, g2) :: ms, v, s, _, _ => by
+  | r :: rs, (g1, g2, n) :: ms, v, s, _, _ => by
     simp only [packRunF]
-    exact packRunF_cap rs ms _ _ (by simp [Fs.squeeze, capOf]) rfl
+    exact packRunF_cap rs ms _ _ (grindSqueeze_state _ _ _).1 (grindSqueeze_state _ _ _).2
   | [], _, _, _, h1, h3 => by simp only [packRunF]; exact ⟨h1, h3⟩
   | _ :: _, [], _, _, h1, h3 => by simp only [packRunF]; exact ⟨h1, h3⟩
 
@@ -126,8 +136,8 @@ namespace LayerData
 variable {D : LayerData} {first : ℕ}
 
 theorem capS_ok : (D.capS first).length = 5 := by
-  unfold capS layerSq Fs.grindSqueeze
-  split <;> simp [Fs.squeeze, capOf]
+  unfold capS layerSq
+  exact (grindSqueeze_state _ _ _).1
 
 theorem n1_le : D.n1 ≤ D.y := by unfold n1 krStep; omega
 

@@ -55,7 +55,7 @@ folds `initialFold = 6` variables; every later level folds `subsequentFold = 4`,
 until at most `residualMaxLog = 5` variables remain, which the final level closes with a sumcheck.
 The rate exponent of a level is the previous one plus the previous fold minus a domain reduction,
 `initialReduction = 3` after level 0 and `subsequentReduction = 1` after every later level. Every
-fold round grinds `foldGrindingBits = 7` bits before its challenges; each level opens `queries`
+fold round grinds `foldGrindingBits = 9` bits before its challenges; each level opens `queries`
 positions after `queryGrindingBits = 17` bits of grinding; every level but the last commits its
 folded lane and draws its batching challenge right after its query positions, in the same message;
 every commitment, the stack's and each level's, takes one out-of-domain point after
@@ -64,7 +64,7 @@ opening's batching grinds `batchGrindingBits = 13` bits.
 
 The query counts are the Rust's *output*, not its derivation: the prover's search (`search_level`,
 `whir_config.rs`) minimises the queries of each level subject to the round-by-round target
-`2^-125` of Annex B's Theorem `thm:rbr`, through an exact integer check of each count
+`2^-128` of Annex B's Theorem `thm:rbr`, through an exact integer check of each count
 (`query_count`, `whir_config.rs`), and this module does not restate that search. The table is the Rust
 verifier's `WHIR_QUERIES` (`whir.rs`), indexed by rate exponent `1..4` and stack size
 `16..30`; outside that window `ladder` is `none`, as the verifier rejects (`whir_queries`,
@@ -99,7 +99,7 @@ def residualMaxLog : ℕ := 5
 def queryGrindingBits : ℕ := 17
 
 /-- Grinding bits before each fold round's `(α, β)` (`FOLD_GRINDING_BITS`, `whir.rs`). -/
-def foldGrindingBits : ℕ := 7
+def foldGrindingBits : ℕ := 9
 
 /-- Grinding bits before the stacked opening's batching: the ring-switching map and `λ`
 (`BATCH_GRINDING_BITS`, `whir.rs`). A non-final level's `λ` is drawn with its query
@@ -153,22 +153,22 @@ def ladderShape (μ logInvRate : ℕ) : List (ℕ × ℕ) :=
 /-- The query counts `WHIR_QUERIES` of `whir.rs`, verbatim: row `R - 1` for the rate
 exponent `R`, entry `μ - 16` for the stack size `μ`, one count per level. -/
 def queryTable : List (List (List ℕ)) := [
-  [[230, 60, 42], [225, 58, 38], [222, 57, 35], [220, 56, 34], [219, 55, 33, 27],
-   [218, 55, 32, 25], [218, 55, 32, 24], [218, 55, 32, 23], [218, 55, 32, 23, 20],
-   [218, 55, 32, 23, 19], [218, 55, 32, 23, 18], [218, 55, 32, 23, 18], [218, 55, 32, 23, 18, 16],
-   [218, 55, 32, 23, 18, 15], [218, 55, 32, 23, 18, 15]],
-  [[112, 47, 35], [111, 46, 32], [110, 45, 31], [110, 45, 29], [109, 44, 29, 24],
-   [109, 44, 28, 23], [109, 44, 28, 22], [109, 44, 28, 21], [109, 44, 28, 21, 18],
-   [109, 44, 28, 21, 17], [109, 44, 28, 21, 17], [109, 44, 28, 21, 17], [109, 44, 28, 21, 17, 15],
-   [109, 44, 28, 21, 17, 15], [109, 44, 28, 21, 17, 15]],
-  [[74, 39, 30], [74, 38, 28], [73, 37, 27], [73, 37, 26], [73, 37, 25, 22],
-   [73, 37, 25, 20], [73, 37, 25, 20], [73, 37, 25, 19], [73, 37, 25, 19, 17], [73, 37, 25, 19, 16],
-   [73, 37, 25, 19, 16], [73, 37, 25, 19, 16], [73, 37, 25, 19, 16, 15], [73, 37, 25, 19, 16, 14],
-   [73, 37, 25, 19, 16, 15]],
-  [[56, 33, 27], [55, 32, 25], [55, 32, 24], [55, 32, 23], [55, 32, 23, 20],
-   [55, 32, 23, 19], [55, 32, 23, 18], [55, 32, 23, 18], [55, 32, 23, 18, 16], [55, 32, 23, 18, 15],
-   [55, 32, 23, 18, 15], [55, 32, 23, 18, 15], [55, 32, 23, 18, 15, 14], [55, 32, 23, 18, 16, 14],
-   [55, 32, 23, 18, 16, 14]]]
+  [[236, 61, 43], [234, 59, 39], [233, 58, 36], [232, 57, 35], [232, 57, 34, 27],
+   [232, 57, 33, 26], [232, 57, 33, 25], [232, 57, 33, 24], [232, 57, 33, 24, 20],
+   [232, 57, 33, 24, 20], [232, 57, 33, 24, 20], [232, 57, 33, 24, 20],
+   [232, 57, 33, 24, 20, 18], [232, 57, 33, 24, 20, 18], [232, 57, 33, 24, 20, 18]],
+  [[118, 48, 36], [117, 47, 33], [117, 46, 31], [117, 46, 30], [117, 46, 30, 24],
+   [117, 46, 29, 23], [117, 46, 29, 22], [117, 46, 29, 22], [117, 46, 29, 22, 19],
+   [117, 46, 29, 22, 19], [117, 46, 29, 22, 19], [117, 46, 30, 22, 19],
+   [117, 46, 30, 23, 19, 17], [117, 46, 30, 23, 19, 18], [117, 46, 30, 23, 19, 18]],
+  [[79, 40, 31], [79, 39, 29], [79, 39, 28], [79, 38, 27], [79, 38, 26, 22], [79, 38, 26, 21],
+   [79, 39, 26, 21], [79, 39, 26, 21], [79, 39, 26, 21, 18], [79, 39, 27, 21, 18],
+   [79, 39, 27, 21, 18], [79, 39, 27, 21, 19], [79, 39, 27, 21, 19, 17],
+   [79, 39, 27, 21, 19, 17], [79, 39, 27, 21, 19, 18]],
+  [[60, 34, 27], [60, 33, 26], [60, 33, 25], [60, 33, 24], [60, 33, 24, 20], [60, 33, 24, 20],
+   [60, 33, 24, 20], [60, 33, 24, 20], [60, 33, 24, 20, 18], [60, 33, 24, 20, 18],
+   [60, 33, 24, 20, 18], [60, 33, 24, 20, 18], [60, 33, 24, 20, 18, 17],
+   [60, 34, 24, 20, 19, 17], [60, 34, 25, 20, 19, 18]]]
 
 /-- The window the parameters are defined on: the stacking window and the rate range `1..4`
 (`whir_queries`, `whir.rs`; the rate also `lib.rs` and `whir_config.rs`). -/
@@ -200,8 +200,8 @@ namespace LeanVM.Protocol.Compile
 open LeanVM.Parameters
 
 /-- `SECURITY_BITS`: every verifier message's round-by-round error, after its grind, is at most
-`2^-125` (`transcript.rs`). -/
-def securityBits : ℕ := 125
+`2^-128` (`transcript.rs`). -/
+def securityBits : ℕ := 128
 
 /-- `grinding_bits(numerator)`: the grind before a verifier message whose round-by-round error is
 `numerator / |E|`, `|E| = 2^128`, the fewest bits that bring it to `2^-securityBits`: the bit

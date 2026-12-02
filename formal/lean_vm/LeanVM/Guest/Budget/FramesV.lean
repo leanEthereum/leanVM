@@ -89,7 +89,7 @@ theorem wordsA_le_of_cost_v (hfs : FnWithin coreProgram fs fsW) (hal : ∀ g, al
 
 /-- **`logMem_le_of_count`, the frames within the certificates' on functions.** -/
 theorem logMem_le_of_count_v {K : ℕ} {C : Coefs}
-    (hC : Coefs.Above ⟨66, K + 993, 1348, 7336, 96774, 120875, 41297⟩ C) {it : NodeItems}
+    (hC : Coefs.Above ⟨66, K + 993, 1348, 7336, 96774, 120875, 42648⟩ C) {it : NodeItems}
     (hd : it.DeclaredFit) (hrows : ∀ n ∈ it.rows, n ≤ 32) (hB : C.budget it ≤ 2 ^ 24)
     (hfs : FnWithin coreProgram fs fsW) (hal : ∀ g, al g = true → alW g = true)
     (htl : ∀ f, fs (tailKey f) ≤ fs f) {T : Tree} (hv : T.Valid coreProgram rd args rets)

@@ -17,13 +17,14 @@ For a column `col` whose output-lane claims hold against the committed middle st
 (`outClaimsTrueMid`) and whose middle state agrees with twelve rounds of the input at `inst`
 (`midAgree`), the honest prover `hKeccak` sends
 
+* the proof of work before the segment and lane challenges;
 * `committed`, the middle state's value at the challenges (`committedOf`);
 * the twelve layers' messages (`hLayers`, `hLayer`);
 * the outputs' slot rounds (`hSumcheck` on `Fo`) and `word`, the column at `(inst, ρ)`;
 * the inputs' instance and slot rounds (`hSumcheck` on `Fl`, `Fs`) and the `64` slices.
 
 `wins_keccak_spec`: it wins `verifyKeccak` (from a clear sponge, every grind at most
-`grindingBits 46 = 3` bits), and the verifier's result is a list of true column claims and `64`
+`grindingBits 46 = 6` bits), and the verifier's result is a list of true column claims and `64`
 true slice claims.
 -/
 
@@ -43,7 +44,7 @@ noncomputable def hLayers (col : ℕ → K) : List ℕ → KeccakClaim → Scrip
   | [], claim => Script.ret claim
   | d :: ds, claim => hLayer (statesAt (P + 4) col (d + 1)) P claim >>= fun c ↦ hLayers col ds c
 
-theorem wins_layers (hB : 3 ≤ B) (col : ℕ → K) (cs : List Committed) :
+theorem wins_layers (hB : 6 ≤ B) (col : ℕ → K) (cs : List Committed) :
     ∀ (n d : ℕ), d + n = 12 → ∀ claim, ClaimShape P claim →
       ClaimTrue (statesAt (P + 4) col d) P claim →
       Wins B (fun c a g' cs' ↦ a = c ∧ ClaimShape P c ∧
@@ -104,7 +105,8 @@ noncomputable def hOpen (F : List E → E) : Script (List E × E) :=
   hSumcheck 3 F (List.replicate 6 none) [] >>= fun r ↦ Script.ret r
 
 omit P in
-theorem wins_open (F : List E → E) (h : ℕ) (claim : KeccakClaim) (first count : ℕ) (value : E)
+theorem wins_open (hB : 2 ≤ B) (F : List E → E) (h : ℕ) (claim : KeccakClaim) (first count : ℕ)
+    (value : E)
     (hfam : PlainFamily (fun (_ : Unit) acc ↦ F acc) 2 6) (hv : value = F [])
     (cs : List Committed) :
     Wins B (fun a b g' cs' ↦ b.1 = a.1 ∧ a.1.length = 6 ∧
@@ -114,7 +116,7 @@ theorem wins_open (F : List E → E) (h : ℕ) (claim : KeccakClaim) (first coun
   rw [keccakOpen_eq, qkeccakSlotBits_eq, hv, hOpen]
   refine LeanVM.Prover.Wins.bind' (wins_sumcheck (B := B) 3 (by norm_num) F
     (List.replicate 6 none) [] cs
-    (fun m _ ↦ by rw [roundBits_three]; exact Nat.zero_le _)
+    (fun m _ ↦ (roundBits_three_le m).trans hB)
     (fun ext hext ↦ by simpa using (hfam () ext (by simpa using hext)).1)
     (fun ext hext ↦ by
       simp only [List.getElem_replicate, RoundSplit, List.nil_append]
@@ -143,7 +145,7 @@ noncomputable def hInput (col : ℕ → K) (claim : KeccakClaim) (outs : List Co
   Script.ret () >>= fun _ ↦
   Script.ret (outs, y.1 ++ claim.point.take P ++ x.1, slicesOf P col (y.1 ++ claim.point.take P) x.1)
 
-theorem wins_input (col : ℕ → K) (claim : KeccakClaim) (hshape : ClaimShape P claim)
+theorem wins_input (hB : 2 ≤ B) (col : ℕ → K) (claim : KeccakClaim) (hshape : ClaimShape P claim)
     (htrue : ClaimTrue (statesAt (P + 4) col 12) P claim) (outs : List ColumnClaim)
     (cs : List Committed) :
     Wins B (fun res a g' cs' ↦ a = res ∧ res.1 = outs ∧
@@ -154,7 +156,7 @@ theorem wins_input (col : ℕ → K) (claim : KeccakClaim) (hshape : ClaimShape 
   rw [hv]
   refine LeanVM.Prover.Wins.bind' (wins_sumcheck (B := B) 3 (by norm_num) (Fl P col claim)
     (List.replicate 4 none) [] cs
-    (fun m _ ↦ by rw [roundBits_three]; exact Nat.zero_le _)
+    (fun m _ ↦ (roundBits_three_le m).trans hB)
     (fun ext hext ↦ by
       simpa using (Fl_plainFamily P (fun _ : Unit ↦ col) claim () ext (by simpa using hext)).1)
     (fun ext hext ↦ by
@@ -165,7 +167,7 @@ theorem wins_input (col : ℕ → K) (claim : KeccakClaim) (hshape : ClaimShape 
   subst cs₁
   have hy : y.1.length = 4 := by simpa using hl4
   rw [List.nil_append] at hf4
-  refine LeanVM.Prover.Wins.bind' (wins_open (B := B) (Fs P col claim y.1) (P + 4) claim 0
+  refine LeanVM.Prover.Wins.bind' (wins_open hB (Fs P col claim y.1) (P + 4) claim 0
     keccakSegments y.2
     (fun _ acc hacc ↦ Fs_plainFamily P (fun _ : Unit ↦ col) claim y.1 () acc hacc)
     (by rw [hf4, Fl, cubeSum_full _ hy, Fs_nil P col claim hshape hy]) cs) fun x a g₂ cs₂ h₂ ↦ ?_
@@ -197,8 +199,8 @@ theorem wins_input (col : ℕ → K) (claim : KeccakClaim) (hshape : ClaimShape 
 
 /-! ## The whole reduction -/
 
-/-- **The honest Keccak prover**, returning what the verifier returns. -/
-noncomputable def hKeccak (col : ℕ → K) (inst output : List E) :
+/-- **The honest Keccak prover** after its proof of work, returning what the verifier returns. -/
+noncomputable def hKeccakBody (col : ℕ → K) (inst output : List E) :
     Script (List ColumnClaim × List E × List E) :=
   Script.sampleN 1 >>= fun segment ↦
   Script.sampleN 5 >>= fun lanesPt ↦
@@ -211,18 +213,27 @@ noncomputable def hKeccak (col : ℕ → K) (inst output : List E) :
   hInput P col claim [(⟨qkeccak, inst.take 4 ++ inst.drop 4 ++ x.1, Qo (P + 4) col inst x.1⟩ :
     ColumnClaim)]
 
-/-- `gkrProg`, the reduction after its shape check, against the honest prover. -/
-theorem wins_gkrProg (hB : 3 ≤ B) (col : ℕ → K) {inst output : List E}
+/-- **The honest Keccak prover**: the proof of work before the segment and lane challenges, then
+`hKeccakBody`. -/
+noncomputable def hKeccak (col : ℕ → K) (inst output : List E) :
+    Script (List ColumnClaim × List E × List E) :=
+  Script.grindBits (grindingBits (keccakSegmentBits + keccakLaneBits)) >>= fun _ ↦
+  hKeccakBody P col inst output
+
+/-- `gkrProg`, the reduction after its shape check and its grind, against the honest prover,
+from either flag (it starts with a challenge). -/
+theorem wins_gkrProg (hB : 6 ≤ B) (col : ℕ → K) {inst output : List E}
     (hi : inst.length = P + 4) (ho : output.length = 25)
     (hmid : outClaimsTrueMid (P + 4) col inst output) (hagree : midAgree (P + 4) col inst)
-    (cs : List Committed) :
+    (g : Bool) (cs : List Committed) :
     Wins B (fun res a g' cs' ↦ a = res ∧ (∀ c ∈ res.1, colTrue (P + 4) col c) ∧
         slicesTrue (P + 4) col res.2.1 res.2.2 ∧ res.1.length = 1 ∧ g' = false ∧ cs' = cs)
-      (gkrProg (P + 4) inst output) (hKeccak P col inst output) false cs := by
+      (gkrProg (P + 4) inst output) (hKeccakBody P col inst output) g cs := by
   rw [gkrProg, keccakSegmentBits_eq, show keccakLaneBits = 5 from rfl]
-  unfold hKeccak
-  refine LeanVM.Prover.Wins.bind' (Wins.sampleN cs 1) fun seg seg' g₁ cs₁ h₁ ↦ ?_
+  unfold hKeccakBody
+  refine LeanVM.Prover.Wins.bind' (Wins.sampleN_succ g cs 0) fun seg seg' g₁ cs₁ h₁ ↦ ?_
   obtain ⟨rfl, hs, rfl, h₁⟩ := h₁
+  replace hs : seg.length = 1 := hs
   subst cs₁
   refine LeanVM.Prover.Wins.bind' (Wins.sampleN cs 5) fun lanes lanes' g₂ cs₂ h₂ ↦ ?_
   obtain ⟨rfl, hl, rfl, h₂⟩ := h₂
@@ -235,7 +246,8 @@ theorem wins_gkrProg (hB : 3 ≤ B) (col : ℕ → K) {inst output : List E}
     (first_true P col hi hs hl ho hmid hagree)) fun claim claim' g₄ cs₄ h₄ ↦ ?_
   obtain ⟨hcl, hshape', htrue, rfl, h₄⟩ := h₄
   subst cs₄ claim'
-  refine LeanVM.Prover.Wins.bind' (wins_open (B := B) (Fo (P + 4) col inst seg lanes) (P + 4) _ 1
+  refine LeanVM.Prover.Wins.bind' (wins_open (B := B) (by omega) (Fo (P + 4) col inst seg lanes)
+    (P + 4) _ 1
     (keccakSegments - 1) _ (fun _ acc hacc ↦ Fo_plainFamily (P + 4) (fun _ : Unit ↦ col) inst seg
       lanes () acc hacc) (by rw [Fo_nil (P + 4) col inst hs hl, committedOf]) cs)
     fun x a g₅ cs₅ h₅ ↦ ?_
@@ -251,7 +263,8 @@ theorem wins_gkrProg (hB : 3 ≤ B) (col : ℕ → K) {inst output : List E}
   obtain ⟨-, rfl, h₇⟩ := h₇
   subst cs₇
   rw [ha]
-  refine LeanVM.Prover.Wins.mono (fun res u g' cs' hres ↦ ?_) _ _ _ _ (wins_input P col claim
+  refine LeanVM.Prover.Wins.mono (fun res u g' cs' hres ↦ ?_) _ _ _ _ (wins_input (B := B) P
+    (by omega) col claim
     hshape' htrue [(⟨qkeccak, inst.take 4 ++ inst.drop 4 ++ x.1, Qo (P + 4) col inst x.1⟩ :
       ColumnClaim)] cs)
   obtain ⟨hu, hres1, hsl, hg, hcs⟩ := hres
@@ -268,7 +281,7 @@ theorem wins_gkrProg (hB : 3 ≤ B) (col : ℕ → K) {inst output : List E}
 against the committed middle state and whose middle state agrees with twelve rounds of the
 input at `inst`, the honest prover wins `verifyKeccak` from a clear sponge (every check passes, for
 every challenge), and the verifier returns true column claims and `64` true slice claims. -/
-theorem wins_keccak_spec (hB : 3 ≤ B) (col : ℕ → K) {inst output : List E}
+theorem wins_keccak_spec (hB : 6 ≤ B) (col : ℕ → K) {inst output : List E}
     (hi : inst.length = P + 4) (ho : output.length = 25)
     (hmid : outClaimsTrueMid (P + 4) col inst output) (hagree : midAgree (P + 4) col inst)
     (cs : List Committed) :
@@ -277,12 +290,19 @@ theorem wins_keccak_spec (hB : 3 ≤ B) (col : ℕ → K) {inst output : List E}
       (verifyKeccak (P + 4) inst output) (hKeccak P col inst output) false cs := by
   rw [verifyKeccak_eq]
   have hshape : KeccakShape (P + 4) inst output := ⟨hi, ho, by omega⟩
+  have hg : grindingBits (keccakSegmentBits + keccakLaneBits) ≤ B :=
+    grindingBits_segmentLane.le.trans (by omega)
   have h := LeanVM.Prover.Wins.bind (t := fun _ ↦ hKeccak P col inst output)
-    (f := fun _ ↦ gkrProg (P + 4) inst output)
+    (f := fun _ ↦ VerifierProgram.grindProofOfWork
+      (grindingBits (keccakSegmentBits + keccakLaneBits)) >>= fun _ ↦ gkrProg (P + 4) inst output)
     (fun _ _ g₀ cs₀ h₀ ↦ by
       obtain ⟨-, rfl, h₀⟩ := h₀
       subst cs₀
-      exact wins_gkrProg P hB col hi ho hmid hagree cs) _ _ _ _ (Wins.require hshape false cs)
+      unfold hKeccak VerifierProgram.grindProofOfWork Script.grindBits
+      split_ifs
+      · exact wins_gkrProg P hB col hi ho hmid hagree false cs
+      · exact Wins.grind hg (wins_gkrProg P hB col hi ho hmid hagree true cs))
+    _ _ _ _ (Wins.require hshape false cs)
   exact h
 
 end LeanVM.Prover.Complete.Keccak

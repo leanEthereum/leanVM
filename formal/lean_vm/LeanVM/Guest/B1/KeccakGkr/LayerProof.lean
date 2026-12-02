@@ -19,7 +19,8 @@ import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
 
 `layer_sound`: a specialization whose body is `layerT first`, given `WeightOk first (layOff first)`
 (the weight section computes the claim's weights against the local point's equality weights) and
-`grind_check`'s meaning at `3` bits on the window table, meets `MeaningKeccakLayer first`: its
+`grind_check`'s meaning at `6`, `2` and `1` bits on the window table, meets
+`MeaningKeccakLayer first`: its
 sections give the facts `LayerW` collects, and `layer_of_w` turns them into the meaning.
 `weightOk_one`: the first claim's weight section.
 -/
@@ -54,7 +55,7 @@ theorem weightOk_one (o : ℕ) : WeightOk 1 o := by
   rw [← loadHolds_unique hl3 hlp] at hlanes
   obtain ⟨hv, hn⟩ := lanesEqT_holds (fl := locPt.drop 6) hf hlanes hlen hloc hlocL h
   refine ⟨?_, hn⟩
-  rw [show weightVal 1 o = o + 1241 + 109 by simp [weightVal], hv, hw,
+  rw [show weightVal 1 o = o + 1956 + 109 by simp [weightVal], hv, hw,
     firstWeight_eq locPt lanes hlocL]
 
 theorem fsNext_load {cur : V} {off b : ℕ} {next : Prop} {kret : List E → Prop} {C : CallRel}
@@ -69,7 +70,7 @@ theorem layer_sound {first : ℕ} (hf : first < 2) (hW : WeightOk first (layOff 
     (hparams : fn.params = [.n (valf% «keccak_layer» "fs0"), .n (valf% «keccak_layer» "fs1"), .n (valf% «keccak_layer» "fs2"), .n (valf% «keccak_layer» "fs3"), .n (valf% «keccak_layer» "fs4"), .n (valf% «keccak_layer» "p0"), .n (valf% «keccak_layer» "p1"), .n (valf% «keccak_layer» "cursor@1"), .n (valf% «keccak_layer» "y_g"), .n (valf% «keccak_layer» "step_g"), .n (valf% «keccak_layer» "rem_g"),
       .n (valf% «keccak_layer» "claim"), .n (valf% «keccak_layer» "out"), .n (valf% «keccak_layer» "iota"), .n (valf% «keccak_layer» "tabs")])
     (rd : Reader)
-    (hgr : GcSoundOn rd 3)
+    (hgr : GcSoundOn rd 6) (hgr2 : GcSoundOn rd 2) (hgr1 : GcSoundOn rd 1)
     (args rets : List E) (h : coreProgram.Rel rd (layerName first) args rets) :
     MeaningKeccakLayer first rd args rets := by
   obtain ⟨σ, hpar, hb⟩ := (rel_iff_sem hfind args rets).mp h
@@ -115,8 +116,8 @@ theorem layer_sound {first : ℕ} (hf : first < 2) (hW : WeightOk first (layOff 
   replace hb := packT_holds hb
   obtain ⟨hpp, ⟨j1, hj1, hsgj, hc1⟩, ⟨j2, hj2, hrgj, hc2⟩, hcopy, hb⟩ := hb
   -- the local rounds
-  replace hb := localRounds_run (cap := (cap5 (o + 804)).map σ) rfl 11 (by omega) hb
-  obtain ⟨⟨msgs, hmL, hmR, hlocR, hvR, hcapR⟩, hb⟩ := hb
+  replace hb := localRounds_run (cap := (cap5 (o + 804)).map σ) hgr2 htabs rfl 11 (by omega) hb
+  obtain ⟨⟨msgs, hmL, hmR, hmG, hlocR, hvR, hcapR⟩, hb⟩ := hb
   simp only [Nat.reduceAdd, Nat.reduceMul, Nat.reduceSub, Nat.add_assoc] at hvR hcapR
   -- `t`
   rw [tReadsT, holdsList_append, holdsList_append] at hb
@@ -148,12 +149,12 @@ theorem layer_sound {first : ℕ} (hf : first < 2) (hW : WeightOk first (layOff 
   -- the tail
   generalize weightEnd first o = WE at hb
   generalize weightVal first o = WV at hb hwv
-  replace hb := tailT_holds hlocL hlocR hf' p1 p2 p3 hb
-  obtain ⟨hfinal, hbeta, hout0, hout2, hout4, hout3, hlanes, hout5, hflips, hret⟩ := hb
+  replace hb := tailT_holds hlocL hlocR hf' p1 p2 p3 hgr1 htabs hb
+  obtain ⟨hfinal, hnb, hbetaG, hbeta, hout0, hout2, hout4, hout3, hlanes, hout5, hflips, hret⟩ := hb
   have hk625 : σ (.n (o + 687)) = sumE (keccakInstanceWeights (σ (.n (p + 531)))) := by
     rw [hpo, show p + 1 + 687 = p + 688 by omega]
     exact loadHolds_unique hkap hkapOut
-  have W : LayerW first rd (σ (.n (valf% «keccak_layer» "fs0"))) (σ (.n (valf% «keccak_layer» "fs1"))) (σ (.n (valf% «keccak_layer» "fs2"))) (σ (.n (valf% «keccak_layer» "fs3"))) (σ (.n (valf% «keccak_layer» "fs4"))) (σ (.n (valf% «keccak_layer» "cursor@1")))
+  let W : LayerW first rd (σ (.n (valf% «keccak_layer» "fs0"))) (σ (.n (valf% «keccak_layer» "fs1"))) (σ (.n (valf% «keccak_layer» "fs2"))) (σ (.n (valf% «keccak_layer» "fs3"))) (σ (.n (valf% «keccak_layer» "fs4"))) (σ (.n (valf% «keccak_layer» "cursor@1")))
       (σ (.n (valf% «keccak_layer» "step_g"))) (σ (.n (valf% «keccak_layer» "rem_g"))) (σ (.n (valf% «keccak_layer» "claim"))) (σ (.n (valf% «keccak_layer» "out"))) (σ (.n (valf% «keccak_layer» "iota"))) rets c w :=
     { prod := prod
       hprodL := hprodL
@@ -199,15 +200,16 @@ theorem layer_sound {first : ℕ} (hf : first < 2) (hW : WeightOk first (layOff 
       msgs := msgs
       hmsgsL := hmL
       hmsgs := hmR
+      hlocG := hmG
       loc := σ (.n (o + 809))
       locPt := locPt
-      vR := σ (.n (o + 1161))
-      capR := (cap5 (o + 1149)).map σ
+      vR := σ (.n (o + 1876))
+      capR := (cap5 (o + 1800)).map σ
       hlocal := Prod.ext (Prod.ext hlp hvR) hcapR
       hloc := hlocR
-      t0 := σ (.n (o + 1162))
-      t1 := σ (.n (o + 1165))
-      t2 := σ (.n (o + 1168))
+      t0 := σ (.n (o + 1877))
+      t1 := σ (.n (o + 1880))
+      t2 := σ (.n (o + 1883))
       ht := by
         rw [readsAt_gen_pow_mul]
         intro k hk
@@ -217,20 +219,23 @@ theorem layer_sound {first : ℕ} (hf : first < 2) (hW : WeightOk first (layOff 
         · exact lt1
         · exact lt2
       hfin := by rw [← hk625, ← hwv]; exact hfinal
-      beta := σ (.n (WE + 8))
-      capB := (cap5 (WE + 16)).map σ
+      nb := σ (.n (WE + 6))
+      hnb := hnb
+      hbetaG := hbetaG
+      beta := σ (.n (WE + 9))
+      capB := (cap5 (WE + 17)).map σ
       hbeta := hbeta
       hout0 := hout0
       hout2 := by rw [show p + 782 = o + 781 by omega]; exact hout2
       hout4 := hout4
-      lo := σ (.n (WE + 25))
+      lo := σ (.n (WE + 90))
       fl := σ (.n (topV WE + 3))
       hout3 := hout3
       hlanes := hlanes
       hout5 := hout5
       hflips := hflips
       hrets := hret.symm }
-  exact layer_of_w hf hy32 hsg hrg hcr hiota W
+  exact layer_of_w hf hy32 hsg hrg hcr hiota W hgr2 htabs
 
 end
 end LeanVM.Guest.B1.VerifySub

@@ -44,29 +44,29 @@ packed moves and sum-check rounds run as the Statement's, on Lean's three axioms
 #guard_msgs in
 #print axioms LeanVM.Guest.B1.Link.link_terminal_sound
 
-/-- info: 'LeanVM.Guest.B1.Link.link_rounds_L1_L0_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.Link.link_rounds_L1_L1_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.Link.link_rounds_L1_L0_sound
+#print axioms LeanVM.Guest.B1.Link.link_rounds_L1_L1_sound
 
-/-- info: 'LeanVM.Guest.B1.Link.link_rounds_L6_L0_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.Link.link_rounds_L6_L3_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.Link.link_rounds_L6_L0_sound
+#print axioms LeanVM.Guest.B1.Link.link_rounds_L6_L3_sound
 
-/-- info: 'LeanVM.Guest.B1.Link.link_rounds_L7_L0_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.Link.link_rounds_L7_L3_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.Link.link_rounds_L7_L0_sound
+#print axioms LeanVM.Guest.B1.Link.link_rounds_L7_L3_sound
 
-/-- info: 'LeanVM.Guest.B1.Link.link_rounds_L8_L1_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.Link.link_rounds_L8_L4_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.Link.link_rounds_L8_L1_sound
+#print axioms LeanVM.Guest.B1.Link.link_rounds_L8_L4_sound
 
-/-- info: 'LeanVM.Guest.B1.Link.link_rounds_L9_L1_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.Link.link_rounds_L9_L4_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.Link.link_rounds_L9_L1_sound
+#print axioms LeanVM.Guest.B1.Link.link_rounds_L9_L4_sound
 
-/-- info: 'LeanVM.Guest.B1.Link.link_rounds_L10_L1_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.Link.link_rounds_L10_L4_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.Link.link_rounds_L10_L1_sound
+#print axioms LeanVM.Guest.B1.Link.link_rounds_L10_L4_sound
 
 /-- info: 'LeanVM.Guest.B1.Link.link_row_side_L6_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

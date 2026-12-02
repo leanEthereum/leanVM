@@ -94,7 +94,8 @@ theorem kec_ok0 : (List.range' 0 400).all kecI = true := by decide +kernel
 theorem kec_ok1 : (List.range' 400 400).all kecI = true := by decide +kernel
 theorem kec_ok2 : (List.range' 800 400).all kecI = true := by decide +kernel
 theorem kec_ok3 : (List.range' 1200 400).all kecI = true := by decide +kernel
-theorem kec_len : coreProgram.length ≤ 1600 := by rw [coreProgram_length]; decide
+theorem kec_ok4 : (List.range' 1600 400).all kecI = true := by decide +kernel
+theorem kec_len : coreProgram.length ≤ 2000 := by rw [coreProgram_length]; decide
 
 theorem kec_ok {i : ℕ} (hi : i < coreProgram.length) : kecI i = true := by
   have := kec_len
@@ -106,7 +107,9 @@ theorem kec_ok {i : ℕ} (hi : i < coreProgram.length) : kecI i = true := by
   · exact hm 400 h (by omega) kec_ok1
   rcases Nat.lt_or_ge i 1200 with h'' | h''
   · exact hm 800 h' (by omega) kec_ok2
+  rcases Nat.lt_or_ge i 1600 with h''' | h'''
   · exact hm 1200 h'' (by omega) kec_ok3
+  · exact hm 1600 h''' (by omega) kec_ok4
 
 /-- **A function whose code holds a `KECCAK` is aligned**, at an alignment whose code is the
 compiled functions'. -/

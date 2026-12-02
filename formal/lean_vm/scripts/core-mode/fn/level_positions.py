@@ -104,5 +104,7 @@ def _loop(d, c):
 
 # and `(14, 2)`, whose bus era contract gave each query `9` windows (Hotwire's give it `4`)
 NEW = [(9, 3), (10, 4), (11, 5), (14, 8), (14, 2)]
+from fnrules import unwritten_shapes as _unwritten
+NEW = sorted(set(NEW) | set(_unwritten('level_positions').values()))
 CONTRACTS.update({'level_positions__L%d_L%d' % dc: _body(*dc) for dc in NEW})
 CONTRACTS.update({'level_positions__L%d_L%d_loop0' % dc: _loop(*dc) for dc in NEW})

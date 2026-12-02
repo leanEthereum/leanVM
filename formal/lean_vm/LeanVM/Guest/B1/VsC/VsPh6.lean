@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.VsC.VsPh5
 /-!
 # `wC`'s windows `7 ..< 9`
 
-`vsC_w7` (statements `488 ..< 574`): the opening message's grind `gcInlineOT 2 581 178 (.n 574) (.n 4)` (`vsC7_eq`, by
+`vsC_w7` (statements `488 ..< 574`): the opening message's grind `gcInlineOT 5 581 178 (.n 574) (.n 4)` (`vsC7_eq`, by
 the kernel; its atoms by `gcO_atoms`), then the link's packing word `f4` read from the shape's buffer (`.n 9`'s word
 `3`), `f4^8 / (g^n·c·g^w·g^chunkCount)` one of `1, 2, …, 128` (the product of its eight sums is `0`), the opening's
 first word stored at `.n 10`, and the stream cursor `.n 10·g`. `vsC_w8` (statement `574`): `squeeze_packed`, at a
@@ -26,8 +26,8 @@ open LeanVM.Prover.Exec (allocBase)
 
 @[expose] public section
 
-/-- Statements `488 ..< 537`: the opening's grind, `grind_check(.n 574, g_squares·g^178, 2)` from `.n 581`. -/
-def vsOpG : List Stmt := gcInlineOT 2 581 178 (.n 574) (.n 4)
+/-- Statements `488 ..< 537`: the opening's grind, `grind_check(.n 574, g_squares·g^178, 5)` from `.n 581`. -/
+def vsOpG : List Stmt := gcInlineOT 5 581 178 (.n 574) (.n 4)
 
 /-- The packing check's constant. -/
 abbrev pkC : E := word 452984832 0
@@ -65,7 +65,7 @@ theorem vsC_w8_eq : vsC_w8 = .call vsC8s := by rw [vsC_w8, headD_of_take_one vsC
 
 set_option maxRecDepth 200000 in
 /-- No store into the opening grind's values. -/
-theorem vsOp_noStore : (storesOf 482 vsC).all (fun a => !loadInto 581 (581 + (gcLen 2 - 2)) a) = true := by
+theorem vsOp_noStore : (storesOf 482 vsC).all (fun a => !loadInto 581 (581 + (gcLen 5 - 2)) a) = true := by
   decide +kernel
 
 set_option maxRecDepth 200000 in
@@ -103,7 +103,7 @@ theorem vsPh6_wins (hk : 11 ≤ k) (ha : args.length = 6) {st : St} {K : St → 
     {qt b9 b10 n wd cc jj : ℕ} {f4 : E} {sh : List E}
     (h4 : vsVal rd0 w args (.n 4) = ptrAt qt) (hl0 : LowDef k rd0) (rt : ExpWinTab rd0 (ptrAt qt))
     (hPt : ∀ rd, Pre rd → ExpWinTab rd (ptrAt qt)) (hRq : ∀ j < 2 ^ 11, R (qt + (j + 178)))
-    (hwin : ∀ j ≤ gcW 2, w (581 + j) = gcWin 2 (w 574) j) (hlow : ((w 574).limb 0).lane.toNat % 2 ^ 2 = 0)
+    (hwin : ∀ j ≤ gcW 5, w (581 + j) = gcWin 5 (w 574) j) (hlow : ((w 574).limb 0).lane.toNat % 2 ^ 5 = 0)
     (h9 : vsVal rd0 w args (.n 9) = ptrAt b9) (hsh : 3 < sh.length) (hf4 : sh[3] = f4)
     (r9 : ReadsAt rd0 (ptrAt b9) sh) (hO9 : ∀ rd, st.O rd → ReadsAt rd (ptrAt b9) sh) (hOwn9 : Own (b9 + 3))
     (h408 : vsVal rd0 w args (.n 408) = gen ^ n) (h409 : vsVal rd0 w args (.n 409) = gen ^ wd)
@@ -133,10 +133,10 @@ theorem vsPh6_wins (hk : 11 ≤ k) (ha : args.length = 6) {st : St} {K : St → 
   -- the grind
   have wt : ∀ rd, ExpWinTab rd (ptrAt qt) → WinTabs rd (σ (.n 4) * gen ^ 178) := fun rd h n hn => by
     rw [h4, loadHolds_mul_gen_pow]; exact h n hn
-  have hS : ∀ a ∈ storesOf 482 vsC, loadInto 581 (581 + (gcLen 2 - 2)) a = false := fun a h => by
+  have hS : ∀ a ∈ storesOf 482 vsC, loadInto 581 (581 + (gcLen 5 - 2)) a = false := fun a h => by
     have := List.all_eq_true.mp vsOp_noStore a h
     simpa using this
-  have gG := gcO_atoms (k := k) (b := 2) (o := 581) (off := 178) (wv := .n 574) (tabs := .n 4) hk (by decide)
+  have gG := gcO_atoms (k := k) (b := 5) (o := 581) (off := 178) (wv := .n 574) (tabs := .n 4) hk (by decide)
     (by show 574 < 581; omega) (by show 4 < 581; omega) hgG hS hl0 (wt rd0 rt) (by rw [e574]; exact hwin)
     (by rw [e574]; exact hlow)
   -- the packing check

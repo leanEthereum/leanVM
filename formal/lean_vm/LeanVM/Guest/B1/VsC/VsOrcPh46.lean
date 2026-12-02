@@ -350,7 +350,7 @@ theorem ph4to6S (al : String → Bool) : Ph4to6S al := by
   refine ⟨x.qt, x.base 3, x.base 4, hMax x.lay, widthOf x.lay, chunkCount (widthOf x.lay), jj, x.f4,
     [gen ^ hMax x.lay, gen ^ widthOf x.lay, flagOf x.lay, x.f4], _, _, _, _, _, B2C.fs "squeeze_packed", x.ec 6,
     ⟨vsVal_param ha (i := 4) (by norm_num), VsCtx.lowDef_rd0 (x := x) 17, (vsPreA_exp (x.pre_rd0F hx)).2,
-      fun rd h => (vsPreA_exp h).2, hRq, fun j hj => (win.2.1 j hj).trans (congrArg (fun v => gcWin 2 v j) e574), F.hlow6,
+      fun rd h => (vsPreA_exp h).2, hRq, fun j hj => (win.2.1 j hj).trans (congrArg (fun v => gcWin 5 v j) e574), F.hlow6,
       alloc (j := 3) (n := 4) (by norm_num) rfl (by simp [vsW0, vsW0a]), by simp, rfl,
       by have := x.reads_rd0 hx (j := 3) (by simp); rwa [hb1.front.b3] at this,
       fun rd ho => by have := hWo (j := 3) (by norm_num) (by norm_num) hb.hO ho.1; rwa [hb1.front.b3] at this,

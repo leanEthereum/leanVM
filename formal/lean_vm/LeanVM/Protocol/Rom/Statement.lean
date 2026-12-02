@@ -39,7 +39,7 @@ the adversary's queries, as they stood when the adversary output its proof (`exp
   probability at most `ε Q`.
 * `extractorAS`: the agreement-set extractor (`Relation.extractAS`) on the adversary's cached
   answers, and `soundnessErrorAS`, its error: the random-oracle theorem's
-  `(Q + V) · (2^-125 + 5 (Q + V) / 2^256)` at `V = leanVmQueryBound`, a fresh hit of the final
+  `(Q + V) · (2^-128 + 5 (Q + V) / 2^256)` at `V = leanVmQueryBound`, a fresh hit of the final
   query's proof of work (`2^-127`, once), and a fresh hash answer of the verifier that is a root
   the replay reads (`romRootCap · 2^-256` per verifier query). `knowledgeSoundnessRomAS`, the
   statement `KnowledgeSoundnessRom extractorAS soundnessErrorAS`, is the random-oracle step.
@@ -131,7 +131,7 @@ and a fresh hash answer of the verifier that is a root the replay reads (`romRoo
 verifier query). -/
 noncomputable def soundnessErrorAS (Q : ℕ) : ℝ≥0∞ :=
   ((Q + leanVmQueryBound : ℕ) : ℝ≥0∞) *
-      ((2 : ℝ≥0∞)⁻¹ ^ 125 + ((5 * (Q + leanVmQueryBound) : ℕ) : ℝ≥0∞) / 2 ^ 256) +
+      ((2 : ℝ≥0∞)⁻¹ ^ 128 + ((5 * (Q + leanVmQueryBound) : ℕ) : ℝ≥0∞) / 2 ^ 256) +
     (2 : ℝ≥0∞)⁻¹ ^ 127 + (leanVmQueryBound : ℝ≥0∞) * (romRootCap * (2 ^ 256 : ℝ≥0∞)⁻¹)
 
 end

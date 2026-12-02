@@ -3,7 +3,7 @@
 
   The batching in the random-oracle model: the batching program, with Keccak-256 and
   Keccak-f[1600] independent random oracles, accepts children with a false claim with probability
-  at most the number of queries times `max(2M + 2, 16) · 2^-131` plus the oracles' collision terms.
+  at most the number of queries times `max(2M + 2, 64) · 2^-134` plus the oracles' collision terms.
 -/
 
 module
@@ -33,7 +33,7 @@ together outputs a proof; the probability that the batching program, Keccak-256 
 Keccak-f[1600] random oracles, accepts while the proof's stream begins with the count and the
 cells of fewer than `M` children of the split program's shapes one of whose claims is false
 (`SomeChildClaimFalse`) is at most `(QA + QV) · (batchε M + 5 (QA + QV) / 2^256)`, `QV` the
-program's query bound (`batchingQueryBound`), `batchε M = max(2M + 2, 16) · 2^-131`.
+program's query bound (`batchingQueryBound`), `batchε M = max(2M + 2, 64) · 2^-134`.
 -/
 
 namespace LeanVM.Guest.Batch
@@ -100,8 +100,9 @@ theorem noPacked_grind (b : ℕ) : (VerifierProgram.grindProofOfWork b).NoPacked
 theorem noPacked_roundsProg : ∀ (k : ℕ) (claim : E), (sumcheckRoundsProgram claim k).NoPacked
   | 0, _ => trivial
   | k + 1, _ => by
-    rw [sumcheckRoundsProgram_succ]
-    exact fun _ ↦ fun _ ↦ fun _ ↦ (noPacked_roundsProg k _).bind fun _ ↦ trivial
+    rw [sumcheckRoundsProgram_succ, ← grindRound_eq]
+    exact fun _ ↦ fun _ ↦ (noPacked_grind _).bind fun _ ↦ fun _ ↦
+      (noPacked_roundsProg k _).bind fun _ ↦ trivial
 
 theorem noPacked_readChild (bytecode : List K) : (readChild bytecode).NoPacked := by
   unfold readChild
@@ -237,9 +238,11 @@ abbrev BMoves {α : Type} (p : VerifierProgram α) : Prop :=
 theorem movesOK_roundsProg : ∀ (k : ℕ) (claim : E), BMoves (sumcheckRoundsProgram claim k)
   | 0, _ => trivial
   | k + 1, _ => by
-    rw [sumcheckRoundsProgram_succ]
+    rw [sumcheckRoundsProgram_succ, ← grindRound_eq]
     exact Moves.seq' Moves.readE fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
-      Moves.seq' Moves.sampleE fun _ _ ↦ Moves.seq' (movesOK_roundsProg k _) fun _ _ ↦ trivial
+      Moves.seq (Moves.grindP fun _ ↦ by decide)
+        (fun _ _ ↦ Moves.seq' Moves.sampleE fun _ _ ↦ Moves.seq' (movesOK_roundsProg k _) fun _ _ ↦ trivial)
+        (fun _ _ _ ↦ Moves.startsSample_sampleChallenge _)
 
 theorem movesOK_require (q : Prop) (inst : Decidable q) : BMoves (@VerifierProgram.require q inst) :=
   (Moves.require q).mono (fun _ h ↦ h) id (fun _ _ ↦ trivial) fun _ h ↦ h
@@ -464,20 +467,21 @@ theorem costs_readChildren (bytecode : List K) :
     show (c :: cs).length = n + 1
     simp [hcs]
 
-theorem costs_roundsProg : ∀ (k : ℕ) (claim : E), Costs 0 (sumcheckRoundsProgram claim k) (6 * k) fun _ ↦ True
+theorem costs_roundsProg : ∀ (k : ℕ) (claim : E), Costs 0 (sumcheckRoundsProgram claim k) (11 * k) fun _ ↦ True
   | 0, _ => trivial
   | k + 1, _ => by
-    rw [sumcheckRoundsProgram_succ]
+    rw [sumcheckRoundsProgram_succ, ← grindRound_eq]
     refine Costs.seq Costs.readE (fun _ _ ↦ ?_) (by omega)
     refine Costs.seq Costs.readE (fun _ _ ↦ ?_) (by omega)
+    refine Costs.seq (Costs.grindP _) (fun _ _ ↦ ?_) (by omega)
     refine Costs.seq Costs.sampleE (fun _ _ ↦ ?_) (by omega)
     exact Costs.seq (costs_roundsProg k _) (fun _ _ ↦ trivial) (by omega)
 
 /-- The batching after its children costs `5` for the proof of work, `4` for `λ`, `4` per column
-challenge, `6` per round, and the final read. -/
+challenge, `11` per round (two reads, its proof of work, its challenge), and the final read. -/
 theorem costs_batchRest (bytecode : List K) (cs : List ChildClaims) :
     CostLE 0 (batchingAfterChildren (DeferredBytecodeClaim.HoldsWithShape bytecode) bytecode cs)
-      (5 + 4 + 4 * splitLog + 6 * deferredVariableCount bytecode + 1) := by
+      (5 + 4 + 4 * splitLog + 11 * deferredVariableCount bytecode + 1) := by
   unfold batchingAfterChildren
   refine Costs.seq (Costs.grindP _) (fun _ _ ↦ ?_) (by omega)
   refine Costs.seq Costs.sampleE (fun _ _ ↦ ?_) (by omega)
@@ -492,7 +496,7 @@ theorem costs_batchAny (M : ℕ) (bytecode : List K) :
     CostLE 0 (boundedBatchingProgram M bytecode)
       (rateScalars + (M * (childWordCount bytecode +
         zerosToWholeRate (childWordCount bytecode)) + 5 + 4 + 4 * splitLog +
-          6 * deferredVariableCount bytecode + 1)) :=
+          11 * deferredVariableCount bytecode + 1)) :=
   Costs.bind (costs_readCount M) fun n hn ↦
     (Costs.bind (costs_readChildren _ n) fun cs _ ↦ costs_batchRest bytecode cs).mono
       (by nlinarith) fun _ h ↦ h

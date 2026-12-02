@@ -140,9 +140,10 @@ pub fn file() -> File {
     let msgs = hint("bc_sumcheck_msgs");
     let star = hint("bc_star_hint");
     assert_eq!(star.len(), 1);
-    // The batching challenge's grind nonce, then each round's `(g1, g_inf)`: a degree-two round grinds nothing.
-    assert!(BATCH_LAM_GRIND_BITS > 0 && fiat_shamir_prover::grinding_bits(2) == 0);
-    assert_eq!(msgs.len(), 1 + 2 * kbcv);
+    // The batching challenge's grind nonce, then each round's `(g1, g_inf)` and its nonce, if a degree-two round grinds.
+    assert!(BATCH_LAM_GRIND_BITS > 0);
+    let round_words = 2 + usize::from(fiat_shamir_prover::grinding_bits(2) > 0);
+    assert_eq!(msgs.len(), 1 + round_words * kbcv);
     let (nonce, msgs) = (msgs[0], &msgs[1..]);
 
     let mut out = format!(
@@ -227,7 +228,11 @@ pub fn file() -> File {
         list(vertices.iter().map(|(k, values)| format!("({k}, {})", es(values))).collect())
     )
     .unwrap();
-    let rounds: Vec<String> = msgs.chunks(2).map(|p| format!("({}, {})", e(p[0]), e(p[1]))).collect();
+    // A round that grinds nothing sends no nonce; `BatchingHints` then holds a zero the stream does not carry.
+    let rounds: Vec<String> = msgs
+        .chunks(round_words)
+        .map(|p| format!("({}, {}, {})", e(p[0]), e(p[1]), p.get(2).map_or_else(|| e(F128::ZERO), |&n| e(n))))
+        .collect();
     writeln!(
         out,
         "/-- The Rust's batching hints (`bc_sumcheck_msgs`, `bc_star_hint`). -/\ndef hints : BatchingHints where\n  lambdaGrindNonce := {}\n  sumcheckMessages :=\n  {}\n  finalBytecodeValue := {}\n",

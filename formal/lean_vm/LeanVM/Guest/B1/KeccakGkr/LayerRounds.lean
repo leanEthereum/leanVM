@@ -16,13 +16,14 @@ import LeanVM.Guest.CoreRef
 # `layer_rounds`
 
 `layer_rounds(fs0..fs4, cursor, run, prev_point, point, tabs, n)` (G) copies the capacity, runs `n`
-rounds and returns the last capacity, the cursor `·g^(2n)` and the normalized claim. Round `q`
-(`lrRound q`, the template `packRoundT`): the coordinate `prev_point[q]`, `g₁`, `g₂` at the cursor's
-words `2q`, `2q + 1`, the squeeze from the capacity with four zero rate cells (set in round `0`), the
-challenge stored at `point[q]`, the claim `claim + (r + c)·g₁ + (r + c²)·g₂` (`eqRound`). Every grind
-is of `0` bits (`ROUND3_GRIND_BITS`): `tabs` is never read. `layer_rounds__L{n}`'s body is `lrBody n`
-by kernel evaluation (`stmtsEqb_sound`), and computes `packRunF` of the coordinates and the
-messages (`MeaningLayerRounds`, `lr_sound`, `layer_rounds_sound`).
+rounds and returns the last capacity, the cursor `·g^(3n)` and the normalized claim. Round `q`
+(`lrRound q`, the template `packRoundT`, from the value `23 + 96q`): the coordinate
+`prev_point[q]`, `g₁`, `g₂` and the nonce at the cursor's words `3q`, `3q + 1`, `3q + 2`, the grind
+of `ROUND3_GRIND_BITS = grindBits3 = 2` bits from the capacity with two zero rate cells (its
+`grind_check` reading the window table `tabs`), the challenge stored at `point[q]`, the claim
+`claim + (r + c)·g₁ + (r + c²)·g₂` (`eqRound`). `layer_rounds__L{n}`'s body is `lrBody n` by
+kernel evaluation (`stmtsEqb_sound`), and computes `packRunF` of the coordinates and the messages,
+its grinds passing (`MeaningLayerRounds`, `lr_sound`, `layer_rounds_sound`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -34,53 +35,48 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-! ## The meaning -/
 
-/-- **`layer_rounds(fs0..fs4, cursor, run, prev_point, point, tabs, n)`**: the `n` coordinates `rs`
-at `prev_point` and the `2n` stream words at the cursor, the rounds' `(g₁, g₂)`, run `packRunF`
-from the claim `run` (`v`) on the capacity; the challenges are at `point`, and the function returns the
-final capacity, the cursor `·g^(2n)` and the final claim. -/
+/-- **`layer_rounds(fs0..fs4, cursor, run, prev_point, point, tabs, n)`**: on the window table
+`tabs`, the `n` coordinates `rs` at `prev_point` and the `3n` stream words at the cursor, the
+rounds' `(g₁, g₂, n)`, run `packRunF` from the claim `run` (`v`) on the capacity, every grind
+passing; the challenges are at `point`, and the function returns the final capacity, the cursor
+`·g^(3n)` and the final claim. -/
 def MeaningLayerRounds (n : ℕ) (rd : Reader) : List E → List E → Prop
-  | [f0, f1, f2, f3, f4, cur, v, pp, pt, _tabs], rets =>
-      ∃ (rs : List E) (ms : List (E × E)), rs.length = n ∧ ms.length = n ∧ ReadsAt rd pp rs ∧
-        ReadsAt rd cur (ms.flatMap fun m ↦ [m.1, m.2]) ∧
+  | [f0, f1, f2, f3, f4, cur, v, pp, pt, tabs], rets =>
+      WinTabs rd tabs →
+      ∃ (rs : List E) (ms : List (E × E × E)), rs.length = n ∧ ms.length = n ∧ ReadsAt rd pp rs ∧
+        ReadsAt rd cur (ms.flatMap fun m ↦ [m.1, m.2.1, m.2.2]) ∧
+        GrindsOk grindBits3 (grinds2 ms) ⟨[f0, f1, f2, f3, f4], []⟩ ∧
         ReadsAt rd pt (packRunF rs ms v ⟨[f0, f1, f2, f3, f4], []⟩).1.2 ∧
         (packRunF rs ms v ⟨[f0, f1, f2, f3, f4], []⟩).2.pend = [] ∧
         rets = (packRunF rs ms v ⟨[f0, f1, f2, f3, f4], []⟩).2.cap ++
-          [cur * gen ^ (2 * n), (packRunF rs ms v ⟨[f0, f1, f2, f3, f4], []⟩).1.1]
+          [cur * gen ^ (3 * n), (packRunF rs ms v ⟨[f0, f1, f2, f3, f4], []⟩).1.1]
   | _, _ => False
 
 /-! ## The template -/
 
 /-- Round `q`'s permutation outputs (the challenge first). -/
-def lrC (q : ℕ) : ℕ := 35 + 27 * q
+def lrC (q : ℕ) : ℕ := 35 + 96 * q
 
 /-- Round `q`'s first value, its coordinate. -/
-def lrB (q : ℕ) : ℕ := if q = 0 then 23 else 28 + 27 * q
+def lrB (q : ℕ) : ℕ := 23 + 96 * q
 
 /-- The capacity cells round `q` reads. -/
 def lrCap (q : ℕ) : List V := if q = 0 then cap5 18 else cap5 (lrC (q - 1) + 8)
 
 /-- The claim round `q` reads. -/
-def lrCl (q : ℕ) : V := if q = 0 then .n 6 else .n (lrC (q - 1) + 19)
-
-/-- The four zero rate cells. -/
-def lrZs : List V := [.n 31, .n 32, .n 33, .n 34]
-
-/-- The constants round `0` sets: a one, and the zero rate cells. -/
-def lrPre (q : ℕ) : List Stmt :=
-  if q = 0 then
-    [.atom (.const (.n 30) (word 1 0)), .atom (.const (.n 31) (word 0 0)),
-      .atom (.const (.n 32) (word 0 0)), .atom (.const (.n 33) (word 0 0)),
-      .atom (.const (.n 34) (word 0 0))]
-  else []
+def lrCl (q : ℕ) : V := if q = 0 then .n 6 else .n (lrC (q - 1) + 83)
 
 /-- Round `q`. -/
 def lrRound (q : ℕ) : List Stmt :=
-  packRoundT (.n 7) (.n 5) (.n 8) q (lrB q) (lrC q) (lrPre q) lrZs (lrCap q) (lrCl q)
+  packRoundT (.n 7) (.n 5) (.n 8) (.n 9) q (lrB q) (lrC q) (lrCap q) (lrCl q)
 
 /-- The head: the rate buffer's eight zeros, the capacity copied. -/
 def lrHead : List Stmt :=
   ((List.range 8).map fun k ↦ .atom (.const (.n (10 + k)) (word 0 0))) ++
     ((List.range 5).map fun k ↦ .atom (.copy (.n (18 + k)) (.n k)))
+
+/-- The first value after the rounds. -/
+def lrT (n : ℕ) : ℕ := lrC (n - 1) + 84
 
 /-- The tail: the capacity, the cursor and the claim copied for the return. -/
 def lrTail (n : ℕ) : List Stmt :=
@@ -88,17 +84,16 @@ def lrTail (n : ℕ) : List Stmt :=
     ((List.range 5).map fun k ↦ .atom (.copy (.n (23 + k)) (.n (18 + k)))) ++
       [.atom (.copy (.n 28) (.n 5)), .atom (.copy (.n 29) (.n 6))]
   else
-    ((List.range 5).map fun k ↦ .atom (.copy (.n (lrC (n - 1) + 20 + k)) (.n (lrC (n - 1) + 8 + k)))) ++
-      [.atom (.const (.n (lrC (n - 1) + 25)) (word (2 ^ (2 * n)) 0)),
-        .atom (.mul (.n (lrC (n - 1) + 26)) (.n 5) (.n (lrC (n - 1) + 25))),
-        .atom (.copy (.n (lrC (n - 1) + 27)) (.n (lrC (n - 1) + 26))),
-        .atom (.copy (.n (lrC (n - 1) + 28)) (.n (lrC (n - 1) + 19)))]
+    ((List.range 5).map fun k ↦ .atom (.copy (.n (lrT n + k)) (.n (lrC (n - 1) + 8 + k)))) ++
+      [.atom (.const (.n (lrT n + 5)) (word (2 ^ (3 * n)) 0)),
+        .atom (.mul (.n (lrT n + 6)) (.n 5) (.n (lrT n + 5))),
+        .atom (.copy (.n (lrT n + 7)) (.n (lrT n + 6))),
+        .atom (.copy (.n (lrT n + 8)) (.n (lrC (n - 1) + 83)))]
 
 /-- The values returned. -/
 def lrRets (n : ℕ) : List V :=
   if n = 0 then [.n 23, .n 24, .n 25, .n 26, .n 27, .n 28, .n 29]
-  else ((List.range 5).map fun k ↦ .n (lrC (n - 1) + 20 + k)) ++
-    [.n (lrC (n - 1) + 27), .n (lrC (n - 1) + 28)]
+  else ((List.range 5).map fun k ↦ .n (lrT n + k)) ++ [.n (lrT n + 7), .n (lrT n + 8)]
 
 /-- The statements before the `ret`. -/
 def lrPreBody (n : ℕ) : List Stmt :=
@@ -122,25 +117,18 @@ theorem allAtoms_list {l : List Atom} : AllAtoms (l.map Stmt.atom) := by
   obtain ⟨a, -, rfl⟩ := List.mem_map.mp hs
   exact ⟨a, rfl⟩
 
-theorem packRoundT_atoms (pp cu pt : V) (q b c : ℕ) (pre : List Stmt) (hpre : AllAtoms pre)
-    (zs cap : List V) (cl : V) : AllAtoms (packRoundT pp cu pt q b c pre zs cap cl) := by
+theorem packRoundT_atoms (pp cu pt tabs : V) (q b c : ℕ) (cap : List V) (cl : V) :
+    AllAtoms (packRoundT pp cu pt tabs q b c cap cl) := by
   unfold packRoundT
   refine allAtoms_append (allAtoms_append (allAtoms_append (allAtoms_append (allAtoms_append
-    ?_ (fsNextT_atoms _ _ _)) (fsNextT_atoms _ _ _)) hpre) ?_) ?_ <;>
+    (allAtoms_append ?_ (fsNextT_atoms _ _ _)) (fsNextT_atoms _ _ _)) (fsNonceT_atoms _ _ _)) ?_)
+    (gcInlineT_atoms' (by omega) _ _ _)) ?_ <;>
   · intro s hs
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
+    simp only [keccakA, List.mem_cons, List.not_mem_nil, or_false] at hs
     rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
 
-theorem lrPre_atoms (q : ℕ) : AllAtoms (lrPre q) := by
-  unfold lrPre
-  split
-  · intro s hs
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
-    rcases hs with rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
-  · exact allAtoms_nil
-
 theorem lrRound_atoms (q : ℕ) : AllAtoms (lrRound q) :=
-  packRoundT_atoms _ _ _ _ _ _ _ (lrPre_atoms q) _ _ _
+  packRoundT_atoms _ _ _ _ _ _ _ _ _
 
 theorem lrTail_atoms (n : ℕ) : AllAtoms (lrTail n) := by
   unfold lrTail
@@ -166,29 +154,14 @@ theorem readsAt_map_range {rd : Reader} {p : E} {n : ℕ} {f : ℕ → E}
   simp only [List.length_map, List.length_range] at hk
   simpa using h k hk
 
-theorem length_flatMap_pairs (ms : List (E × E)) :
-    (ms.flatMap fun m ↦ [m.1, m.2]).length = 2 * ms.length := by
+theorem length_flatMap_triples (ms : List (E × E × E)) :
+    (ms.flatMap fun m ↦ [m.1, m.2.1, m.2.2]).length = 3 * ms.length := by
   induction ms with
   | nil => rfl
   | cons m ms ih =>
     rw [List.flatMap_cons, List.length_append, ih]
     simp
     omega
-
-theorem readsAt_pairs {rd : Reader} {p : E} {f : ℕ → E × E} : ∀ n : ℕ,
-    (∀ q < n, LoadHolds rd p (2 * q) (f q).1 ∧ LoadHolds rd p (2 * q + 1) (f q).2) →
-    ReadsAt rd p (((List.range n).map f).flatMap fun m ↦ [m.1, m.2])
-  | 0, _ => readsAt_nil _ _
-  | n + 1, h => by
-    rw [List.range_succ, List.map_append, List.flatMap_append, readsAt_append]
-    refine ⟨readsAt_pairs n fun q hq ↦ h q (by omega), ?_⟩
-    rw [length_flatMap_pairs, List.length_map, List.length_range, readsAt_gen_pow_mul]
-    intro k hk
-    simp only [List.map_cons, List.map_nil, List.flatMap_cons, List.flatMap_nil, List.append_nil,
-      List.length_cons, List.length_nil] at hk ⊢
-    interval_cases k
-    · exact (h n (by omega)).1
-    · exact (h n (by omega)).2
 
 /-! ## The rounds chained -/
 
@@ -198,21 +171,21 @@ variable {rd : Reader} {σ : Val}
 
 theorem lrCap_succ (q : ℕ) : lrCap (q + 1) = cap5 (lrC q + 8) := by simp [lrCap]
 
-theorem lrCl_succ (q : ℕ) : lrCl (q + 1) = .n (lrC q + 19) := by simp [lrCl]
+theorem lrCl_succ (q : ℕ) : lrCl (q + 1) = .n (lrC q + 83) := by simp [lrCl]
 
 /-- The rounds `k ..< k + m` chain from round `k`'s claim and capacity to round `k + m`'s. -/
-theorem lr_chain {N : ℕ} (hz : lrZs.map σ = [0, 0, 0, 0])
+theorem lr_chain {N : ℕ} (hG : GcSoundOn rd 2) (ht : WinTabs rd (σ (.n 9)))
     (H : ∀ q < N, ∀ a, Stmt.atom a ∈ lrRound q → a.Holds rd σ) : ∀ m k : ℕ, k + m ≤ N →
     EqChain ((List.range' k m).map fun q ↦ σ (.n (lrB q)))
-      ((List.range' k m).map fun q ↦ (σ (.n (lrB q + 1)), σ (.n (lrB q + 4))))
+      ((List.range' k m).map fun q ↦ (σ (.n (lrB q + 1)), σ (.n (lrB q + 4)), σ (.n (lrB q + 7))))
       (σ (lrCl k)) ((lrCap k).map σ) ((List.range' k m).map fun q ↦ σ (.n (lrC q)))
       (σ (lrCl (k + m))) ((lrCap (k + m)).map σ)
   | 0, k, _ => ⟨rfl, rfl, rfl⟩
   | m + 1, k, hle => by
-    have hf := packRound_facts (H k (by omega)) hz
+    have hf := packRound_facts hG ht (H k (by omega)) (by unfold lrB lrC; omega)
     simp only [List.range'_succ, List.map_cons]
-    refine ⟨_, _, _, _, hf.2.2.2.2, rfl, ?_⟩
-    have := lr_chain hz H m (k + 1) (by omega)
+    refine ⟨hf.2.2.2.2.2.1, _, _, _, _, hf.2.2.2.2.2.2, rfl, ?_⟩
+    have := lr_chain hG ht H m (k + 1) (by omega)
     rw [lrCap_succ, lrCl_succ, show k + 1 + m = k + (m + 1) by omega] at this
     exact this
 
@@ -220,13 +193,15 @@ end Chain
 
 /-! ## Soundness -/
 
-theorem gen_pow_two_mul_word {n : ℕ} (hn : n ≤ 16) : word (2 ^ (2 * n)) 0 = gen ^ (2 * n) :=
+theorem gen_pow_three_mul_word {n : ℕ} (hn : n ≤ 16) : word (2 ^ (3 * n)) 0 = gen ^ (3 * n) :=
   Tables.tb_word_two_pow (by omega)
 
-/-- **`layer_rounds` is sound**, for a body that is the template. -/
+/-- **`layer_rounds` is sound**, for a body that is the template, wherever `grind_check` of two
+bits is sound. -/
 theorem lr_sound {P : Program} {name : String} {fn : Fn} (hf : P.find? name = some fn)
     (hp : fn.params = lrParams) {n : ℕ} (hn : n ≤ 16) (hb : fn.body = lrBody n) {rd : Reader}
-    {args rets : List E} (h : P.Rel rd name args rets) : MeaningLayerRounds n rd args rets := by
+    (hG : GcSoundOn rd 2) {args rets : List E} (h : P.Rel rd name args rets) :
+    MeaningLayerRounds n rd args rets := by
   rw [rel_iff_sem hf, hb, hp, lrBody] at h
   obtain ⟨σ, rfl, h⟩ := h
   rw [holdsList_append, holdsList_atoms (lrPreBody_atoms n)] at h
@@ -252,6 +227,7 @@ theorem lr_sound {P : Program} {name : String} {fn : Fn} (hf : P.find? name = so
       hcopy 4 (by omega)]
   simp only [lrParams, List.range_succ, List.range_zero, List.map_cons, List.map_nil,
     List.nil_append, List.cons_append]
+  intro ht
   rcases Nat.eq_zero_or_pos n with rfl | hpos
   · -- No round.
     simp only [lrTail, ↓reduceIte, List.mem_append, List.mem_map, List.mem_range,
@@ -260,7 +236,7 @@ theorem lr_sound {P : Program} {name : String} {fn : Fn} (hf : P.find? name = so
       Htail (.copy (.n (23 + k)) (.n (18 + k))) (Or.inl ⟨k, hk, rfl⟩)
     have t5 : σ (.n 28) = σ (.n 5) := Htail (.copy (.n 28) (.n 5)) (Or.inr (Or.inl rfl))
     have t6 : σ (.n 29) = σ (.n 6) := Htail (.copy (.n 29) (.n 6)) (Or.inr (Or.inr rfl))
-    refine ⟨[], [], rfl, rfl, readsAt_nil _ _, readsAt_nil _ _, readsAt_nil _ _, rfl, ?_⟩
+    refine ⟨[], [], rfl, rfl, readsAt_nil _ _, readsAt_nil _ _, trivial, readsAt_nil _ _, rfl, ?_⟩
     rw [← hret]
     simp only [lrRets, ↓reduceIte, List.map_cons, List.map_nil, packRunF, mul_zero, pow_zero,
       mul_one, List.cons_append, List.nil_append]
@@ -273,48 +249,44 @@ theorem lr_sound {P : Program} {name : String} {fn : Fn} (hf : P.find? name = so
     simp only [Nat.reduceAdd] at e0 e1 e2 e3 e4
     simp only [e0, e1, e2, e3, e4, t5, t6]
   · -- `n` rounds.
-    have hz : lrZs.map σ = [0, 0, 0, 0] := by
-      have Z : ∀ k, 31 ≤ k → k < 35 → σ (.n k) = 0 := fun k h1 h2 ↦ by
-        have := Hr 0 hpos (.const (.n k) (word 0 0)) (by
-          simp only [lrRound, packRoundT, lrPre, ↓reduceIte, List.mem_append, List.mem_cons]
-          interval_cases k <;> simp)
-        simpa [Atom.Holds, Tables.tb_word_zero] using this
-      simp only [lrZs, List.map_cons, List.map_nil]
-      rw [Z 31 (by omega) (by omega), Z 32 (by omega) (by omega), Z 33 (by omega) (by omega),
-        Z 34 (by omega) (by omega)]
-    have pf : ∀ q < n, _ := fun q hq ↦ packRound_facts (Hr q hq) hz
-    have hch := lr_chain hz Hr n 0 (by omega)
-    have hrun := packRunF_of_chain _ _ _ _ _ _ _ hch
-    simp only [Nat.zero_add] at hrun
+    have pf : ∀ q < n, _ := fun q hq ↦
+      packRound_facts hG ht (Hr q hq) (by unfold lrB lrC; omega)
+    have hch := lr_chain hG ht Hr n 0 (by omega)
+    obtain ⟨hrun, hgr⟩ := packRunF_of_chain _ _ _ _ _ _ _ hch
+    simp only [Nat.zero_add] at hrun hgr
     rw [show lrCl 0 = .n 6 by simp [lrCl], hcap0] at hrun
+    rw [hcap0] at hgr
     refine ⟨(List.range' 0 n).map fun q ↦ σ (.n (lrB q)),
-      (List.range' 0 n).map fun q ↦ (σ (.n (lrB q + 1)), σ (.n (lrB q + 4))), by simp, by simp,
-      ?_, ?_, ?_, ?_, ?_⟩
+      (List.range' 0 n).map fun q ↦ (σ (.n (lrB q + 1)), σ (.n (lrB q + 4)), σ (.n (lrB q + 7))),
+      by simp, by simp, ?_, ?_, hgr, ?_, ?_, ?_⟩
     · rw [← List.range_eq_range']
       exact readsAt_map_range fun q hq ↦ (pf q hq).1
     · rw [← List.range_eq_range']
-      exact readsAt_pairs n fun q hq ↦ ⟨(pf q hq).2.1, (pf q hq).2.2.1⟩
+      exact readsAt_triples n fun q hq ↦ ⟨(pf q hq).2.1, (pf q hq).2.2.1, (pf q hq).2.2.2.1⟩
     · rw [hrun, ← List.range_eq_range']
-      exact readsAt_map_range fun q hq ↦ (pf q hq).2.2.2.1
+      exact readsAt_map_range fun q hq ↦ (pf q hq).2.2.2.2.1
     · rw [hrun]
     · rw [hrun, ← hret]
       obtain ⟨n', rfl⟩ : ∃ n', n = n' + 1 := ⟨n - 1, by omega⟩
       simp only [lrTail, Nat.add_one_ne_zero, ↓reduceIte, Nat.add_sub_cancel, List.mem_append,
         List.mem_map, List.mem_range, List.mem_cons, List.not_mem_nil, or_false] at Htail
-      have t : ∀ k < 5, σ (.n (lrC n' + 20 + k)) = σ (.n (lrC n' + 8 + k)) := fun k hk ↦
-        Htail (.copy (.n (lrC n' + 20 + k)) (.n (lrC n' + 8 + k))) (Or.inl ⟨k, hk, rfl⟩)
-      have c25 : σ (.n (lrC n' + 25)) = word (2 ^ (2 * (n' + 1))) 0 :=
-        Htail (.const (.n (lrC n' + 25)) (word (2 ^ (2 * (n' + 1))) 0)) (Or.inr (Or.inl rfl))
-      have m26 : σ (.n (lrC n' + 26)) = σ (.n 5) * σ (.n (lrC n' + 25)) :=
-        Htail (.mul (.n (lrC n' + 26)) (.n 5) (.n (lrC n' + 25))) (Or.inr (Or.inr (Or.inl rfl)))
-      have c27 : σ (.n (lrC n' + 27)) = σ (.n (lrC n' + 26)) :=
-        Htail (.copy (.n (lrC n' + 27)) (.n (lrC n' + 26))) (Or.inr (Or.inr (Or.inr (Or.inl rfl))))
-      have c28 : σ (.n (lrC n' + 28)) = σ (.n (lrC n' + 19)) :=
-        Htail (.copy (.n (lrC n' + 28)) (.n (lrC n' + 19))) (Or.inr (Or.inr (Or.inr (Or.inr rfl))))
-      simp only [lrRets, Nat.add_one_ne_zero, ↓reduceIte, Nat.add_sub_cancel, lrCap_succ, lrCl_succ,
+      have t : ∀ k < 5, σ (.n (lrT (n' + 1) + k)) = σ (.n (lrC n' + 8 + k)) := fun k hk ↦
+        Htail (.copy (.n (lrT (n' + 1) + k)) (.n (lrC n' + 8 + k))) (Or.inl ⟨k, hk, rfl⟩)
+      have c5 : σ (.n (lrT (n' + 1) + 5)) = word (2 ^ (3 * (n' + 1))) 0 :=
+        Htail (.const (.n (lrT (n' + 1) + 5)) (word (2 ^ (3 * (n' + 1))) 0)) (Or.inr (Or.inl rfl))
+      have m6 : σ (.n (lrT (n' + 1) + 6)) = σ (.n 5) * σ (.n (lrT (n' + 1) + 5)) :=
+        Htail (.mul (.n (lrT (n' + 1) + 6)) (.n 5) (.n (lrT (n' + 1) + 5)))
+          (Or.inr (Or.inr (Or.inl rfl)))
+      have c7 : σ (.n (lrT (n' + 1) + 7)) = σ (.n (lrT (n' + 1) + 6)) :=
+        Htail (.copy (.n (lrT (n' + 1) + 7)) (.n (lrT (n' + 1) + 6)))
+          (Or.inr (Or.inr (Or.inr (Or.inl rfl))))
+      have c8 : σ (.n (lrT (n' + 1) + 8)) = σ (.n (lrC n' + 83)) :=
+        Htail (.copy (.n (lrT (n' + 1) + 8)) (.n (lrC n' + 83)))
+          (Or.inr (Or.inr (Or.inr (Or.inr rfl))))
+      simp only [lrRets, Nat.add_one_ne_zero, ↓reduceIte, lrCap_succ, lrCl_succ,
         cap5, List.map_cons, List.map_nil, List.range_succ,
         List.range_zero, List.nil_append, List.cons_append]
-      rw [c28, c27, m26, c25, gen_pow_two_mul_word hn, t 0 (by omega), t 1 (by omega),
+      rw [c8, c7, m6, c5, gen_pow_three_mul_word hn, t 0 (by omega), t 1 (by omega),
         t 2 (by omega), t 3 (by omega), t 4 (by omega)]
 
 /-! ## The specializations -/
@@ -323,113 +295,89 @@ theorem lr_sound {P : Program} {name : String} {fn : Fn} (hf : P.find? name = so
 def lrNames : List String := ["layer_rounds__L0", "layer_rounds__L1", "layer_rounds__L2", "layer_rounds__L3", "layer_rounds__L4", "layer_rounds__L5", "layer_rounds__L6", "layer_rounds__L7", "layer_rounds__L8", "layer_rounds__L9", "layer_rounds__L10", "layer_rounds__L11", "layer_rounds__L12", "layer_rounds__L13", "layer_rounds__L14", "layer_rounds__L15", "layer_rounds__L16"]
 
 set_option maxRecDepth 100000 in
-theorem layer_rounds_L0_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd (lrNames.getD 0 "") args rets → MeaningLayerRounds 0 rd args rets :=
-  lr_sound (fn := fn% «layer_rounds__L0») (coreProgram_find?_at (j := idx% «layer_rounds__L0») rfl) rfl
-    (by decide) (stmtsEqb_sound (by decide +kernel))
-
-set_option maxRecDepth 100000 in
-theorem layer_rounds_L1_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd (lrNames.getD 1 "") args rets → MeaningLayerRounds 1 rd args rets :=
-  lr_sound (fn := fn% «layer_rounds__L1») (coreProgram_find?_at (j := idx% «layer_rounds__L1») rfl) rfl
-    (by decide) (stmtsEqb_sound (by decide +kernel))
-
-set_option maxRecDepth 100000 in
-theorem layer_rounds_L2_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd (lrNames.getD 2 "") args rets → MeaningLayerRounds 2 rd args rets :=
-  lr_sound (fn := fn% «layer_rounds__L2») (coreProgram_find?_at (j := idx% «layer_rounds__L2») rfl) rfl
-    (by decide) (stmtsEqb_sound (by decide +kernel))
-
-set_option maxRecDepth 100000 in
-theorem layer_rounds_L3_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd (lrNames.getD 3 "") args rets → MeaningLayerRounds 3 rd args rets :=
-  lr_sound (fn := fn% «layer_rounds__L3») (coreProgram_find?_at (j := idx% «layer_rounds__L3») rfl) rfl
-    (by decide) (stmtsEqb_sound (by decide +kernel))
-
-set_option maxRecDepth 100000 in
-theorem layer_rounds_L4_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd (lrNames.getD 4 "") args rets → MeaningLayerRounds 4 rd args rets :=
-  lr_sound (fn := fn% «layer_rounds__L4») (coreProgram_find?_at (j := idx% «layer_rounds__L4») rfl) rfl
-    (by decide) (stmtsEqb_sound (by decide +kernel))
-
-set_option maxRecDepth 100000 in
-theorem layer_rounds_L5_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd (lrNames.getD 5 "") args rets → MeaningLayerRounds 5 rd args rets :=
-  lr_sound (fn := fn% «layer_rounds__L5») (coreProgram_find?_at (j := idx% «layer_rounds__L5») rfl) rfl
-    (by decide) (stmtsEqb_sound (by decide +kernel))
-
-set_option maxRecDepth 100000 in
-theorem layer_rounds_L6_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd (lrNames.getD 6 "") args rets → MeaningLayerRounds 6 rd args rets :=
-  lr_sound (fn := fn% «layer_rounds__L6») (coreProgram_find?_at (j := idx% «layer_rounds__L6») rfl) rfl
-    (by decide) (stmtsEqb_sound (by decide +kernel))
-
-set_option maxRecDepth 100000 in
-theorem layer_rounds_L7_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd (lrNames.getD 7 "") args rets → MeaningLayerRounds 7 rd args rets :=
-  lr_sound (fn := fn% «layer_rounds__L7») (coreProgram_find?_at (j := idx% «layer_rounds__L7») rfl) rfl
-    (by decide) (stmtsEqb_sound (by decide +kernel))
-
-set_option maxRecDepth 100000 in
-theorem layer_rounds_L8_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd (lrNames.getD 8 "") args rets → MeaningLayerRounds 8 rd args rets :=
-  lr_sound (fn := fn% «layer_rounds__L8») (coreProgram_find?_at (j := idx% «layer_rounds__L8») rfl) rfl
-    (by decide) (stmtsEqb_sound (by decide +kernel))
-
-set_option maxRecDepth 100000 in
-theorem layer_rounds_L9_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd (lrNames.getD 9 "") args rets → MeaningLayerRounds 9 rd args rets :=
-  lr_sound (fn := fn% «layer_rounds__L9») (coreProgram_find?_at (j := idx% «layer_rounds__L9») rfl) rfl
-    (by decide) (stmtsEqb_sound (by decide +kernel))
-
-set_option maxRecDepth 100000 in
-theorem layer_rounds_L10_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd (lrNames.getD 10 "") args rets → MeaningLayerRounds 10 rd args rets :=
-  lr_sound (fn := fn% «layer_rounds__L10») (coreProgram_find?_at (j := idx% «layer_rounds__L10») rfl) rfl
-    (by decide) (stmtsEqb_sound (by decide +kernel))
-
-set_option maxRecDepth 100000 in
-theorem layer_rounds_L11_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd (lrNames.getD 11 "") args rets → MeaningLayerRounds 11 rd args rets :=
-  lr_sound (fn := fn% «layer_rounds__L11») (coreProgram_find?_at (j := idx% «layer_rounds__L11») rfl) rfl
-    (by decide) (stmtsEqb_sound (by decide +kernel))
-
-set_option maxRecDepth 100000 in
-theorem layer_rounds_L12_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd (lrNames.getD 12 "") args rets → MeaningLayerRounds 12 rd args rets :=
-  lr_sound (fn := fn% «layer_rounds__L12») (coreProgram_find?_at (j := idx% «layer_rounds__L12») rfl) rfl
-    (by decide) (stmtsEqb_sound (by decide +kernel))
-
-set_option maxRecDepth 100000 in
-theorem layer_rounds_L13_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd (lrNames.getD 13 "") args rets → MeaningLayerRounds 13 rd args rets :=
-  lr_sound (fn := fn% «layer_rounds__L13») (coreProgram_find?_at (j := idx% «layer_rounds__L13») rfl) rfl
-    (by decide) (stmtsEqb_sound (by decide +kernel))
-
-set_option maxRecDepth 100000 in
-theorem layer_rounds_L14_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd (lrNames.getD 14 "") args rets → MeaningLayerRounds 14 rd args rets :=
-  lr_sound (fn := fn% «layer_rounds__L14») (coreProgram_find?_at (j := idx% «layer_rounds__L14») rfl) rfl
-    (by decide) (stmtsEqb_sound (by decide +kernel))
-
-set_option maxRecDepth 100000 in
-theorem layer_rounds_L15_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd (lrNames.getD 15 "") args rets → MeaningLayerRounds 15 rd args rets :=
-  lr_sound (fn := fn% «layer_rounds__L15») (coreProgram_find?_at (j := idx% «layer_rounds__L15») rfl) rfl
-    (by decide) (stmtsEqb_sound (by decide +kernel))
-
-set_option maxRecDepth 100000 in
-theorem layer_rounds_L16_sound (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd (lrNames.getD 16 "") args rets → MeaningLayerRounds 16 rd args rets :=
-  lr_sound (fn := fn% «layer_rounds__L16») (coreProgram_find?_at (j := idx% «layer_rounds__L16») rfl) rfl
-    (by decide) (stmtsEqb_sound (by decide +kernel))
-
-/-- **`layer_rounds` is sound**: every specialization computes its meaning. -/
-theorem layer_rounds_sound (n : ℕ) (hn : n ≤ 16) (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd (lrNames.getD n "") args rets → MeaningLayerRounds n rd args rets := by
+/-- **`layer_rounds__L{n}`'s body is the template**, `n ≤ 16`, by kernel evaluation. -/
+theorem lr_fn (n : ℕ) (hn : n ≤ 16) : ∃ fn : Fn, coreProgram.find? (lrNames.getD n "") = some fn ∧
+    fn.params = lrParams ∧ fn.body = lrBody n := by
   interval_cases n
-  exacts [layer_rounds_L0_sound rd args rets, layer_rounds_L1_sound rd args rets, layer_rounds_L2_sound rd args rets, layer_rounds_L3_sound rd args rets, layer_rounds_L4_sound rd args rets, layer_rounds_L5_sound rd args rets, layer_rounds_L6_sound rd args rets, layer_rounds_L7_sound rd args rets, layer_rounds_L8_sound rd args rets, layer_rounds_L9_sound rd args rets, layer_rounds_L10_sound rd args rets, layer_rounds_L11_sound rd args rets, layer_rounds_L12_sound rd args rets, layer_rounds_L13_sound rd args rets, layer_rounds_L14_sound rd args rets, layer_rounds_L15_sound rd args rets, layer_rounds_L16_sound rd args rets]
+  · exact ⟨_, coreProgram_find?_at (j := idx% «layer_rounds__L0») rfl, rfl,
+      stmtsEqb_sound (by decide +kernel)⟩
+  · exact ⟨_, coreProgram_find?_at (j := idx% «layer_rounds__L1») rfl, rfl,
+      stmtsEqb_sound (by decide +kernel)⟩
+  · exact ⟨_, coreProgram_find?_at (j := idx% «layer_rounds__L2») rfl, rfl,
+      stmtsEqb_sound (by decide +kernel)⟩
+  · exact ⟨_, coreProgram_find?_at (j := idx% «layer_rounds__L3») rfl, rfl,
+      stmtsEqb_sound (by decide +kernel)⟩
+  · exact ⟨_, coreProgram_find?_at (j := idx% «layer_rounds__L4») rfl, rfl,
+      stmtsEqb_sound (by decide +kernel)⟩
+  · exact ⟨_, coreProgram_find?_at (j := idx% «layer_rounds__L5») rfl, rfl,
+      stmtsEqb_sound (by decide +kernel)⟩
+  · exact ⟨_, coreProgram_find?_at (j := idx% «layer_rounds__L6») rfl, rfl,
+      stmtsEqb_sound (by decide +kernel)⟩
+  · exact ⟨_, coreProgram_find?_at (j := idx% «layer_rounds__L7») rfl, rfl,
+      stmtsEqb_sound (by decide +kernel)⟩
+  · exact ⟨_, coreProgram_find?_at (j := idx% «layer_rounds__L8») rfl, rfl,
+      stmtsEqb_sound (by decide +kernel)⟩
+  · exact ⟨_, coreProgram_find?_at (j := idx% «layer_rounds__L9») rfl, rfl,
+      stmtsEqb_sound (by decide +kernel)⟩
+  · exact ⟨_, coreProgram_find?_at (j := idx% «layer_rounds__L10») rfl, rfl,
+      stmtsEqb_sound (by decide +kernel)⟩
+  · exact ⟨_, coreProgram_find?_at (j := idx% «layer_rounds__L11») rfl, rfl,
+      stmtsEqb_sound (by decide +kernel)⟩
+  · exact ⟨_, coreProgram_find?_at (j := idx% «layer_rounds__L12») rfl, rfl,
+      stmtsEqb_sound (by decide +kernel)⟩
+  · exact ⟨_, coreProgram_find?_at (j := idx% «layer_rounds__L13») rfl, rfl,
+      stmtsEqb_sound (by decide +kernel)⟩
+  · exact ⟨_, coreProgram_find?_at (j := idx% «layer_rounds__L14») rfl, rfl,
+      stmtsEqb_sound (by decide +kernel)⟩
+  · exact ⟨_, coreProgram_find?_at (j := idx% «layer_rounds__L15») rfl, rfl,
+      stmtsEqb_sound (by decide +kernel)⟩
+  · exact ⟨_, coreProgram_find?_at (j := idx% «layer_rounds__L16») rfl, rfl,
+      stmtsEqb_sound (by decide +kernel)⟩
+
+/-- **`layer_rounds` is sound**: every specialization computes its meaning, wherever `grind_check`
+of two bits is sound. -/
+theorem layer_rounds_sound (n : ℕ) (hn : n ≤ 16) (rd : Reader) (hG : GcSoundOn rd 2)
+    (args rets : List E) :
+    coreProgram.Rel rd (lrNames.getD n "") args rets → MeaningLayerRounds n rd args rets := by
+  obtain ⟨fn, hf, hp, hb⟩ := lr_fn n hn
+  exact lr_sound hf hp hn hb hG
+
+/-- **A `layer_rounds__L{n}` call's returned cursor**, on any reader: its cursor argument `·g^(3n)`
+(the tail's statements). -/
+theorem lr_retCur (n : ℕ) (hn : n ≤ 16) {rd : Reader} {args rets : List E}
+    (h : coreProgram.Rel rd (lrNames.getD n "") args rets) :
+    rets.getD 5 0 = args.getD 5 0 * gen ^ (3 * n) := by
+  obtain ⟨fn, hf, hp, hb⟩ := lr_fn n hn
+  rw [rel_iff_sem hf, hb, hp, lrBody] at h
+  obtain ⟨σ, rfl, h⟩ := h
+  rw [holdsList_append, holdsList_atoms (lrPreBody_atoms n)] at h
+  obtain ⟨H, hret⟩ := h
+  simp only [Stmt.HoldsList, Stmt.Holds] at hret
+  have Htail : ∀ a, Stmt.atom a ∈ lrTail n → a.Holds rd σ := fun a ha ↦
+    H a (by simp only [lrPreBody, List.mem_append]; exact Or.inr ha)
+  rw [← hret, show (lrParams.map σ).getD 5 0 = σ (.n 5) from rfl]
+  rcases Nat.eq_zero_or_pos n with rfl | hpos
+  · have t5 : σ (.n 28) = σ (.n 5) := Htail (.copy (.n 28) (.n 5)) (by simp [lrTail])
+    show σ (.n 28) = σ (.n 5) * gen ^ (3 * 0)
+    rw [t5, Nat.mul_zero, pow_zero, mul_one]
+  · obtain ⟨n', rfl⟩ : ∃ n', n = n' + 1 := ⟨n - 1, by omega⟩
+    simp only [lrTail, Nat.add_one_ne_zero, ↓reduceIte, Nat.add_sub_cancel, List.mem_append,
+      List.mem_map, List.mem_range, List.mem_cons, List.not_mem_nil, or_false] at Htail
+    have c5 : σ (.n (lrT (n' + 1) + 5)) = word (2 ^ (3 * (n' + 1))) 0 :=
+      Htail (.const (.n (lrT (n' + 1) + 5)) (word (2 ^ (3 * (n' + 1))) 0)) (Or.inr (Or.inl rfl))
+    have m6 : σ (.n (lrT (n' + 1) + 6)) = σ (.n 5) * σ (.n (lrT (n' + 1) + 5)) :=
+      Htail (.mul (.n (lrT (n' + 1) + 6)) (.n 5) (.n (lrT (n' + 1) + 5)))
+        (Or.inr (Or.inr (Or.inl rfl)))
+    have c7 : σ (.n (lrT (n' + 1) + 7)) = σ (.n (lrT (n' + 1) + 6)) :=
+      Htail (.copy (.n (lrT (n' + 1) + 7)) (.n (lrT (n' + 1) + 6)))
+        (Or.inr (Or.inr (Or.inr (Or.inl rfl))))
+    have e : (lrRets (n' + 1)).map σ = [σ (.n (lrT (n' + 1))), σ (.n (lrT (n' + 1) + 1)),
+        σ (.n (lrT (n' + 1) + 2)), σ (.n (lrT (n' + 1) + 3)), σ (.n (lrT (n' + 1) + 4)),
+        σ (.n (lrT (n' + 1) + 7)), σ (.n (lrT (n' + 1) + 8))] := by
+      simp [lrRets, List.range_succ]
+    rw [e]
+    simp only [List.getD_cons_succ, List.getD_cons_zero]
+    rw [c7, m6, c5, gen_pow_three_mul_word hn]
 
 end
 end LeanVM.Guest.B1.VerifySub
-

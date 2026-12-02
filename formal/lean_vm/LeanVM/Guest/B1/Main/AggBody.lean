@@ -23,7 +23,7 @@ block: the batching seed's capacity cells `AGG_SEED_*` and the packed count `n_c
 three zeros in row `0` of `absorb`, the guarded loop `aggregate_claims_loop0` and its tables
 (`fresh_row`, `carried_row`), the permutation of the last absorbing row (`aggKi`, `aggKo`), the
 nonce `bc_sumcheck_msgs[0]` absorbed with the tag `4` and permuted (`fsNonceT`, `padRunT`, `aggNi`,
-`aggNo`), `grind_check` inlined on its cell `1` with `3` bits and the window tables (`aggGrindA`),
+`aggNo`), `grind_check` inlined on its cell `1` with `6` bits and the window tables (`aggGrindA`),
 the challenge `λ` its cell `0` with `λ²`, the six column challenges squeezed into `col`
 (`sqChainOk`, on eight zero rate cells, `aggZs`), their equality table (`eqtree` inlined,
 `treeOk`) and its last level `eq_col` at `g^62`, the guarded loop `aggregate_claims_loop1`
@@ -83,15 +83,15 @@ theorem aggNonceA_eq : aggNonceA.map Stmt.atom = fsNonceT (.n (val% «aggregate_
 /-- The first own value of the inlined `grind_check`, the cell after the nonce's permutation. -/
 abbrev aggGo : ℕ := val% «aggregate_claims» "nxt[0]@2" + 13
 
-/-- The inlined `grind_check(nxt[1], tabs, 3)`, as atoms (`aggGrindA_eq`). -/
+/-- The inlined `grind_check(nxt[1], tabs, 6)`, as atoms (`aggGrindA_eq`). -/
 def aggGrindA : List Atom :=
-  (gcInlineT 3 aggGo (.n (val% «aggregate_claims» "nxt[1]@2"))
+  (gcInlineT 6 aggGo (.n (val% «aggregate_claims» "nxt[1]@2"))
     (.n (val% «aggregate_claims» "tabs"))).filterMap fun s => match s with
     | .atom a => some a
     | _ => none
 
 set_option maxRecDepth 100000 in
-theorem aggGrindA_eq : aggGrindA.map Stmt.atom = gcInlineT 3 aggGo
+theorem aggGrindA_eq : aggGrindA.map Stmt.atom = gcInlineT 6 aggGo
     (.n (val% «aggregate_claims» "nxt[1]@2")) (.n (val% «aggregate_claims» "tabs")) :=
   stmtsEqb_sound (by decide +kernel)
 

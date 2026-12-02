@@ -28,9 +28,9 @@ def expFam (r : CRes) : Bool :=
   | .lt (.num c) (.val x) => Nat.beq x 6 && Nat.blt c 9
   | _ => false
 
-/-- **Its equation residual**: step `0`'s claim point (value `443`, loaded from `claims·g^KC_POINT`) is the point
+/-- **Its equation residual**: step `0`'s claim point (value `510`, loaded from `claims·g^KC_POINT`) is the point
 (value `62`) loaded there before. -/
-def ptEq : CRes := .eq ⟨[(443, 1)], 0⟩ ⟨[(62, 1)], 0⟩
+def ptEq : CRes := .eq ⟨[(510, 1)], 0⟩ ⟨[(62, 1)], 0⟩
 
 /-- `pack_g = tau_g·g^-4` as a monomial (values `6`, `17`). -/
 def pM : List (ℕ × ℕ) := [(6, 1), (17, 1)]
@@ -46,12 +46,12 @@ def run1 (b o S : ℕ) (lo hi : CIdx) : CRun := ⟨⟨[(b, 1)], o⟩, S, lo, hi�
 
 /-- **Its runs over the head's exponents**: loop0's run `chi·g^4·[0, e(pack_g))` inside `chi[0, e(tau_g))`; the point's
 (value `62`) residue runs over `step_g` and its run past `step_g^16` inside its whole run `[0, e(y_g))`; loop2's reads
-of the last layer's point (value `1740`) `[0, e(pack_g))` inside its whole run; `z_vals`' (value `9`) pack coordinates
+of the last layer's point (value `1807`) `[0, e(pack_g))` inside its whole run; `z_vals`' (value `9`) pack coordinates
 `[4, e(tau_g))` at offsets `0` and `QKECCAK_VARS_CAP = 39`, as loops 1 and 2 write them. -/
 def vkRuns : List CRes :=
   [.subR (run1 7 4 1 (.num 0) (.mono ⟨pM, 0⟩)) (run1 7 0 1 (.num 0) (.val 6)),
     .subR ⟨⟨[(29, 16), (62, 1)], 0⟩, 1, .num 0, .mono ⟨remM, 0⟩⟩ (run1 62 0 1 (.num 0) (.mono yC)),
-    .subR (run1 1740 0 1 (.num 0) (.mono ⟨pM, 0⟩)) (run1 1740 0 1 (.num 0) (.mono yC)),
+    .subR (run1 1807 0 1 (.num 0) (.mono ⟨pM, 0⟩)) (run1 1807 0 1 (.num 0) (.mono yC)),
     .subR (run1 9 0 1 (.num 4) (.val 6)) (run1 9 4 1 (.num 0) (.mono ⟨pM, 0⟩)),
     .subR (run1 9 39 1 (.num 4) (.val 6)) (run1 9 43 1 (.num 0) (.mono ⟨pM, 0⟩))] ++
   (List.range 16).map fun d ↦ .subR (run1 62 d 16 (.num 0) (.val 29)) (run1 62 0 1 (.num 0) (.mono yC))
@@ -86,23 +86,23 @@ def stIdx (h : ℕ) : CIdx → Option ℕ
   | .val v => stEx h v
   | .mono c => (stSum h c.bases).map (· + c.off)
 
-/-- **The stream's run**: its `24` residue runs `⟨cursor·g^d, 24, 0, e(tau_g) + 44⟩` merged (`cursor` value `5`),
-`cursor·g^j`, `j < 24·(e(tau_g) + 44)`. -/
-def stQ : CRun := ⟨⟨[(5, 1)], 0⟩, 1, .num 0, .mono ⟨[(6, 24)], 1056⟩⟩
+/-- **The stream's run**: its `36` residue runs `⟨cursor·g^d, 36, 0, e(tau_g) + 33⟩` merged (`cursor` value `5`),
+`cursor·g^j`, `j < 36·(e(tau_g) + 33)`. -/
+def stQ : CRun := ⟨⟨[(5, 1)], 0⟩, 1, .num 0, .mono ⟨[(6, 36)], 1188⟩⟩
 
 /-- **A run over `cursor` inside the stream's at height `h`**: its base `cursor·M·g^o`, `M` and its bounds over the
-head's values, its last cell's exponent below `24·(h + 44)`. -/
+head's values, its last cell's exponent below `36·(h + 33)`. -/
 def stRunAt (q : CRun) (h : ℕ) : Bool :=
   decide (q.base.bases.head? = some (5, 1)) &&
   match stSum h q.base.bases.tail, stIdx h q.lo, stIdx h q.hi with
   | some t, some l, some u => Nat.blt u 4294967296 && Nat.blt l 4294967296 &&
-      (Nat.ble u l || Nat.blt (t + q.base.off + q.stride * (u - 1)) (24 * (h + 44)))
+      (Nat.ble u l || Nat.blt (t + q.base.off + q.stride * (u - 1)) (36 * (h + 33)))
   | _, _, _ => false
 
 /-- At every height `9 ≤ h ≤ 24`. -/
 def stRunOk (q : CRun) : Bool := (List.range 16).all fun i ↦ stRunAt q (9 + i)
 
-/-- A bound over the head's values below a constant at every height (the stream runs' `e(tau_g) + 44`). -/
+/-- A bound over the head's values below a constant at every height (the stream runs' `e(tau_g) + 33`). -/
 def stLt : CIdx → CIdx → Bool
   | .mono c, .num n => Nat.blt n 4611686018427387904 && (List.range 16).all fun i ↦
       match stIdx (9 + i) (.mono c) with

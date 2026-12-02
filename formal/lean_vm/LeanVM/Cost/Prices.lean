@@ -96,7 +96,7 @@ every input. At counts at most `M` the witness costs `guestDecoderWitnessPriceAt
 at `6414234 ≈ 2^22.61` a count, mostly a raw leanSPHINCS signature (`4609882`: about `1500` words
 of its four frames, `verify_sig_lean_sphincs`' and its three `sp_wots`'), then a raw leanXMSS one
 (`784328`: `184` words of its `main_loop2` iteration's frame), each child's claims and the regions'
-tables; and `guestDecoderFrameLookupCountAt M = 3590181 + 8·M` frame lookups
+tables; and `guestDecoderFrameLookupCountAt M = 3655294 + 8·M` frame lookups
 (`guestDecoderFramePrice`, one binary search, growing as `log(steps)`; a count's eight are the
 leanSPHINCS signature's four frames and the search on `main_loop2`'s `56` arguments, which counts
 as four). The address tables are `guestDecoderAddressTablesPrice κ ℓ =
@@ -168,10 +168,10 @@ signatures of each scheme, the coverage slots of the two regions), the frame loo
 tables apart: `16` children, each child's cursor at most `8192` words, the DA matrix of up to `32`
 rows, the children's proofs, the tables built once (the discrete logarithm's, the generator's
 powers', the readers'). Affine in `M`. -/
-def guestDecoderWitnessPriceAt (M : ℕ) : ℕ := 3017977468 + 6414234 * M
+def guestDecoderWitnessPriceAt (M : ℕ) : ℕ := 3086979549 + 6414234 * M
 
 /-- How many frame lookups the witness pays for, its counts at most `M`. -/
-def guestDecoderFrameLookupCountAt (M : ℕ) : ℕ := 3590181 + 8 * M
+def guestDecoderFrameLookupCountAt (M : ℕ) : ℕ := 3655294 + 8 * M
 
 /-- **An upper bound on the guest decoder's price, its counts at most `M`** (`M = 2^κ` on a valid
 execution): per step the replay and the filing of the state, the tables of preconditions and of

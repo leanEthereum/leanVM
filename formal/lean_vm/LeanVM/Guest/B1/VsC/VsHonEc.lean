@@ -78,13 +78,13 @@ noncomputable def ec6 : ℕ := Classical.epsilon fun e =>
     (ptrAt (x.base 4 + 1)) x.pk (x.fpspOf x.ec4) e ∧
   e ≤ x.fpspOf x.ec4 + B2C.fs "squeeze_packed" + 2 ^ 21
 
-/-- `link_rounds__L1_L0`'s end, on the index side's native chain. -/
+/-- `link_rounds__L1_L1`'s end, on the index side's native chain. -/
 noncomputable def ec7 : ℕ := Classical.epsilon fun e =>
   LrCall B2C.fs x.al B2C.cert 17 ((N.L.cap2 x.lay x.nF).getD 0 0) ((N.L.cap2 x.lay x.nF).getD 1 0)
     ((N.L.cap2 x.lay x.nF).getD 2 0) ((N.L.cap2 x.lay x.nF).getD 3 0) ((N.L.cap2 x.lay x.nF).getD 4 0)
     (ptrAt x.sI) x.clI (ptrAt (x.base 6)) (ptrAt x.qt * word 365917469723852800 0) (x.natLI N.L) N.L.wsI.length
     (ph7Fp B2C.fs x.al x.wdS (x.ec6 N)) e ∧
-  e ≤ ph7Fp B2C.fs x.al x.wdS (x.ec6 N) + B2C.fs "link_rounds__L1_L0" + 2 ^ 21
+  e ≤ ph7Fp B2C.fs x.al x.wdS (x.ec6 N) + B2C.fs "link_rounds__L1_L1" + 2 ^ 21
 
 /-- `link_row_side__L{cc}`'s end, on the row side's native chains. -/
 noncomputable def ec9 : ℕ := Classical.epsilon fun e =>

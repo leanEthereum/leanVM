@@ -34,7 +34,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 A proof travels as one byte string, `Proof::to_bytes` (`Proof.toBytes`, below), and the verifier
 decodes it, `Proof::from_bytes` (`Proof.fromBytes`, below), then verifies the proof. Every count and
 size is a little-endian 32-bit word, every `K` word eight little-endian bytes, every digest its 32
-bytes. A phase travels pruned: the queries' positions, the height, the leaf width and the row width,
+bytes. The stream travels in chunks of `wireStreamChunk` elements, each a flag byte, bit `k` set
+when the chunk's element `k` lies in `K`, then its elements: one in `K` as its low word in unsigned
+LEB128, the shortest form, any other as its two words. A phase travels pruned: the queries' positions, the height, the leaf width and the row width,
 the leaf at each distinct position as its last row-width words (the words before are zero in every
 leaf of the phase), and the siblings no other path of the phase gives, bottom level first and left
 to right; decoding recomputes the others by hashing, Keccak-256 over `π` as the verifier hashes
@@ -59,6 +61,9 @@ def wireMaxLeafWords : ℕ := 64
 
 /-- `MAX_HEIGHT`: the greatest height of a decoded phase's tree (`wire.rs`). -/
 def wireMaxHeight : ℕ := 32
+
+/-- `STREAM_CHUNK`: the stream's elements under one flag byte (`wire.rs`). -/
+def wireStreamChunk : ℕ := 8
 
 /-- `dedup_by_key`: keep the first of each run of consecutive elements with the same key. -/
 def dedupByKey {α β : Type} [DecidableEq β] (key : α → β) : List α → List α
@@ -131,6 +136,79 @@ def readRows (rowWords : ℕ) : (count : ℕ) → Bytes → Option (List (List K
     let (rows, input) ← readRows rowWords count input
     some (row :: rows, input)
 
+/-! ### The stream (`to_bytes`, `from_bytes`, `write_leb128`, `Reader::leb128`, `wire.rs`) -/
+
+/-- `write_leb128`: `value` in unsigned LEB128, seven bits a byte, low first, the top bit set on
+every byte but the last. -/
+def leb128Bytes (value : ℕ) : List UInt8 :=
+  if value < 128 then [UInt8.ofNat value]
+  else UInt8.ofNat (value % 128 + 128) :: leb128Bytes (value / 128)
+termination_by value
+decreasing_by omega
+
+/-- A LEB128 form's bytes, through its first byte below `128`, at most `fuel` of them. -/
+def takeLeb128 : (fuel : ℕ) → Bytes → Option (Bytes × Bytes)
+  | 0, _ => none
+  | _ + 1, [] => none
+  | fuel + 1, byte :: rest =>
+    if byte.toNat < 128 then some ([byte], rest)
+    else (takeLeb128 fuel rest).map fun (bytes, rest) ↦ (byte :: bytes, rest)
+
+/-- The number LEB128 bytes spell: seven bits a byte, low first. -/
+def leb128Value : Bytes → ℕ
+  | [] => 0
+  | byte :: bytes => byte.toNat % 128 + 128 * leb128Value bytes
+
+/-- `Reader::leb128`: a `u64` in unsigned LEB128, at most ten bytes, refused unless its value is
+below `2 ^ 64` and its bytes are the shortest form of it (`leb128Bytes`). -/
+def readLeb128 (input : Bytes) : Option (ℕ × Bytes) := do
+  let (bytes, rest) ← takeLeb128 10 input
+  guard (leb128Value bytes < 2 ^ 64 ∧ leb128Bytes (leb128Value bytes) = bytes)
+  some (leb128Value bytes, rest)
+
+/-- A stream element's bytes (`to_bytes`): one in `K` its low word in LEB128, any other its two
+words. -/
+def streamElementBytes (x : E) : List UInt8 :=
+  if x.limb 1 = 0 then leb128Bytes (x.limb 0).lane.toNat else E.toBytes x
+
+/-- One stream element, by its flag bit (`from_bytes`): in `K`, its low word in LEB128
+(`E::new(word, 0)`); otherwise two words, refused unless the high one is nonzero. -/
+def readStreamElement (inK : Bool) (input : Bytes) : Option (E × Bytes) :=
+  if inK then
+    (readLeb128 input).map fun (value, rest) ↦ (E.ofLimbs (K.ofLane (UInt64.ofNat value)) 0, rest)
+  else do
+    let (words, rest) ← readWords 2 input
+    let x := E.ofLimbs (words.getD 0 0) (words.getD 1 0)
+    guard (x.limb 1 ≠ 0)
+    some (x, rest)
+
+/-- A chunk's flag byte, as a number: bit `k` set when element `k` lies in `K`. -/
+def streamFlags : List E → ℕ
+  | [] => 0
+  | x :: xs => (if x.limb 1 = 0 then 1 else 0) + 2 * streamFlags xs
+
+/-- A chunk's `count` elements under the flags `flags`, element `k` by bit `k`; refused unless no
+flag is set past them. -/
+def readChunkElements : (count flags : ℕ) → Bytes → Option (List E × Bytes)
+  | 0, flags, input => if flags = 0 then some ([], input) else none
+  | count + 1, flags, input => do
+    let (x, input) ← readStreamElement (flags % 2 == 1) input
+    let (xs, input) ← readChunkElements count (flags / 2) input
+    some (x :: xs, input)
+
+/-- `from_bytes`'s stream after its length: `length` elements, in chunks of `wireStreamChunk`
+(fewer in the last), each its flag byte then its elements. -/
+def readStream (length : ℕ) (input : Bytes) : Option (List E × Bytes) :=
+  if _hlength : length = 0 then some ([], input) else
+    match input with
+    | [] => none
+    | flag :: input => do
+      let (chunk, input) ← readChunkElements (min wireStreamChunk length) flag.toNat input
+      let (rest, input) ← readStream (length - min wireStreamChunk length) input
+      some (chunk ++ rest, input)
+termination_by length
+decreasing_by simp only [wireStreamChunk]; omega
+
 /-- The siblings a phase carries, from level `level` up for `remaining` levels: at each level, the
 sibling of each node of `carriedSiblings` in order, keyed by its node (`wire.rs`). -/
 def readCarriedSiblings (positions : List ℕ) :
@@ -189,14 +267,12 @@ def readPhases : (count : ℕ) → Bytes → Option (List PrunedPhase × Bytes)
     let (phases, input) ← readPhases count input
     some (phase :: phases, input)
 
-/-- `Proof::from_bytes` up to the hashing (`wire.rs`): the stream's length and its elements,
-each two words `c0, c1` (`F128::new`); the number of phases, at most `wireMaxPhases`, and the
-phases; refused unless no byte is left. -/
+/-- `Proof::from_bytes` up to the hashing (`wire.rs`): the stream's length and its elements
+(`readStream`); the number of phases, at most `wireMaxPhases`, and the phases; refused unless no
+byte is left. -/
 def readProof (bytes : Bytes) : Option (List E × List PrunedPhase) := do
   let (length, input) ← readU32 bytes
-  let (words, input) ← readWords (2 * length) input
-  let stream := (List.range length).map fun i ↦
-    E.ofLimbs (words.getD (2 * i) 0) (words.getD (2 * i + 1) 0)
+  let (stream, input) ← readStream length input
   let (phaseCount, input) ← readU32 input
   guard (phaseCount ≤ wireMaxPhases)
   let (phases, input) ← readPhases phaseCount input
@@ -270,6 +346,19 @@ decoding's bounds and every count fits in 32 bits; here a count is written modul
 first path of a phase gives its height and leaf width (none for no path, where the Rust panics).
 -/
 
+/-- `to_bytes`'s stream after its length: the elements in chunks of `wireStreamChunk`, each its
+flag byte (`streamFlags`) then its elements (`streamElementBytes`). -/
+def streamBytes (stream : List E) : List UInt8 :=
+  if _hstream : stream = [] then [] else
+    UInt8.ofNat (streamFlags (stream.take wireStreamChunk)) ::
+      ((stream.take wireStreamChunk).flatMap streamElementBytes ++
+        streamBytes (stream.drop wireStreamChunk))
+termination_by stream.length
+decreasing_by
+  simp only [List.length_drop, wireStreamChunk]
+  have := List.length_pos_iff.mpr _hstream
+  omega
+
 open LeanVM.Protocol.KeccakHash in
 /-- `write_u32`: the four little-endian bytes of a count, modulo `2^32` (`wire.rs`). -/
 def u32Bytes (value : ℕ) : List UInt8 :=
@@ -297,10 +386,11 @@ def phaseToBytes (paths : List Opening) : List UInt8 :=
       (nodes.filter fun (node, _) ↦ node ^^^ 1 ∉ nodes.map Prod.fst).flatMap
         fun (_, sibling) ↦ digestBytes sibling
 
-/-- **The proof's one encoding** (`Proof::to_bytes`, `wire.rs`): the stream's length, then
-each element as its two words; the number of phases, then each phase pruned (`phaseToBytes`). -/
+/-- **The proof's one encoding** (`Proof::to_bytes`, `wire.rs`): the stream's length, then its
+elements in chunks (`streamBytes`); the number of phases, then each phase pruned
+(`phaseToBytes`). -/
 def _root_.LeanVM.Protocol.Compile.Proof.toBytes (proof : Proof) : List UInt8 :=
-  u32Bytes proof.stream.length ++ proof.stream.flatMap E.toBytes ++
+  u32Bytes proof.stream.length ++ streamBytes proof.stream ++
     u32Bytes proof.openings.length ++ proof.openings.flatMap phaseToBytes
 
 end LeanVM.Prover

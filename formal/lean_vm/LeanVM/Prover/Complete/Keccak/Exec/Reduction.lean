@@ -51,11 +51,10 @@ theorem keccakFirstClaim_eq (inst segment lanesPt output : List E) (committed : 
 theorem corr_keccak (hcol : ColAgree P col' col) {inst : List E} (hi : inst.length = P + 4)
     (output : List E) :
     Corr (fun _ _ ↦ True) (keccakProve col' P inst output) (hKeccak P col inst output) := by
-  unfold keccakProve hKeccak
-  rw [show LeanVM.Protocol.Compile.grindingBits (keccakSegmentBits + keccakLaneBits) = 0 by decide,
-    keccakSegmentBits_eq,
-    show keccakLaneBits = 5 from rfl]
-  simp only [Script.grindBits, ↓reduceIte, Script.bind_eq, sret_bind, hOpen_eq]
+  unfold keccakProve hKeccak hKeccakBody
+  rw [keccakSegmentBits_eq, show keccakLaneBits = 5 from rfl]
+  simp only [Script.bind_eq, sret_bind, hOpen_eq]
+  refine Corr.bind_same _ fun _ ↦ ?_
   refine Corr.bind (fun seg seg' h ↦ ?_) _ _ (corr_sampleN 1)
   obtain ⟨rfl, hs⟩ := h
   refine Corr.bind (fun ln ln' h ↦ ?_) _ _ (corr_sampleN 5)

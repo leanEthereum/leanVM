@@ -348,7 +348,7 @@ noncomputable def vsRule (cur p : ℕ) (ret : ℕ → (ℕ → E) → E) : ℕ �
   if i ∈ vsAllocIdx then ofK (addressOfIndex ((bases cur (vsAllocSz p)).getD (vsAllocIdx.idxOf i) 0))
   else if i = 42 then gen ^ p
   else if 512 ≤ i ∧ i ≤ 516 then gcWin 15 (σ 500) (i - 512)
-  else if 581 ≤ i ∧ i ≤ 586 then gcWin 2 (σ 574) (i - 581)
+  else if 581 ≤ i ∧ i ≤ 586 then gcWin 5 (σ 574) (i - 581)
   else if 2943 ≤ i ∧ i ≤ 2947 then gcWin 13 (σ 2931) (i - 2943)
   else ret i σ
 

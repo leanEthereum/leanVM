@@ -46,8 +46,9 @@ def msgSpec (n nonce : ℕ) : List (ℕ × ℕ) := [(5, n + nonce), (6, n)]
 /-- `squeeze_point_from__L{n}`'s: the `n` words at its point (argument 6). -/
 def spfSpec (n : ℕ) : List (ℕ × ℕ) := [(6, n)]
 
-/-- `opening_tail_round`'s: the two words at the cursor (argument 5). -/
-def tailSpec : List (ℕ × ℕ) := [(5, 2)]
+/-- `opening_tail_round`'s: the three words at the cursor (argument 5), the window tables (argument
+7) its grind reads. -/
+def tailSpec : List (ℕ × ℕ) := [(5, 3), (7, 2 ^ winTabBits)]
 
 /-- `verify_merkle_cap__L{D}`'s: the cap and the flags. -/
 def merkleCapSpec (D : ℕ) : List (ℕ × ℕ) := [(0, 2 ^ (D + 2)), (1, 2 ^ D)]
@@ -67,7 +68,7 @@ inductive OsKind where
 
 /-- A kind's meaning. -/
 def OsKind.Pre : OsKind → Reader → List E → List E → Prop
-  | .tail => MeaningOpeningTailRound
+  | .tail => fun rd a r ↦ MeaningOpeningTailRound rd a r ∧ WinTabs rd (a.getD 7 0)
   | .msg n nonce => MeaningOpeningMessage n nonce
   | .spf n => MeaningSqueezePointFrom n
   | .cap d => MeaningVerifyMerkleCap d

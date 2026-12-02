@@ -28,47 +28,51 @@ theorem word_2p39 : word 549755813888 0 = gen ^ 39 := by
 /-- **The inputs' opening up to the slices**. -/
 theorem vkInT_holds {τ : ℕ} (h6 : σ (.n (val% «verify_keccak» "tau_g")) = gen ^ τ)
     {c : KeccakClaim} (hc : ClaimRec rd ((0 : ℕ) = 1) (σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * 12)) c (τ - 3))
-    (hw : FsPackOk σ (.n (val% «verify_keccak» "x@2")) (926 + 1) dsObserve)
+    (hw : FsPackOk σ (.n (val% «verify_keccak» "x@2")) (993 + 1) dsObserve)
+    (hG : GcSoundOn rd 1) (ht : WinTabs rd (σ (.n (val% «verify_keccak» "tabs"))))
     {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ vkInT next kret) :
-    ∃ (mI mS : List (E × E)) (low slotI : List E), mI.length = 4 ∧
-      ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@14")) * gen) (mI.flatMap fun c ↦ [c.1, c.2]) ∧
+    ∃ (mI mS : List (E × E × E)) (low slotI : List E), mI.length = 4 ∧
+      ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@14")) * gen) (mI.flatMap fun c ↦ [c.1, c.2.1, c.2.2]) ∧
+      GrindsOk grindBits2 (grinds2 mI) ((⟨[σ (.n (val% «verify_keccak» "fs0@14")), σ (.n (val% «verify_keccak» "fs1@14")), σ (.n (val% «verify_keccak» "fs2@14")), σ (.n (val% «verify_keccak» "fs3@14")), σ (.n (val% «verify_keccak» "fs4@14"))], []⟩ : Fs).absorb
+          (σ (.n (val% «verify_keccak» "x@2"))) dsObserve) ∧
       plainRun mI c.value
         ((⟨[σ (.n (val% «verify_keccak» "fs0@14")), σ (.n (val% «verify_keccak» "fs1@14")), σ (.n (val% «verify_keccak» "fs2@14")), σ (.n (val% «verify_keccak» "fs3@14")), σ (.n (val% «verify_keccak» "fs4@14"))], []⟩ : Fs).absorb
           (σ (.n (val% «verify_keccak» "x@2"))) dsObserve) =
         (low, σ (.n (val% «verify_keccak» "low_value")), ⟨[σ (.n (val% «verify_keccak» "fs0@15")), σ (.n (val% «verify_keccak» "fs1@15")), σ (.n (val% «verify_keccak» "fs2@15")), σ (.n (val% «verify_keccak» "fs3@15")), σ (.n (val% «verify_keccak» "fs4@15"))], []⟩) ∧
-      ReadsAt rd (σ (.n (val% «verify_keccak» "z_vals")) * gen ^ 39) low ∧ σ (.n (val% «verify_keccak» "cursor@15")) = σ (.n (val% «verify_keccak» "cursor@14")) * gen * gen ^ 8 ∧
+      ReadsAt rd (σ (.n (val% «verify_keccak» "z_vals")) * gen ^ 39) low ∧ σ (.n (val% «verify_keccak» "cursor@15")) = σ (.n (val% «verify_keccak» "cursor@14")) * gen * gen ^ 12 ∧
       σ (.n (val% «verify_keccak» "mu_at_low@16")) = multilinearEval c.mu low ∧
-      mS.length = 6 ∧ ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@15"))) (mS.flatMap fun c ↦ [c.1, c.2]) ∧
+      mS.length = 6 ∧ ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@15"))) (mS.flatMap fun c ↦ [c.1, c.2.1, c.2.2]) ∧
+      GrindsOk grindBits2 (grinds2 mS) ⟨[σ (.n (val% «verify_keccak» "fs0@15")), σ (.n (val% «verify_keccak» "fs1@15")), σ (.n (val% «verify_keccak» "fs2@15")), σ (.n (val% «verify_keccak» "fs3@15")), σ (.n (val% «verify_keccak» "fs4@15"))], []⟩ ∧
       plainRun mS (σ (.n (val% «verify_keccak» "low_value")))
         ⟨[σ (.n (val% «verify_keccak» "fs0@15")), σ (.n (val% «verify_keccak» "fs1@15")), σ (.n (val% «verify_keccak» "fs2@15")), σ (.n (val% «verify_keccak» "fs3@15")), σ (.n (val% «verify_keccak» "fs4@15"))], []⟩ =
         (slotI, σ (.n (val% «verify_keccak» "in_value")),
           ⟨[σ (.n (val% «verify_keccak» "fs0@16")), σ (.n (val% «verify_keccak» "fs1@16")), σ (.n (val% «verify_keccak» "fs2@16")), σ (.n (val% «verify_keccak» "fs3@16")), σ (.n (val% «verify_keccak» "fs4@16"))], []⟩) ∧
       ReadsAt rd (σ (.n (val% «verify_keccak» "in_slot"))) slotI ∧ σ (.n (val% «verify_keccak» "in_slot")) = σ (.n (val% «verify_keccak» "z_vals")) * gen ^ 39 * gen ^ τ ∧
-      σ (.n (val% «verify_keccak» "cursor@16")) = σ (.n (val% «verify_keccak» "cursor@15")) * gen ^ 12 ∧
-      ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@16"))) ((List.range 64).map fun z ↦ σ (.n (slB 1340 z))) ∧
-      (∀ z < 64, LoadHolds rd (σ (.n (val% «verify_keccak» "slices"))) z (σ (.n (slB 1340 z)))) ∧
+      σ (.n (val% «verify_keccak» "cursor@16")) = σ (.n (val% «verify_keccak» "cursor@15")) * gen ^ 18 ∧
+      ReadsAt rd (σ (.n (val% «verify_keccak» "cursor@16"))) ((List.range 64).map fun z ↦ σ (.n (slB 1407 z))) ∧
+      (∀ z < 64, LoadHolds rd (σ (.n (val% «verify_keccak» "slices"))) z (σ (.n (slB 1407 z)))) ∧
       ((⟨[σ (.n (val% «verify_keccak» "fs0@16")), σ (.n (val% «verify_keccak» "fs1@16")), σ (.n (val% «verify_keccak» "fs2@16")), σ (.n (val% «verify_keccak» "fs3@16")), σ (.n (val% «verify_keccak» "fs4@16"))], []⟩ : Fs).absorbAll
-        ((List.range 64).map fun z ↦ σ (.n (slB 1340 z))) dsObserve).pend.length = rateScalars ∧
+        ((List.range 64).map fun z ↦ σ (.n (slB 1407 z))) dsObserve).pend.length = rateScalars ∧
       capOf ((⟨[σ (.n (val% «verify_keccak» "fs0@16")), σ (.n (val% «verify_keccak» "fs1@16")), σ (.n (val% «verify_keccak» "fs2@16")), σ (.n (val% «verify_keccak» "fs3@16")), σ (.n (val% «verify_keccak» "fs4@16"))], []⟩ : Fs).absorbAll
-        ((List.range 64).map fun z ↦ σ (.n (slB 1340 z))) dsObserve).perm =
+        ((List.range 64).map fun z ↦ σ (.n (slB 1407 z))) dsObserve).perm =
         [σ (.n (val% «verify_keccak» "nxt[8]@22")), σ (.n (val% «verify_keccak» "nxt[9]@22")), σ (.n (val% «verify_keccak» "nxt[10]@22")), σ (.n (val% «verify_keccak» "nxt[11]@22")), σ (.n (val% «verify_keccak» "nxt[12]@22"))] ∧
       σ (.n (val% «verify_keccak» "fs0@15~11")) = σ (.n (val% «verify_keccak» "z_vals")) * gen ^ 39 ∧ next := by
   obtain ⟨hmuL, hptL, hval, -, hmus, -⟩ := hc
   rw [vkInT] at h
-  generalize hEQ : eqtreeT (.n (val% «verify_keccak» "z_vals")) (.n (val% «verify_keccak» "low_tree")) 39 1206 4 = EQ at h
-  generalize hPD : pairsDotT (.n (val% «verify_keccak» "low_tree")) (.n (val% «verify_keccak» "claims")) (consecOffs 14 270 16) 1260 = PD at h
-  generalize hSL : slicesT (.n (val% «verify_keccak» "cursor@16")) 1335 1340 = SL at h
+  generalize hEQ : eqtreeT (.n (val% «verify_keccak» "z_vals")) (.n (val% «verify_keccak» "low_tree")) 39 1273 4 = EQ at h
+  generalize hPD : pairsDotT (.n (val% «verify_keccak» "low_tree")) (.n (val% «verify_keccak» "claims")) (consecOffs 14 270 16) 1327 = PD at h
+  generalize hSL : slicesT (.n (val% «verify_keccak» "cursor@16")) 1402 1407 = SL at h
   generalize hCP : (List.range 5).map (fun j ↦ Stmt.atom (.copy (.n ((val% «verify_keccak» "sp[0]@2") + j)) (.n ((val% «verify_keccak» "fs0@16") + j)))) = CP at h
   simp only [holdsList_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons,
     List.map_nil] at h
   obtain ⟨e75, e76, l77, e78, e79, hcall1, -, h⟩ := h
   -- the pack's rounds
-  obtain ⟨mI, hmL, hmR, hrun⟩ := plain_call (k0 := 1) (n := 4) (by omega) rfl
-    (cap := [σ (.n (val% «verify_keccak» "fs0@14")), σ (.n (val% «verify_keccak» "fs1@14")), σ (.n (val% «verify_keccak» "fs2@14")), σ (.n (val% «verify_keccak» "fs3@14")), σ (.n (val% «verify_keccak» "fs4@14"))]) rfl
+  obtain ⟨mI, hmL, hmR, hrun⟩ := plain_call (k0 := 1) (n := 4) (by omega) rfl hG
+    (cap := [σ (.n (val% «verify_keccak» "fs0@14")), σ (.n (val% «verify_keccak» "fs1@14")), σ (.n (val% «verify_keccak» "fs2@14")), σ (.n (val% «verify_keccak» "fs3@14")), σ (.n (val% «verify_keccak» "fs4@14"))]) rfl ht
     (by simpa [List.range_succ, plainName] using hcall1)
-  obtain ⟨hpt1, hrets1⟩ := hrun (σ (.n (val% «verify_keccak» "x@2"))) (fun _ ↦ fsPackT_cells hw)
-  simp only [plainStart, ↓reduceIte] at hpt1 hrets1
+  obtain ⟨hg1, hpt1, hrets1⟩ := hrun (σ (.n (val% «verify_keccak» "x@2"))) (fun _ ↦ fsPackT_cells hw)
+  simp only [plainStart, ↓reduceIte] at hg1 hpt1 hrets1
   have hval' : σ (.n (val% «verify_keccak» "fs0@15~9")) = c.value := by
     have := (loadHolds_mul_gen_pow rd _ _ _ _).1 hval
     exact loadHolds_unique l77 (by simpa using this)
@@ -117,7 +121,7 @@ theorem vkInT_holds {τ : ℕ} (h6 : σ (.n (val% «verify_keccak» "tau_g")) = 
     (by simp [consecOffs]) h
   simp only [consecOffs, List.length_map, List.length_range, pairsDotV] at hmu
   have hmle : σ (.n (val% «verify_keccak» "mu_at_low@16")) = multilinearEval c.mu R1.1 := by
-    rw [show (1322 : ℕ) = 1260 + 4 * (16 - 1) + 2 from rfl, hmu,
+    rw [show (1389 : ℕ) = 1327 + 4 * (16 - 1) + 2 from rfl, hmu,
       multilinearEval_eqAt c.mu R1.1 (by simpa [pack] using hmuL) hlowL]
     refine Finset.sum_congr rfl fun i hi ↦ ?_
     have hi' : i < 16 := Finset.mem_range.1 hi
@@ -125,11 +129,11 @@ theorem vkInT_holds {τ : ℕ} (h6 : σ (.n (val% «verify_keccak» "tau_g")) = 
     simp [hlowL, hi']
   -- the slot's rounds
   obtain ⟨e5, e6, e7, -, -, hcall2, h⟩ := h
-  obtain ⟨mS, hsL, hsR, hrun2⟩ := plain_call (k0 := 0) (n := 6) (by omega) rfl
-    (cap := [σ (.n (val% «verify_keccak» "fs0@15")), σ (.n (val% «verify_keccak» "fs1@15")), σ (.n (val% «verify_keccak» "fs2@15")), σ (.n (val% «verify_keccak» "fs3@15")), σ (.n (val% «verify_keccak» "fs4@15"))]) rfl
+  obtain ⟨mS, hsL, hsR, hrun2⟩ := plain_call (k0 := 0) (n := 6) (by omega) rfl hG
+    (cap := [σ (.n (val% «verify_keccak» "fs0@15")), σ (.n (val% «verify_keccak» "fs1@15")), σ (.n (val% «verify_keccak» "fs2@15")), σ (.n (val% «verify_keccak» "fs3@15")), σ (.n (val% «verify_keccak» "fs4@15"))]) rfl ht
     (by simpa [List.range_succ, plainName] using hcall2)
-  obtain ⟨hpt2, hrets2⟩ := hrun2 0 (fun h ↦ absurd h (by decide))
-  simp only [plainStart, show ¬ ((0 : ℕ) = 1) by decide, ↓reduceIte] at hpt2 hrets2
+  obtain ⟨hg2, hpt2, hrets2⟩ := hrun2 0 (fun h ↦ absurd h (by decide))
+  simp only [plainStart, show ¬ ((0 : ℕ) = 1) by decide, ↓reduceIte] at hg2 hpt2 hrets2
   have hpend2 := plainRun_pend mS (σ (.n (val% «verify_keccak» "low_value")))
     ⟨[σ (.n (val% «verify_keccak» "fs0@15")), σ (.n (val% «verify_keccak» "fs1@15")), σ (.n (val% «verify_keccak» "fs2@15")), σ (.n (val% «verify_keccak» "fs3@15")), σ (.n (val% «verify_keccak» "fs4@15"))], []⟩
     (by rintro rfl; simp at hsL)
@@ -150,12 +154,12 @@ theorem vkInT_holds {τ : ℕ} (h6 : σ (.n (val% «verify_keccak» "tau_g")) = 
   simp only [Atom.Holds] at hcp
   rw [← hSL] at h
   obtain ⟨hrs, hst, hpl, hsc, hn⟩ := slicesT_holds h
-  have hc5 : (cap5 1335).map σ = [σ (.n (val% «verify_keccak» "fs0@16")), σ (.n (val% «verify_keccak» "fs1@16")), σ (.n (val% «verify_keccak» "fs2@16")), σ (.n (val% «verify_keccak» "fs3@16")), σ (.n (val% «verify_keccak» "fs4@16"))] := by
+  have hc5 : (cap5 1402).map σ = [σ (.n (val% «verify_keccak» "fs0@16")), σ (.n (val% «verify_keccak» "fs1@16")), σ (.n (val% «verify_keccak» "fs2@16")), σ (.n (val% «verify_keccak» "fs3@16")), σ (.n (val% «verify_keccak» "fs4@16"))] := by
     simp only [cap5, List.map_cons, List.map_nil]
     rw [hcp 0 (by omega), hcp 1 (by omega), hcp 2 (by omega), hcp 3 (by omega), hcp 4 (by omega)]
   rw [hc5] at hpl hsc
-  refine ⟨mI, mS, R1.1, R2.1, hmL, ?_, ?_, ?_, ?_, hmle, hsL, ?_, hR2s, hpt2, ?_, h4115.trans
-    (by norm_num), hrs, hst, hpl, by simpa [cap5, slP] using hsc, h3979, hn⟩
+  refine ⟨mI, mS, R1.1, R2.1, hmL, ?_, hg1, ?_, ?_, ?_, hmle, hsL, ?_, hg2, hR2s, hpt2, ?_,
+    h4115.trans (by norm_num), hrs, hst, hpl, by simpa [cap5, slP] using hsc, h3979, hn⟩
   · rw [e76, e75, word_gen] at hmR; exact hmR
   · rw [show (⟨[σ (.n (val% «verify_keccak» "fs0@14")), σ (.n (val% «verify_keccak» "fs1@14")), σ (.n (val% «verify_keccak» "fs2@14")), σ (.n (val% «verify_keccak» "fs3@14")), σ (.n (val% «verify_keccak» "fs4@14"))], []⟩ : Fs).absorb
       (σ (.n (val% «verify_keccak» "x@2"))) dsObserve = ⟨[σ (.n (val% «verify_keccak» "fs0@14")), σ (.n (val% «verify_keccak» "fs1@14")), σ (.n (val% «verify_keccak» "fs2@14")), σ (.n (val% «verify_keccak» "fs3@14")), σ (.n (val% «verify_keccak» "fs4@14"))],

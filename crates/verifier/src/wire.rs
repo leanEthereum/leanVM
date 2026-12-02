@@ -12,11 +12,16 @@ pub const MAX_PHASES: usize = 8;
 pub const MAX_QUERIES: usize = 256;
 pub const MAX_LEAF_WORDS: usize = 64;
 pub const MAX_HEIGHT: usize = 32;
+/// The stream's elements under one flag byte.
+const STREAM_CHUNK: usize = 8;
 
 impl Proof {
     /// Every count and size is a little-endian `u32`, every word a little-endian `u64`.
     ///
-    /// - The stream: its length, then each element as its two words.
+    /// - The stream: its length, then its elements eight at a time (fewer in the last chunk): a flag byte, bit `k` set
+    ///   when the chunk's element `k` lies in `K` (its high word is zero) and the bits past the chunk clear, then the
+    ///   chunk's elements, one in `K` as its low word in unsigned LEB128, the shortest form, any other as its two words.
+    ///   Grinding nonces lie in `K` and are small, so each takes a byte or a few instead of sixteen.
     /// - The number of phases, then each phase pruned: its queries' count and positions, in the order the verifier
     ///   samples them; the tree's height, the leaf width, and the row width; the leaf at each distinct position,
     ///   ascending, as its last row-width words, the ones before being zero in every leaf of the phase; then the
@@ -32,9 +37,17 @@ impl Proof {
         assert!(self.merkle_openings.len() <= MAX_PHASES);
         let mut out = Vec::new();
         write_u32(&mut out, self.stream.len());
-        for element in &self.stream {
-            out.extend(element.c0.to_le_bytes());
-            out.extend(element.c1.to_le_bytes());
+        for chunk in self.stream.chunks(STREAM_CHUNK) {
+            let flags = chunk.iter().enumerate();
+            out.push(flags.fold(0, |flag, (k, element)| flag | u8::from(element.c1 == 0) << k));
+            for element in chunk {
+                if element.c1 == 0 {
+                    write_leb128(&mut out, element.c0);
+                } else {
+                    out.extend(element.c0.to_le_bytes());
+                    out.extend(element.c1.to_le_bytes());
+                }
+            }
         }
         write_u32(&mut out, self.merkle_openings.len());
         for phase in &self.merkle_openings {
@@ -47,8 +60,26 @@ impl Proof {
     pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
         let mut input = Reader(bytes);
         let length = input.u32()? as usize;
-        let words = input.words(length.checked_mul(2)?)?;
-        let stream = words.as_chunks().0.iter().map(|[c0, c1]| E::new(c0.0, c1.0)).collect();
+        // Every element takes at least a byte, so a hostile length runs out of input before it allocates much.
+        let mut stream = Vec::new();
+        while stream.len() < length {
+            let chunk = (length - stream.len()).min(STREAM_CHUNK);
+            let flag = u32::from(input.bytes(1)?[0]);
+            if flag >> chunk != 0 {
+                return None;
+            }
+            for k in 0..chunk {
+                stream.push(if flag >> k & 1 == 1 {
+                    E::new(input.leb128()?, 0)
+                } else {
+                    let [c0, c1] = input.words(2)?[..] else { unreachable!() };
+                    if c1.0 == 0 {
+                        return None;
+                    }
+                    E::new(c0.0, c1.0)
+                });
+            }
+        }
         let phases = input.u32().filter(|&phases| phases as usize <= MAX_PHASES)?;
         let merkle_openings = (0..phases).map(|_| read_phase(&mut input)).collect::<Option<_>>()?;
         input.0.is_empty().then_some(Self {
@@ -154,6 +185,15 @@ fn read_phase(input: &mut Reader) -> Option<Vec<MerklePath>> {
     Some(queries.iter().map(path).collect())
 }
 
+/// `value` in unsigned LEB128: seven bits a byte, low first, the top bit set on every byte but the last.
+fn write_leb128(out: &mut Vec<u8>, mut value: u64) {
+    while value >= 0x80 {
+        out.push((value as u8) | 0x80);
+        value >>= 7;
+    }
+    out.push(value as u8);
+}
+
 fn write_u32(out: &mut Vec<u8>, value: usize) {
     out.extend(u32::try_from(value).expect("fits in u32").to_le_bytes());
 }
@@ -170,6 +210,23 @@ impl<'a> Reader<'a> {
 
     fn u32(&mut self) -> Option<u32> {
         Some(u32::from_le_bytes(*self.bytes(4)?.as_array()?))
+    }
+
+    /// An unsigned LEB128 `u64` in its shortest form: no trailing zero byte, and nothing past 64 bits.
+    fn leb128(&mut self) -> Option<u64> {
+        let mut value = 0u64;
+        for shift in (0..64).step_by(7) {
+            let byte = self.bytes(1)?[0];
+            let bits = u64::from(byte & 0x7f);
+            if shift == 63 && bits > 1 {
+                return None;
+            }
+            value |= bits << shift;
+            if byte & 0x80 == 0 {
+                return (shift == 0 || byte != 0).then_some(value);
+            }
+        }
+        None
     }
 
     fn hash(&mut self) -> Option<[u8; 32]> {
@@ -206,13 +263,62 @@ mod tests {
             siblings: vec![leaves[q ^ 1], parents[(q / 2) ^ 1]],
         };
         let proof = Proof {
-            stream: vec![E::new(1, 2)],
+            stream: vec![E::new(1, 2), E::new(300, 0)],
             merkle_openings: vec![vec![path(3), path(1), path(3)]],
         };
         let bytes = proof.to_bytes();
-        // The stream, then the phase: its queries, three sizes, two rows of two words, and two siblings.
-        assert_eq!(bytes.len(), (4 + 16) + 4 + (4 + 3 * 4) + 3 * 4 + 2 * 2 * 8 + 2 * 32);
+        // The stream (its length, the flag byte, an element of E and one of K in two LEB128 bytes), then the phase: its
+        // queries, three sizes, two rows of two words, and two siblings.
+        assert_eq!(
+            bytes.len(),
+            (4 + 1 + 16 + 2) + 4 + (4 + 3 * 4) + 3 * 4 + 2 * 2 * 8 + 2 * 32
+        );
         assert_eq!(Proof::from_bytes(&bytes), Some(proof));
         assert_eq!(Proof::from_bytes(&[&bytes[..], &[0]].concat()), None);
+    }
+
+    /// Stream elements in `K` take their shortest LEB128 form, and every other spelling of the stream is refused: a
+    /// longer LEB128 form, an element of `K` spelled as two words, or a flag bit past the chunk.
+    #[test]
+    fn stream_elements_in_k_have_one_short_encoding() {
+        let encode = |stream: Vec<E>| {
+            Proof {
+                stream,
+                merkle_openings: Vec::new(),
+            }
+            .to_bytes()
+        };
+        let bytes = |values: &[E]| encode(values.to_vec());
+        for value in [0, 1, 0x7f, 0x80, 1 << 22, u64::MAX] {
+            let bytes = bytes(&[E::new(value, 0)]);
+            let leb = (64 - value.leading_zeros()).max(1).div_ceil(7) as usize;
+            assert_eq!(bytes.len(), 4 + 1 + leb + 4, "{value}");
+            assert_eq!(Proof::from_bytes(&bytes).unwrap().stream, [E::new(value, 0)]);
+        }
+        let empty_phases = 0u32.to_le_bytes();
+        let stream = |bitmap: u8, element: &[u8]| [&1u32.to_le_bytes()[..], &[bitmap], element, &empty_phases].concat();
+        assert!(Proof::from_bytes(&stream(1, &[5])).is_some());
+        assert_eq!(
+            Proof::from_bytes(&stream(1, &[0x85, 0])),
+            None,
+            "a trailing zero LEB128 byte"
+        );
+        assert_eq!(
+            Proof::from_bytes(&stream(1, &[0xff; 9].iter().chain(&[2]).copied().collect::<Vec<_>>())),
+            None
+        );
+        assert_eq!(
+            Proof::from_bytes(&stream(0, &[5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])),
+            None
+        );
+        assert_eq!(Proof::from_bytes(&stream(3, &[5])), None, "a flag bit past the chunk");
+        // Seventeen elements: three flag bytes, at elements 0, 8 and 16.
+        let mixed: Vec<E> = (0..17)
+            .map(|i| if i % 3 == 0 { E::new(i, 7) } else { E::new(i, 0) })
+            .collect();
+        let bytes = bytes(&mixed);
+        assert_eq!(bytes.len(), 4 + 3 + 6 * 16 + 11 + 4);
+        assert_eq!(bytes[4], 0b1011_0110);
+        assert_eq!(Proof::from_bytes(&bytes).unwrap().stream, mixed);
     }
 }

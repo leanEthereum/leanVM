@@ -1,14 +1,15 @@
 /-
   LeanVM.Guest.B1.VsC.VkCA
 
-  `verify_keccak`'s head, completely: `y` in the exponent, the copies, the point, the squeezes, the
-  committed word (the archive's `VkCA`, on Hotwire's bits: `y = 16⌊y/16⌋ + y % 16`).
+  `verify_keccak`'s head, completely: `y` in the exponent, the copies, the point, the segment's
+  grind, the squeezes, the committed word (the archive's `VkCA`, on Hotwire's bits: `y = 16⌊y/16⌋ + y % 16`).
 -/
 
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.VkHead
 public import LeanVM.Guest.B1.VsC.VkCSpec
+public import LeanVM.Guest.B1.Bits.GrindFwd
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
@@ -18,7 +19,11 @@ import LeanVM.Guest.Data.ValNames.«verify_keccak»
 `vkBits_complete`: on a valuation satisfying the equations of `vkBitsT` but its pins, the bits of
 `y = τ - 3` hinted, `y` in the exponent (`y_g` at `20`, `step_g = g^⌊y/16⌋` at `29` from bit `4`,
 `rem_g = g^(y % 16)` at `48` from bits `0 .. 3`) is computed and the section holds (its pins and its
-check). `vkHead_complete`: the head.
+check). `vkGrind_cells`, `vkGrind_sq`: a grind's permutation and its challenge at any number of
+bits. `vkHead_complete`: the head, its segment's grind of `3` bits (`vkGrindT`) holding on the
+nonce at the cursor's word `0` passing the grind, a memory where the inlined `grind_check`'s range
+checks pass and the tables at `tabs`, no store into its values and the oracle at its windows the
+honest ones.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -132,7 +137,7 @@ theorem vkBits_complete {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28)
 /-- **A squeeze with nothing waiting, completely.** -/
 theorem sqZero_complete {capb o : ℕ} (hσ : ∀ v, σ v = σ (.n v.idx))
     (hr : resid (atomsL (sqZeroT capb o)) = [])
-    (hg : ∀ s ∈ sqZeroT capb o, GoodS rd S w σ s) (hz : ∀ k < 4, σ (.n ((val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]") + k)) = 0) :
+    (hg : ∀ s ∈ sqZeroT capb o, GoodS rd S w σ s) (hz : ∀ k < 4, σ (.n ((val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s2.t.s0#0[1]") + k)) = 0) :
     σ (.n o) = (⟨(cap5 capb).map σ, []⟩ : Fs).squeeze.1 ∧
       (cap5 (o + 8)).map σ = (⟨(cap5 capb).map σ, []⟩ : Fs).squeeze.2.cap ∧
       ∀ {next : Prop} {kret : List E → Prop}, next →
@@ -144,42 +149,85 @@ theorem sqZero_complete {capb o : ℕ} (hσ : ∀ v, σ v = σ (.n v.idx))
   obtain ⟨q1, q2, -⟩ := sqZeroT_holds rfl hz (H (next := True) (kret := fun _ ↦ True) trivial)
   exact ⟨q1, q2, H⟩
 
-theorem sq_kernel0 : resid (atomsL (sqZeroT 12 74)) = [] := by
+theorem sq_kernelL : ∀ i < 5,
+    resid (atomsL (sqZeroT (if i = 0 then 85 else 150 + 13 * i) (155 + 13 * i))) = [] := by
   decide +kernel
 
-theorem sq_kernelL : ∀ i < 5,
-    resid (atomsL (sqZeroT (if i = 0 then 82 else 83 + 13 * i) (88 + 13 * i))) = [] := by
-  decide +kernel
+/-- The permutation's output `1` of a grind's nonce passes the grind of `bits` bits. -/
+theorem vkGrind_cell {s : Fs} {n : E} {b bits : ℕ} (hb : bits ≠ 0)
+    (hout : ∀ k (hk : k < 13), σ (((List.range 13).map fun j ↦ V.n (b + j)).getD k default) =
+      cellsOfState (s.nonceState n) false ⟨k, hk⟩)
+    (hok : s.GrindOk bits n) : ((σ (.n (b + 1))).limb 0).lane.toNat % 2 ^ bits = 0 ∧
+      σ (.n (b + 1)) = cellsOfState (s.nonceState n) false ⟨1, by omega⟩ := by
+  have h1 := hout 1 (by omega)
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_map,
+    List.getElem?_range (by omega : 1 < 13), Option.map_some, Option.getD_some] at h1
+  rw [grindOk_iff hb] at hok
+  rw [h1]
+  exact ⟨hok, rfl⟩
+
+/-- **A grind's permutation, then its challenge**, at `bits` bits: the grind holds and the
+challenge, with the capacity cells `b + 8 ..`, is the grind's squeeze. -/
+theorem vkGrind_sq {s : Fs} {n : E} {b bits : ℕ} (hb : bits ≠ 0)
+    (hout : ∀ k (hk : k < 13), σ (((List.range 13).map fun j ↦ V.n (b + j)).getD k default) =
+      cellsOfState (s.nonceState n) false ⟨k, hk⟩)
+    (hpow : ((σ (.n (b + 1))).limb 0).lane.toNat % 2 ^ bits = 0) :
+    s.GrindOk bits n ∧ s.grindSqueeze bits n = (σ (.n b), ⟨(cap5 (b + 8)).map σ, []⟩) := by
+  have h0 := hout 0 (by omega)
+  have h1 := hout 1 (by omega)
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega : 0 < 13),
+    List.getElem?_range (by omega : 1 < 13), Option.map_some, Option.getD_some,
+    Nat.add_zero] at h0 h1
+  obtain ⟨hok, hc, hs⟩ := grindSqueeze_cells (s := s) hb n _ _ h0 h1 hpow
+  have hcap := capOf_outs hout
+  refine ⟨hok, Prod.ext ?_ ?_⟩
+  · rw [hc]
+  · rw [hs, hcap]
+    rfl
 
 set_option maxRecDepth 20000 in
-/-- **`verify_keccak`'s head, completely.** -/
+/-- **`verify_keccak`'s head, completely**: on the nonce at the cursor's word `0` passing the
+segment's grind and the committed word at its word `1`; its statements hold on a memory where the
+inlined `grind_check`'s range checks pass. -/
 theorem vkHead_complete (hσ : ∀ v, σ v = σ (.n v.idx))
     (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd S w σ s)
     (hS7 : ∀ d off, Atom.load d (.n (val% «verify_keccak» "chi")) off ∉ S) (hS5 : ∀ d off, Atom.load d (.n (val% «verify_keccak» "cursor@1")) off ∉ S)
     {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h6 : σ (.n (val% «verify_keccak» "tau_g")) = gen ^ τ)
     (hbits : ∀ j < 5, σ (.n (21 + j)) = bitE ((τ - 3).testBit j)) {chis : List E}
-    (hchi : ReadsAt rd (σ (.n (val% «verify_keccak» "chi"))) chis) (h4 : 4 ≤ chis.length) {committed : E}
-    (hcur : LoadHolds rd (σ (.n (val% «verify_keccak» "cursor@1"))) 0 committed) :
+    (hchi : ReadsAt rd (σ (.n (val% «verify_keccak» "chi"))) chis) (h4 : 4 ≤ chis.length) {n committed : E}
+    (hn : LoadHolds rd (σ (.n (val% «verify_keccak» "cursor@1"))) 0 n)
+    (hok : (⟨[σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))], []⟩ : Fs).GrindOk
+      segGrindBits n)
+    (ht : WinTabs rd (σ (.n (val% «verify_keccak» "tabs"))))
+    (hSg : ∀ a ∈ S, loadInto 90 (90 + (gcLen 3 - 2)) a = false)
+    (hwin : ∀ j ≤ gcW 3, w (90 + j) = gcWin 3 (cellsOfState ((⟨[σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))], []⟩ : Fs).nonceState
+      n) false ⟨1, by omega⟩) j)
+    (hcur : LoadHolds rd (σ (.n (val% «verify_keccak» "cursor@1"))) 1 committed) :
     σ (.n (val% «verify_keccak» "pack_g")) = gen ^ (τ - 4) ∧ σ (.n (val% «verify_keccak» "s5#1")) = gen ^ (τ - 3) ∧
     σ (.n 29) = gen ^ ((τ - 3) / krStep) ∧ σ (.n 48) = gen ^ ((τ - 3) % krStep) ∧
     (∀ i < 4, σ (.n ((val% «verify_keccak» "s14.u0.s0#0") + i)) = chis.getD i 0) ∧
     σ (.n (val% «verify_keccak» "s17#1")) = 1 + σ (.n (val% «verify_keccak» "pack_g")) ∧ σ (.n (val% «verify_keccak» "s17#2")) = 1 ∧ σ (.n (val% «verify_keccak» "s17#4")) = σ (.n (val% «verify_keccak» "chi")) * gen ^ 4 ∧
     σ (.n (val% «verify_keccak» "segment")) = σ (.n (val% «verify_keccak» "point")) * σ (.n (val% «verify_keccak» "pack_g")) ∧
-    (⟨[σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))], []⟩ : Fs).squeezeN 1 =
-      ([σ (.n (val% «verify_keccak» "nxt[0]@1"))], ⟨(cap5 82).map σ, []⟩) ∧
-    (⟨(cap5 82).map σ, []⟩ : Fs).squeezeN 5 =
-      ((List.range 5).map (fun i ↦ σ (.n (88 + 13 * i))), ⟨(cap5 148).map σ, []⟩) ∧
-    σ (.n (val% «verify_keccak» "x@1")) = committed ∧ FsPackOk σ (.n (val% «verify_keccak» "x@1")) (153 + 1) dsObserve ∧
+    σ (.n 69) = n ∧
+    σ (.n 78) = cellsOfState ((⟨[σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))], []⟩ : Fs).nonceState
+      n) false ⟨1, by omega⟩ ∧
+    (⟨[σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))], []⟩ : Fs).grindSqueeze segGrindBits n =
+      (σ (.n (val% «verify_keccak» "nxt[0]@1")), ⟨(cap5 85).map σ, []⟩) ∧
+    (⟨(cap5 85).map σ, []⟩ : Fs).squeezeN 5 =
+      ((List.range 5).map (fun i ↦ σ (.n (155 + 13 * i))), ⟨(cap5 215).map σ, []⟩) ∧
+    σ (.n (val% «verify_keccak» "x@1")) = committed ∧ FsPackOk σ (.n (val% «verify_keccak» "x@1")) ((val% «verify_keccak» "x@1") + 1) dsObserve ∧
     (σ (.n (val% «verify_keccak» "value_rate[0]")), σ (.n (val% «verify_keccak» "value_rate[1]"))) = Keccak.scalarCells committed dsObserve ∧
     ∀ {next : Prop} {kret : List E → Prop},
+      (∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
+        wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2) →
       (∀ i < 4, LoadHolds rd (σ (.n (val% «verify_keccak» "z_vals"))) i (σ (.n ((val% «verify_keccak» "s14.u0.s0#0") + i)))) →
       LoadHolds rd (σ (.n (val% «verify_keccak» "segment"))) 0 (σ (.n (val% «verify_keccak» "nxt[0]@1"))) →
-      (∀ i < 5, LoadHolds rd (σ (.n (val% «verify_keccak» "r_lane"))) i (σ (.n (88 + 13 * i)))) → next →
+      (∀ i < 5, LoadHolds rd (σ (.n (val% «verify_keccak» "r_lane"))) i (σ (.n (155 + 13 * i)))) → next →
       Stmt.HoldsList (fun _ _ _ ↦ True) rd σ vkHeadT next kret := by
   have hnp2 : (copyWordsT (.n (val% «verify_keccak» "chi")) (.n (val% «verify_keccak» "z_vals")) 0 0 56 4 ++ vkPointT ++ vkSqueezesT ++
-      fsNextT (.n (val% «verify_keccak» "cursor@1")) 0 (val% «verify_keccak» "x@1")).all (fun s ↦ !pinB s) = true := by decide +kernel
+      fsNextT (.n (val% «verify_keccak» "cursor@1")) 1 (val% «verify_keccak» "x@1")).all (fun s ↦ !pinB s) = true := by decide +kernel
   have gx : ∀ s, s ∈ copyWordsT (.n (val% «verify_keccak» "chi")) (.n (val% «verify_keccak» "z_vals")) 0 0 56 4 ++ vkPointT ++ vkSqueezesT ++
-      fsNextT (.n (val% «verify_keccak» "cursor@1")) 0 (val% «verify_keccak» "x@1") → GoodS rd S w σ s := fun s hs ↦
+      fsNextT (.n (val% «verify_keccak» "cursor@1")) 1 (val% «verify_keccak» "x@1") → GoodS rd S w σ s := fun s hs ↦
     hg s (by simp only [vkHeadT, List.mem_append] at hs ⊢; tauto)
       (by have := List.all_eq_true.mp hnp2 s hs; simpa using this)
   -- the copies
@@ -206,68 +254,103 @@ theorem vkHead_complete (hσ : ∀ v, σ v = σ (.n v.idx))
   have gp' := gp
   simp only [vkPointT, List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff, implies_true,
     and_true, GoodS] at gp'
-  obtain ⟨c59, m60, -, c62, a63, c64, c65, m66, -, m67, c68, z69, z70, z71, z72⟩ := gp'
+  obtain ⟨c59, m60, -, c62, a63, c64, c65, m66, -, m67⟩ := gp'
   have m60' := mulG (by norm_num) (by norm_num) m60
   have m66' := mulG (by norm_num) (by norm_num) m66
   have m67' := mulG (by norm_num) (by norm_num) m67
-  simp only [Good] at c59 c62 a63 c64 c65 c68 z69 z70 z71 z72
-  have hz : ∀ k < 4, σ (.n ((val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]") + k)) = 0 := by
-    intro k hk
-    interval_cases k
-    · rw [z69, word_zero]
-    · rw [z70, word_zero]
-    · rw [z71, word_zero]
-    · rw [z72, word_zero]
+  simp only [Good] at c59 c62 a63 c64 c65
   have e63 : σ (.n (val% «verify_keccak» "s17#1")) = 1 + σ (.n (val% «verify_keccak» "pack_g")) := by rw [a63, c62, word_one]
   have e66 : σ (.n (val% «verify_keccak» "s17#4")) = σ (.n (val% «verify_keccak» "chi")) * gen ^ 4 := by rw [m66', c65, word_16]
   -- the squeezes
   have gsq : ∀ s ∈ vkSqueezesT, GoodS rd S w σ s := fun s hs ↦
     gx s (by simp only [List.mem_append]; tauto)
-  -- the segment's squeeze
   have hcap12 : (cap5 12).map σ = [σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))] := by
     simp only [cap5, List.map_cons, List.map_nil]
     rw [gcp 0 (by omega), gcp 1 (by omega), gcp 2 (by omega), gcp 3 (by omega), gcp 4 (by omega)]
-  have gs0 : ∀ s ∈ sqZeroT 12 74, GoodS rd S w σ s := fun s hs ↦
+  -- the segment's grind
+  set s0 : Fs := ⟨[σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))], []⟩ with hs0d
+  have gg : ∀ s ∈ vkGrindT, GoodS rd S w σ s := fun s hs ↦
     gsq s (List.mem_append_left _ (List.mem_append_left _ hs))
-  obtain ⟨q0c, q0p, H0⟩ := sqZero_complete (C := fun _ _ _ ↦ True) hσ sq_kernel0 gs0 hz
-  rw [hcap12] at q0c q0p
+  have g1 : ∀ st ∈ fsNonceT (.n (val% «verify_keccak» "cursor@1")) 0 69, GoodS rd S w σ st :=
+    fun st h ↦ gg st (by simp [vkGrindT, h])
+  have gpd : ∀ st ∈ padRunT 72, GoodS rd S w σ st := fun st h ↦ gg st (by simp [vkGrindT, h])
+  have gk : Good rd S w σ (.keccak ([.n 70, .n 71, .n 73, .n 73, .n 73, .n 74, .n 75, .n 76] ++ cap5 12)
+      ((List.range 13).map fun k ↦ .n (77 + k)) false false) :=
+    gg (.atom (.keccak ([V.n 70, V.n 71, V.n 73, V.n 73, V.n 73, V.n 74, V.n 75, V.n 76] ++ cap5 12)
+      ((List.range 13).map fun k ↦ .n (77 + k)) false false)) (by simp [vkGrindT, keccakA])
+  have e69 : σ (.n 69) = n := load_val (w := w) (g1 _ (List.mem_cons_self ..)) (hS5 _ _) hn
+  have hp : FsPackOk σ (.n 69) (69 + 1) dsPowNonce :=
+    fsPack_vals_of_good fun st h ↦ g1 st (List.mem_cons_of_mem _ h)
+  have hpad : PadRunOk σ 72 := by
+    simp only [padRunT, List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff,
+      implies_true, and_true, GoodS, Good] at gpd
+    obtain ⟨z0, z1, z2, z3, z4⟩ := gpd
+    exact ⟨z0, by rw [z1, word_zero], by rw [z2, word_zero], by rw [z3, word_zero],
+      by rw [z4, word_zero]⟩
+  obtain ⟨z0, z1, z2, z3, z4⟩ := hpad
+  have z73 : σ (.n 73) = 0 := z1
+  have z74 : σ (.n 74) = 0 := z2
+  have z75 : σ (.n 75) = 0 := z3
+  have z76 : σ (.n 76) = 0 := z4
+  have hk := keccakA_complete gk
+  have hs' : SpOk σ (s0.absorb (σ (.n 69)) dsPowNonce) (cap5 12, [(.n 70, .n 71)]) := by
+    have hne : s0.pend.length ≠ rateScalars := by simp [hs0d, rateScalars]
+    simp only [Fs.absorb, hne, ↓reduceIte]
+    exact ⟨by rw [hcap12], fsPackT_cells hp, trivial⟩
+  obtain ⟨-, hout⟩ := spOk_perm hs' hk (zs := [.n 73, .n 73, .n 73, .n 74, .n 75, .n 76])
+    (by decide) (by simp [z73, z74, z75, z76]) (by decide)
+  rw [e69] at hout
+  obtain ⟨hpow, h78⟩ := vkGrind_cell (s := s0) (b := 77) (bits := segGrindBits)
+    (by rw [segGrindBits_eq]; decide) hout hok
+  obtain ⟨-, hsq⟩ := vkGrind_sq (s := s0) (n := n) (b := 77) (bits := segGrindBits)
+    (by rw [segGrindBits_eq]; decide) hout hpow
+  have hgi : ∀ st ∈ gcInlineT 3 90 (.n 78) (.n (val% «verify_keccak» "tabs")), GoodS rd S w σ st :=
+    fun st h ↦ gg st (by simp only [vkGrindT]; exact List.mem_append_right _ h)
+  have HG : (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
+      wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2) → ∀ {next : Prop} {kret : List E → Prop}, next →
+      Stmt.HoldsList (fun _ _ _ ↦ True) rd σ vkGrindT next kret := by
+    intro hrc next kret hnx
+    have HC : Stmt.HoldsList (fun _ _ _ ↦ True) rd σ
+        (gcInlineT 3 90 (.n 78) (.n (val% «verify_keccak» "tabs"))) next kret :=
+      gcInline_holds_of_good (by decide) (by decide) (by decide) hgi hSg hrc ht
+        (fun j hj ↦ by rw [h78]; exact hwin j hj) (by rw [← segGrindBits_eq]; exact hpow) hnx
+    simp only [vkGrindT, holdsList_append, holds_fsNonceT, holds_padRunT, keccakA,
+      Stmt.HoldsList, Stmt.Holds]
+    exact ⟨⟨by rw [e69]; exact hn, hp⟩, ⟨z0, z1, z2, z3, z4⟩, hk, HC⟩
+  have hz : ∀ k < 4, σ (.n ((val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s2.t.s0#0[1]") + k)) = 0 := by
+    intro k hk
+    interval_cases k
+    · exact z73
+    · exact z74
+    · exact z75
+    · exact z76
   -- the lanes' squeezes
   have step : ∀ i < 5,
-      σ (.n (88 + 13 * i)) =
-          (⟨(cap5 (if i = 0 then 82 else 83 + 13 * i)).map σ, []⟩ : Fs).squeeze.1 ∧
-        (cap5 (88 + 13 * i + 8)).map σ =
-          (⟨(cap5 (if i = 0 then 82 else 83 + 13 * i)).map σ, []⟩ : Fs).squeeze.2.cap ∧
+      σ (.n (155 + 13 * i)) =
+          (⟨(cap5 (if i = 0 then 85 else 150 + 13 * i)).map σ, []⟩ : Fs).squeeze.1 ∧
+        (cap5 (155 + 13 * i + 8)).map σ =
+          (⟨(cap5 (if i = 0 then 85 else 150 + 13 * i)).map σ, []⟩ : Fs).squeeze.2.cap ∧
         ∀ {next : Prop} {kret : List E → Prop}, next →
           Stmt.HoldsList (fun _ _ _ ↦ True) rd σ
-            (sqZeroT (if i = 0 then 82 else 83 + 13 * i) (88 + 13 * i)) next kret := by
+            (sqZeroT (if i = 0 then 85 else 150 + 13 * i) (155 + 13 * i)) next kret := by
     intro i hi
     exact sqZero_complete hσ (sq_kernelL i hi)
       (fun s hs ↦ gsq s (List.mem_append_right _ (List.mem_flatten.mpr
         ⟨_, List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩, List.mem_append_left _ hs⟩))) hz
-  have q1 : (⟨[σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))], []⟩ : Fs).squeezeN 1 =
-      ([σ (.n (val% «verify_keccak» "nxt[0]@1"))], ⟨(cap5 82).map σ, []⟩) := by
-    simp only [Fs.squeezeN]
-    rw [← q0c]
-    have : (⟨[σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))], []⟩ : Fs).squeeze.2 =
-        ⟨(cap5 82).map σ, []⟩ := by
-      rw [show ((⟨[σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))], []⟩ : Fs).squeeze.2) =
-        ⟨(⟨[σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))], []⟩ : Fs).squeeze.2.cap, []⟩ from rfl,
-        ← q0p]
-    rw [this]
-  have q5 : (⟨(cap5 82).map σ, []⟩ : Fs).squeezeN 5 =
-      ((List.range 5).map (fun i ↦ σ (.n (88 + 13 * i))), ⟨(cap5 148).map σ, []⟩) := by
-    have st : ∀ i < 5, σ (.n (88 + 13 * i)) =
-          (⟨(cap5 (if i = 0 then 82 else 83 + 13 * i)).map σ, []⟩ : Fs).squeeze.1 ∧
-        (cap5 (96 + 13 * i)).map σ =
-          (⟨(cap5 (if i = 0 then 82 else 83 + 13 * i)).map σ, []⟩ : Fs).squeeze.2.cap := by
+  have q5 : (⟨(cap5 85).map σ, []⟩ : Fs).squeezeN 5 =
+      ((List.range 5).map (fun i ↦ σ (.n (155 + 13 * i))), ⟨(cap5 215).map σ, []⟩) := by
+    have st : ∀ i < 5, σ (.n (155 + 13 * i)) =
+          (⟨(cap5 (if i = 0 then 85 else 150 + 13 * i)).map σ, []⟩ : Fs).squeeze.1 ∧
+        (cap5 (163 + 13 * i)).map σ =
+          (⟨(cap5 (if i = 0 then 85 else 150 + 13 * i)).map σ, []⟩ : Fs).squeeze.2.cap := by
       intro i hi
       obtain ⟨a, b, -⟩ := step i hi
       exact ⟨a, by rw [← b]; congr 2; omega⟩
-    have hs : ∀ i < 5, (⟨(cap5 (if i = 0 then 82 else 83 + 13 * i)).map σ, []⟩ : Fs).squeeze.2 =
-        ⟨(cap5 (96 + 13 * i)).map σ, []⟩ := by
+    have hs : ∀ i < 5, (⟨(cap5 (if i = 0 then 85 else 150 + 13 * i)).map σ, []⟩ : Fs).squeeze.2 =
+        ⟨(cap5 (163 + 13 * i)).map σ, []⟩ := by
       intro i hi
-      rw [show (⟨(cap5 (if i = 0 then 82 else 83 + 13 * i)).map σ, []⟩ : Fs).squeeze.2 =
-        ⟨(⟨(cap5 (if i = 0 then 82 else 83 + 13 * i)).map σ, []⟩ : Fs).squeeze.2.cap, []⟩ from rfl,
+      rw [show (⟨(cap5 (if i = 0 then 85 else 150 + 13 * i)).map σ, []⟩ : Fs).squeeze.2 =
+        ⟨(⟨(cap5 (if i = 0 then 85 else 150 + 13 * i)).map σ, []⟩ : Fs).squeeze.2.cap, []⟩ from rfl,
         ← (st i hi).2]
     have s0 := st 0 (by omega); have s1 := st 1 (by omega); have s2 := st 2 (by omega)
     have s3 := st 3 (by omega); have s4 := st 4 (by omega)
@@ -279,13 +362,13 @@ theorem vkHead_complete (hσ : ∀ v, σ v = σ (.n v.idx))
       List.map_nil, List.cons_append, Nat.reduceMul, Nat.reduceAdd]
     rw [h0, h1, h2, h3, h4, ← s0.1, ← s1.1, ← s2.1, ← s3.1, ← s4.1]
   -- the committed word
-  have gfs : ∀ s ∈ fsNextT (.n (val% «verify_keccak» "cursor@1")) 0 (val% «verify_keccak» "x@1"), GoodS rd S w σ s := fun s hs ↦
+  have gfs : ∀ s ∈ fsNextT (.n (val% «verify_keccak» "cursor@1")) 1 (val% «verify_keccak» "x@1"), GoodS rd S w σ s := fun s hs ↦
     gx s (List.mem_append_right _ hs)
   obtain ⟨fv, fcells, FN⟩ := fsNext_complete (C := fun _ _ _ ↦ True) gfs (hS5 _ _) hcur
-  have fpk : FsPackOk σ (.n (val% «verify_keccak» "x@1")) (153 + 1) dsObserve :=
+  have fpk : FsPackOk σ (.n (val% «verify_keccak» "x@1")) ((val% «verify_keccak» "x@1") + 1) dsObserve :=
     ((holds_fsNextT _ _ _ _ _).1 (FN (next := True) (kret := fun _ ↦ True) trivial)).1.2
-  refine ⟨h18, h20, h29, h48, e55, e63, by rw [c64, word_one], e66, m67', q1, q5, fv, fpk,
-    fcells, fun {next kret} lw l86 lr hn ↦ ?_⟩
+  refine ⟨h18, h20, h29, h48, e55, e63, by rw [c64, word_one], e66, m67', e69, h78, hsq, q5, fv,
+    fpk, fcells, fun {next kret} hrc lw l77 lr hn ↦ ?_⟩
   rw [vkHeadT, holdsList_append, holdsList_append, holdsList_append, holdsList_append,
     holdsList_append, holdsList_map_atoms]
   refine ⟨fun i hi ↦ by simp only [Atom.Holds]; exact gcp i hi, HB ?_⟩
@@ -298,15 +381,14 @@ theorem vkHead_complete (hσ : ∀ v, σ v = σ (.n v.idx))
     exact hchi i (by omega)
   -- the point
   simp only [vkPointT, Stmt.HoldsList, Stmt.Holds, Atom.Holds]
-  refine ⟨c59, m60', trivial, c62, a63, c64, c65, m66', ?_, fun _ ↦ trivial, m67', c68, z69, z70,
-    z71, z72, ?_⟩
+  refine ⟨c59, m60', trivial, c62, a63, c64, c65, m66', ?_, fun _ ↦ trivial, m67', ?_⟩
   · rw [e63, h18]
     exact isInK_add ((isInK_iff _).mpr ⟨1, ofK_one.symm⟩) ((isInK_iff _).mpr ⟨_, gen_pow_eq_ofK _⟩)
-  -- the squeezes
+  -- the grind and the squeezes
   rw [vkSqueezesT, holdsList_append, holdsList_append, holdsList_range_flatten _ _ (fun _ ↦ rfl)]
-  refine H0 ?_
+  refine HG hrc ?_
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds]
-  refine ⟨l86, trivial, fun i hi ↦ ?_, ?_⟩
+  refine ⟨l77, trivial, fun i hi ↦ ?_, ?_⟩
   · rw [holdsList_append]
     refine (step i hi).2.2 ?_
     simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true]

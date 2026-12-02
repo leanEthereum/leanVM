@@ -114,8 +114,9 @@ fn tampers_fail_their_check() {
     }
 }
 
-/// The index side's value at `r` (the memory term) and each of the pointer columns' bit-slices, tampered, fails the
-/// link's terminal check.
+/// The index side's value at `r` (the memory term) and each of the pointer columns' bit-slices, tampered, is rejected:
+/// by the link's terminal check, or, where the rounds after it grind (at 128 bits the index, row and column rounds
+/// do), by the first grind, since the tamper moves every later challenge and a verifier-side tamper cannot re-grind.
 #[test]
 fn tampered_link_values_fail_the_link() {
     let fixture = fixture();
@@ -125,10 +126,10 @@ fn tampered_link_values_fail_the_link() {
     for position in summary.values_at_r.clone().chain(summary.bit_slices.clone()) {
         let mut proof = fixture.proof.clone();
         proof.stream[position] += E::new(0, 1);
-        assert_eq!(
-            verify_execution(fixture.program.bytecode(), &fixture.public_input_bytes, &proof).map(|_| ()),
-            Err(VerifierError::LinkTerminal),
-            "scalar {position}"
+        let verdict = verify_execution(fixture.program.bytecode(), &fixture.public_input_bytes, &proof).map(|_| ());
+        assert!(
+            matches!(verdict, Err(VerifierError::LinkTerminal | VerifierError::GrindingNonce)),
+            "scalar {position}: {verdict:?}"
         );
     }
 }

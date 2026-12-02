@@ -33,18 +33,18 @@ def _root_.LeanVM.Node.NodeWitness.childClaimCount (witness : NodeWitness) : ℕ
     child.statement.claims.xmss.length + child.statement.claims.sphincs.length).sum
 
 /-- **The memory budget of a node**: an upper bound, proved, on the words the guest program's run
-uses: `66` words per claim of the children's lists, `457265` per child, `1400` per raw leanXMSS
+uses: `66` words per claim of the children's lists, `505777` per child, `1400` per raw leanXMSS
 signature, `7500` per raw leanSPHINCS signature, for a blob matrix checked directly `131072` and
-`122000` per row, and `41297` for the rest. Each coefficient is at least the static count of its
+`122000` per row, and `42648` for the rest. Each coefficient is at least the static count of its
 item over the compiled guest, every child at its costliest admissible shape (stack `2^30`, rate `1`,
 every level of its opening taking the slow residual sum a zero challenge sends it to), every branch
 at its costlier arm (`Coefs.checker`, `lean_vm`'s `LeanVM/Guest/Budget/HandCount.lean`);
 `memory_budget` in `crates/aggregation/src/tests.rs` is its copy, whose ignored test
 `guest_memory_within_its_budget` checks it against measured runs. -/
 def _root_.LeanVM.Node.NodeWitness.memoryBudget (witness : NodeWitness) : ℕ :=
-  66 * witness.childClaimCount + 457265 * witness.children.length +
+  66 * witness.childClaimCount + 505777 * witness.children.length +
     1400 * witness.xmssSignatures.length + 7500 * witness.sphincsSignatures.length +
-    (witness.daMatrix.map fun p ↦ 131072 + 122000 * p.2.rows.length).getD 0 + 41297
+    (witness.daMatrix.map fun p ↦ 131072 + 122000 * p.2.rows.length).getD 0 + 42648
 
 /-- **The deployed limits**: the node's capacities, its memory budget at most `2^24` words so that
 its memory and cycles fit the link's pointer width (`MAX_WIDTH`). Implied by these and
@@ -211,11 +211,12 @@ def SomeChildClaimFalse (bytecode : List K) (childCountBound : ℕ) (proof : Pro
 
 /-- **The batching program's query bound** on child counts below `childCountBound`: the seed's two
 queries, then a quarter of the program's cost (the count, the children's cells, the proof of work
-and the challenge, the `splitLog` column challenges, the sumcheck's rounds and the final value). -/
+and the challenge, the `splitLog` column challenges, the sumcheck's rounds, each its two reads, its proof of work
+and its challenge, and the final value). -/
 def batchingQueryBound (bytecode : List K) (childCountBound : ℕ) : ℕ :=
   2 + (rateScalars + (childCountBound * (childWordCount bytecode +
     zerosToWholeRate (childWordCount bytecode)) + 5 + 4 + 4 * splitLog +
-      6 * deferredVariableCount bytecode + 1)) / 4
+      11 * deferredVariableCount bytecode + 1)) / 4
 
 open OracleComp OracleSpec in
 /-- **The batching in the random-permutation model.** For a stacked program of power-of-two length
@@ -223,7 +224,7 @@ and a bound `M ≤ 2^64 - 1` on the children's count: an adversary of `QA` queri
 outputs a proof; the probability that the batching's verifier over `π` (Keccak-256 the sponge over
 `π`) accepts it while its stream begins with fewer than `M` children of the split program's shapes
 one of whose claims is false is at most
-`(QA + QV + 1) · max(2M + 2, 16) · 2^-131 + 5 (QA + QV)² · 2^-256`, for the program's query bound
+`(QA + QV + 1) · max(2M + 2, 64) · 2^-134 + 5 (QA + QV)² · 2^-256`, for the program's query bound
 `QV = batchingQueryBound bytecode M ≤ 2^96`; the adversary's private coins are free. This is the
 batching run outside the circuit, with Keccak-f[1600] = `π`; it does not compose with the
 in-circuit statements (`statement.tex`). -/
@@ -239,8 +240,8 @@ def BatchingSound : Prop :=
            runBatching Common.queryPermutation (boundedBatchingProgram M bytecode) output.2
          return (output, accepted))}[
       outcome.2 = true ∧ SomeChildClaimFalse bytecode M outcome.1.2] ≤
-      (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) * (max (2 * M + 2) 16 : ℕ) *
-          (2 : ℝ≥0∞)⁻¹ ^ 131 +
+      (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) * (max (2 * M + 2) 64 : ℕ) *
+          (2 : ℝ≥0∞)⁻¹ ^ 134 +
         5 * ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
 
 end Batch

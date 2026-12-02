@@ -18,8 +18,8 @@ import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
 At cursor `cb` the layer's `HeapBuf`s are the pack point (`y` words at `cb`), the local point
 (`11` at `cb + y`), the next claim's lanes (`25` at `cb + y + 11`) and flips (`7` at `cb + y + 36`).
 `layerW`: the oracle, those bases, the two dispatches' honest returns `r1`, `r2` and the inlined
-`grind_check`'s honest windows. `layer_static`: what every memory's valuation takes there (the
-oracle's words, and the words computed from the parameters only). `layerWo`: the own words, the
+`grind_check`s' honest windows (`gcBlocksW`). `layer_static`: what every memory's valuation takes
+there (the oracle's words, and the words computed from the parameters only). `layerWo`: the own words, the
 honest challenges, local point, lanes and flips; `layer_out`: a memory holding them and the next
 claim's record at `out` holds the next claim (`ClaimRec`).
 -/
@@ -33,26 +33,26 @@ open LeanVM.Protocol.KeccakGkr
 
 @[expose] public section
 
-/-- The word the inlined `grind_check` reads: the nonce's permutation's output `1`. -/
-noncomputable def LayerData.gw (D : LayerData) (first : ℕ) : E :=
-  cellsOfState (((D.s0 first).absorbAll D.product dsObserve).nonceState D.nonce) false
-    ⟨1, by omega⟩
-
-/-- **The oracle**: the `HeapBuf`s' bases from `cb`, the dispatches' returns, the windows. -/
+/-- **The oracle**: the `HeapBuf`s' bases from `cb`, the dispatches' returns, the inlined
+`grind_check`s' honest windows (the position rounds', `β`'s, and `s`'s elsewhere). -/
 noncomputable def layerW (D : LayerData) (first : ℕ) (cur : E) (cb : ℕ) (i : ℕ) : E :=
   if i = preOff first + 782 then VsC.ptrAtV cb
   else if i = preOff first + 810 then VsC.ptrAtV (cb + D.y)
-  else if i = tW first + 25 then VsC.ptrAtV (cb + D.y + 11)
+  else if i = tW first + 90 then VsC.ptrAtV (cb + D.y + 11)
   else if i = topV (tW first) + 3 then VsC.ptrAtV (cb + D.y + 36)
   else if preOff first + 785 ≤ i ∧ i < preOff first + 792 then
     (D.r1 first cur).getD (i - (preOff first + 785)) 0
   else if preOff first + 798 ≤ i ∧ i < preOff first + 805 then
     (D.r2 first cur).getD (i - (preOff first + 798)) 0
-  else gcWin 3 (D.gw first) (i - (preOff first + 544))
+  else if layOff first + 810 ≤ i ∧ i < layOff first + 1877 then
+    gcWin 2 (D.lgw first ((i - (layOff first + 810)) / 97)) ((i - (layOff first + 810)) % 97 - 25)
+  else if tW first + 22 ≤ i ∧ i < tW first + 86 then gcWin 1 (D.bgw first) (i - (tW first + 22))
+  else gcWin 6 (D.gw first) (i - (preOff first + 544))
 
 theorem layer_nums {first : ℕ} (hf : first < 2) :
-    preOff first ≤ 20 ∧ preOff first + 810 < tW first + 25 ∧ tW first + 25 < topV (tW first) + 3 := by
-  interval_cases first <;> exact ⟨by decide, by decide +kernel, by decide +kernel⟩
+    preOff first ≤ 20 ∧ layOff first = preOff first + 1 ∧ layOff first + 1877 ≤ tW first ∧
+      tW first + 90 < topV (tW first) + 3 := by
+  interval_cases first <;> exact ⟨by decide, rfl, by decide +kernel, by decide +kernel⟩
 
 section
 variable {D : LayerData} {first : ℕ} {cur : E} {cb : ℕ}
@@ -60,39 +60,72 @@ variable {D : LayerData} {first : ℕ} {cur : E} {cb : ℕ}
 theorem layerW_vals (hf : first < 2) :
     layerW D first cur cb (preOff first + 782) = VsC.ptrAtV cb ∧
       layerW D first cur cb (preOff first + 810) = VsC.ptrAtV (cb + D.y) ∧
-      layerW D first cur cb (tW first + 25) = VsC.ptrAtV (cb + D.y + 11) ∧
+      layerW D first cur cb (tW first + 90) = VsC.ptrAtV (cb + D.y + 11) ∧
       layerW D first cur cb (topV (tW first) + 3) = VsC.ptrAtV (cb + D.y + 36) ∧
       (∀ k < 7, layerW D first cur cb (preOff first + 785 + k) = (D.r1 first cur).getD k 0) ∧
       (∀ k < 7, layerW D first cur cb (preOff first + 798 + k) = (D.r2 first cur).getD k 0) ∧
-      ∀ j ≤ gcW 3, layerW D first cur cb (preOff first + 544 + j) = gcWin 3 (D.gw first) j := by
-  obtain ⟨h0, h1, h2⟩ := layer_nums hf
-  have hW : gcW 3 = 5 := by decide
-  refine ⟨by simp [layerW], by simp [layerW], ?_, ?_, fun k hk ↦ ?_, fun k hk ↦ ?_, fun j hj ↦ ?_⟩
-  · simp only [layerW, show ¬ (tW first + 25 = preOff first + 782) by omega,
-      show ¬ (tW first + 25 = preOff first + 810) by omega, ↓reduceIte]
+      ∀ g ∈ gcBlocksW D first, ∀ j ≤ gcW g.1, layerW D first cur cb (g.2.1 + j) = gcWin g.1 g.2.2.2 j := by
+  obtain ⟨h0, h1, h2, h3⟩ := layer_nums hf
+  refine ⟨by simp [layerW], by simp [layerW], ?_, ?_, fun k hk ↦ ?_, fun k hk ↦ ?_, fun g hg j hj ↦ ?_⟩
+  · simp only [layerW, show ¬ (tW first + 90 = preOff first + 782) by omega,
+      show ¬ (tW first + 90 = preOff first + 810) by omega, ↓reduceIte]
   · simp only [layerW, show ¬ (topV (tW first) + 3 = preOff first + 782) by omega,
       show ¬ (topV (tW first) + 3 = preOff first + 810) by omega,
-      show ¬ (topV (tW first) + 3 = tW first + 25) by omega, ↓reduceIte]
+      show ¬ (topV (tW first) + 3 = tW first + 90) by omega, ↓reduceIte]
   · simp only [layerW, show ¬ (preOff first + 785 + k = preOff first + 782) by omega,
       show ¬ (preOff first + 785 + k = preOff first + 810) by omega,
-      show ¬ (preOff first + 785 + k = tW first + 25) by omega,
+      show ¬ (preOff first + 785 + k = tW first + 90) by omega,
       show ¬ (preOff first + 785 + k = topV (tW first) + 3) by omega,
       show preOff first + 785 ≤ preOff first + 785 + k ∧ preOff first + 785 + k < preOff first + 792 by omega,
       and_self, ↓reduceIte, Nat.add_sub_cancel_left]
   · simp only [layerW, show ¬ (preOff first + 798 + k = preOff first + 782) by omega,
       show ¬ (preOff first + 798 + k = preOff first + 810) by omega,
-      show ¬ (preOff first + 798 + k = tW first + 25) by omega,
+      show ¬ (preOff first + 798 + k = tW first + 90) by omega,
       show ¬ (preOff first + 798 + k = topV (tW first) + 3) by omega,
       show ¬ (preOff first + 785 ≤ preOff first + 798 + k ∧ preOff first + 798 + k < preOff first + 792) by omega,
       show preOff first + 798 ≤ preOff first + 798 + k ∧ preOff first + 798 + k < preOff first + 805 by omega,
       and_self, ↓reduceIte, Nat.add_sub_cancel_left]
-  · simp only [layerW, show ¬ (preOff first + 544 + j = preOff first + 782) by omega,
-      show ¬ (preOff first + 544 + j = preOff first + 810) by omega,
-      show ¬ (preOff first + 544 + j = tW first + 25) by omega,
-      show ¬ (preOff first + 544 + j = topV (tW first) + 3) by omega,
-      show ¬ (preOff first + 785 ≤ preOff first + 544 + j ∧ preOff first + 544 + j < preOff first + 792) by omega,
-      show ¬ (preOff first + 798 ≤ preOff first + 544 + j ∧ preOff first + 544 + j < preOff first + 805) by omega,
-      ↓reduceIte, Nat.add_sub_cancel_left]
+  · simp only [gcBlocksW, List.mem_append, List.mem_cons, List.mem_map, List.mem_range,
+      List.not_mem_nil, or_false] at hg
+    have hW1 : gcW 1 = 5 := by decide
+    have hW2 : gcW 2 = 5 := by decide
+    have hW6 : gcW 6 = 5 := by decide
+    rcases hg with (rfl | ⟨q, hq, rfl⟩) | rfl
+    · simp only [hW6] at hj
+      simp only [layerW, show ¬ (preOff first + 544 + j = preOff first + 782) by omega,
+        show ¬ (preOff first + 544 + j = preOff first + 810) by omega,
+        show ¬ (preOff first + 544 + j = tW first + 90) by omega,
+        show ¬ (preOff first + 544 + j = topV (tW first) + 3) by omega,
+        show ¬ (preOff first + 785 ≤ preOff first + 544 + j ∧ preOff first + 544 + j < preOff first + 792) by omega,
+        show ¬ (preOff first + 798 ≤ preOff first + 544 + j ∧ preOff first + 544 + j < preOff first + 805) by omega,
+        show ¬ (layOff first + 810 ≤ preOff first + 544 + j ∧ preOff first + 544 + j < layOff first + 1877) by omega,
+        show ¬ (tW first + 22 ≤ preOff first + 544 + j ∧ preOff first + 544 + j < tW first + 86) by omega,
+        ↓reduceIte, Nat.add_sub_cancel_left]
+    · simp only [hW2] at hj
+      have e1 : (layOff first + 810 + 97 * q + 25 + j - (layOff first + 810)) / 97 = q := by omega
+      have e2 : (layOff first + 810 + 97 * q + 25 + j - (layOff first + 810)) % 97 - 25 = j := by
+        omega
+      simp only [layerW, show ¬ (layOff first + 810 + 97 * q + 25 + j = preOff first + 782) by omega,
+        show ¬ (layOff first + 810 + 97 * q + 25 + j = preOff first + 810) by omega,
+        show ¬ (layOff first + 810 + 97 * q + 25 + j = tW first + 90) by omega,
+        show ¬ (layOff first + 810 + 97 * q + 25 + j = topV (tW first) + 3) by omega,
+        show ¬ (preOff first + 785 ≤ layOff first + 810 + 97 * q + 25 + j ∧
+          layOff first + 810 + 97 * q + 25 + j < preOff first + 792) by omega,
+        show ¬ (preOff first + 798 ≤ layOff first + 810 + 97 * q + 25 + j ∧
+          layOff first + 810 + 97 * q + 25 + j < preOff first + 805) by omega,
+        show layOff first + 810 ≤ layOff first + 810 + 97 * q + 25 + j ∧
+          layOff first + 810 + 97 * q + 25 + j < layOff first + 1877 by omega,
+        and_self, ↓reduceIte, e1, e2]
+    · simp only [hW1] at hj
+      simp only [layerW, show ¬ (tW first + 22 + j = preOff first + 782) by omega,
+        show ¬ (tW first + 22 + j = preOff first + 810) by omega,
+        show ¬ (tW first + 22 + j = tW first + 90) by omega,
+        show ¬ (tW first + 22 + j = topV (tW first) + 3) by omega,
+        show ¬ (preOff first + 785 ≤ tW first + 22 + j ∧ tW first + 22 + j < preOff first + 792) by omega,
+        show ¬ (preOff first + 798 ≤ tW first + 22 + j ∧ tW first + 22 + j < preOff first + 805) by omega,
+        show ¬ (layOff first + 810 ≤ tW first + 22 + j ∧ tW first + 22 + j < layOff first + 1877) by omega,
+        show tW first + 22 ≤ tW first + 22 + j ∧ tW first + 22 + j < tW first + 86 by omega,
+        and_self, ↓reduceIte, Nat.add_sub_cancel_left]
 
 end
 
@@ -117,7 +150,7 @@ theorem layer_static {first : ℕ} (hf : first < 2) {D : LayerData} (hcl : D.cap
       σ (.n (preOff first + 797)) = VsC.ptrAtV cb * gen ^ D.n1 ∧
       (∀ k < 7, σ (.n (preOff first + 798 + k)) = (D.r2 first cur).getD k 0) ∧
       σ (.n (preOff first + 810)) = VsC.ptrAtV (cb + D.y) ∧
-      σ (.n (tW first + 25)) = VsC.ptrAtV (cb + D.y + 11) ∧
+      σ (.n (tW first + 90)) = VsC.ptrAtV (cb + D.y + 11) ∧
       σ (.n (topV (tW first) + 3)) = VsC.ptrAtV (cb + D.y + 36) := by
   intro σ'
   have hl : (layerArgs D p0 p1 cur claim out iota tb).length = 15 := by simp [layerArgs, hcl]
@@ -130,7 +163,7 @@ theorem layer_static {first : ℕ} (hf : first < 2) {D : LayerData} (hcl : D.cap
   clear eσ hσ'
   obtain ⟨f0, f1, f2, f3, f4, hcapE⟩ := five_of_length' hcl
   simp only [layerArgs, hcapE] at hpar
-  obtain ⟨w782, w810, w25, wF, w785, w798, -⟩ := layerW_vals (D := D) (cur := cur) (cb := cb) hf
+  obtain ⟨w782, w810, w90, wF, w785, w798, -⟩ := layerW_vals (D := D) (cur := cur) (cb := cb) hf
   have hP : ∀ s ∈ packT (preOff first), GoodS rd (layerSt first) (layerW D first cur cb) σ s :=
     fun s hs ↦ hG s (by rw [layerT_sections]; simp [hs])
   have hm : ∀ s, s ∈ packT (preOff first) → GoodS rd (layerSt first) (layerW D first cur cb) σ s := hP
@@ -166,12 +199,12 @@ theorem layer_static {first : ℕ} (hf : first < 2) {D : LayerData} (hcl : D.cap
   have hT : ∀ s ∈ tailT (layOff first) (tW first) (tV first),
       GoodS rd (layerSt first) (layerW D first cur cb) σ s :=
     fun s hs ↦ hG s (by rw [layerT_sections]; simp [hs])
-  have g27 : σ (.n (tW first + 25)) = layerW D first cur cb (tW first + 25) :=
-    hT (.atom (.hint (.alloc (.n (tW first + 25)) 25))) (by
-      rw [tailT_split]; simp [tailPre, tailA1, tailP2])
+  have g90 : σ (.n (tW first + 90)) = layerW D first cur cb (tW first + 90) :=
+    hT (.atom (.hint (.alloc (.n (tW first + 90)) 25))) (by
+      rw [tailT_split]; simp [tailPre, tailA2, tailP2])
   have gfl : σ (.n (topV (tW first) + 3)) = layerW D first cur cb (topV (tW first) + 3) :=
     hT (.atom (.hint (.alloc (.n (topV (tW first) + 3)) 7))) (by
-      rw [tailT_split]; simp [tailPre, tailA1, tailTop])
+      rw [tailT_split]; simp [tailPre, tailA2, tailTop])
   have a7 : σ (.n 7) = cur := hpar 7 (by norm_num)
   have a9 : σ (.n 9) = gen ^ (D.y / krStep) := hpar 9 (by norm_num)
   have h16 : σ (.n (o + 795)) = gen ^ D.n1 := by
@@ -179,7 +212,7 @@ theorem layer_static {first : ℕ} (hf : first < 2) {D : LayerData} (hcl : D.cap
   refine ⟨a7, hpar 8 (by norm_num), a9, hpar 10 (by norm_num), hpar 11 (by norm_num),
     hpar 12 (by norm_num), hpar 14 (by norm_num), by rw [e782, w782],
     by rw [e784, e783, a7, gen48], fun k hk ↦ ?_, by rw [e797, e782, w782, h16], fun k hk ↦ ?_,
-    by rw [e810, w810], by rw [g27, w25], by rw [gfl, wF]⟩
+    by rw [e810, w810], by rw [g90, w90], by rw [gfl, wF]⟩
   · rw [r1 _ (List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩)]; exact w785 k hk
   · rw [r2 _ (List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩)]; exact w798 k hk
 

@@ -69,7 +69,7 @@ theorem aV_param {i : ℕ} (hi : i < 6) : aV al s w cover c (.n i) = (aggArgs al
 
 set_option maxRecDepth 200000 in
 theorem aAlloc_mems :
-    Atom.hint (.alloc (.n 6) 51) ∈ atomsOf aggP ∧ Atom.hint (.allocDyn (.n 8) (.n 0)) ∈ atomsOf aggP ∧
+    Atom.hint (.alloc (.n 6) 76) ∈ atomsOf aggP ∧ Atom.hint (.allocDyn (.n 8) (.n 0)) ∈ atomsOf aggP ∧
     Atom.hint (.allocDyn (.n 9) (.n 0)) ∈ atomsOf aggP ∧ Atom.hint (.allocDyn (.n 30) (.n 29)) ∈ atomsOf aggP ∧
     Atom.hint (.alloc (.n 156) 6) ∈ atomsOf aggP ∧ Atom.hint (.alloc (.n 235) 126) ∈ atomsOf aggP ∧
     Atom.hint (.allocDyn (.n 440) (.n 0)) ∈ atomsOf aggP ∧ Atom.hint (.allocDyn (.n 449) (.n 448)) ∈ atomsOf aggP ∧

@@ -19,18 +19,18 @@ its virtual parameters plus the node's constants (`Memory/GuestWordsNode.lean`):
 the node's blob rows and the children's loop's at its children's lists. As functions of the node's
 items:
 
-* `mainWordsC`: `main`'s inner bound (its frame and fixed callees `41235`, a slot `5`, a declared claim
+* `mainWordsC`: `main`'s inner bound (its frame and fixed callees `42586`, a slot `5`, a declared claim
   `15` for the two lists' digests, a duplicate slot's loop `16`, a raw leanXMSS loop iteration `1327`,
   a raw leanSPHINCS one `7315`, a child's cells `993`), at its values: the slots, the declared claims,
   the duplicate slots, the raw signatures and the children of its meta hint;
 * `daWordsC`: `da_verify`'s inner bound at `n` rows (`96198 + 120893 n` and `18` a padding row);
 * `loopWordsC K`: the children's loop, an iteration `K` and `45` a claim of the child's two lists
-  (`child_claim_list_digest`'s outer bound) each, and its last phantom frame `62`; `K = 456272` with the
-  zero-challenge sum counted, `372185` without (`verify_sub`'s outer bound `427606`, `343519`).
+  (`child_claim_list_digest`'s outer bound) each, and its last phantom frame `62`; `K = 504784` with the
+  zero-challenge sum counted, `415857` without (`verify_sub`'s outer bound `476118`, `387191`).
 
 `nodeWordsC_le`: within `C.budget` for every `C` covering `Coefs.checker` (`Coefs.checkerZero`
 without the sum): a claim `66`, a child `K + 993`, a raw leanXMSS `1348`, a raw leanSPHINCS `7336`, a
-blob matrix `96774`, a row `120875`, the rest `41297`. So `main`'s aligned words, and the memory's log
+blob matrix `96774`, a row `120875`, the rest `42648`. So `main`'s aligned words, and the memory's log
 size, are within `2^24` when the budget at such coefficients is (`logMem_le_of_hand`).
 -/
 
@@ -42,7 +42,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Le
 
 /-- `main`'s inner bound at a node's items. -/
 def mainWordsC (it : NodeItems) : ℕ :=
-  41235 + 5 * it.holders + 15 * (it.declaredXmss + it.declaredSphincs) +
+  42586 + 5 * it.holders + 15 * (it.declaredXmss + it.declaredSphincs) +
     16 * (it.holders - it.declaredXmss - it.declaredSphincs) + 1327 * it.xmss + 7315 * it.sphincs +
     993 * it.children.length
 
@@ -57,14 +57,14 @@ def loopWordsC (K : ℕ) (it : NodeItems) : ℕ :=
 def nodeWordsC (K : ℕ) (it : NodeItems) : ℕ := mainWordsC it + daWordsC it.rows + loopWordsC K it
 
 /-- The children's loop's iteration, the zero-challenge sum counted. -/
-def iterSum : ℕ := 456272
+def iterSum : ℕ := 504784
 /-- The children's loop's iteration, the zero-challenge sum absent. -/
-def iterZero : ℕ := 372185
+def iterZero : ℕ := 415857
 
 /-- **The smallest coefficients the checker's count fits**, the zero-challenge sum counted. -/
-def Coefs.checker : Coefs := ⟨66, iterSum + 993, 1348, 7336, 96774, 120875, 41297⟩
+def Coefs.checker : Coefs := ⟨66, iterSum + 993, 1348, 7336, 96774, 120875, 42648⟩
 /-- **The smallest coefficients the checker's count fits**, the zero-challenge sum absent. -/
-def Coefs.checkerZero : Coefs := ⟨66, iterZero + 993, 1348, 7336, 96774, 120875, 41297⟩
+def Coefs.checkerZero : Coefs := ⟨66, iterZero + 993, 1348, 7336, 96774, 120875, 42648⟩
 
 theorem loopWordsC_eq (K : ℕ) (it : NodeItems) :
     loopWordsC K it = K * it.children.length + 45 * it.childClaims + 62 := by
@@ -81,7 +81,7 @@ theorem loopWordsC_eq (K : ℕ) (it : NodeItems) :
 /-- **The checker's count within the budget** at coefficients covering its own: the children's loop's
 iteration `K` within the child's less `993`, each blob matrix of at most `32` rows. -/
 theorem nodeWordsC_le {K : ℕ} {C : Coefs}
-    (hC : Coefs.Above ⟨66, K + 993, 1348, 7336, 96774, 120875, 41297⟩ C) (it : NodeItems)
+    (hC : Coefs.Above ⟨66, K + 993, 1348, 7336, 96774, 120875, 42648⟩ C) (it : NodeItems)
     (hd : it.DeclaredFit) (hrows : ∀ n ∈ it.rows, n ≤ 32) : nodeWordsC K it ≤ C.budget it := by
   have hl := loopWordsC_eq K it
   have hc := Nat.mul_le_mul_right it.childClaims hC.claim
@@ -107,17 +107,17 @@ theorem nodeWordsC_le {K : ℕ} {C : Coefs}
   rw [Nat.add_mul] at hk
   omega
 
-theorem checker_above : Coefs.Above ⟨66, iterSum + 993, 1348, 7336, 96774, 120875, 41297⟩ Coefs.checker :=
+theorem checker_above : Coefs.Above ⟨66, iterSum + 993, 1348, 7336, 96774, 120875, 42648⟩ Coefs.checker :=
   ⟨le_rfl, le_rfl, le_rfl, le_rfl, le_rfl, le_rfl, le_rfl⟩
 
 theorem checkerZero_above :
-    Coefs.Above ⟨66, iterZero + 993, 1348, 7336, 96774, 120875, 41297⟩ Coefs.checkerZero :=
+    Coefs.Above ⟨66, iterZero + 993, 1348, 7336, 96774, 120875, 42648⟩ Coefs.checkerZero :=
   ⟨le_rfl, le_rfl, le_rfl, le_rfl, le_rfl, le_rfl, le_rfl⟩
 
 /-- **Memory within `2^24` from the budget at the checker's coefficients**: a tree of cost within the
 count has its memory's log size at most `24` when the budget is within `2^24`. -/
 theorem logMem_le_of_count {K : ℕ} {C : Coefs}
-    (hC : Coefs.Above ⟨66, K + 993, 1348, 7336, 96774, 120875, 41297⟩ C) {it : NodeItems}
+    (hC : Coefs.Above ⟨66, K + 993, 1348, 7336, 96774, 120875, 42648⟩ C) {it : NodeItems}
     (hd : it.DeclaredFit) (hrows : ∀ n ∈ it.rows, n ≤ 32) (hB : C.budget it ≤ 2 ^ 24)
     {fs : String → ℕ} {lp al : String → Bool} (hfs : ∀ g, fs g ≤ fsW g)
     (hal : ∀ g, al g = true → alW g = true) (htl : ∀ f, fs (tailKey f) ≤ fs f) {T : Tree}

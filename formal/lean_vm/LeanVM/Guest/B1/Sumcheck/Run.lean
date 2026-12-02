@@ -12,10 +12,9 @@ public import LeanVM.Guest.B1.Common.Run
 /-!
 # The sumcheck rounds as Spec runs
 
-* `runsTo_roundPolyNone`: `sumcheckRoundPoly` reads its coefficients, absorbing each, its grind
-  zero bits (`runsTo_grind0`); `runsTo_sumcheck_cons`, `runsTo_sumcheck_nil`: `sumcheck` round by
-  round.
-* `sumcheck_round4_run`: `MeaningSumcheckRound4`'s values are `sumcheck claim 4 [none]`.
+* `runsTo_roundPolyNone`: `sumcheckRoundPoly` reads its coefficients, absorbing each, when its grind
+  is of zero bits (`runsTo_grind0`); `runsTo_sumcheck_cons`, `runsTo_sumcheck_nil`: `sumcheck` round
+  by round. A round that grinds is `Link.runsTo_sumcheck_round` (`B1/Link/RoundRun.lean`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -31,8 +30,8 @@ theorem runsTo_grind0 {bits : ℕ} (h : bits = 0) (s : Fs) :
   subst h
   exact runsTo_ret () s
 
-/-- A plain round polynomial whose grind is zero bits (every deployed count, `count ≤ 9`): the
-constant, then the coefficients from `c2`, each absorbed. -/
+/-- A plain round polynomial whose grind is zero bits (a count of at most `2`): the constant, then
+the coefficients from `c2`, each absorbed. -/
 theorem runsTo_roundPolyNone (s : Fs) (claim c : E) (tail : List E) (count : ℕ)
     (h : tail.length = count - 2) (hg : grindingBits (count - 1) = 0) :
     RunsTo (sumcheckRoundPoly count claim none) s (c :: tail)
@@ -72,18 +71,6 @@ theorem runsTo_sumcheck_cons {s s1 s2 : Fs} {claim : E} {count : ℕ} {eq : Opti
 
 theorem runsTo_sumcheck_nil (s : Fs) (claim : E) (count : ℕ) :
     RunsTo (sumcheck claim count []) s [] ([], claim) s := runsTo_ret _ _
-
-/-- **`sumcheck_round4` is a plain round of `sumcheck`.** -/
-theorem sumcheck_round4_run (cap : List E) (c0 c2 c3 claim : E) :
-    let s := (⟨cap, []⟩ : Fs).absorbAll [c0, c2, c3] dsObserve
-    RunsTo (sumcheck claim 4 [none]) ⟨cap, []⟩ [c0, c2, c3]
-      ([s.squeeze.1], polyEval [c0, claim + sumE [c2, c3], c2, c3] s.squeeze.1) s.squeeze.2 := by
-  intro s
-  have h := runsTo_sumcheck_cons
-    (runsTo_roundPolyNone ⟨cap, []⟩ claim c0 [c2, c3] 4 rfl (by decide))
-    (runsTo_sumcheck_nil _ (polyEval [c0, claim + sumE [c2, c3], c2, c3]
-      (((⟨cap, []⟩ : Fs).absorb c0 dsObserve).absorbAll [c2, c3] dsObserve).squeeze.1) 4)
-  exact h.of_eq rfl rfl rfl rfl
 
 end
 end LeanVM.Guest.B1

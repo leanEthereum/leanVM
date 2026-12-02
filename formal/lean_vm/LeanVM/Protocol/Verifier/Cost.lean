@@ -40,13 +40,13 @@ maximised over that window:
 * ring switching: a proof of work and a packed draw of at most `18` challenges;
 * the stacked opening: the WHIR levels (`whirCost`), at most `whirBound` over the `60`
   admissible ladders (`ladder_cost`, decided), every commitment of height at most
-  `costHeight = 28`.
+  `costHeight = 29`.
 
 In total `leanVmCost` quarters (`costLE_leanVmProgram`). The seed is one hash and one permutation
 (`leanVmSeed`, `seedRun_leanVmSeed`), so the compiled verifier makes at most
 `leanVmQueryBound = 1 + 1 + leanVmCost / 4` queries on every proof (`isTotalQueryBound_leanVm`),
-evaluated in `leanVmQueryBound_eq` (`12672`), and `leanVmQueryBound + 3 ≤ 2^14`
-(`leanVmQueryBound_add_three_le`). The bound is crude where a tight one would cost proof without
+evaluated in `leanVmQueryBound_eq`, and `leanVmQueryBound + 4 ≤ 2^14`
+(`leanVmQueryBound_add_four_le`). The bound is crude where a tight one would cost proof without
 changing the soundness bound, in which it enters linearly: the WHIR query positions are charged at
 the largest height rather than at their level's, a sample right after a proof of work, which
 permutes nothing, is charged a permutation, and the link's sizes are bounded by the window.
@@ -114,10 +114,10 @@ def queryDepthsLE : ℕ → List Whir.Level → Bool
       queryDepthsLE (μ - level.fold) rest
 
 /-- The bound on every commitment's height. -/
-def costHeight : ℕ := 28
+def costHeight : ℕ := 29
 
 /-- The bound on the WHIR levels' cost over every admissible ladder (`ladder_cost`). -/
-def whirBound : ℕ := 43140
+def whirBound : ℕ := 51031
 
 /-- The cost of one layer of the Keccak reduction at a point of `L` coordinates: the product
 polynomial, its proof of work and point, the pack rounds, the bit-position sumcheck, the three
@@ -834,10 +834,10 @@ program's cost in quarters. -/
 def leanVmQueryBound : ℕ := 1 + 1 + leanVmCost / 4
 
 /-- The bound, evaluated. -/
-theorem leanVmQueryBound_eq : leanVmQueryBound = 12672 := by decide
+theorem leanVmQueryBound_eq : leanVmQueryBound = 14644 := by decide
 
 /-- The bound with the end statement's margin: `leanVmQueryBound + 3 ≤ 2^14`. -/
-theorem leanVmQueryBound_add_three_le : leanVmQueryBound + 3 ≤ 2 ^ 14 := by
+theorem leanVmQueryBound_add_four_le : leanVmQueryBound + 4 ≤ 2 ^ 14 := by
   rw [leanVmQueryBound_eq]; norm_num
 
 /-- **The compiled leanVM verifier makes at most `leanVmQueryBound` queries** to the random

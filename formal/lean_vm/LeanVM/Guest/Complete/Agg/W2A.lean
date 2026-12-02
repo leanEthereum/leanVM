@@ -104,7 +104,7 @@ theorem w2_eq : atomsOf ((aggP.drop 43).take 433) = w2A := by decide +kernel
 set_option maxRecDepth 400000 in
 theorem w2_mem : ∀ x ∈ w2A, x ∈ atomsOf aggP := by decide +kernel
 
-theorem w2_grind : aggGrindA.map Stmt.atom = gcInlineT 3 91 (.n 79) (.n 5) := aggGrindA_eq
+theorem w2_grind : aggGrindA.map Stmt.atom = gcInlineT 6 91 (.n 79) (.n 5) := aggGrindA_eq
 
 /-- A load through the pointer `.n p` at an offset below `n`. -/
 def ldIn (p n : ℕ) : Atom → Bool

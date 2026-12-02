@@ -127,50 +127,53 @@ theorem lrOkA_16 : lrOkA 16 = true := by decide +kernel
 set_option maxRecDepth 100000 in
 theorem lr_body_16 : Fn.body fn% «layer_rounds__L16» = lrBody 16 := stmtsEqb_sound (by decide +kernel)
 
-/-- **`layer_rounds__L{n}` completes placed**, every `n ≤ 16`: on the coordinates `rs` at
-`prev_point`, the messages `ms` at the cursor and the honest challenges at `point`, it returns
-`packRunF`'s capacity, the cursor past the `2n` words and the claim, with no words of its own. -/
-theorem layer_rounds_placed {k : ℕ} (n : ℕ) (hn : n ≤ 16) {f0 f1 f2 f3 f4 cur v pp pt tabs : E}
-    {rs : List E} {ms : List (E × E)} (hrs : rs.length = n) (hms : ms.length = n) {R : ℕ → Prop}
-    (hR : KrRegion pp cur pt n R) (fp c0 : ℕ) :
+/-- **`layer_rounds__L{n}` completes placed**, every `n ≤ 16`: on the window table, the
+coordinates `rs` at `prev_point`, the messages `ms` at the cursor (their grinds passing) and the
+honest challenges at `point`, it returns `packRunF`'s capacity, the cursor past the `3n` words and
+the claim, with no words of its own. -/
+theorem layer_rounds_placed {k : ℕ} (hk : 11 ≤ k) (n : ℕ) (hn : n ≤ 16)
+    {f0 f1 f2 f3 f4 cur v pp pt tabs : E} {rs : List E} {ms : List (E × E × E)}
+    (hrs : rs.length = n) (hms : ms.length = n)
+    (hgr : GrindsOk grindBits3 (grinds2 ms) ⟨[f0, f1, f2, f3, f4], []⟩) {R : ℕ → Prop}
+    (hR : KrRegion pp cur pt tabs n R) (fp c0 : ℕ) :
     CallAtA fs al cert k (lrNames.getD n "") [f0, f1, f2, f3, f4, cur, v, pp, pt, tabs]
       (lrRetsW rs ms v cur [f0, f1, f2, f3, f4] n) R (fun _ => False) (fun _ => True)
-      (KrPre pp cur pt v [f0, f1, f2, f3, f4] rs ms) PostQuiet (fs (lrNames.getD n "")) fp c0 c0 := by
+      (KrPre pp cur pt tabs v [f0, f1, f2, f3, f4] rs ms) PostQuiet (fs (lrNames.getD n "")) fp c0 c0 := by
   interval_cases n
-  · exact lr_placed (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L0») rfl) rfl lr_body_0
-      lrOkA_0 hrs hms hR fp c0
-  · exact lr_placed (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L1») rfl) rfl lr_body_1
-      lrOkA_1 hrs hms hR fp c0
-  · exact lr_placed (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L2») rfl) rfl lr_body_2
-      lrOkA_2 hrs hms hR fp c0
-  · exact lr_placed (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L3») rfl) rfl lr_body_3
-      lrOkA_3 hrs hms hR fp c0
-  · exact lr_placed (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L4») rfl) rfl lr_body_4
-      lrOkA_4 hrs hms hR fp c0
-  · exact lr_placed (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L5») rfl) rfl lr_body_5
-      lrOkA_5 hrs hms hR fp c0
-  · exact lr_placed (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L6») rfl) rfl lr_body_6
-      lrOkA_6 hrs hms hR fp c0
-  · exact lr_placed (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L7») rfl) rfl lr_body_7
-      lrOkA_7 hrs hms hR fp c0
-  · exact lr_placed (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L8») rfl) rfl lr_body_8
-      lrOkA_8 hrs hms hR fp c0
-  · exact lr_placed (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L9») rfl) rfl lr_body_9
-      lrOkA_9 hrs hms hR fp c0
-  · exact lr_placed (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L10») rfl) rfl lr_body_10
-      lrOkA_10 hrs hms hR fp c0
-  · exact lr_placed (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L11») rfl) rfl lr_body_11
-      lrOkA_11 hrs hms hR fp c0
-  · exact lr_placed (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L12») rfl) rfl lr_body_12
-      lrOkA_12 hrs hms hR fp c0
-  · exact lr_placed (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L13») rfl) rfl lr_body_13
-      lrOkA_13 hrs hms hR fp c0
-  · exact lr_placed (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L14») rfl) rfl lr_body_14
-      lrOkA_14 hrs hms hR fp c0
-  · exact lr_placed (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L15») rfl) rfl lr_body_15
-      lrOkA_15 hrs hms hR fp c0
-  · exact lr_placed (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L16») rfl) rfl lr_body_16
-      lrOkA_16 hrs hms hR fp c0
+  · exact lr_placed hk (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L0») rfl) rfl lr_body_0
+      lrOkA_0 hrs hms hgr hR fp c0
+  · exact lr_placed hk (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L1») rfl) rfl lr_body_1
+      lrOkA_1 hrs hms hgr hR fp c0
+  · exact lr_placed hk (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L2») rfl) rfl lr_body_2
+      lrOkA_2 hrs hms hgr hR fp c0
+  · exact lr_placed hk (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L3») rfl) rfl lr_body_3
+      lrOkA_3 hrs hms hgr hR fp c0
+  · exact lr_placed hk (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L4») rfl) rfl lr_body_4
+      lrOkA_4 hrs hms hgr hR fp c0
+  · exact lr_placed hk (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L5») rfl) rfl lr_body_5
+      lrOkA_5 hrs hms hgr hR fp c0
+  · exact lr_placed hk (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L6») rfl) rfl lr_body_6
+      lrOkA_6 hrs hms hgr hR fp c0
+  · exact lr_placed hk (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L7») rfl) rfl lr_body_7
+      lrOkA_7 hrs hms hgr hR fp c0
+  · exact lr_placed hk (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L8») rfl) rfl lr_body_8
+      lrOkA_8 hrs hms hgr hR fp c0
+  · exact lr_placed hk (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L9») rfl) rfl lr_body_9
+      lrOkA_9 hrs hms hgr hR fp c0
+  · exact lr_placed hk (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L10») rfl) rfl lr_body_10
+      lrOkA_10 hrs hms hgr hR fp c0
+  · exact lr_placed hk (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L11») rfl) rfl lr_body_11
+      lrOkA_11 hrs hms hgr hR fp c0
+  · exact lr_placed hk (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L12») rfl) rfl lr_body_12
+      lrOkA_12 hrs hms hgr hR fp c0
+  · exact lr_placed hk (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L13») rfl) rfl lr_body_13
+      lrOkA_13 hrs hms hgr hR fp c0
+  · exact lr_placed hk (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L14») rfl) rfl lr_body_14
+      lrOkA_14 hrs hms hgr hR fp c0
+  · exact lr_placed hk (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L15») rfl) rfl lr_body_15
+      lrOkA_15 hrs hms hgr hR fp c0
+  · exact lr_placed hk (by decide) (coreProgram_find?_at (j := idx% «layer_rounds__L16») rfl) rfl lr_body_16
+      lrOkA_16 hrs hms hgr hR fp c0
 
 end
 end LeanVM.Guest.B1.VsC

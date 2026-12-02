@@ -13,8 +13,8 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerSpec
 # `keccak_layer`, placed: the statement
 
 `keccak_layer__L{first}` on the honest transcript of one layer (`layer_runsTo`'s data: the product,
-the nonce, the pack and position rounds' messages, `t`, with the projection check, the grind and
-the final check passing), at frame `fp` with its cursor `cb = fp + fs (layerName first)` right after
+the nonce before `s`, the pack and position rounds' messages with their nonces, `t`, the nonce before
+`β`, with the projection check, the grinds and the final check passing), at frame `fp` with its cursor `cb = fp + fs (layerName first)` right after
 its frame:
 
 * its own words are its four `HeapBuf`s from `cb`: the pack point (`y` words, `packRunF`'s
@@ -33,7 +33,9 @@ its frame:
 
 `KeccakLayerCompleteA` is that statement; `VkFromLayerA` says `verify_keccak`'s placed completeness
 follows from it (its other callees are `layer_rounds_placed`, `plain60_placed`, `plain41_placed`,
-`cl_placed`, `index_mle`'s). Both are proved (`KL.keccakLayerCompleteA`, `vkFromLayerAE`).
+`cl_placed`, `index_mle`'s). Both are proved where memories are defined on at least `2^11` words
+(`11 ≤ k`, which the inlined `grind_check`s' range checks need: `KL.keccakLayerCompleteA`,
+`vkFromLayerAE`).
 -/
 
 namespace LeanVM.Guest.B1.VsC
@@ -58,10 +60,10 @@ def ClaimRecAt (rd : Reader) (first : Bool) (rec cpt clp clc cfl : E) (c : Kecca
       c.weights = laterWeights lanes (eqKernel (loc.take 6))
 
 /-- A layer's stream words (`layer_runsTo`). -/
-def klXs (product : List E) (n : E) (packMsgs : List (E × E)) (localMsgs : List (E × E × E)) (t : E × E × E) :
-    List E :=
-  product ++ [n] ++ packMsgs.flatMap (fun m ↦ [m.1, m.2]) ++
-    localMsgs.flatMap (fun m ↦ [m.1, m.2.1, m.2.2]) ++ [t.1, t.2.1, t.2.2]
+def klXs (product : List E) (n : E) (packMsgs : List (E × E × E))
+    (localMsgs : List (E × E × E × E)) (t : E × E × E) (nb : E) : List E :=
+  product ++ [n] ++ packMsgs.flatMap (fun m ↦ [m.1, m.2.1, m.2.2]) ++
+    localMsgs.flatMap (fun m ↦ [m.1, m.2.1, m.2.2.1, m.2.2.2]) ++ [t.1, t.2.1, t.2.2] ++ [nb]
 
 /-- The next claim's record the layer writes at `out`, its buffers from `cb` (`y` the point's
 length): `KC_VALUE`, `KC_KAPPA`, `KC_POINT`, `KC_LANES`, `KC_LOCAL`, `KC_FLIPS`, then the sixteen
@@ -85,30 +87,30 @@ def InRegion (arrs : List (E × ℕ)) (R : ℕ → Prop) : Prop :=
 def KeccakLayerCompleteA (fs : String → ℕ) (al : String → Bool) (cert : String → V → ℕ) (k : ℕ) : Prop :=
   ∀ (first : ℕ), first < 2 →
   ∀ (f0 f1 f2 f3 f4 p0 p1 cur claim out iota tabs w cpt clp clc cfl : E) (y step : ℕ) (c : KeccakClaim)
-    (product : List E) (n : E) (packMsgs : List (E × E)) (localMsgs : List (E × E × E)) (t : E × E × E)
-    (R : ℕ → Prop) (fp : ℕ),
+    (product : List E) (n : E) (packMsgs : List (E × E × E)) (localMsgs : List (E × E × E × E))
+    (t : E × E × E) (nb : E) (R : ℕ → Prop) (fp : ℕ),
     1 ≤ y → y < 32 → product.length = productBits → packMsgs.length = y →
     localMsgs.length = keccakLocalBits →
-    ((plainStart first [f0, f1, f2, f3, f4] w).absorbAll product dsObserve).GrindOk sGrindBits n →
+    LayerGrinds c (plainStart first [f0, f1, f2, f3, f4] w) product n packMsgs localMsgs t nb →
     projectedOf c product + keccakIota (y + 3) step c * sumE c.mu = c.value →
     LayerFinal c (plainStart first [f0, f1, f2, f3, f4] w) product n packMsgs localMsgs t →
     (first = 1 → (p0, p1) = Keccak.scalarCells w dsObserve) → iota = keccakIota (y + 3) step c →
     c.point.length = y →
-    InRegion (klArrays claim cpt clp clc cfl cur out tabs y (klXs product n packMsgs localMsgs t).length) R →
+    InRegion (klArrays claim cpt clp clc cfl cur out tabs y (klXs product n packMsgs localMsgs t nb).length) R →
     ∃ e, fp + fs (layerName first) + y + 43 ≤ e ∧
       ((∀ f, fs f < 2 ^ 16) → e ≤ fp + fs (layerName first) + 2 ^ 18) ∧ CallAtA fs al cert k (layerName first)
       [f0, f1, f2, f3, f4, p0, p1, cur, gen ^ y, gen ^ (y / krStep), gen ^ (y % krStep), claim, out, iota, tabs]
-      ((layerBeta c (plainStart first [f0, f1, f2, f3, f4] w) product n packMsgs localMsgs t).2.cap ++
-        [cur * gen ^ (klXs product n packMsgs localMsgs t).length])
+      ((layerBeta c (plainStart first [f0, f1, f2, f3, f4] w) product n packMsgs localMsgs t nb).2.cap ++
+        [cur * gen ^ (klXs product n packMsgs localMsgs t nb).length])
       R (klOwn (fp + fs (layerName first)) y)
       (fun rd => ReadsAt rd out (klOutW (layerClaim c (plainStart first [f0, f1, f2, f3, f4] w) product n
-          packMsgs localMsgs t) (fp + fs (layerName first)) y) →
+          packMsgs localMsgs t nb) (fp + fs (layerName first)) y) →
         ClaimRec rd false out (layerClaim c (plainStart first [f0, f1, f2, f3, f4] w) product n packMsgs
-          localMsgs t) y)
+          localMsgs t nb) y)
       (fun rd => WinTabs rd tabs ∧ ClaimRecAt rd (first = 1) claim cpt clp clc cfl c y ∧
-        ReadsAt rd cur (klXs product n packMsgs localMsgs t) ∧
+        ReadsAt rd cur (klXs product n packMsgs localMsgs t nb) ∧
         ReadsAt rd out (klOutW (layerClaim c (plainStart first [f0, f1, f2, f3, f4] w) product n
-          packMsgs localMsgs t) (fp + fs (layerName first)) y))
+          packMsgs localMsgs t nb) (fp + fs (layerName first)) y))
       PostQuiet (fs (layerName first)) fp (fp + fs (layerName first)) e
 
 /-- **`verify_keccak`'s placed completeness from its layers'**: its other callees are placed

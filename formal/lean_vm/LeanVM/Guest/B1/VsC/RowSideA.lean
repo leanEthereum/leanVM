@@ -133,30 +133,30 @@ theorem lrs_completeA {k d b1 b2 : ℕ} {rows cols name : String} {f : Fn}
 /-! ## The specializations -/
 
 set_option maxRecDepth 100000 in
-theorem link_row_side_L6_completeA (k : ℕ) (h7 : LinkRoundsCompleteA fs al cert k 7 0 "link_rounds__L7_L0")
-    (h6 : LinkRoundsCompleteA fs al cert k 6 0 "link_rounds__L6_L0") :
-    LinkRowSideCompleteA fs al cert k 6 0 0 "link_row_side__L6" :=
+theorem link_row_side_L6_completeA (k : ℕ) (h7 : LinkRoundsCompleteA fs al cert k 7 3 "link_rounds__L7_L3")
+    (h6 : LinkRoundsCompleteA fs al cert k 6 3 "link_rounds__L6_L3") :
+    LinkRowSideCompleteA fs al cert k 6 3 3 "link_row_side__L6" :=
   lrs_completeA h7 h6 (coreProgram_find?_at (j := idx% «link_row_side__L6») rfl) rfl
     (stmtsEqb_sound (by decide +kernel))
 
 set_option maxRecDepth 100000 in
-theorem link_row_side_L7_completeA (k : ℕ) (h8 : LinkRoundsCompleteA fs al cert k 8 1 "link_rounds__L8_L1")
-    (h7 : LinkRoundsCompleteA fs al cert k 7 0 "link_rounds__L7_L0") :
-    LinkRowSideCompleteA fs al cert k 7 1 0 "link_row_side__L7" :=
+theorem link_row_side_L7_completeA (k : ℕ) (h8 : LinkRoundsCompleteA fs al cert k 8 4 "link_rounds__L8_L4")
+    (h7 : LinkRoundsCompleteA fs al cert k 7 3 "link_rounds__L7_L3") :
+    LinkRowSideCompleteA fs al cert k 7 4 3 "link_row_side__L7" :=
   lrs_completeA h8 h7 (coreProgram_find?_at (j := idx% «link_row_side__L7») rfl) rfl
     (stmtsEqb_sound (by decide +kernel))
 
 set_option maxRecDepth 100000 in
-theorem link_row_side_L8_completeA (k : ℕ) (h9 : LinkRoundsCompleteA fs al cert k 9 1 "link_rounds__L9_L1")
-    (h8 : LinkRoundsCompleteA fs al cert k 8 1 "link_rounds__L8_L1") :
-    LinkRowSideCompleteA fs al cert k 8 1 1 "link_row_side__L8" :=
+theorem link_row_side_L8_completeA (k : ℕ) (h9 : LinkRoundsCompleteA fs al cert k 9 4 "link_rounds__L9_L4")
+    (h8 : LinkRoundsCompleteA fs al cert k 8 4 "link_rounds__L8_L4") :
+    LinkRowSideCompleteA fs al cert k 8 4 4 "link_row_side__L8" :=
   lrs_completeA h9 h8 (coreProgram_find?_at (j := idx% «link_row_side__L8») rfl) rfl
     (stmtsEqb_sound (by decide +kernel))
 
 set_option maxRecDepth 100000 in
-theorem link_row_side_L9_completeA (k : ℕ) (h10 : LinkRoundsCompleteA fs al cert k 10 1 "link_rounds__L10_L1")
-    (h9 : LinkRoundsCompleteA fs al cert k 9 1 "link_rounds__L9_L1") :
-    LinkRowSideCompleteA fs al cert k 9 1 1 "link_row_side__L9" :=
+theorem link_row_side_L9_completeA (k : ℕ) (h10 : LinkRoundsCompleteA fs al cert k 10 4 "link_rounds__L10_L4")
+    (h9 : LinkRoundsCompleteA fs al cert k 9 4 "link_rounds__L9_L4") :
+    LinkRowSideCompleteA fs al cert k 9 4 4 "link_row_side__L9" :=
   lrs_completeA h10 h9 (coreProgram_find?_at (j := idx% «link_row_side__L9») rfl) rfl
     (stmtsEqb_sound (by decide +kernel))
 
@@ -166,10 +166,10 @@ theorem VsLinkCalleesA.row_side {k : ℕ} (h : VsLinkCalleesA fs al cert k) :
       LinkRowSideCompleteA fs al cert k d (lrsGrind d).1 (lrsGrind d).2 (lrsNames.getD (d - 6) "") := by
   intro d h1 h2
   interval_cases d
-  exacts [link_row_side_L6_completeA k h.rounds_L7_L0 h.rounds_L6_L0,
-    link_row_side_L7_completeA k h.rounds_L8_L1 h.rounds_L7_L0,
-    link_row_side_L8_completeA k h.rounds_L9_L1 h.rounds_L8_L1,
-    link_row_side_L9_completeA k h.rounds_L10_L1 h.rounds_L9_L1]
+  exacts [link_row_side_L6_completeA k h.rounds_L7_L3 h.rounds_L6_L3,
+    link_row_side_L7_completeA k h.rounds_L8_L4 h.rounds_L7_L3,
+    link_row_side_L8_completeA k h.rounds_L9_L4 h.rounds_L8_L4,
+    link_row_side_L9_completeA k h.rounds_L10_L4 h.rounds_L9_L4]
 
 end
 end LeanVM.Guest.B1.VsC

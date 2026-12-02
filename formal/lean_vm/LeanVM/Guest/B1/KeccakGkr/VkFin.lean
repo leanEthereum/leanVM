@@ -39,9 +39,9 @@ theorem vkFinT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h17 : σ (
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ vkFinT next kret) :
     ∃ (lanes loc : List E), lanes.length = 25 ∧ loc.length = 11 ∧
       c.weights = laterWeights lanes (eqKernel (loc.take 6)) ∧
-      σ (.n (val% «verify_keccak» "mu_at_low@16")) * formVal (fun l ↦ σ (.n (slotLaneV 1742 2 l))) (kLane lanes)
+      σ (.n (val% «verify_keccak» "mu_at_low@16")) * formVal (fun l ↦ σ (.n (slotLaneV 1809 2 l))) (kLane lanes)
         (fun r ↦ σ (.n (vkSh r))) = σ (.n (val% «verify_keccak» "in_value")) ∧
-      (∀ lane < 25, σ (.n (slotLaneV 1742 2 lane)) = ∑ m ∈ range 2,
+      (∀ lane < 25, σ (.n (slotLaneV 1809 2 lane)) = ∑ m ∈ range 2,
         eqAt [c.point.getD (τ - 4) 0] m * eqAt slotI (25 * (0 + m) + lane)) ∧
       (∀ r ∈ shiftUsed, σ (.n (vkSh r)) = ∑ z ∈ range 64, S z * eqAt (loc.take 6) ((z + r) % 64)) ∧
       (∀ j < τ - 4, ∃ (pp v : E), LoadHolds rd (σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * 12)) 2 pp ∧
@@ -53,10 +53,10 @@ theorem vkFinT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h17 : σ (
     ↓reduceIte] at hrest
   obtain ⟨lc, sl, loc, hlc, hlocL, hloc, -, -, hw⟩ := hrest
   rw [vkFinT] at h
-  generalize hSLT : slotLanesT 1325 1741 1742 0 2 = SLT at h
+  generalize hSLT : slotLanesT 1392 1808 1809 0 2 = SLT at h
   generalize hLD : (List.range 64).map (fun z ↦ Stmt.atom (.load (.n ((val% «verify_keccak» "level[0]") + z)) (.n (val% «verify_keccak» "slices")) z)) = LD at h
-  generalize hFT : foldT (fun j ↦ 1976 + j) 2040 (.n (val% «verify_keccak» "last_local")) = FT at h
-  generalize hFA : formAll (.n (val% «verify_keccak» "last_lanes")) vkSh (slotLaneV 1742 2) 3139 = FA at h
+  generalize hFT : foldT (fun j ↦ 2043 + j) 2107 (.n (val% «verify_keccak» "last_local")) = FT at h
+  generalize hFA : formAll (.n (val% «verify_keccak» "last_lanes")) vkSh (slotLaneV 1809 2) 3206 = FA at h
   generalize hCP : (List.range 5).map (fun j ↦ Stmt.atom (.copy (.n ((val% «verify_keccak» "s82#0") + j)) (.n ((val% «verify_keccak» "nxt[8]@22") + j)))) = CP at h
   simp only [holdsList_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons,
     List.map_nil] at h

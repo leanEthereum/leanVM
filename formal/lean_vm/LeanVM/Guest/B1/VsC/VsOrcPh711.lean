@@ -199,7 +199,7 @@ theorem VsCtx.qt_lt (hx : x.Hon) : x.qt + 2226 ≤ x.cur := by
   have : expTabLen = 2226 := rfl
   omega
 
-/-- **`Ph7` at the honest context**, `link_rounds__L1_L0`'s call at the end `e`. -/
+/-- **`Ph7` at the honest context**, `link_rounds__L1_L1`'s call at the end `e`. -/
 theorem ph7_of (hx : x.Hon) {Own : ℕ → Prop}
     (hO : ∀ i, x.OwnB i → Own i) {st : St} (hb : x.Bnd st) (h6 : x.Num6) {L : VsCtx.Lk2} (hL : L.Ok x)
     {e : ℕ} (hcall : LrCall B2C.fs al B2C.cert 17 (x.w 680) (x.w 681) (x.w 682) (x.w 683) (x.w 684) (x.w 580)
@@ -223,7 +223,7 @@ theorem ph7_of (hx : x.Hon) {Own : ℕ → Prop}
   obtain ⟨hs1, hs2⟩ := hL.hsIn
   have hfk : st.kc ≤ ph7Fp B2C.fs al x.wdS st.kc := by
     have h1 := le_allocBase (al (seNames.getD (x.wdS - 19) "")) st.kc
-    have h2 := le_allocBase (al "link_rounds__L1_L0") (leafEnd B2C.fs al (seNames.getD (x.wdS - 19) "") st.kc)
+    have h2 := le_allocBase (al "link_rounds__L1_L1") (leafEnd B2C.fs al (seNames.getD (x.wdS - 19) "") st.kc)
     simp only [ph7Fp, leafEnd] at h2 ⊢
     omega
   refine ph7Ok_at ha hx.hret (rd0 := x.rd0) (rd1 := x.rd1) (args := x.args) (cur := x.cur) (p := x.p)
@@ -250,7 +250,8 @@ theorem ph7_of (hx : x.Hon) {Own : ℕ → Prop}
       fun j hj => VsCtx.R_tab hj,
       fun rd h => ⟨hL.hc rd (hb.hO rd h.2) h.1, by
         rw [hL.hch]
-        exact readsAt_takeV (VsCtx.readsW hx (hb.hO rd h.2) (j := 6) (by norm_num) (by norm_num)) _⟩⟩
+        exact readsAt_takeV (VsCtx.readsW hx (hb.hO rd h.2) (j := 6) (by norm_num) (by norm_num)) _,
+        VsCtx.pre_win rd h.1⟩⟩
     hcall fun hec => hK _ (hb.quiet hec (fun rd h => h.1) hq1 (by simp; omega) (by simp)) (by simp) rfl
       (by intro rd h; exact h.1) (by intro i h; exact Or.inl h)
   intro q hq

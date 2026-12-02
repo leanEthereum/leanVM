@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.VsC.VsOrcPh7
 
-  `Ph7Hyp` at the honest oracle: the packed point's eq tensor, `state_ends`, `link_rounds__L1_L0`.
+  `Ph7Hyp` at the honest oracle: the packed point's eq tensor, `state_ends`, `link_rounds__L1_L1`.
 -/
 
 module
@@ -15,9 +15,9 @@ public import LeanVM.Guest.B1.VsC.VsOrcPhC
 the opening's buffer `.n 10` (its words `xs10`), the eq buffer `.n 11` holding `eqLevels` of the packed
 point (`.n 10`'s words `50 ..< 54`), `state_ends`' inputs and its returns as `ret`'s constants, and the
 index side's chain of rounds `l` (the rounds' challenges at `.n 12`, the stream's words from `w 580`),
-`ret`'s constants on `link_rounds`' returns. **`ph7Ok_at`**: `Ph7Ok` from it and `link_rounds__L1_L0`'s call at
+`ret`'s constants on `link_rounds`' returns. **`ph7Ok_at`**: `Ph7Ok` from it and `link_rounds__L1_L1`'s call at
 a given end (`LrCall`, its region narrowed to the arrays' indices), the continuation there. **`ph7Ok_in`**: the
-call from `VsLinkCalleesA.rounds_L1_L0`.
+call from `VsLinkCalleesA.rounds_L1_L1`.
 -/
 
 namespace LeanVM.Guest.B1.VsC
@@ -28,7 +28,7 @@ open LeanVM.Prover.Exec (allocBase)
 
 @[expose] public section
 
-/-- The index arrays `link_rounds__L1_L0` reads: the stream's words, the challenges, the window tables. -/
+/-- The index arrays `link_rounds__L1_L1` reads: the stream's words, the challenges, the window tables. -/
 def ph7Arrs (s nw b12 wd qt : ℕ) : List (ℕ × ℕ) := [(s, nw), (b12, wd), (qt + 178, 2 ^ winTabBits)]
 
 /-- **`Ph7`'s honest inputs**, on the honest oracle `vsW rd1 args cur p ret`. -/
@@ -60,8 +60,8 @@ structure Ph7In (fs : String → ℕ) (al : String → Bool) (cert : String → 
   hOs : ∀ t < nw, Own (s + t)
   hO12 : ∀ j < wd, Own (b12 + j)
   hRq : ∀ j < 2 ^ 11, R (qt + (j + 178))
-  hPc : ∀ rd, Pre rd ∧ st.O rd → RoundChain rd 1 0 (ph7St0 (vsW rd1 args cur p ret) xs10) l ∧
-    ReadsAt rd (ptrAt b12) (l.map Prod.fst)
+  hPc : ∀ rd, Pre rd ∧ st.O rd → RoundChain rd 1 1 (ph7St0 (vsW rd1 args cur p ret) xs10) l ∧
+    ReadsAt rd (ptrAt b12) (l.map Prod.fst) ∧ WinTabs rd (ptrAt qt * word 365917469723852800 0)
 
 theorem winTabBits_eq : winTabBits = 11 := rfl
 
@@ -82,7 +82,7 @@ section
 variable {fs : String → ℕ} {al : String → Bool} {cert : String → V → ℕ} {k : ℕ} {rd0 rd1 : Reader}
   {args : List E} {cur p : ℕ} {ret : ℕ → (ℕ → E) → E} {Own R : ℕ → Prop} {Pre : Reader → Prop}
 
-/-- **`Ph7` at the honest values, at a given end**: `Ph7Ok` from `Ph7In` and `link_rounds__L1_L0`'s call at
+/-- **`Ph7` at the honest values, at a given end**: `Ph7Ok` from `Ph7In` and `link_rounds__L1_L1`'s call at
 the end `ec`, the continuation at `ec`. -/
 theorem ph7Ok_at (ha : args.length = 6) (hr : CausalRule ret) {st : St}
     {K : St → Prop} {b8 b10 b11 b12 qt n wd s nw : ℕ} {xs10 zs cs : List E} {l : List (E × RSt)}
@@ -108,7 +108,7 @@ theorem ph7Ok_at (ha : args.length = 6) (hr : CausalRule ret) {st : St}
     have hc0 := hc
     obtain ⟨_, _, hce, _⟩ := hc0
     have h1 := le_allocBase (al (seNames.getD (wd - 19) "")) st.kc
-    have h2 := le_allocBase (al "link_rounds__L1_L0") (leafEnd fs al (seNames.getD (wd - 19) "") st.kc)
+    have h2 := le_allocBase (al "link_rounds__L1_L1") (leafEnd fs al (seNames.getD (wd - 19) "") st.kc)
     simp only [ph7Fp, leafEnd] at hce h2 ⊢
     omega
   rw [harr, H.hl] at hc
@@ -138,10 +138,10 @@ theorem ph7Ok_at (ha : args.length = 6) (hr : CausalRule ret) {st : St}
       rw [show qt + 178 + t = qt + (t + 178) by omega]
       exact H.hRq t (by rw [winTabBits_eq] at ht; exact ht)
   · intro rd hrd
-    obtain ⟨h1, h2⟩ := H.hPc rd hrd
-    exact ⟨fun h => absurd rfl h, h1, h2⟩
+    obtain ⟨h1, h2, h3⟩ := H.hPc rd hrd
+    exact ⟨fun _ => h3, h1, h2⟩
 
-/-- **`Ph7` at the honest values**: `Ph7Ok` from `Ph7In`, `link_rounds__L1_L0` from the link callees. -/
+/-- **`Ph7` at the honest values**: `Ph7Ok` from `Ph7In`, `link_rounds__L1_L1` from the link callees. -/
 theorem ph7Ok_in (hL : VsLinkCalleesA fs al cert k) (ha : args.length = 6) (hr : CausalRule ret) {st : St}
     {K : St → Prop} {b8 b10 b11 b12 qt n wd s nw : ℕ} {xs10 zs cs : List E} {l : List (E × RSt)}
     (H : Ph7In fs al cert k rd0 rd1 args cur p ret Own R Pre st b8 b10 b11 b12 qt n wd s nw xs10 zs cs l)
@@ -152,7 +152,7 @@ theorem ph7Ok_in (hL : VsLinkCalleesA fs al cert k) (ha : args.length = 6) (hr :
   have harr : lrArrays (w 580) (ptrAt b12) (ptrAt qt * word 365917469723852800 0) nw l.length =
       (ph7Arrs s nw b12 wd qt).map fun q => (ptrAt q.1, q.2) := by
     rw [show w 580 = ptrAt s from H.hw580, tabs_ptr, H.hl]; rfl
-  obtain ⟨ec, hc⟩ := lrCall_of hL.rounds_L1_L0 (f0 := w 680) (f1 := w 681) (f2 := w 682) (f3 := w 683)
+  obtain ⟨ec, hc⟩ := lrCall_of hL.rounds_L1_L1 (f0 := w 680) (f1 := w 681) (f2 := w 682) (f3 := w 683)
     (f4 := w 684) (cur := w 580) (cl := lrClaim (w 752) (w 753) (xs10.getD 6 0) (xs10.getD 7 0))
     (point := ptrAt b12) (tabs := ptrAt qt * word 365917469723852800 0) (l := l) (nw := nw)
     (fp := ph7Fp fs al wd st.kc) (by rw [H.hl]; have := H.hw24; omega)

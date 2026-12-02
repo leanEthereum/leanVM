@@ -117,11 +117,14 @@ theorem spf_pre {cap : List E} {first p : E} {n : ℕ} (hc : cap.length = 5)
   exact ⟨hr, rfl⟩
 
 /-- `opening_tail_round`. -/
-theorem tail_pre {cap : List E} {p cl t : E} {pr : E × E} (hc : cap.length = 5)
-    (hr : ReadsAt rd p [pr.1, pr.2]) :
-    MeaningOpeningTailRound rd (cap ++ [p, cl, t]) (tailRets cap p cl pr) := by
+theorem tail_pre {cap : List E} {p cl t : E} {pr : E × E × E} (hc : cap.length = 5)
+    (hr : ReadsAt rd p [pr.1, pr.2.1, pr.2.2])
+    (hg : ((⟨cap, []⟩ : Fs).absorbAll [pr.1, pr.2.1] dsObserve).GrindOk tailGrind pr.2.2)
+    (ht : WinTabs rd t) :
+    MeaningOpeningTailRound rd (cap ++ [p, cl, t]) (tailRets cap p cl pr) ∧
+      WinTabs rd ((cap ++ [p, cl, t]).getD 7 0) := by
   obtain ⟨f0, f1, f2, f3, f4, rfl⟩ := five_of hc
-  exact ⟨pr.1, pr.2, hr, rfl⟩
+  exact ⟨fun _ ↦ ⟨pr.1, pr.2.1, pr.2.2, hr, hg, rfl⟩, ht⟩
 
 /-- `fold_final_msg`. -/
 theorem ffm_pre {n : ℕ} {m ps : List E} {pm pp : E} (hm : m.length = 2 ^ n) (hp : ps.length = n)

@@ -45,13 +45,13 @@ theorem cap_eq (h : D.Ok) {s : ℕ} (hs : s < 12) :
   rw [hf]; rfl
 
 theorem lcur_le (h : D.Ok) {s : ℕ} (hs : s < 12) :
-    D.lcur s + (VsC.klXs (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2).length ≤
+    D.lcur s + (VsC.klXs (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2.1 (D.T s).2.2.2.2.2).length ≤
       D.xs.length := by
-  have hl : (VsC.klXs (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2).length =
-      48 + 2 * (D.τ - 3) + 36 := ltXs_length h hs
+  have hl : (VsC.klXs (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2.1 (D.T s).2.2.2.2.2).length =
+      96 + 3 * (D.τ - 3) := ltXs_length h hs
   rw [hl, xs_len h]
   simp only [lcur]
-  have : s * (48 + 2 * (D.τ - 3) + 36) + (48 + 2 * (D.τ - 3) + 36) ≤ 12 * (48 + 2 * (D.τ - 3) + 36) := by
+  have : s * (96 + 3 * (D.τ - 3)) + (96 + 3 * (D.τ - 3)) ≤ 12 * (96 + 3 * (D.τ - 3)) := by
     nlinarith
   omega
 
@@ -101,7 +101,7 @@ theorem lp_exists (hL : VsC.KeccakLayerCompleteA fs al cert k) (h : D.Ok) {s : �
   have hnext : (D.layer s).next (firstOf s) = layerClaim (D.layer s).c (plainStart (firstOf s)
       [(D.layer s).cap.getD 0 0, (D.layer s).cap.getD 1 0, (D.layer s).cap.getD 2 0,
         (D.layer s).cap.getD 3 0, (D.layer s).cap.getD 4 0] D.committed)
-      (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2 := by
+      (D.T s).1 (D.T s).2.1 (D.T s).2.2.1 (D.T s).2.2.2.1 (D.T s).2.2.2.2.1 (D.T s).2.2.2.2.2 := by
     rw [LayerData.next, hs0]; rfl
   obtain ⟨e, he, hb, hc⟩ := hL (firstOf s) (firstOf_lt s) ((D.layer s).cap.getD 0 0) ((D.layer s).cap.getD 1 0)
     ((D.layer s).cap.getD 2 0) ((D.layer s).cap.getD 3 0) ((D.layer s).cap.getD 4 0) (D.cells s).1
@@ -109,7 +109,7 @@ theorem lp_exists (hL : VsC.KeccakLayerCompleteA fs al cert k) (h : D.Ok) {s : �
     (VsC.ptrAtV (c + D.o201 + 22 * (s + 1))) (keccakIota D.τ s (D.layer s).c) (VsC.ptrAtV tbE)
     D.committed (D.recPtrs c s cbp).1 (D.recPtrs c s cbp).2.1 (D.recPtrs c s cbp).2.2.1
     (D.recPtrs c s cbp).2.2.2 (D.τ - 3) s (D.layer s).c (D.T s).1 (D.T s).2.1 (D.T s).2.2.1
-    (D.T s).2.2.2.1 (D.T s).2.2.2.2 (D.lR c curE tbE s cbp) fp (by omega) (by omega)
+    (D.T s).2.2.2.1 (D.T s).2.2.2.2.1 (D.T s).2.2.2.2.2 (D.lR c curE tbE s cbp) fp (by omega) (by omega)
     hpl (hpm.trans hy) hlm hg (by rw [hτ3]; exact hproj) hfin hc0 (by rw [hτ3]) hpt hreg
   refine ⟨e, ?_⟩
   unfold LP

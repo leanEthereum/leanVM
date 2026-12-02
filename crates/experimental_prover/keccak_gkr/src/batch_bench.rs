@@ -26,6 +26,7 @@ pub struct Report {
     verify: Timing,
     stream_len: usize,
     merkle_bytes: usize,
+    proof_bytes: usize,
 }
 
 /// Prove `n` random permutations, a state committed every `depth` rounds, with one warmup pass
@@ -99,13 +100,22 @@ pub fn run(n: usize, depth: usize, log_inv_rate: usize, plan: Plan) -> Report {
             .expect("the batch proof verifies");
     });
 
-    let merkle_bytes = proof.to_bytes().len() - 16 * proof.stream.len();
+    // The stream's encoded bytes, less the empty phase list's count word (`verifier::Proof::to_bytes`).
+    let proof_bytes = proof.to_bytes().len();
+    let stream_bytes = verifier::Proof {
+        stream: proof.stream.clone(),
+        merkle_openings: Vec::new(),
+    }
+    .to_bytes()
+    .len()
+        - 4;
     Report {
         shape,
         stages,
         verify,
         stream_len: proof.stream.len(),
-        merkle_bytes,
+        merkle_bytes: proof_bytes - stream_bytes,
+        proof_bytes,
     }
 }
 
@@ -152,7 +162,7 @@ impl Report {
             pretty_integer((n as f64 / pass_s).round() as u64),
             pass.spread()
         );
-        let proof_bytes = 16 * self.stream_len + self.merkle_bytes;
+        let proof_bytes = self.proof_bytes;
         println!(
             "  {:<32}: {:>11.1} KiB  ({} scalars, {:.1} KiB of Merkle openings)",
             "proof size",

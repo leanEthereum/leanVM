@@ -53,7 +53,7 @@ abbrev keccakTauMin : ℕ := 9
 abbrev keccakTauMax : ℕ := 24
 
 /-- **`verify_keccak(fs0..fs4, cursor, tau_g, chi, output_lanes, z_vals, slices, tabs)`**: on the
-window table `tabs` (`WinTabs`, which the layers' grinds read), for the `KECCAK` table's log-height
+window table `tabs` (`WinTabs`, which its grinds read), for the `KECCAK` table's log-height
 `τ` (`tau_g = g^τ`, `9 ≤ τ ≤ 24`), the link's point `chis` at `chi` (at least `τ` coordinates) and
 the twenty-five output lane values `outs` at `output_lanes`: from the carried capacity, the stream
 words `xs` at the cursor run `verifyKeccak τ (chis.take τ) outs` to the committed outputs' claim

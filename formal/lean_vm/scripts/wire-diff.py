@@ -93,7 +93,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LEAN_EXE = ROOT / ".lake" / "build" / "bin" / "wire-diff"
 RUST_EXE = ROOT / "scripts" / "wire-diff" / "target" / "release" / "leanvm-rust-wire"
 VECTOR = ROOT / "tests" / "fixtures" / "wire" / "round-trip-vector.bin"
-VECTOR_LENGTH = (4 + 16) + 4 + (4 + 3 * 4) + 3 * 4 + 2 * 2 * 8 + 2 * 32
+VECTOR_LENGTH = (4 + 1 + 16 + 2) + 4 + (4 + 3 * 4) + 3 * 4 + 2 * 2 * 8 + 2 * 32
 
 MAX_PHASES, MAX_QUERIES, MAX_LEAF_WORDS, MAX_HEIGHT = 8, 256, 64, 32
 
@@ -130,7 +130,7 @@ def mutations(data: bytes, rng: random.Random, random_cases: int, all_phases: bo
     phase, or with `all_phases` false on the first and the last only."""
     wire, offsets = parse_wire(data)
     stream_count = len(wire.stream) // 16
-    phase_count_at = 4 + len(wire.stream)
+    phase_count_at = wire.stream_end
     cases = []
 
     def add(kind, label, value):
@@ -142,7 +142,7 @@ def mutations(data: bytes, rng: random.Random, random_cases: int, all_phases: bo
         return Wire(wire.stream, phases).encode()
 
     # truncate
-    cuts = {0, 1, 3, 4, len(data) - 1, len(data) - 33, 4 + len(wire.stream) // 2, phase_count_at,
+    cuts = {0, 1, 3, 4, len(data) - 1, len(data) - 33, (4 + wire.stream_end) // 2, phase_count_at,
             phase_count_at + 2}
     for start, rows_at, siblings_at, end in offsets:
         cuts |= {start, start + 2, rows_at - 1, rows_at + 4, siblings_at + 16, end - 1}
@@ -272,7 +272,7 @@ def mutations(data: bytes, rng: random.Random, random_cases: int, all_phases: bo
             add("flip", f"{tag} a carried digest", flip(data, siblings_at + rng.randrange(end - siblings_at), rng.randrange(8)))
 
     if wire.stream:
-        add("flip", "a stream word", flip(data, 4 + rng.randrange(len(wire.stream)), rng.randrange(8)))
+        add("flip", "a stream byte", flip(data, rng.randrange(4, wire.stream_end), rng.randrange(8)))
     add("flip", "the last byte", flip(data, len(data) - 1, 7))
 
     # random

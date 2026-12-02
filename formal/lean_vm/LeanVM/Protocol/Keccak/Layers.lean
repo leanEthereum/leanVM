@@ -37,7 +37,8 @@ read); each layer's groups as in `layerSpec`. -/
 noncomputable def layersSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) (R : β → Prop)
     (qk : β → ℕ → K) (P : ℕ)
     (h46 : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (productBits - 1) * ((L₀ : ℝ≥0∞) * errE 46) ≤ εmax)
-    (h3 : (L₀ : ℝ≥0∞) * errE 3 ≤ εmax) (hβ : (L₀ : ℝ≥0∞) * errE 2 + T ≤ εmax) :
+    (h3 : (2 : ℝ≥0∞)⁻¹ ^ grindingBits 3 * ((L₀ : ℝ≥0∞) * errE 3) ≤ εmax)
+    (hβ : (2 : ℝ≥0∞)⁻¹ ^ grindingBits 2 * ((L₀ : ℝ≥0∞) * errE 2 + T) ≤ εmax) :
     (n d : ℕ) → d + n = 12 → (claim : KeccakClaim) → ClaimShape P claim →
       Spec (keccakLayers (P + 4) (List.range' d n) claim)
         (Doomed C (fun q ↦ ClaimTrue (statesAt (P + 4) (qk q) d) P claim ∧ R q))

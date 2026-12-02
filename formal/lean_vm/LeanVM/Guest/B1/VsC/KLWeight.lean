@@ -62,9 +62,9 @@ theorem resid_ldIn {B : List Stmt} {ps : List (V × ℕ)}
 /-- **`t`, completely.** -/
 theorem tReads_complete {o : ℕ} (hg : ∀ s ∈ tReadsT o, GoodS rd S w σ s)
     (hS : ∀ d' off, Atom.load d' (.n (o + 802)) off ∉ S) {t0 t1 t2 : E}
-    (h0 : LoadHolds rd (σ (.n (o + 802))) 33 t0) (h1 : LoadHolds rd (σ (.n (o + 802))) 34 t1)
-    (h2 : LoadHolds rd (σ (.n (o + 802))) 35 t2) :
-    σ (.n (o + 1162)) = t0 ∧ σ (.n (o + 1165)) = t1 ∧ σ (.n (o + 1168)) = t2 ∧
+    (h0 : LoadHolds rd (σ (.n (o + 802))) 44 t0) (h1 : LoadHolds rd (σ (.n (o + 802))) 45 t1)
+    (h2 : LoadHolds rd (σ (.n (o + 802))) 46 t2) :
+    σ (.n (o + 1877)) = t0 ∧ σ (.n (o + 1880)) = t1 ∧ σ (.n (o + 1883)) = t2 ∧
       ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd σ (tReadsT o) next kret := by
   have g0 := fun s hs ↦ hg s (List.mem_append_left _ (List.mem_append_left _ hs))
   have g1 := fun s hs ↦ hg s (List.mem_append_left _ (List.mem_append_right _ hs))
@@ -79,7 +79,7 @@ theorem tReads_complete {o : ℕ} (hg : ∀ s ∈ tReadsT o, GoodS rd S w σ s)
 /-! ## The lane weights -/
 
 /-- The lane weights' section. -/
-def eqfS (o : ℕ) : List Stmt := eqfT (.n (o + 809)) 6 5 25 (o + 1171)
+def eqfS (o : ℕ) : List Stmt := eqfT (.n (o + 809)) 6 5 25 (o + 1886)
 
 theorem eqf_kernel {o : ℕ} (ho : LayOffP o) :
     (eqfS o).all isAtom = true ∧ (resid (atomsL (eqfS o))).all (ldIn [(.n (o + 809), 11)]) = true := by
@@ -103,8 +103,8 @@ theorem eqf_complete {o : ℕ} (ho : LayOffP o) (hσ : ∀ v, σ v = σ (.n v.id
 
 /-- The pointers the weight section loads through. -/
 def weightPs (first o : ℕ) : List (V × ℕ) :=
-  [(.n (valf% «keccak_layer» "claim"), if first = 1 then 4 else 5), (.n (o + 1240), 25), (.n (o + 809), 11)] ++
-    if first = 1 then [] else [(.n (o + 1241), 11)]
+  [(.n (valf% «keccak_layer» "claim"), if first = 1 then 4 else 5), (.n (o + 1955), 25), (.n (o + 809), 11)] ++
+    if first = 1 then [] else [(.n (o + 1956), 11)]
 
 theorem weight_kernel {first : ℕ} (hf : first < 2) :
     (weightT first (layOff first)).all isAtom = true ∧
@@ -129,11 +129,11 @@ theorem weight_complete {first : ℕ} (hf : first < 2)
   have hcw4' : 4 ≤ cw.length := le_trans (by split <;> omega) hcwl
   have hcw3 : LoadHolds rd (σ (.n (valf% «keccak_layer» "claim"))) 3 (cw.getD 3 0) := by
     rw [List.getD_eq_getElem _ _ (by omega)]; exact hcw 3 (by omega)
-  have g85 : Good rd S w σ (.load (.n (layOff first + 1240)) (.n (valf% «keccak_layer» "claim")) 3) := by
-    have := hg (.atom (.load (.n (layOff first + 1240)) (.n (valf% «keccak_layer» "claim")) 3)) (by
+  have g85 : Good rd S w σ (.load (.n (layOff first + 1955)) (.n (valf% «keccak_layer» "claim")) 3) := by
+    have := hg (.atom (.load (.n (layOff first + 1955)) (.n (valf% «keccak_layer» "claim")) 3)) (by
       unfold weightT; split <;> simp)
     exact this
-  have hS85 : Atom.load (.n (layOff first + 1240)) (.n (valf% «keccak_layer» "claim")) 3 ∉ S := hS _ (by
+  have hS85 : Atom.load (.n (layOff first + 1955)) (.n (valf% «keccak_layer» "claim")) 3 ∉ S := hS _ (by
     interval_cases first <;> decide +kernel)
   have e85 := load_val (w := w) g85 hS85 hcw3
   intro next kret hn
@@ -152,11 +152,11 @@ theorem weight_complete {first : ℕ} (hf : first < 2)
         rw [List.getD_eq_getElem _ _ (by omega)]; exact hcw 4 (by omega)
       simp only [List.mem_singleton] at hq
       subst hq
-      have g86 : Good rd S w σ (.load (.n (layOff first + 1241)) (.n (valf% «keccak_layer» "claim")) 4) := by
-        have := hg (.atom (.load (.n (layOff first + 1241)) (.n (valf% «keccak_layer» "claim")) 4)) (by
+      have g86 : Good rd S w σ (.load (.n (layOff first + 1956)) (.n (valf% «keccak_layer» "claim")) 4) := by
+        have := hg (.atom (.load (.n (layOff first + 1956)) (.n (valf% «keccak_layer» "claim")) 4)) (by
           unfold weightT; simp [hf1])
         exact this
-      have hS86 : Atom.load (.n (layOff first + 1241)) (.n (valf% «keccak_layer» "claim")) 4 ∉ S := hS _ (by
+      have hS86 : Atom.load (.n (layOff first + 1956)) (.n (valf% «keccak_layer» "claim")) 4 ∉ S := hS _ (by
         subst hf0; decide +kernel)
       have e86 := load_val (w := w) g86 hS86 hcw4
       obtain ⟨hlcl, hlcr⟩ := hlc hf0

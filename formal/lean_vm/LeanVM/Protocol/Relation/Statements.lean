@@ -407,7 +407,7 @@ theorem stmtCert_bound (x : Statement) (h : List Ev) :
     simp only [Spec.certε, hr, false_and, ↓reduceIte, mul_zero, zero_le]
 
 /-- **The certificate's bound**: every escape bound, discounted by the proof of work before its
-group, is at most `2^-125`. -/
+group, is at most `2^-128`. -/
 theorem anyCert_bound (h : List Ev) :
     (2 : ENNReal)⁻¹ ^ min (grindBits h) 64 * (anyCert O LI KI).ε h ≤ εmsg := by
   by_cases hx : ∃ x, stmtHistory x <+: h

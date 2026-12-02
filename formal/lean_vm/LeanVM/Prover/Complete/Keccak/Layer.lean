@@ -23,8 +23,8 @@ On a claim that holds of the states after the round, the honest prover sends (`h
 
 `wins_layer`: this script wins `verifyKeccakLayer` (both checks pass, by the identities the
 soundness proof reads backwards: `claimSum_round` and the final check), and the claim it returns
-holds of the states before the round (`batch_eq`). The only grind of nonzero bits is `s`'s,
-`grindingBits 46 = 3` bits.
+holds of the states before the round (`batch_eq`). The largest grind is `s`'s,
+`grindingBits 46 = 6` bits; every sumcheck round's and `β`'s is at most `2`.
 -/
 
 @[expose] public section
@@ -48,14 +48,21 @@ noncomputable def hPack (F : List E → E) : List E → List E → Script (List 
       Script.sampleE.bind fun c ↦
         (hPack F rs (acc ++ [c])).bind fun r ↦ Script.ret (c :: r)
 
-theorem roundBits_three (mode : Option E) : roundBits 3 mode = 0 := by
-  cases mode <;> exact grindingBits_le_eight (by simp)
+/-- A round of three coefficients grinds at most two bits. -/
+theorem roundBits_three_le (mode : Option E) : roundBits 3 mode ≤ 2 := by
+  cases mode with
+  | none => decide
+  | some _ => exact (show grindingBits 3 ≤ 2 by decide)
 
-theorem roundBits_four (mode : Option E) : roundBits 4 mode = 0 := by
-  cases mode <;> exact grindingBits_le_eight (by simp)
+/-- A round of four coefficients grinds at most two bits. -/
+theorem roundBits_four_le (mode : Option E) : roundBits 4 mode ≤ 2 := by
+  cases mode with
+  | none => decide
+  | some _ => exact (show grindingBits 4 ≤ 2 by decide)
 
 /-- **The honest pack rounds win the program's.** -/
-theorem wins_pack (F : List E → E) (r : List E) (hF : EqFamily (fun (_ : Unit) acc ↦ F acc) r 2)
+theorem wins_pack (hB : 2 ≤ B) (F : List E → E) (r : List E)
+    (hF : EqFamily (fun (_ : Unit) acc ↦ F acc) r 2)
     (cs : List Committed) : ∀ (rs acc : List E) (value : E), rs = r.drop acc.length →
       value = F acc →
       Wins B (fun a b g' cs' ↦ a.2 = b ∧ a.2.length = rs.length ∧ a.1 = F (acc ++ a.2) ∧
@@ -75,7 +82,7 @@ theorem wins_pack (F : List E → E) (r : List E) (hF : EqFamily (fun (_ : Unit)
     simp only at hdeg hsplit
     have hround := wins_roundPoly (B := B) 3 value (some rk)
       (coeffsOf 2 fun x ↦ F (acc ++ [x])) (by rw [length_coeffsOf]) (by norm_num)
-      (by rw [roundBits_three]; exact Nat.zero_le _) (by
+      ((roundBits_three_le _).trans hB) (by
         rw [RoundSplit, polyEval_coeffsOf hdeg, polyEval_coeffsOf hdeg, hv, hsplit, hrk]) cs
     simp only [hPack, keccakPackRounds, VerifierProgram.bind_eq]
     refine LeanVM.Prover.Wins.bind (fun msg _ g₁ cs₁ h₁ ↦ ?_) _ _ _ _ hround
@@ -87,7 +94,7 @@ theorem wins_pack (F : List E → E) (r : List E) (hF : EqFamily (fun (_ : Unit)
     have hrs' : rs = r.drop (acc ++ [c]).length := by
       rw [List.length_append, List.length_singleton, ← List.drop_drop, ← hrs]
       rfl
-    have ih := wins_pack F r hF cs rs (acc ++ [c])
+    have ih := wins_pack hB F r hF cs rs (acc ++ [c])
       (polyEval (coeffsOf 2 fun x ↦ F (acc ++ [x])) c) hrs' (polyEval_coeffsOf hdeg c)
     refine LeanVM.Prover.Wins.bind (fun a b g₃ cs₃ h₃ ↦ ?_) _ _ _ _ ih
     obtain ⟨h1, h2, h3, rfl, h₃⟩ := h₃
@@ -117,7 +124,7 @@ noncomputable def hLayer (T : States) (P : ℕ) (claim : KeccakClaim) : Script K
 
 /-- **The honest layer wins `verifyKeccakLayer`**: both checks pass for every challenge, and the
 claim returned holds of the states before the round. -/
-theorem wins_layer (hB : 3 ≤ B) (T : States) (step P : ℕ) (claim : KeccakClaim)
+theorem wins_layer (hB : 6 ≤ B) (T : States) (step P : ℕ) (claim : KeccakClaim)
     (hshape : ClaimShape P claim) (htrue : ClaimTrue (afterRound T step) P claim)
     (cs : List Committed) :
     Wins B (fun c a g' cs' ↦ a = c ∧ ClaimShape P c ∧ ClaimTrue T P c ∧ g' = false ∧ cs' = cs)
@@ -142,7 +149,7 @@ theorem wins_layer (hB : 3 ≤ B) (T : States) (step P : ℕ) (claim : KeccakCla
   rw [gList_length G]
   refine Wins.grindSample_bind ((le_of_eq grindingBits_product).trans hB) fun s ↦ ?_
   -- the pack rounds
-  have hpack := wins_pack (B := B) (FP T P s claim.weights claim.point) claim.point
+  have hpack := wins_pack (B := B) (by omega) (FP T P s claim.weights claim.point) claim.point
     (fun _ acc hacc ↦ FP_eqFamily P s claim.weights (fun _ : Unit ↦ T) claim.point hshape.2.1 ()
       acc hacc) cs claim.point [] (polyEval (gList G) s) rfl
     (by rw [FP_nil, polyEval_gList (natDegree_Gpoly _ _ _ _)])
@@ -154,7 +161,7 @@ theorem wins_layer (hB : 3 ≤ B) (T : States) (step P : ℕ) (claim : KeccakCla
   have hplain := FX_plainFamily P s claim.weights (fun _ : Unit ↦ T) res.2
   have hsum := wins_sumcheck (B := B) 4 (by norm_num) (FX T P s claim.weights pk)
     (List.replicate keccakLocalBits none) [] cs
-    (fun m _ ↦ by rw [roundBits_four]; exact Nat.zero_le _)
+    (fun m _ ↦ (roundBits_four_le m).trans (by omega))
     (fun ext hext ↦ by
       have := (hplain () ext (by simpa [keccakLocalBits] using hext)).1
       rw [← hpt]; simpa using this)
@@ -186,8 +193,8 @@ theorem wins_layer (hB : 3 ≤ B) (T : States) (step P : ℕ) (claim : KeccakCla
     exact hfinal
   obtain ⟨-, rfl, h₇⟩ := h₇
   subst cs₇
-  refine LeanVM.Prover.Wins.bind' (Wins.grindBits (by
-    rw [grindingBits_le_eight (by decide)]; exact Nat.zero_le _) cs) fun _ _ g₈ cs₈ h₈ ↦ ?_
+  refine LeanVM.Prover.Wins.bind' (Wins.grindBits ((show grindingBits 2 ≤ 6 by decide).trans hB)
+    cs) fun _ _ g₈ cs₈ h₈ ↦ ?_
   obtain ⟨-, h₈⟩ := h₈
   subst cs₈
   refine LeanVM.Prover.Wins.bind' (Wins.sampleE g₈ cs) fun b b' g₉ cs₉ h₉ ↦ ?_

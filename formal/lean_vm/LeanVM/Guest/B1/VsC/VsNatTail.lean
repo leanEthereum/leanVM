@@ -135,6 +135,7 @@ theorem plain_open (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ) (v
 theorem plain_verifyKeccak {τ : ℕ} {inst outs : List E}
     (hs : inst.length = τ ∧ outs.length = keccakStateLanes ∧ 4 ≤ τ) : Plain (verifyKeccak τ inst outs) := by
   rw [VerifySub.verifyKeccak_body τ inst outs hs]
+  refine plain_bind (plain_grind _) fun _ ↦ ?_
   refine plain_bind (plain_sampleChallenges _) fun _ ↦ ?_
   refine plain_bind (plain_sampleChallenges _) fun _ ↦ ?_
   refine plain_bind plain_readScalar fun _ ↦ ?_

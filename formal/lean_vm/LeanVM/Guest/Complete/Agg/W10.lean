@@ -51,11 +51,20 @@ theorem aBatched_facts {s : NodeStatement} {w : NodeWitness} (hr : NodeRelation 
       (aggRun (aCs w) w.batchingHints).1.2 = w.batchingHints.finalBytecodeValue *
         Batch.batchedBytecodeWeight (aCs w) (aggLam (aCs w) w.batchingHints.lambdaGrindNonce) (aCols w) (aPt w) ∧
       s.deferredClaim = ⟨aPt w, w.batchingHints.finalBytecodeValue⟩ := by
-  obtain ⟨-, h2, h3, h4⟩ := batched_of_run (aBatched hr hne)
+  obtain ⟨-, h2, -, h3, h4⟩ := batched_of_run (aBatched hr hne)
   rw [guest_deferredVariableCount] at h2
   refine ⟨h2, ?_, h3, h4⟩
   show (bsRun _ _ _).1.1.length = 25
   rw [bsRun_len, h2]
+
+/-- **The honest batching's rounds pass their proofs of work** (`batched_of_run`). -/
+theorem aBatched_ok {s : NodeStatement} {w : NodeWitness} (hr : NodeRelation guestBytecode guestSeed s w)
+    (hne : w.children ≠ []) :
+    bsOk w.batchingHints.sumcheckMessages
+      (Batch.batchedClaim (aCs w) (aggLam (aCs w) w.batchingHints.lambdaGrindNonce)
+        (aggCols (aCs w) w.batchingHints.lambdaGrindNonce).1)
+      (aggCols (aCs w) w.batchingHints.lambdaGrindNonce).2 :=
+  (batched_of_run (aBatched hr hne)).2.2.1
 
 /-- A fresh claim's weight splits at its `19` coordinates. -/
 theorem eqEval_split {pt cols r : List E} (hpt : pt.length = 19) (hr : r.length = 25) :
@@ -107,7 +116,7 @@ theorem mBase_lt {m : MainCounts} {j o : ℕ} (hj : j < 10) (ho : o < m.bufs.get
   have := bases_zip hm
   exact ⟨by omega, by rw [mTop]; omega⟩
 
-theorem aBufs_sum (m : ℕ) : (aBufs m).sum = 249 + 19 * m := by
+theorem aBufs_sum (m : ℕ) : (aBufs m).sum = 274 + 19 * m := by
   simp [aBufs]; ring
 
 /-! ## The window -/

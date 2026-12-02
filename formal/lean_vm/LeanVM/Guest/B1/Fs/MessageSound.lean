@@ -16,7 +16,7 @@ import LeanVM.Guest.Data.ValNames.«opening_message__L»
 * `absorbAll_groups`: `n ≥ 1` words absorbed on a capacity leave the last group's words waiting
   on `stCap`, the capacity after the full groups before it (`stF … (omK n)`).
 * `om_sound`: on a valuation meeting `omBody n nonce`, the meaning `MeaningOpeningMessage`, for
-  each of the five tails a message can have (`OmCase`).
+  each of the six tails a message can have (`OmCase`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -256,12 +256,12 @@ theorem om_group {n g : ℕ} (hw : ∀ p < n, σ (.n (omW p + 1)) = σ (.n (omW 
 
 /-! ## The tails -/
 
-/-- The five tails of the messages: the words left after the full groups but the last,
+/-- The six tails of the messages: the words left after the full groups but the last,
 and the nonce. -/
 def OmCase (n nonce : ℕ) : Prop :=
   (nonce = 0 ∧ n - 4 * omK n = 4) ∨ (nonce = 0 ∧ n - 4 * omK n = 2) ∨
     (nonce = 1 ∧ n - 4 * omK n = 4) ∨ (nonce = 1 ∧ n - 4 * omK n = 2) ∨
-    (nonce = 1 ∧ n - 4 * omK n = 1)
+    (nonce = 1 ∧ n - 4 * omK n = 1) ∨ (nonce = 1 ∧ n - 4 * omK n = 3)
 
 theorem omCase_deployed : ∀ p ∈ omDeployed, OmCase p.1 p.2 ∧ 1 ≤ p.1 ∧ p.1 + p.2 < 64 := by
   unfold OmCase omK
@@ -297,7 +297,7 @@ theorem om_tail {n nonce : ℕ} (hcase : OmCase n nonce) (hn : 1 ≤ n)
   have hK := (om_mid hall (omK n) le_rfl).1
   have ht : ∀ a ∈ (omTail n nonce).1, a.Holds rd σ := fun a ha ↦ hall a (mem_omTail ha)
   have hxs : 1 ≤ (omXs σ n).length := by rw [omXs_length]; exact hn
-  rcases hcase with ⟨rfl, h4⟩ | ⟨rfl, h2⟩ | ⟨rfl, h4⟩ | ⟨rfl, h2⟩ | ⟨rfl, h1⟩
+  rcases hcase with ⟨rfl, h4⟩ | ⟨rfl, h2⟩ | ⟨rfl, h4⟩ | ⟨rfl, h2⟩ | ⟨rfl, h1⟩ | ⟨rfl, h3⟩
   · -- the last group full, no nonce
     refine ⟨0, by simp, fun c ↦ ?_⟩
     simp only [omTail, h4, ↓reduceIte] at ht ⊢
@@ -376,7 +376,7 @@ theorem om_tail {n nonce : ℕ} (hcase : OmCase n nonce) (hn : 1 ≤ n)
     rw [habs, ← cells13_run13 σ _ c, hout]
   · -- one word left, then the nonce
     simp only [omTail, h1, ↓reduceIte, show (1 : ℕ) ≠ 0 by decide, show (1 : ℕ) ≠ 4 by decide,
-      show (1 : ℕ) ≠ 2 by decide] at ht ⊢
+      show (1 : ℕ) ≠ 2 by decide, show (1 : ℕ) ≠ 3 by decide] at ht ⊢
     have l0 : LoadHolds rd (σ (.n (valf% «opening_message» "cursor"))) n (σ (.n (omE n))) := ht (.load (.n (omE n)) (.n (valf% «opening_message» "cursor")) n) (by simp)
     have c1 : σ (.n (omE n + 1)) = σ (.n (omE n)) := ht (.copy (.n (omE n + 1)) (.n (omE n))) (by simp)
     have c2 : σ (.n (omE n + 2)) = word 0 dsPowNonce := ht (.const (.n (omE n + 2)) (word 0 dsPowNonce)) (by simp)
@@ -398,6 +398,35 @@ theorem om_tail {n nonce : ℕ} (hcase : OmCase n nonce) (hn : 1 ≤ n)
         rw [(hw _ (by omega)).1, (hw _ (by omega)).2, c1, c2,
           show omE n + 4 = omE n + 3 + 1 by ring, z1, show omE n + 5 = omE n + 3 + 2 by ring, z2,
           show omE n + 6 = omE n + 3 + 3 by ring, z3, show omE n + 7 = omE n + 3 + 4 by ring, z4]
+        rfl)
+      (by simp [run13])
+    rw [habs, ← cells13_run13 σ _ c, hout]
+  · -- three words left, then the nonce: one full rate
+    simp only [omTail, h3, ↓reduceIte, show (1 : ℕ) ≠ 0 by decide, show (3 : ℕ) ≠ 4 by decide,
+      show (3 : ℕ) ≠ 2 by decide] at ht ⊢
+    have l0 : LoadHolds rd (σ (.n (valf% «opening_message» "cursor"))) n (σ (.n (omE n))) := ht (.load (.n (omE n)) (.n (valf% «opening_message» "cursor")) n) (by simp)
+    have c1 : σ (.n (omE n + 1)) = σ (.n (omE n)) := ht (.copy (.n (omE n + 1)) (.n (omE n))) (by simp)
+    have c2 : σ (.n (omE n + 2)) = word 0 dsPowNonce := ht (.const (.n (omE n + 2)) (word 0 dsPowNonce)) (by simp)
+    refine ⟨σ (.n (omE n)), fun _ ↦ l0, fun c ↦ ?_⟩
+    rw [omState_some _ _ hxs, omXs_length]
+    have hg : grp (omXs σ n) (omK n) = [σ (.n (omW (4 * omK n))), σ (.n (omW (4 * omK n + 1))),
+        σ (.n (omW (4 * omK n + 2)))] := by
+      rw [omXs, grp_map_range_last _ (by omega) (by omega), h3]
+      rfl
+    have habs : (stF (omCap0 σ) (omXs σ n) (omK n)).absorb (σ (.n (omE n))) dsPowNonce =
+        ⟨stCap (omCap0 σ) (omXs σ n) (omK n), [(σ (.n (omW (4 * omK n))), dsObserve),
+          (σ (.n (omW (4 * omK n + 1))), dsObserve), (σ (.n (omW (4 * omK n + 2))), dsObserve),
+          (σ (.n (omE n)), dsPowNonce)]⟩ := by
+      simp [Fs.absorb, stF, hg, rateScalars]
+    have hk := ht _ (List.mem_append_right _ (List.mem_singleton_self _))
+    have hout := keccakA_fs (s := ⟨stCap (omCap0 σ) (omXs σ n) (omK n),
+      [(σ (.n (omW (4 * omK n))), dsObserve), (σ (.n (omW (4 * omK n + 1))), dsObserve),
+        (σ (.n (omW (4 * omK n + 2))), dsObserve), (σ (.n (omE n)), dsPowNonce)]⟩) hk (by simp) (by
+        rw [List.map_append, hK]
+        simp only [List.map_cons, List.map_nil, List.length_cons, List.length_nil]
+        rw [(hw _ (by omega)).1, (hw _ (by omega)).2, (hw (4 * omK n + 1) (by omega)).1,
+          (hw (4 * omK n + 1) (by omega)).2, (hw (4 * omK n + 2) (by omega)).1,
+          (hw (4 * omK n + 2) (by omega)).2, c1, c2]
         rfl)
       (by simp [run13])
     rw [habs, ← cells13_run13 σ _ c, hout]
