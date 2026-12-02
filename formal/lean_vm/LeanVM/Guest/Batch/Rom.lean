@@ -146,7 +146,7 @@ theorem after_batchAny {M : ℕ} (hM : M ≤ 2 ^ 64 - 1) {bytecode : List K} {cs
 theorem length_flatMap_childCells {bytecode : List K} :
     ∀ {cs : List ChildClaims}, (∀ c ∈ cs, ChildHasBytecodeShape bytecode c) →
       (cs.flatMap childCells).length = cs.length *
-        (childWordCount (Nat.log2 bytecode.length) + zerosToWholeRate (childWordCount (Nat.log2 bytecode.length)))
+        (childWordCount (Nat.log2 bytecode.length) + ratePadding (childWordCount (Nat.log2 bytecode.length)))
   | [], _ => by simp
   | c :: cs, hs => by
     rw [List.flatMap_cons, List.length_append, length_childCells (hs c List.mem_cons_self),
@@ -392,13 +392,13 @@ theorem costs_readCount (M : ℕ) : Costs 0 (readChildCount M) rateScalars fun n
   · exact countOf_lt h
 
 theorem costs_readChild (nB : ℕ) :
-    Costs 0 (readChild nB) (childWordCount nB + zerosToWholeRate (childWordCount nB)) fun _ ↦ True := by
+    Costs 0 (readChild nB) (childWordCount nB + ratePadding (childWordCount nB)) fun _ ↦ True := by
   refine Costs.seq (Costs.readN _) (fun _ _ ↦ ?_) le_rfl
   refine Costs.seq (Costs.require _) (fun _ _ ↦ ?_) (Nat.zero_le _)
   trivial
 
 theorem costs_readChildren (nB : ℕ) :
-    ∀ n, Costs 0 (readChildren nB n) (n * (childWordCount nB + zerosToWholeRate (childWordCount nB)))
+    ∀ n, Costs 0 (readChildren nB n) (n * (childWordCount nB + ratePadding (childWordCount nB)))
       fun cs ↦ cs.length = n
   | 0 => rfl
   | n + 1 => by
@@ -433,7 +433,7 @@ and the rest. -/
 theorem costs_batchAny (M : ℕ) (bytecode : List K) :
     CostLE 0 (boundedBatchingProgram M bytecode)
       (rateScalars + (M * (childWordCount (Nat.log2 bytecode.length) +
-        zerosToWholeRate (childWordCount (Nat.log2 bytecode.length))) + 5 + 4 + 6 * Nat.log2 bytecode.length +
+        ratePadding (childWordCount (Nat.log2 bytecode.length))) + 5 + 4 + 6 * Nat.log2 bytecode.length +
           1)) :=
   Costs.bind (costs_readCount M) fun n hn ↦
     (Costs.bind (costs_readChildren _ n) fun cs _ ↦ costs_batchRest bytecode cs).mono

@@ -43,7 +43,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 /-! ## The cells -/
 
-theorem padRate_eq (ws : List E) : padToRate ws = ws ++ List.replicate (zerosToWholeRate ws.length) 0 := rfl
+theorem padRate_eq (ws : List E) : padToRate ws = ws ++ List.replicate (ratePadding ws.length) 0 := rfl
 
 theorem length_words {bytecode : List K} {c : ChildClaims} (hc : ChildHasBytecodeShape bytecode c) :
     c.toWords.length = childWordCount (Nat.log2 bytecode.length) := by
@@ -54,12 +54,12 @@ theorem length_words {bytecode : List K} {c : ChildClaims} (hc : ChildHasBytecod
 /-- A child of the bytecode's shapes has `childWordCount` words, then the padding. -/
 theorem childCells_eq {bytecode : List K} {c : ChildClaims} (hc : ChildHasBytecodeShape bytecode c) :
     childCells c = c.toWords ++
-      List.replicate (zerosToWholeRate (childWordCount (Nat.log2 bytecode.length))) 0 := by
+      List.replicate (ratePadding (childWordCount (Nat.log2 bytecode.length))) 0 := by
   rw [childCells, padRate_eq, length_words hc]
 
 theorem length_childCells {bytecode : List K} {c : ChildClaims} (hc : ChildHasBytecodeShape bytecode c) :
     (childCells c).length =
-      childWordCount (Nat.log2 bytecode.length) + zerosToWholeRate (childWordCount (Nat.log2 bytecode.length)) := by
+      childWordCount (Nat.log2 bytecode.length) + ratePadding (childWordCount (Nat.log2 bytecode.length)) := by
   rw [childCells_eq hc, List.length_append, length_words hc, List.length_replicate]
 
 /-- A child of the bytecode's shapes is read back off its words. -/
@@ -87,7 +87,7 @@ theorem parseChild_childCells {bytecode : List K} {c : ChildClaims} (hc : ChildH
 
 theorem drop_childCells {bytecode : List K} {c : ChildClaims} (hc : ChildHasBytecodeShape bytecode c) :
     (childCells c).drop (childWordCount (Nat.log2 bytecode.length)) =
-      List.replicate (zerosToWholeRate (childWordCount (Nat.log2 bytecode.length))) 0 := by
+      List.replicate (ratePadding (childWordCount (Nat.log2 bytecode.length))) 0 := by
   rw [childCells_eq hc, List.drop_left' (length_words hc)]
 
 /-- The count's power is read back below `M ≤ 2^64 - 1`. -/
@@ -280,7 +280,7 @@ theorem runsTo_readChild {bytecode : List K} {c : ChildClaims} (hc : ChildHasByt
   have h := (runsTo_readN' hg (childCells c) (length_childCells hc)).bind
     (f := fun xs ↦ do
       VerifierProgram.require (xs.drop (childWordCount (Nat.log2 bytecode.length)) =
-        List.replicate (zerosToWholeRate (childWordCount (Nat.log2 bytecode.length))) 0)
+        List.replicate (ratePadding (childWordCount (Nat.log2 bytecode.length))) 0)
       return parseChild (Nat.log2 bytecode.length) xs)
     ((runsTo_require (drop_childCells hc) _).bind
       (f := fun _ ↦ VerifierProgram.ret (parseChild (Nat.log2 bytecode.length) (childCells c)))

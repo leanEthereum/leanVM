@@ -44,8 +44,8 @@ def parseChild (bytecodeVariableCount : ℕ) (words : List E) : ChildClaims :=
 /-- Read a child: its words, then the zeros to a whole rate. -/
 def readChild (bytecodeVariableCount : ℕ) : VerifierProgram ChildClaims := do
   let wordCount := childWordCount bytecodeVariableCount
-  let words ← VerifierProgram.readScalars (wordCount + zerosToWholeRate wordCount)
-  VerifierProgram.require (words.drop wordCount = List.replicate (zerosToWholeRate wordCount) 0)
+  let words ← VerifierProgram.readScalars (wordCount + ratePadding wordCount)
+  VerifierProgram.require (words.drop wordCount = List.replicate (ratePadding wordCount) 0)
   return parseChild bytecodeVariableCount words
 
 /-- Read `childCount` children. -/
@@ -101,7 +101,7 @@ queries, then a quarter of the program's cost (the count, the children's cells, 
 and the challenge, the sumcheck's rounds and the final value). -/
 def batchingQueryBound (bytecode : List K) (childCountBound : ℕ) : ℕ :=
   2 + (rateScalars + (childCountBound * (childWordCount (Nat.log2 bytecode.length) +
-    zerosToWholeRate (childWordCount (Nat.log2 bytecode.length))) + 5 + 4 + 6 * Nat.log2
+    ratePadding (childWordCount (Nat.log2 bytecode.length))) + 5 + 4 + 6 * Nat.log2
       bytecode.length + 1)) / 4
 
 open OracleComp OracleSpec in

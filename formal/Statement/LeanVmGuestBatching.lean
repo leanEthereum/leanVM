@@ -68,10 +68,10 @@ def maxRecursions : ℕ := 16
 guest skips it at zero bits). -/
 def batchLambdaGrindBits : ℕ := grindingBits (2 * maxRecursions - 1)
 
-def zerosToWholeRate (wordCount : ℕ) : ℕ := (rateScalars - wordCount % rateScalars) % rateScalars
+def ratePadding (wordCount : ℕ) : ℕ := (rateScalars - wordCount % rateScalars) % rateScalars
 
 def padToRate (words : List E) : List E :=
-  words ++ List.replicate (zerosToWholeRate words.length) 0
+  words ++ List.replicate (ratePadding words.length) 0
 
 def lambdaPowers (challenge : E) (childCount : ℕ) : List (E × E) :=
   (List.range childCount).map fun i ↦ (challenge ^ (2 * i), challenge ^ (2 * i + 1))
