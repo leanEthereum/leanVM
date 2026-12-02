@@ -1,0 +1,1 @@
+laneweights 3000 seed 1402  [('ok heap heap', 309), ('ok heap input', 313), ('ok heap overlap', 332), ('ok heap stack', 326), ('ok heap static', 314), ('ok stack heap', 218), ('ok stack input', 227), ('ok stack overlap', 222), ('ok stack stack', 210), ('ok stack static', 239), ('short: halt2', 290)] 283s
