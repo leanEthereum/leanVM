@@ -3,7 +3,7 @@
 # with closure 5 (`ShiftedC`), `Table::constraints` (`ConstraintsC`), `Form::evaluate` (`FormEvalC`). Each `pre` is
 # the Lean `Pre`, each `post` the Lean `Post` against a Python reference of the Model function (E's sum is the XOR of
 # limbs, its product `field.e_mul`). `MUT`: `b1-claim-value` swaps the claim's value limbs in the reference,
-# `b1-shift-nobeta` drops `beta` from the shifted fingerprints, `b1-form-first` evaluates only the first term.
+# `b1-shift-nobeta` drops `beta` from the shifted fingerprints, `b1-trymap-swap` reverses `memory`, `b1-form-first` evaluates only the first term.
 from contracts.common import Contract, MUT, STACKTOP, stop_exact, stop_fail
 from contracts.field import e_mul
 from llff import align_size
@@ -184,6 +184,8 @@ class TryMapC(Contract):
     def post(self, c, r):
         low, mem = c.data
         a0 = c.regs[10]
+        if 'b1-trymap-swap' in MUT:
+            mem = mem[::-1]
         for k, col in enumerate((c.regs[11], c.regs[12])):
             if col >= len(mem):
                 return 'returned where the Model fails'
