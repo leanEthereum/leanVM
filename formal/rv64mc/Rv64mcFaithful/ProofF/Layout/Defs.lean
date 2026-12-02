@@ -72,6 +72,10 @@ def cloneCost (f : Form) : Nat := bufCost GenF.Layouts.VecUsizeE.byteSize f.term
 def reserveP (cap len k : Nat) : Nat :=
   if k ≤ cap - len then 0 else alignSize (GenF.Layouts.Form.byteSize * max (max (2 * cap) (len + k)) 4)
 
+/-- **The capacity after `reserve(len, k)`** on a `Vec<Form>` of capacity `cap`: unchanged if `k` fit, else
+`do_reserve_and_handle`'s `max (max (2 cap) (len + k)) 4`. -/
+def specExtendCap (cap len k : Nat) : Nat := if k ≤ cap - len then cap else max (max (2 * cap) (len + k)) 4
+
 /-- `spec_extend`'s peak and drift: the reserve, then a clone of each source `Form`. -/
 def specExtendP (fs src : List Form) (cap : Nat) : Nat :=
   reserveP cap fs.length src.length + (src.map cloneCost).sum
@@ -83,7 +87,7 @@ def SrcH (live own : List Hole) (sp : Word) (a n : Nat) : Prop := n = 0 ∨ HdrH
 /-- **`spec_extend`'s precondition**: the vector `fs` at `a0` (its header where `HdrH` says), owning its buffer
 `own` (`oldBlocks`, the only block the call may free) and its elements' blocks `ebs`, in use, not owned and apart
 from the header; the source slice `src` from
-`a1` to `a2`, where `SrcH` says, apart from the header, its blocks in use and not owned. -/
+`a1` to `a2`, where `SrcH` says, apart from the header where non-empty, its blocks in use and not owned. -/
 def SpecExtendPre (fs src : List Form) (ebs : List Hole) (live own : List Hole) (_τ : Nat) (regs : Reg → Word)
     (m : MachineState) : Prop :=
   HdrH live own (regs .x2) (regs .x10).toNat GenF.Layouts.Vec.byteSize ∧
@@ -93,17 +97,19 @@ def SpecExtendPre (fs src : List Form) (ebs : List Hole) (live own : List Hole) 
       ((regs .x10).toNat + GenF.Layouts.Vec.byteSize ≤ b.addr ∨ b.stop ≤ (regs .x10).toNat)) ∧
     (regs .x12).toNat = (regs .x11).toNat + GenF.Layouts.Form.byteSize * src.length ∧
     SrcH live own (regs .x2) (regs .x11).toNat (GenF.Layouts.Form.byteSize * src.length) ∧
-    ((regs .x10).toNat + GenF.Layouts.Vec.byteSize ≤ (regs .x11).toNat ∨ (regs .x12).toNat ≤ (regs .x10).toNat) ∧
+    (src = [] ∨ (regs .x10).toNat + GenF.Layouts.Vec.byteSize ≤ (regs .x11).toNat ∨
+      (regs .x12).toNat ≤ (regs .x10).toNat) ∧
     ∃ sbs, FormSliceAtH m (regs .x11) src sbs ∧ ∀ b ∈ sbs, b ∈ live ∧ b ∉ own ∧
       ((regs .x10).toNat + GenF.Layouts.Vec.byteSize ≤ b.addr ∨ b.stop ≤ (regs .x10).toNat)
 
 /-- **`spec_extend`'s postcondition, exact**: the vector holds `fs ++ src`, owning the old elements' blocks `ebs` and
 `bufs` (its buffer and the clones' blocks), fresh or recycled; the live set is `bufs` and the entry's without `own`,
-up to order. -/
+up to order; the capacity is `specExtendCap`'s. -/
 def SpecExtendPost (fs src : List Form) (ebs : List Hole) (live own : List Hole) (_τ : Nat) (regs : Reg → Word)
-    (_m : MachineState) (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
+    (m : MachineState) (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
   ∃ bufs bs', FormsAtH m' (regs .x10) (fs ++ src) bs' ∧ bs'.Perm (bufs ++ ebs) ∧
-    live'.Perm (bufs ++ live.diff own) ∧ ∀ b ∈ bufs, b ∉ live ∨ b ∈ own
+    live'.Perm (bufs ++ live.diff own) ∧ (∀ b ∈ bufs, b ∉ live ∨ b ∈ own) ∧
+    memNat m' (regs .x10).toNat = specExtendCap (memNat m (regs .x10).toNat) fs.length src.length
 
 /-- **`<Vec<Form> as SpecExtend<&Form, slice::Iter<Form>>>::spec_extend`**: for every `fs`, `src`, `ebs`, the total
 contract with `SpecExtendPre`, `SpecExtendPost`, the vector's header as `Out`, peak and drift `specExtendP`. -/

@@ -312,7 +312,7 @@ class SpecExtendFormC(Contract):
             return 'HdrH'
         if not src_h(c, live, own, lo, 24 * n):
             return 'SrcH'
-        if n and not (a + 24 <= lo or hi <= a):
+        if n and not (a + 24 <= lo or hi <= a):  # `src = [] ∨ …`
             return 'slice meets header'
         if any(b not in live or b in own or not apart(a, 24, b) for b in sbs):
             return 'source blocks'
@@ -344,6 +344,9 @@ class SpecExtendFormC(Contract):
             rest.remove(b)
         if any(b in live and b not in own for b in rest):
             return 'bufs not fresh or recycled'
+        k, ln = len(src), len(fs)
+        if c.emu.peek(c.regs[10]) != (cap if k <= cap - ln else max(2 * cap, ln + k, 4)):
+            return 'capacity is not specExtendCap'
         return None
 
     def out(self, c, a):
