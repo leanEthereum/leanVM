@@ -3,8 +3,8 @@
 
   **The parts of `Form::evaluate` around its product** (`Cut.lean`'s cuts): the epilogue (`epi`), one factor
   (`mono_step`: the index checked, the product through `MulBlock`, the next factor or the term's tail), the monomial
-  loop (`mono_loop`), and the term's tail (`tail_step`). Not yet here: the prologue, the term's head (label 69) and
-  the term loop's induction, and `MulBlock` itself (`maps/form_evaluate.md`).
+  loop (`mono_loop`), and the term's tail (`tail_step`). The prologue is `Entry.lean`'s, the term's head and the
+  term loop's induction `Loop.lean`'s, `MulBlock` `Mul.lean`'s.
 
   ## Main results
 
