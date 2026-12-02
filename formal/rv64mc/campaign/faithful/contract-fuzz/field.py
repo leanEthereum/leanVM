@@ -12,7 +12,8 @@
 #    `eMul_eq`, `eAdd_eq`, `squareE_eq` make the `E` operations); the port's `clmul` against a naive one;
 #  * the stop: `dot` and `eq_eval` end with `a0 = 2` exactly where the lengths differ, every other run returns;
 #  * the frame: every doubleword written is in the stack below the entry `sp`; the ABI's registers restored.
-# `mutate` perturbs the reference (`reduce` without its `>>> 60` spill term): the run must report failures.
+# `mutate` perturbs the reference (`reduce` without its `>>> 60` spill term; for `clmul`, `b`'s low bit flipped):
+# the run must report failures.
 import sys, random
 HERE = sys.argv[1]; ELF = sys.argv[2]; MODE = sys.argv[3]; N = int(sys.argv[4]); SEED = int(sys.argv[5])
 MUTATE = len(sys.argv) > 6 and sys.argv[6] == 'mutate'
@@ -132,7 +133,7 @@ def frame_ok():
 def place(xs):
     """A slice of `xs`: in the heap, in the caller's stack above `sp`, in the static data, or empty anywhere."""
     if not xs:
-        return rng.choice([8, 16, BOT, SP + 64, rng.getrandbits(60) * 8 & M64])
+        return rng.choice([8, 16, BOT, SP + 64, rng.getrandbits(64), rng.getrandbits(64) | 1])
     where = rng.choice(['heap', 'heap', 'stack', 'data'])
     if where == 'heap': ptr = BOT + 8 * rng.randrange(0, 1 << 16)
     elif where == 'stack': ptr = SP + 8 * rng.randrange(0, 64)
@@ -161,6 +162,7 @@ def case():
         a, b = word(), word()
         p = clmul(a, b)
         if p != clmul_naive(a, b): fail('model', hex(a), hex(b))
+        if MUTATE: p = clmul(a, b ^ 1)  # mutation: the reference multiplies by `b` with its low bit flipped
         check_ret(go(F['clmul'], [a, b]), (p & M64, p >> 64), (hex(a), hex(b)))
     elif MODE == 'emul':
         a, b = elem(), elem()
@@ -182,8 +184,15 @@ def case():
         m = n if rng.random() < 0.8 else rng.choice([0, 1, n + 1, max(n - 1, 0), rng.randrange(40)])
         xs = [elem() for _ in range(n)]; ys = [elem() for _ in range(m)]
         px = place(xs); py = place(ys)
-        if any(px <= py + 16 * j < px + 16 * n for j in range(m)) or any(py <= px + 16 * j < py + 16 * m
-                                                                       for j in range(n)):
+        if rng.random() < 0.15 and n and m:
+            for k, (c0, c1) in enumerate(xs): E.poke(px + 16 * k, c0); E.poke(px + 16 * k + 8, c1)
+            py = px + 16 * rng.randrange(0, n)  # overlapping slices: both read-only, the same words
+            ys = [(E.peek(py + 16 * k), E.peek(py + 16 * k + 8)) if py + 16 * k < px + 16 * n else ys[k]
+                  for k in range(m)]
+            for k, (c0, c1) in enumerate(ys): E.poke(py + 16 * k, c0); E.poke(py + 16 * k + 8, c1)
+            bump('overlap')
+        elif any(px <= py + 16 * j < px + 16 * n for j in range(m)) or any(py <= px + 16 * j < py + 16 * m
+                                                                         for j in range(n)):
             bump('overlap skipped'); return
         want = (dot if MODE == 'dot' else eq_eval)(xs, ys)
         r = go(F[MODE], [px, n, py, m])

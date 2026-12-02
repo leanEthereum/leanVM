@@ -25,14 +25,12 @@ import Rv64mcFaithful.ProofF.Shared.Lemmas.Exec
 import Rv64mcFaithful.ProofF.Shared.Lemmas.FieldBlocks
 import Rv64mcFaithful.ProofF.Field.EPowBlocks
 import Rv64mcFaithful.ProofF.Field.Clmul
-import Rv64mc.Proof.Field.EPow
 import Rv64mc.GenF.Link.Verifier.Field.E
 import Rv64mc.TacticH.SymTH
 
 namespace Rv64mc.ProofF.Field.EPow
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Field Rv64mc.ProofF.Shared Rv64mc.ProofF.Field.EPowBlocks
-open Rv64mc.Proof.Field.EPow (ePowLoop_zero ePowLoop_step bit_ne bit_eq half_lt half_zero)
 open Rv64mc.ProofF.Shared.Contracts (ClmulC EPowC EPowPost)
 open Rv64mc.GenF.Verifier.Field.E.Pow (Link tmpl)
 open Model (ePowLoop eSquare eMul)
@@ -150,10 +148,10 @@ theorem loop {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Lin
       · rw [eMul_eq_halves']
         field_norm
         ac_rfl
-      · have f0 := frameW_of hinv_14
-        have f1 := frameW_of hret1_14
-        have f2 := frameW_of hret2_14
-        have f3 := frameW_of hret3_14
+      · have f0 : FrameW _ _ _ := hinv_14
+        have f1 : FrameW _ _ _ := hret1_14
+        have f2 : FrameW _ _ _ := hret2_14
+        have f3 : FrameW _ _ _ := hret3_14
         rv_frameTH
         · exact fun _ h => h
         all_goals exact stackW_sub 128 rfl (by omega)
@@ -211,9 +209,9 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Li
       simp only [Model.eOne]
       field_norm
       ac_rfl
-    · have f1 := frameW_of hret1_14
-      have f2 := frameW_of hret2_14
-      have f3 := frameW_of hret3_14
+    · have f1 : FrameW _ _ _ := hret1_14
+      have f2 : FrameW _ _ _ := hret2_14
+      have f3 : FrameW _ _ _ := hret3_14
       show FrameW _ _ _
       rv_frameTH
       all_goals exact stackW_sub 128 rfl (by omega)
@@ -233,3 +231,7 @@ end Rv64mc.ProofF.Field.EPow
 /-- info: 'Rv64mc.ProofF.Field.EPow.total_image' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.ProofF.Field.EPow.total_image
+
+/-- info: 'Rv64mc.ProofF.Field.EPow.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.ProofF.Field.EPow.total

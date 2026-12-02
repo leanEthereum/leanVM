@@ -18,7 +18,7 @@
   * `body`, `total`, `total_image`
 -/
 
-import Rv64mcFaithful.ProofF.Multilinear.Slice
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Slice
 import Rv64mcFaithful.ProofF.Field.Clmul
 import Rv64mcFaithful.ProofF.Shared.Lemmas.Exec
 import Rv64mcFaithful.ProofF.Shared.Lemmas.FieldBlocks
@@ -79,8 +79,8 @@ def Inv (env : EnvH) (xs ys : List E) (ret top : Word) (regs : Reg → Word) (m 
         (regs .x22)).setMem (top + 0xffffffffffffffb8#64) (regs .x23)).setMem (top + 0xffffffffffffffb0#64)
         (regs .x24)).setMem (top + 0xffffffffffffffa8#64) (regs .x25)).setMem (top + 0xffffffffffffffa0#64)
         (regs .x26)).setMem (top + 0xffffffffffffff98#64) (regs .x27)).setMem (top + 0xffffffffffffff88#64)
-        (BitVec.ofNat 64 (List.map Model.limbs xs).length)).setMem (top + 0xffffffffffffff90#64)
-        (BitVec.ofNat 64 (List.map Model.limbs ys).length)).setMem (top + 0xffffffffffffff80#64)
+        (BitVec.ofNat 64 xs.length)).setMem (top + 0xffffffffffffff90#64)
+        (BitVec.ofNat 64 ys.length)).setMem (top + 0xffffffffffffff80#64)
         (regs .x12 + BitVec.ofNat 64 (16 * xs.length) + 8#64)).getMem a
 
 set_option rv_sym.heap true in
@@ -101,9 +101,8 @@ theorem body {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Lin
   obtain ⟨hjk, hl, -, -, -, -, -, hF, -, hcode, hkeep⟩ := id hI
   have hj : j < xs.length := by omega
   have hj' : j < ys.length := by omega
-  have hbx := hx.1.2.1
-  have hby := hy.1.2.1
-  simp only [List.length_map, Layouts.E.byteSize] at hbx hby
+  have hbx := hx.bound
+  have hby := hy.bound
   obtain ⟨ex0, ex8⟩ := hx.load hF hj
   obtain ⟨ey0, ey8⟩ := hy.load hF hj'
   have wx0 : inWindow (regs .x10 + BitVec.ofNat 64 (16 * j)) 8 = true := by simpa using hx.win hj 0 (by omega)
@@ -126,17 +125,17 @@ theorem body {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Lin
     · rw [dotPre_succ hj hl, limbs_add_mul, ex0, ex8, ey0, ey8, eMul_eq_halves]
       field_norm
       ac_rfl
-    · have f1 := frameW_of hret1_14
-      have f2 := frameW_of hret2_14
-      have f3 := frameW_of hret3_14
+    · have f1 : FrameW _ _ _ := hret1_14
+      have f2 : FrameW _ _ _ := hret2_14
+      have f3 : FrameW _ _ _ := hret3_14
       rv_frameTH
       all_goals exact stackW_sub 128 rfl (by omega)
     · rw [hret3_19, hret2_19, hret1_19, hcode]
     · intro a ha
       rw [hret3_18 a ha, hret2_18 a ha, hret1_18 a ha, hkeep a ha]
-  · have f1 := frameW_of hret1_14
-    have f2 := frameW_of hret2_14
-    have f3 := frameW_of hret3_14
+  · have f1 : FrameW _ _ _ := hret1_14
+    have f2 : FrameW _ _ _ := hret2_14
+    have f3 : FrameW _ _ _ := hret3_14
     show FrameW _ _ _
     rv_frameTH
     · rw [h2]; exact fun _ h => h
@@ -168,20 +167,20 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC needA : Nat} {
   intro xs ys
   have hC' := keepAbove hC
   rv_autoTH hp with [hL] using [hC', hA]
-  all_goals have hbx := hpre_6.1
-  all_goals have hby := hpre_10.1
-  all_goals simp only [List.length_map, Layouts.E.byteSize] at hbx hby
-  · have hl : xs.length ≠ ys.length := fun h => hc (by rw [List.length_map, List.length_map, h])
+  all_goals have hbx := hpre_6
+  all_goals have hby := hpre_10
+  all_goals simp only [List.length_map, GenF.Layouts.E.byteSize] at hbx hby
+  · have hl : xs.length ≠ ys.length := fun h => hc (by rw [h])
     simp [Model.dotRust, hl]
   · show FrameW _ _ _
     rv_frameTH
   · have hl : xs.length = ys.length := by
       have := congrArg BitVec.toNat hc_1
-      simp only [List.length_map, BitVec.toNat_ofNat] at this
+      simp only [BitVec.toNat_ofNat] at this
       rwa [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at this
     have h0 : xs = [] := List.length_eq_zero_iff.1 (by
       have := congrArg BitVec.toNat hc
-      rw [List.length_map, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
       exact this)
     subst h0
     have h0 : ys = [] := List.length_eq_zero_iff.1 hl.symm
@@ -190,15 +189,15 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC needA : Nat} {
       by simp [Model.limbs_zero, Model.eZero]⟩
   have hl : xs.length = ys.length := by
     have := congrArg BitVec.toNat hc_1
-    simp only [List.length_map, BitVec.toNat_ofNat] at this
+    simp only [BitVec.toNat_ofNat] at this
     rwa [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at this
-  have h0 : xs.length ≠ 0 := fun h => hc (by rw [List.length_map, h])
+  have h0 : xs.length ≠ 0 := fun h => hc (by rw [h])
   rw [hpre_2] at hpre_8 hpre_12
   have hend := end_ptr (regs .x12) xs.length
-  refine body (top := top) hp hL hC hn ⟨⟨hpre_5, hpre_6⟩, hpre_7, hpre_8⟩ ⟨⟨hpre_9, hpre_10⟩, hpre_11, hpre_12⟩
-    hpre_3 hpre_13 hpre_14 hk hpre_2 (xs.length - 1) _ _ ?_
+  refine body (top := top) hp hL hC hn ⟨hpre_5, ⟨hpre_6, hpre_7⟩, hpre_8⟩
+    ⟨hpre_9, ⟨hpre_10, hpre_11⟩, hpre_12⟩ hpre_3 hpre_13 hpre_14 hk hpre_2 (xs.length - 1) _ _ ?_
   refine ⟨0, by omega, hl, rfl, by simp [Tactic.rf], by simp [Tactic.rf], ?_, ?_, ?_, ?_, ?_,
-    fun a _ => by rw [List.length_map, hend]⟩
+    fun a _ => by rw [hend]⟩
   · simp [Tactic.rf, dotPre, Model.limbs_zero, Model.eZero]
   · simp [Tactic.rf, dotPre, Model.limbs_zero, Model.eZero]
   · rv_frameTH
@@ -220,3 +219,7 @@ end Rv64mc.ProofF.Multilinear.Dot
 /-- info: 'Rv64mc.ProofF.Multilinear.Dot.total_image' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.ProofF.Multilinear.Dot.total_image
+
+/-- info: 'Rv64mc.ProofF.Multilinear.Dot.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.ProofF.Multilinear.Dot.total

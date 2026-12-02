@@ -1,9 +1,10 @@
 # Wave F1's contracts (`Rv64mcFaithful/ProofF/Shared/Contracts/Field.lean`, `Multilinear.lean`) for the capture
 # fuzzer, with `f1model.py` (a port of the Model on limbs) as the reference. `ESliceH`: a slice `&[E]` at
-# `(ptr, len)`, `ptr` 8-aligned, a nonempty one in a window and outside the callee's stack. Mutation `f1-reduce`
+# `(ptr, len)`, a nonempty one with `ptr` 8-aligned, in a window and outside the callee's stack. Mutation `f1-reduce`
 # drops `reduce`'s `>>> 60` spill term from the reference.
 from contracts.common import Contract, in_window, stop_fail, STACKLIM, MUT
 import f1model as fm
+from contracts import field as capture_field
 
 
 def ref(f, *a):
@@ -13,7 +14,7 @@ def ref(f, *a):
 
 def eslice(c, ptr, n):
     """`ESliceH env sp ptr len xs m` without the list: None or the failure."""
-    if ptr % 8:
+    if n and ptr % 8:
         return 'pointer not 8-aligned'
     if n and not (in_window(ptr, 16 * n) and (ptr + 16 * n <= STACKLIM or c.sp <= ptr)):
         return 'slice not readable'
@@ -21,7 +22,9 @@ def eslice(c, ptr, n):
 
 
 def elems(c, ptr, n):
-    return [(c.emu.peek(ptr + 16 * k), c.emu.peek(ptr + 16 * k + 8)) for k in range(n)] if n <= 1 << 16 else None
+    if n > 1 << 16:
+        raise RuntimeError('slice of %d elements: above the fuzzer\'s 2^16 bound' % n)
+    return [(c.emu.peek(ptr + 16 * k), c.emu.peek(ptr + 16 * k + 8)) for k in range(n)]
 
 
 class Leaf(Contract):
@@ -112,5 +115,5 @@ class EqEvalC(DotC):
     fn = staticmethod(fm.eq_eval)
 
 
-ALL = {'clmul': [ClmulC()], 'epow': [EPowC()], 'poly_eval': [PolyEvalC()], 'dot': [DotC()],
-       'eq_eval': [EqEvalC()], 'index_mle': [IndexMleC()]}
+ALL = {'emul': [capture_field.EMulC()], 'clmul': [ClmulC()], 'epow': [EPowC()], 'poly_eval': [PolyEvalC()],
+       'dot': [DotC()], 'eq_eval': [EqEvalC()], 'index_mle': [IndexMleC()]}

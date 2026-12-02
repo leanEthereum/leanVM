@@ -11,17 +11,17 @@
     `reverse`, a product as `Model.clmulLow`) keeps the rest of the run's terms small: an O3 schedule that reuses a
     value many times otherwise leaves a goal whose tree is exponentially larger than its graph.
 
-  * `keepAbove`: a contract writing only its stack, its post given the words at and above its entry `sp` kept, in the
-    form the executor reads loads through (`∀ a, lo ≤ a → m'.getMem a = m.getMem a`, `Sym.lean`'s `keepAt`): the
-    caller's saved registers are then read back through the call.
+  * `keepAboveOut`, `keepAbove`: a contract writing its stack (and an `Out` below `sp`), its post given the words at
+    and above its entry `sp` kept, in the form the executor reads loads through (`∀ a, lo ≤ a → m'.getMem a =
+    m.getMem a`, `Sym.lean`'s `keepAt`): the caller's saved registers are then read back through the call.
 
-  * `frameW_of`, `stackW_mono`, `stackW_sub`: a callee's frame, as the executor leaves it unfolded
-    (`∀ a, ¬ W a → …`), folded back into `FrameW` for `rv_frameTH`; and a callee's stack, below the caller's, inside
-    the caller's write set.
+  * `stackW_mono`, `stackW_sub`: a callee's stack, below the caller's, inside the caller's write set. (A callee's
+    frame, which the executor leaves unfolded as `∀ a, ¬ W a → …`, is folded back for `rv_frameTH` by
+    `have f : FrameW _ _ _ := h`.)
 
   ## Main results
 
-  * `getMem_data`, `total_upd`, `keepAbove`, `frameW_of`, `stackW_mono`, `stackW_sub`
+  * `getMem_data`, `total_upd`, `keepAboveOut`, `keepAbove`, `stackW_mono`, `stackW_sub`
 -/
 
 import Rv64mc.CoreH.HoldsT
@@ -46,7 +46,26 @@ theorem total_upd {p : Lprog (Op Reg) Reg} {Q : State rvIsa → Prop} {fr : Fram
     · simp [updReg_apply, hr]
   rwa [e] at hk
 
-/-- **A callee writing only its stack keeps every word at and above its entry `sp`**, as a conjunct of its post. -/
+/-- **A callee writing its stack and `Out` keeps every word at and above its entry `sp`** that `Out` misses, as a
+conjunct of its post: here `Out` lies below `sp` wherever `Pre` holds. -/
+theorem keepAboveOut {env : EnvH} {p : Lprog (Op Reg) Reg} {f need : Nat} {Pre : (Reg → Word) → MachineState → Prop}
+    {Post : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
+    {Out : (Reg → Word) → MachineState → Word → Prop}
+    {Stop : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
+    (h : HoldsTH env p f need Pre Post (fun regs m a => StackW env (regs .x2) (Out regs m) a) Stop)
+    (hO : ∀ regs m a, Pre regs m → Out regs m a → a.toNat < (regs .x2).toNat) :
+    HoldsTH env p f need Pre
+      (fun regs m r' m' => Post regs m r' m' ∧ ∀ a : Word, regs .x2 ≤ a → m'.getMem a = m.getMem a)
+      (fun regs m a => StackW env (regs .x2) (Out regs m) a) Stop :=
+  Isa.TContract.mono h (fun _ _ _ _ hp => hp)
+    (fun _ _ regs m _ _ hpre ⟨⟨ha, hf, hs, hq⟩, hc⟩ => ⟨⟨ha, hf, hs, hq, fun a hle => hf a fun hw => by
+      rw [BitVec.le_def] at hle
+      rcases hw with ⟨-, hlt⟩ | hw
+      · omega
+      · have := hO regs m a hpre.1.2.2.2.1 hw; omega⟩, hc⟩)
+    fun _ _ _ _ _ _ _ hst => hst
+
+/-- **`keepAboveOut` with `Out` empty**: a callee writing only its stack. -/
 theorem keepAbove {env : EnvH} {p : Lprog (Op Reg) Reg} {f need : Nat} {Pre : (Reg → Word) → MachineState → Prop}
     {Post : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
     {Stop : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
@@ -54,16 +73,7 @@ theorem keepAbove {env : EnvH} {p : Lprog (Op Reg) Reg} {f need : Nat} {Pre : (R
     HoldsTH env p f need Pre
       (fun regs m r' m' => Post regs m r' m' ∧ ∀ a : Word, regs .x2 ≤ a → m'.getMem a = m.getMem a)
       (fun regs _ a => StackW env (regs .x2) (fun _ => False) a) Stop :=
-  Isa.TContract.mono h (fun _ _ _ _ hp => hp)
-    (fun _ _ _ _ _ _ _ ⟨⟨ha, hf, hs, hq⟩, hc⟩ => ⟨⟨ha, hf, hs, hq, fun a hle => hf a fun hw => by
-      rcases hw with ⟨-, hlt⟩ | hw
-      · exact absurd hle (by rw [BitVec.le_def]; omega)
-      · exact hw⟩, hc⟩)
-    fun _ _ _ _ _ _ _ hst => hst
-
-/-- **A frame as the executor leaves it**, folded. -/
-theorem frameW_of {W : Word → Prop} {m m' : MachineState} (h : ∀ a, ¬ W a → m'.getMem a = m.getMem a) :
-    FrameW W m m' := h
+  keepAboveOut (Out := fun _ _ _ => False) h fun _ _ _ _ h => h.elim
 
 /-- **A callee's stack is in the caller's write set**, its entry `sp` below the caller's. -/
 theorem stackW_mono {env : EnvH} {t t' : Word} {out : Word → Prop} (h : t'.toNat ≤ t.toNat) :
@@ -79,3 +89,23 @@ theorem stackW_sub {env : EnvH} {t c : Word} {out : Word → Prop} (k : Nat) (hc
   stackW_mono (by rw [BitVec.toNat_add]; omega)
 
 end Rv64mc.ProofF.Shared
+
+/-- info: 'Rv64mc.ProofF.Shared.getMem_data' does not depend on any axioms -/
+#guard_msgs in
+#print axioms Rv64mc.ProofF.Shared.getMem_data
+
+/-- info: 'Rv64mc.ProofF.Shared.total_upd' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.ProofF.Shared.total_upd
+
+/-- info: 'Rv64mc.ProofF.Shared.keepAboveOut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.ProofF.Shared.keepAboveOut
+
+/-- info: 'Rv64mc.ProofF.Shared.keepAbove' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.ProofF.Shared.keepAbove
+
+/-- info: 'Rv64mc.ProofF.Shared.stackW_sub' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.ProofF.Shared.stackW_sub

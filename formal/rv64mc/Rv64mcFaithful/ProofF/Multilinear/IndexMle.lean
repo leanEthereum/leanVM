@@ -21,7 +21,7 @@
   * `body`, `total`, `total_image`
 -/
 
-import Rv64mcFaithful.ProofF.Multilinear.Slice
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Slice
 import Rv64mcFaithful.ProofF.Multilinear.IndexMleBlocks
 import Rv64mcFaithful.ProofF.Field.Clmul
 import Rv64mcFaithful.ProofF.Shared.Lemmas.Exec
@@ -123,8 +123,7 @@ theorem body {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Lin
   obtain ⟨j, hI⟩ := hI
   obtain ⟨hjk, -, -, -, -, -, -, -, hF, -, hcode, hkeep⟩ := id hI
   have hj : j < xs.length := by omega
-  have hbx := hx.1.2.1
-  simp only [List.length_map, Layouts.E.byteSize] at hbx
+  have hbx := hx.bound
   obtain ⟨ex0, ex8⟩ := hx.load hF hj
   have wx0 : inWindow (regs .x10 + BitVec.ofNat 64 (16 * j)) 8 = true := by simpa using hx.win hj 0 (by omega)
   have wx8 := hx.win hj 8 le_rfl
@@ -134,8 +133,8 @@ theorem body {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Lin
   rv_introT hI
   rv_symTH hp stop [166] with [hL] using [hC']
   all_goals try with_reducible assumption
-  have f1 := frameW_of hret1_14
-  have f2 := frameW_of hret2_14
+  have f1 : FrameW _ _ _ := hret1_14
+  have f2 : FrameW _ _ _ := hret2_14
   have k1 := hret1_18
   have k2 := hret2_18
   have c1 := hret1_19
@@ -195,17 +194,17 @@ theorem body {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Lin
       rw [sq_fst _ hg, eSquare_fst_spread]
       dsimp only
       ac_rfl
-    · have f3 := frameW_of hret1_14
-      have f4 := frameW_of hret2_14
-      have f5 := frameW_of hret3_14
+    · have f3 : FrameW _ _ _ := hret1_14
+      have f4 : FrameW _ _ _ := hret2_14
+      have f5 : FrameW _ _ _ := hret3_14
       rv_frameTH
       all_goals exact stackW_sub 144 rfl (by omega)
     · rw [hret3_19, hret2_19, hret1_19, c2, c1, hcode]
     · intro a ha
       rw [hret3_18 a ha, hret2_18 a ha, hret1_18 a ha, k2 a ha, k1 a ha, hkeep a ha]
-  · have f3 := frameW_of hret1_14
-    have f4 := frameW_of hret2_14
-    have f5 := frameW_of hret3_14
+  · have f3 : FrameW _ _ _ := hret1_14
+    have f4 : FrameW _ _ _ := hret2_14
+    have f5 : FrameW _ _ _ := hret3_14
     show FrameW _ _ _
     rv_frameTH
     · rw [h2]; exact fun _ h => h
@@ -236,23 +235,23 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Li
   intro xs
   have hC' := keepAbove hC
   rv_autoTH hp with [hL] using [hC']
-  all_goals have hbx := hpre_6.1
-  all_goals simp only [List.length_map, Layouts.E.byteSize] at hbx
+  all_goals have hbx := hpre_6
+  all_goals simp only [List.length_map, GenF.Layouts.E.byteSize] at hbx
   · show FrameW _ _ _
     rv_frameTH
   iterate 2
     have h0 : xs = [] := List.length_eq_zero_iff.1 (by
       have := congrArg BitVec.toNat hc
-      rw [List.length_map, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
       exact this)
     subst h0
     simp only [Model.indexMleRust, List.foldl_nil, Model.limbs_one, Model.eOne]
-  have h0 : xs.length ≠ 0 := fun h => hc (by rw [List.length_map, h])
+  have h0 : xs.length ≠ 0 := fun h => hc (by rw [h])
   rw [hpre_2] at hpre_8
-  refine body (top := top) hp hL hC hn ⟨⟨hpre_5, hpre_6⟩, hpre_7, hpre_8⟩ hpre_3 hpre_9 hpre_10 hk hpre_2
+  refine body (top := top) hp hL hC hn ⟨hpre_5, ⟨hpre_6, hpre_7⟩, hpre_8⟩ hpre_3 hpre_9 hpre_10 hk hpre_2
     (xs.length - 1) _ _ ?_
   refine ⟨0, by omega, rfl, by simp [Tactic.rf], ?_, ?_, ?_, rfl, rfl, ?_, ?_, ?_,
-    fun a _ => by rw [List.length_map, shl4]⟩
+    fun a _ => by rw [shl4]⟩
   · rw [st_zero, Model.limbs_one]; rfl
   · rw [st_zero, Model.limbs_one]; rfl
   · rw [st_zero]; dsimp only; rw [Model.limbs_gen]; rfl
@@ -276,3 +275,7 @@ info: 'Rv64mc.ProofF.Multilinear.IndexMle.total_image' depends on axioms: [prope
 -/
 #guard_msgs in
 #print axioms Rv64mc.ProofF.Multilinear.IndexMle.total_image
+
+/-- info: 'Rv64mc.ProofF.Multilinear.IndexMle.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.ProofF.Multilinear.IndexMle.total
