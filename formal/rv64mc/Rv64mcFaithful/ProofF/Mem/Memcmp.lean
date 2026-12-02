@@ -25,7 +25,7 @@ namespace Rv64mc.ProofF.Mem.Memcmp
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift Rv64mc.Spec.Runtime
 open Rv64mc.Proof.Runtime.Memcmp (bytesFrom_succ setWidth_inj pred_ofNat pred_ne memcmpVal_eq memcmpVal_ne)
-open Rv64mc.ProofF.BytecodeNew (ReadOk)
+open Rv64mc.ProofF.Shared (ReadOk)
 open Rv64mc.GenF.Memcmp (Link tmpl)
 
 /-- The `n` bytes from `a` in a window. -/

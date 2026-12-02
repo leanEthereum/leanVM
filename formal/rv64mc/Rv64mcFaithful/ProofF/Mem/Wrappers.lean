@@ -17,7 +17,7 @@ import Rv64mc.GenF.Link.Misc
 namespace Rv64mc.ProofF.Mem.Wrappers
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV
-open Rv64mc.ProofF.BytecodeNew (MemcpyGH)
+open Rv64mc.ProofF.Shared (MemcpyGH MemmoveGH)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat}
 
