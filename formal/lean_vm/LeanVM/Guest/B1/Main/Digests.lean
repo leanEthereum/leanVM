@@ -136,7 +136,7 @@ theorem statementDigest_parts {iv : Digest256} {s : NodeStatement} {s0 s1 x0 x1 
     (hx : digestBytes (claimListDigest HashSig.PublicKey.toBytes s.claims.xmss) = cellsBytes [x0, x1])
     (hs : digestBytes (claimListDigest Sphincs.PublicKey.toBytes s.claims.sphincs) = cellsBytes [y0, y1])
     (hda : digestBytes s.claims.daDigest = cellsBytes [d0, d1])
-    (hdef : s.deferredClaim.cells = defer) :
+    (hdef : s.deferredClaim.toWords = defer) :
     statementDigest iv s = keccak256 (stmtBytes [s0, s1, x0, x1, y0, y1, d0, d1] defer) := by
   unfold statementDigest statementPreimage stmtBytes
   rw [hiv, hx, hs, hda, hdef, cellsBytes_eight]
@@ -148,9 +148,9 @@ theorem readCells_of_readsAt {p : E} {cells : List E} (h : ReadsAt rd p cells) (
   rw [readCells_eq_memRun, ← hl, ← readsAt_memRun h]
 
 theorem deferOfCells_cells {cells : List E} (hl : cells.length = 24) :
-    (deferOfCells cells).cells = cells := by
+    (deferOfCells cells).toWords = cells := by
   have hb : bytecodeVars = 23 := rfl
-  unfold deferOfCells BytecodeClaim.cells
+  unfold deferOfCells BytecodeClaim.toWords
   rw [hb, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
   simp only
   rw [← List.take_succ_eq_append_getElem (by omega), List.take_of_length_le (by omega)]
@@ -160,9 +160,9 @@ theorem deferOfCells_point {cells : List E} (hl : cells.length = 24) :
   simp [deferOfCells, hl, bytecodeVars]
 
 theorem fixedOfCells_cells {f : BytecodeClaim} (hl : f.bytecodePoint.length = bytecodeVars) :
-    fixedOfCells (BytecodeClaim.cells f) = f := by
+    fixedOfCells (BytecodeClaim.toWords f) = f := by
   have hb : bytecodeVars = 23 := rfl
-  unfold fixedOfCells BytecodeClaim.cells
+  unfold fixedOfCells BytecodeClaim.toWords
   rw [List.take_append_of_le_length (by omega), List.take_of_length_le (by omega),
     List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), hl]
   simp

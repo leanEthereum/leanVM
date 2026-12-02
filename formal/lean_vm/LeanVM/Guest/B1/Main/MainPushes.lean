@@ -99,7 +99,7 @@ def childSeg (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : NodeW
   ((w.children.zip (xPlan s w).childSlots).zip (sPlan s w).childSlots).flatMap (fun ((c, xs), ss) ↦
     ("child_meta", [Hints.count c.statement.claims.xmss.length, Hints.count c.statement.claims.sphincs.length]) ::
       Hints.childSlotPushes xs ++ Hints.childSlotPushes ss ++
-      [("child_defer", c.statement.deferredClaim.cells), ("child_da", digestCells c.statement.claims.daDigest)] ++
+      [("child_defer", c.statement.deferredClaim.toWords), ("child_da", digestCells c.statement.claims.daDigest)] ++
       Hints.childHints bytecode iv c)
 
 theorem childSeg_names (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) :

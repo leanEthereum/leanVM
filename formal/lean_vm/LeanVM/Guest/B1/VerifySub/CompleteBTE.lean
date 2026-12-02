@@ -360,7 +360,7 @@ theorem verify_sub_completeBTGE {bytecode : List K} (hbl : bytecode.length = 2 ^
     (hκ : 16 ≤ κ) (hvk : VkCompleteAtBKE fs cert κ Bvk) {iv : Digest256} {c : Child}
     (S : ChildSegs bytecode iv c) (sqE outE : ℕ) (Lin : Main.Layout)
     (hst : c.proof.stream.length ≤ Coverage.childStreamCap)
-    (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.cells c.freshClaim) ∈ Lin)
+    (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.toWords c.freshClaim) ∈ Lin)
     {Pcp Pvt Pos : Reader → Tree → Prop}
     (hcp : ∀ e1 e2, CompleteAtDTBR fs cert κ fn_idx% «certify_placement» (Tables.cpLin S.logMem S.hs e1 e2)
       [ptr e1, ptr e2] (Tables.cpOut S.logMem S.hs) Pcp (fs fn_idx% «certify_placement» + Tables.cpSizes.sum))

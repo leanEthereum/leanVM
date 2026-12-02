@@ -48,7 +48,7 @@ theorem padRate_eq (ws : List E) : padToRate ws = ws ++ List.replicate (zerosToW
 theorem length_words {bytecode : List K} {c : ChildClaims} (hc : ChildHasBytecodeShape bytecode c) :
     c.words.length = childWordCount (Nat.log2 bytecode.length) := by
   obtain ⟨h1, h2⟩ := hc
-  simp [ChildClaims.words, digestCells, BytecodeClaim.cells, childWordCount, h1, h2]
+  simp [ChildClaims.words, digestCells, BytecodeClaim.toWords, childWordCount, h1, h2]
   omega
 
 /-- A child of the bytecode's shapes has `childWordCount` words, then the padding. -/
@@ -69,7 +69,7 @@ theorem parseChild_words {bytecode : List K} {c : ChildClaims} (hc : ChildHasByt
   obtain ⟨h1, h2⟩ := hc
   generalize Nat.log2 bytecode.length = nB at *
   subst h1
-  simp [parseChild, ChildClaims.words, digestCells, BytecodeClaim.cells,
+  simp [parseChild, ChildClaims.words, digestCells, BytecodeClaim.toWords,
     digestOfScalars_digestScalars, List.getD_eq_getElem?_getD, List.drop_append, h2, List.drop_eq_nil_of_le]
 
 /-- The padded words are read back off. -/
@@ -81,7 +81,7 @@ theorem parseChild_childCells {bytecode : List K} {c : ChildClaims} (hc : ChildH
   obtain ⟨h1, h2⟩ := hc
   generalize Nat.log2 bytecode.length = nB at *
   subst h1
-  simp [parseChild, ChildClaims.words, digestCells, BytecodeClaim.cells,
+  simp [parseChild, ChildClaims.words, digestCells, BytecodeClaim.toWords,
     List.getD_eq_getElem?_getD, List.drop_append, h2,
     List.drop_eq_nil_of_le]
 

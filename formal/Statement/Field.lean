@@ -101,18 +101,18 @@ def K.ofLane (w : UInt64) : K := BF64.ofBitVec w.toBitVec
 /-- The 64-bit lane of a `K` word: bit `i` is the coefficient of `x^i`. -/
 def K.lane (a : K) : UInt64 := ⟨a.toBitVec⟩
 
+/-- The eight little-endian bytes of a `K` word. -/
+def K.toBytes (a : K) : List UInt8 := Protocol.KeccakHash.wordBytes a.lane
+
+/-- The 16 bytes of an `E` word: its two limbs' bytes, `y^0` first. -/
+def E.toBytes (x : E) : List UInt8 :=
+  K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)
+
 end LeanVM.Parameters
 
 namespace LeanVM.Protocol.KeccakHash
 
 open LeanVM.Parameters LeanVM.Semantics
-
-/-- The eight little-endian bytes of a `K` word. -/
-def _root_.LeanVM.Parameters.K.toBytes (a : K) : List UInt8 := wordBytes a.lane
-
-/-- The 16 bytes of an `E` word: its two limbs' bytes, `y^0` first. -/
-def _root_.LeanVM.Parameters.E.toBytes (x : E) : List UInt8 :=
-  K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)
 
 /-- A digest as the two field elements a transcript carries it in, its 128-bit halves
 `E(w0, w1)`, `E(w2, w3)`. -/

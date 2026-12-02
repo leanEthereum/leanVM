@@ -15,15 +15,21 @@ The guest program runs it in `aggregate_claims` (`guests/lean_ethereum.py`).
 
 @[expose] public section
 
+/-! ## The claims -/
+
+namespace LeanVM.Protocol.Verifier.BytecodeClaim
+
+open LeanVM.Parameters
+
+def toWords (claim : BytecodeClaim) : List E :=
+  claim.bytecodePoint ++ [claim.bytecodeValue]
+
+end LeanVM.Protocol.Verifier.BytecodeClaim
+
 namespace LeanVM.Node
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-
-/-! ## The claims -/
-
-def _root_.LeanVM.Protocol.Verifier.BytecodeClaim.cells (claim : BytecodeClaim) : List E :=
-  claim.bytecodePoint ++ [claim.bytecodeValue]
 
 /-- What a node knows of one child. -/
 structure ChildClaims where
@@ -34,7 +40,7 @@ structure ChildClaims where
   carriedClaim : BytecodeClaim
 
 def ChildClaims.words (child : ChildClaims) : List E :=
-  digestCells child.publicInput ++ child.freshClaim.cells ++ child.carriedClaim.cells
+  digestCells child.publicInput ++ child.freshClaim.toWords ++ child.carriedClaim.toWords
 
 /-- The prover's part of a batching (`bc_sumcheck_msgs`, `bc_star_hint`). -/
 structure BatchingHints where

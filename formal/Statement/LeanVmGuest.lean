@@ -104,7 +104,7 @@ def statementPreimage (iv : Digest256) (statement : NodeStatement) : List UInt8 
     digestBytes (claimListDigest HashSig.PublicKey.toBytes statement.claims.xmss) ++
     digestBytes (claimListDigest Sphincs.PublicKey.toBytes statement.claims.sphincs) ++
     digestBytes statement.claims.daDigest ++
-    statement.deferredClaim.cells.flatMap E.toBytes
+    statement.deferredClaim.toWords.flatMap E.toBytes
 
 /-- **The statement's digest under `iv`**, a node's public input (`statement_digest`,
 `lean_ethereum.py`). The cells carry no lengths: the digest tells two deferred claims apart only
@@ -118,13 +118,39 @@ end LeanVM.Node
 
 namespace LeanVM.Da
 
-open LeanVM.Parameters
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 /-- What holds a DA claim: a matrix of codewords. -/
 structure MatrixWitness where
   rows : List (List E)
 
+/-- **The matrix opens the DA claim `⟨root, z⟩`** (`da_verify`, `lean_ethereum.py`): `1` to
+`LeanDa.maxRows` codewords of `2^14` symbols commit to `root` (the commitment to the matrix they
+form, `LeanDa.commitCells`, over Keccak-f[1600]), and each is orthogonal to the dual codeword of
+`z`, `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))` (`LeanDa.dualCodewordAt`, which the guest program builds
+from `z`: `da_vector`, `lean_ethereum.py`). Only where `z` is the root's membership challenge, as
+the deployed outer verifier derives it (no end statement here assumes it), does this imply
+LeanDA's relation (`LeanDa.relationWith`, at the deployed Keccak-f[1600]);
+`LeanDa.LeanDaMembershipSound` makes such rows codewords over the model's permutation, and no
+statement composes the two. -/
+def MatrixWitness.Opens (root : Digest256) (z : E) (witness : MatrixWitness) : Prop :=
+  1 ≤ witness.rows.length ∧ witness.rows.length ≤ LeanDa.maxRows ∧
+    (∀ row ∈ witness.rows, row.length = 2 ^ LeanDa.logM) ∧
+    LeanDa.commitCells keccakF1600 (LeanDa.cellsOfRows witness.rows) = root ∧
+    ∀ row ∈ witness.rows, LeanDa.innerProduct (LeanDa.dualCodewordAt z) (fun b ↦ row.getD b 0) = 0
+
 end LeanVM.Da
+
+namespace LeanVM.Protocol.Verifier.BytecodeClaim
+
+open LeanVM.Parameters
+
+/-- What a leaf defers: the bytecode at the all-zero point (`main`'s leaf branch,
+`lean_ethereum.py`). The value is the outer verifier's to check. -/
+def HasZeroPoint (bytecode : List K) (claim : BytecodeClaim) : Prop :=
+  claim.bytecodePoint = List.replicate (Nat.log2 bytecode.length) 0
+
+end LeanVM.Protocol.Verifier.BytecodeClaim
 
 namespace LeanVM.Node
 
@@ -150,21 +176,6 @@ def NodeWitness.childClaims (witness : NodeWitness) (iv : Digest256) : List Chil
   witness.children.map fun child ↦
     ⟨statementDigest iv child.statement, child.freshClaim, child.statement.deferredClaim⟩
 
-/-- What a leaf defers: the bytecode at the all-zero point (`main`'s leaf branch,
-`lean_ethereum.py`). The value is the outer verifier's to check. -/
-def _root_.LeanVM.Protocol.Verifier.BytecodeClaim.HasZeroPoint (bytecode : List K)
-    (claim : BytecodeClaim) : Prop :=
-  claim.bytecodePoint = List.replicate (Nat.log2 bytecode.length) 0
-
-/-- **The deferred claim is true** of the bytecode `bytecode`: the bytecode has `2 ^ len` words,
-`len` the point's length (so the point has `log₂` of its length coordinates), and the value
-is the bytecode's multilinear extension at the point. The deployed outer verifier checks it of
-the root's deferred claim. -/
-def _root_.LeanVM.Protocol.Verifier.BytecodeClaim.HoldsWithShape (bytecode : List K)
-    (claim : BytecodeClaim) : Prop :=
-  2 ^ claim.bytecodePoint.length = bytecode.length ∧
-    multilinearEval (bytecode.map ofK) claim.bytecodePoint = claim.bytecodeValue
-
 /-! ## What the guest program proves
 
 Each of `NodeRelation`'s conditions, with what it reads, then the relation. -/
@@ -182,22 +193,6 @@ def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Pr
     (witness.children.map (·.statement.claims.xmss)).flatten) ∧
   statement.claims.sphincs.Subperm (witness.sphincsSignatures.map (·.1) ++
     (witness.children.map (·.statement.claims.sphincs)).flatten)
-
-/-- **The matrix opens the DA claim `⟨root, z⟩`** (`da_verify`, `lean_ethereum.py`): `1` to
-`LeanDa.maxRows` codewords of `2^14` symbols commit to `root` (the commitment to the matrix they
-form, `LeanDa.commitCells`, over Keccak-f[1600]), and each is orthogonal to the dual codeword of
-`z`, `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))` (`LeanDa.dualCodewordAt`, which the guest program builds
-from `z`: `da_vector`, `lean_ethereum.py`). Only where `z` is the root's membership challenge, as
-the deployed outer verifier derives it (no end statement here assumes it), does this imply
-LeanDA's relation (`LeanDa.relationWith`, at the deployed Keccak-f[1600]);
-`LeanDa.LeanDaMembershipSound` makes such rows codewords over the model's permutation, and no
-statement composes the two. -/
-def _root_.LeanVM.Da.MatrixWitness.Opens (root : Digest256) (z : E)
-    (witness : LeanVM.Da.MatrixWitness) : Prop :=
-  1 ≤ witness.rows.length ∧ witness.rows.length ≤ LeanDa.maxRows ∧
-    (∀ row ∈ witness.rows, row.length = 2 ^ LeanDa.logM) ∧
-    LeanDa.commitCells keccakF1600 (LeanDa.cellsOfRows witness.rows) = root ∧
-    ∀ row ∈ witness.rows, LeanDa.innerProduct (LeanDa.dualCodewordAt z) (fun b ↦ row.getD b 0) = 0
 
 /-- **The DA digest is held**: it is the digest of the DA claim that the matrix checked here
 opens; without such a matrix, zero or some child's DA digest (`da_pick`,

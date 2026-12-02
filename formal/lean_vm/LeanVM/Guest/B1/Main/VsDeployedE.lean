@@ -37,7 +37,7 @@ theorem vs_completeRE {bc : List K} (hbl : bc.length = 2 ^ 23) {fs : FnId → �
     (hrf : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (W : VsWordsOs fs)
     {Bvk κ : ℕ} (hκ : 16 ≤ κ) (hK : VsKidsExact fs cert κ W Bvk) (iv : Digest256) (c : Child)
     (sqE outE : ℕ) (Lin : Layout) (hok : VsChildOk bc iv c) (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin)
-    (hout : (outE, BytecodeClaim.cells c.freshClaim) ∈ Lin) :
+    (hout : (outE, BytecodeClaim.toWords c.freshClaim) ∈ Lin) :
     CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin (vsArgs iv c sqE outE) (Returns [])
       (fun rd t ↦ ((20 ≤ (childShape bc c).1 ∧ (childShape bc c).1 ≤ 30 ∧
         vsTsAny fs W Bvk (childShape bc c).1 (childShape bc c).2 t) ∧
@@ -65,7 +65,7 @@ theorem verifySubGoalsTBR_deployedE {iv : Digest256} {s : NodeStatement} {w : No
   set outE := hP LeanVM.Guest.B2C.fs 0 iv s w 6 + 24 * c with hout
   have h := vs_completeRE bytecode_length LeanVM.Guest.B2C.runsFit LeanVM.Guest.B2C.runsConsec
     LeanVM.Guest.Count.vsWordsOs le_rfl hK iv w.children[c] e outE
-    (vsExpLin e ++ [(outE, BytecodeClaim.cells w.children[c].freshClaim)])
+    (vsExpLin e ++ [(outE, BytecodeClaim.toWords w.children[c].freshClaim)])
     ⟨(hok _ hmem).stackLogAtLeastMinimum, (hok _ hmem).streamWithinCap,
       (hok _ hmem).verifies, (hok _ hmem).capsAgree⟩
     (fun q hq => List.mem_append_left _ hq) (List.mem_append_right _ (List.mem_singleton_self _))
@@ -79,8 +79,8 @@ theorem verifySubGoalsTBR_deployedE {iv : Digest256} {s : NodeStatement} {w : No
         have := ht.1.1.1; have := ht.1.1.2.1; unfold B1.Whir.minOpenLog B1.Whir.openArms; omega, ht.1.1⟩, by
       rw [pvH, List.getElem?_eq_getElem hc, Option.map_some, Option.getD_some]; exact ht.1.2⟩, ht.2⟩
   have hbc := bytecode_length
-  have hlen : ∀ a ∈ w.children, (BytecodeClaim.cells a.freshClaim).length = 24 := fun a ha => by
-    simp [BytecodeClaim.cells, (kid_shapes hbc hr a ha).1, bytecodeVars]
+  have hlen : ∀ a ∈ w.children, (BytecodeClaim.toWords a.freshClaim).length = 24 := fun a ha => by
+    simp [BytecodeClaim.toWords, (kid_shapes hbc hr a ha).1, bytecodeVars]
   have e1 : (hm LeanVM.Guest.B2C.fs 0 iv s w).et = ofK (addressOfIndex e) := gen_pow_eq_ofK _
   have e3 : (hm LeanVM.Guest.B2C.fs 0 iv s w).a400 * gen ^ (24 * c) = ofK (addressOfIndex outE) := by
     rw [hout, ← gen_pow_eq_ofK, pow_add]; rfl
