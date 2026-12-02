@@ -88,6 +88,34 @@ impl F64x4 {
         // SAFETY: both are 32 bytes.
         unsafe { std::mem::transmute(self.0) }
     }
+
+    /// Four runs of four consecutive elements, transposed: `out[j]` lane `i` is `src[4i + j]`.
+    #[inline(always)]
+    pub fn load_transposed(src: &[F64; 16]) -> [Self; 4] {
+        Self::load_transposed_rows(std::array::from_fn(|i| src[4 * i..][..4].try_into().unwrap()))
+    }
+
+    /// Four rows of four elements, transposed: `out[j]` lane `i` is `rows[i][j]`.
+    #[inline(always)]
+    pub fn load_transposed_rows(rows: [&[F64; 4]; 4]) -> [Self; 4] {
+        transpose4(rows.map(|row| Self::load(row).0)).map(Self)
+    }
+}
+
+/// A 4 by 4 matrix of qwords, one row per register, transposed.
+#[inline(always)]
+fn transpose4([r0, r1, r2, r3]: [__m256i; 4]) -> [__m256i; 4] {
+    // SAFETY: the module's cfg enables avx2.
+    unsafe {
+        let (a, b) = (_mm256_unpacklo_epi64(r0, r1), _mm256_unpackhi_epi64(r0, r1));
+        let (c, d) = (_mm256_unpacklo_epi64(r2, r3), _mm256_unpackhi_epi64(r2, r3));
+        [
+            _mm256_permute2x128_si256::<0x20>(a, c),
+            _mm256_permute2x128_si256::<0x20>(b, d),
+            _mm256_permute2x128_si256::<0x31>(a, c),
+            _mm256_permute2x128_si256::<0x31>(b, d),
+        ]
+    }
 }
 
 impl Add for F64x4 {
@@ -167,6 +195,12 @@ impl F128x4 {
         Sum4(karatsuba(self.0, rhs.0, |x, y| {
             xor(clmul::<0x00>(x, y), clmul::<0x11>(x, y))
         }))
+    }
+
+    /// [`mul_sum`](Self::mul_sum) by base field elements: no `y²` term, so two products and no fold.
+    #[inline(always)]
+    pub fn mul_sum_base(self, k: F64x4) -> Sum4 {
+        Sum4(self.0.map(|c| xor(clmul::<0x00>(c, k.0), clmul::<0x11>(c, k.0))))
     }
 }
 
@@ -282,6 +316,13 @@ mod tests {
             let want = std::array::from_fn(|i| c.mul_base(k[i]) + d.mul_base(k[i] * l[i]) + e);
             assert_eq!((acc.reduce() + F128x4::splat(e)).to_array(), want);
             assert_eq!((F64x4::load(&k) * F64x4::splat(l[0])).to_array(), k.map(|k| k * l[0]));
+            let e = [c, d, e, c + d];
+            let dot: F128 = (0..4).map(|i| e[i].mul_base(l[i])).sum();
+            assert_eq!(F128x4::load(&e).mul_sum_base(F64x4::load(&l)).reduce(), dot);
+            let runs: [F64; 16] = std::array::from_fn(|_| F64(rng.ext().c0));
+            for (j, column) in F64x4::load_transposed(&runs).iter().enumerate() {
+                assert_eq!(column.to_array(), std::array::from_fn(|i| runs[4 * i + j]));
+            }
         }
     }
 
