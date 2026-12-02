@@ -12,10 +12,25 @@ relaxedAutoImplicit = false
 name = "statement"
 path = "../Statement"
 
+# Random-permutation indifferentiability and duplex transfer proofs (`common/`).
+[[require]]
+name = "common"
+path = "../common"
+
+# Shared protocol proofs (WHIR, Keccak GKR, ring switching, bus GKR, sumcheck, ROM/RPM compiler).
+[[require]]
+name = "lean-vm"
+path = "../lean_vm"
+
 # The Clean circuits the deployed leanCircuit proves: their generators, `Ir` and compiler.
 [[require]]
 name = "lean-circuit-clean"
 path = "../../crates/lean_circuit/clean"
+
+[[require]]
+name = "Arklib"
+git = "https://github.com/Verified-zkEVM/ArkLib"
+rev = "608f550b89b881cc1c9c6c32825fcc61b53c96ab"
 
 [[require]]
 name = "Clean"

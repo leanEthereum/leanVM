@@ -257,7 +257,10 @@ lean_circuit() {
   bg "lean_circuit: axiom footprint" axioms_own lean_circuit LeanCircuitFormal LeanCircuitFormal.theorems_hold \
     LeanCircuitFormal.xmssLeafSound LeanCircuitFormal.xmssStatementBinds \
     LeanCircuitFormal.Da.fixedDaLeafSound LeanCircuitFormal.fixedDaStatementBinds \
-    LeanCircuitFormal.Sphincs.sphincsLeafSound LeanCircuitFormal.sphincsStatementBinds
+    LeanCircuitFormal.Sphincs.sphincsLeafSound LeanCircuitFormal.sphincsStatementBinds \
+    LeanCircuitFormal.circuitIvKnowledgeSoundness_holds LeanCircuitFormal.circuitKnowledgeSoundness_holds \
+    LeanCircuitFormal.circuitIvCompleteness_holds LeanCircuitFormal.circuitCompleteness_holds \
+    LeanCircuitFormal.circuitMsgErrBound_holds
 }
 axioms_own() { local axioms_in=""; axioms_of "$@"; }
 

@@ -347,27 +347,41 @@ jobs:
             formal/lean_circuit/.lake
             !formal/lean_circuit/.lake/packages/mathlib/.lake
             crates/lean_circuit/clean/.lake/build
+            formal/common/.lake/build
+            formal/lean_vm/.lake/build
             formal/Statement/.lake/build
             formal/fast_fields/.lake/build
-          key: lake-lean-circuit-${{ runner.os }}-${{ hashFiles('formal/lean_circuit/lean-toolchain', 'formal/lean_circuit/lake-manifest.json', 'formal/*/lakefile.*', 'crates/lean_circuit/clean/lakefile.toml') }}-${{ hashFiles('formal/lean_circuit/**/*.lean', 'crates/lean_circuit/clean/**/*.lean', 'formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
+          key: lake-lean-circuit-${{ runner.os }}-${{ hashFiles('formal/lean_circuit/lean-toolchain', 'formal/lean_circuit/lake-manifest.json', 'formal/*/lakefile.*', 'crates/lean_circuit/clean/lakefile.toml') }}-${{ hashFiles('formal/lean_circuit/**/*.lean', 'crates/lean_circuit/clean/**/*.lean', 'formal/common/**/*.lean', 'formal/lean_vm/LeanVM/Protocol/**/*.lean', 'formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
           restore-keys: lake-lean-circuit-${{ runner.os }}-${{ hashFiles('formal/lean_circuit/lean-toolchain', 'formal/lean_circuit/lake-manifest.json', 'formal/*/lakefile.*', 'crates/lean_circuit/clean/lakefile.toml') }}-
       # Builds the default target, whose root module checks the end theorems' axioms with `#guard_msgs`.
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/lean_circuit
           use-github-cache: false
-      - name: Forbid deprecated API
+          build: false
+      - name: Huge pages without synchronous compaction
+        run: echo defer | sudo tee /sys/kernel/mm/transparent_hugepage/defrag
+      - name: Build
         working-directory: formal/lean_circuit
         run: |
-          lake build 2>&1 | tee "$RUNNER_TEMP/build.log"
-          ! grep -E '^warning: LeanCircuitFormal.*has been deprecated' "$RUNNER_TEMP/build.log"
+          set -o pipefail
+          python3 -I ../lake-build.py . 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: Forbid deprecated API
+        run: "! grep -E '^warning: LeanCircuitFormal.*has been deprecated' \"$RUNNER_TEMP/build.log\""
       - name: Check the axiom footprint
         working-directory: formal/lean_circuit
         run: |
           set -o pipefail
           lake env bash ../tools/axiom-footprint.sh lean_circuit LeanCircuitFormal \
             LeanCircuitFormal.theorems_hold LeanCircuitFormal.xmssLeafSound \
-            LeanCircuitFormal.xmssStatementBinds 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+            LeanCircuitFormal.xmssStatementBinds LeanCircuitFormal.Da.fixedDaLeafSound \
+            LeanCircuitFormal.fixedDaStatementBinds LeanCircuitFormal.Sphincs.sphincsLeafSound \
+            LeanCircuitFormal.sphincsStatementBinds \
+            LeanCircuitFormal.circuitIvKnowledgeSoundness_holds \
+            LeanCircuitFormal.circuitKnowledgeSoundness_holds \
+            LeanCircuitFormal.circuitIvCompleteness_holds \
+            LeanCircuitFormal.circuitCompleteness_holds \
+            LeanCircuitFormal.circuitMsgErrBound_holds 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - uses: dtolnay/rust-toolchain@stable
       - name: The Lean circuit verifier against the Rust
         run: formal/lean_circuit/scripts/vectors.sh
@@ -379,6 +393,8 @@ jobs:
             formal/lean_circuit/.lake
             !formal/lean_circuit/.lake/packages/mathlib/.lake
             crates/lean_circuit/clean/.lake/build
+            formal/common/.lake/build
+            formal/lean_vm/.lake/build
             formal/Statement/.lake/build
             formal/fast_fields/.lake/build
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}

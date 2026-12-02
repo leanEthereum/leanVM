@@ -30,10 +30,32 @@ public section
 
 namespace LeanCircuitFormal
 
-/-- **The end theorems** of leanCircuit's leaves. -/
+/-- **The circuit SNARK's knowledge soundness and completeness theorems**, assembled from
+`Protocol.Soundness`, `Protocol.Completeness`, and `Protocol.KeccakRingWhir`. -/
+theorem circuitIvKnowledgeSoundness_holds : CircuitIvKnowledgeSoundness :=
+  fun _ hscope _ _ hA ↦ Protocol.circuitIv_knowledgeSoundnessRpm hscope hA
+
+theorem circuitKnowledgeSoundness_holds : CircuitKnowledgeSoundness :=
+  fun _ hscope _ _ hA ↦ Protocol.circuit_knowledgeSoundnessRpm hscope hA
+
+theorem circuitIvCompleteness_holds : CircuitIvCompleteness :=
+  fun _ hscope _ _ _ _ hρ hsat hpad _ hfuel ↦
+    Protocol.circuitIv_completenessRpm hscope hρ hsat hpad hfuel
+
+theorem circuitCompleteness_holds : CircuitCompleteness :=
+  fun _ hscope _ _ _ hρ hsat hpad _ hfuel ↦
+    Protocol.circuit_completenessRpm hscope hρ hsat hpad hfuel
+
+theorem circuitMsgErrBound_holds : CircuitMsgErrBound :=
+  fun c' ↦ ⟨Protocol.circuitMsgErr_le_124 c', fun h ↦ by
+    rw [Protocol.circuitMsgErr_eq_εmsg h]; rfl⟩
+
+/-- **The end theorems** of leanCircuit. -/
 theorem theorems_hold : Theorems :=
   ⟨xmssLeafSound, xmssStatementBinds, Da.fixedDaLeafSound, fixedDaStatementBinds,
-    Sphincs.sphincsLeafSound, sphincsStatementBinds⟩
+    Sphincs.sphincsLeafSound, sphincsStatementBinds,
+    circuitIvKnowledgeSoundness_holds, circuitKnowledgeSoundness_holds,
+    circuitIvCompleteness_holds, circuitCompleteness_holds, circuitMsgErrBound_holds⟩
 
 /-! The build fails if an end theorem's axiom footprint ever grows beyond Lean's three standard
 axioms. -/

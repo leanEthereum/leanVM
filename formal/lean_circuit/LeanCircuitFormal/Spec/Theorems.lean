@@ -2,12 +2,13 @@ module
 
 public import LeanCircuitFormal.Spec.Circuit
 public import LeanCircuitFormal.Spec.Statement
+public import LeanCircuitFormal.Spec.Protocol
 public import LeanCircuit.Circuits.Xmss
 public import LeanCircuit.Circuits.Sphincs
 public import LeanCircuit.Circuits.FixedDa
 
 /-!
-# The end statements of leanCircuit's leaves
+# The end statements of leanCircuit
 
 Each is a field of `Theorems`, proved in `LeanCircuitFormal.lean`.
 -/
@@ -73,7 +74,7 @@ def SphincsStatementBinds : Prop :=
       claims = claims' ∨ Collides (sphincsStatementPreimage claims) (sphincsStatementPreimage claims') ∨
         Collides (sphincsClaimListPreimage claims) (sphincsClaimListPreimage claims')
 
-/-- **The end theorems** of leanCircuit's leaves. -/
+/-- **The end theorems** of leanCircuit: its leaves and the circuit SNARK protocol. -/
 structure Theorems : Prop where
   xmssLeafSound : XmssLeafSound
   xmssStatementBinds : XmssStatementBinds
@@ -81,6 +82,11 @@ structure Theorems : Prop where
   fixedDaStatementBinds : FixedDaStatementBinds
   sphincsLeafSound : SphincsLeafSound
   sphincsStatementBinds : SphincsStatementBinds
+  circuitIvKnowledgeSoundness : CircuitIvKnowledgeSoundness
+  circuitKnowledgeSoundness : CircuitKnowledgeSoundness
+  circuitIvCompleteness : CircuitIvCompleteness
+  circuitCompleteness : CircuitCompleteness
+  circuitMsgErrBound : CircuitMsgErrBound
 
 end LeanCircuitFormal
 
