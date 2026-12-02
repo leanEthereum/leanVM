@@ -34,7 +34,9 @@
 -/
 
 import Rv64mcFaithful.ProofF.Keccak.Open.Cuts
-import Rv64mcFaithful.ProofF.Keccak.Callees
+import Rv64mcFaithful.ProofF.Shared.Contracts.Field
+import Rv64mcFaithful.ProofF.Shared.Contracts.Multilinear
+import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
 import Rv64mcFaithful.ProofF.Alloc.AllocateFirstFitDefs
 import Rv64mcFaithful.ProofF.Alloc.DeallocateDefs
 import Rv64mc.GenF.Tmpl.Verifier.Keccak.Open
@@ -58,7 +60,7 @@ structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (nS nE n
   hA : AffSpecT env p L.allocateFirstFit.idx
   hS : SumcheckC env p L.sumcheck.idx nS
   hE : EqKernelC env p L.eqKernel.idx nE
-  hMs : Callees.MemsetGH env p L.memset.idx 0
+  hMs : Rv64mc.ProofF.Shared.MemsetGH env p L.memset.idx 0
   hMc : BytecodeNew.MemcpyGH env p L.memcpy.idx nC
   hD : DeallocSpecTC env p L.deallocate.idx 80
   hSI : AbortsH env p L.sliceIndexFail.idx 0

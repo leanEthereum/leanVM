@@ -19,10 +19,11 @@ import Rv64mcFaithful.ProofF.Keccak.LaneWeights.PartC
 import Rv64mcFaithful.ProofF.Keccak.LaneWeights.Tail
 
 namespace Rv64mc.ProofF.Keccak.LaneWeights
+open Rv64mc.ProofF.Shared (getMem_data total_upd keepAbove)
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Field LeanVM.Parameters
-open Rv64mc.ProofF.Keccak.Callees (ClmulC)
-open Rv64mc.ProofF.BytecodeNew (MemcpyGH)
+open Rv64mc.ProofF.Shared.Contracts (ClmulC)
+open Rv64mc.ProofF.Shared (MemcpyGH)
 open Rv64mc.GenF.Core.Array.TryFromFnNeverShortCircuHc949fc7d (Link tmpl)
 
 set_option rv_sym.heap true in

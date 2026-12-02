@@ -16,10 +16,6 @@
   ## Main definitions
 
   * `KeccakClaimAtH`, `EPairAtH`, `EVecPairsAtH`, `VecSlotOk`
-
-  ## Main results
-
-  * `PVecAtH.blocks`: a `Vec` of plain elements owns exactly its buffer's block
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Repr.Vec
@@ -48,23 +44,6 @@ def EPairAtH (M : MachineState) (a : Word) (x : List E × List E) (eb : List Hol
 two buffers' blocks. -/
 def EVecPairsAtH (M : MachineState) (a : Word) (ps : List (List E × List E)) (bs : List Hole) : Prop :=
   VecAtH GenF.Layouts.VecEVecE.byteSize EPairAtH M a ps bs
-
-/-- **A `Vec` of plain elements owns exactly its buffer's block**: the header's words, `len ≤ cap`, the buffer
-within the address space, and `BufH`. -/
-theorem PVecAtH.blocks {α : Type} {sz : Nat} {ElemAt : MachineState → Word → α → Prop} {M : MachineState}
-    {a : Word} {xs : List α} {bs : List Hole} (h : PVecAtH sz ElemAt M a xs bs) :
-    ∃ (cap : Nat) (ptr : Word),
-      M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 cap ∧
-      M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) = ptr ∧
-      M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.len) = BitVec.ofNat 64 xs.length ∧
-      xs.length ≤ cap ∧ cap < 2 ^ 64 ∧ ptr.toNat + sz * cap < 2 ^ 64 ∧ BufH ptr (sz * cap) bs := by
-  obtain ⟨cap, ptr, buf, ebs, h1, h2, h3, h4, h5, h6, h7, h8, h9, rfl⟩ := h
-  have he : ebs.flatten = [] := by
-    refine List.flatten_eq_nil_iff.2 fun l hl => ?_
-    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hl
-    exact (h9 k (by omega) hk).2
-  rw [he, List.append_nil]
-  exact ⟨cap, ptr, h1, h2, h3, h4, h5, h6, h7⟩
 
 /-- **A returned `Vec`'s slot** at `a0`: its 24 bytes on the caller's stack (at or above `sp`, below the stack's
 top), 8-aligned. -/

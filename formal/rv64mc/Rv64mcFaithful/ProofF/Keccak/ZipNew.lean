@@ -21,13 +21,13 @@
 import Rv64mc.CoreH.HoldsT
 import Rv64mc.TacticH.SymTH
 import Rv64mc.GenF.Link.Core
-import Rv64mcFaithful.ProofF.BytecodeNew.Cut
+import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
 import Rv64mcFaithful.ProofF.BytecodeNew.Front.Pro
 
 namespace Rv64mc.ProofF.Keccak.ZipNew
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift
-open Rv64mc.ProofF.BytecodeNew (ReadOk DstOk)
+open Rv64mc.ProofF.Shared (ReadOk DstOk)
 open Rv64mc.ProofF.BytecodeNew.Front (getMem_setMem_off)
 open Rv64mc.GenF.Core.Iter.Adapters.Zip.ZipChunksEIterE.AsZipImplChunksEIterE.New (Link tmpl)
 

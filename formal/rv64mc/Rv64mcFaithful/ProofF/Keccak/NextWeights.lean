@@ -19,7 +19,7 @@ namespace Rv64mc.ProofF.Keccak.NextWeights
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Spec.Field
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Heap
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT AffPre AffPost AffW)
-open Rv64mc.ProofF.Keccak.Callees (ClmulC)
+open Rv64mc.ProofF.Shared.Contracts (ClmulC)
 open Rv64mc.GenF.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter (Link tmpl)
 
 -- one executor run: the prologue to the allocator's return, and the empty range to the exit

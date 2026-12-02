@@ -24,7 +24,9 @@
 -/
 
 import Rv64mcFaithful.ProofF.Keccak.VerifyLayer.Cuts
-import Rv64mcFaithful.ProofF.Keccak.Callees
+import Rv64mcFaithful.ProofF.Shared.Contracts.Field
+import Rv64mcFaithful.ProofF.Shared.Contracts.Multilinear
+import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
 import Rv64mcFaithful.ProofF.Keccak.ZipNew
 import Rv64mcFaithful.ProofF.Keccak.SumLocal.Defs
 import Rv64mcFaithful.ProofF.Keccak.LaneWeights.Defs
@@ -41,7 +43,7 @@ open Rv64mc.GenF.Verifier.Keccak.VerifyLayer (Link tmpl)
 /-- **The callees' contracts**, each at some stack need that fits below the frame (`0x4e0` bytes) within `need`. -/
 def Callees (env : EnvH) (p : Lprog (Op Reg) Reg) (L : Link) (need : Nat) : Prop :=
   (∃ n, NextScalarsC env p L.nextScalars.idx n ∧ 0x4e0 + n ≤ need) ∧
-    (∃ n, Callees.ClmulC env p L.clmul.idx n ∧ 0x4e0 + n ≤ need) ∧
+    (∃ n, Rv64mc.ProofF.Shared.Contracts.ClmulC env p L.clmul.idx n ∧ 0x4e0 + n ≤ need) ∧
     (∃ n, EqKernelC env p L.eqKernel.idx n ∧ 0x4e0 + n ≤ need) ∧
     (∃ n, Alloc.Deallocate.DeallocSpecTC env p L.deallocate.idx n ∧ 0x4e0 + n ≤ need) ∧
     (∃ n, GrindCheckC env p L.grindCheck.idx n ∧ 0x4e0 + n ≤ need) ∧
