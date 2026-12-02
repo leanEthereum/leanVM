@@ -11,8 +11,8 @@
 
   * `PolyEvalC`: `poly_eval(coefficients, point)`, `Model.polyEvalRust` (`Spec.Multilinear.PolyEval.Post`);
   * `DotC`, `EqEvalC`: `dot(left, right)`, `eq_eval(left, right)`, `Model.dotRust`, `Model.eqEvalRust`
-    (`Spec.Multilinear.Dot.Post`, `EqEval.Post`): the value wherever the Model has one, and the exact stop of
-    `assert_eq!` (`a0 = 2`, only where the lengths differ and the Model is `none`);
+    (`DotPost`, `EqEvalPost`, two-sided: a return implies the Model's `some`, with its value, unlike the legacy
+    one-sided `Spec.Multilinear.Dot.Post`), and the exact stop of `assert_eq!` (`a0 = 2 ∧` the Model is `none`);
   * `IndexMleC`: `index_mle(point)`, `Model.indexMleRust` (`Spec.Multilinear.IndexMle.Post`).
 
   The owner's theorems: `Multilinear.PolyEval.total_image`, `Dot.total_image`, `EqEval.total_image`,
@@ -20,7 +20,7 @@
 
   ## Main definitions
 
-  * `ESliceH`, `PolyEvalC`, `DotStop`, `DotC`, `EqEvalStop`, `EqEvalC`, `IndexMleC`
+  * `ESliceH`, `PolyEvalC`, `DotPost`, `DotStop`, `DotC`, `EqEvalPost`, `EqEvalStop`, `EqEvalC`, `IndexMleC`
 -/
 
 import Rv64mc.CoreH.HoldsT
@@ -48,18 +48,29 @@ def PolyEvalC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
       regs .x12 = (Model.limbs pt).1 ∧ regs .x13 = (Model.limbs pt).2)
     (PolyEval.Post cs pt) (fun regs _ a => StackW env (regs .x2) (fun _ => False) a)
 
+/-- **`dot`'s result, two-sided**: a return implies the Model succeeded, with the returned limbs. -/
+def DotPost (xs ys : List E) (_regs : Reg → Word) (_m : MachineState) (r' : Reg → Word) (_m' : MachineState) :
+    Prop :=
+  ∃ v, Model.dotRust xs ys = some v ∧ r' .x10 = (Model.limbs v).1 ∧ r' .x11 = (Model.limbs v).2
+
 /-- `dot`'s stop: `assert_eq!`'s panic, only where the Model fails (the lengths differ). -/
 def DotStop (xs ys : List E) (_regs : Reg → Word) (_m : MachineState) (r' : Reg → Word) (_m' : MachineState) :
     Prop :=
   r' .x10 = 2 ∧ Model.dotRust xs ys = none
 
 /-- **`dot(left, right)`**: the slices at `(a0, a1)` and `(a2, a3)`; where `Model.dotRust` has a value, its limbs in
-`a0`, `a1`; it writes only its stack, and stops (`a0 = 2`) only where the Model fails. -/
+`a0`, `a1`, and a return only where it has one (`DotPost`); it writes only its stack, and stops (`a0 = 2`) only where
+the Model fails. -/
 def DotC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ xs ys, HoldsTH env p i need
     (fun regs m => ESliceH env (regs .x2) (regs .x10) (regs .x11) xs m ∧
       ESliceH env (regs .x2) (regs .x12) (regs .x13) ys m)
-    (Dot.Post xs ys) (fun regs _ a => StackW env (regs .x2) (fun _ => False) a) (DotStop xs ys)
+    (DotPost xs ys) (fun regs _ a => StackW env (regs .x2) (fun _ => False) a) (DotStop xs ys)
+
+/-- **`eq_eval`'s result, two-sided**: a return implies the Model succeeded, with the returned limbs. -/
+def EqEvalPost (xs ys : List E) (_regs : Reg → Word) (_m : MachineState) (r' : Reg → Word) (_m' : MachineState) :
+    Prop :=
+  ∃ v, Model.eqEvalRust xs ys = some v ∧ r' .x10 = (Model.limbs v).1 ∧ r' .x11 = (Model.limbs v).2
 
 /-- `eq_eval`'s stop: `assert_eq!`'s panic, only where the Model fails (the lengths differ). -/
 def EqEvalStop (xs ys : List E) (_regs : Reg → Word) (_m : MachineState) (r' : Reg → Word) (_m' : MachineState) :
@@ -67,12 +78,13 @@ def EqEvalStop (xs ys : List E) (_regs : Reg → Word) (_m : MachineState) (r' :
   r' .x10 = 2 ∧ Model.eqEvalRust xs ys = none
 
 /-- **`eq_eval(left, right)`**: the slices at `(a0, a1)` and `(a2, a3)`; where `Model.eqEvalRust` has a value, its
-limbs in `a0`, `a1`; it writes only its stack, and stops (`a0 = 2`) only where the Model fails. -/
+limbs in `a0`, `a1`, and a return only where it has one (`EqEvalPost`); it writes only its stack, and stops
+(`a0 = 2`) only where the Model fails. -/
 def EqEvalC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ xs ys, HoldsTH env p i need
     (fun regs m => ESliceH env (regs .x2) (regs .x10) (regs .x11) xs m ∧
       ESliceH env (regs .x2) (regs .x12) (regs .x13) ys m)
-    (EqEval.Post xs ys) (fun regs _ a => StackW env (regs .x2) (fun _ => False) a) (EqEvalStop xs ys)
+    (EqEvalPost xs ys) (fun regs _ a => StackW env (regs .x2) (fun _ => False) a) (EqEvalStop xs ys)
 
 /-- **`index_mle(point)`**: the point's slice at `(a0, a1)`; `Model.indexMleRust`'s limbs in `a0`, `a1`; it writes
 only its stack and never stops. -/
