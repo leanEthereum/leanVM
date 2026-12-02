@@ -75,7 +75,7 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.VerifyStackedOpening` | W | 4 | 2127 | 29 | alloc |  | todo |  |  |  |
 | `Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From` | B | 1 | 41 | 0 | alloc | `ClaimsFromC` (`Bus/ClaimsFrom/Defs`) | image | `Bus.ClaimsFrom.total_image` | `MemcpyGH` | |
 | `Verifier.Bus.VerifyBusBalance.Closure0` | B | 1 | 61 | 0 | alloc | `ClaimC` (`Bus/Claim/Defs`) | image | `Bus.Claim.total_image` | `MemcpyGH` | |
-| `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapHe708b3b5.FromIter` | B | 1 | 67 | 1 | alloc | `ShiftedC` (`Bus/Shifted/Defs`) | fuzzed | | | |
+| `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapHe708b3b5.FromIter` | B | 1 | 67 | 1 | alloc | `ShiftedC` (`Bus/Shifted/Defs`) | closed | `Bus.Shifted.total_image` | env | |
 | `Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3` | B | 1 | 121 | 0 | alloc | `TryMapC` (`Bus/TryMap/Defs`) | fuzzed | | | |
 | `Verifier.Layout.Form.Evaluate` | B | 1 | 834 | 3 | none | `FormEvalC` (`Layout/FormEval/Defs`) | fuzzed | | | |
 | `Verifier.Layout.Table.Constraints` | B | 1 | 186 | 0 | alloc | `ConstraintsC` (`Layout/TableConstraints/Defs`) | fuzzed | | | |
