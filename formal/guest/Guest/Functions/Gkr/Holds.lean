@@ -73,6 +73,38 @@ theorem vbgFound : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_bus_gkr» = s
 
 theorem vbgPre_noRet : Stmt.noRetList vbgPre = true := by decide +kernel
 
+/-- `verify_bus_gkr`'s last statement is not an atom. -/
+theorem vbgBody_last :
+    vbgBody.getLast?.map (fun s ↦ match s with | .atom _ => true | _ => false) = some false := by
+  decide +kernel
+
+/-- **An atom located in the body** (read without dropping its `ret`) is a statement before the `ret`. -/
+theorem vbg_atom_mem {n : ℕ} {a : Atom} (h : stmtsEqb [.atom a] ((vbgBody.drop n).take 1) = true) :
+    Stmt.atom a ∈ vbgPre := by
+  have hb : Stmt.atom a ∈ vbgBody := by
+    have : Stmt.atom a ∈ (vbgBody.drop n).take 1 := by rw [← stmtsEqb_sound h]; simp
+    exact List.mem_of_mem_drop (List.mem_of_mem_take this)
+  have hne : vbgBody ≠ [] := List.ne_nil_of_mem hb
+  rw [← List.dropLast_append_getLast hne] at hb
+  rcases List.mem_append.mp hb with h' | h'
+  · exact h'
+  · have e := vbgBody_last
+    rw [List.getLast?_eq_some_getLast hne, ← List.mem_singleton.mp h'] at e
+    simp at e
+
+/-- An atom located in the body holds. -/
+theorem vbg_holds_atom {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop}
+    (h : Stmt.HoldsList C rd σ vbgPre True kret) {n : ℕ} {a : Atom}
+    (heq : stmtsEqb [.atom a] ((vbgBody.drop n).take 1) = true) : a.Holds rd σ := by
+  obtain ⟨s, t, e⟩ := List.append_of_mem (vbg_atom_mem heq)
+  have hnr := vbgPre_noRet
+  rw [e] at h hnr
+  rw [tb_noRetList_append, Bool.and_eq_true] at hnr
+  rw [holdsList_append, holdsList_noRet _ hnr.1] at h
+  have h2 := h.2
+  simp only [Stmt.HoldsList, Stmt.Holds] at h2
+  exact h2.1
+
 /-- The sponge after the two roots: the carried capacity, both waiting. -/
 def vbgS1 (σ : Val) : Fs :=
   ⟨[σ (.n (val% «verify_bus_gkr» "fs0")), σ (.n (val% «verify_bus_gkr» "fs1")), σ (.n (val% «verify_bus_gkr» "fs2")), σ (.n (val% «verify_bus_gkr» "fs3")), σ (.n (val% «verify_bus_gkr» "fs4"))],
@@ -95,7 +127,8 @@ theorem vbg_root (h : Stmt.HoldsList C rd σ vbgPre True kret) :
       (lyCap (val% «verify_bus_gkr» "nxt[0]@1")).map σ = capOf (vbgS1 σ).perm ∧
       σ (.n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0[1]")) = 0 ∧ σ (.n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0[2]")) = 0 ∧ σ (.n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0[3]")) = 0 ∧ σ (.n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0[4]")) = 0 := by
   have hnr := vbgPre_noRet
-  have a := fun n a heq => tb_holds_atom (C := C) (rd := rd) (σ := σ) (kret := kret) hnr h n a heq
+  have a := fun n a (heq : stmtsEqb [.atom a] ((vbgBody.drop n).take 1) = true) =>
+    vbg_holds_atom (C := C) (rd := rd) (σ := σ) (kret := kret) h heq
   have r0 := tb_holds_slice hnr h 153 (fsNextT (.n (val% «verify_bus_gkr» "cursor@1")) 0 (val% «verify_bus_gkr» "x@1")) (by decide +kernel)
   have r1 := tb_holds_slice hnr h 158 (fsNextT (.n (val% «verify_bus_gkr» "cursor@1")) 1 (val% «verify_bus_gkr» "x@2")) (by decide +kernel)
   rw [holds_fsNextT] at r0 r1
@@ -157,7 +190,8 @@ theorem vbg_tables (h : Stmt.HoldsList C rd σ vbgPre True kret) {depth : ℕ}
     σ (.n (val% «verify_bus_gkr» "odd_g")) = gen ^ (depth % 2) ∧ σ (.n (val% «verify_bus_gkr» "n_four")) = gen ^ ((depth - 1) / 8) ∧
       σ (.n (val% «verify_bus_gkr» "rem_g")) = gen ^ (((depth - 1) / 2) % 4) ∧ σ (.n (val% «verify_bus_gkr» "start_g")) = gen ^ (2 - depth % 2) := by
   have hnr := vbgPre_noRet
-  have a := fun n a heq => tb_holds_atom (C := C) (rd := rd) (σ := σ) (kret := kret) hnr h n a heq
+  have a := fun n a (heq : stmtsEqb [.atom a] ((vbgBody.drop n).take 1) = true) =>
+    vbg_holds_atom (C := C) (rd := rd) (σ := σ) (kret := kret) h heq
   have ht := tb_holds_slice hnr h 185 (((List.range 32).map fun e ↦
     [Stmt.atom (.const (.n (140 + 3 * e)) (word (2 ^ ((e + 1) % 2)) 0)),
       .atom (.load (.n (140 + 3 * e)) (.n (val% «verify_bus_gkr» "depth_odd")) (e + 1)),
@@ -220,7 +254,7 @@ theorem vbg_walk {rd : Reader} {σ : Val} {kret : List E → Prop}
       GkSlot rd (σ (.n (val% «verify_bus_gkr» "layers"))) depth s (σ (.n (val% «verify_bus_gkr» "cursor@1")) * gen ^ 2 * gen ^ xs.length) st
         (σ (.n (val% «verify_bus_gkr» "gkr_pts")) * gen ^ (40 * ((depth - 1) / 2 + 1))) pos := by
   have hnr := vbgPre_noRet
-  have a := fun n a heq => tb_holds_atom hnr h n a heq
+  have a := fun n a (heq : stmtsEqb [.atom a] ((vbgBody.drop n).take 1) = true) => vbg_holds_atom h heq
   obtain ⟨-, -, -, h59, h63, hcap, z42, z43, z44, z45⟩ := vbg_root h
   obtain ⟨e167, e400, e402, e169⟩ := vbg_tables h hg hd hd0
   -- the root-most slot
@@ -326,7 +360,7 @@ theorem verify_bus_gkr_holds {μ : ℕ} (hμ : μ ≤ 32)
   subst hargs hrets
   simp only [List.getD_cons_succ, List.getD_cons_zero] at hne
   have hnr := vbgPre_noRet
-  have a := fun n a heq => tb_holds_atom hnr h n a heq
+  have a := fun n a (heq : stmtsEqb [.atom a] ((vbgBody.drop n).take 1) = true) => vbg_holds_atom h heq
   -- the depth
   have c19 := a 140 (.const (.n (val% «verify_bus_gkr» "s3#0")) (word 4294967296 0)) (by decide +kernel)
   have rc := a 141 (.rangeCheck (.n (val% «verify_bus_gkr» "g_bus_mu")) (.n (val% «verify_bus_gkr» "s3#1")) (.n (val% «verify_bus_gkr» "s3#2")) (.n (val% «verify_bus_gkr» "s3#3")) (.n (val% «verify_bus_gkr» "s3#0"))) (by decide +kernel)

@@ -2,7 +2,7 @@
 
 # instructions per code window (`core.py`), per pairing window (`pair.py`), per frame walk window (`frame_gen.py`)
 CORE_WIN = {'main_loop2': 6144}
-PAIR_WIN = {'main_loop2': 2048}
+PAIR_WIN = {'main_loop2': 16384}
 FRAME_WIN = {'main_loop2': 4000}
 
 
@@ -73,7 +73,8 @@ def tail_words(W, stable):
     n = W.L(stable)
     np_ = len(W.g.fns[W.g.by[n]]['params'])
     for b in sorted(glob.glob(os.path.join(W.g.lv, 'Guest', 'Pack', '*', 'Bundle.lean'))):
-        parts = re.sub(r'\(nat_lit (\w+)\)', r'\1', open(b, encoding='utf-8').read()).split('\nnamespace LeanVM.Guest.Fn.')
+        t = re.sub(r'^(  \w+ := )data% ', r'\1', open(b, encoding='utf-8').read(), flags=re.M)  # `GuestCert.dataList`
+        parts = re.sub(r'\(nat_lit (\w+)\)', r'\1', t).split('\nnamespace LeanVM.Guest.Fn.')
         for blk in parts[1:]:
             if blk.split('\n', 1)[0].strip().strip('«»') == stable:
                 env = re.search(r'env := \[(.*?)\], fpOne', blk).group(1)

@@ -99,7 +99,7 @@ def BottomPost (bb : E) (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sp
     σ sA0B = adrsCell0 0 (layerTreeN (digestT pk m sig) 0) ∧
     σ sKeyB = adrsCell1 0 (layerLeafN (digestT pk m sig) 0) 0 0 ∧ σ sForsPk = forsKeyCell pk m sig
 
-theorem sDigestBlock_nb : NumBelow 1372 (Stmt.valsList sDigestBlock) := numBelow_of_all (by decide +kernel)
+theorem sDigestBlock_nb : NumBelow 1372 (Stmt.valsList sDigestBlock) := numBelow_of_nb (by decide +kernel)
 
 theorem sDigestBlock_ptrs : ∀ q ∈ loadPtrs sDigestBlock, q < 1372 := by decide +kernel
 

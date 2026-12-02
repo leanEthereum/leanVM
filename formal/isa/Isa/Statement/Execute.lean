@@ -38,7 +38,7 @@ guest are such programs, and the differential tests compare the two on them
   it reads the cell of the product `p·g^o2`'s logarithm, which a pointer such as `g^(-c)` brings
   in range, and runs on; on such a program the two differ even where the instruction is reached;
 * a stream given twice is a fault there, and here the last one counts;
-* a hint asking more than two limbs (`fieldLimbs`), or more bits than a word holds in
+* a hint asking other than one or two limbs (`fieldLimbs`), or more bits than a word holds in
   `bitDecompose` or `windowsExp`, makes it panic; `log2Ceil`, `bitDecomposeExp` and
   `digitDecomposeExp` have no such check, and in a release build (no overflow checks) their
   shifts wrap there for counts past `127`; between `65` and `128` the two can differ: its count

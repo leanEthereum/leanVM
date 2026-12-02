@@ -134,7 +134,7 @@ noncomputable def midOk : Bool :=
   M.all Stmt.flat &&
   isMul A (.n (val% «main» "s55#0")) (.n (val% «main» "meta[2]")) (.n (val% «main» "meta[5]")) && isLoad A (.n (val% «main» "s55#0")) (.n (val% «main» "written")) 0 &&
   guardOk M (.n (val% «main» "s56#1")) fn_idx% «main_loop4» (.n (val% «main» "s56#2")) (.n (val% «main» "meta[6]")) [.n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"),
-    .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fs_seed[0]"), .n (val% «main» "fs_seed[1]"), .n (val% «main» "child_pi"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")] &&
+    .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")] &&
   isMul A (.n (val% «main» "s57#0")) (.n (val% «main» "written")) (.n (val% «main» "meta[6]")) && isLoad A (.n (val% «main» "s57#1")) (.n (val% «main» "s57#0")) 0 &&
   A.any (isAssertEqAt (.n (val% «main» "s57#1")) (.n (val% «main» "n_total_g"))) &&
   decide (rcOf A (.n (val% «main» "da_pick")) = some (.n (val% «main» "meta[6]"))) &&
@@ -158,7 +158,7 @@ noncomputable def postOk : Bool :=
   let A := atomsIn mPost
   mPost.all Stmt.flat &&
   isLoad A (.n (val% «main» "own_0~2")) (.n (val% «main» "da")) 0 && isLoad A (.n (val% «main» "own_0~3")) (.n (val% «main» "da")) 1 &&
-  hasCall mPost fn_idx% «statement_digest» [.n (val% «main» "fs_seed[0]"), .n (val% «main» "fs_seed[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")]
+  hasCall mPost fn_idx% «statement_digest» [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")]
     [.n (val% «main» "own_0"), .n (val% «main» "own_1")] &&
   A.any (isConstAt (.n (val% «main» "s66#0")) 1 0) && isLoad A (.n (val% «main» "s66#1")) (.n (val% «main» "s66#0")) 0 &&
   A.any (isAssertEqAt (.n (val% «main» "s66#1")) (.n (val% «main» "own_0"))) &&

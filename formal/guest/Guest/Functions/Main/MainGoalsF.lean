@@ -167,22 +167,22 @@ theorem mf_mem_bufL : ∀ (b : ℕ) (sizes : List ℕ) (cs : List (List E)) (i :
     simp only [bufL, Memory.bases, List.zip_cons_cons, List.getD_cons_succ, List.mem_cons] at this ⊢
     exact Or.inr this
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- `main`'s buffer `i`'s first word. -/
-abbrev mfB (i : ℕ) : ℕ := (Memory.bases (fp + fs fn_idx% «main») (mSizes (hData seed s w))).getD i 0
+abbrev mfB (i : ℕ) : ℕ := (Memory.bases (fp + fs fn_idx% «main») (mSizes (hData iv s w))).getD i 0
 
 theorem mf_mem {i : ℕ} (hi : i < 10) :
-    (mfB fs fp seed s w i, (hOwn seed s w).getD i []) ∈ bufL (fp + fs fn_idx% «main») (mSizes (hData seed s w))
-      (hOwn seed s w) :=
+    (mfB fs fp iv s w i, (hOwn iv s w).getD i []) ∈ bufL (fp + fs fn_idx% «main») (mSizes (hData iv s w))
+      (hOwn iv s w) :=
   mf_mem_bufL _ _ _ i (by simp only [mSizes, List.length_cons, List.length_nil]; omega)
     (by simp only [hOwn, List.length_cons, List.length_nil]; omega)
 
 /-- **Buffer `i` holds `main`'s honest words.** -/
-theorem mf_reads {rd : Reader} (h : MemL rd (hLmain fs fp seed s w)) {i : ℕ} (hi : i < 10) :
-    ReadsAt rd (gen ^ mfB fs fp seed s w i) ((hOwn seed s w).getD i []) :=
-  Da.reads_of_memL (memL_append.mp h).1 (mf_mem fs fp seed s w hi)
+theorem mf_reads {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {i : ℕ} (hi : i < 10) :
+    ReadsAt rd (gen ^ mfB fs fp iv s w i) ((hOwn iv s w).getD i []) :=
+  Da.reads_of_memL (memL_append.mp h).1 (mf_mem fs fp iv s w hi)
 
 end
 end LeanVM.Guest.Functions.Main

@@ -43,7 +43,7 @@ structure MainData where
   nc : ℕ
   nd : ℕ
   pick : ℕ
-  seed : Digest256
+  iv : Digest256
   xd : Digest256
   sd : Digest256
   sdg : Digest256
@@ -73,7 +73,7 @@ def MainData.toIn (fs : FnId → ℕ) (fp : ℕ) : MainIn :=
   let p := mPos d (fp + fs fn_idx% «main»)
   let e := etB fs (mK0 d fs fp)
   { nlx := d.nlx, nxd := d.nxd, nrx := d.nrx, nls := d.nls, nsd := d.nsd, nrs := d.nrs, nc := d.nc,
-    nd := d.nd, pick := d.pick, seed := d.seed, et := gen ^ e,
+    nd := d.nd, pick := d.pick, iv := d.iv, et := gen ^ e,
     a77 := gen ^ p.getD 0 0, a80 := gen ^ p.getD 1 0, a117 := gen ^ p.getD 2 0,
     a119 := gen ^ p.getD 3 0, aDa := gen ^ p.getD 4 0,
     a394 := gen ^ p.getD 5 0, a400 := gen ^ p.getD 6 0, a406 := gen ^ p.getD 7 0,
@@ -102,12 +102,12 @@ def mKids (m : MainIn) (Lin : Functions.Main.Layout) : List Kid :=
       m.a80, m.a119], Lin, Returns []⟩] ++
   (if m.nd = 1 then [⟨fn_idx% «da_verify», true, [m.a119], Lin, Returns m.daR⟩] else []) ++
   [⟨fn_idx% «main_loop4», decide (m.nc ≠ 0), [one, gen ^ m.nc, m.a409, m.a77, m.a117, gen ^ X, m.a80,
-    m.a117 * gen ^ X, gen ^ Y, m.a406, m.aDa, (digestHalves m.seed).1, (digestHalves m.seed).2,
+    m.a117 * gen ^ X, gen ^ Y, m.a406, m.aDa, (digestHalves m.iv).1, (digestHalves m.iv).2,
     m.a394, m.et, m.a400], Lin, Returns []⟩] ++
   (if m.nc = 0 then [] else
     [⟨fn_idx% «aggregate_claims», true, [gen ^ m.nc, m.a394, m.a400, m.a406, m.a417,
       m.et * word 133823759239872512 0], Lin, Returns []⟩]) ++
-  [⟨fn_idx% «statement_digest», true, [(digestHalves m.seed).1, (digestHalves m.seed).2,
+  [⟨fn_idx% «statement_digest», true, [(digestHalves m.iv).1, (digestHalves m.iv).2,
     (digestHalves m.xd).1, (digestHalves m.xd).2, (digestHalves m.sd).1, (digestHalves m.sd).2,
     (digestHalves m.dap).1, (digestHalves m.dap).2, m.a417], Lin, Returns (digestCells m.sdg)⟩]
 

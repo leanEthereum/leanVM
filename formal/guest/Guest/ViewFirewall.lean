@@ -1,15 +1,21 @@
 import Guest.CheckView
-import Guest.BytecodeLevel.CompletenessCerts.Check
-import Guest.BytecodeLevel.CompletenessCerts.Skel
-import Guest.BytecodeLevel.ShareL
+import Guest.Emit.EmitK2
+import Guest.Emit.CplK
+import Guest.Emit.ShareK
+import Guest.Emit.PackOk
+import Guest.Emit.Win
 import Guest.BytecodeLevel.ChainCheck
 
-/-! **A function's checks over its view import no other function's data.** The checks of a
-function's windows (`Pack/*/Checked*`, `Pack/*/Cplc*`) import its own code, core IR and
-certificate, its callees' signatures, the jump table and the powers of `g` (`Data.Pows`), and the
-checks' definitions (`CheckView`, `BytecodeLevel.CompletenessCerts.Check`, `BytecodeLevel.CompletenessCerts.Skel`, `ShareL`, `ChainCheck`), so that an edit of another function rebuilds none
-of them. This module fails to build if what an importer of those definitions sees (by Lake's rule:
-the module and its public imports, transitively) reaches the guest's data. -/
+/-! **A function's checks over its view import no other function's data.** A function's emitter checks
+(`Pack/*/Emit*`) import its own code, core IR and certificate, its callees' signatures, the jump table and the powers
+of `g` (`Data.Pows`), and the checks' definitions (`CheckView`, `Emit.EmitK2`, `Emit.CplK`, `Emit.ShareK`,
+`Emit.PackOk`, `Emit.Win`, `ChainCheck`). Through these bases, an edit of another function's data rebuilds none of
+them: this module fails to build if what an importer of those definitions sees (by Lake's rule: the module and its
+public imports, transitively) reaches the guest's data.
+
+The emitter checks also import `Emit.Fast`, `Emit.WinC`, `Emit.WinS` and `CheckStatic`, which this module does not
+guard: they see the program's data, through `Emit.Complete.Plumbs`' `BytecodeLevel.Defs` (`Glob`, `Frames`) and `CheckSound`'s
+`Exec` (`Bytecode`, `Guest.Statement.LeanVmGuest`), so an edit of one function's data can rebuild every pack. -/
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
@@ -18,8 +24,8 @@ open Lean Elab Command in
     `Guest.CoreData, `Guest.FunctionTable, `Guest.Bytecode]
   let data : Std.HashMap Name ModuleData :=
     (env.header.moduleNames.zip env.header.moduleData).foldl (fun m (n, d) ↦ m.insert n d) {}
-  for root in [`Guest.CheckView, `Guest.BytecodeLevel.CompletenessCerts.Check, `Guest.BytecodeLevel.CompletenessCerts.Skel,
-      `Guest.BytecodeLevel.ShareL,
+  for root in [`Guest.CheckView, `Guest.Emit.EmitK2, `Guest.Emit.CplK,
+      `Guest.Emit.ShareK, `Guest.Emit.PackOk, `Guest.Emit.Win,
       `Guest.BytecodeLevel.ChainCheck] do
     let mut seen : NameSet := {}
     let mut todo := #[root]

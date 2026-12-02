@@ -10,6 +10,7 @@ How a site is read (each statement's own first instruction is fixed by its kind 
 * `form`: a `const`, `add` or `mul` an identical instruction dominates is `1` (shared, nothing emitted); `assertNe`
   `1` when its `SET` comes first; a call's bits from its stores; a `callIf` `4` when a conditional call;
 * `cells`, `tgts`, `tbl`, `mid`: the plumbing cells, jump targets and table slot its instructions name."""
+import ast
 import glob
 import os
 import re
@@ -33,18 +34,54 @@ def load():
     sizes = [int(x) for x in re.search(r'def frameSizes : List ℕ := \[([^\]]*)\]', t).group(1).split(',')]
     # each function's precondition bounds (`Cert.pre`), which the selector-bound test reads
     D['pre'] = {}
+    # each function's bounds after (`Cert.post`), which each `ret` tests (`postOk`)
+    D['post'] = {}
+    # each function's tagged tuples, memory bounds and cuts (`Cert.sem`, `mem`, `cuts`), which the emitter's call and
+    # selector tests read
+    D['certx'] = {}
     for p in glob.glob(os.path.join(LEAN_VM, 'Guest', 'Pack', '*', 'Bundle.lean')):
-        parts = re.split(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»$', open(p).read(), flags=re.M)
+        t = re.sub(r'^(  \w+ := )data% ', r'\1', open(p).read(), flags=re.M)  # `GuestCert.dataList`
+        parts = re.split(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»$', t, flags=re.M)
         for k, seg in zip(parts[1::2], parts[2::2]):
             m = re.search(r'^  pre := \[(.*)\]$', seg, re.M)
             if m:
                 D['pre'][k] = [(int(a), int(b)) for a, b in
                                re.findall(r'\(\(nat_lit (\d+)\), \(nat_lit (\d+)\)\)', m.group(1))]
+            m = re.search(r'^  post := \[(.*)\]$', seg, re.M)
+            if m:
+                D['post'][k] = [(int(a), int(b)) for a, b in
+                                re.findall(r'\(\(nat_lit (\d+)\), \(nat_lit (\d+)\)\)', m.group(1))]
+            c = re.search(r'noncomputable def cert : Check\.Cert where\n(.*?)\n(?:/--|\Z)', seg, re.S)
+            if c:
+                D['certx'][k] = cert_lists(c.group(1))
     D['sig'] = sigs()
     order = sorted(D['comp'], key=lambda k: D['comp'][k]['entry'])
     # index 0 is the jump tables' prologue, then the functions by entry
     D['fs'] = {k: sizes[i + 1] for i, k in enumerate(order)}
     return D
+
+
+def nlit(s):
+    """A literal of naturals, lists and tuples."""
+    s = re.sub(r'\(nat_lit (\d+)\)', r'\1', s).replace('⟨', '(').replace('⟩', ')')
+    return ast.literal_eval(s)
+
+
+def cert_lists(body):
+    """A certificate's `sem`, `mem` and cuts (`J`, `start`, `known`, `knownIf`, `sems`), from its literal."""
+    out = dict(sem=[], mem=[], cuts=[])
+    for f in ('sem', 'mem'):
+        m = re.search(r'^  %s := (.*)$' % f, body, re.M)
+        if m:
+            out[f] = [tuple(x) if f == 'mem' else (x[0], list(x[1])) for x in nlit(m.group(1))]
+    m = re.search(r'^  cuts := (.*?)\n  ends', body, re.S | re.M)
+    if m and m.group(1).strip() != '[]':
+        for it in _fields(m.group(1).strip()[1:-1]):
+            f = _fields(it.strip()[1:-1])
+            out['cuts'].append(dict(J=nlit(f[0]), start=nlit(f[2]), known=[tuple(x) for x in nlit(f[5])],
+                                    knownIf=[tuple(x) for x in nlit(f[6])],
+                                    sems=[(x[0], list(x[1])) for x in nlit(f[7])]))
+    return out
 
 
 def _fields(s):
@@ -73,15 +110,15 @@ def sigs():
             if m:
                 f = _fields(m.group(1))
                 nm = BD.fn_name(int(f[0]))
-                out[nm] = dict(name=nm, ns=ns, nargs=int(f[2]), env=f[4], pre=f[5], mem=f[7], sem=f[8])
+                out[nm] = dict(name=nm, ns=ns, nargs=int(f[2]), env=f[4], pre=f[5], post=f[6], mem=f[7], sem=f[8])
     return out
 
 
 def callee_ok(s, loops):
-    """`Emit.calleeOk loops s`: no bounds, memory or tagged tuples, no entry environment but a loop callee's own
-    pointer at `2 + n`, the callee among `loops`."""
-    return (s['pre'] == s['mem'] == s['sem'] == '[]' and
-            (s['env'] == '[]' or (s['env'] == '[(%d, (.fpg 0))]' % (2 + s['nargs']) and s['name'] in loops)))
+    """`Emit.calleeOk`: no entry environment but a loop callee's own pointer at `2 + n`, the callee among `loops` (its
+    bounds, bounds on memory and tagged tuples are the context's, `preOf`, `postOf`, `memOf`, `semOf`, which the calls
+    test and file)."""
+    return s['env'] == '[]' or (s['env'] == '[(%d, (.fpg 0))]' % (2 + s['nargs']) and s['name'] in loops)
 
 
 def callees(body, out=None):
@@ -130,8 +167,21 @@ class Prog:
         c = self.D['comp'][k]
         # the callees whose signature has an entry environment: loop helpers, whose calls store their own pointer
         loops = sorted(f for f in callees(self.D['core'][k][1]) if f in self.D['sig'] and self.D['sig'][f]['env'] != '[]')
+        cx = self.D['certx'].get(k, dict(sem=[], mem=[], cuts=[]))
+        # the callees' tagged tuples, by the names the calls use
+        csem = {f: [(x[0], list(x[1])) for x in nlit(self.D['sig'][f]['sem'])]
+                for f in callees(self.D['core'][k][1]) if f in self.D['sig']}
+        # the callees' bounds before and after and on memory, by the names the calls use (`preOf`, `postOf`, `memOf`)
+        cpre, cpost, cmem = {}, {}, {}
+        for f in callees(self.D['core'][k][1]):
+            if f in self.D['sig']:
+                for d, fld in ((cpre, 'pre'), (cpost, 'post'), (cmem, 'mem')):
+                    b = [tuple(x) for x in nlit(self.D['sig'][f][fld])]
+                    if b:
+                        d[f] = b
         return E.Ctx(c['entry'], k == 'main', self.pows, self.entries, self.halt, self.tbl_base,
-                     self.D['pre'].get(k, []), loops)
+                     self.D['pre'].get(k, []), loops, cx['sem'], cx['mem'], cx['cuts'], csem,
+                     self.D['post'].get(k, []), cpre, cpost, cmem)
 
 
 def k_exp(X, k0, k1):

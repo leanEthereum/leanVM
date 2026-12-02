@@ -10,7 +10,7 @@ import Guest.Facts.Encode
 
 The guest's encodings (the end of `Guest/Statement/LeanVmGuest.lean`) written as plain loops for
 `ram_compile`, as `Zkvm/Cost/Lang/Flat/Encode.lean` writes the proof system's:
-`flatDecoding d = CostMachine.encode d` (`flatDecoding_eq`): the seed, the statement, the witness.
+`flatDecoding d = CostMachine.encode d` (`flatDecoding_eq`): the IV, the statement, the witness.
 -/
 
 namespace LeanVM.Ram.Lang.Flat
@@ -249,13 +249,13 @@ theorem flatWitness_eq (w : NodeWitness) (tail : List ℕ) :
   rw [encode_nodeWitness w]
   simp only [List.append_assoc]
 
-/-- **A decoding, flat**: its seed, its statement, its witness. -/
+/-- **A decoding, flat**: its IV, its statement, its witness. -/
 def flatDecoding (d : Decoding) : List ℕ :=
-  flatDigest d.seed (flatStatement d.statement (flatWitness d.witness []))
+  flatDigest d.iv (flatStatement d.statement (flatWitness d.witness []))
 
 theorem flatDecoding_eq (d : Decoding) : flatDecoding d = encode d := by
   rw [flatDecoding, flatWitness_eq, flatStatement_eq, flatDigest_eq, List.append_nil]
-  show _ = encode d.seed ++ encode d.statement ++ encode d.witness
+  show _ = encode d.iv ++ encode d.statement ++ encode d.witness
   simp only [List.append_assoc]
 
 end

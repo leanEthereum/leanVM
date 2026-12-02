@@ -11,9 +11,8 @@ public import Guest.Emit.All
 /-!
 # Every function's completeness
 
-`cplOk_all`: each compiled function's `CplOk`, from the verified emitter's check where it passes
-(`Emit.cplOk_all`, by `Emit.cplOk_of_emitOkK2C`), from its pack's completeness certificate elsewhere (`BytecodeLevel/CplcFn`, the
-generated glue over `CompletenessCerts.cplcOk_mk` and `CompletenessCerts.cplOk_of`). It is where the completeness checks
+`cplOk_all`: each compiled function's `CplOk`, from the verified emitter's check (`Emit.cplOk_all`,
+by `Emit.cplOk_of_emitOkK2C`). It is where the completeness checks
 enter: the proofs that use them read `CplOk` alone.
 -/
 

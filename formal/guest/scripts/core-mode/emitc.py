@@ -1865,15 +1865,17 @@ LIM = 16000   # characters of list text per declaration (each is elaborated with
 class Aux:
     """Auxiliary declarations: a long list split into chunks, each its own `def`."""
 
-    def __init__(self, data=False):
+    def __init__(self, data=False, small=False):
         self.defs = []
+        # a list short enough to stay in its field is built as a term too (the signature files')
+        self.small = small
         # each chunk built as a term (`data%`, `Guest/DataLit.lean`): the module imports `Guest.DataLit`
         self.data = data
 
     def lst(self, name, typ, items, ind='    '):
         items = list(items)
         if sum(len(x) + 2 for x in items) <= LIM:
-            return '[' + wrap(items, ind) + ']'
+            return ('data% ' if self.data and self.small else '') + '[' + wrap(items, ind) + ']'
         parts, cur, n = [], [], 0
         for x in items:
             if cur and n + len(x) > LIM:

@@ -358,7 +358,8 @@ jobs:
   # request is filtered: a push to main always runs it, as a run replaced in the queue (`concurrency`) may have held
   # the change, and the diff from `github.event.before` would not show it (#892).
   lean-vm-changes:
-    runs-on: ubuntu-latest
+    # On `h1` like the job it gates, which then waits on no other runner's queue.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'h1' || 'ubuntu-latest' }}
     outputs:
       changed: ${{ steps.diff.outputs.changed }}
     steps:
@@ -380,7 +381,9 @@ jobs:
   lean-vm-formalization:
     needs: lean-vm-changes
     if: needs.lean-vm-changes.outputs.changed == 'true'
-    runs-on: ubuntu-latest
+    # On the self-hosted runner `h1` (a VM per job, one job at a time), except a pull request from a fork, which
+    # stays on GitHub's. The line is a convenience: a fork's pull request runs nothing before a maintainer approves.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'h1' || 'ubuntu-latest' }}
     # A build from a cold cache is several CPU-hours of kernel checks, on the runner's cores.
     timeout-minutes: 360
     defaults:
@@ -388,29 +391,26 @@ jobs:
         working-directory: formal/guest
     steps:
       - uses: actions/checkout@v4
-      # As for sphincs: only `main` saves, without Mathlib's build, which `lake exe cache get` fetches.
-      - name: Restore the Lake build
-        id: lake-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            formal/guest/.lake
-            !formal/guest/.lake/packages/mathlib/.lake
-            formal/snark/.lake/build
-            formal/zkvm/.lake/build
-            formal/isa/.lake/build
-            formal/common/.lake/build
-            formal/cost/.lake/build
-            formal/iop/.lake/build
-            formal/pcs/.lake/build
-            formal/fast_fields/.lake/build
-            formal/lean_xmss/.lake/build
-            formal/lean_sphincs/.lake/build
-            formal/lean_da/.lake/build
-            formal/executable/.lake
-          # The files derived from the guest are not committed, nor written yet: their sources stand in.
-          key: lake-lean-vm-${{ runner.os }}-${{ hashFiles('formal/guest/lean-toolchain', 'formal/guest/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/guest/**/*.lean', 'formal/executable/**/*.lean', 'formal/snark/**/*.lean', 'formal/zkvm/**/*.lean', 'formal/pcs/**/*.lean', 'formal/iop/**/*.lean', 'formal/cost/**/*.lean', 'formal/isa/**/*.lean', 'formal/common/**/*.lean', 'formal/fast_fields/**/*.lean', 'formal/lean_xmss/**/*.lean', 'formal/lean_sphincs/**/*.lean', 'formal/lean_da/**/*.lean', 'formal/guest/scripts/**', '!formal/guest/scripts/**/target/**', 'guests/**', 'crates/**', 'Cargo.lock') }}
-          restore-keys: lake-lean-vm-${{ runner.os }}-${{ hashFiles('formal/guest/lean-toolchain', 'formal/guest/lake-manifest.json', 'formal/*/lakefile.*') }}-
+      # The Lake builds stay on a disk of the self-hosted runner (`/cache`), as the last successful run of this job
+      # on `main` left them: GitHub's cache is too small to hold them. This job builds on a private copy of that
+      # disk, and the runner keeps the copy only of such a run. A toolchain or a manifest has builds of its own.
+      # A pull request from a fork runs on GitHub's runners, where it builds from nothing.
+      - name: Use the runner's Lake builds
+        if: runner.environment == 'self-hosted'
+        working-directory: ${{ github.workspace }}
+        env:
+          KEY: ${{ hashFiles('formal/guest/lean-toolchain', 'formal/guest/lake-manifest.json', 'formal/*/lakefile.*') }}
+        run: |
+          [ -d /cache ] || exit 0
+          sudo find /cache -mindepth 1 -maxdepth 1 ! -name "$KEY" ! -name lost+found -exec rm -rf {} +
+          for project in guest executable snark zkvm isa common cost iop pcs fast_fields lean_xmss lean_sphincs lean_da; do
+            sudo install -d -o "$(id -u)" -g "$(id -g)" "/cache/$KEY/$project"
+            mkdir -p "formal/$project/.lake"
+            sudo mount --bind "/cache/$KEY/$project" "formal/$project/.lake"
+          done
+          # Mathlib's archives, which `lake exe cache get` downloads once.
+          sudo install -d -o "$(id -u)" -g "$(id -g)" "/cache/$KEY/mathlib"
+          echo "MATHLIB_CACHE_DIR=/cache/$KEY/mathlib" >> "$GITHUB_ENV"
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/guest
@@ -455,38 +455,12 @@ jobs:
       # Each check's output is printed when all are done; any failure fails the step.
       - name: Regenerate, build and check (check-all.sh guest executable iop pcs snark zkvm vectors)
         working-directory: formal
-        run: CHECK_ALL_BUILT="$RUNNER_TEMP/leanvm-built" ./check-all.sh guest executable iop pcs snark zkvm vectors
-      - name: Whether leanVM's build completed
-        id: built
-        if: success() || failure()
-        run: test -e "$RUNNER_TEMP/leanvm-built" && echo "done=true" >> "$GITHUB_OUTPUT" || true
+        run: ./check-all.sh guest executable iop pcs snark zkvm vectors
       # The regeneration and the checks wrote only ignored files: they changed nothing committed (the
       # generated regions of hand-written files are current), and `formal/.gitignore` covers every file written.
       - name: The regeneration changed nothing committed
         run: |
           ! git status --porcelain --untracked-files=all | grep .
-      # Also when a check after the build failed, so a failing check does not leave the next runs cold; never from a
-      # build that did not complete (`CHECK_ALL_BUILT`).
-      - name: Save the Lake build
-        if: (success() || failure()) && github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && steps.built.outputs.done == 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            formal/guest/.lake
-            !formal/guest/.lake/packages/mathlib/.lake
-            formal/snark/.lake/build
-            formal/zkvm/.lake/build
-            formal/isa/.lake/build
-            formal/common/.lake/build
-            formal/cost/.lake/build
-            formal/iop/.lake/build
-            formal/pcs/.lake/build
-            formal/fast_fields/.lake/build
-            formal/lean_xmss/.lake/build
-            formal/lean_sphincs/.lake/build
-            formal/lean_da/.lake/build
-            formal/executable/.lake
-          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
       # A manual run also proves the node case end to end with the statement's guest prover, on the Rust's
       # aggregations (`guest-export --guest-diff`).
       - name: The guest prover's proof of a node is accepted (manual runs)

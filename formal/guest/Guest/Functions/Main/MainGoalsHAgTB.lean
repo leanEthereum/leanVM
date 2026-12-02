@@ -23,8 +23,8 @@ open LeanVM.Guest.Functions (CompleteAtDT CompleteAtDTB CompleteAtDTBR CompleteA
 
 @[expose] public section
 
-variable (fs : FnId → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement) (w : NodeWitness)
-variable {seed s w}
+variable (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
+variable {iv s w}
 
 /-- **`main`'s honest `aggregate_claims` call within `aggB`, by a tree of honest shape popping the batching's
 hints, every node exact.** -/
@@ -39,15 +39,15 @@ theorem mainGoalAgTBRE (cert : FnId → V → ℕ) (SB SK : FnId → ℕ)
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «aggregate_claims_loop2» + fs
           fn_idx% «aggregate_claims_loop2»))
     (hbs : TotalLe coreProgram fs fn_idx% «batch_sumcheck__L23» (fun _ => SB fn_idx% «batch_sumcheck__L23»))
-    {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVars) (hrel : NodeRelation bytecode seed s w)
-    (hl : GuestLimits s w) : (hm fs fp seed s w).nc ≠ 0 →
-      CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp seed s w)
-        [gen ^ (hm fs fp seed s w).nc, (hm fs fp seed s w).a394, (hm fs fp seed s w).a400,
-          (hm fs fp seed s w).a406, (hm fs fp seed s w).a417,
-          (hm fs fp seed s w).et * word 133823759239872512 0] (Returns [])
-        (fun rd t => (aggHonest (hm fs fp seed s w).nc t ∧
+    {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVars) (hrel : NodeRelation bytecode iv s w)
+    (hl : GuestLimits s w) : (hm fs fp iv s w).nc ≠ 0 →
+      CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
+        [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
+          (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
+          (hm fs fp iv s w).et * word 133823759239872512 0] (Returns [])
+        (fun rd t => (aggHonest (hm fs fp iv s w).nc t ∧
           t.pops coreProgram rd = Hints.batchPushes w.batchingHints) ∧ t.Every (ExactAt coreProgram rd))
-        (aggB fs SB SK (hm fs fp seed s w).nc) := by
+        (aggB fs SB SK (hm fs fp iv s w).nc) := by
   intro hnc
   have hnc' : w.children.length ≠ 0 := hnc
   have hne : w.children ≠ [] := fun h => hnc' (by rw [h, List.length_nil])
@@ -58,10 +58,10 @@ theorem mainGoalAgTBRE (cert : FnId → V → ℕ) (SB SK : FnId → ℕ)
     have hpt : s.deferredClaim.bytecodePoint.length = 23 := by rw [hrel.hasBytecodeShape, hlog]
     rw [(batch_out hb.2).1, aggOut, aggRun, bsRun_len] at hpt
     exact hpt
-  have hdst := mem_hLmain fs fp seed s w (i := 9) (by omega)
+  have hdst := mem_hLmain fs fp iv s w (i := 9) (by omega)
   simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at hdst
   have := aggregate_claims_completeAtTBRE fs cert SB SK h25 h26 h27 hbs
-    (m := w.children.length) (by omega) hl.children_le_sixteen (cs := hKids seed w)
+    (m := w.children.length) (by omega) hl.children_le_sixteen (cs := hKids iv w)
     (by rw [List.length_map]) hrl hb.2 (fun rd hM => hkids_words fs fp hbl hrel hM)
     (fun rd _ hM => hLmain_winTabs fs fp hM) (hLmain_tabsIn fs fp) hdst
   exact this.lowMono (by norm_num)

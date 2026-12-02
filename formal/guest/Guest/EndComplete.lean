@@ -45,11 +45,11 @@ limits, the caps agreeing, the budget's size within `2^30`, a consistent layout 
 statement's digest as its header `main` holds by a tree placed at `0`, of `N` words, loading from
 its own data or its header, within the budget's instruction counts. -/
 def MainComplete : Prop :=
-  ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w → b.size (work s w) ≤ 2 ^ 30 →
+  ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w → b.size (work s w) ≤ 2 ^ 30 →
     ∃ (N : ℕ) (L : Layout), LConsistent L ∧ (∀ q ∈ L, 2 ≤ q.1 ∧ q.1 + q.2.length ≤ N) ∧
       N ≤ 2 ^ 30 ∧ N ≤ b.words.eval (work s w) ∧
-      ∀ rd, LowDef (logMem N) rd → MemL rd L → rd 1 = some (hdrOf (statementDigest seed s)).1 →
-        rd g = some (hdrOf (statementDigest seed s)).2 →
+      ∀ rd, LowDef (logMem N) rd → MemL rd L → rd 1 = some (hdrOf (statementDigest iv s)).1 →
+        rd g = some (hdrOf (statementDigest iv s)).2 →
           ∃ t : Tree, t.name = fn_idx% «main» ∧ t.Valid coreProgram rd [] [] ∧ t.BufsOk coreProgram ∧
             t.Placed coreProgram fs cert (0, t.block fs coreProgram.loop) ∧ t.total fs = N ∧
             t.LoadsIn coreProgram fs cert (fun i => i < 2) (0, t.block fs coreProgram.loop) ∧
@@ -90,13 +90,13 @@ variable {fs H C cert cnt b}
 invariance. -/
 theorem honest_of_main (hm : MainComplete fs cert cnt b) (hk : KFactsAll fs H C cert)
     (hc : CntRetemp fs cnt) :
-    ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w → b.size (work s w) ≤ 2 ^ 30 →
+    ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w → b.size (work s w) ≤ 2 ^ 30 →
       ∃ (rd : Reader) (T : Tree), T.name = fn_idx% «main» ∧
-        HonestAt coreProgram fs H C (hdrOf (statementDigest seed s)) T cert rd [] [] ∧
+        HonestAt coreProgram fs H C (hdrOf (statementDigest iv s)) T cert rd [] [] ∧
         T.total fs ≤ b.words.eval (work s w) ∧ ∀ op, cnt T op ≤ (b.instrs op).eval (work s w) := by
-  intro seed s w hrel hlim hok hbs
-  obtain ⟨N, L, hcons, hin, hN, hNb, hrelL⟩ := hm seed s w hrel hlim hok hbs
-  set hdr := hdrOf (statementDigest seed s) with hhdr
+  intro iv s w hrel hlim hok hbs
+  obtain ⟨N, L, hcons, hin, hN, hNb, hrelL⟩ := hm iv s w hrel hlim hok hbs
+  set hdr := hdrOf (statementDigest iv s) with hhdr
   have h64 : logMem N < 64 := by have := logMem_le_maxLogMem hN; unfold maxLogMem at this; omega
   set M := imageOf (logMem N) L hdr with hM
   have hlow : LowDef (logMem N) M.read := fun i hi => by

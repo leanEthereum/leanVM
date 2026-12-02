@@ -169,9 +169,9 @@ instance : Parse NodeWitness where
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
     simp only [CostMachine.encode_nodeWitness, CostMachine.encode_prod, List.append_assoc]
 
-/-- A decoding: the seed, the statement, the witness. -/
+/-- A decoding: the IV, the statement, the witness. -/
 def parseDecoding : Array ℕ → ℕ → Option (Decoding × ℕ) :=
-  via (fun d : Decoding ↦ ((d.seed, d.statement), d.witness)) fun y ↦ ⟨y.1.1, y.1.2, y.2⟩
+  via (fun d : Decoding ↦ ((d.iv, d.statement), d.witness)) fun y ↦ ⟨y.1.1, y.1.2, y.2⟩
 
 instance : Parse Decoding where
   parse := parseDecoding

@@ -230,33 +230,36 @@ noncomputable def atomTmpsR (a : Atom) : List ℕ :=
     (fun _ _ t1 t2 _ => [t1.idx, t2.idx]) (fun _ _ => []) (fun _ _ _ _ => []) (fun _ _ => [])
     (fun _ => []) (fun t _ => [t.idx]) a
 
-/-- A block's temporaries' indices (`Stmt.tmpsList`), by the recursor. -/
+/-- A block's temporaries' indices (`Stmt.tmpsList`), by the recursors, `appR` for `++`. -/
 noncomputable def tmpsR (ss : List Stmt) : List ℕ :=
   Stmt.rec_1 (motive_1 := fun _ => List ℕ) (motive_2 := fun _ => List ℕ) (motive_3 := fun _ => List ℕ)
-    atomTmpsR (fun _ _ _ tz tn => tz ++ tn) (fun _ _ ta => ta) (fun _ _ _ => []) (fun _ _ _ => [])
-    (fun _ _ _ _ => []) (fun _ => []) [] (fun _ _ t ts => t ++ ts) [] (fun _ _ t ts => t ++ ts) ss
+    atomTmpsR (fun _ _ _ tz tn => appR tz tn) (fun _ _ ta => ta) (fun _ _ _ => []) (fun _ _ _ => [])
+    (fun _ _ _ _ => []) (fun _ => []) [] (fun _ _ t ts => appR t ts) [] (fun _ _ t ts => appR t ts) ss
 
 theorem tmpsR_eq (ss : List Stmt) : tmpsR ss = (Stmt.tmpsList ss).map V.idx :=
   Stmt.rec_1
     (motive_1 := fun s => Stmt.rec (motive_1 := fun _ => List ℕ) (motive_2 := fun _ => List ℕ)
-      (motive_3 := fun _ => List ℕ) atomTmpsR (fun _ _ _ tz tn => tz ++ tn) (fun _ _ ta => ta)
-      (fun _ _ _ => []) (fun _ _ _ => []) (fun _ _ _ _ => []) (fun _ => []) [] (fun _ _ t ts => t ++ ts)
-      [] (fun _ _ t ts => t ++ ts) s = (Stmt.tmps s).map V.idx)
+      (motive_3 := fun _ => List ℕ) atomTmpsR (fun _ _ _ tz tn => appR tz tn) (fun _ _ ta => ta)
+      (fun _ _ _ => []) (fun _ _ _ => []) (fun _ _ _ _ => []) (fun _ => []) [] (fun _ _ t ts => appR t ts)
+      [] (fun _ _ t ts => appR t ts) s = (Stmt.tmps s).map V.idx)
     (motive_2 := fun ss => tmpsR ss = (Stmt.tmpsList ss).map V.idx)
     (motive_3 := fun as => Stmt.rec_2 (motive_1 := fun _ => List ℕ) (motive_2 := fun _ => List ℕ)
-      (motive_3 := fun _ => List ℕ) atomTmpsR (fun _ _ _ tz tn => tz ++ tn) (fun _ _ ta => ta)
-      (fun _ _ _ => []) (fun _ _ _ => []) (fun _ _ _ _ => []) (fun _ => []) [] (fun _ _ t ts => t ++ ts)
-      [] (fun _ _ t ts => t ++ ts) as = (Stmt.tmpsArms as).map V.idx)
+      (motive_3 := fun _ => List ℕ) atomTmpsR (fun _ _ _ tz tn => appR tz tn) (fun _ _ ta => ta)
+      (fun _ _ _ => []) (fun _ _ _ => []) (fun _ _ _ _ => []) (fun _ => []) [] (fun _ _ t ts => appR t ts)
+      [] (fun _ _ t ts => appR t ts) as = (Stmt.tmpsArms as).map V.idx)
     (fun a => by cases a <;> rfl)
     (fun _ _ _ hz hn => by
-      simp only [Stmt.tmps, List.map_append]; exact congrArg₂ (· ++ ·) hz hn)
+      show appR _ _ = _
+      rw [appR_eq]; simp only [Stmt.tmps, List.map_append]; exact congrArg₂ (· ++ ·) hz hn)
     (fun _ _ ha => by simp only [Stmt.tmps]; exact ha)
     (fun _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ _ => rfl) (fun _ => rfl) rfl
     (fun _ _ hs hss => by
-      simp only [Stmt.tmpsList, List.map_append]; exact congrArg₂ (· ++ ·) hs hss)
+      show appR _ _ = _
+      rw [appR_eq]; simp only [Stmt.tmpsList, List.map_append]; exact congrArg₂ (· ++ ·) hs hss)
     rfl
     (fun _ _ ha has => by
-      simp only [Stmt.tmpsArms, List.map_append]; exact congrArg₂ (· ++ ·) ha has)
+      show appR _ _ = _
+      rw [appR_eq]; simp only [Stmt.tmpsArms, List.map_append]; exact congrArg₂ (· ++ ·) ha has)
     ss
 
 /-- The bit mask of indices. -/
@@ -290,8 +293,15 @@ theorem nodup_of_nodupBits : ∀ {l : List ℕ} {seen : ℕ}, nodupBits l seen =
         simp only [Nat.testBit_or, Bool.or_eq_false_iff] at this
         exact this.1
 
-/-- A value outside the mask `m`. -/
-def avoid (m : ℕ) (v : V) : Bool := !m.testBit v.idx
+/-- A value outside the mask `m` (`avoid_eq`), on the kernel's native operations. -/
+def avoid (m : ℕ) (v : V) : Bool := Nat.beq (Nat.land (Nat.shiftRight m v.idx) 1) 0
+
+theorem avoid_eq (m : ℕ) (v : V) : avoid m v = !m.testBit v.idx := by
+  have h1 : Nat.land (Nat.shiftRight m v.idx) 1 = (m >>> v.idx) % 2 := Nat.and_one_is_mod _
+  rw [avoid, h1, Nat.testBit_eq_decide_div_mod_eq, Nat.shiftRight_eq_div_pow]
+  rcases Nat.mod_two_eq_zero_or_one (m / 2 ^ v.idx) with h | h
+  · simp [h]
+  · simp [h]; rfl
 
 /-- A callee other than `main`. -/
 def notMain (g : FnId) : Bool := decide (g ≠ fn_idx% «main»)
@@ -349,9 +359,9 @@ theorem fresh_of_memF {tt : NTree ℕ} {j : ℕ} {fn : Fn} (h : memF tt j fn = t
     fun t h => testBit_natMask (ht ▸ List.mem_map_of_mem h)
   refine ⟨List.Nodup.of_map V.idx (ht ▸ (nodup_of_nodupBits hnd).1), fun t htm => ⟨fun hm => ?_, fun hm => ?_⟩⟩
   · have := hu t hm
-    simp [avoid, hin t htm] at this
+    simp [avoid_eq, hin t htm] at this
   · have := vsAll_mem _ hp t hm
-    simp [avoid, hin t htm] at this
+    simp [avoid_eq, hin t htm] at this
 
 section Program
 

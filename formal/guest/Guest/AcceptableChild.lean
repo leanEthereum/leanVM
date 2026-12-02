@@ -27,7 +27,7 @@ conditions, a stack log at least `20`, a proof stream of at most `STREAM_CAP = 8
 its openings agreeing in the guest program's Merkle caps at every query step of its verifier's run
 (`Limits.OpeningsAgree`, `AcceptableChild`).
 `GuestCompleteOnAcceptableChildren` is the guest program's completeness on nodes within the
-deployed limits whose children are acceptable, for every seed; `Child/Collision.lean` shows that
+deployed limits whose children are acceptable, for every iv; `Child/Collision.lean` shows that
 the children of a node `NodeRelation` admits are acceptable, or a child's proof exhibits a
 collision (`Child.acceptableChildren_or_collide`).
 -/
@@ -49,10 +49,10 @@ def childStreamCap : ℕ := guest_const% STREAM_CAP
 its `2^19` instructions, `crates/verifier`'s `layout.rs`). -/
 def minChildStackLog : ℕ := 20
 
-/-- The deferring verifier's initial state on a child's proof under the node's seed
+/-- The deferring verifier's initial state on a child's proof under the node's IV
 (`verifyDeferredWith`). -/
-def childVerifierStart (seed : Digest256) (child : Child) : VerifierProgramState :=
-  ⟨⟨keccakF1600 (seedInput seed (statementDigest seed child.statement)), [], none⟩,
+def childVerifierStart (iv : Digest256) (child : Child) : VerifierProgramState :=
+  ⟨⟨keccakF1600 (seedInput iv (statementDigest iv child.statement)), [], none⟩,
     child.proof.stream,
     child.proof.openings, []⟩
 
@@ -124,19 +124,19 @@ def queryStepsOf {α : Type} : VerifierProgram α → VerifierProgramState → L
 
 end Limits
 
-/-- **A child the guest program accepts** under the seed `seed`: what the guest program asks of
+/-- **A child the guest program accepts** under the IV `iv`: what the guest program asks of
 each child, `ChildrenProven`'s two conditions and the deployed ones:
 * its stack log is at least `20`: the guest program has one opening arm per stack log in
   `[20, 30]`; the verifier admits stack logs from `Whir.minLogStack`;
 * its proof stream is at most `STREAM_CAP = 8192` scalars;
 * its openings agree in the guest program's Merkle caps: at every query step of its deferring
-  verifier, run under the node's seed, the step's openings agree wherever they meet (one tree's
+  verifier, run under the node's IV, the step's openings agree wherever they meet (one tree's
   openings, the honest prover's, agree). -/
-structure AcceptableChild (bytecode : List K) (seed : Digest256) (child : Child) : Prop where
+structure AcceptableChild (bytecode : List K) (iv : Digest256) (child : Child) : Prop where
   /-- Its deferred claim has the bytecode's shape. -/
   deferredClaimShaped : child.statement.deferredClaim.HasBytecodeShape bytecode
   /-- The deferring verifier accepts its proof. -/
-  verifies : verifyDeferred bytecode seed (statementDigest seed child.statement) child.freshClaim
+  verifies : verifyDeferred bytecode iv (statementDigest iv child.statement) child.freshClaim
     child.proof = true
   /-- Its stack log is at least `20`. -/
   stackLogAtLeastMinimum : ∀ layout r, announcedLayoutAndRate bytecode child.proof.stream = some
@@ -146,8 +146,8 @@ structure AcceptableChild (bytecode : List K) (seed : Digest256) (child : Child)
   streamWithinCap : child.proof.stream.length ≤ Coverage.childStreamCap
   /-- Its openings agree in the guest program's Merkle caps. -/
   capsAgree : ∀ step ∈ Limits.queryStepsOf
-      (deferringVerifierProgram child.freshClaim bytecode (statementDigest seed child.statement))
-        (Coverage.childVerifierStart seed child),
+      (deferringVerifierProgram child.freshClaim bytecode (statementDigest iv child.statement))
+        (Coverage.childVerifierStart iv child),
     Limits.OpeningsAgree step.1 step.2
 
 namespace Completeness
@@ -155,18 +155,18 @@ namespace Completeness
 open Coverage
 
 /-- **Every node within the deployed limits has a valid execution of the leanISA guest program**:
-for every seed, statement and witness with `NodeRelation`, within the deployed limits
+for every iv, statement and witness with `NodeRelation`, within the deployed limits
 (`DeployedLimits`), every child one the guest program accepts (`AcceptableChild`: at one of its
 opening arms, its openings agreeing in the caps), there is a valid execution of the guest program
 on the statement's digest of committed size at most `2^30`. Proved by
 `LeanVM.Guest.Budget.guest_complete_on_acceptable_children`. -/
 abbrev GuestCompleteOnAcceptableChildren : Prop :=
-  ∀ (seed : Digest256) (statement : NodeStatement) (witness : NodeWitness),
-    NodeRelation (bytecodeWords guestProgram) seed statement witness →
+  ∀ (iv : Digest256) (statement : NodeStatement) (witness : NodeWitness),
+    NodeRelation (bytecodeWords guestProgram) iv statement witness →
     DeployedLimits statement witness →
-    (∀ child ∈ witness.children, AcceptableChild (bytecodeWords guestProgram) seed child) →
+    (∀ child ∈ witness.children, AcceptableChild (bytecodeWords guestProgram) iv child) →
     ∃ execution : Execution guestProgram,
-      ValidExecution guestProgram (PublicInput.ofDigest (statementDigest seed statement))
+      ValidExecution guestProgram (PublicInput.ofDigest (statementDigest iv statement))
         execution ∧
       execution.committedSize ≤ 2 ^ 30
 

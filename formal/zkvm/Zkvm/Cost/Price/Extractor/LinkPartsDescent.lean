@@ -15,7 +15,7 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 trace of the shape's levels (`TraceShaped`) is `Shaped` with rows of at most `2^ℓ_i` entries,
 which the words' shape (`WordsShaped`) gives.
 
-* `linkParts_desc`: `descTraceFC.price … ≤ 2^17·μ²·2^μ`;
+* `linkParts_desc`: `descTraceFC.price … ≤ 1740000·μ·2^μ`;
 * `linkParts_stack`: `stackAC.price μ v ≤ 2500·μ·2^μ`;
 * `linkParts_tables`: `hatTableC.price + derivConstsC.price ≤ 260325629`.
 -/
@@ -40,7 +40,7 @@ theorem linkParts_desc (μ ρ : ℕ) (words : List AV) (tr : WhirTrace) (h : Whi
           Pcs.Whir.Fast.derivConsts)
         (fun n d m a a₁ ↦ LeanVM.Ram.Extractor.finishFC.lam0.price Pcs.Prover.hatTable
           Pcs.Whir.Fast.derivConsts n d m a a₁ + Price.capture 2)
-        Pcs.Prover.hatTable μ ρ words tr 0 ≤ 2 ^ 17 * μ ^ 2 * 2 ^ μ + 0 :=
+        Pcs.Prover.hatTable μ ρ words tr 0 ≤ 1740000 * μ * 2 ^ μ + 0 :=
   descTraceF_total h _ words tr (shaped_of_traceShaped tr 0 ht) hw
 
 theorem linkParts_stack (μ ρ : ℕ) (v : AV) (h : Whir.Admissible μ ρ) :

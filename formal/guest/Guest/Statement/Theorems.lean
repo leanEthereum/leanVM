@@ -18,10 +18,10 @@ namespace Guest.Statement
 /-- **The end theorems of the guest program**, for the guest decoder program, a cost-machine program
 (`cost/Cost/Statement/Machine.lean`), named at every use. -/
 structure Theorems (guestWitnessDecoder : LeanVM.CostMachine.Program) : Prop where
-  /-- Every valid execution of the guest program decodes, by the decoder program, to a seed, a
+  /-- Every valid execution of the guest program decodes, by the decoder program, to an IV, a
   statement whose digest is the public input, and a witness holding it (`LeanVmGuest.lean`). -/
   guestKnowledgeSoundness : LeanVM.Node.GuestKnowledgeSoundness guestWitnessDecoder
-  /-- A statement's digest binds the seed and the statement, up to a Keccak-256 collision
+  /-- A statement's digest binds the IV and the statement, up to a Keccak-256 collision
   (`LeanVmGuest.lean`). -/
   statementDigestBinds : LeanVM.Node.StatementDigestBinds
   /-- The executor runs the guest program to a valid execution on every node within the deployed

@@ -68,15 +68,15 @@ rarely is a projection of an earlier state (`out`, `sites`, `may`, `must` change
 statement, and forcing the bitsets would copy them). -/
 def forceS (st : St) : St :=
   St.casesOn (motive := fun _ ↦ St) st fun pc out sites sc tbl may must bad chain tail fas fasOut ↦
-  Scope.casesOn (motive := fun _ ↦ St) sc fun fp avail loads fa ↦
+  Scope.casesOn (motive := fun _ ↦ St) sc fun fp avail loads fa bnd ↦
   nseqK pc fun pc ↦
-  nseqK fp fun fp ↦ tseqK avail fun avail ↦ tseqK loads fun loads ↦ tseqK fa fun fa ↦
+  nseqK fp fun fp ↦ tseqK avail fun avail ↦ tseqK loads fun loads ↦ tseqK fa fun fa ↦ tseqK bnd fun bnd ↦
   lseqK tbl fun tbl ↦ nseqK bad fun bad ↦
   lseqK chain fun chain ↦ bseqK tail fun tail ↦ lseqK fas fun fas ↦ lseqK fasOut fun fasOut ↦
-  ⟨pc, out, sites, ⟨fp, avail, loads, fa⟩, tbl, may, must, bad, chain, tail, fas, fasOut⟩
+  ⟨pc, out, sites, ⟨fp, avail, loads, fa, bnd⟩, tbl, may, must, bad, chain, tail, fas, fasOut⟩
 
 theorem forceS_eq (st : St) : forceS st = st := by
-  obtain ⟨pc, out, sites, ⟨fp, avail, loads, fa⟩, tbl, may, must, bad, chain, tail, fas, fasOut⟩ := st
+  obtain ⟨pc, out, sites, ⟨fp, avail, loads, fa, bnd⟩, tbl, may, must, bad, chain, tail, fas, fasOut⟩ := st
   simp only [forceS, nseqK_eq, bseqK_eq, lseqK_eq, tseqK_eq]
 
 /-! ## The statements -/
@@ -135,7 +135,7 @@ noncomputable def matchHead (X : Ctx) (cl : Core.V → ℕ) (x : Core.V) (arms :
               (match st1.chain with
                 | [jn, fp, one, tJ, xc, nf] =>
                     some (jn, fp, one, tJ,
-                      need (selOk X st1.sc xc arms.length s.sel) 46 (need s.pre.isEmpty 47
+                      need (selBase X st1.sc xc arms.length s.sel) 46 (need s.pre.isEmpty 47
                         (need (Nat.beq (cl x) xc && Nat.beq s.tbl nf) 43 { st1 with chain := [] })))
                 | _ => none)
             else
@@ -143,7 +143,7 @@ noncomputable def matchHead (X : Ctx) (cl : Core.V → ℕ) (x : Core.V) (arms :
                 | jn :: en :: fp :: one :: _, tJ :: _ =>
                     some (jn, fp, one, tJ, put (.jump one en fp) (put (.slot (cl x) s.tbl en)
                       (put (.set jn (.pc tJ))
-                        (need (selOk X st1.sc (cl x) arms.length s.sel) 46
+                        (need (selOk X st1.sc st1.pc (cl x) arms.length s.sel) 46
                           (need (fpOk X st1.sc fp && holds st1.sc one 1 && st1.chain.isEmpty) 40 st1)))))
                 | _, _ => none)
 
@@ -172,8 +172,10 @@ noncomputable def sCall (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (f : FnId)
       | (s, st0) =>
         match s.cells, plumbsS X s.pre st0 with
         | nfp :: en :: one :: _, st1 =>
-            emitCall (Nat.land s.form 1) f nfp en one (cellsOfK cl args) (cellsOfK cl rets)
-              (need (holds st1.sc one 1 && loopOk X f s.form) 52 st1)
+            filePost (Nat.add 2 args.length) (cellsOfK cl rets) (postOf X f)
+              (emitCall (Nat.land s.form 1) f nfp en one (cellsOfK cl args) (cellsOfK cl rets)
+                (need (holds st1.sc one 1 && loopOk X f s.form &&
+                  semCallOk X st1.sc st1.pc (some one) none f (cellsOfK cl args)) 52 st1))
         | _, st1 => push (.fail 50) st1
 
 /-- `emitS` at `.callIf`. -/
@@ -184,11 +186,14 @@ noncomputable def sCallIf (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (c : Cor
         | true, nfp :: en :: _, st1 =>
             bif Nat.beq (Nat.land s.form 2) 2 then
               { emitCall s.form f nfp en (cl c) (cellsOfK cl args) []
-                  (need (!X.main && loopOk X f s.form) 62 st1) with
+                  (need (!X.main && loopOk X f s.form &&
+                    semCallOk X st1.sc st1.pc (some (cl c)) none f (cellsOfK cl args)) 62 st1) with
                 tail := true }
-            else emitCall s.form f nfp en (cl c) (cellsOfK cl args) [] (need (loopOk X f s.form) 63 st1)
+            else emitCall s.form f nfp en (cl c) (cellsOfK cl args) [] (need (loopOk X f s.form &&
+              semCallOk X st1.sc st1.pc (some (cl c)) none f (cellsOfK cl args)) 63 st1)
         | false, scale :: nfp :: en :: fpc :: _, st1 =>
-            { emitTail X fs f s.mid scale nfp en fpc (cl c) (cellsOfK cl args) (need (!X.main) 62 st1) with
+            { emitTail X fs f s.mid scale nfp en fpc (cl c) (cellsOfK cl args)
+              (need (!X.main && semCallOk X st1.sc st1.pc (some (cl c)) none f (cellsOfK cl args)) 62 st1) with
               tail := true }
         | _, _, st1 => push (.fail 61) st1
 
@@ -199,7 +204,8 @@ noncomputable def sDispatch (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (x : C
         match s.cells, s.tgts, plumbsS X s.pre st0 with
         | nfp :: jn :: en :: one :: _, tJ :: _, st1 =>
             emitDispatch (cl x) fs' s.tbl nfp jn en one tJ (cellsOfK cl args) (cellsOfK cl rets)
-              (need (selOk X st1.sc (cl x) fs'.length s.sel && noLoops X fs') 73 st1)
+              (need (selOk X st1.sc st1.pc (cl x) fs'.length s.sel && noLoops X fs' &&
+                semDispOk X st1.sc st1.pc (cl x) (cellsOfK cl args) 0 fs') 73 st1)
         | _, _, st1 => push (.fail 72) st1
 
 /-- `emitS` at `.ret`. -/
@@ -212,7 +218,8 @@ noncomputable def sRet (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (vs : List 
             put (.jump one d one) (put (.set d .halt) (need (holds st1.sc one 1) 80 st1))
         | true, _, st1 => push (.fail 81) st1
         | false, _, st1 =>
-            match plumbs X s.mid (retCopies (cell0 s) (Nat.add 2 np) (cellsOfK cl vs) st1) with
+            match plumbs X s.mid (retCopies (cell0 s) (Nat.add 2 np) (cellsOfK cl vs)
+                (need (postOk X st1.sc np (cellsOfK cl vs)) 84 st1)) with
             | st2 => put (.jump (cell0 s) 0 1) (need (holds st2.sc (cell0 s) 1) 82 st2)
 
 /-- `emitArms`'s step at arm `j`, the arm walked by `ra`, the next arms by `ras`. -/
@@ -254,7 +261,8 @@ noncomputable def atMul (X : Ctx) (cl : Core.V → ℕ) (s : Site) (d : Core.V) 
 /-- `emitAtom` at `.copy`. -/
 noncomputable def atCopy (X : Ctx) (cl : Core.V → ℕ) (s : Site) (d : Core.V) (s' : Core.V) (st : St) : St :=
       bif Nat.beq (cl d) (cl s') then st
-      else put (.mul (cl s') (cell0 s) (cl d)) (need (holds st.sc (cell0 s) 1) 13 st)
+      else copyBnd (cl d) (cl s')
+        (put (.mul (cl s') (cell0 s) (cl d)) (need (holds st.sc (cell0 s) 1) 13 st))
 
 /-- `emitAtom` at `.load`. -/
 noncomputable def atLoad (X : Ctx) (cl : Core.V → ℕ) (s : Site) (d : Core.V) (p : Core.V) (off : ℕ) (st : St) : St :=
@@ -278,10 +286,11 @@ noncomputable def atAssertNe (X : Ctx) (cl : Core.V → ℕ) (s : Site) (x : Cor
 
 /-- `emitAtom` at `.rangeCheck`. -/
 noncomputable def atRangeCheck (X : Ctx) (cl : Core.V → ℕ) (s : Site) (x : Core.V) (y : Core.V) (t1 : Core.V) (t2 : Core.V) (k : Core.V) (st : St) : St :=
-      setAvail (cl t2) (.mul (cl y) (cl x) (cl k))
-        (put (.deref (cl y) 0 (cl t2) .cell)
-          (put (.mul (cl y) (cl x) (cl k))
-            (put (.deref (cl x) 0 (cl t1) .cell) st)))
+      fileRange X (cl x) (cl k)
+        (setAvail (cl t2) (.mul (cl y) (cl x) (cl k))
+          (put (.deref (cl y) 0 (cl t2) .cell)
+            (put (.mul (cl y) (cl x) (cl k))
+              (put (.deref (cl x) 0 (cl t1) .cell) st))))
 
 /-- `emitAtom` at `.assertInK`. -/
 noncomputable def atAssertInK (X : Ctx) (cl : Core.V → ℕ) (s : Site) (a : Core.V) (b : Core.V) (st : St) : St :=

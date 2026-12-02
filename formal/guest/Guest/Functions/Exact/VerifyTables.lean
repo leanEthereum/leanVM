@@ -88,7 +88,7 @@ theorem CompleteAtDTBR.monoVM {k : ℕ} {f : FnId} {Lin : Main.Layout} {args : L
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- **`verify_tables` on the honest child, within `vtMax` by a tree within its weights popping its group order and
 its round count, exact at every node**, given its own computed hints exact. -/

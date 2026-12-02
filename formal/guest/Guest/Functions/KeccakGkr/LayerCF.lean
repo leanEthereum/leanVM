@@ -130,9 +130,7 @@ theorem tail_kernel {first : ℕ} (hf : first < 2) :
     tV first < tW first ∧ layOff first + 1168 < tW first ∧ tW first < topV (tW first) ∧
     (List.range 25).all (fun j ↦ decide (laneW (layOff first) j < tW first)) = true := by
   interval_cases first
-  all_goals exact ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel⟩
+  all_goals decide +kernel
 
 /-- The squeeze of `β`: after the capacity of the last position round, `t`'s three words. -/
 def tailSq (o : ℕ) (σ : Val) : E × Fs :=

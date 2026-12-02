@@ -77,11 +77,11 @@ abbrev ginvW : E := word 9223372036854775821 0
 coordinates and the value. -/
 abbrev deferStmtCells : ℕ := 24
 
-/-- The bytes `statement_digest` hashes: the header cells (the seed, the two claim lists' digests,
+/-- The bytes `statement_digest` hashes: the header cells (the IV, the two claim lists' digests,
 the DA digest), then the deferred cells, two limbs each. -/
 def stmtBytes (hdr defer : List E) : List UInt8 := cellsBytes hdr ++ defer.flatMap E.toBytes
 
-/-- **`statement_digest(seed_0, seed_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer)`**: the 24
+/-- **`statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer)`**: the 24
 deferred cells at `defer`; the function returns the two cells of the Keccak-256 digest of the
 header cells and the deferred cells. -/
 def MeaningStatementDigest (rd : Reader) : List E → List E → Prop

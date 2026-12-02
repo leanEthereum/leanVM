@@ -8,8 +8,7 @@ module
 
 public import Guest.BytecodeLevel.Cells
 public import Guest.BytecodeLevel.Static
-public import Guest.BytecodeLevel.Shared
-public import Guest.BytecodeLevel.ShareLink
+public import Guest.BytecodeLevel.ShareOk
 public import Guest.BytecodeLevel.CplAll
 public import Guest.BytecodeLevel.CplPath
 public import Guest.SoundBase
@@ -32,10 +31,8 @@ open LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section
 
-/-- **Function `j`'s sharing facts**, from its check; its tail call's arguments from its
-completeness (`CplOk.last`). -/
-theorem shareOk_of {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : ShareOk j :=
-  shareOk_of_checked (Shared.all j h1 h2) (tailArgs_of_lastOkC (cplOk_all j h1 h2).last)
+/-- **Function `j`'s sharing facts**: the verified emitter's (`Emit.shareOk_all`). -/
+theorem shareOk_of {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : ShareOk j := Emit.shareOk_all j h1 h2
 
 /-- **The sharing check's facts of function `f`'s index.** -/
 theorem fnStatic_of {f : FnId} {j : ℕ} (hj : idxOf f = some j) : FnStatic j := by

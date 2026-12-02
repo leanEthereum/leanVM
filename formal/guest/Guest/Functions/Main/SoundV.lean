@@ -54,8 +54,8 @@ def main_sound_V (bytecode : List K) (piOf : Reader → Val → FrameMap → Pro
     UnfoldsV rd C V → CallRel.Le C (coreProgram.Rel rd) → ∀ (D : Digest256) (σ : Val),
       LoadHolds rd 1 0 (digestHalves D).1 → LoadHolds rd 1 1 (digestHalves D).2 →
       Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = []) →
-        statementDigest (decSeed σ) (decStmt σ rd) = D ∧
-          NodeRelation bytecode (decSeed σ) (decStmt σ rd) (decWitV σ rd V piOf)
+        statementDigest (decIv σ) (decStmt σ rd) = D ∧
+          NodeRelation bytecode (decIv σ) (decStmt σ rd) (decWitV σ rd V piOf)
 
 /-- **`main` is sound, its witness decoded from the frame map**, given `verify_sub`'s statement
 with its proof named. -/

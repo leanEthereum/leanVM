@@ -72,17 +72,17 @@ structure LayerShape (l : Nat) : Prop where
   digest : 1372 ≤ sLayerBase l
 
 theorem layerShape_zero : LayerShape 0 :=
-  ⟨numBelow_of_all (by decide +kernel), numBelow_of_all (by decide +kernel), by decide +kernel,
+  ⟨numBelow_of_nb (by decide +kernel), numBelow_of_nb (by decide +kernel), by decide +kernel,
     by decide +kernel, by decide +kernel, fun _ => ⟨1379, by decide, rfl⟩, ⟨1381, by decide, rfl⟩,
     ⟨5248, by decide, rfl⟩, by decide, by decide, by decide⟩
 
 theorem layerShape_one : LayerShape 1 :=
-  ⟨numBelow_of_all (by decide +kernel), numBelow_of_all (by decide +kernel), by decide +kernel,
+  ⟨numBelow_of_nb (by decide +kernel), numBelow_of_nb (by decide +kernel), by decide +kernel,
     by decide +kernel, by decide +kernel, fun _ => ⟨5404, by decide, rfl⟩, ⟨5406, by decide, rfl⟩,
     ⟨(sLayerB.2.2).idx, by decide +kernel, by decide +kernel⟩, by decide, by decide, by decide⟩
 
 theorem layerShape_two : LayerShape 2 :=
-  ⟨numBelow_of_all (by decide +kernel), numBelow_of_all (by decide +kernel), by decide +kernel,
+  ⟨numBelow_of_nb (by decide +kernel), numBelow_of_nb (by decide +kernel), by decide +kernel,
     by decide +kernel, by decide +kernel, fun h => absurd h (by simp [sAcOf]), ⟨5560, by decide, rfl⟩,
     ⟨(sLayerM.2.2).idx, by decide +kernel, by decide +kernel⟩, by decide, by decide, by decide⟩
 

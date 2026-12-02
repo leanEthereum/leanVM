@@ -1710,7 +1710,7 @@ theorem entry_fitB {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : Mod
     -- the argument's cell, a precondition of the callee
     have hpc := hGpb (q, d) hqd
     simp only [hqb, Bool.false_or] at hpc
-    obtain ⟨c', hc', hbeq⟩ := List.any_eq_true.mp hpc
+    obtain ⟨c', hc', hbeq⟩ := cellIn_mem hpc
     rw [CCell.beq_eq hbeq] at hc'
     have hWc := hW _ (hrpre _ hc')
     have hsa : slotW (args.map σ ++ gargsW Cf.H σ f args) (q - 2) = σ (V.n a) := by
@@ -1747,7 +1747,7 @@ theorem entry_fitB {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : Mod
     · obtain ⟨hmS, hc⟩ := Bool.and_eq_true_iff.mp hc
       split at hc
       · rename_i c hmc
-        obtain ⟨c', hc', hbeq⟩ := List.any_eq_true.mp hc
+        obtain ⟨c', hc', hbeq⟩ := cellIn_mem hc
         rw [CCell.beq_eq hbeq] at hc'
         exact slot_hw hmc (hSG hmS) (hW _ (hrpre c hc'))
       · cases hc
@@ -1761,7 +1761,7 @@ theorem entry_fitB {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : Mod
         obtain ⟨hpb, hko⟩ := hpp
         have h2 : 2 ≤ q := by
           simp only [hpSlot, Bool.and_eq_true, decide_eq_true_eq] at hsl; exact hsl.1.1.1
-        obtain ⟨c', hc', hbeq⟩ := List.any_eq_true.mp hcl
+        obtain ⟨c', hc', hbeq⟩ := cellIn_mem hcl
         rw [CCell.beq_eq hbeq] at hc'
         rw [hpOf_spec hqd]
         refine hp_hw (s := s') hκ hf'.agree hu h2 (hSG (monoS_fr hsl)) (hW _ (hrpre _ hc')) fun w hw ↦ ?_
@@ -1813,7 +1813,7 @@ theorem entry_fitB {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : Mod
       · split at h
         · rename_i c l hmc hl
           exact pts_slot hmc hl (hSG hmS) fun p hp ↦ by
-            obtain ⟨c', hc', hbeq⟩ := List.any_eq_true.mp (List.all_eq_true.mp h p hp)
+            obtain ⟨c', hc', hbeq⟩ := cellIn_mem (List.all_eq_true.mp h p hp)
             rw [← CCell.beq_eq hbeq]
             exact hW _ (hrpre c' hc')
         · cases h

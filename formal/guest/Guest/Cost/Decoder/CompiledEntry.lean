@@ -41,7 +41,7 @@ def decodeSitesD (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {
     (L : MemoryImage κ) (S : ℕ) : Dict × Node.Decoding :=
   let d := replayR dl₀ prog L Fast.genPows S (tablesR d κ prog) Registers.initial
   let T := cellTabs
-  (d, ⟨decSeedR T d L, decStmtR T d L dl₀, decWitR T Fast.whirTabs d L dl₀⟩)
+  (d, ⟨decIvR T d L, decStmtR T d L dl₀, decWitR T Fast.whirTabs d L dl₀⟩)
 
 theorem decodeSitesD_snd (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ}
     (L : MemoryImage κ) (S : ℕ) : (decodeSitesD d dl₀ prog L S).2 = decodeSites d dl₀ prog L S :=

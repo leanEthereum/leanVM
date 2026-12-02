@@ -2,7 +2,7 @@
   Guest.Memory.StaticCut
 
   A family's check of a guest function from its walk's result, the walk cut into ranges
-  (`StaticRun`): the steps of either family (`chkS`, `chkV`).
+  (`StaticRun`): the steps of either family (`chkS`, `chkV`), and a body at an arm for the kernel (`selLR`).
 -/
 
 module
@@ -15,6 +15,64 @@ namespace LeanVM.Guest.Memory
 open LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
+
+/-! ### A block at an arm, for the kernel -/
+
+/-- `selS`, with `selLR`'s blocks. -/
+noncomputable def selSR (x r : ℕ) : Stmt → List Stmt :=
+  Stmt.rec (motive_1 := fun _ ↦ List Stmt) (motive_2 := fun _ ↦ List Stmt) (motive_3 := fun _ ↦ List (List Stmt))
+    (fun a ↦ [.atom a]) (fun c _ _ rz rn ↦ [.ite c rz rn])
+    (fun y _ ra ↦ bif selIs x y && Nat.blt r ra.length then ra.getD r [] else [.match_ y ra])
+    (fun f args rets ↦ [.call f args rets]) (fun c f args ↦ [.callIf c f args])
+    (fun y fs args rets ↦ bif selIs x y && Nat.blt r fs.length then [.call (fs.getD r 0) args rets]
+      else [.dispatch y fs args rets])
+    (fun vs ↦ [.ret vs]) [] (fun _ _ a b ↦ List.rec b (fun h _ t ↦ h :: t) a) [] (fun _ _ a b ↦ a :: b)
+
+/-- **A block at arm `r`** (`selL`), its statements' blocks joined on the list recursor, for the kernel: `++` takes
+several steps of its `brecOn` per statement (`selLR_eq`). -/
+noncomputable def selLR (x r : ℕ) : List Stmt → List Stmt :=
+  Stmt.rec_1 (motive_1 := fun _ ↦ List Stmt) (motive_2 := fun _ ↦ List Stmt) (motive_3 := fun _ ↦ List (List Stmt))
+    (fun a ↦ [.atom a]) (fun c _ _ rz rn ↦ [.ite c rz rn])
+    (fun y _ ra ↦ bif selIs x y && Nat.blt r ra.length then ra.getD r [] else [.match_ y ra])
+    (fun f args rets ↦ [.call f args rets]) (fun c f args ↦ [.callIf c f args])
+    (fun y fs args rets ↦ bif selIs x y && Nat.blt r fs.length then [.call (fs.getD r 0) args rets]
+      else [.dispatch y fs args rets])
+    (fun vs ↦ [.ret vs]) [] (fun _ _ a b ↦ List.rec b (fun h _ t ↦ h :: t) a) [] (fun _ _ a b ↦ a :: b)
+
+/-- `selA`, with `selLR`'s blocks. -/
+noncomputable def selAR (x r : ℕ) : List (List Stmt) → List (List Stmt) :=
+  Stmt.rec_2 (motive_1 := fun _ ↦ List Stmt) (motive_2 := fun _ ↦ List Stmt) (motive_3 := fun _ ↦ List (List Stmt))
+    (fun a ↦ [.atom a]) (fun c _ _ rz rn ↦ [.ite c rz rn])
+    (fun y _ ra ↦ bif selIs x y && Nat.blt r ra.length then ra.getD r [] else [.match_ y ra])
+    (fun f args rets ↦ [.call f args rets]) (fun c f args ↦ [.callIf c f args])
+    (fun y fs args rets ↦ bif selIs x y && Nat.blt r fs.length then [.call (fs.getD r 0) args rets]
+      else [.dispatch y fs args rets])
+    (fun vs ↦ [.ret vs]) [] (fun _ _ a b ↦ List.rec b (fun h _ t ↦ h :: t) a) [] (fun _ _ a b ↦ a :: b)
+
+theorem selLR_eq (x r : ℕ) (l : List Stmt) : selLR x r l = selL x r l :=
+  Stmt.rec_1 (motive_1 := fun s ↦ selSR x r s = selS x r s) (motive_2 := fun l ↦ selLR x r l = selL x r l)
+    (motive_3 := fun as ↦ selAR x r as = selA x r as)
+    (fun _ ↦ rfl)
+    (fun c z n hz hn ↦ by
+      show [Stmt.ite c (selLR x r z) (selLR x r n)] = [Stmt.ite c (selL x r z) (selL x r n)]
+      rw [hz, hn])
+    (fun y arms ha ↦ by
+      show (bif selIs x y && Nat.blt r (selAR x r arms).length then (selAR x r arms).getD r []
+        else [.match_ y (selAR x r arms)]) = (bif selIs x y && Nat.blt r (selA x r arms).length
+          then (selA x r arms).getD r [] else [.match_ y (selA x r arms)])
+      rw [ha])
+    (fun _ _ _ ↦ rfl) (fun _ _ _ ↦ rfl) (fun _ _ _ _ ↦ rfl) (fun _ ↦ rfl) rfl
+    (fun s ss hs hss ↦ by
+      show (List.rec (selLR x r ss) (fun h _ t ↦ h :: t) (selSR x r s) : List Stmt) = selS x r s ++ selL x r ss
+      rw [hs, hss]
+      induction selS x r s with
+      | nil => rfl
+      | cons h t ih => exact congrArg (h :: ·) ih)
+    rfl
+    (fun a as ha has ↦ by
+      show selLR x r a :: selAR x r as = selL x r a :: selA x r as
+      rw [ha, has])
+    l
 
 /-- The step of function `j`'s check in a scalar family (`chkS`). -/
 noncomputable def stepS (α : Bool) (cert : ℕ → Cert) (om : ℕ → ℕ) (j : ℕ) (fn : Fn) :

@@ -132,8 +132,7 @@ def srcVal (σ : Val) : Option V → E
   | some v => σ v
   | none => 0
 
-/-- Some `XOR` into `x` of operands passing `f`: a membership test, so a check of a sublist is a
-check of the list (`addWith_sub`). -/
+/-- Some `XOR` into `x` of operands passing `f`. -/
 def addWith (atoms : List Atom) (x : V) (f : V → V → Bool) : Bool :=
   atoms.any fun a => match a with
     | .add d p q => decide (d = x) && f p q
@@ -201,44 +200,6 @@ theorem rateOk_sound {atoms : List Atom} {x : V} {y src : Option V} {lo hi : ℕ
       rcases h with ⟨rfl, he⟩ | ⟨rfl, he⟩
       · rw [hx, evalP_sound he hat, srcVal]
       · rw [hx, evalP_sound he hat, srcVal, add_comm]
-
-/-! ## Checks of a sublist
-
-Every check above is a membership test, so it holds of a list when it holds of a sublist: a window
-of the checks searches a slice of the atoms. -/
-
-theorem any_sub {l l' : List Atom} (hs : ∀ a ∈ l, a ∈ l') {p : Atom → Bool} (h : l.any p = true) :
-    l'.any p = true := by
-  obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp h
-  exact List.any_eq_true.mpr ⟨a, hs a ha, hp⟩
-
-theorem addWith_sub {l l' : List Atom} (hs : ∀ a ∈ l, a ∈ l') {x : V} {f f' : V → V → Bool}
-    (hf : ∀ p q, f p q = true → f' p q = true) (h : addWith l x f = true) :
-    addWith l' x f' = true := by
-  obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp h
-  refine List.any_eq_true.mpr ⟨a, hs a ha, ?_⟩
-  cases a <;> simp only [Bool.false_eq_true, Bool.and_eq_true] at hp ⊢
-  exact ⟨hp.1, hf _ _ hp.2⟩
-
-theorem evalP_sub {l l' : List Atom} (hs : ∀ a ∈ l, a ∈ l') {x : V} {src : Option V} {lo hi : ℕ}
-    (h : evalP l x src lo hi = true) : evalP l' x src lo hi = true := by
-  cases src with
-  | none => exact any_sub hs h
-  | some v =>
-    simp only [evalP, Bool.or_eq_true] at h ⊢
-    refine h.imp id (addWith_sub hs fun p q hpq => ?_)
-    simp only [Bool.or_eq_true, Bool.and_eq_true] at hpq ⊢
-    exact hpq.imp (fun h => ⟨h.1, any_sub hs h.2⟩) (fun h => ⟨h.1, any_sub hs h.2⟩)
-
-theorem rateOk_sub {l l' : List Atom} (hs : ∀ a ∈ l, a ∈ l') {x : V} {y src : Option V}
-    {lo hi : ℕ} (h : rateOk l x y src lo hi = true) : rateOk l' x y src lo hi = true := by
-  cases y with
-  | none => exact evalP_sub hs h
-  | some y =>
-    simp only [rateOk, Bool.or_eq_true, Bool.and_eq_true] at h ⊢
-    refine h.imp (fun h => ⟨h.1, h.2.imp id (any_sub hs)⟩) (addWith_sub hs fun p q hpq => ?_)
-    simp only [Bool.or_eq_true, Bool.and_eq_true] at hpq ⊢
-    exact hpq.imp (fun h => ⟨h.1, evalP_sub hs h.2⟩) (fun h => ⟨h.1, evalP_sub hs h.2⟩)
 
 /-! ## The padding constants -/
 
@@ -375,22 +336,6 @@ noncomputable def check (atoms : List Atom) : Bool :=
   s.shapeOk && (List.range s.nb).all fun k =>
     s.blockOk atoms k && (List.range 9).all (s.rateAt atoms k) &&
       (List.range 4).all fun j => s.capAt atoms k (9 + j)
-
-theorem blockOk_sub {l l' : List Atom} (hs : ∀ a ∈ l, a ∈ l') {k : ℕ} (h : s.blockOk l k = true) :
-    s.blockOk l' k = true := by
-  simp only [blockOk, Bool.and_eq_true] at h ⊢
-  exact ⟨h.1, any_sub hs h.2⟩
-
-theorem rateAt_sub {l l' : List Atom} (hs : ∀ a ∈ l, a ∈ l') {k c : ℕ} (h : s.rateAt l k c = true) :
-    s.rateAt l' k c = true :=
-  rateOk_sub hs h
-
-theorem capAt_sub {l l' : List Atom} (hs : ∀ a ∈ l, a ∈ l') {k c : ℕ} (h : s.capAt l k c = true) :
-    s.capAt l' k c = true := by
-  unfold capAt at h ⊢
-  split at h
-  · exact any_sub hs h
-  · exact h
 
 /-- The message's values. -/
 def vals (σ : Val) : List E := s.msg.map (srcVal σ)

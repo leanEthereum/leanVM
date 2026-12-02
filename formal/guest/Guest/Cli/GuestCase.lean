@@ -143,7 +143,7 @@ def daR : R (Option (DaClaim × LeanVM.Da.MatrixWitness)) := do
 /-- A case. -/
 structure Case where
   name : String
-  seed : Digest256
+  iv : Digest256
   logMemory : Nat
   publicInput : List E
   statement : NodeStatement
@@ -153,7 +153,7 @@ structure Case where
 def caseR : R Case := do
   expect "leanvm-guest-diff"; expect "5"
   expect "case"; let name ← tok
-  expect "seed"; let seed ← digestR
+  expect "iv"; let iv ← digestR
   expect "log_memory"; let logMemory ← nat
   expect "public_input"; let publicInput ← many eR
   expect "statement"; let statement ← statementR
@@ -178,7 +178,7 @@ def caseR : R Case := do
     let n ← tok
     return (n, ← many (many eR))
   expect "end"
-  return ⟨name, seed, logMemory, publicInput, statement, ⟨children, xmss, sphincs, da, hints⟩, streams⟩
+  return ⟨name, iv, logMemory, publicInput, statement, ⟨children, xmss, sphincs, da, hints⟩, streams⟩
 
 def readCase (path : System.FilePath) : IO Case := do
   let text ← IO.FS.readFile path

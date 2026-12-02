@@ -96,7 +96,7 @@ theorem presIn_all {G : Mode.Sig} {na : ℕ} {cs : List CCell} {alt : Mode.Mono 
       simp only [Bool.and_eq_true] at hb
       refine ⟨?_, presIn_all cur' ms (fun x hx ↦ hc x (List.mem_cons_of_mem _ hx)) h⟩
       simp only [hb.1, Bool.true_and, Bool.or_eq_true]
-      exact Or.inl (List.any_eq_true.mpr ⟨c', hc c' List.mem_cons_self, hb.2⟩)
+      exact Or.inl ((cellIn_eq _ _).symm ▸ List.any_eq_true.mpr ⟨c', hc c' List.mem_cons_self, hb.2⟩)
 
 /-- **`fitB`'s conjuncts**, by name. -/
 structure FitB (G : Mode.Sig) (h : HSig) (na nr : ℕ) : Prop where

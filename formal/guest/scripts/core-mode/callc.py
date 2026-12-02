@@ -1118,7 +1118,7 @@ def lcsig_aux(h, pre):
     """A callee's heap signature as Lean with its auxiliary declarations, their names prefixed by `pre`."""
     import re
     EM = _em()
-    ax = EM.Aux()
+    ax = EM.Aux(True, True)
     t = EM.lsig(h, ax)
     rn = lambda x: re.sub(r'\bsig_(\w+)', pre + r'sig_\1', x)
     return rn(t), [rn(d) for d in ax.defs]
@@ -1133,7 +1133,7 @@ def hcsig_ref(k):
 def lcsigK(h):
     """A callee's heap signature as Lean, its auxiliary declarations (`def sig_…`) before it: the key of its copy."""
     EM = _em()
-    ax = EM.Aux()
+    ax = EM.Aux(True, True)
     t = EM.lsig(h, ax)
     return '\x00'.join(list(ax.defs) + [t])
 
@@ -1182,7 +1182,7 @@ def sig_file(pack, ks, R, copies):
     cp = dict(copies)
     for k in names:
         if k in ks:
-            ax = EM.Aux()
+            ax = EM.Aux(True, True)
             t = EM.lsig(R[k]['cert'].sig, ax)
             out += [d.replace('def ', f'def «{k}».', 1) for d in ax.defs] + [f'def «{k}».sig : CoreMode.HSig := {t}\n']
         if k in cp:
@@ -1198,6 +1198,7 @@ SIG_WHAT = ("The heap signatures of the packs' functions that their callers name
             "contract\n  (`CFun.hc`) or what its callers' copies (`csigs`) equal; `«f».csig`, the copy two callers or "
             "more hold.")
 SIG_HEADER = """public import Guest.CoreMode.Defs
+public import Guest.DataLit
 
 set_option maxRecDepth 100000
 

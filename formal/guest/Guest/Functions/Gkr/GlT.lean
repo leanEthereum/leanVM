@@ -344,6 +344,16 @@ theorem glIs_sound {f : FnId} {ps : List V} {b : List Stmt} (h : glIs f ps b = t
     exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
   · exact absurd h (by simp)
 
+/-- `b` ends with `x`: its last statement compared, not the whole list. -/
+def stmtsEndB (b : List Stmt) (x : Stmt) : Bool := stmtsEqb (b.drop (b.length - 1)) [x]
+
+theorem eq_of_stmtsEndB {b : List Stmt} {x : Stmt} (h : stmtsEndB b x = true) :
+    b = b.dropLast ++ [x] := by
+  have e := stmtsEqb_sound h
+  have hne : b ≠ [] := by rintro rfl; simp at e
+  rw [List.drop_length_sub_one hne, List.cons.injEq] at e
+  rw [← e.1, List.dropLast_append_getLast hne]
+
 /-- The layer's parameters. -/
 def glParams : List V := (List.range 9).map V.n
 

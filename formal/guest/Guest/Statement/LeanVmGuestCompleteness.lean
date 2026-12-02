@@ -60,7 +60,7 @@ def OpeningsCollide (proof : Proof) : Prop :=
 
 /-- **The guest's execution, made from the statement and the witness, on every node within the
 deployed limits, or a collision in a child's openings**: for every statement and witness with
-`NodeRelation` under the deployed seed (so the deferring verifier accepts every child's proof),
+`NodeRelation` under the deployed IV (so the deferring verifier accepts every child's proof),
 within the deployed limits (`DeployedLimits`), the executor's run of the guest program on the
 advice made from the statement and the witness (`LeanVM.Guest.guestExecution`,
 `LeanVmGuestAdvice.lean`) returns a valid execution of the guest program on the statement's digest,
@@ -69,11 +69,11 @@ prover proves, or some child's proof exhibits a Keccak-256 collision (`OpeningsC
 `LeanVM.Guest.EndExec.guestExecution_complete_holds`. -/
 def GuestExecutionComplete : Prop :=
   ∀ (statement : NodeStatement) (witness : NodeWitness),
-    NodeRelation (bytecodeWords guestProgram) (deployedSeed guestProgram) statement witness →
+    NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) statement witness →
     DeployedLimits statement witness →
     (∃ execution, guestExecution guestProgram statement witness = .ok execution ∧
       ValidExecution guestProgram
-        (PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) statement)) execution ∧
+        (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) statement)) execution ∧
       WithinLimits execution ∧ execution.committedSize ≤ 2 ^ 30) ∨
     ∃ child ∈ witness.children, OpeningsCollide child.proof
 

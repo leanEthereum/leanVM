@@ -1,9 +1,10 @@
 """The verified emitter's conformance on the guest: for every compiled function, the choices `gen.py` reads off its
 code, replayed through the transcription of the Lean emitter (`emit.py`), against the code (`Emit.emitOk`), with the
 jump-table slots (`tablesOk`) and freshness (`freshOk`). Prints the first mismatch of each function that fails and the
-totals; exits non-zero on a failure. `regen-guest.sh` runs it within `packs.py`, which shares its checks. A function with a `match` or dispatch selector whose bound neither its
-precondition nor a dominating range check gives (`Emit.selOk`, tests 46 and 73) stays on the local pass: its code is
-still compared, the selector test set aside, and it is counted apart.
+totals; exits non-zero on a failure. `regen-guest.sh` runs it within `packs.py`, which shares its checks.
+A function with a `match` or dispatch selector whose bound neither its precondition nor a dominating range check gives
+(`Emit.selOk`, tests 46 and 73), or a call whose callee's bound its arguments do not show (`Emit.preCallOk`), is
+counted apart as uncovered: its code is still compared, the test set aside. `packs.py` fails on such a function.
 
 Usage: python3 -I scripts/emit/conform.py [--quiet] [--fresh] [--only F ...] [--ctx N]"""
 import collections
@@ -87,7 +88,7 @@ def report(prog, names, quiet=False, ctxn=4):
                                                          fmt_code(code[j]) if j < len(code) else '-',
                                                          out[j] if j < len(out) else '-'))
     print('functions %d of %d (%.1f%%), instructions before the first mismatch %d of %d (%.1f%%), '
-          'fresh violations in %d, on the local pass (selector bound) %d'
+          'fresh violations in %d, uncovered (selector or callee bound) %d'
           % (nok, len(names), 100 * nok / len(names), nmatch, ninstr, 100 * nmatch / ninstr, fresh_bad, local))
     for r, n in why.most_common():
         print('  %5d %s' % (n, r))

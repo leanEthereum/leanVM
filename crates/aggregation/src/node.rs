@@ -6,7 +6,7 @@ use super::child::gen_verify;
 use super::coverage::plan_coverage;
 use super::deferred::{DeferredBytecodeClaim, aggregate_deferred_claims, bytecode_sums};
 use super::error::AggregateError;
-use super::guest::{fs_seed, unified_guest};
+use super::guest::{fiat_shamir_iv_scalars, unified_guest};
 #[cfg(test)]
 use super::hints::FORGE;
 use super::hints::{Hints, lean_sphincs_hints, lean_xmss_hints};
@@ -82,6 +82,13 @@ pub fn aggregate<P: Prover>(
             .map(|i| (i, root))
             .ok_or(AggregateError::InvalidInput("the requested DA root is not a child's"))?,
     };
+    // A root whose digest is zero is published from the node's own slot, which holds zeros without blobs, as
+    // `formal/`'s `daPick` does.
+    let da_pick = if verifier::da::digest(da_root) == [0; 32] {
+        own
+    } else {
+        da_pick
+    };
 
     // The request's checks, on the claim lists alone, before any costly work.
     if !children.iter().all(|(claims, _)| is_sorted(claims)) {
@@ -140,7 +147,7 @@ pub fn aggregate<P: Prover>(
             count(usize::from(blobs.is_some())),
         ],
     );
-    hints.push("fs_seed", fs_seed().to_vec());
+    hints.push("fiat_shamir_iv", fiat_shamir_iv_scalars().to_vec());
     // Both lists in the guest's order, leanXMSS first: each one's split, its declared claims, then its duplicates.
     let lean_xmss_cells: Vec<[F128; 4]> = cover.lean_xmss.signers.iter().map(lean_xmss_claim_cells).collect();
     let lean_sphincs_cells: Vec<[F128; 4]> = cover

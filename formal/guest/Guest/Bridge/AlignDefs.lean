@@ -380,6 +380,10 @@ theorem locOkK_eq : ∀ l : List ℕ, locOkK l = l.all (fun c ↦ Nat.blt c (2 ^
     rw [locOkK_eq l, List.all_cons, show (2 : ℕ) ^ cellBits = 1048576 from rfl]
     cases Nat.blt c 1048576 <;> rfl
 
+theorem AlignCtx.seq_eq {β : Type} (X : AlignCtx) (k : AlignCtx → β) : X.seq k = k X := by
+  obtain ⟨loc, locOk, extra, entry, main, stat, sites, arms, pows, jt, ents, halt, len, fuel⟩ := X
+  simp only [AlignCtx.seq, Exec.Trie.seq_eq, Exec.natSeq_eq]
+
 end
 
 end LeanVM.Guest.Bridge

@@ -91,7 +91,7 @@ theorem frChk_of_rows {X : AlignCtx} {n : ℕ} {cs : List ℕ} {ps : List V} {bo
   refine frChk_of_tbl ?_
   by_cases hc : cs.all (fun c ↦ Nat.ble 1 c && Nat.blt c nFns) = true
   · rwa [← calRowsOf_eq hc]
-  · simp only [frChkT, hc, Bool.false_and, Bool.or_false] at h ⊢
+  · simp only [frChkT, Exec.listSeq_eq, hc, Bool.false_and, Bool.or_false] at h ⊢
     exact h
 
 end

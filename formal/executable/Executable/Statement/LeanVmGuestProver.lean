@@ -29,7 +29,7 @@ def guestProve {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState
     (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness) (ρ fuel : ℕ) :
     m (Option Proof) :=
   match guestExecution guest s w with
-  | .ok t => prove π guest (PublicInput.ofDigest (statementDigest (deployedSeed guest) s)) t ρ fuel
+  | .ok t => prove π guest (PublicInput.ofDigest (statementDigest (deployedIv guest) s)) t ρ fuel
   | .error _ => pure none
 
 open OracleComp OracleSpec in
@@ -53,7 +53,7 @@ open LeanVM.Protocol.Compile LeanVM.Node
 
 open OracleComp OracleSpec in
 /-- **The guest's prover makes a proof the verifier accepts, or a child's proof exhibits a
-collision.** On every node `GuestExecutionComplete` covers (`NodeRelation` under the deployed seed,
+collision.** On every node `GuestExecutionComplete` covers (`NodeRelation` under the deployed IV,
 `DeployedLimits`), unless some child's proof exhibits a Keccak-256 collision (`OpeningsCollide`), in
 the random-permutation model, at an inverse rate `2^ρ`, `1 ≤ ρ ≤ 4`, with `2^35` nonces per proof
 of work: the guest's prover (`LeanVM.Guest.guestProve`: the advice from the statement and the
@@ -62,10 +62,10 @@ probability at most `2^-256`. From `GuestExecutionComplete`, `Completeness` and 
 prover's honesty (`IsHonest Prover.executableScript`, `ProveRunsExecutableScript`). -/
 def GuestProverComplete : Prop :=
   ∀ (statement : NodeStatement) (witness : NodeWitness),
-    NodeRelation (bytecodeWords guestProgram) (deployedSeed guestProgram) statement witness →
+    NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) statement witness →
     DeployedLimits statement witness →
     (∀ ρ : ℕ, 1 ≤ ρ ∧ ρ ≤ 4 →
-      let input := PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) statement)
+      let input := PublicInput.ofDigest (statementDigest (deployedIv guestProgram) statement)
       Pr{let accepted ← completenessExperiment guestProgram input
           (guestProve Common.queryPermutation guestProgram statement witness ρ (2 ^ 35))}[
           accepted = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 256) ∨

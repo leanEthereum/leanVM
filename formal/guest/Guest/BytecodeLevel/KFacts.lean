@@ -11,8 +11,7 @@ public import Guest.BytecodeLevel.Cells
 public import Guest.BytecodeLevel.KRetemp
 public import Guest.BytecodeLevel.ArmsFresh
 public import Guest.BytecodeLevel.RunsFit
-public import Guest.BytecodeLevel.Shared
-public import Guest.BytecodeLevel.ShareLink
+public import Guest.BytecodeLevel.ShareOk
 public import Guest.BytecodeLevel.Sound
 public import Guest.EndComplete
 

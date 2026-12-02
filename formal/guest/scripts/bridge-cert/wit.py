@@ -36,7 +36,8 @@ def gen():
         mod = check_module(cm)
         okp = os.path.join(data.LEAN_VM, *[x.strip('«»') for x in cm.split('.')]) + '.lean'
         win = cm.endswith('».Ok') and 'theorem alignCtxEq' in open(okp, encoding='utf-8').read()
-        prf = 'rw [alignCtxEq]\n  decide +kernel' if win else 'decide +kernel'
+        # the atoms' check by the recursor (`Bridge.witChk_eq_K`)
+        prf = 'rw [alignCtxEq, Bridge.witChk_eq_K]\n  decide +kernel' if win else 'rw [Bridge.witChk_eq_K]\n  decide +kernel'
         body = data.fn_thms((k, 'witOk', 'Bridge.witChk alignCtx fs core.body = true', prf) for k in ks)
         files[os.path.join(OUT, mod.split('WitChk.')[1].strip('«»') + '.lean')] = (
             HEAD(mod=mod, what="The kernel's checks that compiled functions' witness hints pass the data check.")

@@ -51,7 +51,7 @@ theorem mem_stOm : fn_idx% «opening_message__L1_L1» ∈ vsStaticS := by simp [
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- `opening_message__L1_L1` on the honest child. -/
 theorem om_kid (κ : ℕ) (W : VsWordsOs fs) (bs : List ℕ) :
@@ -82,7 +82,7 @@ end ChildSegs
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- `verify_tables`' bus depth and largest height on an honest child, within its words interface's ranges. -/
 theorem vt_dims (hbl : bytecode.length = 2 ^ 23) : S.H.μ < 32 ∧ S.H.n < 31 := by

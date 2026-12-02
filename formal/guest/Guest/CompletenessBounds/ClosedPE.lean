@@ -75,44 +75,44 @@ theorem mainCompletePE_deployed (hE : MainExactHyp) :
 
 /-- **The children's loop, every node exact**: `MainExactHyp`'s field still open, at the deployed instance. -/
 def MainExactHypL5 : Prop :=
-  ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
-    (Functions.Main.hm BytecodeLevel.fs 0 seed s w).nc ≠ 0 →
-    Functions.CompleteAtDTBR BytecodeLevel.fs BytecodeLevel.cert 23 fn_idx% «main_loop4» (Functions.Main.hLmain BytecodeLevel.fs 0 seed s w)
-      [1, gen ^ (Functions.Main.hm BytecodeLevel.fs 0 seed s w).nc, (Functions.Main.hm BytecodeLevel.fs 0 seed s w).a409,
-        (Functions.Main.hm BytecodeLevel.fs 0 seed s w).a77, (Functions.Main.hm BytecodeLevel.fs 0 seed s w).a117,
-        gen ^ ((Functions.Main.hm BytecodeLevel.fs 0 seed s w).nlx + (Functions.Main.hm BytecodeLevel.fs 0 seed s w).nxd),
-        (Functions.Main.hm BytecodeLevel.fs 0 seed s w).a80,
-        (Functions.Main.hm BytecodeLevel.fs 0 seed s w).a117 *
-          gen ^ ((Functions.Main.hm BytecodeLevel.fs 0 seed s w).nlx + (Functions.Main.hm BytecodeLevel.fs 0 seed s w).nxd),
-        gen ^ ((Functions.Main.hm BytecodeLevel.fs 0 seed s w).nls + (Functions.Main.hm BytecodeLevel.fs 0 seed s w).nsd),
-        (Functions.Main.hm BytecodeLevel.fs 0 seed s w).a406, (Functions.Main.hm BytecodeLevel.fs 0 seed s w).aDa,
-        (digestHalves (Functions.Main.hm BytecodeLevel.fs 0 seed s w).seed).1, (digestHalves (Functions.Main.hm BytecodeLevel.fs 0 seed s w).seed).2,
-        (Functions.Main.hm BytecodeLevel.fs 0 seed s w).a394, (Functions.Main.hm BytecodeLevel.fs 0 seed s w).et,
-        (Functions.Main.hm BytecodeLevel.fs 0 seed s w).a400] (Functions.Returns [])
+  ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
+    (Functions.Main.hm BytecodeLevel.fs 0 iv s w).nc ≠ 0 →
+    Functions.CompleteAtDTBR BytecodeLevel.fs BytecodeLevel.cert 23 fn_idx% «main_loop4» (Functions.Main.hLmain BytecodeLevel.fs 0 iv s w)
+      [1, gen ^ (Functions.Main.hm BytecodeLevel.fs 0 iv s w).nc, (Functions.Main.hm BytecodeLevel.fs 0 iv s w).a409,
+        (Functions.Main.hm BytecodeLevel.fs 0 iv s w).a77, (Functions.Main.hm BytecodeLevel.fs 0 iv s w).a117,
+        gen ^ ((Functions.Main.hm BytecodeLevel.fs 0 iv s w).nlx + (Functions.Main.hm BytecodeLevel.fs 0 iv s w).nxd),
+        (Functions.Main.hm BytecodeLevel.fs 0 iv s w).a80,
+        (Functions.Main.hm BytecodeLevel.fs 0 iv s w).a117 *
+          gen ^ ((Functions.Main.hm BytecodeLevel.fs 0 iv s w).nlx + (Functions.Main.hm BytecodeLevel.fs 0 iv s w).nxd),
+        gen ^ ((Functions.Main.hm BytecodeLevel.fs 0 iv s w).nls + (Functions.Main.hm BytecodeLevel.fs 0 iv s w).nsd),
+        (Functions.Main.hm BytecodeLevel.fs 0 iv s w).a406, (Functions.Main.hm BytecodeLevel.fs 0 iv s w).aDa,
+        (digestHalves (Functions.Main.hm BytecodeLevel.fs 0 iv s w).iv).1, (digestHalves (Functions.Main.hm BytecodeLevel.fs 0 iv s w).iv).2,
+        (Functions.Main.hm BytecodeLevel.fs 0 iv s w).a394, (Functions.Main.hm BytecodeLevel.fs 0 iv s w).et,
+        (Functions.Main.hm BytecodeLevel.fs 0 iv s w).a400] (Functions.Returns [])
       (Functions.Main.mainPredsHP BytecodeLevel.fs Count.wSB Count.wSK (Functions.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
-        (deployedVsT w) s w (mainPopsD seed s w)).withExact.P5
+        (deployedVsT w) s w (mainPopsD iv s w)).withExact.P5
       (Functions.Main.mainBsH BytecodeLevel.fs Count.wSB Count.wSK (Functions.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) s w).B5
 
 /-- **`MainExactHyp` from the children's loop alone**: `main_loop2` exact for free, `main_loop3` by
 `mainGoalsRE_l4`. -/
-theorem mainExactHyp_of_l5 (h : MainExactHypL5) : MainExactHyp := fun seed s w hr hl hok =>
+theorem mainExactHyp_of_l5 (h : MainExactHypL5) : MainExactHyp := fun iv s w hr hl hok =>
   { l3 := fun h0 => (Functions.Main.mainGoalsRR_l3 hr hl Count.mainStatics.main (fun _ => rfl) h0).andEvery
       (Functions.everyOn_exact main_loop2_exactFree)
     l4 := Functions.Main.mainGoalsRE_l4 hr hl Count.mainStatics.main fun _ => rfl
-    l5 := h seed s w hr hl hok }
+    l5 := h iv s w hr hl hok }
 
 /-- **Each child's `verify_sub` call at the deployed instance, every node exact**: `verifySubGoalsTBR_deployedE`'s trees
 also exact on the memory. -/
 def VsExactHyp : Prop :=
-  ∀ seed s w, NodeRelation bytecode seed s w → ChildrenOk bytecode seed w →
-    VerifySubGoalsTBR BytecodeLevel.fs BytecodeLevel.cert 0 seed s w
-      (fun rd c t ↦ (deployedVsT w c t ∧ SameStreams (t.pops coreProgram rd) (pvH bytecode seed w c)) ∧
+  ∀ iv s w, NodeRelation bytecode iv s w → ChildrenOk bytecode iv w →
+    VerifySubGoalsTBR BytecodeLevel.fs BytecodeLevel.cert 0 iv s w
+      (fun rd c t ↦ (deployedVsT w c t ∧ SameStreams (t.pops coreProgram rd) (pvH bytecode iv w c)) ∧
         t.Every (ExactAt coreProgram rd))
       (Functions.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
 
 /-- **The children's loop, every node exact**, given each child's `verify_sub` call's trees exact. -/
-theorem mainExactHypL5_of_vs (h : VsExactHyp) : MainExactHypL5 := fun seed s w hr hl hok =>
-  Functions.Main.mainGoalsRR_l5E bytecode_length hr hl Count.mainStatics (h seed s w hr hok)
+theorem mainExactHypL5_of_vs (h : VsExactHyp) : MainExactHypL5 := fun iv s w hr hl hok =>
+  Functions.Main.mainGoalsRR_l5E bytecode_length hr hl Count.mainStatics (h iv s w hr hok)
     (childListPopsHyp _ _ _ hr hl) fun _ => rfl
 
 /-- **`VsExactHyp` from `verify_sub`'s callees with computed hints exact** at `BytecodeLevel.fs`. -/

@@ -18,7 +18,7 @@ public import Guest.Located.ReplayUnfolds
 # The guest's soundness
 
 `decode` reads, off a memory `L`, through the sorted table of its `2^κ` addresses
-(`Located.readTable`, `Extraction.Fast.powTable`, the extractor's binary search), the seed and
+(`Located.readTable`, `Extraction.Fast.powTable`, the extractor's binary search), the IV and
 the statement from `main`'s frame (`fp = 1`, the words of `main`'s certificate's cells,
 `mainValWith`) and the witness `Functions.Main.decWitV` off `main`'s valuation, the memory and the
 **replayed** frame map (`Located.replayFrameV`): the run from `(g^0, 1)` stepped through the
@@ -35,7 +35,7 @@ choice (`decoderFlatD_encode`). That it runs no verifier, only the machine
 `tests/GuestTests/Vc.lean`, which follows every definition it unfolds to.
 
 * `guest_knowledge : MemoryGuestKnowledge decode`: every valid execution of the guest on a
-  public input decodes to a statement of that input's digest under the decoded seed, and a witness
+  public input decodes to a statement of that input's digest under the decoded IV, and a witness
   holding it (`NodeRelation`). The bytecode level locates every call of `main` at a frame the run entered
   (`Check.EnteredAt`), so the located relation unfolds along the replayed frame map
   (`Located.unfoldsV_replay`), and the function level applies to it.
@@ -43,13 +43,13 @@ choice (`decoderFlatD_encode`). That it runs no verifier, only the machine
   replayed frame map in place of `Located.frameV`.
 * `aggregate_sound_outer : MemoryAggregateSound decode` (`EndRpm.lean`): in the
   random-permutation experiment, the verifier accepts a proof of the guest on the digest of a
-  statement `s` under the deployed seed, `s` of the guest's shape, while no
+  statement `s` under the deployed IV, `s` of the guest's shape, while no
   execution is extracted from the proof and the adversary's transcript, or the extracted one does
-  not decode to the deployed seed, `s` and a witness holding it, nor give a Keccak-256 collision
+  not decode to the deployed IV, `s` and a witness holding it, nor give a Keccak-256 collision
   among `collisionCandidates`, with probability at most the bound of `KnowledgeSoundness`.
 * `decode_binds`: a consumer whose statement `s₀` (its deferred claim of the bytecode's shape) has,
-  under the seed
-  `iv`, the public input's digest learns that the decoded seed and statement are `iv` and `s₀`,
+  under the IV
+  `iv`, the public input's digest learns that the decoded IV and statement are `iv` and `s₀`,
   or holds an explicit Keccak-256 collision.
 
 They rest on the bytecode level (`bytecodeSoundL`: the kernel-checked certificates, `VsDimsKnown`, `VsKnown` and
@@ -71,7 +71,7 @@ noncomputable def mainValWith (rd : Reader) : Val :=
   fun v ↦ Located.wordWith rd 1 ((certOf 1).locs.getD v.idx 0)
 
 /-- **The guest's decoder**, by replay: through the sorted table of the memory's addresses
-(`Extraction.Fast.powTable`, the extractor's), the seed and the statement off `main`'s frame, the
+(`Extraction.Fast.powTable`, the extractor's), the IV and the statement off `main`'s frame, the
 witness off `main`'s valuation, the memory and the replayed frame map (the frames the run entered
 the functions that checked it at, indexed once, `Located.frameVFast`). -/
 noncomputable def decode : MemoryDecoder := fun {κ} L ↦
@@ -80,13 +80,13 @@ noncomputable def decode : MemoryDecoder := fun {κ} L ↦
   let states := Located.statesTable memT (Extraction.Fast.powTable guestProgram.logSize) guestProgram L
     Located.replayFuel ⟨addressOfIndex 0, 1⟩
   let σ := mainValWith rd
-  ⟨Functions.Main.decSeed σ, Functions.Main.decStmt σ rd,
+  ⟨Functions.Main.decIv σ, Functions.Main.decStmt σ rd,
     Functions.Main.decWitV σ rd (Located.frameVFast (Located.preTest rd) states rd) VerifySub.vsPiOf⟩
 
 /-- On a memory of fewer than `2^64` words, the decoder reads `main`'s frame and the memory as
 `decodeV` does, with the replayed frame map. -/
 theorem decode_eq {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
-    decode L = ⟨Functions.Main.decSeed (valG L 1 (certOf 1)),
+    decode L = ⟨Functions.Main.decIv (valG L 1 (certOf 1)),
       Functions.Main.decStmt (valG L 1 (certOf 1)) L.read,
       Functions.Main.decWitV (valG L 1 (certOf 1)) L.read (Located.replayFrameV L) VerifySub.vsPiOf⟩ := by
   have hV : Located.frameVFast (Located.preTest L.read)
@@ -98,7 +98,7 @@ theorem decode_eq {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
 
 /-- **Soundness of the deployed guest, its witness named**: every valid execution of the guest on
 a public input within leanVM's limits decodes, from its memory, to a statement of the input's digest under the decoded
-seed and a witness holding it. -/
+IV and a witness holding it. -/
 theorem guest_knowledge : MemoryGuestKnowledge decode := by
   intro input t hv hl
   have hκ : t.logMemorySize < 64 := by
@@ -116,7 +116,7 @@ theorem guest_knowledge : MemoryGuestKnowledge decode := by
     h0 h1 hb
 
 /-- **What a consumer learns**: a valid execution of the guest within leanVM's limits on the digest
-of its statement `s₀` under the seed `iv` (`s₀`'s deferred claim of the bytecode's shape:
+of its statement `s₀` under the IV `iv` (`s₀`'s deferred claim of the bytecode's shape:
 `bytecode`'s `23` coordinates, which the outer verifier's check that it holds implies) decodes to
 `iv` and `s₀`, or its memory and `s₀` give a Keccak-256 collision among the explicit
 candidates. -/
@@ -124,19 +124,19 @@ theorem decode_binds {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) (hl : WithinLimits t)
     {iv : Digest256} {s₀ : NodeStatement} (hs₀ : s₀.deferredClaim.HasBytecodeShape bytecode)
     (hpub : publicInputDigest input = statementDigest iv s₀) :
-    ((decode t.memory).seed = iv ∧ (decode t.memory).statement = s₀) ∨
-      ∃ p ∈ collisionCandidates (decode t.memory).seed (decode t.memory).statement iv s₀, Collides p.1 p.2 :=
+    ((decode t.memory).iv = iv ∧ (decode t.memory).statement = s₀) ∨
+      ∃ p ∈ collisionCandidates (decode t.memory).iv (decode t.memory).statement iv s₀, Collides p.1 p.2 :=
   by
     obtain ⟨hd, hrel⟩ := guest_knowledge input t hv hl
     exact Binding.decoded_binds hs₀ hrel.hasBytecodeShape hpub hd
 
 /-- **Soundness, the existential form**: a valid execution of the guest on `input` within leanVM's
-limits gives a seed and a statement of the input's digest, of the guest's shape, that a witness
+limits gives an IV and a statement of the input's digest, of the guest's shape, that a witness
 holds (`NodeRelation`). -/
 theorem guest_sound (input : PublicInput) (t : Execution guestProgram)
     (hv : ValidExecution guestProgram input t) (hl : WithinLimits t) :
-    ∃ seed s, statementDigest seed s = publicInputDigest input ∧ s.deferredClaim.HasBytecodeShape bytecode ∧
-      ∃ w, NodeRelation bytecode seed s w :=
+    ∃ iv s, statementDigest iv s = publicInputDigest input ∧ s.deferredClaim.HasBytecodeShape bytecode ∧
+      ∃ w, NodeRelation bytecode iv s w :=
   guest_sound_of (soundHyps_of_sub (bytecodeSoundL endPending_proved)
     (Functions.VerifySub.verify_sub_sound_w bytecode)) input t hv hl
 

@@ -12,7 +12,7 @@ import Guest.Data.ValNames.«aggregate_claims»
 /-!
 # The decoder's frame reads
 
-Every frame word the decoder's readers read (`Fast.decWitN`, `decSeed`, `decStmt`, through
+Every frame word the decoder's readers read (`Fast.decWitN`, `decIv`, `decStmt`, through
 the frame map `Fast.frameVFastN`), as sites (`Sites/Check.lean`): rows of reads, each row a
 function, a base value and the offsets its reader adds, by the reader's own index functions and
 tables. `Sites/Cells.lean` (generated) holds their cells and proves them the certificates'

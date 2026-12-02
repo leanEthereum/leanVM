@@ -123,18 +123,18 @@ theorem runId_recordQueries : ∀ (p : VerifierProgram α) (st : VerifierProgram
         · exact absurd h (by rintro ⟨⟩)
 
 /-- **A child's queries are its deferring verifier's query steps**, on an accepting run. -/
-theorem childQueries_eq {bytecode : List K} {seed : Digest256} {c : Child} {a : Bool}
+theorem childQueries_eq {bytecode : List K} {iv : Digest256} {c : Child} {a : Bool}
     {st' : VerifierProgramState}
-    (h : runId (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed c.statement))
-      (Coverage.childVerifierStart seed c) = some (a, st')) :
-    Hints.childQueries bytecode seed c = (Limits.queryStepsOf (deferringVerifierProgram c.freshClaim bytecode
-      (statementDigest seed c.statement)) (Coverage.childVerifierStart seed c)).map stepQ := by
+    (h : runId (deferringVerifierProgram c.freshClaim bytecode (statementDigest iv c.statement))
+      (Coverage.childVerifierStart iv c) = some (a, st')) :
+    Hints.childQueries bytecode iv c = (Limits.queryStepsOf (deferringVerifierProgram c.freshClaim bytecode
+      (statementDigest iv c.statement)) (Coverage.childVerifierStart iv c)).map stepQ := by
   obtain ⟨Q, h1, -, h3, -⟩ := runId_recordQueries _ _ _ _ h
   unfold Hints.childQueries
   rw [Snark.run_eq_withHash, keccak256With_keccakF1600]
   have h1' : Id.run (Snark.runWithHash (m := Id) keccak256 keccakF1600 (Hints.recordQueries
-      (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed c.statement)))
-      (Coverage.childVerifierStart seed c)) = some ((a, Q), st') := h1
+      (deferringVerifierProgram c.freshClaim bytecode (statementDigest iv c.statement)))
+      (Coverage.childVerifierStart iv c)) = some ((a, Q), st') := h1
   rw [h1']
   exact h3
 
@@ -154,15 +154,15 @@ theorem merkleHints_steps : ∀ (first : Bool) (steps : List (ℕ × List (ℕ �
 
 
 /-- **A child's Merkle hints are its query steps' levels**, on an accepting run. -/
-theorem childMerkleHints_eq {bytecode : List K} {seed : Digest256} {c : Child} {a : Bool}
+theorem childMerkleHints_eq {bytecode : List K} {iv : Digest256} {c : Child} {a : Bool}
     {st' : VerifierProgramState}
-    (h : runId (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed c.statement))
-      (Coverage.childVerifierStart seed c) = some (a, st')) :
-    Hints.merkleHints true (Hints.childQueries bytecode seed c) c.proof.openings =
+    (h : runId (deferringVerifierProgram c.freshClaim bytecode (statementDigest iv c.statement))
+      (Coverage.childVerifierStart iv c) = some (a, st')) :
+    Hints.merkleHints true (Hints.childQueries bytecode iv c) c.proof.openings =
       stepsHints true (Limits.queryStepsOf (deferringVerifierProgram c.freshClaim bytecode
-        (statementDigest seed c.statement)) (Coverage.childVerifierStart seed c)) := by
+        (statementDigest iv c.statement)) (Coverage.childVerifierStart iv c)) := by
   obtain ⟨-, -, -, -, h4⟩ := runId_recordQueries _ _ _ _ h
-  have ho : c.proof.openings = (Coverage.childVerifierStart seed c).openings := rfl
+  have ho : c.proof.openings = (Coverage.childVerifierStart iv c).openings := rfl
   rw [childQueries_eq h, ho, h4, merkleHints_steps]
 
 /-- A step at the positions `ps` of the phase `phase`, as long, is the level of `phase`. -/

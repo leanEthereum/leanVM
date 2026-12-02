@@ -17,8 +17,7 @@ emitter's state, updated by the hooks `H` (`Hooks`): after each statement that d
 (`stmt`, with the state before it, forced, and after it), at an `ite`'s header, between its blocks
 and at its join, at a `match`'s header, each arm's entry and exit and its end, and at each block's
 end. The hooks see states, never change them: the emitter's state of `walkLH H` is `walkL`'s
-(`walkLH_fst`), so a check of the final companion adds to `emitOkK` without a second walk
-(`emitOkKH_spec`).
+(`walkLH_fst`), so a check of the final companion adds to the emitter's without a second walk.
 
 `sIteH`, `sMatchH`, `aConsH` are `sIte`, `sMatch`, `aCons` (the emitter's `emitS` at `.ite`,
 `.match_` and `emitArms`' step) with the blocks' walks on pairs and the hooks called.
@@ -286,23 +285,6 @@ end
 noncomputable def runKH (X : Ctx) (cf : Core.Fn) (A : Choices) (c0 : C) : St × C :=
   walkLH H X (cellOf (mkT indexDepth A.locs)) A.fs cf.params.length cf.body
     (init cf.params.length X.main A.fp0 A.sites, c0)
-
-theorem runKH_fst (X : Ctx) (cf : Core.Fn) (A : Choices) (c0 : C) : (runKH H X cf A c0).1 = runK X cf A :=
-  walkLH_fst H _ _ _ _ _ _
-
-/-- **`emitOkK` with a companion's final check** `fin`, from one run. -/
-noncomputable def emitOkKH (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
-    (fresh : Bool) (c0 : C) (fin : St → C → Bool) : Bool :=
-  Nat.blt A.locs.length 1048576 &&
-    (fun q : St × C ↦ finalOk X jt code fresh q.1 && fin q.1 q.2) (runKH H X cf A c0)
-
-theorem emitOkKH_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
-    {fresh : Bool} {c0 : C} {fin : St → C → Bool} (h : emitOkKH H X jt cf A code fresh c0 fin = true) :
-    emitOkK X jt cf A code fresh = true ∧ fin (runK X cf A) (runKH H X cf A c0).2 = true := by
-  simp only [emitOkKH, Bool.and_eq_true] at h
-  obtain ⟨hn, h1, h2⟩ := h
-  rw [runKH_fst] at h1 h2
-  exact ⟨by simp only [emitOkK, Bool.and_eq_true]; exact ⟨hn, h1⟩, h2⟩
 
 end
 end LeanVM.Guest.Emit

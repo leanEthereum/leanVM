@@ -20,7 +20,7 @@ public import Guest.Child.Collision
 children the guest program accepts (`ChildrenOk`) is within the budget (`budget_of_limits`), so the
 executor runs the guest to completion on its advice (`execute_guest_complete`).
 `honestExecution_complete_on_accepted_children : AdviceComplete honestAdvice`: a node `NodeRelation`
-admits under the deployed seed has acceptable children, or a child's proof exhibits a Keccak-256
+admits under the deployed IV has acceptable children, or a child's proof exhibits a Keccak-256
 collision (`Child.acceptableChildren_or_collide`).
 -/
 
@@ -37,12 +37,12 @@ variable {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {X Pro : Ref →
 the deployed limits whose children the guest program accepts. -/
 theorem honestExecution_complete_of_childrenOk (G : ExecGaps Ks Km E0 X Pro) (statement : NodeStatement)
     (witness : NodeWitness)
-    (hrel : NodeRelation (bytecodeWords guestProgram) (deployedSeed guestProgram) statement witness)
+    (hrel : NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) statement witness)
     (hlim : DeployedLimits statement witness)
-    (hok : ChildrenOk (bytecodeWords guestProgram) (deployedSeed guestProgram) witness) :
+    (hok : ChildrenOk (bytecodeWords guestProgram) (deployedIv guestProgram) witness) :
     ∃ execution, guestRun honestAdvice statement witness = .ok execution ∧
       ValidExecution guestProgram
-        (PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) statement)) execution ∧
+        (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) statement)) execution ∧
       WithinLimits execution ∧ execution.committedSize ≤ 2 ^ 30 :=
   execute_guest_complete G _ _ _ hrel (GuestLimits.of_limits (hlim.toB hrel) hrel.1) hok
     (budget_of_limits (hlim.toB hrel) hrel.1 hok)

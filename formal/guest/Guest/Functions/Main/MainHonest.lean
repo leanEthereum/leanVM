@@ -15,7 +15,7 @@ public import Guest.AcceptableChild
 /-!
 # `main`'s honest run
 
-For a statement `s` held by a witness `w` under the seed `seed`:
+For a statement `s` held by a witness `w` under the IV `iv`:
 
 * the counts of `meta` are the declared lists' lengths, their regions' duplicates (`xPlan`,
   `sPlan`), the raw signatures, the children, whether a DA matrix is checked; `da_pick` the slot
@@ -39,7 +39,7 @@ open LeanVM.Guest.Hints (claimCells daPick)
 
 @[expose] public section
 
-variable (seed : Digest256) (s : NodeStatement) (w : NodeWitness)
+variable (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
 
 /-! ## Counts -/
 
@@ -115,10 +115,10 @@ def hData : MainData where
   nc := w.children.length
   nd := (w.daMatrix.map fun _ => 1).getD 0
   pick := daPick s w
-  seed := seed
+  iv := iv
   xd := claimListDigest HashSig.PublicKey.toBytes s.claims.xmss
   sd := claimListDigest Sphincs.PublicKey.toBytes s.claims.sphincs
-  sdg := statementDigest seed s
+  sdg := statementDigest iv s
   daR := (w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0]
   dap := s.claims.daDigest
   leaf := s.deferredClaim.bytecodeValue
@@ -130,7 +130,7 @@ def hOwn : List (List E) :=
     hCover s w,
     (List.range 256).map fun v => word v 0,
     (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells,
-    w.children.flatMap (fun c => digestCells (statementDigest seed c.statement)),
+    w.children.flatMap (fun c => digestCells (statementDigest iv c.statement)),
     w.children.flatMap (fun c => BytecodeClaim.cells c.freshClaim),
     w.children.flatMap (fun c => c.statement.deferredClaim.cells),
     (List.range (w.children.length + 1)).map (fun c => gen ^ hW s w c),

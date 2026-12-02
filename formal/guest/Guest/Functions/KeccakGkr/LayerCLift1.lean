@@ -127,8 +127,7 @@ theorem layerPre_kernel {first : ℕ} (hf : first < 2) :
       (fun q ↦ (layerGroups first).any (fun g ↦ g.1 == q.1 && decide (q.2 < g.2)) ||
         decide (q.1 ∈ grindPtrs first ∧ q.2 = 0)) = true := by
   interval_cases first
-  all_goals exact ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel⟩
+  all_goals decide +kernel
 
 /-- Without a dispatch, a statement's frame does not depend on the valuation. -/
 theorem callSF_of_not_disp (σ : Val) {s : Stmt} (h : dispB s = false) :

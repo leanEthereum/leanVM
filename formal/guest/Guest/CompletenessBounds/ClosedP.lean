@@ -69,8 +69,8 @@ open LeanVM.Guest.Functions.VerifySub (vsBoundAt vkBound)
 /-- **Each child's claim lists' digests within `ccBM`, by trees of honest shape popping their slots' pushes**, at
 the deployed frame sizes. -/
 def ChildListPopsHyp : Prop :=
-  ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w →
-    ChildListGoalsTBR BytecodeLevel.fs BytecodeLevel.cert 0 seed s w
+  ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w →
+    ChildListGoalsTBR BytecodeLevel.fs BytecodeLevel.cert 0 iv s w
       (fun rd c t => Functions.Main.ccHonest (hKid s w c).ex (hMonoX s w c) t ∧
         t.pops coreProgram rd = Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
       (fun rd c t => Functions.Main.ccHonest (hKid s w c).es (hMonoS s w c) t ∧

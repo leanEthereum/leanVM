@@ -122,41 +122,41 @@ theorem kid_length_flatMap_const {α : Type} {f : α → List E} {k : ℕ} :
 /-! ## `main`'s words -/
 
 /-- Buffer `i`'s first word. -/
-abbrev hP (fs : FnId → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) (i : ℕ) :
+abbrev hP (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) (i : ℕ) :
     ℕ :=
-  (mPos (hData seed s w) (fp + fs fn_idx% «main»)).getD i 0
+  (mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0
 
 /-- **`main`'s honest buffers**, as the children loop reads them. -/
-theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement) (w : NodeWitness)
-    {rd : Reader} (hM : Functions.Main.MemL rd (hLmain fs fp seed s w)) :
-    ReadsAt rd (gen ^ hP fs fp seed s w 0)
+theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
+    {rd : Reader} (hM : Functions.Main.MemL rd (hLmain fs fp iv s w)) :
+    ReadsAt rd (gen ^ hP fs fp iv s w 0)
       ((s.claims.xmss ++ (xPlan s w).duplicates).flatMap fun c => claimCells c.1.root c.1.parameter c.2) ∧
-    ReadsAt rd (gen ^ hP fs fp seed s w 1)
+    ReadsAt rd (gen ^ hP fs fp iv s w 1)
       ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap fun c => claimCells c.1.publicSeed c.1.root c.2) ∧
-    ReadsAt rd (gen ^ hP fs fp seed s w 2) (hCover s w) ∧
-    ReadsAt rd (gen ^ hP fs fp seed s w 4)
+    ReadsAt rd (gen ^ hP fs fp iv s w 2) (hCover s w) ∧
+    ReadsAt rd (gen ^ hP fs fp iv s w 4)
       ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells) ∧
-    ReadsAt rd (gen ^ hP fs fp seed s w 5)
-      (w.children.flatMap fun c => digestCells (statementDigest seed c.statement)) ∧
-    ReadsAt rd (gen ^ hP fs fp seed s w 7) (w.children.flatMap fun c => c.statement.deferredClaim.cells) ∧
-    ReadsAt rd (gen ^ hP fs fp seed s w 8)
+    ReadsAt rd (gen ^ hP fs fp iv s w 5)
+      (w.children.flatMap fun c => digestCells (statementDigest iv c.statement)) ∧
+    ReadsAt rd (gen ^ hP fs fp iv s w 7) (w.children.flatMap fun c => c.statement.deferredClaim.cells) ∧
+    ReadsAt rd (gen ^ hP fs fp iv s w 8)
       ((List.range (w.children.length + 1)).map fun c => gen ^ hW s w c) := by
-  have r0 := reads_hLmain fs fp seed s w hM (i := 0) (by omega)
-  have r1 := reads_hLmain fs fp seed s w hM (i := 1) (by omega)
-  have r2 := reads_hLmain fs fp seed s w hM (i := 2) (by omega)
-  have r4 := reads_hLmain fs fp seed s w hM (i := 4) (by omega)
-  have r5 := reads_hLmain fs fp seed s w hM (i := 5) (by omega)
-  have r7 := reads_hLmain fs fp seed s w hM (i := 7) (by omega)
-  have r8 := reads_hLmain fs fp seed s w hM (i := 8) (by omega)
+  have r0 := reads_hLmain fs fp iv s w hM (i := 0) (by omega)
+  have r1 := reads_hLmain fs fp iv s w hM (i := 1) (by omega)
+  have r2 := reads_hLmain fs fp iv s w hM (i := 2) (by omega)
+  have r4 := reads_hLmain fs fp iv s w hM (i := 4) (by omega)
+  have r5 := reads_hLmain fs fp iv s w hM (i := 5) (by omega)
+  have r7 := reads_hLmain fs fp iv s w hM (i := 7) (by omega)
+  have r8 := reads_hLmain fs fp iv s w hM (i := 8) (by omega)
   simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at r0 r1 r2 r4 r5 r7 r8
   exact ⟨r0, r1, r2, r4, r5, r7, r8⟩
 
-theorem region_buf (fs : FnId → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement) (w : NodeWitness)
-    {i k : ℕ} (hi : i < 10) (hk : k < ((hOwn seed s w).getD i []).length) :
-    Functions.Main.RegionL (hLmain fs fp seed s w) (hP fs fp seed s w i + k) :=
-  Functions.Da.regionL_of_mem (mem_hLmain fs fp seed s w hi) hk
+theorem region_buf (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
+    {i k : ℕ} (hi : i < 10) (hk : k < ((hOwn iv s w).getD i []).length) :
+    Functions.Main.RegionL (hLmain fs fp iv s w) (hP fs fp iv s w i + k) :=
+  Functions.Da.regionL_of_mem (mem_hLmain fs fp iv s w hi) hk
 
-variable {fs : FnId → ℕ} {fp : ℕ} {seed : Digest256}
+variable {fs : FnId → ℕ} {fp : ℕ} {iv : Digest256}
 
 /-! ## Child `c` -/
 
@@ -173,7 +173,7 @@ theorem cover_bound (hl : GuestLimits s w) :
 
 /-- The children's statement digests' cells, two a child. -/
 theorem length_piCells : (w.children.flatMap fun c =>
-    digestCells (statementDigest seed c.statement)).length = 2 * w.children.length :=
+    digestCells (statementDigest iv c.statement)).length = 2 * w.children.length :=
   kid_length_flatMap_const _ fun _ _ => rfl
 
 /-- The DA digests' cells, two a slot. -/
@@ -184,39 +184,39 @@ theorem length_daDigests : ((w.children.map (·.statement.claims.daDigest) ++ [h
 
 /-- **Child `c` is as `main_loop4` needs it**, at `main`'s honest words. -/
 theorem kidOk (cert : FnId → V → ℕ) {bytecode : List K}
-    (hbl : bytecode.length = 2 ^ bytecodeVars) (hrel : NodeRelation bytecode seed s w)
+    (hbl : bytecode.length = 2 ^ bytecodeVars) (hrel : NodeRelation bytecode iv s w)
     (hl : GuestLimits s w)
-    (hV : ∀ c (hc : c < w.children.length), CompleteAtD fs cert 20 fn_idx% «verify_sub» (hLmain fs fp seed s w)
-      [(digestHalves (statementDigest seed w.children[c].statement)).1,
-        (digestHalves (statementDigest seed w.children[c].statement)).2,
-        (digestHalves seed).1, (digestHalves seed).2, (hm fs fp seed s w).et,
-        (hm fs fp seed s w).a400 * gen ^ (24 * c)] (Returns []))
+    (hV : ∀ c (hc : c < w.children.length), CompleteAtD fs cert 20 fn_idx% «verify_sub» (hLmain fs fp iv s w)
+      [(digestHalves (statementDigest iv w.children[c].statement)).1,
+        (digestHalves (statementDigest iv w.children[c].statement)).2,
+        (digestHalves iv).1, (digestHalves iv).2, (hm fs fp iv s w).et,
+        (hm fs fp iv s w).a400 * gen ^ (24 * c)] (Returns []))
     {c : ℕ}
-    (hX : CompleteAtD fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp seed s w)
-      [(hm fs fp seed s w).a77, (hm fs fp seed s w).a117, (hKid s w c).base,
-        gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd), gen ^ (hKid s w c).ex]
+    (hX : CompleteAtD fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp iv s w)
+      [(hm fs fp iv s w).a77, (hm fs fp iv s w).a117, (hKid s w c).base,
+        gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd), gen ^ (hKid s w c).ex]
       (Returns [(hKid s w c).cx.1, (hKid s w c).cx.2]))
-    (hS : CompleteAtD fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp seed s w)
-      [(hm fs fp seed s w).a80,
-        (hm fs fp seed s w).a117 * gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
+    (hS : CompleteAtD fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp iv s w)
+      [(hm fs fp iv s w).a80,
+        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
         (hKid s w c).base * gen ^ (hKid s w c).ex,
-        gen ^ ((hm fs fp seed s w).nls + (hm fs fp seed s w).nsd), gen ^ (hKid s w c).es]
+        gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd), gen ^ (hKid s w c).es]
       (Returns [(hKid s w c).cs.1, (hKid s w c).cs.2]))
     (hc : c < w.children.length) :
-    KidOkC fs cert (hLmain fs fp seed s w) (hP fs fp seed s w 8) (hP fs fp seed s w 4)
-      (hP fs fp seed s w 5) (hP fs fp seed s w 7)
-      (hm fs fp seed s w).a77 (hm fs fp seed s w).a117
-      (gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd)) (hm fs fp seed s w).a80
-      ((hm fs fp seed s w).a117 * gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd))
-      (gen ^ ((hm fs fp seed s w).nls + (hm fs fp seed s w).nsd))
-      (digestHalves seed).1 (digestHalves seed).2 (hm fs fp seed s w).et
-      (hm fs fp seed s w).a400 c (hKid s w c) := by
+    KidOkC fs cert (hLmain fs fp iv s w) (hP fs fp iv s w 8) (hP fs fp iv s w 4)
+      (hP fs fp iv s w 5) (hP fs fp iv s w 7)
+      (hm fs fp iv s w).a77 (hm fs fp iv s w).a117
+      (gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd)) (hm fs fp iv s w).a80
+      ((hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd))
+      (gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd))
+      (digestHalves iv).1 (digestHalves iv).2 (hm fs fp iv s w).et
+      (hm fs fp iv s w).a400 c (hKid s w c) := by
   have hsh := kid_shapes hbl hrel
   have hb : bytecodeVars = 23 := rfl
   have hmem := List.getElem_mem hc
   have hdl : w.children[c].statement.deferredClaim.cells.length = 24 := by
     simp [BytecodeClaim.cells, (hsh _ hmem).2, hb]
-  have hpi := hKid_pi seed (s := s) hc
+  have hpi := hKid_pi iv (s := s) hc
   have hW1 : hW s w (c + 1) = hW s w c + (hEx w c + hEs w c) := by
     simp only [hW]
   refine ⟨?_, ?_, by rw [hKid_defer hc]; exact hdl, fun rd hM => ?_, ?_, hX, hS,
@@ -224,7 +224,7 @@ theorem kidOk (cert : FnId → V → ℕ) {bytecode : List K}
   · rw [hKid_ex hc]; have := (hl.childClaimListsBelow2Pow23 _ hmem).1; omega
   · rw [hKid_es hc]; have := (hl.childClaimListsBelow2Pow23 _ hmem).2; omega
   · -- the memory
-    obtain ⟨-, -, -, r4, r5, r7, r8⟩ := reads_buf fs fp seed s w hM
+    obtain ⟨-, -, -, r4, r5, r7, r8⟩ := reads_buf fs fp iv s w hM
     have p4 := readsAt_flatMap_of (w := 2) _ (fun _ _ => rfl) r4 c (by simp; omega)
     have p5 := readsAt_flatMap_of (w := 2) w.children (fun _ _ => rfl) r5 c hc
     have p7 := readsAt_flatMap_of (w := 24) w.children
@@ -253,17 +253,17 @@ theorem kidOk (cert : FnId → V → ℕ) {bytecode : List K}
       rw [hpi]; exact this
     · rw [pow_add, hKid_defer hc]; exact p7
   · -- the regions
-    have hlenW : ((hOwn seed s w).getD 8 []).length = w.children.length + 1 := by
+    have hlenW : ((hOwn iv s w).getD 8 []).length = w.children.length + 1 := by
       simp [hOwn]
-    have hlenD : ((hOwn seed s w).getD 4 []).length = 2 * (w.children.length + 1) :=
+    have hlenD : ((hOwn iv s w).getD 4 []).length = 2 * (w.children.length + 1) :=
       length_daDigests
-    have hlenPi : ((hOwn seed s w).getD 5 []).length = 2 * w.children.length := length_piCells
-    refine ⟨region_buf fs fp seed s w (by omega) (by rw [hlenW]; omega), ?_,
-      region_buf fs fp seed s w (by omega) (by rw [hlenD]; omega), ?_,
-      region_buf fs fp seed s w (by omega) (by rw [hlenPi]; omega), ?_⟩
-    · rw [Nat.add_assoc]; exact region_buf fs fp seed s w (by omega) (by rw [hlenW]; omega)
-    · rw [Nat.add_assoc]; exact region_buf fs fp seed s w (by omega) (by rw [hlenD]; omega)
-    · rw [Nat.add_assoc]; exact region_buf fs fp seed s w (by omega) (by rw [hlenPi]; omega)
+    have hlenPi : ((hOwn iv s w).getD 5 []).length = 2 * w.children.length := length_piCells
+    refine ⟨region_buf fs fp iv s w (by omega) (by rw [hlenW]; omega), ?_,
+      region_buf fs fp iv s w (by omega) (by rw [hlenD]; omega), ?_,
+      region_buf fs fp iv s w (by omega) (by rw [hlenPi]; omega), ?_⟩
+    · rw [Nat.add_assoc]; exact region_buf fs fp iv s w (by omega) (by rw [hlenW]; omega)
+    · rw [Nat.add_assoc]; exact region_buf fs fp iv s w (by omega) (by rw [hlenD]; omega)
+    · rw [Nat.add_assoc]; exact region_buf fs fp iv s w (by omega) (by rw [hlenPi]; omega)
 
 end
 end LeanVM.Guest.Functions.Main

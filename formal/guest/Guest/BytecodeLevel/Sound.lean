@@ -23,7 +23,7 @@ The contracts are checker K's over `glob`: function `j`'s entry, `Check.Pre glob
 on that run (`Check.EnteredAt`).
 
 * `bytecode_step`: a function's contract for runs shorter than `n + 1`, given every contract for runs
-  shorter than `n` (its `Emit.RunSound`, from the verified emitter's checks or its local check,
+  shorter than `n` (its `Emit.RunSound`, from the verified emitter's checks,
   `Emit.runSound_all`). Each window after the first takes its memory bounds and semantic tuples from the statements before it, the
   function's cut obligations (`CutsKnown`, `cutsKnown_of`): none for a `Plain` function; in
   `verify_sub`, whose second window starts at its call of `verify_tables`, the

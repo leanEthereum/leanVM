@@ -53,9 +53,9 @@ theorem sBody_splitC : sBody = sPre ⧺ [.atom (.assertEq sLayerT.2.2 sRoot), .r
 theorem sMidAddrs_seq : SeqOK 5398 sMidAddrs 5407 := seqB_ok (by decide +kernel)
 theorem sTopAddrs_seq : SeqOK 5556 sTopAddrs 5561 := seqB_ok (by decide +kernel)
 theorem sBottom_nb : NumBelow 5249 (Stmt.valsList (sDigestBlock ++ (sForsAddrs ++ sForsB.1))) :=
-  numBelow_of_all (by decide +kernel)
-theorem sLayerB_nb : NumBelow 5398 (Stmt.valsList sLayerB.1) := numBelow_of_all (by decide +kernel)
-theorem sLayerM_nb : NumBelow 5556 (Stmt.valsList sLayerM.1) := numBelow_of_all (by decide +kernel)
+  numBelow_of_nb (by decide +kernel)
+theorem sLayerB_nb : NumBelow 5398 (Stmt.valsList sLayerB.1) := numBelow_of_nb (by decide +kernel)
+theorem sLayerM_nb : NumBelow 5556 (Stmt.valsList sLayerM.1) := numBelow_of_nb (by decide +kernel)
 theorem sLayerT_le : 5561 ≤ sLayerT.2.1 := by decide +kernel
 theorem sLayerB_rootC : ∃ k < 5398, sLayerB.2.2 = .n k := ⟨(sLayerB.2.2).idx, by decide +kernel, by decide +kernel⟩
 theorem sLayerM_rootC : ∃ k < 5556, sLayerM.2.2 = .n k := ⟨(sLayerM.2.2).idx, by decide +kernel, by decide +kernel⟩

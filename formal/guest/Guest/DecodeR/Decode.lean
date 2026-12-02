@@ -164,7 +164,7 @@ noncomputable def decodeR (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaP
   let d := replayR dl₀ prog L genPows S (tablesR d κ prog) Registers.initial
   let rd := rdR d L
   let σ := End.mainValWith rd
-  ⟨Functions.Main.decSeed σ, Functions.Main.decStmt σ rd, decWitN σ rd (framesR d L) (cursorLenWith (dlR d dl₀))⟩
+  ⟨Functions.Main.decIv σ, Functions.Main.decStmt σ rd, decWitN σ rd (framesR d L) (cursorLenWith (dlR d dl₀))⟩
 
 /-! ## The precondition is `preTestWith` -/
 

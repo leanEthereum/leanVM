@@ -15,7 +15,7 @@ public import Guest.CheckWinC
 # What the sharing check gives
 
 `ShareOk j` is the structure of what the completeness proofs read of function `j`'s sharing
-check (`BytecodeLevel/ShareL.lean`, linked by `BytecodeLevel/ShareLink.lean`): on every returning path a word per
+check (the verified emitter's, `Emit/ShareK.lean`, linked by `Emit/ShareKLink.lean`): on every returning path a word per
 cell that every value the path names holds, a fixed cell's constant (`path`); each value's cell in
 the frame or a tail call's next frame, in no fixed frame pointer's cell nor another temporary's
 (`vals`, `param`); its temporaries and frame runs listed (`static`, `FnStatic`); its fixed cells,

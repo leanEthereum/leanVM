@@ -206,8 +206,9 @@ impl<'a> FillCtx<'a> {
         }
     }
 
+    /// `g^i`, from `gpow` or computed past it: a `DEREF`'s `o2` can exceed every cell the run used.
     fn g_at(&self, i: u32) -> F64 {
-        self.gpow[i as usize]
+        self.gpow.get(i as usize).copied().unwrap_or_else(|| F64(isa::g_pow(i)))
     }
 
     /// The three frame offsets of an `XOR`/`MUL` row. A row records

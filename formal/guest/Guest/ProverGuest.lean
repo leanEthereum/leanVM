@@ -127,7 +127,7 @@ theorem recordQueries_eq : @Prover.recordQueries = @Hints.recordQueries := by
   | query i ps k ih => simp only [Prover.recordQueries, Hints.recordQueries, ih]
 
 theorem childQueries_eq : Prover.childQueries = Hints.childQueries := by
-  funext b seed c
+  funext b iv c
   simp only [Prover.childQueries, Hints.childQueries, recordQueries_eq]
   rfl
 
@@ -177,7 +177,7 @@ theorem colGroupOrder_eq : Prover.colGroupOrder = Hints.colGroupOrder := by
   rfl
 
 theorem childHints_eq : Prover.childHints = Hints.childHints := by
-  funext b seed c
+  funext b iv c
   simp only [Prover.childHints, Hints.childHints, merkleHints_eq, childQueries_eq,
     colGroupOrder_eq, blockGroupOrder_eq]
   rfl
@@ -205,8 +205,8 @@ theorem childSlotPushes_eq : Prover.childSlotPushes = Hints.childSlotPushes := b
   rfl
 
 /-- **The statement's honest pushes are the proofs'.** -/
-theorem honestPushes_eq (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) :
-    Prover.honestPushes bytecode seed s w = Hints.honestPushes bytecode seed s w := by
+theorem honestPushes_eq (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) :
+    Prover.honestPushes bytecode iv s w = Hints.honestPushes bytecode iv s w := by
   simp only [Prover.honestPushes, Hints.honestPushes, coveragePlan_eq, cellsOfBytes_eq,
     xmssHints_eq, sphincsHints_eq, childSlotPushes_eq, childHints_eq, Prover.batchPushes,
     Hints.batchPushes]

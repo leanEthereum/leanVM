@@ -8,6 +8,7 @@
 module
 
 public import Guest.Bridge.AllocDefs
+public import Guest.BytecodeLevel.KernelList
 
 /-!
 # The allocation hints' check by the code's jumps
@@ -18,6 +19,12 @@ instruction there, in each of its conjuncts, and scans the whole code for its ju
 from the list), and reads both from those lists; `curCode_eq_curCodeJ` equates the two, so that the
 generated checks (`Bridge/AllocChk/`) run `curCodeJ` (`allocRest_of_fast`), and `curBody`'s `match` targets likewise
 (`curBodyJ`, `curBody_of_fast`).
+
+The generated checks decide kernel forms (`allocShapeK`, `curBodyK`, `allocRestK`): the advice's allocation
+hints in one walk by the recursor (`allocHintsK`), the code walked for the buffer hints' jumps only up to the
+last buffer hint (`bufsJumpsK`) and for the frame hints only when there are any, the body's walks by the
+recursor (`noAllocS`, `retFreeS`). `curBodyK` leaves out `curBody`'s count of the body's allocation atoms,
+which follows from `allocShape` and `allocRest`'s pairing (`cntL_of_shape`, `pairsA_length`).
 -/
 
 namespace LeanVM.Guest.Bridge
@@ -58,13 +65,13 @@ noncomputable def frameOkJ (X : AlignCtx) (js : List (ℕ × ℕ × ℕ × ℕ))
   | _, _ => false
 
 /-- `pendIn` over the frame hints with their next jumps. -/
-def pendJ (frJ : List (ℕ × ℕ × Prover.Exec.Hint)) (off : ℕ) : Bool :=
-  frJ.any fun r ↦ decide (r.2.1 < off) && decide (off ≤ r.1)
+noncomputable def pendJ (frJ : List (ℕ × ℕ × Prover.Exec.Hint)) (off : ℕ) : Bool :=
+  BytecodeLevel.anyR (fun r ↦ Nat.blt r.2.1 off && Nat.ble off r.1) frJ
 
 /-- `sitesOk`'s test of the jump at offset `i` through `q`, over the frame hints with their next jumps. -/
 noncomputable def siteJ (X : AlignCtx) (frJ : List (ℕ × ℕ × Prover.Exec.Hint)) (i q : ℕ) : Bool :=
   (!(getF X.sites q).isSome || frJ.any (fun r ↦ allocPtr r.2.2 == some q && Nat.beq r.1 i)) &&
-    decide ((frJ.filter fun r ↦ Nat.beq r.1 i).length ≤ 1)
+    Nat.ble (frJ.filter fun r ↦ Nat.beq r.1 i).length 1
 
 /-- `targetsOk`'s test of a jump to `od`, over the frame hints with their next jumps. -/
 noncomputable def targetJ (X : AlignCtx) (frJ : List (ℕ × ℕ × Prover.Exec.Hint)) (od : ℕ) : Bool :=
@@ -109,6 +116,137 @@ noncomputable def curBodyJ (X : AlignCtx) (P : BytecodeLevel.Plumb) (body : List
 noncomputable def allocRestJ (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : BytecodeLevel.Plumb) (body : List Stmt)
     (code : List OffsetInstruction) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
   pairsA X fs (topAllocs body) (((allocHints d).filter fun q ↦ isBuf X q.2).map (·.2)) && curCodeJ X fs loop P code d
+
+
+/-! ## Kernel forms -/
+
+/-- `allocHints`' step at hint `h` of offset `o`: kept when an allocation. -/
+def ahStep (o : ℕ) (h : Prover.Exec.Hint) (r : List (ℕ × Prover.Exec.Hint)) : List (ℕ × Prover.Exec.Hint) :=
+  Option.rec (motive := fun _ ↦ List (ℕ × Prover.Exec.Hint)) r (fun _ ↦ (o, h) :: r) (allocPtr h)
+
+/-- `allocHints`' step at the hints `hs` of offset `o`. -/
+noncomputable def ahAt (o : ℕ) (hs : List Prover.Exec.Hint) (r : List (ℕ × Prover.Exec.Hint)) :
+    List (ℕ × Prover.Exec.Hint) :=
+  List.rec (motive := fun _ ↦ List (ℕ × Prover.Exec.Hint)) r (fun h _ ih ↦ ahStep o h ih) hs
+
+/-- `allocHints`' step at the hints of pc `p.1`, the entry `e`. -/
+noncomputable def ahPc (e : ℕ) (p : ℕ × List Prover.Exec.Hint) (r : List (ℕ × Prover.Exec.Hint)) :
+    List (ℕ × Prover.Exec.Hint) :=
+  Exec.natSeq (Nat.sub p.1 e) fun o ↦ ahAt o p.2 r
+
+/-- **`allocHints` by the recursor.** -/
+noncomputable def allocHintsK (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : List (ℕ × Prover.Exec.Hint) :=
+  Exec.natSeq d.1 fun e ↦ List.rec (motive := fun _ ↦ List (ℕ × Prover.Exec.Hint)) [] (fun p _ ih ↦ ahPc e p ih) d.2.2
+
+/-- Every hint of the advice passes `addrOk`, by the recursor. -/
+noncomputable def addrAllK (X : AlignCtx) (fs : ℕ) (loop : Bool) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) :
+    Bool :=
+  BytecodeLevel.allR (fun p ↦ BytecodeLevel.allR (addrOk X fs loop) p.2) d.2.2
+
+/-- `bufsJumps`' step at instruction `ins` of offset `i`. -/
+noncomputable def bufIns (X : AlignCtx) (bs : List (ℕ × Prover.Exec.Hint)) (i : ℕ) : OffsetInstruction → Bool
+  | .jump oc od of => !(bs.any fun q ↦ decide (i < q.1)) || bufJumpOk X bs i oc od of
+  | _ => true
+
+/-- The offsets of the hints `bs` are below `bufEnd bs`. -/
+def bufEnd (bs : List (ℕ × Prover.Exec.Hint)) : ℕ := bs.foldr (fun q m ↦ max q.1 m) 0
+
+/-- **`bufsJumps` from offset `i`, stopping at offset `mb`**, past every buffer hint (`bufEnd`). -/
+noncomputable def bufsJumpsK (X : AlignCtx) (bs : List (ℕ × Prover.Exec.Hint)) (mb : ℕ)
+    (code : List OffsetInstruction) : ℕ → Bool :=
+  List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
+    (fun ins _ ih i ↦ Nat.ble mb i || (bufIns X bs i ins && ih (Nat.succ i))) code
+
+/-- `curCodeJ`'s checks of the frame hints, from the allocation hints `hs`. -/
+noncomputable def frCodeK (X : AlignCtx) (P : BytecodeLevel.Plumb) (code : List OffsetInstruction)
+    (hs : List (ℕ × Prover.Exec.Hint)) : Bool :=
+  let js := jumpsFrom 0 code
+  Exec.listSeq ((hs.filter fun q ↦ isFrame X q.2).map fun q ↦ (nextJ js code.length q.1, q)) fun frJ ↦
+    frJ.all (fun r ↦ frameOkJ X js r.2.1 r.2.2) &&
+    ((frJ.isEmpty && P.sites.isEmpty) ||
+      (js.all (fun j ↦ siteJ X frJ j.1 j.2.2.2) && js.all (fun j ↦ targetJ X frJ j.2.2.1))) &&
+    P.sites.all (fun s ↦ !pendJ frJ (s.r - X.entry))
+
+/-- **`allocRest`'s kernel form.** -/
+noncomputable def allocRestK (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : BytecodeLevel.Plumb) (body : List Stmt)
+    (code : List OffsetInstruction) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
+  addrAllK X fs loop d &&
+  Exec.listSeq (allocHintsK d) fun hs ↦
+  Exec.listSeq (hs.filter fun q ↦ isBuf X q.2) fun bs ↦
+  pairsA X fs (topAllocs body) (bs.map (·.2)) && bufsJumpsK X bs (bufEnd bs) code 0 && bufsFirst X false hs &&
+    frCodeK X P code hs
+
+/-- **`curBody`'s kernel form**, without the count of the body's allocation atoms. -/
+noncomputable def curBodyK (X : AlignCtx) (P : BytecodeLevel.Plumb) (body : List Stmt) (code : List OffsetInstruction)
+    (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
+  let js := jumpsFrom 0 code
+  Exec.listSeq (allocHintsK d) fun hs ↦
+    Exec.listSeq ((hs.filter fun q ↦ isFrame X q.2).map fun q ↦ (nextJ js code.length q.1, q)) fun frJ ↦
+  frJ.isEmpty || blockM (armTgtsJ X P frJ) body
+
+/-- `allocAtom` of a hint atom, by the recursor. -/
+noncomputable def allocHintK (h : Core.Hint) : Bool :=
+  Core.Hint.rec (motive := fun _ ↦ Bool) (fun _ _ ↦ false) (fun _ _ _ _ ↦ false) (fun _ _ _ ↦ false)
+    (fun _ _ _ _ _ _ _ ↦ false) (fun _ _ _ _ _ ↦ false) (fun _ _ ↦ false) (fun _ _ _ _ ↦ false) (fun _ _ ↦ false)
+    (fun _ _ ↦ true) (fun _ _ ↦ true) h
+
+/-- `allocAtom`, by the recursor. -/
+noncomputable def allocAtomK (a : Atom) : Bool :=
+  Atom.rec (motive := fun _ ↦ Bool) (fun _ _ ↦ false) (fun _ _ _ ↦ false) (fun _ _ _ ↦ false) (fun _ _ ↦ false)
+    (fun _ _ _ ↦ false) (fun _ _ ↦ false) (fun _ _ _ ↦ false) (fun _ _ _ _ _ ↦ false) (fun _ _ ↦ false)
+    (fun _ _ _ _ ↦ false) (fun _ _ ↦ false) allocHintK (fun _ _ ↦ false) a
+
+/-- `Stmt.noAlloc`, by the recursor. -/
+noncomputable def noAllocS : Stmt → Bool :=
+  Stmt.rec (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun a ↦ Bool.rec true false (allocAtomK a)) (fun _ _ _ hz hn ↦ Bool.rec false hn hz) (fun _ _ ha ↦ ha)
+    (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ ↦ true) true
+    (fun _ _ hs hss ↦ Bool.rec false hss hs) true (fun _ _ ha has ↦ Bool.rec false has ha)
+
+/-- `Stmt.noAllocList`, by the recursor. -/
+noncomputable def noAllocLS : List Stmt → Bool :=
+  Stmt.rec_1 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun a ↦ Bool.rec true false (allocAtomK a)) (fun _ _ _ hz hn ↦ Bool.rec false hn hz) (fun _ _ ha ↦ ha)
+    (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ ↦ true) true
+    (fun _ _ hs hss ↦ Bool.rec false hss hs) true (fun _ _ ha has ↦ Bool.rec false has ha)
+
+/-- `Stmt.noAllocArms`, by the recursor. -/
+noncomputable def noAllocAS : List (List Stmt) → Bool :=
+  Stmt.rec_2 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun a ↦ Bool.rec true false (allocAtomK a)) (fun _ _ _ hz hn ↦ Bool.rec false hn hz) (fun _ _ ha ↦ ha)
+    (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ ↦ true) true
+    (fun _ _ hs hss ↦ Bool.rec false hss hs) true (fun _ _ ha has ↦ Bool.rec false has ha)
+
+/-- `Stmt.retFree`, by the recursor. -/
+noncomputable def retFreeS : Stmt → Bool :=
+  Stmt.rec (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun _ ↦ true) (fun _ _ _ hz hn ↦ Bool.rec false hn hz) (fun _ _ ha ↦ ha)
+    (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ ↦ false) true
+    (fun _ _ hs hss ↦ Bool.rec false hss hs) true (fun _ _ ha has ↦ Bool.rec false has ha)
+
+/-- `Stmt.retFreeList`, by the recursor. -/
+noncomputable def retFreeLS : List Stmt → Bool :=
+  Stmt.rec_1 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun _ ↦ true) (fun _ _ _ hz hn ↦ Bool.rec false hn hz) (fun _ _ ha ↦ ha)
+    (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ ↦ false) true
+    (fun _ _ hs hss ↦ Bool.rec false hss hs) true (fun _ _ ha has ↦ Bool.rec false has ha)
+
+/-- `Stmt.retFreeArms`, by the recursor. -/
+noncomputable def retFreeAS : List (List Stmt) → Bool :=
+  Stmt.rec_2 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun _ ↦ true) (fun _ _ _ hz hn ↦ Bool.rec false hn hz) (fun _ _ ha ↦ ha)
+    (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ ↦ false) true
+    (fun _ _ hs hss ↦ Bool.rec false hss hs) true (fun _ _ ha has ↦ Bool.rec false has ha)
+
+/-- `allocShape`'s step at statement `s`, the statements `ss` after it. -/
+noncomputable def shapeStep (s : Stmt) (ss : List Stmt) (r : Bool) : Bool :=
+  match s with
+  | .atom _ => r
+  | s => noAllocS s && ((topAllocs ss).isEmpty || retFreeS s) && r
+
+/-- **`allocShape` by the recursor.** -/
+noncomputable def allocShapeK (ss : List Stmt) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) true (fun s ss r ↦ shapeStep s ss r) ss
 
 end
 
@@ -197,20 +335,31 @@ private theorem frameOk_eq_frameOkJ (code : List OffsetInstruction) (a : ℕ) (h
   rw [hj]
   rcases jumpAt (jumpsFrom 0 code) a with _ | ⟨_, oc, od, q⟩ <;> cases allocPtr h <;> rfl
 
+private theorem blt_dec (a b : ℕ) : Nat.blt a b = decide (a < b) :=
+  Bool.eq_iff_iff.mpr (by simp [Nat.blt_eq])
+
+private theorem ble_dec (a b : ℕ) : Nat.ble a b = decide (a ≤ b) :=
+  Bool.eq_iff_iff.mpr (by simp [Nat.ble_eq])
+
+/-- `bufsJumps` is a test of each listed jump. -/
+theorem bufsJumps_eq (bs : List (ℕ × Prover.Exec.Hint)) (code : List OffsetInstruction) :
+    bufsJumps X bs 0 code = (jumpsFrom 0 code).all fun j ↦ bufJumpJ X bs j.1 j.2.1 j.2.2.1 j.2.2.2 :=
+  scan_eq _ (bufsJumps X bs) (fun _ ↦ rfl) (fun i ins rest ↦ by cases ins <;> rfl) 0 code
+
 /-- **`curCodeJ` is `curCode`.** -/
 theorem curCode_eq_curCodeJ (fs : ℕ) (loop : Bool) (P : BytecodeLevel.Plumb) (code : List OffsetInstruction)
     (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : curCode X fs loop P code d = curCodeJ X fs loop P code d := by
   simp only [curCode, curCodeJ, Exec.listSeq_eq, ← nextJump_eq_nextJ]
   have hpend : ∀ (fr : List (ℕ × Prover.Exec.Hint)) off,
       pendIn code fr off = pendJ (fr.map fun q ↦ (nextJump code q.1, q)) off := fun fr off ↦ by
-    simp [pendIn, pendJ, List.any_map, Function.comp_def]
+    simp [pendIn, pendJ, BytecodeLevel.anyR_eq, blt_dec, ble_dec, List.any_map, Function.comp_def]
   have hb : ∀ bs, bufsJumps X bs 0 code = (jumpsFrom 0 code).all fun j ↦ bufJumpJ X bs j.1 j.2.1 j.2.2.1 j.2.2.2 :=
-    fun bs ↦ scan_eq _ (bufsJumps X bs) (fun _ ↦ rfl) (fun i ins rest ↦ by cases ins <;> rfl) 0 code
+    fun bs ↦ bufsJumps_eq bs code
   have hs : ∀ fr, sitesOk X code fr 0 code = (jumpsFrom 0 code).all fun j ↦
       siteJ X (fr.map fun q ↦ (nextJump code q.1, q)) j.1 j.2.2.2 := fun fr ↦
     scan_eq (fun i _ _ q ↦ siteJ X (fr.map fun q ↦ (nextJump code q.1, q)) i q) (sitesOk X code fr) (fun _ ↦ rfl)
       (fun i ins rest ↦ by
-        cases ins <;> simp [sitesOk, siteJ, List.any_map, List.filter_map, Function.comp_def]) 0 code
+        cases ins <;> simp [sitesOk, siteJ, ble_dec, List.any_map, List.filter_map, Function.comp_def]) 0 code
   have ht : ∀ fr, targetsOk X code fr code = (jumpsFrom 0 code).all fun j ↦
       targetJ X (fr.map fun q ↦ (nextJump code q.1, q)) j.2.2.1 := fun fr ↦
     scan_eq (fun _ _ od _ ↦ targetJ X (fr.map fun q ↦ (nextJump code q.1, q)) od) (fun _ l ↦ targetsOk X code fr l)
@@ -231,7 +380,7 @@ theorem curBody_of_fast {P : BytecodeLevel.Plumb} {body : List Stmt} {code : Lis
   simp only [curBody, curBodyJ, Exec.listSeq_eq, ← nextJump_eq_nextJ, List.isEmpty_map]
   have hpend : ∀ off, pendIn code ((allocHints d).filter fun q ↦ isFrame X q.2) off =
       pendJ (((allocHints d).filter fun q ↦ isFrame X q.2).map fun q ↦ (nextJump code q.1, q)) off := fun off ↦ by
-    simp [pendIn, pendJ, List.any_map, Function.comp_def]
+    simp [pendIn, pendJ, BytecodeLevel.anyR_eq, blt_dec, ble_dec, List.any_map, Function.comp_def]
   have : armTgtsOk X P code ((allocHints d).filter fun q ↦ isFrame X q.2) =
       armTgtsJ X P (((allocHints d).filter fun q ↦ isFrame X q.2).map fun q ↦ (nextJump code q.1, q)) := by
     funext x n
@@ -244,6 +393,230 @@ theorem allocRest_of_fast {fs : ℕ} {loop : Bool} {P : BytecodeLevel.Plumb} {bo
     {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} (h : allocRestJ X fs loop P body code d = true) :
     allocRest X fs loop P body code d = true := by
   rwa [allocRest, curCode_eq_curCodeJ]
+
+end
+
+
+/-! ## The kernel forms are the checks -/
+
+public section
+
+variable {X : AlignCtx}
+
+private theorem ahAt_eq (o : ℕ) (r : List (ℕ × Prover.Exec.Hint)) : ∀ hs : List Prover.Exec.Hint,
+    ahAt o hs r = ((hs.map fun h ↦ (o, h)).filter fun q ↦ (allocPtr q.2).isSome) ++ r
+  | [] => rfl
+  | h :: hs => by
+    show ahStep o h (ahAt o hs r) = _
+    rw [ahAt_eq o r hs, ahStep]
+    rcases hp : allocPtr h with _ | p <;> simp [hp]
+
+theorem allocHintsK_eq (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : allocHintsK d = allocHints d := by
+  obtain ⟨e, n, l⟩ := d
+  simp only [allocHintsK, Exec.natSeq_eq, allocHints, hintsOff]
+  induction l with
+  | nil => rfl
+  | cons p l ih =>
+    show ahPc e p _ = _
+    rw [ahPc, Exec.natSeq_eq, ahAt_eq, ih, List.flatMap_cons, List.filter_append]
+    rfl
+
+theorem addrAllK_eq (fs : ℕ) (loop : Bool) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) :
+    addrAllK X fs loop d = d.2.2.all fun p ↦ p.2.all (addrOk X fs loop) := by
+  simp only [addrAllK, BytecodeLevel.allR_eq]
+
+private theorem lt_bufEnd {bs : List (ℕ × Prover.Exec.Hint)} {i : ℕ} (h : (bs.any fun q ↦ decide (i < q.1)) = true) :
+    i < bufEnd bs := by
+  induction bs with
+  | nil => simp at h
+  | cons q bs ih =>
+    show i < max q.1 (bufEnd bs)
+    simp only [List.any_cons, Bool.or_eq_true, decide_eq_true_eq] at h
+    rcases h with h | h
+    · exact Nat.lt_of_lt_of_le h (Nat.le_max_left _ _)
+    · exact Nat.lt_of_lt_of_le (ih h) (Nat.le_max_right _ _)
+
+private theorem bufsJumps_past (bs : List (ℕ × Prover.Exec.Hint)) :
+    ∀ (l : List OffsetInstruction) (i : ℕ), bufEnd bs ≤ i → bufsJumps X bs i l = true
+  | [], _, _ => rfl
+  | ins :: rest, i, h => by
+    have hn : (bs.any fun q ↦ decide (i < q.1)) = false :=
+      Bool.eq_false_iff.mpr fun h' ↦ absurd (lt_bufEnd h') (Nat.not_lt.mpr h)
+    simp only [bufsJumps, bufsJumps_past bs rest (i + 1) (by omega), Bool.and_true]
+    cases ins <;> simp [hn]
+
+private theorem bufsJumps_of_K (bs : List (ℕ × Prover.Exec.Hint)) :
+    ∀ (l : List OffsetInstruction) (i : ℕ), bufsJumpsK X bs (bufEnd bs) l i = true → bufsJumps X bs i l = true
+  | [], _, _ => rfl
+  | ins :: rest, i, h => by
+    change (Nat.ble (bufEnd bs) i || (bufIns X bs i ins && bufsJumpsK X bs (bufEnd bs) rest (Nat.succ i))) = true at h
+    cases hb : Nat.ble (bufEnd bs) i
+    · rw [hb, Bool.false_or, Bool.and_eq_true] at h
+      simp only [bufsJumps, Bool.and_eq_true]
+      exact ⟨by cases ins <;> exact h.1, bufsJumps_of_K bs rest (i + 1) h.2⟩
+    · exact bufsJumps_past bs _ _ (Nat.le_of_ble_eq_true hb)
+
+/-- **`allocRest` from its kernel form.** -/
+theorem allocRest_of_K {fs : ℕ} {loop : Bool} {P : BytecodeLevel.Plumb} {body : List Stmt} {code : List OffsetInstruction}
+    {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} (h : allocRestK X fs loop P body code d = true) :
+    allocRest X fs loop P body code d = true := by
+  apply allocRest_of_fast
+  simp only [allocRestK, frCodeK, Exec.listSeq_eq, allocHintsK_eq, addrAllK_eq, Bool.and_eq_true] at h
+  obtain ⟨ha, ⟨⟨⟨hp, hbk⟩, hf⟩, hfr⟩⟩ := h
+  have hb := bufsJumps_of_K _ code 0 hbk
+  rw [bufsJumps_eq] at hb
+  simp only [allocRestJ, curCodeJ, Exec.listSeq_eq, Bool.and_eq_true]
+  exact ⟨hp, ha, ⟨⟨⟨hb, hf⟩, hfr.1.1⟩, hfr.1.2⟩, hfr.2⟩
+
+/-- `allocAtomK` is `allocAtom`. -/
+theorem allocAtomK_eq (a : Atom) : allocAtomK a = allocAtom a := by
+  cases a <;> try rfl
+  rename_i h
+  cases h <;> rfl
+
+mutual
+private theorem noAllocS_eq : ∀ s : Stmt, noAllocS s = Stmt.noAlloc s
+  | .atom a => by
+    show Bool.rec (motive := fun _ ↦ Bool) true false (allocAtomK a) = !allocAtom a
+    rw [allocAtomK_eq]
+    cases allocAtom a <;> rfl
+  | .ite c z n => by
+    show Bool.rec (motive := fun _ ↦ Bool) false (noAllocLS n) (noAllocLS z) = _
+    rw [noAllocL_eq z, noAllocL_eq n]
+    simp only [Stmt.noAlloc]
+    cases Stmt.noAllocList z <;> rfl
+  | .match_ x arms => by
+    show noAllocAS arms = _
+    rw [noAllocA_eq arms]
+    simp only [Stmt.noAlloc]
+  | .call .. | .callIf .. | .dispatch .. | .ret _ => by simp only [Stmt.noAlloc]; rfl
+
+private theorem noAllocL_eq : ∀ ss : List Stmt, noAllocLS ss = Stmt.noAllocList ss
+  | [] => rfl
+  | s :: ss => by
+    show Bool.rec (motive := fun _ ↦ Bool) false (noAllocLS ss) (noAllocS s) = _
+    rw [noAllocS_eq s, noAllocL_eq ss]
+    simp only [Stmt.noAllocList]
+    cases Stmt.noAlloc s <;> rfl
+
+private theorem noAllocA_eq : ∀ as : List (List Stmt), noAllocAS as = Stmt.noAllocArms as
+  | [] => rfl
+  | a :: as => by
+    show Bool.rec (motive := fun _ ↦ Bool) false (noAllocAS as) (noAllocLS a) = _
+    rw [noAllocL_eq a, noAllocA_eq as]
+    simp only [Stmt.noAllocArms]
+    cases Stmt.noAllocList a <;> rfl
+end
+
+mutual
+private theorem retFreeS_eq : ∀ s : Stmt, retFreeS s = Stmt.retFree s
+  | .ite c z n => by
+    show Bool.rec (motive := fun _ ↦ Bool) false (retFreeLS n) (retFreeLS z) = _
+    rw [retFreeL_eq z, retFreeL_eq n]
+    simp only [Stmt.retFree]
+    cases Stmt.retFreeList z <;> rfl
+  | .match_ x arms => by
+    show retFreeAS arms = _
+    rw [retFreeA_eq arms]
+    simp only [Stmt.retFree]
+  | .atom _ | .call .. | .callIf .. | .dispatch .. | .ret _ => by simp only [Stmt.retFree]; rfl
+
+private theorem retFreeL_eq : ∀ ss : List Stmt, retFreeLS ss = Stmt.retFreeList ss
+  | [] => rfl
+  | s :: ss => by
+    show Bool.rec (motive := fun _ ↦ Bool) false (retFreeLS ss) (retFreeS s) = _
+    rw [retFreeS_eq s, retFreeL_eq ss]
+    simp only [Stmt.retFreeList]
+    cases Stmt.retFree s <;> rfl
+
+private theorem retFreeA_eq : ∀ as : List (List Stmt), retFreeAS as = Stmt.retFreeArms as
+  | [] => rfl
+  | a :: as => by
+    show Bool.rec (motive := fun _ ↦ Bool) false (retFreeAS as) (retFreeLS a) = _
+    rw [retFreeL_eq a, retFreeA_eq as]
+    simp only [Stmt.retFreeArms]
+    cases Stmt.retFreeList a <;> rfl
+end
+
+/-- **`allocShape` from its kernel form.** -/
+theorem allocShape_of_K {ss : List Stmt} (h : allocShapeK ss = true) : allocShape ss = true := by
+  have : ∀ ss : List Stmt, allocShapeK ss = allocShape ss := fun ss ↦ by
+    induction ss with
+    | nil => rfl
+    | cons s ss ih =>
+      show shapeStep s ss (allocShapeK ss) = _
+      rw [ih]
+      cases s <;> simp only [shapeStep, allocShape, noAllocS_eq, retFreeS_eq]
+  rwa [← this]
+
+mutual
+private theorem cntS_of_noAlloc : ∀ s : Stmt, Stmt.noAlloc s = true → cntS s = 0
+  | .atom a, h => by
+    change (bif allocAtom a then 1 else 0) = 0
+    simp only [Stmt.noAlloc, Bool.not_eq_true'] at h
+    rw [h]
+    rfl
+  | .ite c z n, h => by
+    change cntL z + cntL n = 0
+    simp only [Stmt.noAlloc, Bool.and_eq_true] at h
+    rw [cntL_of_noAlloc z h.1, cntL_of_noAlloc n h.2]
+  | .match_ x arms, h => cntA_of_noAlloc arms (by simpa only [Stmt.noAlloc] using h)
+  | .call .., _ | .callIf .., _ | .dispatch .., _ | .ret _, _ => rfl
+
+private theorem cntL_of_noAlloc : ∀ ss : List Stmt, Stmt.noAllocList ss = true → cntL ss = 0
+  | [], _ => rfl
+  | s :: ss, h => by
+    change cntS s + cntL ss = 0
+    simp only [Stmt.noAllocList, Bool.and_eq_true] at h
+    rw [cntS_of_noAlloc s h.1, cntL_of_noAlloc ss h.2]
+
+private theorem cntA_of_noAlloc : ∀ as : List (List Stmt), Stmt.noAllocArms as = true → cntA as = 0
+  | [], _ => rfl
+  | a :: as, h => by
+    change cntL a + cntA as = 0
+    simp only [Stmt.noAllocArms, Bool.and_eq_true] at h
+    rw [cntL_of_noAlloc a h.1, cntA_of_noAlloc as h.2]
+end
+
+/-- The allocation atoms of a block passing `allocShape` are its top-level ones. -/
+theorem cntL_of_shape : ∀ ss : List Stmt, allocShape ss = true → cntL ss = (topAllocs ss).length
+  | [], _ => rfl
+  | s :: ss, h => by
+    change cntS s + cntL ss = _
+    cases s with
+    | atom a =>
+      simp only [allocShape] at h
+      change (bif allocAtom a then 1 else 0) + cntL ss = _
+      rw [cntL_of_shape ss h]
+      cases a with
+      | hint hh => cases hh <;> simp [allocAtom, coreFlow, topAllocs] <;> omega
+      | _ => simp [allocAtom, topAllocs]
+    | _ =>
+      simp only [allocShape, Bool.and_eq_true] at h
+      rw [cntS_of_noAlloc _ h.1.1, cntL_of_shape ss h.2, Nat.zero_add]
+      rfl
+
+theorem pairsA_length {fs : ℕ} : ∀ (as : List Core.Hint) (bs : List Prover.Exec.Hint), pairsA X fs as bs = true →
+    as.length = bs.length
+  | [], [], _ => rfl
+  | a :: as, b :: bs, h => by
+    simp only [pairsA, Bool.and_eq_true] at h
+    simp [pairsA_length as bs h.2]
+  | [], _ :: _, h => by simp [pairsA] at h
+  | _ :: _, [], h => by simp [pairsA] at h
+
+/-- **`curBody` from its kernel form**, the count of allocation atoms from `allocShape` and `allocRest`. -/
+theorem curBody_of_K {fs : ℕ} {loop : Bool} {P : BytecodeLevel.Plumb} {body : List Stmt} {code : List OffsetInstruction}
+    {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} (hs : allocShape body = true)
+    (hr : allocRest X fs loop P body code d = true) (h : curBodyK X P body code d = true) :
+    curBody X P body code d = true := by
+  apply curBody_of_fast
+  have hc : cntL body ≤ ((allocHints d).filter fun q ↦ isBuf X q.2).length := by
+    rw [allocRest, Bool.and_eq_true] at hr
+    rw [cntL_of_shape body hs, pairsA_length _ _ hr.1, List.length_map]
+  simp only [curBodyK, curBodyJ, Exec.listSeq_eq, allocHintsK_eq] at h ⊢
+  rw [h, Bool.and_true]
+  exact decide_eq_true hc
 
 end
 

@@ -2,7 +2,7 @@
   Guest.Functions.Main.Interface
 
   The interface of the function level for `main` and `aggregate_claims`: what the batching of the children
-  computes, what `main` asks of its callees, the decoders of the seed, the statement and the
+  computes, what `main` asks of its callees, the decoders of the IV, the statement and the
   witness, and the statement that `main`'s run establishes `NodeRelation` of what they decode.
 -/
 
@@ -24,7 +24,7 @@ import Guest.Data.ValNames.«main_loop2»
 /-!
 # `main` and `aggregate_claims`: meanings (TRIAGE G #96, #97)
 
-**`aggregate_claims`**: from the batching seed (`AGG_SEED_*`), the duplex sponge
+**`aggregate_claims`**: from the batching iv (`AGG_SEED_*`), the duplex sponge
 absorbs the children's count and every child's words, checks the proof of work on the hinted
 nonce, squeezes the challenge `λ`, and one sumcheck (`batch_sumcheck`) reduces the children's
 claims on the bytecode to the claim written at `defer_stmt`: `batch` of the children whose
@@ -38,13 +38,13 @@ the call's words (`CalleesWC`, `LoopsC.lean`): a leanXMSS signature `wX args` fo
 as `Sig.XmssOut` at its signer), a leanSPHINCS signature `wS p` (`verify_sig_lean_sphincs`,
 `Sig.SphincsOut`, with the byte table), a matrix `wD args rets` (`da_verify`, `Da.MatrixWitness.Opens`),
 a child's proof `wV args` (`verify_sub`: `verifyDeferred` of the child's public input under the
-seed, its fresh claim at the call's pointer, `VerifySubOut`), and the batching's hints
+IV, its fresh claim at the call's pointer, `VerifySubOut`), and the batching's hints
 `wA args` (`aggregate_claims`). The function's other callees are the deterministic functions
 whose `…_Spec`s are stated in `Digest/Interface`, `Da/Interface`, `Bits/Meaning` (for
 `exponent_tables`) and here.
 
 **The decoders** read `main`'s valuation and the memory:
-* `decSeed σ`: the seed `fs_seed`;
+* `decIv σ`: the IV `fiat_shamir_iv`;
 * `decStmt σ rd`: the claims of the declared prefixes of the leanXMSS and leanSPHINCS tables
   (`Sig.xmssClaimOf`, `Sig.sphincsClaimOf`), the DA digest at the slot `da_pick` of `da_digests`,
   the deferred claim at `defer_stmt`;
@@ -59,8 +59,8 @@ whose `…_Spec`s are stated in `Digest/Interface`, `Da/Interface`, `Bits/Meanin
   and the batching's hints `wA`.
 
 **The statement** (`Final.lean`'s `main_sound_C`): on a memory image, given the callees' contracts, a
-run of `main`'s body whose public input cells hold the digest `D` gives `statementDigest (decSeed σ)
-(decStmt σ rd) = D` and `NodeRelation bytecode (decSeed σ) (decStmt σ rd) (decWit …)`.
+run of `main`'s body whose public input cells hold the digest `D` gives `statementDigest (decIv σ)
+(decStmt σ rd) = D` and `NodeRelation bytecode (decIv σ) (decStmt σ rd) (decWit …)`.
 -/
 
 namespace LeanVM.Guest.Functions.Main
@@ -116,14 +116,14 @@ def ChildWordsAt (rd : Reader) (cpi cfresh ccarried : E) (c : ℕ) (cc : ChildCl
 
 /-! ## What `main` asks of its callees with a witness -/
 
-/-- **What a `verify_sub` call establishes for the proof `π`** (`Functions/VerifySub/`): its first four cells hold a public input and a seed, its sixth
-argument the child proof's claim on the bytecode (`23` coordinates, then the value), and the
-deferring verifier accepts `π` for the public input under the seed. -/
+/-- **What a `verify_sub` call establishes for the proof `π`** (`Functions/VerifySub/`): its first four cells hold
+a public input and an IV, its sixth argument the child proof's claim on the bytecode (`23` coordinates, then the
+value), and the deferring verifier accepts `π` for the public input under the iv. -/
 def VerifySubOut (bytecode : List K) (rd : Reader) (args : List E) (π : Proof) : Prop :=
   ∃ pi0 pi1 s0 s1 gsq out, args = [pi0, pi1, s0, s1, gsq, out] ∧
-    ∃ (seed pi : Digest256) (fresh : BytecodeClaim), (s0, s1) = digestHalves seed ∧
+    ∃ (iv pi : Digest256) (fresh : BytecodeClaim), (s0, s1) = digestHalves iv ∧
       (pi0, pi1) = digestHalves pi ∧ fresh.bytecodePoint.length = bytecodeVars ∧
-      ReadsAt rd out (BytecodeClaim.cells fresh) ∧ verifyDeferred bytecode seed pi fresh π = true
+      ReadsAt rd out (BytecodeClaim.cells fresh) ∧ verifyDeferred bytecode iv pi fresh π = true
 
 /-- **A run of `main_loop2` at `args`, its leanXMSS segment read as its meaning**: a valuation of
 its parameters at which its body without the segment holds (`l2Pre ++ l2Post`, `Sig.loop2_split`),
@@ -139,7 +139,7 @@ def Loop2Out (C : CallRel) (rd : Reader) (args : List E) (sig : LeanXmss.Signatu
 `main`'s values: the counts `n_lx = .n 0`, `n_xdup = .n 1`, `n_raw_x = .n 2`,
 `n_ls = .n 3`, `n_sdup = .n 4`, `n_raw_s = .n 5`, `n_children = .n 6`, `n_direct_da = .n 7`
 (each `g^count`); the region sizes `lx_slots = .n 22`, `ls_slots = .n 23`, `n_total = .n 24`;
-`fs_seed = .n 26, .n 27`; the exponent table `.n 46`; the pointers
+`fiat_shamir_iv = .n 26, .n 27`; the exponent table `.n 46`; the pointers
 `lx_table = .n 47`, `ls_table = .n 48`, `cover = .n 59`, `da_digests = .n 375`,
 `child_pi = .n 393`, `child_fresh = .n 394`, `child_carried = .n 395`, `written = .n 398`,
 `defer_stmt = .n 416`; the direct DA check's words `.n 380 … .n 382`; `da_pick = .n 405`; the
@@ -209,7 +209,7 @@ noncomputable def kidStmt (rd : Reader) (σ : Val) (c : ℕ) : NodeStatement :=
 
 /-- The words of child `c`'s `verify_sub` call. -/
 noncomputable def subArgs (rd : Reader) (σ : Val) (c : ℕ) : List E :=
-  [cellAt rd (σ (.n (val% «main» "child_pi"))) (2 * c), cellAt rd (σ (.n (val% «main» "child_pi"))) (2 * c + 1), σ (.n (val% «main» "fs_seed[0]")), σ (.n (val% «main» "fs_seed[1]")),
+  [cellAt rd (σ (.n (val% «main» "child_pi"))) (2 * c), cellAt rd (σ (.n (val% «main» "child_pi"))) (2 * c + 1), σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")),
     σ (.n (val% «main» "g_squares")), σ (.n (val% «main» "child_fresh")) * gen ^ (24 * c)]
 
 /-- **Child `c`**: its statement (`kidStmt`), its fresh claim at `child_fresh · g^(24c)`, its
@@ -218,8 +218,8 @@ noncomputable def decKid (rd : Reader) (σ : Val) (wV : List E → Proof) (c : �
   ⟨kidStmt rd σ c, fixedOfCells (readCells rd (σ (.n (val% «main» "child_fresh")) * gen ^ (24 * c)) 24),
     wV (subArgs rd σ c)⟩
 
-/-- **The seed**: the cells `fs_seed`. -/
-def decSeed (σ : Val) : Digest256 := digestOfCells (σ (.n (val% «main» "fs_seed[0]"))) (σ (.n (val% «main» "fs_seed[1]")))
+/-- **The iv**: the cells `fiat_shamir_iv`. -/
+def decIv (σ : Val) : Digest256 := digestOfCells (σ (.n (val% «main» "fiat_shamir_iv[0]"))) (σ (.n (val% «main» "fiat_shamir_iv[1]")))
 
 /-- **The statement**: the declared claims at the leanXMSS and leanSPHINCS tables, the DA digest
 at the slot `da_pick` of `da_digests`, the deferred claim at `defer_stmt`. -/

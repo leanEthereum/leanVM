@@ -20,7 +20,9 @@ import align as AL  # noqa: E402
 import heap
 
 import windows  # noqa: E402
-WIN = windows.ALIGN_WIN
+# a function's pairing is one evaluation up to `WIN` instructions, past the alignment's window (`ALIGN_WIN`):
+# windows cost more than the pass they split (their states and contexts written out)
+WIN = 2 * windows.ALIGN_WIN
 # a function's own pairing window size (`windows.py`)
 WINS = windows.own('PAIR_WIN')
 # a long function's pairing windows per module: each window its own theorem, the kernel's memory by declaration, and a
@@ -351,6 +353,13 @@ def data_mod(pack, f):
     return genfiles.pack_module(kind or 'CoreMode.GenOk', pack)
 
 
+def ctx_mod(f):
+    """The module of the function's alignment context: its own (`Bridge/AlignCtx/<k>/`), or its pack's."""
+    if os.path.isdir(os.path.join(GUEST, 'Bridge', 'AlignCtx', f['key'])):
+        return f'Guest.Bridge.AlignCtx.«{f["key"]}».Ctx'
+    return genfiles.pack_module('Bridge.Align', f['bpack'])
+
+
 def render_pack(pack, fs):
     mod = f'Guest.CoreMode.GenPair.«{pack}»'
     defs = ''.join(f'noncomputable def Fn.«{f["key"]}».pairO : Exec.Trie Unit := CoreMode.offsT {nums(f["O"])}\n'
@@ -362,7 +371,7 @@ def render_pack(pack, fs):
                       "function's `pairO`, the offsets of its reads' `DEREF`s (the oracle), and `pairS`, of its stores', "
                       "its `load`s paired with its `DEREF`s in order."),
         imports(['Guest.CoreMode.PairDefs', genfiles.pack_module('CoreMode.GlueA', pack)] + [data_mod(pack, f) for f in fs]
-                + [genfiles.pack_module('Bridge.Align', f['bpack']) for f in fs]),
+                + [ctx_mod(f) for f in fs]),
         'set_option Elab.async false\n\nnamespace LeanVM.Guest\n\n'
         '@[expose] public section\n\n', defs,
         '\nend\n\npublic section\n\n', thms, '\nend\n\nend LeanVM.Guest\n'])}

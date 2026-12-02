@@ -48,11 +48,11 @@ def decodeExecution (program : Semantics.LeanIsaProgram) : List ℕ → Option (
 
 /-- **The extractor's budget**, for a proof announcing a stack of `2^μ` elements
 (`stackLog = μ`) and a transcript of `N = permutationQueryCount` permutation queries: the most the
-extractor's run may cost, in the machine's price, `2^35 + μ²·2^(μ + 18) + 2^18·N`. `zkvm`
+extractor's run may cost, in the machine's price, `2^35 + μ·2^(μ + 21) + 2^18·N`. `zkvm`
 proves the compiled extractor's price within it on a transcript of at most `2^128` permutation
 queries and a proof the verifier can accept. -/
 def leanVmKnowledgeExtractorBudget (stackLog permutationQueryCount : ℕ) : ℕ :=
-  2 ^ 35 + stackLog ^ 2 * 2 ^ (stackLog + 18) + 2 ^ 18 * permutationQueryCount
+  2 ^ 35 + stackLog * 2 ^ (stackLog + 21) + 2 ^ 18 * permutationQueryCount
 
 /-- The stack log-size a proof of `program` announces (`Verifier.announcedLayoutAndRate`), `0` if
 it announces none. -/
@@ -75,7 +75,7 @@ open Common
 
 /-- **The bound on the extractor program's size** (`CostMachine.Program.size`): the compiled
 extractor's size and a slack of `120`, less than one leanXMSS signature's encoding. -/
-def leanVmKnowledgeExtractorSizeBound : ℕ := 285600
+def leanVmKnowledgeExtractorSizeBound : ℕ := 288534
 
 /-- **The extractor a program computes**: on a statement `x` (a program `x.1` and a public input
 `x.2`), the program, of size at most `leanVmKnowledgeExtractorSizeBound`, run on the encoded

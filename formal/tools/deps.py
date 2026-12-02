@@ -175,7 +175,7 @@ def read_times():
 
 
 def family(m):
-    """`Guest.BytecodeLevel.Shared.Fn0` is `Guest.BytecodeLevel.Shared`: a module's directory."""
+    """`Guest.Checked.F3` is `Guest.Checked`: a module's directory."""
     parts = m.split(".")
     return ".".join(parts[:-1]) or m
 

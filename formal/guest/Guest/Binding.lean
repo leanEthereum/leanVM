@@ -1,7 +1,7 @@
 /-
   Guest.Binding
 
-  The statement's digest binds the seed and the statement, unless one of three named pairs of
+  The statement's digest binds the IV and the statement, unless one of three named pairs of
   byte strings is a Keccak-256 collision.
 -/
 
@@ -23,7 +23,7 @@ public import Isa.Semantics.Lemmas
 /-!
 # The statement's digest binds
 
-`statementDigest seed s` hashes the seed, the two claim lists' digests, the DA digest and the
+`statementDigest iv s` hashes the IV, the two claim lists' digests, the DA digest and the
 deferred claim's cells, each as its two lanes (`statement_digest`,
 `crates/aggregation/src/statement.rs`). Every encoding on the way is injective at a fixed width
 (`digestBytes`, 32 bytes; `claimBytesOf`, 64; `E.toBytes`, 16). So
@@ -38,7 +38,7 @@ The binding needs the two deferred claims' points to have the same length, which
 else is assumed of the statements.
 
 A consumer compares the public input's digest with that of its own statement under the deployed
-seed, while the guest's execution decodes a seed and a statement of that digest
+IV, while the guest's execution decodes an IV and a statement of that digest
 (`decoded_binds`; the decoded statement's shape is `NodeRelation.hasBytecodeShape`'s).
 -/
 
@@ -136,12 +136,12 @@ theorem cells_inj {c c' : BytecodeClaim}
   subst h1 h2
   rfl
 
-/-- The outer preimage determines the seed, the two claim lists' digests, the DA digest and, at a
+/-- The outer preimage determines the IV, the two claim lists' digests, the DA digest and, at a
 fixed point length, the deferred claim. -/
-theorem statementPreimage_inj {seed seed' : Digest256} {s s' : NodeStatement}
+theorem statementPreimage_inj {iv iv' : Digest256} {s s' : NodeStatement}
     (hb : s.deferredClaim.bytecodePoint.length = s'.deferredClaim.bytecodePoint.length)
-    (h : statementPreimage seed s = statementPreimage seed' s') :
-    seed = seed' ∧
+    (h : statementPreimage iv s = statementPreimage iv' s') :
+    iv = iv' ∧
       claimListDigest HashSig.PublicKey.toBytes s.claims.xmss =
         claimListDigest HashSig.PublicKey.toBytes s'.claims.xmss ∧
       claimListDigest Sphincs.PublicKey.toBytes s.claims.sphincs =
@@ -158,17 +158,17 @@ theorem statementPreimage_inj {seed seed' : Digest256} {s s' : NodeStatement}
 
 /-! ## The binding -/
 
-/-- **The statement's digest binds**, at point lengths equal on both sides: the seeds and the
+/-- **The statement's digest binds**, at point lengths equal on both sides: the IVs and the
 statements are equal, or a candidate pair is a Keccak-256 collision. -/
-theorem statementDigest_binds_of_length {seed seed' : Digest256} {s s' : NodeStatement}
+theorem statementDigest_binds_of_length {iv iv' : Digest256} {s s' : NodeStatement}
     (hb : s.deferredClaim.bytecodePoint.length = s'.deferredClaim.bytecodePoint.length)
-    (h : statementDigest seed s = statementDigest seed' s') :
-    (seed = seed' ∧ s = s') ∨ ∃ p ∈ collisionCandidates seed s seed' s', Collides p.1 p.2 := by
-  by_cases h0 : statementPreimage seed s = statementPreimage seed' s'
+    (h : statementDigest iv s = statementDigest iv' s') :
+    (iv = iv' ∧ s = s') ∨ ∃ p ∈ collisionCandidates iv s iv' s', Collides p.1 p.2 := by
+  by_cases h0 : statementPreimage iv s = statementPreimage iv' s'
   swap
-  · exact Or.inr ⟨(statementPreimage seed s, statementPreimage seed' s'),
+  · exact Or.inr ⟨(statementPreimage iv s, statementPreimage iv' s'),
       by simp [collisionCandidates], And.intro h0 h⟩
-  obtain ⟨hseed, hx, hp, hda, hdef⟩ := statementPreimage_inj hb h0
+  obtain ⟨hiv, hx, hp, hda, hdef⟩ := statementPreimage_inj hb h0
   by_cases h2 : claimListPreimage HashSig.PublicKey.toBytes s.claims.xmss =
       claimListPreimage HashSig.PublicKey.toBytes s'.claims.xmss
   swap
@@ -181,7 +181,7 @@ theorem statementDigest_binds_of_length {seed seed' : Digest256} {s s' : NodeSta
       claimListPreimage Sphincs.PublicKey.toBytes s'.claims.sphincs),
       by simp [collisionCandidates], And.intro h3 hp⟩
   left
-  refine ⟨hseed, ?_⟩
+  refine ⟨hiv, ?_⟩
   have e1 := xmssPreimage_inj h2
   have e2 := sphincsPreimage_inj h3
   obtain ⟨⟨x, p, d⟩, c⟩ := s
@@ -190,14 +190,14 @@ theorem statementDigest_binds_of_length {seed seed' : Digest256} {s s' : NodeSta
   subst e1 e2 hda hdef
   rfl
 
-/-- **The statement's digest binds the seed and the statement**, for two statements whose
-deferred claims have the shape of one bytecode: the seeds and the statements are equal, or one
+/-- **The statement's digest binds the IV and the statement**, for two statements whose
+deferred claims have the shape of one bytecode: the IVs and the statements are equal, or one
 of the candidate pairs is a Keccak-256 collision. The shape fixes the length of the deferred
 claim's point, which its cells do not record. -/
-theorem statementDigest_binds {b : List K} {seed seed' : Digest256} {s s' : NodeStatement}
+theorem statementDigest_binds {b : List K} {iv iv' : Digest256} {s s' : NodeStatement}
     (hs : s.deferredClaim.HasBytecodeShape b) (hs' : s'.deferredClaim.HasBytecodeShape b)
-    (h : statementDigest seed s = statementDigest seed' s') :
-    (seed = seed' ∧ s = s') ∨ ∃ p ∈ collisionCandidates seed s seed' s', Collides p.1 p.2 :=
+    (h : statementDigest iv s = statementDigest iv' s') :
+    (iv = iv' ∧ s = s') ∨ ∃ p ∈ collisionCandidates iv s iv' s', Collides p.1 p.2 :=
   statementDigest_binds_of_length (hs.trans hs'.symm) h
 
 /-- **`StatementDigestBinds`** (`Guest/Statement/LeanVmGuest.lean`): `statementDigest_binds_of_length`. -/
@@ -207,14 +207,14 @@ theorem digest_binds : StatementDigestBinds :=
 /-! ## What a consumer learns -/
 
 /-- **A consumer learns the decoded statement**: it checks that the public input's digest is its
-statement `s₀`'s under the deployed seed `iv`; an execution decodes a seed and a statement `s` of
-the same digest. Then the decoded seed is `iv` and `s` is `s₀`, or a candidate pair is a
+statement `s₀`'s under the deployed IV `iv`; an execution decodes an IV and a statement `s` of
+the same digest. Then the decoded IV is `iv` and `s` is `s₀`, or a candidate pair is a
 Keccak-256 collision. -/
-theorem decoded_binds {b : List K} {iv seed : Digest256} {s₀ s : NodeStatement}
+theorem decoded_binds {b : List K} {iv iv' : Digest256} {s₀ s : NodeStatement}
     {input : PublicInput} (hs₀ : s₀.deferredClaim.HasBytecodeShape b) (hs : s.deferredClaim.HasBytecodeShape b)
     (hpub : publicInputDigest input = statementDigest iv s₀)
-    (hdec : statementDigest seed s = publicInputDigest input) :
-    (seed = iv ∧ s = s₀) ∨ ∃ p ∈ collisionCandidates seed s iv s₀, Collides p.1 p.2 :=
+    (hdec : statementDigest iv' s = publicInputDigest input) :
+    (iv' = iv ∧ s = s₀) ∨ ∃ p ∈ collisionCandidates iv' s iv s₀, Collides p.1 p.2 :=
   statementDigest_binds hs hs₀ (hdec.trans hpub)
 
 end

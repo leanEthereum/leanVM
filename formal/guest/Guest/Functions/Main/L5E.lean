@@ -81,35 +81,35 @@ theorem l5From_every {rd : Reader} {ex es : ℕ → ℕ} {Pxs Pss Pvs : ℕ → 
     · exact hPv c t hT
     · exact ih (c + 1) t _ _ htv hT
 
-variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Digest256} {s : NodeStatement}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
 /-- **`MainGoalsRR.l5`, every node exact**, `q` popping `l5PopsH`: each child's `verify_sub` call by a tree also exact
 on the memory. -/
-theorem mainGoalsRR_l5E (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation bytecode seed s w)
+theorem mainGoalsRR_l5E (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation bytecode iv s w)
     (hl : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop} {q : MainPops}
     (hS : MainStatics fs SB SK) {px ps pv : ℕ → List Pop}
-    (hV : VerifySubGoalsTBR fs cert fp seed s w
+    (hV : VerifySubGoalsTBR fs cert fp iv s w
       (fun rd c t => (Pvs c t ∧ SameStreams (t.pops coreProgram rd) (pv c)) ∧ t.Every (ExactAt coreProgram rd)) Bv)
-    (hX : ChildListGoalsTBR fs cert fp seed s w
+    (hX : ChildListGoalsTBR fs cert fp iv s w
       (fun rd c t => ccHonest (hKid s w c).ex (hMonoX s w c) t ∧ t.pops coreProgram rd = px c)
       (fun rd c t => ccHonest (hKid s w c).es (hMonoS s w c) t ∧ t.pops coreProgram rd = ps c)
       (fun c => Functions.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
       (fun c => Functions.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es))
-    (hq : ∀ rd, q.p5 rd = l5PopsH px ps pv s w) : (hm fs fp seed s w).nc ≠ 0 →
-    CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp seed s w)
-      [1, gen ^ (hm fs fp seed s w).nc, (hm fs fp seed s w).a409, (hm fs fp seed s w).a77,
-        (hm fs fp seed s w).a117, gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
-        (hm fs fp seed s w).a80,
-        (hm fs fp seed s w).a117 * gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
-        gen ^ ((hm fs fp seed s w).nls + (hm fs fp seed s w).nsd),
-        (hm fs fp seed s w).a406, (hm fs fp seed s w).aDa,
-        (digestHalves (hm fs fp seed s w).seed).1, (digestHalves (hm fs fp seed s w).seed).2,
-        (hm fs fp seed s w).a394, (hm fs fp seed s w).et, (hm fs fp seed s w).a400] (Returns [])
+    (hq : ∀ rd, q.p5 rd = l5PopsH px ps pv s w) : (hm fs fp iv s w).nc ≠ 0 →
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
+      [1, gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a409, (hm fs fp iv s w).a77,
+        (hm fs fp iv s w).a117, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
+        (hm fs fp iv s w).a80,
+        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
+        gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
+        (hm fs fp iv s w).a406, (hm fs fp iv s w).aDa,
+        (digestHalves (hm fs fp iv s w).iv).1, (digestHalves (hm fs fp iv s w).iv).2,
+        (hm fs fp iv s w).a394, (hm fs fp iv s w).et, (hm fs fp iv s w).a400] (Returns [])
       (mainPredsHP fs SB SK Bv Pvs s w q).withExact.P5 (mainBsH fs SB SK Bv s w).B5 := by
   intro h0
   have hnc16 := hl.children_le_sixteen
-  have hV0 : VerifySubGoalsTBR fs cert fp seed s w
+  have hV0 : VerifySubGoalsTBR fs cert fp iv s w
       (fun rd c t => Pvs c t ∧ SameStreams (t.pops coreProgram rd) (pv c)) Bv :=
     fun c hc => (hV c hc).mono le_rfl fun _ _ h => h.1
   have hk := fun c (hc : c < w.children.length) => kidOk cert hbl hn hl hV0.goals
@@ -119,16 +119,16 @@ theorem mainGoalsRR_l5E (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation byte
     fun rd _ hM t rets hv ⟨hT, htot⟩ => ⟨⟨⟨L5From.mono (fun _ _ h => h.1) (fun _ _ h => h.1)
       (fun _ _ h => h.1.1) _ _ t hT, htot⟩, ?_⟩, l5From_every (fun _ _ h => h.2) _ _ t _ _ hv hT⟩
   rw [hq rd, l5PopsH]
-  have hv' : t.Valid coreProgram rd (gen ^ 0 :: [gen ^ (hm fs fp seed s w).nc, (hm fs fp seed s w).a409,
-      (hm fs fp seed s w).a77, (hm fs fp seed s w).a117, gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
-      (hm fs fp seed s w).a80,
-      (hm fs fp seed s w).a117 * gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
-      gen ^ ((hm fs fp seed s w).nls + (hm fs fp seed s w).nsd),
-      (hm fs fp seed s w).a406, (hm fs fp seed s w).aDa,
-      (digestHalves (hm fs fp seed s w).seed).1, (digestHalves (hm fs fp seed s w).seed).2,
-      (hm fs fp seed s w).a394, (hm fs fp seed s w).et, (hm fs fp seed s w).a400]) rets := by
+  have hv' : t.Valid coreProgram rd (gen ^ 0 :: [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a409,
+      (hm fs fp iv s w).a77, (hm fs fp iv s w).a117, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
+      (hm fs fp iv s w).a80,
+      (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
+      gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
+      (hm fs fp iv s w).a406, (hm fs fp iv s w).aDa,
+      (digestHalves (hm fs fp iv s w).iv).1, (digestHalves (hm fs fp iv s w).iv).2,
+      (hm fs fp iv s w).a394, (hm fs fp iv s w).et, (hm fs fp iv s w).a400]) rets := by
     rw [pow_zero]; exact hv
-  exact l5From_popsS (Cr := hP fs fp seed s w 7) (D := hP fs fp seed s w 4) (nk := w.children.length)
+  exact l5From_popsS (Cr := hP fs fp iv s w 7) (D := hP fs fp iv s w 4) (nk := w.children.length)
     (defer := fun c => (hKid s w c).defer) (da := fun c => (hKid s w c).da)
     (fun _ _ h => h.2) (fun _ _ h => h.2) (fun _ _ h => h.1.2) (by omega) rfl rfl rfl
     (fun c hc => ⟨(hk c hc).defer_len, ((hk c hc).mem rd hM).2.2.2.2.2.2, ((hk c hc).mem rd hM).2.2.1,

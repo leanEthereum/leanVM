@@ -2,12 +2,12 @@
   Guest.Functions.Digest.ClaimListDefs
 
   The checks `claim_list_digest`'s proof evaluates (TRIAGE #88): `claim_list_last__L{k}`'s chain,
-  the frame loops' bodies, and the windows of the 64-block frame loop `claim_list_chain_loop0`.
+  the frame loops' bodies, and the atoms and index of the 64-block frame loop `claim_list_chain_loop0`.
 -/
 
 module
 
-public import Guest.Functions.Digest.Window
+public import Guest.Functions.Digest.AtomIdx
 meta import Guest.Functions.Digest.AtomsLit
 import Guest.KernelLit
 import Guest.ValRef
@@ -19,10 +19,9 @@ public import Guest.Data.NameStrings
 # `claim_list_digest`: the checks
 
 What the kernel evaluates for `claim_list_digest` (`ClaimList`): `clOk` (`claim_list_last__L{k}`),
-`grpOk` (a frame loop of `m` claims), split for the big loop `claim_list_chain_loop0` into
-`grpHead` and the windows `bigWin i` (four blocks and 34 cells each, four to a module
-`ClaimListBig{q}`), which `grpOk_of_parts` puts back together. Only definitions and the gluing: the
-kernel checks sit in their own modules.
+`grpOk` (a frame loop of `m` claims), each with its kernel form searching the atoms' index
+(`clOkK`, `grpOkK`); the big loop `claim_list_chain_loop0`'s atoms and index as literals. Only
+definitions: the kernel checks sit in their own modules.
 -/
 
 namespace LeanVM.Guest.Functions.Digest
@@ -60,6 +59,21 @@ noncomputable def clOk (k : ℕ) (f : Fn) : Bool :=
       loadsOk atoms (V.n (valf% «claim_list_last» "blk")) (clSpec k atoms).msg && stLoadsOk atoms (V.n (valf% «claim_list_last» "state")) (clSt k) 0
   | _ => false
 
+/-- `clOk`, its searches on the index (`clOk_eq`). -/
+noncomputable def clOkK (k : ℕ) (f : Fn) : Bool :=
+  decide (f.params = [V.n (valf% «claim_list_last» "state"), V.n (valf% «claim_list_last» "blk")]) &&
+  match splitBody f.body with
+  | some (atoms, [r0, r1]) =>
+    let T := atomIdx atoms
+    (clSpec k atoms).checkK T && retOkK T (clSpec k atoms) r0 r1 &&
+      loadsOkK T (V.n (valf% «claim_list_last» "blk")) (clSpec k atoms).msg && stLoadsOkK T (V.n (valf% «claim_list_last» "state")) (clSt k) 0
+  | _ => false
+
+theorem clOk_eq (k : ℕ) (f : Fn) : clOk k f = clOkK k f := by
+  unfold clOk clOkK
+  rcases splitBody f.body with _ | ⟨atoms, _ | ⟨r0, _ | ⟨r1, _ | _⟩⟩⟩ <;>
+    simp only [ChainSpec.checkK_eq, retOkK_eq, loadsOkK_eq, stLoadsOkK_eq]
+
 /-! ## The frame loops: `m` claims a frame -/
 
 /-- The state cells a frame loop loads, from `.n st0`. -/
@@ -84,37 +98,27 @@ noncomputable def grpOk (fn : Fn) (f : FnId) (m c0 st0 ep : ℕ) : Bool :=
     monoIs (loopAtoms fn) (V.n 9) (V.n 2) (V.n 0) 13 &&
     monoIs (loopAtoms fn) (V.n ep) (V.n 3) (V.n 0) (4 * m)
 
+/-- `grpOk`, its searches on the index of `T` (`grpOk_eq`). -/
+noncomputable def grpOkK (T : Exec.Trie (List Atom)) (fn : Fn) (f : FnId) (m c0 st0 ep : ℕ) : Bool :=
+  loopShapeK T fn f && decide (fn.params.length = 4) &&
+    (grpSpec m c0 st0 (loopAtoms fn)).checkK T &&
+    stLoadsOkK T (V.n 9) (grpSt st0) 0 &&
+    loadsOkK T (V.n ep) (grpSpec m c0 st0 (loopAtoms fn)).msg &&
+    stLoadsOkK T (V.n 9)
+      ((List.range 13).map ((grpSpec m c0 st0 (loopAtoms fn)).outV
+        ((grpSpec m c0 st0 (loopAtoms fn)).nb - 1))) 13 &&
+    monoIsK T (V.n 9) (V.n 2) (V.n 0) 13 &&
+    monoIsK T (V.n ep) (V.n 3) (V.n 0) (4 * m)
+
+theorem grpOk_eq (fn : Fn) (f : FnId) (m c0 st0 ep : ℕ) :
+    grpOk fn f m c0 st0 ep = grpOkK (atomIdx (loopAtoms fn)) fn f m c0 st0 ep := by
+  simp only [grpOk, grpOkK, loopShapeK_eq, ChainSpec.checkK_eq, stLoadsOkK_eq, loadsOkK_eq, monoIsK_eq]
+
 /-- `x`'s factors are `base`, `e` times `y` and `e'` times `y'`. -/
 def mono2Is (atoms : List Atom) (x base y : V) (e : ℕ) (y' : V) (e' : ℕ) : Bool :=
   (monoOf atoms 40 x).isPerm (base :: List.replicate e y ++ List.replicate e' y')
 
-/-- `grpOk` but the chain's blocks and the cells' loads (`grpOk_of_parts`). -/
-noncomputable def grpHead (fn : Fn) (f : FnId) (m c0 st0 ep : ℕ) : Bool :=
-  loopShape fn f && decide (fn.params.length = 4) &&
-    (grpSpec m c0 st0 (loopAtoms fn)).shapeOk &&
-    stLoadsOk (loopAtoms fn) (V.n 9) (grpSt st0) 0 &&
-    stLoadsOk (loopAtoms fn) (V.n 9)
-      ((List.range 13).map ((grpSpec m c0 st0 (loopAtoms fn)).outV
-        ((grpSpec m c0 st0 (loopAtoms fn)).nb - 1))) 13 &&
-    monoIs (loopAtoms fn) (V.n 9) (V.n 2) (V.n 0) 13 &&
-    monoIs (loopAtoms fn) (V.n ep) (V.n 3) (V.n 0) (4 * m)
-
-/-- **`grpOk` from its parts**: the head, windows of `w` blocks covering the chain, windows of
-`v` cells covering the message. -/
-theorem grpOk_of_parts {fn : Fn} {f : FnId} {m c0 st0 ep w W v U : ℕ}
-    (hh : grpHead fn f m c0 st0 ep = true)
-    (hnb : (grpSpec m c0 st0 (loopAtoms fn)).nb ≤ w * W)
-    (hb : ∀ i < W, (grpSpec m c0 st0 (loopAtoms fn)).blocksOk (loopAtoms fn) (w * i) w = true)
-    (hml : 4 * m ≤ v * U)
-    (hl : ∀ i < U, loadsWin (loopAtoms fn) (V.n ep) (grpSpec m c0 st0 (loopAtoms fn)).msg
-      (v * i) v = true) :
-    grpOk fn f m c0 st0 ep = true := by
-  simp only [grpHead, Bool.and_eq_true] at hh
-  obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ := hh
-  simp only [grpOk, h1, h2, h4, h5, h6, h7, ChainSpec.check_of_blocks h3 hnb hb,
-    loadsOk_of_wins (by simp [grpSpec]; exact hml) hl, Bool.and_self]
-
-/-! ## The big frame loop `claim_list_chain_loop0` (136 claims, 64 blocks), in sixteen windows -/
+/-! ## The big frame loop `claim_list_chain_loop0` (136 claims, 64 blocks) -/
 
 /-- `claim_list_chain_loop0`'s atoms, a literal (`loop_atoms%`). -/
 noncomputable def bigAtoms : List Atom := loop_atoms% «claim_list_chain_loop0»
@@ -123,14 +127,11 @@ noncomputable def bigAtoms : List Atom := loop_atoms% «claim_list_chain_loop0»
 kernel_rfl bigAtoms_eq :
     loopAtoms (coreProgram.getD idx% «claim_list_chain_loop0» default) = bigAtoms
 
-/-- `claim_list_chain_loop0`'s chain. -/
-noncomputable def bigSpec : ChainSpec := grpSpec 136 21 565 bigAtoms
+/-- `claim_list_chain_loop0`'s index, a literal (`atom_idx%`). -/
+noncomputable def bigIdx : Exec.Trie (List Atom) := atom_idx% «claim_list_chain_loop0»
 
-/-- Window `i` of `claim_list_chain_loop0`: blocks `4i … 4i + 3` and cells `34i … 34i + 33`, each
-searched
-from their atoms on. -/
-noncomputable def bigWin (i : ℕ) : Bool :=
-  bigSpec.blocksFrom bigAtoms (710 + 40 * i) (4 * i) 4 && loadsFrom bigAtoms (V.n (val% «claim_list_chain_loop0» "blk")) bigSpec.msg (34 * i) 34
+/-- `claim_list_chain_loop0`'s index is the literal. -/
+kernel_rfl bigIdx_eq : atomIdx bigAtoms = bigIdx
 
 end
 end LeanVM.Guest.Functions.Digest

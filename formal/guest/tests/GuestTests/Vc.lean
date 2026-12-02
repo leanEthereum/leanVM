@@ -438,10 +438,10 @@ example : MemoryGuestKnowledge decode := guest_knowledge
 
 example : MemoryAggregateSound decode transcriptExtractor := aggregate_sound_outer
 
-/-- The decoder reads the seed and the statement off `main`'s frame, through the index of the
+/-- The decoder reads the IV and the statement off `main`'s frame, through the index of the
 memory's addresses (on fewer than `2^64` words, the memory's own reads). -/
 example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
-    (decode L).seed = Functions.Main.decSeed (Check.valG L 1 (certOf 1)) := by rw [decode_eq hκ]
+    (decode L).iv = Functions.Main.decIv (Check.valG L 1 (certOf 1)) := by rw [decode_eq hκ]
 
 example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
     (decode L).statement = Functions.Main.decStmt (Check.valG L 1 (certOf 1)) L.read := by
@@ -597,24 +597,24 @@ def signature : LeanXmss.Signature :=
   ⟨⟨0x10002, by decide⟩, fun l ↦ ⟨BitVec.ofNat 128 (l.val + 7), fun i ↦ BitVec.ofNat 128 i.val,
     fun i ↦ BitVec.ofNat 128 (100 + i.val)⟩⟩
 
-def seed : Digest256 := keccak256 [1, 2, 3]
+def iv : Digest256 := keccak256 [1, 2, 3]
 
 def leaf : NodeStatement := ⟨⟨[(key, message)], [], zeroDigest⟩, ⟨List.replicate 23 0, 5⟩⟩
 
 def witness : NodeWitness := ⟨[], [((key, message), signature)], [], none, ⟨0, [], 0⟩⟩
 
-def streams : Streams := honestStreams [] seed leaf witness
+def streams : Streams := honestStreams [] iv leaf witness
 
 /- The streams, in the order of their first push, and their entry counts. -/
 #guard streams.map (fun s ↦ (s.1, s.2.length)) ==
-  [("meta", 1), ("fs_seed", 1), ("signers_split", 1), ("claims", 1), ("raw_index", 1),
+  [("meta", 1), ("fiat_shamir_iv", 1), ("signers_split", 1), ("claims", 1), ("raw_index", 1),
     ("lx_index", 1), ("lx_windows", 1), ("lx_path", 32), ("randomizer", 2), ("lx_digits", 2),
     ("chain_starts", 116), ("leaf_defer", 1), ("da_pick", 1)]
 
 def get (n : String) : List Entry := (streams.lookup n).getD []
 
 #guard get "meta" == [[count 1, count 0, count 1, count 0, count 0, count 0, count 0, count 0]]
-#guard get "fs_seed" == [digestCells seed]
+#guard get "fiat_shamir_iv" == [digestCells iv]
 #guard get "signers_split" == [[count 0, count 0, count 1]]
 #guard get "claims" == [claimCells key.root key.parameter message]
 #guard get "raw_index" == [[count 0]]
@@ -668,10 +668,10 @@ section
 # Tests: the guest's soundness, its witness named
 
 * The end theorems from their hypotheses rest on Lean's three standard axioms only.
-* The decoder reads the seed and the statement off `main`'s frame, by definition, and the witness
+* The decoder reads the IV and the statement off `main`'s frame, by definition, and the witness
   off `main`'s valuation, the memory and the memory's frame map.
 * The named form implies the existential one (`∃ w, NodeRelation …` at the input's digest).
-* Why the existential one says little: the empty statement holds under any seed and any deferred
+* Why the existential one says little: the empty statement holds under any IV and any deferred
   value (`∃ w, NodeRelation …` of a statement with no claims, no children and the point at zero), so a digest
   of it exists for almost every public input.
 -/
@@ -719,7 +719,7 @@ open LeanVM.Protocol.Verifier
 /-! ## The decoder reads `main`'s frame -/
 
 example (W : Val → Reader → FrameMap → NodeWitness) {κ : ℕ} (L : MemoryImage κ) :
-    (decodeWith W L).seed = Functions.Main.decSeed (valG L 1 (certOf 1)) := rfl
+    (decodeWith W L).iv = Functions.Main.decIv (valG L 1 (certOf 1)) := rfl
 
 example (W : Val → Reader → FrameMap → NodeWitness) {κ : ℕ} (L : MemoryImage κ) :
     (decodeWith W L).statement = Functions.Main.decStmt (valG L 1 (certOf 1)) L.read := rfl
@@ -738,8 +738,8 @@ example {κ : ℕ} (L : MemoryImage κ) (f : FnId) (args rets : List E) :
 example (W : Val → Reader → FrameMap → NodeWitness) (h : SoundHyps W) (input : PublicInput)
     (t : Execution guestProgram) (hv : ValidExecution guestProgram input t)
     (hl : LeanVM.WithinLimits t) :
-    ∃ seed s, statementDigest seed s = publicInputDigest input ∧ s.deferredClaim.HasBytecodeShape bytecode ∧
-      ∃ w, NodeRelation bytecode seed s w := by
+    ∃ iv s, statementDigest iv s = publicInputDigest input ∧ s.deferredClaim.HasBytecodeShape bytecode ∧
+      ∃ w, NodeRelation bytecode iv s w := by
   obtain ⟨hd, hrel⟩ := guest_knowledge_of h input t hv hl
   exact ⟨_, _, hd, hrel.hasBytecodeShape, _, hrel⟩
 
@@ -749,10 +749,10 @@ example (W : Val → Reader → FrameMap → NodeWitness) (h : SoundHyps W) (inp
 def emptyStatement (v : E) : NodeStatement :=
   ⟨⟨[], [], zeroDigest⟩, ⟨List.replicate 23 0, v⟩⟩
 
-/-- A witness holds the empty statement, whatever the seed and the deferred value: its digest
-ranges over a seed and a field element, so almost every public input is one's. -/
-example (seed : Digest256) (v : E) (hints : BatchingHints) :
-    ∃ w, NodeRelation bytecode seed (emptyStatement v) w := by
+/-- A witness holds the empty statement, whatever the IV and the deferred value: its digest
+ranges over an IV and a field element, so almost every public input is one's. -/
+example (iv : Digest256) (v : E) (hints : BatchingHints) :
+    ∃ w, NodeRelation bytecode iv (emptyStatement v) w := by
   have hlog : Nat.log2 bytecode.length = 23 := by rw [bytecode_length, Nat.log2_two_pow]
   refine ⟨⟨[], [], [], none, hints⟩, ?_⟩
   unfold NodeRelation SignatureClaimsHeld DaDigestHeld ChildrenProven DeferredClaimBatched

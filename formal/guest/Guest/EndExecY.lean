@@ -66,7 +66,7 @@ def WitCells (A : FnId → FnAl) : Prop :=
 
 /-- **The honest pushes read the bytecode only through its length.** -/
 def PushShape : Prop :=
-  ∀ seed s w, Hints.honestPushes End.bytecode seed s w = Hints.honestPushes bytecodeShape seed s w
+  ∀ iv s w, Hints.honestPushes End.bytecode iv s w = Hints.honestPushes bytecodeShape iv s w
 
 /-! ## The track -/
 

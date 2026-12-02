@@ -27,9 +27,10 @@ conjunction of the checks of `plumbsOk` (`ok`) against the completeness data,
 given per function (`Q`): the fixed cells (a trie by cell), the call sites, the table reads, the
 callees' self cells (a small list by callee), the next frame's cells of a loop's tail arguments.
 
-`emitOkKC` is `emitOkK` and the companion's verdict, from one run: `emitOkKC_spec`; `emitOkK2C` is a
-pack's `emitOkK2` (the emitter, returns, arities, entry) and the verdict, from one run:
-`emitOkK2C_spec`.
+`emitOkK2C` is a pack's `emitOkK2` (the emitter, the cuts, returns, arities, entry) and the companion's
+verdict, from one run (`walkCutsH`, `walkLH` with the cuts' tests): `emitOkK2C_spec`. `emitOkK2CL` reads the
+cells through the trie the generator writes, checked once against the choices' cells (`locOk`,
+`Emit/LocT.lean`), and gives `emitOkK2C` (`emitOkK2C_of_L`): the trie is not built in the check.
 -/
 
 namespace LeanVM.Guest.Emit
@@ -98,15 +99,23 @@ structure Q where
   name : FnId
   /-- The values a `match` or a dispatch selects on, by number, as a bitset (`0`: none). -/
   sels : ℕ
+  /-- The `match`es whose arms are counted separately, by selector: each arm's counts (`BytecodeLevel.armRaw`). -/
+  acs : List (ℕ × List (List ℕ))
+  /-- The chained `match`es (`BytecodeLevel.Plumb.chains`). -/
+  chains : List (ℕ × ℕ × List ℕ × ℕ × ℕ)
 
 /-- **The companion**: the path's counts up to the state `base`, the selectors named, the checks so
-far. -/
+far, and two fields running between a `match`'s arms: the counts of the arms to come if counted
+separately (`ac`), and `pend`: `0`, or the path stands past a `match` chained into the next one's arms
+(between its arms: one more than the chain's target cells the arms to come may still use). -/
 structure CS where
   cnt : C6
   /-- The state the counts reach. -/
   base : St
   nm : ℕ
   ok : Bool
+  ac : List (List ℕ)
+  pend : ℕ
 
 def memN (c : ℕ) (l : List ℕ) : Bool :=
   List.rec (motive := fun _ ↦ Bool) false (fun d _ r ↦ Nat.beq c d || r) l
@@ -181,6 +190,15 @@ def noSite (args : List Core.V) : Bool :=
   | none => true
 def armOk (x : Core.V) (en base : ℕ) : Bool :=
   q.arms.any fun a ↦ Nat.beq a.1 x.idx && Nat.beq a.2.1 en && Nat.beq a.2.2 base
+/-- The chain of the plumbing data of the `match` on `x`, the first. -/
+def chainOf (x : Core.V) : Option (ℕ × ℕ × List ℕ × ℕ × ℕ) := q.chains.find? fun ch ↦ Nat.beq ch.2.1 x.idx
+/-- A chain `ch` into the next `match`'s arms through cell `en2`, the next selector in cell `xn`, its
+table at `base`: each arm's target cell `en2`, the next selector named, at `xn`. -/
+def chainCk (nm : ℕ) (ch : ℕ × ℕ × List ℕ × ℕ × ℕ) (en2 xn base : ℕ) : Bool :=
+  ch.2.2.1.all (Nat.beq · en2) && Nat.beq ch.2.2.2.2 base && Nat.beq (cl ⟨[], 0, ch.2.2.2.1⟩) xn &&
+    vOk cl q ⟨[], 0, ch.2.2.2.1⟩ && selN nm ⟨[], 0, ch.2.2.2.1⟩
+/-- The arms' counts of the `match` on `x`, if counted separately (`[]` if not). -/
+def armList (x : Core.V) : List (List ℕ) := (BytecodeLevel.armRaw q.acs x.idx).getD []
 
 end Checks
 
@@ -188,10 +206,10 @@ end Checks
 
 /-- The companion, every field evaluated. -/
 def forceC (c : CS) : CS :=
-  CS.casesOn (motive := fun _ ↦ CS) c fun cnt base nm ok ↦
+  CS.casesOn (motive := fun _ ↦ CS) c fun cnt base nm ok ac pend ↦
   C6.casesOn (motive := fun _ ↦ CS) cnt fun a b d e f g ↦
   nseqK a fun a ↦ nseqK b fun b ↦ nseqK d fun d ↦ nseqK e fun e ↦ nseqK f fun f ↦ nseqK g fun g ↦
-  nseqK nm fun nm ↦ bseqK ok fun ok ↦ ⟨⟨a, b, d, e, f, g⟩, base, nm, ok⟩
+  nseqK nm fun nm ↦ bseqK ok fun ok ↦ nseqK pend fun pend ↦ ⟨⟨a, b, d, e, f, g⟩, base, nm, ok, ac, pend⟩
 
 section Hooks
 
@@ -271,12 +289,30 @@ noncomputable def iteOk (s : Site) (cv : Core.V) : Bool :=
      | bd :: _, tB :: _ => statImm X q bd (.pc tB)
      | _, _ => false)
 
-/-- A `match_`'s header checks at its site `s`. -/
-noncomputable def matchOk (s : Site) (nm : ℕ) (x : Core.V) : Bool :=
-  Nat.beq (Nat.land s.form 3) 0 && plumbsOk X q s.pre && vOk cl q x && selN nm x &&
-    (match s.cells, s.tgts with
-     | jn :: en :: _, tJ :: _ => statImm X q jn (.pc tJ) && inF q en && armOk q x en (Nat.add X.tblBase s.tbl)
-     | _, _ => false)
+/-- A `match_`'s header checks at its site `s`, the path at a chain's jump (`pend`) exactly when the
+previous `match` chains into this one (`form` bit `2`): its selector named, its header's cells unless
+chained into. -/
+noncomputable def matchOk (s : Site) (pend nm : ℕ) (x : Core.V) : Bool :=
+  vOk cl q x && selN nm x &&
+    (bif Nat.beq (Nat.land s.form 2) 2 then !Nat.beq pend 0 else Nat.beq pend 0 &&
+      plumbsOk X q s.pre &&
+      (match s.cells, s.tgts with
+       | jn :: en :: _, tJ :: _ => statImm X q jn (.pc tJ) && inF q en && armOk q x en (Nat.add X.tblBase s.tbl)
+       | _, _ => false))
+
+/-- A `match_`'s chain at its site `s`, chained out (`form` bit `1`): the chain's checks, its target cell
+in the frame, and the running `pend` past its header (one more than the chain's cells); else `0`. -/
+def chainStep (s : Site) (nm : ℕ) (x : Core.V) : Bool × ℕ :=
+  bif Nat.beq (Nat.land s.form 1) 1 then
+    (match s.chain, chainOf q x with
+     | en2 :: xn :: nf :: _, some ch => (inF q en2 && chainCk cl q nm ch en2 xn (Nat.add X.tblBase nf),
+         Nat.succ ch.2.2.1.length)
+     | _, _ => (false, 0))
+  else (true, 0)
+
+/-- Past an arm of a chained `match`, a chain cell was left for it: the running `pend` is `0` or at least
+`2`. -/
+def pendOk (pend : ℕ) : Bool := Nat.beq pend 0 || Nat.blt 1 pend
 
 /-- **The completeness hooks.** -/
 noncomputable def hooks : Hooks CS where
@@ -284,16 +320,22 @@ noncomputable def hooks : Hooks CS where
     match (pop st).1 with
     | s =>
       match stmtStep X cl np q s c.nm st' t with
-      | (ok, nm) => ⟨c.cnt, c.base, nm, c.ok && plumbsOk X q s.pre && ok⟩
-  iteIn cv st st2 c := ⟨spanAdd c.base st2 c.cnt, st2, addN q c.nm [cv], c.ok && iteOk X cl q (pop st).1 cv⟩
-  iteElse _ sA' c2 cA := ⟨c2.cnt, sA', c2.nm, cA.ok⟩
-  iteEnd1 _ c2 cA := ⟨cA.cnt, cA.base, c2.nm, cA.ok⟩
-  iteEnd sA sA' c2 cA cB := ⟨C6.max (spanAdd sA sA' cA.cnt) cB.cnt, cB.base, c2.nm, cB.ok⟩
-  matchIn x st st2 c := ⟨spanAdd c.base st2 c.cnt, st2, c.nm, c.ok && matchOk X cl q (pop st).1 c.nm x⟩
-  armIn c0 r := ⟨c0.cnt, r.base, c0.nm, r.ok⟩
-  armOut sA sJ c0 r a := ⟨C6.max r.cnt (spanAdd sA sJ a.cnt), sJ, c0.nm, a.ok⟩
-  matchOut c r := ⟨r.cnt, r.base, c.nm, r.ok⟩
-  nil st c := ⟨spanAdd c.base st c.cnt, st, c.nm, c.ok⟩
+      | (ok, nm) => ⟨spanAdd c.base st' c.cnt, st', nm, c.ok && plumbsOk X q s.pre && ok, c.ac, 0⟩
+  iteIn cv st st2 c :=
+    ⟨spanAdd c.base st2 c.cnt, st2, addN q c.nm [cv], c.ok && iteOk X cl q (pop st).1 cv, c.ac, 0⟩
+  iteElse _ sA' c2 cA := ⟨c2.cnt, sA', c2.nm, cA.ok, c2.ac, 0⟩
+  iteEnd1 _ c2 cA := ⟨cA.cnt, cA.base, c2.nm, cA.ok, c2.ac, 0⟩
+  iteEnd sA sA' c2 cA cB := ⟨C6.max (spanAdd sA sA' cA.cnt) cB.cnt, cB.base, c2.nm, cB.ok, c2.ac, 0⟩
+  matchIn x st st2 c := ⟨spanAdd c.base st2 c.cnt, st2, c.nm,
+    c.ok && matchOk X cl q (pop st).1 c.pend c.nm x && (chainStep X cl q (pop st).1 c.nm x).1, armList q x,
+    (chainStep X cl q (pop st).1 c.nm x).2⟩
+  armIn c0 r := ⟨bif r.ac.isEmpty then c0.cnt else {}, r.base, c0.nm, r.ok, [], 0⟩
+  armOut sA sJ c0 r a :=
+    match r.ac with
+    | [] => ⟨C6.max r.cnt (spanAdd sA sJ a.cnt), sJ, c0.nm, a.ok && pendOk r.pend, [], Nat.pred r.pend⟩
+    | b :: bs => ⟨r.cnt, sJ, c0.nm, a.ok && pendOk r.pend && C6.le (spanAdd sA sJ a.cnt) b, bs, Nat.pred r.pend⟩
+  matchOut c r := ⟨r.cnt, r.base, c.nm, r.ok, c.ac, r.pend⟩
+  nil st c := ⟨spanAdd c.base st c.cnt, st, c.nm, c.ok, c.ac, 0⟩
   force := forceC
 
 end Hooks
@@ -317,76 +359,116 @@ end
 
 /-- The completeness data of function `cf` at choices `A`, from its plumbing data `P` and its
 callees' self cells `selfs`. -/
-noncomputable def qOf (cf : Core.Fn) (A : Choices) (P : BytecodeLevel.Plumb) (selfs : List (FnId × List ℕ)) : Q :=
+noncomputable def qOf (cf : Core.Fn) (A : Choices) (P : BytecodeLevel.Plumb) (selfs : List (FnId × List ℕ))
+    (acs : List (ℕ × List (List ℕ))) : Q :=
   ⟨P.stat.foldl (fun t p ↦ setF p.2 indexDepth t p.1) .nil, P.sites, P.arms, selfs,
-    BytecodeLevel.nextCells A.locs A.fs (BytecodeLevel.tailArgsL cf), A.fs, cf.loop, cf.id, selsL cf.body 0⟩
+    BytecodeLevel.nextCells A.locs A.fs (BytecodeLevel.tailArgsL cf), A.fs, cf.loop, cf.id, selsL cf.body 0, acs, P.chains⟩
 
 /-- The companion at a function's entry: no counts, its parameters named. -/
 def c0Of (cf : Core.Fn) (A : Choices) (X : Ctx) (q : Q) : CS :=
-  ⟨{}, init cf.params.length X.main A.fp0 A.sites, addN q 0 cf.params, true⟩
+  ⟨{}, init cf.params.length X.main A.fp0 A.sites, addN q 0 cf.params, true, [], 0⟩
 
 /-- The companion's verdict. -/
 def finalC (P : BytecodeLevel.Plumb) (c : CS) : Bool := c.ok && C6.le c.cnt P.pmax
 
 end CplK
 
-open CplK in
-/-- **The emitter's check and completeness's, for the kernel**: one run of the walk with the
-completeness hooks (`emitOkKH`), the function's static conditions. -/
-noncomputable def emitOkKC (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
-    (fresh : Bool) (P : BytecodeLevel.Plumb) (acs : List (ℕ × List (List ℕ))) (selfs : List (FnId × List ℕ)) : Bool :=
-  acs.isEmpty && BytecodeLevel.lastOkC cf.body &&
-    (bif has A.fp0 then statFpg (qOf cf A P selfs) A.fp0 0 else true) &&
-    emitOkKH (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs)) X jt cf A code fresh
-      (c0Of cf A X (qOf cf A P selfs)) (fun _ c ↦ finalC P c)
+/-- **`walkLH` with the cuts' tests**: `walkCuts` on pairs, the body's walk with a companion. -/
+noncomputable def walkCutsH {C : Type} (H : Hooks C) (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) :
+    List Core.Stmt → ℕ → List Check.Cut → Bool → St × C → (St × C) × Bool :=
+  List.rec (motive := fun _ ↦ ℕ → List Check.Cut → Bool → St × C → (St × C) × Bool)
+    (fun i cs ok p ↦ ((lNil p.1, H.nil p.1 p.2), ok && (cutsHere i p.1 cs).1 && (cutsHere i p.1 cs).2.isEmpty))
+    (fun s _ r i cs ok p ↦ bseqK (ok && (cutsHere i p.1 cs).1) fun ok' ↦
+      r (Nat.succ i) (cutsHere i p.1 cs).2 ok' (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2)))
+
+/-- `walkCutsH`'s pair is `walkLH`'s. -/
+theorem walkCutsH_fst {C : Type} (H : Hooks C) (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) :
+    ∀ (ss : List Core.Stmt) (i : ℕ) (cs : List Check.Cut) (ok : Bool) (p : St × C),
+      (walkCutsH H X cl fs np ss i cs ok p).1 = walkLH H X cl fs np ss p
+  | [], _, _, _, _ => rfl
+  | s :: ss, i, cs, ok, p => by
+    show (bseqK (ok && (cutsHere i p.1 cs).1) fun ok' ↦ walkCutsH H X cl fs np ss (Nat.succ i) (cutsHere i p.1 cs).2 ok'
+      (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2))).1 =
+        walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2))
+    simp only [bseqK_eq]
+    exact walkCutsH_fst H X cl fs np ss _ _ _ _
+
+/-- `walkCutsH`'s verdict is `walkCuts`' on the emitter's states. -/
+theorem walkCutsH_snd {C : Type} (H : Hooks C) (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) :
+    ∀ (ss : List Core.Stmt) (i : ℕ) (cs : List Check.Cut) (ok : Bool) (p : St × C),
+      (walkCutsH H X cl fs np ss i cs ok p).2 = (walkCuts X cl fs np ss i cs ok p.1).2
+  | [], _, _, _, _ => rfl
+  | s :: ss, i, cs, ok, p => by
+    show (bseqK (ok && (cutsHere i p.1 cs).1) fun ok' ↦ walkCutsH H X cl fs np ss (Nat.succ i) (cutsHere i p.1 cs).2 ok'
+      (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2))).2 =
+        (bseqK (ok && (cutsHere i p.1 cs).1) fun ok' ↦ walkCuts X cl fs np ss (Nat.succ i) (cutsHere i p.1 cs).2 ok'
+          (walkS X cl fs np s (chainOk s (forceS p.1)))).2
+    simp only [bseqK_eq]
+    rw [walkCutsH_snd H X cl fs np ss, walkSH_fst]
 
 open CplK in
-theorem emitOkKC_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
-    {fresh : Bool} {P : BytecodeLevel.Plumb} {acs : List (ℕ × List (List ℕ))} {selfs : List (FnId × List ℕ)}
-    (h : emitOkKC X jt cf A code fresh P acs selfs = true) :
-    emitOkK X jt cf A code fresh = true ∧ acs = [] ∧ BytecodeLevel.lastOkC cf.body = true ∧
-      (has A.fp0 = true → statFpg (qOf cf A P selfs) A.fp0 0 = true) ∧
-      finalC P (runKH (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs)) X cf A
-        (c0Of cf A X (qOf cf A P selfs))).2 = true := by
-  simp only [emitOkKC, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨ha, hl⟩, hf⟩, hk⟩ := h
-  obtain ⟨h1, h2⟩ := emitOkKH_spec _ hk
-  refine ⟨h1, List.isEmpty_iff.mp ha, hl, fun hh ↦ ?_, h2⟩
-  simpa [hh] using hf
-
-open CplK in
-/-- **A pack's emitter check and completeness's in one run**: `emitOkK2`'s (the emitter, returns,
-arities, entry) on the walk with the completeness hooks, and their verdict. -/
+/-- **A pack's emitter check and completeness's in one run**: `emitOkK2`'s (the emitter and the cuts on
+the walk with the completeness hooks, the returns, arities, entry), and the hooks' verdict. -/
 noncomputable def emitOkK2C (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
     (fresh : Bool) (C : Cert) (ss : List Sig) (P : BytecodeLevel.Plumb) (acs : List (ℕ × List (List ℕ)))
     (selfs : List (FnId × List ℕ)) : Bool :=
-  acs.isEmpty && BytecodeLevel.lastOkC cf.body &&
-    (bif has A.fp0 then statFpg (qOf cf A P selfs) A.fp0 0 else true) &&
+  BytecodeLevel.lastOkC cf.body &&
+    (bif has A.fp0 then statFpg (qOf cf A P selfs acs) A.fp0 0 else true) &&
     Nat.blt A.locs.length 1048576 &&
     (fun cl : Core.V → ℕ ↦
-      (fun q : St × CplK.CS ↦ finalOk X jt code fresh q.1 && finalC P q.2)
-          (walkLH (hooks X cl cf.params.length (qOf cf A P selfs)) X cl A.fs cf.params.length cf.body
-            (init cf.params.length X.main A.fp0 A.sites, c0Of cf A X (qOf cf A P selfs))) &&
+      (fun q : (St × CplK.CS) × Bool ↦ finalOk X jt code fresh q.1.1 && finalC P q.1.2 && q.2)
+          (walkCutsH (hooks X cl cf.params.length (qOf cf A P selfs acs)) X cl A.fs cf.params.length cf.body 0 X.cuts
+            true (init cf.params.length X.main A.fp0 A.sites, c0Of cf A X (qOf cf A P selfs acs))) &&
         retOkK cf C && arityOkK cf ss && entryOkT cf C A cl) (cellOf (mkT indexDepth A.locs))
+
+open CplK in
+/-- `emitOkK2C` on the generator's cell trie `T`. -/
+noncomputable def emitOkK2CL (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
+    (fresh : Bool) (C : Cert) (ss : List Sig) (P : BytecodeLevel.Plumb) (acs : List (ℕ × List (List ℕ)))
+    (selfs : List (FnId × List ℕ)) (T : Trie ℕ) : Bool :=
+  BytecodeLevel.lastOkC cf.body &&
+    (bif has A.fp0 then statFpg (qOf cf A P selfs acs) A.fp0 0 else true) &&
+    locOk T A.locs &&
+    (fun cl : Core.V → ℕ ↦
+      (fun q : (St × CplK.CS) × Bool ↦ finalOk X jt code fresh q.1.1 && finalC P q.1.2 && q.2)
+          (walkCutsH (hooks X cl cf.params.length (qOf cf A P selfs acs)) X cl A.fs cf.params.length cf.body 0 X.cuts
+            true (init cf.params.length X.main A.fp0 A.sites, c0Of cf A X (qOf cf A P selfs acs))) &&
+        retOkK cf C && arityOkK cf ss && entryOkR cf C A cl) (cellOf T)
+
+open CplK in
+theorem emitOkK2C_of_L {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
+    {fresh : Bool} {C : Cert} {ss : List Sig} {P : BytecodeLevel.Plumb} {acs : List (ℕ × List (List ℕ))}
+    {selfs : List (FnId × List ℕ)} {T : Trie ℕ} (hl : A.locs = C.locs)
+    (h : emitOkK2CL X jt cf A code fresh C ss P acs selfs T = true) :
+    emitOkK2C X jt cf A code fresh C ss P acs selfs = true := by
+  simp only [emitOkK2CL, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨hl0, hf⟩, hT⟩, ⟨⟨hw, h3⟩, h4⟩, h5⟩ := h
+  obtain ⟨hn, hc, hcl⟩ := locOk_spec hT
+  rw [hcl] at hw h5
+  have hb : Nat.blt A.locs.length 1048576 = true := Nat.blt_eq.mpr (lt_of_lt_of_eq hn rfl)
+  rw [hl] at hn hc
+  simp only [emitOkK2C, hl0, hf, hb, hw, h3, h4, entryOkT_of_R hn hc h5, Bool.and_self]
 
 open CplK in
 theorem emitOkK2C_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
     {fresh : Bool} {C : Cert} {ss : List Sig} {P : BytecodeLevel.Plumb} {acs : List (ℕ × List (List ℕ))}
     {selfs : List (FnId × List ℕ)} (h : emitOkK2C X jt cf A code fresh C ss P acs selfs = true) :
-    emitOkK2 X jt cf A code fresh C ss = true ∧ acs = [] ∧ BytecodeLevel.lastOkC cf.body = true ∧
-      (has A.fp0 = true → statFpg (qOf cf A P selfs) A.fp0 0 = true) ∧
-      finalC P (runKH (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs)) X cf A
-        (c0Of cf A X (qOf cf A P selfs))).2 = true := by
+    emitOkK2 X jt cf A code fresh C ss = true ∧ BytecodeLevel.lastOkC cf.body = true ∧
+      (has A.fp0 = true → statFpg (qOf cf A P selfs acs) A.fp0 0 = true) ∧
+      finalC P (runKH (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs acs)) X cf A
+        (c0Of cf A X (qOf cf A P selfs acs))).2 = true := by
   simp only [emitOkK2C, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨ha, hl⟩, hf⟩, hn⟩, ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
-  have hfst := walkLH_fst (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs)) X
+  obtain ⟨⟨⟨hl, hf⟩, hn⟩, ⟨⟨⟨⟨⟨h1, h2⟩, hcut⟩, h3⟩, h4⟩, h5⟩⟩ := h
+  rw [walkCutsH_fst] at h1 h2
+  rw [walkCutsH_snd] at hcut
+  have hfst := walkLH_fst (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs acs)) X
     (cellOf (mkT indexDepth A.locs)) A.fs cf.params.length cf.body
-    (init cf.params.length X.main A.fp0 A.sites, c0Of cf A X (qOf cf A P selfs))
+    (init cf.params.length X.main A.fp0 A.sites, c0Of cf A X (qOf cf A P selfs acs))
   have hw : finalOk X jt code fresh (walkL X (cellOf (mkT indexDepth A.locs)) A.fs cf.params.length cf.body
       (init cf.params.length X.main A.fp0 A.sites)) = true := by rw [← hfst]; exact h1
-  refine ⟨?_, List.isEmpty_iff.mp ha, hl, fun hh ↦ by simpa [hh] using hf, h2⟩
+  refine ⟨?_, hl, fun hh ↦ by simpa [hh] using hf, h2⟩
   unfold emitOkK2
-  simp only [hn, hw, h3, h4, h5, Bool.and_self]
+  simp only [walkCuts_fst, hn, hw, hcut, h3, h4, h5, Bool.and_self]
 
 end
 end LeanVM.Guest.Emit

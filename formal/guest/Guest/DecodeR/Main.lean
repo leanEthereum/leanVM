@@ -14,7 +14,7 @@ import Guest.Data.ValNames.«aggregate_claims»
 is `End.mainValWith`'s value `k` (`mw_eq`). Off them and the memory, the dictionary `d` an
 argument:
 
-* `decSeedR`, `decStmtR`: the seed and the statement (`Functions.Main.decSeed`, `decStmt`), a table's
+* `decIvR`, `decStmtR`: the IV and the statement (`Functions.Main.decIv`, `decStmt`), a table's
   claims read slot by slot (`xmssRunR`, `sphincsRunR`);
 * the coverage table's marks read once (`marksR`), each region's sorted (`regionR`,
   `Fast.coverTable`): a child's statement (`kidStmtR`, `Functions.Main.kidStmt`), the raw signatures'
@@ -146,11 +146,11 @@ def daDigestR (d : Dict) (L : MemoryImage κ) (p : E) (k : ℕ) : Digest256 :=
   Main.digestOfCells (wordR d L (p.limb 0 * addressOfIndex (2 * k)))
     (wordR d L (p.limb 0 * addressOfIndex (2 * k + 1)))
 
-/-! ## The seed and the statement -/
+/-! ## The IV and the statement -/
 
-/-- **The seed** (`decSeed`). -/
-def decSeedR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : Digest256 :=
-  Main.digestOfCells (mw T d L (val% «main» "fs_seed[0]")) (mw T d L (val% «main» "fs_seed[1]"))
+/-- **The iv** (`decIv`). -/
+def decIvR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : Digest256 :=
+  Main.digestOfCells (mw T d L (val% «main» "fiat_shamir_iv[0]")) (mw T d L (val% «main» "fiat_shamir_iv[1]"))
 
 /-- **The statement** (`decStmt`). -/
 def decStmtR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) :
@@ -163,9 +163,9 @@ def decStmtR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Optio
       (gLogR d dl₀ (mw T d L (val% «main» "da_pick")))⟩,
    deferOfCells (wordsFromR d L ((mw T d L (val% «main» "defer_stmt")).limb 0) 24)⟩
 
-theorem decSeedR_eq (d : Dict) (L : MemoryImage κ) :
-    decSeedR cellTabs d L = decSeed (End.mainValWith (rdR d L)) := by
-  rw [decSeedR, decSeed, mw_eq, mw_eq]
+theorem decIvR_eq (d : Dict) (L : MemoryImage κ) :
+    decIvR cellTabs d L = decIv (End.mainValWith (rdR d L)) := by
+  rw [decIvR, decIv, mw_eq, mw_eq]
 
 theorem xmssRunR_range (d : Dict) (L : MemoryImage κ) (p : E) (n : ℕ) :
     xmssRunR d L (addressOfIndex 4) (p.limb 0) n = (List.range n).map (xmssAt (rdR d L) p) := by

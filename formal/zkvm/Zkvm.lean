@@ -77,7 +77,7 @@ example : LeanVM.Completeness := LeanVM.completeness_holds
 #guard_msgs in
 #print axioms LeanVM.Ram.End.extractorComputedBy_eq
 
-/-- info: 'LeanVM.Ram.End.extractor_total_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Ram.End.extractor_total_le' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Ram.End.extractor_total_le
 

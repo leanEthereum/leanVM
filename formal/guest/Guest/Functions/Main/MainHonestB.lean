@@ -59,18 +59,18 @@ def MainPreds.withTotal (p : MainPreds) (fs : FnId → ℕ) (b : MainBs) : MainP
     fun t => p.Pd t ∧ t.total fs ≤ b.Bd, fun t => p.Pa t ∧ t.total fs ≤ b.Ba,
     fun t => p.T5 t ∧ t.total fs ≤ b.B5⟩
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- **`main`'s static callees within their bounds.** -/
 structure MainStaticGoalsB (SB SK : FnId → ℕ) : Prop where
-  l1 : MainGoalL1B fs cert fp seed s w SK
-  l2 : MainGoalL2B fs cert fp seed s w SK
-  l3 : MainGoalL3B fs cert fp seed s w SK
-  l4 : MainGoalL4B fs cert fp seed s w SK
-  st : MainGoalStB fs cert fp seed s w SB
+  l1 : MainGoalL1B fs cert fp iv s w SK
+  l2 : MainGoalL2B fs cert fp iv s w SK
+  l3 : MainGoalL3B fs cert fp iv s w SK
+  l4 : MainGoalL4B fs cert fp iv s w SK
+  st : MainGoalStB fs cert fp iv s w SB
 
-variable {fs cert fp seed s w} {bytecode : List K}
+variable {fs cert fp iv s w} {bytecode : List K}
 
 /-- **The static bounds of `main`'s own static callees** (G7-cnt's certificates). -/
 structure MainStaticsMain (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop where
@@ -86,11 +86,11 @@ structure MainStaticsMain (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop wher
 
 /-- **`main`'s static callees on the honest run, within their bounds.** -/
 theorem mainStaticGoalsB_of {SB SK : FnId → ℕ} (hbl : bytecode.length = 2 ^ 23)
-    (hr : NodeRelation bytecode seed s w) (hl : GuestLimits s w)
+    (hr : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
     (hxc : Sig.verify_lean_xmss_complete_Spec)
     (hsc : Sig.SphincsCompleteSpecs) (hS : MainStaticsMain fs SB SK) :
-    MainStaticGoalsB fs cert fp seed s w SB SK := by
-  have hb : MainBounds (2 ^ 23) (hm fs fp seed s w) := hData_bounds hl fs fp
+    MainStaticGoalsB fs cert fp iv s w SB SK := by
+  have hb : MainBounds (2 ^ 23) (hm fs fp iv s w) := hData_bounds hl fs fp
   exact ⟨mainGoalL1B hS.l1 (by have := hb.xd; omega), mainGoalL2B hS.l2 (by have := hb.sd; omega),
     mainGoalL3B hr hl hxc hS.l3, mainGoalL4B hr hl hsc hS.l4, mainGoalStB hr hbl hS.st⟩
 

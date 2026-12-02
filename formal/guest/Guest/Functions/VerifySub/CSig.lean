@@ -33,12 +33,12 @@ open LeanVM.Node LeanVM.Guest.Memory
 
 @[expose] public section
 
-/-- `verify_sub`'s arguments: the statement's and the seed's digests, the exponent tables'
+/-- `verify_sub`'s arguments: the statement's and the IV's digests, the exponent tables'
 pointer, the deferred claim's. -/
-noncomputable def vsArgs (seed : Digest256) (c : Child) (sqE outE : ℕ) : List E :=
-  [(digestHalves (statementDigest seed c.statement)).1,
-    (digestHalves (statementDigest seed c.statement)).2, (digestHalves seed).1,
-    (digestHalves seed).2, ptr sqE, ptr outE]
+noncomputable def vsArgs (iv : Digest256) (c : Child) (sqE outE : ℕ) : List E :=
+  [(digestHalves (statementDigest iv c.statement)).1,
+    (digestHalves (statementDigest iv c.statement)).2, (digestHalves iv).1,
+    (digestHalves iv).2, ptr sqE, ptr outE]
 
 theorem vsW_a {gw : E × E} {bs : List ℕ} {outs : List (List E × Main.Layout)} {i a : ℕ} (hi : i < 15)
     (ha : vsAllocVars.getD i 0 = a) : vsW gw bs outs a = ptr (bs.getD i 0) := by
@@ -62,7 +62,7 @@ theorem vs_rdgL {rd : Reader} {p : E} {xs : List E} {k : ℕ} (h : ReadsAt rd p 
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 theorem hs_length : S.hs.length = 6 := heights_length6 S.rowsN S.hrowsL
 
@@ -110,17 +110,17 @@ theorem kb_pow (hbl : bytecode.length = 2 ^ 23) {s : ℕ} (hs : s < 8) :
 end ChildSegs
 
 /-- **The honest valuation's data on an honest child.** -/
-theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest256}
-    {c : Child} (S : ChildSegs bytecode seed c) (b sqE outE : ℕ) {Lin : Main.Layout}
+theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256}
+    {c : Child} (S : ChildSegs bytecode iv c) (b sqE outE : ℕ) {Lin : Main.Layout}
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.cells c.freshClaim) ∈ Lin)
     {outs : List (List E × Main.Layout)} (O : VsOuts S (bases b (vsSizes)) sqE outs)
     {rd : Reader} {κ : ℕ} (hκ : 14 ≤ κ) (hlow : LowDef κ rd)
     (hB : Main.MemL rd (bufL b (vsSizes) S.ownW)) (hL : Main.MemL rd Lin) :
-    Nonempty (VsSecData rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs seed c sqE outE)) := by
+    Nonempty (VsSecData rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE)) := by
   set bs := bases b (vsSizes) with hbs
   set w := vsW S.gw bs outs with hw
   have own : ∀ i < 15, ReadsAt rd (ptr (bs.getD i 0)) (S.ownW.getD i []) :=
-    fun i hi ↦ hB _ (vs_own_mem S b hi)
+    fun i hi ↦ hB (_, _) (vs_own_mem S b hi)
   have hd := S.d_bounds hbl
   have hhs := S.hs_lt33 hbl
   have wa : ∀ {i a : ℕ}, i < 15 → vsAllocVars.getD i 0 = a → w a = ptr (bs.getD i 0) :=
@@ -146,14 +146,14 @@ theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Dige
   have hsq0 := hL (sqE, expTabAllWords) (hexp _ (by unfold vsExpLin; exact List.mem_singleton_self _))
   have hsq : ReadsAt rd (ptr sqE) expTabAllWords := by dsimp only at hsq0; exact hsq0
   have hpush : ∀ bk < 54, ∃ v, LoadHolds rd
-      ((vsArgs seed c sqE outE).getD 4 0 * (1 :: w 72 :: S.hs.map Hints.count).getD
+      ((vsArgs iv c sqE outE).getD 4 0 * (1 :: w 72 :: S.hs.map Hints.count).getD
         (Tables.blockKappaSrc.getD bk 0) 0) (Tables.blockKappaAdj bk) v := by
     intro bk hbk
     have hsrc : Tables.blockKappaSrc.getD bk 0 < 8 := blockKappaSrc_lt bk (by show bk < 153; omega)
     have he := kbase_le hhs (S.h30.trans (by norm_num)) (Tables.blockKappaSrc.getD bk 0)
     have hadj : Tables.blockKappaAdj bk ≤ 19 := by unfold Tables.blockKappaAdj; split <;> omega
     have h0 : Tables.blockKappaAdj bk ≠ 0 → Tables.blockKappaSrc.getD bk 0 = 0 := push_adj bk hbk
-    rw [h72, S.kb_pow hbl hsrc, show (vsArgs seed c sqE outE).getD 4 0 = ptr sqE from rfl]
+    rw [h72, S.kb_pow hbl hsrc, show (vsArgs iv c sqE outE).getD 4 0 = ptr sqE from rfl]
     simp only [loadHolds_mul_gen_pow]
     refine vs_rdgL hsq ?_
     rw [length_expTabAllWords]
@@ -189,7 +189,7 @@ theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Dige
   obtain ⟨hOk, -, -, hxl⟩ := S.H_run hbl
   have hcol : ∀ k < 153, ∃ v, LoadHolds rd (w 617) k v := by
     intro k hk
-    have hT : ReadsAt rd (ptr (S.cT bs)) S.xsT := subOf_memL hB (S.sub_xsT b hbl)
+    have hT := subOf_memL hB (S.sub_xsT b hbl)
     rw [wr (j := 9) (k := 9) (a := 617) (by norm_num) (by decide) rfl, O.o9]
     simp only [Tables.VtHonest.retsH, Fs.squeeze, capOf, List.cons_append, List.nil_append,
       List.getD_cons_succ, List.getD_cons_zero]
@@ -243,17 +243,17 @@ theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Dige
       List.getD_cons_succ, List.getD_cons_zero]
   obtain ⟨-, -, -, -, hzl, -⟩ := S.gkr_inv hbl
   -- the inlined grinds' words
-  have hl : (vsArgs seed c sqE outE).length = 6 := rfl
+  have hl : (vsArgs iv c sqE outE).length = 6 := rfl
   have hws : ∀ k < 11, LoadHolds rd (w 25) k ((vsStreamW c.proof.stream).getD k 0) :=
     fun k hk ↦ vs_rdg hS (by omega)
   obtain ⟨st8, -, -, st8', st9, st10⟩ := S.stream_words hbl
   have hroot := vs_rootFs (rd := rd) (w := w) hl (ws := vsStreamW c.proof.stream) (by omega)
     (fun k hk ↦ hws k (by omega))
-  rw [vs_seedCap (rd := rd) (w := w) hl (seed := seed) (pi := statementDigest seed c.statement)
-    rfl rfl rfl rfl, st8, st8', st9, show (⟨capOf (keccakF1600 (seedInput seed (statementDigest seed
-    c.statement))), []⟩ : Fs) = seedFs seed (statementDigest seed c.statement) from rfl,
+  rw [vs_seedCap (rd := rd) (w := w) hl (iv := iv) (pi := statementDigest iv c.statement)
+    rfl rfl rfl rfl, st8, st8', st9, show (⟨capOf (keccakF1600 (seedInput iv (statementDigest iv
+    c.statement))), []⟩ : Fs) = seedFs iv (statementDigest iv c.statement) from rfl,
     ← S.sR_eq] at hroot
-  have hOod : vsOodSt rd w (vsArgs seed c sqE outE) ((vsStreamW c.proof.stream).getD 10 0) =
+  have hOod : vsOodSt rd w (vsArgs iv c sqE outE) ((vsStreamW c.proof.stream).getD 10 0) =
       S.oodSt := by
     rw [vsOodSt, ← hroot, st10]; rfl
   have hMap : vsMapSt (vsKCap w) S.ringN = S.ringSt := by rw [hK, S.ringSt_eq hbl]; rfl

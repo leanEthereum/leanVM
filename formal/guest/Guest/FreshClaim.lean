@@ -18,7 +18,7 @@ public import Zkvm.Verifier.Defers
 A child whose proof the deployed verifier accepts has a true fresh claim
 (`freshClaim_holds_of_leanVmVerifier`): the deferring verifier accepts the proof with exactly one
 claim, a true one (`verifyDeferred_of_leanVmVerifier`), and on a node `NodeRelation` admits under
-the deployed seed, `ChildrenProven` (`childrenProven_of_nodeRelation`) has it accept the proof with
+the deployed IV, `ChildrenProven` (`childrenProven_of_nodeRelation`) has it accept the proof with
 the fresh claim.
 -/
 
@@ -28,20 +28,20 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest
 
 /-- `NodeRelation`'s third condition: every child is proven. -/
-theorem childrenProven_of_nodeRelation {bytecode : List K} {seed : Digest256}
+theorem childrenProven_of_nodeRelation {bytecode : List K} {iv : Digest256}
     {statement : NodeStatement} {witness : NodeWitness}
-    (h : NodeRelation bytecode seed statement witness) : ChildrenProven bytecode seed witness := by
+    (h : NodeRelation bytecode iv statement witness) : ChildrenProven bytecode iv witness := by
   unfold NodeRelation at h
   exact h.2.2.1
 
 /-- **A child the deployed verifier accepts has a true fresh claim**, on a node `NodeRelation`
-admits under the deployed seed. -/
+admits under the deployed IV. -/
 theorem freshClaim_holds_of_leanVmVerifier {statement : NodeStatement} {witness : NodeWitness}
-    (hRelation : NodeRelation (bytecodeWords guestProgram) (deployedSeed guestProgram) statement
+    (hRelation : NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) statement
       witness)
     {child : Child} (hc : child ∈ witness.children)
     (hAccept : leanVmVerifier (m := Id) keccakF1600 guestProgram
-      (PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) child.statement))
+      (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) child.statement))
         child.proof = true) :
     child.freshClaim.Holds (bytecodeWords guestProgram) := by
   obtain ⟨c, hHolds, -, hUnique⟩ := verifyDeferred_of_leanVmVerifier hAccept

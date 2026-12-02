@@ -1,144 +1,21 @@
-# module	wall s	cpu s	peak rss MB	peak anon MB
-Guest.Functions.Da.VerifyChk	10.0	10.0	4800	3400
-Guest.Functions.Exact.VerifyTables	20.0	20.0	5700	3700
-Guest.Functions.KeccakGkr.VkCB	10.0	10.0	4900	3600
-Guest.Functions.KeccakGkr.VkCDK	10.0	10.0	4000	2600
-Guest.Functions.Place.ArmFree4	30.0	30.0	4800	3400
-Guest.Functions.Place.ArmFree5	20.0	20.0	4700	3300
-Guest.Functions.Place.ArmMuteAll	30.0	30.0	5200	3900
-Guest.Functions.Place.ArmXT	20.0	20.0	4600	3300
-Guest.Functions.Place.LqBound	20.0	20.0	5600	4300
-Guest.Functions.Tables.VerifyTablesComplete.Kids	10.0	10.0	4900	3400
-Guest.Functions.VerifySub.NodeShapes	30.0	30.0	5100	3600
-Guest.BytecodeLevel.ArmBound	40.0	40.0	6400	4900
-Guest.BytecodeLevel.Chained.K_main_loop2_2	30.0	30.0	4300	3000
-Guest.BytecodeLevel.Chained.K_main_loop2_3	20.0	20.0	4300	3000
-Guest.BytecodeLevel.Chained.K_main_loop2_6	20.0	20.0	4300	3000
-Guest.Bridge.AllocCells	30.0	30.0	4400	3200
-Guest.Bridge.AllocChk.B_main_loop2	20.0	20.0	6300	5100
-Guest.Bridge.AllocChk.S_main_loop2	20.0	20.0	5400	4100
-Guest.Bridge.AllocChk.W_main_loop2	20.0	20.0	6600	5400
-Guest.Bridge.AllocChk.W_verify_tables	40.0	40.0	5900	4600
-Guest.Bridge.PairChk.W_verify_tables	20.0	20.0	6100	4800
-Guest.Bridge.WitChk.W_main_loop2	20.0	20.0	5400	4000
-Guest.CompletenessBounds.VsCount	30.0	30.0	4800	3300
-Guest.Checked.Static0	140.0	100.0	4800	3500	0.0
-Guest.Checked.Static7	170.0	130.0	3000	1900	0.0
-Guest.Checked.Static8	100.0	70.0	3600	2100	0.0
-Guest.CoreData	10.0	10.0	4300	3000
-Guest.CoreMode.CertAssemble	10.0	10.0	5300	3000
-Guest.CoreMode.Gen.Down0	20.0	20.0	5600	4100
-Guest.CoreMode.Gen.Down3	30.0	30.0	5800	4300
-Guest.CoreMode.Gen.Down9	40.0	40.0	4600	3100
-Guest.CoreMode.Gen.P17.Core	80.0	70.0	3500	1800
-Guest.CoreMode.Gen.P24.CoreW0	50.0	50.0	5400	3800
-Guest.CoreMode.Gen.P43.Core	70.0	70.0	3800	2100
-Guest.CoreMode.Gen.main_loop2.CW0	10.0	10.0	4800	3000
-Guest.CoreMode.Gen.main_loop2.CW10	20.0	20.0	6100	4300
-Guest.CoreMode.Gen.main_loop2.CW11	20.0	20.0	5800	4000
-Guest.CoreMode.Gen.main_loop2.CW12	20.0	20.0	5900	4100
-Guest.CoreMode.Gen.main_loop2.CW13	20.0	20.0	6000	4200
-Guest.CoreMode.Gen.main_loop2.CW14	20.0	20.0	6100	4300
-Guest.CoreMode.Gen.main_loop2.CW15	20.0	20.0	6200	4400
-Guest.CoreMode.Gen.main_loop2.CW16	20.0	20.0	5600	3800
-Guest.CoreMode.Gen.main_loop2.CW17	20.0	20.0	5700	3900
-Guest.CoreMode.Gen.main_loop2.CW2	10.0	10.0	4800	3000
-Guest.CoreMode.Gen.main_loop2.CW3	10.0	10.0	4900	3100
-Guest.CoreMode.Gen.main_loop2.CW4	20.0	20.0	5100	3300
-Guest.CoreMode.Gen.main_loop2.CW5	20.0	20.0	5500	3700
-Guest.CoreMode.Gen.main_loop2.CW6	10.0	10.0	4900	3100
-Guest.CoreMode.Gen.main_loop2.CW9	20.0	20.0	5300	3500
-Guest.CoreMode.Gen.main_loop2.main_loop2.W0	20.0	20.0	5600	4300
-Guest.CoreMode.Gen.main_loop2.main_loop2.W1	20.0	20.0	5500	4300
-Guest.CoreMode.Gen.main_loop2.main_loop2.W10	20.0	20.0	5600	4300
-Guest.CoreMode.Gen.main_loop2.main_loop2.W11	10.0	10.0	4800	3600
-Guest.CoreMode.Gen.main_loop2.main_loop2.W12	20.0	20.0	5400	4200
-Guest.CoreMode.Gen.main_loop2.main_loop2.W13	20.0	20.0	5600	4300
-Guest.CoreMode.Gen.main_loop2.main_loop2.W14	20.0	20.0	4900	3700
-Guest.CoreMode.Gen.main_loop2.main_loop2.W15	20.0	20.0	5400	4100
-Guest.CoreMode.Gen.main_loop2.main_loop2.W16	20.0	20.0	5600	4300
-Guest.CoreMode.Gen.main_loop2.main_loop2.W17	20.0	20.0	5600	4300
-Guest.CoreMode.Gen.main_loop2.main_loop2.W18	20.0	20.0	4900	3600
-Guest.CoreMode.Gen.main_loop2.main_loop2.W19	20.0	20.0	5100	3900
-Guest.CoreMode.Gen.main_loop2.main_loop2.W2	20.0	20.0	5600	4300
-Guest.CoreMode.Gen.main_loop2.main_loop2.W20	20.0	20.0	5000	3800
-Guest.CoreMode.Gen.main_loop2.main_loop2.W21	20.0	20.0	4700	3400
-Guest.CoreMode.Gen.main_loop2.main_loop2.W22	10.0	10.0	4700	3400
-Guest.CoreMode.Gen.main_loop2.main_loop2.W23	10.0	10.0	4700	3500
-Guest.CoreMode.Gen.main_loop2.main_loop2.W24	20.0	20.0	5100	3800
-Guest.CoreMode.Gen.main_loop2.main_loop2.W25	10.0	10.0	4700	3400
-Guest.CoreMode.Gen.main_loop2.main_loop2.W26	10.0	10.0	4700	3400
-Guest.CoreMode.Gen.main_loop2.main_loop2.W27	10.0	10.0	4700	3500
-Guest.CoreMode.Gen.main_loop2.main_loop2.W3	20.0	20.0	4900	3600
-Guest.CoreMode.Gen.main_loop2.main_loop2.W4	20.0	20.0	5400	4100
-Guest.CoreMode.Gen.main_loop2.main_loop2.W5	20.0	20.0	5500	4300
-Guest.CoreMode.Gen.main_loop2.main_loop2.W6	20.0	20.0	5600	4300
-Guest.CoreMode.Gen.main_loop2.main_loop2.W7	20.0	20.0	4900	3600
-Guest.CoreMode.Gen.main_loop2.main_loop2.W8	20.0	20.0	5400	4100
-Guest.CoreMode.Gen.main_loop2.main_loop2.W9	20.0	20.0	5600	4300
-Guest.CoreMode.Gen.sp_wots.Core	90.0	80.0	3600	2000
-Guest.CoreMode.GenHL.P13.open_stacked__L8.Pre	80.0	70.0	3800	2800
-Guest.CoreMode.GenHL.P13.open_stacked__L8.Pieces0	330.0	110.0	1500	600
-Guest.CoreMode.GenHL.P15.open_stacked__L2.Pieces0	240.0	90.0	1500	600
-Guest.CoreMode.GenHL.P22.open_stacked__L10.Pre	90.0	80.0	3900	3000
-Guest.CoreMode.GenHL.P22.open_stacked__L10.Pieces0	290.0	110.0	1600	600
-Guest.CoreMode.GenHL.P22.open_stacked__L5.Pieces0	290.0	100.0	1600	600
-Guest.CoreMode.GenHL.P3.open_stacked__L6.Pieces0	310.0	110.0	1600	600
-Guest.CoreMode.GenHL.P34.open_stacked__L1.Pieces0	250.0	90.0	1500	600
-Guest.CoreMode.GenHL.P41.open_stacked__L4.Pieces0	290.0	110.0	1600	600
-Guest.CoreMode.GenHL.P48.open_stacked__L7.Pre	80.0	60.0	3400	2500
-Guest.CoreMode.GenHL.P48.open_stacked__L7.Pieces0	270.0	100.0	1500	600
-Guest.CoreMode.GenHL.P53.open_stacked__L0.Pieces0	260.0	80.0	1500	500
-Guest.CoreMode.GenHL.P58.open_stacked__L9.Pre	90.0	80.0	3900	3000
-Guest.CoreMode.GenHL.P58.open_stacked__L9.Pieces0	280.0	110.0	1600	600
-Guest.CoreMode.GenHL.P60.open_stacked__L3.Pieces0	220.0	80.0	1500	600
-Guest.CoreMode.GenHL.verify_tables.verify_tables.Pieces1	20.0	20.0	5300	4300
-Guest.CoreMode.GenHL.verify_tables.verify_tables.Pieces2	70.0	70.0	3100	2000
-Guest.CoreMode.GenHL.verify_tables.verify_tables.Pieces3	60.0	60.0	2100	1000
-Guest.CoreMode.Pack.P43.FrameD0W0	20.0	20.0	5100	3600
-Guest.CoreMode.Pack.P43.FrameD0W1	20.0	20.0	5200	3700
-Guest.CoreMode.Pack.P43.FrameD0W10	20.0	20.0	5100	3600
-Guest.CoreMode.Pack.P43.FrameD0W12	20.0	20.0	5100	3600
-Guest.CoreMode.Pack.P43.FrameD0W2	20.0	20.0	5300	3800
-Guest.CoreMode.Pack.P43.FrameD0W3	20.0	20.0	5300	3800
-Guest.CoreMode.Pack.P43.FrameD0W4	20.0	20.0	5300	3900
-Guest.CoreMode.Pack.P43.FrameD0W5	20.0	20.0	5300	3800
-Guest.CoreMode.Pack.P43.FrameD0W6	20.0	20.0	5300	3800
-Guest.CoreMode.Pack.P43.FrameD0W7	20.0	20.0	5300	3900
-Guest.CoreMode.Pack.P43.FrameD0W8	20.0	20.0	5400	3900
-Guest.CoreMode.Pack.P43.FrameD0W9	20.0	20.0	5300	3900
-Guest.CoreMode.Pack.sp_wots.FrameD0W0	20.0	20.0	4600	3200
-Guest.CoreMode.Pack.sp_wots.FrameD0W1	20.0	20.0	4800	3400
-Guest.Count.VsBound	20.0	20.0	5100	3600
-Guest.ExecDecodable	20.0	20.0	4500	3100
-Guest.Executor	20.0	20.0	4800	3600
-Guest.FunctionTable	20.0	20.0	4800	3700
-Guest.JumpTable.Code	20.0	20.0	4500	3100
-Guest.Lift.XmssLeaf	20.0	20.0	6700	5400
-Guest.Mode.JumpTables	20.0	20.0	4500	3200
-Guest.Pack.Cols.GP20_0	180.0	140.0	2900	1800	0.0
-Guest.Pack.Cols.GP41_0	100.0	100.0	2800	1400	0.0
-Guest.Pack.Cols.GP41_1	110.0	100.0	2800	1500	0.0
-Guest.Pack.Cols.GP41_2	120.0	120.0	2800	1500	0.0
-Guest.Pack.Cols.GP41_3	130.0	130.0	4100	2800	0.0
-Guest.Pack.Cols.GP41_4	120.0	120.0	3000	1600	0.0
-Guest.Pack.Cols.GP41_5	120.0	120.0	3000	1700	0.0
-Guest.Pack.Cols.GP41_6	130.0	130.0	3000	1700	0.0
-Guest.Pack.Cols.GP41_7	180.0	170.0	4300	2900	0.0
-Guest.Pack.Cols.GR41	60.0	60.0	4400	3100	0.0
-Guest.Pack.Cols.GU41	60.0	60.0	4400	3100	0.0
-Guest.Pack.Cols.GW41	70.0	70.0	4600	3300	0.0
-Guest.Pack.P43.Bundle	60.0	80.0	6200	5200
-Guest.Pack.P43.CplcOk1	90.0	50.0	2400	1800
-Guest.Pack.P43.CplcOk2	90.0	50.0	2400	1800
-Guest.Pack.P43.CplcOk3	80.0	40.0	2500	1800
-Guest.Pack.P43.CplcOk4	80.0	40.0	2500	1800
-Guest.Pack.P43.CplcOk5	80.0	40.0	2800	1900
-Guest.Pack.P43.CplcOk6	90.0	50.0	2500	1900
-Guest.Pack.P43.CplcOk7	70.0	30.0	2700	1700
-Guest.Pack.P43.CplcSk1	250.0	130.0	3400	2300
-Guest.Pack.P43.CplcSk2	260.0	130.0	3500	2400
-Guest.Pack.P43.CplcSk3	240.0	120.0	3100	2000
-Guest.Pack.P43.CplcSk4	250.0	130.0	3500	2400
-Guest.Pack.P43.CplcSk5	250.0	130.0	3400	2300
-Guest.Pack.P43.CplcSk6	160.0	80.0	2600	1700
+# module	wall s	cpu s	peak rss MB	peak anon MB	instructions G
+Guest.Functions.Sig.XmssSegData	40.0	40.0	6700	5600	260.0
+Guest.CoreMode.CertAssemble	10.0	10.0	5300	3000	80.0
+Guest.CoreMode.GenOk.G0	40.0	40.0	4300	3000	260.0
+Guest.CoreMode.GenPair.G0	80.0	80.0	2900	1500	540.0
+Guest.CoreMode.GenPair.G1	90.0	90.0	2900	1500	610.0
+Guest.ExecDecodable	30.0	30.0	4700	3100	160.0
+Guest.FunctionTable	20.0	20.0	4300	3000	80.0
+Guest.Lift.XmssLeaf	20.0	10.0	4600	3400	90.0
+Guest.Pack.P24.Emit0	40.0	40.0	6100	4600	220.0
+Guest.Pack.P43.EmitW0	190.0	180.0	30000	28500	890.0
+Guest.Pack.P43.EmitW1	40.0	30.0	7300	5900	170.0
+Guest.Pack.P43.EmitW2	40.0	30.0	7500	6000	170.0
+Guest.Pack.P43.EmitW3	190.0	180.0	37800	36300	910.0
+Guest.Pack.P43.EmitW4	40.0	30.0	8600	7100	170.0
+Guest.Pack.P43.EmitW5	20.0	20.0	6400	5000	120.0
+Guest.Pack.P43.EmitWin	50.0	50.0	6400	5000	340.0
+Guest.Pack.open_stacked__L10.Emit0	20.0	20.0	4600	3100	100.0
+Guest.Pack.open_stacked__L9.Emit0	20.0	20.0	4500	3000	100.0
+Guest.Pack.opening_queries__L1_L6_L32_L18_L0_L0_L0_L0_L0_loop0.Emit0	20.0	20.0	5000	3500	120.0
+Guest.Pack.opening_queries__L1_L6_L32_L24_L0_L0_L0_L0_L0_loop0.Emit0	30.0	30.0	6100	4600	150.0

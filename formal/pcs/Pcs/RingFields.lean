@@ -85,14 +85,6 @@ private theorem ofK_sum {ι : Type*} (s : Finset ι) (f : ι → K) :
 
 /-! ## Frobenius periods -/
 
-/-- Every `a : K` satisfies `a ^ 2 ^ 64 = a`. -/
-theorem K.pow_two_pow_sixtyFour (a : K) : a ^ 2 ^ 64 = a := by
-  let := Fintype.ofFinite K
-  have h := FiniteField.pow_card a
-  -- `simp only`, not `rw`: a goal mentioning `Fintype.card K` makes the elaborator enumerate `K`.
-  simp only [BF64.card_bf64] at h
-  exact h
-
 /-- In characteristic two, `x^(2^a) = x^(2^b)` with `a ≤ b` gives `x^(2^(b-a)) = x`. -/
 private theorem frob_cancel {R : Type*} [CommRing R] [IsReduced R] [ExpChar R 2] (x : R)
     {a b : ℕ} (hab : a ≤ b) (h : x ^ 2 ^ a = x ^ 2 ^ b) : x ^ 2 ^ (b - a) = x := by

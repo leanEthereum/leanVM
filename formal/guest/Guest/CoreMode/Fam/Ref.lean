@@ -42,12 +42,12 @@ open LeanVM.Guest.End LeanVM.Guest.BytecodeLevel
 /-- **Every node within the budget has a reference run**, given the exactness still open
 (`Budget.MainExactHyp`). -/
 theorem ref_exists (hE : Budget.MainExactHyp) :
-    ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
+    ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
       (Budget.deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).size (work s w) ≤ 2 ^ 30 →
-      ∃ r : Ref, r.seed = seed ∧ r.s = s ∧ r.w = w ∧ r.Ok := by
-  intro seed s w hrel hlim hok hbs
-  obtain ⟨N, L, hcons, hin, hN, hNb, hrelL⟩ := Budget.mainCompletePE_deployed hE seed s w hrel hlim hok hbs
-  set hdr := hdrOf (statementDigest seed s) with hhdr
+      ∃ r : Ref, r.iv = iv ∧ r.s = s ∧ r.w = w ∧ r.Ok := by
+  intro iv s w hrel hlim hok hbs
+  obtain ⟨N, L, hcons, hin, hN, hNb, hrelL⟩ := Budget.mainCompletePE_deployed hE iv s w hrel hlim hok hbs
+  set hdr := hdrOf (statementDigest iv s) with hhdr
   have h64 : logMem N < 64 := by have := logMem_le_maxLogMem hN; unfold maxLogMem at this; omega
   set M := Functions.Main.imageOf (logMem N) L hdr with hM
   have hlow : LowDef (logMem N) M.read := fun i hi => by
@@ -97,7 +97,7 @@ theorem ref_exists (hE : Budget.MainExactHyp) :
   have hreach := (reach_jumpTables (jumpTables_cover hν.toHonest hX.covers hname)).trans
     (bytecode_completeL bytecodeHyps _ _ _ hname hν _ hX.covers)
   obtain ⟨n, hvx⟩ := validExecution_of_reach hb' hreach
-  refine ⟨⟨seed, s, w, M.read, t.retemp coreProgram BytecodeLevel.fs ν (0, t.block BytecodeLevel.fs coreProgram.loop),
+  refine ⟨⟨iv, s, w, M.read, t.retemp coreProgram BytecodeLevel.fs ν (0, t.block BytecodeLevel.fs coreProgram.loop),
     readerWrites M.read (hintWords coreProgram BytecodeLevel.fs BytecodeLevel.H hdr t) ++ extraWrites coreProgram BytecodeLevel.fs BytecodeLevel.H hdr t refExtra,
     n⟩, rfl, rfl, rfl,
     { rel := hrel

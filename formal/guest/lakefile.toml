@@ -152,8 +152,8 @@ name = "guest-memory"
 root = "GuestMemory"
 srcDir = "cli"
 
-# The Rust vectors' costly checks, compiled (cli/NodeVectors.lean): the guest's seed against the
-# statement's `deployedSeed guest`, and the DA vector digests; CI runs it after `lake test`.
+# The Rust vectors' costly checks, compiled (cli/NodeVectors.lean): the guest's IV against the
+# statement's `deployedIv guest`, and the DA vector digests; CI runs it after `lake test`.
 [[lean_exe]]
 name = "node-vectors"
 root = "NodeVectors"

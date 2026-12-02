@@ -61,6 +61,19 @@ theorem mStoreB_eq : (fun a => decide (a ∈ mStoresL)) = mStoreB := by
     obtain ⟨b, hb, he⟩ := List.any_eq_true.mp hb
     rwa [atomEqb_sound he]
 
+/-- `mStoreB`, reading the bucket of the load's value in the index of `mStoresL`. -/
+noncomputable def mStoreBK (T : Exec.Trie (List Atom)) : Atom → Bool
+  | .load d p o => (bucket T d).any (atomEqb (.load d p o))
+  | _ => false
+
+theorem mStoreB_eqK : mStoreB = mStoreBK (atomIdx mStoresL) := by
+  funext a
+  cases a <;> try rfl
+  rename_i d p o
+  refine (any_cands fun b h => ?_).symm
+  rw [← atomEqb_sound h]
+  rfl
+
 set_option maxRecDepth 100000 in
 /-- Each block's stores. -/
 theorem mStoresIn :
@@ -74,7 +87,7 @@ theorem mStoresIn :
       (List.range 23).map (fun k => .load (.n ((val% «main» "s63.t.s1.u0.s0#0") + k)) (.n (val% «main» "defer_stmt")) k) ++
         [.load (.n (val% «main» "leaf_value")) (.n (val% «main» "defer_stmt")) 23] ∧
     (atomsIn mAgg).filter (fun a => decide (a ∈ mStoresL)) = [] := by
-  rw [mStoreB_eq]
+  rw [mStoreB_eq, mStoreB_eqK]
   decide +kernel
 
 theorem mem_storesIn {P : List Stmt} {L : List Atom}

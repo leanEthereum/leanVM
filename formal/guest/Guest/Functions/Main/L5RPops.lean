@@ -180,21 +180,21 @@ def l5PopsH (px ps pv : ℕ → List Pop) (s : NodeStatement) (w : NodeWitness) 
   (List.range' 0 w.children.length).flatMap fun c =>
     l5Seg (hEx w c) (hEs w c) (px c) (ps c) (hKid s w c).defer (hKid s w c).da (pv c)
 
-variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Digest256} {s : NodeStatement}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
 /-- **`MainSegs.kids`**, `q` popping `l5PopsH` at the child's slots' pushes and its hints. -/
 theorem mainSegs_kids (hl : GuestLimits s w) {q : MainPops}
     (hq : ∀ rd, q.p5 rd = l5PopsH (fun c => Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
       (fun c => Hints.childSlotPushes ((sPlan s w).childSlots.getD c []))
-      (fun c => (w.children[c]?.map fun ch => Hints.childHints bytecode seed ch).getD []) s w)
+      (fun c => (w.children[c]?.map fun ch => Hints.childHints bytecode iv ch).getD []) s w)
     (rd : Reader) :
-    SameStreams (if (hm fs 0 seed s w).nc = 0 then [] else q.p5 rd)
-      (childSeg bytecode seed s w) := by
-  have h := l5Segs_honest (bytecode := bytecode) (seed := seed) (s := s) (w := w) (ex := hEx w) (es := hEs w)
+    SameStreams (if (hm fs 0 iv s w).nc = 0 then [] else q.p5 rd)
+      (childSeg bytecode iv s w) := by
+  have h := l5Segs_honest (bytecode := bytecode) (iv := iv) (s := s) (w := w) (ex := hEx w) (es := hEs w)
     (px := fun c => Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
     (ps := fun c => Hints.childSlotPushes ((sPlan s w).childSlots.getD c []))
-    (pv := fun c => (w.children[c]?.map fun ch => Hints.childHints bytecode seed ch).getD [])
+    (pv := fun c => (w.children[c]?.map fun ch => Hints.childHints bytecode iv ch).getD [])
     (defer := fun c => (hKid s w c).defer) (da := fun c => (hKid s w c).da) fun c hc => by
       have hmem := List.getElem_mem hc
       have h1 := (hl.childClaimListsBelow2Pow23 _ hmem).1

@@ -17,7 +17,7 @@ public import Executable.Statement.LeanVmGuestProver
 # Completeness on honest children, and the guest's prover
 
 A child carrying an honest proof (`HonestChild`) is one the guest program accepts
-(`AcceptableChild`) under the deployed seed: `NodeRelation`'s `ChildrenProven` gives its deferred
+(`AcceptableChild`) under the deployed IV: `NodeRelation`'s `ChildrenProven` gives its deferred
 claim's shape and the deferring verifier's acceptance with its fresh claim, and
 `guest_child_complete` the rest (`acceptableChildren_of_honest`). So the executor runs the guest
 program to completion on honest children with no collision alternative
@@ -33,13 +33,13 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest
 
 /-- Children carrying honest proofs are children the guest program accepts, under the deployed
-seed. -/
+IV. -/
 theorem acceptableChildren_of_honest {statement : NodeStatement} {witness : NodeWitness}
-    (hRelation : NodeRelation (bytecodeWords guestProgram) (deployedSeed guestProgram) statement
+    (hRelation : NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) statement
       witness)
     (hHonest : ∀ child ∈ witness.children, HonestChild child) :
     ∀ child ∈ witness.children,
-      AcceptableChild (bytecodeWords guestProgram) (deployedSeed guestProgram) child :=
+      AcceptableChild (bytecodeWords guestProgram) (deployedIv guestProgram) child :=
   fun child hc ↦
     Budget.guest_child_complete child (hHonest child hc) (hRelation.child_shapes child hc).2
       (childrenProven_of_nodeRelation hRelation child hc)
@@ -58,11 +58,11 @@ open scoped ENNReal
 children**, with no collision alternative: a node within the deployed limits whose children carry
 honest proofs (`HonestChild`) has acceptable children (`acceptableChildren_of_honest`). -/
 theorem guestExecution_complete_on_honest_children (s : NodeStatement) (w : NodeWitness)
-    (hrel : NodeRelation (bytecodeWords guestProgram) (deployedSeed guestProgram) s w)
+    (hrel : NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) s w)
     (hlim : DeployedLimits s w) (hon : ∀ child ∈ w.children, HonestChild child) :
     ∃ execution, guestExecution guestProgram s w = .ok execution ∧
       ValidExecution guestProgram
-        (PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) s)) execution ∧
+        (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) s)) execution ∧
       WithinLimits execution ∧ execution.committedSize ≤ 2 ^ 30 :=
   let ⟨t, he, hv, hl, hsz⟩ := honestExecution_complete_of_childrenOk execGaps s w hrel hlim
     (acceptableChildren_of_honest hrel hon)
@@ -73,17 +73,17 @@ carrying the honest prover's proofs that the deployed verifier accepts**, with n
 alternative: each child's fresh claim is true (`freshClaim_holds_of_leanVmVerifier`), so it is a
 `HonestChild`. -/
 theorem guestExecution_complete_on_verified_honest_children (s : NodeStatement) (w : NodeWitness)
-    (hrel : NodeRelation (bytecodeWords guestProgram) (deployedSeed guestProgram) s w)
+    (hrel : NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) s w)
     (hlim : DeployedLimits s w)
     (hon : ∀ child ∈ w.children,
-      let input := PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) child.statement)
+      let input := PublicInput.ofDigest (statementDigest (deployedIv guestProgram) child.statement)
       (∃ (execution : Execution guestProgram) (ρ : ℕ),
         LeanVM.Prover.prove (m := Id) keccakF1600 guestProgram input execution ρ (2 ^ 35) =
           some child.proof) ∧
       leanVmVerifier (m := Id) keccakF1600 guestProgram input child.proof = true) :
     ∃ execution, guestExecution guestProgram s w = .ok execution ∧
       ValidExecution guestProgram
-        (PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) s)) execution ∧
+        (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) s)) execution ∧
       WithinLimits execution ∧ execution.committedSize ≤ 2 ^ 30 :=
   guestExecution_complete_on_honest_children s w hrel hlim fun child hc ↦
     ⟨freshClaim_holds_of_leanVmVerifier hrel hc (hon child hc).2, (hon child hc).1⟩
@@ -95,17 +95,17 @@ of `t`, which is its honest script compiled (`ProveRunsExecutableScript`, `IsHon
 `Completeness` bounds it, for any program `guest`. -/
 theorem guestProve_complete {guest : LeanIsaProgram} {s : NodeStatement} {w : NodeWitness}
     {t : Execution guest} (he : guestExecution guest s w = .ok t)
-    (hv : ValidExecution guest (PublicInput.ofDigest (statementDigest (deployedSeed guest) s)) t)
+    (hv : ValidExecution guest (PublicInput.ofDigest (statementDigest (deployedIv guest) s)) t)
     (hl : WithinLimits t) (hsz : t.committedSize ≤ 2 ^ 30) {ρ : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4)
     (hC : LeanVM.Completeness) (hH : LeanVM.IsHonest LeanVM.Prover.executableScript)
     (hR : LeanVM.ProveRunsExecutableScript) :
-    let input := PublicInput.ofDigest (statementDigest (deployedSeed guest) s)
+    let input := PublicInput.ofDigest (statementDigest (deployedIv guest) s)
     Pr{let accepted ← completenessExperiment guest input
         (guestProve Common.queryPermutation guest s w ρ (2 ^ 35))}[accepted = false] ≤
       (2 : ℝ≥0∞)⁻¹ ^ 256 := by
   have hp : guestProve Common.queryPermutation guest s w ρ (2 ^ 35) =
       LeanVM.Prover.prove Common.queryPermutation guest
-        (PublicInput.ofDigest (statementDigest (deployedSeed guest) s)) t ρ (2 ^ 35) := by
+        (PublicInput.ofDigest (statementDigest (deployedIv guest) s)) t ρ (2 ^ 35) := by
     simp only [guestProve, he]
   intro input
   rw [hp, hR Common.queryPermutation guest _ t ρ (2 ^ 35) hv hsz hρ]

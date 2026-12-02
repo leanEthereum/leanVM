@@ -51,7 +51,7 @@ theorem find_verify_sub : coreProgram.find? fn_idx% «verify_sub» = some fn% «
 /-- **`verify_sub`'s statement, its proof named by `piOf`**: on a memory image of at most `2^32`
 words, under a call relation that unfolds at `V` and lies below `coreProgram.Rel`, a run of its
 body whose arguments hold the exponent tables returns nothing, and its proof `piOf L.read σ V` is
-accepted for the public input and the seed of its arguments. -/
+accepted for the public input and the IV of its arguments. -/
 def SubSoundW (bytecode : List K) (piOf : Reader → Val → FrameMap → Proof) : Prop :=
   bytecode.length = 2 ^ bytecodeVars → ∀ {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 →
     ∀ (C : CallRel) (V : FrameMap), UnfoldsV L.read C V → CallRel.Le C (coreProgram.Rel L.read) →
@@ -70,8 +70,8 @@ theorem main_sound_VX {bytecode : List K} {piOf : Reader → Val → FrameMap �
       UnfoldsV rd C V → CallRel.Le C (coreProgram.Rel rd) → ∀ (D : Digest256) (σ : Val),
         LoadHolds rd 1 0 (digestHalves D).1 → LoadHolds rd 1 1 (digestHalves D).2 →
         Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = []) →
-          statementDigest (decSeed σ) (decStmt σ rd) = D ∧
-            NodeRelation bytecode (decSeed σ) (decStmt σ rd) (decWitVX sigOf σ rd V piOf) := by
+          statementDigest (decIv σ) (decStmt σ rd) = D ∧
+            NodeRelation bytecode (decIv σ) (decStmt σ rd) (decWitVX sigOf σ rd V piOf) := by
   intro hbl rd hm C V hV hle D σ hp0 hp1 hb
   obtain ⟨κ, -, hκ, L, rfl⟩ := id hm
   refine main_sound_C hbl hm (unfolds_of_V hV) hle ⟨?_, ?_, ?_, ?_, ?_⟩ hp0 hp1 hb

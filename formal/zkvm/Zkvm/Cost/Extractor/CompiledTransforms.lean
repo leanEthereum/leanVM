@@ -10,9 +10,9 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 /-!
 # The fast extractor compiled: the transforms
 
-`Protocol/Whir/Fast/`'s tables (`hatTable`, `derivConsts`) and transforms: evaluation on the
-domain and interpolation in the novel basis, products, the derivative, the locator's product
-tree, the final polynomial on the domain and the step up.
+`Pcs/Whir/Fast/`'s tables (`hatTable`, `derivConsts`) and transforms: evaluation on the
+domain and interpolation in the novel basis, the derivative, the locator's values by the
+Walsh-Hadamard transforms, the final polynomial on the domain and the step up.
 -/
 
 namespace LeanVM.Ram.Extractor
@@ -34,7 +34,7 @@ ram_compile interpC := interp
 
 ram_compile novelDerivC := novelDeriv
 
-ram_compile locatorC := locator
+ram_compile locWhtC := locWht
 
 ram_compile polyDomC := polyDom
 

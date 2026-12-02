@@ -9,10 +9,7 @@
 module
 
 public import Guest.Functions.Digest.ClaimList
-public import Guest.Functions.Digest.ChildListAny0
-public import Guest.Functions.Digest.ChildListAny1
-public import Guest.Functions.Digest.ChildListAny2
-public import Guest.Functions.Digest.ChildListAny3
+public import Guest.Functions.Digest.ChildListDefs
 public import Guest.Functions.Digest.ChildListLasts
 public import Guest.Data.NameStrings
 import Guest.ValRef
@@ -286,22 +283,11 @@ theorem any136_nb : (anySpec 136 22 1924 (loopAtoms (coreProgram.getD
     idx% «child_claim_list_any_loop0» default))).nb = 64 := by
   decide +kernel
 
--- its head here, its sixteen windows in `ChildListAny{q}`.
+-- Its check, on the literal index.
 set_option maxRecDepth 100000 in
-theorem any136_head : anyHead (coreProgram.getD idx% «child_claim_list_any_loop0» default)
-    fn_idx% «child_claim_list_any_loop0» 136 22 21 1924 = true := by
-  decide +kernel
-
 theorem any136_ok : anyOk (coreProgram.getD idx% «child_claim_list_any_loop0» default)
     fn_idx% «child_claim_list_any_loop0» 136 22 15 21 1924 = true := by
-  have hw : ∀ i < 16, anyWin i = true := by
-    intro i hi
-    interval_cases i
-    exacts [anyWin_0, anyWin_1, anyWin_2, anyWin_3, anyWin_4, anyWin_5, anyWin_6, anyWin_7,
-      anyWin_8, anyWin_9, anyWin_10, anyWin_11, anyWin_12, anyWin_13, anyWin_14, anyWin_15]
-  simp only [anyWin, any136Spec, ← any136Atoms_eq, Bool.and_eq_true] at hw
-  exact anyOk_of_parts (w := 4) (W := 16) (v := 9) (U := 16) any136_head (by rw [any136_nb])
-    (fun i hi => ChainSpec.blocksOk_of_from (hw i hi).1) (by norm_num) (fun i hi => (hw i hi).2)
+  rw [anyOk_eq, any136Atoms_eq, any136Idx_eq]; decide +kernel
 
 set_option maxRecDepth 100000 in
 theorem any136_idx : coreProgram.find? fn_idx% «child_claim_list_any_loop0» = some
@@ -313,7 +299,7 @@ theorem any136_idx : coreProgram.find? fn_idx% «child_claim_list_any_loop0» = 
 set_option maxRecDepth 100000 in
 theorem any17_ok : anyOk (coreProgram.getD idx% «child_claim_list_any_loop1» default)
     fn_idx% «child_claim_list_any_loop1» 17 19 12 18 255 = true := by
-  decide +kernel
+  rw [anyOk_eq]; decide +kernel
 
 set_option maxRecDepth 100000 in
 theorem any17_idx : coreProgram.find? fn_idx% «child_claim_list_any_loop1» = some

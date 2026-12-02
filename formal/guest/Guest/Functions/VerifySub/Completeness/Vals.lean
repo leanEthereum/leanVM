@@ -24,7 +24,7 @@ On the honest valuation `vsσ rd w args` (`ς`), each section's atoms satisfy th
 its values follow from the oracle's (`w`: the allocations and the callees' returns), the
 arguments and the words read. In the carried sponge's terms (`Fs`):
 
-* `vs_seedCap`: the seed's capacity is `keccakF1600 (seedInput seed pi)`'s;
+* `vs_seedCap`: the seed's capacity is `keccakF1600 (seedInput iv pi)`'s;
 * `vs_word`, `vs_rootFs`: the stream's words `ws` at offsets `0 .. 9` read and absorbed: the root's
   sponge `vsRootFs` is the seed's capacity with the eight announced words, then the root's two,
   absorbed;
@@ -182,21 +182,21 @@ theorem vs_zero (hl : args.length = 6) :
   exact ⟨e 8 (by simp), e 9 (by simp), e 10 (by simp), e 11 (by simp)⟩
 
 /-- **The seed's capacity**, on the arguments' digests. -/
-theorem vs_seedCap (hl : args.length = 6) {seed pi : Digest256}
+theorem vs_seedCap (hl : args.length = 6) {iv pi : Digest256}
     (h0 : args.getD 0 0 = (digestHalves pi).1) (h1 : args.getD 1 0 = (digestHalves pi).2)
-    (h2 : args.getD 2 0 = (digestHalves seed).1) (h3 : args.getD 3 0 = (digestHalves seed).2) :
+    (h2 : args.getD 2 0 = (digestHalves iv).1) (h3 : args.getD 3 0 = (digestHalves iv).2) :
     [ς (.n (val% «verify_sub» "sp[8]")), ς (.n (val% «verify_sub» "sp[9]")), ς (.n (val% «verify_sub» "sp[10]")), ς (.n (val% «verify_sub» "sp[11]")), ς (.n (val% «verify_sub» "sp[12]"))] =
-      capOf (keccakF1600 (seedInput seed pi)) := by
+      capOf (keccakF1600 (seedInput iv pi)) := by
   have hG := vsHeadT_good (rd := rd) (w := w) hl
   obtain ⟨z8, z9, z10, z11⟩ := vs_zero (rd := rd) (w := w) hl
   have hk : vsSeedAtom.Holds rd ς := vsg_atom (hG _ (by simp [vsHeadT, keccakA])) rfl
-  obtain ⟨seed', pi', e1, e2, hc⟩ := vs_seed hk z8 z9 z10 z11
+  obtain ⟨iv', pi', e1, e2, hc⟩ := vs_seed hk z8 z9 z10 z11
   have p2 := vsC_param (rd := rd) (w := w) hl (i := 2) (by omega)
   have p3 := vsC_param (rd := rd) (w := w) hl (i := 3) (by omega)
   have p0 := vsC_param (rd := rd) (w := w) hl (i := 0) (by omega)
   have p1 := vsC_param (rd := rd) (w := w) hl (i := 1) (by omega)
-  have es : seed' = seed := by
-    rw [← digestOfScalars_digestScalars seed', ← e1, p2, p3, h2, h3, digestOfScalars_digestScalars]
+  have es : iv' = iv := by
+    rw [← digestOfScalars_digestScalars iv', ← e1, p2, p3, h2, h3, digestOfScalars_digestScalars]
   have ep : pi' = pi := by
     rw [← digestOfScalars_digestScalars pi', ← e2, p0, p1, h0, h1, digestOfScalars_digestScalars]
   rw [hc, es, ep]

@@ -66,10 +66,6 @@ __pycache__/
 /guest/Guest/Functions/Whir/MatPlan.lean
 /guest/Guest/BytecodeLevel/Chained/
 /guest/Guest/BytecodeLevel/Chained.lean
-/guest/Guest/BytecodeLevel/CplcFn/
-/guest/Guest/BytecodeLevel/CplcFn.lean
-/guest/Guest/BytecodeLevel/Cplw/
-/guest/Guest/BytecodeLevel/Cplw.lean
 /guest/Guest/BytecodeLevel/Shared/
 /guest/Guest/BytecodeLevel/Shared.lean
 /guest/Guest/Count/Deployed*.lean

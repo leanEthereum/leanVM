@@ -442,7 +442,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
               (fun a ha y hy ↦ W1 y (Or.inr ⟨.atom a, ha, hy⟩))
           have hin : ∀ c, cellIn c (Cf.post.map (·.1)) = true → WrK s1.mem (c.addr σ0) := by
             intro c hc
-            obtain ⟨c', hc', hbeq⟩ := List.any_eq_true.mp hc
+            obtain ⟨c', hc', hbeq⟩ := cellIn_mem hc
             rw [← CCell.beq_eq hbeq]
             obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hc'
             exact W1 _ (hpostM p hp)
@@ -490,7 +490,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
                 simp only [Bool.and_eq_true] at hc
                 obtain ⟨hcv, hcin⟩ := hc
                 refine wrk_hwF (expKeep_P _ _ _) hmc (hcellsP m hmk) ?_
-                obtain ⟨c', hc', hbeq⟩ := List.any_eq_true.mp hcin
+                obtain ⟨c', hc', hbeq⟩ := cellIn_mem hcin
                 rw [CCell.beq_eq hbeq] at hc'
                 have := W1' _ (hpostN.1 _ hc')
                 rwa [CCell.addrW, mapN_valW hcv, ← CCell.addrW, ← addr_eq] at this
@@ -501,7 +501,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
                 obtain ⟨hmR, hc⟩ := hc
                 split at hc
                 · rename_i c hmc
-                  obtain ⟨c', hc', hbeq⟩ := List.any_eq_true.mp hc
+                  obtain ⟨c', hc', hbeq⟩ := cellIn_mem hc
                   rw [CCell.beq_eq hbeq] at hc'
                   exact slot_hw hmc (hSG hmR) (W1' _ (hposts c hc'))
                 · cases hc
@@ -528,7 +528,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
                   simp [monoR, hsl.1.1.1, h28, hsl.1.1.2, hsl.2]
                 have hu1 : s1.mem.used ≤ 2 ^ κ := le_trans hle'.used
                   (hU s _ s1 s' hYs (by rw [hpc]; exact hK.ops i hi) (he1 s1 e1) hm e')
-                obtain ⟨c', hc', hbeq⟩ := List.any_eq_true.mp hcl
+                obtain ⟨c', hc', hbeq⟩ := cellIn_mem hcl
                 rw [CCell.beq_eq hbeq] at hc'
                 rw [hpOf_spec hqd]
                 refine hp_hw (s := Mode.stOf s1.mem s1.fp) hκ hm.fine.agree hu1 h2 (hSG hmR)
@@ -592,7 +592,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
               · split at h
                 · rename_i c l hmc hl
                   exact pts_slot hmc hl (hSG hmR) fun p hp ↦ by
-                    obtain ⟨c', hc', hbeq⟩ := List.any_eq_true.mp (List.all_eq_true.mp h p hp)
+                    obtain ⟨c', hc', hbeq⟩ := cellIn_mem (List.all_eq_true.mp h p hp)
                     rw [← CCell.beq_eq hbeq]
                     exact W1' _ (hposts c' hc')
                 · cases h

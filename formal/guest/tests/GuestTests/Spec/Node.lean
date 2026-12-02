@@ -30,10 +30,10 @@ import Guest.Facts.BytecodeShape
   `crates/aggregation/src/` at the guest's shape, `bytecode_vars = 23`): the
   statement's encodings and the batching of two children's true claims on the guest's stacked
   bytecode are the Spec's; a batching hint off
-  by one, the children swapped, and another seed or no DA claim in the statement change the
+  by one, the children swapped, and another IV or no DA claim in the statement change the
   outcome. What is slow in the
-  interpreter, `lake exe node-vectors` (`cli/NodeVectors.lean`) checks compiled: that their seed
-  is `deployedSeed guest` (the Keccak-256 IV of the guest's `2^23` bytecode words), and the DA
+  interpreter, `lake exe node-vectors` (`cli/NodeVectors.lean`) checks compiled: that their IV
+  is `deployedIv guest` (the Keccak-256 IV of the guest's `2^23` bytecode words), and the DA
   root's vector digest.
 -/
 
@@ -45,8 +45,8 @@ open LeanVM.Protocol.Compile Iop LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.G
 /-- The UTF-8 bytes of a string. -/
 def utf8 (s : String) : List UInt8 := s.toUTF8.toList
 
-/-- A seed. -/
-def seed0 : Digest256 := keccak256 (utf8 "seed")
+/-- An IV. -/
+def iv0 : Digest256 := keccak256 (utf8 "seed")
 
 /-! ## The deferring verifier -/
 
@@ -93,8 +93,8 @@ example : ¬ shortClaim.HasBytecodeShape bytecode := by
   simp [BytecodeClaim.HasBytecodeShape, shortClaim, bytecode]
 
 /-- The digest is Keccak-256 of the preimage the collision candidates name. -/
-example (seed : Digest256) (s : NodeStatement) :
-    statementDigest seed s = keccak256 (statementPreimage seed s) := rfl
+example (iv : Digest256) (s : NodeStatement) :
+    statementDigest iv s = keccak256 (statementPreimage iv s) := rfl
 
 /-! ## The statement's encodings: known answers -/
 
@@ -148,10 +148,10 @@ work. -/
 def vectorStatement : NodeStatement :=
   ⟨⟨NodeVectors.xmss, NodeVectors.sphincs, NodeVectors.daDigest⟩, NodeVectors.defer⟩
 
-#guard statementDigest NodeVectors.seed vectorStatement = NodeVectors.statementDigest
+#guard statementDigest NodeVectors.iv vectorStatement = NodeVectors.statementDigest
 
--- Mutation: another seed, another digest.
-#guard statementDigest seed0 vectorStatement ≠ NodeVectors.statementDigest
+-- Mutation: another IV, another digest.
+#guard statementDigest iv0 vectorStatement ≠ NodeVectors.statementDigest
 
 /- The batching of the two children, with the Rust's hints, defers the Rust's claim. -/
 #guard (batch 23 NodeVectors.children NodeVectors.hints).map (·.bytecodePoint) =
@@ -171,7 +171,7 @@ def vectorStatement : NodeStatement :=
 #guard (batch 23 NodeVectors.children.reverse NodeVectors.hints).isNone
 
 -- Mutation: no DA claim, the zero digest in its place.
-#guard statementDigest NodeVectors.seed { vectorStatement with
+#guard statementDigest NodeVectors.iv { vectorStatement with
   claims := { vectorStatement.claims with daDigest := zeroDigest } } ≠ NodeVectors.statementDigest
 
 /-! ## The DA claim -/

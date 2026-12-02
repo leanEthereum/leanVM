@@ -7,7 +7,7 @@
 
 module
 
-public import Guest.Bridge.AllocDefs
+public import Guest.Bridge.AllocFast
 public import Guest.Bridge.PairDefs
 public import Guest.BytecodeLevel.Defs
 public import Guest.Memory.Static
@@ -204,16 +204,17 @@ noncomputable def frChk (X : AlignCtx) (n : ℕ) (cs : List ℕ) (ps : List V) (
       | some p => (X.siteAt p (stArgs st) (stRets st)).isNone || frFits X n ps sp nm (calTbl cs) q.2 st
       | none => true) body (spine body) (spineNamed body))
 
-/-- The frame hints with their call sites. -/
-noncomputable def frSites (X : AlignCtx) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) :
-    List (BytecodeLevel.Site × Prover.Exec.Hint) :=
-  (frames X d).filterMap fun q ↦ (allocPtr q.2).bind fun p ↦ (getF X.sites p).map fun s ↦ (s, q.2)
+/-- The frame hints `fr` with their call sites. -/
+noncomputable def frSites (X : AlignCtx) (fr : List (ℕ × Prover.Exec.Hint)) : List (BytecodeLevel.Site × Prover.Exec.Hint) :=
+  fr.filterMap fun q ↦ (allocPtr q.2).bind fun p ↦ (getF X.sites p).map fun s ↦ (s, q.2)
 
-/-- `frChk` with the frame hints' call sites read once, over the callees' facts `tbl`. -/
+/-- `frChk` with the frame hints' call sites read once, over the callees' facts `tbl`, the frame hints
+from `allocHintsK`. -/
 noncomputable def frChkT (X : AlignCtx) (n : ℕ) (cs : List ℕ) (tbl : List (FnId × ℕ × Bool × Option (Option ℕ) × ℕ))
     (ps : List V) (body : List Stmt) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
-  (frames X d).isEmpty || (cs.all (fun c ↦ Nat.ble 1 c && Nat.blt c nFns) &&
-    Exec.listSeq (frSites X d) fun fr ↦ Exec.listSeq tbl fun tbl ↦
+  Exec.listSeq ((allocHintsK d).filter fun q ↦ isFrame X q.2) fun frs ↦
+  frs.isEmpty || (cs.all (fun c ↦ Nat.ble 1 c && Nat.blt c nFns) &&
+    Exec.listSeq (frSites X frs) fun fr ↦ Exec.listSeq tbl fun tbl ↦
     callsSpL (fun sp nm st ↦ fr.all fun q ↦
       !(q.1.args == (stArgs st).map (·.idx) && q.1.rets == (stRets st).map (·.idx)) || frFits X n ps sp nm tbl q.2 st)
       body (spine body) (spineNamed body))
@@ -227,7 +228,7 @@ theorem frChk_of_tbl {X : AlignCtx} {n : ℕ} {cs : List ℕ} {ps : List V} {bod
     {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} (h : frChkT X n cs (calTbl cs) ps body d = true) :
     frChk X n cs ps body d = true := by
   rw [← h]
-  simp only [frChk, frChkT, Exec.listSeq_eq, frSites, List.all_filterMap]
+  simp only [frChk, frChkT, Exec.listSeq_eq, frSites, List.all_filterMap, allocHintsK_eq, frames]
   congr; funext sp nm st; congr; funext q
   rcases allocPtr q.2 with _ | p
   · rfl

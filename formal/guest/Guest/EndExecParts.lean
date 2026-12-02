@@ -9,7 +9,7 @@ module
 
 public import Guest.EndExecPro
 public import Guest.CoreMode.Fam.RefOk
-public import Guest.CoreMode.Sig.«G5»
+public import Guest.CoreMode.Sig.«G1»
 
 /-!
 # `ExecGaps` from its parts

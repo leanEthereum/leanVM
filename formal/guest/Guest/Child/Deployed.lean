@@ -23,7 +23,7 @@ public import Guest.Facts.BytecodeShape
 
 `childOk_of_spec`: the proof with Keccak (`honestProofWithDeployedKeccakWithHash`) of a prover that
 is the specification at a child's witness, when it makes one, of a guest execution on a
-statement's digest under the deployed seed, which the deferring verifier accepts with a true claim:
+statement's digest under the deployed IV, which the deferring verifier accepts with a true claim:
 
 * the deferring verifier's acceptance is `verifies`, and bounds the stream: `stream`
   (`stream_le_of_verifyDeferred`);
@@ -56,16 +56,16 @@ private theorem acceptsFrom_of_runI {S : Strategy} {P P' : VerifierProgram Bool}
 proof), with a true claim, is a child the guest accepts.** -/
 theorem childOk_of_spec {A : HonestProverWithHash} {s : NodeStatement}
     {t : Execution guestProgram} {ρ fuel : ℕ} {c : BytecodeClaim}
-    (hA : ChildSpec A guestProgram (publicInputOf (statementDigest (deployedSeed guestProgram) s)) t ρ
+    (hA : ChildSpec A guestProgram (publicInputOf (statementDigest (deployedIv guestProgram) s)) t ρ
       fuel)
     (hsh : s.deferredClaim.HasBytecodeShape bytecode) (hc : c.Holds bytecode)
     {proof : Proof}
     (hsome : Budget.honestProofWithDeployedKeccakWithHash A guestProgram
-      (publicInputOf (statementDigest (deployedSeed guestProgram) s)) t ρ fuel = some proof)
-    (hV : verifyDeferred bytecode (deployedSeed guestProgram)
-      (statementDigest (deployedSeed guestProgram) s) c proof = true) :
-    LeanVM.Guest.AcceptableChild bytecode (deployedSeed guestProgram) ⟨s, c, proof⟩ := by
-  set d := statementDigest (deployedSeed guestProgram) s with hd
+      (publicInputOf (statementDigest (deployedIv guestProgram) s)) t ρ fuel = some proof)
+    (hV : verifyDeferred bytecode (deployedIv guestProgram)
+      (statementDigest (deployedIv guestProgram) s) c proof = true) :
+    LeanVM.Guest.AcceptableChild bytecode (deployedIv guestProgram) ⟨s, c, proof⟩ := by
+  set d := statementDigest (deployedIv guestProgram) s with hd
   have hpd : publicInputDigest (publicInputOf d) = d := publicDigest_publicInputOf d
   -- the pure prover's proof
   obtain ⟨w, sz, hchild, hprove⟩ := prove_of_some hA hsome

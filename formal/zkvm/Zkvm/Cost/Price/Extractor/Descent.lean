@@ -18,12 +18,12 @@ whatever the agreement set the descent passes (at least the round's threshold):
 `pdE` for `erasureDecWith`, valid where at most four subsets are tried (`erasureDecWithM_le_pdE`;
 `numSubsets_le_four` at every admissible shape).
 
-**`descendTraceEM_le`**: at every admissible shape (`μ ≤ 30`, `R ≤ 4`), on a trace of the shape's
-levels (`Shaped`) and words of rows `2^ℓ_i`, `descendTraceEM ≤ 2^13·μ²·2^(μ+R)` and
-`≤ 2^17·μ²·2^μ`, by a check of the levels' closed-form bounds (`levelB`) over the deployed table
+**`descendTraceEM_le`**: on the deployed table (every admissible shape, `μ ≤ 30`, `R ≤ 4`), on a
+trace of the shape's levels (`Shaped`) and words of rows `2^ℓ_i`, `descendTraceEM ≤ 2^17·μ·2^(μ+R)`
+and `≤ 1740000·μ·2^μ`, by a check of the levels' closed-form bounds (`levelB`) at each entry
 (`descentPriceOK_all`). Level `0` dominates: at `μ = 30, R = 4` the levels cost `2^55` to `2^51`,
-of which the decoder's rounds (`descRevB`) nearly all, the lanes' interpolations most of them: the
-locator's values (`locValsM`, per subset and round) are a tree on the subset's `d + 1` points.
+of which the decoder's rounds (`descRevB`) nearly all, the lanes' interpolations most of them (the
+locator's values, `locValsM`, once per subset and round, are `O(N·2^N)`).
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -142,9 +142,9 @@ def descTraceFM (pd : ℕ → ℕ → ℕ → ℕ) (μ R : ℕ) (wd : ℕ → �
       closure cap + lam + body
 
 /-- The erasure decoder's model on `2^N` columns: four subsets on at most `2^N` columns, the
-locator's tree of `bitLen (d + 1) (d + 1)` levels. -/
+locator's values by the transforms. -/
 def pdE (N d m : ℕ) : ℕ :=
-  erasureDecB N (bitLen (d + 1) (d + 1)) m (d + 1) (2 ^ N) 4 + apply 5 + capture cap
+  erasureDecB N m (d + 1) (2 ^ N) 4 + apply 5 + capture cap
 
 /-- `descendTraceE μ R OAs tr 0`: both tables once, the descent with `erasureDecWith ht dc`. -/
 def descendTraceEM (μ R : ℕ) (wd : ℕ → ℕ) (tr : WhirTrace) : ℕ :=
@@ -175,7 +175,8 @@ theorem novelDomM_le (N : ℕ) : ∀ t,
     have := hatDomM_le N
     rw [novelDomM, Nat.pow_succ]
     price_norm
-    nlinarith
+    ring_nf at *
+    omega
 
 /-- `polyDom`'s bound at `t = polyBits L`. -/
 def polyDomB (N L t : ℕ) : ℕ :=
@@ -186,7 +187,8 @@ theorem polyDomM_le (N L : ℕ) : polyDomM N L ≤ polyDomB N L (polyBits L) := 
   have := novelDomM_le N (polyBits L)
   unfold polyDomM polyDomB polyE
   price_norm
-  nlinarith
+  ring_nf at *
+  omega
 
 theorem polyBits_le {L : ℕ} (hL : L ≤ 64) : polyBits L ≤ 7 := by
   unfold polyBits
@@ -219,7 +221,8 @@ theorem foldsRevM_le (n w : ℕ) : ∀ K,
   | 0 => by
     simp only [foldsRevM, pow_zero, Nat.div_one]
     price_norm
-    nlinarith
+    ring_nf at *
+    omega
   | K + 1 => by
     have ih := foldsRevM_le n w K
     have e : (w / 2 ^ K + 2) / 2 = w / 2 ^ (K + 1) + 1 := by
@@ -229,7 +232,8 @@ theorem foldsRevM_le (n w : ℕ) : ∀ K,
     have h3 := Nat.mul_le_mul_left (n * 2106) h2
     rw [foldsRevM, foldStepM_eq, e]
     price_norm
-    nlinarith
+    ring_nf at *
+    omega
 
 /-- `descRevF`'s bound over `k` rounds from `m` lanes. -/
 def descRevB (pd : ℕ → ℕ) (n k m : ℕ) : ℕ :=
@@ -249,14 +253,16 @@ theorem descRevFM_le (pd : ℕ → ℕ) (n : ℕ) : ∀ k m, descRevFM pd n k m 
     unfold descRevB at ih ⊢
     rw [descRevFM, ← e]
     price_norm
-    nlinarith
+    ring_nf at *
+    omega
 
 theorem novelInvEM_le (κ : ℕ) :
     novelInvEM κ ≤ 1611 * 2 ^ κ + κ * (4792 * 2 ^ κ + 98372) + 2320 := by
   have := novelInvM_le κ
   unfold novelInvEM
   price_norm
-  nlinarith
+  ring_nf at *
+  omega
 
 /-- `msgA`'s bound. -/
 def msgAB (κ κ' m : ℕ) : ℕ :=
@@ -266,7 +272,8 @@ theorem msgAM_le (κ κ' m : ℕ) : msgAM κ κ' m ≤ msgAB κ κ' m := by
   have := Nat.mul_le_mul_left (2 ^ m) (novelInvEM_le κ')
   unfold msgAM msgAB
   price_norm
-  nlinarith
+  ring_nf at *
+  omega
 
 /-- `upAtF`'s bound, `t ≥ polyBits L`. -/
 def upAtFB (κ κ' m R L t : ℕ) : ℕ :=
@@ -281,7 +288,8 @@ theorem upAtFM_le (κ κ' m R L : ℕ) : upAtFM κ κ' m R L ≤ upAtFB κ κ' m
   have h5 := polyDomM_le (κ + R) L
   unfold upAtFM upAtFB upE
   price_norm
-  nlinarith
+  ring_nf at *
+  omega
 
 /-- `foldsRev`'s bound. -/
 def foldsRevB (n w K : ℕ) : ℕ := n * (2106 * w + 4612 * K + 505) + 624 * K + 411
@@ -365,10 +373,10 @@ theorem descTraceFM_le {μ R : ℕ} {wd : ℕ → ℕ} : ∀ (tr : WhirTrace) (i
 /-! ## Over the deployed table -/
 
 /-- **The descent's check at a shape**: the tables and the levels' bounds within
-`2^13·μ²·2^(μ+R)` and `2^17·μ²·2^μ`. -/
+`2^17·μ·2^(μ+R)` and `1740000·μ·2^μ`. -/
 def descentPriceOK (μ R : ℕ) : Bool :=
   let t := 131188084 + 129137545 + 2000 + sumTo (levelB μ R) (levelsOf μ R).length
-  decide (t ≤ 2 ^ 13 * μ ^ 2 * 2 ^ (μ + R)) && decide (t ≤ 2 ^ 17 * μ ^ 2 * 2 ^ μ)
+  decide (t ≤ 2 ^ 17 * μ * 2 ^ (μ + R)) && decide (t ≤ 1740000 * μ * 2 ^ μ)
 
 /-- **Every admissible shape passes.** -/
 theorem descentPriceOK_all : ∀ μ < Parameters.Whir.maxLogStack + 1, ∀ R < 5,
@@ -376,11 +384,11 @@ theorem descentPriceOK_all : ∀ μ < Parameters.Whir.maxLogStack + 1, ∀ R < 5
   decide +kernel
 
 /-- **The fast descent's price**, at an admissible shape, on a trace of the shape's levels and
-words of rows `2^ℓ_i`: `O(μ²·2^(μ+R))`. -/
+words of rows `2^ℓ_i`: `O(μ·2^(μ+R))`. -/
 theorem descendTraceEM_le {μ R : ℕ} (h : Parameters.Whir.Admissible μ R) {wd : ℕ → ℕ}
     {tr : WhirTrace} (hs : Shaped μ R wd tr 0) :
-    descendTraceEM μ R wd tr ≤ 2 ^ 13 * μ ^ 2 * 2 ^ (μ + R) ∧
-      descendTraceEM μ R wd tr ≤ 2 ^ 17 * μ ^ 2 * 2 ^ μ := by
+    descendTraceEM μ R wd tr ≤ 2 ^ 17 * μ * 2 ^ (μ + R) ∧
+      descendTraceEM μ R wd tr ≤ 1740000 * μ * 2 ^ μ := by
   have hok := descentPriceOK_all μ (Nat.lt_succ_of_le h.2.1) R (Nat.lt_succ_of_le h.2.2.2) h
   simp only [descentPriceOK, Bool.and_eq_true, decide_eq_true_eq] at hok
   have := descTraceFM_le tr 0 hs

@@ -842,7 +842,7 @@ theorem atomB_sound {ρ ρ' : Env × BEnv} {a : Atom} {r : Acc} (hρ : Env2Ok σ
     Env2Ok σ args ρ' ∧ aw α σ [.atom a] ≤ r.1.eval args := by
   cases a with
   | const v w =>
-      simp only [atomB] at h
+      simp only [atomB, atomConst] at h
       have ha : aw α σ [.atom (.const v w)] = 0 := by rw [aw_cons_none rfl, aw_nil]
       rw [ha]
       split at h
@@ -859,7 +859,7 @@ theorem atomB_sound {ρ ρ' : Env × BEnv} {a : Atom} {r : Acc} (hρ : Env2Ok σ
         · cases h; exact ⟨hρ, Nat.zero_le _⟩
       · cases h; exact ⟨hρ, Nat.zero_le _⟩
   | copy d s =>
-      simp only [atomB] at h
+      simp only [atomB, atomCopy] at h
       have ha : aw α σ [.atom (.copy d s)] = 0 := by rw [aw_cons_none rfl, aw_nil]
       rw [ha]
       split at h
@@ -874,7 +874,7 @@ theorem atomB_sound {ρ ρ' : Env × BEnv} {a : Atom} {r : Acc} (hρ : Env2Ok σ
         · exact hρ.1 q hq
       · cases h; exact ⟨hρ, Nat.zero_le _⟩
   | mul d x y =>
-      simp only [atomB] at h
+      simp only [atomB, atomMul] at h
       have ha : aw α σ [.atom (.mul d x y)] = 0 := by rw [aw_cons_none rfl, aw_nil]
       rw [ha]
       have hd : σ d = σ x * σ y := hh
@@ -942,11 +942,11 @@ theorem atomB_sound {ρ ρ' : Env × BEnv} {a : Atom} {r : Acc} (hρ : Env2Ok σ
       | allocDyn d sz =>
           cases α with
           | false =>
-              simp only [atomB, Bool.false_eq_true, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at h
+              simp only [atomB, atomDyn, Bool.false_eq_true, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at h
               obtain ⟨rfl, rfl⟩ := h
               exact ⟨hρ, by simp [aw]⟩
           | true =>
-              simp only [atomB, ↓reduceIte] at h
+              simp only [atomB, atomDyn, ↓reduceIte] at h
               split at h
               · rename_i b hb
                 simp only [Option.some.injEq, Prod.mk.injEq] at h
@@ -1097,12 +1097,13 @@ theorem blockR_cons (s : Stmt) (ss : List Stmt) (ρ : Env × BEnv) :
     blockR cert wl α ks ps self (s :: ss) ρ = match stmtR cert wl α ks ps self s ρ with
       | none => none
       | some (r, some ρ') => Option.addAcc (some r) (blockR cert wl α ks ps self ss ρ')
-      | some (r, none) => some r := rfl
+      | some (r, none) => some r :=
+  consK_eq _ _
 
 theorem stmtR_ite (c : V) (z n : List Stmt) (ρ : Env × BEnv) :
     stmtR cert wl α ks ps self (.ite c z n) ρ =
       (Option.maxAcc (blockR cert wl α ks ps self z ρ) (blockR cert wl α ks ps self n ρ)).map fun r => (r, some ρ) :=
-  rfl
+  congrArg (Option.map _) (Option.maxAccK_eq _ _)
 
 theorem stmtR_match (x : V) (arms : List (List Stmt)) (ρ : Env × BEnv) :
     stmtR cert wl α ks ps self (.match_ x arms) ρ = (armsR cert wl α ks ps self arms ρ).map fun r => (r, some ρ) :=
@@ -1110,7 +1111,7 @@ theorem stmtR_match (x : V) (arms : List (List Stmt)) (ρ : Env × BEnv) :
 
 theorem armsR_cons (a : List Stmt) (as : List (List Stmt)) (ρ : Env × BEnv) :
     armsR cert wl α ks ps self (a :: as) ρ = Option.maxAcc (blockR cert wl α ks ps self a ρ) (armsR cert wl α ks ps self as ρ) :=
-  rfl
+  Option.maxAccK_eq _ _
 
 mutual
 /-- **The recursor form is `blockB`.** -/

@@ -47,9 +47,9 @@ composed with the protocol's theorems in the random-permutation model (`Zkvm/Sta
   `knowledgeSoundnessBound Q` for `Q` queries: `KnowledgeSoundness`
   (`knowledgeSoundness_holds`) and `guest_knowledge`.
 * `aggregate_sound_outer : MemoryAggregateSound decode`: with `decode_binds`, an accepted
-  aggregate's statement `s`, under the deployed seed and of the guest's shape, is the one the extracted execution decodes, with a witness holding it, or that
-  execution's decoding and `s` give an explicit Keccak-256 collision, except with the same
-  probability.
+  aggregate's statement `s`, under the deployed IV and of the guest's shape, is the one the extracted execution
+  decodes, with a witness holding it, or that execution's decoding and `s` give an explicit Keccak-256 collision,
+  except with the same probability.
 * `aggregate_complete_of`: a node within the budget has an execution of the guest whose honest
   proof the verifier rejects, in the random-permutation model, with probability at most
   `completenessError fuel + rpmError (completenessPermCalls fuel)` (`Prover.honestComp_complete`).
@@ -70,7 +70,7 @@ def MemoryAggregateSound (decode : MemoryDecoder)
   ∀ (A : Snark.Adversary leanVmArgument.Statement) (Q : ℕ),
     Common.QueryCostAtMost A Common.permutationCallCost Q →
     Pr{let z ← leanVmArgument.knowledgeExperiment A}[∃ s : NodeStatement, z.accepted ∧ z.statement.1 = Guest.guestProgram ∧
-      publicInputDigest z.statement.2 = statementDigest (deployedSeed Guest.guestProgram) s ∧
+      publicInputDigest z.statement.2 = statementDigest (deployedIv Guest.guestProgram) s ∧
       s.deferredClaim.HasBytecodeShape (bytecodeWords Guest.guestProgram) ∧
       ¬ ∃ t, extractor z.statement z.transcript z.proof = some t ∧
         ExplainsStatement s (decode t.memory)] ≤
@@ -118,7 +118,7 @@ theorem aggregate_knowledge_of (h : SoundHyps W) (A : Snark.Adversary leanVmArgu
 /-- **What the outer verifier's acceptance establishes** (`MemoryAggregateSound`), in the
 random-permutation model, for any decoder `dec` of which `MemoryGuestKnowledge` holds: except with
 probability the bound of `KnowledgeSoundness`, an accepted aggregate's statement `s`, under the
-deployed seed and of the guest's shape, is the one the execution the extractor reads off the proof
+deployed IV and of the guest's shape, is the one the execution the extractor reads off the proof
 and the transcript decodes, with a witness holding it, or that execution's decoding and `s` give an
 explicit Keccak-256 collision. -/
 theorem aggregate_sound_outer_dec {dec : MemoryDecoder} (h : MemoryGuestKnowledge dec) :
@@ -161,7 +161,7 @@ theorem aggregate_knowledge (A : Snark.Adversary leanVmArgument.Statement) (Q : 
 /-- **What the outer verifier's acceptance establishes** (`MemoryAggregateSound`), for the deployed
 guest and its decoder, in the random-permutation model: except with probability
 `knowledgeSoundnessBound Q`, an accepted aggregate's statement `s`, under
-the deployed seed and of the guest's shape, is the one the execution the
+the deployed IV and of the guest's shape, is the one the execution the
 extractor reads off the proof and the adversary's transcript (one is extracted) decodes, with a
 witness holding it, or that execution's decoding and `s` give an explicit Keccak-256 collision. -/
 theorem aggregate_sound_outer :
@@ -173,17 +173,17 @@ an execution of the guest on the statement's digest whose honest proof, at an in
 `1 ≤ ρ ≤ 4`, and a fuel of at most `2^64` nonces, the verifier rejects with probability at most
 `completenessError fuel + rpmError (completenessPermCalls fuel)` (`Prover.honestComp_complete`). -/
 theorem aggregate_complete_of {budget : NodeStatement → NodeWitness → ℕ}
-    (h : GuestComplete budget) {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
-    (hrel : NodeRelation bytecode seed s w) (hlim : GuestLimits s w)
-    (hok : ChildrenOk bytecode seed w) (hbudget : budget s w ≤ 2 ^ 30) :
-    ∃ t : Execution guestProgram, ValidExecution guestProgram (publicInputOf (statementDigest seed s)) t ∧
+    (h : GuestComplete budget) {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
+    (hrel : NodeRelation bytecode iv s w) (hlim : GuestLimits s w)
+    (hok : ChildrenOk bytecode iv w) (hbudget : budget s w ≤ 2 ^ 30) :
+    ∃ t : Execution guestProgram, ValidExecution guestProgram (publicInputOf (statementDigest iv s)) t ∧
       ∀ ρ fuel, 1 ≤ ρ ∧ ρ ≤ 4 → fuel ≤ 2 ^ 64 →
         Pr{let v ← verifierCompletenessExperimentWithHash
             (fun prog input t ρ fuel ↦
               some <$> LeanVM.Protocol.EndToEnd.Complete.honestComp prog input t ρ fuel)
-            guestProgram (publicInputOf (statementDigest seed s)) t ρ fuel}[v = false] ≤
+            guestProgram (publicInputOf (statementDigest iv s)) t ρ fuel}[v = false] ≤
           completenessError fuel + rpmError (completenessPermCalls fuel) := by
-  obtain ⟨t, hv, hsz⟩ := h seed s w hrel hlim hok hbudget
+  obtain ⟨t, hv, hsz⟩ := h iv s w hrel hlim hok hbudget
   exact ⟨t, hv, fun _ _ hρ hfuel ↦
     Prover.honestComp_complete hv (withinLimits_of_committedSize hv.1 hsz) (by omega) hρ hfuel⟩
 

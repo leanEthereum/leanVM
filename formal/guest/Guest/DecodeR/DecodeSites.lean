@@ -11,7 +11,7 @@ import Guest.Data.ValNames.«main»
 `decodeSites` is `decodeR` (`DecodeR/Decode.lean`) with `End.decode`'s readers replaced by readers
 that take the dictionary as an argument and read every frame word at the sites' cells
 (`DecodeR/Cells.lean`), never through the frame map's closure nor the table of every function's
-cells: the seed and the statement (`decSeedR`, `decStmtR`), the witness (`decWitR`: the
+cells: the IV and the statement (`decIvR`, `decStmtR`), the witness (`decWitR`: the
 children with their proofs (`decKidR`, `vsPiR`), the raw leanXMSS and leanSPHINCS signatures, the
 direct DA check, the batching's hints).
 
@@ -37,7 +37,7 @@ variable {κ : ℕ}
 def subArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (c : ℕ) : List E :=
   let pi := (mw T d L (val% «main» "child_pi")).limb 0
   [wordR d L (pi * addressOfIndex (2 * c)), wordR d L (pi * addressOfIndex (2 * c + 1)),
-    mw T d L (val% «main» "fs_seed[0]"), mw T d L (val% «main» "fs_seed[1]"),
+    mw T d L (val% «main» "fiat_shamir_iv[0]"), mw T d L (val% «main» "fiat_shamir_iv[1]"),
     mw T d L (val% «main» "g_squares"), mw T d L (val% «main» "child_fresh") * gen ^ (24 * c)]
 
 /-- **Child `c`** (`decKid`): its statement, its proof's claim, its proof off its `verify_sub`
@@ -158,7 +158,7 @@ the entries, then the readers, the dictionary an argument of each. -/
 noncomputable def decodeSites (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram)
     (L : MemoryImage κ) (S : ℕ) : Node.Decoding :=
   let d := replayR dl₀ prog L genPows S (tablesR d κ prog) Registers.initial
-  ⟨decSeedR cellTabs d L, decStmtR cellTabs d L dl₀, decWitR cellTabs whirTabs d L dl₀⟩
+  ⟨decIvR cellTabs d L, decStmtR cellTabs d L dl₀, decWitR cellTabs whirTabs d L dl₀⟩
 
 /-- **On a lane table of `2^8` to `2^63` powers, `decodeSites` is `decodeR`.** -/
 theorem decodeSites_eq_decodeR {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
@@ -174,7 +174,7 @@ theorem decodeSites_eq_decodeR {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d 
   dsimp only
   have h256 : 256 ≤ 2 ^ max κ prog.logSize :=
     Nat.pow_le_pow_right (show 0 < 2 by omega) (show 8 ≤ max κ prog.logSize by omega)
-  rw [decSeedR_eq, decStmtR_eq (dlR_spec hd hN hdl),
+  rw [decIvR_eq, decStmtR_eq (dlR_spec hd hN hdl),
     decWitR_eq (dlR_spec hd hN hdl) ⟨_, hd, hN, h256⟩]
 
 /-- **On a valid execution of the guest, `decodeSites` is `End.decode`**, for any fallback logarithm

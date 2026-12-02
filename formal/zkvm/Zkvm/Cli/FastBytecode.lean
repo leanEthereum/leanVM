@@ -19,7 +19,7 @@ entry, whose opcode's code `Opcode.busCode` is a power of `g` compiled with bit-
 `busCodeFast` reads the six codes from a table computed once (`busCode_eq_busCodeFast`);
 `busEntryFast` and `instructionSlotsFast` are the definitions restated so that they compile with
 it; `bytecodeWordsFast` builds each instruction's slots once. Each compiles the original by
-`@[csimp]` where this module is visible, `deployedSeed` (an abbreviation of
+`@[csimp]` where this module is visible, `deployedIv` (an abbreviation of
 `fiatShamirIv (bytecodeWords guest)`) included.
 -/
 

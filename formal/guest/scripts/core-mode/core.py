@@ -64,7 +64,7 @@ SPLIT = 5000
 RES_SPLIT = 8
 # a heap certificate's one list of residuals has its families checked at the generator's hints (`CoreMode.resFamTH`,
 # the disjunct that holds tried first) in slices (`CoreMode.sliceAll`) of weight at most `RES_B`, few: each slice builds
-# the body's tries and index once (`CoreMode.rcT`, `constT`, `AtomIx.of`), and the kernel's memory grows over one
+# the body's tries and index once (`CoreMode.rcTK`, `constTS`, `AtomIx.of`), and the kernel's memory grows over one
 # evaluation with the residuals' weight; a residual a range check or a top-level selector bounds (`cheap_res`) is two
 # lookups in the tries, of weight `1 / RES_CHEAP`
 RES_B, RES_CHEAP = 16, 32
@@ -143,17 +143,18 @@ _DATAC = {}
 
 
 def datac_of(k, po):
-    """The text of `k`'s namespace in its pack's `DataC` (`GenDataC/`), or ''."""
-    f = genfiles.pack_path(os.path.join(GUEST, 'CoreMode', 'GenDataC'), po[k][0])
-    if f not in _DATAC:
-        # the lists `callc.py` writes `data% [...]` (`Guest/DataLit.lean`) read as the literals
-        _DATAC[f] = open(f, encoding='utf-8').read().replace('data% ', '') if os.path.exists(f) else ''
-    s = _DATAC[f]
-    i = s.find('namespace LeanVM.Guest.Fn.«%s»\n' % k)
-    if i < 0:
-        return ''
-    j = s.find('\nend LeanVM.Guest.Fn.«%s»' % k, i)
-    return s[i:j if j > 0 else len(s)]
+    """The text of `k`'s namespace in its pack's `DataC` (`GenDataC/`, a loop helper's `GenDataLC/`), or ''."""
+    for sub in ('GenDataC', 'GenDataLC'):
+        f = genfiles.pack_path(os.path.join(GUEST, 'CoreMode', sub), po[k][0])
+        if f not in _DATAC:
+            # the lists `callc.py` writes `data% [...]` (`Guest/DataLit.lean`) read as the literals
+            _DATAC[f] = open(f, encoding='utf-8').read().replace('data% ', '') if os.path.exists(f) else ''
+        s = _DATAC[f]
+        i = s.find('namespace LeanVM.Guest.Fn.«%s»\n' % k)
+        if i >= 0:
+            j = s.find('\nend LeanVM.Guest.Fn.«%s»' % k, i)
+            return s[i:j if j > 0 else len(s)]
+    return ''
 
 
 def res_chunks(k, po):
@@ -385,6 +386,26 @@ def sel_bits(body):
     return packed.bits(xs)
 
 
+def rc_bounds(k, items):
+    """The bounds' values of the first range checks of the cheap residuals among `items` (`cheap_res`), whose constants
+    `CoreMode.constTS` stores."""
+    import callcres
+    body = heap.CORE[k][1]
+    first = {}
+    for a in callcres.top_atoms(body):
+        if a[0] == 'rangeCheck' and a[1] not in first:
+            first[a[1]] = a
+    out = set()
+    for r in items:
+        m = re.fullmatch(r'\.lt \(\.val (\d+)\) \(\.num \d+\)', r)
+        if not m:
+            continue
+        a = first.get(int(m.group(1)))
+        if a is not None and isinstance(a[5], int):
+            out.add(a[5])
+    return out
+
+
 def res_cuts(k, items):
     """The slices' ends: each of weight at most `RES_B`, a cheap residual `1 / RES_CHEAP` (`cheap_res`), any other `1`."""
     cuts, acc = [], 0
@@ -546,7 +567,7 @@ def code_checks(k):
 def common(k):
     """The fields every route's check shares: the advice's hints, the code fetched, its operands, the powers (by key: its
     index in the program only in the glue, `GlueA`, `GlueC`)."""
-    return (f'hints := Mode.hintsEq_of_fn (j := Fn.«{k}».idx) (d := Fn.«{k}».advice) (by kernel_rfl) {DK} {LEN_LE} rfl, '
+    return (f'hints := Mode.hintsEq_of_fn (j := Fn.«{k}».idx) (d := Fn.«{k}».advice) Fn.«{k}».advAt {DK} {LEN_LE} rfl, '
             f'fetch := Exec.guest_fetches Fn.«{k}».code_mem, '
             f'small := Mode.smallOps_of (CoreMode.offSmall_of_mem (f := code) Fn.«{k}».code_mem), '
             f'pows := Exec.PowTree.ok_of_okW Fn.«{k}».pows_ok, fpows := Exec.PowTree.ok_of_okW Fn.«{k}».fpows_ok')
@@ -921,7 +942,8 @@ def loop_long(k, j, frame):
     out = ''.join(thm(k, 'loop_' + n, st, LEN if n.endswith('len') else DK) for n, st in parts)
     out += thm(k, 'loop_hints', f'∀ i < {code}.length, Mode.hintsAt Data.adviceHints (funC.entry + i) = '
                f'Mode.hintsAt cfun.frame.hints (funC.entry + i)',
-               f'Mode.hintsEq_of_fn (K := {K}) (j := Fn.«{k}».idx) (d := Fn.«{k}».advice) (by kernel_rfl) {DK} {LEN_LE} rfl')
+               f'Mode.hintsEq_of_fn (K := {K}) (j := Fn.«{k}».idx) (d := Fn.«{k}».advice) Fn.«{k}».advAt {DK} '
+               f'{LEN_LE} rfl')
     out += thm(k, 'loop_fetch', f'Exec.Fetches guestProgram funC.entry {code}',
                f'Exec.guest_fetches Fn.«{k}».code_mem')
     out += thm(k, 'loop_small', f'∀ i (hi : i < {code}.length), CoreMode.SmallOps {code}[i]',
@@ -942,9 +964,12 @@ def loop_long(k, j, frame):
 
 def cfun_m(k, j, frame):
     """A body without calls: its core data and promised cells, the kernel's checks."""
+    post = 'CoreMode.postOk cfun.pows cfun.H cfun.post cfun.fn.body'
+    # a promised cell: the guarantees' pass checked with the heap check's (`heap.py`'s `post_ok`)
+    pre, own = (([], thm(k, 'core_post', f'{post} = true', 'post_ok')) if ROUTE[k]['post']
+                else ([('core_post', post)], ''))
     return (cfun_def(k, j, 'hpost, [], [], false, [], []'),
-            checks(k, j, frame, f'.m1 heap_ok core_post {DK} rfl rfl rfl',
-                   pre=[('core_post', 'CoreMode.postOk cfun.pows cfun.H cfun.post cfun.fn.body')]))
+            own + checks(k, j, frame, f'.m1 heap_ok core_post {DK} rfl rfl rfl', pre=pre))
 
 
 def core_file(ks, parts):
@@ -1068,8 +1093,12 @@ def hctab_file(packs):
             'counts. -/\nnoncomputable def hcTab : List HcEnt :=\n  [%s]\n\nend\n\nend LeanVM.Guest.CoreMode\n' % items)
 
 
+ROUTE = {}
+
+
 def main(check=False):
     R = route.route_sub()
+    ROUTE.update(R)
     po = heap.pack_of()
     # by the pack of its code, by key (the pack's `coreFns`);
     # a function's heap data and pairing are in its heap pack's `Gen/<pack>/` (`heap.pack_of`)
@@ -1195,10 +1224,13 @@ def main(check=False):
                 fk = f'Fn.«{k}»'
                 fam = f'(CoreMode.resFamG {fk}.cfun.fn {fk}.cfun.xc {fk}.cfun.H.sig.gw)'
                 for c in rch:
-                    hs = [res_hint(k, t) for t in res_items(k, po, c)]
-                    prf = f'CoreMode.all_of_TH (hs := {hints_text(hs)})' if any(hs) else 'CoreMode.all_of_T'
+                    items = res_items(k, po, c)
+                    hs = [res_hint(k, t) for t in items]
+                    S = f'(S := {sum(1 << b for b in rc_bounds(k, items))})'
+                    prf = (f'CoreMode.all_of_THK {S} (hs := {hints_text(hs)})' if any(hs)
+                           else f'CoreMode.all_of_TK {S}')
                     hons.append(f'theorem res{i}_{c} : {fk}.{c}.all {fam} = true := {prf} (by decide +kernel)\n')
-                rsplit.add('Guest.CoreMode.ResTab')
+                rsplit.add('Guest.CoreMode.ResTabK')
                 hons.append(f'theorem res{i}_ok : CoreMode.resOk {fk}.cfun = true := by\n'
                             f'  rw [CoreMode.resOk, show {fk}.cfun.H.res = List.flatten [{", ".join(fk + "." + c for c in rch)}] from rfl]\n'
                             f'  simp only [List.flatten_cons, List.flatten_nil, List.append_nil, List.all_append, '
@@ -1209,13 +1241,16 @@ def main(check=False):
                 fk = f'Fn.«{k}»'
                 items = res_items(k, po)
                 assert len(items) == res_count(k, po), k
-                tries = f'(CoreMode.rcT {fk}.cfun.fn.body) (CoreMode.constT {fk}.cfun.fn.body)'
+                # the range checks' trie, and the constants' at the bounds the cheap residuals read only
+                tries = (f'(CoreMode.rcTK {fk}.cfun.fn.body) '
+                         f'(CoreMode.constTS {sum(1 << b for b in rc_bounds(k, items))} {fk}.cfun.fn.body)')
                 args = f'{fk}.cfun.fn {fk}.cfun.xc {fk}.cfun.H.sig.gw'
                 fam = f'(CoreMode.resFamT {tries} {args})'
                 hints = (f'(CoreMode.resFamTH {tries} {args})', 'CoreMode.resFamTH_sound', [res_hint(k, t) for t in items])
                 hons.append(slices(f'res{i}_ok', f'res{i}_s', f'CoreMode.resOk {fk}.cfun', fam, f'{fk}.cfun.H.res',
-                                   len(items), RES_B, 'CoreMode.resOk', res_cuts(k, items), 'CoreMode.all_of_T', hints))
-                rsplit |= {'Guest.CoreMode.ResSplit', 'Guest.CoreMode.ResTab'}
+                                   len(items), RES_B, 'CoreMode.resOk', res_cuts(k, items), 'CoreMode.all_of_TK',
+                                   hints))
+                rsplit |= {'Guest.CoreMode.ResSplit', 'Guest.CoreMode.ResTabK'}
                 rw.append(f'res{i}_ok')
                 hb = f'(by rw [{", ".join(rw)}]; decide +kernel)'
             if k in LONG:
@@ -1245,11 +1280,14 @@ def main(check=False):
                                 'by decide +kernel\n')
                     lanes = f'(L := hon{i}_cells)\n    (CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) hon{i}_L'
                 prf = {'ptr': f'CoreMode.all_ptrCellB_of_P {lanes} (by {walk})',
+                       # its body's statements, checked with its route's (`core_body`) where both are in this module
+                       **({'body': f'Bool.or_eq_true_iff.mpr (Or.inl Fn.«{k}».core_body)'}
+                          if R[k].get('kind') != 'lc' and os.path.join(GEN, p, 'Defs.lean') not in files else {}),
                        'ret': f'CoreMode.all_retCellB_of_P {lanes} (by {walk})',
                        # the atoms remembered cut to those using a selector (`CoreMode.keepIn`)
                        'sel': f'by rw [CoreMode.selGo_of_keepL (j := {x}) (ps := {fn}.params) (B := {fn}.body) '
                               f'{sel_bits(heap.CORE[k][1])}\n    {lanes} (by rw [CoreMode.selGoK_eq_F]; decide +kernel), Bool.true_or]',
-                       'rest': f'CoreMode.honRest_of_L {lanes} (by decide +kernel)'}
+                       'rest': f'CoreMode.honRest_of_LR {lanes} (by decide +kernel)'}
                 for nm, st, doc in parts:
                     hons.append(f'theorem hon{i}_{nm} : {st} = true := {prf.get(nm, "by decide +kernel")}\n')
                 rsplit |= {'Guest.CoreMode.ResTab', 'Guest.CoreMode.CellLanes'}

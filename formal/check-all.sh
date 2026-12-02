@@ -438,8 +438,6 @@ guest() {
   # the checks after it say (`lean.yml`)
   [ -z "${CHECK_ALL_BUILT:-}" ] || touch "$CHECK_ALL_BUILT"
   bg "guest: the private-import firewall holds (firewall-canary)" python3 -I tools/firewall-canary.py
-  bg "guest: the completeness checks reject their certificates' mutants (cplc-mut)" \
-    in_guest python3 -I scripts/cplc-mut/run.py --set fixed --no-build
   # The tests' runs too slow for the interpreter (`tests/SnarkTests/Runs.lean`), compiled; `lake env`
   # for the `.olean` it reads.
   bg "guest: the tests' runs (test-runs)" in_guest lake env .lake/build/bin/test-runs

@@ -13,8 +13,8 @@ The tactics and the small bounds every link of the decoder's prices uses:
 * `dl_ops` bounds each scalar primitive of the goal by `word` or `wide`, `dl_omega` closes a price
   bound; `gen_apps f` generalizes the applications of `f`, `bound_with [l, …]` instantiates
   bounds at the goal's subterms;
-* the primitives on numbers of a few limbs, `a ^ n` by squaring (`powSq_le`), `g^c` off the two
-  tables (`cellPow_le`);
+* the primitives on numbers of a few limbs, `g^c` off the two tables or by squaring (`cellPow_le`,
+  with the extractor's kit's `powSq_le`);
 * a site's cell `176` (`siteAt_le`), its packed cells being small (`CellTabs.lean`);
 * a cell's number (`cellNat_le`), a digest of two cells (`digestOfCells_le`).
 -/
@@ -220,32 +220,6 @@ theorem op_mod_le_128 {a b : ℕ} (ha : a < 2 ^ 128) (hb : b < 2 ^ 128) :
   omega
 
 /-! ## Powers of `g` -/
-
-/-- **`a ^ n` by squaring, `n < 2^k`**: at most `k` rounds of `656`. -/
-theorem powSq_le (a : K) {n k : ℕ} (hn : n < 2 ^ k) (hk : k ≤ 64) :
-    LeanVM.Ram.Lang.Rewrite.powSq.c0.price a n ≤ 656 * k + 76 := by
-  induction k generalizing a n with
-  | zero =>
-    obtain rfl : n = 0 := by omega
-    rw [LeanVM.Ram.Lang.Rewrite.powSq.c0.price_eq]
-    simp only [↓reduceIte]
-    bound_ops
-    link_norm
-    omega
-  | succ k ih =>
-    have hn64 : n < 2 ^ 64 := lt_of_lt_of_le hn (Nat.pow_le_pow_right (by omega) hk)
-    rw [LeanVM.Ram.Lang.Rewrite.powSq.c0.price_eq]
-    rcases Nat.eq_zero_or_pos n with rfl | hpos
-    · simp only [↓reduceIte]
-      bound_ops
-      link_norm
-      omega
-    · have := ih (a * a) (n := n / 2) (by rw [pow_succ] at hn; omega) (by omega)
-      simp only [show n ≠ 0 by omega, ↓reduceIte, show n / 2 < n by omega]
-      have : n % 2 < 2 := Nat.mod_lt _ (by omega)
-      bound_ops
-      link_norm
-      split <;> omega
 
 /-- An array of words. -/
 def Words (a : Array ℕ) : Prop := ∀ i, a.getD i 0 < 2 ^ 64

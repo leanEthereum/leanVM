@@ -69,17 +69,24 @@ theorem layerReaches_iff (P : PublicParameter) (idx : Index) (sig : Sphincs.Sign
   unfold LayerReaches layerRoot
   split <;> simp_all
 
+/-- `layerCount - 1 - n` is a layer: one proof for every term that names it. -/
+theorem layerCount_sub_lt (n : Nat) : layerCount - 1 - n < layerCount := by
+  have : layerCount = 3 := rfl
+  omega
+
 /-- One layer of the walk up, in `Id`. -/
 theorem verifyLayers_succ_eq (P : PublicParameter) (idx : Index) (sig : Sphincs.Signature) (n : Nat)
     (hn : n < layerCount) (msg : HashSig.Digest) :
     Id.run (verifyLayers (m := Id) keccakF1600 P idx sig (n + 1) msg) =
-      (layerRoot P idx sig ⟨layerCount - 1 - n, by omega⟩ msg).bind fun r =>
+      (layerRoot P idx sig ⟨layerCount - 1 - n, layerCount_sub_lt n⟩ msg).bind fun r =>
         if n = 0 then some r else Id.run (verifyLayers (m := Id) keccakF1600 P idx sig n r) := by
   rw [verifyLayers.eq_2]
   simp only [hn, ↓reduceDIte, Id.run_bind, layerRoot]
-  generalize Id.run (otsLeaf (m := Id) keccakF1600 P ⟨layerCount - 1 - n, by omega⟩
-    (treeOfIndex ⟨layerCount - 1 - n, by omega⟩ idx) (leafOfIndex ⟨layerCount - 1 - n, by omega⟩ idx) msg
-    (sig.layers ⟨layerCount - 1 - n, by omega⟩).counter (sig.layers ⟨layerCount - 1 - n, by omega⟩).chainValues) = o
+  generalize Id.run (otsLeaf (m := Id) keccakF1600 P ⟨layerCount - 1 - n, layerCount_sub_lt n⟩
+    (treeOfIndex ⟨layerCount - 1 - n, layerCount_sub_lt n⟩ idx)
+    (leafOfIndex ⟨layerCount - 1 - n, layerCount_sub_lt n⟩ idx) msg
+    (sig.layers ⟨layerCount - 1 - n, layerCount_sub_lt n⟩).counter
+    (sig.layers ⟨layerCount - 1 - n, layerCount_sub_lt n⟩).chainValues) = o
   rcases o with _ | v
   · rfl
   · simp only [Option.bind_some, Id.run_bind]

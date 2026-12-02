@@ -2,13 +2,14 @@
 //! statement, byte for byte: three leaves (leanXMSS signatures and blobs, leanSPHINCS signatures, both schemes and
 //! blobs, with enough signatures of each that experimental runs both signature loops as parallel segments), a recursion
 //! node over them, at the four rates, and a second-level node over that node, a leaf and a raw signature; the same
-//! refusal of a forged signature the native pre-check misses; and every compiler test program, or the same refusal.
-//! Both trees' thread pools live in this one process, and libtest may run the two tests at once: both pools can then be
-//! busy together, and either can take dispatches from both tests, which its dispatch lock serializes.
+//! refusal of a forged signature the native pre-check misses; every compiler test program, or the same refusal; and a
+//! hand-assembled `DEREF` past the cells its run used.
+//! Both trees' thread pools live in this one process, and libtest may run the tests at once: both pools can then be
+//! busy together, and either can take dispatches from several tests, which its dispatch lock serializes.
 
 use aggregation::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, signers_cache};
 use experimental_dispatch::{__tiers_here, __with_tier, ExperimentalProver};
-use isa::{Program, Prover};
+use isa::{CompiledProgram, DerefMode, Op, Program, Prover};
 use stable_lean_vm_core::StableProver;
 use verifier::E;
 
@@ -127,5 +128,37 @@ fn compiler_programs_prove_identically() {
             }
             assert!(!annotated || stable.is_ok(), "{}: {:?}", path.display(), stable.err());
         }
+    }
+}
+
+/// A `DEREF` whose `o2` exceeds every cell the run used: its pointer `g^-o2` is no address, so it reads the cell at the
+/// product, `g^0`. Both provers prove it, and the proof verifies.
+#[test]
+fn deref_offset_past_the_used_cells_proves_identically() {
+    let o2 = 100_000;
+    let set = Op::Set {
+        o: 2,
+        k: E::new(isa::g_pow(o2), 0).inv(),
+    };
+    let deref = Op::Deref {
+        o1: 2,
+        o2,
+        o3: 3,
+        mode: DerefMode::Cell,
+    };
+    let program = Program::from(CompiledProgram {
+        prog: vec![set, deref, set, set],
+        hints: Default::default(),
+        main_frame: 4,
+        fn_ranges: Vec::new(),
+        src_lines: Vec::new(),
+    });
+    let public_input = [E::new(7, 0), E::new(9, 0)];
+    let stable = prove::<StableProver>(&program, public_input, &[], 1);
+    let statement = verifier::Digest::from_halves(public_input[0], public_input[1]).0;
+    verifier::verify_execution(program.bytecode(), &statement, stable.as_ref().unwrap()).unwrap();
+    for tier in __tiers_here() {
+        let experimental = __with_tier(tier, || prove::<ExperimentalProver>(&program, public_input, &[], 1));
+        assert!(experimental == stable, "{tier:?}: the provers disagree");
     }
 }

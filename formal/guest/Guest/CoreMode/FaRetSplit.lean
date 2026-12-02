@@ -203,7 +203,7 @@ theorem faRetAt_of_F {X : Bridge.AlignCtx} {body : List Stmt} {fas : List (ℕ �
 
 /-- **`faRetOk` in one pass**: at each return (`retOffs`), the walk's state has the frame run cells (`faRetAtF`). -/
 noncomputable def faRetOkF (Cf : CFun) (code : List OffsetInstruction) : Bool :=
-  !faNeed Cf || (retOffs 0 code).all fun i ↦ match retSt Cf.frame code i with
+  !faNeedK Cf || (retOffs 0 code).all fun i ↦ match retSt Cf.frame code i with
     | some A => stmtsAll (faRetAtF Cf.X Cf.fn.body (dstT Cf.fn.body) Cf.H.fas A) Cf.fn.body
     | none => false
 
@@ -211,6 +211,7 @@ theorem faRetOk_of_F {Cf : CFun} {code : List OffsetInstruction} (h : faRetOkF C
     faRetOk Cf code = true := by
   unfold faRetOk
   unfold faRetOkF at h
+  rw [faNeedK_eq] at h
   cases hf : faNeed Cf
   · rfl
   simp only [hf, Bool.not_true, Bool.false_or, List.all_eq_true, List.mem_range] at h ⊢

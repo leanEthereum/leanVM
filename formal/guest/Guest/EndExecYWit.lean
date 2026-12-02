@@ -120,7 +120,7 @@ theorem cursor_past {X : AlignCtx} {S : String} {C : Ctx} {s s1 : St}
 of `S`, it is the executor's stream's next. -/
 theorem streamNext_of {r : Ref} {C : Ctx} (hC : Ctx.of guestProgram r.adv = .ok C) (hSh : PushShape) {s1 : St}
     {S : String} {w : List E}
-    (h : ((Hints.honestPushes End.bytecode r.seed r.s r.w).filter (·.1 == S))[s1.cursor.getD S 0]? = some (S, w)) :
+    (h : ((Hints.honestPushes End.bytecode r.iv r.s r.w).filter (·.1 == S))[s1.cursor.getD S 0]? = some (S, w)) :
     StreamNext C s1 S w := by
   rw [hSh] at h
   have hmem := List.mem_of_getElem? h

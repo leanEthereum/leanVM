@@ -194,7 +194,8 @@ theorem whirTabs_ok : WhirOK Guest.Fast.whirTabs 329190695 46000 where
       obtain ⟨h0, h1⟩ := this
       have := Nat.mul_le_mul_left cW h1
       rw [Nat.mul_add] at this
-      nlinarith
+      ring_nf at *
+      omega
     · rw [List.getD_eq_default _ _ (by rw [tabs_chk.2.2.2]; omega)] at hl ⊢
       simp only [levelsM, List.map_nil, List.sum_nil] at hl ⊢
       omega

@@ -107,7 +107,7 @@ theorem gw_dispOk {σ : Val} {l : List Stmt} (h : l.all gwNoDisp = true) : ∀ s
 `cs`, each atom of `as` one of its statements. -/
 noncomputable def gwChk (b : List Stmt) (vr : List V) (cs : List (Option V × FnId × List V × List V))
     (as : List Atom) : Bool :=
-  stmtsEqb b (b.dropLast ⧺ [.ret vr]) && b.dropLast.all Stmt.flat &&
+  stmtsEndB b (.ret vr) && b.dropLast.all Stmt.flat &&
     (b.dropLast.filterMap Main.Stmt.allocSz).isEmpty &&
     decide (b.dropLast.filterMap Main.Stmt.callS = cs) &&
     as.all fun a ↦ b.dropLast.any fun t ↦ stmtsEqb [t] [.atom a]
@@ -119,7 +119,7 @@ theorem gwChk_sound {b : List Stmt} {vr : List V} {cs : List (Option V × FnId �
       ∀ a ∈ as, Stmt.atom a ∈ b.dropLast := by
   simp only [gwChk, Bool.and_eq_true, decide_eq_true_eq, List.isEmpty_iff] at h
   obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
-  refine ⟨stmtsEqb_sound h1, h2, h3, h4, fun a ha ↦ ?_⟩
+  refine ⟨eq_of_stmtsEndB h1, h2, h3, h4, fun a ha ↦ ?_⟩
   obtain ⟨t, ht, he⟩ := List.any_eq_true.mp (List.all_eq_true.mp h5 a ha)
   have := stmtsEqb_sound he
   simp only [List.cons.injEq, and_true] at this

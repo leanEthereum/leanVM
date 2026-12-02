@@ -1,7 +1,7 @@
 /-
   Guest.Batch.Children
 
-  A node's children, under the deployed seed with the node's deferred claim true: every child's
+  A node's children, under the deployed IV with the node's deferred claim true: every child's
   proof is accepted by the deployed verifier and its deferred claim holds, unless a batching
   challenge is bad.
 -/
@@ -17,7 +17,7 @@ public import Guest.AcceptableChild
 # A node's children
 
 `NodeRelation` says the deferring verifier accepts each child's proof, its claim on the bytecode
-handed on to the node's batching. Under the deployed seed and with the node's deferred claim true
+handed on to the node's batching. Under the deployed IV and with the node's deferred claim true
 (what the outer verifier checks of the root), `batch_sound` makes the children's claims true, or
 a batching challenge is bad; and a proof the deferring verifier accepts under the deployed IV with
 true claims is one the deployed verifier accepts (`verify_of_verifyDeferred`); and the claim it
@@ -39,7 +39,7 @@ open LeanVM.Node
 
 @[expose] public section
 
-/-- **A node's children verify**, under the deployed seed with the node's deferred claim true:
+/-- **A node's children verify**, under the deployed IV with the node's deferred claim true:
 every child's proof is accepted by the deployed verifier and its deferred claim holds, or a
 challenge of the node's batching is bad. -/
 theorem children_sound {bytecode : List K} {s : NodeStatement} {w : NodeWitness}

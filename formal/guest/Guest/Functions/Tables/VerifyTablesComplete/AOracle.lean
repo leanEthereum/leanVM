@@ -31,6 +31,22 @@ def vtSelKP (i : ℕ) : ℕ := vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSe
 def vtSelKC (i : ℕ) : ℕ :=
   vtSelE (vtCountSel.getD i default).2.2.1 (vtCountSel.getD i default).2.2.2.1
 
+/-- `l.idxOf x` by the recursor, comparing by `Nat.beq`: what the kernel evaluates fast. -/
+noncomputable def idxOfR (l : List ℕ) (x : ℕ) : ℕ :=
+  List.rec (motive := fun _ ↦ ℕ) 0 (fun y _ r ↦ Bool.rec (Nat.succ r) 0 (Nat.beq y x)) l
+
+theorem idxOfR_eq (l : List ℕ) (x : ℕ) : idxOfR l x = l.idxOf x := by
+  induction l with
+  | nil => rfl
+  | cons y l ih =>
+    rw [List.idxOf_cons, ← ih]
+    show Bool.rec (motive := fun _ ↦ ℕ) (Nat.succ (idxOfR l x)) 0 (Nat.beq y x) = _
+    cases h : Nat.beq y x
+    · have : (y == x) = false := h
+      rw [this]; rfl
+    · have : (y == x) = true := h
+      rw [this]; rfl
+
 /-- **The values the oracle answers.** -/
 def vtWKeys : List ℕ :=
   vtAllocVars ++ ((List.range 6).flatMap fun t ↦ [vtPadV t, vtPadV t + 1, vtPadV t + 2]) ++
@@ -116,7 +132,8 @@ theorem ownB_map_length : ((H.ownB B).map (fun b ↦ ofK (addressOfIndex b))).le
   simp [VtHonest.ownB, VtHonest.sizes, VtHonest.shSizes, LeanVM.Guest.Memory.length_bases]
 
 set_option maxRecDepth 100000 in
-theorem vtWKeys_alloc : ∀ j < 122, vtWKeys.idxOf (vtAllocVars.getD j 0) = j := by decide +kernel
+theorem vtWKeys_alloc : ∀ j < 122, vtWKeys.idxOf (vtAllocVars.getD j 0) = j := by
+  simp only [← idxOfR_eq]; decide +kernel
 
 theorem vtW_alloc {j : ℕ} (hj : j < 122) :
     vtW H B (vtAllocVars.getD j 0) = ofK (addressOfIndex ((H.ownB B).getD j 0)) := by
@@ -137,26 +154,30 @@ theorem flatMap_len {α : Type} {S : ℕ} (m : ℕ) (f : ℕ → List α) (hf : 
 set_option maxRecDepth 100000 in
 theorem vtWKeys_pads : ∀ t < 6, vtWKeys.idxOf (vtPadV t) = 122 + 3 * t ∧
     vtWKeys.idxOf (vtPadV t + 1) = 122 + (3 * t + 1) ∧
-    vtWKeys.idxOf (vtPadV t + 2) = 122 + (3 * t + 2) := by decide +kernel
+    vtWKeys.idxOf (vtPadV t + 2) = 122 + (3 * t + 2) := by
+  simp only [← idxOfR_eq]; decide +kernel
 set_option maxRecDepth 100000 in
 theorem vtWKeys_misc : vtWKeys.idxOf 803 = 140 ∧ vtWKeys.idxOf 2240 = 141 ∧
     vtWKeys.idxOf 854 = 142 ∧ vtWKeys.idxOf 882 = 143 := by
   decide +kernel
 set_option maxRecDepth 100000 in
 theorem vtWKeys_fw : ∀ b < 3, vtWKeys.idxOf (vtFwW b + 10) = 144 + 2 * b ∧
-    vtWKeys.idxOf (vtFwW b + 11) = 144 + (2 * b + 1) := by decide +kernel
+    vtWKeys.idxOf (vtFwW b + 11) = 144 + (2 * b + 1) := by
+  simp only [← idxOfR_eq]; decide +kernel
 set_option maxRecDepth 100000 in
 theorem vtWKeys_push : ∀ i < 51,
     vtWKeys.idxOf (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1) =
       150 + 2 * i ∧
     vtWKeys.idxOf (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1 + 1) =
-      150 + (2 * i + 1) := by decide +kernel
+      150 + (2 * i + 1) := by
+  simp only [← idxOfR_eq]; decide +kernel
 set_option maxRecDepth 100000 in
 theorem vtWKeys_count : ∀ i < 45,
     vtWKeys.idxOf (vtSelE (vtCountSel.getD i default).2.2.1 (vtCountSel.getD i default).2.2.2.1) =
       252 + 2 * i ∧
     vtWKeys.idxOf (vtSelE (vtCountSel.getD i default).2.2.1 (vtCountSel.getD i default).2.2.2.1 + 1) =
-      252 + (2 * i + 1) := by decide +kernel
+      252 + (2 * i + 1) := by
+  simp only [← idxOfR_eq]; decide +kernel
 
 theorem vtWVals_pads {t c j : ℕ} (ht : t < 6) (hc : c < 3) (hj : j = 122 + (3 * t + c)) :
     (vtWVals H B).getD j 0 =
@@ -208,7 +229,8 @@ theorem vtWVals_count {i c j : ℕ} (hi : i < 45) (hc : c < 2)
   exact getD_flatMap_const' (S := 2) 0 _ (fun _ ↦ rfl) 45 i c hi hc
 
 set_option maxRecDepth 100000 in
-theorem vtWKeys_tail : ∀ i < 24, vtWKeys.idxOf (1572 + i) = 342 + i := by decide +kernel
+theorem vtWKeys_tail : ∀ i < 24, vtWKeys.idxOf (1572 + i) = 342 + i := by
+  simp only [← idxOfR_eq]; decide +kernel
 
 theorem vtTail1_length : (vtTail1 H B).length = 8 := by
   simp [vtTail1, vtBcR1, bcRound, Fs.squeeze, capOf]

@@ -37,11 +37,17 @@ open LeanVM.Guest.Value.Keccak
 
 /-! ## The checker -/
 
+/-- `v` is a numbered value: no path, tag `0` (the derived equality of values is dearer to the kernel). -/
+def vNB (v : V) : Bool :=
+  match v.path with
+  | [] => Nat.beq v.tag 0
+  | _ :: _ => false
+
 /-- `v` is a numbered value below `c`. -/
-def oldB (c : Nat) (v : V) : Bool := decide (v = .n v.idx) && decide (v.idx < c)
+def oldB (c : Nat) (v : V) : Bool := vNB v && Nat.blt v.idx c
 
 /-- `v` is `.n c`. -/
-def isN (c : Nat) (v : V) : Bool := decide (v = .n c)
+def isN (c : Nat) (v : V) : Bool := vNB v && Nat.beq v.idx c
 
 /-- The values `vs` are `.n c, .n (c + 1), …`. -/
 def runB (c : Nat) : List V → Bool
@@ -281,11 +287,19 @@ theorem holds_of_good {rd : Reader} {S : List Atom} {w : Nat → E} {σ : Val} {
 
 /-! ## The checker's facts -/
 
+theorem vNB_spec {v : V} (h : vNB v = true) : v = .n v.idx := by
+  obtain ⟨p, t, i⟩ := v
+  cases p with
+  | nil => simpa [vNB, Nat.beq_eq] using h
+  | cons _ _ => simp [vNB] at h
+
 theorem oldB_spec {c : Nat} {v : V} (h : oldB c v = true) : v = .n v.idx ∧ v.idx < c := by
-  simpa [oldB] using h
+  simp only [oldB, Bool.and_eq_true, Nat.blt_eq] at h
+  exact ⟨vNB_spec h.1, h.2⟩
 
 theorem isN_spec {c : Nat} {v : V} (h : isN c v = true) : v = .n c := by
-  simpa [isN] using h
+  simp only [isN, Bool.and_eq_true, Nat.beq_eq] at h
+  rw [vNB_spec h.1, h.2]
 
 theorem runB_spec : ∀ {c : Nat} {vs : List V}, runB c vs = true →
     ∀ j (hj : j < vs.length), vs[j] = .n (c + j)

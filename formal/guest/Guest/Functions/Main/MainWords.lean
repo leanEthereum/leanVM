@@ -270,8 +270,8 @@ theorem l5B_le (htk : ∀ f, fs (tailKey f) ≤ fs f) (Bv : ℕ → ℕ) {s : No
 
 /-! ## `da_verify` at the direct witness, `aggregate_claims` -/
 
-theorem hDvB_le {bytecode : List K} {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
-    (hr : NodeRelation bytecode seed s w) :
+theorem hDvB_le {bytecode : List K} {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
+    (hr : NodeRelation bytecode iv s w) :
     hDvB fs SB SK w ≤ (End.work s w).rawDa * dvC fs SB + (End.work s w).rawDaRows * dvS fs SK +
       (End.work s w).rawDaPad * dvP fs SB SK := by
   obtain ⟨-, hda, -, -⟩ := hr
@@ -340,8 +340,8 @@ def mainWords (Bvf : ℕ → ℕ → ℕ) : End.Linear where
   childClaims := l5A2 fs
   childShape := Bvf
 
-theorem mSizes_sum (seed : Digest256) (s : NodeStatement) (w : NodeWitness) :
-    (mSizes (hData seed s w)).sum = 5 * Coverage.planSlots s w + 53 * w.children.length + 283 := by
+theorem mSizes_sum (iv : Digest256) (s : NodeStatement) (w : NodeWitness) :
+    (mSizes (hData iv s w)).sum = 5 * Coverage.planSlots s w + 53 * w.children.length + 283 := by
   rw [coverage_eq]
   simp only [mSizes, MainData.T, MainData.X, MainData.Y, hData, List.sum_cons,
     List.sum_nil, List.length_append]
@@ -374,10 +374,10 @@ theorem kidsBoundL_mKids (htk : ∀ f, fs (tailKey f) ≤ fs f) (m : MainIn) (L 
 
 /-- **`main`'s words on the honest run within the budget**, child `c`'s `verify_sub` within
 `childBv Bvf w c`. -/
-theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) (htk : ∀ f, fs (tailKey f) ≤ fs f) {bytecode : List K} {seed : Digest256} {s : NodeStatement}
-    {w : NodeWitness} (hr : NodeRelation bytecode seed s w) (hl : GuestLimits s w) :
-    Bmain fs SB SK (childBv Bvf w) 0 seed s w ≤ (mainWords fs SB SK Bvf).eval (End.work s w) := by
-  have hmsz := mSizes_sum seed s w
+theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) (htk : ∀ f, fs (tailKey f) ≤ fs f) {bytecode : List K} {iv : Digest256} {s : NodeStatement}
+    {w : NodeWitness} (hr : NodeRelation bytecode iv s w) (hl : GuestLimits s w) :
+    Bmain fs SB SK (childBv Bvf w) 0 iv s w ≤ (mainWords fs SB SK Bvf).eval (End.work s w) := by
+  have hmsz := mSizes_sum iv s w
   have hX := clB_le fs SB SK htk s.claims.xmss.length
   have hS := clB_le fs SB SK htk s.claims.sphincs.length
   have hD := hDvB_le fs SB SK hr
@@ -389,23 +389,23 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) (htk : ∀ f, fs (tailKey f) ≤ fs
   have c2 : (sPlan s w).duplicates.length * iterK fs SK fn_idx% «main_loop1» ≤ Coverage.planSlots s w
       * iterK fs SK fn_idx% «main_loop1» :=
     Nat.mul_le_mul_right _ (by omega)
-  have hK := kidsBoundL_mKids fs SB SK htk (hm fs 0 seed s w) (hLmain fs 0 seed s w)
+  have hK := kidsBoundL_mKids fs SB SK htk (hm fs 0 iv s w) (hLmain fs 0 iv s w)
     (mainBsH fs SB SK (childBv Bvf w) s w)
-  have hB : Bmain fs SB SK (childBv Bvf w) 0 seed s w = fs fn_idx% «main» + (mSizes (hData seed s w)).sum +
-      (fs fn_idx% «exponent_tables» + lit% Functions.expTabN + kidsBoundL fs (mKids (hm fs 0 seed s w) (hLmain fs 0 seed s w))
-        (mBs fs SB SK (hm fs 0 seed s w) (mainBsH fs SB SK (childBv Bvf w) s w))) := rfl
-  generalize kidsBoundL fs (mKids (hm fs 0 seed s w) (hLmain fs 0 seed s w))
-    (mBs fs SB SK (hm fs 0 seed s w) (mainBsH fs SB SK (childBv Bvf w) s w)) = KB at hK hB
+  have hB : Bmain fs SB SK (childBv Bvf w) 0 iv s w = fs fn_idx% «main» + (mSizes (hData iv s w)).sum +
+      (fs fn_idx% «exponent_tables» + lit% Functions.expTabN + kidsBoundL fs (mKids (hm fs 0 iv s w) (hLmain fs 0 iv s w))
+        (mBs fs SB SK (hm fs 0 iv s w) (mainBsH fs SB SK (childBv Bvf w) s w))) := rfl
+  generalize kidsBoundL fs (mKids (hm fs 0 iv s w) (hLmain fs 0 iv s w))
+    (mBs fs SB SK (hm fs 0 iv s w) (mainBsH fs SB SK (childBv Bvf w) s w)) = KB at hK hB
   rw [hB, hmsz]
-  have hd : (hm fs 0 seed s w).nd ≤ 1 := (hData_bounds hl fs 0).nd
+  have hd : (hm fs 0 iv s w).nd ≤ 1 := (hData_bounds hl fs 0).nd
   have hcl : s.claims.xmss.length + s.claims.sphincs.length ≤ (End.work s w).declared := by
     simp only [End.work]; omega
   have hcl2 := Nat.mul_le_mul_right (clS fs SK) hcl
   have hcov' : Coverage.planSlots s w = (End.work s w).coverage := rfl
-  have e1 : (hm fs 0 seed s w).nxd = (xPlan s w).duplicates.length := rfl
-  have e2 : (hm fs 0 seed s w).nsd = (sPlan s w).duplicates.length := rfl
-  have e3 : (hm fs 0 seed s w).nrx = (End.work s w).rawXmss := rfl
-  have e4 : (hm fs 0 seed s w).nrs = (End.work s w).rawSphincs := rfl
+  have e1 : (hm fs 0 iv s w).nxd = (xPlan s w).duplicates.length := rfl
+  have e2 : (hm fs 0 iv s w).nsd = (sPlan s w).duplicates.length := rfl
+  have e3 : (hm fs 0 iv s w).nrx = (End.work s w).rawXmss := rfl
+  have e4 : (hm fs 0 iv s w).nrs = (End.work s w).rawSphincs := rfl
   have e6 : w.children.length = (End.work s w).children := rfl
   have e7 : (mainBsH fs SB SK (childBv Bvf w) s w).Bx = Functions.Digest.clB fs SB SK s.claims.xmss.length := rfl
   have e8 : (mainBsH fs SB SK (childBv Bvf w) s w).Bs = Functions.Digest.clB fs SB SK s.claims.sphincs.length :=
@@ -438,12 +438,12 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) (htk : ∀ f, fs (tailKey f) ≤ fs
     Nat.mul_comm _ _
   have r8 : (dvC fs SB + fs fn_idx% «da_verify») * (End.work s w).rawDa =
       (End.work s w).rawDa * dvC fs SB + (End.work s w).rawDa * fs fn_idx% «da_verify» := by ring
-  have erd : (End.work s w).rawDa = (hm fs 0 seed s w).nd := rfl
+  have erd : (End.work s w).rawDa = (hm fs 0 iv s w).nd := rfl
   have r7 : (53 + l5A1 fs SB + agA1 fs SK) * (End.work s w).children =
       53 * (End.work s w).children + (End.work s w).children * l5A1 fs SB +
         agA1 fs SK * (End.work s w).children := by ring
   by_cases hnc : w.children.length = 0
-  · have hnc' : (hm fs 0 seed s w).nc = 0 := hnc
+  · have hnc' : (hm fs 0 iv s w).nc = 0 := hnc
     rw [e6] at hnc
     simp only [hnc', ↓reduceIte] at hK
     rw [hnc]
@@ -453,7 +453,7 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) (htk : ∀ f, fs (tailKey f) ≤ fs
         rw [erd, hnd, Nat.one_mul]
       omega
     · omega
-  · have hnc' : ¬ (hm fs 0 seed s w).nc = 0 := hnc
+  · have hnc' : ¬ (hm fs 0 iv s w).nc = 0 := hnc
     have hA := aggB_le fs SB SK (m := w.children.length) (Nat.pos_of_ne_zero hnc)
     have h5 := l5B_le fs SB htk (childBv Bvf w) (s := s) hnc
     rw [sum_childBv Bvf s w] at h5

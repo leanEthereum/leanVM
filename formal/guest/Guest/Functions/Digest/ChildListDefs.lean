@@ -2,13 +2,13 @@
   Guest.Functions.Digest.ChildListDefs
 
   The checks `child_claim_list_any`'s proof evaluates (TRIAGE #89): a claim record, the records'
-  layout, `child_claim_list_last__L{k}`'s body, the frame loops' bodies, and the windows of the
+  layout, `child_claim_list_last__L{k}`'s body, the frame loops' bodies, and the atoms and index of the
   64-block frame loop `child_claim_list_any_loop0`.
 -/
 
 module
 
-public import Guest.Functions.Digest.Window
+public import Guest.Functions.Digest.AtomIdx
 meta import Guest.Functions.Digest.AtomsLit
 import Guest.KernelLit
 import Guest.ValRef
@@ -20,10 +20,9 @@ public import Guest.Data.NameStrings
 
 What the kernel evaluates for `child_claim_list_any` (`ChildList`): `claimOk` (one record),
 `recordsOk` (the records at their layout), `cclOk` (`child_claim_list_last__L{k}`), `anyOk` (a
-frame loop of `m` claims), split for the big loop `child_claim_list_any_loop0` into `anyHead` and
-the windows `anyWin i` (four blocks and nine records each, four to a module `ChildListAny{q}`),
-which `anyOk_of_parts` puts back together. Only definitions and the gluing, and `rcOf_sound`, what
-one record's atoms give, which `main`'s proofs read too.
+frame loop of `m` claims), each with its kernel form searching the atoms' index (`cclOkK`,
+`anyOkK`); the big loop `child_claim_list_any_loop0`'s atoms and index as literals. Only
+definitions, and `rcOf_sound`, what one record's atoms give, which `main`'s proofs read too.
 -/
 
 namespace LeanVM.Guest.Functions.Digest
@@ -43,6 +42,13 @@ def loadOf (atoms : List Atom) (x : V) : Option (V × ℕ) :=
   atoms.findSome? fun a => match a with
     | .load d p off => if d = x then some (p, off) else none
     | _ => none
+
+theorem rcOf_cands {atoms : List Atom} (x : V) : rcOf (bucket (atomIdx atoms) x) x = rcOf atoms x :=
+  findSome_cands fun a b h => by
+    cases a <;> simp only [reduceCtorEq] at h
+    split at h
+    · rename_i hd; simp [searchKey, hd]
+    · simp at h
 
 /-- The values a claim record reads: the coverage region, the range check's bound `last`, the
 table, the first mark. -/
@@ -133,6 +139,20 @@ noncomputable def cclOk (k : ℕ) (f : Fn) : Bool :=
       recordsOk atoms cclP 5 0 k && stLoadsOk atoms (V.n (valf% «child_claim_list_last» "state")) (cclSt k) 0
   | _ => false
 
+/-- `cclOk`, its searches on the index (`cclOk_eq`). -/
+noncomputable def cclOkK (k : ℕ) (f : Fn) : Bool :=
+  decide (f.params = [V.n (valf% «child_claim_list_last» "state"), V.n (valf% «child_claim_list_last» "entries_ptr"), V.n (valf% «child_claim_list_last» "region"), V.n (valf% «child_claim_list_last» "marks"), V.n (valf% «child_claim_list_last» "last_g")]) &&
+  match splitBody f.body with
+  | some (atoms, [r0, r1]) =>
+    (cclSpec k atoms).checkK (atomIdx atoms) && retOkK (atomIdx atoms) (cclSpec k atoms) r0 r1 &&
+      recordsOk atoms cclP 5 0 k && stLoadsOkK (atomIdx atoms) (V.n (valf% «child_claim_list_last» "state")) (cclSt k) 0
+  | _ => false
+
+theorem cclOk_eq (k : ℕ) (f : Fn) : cclOk k f = cclOkK k f := by
+  unfold cclOk cclOkK
+  rcases splitBody f.body with _ | ⟨atoms, _ | ⟨r0, _ | ⟨r1, _ | _⟩⟩⟩ <;>
+    simp only [ChainSpec.checkK_eq, retOkK_eq, stLoadsOkK_eq]
+
 /-- The state cells a frame loop loads, from `.n st0`. -/
 def anySt (st0 : ℕ) : List V := (List.range 13).map fun c => V.n (st0 + c)
 
@@ -157,56 +177,23 @@ noncomputable def anyOk (fn : Fn) (f : FnId) (m o0 p0 mk st0 : ℕ) : Bool :=
     monoIs (loopAtoms fn) (V.n 12) (V.n 2) (V.n 0) 13 &&
     monoIs (loopAtoms fn) (V.n mk) (V.n 5) (V.n 0) m
 
-/-- Records `lo ≤ j < lo + w` of `n` (those from `n` on pass). -/
-noncomputable def recordsWin (atoms : List Atom) (P : ClaimVs) (o0 p0 n lo w : ℕ) : Bool :=
-  (List.range' lo w).all fun j => decide (n ≤ j) ||
-    claimOk (ccWin atoms p0 j) P j (.n (ccOV o0 j)) (ccMark o0 P.marks j)
-      (ccMark o0 P.marks (j - 1)) (ccCells o0 j)
-
-/-- **The records from windows** of `w` records covering the `n`. -/
-theorem recordsOk_of_wins {atoms : List Atom} {P : ClaimVs} {o0 p0 n w W : ℕ} (hn : n ≤ w * W)
-    (h : ∀ i < W, recordsWin atoms P o0 p0 n (w * i) w = true) :
-    recordsOk atoms P o0 p0 n = true := by
-  simp only [recordsOk, List.all_eq_true, List.mem_range]
-  intro k hk
-  have hw : 0 < w := Nat.pos_of_ne_zero (by rintro rfl; omega)
-  have hi : k / w < W := by
-    rw [Nat.div_lt_iff_lt_mul hw]; rw [Nat.mul_comm] at hn; omega
-  have := h (k / w) hi
-  simp only [recordsWin, List.all_eq_true, List.mem_range', Bool.or_eq_true,
-    decide_eq_true_eq] at this
-  rcases this k ⟨k % w, Nat.mod_lt _ hw, by rw [Nat.one_mul]; exact (Nat.div_add_mod k w).symm⟩
-    with h' | h'
-  · omega
-  · exact h'
-
-/-- `anyOk` but the chain's blocks and the records (`anyOk_of_parts`). -/
-noncomputable def anyHead (fn : Fn) (f : FnId) (m o0 mk st0 : ℕ) : Bool :=
-  loopShape fn f && decide (fn.params.length = 7) &&
-    (anySpec m o0 st0 (loopAtoms fn)).shapeOk &&
-    stLoadsOk (loopAtoms fn) (V.n 12) (anySt st0) 0 &&
-    stLoadsOk (loopAtoms fn) (V.n 12)
+/-- `anyOk`, its searches on the index `T` (`anyOk_eq`). -/
+noncomputable def anyOkK (T : Exec.Trie (List Atom)) (fn : Fn) (f : FnId) (m o0 p0 mk st0 : ℕ) : Bool :=
+  loopShapeK T fn f && decide (fn.params.length = 7) &&
+    (anySpec m o0 st0 (loopAtoms fn)).checkK T &&
+    stLoadsOkK T (V.n 12) (anySt st0) 0 &&
+    recordsOk (loopAtoms fn) (anyP mk) o0 p0 m &&
+    stLoadsOkK T (V.n 12)
       ((List.range 13).map ((anySpec m o0 st0 (loopAtoms fn)).outV
         ((anySpec m o0 st0 (loopAtoms fn)).nb - 1))) 13 &&
-    monoIs (loopAtoms fn) (V.n 12) (V.n 2) (V.n 0) 13 &&
-    monoIs (loopAtoms fn) (V.n mk) (V.n 5) (V.n 0) m
+    monoIsK T (V.n 12) (V.n 2) (V.n 0) 13 &&
+    monoIsK T (V.n mk) (V.n 5) (V.n 0) m
 
-/-- **`anyOk` from its parts**: the head, windows of `w` blocks covering the chain, windows of
-`v` records covering the `m`. -/
-theorem anyOk_of_parts {fn : Fn} {f : FnId} {m o0 p0 mk st0 w W v U : ℕ}
-    (hh : anyHead fn f m o0 mk st0 = true)
-    (hnb : (anySpec m o0 st0 (loopAtoms fn)).nb ≤ w * W)
-    (hb : ∀ i < W, (anySpec m o0 st0 (loopAtoms fn)).blocksOk (loopAtoms fn) (w * i) w = true)
-    (hm : m ≤ v * U)
-    (hr : ∀ i < U, recordsWin (loopAtoms fn) (anyP mk) o0 p0 m (v * i) v = true) :
-    anyOk fn f m o0 p0 mk st0 = true := by
-  simp only [anyHead, Bool.and_eq_true] at hh
-  obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ := hh
-  simp only [anyOk, h1, h2, h4, h5, h6, h7, ChainSpec.check_of_blocks h3 hnb hb,
-    recordsOk_of_wins hm hr, Bool.and_self]
+theorem anyOk_eq (fn : Fn) (f : FnId) (m o0 p0 mk st0 : ℕ) :
+    anyOk fn f m o0 p0 mk st0 = anyOkK (atomIdx (loopAtoms fn)) fn f m o0 p0 mk st0 := by
+  simp only [anyOk, anyOkK, loopShapeK_eq, ChainSpec.checkK_eq, stLoadsOkK_eq, monoIsK_eq]
 
-/-! ## The big frame loop `child_claim_list_any_loop0` (136 claims, 64 blocks), in sixteen windows
--/
+/-! ## The big frame loop `child_claim_list_any_loop0` (136 claims, 64 blocks) -/
 
 /-- `child_claim_list_any_loop0`'s atoms, a literal (`loop_atoms%`). -/
 noncomputable def any136Atoms : List Atom := loop_atoms% «child_claim_list_any_loop0»
@@ -215,15 +202,11 @@ noncomputable def any136Atoms : List Atom := loop_atoms% «child_claim_list_any_
 kernel_rfl any136Atoms_eq :
     loopAtoms (coreProgram.getD idx% «child_claim_list_any_loop0» default) = any136Atoms
 
-/-- `child_claim_list_any_loop0`'s chain. -/
-noncomputable def any136Spec : ChainSpec := anySpec 136 22 1924 any136Atoms
+/-- `child_claim_list_any_loop0`'s index, a literal (`atom_idx%`). -/
+noncomputable def any136Idx : Exec.Trie (List Atom) := atom_idx% «child_claim_list_any_loop0»
 
-/-- Window `i` of `child_claim_list_any_loop0`: blocks `4i … 4i + 3` (searched from their atoms on),
-records
-`9i … 9i + 8`. -/
-noncomputable def anyWin (i : ℕ) : Bool :=
-  any136Spec.blocksFrom any136Atoms (1794 + 40 * i) (4 * i) 4 &&
-    recordsWin any136Atoms (anyP 21) 22 15 136 (9 * i) 9
+/-- `child_claim_list_any_loop0`'s index is the literal. -/
+kernel_rfl any136Idx_eq : atomIdx any136Atoms = any136Idx
 
 theorem rcOf_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x k : V}
     (h : rcOf atoms x = some k) (hat : ∀ a ∈ atoms, a.Holds rd σ) :

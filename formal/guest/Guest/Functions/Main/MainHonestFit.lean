@@ -62,15 +62,15 @@ theorem length_flatMap_const {α : Type} (l : List α) (f : α → List E) (k : 
       ih fun b hb => h b (List.mem_cons_of_mem _ hb), List.length_cons]
     ring
 
-variable {bytecode : List K} {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
+variable {bytecode : List K} {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
 
-theorem length_hCover : (hCover s w).length = (hData seed s w).T := by
+theorem length_hCover : (hCover s w).length = (hData iv s w).T := by
   simp only [hCover, hData, MainData.T, MainData.X, MainData.Y, List.length_append,
     List.length_map, List.length_range]
 
 /-- **The honest buffers have their sizes.** -/
-theorem hOwn_lengths (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytecode seed s w)
-    (hf : FreshShaped w) : (hOwn seed s w).map List.length = mSizes (hData seed s w) := by
+theorem hOwn_lengths (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytecode iv s w)
+    (hf : FreshShaped w) : (hOwn iv s w).map List.length = mSizes (hData iv s w) := by
   have hsd := hr.hasBytecodeShape
   have hsh := hr.child_shapes
   simp only [hOwn, mSizes, List.map_cons, List.map_nil, List.cons.injEq]
@@ -95,9 +95,9 @@ theorem hOwn_lengths (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation b
   · simp [hData]
   · simp [BytecodeClaim.cells, Eq.trans hsd hlog]
 
-theorem hOwn_fit (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytecode seed s w)
+theorem hOwn_fit (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytecode iv s w)
     (hf : FreshShaped w) :
-    List.Forall₂ (fun c s => c.length ≤ s) (hOwn seed s w) (mSizes (hData seed s w)) :=
+    List.Forall₂ (fun c s => c.length ≤ s) (hOwn iv s w) (mSizes (hData iv s w)) :=
   forall₂_of_map_length _ _ (hOwn_lengths hlog hr hf)
 
 /-! ## The counts -/
@@ -152,7 +152,7 @@ theorem daPick_da (h : w.daMatrix.isSome = true) : daPick s w = w.children.lengt
   simp [daPick, h]
 
 /-- **The picked slot holds the published digest**: the children's DA digests, then the own. -/
-theorem daPick_digest (hr : NodeRelation bytecode seed s w) :
+theorem daPick_digest (hr : NodeRelation bytecode iv s w) :
     (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).getD (daPick s w) 0 = s.claims.daDigest := by
   obtain ⟨-, hda, -, -⟩ := hr
   have hown : daPick s w = w.children.length →
@@ -210,7 +210,7 @@ theorem readsAt_digests {rd : Reader} {p : E} {L : List Digest256}
 
 /-- **`main`'s honest counts are within its bounds**, under the deployed limits. -/
 theorem hData_bounds (hl : GuestLimits s w) (fs : FnId → ℕ) (fp : ℕ) :
-    MainBounds (2 ^ 23) ((hData seed s w).toIn fs fp) := by
+    MainBounds (2 ^ 23) ((hData iv s w).toIn fs fp) := by
   have hc := hl.planSlotsBelow2Pow23
   rw [coverage_eq] at hc
   have hx : w.xmssSignatures.length ≤ (s.claims.xmss ++ (xPlan s w).duplicates).length :=
@@ -255,18 +255,18 @@ theorem mem_bufL_getD {b : ℕ} {sizes : List ℕ} {own : List (List E)} (hlen :
   rwa [List.getElem_zip] at this
 
 /-- **`main`'s header-free reads hold on a memory holding its honest buffers.** -/
-theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytecode seed s w)
+theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytecode iv s w)
     (hf : FreshShaped w) (hl : GuestLimits s w) (fs : FnId → ℕ) (fp : ℕ) (rd : Reader)
-    (hM : Functions.Main.MemL rd (bufL (fp + fs fn_idx% «main») (mSizes (hData seed s w)) (hOwn seed s w)))
-    (h0 : LoadHolds rd 1 0 (digestHalves (statementDigest seed s)).1)
-    (h1 : LoadHolds rd gen 0 (digestHalves (statementDigest seed s)).2) :
-    MainMem rd ((hData seed s w).toIn fs fp) := by
-  have hlen : (hOwn seed s w).length = (mSizes (hData seed s w)).length := by
+    (hM : Functions.Main.MemL rd (bufL (fp + fs fn_idx% «main») (mSizes (hData iv s w)) (hOwn iv s w)))
+    (h0 : LoadHolds rd 1 0 (digestHalves (statementDigest iv s)).1)
+    (h1 : LoadHolds rd gen 0 (digestHalves (statementDigest iv s)).2) :
+    MainMem rd ((hData iv s w).toIn fs fp) := by
+  have hlen : (hOwn iv s w).length = (mSizes (hData iv s w)).length := by
     rw [← hOwn_lengths hlog hr hf, List.length_map]
-  have hR : ∀ i < 10, ReadsAt rd (gen ^ ((mPos (hData seed s w) (fp + fs fn_idx% «main»)).getD i 0))
-      ((hOwn seed s w).getD i []) := fun i hi =>
-    by rw [gen_pow_eq_ofK]; exact hM _ (mem_bufL_getD hlen (by simp [mSizes]; omega))
-  have hD : ReadsAt rd (gen ^ ((mPos (hData seed s w) (fp + fs fn_idx% «main»)).getD 4 0))
+  have hR : ∀ i < 10, ReadsAt rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0))
+      ((hOwn iv s w).getD i []) := fun i hi =>
+    by rw [gen_pow_eq_ofK]; exact hM (_, _) (mem_bufL_getD hlen (by simp [mSizes]; omega))
+  have hD : ReadsAt rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD 4 0))
       ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells) :=
     hR 4 (by omega)
   have hdig := daPick_digest hr
@@ -278,7 +278,7 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
     simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero, List.getElem_map,
       List.getElem_range] at this
     rw [hW_total hl, coverage_eq] at this
-    show LoadHolds rd (gen ^ ((mPos (hData seed s w) (fp + fs fn_idx% «main»)).getD 8 0) * gen ^ w.children.length) 0
+    show LoadHolds rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD 8 0) * gen ^ w.children.length) 0
       (gen ^ (s.claims.xmss.length + (xPlan s w).duplicates.length + (s.claims.sphincs.length +
         (sPlan s w).duplicates.length)))
     rw [loadHolds_mul_gen_pow, Nat.add_zero]
@@ -293,14 +293,14 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
     cases hw : w.daMatrix with
     | some p =>
       have e1 : hOwnDa w = daClaimDigest p.1 := by simp [hOwnDa, hw]
-      have e2 : MainIn.ownDa ((hData seed s w).toIn fs fp) =
+      have e2 : MainIn.ownDa ((hData iv s w).toIn fs fp) =
           digestCells (keccak256 (cellsBytes (daCells p.1 ++ [0]))) := by
         simp [MainIn.ownDa, hData, MainData.toIn, hw]
       rw [e1, daClaimDigest, ← daCells_bytes] at this
       rw [e2]; exact this
     | none =>
       have e1 : hOwnDa w = zeroDigest := by simp [hOwnDa, hw]
-      have e2 : MainIn.ownDa ((hData seed s w).toIn fs fp) = [0, 0] := by
+      have e2 : MainIn.ownDa ((hData iv s w).toIn fs fp) = [0, 0] := by
         simp [MainIn.ownDa, hData, MainData.toIn, hw]
       rw [e1, digestCells_zero] at this
       rw [e2]; exact this

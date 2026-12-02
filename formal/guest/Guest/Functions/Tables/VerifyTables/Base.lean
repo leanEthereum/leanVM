@@ -12,6 +12,8 @@ public import Guest.CoreData
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_tables»
 import Guest.StmtsAppend
+import Guest.KernelRfl
+meta import Lean.Elab.Term
 public import Guest.Data.NameStrings
 
 /-!
@@ -26,6 +28,45 @@ against the chunk: a valuation satisfying every chunk is what `vt_unfold` gives.
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+
+meta section
+
+open Lean Elab Term Meta
+
+/-- The elements of a list literal. -/
+partial def vtListElems (e : Expr) (acc : Array Expr := #[]) : MetaM (Array Expr) := do
+  match e.getAppFnArgs with
+  | (``List.cons, #[_, x, xs]) => vtListElems xs (acc.push x)
+  | (``List.nil, #[_]) => return acc
+  | _ => throwError "vt_tab%: not a list literal{indentExpr e}"
+
+/-- A list literal of `ty`. -/
+def vtListLit (ty : Expr) (l : List Expr) : Expr :=
+  l.foldr (mkApp3 (Lean.mkConst ``List.cons [.zero]) ty) (mkApp (Lean.mkConst ``List.nil [.zero]) ty)
+
+/-- `l` cut into lists of `n`, within `f` cuts. -/
+def vtCuts {α : Type} (n : Nat) : Nat → List α → List (List α)
+  | 0, _ => []
+  | f + 1, l => if l.isEmpty then [] else l.take n :: vtCuts n f (l.drop n)
+
+/-- `vt_tab%`: `vtPre`'s statements, `vtChunk`'s literals cut into groups of `16` lists of `32`. -/
+syntax (name := vtTabStx) "vt_tab%" : term
+
+def elabVtTab : TermElab := fun _ _ => do
+  let mut all : Array Expr := #[]
+  for i in [0:14] do
+    let c := `LeanVM.Guest.Fn ++ `«verify_tables» ++ `core ++ Name.mkSimple s!"c{i}"
+    let some (.defnInfo v) := (← getEnv).find? c | throwError "vt_tab%: no chunk {i}"
+    let es ← vtListElems v.value
+    all := all ++ (if i = 13 then es.extract 0 420 else es)
+  let st := Lean.mkConst ``Core.Stmt
+  let lst := mkApp (Lean.mkConst ``List [.zero]) st
+  return vtListLit (mkApp (Lean.mkConst ``List [.zero]) lst)
+    ((vtCuts 512 100 all.toList).map fun g ↦ vtListLit lst ((vtCuts 32 100 g).map (vtListLit st)))
+
+end
+
+attribute [local term_elab vtTabStx] elabVtTab
 
 @[expose] public section
 
@@ -94,20 +135,40 @@ noncomputable def vtPre : List Stmt := ((List.range 14).map vtChunk).flatten
 theorem vtPre_noRet : Stmt.noRetList vtPre = true :=
   tb_noRetList_flatten_range 14 vtChunk vtChunk_noRet
 
-/-- The lengths of `verify_tables`' chunks. -/
-def vtLens : List ℕ :=
-  [605, 295, 113, 109, 230, 108, 108, 401, 567, 576, 562, 540, 606, 420]
+/-- `vtPre` in groups of `16` lists of `32` statements, as a literal (`vt_tab%`, cut from the
+chunks' literals when this module is elaborated; `vtTab_flatten` checks it). -/
+noncomputable def vtTab : List (List (List Stmt)) := vt_tab%
 
-theorem vtLens_eq : ((List.range 14).map vtChunk).map List.length = vtLens := by decide +kernel
+theorem vtTab_flatten : (vtTab.map List.flatten).flatten = vtPre := by kernel_rfl
 
-/-- `vtPre` from position `n` (`vtPre_drop`), as the kernel reads it fast: the chunks before `n`
-passed by their lengths, not walked statement by statement. Every kernel check of a statement of
-`verify_tables` at a position reads it so. -/
-noncomputable def vtAt (n : ℕ) : List Stmt := dropFlatL vtLens ((List.range 14).map vtChunk) n
+/-- The lengths of `vtTab`'s groups. -/
+def vtTabLensG : List ℕ := [512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 120]
+
+/-- The lengths of `vtTab`'s lists. -/
+def vtTabLensB : List (List ℕ) := [
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 24]]
+
+theorem vtTabLensG_eq : vtTab.map (fun g ↦ g.flatten.length) = vtTabLensG := by kernel_rfl
+
+theorem vtTabLensB_eq : vtTab.map (fun g ↦ g.map List.length) = vtTabLensB := by kernel_rfl
+
+/-- `vtPre` from position `n` (`vtPre_drop`), as the kernel reads it fast: the groups and lists of
+`vtTab` before `n` passed by their lengths, a few dozen statements walked at most. Every kernel
+check of a statement of `verify_tables` at a position reads it so. -/
+noncomputable def vtAt (n : ℕ) : List Stmt := dropFlat2 vtTabLensG vtTabLensB vtTab n
 
 theorem vtPre_drop (n : ℕ) : vtPre.drop n = vtAt n := by
-  rw [vtAt, ← vtLens_eq, dropFlatL_eq]
-  rfl
+  rw [vtAt, ← vtTabLensG_eq, ← vtTabLensB_eq, dropFlat2_eq, vtTab_flatten]
 
 /-- A comparison with `vtPre` at a position, read through `vtAt`. -/
 theorem vtAt_eqb {l : List Stmt} {n m : ℕ} (h : stmtsEqb l ((vtPre.drop n).take m) = true) :

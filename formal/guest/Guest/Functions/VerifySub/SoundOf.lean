@@ -369,8 +369,8 @@ theorem verify_sub_sound_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stac
       rw [List.length_append, htake, F.hslL, loadHolds_mul_gen_pow]
       exact hd3
   -- the statement
-  refine ⟨hrets, σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1")), σ (.n (val% «verify_sub» "seed_0")), σ (.n (val% «verify_sub» "seed_1")), σ (.n (val% «verify_sub» "g_squares")), σ (.n (val% «verify_sub» "defer_out")), rfl, F.seed, F.pi,
-    ⟨F.bus.bytecodePoint, σ (.n (val% «verify_sub» "bc_value"))⟩, F.hseed, F.hpi, ?_, hcells, ?_⟩
+  refine ⟨hrets, σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1")), σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1")), σ (.n (val% «verify_sub» "g_squares")), σ (.n (val% «verify_sub» "defer_out")), rfl, F.iv, F.pi,
+    ⟨F.bus.bytecodePoint, σ (.n (val% «verify_sub» "bc_value"))⟩, F.hiv, F.hpi, ?_, hcells, ?_⟩
   · show (F.bus.bytecodePoint).length = 23
     rw [F.hbp, List.length_append, htake, F.hslL]; rfl
   · have hπ : vsPiOf L.read σ V = ⟨vsWords σ ++ [σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10"))] ++ [σ (.n (val% «verify_sub» "s38.i0:fs_grind_squeeze.s0.e.s0.e.s0#0")), F.v] ++

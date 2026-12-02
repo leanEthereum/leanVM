@@ -39,10 +39,10 @@ theorem find_vsub : coreProgram.find? fn_idx% «verify_sub» = some fn% «verify
 
 variable {rd : Reader} {σ : Val} {bufs : List ℕ} {kids : List Memory.Tree} {args rets : List E}
 
-theorem segOk_parts {j : ℕ} {l : List Stmt} {a n : ℕ} (h : segOk j l a n = true) :
+theorem segOk_parts {j : ℕ} {L : List ℕ} {l : List Stmt} {a n : ℕ} (h : segOk j (Arm.nwBits L) l a n = true) :
     (Stmt.noRetList ((l.drop a).take n) && Stmt.muteList noWitS ((l.drop a).take n)) = true := by
   simp only [segOk, noRetLR_core, BytecodeLevel.dropR_eq, Bool.and_eq_true] at h ⊢
-  exact ⟨h.1, noWitBlock_mute h.2⟩
+  exact ⟨h.1, Arm.noWitBlockG_mute h.2⟩
 
 /-- `certify_placement`'s entry: its group order's buffer. -/
 def cpPop (rd : Reader) (σ : Val) : Pop := ("col_group_order", (Dest.heap (.n (val% «certify_placement» "group_order")) 0 9).words rd σ)
@@ -57,7 +57,7 @@ theorem cp_pops (hv : (Memory.Tree.node fn_idx% «certify_placement» σ bufs ki
   rw [← List.drop_zero (l := Fn.body _)] at h0
   obtain ⟨k1, h0, -⟩ := h0.dropMute noWitS_mute (segOk_parts h1)
   obtain ⟨k2, p2, h0, e, -⟩ := h0.dropAtom (a := 135) (stmtAt_sound h2)
-  rw [e, h0.endMute noWitS_mute (noWitBlock_mute h3)]
+  rw [e, h0.endMute noWitS_mute (Arm.noWitBlockG_mute h3)]
   rfl
 
 /-- `verify_tables`' entries: its block group order's buffer, its round count. -/
@@ -76,7 +76,7 @@ theorem vt_pops (hv : (Memory.Tree.node fn_idx% «verify_tables» σ bufs kids).
   obtain ⟨k2, p2, h0, e2, -⟩ := h0.dropAtom (a := 17) (stmtAt_sound h2)
   obtain ⟨k3, h0, -⟩ := h0.dropMute noWitS_mute (segOk_parts h3)
   obtain ⟨k4, p4, h0, e4, -⟩ := h0.dropAtom (a := 2286) (stmtAt_sound h4)
-  rw [e2, e4, h0.endMute noWitS_mute (noWitBlock_mute h5)]
+  rw [e2, e4, h0.endMute noWitS_mute (Arm.noWitBlockG_mute h5)]
   rfl
 
 /-- `verify_sub`'s own entries: its stream's buffer, `dims_g`'s heights. -/
@@ -116,7 +116,7 @@ theorem vs_pops (hv : (Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).Val
   have m7' : ∀ x ∈ q6, x ∈ kids := fun x hx => m5' _ (m6 _ (m7 _ hx))
   refine ⟨tcp, tvt, tos, i, hi, hx, ncp, vcp, nvt, vvt, nos, vos, m5' _ icp, m7' _ ivt,
     m7' _ (m8 _ (m9 _ ios)), ?_⟩
-  rw [e2, e4, e6, e8, e10, h0.endMute noWitS_mute (noWitBlock_mute h11)]
+  rw [e2, e4, e6, e8, e10, h0.endMute noWitS_mute (Arm.noWitBlockG_mute h11)]
   simp [vsPops, vsStreamA, vsLogsA, Atom.pops, Hint.pops]
 
 end

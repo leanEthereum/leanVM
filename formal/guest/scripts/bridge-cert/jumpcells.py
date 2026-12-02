@@ -53,7 +53,7 @@ def gen():
             imps |= {f'Guest.Pack.«{b}».Bundle', f'Guest.Pack.«{c}».Core', genfiles.pack_module('CoreMode.GlueA', c)}
             # `main` by its index as the glue names it, not as a number
             thms.append((k, 'jcOk', f'Bridge.jcDataD plumb fs (cert.withPows Data.powTree) {ctxs[k][0]} core code.code '
-                         f'(Fn.«{k}».idx == 1) = true', 'decide +kernel'))
+                         f'(Fn.«{k}».idx == 1) = true', ':= Bridge.jcDataD_of_K (by decide +kernel)'))
         files[os.path.join(OUT, f'{mod}.lean')] = (
             HEAD(mod=f'Guest.Bridge.JumpCells.{mod}', what="Functions' data pass the jump cells' check.")
             + ''.join(f'public import {m}\n' for m in sorted(imps)) + '\n' + data.fn_thms(thms))

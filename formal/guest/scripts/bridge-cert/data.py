@@ -395,11 +395,13 @@ def read_text(p):
 
 
 def unlit(t):
-    """A pack's `Bundle.lean` text with its numerals as written before `(nat_lit n)` (`GuestCert.natLits`)."""
-    return NAT_LIT.sub(r'\1', t)
+    """A pack's `Bundle.lean` text with its numerals as written before `(nat_lit n)` (`GuestCert.natLits`) and its
+    fields' lists without `data%` (`GuestCert.dataList`)."""
+    return DATA_FIELD.sub(r'\1', NAT_LIT.sub(r'\1', t))
 
 
 NAT_LIT = re.compile(r'\(nat_lit (\w+)\)')
+DATA_FIELD = re.compile(r'^(  \w+ := )data% ', re.M)
 
 
 def core_paths():

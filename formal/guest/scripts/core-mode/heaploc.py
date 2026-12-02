@@ -17,8 +17,8 @@ arm `r`'s `okArm` into `okSel` (the arm solved at the root `arm x r`, `x`'s mono
 `lv = 1`; `sel_certs`): `Fn.«f».heap_okL`. The modules are `GenHL/` (this script's alone): the functions of a group
 of packs (`genfiles.pack_group`) share modules `GenHL/<group>/Heap<i>.lean`, each of about `GROUP_BUDGET` units; a
 function over `BUDGET` has its own,
-`GenHL/<pack>/<f>/Data.lean` (its data), `Pieces<i>.lean` (its pieces' checks, of about `PIECES` units), `Pre.lean`
-(the checks of its data alone, beside the pieces) and `Ok.lean` (the chain).
+`GenHL/<pack>/<f>/Data.lean` (its data), `Pieces<i>.lean` (its pieces' checks, of about `PIECES` units) and `Ok.lean`
+(the smallest part of the pieces, the checks of its data alone and the chain).
 
 Usage (from formal/guest): python3 -I scripts/core-mode/heaploc.py [--check] [--scan] [--fn NAME,...]
 [--pack PACK,...] (`--fn` and `--pack` write the modules of those functions' groups of packs only, removing none)
@@ -222,7 +222,7 @@ class Wits:
 class Gen:
     """One certificate's walk: its tables' rows and its items by position."""
 
-    def __init__(self, H, sigOf, params, body):
+    def __init__(self, H, sigOf, params, body, keep=None):
         self.H, self.params = H, params
         self.X = C.X(dict(I.POWS), H, sigOf, params)
         self.P = C.Pass(self.X, sigOf, body)
@@ -246,6 +246,12 @@ class Gen:
         self.rview = {}                                 # R row -> its run, where not the walk's (`run`)
         self.eqs = []                                   # (EQ row, a, b, live from, live to): a callee's equations
         self.trow = None                                # at an arm, the selector's base row (kind 13)
+        self.keep = keep                                # the `env_def` calls whose rows are kept (`kept`); all if None
+        self.ndef = 0                                   # `env_def` calls so far
+        self.def_of = {}                                # E row defined by `env_def` -> its call
+        self.deps = {}                                  # E row defined by `env_def` -> the E rows its item cites
+        self.cited = set()                              # E rows cited by the other items
+        self.dep = None                                 # inside `env_def`: the E rows its item cites
 
     # -- encoding
     def cell(self, c):
@@ -284,8 +290,26 @@ class Gen:
                 raise Unsup('opaque', v)
             if v not in st.re:
                 raise Unsup('env-norow', v)
-            return st.re[v]
-        return self.brow(v, q)
+            return self.cite(st.re[v])
+        return self.cite(self.brow(v, q))
+
+    def cite(self, r):
+        """The E row `r`, cited by the item being built (`env_def`'s, else another)."""
+        if self.dep is None:
+            self.cited.add(r)
+        else:
+            self.dep.append(r)
+        return r
+
+    def kept(self):
+        """The `env_def` calls whose rows an item cites, directly or through rows `env_def` defines."""
+        need, todo = set(), list(self.cited)
+        while todo:
+            r = todo.pop()
+            if r not in need:
+                need.add(r)
+                todo += self.deps.get(r, ())
+        return {n for r, n in self.def_of.items() if r in need}
 
     @staticmethod
     def encodable(m):
@@ -698,7 +722,7 @@ class Gen:
             return NONE
         if p not in st.re:
             raise Unsup('ptr-norow')
-        return st.re[p]
+        return self.cite(st.re[p])
 
     def load(self, st, a, q, ctx, n0):
         """Kind 7 of `load d p off`: a read (its witness next) or not (`notRead`); its `W` row; a read of an own
@@ -749,7 +773,20 @@ class Gen:
         return d if gw or stored else None
 
     def env_def(self, st, a, v, m, before, q, ctx):
-        """The item of the value `v` the atom `a` defines, of monomial `m`."""
+        """The item of the value `v` the atom `a` defines, of monomial `m`, unless no item cites its row (`keep`)."""
+        n = self.ndef
+        self.ndef += 1
+        if self.keep is not None and n not in self.keep:
+            return
+        self.dep = []
+        try:
+            self.env_item(st, a, v, m, before, q, ctx)
+        finally:
+            dep, self.dep = self.dep, None
+        self.def_of[st.re[v]] = n
+        self.deps[st.re[v]] = dep
+
+    def env_item(self, st, a, v, m, before, q, ctx):
         k, sc = a[0], def_scope(q, ctx)
         if k == 'mul':
             d, x, y = a[1:]
@@ -926,7 +963,7 @@ class Gen:
             ra = [r for r, m in rows if m == a]
             rb = [r for r, m in rows if m == b]
             if ra and rb:
-                return (v,) + tuple(self.brow(v, q) if r is None else r for r in (ra[0], rb[0]))
+                return (v,) + tuple(self.cite(self.brow(v, q) if r is None else r) for r in (ra[0], rb[0]))
         return None
 
     def eq_of(self, q, a, b):
@@ -1544,6 +1581,8 @@ class Gen:
             ra = [r for r, m in l if m == ca]
             rb = [r for r, m in l if m == ((), b[1])]
             if ra and rb:
+                self.cite(ra[0])
+                self.cite(rb[0])
                 lv, row, pv, off, facs = self.sref(st, sl, a, q)
                 return [dict(kind=K.RETM, hv=1, r1=ra[0], r2=row, r3=off, c=self.cell(ca), J=v, Y=pv, lv=lv, X=b[1],
                              r4=rb[0])] + facs
@@ -2056,6 +2095,8 @@ class Cert:
                 nxt = pc.items[0]
         self.last = max([j for j, pc in enumerate(self.ps) if pc.items] or [0])
         self.units = g.n + sum(len(pc.items) for pc in self.ps)
+        # several pieces read the residuals and frame run cells from their tries stated once (`HLoc.gOfL`)
+        self.lit = len(self.ps) >= LIT_PIECES and len(g.H.res) + len(g.H.fas) >= LIT_ENTRIES
 
     def cut(self, I, cnt, frames):
         fs = ','.join('\n    ' + f.lean() for f in frames)
@@ -2072,6 +2113,16 @@ class Cert:
                 its = pc.items + ([pc.next] if j < self.last else [])
                 out.append(f'noncomputable def items{j} : List ℕ := data% {hexes(its)}')
             out.append(f'noncomputable def ends{j} : List ℕ := data% {nats(self.g.ends[pc.e0:pc.e1])}')
+        if self.lit:
+            import emitc as E
+            defs = []
+            rt = ltrie('resT_', {i: f'(some ({E.lres(r)}))' for i, r in enumerate(self.g.H.res)}, 'CRes', defs)
+            ft = ltrie('fasT_', {i: f'(some ({a}, {b}))' for i, (a, b) in enumerate(self.g.H.fas)}, '(ℕ × ℕ)', defs)
+            out += [d.rstrip('\n') for d in defs]
+            out.append(f'/-- The residuals\' trie. -/\n{ldef("resT", "Exec.Trie CRes", rt).rstrip()}')
+            out.append(f'/-- The frame run cells\' trie. -/\n{ldef("fasT", "Exec.Trie (ℕ × ℕ)", ft).rstrip()}')
+            out.append(f'theorem resT_eq : trieFrom ({self.cert}).res 0 .nil = resT := by kernel_rfl')
+            out.append(f'theorem fasT_eq : trieFrom ({self.cert}).fas 0 .nil = fasT := by kernel_rfl')
         n = len(self.ps)
         out.append('/-- The arms\' ends. -/\nnoncomputable def ends : List ℕ := ' +
                    ' ++ ('.join(f'ends{j}' for j in range(n)) + ')' * (n - 1))
@@ -2102,6 +2153,9 @@ class Cert:
             x, r = self.sel[1], self.sel[2]
             wk = f'(HLoc.gArm tabs pows {self.sig} (selF {x} {r} {self.fn}) {self.cert} {x} {r})'
         out = []
+        lp, lw = ('HLoc.pieceOk_of_K', 'HLoc.walkOk_of_K') if not self.lit else (
+            ('HLoc.pieceOk_of_LA resT_eq fasT_eq', 'HLoc.walkOk_of_LA resT_eq fasT_eq') if self.arm else
+            ('HLoc.pieceOk_of_L resT_eq fasT_eq', 'HLoc.walkOk_of_L resT_eq fasT_eq'))
         for j, pc in enumerate(self.ps):
             ds = []
             if j <= self.last:
@@ -2112,14 +2166,14 @@ class Cert:
                 c1 = self.ps[j + 1]
                 ds.append(f'theorem piece{j} : HLoc.pieceOk {wk} {g.n} {self.slice(pc)} {pc.p} '
                           f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} {pc.p1} '
-                          f'{self.cut(I1, c1.cnt, c1.frames)} = true :=\n  HLoc.pieceOk_of_K (by decide +kernel)')
+                          f'{self.cut(I1, c1.cnt, c1.frames)} = true :=\n  {lp} (by decide +kernel)')
                 if j < self.last:
                     ds.append(f'theorem next{j} : (HLoc.glue {nats(f"items{i}" for i in range(j + 1, self.last + 1))})'
                               f'.head? = some {pc.next} := by decide +kernel')
             else:
                 I0 = f'items{j}' if j <= self.last else '[]'
                 ds.append(f'theorem piece{j} : HLoc.walkOk {wk} {self.slice(pc)} {g.n} {pc.p} '
-                          f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} = true :=\n  HLoc.walkOk_of_K (by decide +kernel)')
+                          f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} = true :=\n  {lw} (by decide +kernel)')
             out.append(((pc.p1 if pc.p1 is not None else g.n) - pc.p + len(pc.items), ds))
         return out
 
@@ -2307,7 +2361,8 @@ def module(mod, what, imports, parts):
     """A module of `parts`, elaborated one declaration after another (`Elab.async` off): as parallel tasks they contend
     for the environment's shared reference counts, about twice the CPU for the same instructions."""
     return (HEADER(mod, what) + ''.join(f'public import {m}\n' for m in sorted(imports)) +
-            'public meta import Guest.DataLit\npublic meta import Guest.Packed.NatLit\n\n'
+            'public meta import Guest.DataLit\npublic meta import Guest.Packed.NatLit\n'
+            'meta import Guest.KernelRfl\n\n'
             'set_option maxRecDepth 100000\nset_option Elab.async false\n\nopen LeanVM.Guest.CoreMode\n\n' + '\n'.join(parts))
 
 
@@ -2358,21 +2413,21 @@ def big(files, pack, f):
     groups, cur, acc = [], [], 0
     for ns, u, ds in f.checks():
         if cur and acc + u > PIECES:
-            groups.append(cur)
+            groups.append((acc, cur))
             cur, acc = [], 0
         cur.append((ns, ds))
         acc += u
-    groups.append(cur)
+    groups.append((acc, cur))
+    # the smallest part goes with the chain, which waits for the others
+    last = min(range(len(groups)), key=lambda i: groups[i][0])
     mods = []
-    for i, grp in enumerate(groups):
+    for i, (_, grp) in enumerate(g for j, g in enumerate(groups) if j != last):
         mods.append(lean_mod(pack, f.k, f'Pieces{i}'))
         files[os.path.join(d, f'Pieces{i}.lean')] = module(mods[-1], f'`{f.k}`\'s pieces checked, part {i}.',
                                                            {data}, [namespace(ns, ds) for ns, ds in grp])
-    # what the chain reads of the data alone, built beside the pieces, not after them
-    pre = lean_mod(pack, f.k, 'Pre')
-    files[os.path.join(d, 'Pre.lean')] = module(pre, f'`{f.k}`\'s checks of its data alone.', {data}, f.pre())
     files[os.path.join(d, 'Ok.lean')] = module(lean_mod(pack, f.k, 'Ok'), f'`{f.k}`\'s heap check by lean items.',
-                                               set(mods) | {pre}, f.chain())
+                                               set(mods) | {data},
+                                               [namespace(ns, ds) for ns, ds in groups[last][1]] + f.pre() + f.chain())
 
 
 # -- the functions
@@ -2467,10 +2522,57 @@ def functions(only=None):
                 yield k, None, H, sigOf, I.CORE[k][0], I.CORE[k][1], loop, None
 
 
+# a certificate's tries are literals (`Cert.lit`) from this many pieces and entries
+LIT_PIECES, LIT_ENTRIES = 3, 16
+
+
+def ltrie(prefix, d, typ, defs):
+    """The trie `trieFrom` builds of the entries `d` (key to the text of an `Option typ`), as `.node`s, a subtree
+    longer than `heapwin.CXSHARE` a `def` (into `defs`), named from `prefix`."""
+    import heapwin as W
+    t = None
+    for k in sorted(d):
+        if k < W.KEYMAX:
+            t = W.tset(t, d[k], W.DEPTH, k)
+    cnt = [0]
+
+    def go(t):
+        if t is None:
+            return '.nil'
+        out = f'(.node {"none" if t[0] is None else t[0]} {go(t[1])} {go(t[2])})'
+        if len(out) > W.CXSHARE:
+            name = f'{prefix}{cnt[0]}'
+            cnt[0] += 1
+            defs.append(ldef(name, f'Exec.Trie {typ}', out))
+            return name
+        return out
+    return go(t)
+
+
+def ldef(name, typ, text):
+    import heapwin as W
+    return W.ldef(name, typ, text)
+
+
+# the walks that kept their unused rows because the walk without them failed (`walk`)
+FALLBACKS = []
+
+
 def walk(H, sigOf, params, body):
+    """The walk, then again without the values' rows no item cites (`Gen.kept`), if that walk goes through; else the
+    first walk, noted in `FALLBACKS`."""
     g = Gen(H, sigOf, params, body)
     g.run(body)
-    return g
+    keep = g.kept()
+    if len(keep) == g.ndef:
+        return g
+    g2 = Gen(H, sigOf, params, body, keep)
+    try:
+        g2.run(body)
+    except (Unsup, C.Fail) as e:
+        FALLBACKS.append(type(e).__name__)
+        return g
+    return g2
 
 
 def collect(only=None):
@@ -2554,6 +2656,9 @@ def main():
         gs = {genfiles.pack_group(po[k][0]) for k in only if k in po}
         only = {k for k, (pack, _) in po.items() if genfiles.pack_group(pack) in gs}
     fns, why = collect(only)
+    if FALLBACKS:
+        print(f'heaploc: {len(FALLBACKS)} walks kept their unused rows ({", ".join(sorted(set(FALLBACKS)))})',
+              file=sys.stderr)
     files = files_of(fns)
     existing = [] if only else [os.path.join(dp, f) for dp, _, fs in os.walk(OUT) for f in fs]
     stale = genfiles.sync(files, existing, check)

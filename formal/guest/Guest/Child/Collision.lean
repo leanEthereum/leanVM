@@ -384,11 +384,11 @@ end Phase
 
 /-- **A query step whose openings disagree exhibits a Keccak-256 collision** in the child proof's
 openings. -/
-theorem openingsCollide_of_step {bytecode : List K} {seed : Digest256} {child : Child}
+theorem openingsCollide_of_step {bytecode : List K} {iv : Digest256} {child : Child}
     {step : ℕ × List (ℕ × Opening)}
     (hstep : step ∈ Limits.queryStepsOf
-      (deferringVerifierProgram child.freshClaim bytecode (statementDigest seed child.statement))
-        (Coverage.childVerifierStart seed child))
+      (deferringVerifierProgram child.freshClaim bytecode (statementDigest iv child.statement))
+        (Coverage.childVerifierStart iv child))
     (hd : ¬ Limits.OpeningsAgree step.1 step.2) : OpeningsCollide child.proof := by
   obtain ⟨phase, hphase, root, width, ps, rows, hop, hps, hstep2⟩ :=
     queryStepsOf_opened _ [] _ (inRange_deferringProgram _ _ _) step hstep rfl
@@ -401,10 +401,10 @@ theorem openingsCollide_of_step {bytecode : List K} {seed : Digest256} {child : 
 /-- **A child's openings agree in the caps, or its proof exhibits a Keccak-256 collision**: at
 every query step of its deferring verifier's run the step's openings agree wherever they meet, or
 two openings of one phase hash different bytes to one digest. -/
-theorem capsAgree_or_collide (bytecode : List K) (seed : Digest256) (child : Child) :
+theorem capsAgree_or_collide (bytecode : List K) (iv : Digest256) (child : Child) :
     (∀ step ∈ Limits.queryStepsOf
-      (deferringVerifierProgram child.freshClaim bytecode (statementDigest seed child.statement))
-        (Coverage.childVerifierStart seed child),
+      (deferringVerifierProgram child.freshClaim bytecode (statementDigest iv child.statement))
+        (Coverage.childVerifierStart iv child),
       Limits.OpeningsAgree step.1 step.2) ∨ OpeningsCollide child.proof := by
   refine or_iff_not_imp_left.mpr fun h ↦ ?_
   push Not at h
@@ -414,15 +414,15 @@ theorem capsAgree_or_collide (bytecode : List K) (seed : Digest256) (child : Chi
 /-- **The children of a node `NodeRelation` admits are children the guest program accepts, or one
 of their proofs exhibits a Keccak-256 collision**, for a bytecode of `2^23` words. -/
 theorem acceptableChildren_or_collide {bytecode : List K} (hbl : bytecode.length = 2 ^ 23)
-    {seed : Digest256} {statement : NodeStatement} {witness : NodeWitness}
-    (hrel : NodeRelation bytecode seed statement witness) :
-    ChildrenOk bytecode seed witness ∨ ∃ child ∈ witness.children, OpeningsCollide child.proof := by
+    {iv : Digest256} {statement : NodeStatement} {witness : NodeWitness}
+    (hrel : NodeRelation bytecode iv statement witness) :
+    ChildrenOk bytecode iv witness ∨ ∃ child ∈ witness.children, OpeningsCollide child.proof := by
   refine or_iff_not_imp_right.mpr fun hc child hchild ↦ ?_
   have hshape := (hrel.child_shapes child hchild).2
   unfold NodeRelation at hrel
   have hv := hrel.2.2.1 child hchild
   exact acceptableChild_of_accepted hbl hshape hv <|
-    (capsAgree_or_collide bytecode seed child).resolve_right fun h ↦ hc ⟨child, hchild, h⟩
+    (capsAgree_or_collide bytecode iv child).resolve_right fun h ↦ hc ⟨child, hchild, h⟩
 
 end
 end LeanVM.Guest.Child

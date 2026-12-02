@@ -80,8 +80,8 @@ theorem verifyStackedOpening_split (μ r : ℕ) (cl : List StackClaim) :
 /-! ## From the child's acceptance -/
 
 /-- The deferring verifier's start on a child's proof. -/
-def deferStart (seed pi : Digest256) (π : Proof) : VerifierProgramState :=
-  ⟨⟨keccakF1600 (seedInput seed pi), [], none⟩, π.stream, π.openings, []⟩
+def deferStart (iv pi : Digest256) (π : Proof) : VerifierProgramState :=
+  ⟨⟨keccakF1600 (seedInput iv pi), [], none⟩, π.stream, π.openings, []⟩
 
 theorem runProof_accepts {P : VerifierProgram Bool} {seed : KeccakState} {π : Proof}
     (h : Id.run (runProofWithHash (m := Id) keccak256 keccakF1600 P seed π) = true) :
@@ -118,13 +118,13 @@ theorem runId_bind_ret {α β : Type} {p : VerifierProgram α} {b : β}
 
 /-- **A proof the deferring verifier accepts**: a run of the prefix, then of its stacked opening,
 to the stream's and the openings' end. -/
-theorem accept_deferred {bytecode : List K} {seed pi : Digest256} {c : BytecodeClaim} {π : Proof}
-    (h : verifyDeferred bytecode seed pi c π = true) :
-    ∃ q stq t, runId (flatPre c bytecode pi) (deferStart seed pi π) = some (q, stq) ∧
+theorem accept_deferred {bytecode : List K} {iv pi : Digest256} {c : BytecodeClaim} {π : Proof}
+    (h : verifyDeferred bytecode iv pi c π = true) :
+    ∃ q stq t, runId (flatPre c bytecode pi) (deferStart iv pi π) = some (q, stq) ∧
       runId (verifyStackedOpening q.1.stackLog q.2.1 q.2.2) stq = some ((), t) ∧
       t.stream = [] ∧ t.openings = [] := by
   have h' : Id.run (runProofWithHash (m := Id) keccak256 keccakF1600
-      (deferringVerifierProgram c bytecode pi) (keccakF1600 (seedInput seed pi)) π) = true := by
+      (deferringVerifierProgram c bytecode pi) (keccakF1600 (seedInput iv pi)) π) = true := by
     rw [verifyDeferred_eq_withHash] at h
     exact h
   obtain ⟨t, hrun, ht1, ht2⟩ := runProof_accepts h'

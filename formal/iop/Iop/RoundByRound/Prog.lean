@@ -13,11 +13,11 @@ public import Iop.Statement.Verifier.RoundByRound
 import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
+public import Mathlib.Data.FinEnum
+public import Mathlib.Data.Fintype.Pi
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Basic.ENNReal.Operations
 public import Common.FieldBits
-public import CompPoly.Multilinear.Basic
-public import VCVio.OracleComp.Constructions.SampleableType
 
 /-!
 # The interactive reading of the verifier language

@@ -7,10 +7,7 @@
 
 module
 
-public import Guest.Functions.Digest.ClaimListBig0
-public import Guest.Functions.Digest.ClaimListBig1
-public import Guest.Functions.Digest.ClaimListBig2
-public import Guest.Functions.Digest.ClaimListBig3
+public import Guest.Functions.Digest.ClaimListDefs
 public import Guest.Data.NameStrings
 import Guest.ValRef
 import Guest.Data.ValNames.«claim_list_digest»
@@ -51,8 +48,11 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 theorem cl_all : ∀ k < 17, clOk k (coreProgram.getD (idx% «claim_list_last__L0» + k) default) =
     true := by
+  have h : (List.range 17).all (fun k => clOkK k (coreProgram.getD (idx% «claim_list_last__L0» + k)
+      default)) = true := by decide +kernel
   intro k hk
-  interval_cases k <;> decide +kernel
+  rw [clOk_eq]
+  exact List.all_eq_true.mp h k (List.mem_range.mpr hk)
 
 theorem cl_idx : ∀ k < 17, coreProgram.find? (clNames.getD k 0) = some
     (coreProgram.getD (idx% «claim_list_last__L0» + k) default) :=
@@ -168,24 +168,10 @@ theorem big_nb : (grpSpec 136 21 565 (loopAtoms (coreProgram.getD idx% «claim_l
     default))).nb = 64 := by
   decide +kernel
 
--- The big frame loop `claim_list_chain_loop0` (136 claims, 64 blocks): its head here, its sixteen
--- windows in
--- `ClaimListBig{q}`.
-theorem big_head : grpHead (coreProgram.getD idx% «claim_list_chain_loop0» default)
-    fn_idx% «claim_list_chain_loop0» 136 21 565 20 = true := by
-  decide +kernel
-
+-- The big frame loop `claim_list_chain_loop0` (136 claims, 64 blocks), on the literal index.
 theorem big_ok : grpOk (coreProgram.getD idx% «claim_list_chain_loop0» default)
     fn_idx% «claim_list_chain_loop0» 136 21 565 20 = true := by
-  have hw : ∀ i < 16, bigWin i = true := by
-    intro i hi
-    interval_cases i
-    exacts [bigWin_0, bigWin_1, bigWin_2, bigWin_3, bigWin_4, bigWin_5, bigWin_6, bigWin_7,
-      bigWin_8, bigWin_9, bigWin_10, bigWin_11, bigWin_12, bigWin_13, bigWin_14, bigWin_15]
-  simp only [bigWin, bigSpec, ← bigAtoms_eq, Bool.and_eq_true] at hw
-  exact grpOk_of_parts (w := 4) (W := 16) (v := 34) (U := 16) big_head (by rw [big_nb])
-    (fun i hi => ChainSpec.blocksOk_of_from (hw i hi).1) (by norm_num)
-    (fun i hi => loadsWin_of_from (hw i hi).2)
+  rw [grpOk_eq, bigAtoms_eq, bigIdx_eq]; decide +kernel
 
 theorem big_idx : coreProgram.find? fn_idx% «claim_list_chain_loop0» = some
     (coreProgram.getD idx% «claim_list_chain_loop0» default) :=
@@ -195,7 +181,7 @@ theorem big_idx : coreProgram.find? fn_idx% «claim_list_chain_loop0» = some
 -- The group frame loop `claim_list_chain_loop1` (17 claims, 8 blocks).
 theorem grp_ok : grpOk (coreProgram.getD idx% «claim_list_chain_loop1» default)
     fn_idx% «claim_list_chain_loop1» 17 18 86 17 = true := by
-  decide +kernel
+  rw [grpOk_eq]; decide +kernel
 
 theorem grp_idx : coreProgram.find? fn_idx% «claim_list_chain_loop1» = some
     (coreProgram.getD idx% «claim_list_chain_loop1» default) :=

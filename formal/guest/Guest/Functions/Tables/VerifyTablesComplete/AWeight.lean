@@ -211,11 +211,11 @@ theorem verify_tables_completeAtTBWR {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest}
     · have e := congrArg (fun l ↦ l[3]?) (hrun fp rd hlow hL).2.2.2.1
       rw [show (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map Prod.fst =
         vtAllocVars.map V.n from vt_allocs] at e
-      simp only [List.map_map, List.getElem?_map] at e
+      simp only [List.getElem?_map] at e
       rw [show vtAllocVars[3]? = some 37 from rfl,
         show (bases (fp + fs fn_idx% «verify_tables») H.sizes)[3]? = some (fp + fs fn_idx% «verify_tables» + 24 + 24 + 24)
           from rfl] at e
-      simp only [Option.map_some, Option.some.injEq, Function.comp_apply] at e
+      simp only [Option.map_some, Option.some.injEq] at e
       exact e
     cases s with
     | dispatch x fs' a rr =>

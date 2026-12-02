@@ -18,7 +18,7 @@ import Guest.Data.ValNames.«main»
 /-!
 # `main`'s honest valuation
 
-`MainIn`: what `main`'s oracle supplies (the counts of `meta`, the seed, the exponent table's
+`MainIn`: what `main`'s oracle supplies (the counts of `meta`, the IV, the exponent table's
 pointer, its `HeapBuf`s, the digests its callees return, the picked DA slot, the leaf's deferred
 value); `mσ rd m` is `mFlatE` evaluated on it (`ForwardEval.ev`). `main_core`: on a memory defined below
 `M` words (the range checks, `assert_gpow`) holding `main`'s stored and read words (`MainMem`: the byte table, the
@@ -48,7 +48,7 @@ structure MainIn where
   nc : ℕ
   nd : ℕ
   pick : ℕ
-  seed : Digest256
+  iv : Digest256
   et : E
   a77 : E
   a80 : E
@@ -80,7 +80,7 @@ noncomputable def MainIn.ownDa (m : MainIn) : List E :=
 /-- **`main`'s oracle**: hints, `HeapBuf`s, calls' returns. -/
 noncomputable def mOrc (m : MainIn) (j : ℕ) : E :=
   if j < 8 then gen ^ m.cnt.getD j 0
-  else if j = 26 then (digestHalves m.seed).1 else if j = 27 then (digestHalves m.seed).2
+  else if j = 26 then (digestHalves m.iv).1 else if j = 27 then (digestHalves m.iv).2
   else if j = 46 then m.et
   else if j = 47 then m.a77 else if j = 48 then m.a80
   else if j = 49 then (digestHalves m.xd).1 else if j = 50 then (digestHalves m.xd).2
