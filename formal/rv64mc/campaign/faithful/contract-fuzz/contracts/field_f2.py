@@ -1,7 +1,7 @@
 # Wave F2's frozen contracts (`Shared/Contracts/Field.lean`: `KInvC`, `ESumChainC`) for the capture fuzzer, with
 # `f1model.py` as the reference. `ESumChainC`'s `Chain` at `a0`: two `Option<IntoIter<E>>` of 32 bytes (`buf`, `ptr`,
 # `cap`, `end`), `None` where `buf = 0`; each `Some` owns its buffer's block `(buf, alignSize(16 cap))` where
-# `cap != 0`. Mutations: `f2-kinv` squares the reference's `kinv` once more; `f2-esum-own` owns only the first
+# `cap != 0`, its `ptr` 8-aligned only where elements are left (the F2 review's R1-1). Mutations: `f2-kinv` squares the reference's `kinv` once more; `f2-esum-own` owns only the first
 # buffer.
 from contracts.common import Contract, MUT, STACKTOP
 from llff import align_size
@@ -45,8 +45,10 @@ class ESumChainC(Contract):
         for buf, ptr, cap, end in self.halves(c):
             if buf == 0:
                 continue
-            if ptr % 8 or end < ptr or (end - ptr) % 16 or not (buf <= ptr and end <= buf + 16 * cap):
+            if end < ptr or (end - ptr) % 16 or not (buf <= ptr and end <= buf + 16 * cap):
                 return 'IntoIter shape'
+            if end > ptr and ptr % 8:
+                return 'IntoIter with elements left not 8-aligned'
             if cap and c.cap.live.get(buf, (None,))[0] != align_size(16 * cap):
                 return 'buffer not a block in use of its size'
         if len(set(blocks)) != len(blocks):

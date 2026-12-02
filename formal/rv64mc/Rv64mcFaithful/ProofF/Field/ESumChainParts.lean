@@ -8,7 +8,7 @@
   The `Chain` lies at `a0`: half `a`'s `IntoIter` (`buf`, `ptr`, `cap`, `end`) at offset 0, half `b`'s at 32, `None`
   a `buf` word of zero. Each half xors its elements left into `(s2, s0)` and frees its buffer where its capacity is
   not zero. Every state carries `St` (the frame's words as after the prologue, `pro`), the heap's state `HS` of the
-  drop (`DropGlueVecVecForm/State.lean`) with the buffers still to free, and the registers the next part reads. The
+  drop (`Shared/Lemmas/Free.lean`) with the buffers still to free, and the registers the next part reads. The
   free sites close with `Shared/Lemmas/Free.lean`'s `free_site`.
 
   ## Main definitions
@@ -18,7 +18,7 @@
   ## Main results
 
   * `epi` (label 65), `free2` (label 53), `free1` (label 35), `loop2_step`, `loop2` (label 47), `mid` (label 45)
-  * `It.read`, `dec`, `dec32`, `step_exit`, `start_exit`, `fold_succ1`, `fold_succ2`, `fold_length`
+  * `It.read`, `It.al`, `It.zero`, `dec`, `dec32`, `step_exit`, `start_exit`, `fold_succ1`, `fold_succ2`, `fold_length`
 -/
 
 import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecForm
@@ -32,8 +32,7 @@ namespace Rv64mc.ProofF.Field.ESumChain
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Shared
 open Rv64mc.ProofF.Alloc.Hyps Rv64mc.ProofF.Alloc.Deallocate Rv64mc.ProofF.Shared.Contracts
-open Rv64mc.ProofF.Drop.VecVecForm (HS Wr At hs_next hs_read hs_post free_step FreePre freePre_intro free_contract
-  allocA)
+open Rv64mc.ProofF.Drop.VecVecForm (At)
 open Rv64mc.GenF.Verifier.Field.E.SumChainIntoIterEIntoIterE (Link tmpl)
 
 /-- The fixed facts: the template, its links, `deallocate`'s contract, the image's allocator, the stack. -/
@@ -198,7 +197,7 @@ theorem free1 (F : Fx env p i L needD top m0) {regs : Reg → Word} {acc : Model
 /-- An `IntoIter`'s facts once its header is read: `IntoIterEAtH` but the header's words. -/
 def It (m0 : MachineState) (es : List (Word × Word)) (bs : List Hole) (buf cap : Nat) (ptr : Word) : Prop :=
   BufH (BitVec.ofNat 64 buf) (16 * cap) bs ∧ buf ≤ ptr.toNat ∧ ptr.toNat + 16 * es.length ≤ buf + 16 * cap ∧
-    buf + 16 * cap < 2 ^ 64 ∧ ptr.toNat % 8 = 0 ∧
+    buf + 16 * cap < 2 ^ 64 ∧ (es = [] ∨ ptr.toNat % 8 = 0) ∧
     ∀ k (h : k < es.length), EAtH m0 (ptr + BitVec.ofNat 64 (16 * k)) es[k]
 
 /-- The sum of the first `j` elements of `es` after `acc`. -/
@@ -267,8 +266,8 @@ theorem It.read (hae : env.alloc = AllocEnv.image) {es : List (Word × Word)} {b
   obtain ⟨hc, hbs⟩ := hI.blk (by omega)
   obtain ⟨-, hlo, hhi, hlt, -, hel⟩ := hI
   have hb := hsub _ (by rw [hbs]; exact List.mem_singleton_self _)
-  obtain ⟨h1, h2, -⟩ := Drop.VecVecForm.hs_block hae hH hb
-  have hal := Drop.VecVecForm.le_alignSize (16 * cap)
+  obtain ⟨h1, h2, -⟩ := hs_block hae hH hb
+  have hal := le_alignSize (16 * cap)
   simp only at h1 h2
   have hv : (ptr + BitVec.ofNat 64 (16 * k)).toNat = ptr.toNat + 16 * k := by
     rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
@@ -279,6 +278,21 @@ theorem It.read (hae : env.alloc = AllocEnv.image) {es : List (Word × Word)} {b
   refine ⟨hv, by omega, by omega, ?_, ?_⟩
   · rw [hs_read hH hb (by simp only [Hole.Mem, Hole.stop]; omega), e0]
   · rw [hs_read hH hb (by simp only [Hole.Mem, Hole.stop]; omega)]; exact e8
+
+/-- A cursor at an element is 8-aligned. -/
+theorem It.al {es : List (Word × Word)} {bs : List Hole} {buf cap : Nat} {ptr : Word}
+    (hI : It m0 es bs buf cap ptr) {j : Nat} (hj : j < es.length) : ptr.toNat % 8 = 0 :=
+  hI.2.2.2.2.1.resolve_left fun h => by simp [h] at hj
+
+/-- **A `buf` word of zero owns no block**: a block in use is never at address `0`. -/
+theorem It.zero (hae : env.alloc = AllocEnv.image) {es : List (Word × Word)} {bs : List Hole} {cap : Nat}
+    {ptr : Word} (hI : It m0 es bs 0 cap ptr) {M : MachineState} {rem fin : List Hole}
+    (hH : HS env live own m0 M rem fin) (hsub : ∀ b ∈ bs, b ∈ rem) : bs = [] := by
+  rcases hI.1 with ⟨-, h⟩ | ⟨-, b, rfl, hba, -⟩
+  · exact h
+  · have := (hs_block hae hH (hsub b (List.mem_singleton_self b))).1
+    simp only [BitVec.toNat_ofNat, Nat.zero_mod] at hba
+    omega
 
 /-- Half `b`'s loop head (label 47): element `j` of `es` next. -/
 def L2 (env : EnvH) (top : Word) (live own : List Hole) (m0 : MachineState) (regs : Reg → Word)
@@ -306,7 +320,7 @@ theorem loop2_step (F : Fx env p i L needD top m0) {regs : Reg → Word} {es : L
   obtain ⟨hv, hlo, hhi, e0, e8⟩ := hI.read F.hae hH (fun _ h => h) hj
   have hlt := hI.2.2.2.1
   have hle := hI.2.2.1
-  have hal := hI.2.2.2.2.1
+  have hal := hI.al hj
   have wx0 : inWindow (ptr + BitVec.ofNat 64 (16 * j)) 8 = true := by rw [inWindow_iff, hv]; omega
   have ax0 : (ptr + BitVec.ofNat 64 (16 * j)).toNat % 8 = 0 := by rw [hv]; omega
   have hv8 : (ptr + BitVec.ofNat 64 (16 * j) + 8#64).toNat = ptr.toNat + 16 * j + 8 := by
@@ -352,16 +366,16 @@ theorem It.end_lt {es : List (Word × Word)} {bs : List Hole} {buf cap : Nat} {p
 
 /-- **An `IntoIter` at `a`, decoded**: its header's words and `It`. -/
 theorem dec {M : MachineState} {a : Word} {es : List (Word × Word)} {bs : List Hole}
-    (h : IntoIterEAtH M a es bs) : ∃ buf cap ptr, M.getMem a = BitVec.ofNat 64 buf ∧ buf ≠ 0 ∧
+    (h : IntoIterEAtH M a es bs) : ∃ buf cap ptr, M.getMem a = BitVec.ofNat 64 buf ∧ (es = [] ∨ buf ≠ 0) ∧
       M.getMem (a + 8#64) = ptr ∧ M.getMem (a + 16#64) = BitVec.ofNat 64 cap ∧
       M.getMem (a + 24#64) = ptr + BitVec.ofNat 64 (16 * es.length) ∧ It M es bs buf cap ptr := by
-  obtain ⟨buf, cap, ptr, e0, hb0, e8, e16, e24, hbuf, hlo, hhi, hlt, hal, hel⟩ := h
-  exact ⟨buf, cap, ptr, e0, hb0, e8, e16, e24, hbuf, hlo, hhi, hlt, hal, hel⟩
+  obtain ⟨buf, cap, ptr, e0, e8, e16, e24, hbuf, hlo, hhi, hlt, hne, hel⟩ := h
+  exact ⟨buf, cap, ptr, e0, hne.imp_right (·.1), e8, e16, e24, hbuf, hlo, hhi, hlt, hne.imp_right (·.2), hel⟩
 
 /-- **Half `b` at `a + 32`, decoded**, its header's words at `a + 32` to `a + 56` as the entry loads them. -/
 theorem dec32 {M : MachineState} {a : Word} {es : List (Word × Word)} {bs : List Hole}
     (h : IntoIterEAtH M (a + 32#64) es bs) : ∃ buf cap ptr, M.getMem (a + 32#64) = BitVec.ofNat 64 buf ∧
-      buf ≠ 0 ∧ M.getMem (a + 40#64) = ptr ∧ M.getMem (a + 48#64) = BitVec.ofNat 64 cap ∧
+      (es = [] ∨ buf ≠ 0) ∧ M.getMem (a + 40#64) = ptr ∧ M.getMem (a + 48#64) = BitVec.ofNat 64 cap ∧
       M.getMem (a + 56#64) = ptr + BitVec.ofNat 64 (16 * es.length) ∧ It M es bs buf cap ptr := by
   obtain ⟨buf, cap, ptr, e0, hb0, e8, e16, e24, hI⟩ := dec h
   rw [BitVec.add_assoc] at e8 e16 e24
@@ -388,9 +402,13 @@ theorem mid (F : Fx env p i L needD top m0) {regs : Reg → Word} {ys : Option (
     | none => exact hx _ _ ⟨rfl, k23, k24, k25, k26, k27, hkeep, hF, hS, hcode⟩ rfl rfl (hY.2 ▸ hH)
     | some es =>
       obtain ⟨buf, cap, ptr, e32, hb0, -, -, -, hI⟩ := dec32 hY
-      have := congrArg BitVec.toNat (e32.symm.trans hc)
-      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hI.buf_lt] at this
-      exact absurd this hb0
+      have h0 : buf = 0 := by
+        have := congrArg BitVec.toNat (e32.symm.trans hc)
+        rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hI.buf_lt] at this
+      subst h0
+      obtain rfl : es = [] := hb0.resolve_right (· rfl)
+      obtain rfl := hI.zero F.hae hH fun _ h => h
+      exact hx _ _ ⟨rfl, k23, k24, k25, k26, k27, hkeep, hF, hS, hcode⟩ rfl rfl hH
   · cases ys with
     | none => exact absurd hY.1 hc_1
     | some es =>

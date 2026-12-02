@@ -1,0 +1,2 @@
+python3 -I field_f2.py . ../../../out/genF.elf mle_e_table 300 9702
+mle_e_table 300  [('ok', 300), ('scaled_mul at site 2: ok', 242176)]

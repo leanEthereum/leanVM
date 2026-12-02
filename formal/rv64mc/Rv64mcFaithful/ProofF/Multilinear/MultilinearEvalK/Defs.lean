@@ -14,30 +14,25 @@
 
   ## Main definitions
 
-  * `SlotOk`, `ResultEAtH`, `MultilinearEvalKPost`, `MultilinearEvalKC`
+  * `SlotOk`, `MultilinearEvalKPost`, `MultilinearEvalKC` (the result's representation `ResultEAtH` is shared:
+    `Shared/Repr/Result.lean`)
 -/
 
 import Rv64mcFaithful.ProofF.BytecodeNew.Cut
 import Rv64mc.Model.Multilinear
 import Rv64mc.GenF.Layouts
+import Rv64mcFaithful.ProofF.Shared.Repr.Result
 
 namespace Rv64mc.ProofF.Multilinear.MultilinearEvalK
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.ProofF.BytecodeNew
+open Rv64mc.ProofF.Shared (ResultEAtH)
 
 /-- **The result's slot**: `GenF.Layouts.ResultE.byteSize` bytes at `a`, 8-aligned, writable by a callee whose stack
 pointer is `sp` (`DstOk`: in the heap or in the caller's stack), in a window. -/
 def SlotOk (env : EnvH) (sp a : Word) : Prop :=
   a.toNat % 8 = 0 ∧ DstOk env sp a GenF.Layouts.ResultE.byteSize ∧
     inWindow a GenF.Layouts.ResultE.byteSize = true
-
-/-- **A `Result<E, VerifierError>` at `a`** (`GenF.Layouts.ResultE`) for the Model's `Option E`: `Ok` (tag `0`) with
-the value's limbs, or the `Err` tag `1`. -/
-def ResultEAtH (m : MachineState) (a : Word) : Option E → Prop
-  | some v => m.getMem a = BitVec.ofNat 64 GenF.Layouts.ResultE.Ok.tag ∧
-      m.getMem (a + BitVec.ofNat 64 GenF.Layouts.ResultE.Ok.f0) = (Model.limbs v).1 ∧
-      m.getMem (a + BitVec.ofNat 64 (GenF.Layouts.ResultE.Ok.f0 + 8)) = (Model.limbs v).2
-  | none => m.getMem a = BitVec.ofNat 64 GenF.Layouts.ResultE.Err.tag
 
 /-- **`multilinear_eval::<K>`'s result**: `Model.multilinearEvalRust` over the two `K`s' `E` images and the point, at
 the slot `a0`. -/
