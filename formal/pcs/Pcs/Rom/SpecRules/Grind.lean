@@ -21,10 +21,10 @@ public import VCVio.OracleComp.Constructions.SampleableType
 # Grinds
 
 Every verifier message's round-by-round error, after the grind before it, is at most
-`εmsg = 2^-securityBits` (`SECURITY_BITS`, `crates/verifier/src/transcript.rs`): a message
-whose error is `N / |E|` grinds `grindingBits N` bits, and `grindingBits_discount` is the bound
-`2^-grindingBits N · N / |E| ≤ 2^-125` a phase's specification discharges at the boundary after
-that grind (`Spec.grindP`'s side condition, the follower's lead `N / |E|`).
+`εmsg = 2^-securityBits`: a message whose error is `N / |E|` grinds `grindingBits N` bits, and
+`grindingBits_discount` is the bound `2^-grindingBits N · N / |E| ≤ 2^-125` a phase's
+specification discharges at the boundary after that grind (`Spec.grindP`'s side condition, the
+follower's lead `N / |E|`).
 
 `q.StartsSample R`: `q` starts with a challenge, or returns at once a value satisfying `R`, what
 the follower of a program that may end on a grind must do (`Pcs.Whir.Sound.Moves`).

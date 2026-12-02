@@ -20,7 +20,6 @@ public import ArkLib.Data.Polynomial.UniversalHenselNumerator
 public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
 public import Mathlib.RingTheory.Polynomial.UniqueFactorization
 
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerTrivariate.lean
 section
 
 /-!
@@ -149,7 +148,6 @@ end Pcs.Whir.AffineCombiner
 
 end
 
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerYZDegree.lean
 section
 
 /-!
@@ -293,7 +291,6 @@ end Pcs.Whir.AffineCombiner
 
 end
 
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerReducedFactor.lean
 section
 
 /-!
@@ -481,7 +478,6 @@ end Pcs.Whir.AffineCombiner
 
 end
 
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerExcluded.lean
 section
 
 /-!
@@ -591,7 +587,6 @@ end Pcs.Whir.AffineCombiner
 
 end
 
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerFactorCount.lean
 section
 
 /-!
@@ -963,14 +958,12 @@ end Pcs.Whir.AffineCombiner
 
 end
 
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerFold.lean
 section
 
 /-!
 # An affine fold round
 
-Annex B of the leanVM specification
-(`doc/leanvm/body/b-polynomial-commitment-scheme.tex`), `lem:fold-list`, after [CWYZ26],
+Annex B, `lem:fold-list`, after [CWYZ26],
 Thm. 1.1 (Lemma 4.1). Fix an interleaved word with halves `f g : ρ → ι → F` (the lanes whose
 folded bit is `0` and `1`), a degree `1 ≤ d`, a threshold `A` with `(A - 1)² > n d`, and
 `L := jl n (A - 1) d`. The round's claim is `Λ₀ F + Λ₁ G = c` on pairs `(F, G)` of tuples, for
@@ -1238,7 +1231,6 @@ end Pcs.Whir.AffineCombiner
 
 end
 
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerPacking.lean
 section
 
 /-!
@@ -1427,7 +1419,6 @@ end Pcs.Whir.AffineCombiner
 
 end
 
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerInterpolation.lean
 section
 
 /-!
@@ -1787,13 +1778,12 @@ end Pcs.Whir.AffineCombiner
 
 end
 
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerMca.lean
 section
 
 /-!
 # Affine MCA and the fold round, assembled
 
-Annex B of the leanVM specification, `thm:mca-affine` and `lem:fold-list`, in
+Annex B, `thm:mca-affine` and `lem:fold-list`, in
 counting form, over a finite field `F` with `q = |F|`, a domain of `n` points, and words with any
 finite number of lanes.
 
@@ -1882,7 +1872,6 @@ end Pcs.Whir.AffineCombiner
 
 end
 
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerReduction.lean
 section
 
 /-!

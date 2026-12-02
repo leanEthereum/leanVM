@@ -1,6 +1,6 @@
 # The generic SNARK: a polynomial IOP and a polynomial commitment scheme compiled to a SNARK, with
 # its knowledge soundness and completeness in the random-permutation model; the PIOP building blocks
-# and the M3 model. leanVM is an instance (`zkvm`).
+# and the M3 model. `zkvm` instantiates it.
 name = "snark"
 version = "0.1.0"
 defaultTargets = ["SnarkStatement", "SnarkProofs"]

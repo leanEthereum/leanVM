@@ -33,10 +33,6 @@ point (`Snark.Bridges.ToArkLib.GrandProduct`).
   vanishes at the point's low coordinates). Soundness is `Snark.Piop.gkrReduction_sound`
   (`Snark/Piop/GkrSound.lean`), completeness `Snark.Piop.gkrReduction_complete`
   (`Snark/Piop/GkrComplete.lean`).
-
-The deployed verifier's walk (`verify_gkr_grand_products`, `crates/verifier/src/bus.rs`;
-`LeanVM.Protocol.Verifier.verifyGkrGrandProducts`) is this walk at `n = 3` after reading the push
-and pull trees' shared root and the count tree's root.
 -/
 
 namespace Snark.Piop

@@ -16,8 +16,7 @@ public import Iop.Verifier.EqKernel
 /-!
 # The equality kernel
 
-A verifier program (leanVM's: `crates/verifier/src/multilinear.rs` at
-leanVM `40f877dc`) weighs the bus's tuple slots by `eq_kernel(alphas)` (`eqKernel`), built one
+A verifier program weighs the bus's tuple slots by `eq_kernel(alphas)` (`eqKernel`), built one
 coordinate at a time, the first coordinate the lowest bit; the oracle protocol weighs them by
 CompPoly's `lagrangeBasis` (`fingerprintWeights`).
 

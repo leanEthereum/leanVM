@@ -3,7 +3,7 @@
 
   The compiled verifier with Keccak-256 a call of its own, beside the permutation: the run, the
   seed and the verifier with a hash `H` (`Snark.Sponge.WithHash` adds the honest prover and the
-  experiments). Imported by the executables (`leanvm-verify`) without the proofs.
+  experiments). Imported by the executables without the proofs.
 -/
 
 module
@@ -19,8 +19,8 @@ public import Iop.Statement.Verifier.Program
 
 Each definition here is the statement's with a hash `H : Bytes → m Digest256` beside the permutation
 `F`, where the statement hashes with `keccak256With F`: the compiled verifier (`runWithHash`,
-`runProofWithHash`) and its openings. leanVM's verifiers and seed with the hash
-(`verifyWithHash`, `verifyDeferredWithHash`, `seedWithHash`) are in leanVM's project.
+`runProofWithHash`) and its openings. An instance's verifiers and seed with the hash are in its
+own project.
 -/
 
 open Iop Common.Transcript Common
@@ -36,7 +36,7 @@ section Run
 variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
 
 /-- Climb a Merkle path from `node` at position `q`: at each level the position's low bit says
-whether `node` is the left child (`MerklePath::root`, `crates/verifier/src/merkle.rs`). -/
+whether `node` is the left child. -/
 def climbWithHash : Digest256 → ℕ → List Digest256 → m Digest256
   | node, _, [] => pure node
   | node, q, s :: ss => do
@@ -44,8 +44,7 @@ def climbWithHash : Digest256 → ℕ → List Digest256 → m Digest256
       else H (digestBytes s ++ digestBytes node)
     climbWithHash parent (q / 2) ss
 
-/-- Check one opening against a root of the given shape at position `q`
-(`crates/verifier/src/transcript.rs`). -/
+/-- Check one opening against a root of the given shape at position `q`. -/
 def openOneWithHash (root : Digest256) (height width q : ℕ) (o : Opening) : m Bool :=
   if o.leaf.length = width ∧ o.path.length = height then do
     let leafDigest ← H (o.leaf.flatMap K.toBytes)
@@ -65,8 +64,8 @@ def openAllWithHash (root : Digest256) (height width : ℕ) :
       pure (rest.map fun r ↦ (o.leaf :: r.1, r.2))
     else pure none
 
-/-- Open one phase of a commitment of the given shape at `positions` (`Transcript::merkle`,
-`crates/verifier/src/transcript.rs`): reject unless every leaf is `width` words and every
+/-- Open one phase of a commitment of the given shape at `positions` (the statement's
+`openPhase`): reject unless every leaf is `width` words and every
 path `height` siblings, then unless the phase's positions are `positions`, in order, then unless
 each path climbs to `root`, in order. The leaves. -/
 def openPhaseWithHash (root : Digest256) (height width : ℕ) (positions : List ℕ)

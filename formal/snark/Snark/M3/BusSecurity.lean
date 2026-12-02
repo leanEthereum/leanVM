@@ -19,7 +19,7 @@ reaches `Seam.bus` only through a bad challenge. The verifier program's doom rea
 (`Snark.M3.Generic.TablePhase`):
 
 * **The challenges `(α, β)`** (`challenge_card_le`), at `2^{μ_bus}/|E|` (Theorem 5.1 and
-  Proposition `prop:pad`, `doc/leanvm/body/08-end-to-end-protocol.tex` at leanVM `3a37fb6e1`).
+  Proposition `prop:pad`).
   The state after them is `afterChallenge`: the push and pull products agree at `(α, β)`, the
   count product is nonzero, every constraint vanishes, and the public lines and the auxiliary
   predicate hold. It asks the products to agree, not the multisets, since a collision of the
@@ -33,8 +33,7 @@ reaches `Seam.bus` only through a bad challenge. The verifier program's doom rea
 * **The roots** (`roots_reflect`), at no error: a root that passes the check `R_c ≠ 0` and is
   the product of its leaves makes the count product nonzero, and one root for push and pull makes
   their products agree. This is where the check is load-bearing: a zero count is otherwise
-  balanced on the bus (§6.2, `06-bus-interactions.tex`; the deployed verifier's check is
-  `crates/verifier/src/bus.rs`).
+  balanced on the bus (§6.2).
 * **The boundary values** (`values_reflect`), at no error: the claims of `Seam.bus` force the
   values sent to be the boundary columns' extensions, and then the forms sum to the totals
   exactly when the leaf claims hold (`sum_forms_eq_total_iff`); the zerocheck clause gives the

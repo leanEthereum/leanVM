@@ -52,8 +52,9 @@ It is at least `1` on a log from which the prover's proof is rejected (`one_le_p
 permutation query keeps a position's term a martingale (a nonce fails with probability exactly
 `missK bits`, `avg_missK_eq`), and a position new to the log starts with its first nonce, its
 term averaging to `missK bits ^ fuel` (`powPot_stepF`); hash queries change nothing. The
-potential engine of `LeanVM.Protocol.ToVCVio.Rom` turns this into the bound. No collision term
-is needed: a position's term counts the nonce inputs in the log, whoever queried them.
+potential engine of `Snark.Bridges.ToVCVio.Rom.LoggedOracle` turns this into the bound. No
+collision term is needed: a position's term counts the nonce inputs in the log, whoever queried
+them.
 
 So the bound holds with any computation in front (`prEvent_romExperiment_le_powPot`): an
 adversary `A`, then a computation `V` on its output, of `Q` queries together, where every log on

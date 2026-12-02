@@ -1,7 +1,7 @@
 /-
   Pcs.Prover.Ntt
 
-  The additive NTT computes the encoder of leanVM's binary Reed-Solomon code: the executable
+  The additive NTT computes the encoder of the binary Reed-Solomon code: the executable
   committed words are the specification's, at every position.
 -/
 

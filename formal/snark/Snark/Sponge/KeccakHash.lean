@@ -31,8 +31,7 @@ open Common.Parameters Common Common.KeccakHash
 
 namespace KeccakHash
 
-/-- The digest of a Merkle node (`hash_pair`, `crates/verifier/src/merkle.rs`): Keccak-256 of
-the 64 bytes of its two children, left first. -/
+/-- The digest of a Merkle node: Keccak-256 of the 64 bytes of its two children, left first. -/
 def hashPair (left right : Digest256) : Digest256 := keccak256 (digestBytes left ++ digestBytes right)
 
 /-! ## Bytes -/

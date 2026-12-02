@@ -38,7 +38,7 @@ that where the compiled verifier returns in doom the history is the whole run: t
 opening starts is the one where `openingClaims` returned (`ret_prefix_unique`).
 
 The multiaffine weights (`isMultiaffine_eqEval_any`, `isMultiaffine_of_multilinear`) are shared
-with leanVM's soundness assembly.
+with an instance's soundness assembly.
 -/
 
 open Iop

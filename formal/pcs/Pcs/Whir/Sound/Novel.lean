@@ -11,7 +11,6 @@ import Common.FieldBits
 import Iop.ToMathlib.List
 import Pcs.ToMathlib.Nat
 
--- LeanVM/Protocol/Whir/Sound/Escape.lean
 open Iop
 
 section
@@ -19,9 +18,9 @@ section
 /-!
 # Escapes at the level interface
 
-Annex B (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`), proof of Theorem `thm:rbr`, "The
-level interface", "OOD points", "Query message", "Batching challenge", for the deployed order of
-messages (`verify_whir`, `crates/verifier/src/whir.rs`): the next oracle `Q'` and the
+Annex B, proof of Theorem `thm:rbr`, "The level interface", "OOD points", "Query message",
+"Batching challenge", for the deployed order of messages (`verifyWhir`): the next oracle `Q'` and
+the
 folded lane's high part, a grind, the out-of-domain point `z` and answer `y`, a grind, the queries
 and `λ`, the openings. The level's claims are glued with powers of `λ`: the running claim with
 `λ⁰`, the out-of-domain claim with `λ`, the `t` consistency claims with `λ^(2+q)`.
@@ -354,8 +353,7 @@ section
 /-!
 # The novel basis in the verifier
 
-`novel_basis` and `novel_eval` (`crates/verifier/src/whir.rs`,
-`Pcs.Verifier.novelBasis`, `novelEval`) evaluate a polynomial given by its
+`Pcs.Verifier.novelBasis` and `novelEval` evaluate a polynomial given by its
 novel-basis coefficients at a domain point from the values `Ŵ_i(x)` (`subspaceAt`):
 
 * `novel_add_two_pow`: `X_(c + 2^k) = X_c Ŵ_k` for `c < 2^k`;

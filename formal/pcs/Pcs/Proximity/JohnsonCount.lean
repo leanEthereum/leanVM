@@ -13,9 +13,8 @@ public import Mathlib.Tactic
 /-!
 # The Johnson count
 
-Annex B of the leanVM specification (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`),
-`thm:johnson-general`, and [CWYZ26], Lemma 3.2, in the integer form the Rust analysis
-evaluates (`crates/verifier/tests/whir_table/affine_mca.rs`, `johnson_list(n, a, r)`):
+Annex B, `thm:johnson-general`, and [CWYZ26], Lemma 3.2, in the integer form the deployed
+parameters are checked with:
 
 * `jl n a r = ⌊n (a - r) / (a² - n r)⌋`;
 * `card_le_jl`: a family of sets of at least `a` points of an `n`-set, meeting pairwise in at most

@@ -15,10 +15,9 @@ import ToMathlib.Algebra.MvPolynomial.SchwartzZippel
 /-!
 # Out-of-domain separation
 
-Annex B of the leanVM specification (leanVM `127510d1`,
-`doc/leanvm/body/b-polynomial-commitment-scheme.tex`), `lem:ood`, in count form, for CompPoly's
-hypercube tables `CMlPolynomialEval F κ` and their multilinear extension `evalMle`, evaluated at
-points `z : Vector F κ`.
+Annex B of the specification, `lem:ood`, in count form, for CompPoly's hypercube tables
+`CMlPolynomialEval F κ` and their multilinear extension `evalMle`, evaluated at points
+`z : Vector F κ`.
 
 * `card_evalMle_eq_le`: the Schwartz-Zippel count for multilinear extensions. Two distinct
   tables on `κ` variables have the same extension at at most `κ |F|^(κ-1)` points: the

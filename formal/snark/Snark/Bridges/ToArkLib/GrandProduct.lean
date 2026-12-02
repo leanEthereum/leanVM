@@ -42,9 +42,8 @@ condition on the public data and the oracles, carried unchanged from the input r
 output relation, which no challenge can make true. The oracles pass through untouched, and there
 is no witness.
 
-Written from the mathematics of the product-tree argument. The deployed verifier draws each
-layer's combiner at the start of the layer, as here (`verify_gkr_grand_products`,
-`crates/verifier/src/bus.rs` at leanVM `40f877dc`).
+Written from the mathematics of the product-tree argument. The verifier draws each layer's
+combiner at the start of the layer.
 
 ## Relation to ArkLib pull request 818
 

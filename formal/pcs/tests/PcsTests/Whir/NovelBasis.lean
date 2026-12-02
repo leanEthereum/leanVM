@@ -19,9 +19,9 @@ Compiled checks (`#guard`) at `κ = 3`, `R = 1` (a 16-point domain):
 * `K`-valued messages give `K`-valued words;
 * `inducedWeight` against the naive `Σ_q w_q Σ_u W_{x_q}(u)·eq(p, u)`, its `none` branch, and the
   column weight's evaluator against CompPoly's `evalMle` and `Weight.pair`;
-* constants of the verifier (`crates/verifier/src/whir.rs`'s
-  `subspace_roots` and `induced_weight`, `field.rs`'s `powers`): `subspace_roots(3)`
-  and `subspace_roots(4)`, and `induced_weight(3, [0, 1, 5, 13], powers(E(2, 3), 4), p)` at
+* constants of the deployed verifier's `subspace_roots` and `induced_weight`, with its `powers`:
+  `subspace_roots(3)` and `subspace_roots(4)`, and
+  `induced_weight(3, [0, 1, 5, 13], powers(E(2, 3), 4), p)` at
   `p = [E(5, 7), E(0x1234, 0), E(3, 1)]`.
 -/
 

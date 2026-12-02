@@ -16,7 +16,6 @@ public import ArkLib.Data.Polynomial.UniversalHenselNumerator
 public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
 public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
 
--- LeanVM/Protocol/Whir/Params/Check.lean
 open Iop Common.Parameters
 
 section

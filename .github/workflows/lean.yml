@@ -55,7 +55,8 @@ jobs:
       # Mathlib, VCVio, CompPoly, `fast_fields` and statements, nothing of the proofs, and `import all` only of the
       # guest's generated data (`Guest.Statement.Data`), read from each file's header (`layering-scan.py`).
       # `fast_fields` imports only Mathlib, CompPoly and itself; an indented import line counts too. The generic
-      # layers (`common`, `cost`, `iop`, `pcs`, `snark`) name none of the instance (`LeanVM`) (`layering-scan.py`).
+      # layers (`common`, `cost`, `iop`, `pcs`, `snark`) name none of the instance (`leanVM`, `leanISA`, its verifier's
+      # and documents' paths), comments included (`layering-scan.py`).
       - name: Keep each project to the projects it requires, the statements apart from the proofs, and the generic layers generic
         run: |
           python3 -I formal/tools/layering-scan.py formal

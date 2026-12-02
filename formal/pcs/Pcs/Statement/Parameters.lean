@@ -6,10 +6,9 @@ public import Common.Statement.Grinding
 /-!
 # The polynomial commitment scheme's constants
 
-The WHIR parameters and the stacked claims' cap, as the
-leanVM verifier and the scheme (`Pcs/Statement/Whir.lean`,
-`Pcs/Statement/Scheme.lean`) read them. A test outside `formal/` reads `queryTable` and these
-constants from this file by path.
+The WHIR parameters and the stacked claims' cap, as the verifier and the scheme
+(`Pcs/Statement/Whir.lean`, `Pcs/Statement/Scheme.lean`) read them. A test outside `formal/`
+reads `queryTable` and these constants from this file by path.
 -/
 
 @[expose] public section
@@ -19,7 +18,7 @@ constants from this file by path.
 
 The deployed WHIR parameters: the ladder geometry (`ladderShape`) and the query counts
 (`queryTable`). The specification describes the protocol these parameters instantiate (Annex B,
-`fig:protocol`, `doc/leanvm/body/b-polynomial-commitment-scheme.tex`) and gives no numbers.
+`fig:protocol`) and gives no numbers.
 
 An opening of a stack of `2^μ` elements of `K` at rate `2^-R` runs a *ladder* of levels
 (`ladderShape`): each level folds some variables, opens `queries` positions and, but for the last,

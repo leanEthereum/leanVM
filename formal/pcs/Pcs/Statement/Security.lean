@@ -6,9 +6,9 @@ public import Mathlib.Basic.ENNReal.Operations
 /-!
 # The round-by-round error
 
-The error every verifier message of leanVM's protocol is held to after its grind, the security
+The error every verifier message of the protocol is held to after its grind, the security
 target `securityBits` as a probability: the bound the round-by-round specifications
-(`Iop.Statement.Verifier.RoundByRound`) of the scheme and of leanVM's verifier are stated with.
+(`Iop.Statement.Verifier.RoundByRound`) of the scheme and of its verifiers are stated with.
 -/
 
 open Common.Grinding

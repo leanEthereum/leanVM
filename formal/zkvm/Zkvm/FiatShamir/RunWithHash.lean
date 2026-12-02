@@ -8,6 +8,9 @@ public import Zkvm.Statement.Verifier.Lib
 
 leanVM's seeding (`fiatShamirIvWithHash`, `seedWithHash`) and verifiers (`verifyWithHash`,
 `verifyDeferredWithHash`) over the generic interpreter of `Snark/Sponge/RunWithHash.lean`.
+Its Merkle checks are the Rust verifier's: `Snark.climbWithHash` is `MerklePath::root`
+(`crates/verifier/src/merkle.rs`), and `Snark.openOneWithHash` and `Snark.openPhaseWithHash` are
+`Transcript::merkle` (`crates/verifier/src/transcript.rs`).
 -/
 
 @[expose] public section

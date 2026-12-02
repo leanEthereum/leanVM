@@ -39,8 +39,8 @@ namespace Common.Rpm
 open Common Common.KeccakHash
 
 /-- The 200 bytes of a Keccak state, as `common` splits them (32 digest bytes, 104 more bytes
-of the rate, 64 bytes of capacity): byte `8i + k` is byte `k` of lane `i`, little-endian
-(`keccak_hash`'s `u64::from_le_bytes`, `crates/verifier/src/hash.rs`). -/
+of the rate, 64 bytes of capacity): byte `8i + k` is byte `k` of lane `i`, little-endian, as
+Keccak reads its lanes from bytes. -/
 def KState.toRpm (s : KeccakState) : Common.KState :=
   Common.KState.ofBytes (s.toList.flatMap wordBytes)
 

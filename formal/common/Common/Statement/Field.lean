@@ -11,8 +11,8 @@ public import Common.Statement.Lemmas.FieldModulus
 /-!
 # The fields
 
-`K = GF(2^64)`, `E = GF(2^128)` and the generator `g` of leanVM (specification §2,
-`doc/leanvm/body/02-vm-specification.tex`), on CompPoly's computable carriers:
+`K = GF(2^64)`, `E = GF(2^128)` and the generator `g` (specification §2), on CompPoly's
+computable carriers:
 
 ```text
 K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)      CompPoly's BF64

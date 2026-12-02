@@ -3,7 +3,6 @@ module
 public import Snark.Rom.Potential
 public import Snark.Rom.History
 
--- LeanVM/Protocol/Compile/Rom/Known.lean
 open Iop Common.Transcript Common
 
 section

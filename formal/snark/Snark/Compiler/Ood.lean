@@ -19,7 +19,7 @@ public import ArkLib.Data.CodingTheory.ReedSolomon
 /-!
 # The root's OOD binding
 
-`oodSample bits μ` (the compiler's; leanVM's `readOod`, `crates/verifier/src/lib.rs`, Annex B, the
+`oodSample bits μ` (the compiler's, as `Pcs.Verifier.readOod` reads the stack's; Annex B, the
 Commit step) grinds `bits` bits, draws `z₀ ∈ E^μ`, reads `y₀` and returns the claim
 `(eq(z₀, ·), y₀)` (`oodClaim`), which joins the opening's claims last. Annex B: "The commitment's
 list is `Lst(f^(0); a_0, d_0)`, of size at most `L_0`. Its members' multilinears are pairwise

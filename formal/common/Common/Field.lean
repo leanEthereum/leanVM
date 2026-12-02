@@ -16,8 +16,7 @@ import Mathlib.Tactic.LinearCombination
 /-!
 # The fields `K` and `E`
 
-The moduli and the limb order are transcribed from specification §2,
-`doc/leanvm/body/02-vm-specification.tex`; `K` is CompPoly's `BF64`
+The moduli and the limb order are transcribed from specification §2; `K` is CompPoly's `BF64`
 and `E` CompPoly's extension framework at `Common.Statement.Field`'s parameters `eParams`:
 
 ```text
@@ -55,7 +54,8 @@ through compiled evaluation (`#guard` under `meta import`).
 
 ## Clean's field interface
 
-Clean's `FiniteField K` (`instFiniteFieldK`) is in a separate module of leanVM's project, keeping the field carrier independent of that interface for the Semantics layer.
+Clean's `FiniteField K` (`instFiniteFieldK`) is in a separate module, keeping the field carrier
+independent of that interface for the Semantics layer.
 -/
 
 namespace Common.Parameters

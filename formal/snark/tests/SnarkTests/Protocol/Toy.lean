@@ -23,8 +23,7 @@ on every row, slot 0 its constant domain separator, and one boundary block pulls
 `(0, [1, 1], 0, …)`, the known column `[1, 1]` in slot 1, so the bus balances exactly when
 column 0 is `[1, 1]` in some order; column 1 is a count column; there is no Keccak region and no derived column;
 the degree bound is 2.
-`Holds` on it is decided by evaluation, and each of its clauses can be made to fail alone
-(leanVM's project tests it).
+`Holds` on it is decided by evaluation, and each of its clauses can be made to fail alone.
 -/
 
 namespace SnarkTests.Toy

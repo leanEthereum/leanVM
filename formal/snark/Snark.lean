@@ -52,7 +52,7 @@ with no hypothesis, the compiled IOP and the BCS argument of the theorem chain (
   adversary of `Q` calls of its own and at most `k` pairs
   (`Snark.Argument.BatchKnowledgeSound.le_of_pairs`).
 
-leanVM is an instance. The two-oracle random-oracle model the proofs pass
+The two-oracle random-oracle model the proofs pass
 through (`Snark/Compiler/Bcs/Rom.lean`:
 `Snark.Argument.romKnowledgeSound`) is a proof step: its theorems are not pinned
 here. The build fails if the axiom footprint ever grows beyond Lean's three standard axioms.

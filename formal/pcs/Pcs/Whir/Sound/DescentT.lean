@@ -8,7 +8,6 @@ public import Pcs.Statement.Prover.Ntt
 import Iop.ToMathlib.Finset
 import Pcs.ToMathlib.Array
 
--- LeanVM/Protocol/Whir/Sound/NewtonDecoder.lean
 section
 
 /-!
@@ -140,7 +139,6 @@ end Pcs.Whir.Sound
 
 end
 
--- LeanVM/Protocol/Whir/Sound/NewtonV.lean
 section
 
 /-!
@@ -217,7 +215,6 @@ end Pcs.Whir.Sound
 
 end
 
--- LeanVM/Protocol/Whir/Sound/DescentA.lean
 section
 
 /-!

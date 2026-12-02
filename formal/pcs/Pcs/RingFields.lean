@@ -1,7 +1,7 @@
 /-
   Pcs.RingFields
 
-  The facts about leanVM's fields that ring switching rests on: a word of `K` is its bits packed
+  The facts about the fields that ring switching rests on: a word of `K` is its bits packed
   by the powers of `x`, the Frobenius periods, the injectivity of ring switching over
   `E = K[y]/(y^2 + x·y + 1)`, and the count of the challenges at which the drawn map misses a
   wrong claim.
@@ -18,8 +18,7 @@ import Mathlib.LinearAlgebra.Vandermonde
 /-!
 # Field facts for ring switching
 
-Ring switching (`doc/leanvm/body/a-ring-switching.tex`, §A.3 and §A.4;
-`crates/verifier/src/ring_switch.rs`) packs the `64` bit slices of `q_keccak` by
+Ring switching (Annex A, §A.3 and §A.4) packs the `64` bit slices of `q_keccak` by
 the powers of `x = g` and draws a random `F_2`-linear map `Φ` of support `{0, …, 63}`. Its
 soundness rests on facts about `K = GF(2^64)` and `E = K[y]/(y^2 + x·y + 1)`
 (`Common.FieldBits`):

@@ -15,10 +15,10 @@ public import Iop.Interface.ClaimReduction.Comp
 /-!
 # The stacked M3 as a linear Σ-IOP
 
-The M3 core (`core W lay`) returns claims on the instance's columns, some of them on columns derived from the stack rather than committed (leanVM's `KECCAK` output lanes). `stacked W lay derived close liftY lift : LinearSigmaIop Unit` is the core, then:
+The M3 core (`core W lay`) returns claims on the instance's columns, some of them on columns derived from the stack rather than committed. `stacked W lay derived close liftY lift : LinearSigmaIop Unit` is the core, then:
 
-* `derived`, the derived columns' reduction: from the core's claims to a statement `X` of its own, beside the claims left on committed columns (leanVM: the Keccak reduction, its point and slices);
-* `close`, carried beside the claims left (`ClaimReduction.frame`): from `X` to a statement `Y` the stack's claims read (leanVM: ring switching on `q_keccak`'s words);
+* `derived`, the derived columns' reduction: from the core's claims to a statement `X` of its own, beside the claims left on committed columns;
+* `close`, carried beside the claims left (`ClaimReduction.frame`): from `X` to a statement `Y` the stack's claims read;
 * stacking beside it (`Snark.Piop.stackBeside`): `Y`'s stack claims (`liftY`), then each claim left lifted (`lift`).
 
 `stacked_sound`: in every context, from the stacks whose instance read (`toO`) holds to the stack claims. The core is sound from `core_sound`'s data to `derived`'s input relation `Mid`; `derived` from `Mid` to `close`'s input relation read off the stack (`π`) beside the lifted claims; `close` on its own oracle, pulled back to the stack along `π` (`Sound.comap`) and carried beside the claims (`Sound.frame`); `Y`'s true stack claims give `close`'s output relation. The pieces meet by `Sound.comp`: lead the core's, every later round within `εmax`, the follower's allowance `close`'s.

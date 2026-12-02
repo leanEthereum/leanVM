@@ -15,10 +15,9 @@ public import Snark.Compiler.Ood
 /-!
 # The verifier's arithmetic as multilinear algebra
 
-A verifier program (leanVM's: `crates/verifier/src/multilinear.rs` at leanVM
-`40f877dc`) computes with lists of `E`; the oracle
-protocol computes with CompPoly's tables `CMlPolynomialEval` and their extension `evalMle`. This
-module proves the two agree where the verifier calls them:
+A verifier program computes with lists of `E`; the oracle protocol computes with CompPoly's
+tables `CMlPolynomialEval` and their extension `evalMle`. This module proves the two agree where
+the verifier calls them:
 
 * `multilinearEval_eq_evalMle`: `multilinear_eval(mle, point)` is `evalMle` of the table at the
   point, the first coordinate the lowest bit (both fold adjacent entries first);

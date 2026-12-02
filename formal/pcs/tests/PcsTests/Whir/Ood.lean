@@ -5,7 +5,6 @@ import Pcs.Proximity.Johnson
 import Pcs.Proximity.JohnsonCount
 import Iop.Proximity.Ood
 
--- tests/LeanVMTests/Protocol/Whir/Counting.lean
 section
 
 /-!
@@ -75,7 +74,6 @@ end PcsTests.Whir
 
 end
 
--- tests/LeanVMTests/Protocol/Whir/Interleaved.lean
 section
 
 /-!
@@ -153,7 +151,6 @@ end PcsTests.Whir
 
 end
 
--- tests/LeanVMTests/Protocol/Whir/Johnson.lean
 section
 
 /-!

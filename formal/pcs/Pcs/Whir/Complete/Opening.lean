@@ -1,7 +1,7 @@
 /-
   Pcs.Whir.Complete.Opening
 
-  The honest prover of leanVM's WHIR opening, the statement's own (`openingFast`'s levels on the
+  The honest prover of the WHIR opening, the statement's own (`openingFast`'s levels on the
   stack's and the claims' tables), the commitment it opens, and the completeness of the stacked
   opening as the simulation `OpeningComplete`.
 -/
@@ -24,8 +24,8 @@ import Pcs.Parameters.Whir
 /-!
 # Completeness of the WHIR opening
 
-The verifier is `Pcs.Verifier.verifyStackedOpening` / `verifyWhir`
-(`crates/verifier/src/lib.rs`, `whir.rs`), with the commitment `commitStack`.
+The verifier is `Pcs.Verifier.verifyStackedOpening` / `verifyWhir`, with the commitment
+`commitStack`.
 The honest prover is the statement's (`Pcs.Prover.levelsA`, `Pcs/Statement/Prover/Whir.lean`) run
 on the stack's table and the batched claims' weight table in the WHIR variable order
 (`stackTable`, `basisTable`): the affine fold rounds on novel-basis coefficient tables, the next

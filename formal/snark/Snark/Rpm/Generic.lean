@@ -3,7 +3,7 @@
 
   The transfer from the random-permutation model to the two-oracle random-oracle model for any
   adversary querying `π` and `π⁻¹`, followed by any computation over the verifier's calls that
-  follows the duplex discipline: the step of leanVM's completeness proof, for any verifier.
+  follows the duplex discipline: the step of the argument's completeness proof, for any verifier.
 -/
 
 module

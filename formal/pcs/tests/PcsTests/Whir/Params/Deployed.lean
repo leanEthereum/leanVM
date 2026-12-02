@@ -15,7 +15,7 @@ import Pcs.Whir.Params.Opening
 * **Queries.** Level 0 of `(16, 1)` passes its checks, and with one query fewer, as at `(30, 4)`,
   its query row fails: the Rust's query counts are the smallest that pass.
 * **Use.** The deployed opening satisfies the statement's contract (`stackedOpeningSound_holds`);
-  that `openingIface D` fills leanVM's soundness assembly's interface is tested in leanVM's project.
+  that `openingIface D` fills the end-to-end soundness assembly's interface is tested in `zkvm`.
 -/
 
 namespace PcsTests.Whir.Params

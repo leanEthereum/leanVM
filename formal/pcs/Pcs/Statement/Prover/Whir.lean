@@ -19,8 +19,8 @@ weight by the same `α`. A level's word is the additive NTT of the folded lane's
 (`levelWordFast`), its query table the queries' tensor products `∏_c (1, Ŵ_c(x_q))` summed
 (`queryTableA`). The prover's messages do not depend on the running claim, which it does not track.
 `openingByWeights` is the opening on stack claims given by their weights (`weightTableA`), the
-scheme's honest opener in its completeness (`Pcs/Statement/Scheme.lean`); leanVM's prover opens its
-claims by their descriptions.
+scheme's honest opener in its completeness (`Pcs/Statement/Scheme.lean`); the end-to-end prover
+opens its claims by their descriptions.
 -/
 @[expose] public section
 

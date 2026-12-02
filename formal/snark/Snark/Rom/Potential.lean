@@ -2,7 +2,6 @@ module
 
 public import Snark.Rom.Extract
 
--- LeanVM/Protocol/Compile/Rom/Decode.lean
 open Iop Common.Transcript Common
 
 section

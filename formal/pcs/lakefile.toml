@@ -1,8 +1,8 @@
-# The polynomial commitment scheme leanVM's verifier opens: the stacked WHIR opening with ring
+# The polynomial commitment scheme the verifier opens: the stacked WHIR opening with ring
 # switching, its completeness and its round-by-round knowledge soundness by list decoding, stated in
 # `iop`'s round-by-round language, and stacked WHIR as `iop`'s polynomial commitment interface. It
-# requires neither `isa`, `snark` nor `zkvm`: leanVM's PIOP and the end-to-end proof (`zkvm`) are
-# built on it.
+# requires neither `isa`, `snark` nor `zkvm`: the PIOP and the end-to-end proof (`zkvm`) are built
+# on it.
 name = "pcs"
 version = "0.1.0"
 defaultTargets = ["PcsStatement", "PcsProofs"]

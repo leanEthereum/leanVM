@@ -8,7 +8,7 @@ Copyright (c) 2026 Leanth Contributors. All rights reserved.
 -/
 
 /-
-  LeanVM.Protocol.ToCompPoly.AmbientStacking
+  Iop.Bridges.ToCompPoly.AmbientStacking
 
   The multilinear extension of an aligned stack at an arbitrary point, for any pad. Candidate
   for CompPoly.

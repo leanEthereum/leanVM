@@ -51,8 +51,7 @@ open Iop.Prover (Commits Follows interact_of_follows)
 
 /-! ## Cube points and extensions -/
 
-/-- The equality weight of two cube points is the indicator of their equality. (Under the
-namespace leanVM's stack readings cite it by.) -/
+/-- The equality weight of two cube points is the indicator of their equality. -/
 theorem eqEval_boolPoint_boolPoint :
     ∀ (m i j : ℕ), i < 2 ^ m → j < 2 ^ m →
     eqEval (boolPoint m i) (boolPoint m j) = if i = j then 1 else 0

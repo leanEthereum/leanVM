@@ -34,7 +34,7 @@ noncomputable def committedWord (answers : Bytes → Option Digest256) (root : D
 
 open Classical in
 /-- The byte strings `answers` answers, when they are finitely many (a classical enumeration);
-`[]` otherwise. The keys the random-oracle model's extractor is given (`LeanVM.extractor`). -/
+`[]` otherwise. The keys the random-oracle model's extractor is given (`Snark.cutExtractRom`). -/
 noncomputable def supportKeys (answers : Bytes → Option Digest256) : List Bytes :=
   if h : {x | answers x ≠ none}.Finite then h.toFinset.toList else []
 

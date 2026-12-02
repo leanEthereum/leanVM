@@ -1,9 +1,9 @@
 /-
   Snark.Piop.Field
 
-  The instances that make leanVM's fields usable by ArkLib's oracle-reduction framework: uniform
-  sampling of challenges in `E`, the inner-product oracle on a committed column, and the trivial
-  interface on scalar messages.
+  The instances that make the proof system's fields usable by ArkLib's oracle-reduction
+  framework: uniform sampling of challenges in `E`, the inner-product oracle on a committed
+  column, and the trivial interface on scalar messages.
 -/
 
 module
@@ -18,7 +18,7 @@ public import VCVio.OracleComp.Constructions.SampleableType
 /-!
 # Fields for the proof system
 
-leanVM's columns take values in `K` and its challenges in `E`, the quadratic extension of `K`
+Columns take values in `K` and challenges in `E`, the quadratic extension of `K`
 (`Common.Field`). Two things are supplied (`card_E`, `Fintype.card E = 2^128`, is
 `Common.Field`'s).
 
@@ -30,13 +30,12 @@ leanVM's columns take values in `K` and its challenges in `E`, the quadratic ext
   `KoalaBear.Ext6.sampleableType`.
 * `innerProductOracle`: the interface of the one committed oracle, the stack, on `Column n`,
   the value table of a `K`-multilinear on `n` variables. A query is a weight `W : Weight E n`
-  (specification Definition 3.13, `def:ipcs`, `doc/leanvm/body/03-proving-primitives.tex`
-  at `127510d14c98ade4e8a97646c44fa7f1ff5e752d`): a table over the cube with an evaluator of its
+  (specification Definition 3.13, `def:ipcs`): a table over the cube with an evaluator of its
   extension the verifier can run. The answer is `⟨W, q⟩ = Σ_x W(x)·q(x)` in `E`. An evaluation
   `q̃(p)` at a point `p ∈ E^n` is the answer to the equality kernel `eqWeight p`
   (`answer_eqWeight`).
 The scalars and coefficient lists a phase sends need no interface of their own: a one-message
-schedule (`LeanVM.Protocol.ToArkLib.Schedule`) reads its message whole.
+round reads its message whole.
 
 ## Wrong readings excluded
 

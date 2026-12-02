@@ -7,7 +7,7 @@ Copyright (c) 2026 Leanth Contributors. All rights reserved.
 -/
 
 /-
-  LeanVM.Protocol.ToCompPoly.PowerBatching
+  Iop.Bridges.ToCompPoly.PowerBatching
 
   Power batching of weighted claims, with exponents starting at zero.
 -/

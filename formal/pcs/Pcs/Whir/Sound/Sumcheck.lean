@@ -20,11 +20,10 @@ public import VCVio.OracleComp.Constructions.SampleableType
 /-!
 # Weighted claims and the sumcheck step
 
-The deployed verifier (`Pcs.Verifier.verifyWhir`, a transcription of
-`verify_whir`, `crates/verifier/src/whir.rs` at leanVM `40f877dc`) holds its weights as
-functions `List E → E`, evaluated at points of the remaining variables (`GluedClaim.weightAt`,
+The deployed verifier (`Pcs.Verifier.verifyWhir`) holds its weights as functions `List E → E`,
+evaluated at points of the remaining variables (`GluedClaim.weightAt`,
 `evaluate_basis`), and its running claim as a value. This module gives these the meaning of Annex B
-(`doc/leanvm/body/b-polynomial-commitment-scheme.tex`, Theorem `thm:rbr`):
+(Theorem `thm:rbr`):
 
 * `bitsL p` is the cube point `p : Fin n → Bool` as a list of `0`/`1` elements of `E`, coordinate
   `0` first.

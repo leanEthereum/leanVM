@@ -89,7 +89,8 @@ once() { case $done_once in *" $1 "*) return 1 ;; esac; done_once+="$1 "; }
 
 # With it, no import of a project the scanned one does not require by the lakefiles (`tools/layering-scan.py`),
 # which Lake builds in a workspace that holds both (guest's) but not in the project's own, and in a generic
-# layer (`common`, `cost`, `iop`, `pcs`, `snark`) no name of the instance (`LeanVM`).
+# layer (`common`, `cost`, `iop`, `pcs`, `snark`) no name of the instance (`leanVM`, `leanISA`, its verifier's
+# and documents' paths), comments included.
 no_escapes() {
   docpaths
   once "escapes:$1" || return 0

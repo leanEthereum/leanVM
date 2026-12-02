@@ -84,7 +84,7 @@ def dot (left right : List E) : E :=
   (List.zipWith (· * ·) left right).foldl (· + ·) 0
 
 /-- `pad_n(point)`, the multilinear extension of `[z ≥ n]` for `n ≤ 2^|point|`, unrolled from
-the low bit (`doc/leanvm`, Lemma `lem:suffix`). -/
+the low bit (specification, Lemma `lem:suffix`). -/
 def paddingWeight (point : List E) (n : ℕ) : E :=
   (1 + eOfNat ((n >>> point.length) % 2)) *
     point.zipIdx.foldl (fun pad (r, k) ↦

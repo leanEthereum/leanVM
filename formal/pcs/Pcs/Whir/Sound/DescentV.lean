@@ -8,7 +8,6 @@ public import Pcs.Statement.Whir
 public import CompPoly.Fields.Binary.AdditiveNTT.Coset
 public import Pcs.Whir.Sound.Descent
 
--- LeanVM/Protocol/Whir/Sound/LowMsgC.lean
 section
 
 /-!

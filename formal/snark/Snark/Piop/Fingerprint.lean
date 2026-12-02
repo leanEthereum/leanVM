@@ -16,9 +16,8 @@ public import Snark.Bridges.ToArkLib.GrandProductPoly
 /-!
 # Fingerprints and the products of the bus
 
-Specification §5.2 (`doc/leanvm/body/05-arithmetization.tex`, "Fingerprint" to the proof of
-Theorem `th:product_check`; the verifier's `crates/verifier/src/bus.rs`,
-`verify_bus_balance`, and the prover's `crates/lean_vm_core/src/leaf.rs`). A bus tuple is `w` elements of `K` (leanVM's `w` is sixteen). After a grind the verifier draws one weight per slot, `α ∈ E^w`, and maps a
+Specification §5.2 ("Fingerprint" to the proof of Theorem `th:product_check`; the prover's
+`crates/lean_vm_core/src/leaf.rs`). A bus tuple is `w` elements of `K`. After a grind the verifier draws one weight per slot, `α ∈ E^w`, and maps a
 tuple `t` to `π_α(t) = Σ_{ι<w} α_ι·t_ι` (`fingerprint`), linear in the challenges. It then draws
 `β ∈ E`, and a side of the bus with the multiset `P` of tuples has the product
 `Π_{t ∈ P} (β − π_α(t))` (`sideProduct`).

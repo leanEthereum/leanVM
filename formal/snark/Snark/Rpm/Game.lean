@@ -24,7 +24,6 @@ import FastFields.FieldWords
 import Common.Keccak
 public import Common.Lanes
 
--- LeanVM/Protocol/Rpm/Coins.lean
 open Common.Rpm
 
 section

@@ -5,7 +5,6 @@ public import Snark.Bridges.ToVCVio.Rom.LoggedOracle
 import Snark.Sponge.KeccakHash
 public import Snark.Sponge.RunWithHash
 
--- LeanVM/Protocol/Compile/Rom/Log.lean
 open Iop Common.Transcript Common
 
 section
@@ -54,13 +53,13 @@ In a log without failure, an entry whose output a later input refers to comes be
 
 ## The seeding
 
-leanVM's seed is `F(seedInput(H(tag ‖ bytecode), pi))`. A seeding (`Seed`) is
-a list of hash steps, each input a function of the answers before it, then one permutation step
-whose input is a function of all of them. The theorem takes a family of seedings (`Seeds`), one
-per statement: the adversary chooses the statement. Every hash answer of a seeding is referred to
-by a later step, at a byte offset among `σ.offs`, or by the permutation input's first four lanes
-(`Seeds.refs`); the permutation inputs have zero capacity (`Seeds.cap0`); and the permutation
-input names its statement for answers without collisions (`Seeds.inj`).
+The argument's seed is `F(seedInput(H(ivPreimage), publicDigest))` (`Snark.Seeding`). A seeding
+(`Seed`) is a list of hash steps, each input a function of the answers before it, then one
+permutation step whose input is a function of all of them. The theorem takes a family of seedings
+(`Seeds`), one per statement: the adversary chooses the statement. Every hash answer of a seeding
+is referred to by a later step, at a byte offset among `σ.offs`, or by the permutation input's
+first four lanes (`Seeds.refs`); the permutation inputs have zero capacity (`Seeds.cap0`); and the
+permutation input names its statement for answers without collisions (`Seeds.inj`).
 -/
 
 namespace Snark.Rom

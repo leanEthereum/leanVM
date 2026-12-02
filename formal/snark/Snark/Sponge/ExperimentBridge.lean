@@ -25,7 +25,7 @@ recorded (`Rpm.runAdversaryThen`).
 * `keccakCallsOverQueryPermutation`: the two calls answered over `π` in the model's oracles; the
   lazy permutation after it answers the two calls as the model does
   (`lazy_comp_keccakCallsOverQueryPermutation`), and a computation that commutes with simulation
-  is so answered (leanVM's prover: `simulateQ_proveWithHash`). An argument's verifier and compiled script over `π`
+  is so answered. An argument's verifier and compiled script over `π`
   are the two-call ones so answered (`Snark.Argument.verifier_queryPermutation`,
   `Snark/Compiler/Bcs/Calls.lean`; `Snark.Argument.prover_queryPermutation`).
 * `logged_run`: the adversary run with its queries recorded (`Common.loggedOracles`), then against

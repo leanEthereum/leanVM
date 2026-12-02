@@ -12,9 +12,7 @@ public import Pcs.Proximity.JohnsonCount
 /-!
 # Interpolation parameters
 
-Annex B of the leanVM specification, `def:epsaff`, and the Rust that checks the
-deployed parameters (`crates/verifier/tests/whir_table/affine_mca.rs`: `interpolation_m`,
-`interpolation_holds`, `hypotheses`, `affine_error_log2`, `combiner_within`). For integers
+Annex B, `def:epsaff`, in the integer form that checks the deployed parameters. For integers
 `1 ≤ d < A ≤ n` and positive `m, D, B`:
 
 * `bigM d A m D = min(D, ⌊(m A - D - 1) / d⌋)` (`M`);

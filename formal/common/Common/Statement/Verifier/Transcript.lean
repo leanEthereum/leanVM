@@ -12,7 +12,7 @@ The deployed non-interactive verifier's two channels to the proof: the duplex sp
 
 /-! ## The duplex sponge
 
-The Fiat-Shamir sponge of the leanVM verifier and of LeanDA's membership challenges: a duplex
+The Fiat-Shamir sponge of the verifier and of LeanDA's membership challenges: a duplex
 over a permutation `π` of the Keccak state (deployed: Keccak-f[1600]) in overwrite mode, the rate
 lanes `0..16`, the capacity lanes `16..25`, and up to four absorbed scalars waiting, each with a
 tag, `1` for a scalar the prover sent (`dsObserve`) and `4` for a proof-of-work nonce

@@ -12,11 +12,11 @@ section
 /-!
 # The two-oracle model: a hash `H` and a random function `F`
 
-Besides the sponge, a protocol may call the permutation directly: leanVM's Fiat-Shamir duplex
-(`crates/verifier/src/transcript.rs`) does. Its random-oracle-model proofs use two independent
-oracles: a random oracle `H : Msg → Dg` for the sponge, and a random function `F : S → S` for the
-direct calls (`hfSpec`). In the random-permutation model both are the permutation: `H` the
-sponge over `π`, `F` the permutation `π` itself.
+Besides the sponge, a protocol may call the permutation directly: the verifier's Fiat-Shamir
+duplex (`Common/Statement/Verifier/Transcript.lean`) does. Its random-oracle-model proofs use
+two independent oracles: a random oracle `H : Msg → Dg` for the sponge, and a random function
+`F : S → S` for the direct calls (`hfSpec`). In the random-permutation model both are the
+permutation: `H` the sponge over `π`, `F` the permutation `π` itself.
 
 The game's oracles in the two-oracle model (`dSpec2`): coins, `H`, `π` and `π⁻¹` (the
 adversary's), and `F` (the honest parties' direct calls).

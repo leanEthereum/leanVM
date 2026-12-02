@@ -52,8 +52,8 @@ Fiat-Shamir theorems charge a ground round: after Fiat-Shamir, each attempt at t
 prover a proof of work, which a fresh permutation answer passes with probability `2^-min(b, 64)`
 (the nonce is checked on 64 bits), so a query of the adversary wins the round with the flip
 probability times that. Without the discount, a round's error would lose the bits ground before
-it, and leanVM's ground rounds (the bus, the WHIR queries, the out-of-domain point) would not
-meet their `2^-125`.
+it, and the deployed ground rounds (the bus, the WHIR queries, the out-of-domain point) would
+not meet their `2^-125`.
 
 **The empty history, for knowledge.** WHIR writes the empty-transcript property as "`State = 1`
 if and only if the instance is in the language" for both notions. Read so for knowledge, a state

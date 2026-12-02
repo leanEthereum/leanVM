@@ -2,7 +2,7 @@
   Snark.M3.Generic.Wire
 
   The generic wire M3: the bus phase and the table sumcheck as verifier programs over a
-  vocabulary of forms, blocks, placements, tables and claims, with leanVM's protocol shape (three
+  vocabulary of forms, blocks, placements, tables and claims, with a fixed protocol shape (three
   trees, one fingerprint grind, a boundary hook) and every table and boundary datum a parameter;
   and the M3 core, the bus, the table sumcheck and the public phase, as a claim reduction.
 -/
@@ -15,9 +15,9 @@ public import Iop.Statement.Interface.ClaimReduction
 /-!
 # The generic wire M3
 
-leanVM's bus phase (`verifyBusBalance`) and table sumcheck (`tablePhase`) read leanVM's tables,
-its framework blocks (state, memory, bytecode) and its numbering of columns. Here they are
-programs over a record of that data (`Wire`), with the same protocol shape:
+A deployed verifier's bus phase and table sumcheck read its instance's tables, its framework
+blocks (state, memory, bytecode) and its numbering of columns. Here they are programs over a
+record of that data (`Wire`), with the same protocol shape:
 
 * the bus (`wire W lay`): the depth check and the fingerprint's grind, `2 ^ slotBits` slot weights
   and `β`, the shared and count roots and the grand-product GKR over the push, pull and count trees
@@ -32,8 +32,8 @@ programs over a record of that data (`Wire`), with the same protocol shape:
   claim reduction from no statement to the column claims.
 
 The vocabulary (`Vocab`) is the type of forms with their operations, of placements with the
-equality weight above their window, of blocks, of tables and of claims, so that leanVM's instance
-is its own definitions (`Zkvm/Piop/Wire.lean`), its programs equal by unfolding.
+equality weight above their window, of blocks, of tables and of claims, so that an instance's
+vocabulary is its own definitions (`Zkvm/Piop/Wire.lean`), its programs equal by unfolding.
 -/
 
 namespace Snark.M3.Generic

@@ -21,8 +21,7 @@ final degree `d = 2^κ - 1 + k` and threshold `A = Aend - (k - j)` (`roundN`, `r
 * `Admissible n d A m D B` and `n d < (A - 1)²`;
 * `n (n - 1) / 2 ≤ q` with `q = 2^128` (`qE`), so `max(q, C(n, 2)) = q`;
 * `jl n B (d + 1) + 2 jl n (A - 1) d ≤ budget`;
-* `D² (A - B)² + 4 d² M² D³ n² ≤ (budget - jl n B (d + 1) - 2 jl n (A - 1) d) q (A - B)²`,
-  `crates/verifier/tests/whir_table/affine_mca.rs`, `combiner_within`, exactly.
+* `D² (A - B)² + 4 d² M² D³ n² ≤ (budget - jl n B (d + 1) - 2 jl n (A - 1) d) q (A - B)²`.
 
 `foldRoundOK_sound`: a passing round has `Admissible`, `n d < (A - 1)²`, and the fold row `q · nAff + 2 jl n (A - 1) d q² ≤ budget q²`
 (in `ℚ`), which with `card_foldBadR_le_nAff'` bounds the round's escapes `(α, β)` by

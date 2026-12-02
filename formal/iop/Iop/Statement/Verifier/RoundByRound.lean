@@ -46,8 +46,8 @@ round-by-round soundness contract on it.
   doom.
 
 This is round-by-round soundness ([CCHLRR19]) with the challenges between two prover messages
-taken together. The error a protocol holds its messages to is its own (leanVM's, `εmsg`, is
-`Pcs.Statement.Parameters`').
+taken together. The error a protocol holds its messages to is its own (the deployed verifier's,
+`εmsg`, is `Pcs.Statement.Parameters`').
 -/
 
 namespace Iop

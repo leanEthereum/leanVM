@@ -20,9 +20,8 @@ public import Iop.Verifier.EqKernel
 /-!
 # Lanes and folds
 
-The deployed verifier (`Pcs.Statement.Whir`, leanVM `40f877dc`,
-`crates/verifier/src/whir.rs`, `multilinear.rs`)
-reduces an opened row of `2^ℓ` lanes with the equality kernel of the level's fold challenges,
+The deployed verifier (`Pcs.Statement.Whir`) reduces an opened row of `2^ℓ` lanes with the
+equality kernel of the level's fold challenges,
 `dot(row, eq_kernel(folds))`, and evaluates the final residual table with `multilinear_eval`.
 Both are the integer-indexed fold `foldsN`, the first
 challenge binding the low bit:

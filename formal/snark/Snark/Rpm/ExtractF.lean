@@ -7,7 +7,6 @@ import Common.Keccak
 public import Snark.Sponge.WithHash
 public import Snark.Rpm.Paths
 
--- LeanVM/Protocol/Rpm/Extract.lean
 open Common.Rpm
 
 section

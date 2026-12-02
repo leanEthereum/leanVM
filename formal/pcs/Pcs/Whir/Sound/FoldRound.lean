@@ -13,7 +13,7 @@ public import Pcs.Whir.Sound.Tuple
 /-!
 # A fold round
 
-Annex B (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`), `lem:fold-list`, and Protocol
+Annex B, `lem:fold-list`, and Protocol
 `fig:protocol`, step 1: a round of a level with running claim `(Φ, σ)` on a word of `m + 1` lane
 variables reads `u₀, w, c₀, c₁`, draws `(α, β)` (after a grind), and continues with the claim
 `(Φ(α, ·), u₀ + α (u₀ + σ) + α² w + β c₀ + α β (c₀ + c₁))`

@@ -12,11 +12,10 @@ public import Snark.M3.Bus
 /-!
 # The padding weight
 
-The verifier (`crates/verifier/src/multilinear.rs` at leanVM `40f877dc`) computes
-`pad_n(point)`, the multilinear extension of `[x ≥ n]` on the cube of `point`'s length, in one pass
-from the low bit (`paddingWeight`); the bus phase writes it as the extension of the indicator table
-(`Bus.padWeight`). They agree for every `n ≤ 2^|point|` (`paddingWeight_eq_padWeight`), which is
-`doc/leanvm` Lemma `lem:suffix`:
+The verifier computes `pad_n(point)`, the multilinear extension of `[x ≥ n]` on the cube of
+`point`'s length, in one pass from the low bit (`paddingWeight`); the bus phase writes it as the
+extension of the indicator table (`Bus.padWeight`). They agree for every `n ≤ 2^|point|`
+(`paddingWeight_eq_padWeight`), which is the specification's Lemma `lem:suffix`:
 
 * `padWeight_append`: adding a top coordinate `r` splits the cube on its top bit,
   `pad_n(z, r) = (1 − r)·pad_n(z) + r·pad_{n − 2^m}(z)`, for every `n`;

@@ -1,7 +1,7 @@
 /-
   Pcs.Parameters.Whir
 
-  The structure of leanVM's WHIR parameters (`Pcs.Statement.Parameters`): every admissible stack
+  The structure of the WHIR parameters (`Pcs.Statement.Parameters`): every admissible stack
   size and rate has a ladder, one level per tabulated query count, and its blocks fit.
 -/
 

@@ -19,9 +19,9 @@ public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.Finit
 /-!
 # Polynomial tuples and their claims
 
-Annex B of the leanVM specification (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`,
-Definitions `def:interleaved`, `def:tuple-claim`, `def:affine-fold`), for the deployed code: the
-domain `D_{κ,R}` (`domain κ R`, `n = 2^(κ+R)` points of `K`), lanes indexed by the cube points of
+Annex B (Definitions `def:interleaved`, `def:tuple-claim`, `def:affine-fold`), for the deployed
+code: the domain `D_{κ,R}` (`domain κ R`, `n = 2^(κ+R)` points of `K`), lanes indexed by the cube
+points of
 `m` lane variables, a word `Q : (Fin m → Bool) → Fin n → E`.
 
 * `vanE κ`: the subspace polynomial `W_κ`, monic of degree `2^κ`, over `E`. A polynomial `P` splits

@@ -1,7 +1,7 @@
 /-
   Iop.Stack
 
-  Aligned stacking on leanVM's columns: `K`-columns stacked into one committed column, read back
+  Aligned stacking of columns: `K`-columns stacked into one committed column, read back
   block by block, and evaluated at points of `E`.
 -/
 
@@ -14,7 +14,7 @@ import Common.Field
 /-!
 # The stack of columns
 
-The generic stacking of `ToCompPoly/Stacking.lean`, specialised to the two fields of leanVM: the
+The generic stacking of `ToCompPoly/Stacking.lean`, specialised to the two fields `K` and `E`: the
 blocks are columns over `K`, the stack is the one committed column, and every evaluation is at a
 point of `E` (specification §4.1).
 
@@ -36,10 +36,9 @@ point of `E` (specification §4.1).
   the padding term written as the specification writes it in characteristic two,
   `1 + Σ_b eq(sel_b, ζ_hi)` (§5.4, equation (2)).
 
-Written from the specification, except the strided slots, whose shape is the
-Rust's (`crates/pcs/src/stack_open.rs`, `crates/leanvm_core/src/cpu/mod.rs` at
-`127510d14c98ade4e8a97646c44fa7f1ff5e752d`). Which columns the blocks are, and in which order
-equal sizes come, is the instance's to say, not this module's.
+Written from the specification, except the strided slots, whose shape is the Rust's
+(`crates/pcs/src/stack_open.rs` at `127510d14c98ade4e8a97646c44fa7f1ff5e752d`). Which columns the
+blocks are, and in which order equal sizes come, is the instance's to say, not this module's.
 
 ## Wrong readings excluded
 
@@ -236,8 +235,7 @@ private theorem readWith_slice (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n) (k : ℕ
 /-- The slices of block `b`, one column per slot: the high `k` coordinates of the block are
 frozen to the bits of the column's slot, and a point `z` of the column lifts to the stack's
 point `(z, slot bits, selector bits of b)`. The column is the block's cells
-`offset_b + slot · 2 ^ κ + x`: for leanVM, a lane of `q_keccak`
-(`crates/verifier/src/layout.rs`). -/
+`offset_b + slot · 2 ^ κ + x`. -/
 def sliceLayout (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n) (k : ℕ) {ι : Type} {κ : ι → ℕ}
     (slot : ι → Fin (2 ^ k)) (h : ∀ c, B.size b = κ c + k) : Layout μ ι κ where
   extend := fun c z ↦

@@ -28,8 +28,8 @@ Each definition here is the statement's with a hash `H : Bytes → m Digest256` 
 over the lazily sampled permutation, Keccak-f[1600] the permutation), with the adversary's
 transcript of permutation queries (`PermutationTranscript`). The random-oracle steps of the proofs
 replace the answers to the two calls; the statement's experiments are these, the sponge expanded
-(`Snark.Sponge.WithHashBridge`). leanVM's prover and verifier with the hash are
-in leanVM's project.
+(`Snark.Sponge.WithHashBridge`). An instance's prover and verifier with the hash are in its own
+project.
 -/
 
 open Iop.Prover

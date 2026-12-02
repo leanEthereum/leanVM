@@ -242,9 +242,8 @@ def pushLeaves : ℕ :=
 aligned offsets with no floor on the depth (`leaf.rs`). The pull and count trees take
 the same depth, which the deployed prover asserts of its layouts (`leaf.rs`, the count
 tree padded to it; the verifier's own check, `leaf.rs` at `a386121f`, is removed
-at `127510d1`, whose verifier walks the three trees at the push side's depth,
-`crates/verifier/src/bus.rs`) and an instance does not guarantee: the bus phase assumes it of
-the instance. -/
+at `127510d1`, whose verifier walks the three trees at the push side's depth) and an instance
+does not guarantee: the bus phase assumes it of the instance. -/
 def μBus : ℕ := Nat.clog 2 I.pushLeaves
 
 /-- The committed columns the boundary blocks name, each once, in the order in which the sides,

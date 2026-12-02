@@ -1,7 +1,7 @@
 /-
   Snark.M3.KeccakStaged
 
-  leanVM's Keccak region as the staged predicate the table sumcheck carries, and the stacked
+  The Keccak region as the staged predicate the table sumcheck carries, and the stacked
   instance read as an instance over its stack.
 -/
 
@@ -35,8 +35,8 @@ fresh coordinate keeps a failing test failing except at one value at most
 (`card_zeroOnHi_cons_le`), the escape the table sumcheck's rounds absorb within their own
 `3/|E|`.
 
-Written from the specification (the Keccak reduction's first claim, `verify_keccak` in
-`crates/verifier/src/keccak.rs` at leanVM `40f877dc`); nothing here transcribes Rust.
+Written from the specification (the Keccak reduction's first claim); nothing here transcribes
+Rust.
 -/
 
 namespace Snark

@@ -31,9 +31,6 @@ import Snark.Sponge.WithHash
   `committedWordC answers keys root height width = committedWord answers root height width`.
   It replaces the classical choice.
 * `subtreeLeaves_congr`: the computed leaves depend on the pairs only through the lookup.
-
-`AnswersInj` is a verbatim copy of leanerVM `lean_vm/LeanVM/Protocol/Compile/Rom/Extract.lean`
-(`mumbai`, `935b9d40`).
 -/
 
 namespace Snark.Extraction.MerkleProofs

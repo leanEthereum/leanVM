@@ -27,7 +27,6 @@ public import Pcs.Whir.Sound.Lanes
 public import Pcs.Whir.NovelBasis
 import Pcs.Verifier.WhirTarget
 
--- LeanVM/Protocol/Whir/Sound/Candidates.lean
 open Iop Common.Parameters
 
 section
@@ -35,8 +34,7 @@ section
 /-!
 # The level-0 list and the candidates
 
-The level-0 oracle of the deployed WHIR opening (`verify_whir` level `0`,
-`crates/verifier/src/whir.rs` at leanVM `40f877dc`)
+The level-0 oracle of the deployed WHIR opening (`verifyWhir` level `0`)
 is the committed word read lane by lane: lane `u` of column `v` is `laneOf W u v`, word `63 − u`
 of leaf `v` (the program's `row.reverse.map ofK`), `laneWord μ R W`.
 
@@ -229,14 +227,12 @@ end Pcs.Whir.Sound
 
 end
 
--- LeanVM/Protocol/Whir/Sound/Queries.lean
 section
 
 /-!
 # Uniformity of the query positions
 
-`sample_queries(transcript, 2^depth, t)` (`crates/verifier/src/whir.rs`,
-`Pcs.Verifier.sampleQueries`) draws samples `c ∈ E` and reads `int(c)` (`eToNat`,
+`Pcs.Verifier.sampleQueries depth t` draws samples `c ∈ E` and reads `int(c)` (`eToNat`,
 the two limbs as one 128-bit integer); the chunks
 `(int(c) >> (k·depth)) mod 2^depth`, `k < min(128/depth, remaining)`, are the positions.
 
@@ -448,7 +444,6 @@ end Pcs.Whir.Sound
 
 end
 
--- LeanVM/Protocol/Whir/Sound/Group.lean
 section
 
 /-!
@@ -595,13 +590,12 @@ end Pcs.Whir.Sound
 
 end
 
--- LeanVM/Protocol/Whir/Sound/State.lean
 section
 
 /-!
-# The running state of `verify_whir`
+# The running state of `verifyWhir`
 
-`Pcs.Verifier.WhirState` (`verify_whir`'s locals, `crates/verifier/src/whir.rs`)
+`Pcs.Verifier.WhirState` (`verifyWhir`'s locals)
 holds the running claim, every fold round's `α`, and the glued claims, whose weights are only
 evaluated at the terminal point. This module reads it as a weighted claim:
 
@@ -850,13 +844,12 @@ end Pcs.Whir.Sound
 
 end
 
--- LeanVM/Protocol/Whir/Sound/Generic.lean
 section
 
 /-!
 # Moves under a commitment invariant
 
-The WHIR doom predicates (`LeanVM.Protocol.Whir.Sound.Level`) depend on a history only through
+The WHIR doom predicates (`RoundInv`, `LevelPre`, `TailInv`) depend on a history only through
 its commitments (the oracles' words) and on values the program carries (its state, the
 challenges). A scalar, a proof of work, a sample and an opening commit nothing, so such a
 predicate is kept by every move but a commitment, where the new word is appended.
@@ -962,13 +955,12 @@ end Pcs.Whir.Sound
 
 end
 
--- LeanVM/Protocol/Whir/Sound/Folds.lean
 section
 
 /-!
 # The fold rounds
 
-`foldRounds ℓ s` (`Pcs.Verifier.foldRounds`, `crates/verifier/src/whir.rs`)
+`foldRounds ℓ s` (`Pcs.Verifier.foldRounds`)
 runs the level's affine fold rounds (`foldRound`): four scalars, a grind and `(α, β)`, the claim
 folded at `α` (`foldClaim`).
 
@@ -1217,7 +1209,6 @@ end Pcs.Whir.Sound
 
 end
 
--- LeanVM/Protocol/Whir/Sound/LevelFacts.lean
 section
 
 /-!
@@ -1432,13 +1423,12 @@ end Pcs.Whir.Sound
 
 end
 
--- LeanVM/Protocol/Whir/Sound/LevelMid.lean
 section
 
 /-!
 # A level with a next one
 
-`whirLevels` on `level :: next :: rest` (`crates/verifier/src/whir.rs`): the level's fold
+`whirLevels` on `level :: next :: rest`: the level's fold
 rounds (`foldRoundsSpec`), then `midTail`: the next commitment, the high part, a `15`-bit grind and
 the out-of-domain point (`eOod`), its value, a `17`-bit grind, then the positions (`eQuery`) and
 `λ` (`eLam`) in one message after that grind, the openings, the glued claim, and the next level.
@@ -1780,7 +1770,6 @@ end Pcs.Whir.Sound
 
 end
 
--- LeanVM/Protocol/Whir/Sound/Tail.lean
 section
 
 /-!
@@ -1788,7 +1777,7 @@ section
 
 On the final level the prover sends the folded lane's coefficients, so no list is involved: after
 the query group the verifier holds a claim about its low part `res` itself, and the tail
-(`sumcheck s.claim 3 (List.replicate mu none)`, `crates/verifier/src/whir.rs`) is a plain
+(`sumcheck s.claim 3 (List.replicate mu none)`) is a plain
 sumcheck on it, each round's degree-two polynomial with a `0`-bit grind.
 
 * `tailMsg τ res n`: the low part folded by the tail challenges `τ` so far, as a message on `n`
@@ -1909,13 +1898,12 @@ end Pcs.Whir.Sound
 
 end
 
--- LeanVM/Protocol/Whir/Sound/LevelFinal.lean
 section
 
 /-!
 # The final level
 
-`whirLevels` on `[level]` (`crates/verifier/src/whir.rs`): the level's fold rounds, then
+`whirLevels` on `[level]`: the level's fold rounds, then
 `finalTail`: the folded lane's `2^μ + ℓ` coefficients, a `17`-bit grind, the positions, their
 rows and the check that each row folds to the lane's value at its point (one group, `eQuery`),
 the tail sumcheck on the lane's low part (`tailSpec`), and the terminal check, which fails.
@@ -2298,15 +2286,13 @@ end Pcs.Whir.Sound
 
 end
 
--- LeanVM/Protocol/Whir/Sound/Start.lean
 section
 
 /-!
 # The starting relation
 
-The opening's input (`verify_whir(log_n, log_inv_rate, target, root, evaluate_basis)`,
-`crates/verifier/src/whir.rs` at leanVM `40f877dc`) is the
-level-0 commitment `W₀`, a weight function `w` (the batched `evaluate_basis`, a function of a point
+The opening's input (`verifyWhir`'s arguments and the stack's root) is the
+level-0 commitment `W₀`, a weight function `w` (the batched `evaluateBasis`, a function of a point
 of the stack's cube, bit `0` first) and a target `t`. Its relation, in the terms of
 `Pcs.Statement.Scheme`: **every candidate `q` of `W₀` at the Johnson threshold
 violates the claim**, `¬ StackClaim.Holds μ (w, t) q`, i.e. `Σ_j w(j) q_j ≠ t`.

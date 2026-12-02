@@ -300,7 +300,7 @@ theorem grindingBits_le_sixtyFour {N : ℕ} (hN : N ≤ 2 ^ 67) : grindingBits N
     simp only [securityBits]
     omega
 
-/-- The proofs of work the leanVM verifier checks: at most `64` bits. -/
+/-- The proofs of work the verifier checks: at most `64` bits. -/
 abbrev G64 : ℕ → Prop := (· ≤ 64)
 
 /-- A grind of `grindingBits N` bits has at most `B` bits for `N ≤ 2^(B+3)`. -/

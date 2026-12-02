@@ -18,10 +18,8 @@ import Mathlib.Algebra.CharP.Two
 /-!
 # The public-input phase
 
-Specification §8.2 (`doc/leanvm/body/08-end-to-end-protocol.tex`, and the paragraph
-"Public input" of the unrolled protocol, at leanVM
-`127510d14c98ade4e8a97646c44fa7f1ff5e752d`): the public input is the first two memory cells,
-both parties know them, and
+Specification §8.2 and the paragraph "Public input" of the unrolled protocol: the public input is
+the first two memory cells, both parties know them, and
 
 1. the verifier samples `r ∈ E`;
 2. the verifier computes `c_ℓ = (1 + r)·mem[g⁰]_ℓ + r·mem[g¹]_ℓ` for each memory limb `ℓ`, the
@@ -40,11 +38,8 @@ exists only for a message of that length (`pooledFrom` takes the proof), so no w
 pools a value the prover did not send. When the check passes the verdict is the computed pool
 (`verdict_pooledFrom_of_check`), and the proofs reason about that one, `pooled`. The verifier reads the transcript and never the stack.
 
-The leanISA instance sends no line, as the deployed verifiers do
-(`crates/verifier/src/lib.rs`): its message is
-empty, the check is that it is, and every pooled claim is a value the verifier computes. The
-specification and the deployed verifiers coincide; an earlier deployed check of one equation on
-the two public words, with the two low limbs sent, is gone upstream.
+An instance that sends no line has an empty message, the check is that it is, and every pooled
+claim is a value the verifier computes.
 
 Perfect completeness: on a stack whose lines hold, every pooled claim is true (`pooled_mem_pub`), by the identity `q̃(r, 0, …, 0) = (1 - r)·q(0) + r·q(1)` and `-1 = 1` in `E`. Soundness at `1/|E|` (`pr_pub_le`): the stack is the oracle; if the pooled claims hold and some line's cells differ from the statement's, that line's claim is a nonzero polynomial of degree one in `r`, true at one challenge at most, whatever the number of lines.
 

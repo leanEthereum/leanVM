@@ -52,9 +52,9 @@ end MachineEncoding
 /-! ## Dependent functions of `Fin 3`
 
 The leanSPHINCS signature's layers are a function of the layer whose values' types depend on it
-(`(layer : Sphincs.Layer) → Sphincs.LayerSignature layer`); the statement encodes it as the array of
-its values (`Guest/Statement/LeanVmGuest.lean`). A compiled reader builds it from its three values by
-`depFin3`, whose run is the array of their runs (`Rule.depFin3`). -/
+(`(layer : Sphincs.Layer) → Sphincs.LayerSignature layer`); the guest's statement encodes it as
+the array of its values. A compiled reader builds it from its three values by `depFin3`, whose run
+is the array of their runs (`Rule.depFin3`). -/
 
 /-- A dependent function of `Fin 3`, from its values at `0`, `1` and `2`. -/
 def depFin3 {β : Fin 3 → Type} (a : β 0) (b : β 1) (c : β 2) : (i : Fin 3) → β i

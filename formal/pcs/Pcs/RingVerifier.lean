@@ -16,10 +16,9 @@ public import Pcs.Statement.RingSwitch
 /-!
 # The verifier's ring switching
 
-`Pcs.Verifier.ringSwitch point s` (`crates/verifier/src/ring_switch.rs` at
-leanVM) grinds `batchGrindingBits`, draws sixteen challenges, `f` the first eight and `g`
-the last eight, and returns the target and the weight. Its helpers transcribe the Rust as
-`RingMap`'s do, `frobenius8` by a power rather than by squarings:
+`Pcs.Verifier.ringSwitch point s` grinds `batchGrindingBits`, draws sixteen challenges, `f` the
+first eight and `g` the last eight, and returns the target and the weight. Its helpers transcribe
+the Rust as `RingMap`'s do, `frobenius8` by a power rather than by squarings:
 
 * `verifier_frobenius8`, `verifier_ringPsi`, `verifier_polyEval`, `verifier_gen`: the helpers are
   `RingMap`'s;

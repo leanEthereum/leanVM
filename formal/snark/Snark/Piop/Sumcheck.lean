@@ -15,7 +15,7 @@ public import Snark.Gadgets.SumcheckComplete
 /-!
 # The sumcheck as a claim reduction
 
-The verifier program's sumcheck (`Iop.sumcheck`, `crates/verifier/src/transcript.rs`) in plain mode, `m` rounds of round polynomials of degree at most `d` (`d + 1` coefficients, the linear one derived from the running claim), is a claim reduction (`sumcheckReduction m d`) from a claimed sum to the point of its challenges and a final claim. For a family `Φ o` of functions of `m` coordinates of degree at most `d` in each (`DegreeLE`), the oracle `o` being whatever the functions read:
+The verifier program's sumcheck (`Iop.sumcheck`) in plain mode, `m` rounds of round polynomials of degree at most `d` (`d + 1` coefficients, the linear one derived from the running claim), is a claim reduction (`sumcheckReduction m d`) from a claimed sum to the point of its challenges and a final claim. For a family `Φ o` of functions of `m` coordinates of degree at most `d` in each (`DegreeLE`), the oracle `o` being whatever the functions read:
 
 * `SumRel Φ m`: the claim is the sum of `Φ o` over the cube (`cubeSum`);
 * `EvalRel Φ`: the final claim is `Φ o` at the point.

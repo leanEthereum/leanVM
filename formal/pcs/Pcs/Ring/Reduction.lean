@@ -19,7 +19,7 @@ import Common.Field
 /-!
 # Ring switching as a specification and as a claim reduction
 
-`ringSwitch point s` (`crates/verifier/src/ring_switch.rs`; Annex A) grinds `batchGrindingBits = 13` bits, draws sixteen challenges `f_0..f_7, g_0..g_7`, and returns the target `Σ_i x^i Φ(s_i)` and the weight of `Φ(eq(point, ·))`, `Φ = frobPhi 8 f g` (`Ring.ringSwitch_eq`). The challenges the follower draws first (the stacked opening's batching challenge `λ`) are under the same grind: the sixteen and they are one group.
+`ringSwitch point s` (Annex A) grinds `batchGrindingBits = 13` bits, draws sixteen challenges `f_0..f_7, g_0..g_7`, and returns the target `Σ_i x^i Φ(s_i)` and the weight of `Φ(eq(point, ·))`, `Φ = frobPhi 8 f g` (`Ring.ringSwitch_eq`). The challenges the follower draws first (the stacked opening's batching challenge `λ`) are under the same grind: the sixteen and they are one group.
 
 The bound of Annex A §A.4 holds for the sixteen jointly, not challenge by challenge (`f` is drawn before `g`, and a single challenge can cancel a nonzero family's first pairing): slice claims `s ≠ ẑ` meet the honest value at a fraction `2/|E|` of the challenge lists (`Ring.ringBad_ratio_le`). So the phase is one `Spec.ofNoMove` over the sixteen, after the grind (`Spec.grindPos`), with lead `L₀ · 2/|E|` plus the follower's.
 

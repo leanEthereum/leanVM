@@ -12,8 +12,7 @@ public import Pcs.Whir.Subspace
 /-!
 # The verifier's subspace polynomials
 
-`subspace_roots(n)` and `Subspace::at(x)` (`crates/verifier/src/whir.rs`,
-`Pcs.Verifier.subspaceRoots` and `subspaceAt`) compute the normalizers
+`Pcs.Verifier.subspaceRoots` and `subspaceAt` compute the normalizers
 `W_i(β_i)` and the normalized subspace polynomials `Ŵ_i(x)` by the recursion
 `W_(i+1) = W_i^2 + W_i(β_i) W_i` (`Pcs.Whir.vanishingAt_succ`):
 

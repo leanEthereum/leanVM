@@ -23,7 +23,7 @@ public import Snark.M3.Generic.Instance
 /-!
 # The stacked M3 instance
 
-An `M3Instance` is an arithmetization over a tuple of columns (`M3.Generic.Instance`: tables, constraints, flushes, counts, rows, boundary blocks, public lines) with what the single stack and the Keccak reduction need: the layout of every column inside the one committed stack `q`; the columns that are not committed but derived from the stack (`derived`: for leanISA, the `KECCAK` table's output lanes, Keccak-f[1600] of its input lanes, which no opening reads; their claims are the Keccak reduction's); and, where the arithmetization has one, the region of the stack the Keccak reduction owns, with the predicate it establishes of it (`aux`: for leanISA, that every step's state after twelve rounds, committed in `q_keccak`, is the first twelve rounds of its input state). Nothing here knows leanISA: leanISA is one instance, built by the adaptor.
+An `M3Instance` is an arithmetization over a tuple of columns (`M3.Generic.Instance`: tables, constraints, flushes, counts, rows, boundary blocks, public lines) with what the single stack and the Keccak reduction need: the layout of every column inside the one committed stack `q`; the columns that are not committed but derived from the stack (`derived`), which no opening reads, their claims a later reduction's; and, where the arithmetization has one, the region of the stack the Keccak reduction owns, with the predicate it establishes of it (`aux`: that every step's state after twelve rounds is the first twelve rounds of its input state). Nothing here knows a particular arithmetization: each instance is built by its adaptor.
 
 The columns of a stack are read through the layout and the derived columns (`column`), so knowledge of `q` is exactly as strong as the layout is. The relation of a stack is the relation of the instance read off its stack (`Snark.M3Instance.toOracle`, `Snark/M3/KeccakStaged.lean`): the M3 relation of its columns and the Keccak predicate (`M3.Generic.OracleInstance.holds_iff`).
 
@@ -40,7 +40,7 @@ open Common.Parameters Common CompPoly CPoly CMlPolynomialEval Iop
 
 /-- Where the Keccak reduction's committed column sits: a column of height `2 ^ (h + 6)`, `64`
 slots of `2^h` words, slot `l < 25` lane `l` of each step's input state and slot `25 + l` lane `l`
-of its state after twelve rounds (`QKECCAK`, `crates/verifier/src/layout.rs`). -/
+of its state after twelve rounds. -/
 structure KeccakRegion (S : Shape) where
   /-- The column. -/
   col : S.ColumnId
@@ -77,8 +77,8 @@ structure M3Instance extends M3.Generic.Instance where
   μ : ℕ
   /-- The stack layout. -/
   layout : Layout μ toShape.ColumnId (fun c ↦ τ c.1)
-  /-- The columns derived from the stack rather than read off it, with how: for leanISA, the
-  `KECCAK` table's output lanes. A derived column's claims are never opened against the stack. -/
+  /-- The columns derived from the stack rather than read off it, with how. A derived column's
+  claims are never opened against the stack. -/
   derived : (c : toShape.ColumnId) → Option (Column μ → Column (τ c.1))
   /-- The region the Keccak reduction owns, if the arithmetization has one. -/
   keccak : Option (KeccakRegion toShape)
@@ -96,9 +96,8 @@ def keccakColumn (r : KeccakRegion I.toShape) (q : Column I.μ) : Column (r.logS
   ⟨Vector.cast (congrArg (2 ^ ·) r.height) (I.column q r.col).values⟩
 
 /-- The Keccak predicate holds of the Keccak region, if there is one: what the Keccak reduction
-establishes of the committed column (for leanISA, every step's state after twelve rounds is the
-first segment of its input state's permutation; that the `KECCAK` rows permute is then the
-derived output lanes'). -/
+establishes of the committed column (every step's state after twelve rounds is the first segment
+of its input state's permutation). -/
 def aux (q : Column I.μ) : Prop := ∀ r ∈ I.keccak, r.Holds (I.keccakColumn r q)
 
 instance instDecidableAux (q : Column I.μ) : Decidable (I.aux q) :=

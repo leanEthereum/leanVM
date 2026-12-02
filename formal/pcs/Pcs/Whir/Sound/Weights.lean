@@ -17,7 +17,6 @@ public import Iop.Verifier.Multiaffine
 public import Mathlib.Tactic
 import Iop.ToMathlib.List
 
--- LeanVM/Protocol/Whir/Sound/Code.lean
 open Iop
 
 section
@@ -25,13 +24,12 @@ section
 /-!
 # The code of a level
 
-Annex B of the leanVM specification (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`),
-`sec:soundness`, "Thresholds", for the deployed code: level `i` commits `2^ℓ` lanes, each the
+Annex B, `sec:soundness`, "Thresholds", for the deployed code: level `i` commits `2^ℓ` lanes,
+each the
 encoding `enc κ R` of a message on `κ` variables (`κ` the variables left after the level's
 folds), on the domain `D_{κ,R}` of `n = 2^(κ+R)` points (`domain κ R`). All its rounds, and
 the list it starts on, are analysed at the level's final degree `d = 2^κ − 1 + ℓ`, at the
-thresholds `A_j = A − (ℓ − j)`, `0 ≤ j ≤ ℓ`, `A` the threshold of the last round (the Rust's
-`agreement`, `crates/verifier/tests/whir_table/search.rs`).
+thresholds `A_j = A − (ℓ − j)`, `0 ≤ j ≤ ℓ`, `A` the threshold of the last round.
 
 * `LevelCode`: `κ`, `R`, `ℓ`, `A`, with `κ + R ≤ 64`; `dom`, `n`, `deg`, `thr j`.
 * Lane oracles are indexed by integers, `O : ℕ → Fin n → E` (lane `j` of column `v`), read on `m`
@@ -108,8 +106,7 @@ section
 /-!
 # The verifier's weights
 
-The deployed verifier (`Pcs.Statement.Whir`, transcribing `verify_whir` at leanVM
-`40f877dc`, `crates/verifier/src/whir.rs`) evaluates
+The deployed verifier (`Pcs.Statement.Whir`) evaluates
 three kinds of weights at the terminal point and computes one kind of value from opened rows.
 This module proves what the round-by-round analysis needs of each:
 

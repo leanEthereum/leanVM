@@ -34,7 +34,7 @@ that the two words are equal (`Pcs.Prover.Enc.stackWordFast_eq`).
   lanes are the stack's `64` blocks (`blockOf`, `Pcs.Statement.Scheme`), the
   leaf stores their `K`-valued codeword entries in reverse lane order.
 * `levelWord κ k R g`: a deeper level's word, each `E` entry written as its two limbs, the layout
-  `ext_row` regroups (`crates/verifier/src/whir.rs`).
+  the verifier's `extRow` regroups.
 * `stackTable μ q`: the stack as a table in the WHIR variable order: the six lane variables
   first, then the block offset (`f(u, x) = q(x, u)`), i.e. the stack's index rotated by six
   bits.

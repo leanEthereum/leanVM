@@ -1,7 +1,7 @@
 /-
   Pcs.Whir.ColumnWeight
 
-  The column weights of leanVM's binary Reed-Solomon code: a codeword entry is the inner product
+  The column weights of the binary Reed-Solomon code: a codeword entry is the inner product
   of the message with a tensor weight, whose multilinear extension is a `κ`-factor product; and the
   verifier's batched query weight, transcribed and proved equal to the sum of those extensions.
 -/
@@ -15,10 +15,9 @@ import Iop.Bridges.ToCompPoly.Multilinear
 /-!
 # Column weights
 
-Two parts, both against leanVM pin `40f877dc2c858f013c5974ab71ca594b31a7aec9`.
+Two parts.
 
-**Annex D**, Lemma `lem:colweight` (`doc/leanvm/body/d-novel-basis.tex`; in
-Annex B until `127510d1`): for `x ∈ D_{κ,R}` the weight
+**Annex D**, Lemma `lem:colweight`: for `x ∈ D_{κ,R}` the weight
 `W_x(u) = ∏_i Ŵ_i(x)^{u_i}` (`colWeight`) satisfies
 
 * `Enc_{κ,R}(g)[x] = ⟨W_x, g⟩ = Σ_u W_x(u)·g(u)` (`enc_eq_sum_colWeight`, for `κ ≤ 64`), and
@@ -30,14 +29,14 @@ Annex B until `127510d1`): for `x ∈ D_{κ,R}` the weight
 (`Iop.Bridges.ToArkLib.InnerProduct`), whose evaluator is the product; `msgTable g` is the
 message as a table.
 
-**The verifier**, `crates/verifier/src/whir.rs`: `subspaceRoots` transcribes
+**The verifier**: `subspaceRoots` transcribes
 `subspace_roots` and `inducedWeight` transcribes `induced_weight`, line by line: the roots
 `W_i(e_i)` by the layer recurrence `value ← value² + root·value`, their inverses (zero kept as
 zero), and per query the running product `product ← product·(1 + p_i·(1 + basis·inverse_i))` with
 `basis ← basis² + root_i·basis` starting from `basis = K(query)`, i.e. `x_query`. The Rust's
 `require` on the point's length is the `none` branch, and so is a length mismatch of the queries
 and their weights, which the Rust's `zip` would truncate (it never sees one: the weights are
-`powers(lam, queries.len())`, `whir.rs`).
+`powers(lam, queries.len())`).
 
 * `subspaceRoots_eq`: `subspace_roots(n)` is `[W_0(e_0), …, W_n(e_n)]`;
 * `inducedWeight_eq`: on well-formed input, `induced_weight(n, qs, ws, p)` is

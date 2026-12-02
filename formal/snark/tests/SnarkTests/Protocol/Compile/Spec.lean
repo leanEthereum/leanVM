@@ -5,7 +5,6 @@ import Snark.Rom.Cost
 import Iop.RoundByRound.SpecRules.Leaves
 import Snark.Rom.SpecRules.Cert
 
--- tests/LeanVMTests/Protocol/Compile/Prover.lean
 section
 
 /-!
@@ -223,7 +222,6 @@ end SnarkTests.Compile.Prover
 
 end
 
--- tests/LeanVMTests/Protocol/Compile/RomSound.lean
 section
 
 /-!

@@ -21,7 +21,7 @@ The generic bus phase (`wire W lay`) and table sumcheck (`tablePhase W lay`) are
 
 * **The fingerprint challenges** (`abSpec`): `2 ^ slotBits` slot weights and `β`, the typed protocol's challenge `(α, β)`, escaping the commitment's doom with probability at most `L₀ · 2^{μ_bus} / |E|` (`abError`).
 * **The roots and the walk** (`gkrSpec`): the roots' message is the typed protocol's (`Bus.roots_reflect`), and the walk is the generic GKR walk over three trees (`Snark.Piop.gkrLayersSpec`).
-* **The boundary hook** (`HookSpec`): from doom on the GKR's output relation, the hook returns what keeps doom on the bus seam at the boundary values it sends (`HookFid.vals`), and a return of the wire's own kind (`HookFid.Good`). leanVM's (memory reads, bytecode share) is proved in zkvm.
+* **The boundary hook** (`HookSpec`): from doom on the GKR's output relation, the hook returns what keeps doom on the bus seam at the boundary values it sends (`HookFid.vals`), and a return of the wire's own kind (`HookFid.Good`).
 * **The bus phase** (`busThenSpec`): from the commitment's doom to the bus seam at what was read (`BusAt`), then a continuation.
 * **The table sumcheck** (`tablePhaseSpec`): `ξ` after its grind (`xi_escape`), the rounds (`sumcheckSpecC` on the typed family), the final values and the check (`finalValues_keep`), to the table seam on the wire (`TablePost`), given the program's identities (`TableFid`: rounds, target, formula and claims are the typed protocol's at what the bus phase read).
 -/
@@ -548,8 +548,7 @@ theorem wire_bind_eq {β : Type} (W : Wire Lay) (lay : Lay) (f : BusOut W → Ve
     VerifierProgram.ret_bind]
 
 /-- **The boundary hook's reading** into an instance: the values its return sends for the
-boundary columns, and what a return of the wire's own kind satisfies (leanVM: the bytecode's
-share is the true one). -/
+boundary columns, and what a return of the wire's own kind satisfies. -/
 structure HookFid (W : Wire Lay) (I : OracleInstance) where
   /-- The boundary columns' values a return sends. -/
   vals : W.HookOut → Vector E I.busClaims

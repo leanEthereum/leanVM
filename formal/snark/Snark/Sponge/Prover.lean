@@ -29,7 +29,7 @@ public import Snark.Piop.Field
 /-!
 # The honest prover and the completeness of the compilation
 
-The prover is transcribed from leanVM:
+The prover is transcribed from the deployed prover:
 
 * the Fiat-Shamir sponge is the one `run` checks (`crates/fiat_shamir_prover/src/lib.rs`, `observe`,
   `sample`): a scalar sent is absorbed with tag `1`, a challenge squeezed by a permutation;

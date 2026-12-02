@@ -1,7 +1,7 @@
 /-
   Pcs.Statement.Scheme
 
-  The stacked polynomial commitment scheme leanVM's verifier opens: the committed stack, its
+  The stacked polynomial commitment scheme the verifier opens: the committed stack, its
   claims, the stacks a commitment binds, the opening's completeness, and its round-by-round
   soundness by list decoding.
 -/

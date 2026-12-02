@@ -32,7 +32,7 @@ finite with at most `L₀` elements (`CandsBounded`). Two instances:
 This module specifies, in the calculus of `Iop.Statement.Verifier.RoundByRound`:
 
 * `readNSpec`: reading `n` scalars keeps any property stable under reads;
-* `sumcheckSpecC`: the verifier program's `sumcheck` (`crates/verifier/src/transcript.rs`), round by
+* `sumcheckSpecC`: the verifier program's `sumcheck` (`Iop.sumcheck`), round by
   round, from doom on stage `j` of a sumcheck family to doom on its last stage, each challenge
   charged `L₀ · d / |E|`: the wire's round polynomial (the coefficient the claim fixes left out) is
   decoded into the protocol's message, which passes the protocol's check by construction. It is

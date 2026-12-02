@@ -1,7 +1,7 @@
 /-
   Snark.Rpm.Cost
 
-  The permutation calls of the leanVM verifier and of the honest prover: every Keccak-256 input
+  The permutation calls of the compiled verifier and of the honest prover: every Keccak-256 input
   has at most `2^37 + 9` bytes, so every query costs at most `2^30` permutation calls.
 -/
 
@@ -44,7 +44,7 @@ permutation, one per block of the padded message, and a direct permutation call 
 (`hashBlocks`). Every hash the verifier and the honest prover compute has at most `2^37 + 9`
 bytes (`Short`): the IV's preimage (the `9`-byte version tag, then the bytecode, `16 · 2^logSize`
 words of `8` bytes, `logSize ≤ 30`), Merkle nodes (`64` bytes) and Merkle leaves (`8 · width`
-bytes, every commitment of the leanVM verifier program having width at most `192`, `WidthsLE`).
+bytes, every commitment of the verifier program having width at most `maxWidth`, `WidthsLE`).
 So every query costs at most `⌊(2^37 + 9) / 136⌋ + 1 ≤ 2^30` calls, and a computation of `N`
 queries at most `N · 2^30` (`isWeightBound_of_isTotalQueryBound`). The honest prover of any
 strategy committing well-shaped words, then the verifier, make at most
@@ -170,7 +170,7 @@ theorem liftOption_seq {o : Option α} {f : α → VerifierProgram β} (hf : ∀
 
 end WidthsLE
 
-/-- The width bound of the leanVM verifier program's commitments: `2 · 2^6`, the two limbs of a
+/-- The width bound of the verifier program's commitments: `2 · 2^6`, the two limbs of a
 level's folded lanes. -/
 def maxWidth : ℕ := 128
 

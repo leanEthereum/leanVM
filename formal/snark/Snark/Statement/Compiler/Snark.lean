@@ -27,11 +27,11 @@ squeezed from the sponge, every commitment a Merkle root, every opening authenti
 (`Prover.Script`) is compiled by the standard runner (`Prover.runScript`), which owns the
 transcript, the Merkle trees and the nonce searches.
 
-**The model** is leanVM's: the adversary flips coins and queries `π` and `π⁻¹`,
-its transcript recorded; the experiment runs it, then the verifier on its statement and proof,
-against one lazily sampled permutation (`Argument.knowledgeExperiment`). Knowledge soundness
-(`Argument.KnowledgeSound`) is for a straight-line extractor, which reads the statement, the
-proof and the adversary's transcript, nothing else.
+**The model** is the random-permutation model: the adversary flips coins and queries `π` and
+`π⁻¹`, its transcript recorded; the experiment runs it, then the verifier on its statement and
+proof, against one lazily sampled permutation (`Argument.knowledgeExperiment`). Knowledge
+soundness (`Argument.KnowledgeSound`) is for a straight-line extractor, which reads the
+statement, the proof and the adversary's transcript, nothing else.
 
 **The SNARK of a polynomial IOP.** A polynomial IOP made a SNARK's (`SnarkPiop`) gives, per statement, a program announcing sizes, and at an announcement `a` a linear Σ-IOP from no statement (`LinearSigmaIop Unit`) on a stack of `stackLog x a` variables at rate `rate x a`, a relation `Valid x a` on stacks and a decoder of witnesses from stacks. Its program with a polynomial commitment scheme `C` (`SnarkPiop.program`) is the announcement, then the compiled IOP (`compile`, `Compiler/Iop.lean`), accepting where it returns. It is an IOP (`SnarkPiop.toIop`, `Compiler/SnarkIop.lean`), and its argument is the BCS transformation of that IOP (`Compiler/Bcs.lean`), whose theorems state its knowledge soundness and completeness.
 
@@ -46,8 +46,6 @@ proof and the adversary's transcript, nothing else.
 * `(Q + V·2^30)²/2^508`: the sponge over one random permutation in place of two independent random functions, for the adversary's `Q` calls and the verifier's at most `V·2^30` permutation calls (every hash input of at most `2^37 + 9` bytes, every commitment at most `128` words wide).
 
 Completeness is bounded by `fsCompletenessError height n bits fuel`: `Q (1 - 2^-bits (1 - 2^-64))^fuel + (Q·2^30)²/2^508`, `Q` the prover's and the verifier's calls together (`fsCompletenessCalls`), for a script compiled with a fuel of at most `2^64` nonces per proof of work.
-
-leanVM is an instance: its verifier is the argument of leanVM's polynomial IOP with stacked WHIR, and its `KnowledgeSoundness` and `Completeness` follow.
 -/
 
 @[expose] public section

@@ -15,12 +15,12 @@ public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
 * `subspacePoly i a`: the subspace polynomial `W_i(a) = ∏_{v < 2^i} (a + x_v)`, `x_v = K.ofBits v`;
   `normSubspacePoly`, its normalization `Ŵ_i`, and `novelBasis j`, the novel basis polynomial
-  `X_j = ∏_{i < 64, bit i of j} Ŵ_i` (Annex D, `doc/leanvm/body/d-novel-basis.tex`).
+  `X_j = ∏_{i < 64, bit i of j} Ŵ_i` (Annex D).
 * `novelInv κ y`: the inverse additive NTT in the novel basis on the points `x_v`, `v < 2^κ`
   (`Pcs/Extraction/Novel.lean` proves it inverts the encoding).
 
-leanVM's knowledge extractor and the agreement-set extractor's
-descent (`Pcs/Whir/Sound/DescentV.lean`) decode with it. Every definition is computable.
+The knowledge extractor and the agreement-set extractor's descent
+(`Pcs/Whir/Sound/DescentV.lean`) decode with it. Every definition is computable.
 
 **Credits.** The inverse novel-basis transform is the inverse additive NTT of Lin, Chung and Han
 (FOCS 2014), as in Diamond and Posen, *Polylogarithmic proofs for multilinears over binary towers*

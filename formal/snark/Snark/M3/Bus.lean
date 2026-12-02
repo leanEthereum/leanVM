@@ -21,9 +21,7 @@ import Iop.ToMathlib.List
 /-!
 # The bus phase
 
-Specification §5.2 to §5.4 and §8.3 (`doc/leanvm/body/05-arithmetization.tex`,
-`08-end-to-end-protocol.tex` at leanVM `3a37fb6e1c7423e36b67d1cac4eda70c3ad4dd45`), over an
-abstract instance `I`.
+Specification §5.2 to §5.4 and §8.3, over an abstract instance `I`.
 
 The bus has three sides: the pushed tuples, the pulled tuples, and the count columns. Each side's
 tuples come in *blocks*: a boundary block's `2 ^ κ` tuples, one flush of one table (a tuple per
@@ -68,12 +66,11 @@ it this way.
 
 The phase's side conditions (`Conditions`): the degree bound is at least one (a count column's
 form is its variable); a table with a constraint fits in the leaf stacks' depth, so that `ζ` has
-a point for it (the verifier reads `ζ` at every variable below the tallest table's height,
-`crates/verifier/src/bus.rs`; its explicit rejection of a shorter `ζ`,
-`crates/lean_vm/src/constraints.rs` at leanVM `a386121f`, is removed at `127510d1`); and the pull
-and count sides fit in `2 ^ μ_bus`, the push side's depth, which the deployed prover asserts of
-its layouts (`crates/lean_vm_core/src/leaf.rs`; the verifier's own call,
-`leaf.rs` at `a386121f`, is removed at `127510d1`).
+a point for it (the verifier reads `ζ` at every variable below the tallest table's height; the
+deployed verifier's explicit rejection of a shorter `ζ`, `crates/lean_vm/src/constraints.rs` at
+`a386121f`, is removed at `127510d1`); and the pull and count sides fit in `2 ^ μ_bus`, the push
+side's depth, which the deployed prover asserts of its layouts (`crates/lean_vm_core/src/leaf.rs`;
+the verifier's own call, `leaf.rs` at `a386121f`, is removed at `127510d1`).
 
 The honest prover's messages are complete (`Bus.challenge_honest`, `Bus.roots_honest`, `Bus.values_honest`), from `Seam.commitHonest` to `Seam.bus`: on a stack
 satisfying `Holds` with honest padding rows (their leaves `1`), the products of the push and
@@ -83,9 +80,8 @@ the end the honest values make every claim true and the forms sum to the totals.
 
 Written from the specification; the layout and its tie order, the count blocks and the order of
 the messages are transcribed from `crates/lean_vm_core/src/leaf.rs` (the layout,
-the leaves, the decomposition), the verifier
-`crates/verifier/src/bus.rs` (`verify_bus_balance`), the prover's grand product
-`crates/lean_vm_core/src/gkr.rs` and its verifier `crates/verifier/src/bus.rs`.
+the leaves, the decomposition), the deployed verifier's bus phase, the prover's grand product
+`crates/lean_vm_core/src/gkr.rs` and its verifier.
 -/
 
 namespace Snark
@@ -892,7 +888,7 @@ def coordValue (vals : Vector E I.busClaims) {κ : ℕ} : Coord I.toShape κ →
   | .committed c _, _ => valueOf vals c
 
 /-- The part of a block the verifier evaluates itself, from the values sent: a boundary block's leaf
-extension, a table block's padding term (`padding_rows`, `crates/verifier/src/bus.rs`). -/
+extension, a table block's padding term. -/
 def Source.publicValue (α : Fin I.w → E) (β : E) (vals : Vector E I.busClaims) :
     (src : Source I) → Vector E src.κ → E
   | .boundary b, z =>

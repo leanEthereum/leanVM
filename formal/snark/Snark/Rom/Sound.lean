@@ -61,20 +61,21 @@ log (`pot_nil`), rises by at most `εmax + (5 + |σ.offs|)(|ℓ| + 1)/2^256` in 
 fresh query to either oracle (`step_ineqH`, `step_ineqF`), and is `1` on every reachable final
 log on which the verifier accepts with a doomed boundary prefix (`final_ineq`, through
 `verifyFam_of_mem_support_logExperiment`). The engine
-`prEvent_romExperiment_le_of_logFreshStepBelow` (`LeanVM.Protocol.ToVCVio.Rom`) turns this into
-the bound. When `εmax ≥ 1` the bound exceeds one (the verifier queries at least once).
+`prEvent_romExperiment_le_of_logFreshStepBelow` (`Snark.Bridges.ToVCVio.Rom.LoggedOracle`) turns
+this into the bound. When `εmax ≥ 1` the bound exceeds one (the verifier queries at least once).
 
 ## Decisions
 
 * The proof-of-work factor is `2^-min(b, 64)`: the predicate `powOk` tests the third lane of the
   permutation that absorbs the nonce, so for `b > 64` it holds with probability `2^-64`, not
-  `2^-b`. leanVM grinds at most `25` bits. That permutation's first two lanes are the group's
-  first challenge (`ground`), and its later challenges come from later permutations, whose inputs
-  carry the permutation's capacity: the lanes are disjoint, so the proof of work's factor and the
-  group's escape probability multiply.
+  `2^-b`; a grind of at most `64` bits loses nothing. That permutation's first two lanes are the
+  group's first challenge (`ground`), and its later challenges come from later permutations, whose
+  inputs carry the permutation's capacity: the lanes are disjoint, so the proof of work's factor
+  and the group's escape probability multiply.
 * Keccak-f[1600] is modelled as a random function on states, not a random permutation.
-* Each seeding is hash steps then one permutation (`Seed`): leanVM's
-  `F(IV ‖ pi ‖ 0)` with `IV = H(tag ‖ bytecode)` is one hash step and the permutation.
+* Each seeding is hash steps then one permutation (`Seed`): the argument's
+  `F(seedInput(IV, publicDigest))` with `IV = H(ivPreimage)` is one hash step and the permutation
+  (`Seeding.toSeeds`).
 * The statement is the adversary's: one program `P` with one certificate covers every statement
   by its root history, and the family's seeds are told apart by their permutation inputs
   (`Seeds.inj`). A fixed statement is a family of one.

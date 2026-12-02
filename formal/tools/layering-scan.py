@@ -18,8 +18,11 @@ Fails, listing each hit as `file:line: import`, on:
 * in a statement, a file under `FORMAL_DIR/P/R/Statement/` (`R` a root of `P`), an import of anything but
   Mathlib, VCVio, CompPoly, FastFields and the projects' statements (`R'.Statement.*`), and an `import all`
   of anything but the guest's data (`Guest.Statement.Data.*`, from the guest's statement alone);
-* in the generic layers (`GENERIC`: `common`, `cost`, `iop`, `pcs`, `snark`), a name of the instance: the
-  word `LeanVM` in a `.lean` file's code (its comments blanked), a namespace or name of leanVM's own.
+* in the generic layers (`GENERIC`: `common`, `cost`, `iop`, `pcs`, `snark`), a name of the instance
+  anywhere in a `.lean` file, comments included: `leanVM` or `leanISA` in any case, or a path of its
+  verifier or its documents (`crates/verifier`, `doc/leanvm`). A copyright header (`/- Copyright ... -/`)
+  and a derived-source attribution (the paragraph from `Derived from`) are skipped: a licence keeps them
+  verbatim.
 
 The imports are read from each file's header (`module`, then `public`, `meta`, `import`, `all` and the
 module names), past comments, so an `import` in a docstring passes; guillemet names (`A.«/-»`) are names,
@@ -38,7 +41,9 @@ HEADER_WORDS = {"module", "public", "private", "meta", "all"}
 STATEMENT_EXTERNAL = {"Mathlib", "VCVio", "CompPoly", "FastFields"}
 # The layers below the instance, which name none of it.
 GENERIC = {"common", "cost", "iop", "pcs", "snark"}
-INSTANCE = re.compile(r"LeanVM")
+INSTANCE = re.compile(r"leanvm|leanisa|crates/verifier", re.IGNORECASE)
+# What a licence keeps verbatim: copyright headers, and a derived-source attribution's paragraph.
+ATTRIBUTION = re.compile(r"/-\s*Copyright.*?-/|^Derived from .*?(?=\n[ \t]*\n|-/)", re.DOTALL | re.MULTILINE)
 # The guest's data, the one `import all` of a statement, and the statement that may write it.
 DATA, DATA_IMPORTER = "Guest.Statement.Data.", os.path.join("guest", "Guest", "Statement")
 
@@ -204,10 +209,10 @@ def scan(formal: str, paths: list[str]) -> list[str]:
         for path in lean_files(top):
             if project in GENERIC:
                 with open(path, encoding="utf-8", errors="replace") as f:
-                    code = strip_comments(f.read())
-                for m in INSTANCE.finditer(code):
-                    hits.append(f"{path}:{code.count(chr(10), 0, m.start()) + 1}: names the instance (`LeanVM`) "
-                                f"in a generic layer")
+                    text = ATTRIBUTION.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), f.read())
+                for m in INSTANCE.finditer(text):
+                    hits.append(f"{path}:{text.count(chr(10), 0, m.start()) + 1}: names the instance "
+                                f"(`{m.group(0)}`) in a generic layer")
             parts = os.path.relpath(os.path.abspath(path), formal_abs).split(os.sep)
             statement = len(parts) > 3 and owner.get(parts[1]) == project and parts[2] == "Statement"
             for line, module, all_ in header_imports(path):

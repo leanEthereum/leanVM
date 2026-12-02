@@ -3,8 +3,6 @@ module
 public import Common.FieldBits
 public import Mathlib.Basic.NNReal.Basic
 
--- LeanVM/Protocol/Spine/Errors.lean
-
 section
 
 /-!

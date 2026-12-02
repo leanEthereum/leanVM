@@ -6,7 +6,6 @@ public import Mathlib.Tactic
 public import Mathlib.FieldTheory.RatFunc.Basic
 public import Mathlib.Algebra.MvPolynomial.PDeriv
 
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerHensel.lean
 section
 
 /-!
