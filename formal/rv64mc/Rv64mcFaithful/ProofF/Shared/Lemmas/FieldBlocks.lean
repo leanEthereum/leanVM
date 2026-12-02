@@ -15,7 +15,7 @@
 
   ## Main results
 
-  * `reduce_eq_reduce64`, `hi128_clmul_shr63`, `shr_shr_zero`, `eMul_eq_halves`
+  * `reduce_eq_reduce64`, `hi128_clmul_shr63`, `shr_shr_zero`, `eMul_eq_halves`, `eMul_eq_halves'`
   * the tactic `field_norm`
 -/
 
@@ -52,6 +52,17 @@ theorem eMul_eq_halves (a b : Model.Limbs) : Model.eMul a b =
           hi128 (Model.clmul a.2 b.2) ^^^
             (hi128 (Model.clmul a.2 b.2) <<< 1 ||| lo128 (Model.clmul a.2 b.2) >>> 63))) := by
   simp only [Model.eMul, reduce_eq_reduce64, lo128_xor, hi128_xor, lo128_shl1, hi128_shl1]
+
+/-- **`Model.eMul` with its middle product's operands summed the other way round**, as `pow` computes them. -/
+theorem eMul_eq_halves' (a b : Model.Limbs) : Model.eMul a b =
+    (reduce64 (lo128 (Model.clmul a.1 b.1) ^^^ lo128 (Model.clmul a.2 b.2))
+        (hi128 (Model.clmul a.1 b.1) ^^^ hi128 (Model.clmul a.2 b.2)),
+      reduce64 (lo128 (Model.clmul (a.2 ^^^ a.1) (b.2 ^^^ b.1)) ^^^ lo128 (Model.clmul a.1 b.1) ^^^
+          lo128 (Model.clmul a.2 b.2) ^^^ lo128 (Model.clmul a.2 b.2) <<< 1)
+        (hi128 (Model.clmul (a.2 ^^^ a.1) (b.2 ^^^ b.1)) ^^^ hi128 (Model.clmul a.1 b.1) ^^^
+          hi128 (Model.clmul a.2 b.2) ^^^
+            (hi128 (Model.clmul a.2 b.2) <<< 1 ||| lo128 (Model.clmul a.2 b.2) >>> 63))) := by
+  rw [eMul_eq_halves, BitVec.xor_comm a.2, BitVec.xor_comm b.2]
 
 /-- **`field_norm`**: `reduce64` unfolded, the shifts distributed over `^^^` and `|||`, the terms that are zero
 (a product's high word's top bit, two right shifts past the width) dropped; then `ac_rfl` compares the code's value
