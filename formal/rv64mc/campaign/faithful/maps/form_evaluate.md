@@ -39,3 +39,7 @@ Template `Rv64mc/GenF/Tmpl/Verifier/Layout/Form/Evaluate.lean`, function `GenF.I
 ## Cut points
 
 T (69), M (82), the product's start (85), the term tail (61), the epilogue (812), the panic (828). The product (725 instructions, no calls) is cut further at the ends of its six `clmul_low`s and its reversals, each stretch with the registers and spill slots named by their Model values (track F's `clmul` method: `rv_symTH … stop [pc]`, `total_upd`).
+
+## The product's proof (`FormEval/Mul.lean`, `mulBlock`)
+
+The executor stops at body indices 444, 548, 624, 688, 882, 986, 1120, 1314, 1416, 1520, 1524, 1544 (labels 222 to 772) and names, by fresh variables, the operands' reversals (`x16`, `x17` at 222 and 441; `x7`, `x12` at 657), the six `clmul_low`s (`x10` at 274, `x11` at 312, `x11` at 493, `x14` at 560, `x10` at 708, `x11` at 762) and the three reversed low products (`x10` at 344, `x14` at 760, `x10` at 772). The element's high limb is read at 99 after the spills at 95 and 97, through `MulBlock`'s `Rd` (review R1-1).
