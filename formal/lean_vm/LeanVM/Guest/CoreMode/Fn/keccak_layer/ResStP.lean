@@ -170,8 +170,7 @@ theorem layer_setup {first : ℕ} (hf : first < 2) {C : CallRel} {σ : Val} {kre
         σ (.n (layOff first + 781)), σ (.n (layOff first + 782)), σ (.n (valf% «keccak_layer» "tabs"))] []) ∧
       σ (.n (layOff first + 789)) = σ (.n (layOff first + 783)) * σ (.n (valf% «keccak_layer» "step_g")) ∧
       σ (.n (layOff first + 788)) = 1 ∧ σ (.n (layOff first + 800)) = 1 := by
-  subst hbd
-  rw [layerT_split, holdsList_append, holdsList_noRet _ (layA_noRet hf)] at h
+  rw [hbd, layerT_split, holdsList_append, holdsList_noRet _ (layA_noRet hf)] at h
   replace h := h.2
   rw [holdsList_append] at h
   obtain ⟨ha, -⟩ := holdsList_mem (packSetupT_noRet hf) h
