@@ -268,6 +268,8 @@ def VerifyBusBalancePre (env : EnvH) (l : Model.LayoutRust) (bc : Model.Bytecode
     l.logBytecode ≤ (Model.busLayoutRust [0, l.logMemory, l.logBytecode] l.push).depth ∧
     (∀ b ∈ l.push ++ l.pull ++ l.count,
       b.logRows ≤ (Model.busLayoutRust [0, l.logMemory, l.logBytecode] l.push).depth) ∧
+    -- the push depth positive: the GKR's depth-0 path (645 to 2097) is dead (review R3-4)
+    0 < (Model.busLayoutRust [0, l.logMemory, l.logBytecode] l.push).depth ∧
     -- the bytecode
     BytecodeAtH m (bcAddr m (regs .x11)) bc bbs ∧
     ReadAtH live (regs .x2) (bcAddr m (regs .x11)) GenF.Layouts.Bytecode.byteSize ∧

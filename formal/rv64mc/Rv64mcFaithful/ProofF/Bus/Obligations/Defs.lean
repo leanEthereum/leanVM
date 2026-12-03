@@ -26,13 +26,14 @@
   * `VbbPreObligation`: for such a layout, `VerifyBusBalancePre`'s depth conjuncts (both logs and every block's
     `log_rows` at most the push depth, for pull and count blocks because every table pushes); the push depth
     positive (the framework's three rows stack to at least `4`), which makes the GKR's depth-0 path (labels 645 to
-    2097, joining at 2103 past `GkrOut`) dead (review round 2, R2-2); and `|tables| = 6`, not a `Pre` conjunct but
-    what `VbbNoFailObligation`'s proof uses for `forms[owner]` and `tables[owner]`.
+    2097, joining at 2103 past `GkrOut`) dead (review round 2, R2-2). Six tables is a lemma
+    (`tablesRust_length`, `buildLayoutRust_tables`), not an obligation.
 
   ## Main definitions
 
   * `EvaluateNewObligation`, `NextScalarsLengthObligation`, `JumpWidthObligation`, `FormsIndexObligation`,
     `LayoutBlocksObligation`, `VbbNoFailObligation`, `VbbPreObligation`
+  * `tablesRust_length`, `buildLayoutRust_tables`
 -/
 
 import Rv64mcFaithful.ProofF.Bytecode.Evaluate.Defs
@@ -85,12 +86,27 @@ def VbbNoFailObligation : Prop :=
       t.sponge.ground = none → ¬ VerifyBusBalance.VerifyBusBalanceFail l bc t
 
 /-- **A layout `build_layout` made has `VerifyBusBalancePre`'s depth conjuncts**: both logs and every block's
-`log_rows` at most the push depth; the push depth positive; and six tables (for `VbbNoFailObligation`). -/
+`log_rows` at most the push depth, and the push depth positive. -/
 def VbbPreObligation : Prop :=
   ∀ (len : Nat) (lm : BitVec 64) (rows : List (BitVec 64)) (l : Model.LayoutRust),
     rows.length = 6 → Model.buildLayoutRust len lm rows = some l →
       let d := (Model.busLayoutRust [0, l.logMemory, l.logBytecode] l.push).depth
-      l.logMemory ≤ d ∧ l.logBytecode ≤ d ∧ (∀ b ∈ l.push ++ l.pull ++ l.count, b.logRows ≤ d) ∧ 0 < d ∧
-        l.tables.length = 6
+      l.logMemory ≤ d ∧ l.logBytecode ≤ d ∧ (∀ b ∈ l.push ++ l.pull ++ l.count, b.logRows ≤ d) ∧ 0 < d
+
+/-- `tables()` has six entries. -/
+theorem tablesRust_length : Model.tablesRust.length = 6 := by
+  simp only [Model.tablesRust, List.length_cons, List.length_nil]
+
+/-- **A layout `build_layout` made has `tables()`'s six tables** (what `VbbNoFailObligation`'s proof uses for
+`forms[owner]` and `tables[owner]`). -/
+theorem buildLayoutRust_tables {len : Nat} {lm : BitVec 64} {rows : List (BitVec 64)} {l : Model.LayoutRust}
+    (h : Model.buildLayoutRust len lm rows = some l) : l.tables = Model.tablesRust := by
+  simp only [Model.buildLayoutRust, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def] at h
+  obtain ⟨_, -, h⟩ := h
+  split at h
+  · simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨_, -, rfl⟩ := h
+    rfl
+  · cases h
 
 end Rv64mc.ProofF.Bus.Obligations

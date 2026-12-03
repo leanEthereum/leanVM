@@ -536,11 +536,12 @@ structure GkrOut (bL wb : List Hole) (w : List E) (b sh ct : E) (tc : Model.TSta
 
 The sample loop's duplexes and the GKR layer's parts. A layer's cuts keep `LSlots` (the GKR's frame words, with
 `res`, `la`, the allocator and the push words where the cut has them, the loop's constants, the layer's values, point
-and equalities) and `LHeap` (the live set; the top within `GInv`'s budget, not tightened inside the layer). The
-products' straight-line parts inside the loop at 1013 (B15 to B18) have no cut: they are open. -/
+and equalities) and `LHeap` (the live set; the top within `GInv`'s budget raised by what the layer's parts so far
+charge, `layerSpent`). The products' straight-line parts inside the loop at 1013 (B15 to B18) have no cut: they are
+open. -/
 
-/-- **`Smp k`, labels 269, 380, 476** (`k = 0, 7, 13`): the weights' samples before a duplex: the buffer at `x8`
-(capacity 16) holding the first `k` (`ws`), at `tk`, the ground challenge's tag `None`. -/
+/-- **`Smp k`, labels 269, 284, 380, 476** (`k = 0, 1, 7, 13`): the weights' samples before a duplex: the buffer at
+`x8` (capacity 16) holding the first `k` (`ws`), at `tk`, the ground challenge's tag `None`. -/
 structure Smp (bL : List Hole) (k : Nat) (ws : List E) (tk : Model.TState) : Prop where
   fr : Fr env live0 R0 m0 regs m
   ta : regs .x9 = R0 .x12
@@ -563,9 +564,9 @@ structure Smp (bL : List Hole) (k : Nat) (ws : List E) (tk : Model.TState) : Pro
 
 /-- **What a layer's cuts keep in the frame**: `GkrSlots`' words with `res`, `la`, the allocator, the push pointer
 and length at `hres`, `hla`, `hal`, `hpp`, `hpn`; the constants; the pull and count pointers; `count`; the layer `L`
-at `sp + 0x158`; `vs` at `sp + 0xb0` (capacity `sp + 0xb8`); `pt` at `sp + 0x120` (capacity `sp + 0xc0`); the
-equalities (`pt.map some`, 24 bytes each) at `eqp`, their length at `sp + 0x80` and `sp + 0x88`; the combiner's low
-limb at `sp + 0xa0`. -/
+at `sp + 0x158` (its parity at `sp + 0x78`); `vs` at `sp + 0xb0` (capacity `sp + 0xb8`); `pt` at `sp + 0x120`
+(capacity `sp + 0xc0`); the equalities (`pt.map some`, 24 bytes each) at `eqp`, their length at `sp + 0x80` and
+`sp + 0x88`; the combiner's low limb at `sp + 0xa0`. -/
 structure LSlots (bL wb : List Hole) (w : List E) (b ct : E) (L : Nat) (vs pt : List E) (eqp : Word) (c : E)
     (hres hla hal hpp hpn : Word) : Prop where
   ta : m.getMem (spOf R0 + 0x160#64) = R0 .x12
@@ -584,7 +585,7 @@ structure LSlots (bL wb : List Hole) (w : List E) (b ct : E) (L : Nat) (vs pt : 
   ptrs : m.getMem (spOf R0 + 0x98#64) = blocksPtr R0 m0 GenF.Layouts.Layout.pull ∧
     m.getMem (spOf R0 + 0x90#64) = blocksPtr R0 m0 GenF.Layouts.Layout.count
   count : (m.getMem (spOf R0 + 0xf0#64), m.getMem (spOf R0 + 0xe8#64)) = Model.limbs ct
-  layer : m.getMem (spOf R0 + 0x158#64) = BitVec.ofNat 64 L
+  layer : m.getMem (spOf R0 + 0x158#64) = BitVec.ofNat 64 L ∧ m.getMem (spOf R0 + 0x78#64) = BitVec.ofNat 64 (L % 2)
   values : BufLive live (m.getMem (spOf R0 + 0xb0#64)) 3 (m.getMem (spOf R0 + 0xb8#64)).toNat ∧
     EsAt m (m.getMem (spOf R0 + 0xb0#64)) vs
   point : BufLive live (m.getMem (spOf R0 + 0x120#64)) pt.length (m.getMem (spOf R0 + 0xc0#64)).toNat ∧
@@ -600,10 +601,28 @@ def lOwn (bL wb : List Hole) (M : MachineState) (sp eqp : Word) (plen : Nat) : L
   bL ++ wb ++ eBuf (M.getMem (sp + 0xb0#64)) (M.getMem (sp + 0xb8#64)).toNat ++
     eBuf (M.getMem (sp + 0x120#64)) (M.getMem (sp + 0xc0#64)).toNat ++ vBuf GenF.Layouts.OptionE.byteSize eqp plen
 
-/-- **A layer's heap**: the live set the entry's and `own`; the top as `GInv`'s at layer `L` with a point of `plen`. -/
-structure LHeap (own : List Hole) (L plen : Nat) : Prop where
+/-- **A layer's heap**: the live set the entry's and `own`; the top within `GInv`'s at layer `L` with a point of
+`plen`, raised by `spent` (`layerSpent`: what the layer has used so far). -/
+structure LHeap (own : List Hole) (L plen spent : Nat) : Prop where
   perm : live.Perm (own ++ live0)
-  budget : ∃ τ, HeapPre env.alloc live [] τ m ∧ τ + gkrP L plen ≤ τ0 + gkrTop l
+  budget : ∃ τ, HeapPre env.alloc live [] τ m ∧ τ + gkrP L plen ≤ τ0 + gkrTop l + spent
+
+/-- **`layerP`'s summands** in the order the layer allocates: the equalities, the sumcheck, the children's `Vec`
+and each child's growth, the products, `y`, the values (with `multilinear_eval`'s three transients), the new point. -/
+def layerParts (L plen : Nat) : List Nat :=
+  let st := layerStep L
+  [allocP (GenF.Layouts.OptionE.byteSize * plen), sumcheckP (2 ^ st + 1) plen,
+    alignSize (4 * GenF.Layouts.Vec.byteSize), collectP (2 ^ st), collectP (2 ^ st), collectP (2 ^ st),
+    alignSize (3 * GenF.Layouts.E.byteSize), allocP (GenF.Layouts.E.byteSize * st),
+    alignSize (4 * GenF.Layouts.E.byteSize), allocP (GenF.Layouts.E.byteSize * 2 ^ st),
+    allocP (GenF.Layouts.E.byteSize * 2 ^ st), allocP (GenF.Layouts.E.byteSize * 2 ^ st),
+    allocP (GenF.Layouts.E.byteSize * (st + plen))]
+
+/-- What layer `L`'s first `k` parts (`layerParts`) have charged. -/
+abbrev layerSpent (L plen k : Nat) : Nat := ((layerParts L plen).take k).sum
+
+theorem layerParts_sum (L plen : Nat) : (layerParts L plen).sum = layerP L plen := by
+  simp only [layerParts, layerP, layerStep, List.sum_cons, List.sum_nil]; omega
 
 /-- The sumcheck's `x` at `sp + 0xe0` (capacity and length `|pt|`, the capacity at `sp + 0xa8`). -/
 def XAt (pt x : List E) : Prop :=
@@ -636,10 +655,12 @@ structure Sc (bL wb : List Hole) (w : List E) (b sh ct : E) (tc : Model.TState) 
   comb_hi : regs .x22 = (Model.limbs c).2
   x : m.getMem (spOf R0 + 0x3c0#64) = BitVec.ofNat 64 pt.length ∧
     m.getMem (spOf R0 + 0x3d0#64) = BitVec.ofNat 64 pt.length ∧ xs.length = pt.length ∧
-    BufLive live (m.getMem (spOf R0 + 0x3c8#64)) pt.length pt.length ∧ EsAt m (m.getMem (spOf R0 + 0x3c8#64)) xs
+    BufLive live (m.getMem (spOf R0 + 0x3c8#64)) pt.length pt.length ∧ EsAt m (m.getMem (spOf R0 + 0x3c8#64)) xs ∧
+    regs .x16 = m.getMem (spOf R0 + 0x3c8#64) ∧ m.getMem (spOf R0 + 0xa8#64) = BitVec.ofNat 64 pt.length
   claim : (m.getMem (spOf R0 + 0x3d8#64), m.getMem (spOf R0 + 0x3e0#64)) = Model.limbs cl
+  held : regs .x23 = BitVec.ofNat 64 (2 ^ layerStep L) ∧ regs .x24 = -1#64
   heap : LHeap env l live0 τ0 live m (lOwn bL wb m (spOf R0) (regs .x18) pt.length ++
-    eBuf (m.getMem (spOf R0 + 0x3c8#64)) pt.length) L pt.length
+    eBuf (m.getMem (spOf R0 + 0x3c8#64)) pt.length) L pt.length (layerSpent L pt.length 2)
   transcript : TranscriptAtH env m (R0 .x12) ts bs
   model : Head l t w b sh ct tc L vs pt ti ∧ (scRun L vs pt).run ti = some ((c, xs, cl), ts)
 
@@ -660,9 +681,12 @@ structure Ch1 (bL wb : List Hole) (w : List E) (b sh ct : E) (tc : Model.TState)
     BufLive live (m.getMem (spOf R0 + 0x148#64)) (2 ^ layerStep L) (collectCap (2 ^ layerStep L)) ∧
     EsAt m (m.getMem (spOf R0 + 0x148#64)) ch0
   n : regs .x24 = BitVec.ofNat 64 (2 ^ layerStep L) ∧ m.getMem (spOf R0 + 0xc8#64) = 1#64
+  held : regs .x8 = 1#64 ∧ regs .x9 = BitVec.ofNat 64 (2 ^ layerStep L) ∧
+    regs .x18 = BitVec.ofNat 64 (collectCap (2 ^ layerStep L)) ∧ regs .x19 = 0#64 ∧ regs .x22 = -1#64 ∧
+    regs .x23 = (Model.limbs c).1
   heap : LHeap env l live0 τ0 live m (lOwn bL wb m (spOf R0) (m.getMem (spOf R0 + 0x40#64)) pt.length ++
     eBuf (m.getMem (spOf R0 + 0xe0#64)) pt.length ++
-    eBuf (m.getMem (spOf R0 + 0x148#64)) (collectCap (2 ^ layerStep L))) L pt.length
+    eBuf (m.getMem (spOf R0 + 0x148#64)) (collectCap (2 ^ layerStep L))) L pt.length (layerSpent L pt.length 4)
   transcript : TranscriptAtH env m (R0 .x12) t1 bs
   model : Head l t w b sh ct tc L vs pt ti ∧ (chRun L vs pt 1).run ti = some ((c, xs, cl, [ch0]), t1)
 
@@ -676,8 +700,9 @@ structure Chk (bL wb : List Hole) (w : List E) (b sh ct : E) (tc : Model.TState)
   comb_hi : m.getMem (spOf R0 + 0x30#64) = (Model.limbs c).2
   claim : (m.getMem (spOf R0 + 0x28#64), regs .x20) = Model.limbs cl
   children : ChildrenAt R0 live m (2 ^ layerStep L) ch
+  held : regs .x22 = 3#64 ∧ regs .x23 = (Model.limbs c).1 ∧ regs .x24 = -1#64
   heap : LHeap env l live0 τ0 live m (lOwn bL wb m (spOf R0) (m.getMem (spOf R0 + 0x40#64)) pt.length ++
-    eBuf (m.getMem (spOf R0 + 0xe0#64)) pt.length ++ chOwn m (spOf R0)) L pt.length
+    eBuf (m.getMem (spOf R0 + 0xe0#64)) pt.length ++ chOwn m (spOf R0)) L pt.length (layerSpent L pt.length 6)
   transcript : TranscriptAtH env m (R0 .x12) t3 bs
   model : Head l t w b sh ct tc L vs pt ti ∧ (chRun L vs pt 3).run ti = some ((c, xs, cl, ch), t3)
 
@@ -687,6 +712,16 @@ abbrev memSlots (bL wb : List Hole) (w : List E) (b ct : E) (L : Nat) (vs pt : L
   LSlots env l R0 m0 live m bL wb w b ct L vs pt (m.getMem (spOf R0 + 0x40#64)) c (m.getMem (spOf R0 + 0x10#64))
     (m.getMem (spOf R0 + 0x8#64)) (m.getMem (spOf R0 + 0x68#64)) (m.getMem (spOf R0 + 0x18#64))
     (m.getMem (spOf R0 + 0x38#64))
+
+/-- The carry-less product's masks at `Prod`, each in a register and a frame slot, and the byte masks in `x20`,
+`x25` (also at `sp + 0x1d0`, `sp + 0x1d8`) and `x21`. -/
+def ProdMasks : Prop :=
+  regs .x23 = 0x1111111111111111#64 ∧ m.getMem (spOf R0 + 0x1e0#64) = 0x1111111111111111#64 ∧
+    regs .x22 = 0x2222222222222222#64 ∧ m.getMem (spOf R0 + 0x1e8#64) = 0x2222222222222222#64 ∧
+    regs .x19 = 0x4444444444444444#64 ∧ m.getMem (spOf R0 + 0x1f8#64) = 0x4444444444444444#64 ∧
+    regs .x8 = 0x8888888888888888#64 ∧ m.getMem (spOf R0 + 0x1f0#64) = 0x8888888888888888#64 ∧
+    regs .x20 = m.getMem (spOf R0 + 0x1d0#64) ∧ regs .x25 = m.getMem (spOf R0 + 0x1d8#64) ∧
+    regs .x21 = 0xff0000#64
 
 /-- **`Prod c k`, label 1013** (`j < 3`, `k < 2 ^ step`, checked mode): the products' loop at child `j`, scalar
 `k`: the first `j` products at `sp + 0x110` (capacity three), the running product of `ch[j]`'s first `k` in `x5`,
@@ -703,9 +738,14 @@ structure Prod (bL wb : List Hole) (w : List E) (b sh ct : E) (tc : Model.TState
   products : m.getMem (spOf R0 + 0x118#64) = 3#64 ∧ (m.getMem (spOf R0 + 0x110#64)).toNat % 8 = 0 ∧
     EsAt m (m.getMem (spOf R0 + 0x110#64)) (prods (ch.take j))
   acc : (regs .x5, regs .x28) = Model.limbs (((ch.getD j []).take k).foldl (· * ·) 1)
+  cursor : let a := m.getMem (m.getMem (spOf R0 + 0x148#64) + BitVec.ofNat 64 (24 * j) + 8#64)
+    regs .x12 = a + BitVec.ofNat 64 (16 * k + 8) ∧
+      m.getMem (spOf R0 + 0x180#64) = a + BitVec.ofNat 64 (16 * 2 ^ layerStep L + 8) ∧
+      m.getMem (spOf R0 + 0x140#64) = BitVec.ofNat 64 j ∧ m.getMem (spOf R0 + 0x138#64) = BitVec.ofNat 64 (16 * j)
+  masks : ProdMasks R0 regs m
   heap : LHeap env l live0 τ0 live m (lOwn bL wb m (spOf R0) (m.getMem (spOf R0 + 0x40#64)) pt.length ++
     eBuf (m.getMem (spOf R0 + 0xe0#64)) pt.length ++ chOwn m (spOf R0) ++ eBuf (m.getMem (spOf R0 + 0x110#64)) 3) L
-    pt.length
+    pt.length (layerSpent L pt.length 7)
   transcript : TranscriptAtH env m (R0 .x12) t3 bs
   model : Head l t w b sh ct tc L vs pt ti ∧ (chRun L vs pt 3).run ti = some ((c, xs, cl, ch), t3) ∧
     t3.checked = true ∧ j < 3 ∧ k < 2 ^ layerStep L
@@ -723,6 +763,7 @@ structure Prods (bL wb : List Hole) (w : List E) (b sh ct : E) (tc : Model.TStat
     EsAt m (regs .x18) (prods ch)
   heap : LHeap env l live0 τ0 live m (lOwn bL wb m (spOf R0) (m.getMem (spOf R0 + 0x40#64)) pt.length ++
     eBuf (m.getMem (spOf R0 + 0xe0#64)) pt.length ++ chOwn m (spOf R0) ++ eBuf (regs .x18) 3) L pt.length
+    (layerSpent L pt.length 7)
   transcript : TranscriptAtH env m (R0 .x12) t3 bs
   model : Head l t w b sh ct tc L vs pt ti ∧ (chRun L vs pt 3).run ti = some ((c, xs, cl, ch), t3) ∧
     t3.checked = true
@@ -740,9 +781,10 @@ structure Ys (bL wb : List Hole) (w : List E) (b sh ct : E) (tc : Model.TState) 
   y : m.getMem (spOf R0 + 0x1f8#64) = BitVec.ofNat 64 (layerStep L) ∧
     m.getMem (spOf R0 + 0x1f0#64) = BitVec.ofNat 64 (16 * layerStep L) ∧ ys.length = layerStep L ∧
     BufLive live (regs .x9) (layerStep L) (layerStep L) ∧ EsAt m (regs .x9) ys
+  n : regs .x22 = 3#64
   heap : LHeap env l live0 τ0 live m (lOwn bL wb m (spOf R0) (m.getMem (spOf R0 + 0x40#64)) pt.length ++
     eBuf (m.getMem (spOf R0 + 0xe0#64)) pt.length ++ chOwn m (spOf R0) ++ eBuf (regs .x9) (layerStep L)) L
-    pt.length
+    pt.length (layerSpent L pt.length 8)
   transcript : TranscriptAtH env m (R0 .x12) ty bs
   model : Head l t w b sh ct tc L vs pt ti ∧ (ysRun L vs pt).run ti = some ((c, xs, cl, ch, ys), ty)
 
@@ -759,9 +801,11 @@ structure Vals (bL wb : List Hole) (w : List E) (b sh ct : E) (tc : Model.TState
   y : m.getMem (spOf R0 + 0x1f8#64) = BitVec.ofNat 64 (layerStep L) ∧
     BufLive live (regs .x9) (layerStep L) (layerStep L) ∧ EsAt m (regs .x9) ys
   vals : regs .x13 = 3#64 ∧ BufLive live (regs .x10) 3 (regs .x18).toNat ∧ EsAt m (regs .x10) vs'
+  held : regs .x8 = m.getMem (spOf R0 + 0x120#64) ∧ regs .x12 = m.getMem (spOf R0 + 0xe0#64) ∧
+    m.getMem (spOf R0 + 0x1e8#64) = 72#64 ∧ m.getMem (spOf R0 + 0x1f0#64) = BitVec.ofNat 64 (16 * layerStep L)
   heap : LHeap env l live0 τ0 live m (lOwn bL wb m (spOf R0) (m.getMem (spOf R0 + 0x40#64)) pt.length ++
     eBuf (m.getMem (spOf R0 + 0xe0#64)) pt.length ++ chOwn m (spOf R0) ++ eBuf (regs .x9) (layerStep L) ++
-    eBuf (regs .x10) (regs .x18).toNat) L pt.length
+    eBuf (regs .x10) (regs .x18).toNat) L pt.length (layerSpent L pt.length 12)
   transcript : TranscriptAtH env m (R0 .x12) ty bs
   model : Head l t w b sh ct tc L vs pt ti ∧ (ysRun L vs pt).run ti = some ((c, xs, cl, ch, ys), ty) ∧
     ch.mapM (fun v => Model.multilinearEvalRust v ys) = some vs'
@@ -824,13 +868,16 @@ def layerErrRest (lbl : Nat) (regs : Reg → Word) (M : MachineState) (sp : Word
     vBuf GenF.Layouts.Vec.byteSize (M.getMem (sp + 0x148#64)) (M.getMem (sp + 0x70#64)).toNat ++ at2603
 
 /-- **`ErrL`, labels 2355, 2461, 2482, 2603** (`lbl`): a GKR layer's `Err`; `ALLOC + 8` at `sp + 0x150` (every
-free's `a0`); at 2603 and 2482 the first child's buffer also in `x14` (2609 frees it); the layouts, the weights and
-the layer's blocks (`layerErrRest`) left. -/
+free's `a0`); at 2603 and 2482 the first child's buffer also in `x14` (2609 frees it); at 2482 a later child's
+`next_scalars` error word in `x19`, `StreamExhausted` (`NextScalarsC'`'s `Err` post, review R3-3: the tests at 829
+and 921 of that word against `2^64 - 1` take the `Err` exit; 2603 also joins the `GkrLayer` exit, so its error word
+at `sp + 0x148` is either); the layouts, the weights and the layer's blocks (`layerErrRest`) left. -/
 structure ErrL (bc : Model.BytecodeRust) (lbl : Nat) (bL wb : List Hole) (w : List E) : Prop where
   common : ErrCommon env l t live0 R0 m0 regs m bc bL
   res : regs .x25 = R0 .x10
   alloc8 : m.getMem (spOf R0 + 0x150#64) = allocW env + 8#64
   x14 : lbl = 2603 ∨ lbl = 2482 → regs .x14 = m.getMem (spOf R0 + 0xe0#64)
+  stream : lbl = 2482 → regs .x19 = BitVec.ofNat 64 GenF.Layouts.VerifierError.StreamExhausted.tag
   weights : WeightsAt R0 m w wb
   heap : HeapAt env live0 τ0 live m (bL ++ wb ++ layerErrRest lbl regs m (spOf R0)) (vbbP l bc)
 

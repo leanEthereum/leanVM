@@ -115,11 +115,16 @@ def side_p(side, nf, depth, fc, blocks):
             alloc_p(16 * nf) + blocks_p(side, fc, blocks) + align_size(64))
 
 
-def layer_p(layer, plen):
+def layer_parts(layer, plen):
+    """`layerParts`: `layerP`'s summands in the order the layer allocates."""
     step = 1 if layer % 2 == 1 else 2
-    return (alloc_p(24 * plen) + sumcheck_p(2 ** step + 1, plen) + align_size(96) + 3 * collect_p(2 ** step) +
-            align_size(48) + alloc_p(16 * step) + align_size(64) + 3 * alloc_p(16 * 2 ** step) +
-            alloc_p(16 * (step + plen)))
+    return ([alloc_p(24 * plen), sumcheck_p(2 ** step + 1, plen), align_size(96)] + [collect_p(2 ** step)] * 3 +
+            [align_size(48), alloc_p(16 * step), align_size(64)] + [alloc_p(16 * 2 ** step)] * 3 +
+            [alloc_p(16 * (step + plen))])
+
+
+def layer_p(layer, plen):
+    return sum(layer_parts(layer, plen))
 
 
 def gkr_p(layer, plen):
@@ -288,6 +293,7 @@ def pre_fields(cap, s, x, live):
     out.append(('lm_le_depth', s.lo['log_memory'] <= d))
     out.append(('lb_le_depth', s.lo['log_bytecode'] <= d))
     out.append(('blocks_le_depth', all(b['log_rows'] <= d for b in s.lo['push'] + s.lo['pull'] + s.lo['count'])))
+    out.append(('depth_pos', 0 < d))
     out.append(('bytecode', len(set(s.bbs)) == len(s.bbs)))
     out.append(('bytecode_read', read_at(cap, sp, bcA, 64, live)))
     out.append(('bytecode_kept', kept(cap, sp, bcA, 64, live)))
@@ -633,12 +639,12 @@ def cut_ml_call(cap):
 
 
 # ---- the front's interior (review round 2, R2-2) ----
-SMP_K = {269: 0, 380: 7, 476: 13}
+SMP_K = {269: 0, 284: 1, 380: 7, 476: 13}
 
 
 def cut_smp(L):
     def cut(cap):
-        """`Smp k` (labels 269, 380, 476: `k = 0, 7, 13`): the weights' buffer at `x8`, its first `k` samples
+        """`Smp k` (labels 269, 284, 380, 476: `k = 0, 1, 7, 13`): the weights' buffer at `x8`, its first `k` samples
         written, the ground challenge empty (`duplex` next)."""
         s = ctx(cap)
         k = SMP_K[L]
@@ -688,7 +694,7 @@ def layer_fields(cap, s, lay, head, eqp):
         ('consts', all(p(sp + o) == v for o, v in GKR_CONSTS.items())),
         ('ptrs', (p(sp + 0x98), p(sp + 0x90)) == (w[2], w[4])),
         ('count', (p(sp + 0xf0), p(sp + 0xe8)) == tuple(s.R.count)),
-        ('layer', p(sp + 0x158) == lay['L']),
+        ('layer', p(sp + 0x158) == lay['L'] and p(sp + 0x78) == lay['L'] % 2),
         ('values', buf_live(cap, p(sp + 0xb0), 3, p(sp + 0xb8)) and es_at(cap, p(sp + 0xb0), lay['values'])),
         ('point', buf_live(cap, p(sp + 0x120), plen, p(sp + 0xc0)) and es_at(cap, p(sp + 0x120), lay['point'])),
         ('eqs', p(sp + 0x80) == plen and p(sp + 0x88) == plen and eqp % 8 == 0 and
@@ -699,10 +705,12 @@ def layer_fields(cap, s, lay, head, eqp):
     return f, own
 
 
-def layer_heap(cap, s, lay, own):
-    """`LHeap`: the live set the entry's and `own`; the top as `GInv`'s, additively."""
+def layer_heap(cap, s, lay, own, k):
+    """`LHeap`: the live set the entry's and `own`; the top within `GInv`'s raised by the layer's first `k` parts."""
     total = layouts_p(s.lo) + align_size(256) + align_size(48) + gkr_p(depth_of(s), 0)
-    return [('perm', perm_ok(cap, s, own)), ('budget', cap.hi + gkr_p(lay['L'], len(lay['point'])) <= s.tau0 + total)]
+    L, plen = lay['L'], len(lay['point'])
+    return [('perm', perm_ok(cap, s, own)),
+            ('budget', cap.hi + gkr_p(L, plen) <= s.tau0 + total + sum(layer_parts(L, plen)[:k]))]
 
 
 REG_HEAD = (25, 27, 26, 21, 19)
@@ -722,9 +730,11 @@ def cut_sc(cap):
     return check('Sc', s, fr_fields(cap, s) + f + [
         ('tr', x[8] == s.ta), ('comb_hi', x[22] == lay['combiner'][1]),
         ('x', p(sp + 0x3c0) == plen and p(sp + 0x3d0) == len(xs) == plen and
-         buf_live(cap, p(sp + 0x3c8), plen, plen) and es_at(cap, p(sp + 0x3c8), xs)),
-        ('claim', (p(sp + 0x3d8), p(sp + 0x3e0)) == tuple(lay['claim']))] +
-        layer_heap(cap, s, lay, own + ebuf(p(sp + 0x3c8), plen)) + [
+         buf_live(cap, p(sp + 0x3c8), plen, plen) and es_at(cap, p(sp + 0x3c8), xs) and x[16] == p(sp + 0x3c8) and
+         p(sp + 0xa8) == plen),
+        ('claim', (p(sp + 0x3d8), p(sp + 0x3e0)) == tuple(lay['claim'])),
+        ('held', x[23] == 1 << lay['step'] and x[24] == M64)] +
+        layer_heap(cap, s, lay, own + ebuf(p(sp + 0x3c8), plen), 2) + [
         ('transcript', tr_at(cap, s, s.ta, lay['t_sc'])), ('model', True)])
 
 
@@ -751,8 +761,10 @@ def cut_ch1(cap):
         ('comb_hi', p(sp + 0x30) == lay['combiner'][1]), ('claim', (p(sp + 0x28), x[20]) == tuple(lay['claim'])),
         ('child', p(sp + 0x3c0) == caps(n)[-1] and p(sp + 0x3d0) == n and p(sp + 0x3c8) == p(sp + 0x148) and
          len(ch) == n and buf_live(cap, p(sp + 0x148), n, caps(n)[-1]) and es_at(cap, p(sp + 0x148), ch)),
-        ('n', x[24] == n and p(sp + 0xc8) == 1)] +
-        layer_heap(cap, s, lay, own + ebuf(p(sp + 0xe0), len(lay['point'])) + ebuf(p(sp + 0x148), caps(n)[-1])) + [
+        ('n', x[24] == n and p(sp + 0xc8) == 1),
+        ('held', x[8] == 1 and x[9] == n and x[18] == caps(n)[-1] and x[19] == 0 and x[22] == M64 and
+         x[23] == lay['combiner'][0])] +
+        layer_heap(cap, s, lay, own + ebuf(p(sp + 0xe0), len(lay['point'])) + ebuf(p(sp + 0x148), caps(n)[-1]), 4) + [
         ('transcript', tr_at(cap, s, s.ta, lay['t_child0'])), ('model', True)])
 
 
@@ -783,7 +795,8 @@ def cut_chk(cap):
     cf, cb = children_fields(cap, s, lay)
     return check('Chk', s, fr_fields(cap, s) + f + x_fields(cap, s, lay) + [
         ('comb_hi', p(sp + 0x30) == lay['combiner'][1]), ('claim', (p(sp + 0x28), x[20]) == tuple(lay['claim']))] +
-        cf + layer_heap(cap, s, lay, own + ebuf(p(sp + 0xe0), len(lay['point'])) + cb) + [
+        cf + [('held', x[22] == 3 and x[23] == lay['combiner'][0] and x[24] == M64)] +
+        layer_heap(cap, s, lay, own + ebuf(p(sp + 0xe0), len(lay['point'])) + cb, 6) + [
         ('transcript', tr_at(cap, s, s.ta, lay['t_child2'])), ('model', True)])
 
 
@@ -798,6 +811,11 @@ def prods_common(cap, s, lay, name):
         ('comb_hi', p(sp + 0x30) == lay['combiner'][1]),
         ('claim', (p(sp + 0x28), p(sp + 0x20)) == tuple(lay['claim']))] + cf, \
         own + ebuf(p(sp + 0xe0), len(lay['point'])) + cb
+
+
+# The carry-less product's masks, each in a register and a frame slot.
+PROD_MASKS = ((23, 0x1e0, 0x1111111111111111), (22, 0x1e8, 0x2222222222222222), (19, 0x1f8, 0x4444444444444444),
+              (8, 0x1f0, 0x8888888888888888))
 
 
 def cut_prod(cap):
@@ -821,11 +839,16 @@ def cut_prod(cap):
     for v in lay['children'][c][:k]:
         acc = VM.emul(acc, v)
     acc = mstep('prod', acc)
+    a = p(sp + 0x148) + 24 * c
     f, own = prods_common(cap, s, lay, 'Prod')
     return check('Prod', s, fr_fields(cap, s) + f + [
         ('products', p(sp + 0x118) == 3 and p(sp + 0x110) % 8 == 0 and es_at(cap, p(sp + 0x110), lay['products'][:c])),
-        ('acc', (x[5], x[28]) == tuple(acc))] +
-        layer_heap(cap, s, lay, own + ebuf(p(sp + 0x110), 3)) + [
+        ('acc', (x[5], x[28]) == tuple(acc)),
+        ('cursor', x[12] == p(a + 8) + 16 * (k + cut_mut('cursor')) + 8 and p(sp + 0x180) == p(a + 8) + 16 * n + 8 and
+         p(sp + 0x140) == c and p(sp + 0x138) == 16 * c),
+        ('masks', all(x[r] == v and p(sp + o) == v for r, o, v in PROD_MASKS) and x[20] == p(sp + 0x1d0) and
+         x[25] == p(sp + 0x1d8) and x[21] == 0xff0000)] +
+        layer_heap(cap, s, lay, own + ebuf(p(sp + 0x110), 3), 7) + [
         ('transcript', tr_at(cap, s, s.ta, lay['t_child2'])), ('model', True)])
 
 
@@ -840,7 +863,7 @@ def cut_prods(cap):
     f, own = prods_common(cap, s, lay, 'Prods')
     return check('Prods', s, fr_fields(cap, s) + f + [
         ('products', x[9] == 3 and x[18] == p(sp + 0x110) and buf_live(cap, x[18], 3, 3) and es_at(cap, x[18], pr))] +
-        layer_heap(cap, s, lay, own + ebuf(x[18], 3)) + [
+        layer_heap(cap, s, lay, own + ebuf(x[18], 3), 7) + [
         ('transcript', tr_at(cap, s, s.ta, lay['t_child2'])), ('model', True)])
 
 
@@ -857,8 +880,8 @@ def cut_ys(cap):
     cf, cb = children_fields(cap, s, lay)
     return check('Ys', s, fr_fields(cap, s) + f + x_fields(cap, s, lay) + cf + [
         ('y', p(sp + 0x1f8) == st and p(sp + 0x1f0) == 16 * st and len(y) == st and buf_live(cap, x[9], st, st) and
-         es_at(cap, x[9], y))] +
-        layer_heap(cap, s, lay, own + ebuf(p(sp + 0xe0), len(lay['point'])) + cb + ebuf(x[9], st)) + [
+         es_at(cap, x[9], y)), ('n', x[22] == 3)] +
+        layer_heap(cap, s, lay, own + ebuf(p(sp + 0xe0), len(lay['point'])) + cb + ebuf(x[9], st), 8) + [
         ('transcript', tr_at(cap, s, s.ta, lay['t_y'])), ('model', True)])
 
 
@@ -875,9 +898,11 @@ def cut_vals(cap):
     cf, cb = children_fields(cap, s, lay)
     return check('Vals', s, fr_fields(cap, s) + f + x_fields(cap, s, lay) + cf + [
         ('y', p(sp + 0x1f8) == st and buf_live(cap, x[9], st, st) and es_at(cap, x[9], lay['y'])),
-        ('vals', x[13] == 3 and buf_live(cap, x[10], 3, x[18]) and es_at(cap, x[10], vs))] +
+        ('vals', x[13] == 3 and buf_live(cap, x[10], 3, x[18]) and es_at(cap, x[10], vs)),
+        ('held', x[8] == p(sp + 0x120) and x[12] == p(sp + 0xe0) and p(sp + 0x1e8) == 72 and
+         p(sp + 0x1f0) == 16 * st)] +
         layer_heap(cap, s, lay, own + ebuf(p(sp + 0xe0), len(lay['point'])) + cb + ebuf(x[9], st) +
-                   ebuf(x[10], x[18])) + [
+                   ebuf(x[10], x[18]), 12) + [
         ('transcript', tr_at(cap, s, s.ta, lay['t_y'])), ('model', True)])
 
 
@@ -957,11 +982,15 @@ def layer_err_rest(cap, s, L):
             at2603())
 
 
+STREAM_EXHAUSTED = 2   # `VerifierError::StreamExhausted`'s tag, `NextScalarsC'`'s `Err` word 1
+
+
 def cut_err_l(L):
     def cut(cap):
         """`ErrL` (labels 2355, 2461, 2482, 2603): a GKR layer's `Err` (the sumcheck's, `GkrLayer`, a child's
         `next_scalars`, the first child's); `ALLOC + 8` at `sp + 0x150`, the first child's buffer in `x14` at 2603
-        and 2482; the layouts, the weights and the layer's blocks left."""
+        and 2482, the error word `StreamExhausted` in `x19` at 2482; the layouts, the weights and the layer's blocks
+        left."""
         s, r = err_gate(cap, 'ErrL')
         if r:
             return r
@@ -970,8 +999,10 @@ def cut_err_l(L):
         if cut_mut('errl'):
             rest = rest[1:]
         x14 = L not in (2603, 2482) or cap.x[14] == cap.peek(s.sp + 0xe0)
+        code = STREAM_EXHAUSTED + cut_mut('stream')
+        stream = L != 2482 or cap.x[19] == code
         return check('ErrL', s, f + [('res', cap.x[25] == s.res), ('alloc8', cap.peek(s.sp + 0x150) == ALLOC + 8),
-                                     ('x14', x14)] + weights_fields(cap, s) +
+                                     ('x14', x14), ('stream', stream)] + weights_fields(cap, s) +
                      heap_fields(cap, s, bl + weights_buf(cap, s) + rest, s.P))
     return cut
 
@@ -1727,10 +1758,11 @@ CUT_MUTATIONS = ['cut-grd', 'cut-wts', 'cut-gkr0', 'cut-ginv', 'cut-gkrout', 'cu
                  'cut-trymap', 'cut-claim', 'cut-cl', 'cut-sc', 'cut-bs', 'cut-bp', 'cut-eval', 'cut-chkd', 'cut-fw',
                  'cut-forms', 'cut-sinv', 'cut-sel', 'cut-sh', 'cut-binv', 'cut-as', 'cut-pw', 'cut-ev', 'cut-bout',
                  'cut-sout', 'cut-ok', 'cut-saved', 'cut-err', 'cut-errl', 'cut-smp', 'cut-lsc', 'cut-ch', 'cut-chk',
-                 'cut-prod', 'cut-prods', 'cut-ys', 'cut-vals']
+                 'cut-prod', 'cut-prods', 'cut-ys', 'cut-vals', 'cut-cursor', 'cut-stream']
 CUTS = {'vbb-grd': (MOD, lab(71), cut_grd), 'vbb-wts': (MOD, lab(534), cut_wts),
         'vbb-smp-a': (MOD, lab(269), cut_smp(269)), 'vbb-smp-b': (MOD, lab(380), cut_smp(380)),
-        'vbb-smp-c': (MOD, lab(476), cut_smp(476)), 'vbb-sc': (MOD, lab(766), cut_sc),
+        'vbb-smp-c': (MOD, lab(476), cut_smp(476)), 'vbb-smp-1': (MOD, lab(284), cut_smp(284)),
+        'vbb-sc': (MOD, lab(766), cut_sc),
         'vbb-ch1': (MOD, lab(851), cut_ch1), 'vbb-chk': (MOD, lab(937), cut_chk),
         'vbb-prod': (MOD, lab(1013), cut_prod), 'vbb-prods': (MOD, lab(1778), cut_prods),
         'vbb-ys': (MOD, lab(1843), cut_ys), 'vbb-vals': (MOD, lab(1946), cut_vals),

@@ -1,10 +1,10 @@
-capture.py --contracts vbb --cut vbb-as-coord --cut vbb-as-form --cut vbb-binv --cut vbb-bout --cut vbb-bp --cut vbb-bs --cut vbb-ch1 --cut vbb-chk --cut vbb-chkd --cut vbb-cl --cut vbb-claim-call-a --cut vbb-claim-call-b --cut vbb-err-g --cut vbb-err-g2 --cut vbb-err-l-a --cut vbb-err-l-b --cut vbb-err-l-c --cut vbb-err-l-d --cut vbb-err-out --cut vbb-ev-call --cut vbb-eval-call --cut vbb-fin --cut vbb-forms-call --cut vbb-fw-call-a --cut vbb-fw-call-b --cut vbb-ginv --cut vbb-gkr-out --cut vbb-gkr0 --cut vbb-grd --cut vbb-mem --cut vbb-ml-call-a --cut vbb-ml-call-b --cut vbb-ok-out --cut vbb-prod --cut vbb-prods --cut vbb-pw --cut vbb-sc --cut vbb-sc-call --cut vbb-sel-call-a --cut vbb-sel-call-b --cut vbb-sh-call --cut vbb-sinv --cut vbb-smp-a --cut vbb-smp-b --cut vbb-smp-c --cut vbb-sout --cut vbb-trymap-call --cut vbb-vals --cut vbb-wts --cut vbb-ys --flips 1 --seed 9901 --jobs 20 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1.words
-mode contracts, contracts vbb, mutations -, cuts vbb-as-coord,vbb-as-form,vbb-binv,vbb-bout,vbb-bp,vbb-bs,vbb-ch1,vbb-chk,vbb-chkd,vbb-cl,vbb-claim-call-a,vbb-claim-call-b,vbb-err-g,vbb-err-g2,vbb-err-l-a,vbb-err-l-b,vbb-err-l-c,vbb-err-l-d,vbb-err-out,vbb-ev-call,vbb-eval-call,vbb-fin,vbb-forms-call,vbb-fw-call-a,vbb-fw-call-b,vbb-ginv,vbb-gkr-out,vbb-gkr0,vbb-grd,vbb-mem,vbb-ml-call-a,vbb-ml-call-b,vbb-ok-out,vbb-prod,vbb-prods,vbb-pw,vbb-sc,vbb-sc-call,vbb-sel-call-a,vbb-sel-call-b,vbb-sh-call,vbb-sinv,vbb-smp-a,vbb-smp-b,vbb-smp-c,vbb-sout,vbb-trymap-call,vbb-vals,vbb-wts,vbb-ys, windows on, seed 9901, 72 runs
-run chain1000-rate3-flip: 24044 words, 4726872 steps, 9s, halt 1; allocations 4292, frees 4292
-run chain1000-rate3-flip+flip@w4381b7: 24044 words, 4726872 steps, 10s, halt 1; allocations 4292, frees 4292
-run chain1000-rate3-trunc: 24043 words, 2836950 steps, 4s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
-run chain1000-rate3-trunc+flip@w4737b4: 24043 words, 2836950 steps, 6s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
-run chain1000-rate3: 24044 words, 144238837 steps, 220s, halt 0; allocations 9336, frees 9336
+capture.py --contracts vbb --cut vbb-as-coord --cut vbb-as-form --cut vbb-binv --cut vbb-bout --cut vbb-bp --cut vbb-bs --cut vbb-ch1 --cut vbb-chk --cut vbb-chkd --cut vbb-cl --cut vbb-claim-call-a --cut vbb-claim-call-b --cut vbb-err-g --cut vbb-err-g2 --cut vbb-err-l-a --cut vbb-err-l-b --cut vbb-err-l-c --cut vbb-err-l-d --cut vbb-err-out --cut vbb-ev-call --cut vbb-eval-call --cut vbb-fin --cut vbb-forms-call --cut vbb-fw-call-a --cut vbb-fw-call-b --cut vbb-ginv --cut vbb-gkr-out --cut vbb-gkr0 --cut vbb-grd --cut vbb-mem --cut vbb-ml-call-a --cut vbb-ml-call-b --cut vbb-ok-out --cut vbb-prod --cut vbb-prods --cut vbb-pw --cut vbb-sc --cut vbb-sc-call --cut vbb-sel-call-a --cut vbb-sel-call-b --cut vbb-sh-call --cut vbb-sinv --cut vbb-smp-1 --cut vbb-smp-a --cut vbb-smp-b --cut vbb-smp-c --cut vbb-sout --cut vbb-trymap-call --cut vbb-vals --cut vbb-wts --cut vbb-ys --flips 1 --seed 9901 --jobs 16 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1.words
+mode contracts, contracts vbb, mutations -, cuts vbb-as-coord,vbb-as-form,vbb-binv,vbb-bout,vbb-bp,vbb-bs,vbb-ch1,vbb-chk,vbb-chkd,vbb-cl,vbb-claim-call-a,vbb-claim-call-b,vbb-err-g,vbb-err-g2,vbb-err-l-a,vbb-err-l-b,vbb-err-l-c,vbb-err-l-d,vbb-err-out,vbb-ev-call,vbb-eval-call,vbb-fin,vbb-forms-call,vbb-fw-call-a,vbb-fw-call-b,vbb-ginv,vbb-gkr-out,vbb-gkr0,vbb-grd,vbb-mem,vbb-ml-call-a,vbb-ml-call-b,vbb-ok-out,vbb-prod,vbb-prods,vbb-pw,vbb-sc,vbb-sc-call,vbb-sel-call-a,vbb-sel-call-b,vbb-sh-call,vbb-sinv,vbb-smp-1,vbb-smp-a,vbb-smp-b,vbb-smp-c,vbb-sout,vbb-trymap-call,vbb-vals,vbb-wts,vbb-ys, windows on, seed 9901, 72 runs
+run chain1000-rate3-flip: 24044 words, 4726872 steps, 5s, halt 1; allocations 4292, frees 4292
+run chain1000-rate3-flip+flip@w4381b7: 24044 words, 4726872 steps, 6s, halt 1; allocations 4292, frees 4292
+run chain1000-rate3-trunc: 24043 words, 2836950 steps, 2s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w4737b4: 24043 words, 2836950 steps, 4s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3: 24044 words, 144238837 steps, 156s, halt 0; allocations 9336, frees 9336
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -40,6 +40,7 @@ run chain1000-rate3: 24044 words, 144238837 steps, 220s, halt 0; allocations 933
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -47,7 +48,7 @@ run chain1000-rate3: 24044 words, 144238837 steps, 220s, halt 0; allocations 933
   cut vbb-vals: held 10
   cut vbb-wts: held 1
   cut vbb-ys: held 10
-run chain1000-rate3+flip@w5249b49: 24044 words, 56357130 steps, 118s, halt 1; allocations 7322, frees 7322
+run chain1000-rate3+flip@w5249b49: 24044 words, 56357130 steps, 102s, halt 1; allocations 7322, frees 7322
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -83,6 +84,7 @@ run chain1000-rate3+flip@w5249b49: 24044 words, 56357130 steps, 118s, halt 1; al
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -90,11 +92,11 @@ run chain1000-rate3+flip@w5249b49: 24044 words, 56357130 steps, 118s, halt 1; al
   cut vbb-vals: held 10
   cut vbb-wts: held 1
   cut vbb-ys: held 10
-run chain300-rate2-flip: 26574 words, 4739997 steps, 9s, halt 1; allocations 4345, frees 4345
-run chain300-rate2-flip+flip@w3407b58: 26574 words, 4739997 steps, 8s, halt 1; allocations 4345, frees 4345
+run chain300-rate2-flip: 26574 words, 4739997 steps, 6s, halt 1; allocations 4345, frees 4345
+run chain300-rate2-flip+flip@w3407b58: 26574 words, 4739997 steps, 5s, halt 1; allocations 4345, frees 4345
 run chain300-rate2-trunc: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
-run chain300-rate2-trunc+flip@w3538b35: 26573 words, 2859471 steps, 5s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
-run chain300-rate2: 26574 words, 151694182 steps, 229s, halt 0; allocations 9780, frees 9780
+run chain300-rate2-trunc+flip@w3538b35: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2: 26574 words, 151694182 steps, 178s, halt 0; allocations 9780, frees 9780
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -130,6 +132,7 @@ run chain300-rate2: 26574 words, 151694182 steps, 229s, halt 0; allocations 9780
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -137,7 +140,7 @@ run chain300-rate2: 26574 words, 151694182 steps, 229s, halt 0; allocations 9780
   cut vbb-vals: held 9
   cut vbb-wts: held 1
   cut vbb-ys: held 9
-run chain300-rate2+flip@w5379b52: 26574 words, 61177853 steps, 140s, halt 1; allocations 7379, frees 7379
+run chain300-rate2+flip@w5379b52: 26574 words, 61177853 steps, 79s, halt 1; allocations 7379, frees 7379
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -173,6 +176,7 @@ run chain300-rate2+flip@w5379b52: 26574 words, 61177853 steps, 140s, halt 1; all
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -180,11 +184,11 @@ run chain300-rate2+flip@w5379b52: 26574 words, 61177853 steps, 140s, halt 1; all
   cut vbb-vals: held 9
   cut vbb-wts: held 1
   cut vbb-ys: held 9
-run chain4-rate1-flip: 38700 words, 4934587 steps, 9s, halt 1; allocations 4639, frees 4639
-run chain4-rate1-flip+flip@w5298b20: 38700 words, 4934587 steps, 10s, halt 1; allocations 4639, frees 4639
-run chain4-rate1-trunc: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
-run chain4-rate1-trunc+flip@w3519b48: 38699 words, 2989582 steps, 5s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
-run chain4-rate1: 38700 words, 184831937 steps, 277s, halt 0; allocations 11221, frees 11221
+run chain4-rate1-flip: 38700 words, 4934587 steps, 5s, halt 1; allocations 4639, frees 4639
+run chain4-rate1-flip+flip@w5298b20: 38700 words, 4934587 steps, 4s, halt 1; allocations 4639, frees 4639
+run chain4-rate1-trunc: 38699 words, 2989582 steps, 2s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w3519b48: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1: 38700 words, 184831937 steps, 230s, halt 0; allocations 11221, frees 11221
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -220,6 +224,7 @@ run chain4-rate1: 38700 words, 184831937 steps, 277s, halt 0; allocations 11221,
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -227,7 +232,7 @@ run chain4-rate1: 38700 words, 184831937 steps, 277s, halt 0; allocations 11221,
   cut vbb-vals: held 7
   cut vbb-wts: held 1
   cut vbb-ys: held 7
-run chain4-rate1+flip@w5201b57: 38700 words, 61859517 steps, 133s, halt 1; allocations 7630, frees 7630
+run chain4-rate1+flip@w5201b57: 38700 words, 61859517 steps, 78s, halt 1; allocations 7630, frees 7630
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -263,6 +268,7 @@ run chain4-rate1+flip@w5201b57: 38700 words, 61859517 steps, 133s, halt 1; alloc
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -270,11 +276,11 @@ run chain4-rate1+flip@w5201b57: 38700 words, 61859517 steps, 133s, halt 1; alloc
   cut vbb-vals: held 7
   cut vbb-wts: held 1
   cut vbb-ys: held 7
-run conditionals-rate2-flip: 24906 words, 4732308 steps, 7s, halt 1; allocations 4335, frees 4335
-run conditionals-rate2-flip+flip@w4871b3: 24906 words, 4732308 steps, 7s, halt 1; allocations 4335, frees 4335
-run conditionals-rate2-trunc: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
-run conditionals-rate2-trunc+flip@w4029b32: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
-run conditionals-rate2: 24906 words, 139432821 steps, 218s, halt 0; allocations 9570, frees 9570
+run conditionals-rate2-flip: 24906 words, 4732308 steps, 4s, halt 1; allocations 4335, frees 4335
+run conditionals-rate2-flip+flip@w4871b3: 24906 words, 4732308 steps, 4s, halt 1; allocations 4335, frees 4335
+run conditionals-rate2-trunc: 24905 words, 2810826 steps, 3s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w4029b32: 24905 words, 2810826 steps, 3s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2: 24906 words, 139432821 steps, 209s, halt 0; allocations 9570, frees 9570
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -310,6 +316,7 @@ run conditionals-rate2: 24906 words, 139432821 steps, 218s, halt 0; allocations 
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -317,7 +324,7 @@ run conditionals-rate2: 24906 words, 139432821 steps, 218s, halt 0; allocations 
   cut vbb-vals: held 7
   cut vbb-wts: held 1
   cut vbb-ys: held 7
-run conditionals-rate2+flip@w4270b62: 24906 words, 42193341 steps, 114s, halt 1; allocations 6996, frees 6996
+run conditionals-rate2+flip@w4270b62: 24906 words, 42193341 steps, 98s, halt 1; allocations 6996, frees 6996
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -353,6 +360,7 @@ run conditionals-rate2+flip@w4270b62: 24906 words, 42193341 steps, 114s, halt 1;
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -361,10 +369,10 @@ run conditionals-rate2+flip@w4270b62: 24906 words, 42193341 steps, 114s, halt 1;
   cut vbb-wts: held 1
   cut vbb-ys: held 7
 run fibonacci-rate4-flip: 16664 words, 3389630 steps, 5s, halt 1; allocations 4148, frees 4148
-run fibonacci-rate4-flip+flip@w1628b39: 16664 words, 3389630 steps, 7s, halt 1; allocations 4148, frees 4148
-run fibonacci-rate4-trunc: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-flip+flip@w1628b39: 16664 words, 3389630 steps, 3s, halt 1; allocations 4148, frees 4148
+run fibonacci-rate4-trunc: 16663 words, 1484526 steps, 1s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
 run fibonacci-rate4-trunc+flip@w4564b4: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
-run fibonacci-rate4: 16664 words, 114356401 steps, 183s, halt 0; allocations 8638, frees 8638
+run fibonacci-rate4: 16664 words, 114356401 steps, 110s, halt 0; allocations 8638, frees 8638
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -400,6 +408,7 @@ run fibonacci-rate4: 16664 words, 114356401 steps, 183s, halt 0; allocations 863
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -407,7 +416,7 @@ run fibonacci-rate4: 16664 words, 114356401 steps, 183s, halt 0; allocations 863
   cut vbb-vals: held 7
   cut vbb-wts: held 1
   cut vbb-ys: held 7
-run fibonacci-rate4+flip@w4302b30: 16664 words, 65423088 steps, 120s, halt 1; allocations 7204, frees 7204
+run fibonacci-rate4+flip@w4302b30: 16664 words, 65423088 steps, 93s, halt 1; allocations 7204, frees 7204
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -443,6 +452,7 @@ run fibonacci-rate4+flip@w4302b30: 16664 words, 65423088 steps, 120s, halt 1; al
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -450,11 +460,11 @@ run fibonacci-rate4+flip@w4302b30: 16664 words, 65423088 steps, 120s, halt 1; al
   cut vbb-vals: held 7
   cut vbb-wts: held 1
   cut vbb-ys: held 7
-run hash-heap-chain-rate3-flip: 19077 words, 3404219 steps, 5s, halt 1; allocations 4216, frees 4216
-run hash-heap-chain-rate3-flip+flip@w3514b51: 19077 words, 3404219 steps, 5s, halt 1; allocations 4216, frees 4216
-run hash-heap-chain-rate3-trunc: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
-run hash-heap-chain-rate3-trunc+flip@w3379b57: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
-run hash-heap-chain-rate3: 19077 words, 122186372 steps, 193s, halt 0; allocations 8961, frees 8961
+run hash-heap-chain-rate3-flip: 19077 words, 3404219 steps, 3s, halt 1; allocations 4216, frees 4216
+run hash-heap-chain-rate3-flip+flip@w3514b51: 19077 words, 3404219 steps, 3s, halt 1; allocations 4216, frees 4216
+run hash-heap-chain-rate3-trunc: 19076 words, 1520356 steps, 1s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w3379b57: 19076 words, 1520356 steps, 1s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3: 19077 words, 122186372 steps, 120s, halt 0; allocations 8961, frees 8961
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -490,6 +500,7 @@ run hash-heap-chain-rate3: 19077 words, 122186372 steps, 193s, halt 0; allocatio
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -497,7 +508,7 @@ run hash-heap-chain-rate3: 19077 words, 122186372 steps, 193s, halt 0; allocatio
   cut vbb-vals: held 7
   cut vbb-wts: held 1
   cut vbb-ys: held 7
-run hash-heap-chain-rate3+flip@w4279b20: 19077 words, 62769621 steps, 130s, halt 1; allocations 7230, frees 7230
+run hash-heap-chain-rate3+flip@w4279b20: 19077 words, 62769621 steps, 67s, halt 1; allocations 7230, frees 7230
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -533,6 +544,7 @@ run hash-heap-chain-rate3+flip@w4279b20: 19077 words, 62769621 steps, 130s, halt
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -540,11 +552,11 @@ run hash-heap-chain-rate3+flip@w4279b20: 19077 words, 62769621 steps, 130s, halt
   cut vbb-vals: held 7
   cut vbb-wts: held 1
   cut vbb-ys: held 7
-run hash-slices-rate1-flip: 37164 words, 3043300 steps, 5s, halt 1; allocations 4571, frees 4571
-run hash-slices-rate1-flip+flip@w2456b18: 37164 words, 3043300 steps, 5s, halt 1; allocations 4571, frees 4571
+run hash-slices-rate1-flip: 37164 words, 3043300 steps, 3s, halt 1; allocations 4571, frees 4571
+run hash-slices-rate1-flip+flip@w2456b18: 37164 words, 3043300 steps, 3s, halt 1; allocations 4571, frees 4571
 run hash-slices-rate1-trunc: 37163 words, 1100166 steps, 2s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
-run hash-slices-rate1-trunc+flip@w3165b11: 37163 words, 1100166 steps, 2s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
-run hash-slices-rate1: 37164 words, 182192166 steps, 242s, halt 0; allocations 11108, frees 11108
+run hash-slices-rate1-trunc+flip@w3165b11: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1: 37164 words, 182192166 steps, 189s, halt 0; allocations 11108, frees 11108
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -580,6 +592,7 @@ run hash-slices-rate1: 37164 words, 182192166 steps, 242s, halt 0; allocations 1
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -587,7 +600,7 @@ run hash-slices-rate1: 37164 words, 182192166 steps, 242s, halt 0; allocations 1
   cut vbb-vals: held 7
   cut vbb-wts: held 1
   cut vbb-ys: held 7
-run hash-slices-rate1+flip@w3674b17: 37164 words, 59264852 steps, 128s, halt 1; allocations 7517, frees 7517
+run hash-slices-rate1+flip@w3674b17: 37164 words, 59264852 steps, 78s, halt 1; allocations 7517, frees 7517
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -623,6 +636,7 @@ run hash-slices-rate1+flip@w3674b17: 37164 words, 59264852 steps, 128s, halt 1; 
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -630,11 +644,11 @@ run hash-slices-rate1+flip@w3674b17: 37164 words, 59264852 steps, 128s, halt 1; 
   cut vbb-vals: held 7
   cut vbb-wts: held 1
   cut vbb-ys: held 7
-run heapbuf-dyn-rate2-flip: 23370 words, 2813218 steps, 4s, halt 1; allocations 4281, frees 4281
-run heapbuf-dyn-rate2-flip+flip@w3215b8: 23370 words, 2813218 steps, 4s, halt 1; allocations 4281, frees 4281
+run heapbuf-dyn-rate2-flip: 23370 words, 2813218 steps, 3s, halt 1; allocations 4281, frees 4281
+run heapbuf-dyn-rate2-flip+flip@w3215b8: 23370 words, 2813218 steps, 3s, halt 1; allocations 4281, frees 4281
 run heapbuf-dyn-rate2-trunc: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
 run heapbuf-dyn-rate2-trunc+flip@w3378b12: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
-run heapbuf-dyn-rate2: 23370 words, 136856694 steps, 215s, halt 0; allocations 9499, frees 9499
+run heapbuf-dyn-rate2: 23370 words, 136856694 steps, 144s, halt 0; allocations 9499, frees 9499
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -670,6 +684,7 @@ run heapbuf-dyn-rate2: 23370 words, 136856694 steps, 215s, halt 0; allocations 9
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -677,7 +692,7 @@ run heapbuf-dyn-rate2: 23370 words, 136856694 steps, 215s, halt 0; allocations 9
   cut vbb-vals: held 7
   cut vbb-wts: held 1
   cut vbb-ys: held 7
-run heapbuf-dyn-rate2+flip@w3701b31: 23370 words, 59048900 steps, 121s, halt 1; allocations 7255, frees 7255
+run heapbuf-dyn-rate2+flip@w3701b31: 23370 words, 59048900 steps, 67s, halt 1; allocations 7255, frees 7255
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -713,6 +728,7 @@ run heapbuf-dyn-rate2+flip@w3701b31: 23370 words, 59048900 steps, 121s, halt 1; 
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -720,11 +736,11 @@ run heapbuf-dyn-rate2+flip@w3701b31: 23370 words, 59048900 steps, 121s, halt 1; 
   cut vbb-vals: held 7
   cut vbb-wts: held 1
   cut vbb-ys: held 7
-run hint-rate4-flip: 16152 words, 2707807 steps, 4s, halt 1; allocations 4132, frees 4132
-run hint-rate4-flip+flip@w3739b55: 16152 words, 2707807 steps, 4s, halt 1; allocations 4132, frees 4132
+run hint-rate4-flip: 16152 words, 2707807 steps, 2s, halt 1; allocations 4132, frees 4132
+run hint-rate4-flip+flip@w3739b55: 16152 words, 2707807 steps, 2s, halt 1; allocations 4132, frees 4132
 run hint-rate4-trunc: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
 run hint-rate4-trunc+flip@w1434b21: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
-run hint-rate4: 16152 words, 113321094 steps, 182s, halt 0; allocations 8592, frees 8592
+run hint-rate4: 16152 words, 113321094 steps, 150s, halt 0; allocations 8592, frees 8592
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -760,6 +776,7 @@ run hint-rate4: 16152 words, 113321094 steps, 182s, halt 0; allocations 8592, fr
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -767,7 +784,7 @@ run hint-rate4: 16152 words, 113321094 steps, 182s, halt 0; allocations 8592, fr
   cut vbb-vals: held 7
   cut vbb-wts: held 1
   cut vbb-ys: held 7
-run hint-rate4+flip@w2301b3: 16152 words, 29828731 steps, 89s, halt 1; allocations 6572, frees 6572
+run hint-rate4+flip@w2301b3: 16152 words, 29828731 steps, 47s, halt 1; allocations 6572, frees 6572
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -803,6 +820,7 @@ run hint-rate4+flip@w2301b3: 16152 words, 29828731 steps, 89s, halt 1; allocatio
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -810,11 +828,11 @@ run hint-rate4+flip@w2301b3: 16152 words, 29828731 steps, 89s, halt 1; allocatio
   cut vbb-vals: held 7
   cut vbb-wts: held 1
   cut vbb-ys: held 7
-run match-arms-rate3-flip: 22149 words, 7192788 steps, 9s, halt 1; allocations 4266, frees 4266
-run match-arms-rate3-flip+flip@w4389b38: 22149 words, 7192788 steps, 9s, halt 1; allocations 4266, frees 4266
-run match-arms-rate3-trunc: 22148 words, 5279612 steps, 8s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
-run match-arms-rate3-trunc+flip@w4377b38: 22148 words, 5279612 steps, 7s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
-run match-arms-rate3: 22149 words, 126709430 steps, 195s, halt 0; allocations 8999, frees 8999
+run match-arms-rate3-flip: 22149 words, 7192788 steps, 5s, halt 1; allocations 4266, frees 4266
+run match-arms-rate3-flip+flip@w4389b38: 22149 words, 7192788 steps, 6s, halt 1; allocations 4266, frees 4266
+run match-arms-rate3-trunc: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w4377b38: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3: 22149 words, 126709430 steps, 177s, halt 0; allocations 8999, frees 8999
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -850,6 +868,7 @@ run match-arms-rate3: 22149 words, 126709430 steps, 195s, halt 0; allocations 89
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -857,7 +876,7 @@ run match-arms-rate3: 22149 words, 126709430 steps, 195s, halt 0; allocations 89
   cut vbb-vals: held 7
   cut vbb-wts: held 1
   cut vbb-ys: held 7
-run match-arms-rate3+flip@w7232b5: 22149 words, 62581802 steps, 134s, halt 1; allocations 7186, frees 7186
+run match-arms-rate3+flip@w7232b5: 22149 words, 62581802 steps, 107s, halt 1; allocations 7186, frees 7186
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -893,6 +912,7 @@ run match-arms-rate3+flip@w7232b5: 22149 words, 62581802 steps, 134s, halt 1; al
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -900,11 +920,11 @@ run match-arms-rate3+flip@w7232b5: 22149 words, 62581802 steps, 134s, halt 1; al
   cut vbb-vals: held 7
   cut vbb-wts: held 1
   cut vbb-ys: held 7
-run unroll-rate4-flip: 16664 words, 3369499 steps, 5s, halt 1; allocations 4165, frees 4165
+run unroll-rate4-flip: 16664 words, 3369499 steps, 3s, halt 1; allocations 4165, frees 4165
 run unroll-rate4-flip+flip@w1167b2: 16664 words, 3369499 steps, 5s, halt 1; allocations 4165, frees 4165
-run unroll-rate4-trunc: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
-run unroll-rate4-trunc+flip@w4195b26: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
-run unroll-rate4: 16664 words, 114169209 steps, 175s, halt 0; allocations 8641, frees 8641
+run unroll-rate4-trunc: 16663 words, 1501235 steps, 1s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w4195b26: 16663 words, 1501235 steps, 1s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4: 16664 words, 114169209 steps, 159s, halt 0; allocations 8641, frees 8641
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -940,6 +960,7 @@ run unroll-rate4: 16664 words, 114169209 steps, 175s, halt 0; allocations 8641, 
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -947,13 +968,13 @@ run unroll-rate4: 16664 words, 114169209 steps, 175s, halt 0; allocations 8641, 
   cut vbb-vals: held 7
   cut vbb-wts: held 1
   cut vbb-ys: held 7
-run unroll-rate4+flip@w1054b62: 16664 words, 3696139 steps, 6s, halt 1; allocations 4178, frees 4178
+run unroll-rate4+flip@w1054b62: 16664 words, 3696139 steps, 4s, halt 1; allocations 4178, frees 4178
   cut vbb-err-out: held 1
 run wots-walk-rate1-flip: 38700 words, 4907111 steps, 7s, halt 1; allocations 4645, frees 4645
-run wots-walk-rate1-flip+flip@w2724b18: 38700 words, 4907111 steps, 8s, halt 1; allocations 4645, frees 4645
-run wots-walk-rate1-trunc: 38699 words, 3015362 steps, 5s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
-run wots-walk-rate1-trunc+flip@w2377b51: 38699 words, 3015362 steps, 5s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
-run wots-walk-rate1: 38700 words, 184586010 steps, 259s, halt 0; allocations 11213, frees 11213
+run wots-walk-rate1-flip+flip@w2724b18: 38700 words, 4907111 steps, 4s, halt 1; allocations 4645, frees 4645
+run wots-walk-rate1-trunc: 38699 words, 3015362 steps, 2s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w2377b51: 38699 words, 3015362 steps, 3s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1: 38700 words, 184586010 steps, 218s, halt 0; allocations 11213, frees 11213
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -989,6 +1010,7 @@ run wots-walk-rate1: 38700 words, 184586010 steps, 259s, halt 0; allocations 112
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -996,7 +1018,7 @@ run wots-walk-rate1: 38700 words, 184586010 steps, 259s, halt 0; allocations 112
   cut vbb-vals: held 7
   cut vbb-wts: held 1
   cut vbb-ys: held 7
-run wots-walk-rate1+flip@w3764b31: 38700 words, 32556008 steps, 91s, halt 1; allocations 7102, frees 7102
+run wots-walk-rate1+flip@w3764b31: 38700 words, 32556008 steps, 98s, halt 1; allocations 7102, frees 7102
   cut vbb-as-coord: held 593
   cut vbb-as-form: held 147
   cut vbb-binv: held 147
@@ -1032,6 +1054,7 @@ run wots-walk-rate1+flip@w3764b31: 38700 words, 32556008 steps, 91s, halt 1; all
   cut vbb-sel-call-b: held 3
   cut vbb-sh-call: held 3
   cut vbb-sinv: held 3
+  cut vbb-smp-1: held 1
   cut vbb-smp-b: held 1
   cut vbb-smp-c: held 1
   cut vbb-sout: held 1
@@ -1051,4 +1074,4 @@ VerifyBusBalanceC: 24 calls (0 in flight at the stop), Pre fails at 0, conventio
     Verifier.Walk (Verifier.Bus.VerifyBusBalance) 80007c3c | depth 14, P 334888, ok | Pre held: 2
     Verifier.Walk (Verifier.Bus.VerifyBusBalance) 80007c3c | depth 17, P 305480, ok | Pre held: 2
     Verifier.Walk (Verifier.Bus.VerifyBusBalance) 80007c3c | depth 19, P 307520, ok | Pre held: 2
-summary: contracts vbb, 72 runs, 24 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 393s (VerifyBusBalanceC 24 calls, Pre fails 0, other failures 0)
+summary: contracts vbb, 72 runs, 24 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 328s (VerifyBusBalanceC 24 calls, Pre fails 0, other failures 0)

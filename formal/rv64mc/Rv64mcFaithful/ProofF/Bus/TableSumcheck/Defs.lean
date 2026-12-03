@@ -9,7 +9,7 @@
   `target`'s limbs (words 1, 2) and the transcript's address (word 3). It allocates `vec![None; n]` (`n` the largest
   height), runs `sumcheck` (T's `SumcheckC`), reverses the challenges into a new buffer, builds the tables'
   weights (`16` bytes a table), then the rows (`Vec::with_capacity(tables.len())`; per table a copy of the point's
-  prefix and `next_scalars(width)`, T's `NextScalarsC`); where `checked`, the terminal over `Table::constraints`,
+  prefix and `next_scalars(width)`, T's `NextScalarsC'`); where `checked`, the terminal over `Table::constraints`,
   `Form::evaluate` (B1's `ConstraintsC`, `FormEvalC`) and `dot` (F's `DotC`). An `Err` of a callee, or a terminal
   differing from the claim, frees everything and returns `Err`.
 
@@ -25,7 +25,7 @@
   `vec![None; n]`'s `capacity_overflow`.
 
   **`Pre`.** Nothing owned. The transcript `t` at word 3, owning `bs`, and the slot (24 bytes, written on every
-  exit), as a heap-using transcript method asks (T's `TranscSlotPre`, as `SumcheckC` and `NextScalarsC` ask it of
+  exit), as a heap-using transcript method asks (T's `TranscSlotPre`, as `SumcheckC` and `NextScalarsC'` ask it of
   the same transcript): the transcript and its `Proof` off the free heap, the slot writable, 8-aligned, off the free
   heap and apart from both and from the proof's blocks. Every input slice kept by the call (`KeptH`: each lies
   inside a `Layout` buffer or a caller's vector, blocks in use): the tables' opcode words, the heights
