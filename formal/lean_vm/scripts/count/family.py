@@ -145,7 +145,8 @@ class Cut:
 def cut_walk(pre, j, cut, RB, MB, ss, walk, tag, sel=''):
     """The ranges of one walk `ss` (its Lean term `walk`) of function `j`'s check: each range's theorem and cost, and
     the proof steps chaining them into `runB` of the walk, its result named `{tag}h0`; each range decided on the
-    kernel's forms of the addition and, `sel` given, of the arm (`selLR_eq`)."""
+    kernel's forms of the addition, of the step (`Res.stepSK_eq`, `Res.stepVK_eq`) and, `sel` given, of the arm
+    (`selLR_eq`)."""
     mods = pack([walk_cost([s]) for s in ss], RB, MB)
     step = '(%s %d Data.core%d)' % (cut.step, j, j)
     rho = ([], [])
@@ -160,9 +161,9 @@ def cut_walk(pre, j, cut, RB, MB, ss, walk, tag, sel=''):
     # a range to the walk's end is its `drop` alone, which the kernel does not walk twice (`runB_dropAll`)
     def rng(a, n): return '(%s.drop %d)' % (walk, a) if a + n == len(ss) else '((%s.drop %d).take %d)' % (walk, a, n)
     thms = [('\nset_option maxRecDepth 100000 in\ntheorem %sCut_%d%s_%d :\n    runS %s %s %s %s =\n'
-             '      some (%s, %s) := by\n  rw [%s← %sK_eq]\n  decide +kernel\n'
+             '      some (%s, %s) := by\n  rw [%s← %sK_eq, ← Res.%sK_eq]\n  decide +kernel\n'
              % (pre, j, tag, a, cut.add, step, rng(a, n), lean_env(r0), cut.acc(acc),
-                'none' if r1 is None else 'some %s' % lean_env(r1), sel, cut.add), w)
+                'none' if r1 is None else 'some %s' % lean_env(r1), sel, cut.add, cut.step.split()[0]), w)
             for a, n, r0, acc, r1, w in rs]
     steps = []
     nxt = len(ss)
@@ -208,7 +209,8 @@ def write_cuts(D, mod, pre, chk, j, cut, RB, MB):
     names = ['Cut%d_%d' % (j, k) for k in range(len(mods) - 1)]
     for nm, m in zip(names, mods):
         t = header('%s.%s' % (mod, nm), 'Ranges of the walk of function %d\'s check (`StaticCut`).' % j,
-                   'public import %s.Data\npublic import LeanVM.Guest.Memory.StaticCut\n' % mod)
+                   'public import %s.Data\npublic import LeanVM.Guest.Memory.StaticCut\n'
+                   'public import LeanVM.Guest.CoreMode.Fam.LoopIdx\n' % mod)
         t += '\nnamespace LeanVM.Guest.Memory\n\nopen LeanVM.Guest\n\npublic section\n' + ''.join(m)
         t += '\nend\nend LeanVM.Guest.Memory\n'
         write(os.path.join(D, nm + '.lean'), t)
