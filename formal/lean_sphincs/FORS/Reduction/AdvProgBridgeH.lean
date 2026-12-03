@@ -103,8 +103,7 @@ theorem stopped_some_mem {α : Type} (x : OracleComp SrcSpec α) :
   induction x using OracleComp.inductionOn with
   | pure a =>
       intro known cache r hr
-      change some r ∈ support (pure (some (a, cache)) : ProbComp _) at hr
-      rw [support_pure, Set.mem_singleton_iff, Option.some.injEq] at hr
+      rw [HiddenOutside.stopped_pure, support_pure, Set.mem_singleton_iff, Option.some.injEq] at hr
       subst hr
       exact Set.mem_singleton _
   | query_bind input next ih =>
@@ -123,16 +122,15 @@ theorem stopped_some_mem {α : Type} (x : OracleComp SrcSpec α) :
 `y` with the same final cache. -/
 theorem Sim.stopped {α β : Type} {G : α → Prop} {R : α → β → Prop} {x : OracleComp SrcSpec α} {y : OracleComp SrcSpec β}
     (h : Sim G R x y) :
-    ∀ known cache (a : α) (cacheF : QueryCache HashSpec),
+    ∀ known cache (a : α) (cacheF : HiddenOutside.Cache HashInput HashOutput),
       some (a, cacheF) ∈ support (HiddenOutside.stopped model table x known cache) → G a →
       ∃ b, R a b ∧ some (b, cacheF) ∈ support (HiddenOutside.stopped model table y known cache) := by
   induction h with
   | pure a b h =>
       intro known cache a' cacheF ha hg
-      change some (a', cacheF) ∈ support (Pure.pure (some (a, cache)) : ProbComp _) at ha
-      rw [support_pure, Set.mem_singleton_iff, Option.some.injEq, Prod.mk.injEq] at ha
+      rw [HiddenOutside.stopped_pure, support_pure, Set.mem_singleton_iff, Option.some.injEq, Prod.mk.injEq] at ha
       obtain ⟨rfl, rfl⟩ := ha
-      exact ⟨b, h hg, Set.mem_singleton _⟩
+      exact ⟨b, h hg, by rw [HiddenOutside.stopped_pure]; exact Set.mem_singleton _⟩
   | query input left right _ ih =>
       intro known cache a cacheF ha hg
       rw [HiddenDebt.stopped_query_bind] at ha ⊢
@@ -328,6 +326,8 @@ attribute [local irreducible] ReferenceChoice.selection encodingAttemptLimit
 
 -- The linter puts each named binder's type in weak head normal form: here the stopped run of the rich program.
 set_option linter.constructorNameAsVariable false in
+-- The rich programs stay folded: an argument's type is put in weak head normal form, which would run them.
+attribute [local irreducible] richProgram in
 theorem win_implies_badM (hb : 0 < keptHeight topLayer) (adversary : Adversary) (q : Nat)
     (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)
     (remaining : RemainingOutputs) (steps : Message → Randomness)
@@ -336,7 +336,7 @@ theorem win_implies_badM (hb : 0 < keptHeight topLayer) (adversary : Adversary) 
     (table : HiddenGraph.Table)
     (htable : tableExtending (knownOf (truncateHash parameterOutput) fixed) table = table)
     (outcome : Outcome) (reveals : List Coordinate) (entries : List (HiddenCost.Entry HashInput))
-    (cacheF : QueryCache HashSpec)
+    (cacheF : HiddenOutside.Cache HashInput HashOutput)
     (hstop : some (((some outcome, reveals), entries), cacheF) ∈ support
       (HiddenOutside.stopped (sampleModel parameterOutput highs) table
         (HiddenCost.erase (HiddenCost.trace (richProgram (Internalize.internalize adversary) q
@@ -346,13 +346,12 @@ theorem win_implies_badM (hb : 0 < keptHeight topLayer) (adversary : Adversary) 
     CacheMatch.Bad (digestFreeTargets parameterOutput fixed highs remaining table prepared.1) cacheF ∨
       ForsCover (truncateHash parameterOutput) (sampleData parameterOutput fixed highs remaining).root
         outcome reveals cacheF := by
-  obtain ⟨hgrow, hrun, hguess⟩ := lazy_support (sampleModel parameterOutput highs) table _
+  obtain ⟨hgrow, hrun, hguess⟩ := lazy_support_rich (sampleModel parameterOutput highs) table _ _ _ _
     (knownOf (truncateHash parameterOutput) fixed) prepared.2 cacheF _ entries hstop
-  obtain ⟨-, hcached⟩ := lazy_cached (sampleModel parameterOutput highs) table _
+  obtain ⟨-, hcached⟩ := lazy_cached_rich (sampleModel parameterOutput highs) table _ _ _ _
     (knownOf (truncateHash parameterOutput) fixed) prepared.2 cacheF _ entries hstop
-  have hOnly : OnlyC (richProgram (Internalize.internalize adversary) q (truncateHash parameterOutput)
-      (sampleData parameterOutput fixed highs remaining steps)) :=
-    OnlyC.withReveals (OnlyC.cap (OnlyC.costGameX _ _ adversary) q)
+  have hOnly := OnlyC.richProgram adversary q (truncateHash parameterOutput)
+    (sampleData parameterOutput fixed highs remaining steps)
   have hshortE := costRun_entries_short _ table _ hOnly _ hrun
   obtain ⟨seed, hseed⟩ := exists_seed_avoiding _ hmarks
   have hseed' : ∀ input, Sum.inl input ∈ entries → ¬SeedGuess.SeedHit input seed := fun input hinput hhit =>
@@ -511,6 +510,17 @@ noncomputable def richProgramH (adversary : Adversary) (q : Nat) (parameter : Pu
     (data : PublicData) : OracleComp CostSpecH (Option Outcome × List HiddenGraph.Coordinate) :=
   withReveals (cap (ForsPotential.costGameXH parameter data adversary) q)
 
+/-- The honest rich program's erased trace is `erun` of the honest-reading game. -/
+theorem erase_trace_richProgramH (adversary : Adversary) (q : Nat) (parameter : PublicParameter)
+    (data : PublicData) :
+    erase (trace (richProgramH adversary q parameter data)) =
+      erun (ForsPotential.costGameXH parameter data adversary) q := rfl
+
+/-- The rich program's erased trace is `erun` of the charged game. -/
+theorem erase_trace_richProgram (adversary : Adversary) (q : Nat) (parameter : PublicParameter)
+    (data : PublicData) :
+    erase (trace (richProgram adversary q parameter data)) = erun (costGameX parameter data adversary) q := rfl
+
 theorem cap_costGameH_eq (adversary : Adversary) (q : Nat) (parameter : PublicParameter) (data : PublicData) :
     cap (costGame parameter data adversary) q =
       (fun result => Option.map outcomeWins result.1) <$> richProgramH adversary q parameter data := by
@@ -532,21 +542,26 @@ a seed's length. -/
 theorem stopped_richH {A : Type} (model : HiddenRows.Model HashInput HashOutput A Coordinate)
     (table : HiddenGraph.Table) (adversary : Adversary) (q : Nat) (parameter : PublicParameter) (data : PublicData)
     (known : HiddenReveal.Knowledge Coordinate) (cache : QueryCache HashSpec)
-    (value : Outcome) (reveals : List Coordinate) (entries : List (Entry HashInput)) (cacheF : QueryCache HashSpec)
+    (value : Outcome) (reveals : List Coordinate) (entries : List (Entry HashInput)) (cacheF : HiddenOutside.Cache HashInput HashOutput)
     (hstop : some (((some value, reveals), entries), cacheF) ∈ support
       (HiddenOutside.stopped model table (erase (trace (richProgramH adversary q parameter data))) known cache)) :
     ∃ budget entries', seedMarks entries' ≤ q ∧ some (((some value, reveals), entries'), cacheF) ∈ support
       (HiddenOutside.stopped model table (erase (trace (richProgram adversary budget parameter data))) known cache) := by
   obtain ⟨budget, hbudget⟩ := exists_costAtMost (costGameX parameter data adversary)
+  rw [erase_trace_richProgramH] at hstop
   obtain ⟨⟨⟨o, rv⟩, entries'⟩, ⟨heq, hmarks⟩, hstop'⟩ :=
     ((corr_costGameX parameter data adversary).sim q budget hbudget).stopped model table known cache _ cacheF hstop
       (by simp [Finished])
   simp only [Prod.mk.injEq] at heq
   obtain ⟨rfl, rfl⟩ := heq
-  exact ⟨budget, entries', hmarks, hstop'⟩
+  refine ⟨budget, entries', hmarks, ?_⟩
+  rw [erase_trace_richProgram]
+  exact hstop'
 
 -- The linter puts each named binder's type in weak head normal form: here the stopped run of the rich program.
 set_option linter.constructorNameAsVariable false in
+-- The rich programs stay folded: an argument's type is put in weak head normal form, which would run them.
+attribute [local irreducible] richProgram richProgramH in
 /-- **Win implication for the honest program.** -/
 theorem win_implies_bad (hb : 0 < keptHeight topLayer) (adversary : Adversary) (q : Nat) (hq : q < 2 ^ 256)
     (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)
@@ -556,7 +571,7 @@ theorem win_implies_bad (hb : 0 < keptHeight topLayer) (adversary : Adversary) (
     (table : HiddenGraph.Table)
     (htable : tableExtending (knownOf (truncateHash parameterOutput) fixed) table = table)
     (outcome : Outcome) (reveals : List Coordinate) (entries : List (HiddenCost.Entry HashInput))
-    (cacheF : QueryCache HashSpec)
+    (cacheF : HiddenOutside.Cache HashInput HashOutput)
     (hstop : some (((some outcome, reveals), entries), cacheF) ∈ support
       (HiddenOutside.stopped (sampleModel parameterOutput highs) table
         (HiddenCost.erase (HiddenCost.trace (richProgramH (Internalize.internalize adversary) q
