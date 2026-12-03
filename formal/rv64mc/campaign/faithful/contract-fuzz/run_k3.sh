@@ -26,6 +26,10 @@ done
 # rule 17: the cuts' liveness (the map's section 6 lists what is dead on purpose and why these options)
 LV="--exact-args --saved 0x9e8:0xa50 --sret allocateFirstFit:24,concat:24,eqKernel:24,verifyLayer:88,open:1064"
 LV="$LV,sumcheck:40,multilinearEvalE:24 --decided 29:fall,31:taken,345:fall,347:taken,683:fall,686:taken,535:fall"
+# the arities of the callees whose arguments end before a register set earlier (each contract's `Pre` and `Post`;
+# the panic stubs' `AbortsH` holds from any state, so they read none)
+LV="$LV --arity duplex:1 --arity clmul:2 --arity concat:3 --arity eqKernel:3 --arity verifyLayer:6"
+LV="$LV --arity panicBoundsCheck:0 --arity panicFmt:0 --arity sliceIndexFail:0"
 LL=""; for c in 109 149 252 294 336 488 564 541 682 823 892 1094 1174 1096; do LL="$LL $c:C$c"; done
 for c in 627 637 670 902 917 925 929 1034 1042 1051 948 957 1015 1023; do LL="$LL $c:E$c"; done
 timeout 300 python3 -I liveness.py ../../../Rv64mc/GenF/Tmpl/Verifier/Keccak/VerifyKeccak.lean \
