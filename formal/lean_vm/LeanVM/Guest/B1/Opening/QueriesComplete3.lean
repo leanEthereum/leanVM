@@ -186,7 +186,7 @@ theorem At.target_val (hv : w.At σ ch kN pr bp cap flags) {i c : ℕ} (hi : i <
   rw [oqWT, show oqWk w.s ch i + 2 + 3 * oqWw w.s i + c = oqWk w.s ch i + (2 + 3 * oqWw w.s i + c) by
       omega, hv.win hi (by unfold winSz; omega), winV]
   rcases (show c = 0 ∨ c = 1 by omega) with rfl | rfl
-  all_goals split_ifs <;> first | rfl | (exfalso; omega)
+  all_goals split_ifs <;> first | (exfalso; omega) | rfl
 
 theorem climbNode_zero (leaf : Digest256) (q : ℕ) (sibs : List Digest256) :
     climbNode leaf q sibs 0 = leaf := by
