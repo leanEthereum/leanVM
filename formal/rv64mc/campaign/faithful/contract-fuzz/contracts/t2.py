@@ -296,6 +296,14 @@ def collect_caps(n):
     return [] if n == 0 else [4 * 2 ** j for j in range(64) if j == 0 or 4 * 2 ** (j - 1) < n]
 
 
+def collect_cap(n):
+    """The collected `Vec<E>`'s capacity after `n` scalars: the last of `collect_caps n`, `0` for none."""
+    if 'scalars-cap-len' in MUT:  # the length, not the growth's last capacity
+        return n
+    caps = collect_caps(n)
+    return caps[-1] if caps else 0
+
+
 def collect_p(n):
     caps = collect_caps(n)
     if 'scalars-P-low' in MUT:  # the last buffer alone: the growth's earlier buffers not charged
@@ -362,6 +370,8 @@ class NextScalarsC(Contract):
         cap, ptr, ln = e.peek(res), e.peek(res + 8), e.peek(res + 16)
         if ln != len(vs) or cap < ln:
             return 'Vec header'
+        if cap != collect_cap(ln):
+            return 'Vec capacity'
         if [(e.peek(ptr + 16 * k), e.peek(ptr + 16 * k + 8)) for k in range(ln)] != vs:
             return 'scalars differ'
         if e.peek(a + TR_PROOF) != t['proof'] or e.peek(a + TR_OPENING) != t['opening'] or \

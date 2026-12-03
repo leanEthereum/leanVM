@@ -1,0 +1,40 @@
+capture.py --mode contracts --contracts nextscalars --mutate scalars-cap-len --jobs 2 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words
+mode contracts, contracts nextscalars, mutations scalars-cap-len, cuts -, windows on, seed 0, 2 runs
+run chain4-rate1: 38700 words, 184831937 steps, 116s, halt 0; allocations 11221, frees 11221
+run fibonacci-rate4: 16664 words, 114356401 steps, 68s, halt 0; allocations 8638, frees 8638
+NextScalarsC: 702 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 540
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.NextScalars) 80005b7c | count 4 | Pre held: 28
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.NextScalars) 8000606c | count 2 | Pre held: 4
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.NextScalars) 800060c8 | count 4 | Pre held: 2
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.NextScalars) 800060c8 | count 6 | Pre held: 2
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.NextScalars) 80006dac | count 8 | Pre held: 2
+    Verifier.Walk (Verifier.Transcript.Transcript.NextScalars) 80007a40 | count 8 | Pre held: 2
+    Verifier.Walk (Verifier.Transcript.Transcript.NextScalars) 80007b98 | count 2 | Pre held: 2
+    Verifier.Transcript.Sumcheck (Verifier.Transcript.Transcript.NextScalars) 80012c94 | count 2 | Pre held: 144
+    Verifier.Transcript.Sumcheck (Verifier.Transcript.Transcript.NextScalars) 80012c94 | count 4 | Pre held: 84
+    Verifier.Transcript.Sumcheck (Verifier.Transcript.Transcript.NextScalars) 80012f44 | count 1 | Pre held: 44
+    Verifier.Transcript.Sumcheck (Verifier.Transcript.Transcript.NextScalars) 80012f44 | count 2 | Pre held: 282
+    Verifier.Bus.TableSumcheck (Verifier.Transcript.Transcript.NextScalars) 80018b5c | count 13 | Pre held: 4
+    Verifier.Bus.TableSumcheck (Verifier.Transcript.Transcript.NextScalars) 80018b5c | count 14 | Pre held: 4
+    Verifier.Bus.TableSumcheck (Verifier.Transcript.Transcript.NextScalars) 80018b5c | count 7 | Pre held: 2
+    Verifier.Bus.TableSumcheck (Verifier.Transcript.Transcript.NextScalars) 80018b5c | count 92 | Pre held: 2
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Transcript.NextScalars) 80019e40 | count 4 | Pre held: 14
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Transcript.NextScalars) 80019fd4 | count 4 | Pre held: 28
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Transcript.NextScalars) 8001b378 | count 2 | Pre held: 2
+    Verifier.Keccak.VerifyLayer (Verifier.Transcript.Transcript.NextScalars) 8002076c | count 47 | Pre held: 24
+    Verifier.Keccak.VerifyLayer (Verifier.Transcript.Transcript.NextScalars) 80021b54 | count 3 | Pre held: 24
+    Verifier.Keccak.VerifyKeccak (Verifier.Transcript.Transcript.NextScalars) 800231a4 | count 64 | Pre held: 2
+  [chain4-rate1] post at Verifier.Walk ra 80007b98: Vec capacity; args bffffc48 bffff928 2 bffffde0; stack Start > Main > Verifier.Walk
+  [chain4-rate1] post at Verifier.Bus.VerifyBusBalance ra 8001b378: Vec capacity; args bffff620 bffff928 2 e; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [chain4-rate1] post at Verifier.Transcript.Sumcheck ra 80012f44: Vec capacity; args bffff1c8 bffff928 1 20069658; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Transcript.Sumcheck
+  [chain4-rate1] post at Verifier.Transcript.Sumcheck ra 80012f44: Vec capacity; args bffff1c8 bffff928 1 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Transcript.Sumcheck
+  [chain4-rate1] post at Verifier.Transcript.Sumcheck ra 80012f44: Vec capacity; args bffff1c8 bffff928 1 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Transcript.Sumcheck
+  [chain4-rate1] post at Verifier.Transcript.Sumcheck ra 80012f44: Vec capacity; args bffff1c8 bffff928 1 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Transcript.Sumcheck
+  [chain4-rate1] post at Verifier.Transcript.Sumcheck ra 80012f44: Vec capacity; args bffff558 bffff928 2 20069778; stack Start > Main > Verifier.Walk > Verifier.Bus.TableSumcheck > Verifier.Transcript.Sumcheck
+  [chain4-rate1] post at Verifier.Transcript.Sumcheck ra 80012f44: Vec capacity; args bffff558 bffff928 2 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.TableSumcheck > Verifier.Transcript.Sumcheck
+  [chain4-rate1] post at Verifier.Transcript.Sumcheck ra 80012f44: Vec capacity; args bffff558 bffff928 2 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.TableSumcheck > Verifier.Transcript.Sumcheck
+  [chain4-rate1] post at Verifier.Transcript.Sumcheck ra 80012f44: Vec capacity; args bffff558 bffff928 2 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.TableSumcheck > Verifier.Transcript.Sumcheck
+  [chain4-rate1] post at Verifier.Transcript.Sumcheck ra 80012f44: Vec capacity; args bffff558 bffff928 2 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.TableSumcheck > Verifier.Transcript.Sumcheck
+  [chain4-rate1] post at Verifier.Transcript.Sumcheck ra 80012f44: Vec capacity; args bffff558 bffff928 2 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.TableSumcheck > Verifier.Transcript.Sumcheck
+summary: contracts nextscalars, 2 runs, 702 calls checked, 540 failures (Pre 0, other 540), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 116s (NextScalarsC 702 calls, Pre fails 0, other failures 540)

@@ -26,3 +26,39 @@
 ## The transcript lemmas (`Shared/Lemmas/Transcript.lean`, `72ae904025`)
 
 The R1-6 set as announced, `next_scalar`'s representation lemmas moved there (`Agree`, the `agree` lemmas, `TranscriptAtH.update`), and three helpers (`Agree.of_frame`, `DstOk.of_sp_le`, `ReadOk.of_sp_le`). Departures from the announcement: `TranscSlotPre.next` re-establishes the precondition for a new slot (`slot'`, `n'`), since each call of a chain has its own result slot; `VecAtH.keep` and `SliceEAt.keep` state the header's words missing `W` word by word (as `PVecAtH.keep`), which needs no no-wrap fact. `trKeepT` and `trSpongeT` state K2's `TrKeepT` and `TrSpongeT` verbatim. The same commit names `VecAtH`'s header offsets `GenF.Layouts.Vec.cap/ptr/len` (they resolved to the legacy `Rv64mc.Layouts.Vec`, equal values); the whole library builds.
+
+## Frozen statement changed: `NextScalarsC` pins the returned `Vec`'s capacity (WFcommon rule "a function that may grow a buffer pins its capacity")
+
+B's `TableSumcheck` grows the evaluations vector `next_scalars` returns, and charges its regrowth from the capacity it starts with; the post said only `cap ≥ len` (inside `EVecAtH`).
+
+**Before** (the `some` branch of the post):
+
+```lean
+| some (vs, t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
+    ResultVecEAt m' (regs .x10) (some (vs.map Model.limbs)) bufs ∧ TranscriptAtH env m' (regs .x11) t' bs ∧
+    proofAddr m' (regs .x11) = proofAddr m (regs .x11)
+```
+
+**After**, with the new definition:
+
+```lean
+def collectCap (n : Nat) : Nat := ((collectCaps n).getLast?).getD 0
+
+| some (vs, t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
+    ResultVecEAt m' (regs .x10) (some (vs.map Model.limbs)) bufs ∧
+    m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) =
+      BitVec.ofNat 64 (collectCap (regs .x12).toNat) ∧
+    TranscriptAtH env m' (regs .x11) t' bs ∧ proofAddr m' (regs .x11) = proofAddr m (regs .x11)
+```
+
+**Why this value.** `(0..count).map(next_scalar).collect::<Result<Vec<E>, _>>()` goes through `GenericShunt`, whose lower size hint is `0`: the first element allocates `RawVec`'s minimum non-zero capacity for a 16-byte element, `4`, and each push past the capacity doubles it; no element, no allocation (capacity `0`). So the capacity after `count` scalars is the last of `collectCaps count` (the list `collectP` already sums, `4 * 2^j` up to the first at least `count`), and `0` for `count = 0`. Where the Model is `some`, all `count` scalars were read, so `count` is the length.
+
+**Python coverage.** `contracts/t2.py`'s `NextScalarsC.post` checks the new conjunct after the header (`cap != collect_cap(len)` is a failure, `'Vec capacity'`); `collect_cap` mirrors `collectCap`. `wt2.py peak` now also checks the capacity of every `next_scalars` return on constructed states (counts 1 to 39, every growth step).
+
+**Evidence.**
+* `wt2.py peak 600 739` (`run_wt2_peak_cap_741.log`): 0 failures, 289 `next_scalars` returns checked.
+* Negative control, the mutation `scalars-cap-len` (the reference expects the length instead of the growth's capacity), `wt2.py peak 300 841 1` (`run_wt2_peak_cap_mut_841.log`): 137 capacity failures, the observed capacities `4`, `16`, `32`, `64` at counts `1` to `3`, `10` to `15`, `17` to `31`, `33` to `36`; the returns it passed are the counts equal to a capacity.
+* Capture on every fixture (36 words files, honest, flip, trunc, `--flips 1`), `run_capture_t2_cap_791.log`: 6685 `NextScalarsC` calls, 0 failures, `Pre` held on all.
+* Capture negative control, `--mutate scalars-cap-len` on `chain4-rate1` and `fibonacci-rate4` (`run_capture_mutation_t2_cap_824.log`): 540 of 702 calls fail with `Vec capacity` (the callers' counts `1`, `2`, `3` and the like, below their capacity `4`).
+
+The statement change is the post's only change: `Pre`, the write set, `P`, `D` and the stop are as frozen. No proof uses `NextScalarsC` yet; the library builds (6243 jobs, rc 0).
