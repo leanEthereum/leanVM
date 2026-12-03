@@ -5,10 +5,11 @@
 #   python3 -I liveness.py TEMPLATE.lean [LABEL ...]      the live sets at the given labels (default: every label)
 #   python3 -I liveness.py TEMPLATE.lean --cuts CUT.lean [OPTIONS] LABEL:Pred ...
 #       also what each cut `Pred` (a def of CUT.lean, through the defs it names) does not mention: `r .xN`,
-#       `at_ 0xOFF`, or the words a structural predicate at `X.at_ 0xOFF` covers (SPAN); exits 1 on a gap. OPTIONS:
+#       `getMem (X.at_ 0xOFF)`, or the words a structural predicate at `X.at_ 0xOFF` covers (SPAN); exits 1 on a gap. OPTIONS:
 #       --dead MAP        lines `L[,L..] W[,W..] reason`, W a register `xN` or a slot `0xOFF`: dead on purpose
 #       --decided L:taken,L:fall,..   branches the precondition decides (the other arm is not followed)
-#       --exact-args      a call's arguments are only the argument registers written in its block
+#       --exact-args      a call's arguments are only the argument registers written in its block (back to the
+#                         nearest branch or goto target)
 #       --sret f:bytes,.. a call to `f` with `a0 = sp + c` writes `c .. c + bytes` first (the contract's `SlotOut`)
 #       --saved LO:HI     the spill slots, which the cut's frame predicate states
 #
@@ -138,7 +139,7 @@ def analyse(ins, lab):
     delta = [0 if v is None else v for v in delta]
     # A call's arguments: with `--exact-args`, the argument registers written in its block before it (the
     # callee's arity is not in the listing; a register set further back counts as unused); else all of `a0`..`a7`.
-    targets = {j for ss in succ for j in ss}
+    targets = {lab[x[1]] for x in ins if x[0] == 'goto'} | {lab[x[2]] for x in ins if x[0] == 'cond'}
     args = [set(ARGS)] * n
     if EXACT_ARGS:
         for k, x in enumerate(ins):
@@ -225,7 +226,7 @@ def mentions(name, ds, seen):
     seen.add(name)
     body = ds[name]
     rs = {'x' + x for x in re.findall(r'\br \.x(\d+)', body)}
-    ss = {int(x, 16) for x in re.findall(r'at_ (0x[0-9a-f]+)', body)}
+    ss = {int(x, 16) for x in re.findall(r'getMem \(X\.at_ (0x[0-9a-f]+)\)', body)}
     for pred, a in re.findall(r'\b(\w+) M \(X\.at_ (0x[0-9a-f]+)\)', body):
         ss |= {int(a, 16) + 8 * k for k in range(SPAN.get(pred, 1))}
     for ident in set(re.findall(r'\b([A-Z]\w*)\b', body)) - {name}:
