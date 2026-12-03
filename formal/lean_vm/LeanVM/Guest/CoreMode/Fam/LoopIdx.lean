@@ -44,16 +44,24 @@ end
 
 @[expose] public section
 
+/-- `runB` on the recursors, for the kernel (`runBK_eq`): the equation compiler's `brecOn` and `match` cost more per
+statement. -/
+noncomputable def runBK {σ A : Type} (add : A → A → A) (zero : A) (step : Stmt → σ → Option (A × Option σ))
+    (l : List Stmt) (ρ : σ) : Option A :=
+  List.rec (motive := fun _ => σ → Option A) (fun _ => some zero)
+    (fun s _ ih ρ => Option.rec none (fun q => Prod.casesOn q fun r o =>
+      Option.rec (some r) (fun ρ' => Option.rec none (fun t => some (add r t)) (ih ρ')) o) (step s ρ)) l ρ
+
 /-- `termChk` with the loop facts `lf`, `entL` by the recursor. -/
 noncomputable def termChkT (lf : Bool × Option (Option ℕ)) (fn : Fn) : Bool :=
   (!lf.1 || isLoop fn.id && lf.2.isSome) && entLK lf.1 (bif lf.1 then dropLast2 fn.body else fn.body) []
 
 /-- A vector family's check of function `j` (`chkV`), its loop facts read from `Data.loopsJ`: a loop helper's end
-compared with its certificate's, its body but its tail walked (`runB`). -/
+compared with its certificate's, its body but its tail walked (`runBK`). -/
 noncomputable def chkVT (cert : ℕ → CertV) (om : ℕ → Vec) (j : ℕ) (fn : Fn) : Bool :=
   match cert j with
   | .loop endc .. => (Data.loopsJ j).2 == some endc &&
-      match runB AccV.add AccV.zero (stepV cert j fn) (dropLast2 fn.body) ([], []) with
+      match runBK AccV.addK AccV.zero (stepV cert j fn) (dropLast2 fn.body) ([], []) with
       | some r => (cert j).final (om j) r
       | none => false
   | _ => chkV cert om j fn
@@ -62,7 +70,7 @@ noncomputable def chkVT (cert : ℕ → CertV) (om : ℕ → Vec) (j : ℕ) (fn 
 noncomputable def chkST (α : Bool) (cert : ℕ → Cert) (om : ℕ → ℕ) (j : ℕ) (fn : Fn) : Bool :=
   match cert j with
   | .loop endc .. => (Data.loopsJ j).2 == some endc &&
-      match runB Acc.add Acc.zero (stepS α cert om j fn) (dropLast2 fn.body) ([], []) with
+      match runBK Acc.addK Acc.zero (stepS α cert om j fn) (dropLast2 fn.body) ([], []) with
       | some r => (cert j).final (om j) r
       | none => false
   | _ => chkS α cert om j fn
@@ -80,6 +88,22 @@ def _root_.LeanVM.Guest.Memory.Cert.tailT (en : Option (Option ℕ)) : Cert → 
 end
 
 public section
+
+theorem runBK_eq {σ A : Type} (add : A → A → A) (zero : A) (step : Stmt → σ → Option (A × Option σ)) :
+    ∀ (l : List Stmt) (ρ : σ), runBK add zero step l ρ = runB add zero step l ρ
+  | [], _ => rfl
+  | s :: ss, ρ => by
+    show Option.rec (motive := fun _ => Option A) none (fun q => Prod.casesOn (motive := fun _ => Option A) q
+      fun r o => Option.rec (motive := fun _ => Option A) (some r) (fun ρ' => Option.rec
+        (motive := fun _ => Option A) none (fun t => some (add r t)) (runBK add zero step ss ρ')) o) (step s ρ) = _
+    rw [runB]
+    rcases step s ρ with _ | ⟨r, _ | ρ'⟩
+    · rfl
+    · rfl
+    · show Option.rec (motive := fun _ => Option A) none (fun t => some (add r t)) (runBK add zero step ss ρ') =
+        Option.map (add r) (runB add zero step ss ρ')
+      rw [runBK_eq add zero step ss ρ']
+      cases runB add zero step ss ρ' <;> rfl
 
 theorem termChkT_eq (fn : Fn) : termChkT (loopFacts fn) fn = termChk fn := by
   simp only [termChkT, loopFacts, termChk, bodyOf, entLK_eq, loopBody_eq, Bool.cond_eq_ite]
@@ -119,6 +143,7 @@ theorem chkV_of_T {cert : ℕ → CertV} {om : ℕ → Vec} {j : ℕ} {fn : Fn} 
     obtain ⟨he, hr⟩ := h
     split at hr
     · rename_i r hrun
+      rw [runBK_eq, AccV.addK_eq] at hrun
       refine chkV_of_run (CertV.tail_of_at hj (by rw [hc, CertV.tailT, he]; exact beq_self_eq_true _)) ?_ hr
       rwa [hc, CertV.walk, loopBody_eq]
     · cases hr
@@ -133,6 +158,7 @@ theorem chkS_of_T {α : Bool} {cert : ℕ → Cert} {om : ℕ → ℕ} {j : ℕ}
     obtain ⟨he, hr⟩ := h
     split at hr
     · rename_i r hrun
+      rw [runBK_eq, Acc.addK_eq] at hrun
       refine chkS_of_run (Cert.tail_of_at hj (by rw [hc, Cert.tailT, he]; exact beq_self_eq_true _)) ?_ hr
       rwa [hc, Cert.walk, loopBody_eq]
     · cases hr
