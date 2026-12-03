@@ -471,7 +471,8 @@ theorem vbg_body_of {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {cap0 
   have R7 : Stmt.HoldsList (coreProgram.Rel rd) rd σ vbR7 True
       (fun rs => rs = sF.cap ++ [curF, vals]) := by
     simp only [vbR7, Stmt.HoldsList]
-    rw [tb_holds_ite_noRet _ _ _ (by decide +kernel) (by decide +kernel)]
+    rw [tb_holds_ite_noRet _ (Stmt.renameList rtSh rtFour) (Stmt.renameList rtSh rtTwo)
+      (rtFour_eq ▸ vbgArm_noRet_t) (rtTwo_eq ▸ vbgArm_noRet_e)]
     refine ⟨⟨?_, fun h0 => ?_, fun hne => ?_⟩, trivial⟩
     · rw [a142, e133, c141, word_one]
       exact isInK_add (gen_pow_isInK _) tb_isInK_one
