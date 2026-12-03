@@ -120,6 +120,106 @@ theorem spanPK_eq (i : ℕ) (l : List (ℕ × Zip)) : spanPK i l = spanP i l := 
     rw [hK, hS, ih]
     cases Nat.beq a.1 i <;> rfl
 
+theorem brec_eq {α : Type} (e t : α) (c : Bool) : Bool.rec (motive := fun _ ↦ α) e t c = bif c then t else e := by
+  cases c <;> rfl
+
+theorem zeroAtK_eq (X : AlignCtx) (o : ℕ) : zeroAtK X o = X.zeroAt o := by
+  unfold zeroAtK statK AlignCtx.zeroAt AlignCtx.statOf
+  rcases getF X.stat o with _ | (⟨k0, k1⟩ | e) <;> rfl
+
+theorem nzAtK_eq (X : AlignCtx) (o : ℕ) : nzAtK X o = X.nzAt o := by
+  unfold nzAtK statK AlignCtx.nzAt AlignCtx.statOf
+  rcases getF X.stat o with _ | (⟨k0, k1⟩ | e) <;> rfl
+
+theorem selfAtK_eq (X : AlignCtx) (o : ℕ) : selfAtK X o = X.selfAt o := by
+  unfold selfAtK statK AlignCtx.selfAt AlignCtx.statOf
+  rcases getF X.stat o with _ | (⟨k0, k1⟩ | e)
+  · rfl
+  · rcases k0 with _ | _ | k0 <;> rcases k1 with _ | k1 <;> simp [Nat.beq]
+  · cases e <;> rfl
+
+theorem pcAtK_eq (X : AlignCtx) (o : ℕ) : pcAtK X o = X.pcAt o := by
+  unfold pcAtK statK AlignCtx.pcAt AlignCtx.statOf
+  rcases getF X.stat o with _ | (⟨k0, k1⟩ | e)
+  · rfl
+  · cases k1 <;> rfl
+  · rfl
+
+theorem nextAtK_eq (X : AlignCtx) (o : ℕ) : nextAtK X o = X.nextAt o := by
+  unfold nextAtK statK AlignCtx.nextAt AlignCtx.statOf
+  rcases getF X.stat o with _ | (⟨k0, k1⟩ | e) <;> rfl
+
+theorem entOkK_eq (X : AlignCtx) (t : ℕ) (f : FnId) : entOkK X t f = X.entOk t f := by
+  unfold entOkK AlignCtx.entOk
+  cases getF X.ents t <;> rfl
+
+theorem idxsEqK_eq : ∀ (l : List ℕ) (vs : List V), idxsEqK l vs = (l == vs.map (·.idx))
+  | [], [] => rfl
+  | [], _ :: _ => rfl
+  | _ :: _, [] => rfl
+  | x :: l, v :: vs => by
+    show (Nat.beq x v.idx && idxsEqK l vs) = _
+    rw [idxsEqK_eq l vs, List.map_cons, List.cons_beq_cons]
+    rfl
+
+theorem siteAtK_eq (X : AlignCtx) (q : ℕ) (args rets : List V) : siteAtK X q args rets = X.siteAt q args rets := by
+  unfold siteAtK AlignCtx.siteAt
+  cases getF X.sites q with
+  | none => rfl
+  | some s => simp only [idxsEqK_eq, brec_eq]
+
+theorem fwdJK_eq (X : AlignCtx) (i oc od of : ℕ) : fwdJK X i oc od of = fwdJ X i oc od of := by
+  unfold fwdJK fwdJ
+  rw [nzAtK_eq, selfAtK_eq, pcAtK_eq]
+  cases X.pcAt od <;> rfl
+
+theorem headStepK_eq (P : PairCtx) (i oc od of : ℕ) (tabs : List (ℕ × Zip × ℕ)) (z : Zip) :
+    headStepK P i oc od of tabs z = headStepH P i oc od of tabs z := by
+  obtain ⟨up, k, cur⟩ := z
+  rcases cur with _ | ⟨s, ss⟩
+  · rfl
+  cases s with
+  | atom a => rfl
+  | ite c zb nb =>
+    show hsIte P i oc od of _ _ ss c = _
+    simp only [hsIte, headStepH, brec_eq, locAtK_eq, selfAtK_eq, pcAtK_eq, nL_eqK]
+    cases Nat.beq (P.X.locAt c.idx) oc && P.X.selfAt of
+    · rfl
+    · cases P.X.pcAt od <;> cases P.nL _ <;> cases P.nL _ <;> rfl
+  | match_ x arms =>
+    show hsMatch P i oc od of tabs _ ss x arms = _
+    simp only [hsMatch, headStepH, brec_eq, nzAtK_eq, selfAtK_eq]
+    cases P.X.nzAt oc && P.X.selfAt of
+    · rfl
+    · cases getF P.X.arms od <;> rfl
+  | call f args rets =>
+    show hsCall P i oc od of _ ss f args rets = _
+    simp only [hsCall, headStepH, brec_eq, siteAtK_eq, pcAtK_eq, nL_eqK, nzAtK_eq, entOkK_eq]
+    cases P.X.siteAt of args rets <;> cases P.X.pcAt od <;> cases P.nL _ <;> rfl
+  | callIf c f args =>
+    show hsCallIf P i oc od of _ ss c f args = _
+    simp only [hsCallIf, headStepH, brec_eq, locAtK_eq, pcAtK_eq, nL_eqK, entOkK_eq, nextAtK_eq, siteAtK_eq]
+    cases Nat.beq (P.X.locAt c.idx) oc
+    · rfl
+    · cases P.X.pcAt od <;> cases P.nL _ <;> cases P.X.siteAt of args [] <;> rfl
+  | dispatch x fs args rets =>
+    show hsDispatch P i oc od of _ ss args rets = _
+    simp only [hsDispatch, headStepH, brec_eq, siteAtK_eq, nL_eqK, nzAtK_eq]
+    cases P.X.siteAt of args rets <;> cases P.nL _ <;> rfl
+  | ret vs =>
+    show hsRet P oc od of = _
+    simp only [hsRet, headStepH, brec_eq, nzAtK_eq, selfAtK_eq, pcAtK_eq]
+
+theorem jumpStepK_eq (P : PairCtx) (i oc od of : ℕ) (tabs : List (ℕ × Zip × ℕ)) (z zs : Zip) :
+    jumpStepK P i oc od of tabs z zs = jumpStepH P i oc od of tabs z zs := by
+  unfold jumpStepK jumpStepH
+  simp only [zeroAtK_eq, fwdJK_eq, pcAtK_eq, headStepK_eq, brec_eq]
+  cases P.X.zeroAt oc
+  · cases fwdJ P.X i oc od of
+    · rfl
+    · cases P.X.pcAt od <;> rfl
+  · rfl
+
 theorem cellsAtK_eq (X : AlignCtx) (o1 o2 o3 : ℕ) (d p : V) (off : ℕ) :
     cellsAtK X o1 o2 o3 d p off = cellsAt X o1 o2 o3 d p off := by
   unfold cellsAtK cellsAt
@@ -219,7 +319,8 @@ theorem visitK_eq (P : PairCtx) (ins : OffsetInstruction) (i i' : ℕ) (h1 : Lis
       change @Bool.rec (fun _ ↦ Option (St × Option (ℕ × Zip))) none (@Option.rec _ (fun _ ↦ Option (St × Option (ℕ × Zip)))
         none (visitJump3 P i i' oc od of hs' rest tabs c z) (normK (stopSK P.R) P.X.fuel z)) (kindNoneK P i) = _
       rw [kindNoneK_eq, nS_eqK]
-      cases P.kindOk i none <;> cases P.nS z <;> rfl
+      cases P.kindOk i none <;> cases P.nS z
+      all_goals first | rfl | (simp only [visitJump3, jumpStepK_eq]; rfl)
     | deref o1 o2 o3 m =>
       cases m with
       | cell =>
