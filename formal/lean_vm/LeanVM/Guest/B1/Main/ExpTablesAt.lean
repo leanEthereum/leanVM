@@ -51,6 +51,15 @@ theorem et_split : Fn.body fn% «exponent_tables» = etAs.map Stmt.atom ⧺ [.re
 theorem et_straight : (etAs.map Stmt.atom).all Main.Stmt.straight = true := by
   simp [Main.Stmt.straight]
 
+/-- The body's allocation, frame addresses, calls and loads, by one kernel evaluation of its atoms. -/
+private theorem et_lists :
+    (etAs.map Stmt.atom).filterMap Main.Stmt.allocSz = [(.n (val% «exponent_tables» "g_squares"), .inl lit% B1.expTabN)] ∧
+    (etAs.map Stmt.atom).filterMap Main.Stmt.addrS = [] ∧
+    (etAs.map Stmt.atom).filterMap Main.Stmt.callS = [] ∧
+    (etAs.map Stmt.atom).filterMap B1.Stmt.loadS =
+      (List.range lit% B1.expTabN).map (fun t => (V.n (val% «exponent_tables» "g_squares"), etOff t)) := by
+  decide +kernel
+
 /-- The table's first word at `fp`. -/
 abbrev etB (fs : FnId → ℕ) (fp : ℕ) : ℕ := fp + fs fn_idx% «exponent_tables»
 
@@ -77,8 +86,8 @@ theorem et_at (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} {fp 
   have hw := Main.walk_straight σ [.n (val% «exponent_tables» "s8#0")] (etAs.map Stmt.atom) et_straight
   rw [← et_split] at hw
   obtain ⟨hpd, hpa, hpad, hpc⟩ := Main.straight_parts σ _ et_straight
-  have hsz : (etAs.map Stmt.atom).filterMap Main.Stmt.allocSz = [(.n (val% «exponent_tables» "g_squares"), .inl lit% B1.expTabN)] := by
-    decide +kernel
+  have hsz : (etAs.map Stmt.atom).filterMap Main.Stmt.allocSz = [(.n (val% «exponent_tables» "g_squares"), .inl lit% B1.expTabN)] :=
+    et_lists.1
   have hal : allocs σ ((etAs.map Stmt.atom).flatMap (Main.slEvs σ)) = [lit% B1.expTabN] := by
     rw [hpa, hsz]; rfl
   have hown : ∀ i, etB fs fp ≤ i → i < etB fs fp + lit% B1.expTabN →
@@ -97,14 +106,13 @@ theorem et_at (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} {fp 
       rw [hal, hpd, hsz]
       simp only [List.map_cons, List.map_nil, bases, h0, gen_pow_eq_ofK])
     (fun q hq => by
-      rw [hpad, show (etAs.map Stmt.atom).filterMap Main.Stmt.addrS = [] by decide +kernel] at hq
+      rw [hpad, et_lists.2.1] at hq
       simp at hq)
     (by
-      rw [hpc, show (etAs.map Stmt.atom).filterMap Main.Stmt.callS = [] by decide +kernel]
+      rw [hpc, et_lists.2.2.1]
       exact ⟨rfl, fun _ h => h⟩)
     (fun A hA => by
-      rw [B1.loadAddrs_straight σ _ et_straight, show (etAs.map Stmt.atom).filterMap B1.Stmt.loadS =
-        (List.range lit% B1.expTabN).map (fun t => (V.n (val% «exponent_tables» "g_squares"), etOff t)) by decide +kernel] at hA
+      rw [B1.loadAddrs_straight σ _ et_straight, et_lists.2.2.2] at hA
       simp only [List.map_map, List.mem_map, List.mem_range, Function.comp] at hA
       obtain ⟨t, ht, rfl⟩ := hA
       have := etOff_lt ht
