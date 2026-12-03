@@ -1,0 +1,3 @@
+fuzz_whir.py at 3000 942
+SubspaceAtC at 8000a580, 3000 cases, seed 942, mutations -
+summary: SubspaceAtC 3000 cases, 0 failures; halt 2 (no Room) 346, ret 2654

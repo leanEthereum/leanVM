@@ -1,0 +1,3 @@
+fuzz_whir.py roots 3000 943
+SubspaceRootsC at 8001e8c4, 3000 cases, seed 943, mutations -
+summary: SubspaceRootsC 3000 cases, 0 failures; halt 2 (no Room) 587, ret 2413
