@@ -126,3 +126,71 @@ Fix: give `step` and `frames` L's rule (a load through a register holding `sp + 
 ## Worktree state
 
 The worktree has uncommitted edits to `status.md` and `wb2-defence.md` (the `BusLayoutC` row and section). Three untracked files under `Rv64mcFaithful/ProofF/Bus/FromElemForms/` appeared while I worked. None are mine. Nothing of mine is left running.
+
+---
+
+# Addendum: the `Err`-word policy (`4a03285028`)
+
+Reviewed `4a03285028` in the same worktree (head at the time of reading). The template is unchanged from `191c1b0e82`. Nothing edited; I built one stale module (`Bus.TableSumcheck.Defs`, 2 s, rc 0) to confirm it compiles.
+
+## Verdict
+
+**Accept.** The payload locations are right at every `Err` label, both exemptions are right, no honest path stores anything but a discriminant below 31 at `Err.f0`, and the twins and mutations check the new fields. One owed item crosses to track T and is not a defect of this commit.
+
+## What was run
+
+| check | result |
+| --- | --- |
+| `lake build --no-build` of `Cut`, `VerifyBusBalance.Defs`, `Evaluate.Defs` | up to date |
+| `Bus.TableSumcheck.Defs` | was out of date; `lake build` of it alone: rc 0 |
+| `fuzz_b2_cuts.py --jobs 4` | 28 patches, 0 failures; `Err` cuts held 1, 9, 18, 1, 2, 2, 6, as the defence says |
+| `--mutate cut-errword` on the seven `Err` patches | 15 failures, all `<Cut>: word`: `ErrOut` 1, `ErrG` 4, `ErrG2` 6, `ErrL` at 2355 1, at 2603 3 |
+| `--mutate vbb-errword` | 7 of 7 |
+
+## 1. The payload locations
+
+Each was traced on the listing from every predecessor of the label to the store at `res + 8`.
+
+| cut | field | where the word comes from | where it is stored |
+| --- | --- | --- | --- |
+| `ErrOut`, 186 | `x10` | from 64: the constant 15 set at 62; from 70: `grind_check`'s `a0`, not the `Ok` niche | 187 |
+| `ErrG`, 2078 | `x16` | from 539 and 582: the constant 2 set at 537; from 2662: `x9` copied back at 2657 | 2080 |
+| `ErrG2`, 2083 | the slot word | already written at 2080, or by the post-GKR exits (2118, 2194, 2198, 2316, 2352, 2358, 2458, 2521, 3509) | in place |
+| `ErrL`, 2355 | `x16` | the sumcheck's result word 1, loaded at 760 | through `x9` (2622, 2657) to 2080 |
+| `ErrL`, 2603 | `sp + 0x148` | from 830: the first child's `next_scalars` word 1 (778, 793, 805); from 2589: `x19` stored at 2508 or 2564, or 10 at 2513 | loaded at 2616 or 2619, then as 2355 |
+
+**The 2461 exemption is right.** No register or slot holds the discriminant at the cut. The code sets it to 10 (`GkrLayer`) afterwards on both arms: `x19` at 2469, stored at 2564, or `sp + 0x148` at 2512 to 2513.
+
+**The 2482 exemption is right.** The only entry is 922, with `x19` the later child's error word, which `stream` pins to `StreamExhausted`. Nothing writes `x19` between 2482 and the store at 2508.
+
+Two entries are dead and the parts must refute them rather than establish the cut: 2077 into 2078 (from `GkrOut`, where `sp + 0xc0` would have to be `2^64 - 1`) and 936 into 2603 (where the children vector's capacity would have to be `2^64 - 1`). On the second, `sp + 0x148` holds a pointer, so `ErrL.word` would be false there. That is fine as long as the part from `Ch1` proves the capacity is 4 or a grown one, which it has from 857 and the reserve's post.
+
+## 2. Could an honest run store a word of 31 or more?
+
+No.
+- `VerifierError` is 16 bytes with its tag word at offset 0 and tags equal to indices 0 to 30. `GkrLayer`'s field is at offset 8.
+- `Err.f0` is 8 in `ResultBusResult`, `ResultE` and `ResultTableEvaluations`. So the word at `Err.f0` is always the discriminant, and `GkrLayer`'s `usize` lands at `res + 16` (2081, 2359, 2195, 2199, 2317, 2353, 3509 through `x11 = 0x10`).
+- Every constant the three templates store at `Err.f0` is in range: 15, 2, 10, 11, 12, 13 in `verify_bus_balance`; 0 in `evaluate`; 14 in `table_sumcheck`.
+- Every other store forwards a callee's discriminant with full-word loads and stores: `grind_check`'s `a0`, word 1 of `sumcheck`, `next_scalar`, `next_scalars` and `evaluate`.
+
+## 3. `evaluate` and `table_sumcheck`: is reading enough?
+
+Yes, for the truth of the two new conjuncts.
+- **`evaluate`** has one `Err` exit, 671 to 673, reached from the two size tests at 15 and 19. It stores tag 1 and the constant 0 (`MultilinearSize`). The slot is written nowhere else on a failing path.
+- **`table_sumcheck`** has three `Err` stores: 124 to 127 (the sumcheck's words, loaded at 93 to 95), 1378 to 1382 (`next_scalars`' words, loaded at 1140 to 1142) and 1439 to 1443 (the constant 14).
+
+A unit run would test only the twins' plumbing. The vbb fuzz already reaches `evaluate`'s `Err` through the `bytecode-len` patch (payload 0 at vbb's slot), though without the `EvaluateC` twin attached. Not needed to accept.
+
+## 4. Twins and mutations
+
+- The twins mirror the Lean: `err_word` on `x10`, `x16`, the slot word, and at `ErrL` only for 2355 and 2603. `EvaluateC.post` and `TableSumcheckC.post` check word 1 below 31 on `Err`.
+- Both mutations negate the check, and each reached cut fails on `word` alone. `ErrL` at 2461 and 2482 do not fail, as they should not.
+- The liveness check moved to L's tool with `vbb_liveness.dead`. The four discriminant entries are gone and the five that remain are the payload's field word, which the post leaves unstated. `gaps: 0`, and `gaps: 1` (`x16` at 2078) with `ErrG.word` dropped.
+
+## Findings
+
+- **Owed, crosses to track T (not a defect here).** At this head `GrindCheckC`, `SumcheckC` and `NextScalarC` do not state the bound: their `Err` arms give `≠ Ok.tag` or the tag only (`Shared/Contracts/Transcript.lean:117`, `:96`; `Shared/Contracts/Sumcheck.lean:94`). So `ErrOut.word` from 70, `ErrL.word` at 2355, `ErrG2.word` on the `next_scalar` and sumcheck exits, and `TableSumcheckPost`'s arm from 124 are provable only under a named hypothesis until T adds `ErrWordOk` there. The defence says so. Track it so the three contracts land before B's parts close.
+- **MINOR.** `Shared/Repr/Result.lean`'s header still says the `Err` arm "pins the tag only, not the `VerifierError` payload" and lists only `ResultEAtH`. That file is from faithful `514f87070c`, not B's commit.
+- **MINOR.** The defence's build line reports rc 0 for `Bus.TableSumcheck.Defs`, but its build product was stale when I looked (a dependency was rebuilt since). It builds clean.
+
+The worktree has untracked files under `Rv64mcFaithful/ProofF/Bytecode/Evaluate/` and `campaign/faithful/maps/bytecode_evaluate.md`; none are mine. Nothing of mine is running.

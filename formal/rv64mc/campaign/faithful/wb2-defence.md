@@ -48,16 +48,18 @@ Cuts (`VerifyBusBalance/Cut.lean`), one field `word` each, on the word the code 
 - `ErrL`: at 2355 `x16` (the sumcheck's word, carried through `x9` from 2622 to 2078); at 2603 the word at `sp + 0x148` (loaded at 2616 or 2619). At 2461 the code writes the constant `GkrLayer` (10) after the cut (2469, 2512) and at 2482 `stream` already pins `x19` to `StreamExhausted`, so neither needs a new field.
 The payload's second word (the variant's field: `x15` at 2078, `sp + 0x88` at 2355, `sp + 0x158` at 2461, `x9` at 2482 and 2603) stays unstated and dead: the post states the discriminant's bound only.
 
-The callees whose words these are (sumcheck, the bus grind, next_scalars, the GKR layer, evaluate, dot) do not all carry `ErrWordOk` yet; the parts that forward one take that callee's bound as a named hypothesis until it does. `NextScalarsC` pins `StreamExhausted` exactly, which implies it.
+The callees whose words these are do not all carry `ErrWordOk` yet (`GrindCheckC`, `SumcheckC` and `NextScalarC` state the tag or `≠ Ok.tag` only; track T is adding the bound); the parts that forward one take that callee's bound as a named hypothesis until it does. `NextScalarsC` pins `StreamExhausted` exactly, which implies it.
 
 Twins: `contracts/bus_b2_cuts.py`'s `VerifyBusBalanceC.post` checks word 1 `< 31` on `Err` (mutation `vbb-errword` asks the opposite); each `Err` cut's twin has the field `word` (`err_word`; mutation `cut-errword` asks the opposite); `contracts/bus_b2.py`'s `EvaluateC.post` and `TableSumcheckC.post` check `< 31` on `Err`.
 
 Evidence, from `formal/rv64mc/campaign/faithful/contract-fuzz`:
-- `lake build Rv64mcFaithful.ProofF.Bus.VerifyBusBalance.Cut Rv64mcFaithful.ProofF.Bus.Obligations.Defs Rv64mcFaithful.ProofF.Bus.TableSumcheck.Defs Rv64mcFaithful.ProofF.Bytecode.Evaluate.Defs Rv64mcFaithful.ProofF.Bus.Selectors`: rc 0.
+- `lake build Rv64mcFaithful.ProofF.Bus.VerifyBusBalance.Cut Rv64mcFaithful.ProofF.Bus.Obligations.Defs Rv64mcFaithful.ProofF.Bus.TableSumcheck.Defs Rv64mcFaithful.ProofF.Bytecode.Evaluate.Defs Rv64mcFaithful.ProofF.Bus.Selectors`: rc 0 (`Bus.TableSumcheck.Defs` rebuilt alone after the review found its product stale: rc 0).
 - `fuzz_b2_cuts.py --jobs 6 fibonacci-rate4.words`: 28 patches, 0 failures (`run_fuzz_b2_cuts_fibonacci.log`); every `Err` cut held (`vbb-err-out` 1, `vbb-err-g` 9, `vbb-err-g2` 18, `vbb-err-l-a` 1, `-b` 2, `-c` 2, `-d` 6).
 - `--mutate cut-errword` on the seven `Err` patches: 15 failures, the field `word` failing at `ErrOut`, `ErrG`, `ErrG2` and `ErrL` at 2355 and 2603 (`run_fuzz_b2_cuts_mutation_cut-errword.log`); `--mutate vbb-errword`: 7 of 7 (`run_fuzz_b2_cuts_mutation_vbb-errword.log`).
 - Liveness (L's `liveness.py`, the same options file) with the four `Err` discriminant entries removed from `vbb_liveness.dead`: `gaps: 0` (`run_liveness_vbb.log`); on a copy of `Cut.lean` without `ErrG.word`: `gaps: 1`, `x16` at 2078 (`run_liveness_vbb_mutation_drop-errg-word.log`).
 - `capture_b2.py --contracts evaluate,table_sumcheck --flips 1 --seed 9741 --jobs 8` over the 36 input files: 72 runs, 46 calls, 0 failures (`run_capture_b2_errword_9741.log`). The inputs reach neither callee's `Err` arm (a decodable bytecode passes `evaluate`'s size check, and every flipped run that reaches `table_sumcheck` returns `Ok` or panics), so these two twins are checked only for not breaking the `Ok` path; their `Err` words are their own constant (`MultilinearSize`) or forwarded callee words, which their proofs carry.
+
+The review accepted this change (`review-wb2-r5-recheck.md`, addendum); its notes for the parts are in the map (`maps/verify_bus_balance.md`, "`Err` words, for the parts").
 
 `NextScalarsC'`, `Bus/Pending.lean`'s copy of T's contract, is deleted: faithful now has `NextScalarsC` (`Shared/Contracts/Transcript.lean`, textually identical) at the image (`Transcript.NextScalars.total_image`), so the three exclusions of the allocation check that rested on the copy rest on a proved contract.
 
