@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCCK
+public import LeanVM.Guest.B1.KeccakGkr.VkCCK.Steps
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
