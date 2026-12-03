@@ -191,3 +191,132 @@ Its left side is literally `vbbP`'s first six summands (`Defs:242-243`), so it h
 1. R2-1: `sp + 0x150` in `ErrG` and `ErrL`, `x14` in `ErrL` at 2603 and 2482, with twin checks.
 2. R2-2: write or list open the interior cuts of the front (`Smp k`, `Sc`, `Ch j`, `Chk`, `Prod c k`, `Prods`, `Ys`, `Vals`), with `0 < busDepth l` and the dead-exit lemma for 2540 and 2551 (and `mle.length = 2 ^ pt.length` in `MlCall`).
 3. R2-3 to R2-5, the `Pw` twin's four words and a state on its skip path, and the `cut-pw` log.
+
+# Round 3
+
+Commit `de2ef88c11` on `formal/rv64mc-faithful-wb2` (t12), read with `git show` where the working copy differed (only the twin did). Scope: the R2 items and the new interior cuts. Checked by reading against `vbb.ann` with the liveness script, by the committed logs, by `lake build --no-build` of `Cut` and `Obligations/Defs` (up to date, rc 0) and by one scratch file under `lake env lean` (`#print axioms vbbPSplit`; `tablesRust.length = 6` by `decide`). I ran no fuzz.
+
+## Verdict
+
+Accept after fixes. The R2 items are closed. The new interior cuts are true on every run in the logs, but four things stop the parts between them from being provable: R3-1 to R3-4.
+
+## R2 items
+
+| item | state | note |
+| --- | --- | --- |
+| R2-1 | closed | `ErrG.alloc8`, `ErrL.alloc8`, `ErrL.x14` (`Cut:796, 832, 833`), mirrored in `cut_err_g` and `cut_err_l`. |
+| R2-2 | written, not yet sufficient | `Smp`, `Sc`, `Ch1`, `Chk`, `Prod`, `Prods`, `Ys`, `Vals` exist with twins, each reached (fibonacci: `Sc` 124, `Ch1` 123, `Chk` 122, `Prod` 1368, `Prods` 115, `Ys` 120, `Vals` 120; `Smp` 1, 24, 24). See R3-1 to R3-5. |
+| R2-2, 2540 and 2551 | closed | The map's argument is sound: `multilinear_eval` fails only on `point.len() ≥ 64` or `mle.len() ≠ 1 << point.len()`, `Ys` carries `ChildrenAt` (each child `2 ^ step` long, its length word too) and `y`'s length `step` at `sp + 0x1f8`, which is what 1855 and 1901 pass. `MlCall.mle_len` is stated, and its twin checks `x14 < 64` and `x12 = 1 << x14`. |
+| R2-3 | closed for `GInv` | `GInv.budget` is `τ + gkrP L |pt| ≤ τ0 + gkrTop l`, inductive from head to head with no lemma. Not right inside the layer: R3-1. |
+| R2-4 | closed | `vbbPSplit : gkrTop l ≤ vbbP l bc` is a theorem; its axioms are `propext`, `Classical.choice`, `Quot.sound`. |
+| R2-5 | closed | The docstring, the `PROBES` names for 2355 and 2603, the map's counts. |
+| `Pw` twin | closed | It checks `x12`, `x11`, `x26`, `x27`; the `one-row` state takes the skip (`p3153 1`); `run_fuzz_b2_cuts_mutation_cut-pw.log` is committed (121 catches at `Pw: low`). |
+
+## New findings
+
+### R3-1 (major). `LHeap.budget` cannot be re-established inside a layer
+
+`Cut:606` keeps `GInv`'s bound, `τ + gkrP L plen ≤ τ0 + gkrTop l`, at every interior cut, "not tightened inside the layer". But `gkrP L plen` still contains the whole of `layerP L plen`, while the layer has already allocated part of it. From the previous cut a part knows only `τ' ≤ τ + D` for each callee (`HeapPost.hi_le`), so at `Sc` it can show `τ ≤ τ_head + allocP (24 * plen) + sumcheckP ..`, not `τ ≤ τ_head`. The twin passes because freed blocks are reused and the real top stays far below the worst case; no run shapes the heap to the bound.
+
+Fix: give `LHeap` a `spent` argument, `τ + gkrP L plen ≤ τ0 + gkrTop l + spent`, with `spent` the prefix of `layerP`'s summands (`Defs:217-221`) used up to the cut: the equalities and the sumcheck at `Sc`; plus one `collectP` at `Ch1`; plus the children's buffer and two `collectP` at `Chk`; plus the products at `Prod` and `Prods`; plus `y` at `Ys`; plus the values and the three copies at `Vals`. Each prefix is at most `layerP L plen`, so `Room` for the rest and `ErrL`'s `vbbP` bound still follow, and the next head gets `GInv.budget` back by unfolding `gkrP` once. The twin's check becomes weaker and still passes.
+
+### R3-2 (major). The interior cuts omit registers and slots their parts read
+
+Neither the Lean nor the twin states these; each is read before it is written again (label in brackets).
+
+| cut | missing |
+| --- | --- |
+| `LSlots`, for `Sc` to `Prods` | `sp + 0x78 = L % 2` (stored 748, read at 1810 for `step = 2 - (L & 1)`, on the checked and the replay path) |
+| `Sc` (766) | `x16 = m[sp + 0x3c8]`, the pointer 767 stores to `sp + 0xe0`; `sp + 0xa8 = |pt|` (stored 763, `XAt` needs it from `Ch1` on, and `layerErrRest` at 2603); `x23 = 2 ^ step` [773, 782]; `x24 = 2^64 - 1` [781, 795, 807, 829] |
+| `Ch1` (851) | `x18` = the child's capacity [858] and `x9` = its length [861], which the cut states only as `sp + 0x3c0` and `sp + 0x3d0`; `x8 = 1` [871, 885, 905]; `x19 = 0` [865]; `x22 = 2^64 - 1` [880, 921] |
+| `Chk` (937) | `x22 = 3` [940, 941, 947, 949; the cut has only `sp + 0xc8`]; `x24 = 2^64 - 1` [942] |
+| `Prod` (1013) | the loop's state: the cursor `x12` (the child's buffer plus `16 k + 8`) [1013 to 1015], the end at `sp + 0x180` [1775], `j` at `sp + 0x140` and `16 j` at `sp + 0x138` [989, 991]; the four masks in `x23`, `x22`, `x19`, `x8` [1017 to 1024] and at `sp + 0x1e0`, `0x1e8`, `0x1f8`, `0x1f0` [1135 on] (`x8` comes from rodata at 963, so its value needs the image's data fact); `x20 = m[sp + 0x1d0]`, `x25 = m[sp + 0x1d8]`, `x21 = 0xff0000` [1054 to 1107] |
+| `Ys` (1843) | `x22 = 3` [1844, 1845, 1848, 1849, 1887] |
+| `Vals` (1946) | `x8 = m[sp + 0x120]` (the old point's pointer, freed at 1980); `sp + 0x1f0 = 16 * step` (the size freed at 1994; `Ys` has it, `Vals` dropped it); `sp + 0x1e8 = 72` (stored 1847, read 2017) |
+
+`Prod` is the worst case: without `j`, the cursor and the end it is not a loop invariant, whatever is decided for B15 to B19. Everything else each cut needs is there: `Fr` with `Saved` at every cut, `memSlots`' five spills (950 to 954, reloaded 1778 to 1782) for `Prod` and `Prods`, the allocator's two words, the transcript's address, the block lists.
+
+### R3-3 (major, crosses to track T). The children's `Err` branches test a word `NextScalarsC` does not pin
+
+After an `Err` from `next_scalars`, 828 and 829 load the result's second word (copied to `sp + 0x148`) and go to 2603 only if it differs from `2^64 - 1`; if it is equal, 831 to 835 continue to 937 with an empty children vector. 921 does the same for the later children (`x19`, the second word, against `x22`), going to 2482 or on to 931. `NextScalarsC`'s `Err` post is `ResultVecEAt .. none []`, the tag word alone (`Shared/Contracts/Transcript.lean:154-157`). So the part from `Sc` cannot refute the branch where the image carries on while the Model fails, and `ErrL` at 2603 and 2482 cannot be reached in the proof. The fuzz shows the image does take 2603 (4 times) and 2482 (once). Fix: `NextScalarsC`'s `Err` post also gives the second word (the error code, or at least `≠ 2^64 - 1`), with its twin; or B states the same as an obligation on T. The sumcheck's `Err` (764) tests the tag only and needs nothing.
+
+### R3-4 (major, small). `0 < busDepth l` sits where the proof cannot use it
+
+`VbbPreObligation` (`Obligations/Defs:89-94`) speaks of layouts `build_layout` made; `VerifyBusBalanceC` is for every `l` meeting `VerifyBusBalancePre`, which has no positivity conjunct (`Defs.lean` did not change in this commit), and the twin's `pre_fields` has none either. Inside the proof the depth 0 branch (645 to 2097, joining at 2103) is therefore open. It is not a general lemma: the depth is `log2CeilRust` of a 64-bit total. Fix: add `0 < busDepth l` to `VerifyBusBalancePre` and to `pre_fields`; the obligation then discharges it at `walk`, as it already promises. As an obligation it is honest, and in fact redundant there: `build_layout` checks `1 ≤ logMemory`, and the first conjunct gives `logMemory ≤ d`.
+
+`l.tables.length = 6` is not an honest obligation: `buildLayoutRust` sets `tables := tablesRust`, and `tablesRust.length = 6` closes by `decide` (checked in scratch). Make it a lemma beside `buildLayoutRust` and drop the conjunct.
+
+### R3-5 (minor). `Smp` has no cut at 284
+
+The usual way from `Grd` takes the ground challenge as the first weight and goes 97 to 284, past 269 (fibonacci: 269 reached once, by `small`; 380 and 476 reached 24 times). The part from `Grd` then runs 71 to 97 and 284 to 379, about 123 instructions and 7 calls, and repeats what the part from 269 proves. Letting `Smp` hold at 284 with `k = 1` halves both. The three written cuts are sufficient as they stand: `one`, `buf`, `empty`, the layout words, and a budget that is exact (the weights are allocated at 79, and `duplex` allocates nothing).
+
+## The fuzz
+
+- Seed 9901: 72 runs, 24 calls, 0 failures, 0 cut failures.
+- Constructed states: 26, 0 failures; `small` reaches `Smp 0`, `one-row` the skip at 3153.
+- Mutations, all caught at their own field: `cut-smp` (49, `weights`), `cut-lsc` (102, `x`), `cut-ch` (123, `child`), `cut-chk` (`children`, also at every later cut that shares the check), `cut-prod` (344, `acc`), `cut-prods` (115), `cut-ys` (120), `cut-vals` (120), `cut-pw` (121), `cut-errl` (8; the commit says 2355 is now among them, which I did not recount).
+- What the fuzz cannot show: R3-1 (no heap shaping) and R3-2, R3-3 (the twins mirror the Lean, so a word both omit is never tested).
+
+## To change
+
+1. R3-1: `LHeap` with the layer's spent prefix.
+2. R3-2: the words in the table, in the Lean and the twins; `Prod`'s loop state first.
+3. R3-3: the `Err` result's second word from `NextScalarsC` (track T), or an obligation for it.
+4. R3-4: `0 < busDepth l` in `VerifyBusBalancePre` and the twin; `|tables| = 6` as a lemma.
+5. R3-5: `Smp` at 284.
+
+## Round 4 (commit `b6d51b1f34`, `formal/rv64mc-faithful-wb2`)
+
+Reviewed the committed tree (`git show b6d51b1f34:...`); t12's working copy has 519 uncommitted inserted lines in `Cut.lean` (no deletions) and a modified twin, which I did not review. The 12 post-GKR cuts are out of scope. `lake build --no-build` reports `VerifyBusBalance.Cut`, `Obligations.Defs` and `Pending` up to date; a scratch `#print axioms` gives `layerParts_sum`: `propext, Quot.sound`; `vbbPSplit`, `tablesRust_length`, `buildLayoutRust_tables`: `propext, Classical.choice, Quot.sound`.
+
+**Verdict: accept after one fix (R4-1).** R3-2, R3-3, R3-4 and R3-5 are closed. R3-1 is closed except at `Ch1`.
+
+### R4-1 (major, one-line fix): `Ch1`'s prefix pre-charges the children's `Vec`, so `Ch1` to `Chk` is not re-establishable
+
+`Rv64mcFaithful/ProofF/Bus/VerifyBusBalance/Cut.lean:612` (`layerParts`), `:689` (`Ch1`'s `layerSpent L pt.length 4`), `:705` (`Chk`'s 6); twin `contracts/bus_b2_cuts.py:118`.
+
+`layerParts` is said to be in allocation order, but its third entry, `alignSize (4 * Vec.byteSize)` (the children's outer buffer), is allocated at 854, after the cut at 851, while the first `next_scalars` (`collectP`, the fourth entry) runs at 775, before it. The listing's order is: equalities 722, sumcheck 758, child 0 at 775, [cut 851], children buffer 854, children 1 and 2 at 876 (twice), products 974, `y` 1817, values and the three `multilinear_eval` transients 1857 to 1903, concat 1972.
+
+Scenario. At `Ch1` the heap has taken parts 0, 1 and one `collectP`; the cut states `τ ≤ B + (p0 + p1 + vec + collect)` with `B = τ0 + gkrTop l - gkrP L |pt|`, which is true (it over-charges by `vec = 96`). From 851 to 937 the code allocates `vec` and two `collectP`, and the callees give only `τ' ≤ τ + D`, so the proof derives `τ_937 ≤ B + prefix 4 + vec + 2 collect = B + prefix 6 + 96`. `Chk` asks for `B + prefix 6`. The statement at `Chk` is true of the machine, but not provable from `Ch1` as stated: the same failure as R3-1, moved to one edge. The fuzz cannot see it (the twin checks `budget` against the actual top, so an over-charge always passes).
+
+Fix: swap entries 2 and 3 of `layerParts` (first `collectP`, then the `Vec`) and give `Ch1` the prefix 3. Then `Sc` (2) to `Ch1` (3) charges one `collectP`, `Ch1` (3) to `Chk` (6) charges `vec + 2 collect`, and `layerParts_sum` still closes by `omega`. Mirror it in `layer_parts` and the `Ch1` check in the twin, and in the map's R3 paragraph.
+
+The other edges I checked and they hold: `GInv` to `Sc` (parts 0, 1); `Chk` (6) to `Prod` (7) (products, 974); `Prod` to `Prod` and to `Prods` (no allocation); `Prods` (7) to `Ys` (8) (free at 1805, `y` at 1817); the unchecked path `Chk` (6) to `Ys` (8) over-charges the products and nothing later depends on it; `Ys` (8) to `Vals` (12) (values `Vec` and three transients, in any order since `MlCall` at 1857 and 1903 carries no heap); `Vals` (12) to `GInv` (13 parts, `layerParts_sum`, then `gkrP`'s unfolding); every cut to `ErrL`/`ErrG` (budget `vbbP`, and `prefix 6 + 96 ≤ layerP`). The two `doReserveAndHandleGlobal` calls (912, 1928) are on the grow paths of buffers of capacity 4 holding 3.
+
+### R3-2: closed
+
+Each word of my round-3 table is a field: `LSlots.layer` (`sp + 0x78 = L % 2`, read at 1810); `Sc` (`x16`, `sp + 0xa8`, `x23`, `x24`); `Ch1` (`x8`, `x9`, `x18`, `x19`, `x22`, `x23`); `Chk` (`x22`, `x23`, `x24`); `Prod` (`cursor`, `ProdMasks`, `acc` in `x5`, `x28`); `Ys` (`x22`); `Vals` (`x8`, `x12`, `sp + 0x1e8`, `sp + 0x1f0`). The cursor formula matches 1007 to 1011 (`x12 = ptr + 8 + 16 k`, end `ptr + 8 + 16 * 2^step`).
+
+Independent comparison with K's `liveness.py` (`a7f708e72e`, conservative rules) at 766, 851, 1013 and 1946, against the Lean structures directly (not through the twin): every register K reports live, minus the argument registers a later call sets itself, is a field of `Sc`, `Ch1`, `Prod`, `Vals` (766: x8, x16, x18, x19, x21 to x27; 851: x8, x9, x18 to x27; 1013: x5, x8, x12, x19 to x23, x25, x28; 1946: x8, x9, x10, x12, x13, x18, x21, x24 to x27). No omission found.
+
+Audit of `vbb_liveness.py` and its log (51 cuts, 12 not ok, all post-GKR; 0 unjustified failure-path reads):
+
+- `arity`: taken from the map's section 7, a hand-written table. I recomputed, for every call, the argument registers written before it and compared: no row is missing; the in-scope sites where a written register is not in the row (183, 628, 974, 1972) are temporaries (1972: `ConcatVecEC`'s `Pre` reads `x10`, `x11` only, the code is specialized to two vectors). Sound here, but the tool trusts the table: a wrong row hides a register silently.
+- `out-kill`, `ok-kill`: all 18 sites have `a0 = sp + c` set in the same straight-line block with no branch target and no other write of `x10` between (checked by script). `out_slots` itself does not stop at a `load x10` or at a branch target (minor, no site affected). `BusLayout` is 56, `ResultE`, `Vec`, `OptionE` 24, as `OUT` says. In the front the out-kill drops are slots first written by post-GKR callees, so the totality of `TryMapC`, `ClaimC`, `FrameworkC`, the constructors is a claim to recheck with the post-GKR cuts. `ok-kill` is justified by `err_reads`' taint walk; its forced arms at 829 and 921 (`R33`) rest on `NextScalarsC'`, a `Pending` hypothesis. `j in ERR_READS` never holds (string keys), which only makes the walk stricter.
+- `unwritten`, `dead-load`: no line in the log; these rules dropped nothing.
+- `call-cut`: 16 auxiliary cuts, none at a part's first label (map section 5). Three post-GKR ones (2747, 3015, 3254) are the last label of their part; out of scope, recheck next round.
+- `DEAD`: `res + 8`, `res + 16` reasons are right: 187 stores `x10`; 2080, 2081 store `x16`, `x15`; at 2603 the word at `sp + 0x148` and `x9` flow only to those stores (through `sp + 0x88`), no branch reads them. `VerifyBusBalancePost` states only the tag.
+- Limitation (minor): the check is "the twin reads the word", not "the field pins it"; and reads are unioned over all visits of a cut.
+
+### R3-3: closed
+
+`NextScalarsC'` (`Bus/Pending.lean`) is textually identical to `NextScalarsC` at `853e04f953` (diff: only the namespace's `end`). `ResultVecE.Err.f0 = 8`, `VerifierError.StreamExhausted.tag = 2`. At 829 `x10 = [sp + 0x148] = 2` and `x24 = 2^64 - 1` (`Sc.held`), at 921 `x19 = 2` and `x22 = 2^64 - 1` (`Ch1.held`), so both take the `Err` side. At 2603 no statement about `sp + 0x148` is needed: its part (2603 to 2622, then 2078) only stores it as payload, and `layerErrRest`'s `at2603` does not mention it. `ErrL.stream` at 2482 is harmless and unused by the part (payload only).
+
+### R3-4: closed
+
+`0 < (busLayoutRust ...).depth` is in `VerifyBusBalancePre` (`Defs.lean:272`) and the twin (`depth_pos`). `VbbPreObligation` no longer carries `|tables| = 6`; `tablesRust_length` and `buildLayoutRust_tables` are theorems with the standard axioms. Minor: the map names track E for the discharge but does not write the route (`logMemory ≤ depth` with `1 ≤ logMemory` from `buildLayoutRust`).
+
+### R3-5: closed
+
+`Smp 1` at 284 is in the docstring, `SMP_K` and `CUTS` (`vbb-smp-1`), reached 23 times on the fixtures and 24 constructed.
+
+### Fuzz
+
+`cut-cursor`: `vbb-prod` fails 84 times on `Prod: cursor`. `cut-stream`: `vbb-err-l-c` (2482) fails once on `ErrL: stream`, on `trunc-gkr-children-2`. Both mutations are caught where they should be. Not rechecked: the 9901 fixture run, and the masks' constants against the rodata.
+
+### List
+
+1. R4-1 (major): reorder `layerParts` (child 0's `collectP` before the children's `Vec`), `Ch1` prefix 3; twin and map likewise.
+2. Minor: `out_slots` should stop at any write of `x10` and at branch targets; say in the map that `arity` trusts section 7 and that the check is of reads.
+3. Minor: write `0 < depth`'s discharge route in the map.
+4. For the post-GKR round: the totality of the `OUT` callees' posts; the call cuts at 2747, 3015, 3254; `from_elem<Form>` at 2741 passes no `a2`.

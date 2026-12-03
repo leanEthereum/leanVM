@@ -102,7 +102,7 @@ ERR_READS = {
 
 def out_slots(ins, i, ok=True):
     """The frame slots the call at `i` writes before reading: its result, where `a0 = sp + c` was set in the
-    instructions just before it."""
+    straight-line instructions just before it (no branch target and no other write of `x10` in between)."""
     m = re.match(r'Lcall -> (\S+)', ins[i])
     size = OUT.get(m[1]) if m else None
     if ok and m and size is None:
@@ -110,13 +110,25 @@ def out_slots(ins, i, ok=True):
     if size is None:
         return set()
     for j in range(i - 1, max(i - 16, -1), -1):
+        if j + 1 in targets(ins) or not ins[j].startswith('Lopn'):
+            break
         mm = re.match(r'Lopn \(set x10 \(add x2 (0x[0-9a-f]+)\)\)$', ins[j])
         if mm:
             c = int(mm[1], 16)
             return {'m%#x' % o for o in range(c, c + size, 8)}
-        if ins[j].startswith('Lcall') or re.match(r'Lopn \(set x10 ', ins[j]):
+        if 'x10' in step(ins[j], j)[1]:
             break
     return set()
+
+
+@functools.lru_cache(maxsize=None)
+def _targets(n):
+    return frozenset(int(t) for s in listing() for t in re.findall(r'^L(?:cond .* |goto )(\d+)$', s))
+
+
+def targets(ins):
+    """The listing's branch targets."""
+    return _targets(len(ins))
 
 
 def err_reads():

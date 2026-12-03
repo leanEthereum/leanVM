@@ -1,0 +1,39 @@
+allocation sites in program order (label: part):
+    722: eq (rustAlloc)
+    758: sc (sumcheck)
+    775: collect (nextScalars)
+    790: collect (nextScalars)
+    802: collect (nextScalars)
+    854: vec (rustAlloc)
+    876: collect (nextScalars)
+    912: GROW (doReserveAndHandleGlobal)
+    974: prod (rustAlloc)
+    1817: y (rustAlloc)
+    1857: ml (multilinearEvalE)
+    1879: vals (rustAlloc)
+    1903: ml (multilinearEvalE)
+    1928: GROW (doReserveAndHandleGlobal)
+    1972: concat (sliceVecE_AsConcatE_Concat)
+dead edges:
+    785 -> 786: `NextScalarsC'`: word 0 is `collectCap n` or `2^64 - 1`, never `2^64 - 2`
+    797 -> 798: `NextScalarsC'`: word 0 is `collectCap n` or `2^64 - 1`, never `2^64 - 2`
+    810 -> 811: `NextScalarsC'`: word 0 is `collectCap n` or `2^64 - 1`, never `2^64 - 2`
+    829 -> 831: `NextScalarsC'`: word 1 on `Err` is `StreamExhausted` (`2`), not `2^64 - 1` (review R3-3)
+    882 -> 883: `NextScalarsC'`: word 0 is `collectCap n` or `2^64 - 1`, never `2^64 - 2`
+    921 -> 923: `NextScalarsC'`: word 1 on `Err` is `StreamExhausted` (`2`), not `2^64 - 1` (review R3-3)
+    1863 -> 1864: `MlCall`: `|mle| = 2 ^ |y|`, so `multilinear_eval` returns `Ok` (its `Err` exits 2540, 2551 are dead)
+    1908 -> 1932: `MlCall`: `|mle| = 2 ^ |y|`, so `multilinear_eval` returns `Ok` (its `Err` exits 2540, 2551 are dead)
+ok    686 ->  766: parts eq sc; prefix 0 to 2: eq sc
+over  686 ->  766: parts sc; prefix 0 to 2: eq sc
+ok    766 ->  851: parts collect; prefix 2 to 3: collect
+ok    851 ->  937: parts collect collect vec; prefix 3 to 6: vec collect collect
+ok    937 -> 1013: parts prod; prefix 6 to 7: prod
+ok    937 -> 1778: parts prod; prefix 6 to 7: prod
+over  937 -> 1843: parts y; prefix 6 to 8: prod y
+ok   1013 -> 1013: parts -; prefix 7 to 7: -
+ok   1013 -> 1778: parts -; prefix 7 to 7: -
+ok   1778 -> 1843: parts y; prefix 7 to 8: y
+ok   1843 -> 1946: parts ml ml ml vals; prefix 8 to 12: vals ml ml ml
+ok   1946 ->  686: parts concat; prefix 12 to 13: concat
+(`over`: the path skips a part its target charges, which only weakens the target: the equalities at 719 when the point is empty, the products on the unchecked path 939)
+summary: 8 layer cuts, 0 problems

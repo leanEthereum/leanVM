@@ -118,7 +118,8 @@ def side_p(side, nf, depth, fc, blocks):
 def layer_parts(layer, plen):
     """`layerParts`: `layerP`'s summands in the order the layer allocates."""
     step = 1 if layer % 2 == 1 else 2
-    return ([alloc_p(24 * plen), sumcheck_p(2 ** step + 1, plen), align_size(96)] + [collect_p(2 ** step)] * 3 +
+    return ([alloc_p(24 * plen), sumcheck_p(2 ** step + 1, plen), collect_p(2 ** step), align_size(96)] +
+            [collect_p(2 ** step)] * 2 +
             [align_size(48), alloc_p(16 * step), align_size(64)] + [alloc_p(16 * 2 ** step)] * 3 +
             [alloc_p(16 * (step + plen))])
 
@@ -764,7 +765,7 @@ def cut_ch1(cap):
         ('n', x[24] == n and p(sp + 0xc8) == 1),
         ('held', x[8] == 1 and x[9] == n and x[18] == caps(n)[-1] and x[19] == 0 and x[22] == M64 and
          x[23] == lay['combiner'][0])] +
-        layer_heap(cap, s, lay, own + ebuf(p(sp + 0xe0), len(lay['point'])) + ebuf(p(sp + 0x148), caps(n)[-1]), 4) + [
+        layer_heap(cap, s, lay, own + ebuf(p(sp + 0xe0), len(lay['point'])) + ebuf(p(sp + 0x148), caps(n)[-1]), 3) + [
         ('transcript', tr_at(cap, s, s.ta, lay['t_child0'])), ('model', True)])
 
 

@@ -607,12 +607,13 @@ structure LHeap (own : List Hole) (L plen spent : Nat) : Prop where
   perm : live.Perm (own ++ live0)
   budget : ∃ τ, HeapPre env.alloc live [] τ m ∧ τ + gkrP L plen ≤ τ0 + gkrTop l + spent
 
-/-- **`layerP`'s summands** in the order the layer allocates: the equalities, the sumcheck, the children's `Vec`
-and each child's growth, the products, `y`, the values (with `multilinear_eval`'s three transients), the new point. -/
+/-- **`layerP`'s summands** in the order the layer allocates: the equalities, the sumcheck, the first child's
+growth (775), the children's `Vec` (854), the other two children's growth, the products, `y`, the values (with
+`multilinear_eval`'s three transients), the new point. -/
 def layerParts (L plen : Nat) : List Nat :=
   let st := layerStep L
   [allocP (GenF.Layouts.OptionE.byteSize * plen), sumcheckP (2 ^ st + 1) plen,
-    alignSize (4 * GenF.Layouts.Vec.byteSize), collectP (2 ^ st), collectP (2 ^ st), collectP (2 ^ st),
+    collectP (2 ^ st), alignSize (4 * GenF.Layouts.Vec.byteSize), collectP (2 ^ st), collectP (2 ^ st),
     alignSize (3 * GenF.Layouts.E.byteSize), allocP (GenF.Layouts.E.byteSize * st),
     alignSize (4 * GenF.Layouts.E.byteSize), allocP (GenF.Layouts.E.byteSize * 2 ^ st),
     allocP (GenF.Layouts.E.byteSize * 2 ^ st), allocP (GenF.Layouts.E.byteSize * 2 ^ st),
@@ -686,7 +687,7 @@ structure Ch1 (bL wb : List Hole) (w : List E) (b sh ct : E) (tc : Model.TState)
     regs .x23 = (Model.limbs c).1
   heap : LHeap env l live0 τ0 live m (lOwn bL wb m (spOf R0) (m.getMem (spOf R0 + 0x40#64)) pt.length ++
     eBuf (m.getMem (spOf R0 + 0xe0#64)) pt.length ++
-    eBuf (m.getMem (spOf R0 + 0x148#64)) (collectCap (2 ^ layerStep L))) L pt.length (layerSpent L pt.length 4)
+    eBuf (m.getMem (spOf R0 + 0x148#64)) (collectCap (2 ^ layerStep L))) L pt.length (layerSpent L pt.length 3)
   transcript : TranscriptAtH env m (R0 .x12) t1 bs
   model : Head l t w b sh ct tc L vs pt ti ∧ (chRun L vs pt 1).run ti = some ((c, xs, cl, [ch0]), t1)
 
