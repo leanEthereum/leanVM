@@ -4,15 +4,24 @@
 # `E` product), never the image. Mutations: `merkle-left-right` (the reference hashes a level's pair the other way),
 # `merkle-P-temp` (the peak without the leaf's buffer: the final buffer alone), `sumcheck-claim-off` (the reference's
 # final claim's first limb flipped), `sumcheck-D-zero` (drift 0), `sumcheck-panic-err` (the reference takes
-# `absorb`'s panic for an `Err`).
+# `absorb`'s panic for an `Err`), `errword-low` (`ErrWordOk`'s bound `2` for `31`).
 import bcmodel
 from llff import align_size
 from contracts.common import Contract, read_ok, dst_ok, apart, stop_exact, BOT, TOP, ALLOC, ALLOC_SIZE, MUT
 from contracts.t2 import (TR_PROOF, read_transcript, transc_pre, next_scalar_ref, grind_ref, sample, sponge_eq, Panic,
-                          collect_p, proof_blocks, TRANSCRIPT, PROOF, TR_STREAM, TR_OPENING, TR_CHECKED, M64)
+                          collect_p, proof_blocks, TRANSCRIPT, PROOF, TR_STREAM, TR_OPENING, TR_CHECKED, M64,
+                          ERR_VARIANTS)
 from contracts.field import e_mul
 
 RESULT_VEC, RESULT_VEC_EE, OPTION_E, PATH = 24, 40, 24, 56
+
+
+def err_slot(e, res):
+    """A `ResultVecE`'s or `ResultVecEE`'s `Err` arm: the niche at `res`, `ErrWordOk` at `res + 8` (`Err.f0`)."""
+    if e.peek(res) != M64:
+        return 'Err slot'
+    w = e.peek(res + 8)
+    return None if w < (2 if 'errword-low' in MUT else ERR_VARIANTS) else 'Err word %d: ErrWordOk' % w
 
 
 def alloc_p(nbytes):
@@ -169,7 +178,7 @@ class MerkleC(Contract):
         kind, rows, t = c.data
         e, res, a = c.emu, c.regs[10], c.regs[11]
         if kind == 'err':
-            return None if e.peek(res) == M64 else 'Err slot'
+            return err_slot(e, res)
         cap, ptr, ln = vec(e, res)
         if ln != len(rows) or cap < ln:
             return 'Vec header'
@@ -330,7 +339,7 @@ class SumcheckC(Contract):
         if kind == 'panic':
             return 'returned where absorb panics'
         if kind == 'err':
-            return None if e.peek(res) == M64 else 'Err slot'
+            return err_slot(e, res)
         cap, ptr, ln = vec(e, res)
         if ln != len(point) or cap < ln:
             return 'Vec header'

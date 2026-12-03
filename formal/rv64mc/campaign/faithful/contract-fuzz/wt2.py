@@ -8,7 +8,8 @@
 # ground none or some), for the transcript modes a transcript (on the caller's stack or in the heap) whose proof's
 # stream is a heap buffer of 0 to 6 scalars, the offset at or before its end. Checked: the stop exactly where the
 # reference panics (`a0 = 2`), else the return and the post against the reference; every doubleword written on the
-# stack below `sp` or in `Out`; the ABI's registers restored. MUT=1 switches on all of t2.py's mutations.
+# stack below `sp` or in `Out`; the ABI's registers restored. MUT=1 switches on all of t2.py's mutations, another
+# value names them, comma-separated.
 import sys, random, time
 HERE = sys.argv[1]; ELF = sys.argv[2]; MODE = sys.argv[3]; N = int(sys.argv[4]); SEED = int(sys.argv[5])
 sys.path.insert(0, HERE)
@@ -16,7 +17,10 @@ import emu, emu_fast
 from contracts import common
 if len(sys.argv) > 6 and sys.argv[6] == '1':
     common.MUT.update({'duplex-skip-tag', 'sample-swap', 'next-noobserve', 'grind-mask-off1', 'runtime-P-zero',
-                       'scalars-P-low', 'scalars-cap-len', 'scalars-err-code'})
+                       'scalars-P-low', 'scalars-cap-len', 'scalars-err-code', 'grind-err-code',
+                       'next-errword-low'})
+elif len(sys.argv) > 6:
+    common.MUT.update(sys.argv[6].split(','))
 from contracts import t2, t2c
 
 BOT = 0x20000000; SP = 0xbffff000; STACKLIM = 0xb0000000; RET = 0x80000000
@@ -106,6 +110,7 @@ def t_next():
     if r != 'ret': fail('run', r, kind); return
     if kind == 'err':
         if E.peek(res) != 1 or E.peek(res + 8) == t2.OK_UNIT: fail('Err slot'); return
+        if not t2.err_word_ok(E.peek(res + 8)): fail('err word', E.peek(res + 8)); return
     else:
         if E.peek(res) != 0 or (E.peek(res + 8), E.peek(res + 16)) != v: fail('Ok slot'); return
         if E.peek(tr + 336) != t['off'] + 1: fail('offset'); return
@@ -132,9 +137,10 @@ def t_grind():
     if kind == 'ok':
         if E.peek(tr + 336) != t['off']: fail('offset'); return
         if not t2.sponge_eq(E, tr, t['sponge']): fail('sponge', bits); return
+    elif not t2.grind_err_ok(E.x[10]): fail('err word', E.x[10]); return
     w = frame_ok([(tr, tr + 360)])
     if w: fail('frame', w); return
-    bump('ok ' + kind)
+    bump('ok ' + kind + ('' if kind == 'ok' else ' %d' % E.x[10]))
 
 def t_unaligned():
     # the Pre's alignment is needed: an unaligned stream buffer faults where a scalar is read
