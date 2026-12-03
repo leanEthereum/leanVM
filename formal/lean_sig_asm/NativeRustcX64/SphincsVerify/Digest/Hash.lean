@@ -117,8 +117,6 @@ theorem bytesAt_drop_take {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : B
   rw [Sym.addr_add, h (k + i) (by omega)]
   simp [List.getElem_take, List.getElem_drop]
 
-theorem length_msg (r : Run) : r.msg.length = 32 := r.hmsg
-
 theorem length_seed (r : Run) : r.seed.length = 16 := by
   simp [Run.seed, Run.pk, PublicKey.fromBytes, r.hpk]
 

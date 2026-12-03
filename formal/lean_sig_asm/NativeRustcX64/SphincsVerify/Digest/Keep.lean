@@ -67,17 +67,6 @@ section
 variable {r : Run} [Labels]
 
 omit [Labels] in
-/-- No write of `S` in the frame's bytes `o .. o + n` is none in a part. -/
-theorem noWriteIn_mono {S : SState} {o n o' n' : Nat} (h : Run.noWriteIn S o n = true)
-    (h1 : o ≤ o') (h2 : o' + n' ≤ o + n) : Run.noWriteIn S o' n' = true := by
-  simp only [Run.noWriteIn, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
-    decide_eq_true_eq] at h ⊢
-  intro w hw
-  rcases h w hw with ⟨h0, h⟩ | h
-  · exact .inl ⟨h0, by omega⟩
-  · exact .inr h
-
-omit [Labels] in
 /-- A callee-saved register stays through a call. -/
 theorem regIs_of_saved {m m' : MachineData} (hS : Saved m m') {y : Reg64} {v : BitVec 64}
     (hy : calleeSaved y = true) (h : Run.RegIs m y v) : Run.RegIs m' y v := by
@@ -154,15 +143,6 @@ theorem knownOK_ptr {m : MachineData} {ret : BitVec 64} {y : Reg64} {o : Nat}
     {k : List (Reg64 × Sym)} (h : Run.RegIs m y (r.off o)) (hk : KnownOK r m ret k) :
     KnownOK r m ret ((y, .ptr 0 o) :: k) :=
   ⟨by show _ = (Sym.ptr 0 o).eval (r.env m (fun _ ↦ 0) ret); rw [eval_ptr0]; exact h, hk⟩
-
-theorem knownOK_lit {m : MachineData} {ret : BitVec 64} {y : Reg64} {c : Nat}
-    {k : List (Reg64 × Sym)} (h : Run.RegIs m y (BitVec.ofNat 64 c)) (hk : KnownOK r m ret k) :
-    KnownOK r m ret ((y, .lit c) :: k) :=
-  ⟨h, hk⟩
-
-theorem knownOK_reg {m : MachineData} {ret : BitVec 64} {y : Reg64} {k : List (Reg64 × Sym)}
-    (hk : KnownOK r m ret k) : KnownOK r m ret ((y, .reg y) :: k) :=
-  ⟨rfl, hk⟩
 
 /-- The frame's symbolic state for a state of the frame. -/
 theorem Run.frame_match (r : Run) (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {ret : BitVec 64}

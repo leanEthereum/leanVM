@@ -74,12 +74,6 @@ theorem bytes4_trunc (x : BitVec 64) :
   rw [Digest.bytes_trunc32, ← bytes_word, ← List.map_take, List.take_range]
   rfl
 
-theorem toNat_leaf {c : Nat} (hc : c < 24) :
-    ((r.leafOf c).toUInt64.toBitVec).toNat = r.leafOf c := by
-  have := r.leafOf_lt hc
-  rw [UInt64.toNat_toBitVec, Nat.toUInt64_eq, UInt64.toNat_ofNat']
-  omega
-
 theorem shl10 : ∀ c < 24, (BinOp.apply .shl .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 c))
     (BitVec.ofNat 64 10)).toNat = c * 1024 := by decide +kernel
 
@@ -118,14 +112,6 @@ theorem HasherAt.kept [Labels] (hpre : r.Pre) {m m' : MachineData} {a : Nat} {x 
   obtain ⟨b, hb, hh⟩ := h
   have hl := Keccak.length_of_holds hh
   exact ⟨b, r.bytesAt_kept hpre hm hwf (by omega) hb (by rw [hl]; exact hn), hh⟩
-
-/-- A hasher a call does not touch. -/
-theorem HasherAt.kc {m m' : MachineData} {a' n : Nat} (hk : KC r m m' a' n) {a : Nat}
-    {x : List UInt8} (h : Digest.HasherAt r m a x) (ha : a + 344 ≤ 21624)
-    (hd : a + 344 ≤ a' ∨ a' + n ≤ a) : Digest.HasherAt r m' a x := by
-  obtain ⟨b, hb, hh⟩ := h
-  have hl := Keccak.length_of_holds hh
-  exact ⟨b, hk (by omega) (by omega) hb, hh⟩
 
 /-- `PK.seed` in the frame. -/
 theorem Keep.seed {c : Nat} {m : MachineData} (hK : Keep r c m) :

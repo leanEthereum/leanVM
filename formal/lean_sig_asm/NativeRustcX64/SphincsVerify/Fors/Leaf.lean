@@ -23,11 +23,6 @@ public section
 variable [Host] {r : Run}
 
 omit [Host] in
-theorem eval_ptr0 [Labels] {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} :
-    (Sym.ptr 0 0).eval (r.env m vars ret) = r.base := by
-  simp [Sym.eval]
-
-omit [Host] in
 /-- The opening's (and the secret's) address, as `b49` computes it. -/
 theorem eval_openAddr [Labels] {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     (hpre : r.Pre) {c : Nat} (hc : c < 24) (h13 : m.regs.get64 .rsi = BitVec.ofNat 64 c)

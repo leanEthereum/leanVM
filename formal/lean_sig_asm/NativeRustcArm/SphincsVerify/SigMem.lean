@@ -238,23 +238,6 @@ theorem sigMem_randomizer : ((sigMem r.sig).drop 4640).take 16 = r.sig.randomize
     List.take_append_of_le_length (by rw [r.length_randomizer]),
     List.take_of_length_le (by rw [r.length_randomizer])]
 
-/-- Layer `l`'s path node `z`: node `(heights below l) + z` of the paths. -/
-theorem path_getD {l z : Nat} (hz : z < layerHeights.getD l 0) :
-    (r.sig.path l).getD z [] = r.sig.paths.getD ((layerHeights.take l).sum + z) [] := by
-  rw [List.getD_eq_getElem?_getD] at hz
-  simp only [Signature.path, List.getD_eq_getElem?_getD, List.getElem?_take, hz, ite_true,
-    List.getElem?_drop]
-
-/-- **The paths' node `j`** at `4224 + 16 j`. -/
-theorem sigMem_node {j : Nat} (hj : j < 26) :
-    ((sigMem r.sig).drop (4224 + 16 * j)).take 16 = r.sig.paths.getD j [] := by
-  rw [sigMem, show 4224 + 16 * j = ((r.sig.fors.map openingMem).flatten).length + (16 * j + 0) by
-      rw [r.length_forsMem]; omega,
-    List.drop_length_add_append, drop_take_append_left _ _ (by rw [r.length_pathsMem]; omega),
-    drop_take_flatten _ r.length_node (by rw [length_paths]; exact hj) (by omega), List.drop_zero,
-    getD_eq_getElem' _ _ (by rw [length_paths]; exact hj)]
-  exact List.take_of_length_le (by rw [r.length_node _ (List.getElem_mem _)])
-
 /-- FORS tree `c`'s opening, its path then its secret. -/
 theorem sigMem_opening {c k m : Nat} (hc : c < 24) (hkm : k + m ≤ 176) :
     ((sigMem r.sig).drop (176 * c + k)).take m =

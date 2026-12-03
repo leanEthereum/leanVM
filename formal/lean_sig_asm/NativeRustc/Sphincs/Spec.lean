@@ -8,9 +8,8 @@ public import Native.Sphincs.LayerSpec
 
 Each function of `NativeRustc.Sphincs.Model` on the bytes of the statement's values (a digest `d`
 as `le16 d`, `PK.seed` as `littleEndianBytes 16`) is the statement's function of
-`Sphincs.Verification` over Keccak-f[1600]: `th` at an address (`th_eq`, `th_adrs`, and its
-streaming form through the `Hasher`, `th_hasher`), the key of an index (`ofIndex_tree`,
-`ofIndex_leaf`), a chain (`chain_eq`), the encoding (`encodeDigest_eq`), the one-time leaf
+`Sphincs.Verification` over Keccak-f[1600]: `th` at an address (`th_eq`, `th_adrs`), the key of an
+index (`ofIndex_tree`, `ofIndex_leaf`), a chain (`chain_eq`), the encoding (`encodeDigest_eq`), the one-time leaf
 (`wotsLeaf_eq`), `path_fold` (`pathFold_eq`), `tree_fold` (`treeFold_eq`) and FORS
 (`forsRecover_eq`).
 -/
@@ -42,30 +41,6 @@ theorem th_adrs (seed : PublicParameter) (m : HashInput) {layer : UInt32} {tree 
       le16 (Id.run (Verification.addressedHash (m := Id) LeanVM.Semantics.keccakF1600 seed
         (makeAddress layerN treeN aty kpN chN hN) m)) := by
   rw [adrsBytes_eq hl htr ht hkp hch hh, th_eq]
-
-/-- **`th` through the `Hasher`**: new, updated with `PK.seed`, the address and the payload,
-finalized, truncated. -/
-theorem th_hasher (seed adrs m : List UInt8) :
-    th seed adrs m = (finalize (update (update (update new seed) adrs) m)).take 16 := by
-  rw [finalize_eq (holds_update (holds_update (holds_update holds_new seed) _) m), th, hashBytes,
-    List.nil_append]
-
-/-- **`encode`'s digest through the `Hasher`**: the `encoder` (new, updated with `PK.seed`, the
-address and the message), updated with the counter, finalized, truncated. -/
-theorem encodeDigest_hasher (seed : List UInt8) (key : OtsKey) (message : List UInt8) (c : UInt32) :
-    encodeDigest seed key message c =
-      (finalize (update (update (update (update new seed) (key.adrs 7)) message) (be32 c))).take
-        16 := by
-  rw [finalize_eq (holds_update (holds_update (holds_update (holds_update holds_new seed) _) _) _),
-    encodeDigest, hashBytes, List.nil_append]
-
-/-- **`h_msg`'s call `i` through the `Hasher`**: the hasher updated with `R`, `PK.seed`, `PK.root`
-and `M`, updated with `BE_32(i)`, finalized. -/
-theorem hMsgCall_hasher (r seed root m : List UInt8) (i : UInt32) :
-    hashBytes (r ++ seed ++ root ++ m ++ be32 i) =
-      finalize (update (update (update (update (update new r) seed) root) m) (be32 i)) := by
-  rw [finalize_eq (holds_update (holds_update (holds_update (holds_update (holds_update holds_new
-    r) _) _) _) _), hashBytes, List.nil_append]
 
 /-! ## The keys -/
 

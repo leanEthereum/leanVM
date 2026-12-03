@@ -7,7 +7,7 @@ public import NativeRustcArm.SphincsVerify.Chains.Steps
 
 `b104` and `b105` index the frame by the chain: their symbolic states have the indexed bytes as
 regions of their own. What such a block changes (`sameOutside_region`, `sameOutside_regions2`),
-keeps (`reg_same`, `Keep.of_change`, `Keep.of_change2`, `Keep.of_same`), copies (`copy16_gen`);
+keeps (`reg_same`, `Keep.of_change`, `Keep.of_change2`), copies (`copy16_gen`);
 the frame's addresses (`off_add_ofInt`, `shl4`).
 -/
 
@@ -167,29 +167,6 @@ theorem Keep.of_change_b105 (hpre : r.Pre) {l : Nat} {x E : List UInt8} (hx : x.
     hreg h21 g21, hreg h25 g25, hreg h27 g27, hkb ?_ hxa, hkb ?_ hEa⟩ <;>
     (try simp only [r.hpk, r.length_sigMem, NativeRustc.length_wordBytes, length_be32,
       length_be64, hx]) <;> omega
-
-omit [Labels] in
-/-- **A block without writes, SP or the kept registers** keeps what the chains keep. -/
-theorem Keep.of_same {l : Nat} {x E : List UInt8} {m m' : MachineData} (hK : Keep r l x E m)
-    (hd : m'.dmem = m.dmem) (hsp : m'.regs.SP = m.regs.SP)
-    (h19 : m'.regs.getXReg .X19 = m.regs.getXReg .X19)
-    (h21 : m'.regs.getXReg .X21 = m.regs.getXReg .X21)
-    (h25 : m'.regs.getXReg .X25 = m.regs.getXReg .X25)
-    (h27 : m'.regs.getXReg .X27 = m.regs.getXReg .X27)
-    (h29 : m'.regs.getXReg .X29 = m.regs.getXReg .X29) : Keep r l x E m' := by
-  have hb : ∀ {o : Nat} {bs : List UInt8}, BytesAt m.dmem (r.off o) bs →
-      BytesAt m'.dmem (r.off o) bs := fun h ↦ by rw [hd]; exact h
-  have hreg : ∀ {y : XReg} {v : BitVec 64}, m'.regs.getXReg y = m.regs.getXReg y →
-      Run.RegIs m y v → Run.RegIs m' y v := fun he h ↦ by
-    unfold Run.RegIs at *
-    rw [he]
-    exact h
-  obtain ⟨hF, ⟨i1, i2, i3⟩, ⟨s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11⟩, g19, g21, g25, g27, hxa,
-    hEa⟩ := hK
-  refine ⟨hF.of_block (by rw [hsp]; exact hF.1) (by rw [h29]; exact hF.2.1)
-      (R := fun _ ↦ False) (fun p _ ↦ by rw [hd]) (fun _ h ↦ h.elim) (fun p h ↦ by rw [hd]; exact h),
-    ⟨hb i1, hb i2, hb i3⟩, ⟨hb s1, hb s2, hb s3, hb s4, hb s5, hb s6, hb s7, hb s8, hb s9, hb s10,
-      hb s11⟩, hreg h19 g19, hreg h21 g21, hreg h25 g25, hreg h27 g27, hb hxa, hb hEa⟩
 
 end
 

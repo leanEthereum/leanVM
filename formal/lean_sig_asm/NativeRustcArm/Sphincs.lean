@@ -3,8 +3,6 @@ module
 public import NativeRustcArm.Rodata.Names
 public import NativeRustcArm.Code.Sphincs.SphincsVerify.Names
 
-public import NativeRustcArm.SphincsVerify.End
-public import NativeRustcArm.SphincsVerify.Placed
 public import NativeRustcArm.SphincsVerify.Digest.Spec
 public import NativeRustcArm.SphincsVerify.Digest.ForsKeySpec
 public import NativeRustcArm.SphincsVerify.Encode.Spec
@@ -99,7 +97,6 @@ end
 
 public section
 
-theorem sphincsStackSize_eq : sphincsStackSize = 22192 := rfl
 theorem roundConstsSize_eq : roundConstsSize = 192 := by
   rw [show roundConstsSize = (Native.Keccak.wordsBytes LeanVM.Parameters.keccakRC).length from rfl,
     Native.Keccak.Proof.length_wordsBytes]
@@ -209,7 +206,6 @@ theorem verify_correct
     ⟨hStackOk, hrc, hlhb, hlhw, hlha, hpkb, hpkw, hpka, hmsgb, hmsgw, hmsga, hsigb, hsigw, hsiga⟩
     (parseSpec_of Parse.parseHead_spec ParseTail.parseTail_spec) digest_spec fors_spec forsKey_spec
     encode_spec Chains.chainsSpec Tree.tree_spec
-
 
 /-- Correctness with every byte outside the contract, ABI and loader regions unmapped.
 Kraken gives `nonmem_load` the proposition `False`. -/

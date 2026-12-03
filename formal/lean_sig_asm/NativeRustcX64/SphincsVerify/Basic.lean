@@ -47,7 +47,7 @@ bytes from `base`, RSP `ptr 0 0`), region 1 the 16 bytes below it (the pushes' s
   `4096`: hasher A (buffer `4296`, `buf_len` `4432`), also the 24 leaves (`b55`). `8320`,
   `9344`, `10368`, `11392`: 1024-byte copies during the parse, then addresses and values
   (`11392`: the digests, the index, the leaves' copy at `11400`).
-- `12416`: the raw signature `sigBytes w` (7740). `20156`: the 24 FORS roots (384). `20540`: the
+- `12416`: the raw signature (7740). `20156`: the 24 FORS roots (384). `20540`: the
   parsed signature in rustc's layout (`sigMem`, 7740 bytes: the openings, the paths at `24764`,
   the randomizer at `25180`, the layers from `25196`, 1028 each). `28280`: the 64 chain ends
   (1024). `29352`: the saved registers; `29400`: the return address.

@@ -205,12 +205,6 @@ theorem pc_cond {env : Env} {c : SBool} {l : Label} {next : Int64} {st : Machine
   rw [← hc]; exact h
 
 omit [Labels] in
-theorem allOf_append {α : Type} {P : α → Prop} : ∀ {l₁ l₂ : List α}, AllOf P l₁ → AllOf P l₂ →
-    AllOf P (l₁ ++ l₂)
-  | [], _, _, h => h
-  | _ :: _, _, ⟨h, h₁⟩, h₂ => ⟨h, allOf_append h₁ h₂⟩
-
-omit [Labels] in
 theorem regIs_of_saved {x : Reg64} (hx : calleeSaved x = true) {m m' : MachineData}
     {v : BitVec 64} (h : Run.RegIs m x v) (hS : Saved m m') : Run.RegIs m' x v := by
   unfold Run.RegIs reg; rw [hS.1 x hx]; exact h

@@ -114,9 +114,6 @@ theorem length_seed : r.seed.length = 16 := by
   rw [Run.seed, Run.pk, PublicKey.fromBytes, List.length_take, r.hpk]
   rfl
 
-theorem eval_ptr' [Labels] {m : MachineData} {vars : Nat → BitVec 64} (o : Nat) :
-    (Sym.ptr 0 (o : Int)).eval (r.env m vars) = r.off o := eval_ptr o
-
 /-- The pc after a conditional branch the block's condition decides. -/
 theorem pc_cond [Labels] {env : Env} {c : SBool} {l : Label} {next : Int64} {st : MachineState}
     {b : Bool} (h : PcOk env (.cond c l) next st) (hc : c.eval env = b) :

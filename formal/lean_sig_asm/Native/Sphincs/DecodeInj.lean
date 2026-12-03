@@ -278,12 +278,6 @@ theorem decodePk_encodePk (pk : _root_.Sphincs.PublicKey) :
     decodePk (encodePk pk).toList = pk := by
   simpa [encodePk] using decodePk_encodePkList pk
 
-/-- `encodePk (decodePk pk.toList) = pk` on 32-byte vectors. -/
-theorem encodePk_decodePk (pk : Vector UInt8 32) :
-    encodePk (decodePk pk.toList) = pk := by
-  apply Vector.toList_inj.mp
-  exact decodePk_inj (by simp [encodePk, encodePkList_length]) (by simp) (decodePk_encodePk _)
-
 /-- `decodeMsg (encodeMsgList msg) = msg`. -/
 theorem decodeMsg_encodeMsgList (msg : Message) :
     decodeMsg (encodeMsgList msg) = msg := by
@@ -295,12 +289,6 @@ theorem decodeMsg_encodeMsgList (msg : Message) :
 theorem decodeMsg_encodeMsg (msg : Message) :
     decodeMsg (encodeMsg msg).toList = msg := by
   simpa [encodeMsg] using decodeMsg_encodeMsgList msg
-
-/-- `encodeMsg (decodeMsg msg.toList) = msg` on 32-byte vectors. -/
-theorem encodeMsg_decodeMsg (msg : Vector UInt8 32) :
-    encodeMsg (decodeMsg msg.toList) = msg := by
-  apply Vector.toList_inj.mp
-  exact decodeMsg_inj (by simp [encodeMsg, encodeMsgList_length]) (by simp) (decodeMsg_encodeMsg _)
 
 private theorem sliceBytes_layer_counter {l : Layer} (ls : LayerSignature l) :
     sliceBytes (encodeLayerSigList ls) 0 4 = (natToLeBytes 4 ls.counter.toNat).reverse := by
@@ -489,11 +477,5 @@ theorem decodeSig_encodeSigList (sig : Signature) :
 theorem decodeSig_encodeSig (sig : Signature) :
     decodeSig (encodeSig sig).toList = sig := by
   simpa [encodeSig] using decodeSig_encodeSigList sig
-
-/-- `encodeSig (decodeSig sig.toList) = sig` on 7740-byte vectors. -/
-theorem encodeSig_decodeSig (sig : Vector UInt8 7740) :
-    encodeSig (decodeSig sig.toList) = sig := by
-  apply Vector.toList_inj.mp
-  exact decodeSig_inj (by simp [encodeSig, encodeSigList_length]) (by simp) (decodeSig_encodeSig _)
 
 end Native.SphincsVerifier

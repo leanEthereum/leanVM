@@ -6,11 +6,9 @@ public import Native.Sphincs.Layout
 /-!
 # The layers' specification
 
-A codeword's digit is two bits of a word of the encoding hash (`base2bDigits_val`); the encoding's
-payload is the message's two words and the counter's big-endian bytes (`encPayload_take`); in `Id`,
-a one-time leaf is the encoding's test then the leaf hash of the chains (`otsLeaf_id`), the layers
-are three `layerRoot`s (`verifyLayers_id`), and `verifyWithKeccak` is the digest, FORS, the layers
-and the comparison (`verifyWithKeccak_eq`).
+In `Id`, a one-time leaf is the encoding's test then the leaf hash of the chains (`otsLeaf_id`),
+the layers are three `layerRoot`s (`verifyLayers_id`), and `verifyWithKeccak` is the digest, FORS,
+the layers and the comparison (`verifyWithKeccak_eq`).
 -/
 
 @[expose] public section
@@ -18,65 +16,6 @@ and the comparison (`verifyWithKeccak_eq`).
 namespace Native.SphincsVerifier
 
 open LeanVM.Protocol.KeccakHash HashSig HashSig.OverPermutation _root_.Sphincs Keccak
-
-/-! ## The digits -/
-
-/-- **Digit `i` of a codeword**: bits `8 ⌊i/4⌋ + 6 - 2 (i mod 4)` of the digest, two bits of its
-word `⌊i/32⌋`. -/
-theorem base2bDigits_val (d : Digest) (i : ChainIndex) :
-    (TargetSum.base2bDigits d i).val =
-      (digestWord d (i.val / 32)).toNat / 2 ^ ((8 * (i.val / 4) + 6 - 2 * (i.val % 4)) % 64) % 4 := by
-  obtain ⟨i, hi⟩ := i
-  unfold chainCount at hi
-  have hw : (digestWord d (i / 32)).toNat = d.toNat / 2 ^ (64 * (i / 32)) % 2 ^ 64 := by
-    unfold digestWord digestLo digestHi
-    split
-    · rename_i h; simp only [h, Nat.mul_zero, Nat.pow_zero, Nat.div_one, UInt64.toNat_ofNat']; rfl
-    · rw [show i / 32 = 1 by omega]; simp only [UInt64.toNat_ofNat']; rfl
-  simp only [TargetSum.base2bDigits, winternitzBits, BitVec.val_toFin, BitVec.extractLsb'_toNat,
-    Nat.shiftRight_eq_div_pow, hw]
-  apply Nat.eq_of_testBit_eq
-  intro j
-  simp only [show (4 : Nat) = 2 ^ 2 from rfl, Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow]
-  rcases Nat.lt_or_ge j 2 with hj | hj
-  · simp only [hj, decide_true, Bool.true_and]
-    rw [decide_eq_true (by omega), Bool.true_and]
-    exact congrArg _ (by omega)
-  · simp [show ¬j < 2 by omega]
-
-/-! ## The encoding's payload -/
-
-/-- The big-endian bytes of the low 32 bits, then zeros. -/
-theorem wordBytes_bs_zero (x : UInt64) :
-    wordBytes (bs x) = bigEndianBytes 4 (BitVec.ofNat 32 x.toNat) ++ [0, 0, 0, 0] := by
-  have := wordBytes_bs x 0
-  rw [bs_zero, show (0 : UInt64) <<< 32 = 0 from rfl, UInt64.or_zero] at this
-  rw [this]
-  rfl
-
-/-- The message's 16 bytes, then the counter's 4, big-endian. -/
-theorem encPayload_take (msg : Digest) (c : EncodingCounter) :
-    (wordsBytes [digestLo msg, digestHi msg, bs c.toNat.toUInt64]).take 20 =
-      littleEndianBytes 16 msg ++ bigEndianBytes 4 c := by
-  have hl : wordsBytes [digestLo msg, digestHi msg] = littleEndianBytes 16 msg :=
-    (littleEndianBytes_16 msg).symm
-  have hc : BitVec.ofNat 32 c.toNat.toUInt64.toNat = c := by
-    rw [toNat_toUInt64 (Nat.lt_trans c.isLt (by decide)), BitVec.ofNat_toNat]
-    exact BitVec.setWidth_eq c
-  rw [show [digestLo msg, digestHi msg, bs c.toNat.toUInt64] =
-    [digestLo msg, digestHi msg] ++ [bs c.toNat.toUInt64] from rfl, wordsBytes_append,
-    hl, wordsBytes_cons, wordBytes_bs_zero, hc, List.take_append]
-  simp [littleEndianBytes, bigEndianBytes, wordsBytes]
-
-/-- Nothing past the counter. -/
-theorem encPayload_drop (msg : Digest) (c : EncodingCounter) :
-    ∀ b ∈ (wordsBytes [digestLo msg, digestHi msg, bs c.toNat.toUInt64]).drop 20, b = 0 := by
-  have hl : wordsBytes [digestLo msg, digestHi msg] = littleEndianBytes 16 msg :=
-    (littleEndianBytes_16 msg).symm
-  rw [show [digestLo msg, digestHi msg, bs c.toNat.toUInt64] =
-    [digestLo msg, digestHi msg] ++ [bs c.toNat.toUInt64] from rfl, wordsBytes_append,
-    hl, wordsBytes_cons, wordBytes_bs_zero, List.drop_append]
-  simp [littleEndianBytes, bigEndianBytes, wordsBytes]
 
 /-! ## A one-time leaf, in `Id` -/
 

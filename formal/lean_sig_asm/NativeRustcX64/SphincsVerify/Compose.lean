@@ -6,7 +6,7 @@ public import NativeRustcX64.SphincsVerify.Basic
 # `sphincs_verify` from its regions
 
 The regions' statements (`ParseSpec`, ..., `TreeSpec`) compose: from the entry the machine
-inevitably returns `sphincsVerify` of the input words (`run_correct`). The layers' loop is an
+inevitably returns `sphincsVerifyBytes` of the raw input bytes (`run_correct`). The layers' loop is an
 induction on the layers left (`layers_correct`): a layer without a codeword returns `0`, as
 `layersFrom` gives `none` (`resultFrom_none`); otherwise the next layer's message is the layer's
 root (`resultFrom_some`).

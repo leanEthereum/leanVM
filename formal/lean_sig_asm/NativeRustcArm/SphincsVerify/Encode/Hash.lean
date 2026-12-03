@@ -59,15 +59,6 @@ theorem x2_of {m : MachineData} {v : BitVec 64} {n : Nat} (h : (m.regs.getXReg .
   rw [show m.regs.X2.toNat = (m.regs.getXReg .X2).toBitVec.toNat from rfl, h, hv,
     BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
 
-omit [Labels] in
-theorem bytesAt_bytesOf {d : DataMem} {a : BitVec 64} {n : Nat} (h : Mapped d a n) :
-    BytesAt d a (bytesOf d a n) := fun i hi ↦ by
-  simp only [bytesOf, List.length_map, List.length_range] at hi
-  simp only [bytesOf, List.getElem_map, List.getElem_range]
-  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (h i hi)
-  rw [hv]
-  rfl
-
 end Run
 
 variable [NativeRustcArm.Host]

@@ -44,12 +44,6 @@ theorem BytesAt.left {d : DataMem} {a : BitVec 64} {bs cs : List UInt8}
     (h : BytesAt d a (bs ++ cs)) : BytesAt d a bs := fun i hi ↦ by
   rw [h i (by simp; omega), List.getElem_append_left hi]
 
-theorem BytesAt.right {d : DataMem} {a : BitVec 64} {bs cs : List UInt8}
-    (h : BytesAt d a (bs ++ cs)) : BytesAt d (a + BitVec.ofNat 64 bs.length) cs := fun i hi ↦ by
-  rw [addr_add_add, h _ (by simp; omega), List.getElem_append_right (by omega)]
-  simp
-
-
 /-! ## A literal write the memory has -/
 
 variable [Labels]

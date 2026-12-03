@@ -9,8 +9,9 @@ public import NativeRustc.Sphincs.Verify
 # `sphincs_verify` is leanSPHINCS verification, from its regions
 
 `verify_correct_of`: placed in a program, given its callees' contracts and its regions'
-statements, `sphincs_verify` on a context whose input words are `encode pk msg sig` returns to its
-caller `Sphincs.verifyWithKeccak pk msg sig` in RAX, RSP 8 above, its registers and memory kept.
+statements, `sphincs_verify` on raw `(pk, msg, sig)` byte buffers returns to its caller
+`Sphincs.verifyWithKeccak (decodePk pk) (decodeMsg msg) (decodeSig sig)` in RAX, RSP 8 above, its
+registers and memory kept.
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof

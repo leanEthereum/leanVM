@@ -63,9 +63,6 @@ namespace Run
 
 variable (r : Run)
 
-theorem forsUpTo_zero (c : Nat) :
-    r.forsUpTo c 0 = forsLeaf r.seed r.idx c (r.leafOf c) (r.openingOf c).secret := rfl
-
 /-- A step is `th` of the node's address and the children. -/
 theorem forsStep_eq (c z : Nat) :
     r.forsStep c (r.forsUpTo c z) z = th r.seed (r.nodeAdrsOf c z) (r.childrenOf c z) := by
@@ -125,22 +122,6 @@ theorem leafOf_lt {c : Nat} (hc : c < 24) : r.leafOf c < 1024 :=
 theorem length_leaves : r.leaves.length = 24 := by
   show (digestFields _).2.length = 24
   simp [digestFields]
-
-theorem idx_shift_zero : r.idx >>> ((layerHeights.take 0).sum).toUInt64 = r.idx :=
-  UInt64.toBitVec_inj.mp (by simp)
-
-/-- The bottom key's tree. -/
-theorem key0_tree : (r.key 0).tree = r.idx >>> 8 := by
-  show (r.idx >>> ((layerHeights.take 0).sum).toUInt64) >>> (layerHeights.getD 0 0).toUInt64 = _
-  rw [idx_shift_zero]
-  rfl
-
-/-- The bottom key's leaf. -/
-theorem key0_leaf : (r.key 0).leaf = (r.idx &&& 255).toUInt32 := by
-  show ((r.idx >>> ((layerHeights.take 0).sum).toUInt64) &&&
-    ((1 <<< (layerHeights.getD 0 0).toUInt64) - 1)).toUInt32 = _
-  rw [idx_shift_zero]
-  rfl
 
 theorem length_pathNode {c z : Nat} (hc : c < 24) (hz : z < 10) : (r.pathNode c z).length = 16 :=
   SigMemBytes.length_forsPath_getD r.sigB r.hsig hc hz
