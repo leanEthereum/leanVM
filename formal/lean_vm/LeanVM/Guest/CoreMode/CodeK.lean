@@ -240,12 +240,39 @@ theorem codeK_eq {Cf : CFun} {E : Mode.Env} {ml : List (ℕ × ℕ)} {dl : List 
     change codeC Cf E ml dl J jc ch (codeK Cf E ml dl J jc C) i p = _
     rw [List.flatten_cons, codeC_eq (codeK_eq C) ch i p]
 
+/-! ## The body's `match`es and `dispatch`es, one dispatch per statement -/
+
+/-- `matchLens`'s step, by the recursor on the statement. -/
+noncomputable def matchLenS (s : Stmt) (acc : List (ℕ × ℕ)) : List (ℕ × ℕ) :=
+  Stmt.rec (motive_1 := fun _ ↦ List (ℕ × ℕ)) (motive_2 := fun _ ↦ Unit) (motive_3 := fun _ ↦ Unit) (fun _ ↦ acc)
+    (fun _ _ _ _ _ ↦ acc) (fun x arms _ ↦ (x.idx, arms.length) :: acc) (fun _ _ _ ↦ acc) (fun _ _ _ ↦ acc)
+    (fun _ _ _ _ ↦ acc) (fun _ ↦ acc) () (fun _ _ _ _ ↦ ()) () (fun _ _ _ _ ↦ ()) s
+
+/-- `dspLens`'s step, by the recursor on the statement. -/
+noncomputable def dspLenS (s : Stmt) (acc : List (V × ℕ × List ℕ × List ℕ)) : List (V × ℕ × List ℕ × List ℕ) :=
+  Stmt.rec (motive_1 := fun _ ↦ List (V × ℕ × List ℕ × List ℕ)) (motive_2 := fun _ ↦ Unit)
+    (motive_3 := fun _ ↦ Unit) (fun _ ↦ acc) (fun _ _ _ _ _ ↦ acc) (fun _ _ _ ↦ acc) (fun _ _ _ ↦ acc)
+    (fun _ _ _ ↦ acc) (fun x fs args rets ↦ (x, fs.length, args.map (·.idx), rets.map (·.idx)) :: acc) (fun _ ↦ acc)
+    () (fun _ _ _ _ ↦ ()) () (fun _ _ _ _ ↦ ()) s
+
+theorem matchLens_eqK (body : List Stmt) : stmtsFold matchLenS body [] = matchLens body := by
+  unfold matchLens stmtsFM
+  congr 1
+  funext s acc
+  cases s <;> rfl
+
+theorem dspLens_eqK (body : List Stmt) : stmtsFold dspLenS body [] = dspLens body := by
+  unfold dspLens stmtsFM
+  congr 1
+  funext s acc
+  cases s <;> rfl
+
 /-! ## The checks -/
 
 /-- **The code's passes in one walk of its chunks** (`codeOkK_spec`): the frame walk's tables (`tgtOk`), with `jc` each
 call's `JUMP` (`jumpCallOk`), and the jump table's reads (`jtdOk`), the call sites' targets as a trie (`tgtT`). -/
 noncomputable def codeOkK (Cf : CFun) (E : Mode.Env) (jc : Bool) (C : List (List OffsetInstruction)) : Bool :=
-  Exec.listSeq (matchLens Cf.fn.body) fun ml ↦ Exec.listSeq (dspLens Cf.fn.body) fun dl ↦
+  Exec.listSeq (stmtsFold matchLenS Cf.fn.body []) fun ml ↦ Exec.listSeq (stmtsFold dspLenS Cf.fn.body []) fun dl ↦
     (tgtT Cf.X.sites).seq fun T ↦ codeK Cf E ml dl (jtdT Cf.X T) jc C 0 none
 
 theorem jtdGoJ_of_T {Cf : CFun} {E : Mode.Env} {ml : List (ℕ × ℕ)} {dl : List (V × ℕ × List ℕ × List ℕ)} :
@@ -272,7 +299,7 @@ theorem jtdGoJ_of_T {Cf : CFun} {E : Mode.Env} {ml : List (ℕ × ℕ)} {dl : Li
 theorem codeOkK_spec {Cf : CFun} {E : Mode.Env} {jc : Bool} {C : List (List OffsetInstruction)}
     (h : codeOkK Cf E jc C = true) : tgtOk Cf C.flatten = true ∧ (jc = true → C.flatten.all (jumpCallOk Cf) = true) ∧
       jtdOk Cf E C.flatten = true := by
-  rw [codeOkK, Exec.listSeq_eq, Exec.listSeq_eq, Exec.Trie.seq_eq, codeK_eq] at h
+  rw [codeOkK, Exec.listSeq_eq, Exec.listSeq_eq, Exec.Trie.seq_eq, codeK_eq, matchLens_eqK, dspLens_eqK] at h
   obtain ⟨ht, hc, hj⟩ := codeGo_spec h
   refine ⟨by rw [tgtOk, Exec.listSeq_eq]; exact ht, hc, ?_⟩
   rw [jtdOk, Exec.listSeq_eq, Exec.listSeq_eq, jtdGo_eqJ]
