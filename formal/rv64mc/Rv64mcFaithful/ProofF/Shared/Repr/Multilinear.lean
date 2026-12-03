@@ -5,9 +5,7 @@
   image's memory, over `GenF.Layouts`' offsets, and what an allocating callee asks of its pointer arguments.
 
   * `PlacementAtH`: a `Placement` (`variables`, `index`) as `Model.PlacementRust`.
-  * `RingWeightVecsH`: a `RingWeight`'s two `Vec<E>` (`point`, `coefficients`), owning their buffers. Track T owns
-    `RingWeightAtH` (`Repr/Whir.lean`, not written yet); this is the shape it must agree with, so that
-    `StackWeightAtH` can be stated now.
+  * `RingWeightOwnsH`: a `RingWeight` owning its two buffers, over track T's `RingWeightAtH` (pending its commit).
   * `StackWeightAtH`: a `StackWeight` as `Model.StackWeightRust`, niche-encoded: `Eq(point)` and `Ring(w)` carry the
     tag words `StackWeight.Eq.tag`, `StackWeight.Ring.tag`; `PlacedRing(pl, w)` is untagged, its `RingWeight` at
     `PlacedRing.f1` (the tag word is the point's capacity, outside the niche) and its `Placement` at `PlacedRing.f0`.
@@ -25,6 +23,7 @@ import Rv64mc.Model.Whir
 import Rv64mc.Heap.Frame
 import Rv64mc.EndStatement
 import Rv64mcFaithful.ProofF.Shared.Repr.Vec
+import Rv64mcFaithful.ProofF.Shared.Repr.PendingRingWeight
 
 namespace Rv64mc.ProofF.Shared
 
@@ -36,12 +35,11 @@ def PlacementAtH (M : MachineState) (a : Word) (pl : Model.PlacementRust) : Prop
     M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Placement.variables) = BitVec.ofNat 64 pl.variableCount ∧
     M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Placement.index) = pl.index
 
-/-- **A `RingWeight` at `a` is `w`, owning `bs`**: its `point` and `coefficients` as `Vec<E>` (`EVecAtH`), the
-point's blocks first. -/
-def RingWeightVecsH (M : MachineState) (a : Word) (w : Model.RingWeightRust) (bs : List Hole) : Prop :=
+/-- **A `RingWeight` at `a` is `w`, owning `bs`**: track T's `RingWeightAtH` (`Repr/PendingRingWeight.lean`) of
+its `point` and `coefficients`, the point's blocks first. -/
+def RingWeightOwnsH (M : MachineState) (a : Word) (w : Model.RingWeightRust) (bs : List Hole) : Prop :=
   ∃ bp bc, bs = bp ++ bc ∧
-    EVecAtH M (a + BitVec.ofNat 64 GenF.Layouts.RingWeight.point) (w.point.map Model.limbs) bp ∧
-    EVecAtH M (a + BitVec.ofNat 64 GenF.Layouts.RingWeight.coefficients) (w.coefficients.map Model.limbs) bc
+    Pending.RingWeightAtH M a (w.point.map Model.limbs) (w.coefficients.map Model.limbs) bp bc
 
 /-- **A `StackWeight` at `a` is `sw`, owning `bs`** (`GenF.Layouts.StackWeight`, niche-encoded). -/
 def StackWeightAtH (M : MachineState) (a : Word) : Model.StackWeightRust → List Hole → Prop
@@ -52,13 +50,13 @@ def StackWeightAtH (M : MachineState) (a : Word) : Model.StackWeightRust → Lis
   | .ring w, bs =>
       M.getMem (a + BitVec.ofNat 64 GenF.Layouts.StackWeight.tagOffset) =
           BitVec.ofNat 64 GenF.Layouts.StackWeight.Ring.tag ∧
-        RingWeightVecsH M (a + BitVec.ofNat 64 GenF.Layouts.StackWeight.Ring.f0) w bs
+        RingWeightOwnsH M (a + BitVec.ofNat 64 GenF.Layouts.StackWeight.Ring.f0) w bs
   | .placedRing pl w, bs =>
       GenF.Layouts.StackWeight.nicheVariants ≤
           (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.StackWeight.tagOffset) -
             BitVec.ofNat 64 GenF.Layouts.StackWeight.nicheStart).toNat ∧
         PlacementAtH M (a + BitVec.ofNat 64 GenF.Layouts.StackWeight.PlacedRing.f0) pl ∧
-        RingWeightVecsH M (a + BitVec.ofNat 64 GenF.Layouts.StackWeight.PlacedRing.f1) w bs
+        RingWeightOwnsH M (a + BitVec.ofNat 64 GenF.Layouts.StackWeight.PlacedRing.f1) w bs
 
 /-- **A `Vec<(StackWeight, E)>` at `a` holding `cs`, owning `bs`**: its buffer, then each claim's weight's blocks. -/
 def StackClaimsAtH (M : MachineState) (a : Word) (cs : List (Model.StackWeightRust × E)) (bs : List Hole) : Prop :=

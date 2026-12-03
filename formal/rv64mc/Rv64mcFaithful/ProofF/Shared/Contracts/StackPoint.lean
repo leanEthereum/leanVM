@@ -10,7 +10,9 @@
   for `d > 0`), the selector point's `d` bits of `index >> variables` as `E`s, then `[point, selector].concat()` into
   the `sret` slot (`ConcatSliceEC`), then the selector's buffer freed. The Rust panics where `variables` exceeds
   `stack_log` (the wrapped length overflows), where `Model.PlacementRust.stackPoint` truncates the subtraction: the
-  caller excludes it (`variableCount ≤ stackLog`).
+  caller excludes it (`variableCount ≤ stackLog`). `16 d ≤ 2^63 - 1` and `16 (n + d) ≤ 2^63 - 1`, which keep both
+  `capacity_overflow`s off the returning path, hold only at the image's allocator: a larger request has no `Room`
+  there, so the stop it takes is the contract's stop without `Room`.
 
   ## Main definitions
 

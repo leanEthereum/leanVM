@@ -82,3 +82,88 @@ Fix: before the second round, add the `Pre` and stop mutations, the unit states 
 1. `MultilinearEvalEPre`: add the slot/table and slot/point apartness conjuncts (C1), in Lean and in `field_f3.py`, with the unit negative control; second review round for that statement.
 2. Fuzz obligations of M1 for all five contracts.
 3. Notify tracks B, K, L, W of `StackOffsetsPre`'s fifth conjunct and of the coming change to `MultilinearEvalEPre` (M2).
+
+# Round 2 (on `f671125ee2`)
+
+Read-only as before; this section is uncommitted. Built `Shared.Contracts.Multilinear`, `Shared.Contracts.Field`, `Shared.Lemmas.MultilinearArgs`, `Shared.Contracts.StackPoint`, `Drop.DropGlueVecStackClaimsDefs`: rc 0. Re-ran `f3_states.py unit` and `stops` (rc 0, the committed summaries reproduce); read the committed random and mutation logs; did not re-run the 17,500-state random mode or capture. Reviewer's own states for the two drafts: `r2.py`, `r2.log` in the same scratch directory as round 1 (not durable; results below).
+
+**Verdicts: (1) C1 fits. (2) M1 fits, two small gaps noted. (3) Minors 1 to 6 fit; 7 deferred. (4) `StackPointC` and `StackClaimsDropC` fit as statements; each owes fuzz evidence before it is frozen.**
+
+## (1) C1: `MultilinearEvalEPre`: fits
+
+- The two conjuncts (`Shared/Contracts/Multilinear.lean:254-257`) are the ones proposed: each slice apart from the 24-byte slot, only in the nonempty case. With them the post's two `ESliceH … m'` follow from `KeptH` (off the callee's stack, the allocator's static and the free heap) and from the frame missing `SlotOut`; nothing else is written.
+- All four call sites meet them: `run_capture_f3_9908.log` has the four sites (`VerifyStackedOpening` `800074f0`, `VerifyBusBalance` `8001af28` and `8001afe0`, `VerifyKeccak` `800231e8`), 550 calls, each "slot caller stack, mle heap block, point heap block", `Pre fails 0`.
+- The Python mirrors them (`field_f3.py`, `MultilinearEvalEC.pre`: `slot overlaps the table`, `slot overlaps the point`, on `a2 ≠ 0` and `a4 ≠ 0`).
+- Counterexamples A, B, C and the one-block variant are unit states with expected verdict "fails" and are rejected (`f3_states.py unit`, first four lines); the apart control holds. Under `f3-mle-noapart` three of them are unsound again, so the conjuncts are what excludes them.
+
+## (2) M1: fits
+
+What was asked, and what is there:
+
+| asked | delivered | verdict |
+| --- | --- | --- |
+| a `Pre` mutation | five (`f3-so-noapart`, `f3-eqk-noapart`, `f3-mle-noapart`, `f3-eqa-nov`, `f3-pow-hole`), one per contract, each with unsound states in its log (2, 1, 3, 1, 1) | fits |
+| a stop mutation, states reaching the exact stop | `stops`: 26 states, 9 halts, `stop_exact` evaluated with `Room` at the state's `τ`; every function has a return at exactly `room = P + 16` (the tight side) and a halt below; mid-run failures for `eq_kernel` and `multilinear_eval`. `f3-stop-P`: 5 unsound | fits, gap a |
+| unvisited paths | `Err` exits (three shapes, and with no room), empty inputs with dangling and unaligned pointers, `d = 0`, masked shifts, both excluded panics, `capacity_overflow` | fits |
+| adversarial placement | `random`: slot and slices from the caller's stack and three blocks in use in 512-byte windows, rarely the callee's stack, the hole, unaligned; at least 2,271 `Pre`-holding states per contract, frame and `hi ≤ τ + D` checked on every return; its mutation run finds 15 unsound states in 1,500 | fits |
+| Python line per Lean conjunct | the defence's table | fits: checked row by row against `StackOffsetsPre`, `PowersPre`, `EqAbovePre`, `EqKernelPre`, `MultilinearEvalEPre`; the conjuncts not listed (`len = |xs|`, element bounds, `ptr + size < 2^64`) hold by construction of the lists from memory or follow from the window |
+
+Gaps (minor, no statement at stake):
+
+- a. `f3-stop-P` is caught at 5 of the 9 stops, not at "every no-`Room` stop" as the defence says, and at none of `powers`' or `eq_above`'s (their one halt has `room = 32`, where even a quarter of the peak has no `Room`). Add one state each with `P/4 + 16 ≤ room < P`, so that the mutation shows those two stop checks are live.
+- b. The unit mutation logs (`…_9902`) have 38 states, from before the six `stack_point` states were added; harmless.
+
+## (3) Minors
+
+1. Fits: `status.md`'s note lists the three excluded panics and who owes each.
+2. Fits: the four rows name the contracts and say `fuzzed`.
+3. Mostly: header rewritten with the commit list; it still gives no head hash ("in the coordinator's message"). Section 1b's "caught at every no-`Room` stop" is drift (gap a).
+4. Fits. 5. Fits (both module docstrings).
+6. Fits: `KeptH.of_stack`, `KeptH.mono`, `SlotH.mono` (`Shared/Lemmas/MultilinearArgs.lean:41-70`) are true, in the shape callers need (more blocks protected, a lower `sp`), pinned at `[propext, Quot.sound]`; the module builds.
+7. Deferred (`GenF` is generated): the tuple offset in `StackOffsetsPost` stays read from the code; recheck on any regenerated image.
+
+M2 (other tracks' copies) is with the coordinator; nothing to check here.
+
+## (4) First round: the two drafts
+
+### `StackPointC` (`Shared/Contracts/StackPoint.lean`): fits
+
+Checked against the code (`800110d0`, 95 instructions) and `Model.PlacementRust.stackPoint`:
+
+- ABI as stated (`a0` sret, `a1` `&Placement`, `(a2, a3)` the point, `a4` `stack_log`). Both placement words are loaded before any call or store outside the frame.
+- `d = a4 - variables` wraps; `Pre`'s `variableCount ≤ stackLog` makes it the Model's truncated subtraction. `index >> variables` and the bit shifts are masked, as the Model's `% 64`.
+- The selector loop tests at the bottom but is guarded (`bnez s2`); `d = 0` allocates nothing and passes the dangling `8` with length 0.
+- `concat` is called on the two slices in the callee's frame. Its `Pre` (`ConcatSliceEC`) follows from `StackPointPre`: the point's `ESliceH` (monotone in `sp`), its `OffFree` from `KeptH`, its apartness from the slot from the last conjunct; the selector is a fresh block; `SretOk` from `SlotH`. `16 (n + d) ≤ 2^63 - 1` needs the heap's end below `2^63`, so at the image only, as for the other contracts (already in the module docstring of `Multilinear.lean`; say it here too).
+- Peak and drift `allocP (16 d) + allocP (16 (n + d))`: the selector is live across `concat` and freed after, so the result's block may end that far above `τ`. Exact at `d = 0` and at `n + d = 0`.
+- The slot is apart from the placement and from a nonempty point, both restated in the post (the slot-apartness rule); an empty point's pointer is unconstrained; the placement is aligned, `ReadOk` and `KeptH`.
+- Two-sided: the Model is total; the one Rust-only panic is excluded in `Pre` and listed as owed by `walk` in `status.md`.
+- The call site (`extend_desugared`, 1,755 calls, the empty-point case included) meets `Pre`: slot and placement in the caller's stack, apart, the point in a heap block.
+
+Reviewer's states (`r2.log`, the contract's own `pre`/`post`/`stop`): 4,000 random states with the slot, the placement and the point drawn from the caller's stack and three blocks in use so that they overlap, `variables` and `d` at and above 64, the excluded panic: `Pre` held at 2,532, 0 unsound. 15 no-`Room` states: 7 halts, all without `Room` (the selector's allocation, `concat`'s, and `capacity_overflow` at `d = 2^59` and above), returns at exactly `room = P + 16`: 0 unsound.
+
+Owed before freezing (evidence, not the statement): commit a random-state mode and stop states for it, and a `Pre` mutation (drop the slot/placement apartness or `variables ≤ stack_log`); today its mutations touch only the reference and the peak.
+
+### `StackClaimsDropC` (`Drop/DropGlueVecStackClaimsDefs.lean`): fits
+
+Checked against the code (`80001ae8`, 102 instructions) and `StackClaimsAtH`/`StackWeightAtH`:
+
+- The variant test: tag word negative and `tag ^ 2^63 = 0` is `Eq` (buffer `cap` at 8, `ptr` at 16); `= 1` is `Ring` (point at 8/16, coefficients at 32/40); anything else, nonnegative included, is `PlacedRing` (point at 0/8, coefficients at 24/32). This is `StackWeightAtH` with `GenF.Layouts.StackWeight` and `RingWeight` exactly; a `PlacedRing` whose point has capacity 0 has tag word 0 and takes the right arm.
+- Every free is guarded by `cap ≠ 0`, of `16 cap` bytes (`80 cap` for the outer buffer), which is `BufH`'s block. The element loop is guarded by `len = 0`; the outer capacity is re-read from the header after the inner frees, and `HdrAtN` keeps the header out of `bs`.
+- The consume rules: `bs.Nodup`, `bs ⊆ own`, `DropPost` (exactly `bs` gone, none left), `P = D = 0`, no stop; `toC` is proved. Same shape as the proved `VecPairsDropC`.
+- Both `walk` sites meet `Pre` (13 calls); `drops-own-short` is caught.
+
+Reviewer's states (`r2.log`): five unit heaps (empty with capacity 0; capacity 4 and length 0; an `Eq` of capacity 0; nine claims covering every variant with zero and nonzero capacities, `PlacedRing` with point capacity 0 included; the header inside a block in use). In each the run returns, the allocator ends with the one expected hole and `used` back to its entry value less the freed blocks, and the header is unchanged.
+
+Notes:
+
+- `RingWeightVecsH` is F's stand-in for track T's `RingWeightAtH`, which no branch has yet. `StackClaimsAtH` must be the predicate `walk`, `ring_switch`'s result and T's `drop<RingWeight>` use; reconcile at the merge (block order point then coefficients) before proofs on both sides depend on different ones.
+- Owed before freezing: unit states like the five above and a random-state mode, committed (the defence already lists the random mode).
+
+## Round 2 verdict per item
+
+1. C1: fits.
+2. M1: fits; add the two stop states of gap a and correct the defence's sentence.
+3. Minors 1, 2, 4, 5, 6: fit. Minor 3: add the head hash. Minor 7: deferred, noted.
+4. `StackPointC`: fits as a statement; before freezing, commit its random mode, stop states and a `Pre` mutation. `StackClaimsDropC`: fits as a statement; before freezing, commit unit states and a random mode, and reconcile `RingWeightVecsH` with track T.
+
+**F3's five frozen statements now fit.**

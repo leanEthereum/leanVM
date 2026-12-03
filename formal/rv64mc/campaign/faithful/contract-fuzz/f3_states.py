@@ -1,5 +1,6 @@
 # Constructed states for track F's five F3/F4 contracts (`contracts/field_f3.py`, mirrors of
-# `Shared/Contracts/Multilinear.lean` and `Field.lean`), for the paths and placements the fixtures never reach (review
+# `Shared/Contracts/Multilinear.lean` and `Field.lean`) and its drafts `StackPointC`, `StackClaimsDropC`
+# (`contracts/field_f3b.py`; the drop's post is `DropPost`: each owned block inside a hole, every other one outside), for the paths and placements the fixtures never reach (review
 # of F3's statements, M1). Each state runs the image's function on `emu_fast` (windows on) and checks the contract's
 # own Python `pre`, then, where `pre` holds, its `post` on a return (with the frame: no word of the caller's stack
 # region or of the blocks in use changed outside the slot `Out`, and the allocator's `hi` at most `tau + D` for `alloc`,
@@ -19,6 +20,7 @@ sys.path.insert(0, HERE)
 import emu, emu_fast
 from contracts import common
 from contracts.common import BOT, TOP, ALLOC
+from llff import align_size
 args = sys.argv[4:]
 N = SEED = 0
 if MODE == 'random':
@@ -29,10 +31,12 @@ from contracts import field_f3, field_f3b
 SELF = ALLOC + 8
 SP = 0xbfff0000; RET = 0x80000000
 STK = 0x2000                 # the caller's stack region checked by the frame
-ADDR = dict(mle=0x80002404, eqa=0x8001124c, so=0x800133bc, eqk=0x80013960, pow=0x800204a4, sp=0x800110d0)
+ADDR = dict(mle=0x80002404, eqa=0x8001124c, so=0x800133bc, eqk=0x80013960, pow=0x800204a4, sp=0x800110d0,
+            scd=0x80001ae8, ext=0x800011b0)
 CON = dict(mle=field_f3.MultilinearEvalEC(), eqa=field_f3.EqAboveC(), so=field_f3.StackOffsetsC(),
-           eqk=field_f3.EqKernelC(), pow=field_f3.PowersC(), sp=field_f3b.StackPointC())
-OUT = dict(mle=24, eqa=0, so=32, eqk=24, pow=24, sp=24)
+           eqk=field_f3.EqKernelC(), pow=field_f3.PowersC(), sp=field_f3b.StackPointC(),
+           scd=field_f3b.StackClaimsDropC(), ext=field_f3b.ExtendClaimsC())
+OUT = dict(mle=24, eqa=0, so=32, eqk=24, pow=24, sp=24, scd=0, ext=24)
 E = emu_fast.FastEmu(ELF)
 E.windows = True
 E.code_lo, E.code_hi = 0x80000000, 0x80040000
@@ -41,6 +45,7 @@ E.code_lo, E.code_hi = 0x80000000, 0x80040000
 class Blocks:
     def __init__(self, bs):
         self.bs = bs
+        self.live = {b: (s, 0) for b, s in bs}
 
     def block_at(self, a):
         for b, s in self.bs:
@@ -74,6 +79,106 @@ def hi_now():
     return hs[-1][0] if hs and hs[-1][0] + hs[-1][1] == TOP else TOP
 
 
+def holes():
+    hs, p = [], E.peek(SELF + 8)
+    while p and len(hs) < 100000:
+        hs.append((p, E.peek(p)))
+        p = E.peek(p + 8)
+    return hs
+
+
+def drop_post(blocks, own):
+    """`DropPost`: every block of `own` inside a hole, every other block in use outside all holes."""
+    hs = holes()
+    for b, sz in blocks:
+        inside = any(h <= b and b + sz <= h + n for h, n in hs)
+        meet = any(b < h + n and h < b + sz for h, n in hs)
+        if (b, sz) in own and not inside:
+            return 'owned block %x+%d not freed' % (b, sz)
+        if (b, sz) not in own and meet:
+            return 'block %x+%d freed but not owned' % (b, sz)
+    return None
+
+
+def claims_heap(ws, cap=None, extra=(0x100,), hdr=None):
+    """A `Vec<(StackWeight, E)>` of the weights `ws` (each `('eq', n)`, `('ring', np, nc)` or
+    `('placed', np, nc, variables, index)`, a `Vec<E>`'s capacity `n` with length `n`), its outer buffer of capacity
+    `cap` (default `len(ws)`), laid out from `BOT` in allocation order, then the blocks of sizes `extra` the drop does
+    not own. Returns the blocks, `tau` and the header's address: `hdr` (default the caller's stack at `SP + 64`) or
+    `('in', k, off)`, offset `off` inside block `k`."""
+    cap = len(ws) if cap is None else cap
+    lay, nxt = [], [BOT]
+    def blk(n):
+        if n == 0:
+            return 8
+        b = nxt[0]; lay.append((b, align_size(n))); nxt[0] += align_size(n)
+        return b
+    buf = blk(80 * cap)
+    vecs = []
+    for w in ws:
+        caps = [w[1]] if w[0] == 'eq' else [w[1], w[2]]
+        vecs.append([(c_, blk(16 * c_)) for c_ in caps])
+    for n in extra:
+        blk(n)
+    bl, tau = heap(lay)
+    def put_vec(a, c_, p):
+        E.poke(a, c_); E.poke(a + 8, p); E.poke(a + 16, c_)
+        put_e(p, [(k, k + 1) for k in range(c_)] if c_ else [])
+    for k, (w, vs) in enumerate(zip(ws, vecs)):
+        e = buf + 80 * k
+        if w[0] == 'eq':
+            E.poke(e, 1 << 63); put_vec(e + 8, *vs[0])
+        elif w[0] == 'ring':
+            E.poke(e, (1 << 63) + 1); put_vec(e + 8, *vs[0]); put_vec(e + 32, *vs[1])
+        else:
+            put_vec(e, *vs[0]); put_vec(e + 24, *vs[1]); E.poke(e + 48, w[3]); E.poke(e + 56, w[4])
+        E.poke(e + 64, 0x1111 * (k + 1)); E.poke(e + 72, 0x2222 * (k + 1))
+    a = SP + 64 if hdr is None else lay[hdr[1] if hdr[1] >= 0 else len(lay) + hdr[1]][0] + hdr[2]
+    E.poke(a, cap); E.poke(a + 8, buf if cap else 8); E.poke(a + 16, len(ws))
+    return bl, tau, a
+
+
+def ext_heap(old, claims, pls, slog, extra_cap=0, room=None, arr=None, hdr=None):
+    """`extend_desugared`'s arguments: `self` at `SP + 64` holding `old` `Eq` claims (their point lengths), capacity
+    `len(old) + extra_cap`; the iterator at `SP + 128`; the layout at `SP + 256` (placements `pls`, each `None` or
+    `(variables, index)`, `stack_log` `slog`); the column claims `claims` (each `(column, point length)`) at `arr`
+    (default `SP + 512`). Blocks from `BOT`: `self`'s buffer and points (owned), the claims' points and the placements'
+    buffer (not owned), then, with `room`, a filler block leaving the heap's last `room` bytes as its only hole."""
+    lay, nxt = [], [BOT]
+    def blk(n):
+        if n == 0:
+            return 8
+        b = nxt[0]; lay.append((b, align_size(n))); nxt[0] += align_size(n)
+        return b
+    cap = len(old) + extra_cap
+    buf = blk(80 * cap)
+    opts = [blk(16 * n) for n in old]
+    cpts = [blk(16 * n) for _, n in claims]
+    pbuf = blk(24 * len(pls))
+    if room is not None:
+        blk(TOP - room - nxt[0])
+    bl, tau = heap(lay)
+    a, it, lp = SP + 64 if hdr is None else hdr, SP + 128, SP + 256
+    arr = SP + 512 if arr is None else arr
+    E.poke(a, cap); E.poke(a + 8, buf if cap else 8); E.poke(a + 16, len(old))
+    for k, (n, p) in enumerate(zip(old, opts)):
+        e = buf + 80 * k
+        E.poke(e, 1 << 63); E.poke(e + 8, n); E.poke(e + 16, p); E.poke(e + 24, n); put_e(p, [(k, 7)] * n)
+        E.poke(e + 72, k); E.poke(e + 80 - 16, 0x99)
+    for k, ((col, n), p) in enumerate(zip(claims, cpts)):
+        e = arr + 48 * k
+        E.poke(e, n); E.poke(e + 8, p); E.poke(e + 16, n); E.poke(e + 24, col); E.poke(e + 32, 0x1000 + k)
+        E.poke(e + 40, 0x2000 + k); put_e(p, [(3 * j + k, j) for j in range(n)])
+    for k in range(192 // 8):
+        E.poke(lp + 8 * k, 0)
+    E.poke(lp + 0x60, len(pls)); E.poke(lp + 0x68, pbuf if pls else 8); E.poke(lp + 0x70, len(pls)); E.poke(lp + 0xa8, slog)
+    for k, pl in enumerate(pls):
+        E.poke(pbuf + 24 * k, 0 if pl is None else 1)
+        E.poke(pbuf + 24 * k + 8, 0 if pl is None else pl[0]); E.poke(pbuf + 24 * k + 16, 0 if pl is None else pl[1])
+    E.poke(it, arr); E.poke(it + 8, arr + 48 * len(claims)); E.poke(it + 16, lp)
+    return bl, tau, {10: a, 11: it}
+
+
 def put_e(p, es):
     for k, (a, b) in enumerate(es):
         E.poke(p + 16 * k, a); E.poke(p + 16 * k + 8, b)
@@ -100,8 +205,9 @@ def go(label, f, regs, blocks, tau, want_pre=None, quiet=False):
         return
     stats['pre held'] += 1
     c.data = C.snap(c) if hasattr(C, 'snap') else None
+    own = C.own(c)
     lo_w = [(a, E.peek(a)) for a in range(SP, SP + STK, 8)] + \
-        [(a, E.peek(a)) for b, s in blocks for a in range(b, b + s, 8)]
+        [(a, E.peek(a)) for b, s in blocks if (b, s) not in own for a in range(b, b + s, 8)]
     E.steps = 0
     try:
         E.run(ADDR[f], RET, 50000000)
@@ -113,6 +219,8 @@ def go(label, f, regs, blocks, tau, want_pre=None, quiet=False):
                 if E.peek(a) != w and not (regs[10] <= a < regs[10] + n0):
                     bad = 'frame: word %x changed' % a
                     break
+        if bad is None and C.shape == 'consume':
+            bad = drop_post(blocks, own)
         if bad is None:
             lim = tau + (C.D(c) if C.shape == 'alloc' else 0)
             if hi_now() > lim:
@@ -199,6 +307,47 @@ def unit():
                                         ('sp slot = placement (excluded)', 1, 2, 4, False, slot, slot + 128)):
         bl, tau = heap(); put_e(p, pt(n)); E.poke(q, v); E.poke(q + 8, 0xdeadbeefcafef00d)
         go(label, 'sp', {10: slot, 11: q, 12: p, 13: n, 14: s_}, bl, tau, want)
+    # drop<Vec<(StackWeight, E)>> (drafted `StackClaimsDropC`): every weight, empty vectors, spare capacity, the header
+    # on the stack or inside a block it does not own, and the excluded headers
+    for label, ws, cap, hdr, want in (
+            ('scd empty, cap 0', [], 0, None, True), ('scd empty, cap 3', [], 3, None, True),
+            ('scd one Eq', [('eq', 3)], None, None, True), ('scd Eq with an empty point', [('eq', 0)], None, None, True),
+            ('scd Ring', [('ring', 2, 4)], None, None, True), ('scd Ring, both empty', [('ring', 0, 0)], None, None, True),
+            ('scd PlacedRing', [('placed', 3, 1, 5, 9)], None, None, True),
+            ('scd PlacedRing, empty point', [('placed', 0, 2, 1, 1)], None, None, True),
+            ('scd all three, spare capacity', [('eq', 1), ('ring', 1, 2), ('placed', 2, 2, 0, 0), ('eq', 5)], 7, None,
+             True),
+            ('scd header inside a block not owned', [('eq', 2), ('ring', 1, 1)], None, ('in', -1, 16), True),
+            ('scd header inside its own buffer (excluded)', [('eq', 2)], 4, ('in', 0, 80 * 2), False),
+            ('scd header inside a point buffer (excluded)', [('eq', 4)], None, ('in', 1, 8), False)):
+        bl, tau, a = claims_heap(ws, cap, hdr=hdr)
+        go(label, 'scd', {10: a}, bl, tau, want)
+    bl, tau, a = claims_heap([('eq', 2)]); E.poke(a + 16, 2)
+    go('scd len > cap (excluded)', 'scd', {10: a}, bl, tau, False)
+    bl, tau, a = claims_heap([('eq', 2)]); E.poke(a, 4)
+    go('scd outer block of another size (excluded)', 'scd', {10: a}, bl, tau, False)
+
+
+    # extend_desugared (drafted `ExtendClaimsC`): skipped `None` placements, regrowth from 0 and from full, d = 0, the
+    # `Fail` stops (a column past the placements, first or after pushes) and the excluded states
+    P3 = [(2, 5), None, (4, 1)]
+    for label, old, claims, pls, slog, extra, want in (
+            ('ext nothing', [], [], [], 6, 0, True),
+            ('ext two pushes from capacity 0', [], [(0, 3), (2, 1)], P3, 6, 0, True),
+            ('ext None skipped', [], [(1, 2), (1, 0)], P3, 6, 0, True),
+            ('ext full, regrows', [1, 2, 0, 1], [(0, 2), (2, 2), (0, 0)], P3, 6, 0, True),
+            ('ext room left', [1], [(0, 2)], P3, 6, 3, True),
+            ('ext d = 0', [], [(2, 4)], P3, 4, 0, True),
+            ('ext column past placements (Fail)', [], [(3, 1)], P3, 6, 0, True),
+            ('ext Fail after a push', [2], [(0, 1), (2, 1), (7, 2)], P3, 6, 0, True),
+            ('ext empty placements, Fail', [], [(0, 1)], [], 6, 0, True),
+            ('ext variables above stack_log (excluded)', [], [(2, 1)], P3, 3, 0, False)):
+        bl, tau, regs = ext_heap(old, claims, pls, slog, extra)
+        go(label, 'ext', regs, bl, tau, want)
+    bl, tau, regs = ext_heap([], [(0, 1), (0, 1)], P3, 6, 0, arr=SP + 64 - 48)
+    go('ext self header inside the claims (excluded)', 'ext', regs, bl, tau, False)
+    bl, tau, regs = ext_heap([], [(0, 1)], P3, 6, 0, hdr=SP + 256 + 24)
+    go('ext self header inside the layout (excluded)', 'ext', regs, bl, tau, False)
 
 
 def stops():
@@ -220,11 +369,31 @@ def stops():
         for k in range(n):
             E.poke(slot + 64 + 8 * k, k)
         go('so room %d n %d' % (room, n), 'so', {10: slot, 11: slot + 64, 12: n}, [], tau)
-    for room, n in ((32, 8), (128, 8), (144, 8), (32, 0)):
+    for room, n in ((32, 8), (64, 8), (128, 8), (144, 8), (512, 64), (32, 0)):
         bl, tau = room_heap(room); go('pow room %d n %d' % (room, n), 'pow', {10: slot, 11: 3, 12: 5, 13: n}, [], tau)
-    for room, v, n in ((32, 0, 8), (128, 0, 8), (144, 0, 8), (16, 4, 4)):
+    for room, v, n in ((32, 0, 8), (64, 0, 8), (128, 0, 8), (144, 0, 8), (512, 0, 64), (16, 4, 4)):
         bl, tau = room_heap(room); E.poke(slot, v); E.poke(slot + 8, 0x55); put_e(slot + 64, pt(n))
         go('eqa room %d d %d' % (room, n - v), 'eqa', {10: slot, 11: slot + 64, 12: n}, [], tau)
+    # stack_point: P = alignSize(16 d) + alignSize(16 (n + d)); rooms below, between and at its two allocations
+    for v, n, s_, rooms in ((2, 3, 6, (16, 48, 64, 80, 112, 160, 176, 192, 208)), (3, 3, 3, (16, 32, 48, 64, 80)),
+                            (0, 0, 0, (16,)), (0, 0, 40, (64, 640, 1280, 1296)), (1, 8, 33, (256, 768, 1152, 1296))):
+        for room in rooms:
+            bl, tau = room_heap(room); put_e(slot + 128, pt(n)); E.poke(slot + 64, v); E.poke(slot + 72, 0x5a5a5a5a5)
+            go('sp room %d v %d n %d stack_log %d' % (room, v, n, s_), 'sp',
+               {10: slot, 11: slot + 64, 12: slot + 128 if n else 8, 13: n, 14: s_}, [], tau)
+
+
+FUNS = ('so', 'pow', 'eqa', 'eqk', 'mle', 'sp', 'scd')
+
+
+def ext_stops():
+    P3 = [(2, 5), None, (4, 1)]
+    for room in (16, 64, 128, 256, 320, 400, 480, 560, 640, 800):
+        bl, tau, regs = ext_heap([], [(0, 3), (2, 1), (1, 1)], P3, 6, room=room)
+        go('ext room %d' % room, 'ext', regs, bl, tau)
+    for room in (16, 64, 320):
+        bl, tau, regs = ext_heap([], [(0, 3), (5, 1)], P3, 6, room=room)
+        go('ext room %d, then Fail' % room, 'ext', regs, bl, tau)
 
 
 def rand_mode():
@@ -246,9 +415,23 @@ def rand_mode():
         return SP + 0x100 + 8 * rng.randrange(64) + 4
     def es(n):
         return [(rng.getrandbits(64), rng.getrandbits(64)) for _ in range(n)]
-    for f in ('so', 'pow', 'eqa', 'eqk', 'mle'):
+    for f in FUNS:
         held0 = stats['pre held']
         for k in range(N):
+            if f == 'scd':
+                kinds = [rng.choice(['eq', 'ring', 'placed']) for _ in range(rng.randrange(0, 5))]
+                ws = [('eq', rng.randrange(0, 4)) if t == 'eq' else ('ring', rng.randrange(0, 3), rng.randrange(0, 3))
+                      if t == 'ring' else ('placed', rng.randrange(0, 3), rng.randrange(0, 3), rng.getrandbits(6),
+                                           rng.getrandbits(64)) for t in kinds]
+                cap = len(ws) + rng.choice([0, 0, 1, 3])
+                r = rng.random()
+                hdr = None if r < 0.5 else ('in', -1, 8 * rng.randrange(0, 30)) if r < 0.8 else \
+                    ('in', rng.randrange(0, 2), 8 * rng.randrange(0, 4)) if r < 0.95 else ('in', -1, 4)
+                bl, tau, a = claims_heap(ws, cap, hdr=hdr if not (hdr and hdr[1] >= 0 and cap == 0) else None)
+                if rng.random() < 0.05:
+                    E.poke(a + 16, cap + 1)
+                go('scd random %d %s cap %d hdr %s' % (k, ws, cap, hdr), f, {10: a}, bl, tau, quiet=True)
+                continue
             bl, tau = heap(blocks)
             if f == 'so':
                 n = rng.choice([0, 1, 1, 2, 3, 4, 6])
@@ -271,6 +454,14 @@ def rand_mode():
                 p = place(16 * n) if n else 8
                 put_e(p, es(min(n, 64)))
                 regs = {10: place(24), 11: p, 12: n}
+            elif f == 'sp':
+                n = rng.randrange(0, 6)
+                s_ = rng.randrange(0, 12) if rng.random() < 0.95 else rng.choice([63, 64, 70])
+                v = rng.randrange(0, s_ + 2)
+                q, p = place(16), (place(16 * n) if n else rng.choice([8, 3]))
+                put_e(p, es(n)) if n else None
+                E.poke(q, v); E.poke(q + 8, rng.getrandbits(64))
+                regs = {10: place(24), 11: q, 12: p, 13: n, 14: s_}
             else:
                 n = rng.randrange(0, 6)
                 t = 1 << n if rng.random() < 0.85 else rng.randrange(0, 9)
@@ -281,7 +472,7 @@ def rand_mode():
         print('%s: %d states, Pre held at %d' % (f, N, stats['pre held'] - held0))
 
 
-{'unit': unit, 'stops': stops, 'random': rand_mode}[MODE]()
+{'unit': unit, 'stops': lambda: (stops(), ext_stops()), 'random': rand_mode}[MODE]()
 print('summary: %s %s, mutations %s: %s' % (MODE, '' if MODE != 'random' else 'N %d seed %d' % (N, SEED),
                                              ','.join(args) or '-', ', '.join('%s %d' % kv for kv in stats.items())))
 sys.exit(1 if stats['unsound'] or stats['pre verdict wrong'] else 0)
