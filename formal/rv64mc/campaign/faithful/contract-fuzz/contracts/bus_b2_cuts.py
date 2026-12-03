@@ -1092,6 +1092,52 @@ def need(s, key, name):
 
 
 
+def evbuf(cap, a):
+    """The buffer of the `Vec<E>` whose header is at `a`."""
+    return ebuf(cap.peek(a + 8), cap.peek(a))
+
+
+POST_STAGES = ['mem', 'fin', 'cl', 'bs', 'bp']
+
+
+def post_own(cap, s, stage, vals):
+    """`postOwn`: the blocks a post-GKR cut names, in the order the parts allocate them: the layouts', the
+    weights', the point's (`sp + 0x2d8`), the tree values' (`vals`: pointer, capacity), then from `fin` on `memory`'s
+    (`sp + 0x2f0`), from `cl` on the claims' (`sp + 0x308`), from `bs` on the sumcheck point's (`sp + 0xb0`), from
+    `bp` on `bytecode_point`'s (`sp + 0x350`)."""
+    sp = s.sp
+    _, bl = layouts_fields(cap, s)
+    own = bl + weights_buf(cap, s) + evbuf(cap, sp + 0x2d8) + ebuf(*vals)
+    n = POST_STAGES.index(stage)
+    if n >= 1:
+        own += evbuf(cap, sp + 0x2f0)
+    if n >= 2:
+        own += RD.claims(cap, sp + 0x308)[1]
+    if n >= 3:
+        own += ebuf(cap.peek(sp + 0xb8), cap.peek(sp + 0xb0))
+    if n >= 4:
+        own += evbuf(cap, sp + 0x350)
+    return own
+
+
+def side_own(cap, s, k0, totals=True):
+    """`sideOwn`: `post_own`'s `bp` blocks, the records' fingerprints of the sides from `k0` on, the forms', the
+    totals'."""
+    sp, p = s.sp, cap.peek
+    own = post_own(cap, s, 'bp', (p(sp + 0x140), p(sp + 0xc0)))
+    for k in range(k0, 3):
+        own += evbuf(cap, sp + 0x3d0 + 80 * k)
+    own += RD.form_vecs(cap, sp + 0x3a8)[1]
+    if totals:
+        own += evbuf(cap, sp + 0x390)
+    return own
+
+
+def vals_c(cap, s):
+    """The tree values' pointer and capacity from label 2293 on (`sp + 0x140`, `sp + 0xc0`)."""
+    return cap.peek(s.sp + 0x140), cap.peek(s.sp + 0xc0)
+
+
 def cut_mem(cap):
     """`Mem` (label 2121): the GKR done and `count != 0` checked; the values at `x23` (capacity `x18`)."""
     s = ctx(cap)
@@ -1104,7 +1150,8 @@ def cut_mem(cap):
         ('point', evec_at(cap, s.sp + 0x2d8, pt) and p(s.sp + 0x2d8) == len(pt)),
         ('point_len', x[12] == len(pt)),
         ('values', x[11] == 3 and buf_live(cap, x[23], 3, x[18]) and es_at(cap, x[23], s.R.tv)),
-        ('count', (p(s.sp + 0xf0), p(s.sp + 0xe8)) == mstep('mem', s.R.count)),
+        ('count', (p(s.sp + 0xf0), p(s.sp + 0xe8)) == mstep('mem', s.R.count))] +
+        heap_fields(cap, s, post_own(cap, s, 'mem', (x[23], x[18])), spent_to(s, 4)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_gkr)), ('model', True)])
 
 
@@ -1117,7 +1164,8 @@ def cut_fin(cap):
     x = cap.x
     return check('Fin', s, fr_fields(cap, s) + head_fields(cap, s) + kept_fields(cap, s, x[18]) +
                  memory_fields(cap, s) + [
-        ('mf', (x[23], x[8]) == mstep('fin', s.R.memory_final)), ('bf', (x[12], x[11]) == tuple(s.R.bytecode_final)),
+        ('mf', (x[23], x[8]) == mstep('fin', s.R.memory_final)), ('bf', (x[12], x[11]) == tuple(s.R.bytecode_final))] +
+        heap_fields(cap, s, post_own(cap, s, 'fin', (cap.peek(s.sp + 0x140), x[18])), spent_to(s, 5)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_bf)), ('model', True)])
 
 
@@ -1163,7 +1211,8 @@ def cut_cl(cap):
         return r
     want = s.R.claims[::-1] if cut_mut('cl') else s.R.claims
     return check('Cl', s, fr_fields(cap, s) + head_fields(cap, s) + kept_fields(cap, s, cap.peek(s.sp + 0xc0)) +
-                 memory_fields(cap, s) + claims_fields(cap, s, want) + fin_fields(cap, s) + [
+                 memory_fields(cap, s) + claims_fields(cap, s, want) + fin_fields(cap, s) +
+                 heap_fields(cap, s, post_own(cap, s, 'cl', vals_c(cap, s)), spent_to(s, 10)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_bf)), ('model', True)])
 
 
@@ -1207,7 +1256,8 @@ def cut_bs(cap):
     return check('Bs', s, fr_fields(cap, s) + head_fields(cap, s, True) + kept_fields(cap, s, p(s.sp + 0xc0)) +
                  memory_fields(cap, s) + claims_fields(cap, s) + fin_fields(cap, s) + share_fields(cap, s) +
                  slot_point_fields(cap, s) + [
-        ('sc_claim', (x[19], x[18]) == mstep('bs', s.R.sc_claim)), ('bv', (x[27], x[25]) == tuple(s.R.bvalue)),
+        ('sc_claim', (x[19], x[18]) == mstep('bs', s.R.sc_claim)), ('bv', (x[27], x[25]) == tuple(s.R.bvalue))] +
+        heap_fields(cap, s, post_own(cap, s, 'bs', vals_c(cap, s)), spent_to(s, 11)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
 
 
@@ -1224,7 +1274,8 @@ def cut_bp(cap):
                  memory_fields(cap, s) + claims_fields(cap, s) + fin_fields(cap, s) + share_fields(cap, s) +
                  slot_point_fields(cap, s) + [
         ('bpoint', evec_at(cap, s.sp + 0x350, bp) and p(s.sp + 0x350) == len(bp)),
-        ('sc_claim', (x[19], x[18]) == tuple(R.sc_claim)), ('bv', (x[27], x[25]) == tuple(R.bvalue)),
+        ('sc_claim', (x[19], x[18]) == tuple(R.sc_claim)), ('bv', (x[27], x[25]) == tuple(R.bvalue))] +
+        heap_fields(cap, s, post_own(cap, s, 'bp', vals_c(cap, s)), spent_to(s, 12)) + [
         ('transcript', tr_at(cap, s, s.ta, R.t_bv)), ('model', True)])
 
 
@@ -1257,7 +1308,8 @@ def cut_chkd(cap):
     R = s.R
     return check('Chkd', s, fr_fields(cap, s) + head_fields(cap, s, True) + kept_fields(cap, s, p(s.sp + 0xc0)) +
                  memory_fields(cap, s) + claims_fields(cap, s) + fin_fields(cap, s) + share_fields(cap, s) +
-                 slot_point_fields(cap, s) + bpoint_fields(cap, s) + [
+                 slot_point_fields(cap, s) + bpoint_fields(cap, s) +
+                 heap_fields(cap, s, post_own(cap, s, 'bp', vals_c(cap, s)), spent_to(s, 14)) + [
         ('transcript', tr_at(cap, s, s.ta, R.t_bv)), ('model', True)])
 
 
@@ -1403,7 +1455,8 @@ def cut_sinv(cap):
     fc = fc_side(s, k)
     return check('SInv', s, fr_fields(cap, s) + side_fields(cap, s) + [
         ('side', cap.x[24] == k + (1 if cut_mut('sinv') else 0))] + records_fields(cap, s, k) +
-        rest_fields(cap, s) + forms_fields(cap, s, forms, fc[1]) + totals_fields(cap, s, k) + [
+        rest_fields(cap, s) + forms_fields(cap, s, forms, fc[1]) + totals_fields(cap, s, k) +
+        heap_fields(cap, s, side_own(cap, s, k), spent_to(s, 17 + k)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
 
 
@@ -1645,7 +1698,8 @@ def cut_sout(cap):
     tot = s.R.totals if not cut_mut('sout') else s.R.totals[::-1]
     return check('SOut', s, fr_fields(cap, s) + side_fields(cap, s) + [('side', x[24] == 3)] + rest_fields(cap, s) +
                  forms_fields(cap, s, s.R.forms, fc[1]) + [
-        ('totals', evec_at(cap, s.sp + 0x390, tot) and cap.peek(s.sp + 0x390) == 4),
+        ('totals', evec_at(cap, s.sp + 0x390, tot) and cap.peek(s.sp + 0x390) == 4)] +
+        heap_fields(cap, s, side_own(cap, s, 3), spent_to(s, 20)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
 
 
