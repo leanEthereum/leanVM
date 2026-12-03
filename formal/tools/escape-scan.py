@@ -82,6 +82,9 @@ ALLOWED = {
     ("formal/lean_sphincs/FORS/Axioms.lean", "run_cmd"),
     # `data%`: elaborates a slice of its own literal as a term.
     ("formal/lean_vm/LeanVM/Guest/DataLit.lean", "runParserCategory"),
+    # `data%` also adds its definition, through the kernel (`addDecl`), and marks it noncomputable.
+    ("formal/lean_vm/LeanVM/Guest/DataLit.lean", "addDecl"),
+    ("formal/lean_vm/LeanVM/Guest/DataLit.lean", "modifyEnv"),
     # Firewalls: fail the build when a module's imports reach a forbidden module.
     ("formal/lean_vm/LeanVM/Guest/B1/FnFirewall.lean", "#eval"),
     ("formal/lean_vm/LeanVM/Guest/B2C/CertFirewall.lean", "#eval"),
@@ -95,6 +98,7 @@ ALLOWED = {
     ("formal/lean_vm/LeanVM/Guest/KernelCopy.lean", "addDecl"),
     ("formal/lean_vm/LeanVM/Guest/KernelLit.lean", "addDecl"),
     ("formal/lean_vm/LeanVM/Guest/KernelRfl.lean", "withOptions"),
+    ("formal/lean_vm/LeanVM/KernelRfl.lean", "withOptions"),
     ("formal/lean_vm/LeanVM/Guest/OffsetOf.lean", "addDecl"),
     ("formal/lean_vm/LeanVM/Guest/VcTactic.lean", "withOptions"),
     ("formal/lean_vm/LeanVM/Prover/Fast/Copy.lean", "addDecl"),
@@ -112,6 +116,7 @@ ALLOWED = {
     ("formal/lean_vm/tests/LeanVMTests/Guest/DiscreteLog.lean", "#eval"),
     ("formal/lean_vm/tests/LeanVMTests/Guest/Expand.lean", "#eval"),
     ("formal/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "run_meta"),
+    ("formal/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "#eval"),
 }
 
 RAW = re.compile(r'r(#*)"')
