@@ -72,23 +72,25 @@ theorem lName_sel_ne {j : ℕ} (hj : j < 4) : lName selPartialNibbleS j ≠
     fn_idx% «shared_selector_tables_loop0» := by
   interval_cases j <;> decide
 
-variable {fs : FnId → ℕ}
+/-- The calls of `shared_selector_tables`' walk at a length `g^n`: `shared_selector_tables_loop0`,
+entered when `s8#1 ≠ 0`, then the partial nibble `sel_partial_nibble__L{n % 4}`. -/
+def ssCalls (σ : Val) (n : ℕ) : List Call :=
+  [⟨fn_idx% «shared_selector_tables_loop0», [.n (val% «shared_selector_tables» "s8#2"), .n (val% «shared_selector_tables» "q_g@4"), .n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"),
+    .n (val% «shared_selector_tables» "g_tab"), .n (val% «shared_selector_tables» "gsq_hi")], [],
+    decide (σ (.n (val% «shared_selector_tables» "s8#1")) ≠ 0)⟩,
+  ⟨lName selPartialNibbleS (n % 4), [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")], [.n (val% «shared_selector_tables» "done")], true⟩]
 
-/-- **`shared_selector_tables` is within its words.** -/
-theorem ss_totalLeOn (K9 Ksp : ℕ)
-    (h9 : TotalLeOn coreProgram fs fn_idx% «shared_selector_tables_loop0» LoopPre
-      (fun a ↦ logG (a.getD 1 0) * K9 + fs fn_idx% «shared_selector_tables_loop0»))
-    (hsp : ∀ j < 4, TotalLe coreProgram fs (lName selPartialNibbleS j) (fun _ ↦ Ksp))
-    (htk : fs (tailKey fn_idx% «shared_selector_tables_loop0») ≤ fs fn_idx% «shared_selector_tables_loop0») :
-    TotalLeOn coreProgram fs fn_idx% «shared_selector_tables» (fun a ↦ ∃ n < 64, a.getD 5 0 = gen ^ n)
-      (fun _ ↦ fs fn_idx% «shared_selector_tables» + (fs fn_idx% «shared_selector_tables_loop0» + 15 * K9) +
-          Ksp) := by
-  intro rd t args rets hname ⟨n, hn, h5⟩ hv hb
-  cases t with
-  | phantom => exact hv.elim
-  | node f σ bufs ks =>
-  simp only [Tree.name] at hname
-  subst hname
+/-- **A valid tree of `shared_selector_tables`** on a length `g^n`, `n < 64`: its walk returns with
+the calls `ssCalls`, it allocates no buffer, and its loop's counter and guard are `g^(n / 4)` and
+`1 + g^(n / 4)` (`ss_body_vals`). -/
+theorem ss_node {rd : Reader} {σ : Val} {bufs : List ℕ} {ks : List Tree} {args rets : List E}
+    {n : ℕ} (hn : n < 64) (h5 : args.getD 5 0 = gen ^ n)
+    (hv : (Memory.Tree.node fn_idx% «shared_selector_tables» σ bufs ks).Valid coreProgram rd args rets)
+    (hb : (Memory.Tree.node fn_idx% «shared_selector_tables» σ bufs ks).BufsOk coreProgram) :
+    ∃ fn es vs, coreProgram.find? fn_idx% «shared_selector_tables» = some fn ∧ walk σ fn.body = .ret es vs ∧
+      calls es = ssCalls σ n ∧ bufs = [] ∧ σ (.n (val% «shared_selector_tables» "q_g@4")) = gen ^ (n / 4) ∧
+      σ (.n (val% «shared_selector_tables» "s8#1")) = 1 + gen ^ (n / 4) ∧
+      σ (.n (val% «shared_selector_tables» "s8#2")) = 1 := by
   obtain ⟨fn, hf, hp, hbody⟩ := ssFound
   have hv' := hv
   obtain ⟨fn', hf', hpar, es, vs, hw, -, hes, -⟩ := hv'
@@ -134,11 +136,7 @@ theorem ss_totalLeOn (K9 Ksp : ℕ)
     exact hw.1.symm
   obtain ⟨-, i2, -, i4⟩ := Main.straight_parts σ ssS ssS_straight
   -- the calls
-  let cs : List Call := [⟨fn_idx% «shared_selector_tables_loop0», [.n (val% «shared_selector_tables» "s8#2"), .n (val% «shared_selector_tables» "q_g@4"), .n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"),
-      .n (val% «shared_selector_tables» "g_tab"), .n (val% «shared_selector_tables» "gsq_hi")], [],
-      decide (σ (.n (val% «shared_selector_tables» "s8#1")) ≠ 0)⟩,
-    ⟨lName selPartialNibbleS (n % 4), [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")], [.n (val% «shared_selector_tables» "done")], true⟩]
-  have hcalls : calls es = cs := by
+  have hcalls : calls es = ssCalls σ n := by
     rw [hes, calls, List.filterMap_append, ← calls, i4, ssS_callS]
     rfl
   have hbufs : bufs = [] := by
@@ -147,7 +145,26 @@ theorem ss_totalLeOn (K9 Ksp : ℕ)
     simp only [Tree.val] at this
     rw [hw, hes, allocs, List.filterMap_append, ← allocs, i2, ssS_allocSz] at this
     exact this.trans rfl
-  subst hbufs
+  exact ⟨fn, es, vs, hf, hw, hcalls, hbufs, e39, e44, e45⟩
+
+variable {fs : FnId → ℕ}
+
+/-- **`shared_selector_tables` is within its words.** -/
+theorem ss_totalLeOn (K9 Ksp : ℕ)
+    (h9 : TotalLeOn coreProgram fs fn_idx% «shared_selector_tables_loop0» LoopPre
+      (fun a ↦ logG (a.getD 1 0) * K9 + fs fn_idx% «shared_selector_tables_loop0»))
+    (hsp : ∀ j < 4, TotalLe coreProgram fs (lName selPartialNibbleS j) (fun _ ↦ Ksp))
+    (htk : fs (tailKey fn_idx% «shared_selector_tables_loop0») ≤ fs fn_idx% «shared_selector_tables_loop0») :
+    TotalLeOn coreProgram fs fn_idx% «shared_selector_tables» (fun a ↦ ∃ n < 64, a.getD 5 0 = gen ^ n)
+      (fun _ ↦ fs fn_idx% «shared_selector_tables» + (fs fn_idx% «shared_selector_tables_loop0» + 15 * K9) +
+          Ksp) := by
+  intro rd t args rets hname ⟨n, hn, h5⟩ hv hb
+  cases t with
+  | phantom => exact hv.elim
+  | node f σ bufs ks =>
+  simp only [Tree.name] at hname
+  subst hname
+  obtain ⟨fn, es, vs, hf, hw, hcalls, rfl, e39, e44, e45⟩ := ss_node hn h5 hv hb
   have hq15 : n / 4 ≤ 15 := by omega
   have htot := Budget.node_total_le fs
     (fun c ↦ if c.f = fn_idx% «shared_selector_tables_loop0» then n / 4 * K9 + fs
@@ -157,9 +174,9 @@ theorem ss_totalLeOn (K9 Ksp : ℕ)
       subst hf''
       rw [hw, Out.ret.injEq] at hw'
       rw [← hw'.1, hcalls])
-    (by simp [cs]) (kidsT_true2 _ _) (fun c Q hc ht t rets' htn htv htb _ ↦ ?_)
+    (by simp [ssCalls]) (kidsT_true2 _ _) (fun c Q hc ht t rets' htn htv htb _ ↦ ?_)
   · refine htot.trans ?_
-    simp only [Budget.callsT, cs, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
+    simp only [Budget.callsT, ssCalls, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
       lName_sel_ne (show n % 4 < 4 by omega), ↓reduceIte, add_zero]
     have h1 : (if decide (σ (.n (val% «shared_selector_tables» "s8#1")) ≠ 0) = true then n / 4 * K9 + fs
         fn_idx% «shared_selector_tables_loop0» else fs (tailKey fn_idx% «shared_selector_tables_loop0»)) ≤
@@ -168,7 +185,7 @@ theorem ss_totalLeOn (K9 Ksp : ℕ)
       · have := Nat.mul_le_mul_right K9 hq15; omega
       · omega
     omega
-  · simp only [cs, List.zip_cons_cons, List.zip_nil_right, List.mem_cons,
+  · simp only [ssCalls, List.zip_cons_cons, List.zip_nil_right, List.mem_cons,
       List.not_mem_nil, or_false, Prod.mk.injEq] at hc
     rcases hc with ⟨rfl, -⟩ | ⟨rfl, -⟩
     · simp only [decide_eq_true_eq] at ht

@@ -140,36 +140,8 @@ theorem loop_boundV
         exact hahead (i + 1) (Nat.succ_lt_succ hi) call
       refine le_trans (trial_boundV tg initial model parameter data message hparse hkind reference ρ gf gp V hV0
         (hVfin ρ) _ state hrel hinv (hahead 0 (Nat.succ_pos attempts)) _ hnext budget) ?_
-      have h0 : state.cache (blk parameter data message ρ) = reference.cache (blk parameter data message ρ) :=
-        hahead 0 (Nat.succ_pos attempts) firstCall
-      rw [h0]
-      cases hc : reference.cache (blk parameter data message ρ) with
-      | none =>
-          have hst : stOf parameter data message reference ρ = .fresh := by simp [stOf, hc]
-          rw [walk_succ_fresh _ _ _ _ hst]
-          simp only [Option.elim]
-          set bound := walk (nextRand (data.steps message)) ForsPrice.landing (stOf parameter data message reference)
-            (poolValue parameter data message reference gp) (Domination.freshAvg Finset.univ gf) 0 attempts
-            (nextRand (data.steps message) ρ)
-          have hsplit : (∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
-              (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else bound)) =
-              (∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
-                (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else 0)) +
-              bound * ∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
-                (if Landed parameter (blockIndex (u firstCall)) then 0 else 1) := by
-            rw [← ENNReal.tsum_mul_left, ← tsum_add]
-            refine tsum_congr fun u => ?_
-            split_ifs
-            · simp [-SampleableType.prEvent_uniformSample]
-            · simp [-SampleableType.prEvent_uniformSample, mul_comm]
-          rw [hsplit, unlanded_mass parameter, fresh_view_mean parameter gf, mul_comm bound]
-      | some u0 =>
-          simp only [Option.elim]
-          by_cases hl : Landed parameter (blockIndex u0)
-          · have hst : stOf parameter data message reference ρ = .hit := by simp [stOf, hc, hl]
-            rw [walk_succ_hit _ _ _ _ hst, ite_eq_left hl]
-          · have hst : stOf parameter data message reference ρ = .miss := by simp [stOf, hc, hl]
-            rw [walk_succ_miss _ _ _ _ hst, ite_eq_right hl]
+      exact trial_walk_le parameter data message reference state ρ gf gp attempts
+        (hahead 0 (Nat.succ_pos attempts) firstCall)
 
 end LoopV
 

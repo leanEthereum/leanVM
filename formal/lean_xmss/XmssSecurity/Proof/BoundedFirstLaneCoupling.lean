@@ -2193,13 +2193,17 @@ open OracleComp OracleSpec
 
 namespace XmssSecurity
 
-theorem capped_detailed_execution_verification_consistent
+/-- **The verifier's run in a detailed game's execution**: from the adversary's cache, the
+verifier's run on the forgery returns the execution's verdict and its final cache. -/
+theorem capped_detailed_execution_verify_mem
     (adversary : Adversary)
     (execution : GameOutcome × QueryCache HashSpec)
     (hmem : execution ∈ support
       (detailedGameWithCache Concrete.scheme adversary)) :
-    execution.1.verified = Concrete.verifyFromCache execution.2 execution.1.publicKey
-      execution.1.forgery.leafIndex execution.1.forgery.message execution.1.forgery.signature := by
+    ∃ adversaryCache : QueryCache HashSpec, (execution.1.verified, execution.2) ∈ support
+      ((simulateQ randomOracle (Concrete.verify execution.1.publicKey execution.1.forgery.leafIndex
+        execution.1.forgery.message execution.1.forgery.signature : OracleComp HashSpec Bool)).run
+          adversaryCache) := by
   unfold detailedGameWithCache detailedGameCore at hmem
   rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
   obtain ⟨⟨⟨publicKey, secretKey⟩, keyCache⟩, _hkeygen, hrest⟩ := hmem
@@ -2211,7 +2215,6 @@ theorem capped_detailed_execution_verification_consistent
   obtain ⟨⟨verified, finalCache⟩, hverify, hout⟩ := hverifyRest
   simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hout
   subst execution
-  simp only
   have hroute :
       simulateQ romImpl
           (Concrete.scheme.verify publicKey forgery.leafIndex forgery.message
@@ -2225,8 +2228,17 @@ theorem capped_detailed_execution_verification_consistent
       (Concrete.verify publicKey forgery.leafIndex forgery.message forgery.signature :
         OracleComp HashSpec Bool)
   rw [hroute] at hverify
-  exact (Concrete.CacheReplay.verifyFromCache_eq_of_mem_support publicKey forgery.leafIndex
-    forgery.message forgery.signature adversaryCache finalCache verified hverify).symm
+  exact ⟨adversaryCache, hverify⟩
+
+theorem capped_detailed_execution_verification_consistent
+    (adversary : Adversary)
+    (execution : GameOutcome × QueryCache HashSpec)
+    (hmem : execution ∈ support
+      (detailedGameWithCache Concrete.scheme adversary)) :
+    execution.1.verified = Concrete.verifyFromCache execution.2 execution.1.publicKey
+      execution.1.forgery.leafIndex execution.1.forgery.message execution.1.forgery.signature :=
+  let ⟨adversaryCache, hverify⟩ := capped_detailed_execution_verify_mem adversary execution hmem
+  (Concrete.CacheReplay.verifyFromCache_eq_of_mem_support _ _ _ _ adversaryCache _ _ hverify).symm
 
 theorem Concrete.CacheReplay.topSignFrom_decode_of_eval (cache : QueryCache HashSpec)
     (parameter : PublicParameter) (key : TopIndex) (root : Digest) (base : Randomness)
