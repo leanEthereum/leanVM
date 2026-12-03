@@ -4,12 +4,13 @@
   **`verifier::multilinear::Placement::stack_point` of the faithful image meets `StackPointC`** (`total_image`), on
   the image's allocator, from the proved contracts at the image of `allocate_first_fit`
   (`AllocateFirstFit.total_image`), `deallocate` (`Deallocate.total_image`), `capacity_overflow` and `halt`, and from
-  `concat`'s frozen contract `ConcatSliceEC`, not yet proved, as a hypothesis for every `need` at least `concat`'s
-  (`GenF.Needs`' 320).
+  `concat`'s contract `ConcatSliceEC` as a hypothesis for every `need` at least `concat`'s (`GenF.Needs`' 320);
+  `closed_image` discharges it with `ConcatSlice.total_image`, leaving only the allocator's environment fact.
 
   ## Main results
 
   * `Multilinear.StackPoint.total_image`
+  * `Multilinear.StackPoint.closed_image`
 -/
 
 import Rv64mcFaithful.ProofF.Multilinear.StackPoint
@@ -17,6 +18,7 @@ import Rv64mc.GenF.Link.Verifier.Multilinear
 import Rv64mcFaithful.ProofF.Alloc.AllocateFirstFitImage
 import Rv64mcFaithful.ProofF.Alloc.DeallocateImage
 import Rv64mcFaithful.ProofF.Alloc.Halt
+import Rv64mcFaithful.ProofF.Runtime.ConcatSlice.ConcatSliceImage
 
 namespace Rv64mc.ProofF.Multilinear.StackPoint
 
@@ -39,6 +41,13 @@ theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)
     (Alloc.Halt.halt_image env)
   rwa [show 112 + (need - 112) = need by omega] at h
 
+open MachineChecked.RiscV.Lift in
+/-- **`stack_point` of the faithful image meets `StackPointC`** with only the allocator's environment fact open:
+`total_image` with `concat`'s contract discharged by `ConcatSlice.total_image`. -/
+theorem closed_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat} (hn : 432 ≤ need) :
+    StackPointC env (liftProg GenF.fns) GenF.Idx.Verifier.Multilinear.Placement.StackPoint need :=
+  total_image env hae (fun n hn => Runtime.ConcatSlice.total_image env hae (need := n) hn) hn
+
 end Rv64mc.ProofF.Multilinear.StackPoint
 
 /--
@@ -46,3 +55,9 @@ info: 'Rv64mc.ProofF.Multilinear.StackPoint.total_image' depends on axioms: [pro
 -/
 #guard_msgs in
 #print axioms Rv64mc.ProofF.Multilinear.StackPoint.total_image
+
+/--
+info: 'Rv64mc.ProofF.Multilinear.StackPoint.closed_image' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Rv64mc.ProofF.Multilinear.StackPoint.closed_image
