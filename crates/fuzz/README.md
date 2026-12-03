@@ -85,7 +85,7 @@ A finding at or above `LEANVM_FUZZ_MIN_SEVERITY` (`medium` by default) is a cras
 
 The malicious prover and aggregator need access no honest caller has, behind a `fuzzing` feature in each crate, never enabled outside this one:
 
-- `fiat_shamir::tamper` (`leanvm_core::cpu::tamper::transcript`): a closure rewrites any scalar the next prover sends, after which the prover continues honestly from the challenges the forgery induces.
+- `fiat_shamir::tamper` (`fiat_shamir_prover`'s, under its own `fuzzing` feature): a closure rewrites any scalar the next prover sends, after which the prover continues honestly from the challenges the forgery induces.
 - `leanvm_core::cpu::tamper`: a closure edits the witness, every committed column and the virtual Keccak lanes, after the honest build and before the commitment. The prover's own consistency asserts on its witness (the bus GKR's roots, a side's leaf decomposition) are skipped once it has been edited, so the edited witness reaches the verifier instead of panicking the prover. `WitnessView::check` states the relation the protocol should enforce, which is what the target judges an accepted edit by.
 - `rec_aggregation::fuzzing`: forge the guest's hint streams, run a node's guest without proving it (where a node's soundness is decided, at a fraction of a proof's cost), and build children with arbitrary claims, deferred claims and proofs.
 

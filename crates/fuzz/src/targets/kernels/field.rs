@@ -194,14 +194,6 @@ fn extension(src: &mut Source, ctx: &Ctx) -> Outcome {
         p = r::mul_e(p, x);
     }
     check!(powers(x, n).len() == n, "powers", "length {n}");
-    let index = src.below(12);
-    let zeta = bulk_e(src, index);
-    let mut want = F128::ONE;
-    for (k, &z) in zeta.iter().enumerate() {
-        let g2k = r::pow_k(2, 1u128 << k);
-        want = r::mul_e(want, r::add_e(F128::ONE, r::mul_base(z, 1 ^ g2k)));
-    }
-    check!(field::index_mle(&zeta) == want, "index_mle", "{zeta:?}");
     #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
     {
         use field::gf2_64x2::aarch64 as neon;

@@ -1,7 +1,7 @@
 //! A malicious prover, for the fuzzer: an edit to the witness after the honest run built it and before
 //! anything is committed. The prover then proves the edited witness as if it were honest, so a proof
 //! that verifies is a witness the constraints and the bus do not pin. The transcript's own forgeries are
-//! [`fiat_shamir::tamper`], re-exported here.
+//! `fiat_shamir_prover::tamper`'s.
 
 use super::layout::{KeccakLane, Witness, keccak_value};
 use super::{BYTECODE_FINAL_COUNTERS, Layout, MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS, QKECCAK, Stats};
@@ -11,8 +11,6 @@ use primitives::field::{F64, F128};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use verifier::layout::{GLOBAL_COLUMN_BASES, TABLE_WIDTHS};
-
-pub use fiat_shamir::tamper as transcript;
 
 /// The shared column of each memory cell's final access count, `g^{A[i]}`.
 pub const MFCNT: usize = MEMORY_FINAL_COUNTERS;
@@ -142,7 +140,7 @@ impl WitnessView<'_> {
     }
 
     /// `q_keccak`'s committed states, every slot of them: the input lanes, then the state after each
-    /// [`crate::keccak::DEPTH`] rounds.
+    /// [`verifier::layout::KECCAK_DEPTH`] rounds.
     pub fn keccak_states_mut(&mut self) -> &mut [F64] {
         let steps = 1 << self.layout.taus[verifier::layout::OP_KECCAK];
         let offset = self.layout.placements[QKECCAK].offset;

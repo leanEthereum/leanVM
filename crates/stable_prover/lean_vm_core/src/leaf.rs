@@ -11,10 +11,9 @@
 
 use crate::constraints::Form;
 use crate::gkr::{self, Ones};
-use pcs::sumcheck::product_sumcheck;
 use primitives::cast_slice;
 use primitives::field::{Acc8, F64, F64x8, F128, F128x8, g_pow, mul_by_g};
-use primitives::multilinear::eq_eval;
+use primitives::multilinear::{eq_eval, product_sumcheck};
 use primitives::transcript::ProverState;
 use verifier::N_BUS_TREES;
 use verifier::layout::{BUS_BITS, GLOBAL_COLUMN_BASES, TABLE_WIDTHS};

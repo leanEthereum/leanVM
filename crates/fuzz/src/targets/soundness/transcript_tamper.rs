@@ -8,8 +8,8 @@
 use super::fixtures::{self, Fixture, Honest};
 use crate::mutate_proof::{ANNOUNCED, perturb};
 use crate::{Ctx, Outcome, Source, catch};
+use fiat_shamir::tamper as transcript;
 use leanvm_core::cpu::tamper::committed_columns;
-use leanvm_core::cpu::tamper::transcript;
 use leanvm_core::tables::{N_TABLES, TABLE_LOG_FLOORS};
 use std::cell::Cell;
 use std::collections::BTreeMap;

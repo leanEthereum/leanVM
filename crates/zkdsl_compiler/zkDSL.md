@@ -297,7 +297,7 @@ def chain(buf, n: Const):
     return
 ```
 
-The body is replicated `b − a` times with `i` substituted by each integer literal in turn, usable anywhere a literal is (stack indexes, slice bounds, `Const` arguments). Zero loop overhead: no call, no frame, no counter; the price is code size. Bounds are compile-time integer expressions, evaluated after `Const` specialization, so `unroll(0, n)` with `n: Const` works (unlike `mul_range`, whose bounds are parse-time literals). Every copy executes (this is straight-line code, not a branch), so bindings simply rebind, a fresh binding per iteration. The counter itself follows the rule of a `Const` parameter: it may be rebound at the body's own level, not inside a nested `if` or `unroll`.
+The body is replicated `b − a` times, at most `2^20`, with `i` substituted by each integer literal in turn, usable anywhere a literal is (stack indexes, slice bounds, `Const` arguments). Zero loop overhead: no call, no frame, no counter; the price is code size. Bounds are compile-time integer expressions, evaluated after `Const` specialization, so `unroll(0, n)` with `n: Const` works (unlike `mul_range`, whose bounds are parse-time literals). Every copy executes (this is straight-line code, not a branch), so bindings simply rebind, a fresh binding per iteration. The counter itself follows the rule of a `Const` parameter: it may be rebound at the body's own level, not inside a nested `if` or `unroll`.
 
 ### `if` / `elif` / `else`
 

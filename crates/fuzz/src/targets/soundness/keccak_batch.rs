@@ -10,7 +10,7 @@ use exp_keccak_gkr::{OutputClaim, Shape, Witness};
 use exp_pcs::whir::commit;
 use exp_primitives::field::F64;
 use exp_primitives::transcript::ProverState;
-use leanvm_core::cpu::tamper::transcript;
+use fiat_shamir::tamper as transcript;
 use std::cell::Cell;
 use std::rc::Rc;
 use verifier::Proof;

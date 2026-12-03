@@ -411,7 +411,7 @@ fn edit(kind: &str, view: &mut WitnessView, rng: &mut Rng) -> Option<(String, bo
             let inputs: Vec<[u64; LANES]> = (0..steps)
                 .map(|j| std::array::from_fn(|l| states[l * steps + j].0))
                 .collect();
-            let shape = keccak_gkr::Shape::new(steps, leanvm_core::keccak::DEPTH);
+            let shape = keccak_gkr::Shape::new(steps, verifier::layout::KECCAK_DEPTH);
             drop(keccak_gkr::Witness::generate(shape, &inputs, states));
             let mut output = inputs[step];
             primitives::hash::keccak_f(&mut output);
