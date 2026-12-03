@@ -209,3 +209,18 @@ Changed from section 6:
 - **`store`'s headers live in registers.** From 1864 `store[0]`'s header is only in `s11`, `s4`, `s6` (its slot `0x460` is reused), and from 2045 `store[1]`'s in `s9`, `s2`, `s10`; the copy at `0x4c0` is what `memory` borrows, the registers are what the drop at 2200 reads. `CD1` names `store[0]` by `FormRegH` (`VecAtH`'s facts with the header given), `CD2` both by `FormAtH` at `0x4c0` and the six register equalities.
 - **The halt at 2821** (every allocation's failure) is not a cut: no input reaches it, and its part is the allocator site's error branch (`AffErr`).
 - **`sF1_full`, `dF1_full`, `jF2_full`** (`Cut.lean`, `rfl`): the prefixes the cuts name chain to `flushesSetRust`, `flushesDerefRust`, `flushesJumpRust`; `tab k` is `tablesRust`'s table `k`, which `TabAt` and `CR` read.
+
+## 10. Liveness, frame-slot half (WFcommon rule 17)
+
+`contract-fuzz/liveness/tables_slots.txt` compares, at each of the 35 cut labels, the frame slots loaded before their next store on some path (`liveness.py --frame`, options in `tables.args`, raw output `tables_live.txt`) with the slots the cut names. No live slot is missing from a cut. The live slots no cut names are dead on purpose:
+
+| slot | why | live at |
+| --- | --- | --- |
+| `0x2c8` | the payload of the `None` in cell 0's odd pair (`(None, 0)`): never written; the cell loop loads both words of each `Option` (labels 374 to 391) and the `limb` closure uses the payload only under tag 1 | 203 to 1093 (at 60 and 152 it is `col`'s word, stated) |
+| `0x238` | the payload of the `None` in cell 8's even pair (`(16, None)`): as `0x2c8` | 0 to 1093 |
+| `0x4b8` | the payload of side 1's `missing = None` in its tuple: never written; side 1's step copies it to `0x68` (label 360) | 0 to 1093 |
+| `0x68` on side 1 | that copy: the closure loads both words of `missing` through its environment, the payload used only under tag 1 | the side-1 cuts (`HC`, `HD`, `CV`, `HV` with `s = 1`, `CC1`, `CM0` to `CM2`) |
+| `0x470..0x490`, `0x498..0x4b0` | side 0's and side 1's tuples once their side's step (labels 341 to 353) has read them: live only because the tool reads the whole window `sp + 0x470 + 40 s` for that indexed read | the cuts on a side past its step (`HS` with `s = 1`, every cell cut) |
+
+The cuts after the loops (1166 on) name every live slot.
+

@@ -63,6 +63,30 @@ The parts are wave L3's; this fixes what the two `Err`-exit cuts past the guards
 - **`EC1`, the placements' exit at `0x80026ac4`** (entered from `0x80026a04` and `0x80026a3c`). As `EC0`, with one more block in `rest`: the partial placements' buffer at `0x168(sp)` with capacity `0x160(sp)` (none when the capacity is 0), freed at `0x80026af0`, after which it reaches `EC0` with `a0 = 0x1c`.
 - **The Model side.** The cut at `0x800267b0` carries the offsets' buffer `s3` as the Model's offsets (`stack`'s output written by the fill loop `0x800265a4..0x800265d4` over `stack_offsets`' post), so at each exit branch the tag read is 0 exactly when `placementRust` fails at that column, which makes the Model's `mapM`, hence `buildLayoutRust`, `none`. Without more, `EC0` and `EC1` are needed and give the second disjunct. Optional and cheap: a Model lemma that the guards imply `some` (`guards → ∃ l, buildLayoutRust n lm rows = some l`, true because every column but a q_keccak slot and an output lane has an offset in `stack`'s output). With it each exit branch is closed by contradiction (the branch's tag 0 gives `none`, the guards passed give `some`), so the honest proof needs neither `EC0` nor `EC1`; the exits' `live' ~ live` and tag then rest on the fuzz mode `errpast` alone, which is acceptable since the post is not asked of them.
 
+**Liveness at the two cuts (WFcommon rule 17).** From `contract-fuzz/liveness/build_layout_errcuts.txt` (`liveness.py --frame`, options in `build_layout.args`; raw output `build_layout_live.txt`). Labels: `EC0` is 1214, `EC1` is 1387. Each cut states every row live at its label; "reloaded" means the exit loads the register from the slot itself, so the cut states the slot instead.
+
+| item | holds | `EC0` | `EC1` |
+| --- | --- | --- | --- |
+| `t1` | `sret` (the entry's `a0`) | live (the tail stores through it) | live: the capacity-0 path (1389, 1406 to 1409) does not reload it |
+| `a0` | the code `0x1c` | live | set by the exit |
+| `s2` | the allocator's `used` word's address (`ALLOC`) | live | reloaded from `0xf8` |
+| `s3` | the offsets' buffer pointer | live | live |
+| `s4` | the rows' length, nonzero exactly when the heights' buffer exists (`bnez s4` at 1289) | live | live |
+| `s5` | the kappas' buffer pointer | live | live |
+| `s7` | stored at `sret + 16`: padding of the unit variant `CommittedSize` | dead on purpose | dead on purpose |
+| `s8` | the `HoleList`'s address (`ALLOC + 8`), every free's `a0` | live (missing from the plan above) | reloaded from `0xc8` |
+| `s9` | the offsets' buffer size in bytes | live | reloaded from `0xd8` |
+| `0x8(sp)`, `0x68(sp)` | the heights' buffer size in bytes and pointer | live | live |
+| `0x18(sp)` | `sret` | not read (`t1` already holds it) | live |
+| `0xc8(sp)`, `0xd8(sp)`, `0xf8(sp)` | the `HoleList`'s address, the offsets' size, the `used` word's address | not read | live |
+| `0xd0(sp)` | the kappas' capacity | live | live |
+| `0x100..0x110(sp)` | the tables' `Vec<Table>` (`tablesRust`) | live | live |
+| `0x118`, `0x130`, `0x148(sp)` | `push`, `pull`, `count` (`Vec<BusBlock>` headers, three words each) | live | live |
+| `0x160`, `0x168(sp)` | the partial placements' capacity and pointer | not read | live |
+| `0x1d8..0x238(sp)` | the 13 saves | live | live |
+
+Dead on purpose: `s7`'s value only (the store lands in `Out`, whose post pins word 0). No other live register or slot may be left out; `sp` is `Base`'s.
+
 ## Fuzz
 
 `campaign/faithful/contract-fuzz/fuzz_build_layout.py` with `contracts/build_layout.py`, logs `run_build_layout_*.log` beside it, driven by `run_build_layout.sh`. Mode `errpast` clears an offset's tag at `0x800267b0` (or `offsets[4]` at the first visit of `0x80026a38`) and visits the three reachable exits above; it checks the tag, word 1 `= 0x1c`, the shadow heap, the frame, the saves and the stop, and skips the Model route (the state is off the Model).

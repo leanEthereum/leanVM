@@ -1,0 +1,35 @@
+# python3 -I campaign/faithful/contract-fuzz/liveness.py $(cat campaign/faithful/contract-fuzz/liveness/build_layout.args) Rv64mc/GenF/Tmpl/Verifier/Layout/BuildLayout.lean 1214 1387   (from formal/rv64mc)
+call at label 91 to allocateFirstFit: a0=sp+448
+call at label 188 to tables: a0=sp+256
+call at label 305 to allocateFirstFit: a0=sp+352
+call at label 347 to allocateFirstFit: a0=sp+352
+call at label 383 to allocateFirstFit: a0=sp+352
+call at label 460 to allocateFirstFit: a0=sp+352
+call at label 502 to allocateFirstFit: a0=sp+352
+call at label 538 to allocateFirstFit: a0=sp+352
+call at label 612 to allocateFirstFit: a0=sp+352
+call at label 626 to allocateFirstFit: a0=sp+352
+call at label 645 to allocateFirstFit: a0=sp+352
+call at label 659 to allocateFirstFit: a0=sp+352
+call at label 676 to allocateFirstFit: a0=sp+352
+call at label 724 to doReserveAndHandleGlobal: a0=sp+280
+call at label 737 to doReserveAndHandleGlobal: a0=sp+304
+call at label 747 to doReserveAndHandleGlobal: a0=sp+328
+call at label 761 to allocateFirstFit: a0=sp+352
+call at label 813 to allocateFirstFit: a0=sp+352
+call at label 831 to allocateFirstFit: a0=sp+352
+call at label 855 to doReserveAndHandleGlobal: a0=sp+448
+call at label 909 to allocateFirstFit: a0=sp+352
+call at label 958 to doReserveAndHandleGlobal: a0=sp+448
+call at label 970 to allocateFirstFit: a0=sp+352
+call at label 998 to stackOffsets: a0=sp+352
+call at label 1017 to stackOffsets: a0=sp+352
+call at label 1038 to allocateFirstFit: a0=sp+352
+call at label 1152 to memcpy: a1=sp+352
+call at label 1240 to dropGlueVecBusBlock: a0=sp+328
+call at label 1243 to dropGlueVecBusBlock: a0=sp+304
+call at label 1246 to dropGlueVecBusBlock: a0=sp+280
+call at label 1364 to doReserveAndHandleGlobal: a0=sp+352
+liveness of Rv64mc/GenF/Tmpl/Verifier/Layout/BuildLayout.lean (1448 instructions, 1448 labels); escaped frame slots (entry-sp offsets): [-320, -296, -272, -248, -224, -192, -128]
+label 1214: regs x2/sp x6/t1 x10/a0 x18/s2 x19/s3 x20/s4 x21/s5 x23/s7 x24/s8 x25/s9; frame slots (sp + off, bytes) sp+8:8 sp+104:8 sp+208:8 sp+256:8* sp+264:8* sp+272:8* sp+280:8* sp+288:8* sp+296:8* sp+304:8* sp+312:8* sp+320:8* sp+328:8* sp+336:8* sp+344:8* sp+472:8* sp+480:8* sp+488:8* sp+496:8* sp+504:8* sp+512:8* sp+520:8* sp+528:8* sp+536:8* sp+544:8 sp+552:8 sp+560:8 sp+568:8
+label 1387: regs x2/sp x6/t1 x19/s3 x20/s4 x21/s5 x23/s7; frame slots (sp + off, bytes) sp+8:8 sp+24:8 sp+104:8 sp+200:8 sp+208:8 sp+216:8 sp+248:8 sp+256:8* sp+264:8* sp+272:8* sp+280:8* sp+288:8* sp+296:8* sp+304:8* sp+312:8* sp+320:8* sp+328:8* sp+336:8* sp+344:8* sp+352:8* sp+360:8* sp+472:8* sp+480:8* sp+488:8* sp+496:8* sp+504:8* sp+512:8* sp+520:8* sp+528:8* sp+536:8* sp+544:8 sp+552:8 sp+560:8 sp+568:8
