@@ -101,13 +101,13 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Keccak.Open` | K | 2 | 1900 | 5 | alloc | `OpenC` (`Keccak/Open/Defs`; `Fail`: `openFail`) | image | `Keccak.Open.total_image` | `TrKeepT` (T's announced lemma), `SumcheckC`, `EqKernelC`, env (`ClassMaskData`) || `f0825084c` |
 | `Verifier.Keccak.VerifyLayer` | K | 2 | 1850 | 14 | alloc | `VerifyLayerC` (`Keccak/VerifyLayer/Defs`; `Fail`: `vlFail`) | image | `Keccak.VerifyLayer.total_image` | `TrKeepT`, `TrSpongeT` (T's announced lemmas), `NextScalarsC`, `GrindCheckC`, `SumcheckC`, `EqKernelC`, env (`VlData`, `ClassMaskData`, `LtData`, `KeccakFData`, `stackLimit % 8 = 0`) || `ed4930990` |
 | `Verifier.Keccak.VerifyKeccak` | K | 3 | 1245 | 17 | alloc |  | todo |  |  |  |
-| `Verifier.Layout.Col` | L | 1 | 68 | 0 | alloc |  | todo |  |  |  |
-| `Verifier.Layout.Prod` | L | 1 | 78 | 0 | alloc |  | todo |  |  |  |
-| `Core.Ptr.DropGlueVecBusBlock` | L | 1 | 122 | 6 | consume |  | todo |  |  |  |
-| `Core.Ptr.DropGlueLayout` | L | 1 | 96 | 2 | consume |  | todo |  |  |  |
-| `Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend` | L | 1 | 146 | 6 | alloc |  | todo |  |  |  |
-| `Verifier.Layout.Form.AddScaled` | L | 1 | 325 | 12 | alloc | `AddScaledC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat` | L | 1 | 87 | 0 | alloc |  | todo |  |  |  |
+| `Verifier.Layout.Col` | L | 1 | 68 | 0 | alloc | `ColC` (`Layout/Defs`) | closed | `Layout.Col.total_image` | env (two `env.data` words, `0xa0000348`, `0xa00003e0`) | `7507ec49c1` |
+| `Verifier.Layout.Prod` | L | 1 | 78 | 0 | alloc | `ProdC` (`Layout/Defs`) | closed | `Layout.Prod.total_image` | env (two `env.data` words, `0xa0000348`, `0xa00003e0`) | `7507ec49c1` |
+| `Core.Ptr.DropGlueVecBusBlock` | L | 1 | 122 | 6 | consume | `DropBBSpecT` (`Drop/DropGlueVecBusBlockDefs`) | closed | `Drop.VecVecForm.bb_total_image` | env | `20c9bfbfc` |
+| `Core.Ptr.DropGlueLayout` | L | 1 | 96 | 2 | consume | `DropLayoutSpecT` (`Drop/DropGlueLayoutDefs`) | closed | `Drop.VecVecForm.layout_total_image` | env | `20c9bfbfc` |
+| `Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend` | L | 1 | 146 | 6 | alloc | `SpecExtendFormC` (`Layout/Defs`, corrected at `98fdbe2e7`) | closed | `Layout.SpecExtend.total_image` | env | `2697dae56d` |
+| `Verifier.Layout.Form.AddScaled` | L | 1 | 325 | 12 | alloc | `AddScaledC` (`Shared/Contracts/Layout`) | closed | `Layout.AddScaled.total_image` | env (`hae`, class mask at `0xa0000348`) | `1213b88ae2` |
+| `Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat` | L | 1 | 87 | 0 | alloc | `ConcatFormC` (`Layout/Defs`) | closed | `Layout.Concat.total_image` | env (`d_c8` at `0xa0000388`) | `3d3808eebb` |
 | `Verifier.Layout.Flushes.StateDerived` | L | 2 | 168 | 2 | alloc |  | todo |  |  |  |
 | `Verifier.Layout.FlushesKeccak.Closure3` | L | 2 | 322 | 8 | alloc |  | todo |  |  |  |
 | `Verifier.Layout.Flushes.Counted` | L | 2 | 183 | 6 | alloc |  | todo |  |  |  |
@@ -115,7 +115,7 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Layout.Flushes.Memory` | L | 2 | 129 | 2 | alloc |  | todo |  |  |  |
 | `Verifier.Layout.Flushes.MemoryCols` | L | 2 | 173 | 4 | alloc |  | todo |  |  |  |
 | `Verifier.Layout.FlushesArith` | L | 3 | 883 | 18 | alloc |  | todo |  |  |  |
-| `Verifier.Layout.BuildLayout` | L | 3 | 1448 | 54 | alloc |  | todo |  |  |  |
+| `Verifier.Layout.BuildLayout` | L | 3 | 1448 | 54 | alloc | `BuildLayoutC` (`Shared/Contracts/Layout`; post `buildLayoutRust … = some l ∧ LayoutAtH M' a l bc bs`, or `none` and `Err`'s tag; `Pre` six rows; no `Fail`, stop `HeapStop`) | frozen |  |  |  |
 | `Verifier.Layout.Tables` | L | 4 | 2823 | 37 | alloc |  | todo |  |  |  |
 | `Core.Iter.Adapters.Zip.ZipIntoIterUsizeN2IntoIterTU64U64EN2.AsZipImplIntoIterUsizeN2Hde75014b.Next` | E | 1 | 27 | 0 | none |  | todo |  |  |  |
 | `Core.Slice.Iter.IterTable.AsIterator.FoldUsizeMapFoldRefTableH135d2bfa` | E | 1 | 32 | 1 | none |  | todo |  |  |  |
@@ -153,3 +153,5 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 - Wave B1 (`wb1-defence.md`): `ClaimC`, `ClaimsFromC` and `ShiftedC` at the image; wave B1b (`wb1b-defence.md`): all six closed (only environment facts: `hae`, and the class mask's word in `env.data` for `Table::constraints` and `Form::evaluate`), `Shifted.run` split below 1M; `FormEvalPre`'s blocks 8-aligned (approved statement change, for track L's `FormAtH`). Pending reconciliation: `Layout/Pending.lean` (track F's `ClmulC`), `Layout/FieldPending.lean` (track F's field helpers), `FormEval/Defs.lean`'s `FormAtH` (track L's).
 - Track F, wave F3: Rust-only panics excluded in a `Pre` and owed by the callers (review of F3's statements, minor 1). `EqAboveC`'s `variables ≤ point.len()`: owed by B4 (the pull and count layouts, `review-wb2-statements.md` R1-5) and W (`StackWeight::evaluate`, the `QKECCAK` placement against the opening's point), each as a Model lemma on decodable input. `EqKernelC`'s `len < 64`: immediate at every site (`Bytecode::evaluate`'s `require`, constant lengths in `keccak.rs`, `bus.rs`). `StackPointC`'s `variables ≤ stack_log`: excluded again in `ExtendClaimsPre` (every placement a claim names fits `stack_log`), owed by `walk`'s caller as a Model lemma on decodable input (every committed placement fits the stack), for track E. `ExtendClaimsC` (draft) states `extend_desugared`'s `panic_bounds_check` as its `Fail` (a claim's column at or past `placements.len()`, where the Model's `getD` skips the claim), with `¬ Fail` in the post; owed for track E: the Model lemma that it is unreachable on decodable input (every column claim's column is below `layout.placements.length`).
 - Track F, minor 7 of the review of F3's statements (deferred): `StackOffsetsPost` reads the tuple `(Vec<u64>, usize)`'s `usize` at `Vec.byteSize`, an offset `GenF.Layouts` has no entry for; it is checked on this image by capture and the unit states only, so recheck it on any regenerated image.
+- `BuildLayoutC`'s post names the built layout (`buildLayoutRust … = some l`), so walk discharges K3's `depth = 12` (the word at `sp + 0x5a8`, `layout.keccak.depth`) by `LayoutAtH.keccak` and `buildLayoutRust_depth` (`Shared/Lemmas/LayoutBuild`, `883b711439`); `LayoutAtH` itself pins the word to `l.keccak.depth` only.
+- Wave L1 (track L): `ColC`, `ProdC`, `SpecExtendFormC`, `ConcatFormC` are track-internal (`Layout/Defs.lean`), `AddScaledC` the frozen shared one; none has a `Fail` (the Model functions never fail; every stop is `HeapStop`). `SpecExtendFormC` was corrected after its freeze (`f226a6f9e`: the old elements' blocks in use) and again in L1b (`98fdbe2e7`); `Flushes::bytecode` calls it twice. `Col` and `Prod` close track F's `EPowC` with `Field.EPow.total_image` (its two `env.data` words). Wave L1b closed `add_scaled`, `spec_extend` and `concat` at the image (`wl1b-defence.md`).
