@@ -39,7 +39,7 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Alloc.Slice.SliceRefSliceE.AsConcatE.Concat` | T | 3 | 97 | 4 | alloc | `ConcatSliceEC` (`Shared/Contracts/Runtime`) | closed | `Runtime.ConcatSlice.total_image` | env (`hae`; `320 ≤ need`) | `e5b7895293` |
 | `Alloc.Slice.SliceVecE.AsConcatE.Concat` | T | 3 | 112 | 3 | alloc | `ConcatVecEC` (`Shared/Contracts/Runtime`) | closed | `Runtime.ConcatVec.total_image` | env (`hae`; `320 ≤ need`) | `e5b7895293` |
 | `Verifier.Transcript.Transcript.NextScalars` | T | 3 | 195 | 5 | alloc | `NextScalarsC` (`Shared/Contracts/Transcript`) | closed | `Transcript.NextScalars.total_image` | env (`hae`, `KeccakFData`, stack limit 8-aligned; `1040 ≤ need`) | `89a08217f3` (parts in `61061e147b`) |
-| `Verifier.Transcript.Sumcheck` | T | 4 | 542 | 6 | alloc | `SumcheckC` (`Shared/Contracts/Sumcheck`), `Fail` `sumcheckFail` | cuts |  |  |  |
+| `Verifier.Transcript.Sumcheck` | T | 4 | 542 | 6 | alloc | `SumcheckC` (`Shared/Contracts/Sumcheck`), `Fail` `sumcheckFail` | parts 2/7 |  |  |  |
 | `Verifier.RingSwitch.RingSwitch` | T | 5 | 2481 | 8 | alloc | `RingSwitchC` (`Shared/Contracts/RingSwitch`) | fuzzed |  |  |  |
 | `Verifier.Field.Clmul` | F | 1 | 273 | 0 | none | `ClmulC` (`Shared/Contracts/Field`) | closed | `Field.Clmul.total_image` | env (class mask in `env.data`) | `b9be43ce5` |
 | `Verifier.Field.E.AsMul.Mul` | F | 1 | 75 | 0 | none | `EMulC` (`Shared/Contracts/Field`) | closed | `Field.EMul.total_image` | env | `b9be43ce5` |
