@@ -1,8 +1,9 @@
-$ python3 -I campaign/faithful/contract-fuzz/liveness.py Rv64mc/GenF/Tmpl/Verifier/Transcript/Transcript/NextScalars.lean --cuts campaign/faithful/contract-fuzz/liveness_nextscalars_cuts.lean --exact-args --saved 0x38:0xa0 --sret allocateFirstFit:24 --dead campaign/faithful/contract-fuzz/liveness_nextscalars.dead 50:Fst 77:Hd 108:Pu 150:Er 135:Ret
+# liveness (WFcommon rule 17) of next_scalars' cuts, by track L's liveness.py taken whole from faithful (284e5b94af, no local edit); --ret drops a0, a1 (the function returns through its sret slot), so no register is dead on purpose and the dead list is gone.
+$ python3 -I campaign/faithful/contract-fuzz/liveness.py Rv64mc/GenF/Tmpl/Verifier/Transcript/Transcript/NextScalars.lean --cuts campaign/faithful/contract-fuzz/liveness_nextscalars_cuts.lean --exact-args --arity allocateFirstFit:4 --arity deallocate:4 --arity halt:0 --arity duplex:1 --arity doReserveAndHandleGlobal:5 --arity panicBoundsCheck:3 --arity panicFmt:2 --saved 0x38:0xa0 --sret allocateFirstFit:24 --ret x1,x2,x8,x9,x18,x19,x20,x21,x22,x23,x24,x25,x26,x27 50:Fst 77:Hd 108:Pu 150:Er 135:Ret
 label 50 Fst: regs x2 x8 x9 x18 x20 x23 x24; slots 0x38 0x40 0x48 0x50 0x58 0x60 0x68 0x70 0x78 0x80 0x88 0x90 0x98; not in the cut: none
 label 77 Hd: regs x2 x8 x9 x18 x19 x20 x21 x22 x23 x24 x25; slots 0x8 0x10 0x38 0x40 0x48 0x50 0x58 0x60 0x68 0x70 0x78 0x80 0x88 0x90 0x98; not in the cut: none
-label 108 Pu: regs x2 x8 x9 x11 x12 x18 x19 x20 x21 x22 x23 x24 x25 x26 x27; slots 0x8 0x10 0x38 0x40 0x48 0x50 0x58 0x60 0x68 0x70 0x78 0x80 0x88 0x90 0x98; not in the cut: none
+label 108 Pu: regs x2 x8 x9 x12 x18 x19 x20 x21 x22 x23 x24 x25 x26 x27; slots 0x8 0x10 0x38 0x40 0x48 0x50 0x58 0x60 0x68 0x70 0x78 0x80 0x88 0x90 0x98; not in the cut: none
 label 150 Er: regs x2 x8 x19 x21; slots 0x8 0x10 0x38 0x40 0x48 0x50 0x58 0x60 0x68 0x70 0x78 0x80 0x88 0x90 0x98; not in the cut: none
-label 135 Ret: regs x2 x10 x11; slots 0x38 0x40 0x48 0x50 0x58 0x60 0x68 0x70 0x78 0x80 0x88 0x90 0x98; not in the cut: none
+label 135 Ret: regs x2; slots 0x38 0x40 0x48 0x50 0x58 0x60 0x68 0x70 0x78 0x80 0x88 0x90 0x98; not in the cut: none
 gaps: 0
 rc=0

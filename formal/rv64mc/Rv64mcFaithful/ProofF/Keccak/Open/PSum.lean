@@ -265,7 +265,7 @@ theorem sumA {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Fram
   · -- `Err`
     rcases hmod : (Model.TM.sumcheck X.v 3 (List.replicate X.sb none)).run X.t with _ | ⟨⟨slot, v'⟩, t'⟩
     · rw [hmod] at hm
-      obtain ⟨hp, -, hnf⟩ := hm
+      obtain ⟨hp, -, -, hnf⟩ := hm
       have hr0 : PostRel (eqb :: X.live) [] (X.τ + X.a24) 0 live' :=
         ⟨fun b hb _ => hp.mem_iff.2 hb, fun b hb hbl => absurd (hp.mem_iff.1 hb) hbl⟩
       refine hkE _ _ ⟨hFr'.regs rfl, hAl',

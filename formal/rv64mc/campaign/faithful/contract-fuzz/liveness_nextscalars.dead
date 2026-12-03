@@ -1,2 +1,0 @@
-108 x11 the count plus one stored at label 107; read again only by the return's conservative a1 (the function returns through the slot)
-135 x10,x11 the return's conservative a0, a1: the function returns through the slot (sret), no register result
