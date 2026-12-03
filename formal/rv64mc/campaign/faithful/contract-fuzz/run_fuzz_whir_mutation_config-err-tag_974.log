@@ -1,0 +1,23 @@
+fuzz_whir.py config 3000 974 --mutate config-err-tag
+DeriveConfigC at 8001e300, 3000 cases, seed 974, mutations config-err-tag
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00000 8 1 1a2da05bb41c3751; stack ; args bff00000 8 1
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00020 1f ffffffffffffffff 1ff51170cbb38950; stack ; args bff00020 1f ffffffffffffffff
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00018 8000000000000000 1 27351bcfe006c442; stack ; args bff00018 8000000000000000 1
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00020 e 6 cd62611daf595b6c; stack ; args bff00020 e 6
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00020 e 0 db9bb2c69fd196f4; stack ; args bff00020 e 0
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00030 22 1 fd0a93002a5e8792; stack ; args bff00030 22 1
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00000 20 6 84a23246049ab99e; stack ; args bff00000 20 6
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00018 10 6 f2946dfe6ae6098; stack ; args bff00018 10 6
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00038 1f 5 3da3f512ef4fdeb4; stack ; args bff00038 1f 5
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00028 1f 4 ca610af2cffe2e06; stack ; args bff00028 1f 4
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00010 ffffffffffffffff d71b8982d21970c1 9a6ab82afacf9726; stack ; args bff00010 ffffffffffffffff d71b8982d21970c1
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00028 9 1 591af05458590264; stack ; args bff00028 9 1
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00028 9 1 591af05458590264; stack ; args bff00028 3 3
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00028 9 1 591af05458590264; stack ; args bff00030 14 0
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00028 9 1 591af05458590264; stack ; args bff00000 8000000000000000 c26f3666df774908
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00028 9 1 591af05458590264; stack ; args bff00008 10 0
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00028 9 1 591af05458590264; stack ; args bff00038 26 6
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00028 9 1 591af05458590264; stack ; args bff00000 0 2
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00028 9 1 591af05458590264; stack ; args bff00018 3 1
+  post/frame/heap: post at Memset ra 80000000: not Err where the Model fails; args bff00028 9 1 591af05458590264; stack ; args bff00000 ffffffffffffffff 5682cdb82239961b
+summary: DeriveConfigC 3000 cases, 2477 failures; FAIL post/frame/heap 2477, halt 2 (no Room) 57, ret Ok 466

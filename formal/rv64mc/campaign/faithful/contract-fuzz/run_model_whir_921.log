@@ -1,0 +1,2 @@
+model_whir.py 300 921: 1871 cases
+summary: 1871 cases evaluated by Lean, 0 differ from the Python references (lanesOfRust 300, subspaceRootsRust 71, deriveConfigRust 300, SubspaceRust.at 300, foldRowRust 300, sampleQueriesRust 300, SpongeRust.duplex 300)
