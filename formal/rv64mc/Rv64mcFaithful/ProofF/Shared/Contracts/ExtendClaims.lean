@@ -58,31 +58,32 @@ def ClaimArrH (M : MachineState) (p : Word) (claims : List ColumnClaim) (cbs : L
       ColumnClaimAtH M (p + BitVec.ofNat 64 (GenF.Layouts.ColumnClaim.byteSize * k)) claims[k] cbs[k]
 
 /-- **The loop's arguments**: `self` the claims `cs` at `a0`, owning exactly `own` (distinct), its header where
-`HdrH` says; the iterator at `a1` (8-aligned, readable): the claims' array from `ptr` to `end = ptr + 48 n`,
-readable and kept, each claim's point in blocks in use the call does not own, and `&layout` with `layout` at it
-(8-aligned, readable, kept; `LayoutAtH`, its blocks in use and not owned); `self`'s header apart from the array, the
-layout and every block they own; every placement a claim names fits `stack_log`. -/
+`HdrH` says; the iterator at `a1` (8-aligned, readable): the claims' array from `ptr` to `end = ptr + 48 n`
+(`ClaimArrH`, owning `cbs`), readable and kept when nonempty, each claim's point in blocks in use the call does not
+own, and `&layout` with `layout` at it (8-aligned, readable, kept; `LayoutAtH`, owning `bc` and `lbs`, its blocks in
+use and not owned); `self`'s header apart from the array, the layout and every block they own; every placement a claim
+names fits `stack_log`. -/
 def ExtendClaimsPre (env : EnvH) (cs : List (Model.StackWeightRust × E)) (claims : List ColumnClaim)
-    (l : Model.LayoutRust) (live own : List Hole) (_τ : Nat) (regs : Reg → Word) (m : MachineState) : Prop :=
+    (l : Model.LayoutRust) (cbs : List (List Hole)) (bc : Word) (lbs : List Hole) (live own : List Hole) (_τ : Nat)
+    (regs : Reg → Word) (m : MachineState) : Prop :=
   HdrH live own (regs .x2) (regs .x10).toNat GenF.Layouts.Vec.byteSize ∧ StackClaimsAtH m (regs .x10) cs own ∧
     own.Nodup ∧ (regs .x11).toNat % 8 = 0 ∧ ReadOk env (regs .x2) (regs .x11) 24 ∧
-    ∃ (ptr lp bc : Word) (cbs : List (List Hole)) (lbs : List Hole),
-      m.getMem (regs .x11) = ptr ∧
-      m.getMem (regs .x11 + 8#64) = ptr + BitVec.ofNat 64 (GenF.Layouts.ColumnClaim.byteSize * claims.length) ∧
-      m.getMem (regs .x11 + 16#64) = lp ∧
-      ClaimArrH m ptr claims cbs ∧
-      (claims = [] ∨ ptr.toNat % 8 = 0 ∧
-        ReadOk env (regs .x2) ptr (GenF.Layouts.ColumnClaim.byteSize * claims.length) ∧
-        KeptH env live own (regs .x2) ptr (GenF.Layouts.ColumnClaim.byteSize * claims.length) ∧
-        ((regs .x10).toNat + GenF.Layouts.Vec.byteSize ≤ ptr.toNat ∨
-          ptr.toNat + GenF.Layouts.ColumnClaim.byteSize * claims.length ≤ (regs .x10).toNat)) ∧
-      lp.toNat % 8 = 0 ∧ ReadOk env (regs .x2) lp GenF.Layouts.Layout.byteSize ∧
-      KeptH env live own (regs .x2) lp GenF.Layouts.Layout.byteSize ∧ LayoutAtH m lp l bc lbs ∧
-      ((regs .x10).toNat + GenF.Layouts.Vec.byteSize ≤ lp.toNat ∨
-        lp.toNat + GenF.Layouts.Layout.byteSize ≤ (regs .x10).toNat) ∧
-      (∀ b ∈ cbs.flatten ++ lbs, b ∈ live ∧ b ∉ own ∧
-        ((regs .x10).toNat + GenF.Layouts.Vec.byteSize ≤ b.addr ∨ b.stop ≤ (regs .x10).toNat)) ∧
-      ∀ c ∈ claims, ∀ p, l.placements.getD c.column none = some p → p.variableCount ≤ l.stackLog
+    let ptr := m.getMem (regs .x11)
+    let lp := m.getMem (regs .x11 + 16#64)
+    m.getMem (regs .x11 + 8#64) = ptr + BitVec.ofNat 64 (GenF.Layouts.ColumnClaim.byteSize * claims.length) ∧
+    ClaimArrH m ptr claims cbs ∧
+    (claims = [] ∨ ptr.toNat % 8 = 0 ∧
+      ReadOk env (regs .x2) ptr (GenF.Layouts.ColumnClaim.byteSize * claims.length) ∧
+      KeptH env live own (regs .x2) ptr (GenF.Layouts.ColumnClaim.byteSize * claims.length) ∧
+      ((regs .x10).toNat + GenF.Layouts.Vec.byteSize ≤ ptr.toNat ∨
+        ptr.toNat + GenF.Layouts.ColumnClaim.byteSize * claims.length ≤ (regs .x10).toNat)) ∧
+    lp.toNat % 8 = 0 ∧ ReadOk env (regs .x2) lp GenF.Layouts.Layout.byteSize ∧
+    KeptH env live own (regs .x2) lp GenF.Layouts.Layout.byteSize ∧ LayoutAtH m lp l bc lbs ∧
+    ((regs .x10).toNat + GenF.Layouts.Vec.byteSize ≤ lp.toNat ∨
+      lp.toNat + GenF.Layouts.Layout.byteSize ≤ (regs .x10).toNat) ∧
+    (∀ b ∈ cbs.flatten ++ lbs, b ∈ live ∧ b ∉ own ∧
+      ((regs .x10).toNat + GenF.Layouts.Vec.byteSize ≤ b.addr ∨ b.stop ≤ (regs .x10).toNat)) ∧
+    ∀ c ∈ claims, ∀ p, l.placements.getD c.column none = some p → p.variableCount ≤ l.stackLog
 
 /-- **The loop's failure**: a claim whose column is past the placements, where the code calls
 `panic_bounds_check`. -/
@@ -91,22 +92,26 @@ def ExtendClaimsFail (claims : List ColumnClaim) (l : Model.LayoutRust) : Prop :
 
 /-- **The loop's result, exact**: no claim's column is past the placements (`¬ ExtendClaimsFail`); `self` is `cs`
 then `claims.filterMap (Model.onStackRust l)`, owning `bufs`, fresh or recycled; the live set is `bufs` and the
-entry's without `own`, up to order; the capacity is `capTo`'s from the entry's for the result's length. -/
+entry's without `own`, up to order; the capacity is `capTo`'s from the entry's for the result's length; the claims'
+array and the layout unchanged (`walk` reads the layout and drops the claims afterwards). -/
 def ExtendClaimsPost (cs : List (Model.StackWeightRust × E)) (claims : List ColumnClaim) (l : Model.LayoutRust)
-    (live own : List Hole) (_τ : Nat) (regs : Reg → Word) (m : MachineState) (_r' : Reg → Word) (m' : MachineState)
-    (live' : List Hole) : Prop :=
+    (cbs : List (List Hole)) (bc : Word) (lbs : List Hole) (live own : List Hole) (_τ : Nat) (regs : Reg → Word)
+    (m : MachineState) (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
   ¬ ExtendClaimsFail claims l ∧
-    ∃ bufs, StackClaimsAtH m' (regs .x10) (cs ++ claims.filterMap (Model.onStackRust l)) bufs ∧
+    (∃ bufs, StackClaimsAtH m' (regs .x10) (cs ++ claims.filterMap (Model.onStackRust l)) bufs ∧
       live'.Perm (bufs ++ live.diff own) ∧ (∀ b ∈ bufs, b ∉ live ∨ b ∈ own) ∧
       memNat m' (regs .x10).toNat = capTo (memNat m (regs .x10).toNat)
-        (cs.length + (claims.filterMap (Model.onStackRust l)).length)
+        (cs.length + (claims.filterMap (Model.onStackRust l)).length)) ∧
+    ClaimArrH m' (m.getMem (regs .x11)) claims cbs ∧ LayoutAtH m' (m.getMem (regs .x11 + 16#64)) l bc lbs
 
-/-- **`walk`'s claim loop**, total with exact stops, for every vector of claims, column claims and layout: the
+/-- **`walk`'s claim loop**, total with exact stops, for every vector of claims, column claims and layout (and the
+blocks the claims and the layout own): the
 `ContractXTH` with `ExtendClaimsPre`, `ExtendClaimsPost`, `self`'s header (`a0`, 24 bytes) as `Out`, peak and drift
 `extendP` from `self`'s capacity and length at entry, and the stop `a0 = 2` only without `Room` or where
 `ExtendClaimsFail`. The owner's theorem: `Multilinear.ExtendClaims.total_image`. -/
 def ExtendClaimsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ cs claims l, ContractXTH env p i need (ExtendClaimsPre env cs claims l) (ExtendClaimsPost cs claims l)
+  ∀ cs claims l cbs bc lbs, ContractXTH env p i need (ExtendClaimsPre env cs claims l cbs bc lbs)
+    (ExtendClaimsPost cs claims l cbs bc lbs)
     (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.Vec.byteSize)
     (fun regs m => extendP l claims (memNat m (regs .x10).toNat) cs.length)
     (fun regs m => extendP l claims (memNat m (regs .x10).toNat) cs.length)

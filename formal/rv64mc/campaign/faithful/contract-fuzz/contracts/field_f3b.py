@@ -15,7 +15,10 @@
 #
 # Mutations: `f3b-sp-sel` shifts the reference's selector by one more bit; `f3b-sp-P` drops the selector's buffer
 # from the peak; `f3b-sp-noapart` drops `StackPointPre`'s slot-apart-from-the-point conjunct; `drops-own-short`
-# (k1_drops) drops the last owned block; `f3b-ext-cap` expects one capacity more than `capTo`'s.
+# (k1_drops) drops the last owned block; `f3b-ext-cap` expects one capacity more than `capTo`'s; `f3b-ext-noapart`
+# drops `ExtendClaimsPre`'s header-apart-from-the-claims conjunct; `f3b-ext-fail-lt` states `Fail` with `<` for `≤`;
+# `f3b-ext-bufs-short` drops the last block from the live-set check's `bufs`; `f3-stop-P` (field_f3) evaluates
+# `ExtendClaimsC`'s exact stop at a quarter of `extendP` too.
 from contracts.common import MUT, read_ok, stop_exact
 from contracts.field_f1 import eslice, elems
 from contracts.field_f3 import AllocF3, slot_h, kept_h, first, evec
@@ -147,6 +150,8 @@ class ExtendClaimsC(AllocF3):
         if (end - ptr) % 48 or end < ptr:
             return 'iterator not a whole number of claims'
         n = (end - ptr) // 48
+        if n > 1 << 16 or any(e.peek(ptr + 48 * k + 16) > 1 << 16 for k in range(n)):
+            return 'claims above the fuzzer\'s bound'
         claims = [(e.peek(ptr + 48 * k + 24), elems(c, e.peek(ptr + 48 * k + 8), e.peek(ptr + 48 * k + 16)),
                    (e.peek(ptr + 48 * k + 32), e.peek(ptr + 48 * k + 40))) for k in range(n)]
         pp, pn = e.peek(lp + 0x68), e.peek(lp + 0x70)
@@ -187,7 +192,7 @@ class ExtendClaimsC(AllocF3):
             r = kept_h(c, ptr, 48 * n)
             if r:
                 return r
-            if not (a + 24 <= ptr or ptr + 48 * n <= a):
+            if not (a + 24 <= ptr or ptr + 48 * n <= a) and 'f3b-ext-noapart' not in MUT:
                 return 'self header overlaps the claims'
         if lp % 8 or not read_ok(c.sp, lp, 192):
             return 'layout not readable'
@@ -234,10 +239,17 @@ class ExtendClaimsC(AllocF3):
 
     def fail(self, c):
         ptr, n, lp, claims, pls, slog = c.data[3]
+        if 'f3b-ext-fail-lt' in MUT:
+            return any(col > len(pls) for col, _, _ in claims)
         return any(col >= len(pls) for col, _, _ in claims)
 
     def stop(self, c, x, mem):
-        return stop_exact(c, x, self.P(c), self.fail(c))
+        return stop_exact(c, x, self.P(c) // 4 if 'f3-stop-P' in MUT else self.P(c), self.fail(c))
+
+    def lean_bufs(self, c):
+        """The post's `bufs`: every block the result owns (`StackClaimsAtH` read at the return)."""
+        bs = StackClaimsDropC.blocks(self, c)
+        return bs[:-1] if 'f3b-ext-bufs-short' in MUT and bs else bs
 
     def P(self, c):
         cap, ln = c.data[0], c.data[1]

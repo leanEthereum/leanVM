@@ -53,12 +53,12 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Multilinear.Scaler.New` | F | 2 | 293 | 3 | alloc | `ScalerNewC` (`Multilinear/ScalerNew/Defs`) | closed | `Multilinear.ScalerNew.total_image` | env | `5c46d990e` |
 | `Verifier.Field.Scaled.Mul` | F | 2 | 290 | 0 | none | `ScaledMulC` (`Field/ScaledMul/Defs`) | closed | `Field.ScaledMul.total_image` | env | `41e3b5c64` |
 | `Verifier.Field.E.SumChainIntoIterEIntoIterE` | F | 2 | 77 | 2 | consume | `ESumChainC` (`Shared/Contracts/Field`) | closed | `Field.ESumChain.total_image` | env | `9c9a48105` |
-| `Verifier.Multilinear.StackOffsets` | F | 3 | 137 | 6 | alloc | `StackOffsetsC` (`Shared/Contracts/Multilinear`; Pre fixed at `3c23e7f477`) | closed | `Multilinear.StackOffsets.total_image` | env (`hae`: the image's allocator) |  |
+| `Verifier.Multilinear.StackOffsets` | F | 3 | 137 | 6 | alloc | `StackOffsetsC` (`Shared/Contracts/Multilinear`; Pre fixed at `3c23e7f477`) | closed | `Multilinear.StackOffsets.total_image` | env (`hae`: the image's allocator) | `a07bd394df` |
 | `Core.Ptr.DropGlueVecTStackWeightEE` | F | 3 | 102 | 7 | consume | `StackClaimsDropC` (`Drop/DropGlueVecStackClaimsDefs`; `StackWeightAtH` over T's `RingWeightAtH`, pending in `Shared/Repr/PendingRingWeight`) | fuzzed |  |  |  |
 | `Verifier.Multilinear.Placement.EqAbove` | F | 3 | 102 | 1 | scoped | `EqAboveC` (`Shared/Contracts/Multilinear`; Pre excludes `variables > len`, owed below) | fuzzed |  |  |  |
 | `Verifier.Field.Powers` | F | 3 | 154 | 2 | alloc | `PowersC` (`Shared/Contracts/Field`) | closed | `Field.Powers.total_image` | env (`clmul`'s class mask in `env.data`) | `9c35ba1f04` |
 | `Verifier.Multilinear.Placement.StackPoint` | F | 3 | 95 | 1 | alloc | `StackPointC` (`Shared/Contracts/StackPoint`; Pre excludes `variables > stack_log`) | fuzzed |  |  |  |
-| `Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45` | F | 3 | 100 | 3 | alloc | `ExtendClaimsC` (`Shared/Contracts/ExtendClaims`, draft; exact stop, Fail a column past the placements; L's `LayoutAtH`, `capTo` pending in `Multilinear/Pending`) | todo |  |  |  |
+| `Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45` | F | 3 | 100 | 3 | alloc | `ExtendClaimsC` (`Shared/Contracts/ExtendClaims`, draft until the evidence check of round 3; exact stop, Fail a column past the placements; L's `LayoutAtH`, `capTo` pending in `Multilinear/Pending`) | todo |  |  |  |
 | `Verifier.Multilinear.EqKernel` | F | 4 | 1012 | 5 | alloc | `EqKernelC` (`Shared/Contracts/Multilinear`; Pre excludes `len ≥ 64`) | fuzzed |  |  |  |
 | `Verifier.Multilinear.MultilinearEvalE` | F | 4 | 1009 | 5 | scoped | `MultilinearEvalEC` (`Shared/Contracts/Multilinear`; Pre fixed in review round 1, C1) | fuzzed |  |  |  |
 | `Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0` | W | 1 | 92 | 2 | alloc |  | todo |  |  |  |

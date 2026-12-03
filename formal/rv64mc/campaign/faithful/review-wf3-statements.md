@@ -167,3 +167,69 @@ Notes:
 4. `StackPointC`: fits as a statement; before freezing, commit its random mode, stop states and a `Pre` mutation. `StackClaimsDropC`: fits as a statement; before freezing, commit unit states and a random mode, and reconcile `RingWeightVecsH` with track T.
 
 **F3's five frozen statements now fit.**
+
+# Round 3 (on `348c95a2a3`)
+
+Read-only; this section is uncommitted. Built `Shared.Contracts.ExtendClaims`, `Shared.Contracts.StackPoint`, `Drop.DropGlueVecStackClaimsDefs` (and what they import): rc 0. Read the committed logs; ran no fuzz in this round.
+
+**Verdicts: (1) every evidence item fits. (2) `ExtendClaimsC` fits as a statement; before freezing it owes the random mode below and three mutations, and one optional strengthening of its post.**
+
+## (1) Evidence
+
+| item | found | verdict |
+| --- | --- | --- |
+| `f3-stop-P` gap | `run_f3_states_stops_mut_f3-stop-P_9934.log`: 16 unsound; `powers` and `eq_above` each caught at `room 64` (`P/4 = 32`) and `room 512` (`P/4 = 256`), uncaught only at `room 32` where a quarter of the peak has no `Room` either | fits |
+| `StackPointC` random mode | `run_f3_states_random_9927.log`: `sp` 3,500 states, `Pre` held at 2,066, 0 unsound | fits |
+| `StackPointC` stop states | `run_f3_states_stops_9933.log`: 23 `sp` states (the brief says 21), 12 halts, 0 unsound | fits |
+| `StackPointC` `Pre` mutation | `f3b-sp-noapart`: 1 unsound in `unit`, 13 in `random` | fits |
+| `StackPointC` docstring | `Shared/Contracts/StackPoint.lean:13-15` says both size bounds hold only at the image's allocator | fits |
+| `StackClaimsDropC` unit states | 14 `scd` states in `run_f3_states_unit_9931.log`: 10 holding (every variant, empty points, spare capacity, header in a block not owned), 4 excluded with the expected verdict | fits |
+| `StackClaimsDropC` random mode | `scd` 3,500 states, `Pre` held at 2,751, 0 unsound | fits |
+| `drops-own-short` | 9 unsound in `unit`, 352 in `random` | fits |
+| `StackWeightAtH` on T's `RingWeightAtH` | `Shared/Repr/PendingRingWeight.lean`'s `RingWeightAtH` is identical, docstring included, to `Shared/Contracts/VecRuntime.lean` at `2c4ca03d4b` (extracted and compared as text); `formal/rv64mc-faithful-wt4`'s head has not changed that file since. `RingWeightOwnsH` wraps it with the point's blocks first, which is the order the drop and the round-2 unit heaps use | fits |
+| `RingWeightVecsH` removed | no occurrence left under `Rv64mcFaithful` or `contract-fuzz` | fits |
+| Minor 3, head line | names `f671125ee2` as the last reviewed commit and its own commit by reference; a file cannot carry its own hash | fits |
+
+## (2) `ExtendClaimsC` (`Shared/Contracts/ExtendClaims.lean`): first round
+
+Checked against the code (`800011b0`, 100 instructions), `bus.rs:113-116`, `Model.onStackRust` (`Model/Walk.lean:243`) and `GenF.Layouts`.
+
+**L's copies are verbatim.** All thirteen definitions of `Multilinear/Pending.lean` (`TermAtH`, `FormAtH`, `FormsAtH`, `FormVecsAtH`, `FormSliceAtH`, `FlushesAtH`, `TableAtH`, `BusBlockAtH`, `OptPlacementAtH`, `LayoutAtH`, `HdrH`, `growsP`, `capTo`) are identical, docstrings included, to `Shared/Repr/Layout.lean` and `Shared/Contracts/Layout.lean` at `d8db14c30f`; `wl1b`'s head has not changed either file since.
+
+**`Fail`: fits.** The code loads `placements.len` (`0x70` of the layout) and the claim's column (`0x18`) and branches to `panic_bounds_check` on `column ≥ len` (`bgeu`), for every claim the loop reaches, before it looks at the tag. `ExtendClaimsFail` is `∃ c ∈ claims, placements.length ≤ c.column`: the same condition (`ColumnClaimAtH` bounds the column below `2^64`, `LayoutAtH` gives the length word). A return means the loop reached every claim, so `¬ Fail` in `Post` is true; a stop is the panic or a failed allocation. The Model lemma (unreachable on decodable input) is listed for track E in `status.md`'s note. The boundary `column = len` is a unit state (`ext column past placements`, three placements, column 3).
+
+**Two-sided and exact stop: fits.** `claims.filterMap (Model.onStackRust l)` is total, and under `¬ Fail` its `getD` is the code's indexed read. `ContractXTH`'s stop is `a0 = 2 ∧ (¬ Room ∨ Fail)`. The second Rust-only panic (`stack_point`'s wrapped length) is excluded by `Pre`'s last conjunct, which is exactly `StackPointPre`'s `variableCount ≤ stackLog` for each claim with a placement, and is listed as owed.
+
+**Capacity: fits.** The code calls `do_reserve_and_handle(self, len, 1, 80)` only when `len = cap`, which gives `max (2 cap) 4` (80-byte elements, minimum 4): one step of `capTo`. The post pins `capTo cap₀ (|cs| + pushes)`, also right for no push (`|cs| ≤ cap₀`).
+
+**Peak and drift: fits.** `growsP 80 cap₀ …` charges each regrowth's new block; `claimCost` is `stackPointP` at the claim's point length and `stack_log - variables`, summed over all claims (the selectors are freed but charged, which only raises the bound; the points stay). Under `Room` at that sum every allocation succeeds, so a stop without `Fail` has no `Room`.
+
+**Windows, alignment, `OffFree`, apartness: fits.**
+- The iterator's three words are loaded before any call: 8-aligned and `ReadOk 24` suffice. The layout word is not read when the array is empty.
+- The claims' array (nonempty case only): 8-aligned, `ReadOk`, `KeptH`, apart from `self`'s header. It is read on every iteration, after `self`'s header and the heap have been written.
+- The layout: 8-aligned, `ReadOk 192`, `KeptH`, apart from the header; the code reads `0x68`, `0x70`, `0xa8` (`Layout.placements + 8`, `+ 16`, `Layout.stack_log`) on each iteration.
+- The placements' buffer and each claim's point buffer are blocks in use, not owned, apart from the header (heap blocks are aligned and in a window). `KeptH … live own` puts the array and the layout inside blocks not owned or outside the heap, so `self`'s buffers cannot overlap them.
+- `self`: `HdrH`, `StackClaimsAtH … own`, `own.Nodup` (it frees its buffer on a regrowth); `Out` is the header.
+- `stack_point`'s `Pre` at the inner call follows: slot (`sp + 8`) and placement copy (`sp + 0x50`) are in this frame and apart; the point is the claim's `Vec<E>` in a kept block; `variables ≤ stack_log` from `Pre`.
+- Empty buffers: an empty placements vector is never dereferenced (every column fails the bound first); an empty point passes its dangling pointer with length 0, which `StackPointPre` admits.
+
+**Findings.**
+
+- **R3-1 (minor, optional before freezing).** The post does not restate the layout or the claims' array at `m'`. `walk` uses the layout after the loop and then drops the column claims. Both are recoverable from the frame (the array and the layout are `KeptH` and apart from `Out`; their blocks are in use and not owned), as `AddScaledC`'s `other` is, but that needs a `keep` lemma for `LayoutAtH` over ten vectors and one for `ClaimArrH`. Either add `LayoutAtH m' lp l bc lbs` and `ClaimArrH m' ptr claims cbs` to the post (the owner proves the frame argument once), or say in the docstring that the caller recovers them from `HeapW` and name the lemmas.
+- **R3-2 (evidence).** The Python does not check `live'.Perm (bufs ++ live.diff own)` as the Lean states it: `bufs` returns only the blocks that are new, while the Lean's `bufs` is everything the result owns (kept inner buffers and an unregrown outer buffer included), and `f3_states.py`'s `ext` states check the frame and the top, not the live set. The conjunct is true by the argument above, but with `cs` nonempty no run has checked it. Capture's 12 calls come from one site.
+- **R3-3 (evidence).** The only mutation is `f3b-ext-cap` (the post's capacity). None touches a `Pre`, the `Fail` or the stop.
+- **R3-4 (evidence).** Of `LayoutAtH` the Python checks only the placements vector and `stack_log`, and of `lbs` only the placements' buffer. That is what the code reads; say so in the defence's conjunct table rather than "each Lean conjunct".
+
+**What the random mode must cover** before `ExtendClaimsC` is frozen:
+
+1. Placement: `self`'s header in the caller's stack and inside a block not owned; the claims' array and the layout in the caller's stack and in blocks; the header overlapping the array, the layout, a point's buffer and the placements' buffer (all rejected by `Pre`); rarely the callee's stack, a heap hole, an unaligned address.
+2. `self` at entry: empty with capacity 0, full (`len = cap`), spare capacity, and nonempty with all three weight variants (so that the old elements and their buffers are checked across a regrowth).
+3. Claims: a mix of `None` placements, `Some` placements, and columns at and past `placements.len()` in first, middle and last position; empty points with dangling pointers; `d = 0`; `variables` and `stack_log` at and above 64; a placement with `variables > stack_log` (rejected); enough pushes for two or more regrowths (0 to 4 to 8 to 16).
+4. Room: heaps whose last hole ends just below, between and at each allocation of the run (each selector, each point, each regrowth), with and without a later `Fail`, so that the exact stop is evaluated on both disjuncts and on returns at `room = P + 16`.
+5. Checks on a return: the whole of `StackClaimsAtH` for `cs ++ pushes` (old elements included), the capacity pin, the live set against the allocator's hole list as `Perm (bufs ++ live.diff own)` with the Lean's `bufs`, provenance, `hi ≤ τ + D`, and the frame over the caller's stack, the layout, the claims' array and every block not owned.
+6. Mutations: one `Pre` (drop the header/array apartness, or the `variables ≤ stack_log` conjunct), one `Fail` (`<` for `≤`, caught at `column = len`), one stop (`Room` at a fraction of `extendP`).
+
+## Round 3 verdict per item
+
+1. `f3-stop-P` gap: fits. `StackPointC` evidence and docstring: fits. `StackClaimsDropC` evidence: fits. `RingWeightAtH` copy: verbatim, fits; `RingWeightVecsH` gone. Minor 3: fits.
+2. `ExtendClaimsC`: fits as a statement on all four points asked (`Fail` with `¬ Fail` in `Post` and the lemma listed; `capTo`; windows, alignment, `OffFree`, apartness; two-sided, exact stop). L's copies: verbatim. Before freezing: the random mode above (R3-2), the three mutations (R3-3), the conjunct table corrected (R3-4), and R3-1 decided either way.
