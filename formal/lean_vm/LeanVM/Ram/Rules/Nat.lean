@@ -7,8 +7,7 @@ public import LeanVM.Ram.Rules.CoreScalar
 # Rules: natural numbers
 
 The compiler's rules on `ℕ` (`natAdd` to `natShiftLeft`, `caseNat`): a primitive of two numbers
-costs `Price.op o a b`, the operation's `CostMachine.Op.price` with both fetches and the put;
-`Price.op_add_lt` gives an addition's on one-limb operands.
+costs `Price.op o a b`, the operation's `CostMachine.Op.price` with both fetches and the put.
 -/
 
 namespace LeanVM.Ram

@@ -13,7 +13,7 @@ public import LeanVM.Guest.CoreMode.PairC
 # Normalizations over `WrittenC`
 
 `writtenC_skips`: atoms that are no heap events (`Skips`) add nothing to `WrittenC`; `writtenC_noAtom`: neither
-does an event that is no atom or call; `writtenC_prefix`: written before, written after more events.
+does an event that is no atom or call.
 -/
 
 namespace LeanVM.Guest.CoreMode

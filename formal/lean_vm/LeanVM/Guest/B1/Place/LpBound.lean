@@ -87,7 +87,7 @@ end LeanVM.Guest.B1
 # `level_positions` within a words bound
 
 A placed tree on some memory is a valid tree, so a words bound of the function's trees (`TotalLe`)
-bounds its words (`relAtIn_le`, `Place/Fresh.lean`). `lp_bound`: with every frame below `2^32`, `level_positions`
+bounds its words (`relAtIn_le`). `lp_bound`: with every frame below `2^32`, `level_positions`
 placed after a fresh window table, positions and window pointers holds on a fresh memory
 (`fresh_exists`), so `lpN ≤ B`.
 -/

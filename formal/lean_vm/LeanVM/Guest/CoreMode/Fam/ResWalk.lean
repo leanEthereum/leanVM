@@ -18,8 +18,8 @@ public import LeanVM.Guest.Memory.Family
 
 A search over the events at the set bits of a number is one over the spine (`mem_pickB`, with each search's `_mono`);
 a check of the payloads under a callee's index in a table its list's `tabOk` pins is the check of the list's entries of
-that callee (`tab_all`, `tabOk.all`, `tabOk.mem`). The walkers are monotone in their predicates (`sitesB_imp`,
-`blockAll_imp`, `RangeOk.imp`, `allB_ctx`, with every context `allB` passes extending its first), and one walk of a
+that callee (`tab_all`, `tabOk.all`, `tabOk.mem`). The walkers are monotone in their predicates
+(`blockAll_imp`, `RangeOk.imp`, `allB_ctx`, with every context `allB` passes extending its first), and one walk of a
 body (`allB`) gives the call sites' check (`allB_sites`) and the atoms' (`allB_block`).
 -/
 
