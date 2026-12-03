@@ -1555,7 +1555,7 @@ noncomputable def programCache (base : QueryCache HashSpec) (seed : MasterSeed)
 
 theorem programCache_parameter (base : QueryCache HashSpec) (seed : MasterSeed) (material : Material) :
     programCache base seed material (parameterInput seed) = some (parameterOutput material) := by
-  simp [programCache]
+  rw [programCache, QueryCache.ofFn_apply, ite_eq_left rfl]
 
 theorem programCache_prf (base : QueryCache HashSpec) (seed : MasterSeed) (material : Material) :
     programCache base seed material (prfInput seed) = some (prf material) := by
@@ -4153,9 +4153,11 @@ instance coordinateFintype : Fintype Coordinate where
       Coordinate.chain x.1 x.2.1 x.2.2.1 x.2.2.2.1 x.2.2.2.2) ∪
     (Finset.univ.image fun x : Index × FTree × FLeaf × Fin 2 =>
       Coordinate.fors x.1 x.2.1 x.2.2.1 x.2.2.2)
-  complete := by
-    intro p
-    cases p <;> simp
+  complete
+    | .chain lay tree leaf chainIdx position => Finset.mem_union_left _
+        (Finset.mem_image_of_mem _ (Finset.mem_univ (lay, tree, leaf, chainIdx, position)))
+    | .fors index κ leaf position => Finset.mem_union_right _
+        (Finset.mem_image_of_mem _ (Finset.mem_univ (index, κ, leaf, position)))
 
 inductive Address where
   | chain (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (chainIdx : ChainIndex)
@@ -4168,9 +4170,11 @@ instance addressFintype : Fintype Address where
     (Finset.univ.image fun x : Layer × TreeIndex × LeafIndex × ChainIndex × ChainStep =>
       Address.chain x.1 x.2.1 x.2.2.1 x.2.2.2.1 x.2.2.2.2) ∪
     (Finset.univ.image fun x : Index × FTree × FLeaf => Address.fleaf x.1 x.2.1 x.2.2)
-  complete := by
-    intro p
-    cases p <;> simp
+  complete
+    | .chain lay tree leaf chainIdx step => Finset.mem_union_left _
+        (Finset.mem_image_of_mem _ (Finset.mem_univ (lay, tree, leaf, chainIdx, step)))
+    | .fleaf index κ leaf => Finset.mem_union_right _
+        (Finset.mem_image_of_mem _ (Finset.mem_univ (index, κ, leaf)))
 
 def Address.position : Address → Position
   | .chain lay tree leaf chainIdx step => .chain lay tree leaf chainIdx step
