@@ -2128,8 +2128,8 @@ class Cert:
             out += [d.rstrip('\n') for d in defs]
             out.append(f'/-- The residuals\' trie. -/\n{ldef("resT", "Exec.Trie CRes", rt).rstrip()}')
             out.append(f'/-- The frame run cells\' trie. -/\n{ldef("fasT", "Exec.Trie (ℕ × ℕ)", ft).rstrip()}')
-            out.append(f'theorem resT_eq : trieFrom ({self.cert}).res 0 .nil = resT := by kernel_rfl')
-            out.append(f'theorem fasT_eq : trieFrom ({self.cert}).fas 0 .nil = fasT := by kernel_rfl')
+            out.append(f'theorem resT_eq : trieFrom ({self.cert}).res 0 .nil = resT :=\n  trieFrom_of_bfsTrie (by kernel_rfl)')
+            out.append(f'theorem fasT_eq : trieFrom ({self.cert}).fas 0 .nil = fasT :=\n  trieFrom_of_bfsTrie (by kernel_rfl)')
         n = len(self.ps)
         out.append('/-- The arms\' ends. -/\nnoncomputable def ends : List ℕ := ' +
                    ' ++ ('.join(f'ends{j}' for j in range(n)) + ')' * (n - 1))
@@ -2357,9 +2357,12 @@ class Function:
 
 def module(mod, what, imports, parts):
     """A module of `parts`, elaborated one declaration after another (`Elab.async` off): as parallel tasks they contend
-    for the environment's shared reference counts, about twice the CPU for the same instructions."""
+    for the environment's shared reference counts, about twice the CPU for the same instructions. The tries' equations
+    (`resT_eq`) read `ListTrie` in their proofs alone, so it is imported privately."""
+    tries = any('trieFrom_of_bfsTrie' in p for p in parts)
     return (HEADER(mod, what) + ''.join(f'public import {m}\n' for m in sorted(imports)) +
             'public meta import LeanVM.Guest.DataLit\npublic meta import LeanVM.Guest.Packed.NatLit\n'
+            + ('import LeanVM.Guest.CoreMode.ListTrie\n' if tries else '') +
             'meta import LeanVM.KernelRfl\n\n'
             'set_option maxRecDepth 100000\nset_option Elab.async false\n\nopen LeanVM.Guest.CoreMode\n\n' + '\n'.join(parts))
 
