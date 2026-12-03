@@ -31,3 +31,23 @@ The Python twins already compared the capacity with 2 inside one combined check.
 Each has a mutation that must be caught: `b1-claims-cap` in capture, and `cap-off` in the unit fuzzer.
 
 `Claim` and `TryMap` are left unchanged. Their outputs are a claim's point vector and an array of claims. `verify_bus_balance` never grows either one. They are freed by `drop<Vec<ColumnClaim>>`, whose contract reads each buffer's size from memory. So no caller needs their capacities pinned.
+
+## Proofs at the image
+
+Every image theorem below carries the axiom pin `propext, Classical.choice, Quot.sound` (`#guard_msgs in #print axioms`), and its module built with rc 0 on the commit named. Heartbeats are measured with `set_option Elab.async false in #count_heartbeats in` on a scratch copy; every executor-run declaration is under 1M.
+
+### The three drops (`58ae644e7a`, `9ba8413d6a`, `6bf4320e43`)
+
+**What.** `DropBusLayoutC`, `DropVecColumnClaimC`, `DropSidesC` over any program holding the template (`Drop.Bus.total`, `Drop.ColumnClaims.total`, `Drop.Sides.total`) and at the image (`Drop.Bus.busLayout_image`, `columnClaims_image`, `sides_image`), in the `DropSpecT` shape of the finished drops. **Why.** `drop_glue::<BusLayout>` reuses `drop_glue::<keccak::Claim>`'s frame state, free step and header-keeping lemma rather than restating them; the two loops (`Vec<ColumnClaim>`'s points, the iterator's remaining tuples) are bottom-tested, and `Sides` takes the early return when `start = end` separately, which is the case `verify_bus_balance` reaches at 3400 (`SOut`'s `iter_end`, review R5-2). **Claims.** Hypotheses are only `env.alloc = AllocEnv.image` and the generated need; `deallocate` is `Deallocate.total_image`. **Evidence.** Heartbeats: `Drop.Bus.total` 110,396; `ColumnClaims.total` 149,192 (`cc_free` 23,041); `Sides.total` 59,284 (`sd_free` 19,592).
+
+### `FromElemFormC` (`15800e6538`)
+
+**What.** `Bus.FromElemForm.total`, `total_image`. The run splits at label 166: `total` runs the prologue, the inlined `allocate_first_fit` (`AffSpecT.site`; `halt` on `Err` refuted by `galloc_none_not_room`, so the stop is exactly `HeapStop`), `used` raised and the element's length test (the nonzero branch is dead by `FormAtH`); `tail` takes the facts at 166 (`AllocNew` of the block, the saves, the element's words, the frame) and runs the block stores, the header and the epilogue. **Why.** The single piece measured 1,033,479 heartbeats. **Claims.** The post's terms capacity (`0` in a clone, the element's own in the last row, review of the capacities R1) is the header the code stores. **Evidence.** `tail` 597,995, `total` 342,354; module build rc 0, 54 s. A kernel deep recursion from `omega` on `toNat` sums with constants near `2^64` in the prologue's frame was removed by routing those bounds through `toNat_neg`.
+
+### `SelectorsC` (`a9dee01eba`)
+
+**What.** `Bus.Selectors.total`, `total_image`: `from_iter` over the placements with closure 3 (`eq_above` on each). Split at the loop head (`Inv`, label 40) and after the call (`Mid`, label 45). **Claims.** `total_image` takes one hypothesis beyond the environment: F3's `EqAboveC`, closed since the merge of faithful `bed49be498` by F3's `Multilinear.EqAbove.total_image`, so `total_image` takes only `hae` and `eq_eval`'s class-mask word in `env.data`. The stop facts are named lemmas (`stop_alloc`, `stop_call`); the `Ok` path uses no `Room` (rule 18). **Evidence.** `run` 282,178, `step` 85,630, `after` 60,170, `exitT` 73,571.
+
+### `FrameworkC` (`443c30225e`)
+
+**What.** `Bus.Framework.total`, `total_image`: closure 2, split by its three `dot` calls (`run`: prologue, allocation, `weights[..3]`'s bound; `first`, `second`, `third`; `exitT`). **Claims.** No `Pending` hypothesis: `dot` is F's `Multilinear.Dot.total_image`; the hypotheses are `env.alloc = AllocEnv.image` and clmul's class-mask word in `env.data`. Stop lemmas: `stop_alloc` (`Err` only without `Room`), `fail_dot1/2/3` and `dot_short` (the slice bounds and `dot`'s own stop are exactly the Model's failure, `FrameworkFail`); `memory`'s bounds checks are refuted by `Pre`. The `Ok` paths use no `Room`. **Evidence.** `run` 328,545, `first` 183,276, `second` 627,479, `third` 251,077, `exitT` 321,457.

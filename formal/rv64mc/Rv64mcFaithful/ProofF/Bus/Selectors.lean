@@ -16,6 +16,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Bus.Selectors.Step
+import Rv64mcFaithful.ProofF.Multilinear.EqAboveImage
 
 namespace Rv64mc.ProofF.Bus.Selectors
 
@@ -220,19 +221,17 @@ theorem total (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hD : L.d_ALLOCATOR.add
 
 open MachineChecked.RiscV.Lift in
 /-- **`from_iter` with closure 3 of the faithful image meets `SelectorsC`**, on the image's allocator, for every
-`need` at least its own, given `eq_above`'s contract at its `GenF.Needs` value. -/
-theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
-    (hn : GenF.Needs.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter ≤ need)
-    (hEA : EqAboveC env (liftProg GenF.fns) GenF.Idx.Verifier.Multilinear.Placement.EqAbove
-      GenF.Needs.Verifier.Multilinear.Placement.EqAbove) :
+`need` at least its own, given the class mask's word in `env.data` (`eq_above`'s, F3's `EqAbove.total_image`). -/
+theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)
+    (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) {need : Nat}
+    (hn : GenF.Needs.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter ≤ need) :
     SelectorsC env (liftProg GenF.fns)
       GenF.Idx.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter need :=
   total GenF.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter.tmpl_eq
     GenF.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter.wf rfl
     hae (Alloc.AllocateFirstFit.total_image env) (Alloc.Halt.capacity_overflow_image env 0)
-    (Alloc.Halt.halt_image env) hEA
-    (by unfold GenF.Needs.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter at hn
-        unfold GenF.Needs.Verifier.Multilinear.Placement.EqAbove; omega)
+    (Alloc.Halt.halt_image env) (Multilinear.EqAbove.total_image env hae hd le_rfl)
+    (by unfold GenF.Needs.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter at hn; omega)
 
 end Rv64mc.ProofF.Bus.Selectors
 
