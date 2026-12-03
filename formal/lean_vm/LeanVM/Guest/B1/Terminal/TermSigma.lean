@@ -354,7 +354,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
   obtain ⟨hHs, hHl, e20, e21, e22, e23, e24, e25, e26, e31, e32, e34, ekb, e43⟩ :=
     head_complete (R := R) hS gH (m := m) (rm := rm) (ps := p1Of x) (kbw := kbWords layout) hlm1
       (by rw [e6, hglm]) e3 h14
-      (by rw [e14]; exact aL _ _ (by term_region)) (hBuf _ m2)
+      (by rw [e14]; exact aL _ _ (by term_region)) (hBuf (b0 + 70, _) m2)
       (fun k hk => rB _ ⟨_, m2, by omega, by rw [piW_length]; omega⟩) hkbL
       (fun i hi => by rw [e8]; exact aL _ _ (by term_region))
   have hkb : ∀ i < 8, σ (.n (kbV i)) = gen ^ kbExp layout i := fun i hi ↦ by

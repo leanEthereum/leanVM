@@ -90,7 +90,7 @@ theorem length_expTableWords : expTableWords.length = 236 := by
   simp [expTableWords, length_etWordsN]
 
 theorem memL_single {rd : Reader} {b : ℕ} {w : List E} (h : MemL rd [(b, w)]) :
-    ReadsAt rd (ofK (Parameters.addressOfIndex b)) w := h _ (List.mem_singleton_self _)
+    ReadsAt rd (ofK (Parameters.addressOfIndex b)) w := h (b, w) (List.mem_singleton_self _)
 
 theorem expTables_of_memL {rd : Reader} {sqE : ℕ} (h : MemL rd (log2Lin sqE)) :
     ExpTables rd (ofK (Parameters.addressOfIndex sqE)) := by

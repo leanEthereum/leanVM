@@ -63,7 +63,7 @@ theorem eqc_kid_completeB (κ : ℕ) (hκ : 6 ≤ κ) {b ba bb : ℕ} {s : E} {a
           (Returns []) Beqc := by
   refine (completeAtDTB_of_relIn eqc_pure List.mem_cons_self
     (fun rd t rets' hn hv hb => hEqc rd t _ rets' hn hv hb) fun rd hl hm => ?_).toCompleteAtB
-  have hm0 : ReadsAt rd (ofK (addressOfIndex b)) (eqChain s as bs) := hm _ List.mem_cons_self
+  have hm0 : ReadsAt rd (ofK (addressOfIndex b)) (eqChain s as bs) := hm (b, _) List.mem_cons_self
   have hmL : MemL rd L := fun q hq => hm q (List.mem_cons_of_mem _ hq)
   obtain ⟨ha, hb⟩ := hrd rd hl hmL
   subst hcg
@@ -98,7 +98,7 @@ theorem l15_kid_completeB (κ : ℕ) {b bp m : ℕ} {rm glm : E} {ps : List E} {
       (by show logG glm * K15 + fs fn_idx% «check_opening_terminal_loop0» = m * K15 + fs
             fn_idx% «check_opening_terminal_loop0»; rw [hlog]))
     fun rd hl hm => ?_).toCompleteAtB
-  have hm0 : ReadsAt rd (ofK (addressOfIndex b)) (piW rm ps m) := hm _ List.mem_cons_self
+  have hm0 : ReadsAt rd (ofK (addressOfIndex b)) (piW rm ps m) := hm (b, _) List.mem_cons_self
   have hmL : MemL rd L := fun q hq => hm q (List.mem_cons_of_mem _ hq)
   have hstep : ∀ k, 1 ≤ k → k < m →
       (piW rm ps m).getD (k + 1) 0 = (piW rm ps m).getD k 0 * (ps.take m).getD k 0 := by
