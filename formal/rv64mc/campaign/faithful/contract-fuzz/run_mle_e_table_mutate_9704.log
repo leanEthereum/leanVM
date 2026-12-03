@@ -1,0 +1,4 @@
+python3 -I field_f2.py . ../../../out/genF.elf mle_e_table 30 9704 mutate
+  26799 FAIL mle_e_table scaled_mul value
+      1 mle_e_table 30 mutate [('FAIL', 26799), ('ok', 30), ('scaled_mul at site 2: ok', 1361)]
+mle_e_table 30 mutate [('FAIL', 26799), ('ok', 30), ('scaled_mul at site 2: ok', 1361)]

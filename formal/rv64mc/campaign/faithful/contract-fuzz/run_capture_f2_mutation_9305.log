@@ -1,0 +1,22 @@
+capture.py --contracts esum_chain --mutate f2-esum-own --seed 9305 --jobs 4 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4.words
+mode contracts, contracts esum_chain, mutations f2-esum-own, cuts -, windows on, seed 9305, 4 runs
+run hint-rate4: 16152 words, 113321094 steps, 64s, halt 0; allocations 8592, frees 8592
+run fibonacci-rate4: 16664 words, 114356401 steps, 64s, halt 0; allocations 8638, frees 8638
+run chain4-rate1: 38700 words, 184831937 steps, 108s, halt 0; allocations 11221, frees 11221
+run unroll-rate4: 16664 words, 114169209 steps, 64s, halt 0; allocations 8641, frees 8641
+ESumChainC: 12 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 16
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Bus.VerifyBusBalance (Verifier.Field.E.SumChainIntoIterEIntoIterE) 8001c650 | None | Pre held: 12
+  [hint-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c650: frees a block in use at entry that it does not own; args bffff780 3 2003fa18 33; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c650: consume; args bffff780 3 2003fa18 33; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c650: frees a block in use at entry that it does not own; args bffff780 3 2003f858 33; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c650: consume; args bffff780 3 2003f858 33; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c650: frees a block in use at entry that it does not own; args bffff780 3 2003fe58 33; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c650: consume; args bffff780 3 2003fe58 33; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c650: frees a block in use at entry that it does not own; args bffff780 3 2003f9c8 33; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c650: consume; args bffff780 3 2003f9c8 33; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [chain4-rate1] heap at Verifier.Bus.VerifyBusBalance ra 8001c650: frees a block in use at entry that it does not own; args bffff780 3 2006b000 33; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [chain4-rate1] heap at Verifier.Bus.VerifyBusBalance ra 8001c650: consume; args bffff780 3 2006b000 33; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [chain4-rate1] heap at Verifier.Bus.VerifyBusBalance ra 8001c650: frees a block in use at entry that it does not own; args bffff780 3 20069768 33; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [chain4-rate1] heap at Verifier.Bus.VerifyBusBalance ra 8001c650: consume; args bffff780 3 20069768 33; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+summary: contracts esum_chain, 4 runs, 12 calls checked, 16 failures (Pre 0, other 16), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 108s (ESumChainC 12 calls, Pre fails 0, other failures 16)
