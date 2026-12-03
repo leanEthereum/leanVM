@@ -9,10 +9,10 @@
 module
 
 public import LeanVM.Semantics.Lemmas
-public import Functional.LeanIsa
+public import Spec.LeanIsa
 public import LeanVM.Facts.IsaWith
-public import Functional.Fast.QuadExt
-public import Functional.Fast.FieldWords
+public import Spec.Fast.QuadExt
+public import Spec.Fast.FieldWords
 
 @[expose] public section
 
@@ -38,7 +38,7 @@ used are closed walks, about which nothing is claimed; what follows the first vi
 registers is one of them.
 
 **Under any semantics of `KECCAK`** (`exists_runB_of_perm`): the same, for the steps and runs
-of a semantics `S` (`Functional.LeanIsa`: `stepB S`, `runB S`), the deployed one or the
+of a semantics `S` (`Spec.LeanIsa`: `stepB S`, `runB S`), the deployed one or the
 reduction-blind `keccakFree`.
 
 ## Wrong readings excluded

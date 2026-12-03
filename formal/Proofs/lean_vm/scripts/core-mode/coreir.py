@@ -26,7 +26,7 @@ def _inputs():
     `memo.LATE`) and data, the statement's data, and the parsing scripts."""
     guest = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest')
     pats = [os.path.join(guest, 'Pack', '*', '*.lean'), os.path.join(guest, 'Data', '*.lean'),
-            os.path.join(HERE, '..', '..', '..', '..', 'Functional', 'Data', '*.lean'), os.path.join(HERE, 'coreir.py'),
+            os.path.join(HERE, '..', '..', '..', '..', 'Spec', 'Data', '*.lean'), os.path.join(HERE, 'coreir.py'),
             os.path.join(HERE, 'compiled.py'), os.path.join(HERE, '..', 'bridge-cert', 'data.py')]
     h = hashlib.sha256()
     for p in sorted(f for pat in pats for f in glob.glob(pat) if not memo.LATE.search(os.path.abspath(f))):

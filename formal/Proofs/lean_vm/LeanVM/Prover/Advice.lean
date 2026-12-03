@@ -6,7 +6,7 @@
 
 module
 
-public import Functional.Prover.Execute
+public import Spec.Prover.Execute
 
 /-!
 # The advice's text

@@ -12,9 +12,9 @@ public import Security.LeanVm
 public import LeanVM.Protocol.Errors
 import LeanVM.Facts.Verifier
 import LeanVM.Protocol.Extraction.Defs
-import Functional.Fast.Keccak
-import Functional.Fast.QuadExt
-import Functional.Fast.FieldWords
+import Spec.Fast.Keccak
+import Spec.Fast.QuadExt
+import Spec.Fast.FieldWords
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 public import VCVio.EvalDist.ProbabilityNotation

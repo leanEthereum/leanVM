@@ -37,11 +37,11 @@ git diff "$base" -- '*.rs' | grep -nE '^\+.*(pub (use|fn|unsafe fn|struct|enum|t
 Skip this step if the diff does not touch `formal/`, `guests/` or `crates/zkdsl_compiler`.
 
 ```sh
-git diff --stat "$base" -- formal/Functional formal/Security formal/LIMITATIONS.md guests crates/zkdsl_compiler
+git diff --stat "$base" -- formal/Spec formal/Security formal/LIMITATIONS.md guests crates/zkdsl_compiler
 git diff "$base" -- formal | grep -nE '^\+.*(set_option (maxHeartbeats|maxRecDepth|synthInstance|linter)|@\[nolint|#(eval|print|check|reduce)\b|TODO|FIXME|no longer|used to|previously)'
 ```
 
-- If `formal/Functional/` or `formal/Security/` changed, or a guest or compiler change reaches it through the generated `Functional/Data/`, check that what is proved changed only as intended, and that the description says so clearly, with the reason (`formal-statements`, section 4).
+- If `formal/Spec/` or `formal/Security/` changed, or a guest or compiler change reaches it through the generated `Spec/Data/`, check that what is proved changed only as intended, and that the description says so clearly, with the reason (`formal-statements`, section 4).
 - Justify or remove each new budget or suppression. Remove debug commands outside `tests/`, commented-out code, `TODO`s and history words.
 - For each theorem the title or the description names, run `#print axioms Name` in a temporary file outside the projects, or rely on the root file that pins it and say so. Quote the result.
 - For a change to proofs or generators, compare the changed modules' instructions in `.lake/lake-build.tsv` before and after, on one machine.
@@ -63,7 +63,7 @@ cargo clippyall > "$log/clippy.log" 2>&1; echo "clippy exit $?"
 | the experimental tree, a CPU tier, an x86-only `cfg` arm | the checks in `AGENTS.md`, "Building and testing" |
 | `bindings/` | the commands in `bindings/README.md`, run from `bindings/` |
 | `doc/leanvm` | `(cd doc/leanvm && latexmk -pdf main.tex)`, and `make-drafts.sh` after a section is added, renamed or renumbered |
-| a few Lean modules | `lake build <Module>`, or `python3 -I ../../lake-build.py . <Module>` from the proof project (`../lake-build.py` from `Functional/` or `Security/`) for a heavy one |
+| a few Lean modules | `lake build <Module>`, or `python3 -I ../../lake-build.py . <Module>` from the proof project (`../lake-build.py` from `Spec/` or `Security/`) for a heavy one |
 | the guest | `scripts/regen-guest.sh --check` and `python3 -I scripts/check-fresh`, from `formal/Proofs/lean_vm` |
 | `formal/`, or Rust that `formal/` specifies | `./check-all.sh lean vectors` from `formal/` (`formal/AGENTS.md`, "Commands"), or the projects you touched, and say which |
 | performance | the benchmark commands in `AGENTS.md`, "Benchmarking", on the base and on the branch |
@@ -97,7 +97,7 @@ Check every comment, doc comment and document that the diff adds against `CONTRI
 **Keep the description as short as possible.** A few lines: what changes and why, then the checks. No restating the diff, no background the reviewer knows, no headings for a small change. Cut every sentence that does not help the reviewer decide.
 
 - The title is a conventional commit, with a scope where one area is touched (`formal` for `formal/`). A proof-only change is `feat` or `refactor`.
-- The description gives, each in a line or two, what `CONTRIBUTING.md` and, for `formal/`, `formal/CONTRIBUTING.md` ask for: what changes and why; each check with its command, result and commit; the known gaps; the agents used and what they did. For a change to `formal/Functional/` or `formal/Security/`, the items of `formal/CONTRIBUTING.md`, "Change the statement". For proofs or generators, the instructions before and after.
+- The description gives, each in a line or two, what `CONTRIBUTING.md` and, for `formal/`, `formal/CONTRIBUTING.md` ask for: what changes and why; each check with its command, result and commit; the known gaps; the agents used and what they did. For a change to `formal/Spec/` or `formal/Security/`, the items of `formal/CONTRIBUTING.md`, "Change the statement". For proofs or generators, the instructions before and after.
 - Claim only what a check or a source shows. Draft it in a file outside the repository.
 
 ## 9. Review the diff

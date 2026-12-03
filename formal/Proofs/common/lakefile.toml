@@ -8,11 +8,11 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 
-# The statement: what an implementation computes (`Functional/`) and the security proved of it
+# The statement: what an implementation computes (`Spec/`) and the security proved of it
 # (`Security/`), definitions and end statements only.
 [[require]]
-name = "functional"
-path = "../../Functional"
+name = "spec"
+path = "../../Spec"
 
 [[require]]
 name = "security"

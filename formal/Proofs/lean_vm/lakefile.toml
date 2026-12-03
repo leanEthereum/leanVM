@@ -10,11 +10,11 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 
-# The statement: what an implementation computes (`Functional/`) and the security proved of it
+# The statement: what an implementation computes (`Spec/`) and the security proved of it
 # (`Security/`), definitions and end statements only.
 [[require]]
-name = "functional"
-path = "../../Functional"
+name = "spec"
+path = "../../Spec"
 
 [[require]]
 name = "security"
@@ -28,7 +28,7 @@ path = "../common"
 
 # The signature schemes whose security leanVM's formal/Proofs/lean_xmss and
 # formal/Proofs/lean_sphincs prove, and LeanDA, whose security formal/Proofs/lean_da proves: the
-# schemes are in `Functional/` and `Security/`, and the guest's modules import what is left of their
+# schemes are in `Spec/` and `Security/`, and the guest's modules import what is left of their
 # Scheme modules, built here with this package's toolchain and dependencies, so they come first: a
 # later requirement's versions take precedence.
 [[require]]

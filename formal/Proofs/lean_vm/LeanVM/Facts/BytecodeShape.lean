@@ -7,7 +7,7 @@
 module
 
 public import Security.LeanVmGuest
-public import Functional.Verifier.Lib
+public import Spec.Verifier.Lib
 
 @[expose] public section
 

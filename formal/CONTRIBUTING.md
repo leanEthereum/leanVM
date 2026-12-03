@@ -2,16 +2,16 @@
 
 These rules add to the repository's, [`../CONTRIBUTING.md`](../CONTRIBUTING.md), for the Lean proofs. [`AGENTS.md`](AGENTS.md) gives the build and the gate.
 
-A reviewer reads only the statement, `Functional/` and `Security/`, and [`LIMITATIONS.md`](LIMITATIONS.md). The kernel checks the rest, so beyond correctness two things decide its quality:
+A reviewer reads only the statement, `Spec/` and `Security/`, and [`LIMITATIONS.md`](LIMITATIONS.md). The kernel checks the rest, so beyond correctness two things decide its quality:
 
 - **Maintainability.** The proofs will have to change as the Rust, the guest and the dependencies move. Write them to be easy to update: elegant, easy to follow, and structured so that a change breaks one place, not many.
-- **Build time.** The Lean build is most of CI's time. CI rebuilds every module a change touches and everything that imports it, so a change low in the imports (`Functional/`, a core definition) rebuilds most of the project. Added kernel or elaboration work is a cost.
+- **Build time.** The Lean build is most of CI's time. CI rebuilds every module a change touches and everything that imports it, so a change low in the imports (`Spec/`, a core definition) rebuilds most of the project. Added kernel or elaboration work is a cost.
 
 We care about both, and they often pull apart: find the right balance, and where they conflict, say in the pull request which way you went and why. A speedup can cost clarity, and a clearer proof can cost build time: weigh both.
 
 ## Keep the trusted base small
 
-The trusted base is what a reviewer must trust: `Functional/`, `Security/` and every library definition they use (Mathlib, VCVio, CompPoly), with Lean's kernel. We want it as small as possible. A new definition, import or library in either grows it and needs a reason. A change that shrinks it is always welcome.
+The trusted base is what a reviewer must trust: `Spec/`, `Security/` and every library definition they use (Mathlib, VCVio, CompPoly), with Lean's kernel. We want it as small as possible. A new definition, import or library in either grows it and needs a reason. A change that shrinks it is always welcome.
 
 ## Change the statement
 
@@ -36,7 +36,7 @@ No gate catches these two defects in a statement; check them yourself:
 
 ## The Lean and the Rust
 
-The statement (`Functional/`, `Security/`) is the source of truth: it cites no Rust. The Rust verifier and prover must comply with it; the differential tests are evidence of that, not proof. When they disagree, the Rust has a bug, or the statement must change, by the rules above.
+The statement (`Spec/`, `Security/`) is the source of truth: it cites no Rust. The Rust verifier and prover must comply with it; the differential tests are evidence of that, not proof. When they disagree, the Rust has a bug, or the statement must change, by the rules above.
 
 A proof need not follow the Rust: choose the best argument from first principles.
 

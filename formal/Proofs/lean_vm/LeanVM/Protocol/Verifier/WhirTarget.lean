@@ -7,12 +7,12 @@
 module
 
 import LeanVM.Parameters.Whir
-public import Functional.Verifier.Lib
+public import Spec.Verifier.Lib
 
 /-!
 # The WHIR opening's program
 
-`Functional/Verifier/Whir.lean` transcribes `verify_whir` (`crates/verifier/src/whir.rs`)
+`Spec/Verifier/Whir.lean` transcribes `verify_whir` (`crates/verifier/src/whir.rs`)
 with its running claim threaded through every fold round (`WhirState.claim`), the form the proofs
 reason on directly; the threaded copy of the opening this module held for the protocol before
 `f128` is gone. What is left:

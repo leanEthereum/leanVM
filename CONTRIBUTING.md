@@ -89,7 +89,7 @@ These rules cover all prose: documents, `AGENTS.md` and the skills, Rust and Lea
 - **F1.** After the imports, give each Lean file a module docstring (`/-! ... -/`): a title, then what the file states or proves.
 - **F2.** Give a non-trivial definition or theorem a docstring (`/-- ... -/`) that states its meaning and every hypothesis that changes it, in prose. A theorem's docstring is its statement in English. When the code reads naturally and is simple to understand, it needs no docstring (D1), except an end statement.
 - **F3.** Put a transcription note or a proof step in an ordinary comment next to its line, not in the docstring.
-- **F4.** In `formal/Functional/` and `formal/Security/`, a comment cites no Rust (`formal/AGENTS.md`, "Statement"). Elsewhere, cite by name. [`formal/CONTRIBUTING.md`](formal/CONTRIBUTING.md) and [`formal/AGENTS.md`](formal/AGENTS.md) hold the rest for `formal/`.
+- **F4.** In `formal/Spec/` and `formal/Security/`, a comment cites no Rust (`formal/AGENTS.md`, "Statement"). Elsewhere, cite by name. [`formal/CONTRIBUTING.md`](formal/CONTRIBUTING.md) and [`formal/AGENTS.md`](formal/AGENTS.md) hold the rest for `formal/`.
 
 ### Mathematics and the specification
 

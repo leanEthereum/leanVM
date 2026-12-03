@@ -1,4 +1,4 @@
-import Functional.Prover.Execute
+import Spec.Prover.Execute
 import LeanVM.Protocol.Verifier
 import LeanVM.Cli.Common
 import LeanVM.Cli.Execute

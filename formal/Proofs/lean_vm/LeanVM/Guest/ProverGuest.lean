@@ -1,13 +1,13 @@
 /-
   LeanVM.Guest.ProverGuest
 
-  `Functional/LeanVmGuestProver.lean`'s witness generation is the honest hint generator the proofs use
+  `Spec/LeanVmGuestProver.lean`'s witness generation is the honest hint generator the proofs use
   (`LeanVM.Guest.Hints`).
 -/
 
 module
 
-public import Functional.LeanVmGuestProver
+public import Spec.LeanVmGuestProver
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.AcceptableChild
 import LeanVM.Wire.ReadWrite
@@ -16,7 +16,7 @@ import LeanVM.Protocol.Verifier.Load
 /-!
 # The statement's witness generation is the proofs' hint generator
 
-`Functional/LeanVmGuestProver.lean` writes the guest's witness generation with the statement's own
+`Spec/LeanVmGuestProver.lean` writes the guest's witness generation with the statement's own
 definitions; the proofs reason about `LeanVM.Guest.Hints`, the same pushes written with
 `lean_vm`'s helpers. They agree function by function (`honestPushes_eq`); `EndExecFinal.lean` takes
 the statement's advice to `honestAdvice` (`EndExec.prover_guestAdvice_eq`). The only differences

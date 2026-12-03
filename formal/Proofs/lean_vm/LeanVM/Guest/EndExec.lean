@@ -14,7 +14,7 @@ public import LeanVM.Guest.Budget.Fits
 public import Security.LeanVmGuestCompleteness
 public import LeanVM.Guest.CoreMode.Route
 import all LeanVM.Guest.Data.Functions
-import all Functional.Data.AdviceHints
+import all Spec.Data.AdviceHints
 
 /-!
 # The executor on the guest

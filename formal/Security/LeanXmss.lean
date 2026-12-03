@@ -1,12 +1,12 @@
 module
 
-public import Functional.LeanXmss
+public import Spec.LeanXmss
 public import Security.HashSignatures
 
 /-!
 # leanXMSS: strong unforgeability
 
-The signing requests and forgeries of leanXMSS (`Functional/LeanXmss.lean`), the SUF-CMA game of
+The signing requests and forgeries of leanXMSS (`Spec/LeanXmss.lean`), the SUF-CMA game of
 `SufCma.lean` instantiated with it, and the end statement
 `LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable`, proved by
 `XmssSecurity.leanXmss_rpm_security` (`lean_xmss`).

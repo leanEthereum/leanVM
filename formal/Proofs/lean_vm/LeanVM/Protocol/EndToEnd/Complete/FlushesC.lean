@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Protocol.Spine.Instance
-public import Functional.Verifier.Lib
+public import Spec.Verifier.Lib
 public import LeanVM.Parameters.MulN
 import LeanVM.Protocol.Verifier
 

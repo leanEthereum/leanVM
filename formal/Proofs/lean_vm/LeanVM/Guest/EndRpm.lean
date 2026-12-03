@@ -19,9 +19,9 @@ public import Common.Transfer
 public import LeanXmss.Scheme
 public import Security.LeanSphincs
 public import LeanDa.Scheme
-public import Functional.Fast.Keccak
-public import Functional.Fast.QuadExt
-public import Functional.Fast.FieldWords
+public import Spec.Fast.Keccak
+public import Spec.Fast.QuadExt
+public import Spec.Fast.FieldWords
 public import LeanVM.Facts.Verifier
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.AcceptableChild

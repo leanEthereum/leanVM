@@ -20,7 +20,7 @@ property of the program alone, with no probability, and it composes through `bin
 returns.
 
 The instances bound the column claims the front phases of `verifyExecutionClaims`
-(`LeanVM.Protocol.Verifier.Claims`, the claim-list form of `Functional/Verifier/Lib.lean`'s
+(`LeanVM.Protocol.Verifier.Claims`, the claim-list form of `Spec/Verifier/Lib.lean`'s
 `verifyExecution`) return:
 
 * `retOK_verifyBusBalance`: the bus phase returns four framework claims (the two memory limbs'

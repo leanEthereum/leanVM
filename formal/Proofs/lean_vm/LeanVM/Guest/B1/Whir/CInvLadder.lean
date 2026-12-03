@@ -6,7 +6,7 @@
 
 module
 
-public import Functional.Verifier.Lib
+public import Spec.Verifier.Lib
 
 /-!
 # The ladders' rates and queries

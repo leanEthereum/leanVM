@@ -4,7 +4,7 @@ public import LeanVM.Ram.Library
 public import LeanVM.Ram.Extractor.Rewrites
 public import LeanVM.Protocol.Extraction.AS.Fast.Extract
 import all LeanVM.Protocol.Extraction.Fast.AfterRoot
-import all Functional.LeanVmVerifier
+import all Spec.LeanVmVerifier
 
 /-!
 # The fast extractor's library, for `ram_compile`

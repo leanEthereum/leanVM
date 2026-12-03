@@ -9,10 +9,10 @@
 module
 
 public import LeanVM.Arithmetization.Completeness.Bus
-public import Functional.LeanIsa
+public import Spec.LeanIsa
 public import LeanVM.Facts.IsaWith
-public import Functional.Fast.QuadExt
-public import Functional.Fast.FieldWords
+public import Spec.Fast.QuadExt
+public import Spec.Fast.FieldWords
 
 @[expose] public section
 
@@ -53,7 +53,7 @@ carry a guarantee; every interaction a table emits is on one of the six (`*_chan
 guarantees of a row are those of its memory and bytecode pulls.
 
 **Without the permutation** (`OpRow`'s last clause). Under its constraints and the guarantees
-alone a row is a step of the reduction-blind semantics `keccakFree` (`Functional.LeanIsa`), whose
+alone a row is a step of the reduction-blind semantics `keccakFree` (`Spec.LeanIsa`), whose
 `KECCAK` asks only the written cells' free limb zero: a `KECCAK` row is bound
 to the image by the table's circuit without its assumption (`keccakTableFree`), and its cells are
 cells of lanes (`keccak_free_exec`); every other table assumes nothing, and a deployed step is a
@@ -128,7 +128,7 @@ table's assumptions, constraints and pull guarantees it is
 a step: an instruction encoded by its bytecode coordinates executes from its pulled state to its
 pushed state over the image the data names, to the fall-through unless it is a `JUMP`. Without
 the assumptions (the permutation, for `KECCAK`) it is a step under the reduction-blind semantics
-`keccakFree` (`Functional.LeanIsa`). -/
+`keccakFree` (`Spec.LeanIsa`). -/
 def OpRow (c : Component K) (env : Environment K) : Prop :=
   ∃ x : RowRec, rowSends c env = x.sends ∧ x.reads.length + x.gated.length ≤ 26 ∧
     -- A memory pull of multiplicity `1`, the one whose guarantee a soundness proof assumes, is a

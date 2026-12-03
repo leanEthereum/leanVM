@@ -6,7 +6,7 @@ public import Common.SimDefs
 public import Common.Duplex.Calls
 public import Common.Lanes
 public import LeanDa.WithHash
-public import Functional.Field
+public import Spec.Field
 public import Security.LeanDa
 public import Common.HashOracle
 public import LeanDa.Scheme

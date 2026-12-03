@@ -9,15 +9,15 @@ import all LeanVM.Protocol.EndToEnd.Sound.SkelDecode
 import all LeanVM.Protocol.EndToEnd.Sound.AgreementExtractor
 import all LeanVM.Protocol.Extraction.Fast.AfterRoot
 import all Security.CostMachine
-import all Functional.LeanVmVerifier
-import all Functional.Verifier.Transcript
-import all Functional.Verifier.Multilinear
-import all Functional.Verifier.Layout
-import all Functional.Verifier.Bus
-import all Functional.Verifier.Whir
-import all Functional.Verifier.Keccak
-import all Functional.Verifier.RingSwitch
-import all Functional.Verifier.Lib
+import all Spec.LeanVmVerifier
+import all Spec.Verifier.Transcript
+import all Spec.Verifier.Multilinear
+import all Spec.Verifier.Layout
+import all Spec.Verifier.Bus
+import all Spec.Verifier.Whir
+import all Spec.Verifier.Keccak
+import all Spec.Verifier.RingSwitch
+import all Spec.Verifier.Lib
 
 /-!
 # The announced stack size

@@ -1,6 +1,6 @@
 module
 
-public import Functional.Keccak
+public import Spec.Keccak
 
 @[expose] public section
 

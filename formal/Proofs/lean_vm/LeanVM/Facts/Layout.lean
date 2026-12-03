@@ -7,7 +7,7 @@
 
 module
 
-public import Functional.Verifier.Layout
+public import Spec.Verifier.Layout
 import LeanVM.ToMathlib.List
 
 /-!

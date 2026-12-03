@@ -1,12 +1,12 @@
 module
 
-public import Functional.LeanSphincs
+public import Spec.LeanSphincs
 public import Security.HashSignatures
 
 /-!
 # leanSPHINCS: strong unforgeability
 
-The forgeries of leanSPHINCS (`Functional/LeanSphincs.lean`), the SUF-CMA game of `SufCma.lean`
+The forgeries of leanSPHINCS (`Spec/LeanSphincs.lean`), the SUF-CMA game of `SufCma.lean`
 with its signer, and the end statement `Sphincs.LeanSphincsStronglyUnforgeable`, proved by
 `Sphincs.leanSphincsStronglyUnforgeable` (`lean_sphincs`).
 -/

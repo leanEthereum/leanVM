@@ -7,8 +7,8 @@
 
 module
 
-import Functional.Fast.Keccak
-public import Functional.Keccak
+import Spec.Fast.Keccak
+public import Spec.Keccak
 public import Mathlib.Tactic.IntervalCases
 
 /-!

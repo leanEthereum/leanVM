@@ -1,6 +1,6 @@
 module
 
-public import Functional.LeanIsa
+public import Spec.LeanIsa
 public import LeanVM.Protocol.Keccak.Bits
 public import LeanVM.Guest.Value.KeccakLayout
 import Common.Lanes

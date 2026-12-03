@@ -4,7 +4,7 @@ public import LeanVM.Protocol.Whir.Sound.Descent
 public import LeanVM.Protocol.Whir.Sound.Newton
 public import LeanVM.Protocol.Whir.Sound.DescentV
 import LeanVM.Prover.Ntt
-public import Functional.Prover.Ntt
+public import Spec.Prover.Ntt
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.Array
 

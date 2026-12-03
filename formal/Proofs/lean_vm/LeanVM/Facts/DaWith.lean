@@ -10,9 +10,9 @@ module
 
 public import Security.LeanVmGuest
 public import LeanDa.Scheme
-public import Functional.Fast.Keccak
-public import Functional.Fast.QuadExt
-public import Functional.Fast.FieldWords
+public import Spec.Fast.Keccak
+public import Spec.Fast.QuadExt
+public import Spec.Fast.FieldWords
 public import LeanDa.WithHashBridge
 public import LeanVM.Guest.WithHash
 

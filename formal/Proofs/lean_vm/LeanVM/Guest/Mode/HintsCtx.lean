@@ -3,7 +3,7 @@ module
 public import LeanVM.Guest.Mode.HintsData
 public import LeanVM.Prover.ExecuteMem
 import all LeanVM.Guest.Data.Functions
-import all Functional.Data.AdviceHints
+import all Spec.Data.AdviceHints
 
 /-!
 # The executor's hints are the advice's

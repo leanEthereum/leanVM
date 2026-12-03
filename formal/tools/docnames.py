@@ -13,7 +13,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROJECTS = ["Functional", "Security", "Proofs/common", "Proofs/lean_xmss", "Proofs/lean_sphincs", "Proofs/lean_da",
+PROJECTS = ["Spec", "Security", "Proofs/common", "Proofs/lean_xmss", "Proofs/lean_sphincs", "Proofs/lean_da",
             "Proofs/lean_vm"]
 CITED = re.compile(r"`([A-Za-z_][A-Za-z0-9_'.]*[A-Za-z0-9_'])`")
 LEANISH = re.compile(r"(_|[a-z][A-Z]|\.[A-Za-z])")

@@ -2,7 +2,7 @@ import Lake
 open Lake DSL
 
 /-!
-The root is no Lean project: `Functional`, `Security`, `common`, `lean_vm`, `lean_xmss`, `lean_sphincs`
+The root is no Lean project: `Spec`, `Security`, `common`, `lean_vm`, `lean_xmss`, `lean_sphincs`
 and `lean_da` are seven, each built in its own directory. `lake build` here runs `check-all.sh`, which builds and checks them
 one after another as `.github/workflows/lean.yml` does.
 -/

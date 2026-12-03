@@ -1,6 +1,6 @@
 module
 
-public import Functional.HashSignatures
+public import Spec.HashSignatures
 public import Security.SufCma
 
 /-!

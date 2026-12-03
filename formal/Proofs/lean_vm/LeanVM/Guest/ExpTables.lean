@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.Core
-public import Functional.Field
+public import Spec.Field
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts

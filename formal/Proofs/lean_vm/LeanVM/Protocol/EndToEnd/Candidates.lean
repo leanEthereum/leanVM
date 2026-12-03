@@ -11,7 +11,7 @@ module
 public import LeanVM.Protocol.Whir.NovelBasis
 import LeanVM.Protocol.Compile.Prog
 public import LeanVM.Protocol.Field
-public import Functional.Prover.Script
+public import Spec.Prover.Script
 
 /-!
 # The candidates of a commitment

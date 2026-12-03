@@ -1,6 +1,6 @@
 module
 
-public import Functional.Prover.Execute
+public import Spec.Prover.Execute
 
 /-!
 # The executor's memory only grows

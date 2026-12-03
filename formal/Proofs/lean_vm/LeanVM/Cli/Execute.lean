@@ -1,13 +1,13 @@
 /-
   LeanVM.Cli.Execute
 
-  The statement's executor (`Functional.Prover.Execute`) with the program's decoded instructions
+  The statement's executor (`Spec.Prover.Execute`) with the program's decoded instructions
   given, for the drivers that run one program on several cases. No proof imports it.
 -/
 
 module
 
-public import Functional.Prover.Execute
+public import Spec.Prover.Execute
 
 /-!
 # The executor, the program decoded once

@@ -8,7 +8,7 @@ public import Security.HashSignatures
 /-!
 # Worst-case permutation calls of the hash-based combinators
 
-Bounds on every path (`QueryCostAtMost`) of the shared combinators of `Functional/HashSignatures.lean`
+Bounds on every path (`QueryCostAtMost`) of the shared combinators of `Spec/HashSignatures.lean`
 (`sequenceFin`, `walkChain`, `foldPath`, `buildTree`) from bounds on their steps, and the cost of a
 Keccak-256 hash over `π` in permutation calls: `⌊n / 136⌋ + 1` for `n` bytes. The schemes' key
 generation, signer and verifier are bounded with them (`Common.XmssCost`, `Common.SphincsCost`).

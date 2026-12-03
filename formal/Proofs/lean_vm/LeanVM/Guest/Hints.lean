@@ -12,9 +12,9 @@ public import LeanVM.Facts.ClaimBytes
 public import LeanVM.Guest.Batch.Def
 public import LeanXmss.Scheme
 public import LeanDa.Scheme
-public import Functional.Fast.Keccak
-public import Functional.Fast.QuadExt
-public import Functional.Fast.FieldWords
+public import Spec.Fast.Keccak
+public import Spec.Fast.QuadExt
+public import Spec.Fast.FieldWords
 public import LeanVM.Facts.Verifier
 public import LeanVM.Protocol.Verifier
 public import LeanVM.Guest.Word

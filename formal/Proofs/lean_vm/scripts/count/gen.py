@@ -95,7 +95,7 @@ class G:
         self.jt_sets = int(re.search(r'CompiledFunction.mk "__jump_tables" 0 (\d+) ', bc).group(1))
         self.jt_base = self.fsz[1]
         first = re.search(r'def f0c0 : List LeanIsaInstruction := \[\s*LeanIsaInstruction\.setConstant \(a (\d+)\) ',
-                          open(os.path.join(lv, '..', '..', 'Functional', 'Data', 'Bytecode00.lean'), encoding='utf-8').read())
+                          open(os.path.join(lv, '..', '..', 'Spec', 'Data', 'Bytecode00.lean'), encoding='utf-8').read())
         assert first and int(first.group(1)) == self.jt_base, \
             'the jump table does not start at the entry function\'s frame size'
         self.main_frame = self.jt_base + self.jt_sets

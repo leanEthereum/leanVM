@@ -6,13 +6,13 @@
 
 module
 
-public import Functional.Field
+public import Spec.Field
 
 /-!
 # Powers of `g`, compiled
 
 `addressOfIndex e = g ^ e` compiles as CompPoly's `npow`, whose products are bit-vector folds
-(`Functional.Fast.FieldWords` restates the product and the instances, not `npow`). `gpowFast` is `g ^ e`
+(`Spec.Fast.FieldWords` restates the product and the instances, not `npow`). `gpowFast` is `g ^ e`
 by square-and-multiply on `K`'s product, which compiles as the word-level one (`gpowFast_eq`).
 -/
 

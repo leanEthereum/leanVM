@@ -1,6 +1,6 @@
 //! The write-once execution interpreter: run the compiled program to produce
 //! the final memory image and the per-opcode [`Trace`]. Its Lean transcription is
-//! `formal/Functional/Prover/Execute.lean`: a change here lands there too.
+//! `formal/Spec/Prover/Execute.lean`: a change here lands there too.
 
 use std::collections::HashMap;
 use std::mem::take;

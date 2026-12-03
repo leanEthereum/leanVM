@@ -7,7 +7,7 @@
 
 module
 
-public import Functional.LeanIsa
+public import Spec.LeanIsa
 public import LeanVM.Guest.Fast.GPow
 
 /-!

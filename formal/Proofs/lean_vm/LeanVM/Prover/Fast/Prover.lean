@@ -1,10 +1,10 @@
 import LeanVM.Prover.Fast.Verifier
-import Functional.Prover.Prove
+import Spec.Prover.Prove
 
 /-!
 # The statement's prover, compiled with `E`'s word-level arithmetic
 
-The prover's definitions (`Functional/Prover/`) that multiply in `E`, or call one that does, copied
+The prover's definitions (`Spec/Prover/`) that multiply in `E`, or call one that does, copied
 (`Copy.lean`), callee-first, after the verifier's (`Verifier.lean`; its recursive ones, which the
 prover does not call in its hot loops, are left as they are): the prover's in rounds, each round
 after the hand-written copies of the recursive definitions its callers wait for. A hand-written copy
@@ -18,7 +18,7 @@ equal by induction and marked `@[csimp]`; the last round fails if a recursive de
 
 open LeanVM.Parameters LeanVM.Prover.Fast
 
-fast_copy_modules Functional.Prover
+fast_copy_modules Spec.Prover
 
 namespace LeanVM.Prover
 
@@ -127,7 +127,7 @@ end KeccakGkr
 
 end LeanVM.Prover
 
-fast_copy_modules Functional.Prover
+fast_copy_modules Spec.Prover
 
 namespace LeanVM.Prover
 
@@ -164,7 +164,7 @@ def gkrLayersA.fast (A₀ A₁ A₂ : List (Array E)) : ℕ → GkrState → Scr
 
 end LeanVM.Prover
 
-fast_copy_modules Functional.Prover
+fast_copy_modules Spec.Prover
 
 namespace LeanVM.Prover
 
@@ -192,7 +192,7 @@ end Run
 
 end LeanVM.Prover
 
-fast_copy_modules Functional.Prover
+fast_copy_modules Spec.Prover
 
 namespace LeanVM.Prover
 
@@ -256,4 +256,4 @@ end Run
 
 end LeanVM.Prover
 
-fast_copy_modules_complete Functional.Prover
+fast_copy_modules_complete Spec.Prover

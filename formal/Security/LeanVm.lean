@@ -1,13 +1,13 @@
 module
 
-public import Functional.LeanVm
+public import Spec.LeanVm
 public import Security.RandomPermutation
 public import VCVio.EvalDist.ProbabilityNotation
 
 /-!
 # leanVM: knowledge soundness and completeness
 
-The end statements of the verifier on a statement (`Functional/LeanVm.lean`) in the
+The end statements of the verifier on a statement (`Spec/LeanVm.lean`) in the
 random-permutation model (`RandomPermutation.lean`), `LeanVM.KnowledgeSoundness` and
 `LeanVM.Completeness`, proved by `LeanVM.knowledgeSoundness_holds` and `completeness_holds`.
 `Completeness` lets an adversary querying `π` and `π⁻¹` choose the statement, the execution and the
@@ -122,7 +122,7 @@ def proveAndVerify (program : LeanIsaProgram) (input : PublicInput)
   | some proof => leanVmVerifier queryPermutation program input proof
 
 /-- **The completeness experiment in the random-permutation model**: the adversary's choice, then
-the honest prover (`LeanVM.Prover.prove`, `Functional/Prover/Prove.lean`, trying `2^35` nonces per
+the honest prover (`LeanVM.Prover.prove`, `Spec/Prover/Prove.lean`, trying `2^35` nonces per
 proof of work) on it and the verifier's verdict on its proof (`proveAndVerify`), all over the same
 `π`, the whole game run against the lazily sampled permutation. The outcome is the choice and the
 verdict. -/

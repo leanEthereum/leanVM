@@ -8,10 +8,10 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 
-# The functional specification, whose security this package states.
+# The specification (`Spec`), whose security this package states.
 [[require]]
-name = "functional"
-path = "../Functional"
+name = "spec"
+path = "../Spec"
 
 # PolyFun is VCVio's requirement, pinned at the revision every project of the repository uses.
 [[require]]
@@ -36,7 +36,7 @@ git = "https://github.com/leanprover-community/mathlib4"
 rev = "v4.36.0"
 
 # The security specification: the random-permutation model, the games and the end statements, on
-# the functional specification. The files are `Security/*.lean` (modules `Security.<Name>`); the
+# the specification (`Spec`). The files are `Security/*.lean` (modules `Security.<Name>`); the
 # package directory is `Security/`, so the sources are found from its parent.
 [[lean_lib]]
 name = "Security"

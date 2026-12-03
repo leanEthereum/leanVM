@@ -26,7 +26,7 @@ import compiled as C  # noqa: E402
 
 LV = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 GUEST = os.path.join(LV, 'LeanVM', 'Guest')
-STMT = os.path.join(LV, '..', '..', 'Functional', 'Data')
+STMT = os.path.join(LV, '..', '..', 'Spec', 'Data')
 
 
 header = genfiles.header('core-mode/glue.py')
@@ -39,7 +39,7 @@ ADV_S = 32
 def drop_module(n):
     """`CoreMode.AdvDrop.d<b>`: the advice list from block `b` on, its block's entries then the next block's drop."""
     out = [header('LeanVM.Guest.CoreMode.GlueA.Drop', 'The advice list by blocks, each block\'s entries named.'),
-           'public import Functional.Data.AdviceHints\nimport all Functional.Data.AdviceHints\nmeta import '
+           'public import Spec.Data.AdviceHints\nimport all Spec.Data.AdviceHints\nmeta import '
            'LeanVM.KernelRfl\n',
            '\nnamespace LeanVM.Guest.CoreMode.AdvDrop\n\npublic section\n\n']
     for b in range((n + ADV_S - 1) // ADV_S):
@@ -96,7 +96,7 @@ def main(check=False):
     for pack, ks in sorted(packs.items()):
         ks = sorted(ks)
         a = [header(f'LeanVM.Guest.CoreMode.GlueA.«{pack}»', 'The advice of the pack\'s functions, by stable key.'),
-             'public import Functional.Data.AdviceHints\npublic import LeanVM.Guest.CoreMode.GlueA.Drop\n']
+             'public import Spec.Data.AdviceHints\npublic import LeanVM.Guest.CoreMode.GlueA.Drop\n']
         c = [header(f'LeanVM.Guest.CoreMode.GlueC.«{pack}»', 'The code of the pack\'s functions, the program\'s.'),
              f'public import LeanVM.Guest.SoundBase\npublic import LeanVM.Guest.CoreMode.GlueA.«{pack}»\n',
              ''.join(f'public import {m}\n' for m in sorted({link[adv[name[k]]] for k in ks if adv[name[k]] in link} |

@@ -14,7 +14,7 @@ public import LeanVM.Guest.Memory.Bump
 public import LeanVM.Guest.Bridge.StepOff
 public import LeanVM.Guest.EndExecCUsed
 import all LeanVM.Guest.Data.Functions
-import all Functional.Data.AdviceHints
+import all Spec.Data.AdviceHints
 public import LeanVM.Guest.Data.NameStrings
 
 /-!

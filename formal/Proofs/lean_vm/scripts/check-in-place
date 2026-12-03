@@ -2,7 +2,7 @@
 """Run a generator that has no check mode of its own as one: run it on a private copy of `LeanVM/` and
 `tests/`, list every module there it changed, created or deleted, and fail if there were any. The tree
 is never written, so the check runs beside anything that reads it. The copy sits where `lean_vm` sits
-three levels up, every other entry there linked, so the generator reads `../../Functional` or
+three levels up, every other entry there linked, so the generator reads `../../Spec` or
 `../../../crates` as in the tree. Run from `lean_vm` (`scripts/regen-guest.sh --check` does):
 
     python3 -I scripts/check-in-place NAME CMD...

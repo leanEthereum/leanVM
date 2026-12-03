@@ -25,7 +25,7 @@ env:
   LEAN_ABORT_ON_PANIC: "1"
 
 jobs:
-  # The statement, definitions and end statements only: `Functional/`, what an implementation computes, and
+  # The statement, definitions and end statements only: `Spec/`, what an implementation computes, and
   # `Security/`, what is proved of it, what every other job proves.
   statement:
     runs-on: ubuntu-latest
@@ -36,43 +36,43 @@ jobs:
         with:
           workspaces: formal/Proofs/lean_vm/scripts
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # The guest's bytecode (`Functional/Data`) is not committed: `guest-export` writes it from this
+      # The guest's bytecode (`Spec/Data`) is not committed: `guest-export` writes it from this
       # repository's sources, as `regen-guest.sh`'s first step does, before the checks below read it.
       - name: Write the guest's bytecode (guest-export)
         working-directory: formal/Proofs/lean_vm
         run: cargo run --release --manifest-path scripts/guest-export/Cargo.toml -- .
       - name: Forbid proof escapes
         run: |
-          python3 -I formal/tools/escape-scan.py formal/Functional formal/Security
+          python3 -I formal/tools/escape-scan.py formal/Spec formal/Security
       # No lakefile sets an option that skips the kernel (`debug.skipKernelTC`, any `debug.` option), read
       # as TOML so that no escape hides one, and no project's lakefile is Lean (`lakefile-scan.py`).
       - name: Forbid kernel-skipping options in the lakefiles
         run: |
           bash formal/tools/test-lakefile-scan.sh
           python3 -I formal/tools/lakefile-scan.py formal
-      # `Functional` imports Mathlib, CompPoly and itself, and `import all` only of its own generated data
-      # (`Functional.Data`); `Security` imports Mathlib, VCVio, CompPoly, `Functional` and itself; neither imports
+      # `Spec` imports Mathlib, CompPoly and itself, and `import all` only of its own generated data
+      # (`Spec.Data`); `Security` imports Mathlib, VCVio, CompPoly, `Spec` and itself; neither imports
       # the proofs. An indented import line counts too.
       - name: Keep the statement apart from the proofs
         run: |
-          ! grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake formal/Functional \
-              | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|CompPoly|Functional)\.|all[[:space:]]+Functional\.Data\.)' &&
+          ! grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake formal/Spec \
+              | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|CompPoly|Spec)\.|all[[:space:]]+Spec\.Data\.)' &&
           ! grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake formal/Security \
-              | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(Mathlib|VCVio|CompPoly|Functional|Security)\.'
+              | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(Mathlib|VCVio|CompPoly|Spec|Security)\.'
       - name: Restore the Lake build
         id: lake-cache
         uses: actions/cache/restore@v4
         with:
           path: |
-            formal/Functional/.lake
-            !formal/Functional/.lake/packages/mathlib/.lake
+            formal/Spec/.lake
+            !formal/Spec/.lake/packages/mathlib/.lake
             formal/Security/.lake
             !formal/Security/.lake/packages/mathlib/.lake
-          key: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Functional/lean-toolchain', 'formal/Functional/lake-manifest.json', 'formal/Security/lake-manifest.json', 'formal/*/lakefile.*', 'formal/Proofs/*/lakefile.*') }}-${{ hashFiles('formal/Functional/**/*.lean', 'formal/Security/**/*.lean') }}
-          restore-keys: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Functional/lean-toolchain', 'formal/Functional/lake-manifest.json', 'formal/Security/lake-manifest.json', 'formal/*/lakefile.*', 'formal/Proofs/*/lakefile.*') }}-
+          key: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Spec/lean-toolchain', 'formal/Spec/lake-manifest.json', 'formal/Security/lake-manifest.json', 'formal/*/lakefile.*', 'formal/Proofs/*/lakefile.*') }}-${{ hashFiles('formal/Spec/**/*.lean', 'formal/Security/**/*.lean') }}
+          restore-keys: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Spec/lean-toolchain', 'formal/Spec/lake-manifest.json', 'formal/Security/lake-manifest.json', 'formal/*/lakefile.*', 'formal/Proofs/*/lakefile.*') }}-
       - uses: leanprover/lean-action@v1
         with:
-          lake-package-directory: formal/Functional
+          lake-package-directory: formal/Spec
           auto-config: false
           build: false
           test: false
@@ -84,8 +84,8 @@ jobs:
         run: echo defer | sudo tee /sys/kernel/mm/transparent_hugepage/defrag
       # The generated guest data's modules are heavy: `lake-build.py` admits them by memory. Fails on
       # any warning.
-      - name: Build Functional
-        working-directory: formal/Functional
+      - name: Build Spec
+        working-directory: formal/Spec
         run: python3 -I ../lake-build.py .
       - name: Get Security's Mathlib cache
         working-directory: formal/Security
@@ -98,8 +98,8 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: |
-            formal/Functional/.lake
-            !formal/Functional/.lake/packages/mathlib/.lake
+            formal/Spec/.lake
+            !formal/Spec/.lake/packages/mathlib/.lake
             formal/Security/.lake
             !formal/Security/.lake/packages/mathlib/.lake
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
@@ -119,9 +119,9 @@ jobs:
           path: |
             formal/Proofs/common/.lake
             !formal/Proofs/common/.lake/packages/mathlib/.lake
-            formal/Functional/.lake/build
+            formal/Spec/.lake/build
             formal/Security/.lake/build
-          key: lake-common-${{ runner.os }}-${{ hashFiles('formal/Proofs/common/lean-toolchain', 'formal/Proofs/common/lake-manifest.json', 'formal/*/lakefile.*', 'formal/Proofs/*/lakefile.*') }}-${{ hashFiles('formal/Proofs/common/**/*.lean', 'formal/Functional/**/*.lean', 'formal/Security/**/*.lean') }}
+          key: lake-common-${{ runner.os }}-${{ hashFiles('formal/Proofs/common/lean-toolchain', 'formal/Proofs/common/lake-manifest.json', 'formal/*/lakefile.*', 'formal/Proofs/*/lakefile.*') }}-${{ hashFiles('formal/Proofs/common/**/*.lean', 'formal/Spec/**/*.lean', 'formal/Security/**/*.lean') }}
           restore-keys: lake-common-${{ runner.os }}-${{ hashFiles('formal/Proofs/common/lean-toolchain', 'formal/Proofs/common/lake-manifest.json', 'formal/*/lakefile.*', 'formal/Proofs/*/lakefile.*') }}-
       - uses: leanprover/lean-action@v1
         with:
@@ -134,7 +134,7 @@ jobs:
           path: |
             formal/Proofs/common/.lake
             !formal/Proofs/common/.lake/packages/mathlib/.lake
-            formal/Functional/.lake/build
+            formal/Spec/.lake/build
             formal/Security/.lake/build
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
       - name: Test the axiom footprint checker
@@ -173,9 +173,9 @@ jobs:
             formal/Proofs/lean_xmss/.lake
             !formal/Proofs/lean_xmss/.lake/packages/mathlib/.lake
             formal/Proofs/common/.lake/build
-            formal/Functional/.lake/build
+            formal/Spec/.lake/build
             formal/Security/.lake/build
-          key: lake-xmss-${{ runner.os }}-${{ hashFiles('formal/Proofs/lean_xmss/lean-toolchain', 'formal/Proofs/lean_xmss/lake-manifest.json', 'formal/*/lakefile.*', 'formal/Proofs/*/lakefile.*') }}-${{ hashFiles('formal/Proofs/lean_xmss/**/*.lean', 'formal/Proofs/common/**/*.lean', 'formal/Functional/**/*.lean', 'formal/Security/**/*.lean') }}
+          key: lake-xmss-${{ runner.os }}-${{ hashFiles('formal/Proofs/lean_xmss/lean-toolchain', 'formal/Proofs/lean_xmss/lake-manifest.json', 'formal/*/lakefile.*', 'formal/Proofs/*/lakefile.*') }}-${{ hashFiles('formal/Proofs/lean_xmss/**/*.lean', 'formal/Proofs/common/**/*.lean', 'formal/Spec/**/*.lean', 'formal/Security/**/*.lean') }}
           restore-keys: lake-xmss-${{ runner.os }}-${{ hashFiles('formal/Proofs/lean_xmss/lean-toolchain', 'formal/Proofs/lean_xmss/lake-manifest.json', 'formal/*/lakefile.*', 'formal/Proofs/*/lakefile.*') }}-
       # Installs the toolchain from `Proofs/lean_xmss/lean-toolchain`, fetches the
       # mathlib cache, and runs `lake build` on the default targets, which
@@ -194,7 +194,7 @@ jobs:
             formal/Proofs/lean_xmss/.lake
             !formal/Proofs/lean_xmss/.lake/packages/mathlib/.lake
             formal/Proofs/common/.lake/build
-            formal/Functional/.lake/build
+            formal/Spec/.lake/build
             formal/Security/.lake/build
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
       # Lake replays a cached module's warnings, so a second build lists every one.
@@ -234,9 +234,9 @@ jobs:
             formal/Proofs/lean_sphincs/.lake
             !formal/Proofs/lean_sphincs/.lake/packages/mathlib/.lake
             formal/Proofs/common/.lake/build
-            formal/Functional/.lake/build
+            formal/Spec/.lake/build
             formal/Security/.lake/build
-          key: lake-lean-sphincs-${{ runner.os }}-${{ hashFiles('formal/Proofs/lean_sphincs/lean-toolchain', 'formal/Proofs/lean_sphincs/lake-manifest.json', 'formal/*/lakefile.*', 'formal/Proofs/*/lakefile.*') }}-${{ hashFiles('formal/Proofs/lean_sphincs/**/*.lean', 'formal/Proofs/common/**/*.lean', 'formal/Functional/**/*.lean', 'formal/Security/**/*.lean') }}
+          key: lake-lean-sphincs-${{ runner.os }}-${{ hashFiles('formal/Proofs/lean_sphincs/lean-toolchain', 'formal/Proofs/lean_sphincs/lake-manifest.json', 'formal/*/lakefile.*', 'formal/Proofs/*/lakefile.*') }}-${{ hashFiles('formal/Proofs/lean_sphincs/**/*.lean', 'formal/Proofs/common/**/*.lean', 'formal/Spec/**/*.lean', 'formal/Security/**/*.lean') }}
           restore-keys: lake-lean-sphincs-${{ runner.os }}-${{ hashFiles('formal/Proofs/lean_sphincs/lean-toolchain', 'formal/Proofs/lean_sphincs/lake-manifest.json', 'formal/*/lakefile.*', 'formal/Proofs/*/lakefile.*') }}-
       - uses: leanprover/lean-action@v1
         with:
@@ -271,7 +271,7 @@ jobs:
             formal/Proofs/lean_sphincs/.lake
             !formal/Proofs/lean_sphincs/.lake/packages/mathlib/.lake
             formal/Proofs/common/.lake/build
-            formal/Functional/.lake/build
+            formal/Spec/.lake/build
             formal/Security/.lake/build
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
@@ -296,9 +296,9 @@ jobs:
             formal/Proofs/lean_da/.lake
             !formal/Proofs/lean_da/.lake/packages/mathlib/.lake
             formal/Proofs/common/.lake/build
-            formal/Functional/.lake/build
+            formal/Spec/.lake/build
             formal/Security/.lake/build
-          key: lake-lean-da-${{ runner.os }}-${{ hashFiles('formal/Proofs/lean_da/lean-toolchain', 'formal/Proofs/lean_da/lake-manifest.json', 'formal/*/lakefile.*', 'formal/Proofs/*/lakefile.*') }}-${{ hashFiles('formal/Proofs/lean_da/**/*.lean', 'formal/Proofs/common/**/*.lean', 'formal/Functional/**/*.lean', 'formal/Security/**/*.lean') }}
+          key: lake-lean-da-${{ runner.os }}-${{ hashFiles('formal/Proofs/lean_da/lean-toolchain', 'formal/Proofs/lean_da/lake-manifest.json', 'formal/*/lakefile.*', 'formal/Proofs/*/lakefile.*') }}-${{ hashFiles('formal/Proofs/lean_da/**/*.lean', 'formal/Proofs/common/**/*.lean', 'formal/Spec/**/*.lean', 'formal/Security/**/*.lean') }}
           restore-keys: lake-lean-da-${{ runner.os }}-${{ hashFiles('formal/Proofs/lean_da/lean-toolchain', 'formal/Proofs/lean_da/lake-manifest.json', 'formal/*/lakefile.*', 'formal/Proofs/*/lakefile.*') }}-
       # Builds the default target, whose root module checks the front-page theorems' axioms with
       # `#guard_msgs`.
@@ -329,7 +329,7 @@ jobs:
             formal/Proofs/lean_da/.lake
             !formal/Proofs/lean_da/.lake/packages/mathlib/.lake
             formal/Proofs/common/.lake/build
-            formal/Functional/.lake/build
+            formal/Spec/.lake/build
             formal/Security/.lake/build
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
@@ -337,7 +337,7 @@ jobs:
           name: lean-da-axioms
           path: ${{ runner.temp }}/axioms.txt
 
-  # `lean_vm` models the verifier and the prover's proofs of this repository, and imports the statement (`Functional/`, `Security/`), what is left of the two signature
+  # `lean_vm` models the verifier and the prover's proofs of this repository, and imports the statement (`Spec/`, `Security/`), what is left of the two signature
   # schemes' and LeanDA's Scheme modules, and `common`, so a change to any of them re-checks it. It also holds the checks
   # against the Rust it transcribes (the files derived from the guest, written from it, and the differentials), so a
   # change to those (`crates`, `guests`, the Cargo manifests) re-runs it too: otherwise the proofs and the
@@ -391,7 +391,7 @@ jobs:
         run: |
           [ -d /cache ] || exit 0
           sudo find /cache -mindepth 1 -maxdepth 1 ! -name "$KEY" ! -name lost+found -exec rm -rf {} +
-          for project in Proofs/lean_vm Proofs/common Functional Security Proofs/lean_xmss Proofs/lean_sphincs Proofs/lean_da; do
+          for project in Proofs/lean_vm Proofs/common Spec Security Proofs/lean_xmss Proofs/lean_sphincs Proofs/lean_da; do
             sudo install -d -o "$(id -u)" -g "$(id -g)" "/cache/$KEY/${project##*/}"
             mkdir -p "formal/$project/.lake"
             sudo mount --bind "/cache/$KEY/${project##*/}" "formal/$project/.lake"

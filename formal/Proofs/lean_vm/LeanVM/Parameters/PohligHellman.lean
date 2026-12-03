@@ -8,7 +8,7 @@
 
 module
 
-public import Functional.Field
+public import Spec.Field
 
 /-!
 # The Pohlig–Hellman constants

@@ -7,7 +7,7 @@
 
 module
 
-public import Functional.Prover.Run
+public import Spec.Prover.Run
 public import LeanVM.Protocol.Whir.Complete.Script
 public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
 public import LeanVM.Protocol.WithHash

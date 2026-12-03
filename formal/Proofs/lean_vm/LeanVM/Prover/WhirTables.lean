@@ -6,7 +6,7 @@
 
 module
 
-public import Functional.Prover.Whir
+public import Spec.Prover.Whir
 public import LeanVM.Prover.Ntt
 public import LeanVM.Prover.Mle
 public import LeanVM.Protocol.Whir.Complete.Opening
@@ -15,7 +15,7 @@ import LeanVM.ToMathlib.Array
 /-!
 # The opening's tables
 
-Each array computation of `Functional/Prover/Whir.lean` is the list computation of the
+Each array computation of `Spec/Prover/Whir.lean` is the list computation of the
 specification (`LeanVM.Protocol.Whir.Complete`): the round coefficients (`roundC0A_eq`,
 `roundC2A_eq`), the incremental fold (`toList_foldPairsA`; a fold, the multilinear
 extension and the equality table are `LeanVM.Prover.Mle`'s), the out-of-domain claim's table

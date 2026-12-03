@@ -14,9 +14,9 @@ public import LeanVM.Protocol.PublicInput
 import LeanVM.Protocol.KeccakHash
 import Security.LeanVm
 import LeanVM.Facts.Verifier
-import Functional.Fast.Keccak
-import Functional.Fast.QuadExt
-import Functional.Fast.FieldWords
+import Spec.Fast.Keccak
+import Spec.Fast.QuadExt
+import Spec.Fast.FieldWords
 import LeanVM.Semantics.Lemmas
 
 /-!

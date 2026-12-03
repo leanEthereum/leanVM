@@ -13,9 +13,9 @@ import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 import LeanVM.Protocol.LeanIsa.Read
 import LeanVM.Protocol.Verifier
 import LeanVM.Facts.Verifier
-import Functional.Fast.Keccak
-import Functional.Fast.QuadExt
-import Functional.Fast.FieldWords
+import Spec.Fast.Keccak
+import Spec.Fast.QuadExt
+import Spec.Fast.FieldWords
 public import LeanVM.Protocol.LeanIsa
 public import LeanVM.Protocol.EndToEnd.Claims
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith

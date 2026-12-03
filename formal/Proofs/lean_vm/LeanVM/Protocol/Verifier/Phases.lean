@@ -8,7 +8,7 @@
 module
 
 import LeanVM.Protocol.Compile.Prog
-public import Functional.Verifier.Lib
+public import Spec.Verifier.Lib
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType

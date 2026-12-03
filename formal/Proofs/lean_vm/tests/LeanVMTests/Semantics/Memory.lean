@@ -1,9 +1,9 @@
 module
 
 public import LeanVM.Semantics.Lemmas
-meta import Functional.LeanIsa
-meta import Functional.Fast.QuadExt
-meta import Functional.Fast.FieldWords
+meta import Spec.LeanIsa
+meta import Spec.Fast.QuadExt
+meta import Spec.Fast.FieldWords
 public import LeanVM.Parameters.Isa
 
 -- tests/LeanVMTests/Semantics/Instruction.lean

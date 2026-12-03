@@ -1,15 +1,15 @@
 /-
   LeanVM.Parameters.Field
 
-  Lemmas about the fields `K = GF(2^64)` and `E = GF(2^128)` of `Functional.Field`: the limb
+  Lemmas about the fields `K = GF(2^64)` and `E = GF(2^128)` of `Spec.Field`: the limb
   view of `E` and its arithmetic.
 -/
 
 module
 
-public import Functional.Field
-public import Functional.Fast.QuadExt
-public import Functional.Fast.FieldWords
+public import Spec.Field
+public import Spec.Fast.QuadExt
+public import Spec.Fast.FieldWords
 public import LeanVM.GetElemDecide
 import Mathlib.Tactic.LinearCombination
 
@@ -18,17 +18,17 @@ import Mathlib.Tactic.LinearCombination
 
 The moduli and the limb order are transcribed from specification §2,
 `doc/leanvm/body/02-vm-specification.tex`; `K` is CompPoly's `BF64`
-and `E` CompPoly's extension framework at `Functional.Field`'s parameters `eParams`:
+and `E` CompPoly's extension framework at `Spec.Field`'s parameters `eParams`:
 
 ```text
 K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)      BF64.basePoly_eq, BF64.basePoly_irreducible
-E = K[y]/(y^2 + x·y + 1),  |E| = 2^128       eParams_poly, ePoly_irreducible (Functional.Field)
+E = K[y]/(y^2 + x·y + 1),  |E| = 2^128       eParams_poly, ePoly_irreducible (Spec.Field)
 ```
 
 `K` wraps a `BitVec 64` whose bit `i` is the coefficient of `x^i`
 (`crates/primitives/src/field/gf2_64.rs`, `F64`); `E` is a `Vector K 2` whose limb `i` is
 the coefficient of `y^i` (`crates/primitives/src/field/gf2_64x2.rs`, `F128`). The definitions are
-in `Functional.Field`; this module proves lemmas about them. The limb arithmetic under
+in `Spec.Field`; this module proves lemmas about them. The limb arithmetic under
 "Load-bearing lemmas" (`add_limbs`, `mul_limbs`, the `K`-word lemmas) is what the opcode tables
 read their result coordinates with: a sum is bitwise `XOR` limb by limb, a product is the four
 limb products folded by `y^2 = x·y + 1`.

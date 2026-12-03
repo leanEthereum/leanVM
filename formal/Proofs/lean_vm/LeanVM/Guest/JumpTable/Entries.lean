@@ -10,7 +10,7 @@ public import LeanVM.Guest.Data.FrameSizes
 public import LeanVM.Guest.Bytecode
 public import LeanVM.Guest.Pow
 public import LeanVM.Guest.Data.Pows
-public import Functional.Data.Bytecode00
+public import Spec.Data.Bytecode00
 public import LeanVM.Guest.Code
 public import LeanVM.Guest.Memory.Walk
 

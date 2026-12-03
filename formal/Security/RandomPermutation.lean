@@ -8,13 +8,13 @@ public import VCVio.EvalDist.ProbabilityBounds
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.WriterCost
 public import VCVio.EvalDist.Monad.UniformTable
-public import Functional.Keccak
+public import Spec.Keccak
 
 /-!
 # The random-permutation model
 
 The model (namespace `Common`) over the state of
-Keccak-f[1600] (`KeccakState`, `Functional/Keccak.lean`): `π` and `π⁻¹` lazily sampled, a query cost bounded
+Keccak-f[1600] (`KeccakState`, `Spec/Keccak.lean`): `π` and `π⁻¹` lazily sampled, a query cost bounded
 on every path, the model's oracles and a game's run, and a computation's queries recorded.
 -/
 

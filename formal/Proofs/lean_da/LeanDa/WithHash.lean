@@ -7,7 +7,7 @@ public import Common.DigestBytes
 /-!
 # LeanDA with a hash of its own
 
-The statement's LeanDA (`Functional/LeanDa.lean`) hashes with Keccak-256 over the permutation it is
+The statement's LeanDA (`Spec/LeanDa.lean`) hashes with Keccak-256 over the permutation it is
 given (`keccak256With`), to leanVM's digests. Benedikt Wagner's framework and its proofs reason
 with the hash a parameter of its own, `H`, answering `32` bytes, beside the sponge's permutation
 `P`: these are LeanDA's algorithms in that form, each the statement's definition with the hash a

@@ -17,7 +17,7 @@ __pycache__/
 .claude/
 
 # What `Proofs/lean_vm/scripts/regen-guest.sh` writes from the guest: never committed, regenerated before a build
-/Functional/Data/
+/Spec/Data/
 /Proofs/lean_vm/LeanVM/Guest/DecoderTables/Firewall.lean
 /Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestTables.lean
 /Proofs/lean_vm/LeanVM/Guest/DecoderTables/Locs.lean

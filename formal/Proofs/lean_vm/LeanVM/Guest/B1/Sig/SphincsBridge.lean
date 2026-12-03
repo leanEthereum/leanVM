@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsBridge
 
-  The statement's leanSPHINCS verification (`Sphincs.verifyWithKeccak`, `Functional/LeanSphincs.lean`)
+  The statement's leanSPHINCS verification (`Sphincs.verifyWithKeccak`, `Spec/LeanSphincs.lean`)
   stage by stage: its message digest, its FORS key, and its walk up the layers.
 -/
 

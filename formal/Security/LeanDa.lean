@@ -1,12 +1,12 @@
 module
 
-public import Functional.LeanDa
+public import Spec.LeanDa
 public import Security.RandomPermutation
 
 /-!
 # LeanDA: completeness, position binding and the membership test's soundness
 
-What LeanDA (`Functional/LeanDa.lean`) guarantees in the random-permutation model: its commitment
+What LeanDA (`Spec/LeanDa.lean`) guarantees in the random-permutation model: its commitment
 is complete and position binding, and its membership test is sound.
 
 **Credit.** The notions these statements come from are Benedikt Wagner's framework for erasure
@@ -23,7 +23,7 @@ not stated here: the deployed argument is leanVM, whose relation is over the dep
 Keccak-f[1600], not `relationWith` over the model's permutation, so it cannot be that argument.
 
 The file: what a matrix of codewords is (`IsCodewordMatrix`), the games in the
-random-permutation model on LeanDA and its relation (`Functional/LeanDa.lean`; Keccak-256 and the
+random-permutation model on LeanDA and its relation (`Spec/LeanDa.lean`; Keccak-256 and the
 membership challenge over `π`; no random oracle, no argument), and the end statements (last
 section).
 -/

@@ -135,7 +135,7 @@ def _fixed():
     statement's; the core IR's parse, `coreir.py`, is keyed by the digest of what it reads)."""
     lv = os.path.join(FORMAL, 'Proofs', 'lean_vm')
     pats = [os.path.join(SCRIPTS, '**', '*.py'), os.path.join(lv, 'LeanVM', 'Guest', 'Pack', '**', '*.lean'),
-            os.path.join(lv, 'LeanVM', 'Guest', 'Data', '**', '*.lean'), os.path.join(FORMAL, 'Functional', 'Data', '*.lean')]
+            os.path.join(lv, 'LeanVM', 'Guest', 'Data', '**', '*.lean'), os.path.join(FORMAL, 'Spec', 'Data', '*.lean')]
     recs = [('f', p) for pat in pats for p in sorted(glob.glob(pat, recursive=True)) if not LATE.search(p)]
     return recs + [('g', pat, True) for pat in pats]
 

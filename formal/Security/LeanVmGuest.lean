@@ -1,13 +1,13 @@
 module
 
-public import Functional.LeanVmGuest
+public import Spec.LeanVmGuest
 public import Security.CostMachine
 
 /-!
 # The leanISA guest program: what a node proves
 
 What a valid execution of the guest program establishes of a node's statement and witness
-(`Functional/LeanVmGuest.lean`) is that the witnesses hold the claims, `NodeRelation`: its
+(`Spec/LeanVmGuest.lean`) is that the witnesses hold the claims, `NodeRelation`: its
 signatures, its DA digest, its children's proofs, and its deferred claim, the batching of its
 children's.
 

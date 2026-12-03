@@ -8,15 +8,15 @@
 module
 
 public import LeanVM.Parameters.Generator
-public import Functional.LeanIsa
-public import Functional.Fast.QuadExt
-public import Functional.Fast.FieldWords
+public import Spec.LeanIsa
+public import Spec.Fast.QuadExt
+public import Spec.Fast.FieldWords
 
 /-!
 # Opcodes and instance caps
 
 The opcodes, their codes and the
-memory and bytecode caps are defined in `Functional.LeanIsa`; the two table-height caps are here.
+memory and bytecode caps are defined in `Spec.LeanIsa`; the two table-height caps are here.
 Transcribed at leanVM
 pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`, the opcodes checked again at `4af2cddd`:
 

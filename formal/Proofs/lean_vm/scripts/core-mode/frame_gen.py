@@ -263,8 +263,8 @@ def imports(pack, packs, gens, glue, pows=True):
            'public import LeanVM.Guest.Pack.«%s».Bundle' % pack]
     out += ['public import %s' % m for m in sorted({pair_mod(g, n) for g, n in gens})]
     out += ['public import %s' % m for m in sorted({genfiles.pack_module('CoreMode.Sig', p) for p in packs | {pack}})]
-    # the walks read the advice's values, which `Functional/Data` does not expose
-    out += ['import all Functional.Data.AdviceHints']
+    # the walks read the advice's values, which `Spec/Data` does not expose
+    out += ['import all Spec.Data.AdviceHints']
     return '\n'.join(out) + '\n\nset_option Elab.async false\n'
 
 
@@ -410,7 +410,7 @@ def main(argv):
                 wm = 'LeanVM.Guest.CoreMode.Pack.«%s».FrameD%dW%d' % (p, k, w // WPM)
                 files[os.path.join(OUT, p, 'FrameD%dW%d.lean' % (k, w // WPM))] = (
                     header(wm, 'Windows of `%s`\'s frame walk.' % n) +
-                    'public import LeanVM.Guest.CoreMode.Pack.«%s».FrameD%d\nimport all Functional.Data.AdviceHints\n\nset_option Elab.async false\n' % (p, k) +
+                    'public import LeanVM.Guest.CoreMode.Pack.«%s».FrameD%d\nimport all Spec.Data.AdviceHints\n\nset_option Elab.async false\n' % (p, k) +
                     ''.join(ns(ns_, 'set_option maxRecDepth 100000 in\n/-- `%s`: its frame walk accepts offsets %d to %d. -/\ntheorem frameWin%d : CoreMode.frameWinS '
                                'frameFun code.chunks %s %s %d %d = true :=\n  CoreMode.FK.frameWinS_of_K (Sl := frameSl) rfl '
                                '(by decide +kernel)\n' % (
@@ -428,7 +428,7 @@ def main(argv):
                 'public import LeanVM.Guest.CoreMode.FrameSlice\n' +
                 ''.join('public import LeanVM.Guest.CoreMode.Pack.«%s».FrameD%dW%d\n' % (p, k, w)
                         for w in range((len(pairs) + WPM - 1) // WPM)) +
-                'import all Functional.Data.AdviceHints\n\nset_option Elab.async false\n' +
+                'import all Spec.Data.AdviceHints\n\nset_option Elab.async false\n' +
                 ns(ns_, 'set_option maxRecDepth 100000 in\n/-- `%s`: its frame walk reads offsets of its oracle (the pairing\'s, '
                    '`offs_list%%`). -/\ntheorem frameOracle : CoreMode.oracleChk frameFun = true :=\n'
                    '  CoreMode.FK.oracleChk_of_offsT rfl (by decide +kernel)\n\n'

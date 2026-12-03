@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.EndExecDefs
 public import LeanVM.Guest.Mode.JumpTables
 import all LeanVM.Guest.Data.Functions
-import all Functional.Data.AdviceHints
+import all Spec.Data.AdviceHints
 
 /-!
 # The prologue

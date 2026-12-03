@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.Memory.PopsNil
 public import LeanVM.Guest.Code
 public import LeanVM.Guest.B2C.Types
-public import Functional.Prover.Execute
+public import Spec.Prover.Execute
 
 /-!
 # The hint bridge: definitions

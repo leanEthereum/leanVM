@@ -1,12 +1,12 @@
 """The guest's generated data as the bridge's certificates read it: each compiled function's core body
 (`Pack/*/Core*.lean`), code and certificate cells (`Pack/*/Bundle.lean`, `Cells*.lean`) and plumbing
-(`Bundle.lean`'s `plumb`), and its advice (`Functional/Data/AdviceHints*.lean`), parsed from the Lean text."""
+(`Bundle.lean`'s `plumb`), and its advice (`Spec/Data/AdviceHints*.lean`), parsed from the Lean text."""
 import re, glob, os, functools
 HERE = os.path.dirname(os.path.abspath(__file__))
 LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
 ROOT = os.path.join(LEAN_VM, 'LeanVM', 'Guest')
-# The statement's generated data, where `guest-export` writes the advice (`Functional/Data/AdviceHints*.lean`).
-STATEMENT_DATA = os.path.join(LEAN_VM, '..', '..', 'Functional', 'Data')
+# The statement's generated data, where `guest-export` writes the advice (`Spec/Data/AdviceHints*.lean`).
+STATEMENT_DATA = os.path.join(LEAN_VM, '..', '..', 'Spec', 'Data')
 
 
 def _halt():

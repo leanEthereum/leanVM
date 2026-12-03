@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds and checks the statement's two packages, `Functional` and `Security`, and the five proof
+# Builds and checks the statement's two packages, `Spec` and `Security`, and the five proof
 # projects (`Proofs/`) as .github/workflows/lean.yml does, one after another, each in its own
 # directory with its own manifest, then lean_vm against this repository's Rust (`leanvm`). The files
 # derived from the guest are not committed: the first build that reads them writes them
@@ -119,7 +119,7 @@ regen() {
     marked early early >> "$log/early.out" 2>&1 &
   fi
   wait "$pid" || fail "lean_vm: the files derived from the guest (regen-guest.sh)"
-  rescan Functional Proofs/lean_vm
+  rescan Spec Proofs/lean_vm
 }
 export_guest() {
   once export || return 0
@@ -127,7 +127,7 @@ export_guest() {
   step "the guest's bytecode (guest-export)"
   cargo build --release --manifest-path Proofs/lean_vm/scripts/guest-export/Cargo.toml
   capped Proofs/lean_vm/scripts/target/release/guest-export Proofs/lean_vm
-  rescan Functional
+  rescan Spec
 }
 rescan() {
   local p
@@ -179,10 +179,10 @@ axioms_of() {
   (cd "${axioms_in:-$dir}" && capped lake env bash "$checker" "$dir" "$modules" "$@")
 }
 
-# The statement, two packages of definitions and end statements only: `Functional`, what an
+# The statement, two packages of definitions and end statements only: `Spec`, what an
 # implementation computes, importing Mathlib, CompPoly and itself, and `import all` only
-# of its own generated data (`Functional.Data`); and `Security`, what is proved of it, importing
-# Mathlib, VCVio, CompPoly, `Functional` and itself. The generated guest data is heavy, so the modules
+# of its own generated data (`Spec.Data`); and `Security`, what is proved of it, importing
+# Mathlib, VCVio, CompPoly, `Spec` and itself. The generated guest data is heavy, so the modules
 # are admitted by memory.
 lakefiles() {
   once lakefiles || return 0
@@ -191,25 +191,25 @@ lakefiles() {
 }
 
 statement() {
-  no_escapes Functional
+  no_escapes Spec
   no_escapes Security
   lakefiles
-  step "Functional: imports only Mathlib, CompPoly and itself"
-  if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake Functional \
-      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|CompPoly|Functional)\.|all[[:space:]]+Functional\.Data\.)'; then
-    fail "Functional imports more than Mathlib, CompPoly and itself, or \`import all\` beyond Functional.Data"
+  step "Spec: imports only Mathlib, CompPoly and itself"
+  if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake Spec \
+      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|CompPoly|Spec)\.|all[[:space:]]+Spec\.Data\.)'; then
+    fail "Spec imports more than Mathlib, CompPoly and itself, or \`import all\` beyond Spec.Data"
   fi
-  step "Security: imports only Mathlib, VCVio, CompPoly, Functional and itself"
+  step "Security: imports only Mathlib, VCVio, CompPoly, Spec and itself"
   if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake Security \
-      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(Mathlib|VCVio|CompPoly|Functional|Security)\.'; then
-    fail "Security imports more than Mathlib, VCVio, CompPoly, Functional and itself"
+      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(Mathlib|VCVio|CompPoly|Spec|Security)\.'; then
+    fail "Security imports more than Mathlib, VCVio, CompPoly, Spec and itself"
   fi
-  cache_get Functional
+  cache_get Spec
   cache_get Security
   export_guest
-  if once "build:Functional"; then
-    step "Functional: build, its modules admitted by memory"
-    python3 -I lake-build.py Functional
+  if once "build:Spec"; then
+    step "Spec: build, its modules admitted by memory"
+    python3 -I lake-build.py Spec
   fi
   if once "build:Security"; then
     step "Security: build, its modules admitted by memory"
@@ -260,18 +260,18 @@ RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prov
 # The projects' targets (the statement's packages' included) and lean_vm's executables in one build from
 # lean_vm, whose workspace holds the other six, so that their modules build beside lean_vm's instead of one
 # project after another. The projects' own builds below are then skipped.
-TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @functional/Functional @security/Security @common/Common
+TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @spec/Spec @security/Security @common/Common
   @lean-xmss-security/LeanXmss @lean-xmss-security/XmssSecurity @lean-xmss-security/+XmssSecurity.Tests.QueryBudget
   @lean-sphincs-security/Sphincs @lean-sphincs-security/FORS @lean-da-security/LeanDa)
 together() {
   local p
   lakefiles
-  for p in Functional Security Proofs/common Proofs/lean_xmss Proofs/lean_sphincs Proofs/lean_da Proofs/lean_vm; do
+  for p in Spec Security Proofs/common Proofs/lean_xmss Proofs/lean_sphincs Proofs/lean_da Proofs/lean_vm; do
     no_escapes "$p"
   done
   # Mathlib's cache in lean_vm's workspace alone: the other projects build in it, from its packages, and their axioms
   # are asked there, so their own packages are never read.
-  for p in Functional Security Proofs/common Proofs/lean_xmss Proofs/lean_sphincs Proofs/lean_da; do once "cache:$p" || true; done
+  for p in Spec Security Proofs/common Proofs/lean_xmss Proofs/lean_sphincs Proofs/lean_da; do once "cache:$p" || true; done
   cache_get Proofs/lean_vm
   # the checks that need no build but their executables, during the regeneration
   if wants lean_vm; then lean_vm_runs; fi
@@ -284,7 +284,7 @@ together() {
   if grep -E "^warning: (Common|LeanXmss|XmssSecurity|Sphincs|FORS|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
     fail "deprecated API"
   fi
-  for p in Functional Security Proofs/common Proofs/lean_xmss Proofs/lean_sphincs Proofs/lean_da Proofs/lean_vm; do once "build:$p"; done
+  for p in Spec Security Proofs/common Proofs/lean_xmss Proofs/lean_sphincs Proofs/lean_da Proofs/lean_vm; do once "build:$p"; done
   axioms_in=Proofs/lean_vm
 }
 

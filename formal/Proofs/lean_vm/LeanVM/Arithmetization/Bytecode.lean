@@ -27,7 +27,7 @@ Transcribed from:
   `(out_two, out_all)`, `one = (0, 0)`, `two = (1, 0)`, `all = (1, 1)`.
 
 `entry i` is the bus entry of an instruction, the row `encode` gives; `instructionSlots i` is
-its sixteen-slot row, the entry at slots 3 to 15. Both are defined in `Functional.LeanIsa`, since
+its sixteen-slot row, the entry at slots 3 to 15. Both are defined in `Spec.LeanIsa`, since
 the verifier receives a program through them; `decode`, here, consumes a thirteen-coordinate
 entry. It is exact: `decode v = some i ↔ v = entry i` (`decode_eq_some_iff`); on a `DEREF`
 tuple with free flags it names the mode whose flags they are (`decode_deref_eq_some_iff`).

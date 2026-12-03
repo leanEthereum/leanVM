@@ -314,7 +314,7 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
 * **`import all` widens rebuilds.** A module that `import all`s another sees its private parts, and
   Lake's trace then includes them: an edit to a private proof there rebuilds the importer. Import
   privately what only a proof needs, and `import all` only the data a check evaluates
-  (`Functional.Data.Bytecode`, `AdviceHints`); `tools/deps.py cone FILE` shows the effect.
+  (`Spec.Data.Bytecode`, `AdviceHints`); `tools/deps.py cone FILE` shows the effect.
 * **Keep checks away from proofs.** A module of kernel checks imports only the functions it
   evaluates and their facts, never the proofs that use the checks, so an edit to a proof does not
   re-run them (`formal/AGENTS.md`, the firewalls). Keep a slow check in a module of its own for the

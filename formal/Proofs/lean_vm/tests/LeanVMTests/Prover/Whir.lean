@@ -1,6 +1,6 @@
-import Functional.Prover.Keccak
+import Spec.Prover.Keccak
 import LeanVMTests.Runs
-import Functional.Prover.Whir
+import Spec.Prover.Whir
 import LeanVM.Protocol.Whir.Complete.Encoding
 
 -- tests/LeanVMTests/Prover/Keccak.lean

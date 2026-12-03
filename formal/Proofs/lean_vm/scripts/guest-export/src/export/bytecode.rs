@@ -1,8 +1,8 @@
 //! The compiled aggregation guest as Lean data (paths here are relative to `lean_vm/`). The
-//! statement's `Functional/Data/Bytecode*.lean`: the guest's code from pc `0` as blocks of at most
+//! statement's `Spec/Data/Bytecode*.lean`: the guest's code from pc `0` as blocks of at most
 //! `CHUNK` instructions (`Data.blocks`), written with the ISA's constructors (`lean_op`), an operand `i` as `a i`
 //! and a `SET` immediate as `k k0 k1` (its limbs), which `LeanVM.Guest.guestProgram`
-//! (`Functional/LeanVmGuest.lean`) joins. The proofs' `LeanVM/Guest/Data/Offsets*.lean`: the same
+//! (`Spec/LeanVmGuest.lean`) joins. The proofs' `LeanVM/Guest/Data/Offsets*.lean`: the same
 //! blocks in offset form, read off the statement's by `offset_blocks`, so that no proof evaluates a
 //! power of `g`; and `LeanVM/Guest/Data/Functions.lean`: each compiled function as a definition
 //! holding its name, entry pc, length and code, the code being its offset-form blocks
@@ -13,7 +13,7 @@ use isa::{DerefMode, Op, OutCells};
 use std::fmt::Write as _;
 
 /// Where the data modules go, relative to `lean_vm/`: the statement's generated data.
-pub const DATA: &str = "../../Functional/Data";
+pub const DATA: &str = "../../Spec/Data";
 
 /// The proofs' function table, relative to `lean_vm/`.
 pub const FUNCTIONS: &str = "LeanVM/Guest/Data/Functions.lean";
@@ -88,9 +88,9 @@ pub fn lean_op(op: &Op) -> String {
     }
 }
 
-/// A data module's header: the statement's (`DATA`) when `module` is under `Functional`, else the proofs'.
+/// A data module's header: the statement's (`DATA`) when `module` is under `Spec`, else the proofs'.
 fn header_in(module: &str, about: &str, imports: &str, namespace: &str) -> String {
-    let (imports, options) = if module.starts_with("Functional.") {
+    let (imports, options) = if module.starts_with("Spec.") {
         (imports.to_string(), OPTIONS)
     } else {
         (generated(imports), PROOF_OPTIONS)
@@ -136,9 +136,9 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
     let close = |files: &mut Vec<File>, body: &mut String| {
         let module = format!("Bytecode{:02}", files.len());
         let text = header(
-            &format!("Functional.Data.{module}"),
+            &format!("Spec.Data.{module}"),
             "Blocks of the aggregation guest's code.",
-            "public import Functional.LeanIsa",
+            "public import Spec.LeanIsa",
         ) + body
             + FOOTER;
         files.push(File {
@@ -188,7 +188,7 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
         .iter()
         .map(|f| {
             let m = f.path.trim_start_matches(DATA).trim_start_matches('/').trim_end_matches(".lean");
-            format!("public import Functional.Data.{m}\nimport all Functional.Data.{m}")
+            format!("public import Spec.Data.{m}\nimport all Spec.Data.{m}")
         })
         .collect();
     // the statement's table: the blocks in layout order
@@ -205,7 +205,7 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
         rows.join(",\n")
     );
     let text = header(
-        "Functional.Data.Bytecode",
+        "Spec.Data.Bytecode",
         "The code of the aggregation guest.",
         &imports.join("\n"),
     ) + &body
@@ -221,9 +221,9 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
         let module = format!("Offsets{k:02}");
         let text = header_in(
             &format!("LeanVM.Guest.Data.{module}"),
-            &format!("The blocks of `Functional.Data.Bytecode{k:02}` in offset form."),
+            &format!("The blocks of `Spec.Data.Bytecode{k:02}` in offset form."),
             &format!(
-                "public import LeanVM.Guest.Offset\nimport all Functional.Data.Bytecode{k:02}\n\
+                "public import LeanVM.Guest.Offset\nimport all Spec.Data.Bytecode{k:02}\n\
                  meta import LeanVM.Guest.OffsetOf"
             ),
             "LeanVM.Guest.Data.Offsets",
@@ -257,7 +257,7 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
         "LeanVM.Guest.Data.Functions",
         "The function table of the aggregation guest, over the offset-form blocks of `Offsets*`.",
         &(offset_imports.join("\n")
-            + "\npublic import Functional.Data.Bytecode\nimport all Functional.Data.Bytecode\n\
+            + "\npublic import Spec.Data.Bytecode\nimport all Spec.Data.Bytecode\n\
                public import LeanVM.Guest.Compiled"),
     ) + &body
         + FOOTER;

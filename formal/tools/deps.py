@@ -26,15 +26,15 @@ from collections import defaultdict
 from functools import lru_cache
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROJECTS = ["Functional", "Security", "Proofs/common", "Proofs/lean_xmss", "Proofs/lean_sphincs", "Proofs/lean_da",
+PROJECTS = ["Spec", "Security", "Proofs/common", "Proofs/lean_xmss", "Proofs/lean_sphincs", "Proofs/lean_da",
             "Proofs/lean_vm"]
 IMPORT = re.compile(r"^(public\s+)?(meta\s+)?import\s+(all\s+)?(\S+)")
 
 
 def module_name(project, path):
-    """`Functional/X.lean` is `Functional.X`, and likewise in `Security/`; elsewhere a module is named from its project's
+    """`Spec/X.lean` is `Spec.X`, and likewise in `Security/`; elsewhere a module is named from its project's
     source directory (`tests/` for the tests, `cli/` for the executables)."""
-    rel = os.path.relpath(path, ROOT if project in ("Functional", "Security") else os.path.join(ROOT, project))
+    rel = os.path.relpath(path, ROOT if project in ("Spec", "Security") else os.path.join(ROOT, project))
     rel = rel[:-len(".lean")]
     for src in ("tests/", "cli/"):
         if rel.startswith(src):

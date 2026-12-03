@@ -42,7 +42,7 @@ def walk(value, path: str, hits: list[str]) -> None:
 
 
 def project_lakefiles(formal: str, name: str) -> list[str]:
-    """Every project's `name` under `formal`, at any depth (`Functional/`, `Proofs/lean_vm/`), the
+    """Every project's `name` under `formal`, at any depth (`Spec/`, `Proofs/lean_vm/`), the
     root's own and Lake's package directories (`.lake/`) left out."""
     found = []
     for top, dirs, names in os.walk(formal):

@@ -1,4 +1,4 @@
-# The aggregation guest of leanVM as Lean data, for `Functional/Data/` (the bytecode) and
+# The aggregation guest of leanVM as Lean data, for `Spec/Data/` (the bytecode) and
 # `Proofs/lean_vm/LeanVM/Guest/Data/` (and the test programs, node vectors and guest-diff cases). leanVM no
 # longer carries the `LEANVM_WRITE_*` tests that wrote these, so this crate compiles leanVM's
 # `aggregation` sources as its own (an overlay: `build.rs` copies them into `OUT_DIR` and

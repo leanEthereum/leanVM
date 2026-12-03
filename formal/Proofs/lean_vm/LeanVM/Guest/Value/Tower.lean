@@ -10,10 +10,10 @@ module
 
 public import LeanVM.Parameters.Field
 import LeanVM.Guest.Value.FieldBits
-public import Functional.Verifier.Lib
-public import Functional.Fast.Keccak
-public import Functional.Fast.QuadExt
-public import Functional.Fast.FieldWords
+public import Spec.Verifier.Lib
+public import Spec.Fast.Keccak
+public import Spec.Fast.QuadExt
+public import Spec.Fast.FieldWords
 import CompPoly.Fields.Binary.BF64.Impl
 
 /-!

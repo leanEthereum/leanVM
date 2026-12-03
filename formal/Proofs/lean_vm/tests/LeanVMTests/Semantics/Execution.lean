@@ -1,6 +1,6 @@
 import LeanVM.Semantics.Lemmas
 import LeanVM.Semantics.KeccakCells
-import Functional.Fast.Keccak
+import Spec.Fast.Keccak
 
 /-!
 # Tests: steps, runs, and valid executions

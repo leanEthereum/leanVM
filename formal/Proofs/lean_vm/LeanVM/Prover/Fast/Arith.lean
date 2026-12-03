@@ -1,13 +1,13 @@
 module
 
-public import Functional.Field
-public import Functional.Fast.QuadExt
+public import Spec.Field
+public import Spec.Fast.QuadExt
 import Mathlib.Tactic.Ring
 
 /-!
 # Products in `E` on machine words
 
-`E`'s product compiles generically (`Functional.Fast.QuadExt`: `Ext.mulQuad`, each coefficient
+`E`'s product compiles generically (`Spec.Fast.QuadExt`: `Ext.mulQuad`, each coefficient
 product a call of `BF64.mul`), and a `K` word that is no small number is a big natural number at
 run time, so every product of `K` words converts its factors to machine words and its result back,
 each conversion of a big number a few allocations. Here the product of two elements of `E`

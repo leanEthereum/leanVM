@@ -5,7 +5,7 @@ import Mathlib.Data.ZMod.Defs
 import LeanVM.Protocol.ToClean.ComponentPolynomial
 import LeanVM.Arithmetization.Statement
 import LeanVM.Protocol.KeccakHash
-import Functional.Fast.Keccak
+import Spec.Fast.Keccak
 import Security.LeanVmGuest
 import LeanVM.Guest.AcceptableChild
 import LeanVM.Facts.MerkleLeaf
@@ -37,8 +37,8 @@ import LeanVM.Parameters.Whir
 import LeanXmss.Scheme
 import Security.LeanSphincs
 import LeanDa.Scheme
-import Functional.Fast.QuadExt
-import Functional.Fast.FieldWords
+import Spec.Fast.QuadExt
+import Spec.Fast.FieldWords
 import LeanVM.Facts.Verifier
 import LeanVM.Guest.Batch.Def
 import LeanVM.Facts.DaWith
@@ -282,7 +282,7 @@ inputs; a 64-byte message as one permutation of its padded block; a hash chain
 (eight `hash_pair(d, d)` steps from the zero digest); and
 the digest encoding's round trip.
 
-`Functional.Fast.Keccak` compiles the hash here (`@[csimp]`); the `"abc"` vector and the zero
+`Spec.Fast.Keccak` compiles the hash here (`@[csimp]`); the `"abc"` vector and the zero
 state's permutation are also decided in the kernel, on the definitions themselves.
 -/
 
@@ -1296,7 +1296,7 @@ queries; three sizes; two rows of two words, the common zero word dropped; two s
 decodes, with Keccak-256 over Keccak-f[1600], to the proof, whose encoding is the bytes; and one
 more byte is refused.
 
-Each check is run compiled (`#guard`, the hash compiled by `Functional.Fast.Keccak`). The kernel
+Each check is run compiled (`#guard`, the hash compiled by `Spec.Fast.Keccak`). The kernel
 does not reduce the encoding or the decoding themselves: both sort the positions with core's
 `List.mergeSort`, defined by well-founded recursion.
 

@@ -6,11 +6,11 @@
 
 module
 
-import Functional.Verifier.Lib
+import Spec.Verifier.Lib
 import LeanVM.Facts.Verifier
-import Functional.Fast.Keccak
-import Functional.Fast.QuadExt
-import Functional.Fast.FieldWords
+import Spec.Fast.Keccak
+import Spec.Fast.QuadExt
+import Spec.Fast.FieldWords
 import LeanVM.Protocol.Compile.Prog
 import LeanVM.Protocol.KeccakHash
 import LeanVM.Parameters.Field

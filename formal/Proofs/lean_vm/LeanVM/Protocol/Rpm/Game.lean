@@ -22,9 +22,9 @@ public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 import LeanVM.Protocol.Rpm.Paths
 import LeanVM.Facts.Verifier
 import LeanVM.Protocol.Verifier.Load
-import Functional.Fast.Keccak
-import Functional.Fast.QuadExt
-import Functional.Fast.FieldWords
+import Spec.Fast.Keccak
+import Spec.Fast.QuadExt
+import Spec.Fast.FieldWords
 import Common.Keccak
 public import Common.Lanes
 

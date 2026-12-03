@@ -49,7 +49,7 @@ abbrev OracleWorld := unifSpec + HashSpec
 
 /-! ## The chains and trees, in their own recursion
 
-`Functional/LeanXmss.lean` writes the chains, the path fold and the tree as instances of
+`Spec/LeanXmss.lean` writes the chains, the path fold and the tree as instances of
 `walkChain`, `foldPath` and `buildTree`; their equations here are the proofs' unfolding of each,
 step by step. -/
 

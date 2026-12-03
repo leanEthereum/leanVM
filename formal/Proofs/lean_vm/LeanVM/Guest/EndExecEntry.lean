@@ -10,7 +10,7 @@ public import LeanVM.Guest.Bytecode
 public import LeanVM.Guest.SoundBase
 public import LeanVM.Guest.CheckSound
 import all LeanVM.Guest.Data.Functions
-import all Functional.Data.AdviceHints
+import all Spec.Data.AdviceHints
 
 /-!
 # Distinct entries

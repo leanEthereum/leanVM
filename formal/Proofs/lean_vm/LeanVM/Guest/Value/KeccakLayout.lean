@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Protocol.KeccakAbsorb
-public import Functional.LeanIsa
+public import Spec.LeanIsa
 import LeanVM.Guest.Value.KeccakEval
 import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.Word
@@ -21,7 +21,7 @@ public import Mathlib.Data.List.GetD
 
 A canonical cell holds sixteen message bytes, its limb `0` then its limb `1`, each as eight
 little-endian bytes (`cellBytes`; the Rust's `pack_16_bytes`, the Spec's `E.toBytes`). A Keccak state
-sits in thirteen cells in one of two layouts (`cellLanes`, `Functional/LeanIsa.lean`): lane `l` is
+sits in thirteen cells in one of two layouts (`cellLanes`, `Spec/LeanIsa.lean`): lane `l` is
 limb `laneLimbIdx odd l` of cell `laneCellIdx odd l` (`lane_stateOfCells`). The compiler's
 `emit_keccak_message` (`crates/lean_compiler/src/lower/builtins.rs` at leanVM main `40f877dc`)
 reads block `k` of a message from its cell `17k/2` in the layout of `k`'s parity: a block of `136`

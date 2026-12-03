@@ -15,12 +15,12 @@ public imports, transitively) reaches the guest's data.
 
 The emitter checks also import `Emit.Fast`, `Emit.WinC`, `Emit.WinS` and `CheckStatic`, which this module does not
 guard: they see the program's data, through `Emit.Cpl.Plumbs`' `B2C.Defs` (`Glob`, `Frames`) and `CheckSound`'s
-`Exec` (`Bytecode`, `Functional.LeanVmGuest`, `Security.LeanVmGuest`), so an edit of one function's data can rebuild every pack. -/
+`Exec` (`Bytecode`, `Spec.LeanVmGuest`, `Security.LeanVmGuest`), so an edit of one function's data can rebuild every pack. -/
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
-  let forbidden := [`LeanVM.Guest.Data, `Functional.Data, `LeanVM.Guest.Pack, `LeanVM.Guest.Glob,
+  let forbidden := [`LeanVM.Guest.Data, `Spec.Data, `LeanVM.Guest.Pack, `LeanVM.Guest.Glob,
     `LeanVM.Guest.CoreData, `LeanVM.Guest.FunctionTable, `LeanVM.Guest.Bytecode]
   let data : Std.HashMap Name ModuleData :=
     (env.header.moduleNames.zip env.header.moduleData).foldl (fun m (n, d) ↦ m.insert n d) {}

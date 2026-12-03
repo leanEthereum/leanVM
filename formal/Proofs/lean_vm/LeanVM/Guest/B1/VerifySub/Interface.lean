@@ -16,12 +16,12 @@ import LeanXmss.Scheme
 public import Security.LeanSphincs
 public import Security.LeanXmss
 import LeanDa.Scheme
-public import Functional.Fast.Keccak
-public import Functional.Fast.QuadExt
-public import Functional.Fast.FieldWords
+public import Spec.Fast.Keccak
+public import Spec.Fast.QuadExt
+public import Spec.Fast.FieldWords
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.CoreData
-public import Functional.LeanVmGuestBatching
+public import Spec.LeanVmGuestBatching
 import LeanVM.Facts.Verifier
 
 /-!

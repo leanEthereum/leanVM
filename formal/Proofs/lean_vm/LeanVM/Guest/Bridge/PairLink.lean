@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.Bridge.ProgAlDefs
 public import LeanVM.Guest.Bridge.PairDefs
 import LeanVM.Guest.Bridge.JumpCellsPack
-import all Functional.Data.AdviceHints
+import all Spec.Data.AdviceHints
 meta import LeanVM.Guest.KernelLit
 
 /-!

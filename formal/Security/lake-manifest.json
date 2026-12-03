@@ -3,10 +3,10 @@
  "packages":
  [{"type": "path",
    "scope": "",
-   "name": "functional",
+   "name": "spec",
    "manifestFile": "lake-manifest.json",
    "inherited": false,
-   "dir": "../Functional",
+   "dir": "../Spec",
    "copy": false,
    "configFile": "lakefile.toml"},
   {"url": "https://github.com/leanprover-community/mathlib4",

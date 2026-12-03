@@ -13,9 +13,9 @@ public import Security.LeanVmGuest
 public import LeanXmss.Scheme
 public import Security.LeanSphincs
 public import LeanDa.Scheme
-public import Functional.Fast.Keccak
-public import Functional.Fast.QuadExt
-public import Functional.Fast.FieldWords
+public import Spec.Fast.Keccak
+public import Spec.Fast.QuadExt
+public import Spec.Fast.FieldWords
 public import LeanVM.Facts.Verifier
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.Pack.verify_sig_lean_sphincs.Core

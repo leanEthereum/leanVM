@@ -15,7 +15,7 @@ public import LeanVM.Guest.TrieExact
 public import LeanVM.Guest.Exec
 public import LeanVM.Guest.JumpTable
 import all LeanVM.Guest.Data.Functions
-import all Functional.Data.AdviceHints
+import all Spec.Data.AdviceHints
 public import LeanVM.Guest.Data.NameStrings
 
 /-!

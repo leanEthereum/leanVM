@@ -8,7 +8,7 @@
 
 module
 
-public import Functional.Verifier.Lib
+public import Spec.Verifier.Lib
 
 /-!
 # The verifier with a hash of its own
