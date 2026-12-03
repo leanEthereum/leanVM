@@ -19,6 +19,10 @@ Verifies:
         `DT_RELA`/`DT_STRSZ`/`DT_HASH`/`DT_GNU_HASH`, `PT_DYNAMIC` past EOF / misaligned, missing
         `PT_DYNAMIC` on `ET_DYN`, duplicate `PT_DYNAMIC`).
   36.   100 deterministic randomized `PT_DYNAMIC` fuzz mutations asserting zero panics/crashes.
+- Caller check and copies: every synthetic binary links an exported entry that calls both wrappers
+  (`run/linked-elf-caller.c`); `run/linked-elf-evil.c`, an entry that never calls them, MUST fail
+  (and pass with `--no-require-caller`); a second, renamed copy of the proved objects MUST fail; a
+  caller compiled with `-fno-plt` (calls through the GOT) MUST pass on x86-64.
 """
 
 import glob
@@ -145,6 +149,21 @@ def expect_fail(label: str, bin_path: Path, args: list[str], substr: str = "") -
     print(f"  PASS [neg] {label} -> {combined.strip().splitlines()[-1]}")
 
 
+def compile_c(clang: str, arch: str, d: Path, name: str, no_plt: bool = False) -> Path:
+    """Compile `run/linked-elf-<name>.c` (an exported binding entry) for `arch`."""
+    src = ROOT / "run" / f"linked-elf-{name}.c"
+    obj = d / f"{name}-{arch}{'-noplt' if no_plt else ''}.o"
+    extra = ["-fno-plt"] if no_plt else []
+    if arch == "x86_64":
+        extra.append("-Wa,-mrelax-relocations=no")
+    subprocess.run(
+        [clang, f"--target={arch}-unknown-linux-musl", "-O2", "-fPIC", "-ffreestanding"] + extra
+        + ["-c", str(src), "-o", str(obj)],
+        check=True,
+    )
+    return obj
+
+
 def build_shared(
     clang: str,
     linker: str,
@@ -153,24 +172,29 @@ def build_shared(
     hide_all: bool = True,
     no_relax: bool = True,
     tag: str = "lld",
+    caller: str = "caller",
+    no_plt: bool = False,
+    extra_objs: tuple[Path, ...] = (),
 ) -> Path:
     target = f"{arch}-unknown-linux-musl"
     s1 = ASM_DIR / f"signatures-{arch}.s"
     s2 = ASM_DIR / f"wrapper-{arch}.s"
     o1 = d / f"sig-{arch}-{tag}-{'nr' if no_relax else 'rel'}.o"
     o2 = d / f"wrap-{arch}-{tag}-{'nr' if no_relax else 'rel'}.o"
-    out = d / f"sphincs-{arch}-{tag}-{'hidden' if hide_all else 'exported'}-{'nr' if no_relax else 'rel'}.so"
+    kind = f"{caller}{'-noplt' if no_plt else ''}{'-extra' if extra_objs else ''}"
+    out = d / f"sphincs-{arch}-{tag}-{kind}-{'hidden' if hide_all else 'exported'}-{'nr' if no_relax else 'rel'}.so"
     asm_extra = ["-Wa,-mrelax-relocations=no"] if (arch == "x86_64" and no_relax) else []
     subprocess.run([clang, f"--target={target}"] + asm_extra + ["-c", str(s1), "-o", str(o1)], check=True)
     subprocess.run([clang, f"--target={target}"] + asm_extra + ["-c", str(s2), "-o", str(o2)], check=True)
+    o3 = compile_c(clang, arch, d, caller, no_plt)
     cmd = [linker, "-shared", "-z", "noexecstack", "-z", "relro", "-z", "now"]
     if no_relax:
         cmd.append("--no-relax")
     if hide_all:
         vs = d / f"hide-{arch}-{tag}.ver"
-        vs.write_text("{ local: *; };\n")
+        vs.write_text("{ global: lpq_sphincs_verify; local: *; };\n")
         cmd.append(f"--version-script={vs}")
-    cmd += [str(o1), str(o2), "-o", str(out)]
+    cmd += [str(o1), str(o2), str(o3)] + [str(o) for o in extra_objs] + ["-o", str(out)]
     subprocess.run(cmd, check=True)
     return out
 
@@ -189,11 +213,27 @@ def build_static_exec(clang: str, linker: str, arch: str, d: Path, tag: str) -> 
     subprocess.run([clang, f"--target={target}"] + asm_extra + ["-c", str(s1), "-o", str(o1)], check=True)
     subprocess.run([clang, f"--target={target}"] + asm_extra + ["-c", str(s2), "-o", str(o2)], check=True)
     subprocess.run([clang, f"--target={target}"] + asm_extra + ["-c", str(stub), "-o", str(o3)], check=True)
+    o4 = compile_c(clang, arch, d, "caller")
     subprocess.run(
-        [linker, "-static", "-z", "noexecstack", "-z", "relro", "-z", "now", "--no-relax", str(o3), str(o1), str(o2), "-o", str(out)],
+        [linker, "-static", "-z", "noexecstack", "-z", "relro", "-z", "now", "--no-relax", str(o3), str(o1), str(o2), str(o4), "-o", str(out)],
         check=True,
     )
     return out
+
+
+def dup_objects(clang: str, arch: str, d: Path) -> tuple[Path, Path]:
+    """A second copy of the proved objects, every symbol renamed `dup_<name>` so that it links."""
+    objcopy = shutil.which("llvm-objcopy") or shutil.which("objcopy")
+    assert objcopy, "llvm-objcopy or objcopy is required"
+    target = f"{arch}-unknown-linux-musl"
+    asm_extra = ["-Wa,-mrelax-relocations=no"] if arch == "x86_64" else []
+    outs = []
+    for src in (ASM_DIR / f"signatures-{arch}.s", ASM_DIR / f"wrapper-{arch}.s"):
+        o = d / f"dup-{src.stem}.o"
+        subprocess.run([clang, f"--target={target}"] + asm_extra + ["-c", str(src), "-o", str(o)], check=True)
+        subprocess.run([objcopy, "--prefix-symbols=dup_", str(o)], check=True)
+        outs.append(o)
+    return outs[0], outs[1]
 
 
 def strip_shdrs(src: Path, dst: Path) -> None:
@@ -285,6 +325,21 @@ def main() -> int:
             BIN_ARM,
             ["--allow-aarch64-adrp-relax", str(arm_relaxed_s)],
         )
+
+        # Caller check (on by default): an exported entry that never calls the proved wrappers
+        # (`run/linked-elf-evil.c`) MUST fail; `--no-require-caller` turns the check off; a caller
+        # that reaches the wrappers through the GOT (`-fno-plt`) MUST pass on x86-64.
+        for arch, binp, msg in (("x86_64", BIN_X64, "no call or jump"), ("aarch64", BIN_ARM, "no bl or b")):
+            evil = build_shared(clang, lld, arch, d, hide_all=True, caller="evil")
+            expect_fail(f"{arch} evil.so: exported entry never calls the proved wrappers", binp, [str(evil)], msg)
+            expect_ok(f"{arch} evil.so with --no-require-caller", binp, ["--no-require-caller", str(evil)])
+            dup1, dup2 = dup_objects(clang, arch, d)
+            dup = build_shared(clang, lld, arch, d, hide_all=True, extra_objs=(dup1, dup2))
+            expect_fail(f"{arch} two copies of the proved code", binp, [str(dup)], "copies of proved function")
+        x64_noplt = build_shared(clang, lld, "x86_64", d, hide_all=True, no_plt=True)
+        expect_ok("x86-64 .so whose caller reaches the wrappers through the GOT (-fno-plt)", BIN_X64, [str(x64_noplt)])
+        pos_extra_caller = 3
+        neg_extra_caller = 4
 
         # 2. Negative mutation tests (x86-64)
         x64_bytes = x64_so.read_bytes()
@@ -762,8 +817,8 @@ def main() -> int:
                 fuzz_rejected += 1
         print(f"  PASS [fuzz] PT_DYNAMIC: 100 randomized header mutations -> 0 panics/crashes ({fuzz_rejected} rejected)")
 
-    total_pos = (1 if NATIVE_SO.is_file() else 0) + 7 + pos_extra
-    total_neg = 19 + neg_extra
+    total_pos = (1 if NATIVE_SO.is_file() else 0) + 7 + pos_extra + pos_extra_caller
+    total_neg = 19 + neg_extra + neg_extra_caller
     print(f"ALL PURE LEAN LINKED-ELF VERIFIER TESTS PASSED ({total_pos} positive, {total_neg} negative, 100 PT_DYNAMIC fuzz)")
     return 0
 

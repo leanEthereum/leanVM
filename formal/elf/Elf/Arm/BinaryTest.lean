@@ -156,4 +156,18 @@ theorem decodeArm_rejects_ldr_writeback_alias :
     (NativeRustc.Binary.Arm.decodeArmWord 0x1000 0xb85f5c63).isOk = false := by
   decide +kernel
 
+/-- Negative kernel regression: two `PT_LOAD` segments on distinct 4 KiB pages (`0x10000` and
+`0x11000`) that share the 64 KiB page `0x10000` pass the 4 KiB check and fail the AArch64 one. -/
+theorem loadSegmentsDisjoint_rejects_same_64k_page :
+    let phCode : Phdr :=
+      { pType := PT_LOAD, pFlags := 5, pOffset := 0x100, pVaddr := 0x10100, pFilesz := 8, pMemsz := 8 }
+    let phOverlap : Phdr :=
+      { pType := PT_LOAD, pFlags := 6, pOffset := 0x1200, pVaddr := 0x11200, pFilesz := 8, pMemsz := 8 }
+    let f : File :=
+      { bytes := ByteArray.mk (Array.replicate 0x1300 0)
+        ehdr := { eType := ET_EXEC, eMachine := EM_AARCH64, eEntry := 0, ePhoff := 0, eShoff := 0, ePhentsize := 56, ePhnum := 2, eShentsize := 64, eShnum := 0, eShstrndx := 0 }
+        phdrs := [phCode, phOverlap], shdrs := [], symtab := [], dynsym := [], relas := [] }
+    f.loadSegmentsDisjoint = true ∧ f.loadSegmentsDisjoint AARCH64_PAGE_SIZE = false := by
+  decide +kernel
+
 end NativeRustcArm.BinaryTest

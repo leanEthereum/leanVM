@@ -111,7 +111,7 @@ def verifyArmElfBytes (spec : ArmElfSpec) (elfBytes : ByteArray) (lay : ArmElfLa
   let elf ← NativeRustc.Binary.Elf64.parse elfBytes
   if elf.ehdr.eMachine != EM_AARCH64 then
     throw s!"expected EM_AARCH64 (0xB7), got {hexNat elf.ehdr.eMachine.toNat}"
-  if !elf.loadSegmentsDisjoint then
+  if !elf.loadSegmentsDisjoint AARCH64_PAGE_SIZE then
     throw "PT_LOAD segments are overlapping or out of bounds"
   if !elf.hasNonExecStack then
     throw "PT_GNU_STACK requests executable stack"
@@ -267,17 +267,18 @@ def armPrefixMatches (bs : ByteArray) (off pc : Nat) : List Instr → Bool
       | .error _ => false
     | none => false
 
-/-- Locate a unique stripped AArch64 function `prog` by scanning 4-byte-aligned positions of
-`PF_X && !PF_W` `PT_LOAD` segments when `.symtab` does not contain it. Every candidate is validated
-across the full function and checked for call-target agreement with already-located functions in `fnMap`. -/
-def findArmFuncInLoads (elf : File) (prog : Program) (fnMap : List (String × Nat))
-    (allowAdrpRelax : Bool := false) : Option Nat := Id.run do
+/-- Every copy of the AArch64 function `prog` at 4-byte-aligned positions of the executable
+`PT_LOAD` segments (only those without `PF_W` unless `writable`): each address where the full
+function decodes and matches `prog` (any target for its calls to other functions) and whose calls
+agree with the already-located functions in `fnMap`. -/
+def armFuncCopies (elf : File) (prog : Program) (fnMap : List (String × Nat))
+    (allowAdrpRelax : Bool := false) (writable : Bool := false) : List Nat := Id.run do
   let totalBytes := countArmInstrs prog * 4
-  if totalBytes == 0 then return none
+  if totalBytes == 0 then return []
   let prefix4 := firstArmInstrs 4 prog
   let mut hits : List Nat := []
-  for seg in elf.loadSegments do
-    if (seg.pFlags &&& PF_X) != 0 && (seg.pFlags &&& PF_W) == 0 then
+  for seg in elf.execSegments do
+    if writable || (seg.pFlags &&& PF_W) == 0 then
       let avail := min seg.pFilesz (elf.bytes.size - seg.pOffset)
       if avail >= totalBytes then
         let nWords := (avail - totalBytes) / 4 + 1
@@ -301,7 +302,13 @@ def findArmFuncInLoads (elf : File) (prog : Program) (fnMap : List (String × Na
                 | .error _ => pure ()
               | .error _ => pure ()
             | none => pure ()
-  match hits with
+  hits.reverse
+
+/-- Locate a unique stripped AArch64 function `prog` by scanning `PF_X && !PF_W` `PT_LOAD` segments
+when `.symtab` does not contain it (`armFuncCopies`). -/
+def findArmFuncInLoads (elf : File) (prog : Program) (fnMap : List (String × Nat))
+    (allowAdrpRelax : Bool := false) : Option Nat :=
+  match armFuncCopies elf prog fnMap allowAdrpRelax with
   | [va] => some va
   | _ => none
 
@@ -360,6 +367,37 @@ def checkLinkedElfArm (spec : ArmElfSpec) (elfBytes : ByteArray)
   let lay ← discoverArmElfLayout spec elfBytes entryHints allowAdrpRelax
   verifyArmElf spec elfBytes lay allowAdrpRelax
   pure lay
+
+/-- The functions of `fns` of which `elf` holds more than one copy (`armFuncCopies` over every
+executable segment, relaxed `adrp; add` pairs included), each with the addresses of its copies.
+Applied to the entry points a binding calls: a second copy of one is code that `verifyArmElf`
+checks against nothing, so a caller could reach it in place of the checked one. A callee needs no
+such check, as the checked entry points call the checked callee addresses; rustc can also emit a
+callee such as `keccak_f` again for unrelated Rust code. -/
+def armDuplicateCopies (fns : List (String × Program)) (elf : File) : List (String × List Nat) :=
+  fns.filterMap fun (name, prog) =>
+    match armFuncCopies elf prog [] (allowAdrpRelax := true) (writable := true) with
+    | copies@(_ :: _ :: _) => some (name, copies)
+    | _ => none
+
+/-- The AArch64 call edges into `target` from outside the `excluded` ranges `(start, size)`: the
+address of each `bl` or `b` (26-bit immediate) at a 4-byte-aligned position of an executable
+`PT_LOAD` segment whose target is `target`. This is an accident gate, not a proof: it shows that
+the binary holds such an edge, not that the edge ever runs. -/
+def armCallersOf (elf : File) (target : Nat) (excluded : List (Nat × Nat)) : List Nat := Id.run do
+  let mut hits : List Nat := []
+  for seg in elf.execSegments do
+    if seg.pVaddr % 4 == 0 then
+      let avail := min seg.pFilesz (elf.bytes.size - seg.pOffset)
+      for wi in [:avail / 4] do
+        let va := seg.pVaddr + 4 * wi
+        if !excluded.any (fun (s, n) => s ≤ va && va < s + n) then
+          if let some w := readU32LE elf.bytes (seg.pOffset + 4 * wi) then
+            if w &&& 0x7C000000 == 0x14000000 then
+              let imm := (w &&& 0x3FFFFFF).toNat
+              let rel : Int := if imm < 2 ^ 25 then imm else (imm : Int) - 2 ^ 26
+              if (va : Int) + 4 * rel == (target : Int) then hits := va :: hits
+  hits.reverse
 
 end
 

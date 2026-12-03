@@ -336,16 +336,17 @@ def bytesStartsWith (bs : ByteArray) (pos : Nat) : List UInt8 → Bool
   | b :: rest =>
     if pos < bs.size && bs.get! pos == b then bytesStartsWith bs (pos + 1) rest else false
 
-/-- Locate a unique stripped x86-64 function `prog` by scanning `PF_X && !PF_W` `PT_LOAD` segments
-when `.symtab` does not contain it. Every candidate is validated across the full function (including
-internal branch targets and GOT slots) and checked for call-target agreement with already-located
-functions in `fnMap`. -/
-def findX64FuncInLoads (elf : File) (prog : Program) (fnMap : List (String × Nat)) : Option Nat := Id.run do
+/-- Every copy of the x86-64 function `prog` in the executable `PT_LOAD` segments (only those
+without `PF_W` unless `writable`): each address where the full function decodes and matches `prog`
+(internal branch targets and GOT slots included, any target for its calls to other functions) and
+whose calls agree with the already-located functions in `fnMap`. -/
+def x64FuncCopies (elf : File) (prog : Program) (fnMap : List (String × Nat))
+    (writable : Bool := false) : List Nat := Id.run do
   let prefix2 := firstX64Instrs 2 prog
   let quickPfx := x64QuickPrefix prefix2
   let mut hits : List Nat := []
-  for seg in elf.loadSegments do
-    if (seg.pFlags &&& PF_X) != 0 && (seg.pFlags &&& PF_W) == 0 then
+  for seg in elf.execSegments do
+    if writable || (seg.pFlags &&& PF_W) == 0 then
       let avail := min seg.pFilesz (elf.bytes.size - seg.pOffset)
       for off in [:avail] do
         let filePos := seg.pOffset + off
@@ -380,7 +381,12 @@ def findX64FuncInLoads (elf : File) (prog : Program) (fnMap : List (String × Na
                     | .error _ => pure ()
                   | none => pure ()
             | .error _ => pure ()
-  match hits with
+  hits.reverse
+
+/-- Locate a unique stripped x86-64 function `prog` by scanning `PF_X && !PF_W` `PT_LOAD` segments
+when `.symtab` does not contain it (`x64FuncCopies`). -/
+def findX64FuncInLoads (elf : File) (prog : Program) (fnMap : List (String × Nat)) : Option Nat :=
+  match x64FuncCopies elf prog fnMap with
   | [va] => some va
   | _ => none
 
@@ -450,6 +456,49 @@ def checkLinkedElfX64 (spec : X64ElfSpec) (elfBytes : ByteArray)
   let lay ← discoverX64ElfLayout spec elfBytes entryHints
   verifyX64Elf spec elfBytes lay
   pure lay
+
+/-- The functions of `fns` of which `elf` holds more than one copy (`x64FuncCopies` over every
+executable segment), each with the addresses of its copies. Applied to the entry points a binding
+calls: a second copy of one is code that `verifyX64Elf` checks against nothing, so a caller could
+reach it in place of the checked one. A callee needs no such check, as the checked entry points
+call the checked callee addresses; rustc can also emit a callee such as `keccak_f` again for
+unrelated Rust code. -/
+def x64DuplicateCopies (fns : List (String × Program)) (elf : File) : List (String × List Nat) :=
+  fns.filterMap fun (name, prog) =>
+    match x64FuncCopies elf prog [] (writable := true) with
+    | copies@(_ :: _ :: _) => some (name, copies)
+    | _ => none
+
+/-- The x86-64 call edges into `target` from outside the `excluded` ranges `(start, size)`: the
+address of each `call` or `jmp` with a 32-bit displacement (`E8`, `E9`) to `target`, and of each
+`call` or `jmp` through a RIP-relative slot (`FF 15`, `FF 25`) that holds an `R_X86_64_RELATIVE`
+relocation to `target` and that `File.resolveGotSlot` accepts (RELRO-protected when writable).
+A byte scan of every executable `PT_LOAD` segment finds them, so a match can also lie inside the
+bytes of another instruction. This is an accident gate, not a proof: it shows that the binary
+holds such an edge, not that the edge ever runs. -/
+def x64CallersOf (elf : File) (target : Nat) (excluded : List (Nat × Nat)) : List Nat := Id.run do
+  let slots := elf.relas.filterMap fun r =>
+    if r.rType == R_X86_64_RELATIVE && r.addend.toInt == (target : Int) then some r.offset else none
+  let mut hits : List Nat := []
+  for seg in elf.execSegments do
+    let avail := min seg.pFilesz (elf.bytes.size - seg.pOffset)
+    for off in [:avail] do
+      let va := seg.pVaddr + off
+      let pos := seg.pOffset + off
+      if !excluded.any (fun (s, n) => s ≤ va && va < s + n) then
+        let b := elf.bytes.get! pos
+        if (b == 0xE8 || b == 0xE9) && off + 5 ≤ avail then
+          if let some rel := readI32LE elf.bytes (pos + 1) then
+            if (va : Int) + 5 + rel == (target : Int) then hits := va :: hits
+        else if b == 0xFF && off + 6 ≤ avail then
+          let m := elf.bytes.get! (pos + 1)
+          if m == 0x15 || m == 0x25 then
+            if let some rel := readI32LE elf.bytes (pos + 2) then
+              let slot := ((va : Int) + 6 + rel).toNat
+              if slots.contains slot then
+                if let .ok t := elf.resolveGotSlot slot then
+                  if t == target then hits := va :: hits
+  hits.reverse
 
 end
 

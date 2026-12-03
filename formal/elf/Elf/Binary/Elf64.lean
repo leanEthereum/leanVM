@@ -579,38 +579,50 @@ def parse (bs : ByteArray) : Except String File := do
 /-- Minimum Linux page size (`4096` bytes) for `PT_LOAD` and `PT_GNU_RELRO` page checks. -/
 abbrev PAGE_SIZE : Nat := 4096
 
-/-- Round `x` down to a multiple of `PAGE_SIZE`. -/
-def pageAlignDown (x : Nat) : Nat := (x / PAGE_SIZE) * PAGE_SIZE
+/-- Largest page size of a Linux AArch64 kernel (`65536` bytes): AArch64 kernels run with 4 KiB,
+16 KiB or 64 KiB pages, so AArch64 `PT_LOAD` page checks use the largest. -/
+abbrev AARCH64_PAGE_SIZE : Nat := 65536
 
-/-- Round `x` up to a multiple of `PAGE_SIZE`. -/
-def pageAlignUp (x : Nat) : Nat := ((x + PAGE_SIZE - 1) / PAGE_SIZE) * PAGE_SIZE
+/-- Round `x` down to a multiple of `page`. -/
+def pageAlignDown (x : Nat) (page : Nat := PAGE_SIZE) : Nat := (x / page) * page
+
+/-- Round `x` up to a multiple of `page`. -/
+def pageAlignUp (x : Nat) (page : Nat := PAGE_SIZE) : Nat := ((x + page - 1) / page) * page
 
 /-- All `PT_LOAD` program headers. -/
 def File.loadSegments (f : File) : List Phdr :=
   f.phdrs.filter (fun p => p.pType == PT_LOAD)
 
+/-- The executable (`PF_X`) `PT_LOAD` program headers. -/
+def File.execSegments (f : File) : List Phdr :=
+  f.loadSegments.filter fun p => (p.pFlags &&& PF_X) != 0
+
+/-- The signed 32-bit little-endian integer at `off`, if `bs` holds its four bytes. -/
+def readI32LE (bs : ByteArray) (off : Nat) : Option Int :=
+  (readU32LE bs off).map fun w => if w.toNat < 2 ^ 31 then (w.toNat : Int) else (w.toNat : Int) - 2 ^ 32
+
 /-- Check that every `PT_LOAD` segment has valid file/memory bounds, satisfies ELF page congruence
-(`p_vaddr % 4096 = p_offset % 4096`), and distinct `PT_LOAD` segments have pairwise disjoint 4 KiB
-page-rounded virtual intervals `[alignDown(p_vaddr), alignUp(p_vaddr + p_memsz))`. This prevents
+(`p_vaddr % page = p_offset % page`), and distinct `PT_LOAD` segments have pairwise disjoint
+`page`-rounded virtual intervals `[alignDown(p_vaddr), alignUp(p_vaddr + p_memsz))`. This prevents
 later `PT_LOAD` mappings from overlapping and remapping an earlier verified page in the kernel
-loader. -/
-def File.loadSegmentsDisjoint (f : File) : Bool :=
+loader, on a kernel whose page size divides `page`. -/
+def File.loadSegmentsDisjoint (f : File) (page : Nat := PAGE_SIZE) : Bool :=
   let loads := f.loadSegments
   let boundsOk := loads.all fun p =>
     decide (p.pMemsz > 0) &&
     decide (p.pFilesz ≤ p.pMemsz) &&
     decide (p.pOffset + p.pFilesz ≤ f.bytes.size) &&
-    decide (p.pVaddr % PAGE_SIZE == p.pOffset % PAGE_SIZE) &&
-    decide (pageAlignUp (p.pVaddr + p.pMemsz) < 2 ^ 64)
+    decide (p.pVaddr % page == p.pOffset % page) &&
+    decide (pageAlignUp (p.pVaddr + p.pMemsz) page < 2 ^ 64)
   let pairOk := (List.range loads.length).all fun i =>
     (List.range loads.length).all fun j =>
       if i == j then true
       else match loads[i]?, loads[j]? with
         | some p1, some p2 =>
-          let s1 := pageAlignDown p1.pVaddr
-          let e1 := pageAlignUp (p1.pVaddr + p1.pMemsz)
-          let s2 := pageAlignDown p2.pVaddr
-          let e2 := pageAlignUp (p2.pVaddr + p2.pMemsz)
+          let s1 := pageAlignDown p1.pVaddr page
+          let e1 := pageAlignUp (p1.pVaddr + p1.pMemsz) page
+          let s2 := pageAlignDown p2.pVaddr page
+          let e2 := pageAlignUp (p2.pVaddr + p2.pMemsz) page
           decide (e1 ≤ s2 ∨ e2 ≤ s1)
         | _, _ => true
   boundsOk && pairOk
