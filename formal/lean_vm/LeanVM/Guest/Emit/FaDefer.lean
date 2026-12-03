@@ -159,6 +159,9 @@ theorem keepFa_need (b : Bool) (w : ℕ) (st : Emit.St) : KeepFa st (need b w st
 
 theorem keepFa_setAvail (c : ℕ) (i : EInstr) (st : Emit.St) : KeepFa st (setAvail c i st) := ⟨rfl, rfl⟩
 
+theorem keepFa_fileUnless (u : Bool) (c : ℕ) (i : EInstr) (st : Emit.St) : KeepFa st (fileUnless u c i st) := by
+  cases u <;> exact ⟨rfl, rfl⟩
+
 theorem keepFa_fileRange (X : Emit.Ctx) (x k : ℕ) (st : Emit.St) : KeepFa st (fileRange X x k st) := by
   unfold fileRange
   split
@@ -239,8 +242,8 @@ theorem keepFa_emitKeccak (ins outs : List ℕ) (iO oO : Bool) (st : Emit.St) :
     · exact keepFa_cond (keepFa_push _ _) (keepFa_push _ _)
   · exact keepFa_push _ _
 
-theorem keepFa_putArith (d : ℕ) (i : EInstr) (st : Emit.St) : KeepFa st (putArith d i st) :=
-  keepFa_cond (keepFa_put i st) ((keepFa_put i st).trans (keepFa_setAvail d i _))
+theorem keepFa_putArith (u : Bool) (d : ℕ) (i : EInstr) (st : Emit.St) : KeepFa st (putArith u d i st) :=
+  keepFa_cond (keepFa_put i st) ((keepFa_put i st).trans (keepFa_fileUnless u d i _))
 
 theorem faInv_fileFa {cp fpc r0 : ℕ} {st : Emit.St} (hi : FaInv cp fpc r0 st) (p b e : ℕ) :
     FaInv cp fpc r0 (fileFa p b e st) := by
@@ -265,17 +268,17 @@ theorem faInv_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom
   | const d x =>
     simp only [emitAtom]
     cases Nat.beq s.form 1
-    · exact ((keepFa_put _ _).trans (keepFa_setAvail _ _ _)).inv hi
+    · exact ((keepFa_put _ _).trans (keepFa_fileUnless _ _ _ _)).inv hi
     · exact (keepFa_need _ _ _).inv hi
   | add d a b =>
     simp only [emitAtom]
     cases Nat.beq s.form 1
-    · exact (keepFa_putArith _ _ _).inv hi
+    · exact (keepFa_putArith _ _ _ _).inv hi
     · exact (keepFa_need _ _ _).inv hi
   | mul d a b =>
     simp only [emitAtom]
     cases Nat.beq s.form 1
-    · exact (keepFa_putArith _ _ _).inv hi
+    · exact (keepFa_putArith _ _ _ _).inv hi
     · exact (keepFa_need _ _ _).inv hi
   | copy d s' =>
     simp only [emitAtom]

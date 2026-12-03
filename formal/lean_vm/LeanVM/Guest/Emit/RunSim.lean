@@ -387,6 +387,9 @@ theorem keeps_eff (i : EInstr) (st : Emit.St) : Keeps st (eff i st) := by
 
 theorem keeps_setAvail (c : ℕ) (i : EInstr) (st : Emit.St) : Keeps st (setAvail c i st) := ⟨rfl, rfl, rfl, rfl⟩
 
+theorem keeps_fileUnless (u : Bool) (c : ℕ) (i : EInstr) (st : Emit.St) : Keeps st (fileUnless u c i st) := by
+  cases u <;> exact ⟨rfl, rfl, rfl, rfl⟩
+
 theorem keeps_fileBnd (c n : ℕ) (st : Emit.St) : Keeps st (fileBnd c n st) := ⟨rfl, rfl, rfl, rfl⟩
 
 theorem keeps_fileRange (X : Emit.Ctx) (x k : ℕ) (st : Emit.St) : Keeps st (fileRange X x k st) := by
@@ -445,8 +448,8 @@ theorem grows_need (b : Bool) (w : ℕ) (st : Emit.St) : Grows st (need b w st) 
   · exact grows_push _ _
   · exact Grows.refl _
 
-theorem grows_setConst (c k0 k1 : ℕ) (st : Emit.St) : Grows st (setConst c k0 k1 st) :=
-  (grows_put (.set c (.lit k0 k1)) st).trans (keeps_setAvail c (.set c (.lit k0 k1)) _).grows
+theorem grows_setConst (u : Bool) (c k0 k1 : ℕ) (st : Emit.St) : Grows st (setConst u c k0 k1 st) :=
+  (grows_put (.set c (.lit k0 k1)) st).trans (keeps_fileUnless u c (.set c (.lit k0 k1)) _).grows
 
 /-- A state with the output, offset and obligations of one `st` grows to grows to it. -/
 theorem Grows.congr {st a b : Emit.St} (h : Grows st a) (h1 : b.out = a.out) (h2 : b.pc = a.pc)
@@ -469,7 +472,7 @@ theorem grows_emitFa (X : Emit.Ctx) (src k p : ℕ) (st : Emit.St) : Grows st (e
 
 theorem grows_plumb1 (X : Emit.Ctx) (p : Plumb) (st : Emit.St) : Grows st (plumb1 X p st) := by
   cases p with
-  | const c k0 k1 => exact grows_setConst c k0 k1 st
+  | const c k0 k1 => exact grows_setConst false c k0 k1 st
   | gp c e => exact (grows_put _ _).trans (keeps_setAvail _ _ _).grows
   | selfFp q o =>
     have h := ((keeps_freshW q st).grows.trans (grows_put (.deref q 0 0 .fp) _)).trans
@@ -537,8 +540,8 @@ theorem grows_fileFa (p fpc r0 : ℕ) (st : Emit.St) : Grows st (fileFa p fpc r0
   · exact grows_need _ _ _
   · exact Keeps.grows ⟨rfl, rfl, rfl, rfl⟩
 
-theorem grows_putArith (d : ℕ) (i : EInstr) (st : Emit.St) : Grows st (putArith d i st) :=
-  grows_cond (grows_put i st) ((grows_put i st).trans (keeps_setAvail d i _).grows)
+theorem grows_putArith (u : Bool) (d : ℕ) (i : EInstr) (st : Emit.St) : Grows st (putArith u d i st) :=
+  grows_cond (grows_put i st) ((grows_put i st).trans (keeps_fileUnless u d i _).grows)
 
 theorem grows_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom) (st : Emit.St) :
     Grows st (emitAtom X loc s a st) := by
@@ -546,17 +549,17 @@ theorem grows_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom
   | const d x =>
     simp only [emitAtom]
     cases Nat.beq s.form 1
-    · exact grows_setConst _ _ _ _
+    · exact grows_setConst _ _ _ _ _
     · exact grows_need _ _ _
   | add d a b =>
     simp only [emitAtom]
     cases Nat.beq s.form 1
-    · exact grows_putArith _ _ _
+    · exact grows_putArith _ _ _ _
     · exact grows_need _ _ _
   | mul d a b =>
     simp only [emitAtom]
     cases Nat.beq s.form 1
-    · exact grows_putArith _ _ _
+    · exact grows_putArith _ _ _ _
     · exact grows_need _ _ _
   | copy d s' =>
     simp only [emitAtom]
