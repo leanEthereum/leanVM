@@ -33,7 +33,6 @@ open LeanVM.Guest.B1.Fwd
 section
 variable {rd : Reader} {w : ℕ → E} {args : List E}
 
-set_option maxRecDepth 10000 in
 /-- **The pull side's selectors are the push side's**, honestly. -/
 theorem vt_pull_good (hl : args.length = 21) : VtPullSelsH (vtσ rd w args) := by
   have g1334 := (vt_goodL (rd := rd) (w := w) hl 1236 [.atom (.copy (.n (val% «verify_tables» "block_eq_hi[57]")) (.n (val% «verify_tables» "block_eq_hi[3]")))] (by rw [vtPre_drop]; decide +kernel)).1

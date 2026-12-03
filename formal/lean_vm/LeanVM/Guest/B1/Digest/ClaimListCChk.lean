@@ -174,26 +174,21 @@ noncomputable def chainOk : Bool :=
     | .hint (.allocDyn d _) => decide (d = .n (val% «claim_list_chain» "chain"))
     | _ => false)
 
-set_option maxRecDepth 100000 in
 theorem clbr_ok : clBrOk = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem chain_ok : chainOk = true := by
   simp only [chainOk, Digest.decide_mem_eq]
   decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem grpc_ok : grpcOk (coreProgram.getD idx% «claim_list_chain_loop1» default)
     fn_idx% «claim_list_chain_loop1» 17 18 86 17 = true := by
   simp only [grpcOk, decide_not, Digest.decide_mem_eq]
   decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem clc_lo : ∀ k < 9, clcOk k (coreProgram.getD (idx% «claim_list_last__L0» + k) default) =
     true := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem clc_hi : ∀ k < 8, clcOk (9 + k) (coreProgram.getD (idx% «claim_list_last__L9» + k) default)
     = true := by
   decide +kernel

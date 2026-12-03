@@ -43,7 +43,6 @@ noncomputable def daPureOk : Bool :=
     | some fn => Stmt.pureList daPureSet fn.body
     | none => true
 
-set_option maxRecDepth 100000 in
 theorem daPure_ok : daPureOk = true := by decide +kernel
 
 theorem daPure : coreProgram.PureIn daPureSet := by

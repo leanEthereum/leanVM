@@ -30,7 +30,6 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 /-- `squeeze_point_from__L{n}`'s loads: the `n` coordinates at `point` (argument 6). -/
 def spfLoads (n : ℕ) : List (ℕ × ℕ) := [(6, n)]
 
-set_option maxRecDepth 100000 in
 theorem spf_leafLoads : (spfDeployed.all fun n => leafSpecB (spfName n) (spfLoads n)) = true := by
   decide +kernel
 

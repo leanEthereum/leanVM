@@ -62,7 +62,6 @@ theorem claims_length (h : D.Ok) : (D.claims B ls).length = 286 := by
   rw [claims, List.length_append, cw0_length h, List.length_flatMap]
   simp [outWs_length]
 
-set_option maxRecDepth 20000 in
 /-- **Every load lands in the layout.** -/
 theorem loads_in (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ : Val}
     (hσd : σ = D.val rd B curE chiE olE zvE slE tbE stE) {T : ℕ → Prop}

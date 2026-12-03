@@ -33,12 +33,10 @@ def plainLoad (n : ℕ) : Atom → Bool
   | .load _ p off => (decide (p = .n (valf% «keccak_plain_rounds» "cursor")) && decide (off < 2 * n)) || (decide (p = .n (valf% «keccak_plain_rounds» "point")) && decide (off < n))
   | _ => true
 
-set_option maxRecDepth 100000 in
 theorem plain60_leafOk : Stmt.leafOkList (plainLoad 6) (fn% «keccak_plain_rounds__L6_L0»).body =
     true := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem plain41_leafOk : Stmt.leafOkList (plainLoad 4) (fn% «keccak_plain_rounds__L4_L1»).body =
     true := by
   decide +kernel

@@ -33,19 +33,15 @@ open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
-set_option maxRecDepth 100000 in
 theorem mfL1_idx : coreProgram.find? fn_idx% «main_loop0» = some (coreProgram.getD idx% «main_loop0» default) :=
   find_of_idx
 
-set_option maxRecDepth 100000 in
 theorem mfL2_idx : coreProgram.find? fn_idx% «main_loop1» = some (coreProgram.getD idx% «main_loop1» default) :=
   find_of_idx
 
-set_option maxRecDepth 100000 in
 theorem mfL1_shape : loopShapeF (coreProgram.getD idx% «main_loop0» default) fn_idx% «main_loop0» =
     true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem mfL2_shape : loopShapeF (coreProgram.getD idx% «main_loop1» default) fn_idx% «main_loop1» =
     true := by decide +kernel
 
@@ -58,7 +54,6 @@ noncomputable def mfLoopOk : Bool :=
     | some fn => Stmt.pureList mfLoopSet fn.body
     | none => true
 
-set_option maxRecDepth 100000 in
 theorem mfLoop_ok : mfLoopOk = true := by decide +kernel
 
 theorem mfLoop_pure : coreProgram.PureIn mfLoopSet := by

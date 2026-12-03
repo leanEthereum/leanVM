@@ -163,7 +163,6 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 -- The linter puts each named binder's type in weak head normal form: here the layer's body.
 set_option linter.constructorNameAsVariable false in
-set_option maxRecDepth 20000 in
 /-- **The layer's honest valuation, placed from `b`**: the obligation `completeAt_flatOutFBE`
 asks of the body, on a memory holding the caller's words and the
 buffers. -/

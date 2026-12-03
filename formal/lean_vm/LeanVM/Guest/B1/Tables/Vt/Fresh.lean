@@ -63,7 +63,6 @@ theorem vt_keccak {rd : Reader} {σ : Val} {ins : List V} {b : ℕ}
     hP (8 + 4) (by omega)]
   rfl
 
-set_option maxRecDepth 10000 in
 /-- **The bus's first stream words** and the bytecode sumcheck's first challenge (at `1551`),
 the sponge's capacity after it (`1559 .. 1563`), and the copies of the share and the first round's
 coefficients the round reads. -/

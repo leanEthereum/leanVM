@@ -224,7 +224,6 @@ theorem pk8_mem_roundS {q : ℕ} (hq : q < 8) : ∀ s ∈ pkRound q, s ∈ pack8
   List.mem_append_left _ (List.mem_append_right _
     (List.mem_flatten.2 ⟨pkRound q, List.mem_map.2 ⟨q, List.mem_range.2 hq, rfl⟩, ha⟩))
 
-set_option maxRecDepth 20000 in
 /-- **The eight-round loop's block, completely**: an honest iteration at `x` makes every atom of
 the block's honest valuation hold. -/
 theorem pack8Block_complete {x N rec pp pt tb : E} (hs : Pack8Hon rd rec pp pt x) :
@@ -459,7 +458,6 @@ theorem packRem_chk : Fwd.chk 6 packRemPre = some 55 := by decide +kernel
 
 theorem packRem_stores : storesOf 6 packRemPre = packRemS := by decide +kernel
 
-set_option maxRecDepth 20000 in
 /-- **The remainder loop's block, completely**: an honest iteration at `x` makes every atom of
 the block's honest valuation hold. -/
 theorem packRemBlock_complete {x N rec pp tb pt : E} (hs : PackRemHon rd rec pp pt x) :

@@ -66,7 +66,6 @@ def offCOk : Bool :=
   decide (offP.filterMap Stmt.allocSz = offAllocs) && decide (offP.filterMap Main.Stmt.callS = offCalls) &&
   offP.all B1.noLoadIte
 
-set_option maxRecDepth 100000 in
 theorem off_cok : offCOk = true := by decide +kernel
 
 end

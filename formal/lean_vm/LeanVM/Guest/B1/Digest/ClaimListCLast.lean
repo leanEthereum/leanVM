@@ -75,7 +75,6 @@ theorem cl_cells_unique {blk : E} {cells cells' : List E} (h : ReadsAt rd blk ce
     (h' : ReadsAt rd blk cells') (hl : cells.length = cells'.length) : cells' = cells := by
   rw [readsAt_memRun h, readsAt_memRun h', hl]
 
-set_option maxRecDepth 20000 in
 /-- **`claim_list_last__L{k}` is complete**: from the state after whole blocks `pre` at `sp` and
 `4k` cells at `blk`, it returns the digest of `pre ++` the cells. -/
 theorem claimLast_complete {k : ℕ} (hk : k < 17) {sp blk : E} {n : ℕ} {pre : List UInt8}
@@ -171,7 +170,6 @@ theorem cl_atom_mem {ss : List Stmt} {a : Atom} (h : a ∈ atomsIn ss) : Stmt.at
 theorem cl_mem_atoms {ss : List Stmt} {a : Atom} (h : Stmt.atom a ∈ ss) : a ∈ atomsIn ss :=
   List.mem_filterMap.mpr ⟨_, h, rfl⟩
 
-set_option maxRecDepth 20000 in
 /-- **A frame of `m` claims** (a frame loop's block at the counter `x`, `grpOk`, `grpcOk`): the
 state after whole blocks `pre` at `chain · x^13`, the `4m` cells at `entries · x^(4m)`,
 the state after them (`nb` blocks) at `chain · x^13` from offset `13`. -/

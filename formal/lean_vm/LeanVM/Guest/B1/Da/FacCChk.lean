@@ -31,10 +31,8 @@ def facCOk (fn : Fn) (top D : ℕ) : Bool :=
   decide (((facT top D).map Stmt.atom).filterMap Stmt.addrS = []) &&
   decide (((facT top D).map Stmt.atom).filterMap Stmt.allocSz = [(.n (valf% «da_factors» "factors"), .inl 128)])
 
-set_option maxRecDepth 100000 in
 theorem facTop_cok : facCOk fn% «da_factors__L13_L7_L0» 13 7 = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem facCell_cok : facCOk fn% «da_factors__L6_L7_L128» 6 7 = true := by decide +kernel
 
 end

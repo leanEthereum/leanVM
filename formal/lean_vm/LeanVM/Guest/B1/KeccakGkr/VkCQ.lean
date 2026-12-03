@@ -91,7 +91,6 @@ theorem rets_cur (h : D.Ok) {s : ℕ} (hs : s < 12) :
 theorem L_cap (h : D.Ok) (j : ℕ) :
     D.L.2.cap.getD j 0 = (D.chain 12).2.cap.getD j 0 := by rw [L_eq h]
 
-set_option maxRecDepth 20000 in
 /-- **The committed outputs' opening, on the layout.** -/
 theorem out_on (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ : Val}
     (hσd : σ = D.val rd B curE chiE olE zvE slE tbE stE) (h6 : σ (.n (val% «verify_keccak» "tau_g")) = gen ^ D.τ)
@@ -229,7 +228,6 @@ theorem sRets_cap (h : D.Ok) : (List.range 5).map (fun j ↦ (D.sRets curE).getD
   simp only [List.getElem_map, List.getElem_range, sRets]
   rw [List.getD_append _ _ _ _ h2, List.getD_eq_getElem _ _ h2]
 
-set_option maxRecDepth 20000 in
 /-- **The inputs' opening, on the layout.** -/
 theorem in_on (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ : Val}
     (hσd : σ = D.val rd B curE chiE olE zvE slE tbE stE) (h6 : σ (.n (val% «verify_keccak» "tau_g")) = gen ^ D.τ)
@@ -305,7 +303,6 @@ theorem in_on (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ : Va
   · exact hpl
   · exact hcp
 
-set_option maxRecDepth 20000 in
 /-- **The inputs' check and the return, on the layout.** -/
 theorem fin_on (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ : Val}
     (hσd : σ = D.val rd B curE chiE olE zvE slE tbE stE) (h9 : σ (.n (val% «verify_keccak» "z_vals")) = ptr zvE)

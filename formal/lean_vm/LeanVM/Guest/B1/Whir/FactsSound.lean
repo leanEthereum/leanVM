@@ -73,8 +73,8 @@ theorem lvFin_of {c : OsCfg} {logN lvl : ℕ} {lv lv' : OsLv} {level next : Whir
     (hs : ∀ c' < lv.folds, K.ofBits (hsScale lv.vanish lv.highBits c' (vanishInv (lv.vanish + lv.logCols))) =
       ((subspaceRoots lv.logCols).getD lv.logCols 0)⁻¹ * hsNorm lv.logCols lv.highBits c') :
     LvFin c lv lv' := by
-  obtain ⟨-, -, -, h1, -, -, -, hqu, -, -, -, -, h2, -, -, -, -, -, -, -, -, h3, -, -, -, -, -, -, -,
-    -, -, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h
+  have ⟨_, _, _, h1, _, _, _, hqu, _, _, _, _, h2, _, _, _, _, _, _, _, _, h3, _, _, _, _, _, _, _,
+    _, _, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h
   exact ⟨h4, h5, h6, h7, h3, h1, h8, h9, h10, h11, h12, h2, hqu, h13, vanish_val hv, vanish_inv hv, hs⟩
 
 /-- **The levels' facts and callees** from the checked facts and the rows at the rate's
@@ -87,7 +87,7 @@ theorem levelsOk_of {rd : Reader} {C : CallRel} {σ : Val} {c : OsCfg} {logN : �
   | lvl, [lv], [level], hd, hb => by
     simp only [levelsB, decide_eq_true_eq] at hb
     obtain ⟨hlv, hk, -⟩ := drop_cons_getD hd
-    obtain ⟨hfin, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18,
+    have ⟨hfin, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18,
       h19, h20, hq, hnhs, hhsb, hvs, h64, hn2, hlc, hom, hlp, hlq, hcap⟩ := hb
     have hvan := hsem.van lvl hk
     rw [hlv] at hvan
@@ -112,8 +112,8 @@ theorem levelsOk_of {rd : Reader} {C : CallRel} {σ : Val} {c : OsCfg} {logN : �
     obtain ⟨hlv, hk, hd'⟩ := drop_cons_getD hd
     have hr := hrate lvl hk
     rw [hlv] at hr
-    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19,
-      h20, h21, h22, hq, h23, h24, hom, hspf, hlp, hlq, hcap, -⟩ := hm
+    have ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19,
+      h20, h21, h22, hq, h23, h24, hom, hspf, hlp, hlq, hcap, _⟩ := hm
     refine ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19,
         h20, h21, h22, ⟨_, _, qshOk_sound hq⟩, h23, h24⟩, ?_,
       levelsOk_of hcal hsem hle hrate (lvl + 1) (lv' :: lvs) (next :: cfg) hd' hrest⟩
@@ -153,7 +153,7 @@ theorem midOk_of {c : OsCfg} {logN : ℕ} :
 theorem finStatic_of {rd : Reader} {C : CallRel} {σ : Val} {m ri μ r : ℕ} {cfg : List Whir.Level}
     (hcal : Callees rd C σ) (hsem : SemOk (osCfgR m ri)) (hle : CallRel.Le C (coreProgram.Rel rd))
     (h : CandOk m ri μ r cfg) (hsl : lsInB (osCfgR m ri) = true) : FinStaticS rd C (osCfgR m ri) := by
-  obtain ⟨-, -, -, -, hn2, hyr, hyl, hyn, hnF, hla, h40, hffm, hlen, hlv⟩ := h
+  have ⟨_, _, _, _, hn2, hyr, hyl, hyn, hnF, hla, h40, hffm, hlen, hlv⟩ := h
   refine ⟨hn2, hyr, hyl, hyn, fun i hi ↦ ?_, fun i hi a r hB hR hc ↦ ?_, hlen, hnF, hla, h40,
     fun a r hc ↦ hcal.ffm _ hffm a r hc, hcal.iz, fun i hi a r hc ↦ ?_⟩
   · obtain ⟨level, next, hm⟩ := midOk_of 0 _ cfg hlv i (by omega)
@@ -161,14 +161,14 @@ theorem finStatic_of {rd : Reader} {C : CallRel} {σ : Val} {m ri μ r : ℕ} {c
     exact lvFin_of hm (hsem.van i (by omega)) (hsem.hsm i hi)
   · obtain ⟨level, next, hm⟩ := midOk_of 0 _ cfg hlv i (by omega)
     rw [Nat.zero_add] at hm
-    obtain ⟨-, -, -, h1, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-      hlr, -, -, -, -, -, h2, h3, h4, -, -⟩ := hm
+    have ⟨_, _, _, h1, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
+      hlr, _, _, _, _, _, h2, h3, h4, _, _⟩ := hm
     exact lr_sound (lrOk_fn hlr).1 (lrOk_fn hlr).2.1 (lrOk_fn hlr).2.2 hlr.2.1 hlr.2.2 h1 h2 h3 h4
       hB hR (hle _ _ _ hc)
   · obtain ⟨level, next, hm⟩ := midOk_of 0 _ cfg hlv i (by omega)
     rw [Nat.zero_add] at hm
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-      hlr, -⟩ := hm
+    have ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
+      hlr, _⟩ := hm
     obtain ⟨e, he, h1, h2, h3, h4⟩ := lsIn_of hsl hi
     rw [← h1] at hc
     have := hcal.slow e he a r hc _ hlr.2.1 hlr.2.2

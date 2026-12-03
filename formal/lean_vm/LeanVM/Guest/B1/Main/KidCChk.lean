@@ -85,7 +85,6 @@ def l5Tail : Stmt :=
 kernel_rfl l5_body :
     Fn.body (coreProgram.getD idx% «main_loop4» default) = l5Pre ++ [l5Tail, .ret []]
 
-set_option maxRecDepth 100000 in
 theorem l5_params : (coreProgram.getD idx% «main_loop4» default).params = (List.range 16).map V.n
     := by
   decide +kernel
@@ -111,7 +110,6 @@ def l5COk : Bool :=
     decide (a = .touch (.n (val% «main_loop4» "s6#0")) (.n (val% «main_loop4» "child_meta[1]")))) &&
   l5Calls.all (fun c => l5Pre.any (stmtEqb · c))
 
-set_option maxRecDepth 100000 in
 theorem l5c_ok : l5COk = true := by decide +kernel
 
 end

@@ -66,7 +66,6 @@ end VkData
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 open VkData in
-set_option maxRecDepth 20000 in
 /-- **What `completeAt_flatGB` asks of `verify_keccak`'s body**, on an honest run's data. -/
 theorem vk_obl {D : VkData} (h : D.Ok) (curE chiE olE zvE slE tbE stE fp : ℕ) (fps : List ℕ) (outs : List (List E × Main.Layout))
     (hlen : fps.length = (D.kids fs (fp + fs fn_idx% «verify_keccak») curE chiE olE zvE slE tbE stE).length)

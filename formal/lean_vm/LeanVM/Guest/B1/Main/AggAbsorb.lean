@@ -181,11 +181,9 @@ noncomputable def l25Ok (fn : Fn) : Bool :=
   A.any (isLoadAt (.n (val% «aggregate_claims_loop0» "fresh")) (.n (val% «aggregate_claims_loop0» "s6#0")) 0) && isMul A (.n (val% «aggregate_claims_loop0» "s6#0")) (.n (val% «aggregate_claims_loop0» "fresh_row")) (.n (val% «aggregate_claims_loop0» "xc")) &&
   A.any (isLoadAt (.n (val% «aggregate_claims_loop0» "carried")) (.n (val% «aggregate_claims_loop0» "s8#0")) 0) && isMul A (.n (val% «aggregate_claims_loop0» "s8#0")) (.n (val% «aggregate_claims_loop0» "carried_row")) (.n (val% «aggregate_claims_loop0» "xc"))
 
-set_option maxRecDepth 100000 in
 theorem l25_ok : l25Ok (coreProgram.getD idx% «aggregate_claims_loop0» default) = true :=
   by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem l25_idx : coreProgram.find? fn_idx% «aggregate_claims_loop0» = some (coreProgram.getD idx% «aggregate_claims_loop0» default) :=
   find_of_idx
 

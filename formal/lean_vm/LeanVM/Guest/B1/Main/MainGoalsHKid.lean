@@ -158,7 +158,6 @@ def l5Kind : Stmt → Bool
   | .call .. => true
   | _ => false
 
-set_option maxRecDepth 100000 in
 theorem l5_kinds : l5Pre.all l5Kind = true := by decide +kernel
 
 theorem l5Pre_straight : (l5Pre ++ [l5Tail]).all Main.Stmt.straight = true := by decide
