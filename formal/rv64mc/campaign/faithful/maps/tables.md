@@ -242,7 +242,7 @@ The review's list (T2, T4, T5, T7, T9, T11 to T13, T15, T19 to T23, T27 to T29, 
 | T7 | 410 to 460, 895 to 954 | `CV 0 c`, `CA0 c` | aff, `EPowC`, `ProdC` |
 | T9a | 1036 to 1092 | `CC0 c`, `HV 0 c` | dealloc |
 | T9b | 1093 to 1165 | `HV s c`, `HD s c` | dealloc |
-| T11 | 574 to 598, 881 to 894, 1088 to 1092 | `CC1 c`, `HV 1 c` | dealloc |
+| T11 | 574 to 598 (from 574, `c = 0`) or 859 to 880 (from 859), then 881 to 894, 1088 to 1092 | `CC1 c`, `HV 1 c` | dealloc |
 | T12 | 410, 599 to 680 | `CV 1 c` (`c > 0`), `CM0 c` | aff, `EPowC` |
 | T13a | 681 to 737 | `CM0 c`, `CM1 c` | aff, `AddScaledC`, dealloc |
 | T13b | 738 to 805 | `CM1 c`, `CM2 c` | aff, `AddScaledC`, dealloc |
