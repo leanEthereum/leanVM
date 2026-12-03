@@ -106,6 +106,8 @@ end
 
 public section
 
+/-- The generated ELF witnesses (`run/elf_witness.py`) use this. -/
+theorem sphincsStackSize_eq : sphincsStackSize = 22304 := rfl
 theorem roundConstsSize_eq : roundConstsSize = 192 := by
   rw [show roundConstsSize = (Native.Keccak.wordsBytes LeanVM.Parameters.keccakRC).length from rfl,
     Native.Keccak.Proof.length_wordsBytes]
