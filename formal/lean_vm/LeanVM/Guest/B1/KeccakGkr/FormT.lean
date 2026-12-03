@@ -88,7 +88,9 @@ theorem formEnts_isSome {lp : V} {sh f : ℕ → ℕ} {x : ℕ} :
       (formEnts lp sh f x ys b st).2.2.facc.isSome = true
   | [], _, _, h => absurd rfl h
   | [y], b, st, _ => by simp [formEnts, formEnt]
-  | y :: y' :: ys, b, st, _ => formEnts_isSome (y' :: ys) _ _ (by simp)
+  | y :: y' :: ys, b, st, _ =>
+    formEnts_isSome (y' :: ys) (formEnt lp sh f (x + 5 * y) b st).2.1
+      (formEnt lp sh f (x + 5 * y) b st).2.2 (List.cons_ne_nil _ _)
 
 /-- **A column's lanes.** -/
 theorem formEnts_holds {lp : V} {sh f : ℕ → ℕ} {x : ℕ} {lanes : List E}

@@ -71,7 +71,7 @@ def OsKind.spec : OsKind → List (ℕ × ℕ)
 
 /-- The named callees and their kinds. -/
 def osKindTable : List (FnId × OsKind) :=
-  [(fn_idx% «is_zero», .iz), (fn_idx% «opening_tail_round», .tail),
+  [(fn_idx% «is_zero», OsKind.iz), (fn_idx% «opening_tail_round», .tail),
     (fn_idx% «opening_message__L6_L1», .msg 6 1), (fn_idx% «opening_message__L8_L1», .msg 8 1), (fn_idx% «opening_message__L12_L1», .msg 12 1),
     (fn_idx% «opening_message__L20_L1», .msg 20 1), (fn_idx% «opening_message__L36_L1», .msg 36 1),
     (fn_idx% «squeeze_point_from__L6», .spf 6), (fn_idx% «squeeze_point_from__L7», .spf 7),
@@ -84,8 +84,8 @@ def osKindTable : List (FnId × OsKind) :=
     (fn_idx% «squeeze_point_from__L20», .spf 20), (fn_idx% «squeeze_point_from__L21», .spf 21),
     (fn_idx% «squeeze_point_from__L22», .spf 22), (fn_idx% «squeeze_point_from__L23», .spf 23),
     (fn_idx% «squeeze_point_from__L24», .spf 24)] ++
-  merkleCapNames.map (fun p ↦ (p.1, .cap p.2)) ++
-  foldFinalMsgNames.map (fun p ↦ (p.1, .ffm p.2))
+  merkleCapNames.map (fun p ↦ (p.1, OsKind.cap p.2)) ++
+  foldFinalMsgNames.map (fun p ↦ (p.1, OsKind.ffm p.2))
 
 /-- The kind a name names. -/
 def osKindOf (f : FnId) : Option OsKind := osKindTable.lookup f

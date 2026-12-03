@@ -101,7 +101,7 @@ def rtTwoL : List Stmt :=
     .atom (.add (.n 331) (.n 329) (.n 330)), .atom (.mul (.n 332) (.n 291) (.n 295)),
     .atom (.mul (.n 333) (.n 46) (.n 331)), .atom (.add (.n 334) (.n 332) (.n 333)),
     .atom (.assertEq (.n 62) (.n 334)),
-    keccakA ([.n 318, .n 319, .n 322, .n 323, .n 42, .n 43, .n 44, .n 45] ++ lyCap 304)
+    keccakA ([V.n 318, .n 319, .n 322, .n 323, .n 42, .n 43, .n 44, .n 45] ++ lyCap 304)
       (lyOuts 335)] ⧺
   [.atom (.load (.n 335) (.n 22) 40), .atom (.const (.n 348) (word 0 0)),
     .atom (.load (.n 348) (.n 22) 41)] ⧺
@@ -130,7 +130,7 @@ def rtFourL : List Stmt :=
     .atom (.mul (.n 230) (.n 46) (.n 226)), .atom (.add (.n 231) (.n 229) (.n 230)),
     .atom (.assertEq (.n 62) (.n 231)),
     keccakA (chRate 142 2 ++ lyCap 187) (lyOuts 232)] ⧺
-  [keccakA ([.n 42, .n 42, .n 42, .n 42, .n 42, .n 43, .n 44, .n 45] ++ lyCap 232) (lyOuts 245)] ⧺
+  [keccakA ([V.n 42, .n 42, .n 42, .n 42, .n 42, .n 43, .n 44, .n 45] ++ lyCap 232) (lyOuts 245)] ⧺
   [.atom (.load (.n 232) (.n 22) 40), .atom (.load (.n 245) (.n 22) 41)] ⧺
   (List.range 5).map (fun k ↦ .atom (.load (.n (253 + k)) (.n 139) k)) ⧺
   [.atom (.const (.n 258) (word 16384 0)), .atom (.mul (.n 259) (.n 5) (.n 258)),

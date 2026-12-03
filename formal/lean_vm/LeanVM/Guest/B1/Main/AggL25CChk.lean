@@ -36,10 +36,10 @@ def l25Last (j : ℕ) : ℕ := [362, 365, 367, 369].getD j 0
 /-- `aggregate_claims_loop0`'s stores: the pointer tables, then the next row's capacity and rate
 cells. -/
 def l25Stores : List Atom :=
-  [.load (.n (val% «aggregate_claims_loop0» "fresh")) (.n (val% «aggregate_claims_loop0» "s6#0")) 0, .load (.n (val% «aggregate_claims_loop0» "carried")) (.n (val% «aggregate_claims_loop0» "s8#0")) 0] ++
-    (List.range 5).map (fun i => .load (.n ((val% «aggregate_claims_loop0» "nxt[8]@13") + i)) (.n (val% «aggregate_claims_loop0» "row")) (13 + i)) ++
+  [Atom.load (.n (val% «aggregate_claims_loop0» "fresh")) (.n (val% «aggregate_claims_loop0» "s6#0")) 0, .load (.n (val% «aggregate_claims_loop0» "carried")) (.n (val% «aggregate_claims_loop0» "s8#0")) 0] ++
+    (List.range 5).map (fun i => Atom.load (.n ((val% «aggregate_claims_loop0» "nxt[8]@13") + i)) (.n (val% «aggregate_claims_loop0» "row")) (13 + i)) ++
     (List.range 4).flatMap fun j =>
-      [.load (.n (l25Last j)) (.n (val% «aggregate_claims_loop0» "row")) (18 + 2 * j), .load (.n (l25Last j + 1)) (.n (val% «aggregate_claims_loop0» "row")) (19 + 2 * j)]
+      [Atom.load (.n (l25Last j)) (.n (val% «aggregate_claims_loop0» "row")) (18 + 2 * j), .load (.n (l25Last j + 1)) (.n (val% «aggregate_claims_loop0» "row")) (19 + 2 * j)]
 
 /-- `aggregate_claims_loop0`'s atoms but its stores. -/
 noncomputable def l25A : List Atom :=
