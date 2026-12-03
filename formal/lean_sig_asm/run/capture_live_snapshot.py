@@ -52,6 +52,8 @@ gdb.execute("set pagination off")
 gdb.execute("set confirm off")
 gdb.execute("set disable-randomization off")
 gdb.execute("set debuginfod enabled off")
+for name, value in CFG["inferior_env"].items():
+    gdb.selected_inferior().set_env(name, value)
 
 def find_load_bias(pid):
     if not IS_DYN:
@@ -269,13 +271,24 @@ gdb.execute("quit 0")
 """
 
 
+def is_interpreter_var(name):
+    """Whether `name` (`LD_LIBRARY_PATH`, `PYTHON*`) can change which Python GDB embeds or how it
+    starts. Under an interpreter outside the system (`actions/setup-python`, uv), `LD_LIBRARY_PATH`
+    names that interpreter's library directory: GDB would load that build's `libpython` with the
+    system's standard library, which can lack a module (`_struct`) that the system's build holds."""
+    return name == "LD_LIBRARY_PATH" or name.startswith("PYTHON")
+
+
 def run_gdb(gdb, cfg, cmd, tmp):
+    # GDB starts without these variables, and the program under test gets them back (`set_env`).
+    cfg["inferior_env"] = {n: v for n, v in os.environ.items() if is_interpreter_var(n)}
+    gdb_env = {n: v for n, v in os.environ.items() if not is_interpreter_var(n)}
     cfg_path = pathlib.Path(tmp) / "cfg.json"
     cfg_path.write_text(json.dumps(cfg))
     gdb_py = pathlib.Path(tmp) / "capture.py"
     gdb_py.write_text(GDB_SCRIPT_TEMPLATE.format(cfg_path=str(cfg_path)))
     gdb_cmd = [gdb, "--batch", "-nx", "-ex", "set python print-stack full", "-x", str(gdb_py), "--args"] + cmd
-    res = subprocess.run(gdb_cmd, text=True, capture_output=True)
+    res = subprocess.run(gdb_cmd, text=True, capture_output=True, env=gdb_env)
     if res.stdout:
         print(res.stdout, end="")
     if res.returncode != 0 or not pathlib.Path(cfg["out_path"]).exists():
