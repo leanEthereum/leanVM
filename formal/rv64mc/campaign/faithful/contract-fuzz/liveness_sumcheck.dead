@@ -1,0 +1,2 @@
+72,212,333,497 x25 stored at sret + 16 on an Err exit (502), the VerifierError's payload word, which neither code the function stores (StreamExhausted, GrindingNonce) has; SumcheckC and Ret state the niche and the code only
+513 x10,x11 the return's conservative a0, a1: sumcheck returns through the slot (sret), no register result
