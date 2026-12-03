@@ -91,9 +91,15 @@ Regions V0 to V18, the frame's slots, the 17 back-edges, every panic and what ex
 - The head (1096 to 1127, `b1096`): the bounds test's panic arm is infeasible (`Sized`: the point has `ls - 3` coordinates, not below `pack_bits = ls - 4`); `concat` of `low ++ point[..pack_bits] ++ is.1` (`EVecW.take`, `slice_w`, `sl1096`), its stop only without `Room` (`noRoom1112`, BoolVerdict only); the stores into the result's slot keep the transcript through `TranscSlotPre`'s apartness (`tr_keepK`). The budget `vkS1174 + allocP (16 * (4 + (ls - 4) + 6)) = vkP` (`vkS1174_add`).
 - No existing file edited.
 
+## 4h. Part H, `OutputsGoal` (`POutHead.lean`, `POut.lean`, `outputs_proof`, axiom-pinned)
+
+- The `depth = 12` dispatch, the outputs' `open` (its 1064-byte slot: `OW`, `ow_*`, `heap_open`; niche to `E917` via `mnone_open`, stop via `stop_open`), the word's inlined `next_scalar` (`ns_run_some`, `ns_run_none`: `E925` when no word is left; the nonzero-grind panic at 758 unreachable because the stream word holds no ground challenge, the bounds panic at 773 because fewer than four values wait after `nsBase`, both without a new hypothesis), the check under `whenChecked` (`mul`, the two-limb compares to `E929`), `concat` of the outputs' point (`noRoom806`, BoolVerdict only), the slot's buffer freed, to `C823` (`c823_of`).
+- `nsBase`, `ns_*` are renamed copies of the `NextScalar` lemmas, whose modules are not on this build's path: Shared candidates.
+- No existing file edited.
+
 ## 5. Open items
 
-- Parts at the image: A, B, C, D, F, G (head and latch), J, K (`SkipGoal`, `OkGoal`), L1, L2, L3. Open: E, H, I, then `total`, `total_image`.
+- Parts at the image: A, B, C, D, F, G (head and latch), H, J, K (`SkipGoal`, `OkGoal`), L1, L2, L3. Open: E, I, then `total`, `total_image`.
 - `vkP_le` at the allowance (WFcommon section 4, a `Budget` file), owed: it needs walk's bound on `log_steps`.
 - For E: `depth = 12` (the route above), no stop under `Room` (`not_vkFail`), and walk's side of `Pre` (slot and transcript on its stack, `instance` and `output` blocks `OffFree` and apart).
 - `Pending.mleP` is now an `abbrev` for F's `Shared.Contracts.multilinearEvalEP` (the bodies were textually identical; the coordinator approved the swap without review). `Parts.lean`'s copy of `MultilinearEvalEC` is still to be replaced by F's (a frozen-statement change, for review).
