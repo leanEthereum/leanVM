@@ -12,7 +12,7 @@ public import LeanVM.Guest.Emit.Cpl.Seg
 # Atoms
 
 `seg_atom`: on a frame where each value the atom names holds its word at its cell (`hv`, for the
-values `plumbOk`'s `atomOk` places in the frame), each range check temporary too (`ht`), the
+values `CplK`'s `atomOk` places in the frame), each range check temporary too (`ht`), the
 atom's relation holds (`Atom.Holds`) and a frame address is its run's (`ha`), the atom's emitted
 code is a segment of the run. Its filed facts and frame addresses keep the scope's claims.
 -/

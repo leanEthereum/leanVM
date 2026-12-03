@@ -24,7 +24,7 @@ every operation is one the kernel computes on literals by GMP (`Nat.xor`, `Nat.l
 `Nat.lor`, the shifts, `%`, `-`).
 
 * `keccakFN_toNats`: `keccakFN (toNats a) = toNats (keccakF1600 a)`, and `toNats_inj`;
-* `keccak256N_eq`: `toNats4 (keccak256 data) = keccak256N (data.map UInt8.toNat)`.
+* `keccak256N_eq`: `(keccak256 data).toList.map UInt64.toNat = keccak256N (data.map UInt8.toNat)`.
 
 A constant is then checked as `keccakF1600 a = b ↔ keccakFN (toNats a) = toNats b`
 (`keccakF_eq_iff`), the right side by `decide +kernel`.

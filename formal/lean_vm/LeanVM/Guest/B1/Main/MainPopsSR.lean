@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.MainPopsSR
 
-  `main`'s loops' pops for `mainComplete_budgetP`: route S for the duplicate claims' loops, route R for the raw signatures' loops, and their segments of the honest pushes.
+  `main`'s loops' pops for `mainComplete_budgetPE`: route S for the duplicate claims' loops, route R for the raw signatures' loops, and their segments of the honest pushes.
 -/
 
 module

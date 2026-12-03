@@ -13,7 +13,7 @@ public import LeanVM.Guest.B2C.Defs
 # Plumbing
 
 `StatOk K L fp`: the fixed cells of the completeness data hold their words in the frame at `fp`
-(`FrameHolds.stat`). Then a `SET` into a fixed cell that `plumbOk` checks (`statImm`) holds
+(`FrameHolds.stat`). Then a `SET` into a fixed cell that `plumbOk1` checks (`statImm`) holds
 (`statImm_sound`), a self frame pointer's cells hold `fp·g^e` (`statFpg_sound`), and every piece
 of plumbing `plumbsOk` accepts is a segment of the run (`seg_plumbs`): a pooled constant or power
 of `g` its `SET`, a self frame pointer its two `DEREF`s (the header's cell `0` holding a word), a

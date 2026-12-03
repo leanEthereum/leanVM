@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.MainHonestBudgetBR
 
-  `main`'s completeness on a node's honest run within its words, its callees' trees popping given entries: the families whose pops follow from their honest trees (route S) from `main_honest_budgetB`'s goals, the others (route R) given with their pops.
+  `main`'s completeness on a node's honest run within its words, its callees' trees popping given entries: the families whose pops follow from their honest trees (route S), the others (route R) given with their pops.
 -/
 
 module
@@ -198,7 +198,7 @@ end LeanVM.Guest.B1.Main
 # `main` on an honest run, within its words, with its callees' pops
 
 `mainPredsHP … q`: `mainPredsH`'s predicates within their bounds (`withTotal`), the trees popping `q`'s entries.
-`MainPopsS q`: route S, each of `main_loop0`, `main_loop1` popping `q`'s entries on every valid tree of it. `MainGoalsRR q`: route R, the claim lists' digests, `main_loop2`, `main_loop3`, `da_verify`, the children's loop and `aggregate_claims` complete within their bounds by trees of `mainPredsHP` (`CompleteAtDTBR`). `main_honest_budgetBR`: `main_honest_budgetB`, the callees' trees satisfying `mainPredsHP` on each memory.
+`MainPopsS q`: route S, each of `main_loop0`, `main_loop1` popping `q`'s entries on every valid tree of it. `MainGoalsRR q`: route R, the claim lists' digests, `main_loop2`, `main_loop3`, `da_verify`, the children's loop and `aggregate_claims` complete within their bounds by trees of `mainPredsHP` (`CompleteAtDTBR`). `main_honest_budgetBRE` (`MainHonestE`) proves `main` complete from them, the callees' trees satisfying `mainPredsHP` on each memory.
 -/
 
 namespace LeanVM.Guest.B1.Main

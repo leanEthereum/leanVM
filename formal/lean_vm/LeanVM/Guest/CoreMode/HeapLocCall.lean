@@ -16,7 +16,7 @@ public import LeanVM.Guest.CoreMode.HeapLocDef
 The items of a position (`Path`) take entries of the statement's signature lists in order (`path_cur`, `CurSub`).
 What they expect next (`Ex`) is sound (`ExSem`): a guarantee run's row (`.rdef`, kind 21) is a run the call writes,
 once the factors of a product base (`.fac`) give its word. At a conditional call, the guard's sum (kind 25) is kept
-in the counters (`SumOk`). Elsewhere no guarantee run's row is expected (`path_noRdef`).
+in the counters (`SumOk`). Elsewhere no guarantee run's row is expected.
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc

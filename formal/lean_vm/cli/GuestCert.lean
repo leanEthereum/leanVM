@@ -1572,7 +1572,7 @@ def certOf (coarse : Bool) (T : Tables) (fns : Array CompiledFunction)
     his := his.push hi
     let homeOf (v : ℕ) : ℕ := ((List.range w).reverse.find? fun u => los[u]! ≤ v).getD 0
     -- a window ending in a `match` before another names the next one's selector: a chained
-    -- `match`'s arms read the next table through it (`B2C.armTg`, `B2C.chainPre`)
+    -- `match`'s arms read the next table through it
     let nextSel : List ℕ := match ws.getLast?, cf.body[b]? with
       | some (.match_ _ _), some (.match_ y _) => [y.idx]
       | _, _ => []
@@ -1922,7 +1922,7 @@ def isZero (c : Ctx) (st : St) (o : ℕ) : Bool := contentK c st o == some (0, 0
 
 def bookAt (st : St) (o : ℕ) : List Core.Atom := st.book.getD o []
 
-/-- Cell `o` past the frame is a self cell of the next frame (`Check.nextSelf`): it holds `fp·g^fsz`. -/
+/-- Cell `o` past the frame is a self cell of the next frame: it holds `fp·g^fsz`. -/
 def nextSelfE (c : Ctx) (st : St) (o : ℕ) : Bool :=
   o ≥ c.fsz && (match st.next.find? (·.1 == o - c.fsz) with
     | some (_, .fpg _) => true

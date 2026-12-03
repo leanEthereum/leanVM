@@ -13,8 +13,8 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # Counts as weights
 
-`cnt_le_weight_valid`: `cnt t op ≤ t.weight (ω op) + jtSets op` (`mainComplete_of_main`'s and
-`mainComplete_budget`'s `hcnt`, at `jt := jtSets`), whenever each instance's path count is within
+`cnt_le_weight_valid`: `cnt t op ≤ t.weight (ω op) + jtSets op` (`mainComplete_budgetPE`'s
+`hcnt`, at `jt := jtSets`), whenever each instance's path count is within
 its function's weight `ω op f`; `cnt_le_weight_arm`: at `ω := ωArm C`, the most a path runs and
 `main_loop2`'s arms within `C`.
 -/

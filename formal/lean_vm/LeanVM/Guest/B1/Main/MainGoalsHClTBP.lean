@@ -56,7 +56,6 @@ end LeanVM.Guest.B1.Main
 `l5_stepAtTBR`, `l5_completeAtTBR`: child `c` and the rest of the loop, and the loop from every counter,
 within `l5ChainB`, the callees `CompleteAtDTBR`. `VerifySubGoalsTBR`, `ChildListGoalsTBR`: each child's
 `verify_sub` call and claim lists' digests so; `mainGoalL5TBR`: the loop from the counter `0` with them.
-`mainGoalL5TB`: the same with predicates independent of the memory.
 -/
 
 namespace LeanVM.Guest.B1.Main

@@ -235,7 +235,7 @@ end
 end LeanVM.Guest.B1.Tables
 
 /-!
-# `verify_bus_gkr`, completely (TRIAGE G #43)
+# `verify_bus_gkr`, completely
 
 The buffers' honest words (`vbgLay`), as functions of the walk read back from the run
 (`gk_walk`: the slots `gkSl`, the steps' words `gkD`):
@@ -250,7 +250,7 @@ The buffers' honest words (`vbgLay`), as functions of the walk read back from th
 * the tables `depth_odd` (at `g^eO`), `four_bounds` (at `g^eB`) and `four_rem` (at `g^eM`), the last
   slot's values (at `g^eV`) and the buffers' sizes by depth (`gkr_sizes`, at `g^eS`).
 
-`verify_bus_gkr_complete`: at `1 ≤ depth ≤ 32`, an accepting run of `gkrPhase depth` from a
+`verify_bus_gkr_body`: at `1 ≤ depth ≤ 32`, an accepting run of `gkrPhase depth` from a
 carried capacity, its words at the cursor, its point at `zeta`, the memory defined at `g^depth`
 and `g^(32 - depth)` (the range check) and holding `vbgLay` give the relation, returning the
 values' buffer.
@@ -485,7 +485,7 @@ def vbgLay (depth : ℕ) (cap0 xs : List E) (cur : E) (eL eR eP eO eB eM eV eS :
     (eM, (List.range 33).map fun k ↦ gen ^ (((k - 1) / 2) % 4)),
     (eV, (gkSl cap0 xs (depth % 2) (depth / 2)).2.1.values), (eS, vbgSizesW)]
 
-/-- **`verify_bus_gkr`'s body holds of its honest valuation** (TRIAGE G #43): at
+/-- **`verify_bus_gkr`'s body holds of its honest valuation**: at
 `1 ≤ depth ≤ 32`, an accepting run of `gkrPhase depth` from a carried capacity `cap0` reading
 `xs`, the words `xs` at the cursor, the run's point at `zeta`, the memory defined at `g^depth` and
 `g^(32 - depth)` (the range check) and holding the buffers' honest words (`vbgLay`, at any bases)

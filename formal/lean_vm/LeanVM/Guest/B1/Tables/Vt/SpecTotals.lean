@@ -26,7 +26,8 @@ public import LeanVM.Guest.B1.Tables.Vt.FormsTie5
 (`accFold_spec`): evaluated at a table's row, the owner's form is the sum over its blocks of the
 selector times `blockVal`. `vt_tie_sum` (and `vt_count_sum`): over the side's
 blocks with the guest's selectors, the blocks of table `t` sum to `vtSideVal` of the table's baked
-terms, by the kernel-checked tie of the flushes and the baked terms (`vtTie0t`, `vtTie1t`).
+terms, by the kernel-checked tie of the flushes and the baked terms (`vtTie00` to
+`vtTie15`, `Vt/FormsTie*.lean`).
 -/
 
 namespace LeanVM.Guest.B1.Tables

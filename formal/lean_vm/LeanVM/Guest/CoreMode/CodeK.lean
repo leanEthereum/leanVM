@@ -67,7 +67,7 @@ noncomputable def jtdAt (Cf : CFun) (E : Mode.Env) (ml : List (ℕ × ℕ)) (dl 
   | .deref o1 o2 o3 .cell => !J o1 o2 o3 || pendNext Cf E ml dl (some (o1, o2, o3)) code
   | .deref _ _ _ .pc | .deref _ _ _ .fp | .xor .. | .mul .. | .set .. | .jump .. | .keccak .. => true
 
-/-- `jtdGo` (`J` = `jtd`) and `jtdGoT` (`J` = `jtdT`): which `DEREF`s read the jump table. -/
+/-- `jtdGo` at `J` = `jtd`, and the kernel's walk at `J` = `jtdT`: which `DEREF`s read the jump table. -/
 noncomputable def jtdGoJ (Cf : CFun) (E : Mode.Env) (ml : List (ℕ × ℕ)) (dl : List (V × ℕ × List ℕ × List ℕ))
     (J : ℕ → ℕ → ℕ → Bool) : List OffsetInstruction → Bool
   | [] => true

@@ -27,7 +27,7 @@ at `(g^(entry + w), fp)`:
   executor's vocabulary, any `Kind` (`step_kind`).
 
 `OffHolds w` is what the run passing `w` establishes about the final memory: since memory is
-write-once, it holds forever after (the walk's `PathHolds`).
+write-once, it holds forever after.
 -/
 
 namespace LeanVM.Guest.Local
