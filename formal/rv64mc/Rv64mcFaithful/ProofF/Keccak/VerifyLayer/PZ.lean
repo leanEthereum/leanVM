@@ -721,7 +721,7 @@ theorem gZ1_of (hTK : TrKeepT) : GZ1 := by
   · exact ⟨g, Drop.VecVecForm.allocAt_above hat fun a ha => MachineState.getMem_setMem_ne fun e => by subst e; omega,
       by simp, hhi⟩
   · obtain ⟨-, -, -, -, -, hva⟩ := hO.vl
-    have hl59 : V.c.point.length < 2 ^ 59 := hva.2.2.2.2.2.2.2.1
+    have hl59 : V.c.point.length < 2 ^ 59 := by have := hva.2.2.2.2.2.2.2.1; omega
     rcases hs_2 with hr | hf
     · left; intro hroom; apply hr
       have := vlPR_ge_sc1 hO
@@ -735,7 +735,7 @@ theorem gZ1_of (hTK : TrKeepT) : GZ1 := by
       obtain ⟨tg, hg, hsm⟩ := hMid.2.2.1
       exact vlFail_sc1 hMid.1.1 hMid.2.1 hg hsm hf
   · obtain ⟨-, -, -, -, -, hva⟩ := hO.vl
-    have hl59 : V.c.point.length < 2 ^ 59 := hva.2.2.2.2.2.2.2.1
+    have hl59 : V.c.point.length < 2 ^ 59 := by have := hva.2.2.2.2.2.2.2.1; omega
     obtain ⟨h', live', hA', hr, hm⟩ := hret1_16
     have el : (BitVec.ofNat 64 V.c.point.length).toNat = V.c.point.length := by
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
@@ -1094,7 +1094,7 @@ theorem gZ_of (hTK : TrKeepT) : GZ := by
   obtain ⟨-, -, -, -, ⟨-, -, -, -, hcl, hcb, -⟩, hva⟩ := hO.vl
   obtain ⟨bm, bp, bw, -, -, hpv, -, hbsc⟩ := hcl
   obtain ⟨cp, pp, -, hpp, hplen, -, -⟩ := evec_ebuf hpv
-  have hl59 : V.c.point.length < 2 ^ 59 := hva.2.2.2.2.2.2.2.1
+  have hl59 : V.c.point.length < 2 ^ 59 := by have := hva.2.2.2.2.2.2.2.1; omega
   obtain ⟨t40, a40, hk40, w40⟩ := hdr_kept hO hB (k := 40) (by decide)
   obtain ⟨t32, a32, hk32, w32⟩ := hdr_kept hO hB (k := 32) (by decide)
   have hlen : M.getMem (V.ca + 40#64) = BitVec.ofNat 64 V.c.point.length := by

@@ -19,9 +19,8 @@
 `chunks(64)`, whose short last chunk would stop `dot` at its `assert_eq!`: review of K2 statements, C2),
   `4 ≤ log_steps ≤ claim.point.length + 4` (`point[pack_bits..]`), `step < depth ≤ 24` (the round constant's index
   `depth (seg + 1) - step - 1 < 24`; and the inlined `segments()`, which differs from `Model.KeccakShape.segments`
-  above `depth = 24`), `claim.point.length < 2^59` (`24 point.len` does not overflow; `capacity_overflow` at
-  label 1192, past `0x0555555555555555`, is excluded by the point's buffer being a block in use below the heap's
-  top: `point_len_lt` in `PZ.lean`), and
+  above `depth = 24`), `claim.point.length ≤ 0x0555555555555555` (the code's own bound: `24 point.len` does not
+  overflow, and `capacity_overflow` at label 1192 is unreachable; review of K2 statements, R2-5), and
 `claim.point.length - pack_bits < 59` (`eq_kernel`'s bound on its point, M2). The callees' results bound
   the rest (`product`'s 47 scalars, `t`'s 3, `local`'s 11). The stop is then T's exact shape (`ContractXTH`): an
   allocation's failure without room, or a transcript callee's panic at `absorb` (`vlFail`, the Model's failure by
@@ -37,7 +36,7 @@
   [..4])` (16 elements), `point = instance[4..] ++ segment` (`log_steps - 4 + segment_bits` coordinates), `weights`
   of 1,600; for each later claim the previous call's result: `mu = instance_weights(s)` (16), `point` the first
   sumcheck's (`claim.point.length` coordinates), `weights = linear_transpose(..)` (1,600), so the lengths are
-  invariant along the loop (`Model.KeccakSized` plus `|mu| = 16`). `point.length < 2^59` from the instance's slice
+  invariant along the loop (`Model.KeccakSized` plus `|mu| = 16`). `point.length ≤ 0x0555555555555555` from the instance's slice
   in memory (`ESliceH`: its bytes in a window); `point.length - pack_bits` is `segment_bits`, at most 5. The
   transcript is a local of `verify_execution`, on the caller's stack at both sites (C3).
 
@@ -64,7 +63,8 @@ conditions under which no panic is reachable on the claim (the module docstring)
 def VlArgs (shape : Model.KeccakShape) (step : Nat) (c : KeccakClaim) (regs : Reg → Word) : Prop :=
   regs .x12 = BitVec.ofNat 64 shape.logSteps ∧ regs .x13 = BitVec.ofNat 64 shape.depth ∧
     regs .x14 = BitVec.ofNat 64 step ∧ shape.depth ≤ 24 ∧ step < shape.depth ∧ 4 ≤ shape.logSteps ∧
-    shape.logSteps ≤ c.point.length + 4 ∧ c.point.length < 2 ^ 59 ∧ c.point.length - (shape.logSteps - 4) < 59 ∧
+    shape.logSteps ≤ c.point.length + 4 ∧ c.point.length ≤ 0x0555555555555555 ∧
+    c.point.length - (shape.logSteps - 4) < 59 ∧
     c.mu.length = 16 ∧ c.weights.length = 1600
 
 /-- **`verify_layer`'s precondition**, for the transcript state `t`, the shape, the step and the claim `c` whose
