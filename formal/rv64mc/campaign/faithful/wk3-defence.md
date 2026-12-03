@@ -85,9 +85,15 @@ Regions V0 to V18, the frame's slots, the 17 back-edges, every panic and what ex
 - The head (564 to 626): `verify_layer` at step `s` as in part F (`b564`, `post564`, `P572`, `vlPR564`; the frame and heap helpers of `PL0Call`), the niche test and the staging at `0x180 .. 0x1b8` (`b572`, `st572`, `D593`), then the old claim's three buffers freed when their capacity is nonzero (`k593`, `k603`, `k615`, with `PDrops`' free pattern; `hd_free`, `Hd`), to `C541 (s + 1)` (`c541_of`); the `Err` to `E670`.
 - No existing file edited. `b541`, `b564`, `b572`, `k593`, `k603`, `k615` raise `maxHeartbeats` as `b488` does.
 
+## 4g. Part K, `OkGoal` (`POk.lean`, `POkFree.lean`, `ok_proof`, axiom-pinned)
+
+- `VkPost`'s `some` side as a lemma (`post_ok`, the analogue of `PDrops`' `post_of`): the openings at `X.res` (`KeccakOpeningsAtH`) owning the inputs' point and the slot's kept buffers, the first word not the niche, the transcript at `t10`. The frees' invariant `OkW` carries it through the cuts `D1128` to `D1167` (`k1128` to `k1167`, `ok_free`, `ok_drop` with `ClaimDropC`, `stop_drop`), to the epilogue (`ret_of`).
+- The head (1096 to 1127, `b1096`): the bounds test's panic arm is infeasible (`Sized`: the point has `ls - 3` coordinates, not below `pack_bits = ls - 4`); `concat` of `low ++ point[..pack_bits] ++ is.1` (`EVecW.take`, `slice_w`, `sl1096`), its stop only without `Room` (`noRoom1112`, BoolVerdict only); the stores into the result's slot keep the transcript through `TranscSlotPre`'s apartness (`tr_keepK`). The budget `vkS1174 + allocP (16 * (4 + (ls - 4) + 6)) = vkP` (`vkS1174_add`).
+- No existing file edited.
+
 ## 5. Open items
 
-- Parts at the image: A, B, C, D, F, G (head and latch), J, K (`SkipGoal`), L1, L2, L3. Open: E, H, I, K (`OkGoal`), then `total`, `total_image`.
+- Parts at the image: A, B, C, D, F, G (head and latch), J, K (`SkipGoal`, `OkGoal`), L1, L2, L3. Open: E, H, I, then `total`, `total_image`.
 - `vkP_le` at the allowance (WFcommon section 4, a `Budget` file), owed: it needs walk's bound on `log_steps`.
 - For E: `depth = 12` (the route above), no stop under `Room` (`not_vkFail`), and walk's side of `Pre` (slot and transcript on its stack, `instance` and `output` blocks `OffFree` and apart).
 - `Pending.mleP` is now an `abbrev` for F's `Shared.Contracts.multilinearEvalEP` (the bodies were textually identical; the coordinator approved the swap without review). `Parts.lean`'s copy of `MultilinearEvalEC` is still to be replaced by F's (a frozen-statement change, for review).
