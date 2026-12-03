@@ -12,6 +12,11 @@
 #       --dead MAP        lines `L[,L..] W[,W..] reason`, W a register `xN` or a slot `0xOFF`: dead on purpose
 #       --saved LO:HI     the spill slots, which the cut's frame predicate states
 #       --reg R,..        the register files' names (`R .xN`; default `r`)
+#       --span NAME:N     a structural predicate NAME covers N words from its address (repeatable, adds to SPAN);
+#                         NAME:OFF+N,OFF+N,.. covers N words from each byte offset OFF instead
+#       --span-index NAME:BASE:STRIDE:WORDS:COUNT   NAME at `B + BitVec.ofNat 64 (BASE + STRIDE * k)` (B a base or
+#                         top) covers WORDS words at BASE + STRIDE * j for every j < COUNT, whatever `k` is: the
+#                         records of an indexed window; a cut stating only some indices must say why the rest are dead
 #       --state M,..      the states' names a structural predicate is applied to (default `M`)
 #       --base B,..       slot bases at the current `sp`, as `getMem (B 0xOFF)` or `getMem (B + C#64)` (default
 #                         `X.at_`; B's vbb cuts: `--base 'spOf R0' --reg R,r`, where `spOf R0 = R0 .x2 - 0x5d0`
@@ -29,6 +34,8 @@
 #                     same as `--out f:0:bytes`
 #   --noret NAME      calls to NAME have no successor, besides `NORET`'s (repeatable)
 #   --site-args L:x10,x11,..  the call at label L reads only these argument registers (repeatable; over `--arity`)
+#   --ret xN,..       the registers a return reads (default `RET`: `ra`, `sp`, `s0`..`s11`, `a0`, `a1`); drop `a0`, `a1`
+#                     for a function returning through its `sret` slot
 #
 # Calls to `NORET` (the panics, `halt`, `capacityOverflow`, `handleError`; `--noret NAME` adds a callee, repeatable)
 # have no successor. `sp`'s offset from entry is followed along control flow
@@ -59,7 +66,8 @@ import re, sys
 ESC = 96   # bytes from an escaped address within which a slot is marked `*` (a callee may write it)
 NORET = ['halt', 'panicFmt', 'panicBoundsCheck', 'sliceIndexFail', 'panic', 'capacityOverflow',
          'handleError']  # calls with no successor (`--noret` adds more)
-SPAN = {'EVecAtH': 3, 'EAtH': 2, 'KeccakClaimAtH': 11, 'OptVecAt': 3, 'VecAt': 3}  # words at `X.at_ off`
+SPAN = {'EVecAtH': 3, 'EAtH': 2, 'KeccakClaimAtH': 11, 'OptVecAt': 3, 'VecAt': 3}  # words at `X.at_ off` (`--span`)
+SPAN_INDEX = {}  # NAME: (base, stride, words, count), from `--span-index`
 
 CALLER = ['x1', 'x5', 'x6', 'x7'] + ['x%d' % k for k in range(10, 18)] + ['x%d' % k for k in range(28, 32)]
 ARGS = ['x%d' % k for k in range(10, 18)]
@@ -420,6 +428,12 @@ def lean_defs(path):
 SPELL = {'reg': ['r'], 'state': ['M'], 'base': ['X.at_'], 'top': []}
 
 
+def _words(pred):
+    """The byte offsets, from its address, of the words structural predicate `pred` covers (SPAN)."""
+    w = SPAN.get(pred, 1)
+    return [8 * k for k in range(w)] if isinstance(w, int) else w
+
+
 def _alt(xs):
     return '(?:%s)' % '|'.join(re.escape(x) for x in xs)
 
@@ -444,13 +458,19 @@ def mentions(name, ds, seen, sp=SPELL):
     at = r'%s (?:\+ )?%s(?:#64)?' % (_alt(sp['base']), num)
     ss = {_signed(x) for x in re.findall(r'getMem \(%s\)' % at, body)}
     for pred, a in re.findall(r'\b(\w+) %s \(%s\)' % (_alt(sp['state']), at), body):
-        ss |= {_signed(a) + 8 * k for k in range(SPAN.get(pred, 1))}
+        ss |= {_signed(a) + o for o in _words(pred)}
     ts = set()
     if sp['top']:
         ts = {_signed(x) for x in re.findall(r'getMem \(%s \+ %s#64\)' % (_alt(sp['top']), num), body)}
-        for pred, a in re.findall(r'\b(\w+) %s \(%s \+ %s#64\)' % (_alt(sp['state']), _alt(sp['top']), num),
+        for pred, a in re.findall(r'\b(\w+) %s \(%s(?: \+ %s#64)?\)' % (_alt(sp['state']), _alt(sp['top']), num),
                                   body):
-            ts |= {_signed(a) + 8 * k for k in range(SPAN.get(pred, 1))}
+            ts |= {_signed(a or '0') + o for o in _words(pred)}
+    for pred, t, b, st in re.findall(r'\b(\w+) %s \((%s) \+ BitVec\.ofNat 64 \(%s \+ %s \* \w+\)\)'
+                                     % (_alt(sp['state']), _alt(sp['base'] + sp['top']), num, num), body):
+        si = SPAN_INDEX.get(pred)
+        if si and si[:2] == (int(b, 0), int(st, 0)):
+            ws = {si[0] + si[1] * j + 8 * w for j in range(si[3]) for w in range(si[2])}
+            (ts if t in sp['top'] else ss).update(ws)
     for ident in set(re.findall(r'\b([A-Za-z]\w*)\b', body)) - {name}:
         a, b, c = mentions(ident, ds, seen, sp)
         rs |= a
@@ -647,6 +667,16 @@ def selftest():
         if extra:
             NORET.remove(extra)
     assert 'x9' in run([L(0), call % 'foo', L(1), setr(10, reg(9)), L(2), 'LinstrR.Lret'])(0)[0]
+    ds = {'C': 'r .x10 = 1 ∧ LayoutsAt M (spOf R0) ∧ RecordAt M (spOf R0 + BitVec.ofNat 64 (0x3d0 + 80 * k)) ∧ q',
+          'q': 'BusLayoutAtH M (spOf R0 + 0x10#64)'}
+    old = dict(SPAN), dict(SPAN_INDEX)
+    SPAN.update(LayoutsAt=[0x218 + 8 * k for k in range(7)], BusLayoutAtH=7)
+    SPAN_INDEX['RecordAt'] = (0x3d0, 80, 10, 3)
+    rs, ss, ts = mentions('C', ds, set(), dict(SPELL, top=['spOf R0']))
+    assert rs == {'x10'} and ss == set(), (rs, ss)
+    assert ts == {0x218 + 8 * k for k in range(7)} | {0x10 + 8 * k for k in range(7)} | {
+        0x3d0 + 8 * k for k in range(30)}, sorted(ts)
+    SPAN.clear(), SPAN.update(old[0]), SPAN_INDEX.clear(), SPAN_INDEX.update(old[1])
     print('selftest: ok')
 
 
@@ -672,6 +702,15 @@ def main():
         elif a == '--arity':
             name, kk = args.pop(0).split(':')
             opts['arity'][name] = int(kk)
+        elif a == '--span':
+            name, v = args.pop(0).split(':')
+            SPAN[name] = int(v, 0) if '+' not in v else [
+                int(o, 0) + 8 * k for o, n in (p.split('+') for p in v.split(',')) for k in range(int(n, 0))]
+        elif a == '--span-index':
+            name, *v = args.pop(0).split(':')
+            SPAN_INDEX[name] = tuple(int(x, 0) for x in v)
+        elif a == '--ret':
+            RET[:] = args.pop(0).split(',')
         elif a == '--site-args':
             l, rs = args.pop(0).split(':')
             opts['site_args'][int(l)] = set(rs.split(',')) - {''}
