@@ -29,18 +29,18 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Transcript.Transcript.GrindCheck` | T | 2 | 88 | 0 | none | `GrindCheckC` (`Shared/Contracts/Transcript`) | closed | `Transcript.GrindCheck.grindCheck_image` | env (`KeccakFData`, stack limit 8-aligned; `928 ≤ need`) | `2aa008d5b4` |
 | `Verifier.Transcript.Transcript.NextScalar` | T | 2 | 74 | 0 | none | `NextScalarC` (`Shared/Contracts/Transcript`) | closed | `Transcript.NextScalar.nextScalar_image` | env (`KeccakFData`, stack limit 8-aligned; `928 ≤ need`) | `2aa008d5b4` |
 | `Verifier.Transcript.Transcript.Sample` | T | 2 | 19 | 0 | none | `SampleC` (`Shared/Contracts/Transcript`) | closed | `Transcript.Sample.sample_image` | env (`KeccakFData`, stack limit 8-aligned; `896 ≤ need`) | `f0428e0257` |
-| `Verifier.RingSwitch.Frobenius8` | T | 3 | 123 | 1 | none |  | todo |  |  |  |
-| `Alloc.Boxed.BoxNewUninit` | T | 3 | 24 | 0 | alloc |  | todo |  |  |  |
-| `Alloc.Vec.VecE.AsClone.Clone` | T | 3 | 43 | 0 | alloc |  | todo |  |  |  |
-| `Alloc.Vec.SpecFromElem.E.AsSpecFromElem.FromElemGlobal` | T | 3 | 67 | 1 | alloc |  | todo |  |  |  |
-| `Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal` | T | 3 | 86 | 3 | alloc | `FromElemOptEC` (`Shared/Contracts/Runtime`) | fuzzed |  |  |  |
-| `Core.Ptr.DropGlueRingWeight` | T | 3 | 34 | 0 | consume |  | todo |  |  |  |
-| `Verifier.Transcript.Transcript.Merkle` | T | 3 | 376 | 9 | alloc | `MerkleC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Alloc.Slice.SliceRefSliceE.AsConcatE.Concat` | T | 3 | 97 | 4 | alloc | `ConcatSliceEC` (`Shared/Contracts/Runtime`) | fuzzed |  |  |  |
-| `Alloc.Slice.SliceVecE.AsConcatE.Concat` | T | 3 | 112 | 3 | alloc | `ConcatVecEC` (`Shared/Contracts/Runtime`) | fuzzed |  |  |  |
-| `Verifier.Transcript.Transcript.NextScalars` | T | 3 | 195 | 5 | alloc | `NextScalarsC` (`Shared/Contracts/Transcript`) | fuzzed |  |  |  |
+| `Verifier.RingSwitch.Frobenius8` | T | 3 | 123 | 1 | none | `Frobenius8C` (`Shared/Contracts/VecRuntime`) | fuzzed |  |  |  |
+| `Alloc.Boxed.BoxNewUninit` | T | 3 | 24 | 0 | alloc | `BoxNewUninitC` (`Shared/Contracts/VecRuntime`) | fuzzed |  |  |  |
+| `Alloc.Vec.VecE.AsClone.Clone` | T | 3 | 43 | 0 | alloc | `CloneEC` (`Shared/Contracts/VecRuntime`) | fuzzed |  |  |  |
+| `Alloc.Vec.SpecFromElem.E.AsSpecFromElem.FromElemGlobal` | T | 3 | 67 | 1 | alloc | `FromElemEC` (`Shared/Contracts/VecRuntime`) | fuzzed |  |  |  |
+| `Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal` | T | 3 | 86 | 3 | alloc | `FromElemOptEC` (`Shared/Contracts/Runtime`) | closed | `Runtime.FromElemOpt.total_image` | env (`isize::MAX / 24` word in `env.data`) | `e82ea37841` |
+| `Core.Ptr.DropGlueRingWeight` | T | 3 | 34 | 0 | consume | `RingWeightDropC` (`Shared/Contracts/VecRuntime`) | fuzzed |  |  |  |
+| `Verifier.Transcript.Transcript.Merkle` | T | 3 | 376 | 9 | alloc | `MerkleC` (`Shared/Contracts/Merkle`) | fuzzed |  |  |  |
+| `Alloc.Slice.SliceRefSliceE.AsConcatE.Concat` | T | 3 | 97 | 4 | alloc | `ConcatSliceEC` (`Shared/Contracts/Runtime`) | closed | `Runtime.ConcatSlice.total_image` | env (`hae`; `320 ≤ need`) | `e5b7895293` |
+| `Alloc.Slice.SliceVecE.AsConcatE.Concat` | T | 3 | 112 | 3 | alloc | `ConcatVecEC` (`Shared/Contracts/Runtime`) | closed | `Runtime.ConcatVec.total_image` | env (`hae`; `320 ≤ need`) | `e5b7895293` |
+| `Verifier.Transcript.Transcript.NextScalars` | T | 3 | 195 | 5 | alloc | `NextScalarsC` (`Shared/Contracts/Transcript`) | closed | `Transcript.NextScalars.total_image` | env (`hae`, `KeccakFData`, stack limit 8-aligned; `1040 ≤ need`) | `89a08217f3` (parts in `61061e147b`) |
 | `Verifier.Transcript.Sumcheck` | T | 4 | 542 | 6 | alloc | `SumcheckC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.RingSwitch.RingSwitch` | T | 5 | 2481 | 8 | alloc |  | todo |  |  |  |
+| `Verifier.RingSwitch.RingSwitch` | T | 5 | 2481 | 8 | alloc | `RingSwitchC` (`Shared/Contracts/RingSwitch`) | fuzzed |  |  |  |
 | `Verifier.Field.Clmul` | F | 1 | 273 | 0 | none | `ClmulC` (`Shared/Contracts/Field`) | closed | `Field.Clmul.total_image` | env (class mask in `env.data`) | `b9be43ce5` |
 | `Verifier.Field.E.AsMul.Mul` | F | 1 | 75 | 0 | none | `EMulC` (`Shared/Contracts/Field`) | closed | `Field.EMul.total_image` | env | `b9be43ce5` |
 | `Verifier.Field.E.Pow` | F | 1 | 227 | 2 | none | `EPowC` (`Shared/Contracts/Field`) | closed | `Field.EPow.total_image` | env (two `env.data` words) | `b9be43ce5` |
@@ -156,3 +156,4 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 - Track F, minor 7 of the review of F3's statements (deferred): `StackOffsetsPost` reads the tuple `(Vec<u64>, usize)`'s `usize` at `Vec.byteSize`, an offset `GenF.Layouts` has no entry for; it is checked on this image by capture and the unit states only, so recheck it on any regenerated image.
 - `BuildLayoutC`'s post names the built layout (`buildLayoutRust … = some l`), so walk discharges K3's `depth = 12` (the word at `sp + 0x5a8`, `layout.keccak.depth`) by `LayoutAtH.keccak` and `buildLayoutRust_depth` (`Shared/Lemmas/LayoutBuild`, `883b711439`); `LayoutAtH` itself pins the word to `l.keccak.depth` only.
 - Wave L1 (track L): `ColC`, `ProdC`, `SpecExtendFormC`, `ConcatFormC` are track-internal (`Layout/Defs.lean`), `AddScaledC` the frozen shared one; none has a `Fail` (the Model functions never fail; every stop is `HeapStop`). `SpecExtendFormC` was corrected after its freeze (`f226a6f9e`: the old elements' blocks in use) and again in L1b (`98fdbe2e7`); `Flushes::bytecode` calls it twice. `Col` and `Prod` close track F's `EPowC` with `Field.EPow.total_image` (its two `env.data` words). Wave L1b closed `add_scaled`, `spec_extend` and `concat` at the image (`wl1b-defence.md`).
+- `RingSwitchC`'s peak `ringSwitchP n` charges the powers' `alignSize 128` and the images' `allocP (16 n)` together, but the code frees the powers before it allocates the images, so it over-charges by up to 128 bytes; `walk`'s budget may count on the smaller peak only through a refined contract (round 2 of `review-wt4-ringswitch.md`).

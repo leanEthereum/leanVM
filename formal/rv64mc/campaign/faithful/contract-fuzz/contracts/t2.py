@@ -366,7 +366,11 @@ class NextScalarsC(Contract):
         if kind == 'panic':
             return 'returned where absorb panics'
         if kind == 'err':
-            return None if e.peek(res) == M64 else 'Err slot'
+            if e.peek(res) != M64:
+                return 'Err slot'
+            # `VerifierError::StreamExhausted` (`GenF.Layouts.VerifierError.StreamExhausted.tag`) in the second word
+            want = 3 if 'scalars-err-code' in MUT else 2
+            return None if e.peek(res + 8) == want else 'Err code %d' % e.peek(res + 8)
         cap, ptr, ln = e.peek(res), e.peek(res + 8), e.peek(res + 16)
         if ln != len(vs) or cap < ln:
             return 'Vec header'
