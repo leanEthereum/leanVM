@@ -223,6 +223,17 @@ theorem sideTup_keep {sp : Word} {M M' : MachineState} {t : Nat}
     (h _ (by omega) (by omega)).trans a3, optU_keep (h _ (by omega) (by omega)) ?_ a4⟩
   rw [sl_add8]; exact h _ (by omega) (by omega)
 
+/-- **A small number's successor as a word.** -/
+theorem ofNat_succ_eq {c n : Nat} (hc : c + 1 < 2 ^ 64) (hn : n < 2 ^ 64) :
+    BitVec.ofNat 64 c + 1#64 = BitVec.ofNat 64 n ↔ c + 1 = n := by
+  rw [show (1#64 : Word) = BitVec.ofNat 64 1 from rfl, BitVec.ofNat_add_ofNat]
+  constructor
+  · intro h; have := congrArg BitVec.toNat h; simp only [BitVec.toNat_ofNat] at this; omega
+  · intro h; rw [h]
+
+theorem ofNat_eq {a n : Nat} (ha : a < 2 ^ 64) (hn : n < 2 ^ 64) : BitVec.ofNat 64 a = BitVec.ofNat 64 n ↔ a = n :=
+  ⟨fun h => by have := congrArg BitVec.toNat h; simp only [BitVec.toNat_ofNat] at this; omega, fun h => h ▸ rfl⟩
+
 /-- A store into one frame slot misses another. -/
 theorem getMem_sl_ne {M : MachineState} {t : Word} {c d : Word} {v : Word} (h : c ≠ d) :
     (M.setMem (t + d) v).getMem (t + c) = M.getMem (t + c) :=
