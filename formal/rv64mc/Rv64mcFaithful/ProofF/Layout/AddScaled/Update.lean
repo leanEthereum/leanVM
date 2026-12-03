@@ -15,7 +15,8 @@
 -/
 
 import Rv64mcFaithful.ProofF.Layout.AddScaled.Head
-import Rv64mcFaithful.ProofF.Layout.AddScaled.FieldCopy
+import Rv64mcFaithful.ProofF.Shared.Lemmas.FieldBlocks
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Exec
 
 namespace Rv64mc.ProofF.Layout.AddScaled
 
@@ -60,7 +61,7 @@ theorem upd_prods (F : Fx env p i L top m0) {needC : Nat} (hC : Hyp.ClmulC env p
     At p i Q ret top rest 466 r M := by
   have hp := F.hp
   have hL := F.hL
-  have hC' := FC.keepAbove hC
+  have hC' := Rv64mc.ProofF.Shared.keepAbove hC
   obtain ⟨wf1, -, -, -, -, -, -, wf8, -⟩ := F.win.winFacts
   have hroom := F.room
   have hal := F.al
@@ -144,22 +145,22 @@ theorem upd_store (F : Fx env p i L top m0) {M : MachineState} {r : Reg → Word
     rw [h8k] at hc
   · refine hnext _ _ (hV ?_ ?_) ?_ ?_ ?_ ?_ ?_ hc
     · simp only [ho0, h22, h23, h24, h25, h10, h11, hx]
-      rw [FC.eMul_eq_halves]
-      field_normL
+      rw [Rv64mc.ProofF.Shared.eMul_eq_halves]
+      field_norm
       ac_rfl
     · simp only [ho1, h22, h23, h24, h25, h10, h11, hx]
-      rw [FC.eMul_eq_halves]
-      field_normL
+      rw [Rv64mc.ProofF.Shared.eMul_eq_halves]
+      field_norm
       ac_rfl
     all_goals simp only [updReg, reduceCtorEq, ↓reduceIte]
   · refine hend _ _ (hV ?_ ?_) ?_ ?_ ?_ (by simpa using hc)
     · simp only [ho0, h22, h23, h24, h25, h10, h11, hx]
-      rw [FC.eMul_eq_halves]
-      field_normL
+      rw [Rv64mc.ProofF.Shared.eMul_eq_halves]
+      field_norm
       ac_rfl
     · simp only [ho1, h22, h23, h24, h25, h10, h11, hx]
-      rw [FC.eMul_eq_halves]
-      field_normL
+      rw [Rv64mc.ProofF.Shared.eMul_eq_halves]
+      field_norm
       ac_rfl
     all_goals simp only [updReg, reduceCtorEq, ↓reduceIte]
 

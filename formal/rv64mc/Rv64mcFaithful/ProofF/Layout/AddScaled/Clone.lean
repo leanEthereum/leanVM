@@ -244,7 +244,7 @@ theorem clone (F : Fx env p i L top m0) (hae : env.alloc = AllocEnv.image)
     (hgp : M.getMem (r .x23 + 8#64) = BitVec.ofNat 64 pb)
     (hgt : (r .x23).toNat + 40 ≤ 0x78000000) (hgt0 : 0x10000000 ≤ (r .x23).toNat) (hgt8 : (r .x23).toNat % 8 = 0)
     (hb : b = [] ∨ (UsizesAt M pb b ∧ ∃ c ∈ lv, c.addr ≤ pb ∧ pb + 8 * b.length ≤ c.stop))
-    (hstop : ∀ fr st r' m', r' .x10 = 2 → galloc g (8 * b.length) 8 = none →
+    (hstop : ∀ fr st r' m', r' .x10 = 2 → b ≠ [] → galloc g (8 * b.length) 8 = none →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hk : ∀ r' M' g' lv', CloneOut env (r .x2) (r .x24) lv g τ b M M' g' lv' → KeepC r r' →
       At p i Q ret top rest 388 r' M') :
@@ -313,7 +313,7 @@ theorem clone (F : Fx env p i L top m0) (hae : env.alloc = AllocEnv.image)
     rw [Iso, Ino, Ifn] at h6
     rw [eA8]; exact h6
   · intro fr st r' m' h10 hacc
-    refine hstop fr st r' m' h10 ?_ hacc
+    refine hstop fr st r' m' h10 (fun hb => by subst hb; rw [List.length_nil] at h18; contradiction) ?_ hacc
     rw [← hx18]
     unfold galloc LHeap.alloc HoleList.allocate
     rcases hff : firstFit g.list.holes (alignSize (r .x18 <<< 3).toNat) 8 with _ | ⟨q, hs'⟩

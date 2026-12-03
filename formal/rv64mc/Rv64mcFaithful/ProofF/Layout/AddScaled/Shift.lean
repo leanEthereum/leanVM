@@ -4,8 +4,8 @@
   **The insert path's shift** (labels 222 to 232): where the new term goes before the last, the `len - idx` terms
   from `idx` move up one term (`memmove(x21 + 40, x21, 40 (len - idx))`, `MemmoveGH`), then `self` and its length are
   reloaded from the frame; on to label 33. The exit (`ShiftMem`) is word-level: each moved term's five words are the
-  old ones one term lower (`word_of_bytes`), every 8-aligned word apart from the destination and the callee's stack
-  is kept (`word_kept`).
+  old ones one term lower (`word_of_bytes`), every word outside the destination and the callee's stack is kept (the
+  callee's frame).
 
   ## Main definitions
 
@@ -27,14 +27,14 @@ open Rv64mc.GenF.Verifier.Layout.Form.AddScaled (Link tmpl)
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {top : Word} {m0 : MachineState}
   {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame}
 
-/-- **The memory after the shift**: the terms `idx` to `len - 1` of the buffer at `ptr` one term up, every 8-aligned
-word apart from the moved range `[ptr + 40 (idx + 1), ptr + 40 (len + 1))` and from the stack below `sp` kept;
+/-- **The memory after the shift**: the terms `idx` to `len - 1` of the buffer at `ptr` one term up, every word
+outside the moved range `[ptr + 40 (idx + 1), ptr + 40 (len + 1))` and from the stack below `sp` kept;
 static data and code kept. -/
 def ShiftMem (env : EnvH) (sp : Word) (ptr idx len : Nat) (M M' : MachineState) : Prop :=
   (∀ j o, idx ≤ j → j < len → o < 5 →
     M'.getMem (BitVec.ofNat 64 (ptr + 40 * (j + 1) + 8 * o)) = M.getMem (BitVec.ofNat 64 (ptr + 40 * j + 8 * o))) ∧
-  (∀ a : Word, a.toNat % 8 = 0 → (a.toNat + 8 ≤ ptr + 40 * (idx + 1) ∨ ptr + 40 * (len + 1) ≤ a.toNat) →
-    (a.toNat + 8 ≤ env.stackLimit.toNat ∨ sp.toNat ≤ a.toNat) → M'.getMem a = M.getMem a) ∧
+  (∀ a : Word, (a.toNat < ptr + 40 * (idx + 1) ∨ ptr + 40 * (len + 1) ≤ a.toNat) →
+    (a.toNat < env.stackLimit.toNat ∨ sp.toNat ≤ a.toNat) → M'.getMem a = M.getMem a) ∧
   env.Static M' ∧ M'.code = M.code
 
 set_option linter.unusedTactic false in
@@ -89,7 +89,7 @@ theorem shift (F : Fx env p i L top m0) (hae : env.alloc = AllocEnv.image) {need
       fun h _ hw => by rcases hw with hw | hw <;> [omega; (rw [eD] at hw; omega)]
     have e32 : (r .x2 + 32#64).toNat = (r .x2).toNat + 32 := toNat_addK (by omega)
     have e56 : (r .x2 + 56#64).toNat = (r .x2).toNat + 56 := toNat_addK (by omega)
-    refine hk _ _ ⟨fun j o hj hjl ho => ?_, fun a ha8 hapart hst => ?_, hret1_15, hret1_18⟩ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
+    refine hk _ _ ⟨fun j o hj hjl ho => ?_, fun a hapart hst => ?_, hret1_15, hret1_18⟩ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
     · have hb := word_of_bytes (M := M) (M' := m1) (d := r .x21 + 40#64) (s := r .x21)
         (n := 40 * (len - idx)) (o := 40 * (j - idx) + 8 * o) (by rw [eD]; omega) (by rw [h21n]; omega)
         (by rw [eD]; omega) (by rw [h21n]; omega) (by omega) (by omega) (fun k hk => by

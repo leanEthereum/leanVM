@@ -82,10 +82,10 @@ theorem tail_of (F : Fx env p i L top m0) (hM : Hyp.MemcmpH env p L.memcmp.idx 0
 
 set_option linter.unusedSimpArgs false in
 set_option linter.unusedTactic false in
-/-- **One term's search** (label 81): `self`'s length at `x5 + 16`, its monomials `ms` at `x8`, `other`'s term at
-`x23` with the monomial `b`; out at label 167 (insert) or 233 (update) at the index `ppIdx ms b`. -/
+/-- **One term's search** (label 81): `self`'s length at `x5 + 16`, its monomials `ms` at `x8` (where any),
+`other`'s term at `x23` with the monomial `b`; out at label 167 (insert) or 233 (update) at the index `ppIdx ms b`. -/
 theorem head (F : Fx env p i L top m0) (hM : Hyp.MemcmpH env p L.memcmp.idx 0) {M : MachineState}
-    {ms : List (List Nat)} {b : List Nat} {ptr pb : Nat} (hm : MonosAt M ptr ms)
+    {ms : List (List Nat)} {b : List Nat} {ptr pb : Nat} (hm : ms = [] ∨ MonosAt M ptr ms)
     (hb : b = [] ∨ UsizesAt M pb b) {r : Reg → Word}
     (h2 : r .x2 = top + 0xffffffffffffff40#64) (hS : env.Static M) (hcode : M.code = m0.code)
     (h8 : r .x8 = BitVec.ofNat 64 ptr) (h27 : r .x27 = 1#64)
@@ -105,7 +105,10 @@ theorem head (F : Fx env p i L top m0) (hM : Hyp.MemcmpH env p L.memcmp.idx 0) {
     At p i Q ret top rest 162 r M := by
   have hp := F.hp
   have hL := F.hL
-  have hl : ms.length < 2 ^ 32 := by obtain ⟨-, h1, h2, -⟩ := hm; omega
+  have hl : ms.length < 2 ^ 32 := by
+    rcases hm with h | ⟨-, h1, h2, -⟩
+    · rw [h]; decide
+    · omega
   unfold At
   have hlen : (M.getMem (r .x5 + 16#64)).toNat = ms.length := by rw [h5, BitVec.toNat_ofNat]; omega
   obtain ⟨wf1, -, -, -, -, -, -, wf8, -⟩ := F.win.winFacts
@@ -132,6 +135,7 @@ theorem head (F : Fx env p i L top m0) (hM : Hyp.MemcmpH env p L.memcmp.idx 0) {
       have h0 : ms.length ≠ 0 := fun e => hc_1 (by rw [h5, e])
       have h1 : ms.length ≠ 1 := fun e => hc (by rw [h5, e, h27])
       omega
+    replace hm : MonosAt M ptr ms := hm.resolve_left fun h => by rw [h] at h2l; exact absurd h2l (by decide)
     refine search_loop F hm hb ms.length 0 _ h2l (by omega) ?_ ?_ ?_ ?_ ?_ ?_ fun r1 hK1 e19 => ?_
     all_goals try simp only [updReg, reduceCtorEq, ↓reduceIte, h5, h8, hgp, hgl, h27]
     have hpl := Model.partitionLoop_lt ms (fun m => decide (m < b)) ms.length 0 (by omega) (by omega)
@@ -170,6 +174,7 @@ theorem head (F : Fx env p i L top m0) (hM : Hyp.MemcmpH env p L.memcmp.idx 0) {
       have : (1#64 : Word).toNat = 1 := rfl
       omega
     have h0 : 0 < ms.length := by omega
+    replace hm : MonosAt M ptr ms := hm.resolve_left fun h => by rw [h] at h0; exact absurd h0 (by decide)
     refine last_cmp F hm hb h0 (base := 0) ?_ ?_ ?_ ?_ fun r2 hK2 e10 => ?_
     all_goals try simp only [updReg, reduceCtorEq, ↓reduceIte, h8, hgp, hgl]
     have kS : ∀ x : Reg, x ≠ .x10 → x ≠ .x11 → x ≠ .x12 → x ≠ .x13 → x ≠ .x14 → x ≠ .x15 → x ≠ .x16 →

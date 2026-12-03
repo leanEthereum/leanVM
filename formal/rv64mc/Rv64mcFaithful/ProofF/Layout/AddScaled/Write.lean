@@ -96,12 +96,12 @@ theorem write (F : Fx env p i L top m0) {M : MachineState} {r : Reg → Word} {w
   all_goals try (exact (F.win.after hcode).noCodeAt (by rw [inWindow_iff]; omega) (by decide))
   all_goals simp (disch := ane) only [MachineState.getMem_setMem_ne] at hc ⊢
   · refine hend _ _ _ ?_ ?_ ?_ (by simpa using hc)
-    · simp only [h22, h23, h24, h25, h26, h27, hx]; rw [FC.eMul_eq_halves]; field_normL; ac_rfl
-    · simp only [h22, h23, h24, h25, h26, h27, hx]; rw [FC.eMul_eq_halves]; field_normL; ac_rfl
+    · simp only [h22, h23, h24, h25, h26, h27, hx]; rw [Rv64mc.ProofF.Shared.eMul_eq_halves]; field_norm; ac_rfl
+    · simp only [h22, h23, h24, h25, h26, h27, hx]; rw [Rv64mc.ProofF.Shared.eMul_eq_halves]; field_norm; ac_rfl
     · simp only [updReg, reduceCtorEq, ↓reduceIte]
   · refine hnext _ _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-    · simp only [h22, h23, h24, h25, h26, h27, hx]; rw [FC.eMul_eq_halves]; field_normL; ac_rfl
-    · simp only [h22, h23, h24, h25, h26, h27, hx]; rw [FC.eMul_eq_halves]; field_normL; ac_rfl
+    · simp only [h22, h23, h24, h25, h26, h27, hx]; rw [Rv64mc.ProofF.Shared.eMul_eq_halves]; field_norm; ac_rfl
+    · simp only [h22, h23, h24, h25, h26, h27, hx]; rw [Rv64mc.ProofF.Shared.eMul_eq_halves]; field_norm; ac_rfl
     all_goals try simp only [updReg, reduceCtorEq, ↓reduceIte]
     simpa using hc
 

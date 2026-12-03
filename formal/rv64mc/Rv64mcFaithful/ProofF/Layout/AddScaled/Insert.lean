@@ -107,7 +107,7 @@ theorem buf_room {sp self : Word} {lv : List Hole} {g g' : LHeap}
     have := alignSize_ge (40 * n)
     simp only [Hole.stop] at hk
     omega
-  rcases hc with ⟨hne, -, hl, hp, hc'⟩ | ⟨hlc', hc', -, hl, -, hfr, -⟩
+  rcases hc with ⟨hne, -, hl, hp, hc', -⟩ | ⟨hlc', hc', -, hl, -, hfr, -⟩
   · have hcap : cap ≠ 0 := by omega
     have hin : (⟨ptr, alignSize (40 * cap)⟩ : Hole) ∈ lv := hold _ (by simp [oldBlocks, hcap])
     rw [← hl] at hin
@@ -133,7 +133,7 @@ theorem mid_keep {sp self : Word} {lv : List Hole} {g g' : LHeap} {τ cap ptr le
     (hm : MidMem env sp self lv g τ cap ptr len M M' g' lv' ptr' cap') {c : Hole} (hc : c ∈ lv)
     (hco : c ∉ oldBlocks cap ptr 40) : c ∈ lv' ∧ c ≠ ⟨ptr', alignSize (40 * cap')⟩ := by
   obtain ⟨-, -, -, -, -, -, hcs⟩ := hm
-  rcases hcs with ⟨hne, -, hl, hp, hc'⟩ | ⟨hlc', hc', -, hl, -, hfr, -⟩
+  rcases hcs with ⟨hne, -, hl, hp, hc', -⟩ | ⟨hlc', hc', -, hl, -, hfr, -⟩
   · rw [hl, hp, hc']
     have hcap : cap ≠ 0 := by omega
     exact ⟨hc, fun he => hco (by rw [he]; simp [oldBlocks, hcap])⟩
@@ -181,15 +181,15 @@ theorem insert (F : Fx env p i L top m0) (hae : env.alloc = AllocEnv.image)
     (hlen : M.getMem (r .x2 + 56#64) = BitVec.ofNat 64 len)
     (hc0 : M.getMem (r .x23 + 24#64) = c0) (hc1 : M.getMem (r .x23 + 32#64) = c1)
     (hcap : M.getMem self = BitVec.ofNat 64 cap) (hptr : M.getMem (self + 8#64) = BitVec.ofNat 64 ptr)
-    (hcap64 : cap < 2 ^ 32) (hptr64 : ptr < 2 ^ 32) (hlc : len ≤ cap)
+    (hcap64 : cap < 2 ^ 32) (hptr64 : ptr < 2 ^ 64) (hlc : len ≤ cap)
     (hs8 : self.toNat % 8 = 0)
     (hhdr : (top.toNat ≤ self.toNat ∧ self.toNat + 24 ≤ 0xc0000000) ∨
       ∃ c ∈ lv, c ∉ oldBlocks cap ptr 40 ∧ c.addr ≤ self.toNat ∧ self.toNat + 24 ≤ c.stop)
     (hold : ∀ b ∈ oldBlocks cap ptr 40, b ∈ lv) (hidx : idx ≤ len) (hsw : inWindow self 24 = true)
-    (hstopA : ∀ fr st r' m', r' .x10 = 2 → galloc g (8 * b.length) 8 = none →
+    (hstopA : ∀ fr st r' m', r' .x10 = 2 → b ≠ [] → galloc g (8 * b.length) 8 = none →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hstopG : ∀ (g1 : LHeap) (lv1 : List Hole), GhostOk env.alloc g1 lv1 → (∀ c ∈ lv, c ∈ lv1) →
-      g1.list.hi ≤ τ + bufCost 8 b.length → ∀ fr st r' m', r' .x10 = 2 →
+      g1.list.hi ≤ τ + bufCost 8 b.length → ∀ fr st r' m', r' .x10 = 2 → len = cap →
       (GrowOvf (max (2 * cap) 4) 8 40 ∨ growStep g1 cap ptr (max (2 * cap) 4) 8 40 = none) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (k162 : ∀ r' M' g' lv' ptr' cap', InsPost env (r .x2) self (r .x24) lv g τ b cap ptr len idx
@@ -267,7 +267,7 @@ theorem insert (F : Fx env p i L top m0) (hae : env.alloc = AllocEnv.image)
     (by rw [k23]; omega) (by rw [k23]; omega) (by rw [k23]; exact hgt8)
     (by rw [kH (le_refl _) (by omega), hcap]) (by rw [kH (by omega) (by omega), hptr])
     hcap64 hptr64 hlc hhdr1 (fun b hb => hsub b (hold b hb)) (by rw [k19, h19]) hidx hτ1 hsw
-    (fun fr st r' m' h10 hg => hstopG g1 lv1 hA1.1 hsub hτ1 fr st r' m' h10 hg) ?_ ?_
+    (fun fr st r' m' h10 hlc hg => hstopG g1 lv1 hA1.1 hsub hτ1 fr st r' m' h10 hlc hg) ?_ ?_
   all_goals
     intro r2 M2 g2 lv2 ptr' cap' hmr hmm hcmp
     obtain ⟨m2, m5, m6, m8, m9, m18, m19, m20, m21, m26, m25, m24, m22, m23, m27⟩ := hmr
@@ -325,7 +325,7 @@ theorem insert (F : Fx env p i L top m0) (hae : env.alloc = AllocEnv.image)
     rw [m2, k2] at hk3
     have kT : ∀ {k : Nat}, k < 0xb8 → (k % 8 = 0) →
         M3.getMem (r .x2 + BitVec.ofNat 64 k) = M2.getMem (r .x2 + BitVec.ofNat 64 k) := fun hk h8 =>
-      hk3 _ (by rw [eS (by omega)]; omega) (by rw [eS (by omega)]; omega) (by rw [eS (by omega)]; omega)
+      hk3 _ (by rw [eS (by omega)]; omega) (by rw [eS (by omega)]; omega)
     have t5 : r3 .x5 = self := by rw [n5, m2, k2, kM (k := 32) (by omega), kS (k := 32) (by omega), hself]
     have t6 : r3 .x6 = BitVec.ofNat 64 len := by
       rw [n6, m2, k2, kM (k := 56) (by omega), kS (k := 56) (by omega), hlen]
