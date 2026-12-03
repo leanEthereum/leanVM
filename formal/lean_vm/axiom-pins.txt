@@ -9,6 +9,7 @@ LeanVM.completeness_holds
 LeanVM.completeness_fixed
 LeanVM.completeness_of_choice
 LeanVM.CostMachine.knowledgeExtractorProgram_sound
+LeanVM.CostMachine.guestWitnessDecoderProgram_sound
 LeanVM.Ram.End.extractorComputedBy_eq
 LeanVM.Ram.End.extractor_price_le
 LeanVM.Ram.End.extractor_total_le
