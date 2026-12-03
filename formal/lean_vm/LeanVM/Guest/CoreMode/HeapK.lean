@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapPost
+public import LeanVM.Guest.CoreMode.ListTrie
 
 /-!
 # The kernel's form of `heapOk` and `postOk`
@@ -18,7 +19,8 @@ their `brecOn` encoding and their matchers at every statement. Here the same pas
 rest of its block as a continuation (`chkSK`), so that a block's pass is its first statement's on the pass of the
 rest; an atom's step is dispatched once by `Atom.rec` (`atomHK`); the state is taken apart between statements, not
 forced (`hTake`). `chkLK_eq`, `chkArmsK_eq` and `postGoK_eq` state them equal to the originals, and the generated
-checks decide the `K` forms (`heapOk_of_K`, `postOk_of_K`).
+checks decide the `K` forms (`heapOk_of_K`, `postOk_of_K`), which build the preconditions' trie breadth first
+(`bfsTrie`, `trieFrom_eq_bfsTrie`).
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -170,14 +172,14 @@ theorem chkArmsK_eq (X : HX) : ∀ (as : List (List Stmt)) (st : HSt), chkArmsK 
 end
 
 /-- **`heapOk` for the kernel**: its pass by the recursors. -/
-def heapOkK (pows : PowTree) (f : Fn) (H : HCert) : Bool :=
+noncomputable def heapOkK (pows : PowTree) (f : Fn) (H : HCert) : Bool :=
   paramsN f.params 0 && preOver f.params.length H.sig.pre && H.sig.pointsOnly &&
-    H.readT.seq fun R ↦ (trieFrom H.sig.pre 0 .nil).seq fun P ↦
+    H.readT.seq fun R ↦ (bfsTrie Exec.indexDepth H.sig.pre).seq fun P ↦
       Option.rec (motive := fun _ => Bool) false (fun _ => true) (chkLK ⟨pows, R, P⟩ f.body ⟨.nil, .nil, 0⟩)
 
 theorem heapOk_of_K {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} (h : heapOkK pows f H = true) :
     heapOk pows sigOf f H = true := by
-  rw [heapOkK, Trie.seq_eq, Trie.seq_eq, chkLK_eq] at h
+  rw [heapOkK, ← trieFrom_eq_bfsTrie, Trie.seq_eq, Trie.seq_eq, chkLK_eq] at h
   rw [heapOk, Trie.seq_eq, Trie.seq_eq]
   cases hc : chkL ⟨pows, H.readT, trieFrom H.sig.pre 0 .nil⟩ f.body ⟨.nil, .nil, 0⟩ <;> simp_all
 
@@ -241,12 +243,13 @@ theorem postGoK_eq (X : HX) (post : List (CCell × Wit)) :
   | .ret _ :: _, st => by show pgRet X post st = _; simp [postGo, pgRet]
 
 /-- **`postOk` for the kernel**: its pass by the recursors. -/
-def postOkK (pows : PowTree) (H : HCert) (post : List (CCell × Wit)) (body : List Stmt) : Bool :=
-  post.isEmpty || H.readT.seq fun R ↦ (trieFrom H.sig.pre 0 .nil).seq fun P ↦ postGoK ⟨pows, R, P⟩ post body ⟨.nil, .nil, 0⟩
+noncomputable def postOkK (pows : PowTree) (H : HCert) (post : List (CCell × Wit)) (body : List Stmt) : Bool :=
+  post.isEmpty || H.readT.seq fun R ↦ (bfsTrie Exec.indexDepth H.sig.pre).seq fun P ↦
+    postGoK ⟨pows, R, P⟩ post body ⟨.nil, .nil, 0⟩
 
 theorem postOk_of_K {pows : PowTree} {H : HCert} {post : List (CCell × Wit)} {body : List Stmt}
     (h : postOkK pows H post body = true) : postOk pows H post body = true := by
-  rw [postOkK, Trie.seq_eq, Trie.seq_eq, postGoK_eq] at h
+  rw [postOkK, ← trieFrom_eq_bfsTrie, Trie.seq_eq, Trie.seq_eq, postGoK_eq] at h
   rwa [postOk, Trie.seq_eq, Trie.seq_eq]
 
 end

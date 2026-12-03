@@ -23,7 +23,8 @@ the subtree of key `w - 1 + j` is the trie of the entries at the positions `w - 
 `2w - 1 + j`, `3w - 1 + j`, … (`everyW`), its root's children the subtrees of keys `2w - 1 + j`
 and `3w - 1 + j` (`getD_bfs`). The kernel evaluates it
 in fewer steps than `trieFrom` or `listTrie`, so a generated equation between a list's trie and
-its literal (`resT_eq`, `fasT_eq`) is checked on `bfsTrie` (`trieFrom_of_bfsTrie`).
+its literal (`resT_eq`, `fasT_eq`) is checked on `bfsTrie` (`trieFrom_of_bfsTrie`), and so are the
+kernel's forms of the heap checks (`trieFrom_eq_bfsTrie`).
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -242,6 +243,11 @@ theorem bfsTrie_eq (d : ℕ) (l : List α) : bfsTrie d l = listTrie d l := by
 theorem trieFrom_of_bfsTrie {l : List α} {t : Trie α} (h : bfsTrie Exec.indexDepth l = t) :
     trieFrom l 0 .nil = t := by
   rw [trieFrom_eq_listTrie, ← bfsTrie_eq, h]
+
+/-- A list's trie from key `0`, built breadth first: the form the kernel's checks evaluate (`heapOkK`
+and `postOkK`). -/
+theorem trieFrom_eq_bfsTrie (l : List α) : trieFrom l 0 .nil = bfsTrie Exec.indexDepth l :=
+  trieFrom_of_bfsTrie rfl
 
 end
 
