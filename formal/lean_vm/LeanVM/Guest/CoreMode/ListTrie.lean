@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.ListTrie
 
-  The trie `trieFrom` builds of a list from key `0`, built level by level instead: the root the
-  list's head, each child the trie of the entries of its tail at even or at odd positions.
+  The trie `trieFrom` builds of a list from key `0`, built level by level instead: top down
+  (`listTrie`), then breadth first (`bfsTrie`), which the generated checks evaluate.
 -/
 
 module
@@ -16,8 +16,14 @@ public import LeanVM.Guest.CoreMode.Heap
 builds the same trie top down (`trieFrom_eq_listTrie`): key `0` at the root, key `j + 1` at key
 `j / 2` of the left child for `j` even and of the right child for `j` odd, so each child is the
 trie of the tail's entries at even or at odd positions (`alts`), `d` levels deep as `setF` drops
-the keys below them. The kernel evaluates it in fewer steps, so a generated equation between a
-list's trie and its literal (`resT_eq`, `fasT_eq`) is checked on `listTrie` (`trieFrom_of_listTrie`).
+the keys below them.
+
+`bfsTrie d l` builds it breadth first, a level of `w` keys at a time (`bfsTrie_eq`): for `j < w`
+the subtree of key `w - 1 + j` is the trie of the entries at the positions `w - 1 + j`,
+`2w - 1 + j`, `3w - 1 + j`, … (`everyW`), its root's children the subtrees of keys `2w - 1 + j`
+and `3w - 1 + j` (`getD_bfs`). The kernel evaluates it
+in fewer steps than `trieFrom` or `listTrie`, so a generated equation between a list's trie and
+its literal (`resT_eq`, `fasT_eq`) is checked on `bfsTrie` (`trieFrom_of_bfsTrie`).
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -31,7 +37,8 @@ variable {α : Type}
 
 /-- The entries of `l` at even positions (`b`) or at odd ones (`!b`). -/
 noncomputable def alts (l : List α) : Bool → List α :=
-  List.rec (motive := fun _ ↦ Bool → List α) (fun _ ↦ []) (fun a _ ih b ↦ Bool.rec (ih true) (a :: ih false) b) l
+  List.rec (motive := fun _ ↦ Bool → List α) (fun _ ↦ [])
+    (fun a _ ih b ↦ Bool.rec (ih true) (a :: ih false) b) l
 
 /-- `l`'s trie from key `0`, `d` levels deep, built level by level. -/
 noncomputable def listTrie (d : ℕ) : List α → Trie α :=
@@ -107,9 +114,134 @@ theorem trieFromD_eq_listTrie : ∀ (d : ℕ) (l : List α), trieFromD d l 0 .ni
 theorem trieFrom_eq_listTrie (l : List α) : trieFrom l 0 .nil = listTrie Exec.indexDepth l := by
   rw [trieFrom_eq_D, trieFromD_eq_listTrie]
 
-/-- A list's trie from key `0` is `t` if `listTrie` builds `t`. -/
-theorem trieFrom_of_listTrie {l : List α} {t : Trie α} (h : listTrie Exec.indexDepth l = t) :
-    trieFrom l 0 .nil = t := (trieFrom_eq_listTrie l).trans h
+
+/-! ## Level by level, breadth first -/
+
+/-- `l`'s first `w` entries and the rest, on the recursors. -/
+noncomputable def splitR (w : ℕ) (l : List α) : List α × List α :=
+  Nat.rec (motive := fun _ ↦ List α → List α × List α) (fun l ↦ ([], l))
+    (fun _ r l ↦ List.casesOn (motive := fun _ ↦ List α × List α) l ([], [])
+      (fun a t ↦ Prod.casesOn (motive := fun _ ↦ List α × List α) (r t) fun x y ↦ (a :: x, y))) w l
+
+/-- The nodes of the values `vs`, the `j`-th with the `j`-th trees of `L` and `R` as children. -/
+noncomputable def zipT (vs : List α) : List (Trie α) → List (Trie α) → List (Trie α) :=
+  List.rec (motive := fun _ ↦ List (Trie α) → List (Trie α) → List (Trie α)) (fun _ _ ↦ [])
+    (fun v _ r L R ↦ .node (some v) (L.headD .nil) (R.headD .nil) :: r L.tail R.tail) vs
+
+/-- The tries of the `w` lists of `l`'s entries at the positions `j, j + w, j + 2w, …`, `j < w`,
+`d` levels deep: the first `w` entries their roots, the rest the tries of `2w` such lists. -/
+noncomputable def bfs (d : ℕ) : ℕ → List α → List (Trie α) :=
+  Nat.rec (motive := fun _ ↦ ℕ → List α → List (Trie α)) (fun _ _ ↦ [])
+    (fun _ r w l ↦ Prod.casesOn (motive := fun _ ↦ List (Trie α)) (splitR w l) fun x y ↦
+      Prod.casesOn (motive := fun _ ↦ List (Trie α)) (splitR w (r (Nat.mul 2 w) y)) fun L R ↦ zipT x L R) d
+
+/-- `l`'s entries at the positions `0, w, 2w, …`. -/
+def everyW (w : ℕ) : List α → List α
+  | [] => []
+  | a :: t => a :: everyW w (t.drop (w - 1))
+termination_by l => l.length
+decreasing_by simp only [List.length_drop, List.length_cons]; omega
+
+theorem splitR_eq (w : ℕ) (l : List α) : splitR w l = (l.take w, l.drop w) := by
+  induction w generalizing l with
+  | zero => rfl
+  | succ w ih =>
+    cases l with
+    | nil => rfl
+    | cons a t =>
+      show Prod.casesOn (motive := fun _ ↦ List α × List α) (splitR w t) (fun x y ↦ (a :: x, y)) = _
+      rw [ih]; rfl
+
+theorem getD_zipT (vs : List α) (L R : List (Trie α)) (j : ℕ) :
+    (zipT vs L R).getD j .nil =
+      (vs[j]?).elim .nil fun v ↦ .node (some v) (L.getD j .nil) (R.getD j .nil) := by
+  induction vs generalizing L R j with
+  | nil => rfl
+  | cons v vs ih =>
+    show (Trie.node (some v) (L.headD .nil) (R.headD .nil) :: zipT vs L.tail R.tail).getD j .nil = _
+    cases j with
+    | zero => cases L <;> cases R <;> rfl
+    | succ j =>
+      rw [List.getD_cons_succ, ih]
+      cases L <;> cases R <;> simp
+
+theorem everyW_nil (w : ℕ) : everyW w ([] : List α) = [] := by rw [everyW.eq_def]
+
+theorem everyW_cons (w : ℕ) (a : α) (t : List α) : everyW w (a :: t) = a :: everyW w (t.drop (w - 1)) := by
+  rw [everyW.eq_def]
+
+theorem alts_everyW {w : ℕ} (hw : 0 < w) : ∀ (m : List α),
+    alts (everyW w m) true = everyW (2 * w) m ∧ alts (everyW w m) false = everyW (2 * w) (m.drop w)
+  | [] => by simp only [everyW_nil, List.drop_nil]; exact ⟨rfl, rfl⟩
+  | a :: t => by
+    have ih := alts_everyW hw (t.drop (w - 1))
+    have e : (t.drop (w - 1)).drop w = t.drop (2 * w - 1) := by rw [List.drop_drop]; congr 1; omega
+    have hd : (a :: t).drop w = t.drop (w - 1) := by
+      cases w with
+      | zero => omega
+      | succ k => rfl
+    rw [e] at ih
+    rw [everyW_cons, everyW_cons, hd]
+    exact ⟨congrArg (a :: ·) ih.2, ih.1⟩
+termination_by m => m.length
+decreasing_by simp only [List.length_drop, List.length_cons]; omega
+
+theorem everyW_one : ∀ l : List α, everyW 1 l = l
+  | [] => everyW_nil 1
+  | a :: t => by rw [everyW_cons, Nat.sub_self, List.drop_zero, everyW_one t]
+
+theorem listTrie_nil (d : ℕ) : listTrie d ([] : List α) = .nil := by cases d <;> rfl
+
+/-- **The breadth-first tries.** -/
+theorem getD_bfs : ∀ (d w : ℕ) (l : List α) (j : ℕ), 0 < w → j < w →
+    (bfs d w l).getD j .nil = listTrie d (everyW w (l.drop j))
+  | 0, _, _, _, _, _ => rfl
+  | d + 1, w, l, j, hw, hj => by
+    show (Prod.casesOn (motive := fun _ ↦ List (Trie α)) (splitR w l) fun x y ↦
+      Prod.casesOn (motive := fun _ ↦ List (Trie α)) (splitR w (bfs d (Nat.mul 2 w) y)) fun L R ↦
+        zipT x L R).getD j .nil = _
+    rw [splitR_eq]
+    show (Prod.casesOn (motive := fun _ ↦ List (Trie α)) (splitR w (bfs d (2 * w) (l.drop w))) fun L R ↦
+        zipT (l.take w) L R).getD j .nil = _
+    rw [splitR_eq]
+    show (zipT (l.take w) ((bfs d (2 * w) (l.drop w)).take w)
+      ((bfs d (2 * w) (l.drop w)).drop w)).getD j .nil = _
+    have hL : ((bfs d (2 * w) (l.drop w)).take w).getD j .nil = (bfs d (2 * w) (l.drop w)).getD j .nil := by
+      simp only [List.getD_eq_getElem?_getD, List.getElem?_take, hj, ↓reduceIte]
+    have hR : ((bfs d (2 * w) (l.drop w)).drop w).getD j .nil =
+        (bfs d (2 * w) (l.drop w)).getD (w + j) .nil := by
+      simp only [List.getD_eq_getElem?_getD, List.getElem?_drop]
+    rw [getD_zipT, hL, hR, getD_bfs d (2 * w) _ j (by omega) (by omega),
+      getD_bfs d (2 * w) _ (w + j) (by omega) (by omega)]
+    simp only [List.getElem?_take, hj, ↓reduceIte]
+    by_cases hl : j < l.length
+    · have e1 : (l.drop w).drop j = (l.drop (j + 1)).drop (w - 1) := by
+        simp only [List.drop_drop]; congr 1; omega
+      have e2 : (l.drop w).drop (w + j) = ((l.drop (j + 1)).drop (w - 1)).drop w := by
+        simp only [List.drop_drop]; congr 1; omega
+      have h2 := alts_everyW hw ((l.drop (j + 1)).drop (w - 1))
+      rw [List.getElem?_eq_getElem hl, List.drop_eq_getElem_cons hl, everyW_cons, e1, e2]
+      show _ = Trie.node (some l[j]) (listTrie d (alts _ true)) (listTrie d (alts _ false))
+      rw [h2.1, h2.2]
+      rfl
+    · have h0 : l[j]? = none := List.getElem?_eq_none (by omega)
+      have h1 : l.drop j = [] := List.drop_eq_nil_of_le (by omega)
+      rw [h0, h1, everyW_nil, listTrie_nil]
+      rfl
+
+/-- `l`'s trie from key `0`, `d` levels deep, built breadth first. -/
+noncomputable def bfsTrie (d : ℕ) (l : List α) : Trie α := (bfs d 1 l).headD .nil
+
+theorem bfsTrie_eq (d : ℕ) (l : List α) : bfsTrie d l = listTrie d l := by
+  have h := getD_bfs d 1 l 0 Nat.one_pos Nat.one_pos
+  rw [List.drop_zero, everyW_one] at h
+  rw [← h, bfsTrie]
+  cases bfs d 1 l <;> rfl
+
+/-- A list's trie from key `0` is `t` if `bfsTrie` builds `t`. -/
+theorem trieFrom_of_bfsTrie {l : List α} {t : Trie α} (h : bfsTrie Exec.indexDepth l = t) :
+    trieFrom l 0 .nil = t := by
+  rw [trieFrom_eq_listTrie, ← bfsTrie_eq, h]
 
 end
 
