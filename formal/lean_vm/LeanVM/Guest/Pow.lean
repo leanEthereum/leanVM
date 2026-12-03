@@ -15,7 +15,7 @@ public import LeanVM.Guest.Data.GTab
 
 The kernel evaluates `gpow e` by square-and-multiply, some thirty products of `K` for an
 exponent of the guest's code size. `gpowW e` takes five, one per hexadecimal digit of `e < 2^20`,
-from the table `Data.gtab` of the words `g^(d·16^w)` (`gw_eq`, decided once), so that
+from the table `Data.gtab` of the words `g^(d·16^w)` (`gw_eq`, a chain of products checked once), so that
 `PowTree.OkW`, the check of every pair of a search tree by `gpowW`, costs a fraction of
 `PowTree.Ok`, which it implies (`PowTree.ok_of_okW`).
 -/
@@ -33,17 +33,6 @@ def gw (w d : ℕ) : K := K.ofBits (listElementOrDefault (listElementOrDefault D
 def gpowW (e : ℕ) : K :=
   gw 0 (e % 16) * gw 1 (e / 16 % 16) * gw 2 (e / 256 % 16) * gw 3 (e / 4096 % 16) *
     gw 4 (e / 65536 % 16)
-
-theorem gw_eq : ∀ w < 5, ∀ d < 16, gw w d = addressOfIndex (d * 16 ^ w) := by decide +kernel
-
-theorem gpowW_eq {e : ℕ} (h : e < 2 ^ 20) : gpowW e = addressOfIndex e := by
-  unfold gpowW
-  rw [gw_eq 0 (by decide) _ (Nat.mod_lt _ (by decide)), gw_eq 1 (by decide) _ (Nat.mod_lt _ (by decide)),
-    gw_eq 2 (by decide) _ (Nat.mod_lt _ (by decide)), gw_eq 3 (by decide) _ (Nat.mod_lt _ (by decide)),
-    gw_eq 4 (by decide) _ (Nat.mod_lt _ (by decide)), addressOfIndex, addressOfIndex, addressOfIndex, addressOfIndex, addressOfIndex, addressOfIndex,
-    ← pow_add, ← pow_add, ← pow_add, ← pow_add]
-  congr 1
-  omega
 
 /-! ## Products on words in `ℕ`, for the kernel
 
@@ -169,6 +158,58 @@ def gwN (w d : ℕ) : ℕ := elemR (elemR Data.gtab w []) d 0
 theorem ofBits_gwN (w d : ℕ) : K.ofBits (gwN w d) = gw w d := by
   rw [gwN, elemR_eq, elemR_eq]
   rfl
+
+/-- Each row of `Data.gtab` starts at row `0`'s entry `0` and steps by its entry `1`, and row `w + 1`'s
+entry `1` is row `w`'s entry `15` times its entry `1`: a chain of products, checked by `mulN`. -/
+private theorem gtab_chain : (((List.range 5).all fun w ↦ Nat.beq (gwN w 0) (gwN 0 0) &&
+    (List.range 15).all fun d ↦ Nat.beq (gwN w (d + 1)) (mulN (gwN w 1) (gwN w d))) &&
+    (List.range 4).all fun w ↦ Nat.beq (gwN (w + 1) 1) (mulN (gwN w 15) (gwN w 1))) = true := by
+  decide +kernel
+
+private theorem gw_zero : gw 0 0 = addressOfIndex 0 := by decide +kernel
+
+private theorem gw_one : gw 0 1 = addressOfIndex 1 := by decide +kernel
+
+private theorem gtab_chain' :
+    (∀ w < 5, gwN w 0 = gwN 0 0 ∧ ∀ d < 15, gwN w (d + 1) = mulN (gwN w 1) (gwN w d)) ∧
+      ∀ w < 4, gwN (w + 1) 1 = mulN (gwN w 15) (gwN w 1) := by
+  simpa only [Bool.and_eq_true, List.all_eq_true, List.mem_range, Nat.beq_eq] using gtab_chain
+
+/-- Row `w` of the table, from its entry `1`. -/
+private theorem gw_row {w : ℕ} (hw : w < 5) (h1 : gw w 1 = addressOfIndex (16 ^ w)) :
+    ∀ d < 16, gw w d = addressOfIndex (d * 16 ^ w) := by
+  intro d hd
+  induction d with
+  | zero => rw [← ofBits_gwN, (gtab_chain'.1 w hw).1, ofBits_gwN, gw_zero, Nat.zero_mul]
+  | succ d ih =>
+    rw [← ofBits_gwN, (gtab_chain'.1 w hw).2 d (by omega), ofBits_mulN, ofBits_gwN, ofBits_gwN, h1,
+      ih (by omega)]
+    simp only [addressOfIndex, ← pow_add]
+    congr 1
+    ring
+
+theorem gw_eq : ∀ w < 5, ∀ d < 16, gw w d = addressOfIndex (d * 16 ^ w) := by
+  intro w hw
+  induction w with
+  | zero => exact gw_row hw (by rw [gw_one, pow_zero])
+  | succ w ih =>
+    refine gw_row hw ?_
+    have hw' := ih (by omega)
+    rw [← ofBits_gwN, gtab_chain'.2 w (by omega), ofBits_mulN, ofBits_gwN, ofBits_gwN, hw' 15 (by omega),
+      hw' 1 (by omega)]
+    simp only [addressOfIndex, ← pow_add]
+    congr 1
+    ring
+
+theorem gpowW_eq {e : ℕ} (h : e < 2 ^ 20) : gpowW e = addressOfIndex e := by
+  unfold gpowW
+  rw [gw_eq 0 (by decide) _ (Nat.mod_lt _ (by decide)), gw_eq 1 (by decide) _ (Nat.mod_lt _ (by decide)),
+    gw_eq 2 (by decide) _ (Nat.mod_lt _ (by decide)), gw_eq 3 (by decide) _ (Nat.mod_lt _ (by decide)),
+    gw_eq 4 (by decide) _ (Nat.mod_lt _ (by decide)), addressOfIndex, addressOfIndex, addressOfIndex, addressOfIndex, addressOfIndex, addressOfIndex,
+    ← pow_add, ← pow_add, ← pow_add, ← pow_add]
+  congr 1
+  omega
+
 
 /-! ## Powers by one product
 
