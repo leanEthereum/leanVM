@@ -1,23 +1,23 @@
 rule 17 liveness check of ../../../Rv64mc/GenF/Tmpl/Verifier/VerifyStackedOpening.lean; frame pointers to callees not modelled: none
 w2-c0 (label 0): 19 live, 19 stated, dead on purpose -, MISSING -
-w2-c2 (label 147): 52 live, 52 stated, dead on purpose -, MISSING -
-w2-c3 (label 304): 56 live, 56 stated, dead on purpose -, MISSING -
-w2-c3a (label 368): 66 live, 66 stated, dead on purpose -, MISSING -
-w2-c3b (label 525): 67 live, 67 stated, dead on purpose -, MISSING -
-w2-c3c (label 546): 70 live, 70 stated, dead on purpose -, MISSING -
-w2-c4 (label 181): 56 live, 56 stated, dead on purpose -, MISSING -
-w2-c5 (label 620): 69 live, 69 stated, dead on purpose -, MISSING -
-w2-c6 (label 734): 90 live, 90 stated, dead on purpose -, MISSING -
-w2-c7 (label 799): 96 live, 96 stated, dead on purpose -, MISSING -
-w2-c7a (label 885): 99 live, 99 stated, dead on purpose -, MISSING -
-w2-c8 (label 919): 81 live, 81 stated, dead on purpose -, MISSING -
-w2-c9 (label 976): 81 live, 81 stated, dead on purpose -, MISSING -
-w2-c10 (label 1072): 75 live, 75 stated, dead on purpose -, MISSING -
-w2-c10a (label 1194): 61 live, 61 stated, dead on purpose -, MISSING -
-w2-c11 (label 1466): 62 live, 60 stated, dead on purpose s0x308 s0x310, MISSING -
-w2-c12 (label 1719): 64 live, 62 stated, dead on purpose s0x308 s0x310, MISSING -
-w2-c13 (label 1736): 65 live, 63 stated, dead on purpose s0x308 s0x310, MISSING -
-w2-c14 (label 1804): 55 live, 53 stated, dead on purpose s0x308 s0x310, MISSING -
+w2-c2 (label 147): 53 live, 53 stated, dead on purpose -, MISSING -
+w2-c3 (label 304): 57 live, 57 stated, dead on purpose -, MISSING -
+w2-c3a (label 368): 67 live, 67 stated, dead on purpose -, MISSING -
+w2-c3b (label 525): 68 live, 68 stated, dead on purpose -, MISSING -
+w2-c3c (label 546): 71 live, 71 stated, dead on purpose -, MISSING -
+w2-c4 (label 181): 57 live, 57 stated, dead on purpose -, MISSING -
+w2-c5 (label 620): 70 live, 70 stated, dead on purpose -, MISSING -
+w2-c6 (label 734): 91 live, 91 stated, dead on purpose -, MISSING -
+w2-c7 (label 799): 97 live, 97 stated, dead on purpose -, MISSING -
+w2-c7a (label 885): 100 live, 100 stated, dead on purpose -, MISSING -
+w2-c8 (label 919): 82 live, 82 stated, dead on purpose -, MISSING -
+w2-c9 (label 976): 82 live, 82 stated, dead on purpose -, MISSING -
+w2-c10 (label 1072): 76 live, 76 stated, dead on purpose -, MISSING -
+w2-c10a (label 1194): 62 live, 62 stated, dead on purpose -, MISSING -
+w2-c11 (label 1466): 63 live, 61 stated, dead on purpose s0x308 s0x310, MISSING -
+w2-c12 (label 1719): 65 live, 63 stated, dead on purpose s0x308 s0x310, MISSING -
+w2-c13 (label 1736): 66 live, 64 stated, dead on purpose s0x308 s0x310, MISSING -
+w2-c14 (label 1804): 56 live, 54 stated, dead on purpose s0x308 s0x310, MISSING -
 w2-c15 (label 1899): 54 live, 52 stated, dead on purpose s0x1c0 s0x1e8, MISSING -
 w2-c16 (label 1929): 53 live, 51 stated, dead on purpose s0x1c0 s0x1e8, MISSING -
 w2-d0 (label 1556): 39 live, 38 stated, dead on purpose x25, MISSING -

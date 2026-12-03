@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import liveness  # noqa: E402
 
 NORETURN = {'panicBoundsCheck', 'sliceIndexFail', 'capacityOverflow', 'halt', 'panicFmt', 'handleError'}
+liveness.NORET.extend(sorted(f for f in NORETURN if f not in liveness.NORET))
 
 # Frame bytes a callee touches through a pointer argument, when the argument is `sp + c` at the call: `SRET` the bytes
 # it writes at `a0` before the caller reads them (its result: a `Vec` 24, a `Result` with a `Vec` and an `E` 40, a
@@ -66,6 +67,17 @@ def callmem_of(ins, lab):
     return cm, unknown
 
 
+def opts_of(arity, frame=False, obj=None):
+    """`liveness.analyse`'s options from callee arities (each a set of `a`-registers, given as the count up to the
+    highest: a superset where the set has a gap) and, with `frame`, the `SRET` and `PTRIN` tables as `--out` and
+    `--arg` declarations, `obj` the objects at `sp + c` read through a frame pointer stored in another."""
+    o = {'arity': {n: max([int(r[1:]) - 10 for r in s] or [-1]) + 1 for n, s in arity.items()}}
+    if frame:
+        o.update(frame=True, obj=dict(obj or {}), out={(n, 0): b for n, b in SRET.items()},
+                 arg={(n, int(r[1:]) - 10): b for n, d in PTRIN.items() for r, b in d.items()})
+    return o
+
+
 def link_map(gen, path):
     """The `Link` instance of `path`'s template: its callees' names to their modules (each caller has its own, and one
     name can name different functions in different callers)."""
@@ -105,7 +117,7 @@ def arities(gen, path, memo, busy):
                 sub = arities(gen, t, memo, busy)
                 busy.discard(t)
                 ins, lab = liveness.parse(t)
-                live, _, _ = liveness.analyse(ins, lab, sub, None, NORETURN)
+                live = liveness.analyse(ins, lab, opts_of(sub))[0]
                 memo[key] = live[lab[min(lab)]][0] & set(liveness.ARGS)
         out[c] = memo[key]
     return out
@@ -123,7 +135,7 @@ def main():
     cm, unknown = callmem_of(ins, lab)
     print('frame pointers passed to callees and not modelled (none means every one is in SRET or PTRIN): %s' % (
         ', '.join('%s at %d (%s)' % (n, k, r) for k, n, r in unknown) or 'none'))
-    live, delta, esc = liveness.analyse(ins, lab, arity, cm, NORETURN)
+    live, delta, esc, _ = liveness.analyse(ins, lab, opts_of(arity, frame=True))
     for l in want or sorted(lab):
         k = lab[l]
         r, s = live[k]

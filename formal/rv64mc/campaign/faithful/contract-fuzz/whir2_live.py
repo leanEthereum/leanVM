@@ -58,7 +58,8 @@ def main():
     arity = liveness_arity.arities(gen, path, {}, {path})
     ins, lab = liveness.parse(path)
     cm, unknown = liveness_arity.callmem_of(ins, lab)
-    live, delta, _ = liveness.analyse(ins, lab, arity, cm, liveness_arity.NORETURN)
+    # closure 1's environment holds `&scales`, whose header (24 bytes at `sp + 0x1f0`) it reads
+    live, delta, _, _ = liveness.analyse(ins, lab, liveness_arity.opts_of(arity, frame=True, obj={0x1f0: 24}))
     print('rule 17 liveness check of %s; frame pointers to callees not modelled: %s' % (
         os.path.relpath(path, HERE), unknown or 'none'))
     bad = 0
