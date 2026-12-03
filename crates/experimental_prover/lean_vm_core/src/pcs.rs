@@ -61,7 +61,7 @@ pub struct Committed {
 }
 
 /// Commit a `K`-valued witness of `2^μ` words (`μ ≥ MIN_STACKED_LOG`, from
-/// [`crate::witness::placements_of`]), bind its root into the transcript
+/// `placements_of`), bind its root into the transcript
 /// before any challenge is sampled, and take its OOD sample ([`::pcs::ood`]).
 ///
 /// `witness` is the stack truncated to the lane blocks that carry data
