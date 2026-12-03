@@ -331,7 +331,23 @@ Indirect allocator sites through callees: `bus_layout` (B2), `next_scalars` (T3)
 4. **`Bytecode::evaluate`, `table_sumcheck`.** `Bytecode::evaluate` is called with `layout.bytecode` (`layout + 0x90`), `bytecode_point`'s pointer and length, its result slot `sp + 0x3c0`; `E::mul` (2433) is called, not inlined, here, while the GKR's and the padding rows' products are inlined.
 5. **Static data.** `sumcheck` at 2328 passes the equalities `&[None; 4]` from a static table (`d_c96_2ea9ab91`), so `SumcheckC`'s `Pre` must allow a read-only slice outside the heap and the stack.
 
-## 9. Not yet done
+## 9. Contract and cut predicates (wave B2)
 
-- No cut predicate here has been checked by `capture.py --cut`; the frame slots of section 2 were read off the code only. Before B4's parts use one, add it to `CUTS` and run the fixtures.
-- The per-part entry predicates are named, not written; B4's lead writes them in `ProofF/Bus/VerifyBusBalance/Cut.lean` as `p1-bytecode-map.md` section 6's step 0 did.
+The contract `VerifyBusBalanceC` (`ProofF/Bus/VerifyBusBalance/Defs.lean`) and the GKR front's cut predicates (`Cut.lean`) are written and fuzzed: `contracts/bus_b2_cuts.py` holds their Python twins, driven by `capture_b2_cuts.py` (`--contracts vbb`, `--cut vbb-all`), over `vbb_model.py`'s port of `verifyBusBalanceRust`. Each twin checks the Lean structure's fields one by one, by name and in order (`GkrSlots` flattened). The frame slots of section 2 that the cuts name are now confirmed by the runs.
+
+| cut | label(s) | Lean fields (leaves) | Python checks | reached (seed 9801) |
+| --- | --- | --- | --- | --- |
+| `Grd` | 71 | 10 | 10 | 24 |
+| `Wts` | 534 | 12 | 12 | 24 |
+| `Gkr0` | 619 | 14 (7 of them `GkrSlots`) | 14 | 24 |
+| `GInv` | 686 | 17 | 17 | 168 (7 layers a call) |
+| `GkrOut` | 2071 | 16 | 16 | 21 (3 calls end in `GkrLayer`'s `Err`) |
+| `MlCall` | 1857, 1903 | 6 | 6 | 165, 330 |
+
+Each family has a mutation (`cut-<family>`), and so do the contract's post (`vbb-post-off`) and its stop (`vbb-stop-loose`): on `fibonacci-rate4`, each `cut-<family>` fails its own cut at every hit (`GInv` 7 of 7, `MlCall` 21 of 21, the others 1 of 1) and `vbb-post-off` fails the post (1 of 1); `vbb-stop-loose` is not caught, because no fixture reaches a Model panic (the logs are `run_capture_b2_cuts_mutation_*.log`). The run on all 36 fixtures with `--flips 1 --seed 9801` (`run_capture_b2_cuts_9801.log`, 72 runs) checked 24 calls and every cut hit, with 0 failures.
+
+**Open** (B4's lead, or a later wave):
+
+- the cuts after the GKR: the memory claims and `try_map` (labels 2115 to 2241), the bytecode share, the bytecode sumcheck and `Bytecode::evaluate` (2328 to 2517), the two fingerprint vectors (closure 2), `from_elem` of the forms, and the three sides with their block loop and `add_scaled` (3400 to 3490), and the `Ok` copy and the frees (3435 to 3490). The section 2 slots for these were read off the code only;
+- the panic paths: on the fixtures the Model never panics (walk's facts exclude every Rust-only panic, `Defs.lean`'s docstring), so the exact stop's `Fail` side and `vbb-stop-loose` are untested; the `Err` path is reached (3 calls, `GkrLayer`);
+- `vbbP` is a function of the layout's shape and the bytecode with the forms' terms capacities tracked from `0` (`FromElemFormPost`, `FromElemFormsPost`); at the fixtures it is far below the heap (`0x20000000` to `0x78000000`, the run's call-site lines give it); there is no proof of a bound for every `walk` layout yet.

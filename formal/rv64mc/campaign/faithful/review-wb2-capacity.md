@@ -65,3 +65,18 @@ Each is on the capacity word of the returned `Vec` (`Vec.cap = 0`, the header's 
 1. R1: pin the inner `Form.terms` capacities in `FromElemFormsPost` (and `FromElemFormPost`), with the mirror.
 2. R2: correct the `split_off` comment in `BusLayoutPost`.
 3. R3, R4: optional (a status note; one address shape).
+
+## Round 2 (`f45e17bd01`)
+
+Scope: R1's fix, R2 and R4, and the re-copied `StackOffsetsPre`.
+
+- **R1, fixed, true, on the right words.** `FromElemFormsPost` (`FromElemForms/Defs.lean:67` to `:77`): for `j < a2`, `i < fs.length`, the word at row `j`'s pointer (`m'` at the rows' pointer `+ 24 j + Vec.ptr`) `+ Form.byteSize * i + (Form.terms + Vec.cap)` is `0` for a clone and, for `j + 1 = a2`, the entry word at the element's pointer (`m` at `a1 + Vec.ptr`) with the same offsets. That is form `i`'s `terms` capacity in each row, and the element's own at entry. `FromElemFormPost` (`FromElemForm/Defs.lean:50` to `:54`): forms 0 and 1 are `0`, form 2 the entry word at `a1 + Form.terms + Vec.cap`, the element being a `Form` at `a1`. The earlier rows' conjunct is now parenthesised, so the new `∀` is a separate conjunct. These are the statements my scratch check of round 1 ran (2000 runs, 0 failures).
+- **Mirror.** `FromElemFormsC.snap` reads the element's forms' capacities at entry and `post` compares every row's against `0` or them. `FromElemFormC.post` already asked forms 0 and 1 `cap = 0`, `len = 0` and form 2 equal to the element's three entry words; its fuzz gives the element capacities `0`, `1`, `3` (`run_fuzz_b2_from_elem_form_9741.log`: 457 at zero, 485 above, 0 failures). `run_fuzz_b2_from_elem_forms_9741.log`: 2000 runs, 0 failures.
+- **`b2-terms-cap` is real.** It asks the last row's capacities to be `0` as the clones'; it fails exactly where the element has a form of capacity above `0` and `n ≥ 1`: 136 of 600 (`run_fuzz_b2_from_elem_forms_mutation_b2-terms-cap_9742.log`), the same share my own mutation had (152 of 600 on another seed). The passes are the runs with `n = 0`, no form, or all capacities zero.
+- **R2, R4: done as stated.** `BusLayout/Defs.lean:80` to `:81` now says `framework` keeps the buffer and `split_off` gives `tables` a new one. `TableSumcheck/Defs.lean:170` to `:172` adds `48 k`, `f0` and `Vec.cap` separately.
+- **`StackOffsetsPre`.** The definition and its docstring in `Bus/Pending.lean` against `3c23e7f477:Shared/Contracts/Multilinear.lean`: 11 lines, no difference. Its fifth conjunct at `bus_layout`'s call holds without anything from `BusLayoutPre`: in the template (`GenF/Tmpl/Verifier/Bus/BusLayout.lean`, the call to `L.stackOffsets`) `a0` is `bus_layout`'s `sp`, `a1` is `x18`, the pointer `allocate_first_fit` returned for the `sizes` buffer, and `a2` is `n`. It is `sizes` that is passed, never the `fl` slice, so the `KeptH` input plays no part. For `n = 0` the first disjunct holds. Otherwise the buffer is a block in use of `alignSize (8 n) ≥ 8 n` bytes at `a1`, so `a1 + 8 n ≤ b.stop ≤ l.hi ≤ alloc.top` (`Canon.stop_le_hi`, `Canon.hi_le_top`), `alloc.top ≤ staticLo ≤ staticHi ≤ stackLimit` (`EnvH.layout`), and `stackLimit ≤ sp` at the call (`HoldsH.pre`'s `stackLimit + need ≤ top`, the callee's `need` below `bus_layout`'s frame, the same bound `HoldsH.call` asks as `hstack`): the third disjunct. A stack frame cannot meet a heap block in any `EnvH`.
+- The six oleans touched are newer than their sources; nothing was rebuilt here.
+
+Still open, neither blocking: R3 (`TableSumcheckPost`'s capacities capture-checked only, the evaluations' unpinned), now noted in `status.md`.
+
+B2 capacities fit

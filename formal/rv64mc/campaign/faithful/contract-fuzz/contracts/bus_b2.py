@@ -11,7 +11,7 @@
 # drop's blocks, `b2-bl-first` leaves `tables`' buffer out of `BusLayout`'s, `b2-sides-all` counts the tuples before
 # `start` too, `b2-ts-rows` asks one row more, `b2-layout-P0` charges no peak, `b2-fe-cap` expects a capacity of four, `b2-ts-width` expects each table one
 # column wider, `b2-cap-off` expects each placement vector one slot more capacity, `b2-terms-cap`
-# expects the last row's terms capacities zero, as the clones'.
+# expects the last row's terms capacities zero, as the clones', `b2-eval-cap` each row's evaluations one more.
 from contracts.common import Contract, MUT, STACKTOP, BOT, TOP, stop_exact, stop_fail, read_ok, in_window
 from contracts.field import e_mul
 from llff import align_size
@@ -747,6 +747,8 @@ class TableSumcheckC(Contract):
             return 'rows capacity %d, want %d' % (cap, len(ops))
         if any(row[0][0] != len(row[0][3]) for row in rows):
             return 'a row point capacity differs from its length'
+        if any(row[1][0] != ((caps(len(row[1][3])) or [0])[-1] + (1 if 'b2-eval-cap' in MUT else 0)) for row in rows):
+            return 'a row evaluations capacity differs from collectCap'
         pts = [row[0][3] for row in rows]
         full = max(pts, key=len, default=[])
         for k, row in enumerate(rows):
