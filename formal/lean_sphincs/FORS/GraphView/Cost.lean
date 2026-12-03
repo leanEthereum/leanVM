@@ -4719,12 +4719,19 @@ noncomputable def stoppedStep {α : Type} (model : HiddenRows.Model D R A ι) (t
           else ordinary
 
 /-- Actual programmed row evaluation uses the real canonical successor. All noncanonical
-inputs use the actual lazy outside cache, and a hidden input match stops before exposure. -/
-noncomputable def stopped {α : Type} (model : HiddenRows.Model D R A ι) (table : ι → Digest)
+inputs use the actual lazy outside cache, and a hidden input match stops before exposure.
+Irreducible: it is read through its equations, and an elaborator that puts a hypothesis on its
+support in weak head normal form would otherwise run the computation. -/
+@[irreducible] noncomputable def stopped {α : Type} (model : HiddenRows.Model D R A ι) (table : ι → Digest)
     (computation : OracleComp (HiddenRows.SourceSpec D R ι) α) :
     HiddenReveal.Knowledge ι → Cache D R → ProbComp (Option (α × Cache D R)) :=
   OracleComp.construct (fun value _ cache => pure (some (value, cache)))
     (fun input _ next => stoppedStep model table input next) computation
+
+theorem stopped_pure {α : Type} (model : HiddenRows.Model D R A ι) (table : ι → Digest) (value : α)
+    (known : HiddenReveal.Knowledge ι) (cache : Cache D R) :
+    stopped model table (pure value) known cache = pure (some (value, cache)) := by
+  unfold stopped; rfl
 
 noncomputable def stoppedExperiment {α : Type} (model : HiddenRows.Model D R A ι)
     (computation : OracleComp (HiddenRows.SourceSpec D R ι) α)

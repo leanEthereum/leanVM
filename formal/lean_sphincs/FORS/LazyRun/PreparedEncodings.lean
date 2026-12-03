@@ -3619,6 +3619,7 @@ theorem evalDist_stopped_lazy {α : Type}
         HiddenRows.stopped model table (extend cache outside) computation known) =ᵈ (Option.map Prod.fst <$> HiddenOutside.stopped model table computation known cache) := by
   induction computation using OracleComp.inductionOn generalizing known cache with
   | pure value =>
+      rw [HiddenOutside.stopped_pure]
       change ($ᵗ Eager.Table) >>= (fun _ => (pure (some value) : ProbComp _)) =ᵈ
         Option.map Prod.fst <$> (pure (some (value, cache)) : ProbComp _)
       rw [map_pure]
@@ -4069,7 +4070,7 @@ theorem outside_stopped_map {A α β : Type}
       Option.map (fun result => (g result.1, result.2)) <$>
         HiddenOutside.stopped model table computation known cache := by
   induction computation using OracleComp.inductionOn generalizing known cache with
-  | pure value => rfl
+  | pure value => rw [map_pure, HiddenOutside.stopped_pure, HiddenOutside.stopped_pure, map_pure]; rfl
   | query_bind input next ih =>
       rw [map_bind]
       rcases input with draw | (bytes | coordinate)
@@ -4271,8 +4272,8 @@ theorem lazy_support {β : Type} (computation : OracleComp CostSpec β) :
   induction computation using OracleComp.inductionOn with
   | pure result =>
       intro known cache cacheF value entries h
-      change some ((value, entries), cacheF) ∈ support
-        (pure (some (((result, []), []), cache)) : ProbComp _) at h
+      rw [show erase (trace (withReveals (pure result : OracleComp CostSpec β))) = pure ((result, []), [])
+        from rfl, HiddenOutside.stopped_pure] at h
       rw [support_pure, Set.mem_singleton_iff, Option.some.injEq, Prod.mk.injEq, Prod.mk.injEq] at h
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := h
       refine ⟨fun _ _ hc => hc, ?_, fun _ hmem => by simp at hmem⟩
@@ -4449,8 +4450,8 @@ theorem lazy_cached {β : Type} (computation : OracleComp CostSpec β) :
   induction computation using OracleComp.inductionOn with
   | pure result =>
       intro known cache cacheF value entries h
-      change some ((value, entries), cacheF) ∈ support
-        (pure (some (((result, []), []), cache)) : ProbComp _) at h
+      rw [show erase (trace (withReveals (pure result : OracleComp CostSpec β))) = pure ((result, []), [])
+        from rfl, HiddenOutside.stopped_pure] at h
       rw [support_pure, Set.mem_singleton_iff, Option.some.injEq, Prod.mk.injEq, Prod.mk.injEq] at h
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := h
       exact ⟨fun _ _ hc => hc, fun _ hmem => by simp at hmem⟩

@@ -103,8 +103,7 @@ theorem stopped_some_mem {α : Type} (x : OracleComp SrcSpec α) :
   induction x using OracleComp.inductionOn with
   | pure a =>
       intro known cache r hr
-      change some r ∈ support (pure (some (a, cache)) : ProbComp _) at hr
-      rw [support_pure, Set.mem_singleton_iff, Option.some.injEq] at hr
+      rw [HiddenOutside.stopped_pure, support_pure, Set.mem_singleton_iff, Option.some.injEq] at hr
       subst hr
       exact Set.mem_singleton _
   | query_bind input next ih =>
@@ -129,10 +128,9 @@ theorem Sim.stopped {α β : Type} {G : α → Prop} {R : α → β → Prop} {x
   induction h with
   | pure a b h =>
       intro known cache a' cacheF ha hg
-      change some (a', cacheF) ∈ support (Pure.pure (some (a, cache)) : ProbComp _) at ha
-      rw [support_pure, Set.mem_singleton_iff, Option.some.injEq, Prod.mk.injEq] at ha
+      rw [HiddenOutside.stopped_pure, support_pure, Set.mem_singleton_iff, Option.some.injEq, Prod.mk.injEq] at ha
       obtain ⟨rfl, rfl⟩ := ha
-      exact ⟨b, h hg, Set.mem_singleton _⟩
+      exact ⟨b, h hg, by rw [HiddenOutside.stopped_pure]; exact Set.mem_singleton _⟩
   | query input left right _ ih =>
       intro known cache a cacheF ha hg
       rw [HiddenDebt.stopped_query_bind] at ha ⊢
