@@ -17,6 +17,7 @@ namespace Rv64mc.ProofF.Layout.Concat
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Alloc.Hyps
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts LeanVM.Protocol.Verifier
 open Rv64mc.GenF.Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat (Link tmpl)
+open Rv64mc.ProofF.Shared.Concat (Saved memP saved_keep)
 
 /-- A store keeps every other word. -/
 theorem getMem_setMem_nat' {M : MachineState} {a b v : Word} (h : a.toNat ≠ b.toNat) :

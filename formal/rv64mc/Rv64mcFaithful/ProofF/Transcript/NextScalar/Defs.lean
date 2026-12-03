@@ -40,7 +40,8 @@ abbrev Post (env : EnvH) (t : Model.TState) (bs : List Heap.Llff.Hole) :
   fun regs m _ m' => match Model.TM.nextScalar.run t with
     | some (v, t') => ResultEAt m' (regs .x10) (some v) ∧ TranscriptAtH env m' (regs .x11) t' bs ∧
         proofAddr m' (regs .x11) = proofAddr m (regs .x11)
-    | none => ResultEAt m' (regs .x10) none ∧ ¬ nextScalarFail t
+    | none => ResultEAt m' (regs .x10) none ∧
+        ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultE.Err.f0) ∧ ¬ nextScalarFail t
 
 /-- `NextScalarC`'s write set. -/
 abbrev Wr (env : EnvH) : (Reg → Word) → MachineState → Word → Prop :=

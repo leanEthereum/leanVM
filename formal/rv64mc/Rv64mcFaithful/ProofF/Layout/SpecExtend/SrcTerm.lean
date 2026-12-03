@@ -62,7 +62,7 @@ theorem src_term {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
     · exact ⟨b, h1, h2, h3⟩
   have hb0 : b0 ∈ lv := hlvS b0 (hbfs b0 (by simp))
   obtain ⟨-, hb08, -, hb0b, hb0t⟩ := hcan.block b0 hb0
-  have hal0 := le_alignSize' (40 * cf)
+  have hal0 := le_alignSize (40 * cf)
   have hfp8 : fp.toNat % 8 = 0 := by rw [← hb0a]; exact Nat.mod_eq_zero_of_dvd hb08
   have hlc : 40 * (src[k]).terms.length ≤ 40 * cf := Nat.mul_le_mul_left 40 hlecf
   have hj40 : 40 * j + 40 ≤ 40 * (src[k]).terms.length := by omega
@@ -98,7 +98,7 @@ theorem src_term {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
       · exact ⟨b, h1, h2, h3⟩
     have hbl := hmb b (by simp)
     obtain ⟨-, hb8, -, -, -⟩ := hcan.block b hbl
-    have := le_alignSize' (8 * cm)
+    have := le_alignSize (8 * cm)
     refine ⟨by rw [← hba]; exact Nat.mod_eq_zero_of_dvd hb8, b, hbl, by rw [hba], ?_⟩
     simp only [Hole.stop]; rw [hba, hbs]; omega
   · obtain ⟨⟨hlt, hw⟩, -⟩ := harrm.2 i hi (by rw [harrm.1]; exact hi)
@@ -107,7 +107,7 @@ theorem src_term {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
     · exact hw
     rcases hbm with ⟨h0, -⟩ | ⟨-, b, rfl, hba, hbs⟩
     · omega
-    · have := le_alignSize' (8 * cm)
+    · have := le_alignSize (8 * cm)
       have e : (M.getMem (fp + BitVec.ofNat 64 (40 * j) + 8#64) + BitVec.ofNat 64 (8 * i)).toNat =
           (M.getMem (fp + BitVec.ofNat 64 (40 * j) + 8#64)).toNat + 8 * i := toNat_add_ofNat (by omega)
       exact ⟨b, hmb b (by simp), by rw [e, hba]; omega, by simp only [Hole.stop]; rw [e, hba, hbs]; omega⟩

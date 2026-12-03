@@ -142,7 +142,7 @@ theorem ins_core (hae : env.alloc = AllocEnv.image) (hh : HdrE E)
   obtain ⟨hp8, hpb, hpt, hnb, hlc'⟩ := buf_room hold1 hlc hMid
   have hsh : ∀ a : Word, (a.toNat < env.stackLimit.toNat ∨ E.sp.toNat ≤ a.toNat) →
       ¬ (⟨ptr', alignSize (40 * cap')⟩ : Hole).Mem a.toNat → M3.getMem a = M2.getMem a := fun a h1 h2 => by
-    have := Rv64mc.ProofF.Layout.le_alignSize' (40 * cap')
+    have := Rv64mc.ProofF.Shared.le_alignSize (40 * cap')
     simp only [Hole.Mem, Hole.stop] at h2
     by_cases hi : idx < (E.pre k).length
     · exact (hSh hi).2.1 a (by omega) h1
@@ -181,7 +181,7 @@ theorem ins_core (hae : env.alloc = AllocEnv.image) (hh : HdrE E)
   obtain ⟨-, -, -, -, -, -, hst0, hcd0, hfw0, -⟩ := hC0
   have hMid' := hMid
   obtain ⟨hm0, hm8, hmW, hA2, hst2, hcd2, hcase⟩ := hMid'
-  have hal := Rv64mc.ProofF.Layout.le_alignSize' (40 * cap')
+  have hal := Rv64mc.ProofF.Shared.le_alignSize (40 * cap')
   obtain ⟨-, hnbt, -⟩ := hblk hA2 _ hnb
   simp only at hnbt
   have hkeepL : ∀ c ∈ lv, c ∉ buf → c ∈ lv' ∧ c ≠ ⟨ptr', alignSize (40 * cap')⟩ := fun c hc hcb =>
@@ -366,7 +366,7 @@ theorem ins_core (hae : env.alloc = AllocEnv.image) (hh : HdrE E)
       have hbb : (⟨P.toNat, alignSize (40 * cap)⟩ : Hole) ∈ lv :=
         hbl _ (List.mem_append_left _ (by rw [← hold]; simp [oldBlocks, hc0]))
       obtain ⟨hb1, hb2, hb3⟩ := hblk hA _ hbb
-      have hal0 := Rv64mc.ProofF.Layout.le_alignSize' (40 * cap)
+      have hal0 := Rv64mc.ProofF.Shared.le_alignSize (40 * cap)
       simp only at hb2 hb3
       have hx' : (BitVec.ofNat 64 (P.toNat + x)).toNat = P.toNat + x := by rw [BitVec.toNat_ofNat]; omega
       rw [← hfarC _ _ hbb (by simp only [Hole.Mem, Hole.stop]; omega)]
@@ -474,7 +474,7 @@ theorem ins_core (hae : env.alloc = AllocEnv.image) (hh : HdrE E)
       · have hn : E.g.terms[k].1.length ≠ 0 := fun h => hb0 (List.eq_nil_of_length_eq_zero h)
         obtain ⟨-, -, hq2, hqw⟩ := hu
         have hqn : (BitVec.ofNat 64 q).toNat = q := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-        have hal8 := Rv64mc.ProofF.Layout.le_alignSize' (8 * E.g.terms[k].1.length)
+        have hal8 := Rv64mc.ProofF.Shared.le_alignSize (8 * E.g.terms[k].1.length)
         have hcbL : (⟨q, alignSize (8 * E.g.terms[k].1.length)⟩ : Hole) ∈
             [⟨q, alignSize (8 * E.g.terms[k].1.length)⟩] ++ lv := by simp
         have hcbO : (⟨q, alignSize (8 * E.g.terms[k].1.length)⟩ : Hole) ∉ oldBlocks cap P.toNat 40 := fun h =>

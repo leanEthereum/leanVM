@@ -80,4 +80,18 @@ theorem EVecAtH.move {M M' : MachineState} {a a' : Word} {es : List (Word × Wor
     EVecAtH M' a' es bs :=
   PVecAtH.move h hh (fun _ _ hx hk he => EAtH.keep hk he (by simp only [GenF.Layouts.E.byteSize] at hx ⊢; omega)) hb
 
+/-- The three header words of an element of `sz ≥ 24` bytes, kept with its bytes. -/
+theorem hdr3 {M M' : MachineState} {p : Word} {sz : Nat} (h24 : 24 ≤ sz) (hp : p.toNat + sz < 2 ^ 64)
+    (hk : ∀ y : Word, p.toNat ≤ y.toNat → y.toNat < p.toNat + sz → M'.getMem y = M.getMem y) (o : Nat)
+    (ho : o + 8 ≤ 24) : M'.getMem (p + BitVec.ofNat 64 o) = M.getMem (p + BitVec.ofNat 64 o) := by
+  have e : (p + BitVec.ofNat 64 o).toNat = p.toNat + o := toNat_add_ofNat (by omega)
+  exact hk _ (by omega) (by omega)
+
+/-- `set`s folded over a list keep its length. -/
+theorem foldl_set_length {α : Type} (xs : List Nat) (i : Nat → Nat) (v : Nat → α) (l : List α) :
+    (xs.foldl (fun pad lane => pad.set (i lane) (v lane)) l).length = l.length := by
+  induction xs generalizing l with
+  | nil => rfl
+  | cons x xs ih => rw [List.foldl_cons, ih, List.length_set]
+
 end Rv64mc.ProofF.Shared

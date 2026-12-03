@@ -9,7 +9,7 @@
 
   ## Main definitions
 
-  * `vOf`, `Saved`, `spentC`, `Fx`, `Stg`
+  * `vOf`, `spentC`, `Fx`, `Stg` (the frame's `Saved` and `memP` are `Shared/Lemmas/Concat`'s)
 
   ## Main results
 
@@ -20,6 +20,7 @@
 
 import Rv64mcFaithful.ProofF.Layout.CloneLemmas
 import Rv64mcFaithful.ProofF.Auto.Site
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Concat
 import Rv64mc.GenF.Tmpl.Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat
 
 namespace Rv64mc.ProofF.Layout.Concat
@@ -28,16 +29,10 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts LeanVM.Protocol.Verifier
 open Rv64mc.GenF.Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat (Link tmpl)
+open Rv64mc.ProofF.Shared.Concat (Saved memP saved_keep)
 
 /-- The vector's slot, `sp + 8` of the frame, `top - 88`. -/
 abbrev vOf (top : Word) : Word := top + 18446744073709551528#64
-
-/-- **The saved registers** in the frame: `ra` at `top - 8`, `s0`, `s1`, `s2` to `s6` below it. -/
-def Saved (top ret : Word) (R0 : Reg → Word) (M : MachineState) : Prop :=
-  M.getMem (top + 18446744073709551608#64) = ret ∧ M.getMem (top + 18446744073709551600#64) = R0 .x8 ∧
-    M.getMem (top + 18446744073709551592#64) = R0 .x9 ∧ M.getMem (top + 18446744073709551584#64) = R0 .x18 ∧
-    M.getMem (top + 18446744073709551576#64) = R0 .x19 ∧ M.getMem (top + 18446744073709551568#64) = R0 .x20 ∧
-    M.getMem (top + 18446744073709551560#64) = R0 .x21 ∧ M.getMem (top + 18446744073709551552#64) = R0 .x22
 
 /-- **What the run has allocated** after `k` calls: the result's buffer, then the clones of the first `k` slices. -/
 def spentC (ss : List (List Form)) (k : Nat) : Nat :=
@@ -78,10 +73,6 @@ structure Stg (env : EnvH) (top ret : Word) (R0 : Reg → Word) (m0 : MachineSta
   code : M.code = m0.code
 
 /-! ## Costs -/
-
-theorem flatten_take_succ {ss : List (List Form)} {k : Nat} (hk : k < ss.length) :
-    (ss.take (k + 1)).flatten = (ss.take k).flatten ++ ss[k] := by
-  rw [List.take_add_one, List.getElem?_eq_getElem hk, Option.toList_some, List.flatten_append, List.flatten_singleton]
 
 /-- **A call's clones add up**: the `k`-th slice's clones after the first `k` slices'. -/
 theorem spent_succ {ss : List (List Form)} {k : Nat} (hk : k < ss.length) :
@@ -207,37 +198,18 @@ variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needS : Nat
 
 /-- The entry's blocks in use, inside the heap and ending below `τ`. -/
 theorem Fx.live_bound (F : Fx env p i L needS top m0 R0 live τ ss) {b : Hole} (hb : b ∈ live) :
-    env.alloc.bottom ≤ b.addr ∧ b.stop ≤ env.alloc.top ∧ b.stop ≤ τ ∧ 0 < b.size := by
-  obtain ⟨h, hA, hτ⟩ := F.hheap
-  have hk := hA.1.2.2.1.block b hb
-  have e1 := hA.1.1
-  have e2 := hA.1.2.1
-  have := hA.1.2.2.1.stop_le_hi hb
-  have : 0 < minSize := by decide
-  exact ⟨by omega, by omega, by omega, by omega⟩
+    env.alloc.bottom ≤ b.addr ∧ b.stop ≤ env.alloc.top ∧ b.stop ≤ τ ∧ 0 < b.size :=
+  let ⟨_, hA, hτ⟩ := F.hheap; Shared.Concat.live_bound hA hτ hb
 
 /-- **The caller's stack at and above the entry `sp` is not written.** -/
 theorem Fx.not_stepW_above (F : Fx env p i L needS top m0 R0 live τ ss) {a : Word} (h : top.toNat ≤ a.toNat) :
-    ¬ StepW env live top a := by
-  obtain ⟨f1, -, f3, -⟩ := Rv64mc.ProofF.Auto.allocFacts env F.win
-  have := F.stk
-  rintro (h' | h' | h' | h')
-  · omega
-  · exact h'
-  · omega
-  · omega
+    ¬ StepW env live top a :=
+  Shared.Concat.not_stepW_above (by have := F.stk; omega) h
 
 /-- **A word inside a block in use at entry is not written.** -/
 theorem Fx.not_stepW_live (F : Fx env p i L needS top m0 R0 live τ ss) {a : Word} {b : Hole} (hb : b ∈ live)
-    (hm : b.Mem a.toNat) : ¬ StepW env live top a := by
-  obtain ⟨f1, f2, f3, -⟩ := Rv64mc.ProofF.Auto.allocFacts env F.win
-  obtain ⟨b1, b2, -, -⟩ := F.live_bound hb
-  simp only [Hole.Mem, Hole.stop] at hm b2
-  rintro (h' | h' | h' | ⟨-, -, hp⟩)
-  · omega
-  · exact h'
-  · omega
-  · exact hp ⟨b, hb, by simp, by simp only [Hole.Mem, Hole.stop]; omega⟩
+    (hm : b.Mem a.toNat) : ¬ StepW env live top a :=
+  let ⟨_, hA, _⟩ := F.hheap; Shared.Concat.not_stepW_live hA hb hm
 
 /-- **The slice array is kept**: it lies above the entry `sp` or inside a block in use at entry. -/
 theorem Fx.arr_kept (F : Fx env p i L needS top m0 R0 live τ ss) {M : MachineState}

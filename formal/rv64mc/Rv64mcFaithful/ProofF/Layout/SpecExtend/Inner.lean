@@ -204,7 +204,7 @@ theorem inner_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
     obtain ⟨-, hqb8, -, hqbb, hqbt⟩ := hcan'.block qb (hperm'.mem_iff.2 (by simp))
     have e1' := hA'.1.1
     have e2' := hA'.1.2.1
-    have halq := le_alignSize' (40 * f.terms.length)
+    have halq := le_alignSize (40 * f.terms.length)
     simp only [Hole.stop] at hqbt
     have hq8 : q.toNat % 8 = 0 := by rw [← hqa]; exact Nat.mod_eq_zero_of_dvd hqb8
     have hj40 : 40 * j + 40 ≤ 40 * f.terms.length := by omega
@@ -244,7 +244,7 @@ theorem inner_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
     eS32, hx9, ea0, ea1, ea3, ea4, es136, es128, es120, es112, hsl', htl⟩ := hK trivial
   all_goals have hlay := env.layout
   all_goals have htp := hw.top_le
-  all_goals have halq := le_alignSize' (40 * f.terms.length)
+  all_goals have halq := le_alignSize (40 * f.terms.length)
   all_goals have e1' := hA'.1.1
   all_goals have e2' := hA'.1.2.1
   all_goals try on_head inWindow => first
@@ -291,7 +291,7 @@ theorem inner_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
     obtain ⟨qn, g2, -, hqn, hA2, -, -, ⟨hqb', hqt', hq8'⟩, -⟩ :=
       site_ok (r' := r1) (lvk := lv') F.hae hA' hret1_14 hret1_16
       (le_refl _) (fun b hb => hb) hsl' htp rfl (by rw [i1]; rfl) rfl hsz hok0
-    have hal8 := le_alignSize' (8 * f.terms[j].1.length)
+    have hal8 := le_alignSize (8 * f.terms[j].1.length)
     have hd : Disj ⟨qn, alignSize (8 * f.terms[j].1.length)⟩ c :=
       (List.pairwise_cons.1 (List.pairwise_append.1 hA2.1.2.2.1.disj).2.1).1 c (hlvl' c hc)
     simp only [Disj, Hole.stop] at hd
@@ -372,7 +372,7 @@ theorem inner_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
     have hcoef3 := (src_term F hOM hf hfp hj hfrK).2.2.2.2.2.1
     have hb8 : bufCost 8 f.terms[j].1.length = alignSize (8 * f.terms[j].1.length) := by
       simp only [bufCost, show f.terms[j].1.length ≠ 0 by omega, ite_false]
-    have hal8 := le_alignSize' (8 * f.terms[j].1.length)
+    have hal8 := le_alignSize (8 * f.terms[j].1.length)
     have hT1 := term_next (Mc := m3) (nb := [⟨qn, alignSize (8 * f.terms[j].1.length)⟩])
       (pm := MachineState.getMem m1 (top + 18446744073709551488#64)) hTS0 hsl' hj hqB' hlvL hhdr hs hfrM hslot
       hret3_15 (by simp only [MachineState.code_setMem, hret3_18, hret1_17, hcode]) hA3 (List.Perm.refl _)

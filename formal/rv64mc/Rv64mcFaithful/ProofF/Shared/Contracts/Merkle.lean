@@ -29,6 +29,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Contracts.Runtime
+import Rv64mcFaithful.ProofF.Shared.Repr.Result
 
 namespace Rv64mc.ProofF.Shared
 
@@ -61,7 +62,7 @@ def merkleD (queries : Nat) : Nat := allocP (GenF.Layouts.SliceE.byteSize * quer
 from the transcript), owning nothing: for every transcript `t` owning `bs`, root `root` and queries `qs`, where
 `Model.TM.merkle root block_length qs leaf_words` gives `(rows, t')`, `Ok` with a `Vec<&[K]>` of `rows` whose buffer
 (none for no query) is new and in use, each slice inside a proof block, and the transcript `t'`; where it is `none`,
-an `Err` and the live set as it was. It stops only without `Room` for `merkleP`; drift `merkleD`. It writes its
+an `Err` whose payload names a `VerifierError` variant (`ErrWordOk`) and the live set as it was. It stops only without `Room` for `merkleP`; drift `merkleD`. It writes its
 stack, the slot, the transcript and the heap outside the blocks in use.
 
 `Pre`, each conjunct's reason (the capture's call sites: `verify_stacked_opening`'s two calls pass the slot, the
@@ -89,7 +90,8 @@ def MerkleC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
           PVecAtH GenF.Layouts.SliceE.byteSize (KSliceAtH bs) m' (regs .x10) rows bufs ∧
           TranscriptAtH env m' (regs .x11) t' bs ∧ proofAddr m' (regs .x11) = proofAddr m (regs .x11)
       | none => live'.Perm live ∧ m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.tagOffset) =
-          BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.tag)
+          BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.tag ∧
+          ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.f0))
     (fun regs _ a =>
       ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultVecE.byteSize) ∨
         ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + GenF.Layouts.Transcript.byteSize))

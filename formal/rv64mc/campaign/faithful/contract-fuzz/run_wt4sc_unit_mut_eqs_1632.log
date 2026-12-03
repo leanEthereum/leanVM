@@ -1,0 +1,895 @@
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200001e0 short c10 n1 heap holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 200001e0 short c10 n1 heap holes err
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200001e0 short c10 n1 heap holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 stack ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 stack ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 stack ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c10 n1 tr_touch ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c10 n1 tr_touch ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c10 n1 tr_touch ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0190 short c4 n1 slot_low holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0190 short c4 n1 slot_low holes err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0190 short c4 n1 slot_low holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0000 noroom c5 n1 low ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0000 noroom c2 n1 low ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 ok c4 n1 eq_after_slot ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0068 ok c4 n1 eq_after_slot ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0068 ok c4 n1 eq_after_slot ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 noroom c3 n1 eq_after_slot holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0068 noroom c3 n1 eq_after_slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0068 noroom c3 n1 eq_after_slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 short c5 n1 eq_after_slot err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 ok c4 n1 eq_after_slot ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0068 ok c4 n1 eq_after_slot ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0068 ok c4 n1 eq_after_slot ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 slot holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0000 two c2 n1 low holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0000 two c2 n1 low holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0000 two c2 n1 low holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200002a0 noroom c4 n1 heap_tr holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 200002a0 noroom c4 n1 heap_tr holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200002a0 noroom c4 n1 heap_tr holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c10 n1 eq_before_slot err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c10 n1 eq_before_slot err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 short c10 n1 eq_before_slot err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000370 noroom c5 n1 heap_tr holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000370 noroom c5 n1 heap_tr holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000370 noroom c5 n1 heap_tr holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 tr_touch holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 tr_touch holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 tr_touch holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000198 two c2 n1 one_block holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at 20000198 two c2 n1 one_block holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000198 two c2 n1 one_block holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 stack ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 stack ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 stack ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c4 n1 tr_touch err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c4 n1 tr_touch err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 short c4 n1 tr_touch err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0000 ok c10 n1 low ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0000 ok c10 n1 low ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0000 ok c10 n1 low ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200003d8 ok c5 n1 one_block_on holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 200003d8 ok c5 n1 one_block_on holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200003d8 ok c5 n1 one_block_on holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000260 ok c2 n1 heap_tr ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000260 ok c2 n1 heap_tr ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000260 ok c2 n1 heap_tr ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 on_proof ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 on_proof ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 on_proof ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfffffd0 noroom c10 n1 edge holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c10 n1 eq_before_slot holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c10 n1 eq_before_slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c10 n1 eq_before_slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c5 n1 eq_before_slot ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c5 n1 eq_before_slot ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c5 n1 eq_before_slot ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c5 n1 slot_mid ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c5 n1 slot_mid ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c5 n1 slot_mid ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0190 short c5 n1 slot_low err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0000 ok c3 n1 low ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0000 ok c3 n1 low ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0000 ok c3 n1 low ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000230 ok c10 n1 heap err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000230 ok c10 n1 heap err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfffffd0 ok c10 n1 edge holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfffffd0 ok c10 n1 edge holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0190 short c5 n1 slot_low ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0190 short c5 n1 slot_low ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0190 short c5 n1 slot_low ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0190 two c2 n1 slot_low ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0190 two c2 n1 slot_low ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0190 two c2 n1 slot_low ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000280 short c10 n1 heap_tr holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 short c4 n1 eq_after_slot ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0068 short c4 n1 eq_after_slot ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0068 short c4 n1 eq_after_slot ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfffffa0 short c5 n1 edge err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfffffa0 short c5 n1 edge err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfffffa0 short c5 n1 edge err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0190 ok c10 n1 slot_low holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0190 ok c10 n1 slot_low holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000378 short c4 n1 one_block_on holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000378 short c4 n1 one_block_on holes err
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000378 short c4 n1 one_block_on holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200002c0 noroom c5 n1 proof holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 eq_before_slot holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 eq_before_slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 eq_before_slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c3 n1 eq_before_slot ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c3 n1 eq_before_slot ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c3 n1 eq_before_slot ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c10 n1 slot_mid err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c10 n1 slot_mid err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c10 n1 slot_mid err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfffffe8 short c10 n1 edge err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000100 short c10 n1 heap err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000100 short c10 n1 heap err
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000100 short c10 n1 heap err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c5 n1 slot holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c5 n1 slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c5 n1 slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 noroom c10 n1 slot_mid holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0000 ok c3 n1 low holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0000 ok c3 n1 low holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0000 ok c3 n1 low holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000500 ok c10 n1 heap holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000500 ok c10 n1 heap holes err
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000500 ok c10 n1 heap holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0000 panic c10 n1 low holes panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0190 panic c4 n1 slot_low panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000610 noroom c10 n1 heap_tr holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 noroom c10 n1 eq_after_slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 slot holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0000 panic c4 n1 low panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200002a0 ok c3 n1 heap_tr ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 200002a0 ok c3 n1 heap_tr ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200002a0 ok c3 n1 heap_tr ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000030 ok c2 n1 proof ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000030 ok c2 n1 proof ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000030 ok c2 n1 proof ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000308 ok c4 n1 one_block_on holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000308 ok c4 n1 one_block_on holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000308 ok c4 n1 one_block_on holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000368 short c10 n1 one_block_on err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000368 short c10 n1 one_block_on err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c4 n1 on_proof ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c4 n1 on_proof ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c4 n1 on_proof ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c4 n1 eq_before_slot holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c4 n1 eq_before_slot holes err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 short c4 n1 eq_before_slot holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000668 ok c10 n1 one_block_on holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000668 ok c10 n1 one_block_on holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000380 ok c10 n1 one_block holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000380 ok c10 n1 one_block holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c4 n1 slot_mid ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c4 n1 slot_mid ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c4 n1 slot_mid ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0190 short c3 n1 slot_low holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0190 short c3 n1 slot_low holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0190 short c3 n1 slot_low holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c5 n1 slot_mid ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c5 n1 slot_mid ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c5 n1 slot_mid ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000130 short c10 n1 heap err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000130 short c10 n1 heap err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200003c0 noroom c2 n1 heap_tr holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 200003c0 noroom c2 n1 heap_tr holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200003c0 noroom c2 n1 heap_tr holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 eq_before_slot holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 eq_before_slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 eq_before_slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c5 n1 stack holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c5 n1 stack holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c5 n1 stack holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 panic c10 n1 eq_before_slot panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c3 n1 tr_touch holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfffffd0 ok c2 n1 edge ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfffffd0 ok c2 n1 edge ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfffffd0 ok c2 n1 edge ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0190 two c2 n1 slot_low ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0190 two c2 n1 slot_low ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0190 two c2 n1 slot_low ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c10 n1 eq_before_slot ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c10 n1 eq_before_slot ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c10 n1 eq_before_slot ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0190 short c5 n1 slot_low holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0190 short c5 n1 slot_low holes err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0190 short c5 n1 slot_low holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c10 n1 on_proof err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c10 n1 on_proof err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 short c10 n1 on_proof err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0190 short c3 n1 slot_low err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0190 short c3 n1 slot_low err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0190 short c3 n1 slot_low err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c10 n1 slot ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c10 n1 slot ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c10 n1 slot ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0000 ok c2 n1 low ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0000 ok c2 n1 low ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0000 ok c2 n1 low ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c3 n1 slot holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c3 n1 slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 short c3 n1 slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 tr_touch ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 tr_touch ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 tr_touch ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 ok c4 n1 eq_after_slot holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0068 ok c4 n1 eq_after_slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0068 ok c4 n1 eq_after_slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfffffe8 panic c5 n1 edge panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 ok c5 n1 eq_after_slot ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0068 ok c5 n1 eq_after_slot ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0068 ok c5 n1 eq_after_slot ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200002e0 short c5 n1 heap_tr holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 200002e0 short c5 n1 heap_tr holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200002e0 short c5 n1 heap_tr holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c4 n1 eq_before_slot ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c4 n1 eq_before_slot ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c4 n1 eq_before_slot ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200002f0 panic c5 n1 heap holes panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000140 short c2 n1 heap holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 tr_touch holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 tr_touch holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 tr_touch holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000260 two c2 n1 heap_tr ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at 20000260 two c2 n1 heap_tr ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000260 two c2 n1 heap_tr ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c2 n1 tr_touch holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c2 n1 tr_touch holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c2 n1 tr_touch holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200002a0 short c10 n1 one_block err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 200002a0 short c10 n1 one_block err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfffffa0 ok c10 n1 edge ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfffffa0 ok c10 n1 edge ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfffffa0 ok c10 n1 edge ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 noroom c2 n1 slot_mid holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 noroom c2 n1 slot_mid holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 noroom c2 n1 slot_mid holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000070 short c3 n1 heap ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000070 short c3 n1 heap ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000070 short c3 n1 heap ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c2 n1 stack err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0190 noroom c5 n1 slot_low holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0190 noroom c5 n1 slot_low holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0190 noroom c5 n1 slot_low holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 noroom c4 n1 eq_after_slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c2 n1 tr_touch holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c2 n1 tr_touch holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 short c2 n1 tr_touch holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000140 ok c5 n1 one_block ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000140 ok c5 n1 one_block ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000140 ok c5 n1 one_block ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 tr_touch holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 tr_touch holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 tr_touch holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200002a0 ok c4 n1 heap_tr ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 200002a0 ok c4 n1 heap_tr ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200002a0 ok c4 n1 heap_tr ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200000e0 two c2 n1 heap holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at 200000e0 two c2 n1 heap holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200000e0 two c2 n1 heap holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000090 short c2 n1 heap holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at 20000090 short c2 n1 heap holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000090 short c2 n1 heap holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 panic c5 n1 eq_before_slot holes panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200001c0 ok c5 n1 heap holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 200001c0 ok c5 n1 heap holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200001c0 ok c5 n1 heap holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c2 n1 stack holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c2 n1 stack holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c2 n1 stack holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200002e0 ok c4 n1 heap_tr ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 200002e0 ok c4 n1 heap_tr ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200002e0 ok c4 n1 heap_tr ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c10 n1 slot err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c10 n1 slot err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 short c10 n1 slot err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 noroom c10 n1 slot_mid err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000238 short c2 n1 one_block_on holes err
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at 20000238 short c2 n1 one_block_on holes err
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000238 short c2 n1 one_block_on holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0000 short c10 n1 low err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0000 short c10 n1 low err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200002a0 short c3 n1 heap_tr holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 200002a0 short c3 n1 heap_tr holes err
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200002a0 short c3 n1 heap_tr holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c10 n1 stack err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000728 ok c10 n1 one_block holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000728 ok c10 n1 one_block holes err
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000728 ok c10 n1 one_block holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c3 n1 tr_touch holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c3 n1 tr_touch holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c3 n1 tr_touch holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000388 short c3 n1 one_block_on holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000388 short c3 n1 one_block_on holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000388 short c3 n1 one_block_on holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c4 n1 tr_touch ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c4 n1 tr_touch ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c4 n1 tr_touch ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 panic c4 n1 slot panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0000 ok c10 n1 low holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0000 ok c10 n1 low holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c3 n1 slot holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c3 n1 slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c3 n1 slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfffffa0 ok c4 n1 edge holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfffffa0 ok c4 n1 edge holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfffffa0 ok c4 n1 edge holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000230 short c10 n1 heap_tr err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000320 ok c10 n1 heap_tr err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000320 ok c10 n1 heap_tr err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000390 ok c4 n1 proof holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000390 ok c4 n1 proof holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000390 ok c4 n1 proof holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c10 n1 stack holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c10 n1 stack holes err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 short c10 n1 stack holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200003b8 ok c10 n1 one_block holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 200003b8 ok c10 n1 one_block holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200003b8 ok c10 n1 one_block holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c10 n1 on_proof err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c10 n1 on_proof err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000440 noroom c5 n1 heap_tr holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000440 noroom c5 n1 heap_tr holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000440 noroom c5 n1 heap_tr holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000110 ok c10 n1 one_block holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000110 ok c10 n1 one_block holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000060 noroom c4 n1 proof ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000240 two c2 n1 heap_tr holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at 20000240 two c2 n1 heap_tr holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000240 two c2 n1 heap_tr holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 ok c2 n1 eq_after_slot holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0068 ok c2 n1 eq_after_slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0068 ok c2 n1 eq_after_slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 noroom c5 n1 on_proof holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 noroom c5 n1 on_proof holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 noroom c5 n1 on_proof holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c4 n1 eq_before_slot holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c4 n1 eq_before_slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c4 n1 eq_before_slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200001d8 short c10 n1 one_block_on err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000070 short c10 n1 heap err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfffffe8 ok c4 n1 edge ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfffffe8 ok c4 n1 edge ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfffffe8 ok c4 n1 edge ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c10 n1 tr_touch holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c10 n1 tr_touch holes err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c10 n1 tr_touch holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 ok c4 n1 eq_after_slot ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0068 ok c4 n1 eq_after_slot ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0068 ok c4 n1 eq_after_slot ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0190 short c4 n1 slot_low holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 noroom c5 n1 eq_before_slot holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 noroom c5 n1 eq_before_slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 noroom c5 n1 eq_before_slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfffffd0 panic c4 n1 edge holes panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0190 ok c3 n1 slot_low holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0190 ok c3 n1 slot_low holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0190 ok c3 n1 slot_low holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfffffa0 ok c3 n1 edge ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfffffa0 ok c3 n1 edge ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfffffa0 ok c3 n1 edge ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0000 noroom c10 n1 low err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 panic c2 n1 on_proof holes panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000260 noroom c4 n1 one_block ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c10 n1 eq_before_slot err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c10 n1 eq_before_slot err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 noroom c4 n1 tr_touch holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 noroom c4 n1 tr_touch holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 noroom c4 n1 tr_touch holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0190 ok c3 n1 slot_low holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0190 ok c3 n1 slot_low holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0190 ok c3 n1 slot_low holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 panic c10 n1 stack holes panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c2 n1 slot holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c2 n1 slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 short c2 n1 slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c5 n1 tr_touch holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c5 n1 tr_touch holes err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 short c5 n1 tr_touch holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c10 n1 on_proof holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c10 n1 on_proof holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfffffb8 panic c3 n1 edge holes panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0000 ok c5 n1 low ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0000 ok c5 n1 low ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0000 ok c5 n1 low ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c10 n1 slot_mid ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c10 n1 slot_mid ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c10 n1 slot_mid ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfffffd0 ok c10 n1 edge holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfffffd0 ok c10 n1 edge holes err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfffffd0 ok c10 n1 edge holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0000 ok c10 n1 low holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0000 ok c10 n1 low holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0000 ok c10 n1 low holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200001e0 noroom c10 n1 heap holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200001e0 short c4 n1 heap holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 200001e0 short c4 n1 heap holes err
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200001e0 short c4 n1 heap holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0190 ok c3 n1 slot_low holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0190 ok c3 n1 slot_low holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0190 ok c3 n1 slot_low holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000070 two c2 n1 proof holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at 20000070 two c2 n1 proof holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000070 two c2 n1 proof holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 panic c5 n1 on_proof holes panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000100 short c4 n1 heap ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000100 short c4 n1 heap ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000100 short c4 n1 heap ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200002a0 panic c4 n1 heap_tr panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000298 ok c4 n1 one_block_on holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000298 ok c4 n1 one_block_on holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000298 ok c4 n1 one_block_on holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 short c2 n1 eq_after_slot holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0068 short c2 n1 eq_after_slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0068 short c2 n1 eq_after_slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c10 n1 slot ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c10 n1 slot ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c10 n1 slot ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 noroom c10 n1 slot holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c4 n1 slot holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c4 n1 slot holes err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 short c4 n1 slot holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c10 n1 eq_before_slot holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c10 n1 eq_before_slot holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c2 n1 tr_touch holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 short c2 n1 tr_touch holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 short c2 n1 tr_touch holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 panic c3 n1 on_proof holes panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c4 n1 eq_before_slot holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c4 n1 eq_before_slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c4 n1 eq_before_slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000620 ok c10 n1 heap_tr err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000620 ok c10 n1 heap_tr err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c5 n1 on_proof err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c5 n1 on_proof err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 short c5 n1 on_proof err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfffffd0 ok c3 n1 edge ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfffffd0 ok c3 n1 edge ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfffffd0 ok c3 n1 edge ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c3 n1 slot_mid ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c3 n1 slot_mid ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c3 n1 slot_mid ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000200 panic c2 n1 one_block panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000200 ok c2 n1 heap_tr ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at 20000200 ok c2 n1 heap_tr ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000200 ok c2 n1 heap_tr ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 two c2 n1 eq_after_slot holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0068 two c2 n1 eq_after_slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0068 two c2 n1 eq_after_slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200002d8 ok c3 n1 one_block_on holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 200002d8 ok c3 n1 one_block_on holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200002d8 ok c3 n1 one_block_on holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfffffd0 ok c3 n1 edge holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfffffd0 ok c3 n1 edge holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfffffd0 ok c3 n1 edge holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c10 n1 tr_touch err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 slot_mid holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 slot_mid holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 slot_mid holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfffffe8 short c10 n1 edge holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 stack holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 stack holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 stack holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c10 n1 slot holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c10 n1 slot holes err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 short c10 n1 slot holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 noroom c5 n1 eq_after_slot ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 short c10 n1 eq_after_slot err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0068 short c10 n1 eq_after_slot err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0068 short c10 n1 eq_after_slot err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c5 n1 eq_before_slot ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c5 n1 eq_before_slot ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c5 n1 eq_before_slot ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000070 short c10 n1 proof err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000070 short c10 n1 proof err
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000070 short c10 n1 proof err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200002a0 noroom c4 n1 heap_tr ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200003d8 ok c10 n1 one_block_on ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 200003d8 ok c10 n1 one_block_on ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200003d8 ok c10 n1 one_block_on ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200001a0 noroom c3 n1 proof holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c2 n1 slot ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 ok c2 n1 slot ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c2 n1 slot ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0000 panic c2 n1 low holes panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0190 panic c3 n1 slot_low panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 ok c2 n1 eq_after_slot holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0068 ok c2 n1 eq_after_slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0068 ok c2 n1 eq_after_slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200002a0 ok c3 n1 heap_tr ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 200002a0 ok c3 n1 heap_tr ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200002a0 ok c3 n1 heap_tr ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000238 short c3 n1 one_block_on holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000238 short c3 n1 one_block_on holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000238 short c3 n1 one_block_on holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 stack holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 stack holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 stack holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 eq_before_slot holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 eq_before_slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 eq_before_slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 panic c5 n1 slot_mid holes panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c10 n1 slot_mid holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c10 n1 slot_mid holes err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c10 n1 slot_mid holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200002b0 two c2 n1 heap_tr holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at 200002b0 two c2 n1 heap_tr holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200002b0 two c2 n1 heap_tr holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000030 panic c3 n1 proof panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200000d0 two c2 n1 heap ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at 200000d0 two c2 n1 heap ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200000d0 two c2 n1 heap ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 slot ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 slot ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 slot ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c2 n1 tr_touch ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c2 n1 tr_touch ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c2 n1 tr_touch ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200001b0 ok c3 n1 heap holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 200001b0 ok c3 n1 heap holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200001b0 ok c3 n1 heap holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0190 noroom c4 n1 slot_low holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0190 noroom c4 n1 slot_low holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0190 noroom c4 n1 slot_low holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 ok c10 n1 eq_after_slot err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0068 ok c10 n1 eq_after_slot err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0068 ok c10 n1 eq_after_slot err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000248 short c5 n1 one_block_on holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000280 noroom c5 n1 one_block ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfffffe8 ok c4 n1 edge ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfffffe8 ok c4 n1 edge ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfffffe8 ok c4 n1 edge ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 panic c2 n1 tr_touch holes panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 on_proof holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 on_proof holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 on_proof holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200001c0 two c2 n1 heap holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at 200001c0 two c2 n1 heap holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200001c0 two c2 n1 heap holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 panic c10 n1 eq_before_slot holes panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000548 panic c4 n1 one_block_on holes panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000070 two c2 n1 proof holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at 20000070 two c2 n1 proof holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000070 two c2 n1 proof holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfffffb8 panic c10 n1 edge panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c5 n1 on_proof ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c5 n1 on_proof ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c5 n1 on_proof ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c10 n1 on_proof err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c10 n1 on_proof err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c2 n1 tr_touch ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c2 n1 tr_touch ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 short c2 n1 tr_touch ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 eq_before_slot holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 eq_before_slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 eq_before_slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c10 n1 slot_mid holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c10 n1 slot_mid holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c10 n1 slot_mid holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000040 noroom c5 n1 proof ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 panic c3 n1 on_proof panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000200 ok c2 n1 heap_tr ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000200 ok c2 n1 heap_tr ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000200 ok c2 n1 heap_tr ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c4 n1 on_proof holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c4 n1 on_proof holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 short c4 n1 on_proof holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000240 short c4 n1 heap_tr err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000240 short c4 n1 heap_tr err
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000240 short c4 n1 heap_tr err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c5 n1 slot holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c5 n1 slot holes err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 short c5 n1 slot holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000030 ok c4 n1 proof ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000030 ok c4 n1 proof ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000030 ok c4 n1 proof ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0190 noroom c10 n1 slot_low ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000258 ok c5 n1 one_block_on ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000258 ok c5 n1 one_block_on ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000258 ok c5 n1 one_block_on ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000410 ok c10 n1 proof holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000410 ok c10 n1 proof holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c10 n1 tr_touch err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c10 n1 tr_touch err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 short c10 n1 tr_touch err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c4 n1 tr_touch ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c4 n1 tr_touch ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c4 n1 tr_touch ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0190 ok c10 n1 slot_low holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0190 ok c10 n1 slot_low holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 eq_before_slot holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 eq_before_slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 eq_before_slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 panic c2 n1 on_proof panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 slot holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000310 ok c4 n1 heap_tr holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000310 ok c4 n1 heap_tr holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000310 ok c4 n1 heap_tr holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c4 n1 slot ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c4 n1 slot ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c4 n1 slot ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000118 ok c3 n1 one_block holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000118 ok c3 n1 one_block holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000118 ok c3 n1 one_block holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c10 n1 eq_before_slot holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 noroom c4 n1 eq_after_slot ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c5 n1 slot ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 short c5 n1 slot ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 short c5 n1 slot ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000730 panic c10 n1 heap_tr holes panic
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 two c2 n1 slot holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0300 two c2 n1 slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 two c2 n1 slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c10 n1 slot_mid ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c10 n1 slot_mid ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c10 n1 slot_mid ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000050 ok c5 n1 proof ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000050 ok c5 n1 proof ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000050 ok c5 n1 proof ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c3 n1 on_proof ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c3 n1 on_proof ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c3 n1 on_proof ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000560 ok c10 n1 one_block holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000560 ok c10 n1 one_block holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000560 ok c10 n1 one_block holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 ok c2 n1 eq_after_slot holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0068 ok c2 n1 eq_after_slot holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0068 ok c2 n1 eq_after_slot holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000228 short c4 n1 one_block holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000228 short c4 n1 one_block holes err
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000228 short c4 n1 one_block holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 noroom c4 n1 eq_after_slot ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200002d0 two c2 n1 heap_tr holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at 200002d0 two c2 n1 heap_tr holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200002d0 two c2 n1 heap_tr holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0068 short c4 n1 eq_after_slot err
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0068 short c4 n1 eq_after_slot err
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0068 short c4 n1 eq_after_slot err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0000 short c2 n1 low holes ok
+FAIL cut sc-gd0: Gd0 0: Eqs: equality at bfff0000 short c2 n1 low holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0000 short c2 n1 low holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 200001e0 short c4 n1 heap holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at 200001e0 short c4 n1 heap holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at 200001e0 short c4 n1 heap holes ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 short c10 n1 tr_touch err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 noroom c3 n1 tr_touch ok
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000400 ok c10 n1 heap_tr err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000400 ok c10 n1 heap_tr err
+FAIL cut sc-smp: Smp 0: Eqs: equality at 20000400 ok c10 n1 heap_tr err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000180 short c10 n1 proof holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at 20000598 ok c10 n1 one_block_on holes err
+FAIL cut sc-gd: Gd 0: Eqs: equality at 20000598 ok c10 n1 one_block_on holes err
+FAIL cut sc-rd: Rd 0: Eqs: equality at bfff0300 ok c5 n1 stack holes ok
+FAIL cut sc-gd: Gd 0: Eqs: equality at bfff0300 ok c5 n1 stack holes ok
+FAIL cut sc-smp: Smp 0: Eqs: equality at bfff0300 ok c5 n1 stack holes ok
+N 300 seed 1632 mut eqs [('FAIL', 656), ('noroom: ok', 10), ('noroom: stop, no Room', 29), ('ok: err code 3 (grind pow)', 23), ('ok: ok', 82), ('panic: stop, panic', 27), ('short: err code 2 (grind nonce)', 1), ('short: err code 2 (next_scalar)', 8), ('short: err code 2 (next_scalars)', 36), ('short: err code 3 (grind pow)', 6), ('short: ok', 19), ('two: ok', 35), ('zero: ok', 24)] 13s
+cut visits, noroom c10 n1 edge holes err: sc-rd 1
+cut visits, noroom c10 n1 eq_after_slot holes ok: sc-rd 1
+cut visits, noroom c10 n1 heap holes ok: sc-rd 1
+cut visits, noroom c10 n1 heap_tr holes err: sc-rd 1
+cut visits, noroom c10 n1 low err: sc-rd 1
+cut visits, noroom c10 n1 slot holes err: sc-rd 1
+cut visits, noroom c10 n1 slot_low ok: sc-rd 1
+cut visits, noroom c10 n1 slot_mid err: sc-rd 1
+cut visits, noroom c10 n1 slot_mid holes ok: sc-rd 1
+cut visits, noroom c2 n1 heap_tr holes ok: sc-rd 4, sc-gd 2, sc-gd0 2, sc-smp 4, sc-ret 1
+cut visits, noroom c2 n1 low ok: sc-rd 1
+cut visits, noroom c2 n1 slot_mid holes ok: sc-rd 2, sc-gd 1, sc-gd0 1, sc-smp 2, sc-ret 1
+cut visits, noroom c3 n1 eq_after_slot holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, noroom c3 n1 proof holes ok: sc-rd 1
+cut visits, noroom c3 n1 tr_touch ok: sc-rd 1
+cut visits, noroom c4 n1 eq_after_slot holes ok: sc-rd 1
+cut visits, noroom c4 n1 eq_after_slot ok: sc-rd 2
+cut visits, noroom c4 n1 heap_tr holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, noroom c4 n1 heap_tr ok: sc-rd 1
+cut visits, noroom c4 n1 one_block ok: sc-rd 1
+cut visits, noroom c4 n1 proof ok: sc-rd 1
+cut visits, noroom c4 n1 slot_low holes ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, noroom c4 n1 tr_touch holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, noroom c5 n1 eq_after_slot ok: sc-rd 1
+cut visits, noroom c5 n1 eq_before_slot holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, noroom c5 n1 heap_tr holes ok: sc-rd 7, sc-gd 7, sc-smp 7, sc-ret 2
+cut visits, noroom c5 n1 low ok: sc-rd 1
+cut visits, noroom c5 n1 on_proof holes ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, noroom c5 n1 one_block ok: sc-rd 1
+cut visits, noroom c5 n1 proof holes ok: sc-rd 1
+cut visits, noroom c5 n1 proof ok: sc-rd 1
+cut visits, noroom c5 n1 slot_low holes ok: sc-rd 2, sc-gd 1, sc-smp 1
+cut visits, ok c10 n1 edge holes err: sc-rd 3, sc-gd 3, sc-smp 1, sc-er 2, sc-ret 2
+cut visits, ok c10 n1 edge ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, ok c10 n1 eq_after_slot err: sc-rd 2, sc-gd 2, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, ok c10 n1 eq_before_slot err: sc-rd 1, sc-gd 1, sc-er 1, sc-ret 1
+cut visits, ok c10 n1 eq_before_slot holes err: sc-rd 1, sc-gd 1, sc-er 1, sc-ret 1
+cut visits, ok c10 n1 eq_before_slot holes ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, ok c10 n1 eq_before_slot ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, ok c10 n1 heap err: sc-rd 1, sc-gd 1, sc-er 1, sc-ret 1
+cut visits, ok c10 n1 heap holes err: sc-rd 3, sc-gd 3, sc-smp 2, sc-er 1, sc-ret 1
+cut visits, ok c10 n1 heap_tr err: sc-rd 4, sc-gd 4, sc-smp 1, sc-er 3, sc-ret 3
+cut visits, ok c10 n1 low holes err: sc-rd 1, sc-gd 1, sc-er 1, sc-ret 1
+cut visits, ok c10 n1 low holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, ok c10 n1 low ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, ok c10 n1 on_proof err: sc-rd 1, sc-gd 1, sc-er 1, sc-ret 1
+cut visits, ok c10 n1 one_block holes err: sc-rd 4, sc-gd 4, sc-smp 1, sc-er 3, sc-ret 3
+cut visits, ok c10 n1 one_block holes ok: sc-rd 5, sc-gd 5, sc-smp 5, sc-ret 2
+cut visits, ok c10 n1 one_block_on holes err: sc-rd 2, sc-gd 2, sc-er 2, sc-ret 2
+cut visits, ok c10 n1 one_block_on ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, ok c10 n1 proof holes err: sc-rd 1, sc-gd 1, sc-er 1, sc-ret 1
+cut visits, ok c10 n1 slot ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 2
+cut visits, ok c10 n1 slot_low holes err: sc-rd 2, sc-gd 2, sc-er 2, sc-ret 2
+cut visits, ok c10 n1 slot_mid err: sc-rd 3, sc-gd 3, sc-smp 2, sc-er 1, sc-ret 1
+cut visits, ok c10 n1 slot_mid holes err: sc-rd 4, sc-gd 4, sc-smp 3, sc-er 1, sc-ret 1
+cut visits, ok c10 n1 slot_mid holes ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, ok c10 n1 slot_mid ok: sc-rd 5, sc-gd 5, sc-smp 5, sc-ret 2
+cut visits, ok c10 n1 tr_touch holes err: sc-rd 3, sc-gd 3, sc-smp 2, sc-er 1, sc-ret 1
+cut visits, ok c10 n1 tr_touch ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, ok c2 n1 edge ok: sc-rd 2, sc-gd 1, sc-gd0 1, sc-smp 2, sc-ret 1
+cut visits, ok c2 n1 eq_after_slot holes ok: sc-rd 5, sc-gd 5, sc-smp 5, sc-ret 3
+cut visits, ok c2 n1 heap_tr ok: sc-rd 6, sc-gd 4, sc-gd0 2, sc-smp 6, sc-ret 3
+cut visits, ok c2 n1 low ok: sc-rd 4, sc-gd 1, sc-gd0 3, sc-smp 4, sc-ret 1
+cut visits, ok c2 n1 proof ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, ok c2 n1 slot ok: sc-rd 2, sc-gd0 2, sc-smp 2, sc-ret 1
+cut visits, ok c2 n1 stack holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, ok c2 n1 tr_touch holes ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, ok c2 n1 tr_touch ok: sc-rd 2, sc-gd 1, sc-gd0 1, sc-smp 2, sc-ret 1
+cut visits, ok c3 n1 edge holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, ok c3 n1 edge ok: sc-rd 6, sc-gd 6, sc-smp 6, sc-ret 2
+cut visits, ok c3 n1 eq_before_slot ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, ok c3 n1 heap holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, ok c3 n1 heap_tr ok: sc-rd 8, sc-gd 8, sc-smp 8, sc-ret 2
+cut visits, ok c3 n1 low holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, ok c3 n1 low ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, ok c3 n1 on_proof ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, ok c3 n1 one_block holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, ok c3 n1 one_block_on holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, ok c3 n1 slot holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, ok c3 n1 slot_low holes ok: sc-rd 9, sc-gd 9, sc-smp 9, sc-ret 3
+cut visits, ok c3 n1 slot_mid ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, ok c3 n1 tr_touch holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, ok c4 n1 edge holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, ok c4 n1 edge ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 2
+cut visits, ok c4 n1 eq_after_slot holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, ok c4 n1 eq_after_slot ok: sc-rd 10, sc-gd 10, sc-smp 10, sc-ret 3
+cut visits, ok c4 n1 eq_before_slot holes ok: sc-rd 5, sc-gd 5, sc-smp 5, sc-ret 2
+cut visits, ok c4 n1 eq_before_slot ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, ok c4 n1 heap_tr holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, ok c4 n1 heap_tr ok: sc-rd 7, sc-gd 7, sc-smp 7, sc-ret 2
+cut visits, ok c4 n1 on_proof ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, ok c4 n1 one_block_on holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 2
+cut visits, ok c4 n1 proof holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, ok c4 n1 proof ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, ok c4 n1 slot ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, ok c4 n1 slot_mid ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, ok c4 n1 tr_touch ok: sc-rd 5, sc-gd 5, sc-smp 5, sc-ret 2
+cut visits, ok c5 n1 eq_after_slot ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, ok c5 n1 eq_before_slot ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 2
+cut visits, ok c5 n1 heap holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, ok c5 n1 low ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, ok c5 n1 on_proof ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, ok c5 n1 one_block ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, ok c5 n1 one_block_on holes ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, ok c5 n1 one_block_on ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, ok c5 n1 proof ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, ok c5 n1 slot holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, ok c5 n1 slot_mid ok: sc-rd 5, sc-gd 5, sc-smp 5, sc-ret 2
+cut visits, ok c5 n1 stack holes ok: sc-rd 7, sc-gd 7, sc-smp 7, sc-ret 2
+cut visits, panic c10 n1 edge panic: sc-rd 1
+cut visits, panic c10 n1 eq_before_slot holes panic: sc-rd 1
+cut visits, panic c10 n1 eq_before_slot panic: sc-rd 1
+cut visits, panic c10 n1 heap_tr holes panic: sc-rd 1
+cut visits, panic c10 n1 low holes panic: sc-rd 1
+cut visits, panic c10 n1 stack holes panic: sc-rd 1
+cut visits, panic c2 n1 low holes panic: sc-rd 1
+cut visits, panic c2 n1 on_proof holes panic: sc-rd 1
+cut visits, panic c2 n1 on_proof panic: sc-rd 1
+cut visits, panic c2 n1 one_block panic: sc-rd 1
+cut visits, panic c2 n1 tr_touch holes panic: sc-rd 1
+cut visits, panic c3 n1 edge holes panic: sc-rd 1
+cut visits, panic c3 n1 on_proof holes panic: sc-rd 1
+cut visits, panic c3 n1 on_proof panic: sc-rd 1
+cut visits, panic c3 n1 proof panic: sc-rd 1
+cut visits, panic c3 n1 slot_low panic: sc-rd 1
+cut visits, panic c4 n1 edge holes panic: sc-rd 1
+cut visits, panic c4 n1 heap_tr panic: sc-rd 1
+cut visits, panic c4 n1 low panic: sc-rd 1
+cut visits, panic c4 n1 one_block_on holes panic: sc-rd 1
+cut visits, panic c4 n1 slot panic: sc-rd 1
+cut visits, panic c4 n1 slot_low panic: sc-rd 1
+cut visits, panic c5 n1 edge panic: sc-rd 1
+cut visits, panic c5 n1 eq_before_slot holes panic: sc-rd 1
+cut visits, panic c5 n1 heap holes panic: sc-rd 1
+cut visits, panic c5 n1 on_proof holes panic: sc-rd 1
+cut visits, panic c5 n1 slot_mid holes panic: sc-rd 1
+cut visits, short c10 n1 edge err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c10 n1 edge holes err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c10 n1 eq_after_slot err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c10 n1 eq_before_slot err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c10 n1 eq_before_slot holes err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c10 n1 heap err: sc-rd 4, sc-gd 2, sc-smp 1, sc-er 3, sc-ret 3
+cut visits, short c10 n1 heap holes err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c10 n1 heap_tr err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c10 n1 heap_tr holes err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c10 n1 low err: sc-rd 1, sc-gd 1, sc-er 1, sc-ret 1
+cut visits, short c10 n1 on_proof err: sc-rd 4, sc-gd 3, sc-smp 2, sc-er 2, sc-ret 2
+cut visits, short c10 n1 on_proof holes err: sc-rd 1, sc-gd 1, sc-er 1, sc-ret 1
+cut visits, short c10 n1 one_block err: sc-rd 1, sc-gd 1, sc-er 1, sc-ret 1
+cut visits, short c10 n1 one_block_on err: sc-rd 2, sc-gd 1, sc-er 2, sc-ret 2
+cut visits, short c10 n1 proof err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c10 n1 proof holes err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c10 n1 slot err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c10 n1 slot holes err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c10 n1 stack err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c10 n1 stack holes err: sc-rd 2, sc-gd 2, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c10 n1 tr_touch err: sc-rd 5, sc-gd 2, sc-smp 2, sc-er 3, sc-ret 3
+cut visits, short c2 n1 eq_after_slot holes ok: sc-rd 4, sc-gd 1, sc-gd0 3, sc-smp 4, sc-ret 1
+cut visits, short c2 n1 heap holes err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c2 n1 heap holes ok: sc-rd 1, sc-gd0 1, sc-smp 1, sc-ret 1
+cut visits, short c2 n1 low holes ok: sc-rd 1, sc-gd0 1, sc-smp 1, sc-ret 1
+cut visits, short c2 n1 one_block_on holes err: sc-rd 2, sc-gd0 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c2 n1 slot holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, short c2 n1 stack err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c2 n1 tr_touch holes ok: sc-rd 5, sc-gd 2, sc-gd0 3, sc-smp 5, sc-ret 2
+cut visits, short c2 n1 tr_touch ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c3 n1 heap ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, short c3 n1 heap_tr holes err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c3 n1 one_block_on holes ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 2
+cut visits, short c3 n1 slot holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, short c3 n1 slot_low err: sc-rd 3, sc-gd 2, sc-smp 2, sc-er 1, sc-ret 1
+cut visits, short c3 n1 slot_low holes ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, short c3 n1 tr_touch holes err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c4 n1 eq_after_slot err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c4 n1 eq_after_slot ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, short c4 n1 eq_before_slot holes err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c4 n1 heap holes err: sc-rd 4, sc-gd 3, sc-smp 3, sc-er 1, sc-ret 1
+cut visits, short c4 n1 heap holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c4 n1 heap ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, short c4 n1 heap_tr err: sc-rd 3, sc-gd 2, sc-smp 2, sc-er 1, sc-ret 1
+cut visits, short c4 n1 on_proof holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c4 n1 one_block holes err: sc-rd 3, sc-gd 2, sc-smp 2, sc-er 1, sc-ret 1
+cut visits, short c4 n1 one_block_on holes err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c4 n1 slot holes err: sc-rd 3, sc-gd 2, sc-smp 2, sc-er 1, sc-ret 1
+cut visits, short c4 n1 slot_low holes err: sc-rd 3, sc-gd 1, sc-smp 1, sc-er 2, sc-ret 2
+cut visits, short c4 n1 tr_touch err: sc-rd 3, sc-gd 2, sc-smp 2, sc-er 1, sc-ret 1
+cut visits, short c5 n1 edge err: sc-rd 4, sc-gd 3, sc-smp 3, sc-er 1, sc-ret 1
+cut visits, short c5 n1 eq_after_slot err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c5 n1 heap_tr holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, short c5 n1 on_proof err: sc-rd 3, sc-gd 2, sc-smp 2, sc-er 1, sc-ret 1
+cut visits, short c5 n1 one_block_on holes err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c5 n1 slot holes err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c5 n1 slot ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, short c5 n1 slot_low err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c5 n1 slot_low holes err: sc-rd 3, sc-gd 2, sc-smp 2, sc-er 1, sc-ret 1
+cut visits, short c5 n1 slot_low ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, short c5 n1 tr_touch holes err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, two c2 n1 eq_after_slot holes ok: sc-rd 1, sc-gd0 1, sc-smp 1, sc-ret 1
+cut visits, two c2 n1 eq_before_slot holes ok: sc-rd 14, sc-gd0 14, sc-smp 14, sc-ret 5
+cut visits, two c2 n1 heap holes ok: sc-rd 3, sc-gd0 3, sc-smp 3, sc-ret 2
+cut visits, two c2 n1 heap ok: sc-rd 4, sc-gd0 4, sc-smp 4, sc-ret 1
+cut visits, two c2 n1 heap_tr holes ok: sc-rd 5, sc-gd0 5, sc-smp 5, sc-ret 3
+cut visits, two c2 n1 heap_tr ok: sc-rd 4, sc-gd0 4, sc-smp 4, sc-ret 1
+cut visits, two c2 n1 low holes ok: sc-rd 2, sc-gd0 2, sc-smp 2, sc-ret 1
+cut visits, two c2 n1 on_proof holes ok: sc-rd 2, sc-gd0 2, sc-smp 2, sc-ret 1
+cut visits, two c2 n1 on_proof ok: sc-rd 3, sc-gd0 3, sc-smp 3, sc-ret 1
+cut visits, two c2 n1 one_block holes ok: sc-rd 2, sc-gd0 2, sc-smp 2, sc-ret 1
+cut visits, two c2 n1 proof holes ok: sc-rd 5, sc-gd0 5, sc-smp 5, sc-ret 2
+cut visits, two c2 n1 slot holes ok: sc-rd 11, sc-gd0 11, sc-smp 11, sc-ret 4
+cut visits, two c2 n1 slot ok: sc-rd 3, sc-gd0 3, sc-smp 3, sc-ret 1
+cut visits, two c2 n1 slot_low ok: sc-rd 6, sc-gd0 6, sc-smp 6, sc-ret 2
+cut visits, two c2 n1 slot_mid holes ok: sc-rd 3, sc-gd0 3, sc-smp 3, sc-ret 1
+cut visits, two c2 n1 stack holes ok: sc-rd 5, sc-gd0 5, sc-smp 5, sc-ret 2
+cut visits, two c2 n1 stack ok: sc-rd 5, sc-gd0 5, sc-smp 5, sc-ret 2
+cut visits, two c2 n1 tr_touch holes ok: sc-rd 10, sc-gd0 10, sc-smp 10, sc-ret 3
+cut visits, two c2 n1 tr_touch ok: sc-rd 4, sc-gd0 4, sc-smp 4, sc-ret 1
+cut visits, zero c10 n0 heap holes ok: sc-ret 2
+cut visits, zero c10 n0 heap ok: sc-ret 1
+cut visits, zero c10 n0 low holes ok: sc-ret 1
+cut visits, zero c10 n0 slot ok: sc-ret 1
+cut visits, zero c10 n0 slot_low ok: sc-ret 1
+cut visits, zero c10 n0 slot_mid holes ok: sc-ret 1
+cut visits, zero c2 n0 edge ok: sc-ret 1
+cut visits, zero c2 n0 low ok: sc-ret 1
+cut visits, zero c2 n0 slot_mid holes ok: sc-ret 1
+cut visits, zero c3 n0 edge ok: sc-ret 1
+cut visits, zero c3 n0 heap holes ok: sc-ret 1
+cut visits, zero c3 n0 heap ok: sc-ret 2
+cut visits, zero c3 n0 low holes ok: sc-ret 1
+cut visits, zero c3 n0 low ok: sc-ret 1
+cut visits, zero c3 n0 one_block_on ok: sc-ret 1
+cut visits, zero c3 n0 slot_low holes ok: sc-ret 2
+cut visits, zero c3 n0 stack holes ok: sc-ret 1
+cut visits, zero c4 n0 on_proof holes ok: sc-ret 1
+cut visits, zero c4 n0 proof ok: sc-ret 1
+cut visits, zero c4 n0 slot_low holes ok: sc-ret 1
+cut visits, zero c5 n0 low ok: sc-ret 1
+rc=1

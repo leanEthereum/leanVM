@@ -354,7 +354,7 @@ theorem u1 (hTS : TrSpongeT) (V : Ent) (L : GenF.Verifier.Keccak.VerifyLayer.Lin
       base_keepT hO hB hK1 hret1_15 hret1_17 hsv1 rfl
     rcases hgg : StateT.run (Model.TM.grindCheck (3#64).toNat) t1 with _ | ⟨⟨⟩, tg⟩ <;> rw [hgg] at hret1_16
   -- a ground challenge: taken
-  · exact absurd hc_1 hret1_16.1
+  · exact absurd hc_1 (GrindCheckC.err_ne_ok hret1_16.1)
   · obtain ⟨-, hT1, hq1⟩ := hret1_16
     have hgc : (Model.TM.grindCheck (Model.grindingBitsRust (BitVec.ofNat 128 46))).run t1 = some ((), tg) := by
       rw [grindBits46]; exact hgg
@@ -371,7 +371,7 @@ theorem u1 (hTS : TrSpongeT) (V : Ent) (L : GenF.Verifier.Keccak.VerifyLayer.Lin
     · show _ = _ ∧ _ = _
       rw [sample_some hg]; exact ⟨he0, he1⟩
   -- no ground challenge: the sponge permuted
-  · exact absurd hc_1 hret1_16.1
+  · exact absurd hc_1 (GrindCheckC.err_ne_ok hret1_16.1)
   · obtain ⟨-, hT1, hq1⟩ := hret1_16
     have hgc : (Model.TM.grindCheck (Model.grindingBitsRust (BitVec.ofNat 128 46))).run t1 = some ((), tg) := by
       rw [grindBits46]; exact hgg

@@ -120,7 +120,7 @@ theorem head_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {need
     · omega
     · have hb := hbfs b (by simp)
       have hk' := hcan.block b (hlvS b (F.hsbs b hb).1 (F.hsbs b hb).2.1)
-      have := le_alignSize' (40 * cf)
+      have := le_alignSize (40 * cf)
       simp only [Hole.stop] at hk'
       omega
   have hR := And.intro h2 (And.intro h19 (And.intro h27 h25))
@@ -211,7 +211,7 @@ theorem head_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {need
     · simp only [Tactic.rf, Nat.mul_zero]; exact (BitVec.add_zero _).symm
     · exact Nat.pos_of_ne_zero hl0
     · exact .inr ⟨Nat.mul_pos (by decide) (Nat.pos_of_ne_zero hl0), _, rfl, hq.symm, rfl⟩
-    · have h1 := le_alignSize' (40 * f.terms.length)
+    · have h1 := le_alignSize (40 * f.terms.length)
       have h2 := hw.heapEnd_le
       rw [hq]
       exact Nat.lt_of_le_of_lt (Nat.le_trans (Nat.add_le_add_left h1 qn) hqt) (by omega)
