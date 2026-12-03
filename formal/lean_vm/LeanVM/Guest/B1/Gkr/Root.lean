@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Gkr.LayerTail
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.B1.Tables.Basic
 import LeanVM.Guest.KernelLit
+import LeanVM.Guest.B2C.KernelList
 
 /-!
 # The root-most layer
@@ -82,6 +83,99 @@ theorem rtFour_check : ∀ i < 12,
       true := by
   decide +kernel
 
+/-- The atom of `l` at position `n`, on the recursors, which the elaborator reduces in a step an entry. -/
+noncomputable def atOf (l : List (ℕ × Atom)) (n : ℕ) : Option Atom :=
+  List.rec (motive := fun _ ↦ Option Atom) none (fun p _ r ↦ Bool.rec r (some p.2) (Nat.beq p.1 n)) l
+
+theorem mem_of_atOf : ∀ {l : List (ℕ × Atom)} {n : ℕ} {a : Atom}, atOf l n = some a → (n, a) ∈ l
+  | [], _, _, h => nomatch h
+  | (k, b) :: l, n, a, h => by
+    change Bool.rec (motive := fun _ ↦ Option Atom) (atOf l n) (some b) (Nat.beq k n) = some a at h
+    cases hk : Nat.beq k n
+    · rw [hk] at h
+      exact List.mem_cons_of_mem _ (mem_of_atOf h)
+    · rw [hk] at h
+      have h' : some b = some a := h
+      cases h'
+      rw [Nat.eq_of_beq_eq_true hk]
+      exact List.mem_cons_self
+
+/-- The single atoms the proofs read off `rtTwo`, by their position in it. -/
+noncomputable def rtTwoAts : List (ℕ × Atom) :=
+  [(16, .keccak (chRate 288 0 ++ lyCap 46) (lyOuts 304) false false),
+   (25, .mul (.n 325) (.n 320) (.n 324)),
+   (26, .const (.n 326) (word 0 0)),
+   (27, .mul (.n 327) (.n 46) (.n 326)),
+   (28, .add (.n 328) (.n 325) (.n 327)),
+   (29, .mul (.n 329) (.n 299) (.n 303)),
+   (30, .mul (.n 330) (.n 46) (.n 328)),
+   (31, .add (.n 331) (.n 329) (.n 330)),
+   (32, .mul (.n 332) (.n 291) (.n 295)),
+   (33, .mul (.n 333) (.n 46) (.n 331)),
+   (34, .add (.n 334) (.n 332) (.n 333)),
+   (35, .assertEq (.n 62) (.n 334)),
+   (36, .keccak ([.n 318, .n 319, .n 322, .n 323, .n 42, .n 43, .n 44, .n 45] ++ lyCap 304) (lyOuts 335) false false),
+   (37, .load (.n 335) (.n 22) 40),
+   (38, .const (.n 348) (word 0 0)),
+   (45, .const (.n 349) (word 256 0)),
+   (46, .mul (.n 350) (.n 5) (.n 349)),
+   (47, .load (.n 350) (.n 139) 5),
+   (60, .const (.n 360) (word 128 0)),
+   (61, .load (.n 360) (.n 139) 9)]
+
+/-- Each atom of `rtTwoAts` is `rtTwo`'s at its position. -/
+private theorem rtTwoAts_ok :
+    B2C.allR (fun p ↦ stmtsEqb [.atom p.2] ((B2C.dropR rtTwo p.1).take 1)) rtTwoAts = true := by
+  decide +kernel
+
+/-- An atom of `rtTwoAts` is `rtTwo`'s at its position. -/
+theorem rtTwoAts_at {n : ℕ} {a : Atom} (h : atOf rtTwoAts n = some a) :
+    stmtsEqb [.atom a] ((rtTwo.drop n).take 1) = true := by
+  rw [← B2C.dropR_eq]
+  exact List.all_eq_true.mp ((B2C.allR_eq _ _).symm.trans rtTwoAts_ok) _ (mem_of_atOf h)
+
+/-- The single atoms the proofs read off `rtFour`, by their position in it. -/
+noncomputable def rtFourAts : List (ℕ × Atom) :=
+  [(16, .keccak (chRate 142 0 ++ lyCap 46) (lyOuts 158) false false),
+   (33, .keccak (chRate 142 1 ++ lyCap 158) (lyOuts 187) false false),
+   (50, .mul (.n 216) (.n 203) (.n 207)),
+   (51, .mul (.n 217) (.n 216) (.n 211)),
+   (52, .mul (.n 218) (.n 217) (.n 215)),
+   (53, .const (.n 219) (word 0 0)),
+   (54, .mul (.n 220) (.n 46) (.n 219)),
+   (55, .add (.n 221) (.n 218) (.n 220)),
+   (56, .mul (.n 222) (.n 174) (.n 178)),
+   (57, .mul (.n 223) (.n 222) (.n 182)),
+   (58, .mul (.n 224) (.n 223) (.n 186)),
+   (59, .mul (.n 225) (.n 46) (.n 221)),
+   (60, .add (.n 226) (.n 224) (.n 225)),
+   (61, .mul (.n 227) (.n 145) (.n 149)),
+   (62, .mul (.n 228) (.n 227) (.n 153)),
+   (63, .mul (.n 229) (.n 228) (.n 157)),
+   (64, .mul (.n 230) (.n 46) (.n 226)),
+   (65, .add (.n 231) (.n 229) (.n 230)),
+   (66, .assertEq (.n 62) (.n 231)),
+   (67, .keccak (chRate 142 2 ++ lyCap 187) (lyOuts 232) false false),
+   (68, .keccak ([.n 42, .n 42, .n 42, .n 42, .n 42, .n 43, .n 44, .n 45] ++ lyCap 232) (lyOuts 245) false false),
+   (69, .load (.n 232) (.n 22) 40),
+   (70, .load (.n 245) (.n 22) 41),
+   (76, .const (.n 258) (word 16384 0)),
+   (77, .mul (.n 259) (.n 5) (.n 258)),
+   (78, .load (.n 259) (.n 139) 5),
+   (109, .const (.n 287) (word 128 0)),
+   (110, .load (.n 287) (.n 139) 9)]
+
+/-- Each atom of `rtFourAts` is `rtFour`'s at its position. -/
+private theorem rtFourAts_ok :
+    B2C.allR (fun p ↦ stmtsEqb [.atom p.2] ((B2C.dropR rtFour p.1).take 1)) rtFourAts = true := by
+  decide +kernel
+
+/-- An atom of `rtFourAts` is `rtFour`'s at its position. -/
+theorem rtFourAts_at {n : ℕ} {a : Atom} (h : atOf rtFourAts n = some a) :
+    stmtsEqb [.atom a] ((rtFour.drop n).take 1) = true := by
+  rw [← B2C.dropR_eq]
+  exact List.all_eq_true.mp ((B2C.allR_eq _ _).symm.trans rtFourAts_ok) _ (mem_of_atOf h)
+
 /-- Absorbing at a full queue: one permutation, then the scalars waiting. -/
 theorem tb_absorbAll_full' (s : Fs) (hs : s.pend.length = 4) (xs : List E) (h1 : 0 < xs.length)
     (h4 : xs.length ≤ 4) (t : ℕ) : s.absorbAll xs t = ⟨capOf s.perm, xs.map (·, t)⟩ := by
@@ -124,7 +218,8 @@ theorem rt_two (h : Stmt.HoldsList C rd σ rtTwo True kret)
       GkSlot rd (σ (.n 16)) 1 s' (σ (.n 5) * gen ^ 2 * gen ^ xs.length) st'
         (σ (.n 22) * gen ^ 40) (gen ^ 7) := by
   have hnr := rtTwo_noRet
-  have a := fun n a heq => tb_holds_atom (C := C) (rd := rd) (σ := σ) (kret := kret) hnr h n a heq
+  have a : ∀ n (x : Atom), atOf rtTwoAts n = some x → x.Holds rd σ :=
+    fun n x hx ↦ tb_holds_atom hnr h n x (rtTwoAts_at hx)
   have EV : ∀ i < 6, _ := fun i hi => ch_ev (tb_holds_slice hnr h (rtPos i) (chT (.n 5) 2 288 i)
     (rtTwo_check i hi))
   have hp : ∀ i < 6, FsPackOk σ (.n (chB 288 i)) (chB 288 i + 1) dsObserve :=
@@ -143,11 +238,11 @@ theorem rt_two (h : Stmt.HoldsList C rd σ rtTwo True kret)
   have q4 : σ (.n 320) = w4 := cp 4 (by omega)
   have q5 : σ (.n 324) = w5 := cp 5 (by omega)
   -- the sponge: four children, a permutation, two waiting, `y`'s permutation
-  have k1 := a 16 (.keccak (chRate 288 0 ++ lyCap 46) (lyOuts 304) false false) (by decide +kernel)
+  have k1 := a 16 (.keccak (chRate 288 0 ++ lyCap 46) (lyOuts 304) false false) rfl
   obtain ⟨-, B0⟩ := ch_perm_block (fun i hi => hp (4 * 0 + i) (by omega)) k1
   rw [hcap] at B0
   have k2 := a 36 (.keccak ([.n 318, .n 319, .n 322, .n 323, .n 42, .n 43, .n 44, .n 45] ++
-    lyCap 304) (lyOuts 335) false false) (by decide +kernel)
+    lyCap 304) (lyOuts 335) false false) rfl
   obtain ⟨P2, B2⟩ := ly_keccak k2
   have hr2 : (([.n 318, .n 319, .n 322, .n 323, .n 42, .n 43, .n 44, .n 45] ++ lyCap 304 :
       List V).map σ) = rateOf [(w4, dsObserve), (w5, dsObserve)] ++ (lyCap 304).map σ := by
@@ -163,17 +258,17 @@ theorem rt_two (h : Stmt.HoldsList C rd σ rtTwo True kret)
     | [v0, v1, v2], _ => exact ⟨v0, v1, v2, rfl⟩
   have hcheck : polyEval st.values s.squeeze.1 =
       polyEval [prodE [w0, w1], prodE [w2, w3], prodE [w4, w5]] s.squeeze.1 := by
-    have m328 := a 25 (.mul (.n 325) (.n 320) (.n 324)) (by decide +kernel)
-    have c329 := a 26 (.const (.n 326) (word 0 0)) (by decide +kernel)
-    have m330 := a 27 (.mul (.n 327) (.n 46) (.n 326)) (by decide +kernel)
-    have a331 := a 28 (.add (.n 328) (.n 325) (.n 327)) (by decide +kernel)
-    have m332 := a 29 (.mul (.n 329) (.n 299) (.n 303)) (by decide +kernel)
-    have m333 := a 30 (.mul (.n 330) (.n 46) (.n 328)) (by decide +kernel)
-    have a334 := a 31 (.add (.n 331) (.n 329) (.n 330)) (by decide +kernel)
-    have m335 := a 32 (.mul (.n 332) (.n 291) (.n 295)) (by decide +kernel)
-    have m336 := a 33 (.mul (.n 333) (.n 46) (.n 331)) (by decide +kernel)
-    have a337 := a 34 (.add (.n 334) (.n 332) (.n 333)) (by decide +kernel)
-    have q := a 35 (.assertEq (.n 62) (.n 334)) (by decide +kernel)
+    have m328 := a 25 (.mul (.n 325) (.n 320) (.n 324)) rfl
+    have c329 := a 26 (.const (.n 326) (word 0 0)) rfl
+    have m330 := a 27 (.mul (.n 327) (.n 46) (.n 326)) rfl
+    have a331 := a 28 (.add (.n 328) (.n 325) (.n 327)) rfl
+    have m332 := a 29 (.mul (.n 329) (.n 299) (.n 303)) rfl
+    have m333 := a 30 (.mul (.n 330) (.n 46) (.n 328)) rfl
+    have a334 := a 31 (.add (.n 331) (.n 329) (.n 330)) rfl
+    have m335 := a 32 (.mul (.n 332) (.n 291) (.n 295)) rfl
+    have m336 := a 33 (.mul (.n 333) (.n 46) (.n 331)) rfl
+    have a337 := a 34 (.add (.n 334) (.n 332) (.n 333)) rfl
+    have q := a 35 (.assertEq (.n 62) (.n 334)) rfl
     simp only [Atom.Holds, word_zero] at m328 c329 m330 a331 m332 m333 a334 m335 m336 a337 q
     have q' := e_add_eq_zero_iff.mp q
     rw [h63, a337, m336, a334, m333, a331, m330, c329, m328, m332, m335, q0, q1, q2, q3, q4, q5,
@@ -228,12 +323,12 @@ theorem rt_two (h : Stmt.HoldsList C rd σ rtTwo True kret)
     Stmt.atom (.load (.n (343 + k)) (.n 139) k)) (by decide +kernel)
   rw [tb_holdsList_mapAtoms] at hcs
   simp only [Atom.Holds] at hcs
-  have l351 := a 37 (.load (.n 335) (.n 22) 40) (by decide +kernel)
-  have c353 := a 45 (.const (.n 349) (word 256 0)) (by decide +kernel)
-  have m354 := a 46 (.mul (.n 350) (.n 5) (.n 349)) (by decide +kernel)
-  have l354 := a 47 (.load (.n 350) (.n 139) 5) (by decide +kernel)
-  have c364 := a 60 (.const (.n 360) (word 128 0)) (by decide +kernel)
-  have l364 := a 61 (.load (.n 360) (.n 139) 9) (by decide +kernel)
+  have l351 := a 37 (.load (.n 335) (.n 22) 40) rfl
+  have c353 := a 45 (.const (.n 349) (word 256 0)) rfl
+  have m354 := a 46 (.mul (.n 350) (.n 5) (.n 349)) rfl
+  have l354 := a 47 (.load (.n 350) (.n 139) 5) rfl
+  have c364 := a 60 (.const (.n 360) (word 128 0)) rfl
+  have l364 := a 61 (.load (.n 360) (.n 139) 9) rfl
   simp only [Atom.Holds] at l351 c353 m354 l354 c364 l364
   rw [tb_word_128] at c364
   rw [show (256 : ℕ) = 2 ^ 8 by norm_num, word_two_pow (by norm_num)] at c353
@@ -288,7 +383,8 @@ theorem rt_four (h : Stmt.HoldsList C rd σ rtFour True kret)
       GkSlot rd (σ (.n 16)) 2 s' (σ (.n 5) * gen ^ 2 * gen ^ xs.length) st'
         (σ (.n 22) * gen ^ 40) (gen ^ 7) := by
   have hnr := rtFour_noRet
-  have a := fun n a heq => tb_holds_atom (C := C) (rd := rd) (σ := σ) (kret := kret) hnr h n a heq
+  have a : ∀ n (x : Atom), atOf rtFourAts n = some x → x.Holds rd σ :=
+    fun n x hx ↦ tb_holds_atom hnr h n x (rtFourAts_at hx)
   have EV : ∀ i < 12, _ := fun i hi => ch_ev (tb_holds_slice hnr h (rtPos i) (chT (.n 5) 2 142 i)
     (rtFour_check i hi))
   have hp : ∀ i < 12, FsPackOk σ (.n (chB 142 i)) (chB 142 i + 1) dsObserve :=
@@ -296,12 +392,12 @@ theorem rt_four (h : Stmt.HoldsList C rd σ rtFour True kret)
   have cp : ∀ i < 12, σ (.n (chB 142 i + 3)) = σ (.n (chB 142 i)) := fun i hi => (EV i hi).2.2
   set W := chWords σ 142 with hW
   -- the sponge: three blocks of four children, then `y`'s two permutations
-  have k1 := a 16 (.keccak (chRate 142 0 ++ lyCap 46) (lyOuts 158) false false) (by decide +kernel)
+  have k1 := a 16 (.keccak (chRate 142 0 ++ lyCap 46) (lyOuts 158) false false) rfl
   obtain ⟨-, B0⟩ := ch_perm_block (fun i hi => hp (4 * 0 + i) (by omega)) k1
   rw [hcap] at B0
-  have k2 := a 33 (.keccak (chRate 142 1 ++ lyCap 158) (lyOuts 187) false false) (by decide +kernel)
+  have k2 := a 33 (.keccak (chRate 142 1 ++ lyCap 158) (lyOuts 187) false false) rfl
   obtain ⟨-, B1⟩ := ch_perm_block (fun i hi => hp (4 * 1 + i) (by omega)) k2
-  have k3 := a 67 (.keccak (chRate 142 2 ++ lyCap 187) (lyOuts 232) false false) (by decide +kernel)
+  have k3 := a 67 (.keccak (chRate 142 2 ++ lyCap 187) (lyOuts 232) false false) rfl
   obtain ⟨P2, B2⟩ := ch_perm_block (fun i hi => hp (4 * 2 + i) (by omega)) k3
   set sp : Fs := ((s.squeeze.2.absorbAll (W 0) dsObserve).absorbAll (W 1) dsObserve).absorbAll
     (W 2) dsObserve with hsp
@@ -316,7 +412,7 @@ theorem rt_four (h : Stmt.HoldsList C rd σ rtFour True kret)
       tb_absorbAll_full _ (by simp [chWords_length]) _ (chWords_length σ 142 2), ← B1]
   rw [← hA] at P2 B2
   have k4 := a 68 (.keccak ([.n 42, .n 42, .n 42, .n 42, .n 42, .n 43, .n 44, .n 45] ++
-    lyCap 232) (lyOuts 245) false false) (by decide +kernel)
+    lyCap 232) (lyOuts 245) false false) rfl
   obtain ⟨P3, B3⟩ := ly_keccak k4
   rw [ly_zero_rate z42 z43 z44 z45, B2] at P3 B3
   have hsq1 : (sp.squeezeN 2).1 = [σ (.n 232), σ (.n 245)] := by
@@ -333,23 +429,23 @@ theorem rt_four (h : Stmt.HoldsList C rd σ rtFour True kret)
     | [v0, v1, v2], _ => exact ⟨v0, v1, v2, rfl⟩
   have hcheck : polyEval st.values s.squeeze.1 =
       polyEval [prodE (W 0), prodE (W 1), prodE (W 2)] s.squeeze.1 := by
-    have m219 := a 50 (.mul (.n 216) (.n 203) (.n 207)) (by decide +kernel)
-    have m220 := a 51 (.mul (.n 217) (.n 216) (.n 211)) (by decide +kernel)
-    have m221 := a 52 (.mul (.n 218) (.n 217) (.n 215)) (by decide +kernel)
-    have c222 := a 53 (.const (.n 219) (word 0 0)) (by decide +kernel)
-    have m223 := a 54 (.mul (.n 220) (.n 46) (.n 219)) (by decide +kernel)
-    have a224 := a 55 (.add (.n 221) (.n 218) (.n 220)) (by decide +kernel)
-    have m225 := a 56 (.mul (.n 222) (.n 174) (.n 178)) (by decide +kernel)
-    have m226 := a 57 (.mul (.n 223) (.n 222) (.n 182)) (by decide +kernel)
-    have m227 := a 58 (.mul (.n 224) (.n 223) (.n 186)) (by decide +kernel)
-    have m228 := a 59 (.mul (.n 225) (.n 46) (.n 221)) (by decide +kernel)
-    have a229 := a 60 (.add (.n 226) (.n 224) (.n 225)) (by decide +kernel)
-    have m230 := a 61 (.mul (.n 227) (.n 145) (.n 149)) (by decide +kernel)
-    have m231 := a 62 (.mul (.n 228) (.n 227) (.n 153)) (by decide +kernel)
-    have m232 := a 63 (.mul (.n 229) (.n 228) (.n 157)) (by decide +kernel)
-    have m233 := a 64 (.mul (.n 230) (.n 46) (.n 226)) (by decide +kernel)
-    have a234 := a 65 (.add (.n 231) (.n 229) (.n 230)) (by decide +kernel)
-    have q := a 66 (.assertEq (.n 62) (.n 231)) (by decide +kernel)
+    have m219 := a 50 (.mul (.n 216) (.n 203) (.n 207)) rfl
+    have m220 := a 51 (.mul (.n 217) (.n 216) (.n 211)) rfl
+    have m221 := a 52 (.mul (.n 218) (.n 217) (.n 215)) rfl
+    have c222 := a 53 (.const (.n 219) (word 0 0)) rfl
+    have m223 := a 54 (.mul (.n 220) (.n 46) (.n 219)) rfl
+    have a224 := a 55 (.add (.n 221) (.n 218) (.n 220)) rfl
+    have m225 := a 56 (.mul (.n 222) (.n 174) (.n 178)) rfl
+    have m226 := a 57 (.mul (.n 223) (.n 222) (.n 182)) rfl
+    have m227 := a 58 (.mul (.n 224) (.n 223) (.n 186)) rfl
+    have m228 := a 59 (.mul (.n 225) (.n 46) (.n 221)) rfl
+    have a229 := a 60 (.add (.n 226) (.n 224) (.n 225)) rfl
+    have m230 := a 61 (.mul (.n 227) (.n 145) (.n 149)) rfl
+    have m231 := a 62 (.mul (.n 228) (.n 227) (.n 153)) rfl
+    have m232 := a 63 (.mul (.n 229) (.n 228) (.n 157)) rfl
+    have m233 := a 64 (.mul (.n 230) (.n 46) (.n 226)) rfl
+    have a234 := a 65 (.add (.n 231) (.n 229) (.n 230)) rfl
+    have q := a 66 (.assertEq (.n 62) (.n 231)) rfl
     simp only [Atom.Holds, word_zero] at m219 m220 m221 c222 m223 a224 m225 m226 m227 m228
     simp only [Atom.Holds] at a229 m230 m231 m232 m233 a234 q
     have q' := e_add_eq_zero_iff.mp q
@@ -388,13 +484,13 @@ theorem rt_four (h : Stmt.HoldsList C rd σ rtFour True kret)
     Stmt.atom (.load (.n (253 + k)) (.n 139) k)) (by decide +kernel)
   rw [tb_holdsList_mapAtoms] at hcs
   simp only [Atom.Holds] at hcs
-  have l246 := a 69 (.load (.n 232) (.n 22) 40) (by decide +kernel)
-  have l260 := a 70 (.load (.n 245) (.n 22) 41) (by decide +kernel)
-  have c261 := a 76 (.const (.n 258) (word 16384 0)) (by decide +kernel)
-  have m262 := a 77 (.mul (.n 259) (.n 5) (.n 258)) (by decide +kernel)
-  have l262 := a 78 (.load (.n 259) (.n 139) 5) (by decide +kernel)
-  have c290 := a 109 (.const (.n 287) (word 128 0)) (by decide +kernel)
-  have l290 := a 110 (.load (.n 287) (.n 139) 9) (by decide +kernel)
+  have l246 := a 69 (.load (.n 232) (.n 22) 40) rfl
+  have l260 := a 70 (.load (.n 245) (.n 22) 41) rfl
+  have c261 := a 76 (.const (.n 258) (word 16384 0)) rfl
+  have m262 := a 77 (.mul (.n 259) (.n 5) (.n 258)) rfl
+  have l262 := a 78 (.load (.n 259) (.n 139) 5) rfl
+  have c290 := a 109 (.const (.n 287) (word 128 0)) rfl
+  have l290 := a 110 (.load (.n 287) (.n 139) 9) rfl
   simp only [Atom.Holds] at l246 l260 c261 m262 l262 c290 l290
   rw [tb_word_128] at c290
   rw [show (16384 : ℕ) = 2 ^ 14 by norm_num, word_two_pow (by norm_num)] at c261
