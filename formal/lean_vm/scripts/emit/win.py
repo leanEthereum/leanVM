@@ -22,11 +22,14 @@ import sharek as S
 # the selectors' bitset (`emitQ`'s `sels`) is a literal of tens of thousands of digits
 sys.set_int_max_str_digits(0)
 
-# a window closes at the first top-level statement boundary past this many instructions
+# a window closes at the first top-level statement boundary past this many instructions, or before a statement that
+# would take it past `WIN_MAX`
 WIN = 3000
+WIN_MAX = 6000
 # the code's chunks' size (`Compiled.chunkSize`)
 CHUNK = 2048
-PER_MODULE = 6000
+# a module checks its windows one after another, so its memory is its largest window's
+PER_MODULE = 12000
 # the functions longer than `packs.MAX_FN` that are checked by windows
 WINDOWED = ('sp_wots', 'main_loop2')
 
@@ -130,13 +133,22 @@ def snapshots(prog, k):
     c = D['comp'][k]
     X = prog.ctx(k)
     sites, fp0 = G.choices(prog, k)
+    # each top-level statement's end offset, from a first run
+    em = E.Emitter(X, c['locs'], D['fs'][k], len(params))
+    st = em.init(sites, fp0)
+    ends = []
+    for j, s in enumerate(body):
+        em.last = j + 1 == len(body)
+        em.emit_s(s, st)
+        ends.append(st.pc)
     em = E.Emitter(X, c['locs'], D['fs'][k], len(params))
     st = em.init(sites, fp0)
     n = len(sites)
     bounds = [(0, 0, None, 0, 0, 0)]
     for j, s in enumerate(body):
-        # past a statement that does not branch, where the completeness companion's base is the state (`WinEqC`)
-        if j > 0 and st.pc - bounds[-1][1] >= WIN and body[j - 1][0] not in ('ite', 'match'):
+        # past any statement: a window's equation compares completeness's companion under `CS.norm` (`WinEqC`)
+        cur = st.pc - bounds[-1][1]
+        if j > 0 and (cur >= WIN or (cur > 0 and ends[j] - bounds[-1][1] > WIN_MAX)):
             bounds.append((j, st.pc, state(st), n - len(st.sites), len(st.out), len(st.tbl)))
         em.last = j + 1 == len(body)
         em.emit_s(s, st)
@@ -153,9 +165,9 @@ def snapshots(prog, k):
 
 
 def counts(prog, k, at, acs=None):
-    """The completeness companion's counts (`CplK.C6`, in `Opcode`'s order) past the top-level statements before each
-    statement offset in `at`: the sum of each statement's paths' most counts (`cplk.Chk.cnt_s`), the arms counted
-    separately (`acs`) apart."""
+    """The completeness companion's counts (`CplK.C6`, in `Opcode`'s order) and `pend` past the top-level statements
+    before each statement offset in `at`: the sum of each statement's paths' most counts (`cplk.Chk.cnt_s`), the arms
+    counted separately (`acs`) apart, and the `pend` the last of them leaves (`cplk.Chk.pend`)."""
     D = prog.D
     if not hasattr(prog, '_plumbs'):
         prog._plumbs = K.plumbs()
@@ -165,12 +177,21 @@ def counts(prog, k, at, acs=None):
     em = K.Chk(prog.ctx(k), c['locs'], D['fs'][k], len(params))
     em.setup(prog, k, prog._plumbs[k], body, acs)
     st = em.init(sites, fp0)
+    top = {id(x): j for j, x in enumerate(body)}
+    pends = [0] * (len(body) + 1)
+    emit_s = em.emit_s
+
+    def emit_top(x, st):
+        emit_s(x, st)
+        if id(x) in top:
+            pends[top[id(x)] + 1] = em.pend
+    em.emit_s = emit_top
     em.emit_l(body, st)
     _, _, sp = em.spans[id(body)]
     pre = [[0] * 6]
     for x, (p, q) in zip(body, sp):
         pre.append(K._add(pre[-1], em.cnt_s(x, p, q, st.out)))
-    return [pre[a] for a in at]
+    return [(pre[a], pends[a]) for a in at]
 
 
 def sels(body, acc=0):
@@ -242,7 +263,7 @@ def texts(P, k, header, guest, sig_imports, site):
           '    sels := nat_hex%% "%x", nx := %s }\n\n'
           % (P.j[k], sels(P.prog.D['core'][k][1]), lst(map(str, next_cells(P.prog, k)))))
     d += ''.join('/-- `%s`: the completeness counts at window %d. -/\n' % (k, i) +
-                 'def emitK%d : Emit.CplK.C6 := ⟨%s⟩\n\n' % (i, ', '.join(map(str, ks[i]))) for i in range(len(ws)))
+                 'def emitK%d : Emit.CplK.C6 := ⟨%s⟩\n\n' % (i, ', '.join(map(str, ks[i][0]))) for i in range(len(ws)))
     d += ('/-- `%s`: the named values at the entry. -/\n' % k +
           'noncomputable def emitN0 : ℕ := Emit.CplK.addN emitQ 0 core.params\n\n')
     d += ''.join('/-- `%s`: the named values at window %d. -/\n' % (k, i) +
@@ -295,10 +316,11 @@ def texts(P, k, header, guest, sig_imports, site):
             '/-- `%s`: its window %d, statements %d to %d, offsets %d to %d. -/\n'
             % (k, i, ws[i][0], ws[i + 1][0], ws[i][1], ws[i + 1][1]) +
             ('theorem emit_w%d : Emit.WinEqCS emitCtx (%s) emitChoices.fs core.params.length emitQ emitSQ\n'
-             '    (Emit.seg core.body %d %d) %s emitK%d emitN%d emitS%d emitSitesC%d\n    (List.flatten %s)\n'
-             '    emitL%d emitK%d emitN%d emitS%d emitW%d emitT%d := by\n  unfold Emit.WinEqCS\n'
+             '    (Emit.seg core.body %d %d) %s emitK%d emitN%d %d emitS%d emitSitesC%d\n    (List.flatten %s)\n'
+             '    emitL%d emitK%d emitN%d %d emitS%d emitW%d emitT%d := by\n  unfold Emit.WinEqCS\n'
              '  rw [← Emit.walkPH.kc_eq, ← Emit.CplK.hooks.kc_eq, ← Emit.ShareK.hooks.kc_eq]\n  kernel_rfl\n\n'
-             % (i, cl, ws[i][0], ws[i + 1][0], st(i), i, i, i, i, rest(i), i + 1, i + 1, i + 1, i + 1, i, i)) +
+             % (i, cl, ws[i][0], ws[i + 1][0], st(i), i, i, ks[i][1], i, i, rest(i), i + 1, i + 1, i + 1,
+                ks[i + 1][1], i + 1, i, i)) +
             '/-- `%s`: window %d\'s output is the code, its table obligations hold. -/\n' % (k, i) +
             'theorem emit_c%d : (Emit.lockstepK emitCtx (Bridge.slice code.chunks %s %s) (Emit.revK emitW%d []) &&\n'
             '    Emit.tblOkK emitCtx Data.jtTrie emitT%d && Bridge.sliceOk code.chunks %s %s) = true := by\n'
@@ -318,12 +340,12 @@ def texts(P, k, header, guest, sig_imports, site):
         'emitT%d' % i if i < len(ws) - 1 else '[]')) for i, (a, c, *_) in enumerate(ws) if i > 0]
     loc_ok = ('/-- `%s`: the values\' cells\' trie holds its choices\' cells. -/\n' % k +
               'theorem emitLocT_ok : Emit.locOk emitLocT emitChoices.locs = true := by\n  decide +kernel\n\n')
-    wl = lst('((%s, emitK%d, emitN%d), emitS%d)' % (e, i, i, i) for i, e in ents)
+    wl = lst('((%s, emitK%d, emitN%d, %d), emitS%d)' % (e, i, i, ks[i][1], i) for i, e in ents)
     win = (loc_ok +
            "/-- `%s`: its completeness data given is `qOf`'s. -/\n" % k +
            'theorem emitQ_eq : emitQ =\n'
            '    Emit.CplK.qOf core emitChoices plumb emitSelfs (listElementOrDefault Data.cplArms %d []) := by\n'
-           '  unfold Emit.CplK.qOf\n  rw [← Emit.selsLK_eq]\n  kernel_rfl\n\n' % P.j[k] +
+           '  unfold Emit.CplK.qOf\n  rw [← Emit.selsLK_eq, ← Emit.nextCellsK_eq]\n  kernel_rfl\n\n' % P.j[k] +
            '/-- `%s`: its code is the emitted code, and completeness\'s and sharing\'s checks pass, from its '
            'windows. -/\n' % k +
            'theorem emit_cplLS : Emit.emitOkK2CLS emitCtx Data.jtTrie core emitChoices code.code true\n'
