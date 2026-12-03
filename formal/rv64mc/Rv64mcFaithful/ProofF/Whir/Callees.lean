@@ -28,7 +28,7 @@
     `Closure1C`
 -/
 
-import Rv64mcFaithful.ProofF.Whir.StackedOpening.Pending
+import Rv64mcFaithful.ProofF.Shared.Contracts.Multilinear
 import Rv64mcFaithful.ProofF.Shared.Contracts.Runtime
 import Rv64mcFaithful.ProofF.Shared.Repr.Transcript
 import Rv64mc.CoreH.Contract
@@ -38,7 +38,7 @@ namespace Rv64mc.ProofF.Whir
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff LeanVM.Parameters Rv64mc.ProofF.Shared
 open Rv64mc.ProofF.Shared.Contracts (ESliceH)
-open Rv64mc.ProofF.Whir.Pending (KeptH StackWeightAtH eqAboveP)
+open Rv64mc.ProofF.Shared.Contracts (eqAboveP)
 
 /-! ## `novel_eval` -/
 
@@ -132,7 +132,7 @@ def gluedP (g : Model.GluedWeightRust) (x : List E) : Nat :=
 apart from the weight and from a nonempty `x`. -/
 def GluedEvalPre (env : EnvH) (g : Model.GluedWeightRust) (x : List E) (live : List Hole) (_τ : Nat)
     (regs : Reg → Word) (m : MachineState) : Prop :=
-  Pending.SlotH live [] (regs .x2) (regs .x10) GenF.Layouts.ResultE.byteSize ∧
+  SlotH live [] (regs .x2) (regs .x10) GenF.Layouts.ResultE.byteSize ∧
     (regs .x11).toNat % 8 = 0 ∧ ReadOk env (regs .x2) (regs .x11) GenF.Layouts.GluedWeight.byteSize ∧
     KeptH env live [] (regs .x2) (regs .x11) GenF.Layouts.GluedWeight.byteSize ∧
     (∃ gb, GluedWeightAtH m (regs .x11) g gb ∧ ∀ b ∈ gb, b ∈ live ∧ InHeapB env b) ∧
@@ -152,12 +152,12 @@ def GluedEvalC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
     (fun _ _ regs _ _ m' => match g.evaluate x with
       | some v => ResultEAtH m' (regs .x10) (some v)
       | none => ResultEAtH m' (regs .x10) none ∧ ¬ gluedFail g x)
-    (Pending.SlotOut GenF.Layouts.ResultE.byteSize) (fun _ _ => gluedP g x) (fun _ _ _ _ => gluedFail g x)
+    (SlotOut GenF.Layouts.ResultE.byteSize) (fun _ _ => gluedP g x) (fun _ _ _ _ => gluedFail g x)
 
 /-! ## `verify_stacked_opening`'s closure 1, `evaluate_basis` -/
 
 /-- **The `n` claims `cs` from `ptr`** (`&[(StackWeight, E)]`), owning `bs`: claim `k`'s weight at `ptr + 80 k`
-owning the `k`-th group of `bs` (`Pending.StackWeightAtH`, F's), its value at `+ 64`; the end below `2^64`. -/
+owning the `k`-th group of `bs` (`StackWeightAtH`, F's), its value at `+ 64`; the end below `2^64`. -/
 def StackClaimsSliceH (M : MachineState) (ptr : Word) (cs : List (Model.StackWeightRust × E)) (bs : List Hole) :
     Prop :=
   ptr.toNat + GenF.Layouts.StackClaim.byteSize * cs.length < 2 ^ 64 ∧

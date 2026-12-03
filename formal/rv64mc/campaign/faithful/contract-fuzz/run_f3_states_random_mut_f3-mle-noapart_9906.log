@@ -1,0 +1,22 @@
+so: 300 states, Pre held at 237
+pow: 300 states, Pre held at 270
+eqa: 300 states, Pre held at 201
+eqk: 300 states, Pre held at 223
+mle random 80 {10: '0xbfff0280', 11: '0xbfff0280', 12: '0x10', 13: '0x20004158', 14: '0x4'}: Pre holds; ret; UNSOUND: table or point changed
+mle random 95 {10: '0x20004198', 11: '0x20004168', 12: '0x10', 13: '0x20008100', 14: '0x4'}: Pre holds; ret; UNSOUND: table or point changed
+mle random 112 {10: '0xbfff0148', 11: '0xbfff0148', 12: '0x1', 13: '0xbfff0270', 14: '0x2'}: Pre holds; ret; UNSOUND: table or point changed
+mle random 115 {10: '0x20004198', 11: '0x20004160', 12: '0x4', 13: '0x20008148', 14: '0x2'}: Pre holds; ret; UNSOUND: table or point changed
+mle random 124 {10: '0x200041a0', 11: '0x200040a0', 12: '0x20', 13: '0xbfff02a8', 14: '0x5'}: Pre holds; ret; UNSOUND: table or point changed
+mle random 125 {10: '0xbfff0160', 11: '0xbfff0110', 12: '0x6', 13: '0xbfff02c0', 14: '0x2'}: Pre holds; ret; UNSOUND: table or point changed
+mle random 132 {10: '0xbfff0190', 11: '0xbfff0140', 12: '0x8', 13: '0x200081b0', 14: '0x3'}: Pre holds; ret; UNSOUND: table or point changed
+mle random 143 {10: '0xbfff0210', 11: '0xbfff01a0', 12: '0x20', 13: '0x200040e8', 14: '0x5'}: Pre holds; ret; UNSOUND: table or point changed
+mle random 177 {10: '0x200040f0', 11: '0x200040d8', 12: '0x8', 13: '0x200081a8', 14: '0x3'}: Pre holds; ret; UNSOUND: table or point changed
+mle random 179 {10: '0xbfff02d8', 11: '0xbfff0250', 12: '0x20', 13: '0xbfff01c8', 14: '0x5'}: Pre holds; ret; UNSOUND: table or point changed
+mle random 182 {10: '0x200081d0', 11: '0x200081c8', 12: '0x4', 13: '0x20000078', 14: '0x2'}: Pre holds; ret; UNSOUND: table or point changed
+mle random 199 {10: '0x20004150', 11: '0xbfff0258', 12: '0x10', 13: '0x20004140', 14: '0x4'}: Pre holds; ret; UNSOUND: table or point changed
+mle random 206 {10: '0xbfff0288', 11: '0xbfff0250', 12: '0x8', 13: '0x20000060', 14: '0x3'}: Pre holds; ret; UNSOUND: table or point changed
+mle random 244 {10: '0x20004040', 11: '0x20004028', 12: '0x10', 13: '0x200001c0', 14: '0x4'}: Pre holds; ret; UNSOUND: table or point changed
+mle random 278 {10: '0xbfff0270', 11: '0xbfff0180', 12: '0x10', 13: '0x200040e0', 14: '0x4'}: Pre holds; ret; UNSOUND: table or point changed
+mle: 300 states, Pre held at 219
+summary: random N 300 seed 9906, mutations f3-mle-noapart: states 1500, pre held 1150, returns 1150, stops 0, unsound 15, pre verdict wrong 0
+mut=1

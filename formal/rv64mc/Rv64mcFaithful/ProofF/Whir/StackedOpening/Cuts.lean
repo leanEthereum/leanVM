@@ -38,7 +38,7 @@ namespace Rv64mc.ProofF.Whir.StackedOpening
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff LeanVM.Parameters Rv64mc.ProofF.Shared
 open Rv64mc.ProofF.Whir
-open Rv64mc.ProofF.Whir.Pending (powersP multilinearEvalEP)
+open Rv64mc.ProofF.Shared.Contracts (powersP multilinearEvalEP)
 open Rv64mc.ProofF.Shared.Contracts (EListAtH)
 open _root_.Rv64mc.ProofF.StackedOpening (Mid blkS blkJ blocks blkG)
 open LeanVM.Protocol.Verifier (FoldRound)

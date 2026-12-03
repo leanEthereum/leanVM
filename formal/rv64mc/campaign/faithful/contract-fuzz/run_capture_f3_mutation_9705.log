@@ -1,0 +1,20 @@
+capture.py --contracts eq_kernel --mutate f3-eqk-P --seed 9705 --jobs 2 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2.words
+mode contracts, contracts eq_kernel, mutations f3-eqk-P, cuts -, windows on, seed 9705, 2 runs
+run chain4-rate1: 38700 words, 184831937 steps, 215s, halt 0; allocations 11221, frees 11221
+run conditionals-rate2: 24906 words, 139432821 steps, 163s, halt 0; allocations 9570, frees 9570
+EqKernelC: 92 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 2
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Bytecode.Bytecode.Evaluate (Verifier.Multilinear.EqKernel) 8000d994 | slot caller stack, point heap block, n 11 | Pre held: 2
+    Verifier.Bytecode.Bytecode.Evaluate (Verifier.Multilinear.EqKernel) 8000d9a8 | slot caller stack, point n=0, n 0 | Pre held: 2
+    Verifier.Bus.VerifyBusBalance (Verifier.Multilinear.EqKernel) 8001b7fc | slot caller stack, point heap block, n 4 | Pre held: 2
+    Verifier.Keccak.VerifyLayer (Verifier.Multilinear.EqKernel) 80020bf4 | slot caller stack, point heap block, n 1 | Pre held: 24
+    Verifier.Keccak.VerifyLayer (Verifier.Multilinear.EqKernel) 80021b8c | slot caller stack, point heap block, n 6 | Pre held: 24
+    Verifier.Keccak.VerifyLayer (Verifier.Multilinear.EqKernel) 80021ba0 | slot caller stack, point heap block, n 5 | Pre held: 24
+    Verifier.Keccak.VerifyKeccak (Verifier.Multilinear.EqKernel) 80022814 | slot caller stack, point heap block, n 5 | Pre held: 2
+    Verifier.Keccak.VerifyKeccak (Verifier.Multilinear.EqKernel) 80022948 | slot caller stack, point heap block, n 1 | Pre held: 2
+    Verifier.Keccak.VerifyKeccak (Verifier.Multilinear.EqKernel) 80022b94 | slot caller stack, point heap block, n 4 | Pre held: 2
+    Verifier.Keccak.Open (Verifier.Multilinear.EqKernel) 80023924 | slot caller stack, point heap block, n 1 | Pre held: 4
+    Verifier.Keccak.Open (Verifier.Multilinear.EqKernel) 80023940 | slot caller stack, point heap block, n 6 | Pre held: 4
+  [chain4-rate1] heap at Verifier.Bytecode.Bytecode.Evaluate ra 8000d994: peak 55296 above P 32768; args bffff1c8 2006abe8 b b; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Bytecode.Bytecode.Evaluate
+  [conditionals-rate2] heap at Verifier.Bytecode.Bytecode.Evaluate ra 8000d994: peak 55296 above P 32768; args bffff1c8 2004e8d8 b b; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Bytecode.Bytecode.Evaluate
+summary: contracts eq_kernel, 2 runs, 92 calls checked, 2 failures (Pre 0, other 2), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 215s (EqKernelC 92 calls, Pre fails 0, other failures 2)

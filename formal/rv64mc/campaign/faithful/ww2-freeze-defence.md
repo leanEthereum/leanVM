@@ -10,7 +10,7 @@ This is the defence of W2's freeze. It covers four things. The first is `verify_
 | `Rv64mcFaithful/ProofF/Whir/StackedOpening/Tails.lean` | the Model's rests the cuts name, from `residualRest` (28) to `roundsRest` (123); `whirLevels_cons` (130, `rfl`) |
 | `Rv64mcFaithful/ProofF/Whir/StackedOpening/Cuts.lean` | `Ctx` (49), the components (`Fr` 145 to `LvlAt` 296), the cuts `C0At` (304) to `C16At` (811), the exits `Res` (822) to `XAt` |
 | `Rv64mcFaithful/ProofF/Whir/StackedOpening/Parts.lean` | `Fx` (67), `AtV` (111), `Stops` (117), `Rets` (123), `Entry` (131), `Hyp` (138), `A1Goal` (142) to `A22Goal` (310), `A19MleGoal` (288) |
-| `Rv64mcFaithful/ProofF/Whir/StackedOpening/Pending.lean` | copies of F's `MultilinearEvalEPre`/`EC` (117, 136), `PowersC` (103), `StackWeightAtH` (52), kept apart in namespace `Pending` until their owners land |
+| (`Pending.lean`, removed) | the verbatim copies of F's and T's statements (`KeptH`, `SlotH`, `SlotOut`, `StackWeightAtH`, `PowersC`, `MultilinearEvalEC` and the rest) were deleted when faithful `bed49be498` (F3) landed their owners' `def`s: each copy was checked identical to the landed one, normalising whitespace (`RingWeightOwnsH` differs only in naming T's `RingWeightAtH` as `Pending.RingWeightAtH`, F's copy of it). `Callees.lean`, `Contract.lean`, `Cuts.lean` and `Parts.lean` now name `Shared`'s and `Shared.Contracts`' `def`s directly |
 | `Rv64mcFaithful/ProofF/Whir/Callees.lean` | `NovelEvalPre` (74), `NovelEvalC` (85), `GluedWeightAtH` (98), `GluedEvalPre` (133), `GluedEvalC` (150), `Closure1Pre` (200), `Closure1C` (221) |
 | `Rv64mcFaithful/ProofF/Shared/Contracts/Whir.lean` | `readOodFail` (37), `readOodP` (42), `ReadOodPost` (46), `ReadOodC` (63) |
 | `campaign/faithful/contract-fuzz/contracts/whir2.py` | the contracts' Python twins (`CONTRACTS['whir2']`) and the Model ports |
@@ -298,7 +298,7 @@ Generated from the files of this commit: each file's body between its first `nam
 ```lean
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff LeanVM.Parameters Rv64mc.ProofF.Shared
 open Rv64mc.ProofF.Whir
-open Rv64mc.ProofF.Whir.Pending (powersP multilinearEvalEP)
+open Rv64mc.ProofF.Shared.Contracts (powersP multilinearEvalEP)
 open Rv64mc.Spec.Transcript (Apart)
 
 /-- **What it writes besides its stack and the heap**: the transcript and the 32 bytes of `root` at `a1`. -/
@@ -480,7 +480,7 @@ def ReadOodC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
 ```lean
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff LeanVM.Parameters Rv64mc.ProofF.Shared
 open Rv64mc.ProofF.Shared.Contracts (ESliceH)
-open Rv64mc.ProofF.Whir.Pending (KeptH StackWeightAtH eqAboveP)
+open Rv64mc.ProofF.Shared.Contracts (eqAboveP)
 
 /-! ## `novel_eval` -/
 
@@ -574,7 +574,7 @@ def gluedP (g : Model.GluedWeightRust) (x : List E) : Nat :=
 apart from the weight and from a nonempty `x`. -/
 def GluedEvalPre (env : EnvH) (g : Model.GluedWeightRust) (x : List E) (live : List Hole) (_τ : Nat)
     (regs : Reg → Word) (m : MachineState) : Prop :=
-  Pending.SlotH live [] (regs .x2) (regs .x10) GenF.Layouts.ResultE.byteSize ∧
+  SlotH live [] (regs .x2) (regs .x10) GenF.Layouts.ResultE.byteSize ∧
     (regs .x11).toNat % 8 = 0 ∧ ReadOk env (regs .x2) (regs .x11) GenF.Layouts.GluedWeight.byteSize ∧
     KeptH env live [] (regs .x2) (regs .x11) GenF.Layouts.GluedWeight.byteSize ∧
     (∃ gb, GluedWeightAtH m (regs .x11) g gb ∧ ∀ b ∈ gb, b ∈ live ∧ InHeapB env b) ∧
@@ -594,12 +594,12 @@ def GluedEvalC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
     (fun _ _ regs _ _ m' => match g.evaluate x with
       | some v => ResultEAtH m' (regs .x10) (some v)
       | none => ResultEAtH m' (regs .x10) none ∧ ¬ gluedFail g x)
-    (Pending.SlotOut GenF.Layouts.ResultE.byteSize) (fun _ _ => gluedP g x) (fun _ _ _ _ => gluedFail g x)
+    (SlotOut GenF.Layouts.ResultE.byteSize) (fun _ _ => gluedP g x) (fun _ _ _ _ => gluedFail g x)
 
 /-! ## `verify_stacked_opening`'s closure 1, `evaluate_basis` -/
 
 /-- **The `n` claims `cs` from `ptr`** (`&[(StackWeight, E)]`), owning `bs`: claim `k`'s weight at `ptr + 80 k`
-owning the `k`-th group of `bs` (`Pending.StackWeightAtH`, F's), its value at `+ 64`; the end below `2^64`. -/
+owning the `k`-th group of `bs` (`StackWeightAtH`, F's), its value at `+ 64`; the end below `2^64`. -/
 def StackClaimsSliceH (M : MachineState) (ptr : Word) (cs : List (Model.StackWeightRust × E)) (bs : List Hole) :
     Prop :=
   ptr.toNat + GenF.Layouts.StackClaim.byteSize * cs.length < 2 ^ 64 ∧
@@ -673,7 +673,7 @@ def Closure1C (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
 ```lean
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff LeanVM.Parameters Rv64mc.ProofF.Shared
 open Rv64mc.ProofF.Whir
-open Rv64mc.ProofF.Whir.Pending (powersP multilinearEvalEP)
+open Rv64mc.ProofF.Shared.Contracts (powersP multilinearEvalEP)
 open Rv64mc.ProofF.Shared.Contracts (EListAtH)
 open _root_.Rv64mc.ProofF.StackedOpening (Mid blkS blkJ blocks blkG)
 open LeanVM.Protocol.Verifier (FoldRound)
@@ -1529,7 +1529,6 @@ def XAt (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
 ```lean
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Heap Rv64mc.Heap.Llff
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts Rv64mc.ProofF.Whir Rv64mc.ProofF.Alloc.Hyps
-open Rv64mc.ProofF.Whir.Pending (PowersC MultilinearEvalEC MultilinearEvalEPre)
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.ProofF.Alloc.Deallocate (DeallocSpecTC)
 open Rv64mc.GenF.Verifier.VerifyStackedOpening (Link tmpl)

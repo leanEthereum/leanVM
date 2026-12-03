@@ -42,7 +42,6 @@
 -/
 
 import Rv64mcFaithful.ProofF.Whir.StackedOpening.Cuts
-import Rv64mcFaithful.ProofF.Whir.StackedOpening.Pending
 import Rv64mcFaithful.ProofF.Whir.Contracts
 import Rv64mcFaithful.ProofF.Shared.Contracts.Field
 import Rv64mcFaithful.ProofF.Shared.Contracts.Transcript
@@ -56,7 +55,6 @@ namespace Rv64mc.ProofF.Whir.StackedOpening
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Heap Rv64mc.Heap.Llff
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts Rv64mc.ProofF.Whir Rv64mc.ProofF.Alloc.Hyps
-open Rv64mc.ProofF.Whir.Pending (PowersC MultilinearEvalEC MultilinearEvalEPre)
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.ProofF.Alloc.Deallocate (DeallocSpecTC)
 open Rv64mc.GenF.Verifier.VerifyStackedOpening (Link tmpl)

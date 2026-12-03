@@ -28,12 +28,13 @@ import Rv64mcFaithful.ProofF.Whir.Callees
 import Rv64mcFaithful.ProofF.Shared.Contracts.Whir
 import Rv64mcFaithful.ProofF.Shared.Contracts.Merkle
 import Rv64mcFaithful.ProofF.Shared.Contracts.Sumcheck
+import Rv64mcFaithful.ProofF.Shared.Contracts.Field
 
 namespace Rv64mc.ProofF.Whir.StackedOpening
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff LeanVM.Parameters Rv64mc.ProofF.Shared
 open Rv64mc.ProofF.Whir
-open Rv64mc.ProofF.Whir.Pending (powersP multilinearEvalEP)
+open Rv64mc.ProofF.Shared.Contracts (powersP multilinearEvalEP)
 open Rv64mc.Spec.Transcript (Apart)
 
 /-- **What it writes besides its stack and the heap**: the transcript and the 32 bytes of `root` at `a1`. -/
