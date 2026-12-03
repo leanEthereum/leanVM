@@ -302,6 +302,14 @@ theorem CountGood.poisIID {G : (ι → ℕ) → ℝ≥0∞} (hG : CountGood G) (
 
 /-! ### The chord: a Bernoulli coin is below a Poisson coordinate of the same mean -/
 
+/-- The step of the increment inductions (`good_incr`, `good_cross_point`): two inequalities
+added, both sides carrying `c + d`. -/
+private theorem add_le_add_cross {a b c d e f : ℝ≥0∞} (h₁ : c + a ≤ e + d) (h₂ : d + b ≤ c + f) :
+    a + b + (c + d) ≤ e + f + (c + d) :=
+  calc a + b + (c + d) = (c + a) + (d + b) := by ring
+    _ ≤ (e + d) + (c + f) := add_le_add h₁ h₂
+    _ = e + f + (c + d) := by ring
+
 theorem good_incr {G : (ι → ℕ) → ℝ≥0∞} (hG : CountGood G) (k : ι → ℕ) (l : ι) :
     ∀ n, G (k + Pi.single l n) + G (k + Pi.single l 1) ≤ G (k + Pi.single l (n + 1)) + G k
   | 0 => by simp [add_comm]
@@ -309,15 +317,9 @@ theorem good_incr {G : (ι → ℕ) → ℝ≥0∞} (hG : CountGood G) (k : ι �
       have ih := good_incr hG k l n
       have hc := hG.convex (k + Pi.single l n) l
       simp only [add_assoc, ← Pi.single_add] at hc
-      have hfin : G (k + Pi.single l n) + G (k + Pi.single l (n + 1)) ≠ ⊤ :=
+      have hfin : G (k + Pi.single l (n + 1)) + G (k + Pi.single l n) ≠ ⊤ :=
         ENNReal.add_ne_top.2 ⟨hG.ne_top _, hG.ne_top _⟩
-      refine (ENNReal.add_le_add_iff_right hfin).1 ?_
-      calc G (k + Pi.single l (n + 1)) + G (k + Pi.single l 1) + (G (k + Pi.single l n) + G (k + Pi.single l (n + 1)))
-          = (G (k + Pi.single l (n + 1)) + G (k + Pi.single l (n + 1))) +
-            (G (k + Pi.single l n) + G (k + Pi.single l 1)) := by ring
-        _ ≤ (G (k + Pi.single l (n + 1 + 1)) + G (k + Pi.single l n)) +
-            (G (k + Pi.single l (n + 1)) + G k) := add_le_add hc ih
-        _ = _ := by ring
+      exact (ENNReal.add_le_add_iff_right hfin).1 (add_le_add_cross hc ih)
 
 theorem good_chord_point {G : (ι → ℕ) → ℝ≥0∞} (hG : CountGood G) (k : ι → ℕ) (l : ι) :
     ∀ n : ℕ, G k + (n : ℝ≥0∞) * G (k + Pi.single l 1) ≤ G (k + Pi.single l n) + (n : ℝ≥0∞) * G k
@@ -357,14 +359,7 @@ theorem good_cross_point {G : (ι → ℕ) → ℝ≥0∞} (hG : CountGood G) (k
       rw [e1, e2, e3] at hs
       have hfin : G (k + Pi.single l 1 + Pi.single j n) + G (k + Pi.single j n) ≠ ⊤ :=
         ENNReal.add_ne_top.2 ⟨hG.ne_top _, hG.ne_top _⟩
-      refine (ENNReal.add_le_add_iff_right hfin).1 ?_
-      calc G (k + Pi.single j (n + 1)) + G (k + Pi.single l 1) +
-            (G (k + Pi.single l 1 + Pi.single j n) + G (k + Pi.single j n))
-          = (G (k + Pi.single l 1 + Pi.single j n) + G (k + Pi.single j (n + 1))) +
-            (G (k + Pi.single j n) + G (k + Pi.single l 1)) := by ring
-        _ ≤ (G (k + Pi.single l 1 + Pi.single j (n + 1)) + G (k + Pi.single j n)) +
-            (G (k + Pi.single l 1 + Pi.single j n) + G k) := add_le_add hs ih
-        _ = _ := by ring
+      exact (ENNReal.add_le_add_iff_right hfin).1 (add_le_add_cross hs ih)
 
 theorem good_cross {G : (ι → ℕ) → ℝ≥0∞} (hG : CountGood G) (a : ℝ≥0) {l j : ι} (hlj : l ≠ j) (k : ι → ℕ) :
     pois a j G k + G (k + Pi.single l 1) ≤ pois a j G (k + Pi.single l 1) + G k := by

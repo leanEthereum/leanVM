@@ -25,6 +25,8 @@ attribute [local instance] Classical.propDecidable
 
 attribute [local irreducible] ReferenceChoice.selection encodingAttemptLimit
 
+-- The linter puts each named binder's type in weak head normal form: here the stopped run of the rich program.
+set_option linter.constructorNameAsVariable false in
 /-- **Refined win implication at any budget**, the seed avoided by the recorded inputs of a seed's
 length alone (`win_implies_badA` with `seedMarks` in place of the budget). In every non-stopped lazy run of the rich program from
 knowledge that contains the fixed knowledge and otherwise only above-word chain values, a
@@ -133,6 +135,8 @@ theorem win_implies_badAM (hb : 0 < keptHeight topLayer) (adversary : Adversary)
 
 /-! ### Exposed knowledge -/
 
+-- The linter puts each named binder's type in weak head normal form: here the stopped run of the rich program.
+set_option linter.constructorNameAsVariable false in
 /-- **Refined win implication, the signer honest**: a finished stopped run of the honest program is
 one of the charged program at a budget it cannot exhaust (`stopped_richH`), whose seed-length
 recorded inputs the honest budget bounds. -/
@@ -292,6 +296,8 @@ attribute [local instance] Classical.propDecidable
 attribute [local instance] sampleCellFintypeInst sampleCellDecEq hiddenTableSampleable highsSampleable
   remainingSampleable
 
+-- The linter puts each named binder's type in weak head normal form: here the stopped run of the rich program.
+set_option linter.constructorNameAsVariable false in
 /-- One table, keeping the valid outcome, the signer honest. -/
 theorem stopped_table_leV (hb : 0 < keptHeight topLayer) (adversary : Adversary) (q : ℕ) (hq : q < 2 ^ 256)
     (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)

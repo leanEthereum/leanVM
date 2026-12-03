@@ -62,6 +62,8 @@ theorem assembled_some (parameter : PublicParameter) (data : PublicData) (messag
 attribute [local irreducible] ReferenceChoice.search encodingAttemptLimit Concrete.messageDigest
   Concrete.sequenceFin
 
+-- The linter puts each named binder's type in weak head normal form: here the signer's fixed-function run.
+set_option linter.constructorNameAsVariable false in
 /-- A signing loop that returns a signature revealed exactly that signature's coordinates. -/
 theorem signLoop_revealed (parameter : PublicParameter) (data : PublicData) (message : Message)
     (step : Randomness) (attempts : Nat) (randomness : Randomness) (result : RunResult (Option Signature))
@@ -92,6 +94,8 @@ theorem signLoop_revealed (parameter : PublicParameter) (data : PublicData) (mes
         exact ⟨hpair, hreveals⟩
       · exact ih (randomness + step) r4 h4
 
+-- The linter puts each named binder's type in weak head normal form: here the signer's fixed-function run.
+set_option linter.constructorNameAsVariable false in
 /-- A signature returned by the signer revealed exactly that signature's coordinates. -/
 theorem sign_revealed (parameter : PublicParameter) (data : PublicData) (message : Message)
     (result : RunResult (Option Signature))
@@ -161,6 +165,8 @@ theorem interaction_revealed (parameter : PublicParameter) (data : PublicData)
         rw [hreveals]
         exact hcoordinate
 
+-- The linter puts each named binder's type in weak head normal form: here the signer's fixed-function run.
+set_option linter.constructorNameAsVariable false in
 /-- **Signed entries reveal their coordinates, in a completed run of the rich program.** -/
 theorem rich_revealed (adversary : Adversary) (q : Nat) (parameter : PublicParameter)
     (data : PublicData) (outcome : Outcome) (reveals : List HiddenGraph.Coordinate)
