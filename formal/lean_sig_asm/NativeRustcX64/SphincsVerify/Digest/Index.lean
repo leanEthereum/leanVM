@@ -34,10 +34,6 @@ end
 
 public section
 
-theorem setWidth64_toBitVec (a : UInt8) : BitVec.ofNat 64 a.toNat = BitVec.setWidth 64 a.toBitVec := by
-  apply BitVec.eq_of_toNat_eq
-  simp
-
 /-- **The index's bits.** -/
 theorem idxSym_eval [Labels] (env : Env) (a b c d : UInt8)
     (ha : env.load 0 2054 1 = BitVec.setWidth 64 a.toBitVec)

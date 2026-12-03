@@ -6,6 +6,10 @@
 # Guard infrastructure and CI workflows
 /.github/CODEOWNERS @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /.github/workflows/lean.yml @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/.github/workflows/sphincs-asm-proofs.yml @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/.github/workflows/bindings-ci.yml @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/.github/workflows/bindings-release.yml @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/.github/actions/proved-assembly/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/tools/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 
 # Core protocol statements, fast_fields statement dependency, and root witness
@@ -27,7 +31,18 @@
 /formal/lean_sig_asm/NativeRustcX64/Code/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcX64/Rodata/Names.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcX64/Wrapper/Code/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
-/formal/lean_sig_asm/rustc/SHA256SUMS @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/rustc/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+
+# Build configuration of the assembly-route proofs: the dependencies they are checked against
+/formal/elf/lakefile.toml @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/elf/lake-manifest.json @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/elf/lean-toolchain @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/lakefile.toml @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/lake-manifest.json @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/lean-toolchain @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+
+# The bindings' crate that links the proved machine code
+/bindings/proved_sphincs/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 
 # Reusable ELF host, binary decoder, bridge, and assembly ingestion dependencies of statements
 /formal/elf/Elf/ElfWitness.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens

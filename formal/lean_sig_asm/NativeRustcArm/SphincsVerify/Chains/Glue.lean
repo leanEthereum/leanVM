@@ -98,10 +98,6 @@ theorem match_withLit {r : Run} {m : MachineData} {vars : Nat → BitVec 64} {S 
     simp [Sym.eval]
 
 omit [Labels] in
-/-- The bytes of a frame write of a value that is the frame's address. -/
-theorem off_eq_base_add (r : Run) (o : Nat) : r.base + BitVec.ofNat 64 o = r.off o := rfl
-
-omit [Labels] in
 /-- **The chain's word**: the 32-bit `i << 24` stored is `i` big-endian. -/
 theorem bytes_chainWord {i : Nat} (hi : i < 256) :
     (List.range 4).map (byteOf (BitVec.ofNat 64 (i * 16777216))) = be32 i.toUInt32 := by

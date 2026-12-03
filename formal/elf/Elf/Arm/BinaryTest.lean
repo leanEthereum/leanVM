@@ -8,7 +8,7 @@ public import Elf.Arm.BinaryBridge
 Constructs a minimal synthetic AArch64 `ET_EXEC` ELF64 binary (`ByteArray`) containing one scalar
 function (`adrp x0, ro_tbl; add x0, x0, :lo12:ro_tbl; ret`) and one 8-byte `.rodata` table, proves
 `verifyArmElf = .ok ()` in the Lean kernel (zero `native_decide`, zero extra axioms), instantiates
-`verifyArmElf_sound`, and verifies kernel rejection of code mutation, `.rodata` mutation, NEON
+`verifyArmElf_layout`, and verifies kernel rejection of code mutation, `.rodata` mutation, NEON
 opcode injection (`add v0.16b, v0.16b, v0.16b`), writable `.rodata`, and executable `PT_GNU_STACK`.
 -/
 
@@ -97,13 +97,13 @@ private theorem eq_ok_unit_of_isOk {e : Except String Unit} (h : e.isOk = true) 
 theorem miniElf_verified : verifyArmElf miniSpec miniElf miniLay = .ok () :=
   eq_ok_unit_of_isOk (by decide +kernel)
 
-/-- End-to-end instantiation of `verifyArmElf_sound` on the kernel-checked ELF bytes. -/
-theorem miniElf_sound :
+/-- Instantiation of the layout theorem `verifyArmElf_layout` on the kernel-checked ELF bytes. -/
+theorem miniElf_layout :
     let hst := verifyArmElf_structuralOk miniElf_verified
     let host := mkArmHost miniSpec miniLay hst
     (∃ k, @Placed host miniProg k) ∧
     @Labels.label (@NativeRustcArm.instLabelsOfHost host) "ro_tbl" = Int64.ofNat 0x20200 := by
-  have ⟨hP, hR⟩ := verifyArmElf_sound miniSpec miniElf miniLay miniElf_verified
+  have ⟨hP, hR⟩ := verifyArmElf_layout miniSpec miniElf miniLay miniElf_verified
   exact ⟨hP 0 (by decide), hR 0 (by decide)⟩
 
 /-- Negative kernel test: injecting AArch64 NEON word `0x4E201C00` (`add v0.16b, v0.16b, v0.16b`) is rejected. -/
@@ -154,6 +154,20 @@ theorem decodeArm_rejects_ldp_writeback_alias :
 /-- Negative kernel regression: UNPREDICTABLE `LDR` pre-index with `Rt == Rn` (`0xb85f5c63`) is rejected. -/
 theorem decodeArm_rejects_ldr_writeback_alias :
     (NativeRustc.Binary.Arm.decodeArmWord 0x1000 0xb85f5c63).isOk = false := by
+  decide +kernel
+
+/-- Negative kernel regression: two `PT_LOAD` segments on distinct 4 KiB pages (`0x10000` and
+`0x11000`) that share the 64 KiB page `0x10000` pass the 4 KiB check and fail the AArch64 one. -/
+theorem loadSegmentsDisjoint_rejects_same_64k_page :
+    let phCode : Phdr :=
+      { pType := PT_LOAD, pFlags := 5, pOffset := 0x100, pVaddr := 0x10100, pFilesz := 8, pMemsz := 8 }
+    let phOverlap : Phdr :=
+      { pType := PT_LOAD, pFlags := 6, pOffset := 0x1200, pVaddr := 0x11200, pFilesz := 8, pMemsz := 8 }
+    let f : File :=
+      { bytes := ByteArray.mk (Array.replicate 0x1300 0)
+        ehdr := { eType := ET_EXEC, eMachine := EM_AARCH64, eEntry := 0, ePhoff := 0, eShoff := 0, ePhentsize := 56, ePhnum := 2, eShentsize := 64, eShnum := 0, eShstrndx := 0 }
+        phdrs := [phCode, phOverlap], shdrs := [], symtab := [], dynsym := [], relas := [] }
+    f.loadSegmentsDisjoint = true ∧ f.loadSegmentsDisjoint AARCH64_PAGE_SIZE = false := by
   decide +kernel
 
 end NativeRustcArm.BinaryTest

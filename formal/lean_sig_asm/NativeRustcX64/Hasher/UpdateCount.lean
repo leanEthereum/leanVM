@@ -68,7 +68,6 @@ theorem holds_turn {m0 : MachineData} {c : Nat} {Hc : List UInt8} (hle : c ≤ n
 
 variable [Host] {k : Nat}
 
-set_option linter.unusedSimpArgs false in
 /-- **Counting the copied bytes**: to `.LUpdate_5` after the turn, or to the absorption. -/
 theorem count_spec (hp : Placed code k) {m0 m : MachineData} (hpre : UpdatePre m0) {c : Nat}
     {Hc : List UInt8} (hcp : Copied m0 c Hc m) :
@@ -156,8 +155,8 @@ theorem count_spec (hp : Placed code k) {m0 m : MachineData} (hpre : UpdatePre m
     rintro ⟨w, hw, b, sz, hb, h1, h2⟩
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
     subst hw
-    simp only [Env.ofMachine_regions, List.getElem?_cons_zero, Option.some.injEq,
-      Prod.mk.injEq] at hb
+    simp only [
+      ] at hb
     obtain ⟨rfl, rfl⟩ := hb
     rw [chgL_iff g] at hp
     exact hp (Or.inl ⟨by simp at h1; omega, by simp at h2; omega⟩)

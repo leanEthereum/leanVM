@@ -96,8 +96,6 @@ theorem length_th (seed adrs m : List UInt8) : (th seed adrs m).length = 16 := b
   rw [th, List.length_take, NativeRustc.Sphincs.length_hashBytes]
   rfl
 
-theorem length_pkBytes (r : Run) : r.pkB.length = 32 := r.hpk
-
 variable (r : Run)
 
 theorem sig_eq : r.sig = sigOfBytes r.sigB := rfl

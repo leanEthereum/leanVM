@@ -16,11 +16,10 @@ public import NativeRustcX64.SphincsVerify.Bswap
 - A block's writes inside an interval of one region (`sameOutside_hull`); the frame's invariant
   after a block whose writes are in the frame below the saved registers, RSP kept
   (`frame_of_hull`); frame bytes kept by a change elsewhere (`fact_keep`).
-- Bytes a block stored: loaded (`copies`, `copy`), loaded at an index (`copiesX`, `copyX`), a
-  register stored whole (`holdsReg`, `bytesAt_reg`), the low 4 bytes of a value (`holdsLow`,
+- Bytes a block stored: loaded (`copies`, `copy`), a register stored whole (`holdsReg`, `bytesAt_reg`), the low 4 bytes of a value (`holdsLow`,
   `Low4`, `bytesAt_low`), through `bswap` and truncation (`Low4.bswap`, `Low4.trunc`).
 - Registers kept (`keepsRegs`), counted loops (`count_loop`), a loop's exit test (`pc_cond`),
-  addresses (`alias_neg`, `alias_pos`, `bv_lin`, `eval_ptr`, `eval_base`).
+  addresses (`alias_neg`, `bv_lin`, `eval_ptr`, `eval_base`).
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Parse
@@ -67,15 +66,6 @@ def copies (ws : List Write) (r o r' o' n : Nat) : Bool :=
   (List.range n).all fun i =>
     match findWrite r (o + i) ws with
     | some (.load r'' off k, u) => r'' == r' && off + u == o' + i && decide (u < k) && decide (k ≤ 8)
-    | _ => false
-
-/-- Byte `i` of region `r` holds the byte at `o' + I + i` of region `r'` that an indexed load
-read, `I` the index. -/
-def copiesX (ws : List Write) (r o r' o' : Nat) (I : Sym) (n : Nat) : Bool :=
-  (List.range n).all fun i =>
-    match findWrite r (o + i) ws with
-    | some (.loadx r'' off idx k, u) =>
-      r'' == r' && off + u == o' + i && idx == I && decide (u < k) && decide (k ≤ 8)
     | _ => false
 
 /-- The 8 bytes at `o` of region `r` are register `x`'s, stored whole. -/
@@ -126,13 +116,6 @@ theorem Facts.mem {r : Run} {d : DataMem} :
     · cases he
       exact h1
     · exact Facts.mem h hm
-
-theorem Facts.of_mem {r : Run} {d : DataMem} :
-    ∀ {L : List (Nat × Nat × List UInt8)},
-      (∀ o n bs, (o, n, bs) ∈ L → bs.length = n ∧ BytesAt d (r.off o) bs) → Facts r d L
-  | [], _ => trivial
-  | (o, n, bs) :: _, h => ⟨h o n bs List.mem_cons_self,
-    Facts.of_mem fun o' n' bs' hm ↦ h o' n' bs' (List.mem_cons_of_mem _ hm)⟩
 
 /-- The frame's bytes `xs` at `o`, `ys` right after. -/
 theorem bytesAt_cat {r : Run} {d : DataMem} {o k o' : Nat} {xs ys : List UInt8}
@@ -249,27 +232,6 @@ theorem copy (hm : Match env S m) {r o r' o' n : Nat} {B : BitVec 64} {sz : Nat}
     rfl
   · cases hc
 
-/-- **Bytes stored from indexed loads**, the index `I`. -/
-theorem copyX (hm : Match env S m) {r o r' o' n : Nat} {I : Sym} {B : BitVec 64} {sz : Nat}
-    (hb : env.regions[r]? = some (B, sz)) (hle : o + n ≤ sz)
-    (hc : copiesX S.mem r o r' o' I n = true) {bs : List UInt8} (hl : bs.length = n)
-    (h : BytesAt env.mem0 (env.base r' + BitVec.ofNat 64 (o' + (I.eval env).toNat)) bs) :
-    BytesAt m.dmem (B + BitVec.ofNat 64 o) bs := by
-  intro i hi
-  have hc := List.all_eq_true.mp hc i (List.mem_range.mpr (hl ▸ hi))
-  rw [addr_add, hm.mem r B sz hb (o + i) (by omega)]
-  unfold memByte
-  split at hc
-  · rename_i r'' off idx k u hf
-    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
-    obtain ⟨⟨⟨⟨rfl, hoff⟩, rfl⟩, hu⟩, hk⟩ := hc
-    rw [hf]
-    simp only [Sym.eval, Option.some.injEq]
-    rw [byteOf_load hu hk, show off + (idx.eval env).toNat + u = o' + (idx.eval env).toNat + i by
-      omega, ← addr_add, h i hi]
-    rfl
-  · cases hc
-
 omit [Labels] in
 theorem getElem_wordBytes (v : BitVec 64) {i : Nat} (hi : i < (wordBytes (UInt64.ofBitVec v)).length) :
     (wordBytes (UInt64.ofBitVec v))[i] = byteOf v i := by
@@ -373,12 +335,6 @@ theorem Low4.load [Labels] {env : Env} {r o : Nat} {bs : List UInt8} (hl : bs.le
   rw [byteOf_load ht (by decide), ← addr_add, h t (by omega), List.getD_eq_getElem?_getD,
     List.getElem?_eq_getElem (by omega)]
 
-theorem Low4.word {x : UInt64} : Low4 x.toBitVec (be32 x.toUInt32).reverse := by
-  refine ⟨by simp [be32], fun t ht ↦ ?_⟩
-  have h := byteOf_eq_toUInt32 x.toBitVec ht
-  rw [h]
-  interval_cases t <;> simp [be32]
-
 /-! ## Registers kept -/
 
 section
@@ -417,12 +373,6 @@ theorem alias_neg {A B : BitVec 64} (k : Nat) (h : A + BitVec.ofNat 64 k = B) :
   subst h
   rw [BitVec.ofInt_neg, BitVec.ofInt_natCast, BitVec.add_assoc]
   simp
-
-/-- An address a constant above another. -/
-theorem alias_pos {A B : BitVec 64} (k : Nat) (h : A = B + BitVec.ofNat 64 k) :
-    A = B + BitVec.ofInt 64 (k : Int) := by
-  rw [BitVec.ofInt_natCast]
-  exact h
 
 /-- Linear arithmetic of addresses: the frame's and the input buffers', with constants. -/
 macro "bv_lin" : tactic => `(tactic| (

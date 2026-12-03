@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Regenerate the small committed module wrappers from assembly and RustcIngest.Core's import graph.
+# Regenerate the small committed module wrappers from assembly and RustcIngest.Core's import graph,
+# and the `.rodata` table and dead-label names in NativeRustc{Arm,X64}/Rodata/Names.lean.
 # Usage, from anywhere: rustc/ingest/wrappers.sh [--check]
 set -euo pipefail
 
@@ -22,6 +23,7 @@ trap 'rm -rf "$generated"' EXIT
 status=0
 for ns in NativeRustcArm NativeRustcX64; do
   if [ "${1:-}" = --check ]; then
+    diff "$generated/$ns/Rodata/Names.lean" "$native/$ns/Rodata/Names.lean" || status=1
     if [ -f "$native/$ns/Code/Xmss.lean" ]; then
       diff -r -x Infix.lean "$generated/$ns/Code" "$native/$ns/Code" || status=1
       diff "$generated/$ns/Code.lean" "$native/$ns/Code.lean" || status=1
@@ -38,6 +40,7 @@ for ns in NativeRustcArm NativeRustcX64; do
     find "$native/$ns/Code" -mindepth 1 -type d -empty -delete
     cp -R "$generated/$ns/Code/." "$native/$ns/Code/"
     cp "$generated/$ns/Code.lean" "$native/$ns/Code.lean"
+    cp "$generated/$ns/Rodata/Names.lean" "$native/$ns/Rodata/Names.lean"
   fi
 done
 if [ "$status" -eq 0 ]; then echo "ingestion wrappers up to date"; fi

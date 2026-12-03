@@ -24,7 +24,6 @@ public section
 
 variable [Host] {k : Nat}
 
-set_option linter.unusedSimpArgs false in
 /-- **`Hasher::finalize` meets its contract.** -/
 theorem finalize_spec (hp : Placed code k)
     (hmemcpy : Spec (Labels.label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)

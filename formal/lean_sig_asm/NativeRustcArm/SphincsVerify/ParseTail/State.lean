@@ -135,10 +135,6 @@ theorem reg_lit (hm : Match (envSig r m vars) S m') {x : XReg} {n : Nat}
     (h : S.reg x = some (.lit n)) : (m'.regs.getXReg x).toBitVec = BitVec.ofNat 64 n :=
   hm.regs x _ h
 
-theorem reg_same (hm : Match (envSig r m vars) S m') {x y : XReg} (h : S.reg x = some (.reg y)) :
-    (m'.regs.getXReg x).toBitVec = (m.regs.getXReg y).toBitVec :=
-  hm.regs x _ h
-
 theorem reg_un (hm : Match (envSig r m vars) S m') {x y : XReg} {op : UnOp} {w : RegWidth}
     (h : S.reg x = some (.un op w (.reg y))) :
     (m'.regs.getXReg x).toBitVec = op.apply w (m.regs.getXReg y).toBitVec :=

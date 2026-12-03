@@ -4,7 +4,6 @@ public import NativeRustcX64.Rodata.Names
 public import NativeRustcX64.Code.Sphincs.SphincsVerify.Names
 
 public import NativeRustcX64.SphincsVerify.End
-public import NativeRustcX64.SphincsVerify.Placed
 public import NativeRustcX64.SphincsVerify.Parse.Spec
 public import NativeRustcX64.SphincsVerify.Digest.Spec
 public import NativeRustcX64.SphincsVerify.Fors.Spec
@@ -107,6 +106,7 @@ end
 
 public section
 
+/-- The generated ELF witnesses (`run/elf_witness.py`) use this. -/
 theorem sphincsStackSize_eq : sphincsStackSize = 22304 := rfl
 theorem roundConstsSize_eq : roundConstsSize = 192 := by
   rw [show roundConstsSize = (Native.Keccak.wordsBytes LeanVM.Parameters.keccakRC).length from rfl,
@@ -267,7 +267,6 @@ theorem verify_correct
   rw [hL, hRet] at hlifted
   exact Eventually.mono hlifted fun st ⟨⟨h1, h2, h3, h4, h5⟩, hz, hd⟩ =>
     ⟨h1, h2, h3, h4, h5, hz, hd⟩
-
 
 /-- Correctness with every byte outside the contract, ABI and loader regions unmapped.
 Kraken gives `nonmem_load` the proposition `False`. -/

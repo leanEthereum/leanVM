@@ -88,12 +88,6 @@ theorem eval_ptr {m : MachineData} {regions : List (BitVec 64 × Nat)} {vars : N
   show Env.base _ i + _ = _
   rw [Env.base_ofMachine m regions vars h]
 
-/-- A region pointer at a nonnegative offset. -/
-theorem eval_ptr_nat {m : MachineData} {regions : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
-    {i : Nat} {b : BitVec 64} {n : Nat} (h : regions[i]? = some (b, n)) (o : Nat) :
-    Sym.eval (Env.ofMachine m regions vars) (.ptr i (o : Int)) = b + BitVec.ofNat 64 o := by
-  rw [eval_ptr h, BitVec.ofInt_natCast]
-
 /-- A pointer into a frame range. -/
 theorem eval_ptr_off (r : Run) {m : MachineData} {regions : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {i a n : Nat} (h : regions[i]? = some (r.off a, n)) (o : Nat) :
@@ -159,15 +153,6 @@ theorem bytesAt_reg (hm : Match env S m) {r o : Nat} {B : BitVec 64} {sz : Nat}
     rw [hf, getElem_wordBytes]
     rfl
   · cases hc
-
-omit [Labels] in
-/-- An 8-byte load of a word's bytes is the word. -/
-theorem load_word {r o : Nat} {x : UInt64}
-    (h : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 o) (wordBytes x)) :
-    env.load r o 8 = x.toBitVec := by
-  rw [Env.load_of_bytesAt (length_wordBytes x) h]
-  have := ofBytes_regBytes x.toBitVec
-  rwa [regBytes_eq_wordBytes] at this
 
 omit [Labels] in
 /-- Words' bytes from each word's. -/
@@ -288,14 +273,6 @@ theorem wf_frame_sig (hpre : r.Pre) {m : MachineData}
     (Env.ofMachine m [(r.off a, n), (r.sigPtr + BitVec.ofNat 64 s, k)] vars).WF :=
   Env.wf_of ⟨frame_mapped0 r hpre hK ha, sig_reg r hpre hS hs hk, trivial⟩
     (List.pairwise_pair.mpr (apart_sig r hpre ha hs hk))
-
-/-- **Two apart frame ranges** make a well-formed environment. -/
-theorem wf_frame2 (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a n a' n' : Nat}
-    (ha : a + n ≤ 21616) (ha' : a' + n' ≤ 21616) (h : a + n ≤ a' ∨ a' + n' ≤ a)
-    (vars : Nat → BitVec 64) :
-    (Env.ofMachine m [(r.off a, n), (r.off a', n')] vars).WF :=
-  Env.wf_of ⟨r.frame_mapped hpre hF ha, r.frame_mapped hpre hF ha', trivial⟩
-    (List.pairwise_pair.mpr (r.apart_off hpre ha ha' h))
 
 theorem off_aligned (hpre : r.Pre) {a : Nat} (ha : a ≤ 21616) (h16 : a % 16 = 0) :
     (r.off a).toNat % 16 = 0 := by

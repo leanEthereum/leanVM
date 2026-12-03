@@ -52,8 +52,21 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git", features = ["exp
 
 ## Verified leanSPHINCS notes (Linux)
 
-- Linux `x86_64` and `aarch64` bindings execute the proved `leanSPHINCS` machine code (`formal/lean_sig_asm/rustc/asm/signatures-{x86_64,aarch64}.s`).
-- On Linux AArch64, the proved assembly does not emit `bti c` landing pads or `GNU_PROPERTY_AARCH64_FEATURE_1_BTI` notes (direct calls work; indirect calls under enforced BTI require care), and statically linked binaries with `.text` larger than 128 MiB may introduce linker branch veneers. Gate final statically linked client binaries with `formal/lean_sig_asm/run/check-linked-elf.py`.
+Linux `x86_64` and `aarch64` bindings call the proved `leanSPHINCS` machine code (`formal/lean_sig_asm/rustc/asm/signatures-{x86_64,aarch64}.s`). macOS and Windows builds run the Rust verifier. The proof is about exact instructions, and the final link can rewrite some of them: GNU `ld` rewrites the x86-64 GOT loads (`mov sym@GOTPCREL(%rip)`) to `lea`, and `lld` rewrites AArch64 `adrp` and `add` pairs to `nop` and `adr`. The rewritten code computes the same values, but it is not the code the proof is about. `-Wl,--no-relax` stops both rewrites.
+
+Where this repository does the final link (`liblean_pq_native.so`, the Python wheels, the Node.js addons, the Java and .NET libraries), the release workflow checks each Linux artifact with the Lean checker before it publishes. The build scripts of `native`, `python` and `node` link every Linux shared library with `-Wl,--no-relax`, a wheel built from the sdist included. `LEAN_PQ_LINK_RELAX=allow` leaves the flag out, for a linker that rejects it, such as Zig's. One exception: the Java and .NET Linux `aarch64` library is linked by Zig, which can rewrite the `adrp` and `add` pairs, and its check accepts the rewritten form (`--allow-aarch64-adrp-relax`), which the proof does not cover.
+
+Where your build does the final link, it must keep the instructions:
+
+- Go: set `CGO_LDFLAGS=-Wl,--no-relax`, or pass `-ldflags='-linkmode=external -extldflags=-Wl,--no-relax'`, to `go build`, `go test` and `go install` ([Go](go/README.md#linking-on-linux)). A plain `go build` on `amd64` with GNU `ld` works but does not hold the proved code.
+- Zig: nothing to do on `x86_64`. On Linux `aarch64`, set `exe.use_lld = false` on the executable ([Zig](zig/README.md#install)).
+- Nim: nothing to do: `lean_pq/abi.nim` passes `-Wl,--no-relax` on Linux.
+- C, with the static library `liblean_pq_native.a`: add `-Wl,--no-relax` to the link.
+- Rust, with `lean-pq` as a dependency: a dependency cannot set a link flag for the crate that uses it. In the final crate's `.cargo/config.toml`, add `rustflags = ["-C", "link-arg=-Wl,--no-relax"]` under `[target.'cfg(target_os = "linux")']`.
+
+Check a linked binary with the Lean checkers. Build them with `cd formal/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm`, then run `.lake/build/bin/check-linked-elf-x64 BINARY` (`check-linked-elf-arm` for AArch64). The checker fails with `instruction mismatch` on a rewritten binary. A binary that holds one wrapper only needs `--wrappers bool` (Python and Node.js) or `--wrappers checked` (a Go, Zig, Nim or C program that calls `lpq_sphincs_verify`). The checker also fails when no call from outside the proved code reaches a selected wrapper; this catches a binary that holds the proved code without calling it, but does not show that the call runs.
+
+On Linux AArch64, the proved assembly does not emit `bti c` landing pads or `GNU_PROPERTY_AARCH64_FEATURE_1_BTI` notes (direct calls work; indirect calls under enforced BTI require care), and statically linked binaries with `.text` larger than 128 MiB may introduce linker branch veneers. Check final statically linked client binaries with `check-linked-elf-arm`.
 
 ## Build and test
 

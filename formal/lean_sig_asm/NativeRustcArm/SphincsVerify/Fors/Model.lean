@@ -63,9 +63,6 @@ namespace Run
 
 variable (r : Run)
 
-theorem forsUpTo_zero (c : Nat) :
-    r.forsUpTo c 0 = forsLeaf r.seed r.idx c (r.leafOf c) (r.openingOf c).secret := rfl
-
 /-- A step is `th` of the node's address and the children. -/
 theorem forsStep_eq (c z : Nat) :
     r.forsStep c (r.forsUpTo c z) z = th r.seed (r.nodeAdrsOf c z) (r.childrenOf c z) := by

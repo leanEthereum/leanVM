@@ -87,17 +87,6 @@ theorem bytesAt_of_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) {a
     rw [off_add]
     exact r.not_callOut hpre hc ha hN (by omega) (by omega)
 
-/-- `bytesOf` of the frame's bytes a call did not change. -/
-theorem bytesOf_of_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) {a n N : Nat}
-    (ha : a + n ≤ 21624) (hN : N ≤ finalizeStack)
-    (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) {o k : Nat} (ho : o + k ≤ 21624)
-    (hd : o + k ≤ a ∨ a + n ≤ o) : bytesOf m'.dmem (r.off o) k = bytesOf m.dmem (r.off o) k := by
-  unfold bytesOf
-  apply List.map_congr_left
-  intro i hi
-  rw [List.mem_range] at hi
-  rw [hout _ (by rw [off_add]; exact r.not_callOut hpre hc ha hN (by omega) (by omega))]
-
 /-! ## Preconditions -/
 
 /-- **`memset(a, _, n)`**'s precondition. -/

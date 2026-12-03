@@ -248,12 +248,6 @@ theorem bytesAt_prefix {d : DataMem} {o : Nat} {p q : List UInt8} (h : BytesAt d
     BytesAt d (r.off o) p := fun i hi ↦ by
   rw [h i (by simp; omega), List.getElem_append_left hi]
 
-theorem bytesAt_suffix {d : DataMem} {o : Nat} {p q : List UInt8} (h : BytesAt d (r.off o) (p ++ q)) :
-    BytesAt d (r.off (o + p.length)) q := fun i hi ↦ by
-  rw [Run.off_add, show o + p.length + i = o + (p.length + i) by omega, ← Run.off_add,
-    h (p.length + i) (by simp; omega), List.getElem_append_right (by omega)]
-  simp
-
 /-- **Bytes of a copy**: where `n` bytes from `b` were copied to `a`, the copy's bytes at `o` are
 the source's. -/
 theorem slice_copy {d d' : DataMem} {a b n o : Nat} {bs : List UInt8}
@@ -271,9 +265,6 @@ theorem bytesOf_of_bytesAt' {d : DataMem} {a : BitVec 64} {bs : List UInt8} {n :
     (h : BytesAt d a bs) (hl : bs.length = n) : bytesOf d a n = bs := by
   subst hl
   exact bytesOf_of_bytesAt h
-
-theorem bytesAt_eq_bytesOf {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) :
-    bytesOf d a bs.length = bs := bytesOf_of_bytesAt h
 
 /-- The bytes of a load of known bytes. -/
 theorem bytes_load {m : MachineData} {vars : Nat → BitVec 64} {o n : Nat} {bs : List UInt8}
@@ -432,8 +423,6 @@ public section
 
 variable {r : Run}
 
-theorem Keep.refl (m : MachineData) : Keep r m m := fun _ _ _ ↦ rfl
-
 theorem Keep.trans {m₁ m₂ m₃ : MachineData} (h₁ : Keep r m₁ m₂) (h₂ : Keep r m₂ m₃) :
     Keep r m₁ m₃ := fun o ho hs ↦ (h₂ o ho hs).trans (h₁ o ho hs)
 
@@ -517,7 +506,6 @@ theorem length_leavesMem : (wordsBytes (r.leaves.map Nat.toUInt64)).length = 192
   omega
 
 theorem length_be64 (x : UInt64) : (be64 x).length = 8 := rfl
-theorem length_be32 (x : UInt32) : (be32 x).length = 4 := rfl
 
 /-- `m'` has `m`'s frame bytes below the scratch and those of the leaves. -/
 @[expose] def Low (r : Run) (m m' : MachineData) : Prop :=
@@ -526,9 +514,6 @@ theorem length_be32 (x : UInt32) : (be32 x).length = 4 := rfl
 
 theorem Keep.low {m m' : MachineData} (hk : Keep r m m') : Low r m m' :=
   fun o ho ↦ hk o (by omega) (by unfold Scr; omega)
-
-theorem Low.trans {m₁ m₂ m₃ : MachineData} (h₁ : Low r m₁ m₂) (h₂ : Low r m₂ m₃) :
-    Low r m₁ m₃ := fun o ho ↦ (h₂ o ho).trans (h₁ o ho)
 
 theorem Low.bytesAt {m m' : MachineData} (hk : Low r m m') {o : Nat} {bs : List UInt8}
     (h : BytesAt m.dmem (r.off o) bs) (_ho : o + bs.length ≤ 21616)

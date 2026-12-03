@@ -13,9 +13,8 @@ the bottom key's tree and key pair words (`80`, `68`), the 24 leaves (`10352`) a
 (`12396`) stay (`Base`); within the tree's nodes also its spills: the opening's address (`72`),
 the leaf index (`88`) (`Spills`). `Keep0`/`Keep`: those and the frame's
 invariant; `KeepC0`/`KeepC`: at a call. A block whose writes miss the kept bytes keeps them
-(`keepOK0`, `keepOK`, decided on the literal state; `Keep0.of_block`, `Keep.of_block`, ...); a call
-changing only scratch bytes (`Scratch`: `560 .. 10352`) and its stack keeps them
-(`Keep0.of_call`, `Keep.of_call`).
+(`keepOK0`, `keepOK`, decided on the literal state; `Keep.of_block`, ...); a call changing only
+scratch bytes (`Scratch`: `560 .. 10352`) and its stack keeps them (`Keep.of_call`).
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Fors
@@ -174,13 +173,6 @@ theorem frameWrites_of {S : SState} (h : keepOK0 S = true) : Run.frameWrites S =
   simp only [keepOK0, Bool.and_eq_true] at h
   exact h.1.1.1.1.1.1.1
 
-/-- **A block keeping RSP the base** keeps `Keep0`. -/
-theorem Keep0.of_block (hpre : r.Pre) {c : Nat} {m m' : MachineData} (hK : Keep0 r c m)
-    {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState} (hm : Match (r.env m vars ret) S m')
-    (hwf : (r.env m vars ret).WF) (hok : keepOK0 S = true) (hsp : S.reg .rsp = some (.ptr 0 0)) :
-    Keep0 r c m' :=
-  ⟨Run.Frame.of_match r hpre hK.1 hm hwf hsp (frameWrites_of hok), hK.2.of_block hpre hm hwf hok⟩
-
 /-- **A block ending in a call** keeps `KeepC0`. -/
 theorem KeepC0.of_block (hpre : r.Pre) {c : Nat} {m m' : MachineData} (hK : Keep0 r c m)
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState} (hm : Match (r.env m vars ret) S m')
@@ -227,14 +219,6 @@ theorem Spills.of_call (hpre : r.Pre) {c : Nat} {m m' : MachineData} (hc : r.AtC
       BytesAt m'.dmem (r.off o) bs := fun ho h ↦
     r.bytesAt_of_call hpre hc (a := a) (n := n) (by omega) hN hout (by omega) (by omega) h
   exact ⟨hk (by flen) hT.1, hk (by flen) hT.2⟩
-
-/-- **A call changing scratch** keeps `Keep0`. -/
-theorem Keep0.of_call (hpre : r.Pre) {c : Nat} {m m' : MachineData} (hK : KeepC0 r c m)
-    (hS : Saved m m') (hsp : rspOf m' = rspOf m + 8#64) {a n N : Nat} (ha : Scratch a n)
-    (hN : N ≤ finalizeStack) (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) :
-    Keep0 r c m' :=
-  ⟨r.frame_of_call hpre hK.1 hS hsp (by unfold Scratch at ha; omega) hN hout,
-    hK.2.of_call hpre hK.1 ha hN hout⟩
 
 /-- **A call changing scratch** keeps `Keep`. -/
 theorem Keep.of_call (hpre : r.Pre) {c : Nat} {m m' : MachineData} (hK : KeepC r c m)

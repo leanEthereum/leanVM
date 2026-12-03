@@ -8,7 +8,11 @@
 #      and adversarial edge layouts (aliased inputs, exact `2^64` boundaries, unaligned x86-64 stack).
 #   3. AArch64 linked ELF (`--no-relax`) Lean kernel verification with real valid signature + edge layouts.
 #   4. Full-instruction physical x86-64 CPU vs Kraken `step1` differential verification (valid + tampered +
-#      dual undefined-flag seeds) and concrete AArch64 Kraken `step1` execution across all 23 KAT vectors.
+#      dual undefined-flag seeds), each held to its committed list of unexecuted sites (`sites/`).
+#   5. AArch64 Kraken `step1` against the Unicorn emulator in lockstep (`lockstep-arm.sh`), and concrete
+#      AArch64 Kraken `step1` execution across all 23 KAT vectors.
+#   6. The pure Lean linked-ELF checkers, the decoder fuzzers, the gate mutation tests, and Kraken's own
+#      test modules at the pin (`kraken-tests.sh`).
 #
 # Usage:
 #   formal/lean_sig_asm/run/empirical-check.sh [--callers native,go,python,node]
@@ -45,7 +49,7 @@ llvm_objcopy="${LLVM_OBJCOPY:-$(command -v llvm-objcopy || echo "$rust_llvm_bin/
 llvm_strip="${LLVM_STRIP:-$(command -v llvm-strip || echo "$rust_llvm_bin/llvm-strip")}"
 
 echo "=== 1. Build Lean empirical executables ==="
-(cd "$native" && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm fuzz-decoder-x64 fuzz-decoder-arm)
+(cd "$native" && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm fuzz-decoder-x64 fuzz-decoder-arm lockstep-arm)
 
 echo "=== 2. Lean end-to-end byte-decoder KAT evaluation ==="
 "$native/.lake/build/bin/check-sphincs-bytes-kat" "$crates"
@@ -131,6 +135,7 @@ EOF
   python3 "$here/capture_live_snapshot.py" \
     --elf "$native_so" --out "$tmp/snap_native.json" --expected 1 \
     -- "$tmp/native_driver" "$native_so" "$kat"
+  bash "$here/assert-proved-entry.sh" "$native_so" -- "$tmp/native_driver" "$native_so" "$kat"
   python3 "$here/elf_witness.py" --arch x86_64 \
     --elf "$native_so" --snapshot "$tmp/snap_native.json" --edge-layouts \
     --out "$tmp/w_native.lean"
@@ -145,10 +150,22 @@ open(sys.argv[2], "w").write(json.dumps(s))
   python3 "$here/elf_witness.py" --arch x86_64 \
     --elf "$native_so" --snapshot "$tmp/snap_native_overlap.json" \
     --out "$tmp/w_native_overlap.lean"
-  if (cd "$native" && lake env lean "$tmp/w_native_overlap.lean" >/dev/null 2>&1); then
+  if (cd "$native" && lake env lean "$tmp/w_native_overlap.lean") >"$tmp/w_native_overlap.log" 2>&1; then
     echo "ERROR: negative overlapping-stack witness unexpectedly type-checked" >&2
     exit 1
   fi
+  # The expected failure: `omega` cannot prove a disjointness of the stack and pk (`rdi`), and
+  # nothing else fails.
+  python3 - "$tmp/w_native_overlap.lean" "$tmp/w_native_overlap.log" <<'PY'
+import re, sys
+src = open(sys.argv[1], encoding="utf-8").read().split("\n")
+log = open(sys.argv[2], encoding="utf-8").read()
+errors = re.findall(r"^\S+\.lean:(\d+):\d+: error: (.*)$", log, re.M)
+other = [e for e in errors if e[1] != "omega could not prove the goal:"]
+pk = [e for e in errors if "hrdi" in src[int(e[0]) - 1]]
+if not errors or other or not pk:
+    sys.exit(f"ERROR: negative overlapping-stack witness failed for another reason:\n{log}")
+PY
   echo "OK negative witness rejected (pk overlapping stack)"
 fi
 
@@ -166,10 +183,15 @@ if has_caller go; then
     go_staged_lib=$go_lib
   fi
   (cd "$bindings/go" && go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o "$tmp/go_sphincs.test" .)
-  python3 "$here/capture_live_snapshot.py" \
+  # Go reaches the proved code through `lpq_sphincs_verify`, which calls `sphincs_verify_checked`;
+  # `sphincs_verify_bool` is linked from the archive and has a caller only if the binary holds the
+  # aggregation code, so the checks select the checked wrapper.
+  python3 "$here/capture_live_snapshot.py" --checker-arg=--wrappers --checker-arg=checked \
     --elf "$tmp/go_sphincs.test" --out "$tmp/snap_go.json" --expected 1 \
     -- "$tmp/go_sphincs.test" -test.run '^TestSphincsBitFlipRegionsRejected$'
-  python3 "$here/elf_witness.py" --arch x86_64 \
+  bash "$here/assert-proved-entry.sh" --wrappers checked "$tmp/go_sphincs.test" \
+    -- "$tmp/go_sphincs.test" -test.run '^TestSphincsBitFlipRegionsRejected$'
+  python3 "$here/elf_witness.py" --arch x86_64 --checker-arg=--wrappers --checker-arg=checked \
     --elf "$tmp/go_sphincs.test" --snapshot "$tmp/snap_go.json" \
     --out "$tmp/w_go.lean"
   check_witness_axioms "$tmp/w_go.lean" "$tmp/w_go.log"
@@ -179,10 +201,13 @@ if has_caller python; then
   echo "=== 3c. Live ASLR snapshot Lean kernel witness (Python PyO3) ==="
   pybin=$(cd "$bindings/python" && uv run --extra dev which python)
   pyso=$(cd "$bindings/python" && "$pybin" -c "import py_lean_pq.py_lean_pq as m; print(m.__file__)")
-  python3 "$here/capture_live_snapshot.py" \
+  # The PyO3 module calls `sphincs_verify_bool` only, as `bindings-ci.yml` checks it.
+  python3 "$here/capture_live_snapshot.py" --checker-arg=--wrappers --checker-arg=bool \
     --elf "$pyso" --out "$tmp/snap_py.json" --expected 1 \
     -- "$pybin" -m pytest "$bindings/python/tests/test_known_answer.py" -k test_reproduces_the_known_answer
-  python3 "$here/elf_witness.py" --arch x86_64 \
+  bash "$here/assert-proved-entry.sh" --wrappers bool "$pyso" \
+    -- "$pybin" -m pytest "$bindings/python/tests/test_known_answer.py" -k test_reproduces_the_known_answer
+  python3 "$here/elf_witness.py" --arch x86_64 --checker-arg=--wrappers --checker-arg=bool \
     --elf "$pyso" --snapshot "$tmp/snap_py.json" \
     --out "$tmp/w_py.lean"
   check_witness_axioms "$tmp/w_py.lean" "$tmp/w_py.log"
@@ -206,10 +231,13 @@ const sig = Buffer.from(lines[1], 'hex');
 const msg = Buffer.from(Array.from({ length: 32 }, (_, i) => (7 * i + 3) & 0xff));
 lpq.sphincsVerify(pk, msg, sig);
 EOF
-  python3 "$here/capture_live_snapshot.py" \
+  # The N-API addon calls `sphincs_verify_bool` only, as `bindings-ci.yml` checks it.
+  python3 "$here/capture_live_snapshot.py" --checker-arg=--wrappers --checker-arg=bool \
     --elf "$node_addon" --out "$tmp/snap_node.json" --expected 1 \
     -- node "$tmp/run_node.mjs" "$bindings/node" "$kat"
-  python3 "$here/elf_witness.py" --arch x86_64 \
+  bash "$here/assert-proved-entry.sh" --wrappers bool "$node_addon" \
+    -- node "$tmp/run_node.mjs" "$bindings/node" "$kat"
+  python3 "$here/elf_witness.py" --arch x86_64 --checker-arg=--wrappers --checker-arg=bool \
     --elf "$node_addon" --snapshot "$tmp/snap_node.json" \
     --out "$tmp/w_node.lean"
   check_witness_axioms "$tmp/w_node.lean" "$tmp/w_node.log"
@@ -223,38 +251,38 @@ printf 'int sphincs_verify(void*,void*,void*); int _start(void){return sphincs_v
 rust_lld="$rust_llvm_bin/rust-lld"
 "$rust_lld" -flavor gnu --no-relax -o "$tmp/arm_test" "$tmp/main_arm.o" "$tmp/sig_arm.o"
 python3 "$here/elf_witness.py" --arch aarch64 \
-  --elf "$tmp/arm_test" --kat-hex "$kat" --edge-layouts \
+  --elf "$tmp/arm_test" --kat-hex "$kat" --edge-layouts --checker-arg=--no-wrappers \
   --emit-layout-json "$tmp/arm_layout.json" \
   --out "$tmp/w_arm.lean"
 check_witness_axioms "$tmp/w_arm.lean" "$tmp/w_arm.log"
 
 echo "=== 5. Full-instruction physical x86-64 CPU vs Kraken step1 differential check ==="
-python3 "$here/diff_kraken_cpu.py" --undef-seed 0 --min-unique-pcs 1500
-python3 "$here/diff_kraken_cpu.py" --undef-seed 18446744073709551615 --min-unique-pcs 1500
-python3 "$here/diff_kraken_cpu.py" --tamper-offset 0 --min-unique-pcs 500
+python3 "$here/diff_kraken_cpu.py" --undef-seed 0 --unexecuted "$here/sites/x64-valid.txt"
+python3 "$here/diff_kraken_cpu.py" --undef-seed 18446744073709551615 --unexecuted "$here/sites/x64-valid.txt"
+python3 "$here/diff_kraken_cpu.py" --tamper-offset 0 --unexecuted "$here/sites/x64-tamper-sig0.txt"
 
 echo "=== 6. Cold-path callee hardware diff & single-instruction x86-64 silicon fuzzer ==="
-python3 "$here/diff_callees_cpu.py" --undef-seed 0
-python3 "$here/diff_callees_cpu.py" --undef-seed 18446744073709551615
+python3 "$here/diff_callees_cpu.py" --undef-seed 0 --unexecuted "$here/sites/x64-callees.txt"
+python3 "$here/diff_callees_cpu.py" --undef-seed 18446744073709551615 --unexecuted "$here/sites/x64-callees.txt"
 python3 "$here/fuzz_kraken_x64.py"
 
-echo "=== 7. Hardened check-linked-elf.py and pure Lean check-linked-elf-{x64,arm} ==="
+echo "=== 7. Pure Lean check-linked-elf-{x64,arm}, decoder fuzzers, gate mutations ==="
 native_so=$bindings/target/release/liblean_pq_native.so
-python3 "$here/check-linked-elf.py" --arch x86_64 "$native_so"
 cp "$native_so" "$tmp/native_stripped.so"
 "$llvm_strip" "$tmp/native_stripped.so"
-python3 "$here/check-linked-elf.py" --arch x86_64 --allow-stripped "$tmp/native_stripped.so"
-python3 "$here/check-linked-elf.py" --arch aarch64 "$tmp/arm_test"
 cp "$tmp/arm_test" "$tmp/arm_stripped"
 "$llvm_strip" "$tmp/arm_stripped"
-python3 "$here/check-linked-elf.py" --arch aarch64 --allow-stripped "$tmp/arm_stripped"
-"$native/.lake/build/bin/check-linked-elf-x64" "$native_so"
-"$native/.lake/build/bin/check-linked-elf-arm" --no-wrappers "$tmp/arm_test"
+"$native/.lake/build/bin/check-linked-elf-x64" "$native_so" "$tmp/native_stripped.so"
+"$native/.lake/build/bin/check-linked-elf-arm" --no-wrappers "$tmp/arm_test" "$tmp/arm_stripped"
 python3 "$here/test-check-linked-elf-lean.py"
 python3 "$here/fuzz-elf-decoders.py"
 bash "$here/test-gates-mutation.sh"
 
-echo "=== 8. Concrete AArch64 Kraken step1 across all 23 KAT vectors ==="
+echo "=== 8. AArch64 Kraken step1 against Unicorn, and across all 23 KAT vectors ==="
+bash "$here/lockstep-arm.sh"
 "$native/.lake/build/bin/run-elf-arm" --layout "$tmp/arm_layout.json" --crates "$crates"
+
+echo "=== 9. Kraken's test modules at the pin ==="
+bash "$here/kraken-tests.sh"
 
 echo "ALL EMPIRICAL CHECKS PASSED"

@@ -104,7 +104,6 @@ end
 /-- The sibling's index of `b144`. -/
 @[expose] public def idxS : Sym := .un (.shift .LSL 4) .W64 (.reg .X24)
 
-
 public section
 
 variable [Host] (r : Run)
@@ -192,10 +191,6 @@ theorem write_pair [Labels] {m m' : MachineData} {vars : Nat → BitVec 64} {S :
   refine bytesAt_cat (l8' a ha) (write_bytes hm (by omega) h₁ e₁) ?_
   refine bytesAt_cat (l8 b hb) (write_bytes hm (by omega) h₂ e₂) ?_
   exact write_bytes hm (by omega) h₃ e₃
-
-omit [Host] in
-theorem eval_load [Labels] {m : MachineData} {vars : Nat → BitVec 64} (o n : Nat) :
-    (Sym.load 0 o n).eval (r.env m vars) = (r.env m vars).load 0 o n := rfl
 
 omit [Host] in
 /-- The sibling's index: `z << 4`. -/

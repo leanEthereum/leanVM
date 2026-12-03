@@ -119,10 +119,6 @@ theorem le32_load (c : UInt32) :
   simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one]
   omega
 
-theorem lit_word (n : Nat) :
-    (List.range 8).map (byteOf (BitVec.ofNat 64 n)) = wordBytes n.toUInt64 :=
-  bytes_word _
-
 /-! ## The state after the block and `memset` -/
 
 namespace Run
@@ -149,7 +145,6 @@ theorem ptr_eval (m : MachineData) (o : Nat) : (Sym.ptr 0 (o : Int)).eval (r.env
   rw [BitVec.ofInt_natCast]
 
 end Run
-
 
 theorem zeros4 : (List.range 4).map (byteOf (BitVec.ofNat 64 0)) = [0, 0, 0, 0] := by decide
 theorem zeros8 : (List.range 8).map (byteOf (BitVec.ofNat 64 0)) = List.replicate 8 0 := by decide

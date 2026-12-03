@@ -8,7 +8,7 @@ public import Elf.X64.BinaryBridge
 Constructs a minimal synthetic x86-64 `ET_EXEC` ELF64 binary (`ByteArray`) containing one scalar
 function (`leaq ro_tbl(%rip), %rax; retq`) and one 8-byte `.rodata` table, proves
 `verifyX64Elf = .ok ()` in the Lean kernel (zero `native_decide`, zero extra axioms), instantiates
-`verifyX64Elf_sound`, and verifies kernel rejection of code mutation, `.rodata` mutation, VEX/AVX
+`verifyX64Elf_layout`, and verifies kernel rejection of code mutation, `.rodata` mutation, VEX/AVX
 opcode injection, writable `.rodata`, and executable `PT_GNU_STACK`.
 -/
 
@@ -90,13 +90,13 @@ private theorem eq_ok_unit_of_isOk {e : Except String Unit} (h : e.isOk = true) 
 theorem miniElf_verified : verifyX64Elf miniSpec miniElf miniLay = .ok () :=
   eq_ok_unit_of_isOk (by decide +kernel)
 
-/-- End-to-end instantiation of `verifyX64Elf_sound` on the kernel-checked ELF bytes. -/
-theorem miniElf_sound :
+/-- Instantiation of the layout theorem `verifyX64Elf_layout` on the kernel-checked ELF bytes. -/
+theorem miniElf_layout :
     let hst := verifyX64Elf_structuralOk miniElf_verified
     let host := mkX64Host miniSpec miniLay hst
     (∃ k, @Placed host miniProg k) ∧
     @Labels.label (@instLabelsOfHost host) "ro_tbl" = Int64.ofNat 0x20200 := by
-  have ⟨hP, hR, _⟩ := verifyX64Elf_sound miniSpec miniElf miniLay miniElf_verified
+  have ⟨hP, hR, _⟩ := verifyX64Elf_layout miniSpec miniElf miniLay miniElf_verified
   exact ⟨hP 0 (by decide), hR 0 (by decide)⟩
 
 /-- Negative kernel test: flipping 1 displacement byte in `leaq` is rejected. -/

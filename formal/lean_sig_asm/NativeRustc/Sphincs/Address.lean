@@ -8,7 +8,7 @@ public import Statement.LeanSphincs
 # The address is FIPS 205's
 
 `u32::to_be_bytes` and `u64::to_be_bytes` are `bigEndianBytes` (`be32_eq`, `be64_eq`); every
-address the Rust code builds is `adrsBytes` of its eight words (`adrsNew_eq`, `withType_eq`, ...,
+address the Rust code builds is `adrsBytes` of its eight words (`withType_eq`, ...,
 `OtsKey.adrs_eq`), which is the statement's `Address.toBytes` (`adrsBytes_eq`); the key of an
 index is the statement's (`OtsKey.ofIndex_tree`, `OtsKey.ofIndex_leaf`).
 -/
@@ -50,14 +50,8 @@ type, the key pair, the chain or tree height, the hash or tree index. -/
 def adrsBytes (layer : UInt32) (tree : UInt64) (t kp ch h : UInt32) : List UInt8 :=
   be32 layer ++ (be32 0 ++ (be64 tree ++ (be32 t ++ (be32 kp ++ (be32 ch ++ be32 h)))))
 
-theorem adrsNew_eq (layer : UInt32) (tree : UInt64) : adrsNew layer tree = adrsBytes layer tree 0 0 0 0 :=
-  (rfl)
-
 theorem withType_eq (layer : UInt32) (tree : UInt64) (t kp ch h t' : UInt32) :
     withType (adrsBytes layer tree t kp ch h) t' = adrsBytes layer tree t' 0 0 0 := (rfl)
-
-theorem withKeyPair_eq (layer : UInt32) (tree : UInt64) (t kp ch h kp' : UInt32) :
-    withKeyPair (adrsBytes layer tree t kp ch h) kp' = adrsBytes layer tree t kp' ch h := (rfl)
 
 theorem withChain_eq (layer : UInt32) (tree : UInt64) (t kp ch h ch' : UInt32) :
     withChain (adrsBytes layer tree t kp ch h) ch' = adrsBytes layer tree t kp ch' h := (rfl)

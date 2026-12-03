@@ -2,20 +2,24 @@
 """Full-instruction differential check: Kraken x86-64 `step1` vs physical x86-64 CPU.
 
 Usage:
-  diff_kraken_cpu.py [--elf PATH] [--kat-hex PATH] [--tamper-offset N] [--undef-seed N] [--min-unique-pcs N]
+  diff_kraken_cpu.py --unexecuted FILE [--update-sites] [--elf PATH] [--kat-hex PATH] [--tamper-offset N]
+                     [--undef-seed N]
 
 Runs the real linked Linux x86-64 ELF (`liblean_pq_native.so` by default) loaded via `dlopen` with
 live ASLR inside a guarded `mmap` stack and `PROT_READ` input buffers flanked by `PROT_NONE` guard
 pages under a native C `ptrace(PTRACE_SINGLESTEP)` tracer, recording `rip`, all 16 GPRs, and
 `eflags` at EVERY executed hardware instruction from `sphincs_verify` entry through `ret`, plus
-the full 22,304-byte stack and read-only footprint at entry and exit. Then runs `lake exe
-run-elf-x64 --trace-bin --trace-with-flags --stack-init-bin --stack-exit-bin` on the same live
-ASLR layout and initial state to check bit-for-bit PC, GPR, and defined status-flag agreement at
-every step and full 30,348-byte memory agreement at exit (not per-step memory snapshots).
+the 22,304-byte stack at entry and exit. Then runs `run-elf-x64 --trace-bin --stack-init-bin
+--stack-exit-bin` on the same live ASLR layout and initial state to check bit-for-bit PC, GPR, and
+defined status-flag agreement at every step, and the stack bytes at exit (not per-step memory
+snapshots). The read-only inputs, tables and GOT slots are compared, on each side, with their
+entry image.
+
+The instruction sites of the six proved functions that the run does not execute must be exactly
+the committed list `--unexecuted` (`symbol+0xoffset` per line); `--update-sites` rewrites it.
 """
 
 import argparse
-import importlib.util
 import json
 import os
 import pathlib
@@ -23,6 +27,9 @@ import struct
 import subprocess
 import sys
 import tempfile
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import linked_layout  # noqa: E402
 
 
 PTRACE_TRACER_C = r"""
@@ -385,31 +392,14 @@ int main(int argc, char **argv) {
 """
 
 
-def load_module(path, name):
-    spec = importlib.util.spec_from_file_location(name, path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-def first_pt_load_diff(elf_path):
-    data = pathlib.Path(elf_path).read_bytes()
-    _, _, _, _, phoff, _, _, _, phentsize, phnum = struct.unpack_from("<HHIQQQIHHH", data, 16)
-    for i in range(phnum):
-        off = phoff + i * phentsize
-        p_type, _, p_offset, p_vaddr = struct.unpack_from("<IIQQ", data, off)
-        if p_type == 1:
-            return p_vaddr - p_offset
-    raise SystemExit(f"no PT_LOAD in {elf_path}")
-
-
 def main():
     parser = argparse.ArgumentParser(description="Full-instruction differential check: Kraken x86-64 vs physical CPU")
     parser.add_argument("--elf", help="Path to linked x86-64 .so (default: bindings/target/release/liblean_pq_native.so)")
     parser.add_argument("--kat-hex", help="Path to known_answer.hex")
     parser.add_argument("--tamper-offset", type=int, default=-1, help="Flip bit 0 of sig[offset] (-1 for valid)")
     parser.add_argument("--undef-seed", type=int, default=0, help="Seed for Kraken Effects.undefined")
-    parser.add_argument("--min-unique-pcs", type=int, default=0, help="Fail if fewer unique PCs execute")
+    parser.add_argument("--unexecuted", required=True, help="Committed list of the sites the run does not execute")
+    parser.add_argument("--update-sites", action="store_true", help="Rewrite --unexecuted instead of checking it")
     parser.add_argument("--clang", default=os.environ.get("CLANG", "clang"))
     parser.add_argument("--objdump", default=os.environ.get("OBJDUMP", "llvm-objdump"))
     args = parser.parse_args()
@@ -419,12 +409,11 @@ def main():
     repo_root = native_dir.parents[1]
     elf_path = pathlib.Path(args.elf) if args.elf else repo_root / "bindings/target/release/liblean_pq_native.so"
     kat_path = pathlib.Path(args.kat_hex) if args.kat_hex else repo_root / "crates/lean_sphincs/tests/lean_sphincs/known_answer.hex"
-    asm_path = native_dir / "rustc/asm/signatures-x86_64.s"
 
-    cle = load_module(run_dir / "check-linked-elf.py", "check_linked_elf")
-    ew = load_module(run_dir / "elf_witness.py", "elf_witness")
-    funcs, rodata, got_slots, _ = ew.inspect_elf(cle, "x86_64", asm_path, elf_path, args.clang, args.objdump)
-    first_diff = first_pt_load_diff(elf_path)
+    funcs, rodata, got_slots, fn_sizes, _, _ = linked_layout.inspect_elf(
+        "x86_64", elf_path, args.clang, args.objdump
+    )
+    _, _, first_diff = linked_layout.elf_type(elf_path)
 
     run_elf_bin = native_dir / ".lake/build/bin/run-elf-x64"
     if not run_elf_bin.exists():
@@ -488,13 +477,19 @@ def main():
                 "--layout", str(layout_json),
                 "--snapshot", str(snap_json),
                 "--trace-bin", str(trace_bin),
-                "--trace-with-flags",
                 "--stack-init-bin", str(stack_init_bin),
                 "--stack-exit-bin", str(stack_exit_bin),
                 "--undef-seed", str(args.undef_seed),
-                "--min-unique-pcs", str(args.min_unique_pcs),
             ],
             check=True,
+        )
+
+        # Kraken agreed with every hardware `rip`, so the trace gives the executed sites.
+        bias = snap["load_bias"]
+        data = trace_bin.read_bytes()
+        executed = {struct.unpack_from("<Q", data, off)[0] - bias for off in range(0, len(data), 144)}
+        linked_layout.check_sites(
+            args.unexecuted, linked_layout.site_names(funcs, fn_sizes, "x86_64"), executed, args.update_sites
         )
 
 

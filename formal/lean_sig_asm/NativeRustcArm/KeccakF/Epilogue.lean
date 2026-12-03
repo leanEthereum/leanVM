@@ -21,7 +21,6 @@ public section
 
 variable [Host]
 
-set_option linter.unusedSimpArgs false in
 /-- **The epilogue.** -/
 theorem epilogue_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineData}
     (hpre : KeccakFPre m0) {m : MachineData} (hA : At m0 24 m) :
@@ -41,11 +40,11 @@ theorem epilogue_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : Machin
   obtain ⟨s8, s96, s112, s120, s128, s136, s144, s152, s160, s168, s176, s184, -⟩ := hsv
   have hm : Match env startEpi m :=
     match_ofMachine ⟨rfl, fun _ => frame_aligned hstk, rfl, fun h => absurd h (by decide), trivial⟩
-      (by rw [hA.sp]; simp [Sym.eval, Env.base, env]) trivial trivial trivial
+      (by rw [hA.sp]; simp [Sym.eval, Env.base]) trivial trivial trivial
       ⟨by
         show env.load 0 8 8 = _
         rw [load_of_wordAt (r := 0) s8]
-        simp [Env.base, env]
+        simp [Env.base]
         rfl, trivial⟩
   have hregs := hA.regs
   have hslots := hA.slots
@@ -120,7 +119,7 @@ theorem epilogue_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : Machin
     cases r <;> try exact absurd hr (by decide)
     all_goals first
       | exact (Match.reg_eq hm hm' rfl rfl).trans hA.x29
-      | exact UInt64.toBitVec_inj.mp ((hm'.regs _ _ rfl).trans (by sym_simp; simp only [t96, t112, t120, t128, t136, t144, t152, t160, t168, t176, t184]))
+      | exact UInt64.toBitVec_inj.mp ((hm'.regs _ _ rfl).trans (by sym_simp; simp only [t112, t120, t128, t136, t144, t152, t160, t168, t176, t184]))
   · apply UInt64.toBitVec_inj.mp
     rw [hm'.sp]
     show m0.regs.SP.toBitVec - BitVec.ofNat 64 192 + BitVec.ofInt 64 192 = _

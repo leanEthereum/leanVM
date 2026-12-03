@@ -57,68 +57,96 @@ fi
 echo "PASS [reject] build.sh: 1-byte Rust edit in sphincs.rs rejected against SHA256SUMS"
 
 # ------------------------------------------------------------------------------
-# 2. `rustc/ingest/compare.py` (used by `faithful.sh`) must reject:
-#    - an inserted instruction in x86-64 `sphincs_verify`
-#    - an inserted instruction in AArch64 `sphincs_verify`
-#    - a 1-byte `.rodata` mutation in x86-64 Keccak round constants
+# 2. `rustc/ingest/compare.py` (used by `faithful.sh`) must reject, on both architectures:
+#    - an inserted instruction in `sphincs_verify`;
+#    - same-length edits that only the instruction bytes show: a register, an immediate, a
+#      branch condition;
+#    - same-length edits that only the relocations show: a call target, a relocation addend, one
+#      byte of the layer-height table in `.rodata`.
+#    Each rejection must name the expected kind of difference, so the test fails if `compare.py`
+#    stops comparing instruction bytes or relocations.
 # ------------------------------------------------------------------------------
 (cd "$pkg" && lake build -q print-rustc-code-x64 print-rustc-code-arm >&2)
 
-for arch in x64 arm; do
-  case $arch in
-    x64) target=x86_64-unknown-linux-musl rustc_s="$pkg/rustc/asm/signatures-x86_64.s" ;;
-    arm) target=aarch64-unknown-linux-musl rustc_s="$pkg/rustc/asm/signatures-aarch64.s" ;;
-  esac
-  "$pkg/.lake/build/bin/print-rustc-code-$arch" sphincs "$tmp/ing-$arch.s"
-  clang --target="$target" -c "$rustc_s" -o "$tmp/rustc-$arch.o"
-  clang --target="$target" -c "$tmp/ing-$arch.s" -o "$tmp/ing-$arch.o"
+lh=.Lanon.bee145f0cb2eac5728ff95be1b200579.2
 
-  # Control: unmodified ingested object must pass compare.py
-  python3 "$pkg/rustc/ingest/compare.py" --entry sphincs_verify "$tmp/rustc-$arch.o" "$tmp/ing-$arch.o" >/dev/null
-
-  # Mutation A: insert a `nop` immediately after `sphincs_verify:` label
-  python3 - "$tmp/ing-$arch.s" "$tmp/ing-$arch-nop.s" <<'PY'
+# mutate SRC DST OLD NEW: DST is SRC with the first line equal to OLD replaced by NEW.
+mutate() {
+  python3 - "$@" <<'PY'
 import sys
-src, dst = sys.argv[1], sys.argv[2]
-lines = open(src, encoding="utf-8").readlines()
-out = []
-found = False
-for line in lines:
-    out.append(line)
-    if not found and line.strip() == "sphincs_verify:":
-        out.append("  nop\n")
-        found = True
-assert found, "sphincs_verify: label not found"
-open(dst, "w", encoding="utf-8").writelines(out)
+src, dst, old, new = sys.argv[1:]
+lines = open(src, encoding="utf-8").read().split("\n")
+i = lines.index(old)
+lines[i] = new
+open(dst, "w", encoding="utf-8").write("\n".join(lines))
 PY
-  clang --target="$target" -c "$tmp/ing-$arch-nop.s" -o "$tmp/ing-$arch-nop.o"
-  if python3 "$pkg/rustc/ingest/compare.py" --entry sphincs_verify "$tmp/rustc-$arch.o" "$tmp/ing-$arch-nop.o" >/dev/null 2>&1; then
-    echo "FAIL: compare.py unexpectedly accepted inserted nop in $arch sphincs_verify" >&2
+}
+
+# expect_reject ARCH LABEL MUTANT.s PATTERN: compare.py rejects the mutant with a message that
+# matches PATTERN (an extended regular expression).
+expect_reject() {
+  local arch=$1 label=$2 src=$3 pattern=$4
+  clang --target="$target" -c "$src" -o "${src%.s}.o"
+  if python3 "$pkg/rustc/ingest/compare.py" --entry sphincs_verify "$tmp/rustc-$arch.o" "${src%.s}.o" \
+    >"$tmp/cmp.log" 2>&1; then
+    echo "FAIL: compare.py accepted $label in $arch" >&2
     exit 1
   fi
-  echo "PASS [reject] faithful/compare.py ($arch): inserted instruction in sphincs_verify rejected"
-done
+  if ! grep -Eq "$pattern" "$tmp/cmp.log"; then
+    echo "FAIL: compare.py rejected $label in $arch without a message matching \`$pattern\`:" >&2
+    cat "$tmp/cmp.log" >&2
+    exit 1
+  fi
+  echo "PASS [reject] faithful/compare.py ($arch): $label -> $(grep -Em1 "$pattern" "$tmp/cmp.log" | cut -c1-120)"
+}
 
-# Mutation B: flip 1 byte in `.rodata` of x86-64 printed assembly
-python3 - "$tmp/ing-x64.s" "$tmp/ing-x64-rodata.s" <<'PY'
-import re, sys
-src, dst = sys.argv[1], sys.argv[2]
-text = open(src, encoding="utf-8").read()
-ro_pos = text.find(".section .rodata")
-assert ro_pos != -1, "no .section .rodata found in ingested x86-64 assembly"
-m = re.search(r"(\.byte\s+)(0x[0-9a-fA-F]+|\d+)", text[ro_pos:])
-assert m, "no .byte directive found in .rodata of ingested x86-64 assembly"
-val = int(m.group(2), 0)
-mut = f"{m.group(1)}{val ^ 1}"
-start = ro_pos + m.start()
-end = ro_pos + m.end()
-open(dst, "w", encoding="utf-8").write(text[:start] + mut + text[end:])
-PY
-clang --target=x86_64-unknown-linux-musl -c "$tmp/ing-x64-rodata.s" -o "$tmp/ing-x64-rodata.o"
-if python3 "$pkg/rustc/ingest/compare.py" --entry sphincs_verify "$tmp/rustc-x64.o" "$tmp/ing-x64-rodata.o" >/dev/null 2>&1; then
-  echo "FAIL: compare.py unexpectedly accepted mutated .rodata byte in x86-64 assembly" >&2
-  exit 1
-fi
-echo "PASS [reject] faithful/compare.py (x64): 1-byte .rodata mutation rejected"
+bytes_diff='^MISMATCH [^ ]+\+0x[0-9a-f]+: bytes [0-9a-f]+ ingested'
+reloc_diff='^MISMATCH [^ ]+\+0x[0-9a-f]+: relocation '
+
+for arch in x64 arm; do
+  case $arch in
+    x64)
+      target=x86_64-unknown-linux-musl rustc_s="$pkg/rustc/asm/signatures-x86_64.s"
+      reg=($'\tmovq %rdx, %rbx' $'\tmovq %rdx, %rcx')
+      imm=($'\tmovl $176, %r12d' $'\tmovl $177, %r12d')
+      cond=($'\tjne .LSphincsVerify_1' $'\tje .LSphincsVerify_1')
+      call=($'\tcall _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update'
+        $'\tcall _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize')
+      addend=($'\tlea .Lanon.d9de0f74e5092ce4fc2069d197adfd4c.5(%rip), %r15'
+        $'\tlea .Lanon.d9de0f74e5092ce4fc2069d197adfd4c.5+8(%rip), %r15')
+      ;;
+    arm)
+      target=aarch64-unknown-linux-musl rustc_s="$pkg/rustc/asm/signatures-aarch64.s"
+      reg=($'\torr x19, xzr, x2' $'\torr x19, xzr, x3')
+      imm=($'\tadd x22, sp, #484' $'\tadd x22, sp, #488')
+      cond=($'\tb.ne .LSphincsVerify_1' $'\tb.eq .LSphincsVerify_1')
+      call=($'\tbl memcpy' $'\tbl memset')
+      addend=($'\tadd x8, x8, :lo12:'"$lh" $'\tadd x8, x8, :lo12:'"$lh+8")
+      ;;
+  esac
+  ing="$tmp/ing-$arch.s"
+  "$pkg/.lake/build/bin/print-rustc-code-$arch" sphincs "$ing"
+  clang --target="$target" -c "$rustc_s" -o "$tmp/rustc-$arch.o"
+  clang --target="$target" -c "$ing" -o "$tmp/ing-$arch.o"
+
+  # Control: the unmodified ingested object passes.
+  python3 "$pkg/rustc/ingest/compare.py" --entry sphincs_verify "$tmp/rustc-$arch.o" "$tmp/ing-$arch.o" >/dev/null
+
+  mutate "$ing" "$tmp/m-$arch-nop.s" "sphincs_verify:" $'sphincs_verify:\n\tnop'
+  expect_reject $arch "inserted nop" "$tmp/m-$arch-nop.s" '^MISMATCH sphincs_verify[:+]'
+  mutate "$ing" "$tmp/m-$arch-reg.s" "${reg[@]}"
+  expect_reject $arch "register (${reg[0]#$'\t'} -> ${reg[1]#$'\t'})" "$tmp/m-$arch-reg.s" "$bytes_diff"
+  mutate "$ing" "$tmp/m-$arch-imm.s" "${imm[@]}"
+  expect_reject $arch "immediate (${imm[0]#$'\t'} -> ${imm[1]#$'\t'})" "$tmp/m-$arch-imm.s" "$bytes_diff"
+  mutate "$ing" "$tmp/m-$arch-cond.s" "${cond[@]}"
+  expect_reject $arch "condition (${cond[0]#$'\t'} -> ${cond[1]#$'\t'})" "$tmp/m-$arch-cond.s" "$bytes_diff"
+  mutate "$ing" "$tmp/m-$arch-call.s" "${call[@]}"
+  expect_reject $arch "call target (${call[0]#$'\t'} -> ${call[1]#$'\t'})" "$tmp/m-$arch-call.s" "$reloc_diff"
+  mutate "$ing" "$tmp/m-$arch-addend.s" "${addend[@]}"
+  expect_reject $arch "relocation addend (+8)" "$tmp/m-$arch-addend.s" "$reloc_diff"
+  mutate "$ing" "$tmp/m-$arch-rodata.s" $'\t.byte 8, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0' \
+    $'\t.byte 9, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0'
+  expect_reject $arch "layer-height .rodata byte (8 -> 9)" "$tmp/m-$arch-rodata.s" "$reloc_diff"
+done
 
 echo "ALL GATE MUTATION TESTS PASSED"

@@ -7,8 +7,7 @@ public import Elf.X64.Sym.Basic
 
 The loop's leaf is ten bits assembled with `add`s of disjoint bits (`addb %bl, %bl`, `leaq`); the
 lemmas turn them into `or`s and shifts (`add_self'`, `mul2`, `mul4`, `add_bit_shl1`, `add_lea4`),
-normalize the merges of zero-extended bytes (`extract_setWidth8`, `extract_app`, `setWidth8_app`,
-`zero_app`) and `setb`'s values (`ite_one_zero`). `bitsVal`: ten bits, most significant first.
+normalize the merges of zero-extended bytes (`setWidth8_app`, `zero_app`) and `setb`'s values (`ite_one_zero`). `bitsVal`: ten bits, most significant first.
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Digest
@@ -69,14 +68,6 @@ theorem zero_app (x : BitVec 8) : BitVec.append 0#56 x = x.setWidth 64 := by
   · simp [h]
     omega
   · simp [h, BitVec.getLsbD_of_ge x i (by omega)]
-
-theorem extract_setWidth8 (z : BitVec 8) : (BitVec.setWidth 64 z).extractLsb' 8 (64 - 8) = 0#56 := by
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp
-
-theorem extract_app (a : BitVec 56) (b : BitVec 8) : (a.append b : BitVec 64).extractLsb' 8 (64 - 8) = a :=
-  BitVec.extractLsb'_append_eq_left
 
 theorem setWidth8_app (a : BitVec 56) (b : BitVec 8) : (a.append b : BitVec 64).setWidth 8 = b :=
   BitVec.setWidth_append_eq_right

@@ -14,9 +14,9 @@ of `NativeRustc.Keccak.Hasher` new, updated and finalized), `H_msg` (`hMsg`) and
 (`chain`), the encoding (`encodeDigest`, `codeword`, `encode`), the one-time leaf (`wotsLeaf`,
 `wots.rs`), FORS (`forsRecover`, `fors.rs`), a Merkle node and `tree_fold` (`node`,
 `treeFold`), `verify` (its loop over the layers `layersFrom`, `scheme.rs`), the signature's
-parsing (`Signature.fromBytes`) and the wrapper `sphincs_verify`'s bytes of the 977 input words
-(`sphincsVerify`). `NativeRustc.Sphincs.Verify` proves `sphincsVerify` equal to
-`Sphincs.verifyWithKeccak`.
+parsing (`Signature.fromBytes`) and the wrapper `sphincs_verify` on raw byte buffers
+(`sphincsVerifyBytes`). `NativeRustc.Sphincs.Verify` proves `sphincsVerifyBytes` equal to
+`Sphincs.verifyWithKeccak` of the decoded inputs.
 
 A digest, `PK.seed` and a node are 16 bytes, a message 32, an address 32; the integers are Rust's
 (`u32`, `u64`), a `usize` a `Nat`.
@@ -292,29 +292,6 @@ def Signature.fromBytes (bytes : List UInt8) : Signature :=
       slice bytes (sigLayerOff l + 1028 + 16 * z) 16⟩
 
 /-! ## The wrapper (`rustc/sphincs.rs`) -/
-
-/-- Where layer `l`'s words start in the input: its counter. -/
-def layerWordOff (l : Nat) : Nat := 538 + 145 * l
-
-/-- The public key's 32 bytes: words `0 .. 3`, little-endian. -/
-def pkBytes (w : Nat → UInt64) : List UInt8 := wordsBytes ((List.range 4).map w)
-
-/-- The message's 32 bytes: words `4 .. 7`. -/
-def messageBytes (w : Nat → UInt64) : List UInt8 :=
-  wordsBytes ((List.range 4).map fun k ↦ w (4 + k))
-
-/-- The signature's 7740 bytes: words `8 .. 537` (`R` and the FORS openings), then per layer its
-counter word as a big-endian `u32` and its `2 (64 + h)` words. -/
-def sigBytes (w : Nat → UInt64) : List UInt8 :=
-  wordsBytes ((List.range 530).map fun k ↦ w (8 + k)) ++
-    (List.range 3).flatMap fun l ↦ be32 (w (layerWordOff l)).toUInt32 ++
-      wordsBytes ((List.range (2 * (64 + layerHeights.getD l 0))).map fun k ↦
-        w (layerWordOff l + 1 + k))
-
-/-- **`sphincs_verify`** on the input words `w`: `verify` of the key, the message and the
-signature parsed from their bytes. -/
-def sphincsVerify (w : Nat → UInt64) : Bool :=
-  verify (PublicKey.fromBytes (pkBytes w)) (messageBytes w) (Signature.fromBytes (sigBytes w))
 
 /-- **`sphincs_verify`** on raw canonical byte slices (`pk`: 32, `msg`: 32, `sig`: 7740). -/
 def sphincsVerifyBytes (pk msg sig : List UInt8) : Bool :=

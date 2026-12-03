@@ -9,9 +9,9 @@ public import NativeRustcX64.Sphincs
 public import NativeRustcX64.Rodata
 
 /-!
-# The rustc-compiled verifiers on x86-64
+# The rustc-compiled leanSPHINCS verifier on x86-64
 
-The deployed `lean_xmss::verify` and `lean_sphincs::verify`, compiled by the pinned rustc
+The deployed `lean_sphincs::verify`, compiled by the pinned rustc
 (`rustc/build.sh`) to raw x86-64 assembly, ingested as Kraken programs (`NativeRustcX64.Code`,
 `RustcIngest`, during elaboration from committed full assembly, checked against rustc's full
 assembly by `rustc/ingest/faithful.sh`) and proved against

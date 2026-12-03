@@ -6,12 +6,12 @@ public import Elf.Binary.Elf64
 public import Elf.Binary.DecodeX64
 
 /-!
-# Kernel-sound linked-ELF binary bridge for x86-64
+# Linked-ELF layout bridge for x86-64
 
-Connects raw linked x86-64 ELF bytes (`ByteArray`) directly to a concrete Kraken `Host`
-instance via the pure Lean ELF64 parser (`Elf.Binary.Elf64`), variable-length scalar x86-64
-decoder (`Elf.Binary.DecodeX64`), and `Elf.ElfWitness` (address-sorted sections with `.word`
-gap fillers):
+Connects raw linked x86-64 ELF bytes (`ByteArray`) to a concrete Kraken `Host` instance via the
+pure Lean ELF64 parser (`Elf.Binary.Elf64`), variable-length scalar x86-64 decoder
+(`Elf.Binary.DecodeX64`), and `Elf.ElfWitness` (address-sorted sections with `.word` gap
+fillers):
 
 - `verifyX64Elf`: pure, total validator checking ELF64 headers, disjoint `PT_LOAD` segments,
   non-executable `PT_GNU_STACK`, non-export of hidden symbols in `.dynsym`, `PF_X && !PF_W` code
@@ -20,13 +20,14 @@ gap fillers):
   segments with exact byte-for-byte contents, RELRO-protected `R_X86_64_RELATIVE` GOT slots for
   every symbol in `spec.gotSyms`, section non-overlap and non-wrap (`flatSecsOk`), and global
   label uniqueness (`allDistinct`).
-- `verifyX64Elf_sound`: kernel-proved soundness theorem constructing a concrete `Host` whose
-  flattened program contains all verified code and `.rodata` sections at their exact virtual
-  addresses and whose `gotSlot` map matches `lay.gotAddrs`, with `Placed` proved for every code
-  function and exact label addresses proved for every `.rodata` table.
+- `verifyX64Elf_layout`: a layout theorem. From the structural part of an accepted layout
+  (`X64ElfLayout.structuralOk`) it proves that the `Host` built by `mkX64Host` holds every code
+  function at its address in the layout (`Placed`), resolves every `.rodata` label to its address
+  in the layout, and maps each GOT slot through `lay.lookupGot`. It does not use the ELF bytes:
+  the byte checks of `verifyX64ElfBytes` are executable checks that no theorem uses.
 - `checkLinkedElfX64`: self-discovering entry point that locates callees, `.rodata` tables, GOT
   slots, and exact per-instruction byte sizes directly from `.symtab` (or entry hints) and decoded
-  RIP-relative instructions, then certifies the discovered layout with `verifyX64Elf`.
+  RIP-relative instructions, then checks the discovered layout with `verifyX64Elf`.
 -/
 
 namespace NativeRustcX64.BinaryBridge
@@ -335,16 +336,17 @@ def bytesStartsWith (bs : ByteArray) (pos : Nat) : List UInt8 → Bool
   | b :: rest =>
     if pos < bs.size && bs.get! pos == b then bytesStartsWith bs (pos + 1) rest else false
 
-/-- Locate a unique stripped x86-64 function `prog` by scanning `PF_X && !PF_W` `PT_LOAD` segments
-when `.symtab` does not contain it. Every candidate is validated across the full function (including
-internal branch targets and GOT slots) and checked for call-target agreement with already-located
-functions in `fnMap`. -/
-def findX64FuncInLoads (elf : File) (prog : Program) (fnMap : List (String × Nat)) : Option Nat := Id.run do
+/-- Every copy of the x86-64 function `prog` in the executable `PT_LOAD` segments (only those
+without `PF_W` unless `writable`): each address where the full function decodes and matches `prog`
+(internal branch targets and GOT slots included, any target for its calls to other functions) and
+whose calls agree with the already-located functions in `fnMap`. -/
+def x64FuncCopies (elf : File) (prog : Program) (fnMap : List (String × Nat))
+    (writable : Bool := false) : List Nat := Id.run do
   let prefix2 := firstX64Instrs 2 prog
   let quickPfx := x64QuickPrefix prefix2
   let mut hits : List Nat := []
-  for seg in elf.loadSegments do
-    if (seg.pFlags &&& PF_X) != 0 && (seg.pFlags &&& PF_W) == 0 then
+  for seg in elf.execSegments do
+    if writable || (seg.pFlags &&& PF_W) == 0 then
       let avail := min seg.pFilesz (elf.bytes.size - seg.pOffset)
       for off in [:avail] do
         let filePos := seg.pOffset + off
@@ -379,7 +381,12 @@ def findX64FuncInLoads (elf : File) (prog : Program) (fnMap : List (String × Na
                     | .error _ => pure ()
                   | none => pure ()
             | .error _ => pure ()
-  match hits with
+  hits.reverse
+
+/-- Locate a unique stripped x86-64 function `prog` by scanning `PF_X && !PF_W` `PT_LOAD` segments
+when `.symtab` does not contain it (`x64FuncCopies`). -/
+def findX64FuncInLoads (elf : File) (prog : Program) (fnMap : List (String × Nat)) : Option Nat :=
+  match x64FuncCopies elf prog fnMap with
   | [va] => some va
   | _ => none
 
@@ -449,6 +456,54 @@ def checkLinkedElfX64 (spec : X64ElfSpec) (elfBytes : ByteArray)
   let lay ← discoverX64ElfLayout spec elfBytes entryHints
   verifyX64Elf spec elfBytes lay
   pure lay
+
+/-- The functions of `fns` of which `elf` holds more than one copy (`x64FuncCopies` over every
+executable segment), each with the addresses of its copies. Applied to the entry points a binding
+calls: a second copy of one is code that `verifyX64Elf` checks against nothing, so a caller could
+reach it in place of the checked one. A callee needs no such check, as the checked entry points
+call the checked callee addresses; rustc can also emit a callee such as `keccak_f` again for
+unrelated Rust code. -/
+def x64DuplicateCopies (fns : List (String × Program)) (elf : File) : List (String × List Nat) :=
+  fns.filterMap fun (name, prog) =>
+    match x64FuncCopies elf prog [] (writable := true) with
+    | copies@(_ :: _ :: _) => some (name, copies)
+    | _ => none
+
+/-- The x86-64 call edges into `target` from outside the `excluded` ranges `(start, size)`: the
+address of each `call` or `jmp` with a 32-bit displacement (`E8`, `E9`) to `target`, and of each
+`call` or `jmp` through a RIP-relative slot (`FF 15`, `FF 25`) whose value, as the loader leaves it,
+is `target` (`File.resolveGotSlot`: the `R_X86_64_RELATIVE` addend, or the file content of a slot
+without a relocation in `ET_EXEC`), on a page that is read-only at run time (a segment without
+`PF_W`, or RELRO). A byte scan of every executable `PT_LOAD` segment finds them, so a match can also
+lie inside the bytes of another instruction. This is an accident gate, not a proof: it shows that
+the binary holds such an edge, not that the edge ever runs. -/
+def x64CallersOf (elf : File) (target : Nat) (excluded : List (Nat × Nat)) : List Nat := Id.run do
+  let relSlots := elf.relas.filterMap fun r =>
+    if r.rType == R_X86_64_RELATIVE && r.addend.toInt == (target : Int) then some r.offset else none
+  -- A slot is resolved only if a relocation or its file content names `target`.
+  let names (slot : Nat) : Bool :=
+    relSlots.contains slot ||
+      ((elf.vaddrToSlice slot 8).bind (readU64LE · 0)).any (·.toNat == target)
+  let mut hits : List Nat := []
+  for seg in elf.execSegments do
+    let avail := min seg.pFilesz (elf.bytes.size - seg.pOffset)
+    for off in [:avail] do
+      let va := seg.pVaddr + off
+      let pos := seg.pOffset + off
+      if !excluded.any (fun (s, n) => s ≤ va && va < s + n) then
+        let b := elf.bytes.get! pos
+        if (b == 0xE8 || b == 0xE9) && off + 5 ≤ avail then
+          if let some rel := readI32LE elf.bytes (pos + 1) then
+            if (va : Int) + 5 + rel == (target : Int) then hits := va :: hits
+        else if b == 0xFF && off + 6 ≤ avail then
+          let m := elf.bytes.get! (pos + 1)
+          if m == 0x15 || m == 0x25 then
+            if let some rel := readI32LE elf.bytes (pos + 2) then
+              let slot := ((va : Int) + 6 + rel).toNat
+              if names slot then
+                if let .ok t := elf.resolveGotSlot slot then
+                  if t == target then hits := va :: hits
+  hits.reverse
 
 end
 
@@ -526,12 +581,12 @@ private theorem mem_rawSections_rodata (spec : X64ElfSpec) (lay : X64ElfLayout)
   refine List.mem_map.mpr ⟨(spec.rodataSecs.zip lay.rodataAddrs)[j], List.getElem_mem hj', ?_⟩
   simp [List.getElem_zip]
 
-/-- **Kernel soundness theorem for `verifyX64Elf`**: every code function in `spec.codeFns` is
-`Placed` in the constructed `Host`, every `.rodata` label resolves to its exact linked ELF
-virtual address, and every GOT slot address matches `lay.lookupGot`. -/
-theorem verifyX64Elf_sound (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout)
-    (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
-    let hst := verifyX64Elf_structuralOk hok
+/-- **Layout theorem for a structurally checked layout.** If `lay.structuralOk spec`, the `Host`
+that `mkX64Host` builds from `spec` and `lay` holds every code function of `spec.codeFns`
+(`Placed`), resolves every `.rodata` label to its address in `lay.rodataAddrs`, and maps each GOT
+slot through `lay.lookupGot`. -/
+theorem X64ElfLayout.structuralOk_layout (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (hst : lay.structuralOk spec = true) :
     let host := mkX64Host spec lay hst
     (∀ i (hi : i < spec.codeFns.length), ∃ k, @Placed host spec.codeFns[i].2 k) ∧
     (∀ j (hj : j < spec.rodataSecs.length),
@@ -539,7 +594,6 @@ theorem verifyX64Elf_sound (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64
         Int64.ofNat (lay.rodataAddrs.getD j 0)) ∧
     (∀ l, @Labels.gotSlot (@instLabelsOfHost host) l = Int64.ofNat ((lay.lookupGot l).getD 0)) := by
   dsimp only
-  have hst := verifyX64Elf_structuralOk hok
   have hst' := hst
   simp only [X64ElfLayout.structuralOk, Bool.and_eq_true, decide_eq_true_eq] at hst'
   obtain ⟨⟨⟨⟨⟨hlenC, hlenS⟩, hlenR⟩, _⟩, hflatOk⟩, _⟩ := hst'
@@ -587,6 +641,24 @@ theorem verifyX64Elf_sound (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64
       simp [List.getD, hj']
     rw [hlbl, haddr, hsec_eq, hgetD]
     rfl
+
+/-- **Layout theorem for `verifyX64Elf`.** If `verifyX64Elf` accepts `lay`, the `Host` that
+`mkX64Host` builds from `spec` and `lay` holds every code function of `spec.codeFns` (`Placed`),
+resolves every `.rodata` label to its address in `lay.rodataAddrs`, and maps each GOT slot through
+`lay.lookupGot`. The proof uses only `lay.structuralOk spec` (`X64ElfLayout.structuralOk_layout`),
+so the theorem is a fact about the layout `lay` and says nothing about `elfBytes`: the byte checks
+of `verifyX64ElfBytes` (decoded instructions, `.rodata` contents, GOT relocations, segment
+permissions) are executable checks that no theorem uses. -/
+theorem verifyX64Elf_layout (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout)
+    (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
+    let hst := verifyX64Elf_structuralOk hok
+    let host := mkX64Host spec lay hst
+    (∀ i (hi : i < spec.codeFns.length), ∃ k, @Placed host spec.codeFns[i].2 k) ∧
+    (∀ j (hj : j < spec.rodataSecs.length),
+      @Labels.label (@instLabelsOfHost host) spec.rodataSecs[j].1 =
+        Int64.ofNat (lay.rodataAddrs.getD j 0)) ∧
+    (∀ l, @Labels.gotSlot (@instLabelsOfHost host) l = Int64.ofNat ((lay.lookupGot l).getD 0)) :=
+  X64ElfLayout.structuralOk_layout spec lay (verifyX64Elf_structuralOk hok)
 
 /-- Soundness of the self-discovering entry point `checkLinkedElfX64`. -/
 theorem checkLinkedElfX64_verify {spec : X64ElfSpec} {elfBytes : ByteArray}

@@ -15,3 +15,4 @@ What the end statements (`Statement/Theorems.lean`) do not prove.
 - Guest completeness is proved only within the deployed capacities (16 children, `2^17` claims, 2048 leanXMSS and 512 leanSPHINCS signatures).
 - Completeness assumes the node's witness: not proved that an honest prover can always build the batching hints, nor that `AggregateProof::verify` accepts an honest root.
 - Knowledge soundness extracts some valid execution, not necessarily the committed one.
+- The proofs of the leanSPHINCS verifier's x86-64 and AArch64 machine code (`lean_sig_asm`) rest on what [`lean_sig_asm/TCB.md`](lean_sig_asm/TCB.md) lists as checked or trusted, not proved.

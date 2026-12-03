@@ -1,15 +1,15 @@
 ---
 name: formal-sig-asm-repair
-description: Bring leanVM's assembly-level signature verifier proofs (`formal/elf` and `formal/lean_sig_asm`) back to green after a change to `keccak256`, `lean_sphincs`, `lean_xmss`, `rustc/*.rs`, the pinned compiler, or Kraken. Use when `rustc/build.sh --check`, `wrappers.sh --check`, `faithful.sh`, `lean-sphincs-asm-formalization`, or `check-linked-elf-{x64,arm}` fails.
+description: Bring leanVM's machine-code proofs of the leanSPHINCS verifier (`formal/elf` and `formal/lean_sig_asm`) back to green after a change to `keccak256`, `lean_sphincs`, `lean_xmss`, `rustc/*.rs`, the pinned compiler, or Kraken. Use when `rustc/build.sh --check`, `wrappers.sh --check`, `faithful.sh`, `kernel-replay.sh`, `empirical-check.sh`, `lean-sphincs-asm-formalization`, or `check-linked-elf-{x64,arm}` fails.
 ---
 
-# Repair the assembly-level signature proofs
+# Repair the machine-code proofs of leanSPHINCS
 
-The theorems in `formal/lean_sig_asm` verify the exact x86-64 and AArch64 assembly emitted by the pinned `rustc` (`formal/lean_sig_asm/rustc/rust-toolchain.toml`) for `crates/keccak256`, `crates/lean_xmss`, `crates/lean_sphincs`, `rustc/signatures.rs`, and `rustc/wrapper.rs`. Any change that moves an instruction in those crates breaks `rustc/build.sh --check` until the assembly, `SHA256SUMS`, ingested wrappers, and affected proofs are updated together.
+The theorems in `formal/lean_sig_asm` are about the exact x86-64 and AArch64 assembly that the pinned `rustc` (`formal/lean_sig_asm/rustc/rust-toolchain.toml`) emits from `crates/keccak256`, `crates/lean_xmss`, `crates/lean_sphincs`, `rustc/signatures.rs` and `rustc/wrapper.rs`. `rustc/SHA256SUMS` pins that assembly. A change that alters a pinned file fails `rustc/build.sh --check` until the assembly, `SHA256SUMS`, the generated wrappers and the affected proofs change together.
 
-Never weaken a theorem in `SphincsAsm/Statement/` (or `XmssAsm/Statement/`) to make a proof pass. Never bypass `SHA256SUMS`, `escape-scan.py`, or `statement-scan.py --codeowners .github/CODEOWNERS formal`.
+Never weaken a theorem in `SphincsAsm/Statement/` to make a proof pass. Never bypass `SHA256SUMS`, `escape-scan.py`, `lakefile-scan.py`, `statement-scan.py --codeowners .github/CODEOWNERS formal` or the kernel replay.
 
-**Done means:** `rustc/build.sh --check`, `rustc/ingest/wrappers.sh --check`, `rustc/ingest/faithful.sh`, `lake build` in `formal/elf` and `formal/lean_sig_asm`, `escape-scan.py`, `lakefile-scan.py`, `statement-scan.py --codeowners .github/CODEOWNERS formal`, `empirical-check.sh --callers native,go`, and `check-linked-elf-{x64,arm}` all pass with standard axioms only (`[propext, Classical.choice, Quot.sound]`).
+**Done means:** every command of step 5 passes, and the axiom checks print only `[propext, Classical.choice, Quot.sound]`.
 
 ## 1. Diagnose what moved
 
@@ -19,25 +19,25 @@ Run the reproducibility check first:
 formal/lean_sig_asm/rustc/build.sh --check
 ```
 
-If it passes, the assembly did not move; jump to step 3 (`lake build`) to diagnose a Lean statement, dependency, or ELF-check failure.
+If it passes, the assembly did not move: go to step 3 to diagnose a Lean, dependency or linked-ELF failure.
 
-If `build.sh --check` fails, inspect which functions actually changed:
+If it fails, see which functions changed:
 
 ```bash
 formal/lean_sig_asm/rustc/build.sh --pin
 git diff --stat formal/lean_sig_asm/rustc/asm/
 ```
 
-Classify the diff before touching any proof:
+Classify the diff before you touch a proof:
 
-- **No verified function moved** (for example, only an unreached function or an anonymous constant label moved): regenerate wrappers if needed, run `faithful.sh` and `lake build`, and commit the refreshed assembly and `SHA256SUMS`.
-- **One callee moved** (`keccak_f`, `Hasher::update`, `Hasher::finalize`, `memcpy`, `memset`, `wots_leaf`, `LayerSignature::read`): repair that callee's proof and preserve its public `Spec` contract so callers need no edits.
-- **Entry or wrapper function moved** (`sphincs_verify`, `sphincs_verify_bool`, `sphincs_verify_checked`, `xmss_verify`): re-index moved stack slots, registers, or block offsets in the affected entry proof, and check whether the proved stack budget (`sphincsStackSize` / `wrapperStackSize` / `xmssStackSize`) changed.
-- **ABI or specification changed**: update the `# Safety` contract in `rustc/*.rs`, the decoders in `Native/*/Layout.lean` and `DecodeInj.lean`, and the statement files under `SphincsAsm/Statement/` (which require `CODEOWNERS` review).
+- **No proved function moved** (for example, only `xmss_verify`, a panic location's line number, or an anonymous constant label moved): regenerate the wrappers, run `faithful.sh` and `lake build`, and commit the new assembly and `SHA256SUMS`.
+- **A callee moved** (`keccak_f`, `Hasher::update`, `Hasher::finalize`, `memcpy`, `memset`): repair that callee's proof and keep its `Spec` contract, so that the callers need no change.
+- **An entry moved** (`sphincs_verify`, `sphincs_verify_bool`, `sphincs_verify_checked`): re-index the moved stack slots, registers and block offsets in its proof, and check whether the stack bound (`sphincsStackSize`, `wrapperStackSize`) changed.
+- **The ABI or the specification changed**: update the `# Safety` text in `rustc/*.rs` and `bindings/proved_sphincs/src/lib.rs`, the decoders in `Native/Sphincs/Layout.lean` and `Native/Sphincs/DecodeInj.lean`, and the statement files under `SphincsAsm/Statement/`, which need a review by their owners in `.github/CODEOWNERS`.
 
-Note on fat LTO: `signatures.rs` compiles `sphincs_verify` and `xmss_verify` in one LTO module. Do not drop `xmss_verify` from `signatures.rs`, because doing so changes the emitted instructions of shared callees (`Hasher::update`, `Hasher::finalize`).
+`signatures.rs` compiles `sphincs_verify` and `xmss_verify` in one fat-LTO module. Do not drop `xmss_verify` from it: that changes the instructions of the shared callees (`Hasher::update`, `Hasher::finalize`).
 
-## 2. Regenerate wrappers and check ingestion
+## 2. Regenerate the wrappers and check ingestion
 
 After `rustc/build.sh --pin`:
 
@@ -46,11 +46,11 @@ formal/lean_sig_asm/rustc/ingest/wrappers.sh
 formal/lean_sig_asm/rustc/ingest/faithful.sh
 ```
 
-If `faithful.sh` or `wrappers.sh` fails on a new instruction form or directive, inspect `formal/elf/RustcIngest/` and `formal/elf/Elf/Binary/Decode{X64,Arm}.lean`. Add decoder support and kernel `BinaryTest` regressions before repairing proofs.
+`wrappers.sh` also writes `NativeRustc{X64,Arm}/Rodata/Names.lean`, with the `.rodata` labels and the dead-label list `deadLabels` of the linked-ELF specifications. If `faithful.sh` or `wrappers.sh` fails on a new instruction form or directive, read `formal/elf/RustcIngest/` and `formal/elf/Elf/Binary/Decode{X64,Arm}.lean`. Add decoder support and a `BinaryTest` case (`formal/elf/Elf/{X64,Arm}/BinaryTest.lean`) before you repair proofs.
 
-## 3. Repair proofs by layer
+## 3. Repair the proofs by layer
 
-Build incrementally to isolate the first failing module:
+Build in order to find the first failing module:
 
 ```bash
 (cd formal/elf && lake build)
@@ -59,23 +59,33 @@ Build incrementally to isolate the first failing module:
 
 Repair order:
 
-1. Shared callees first (`NativeRustc{X64,Arm}/{Memcpy,Memset,KeccakF,Update,Finalize}`). Keep their `Spec` statements intact whenever possible.
-2. Entry function (`SphincsVerify` / `XmssVerify`) and bindings wrappers (`Wrapper/Proof.lean`).
-3. Root witnesses (`SphincsAsm/{X64,Arm}.lean`), verifying `#guard_msgs` on `#print axioms` stays `[propext, Classical.choice, Quot.sound]`.
-4. Linked-ELF specs (`SphincsAsm/Statement/Binary{X64,Arm}.lean`) if stack sizes, `.rodata` tables, or unreachable panic labels changed.
+1. The callees: `NativeRustc{X64,Arm}/Mem/`, `NativeRustc{X64,Arm}/KeccakF/`, `NativeRustc{X64,Arm}/Hasher/`. Keep their `Spec` statements whenever possible.
+2. The entry: `NativeRustc{X64,Arm}/SphincsVerify/` and `NativeRustc{X64,Arm}/Sphincs.lean`; then the wrappers, `NativeRustc{X64,Arm}/Wrapper/Proof.lean`.
+3. The root modules `SphincsAsm/{X64,Arm}.lean`. Their `#guard_msgs` on `#print axioms` must still show the three axioms.
+4. The non-vacuity witnesses `SphincsAsm/Witness/{X64,Arm}.lean` (library `SphincsAsmWitness`, not a default target: build it with `lake build SphincsAsmWitness`). Their layouts `lay` are those of a real linked library; after a change of the assembly, take the new layout from `check-linked-elf-{x64,arm}` on a fresh `bindings/target/release/liblean_pq_native.so`.
 
-## 4. Run the full gate
+## 4. Before you delete a declaration
+
+A declaration that no Lean file names can still be used. `run/elf_witness.py` writes Lean that the empirical check compiles, and that Lean names lemmas of this package (for example `sphincsStackSize_eq`). A reachability analysis of the Lean sources, such as `formal/tools/Unused.lean`, does not see those uses. Before you delete a declaration, search the generators for its name:
 
 ```bash
-formal/lean_sig_asm/rustc/build.sh --check
-formal/lean_sig_asm/rustc/ingest/wrappers.sh --check
-formal/lean_sig_asm/rustc/ingest/faithful.sh
+rg -n 'NAME' formal/lean_sig_asm/run formal/lean_sig_asm/cli formal/lean_sig_asm/rustc/ingest
+```
+
+## 5. Run the full gate
+
+```bash
+formal/check-all.sh elf lean_sig_asm
 formal/tools/test-statement-scan.sh
-python3 -I formal/tools/escape-scan.py formal/elf formal/lean_sig_asm
-python3 -I formal/tools/lakefile-scan.py formal
-python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
+bash formal/tools/test-lakefile-scan.sh
+bash formal/tools/test-axiom-footprint.sh
+formal/tools/test-kernel-replay.sh
 (cd bindings && cargo build --release -p lean-pq-native)
 formal/lean_sig_asm/run/empirical-check.sh --callers native,go
 ```
 
-If any new statement file or transitive statement dependency was added, add its path to `.github/CODEOWNERS` so `statement-scan.py --codeowners .github/CODEOWNERS formal` passes.
+`formal/check-all.sh elf lean_sig_asm` runs `rustc/build.sh --check`, the three scanners, the builds with the witnesses, `wrappers.sh --check`, `faithful.sh`, the axiom checks, and `formal/tools/kernel-replay.sh` on both projects. `empirical-check.sh` runs the checks on concrete inputs and linked binaries, among them the linked-ELF checkers, `run/assert-proved-entry.sh`, the x86-64 CPU comparisons and the AArch64 lockstep against Unicorn (`run/lockstep-arm.sh`).
+
+If a run fails only because the instruction sites that it does not execute changed, read the new list before you accept it: `diff_kraken_cpu.py`, `diff_callees_cpu.py` and `lockstep-arm.sh` take `--update-sites`, and `fuzz_kraken_x64.py` takes `--update-forms`. They rewrite the lists in `run/sites/`.
+
+If you add a statement file or a module to the local import closure of `SphincsAsm/Statement/`, add its path to `.github/CODEOWNERS` so that `statement-scan.py --codeowners .github/CODEOWNERS formal` passes.

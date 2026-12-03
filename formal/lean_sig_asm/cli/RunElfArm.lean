@@ -217,6 +217,10 @@ def runOne (exe : Executable)
         return .error s!"read-only byte modified at {fmtHex (UInt64.ofBitVec addr)}"
   return .ok (steps, vPcs, sOps)
 
+/-- The fixed-size vectors: the 22 of the vendored EthLib set (`ethlib/COMMIT`, pinned by
+`ethlib/SHA256SUMS`) and `known_answer.hex`, as in `check-sphincs-bytes-kat`. -/
+def expectedVectors : Nat := 23
+
 def runAll (layoutPath cratesDir : String) (maxCases : Option Nat) : IO UInt32 := do
   let layoutJson ← IO.ofExcept (Json.parse (← IO.FS.readFile layoutPath))
   let funcsJson ← IO.ofExcept (layoutJson.getObjVal? "funcs")
@@ -257,26 +261,38 @@ def runAll (layoutPath cratesDir : String) (maxCases : Option Nat) : IO UInt32 :
   let verifyDir := crates / "lean_sphincs" / "tests" / "lean_sphincs" / "ethlib" / "verify"
   let knownAnswerFile := crates / "lean_sphincs" / "tests" / "lean_sphincs" / "known_answer.hex"
 
+  let fail {α} (msg : String) : IO α := throw (IO.userError msg)
   let mut vectors : Array (String × Array UInt8 × Array UInt8 × Array UInt8 × Bool) := #[]
-  if ← knownAnswerFile.pathExists then
-    let lines := (← IO.FS.readFile knownAnswerFile).splitOn "\n" |>.filter (· ≠ "")
-    if lines.length ≥ 2 then
-      if let (some pk, some sig) := (hexBytes lines[0]!, hexBytes lines[1]!) then
-        let msg : Array UInt8 := (List.range 32).toArray.map fun i => UInt8.ofNat (7 * i + 3)
-        vectors := vectors.push ("known_answer.hex", pk, msg, sig, true)
-  if ← verifyDir.isDir then
-    let entries := ((← verifyDir.readDir).map (·.path)).qsort (·.toString < ·.toString)
-    for entry in entries do
-      let file := entry / "data.yaml"
-      unless ← file.pathExists do continue
-      let name := entry.fileName.getD entry.toString
-      let lines := (← IO.FS.readFile file).splitOn "\n"
-      let some pk := (field lines "public_key").bind hexBytes | continue
-      let some msg := (field lines "message").bind hexBytes | continue
-      let some sig := (field lines "signature").bind hexBytes | continue
-      let some outStr := field lines "output" | continue
-      if pk.size != 32 || msg.size != 32 || sig.size != 7740 then continue
-      vectors := vectors.push (name, pk, msg, sig, outStr == "true")
+  unless ← knownAnswerFile.pathExists do fail s!"missing known_answer.hex: {knownAnswerFile}"
+  let kaLines := (← IO.FS.readFile knownAnswerFile).splitOn "\n" |>.filter (· ≠ "")
+  let (some pk, some sig) := (kaLines[0]?.bind hexBytes, kaLines[1]?.bind hexBytes)
+    | fail s!"malformed known_answer.hex: {knownAnswerFile}"
+  let msg : Array UInt8 := (List.range 32).toArray.map fun i => UInt8.ofNat (7 * i + 3)
+  vectors := vectors.push ("known_answer.hex", pk, msg, sig, true)
+  unless ← verifyDir.isDir do fail s!"missing EthLib verify dir: {verifyDir}"
+  let entries := ((← verifyDir.readDir).map (·.path)).qsort (·.toString < ·.toString)
+  for entry in entries do
+    unless ← entry.isDir do continue
+    let file := entry / "data.yaml"
+    let name := entry.fileName.getD entry.toString
+    unless ← file.pathExists do fail s!"missing data.yaml in EthLib vector dir: {entry}"
+    let lines := (← IO.FS.readFile file).splitOn "\n"
+    let (some pk, some msg, some sig, some outStr) :=
+        ((field lines "public_key").bind hexBytes, (field lines "message").bind hexBytes,
+          (field lines "signature").bind hexBytes, field lines "output")
+      | fail s!"malformed EthLib vector: {file}"
+    -- `sphincs_verify` takes fixed-size buffers: a vector of another length is an invalid one that
+    -- the byte wrappers reject before the call, as `check-sphincs-bytes-kat` counts it.
+    if pk.size != 32 || msg.size != 32 || sig.size != 7740 then
+      if outStr == "true" then fail s!"non-canonical-length vector marked valid: {name}"
+      continue
+    let expected ← match outStr with
+      | "true" => pure true
+      | "false" => pure false
+      | other => fail s!"unexpected output value '{other}' in {file}"
+    vectors := vectors.push (name, pk, msg, sig, expected)
+  if maxCases.isNone && vectors.size != expectedVectors then
+    fail s!"expected {expectedVectors} fixed-size vectors, found {vectors.size}"
 
   let limit := maxCases.getD vectors.size
   let mut verifiedPcs : Std.HashSet Int64 := {}

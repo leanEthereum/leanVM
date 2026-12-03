@@ -39,8 +39,6 @@ theorem counter_at {m : MachineData} (hI : r.Inputs m) {l : Nat} (hl : l < 3) :
 theorem seed_at {m : MachineData} (hI : r.Inputs m) : BytesAt m.dmem (r.off 448) r.seed :=
   bytesAt_take hI.1 16
 
-theorem length_pkBytes : r.pkBytes.length = 32 := r.hpk
-
 theorem length_seed : r.seed.length = 16 := by
   simp [seed, pk, PublicKey.fromBytes, r.hpk]
 

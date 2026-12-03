@@ -76,11 +76,6 @@ variable (r : Run)
 
 variable {r}
 
-theorem LowKept.refl (m : MachineData) : LowKept r m m := fun _ _ ↦ rfl
-
-theorem LowKept.trans {m₁ m₂ m₃ : MachineData} (h₁ : LowKept r m₁ m₂) (h₂ : LowKept r m₂ m₃) :
-    LowKept r m₁ m₃ := fun i hi ↦ (h₂ i hi).trans (h₁ i hi)
-
 theorem LowKept.bytesAt {m m' : MachineData} (hk : LowKept r m m') {o : Nat} {bs : List UInt8}
     (h : BytesAt m.dmem (r.off o) bs) (ho : o + bs.length ≤ 432 ∨ (440 ≤ o ∧ o + bs.length ≤ 8224)) :
     BytesAt m'.dmem (r.off o) bs :=
