@@ -39,8 +39,7 @@ Each function's windows (the certificate's cuts) take obligations or none (`Chec
 time on one declaration grows faster than its work, so many small checks beat one large one. A
 certificate too large for one module has its cells in modules of their own
 (`Pack/<name>/Cells{k}`). An edit of a function that keeps its length rebuilds its pack, the links
-(`Checked/Link*`, `Checked/Fn*`, `Check.Link`), and the packs of the callers whose signatures it
-changes.
+(`Checked/Link*`), and the packs of the callers whose signatures it changes.
 -/
 
 open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
@@ -2738,26 +2737,6 @@ def fnPreamble (key : String) : String :=
 
 def fnTail (key : String) : String := s!"\nend\nend {fnNs key}\n"
 
-/-- The callees per list of a view (`viewList`): a proof that each is `glob`'s nests one term per
-callee, past the elaborator's depth for a function of many callees. -/
-def viewChunk : ℕ := 16
-
-/-- Function `j`'s callees with their signatures, in lists of `viewChunk` appended: each callee by its index as the
-glue names it (`CoreMode/GlueA/<pack>.lean`'s `Fn.«k».idx`, which its `Sig` module imports), not as a number. -/
-def viewChunks (I : Array FnInfo) (j : ℕ) : List (List ℕ × String) :=
-  let cs := I[j]!.callees
-  ((List.range ((cs.length + viewChunk - 1) / viewChunk)).map fun k => (cs.drop (viewChunk * k)).take viewChunk).map
-    fun l => (l, listLines "      " (l.map fun c => s!"(Fn.«{I[c]!.key}».idx, Fn.«{I[c]!.key}».sig)"))
-
-def viewList (I : Array FnInfo) (j : ℕ) : String :=
-  match viewChunks I j with
-  | [] => "[]"
-  | ls => "(" ++ " ++ ".intercalate (ls.map (·.2)) ++ ")"
-
-/-- Function `j`'s view of the program: its callees' signatures, the jump table and the semantic
-relations (`Check.Glob.ofSigs`). -/
-def viewText (I : Array FnInfo) (j : ℕ) : String := s!"(Glob.ofSigs {viewList I j} Data.jtTrie globSem)"
-
 /-- A copy of function `f`'s code, chunk by chunk as the statement's (`Data.functions`), built by
 `data%` (`Guest/DataLit.lean`); only the kernel reads it, so it is not compiled. -/
 def codeText (f : CompiledFunction) : String :=
@@ -2882,14 +2861,10 @@ partial def okSplit (doc thm hyps P intro args : String) (leaf : ℕ → String)
     s!"theorem {thm} : ∀ j, 1 ≤ j → j < nFns → {hyps}{P} j := fun j h1 h2 {intro}↦\n  " ++
     s!"have h2 : j < {n + 1} := h2\n  " ++ tree 0 nb
 
-/-- The functions per module of the links to the program (`Checked/Fn*.lean`): a module's imports cost more than a
-function's part. -/
-def fnBlock : ℕ := 200
-
 /-- The functions per module of the windows' obligations (`Checked/Static*.lean`). -/
 def staticBlock : ℕ := 100
 
-/-- The functions per module of `Checked/Link*.lean`, a multiple of `fnBlock`. -/
+/-- The functions per module of `Checked/Link*.lean`: a module's imports cost more than a function's part. -/
 def linkBlock : ℕ := 200
 
 /-- Function `j`'s windows, but those of one `match` split by arms (`splitOf`), pass the budget
@@ -2912,32 +2887,8 @@ def packsOf (I : Array FnInfo) (wins : Array (ℕ × ℕ × ℕ))
       (s!"P{k}", js.filter fun j => !large.contains j && packOf packCount I[j]!.key == k)).filter
       (!·.2.isEmpty)
 
-/-- Theorem `name`: function `j` is its bundle's code, core IR and certificate, its view giving its
-callees `glob`'s signatures (`Check.Link`), each callee's signature `glob`'s (`Checked/Link*`), list
-by list. -/
-def linkThm (I : Array FnInfo) (name : String) (j : ℕ) : String :=
-  let I_j := I[j]!
-  let one (cs : List ℕ) : String :=
-    cs.foldr (fun c t => s!"\n    (SigsOk.cons sig{c} rfl {t})") "SigsOk.nil"
-  -- several lists: each suffix's proof stated first, so that `SigsOk.append` sees the lists
-  let ls := viewChunks I j
-  let suffix (k : ℕ) : String := "(" ++ " ++ ".intercalate ((ls.drop k).map (·.2)) ++ ")"
-  let haves := if ls.length ≤ 1 then "" else
-    String.join ((List.range ls.length).reverse.map fun k =>
-      s!"  have h{k} : SigsOk {suffix k} :=" ++
-        (if k + 1 == ls.length then one ls[k]!.1
-          else s!"\n    SigsOk.append (l₁ := {ls[k]!.2}) (l₂ := {suffix (k + 1)})\n    {one ls[k]!.1} h{k + 1}") ++ "\n")
-  let mem := match ls with
-    | [] => "SigsOk.nil"
-    | [(l, _)] => one l
-    | _ => "h0"
-  s!"theorem {name} : Link {j} {viewText I j}\n    Fn.«{I_j.key}».code {coreRef I_j.key} " ++
-    s!"(Fn.«{I_j.key}».cert.withPows Data.powTree) :=\n" ++
-    haves ++ s!"  Link.of code{j} core{j} cert{j} {mem}\n    (by decide +kernel)\n\n"
-
 /-- The packs' data (`Pack/*/Bundle`, by `packsOf`) and signatures (`Pack/*/Sig`); each function as its pack has
-it, and its signature as `glob` has it (`Checked/Link*`), with the sharing data (`b2c`) its data as `B2C` has it; each
-function's view of the program linked to the program (`Checked/Fn*`, `Check.Link`); each function's windows'
+it, and its signature as `glob` has it (`Checked/Link*`), with the sharing data (`b2c`) its data as `B2C` has it; each function's windows'
 obligations (`Checked/Static*`); and each subtree of the power tree's checks (`Checked/Pow*`, `Checked/PowTree`). -/
 def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : List ℕ) (wins : Array (ℕ × ℕ × ℕ))
     (ps : Array (ℕ × ℕ)) (nPow : ℕ) (splits : Std.HashMap (ℕ × ℕ) (List (ℕ × ℕ × List (ℕ × ℕ))))
@@ -3019,21 +2970,6 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
           s!"kernel_rfl fsEq{j} : B2C.fsN {j} = Fn.«{k}».fs using Bridge.fsN_of_idx\n\n"
         else "")) ++
       "end\nend LeanVM.Guest.Checked\n")
-  let blocks := ((List.range ((fns.size - 1 + fnBlock - 1) / fnBlock)).map fun b =>
-    ((List.range fnBlock).map (b * fnBlock + 1 + ·)).filter (· < fns.size))
-  -- each function's view of the program linked to `glob` (`Check.Link`, `link{j}`), in modules of `fnBlock`
-  -- consecutive functions
-  let okFiles := blocks.zipIdx.map fun (js, b) =>
-    -- what the links' statements name
-    let linked := (js.flatMap fun j =>
-      [I[j]!.coreMod, bundleMod j] ++ I[j]!.callees.map sigMod).eraseDups
-    (s!"Fn{b}", checkedHeader s!"Fn{b}" "Each compiled function's view of the program linked to the program." ++
-      "public import LeanVM.Guest.CheckWinC\nmeta import LeanVM.Guest.KernelLit\n" ++
-      String.join (sigFiles.map fun (n, _) => s!"import LeanVM.Guest.Checked.{n}\n") ++
-      String.join (linked.map fun n => s!"public import {n}\n") ++
-      "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
-      String.join (js.map fun j => linkThm I s!"link{j}" j) ++
-      "end\nend LeanVM.Guest.Checked\n")
   -- the powers of `g` alone, so that what reads them imports none of the functions' checks
   let powTree := ("PowTree", checkedHeader "PowTree" "Every power of `g` the guest names is one." ++
     "public import LeanVM.Guest.Pow\npublic import LeanVM.Guest.Data.Pows\n" ++
@@ -3068,7 +3004,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
     okSplit "No other function takes anything from obligations." "all_plain" "j ∉ oblFns → " "Plain"
       "hn " " hn" (fun k => if obl.contains k then "fun hn ↦ absurd (by decide) hn" else s!"fun _ ↦ plain{k}")
       (fns.size - 1) ++ "\n\nend\nend LeanVM.Guest.Checked\n")
-  return (powFiles ++ [powTree] ++ sigFiles ++ okFiles ++ staticFiles ++ [staticIndex]).map
+  return (powFiles ++ [powTree] ++ sigFiles ++ staticFiles ++ [staticIndex]).map
     (fun (n, t) => (checkedDir / (n ++ ".lean"), t)) ++ packFiles ++ sigPacks
 
 namespace CplK
