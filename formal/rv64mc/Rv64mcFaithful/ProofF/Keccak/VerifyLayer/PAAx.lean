@@ -605,7 +605,9 @@ theorem aa2_post (hTK : TrKeepT) {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer
     (hm : match (Model.TM.nextScalars 3).run t4 with
       | some (vs, t') => ∃ bufs, live'.Perm (bufs ++ (bP ++ bM ++ bE ++ bPt ++ bL ++ V.live)) ∧
           (∀ b ∈ bufs, b ∉ bP ++ bM ++ bE ++ bPt ++ bL ++ V.live) ∧
-          ResultVecEAt m1 (V.sl 0x2b0) (some (vs.map Model.limbs)) bufs ∧ TranscriptAtH V.env m1 V.tr t' V.bs ∧
+          ResultVecEAt m1 (V.sl 0x2b0) (some (vs.map Model.limbs)) bufs ∧
+          m1.getMem (V.sl 0x2b0 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 (collectCap 3) ∧
+          TranscriptAtH V.env m1 V.tr t' V.bs ∧
           proofAddr m1 V.tr = proofAddr (st5 V M (r .x25) (r .x24)) V.tr
       | none => live'.Perm (bP ++ bM ++ bE ++ bPt ++ bL ++ V.live) ∧ ResultVecEAt m1 (V.sl 0x2b0) none [] ∧
           ¬ nextScalarsFail 3 t4)
@@ -654,7 +656,7 @@ theorem aa2_post (hTK : TrKeepT) {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer
     ebuf_blk hEL' fun d hd => hblk d (by simp [hd]), (hsk' _ (by decide)).trans (w160.trans hEV'.1),
     h22.trans hEV'.2, h8.trans (by simp only [Ent.sl] at hlen ⊢; rw [hlen]), ?_⟩
   split at hm
-  · obtain ⟨bufs, hp, hfrs, hev, hT, hq⟩ := hm
+  · obtain ⟨bufs, hp, hfrs, hev, -, hT, hq⟩ := hm
     rw [e] at hp hfrs
     exact ⟨bufs, hbase hA' hr hp hfrs hS (hc.trans hc5) h2, ⟨hT, hq.trans hTr5.2⟩, hev⟩
   · obtain ⟨hp, ⟨-, htag⟩, hnf⟩ := hm
@@ -1186,10 +1188,10 @@ theorem aa4_post (hTK : TrKeepT) {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer
     refine EVecAtH.move hEZ (fun o ho => ?_) fun b hb y h1 h2 => hblk b (by simp [hb]) y ⟨h1, h2⟩
     simp only [List.mem_cons, List.mem_nil_iff, or_false] at ho
     rcases ho with rfl | rfl | rfl
-    · simpa only [Ent.sl, Layouts.Vec.cap, BitVec.add_zero] using hsk1 0x280 (by decide) (.inl (by decide))
-    · simpa only [Ent.sl, Layouts.Vec.ptr, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using
+    · simpa only [Ent.sl, GenF.Layouts.Vec.cap, BitVec.add_zero] using hsk1 0x280 (by decide) (.inl (by decide))
+    · simpa only [Ent.sl, GenF.Layouts.Vec.ptr, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using
         hsk1 0x288 (by decide) (.inl (by decide))
-    · simpa only [Ent.sl, Layouts.Vec.len, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using
+    · simpa only [Ent.sl, GenF.Layouts.Vec.len, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using
         hsk1 0x290 (by decide) (.inl (by decide))
   exact ⟨product, t1, pcap, pptr, bP, s, t2, mptr, bM, eptr, bE, point, v1, t3, cpt, bPt, lp, v2, t4, cl, lptr, bL,
     tt, t5, ct, bT, bZ, bufs, hP', hSc1, hLy', hbase hA' hr hp (fun b hb => (hfrs b hb).resolve_right (by simp)) hS hc
@@ -1378,9 +1380,9 @@ theorem m6_facts (hTK : TrKeepT) {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer
   refine EVecAtH.move hEZ (fun o ho => ?_) fun b hb y h1 h2' => hblk b (by simp [hb]) y ⟨h1, h2'⟩
   simp only [List.mem_cons, List.mem_nil_iff, or_false] at ho
   rcases ho with rfl | rfl | rfl
-  · simpa only [Ent.sl, Layouts.Vec.cap, BitVec.add_zero] using w268
-  · simpa only [Ent.sl, Layouts.Vec.ptr, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using w270
-  · simpa only [Ent.sl, Layouts.Vec.len, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using w278
+  · simpa only [Ent.sl, GenF.Layouts.Vec.cap, BitVec.add_zero] using w268
+  · simpa only [Ent.sl, GenF.Layouts.Vec.ptr, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using w270
+  · simpa only [Ent.sl, GenF.Layouts.Vec.len, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using w278
 
 /-- **Label 1332, the checked transcript**: label 1317's state with the layer's buffers in their slots (`Bufs`),
 `eq_lane`'s pointer and length in `x12`, `x8`. -/
