@@ -96,6 +96,16 @@ def block_step(side, fc, b):
     return forms, caps
 
 
+def as_form_p(side, fc, b, rest):
+    """`asFormP`: block `b`'s `add_scaled` into its owner's form, then the rest of the side's blocks."""
+    forms, caps = fc
+    o = b['owner']
+    row = forms[o] if o < len(forms) else []
+    crow = caps[o] if o < len(caps) else []
+    return add_scaled_p(row[side] if side < len(row) else [], block_build_p(b)[1],
+                        crow[side] if side < len(crow) else 0) + blocks_p(side, block_step(side, fc, b), rest)
+
+
 def blocks_p(side, fc, blocks):
     total = 0
     for b in blocks:
@@ -440,9 +450,15 @@ def perm_ok(cap, s, own):
     return len(set(own)) == len(own) and not (set(own) & s.live0) and live_set(cap) == set(own) | s.live0
 
 
+def allocator_ok(cap):
+    """`∃ τ, HeapPre env.alloc live [] τ m`: the allocator's static holds the live blocks' bytes and the window."""
+    p = cap.peek
+    return p(ALLOC) == sum(sz for sz, _ in cap.live.values()) and p(ALLOC + 24) == BOT and p(ALLOC + 32) == TOP
+
+
 def heap_fields(cap, s, own, spent):
-    """`HeapAt`: the live set the entry's and `own`, the top within `spent` of the entry's."""
-    return [('heap', perm_ok(cap, s, own) and cap.hi <= s.tau0 + spent)]
+    """`HeapAt`: the live set the entry's and `own`, the allocator, the top within `spent` of the entry's."""
+    return [('heap', perm_ok(cap, s, own) and allocator_ok(cap) and cap.hi <= s.tau0 + spent)]
 
 
 def layout_at_h(cap, a, fl, blocks):
@@ -599,7 +615,7 @@ def cut_ginv(cap):
         ('point_len', x[8] == len(lay['point'])),
         ('point', buf_live(cap, pp, len(lay['point']), pc) and es_at(cap, pp, lay['point']))] +
         [('perm', perm_ok(cap, s, bl + weights_buf(cap, s) + ebuf(x[13], x[10]) + ebuf(pp, pc))),
-         ('budget', cap.hi + gkr_p(lay['L'], len(lay['point'])) <= s.tau0 + total),
+         ('allocator', allocator_ok(cap)), ('budget', cap.hi + gkr_p(lay['L'], len(lay['point'])) <= s.tau0 + total),
          ('transcript', tr_at(cap, s, s.ta, lay['t0'])), ('model', True)])
 
 
@@ -710,7 +726,7 @@ def layer_heap(cap, s, lay, own, k):
     """`LHeap`: the live set the entry's and `own`; the top within `GInv`'s raised by the layer's first `k` parts."""
     total = layouts_p(s.lo) + align_size(256) + align_size(48) + gkr_p(depth_of(s), 0)
     L, plen = lay['L'], len(lay['point'])
-    return [('perm', perm_ok(cap, s, own)),
+    return [('perm', perm_ok(cap, s, own)), ('allocator', allocator_ok(cap)),
             ('budget', cap.hi + gkr_p(L, plen) <= s.tau0 + total + sum(layer_parts(L, plen)[:k]))]
 
 
@@ -1170,6 +1186,29 @@ def vals_c(cap, s):
     return cap.peek(s.sp + 0x140), cap.peek(s.sp + 0xc0)
 
 
+def loop_own(cap, s, k):
+    """`loopOwn`: `side_own` from side `k` on, and the block loop's three buffers: the framework selectors
+    (`sp + 0xf8`, capacity `sp + 0x4d8`), the table selectors (`sp + 0x178`, capacity `sp + 0x4f0`), the shifted
+    fingerprints (`sp + 0xd0`, capacity `sp + 0x508`)."""
+    p, sp = cap.peek, s.sp
+    return side_own(cap, s, k) + ebuf(p(sp + 0xf8), p(sp + 0x4d8)) + ebuf(p(sp + 0x178), p(sp + 0x4f0)) + \
+        ebuf(p(sp + 0xd0), p(sp + 0x508))
+
+
+def blocks_in(s, pP, pL, qP, qL, cP, cL):
+    """`BlocksIn`: the push, pull and count blocks' pointers and lengths (the side records' words)."""
+    w, lo = s.la_words, s.lo
+    return ('blocks', (pP, pL, qP, qL, cP, cL) ==
+            (w[0], len(lo['push']), w[2], len(lo['pull']), w[4], len(lo['count'])))
+
+
+def late_fields(cap, s):
+    """The words `Bs`, `Bp`, `Chkd` keep for the side records: the blocks (push at `sp + 0x18`) and `|values|`."""
+    p, sp = cap.peek, s.sp
+    return [blocks_in(s, p(sp + 0x18), p(sp + 0x38), p(sp + 0x98), p(sp + 0x108), p(sp + 0x90), cap.x[22]),
+            ('values_len', p(sp + 0xf0) == 3)]
+
+
 def cut_mem(cap):
     """`Mem` (label 2121): the GKR done and `count != 0` checked; the values at `x23` (capacity `x18`)."""
     s = ctx(cap)
@@ -1182,7 +1221,9 @@ def cut_mem(cap):
         ('point', evec_at(cap, s.sp + 0x2d8, pt) and p(s.sp + 0x2d8) == len(pt)),
         ('point_len', x[12] == len(pt)),
         ('values', x[11] == 3 and buf_live(cap, x[23], 3, x[18]) and es_at(cap, x[23], s.R.tv)),
-        ('count', (p(s.sp + 0xf0), p(s.sp + 0xe8)) == mstep('mem', s.R.count))] +
+        ('count', (p(s.sp + 0xf0), p(s.sp + 0xe8)) == mstep('mem', s.R.count)), ('tr', x[9] == s.ta),
+        blocks_in(s, x[21], x[19], x[20], p(s.sp + 0x108), x[24], x[22]),
+        ('count_len', p(s.sp + 0xd0) == len(s.lo['count'])), ('point_ptr', p(s.sp + 0x120) == p(s.sp + 0x2e0))] +
         heap_fields(cap, s, post_own(cap, s, 'mem', (x[23], x[18])), spent_to(s, 4)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_gkr)), ('model', True)])
 
@@ -1196,7 +1237,9 @@ def cut_fin(cap):
     x = cap.x
     return check('Fin', s, fr_fields(cap, s) + head_fields(cap, s) + kept_fields(cap, s, x[18]) +
                  memory_fields(cap, s) + [
-        ('mf', (x[23], x[8]) == mstep('fin', s.R.memory_final)), ('bf', (x[12], x[11]) == tuple(s.R.bytecode_final))] +
+        ('mf', (x[23], x[8]) == mstep('fin', s.R.memory_final)), ('bf', (x[12], x[11]) == tuple(s.R.bytecode_final)),
+        blocks_in(s, x[21], x[19], x[20], cap.peek(s.sp + 0x108), x[24], x[22]),
+        ('values_len', cap.peek(s.sp + 0xf0) == 3), ('point_ptr', cap.peek(s.sp + 0x120) == cap.peek(s.sp + 0x2e0))] +
         heap_fields(cap, s, post_own(cap, s, 'fin', (cap.peek(s.sp + 0x140), x[18])), spent_to(s, 5)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_bf)), ('model', True)])
 
@@ -1214,7 +1257,8 @@ def cut_trymap_call(cap):
     return check('TryMapCall', s, fr_fields(cap, s) + [
         ('slot', x[10] == sp + 0x3c0), ('cols', x[11] == 0 and x[12] == 1), ('caps', x[13] == sp + 0x520),
         ('cap_low', p(x[13] + 8) == p(sp + 0x2e0) and p(x[13] + 16) == lm), ('cap_mem', p(x[13] + 24) == sp + 0x2f0),
-        ('pre', ok and data == ([tuple(e) for e in s.R.point[:lm]], [tuple(e) for e in s.R.memory]))])
+        ('pre', ok and data == ([tuple(e) for e in s.R.point[:lm]], [tuple(e) for e in s.R.memory])),
+        ('model', True)])
 
 
 def cut_claim_call(col):
@@ -1229,9 +1273,9 @@ def cut_claim_call(col):
         v = s.R.memory_final if col == 2 else s.R.bytecode_final
         ok, data = callee_pre(cap, B1.ClaimC())
         return check('ClaimCall', s, fr_fields(cap, s) + [
-            ('slot', x[10] == sp + 0x3c0), ('col', x[11] == col),
+            ('slot', x[10] == sp + 0x3c0), ('column', x[11] == col),
             ('low', x[12] == p(sp + 0x2e0) and x[13] == n), ('value', (x[14], x[15]) == mstep('claim', v)),
-            ('pre', ok and data == [tuple(e) for e in s.R.point[:n]])])
+            ('pre', ok and data == [tuple(e) for e in s.R.point[:n]]), ('model', True)])
     return cut
 
 
@@ -1242,8 +1286,12 @@ def cut_cl(cap):
     if r:
         return r
     want = s.R.claims[::-1] if cut_mut('cl') else s.R.claims
+    x, p, sp = cap.x, cap.peek, s.sp
     return check('Cl', s, fr_fields(cap, s) + head_fields(cap, s) + kept_fields(cap, s, cap.peek(s.sp + 0xc0)) +
-                 memory_fields(cap, s) + claims_fields(cap, s, want) + fin_fields(cap, s) +
+                 memory_fields(cap, s) + claims_fields(cap, s, want) + fin_fields(cap, s) + [
+        ('point_ptr', x[8] == p(sp + 0x2e0)), ('lb', x[24] == s.lo['log_bytecode']),
+        blocks_in(s, x[21], p(sp + 0x38), p(sp + 0x98), p(sp + 0x108), p(sp + 0x90), x[22]),
+        ('values_len', p(sp + 0xf0) == 3)] +
                  heap_fields(cap, s, post_own(cap, s, 'cl', vals_c(cap, s)), spent_to(s, 10)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_bf)), ('model', True)])
 
@@ -1288,7 +1336,8 @@ def cut_bs(cap):
     return check('Bs', s, fr_fields(cap, s) + head_fields(cap, s, True) + kept_fields(cap, s, p(s.sp + 0xc0)) +
                  memory_fields(cap, s) + claims_fields(cap, s) + fin_fields(cap, s) + share_fields(cap, s) +
                  slot_point_fields(cap, s) + [
-        ('sc_claim', (x[19], x[18]) == mstep('bs', s.R.sc_claim)), ('bv', (x[27], x[25]) == tuple(s.R.bvalue))] +
+        ('sc_claim', (x[19], x[18]) == mstep('bs', s.R.sc_claim)), ('bv', (x[27], x[25]) == tuple(s.R.bvalue)),
+        ('point_ptr', x[8] == p(s.sp + 0x2e0)), ('slot_len', x[9] == 4), ('tr', x[20] == s.ta)] + late_fields(cap, s) +
         heap_fields(cap, s, post_own(cap, s, 'bs', vals_c(cap, s)), spent_to(s, 11)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
 
@@ -1306,7 +1355,8 @@ def cut_bp(cap):
                  memory_fields(cap, s) + claims_fields(cap, s) + fin_fields(cap, s) + share_fields(cap, s) +
                  slot_point_fields(cap, s) + [
         ('bpoint', evec_at(cap, s.sp + 0x350, bp) and p(s.sp + 0x350) == len(bp)),
-        ('sc_claim', (x[19], x[18]) == tuple(R.sc_claim)), ('bv', (x[27], x[25]) == tuple(R.bvalue))] +
+        ('sc_claim', (x[19], x[18]) == tuple(R.sc_claim)), ('bv', (x[27], x[25]) == tuple(R.bvalue)),
+        ('slot_len', x[9] == 4), ('tr', x[20] == s.ta), ('mf_lo', x[24] == x[23])] + late_fields(cap, s) +
         heap_fields(cap, s, post_own(cap, s, 'bp', vals_c(cap, s)), spent_to(s, 12)) + [
         ('transcript', tr_at(cap, s, s.ta, R.t_bv)), ('model', True)])
 
@@ -1322,9 +1372,10 @@ def cut_eval_call(cap):
     ok, data = callee_pre(cap, B2.EvaluateC())
     n = len(bp) + (1 if cut_mut('eval') else 0)
     return check('EvalCall', s, fr_fields(cap, s) + [
-        ('slot', x[10] == s.sp + 0x3c0), ('bc', x[11] == s.lo['bytecode']),
+        ('slot', x[10] == s.sp + 0x3c0), ('bc_addr', x[11] == s.lo['bytecode']),
         ('pt', x[12] == p(s.sp + 0x358) and x[13] == n),
-        ('pre', ok and data is not None and data[0] == s.bc[0] and data[2] == [tuple(e) for e in bp])])
+        ('pre', ok and data is not None and data[0] == s.bc[0] and data[2] == [tuple(e) for e in bp]),
+        ('model', True)])
 
 
 def chk_passed(s):
@@ -1340,7 +1391,8 @@ def cut_chkd(cap):
     R = s.R
     return check('Chkd', s, fr_fields(cap, s) + head_fields(cap, s, True) + kept_fields(cap, s, p(s.sp + 0xc0)) +
                  memory_fields(cap, s) + claims_fields(cap, s) + fin_fields(cap, s) + share_fields(cap, s) +
-                 slot_point_fields(cap, s) + bpoint_fields(cap, s) +
+                 slot_point_fields(cap, s) + bpoint_fields(cap, s) + [('mf_lo', x[24] == x[23])] +
+                 late_fields(cap, s) +
                  heap_fields(cap, s, post_own(cap, s, 'bp', vals_c(cap, s)), spent_to(s, 14)) + [
         ('transcript', tr_at(cap, s, s.ta, R.t_bv)), ('model', True)])
 
@@ -1367,7 +1419,8 @@ def cut_fw_call(side):
             ('cap_words', [p(sp + 0x368 + 8 * k) for k in range(5)] ==
              [sp + 0x2c0, sp + 0x320, sp + 0x2f0, sp + 0x330, sp + 0x340]),
             ('args', [(x[12], x[13]), (x[14], x[15]), (x[16], x[17])] == args),
-            ('pre', ok and data is not None and (data[0], data[1], [tuple(e) for e in data[2]]) == want)])
+            ('pre', ok and data is not None and (data[0], data[1], [tuple(e) for e in data[2]]) == want),
+            ('model', True)])
     return cut
 
 
@@ -1382,7 +1435,7 @@ def cut_forms_call(cap):
     n = len(s.lo['tables']) + (1 if cut_mut('forms') else 0)
     return check('FormsCall', s, fr_fields(cap, s) + [
         ('slots', x[10] == sp + 0x3a8 and x[11] == sp + 0x508), ('n', x[12] == n),
-        ('pre', ok and data is not None and data[1] == 3 and all(c == 0 for c in data[3]))])
+        ('pre', ok and data is not None and data[1] == 3 and all(c == 0 for c in data[3])), ('model', True)])
 
 
 # -- the sides --
@@ -1434,14 +1487,15 @@ def side_fields(cap, s):
     the tables' pointer and length."""
     p, x = cap.peek, cap.x
     return [('res', p(s.sp + 0x10) == s.res), ('alloc', x[26] == ALLOC and x[27] == ALLOC + 8),
-            ('tables', p(s.sp + 0x128) == p(s.la + 8) and p(s.sp + 0x130) == len(s.lo['tables']))]
+            ('tables', p(s.sp + 0x128) == p(s.la + 8) and p(s.sp + 0x130) == len(s.lo['tables'])),
+            ('alloc_slots', p(s.sp + 0x68) == ALLOC and p(s.sp + 0x150) == ALLOC + 8)]
 
 
 def rest_fields(cap, s):
     """What the side loop keeps of the parts before it (`Kept`, the memory, claims, sumcheck point,
     `bytecode_point`)."""
     return (kept_fields(cap, s, cap.peek(s.sp + 0xc0)) + memory_fields(cap, s) + claims_fields(cap, s) +
-            slot_point_fields(cap, s) + bpoint_fields(cap, s))
+            slot_point_fields(cap, s) + bpoint_fields(cap, s) + [('values_len', cap.peek(s.sp + 0xf0) == 3)])
 
 
 def layout_at(cap, a):
@@ -1459,7 +1513,6 @@ def records_fields(cap, s, k0):
     `sp + 0x3d0 + 80 k`: its fingerprints' `Vec`, its blocks, its layout, its weights, its `beta`."""
     p, sp = cap.peek, s.sp
     ok = p(sp + 0x3c8) == 3
-    lays = True
     for k in range(k0, 3):
         r = sp + 0x3d0 + 80 * k
         blocks, L, fps, sw, beta = side_args(s, k)
@@ -1469,10 +1522,7 @@ def records_fields(cap, s, k0):
         ok = ok and p(r + 40) == sp + 0x218 + 56 * k
         ok = ok and p(r + 56) == len(sw) and es_at(cap, p(r + 48), sw)
         ok = ok and (p(r + 64), p(r + 72)) == tuple(beta)
-        fw, tb, d = layout_at(cap, sp + 0x218 + 56 * k)
-        lays = lays and fw == [tuple(x) for x in L['framework']] and tb == [tuple(x) for x in L['tables']] and \
-            d == L['depth']
-    return [('records', ok), ('layouts', lays)]
+    return [('records', ok)] + layouts_fields(cap, s)[0]
 
 
 def cut_sinv(cap):
@@ -1509,7 +1559,8 @@ def cut_sel_call(tables):
         return check('SelCall', s, fr_fields(cap, s) + [
             ('slot', x[10] == sp + (0x4f0 if tables else 0x4d8)), ('iter', x[11] == sp + 0x520),
             ('point_ref', p(sp + 0x530) == sp + 0x2d8),
-            ('pre', ok and data is not None and data[0] == pls and data[1] == [tuple(e) for e in s.R.point])])
+            ('pre', ok and data is not None and data[0] == pls and data[1] == [tuple(e) for e in s.R.point]),
+            ('model', True)])
     return cut
 
 
@@ -1527,7 +1578,7 @@ def cut_sh_call(cap):
     return check('ShCall', s, fr_fields(cap, s) + [
         ('slot', x[10] == sp + 0x508), ('iter', x[11] == sp + 0x520), ('beta_ref', p(sp + 0x530) == sp + 0x4c8),
         ('pre', ok and data is not None and [tuple(e) for e in data[0]] == [tuple(e) for e in fps] and
-         tuple(data[1]) == beta)])
+         tuple(data[1]) == beta), ('model', True)])
 
 
 def loop_fields(cap, s, k, S):
@@ -1542,7 +1593,9 @@ def loop_fields(cap, s, k, S):
             ('sw', p(sp + 0x120) == len(sw) and es_at(cap, p(sp + 0x118) - 8, sw)),
             ('words', p(sp + 0x148) == k and p(sp + 0x138) == min(len(S.tsel), len(blocks)) and
              p(sp + 0x158) == p(sp + 0x3b0) and p(sp + 0x160) == len(s.lo['tables']) and
-             p(sp + 0x168) == p(s.la + (24, 48, 72)[k] + 8) and p(sp + 0x170) == 16 * k)]
+             p(sp + 0x168) == p(s.la + (24, 48, 72)[k] + 8) and p(sp + 0x170) == 16 * k),
+            ('fp', p(sp + 0xd8) == p(sp + 0x3d0 + 80 * k + 8) and p(sp + 0xe0) == p(sp + 0x3d0 + 80 * k)),
+            ('sw_end', p(sp + 0x110) == p(sp + 0x120) + 1)]
 
 
 def cut_binv(cap):
@@ -1561,16 +1614,14 @@ def cut_binv(cap):
     fc = fc_side(s, k)
     for b in blocks[:j]:
         fc = block_step(k, fc, b)
-    if j == 0:
-        s.hi_b = cap.hi
-        s.fc_b = fc
-    budget = cap.hi + blocks_p(k, fc, blocks[j:]) <= s.hi_b + blocks_p(k, s.fc_b, blocks)
+    budget = cap.hi + blocks_p(k, fc, blocks[j:]) + align_size(64) <= s.tau0 + spent_to(s, 18 + k)
     n = min(len(S.tsel), len(blocks))
     return check('BInv', s, fr_fields(cap, s) + side_fields(cap, s) + [
-        ('side', x[24] == k), ('j', x[23] == j + (1 if cut_mut('binv') else 0)), ('n', x[22] == n),
-        ('pr', (x[13], x[25]) == tuple(B.pr0))] + loop_fields(cap, s, k, S) + records_fields(cap, s, k + 1) +
+        ('side', x[24] == k), ('blk', x[23] == j + (1 if cut_mut('binv') else 0)), ('n', x[22] == n),
+        ('part', (x[13], x[25]) == tuple(B.pr0))] + loop_fields(cap, s, k, S) + records_fields(cap, s, k + 1) +
         rest_fields(cap, s) + forms_fields(cap, s, B.forms0, fc[1]) + totals_fields(cap, s, k) + [
-        ('budget', budget), ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
+        ('perm', perm_ok(cap, s, loop_own(cap, s, k))), ('allocator', allocator_ok(cap)), ('budget', budget),
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
 
 
 def partial_form(b, sw, beta, k):
@@ -1646,11 +1697,21 @@ def cut_as_form(cap):
     row = p(p(s.sp + 0x3b0) + 24 * o + 8)
     f, fbs = RD.form(cap, x[10])
     g, _ = RD.form(cap, x[11])
+    fb, bfb = RD.form(cap, s.sp + 0x520)
+    n = min(len(S.tsel), len(blocks))
+    budget = cap.hi + as_form_p(k, fc, b, blocks[j + 1:]) + align_size(64) <= s.tau0 + spent_to(s, 18 + k)
     return check('AsForm', s, fr_fields(cap, s) + [
         ('self', x[10] == row + 24 * k and norm_form(f) == norm_form(B.forms0[o][k]) and p(x[10]) == fc[1][o][k]),
         ('other', x[11] == s.sp + 0x520 and norm_form(g) == norm_form(B.bf) and
          p(x[11]) == partial_cap(b, len(b['coords']))),
-        ('weight', (x[12], x[13]) == tuple(B.sel)), ('pre', add_scaled_pre(cap, fbs))])
+        ('weight', (x[12], x[13]) == tuple(B.sel)), ('pre', add_scaled_pre(cap, fbs))] + side_fields(cap, s) + [
+        ('block', j < len(blocks)), ('bptr', x[8] == (p(s.sp + 0x168) + 48 * j) & M64),
+        ('blk', x[23] == j and j < n), ('part', (p(s.sp + 0x198), x[25]) == mstep('asf', B.pr0)),
+        ('sel', (p(s.sp + 0x1a8), p(s.sp + 0x1a0)) == tuple(B.sel)), ('form', norm_form(fb) == norm_form(B.bf))] +
+        loop_fields(cap, s, k, S) + records_fields(cap, s, k + 1) + rest_fields(cap, s) +
+        forms_fields(cap, s, B.forms0, fc[1]) + totals_fields(cap, s, k) + [
+        ('perm', perm_ok(cap, s, loop_own(cap, s, k) + bfb)), ('allocator', allocator_ok(cap)), ('budget', budget),
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
 
 
 def pad_low(pt, n):
@@ -1662,22 +1723,39 @@ def pad_low(pt, n):
 
 
 def cut_pw(cap):
-    """`Pw` (label 3156, where the loop's exit and its skip at `log_rows = 0` meet): `padding_weight`'s low part as
-    `x21` and `x21 xor x22`, the owner at `x13` and `x10 = 16 * owner`, `rows` and `log_rows` at `x12`, `x11`
-    (3157 reads them), the allocator's static at `x26`, `x27`."""
+    """`Pw` (label 3156, where the loop's exit and its skip at `log_rows = 0` meet), in side `k`'s block `j`: the
+    block loop's state with the forms past the block's `add_scaled`, the block's words in the frame (`j`, the partial
+    total, the selector, the block's form at `sp + 0x520`), `padding_weight`'s low part as `x21` and `x21 xor x22`,
+    the owner at `x13` and `x10 = 16 * owner`, `rows` and `log_rows` at `x12`, `x11`."""
     s = ctx(cap)
     kj = getattr(s, 'cur_block', None)
     if kj is None:
         return 'Pw reached outside a block'
     k, j = kj
-    b = side_args(s, k)[0][j]
-    x, p = cap.x, cap.peek
+    S = s.R.sides[k]
+    B = S.blocks[j]
+    blocks = side_args(s, k)[0]
+    b = blocks[j]
+    x, p, sp = cap.x, cap.peek, s.sp
+    fc = fc_side(s, k)
+    for bb in blocks[:j + 1]:
+        fc = block_step(k, fc, bb)
+    fj = B.forms_after
+    n = min(len(S.tsel), len(blocks))
+    fb, fbs = RD.form(cap, sp + 0x520)
+    budget = cap.hi + blocks_p(k, fc, blocks[j + 1:]) + align_size(64) <= s.tau0 + spent_to(s, 18 + k)
     low = pad_low(s.R.point[:b['log_rows']], b['rows'])
-    return check('Pw', s, fr_fields(cap, s) + [
-        ('low', (x[21], x[21] ^ x[22]) == mstep('pw', low)),
+    return check('Pw', s, fr_fields(cap, s) + side_fields(cap, s) + [
+        ('block', j < len(blocks)), ('low', (x[21], x[21] ^ x[22]) == mstep('pw', low)),
         ('owner', x[13] == b['owner'] and x[10] == 16 * b['owner']),
-        ('rows', x[12] == b['rows'] and x[11] == b['log_rows']), ('alloc', x[26] == ALLOC and x[27] == ALLOC + 8),
-        ('j', p(s.sp + 0x190) == j)])
+        ('rows', x[12] == b['rows'] and x[11] == b['log_rows']), ('blk', p(sp + 0x190) == j and j < n),
+        ('part', (p(sp + 0x198), p(sp + 0x188)) == tuple(B.pr0)),
+        ('sel', (p(sp + 0x1a8), p(sp + 0x1a0)) == tuple(B.sel)),
+        ('form', norm_form(fb) == norm_form(B.bf) and p(sp + 0x520) == partial_cap(b, len(b['coords'])))] +
+        loop_fields(cap, s, k, S) + records_fields(cap, s, k + 1) + rest_fields(cap, s) +
+        forms_fields(cap, s, fj, fc[1]) + totals_fields(cap, s, k) + [
+        ('perm', perm_ok(cap, s, loop_own(cap, s, k) + fbs)), ('allocator', allocator_ok(cap)), ('budget', budget),
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
 
 
 def cut_ev_call(cap):
@@ -1687,18 +1765,35 @@ def cut_ev_call(cap):
     if kj is None:
         return 'EvCall reached outside a block'
     k, j = kj
-    B = s.R.sides[k].blocks[j]
-    b = side_args(s, k)[0][j]
+    S = s.R.sides[k]
+    B = S.blocks[j]
+    blocks = side_args(s, k)[0]
+    b = blocks[j]
     o = b['owner']
-    x, p = cap.x, cap.peek
+    x, p, sp = cap.x, cap.peek, s.sp
     tp = p(s.la + 8) + 80 * o
     pad = s.lo['tables'][o]
     ok, data = callee_pre(cap, B1.FormEvalC())
     ln = len(pad) + (1 if cut_mut('ev') else 0)
+    fc = fc_side(s, k)
+    for bb in blocks[:j + 1]:
+        fc = block_step(k, fc, bb)
+    fj = B.forms_after
+    n = min(len(S.tsel), len(blocks))
+    fb, bfb = RD.form(cap, sp + 0x520)
+    budget = cap.hi + blocks_p(k, fc, blocks[j + 1:]) + align_size(64) <= s.tau0 + spent_to(s, 18 + k)
+    w = VM.emul(tuple(B.sel), VM.padding_weight(s.R.point[:b['log_rows']], b['rows']))
     return check('EvCall', s, fr_fields(cap, s) + [
-        ('self', x[10] == s.sp + 0x520), ('cols', x[11] == p(tp + 8) and x[12] == ln and x[19] == tp),
+        ('self', x[10] == sp + 0x520), ('cols', x[11] == p(tp + 8) and x[12] == ln and x[19] == tp),
         ('pre', ok and data is not None and norm_form(data[0]) == norm_form(B.bf) and
-         [tuple(e) for e in data[1]] == [tuple(e) for e in pad])])
+         [tuple(e) for e in data[1]] == [tuple(e) for e in pad])] + side_fields(cap, s) + [
+        ('block', j < len(blocks)), ('weight', (x[9], x[20]) == mstep('evw', w)),
+        ('blk', p(sp + 0x190) == j and j < n), ('part', (p(sp + 0x198), p(sp + 0x188)) == tuple(B.pr0)),
+        ('form', norm_form(fb) == norm_form(B.bf))] +
+        loop_fields(cap, s, k, S) + records_fields(cap, s, k + 1) + rest_fields(cap, s) +
+        forms_fields(cap, s, fj, fc[1]) + totals_fields(cap, s, k) + [
+        ('perm', perm_ok(cap, s, loop_own(cap, s, k) + bfb)), ('allocator', allocator_ok(cap)), ('budget', budget),
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
 
 
 def cut_bout(cap):
@@ -1715,9 +1810,11 @@ def cut_bout(cap):
     x = cap.x
     n = min(len(S.tsel), len(blocks))
     return check('BOut', s, fr_fields(cap, s) + side_fields(cap, s) + [
-        ('side', x[24] == k), ('n', x[23] == n), ('pr', (x[13], x[25]) == mstep('bout', S.pr))] +
-        records_fields(cap, s, k + 1) + rest_fields(cap, s) + forms_fields(cap, s, S.forms1, fc[1]) +
-        totals_fields(cap, s, k) + [('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
+        ('side', x[24] == k), ('n', x[23] == n), ('part', (x[13], x[25]) == mstep('bout', S.pr))] +
+        loop_fields(cap, s, k, S) + records_fields(cap, s, k + 1) + rest_fields(cap, s) +
+        forms_fields(cap, s, S.forms1, fc[1]) +
+        totals_fields(cap, s, k) + heap_fields(cap, s, loop_own(cap, s, k), spent_to(s, 18 + k) - align_size(64)) + [
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
 
 
 def cut_sout(cap):
@@ -1747,11 +1844,14 @@ def cut_ok_out(cap):
     got, bs = RD.bus_result(cap, s.res)
     p = cap.peek
     lv = live_set(cap)
+    _, bl = layouts_fields(cap, s)
+    own = bl + weights_buf(cap, s) + ebuf(*vals_c(cap, s)) + evbuf(cap, s.sp + 0x2f0) + bs
     return check('OkOut', s, fr_fields(cap, s) + [
         ('res', p(s.sp + 0x10) == s.res),
+        ('alloc', cap.x[26] == ALLOC and cap.x[27] == ALLOC + 8 and p(s.sp + 0x150) == ALLOC + 8),
         ('result', got == want and all(b in lv for b in bs) and len(set(bs)) == len(bs)),
         ('rest', evec_at(cap, s.sp + 0x2f0, s.R.memory) and buf_live(cap, p(s.sp + 0x140), 3, p(s.sp + 0xc0)) and
-         weights_fields(cap, s)[0][1]),
+         weights_fields(cap, s)[0][1])] + heap_fields(cap, s, own, spent_to(s, 20)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_out)), ('model', True)])
 
 
@@ -1759,7 +1859,7 @@ CUT_MUTATIONS = ['cut-grd', 'cut-wts', 'cut-gkr0', 'cut-ginv', 'cut-gkrout', 'cu
                  'cut-trymap', 'cut-claim', 'cut-cl', 'cut-sc', 'cut-bs', 'cut-bp', 'cut-eval', 'cut-chkd', 'cut-fw',
                  'cut-forms', 'cut-sinv', 'cut-sel', 'cut-sh', 'cut-binv', 'cut-as', 'cut-pw', 'cut-ev', 'cut-bout',
                  'cut-sout', 'cut-ok', 'cut-saved', 'cut-err', 'cut-errl', 'cut-smp', 'cut-lsc', 'cut-ch', 'cut-chk',
-                 'cut-prod', 'cut-prods', 'cut-ys', 'cut-vals', 'cut-cursor', 'cut-stream']
+                 'cut-prod', 'cut-prods', 'cut-ys', 'cut-vals', 'cut-cursor', 'cut-stream', 'cut-asf', 'cut-evw']
 CUTS = {'vbb-grd': (MOD, lab(71), cut_grd), 'vbb-wts': (MOD, lab(534), cut_wts),
         'vbb-smp-a': (MOD, lab(269), cut_smp(269)), 'vbb-smp-b': (MOD, lab(380), cut_smp(380)),
         'vbb-smp-c': (MOD, lab(476), cut_smp(476)), 'vbb-smp-1': (MOD, lab(284), cut_smp(284)),

@@ -311,8 +311,8 @@ MAP = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'maps', 've
 
 def part_starts():
     """The parts' first labels (the map's section 5). A call-site cut that is none of them is auxiliary: it only
-    discharges the callee's `Pre` inside a part, so it needs only the callee's arguments; at a boundary the whole live
-    set applies."""
+    discharges the callee's `Pre` inside a part, so it needs only the callee's arguments; at a boundary (a part's
+    first label, or a call that ends its part, the next part starting after it) the whole live set applies."""
     return {int(m[1]) for m in re.finditer(r'^\| B\d+ \| (\d+) to \d+ \|', map_text(), re.M)}
 
 
@@ -424,7 +424,7 @@ def main():
                  ('dead-load', ['x%d' % r for r in sorted(u_r - o_r)] + ['%#x' % o for o in sorted(u_m - o_m)]),
                  ('unwritten', ['%#x' % o for o in sorted(o_m - ms)])]
         args = call_args(L)
-        kind = '' if args is None else 'boundary' if L in starts else 'auxiliary'
+        kind = '' if args is None else 'boundary' if L in starts or L + 1 in starts else 'auxiliary'
         if kind == 'auxiliary':
             drops.append(('call-cut', ['x%d' % r for r in sorted(rs - args)] + ['%#x' % o for o in sorted(ms)]))
             rs, ms = rs & args, set()

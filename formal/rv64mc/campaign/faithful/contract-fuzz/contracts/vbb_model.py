@@ -288,6 +288,7 @@ def side(R, tables, point, tv, forms, s, blocks, sl, fps, sw, beta):
         B.bf = bf
         acc = [row if i != o else [f if j != s else add_scaled(f, bf, sel) for j, f in enumerate(row)]
                for i, row in enumerate(acc)]
+        B.forms_after = acc
         if b['log_rows'] > len(point):
             raise Fail('panic', 'point[..log_rows]')
         w = padding_weight(point[:b['log_rows']], b['rows'])

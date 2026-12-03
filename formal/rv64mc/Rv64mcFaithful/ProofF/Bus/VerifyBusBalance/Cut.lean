@@ -1,25 +1,32 @@
 /-
   Rv64mcFaithful.ProofF.Bus.VerifyBusBalance.Cut
 
-  **The cut predicates of `verify_bus_balance`'s front** (wave B2): the bus grind, the weights and `beta`, the GKR's
-  entry, its loop head and its exit. Label `N` is the instruction at `0x80019220 + 4N`. Throughout, `R0` and `m0` are
-  the entry's registers and memory, `live0` its live set; `sp = R0 .x2 - 0x5d0` is the function's stack pointer, `res`,
-  `la`, `ta` the entry's `a0`, `a1`, `a2`. Each cut is a structure whose fields are the conjuncts the Python twin
+  **The cut predicates of `verify_bus_balance`** (wave B2): the bus grind, the weights and `beta`, the GKR's
+  entry, its loop head and its exit, then the parts after the GKR to the result. Label `N` is the instruction at
+  `0x80019220 + 4N`. Throughout, `R0` and `m0` are the entry's registers and memory, `live0` its live set;
+  `sp = R0 .x2 - 0x5d0` is the function's stack pointer, `res`, `la`, `ta` the entry's `a0`, `a1`, `a2`.
+  Each cut is a structure whose fields are the conjuncts the Python twin
   (`campaign/faithful/contract-fuzz/contracts/bus_b2_cuts.py`, `CUTS`) checks one by one, in the same order and
   under the same names. The Model's values at a cut are the structure's parameters, pinned by its `model` field.
 
   **The write set** (`VW`): the stack below the entry's `sp` (the callee-saved area included, which `Saved` pins),
   the allocator's static, the heap outside the entry's blocks, the slot and the transcript. Every cut carries `Fr`:
   `sp`, `FrameW (VW ..) m0 m`, `Saved`, and the transcript's `proofAddr`. Every state cut carries `HeapAt`: the live
-  set the entry's and the blocks the cut names, up to order, and the heap's top within the parts' budget so far of
-  the entry's `τ0` (the prefixes of `vbbP`, `vbbPSplit`).
+  set the entry's and the blocks the cut names, up to order, the allocator in memory (`allocator`), and apart from it
+  (`budget`, which only `BoolVerdict` needs) the heap's top within the parts' budget so far of the entry's `τ0` (the
+  prefixes of `vbbP`, `vbbPSplit`; after the GKR, `spentTo`'s of `vbbParts`).
 
   **The cuts**: `Grd` (label 71, after `grind_check`), `Wts` (534, after `samples(16)` and `sample`), `Gkr0` (619,
   after `shared` and `count`), `GInv` (686, the loop's head with `layer > 0`: one of `gkrHeads`), `GkrOut` (2071,
   the loop done), the interior's `Smp k` (269, 380, 476, before the weights' duplexes) and the layer's `Sc` (766),
   `Ch1` (851), `Chk` (937), `Prod j k` (1013), `Prods` (1778), `Ys` (1843), `Vals` (1946), `MlCall` (1857 and 1903,
   the `multilinear_eval` calls), and the front's `Err` exits `ErrOut` (186),
-  `ErrG` (2078), `ErrG2` (2083), `ErrL` (2355, 2461, 2482, 2603). The inlined transcript steps of the parts between
+  `ErrG` (2078), `ErrG2` (2083), `ErrL` (2355, 2461, 2482, 2603). After the GKR: `Mem` (2121), `Fin` (2208), `Cl`
+  (2293), `Bs` (2403), `Bp` (2415), `Chkd` (2668), the side loop's head `SInv` (2797), the block loop's head `BInv`
+  (2930), `Pw` (3156), `BOut` (3313), `SOut` (3395), `OkOut` (3448), and the call-site cuts `TryMapCall` (2228),
+  `ClaimCall` (2241, 2273), `ScCall` (2328), `EvalCall` (2452), `FwCall` (2698, 2716), `FormsCall` (2747), `SelCall`
+  (2829, 2840), `ShCall` (2851), `AsCoord` (3003), and the boundaries `AsForm` (3015) and `EvCall` (3254), which end
+  their parts and so carry the block loop's state. The inlined transcript steps of the parts between
   them use T's `Shared/Lemmas/TranscriptStep.lean` (`7bdf1dd6e7`, not yet on this branch; an open dependency on T3):
   the projections `TranscriptAtH.ground_cases`, `.lane`, `.slot`, `.count`, `.streamLen`; `nextScalar_cursor`,
   `nextScalar_duplex`, `nextScalar_noDuplex`, `nextScalar_push`, `nextScalar_exhausted`; `TranscriptAtH.sample_take`,
@@ -32,9 +39,16 @@
   * `busDepth`, `grdRun`, `wtsRun`, `gkr0Run`, `gkrHeads`, `layerStep`, `childrenRun`, `scRun`, `chRun`, `prods`,
     `ysRun`, `Head`, `VW`, `Saved`, `EsAt`, `vBuf`, `eBuf`, `childBufs`, `BufLive`, `BusLayoutAtH`, `LayoutsAt`,
     `layoutsP`, `vbbPSplit`, `gkrTop`, `lOwn`, `XAt`, `ChildrenAt`, `chOwn`, `layerErrRest`
+  * after the GKR: `memRun`, `Mid`, `finRun`, `shareRun`, `Bcv`, `bvRun`, `chkdRun`, `fwRows`, `sideBlocks`,
+    `sideArgs`, `fcAt`, `sidesTo`, `SideVals`, `sideVals`, `blocksTo`, `vbbParts`, `spentTo`, `vcapOf`, `clOwn`,
+    `bpOwn`, `sideOwn`, `loopOwn`, `capsTo`, `fwPc`, `fwMc`, `fwBc`, `partialForm`, `partialCap`, `asFormP`
   * `Fr`, `HeapAt`, `LayoutRegs`, `Grd`, `Wts`, `GkrSlots`, `Gkr0`, `GkrConsts`, `GInv`, `GkrOut`, `Smp`, `LSlots`,
     `LHeap`, `Sc`, `Ch1`, `Chk`, `Prod`, `Prods`, `Ys`, `Vals`, `ErrCommon`, `ErrOut`, `ErrG`, `ErrG2`, `ErrL`,
     `MlCall`
+  * `PostHd`, `Kept`, `MemAt`, `ClaimsAt`, `FinAt`, `ShareAt`, `SlotAt`, `BpAt`, `BlocksIn`, `Mem`, `Fin`, `Cl`, `Bs`,
+    `Bp`, `Chkd`, `SideHd`, `RecordAt`, `RecordsAt`, `FormCapsAt`, `FormsAt`, `TotalsAt`, `Rest`, `SidesModel`, `SInv`,
+    `LoopAt`, `BlocksModel`, `BInv`, `BOut`, `SOut`, `OkOut`, `TryMapCall`, `ClaimCall`, `ScCall`, `EvalCall`,
+    `FwCall`, `FormsCall`, `SelCall`, `ShCall`, `AsCoord`, `AsForm`, `Pw`, `EvCall`
 -/
 
 import Rv64mcFaithful.ProofF.Bus.VerifyBusBalance.Defs
@@ -386,10 +400,11 @@ structure Fr : Prop where
   saved : Saved (spOf R0) R0 m
   proof : proofAddr m (R0 .x12) = proofAddr m0 (R0 .x12)
 
-/-- **The heap at a cut**: the live set the entry's and `own` (the function's blocks, named by the cut), and the
-top within `spent` of the entry's `τ0`. -/
+/-- **The heap at a cut**: the live set the entry's and `own` (the function's blocks, named by the cut), the
+allocator in memory, and (`budget`, apart for `BoolVerdict` alone) the top within `spent` of the entry's `τ0`. -/
 structure HeapAt (own : List Hole) (spent : Nat) : Prop where
   perm : live.Perm (own ++ live0)
+  allocator : ∃ τ, HeapPre env.alloc live [] τ m
   budget : ∃ τ, HeapPre env.alloc live [] τ m ∧ τ ≤ τ0 + spent
 
 /-- **The layout's six words in registers** (labels 19 to 41), as `Grd` and `Wts` keep them. -/
@@ -506,6 +521,7 @@ structure GInv (bL wb : List Hole) (w : List E) (b sh ct : E) (tc : Model.TState
     EsAt m (m.getMem (spOf R0 + 0x120#64)) pt
   perm : live.Perm (bL ++ wb ++ eBuf (regs .x13) (regs .x10).toNat ++
     eBuf (m.getMem (spOf R0 + 0x120#64)) (m.getMem (spOf R0 + 0xc0#64)).toNat ++ live0)
+  allocator : ∃ τ, HeapPre env.alloc live [] τ m
   budget : ∃ τ, HeapPre env.alloc live [] τ m ∧ τ + gkrP L pt.length ≤ τ0 + gkrTop l
   transcript : TranscriptAtH env m (R0 .x12) ti bs
   model : (gkr0Run l).run t = some ((w, b, sh, ct), tc) ∧
@@ -601,10 +617,11 @@ def lOwn (bL wb : List Hole) (M : MachineState) (sp eqp : Word) (plen : Nat) : L
   bL ++ wb ++ eBuf (M.getMem (sp + 0xb0#64)) (M.getMem (sp + 0xb8#64)).toNat ++
     eBuf (M.getMem (sp + 0x120#64)) (M.getMem (sp + 0xc0#64)).toNat ++ vBuf GenF.Layouts.OptionE.byteSize eqp plen
 
-/-- **A layer's heap**: the live set the entry's and `own`; the top within `GInv`'s at layer `L` with a point of
-`plen`, raised by `spent` (`layerSpent`: what the layer has used so far). -/
+/-- **A layer's heap**: the live set the entry's and `own`; the allocator; the top within `GInv`'s at layer `L` with
+a point of `plen`, raised by `spent` (`layerSpent`: what the layer has used so far). -/
 structure LHeap (own : List Hole) (L plen spent : Nat) : Prop where
   perm : live.Perm (own ++ live0)
+  allocator : ∃ τ, HeapPre env.alloc live [] τ m
   budget : ∃ τ, HeapPre env.alloc live [] τ m ∧ τ + gkrP L plen ≤ τ0 + gkrTop l + spent
 
 /-- **`layerP`'s summands** in the order the layer allocates: the equalities, the sumcheck, the first child's
@@ -897,5 +914,667 @@ structure MlCall (mle pt : List E) : Prop where
     (regs .x11).toNat + 16 * mle.length ≤ (regs .x10).toNat
   apart_pt : pt = [] ∨ (regs .x10).toNat + GenF.Layouts.ResultE.byteSize ≤ (regs .x13).toNat ∨
     (regs .x13).toNat + 16 * pt.length ≤ (regs .x10).toNat
+
+/-! ## The cuts after the GKR
+
+From label 2121 to 2747 every state cut keeps `PostHd` (the transcript's, the slot's and the layout's addresses, the
+allocator's static, the two logs, `beta`; `res` and `la` in `x25`, `x27` before label 2338, at `sp + 0x10` and in
+`x21` after it) and `Kept` (the weights, the point at `sp + 0x2d8`, the tree values at `sp + 0x140`). Each heap is
+`HeapAt` of the blocks the cut names, in the order the parts allocate them, against `spentTo`'s prefix of the parts
+done. -/
+
+/-- **What the post-GKR parts keep in the frame**, `res` and `la` at `hres`, `hla`. -/
+structure PostHd (b : E) (hres hla : Word) : Prop where
+  ta : m.getMem (spOf R0 + 0x160#64) = R0 .x12
+  res : hres = R0 .x10
+  la : hla = R0 .x11
+  alloc : regs .x26 = allocW env ∧ m.getMem (spOf R0 + 0x150#64) = allocW env + 8#64
+  lm : m.getMem (spOf R0 + 0x130#64) = BitVec.ofNat 64 l.logMemory
+  lb : m.getMem (spOf R0 + 0x128#64) = BitVec.ofNat 64 l.logBytecode
+  beta : (m.getMem (spOf R0 + 0xf8#64), m.getMem (spOf R0 + 0x100#64)) = Model.limbs b
+
+/-- **What the post-GKR parts keep until the result's copy**: the weights (owning `wb`), the point at `sp + 0x2d8`
+(capacity its length, owning `bp`), the tree values at `sp + 0x140` (three, capacity `vcap`). -/
+structure Kept (wb bp : List Hole) (w pt tv : List E) (vcap : Nat) : Prop where
+  weights : WeightsAt R0 m w wb
+  point : EVecAtH m (spOf R0 + 0x2d8#64) (pt.map Model.limbs) bp ∧
+    m.getMem (spOf R0 + 0x2d8#64) = BitVec.ofNat 64 pt.length
+  values : BufLive live (m.getMem (spOf R0 + 0x140#64)) 3 vcap ∧ EsAt m (m.getMem (spOf R0 + 0x140#64)) tv
+
+/-- `memory` at `sp + 0x2f0` (capacity four), owning `bm`. -/
+def MemAt (mem : List E) (bm : List Hole) : Prop :=
+  EVecAtH m (spOf R0 + 0x2f0#64) (mem.map Model.limbs) bm ∧ m.getMem (spOf R0 + 0x2f0#64) = 4#64
+
+/-- The four claims at `sp + 0x308` (capacity four), owning `bk`, in use. -/
+def ClaimsAt (cs : List ColumnClaim) (bk : List Hole) : Prop :=
+  ColumnClaimsAtH m (spOf R0 + 0x308#64) cs bk ∧ m.getMem (spOf R0 + 0x308#64) = 4#64 ∧ ∀ h ∈ bk, h ∈ live
+
+/-- `memory_final` (`x23`, `sp + 0x1e8`) and `bytecode_final` (`sp + 0x1f0`) as labels 2293 to 2716 keep them. -/
+structure FinAt (mf bf : E) : Prop where
+  mf : (regs .x23, m.getMem (spOf R0 + 0x1e8#64)) = Model.limbs mf
+  bf : (m.getMem (spOf R0 + 0x1f0#64), m.getMem (spOf R0 + 0x1f8#64)) = Model.limbs bf
+
+/-- `memory_index`, `bytecode_index`, `bytecode_share` at `sp + 0x320`, `0x330`, `0x340`. -/
+structure ShareAt (mi bi sh : E) : Prop where
+  mi : (m.getMem (spOf R0 + 0x320#64), m.getMem (spOf R0 + 0x328#64)) = Model.limbs mi
+  bi : (m.getMem (spOf R0 + 0x330#64), m.getMem (spOf R0 + 0x338#64)) = Model.limbs bi
+  share : (m.getMem (spOf R0 + 0x340#64), m.getMem (spOf R0 + 0x348#64)) = Model.limbs sh
+
+/-- The bytecode sumcheck's point at `sp + 0xb8` (four, capacity four at `sp + 0xb0`). -/
+def SlotAt (slot : List E) : Prop :=
+  m.getMem (spOf R0 + 0xb0#64) = 4#64 ∧ BufLive live (m.getMem (spOf R0 + 0xb8#64)) 4 4 ∧
+    EsAt m (m.getMem (spOf R0 + 0xb8#64)) slot
+
+/-- `bytecode_point` at `sp + 0x350` (capacity its length), owning `bb`. -/
+def BpAt (bpt : List E) (bb : List Hole) : Prop :=
+  EVecAtH m (spOf R0 + 0x350#64) (bpt.map Model.limbs) bb ∧
+    m.getMem (spOf R0 + 0x350#64) = BitVec.ofNat 64 bpt.length
+
+/-- **The push, pull and count blocks' pointers and lengths** at `pP`, `pL`, `qP`, `qL`, `cP`, `cL`: the side
+records' words (2753 to 2790). -/
+def BlocksIn (pP pL qP qL cP cL : Word) : Prop :=
+  pP = blocksPtr R0 m0 GenF.Layouts.Layout.push ∧ pL = BitVec.ofNat 64 l.push.length ∧
+    qP = blocksPtr R0 m0 GenF.Layouts.Layout.pull ∧ qL = BitVec.ofNat 64 l.pull.length ∧
+    cP = blocksPtr R0 m0 GenF.Layouts.Layout.count ∧ cL = BitVec.ofNat 64 l.count.length
+
+/-- **`Mem`, label 2121**: the GKR done and, checked, `count ≠ 0`, at `tm`: the point at `sp + 0x2d8` (length also in
+`x12`, its pointer also at `sp + 0x120`), the tree values at `x23` (three, `x11`; capacity `x18`); the transcript in
+`x9`, the push, pull and count blocks (`BlocksIn`), the count's length at `sp + 0xd0`. -/
+structure Mem (bc : Model.BytecodeRust) (bL wb bp : List Hole) (w : List E) (b ct : E) (pt tv : List E)
+    (tm : Model.TState) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  hd : PostHd env l R0 regs m b (regs .x25) (regs .x27)
+  weights : WeightsAt R0 m w wb
+  point : EVecAtH m (spOf R0 + 0x2d8#64) (pt.map Model.limbs) bp ∧
+    m.getMem (spOf R0 + 0x2d8#64) = BitVec.ofNat 64 pt.length
+  point_len : regs .x12 = BitVec.ofNat 64 pt.length
+  values : regs .x11 = 3#64 ∧ BufLive live (regs .x23) 3 (regs .x18).toNat ∧ EsAt m (regs .x23) tv
+  count : (m.getMem (spOf R0 + 0xf0#64), m.getMem (spOf R0 + 0xe8#64)) = Model.limbs ct
+  tr : regs .x9 = R0 .x12
+  blocks : BlocksIn l R0 m0 (regs .x21) (regs .x19) (regs .x20) (m.getMem (spOf R0 + 0x108#64)) (regs .x24)
+    (regs .x22)
+  count_len : m.getMem (spOf R0 + 0xd0#64) = BitVec.ofNat 64 l.count.length
+  point_ptr : m.getMem (spOf R0 + 0x120#64) = m.getMem (spOf R0 + 0x2e0#64)
+  heap : HeapAt env live0 τ0 live m (bL ++ wb ++ bp ++ eBuf (regs .x23) (regs .x18).toNat) (spentTo l bc 4)
+  transcript : TranscriptAtH env m (R0 .x12) tm bs
+  model : (memRun l).run t = some ((w, b, ct, pt, tv), tm)
+
+/-- **`Fin`, label 2208**: after `memory` (owning `bm`), `memory_final` (`x23`, `x8`), `bytecode_final` (`x12`,
+`x11`), at `tf`; the tree values' capacity in `x18` (their length at `sp + 0xf0`), the blocks, the point's pointer.
+-/
+structure Fin (bc : Model.BytecodeRust) (bL wb bp bm : List Hole) (M : Mid) (tf : Model.TState) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  hd : PostHd env l R0 regs m M.b (regs .x25) (regs .x27)
+  kept : Kept R0 live m wb bp M.w M.pt M.tv (regs .x18).toNat
+  memory : MemAt R0 m M.mem bm
+  mf : (regs .x23, regs .x8) = Model.limbs M.mf
+  bf : (regs .x12, regs .x11) = Model.limbs M.bf
+  blocks : BlocksIn l R0 m0 (regs .x21) (regs .x19) (regs .x20) (m.getMem (spOf R0 + 0x108#64)) (regs .x24)
+    (regs .x22)
+  values_len : m.getMem (spOf R0 + 0xf0#64) = 3#64
+  point_ptr : m.getMem (spOf R0 + 0x120#64) = m.getMem (spOf R0 + 0x2e0#64)
+  heap : HeapAt env live0 τ0 live m (bL ++ wb ++ bp ++ eBuf (m.getMem (spOf R0 + 0x140#64)) (regs .x18).toNat ++ bm)
+    (spentTo l bc 5)
+  transcript : TranscriptAtH env m (R0 .x12) tf bs
+  model : (finRun l).run t = some (M, tf)
+
+/-- The tree values' capacity from label 2293 on. -/
+abbrev vcapOf (R0 : Reg → Word) (m : MachineState) : Nat := (m.getMem (spOf R0 + 0xc0#64)).toNat
+
+/-- The blocks of `Kept`, `memory` and the claims. -/
+def clOwn (bL wb bp bm bk : List Hole) (R0 : Reg → Word) (m : MachineState) : List Hole :=
+  bL ++ wb ++ bp ++ eBuf (m.getMem (spOf R0 + 0x140#64)) (vcapOf R0 m) ++ bm ++ bk
+
+/-- **`Cl`, label 2293**: the four claims at `sp + 0x308` (owning `bk`), at `tf`; the point's pointer in `x8`,
+`log_bytecode` in `x24`, the blocks, the tree values' length. -/
+structure Cl (bc : Model.BytecodeRust) (bL wb bp bm bk : List Hole) (M : Mid) (tf : Model.TState) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  hd : PostHd env l R0 regs m M.b (regs .x25) (regs .x27)
+  kept : Kept R0 live m wb bp M.w M.pt M.tv (vcapOf R0 m)
+  memory : MemAt R0 m M.mem bm
+  claims : ClaimsAt R0 live m (M.claims l) bk
+  fin : FinAt R0 regs m M.mf M.bf
+  point_ptr : regs .x8 = m.getMem (spOf R0 + 0x2e0#64)
+  lb : regs .x24 = BitVec.ofNat 64 l.logBytecode
+  blocks : BlocksIn l R0 m0 (regs .x21) (m.getMem (spOf R0 + 0x38#64)) (m.getMem (spOf R0 + 0x98#64))
+    (m.getMem (spOf R0 + 0x108#64)) (m.getMem (spOf R0 + 0x90#64)) (regs .x22)
+  values_len : m.getMem (spOf R0 + 0xf0#64) = 3#64
+  heap : HeapAt env live0 τ0 live m (clOwn bL wb bp bm bk R0 m) (spentTo l bc 10)
+  transcript : TranscriptAtH env m (R0 .x12) tf bs
+  model : (finRun l).run t = some (M, tf)
+
+/-- **`Bs`, label 2403**: after the bytecode sumcheck (its point at `sp + 0xb8`, its claim in `x19`, `x18`) and
+`bytecode_value` (`x27`, `x25`), at `tb`; `res` at `sp + 0x10`, `la` in `x21`; the point's pointer, `4` in `x9`, the
+transcript in `x20`, the blocks, the tree values' length. -/
+structure Bs (bc : Model.BytecodeRust) (bL wb bp bm bk : List Hole) (V : Bcv) (tb : Model.TState) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  hd : PostHd env l R0 regs m V.mid.b (m.getMem (spOf R0 + 0x10#64)) (regs .x21)
+  kept : Kept R0 live m wb bp V.mid.w V.mid.pt V.mid.tv (vcapOf R0 m)
+  memory : MemAt R0 m V.mid.mem bm
+  claims : ClaimsAt R0 live m (V.mid.claims l) bk
+  fin : FinAt R0 regs m V.mid.mf V.mid.bf
+  share : ShareAt R0 m (V.mid.mi l) (V.mid.bi l) V.sh
+  slot_point : SlotAt R0 live m V.slot
+  sc_claim : (regs .x19, regs .x18) = Model.limbs V.claim
+  bv : (regs .x27, regs .x25) = Model.limbs V.bv
+  point_ptr : regs .x8 = m.getMem (spOf R0 + 0x2e0#64)
+  slot_len : regs .x9 = 4#64
+  tr : regs .x20 = R0 .x12
+  blocks : BlocksIn l R0 m0 (m.getMem (spOf R0 + 0x18#64)) (m.getMem (spOf R0 + 0x38#64)) (m.getMem (spOf R0 + 0x98#64))
+    (m.getMem (spOf R0 + 0x108#64)) (m.getMem (spOf R0 + 0x90#64)) (regs .x22)
+  values_len : m.getMem (spOf R0 + 0xf0#64) = 3#64
+  heap : HeapAt env live0 τ0 live m (clOwn bL wb bp bm bk R0 m ++
+    eBuf (m.getMem (spOf R0 + 0xb8#64)) (m.getMem (spOf R0 + 0xb0#64)).toNat) (spentTo l bc 11)
+  transcript : TranscriptAtH env m (R0 .x12) tb bs
+  model : (bvRun l).run t = some (V, tb)
+
+/-- The blocks of `Bs` and `bytecode_point`'s (`bb`). -/
+def bpOwn (bL wb bp bm bk bb : List Hole) (R0 : Reg → Word) (m : MachineState) : List Hole :=
+  clOwn bL wb bp bm bk R0 m ++ eBuf (m.getMem (spOf R0 + 0xb8#64)) (m.getMem (spOf R0 + 0xb0#64)).toNat ++ bb
+
+/-- **`Bp`, label 2415**: `bytecode_point` at `sp + 0x350` (owning `bb`), at `tb`; `4` in `x9`, the transcript in
+`x20`, `x24 = x23`, the blocks, the tree values' length. -/
+structure Bp (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (V : Bcv) (tb : Model.TState) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  hd : PostHd env l R0 regs m V.mid.b (m.getMem (spOf R0 + 0x10#64)) (regs .x21)
+  kept : Kept R0 live m wb bp V.mid.w V.mid.pt V.mid.tv (vcapOf R0 m)
+  memory : MemAt R0 m V.mid.mem bm
+  claims : ClaimsAt R0 live m (V.mid.claims l) bk
+  fin : FinAt R0 regs m V.mid.mf V.mid.bf
+  share : ShareAt R0 m (V.mid.mi l) (V.mid.bi l) V.sh
+  slot_point : SlotAt R0 live m V.slot
+  bpoint : BpAt R0 m (V.bpoint l) bb
+  sc_claim : (regs .x19, regs .x18) = Model.limbs V.claim
+  bv : (regs .x27, regs .x25) = Model.limbs V.bv
+  slot_len : regs .x9 = 4#64
+  tr : regs .x20 = R0 .x12
+  mf_lo : regs .x24 = regs .x23
+  blocks : BlocksIn l R0 m0 (m.getMem (spOf R0 + 0x18#64)) (m.getMem (spOf R0 + 0x38#64)) (m.getMem (spOf R0 + 0x98#64))
+    (m.getMem (spOf R0 + 0x108#64)) (m.getMem (spOf R0 + 0x90#64)) (regs .x22)
+  values_len : m.getMem (spOf R0 + 0xf0#64) = 3#64
+  heap : HeapAt env live0 τ0 live m (bpOwn bL wb bp bm bk bb R0 m) (spentTo l bc 12)
+  transcript : TranscriptAtH env m (R0 .x12) tb bs
+  model : (bvRun l).run t = some (V, tb)
+
+/-- **`Chkd`, label 2668**: the bytecode checks passed, or skipped unchecked, at `tb`; `x24 = x23`, the blocks,
+the tree values' length. -/
+structure Chkd (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (V : Bcv) (tb : Model.TState) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  hd : PostHd env l R0 regs m V.mid.b (m.getMem (spOf R0 + 0x10#64)) (regs .x21)
+  kept : Kept R0 live m wb bp V.mid.w V.mid.pt V.mid.tv (vcapOf R0 m)
+  memory : MemAt R0 m V.mid.mem bm
+  claims : ClaimsAt R0 live m (V.mid.claims l) bk
+  fin : FinAt R0 regs m V.mid.mf V.mid.bf
+  share : ShareAt R0 m (V.mid.mi l) (V.mid.bi l) V.sh
+  slot_point : SlotAt R0 live m V.slot
+  bpoint : BpAt R0 m (V.bpoint l) bb
+  mf_lo : regs .x24 = regs .x23
+  blocks : BlocksIn l R0 m0 (m.getMem (spOf R0 + 0x18#64)) (m.getMem (spOf R0 + 0x38#64)) (m.getMem (spOf R0 + 0x98#64))
+    (m.getMem (spOf R0 + 0x108#64)) (m.getMem (spOf R0 + 0x90#64)) (regs .x22)
+  values_len : m.getMem (spOf R0 + 0xf0#64) = 3#64
+  heap : HeapAt env live0 τ0 live m (bpOwn bL wb bp bm bk bb R0 m) (spentTo l bc 14)
+  transcript : TranscriptAtH env m (R0 .x12) tb bs
+  model : (chkdRun l bc).run t = some (V, tb)
+
+/-! ### The sides -/
+
+/-- **What the side loop keeps**: the slot's address at `sp + 0x10`, the allocator's static in `x26`, `x27` (and at
+`sp + 0x68`, `sp + 0x150`, which 3149 and 3150 reload), the tables' pointer and length at `sp + 0x128`, `sp + 0x130`.
+-/
+structure SideHd (l : Model.LayoutRust) : Prop where
+  res : m.getMem (spOf R0 + 0x10#64) = R0 .x10
+  alloc : regs .x26 = allocW env ∧ regs .x27 = allocW env + 8#64
+  tables : m.getMem (spOf R0 + 0x128#64) = blocksPtr R0 m0 GenF.Layouts.Layout.tables ∧
+    m.getMem (spOf R0 + 0x130#64) = BitVec.ofNat 64 l.tables.length
+  alloc_slots : m.getMem (spOf R0 + 0x68#64) = allocW env ∧ m.getMem (spOf R0 + 0x150#64) = allocW env + 8#64
+
+/-- Side `k`'s record at `sp + 0x3d0 + 80 k`: its fingerprints' `Vec` (capacity its length, owning `bf`), its blocks'
+pointer and length, its layout's address, its weights, its `beta`. -/
+def RecordAt (w : List E) (b : E) (fp0 fp1 : List E) (k : Nat) (bf : List Hole) : Prop :=
+  let r := spOf R0 + BitVec.ofNat 64 (0x3d0 + 80 * k)
+  let (blocks, _, fp, sw, sb) := sideArgs l w b fp0 fp1 k
+  EVecAtH m r (fp.map Model.limbs) bf ∧ m.getMem r = BitVec.ofNat 64 fp.length ∧
+    m.getMem (r + 24#64) = blocksPtr R0 m0 (GenF.Layouts.Layout.push + 24 * k) ∧
+    m.getMem (r + 32#64) = BitVec.ofNat 64 blocks.length ∧
+    m.getMem (r + 40#64) = spOf R0 + BitVec.ofNat 64 (0x218 + 56 * k) ∧
+    m.getMem (r + 56#64) = BitVec.ofNat 64 sw.length ∧ EsAt m (m.getMem (r + 48#64)) sw ∧
+    (m.getMem (r + 64#64), m.getMem (r + 72#64)) = Model.limbs sb
+
+/-- **The sides' records from `k0` on** (the iterator's end, three, at `sp + 0x3c8`), the record of side `k` owning
+`bfs[k - k0]`. -/
+def RecordsAt (w : List E) (b : E) (fp0 fp1 : List E) (k0 : Nat) (bfs : List (List Hole)) : Prop :=
+  m.getMem (spOf R0 + 0x3c8#64) = 3#64 ∧ bfs.length = 3 - k0 ∧
+    ∀ i (hi : i < bfs.length), RecordAt l R0 m0 m w b fp0 fp1 (k0 + i) bfs[i]
+
+/-- The terms' capacities of the `Vec<Vec<Form>>` at `a`: row `i`'s form `j` has capacity `caps[i][j]`. -/
+def FormCapsAt (M : MachineState) (a : Word) (caps : List (List Nat)) : Prop :=
+  ∀ i (hi : i < caps.length) j (hj : j < caps[i].length),
+    let row := M.getMem (a + 8#64) + BitVec.ofNat 64 (24 * i)
+    M.getMem (M.getMem (row + 8#64) + BitVec.ofNat 64 (24 * j)) = BitVec.ofNat 64 caps[i][j]
+
+/-- **The forms** at `sp + 0x3a8` (capacity `|tables|`, owning `bfm`, in use) and their terms' capacities. -/
+structure FormsAt (fs : List (List Form)) (caps : List (List Nat)) (bfm : List Hole) : Prop where
+  forms : FormVecsAtH m (spOf R0 + 0x3a8#64) fs bfm ∧ (∀ h ∈ bfm, h ∈ live) ∧
+    m.getMem (spOf R0 + 0x3a8#64) = BitVec.ofNat 64 l.tables.length
+  caps : FormCapsAt m (spOf R0 + 0x3a8#64) caps
+
+/-- The totals so far at `sp + 0x390` (capacity `0` before the first side's, then four), owning `bt`. -/
+def TotalsAt (ts : List E) (bt : List Hole) : Prop :=
+  EVecAtH m (spOf R0 + 0x390#64) (ts.map Model.limbs) bt ∧
+    m.getMem (spOf R0 + 0x390#64) = if ts = [] then 0#64 else 4#64
+
+/-- **What the side loop keeps of the parts before it**: `Kept`, `memory`, the claims, the sumcheck point,
+`bytecode_point`, `|tree_values|` at `sp + 0xf0` (3340 bounds `tree_values[side]` by it). -/
+structure Rest (wb bp bm bk bb : List Hole) (V : Bcv) : Prop where
+  kept : Kept R0 live m wb bp V.mid.w V.mid.pt V.mid.tv (vcapOf R0 m)
+  memory : MemAt R0 m V.mid.mem bm
+  claims : ClaimsAt R0 live m (V.mid.claims l) bk
+  slot_point : SlotAt R0 live m V.slot
+  bpoint : BpAt R0 m (V.bpoint l) bb
+  values_len : m.getMem (spOf R0 + 0xf0#64) = 3#64
+
+/-- The side loop's own blocks: `Bp`'s, the records' fingerprints from side `k0` on, the forms', the totals'. -/
+def sideOwn (bL wb bp bm bk bb : List Hole) (bfs : List (List Hole)) (bfm bt : List Hole) (R0 : Reg → Word)
+    (m : MachineState) : List Hole :=
+  bpOwn bL wb bp bm bk bb R0 m ++ bfs.flatten ++ bfm ++ bt
+
+/-- **The Model up to side `k`**: the checks passed, both fingerprints, and the sides before `k` done with the
+forms `fs` and the totals `ts`. -/
+def SidesModel (bc : Model.BytecodeRust) (t : Model.TState) (V : Bcv) (tb : Model.TState) (fp0 fp1 : List E)
+    (k : Nat) (fs : List (List Form)) (ts : List E) : Prop :=
+  (chkdRun l bc).run t = some (V, tb) ∧ V.fp0 l = some fp0 ∧ V.fp1 l = some fp1 ∧
+    sidesTo l V.mid.pt V.mid.tv V.mid.w V.mid.b fp0 fp1 k = some (fs, ts)
+
+/-- **`SInv`, label 2797**: the side loop's head at side `k < 3` (`x24`), the forms `fs` and totals `ts` of the sides
+before. -/
+structure SInv (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs : List (List Hole)) (bfm bt : List Hole)
+    (V : Bcv) (tb : Model.TState) (fp0 fp1 : List E) (k : Nat) (fs : List (List Form)) (ts : List E) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  sd : SideHd env R0 m0 regs m l
+  side : regs .x24 = BitVec.ofNat 64 k
+  records : RecordsAt l R0 m0 m V.mid.w V.mid.b fp0 fp1 k bfs
+  layouts : LayoutsAt l (spOf R0) m bL
+  rest : Rest l R0 live m wb bp bm bk bb V
+  forms : FormsAt l R0 live m fs (fcAt l k).2 bfm
+  totals : TotalsAt R0 m ts bt
+  heap : HeapAt env live0 τ0 live m (sideOwn bL wb bp bm bk bb bfs bfm bt R0 m) (spentTo l bc (17 + k))
+  transcript : TranscriptAtH env m (R0 .x12) tb bs
+  model : SidesModel l bc t V tb fp0 fp1 k fs ts ∧ k < 3
+
+/-- **What the block loop keeps of side `k`** (`S`'s selectors and known part, the side's `beta` and weights `sw`,
+`n` blocks): the selectors at `sp + 0xf8` and `sp + 0x178` (lengths at `sp + 0xe8`, `sp + 0xc8`), `known`, `beta`
+at `sp + 0x4c8`, the weights from `sp + 0x118` (length `sp + 0x120`, one past it at `sp + 0x110`), the loop's words,
+record `k`'s buffer's pointer and capacity at `sp + 0xd8`, `sp + 0xe0` (3375 to 3382 free it). -/
+structure LoopAt (l : Model.LayoutRust) (k n : Nat) (S : SideVals) (sw : List E) (sb : E) : Prop where
+  fsel : m.getMem (spOf R0 + 0xe8#64) = BitVec.ofNat 64 S.fsel.length ∧
+    (S.fsel = [] ∨ EsAt m (m.getMem (spOf R0 + 0xf8#64)) S.fsel)
+  tsel : m.getMem (spOf R0 + 0xc8#64) = BitVec.ofNat 64 S.tsel.length ∧
+    (S.tsel = [] ∨ EsAt m (m.getMem (spOf R0 + 0x178#64)) S.tsel)
+  known : (m.getMem (spOf R0 + 0x108#64), m.getMem (spOf R0 + 0x100#64)) = Model.limbs S.known
+  sbeta : (m.getMem (spOf R0 + 0x4c8#64), m.getMem (spOf R0 + 0x4d0#64)) = Model.limbs sb
+  sw : m.getMem (spOf R0 + 0x120#64) = BitVec.ofNat 64 sw.length ∧ EsAt m (m.getMem (spOf R0 + 0x118#64) - 8#64) sw
+  words : m.getMem (spOf R0 + 0x148#64) = BitVec.ofNat 64 k ∧ m.getMem (spOf R0 + 0x138#64) = BitVec.ofNat 64 n ∧
+    m.getMem (spOf R0 + 0x158#64) = m.getMem (spOf R0 + 0x3b0#64) ∧
+    m.getMem (spOf R0 + 0x160#64) = BitVec.ofNat 64 l.tables.length ∧
+    m.getMem (spOf R0 + 0x168#64) = blocksPtr R0 m0 (GenF.Layouts.Layout.push + 24 * k) ∧
+    m.getMem (spOf R0 + 0x170#64) = BitVec.ofNat 64 (16 * k)
+  fp : m.getMem (spOf R0 + 0xd8#64) = m.getMem (spOf R0 + BitVec.ofNat 64 (0x3d0 + 80 * k) + 8#64) ∧
+    m.getMem (spOf R0 + 0xe0#64) = m.getMem (spOf R0 + BitVec.ofNat 64 (0x3d0 + 80 * k))
+  sw_end : m.getMem (spOf R0 + 0x110#64) = m.getMem (spOf R0 + 0x120#64) + 1#64
+
+/-- The block loop's own blocks: the side loop's, side `k`'s fingerprints (record `k`'s buffer, now shifted in
+place), the two selector buffers (capacities `sp + 0x4d8`, `sp + 0x4f0`), the shifted fingerprints (`sp + 0xd0`,
+capacity `sp + 0x508`). -/
+def loopOwn (bL wb bp bm bk bb : List Hole) (bfs : List (List Hole)) (bfm bt : List Hole) (k : Nat)
+    (R0 : Reg → Word) (m : MachineState) : List Hole :=
+  let r := spOf R0 + BitVec.ofNat 64 (0x3d0 + 80 * k)
+  sideOwn bL wb bp bm bk bb bfs bfm bt R0 m ++ eBuf (m.getMem (r + 8#64)) (m.getMem r).toNat ++
+    eBuf (m.getMem (spOf R0 + 0xf8#64)) (m.getMem (spOf R0 + 0x4d8#64)).toNat ++
+    eBuf (m.getMem (spOf R0 + 0x178#64)) (m.getMem (spOf R0 + 0x4f0#64)).toNat ++
+    eBuf (m.getMem (spOf R0 + 0xd0#64)) (m.getMem (spOf R0 + 0x508#64)).toNat
+
+/-- **Side `k` in the Model**: `SidesModel` at `k`, its selectors and known part `S`, and its block loop after `j`
+blocks, the forms `fj` and the partial total `pr`. -/
+def BlocksModel (bc : Model.BytecodeRust) (t : Model.TState) (V : Bcv) (tb : Model.TState) (fp0 fp1 : List E)
+    (k : Nat) (fs : List (List Form)) (ts : List E) (S : SideVals) (j : Nat) (fj : List (List Form)) (pr : E) : Prop :=
+  let (bl, L, fp, sw, sb) := sideArgs l V.mid.w V.mid.b fp0 fp1 k
+  SidesModel l bc t V tb fp0 fp1 k fs ts ∧ k < 3 ∧ sideVals V.mid.pt L fp sb = some S ∧
+    blocksTo l V.mid.pt k sw sb S bl fs j = (fj, pr)
+
+/-- The terms' capacities after side `k`'s first `j` blocks. -/
+def capsTo (l : Model.LayoutRust) (k j : Nat) : List (List Nat) :=
+  ((sideBlocks l k).take j).foldl (blockStep k) (fcAt l k) |>.2
+
+/-- **`BInv`, label 2930**: the block loop's head at block `j` (`x23`) of side `k` (`x24`), `n` blocks (`x22`), the
+partial total `pr` in `x13`, `x25`; the forms `fj`. The top within the rest of the side's blocks and the totals'
+growth (3391, after `BOut`) of `spentTo`'s prefix through side `k`. -/
+structure BInv (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs : List (List Hole)) (bfm bt : List Hole)
+    (V : Bcv) (tb : Model.TState) (fp0 fp1 : List E) (k : Nat) (fs : List (List Form)) (ts : List E) (S : SideVals)
+    (j : Nat) (fj : List (List Form)) (pr : E) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  sd : SideHd env R0 m0 regs m l
+  side : regs .x24 = BitVec.ofNat 64 k
+  blk : regs .x23 = BitVec.ofNat 64 j
+  n : regs .x22 = BitVec.ofNat 64 (min S.tsel.length (sideBlocks l k).length) ∧
+    j < min S.tsel.length (sideBlocks l k).length
+  part : (regs .x13, regs .x25) = Model.limbs pr
+  loop : LoopAt R0 m0 m l k (min S.tsel.length (sideBlocks l k).length) S (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2
+  records : RecordsAt l R0 m0 m V.mid.w V.mid.b fp0 fp1 (k + 1) bfs
+  layouts : LayoutsAt l (spOf R0) m bL
+  rest : Rest l R0 live m wb bp bm bk bb V
+  forms : FormsAt l R0 live m fj (capsTo l k j) bfm
+  totals : TotalsAt R0 m ts bt
+  perm : live.Perm (loopOwn bL wb bp bm bk bb bfs bfm bt k R0 m ++ live0)
+  allocator : ∃ τ, HeapPre env.alloc live [] τ m
+  budget : ∃ τ, HeapPre env.alloc live [] τ m ∧
+    τ + blocksP k ((sideBlocks l k).take j |>.foldl (blockStep k) (fcAt l k)) ((sideBlocks l k).drop j) +
+      alignSize (4 * GenF.Layouts.E.byteSize) ≤ τ0 + spentTo l bc (18 + k)
+  transcript : TranscriptAtH env m (R0 .x12) tb bs
+  model : BlocksModel l bc t V tb fp0 fp1 k fs ts S j fj pr
+
+/-- **`BOut`, label 3313**: side `k`'s block loop done, `n` blocks (`x23`), its partial total `pr` in `x13`, `x25`;
+the forms `fn`; the side's budget less the totals' growth, which 3391 spends after this cut (on side 0). -/
+structure BOut (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs : List (List Hole)) (bfm bt : List Hole)
+    (V : Bcv) (tb : Model.TState) (fp0 fp1 : List E) (k : Nat) (fs : List (List Form)) (ts : List E) (S : SideVals)
+    (fn : List (List Form)) (pr : E) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  sd : SideHd env R0 m0 regs m l
+  side : regs .x24 = BitVec.ofNat 64 k
+  n : regs .x23 = BitVec.ofNat 64 (min S.tsel.length (sideBlocks l k).length)
+  part : (regs .x13, regs .x25) = Model.limbs pr
+  loop : LoopAt R0 m0 m l k (min S.tsel.length (sideBlocks l k).length) S (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2
+  records : RecordsAt l R0 m0 m V.mid.w V.mid.b fp0 fp1 (k + 1) bfs
+  layouts : LayoutsAt l (spOf R0) m bL
+  rest : Rest l R0 live m wb bp bm bk bb V
+  forms : FormsAt l R0 live m fn (fcAt l (k + 1)).2 bfm
+  totals : TotalsAt R0 m ts bt
+  heap : HeapAt env live0 τ0 live m (loopOwn bL wb bp bm bk bb bfs bfm bt k R0 m)
+    (spentTo l bc (18 + k) - alignSize (4 * GenF.Layouts.E.byteSize))
+  transcript : TranscriptAtH env m (R0 .x12) tb bs
+  model : BlocksModel l bc t V tb fp0 fp1 k fs ts S (min S.tsel.length (sideBlocks l k).length) fn pr
+
+/-- **`SOut`, label 3395**: the three sides done (`x24 = 3`), the forms `fs` and the totals `ts` (four). -/
+structure SOut (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfm bt : List Hole) (V : Bcv)
+    (tb : Model.TState) (fp0 fp1 : List E) (fs : List (List Form)) (ts : List E) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  sd : SideHd env R0 m0 regs m l
+  side : regs .x24 = 3#64
+  rest : Rest l R0 live m wb bp bm bk bb V
+  forms : FormsAt l R0 live m fs (fcAt l 3).2 bfm
+  totals : TotalsAt R0 m ts bt ∧ m.getMem (spOf R0 + 0x390#64) = 4#64
+  heap : HeapAt env live0 τ0 live m (sideOwn bL wb bp bm bk bb [] bfm bt R0 m) (spentTo l bc 20)
+  transcript : TranscriptAtH env m (R0 .x12) tb bs
+  model : SidesModel l bc t V tb fp0 fp1 3 fs ts
+
+/-- **`OkOut`, label 3448**: the `BusResult` `r` copied to the slot (owning `brs`, in use, distinct), the sumcheck
+point freed; `memory` (owning `bm`), the tree values and the weights still in use, at `tr`. -/
+structure OkOut (bc : Model.BytecodeRust) (bL wb bm brs : List Hole) (V : Bcv) (tb : Model.TState)
+    (r : Model.BusResultRust) (tr : Model.TState) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  res : m.getMem (spOf R0 + 0x10#64) = R0 .x10
+  alloc : regs .x26 = allocW env ∧ regs .x27 = allocW env + 8#64 ∧ m.getMem (spOf R0 + 0x150#64) = allocW env + 8#64
+  result : BusResultAtH m (R0 .x10) r brs ∧ (∀ h ∈ brs, h ∈ live) ∧ brs.Nodup
+  rest : EVecAtH m (spOf R0 + 0x2f0#64) (V.mid.mem.map Model.limbs) bm ∧
+    BufLive live (m.getMem (spOf R0 + 0x140#64)) 3 (vcapOf R0 m) ∧ WeightsAt R0 m V.mid.w wb
+  heap : HeapAt env live0 τ0 live m (bL ++ wb ++ eBuf (m.getMem (spOf R0 + 0x140#64)) (vcapOf R0 m) ++ bm ++ brs)
+    (spentTo l bc 20)
+  transcript : TranscriptAtH env m (R0 .x12) tr bs
+  model : (chkdRun l bc).run t = some (V, tb) ∧ (Model.verifyBusBalanceRust l bc).run t = some (r, tr)
+
+/-! ### The call sites after the GKR
+
+Each call cut states the callee's `Pre` at the call (its arguments the Model's), so the cut discharges it. -/
+
+/-- **`TryMapCall`, label 2228**: `[0, 1].try_map(closure 1)` into `sp + 0x3c0`, the captures at `sp + 0x520`: the
+memory point (`sp + 0x2e0`, `log_memory`) and `&memory` (`sp + 0x2f0`, owning `bm`). -/
+structure TryMapCall (bm : List Hole) (M : Mid) (tf : Model.TState) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  slot : regs .x10 = spOf R0 + 0x3c0#64
+  cols : regs .x11 = 0#64 ∧ regs .x12 = 1#64
+  caps : regs .x13 = spOf R0 + 0x520#64
+  cap_low : m.getMem (regs .x13 + 8#64) = m.getMem (spOf R0 + 0x2e0#64) ∧
+    m.getMem (regs .x13 + 16#64) = BitVec.ofNat 64 l.logMemory
+  cap_mem : m.getMem (regs .x13 + 24#64) = spOf R0 + 0x2f0#64
+  pre : ∃ τ, TryMapPre (M.pt.take l.logMemory) M.mem bm live [] τ regs m
+  model : (finRun l).run t = some (M, tf)
+
+/-- **`ClaimCall`, labels 2241 and 2273**: closure 0 for column `col` (2: `memory_final` over the memory point, 3:
+`bytecode_final` over the bytecode point) into `sp + 0x3c0`. -/
+structure ClaimCall (col : Nat) (M : Mid) (tf : Model.TState) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  slot : regs .x10 = spOf R0 + 0x3c0#64
+  column : regs .x11 = BitVec.ofNat 64 col ∧ (col = 2 ∨ col = 3)
+  low : regs .x12 = m.getMem (spOf R0 + 0x2e0#64) ∧
+    regs .x13 = BitVec.ofNat 64 (if col = 2 then l.logMemory else l.logBytecode)
+  value : (regs .x14, regs .x15) = Model.limbs (if col = 2 then M.mf else M.bf)
+  pre : ∃ τ, ClaimPre (M.pt.take (if col = 2 then l.logMemory else l.logBytecode)) (if col = 2 then M.mf else M.bf)
+    live [] τ regs m
+  model : (finRun l).run t = some (M, tf)
+
+/-- **`ScCall`, label 2328**: `sumcheck(bytecode_share, 3, [None; 4])` into `sp + 0x3c0`, the transcript at `ts`. -/
+structure ScCall (M : Mid) (sh : E) (ts : Model.TState) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  share : ShareAt R0 m (M.mi l) (M.bi l) sh
+  slot : regs .x10 = spOf R0 + 0x3c0#64
+  ta : regs .x11 = R0 .x12
+  claim : (regs .x12, regs .x13) = Model.limbs sh
+  count : regs .x14 = 3#64
+  eqs_len : regs .x16 = 4#64
+  pre : TranscSlotPre env live bs (regs .x2) (regs .x11) (regs .x10) GenF.Layouts.ResultVecEE.byteSize ts m ∧
+    (regs .x15).toNat % 8 = 0 ∧ ¬ (env.alloc.bottom ≤ (regs .x15).toNat ∧ (regs .x15).toNat < env.alloc.top) ∧
+    ∀ k < 4, OptEAtH m (regs .x15 + BitVec.ofNat 64 (GenF.Layouts.OptionE.byteSize * k)) none
+  transcript : TranscriptAtH env m (R0 .x12) ts bs
+  model : (shareRun l).run t = some ((M, sh), ts)
+
+/-- **`EvalCall`, label 2452**: `Bytecode::evaluate(bytecode, &bytecode_point)` into `sp + 0x3c0`. -/
+structure EvalCall (bc : Model.BytecodeRust) (V : Bcv) (tb : Model.TState) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  slot : regs .x10 = spOf R0 + 0x3c0#64
+  bc_addr : regs .x11 = bcAddr m0 (R0 .x11)
+  pt : regs .x12 = m.getMem (spOf R0 + 0x358#64) ∧ regs .x13 = BitVec.ofNat 64 (V.bpoint l).length
+  pre : ∃ bbs τ, EvaluatePre env bc bbs (V.bpoint l) live τ regs m
+  model : (bvRun l).run t = some (V, tb)
+
+/-- Side `k`'s `pc` argument to `frameworkRust`. -/
+def fwPc (l : Model.LayoutRust) (k : Nat) : E :=
+  if k = 0 then Model.gpowRust 0 else Model.gpowRust ((1#64 <<< (l.logBytecode % 64)) - 1#64)
+
+/-- Side `k`'s `memory_final` argument (`1` on the push side). -/
+def fwMc (V : Bcv) (k : Nat) : E := if k = 0 then 1 else V.mid.mf
+
+/-- Side `k`'s `bytecode_final` argument (`1` on the push side). -/
+def fwBc (V : Bcv) (k : Nat) : E := if k = 0 then 1 else V.mid.bf
+
+/-- **`FwCall`, labels 2698 and 2716**: closure 2 (`frameworkRust`) for side `k` (0: `pc = gpow 0`, counts `1`;
+1: `pc = gpow (2^lb - 1)`, `memory_final`, `bytecode_final`) into `sp + 0x3c0` or `sp + 0x520`; the captures at
+`sp + 0x368` (the weights owning `wb`, `memory_index`, `memory` owning `bm`, `bytecode_index`, `bytecode_share`). -/
+structure FwCall (bc : Model.BytecodeRust) (k : Nat) (wb bm : List Hole) (V : Bcv) (tb : Model.TState) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  slot : regs .x10 = spOf R0 + (if k = 0 then 0x3c0#64 else 0x520#64) ∧ (k = 0 ∨ k = 1)
+  caps : regs .x11 = spOf R0 + 0x368#64
+  cap_words : m.getMem (spOf R0 + 0x368#64) = spOf R0 + 0x2c0#64 ∧
+    m.getMem (spOf R0 + 0x370#64) = spOf R0 + 0x320#64 ∧ m.getMem (spOf R0 + 0x378#64) = spOf R0 + 0x2f0#64 ∧
+    m.getMem (spOf R0 + 0x380#64) = spOf R0 + 0x330#64 ∧ m.getMem (spOf R0 + 0x388#64) = spOf R0 + 0x340#64
+  args : (regs .x12, regs .x13) = Model.limbs (fwPc l k) ∧ (regs .x14, regs .x15) = Model.limbs (fwMc V k) ∧
+    (regs .x16, regs .x17) = Model.limbs (fwBc V k)
+  pre : ∃ τ, FrameworkPre V.mid.w V.mid.mem wb bm (V.mid.mi l) (V.mid.bi l) V.sh (fwPc l k) (fwMc V k) (fwBc V k)
+    live [] τ regs m
+  model : (chkdRun l bc).run t = some (V, tb)
+
+/-- **`FormsCall`, label 2747**: `vec![row; tables.len()]` into `sp + 0x3a8`, the row (three empty forms, owning
+`be`, consumed) at `sp + 0x508`. -/
+structure FormsCall (bc : Model.BytecodeRust) (V : Bcv) (tb : Model.TState) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  slots : regs .x10 = spOf R0 + 0x3a8#64 ∧ regs .x11 = spOf R0 + 0x508#64
+  n : regs .x12 = BitVec.ofNat 64 l.tables.length
+  pre : ∃ be τ, FromElemFormsPre (List.replicate 3 {}) be live be τ regs m
+  model : (chkdRun l bc).run t = some (V, tb)
+
+/-- **`SelCall`, labels 2829 and 2840**: closure 3 over side `k`'s framework (`tbl = false`) or table placements into
+`sp + 0x4d8` or `sp + 0x4f0`; the iterator at `sp + 0x520`, `&point` at `sp + 0x530`. -/
+structure SelCall (bc : Model.BytecodeRust) (tbl : Bool) (V : Bcv) (tb : Model.TState) (fp0 fp1 : List E) (k : Nat)
+    (fs : List (List Form)) (ts : List E) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  slot : regs .x10 = spOf R0 + (if tbl then 0x4f0#64 else 0x4d8#64)
+  iter : regs .x11 = spOf R0 + 0x520#64
+  point_ref : m.getMem (spOf R0 + 0x530#64) = spOf R0 + 0x2d8#64
+  pre : ∃ τ, SelectorsPre env (let L := (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.1
+    if tbl then L.tables else L.framework) V.mid.pt live [] τ regs m
+  model : SidesModel l bc t V tb fp0 fp1 k fs ts ∧ k < 3
+
+/-- **`ShCall`, label 2851**: closure 5, `beta + f` over side `k`'s fingerprints, into `sp + 0x508`; the iterator at
+`sp + 0x520`, `&beta` at `sp + 0x530`. -/
+structure ShCall (bc : Model.BytecodeRust) (V : Bcv) (tb : Model.TState) (fp0 fp1 : List E) (k : Nat)
+    (fs : List (List Form)) (ts : List E) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  slot : regs .x10 = spOf R0 + 0x508#64
+  iter : regs .x11 = spOf R0 + 0x520#64
+  beta_ref : m.getMem (spOf R0 + 0x530#64) = spOf R0 + 0x4c8#64
+  pre : ∃ τ, ShiftedPre (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.1 (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2
+    live [] τ regs m
+  model : SidesModel l bc t V tb fp0 fp1 k fs ts ∧ k < 3
+
+/-- The block's form after its first `n` coordinates (`blockFormRust`'s fold, truncated). -/
+def partialForm (b : BusBlock) (sw : List E) (sb : E) (n : Nat) : Form :=
+  (b.coordinates.zipIdx.take n).foldl
+    (fun form (coordinate, slot) => Model.addScaledRust form coordinate (sw.getD slot 0)) (Model.constantRust sb)
+
+/-- The block's form's terms' capacity after its first `n` coordinates (`blockBuildP`'s chain). -/
+def partialCap (b : BusBlock) (n : Nat) : Nat :=
+  ((b.coordinates.take n).foldl (fun acc c => (Model.addScaledRust acc.1 c 0, capTo acc.2
+    (Model.addScaledRust acc.1 c 0).terms.length)) (Model.constantRust 0, 1)).2
+
+/-- **`AsCoord`, label 3003**: `add_scaled(coordinate, side_weights[slot])` into the block's form at `sp + 0x520`
+(after `sl` coordinates, its capacity `partialCap`), side `k`'s block `b`. -/
+structure AsCoord (b : BusBlock) (sw : List E) (sb : E) (sl : Nat) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  self : regs .x10 = spOf R0 + 0x520#64 ∧ m.getMem (regs .x10) = BitVec.ofNat 64 (partialCap b sl)
+  other : sl < b.coordinates.length
+  weight : (regs .x12, regs .x13) = Model.limbs (sw.getD sl 0)
+  pre : ∃ own τ, AddScaledPre (partialForm b sw sb sl) b.coordinates[sl]! live own τ regs m
+
+/-- What block `j`'s `add_scaled` into `forms[owner][side]` and the side's later blocks allocate, from the forms
+`fc` before it (`blocksP`'s summand for `b` less `blockBuildP`'s part, then the rest). -/
+def asFormP (k : Nat) (fc : List (List Form) × List (List Nat)) (b : BusBlock) (rest : List BusBlock) : Nat :=
+  addScaledP ((fc.1.getD b.owner []).getD k {}) (blockBuildP b).2.1 ((fc.2.getD b.owner []).getD k 0) +
+    blocksP k (blockStep k fc b) rest
+
+/-- **`AsForm`, label 3015**: `forms[owner][side].add_scaled(&block_form, selector)` in side `k`'s block `j` (`b`), a
+boundary (the next part starts after the call): the target (the forms' row of `b`'s owner, form `k`, at its capacity
+in `capsTo`) and the block's form at `sp + 0x520` (owning `bfb`, capacity `partialCap b |coords|`), with the block
+loop's state: `j` at `x23`, the block at `x8`, the partial total `pr` at `sp + 0x198` and `x25`, the selector at
+`sp + 0x1a8`, `sp + 0x1a0`; the forms `fj` before the block. The top within the block's `add_scaled` and the rest
+(`asFormP`). -/
+structure AsForm (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs : List (List Hole))
+    (bfm bt bfb : List Hole) (V : Bcv) (tb : Model.TState) (fp0 fp1 : List E) (k : Nat) (fs : List (List Form))
+    (ts : List E) (S : SideVals) (j : Nat) (b : BusBlock) (fj : List (List Form)) (pr : E) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  self : regs .x10 = m.getMem (m.getMem (spOf R0 + 0x3b0#64) + BitVec.ofNat 64 (24 * b.owner + 8)) +
+    BitVec.ofNat 64 (24 * k) ∧ m.getMem (regs .x10) = BitVec.ofNat 64 (((capsTo l k j).getD b.owner []).getD k 0)
+  other : regs .x11 = spOf R0 + 0x520#64 ∧ m.getMem (regs .x11) = BitVec.ofNat 64 (partialCap b b.coordinates.length)
+  weight : (regs .x12, regs .x13) = Model.limbs (S.tsel.getD j 0)
+  pre : ∃ own τ, AddScaledPre ((fj.getD b.owner []).getD k {}) (Model.blockFormRust b
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1 (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2) live own τ regs m
+  sd : SideHd env R0 m0 regs m l
+  block : (sideBlocks l k)[j]? = some b
+  bptr : regs .x8 = m.getMem (spOf R0 + 0x168#64) + BitVec.ofNat 64 (GenF.Layouts.BusBlock.byteSize * j)
+  blk : regs .x23 = BitVec.ofNat 64 j ∧ j < min S.tsel.length (sideBlocks l k).length
+  part : (m.getMem (spOf R0 + 0x198#64), regs .x25) = Model.limbs pr
+  sel : (m.getMem (spOf R0 + 0x1a8#64), m.getMem (spOf R0 + 0x1a0#64)) = Model.limbs (S.tsel.getD j 0)
+  form : FormAtH m (spOf R0 + 0x520#64) (Model.blockFormRust b (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2) bfb
+  loop : LoopAt R0 m0 m l k (min S.tsel.length (sideBlocks l k).length) S (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2
+  records : RecordsAt l R0 m0 m V.mid.w V.mid.b fp0 fp1 (k + 1) bfs
+  layouts : LayoutsAt l (spOf R0) m bL
+  rest : Rest l R0 live m wb bp bm bk bb V
+  forms : FormsAt l R0 live m fj (capsTo l k j) bfm
+  totals : TotalsAt R0 m ts bt
+  perm : live.Perm (loopOwn bL wb bp bm bk bb bfs bfm bt k R0 m ++ bfb ++ live0)
+  allocator : ∃ τ, HeapPre env.alloc live [] τ m
+  budget : ∃ τ, HeapPre env.alloc live [] τ m ∧
+    τ + asFormP k ((sideBlocks l k).take j |>.foldl (blockStep k) (fcAt l k)) b ((sideBlocks l k).drop (j + 1)) +
+      alignSize (4 * GenF.Layouts.E.byteSize) ≤ τ0 + spentTo l bc (18 + k)
+  transcript : TranscriptAtH env m (R0 .x12) tb bs
+  model : BlocksModel l bc t V tb fp0 fp1 k fs ts S j fj pr
+
+/-- **`Pw`, label 3156** (the loop's exit and its skip at `log_rows = 0` meet), inside side `k`'s block `j` (`b`):
+the block loop's state (`BInv`'s, the forms past block `j`'s `add_scaled`) without its registers, which the block
+keeps in the frame: `j` at `sp + 0x190`, the partial total `pr` at `sp + 0x198`, `sp + 0x188`, the block's selector
+at `sp + 0x1a8`, `sp + 0x1a0`, its form at `sp + 0x520` (owning `bfb`); `padding_weight`'s low part as `x21` and
+`x21 xor x22`, the owner at `x13` and `x10 = 16 * owner`, `rows` and `log_rows` at `x12`, `x11`. -/
+structure Pw (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs : List (List Hole)) (bfm bt bfb : List Hole)
+    (V : Bcv) (tb : Model.TState) (fp0 fp1 : List E) (k : Nat) (fs : List (List Form)) (ts : List E) (S : SideVals)
+    (j : Nat) (b : BusBlock) (fj : List (List Form)) (pr : E) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  sd : SideHd env R0 m0 regs m l
+  block : (sideBlocks l k)[j]? = some b
+  low : (regs .x21, regs .x21 ^^^ regs .x22) = Model.limbs ((V.mid.pt.take b.logRows).zipIdx.foldl
+    (fun pad (rk : E × ℕ) => (1 + Model.bitE (BitVec.ofNat 64 b.rows) rk.2) * rk.1 +
+      (1 + Model.bitE (BitVec.ofNat 64 b.rows) rk.2 + rk.1) * pad) 1)
+  owner : regs .x13 = BitVec.ofNat 64 b.owner ∧ regs .x10 = BitVec.ofNat 64 (16 * b.owner)
+  rows : regs .x12 = BitVec.ofNat 64 b.rows ∧ regs .x11 = BitVec.ofNat 64 b.logRows
+  blk : m.getMem (spOf R0 + 0x190#64) = BitVec.ofNat 64 j ∧ j < min S.tsel.length (sideBlocks l k).length
+  part : (m.getMem (spOf R0 + 0x198#64), m.getMem (spOf R0 + 0x188#64)) = Model.limbs pr
+  sel : (m.getMem (spOf R0 + 0x1a8#64), m.getMem (spOf R0 + 0x1a0#64)) = Model.limbs (S.tsel.getD j 0)
+  form : FormAtH m (spOf R0 + 0x520#64) (Model.blockFormRust b (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2) bfb ∧
+    m.getMem (spOf R0 + 0x520#64) = BitVec.ofNat 64 (partialCap b b.coordinates.length)
+  loop : LoopAt R0 m0 m l k (min S.tsel.length (sideBlocks l k).length) S (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2
+  records : RecordsAt l R0 m0 m V.mid.w V.mid.b fp0 fp1 (k + 1) bfs
+  layouts : LayoutsAt l (spOf R0) m bL
+  rest : Rest l R0 live m wb bp bm bk bb V
+  forms : FormsAt l R0 live m (blocksTo l V.mid.pt k (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2 S (sideBlocks l k) fs (j + 1)).1 (capsTo l k (j + 1)) bfm
+  totals : TotalsAt R0 m ts bt
+  perm : live.Perm (loopOwn bL wb bp bm bk bb bfs bfm bt k R0 m ++ bfb ++ live0)
+  allocator : ∃ τ, HeapPre env.alloc live [] τ m
+  budget : ∃ τ, HeapPre env.alloc live [] τ m ∧
+    τ + blocksP k ((sideBlocks l k).take (j + 1) |>.foldl (blockStep k) (fcAt l k)) ((sideBlocks l k).drop (j + 1)) +
+      alignSize (4 * GenF.Layouts.E.byteSize) ≤ τ0 + spentTo l bc (18 + k)
+  transcript : TranscriptAtH env m (R0 .x12) tb bs
+  model : BlocksModel l bc t V tb fp0 fp1 k fs ts S j fj pr
+
+/-- **`EvCall`, label 3254**: `block_form.evaluate(&tables[owner].padding)` in side `k`'s block `j` (`b`), a
+boundary (the next part starts after the call): the form at `sp + 0x520`, the table at `x19` (its padding at `x11`,
+`x12`), the selector times `padding_weight` in `x9`, `x20`, with `Pw`'s frame state (the forms past the block's
+`add_scaled`). -/
+structure EvCall (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs : List (List Hole))
+    (bfm bt bfb : List Hole) (V : Bcv) (tb : Model.TState) (fp0 fp1 : List E) (k : Nat) (fs : List (List Form))
+    (ts : List E) (S : SideVals) (j : Nat) (b : BusBlock) (fj : List (List Form)) (pr : E) : Prop where
+  fr : Fr env live0 R0 m0 regs m
+  self : regs .x10 = spOf R0 + 0x520#64
+  cols : regs .x19 = blocksPtr R0 m0 GenF.Layouts.Layout.tables +
+      BitVec.ofNat 64 (GenF.Layouts.Table.byteSize * b.owner) ∧
+    regs .x11 = m.getMem (regs .x19 + 8#64) ∧
+    regs .x12 = BitVec.ofNat 64 (l.tables.getD b.owner default).padding.length
+  pre : ∃ bs', FormEvalPre env (Model.blockFormRust b (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2) (l.tables.getD b.owner default).padding bs' regs m
+  sd : SideHd env R0 m0 regs m l
+  block : (sideBlocks l k)[j]? = some b
+  weight : (regs .x9, regs .x20) = Model.limbs (S.tsel.getD j 0 *
+    Model.paddingWeightRust (V.mid.pt.take b.logRows) (BitVec.ofNat 64 b.rows))
+  blk : m.getMem (spOf R0 + 0x190#64) = BitVec.ofNat 64 j ∧ j < min S.tsel.length (sideBlocks l k).length
+  part : (m.getMem (spOf R0 + 0x198#64), m.getMem (spOf R0 + 0x188#64)) = Model.limbs pr
+  form : FormAtH m (spOf R0 + 0x520#64) (Model.blockFormRust b (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2) bfb
+  loop : LoopAt R0 m0 m l k (min S.tsel.length (sideBlocks l k).length) S (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2
+  records : RecordsAt l R0 m0 m V.mid.w V.mid.b fp0 fp1 (k + 1) bfs
+  layouts : LayoutsAt l (spOf R0) m bL
+  rest : Rest l R0 live m wb bp bm bk bb V
+  forms : FormsAt l R0 live m (blocksTo l V.mid.pt k (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2 S (sideBlocks l k) fs (j + 1)).1 (capsTo l k (j + 1)) bfm
+  totals : TotalsAt R0 m ts bt
+  perm : live.Perm (loopOwn bL wb bp bm bk bb bfs bfm bt k R0 m ++ bfb ++ live0)
+  allocator : ∃ τ, HeapPre env.alloc live [] τ m
+  budget : ∃ τ, HeapPre env.alloc live [] τ m ∧
+    τ + blocksP k ((sideBlocks l k).take (j + 1) |>.foldl (blockStep k) (fcAt l k)) ((sideBlocks l k).drop (j + 1)) +
+      alignSize (4 * GenF.Layouts.E.byteSize) ≤ τ0 + spentTo l bc (18 + k)
+  transcript : TranscriptAtH env m (R0 .x12) tb bs
+  model : BlocksModel l bc t V tb fp0 fp1 k fs ts S j fj pr
 
 end Rv64mc.ProofF.Bus.VerifyBusBalance

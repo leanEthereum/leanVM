@@ -15,14 +15,14 @@ allocation sites in program order (label: part):
     1928: GROW (doReserveAndHandleGlobal)
     1972: concat (sliceVecE_AsConcatE_Concat)
 dead edges:
-    785 -> 786: `NextScalarsC'`: word 0 is `collectCap n` or `2^64 - 1`, never `2^64 - 2`
-    797 -> 798: `NextScalarsC'`: word 0 is `collectCap n` or `2^64 - 1`, never `2^64 - 2`
-    810 -> 811: `NextScalarsC'`: word 0 is `collectCap n` or `2^64 - 1`, never `2^64 - 2`
-    829 -> 831: `NextScalarsC'`: word 1 on `Err` is `StreamExhausted` (`2`), not `2^64 - 1` (review R3-3)
-    882 -> 883: `NextScalarsC'`: word 0 is `collectCap n` or `2^64 - 1`, never `2^64 - 2`
-    921 -> 923: `NextScalarsC'`: word 1 on `Err` is `StreamExhausted` (`2`), not `2^64 - 1` (review R3-3)
-    1863 -> 1864: `MlCall`: `|mle| = 2 ^ |y|`, so `multilinear_eval` returns `Ok` (its `Err` exits 2540, 2551 are dead)
-    1908 -> 1932: `MlCall`: `|mle| = 2 ^ |y|`, so `multilinear_eval` returns `Ok` (its `Err` exits 2540, 2551 are dead)
+    785 -> 786: `NextScalarsC'` post, `some` arm: `m'.getMem (regs .x10 + Vec.cap) = collectCap n` (word 0, `Vec.cap = 0`, at most 4); `none` arm: `ResultVecEAt m' (regs .x10) none []` (word 0 `ResultVecE.Err.tag = 2^64 - 1`): never `2^64 - 2`
+    797 -> 798: `NextScalarsC'` post, `some` arm: `m'.getMem (regs .x10 + Vec.cap) = collectCap n` (word 0, `Vec.cap = 0`, at most 4); `none` arm: `ResultVecEAt m' (regs .x10) none []` (word 0 `ResultVecE.Err.tag = 2^64 - 1`): never `2^64 - 2`
+    810 -> 811: `NextScalarsC'` post, `some` arm: `m'.getMem (regs .x10 + Vec.cap) = collectCap n` (word 0, `Vec.cap = 0`, at most 4); `none` arm: `ResultVecEAt m' (regs .x10) none []` (word 0 `ResultVecE.Err.tag = 2^64 - 1`): never `2^64 - 2`
+    829 -> 831: `NextScalarsC'` post, `none` arm: `m'.getMem (regs .x10 + ResultVecE.Err.f0) = VerifierError.StreamExhausted.tag` (word 1 is `2`, not `2^64 - 1`; review R3-3)
+    882 -> 883: `NextScalarsC'` post, `some` arm: `m'.getMem (regs .x10 + Vec.cap) = collectCap n` (word 0, `Vec.cap = 0`, at most 4); `none` arm: `ResultVecEAt m' (regs .x10) none []` (word 0 `ResultVecE.Err.tag = 2^64 - 1`): never `2^64 - 2`
+    921 -> 923: `NextScalarsC'` post, `none` arm: `m'.getMem (regs .x10 + ResultVecE.Err.f0) = VerifierError.StreamExhausted.tag` (word 1 is `2`, not `2^64 - 1`; review R3-3)
+    1863 -> 1864: `MlCall.mle_len`: `mle.length = 2 ^ pt.length`, with F4's `MultilinearEvalEC` (not on this branch), whose `Err` arm needs `|evals| != 2^|point|`: `multilinear_eval` returns `Ok`
+    1908 -> 1932: `MlCall.mle_len`: `mle.length = 2 ^ pt.length`, with F4's `MultilinearEvalEC` (not on this branch), whose `Err` arm needs `|evals| != 2^|point|`: `multilinear_eval` returns `Ok`
 ok    686 ->  766: parts eq sc; prefix 0 to 2: eq sc
 over  686 ->  766: parts sc; prefix 0 to 2: eq sc
 ok    766 ->  851: parts collect; prefix 2 to 3: collect
@@ -35,5 +35,31 @@ ok   1013 -> 1778: parts -; prefix 7 to 7: -
 ok   1778 -> 1843: parts y; prefix 7 to 8: y
 ok   1843 -> 1946: parts ml ml ml vals; prefix 8 to 12: vals ml ml ml
 ok   1946 ->  686: parts concat; prefix 12 to 13: concat
-(`over`: the path skips a part its target charges, which only weakens the target: the equalities at 719 when the point is empty, the products on the unchecked path 939)
-summary: 8 layer cuts, 0 problems
+after the GKR (frame facts from callee posts):
+    after 2232: `ClaimsFromPost`: `ColumnClaimsAtH m' (regs .x10) [c0, c1] (bf :: ..)` (length 2 at `sp + 0x318`); capacity 2 at `sp + 0x308` only through `BufH` (`bf.size = alignSize (48 cap)`) and `ClaimsFromC`'s drift `alignSize 96`, not a conjunct of its own
+    after 2474: `GrowOneSpecT`: the new capacity `max (2 * hdrCap regs m) 4` (at least 4 at `sp + 0x308`)
+    after 2479: `GrowOneSpecT`: as 2474
+ok   2071 -> 2121: parts -; prefix 4 to 4: -
+ok   2121 -> 2208: parts memory; prefix 4 to 5: memory
+ok   2208 -> 2293: parts claims2 claims4 mempts pt_lb pt_lm; prefix 5 to 10: claims2 claims4 mempts pt_lb pt_lm
+ok   2293 -> 2403: parts bsc; prefix 10 to 11: bsc
+ok   2403 -> 2415: parts bpoint; prefix 11 to 12: bpoint
+over 2415 -> 2668: parts -; prefix 12 to 14: eqk eval
+ok   2415 -> 2668: parts eqk eval; prefix 12 to 14: eqk eval
+ok   2668 -> 2797: parts fp fp row rows; prefix 14 to 17: fp fp row rows
+ok   2797 -> 2797: parts fsel shifted totals tsel; allowed fsel shifted totals tsel
+ok   2797 -> 2797: parts fsel shifted tsel; allowed fsel shifted totals tsel
+ok   2797 -> 2930: parts fsel shifted tsel; allowed fsel shifted tsel
+ok   2797 -> 3395: parts fsel shifted totals tsel; allowed fsel shifted totals tsel
+ok   2797 -> 3395: parts fsel shifted tsel; allowed fsel shifted totals tsel
+ok   2930 -> 3156: parts bas bform fas; allowed bas bform fas
+ok   2930 -> 3156: parts bform fas; allowed bas bform fas
+ok   3156 -> 2930: parts -; allowed -
+ok   3156 -> 3313: parts -; allowed -
+ok   3313 -> 2797: parts -; allowed totals
+ok   3313 -> 2797: parts totals; allowed totals
+ok   3313 -> 3395: parts -; allowed totals
+ok   3313 -> 3395: parts totals; allowed totals
+ok   3395 -> 3448: parts -; allowed -
+(`over`: the path skips a part its target charges, which only weakens the target: the equalities at 719 when the point is empty, the products on the unchecked path 939, `eq_kernel` and `evaluate` when the bytecode check is skipped)
+summary: 8 layer cuts, 13 cuts after the GKR, 0 problems

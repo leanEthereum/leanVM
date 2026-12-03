@@ -137,12 +137,12 @@ Forty-two parts, each at most 150 instructions and 8 calls, cut at loop heads, a
 | B28 | 2415 to 2481 | 67 | 8 (4) | `Bp`: `bytecode_point` | 2668, 3506, 2516, 2246, 2275 |
 | B29 | 2482 to 2560 | 79 | 5 (4) | `ErrCh` | 2588, 2565, 2603 |
 | B30 | 2561 to 2667 | 107 | 6 (6) | `ErrCh'` | 2078, 3504 |
-| B31 | 2668 to 2747 | 80 | 5 (0) | `Chkd`: the bytecode checks passed or skipped | 2748 |
-| B32 | 2748 to 2869 | 122 | 4 (0) | `SInv s` (the side loop's head, 2797) | 2870, 3320 |
+| B31 | 2668 to 2796 | 129 | 5 (0) | `Chkd`: the bytecode checks passed or skipped | 2797 (`SInv 0`) |
+| B32 | 2797 to 2869 | 73 | 4 (0) | `SInv s` (the side loop's head) | 2870, 3320 |
 | B33 | 2870 to 3015 | 146 | 3 (1) | `BInv j` (the block loop's head, 2930; first entry 2885) | 3016, 3313, stubs |
-| B34 | 3016 to 3155 | 140 | 5 (0) | `Blk`: `block_form` built and added | 3156, stubs |
+| B34 | 3016 to 3155 | 140 | 5 (0) | `AsForm` (3015, a boundary: the block loop's state) with `add_scaled`'s post | 3156, stubs |
 | B35 | 3156 to 3254 | 99 | 6 (0) | `Pw`: `padding_weight`'s value | 3255 |
-| B36 | 3255 to 3312 | 58 | 5 (2) | `Ev`: `block_form.evaluate(padding)` | 2886 (`BInv (j+1)` through 2929) |
+| B36 | 3255 to 3312 | 58 | 5 (2) | `EvCall` (3254, a boundary: `Pw`'s frame state) with `evaluate`'s post | 2886 (`BInv (j+1)` through 2929) |
 | B37 | 3313 to 3394 | 82 | 4 (3) | `BOut`: the side's blocks done | 2794 (`SInv (s+1)`), 3395 |
 | B38 | 3395 to 3447 | 53 | 3 (1) | `SOut`: three sides done | 3448 |
 | B39 | 3448 to 3491 | 44 | 6 (3) | `OkOut`: `res` written | 254 (epilogue, in B4) |
@@ -343,11 +343,23 @@ The review's round R2 is applied too: `ErrG` and `ErrL` keep `ALLOC + 8` at `sp 
 
 Round R3: a layer's cuts charge what the layer has used so far, `LHeap`'s `spent` (`layerSpent L |pt| k`, the first `k` of `layerParts`, `layerP`'s summands in allocation order, `layerParts_sum`): `Sc` 2, `Ch1` 3, `Chk` 6, `Prod` and `Prods` 7, `Ys` 8, `Vals` 12 (R3-1; round R4 put the first child's growth, 775, before the children's `Vec`, 854, which follows `Ch1` at 851: R4-1). The interior cuts state every word their parts read (R3-2): `LSlots` the layer's parity at `sp + 0x78`; `Sc` `x`'s pointer in `x16` and its capacity at `sp + 0xa8`, `2^step` in `x23`, `2^64 - 1` in `x24`; `Ch1` the count `1` in `x8`, `2^step` in `x9`, the collected capacity in `x18`, `0` in `x19`, `2^64 - 1` in `x22`, the combiner's low limb in `x23`; `Chk` `3` in `x22`, the low limb in `x23`, `2^64 - 1` in `x24`; `Prod` the cursor `x12` into child `j` at scalar `k`, the end at `sp + 0x180`, `j` and `16 j` at `sp + 0x140`, `0x138`, and `ProdMasks` (the four carry-less masks in `x23`, `x22`, `x19`, `x8` and at `sp + 0x1e0`, `0x1e8`, `0x1f8`, `0x1f0`; `x20`, `x25` the words at `sp + 0x1d0`, `0x1d8`; `0xff0000` in `x21`); `Ys` `3` in `x22`; `Vals` the old point's buffer in `x8`, `x`'s in `x12`, `72` at `sp + 0x1e8`, `16 step` at `sp + 0x1f0`. `next_scalars`' `Err` word 1, tested at 829 and 921 against `2^64 - 1`, is `StreamExhausted` (`2`) by T's strengthened contract (`853e04f953`), copied as `NextScalarsC'` into `Bus/Pending.lean` until faithful has it, so both tests take the `Err` exit; `ErrL` states the word in `x19` at 2482 (2603 also joins the `GkrLayer` exit, whose word differs) (R3-3). `VerifyBusBalancePre` has `0 < busDepth l` (R3-4): `walk` holds `LayoutAtH` for the layout `build_layout` returned, so `VbbPreObligation` at that layout gives it with the other depth conjuncts (the route: `logMemory ≤ depth`, since `stackOffsetsRust`'s depth is at least each stacked size and `logMemory` is one of the framework's, and `1 ≤ logMemory`, `buildLayoutRust`'s first check); `|tables| = 6` is no longer an obligation but the lemmas `tablesRust_length` and `buildLayoutRust_tables` (`Obligations/Defs.lean`). `Smp 1` cuts 284, the first sample taken from the cache (R3-5).
 
-**Allocation-order check** (`contract-fuzz/vbb_allocs.py`, output `run_vbb_allocs.log`). The fuzz cannot see a budget that over-charges (the twins compare it with the actual top), so this walks the template from each layer cut to the next ones, tracking the registers and frame slots that hold constants or `sp + c` (from the cut's stated constants), and checks that every path allocates exactly the parts between the two cuts' prefixes of `layerParts`. The edges a callee's post excludes are listed with the reason (`NextScalarsC'`'s result words, `MlCall`'s lengths); a path may skip a part its target charges (`over`: the equalities when the point is empty, the products on the unchecked path), which only weakens the target. The `Vec` grows at 912 and 1928 are on no path.
+**Allocation-order check** (`contract-fuzz/vbb_allocs.py`, output `run_vbb_allocs.log`). The fuzz cannot see a budget that over-charges (the twins compare it with the actual top), so this walks the template from each layer cut to the next ones, tracking the registers and frame slots that hold constants or `sp + c` (from the cut's stated constants), and checks that every path allocates exactly the parts between the two cuts' prefixes of `layerParts`. The edges a callee's post excludes are listed with the conjuncts that exclude them (table below, printed beside each exclusion); a path may skip a part its target charges (`over`: the equalities when the point is empty, the products on the unchecked path, `eq_kernel` and `evaluate` when the bytecode check is skipped), which only weakens the target. The `Vec` grows at 912 and 1928 are on no path. After the GKR the walk runs from `GkrOut` (2071, `gkrTop`, the first four of `vbbParts`) through `Chkd` against `spentTo`'s prefixes (`Mem` 4, `Fin` 5, `Cl` 10, `Bs` 11, `Bp` 12, `Chkd` 14, `SInv 0` 17), with the frame facts a callee's post gives (`AFTER`: the claims' length and capacity after 2232, the capacity at least 4 after a grow). The loops' budgets depend on the data (`sideP`, `blocksP`), so there each edge's allocations are checked against the kinds its target charges beyond its source: `SInv k` to `BInv 0` the selectors and `shifted`; `BInv j` to `Pw j` the block's form, its `add_scaled`s (one per coordinate) and the one into `forms[owner][side]`; `Pw j` to `BInv (j+1)` or `BOut` nothing; `BOut k` (or `SInv k` with no block) to `SInv (k+1)` or `SOut` the totals' growth, which `BOut`'s budget leaves out; `SOut` to `OkOut` nothing. Every walk converges and no path allocates outside its target's charge.
 
-**Liveness check** (`contract-fuzz/vbb_liveness.py`, output `run_vbb_liveness_fibonacci.log`). For every cut label it computes from the template the registers live there and the frame slots loaded before their next store, runs the constructed states with every twin wrapped so that its register and frame reads are recorded, and fails on a live word the twin does not read unless its table `DEAD` gives the reason. It checks that a twin reads each live word, not that the field pins it, and unions the reads over every visit of a cut. It refines `liveness.py`'s conservative rules (F3, `7773986349`) and prints under each cut every word those rules would call live that a refinement dropped, by rule: `arity` (each call site's arguments from section 7's table, which the tool trusts: a wrong row there hides a register; `a0`, `a1` not read at the return), `out-kill` (a total callee's result, written on every return), `ok-kill` (a fallible callee's result, written on success; the tool follows each failure path and checks that the words its `Err` post leaves unstated reach only the `Err` payload, `a0` and `a1` at the return, or a dead exit), `dead-load` (a slot loaded into a register dead after it), `unwritten` (a slot no path from the entry has written, inside this frame only: the slot, the layout and the transcript are the caller's) and `call-cut`. A call-site cut is `auxiliary` when no part starts at it (it only discharges the callee's `Pre`) and then needs only the callee's arguments; at a `boundary` the whole live set applies. All of this wave's call-site cuts are auxiliary. Every cut up to `GkrOut` and every `Err` exit passes; the twelve cuts after the GKR whose Lean statements are still to come (`Mem` to `OkOut`) do not yet, and pass with those statements.
+| excluded edge | why | the conjunct |
+| --- | --- | --- |
+| 785, 797, 810, 882 to the next label (the arm testing word 0 against `2^64 - 2`) | word 0 of `next_scalars`' result is never `2^64 - 2` | `NextScalarsC'` (`Bus/Pending.lean`), post, `some` arm: `m'.getMem (regs .x10 + Vec.cap) = collectCap n` (`Vec.cap = 0`, at most 4); `none` arm: `ResultVecEAt m' (regs .x10) none []`, word 0 `ResultVecE.Err.tag = 2^64 - 1` |
+| 829 to 831, 921 to 923 | word 1 on `Err` is not `2^64 - 1` | `NextScalarsC'`, post, `none` arm: `m'.getMem (regs .x10 + ResultVecE.Err.f0) = VerifierError.StreamExhausted.tag` (`2`; review R3-3) |
+| 1863 to 1864, 1908 to 1932 (to the `Err` exits 2540, 2551) | `multilinear_eval` returns `Ok` | `MlCall.mle_len` (`mle.length = 2 ^ pt.length`), with F4's `MultilinearEvalEC`, whose `Err` arm needs `|evals| ≠ 2^|point|` (not on this branch) |
+| 2245 to 2246 (no grow at the first `push`) | the claims' capacity is 2 after `From` | `ClaimsFromPost` (`Bus/ClaimsFrom/Defs.lean`): `ColumnClaimsAtH m' (regs .x10) [c0, c1] (bf :: (b0 ++ b1))` gives the length 2; the capacity 2 only through `BufH` (`bf.size = alignSize (48 cap)`) and `ClaimsFromC`'s drift `alignSize 96`, not a conjunct of its own (open) |
+| 2274 to 2477 (a second grow) | the capacity is at least 4 after the first | `GrowOneSpecT` (`Alloc/Hyps.lean`): the new capacity `max (2 * hdrCap regs m) 4` |
 
-The field count is the structure's fields with `Fr`, `GkrSlots`, `LSlots`, `LHeap` and `ErrCommon` flattened, which is also the twin's check count: one Python check per Lean field, by the same name and in the same order.
+**Liveness check** (`contract-fuzz/vbb_liveness.py`, output `run_vbb_liveness_fibonacci.log`). For every cut label it computes from the template the registers live there and the frame slots loaded before their next store, runs the constructed states with every twin wrapped so that its register and frame reads are recorded, and fails on a live word the twin does not read unless its table `DEAD` gives the reason. It checks that a twin reads each live word, not that the field pins it, and unions the reads over every visit of a cut. It refines `liveness.py`'s conservative rules (F3, `7773986349`) and prints under each cut every word those rules would call live that a refinement dropped, by rule: `arity` (each call site's arguments from section 7's table, which the tool trusts: a wrong row there hides a register; `a0`, `a1` not read at the return), `out-kill` (a total callee's result, written on every return), `ok-kill` (a fallible callee's result, written on success; the tool follows each failure path and checks that the words its `Err` post leaves unstated reach only the `Err` payload, `a0` and `a1` at the return, or a dead exit), `dead-load` (a slot loaded into a register dead after it), `unwritten` (a slot no path from the entry has written, inside this frame only: the slot, the layout and the transcript are the caller's) and `call-cut`. A call-site cut is `auxiliary` when no part starts at it or right after it (it only discharges the callee's `Pre`) and then needs only the callee's arguments; at a `boundary` (a part's first label, or a call that ends its part) the whole live set applies. `AsForm` (3015) and `EvCall` (3254) end B33 and B35, so they are boundaries and carry the block loop's state (`AsForm`: `j` in `x23`, the block at `x8`, the partial total at `sp + 0x198` and `x25`, the selector, the block's form owning `bfb`, the forms before the block, the budget `asFormP`; `EvCall`: `Pw`'s frame state and the selector times `padding_weight` in `x9`, `x20`). `FormsCall` (2747) ended B31 until B31 was extended to `SInv 0` (2797, 129 instructions, 5 calls); it is auxiliary. Every cut passes.
+
+**`OUT` callees' posts** (the out-kill rule needs the killed words stated on every return): `BusLayout`, `ClaimsFrom`, `Claim`, `FromElemForm`, `FromElemForms`, `Selectors`, `Shifted`, `EqKernelC` (`EqKernelPost`: `EVecAtH m' (regs .x10) ..`), `ConcatVecEC` and `ConcatSliceEC` (`FreshEVec live regs m' live' ..`) are total (`ContractTH`) and state the whole result header; `TryMapC` and `FrameworkC` are `ContractXTH`, whose failing return is a stop, and state the result on every return. `FromElemFormC` (2741, no `a2`) reads only `x2`, `x10`, `x11`.
+
+**Kept apart for `BoolVerdict`** (WFcommon rule 18): every cut's allocator invariant is its own field (`HeapAt.allocator`, `GInv.allocator`, `LHeap.allocator`, `BInv`, `AsForm`, `Pw`, `EvCall`'s `allocator`: `∃ τ, HeapPre env.alloc live [] τ m`), apart from the top's bound (`HeapAt.budget` and each `budget` field), so the `Ok` side and memory safety can be stated without the budget. No cut states the Model's `Fail` unreachable (the `model` fields are `Ok` runs).
+
+The field count is the structure's fields with `Fr`, `GkrSlots`, `LSlots`, `LHeap`, `ErrCommon`, and after the GKR `PostHd`, `Kept`, `FinAt`, `ShareAt`, `SideHd`, `LoopAt`, `Rest` and `FormsAt` flattened, which is also the twin's check count: one Python check per Lean field, by the same name and in the same order.
 
 | cut | label(s) | kind | fields = Python checks | reached: fixtures (seed 9901), constructed |
 | --- | --- | --- | --- | --- |
@@ -355,20 +367,43 @@ The field count is the structure's fields with `Fr`, `GkrSlots`, `LSlots`, `LHea
 | `Smp k` | 269, 284, 380, 476 (`k = 0, 1, 7, 13`) | interior | 20 | 0, 23, 23, 23; 1, 24, 24, 24 |
 | `Wts` | 534 | interior | 18 | 23, 24 |
 | `Gkr0` | 619 | interior | 22 | 23, 22 |
-| `GInv` | 686 | interior | 28 | 171, 125 |
-| `Sc` | 766 | interior | 32 | 171, 124 |
-| `Ch1` | 851 | interior | 33 | 171, 123 |
-| `Chk` | 937 | interior | 32 | 171, 122 |
-| `Prod j k` | 1013 | interior | 35 | 2028, 1368 |
-| `Prods` | 1778 | interior | 32 | 171, 115 |
-| `Ys` | 1843 | interior | 31 | 171, 120 |
+| `GInv` | 686 | interior | 29 | 171, 125 |
+| `Sc` | 766 | interior | 33 | 171, 124 |
+| `Ch1` | 851 | interior | 34 | 171, 123 |
+| `Chk` | 937 | interior | 33 | 171, 122 |
+| `Prod j k` | 1013 | interior | 36 | 2028, 1368 |
+| `Prods` | 1778 | interior | 33 | 171, 115 |
+| `Ys` | 1843 | interior | 32 | 171, 120 |
 | `MlCall` | 1857, 1903 | auxiliary | 9 | 171 and 342, 120 and 240 |
-| `Vals` | 1946 | interior | 32 | 171, 120 |
+| `Vals` | 1946 | interior | 33 | 171, 120 |
 | `GkrOut` | 2071 | interior | 25 | 23, 17 |
 | `ErrOut` | 186 | interior | 10 | 1, 1 |
 | `ErrG` | 2078 | interior | 11 | 0, 7 |
 | `ErrG2` | 2083 | interior | 11 | 0, 16 |
 | `ErrL` | 2355, 2461, 2482, 2603 | interior | 13 | 0, 1 at 2355, 2 at 2461, 1 at 2482, 4 at 2603 |
+| `Mem` | 2121 | interior | 23 | 23, 17 |
+| `Fin` | 2208 | interior | 23 | 23, 14 |
+| `Cl` | 2293 | interior | 25 | 23, 14 |
+| `Bs` | 2403 | interior | 32 | 23, 11 |
+| `Bp` | 2415 | interior | 33 | 23, 11 |
+| `Chkd` | 2668 | interior | 29 | 23, 8 |
+| `SInv k` | 2797 | interior | 25 | 69, 19 |
+| `BInv j` | 2930 | interior | 38 | 3381, 701 |
+| `Pw` | 3156 | interior | 42 | 3381, 697 |
+| `BOut` | 3313 | interior | 35 | 69, 14 |
+| `SOut` | 3395 | interior | 23 | 23, 3 |
+| `OkOut` | 3448 | interior | 11 | 23, 3 |
+| `TryMapCall` | 2228 | auxiliary | 11 | 23, 14 |
+| `ClaimCall` | 2241, 2273 | auxiliary | 10 | 23 and 23, 14 and 14 |
+| `ScCall` | 2328 | auxiliary | 15 | 23, 13 |
+| `EvalCall` | 2452 | auxiliary | 9 | 23, 9 |
+| `FwCall` | 2698, 2716 | auxiliary | 10 | 23 and 23, 8 and 8 |
+| `FormsCall` | 2747 | auxiliary | 8 | 23, 8 |
+| `SelCall` | 2829, 2840 | auxiliary | 9 | 69 and 69, 19 and 19 |
+| `ShCall` | 2851 | auxiliary | 9 | 69, 19 |
+| `AsCoord` | 3003 | auxiliary | 8 | 13639, 3151 |
+| `AsForm` | 3015 | boundary | 44 | 3381, 697 |
+| `EvCall` | 3254 | boundary | 42 | 3381, 697 |
 
 `Smp 0` (269) needs the bus grind to leave no ground challenge, which no fixture's does; the constructed `small` reaches it. The layer cuts keep `GInv`'s budget raised by the layer's charges so far (`τ + gkrP L |pt| ≤ τ0 + gkrTop l + layerSpent L |pt| k`). The entries of B15 to B19, inside the product at 1013, have no cut and are open (section 5).
 
@@ -382,7 +417,7 @@ The field count is the structure's fields with `Fr`, `GkrSlots`, `LSlots`, `LHea
 - `unchecked` (`checked = false`): the replay, to `Ok`.
 - `trunc-*` (the stream cut at `shared`, `count`, a layer's sumcheck, its first and second child, `memory`, `memory_final`, `bytecode_final`, the share, the bytecode sumcheck, `bytecode_value`), `flip-bv` (`BytecodeShare`), `bytecode-word` (`BytecodeValue`), `bytecode-len` (`evaluate`'s size `Err`): every `Err` exit but `BusCountZero`.
 - `small` (as `ground-small` with no ground challenge): the weights' first sample duplexes (`Smp 0`, 269), then the same GKR `Err`. `one-row` (a push block made one row, the depth unchanged): `padding_weight`'s loop is skipped (3153) and `Pw` holds on the skip path.
-- Mutations caught: `vbb-pre-tight` (the `Pre` twin), `vbb-stop-loose` (the stop), `cut-err` (`ErrOut`), `cut-errl` (`ErrL`, at 2355 and 2603 among others), `cut-saved` (`Saved`, at every cut it reaches), `cut-smp`, `cut-lsc`, `cut-ch`, `cut-chk` (caught at `Chk` and every later layer cut, which keep the children), `cut-prod`, `cut-prods`, `cut-ys`, `cut-vals`, `cut-cursor` (`Prod`'s cursor, R3-2), `cut-stream` (`ErrL`'s error word at 2482, R3-3), `cut-pw`, with the earlier `cut-<family>` and `vbb-post-off`.
+- Mutations caught: `vbb-pre-tight` (the `Pre` twin), `vbb-stop-loose` (the stop), `cut-err` (`ErrOut`), `cut-errl` (`ErrL`, at 2355 and 2603 among others), `cut-saved` (`Saved`, at every cut it reaches), `cut-smp`, `cut-lsc`, `cut-ch`, `cut-chk` (caught at `Chk` and every later layer cut, which keep the children), `cut-prod`, `cut-prods`, `cut-ys`, `cut-vals`, `cut-cursor` (`Prod`'s cursor, R3-2), `cut-stream` (`ErrL`'s error word at 2482, R3-3), `cut-pw`, `cut-asf` (`AsForm`'s partial total) and `cut-evw` (`EvCall`'s weight), with the earlier `cut-<family>` and `vbb-post-off`.
 
 **Unreached, and why**: `BusCountZero` (2115) needs a GKR that verifies with `count = 0`, a forged proof; `tables[owner]` (3579) is shadowed by `forms[owner]` (`|forms| = |tables|`); `forms[owner][side]`, `tree_values[side]`, `point[..log_rows]`, `point[..log_memory]` and `point[..log_bytecode]` are excluded by `Pre` or the Model's shapes (`Defs.lean`'s docstring); a push block of 17 coordinates needs a fresh heap buffer under `Pre` (the count side's case reaches the same panic); labels 2540 and 2551 (the layer's `multilinear_eval` `Err`) are dead, as argued above; no `Room` (the heap's top within `vbbP` of its end) needs a heap-shaping harness the capture does not have; `nextScalarFail`, `nextScalarsFail` and `sumcheckFail` after the first `sample` are dead (it clears the ground challenge).
 
@@ -395,4 +430,5 @@ The field count is the structure's fields with `Fr`, `GkrSlots`, `LSlots`, `LHea
 - the entries of B15 to B19 inside the product at 1013 (no cut: composed with `Prod j k`'s part or given register predicates by the proof);
 - `0 < busDepth l` is `VbbPreObligation`'s (not proved from `LayoutBounds`: the depth needs `stackOffsetsRust` under a sum bound);
 - `NextScalarsC'` (`Bus/Pending.lean`) re-pointed at T's `NextScalarsC` when faithful has `853e04f953`;
-- the cuts after the GKR (map section 5 from B24 on): their twins are in `bus_b2_cuts.py` and hold on the fixtures and the constructed states; their Lean statements follow in the same wave.
+- the claims' capacity after `From` (2232) is 2 only through `BufH` and `ClaimsFromC`'s drift: a `cap` conjunct in `ClaimsFromPost` would make the excluded edge 2245 to 2246 a conjunct's (`vbb_allocs`' `AFTER`);
+- `Prod` and `Prods` keep their slots in `memSlots` (a definition, not a structure): the name check (`cmp.py`) compares them at the structure's level only.
