@@ -4,17 +4,24 @@
 # root flipped, checked), the transcript unchecked, an empty phase, empty leaves (`leaf_words = 0`), no sibling
 # (height 0), and a heap with a small top hole (the leaf's or the result's allocation fails: the `halt` stop).
 #
-#   python3 -I wt3_merkle.py HERE ELF N SEED [MUT,...]
+#   [PL=placement] [CORRUPT=cut,...] python3 -I wt3_merkle.py HERE ELF N SEED [MUT,...]
 #
 # The proof is a real Merkle tree's openings (height 0 to 4, 0 to 5 paths), every block allocated through the image's
-# `allocate_first_fit` from an empty heap (the blocks in use exact), the slot, the transcript and the root on the
-# caller's stack, the queries in a heap block. Where `MerkleC`'s `Pre` holds (`t3mk.MerkleMkC.pre`), each cut of
+# `allocate_first_fit` from an empty heap (the blocks in use exact). The slot, the transcript, the root and the queries
+# are placed per case (WFcommon rule 16; `PL` fixes one, default a mix of all): `base` (the slot, the transcript and
+# the root on the caller's stack, the queries in a heap block), the root over (`root_on_slot`), just after
+# (`root_after`) or just before (`root_before`) the slot, the queries on the stack over (`qs_on_slot`), just after
+# (`qs_after`) or just before (`qs_before`) the slot, the slot in a live heap block (`slot_heap`), the slot, the root
+# and the transcript in one live heap block in three orders (`heap_all`), the root inside a proof block
+# (`root_proof`). `CORRUPT=mk-chk1,mk-chk2` (the cuts whose twins keep no visit count; the root over the slot): at
+# each, after its twin passed, one root byte inside the slot is flipped, the twin rerun on that state (it must reject
+# it: `Loop`'s root conjunct) and the byte restored. Where `MerkleC`'s `Pre` holds (`t3mk.MerkleMkC.pre`), each cut of
 # `t3mk.CUTS` is checked at its label through a shim of capture's state (`Shim`: the registers, memory, the blocks in
 # use tracked at each allocator entry and return, the heap's top, the frame with the entry registers and the
 # snapshot; `FrameW` from the words written so far, against `HeapW`). Per case also: the stop only without `Room` for
 # `merkleP` (no Model panic), else a return through `Ret` exactly once, through `Coll` exactly once where the Model
 # succeeds but for a checked empty phase (labels 342, 370). Visits are tabulated per cut and shape.
-import sys, random, time
+import sys, random, time, os
 HERE = sys.argv[1]; ELF = sys.argv[2]; N = int(sys.argv[3]); SEED = int(sys.argv[4])
 sys.path.insert(0, HERE)
 import emu, emu_fast, bcmodel
@@ -23,6 +30,10 @@ from contracts import common
 if len(sys.argv) > 5:
     common.MUT.update(sys.argv[5].split(','))
 from contracts import t2b, t3mk
+PL = os.environ.get('PL', 'mix')
+CORRUPT = [c for c in os.environ.get('CORRUPT', '').split(',') if c]
+PLACEMENTS = ['base', 'root_on_slot', 'root_after', 'root_before', 'qs_on_slot', 'qs_after', 'qs_before', 'heap_all',
+              'slot_heap', 'root_proof']
 
 BOT = 0x20000000; TOP = 0x78000000; SP = 0xbfff0000; STACKLIM = 0xb0000000; RET = 0x80000000
 ALLOC = 0xa0002008; SELF = ALLOC + 8; STAT = 48
@@ -168,7 +179,9 @@ KINDS = ['ok', 'ok', 'ok', 'unchecked', 'err1', 'err4', 'err5', 'err6', 'err7', 
 
 
 def case():
+    global SLOT, TR, ROOT
     E.reset(); live.clear(); empty_heap()
+    SLOT, TR, ROOT = SP + 0x40, SP + 0x80, SP + 0x200
     kind = rng.choice(KINDS)
     h = rng.choice([0, 0, 1, 2, 3, 4])
     w = rng.choice([0, 0, 1, 2, 3, 8, 17])
@@ -221,13 +234,40 @@ def case():
             put_vec(a + 24, len(sb), sbb, len(sb))
             E.poke(a + 48, li)
     qb = alloc(8 * len(qs)) if qs else 8
+    pl = PL if PL != 'mix' else rng.choice(PLACEMENTS)
+    if pl == 'root_on_slot':
+        ROOT = SLOT - rng.choice([0, 8, 16, 24]) + rng.choice([0, 0, 8, 16])
+    elif pl == 'root_after':
+        ROOT = SLOT + 24
+    elif pl == 'root_before':
+        ROOT = SLOT - 32
+    elif pl == 'qs_on_slot' and qs:
+        qb = SP + 0x400
+        SLOT = max(qb + 8 * rng.randrange(len(qs)) - rng.choice([0, 8, 16]), SP + 0x3f0)
+    elif pl == 'qs_after' and qs:
+        qb = SLOT + 24
+    elif pl == 'qs_before' and qs:
+        SLOT = SP + 0x800; qb = SLOT - 8 * len(qs)
+    elif pl in ('heap_all', 'slot_heap'):
+        blk = alloc(24 + 32 + 360 + 64)
+        SLOT = blk + rng.choice([0, 32, 392])
+        if pl == 'heap_all':
+            if SLOT == blk: ROOT, TR = blk + 24, blk + 56
+            elif SLOT == blk + 32: ROOT, TR = blk, blk + 56
+            else: ROOT, TR = blk + 360, blk
+    elif pl == 'root_proof' and paths and h:
+        ROOT = None
     for k, x in enumerate(qs): E.poke(qb + 8 * k, x)
     if kind == 'noroom':
         alloc(TOP - hi() - rng.choice([16, 32, 64, 128, 256, 512]))
     for k in range(25): E.poke(TR + 24 + 8 * k, rng.getrandbits(64))
     E.poke(TR + 320, rng.randrange(0, 5)); E.poke(TR, 0)
     E.poke(TR + 328, q); E.poke(TR + 336, 0); E.poke(TR + 344, off); E.poke(TR + 352, 1 if checked else 0)
-    E.put_bytes(ROOT, root)
+    if ROOT is None:
+        ROOT = E.peek(E.peek(ob + 24 + 8) + 32)
+        root = bytes(E.get_bytes(ROOT, 32))
+    else:
+        E.put_bytes(ROOT, root)
     regs = [0] * 32
     regs[2], regs[10:17] = SP, [SLOT, TR, ROOT, bl, qb, len(qs), w]
     call = Call(regs); call.tau = hi()
@@ -236,7 +276,7 @@ def case():
         bump('excluded (%s)' % pre); return
     live0 = dict(live)
     shim = Shim(Frame(call), live0)
-    sh = '%s %s h%d w%d n%d' % (kind, 'checked' if checked else 'unchecked', min(h, 1), min(w, 1), min(n, 1))
+    sh = '%s %s %s h%d w%d n%d' % (pl, kind, 'checked' if checked else 'unchecked', min(h, 1), min(w, 1), min(n, 1))
     hk = {}
 
     def add(pc, fn): hk.setdefault(pc, []).append(fn)
@@ -248,6 +288,13 @@ def case():
             cutstats[(name, sh)] = cutstats.get((name, sh), 0) + 1
             seen[name] = seen.get(name, 0) + 1
             if res is not None: shim.errs.append('cut %s: %s' % (name, res))
+            elif name in CORRUPT and SLOT <= ROOT + 31 and ROOT < SLOT + 24:
+                a = max(ROOT, SLOT); b = E.get_bytes(a, 1)[0]
+                E.put_bytes(a, bytes([b ^ 1]))
+                call.bad = shim.frame_bad(); res2 = pred(shim)
+                E.put_bytes(a, bytes([b]))
+                bump('corrupted root in slot at %s: twin %s' % (name, 'holds' if res2 is None else 'rejects'))
+                if res2 is None: fail('corrupted root in slot at %s: the twin holds' % name, sh)
         add(pc, chk)
     add(DEALLOC, shim.on_dealloc)
 

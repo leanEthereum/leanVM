@@ -13,13 +13,16 @@
 #   `Ph`: `block_length` a power of two (`log2StrictRust = some height`), the phase present, every path's leaf length
 #     `w` and sibling count `height`, the positions the queries;
 #   `Fx`: the words at `0x0`, `0x8`, `0x10`, `0x18`, `0x28`;  `Ck k`: checked, `k < n`, the first `k` roots the root;
+#   `Loop`'s root: the 32 bytes at `a2` in the cut's memory the entry's root;
 #   the cut's own registers and slots, the node words (`Digest::words` of `climbTo (P k) j`, `P k`'s root), the node's
-#   bytes at `0x30` (`Chk`), the Model's `Ok` with the leaves (`Coll`), `MerkleC`'s post with its heap post and the
-#   exact error (the niche at `sret`, `errCode` at `sret + 8`) (`Ret`).
+#   bytes at `0x30` (`Chk`), `n = |qs|` and the Model's `Ok` with the leaves (`Coll`), `MerkleC`'s post with its heap
+#   post (`RetS`) and the exact error (`ErrSlot`: the niche at `sret`, `errCode` at `sret + 8`) (`Ret`).
 # A cut's indices are checked against the order of visits in the call (`PathAt k` is the `k`-th visit; `SibAt k j`
 # follows `SibAt k (j - 1)` or `PathAt k`). `MUT`: `mk-fx-end` (`Fx`: the paths' end one path short), `mk-sib-node`
 # (`SibAt`'s node `climbTo (P k) (j + 1)`), `mk-ret-err` (`ErrSlot`: the code plus one), `mk-hp-top` (`Hp`: the top at
-# most `tau - 8`). Standard library only.
+# most `tau - 8`), `mk-ck-next` (`Ck`: the first `k + 1` roots), `mk-tr-t0` (`Tr`: the opening offset of `t`, not
+# `t1`), `mk-chk-node` (`Chk`: the node at `0x30` with one bit flipped), `mk-coll-n` (`Coll`: `a5 = n + 1`),
+# `mk-loop-root` (`Loop`: the root with one bit flipped). Standard library only.
 import copy
 import bcmodel
 from llff import align_size
@@ -142,7 +145,8 @@ def tr(cap, d):
     a = R[11]
     got = read_transcript(cap, a)
     for k in ('proof', 'off', 'opening', 'checked'):
-        if got[k] != t1[k]:
+        want = t1[k] - (1 if k == 'opening' and 'mk-tr-t0' in MUT else 0)
+        if got[k] != want:
             return 'Tr: %s' % k
     if not sponge_eq(cap, a, t1['sponge']):
         return 'Tr: sponge'
@@ -176,11 +180,23 @@ def ck(d, k):
         return 'Ck: unchecked'
     if not 0 <= k < d['n']:
         return 'Ck: k %d not below n %d' % (k, d['n'])
-    return None if all(d['roots'][:k]) else 'Ck: an earlier root differs'
+    kk = k + 1 if 'mk-ck-next' in MUT else k
+    return None if all(d['roots'][:kk]) else 'Ck: an earlier root differs'
+
+
+def flip(b, i=17, bit=4):
+    b = bytearray(b)
+    b[i] ^= bit
+    return bytes(b)
+
+
+def root_at(cap, d):
+    want = flip(d['root']) if 'mk-loop-root' in MUT else bytes(d['root'])
+    return None if bytes(cap.get_bytes(d['R'][12], 32)) == want else 'Loop: the root at M differs'
 
 
 def loop(cap, f, cc, d, k):
-    return (fr(cap, f, cc, d) or hp(cap, d) or tr(cap, d) or ph(d) or fx(cap, d) or ck(d, k))
+    return (fr(cap, f, cc, d) or hp(cap, d) or tr(cap, d) or ph(d) or fx(cap, d) or ck(d, k) or root_at(cap, d))
 
 
 def node_r(x, d_):
@@ -253,7 +269,8 @@ def cut_chk(regs):
         if regs:
             r = node_r(x, root)
             return None if r is None else '%s %d: %s' % (name, k, r)
-        return None if cap.get_bytes(sp + 0x30, 32) == root else '%s %d: the node at 0x30' % (name, k)
+        root = flip(root) if 'mk-chk-node' in MUT else bytes(root)
+        return None if bytes(cap.get_bytes(sp + 0x30, 32)) == root else '%s %d: the node at 0x30' % (name, k)
     return pred
 
 
@@ -267,8 +284,10 @@ def cut_coll(cap):
     r = fr(cap, f, cc, d) or hp(cap, d) or tr(cap, d)
     if r:
         return 'Coll: ' + r
-    if cap.peek(sp + 0x8) != d['R'][10] or x[18] != d['pp'] or x[15] != d['n']:
+    if cap.peek(sp + 0x8) != d['R'][10] or x[18] != d['pp'] or x[15] != d['n'] + (1 if 'mk-coll-n' in MUT else 0):
         return 'Coll: 0x8, s2 or a5'
+    if d['n'] != d['R'][15]:
+        return 'Coll: n is not |qs|'
     kind, rows, t = cc.data[:3]
     if kind != 'ok' or t['opening'] != d['t1']['opening']:
         return 'Coll: the Model fails'

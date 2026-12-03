@@ -28,9 +28,9 @@
   * `Chk' k` (label 83): path `k` climbed, its root in registers, the path at `0x20`;
   * `Chk k` (label 306): path `k` has no sibling, its root at `0x30` (`hash_leaf`'s output);
   * `Coll` (label 348): the phase accepted, the Model's `Ok` known, before the result's allocation;
-  * `Ret` (label 325, the epilogue): the slot written, `MerkleC`'s heap post in memory and, on `Err`, the niche and
-    the exact code (`errCode`: `1`, `4`, `5`, `6` or `7`) (both the `Ok` and every `Err` exit meet here, so the
-    epilogue is proved once).
+  * `Ret` (label 325, the epilogue): `RetS` (the frame and `MerkleC`'s heap post in memory) and `ErrSlot` (on
+    `Err`, the niche and the exact code, `errCode`: `1`, `4`, `5`, `6` or `7`) (both the `Ok` and every `Err` exit meet
+    here, so the epilogue is proved once).
 
   The parts (from, to; the labels; the calls):
 
@@ -45,29 +45,40 @@
 
   ## Dead on purpose (WFcommon rule 17)
 
-  `campaign/faithful/contract-fuzz/liveness.py` over the template at every cut label, with `--exact-args`, the
-  saves `0x118 .. 0x178` (`Fr`) and the result slots of `allocate_first_fit` (24 bytes at `0x50`) and `keccak_hash`
-  (32 bytes at `0x30`) (`contract-fuzz/liveness_merkle.log`), reports, beyond what each cut names, only these:
+  `campaign/faithful/contract-fuzz/liveness.py` over the template at every cut label, with `--exact-args`, each
+  callee's arity, the saves `0x118 .. 0x178` (`Fr`), the result slots of `allocate_first_fit` (24 bytes at `0x50`)
+  and `keccak_hash` (32 bytes at `0x30`) and `--ret` without `a0`, `a1` (`merkle` returns through the slot)
+  (`contract-fuzz/liveness_merkle.log`), reports, beyond what each cut names, only these:
 
   * `0x58`, `0x60`, `0x68` at 98, 83 and 306: loaded at 297 to 299 on the empty leaf's path, after `memset(sp +
     0x58, 0, 0x70)` (290) and `keccak_f(sp + 0x50)` (295) wrote them (the tool does not know a callee's stores
     through a pointer); on the other paths `allocate_first_fit`'s result or the sibling level's stores write them
     first.
-  * `a0`, `a1` at 325: the return's conservative result registers; `merkle` returns through the slot.
 
   Not reported by the tool and stated anyway: the node at `0x30 .. 0x48` in `Chk` (read by `memcmp` at 310 through
-  `a0 = sp + 0x30`). Read through pointers and stated by `Fr`'s `FrameW` and `Tr`: the root (`memcmp`'s second
-  argument), the queries, the proof's blocks (the phase, each path's leaf, siblings and position).
+  `a0 = sp + 0x30`). Read through pointers, each restated at every cut before its read or read before the first cut:
+  the root (`memcmp`'s second argument, at 91 and 310), by `Loop`'s `DigestAtH M (X.regs .x12) X.root` (`Pre` keeps
+  it apart from the transcript but not from the slot, which is in `Out`, so `FrameW` alone does not keep it); the
+  proof's blocks (the phase's header, each path's leaf, siblings and position, the leaves `collect` copies) and the
+  `Proof`, by `Tr`'s `TranscriptAtH` at `M` (owning the entry's `bs`, `proofAddr` kept); the static words, by `Fr`'s
+  `Static`. The queries are read only in part 1 (55 to 68), before any cut; `Ph` keeps what they decide.
+
+  ## `Err` side apart (WFcommon rule 18)
+
+  An `Err` exit's part proves `RetS` and `ErrAt X c M` (the niche and its own literal code `c`, facts of the run) in
+  its main theorem, and `ErrSlot` in a lemma of its own, by `errSlot_of_errAt` from `errCode X = c` (a Model lemma of
+  the branch); an `Ok` exit's part proves `ErrSlot` by `errSlot_of_some` from the Model's `some`. `exit` reads only
+  `RetS`, so a later scope cut deletes those lemmas and `ErrSlot`, not a part proof.
 
   ## Main definitions
 
   * `Out`, `Pre`, `Spec`, `Ctx`, `Ctx.Ok`, `LinkOk`, `tabW`
-  * `Fr`, `Hp`, `Tr`, `Ph`, `Fx`, `Ck`, `Loop`, `NodeR`, `Post`, `errCode`, `ErrSlot`
-  * `PathAt`, `SibAt`, `Chk'`, `Chk`, `Coll`, `Ret`
+  * `Fr`, `Hp`, `Tr`, `Ph`, `Fx`, `Ck`, `Loop`, `NodeR`, `Post`, `errCode`, `ErrAt`, `ErrSlot`
+  * `PathAt`, `SibAt`, `Chk'`, `Chk`, `Coll`, `RetS`, `Ret`
 
   ## Main results
 
-  * `merkleC_iff`, `offsets`, `debruijn_table`
+  * `merkleC_iff`, `offsets`, `debruijn_table`, `errSlot_of_errAt`, `errSlot_of_some`
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Contracts.Merkle
@@ -280,9 +291,10 @@ def Fx (X : Ctx) (M : MachineState) : Prop :=
 def Ck (X : Ctx) (k : Nat) : Prop :=
   X.t.checked = true ∧ k < X.n ∧ (X.paths.take k).all (·.root == X.root) = true
 
-/-- **What the checking loop's cuts share**. -/
+/-- **What the checking loop's cuts share**, the root at `M` among them (`memcmp` reads it in part 4; `Pre` leaves
+it free to overlap the slot, which `FrameW` does not keep). -/
 def Loop (X : Ctx) (k : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
-  Fr X r M ∧ Hp X M ∧ Tr X M ∧ Ph X ∧ Fx X M ∧ Ck X k
+  Fr X r M ∧ Hp X M ∧ Tr X M ∧ Ph X ∧ Fx X M ∧ Ck X k ∧ DigestAtH M (X.regs .x12) X.root
 
 /-- **The node `d` in `s10`, `s11`, `s0`, `s2`**: its four little-endian doublewords (`Digest::words`). -/
 def NodeR (r : Reg → Word) (d : List (BitVec 8)) : Prop :=
@@ -315,11 +327,11 @@ def Chk' (X : Ctx) (k : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
 def Chk (X : Ctx) (k : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
   Loop X k r M ∧ r .x18 = X.path k ∧ DigestAtH M (X.at_ 0x30) (X.P k).root
 
-/-- **The phase accepted** (label 348): the slot at `0x8`, the paths' buffer in `s2`, their number in `a5`; the
-Model's `Ok` with the leaves and `t1`. -/
+/-- **The phase accepted** (label 348): the slot at `0x8`, the paths' buffer in `s2`, their number in `a5`, the
+queries' count (`merkleP`, `merkleD` take `|qs|`); the Model's `Ok` with the leaves and `t1`. -/
 def Coll (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
   Fr X r M ∧ Hp X M ∧ Tr X M ∧ M.getMem (X.at_ 0x8) = X.regs .x10 ∧ r .x18 = X.pp ∧
-    r .x15 = BitVec.ofNat 64 X.n ∧
+    r .x15 = BitVec.ofNat 64 X.n ∧ X.n = X.qs.length ∧
     (Model.TM.merkle X.root (X.regs .x13) X.qs X.w).run X.t = some (X.paths.map (·.leaf), X.t1)
 
 /-- **The error the code stores where the Model fails**, in `Model.TM.merkle`'s order of tests: `NotPowerOfTwo`
@@ -333,15 +345,34 @@ def errCode (X : Ctx) : Nat :=
   else if X.paths.map (·.leafIndex) ≠ X.qs then GenF.Layouts.VerifierError.MerkleOpeningPosition.tag
   else GenF.Layouts.VerifierError.MerkleRootMismatch.tag
 
-/-- **The slot's error, exactly** where the Model fails: the niche at `sret + 0`, `errCode` at `sret + 8`
-(`MerkleC`'s `Err` post pins only the niche). -/
-def ErrSlot (X : Ctx) (M : MachineState) : Prop :=
-  (Model.TM.merkle X.root (X.regs .x13) X.qs X.w).run X.t = none →
-    M.getMem (X.regs .x10) = BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.tag ∧
-      M.getMem (X.regs .x10 + 8#64) = BitVec.ofNat 64 (errCode X)
+/-- **One `Err` exit's stores**: the niche at `sret + 0`, the code `c` at `sret + 8` (the exit's literal: `1` at
+label 17, `4` at 81, `5` at 319, `6` at 321, `7` at 313). -/
+def ErrAt (X : Ctx) (c : Nat) (M : MachineState) : Prop :=
+  M.getMem (X.regs .x10) = BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.tag ∧
+    M.getMem (X.regs .x10 + 8#64) = BitVec.ofNat 64 c
 
-/-- **The epilogue** (label 325): the frame, `MerkleC`'s heap post in memory, and on `Err` the exact code. -/
+/-- **The slot's error, exactly** where the Model fails: `ErrAt` at `errCode` (`MerkleC`'s `Err` post pins only the
+niche). -/
+def ErrSlot (X : Ctx) (M : MachineState) : Prop :=
+  (Model.TM.merkle X.root (X.regs .x13) X.qs X.w).run X.t = none → ErrAt X (errCode X) M
+
+/-- **The epilogue's safety half** (label 325): the frame and `MerkleC`'s heap post in memory, all that `exit`
+reads. -/
+def RetS (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
+  Fr X r M ∧ Post X M
+
+/-- **The epilogue** (label 325): `RetS`, and on `Err` the exact code. -/
 def Ret (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
-  Fr X r M ∧ Post X M ∧ ErrSlot X M
+  RetS X r M ∧ ErrSlot X M
+
+/-- An `Err` exit's `ErrSlot` lemma: its stores and the branch's code. -/
+theorem errSlot_of_errAt {X : Ctx} {c : Nat} {M : MachineState} (h : ErrAt X c M) (hc : errCode X = c) :
+    ErrSlot X M :=
+  fun _ => hc ▸ h
+
+/-- An `Ok` exit's `ErrSlot` lemma: the Model succeeds. -/
+theorem errSlot_of_some {X : Ctx} {M : MachineState} {v : List (List Word) × Model.TState}
+    (h : (Model.TM.merkle X.root (X.regs .x13) X.qs X.w).run X.t = some v) : ErrSlot X M :=
+  fun hn => absurd (h.symm.trans hn) (by simp)
 
 end Rv64mc.ProofF.Transcript.Merkle

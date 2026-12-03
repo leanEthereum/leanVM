@@ -12,6 +12,11 @@
 #       --dead MAP        lines `L[,L..] W[,W..] reason`, W a register `xN` or a slot `0xOFF`: dead on purpose
 #       --saved LO:HI     the spill slots, which the cut's frame predicate states
 #       --reg R,..        the register files' names (`R .xN`; default `r`)
+#       --span NAME:N     a structural predicate NAME covers N words from its address (repeatable, adds to SPAN);
+#                         NAME:OFF+N,OFF+N,.. covers N words from each byte offset OFF instead
+#       --span-index NAME:BASE:STRIDE:WORDS:COUNT   NAME at `B + BitVec.ofNat 64 (BASE + STRIDE * k)` (B a base or
+#                         top) covers WORDS words at BASE + STRIDE * j for every j < COUNT, whatever `k` is: the
+#                         records of an indexed window; a cut stating only some indices must say why the rest are dead
 #       --state M,..      the states' names a structural predicate is applied to (default `M`)
 #       --base B,..       slot bases at the current `sp`, as `getMem (B 0xOFF)` or `getMem (B + C#64)` (default
 #                         `X.at_`; B's vbb cuts: `--base 'spOf R0' --reg R,r`, where `spOf R0 = R0 .x2 - 0x5d0`
@@ -28,6 +33,9 @@
 #   --sret f:bytes,.. a call to `f` with `a0 = sp + c` writes `c .. c + bytes` first (the contract's `SlotOut`); the
 #                     same as `--out f:0:bytes`
 #   --noret NAME      calls to NAME have no successor, besides `NORET`'s (repeatable)
+#   --site-args L:x10,x11,..  the call at label L reads only these argument registers (repeatable; over `--arity`)
+#   --ret xN,..       the registers a return reads (default `RET`: `ra`, `sp`, `s0`..`s11`, `a0`, `a1`); drop `a0`, `a1`
+#                     for a function returning through its `sret` slot
 #
 # Calls to `NORET` (the panics, `halt`, `capacityOverflow`, `handleError`; `--noret NAME` adds a callee, repeatable)
 # have no successor. `sp`'s offset from entry is followed along control flow
@@ -58,7 +66,9 @@ import re, sys
 ESC = 96   # bytes from an escaped address within which a slot is marked `*` (a callee may write it)
 NORET = ['halt', 'panicFmt', 'panicBoundsCheck', 'sliceIndexFail', 'panic', 'capacityOverflow',
          'handleError']  # calls with no successor (`--noret` adds more)
-SPAN = {'DigestAtH': 4, 'EVecAtH': 3, 'EAtH': 2, 'KeccakClaimAtH': 11, 'OptVecAt': 3, 'VecAt': 3}  # words at `X.at_ off`
+# words a structural predicate at `X.at_ off` covers (`--span` adds)
+SPAN = {'DigestAtH': 4, 'EVecAtH': 3, 'EAtH': 2, 'KeccakClaimAtH': 11, 'OptVecAt': 3, 'VecAt': 3}
+SPAN_INDEX = {}  # NAME: (base, stride, words, count), from `--span-index`
 
 CALLER = ['x1', 'x5', 'x6', 'x7'] + ['x%d' % k for k in range(10, 18)] + ['x%d' % k for k in range(28, 32)]
 ARGS = ['x%d' % k for k in range(10, 18)]
@@ -365,7 +375,7 @@ def analyse(ins, lab, opts=None):
                 r |= regs_of(x[1])
             elif x[0] == 'call':
                 r -= set(CALLER)
-                use = set(ARGS[:opts['arity'].get(callee(x), 8)])
+                use = opts['site_args'].get(lab_of(ins, k), set(ARGS[:opts['arity'].get(callee(x), 8)]))
                 r |= (use & W[k] if W else use) | regs_of(x[1].split('Target.')[1])
                 rd, wr = call_slots(lab_of(ins, k), x, env[k], opts, delta[k])
                 s = {(o, w) for o, w in s if not any(c <= o and o + w <= c + 8 for c, _ in wr)} | rd
@@ -399,15 +409,15 @@ def frame_addr(e, k, delta, env, opts):
     return ('fpx', {(o, 8) for o in range(a[1], a[1] + opts['index'][a[1] - delta[k]], 8)})
 
 
-OPTS = {'out': {}, 'arg': {}, 'index': {}, 'obj': {}, 'arity': {}, 'decided': {}, 'frame': False,
+OPTS = {'out': {}, 'arg': {}, 'index': {}, 'obj': {}, 'arity': {}, 'decided': {}, 'site_args': {}, 'frame': False,
         'exact_args': False}
 
 
 def lean_defs(path):
     out, cur = {}, None
     for line in open(path):
-        m = re.match(r"(?:def|abbrev) ([\w']+)", line)
-        if m or re.match(r'(?:theorem|lemma|structure|namespace|end |/-)', line):
+        m = re.match(r"(?:def|abbrev|structure) ([\w']+)", line)
+        if m or re.match(r'(?:theorem|lemma|namespace|end |/-)', line):
             cur = m.group(1) if m else None
             if cur:
                 out[cur] = ''
@@ -417,6 +427,12 @@ def lean_defs(path):
 
 
 SPELL = {'reg': ['r'], 'state': ['M'], 'base': ['X.at_'], 'top': []}
+
+
+def _words(pred):
+    """The byte offsets, from its address, of the words structural predicate `pred` covers (SPAN)."""
+    w = SPAN.get(pred, 1)
+    return [8 * k for k in range(w)] if isinstance(w, int) else w
 
 
 def _alt(xs):
@@ -443,14 +459,20 @@ def mentions(name, ds, seen, sp=SPELL):
     at = r'%s (?:\+ )?%s(?:#64)?' % (_alt(sp['base']), num)
     ss = {_signed(x) for x in re.findall(r'getMem \(%s\)' % at, body)}
     for pred, a in re.findall(r'\b(\w+) %s \(%s\)' % (_alt(sp['state']), at), body):
-        ss |= {_signed(a) + 8 * k for k in range(SPAN.get(pred, 1))}
+        ss |= {_signed(a) + o for o in _words(pred)}
     ts = set()
     if sp['top']:
         ts = {_signed(x) for x in re.findall(r'getMem \(%s \+ %s#64\)' % (_alt(sp['top']), num), body)}
-        for pred, a in re.findall(r'\b(\w+) %s \(%s \+ %s#64\)' % (_alt(sp['state']), _alt(sp['top']), num),
+        for pred, a in re.findall(r'\b(\w+) %s \(%s(?: \+ %s#64)?\)' % (_alt(sp['state']), _alt(sp['top']), num),
                                   body):
-            ts |= {_signed(a) + 8 * k for k in range(SPAN.get(pred, 1))}
-    for ident in set(re.findall(r"\b([A-Z][\w']*)", body)) - {name}:
+            ts |= {_signed(a or '0') + o for o in _words(pred)}
+    for pred, t, b, st in re.findall(r'\b(\w+) %s \((%s) \+ BitVec\.ofNat 64 \(%s \+ %s \* \w+\)\)'
+                                     % (_alt(sp['state']), _alt(sp['base'] + sp['top']), num, num), body):
+        si = SPAN_INDEX.get(pred)
+        if si and si[:2] == (int(b, 0), int(st, 0)):
+            ws = {si[0] + si[1] * j + 8 * w for j in range(si[3]) for w in range(si[2])}
+            (ts if t in sp['top'] else ss).update(ws)
+    for ident in set(re.findall(r"\b([A-Za-z][\w']*)", body)) - {name}:
         a, b, c = mentions(ident, ds, seen, sp)
         rs |= a
         ss |= b
@@ -486,7 +508,8 @@ def body_of(name, ds, seen=None):
     if name in seen or name not in ds:
         return ''
     seen.add(name)
-    return ds[name] + ''.join(body_of(i, ds, seen) for i in set(re.findall(r"\b([A-Z][\w']*)", ds[name])) - {name})
+    names = set(re.findall(r"\b([A-Za-z][\w']*)", ds[name])) - {name}
+    return ds[name] + ''.join(body_of(i, ds, seen) for i in names)
 
 
 def free_pins(ins, lab, wanted, lean, opts, free):
@@ -646,12 +669,23 @@ def selftest():
         if extra:
             NORET.remove(extra)
     assert 'x9' in run([L(0), call % 'foo', L(1), setr(10, reg(9)), L(2), 'LinstrR.Lret'])(0)[0]
+    ds = {'C': 'r .x10 = 1 ∧ LayoutsAt M (spOf R0) ∧ RecordAt M (spOf R0 + BitVec.ofNat 64 (0x3d0 + 80 * k)) ∧ q',
+          'q': 'BusLayoutAtH M (spOf R0 + 0x10#64)'}
+    old = dict(SPAN), dict(SPAN_INDEX)
+    SPAN.update(LayoutsAt=[0x218 + 8 * k for k in range(7)], BusLayoutAtH=7)
+    SPAN_INDEX['RecordAt'] = (0x3d0, 80, 10, 3)
+    rs, ss, ts = mentions('C', ds, set(), dict(SPELL, top=['spOf R0']))
+    assert rs == {'x10'} and ss == set(), (rs, ss)
+    assert ts == {0x218 + 8 * k for k in range(7)} | {0x10 + 8 * k for k in range(7)} | {
+        0x3d0 + 8 * k for k in range(30)}, sorted(ts)
+    SPAN.clear(), SPAN.update(old[0]), SPAN_INDEX.clear(), SPAN_INDEX.update(old[1])
+    assert mentions('C', {'C': "Chk' M ∧ r .x9 = 0", "Chk'": 'r .x10 = 0'}, set())[0] == {'x9', 'x10'}
     print('selftest: ok')
 
 
 def main():
     args, list_calls = sys.argv[1:], False
-    opts = {'out': {}, 'arg': {}, 'index': {}, 'obj': {}, 'arity': {}, 'decided': {}}
+    opts = {'out': {}, 'arg': {}, 'index': {}, 'obj': {}, 'arity': {}, 'decided': {}, 'site_args': {}}
     lean, dead, saved, rest, free = None, {}, set(), [], None
     while args:
         a = args.pop(0)
@@ -671,6 +705,18 @@ def main():
         elif a == '--arity':
             name, kk = args.pop(0).split(':')
             opts['arity'][name] = int(kk)
+        elif a == '--span':
+            name, v = args.pop(0).split(':')
+            SPAN[name] = int(v, 0) if '+' not in v else [
+                int(o, 0) + 8 * k for o, n in (p.split('+') for p in v.split(',')) for k in range(int(n, 0))]
+        elif a == '--span-index':
+            name, *v = args.pop(0).split(':')
+            SPAN_INDEX[name] = tuple(int(x, 0) for x in v)
+        elif a == '--ret':
+            RET[:] = args.pop(0).split(',')
+        elif a == '--site-args':
+            l, rs = args.pop(0).split(':')
+            opts['site_args'][int(l)] = set(rs.split(',')) - {''}
         elif a in ('--index', '--obj'):
             c, b = args.pop(0).split(':')
             opts[a[2:]][int(c, 0)] = int(b, 0)

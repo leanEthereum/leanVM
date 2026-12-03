@@ -1,6 +1,6 @@
 # Map of `Transcript::merkle` (`Rv64mc.GenF.Verifier.Transcript.Transcript.Merkle`, 376 instructions)
 
-Contract `MerkleC` (`ProofF/Shared/Contracts/Merkle.lean`, `ContractXTH`, frozen and fuzzed in T2): `sret` in `a0` (24 bytes, `ResultVecE`), the transcript in `a1`, `&root` in `a2`, `block_length` in `a3`, the queries' pointer and length in `a4`, `a5`, `leaf_words` in `a6`; `Ok` a new `Vec<&[K]>` of the phase's leaves (each slice the leaf `Vec`'s pointer and length, borrowed from a proof block), or `Err`; peak `merkleP`, drift `merkleD`, `Fail = False`. Model: `Model.TM.merkle`, `MerklePathRust.ofOpening`, `.root`, `rootStep`, `hashLeafRust`, `hashPairRust`. The template's entry is `0x80010aa4` in `out/genF.elf`; label `N` is the instruction at `0x80010aa4 + 4 N` (the executor's state at program counter `2 N`). Read off `llvm-objdump` of `out/genF.elf` and `crates/verifier/src/transcript.rs:184-213`; checked against the template and the image, and run, by the cut predicates' fuzz (section "Corrections after the cuts' freeze"). Frame `0x180` bytes: twelve saves (`ra`, `s0` to `s11`) at `sp + 0x118 .. 0x178`.
+Contract `MerkleC` (`ProofF/Shared/Contracts/Merkle.lean`, `ContractXTH`, frozen and fuzzed in T2): `sret` in `a0` (24 bytes, `ResultVecE`), the transcript in `a1`, `&root` in `a2`, `block_length` in `a3`, the queries' pointer and length in `a4`, `a5`, `leaf_words` in `a6`; `Ok` a new `Vec<&[K]>` of the phase's leaves (each slice the leaf `Vec`'s pointer and length, borrowed from a proof block), or `Err`; peak `merkleP`, drift `merkleD`, `Fail = False`. Model: `Model.TM.merkle`, `MerklePathRust.ofOpening`, `.root`, `rootStep`, `hashLeafRust`, `hashPairRust`. The template's entry is `0x80010aa4` in `out/genF.elf`; label `N` is the instruction at `0x80010aa4 + 4 N` (the executor's state at program counter `2 N`). Read off `llvm-objdump` of `out/genF.elf` and `crates/verifier/src/transcript.rs:184-213`; checked against the template and the image, and run, by the cut predicates' fuzz (section "Corrections after the cuts' freeze"). Frame `0x180` bytes: thirteen saves (`ra`, `s0` to `s11`) at `sp + 0x118 .. 0x178`.
 
 `MerklePath` is 56 bytes (`0x38`): the leaf's `Vec<K>` at `0` (`ptr` at `0x8`, `len` at `0x10`), the siblings' `Vec<Digest>` at `0x18` (`ptr` at `0x20`, `len` at `0x28`), `leaf_index` at `0x30`. A phase is a `Vec<MerklePath>` (24 bytes) in `proof.merkle_openings` (`proof + 0x20` the pointer, `+ 0x28` the length; the proof pointer at `transcript + 0x148`, the opening offset at `transcript + 0x158`, `checked` the byte at `transcript + 0x160`).
 
@@ -21,7 +21,7 @@ Contract `MerkleC` (`ProofF/Shared/Contracts/Merkle.lean`, `ContractXTH`, frozen
 
 | labels | what | calls | notes |
 | --- | --- | --- | --- |
-| 0 to 13 | prologue, twelve saves | none | |
+| 0 to 13 | prologue, thirteen saves | none | |
 | 14 to 18 | `log2_strict`: `a3 & (a3 - 1) ≠ 0` goes to the `Err` with code `1` (322) | none | `a3 ≠ 0` from `Pre` |
 | 19 to 34 | the phase: `opening_offset ≥ len` to code `4` (81, 82); `t4 = openings + 24 off`, `s2 = paths`, `t0 = |paths|`, `off + 1` stored (33), `a7 = 56 |paths|` | none | the offset is stored before every later `Err` |
 | 35 to 47 | `height = ctz(a3)` by a de Bruijn table (one static word at 37, a byte table at 43 to 45) | none | two `env.data` facts for the image theorem, as `EPow`'s |
@@ -56,13 +56,13 @@ Calls (each call's label; the label before it sets `ra`), in template order: `me
 
 ## Cut predicates (frozen, fuzzed with `capture.py --cut mk-*` and `wt3_merkle.py`)
 
-`Defs.lean`'s module docstring has them and the dead-on-purpose list; in short: `Fr` (the entry's `Pre`, `sp`, the twelve saves and `ra`, `FrameW` of the contract's `HeapW`, `Static`, the code), `Hp` (the entry's blocks in use, the top at most `τ`), `Tr` (the transcript at `t1`, the opening offset advanced, its proof where it was), `Ph` (the Model's first four tests), `Fx` (`0x0`, `0x8`, `0x10`, `0x18`, `0x28`), `Ck k` (checked, `k < n`, the first `k` roots matched).
+`Defs.lean`'s module docstring has them and the dead-on-purpose list; in short: `Fr` (the entry's `Pre`, `sp`, the thirteen saves (`ra`, `s0` to `s11`), `FrameW` of the contract's `HeapW`, `Static`, the code), `Hp` (the entry's blocks in use, the top at most `τ`), `Tr` (the transcript at `t1`, the opening offset advanced, its proof where it was), `Ph` (the Model's first four tests), `Fx` (`0x0`, `0x8`, `0x10`, `0x18`, `0x28`), `Ck k` (checked, `k < n`, the first `k` roots matched); `Loop` is all of these and the root at `a2` in the cut's memory.
 
-- `PathAt k` (98): `Fr`, `Hp`, `Tr`, `Ph`, `Fx`, `Ck k`; `s2` path `k`.
+- `PathAt k` (98): `Loop` (`Fr`, `Hp`, `Tr`, `Ph`, `Fx`, `Ck k`, the root); `s2` path `k`.
 - `SibAt k j` (174): as `PathAt` but `0x20` path `k` for `s2`; `s5 = j < height`, `s6`, `s8` the sibling and the siblings' end, `s7` the position; the node `climbTo (P k) j` in `s10, s11, s0, s2` (`Digest::words`).
 - `Chk' k` (83): `0x20` path `k`, the node `(P k).root` in registers. `Chk k` (306): `s2` path `k`, `(P k).root` at `0x30`.
-- `Coll` (348 only): `Fr`, `Hp`, `Tr`, `0x8` the slot, `s2` the paths, `a5` their number, the Model's `Ok` with the leaves and `t1`.
-- `Ret` (325): `Fr`, `MerkleC`'s heap post, and where the Model fails the niche at `sret` and the exact code at `sret + 8` (`errCode`).
+- `Coll` (348 only): `Fr`, `Hp`, `Tr`, `0x8` the slot, `s2` the paths, `a5` their number, `n = |qs|`, the Model's `Ok` with the leaves and `t1`.
+- `Ret` (325): `RetS` (`Fr`, `MerkleC`'s heap post) and `ErrSlot` (where the Model fails, `ErrAt` at `errCode`: the niche at `sret` and the exact code at `sret + 8`). An `Err` exit's part proves `RetS` and `ErrAt X c M` with its literal code, and `ErrSlot` in a lemma of its own (`errSlot_of_errAt` from `errCode X = c`); an `Ok` exit's by `errSlot_of_some` (rule 18).
 
 ## Lemmas the parts need (search before writing)
 
@@ -86,3 +86,4 @@ Calls (each call's label; the label before it sets `ra`), in template order: `me
 - The heap at the loop's cuts is `hi ≤ τ`, not `τ` plus the leaf's charge: with the looser top, the result's buffer could end above `τ + merkleD`, past the contract's drift (the leaf's free restores the hole list).
 - The position loop's test at 60 (`a3 = 0`, the queries exhausted, to code `6`) never fires: 55 has made the counts equal.
 - Height is computed (36 to 45) only for a nonempty phase; for no path `a3` keeps `block_length`, unread.
+- Round 2 (`review-wt4-merkle-cuts.md`): `Loop` restates the root at `a2` in the cut's memory (B1: `Pre` lets the root overlap the slot, which `FrameW` does not keep, and part 4's `memcmp` reads it); `Coll` states `n = |qs|` (m2); `Ret` is `RetS ∧ ErrSlot` with `ErrAt` (m4); thirteen saves, not twelve (m5).
