@@ -209,6 +209,61 @@ theorem oqIter1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
       · rw [(eCh hf).2]; exact inR _ (H.rc hf 1 (by omega))
     · simp [hca, stmtLoad?] at hq
 
+/-- **A loop of `opening_queries`, placed, with its pops**, from its iterations: entered at `g^0`,
+its frames at `fp` and its last call's tail frame after them, a loop whose iteration `j` pops `it j`
+before its tail's pops (`oqIter1_relAtInP`, `oqIter0_relAtInP`) pops its iterations' entries in
+order. -/
+theorem oqLoop_relAtInP_of_iter (fs : FnId → ℕ) (cert : FnId → V → ℕ) {loop : FnId} {rd : Reader}
+    {R : ℕ → Prop} {fp N : ℕ} (hN : N < ordG) (hN0 : 0 < N) {rest : List E} (it : ℕ → List Pop)
+    (hit : ∀ {fp c Bt m : ℕ} {kn : List Pop}, ∀ j < N, IsInK (gen ^ j * gen + gen ^ N) →
+      (if gen ^ j * gen + gen ^ N ≠ 0 then
+        RelAtInCP coreProgram fs cert rd R (fun _ => False) (fp + fs loop) c Bt m loop
+          (gen ^ j * gen :: gen ^ N :: rest) [] kn
+      else Bt = fs (tailKey loop) ∧ m = 0 ∧ kn = []) →
+      RelAtInCP coreProgram fs cert rd R (fun _ => False) fp c (fs loop + Bt) m loop
+        (gen ^ j :: gen ^ N :: rest) [] (it j ++ kn)) :
+    RelAtInP coreProgram fs cert rd R (fun _ => False) fp (N * fs loop + fs (tailKey loop)) loop
+      (gen ^ 0 :: gen ^ N :: rest) [] ((List.range N).flatMap it) := by
+  set B := N * fs loop + fs (tailKey loop) with hB
+  suffices h : ∀ n j, j + n + 1 = N → RelAtInCP coreProgram fs cert rd R (fun _ => False)
+      (fp + j * fs loop) (fp + B) ((N - j) * fs loop + fs (tailKey loop)) 0 loop
+      (gen ^ j :: gen ^ N :: rest) [] ((List.range' j (n + 1)).flatMap it) by
+    have := h (N - 1) 0 (by omega)
+    simp only [Nat.zero_mul, Nat.add_zero, Nat.sub_zero, show N - 1 + 1 = N by omega,
+      ← List.range_eq_range'] at this
+    exact this.relAtInP
+  intro n
+  induction n with
+  | zero =>
+    intro j hj
+    obtain ⟨hK, hne⟩ := gen_pow_guard (j := j) hN (by omega)
+    have := hit (fp := fp + j * fs loop) (c := fp + B) (Bt := fs (tailKey loop)) (m := 0) (kn := [])
+      j (by omega) hK
+      (by
+        split
+        · next h => exact absurd (hne.mp h) (by omega)
+        · exact ⟨rfl, rfl, rfl⟩)
+    rw [show (N - j) * fs loop + fs (tailKey loop) = fs loop + fs (tailKey loop) by
+        rw [show N - j = 1 by omega, Nat.one_mul],
+      show (List.range' j (0 + 1)).flatMap it = it j ++ [] by simp]
+    exact this
+  | succ n ih =>
+    intro j hj
+    obtain ⟨hK, hne⟩ := gen_pow_guard (j := j) hN (by omega)
+    have ht := ih (j + 1) (by omega)
+    rw [show fp + (j + 1) * fs loop = fp + j * fs loop + fs loop by ring, pow_succ] at ht
+    have := hit (fp := fp + j * fs loop) (c := fp + B)
+      (Bt := (N - (j + 1)) * fs loop + fs (tailKey loop)) (m := 0) j (by omega) hK
+      (by
+        split
+        · exact ht
+        · next h => exact absurd (hne.mpr (by omega)) h)
+    rw [show (N - j) * fs loop + fs (tailKey loop) =
+        fs loop + ((N - (j + 1)) * fs loop + fs (tailKey loop)) by
+        rw [show N - j = N - (j + 1) + 1 by omega]; ring,
+      List.range'_succ, List.flatMap_cons]
+    exact this
+
 /-- **The level-0 loop, placed, with its pops**: entered at `g^0`, its frames at `fp` and its last
 call's tail frame after them, it pops its iterations' entries in order. -/
 theorem oqLoop1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
@@ -222,49 +277,9 @@ theorem oqLoop1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
       (w1 j) (w2 j) (bp1 j) (bp2 j) (v j)) (hN0 : 0 < N) :
     RelAtInP coreProgram fs cert rd R (fun _ => False) fp (N * fs loop + fs (tailKey loop)) loop
       [gen ^ 0, gen ^ N, positions, qptrs, cap, flags, coefs, hsp, ch, mu] []
-      ((List.range N).flatMap fun j => oqQE s (w1 j) ++ oqQE s (w2 j)) := by
-  set it : ℕ → List Pop := fun j => oqQE s (w1 j) ++ oqQE s (w2 j) with hit'
-  set B := N * fs loop + fs (tailKey loop) with hB
-  suffices h : ∀ n j, j + n + 1 = N → RelAtInCP coreProgram fs cert rd R (fun _ => False)
-      (fp + j * fs loop) (fp + B) ((N - j) * fs loop + fs (tailKey loop)) 0 loop
-      [gen ^ j, gen ^ N, positions, qptrs, cap, flags, coefs, hsp, ch, mu]
-      [] ((List.range' j (n + 1)).flatMap it) by
-    have := h (N - 1) 0 (by omega)
-    simp only [Nat.zero_mul, Nat.add_zero, Nat.sub_zero, show N - 1 + 1 = N by omega,
-      ← List.range_eq_range'] at this
-    exact this.relAtInP
-  intro n
-  induction n with
-  | zero =>
-    intro j hj
-    obtain ⟨hK, hne⟩ := gen_pow_guard (j := j) hN (by omega)
-    have := oqIter1_relAtInP (fp := fp + j * fs loop) (c := fp + B) (Bt := fs (tailKey loop))
-      (m := 0) (kn := []) hP fs cert hs hfin hfl hpl hbl hlp (hit j (by omega)) hK
-      (by
-        split
-        · next h => exact absurd (hne.mp h) (by omega)
-        · exact ⟨rfl, rfl, rfl⟩)
-    rw [show (N - j) * fs loop + fs (tailKey loop) = fs loop + fs (tailKey loop) by
-        rw [show N - j = 1 by omega, Nat.one_mul],
-      show (List.range' j (0 + 1)).flatMap it = oqQE s (w1 j) ++ oqQE s (w2 j) ++ [] by simp [hit']]
-    exact this
-  | succ n ih =>
-    intro j hj
-    obtain ⟨hK, hne⟩ := gen_pow_guard (j := j) hN (by omega)
-    have ht := ih (j + 1) (by omega)
-    rw [show fp + (j + 1) * fs loop = fp + j * fs loop + fs loop by ring, pow_succ] at ht
-    have := oqIter1_relAtInP (fp := fp + j * fs loop) (c := fp + B)
-      (Bt := (N - (j + 1)) * fs loop + fs (tailKey loop)) (m := 0) hP fs cert hs hfin hfl hpl hbl hlp
-      (hit j (by omega)) hK
-      (by
-        split
-        · exact ht
-        · next h => exact absurd (hne.mpr (by omega)) h)
-    rw [show (N - j) * fs loop + fs (tailKey loop) =
-        fs loop + ((N - (j + 1)) * fs loop + fs (tailKey loop)) by
-        rw [show N - j = N - (j + 1) + 1 by omega]; ring,
-      List.range'_succ, List.flatMap_cons]
-    exact this
+      ((List.range N).flatMap fun j => oqQE s (w1 j) ++ oqQE s (w2 j)) :=
+  oqLoop_relAtInP_of_iter fs cert hN hN0 (fun j => oqQE s (w1 j) ++ oqQE s (w2 j)) fun j hj hK htail ↦
+    oqIter1_relAtInP hP fs cert hs hfin hfl hpl hbl hlp (hit j hj) hK htail
 
 end
 end LeanVM.Guest.B1
