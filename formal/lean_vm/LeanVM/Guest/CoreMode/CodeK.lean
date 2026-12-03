@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.LoopWin
 public import LeanVM.Guest.CoreMode.FrameK
+public import LeanVM.Guest.CoreMode.GhostK
 
 /-!
 # The code's passes, one walk
@@ -171,10 +172,10 @@ noncomputable def pendJ (Cf : CFun) (E : Mode.Env) (ml : List (ℕ × ℕ)) (dl 
   Option.casesOn (motive := fun _ ↦ Bool) p true fun q ↦ Prod.casesOn (motive := fun _ ↦ Bool) q fun o1 r ↦
     Prod.casesOn (motive := fun _ ↦ Bool) r fun o2 o3 ↦ jtdJ Cf E ml dl o1 o2 o3 oc od of
 
-/-- `insOk` at a `JUMP`. -/
+/-- `insOk` at a `JUMP`, a call's callee checked over the body's index (`jumpCallOkK`). -/
 noncomputable def jumpK (Cf : CFun) (E : Mode.Env) (ml : List (ℕ × ℕ)) (dl : List (V × ℕ × List ℕ × List ℕ))
     (jc : Bool) (i : ℕ) (p : Pend) (oc od of : ℕ) : Bool :=
-  FK.andK (pendJ Cf E ml dl p oc od of) (FK.andK (tgtJ Cf ml i od of) (FK.orK (!jc) (jumpCallOk Cf (.jump oc od of))))
+  FK.andK (pendJ Cf E ml dl p oc od of) (FK.andK (tgtJ Cf ml i od of) (FK.orK (!jc) (jumpCallOkK Cf (.jump oc od of))))
 
 /-- `k` at `pendOf`'s read of a `DEREF`, its test `J` evaluated here. -/
 def derefK (J : ℕ → ℕ → ℕ → Bool) (o1 o2 o3 : ℕ) (m : DerefMode) (k : Pend → Bool) : Bool :=
@@ -212,7 +213,7 @@ theorem codeStepK_eq {Cf : CFun} {E : Mode.Env} {ml : List (ℕ × ℕ)} {dl : L
   have hf : ∀ (n : ℕ) (g : ℕ → Bool), FK.natF (Nat.succ n) g = g (n + 1) := fun _ _ ↦ rfl
   cases ins with
   | jump oc od of =>
-    simp only [codeStepK, ha, hf, insOk, pendOf, jumpK, pendJ, FK.orK, Bool.and_assoc]
+    simp only [codeStepK, ha, hf, insOk, pendOf, jumpK, pendJ, FK.orK, Bool.and_assoc, jumpCallOkK_eq]
     rcases p with _ | ⟨o1, o2, o3⟩ <;> cases jc <;> rfl
   | deref o1 o2 o3 m =>
     simp only [codeStepK, ha, hf, hn, insOk]
