@@ -183,12 +183,15 @@ if has_caller go; then
     go_staged_lib=$go_lib
   fi
   (cd "$bindings/go" && go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o "$tmp/go_sphincs.test" .)
-  python3 "$here/capture_live_snapshot.py" \
+  # Go reaches the proved code through `lpq_sphincs_verify`, which calls `sphincs_verify_checked`;
+  # `sphincs_verify_bool` is linked from the archive and has a caller only if the binary holds the
+  # aggregation code, so the checks select the checked wrapper.
+  python3 "$here/capture_live_snapshot.py" --checker-arg=--wrappers --checker-arg=checked \
     --elf "$tmp/go_sphincs.test" --out "$tmp/snap_go.json" --expected 1 \
     -- "$tmp/go_sphincs.test" -test.run '^TestSphincsBitFlipRegionsRejected$'
-  bash "$here/assert-proved-entry.sh" "$tmp/go_sphincs.test" \
+  bash "$here/assert-proved-entry.sh" --wrappers checked "$tmp/go_sphincs.test" \
     -- "$tmp/go_sphincs.test" -test.run '^TestSphincsBitFlipRegionsRejected$'
-  python3 "$here/elf_witness.py" --arch x86_64 \
+  python3 "$here/elf_witness.py" --arch x86_64 --checker-arg=--wrappers --checker-arg=checked \
     --elf "$tmp/go_sphincs.test" --snapshot "$tmp/snap_go.json" \
     --out "$tmp/w_go.lean"
   check_witness_axioms "$tmp/w_go.lean" "$tmp/w_go.log"
