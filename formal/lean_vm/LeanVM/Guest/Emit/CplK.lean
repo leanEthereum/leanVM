@@ -204,12 +204,13 @@ end Checks
 
 /-! ## The hooks -/
 
-/-- The companion, every field evaluated. -/
+/-- The companion with the fields every statement updates by a computation evaluated: the counts, the selectors
+named and the verdict. A statement sets `pend` to a literal, so it is left as it is. -/
 def forceC (c : CS) : CS :=
   CS.casesOn (motive := fun _ ↦ CS) c fun cnt base nm ok ac pend ↦
   C6.casesOn (motive := fun _ ↦ CS) cnt fun a b d e f g ↦
   nseqK a fun a ↦ nseqK b fun b ↦ nseqK d fun d ↦ nseqK e fun e ↦ nseqK f fun f ↦ nseqK g fun g ↦
-  nseqK nm fun nm ↦ bseqK ok fun ok ↦ nseqK pend fun pend ↦ ⟨⟨a, b, d, e, f, g⟩, base, nm, ok, ac, pend⟩
+  nseqK nm fun nm ↦ bseqK ok fun ok ↦ ⟨⟨a, b, d, e, f, g⟩, base, nm, ok, ac, pend⟩
 
 section Hooks
 
