@@ -389,10 +389,49 @@ def constAt (c : Name) (ty : Expr) : MetaM (Option (Expr × Expr)) := do
   let ps := ty.getAppArgs
   return some (mkAppN (.const c us) ps, ← instantiateForall (ci.instantiateTypeLevelParams us) ps)
 
+/-- What a literal's build resolves once rather than at each of its nodes: the types' weak head
+normal forms, the constants `.c` and `c` name, and a constant at a type with its type. A name the
+environment lacks is looked up slowly (among the reserved names), and a type such as `List Core.Stmt`
+recurs at every node. -/
+structure Cache where
+  whnf : Std.HashMap Expr Expr := {}
+  dot : Std.HashMap (Name × Expr) (Option Name) := {}
+  glob : Std.HashMap Name (Option Name) := {}
+  atTy : Std.HashMap (Name × Expr) (Option (Expr × Expr)) := {}
+
+/-- The build's monad: the elaborator's, with the literal's `Cache`. -/
+abbrev B := ReaderT (IO.Ref Cache) TermElabM
+
+/-- `f`'s value at key `k`, computed once per literal. -/
+@[inline] def memo {κ ν : Type} [BEq κ] [Hashable κ] (get : Cache → Std.HashMap κ ν)
+    (put : Cache → Std.HashMap κ ν → Cache) (k : κ) (f : B ν) : B ν := do
+  let r ← readThe (IO.Ref Cache)
+  if let some v := (get (← r.get))[k]? then return v
+  let v ← f
+  r.modify fun c => put c ((get c).insert k v)
+  return v
+
+/-- `whnfR ty`, once per type without metavariables. -/
+def whnfRC (ty : Expr) : B Expr :=
+  if ty.hasMVar then whnfR ty else memo (·.whnf) ({ · with whnf := · }) ty (whnfR ty)
+
+/-- `dotName id ty`, once per name and type without metavariables. -/
+def dotNameC (id : Name) (ty : Expr) : B (Option Name) :=
+  if ty.hasMVar then dotName id ty else memo (·.dot) ({ · with dot := · }) (id, ty) (dotName id ty)
+
+/-- The constant `c` names, once per name. -/
+def globalC (c : Name) : B (Option Name) :=
+  memo (·.glob) ({ · with glob := · }) c
+    (try some <$> realizeGlobalConstNoOverload (mkIdent c) catch _ => pure none)
+
+/-- `constAt c ty`, once per constant and type without metavariables. -/
+def constAtC (c : Name) (ty : Expr) : B (Option (Expr × Expr)) :=
+  if ty.hasMVar then constAt c ty else memo (·.atTy) ({ · with atTy := · }) (c, ty) (constAt c ty)
+
 mutual
 
 /-- `d` built at type `ty`, or its text elaborated as usual where it is not of a form built here. -/
-partial def build (t : Txt) (d : D) (ty : Expr) : TermElabM Expr := do
+partial def build (t : Txt) (d : D) (ty : Expr) : B Expr := do
   match ← tryBuild t d ty with
   | some e => return e
   | none =>
@@ -402,29 +441,29 @@ partial def build (t : Txt) (d : D) (ty : Expr) : TermElabM Expr := do
     | .error e => throwError "data%: {e}"
 
 /-- `d` built at type `ty`, if it is of a form built here. -/
-partial def tryBuild (t : Txt) (d : D) (ty : Expr) : TermElabM (Option Expr) := do
+partial def tryBuild (t : Txt) (d : D) (ty : Expr) : B (Option Expr) := do
   match d with
   | .nat _ _ n raw =>
-    return if (← whnfR ty).isConstOf ``Nat then some (if raw then mkRawNatLit n else mkNatLit n) else none
-  | .str _ _ s => return if (← whnfR ty).isConstOf ``String then some (mkStrLit s) else none
-  | .list _ _ xs tl => listOf t xs tl (← whnfR ty)
-  | .tuple _ _ xs => tupleOf t xs.toList (← whnfR ty)
+    return if (← whnfRC ty).isConstOf ``Nat then some (if raw then mkRawNatLit n else mkNatLit n) else none
+  | .str _ _ s => return if (← whnfRC ty).isConstOf ``String then some (mkStrLit s) else none
+  | .list _ _ xs tl => listOf t xs tl (← whnfRC ty)
+  | .tuple _ _ xs => tupleOf t xs.toList (← whnfRC ty)
   | .anon _ _ xs =>
-    let ty ← whnfR ty
+    let ty ← whnfRC ty
     let .const I _ := ty.getAppFn | return none
     let some (.inductInfo v) := (← getEnv).find? I | return none
     let [c] := v.ctors | return none
     appConst t c xs ty
   | .app _ _ true c args =>
-    let some c ← dotName c ty | return none
+    let some c ← dotNameC c ty | return none
     appConst t c args ty
   | .app _ _ false c args =>
-    let some c ← (try some <$> realizeGlobalConstNoOverload (mkIdent c) catch _ => pure none) | return none
+    let some c ← globalC c | return none
     appConst t c args ty
   | .src .. => return none
 
 /-- The list of the elements `xs` followed by the list `tl` (`[]` if absent) at type `ty`. -/
-partial def listOf (t : Txt) (xs : Array D) (tl : Option D) (ty : Expr) : TermElabM (Option Expr) := do
+partial def listOf (t : Txt) (xs : Array D) (tl : Option D) (ty : Expr) : B (Option Expr) := do
   let .app (.const ``List us) α := ty | return none
   let mut l ← match tl with
     | some tl => build t tl ty
@@ -434,22 +473,22 @@ partial def listOf (t : Txt) (xs : Array D) (tl : Option D) (ty : Expr) : TermEl
   return some l
 
 /-- The tuple `(x₀, x₁, …)` at type `ty`, a product `α × β` with `(x₁, …)` at `β`. -/
-partial def tupleOf (t : Txt) (xs : List D) (ty : Expr) : TermElabM (Option Expr) := do
+partial def tupleOf (t : Txt) (xs : List D) (ty : Expr) : B (Option Expr) := do
   match xs with
   | [] => return none
   | [x] => return some (← build t x ty)
   | x :: r =>
     let .app (.app (.const ``Prod us) α) β := ty | return none
-    let some r ← tupleOf t r (← whnfR β) | return none
+    let some r ← tupleOf t r (← whnfRC β) | return none
     return some (mkApp4 (.const ``Prod.mk us) α β (← build t x α) r)
 
 /-- Constant `c` applied to `args` at type `ty` (`constAt`), each argument at its binder's type, the
 binders after the type's parameters exactly the arguments, all explicit (a constructor's fields
 counted before any is built). -/
-partial def appConst (t : Txt) (c : Name) (args : Array D) (ty : Expr) : TermElabM (Option Expr) := do
+partial def appConst (t : Txt) (c : Name) (args : Array D) (ty : Expr) : B (Option Expr) := do
   if let some (.ctorInfo v) := (← getEnv).find? c then
     unless v.numFields == args.size do return none
-  let some (f, fty) ← constAt c ty | return none
+  let some (f, fty) ← constAtC c ty | return none
   let mut e := f
   let mut ft := fty
   for a in args do
@@ -466,7 +505,7 @@ end
   tryPostponeIfNoneOrMVar ty?
   let some ty := ty? | throwError "data%: the expected type is not known"
   let t := stx[1].getAtomVal.toUTF8
-  build t (read t) (← instantiateMVars ty)
+  (build t (read t) (← instantiateMVars ty)).run (← IO.mkRef {})
 
 /-! ## Data definitions -/
 
