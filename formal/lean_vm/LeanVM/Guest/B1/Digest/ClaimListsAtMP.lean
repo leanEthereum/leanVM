@@ -121,7 +121,8 @@ theorem cc_nonemptyMP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ}
       List.mem_cons, List.not_mem_nil, or_false, Bool.false_eq_true, ↓reduceIte] at he <;>
     rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     all_goals first
-      | trivial
+      | rfl
+      | exact True.intro
       | (show IsInK (gen ^ n + word 1 0)
          rw [word_one, ← pow_zero gen]; exact gen_pow_add_isInK _ _)
       | (show IsInK (h + word 2 0); exact (ha rfl).2)
