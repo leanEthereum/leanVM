@@ -30,6 +30,34 @@ open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
 
 @[expose] public section
 
+/-- The index of the value an atom defines, for the atoms that define one; `0` for the others. -/
+def defIdx : Atom → ℕ
+  | .const d _ => d.idx
+  | .add d _ _ => d.idx
+  | .mul d _ _ => d.idx
+  | .copy d _ => d.idx
+  | .load d _ _ => d.idx
+  | _ => 0
+
+/-- The first atom of `l` defining the value of index `k`, on the recursors, which the elaborator
+and the kernel reduce in a step an atom. -/
+noncomputable def defAt (l : List Atom) (k : ℕ) : Option Atom :=
+  List.rec (motive := fun _ ↦ Option Atom) none
+    (fun a _ r ↦ Bool.rec r (some a) (Nat.beq (defIdx a) k)) l
+
+theorem mem_of_defAt : ∀ {l : List Atom} {k : ℕ} {a : Atom}, defAt l k = some a → a ∈ l
+  | [], _, _, h => nomatch h
+  | b :: l, k, a, h => by
+    change Bool.rec (motive := fun _ ↦ Option Atom) (defAt l k) (some b) (Nat.beq (defIdx b) k)
+      = some a at h
+    cases hk : Nat.beq (defIdx b) k
+    · rw [hk] at h
+      exact List.mem_cons_of_mem _ (mem_of_defAt h)
+    · rw [hk] at h
+      have h' : some b = some a := h
+      cases h'
+      exact List.mem_cons_self
+
 set_option maxRecDepth 20000 in
 /-- **`main`'s honest valuation holds** on a memory defined below `M` words, at least `17`, holding
 `main`'s words, its counts below `M`. -/
@@ -61,6 +89,8 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
     rw [← stmtEqb_sound he] at hv
     exact goodS_defs (hG s' hs') _ hv
   have hO : ∀ {j : ℕ}, j ∈ mOrcIdx → σ (.n j) = mOrc m j := fun hj => horc _ hj
+  -- an atom of `mDefAtoms`, found by the value it defines
+  have mD : ∀ {a : Atom}, defAt mDefAtoms (defIdx a) = some a → a ∈ mDefAtoms := mem_of_defAt
   have gM : ∀ (d x y : ℕ), x < d → y < d → Atom.mul (.n d) (.n x) (.n y) ∈ mDefAtoms →
       σ (.n d) = σ (.n x) * σ (.n y) := fun d x y hx hy h => good_mul' hx hy (hD _ h)
   have gA : ∀ (d x y : ℕ), Atom.add (.n d) (.n x) (.n y) ∈ mDefAtoms →
@@ -84,72 +114,72 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
   have v6 : σ (.n (val% «main» "meta[6]")) = gen ^ m.nc := by rw [hO (by decide)]; rfl
   have v7 : σ (.n (val% «main» "meta[7]")) = gen ^ m.nd := by rw [hO (by decide)]; rfl
   have v40 : σ (.n (val% «main» "lx_slots_g")) = gen ^ (m.nlx + m.nxd) := by
-    rw [gM 22 0 1 (by norm_num) (by norm_num) (by decide +kernel), v0, v1, pow_add]
+    rw [gM 22 0 1 (by norm_num) (by norm_num) (mD rfl), v0, v1, pow_add]
   have v41 : σ (.n (val% «main» "lean_sphincs_slots_g")) = gen ^ (m.nls + m.nsd) := by
-    rw [gM 23 3 4 (by norm_num) (by norm_num) (by decide +kernel), v3, v4, pow_add]
+    rw [gM 23 3 4 (by norm_num) (by norm_num) (mD rfl), v3, v4, pow_add]
   have v42 : σ (.n (val% «main» "n_total_g")) = gen ^ m.total := by
-    rw [gM 24 22 23 (by norm_num) (by norm_num) (by decide +kernel), v40, v41, ← pow_add]; rfl
+    rw [gM 24 22 23 (by norm_num) (by norm_num) (mD rfl), v40, v41, ← pow_add]; rfl
   have v51 : σ (.n (val% «main» "lx_table_size")) = gen ^ (4 * (m.nlx + m.nxd)) := by
-    rw [gM 29 28 28 (by norm_num) (by norm_num) (by decide +kernel),
-      gM 28 22 22 (by norm_num) (by norm_num) (by decide +kernel), v40, ← pow_add, ← pow_add]
+    rw [gM 29 28 28 (by norm_num) (by norm_num) (mD rfl),
+      gM 28 22 22 (by norm_num) (by norm_num) (mD rfl), v40, ← pow_add, ← pow_add]
     exact congrArg (HPow.hPow gen) (by ring)
   have v54 : σ (.n (val% «main» "lean_sphincs_table_size")) = gen ^ (4 * (m.nls + m.nsd)) := by
-    rw [gM 31 30 30 (by norm_num) (by norm_num) (by decide +kernel),
-      gM 30 23 23 (by norm_num) (by norm_num) (by decide +kernel), v41, ← pow_add, ← pow_add]
+    rw [gM 31 30 30 (by norm_num) (by norm_num) (mD rfl),
+      gM 30 23 23 (by norm_num) (by norm_num) (mD rfl), v41, ← pow_add, ← pow_add]
     exact congrArg (HPow.hPow gen) (by ring)
   have v67 : σ (.n (val% «main» "sp_cover")) = m.a117 * gen ^ (m.nlx + m.nxd) := by
-    rw [gM 60 59 22 (by norm_num) (by norm_num) (by decide +kernel), v40, hO (by decide)]
+    rw [gM 60 59 22 (by norm_num) (by norm_num) (mD rfl), v40, hO (by decide)]
     simp [mOrc]
   have vDa : σ (.n (val% «main» "da_digests")) = m.aDa := by rw [hO (by decide)]; simp [mOrc]
   have v409 : σ (.n (val% «main» "written")) = m.a409 := by rw [hO (by decide)]; simp [mOrc]
   have vpick : σ (.n (val% «main» "da_pick")) = gen ^ m.pick := by rw [hO (by decide)]; simp [mOrc]
   have v384 : σ (.n (val% «main» "da_digests_size")) = gen ^ (2 * (m.nc + 1)) := by
-    rw [gM 34 33 33 (by norm_num) (by norm_num) (by decide +kernel),
-      gM 33 6 32 (by norm_num) (by norm_num) (by decide +kernel), v6,
-      two 32 (by decide +kernel), ← pow_succ, ← pow_add]
+    rw [gM 34 33 33 (by norm_num) (by norm_num) (mD rfl),
+      gM 33 6 32 (by norm_num) (by norm_num) (mD rfl), v6,
+      two 32 (mD rfl), ← pow_succ, ← pow_add]
     exact congrArg (HPow.hPow gen) (by ring)
   have v387 : σ (.n (val% «main» "own_da")) = m.aDa * gen ^ (2 * m.nc) := by
-    rw [gM 377 375 376 (by norm_num) (by norm_num) (by decide +kernel),
-      gM 376 6 6 (by norm_num) (by norm_num) (by decide +kernel), vDa, v6, ← pow_add, two_mul]
+    rw [gM 377 375 376 (by norm_num) (by norm_num) (mD rfl),
+      gM 376 6 6 (by norm_num) (by norm_num) (mD rfl), vDa, v6, ← pow_add, two_mul]
   have v389 : σ (.n (val% «main» "s50#1")) = gen ^ m.nd + gen := by
-    rw [gA 379 7 378 (by decide +kernel), v7, two 378 (by decide +kernel)]
+    rw [gA 379 7 378 (mD rfl), v7, two 378 (mD rfl)]
   have v415 : σ (.n (val% «main» "child_pi_size")) = gen ^ (2 * m.nc) := by
-    rw [gM 35 6 6 (by norm_num) (by norm_num) (by decide +kernel), v6, ← pow_add, two_mul]
+    rw [gM 35 6 6 (by norm_num) (by norm_num) (mD rfl), v6, ← pow_add, two_mul]
   have v421 : σ (.n (val% «main» "child_fresh_size")) = gen ^ (24 * m.nc) := by
-    rw [gM 40 39 39 (by norm_num) (by norm_num) (by decide +kernel),
-      gM 39 38 38 (by norm_num) (by norm_num) (by decide +kernel),
-      gM 38 37 37 (by norm_num) (by norm_num) (by decide +kernel),
-      gM 37 36 6 (by norm_num) (by norm_num) (by decide +kernel),
-      gM 36 6 6 (by norm_num) (by norm_num) (by decide +kernel), v6, ← pow_add, ← pow_add,
+    rw [gM 40 39 39 (by norm_num) (by norm_num) (mD rfl),
+      gM 39 38 38 (by norm_num) (by norm_num) (mD rfl),
+      gM 38 37 37 (by norm_num) (by norm_num) (mD rfl),
+      gM 37 36 6 (by norm_num) (by norm_num) (mD rfl),
+      gM 36 6 6 (by norm_num) (by norm_num) (mD rfl), v6, ← pow_add, ← pow_add,
       ← pow_add, ← pow_add, ← pow_add]
     exact congrArg (HPow.hPow gen) (by ring)
   have v427 : σ (.n (val% «main» "child_carried_size")) = gen ^ (24 * m.nc) := by
-    rw [gM 45 44 44 (by norm_num) (by norm_num) (by decide +kernel),
-      gM 44 43 43 (by norm_num) (by norm_num) (by decide +kernel),
-      gM 43 42 42 (by norm_num) (by norm_num) (by decide +kernel),
-      gM 42 41 6 (by norm_num) (by norm_num) (by decide +kernel),
-      gM 41 6 6 (by norm_num) (by norm_num) (by decide +kernel), v6, ← pow_add, ← pow_add,
+    rw [gM 45 44 44 (by norm_num) (by norm_num) (mD rfl),
+      gM 44 43 43 (by norm_num) (by norm_num) (mD rfl),
+      gM 43 42 42 (by norm_num) (by norm_num) (mD rfl),
+      gM 42 41 6 (by norm_num) (by norm_num) (mD rfl),
+      gM 41 6 6 (by norm_num) (by norm_num) (mD rfl), v6, ← pow_add, ← pow_add,
       ← pow_add, ← pow_add, ← pow_add]
     exact congrArg (HPow.hPow gen) (by ring)
   have v430 : σ (.n (val% «main» "written~1")) = gen ^ (m.nc + 1) := by
-    rw [gM 397 6 396 (by norm_num) (by norm_num) (by decide +kernel), v6,
-      two 396 (by decide +kernel), pow_succ]
+    rw [gM 397 6 396 (by norm_num) (by norm_num) (mD rfl), v6,
+      two 396 (mD rfl), pow_succ]
   have v432 : σ (.n (val% «main» "s55#0")) = gen ^ (m.nrx + m.nrs) := by
-    rw [gM 399 2 5 (by norm_num) (by norm_num) (by decide +kernel), v2, v5, pow_add]
+    rw [gM 399 2 5 (by norm_num) (by norm_num) (mD rfl), v2, v5, pow_add]
   have v436 : σ (.n (val% «main» "s57#0")) = m.a409 * gen ^ m.nc := by
-    rw [gM 403 398 6 (by norm_num) (by norm_num) (by decide +kernel), v409, v6]
+    rw [gM 403 398 6 (by norm_num) (by norm_num) (mD rfl), v409, v6]
   have v445 : σ (.n (val% «main» "s60#3")) = (gen ^ m.pick + gen ^ m.nc) * (gen ^ m.nd + 1) := by
-    rw [gM 412 409 411 (by norm_num) (by norm_num) (by decide +kernel),
-      gA 409 405 6 (by decide +kernel), gA 411 7 410 (by decide +kernel), vpick, v6, v7,
-      one 410 (by decide +kernel)]
+    rw [gM 412 409 411 (by norm_num) (by norm_num) (mD rfl),
+      gA 409 405 6 (mD rfl), gA 411 7 410 (mD rfl), vpick, v6, v7,
+      one 410 (mD rfl)]
   have v448 : σ (.n (val% «main» "da")) = m.aDa * gen ^ (2 * m.pick) := by
-    rw [gM 415 375 414 (by norm_num) (by norm_num) (by decide +kernel),
-      gM 414 405 405 (by norm_num) (by norm_num) (by decide +kernel), vDa, vpick, ← pow_add,
+    rw [gM 415 375 414 (by norm_num) (by norm_num) (mD rfl),
+      gM 414 405 405 (by norm_num) (by norm_num) (mD rfl), vDa, vpick, ← pow_add,
       two_mul]
   have v451 : σ (.n (val% «main» "s63#1")) = gen ^ m.nc + 1 := by
-    rw [gA 418 6 417 (by decide +kernel), v6, one 417 (by decide +kernel)]
-  have v480 : σ (.n (val% «main» "s66#0")) = 1 := one 449 (by decide +kernel)
-  have v484 : σ (.n (val% «main» "s67#0")) = gen := two 451 (by decide +kernel)
+    rw [gA 418 6 417 (mD rfl), v6, one 417 (mD rfl)]
+  have v480 : σ (.n (val% «main» "s66#0")) = 1 := one 449 (mD rfl)
+  have v484 : σ (.n (val% «main» "s67#0")) = gen := two 451 (mD rfl)
   -- the reads
   have rdL : ∀ d p o v, Atom.load (.n d) (.n p) o ∈ mDefAtoms →
       Atom.load (.n d) (.n p) o ∉ mStoresL → LoadHolds rd (σ (.n p)) o v → σ (.n d) = v := by
@@ -158,17 +188,17 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
     · exact absurd (by rw [mStores_eq] at h; exact h) hn
     · rw [h, rdAt_of_load hv]
   have r437 : σ (.n (val% «main» "s57#1")) = gen ^ m.total :=
-    rdL 404 403 0 _ (by decide +kernel) (by simp [mStoresL]) (by rw [v436]; exact hm.wN)
+    rdL 404 403 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v436]; exact hm.wN)
   have r476 : σ (.n (val% «main» "own_0~2")) = (digestHalves m.dap).1 :=
-    rdL 445 415 0 _ (by decide +kernel) (by simp [mStoresL]) (by
+    rdL 445 415 0 _ (mD rfl) (by simp [mStoresL]) (by
       rw [v448]; exact hm.dap 0 (by simp [digestCells]))
   have r477 : σ (.n (val% «main» "own_0~3")) = (digestHalves m.dap).2 :=
-    rdL 446 415 1 _ (by decide +kernel) (by simp [mStoresL]) (by
+    rdL 446 415 1 _ (mD rfl) (by simp [mStoresL]) (by
       rw [v448]; exact hm.dap 1 (by simp [digestCells]))
   have r481 : σ (.n (val% «main» "s66#1")) = (digestHalves m.sdg).1 :=
-    rdL 450 449 0 _ (by decide +kernel) (by simp [mStoresL]) (by rw [v480]; exact hm.h0)
+    rdL 450 449 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v480]; exact hm.h0)
   have r485 : σ (.n (val% «main» "s67#1")) = (digestHalves m.sdg).2 :=
-    rdL 452 451 0 _ (by decide +kernel) (by simp [mStoresL]) (by rw [v484]; exact hm.h1)
+    rdL 452 451 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v484]; exact hm.h1)
   -- the carried tags
   have htags : lxTagsV.map σ = lxTagWords := by
     apply List.ext_getElem (by simp [lxTagsV, lxTagWords, lxTagVals]; decide)
@@ -195,9 +225,9 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
       rw [hk] at hlt
       simp only [rcPairs, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hp
       rcases hp with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> rw [h1, h2] at hg ⊢ <;> rw [h2] at hlt
-      · exact rc_side hl v6 (by rw [gC 14 (word 65536 0) (by decide +kernel), word_g16]) hb.nc
+      · exact rc_side hl v6 (by rw [gC 14 (word 65536 0) (mD rfl), word_g16]) hb.nc
           (by omega) hlt hg
-      · exact rc_side hl v7 (by rw [gC 18 (word 2 0) (by decide +kernel), word_g1]) hb.nd
+      · exact rc_side hl v7 (by rw [gC 18 (word 2 0) (mD rfl), word_g1]) hb.nd
           (by omega) hlt hg
       · exact rc_side hl vpick v6 hb.pick (by have := hb.nc; omega) hlt hg
     | load d p o =>
@@ -252,7 +282,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
       rw [e_add_eq_zero_iff]
       rcases hok with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
       · rw [r437, v42]
-      · rw [v445, gC 413 (word 0 0) (by decide +kernel), word_zero]
+      · rw [v445, gC 413 (word 0 0) (mD rfl), word_zero]
         rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hb.nd with h | h
         · rw [h, pow_zero, show (1 : E) + 1 = 0 from e_add_eq_zero_iff.mpr rfl, mul_zero]
         · rw [hb.pickD h, show gen ^ m.nc + gen ^ m.nc = 0 from e_add_eq_zero_iff.mpr rfl,
@@ -315,7 +345,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
       rcases hi with rfl | rfl | rfl <;> rw [hO (by decide)] <;> simp [mOrc]
     have hRl : [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z")), σ (.n (val% «main» "s50.t.s1#1[1]"))] = m.daR ++ [0] := by
       rw [hR 380 (by simp), hR 381 (by simp), hR 382 (by simp),
-        gC 384 (word 0 0) (by decide +kernel), word_zero]
+        gC 384 (word 0 0) (mD rfl), word_zero]
       match hd : m.daR, hl4 with
       | [a, b, c], _ => rfl
     refine blk (fun s hs => by clear * - hs; simp only [mFlat, List.mem_append]; tauto)
@@ -380,20 +410,20 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
     blk (fun s hs => by clear * - hs; simp only [mFlat, List.mem_append]; tauto)
       (fun _ a ha haS => by have := mem_storesIn sAg ha haS; simp at this)
   have v465 : σ (.n (val% «main» "s63.e.s0#1")) = m.et * word 133823759239872512 0 := by
-    rw [gM 444 46 443 (by norm_num) (by norm_num) (by decide +kernel),
-      gC 443 (word 133823759239872512 0) (by decide +kernel), hO (by decide)]
+    rw [gM 444 46 443 (by norm_num) (by norm_num) (mD rfl),
+      gC 443 (word 133823759239872512 0) (mD rfl), hO (by decide)]
     simp [mOrc]
   exact ⟨mB1 (by intro s hs; clear * - hs; simp only [List.mem_append]; tauto),
     mB1 (by intro s hs; clear * - hs; simp only [List.mem_append]; tauto),
     mB1 (by intro s hs; clear * - hs; simp only [List.mem_append]; tauto),
     hDa, hDaZ, hLeaf, hAgg, horc, v40, v41, v42, v51, v54,
-    gd 54 53 1 _ (by decide +kernel) (by decide +kernel) v1, one 55 (by decide +kernel),
-    gd 57 56 4 _ (by decide +kernel) (by decide +kernel) v4, one 58 (by decide +kernel),
+    gd 54 53 1 _ (mD rfl) (mD rfl) v1, one 55 (mD rfl),
+    gd 57 56 4 _ (mD rfl) (mD rfl) v4, one 58 (mD rfl),
     v67,
-    gd 370 369 2 _ (by decide +kernel) (by decide +kernel) v2, one 371 (by decide +kernel),
-    gd 373 372 5 _ (by decide +kernel) (by decide +kernel) v5, one 374 (by decide +kernel),
+    gd 370 369 2 _ (mD rfl) (mD rfl) v2, one 371 (mD rfl),
+    gd 373 372 5 _ (mD rfl) (mD rfl) v5, one 374 (mD rfl),
     v384, v387, v389, v415, v421, v427, v430, v432,
-    gd 401 400 6 _ (by decide +kernel) (by decide +kernel) v6, one 402 (by decide +kernel),
+    gd 401 400 6 _ (mD rfl) (mD rfl) v6, one 402 (mD rfl),
     v436, v448, v451, v465, r476, r477, v480, v484, htags⟩
 
 end

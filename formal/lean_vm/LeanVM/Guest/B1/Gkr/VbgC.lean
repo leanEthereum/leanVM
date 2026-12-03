@@ -32,9 +32,9 @@ the root-most layer (`rtc_two` at an odd depth, `rtc_four` at an even one, on th
 `rtSh`), the dispatch to `gkr_layers__L{o}` (`gls_complete`, each layer by `glc_lay`), the last
 slot and row, the point's copy (`l8_complete`) and the values' buffer.
 
-The single atoms the proof reads are `vbgAts`, each with its position in the body, checked against
-the body by one kernel check (`vbgAts_ok`); a step names its atom by its position, `g n rfl`, the
-atom found by `atOf`.
+The single atoms the proof reads are `vbgAts` (`Holds`), each with its position in the body, checked
+against the body by one kernel check; a step names its atom by its position, `g n rfl`, the atom
+found by `atOf`.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -88,109 +88,9 @@ def rootS (cap0 : List E) (x0 x1 : E) : Fs := ⟨cap0, [(x0, dsObserve), (x1, ds
 /-- The root's state: the values `[root, root, count]`, no point. -/
 def rootSt (x0 x1 : E) : GkrState := ⟨[x0, x0, x1], []⟩
 
-/-- The atoms `vbg_body_of` reads off the body, by their position in it. -/
-noncomputable def vbgAts : List (ℕ × Atom) :=
-  [(0, .const (.n (val% «verify_bus_gkr» "layers~0")) (word 4 0)),
-   (1, .mul (.n (val% «verify_bus_gkr» "layers~1")) (.n (val% «verify_bus_gkr» "g_bus_mu")) (.n (val% «verify_bus_gkr» "layers~0"))),
-   (2, .mul (.n (val% «verify_bus_gkr» "layers~2")) (.n (val% «verify_bus_gkr» "layers~1")) (.n (val% «verify_bus_gkr» "layers~1"))),
-   (3, .mul (.n (val% «verify_bus_gkr» "layers~3")) (.n (val% «verify_bus_gkr» "layers~2")) (.n (val% «verify_bus_gkr» "layers~2"))),
-   (4, .mul (.n (val% «verify_bus_gkr» "layers~4")) (.n (val% «verify_bus_gkr» "layers~3")) (.n (val% «verify_bus_gkr» "layers~1"))),
-   (5, .mul (.n (val% «verify_bus_gkr» "layers~5")) (.n (val% «verify_bus_gkr» "layers~4")) (.n (val% «verify_bus_gkr» "layers~4"))),
-   (6, .hint (.allocDyn (.n (val% «verify_bus_gkr» "layers")) (.n (val% «verify_bus_gkr» "layers~5")))),
-   (7, .hint (.alloc (.n (val% «verify_bus_gkr» "gkr_sizes")) 66)),
-   (140, .const (.n (val% «verify_bus_gkr» "s3#0")) (word 4294967296 0)),
-   (141, .rangeCheck (.n (val% «verify_bus_gkr» "g_bus_mu")) (.n (val% «verify_bus_gkr» "s3#1")) (.n (val% «verify_bus_gkr» "s3#2")) (.n (val% «verify_bus_gkr» "s3#3")) (.n (val% «verify_bus_gkr» "s3#0"))),
-   (142, .mul (.n (val% «verify_bus_gkr» "rounds~0")) (.n (val% «verify_bus_gkr» "gkr_sizes")) (.n (val% «verify_bus_gkr» "g_bus_mu"))),
-   (143, .load (.n (val% «verify_bus_gkr» "rounds~1")) (.n (val% «verify_bus_gkr» "rounds~0")) 0),
-   (144, .hint (.allocDyn (.n (val% «verify_bus_gkr» "rounds")) (.n (val% «verify_bus_gkr» "rounds~1")))),
-   (145, .mul (.n (val% «verify_bus_gkr» "gkr_pts~0")) (.n (val% «verify_bus_gkr» "gkr_sizes")) (.n (val% «verify_bus_gkr» "g_bus_mu"))),
-   (146, .load (.n (val% «verify_bus_gkr» "gkr_pts~1")) (.n (val% «verify_bus_gkr» "gkr_pts~0")) 33),
-   (147, .hint (.allocDyn (.n (val% «verify_bus_gkr» "gkr_pts")) (.n (val% «verify_bus_gkr» "gkr_pts~1")))),
-   (156, .copy (.n (val% «verify_bus_gkr» "vals[0]")) (.n (val% «verify_bus_gkr» "x@1"))),
-   (157, .copy (.n (val% «verify_bus_gkr» "vals[1]")) (.n (val% «verify_bus_gkr» "x@1"))),
-   (161, .copy (.n (val% «verify_bus_gkr» "vals[2]")) (.n (val% «verify_bus_gkr» "x@2"))),
-   (162, .const (.n (val% «verify_bus_gkr» "s14#0")) (word 0 0)),
-   (163, .add (.n (val% «verify_bus_gkr» "s14#1")) (.n (val% «verify_bus_gkr» "x@2")) (.n (val% «verify_bus_gkr» "s14#0"))),
-   (164, .hint (.inverse (.n (val% «verify_bus_gkr» "s14#1")) (.n (val% «verify_bus_gkr» "s14#2")))),
-   (166, .const (.n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0")) (word 1 0)),
-   (167, .const (.n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0[1]")) (word 0 0)),
-   (168, .const (.n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0[2]")) (word 0 0)),
-   (169, .const (.n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0[3]")) (word 0 0)),
-   (170, .const (.n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0[4]")) (word 0 0)),
-   (171, .keccak ([.n (val% «verify_bus_gkr» "rate[0]@1"), .n (val% «verify_bus_gkr» "rate[1]@1"), .n (val% «verify_bus_gkr» "rate[2]@1"), .n (val% «verify_bus_gkr» "rate[3]@1"), .n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0[1]"), .n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0[2]"), .n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0[3]"), .n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0[4]")] ++ (List.range 5).map fun k ↦ .n ((val% «verify_bus_gkr» "sp[0]") + k)) (lyOuts (val% «verify_bus_gkr» "nxt[0]@1")) false false),
-   (172, .mul (.n (val% «verify_bus_gkr» "claim@1~0")) (.n (val% «verify_bus_gkr» "nxt[0]@1")) (.n (val% «verify_bus_gkr» "vals[2]"))),
-   (173, .add (.n (val% «verify_bus_gkr» "claim@1")) (.n (val% «verify_bus_gkr» "vals[1]")) (.n (val% «verify_bus_gkr» "claim@1~0"))),
-   (174, .mul (.n (val% «verify_bus_gkr» "claim@2~0")) (.n (val% «verify_bus_gkr» "nxt[0]@1")) (.n (val% «verify_bus_gkr» "claim@1"))),
-   (175, .add (.n (val% «verify_bus_gkr» "claim@2")) (.n (val% «verify_bus_gkr» "vals[0]")) (.n (val% «verify_bus_gkr» "claim@2~0"))),
-   (176, .hint (.alloc (.n (val% «verify_bus_gkr» "depth_odd")) 33)),
-   (179, .hint (.alloc (.n (val% «verify_bus_gkr» "four_bounds")) 33)),
-   (180, .hint (.alloc (.n (val% «verify_bus_gkr» "four_rem")) 33)),
-   (377, .mul (.n (val% «verify_bus_gkr» "odd_g~0")) (.n (val% «verify_bus_gkr» "depth_odd")) (.n (val% «verify_bus_gkr» "g_bus_mu"))),
-   (378, .load (.n (val% «verify_bus_gkr» "odd_g")) (.n (val% «verify_bus_gkr» "odd_g~0")) 0),
-   (379, .const (.n (val% «verify_bus_gkr» "start_g~0")) (word 4 0)),
-   (380, .mul (.n (val% «verify_bus_gkr» "start_g~0")) (.n (val% «verify_bus_gkr» "start_g")) (.n (val% «verify_bus_gkr» "odd_g"))),
-   (381, .mul (.n (val% «verify_bus_gkr» "nxt~0")) (.n (val% «verify_bus_gkr» "start_g")) (.n (val% «verify_bus_gkr» "start_g"))),
-   (382, .mul (.n (val% «verify_bus_gkr» "nxt~1")) (.n (val% «verify_bus_gkr» "nxt~0")) (.n (val% «verify_bus_gkr» "nxt~0"))),
-   (383, .mul (.n (val% «verify_bus_gkr» "nxt~2")) (.n (val% «verify_bus_gkr» "nxt~1")) (.n (val% «verify_bus_gkr» "start_g"))),
-   (384, .mul (.n (val% «verify_bus_gkr» "nxt~3")) (.n (val% «verify_bus_gkr» "nxt~2")) (.n (val% «verify_bus_gkr» "nxt~2"))),
-   (385, .mul (.n (val% «verify_bus_gkr» "nxt")) (.n (val% «verify_bus_gkr» "layers")) (.n (val% «verify_bus_gkr» "nxt~3"))),
-   (386, .const (.n (val% «verify_bus_gkr» "s28#0")) (word 1 0)),
-   (387, .add (.n (val% «verify_bus_gkr» "s28#1")) (.n (val% «verify_bus_gkr» "odd_g")) (.n (val% «verify_bus_gkr» "s28#0"))),
-   (389, .mul (.n (val% «verify_bus_gkr» "n_four~0")) (.n (val% «verify_bus_gkr» "four_bounds")) (.n (val% «verify_bus_gkr» "g_bus_mu"))),
-   (390, .load (.n (val% «verify_bus_gkr» "n_four")) (.n (val% «verify_bus_gkr» "n_four~0")) 0),
-   (391, .mul (.n (val% «verify_bus_gkr» "rem_g~0")) (.n (val% «verify_bus_gkr» "four_rem")) (.n (val% «verify_bus_gkr» "g_bus_mu"))),
-   (392, .load (.n (val% «verify_bus_gkr» "rem_g")) (.n (val% «verify_bus_gkr» "rem_g~0")) 0),
-   (393, .mul (.n (val% «verify_bus_gkr» "n_pairs~0")) (.n (val% «verify_bus_gkr» "n_four")) (.n (val% «verify_bus_gkr» "n_four"))),
-   (394, .mul (.n (val% «verify_bus_gkr» "n_pairs~1")) (.n (val% «verify_bus_gkr» "n_pairs~0")) (.n (val% «verify_bus_gkr» "n_pairs~0"))),
-   (395, .mul (.n (val% «verify_bus_gkr» "n_pairs")) (.n (val% «verify_bus_gkr» "n_pairs~1")) (.n (val% «verify_bus_gkr» "rem_g"))),
-   (397, .mul (.n (val% «verify_bus_gkr» "last~0")) (.n (val% «verify_bus_gkr» "n_pairs")) (.n (val% «verify_bus_gkr» "n_pairs"))),
-   (398, .mul (.n (val% «verify_bus_gkr» "last~1")) (.n (val% «verify_bus_gkr» "last~0")) (.n (val% «verify_bus_gkr» "start_g"))),
-   (399, .mul (.n (val% «verify_bus_gkr» "last~2")) (.n (val% «verify_bus_gkr» "last~1")) (.n (val% «verify_bus_gkr» "last~1"))),
-   (400, .mul (.n (val% «verify_bus_gkr» "last~3")) (.n (val% «verify_bus_gkr» "last~2")) (.n (val% «verify_bus_gkr» "last~2"))),
-   (401, .mul (.n (val% «verify_bus_gkr» "last~4")) (.n (val% «verify_bus_gkr» "last~3")) (.n (val% «verify_bus_gkr» "last~1"))),
-   (402, .mul (.n (val% «verify_bus_gkr» "last~5")) (.n (val% «verify_bus_gkr» "last~4")) (.n (val% «verify_bus_gkr» "last~4"))),
-   (403, .mul (.n (val% «verify_bus_gkr» "last")) (.n (val% «verify_bus_gkr» "layers")) (.n (val% «verify_bus_gkr» "last~5"))),
-   (404, .load (.n (val% «verify_bus_gkr» "cursor@2")) (.n (val% «verify_bus_gkr» "last")) 5),
-   (405, .const (.n (val% «verify_bus_gkr» "final_point_row~0")) (word 2 0)),
-   (406, .mul (.n (val% «verify_bus_gkr» "final_point_row~1")) (.n (val% «verify_bus_gkr» "n_pairs")) (.n (val% «verify_bus_gkr» "final_point_row~0"))),
-   (407, .mul (.n (val% «verify_bus_gkr» "final_point_row~2")) (.n (val% «verify_bus_gkr» "final_point_row~1")) (.n (val% «verify_bus_gkr» "final_point_row~1"))),
-   (408, .mul (.n (val% «verify_bus_gkr» "final_point_row~3")) (.n (val% «verify_bus_gkr» "final_point_row~2")) (.n (val% «verify_bus_gkr» "final_point_row~2"))),
-   (409, .mul (.n (val% «verify_bus_gkr» "final_point_row~4")) (.n (val% «verify_bus_gkr» "final_point_row~3")) (.n (val% «verify_bus_gkr» "final_point_row~1"))),
-   (410, .mul (.n (val% «verify_bus_gkr» "final_point_row~5")) (.n (val% «verify_bus_gkr» "final_point_row~4")) (.n (val% «verify_bus_gkr» "final_point_row~4"))),
-   (411, .mul (.n (val% «verify_bus_gkr» "final_point_row~6")) (.n (val% «verify_bus_gkr» "final_point_row~5")) (.n (val% «verify_bus_gkr» "final_point_row~5"))),
-   (412, .mul (.n (val% «verify_bus_gkr» "final_point_row~7")) (.n (val% «verify_bus_gkr» "final_point_row~6")) (.n (val% «verify_bus_gkr» "final_point_row~6"))),
-   (413, .mul (.n (val% «verify_bus_gkr» "final_point_row")) (.n (val% «verify_bus_gkr» "gkr_pts")) (.n (val% «verify_bus_gkr» "final_point_row~7"))),
-   (414, .const (.n (val% «verify_bus_gkr» "s36#0")) (word 1 0)),
-   (415, .add (.n (val% «verify_bus_gkr» "s36#1")) (.n (val% «verify_bus_gkr» "s36#0")) (.n (val% «verify_bus_gkr» "g_bus_mu"))),
-   (416, .const (.n (val% «verify_bus_gkr» "s36#2")) (word 1 0)),
-   (418, .hint (.alloc (.n (val% «verify_bus_gkr» "leaves")) 3)),
-   (419, .load (.n (val% «verify_bus_gkr» "s38.u0.s0#0")) (.n (val% «verify_bus_gkr» "last")) 6),
-   (421, .load (.n (val% «verify_bus_gkr» "s38.u1.s0#0")) (.n (val% «verify_bus_gkr» "last")) 7),
-   (423, .load (.n (val% «verify_bus_gkr» "s38.u2.s0#0")) (.n (val% «verify_bus_gkr» "last")) 8),
-   (430, .copy (.n (val% «verify_bus_gkr» "s39#0[5]")) (.n (val% «verify_bus_gkr» "cursor@2"))),
-   (431, .copy (.n (val% «verify_bus_gkr» "s39#0[6]")) (.n (val% «verify_bus_gkr» "leaves")))]
-
-/-- Each atom of `vbgAts` is the body's at its position, and none is an `assertNe`. -/
-private theorem vbgAts_ok : allR (fun p ↦
-    stmtsEqb [.atom p.2] ((B2C.dropR vbgBody p.1).take 1) && noNeB (.atom p.2)) vbgAts = true := by
+/-- No atom of `vbgAts` is an `assertNe`. -/
+private theorem vbgAts_noNe : allR (fun p ↦ noNeB (.atom p.2)) vbgAts = true := by
   decide +kernel
-
-/-- The atom of `l` at position `n`, on the recursors, which the elaborator reduces in a step an entry. -/
-noncomputable def atOf (l : List (ℕ × Atom)) (n : ℕ) : Option Atom :=
-  List.rec (motive := fun _ ↦ Option Atom) none (fun p _ r ↦ Bool.rec r (some p.2) (Nat.beq p.1 n)) l
-
-theorem mem_of_atOf : ∀ {l : List (ℕ × Atom)} {n : ℕ} {a : Atom}, atOf l n = some a → (n, a) ∈ l
-  | [], _, _, h => nomatch h
-  | (k, b) :: l, n, a, h => by
-    change Bool.rec (motive := fun _ ↦ Option Atom) (atOf l n) (some b) (Nat.beq k n) = some a at h
-    cases hk : Nat.beq k n
-    · rw [hk] at h
-      exact List.mem_cons_of_mem _ (mem_of_atOf h)
-    · rw [hk] at h
-      have h' : some b = some a := h
-      cases h'
-      rw [Nat.eq_of_beq_eq_true hk]
-      exact List.mem_cons_self
 
 section Body
 
@@ -226,9 +126,8 @@ theorem vb_goodS (hG : ∀ s ∈ vbgEvL, GoodS rd vbgS w σ s) (n : ℕ) (s : St
 /-- An atom of `vbgAts` satisfies its equation. -/
 theorem vb_goodAt (hG : ∀ s ∈ vbgEvL, GoodS rd vbgS w σ s) (n : ℕ) {a : Atom}
     (h : atOf vbgAts n = some a) : Good rd vbgS w σ a := by
-  have hok := Bool.and_eq_true_iff.mp
-    (List.all_eq_true.mp ((allR_eq _ _).symm.trans vbgAts_ok) _ (mem_of_atOf h))
-  exact vb_good hG n a (by rw [← B2C.dropR_eq]; exact hok.1) (fixNe_of_noNe hok.2)
+  have hne := List.all_eq_true.mp ((allR_eq _ _).symm.trans vbgAts_noNe) _ (mem_of_atOf h)
+  exact vb_good hG n a (vbgAts_at h) (fixNe_of_noNe hne)
 
 /-- **`verify_bus_gkr`'s body, completely**, on its honest valuation, at `1 ≤ depth ≤ 32`: the
 range check's words defined, the two roots at the cursor (the count nonzero), the tables, the
@@ -572,7 +471,8 @@ theorem vbg_body_of {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {cap0 
   have R7 : Stmt.HoldsList (coreProgram.Rel rd) rd σ vbR7 True
       (fun rs => rs = sF.cap ++ [curF, vals]) := by
     simp only [vbR7, Stmt.HoldsList]
-    rw [tb_holds_ite_noRet _ _ _ (by decide +kernel) (by decide +kernel)]
+    rw [tb_holds_ite_noRet _ (Stmt.renameList rtSh rtFour) (Stmt.renameList rtSh rtTwo)
+      (rtFour_eq ▸ vbgArm_noRet_t) (rtTwo_eq ▸ vbgArm_noRet_e)]
     refine ⟨⟨?_, fun h0 => ?_, fun hne => ?_⟩, trivial⟩
     · rw [a142, e133, c141, word_one]
       exact isInK_add (gen_pow_isInK _) tb_isInK_one
@@ -779,18 +679,23 @@ theorem vbg_body_of {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {cap0 
   obtain ⟨f0, f1, f2, f3, f4, hf5⟩ := tb_list5_eq hclF
   refine ⟨?_, ?_⟩
   · rw [vbgPre_eq']
-    refine (tb_holdsList_append_noRet (A := vbR1 ++ vbR2 ++ vbR3 ++ vbR5 ++ vbR6 ++ vbR7 ++
-      vbR8) (by decide +kernel)).mpr ⟨?_, R9⟩
-    refine (tb_holdsList_append_noRet (A := vbR1 ++ vbR2 ++ vbR3 ++ vbR5 ++ vbR6 ++ vbR7)
-      (by decide +kernel)).mpr ⟨?_, R8⟩
-    refine (tb_holdsList_append_noRet (A := vbR1 ++ vbR2 ++ vbR3 ++ vbR5 ++ vbR6)
-      (by decide +kernel)).mpr ⟨?_, R7⟩
-    refine (tb_holdsList_append_noRet (A := vbR1 ++ vbR2 ++ vbR3 ++ vbR5)
-      (by decide +kernel)).mpr ⟨?_, R6⟩
-    refine (tb_holdsList_append_noRet (A := vbR1 ++ vbR2 ++ vbR3) (by decide +kernel)).mpr
-      ⟨?_, R5⟩
-    refine (tb_holdsList_append_noRet (A := vbR1 ++ vbR2) (by decide +kernel)).mpr ⟨?_, R3⟩
-    exact (tb_holdsList_append_noRet (A := vbR1) (by decide +kernel)).mpr ⟨R1, R2⟩
+    -- each prefix of the regions has no `ret`, as the body has none
+    have pre : ∀ {A B : List Stmt}, Stmt.noRetList (A ++ B) = true → Stmt.noRetList A = true :=
+      fun h ↦ by rw [tb_noRetList_append, Bool.and_eq_true] at h; exact h.1
+    have n8 := pre (vbgPre_eq' ▸ vbgPre_noRet)
+    have n7 := pre n8
+    have n6 := pre n7
+    have n5 := pre n6
+    have n3 := pre n5
+    have n2 := pre n3
+    have n1 := pre n2
+    refine (tb_holdsList_append_noRet n8).mpr ⟨?_, R9⟩
+    refine (tb_holdsList_append_noRet n7).mpr ⟨?_, R8⟩
+    refine (tb_holdsList_append_noRet n6).mpr ⟨?_, R7⟩
+    refine (tb_holdsList_append_noRet n5).mpr ⟨?_, R6⟩
+    refine (tb_holdsList_append_noRet n3).mpr ⟨?_, R5⟩
+    refine (tb_holdsList_append_noRet n2).mpr ⟨?_, R3⟩
+    exact (tb_holdsList_append_noRet n1).mpr ⟨R1, R2⟩
   · have hc : ∀ k < 5, σ (.n ((val% «verify_bus_gkr» "s39#0") + k)) = sF.cap.getD k 0 := fun k hk => (rC k hk).1
     rw [hf5] at hc
     have h0 := hc 0 (by decide)

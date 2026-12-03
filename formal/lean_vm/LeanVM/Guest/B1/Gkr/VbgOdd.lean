@@ -285,11 +285,11 @@ theorem rtc_two {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w σ
   have q3 : σ (.n 303) = w3 := q 3 (by decide) w3 rfl
   have q4 : σ (.n 320) = w4 := q 4 (by decide) w4 rfl
   have q5 : σ (.n 324) = w5 := q 5 (by decide) w5 rfl
-  have g : ∀ n (a : Atom), stmtsEqb [.atom a] ((rtTwo.drop n).take 1) = true →
-      Good rd S w σ a := fun n a heq => rt2_goodB hA n [.atom a] heq (.atom a) List.mem_cons_self
+  have g : ∀ n (a : Atom), atOf rtTwoAts n = some a → Good rd S w σ a :=
+    fun n a h ↦ rt2_goodB hA n [.atom a] (rtTwoAts_at h) (.atom a) List.mem_cons_self
   -- the first four children's permutation
   obtain ⟨k16, -⟩ := keccak_good (g 16 (.keccak (chRate 288 0 ++ lyCap 46) (lyOuts 304) false false)
-    (by decide +kernel))
+    rfl)
   obtain ⟨-, B0⟩ := ch_perm_block (fun i hi => hp (4 * 0 + i) (by omega)) k16
   rw [hcap] at B0
   have hw0 : chWords σ 288 0 = [w0, w1, w2, w3] := by
@@ -299,25 +299,25 @@ theorem rtc_two {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w σ
       ev 3 (by decide) w3 rfl]
   rw [hw0] at B0
   -- the check
-  have m328 := good_mul (g 25 (.mul (.n 325) (.n 320) (.n 324)) (by decide +kernel)) (by decide)
+  have m328 := good_mul (g 25 (.mul (.n 325) (.n 320) (.n 324)) rfl) (by decide)
     (by decide)
-  have c329 : σ (.n 326) = word 0 0 := g 26 (.const (.n 326) (word 0 0)) (by decide +kernel)
-  have m330 := good_mul (g 27 (.mul (.n 327) (.n 46) (.n 326)) (by decide +kernel)) (by decide)
+  have c329 : σ (.n 326) = word 0 0 := g 26 (.const (.n 326) (word 0 0)) rfl
+  have m330 := good_mul (g 27 (.mul (.n 327) (.n 46) (.n 326)) rfl) (by decide)
     (by decide)
   have a331 : σ (.n 328) = σ (.n 325) + σ (.n 327) :=
-    g 28 (.add (.n 328) (.n 325) (.n 327)) (by decide +kernel)
-  have m332 := good_mul (g 29 (.mul (.n 329) (.n 299) (.n 303)) (by decide +kernel)) (by decide)
+    g 28 (.add (.n 328) (.n 325) (.n 327)) rfl
+  have m332 := good_mul (g 29 (.mul (.n 329) (.n 299) (.n 303)) rfl) (by decide)
     (by decide)
-  have m333 := good_mul (g 30 (.mul (.n 330) (.n 46) (.n 328)) (by decide +kernel)) (by decide)
+  have m333 := good_mul (g 30 (.mul (.n 330) (.n 46) (.n 328)) rfl) (by decide)
     (by decide)
   have a334 : σ (.n 331) = σ (.n 329) + σ (.n 330) :=
-    g 31 (.add (.n 331) (.n 329) (.n 330)) (by decide +kernel)
-  have m335 := good_mul (g 32 (.mul (.n 332) (.n 291) (.n 295)) (by decide +kernel)) (by decide)
+    g 31 (.add (.n 331) (.n 329) (.n 330)) rfl
+  have m335 := good_mul (g 32 (.mul (.n 332) (.n 291) (.n 295)) rfl) (by decide)
     (by decide)
-  have m336 := good_mul (g 33 (.mul (.n 333) (.n 46) (.n 331)) (by decide +kernel)) (by decide)
+  have m336 := good_mul (g 33 (.mul (.n 333) (.n 46) (.n 331)) rfl) (by decide)
     (by decide)
   have a337 : σ (.n 334) = σ (.n 332) + σ (.n 333) :=
-    g 34 (.add (.n 334) (.n 332) (.n 333)) (by decide +kernel)
+    g 34 (.add (.n 334) (.n 332) (.n 333)) rfl
   have e337 : σ (.n 334) = polyEval [prodE [w0, w1], prodE [w2, w3], prodE [w4, w5]]
       s.squeeze.1 := by
     rw [a337, m336, a334, m333, a331, m330, c329, word_zero, m328, m332, m335, q0, q1, q2, q3,
@@ -341,7 +341,7 @@ theorem rtc_two {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w σ
     simp [pendCells, e321, e322, e325, e326, z42, z43, z44, z45]
   obtain ⟨k36, hP3, hC3⟩ := lyc_keccak (rd := rd) (σ := σ) (S := S) (w := w)
     (g 36 (.keccak ([.n 318, .n 319, .n 322, .n 323, .n 42, .n 43, .n 44, .n 45] ++
-      lyCap 304) (lyOuts 335) false false) (by decide +kernel))
+      lyCap 304) (lyOuts 335) false false) rfl)
   rw [hr2] at hP3 hC3
   have e351 : σ (.n 335) = challengeOf (permOf (rateOf [(w4, dsObserve), (w5, dsObserve)] ++
       capOf P2)) := challengeT_value (s0 := .n 335) (b := 335) rfl (hP3 0 (by decide))
@@ -389,9 +389,9 @@ theorem rtc_two {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w σ
     rw [hs'] at this
     exact ld k _ (by simpa [lyCap, List.getD_eq_getElem?_getD, hk,
       show 335 + 8 + k = 343 + k by omega] using this)
-  have c352 : σ (.n 348) = word 0 0 := g 38 (.const (.n 348) (word 0 0)) (by decide +kernel)
-  have c353 : σ (.n 349) = word 256 0 := g 45 (.const (.n 349) (word 256 0)) (by decide +kernel)
-  have m354 := good_mul (g 46 (.mul (.n 350) (.n 5) (.n 349)) (by decide +kernel)) (by decide)
+  have c352 : σ (.n 348) = word 0 0 := g 38 (.const (.n 348) (word 0 0)) rfl
+  have c353 : σ (.n 349) = word 256 0 := g 45 (.const (.n 349) (word 256 0)) rfl
+  have m354 := good_mul (g 46 (.mul (.n 350) (.n 5) (.n 349)) rfl) (by decide)
     (by decide)
   have w8 : word 256 0 = gen ^ 8 := by
     rw [show (256 : ℕ) = 2 ^ 8 by norm_num, word_two_pow (by norm_num)]
@@ -427,7 +427,7 @@ theorem rtc_two {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w σ
     (rt2_goodB hA 52 _ (by decide +kernel)) (hv' 1 (by decide) 299 303 (by rw [q2, q3]; rfl))
   have V2 := VAL 2 (by decide) 357 320 324 8 (by decide) (by decide) (by decide)
     (rt2_goodB hA 56 _ (by decide +kernel)) (hv' 2 (by decide) 320 324 (by rw [q4, q5]; rfl))
-  have c364 : σ (.n 360) = word 128 0 := g 60 (.const (.n 360) (word 128 0)) (by decide +kernel)
+  have c364 : σ (.n 360) = word 128 0 := g 60 (.const (.n 360) (word 128 0)) rfl
   rw [rtTwoL_eq]
   refine holdsList_straightN _ (by decide +kernel) ?_ trivial
   simp only [rtTwoL, List.forall_mem_append, List.forall_mem_cons, List.forall_mem_map,
@@ -493,49 +493,49 @@ theorem rtc_four {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w �
   have hc0 : chWords σ 142 0 = D.ch0 := hcw 0 (by decide)
   have hc1 : chWords σ 142 1 = D.ch1 := hcw 1 (by decide)
   have hc2 : chWords σ 142 2 = D.ch2 := hcw 2 (by decide)
-  have g : ∀ n (a : Atom), stmtsEqb [.atom a] ((rtFour.drop n).take 1) = true →
-      Good rd S w σ a := fun n a heq => rt4_goodB hA n [.atom a] heq (.atom a) List.mem_cons_self
+  have g : ∀ n (a : Atom), atOf rtFourAts n = some a → Good rd S w σ a :=
+    fun n a h ↦ rt4_goodB hA n [.atom a] (rtFourAts_at h) (.atom a) List.mem_cons_self
   -- the permutations of the children
   obtain ⟨k16, -⟩ := keccak_good (g 16 (.keccak (chRate 142 0 ++ lyCap 46) (lyOuts 158) false false)
-    (by decide +kernel))
+    rfl)
   obtain ⟨-, B0⟩ := ch_perm_block (fun i hi => hp (4 * 0 + i) (by omega)) k16
   rw [hcap, hc0] at B0
   obtain ⟨k33, -⟩ := keccak_good (g 33 (.keccak (chRate 142 1 ++ lyCap 158) (lyOuts 187) false false)
-    (by decide +kernel))
+    rfl)
   obtain ⟨-, B1⟩ := ch_perm_block (fun i hi => hp (4 * 1 + i) (by omega)) k33
   rw [B0, hc1] at B1
   -- the check
-  have m217 := good_mul (g 50 (.mul (.n 216) (.n 203) (.n 207)) (by decide +kernel)) (by decide)
+  have m217 := good_mul (g 50 (.mul (.n 216) (.n 203) (.n 207)) rfl) (by decide)
     (by decide)
-  have m218 := good_mul (g 51 (.mul (.n 217) (.n 216) (.n 211)) (by decide +kernel)) (by decide)
+  have m218 := good_mul (g 51 (.mul (.n 217) (.n 216) (.n 211)) rfl) (by decide)
     (by decide)
-  have m219 := good_mul (g 52 (.mul (.n 218) (.n 217) (.n 215)) (by decide +kernel)) (by decide)
+  have m219 := good_mul (g 52 (.mul (.n 218) (.n 217) (.n 215)) rfl) (by decide)
     (by decide)
-  have c220 : σ (.n 219) = word 0 0 := g 53 (.const (.n 219) (word 0 0)) (by decide +kernel)
-  have m221 := good_mul (g 54 (.mul (.n 220) (.n 46) (.n 219)) (by decide +kernel)) (by decide)
+  have c220 : σ (.n 219) = word 0 0 := g 53 (.const (.n 219) (word 0 0)) rfl
+  have m221 := good_mul (g 54 (.mul (.n 220) (.n 46) (.n 219)) rfl) (by decide)
     (by decide)
   have a222 : σ (.n 221) = σ (.n 218) + σ (.n 220) :=
-    g 55 (.add (.n 221) (.n 218) (.n 220)) (by decide +kernel)
-  have m223 := good_mul (g 56 (.mul (.n 222) (.n 174) (.n 178)) (by decide +kernel)) (by decide)
+    g 55 (.add (.n 221) (.n 218) (.n 220)) rfl
+  have m223 := good_mul (g 56 (.mul (.n 222) (.n 174) (.n 178)) rfl) (by decide)
     (by decide)
-  have m224 := good_mul (g 57 (.mul (.n 223) (.n 222) (.n 182)) (by decide +kernel)) (by decide)
+  have m224 := good_mul (g 57 (.mul (.n 223) (.n 222) (.n 182)) rfl) (by decide)
     (by decide)
-  have m225 := good_mul (g 58 (.mul (.n 224) (.n 223) (.n 186)) (by decide +kernel)) (by decide)
+  have m225 := good_mul (g 58 (.mul (.n 224) (.n 223) (.n 186)) rfl) (by decide)
     (by decide)
-  have m226 := good_mul (g 59 (.mul (.n 225) (.n 46) (.n 221)) (by decide +kernel)) (by decide)
+  have m226 := good_mul (g 59 (.mul (.n 225) (.n 46) (.n 221)) rfl) (by decide)
     (by decide)
   have a227 : σ (.n 226) = σ (.n 224) + σ (.n 225) :=
-    g 60 (.add (.n 226) (.n 224) (.n 225)) (by decide +kernel)
-  have m228 := good_mul (g 61 (.mul (.n 227) (.n 145) (.n 149)) (by decide +kernel)) (by decide)
+    g 60 (.add (.n 226) (.n 224) (.n 225)) rfl
+  have m228 := good_mul (g 61 (.mul (.n 227) (.n 145) (.n 149)) rfl) (by decide)
     (by decide)
-  have m229 := good_mul (g 62 (.mul (.n 228) (.n 227) (.n 153)) (by decide +kernel)) (by decide)
+  have m229 := good_mul (g 62 (.mul (.n 228) (.n 227) (.n 153)) rfl) (by decide)
     (by decide)
-  have m230 := good_mul (g 63 (.mul (.n 229) (.n 228) (.n 157)) (by decide +kernel)) (by decide)
+  have m230 := good_mul (g 63 (.mul (.n 229) (.n 228) (.n 157)) rfl) (by decide)
     (by decide)
-  have m231 := good_mul (g 64 (.mul (.n 230) (.n 46) (.n 226)) (by decide +kernel)) (by decide)
+  have m231 := good_mul (g 64 (.mul (.n 230) (.n 46) (.n 226)) rfl) (by decide)
     (by decide)
   have a232 : σ (.n 231) = σ (.n 229) + σ (.n 230) :=
-    g 65 (.add (.n 231) (.n 229) (.n 230)) (by decide +kernel)
+    g 65 (.add (.n 231) (.n 229) (.n 230)) rfl
   have e232 : σ (.n 231) = polyEval [prodE (chWords σ 142 0), prodE (chWords σ 142 1),
       prodE (chWords σ 142 2)] (σ (.n 46)) := by
     rw [a232, m231, a227, m226, a222, m221, c220, word_zero, m219, m218, m217, m225, m224, m223,
@@ -564,7 +564,7 @@ theorem rtc_four {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w �
   rw [hrun] at hchk
   -- the third block's permutation and the two coordinates
   obtain ⟨k67, -⟩ := keccak_good (g 67 (.keccak (chRate 142 2 ++ lyCap 187) (lyOuts 232) false false)
-    (by decide +kernel))
+    rfl)
   obtain ⟨P2, B2⟩ := ch_perm_block (fun i hi => hp (4 * 2 + i) (by omega)) k67
   rw [B1, hc2] at P2 B2
   set P1 := Fs.perm ⟨capOf (Fs.perm ⟨capOf s.perm, D.ch0.map (·, dsObserve)⟩),
@@ -577,7 +577,7 @@ theorem rtc_four {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w �
     rw [ly_zero_rate z42 z43 z44 z45, B2]
   obtain ⟨k69, P3, B3⟩ := lyc_keccak (rd := rd) (σ := σ) (S := S) (w := w)
     (g 68 (.keccak ([.n 42, .n 42, .n 42, .n 42, .n 42, .n 43, .n 44, .n 45] ++ lyCap 232)
-      (lyOuts 245) false false) (by decide +kernel))
+      (lyOuts 245) false false) rfl)
   rw [hz] at P3 B3
   have e260 : σ (.n 245) = challengeOf (permOf (rateOf [] ++ capOf Q)) :=
     challengeT_value (s0 := .n 245) (b := 245) rfl (P3 0 (by decide))
@@ -612,8 +612,8 @@ theorem rtc_four {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w �
     have := hcap' k hk
     rw [hs'] at this
     exact ld k _ (by simpa [List.getD_eq_getElem?_getD, hk] using this)
-  have c261 : σ (.n 258) = word 16384 0 := g 76 (.const (.n 258) (word 16384 0)) (by decide +kernel)
-  have m262 := good_mul (g 77 (.mul (.n 259) (.n 5) (.n 258)) (by decide +kernel)) (by decide)
+  have c261 : σ (.n 258) = word 16384 0 := g 76 (.const (.n 258) (word 16384 0)) rfl
+  have m262 := good_mul (g 77 (.mul (.n 259) (.n 5) (.n 258)) rfl) (by decide)
     (by decide)
   have w14 : word 16384 0 = gen ^ 14 := by
     rw [show (16384 : ℕ) = 2 ^ 14 by norm_num, word_two_pow (by norm_num)]
@@ -638,7 +638,7 @@ theorem rtc_four {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w �
     (by decide) (by decide) (fun i hi => cp (4 * 1 + i) (by omega)) (sv 1 (by decide))
   have V2 := chc_val (C := C) (rt4_goodB hA 99 (chValT 142 232 245 139 2 278 8) (by decide +kernel))
     (by decide) (by decide) (fun i hi => cp (4 * 2 + i) (by omega)) (sv 2 (by decide))
-  have c290 : σ (.n 287) = word 128 0 := g 109 (.const (.n 287) (word 128 0)) (by decide +kernel)
+  have c290 : σ (.n 287) = word 128 0 := g 109 (.const (.n 287) (word 128 0)) rfl
   rw [rtFourL_eq]
   refine holdsList_straightN _ (by decide +kernel) ?_ trivial
   simp only [rtFourL, List.forall_mem_append, List.forall_mem_cons, List.forall_mem_map,
