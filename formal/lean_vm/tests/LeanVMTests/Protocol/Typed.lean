@@ -429,10 +429,11 @@ spare column's, `QKECCAK`'s offset plus its slot times the table's height (the c
 column of `QKECCAK`'s block at that slot); `none` for an output lane, which is derived. -/
 def offsets (prog : LeanIsaProgram) (s : Sizes) : List (Option ℕ) :=
   let bs := blocks prog s
+  let kb := bs.offset (keccakBlock prog s)
   columns.map fun c ↦
     if IsOut c then none
     else if h : IsVirtual c then
-      some (bs.offset (keccakBlock prog s) + (qSlot c).val * 2 ^ s.τ 5)
+      some (kb + (qSlot c).val * 2 ^ s.τ 5)
     else some (bs.offset (blockOf c h))
 
 /-- The pinned verifier's offsets (`build_layout`, `placementsOf` of the statement's
