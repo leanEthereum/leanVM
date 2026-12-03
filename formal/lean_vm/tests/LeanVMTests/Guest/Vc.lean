@@ -353,43 +353,48 @@ def classical : NameSet :=
 def showHits (hits : Array (Name × Name)) : String :=
   toString ((hits.map fun p ↦ s!"{p.1} uses {p.2}").qsort (· < ·)).toList
 
-/-- info: [] -/
+/-- The suffixes of the verifiers `decode` must not reach: the schemes', the deferring verifier,
+the DA opening and the batching. -/
+def forbidden : List String := ["xmssVerify", "sphincsVerify", "LeanXmss.verify", "Sphincs.verify",
+  "verifyDeferred", "verifyDeferredWith", "Verifier.verify", "verifyWith",
+  "MatrixWitness.Opens", "Batch.batch", "Batch.batchWith"]
+
+/-- The classical readers `decode` must not reach: the address index by `Classical.choose`, the
+memory's and the bytecode's readers through it, and the frames decided classically. -/
+def reads : List Name := [``LeanVM.Semantics.addressIndex?, ``LeanVM.Semantics.MemoryImage.read,
+  ``LeanVM.Semantics.LeanIsaProgram.fetch, ``LeanVM.Guest.Located.frameOf]
+
+/-! ## Classical constructs, positive controls, no verifier
+
+One traversal from `decode`, stopping at what any of the three checks flags: where none flags a
+constant, it is the traversal each check would make alone. Its hits, split by check: the classical
+constructs, the readers by `Classical.choose`, the positive controls on what it reaches, and the
+verifiers. -/
+
+/--
+info: []
+---
+info: []
+---
+info: statesTable: true, stepTable: true, executeWith: true, entryTable: true, preTest: true, piOfW: true, powIndex: false, statesIn: false
+---
+info: []
+-/
 #guard_msgs in
 run_meta do
-  let (_, hits) ← traverse ``LeanVM.Guest.End.decode classical.contains
-  logInfo (showHits hits)
-
-/-- info: [] -/
-#guard_msgs in
-run_meta do
-  let reads : List Name := [``LeanVM.Semantics.addressIndex?, ``LeanVM.Semantics.MemoryImage.read,
-    ``LeanVM.Semantics.LeanIsaProgram.fetch, ``LeanVM.Guest.Located.frameOf]
-  let (_, hits) ← traverse ``LeanVM.Guest.End.decode (reads.contains ·)
-  logInfo (showHits hits)
-
-/-! ## Positive controls -/
-
-/-- info: statesTable: true, stepTable: true, executeWith: true, entryTable: true, preTest: true, piOfW: true, powIndex: false, statesIn: false -/
-#guard_msgs in
-run_meta do
-  let (seen, _) ← traverse ``LeanVM.Guest.End.decode classical.contains
+  let (seen, hits) ← traverse ``LeanVM.Guest.End.decode fun c ↦
+    classical.contains c || reads.contains c || endsWithAny c forbidden
+  logInfo (showHits (hits.filter fun p ↦ classical.contains p.2))
+  logInfo (showHits (hits.filter fun p ↦ reads.contains p.2))
   logInfo s!"statesTable: {seen.contains ``LeanVM.Guest.Located.statesTable}, stepTable: {seen.contains ``LeanVM.Extraction.Fast.stepTable}, executeWith: {seen.contains ``LeanVM.Semantics.executeWith}, entryTable: {seen.contains ``LeanVM.Guest.Located.entryTable}, preTest: {seen.contains ``LeanVM.Guest.Located.preTest}, piOfW: {seen.contains ``LeanVM.Guest.B1.VerifySub.piOfW}, powIndex: {seen.contains ``LeanVM.Extraction.powIndex}, statesIn: {seen.contains ``LeanVM.Guest.Located.statesIn}"
+  logInfo (showHits (hits.filter fun p ↦ endsWithAny p.2 forbidden))
+
+/-! ## A traversal that flags a choice -/
 
 /-- info: [LeanVM.Semantics.addressIndex? uses Classical.choose] -/
 #guard_msgs in
 run_meta do
   let (_, hits) ← traverse ``LeanVM.Semantics.addressIndex? classical.contains
-  logInfo (showHits hits)
-
-/-! ## No verifier -/
-
-/-- info: [] -/
-#guard_msgs in
-run_meta do
-  let forbidden := ["xmssVerify", "sphincsVerify", "LeanXmss.verify", "Sphincs.verify",
-    "verifyDeferred", "verifyDeferredWith", "Verifier.verify", "verifyWith",
-    "MatrixWitness.Opens", "Batch.batch", "Batch.batchWith"]
-  let (_, hits) ← traverse ``LeanVM.Guest.End.decode (endsWithAny · forbidden)
   logInfo (showHits hits)
 
 end
