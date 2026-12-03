@@ -3,8 +3,8 @@
 //! Each table folds its identities with a DISJOINT range of one `ξ`'s powers, so
 //! the batch is a polynomial in `ξ` whose coefficients are the individual sums and
 //! matching the batch's target still pins each one. The bus forms, one per bus tree,
-//! are the exception: they SHARE their powers across tables
-//! ([`crate::cpu::xi_form_base`]), so those coefficients are per-tree totals and
+//! are the exception: they SHARE their powers across tables, after every table's
+//! identities, so those coefficients are per-tree totals and
 //! the target pins the total, which is all the bus needs. The identities vanish on a
 //! valid row, but a table also attaches its bus forms, whose sums are the
 //! values the bus is owed, so the target is those rather than zero. It is
@@ -57,17 +57,6 @@ pub struct Air<'a> {
     pub cols: &'a [&'a [F64]],
     /// Its summand, a degree-2 form over `cols`.
     pub form: BusForm,
-}
-
-/// Start of each table's disjoint range of `ξ`-powers.
-pub fn xi_offsets(n_constraints: impl Iterator<Item = usize>) -> Vec<usize> {
-    n_constraints
-        .scan(0usize, |off, n| {
-            let start = *off;
-            *off += n;
-            Some(start)
-        })
-        .collect()
 }
 
 /// A linear form over a table's columns, as `(column, coefficient)` terms.

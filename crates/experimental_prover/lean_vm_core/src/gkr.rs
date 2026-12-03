@@ -17,7 +17,7 @@ use crate::transcript::ProverState;
 use primitives::field::{F128, F128Unreduced, mul_unreduced4, mul2, mul4};
 use primitives::multilinear::{eq_table, interp};
 use primitives::stream::Stream;
-use verifier::N_BUS_TREES;
+use verifier::{GKR_ROUND_GRIND, N_BUS_TREES, gkr_y_grind};
 
 /// Rows per parallel window: enough tasks to keep every thread fed, but not so few
 /// rows per task that dispatch dominates.
@@ -813,19 +813,6 @@ pub struct Products {
     pub values: [F128; N_BUS_TREES],
 }
 
-/// A sumcheck round's grind: its polynomial is `eq` times a product of four lines, degree five. In the bus's last
-/// layer the challenge is also a coordinate of `ζ`, which the table sumcheck's zerocheck reads, one more: six, as
-/// many bits.
-pub const ROUND_GRIND: u32 = fiat_shamir::grinding_bits(4 + 1);
-const _: () = assert!(fiat_shamir::grinding_bits(4 + 1 + 1) == ROUND_GRIND);
-
-/// The grind before a layer's `y`, its `step` coordinates: the children's multilinear has degree `step` in them.
-/// The last layer's are `ζ`'s first coordinates, which the bus's zerocheck also reads, `step` more (every table
-/// sumcheck spans at least two variables, the KECCAK table's floor).
-pub fn y_grind(step: usize, last: bool) -> u32 {
-    fiat_shamir::grinding_bits((step << usize::from(last)) as u128)
-}
-
 /// Prove the bus's identity-padded grand products as one RLC-batched radix-four GKR: push, pull, then count. Push
 /// and pull have one product by construction, so one root is sent for both, then the count's.
 ///
@@ -867,7 +854,7 @@ pub(crate) fn prove_products(leaves: [Leaves; N_BUS_TREES], ps: &mut ProverState
             for tail in &tails {
                 ps.add_scalars(tail);
             }
-            ps.grind(y_grind(1, layer == 1));
+            ps.grind(gkr_y_grind(1, layer == 1));
             let challenge = ps.sample();
             for (value, [left, right]) in values.iter_mut().zip(tails) {
                 *value = interp(left, right, challenge);
@@ -906,7 +893,7 @@ pub(crate) fn prove_products(leaves: [Leaves; N_BUS_TREES], ps: &mut ProverState
             // claim fixes and the prover therefore never forms.
             coeffs[0] = coeffs[0] + coeffs[1] + coeffs[2] + coeffs[3];
             ps.add_scalars(&coeffs);
-            ps.grind(ROUND_GRIND);
+            ps.grind(GKR_ROUND_GRIND);
             let challenge = ps.sample();
             round_point.push(challenge);
             if round + 1 < round_count {
@@ -924,7 +911,7 @@ pub(crate) fn prove_products(leaves: [Leaves; N_BUS_TREES], ps: &mut ProverState
         for tree in &trees {
             ps.add_scalars(&tree.children());
         }
-        ps.grind(y_grind(2, layer == 2));
+        ps.grind(gkr_y_grind(2, layer == 2));
         let low_challenge = ps.sample();
         let high_challenge = ps.sample();
         for (value, tree) in values.iter_mut().zip(&trees) {

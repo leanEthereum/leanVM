@@ -2,35 +2,17 @@
 //! and the stack's placements, over the verifier's column numbering, and the prover's witness (`build`).
 
 use super::*;
-use verifier::layout::{GLOBAL_COLUMN_BASES, TABLE_WIDTHS};
+use verifier::Placement;
+use verifier::layout::{
+    GLOBAL_COLUMN_BASES, KeccakLane, N_COLUMNS, OP_KECCAK, TABLE_WIDTHS, col_kappas, keccak_value, placements_of,
+    table_log_heights,
+};
 
 // The program is public: it rides the bytecode blocks as `Coord::Public`, and only its execution counts are committed.
 /// The Keccak reduction's committed states `q_keccak`, `2^(SLOT_LOG + τ)` words for `2^τ` steps: the one copy of the
 /// `KECCAK` input lanes, whose columns are virtual ([`keccak_value`]).
 pub use verifier::layout::QKECCAK;
 
-/// Every column, the shared ones then each table's, at [`GLOBAL_COLUMN_BASES`].
-pub(crate) const N_COLUMNS: usize = GLOBAL_COLUMN_BASES[tables::N_TABLES - 1] + TABLE_WIDTHS[tables::N_TABLES - 1];
-
-/// A KECCAK column that `q_keccak` carries. Both kinds are virtual, with no placement of their own.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum KeccakLane {
-    /// A column whose words are `q_keccak`'s slot `s`, so a claim on it is a claim on that slot: an input lane
-    /// (slot = lane), or one of the columns riding the spare slots ([`verifier::layout::qkeccak_slot`]).
-    Slot(usize),
-    /// Output lane `l`, whose claim is the Keccak reduction's claim on the permutation's output.
-    Output(usize),
-}
-
-/// What `q_keccak` holds for the global column `col`, if it holds anything: a value lane of
-/// the KECCAK table, or one of its columns riding a spare slot.
-pub fn keccak_value(col: usize) -> Option<KeccakLane> {
-    if let Some(slot) = verifier::layout::qkeccak_slot(col) {
-        return Some(KeccakLane::Slot(slot));
-    }
-    let lane = col.checked_sub(GLOBAL_COLUMN_BASES[verifier::layout::OP_KECCAK] + tables::keccakt::V_OUT)?;
-    (lane < primitives::hash::STATE_LANES).then_some(KeccakLane::Output(lane))
-}
 // `q_keccak`'s slots as the verifier counts them: the committed states', then a spare one per riding column.
 const _: () = {
     use verifier::layout::{QKECCAK_SLOTS, QKECCAK_SPARE};
@@ -59,9 +41,9 @@ pub struct Layout {
     pub pull: Vec<Block>,
     /// Count channel: read-count columns whose product must be nonzero (§sec:memchan).
     pub count: Vec<Block>,
-    /// Per-column placement (offset + n_vars) in the stacked witness; from the
+    /// Each column's placement in the stacked witness, `None` for a virtual column; from the
     /// columns' log-sizes alone, so reconstructable by the verifier.
-    pub placements: Vec<witness::Placement>,
+    pub placements: Vec<Option<Placement>>,
     /// The stacked witness's shape: its announced `2^mu` size, plus how many lane
     /// blocks of it the prover actually commits (see [`witness::StackShape`]).
     pub shape: witness::StackShape,
@@ -74,10 +56,13 @@ pub struct Layout {
 impl Layout {
     /// Words of the committed columns, before the stack's pad to a power of two.
     pub(crate) fn committed_size(&self) -> usize {
-        (self.placements.iter())
-            .filter(|p| !p.is_virtual())
-            .map(|p| 1usize << p.n_vars)
-            .sum()
+        self.placements.iter().flatten().map(|p| 1usize << p.variables).sum()
+    }
+
+    /// Where the committed column `col` sits in the stack: its first word and its log size.
+    pub(crate) fn window(&self, col: usize) -> (usize, usize) {
+        let p = self.placements[col].expect("the stack holds the column");
+        (p.index as usize, p.variables)
     }
 }
 
@@ -99,17 +84,17 @@ impl Witness {
     /// stack for a committed column or a KECCAK input lane (its slot of `q_keccak`),
     /// the private buffer for an output lane.
     pub(crate) fn columns(&self) -> Vec<&[F64]> {
-        let q_keccak = self.layout.placements[QKECCAK].offset;
-        let steps = 1 << self.layout.taus[verifier::layout::OP_KECCAK];
+        let (q_keccak, _) = self.layout.window(QKECCAK);
+        let steps = 1 << self.layout.taus[OP_KECCAK];
         let mut cols: Vec<&[F64]> = self
             .layout
             .placements
             .iter()
             .enumerate()
-            .map(|(i, p)| match keccak_value(i) {
-                Some(KeccakLane::Slot(slot)) => &self.q[q_keccak + slot * steps..][..steps],
-                _ if p.is_virtual() => &[][..],
-                _ => &self.q[p.offset..][..1 << p.n_vars],
+            .map(|(i, p)| match (keccak_value(i), p) {
+                (Some(KeccakLane::Slot(slot)), _) => &self.q[q_keccak + slot * steps..][..steps],
+                (_, None) => &[][..],
+                (_, Some(p)) => &self.q[p.index as usize..][..1 << p.variables],
             })
             .collect();
         for (i, buf) in &self.virt {
@@ -119,67 +104,17 @@ impl Witness {
     }
 }
 
-/// The committed columns' kappa sources, for the recursion guest's in-circuit certification of the stacked size
-/// `m = max(log2_ceil(Σ 2^kappa), MIN_STACKED_LOG)`. Per committed column `Some((source, adj))`, with
-/// `kappa = value(source) + adj`: source 0 is the constant 0 (the bytecode's count column takes
-/// `adj = log_bytecode`), source 1 is `log_mem`, and source `2 + t` is `tau_t`. `None` marks a virtual column, never
-/// committed. `col_kappas` is derived from this, so the two cannot drift apart.
-pub fn col_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> {
-    let mut k = vec![Some((0usize, 0usize)); N_COLUMNS];
-    k[MEMORY_0] = Some((1, 0));
-    k[MEMORY_1] = Some((1, 0));
-    k[MEMORY_FINAL_COUNTERS] = Some((1, 0));
-    k[BYTECODE_FINAL_COUNTERS] = Some((0, log_bytecode));
-    // `q_keccak` is `2^(SLOT_LOG + n_steps_log)` words, and the KECCAK table is `2^n_steps_log` rows.
-    k[QKECCAK] = Some((2 + verifier::layout::OP_KECCAK, crate::keccak::SLOT_LOG));
-    for t in 0..tables::N_TABLES {
-        let base = GLOBAL_COLUMN_BASES[t];
-        k[base..base + TABLE_WIDTHS[t]].fill(Some((2 + t, 0)));
-    }
-    // The columns `q_keccak` carries are virtual: it holds the input lanes and the KECCAK columns riding its spare
-    // slots, whose claims route to those slots (`slot_claim`), and the output lanes are the reduction's to prove.
-    for (col, k) in k.iter_mut().enumerate() {
-        if keccak_value(col).is_some() {
-            *k = None;
-        }
-    }
-    k
-}
-
-/// The bus blocks' kappa sources, as [`col_kappa_sources`] numbers them, flattened in side order (push, pull,
-/// count) as [`layout_of`] builds the blocks: for the recursion guest's in-circuit pin of every hinted block kappa.
-pub fn block_kappa_sources(log_bytecode: usize) -> Vec<(usize, usize)> {
-    let mut push = vec![(0, 0), (1, 0), (0, log_bytecode)];
-    let mut pull = vec![(0, 0), (1, 0), (0, log_bytecode)];
-    let mut count = Vec::new();
-    for (t, table) in tables::tables().iter().enumerate() {
-        let mut fb = tables::FlushBuilder::new();
-        table.flushes(&mut fb);
-        push.extend(std::iter::repeat_n((2 + t, 0), fb.push.len()));
-        pull.extend(std::iter::repeat_n((2 + t, 0), fb.pull.len()));
-        count.extend(std::iter::repeat_n((2 + t, 0), table.count_columns().len()));
-    }
-    push.extend(pull);
-    push.extend(count);
-    push
-}
-
-/// Each column's log size (`kappa`): [`col_kappa_sources`] at the announced sizes, `None` for a virtual column.
-/// Depends only on the public sizes, so the verifier can reconstruct the placements.
-fn col_kappas(log_mem: usize, log_bytecode: usize, taus: [usize; tables::N_TABLES]) -> Vec<Option<usize>> {
-    let mut values = vec![0usize, log_mem];
-    values.extend(taus);
-    col_kappa_sources(log_bytecode)
-        .iter()
-        .map(|s| s.map(|(source, adj)| values[source] + adj))
-        .collect()
-}
-
 /// The public [`Layout`] of a run of a `2^log_bytecode`-instruction program with `2^log_mem` cells of memory and `rows`
 /// rows in each table. The flush blocks reference columns only by index and the program only through its public
 /// columns ([`Coord::Public`]), so this needs no committed witness: prover and verifier reconstruct the same structure.
 pub fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; tables::N_TABLES]) -> Layout {
-    let taus = table_logs(rows);
+    let heights = table_log_heights(&rows.map(|rows| rows as u64));
+    let taus = std::array::from_fn(|t| heights[t]);
+    debug_assert_eq!(
+        taus[OP_KECCAK],
+        crate::keccak::n_steps_log(rows[OP_KECCAK]),
+        "the KECCAK table is the Keccak reduction's batch"
+    );
     let bytecode_size = 1 << log_bytecode;
 
     // Derived boundary: the run starts at (pc,fp) = (0,0) and, by convention, the
@@ -249,7 +184,8 @@ pub fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; tables::N_TA
         count_blocks.extend(table.count_columns().map(|c| table_block(vec![Col(c)])));
     }
 
-    let (placements, shape) = witness::placements_of(&col_kappas(log_mem, log_bytecode, taus));
+    let (placements, mu) = placements_of(&col_kappas(log_mem, log_bytecode, &taus));
+    let shape = witness::StackShape::new(mu, &placements);
     Layout {
         push,
         pull,
@@ -259,17 +195,6 @@ pub fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; tables::N_TA
         taus,
         rows,
     }
-}
-
-/// Every table's log height: the least that holds its rows, at least its floor.
-pub(crate) fn table_logs(rows: [usize; tables::N_TABLES]) -> [usize; tables::N_TABLES] {
-    let taus = std::array::from_fn(|t| crate::log2_ceil_usize(rows[t]).max(tables::TABLE_LOG_FLOORS[t]));
-    debug_assert_eq!(
-        taus[verifier::layout::OP_KECCAK],
-        crate::keccak::n_steps_log(rows[verifier::layout::OP_KECCAK]),
-        "the KECCAK table is the Keccak reduction's batch"
-    );
-    taus
 }
 
 /// The witness of a run: every committed column written straight into its window of the stack, at the heights the
@@ -282,7 +207,7 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout) -> Witness {
     let mut q = parallel::filled(l.shape.committed_len(), F64::ZERO);
     let mut windows = witness::split_stack(&mut q, &l.placements);
     // An output lane is in neither the stack nor `q_keccak`, but the bus reads it: it has a buffer of its own.
-    let steps = 1 << l.taus[verifier::layout::OP_KECCAK];
+    let steps = 1 << l.taus[OP_KECCAK];
     let mut virt: Vec<(usize, Vec<F64>)> = (0..N_COLUMNS)
         .filter(|&i| matches!(keccak_value(i), Some(KeccakLane::Output(_))))
         .map(|i| (i, vec![F64::ZERO; steps]))
@@ -294,7 +219,7 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout) -> Witness {
     let (states, spare) = std::mem::take(&mut windows[QKECCAK]).split_at_mut(crate::keccak::SLOTS * steps);
     windows[QKECCAK] = states;
     for (k, window) in spare.chunks_exact_mut(steps).enumerate() {
-        windows[GLOBAL_COLUMN_BASES[verifier::layout::OP_KECCAK] + verifier::layout::spare_local(k)] = window;
+        windows[GLOBAL_COLUMN_BASES[OP_KECCAK] + verifier::layout::spare_local(k)] = window;
     }
 
     crate::stage!("Fill columns", || {
