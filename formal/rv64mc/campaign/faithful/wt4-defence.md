@@ -62,6 +62,18 @@ Five contracts T3 owns and no earlier wave froze (`status.md` had them `todo`): 
 
 **Evidence.** `wt3.py` seed 931, 3000 cases (`run_wt3_clone_931.log`, `run_wt3_fromelem_931.log`, overwritten): `clone` 1432 ok, 830 `n = 0` ok, 414 small-heap returns with room, 86 without, 238 stops, 0 failures; `fromelem` 1504, 764, 421, 82, 229 stops, 0 failures. `MUT=1` seed 933, 300 cases: `clone` 140 failures (130 `header`, 10 `stop`), `fromelem` 136 (128 `elements`, 8 `stop`). `lake build Rv64mcFaithful.ProofF.Shared.Contracts.VecRuntime Rv64mcFaithful.ProofF.Shared.Lemmas.TranscriptStep` rc 0, no warning from them.
 
+## Proof: `from_elem<Option<E>>` at the image (`Runtime/FromElemOpt/`, by a proof sub-agent, brief `campaign/briefs/brief-fromelemopt.md`)
+
+**Theorems.** `Runtime.FromElemOpt.total` (`FromElemOptEC` over any program holding the template, from `AffSpecT`, `capacity_overflow`'s `AbortsH`, `HaltH`, `hD : L.d_ALLOCATOR.addr = 0xa0002008`, the static word `(L.d_c8_d6dfd6bc.addr, 0x0555555555555555) ∈ env.data`, `80 ≤ need`, `env.alloc = AllocEnv.image`) and `Runtime.FromElemOpt.total_image` at `liftProg GenF.fns` from `hae`, `hdat : (0xa0000388#64, 0x0555555555555555#64) ∈ env.data` (the capacity bound `isize::MAX / 24` the code loads; `Whir/SubspaceRootsImage` takes its static word the same way) and the `GenF.Needs` bound. Both pinned to `[propext, Classical.choice, Quot.sound]`; the frozen statement unchanged.
+
+**Structure.** `Defs.lean` (`OptPre` from the contract's `Pre`, `Kept` after the allocation, the representation lemmas), `Tail.lean` (`tailT`, label 67 to the return), `Loops.lean` (the `Some` and `None` fill loops by `Auto.loopUp`, `fillT` at label 40), `FromElemOpt.lean` (`run` with A0's `AffSpecT.site`, `AllocAtS`, `AffNew.of_ne`, `AffErr.of_eq`; `total`), `FromElemOptImage.lean`.
+
+**Heartbeats** (bisected in real builds; `#count_heartbeats` under `Elab.async false` did not finish in 30 minutes at load 70): `tailT` fails at 250k, passes at 300k (limit 450000); `run` fails at 300k, passes at 400k (limit 600000). Everything else under the default.
+
+**Proposal for `Shared/`.** `Defs.lean` imports `Bus.Shifted` for `mem0`, `mem0_frame`, `mem0_read`; moving them to `Shared/Lemmas` would drop that dependency (not done).
+
+**Evidence.** `lake build Rv64mcFaithful.ProofF.Runtime.FromElemOpt.{Defs,Tail,Loops,FromElemOpt,FromElemOptImage}` rc 0.
+
 ## Not done / open
 
 (filled in as the wave goes)

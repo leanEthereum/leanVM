@@ -33,9 +33,9 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Alloc.Boxed.BoxNewUninit` | T | 3 | 24 | 0 | alloc | `BoxNewUninitC` (`Shared/Contracts/VecRuntime`) | fuzzed |  |  |  |
 | `Alloc.Vec.VecE.AsClone.Clone` | T | 3 | 43 | 0 | alloc | `CloneEC` (`Shared/Contracts/VecRuntime`) | fuzzed |  |  |  |
 | `Alloc.Vec.SpecFromElem.E.AsSpecFromElem.FromElemGlobal` | T | 3 | 67 | 1 | alloc | `FromElemEC` (`Shared/Contracts/VecRuntime`) | fuzzed |  |  |  |
-| `Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal` | T | 3 | 86 | 3 | alloc | `FromElemOptEC` (`Shared/Contracts/Runtime`) | fuzzed |  |  |  |
+| `Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal` | T | 3 | 86 | 3 | alloc | `FromElemOptEC` (`Shared/Contracts/Runtime`) | closed | `Runtime.FromElemOpt.total_image` | env (`isize::MAX / 24` word in `env.data`) | (this commit) |
 | `Core.Ptr.DropGlueRingWeight` | T | 3 | 34 | 0 | consume | `RingWeightDropC` (`Shared/Contracts/VecRuntime`) | fuzzed |  |  |  |
-| `Verifier.Transcript.Transcript.Merkle` | T | 3 | 376 | 9 | alloc | `MerkleC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Transcript.Transcript.Merkle` | T | 3 | 376 | 9 | alloc | `MerkleC` (`Shared/Contracts/Merkle`) | fuzzed |  |  |  |
 | `Alloc.Slice.SliceRefSliceE.AsConcatE.Concat` | T | 3 | 97 | 4 | alloc | `ConcatSliceEC` (`Shared/Contracts/Runtime`) | fuzzed |  |  |  |
 | `Alloc.Slice.SliceVecE.AsConcatE.Concat` | T | 3 | 112 | 3 | alloc | `ConcatVecEC` (`Shared/Contracts/Runtime`) | fuzzed |  |  |  |
 | `Verifier.Transcript.Transcript.NextScalars` | T | 3 | 195 | 5 | alloc | `NextScalarsC` (`Shared/Contracts/Transcript`) | fuzzed |  |  |  |
