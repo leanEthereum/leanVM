@@ -60,7 +60,7 @@ theorem ofNat_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
 
 /-- The slice's length is below `2^28`: its bytes are in a window. -/
 theorem len_lt {env : EnvH} {top : Word} {m : MachineState} {regs : Reg → Word} {eqLane : List E}
-    (h : Callees.ESliceH env top (regs .x11) (regs .x12) eqLane m) (hl : 25 ≤ eqLane.length) :
+    (h : Rv64mc.ProofF.Shared.Contracts.ESliceH env top (regs .x11) (regs .x12) eqLane m) (hl : 25 ≤ eqLane.length) :
     eqLane.length < 2 ^ 28 := by
   rcases h.2.2 with h0 | ⟨-, hw, -⟩
   · subst h0; simp at hl
