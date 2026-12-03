@@ -5,7 +5,7 @@ Goal: an edit of one function of `guests/lean_ethereum.py` rebuilds that functio
 ## Why an edit rebuilds nearly everything
 
 1. **Data at the root.** Every check is stated over a global index (`WinOk j i` unfolds `glob`, `fnOf j`, `coreOf j`, `certOf j`; the Memory families walk ranges of `coreProgram`), so every check module imports the aggregated data through `Glob`, and B1 through `CoreData`.
-2. **Generic modules carry data.** `Exec` imports `Guest.Bytecode`, `ExecC` imports `Glob`, and `Statement/LeanVmGuest.lean` holds both the generic node statement and `guestProgram`, so whatever needs a claim or a child imports the bytecode.
+2. **Generic modules carry data.** `Exec` imports `Guest.Bytecode`, and `Statement/LeanVmGuest.lean` holds both the generic node statement and `guestProgram`, so whatever needs a claim or a child imports the bytecode.
 3. **Absolute positions.** Branch and call targets are `SET`s of `g^pc` (decoded through `Data.powTree`, which lists every pc), return addresses `DEREF .pc`, the jump table holds pcs, `Sig.entry` is compared with call targets. A length change moves every later function, so import isolation alone leaves most of the cone of a typical edit.
 4. **Unstable keys.** The generated data names functions by global index (`Data.core{j}`, `certOf j`, `Cert.callees`). The compiler names loops per function (`__loop{k}_{caller}`), and the proofs cite stable names (`{caller}_loop{k}`, `Guest/CoreRef.lean`), so a loop added elsewhere renames none.
 5. **Totals in certificates.** Count and Memory certificates hold call-tree totals, so a cheaper function changes its ancestors'.
@@ -46,7 +46,7 @@ Not a relocation lemma about today's checker, which treats a pc as an ordinary `
 
 - More, smaller modules: their startup adds to a cold build. Merge tiny groups, as the packs do.
 - The firewall rests on Lake's rule and on every guest file being a `module`; the canary fails the gate if either breaks.
-- The relocation refactor (`ExecCore`, `Exec`, `Check`, `CheckSound`, `ExecC`, `Cpl*`, `Sound`, the generators) is the step with real proof work.
+- The relocation refactor (`ExecCore`, `Exec`, `Check`, `CheckSound`, `Cpl*`, `Sound`, the generators) is the step with real proof work.
 - Everything importing `guestProgram` rebuilds on every edit.
 - A changed `Sig` or summary rebuilds the callers' checks.
 - Every step touching `Glob`, `Check` or `Exec` rebuilds everything once.
@@ -65,7 +65,7 @@ Also done: `Statement/Data/`'s bodies hidden, the modules that evaluate them imp
 
 Not pursued:
 
-4. **Untaint, the rest.** `Exec` (only `guest_fetches` reads the bytecode), `ExecC` (`fnOf_wellChunked`), `B1.Common.Basic`, ...; `CheckSound` and what needs a claim or a child stay behind `Statement/LeanVmGuest.lean` until, with the user's go, `guestProgram` moves in the statement.
+4. **Untaint, the rest.** `Exec` (only `guest_fetches` reads the bytecode), `B1.Common.Basic`, ...; `CheckSound` and what needs a claim or a child stay behind `Statement/LeanVmGuest.lean` until, with the user's go, `guestProgram` moves in the statement.
 5. **The rest of the packs.** The Memory and Count data in the packs (Checked's and B2C's are).
 6. **`main_loop2`'s split windows local**, the rest of Checked and B2C: the group checks over the pack's data (`win_lit` on terms), the assemblies as glue.
 7. **Relocation.** Tagged pointers, `Sym.code`/`.ent`, soundness for every `ρ`, `link` and the `g^pc` table in the glue.

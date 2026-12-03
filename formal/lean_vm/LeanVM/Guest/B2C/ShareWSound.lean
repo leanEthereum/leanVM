@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.B2C.ShareW
 public import LeanVM.Guest.B2C.ShareFacts
 public import LeanVM.Guest.B2C.Static
-public import LeanVM.Guest.CheckSplit
+public import LeanVM.Guest.TrieExact
 
 /-!
 # Facts of the sharing check's pieces

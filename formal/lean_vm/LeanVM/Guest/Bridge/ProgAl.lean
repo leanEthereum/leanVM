@@ -11,7 +11,7 @@ public import LeanVM.Guest.Bridge.ProgAlKeys
 public import LeanVM.Guest.B2C.FrameAll
 public import LeanVM.Guest.B2C.FnIdx
 public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.CheckSplit
+public import LeanVM.Guest.TrieExact
 public import LeanVM.Guest.Exec
 public import LeanVM.Guest.JumpTable
 import all LeanVM.Guest.Data.Functions

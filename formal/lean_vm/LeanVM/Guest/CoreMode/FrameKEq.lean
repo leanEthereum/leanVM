@@ -4,7 +4,7 @@ public import LeanVM.Guest.CoreMode.FrameK
 public import LeanVM.Guest.CoreMode.FrameSlice
 public import LeanVM.Guest.CoreMode.PairDefs
 public import LeanVM.Guest.Pow
-import LeanVM.Guest.CheckSplit
+import LeanVM.Guest.TrieExact
 import LeanVM.Guest.Bridge.JumpCellsPack
 import LeanVM.Guest.Bridge.AlignRun
 
