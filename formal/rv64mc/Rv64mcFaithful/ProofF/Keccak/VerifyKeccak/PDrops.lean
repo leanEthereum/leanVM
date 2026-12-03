@@ -346,7 +346,7 @@ theorem ret_free (G : Geo X) {Q : State rvIsa → Prop} {ret : Word} {rest : Lis
 
 set_option hygiene false in
 /-- What a drop's run reads off the frame (from `G : Geo X`, `F`, `hD : EDone X r M`). -/
-local macro "drop_setup" : tactic => `(tactic| (
+macro "drop_setup" : tactic => `(tactic| (
   have hroom := G.room; have hsp := sp_toNat G.top; have hal := G.al; have hwin := G.win
   have hstkD : X.env.stackLimit.toNat + 80 ≤ X.sp.toNat := by omega
   have hWs : WindowsH X.env X.sp M := (hwin.after hD.1.1.2.2.2.2.2).callee (by omega)
