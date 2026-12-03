@@ -24,7 +24,8 @@
 -/
 
 import Rv64mcFaithful.ProofF.Keccak.LaneWeights.Defs
-import Rv64mcFaithful.ProofF.Keccak.LaneWeights.Blocks
+import Rv64mcFaithful.ProofF.Shared.Lemmas.FieldBlocks
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Exec
 import Rv64mc.GenF.Link.Core
 import Rv64mc.TacticH.SymTH
 import Rv64mcFaithful.ProofF.Heap.Step
@@ -32,8 +33,8 @@ import Rv64mcFaithful.ProofF.Heap.Step
 namespace Rv64mc.ProofF.Keccak.LaneWeights
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Field LeanVM.Parameters
-open Rv64mc.ProofF.Keccak.Callees (ClmulC ESliceH)
-open Rv64mc.ProofF.BytecodeNew (MemcpyGH DstOk)
+open Rv64mc.ProofF.Shared.Contracts (ClmulC ESliceH)
+open Rv64mc.ProofF.Shared (MemcpyGH DstOk)
 open Rv64mc.Spec.Keccak.LaneWeights (laneWeights)
 open Rv64mc.GenF.Core.Array.TryFromFnNeverShortCircuHc949fc7d (Link tmpl)
 

@@ -7,7 +7,7 @@
   The template has no loop: a prologue (labels 0 to 7), then three free sites, one per `Vec<E>` of the claim (`mu`
   at label 5, `point` at label 18, `weights` at label 29): each reads the capacity, skips a zero one, and otherwise
   calls `deallocate(ALLOCATOR + 8, ptr, 8, cap << 4)` and subtracts the size returned from `used`; then the epilogue
-  (label 40). The heap's state between the sites is `Drop.VecVecForm.HS` (the blocks still to free, the words of the
+  (label 40). The heap's state between the sites is `Shared.HS` (the blocks still to free, the words of the
   blocks in use as at the entry); a site closes with `site_gen`, `VecVecForm.site_step` for any frame size. The
   claim's header is read where `HdrAtN` puts it, and is kept by the frees (`hdr_keptN`).
 
@@ -31,9 +31,9 @@ namespace Rv64mc.ProofF.Drop.Claim
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap LeanVM.Protocol.Verifier
 open Rv64mc.ProofF.Alloc.Hyps Rv64mc.ProofF.Alloc.Deallocate
 open Rv64mc.ProofF.BytecodeNew.Front (toNat_ofNat_lt)
-open Rv64mc.ProofF.Drop.VecVecForm (Wr HS hs_next hs_read hs_post free_step FreePre freePre_intro free_contract
-  allocA hs_init allocAt_above le_alignSize hs_block toNat_addc word_eq ne_of_toNat_ne getMem_setMem_lt)
-open Rv64mc.ProofF.Shared (KeccakClaimAtH EVecAtH PVecAtH BufH PVecAtH.hdr_blocks)
+open Rv64mc.ProofF.Drop.VecVecForm (hs_init allocAt_above toNat_addc word_eq ne_of_toNat_ne getMem_setMem_lt)
+open Rv64mc.ProofF.Shared (Wr HS hs_next hs_read hs_post free_step FreePre freePre_intro free_contract allocA
+  le_alignSize hs_block KeccakClaimAtH EVecAtH PVecAtH BufH PVecAtH.hdr_blocks)
 
 variable {env : EnvH} {live own : List Hole} {m0 : MachineState}
 

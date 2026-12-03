@@ -10,23 +10,25 @@
   The Rust panics (`panic_bounds_check`) where a lane or a shifted lane is past the slice, that is where it has fewer
   than 25 elements. `Pre` excludes that (`25 ≤ eqLane.length`): `verify_layer`'s `eq_lane` is `eq_kernel` of 5
   coordinates, 32 elements. So the contract has no stop. The slot is 8-aligned and writable by the callee (`DstOk`:
-  the caller's stack or the heap); the slice is `ESliceH` (track F's, `Keccak/Callees.lean`). The slice may overlap
-  the slot: every element is read before the slot is written (the weights are built in the callee's frame and copied
-  by `memcpy` last).
+  the caller's stack or the heap); the slice is `ESliceH` (track F's, `Shared/Contracts/Multilinear.lean`). The slice
+  may overlap the slot: every element is read before the slot is written (the weights are built in the callee's frame
+  and copied by `memcpy` last).
 
   ## Main definitions
 
   * `LaneWeightsPre`, `LaneWeightsPost`, `LaneWeightsOut`, `LaneWeightsC`
 -/
 
-import Rv64mcFaithful.ProofF.Keccak.Callees
+import Rv64mcFaithful.ProofF.Shared.Contracts.Field
+import Rv64mcFaithful.ProofF.Shared.Contracts.Multilinear
+import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
 import Rv64mc.Spec.Keccak.LaneWeights
 
 namespace Rv64mc.ProofF.Keccak.LaneWeights
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters
-open Rv64mc.ProofF.Keccak.Callees (ESliceH)
-open Rv64mc.ProofF.BytecodeNew (DstOk)
+open Rv64mc.ProofF.Shared.Contracts (ESliceH)
+open Rv64mc.ProofF.Shared (DstOk)
 open Rv64mc.Spec.Keccak.LaneWeights (laneWeights)
 
 /-- The slot (`a0`) 8-aligned and writable, `eq_lane` at `(a1, a2)` with at least 25 elements, `beta` in `a3`, `a4`. -/
