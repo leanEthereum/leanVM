@@ -59,6 +59,8 @@ def parse(path):
     ins, lab = [], {}
     for line in open(path):
         t = line.strip().rstrip(',')
+        if t.endswith(']') and t.count('[') < t.count(']'):
+            t = t[:-1]   # the listing's last instruction closes the list
         m = re.match(r'LinstrR\.Llabel \(LabelKind\.\w+\) (\d+)', t)
         if m:
             lab[int(m.group(1))] = len(ins)
@@ -91,27 +93,43 @@ def width(w):
     return {'b1': 1, 'b2': 2, 'b4': 4, 'b8': 8}.get(w, 8)
 
 
-def analyse(ins, lab):
+def analyse(ins, lab, arity=None, callmem=None, noreturn=()):
+    """`arity`, if given, maps a callee's `Link` name to the argument registers it reads (else all eight); `callmem`
+    maps a call's position to the frame bytes it writes before any read (`kill`) and reads (`gen`), each a list of
+    (offset from the call's `sp`, width): a callee's out-slot and the frame values it reads through a pointer; a call to
+    a callee named in `noreturn` (a panic, `halt`) has no successor."""
     n = len(ins)
-    # sp's offset from entry at each position (straight-line moves by constants)
-    delta, d, esc = [0] * n, 0, set()
-    for k, x in enumerate(ins):
-        delta[k] = d
-        if x[0] == 'set' and x[1] == 'x2':
-            c = sp_off(x[2])
-            d += c if c is not None else 0
-        elif x[0] == 'set' and x[1] != 'x2' and sp_off(x[2]) is not None:
-            esc.add(delta[k] + sp_off(x[2]))
     succ = []
     for k, x in enumerate(ins):
         if x[0] == 'goto':
             succ.append([lab[x[1]]])
         elif x[0] == 'cond':
             succ.append([k + 1, lab[x[2]]] if k + 1 < n else [lab[x[2]]])
-        elif x[0] == 'ret':
+        elif x[0] == 'ret' or (x[0] == 'call' and re.search(r'\[L\.«?(\w+?)»?\.idx\]', x[1]) and
+                               re.search(r'\[L\.«?(\w+?)»?\.idx\]', x[1]).group(1) in noreturn):
             succ.append([])
         else:
             succ.append([k + 1] if k + 1 < n else [])
+    # sp's offset from entry at each position, propagated along the control flow from the entry (`sp` moves only by
+    # constants; an out-of-line block after the epilogue in listing order still runs inside the frame)
+    delta, esc, todo = [None] * n, set(), [0]
+    delta[0] = 0
+    while todo:
+        k = todo.pop()
+        x, d = ins[k], delta[k]
+        if x[0] == 'set' and x[1] == 'x2':
+            c = sp_off(x[2])
+            d += c if c is not None else 0
+        for j in succ[k]:
+            if delta[j] is None:
+                delta[j] = d
+                todo.append(j)
+            elif delta[j] != d:
+                raise SystemExit('sp offset differs at position %d: %d and %d' % (j, delta[j], d))
+    delta = [0 if v is None else v for v in delta]
+    for k, x in enumerate(ins):
+        if x[0] == 'set' and x[1] != 'x2' and sp_off(x[2]) is not None:
+            esc.add(delta[k] + sp_off(x[2]))
     live = [(set(), set()) for _ in range(n + 1)]
     changed = True
     while changed:
@@ -140,7 +158,14 @@ def analyse(ins, lab):
                 r |= regs_of(x[1])
             elif x[0] == 'call':
                 r -= set(CALLER)
-                r |= set(ARGS) | regs_of(x[1].split('Target.')[1])
+                m = re.search(r'\[L\.(?:«)?(\w+?)(?:»)?\.idx\]', x[1])
+                used = arity[m.group(1)] if arity and m and m.group(1) in arity else set(ARGS)
+                r |= set(used) | regs_of(x[1].split('Target.')[1])
+                if callmem and k in callmem:
+                    kill, gen = callmem[k]
+                    for c, w in kill:
+                        s = {(o, ww) for o, ww in s if not (delta[k] + c <= o and o + ww <= delta[k] + c + w)}
+                    s |= {(delta[k] + c + j, 8) for c, w in gen for j in range(0, w, 8)}
             elif x[0] == 'ret':
                 r = set(RET)
             if (r, s) != live[k]:
