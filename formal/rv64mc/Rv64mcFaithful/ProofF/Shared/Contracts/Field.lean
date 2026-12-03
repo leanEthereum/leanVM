@@ -1,8 +1,10 @@
 /-
   Rv64mcFaithful.ProofF.Shared.Contracts.Field
 
-  **The frozen contracts of track F's field kernels** (`waves.md` 2.3), over `HoldsTH`: none reaches the allocator,
-  so each is the plain shape of `MemsetH` (`WFcommon.md` section 2): it writes only its own stack and never stops.
+  **The frozen contracts of track F's field kernels** (`waves.md` 2.3), over `HoldsTH`. Those of wave F1 and `KInvC`
+  reach no allocator, so each is the plain shape of `MemsetH` (`WFcommon.md` section 2): it writes only its own
+  stack and never stops. `ESumChainC` frees (the drop shape, no stop) and `PowersC` allocates (`ContractTH`, stopping
+  only without `Room`).
 
   * `ClmulC`: `verifier::field::clmul(a, b) -> u128`, `Model.clmul` (`Spec.Field.Clmul.Post`, reused);
   * `EMulC`: `<E as Mul>::mul`, `Model.eMul` on the limbs (`Spec.Field.EMul.Post`, reused);
@@ -19,7 +21,8 @@
   * `PowersC` (wave F3): `powers(base, count) -> Vec<E>`, `Model.powersM` of `base`'s limbs: `ContractTH` in the
     `alloc` shape (`WFcommon.md` sections 2 to 4), the result's header at the `sret` slot `a0` (`SlotH`), owning the
     one buffer it returns (`FreshBufs`), peak and drift `alignSize (16 count)` (none for `count = 0`); it stops only
-    without `Room` (`capacity_overflow`, where `16 count` overflows, has no `Room` either).
+    without `Room` (at the image's allocator, whose heap ends below `2^63`, `capacity_overflow`, where `16 count`
+    exceeds `isize::MAX`, has no `Room` either).
 
   The owner's theorems: `Field.Clmul.total_image`, `Field.EMul.total_image`, `Field.EPow.total_image`,
   `Field.KInv.total_image`, `Field.ESumChain.total_image`, `Field.Powers.total_image`, each at the image's function

@@ -8,6 +8,8 @@
 
   * `KeptH.zero`: an empty range is kept.
   * `KeptH.of_block`: bytes inside a heap block in use the call does not own are kept (`OffFree`'s heap case).
+  * `KeptH.of_stack`: bytes at or above the callee's `sp` (the caller's frame) are kept.
+  * `KeptH.mono`, `SlotH.mono`: both survive more blocks protected and a lower `sp`.
   * `UsizeSliceH.of_usizeVecAtH`: a `Vec<usize>` in the heap gives its slice, a capacity-0 one included.
 -/
 
@@ -34,6 +36,38 @@ theorem KeptH.of_block {b : Hole} (hb : b ∈ live) (hbo : b ∉ own) (hlo : b.a
   · exact h
   · omega
   · exact hp ⟨b, hb, hbo, by unfold Hole.Mem; omega⟩
+
+/-- **Bytes at or above the callee's `sp` are kept**: the caller's frame, above the stack limit. -/
+theorem KeptH.of_stack (hsl : env.stackLimit.toNat ≤ sp.toNat) (ha : sp.toNat ≤ a.toNat) :
+    KeptH env live own sp a n := by
+  intro x hx₁ _ hw
+  have hl := env.layout
+  obtain ⟨-, -, -, hs, -⟩ := env.alloc_ok
+  rcases hw with h | h | h | ⟨-, h, -⟩
+  · omega
+  · exact h
+  · omega
+  · omega
+
+/-- **`KeptH` survives more blocks protected and a lower `sp`**: every block protected at `(live, own)` is at
+`(live', own')`, and the callee's stack `[stackLimit, sp')` lies inside `[stackLimit, sp)`. -/
+theorem KeptH.mono {live' own' : List Hole} {sp' : Word} (h : KeptH env live own sp a n)
+    (hl : ∀ b ∈ live, b ∉ own → b ∈ live' ∧ b ∉ own') (hsp : sp'.toNat ≤ sp.toNat) :
+    KeptH env live' own' sp' a n := by
+  intro x hx₁ hx₂ hw
+  refine h x hx₁ hx₂ ?_
+  rcases hw with h | h | h | ⟨h₁, h₂, hp⟩
+  · exact .inl ⟨h.1, by omega⟩
+  · exact .inr (.inl h)
+  · exact .inr (.inr (.inl h))
+  · exact .inr (.inr (.inr ⟨h₁, h₂, fun ⟨b, hb, hbo, hm⟩ => hp ⟨b, (hl b hb hbo).1, (hl b hb hbo).2, hm⟩⟩))
+
+/-- **`SlotH` survives more blocks protected and a lower `sp`**, as `KeptH.mono`. -/
+theorem SlotH.mono {live' own' : List Hole} {sp' : Word} (h : SlotH live own sp a n)
+    (hl : ∀ b ∈ live, b ∉ own → b ∈ live' ∧ b ∉ own') (hsp : sp'.toNat ≤ sp.toNat) : SlotH live' own' sp' a n := by
+  obtain ⟨h₁, h₂, h₃ | ⟨b, hb, hbo, hlo, hhi⟩⟩ := h
+  · exact ⟨h₁, h₂, .inl ⟨by omega, h₃.2⟩⟩
+  · exact ⟨h₁, h₂, .inr ⟨b, (hl b hb hbo).1, (hl b hb hbo).2, hlo, hhi⟩⟩
 
 /-- **A `Vec<usize>` in the heap gives its slice**: from the header at `a`, the pointer and length words; an empty
 `Vec` (capacity 0, dangling pointer) gives the empty slice. -/
@@ -69,5 +103,17 @@ info: 'Rv64mc.ProofF.Shared.UsizeSliceH.of_usizeVecAtH' depends on axioms: [prop
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms UsizeSliceH.of_usizeVecAtH
+
+/-- info: 'Rv64mc.ProofF.Shared.KeptH.of_stack' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms KeptH.of_stack
+
+/-- info: 'Rv64mc.ProofF.Shared.KeptH.mono' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms KeptH.mono
+
+/-- info: 'Rv64mc.ProofF.Shared.SlotH.mono' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms SlotH.mono
 
 end Rv64mc.ProofF.Shared

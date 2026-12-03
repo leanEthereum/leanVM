@@ -8,6 +8,9 @@
 # reference's `log2`; `f3-pow-P` charges `powers` one element fewer; `f3-eqa-sel` shifts the reference's selector by
 # one more bit; `f3-eqk-P` drops the `Scaler` table from `eq_kernel`'s peak; `f3-mle-ref` swaps the reference's first
 # pass's halves. Each post also checks that the slices (and `eq_above`'s placement) are unchanged, for chaining.
+# `Pre` mutations (review of F3, M1), caught by `f3_states.py`'s unit states: `f3-so-noapart`, `f3-eqk-noapart`,
+# `f3-mle-noapart` drop the slot/slice apartness; `f3-eqa-nov` drops `variables <= len`; `f3-pow-hole` admits a slot in
+# a heap hole. Stop mutation: `f3-stop-P` evaluates the exact stop's `Room` at a quarter of the peak.
 from contracts.common import Contract, MUT, STACKLIM, STACKTOP, BOT, TOP, ALLOC, ALLOC_SIZE, in_window, read_ok, \
     stop_exact
 from contracts.field_f1 import eslice, elems
@@ -153,7 +156,7 @@ class AllocF3(Contract):
     stops = True
 
     def stop(self, c, x, mem):
-        return stop_exact(c, x, self.P(c), False)
+        return stop_exact(c, x, self.P(c) // 4 if 'f3-stop-P' in MUT else self.P(c), False)
 
     def D(self, c):
         return self.P(c)
@@ -166,7 +169,8 @@ class StackOffsetsC(AllocF3):
 
     def pre(self, c):
         a, p, n = c.regs[10], c.regs[11], c.regs[12]
-        apart = None if n == 0 or a + 32 <= p or p + 8 * n <= a else 'slot overlaps the sizes slice'
+        apart = None if n == 0 or a + 32 <= p or p + 8 * n <= a or 'f3-so-noapart' in MUT else \
+            'slot overlaps the sizes slice'
         return first(slot_h(c, a, 32), usize_slice(c, p, n), kept_h(c, p, 8 * n), apart)
 
     def snap(self, c):
@@ -220,7 +224,10 @@ class PowersC(AllocF3):
     shape = 'alloc'
 
     def pre(self, c):
-        return slot_h(c, c.regs[10], 24)
+        a = c.regs[10]
+        if 'f3-pow-hole' in MUT and a % 8 == 0 and BOT <= a and a + 24 <= TOP:
+            return None
+        return slot_h(c, a, 24)
 
     def P(self, c):
         n = c.regs[13]
@@ -269,6 +276,8 @@ class EqAboveC(AllocF3):
         r = first(kept_h(c, a, 16), eslice(c, p, n), kept_h(c, p, 16 * n))
         if r is not None:
             return r
+        if 'f3-eqa-nov' in MUT:
+            return None
         return None if c.emu.peek(a) <= n else 'variables %d above the point length %d' % (c.emu.peek(a), n)
 
     def snap(self, c):
@@ -302,7 +311,7 @@ class EqKernelC(AllocF3):
         r = first(slot_h(c, a, 24), eslice(c, p, n), kept_h(c, p, 16 * n))
         if r is not None:
             return r
-        if n and not (a + 24 <= p or p + 16 * n <= a):
+        if n and not (a + 24 <= p or p + 16 * n <= a) and 'f3-eqk-noapart' not in MUT:
             return 'slot overlaps the point'
         return None if n < 64 else 'point of %d coordinates' % n
 
@@ -338,9 +347,16 @@ class MultilinearEvalEC(AllocF3):
     shape = 'scoped'
 
     def pre(self, c):
-        a = c.regs[10]
-        return first(slot_h(c, a, 24), eslice(c, c.regs[11], c.regs[12]), kept_h(c, c.regs[11], 16 * c.regs[12]),
-                     eslice(c, c.regs[13], c.regs[14]), kept_h(c, c.regs[13], 16 * c.regs[14]))
+        a, t, p, n = c.regs[10], c.regs[11], c.regs[13], c.regs[14]
+        r = first(slot_h(c, a, 24), eslice(c, t, c.regs[12]), kept_h(c, t, 16 * c.regs[12]), eslice(c, p, n),
+                  kept_h(c, p, 16 * n))
+        if r is not None or 'f3-mle-noapart' in MUT:
+            return r
+        if c.regs[12] and not (a + 24 <= t or t + 16 * c.regs[12] <= a):
+            return 'slot overlaps the table'
+        if n and not (a + 24 <= p or p + 16 * n <= a):
+            return 'slot overlaps the point'
+        return None
 
     def snap(self, c):
         return elems(c, c.regs[11], c.regs[12]), elems(c, c.regs[13], c.regs[14])

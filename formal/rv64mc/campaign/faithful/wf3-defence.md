@@ -1,12 +1,26 @@
-# Wave F3 defence (in progress): F's remaining contracts, `powers`, `ScalerNew.unrolled`'s split
+# Wave F3 defence: F's remaining contracts, `powers`, `stack_offsets`, the drafted F3 contracts
 
-Worktree `leanVM-t9`, branch `formal/rv64mc-faithful-wf3`, from `d96fc00ea`, with the faithful branch (`f05762829`) and `formal/rv64mc-faithful-wf2` (the F2 review fixes, `d40eb6a705`) merged.
+- **Worktree / branch:** `leanVM-t9`, `formal/rv64mc-faithful-wf3`, from `d96fc00ea`, with the faithful branch (`f05762829`) and `formal/rv64mc-faithful-wf2` (the F2 review fixes, `d40eb6a705`) merged.
+- **Head:** the commit of review round 1 (C1, M1, minors), then the drafted contracts' commit; the hashes are in the coordinator's message and the log.
+- **Commits, oldest first:** `0cd273a88b` (the five contracts frozen), `d76389af93` (`ScalerNew.unrolled` split), `9c35ba1f04` (`powers` at the image), `08083cacb6` (defence so far), `3c23e7f477` (`StackOffsetsPre` fixed), `c3bb430bba` (ScalerNew uses Shared's `gsn`), then review round 1 (C1, M1, minors 1 to 6) and the drafted contracts of section 1c.
+- **Brief:** the coordinator's track-F brief (fix `StackOffsetsC`, prove `stack_offsets` and the rest of F3, remove one `gsn`), then the review of F3's statements (`review-wf3-statements.md`: C1, M1, minors 1 to 7).
 
-## 1. Frozen contracts (commit `0cd273a88b`)
+## 1. Frozen contracts
 
-`StackOffsetsC`, `PowersC`, `EqKernelC` (alloc, `ContractTH`), `EqAboveC`, `MultilinearEvalEC` (scoped, `ScopedTH`), over the new `Shared/Repr/Multilinear.lean` (`PlacementAtH`, `StackWeightAtH`, `StackClaimsAtH`, `UsizeSliceH`, `KeptH`, `SlotH`, `SlotOut`, `FreshBufs`) and `Shared/Lemmas/MultilinearArgs.lean` (`KeptH.zero`, `KeptH.of_block`, the bridge `UsizeSliceH.of_usizeVecAtH`). Capture (`capture_f3.py`, seed 9709, 72 runs): 4,636 calls, 0 failures; one mutation caught per contract (seeds 9702 to 9706); the Model route agrees for `stackOffsetsRust`, `powersM`.
+`StackOffsetsC`, `PowersC`, `EqKernelC` (alloc, `ContractTH`), `EqAboveC`, `MultilinearEvalEC` (scoped, `ScopedTH`), frozen at `0cd273a88b`, with two statement changes since: `StackOffsetsPre` at `3c23e7f477` and `MultilinearEvalEPre` in the commit of review round 1 (both below). Over `Shared/Repr/Multilinear.lean` (`PlacementAtH`, `StackWeightAtH`, `StackClaimsAtH`, `UsizeSliceH`, `KeptH`, `SlotH`, `SlotOut`, `FreshBufs`) and `Shared/Lemmas/MultilinearArgs.lean` (`KeptH.zero`, `KeptH.of_block`, `KeptH.of_stack`, `KeptH.mono`, `SlotH.mono`, `UsizeSliceH.of_usizeVecAtH`).
 
-Checked against `WFcommon`'s rules up to `dddf962725`: pointer conditions only in the nonempty case; doubleword reads aligned; every region read across allocations `KeptH` (OffFree, off the callee's stack and the allocator's static) and, for loads, a window fact (`ESliceH`/`UsizeSliceH`'s `inWindow`, `ReadOk` on the placement); loops test before reading; re-passed inputs restated in each post. Two Rust panics the Model does not have are excluded in `Pre`, not stated as `Fail`: `eq_above` at `variables > len`, `eq_kernel` at 64 coordinates or more.
+Checked against `WFcommon`'s rules: pointer conditions only in the nonempty case; doubleword reads aligned; every region read across allocations `KeptH` and, for loads, a window fact (`ESliceH`/`UsizeSliceH`'s `inWindow`, `ReadOk` on the placement); loops test before reading; every slice a post restates is apart from every slot the function writes (the rule C1 broke, now held by all three contracts with a slot and slices: `StackOffsetsPre`, `EqKernelPre`, `MultilinearEvalEPre`; `EqAboveC` and `PowersC` write no slot over an input). Two Rust panics the Model does not have are excluded in `Pre`: `eq_above` at `variables > len`, `eq_kernel` at 64 coordinates or more; their discharges are owed by the callers and listed in `status.md`'s notes (review minor 1). A `capacity_overflow` is a stop without `Room` only at the image's allocator (review minor 5): said in both modules' docstrings.
+
+**Which Python line checks which Lean conjunct** (`contract-fuzz/contracts/field_f3.py`):
+
+| contract | Lean conjunct | Python |
+| --- | --- | --- |
+| all alloc/scoped | `own = []` | capture's `alloc`/`scoped` shapes own nothing; `slot_h` and `kept_h` take `own = []` |
+| `StackOffsetsPre` | `SlotH … 32`, `UsizeSliceH`, `KeptH`, apartness | `slot_h(c, a, 32)`, `usize_slice` (alignment, window, below the stack limit or at or above `sp`, nonempty only; `len` is `a2`, elements are words, the end bound follows from the window), `kept_h(c, p, 8 n)`, `apart` |
+| `PowersPre` | `SlotH … 24` | `slot_h(c, a, 24)` |
+| `EqAbovePre` | `PlacementAtH` (read), alignment, `ReadOk`, `KeptH` (placement), `ESliceH`, `KeptH` (point), `variables ≤ len` | `a % 8`, `read_ok(c.sp, a, 16)`, `kept_h(c, a, 16)`, `eslice`, `kept_h(c, p, 16 n)`, `peek(a) <= n` |
+| `EqKernelPre` | `SlotH`, `ESliceH`, `KeptH`, apartness, `len < 64` | `slot_h(c, a, 24)`, `eslice`, `kept_h`, `a + 24 <= p or p + 16 n <= a`, `n < 64` |
+| `MultilinearEvalEPre` | `SlotH`, `ESliceH` and `KeptH` of each slice, the two apartness conjuncts | `slot_h(c, a, 24)`, `eslice`/`kept_h` twice, `slot overlaps the table`, `slot overlaps the point` |
 
 ### Frozen statement changed: `StackOffsetsPre` (approved by the coordinator)
 
@@ -50,11 +64,68 @@ def StackOffsetsPre (env : EnvH) (ns : List Nat) (live own : List Hole) (_τ : N
 - Capture on all twelve fixtures (honest, flipped, truncated, and one random flip each, 72 runs, with the fixed `pre`), `python3 -I campaign/faithful/contract-fuzz/capture_f3.py --contracts stack_offsets,powers,eq_above,eq_kernel,mle_e --flips 1 --seed 9802 --jobs 8 <the 36 fixture files>` (log `run_capture_f3_9802.log`), rc 0, last line: `summary: … 72 runs, 4937 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors, … StackOffsetsC 120 calls, Pre fails 0, other failures 0)`. The callers' sites (`BusLayout`, `BuildLayout`: slot in the caller's stack, sizes in a heap block) all meet the new conjunct.
 - `lake build Rv64mcFaithful.ProofF.Shared.Contracts.Multilinear`: rc 0, no warning from the module.
 
+### Frozen statement changed: `MultilinearEvalEPre` (review round 1, C1)
+
+**What.** `MultilinearEvalEC` was false as frozen: the 24-byte `Result` slot at `a0` could overlap the table or the point (both in the caller's stack, or in one block in use), the code stores the `Result` at the slot on return, and the post restates both slices. Counterexample (the reviewer's, now unit states in `f3_states.py`): `a0 = a1 = 0xbffff040`, `mle = [(5, 7)]`, `pt = []`; the `Ok` tag overwrites `mle[0]`. Before:
+
+```lean
+def MultilinearEvalEPre (env : EnvH) (mle pt : List E) (live : List Hole) (_τ : Nat) (regs : Reg → Word)
+    (m : MachineState) : Prop :=
+  SlotH live [] (regs .x2) (regs .x10) GenF.Layouts.ResultE.byteSize ∧
+    ESliceH env (regs .x2) (regs .x11) (regs .x12) mle m ∧
+    KeptH env live [] (regs .x2) (regs .x11) (GenF.Layouts.E.byteSize * mle.length) ∧
+    ESliceH env (regs .x2) (regs .x13) (regs .x14) pt m ∧
+    KeptH env live [] (regs .x2) (regs .x13) (GenF.Layouts.E.byteSize * pt.length)
+```
+
+After (two conjuncts added, `EqKernelPre`'s shape, the reviewer's text):
+
+```lean
+def MultilinearEvalEPre (env : EnvH) (mle pt : List E) (live : List Hole) (_τ : Nat) (regs : Reg → Word)
+    (m : MachineState) : Prop :=
+  SlotH live [] (regs .x2) (regs .x10) GenF.Layouts.ResultE.byteSize ∧
+    ESliceH env (regs .x2) (regs .x11) (regs .x12) mle m ∧
+    KeptH env live [] (regs .x2) (regs .x11) (GenF.Layouts.E.byteSize * mle.length) ∧
+    ESliceH env (regs .x2) (regs .x13) (regs .x14) pt m ∧
+    KeptH env live [] (regs .x2) (regs .x13) (GenF.Layouts.E.byteSize * pt.length) ∧
+    (mle = [] ∨ (regs .x10).toNat + GenF.Layouts.ResultE.byteSize ≤ (regs .x11).toNat ∨
+      (regs .x11).toNat + GenF.Layouts.E.byteSize * mle.length ≤ (regs .x10).toNat) ∧
+    (pt = [] ∨ (regs .x10).toNat + GenF.Layouts.ResultE.byteSize ≤ (regs .x13).toNat ∨
+      (regs .x13).toNat + GenF.Layouts.E.byteSize * pt.length ≤ (regs .x10).toNat)
+```
+
+**Why.** All four call sites pass a slot in their own frame and heap slices (the review), so the conjuncts cost an `omega`. **Claims.** The counterexample states and the one-block variant are excluded; no captured call is. **Evidence.** Below (section 1b); `lake build Rv64mcFaithful.ProofF.Shared.Contracts.Multilinear Rv64mcFaithful.ProofF.Shared.Lemmas.MultilinearArgs`: rc 0, no warning from either module.
+
+### 1b. Fuzz obligations of the review (M1), for all five contracts
+
+`contract-fuzz/f3_states.py` (new) runs constructed states on the image and checks each contract's own `pre`, then where it holds the post plus the frame (no word of the caller's stack region or the blocks in use changed outside `Out`) and `hi ≤ τ + D` (`alloc`) or `≤ τ` (`scoped`) on a return, and the exact stop (`stop_exact`, `Room` at the state's `τ`) on a halt. From `formal/rv64mc`, `python3 -I campaign/faithful/contract-fuzz/f3_states.py $PWD/campaign/faithful/contract-fuzz out/genF.elf <mode> [MUT]`:
+
+- `unit` (`run_f3_states_unit_9901.log`), rc 0: `states 44, pre held 31, returns 28, stops 3, unsound 0, pre verdict wrong 0`. The reviewer's states (the C1 counterexamples A to C and the one-block variant, rejected; `multilinear_eval`'s `Err` exits at `n = 64, t = 1`, `t = 3, n = 2`, `t = 0, n = 0`; empty `stack_offsets` at pointers `8` and `3`; sizes `65, 64, 130` for the masked shift; `eq_above` at `d = 0`, empty, `variables = 70`, the excluded panic; `eq_kernel` at `n = 0, 1, 3, 9` and the excluded `n = 64` and overlap; `powers` at `0, 1, 5` and past `isize::MAX`, which stop; a `powers` slot in a heap hole, rejected; six `stack_point` states for the drafted `StackPointC`, below), each with its expected `pre` verdict.
+- `Pre` mutations, each caught on the unit states (rc 1, unsound states): `f3-so-noapart` 2, `f3-eqk-noapart` 1, `f3-mle-noapart` 3, `f3-eqa-nov` 1, `f3-pow-hole` 1 (`run_f3_states_unit_mut_<m>_9902.log`).
+- `stops` (`run_f3_states_stops_9903.log`), rc 0: `states 26, pre held 26, returns 17, stops 9, unsound 0`: a heap whose only hole is its last `room` bytes, for all five functions, including the mid-run failures (`eq_kernel` `n = 9` with room for the result but not the `Scaler` table, `multilinear_eval` `t = 1024` likewise) and the `Err` exit with no room (`P = 0`, it returns). Stop mutation `f3-stop-P` (`Room` at a quarter of the peak), rc 1, caught at every no-`Room` stop (`run_f3_states_stops_mut_f3-stop-P_9904.log`).
+- `random 3500 9907` (`run_f3_states_random_9907.log`): rc 0, `states 17500, pre held 13281, returns 13281, stops 0, unsound 0`; `Pre` held at 2,769 (`stack_offsets`), 3,168 (`powers`), 2,271 (`eq_above`), 2,732 (`eq_kernel`) and 2,341 (`multilinear_eval`) states, at least 2,000 each. Each state draws the slot and the slices from the caller's stack and three blocks in use, in a small window so that they often overlap, rarely from the callee's stack, the hole or an unaligned address; random lengths (empty included, `multilinear_eval` with a mismatched table size, `eq_kernel` at 64) and contents. Its mutation check, `random 300 9906 f3-mle-noapart`: 15 unsound states, rc 1 (`run_f3_states_random_mut_f3-mle-noapart_9906.log`).
+- Capture on the twelve fixtures with the C1 fix: `capture_f3.py --contracts stack_offsets,powers,eq_above,eq_kernel,mle_e --flips 1 --seed 9908 --jobs 6 <36 fixtures>`, rc 0: `72 runs, 5051 calls checked, 0 failures (Pre 0, other 0) … MultilinearEvalEC 550 calls, Pre fails 0` (`run_capture_f3_9908.log`).
+
+### 1c. Drafted contracts (not frozen: they wait for a statement review)
+
+- **`StackClaimsDropC`** (`ProofF/Drop/DropGlueVecStackClaimsDefs.lean`): `drop_glue::<Vec<(StackWeight, E)>>`, consume, `VecPairsDropC`'s shape over `StackClaimsAtH` (`HdrAtN`, `bs.Nodup`, `bs ⊆ own`; post `DropPost`, `P = D = 0`, never stops). The code tells the variants by the tag word's sign and value; `PlacedRing`'s untagged word is its point's capacity, below `2^60` by `VecAtH`'s `ptr + 16 cap < 2^64`, so the signed test agrees with `StackWeightAtH`.
+- **`StackPointC`** (`Shared/Contracts/StackPoint.lean`): `Placement::stack_point(&self, point, stack_log)`, alloc, `stackPointP n d = allocP (16 d) + allocP (16 (n + d))`, `d = stack_log - variables`. ABI read from the template: `a0` sret, `a1` `&Placement`, `(a2, a3)` the point, `a4` `stack_log`. `Pre`: `SlotH`, `PlacementAtH` aligned, `ReadOk` and `KeptH`, `ESliceH` and `KeptH` of the point (`concat` reads it after the selector's allocation, and asks `OffFree`), `variables ≤ stack_log` (the Rust panics on the wrapped length where the Model truncates; owed by `walk`, `status.md`), the slot apart from the placement and from a nonempty point (both restated in the post; `concat` writes the slot and asks the point apart from it). Post: `FreshBufs`, `EVecAtH` of `Model.PlacementRust.stackPoint`, placement and point unchanged.
+- **Fuzz** (`contracts/field_f3b.py`, `capture_f3b.py`): `capture_f3b.py --contracts stack_point,stack_claims_drop --flips 1 --seed 9812 --jobs 6 <36 fixtures>`, rc 0: `72 runs, 1768 calls checked, 0 failures … StackClaimsDropC 13 calls …; StackPointC 1755 calls, Pre fails 0, other failures 0` (`run_capture_f3b_9812.log`). Mutations: `f3b-sp-sel` caught on two fixtures (532 failures, `run_capture_f3b_mutation_f3b-sp-sel_9813.log`); `f3b-sp-P` passes capture (the fixtures' heaps have holes below `τ`, so both allocations land under it) and is caught by `f3_states.py unit f3b-sp-P` (2 unsound states, `run_f3_states_unit_mut_f3b-sp-P_9902.log`). `drops-own-short` caught on two fixtures (4 failures, `run_capture_f3b_mutation_drops-own-short_9813.log`). Owed before freezing: a random-state mode for both.
+- **`extend_desugared`**: no contract yet. Its arguments are the claims' `FilterMap` over `&Layout` (the closure reads `layout.placements` at `+0x68/+0x70` and `stack_log` at `+0xa8`), so it needs track L's `LayoutAtH`/`OptPlacementAtH` (`Shared/Repr/Layout.lean`, on `formal/rv64mc-faithful-wl1b`, not yet in the faithful branch) and `capTo` (`Shared/Contracts/Layout.lean`) for the capacity pin. The Rust panics (`panic_bounds_check`) where a claim's column is past `placements.len()`, where the Model's `getD` skips: a `Pre` exclusion (every column below the length) owed by `walk`, or the `Fail` form with its Model lemma; to be decided with the review.
+
 ## 2. Proofs
 
-- `powers` (`9c35ba1f04`): `Field.Powers.total_image env hae hd (hn : 384 ≤ need) : PowersC …`, closed (open: `env.alloc = AllocEnv.image`, `clmul`'s mask). Heartbeats: `entry` 127,177; `entryT` 329,875 (raised to 500,000: one run over the inlined allocation, 2 calls); `step123` 71,948; `fin130` 155,795; the rest under 13,000. New `Shared/Lemmas/StackWords.lean` (`gsn`, `getMem_setMem_below`, `VecAtH.move`); `ScalerNew/Cut.lean`'s `gsn` duplicates it.
+- `powers` (`9c35ba1f04`): `Field.Powers.total_image env hae hd (hn : 384 ≤ need) : PowersC …`, closed (open: `env.alloc = AllocEnv.image`, `clmul`'s mask). Heartbeats: `entry` 127,177; `entryT` 329,875 (raised to 500,000: one run over the inlined allocation, 2 calls); `step123` 71,948; `fin130` 155,795; the rest under 13,000. New `Shared/Lemmas/StackWords.lean` (`gsn`, `getMem_setMem_below`, `VecAtH.move`); `ScalerNew/Cut.lean`'s copy of `gsn` removed at `c3bb430bba` (ScalerNew rebuilt, rc 0).
 - `ScalerNew.unrolled` split (`d76389af93`, cherry-picked to `wf2` as `d2d3da7d24`): `part57` 185,601, `part137` 445,995, `part180` 421,447 heartbeats, over the cuts `C137`, `C180`.
 
-## 3. Not done
+## 3. Review round 1: what was done for each finding
 
-`stack_offsets`, `drop<Vec<(StackWeight, E)>>`, `Placement::eq_above`, `Placement::stack_point`, `extend_desugared`; wave F4's `eq_kernel`, `multilinear_eval<E>`.
+- **C1**: fixed (section "Frozen statement changed: `MultilinearEvalEPre`").
+- **M1**: section 1b (unit states with expected verdicts, `Pre` and stop mutations, stop states with `Room` at `τ`, the unvisited paths, a random-state mode for all five), and the conjunct table of section 1.
+- **M2**: the coordinator is told (tracks B, K, L, W must take `StackOffsetsPre`'s fifth conjunct and `MultilinearEvalEPre`'s two new ones; `Bus/Pending.lean` on `wb2` copies the old `StackOffsetsPre`).
+- **Minor 1**: `status.md`'s notes list the excluded panics and who owes them. **Minor 2**: `status.md` rows. **Minor 3**: this header. **Minor 4**: `Field.lean`'s docstring. **Minor 5**: both modules' docstrings. **Minor 6**: `KeptH.of_stack`, `KeptH.mono`, `SlotH.mono` in `Shared/Lemmas/MultilinearArgs.lean`, pinned (their axioms are `[propext, Quot.sound]`).
+- **Minor 7** (not done): `GenF.Layouts` has no entry for the tuple `(Vec<u64>, usize)`; adding one means changing `scripts/gen.py` and regenerating `GenF`, which workers may not do. The offset `Vec.byteSize` stays read from the code, checked by capture and the unit states on this image; a regenerated image must recheck it.
+
+## 4. Not done
+
+`stack_offsets` (a proof worker is on it), `drop<Vec<(StackWeight, E)>>`, `Placement::eq_above`, `Placement::stack_point`, `extend_desugared` (no contract, section 1c); wave F4's `eq_kernel`, `multilinear_eval<E>`.

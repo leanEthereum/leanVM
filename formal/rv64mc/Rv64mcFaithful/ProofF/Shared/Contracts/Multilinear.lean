@@ -23,7 +23,10 @@
   `ContractTH` (`alloc`: own nothing, return the result's buffer, `FreshBufs`) and `ScopedTH` (free what they
   allocate). Each stops (`HeapStop`) only without `Room` for its peak `P`: a `Pre` excludes every panic the Model does
   not have. Pointer arguments read after an allocation are `KeptH`; an `sret` slot is `SlotH` (the caller's stack or a
-  block in use the call does not own) and the frame's `Out`. Peaks and drifts charge `alignSize`.
+  block in use the call does not own) and the frame's `Out`. Peaks and drifts charge `alignSize`. A
+  `capacity_overflow` (a buffer's size past `isize::MAX`, as in `eq_above` and `eq_kernel` at 59 coordinates or more)
+  is a stop without `Room` only at the image's allocator, whose heap ends below `2^63`: every owner's `total_image`
+  assumes `env.alloc = AllocEnv.image`.
 
   * `StackOffsetsC` (F3): `stack_offsets(sizes)`, `Model.stackOffsetsRust`, `alloc`;
   * `EqAboveC` (F3): `Placement::eq_above(&self, point)`, `Model.PlacementRust.eqAbove`, `scoped`;
@@ -239,14 +242,19 @@ def multilinearEvalEP (t n : Nat) : Nat :=
   else 0
 
 /-- **`multilinear_eval::<E>`'s arguments**: the result's slot at `a0` (`SlotH`); the table's and the point's slices
-at `(a1, a2)` and `(a3, a4)` (`ESliceH`), kept by the call (`KeptH`). -/
+at `(a1, a2)` and `(a3, a4)` (`ESliceH`), kept by the call (`KeptH`), each apart from the slot when nonempty (the
+code stores the `Result` at the slot on return, and the post restates both slices). -/
 def MultilinearEvalEPre (env : EnvH) (mle pt : List E) (live : List Hole) (_τ : Nat) (regs : Reg → Word)
     (m : MachineState) : Prop :=
   SlotH live [] (regs .x2) (regs .x10) GenF.Layouts.ResultE.byteSize ∧
     ESliceH env (regs .x2) (regs .x11) (regs .x12) mle m ∧
     KeptH env live [] (regs .x2) (regs .x11) (GenF.Layouts.E.byteSize * mle.length) ∧
     ESliceH env (regs .x2) (regs .x13) (regs .x14) pt m ∧
-    KeptH env live [] (regs .x2) (regs .x13) (GenF.Layouts.E.byteSize * pt.length)
+    KeptH env live [] (regs .x2) (regs .x13) (GenF.Layouts.E.byteSize * pt.length) ∧
+    (mle = [] ∨ (regs .x10).toNat + GenF.Layouts.ResultE.byteSize ≤ (regs .x11).toNat ∨
+      (regs .x11).toNat + GenF.Layouts.E.byteSize * mle.length ≤ (regs .x10).toNat) ∧
+    (pt = [] ∨ (regs .x10).toNat + GenF.Layouts.ResultE.byteSize ≤ (regs .x13).toNat ∨
+      (regs .x13).toNat + GenF.Layouts.E.byteSize * pt.length ≤ (regs .x10).toNat)
 
 /-- **`multilinear_eval::<E>`'s result**, two-sided by `ResultEAtH`: `Ok` with `Model.multilinearEvalRust`'s value
 where it has one, `Err` exactly where it fails; both slices unchanged, for the caller's next call. -/
