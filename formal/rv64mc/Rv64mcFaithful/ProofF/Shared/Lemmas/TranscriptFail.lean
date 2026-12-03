@@ -62,7 +62,6 @@ theorem sumcheckFail_none {count : Nat} : ∀ (eqs : List (Option E)) (acc : Lis
     · simp [List.foldlM_cons, StateT.run_bind, Model.TM.sumcheckRound, roundPolyFail_none h]
     · simp [List.foldlM_cons, StateT.run_bind, h1, sumcheckFail_none es acc' t' h2]
 
-
 /-! ## Stepping through binds -/
 
 theorem bind_none {α β : Type} {x : Model.TM α} {f : α → Model.TM β} {t : Model.TState} (h : x.run t = none) :
@@ -263,5 +262,44 @@ theorem require_state {c : Prop} [Decidable c] {t t' : Model.TState} (h : (Model
 
 /-- info: 'Rv64mc.ProofF.Shared.bind_some_inv' depends on axioms: [propext] -/
 #guard_msgs in #print axioms bind_some_inv
+
+/-- info: 'Rv64mc.ProofF.Shared.bind_none' depends on axioms: [propext] -/
+#guard_msgs in #print axioms bind_none
+
+/-- info: 'Rv64mc.ProofF.Shared.bind_some' depends on axioms: [propext] -/
+#guard_msgs in #print axioms bind_some
+
+/-- info: 'Rv64mc.ProofF.Shared.bind_bind_none' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms bind_bind_none
+
+/-- info: 'Rv64mc.ProofF.Shared.bind_bind_some' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms bind_bind_some
+
+/-- info: 'Rv64mc.ProofF.Shared.not_nextScalarFail' depends on axioms: [propext] -/
+#guard_msgs in #print axioms not_nextScalarFail
+
+/-- info: 'Rv64mc.ProofF.Shared.not_grindFail' depends on axioms: [propext] -/
+#guard_msgs in #print axioms not_grindFail
+
+/-- info: 'Rv64mc.ProofF.Shared.nextScalar_ground0' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms nextScalar_ground0
+
+/-- info: 'Rv64mc.ProofF.Shared.sample_ground0' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms sample_ground0
+
+/-- info: 'Rv64mc.ProofF.Shared.not_roundPolyFail' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms not_roundPolyFail
+
+/-- info: 'Rv64mc.ProofF.Shared.sumcheckRound_ground0' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms sumcheckRound_ground0
+
+/-- info: 'Rv64mc.ProofF.Shared.samples_ground0' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms samples_ground0
+
+/-- info: 'Rv64mc.ProofF.Shared.sumcheck_none' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms sumcheck_none
+
+/-- info: 'Rv64mc.ProofF.Shared.ofOption_state' depends on axioms: [propext] -/
+#guard_msgs in #print axioms ofOption_state
 
 end Rv64mc.ProofF.Shared

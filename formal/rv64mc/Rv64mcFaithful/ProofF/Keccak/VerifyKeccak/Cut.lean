@@ -32,16 +32,19 @@
 
   ## Main results
 
-  * `charges_sum`, `vkS_add_rest`: the partial sums and the rest are `vkP`
+  * `charges_sum`, `vkS_add_rest`, `vkS_le`: the partial sums and the rest are `vkP`
+  * `vkS_succ`, `vkSL_succ`: the next allocation's charge, a layer's `vlP`
 -/
 
 import Rv64mcFaithful.ProofF.Keccak.VerifyKeccak.Defs
+import Rv64mcFaithful.ProofF.Keccak.VerifyLayer.Cuts
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Free
 
 namespace Rv64mc.ProofF.Keccak.VerifyKeccak
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Keccak.Pending
-open Rv64mc.ProofF.Keccak.VerifyLayer (vlP)
+open Rv64mc.ProofF.Keccak.VerifyLayer (vlP LimbsIn)
 
 /-! ## One call -/
 
@@ -83,15 +86,11 @@ def Wr : Word → Prop := HeapW X.env X.live [] VkOut X.regs X.m
 
 end Ctx
 
-/-- `ALLOCATOR` (`x23` from label 109) and its hole list (`x23 + 8`). -/
-abbrev allocA : Word := 0xa0002008#64
+/-- `ALLOCATOR`'s hole list (`x23 + 8`; `x23` is `Shared.allocA` from label 109). -/
 abbrev holesA : Word := 0xa0002010#64
 
 /-- `Err`'s niche, the slot's first word. -/
 abbrev errTag : Word := BitVec.ofNat 64 GenF.Layouts.ResultKeccakOpenings.Err.tag
-
-/-- `x` holds the limbs of `e`. -/
-def LimbsIn (lo hi : Word) (e : E) : Prop := lo = (Model.limbs e).1 ∧ hi = (Model.limbs e).2
 
 /-- `xs` from `p`. -/
 def ES (M : MachineState) (p : Word) (xs : List E) : Prop := EListAtH M p (xs.map Model.limbs)
@@ -153,6 +152,24 @@ theorem vkSL_le (s ls : Nat) : vkSL s ls + vkRest (7 + s) ls ≤ vkP ls := (vkS_
 theorem vkS823_le (ls : Nat) : vkS823 ls + vkRest 21 ls ≤ vkP ls := (vkS_add_rest 21 ls).le
 theorem vkS892_le (ls : Nat) : vkS892 ls + vkRest 24 ls ≤ vkP ls := (vkS_add_rest 24 ls).le
 theorem vkS1174_le (ls : Nat) : vkS1174 ls + vkRest 25 ls ≤ vkP ls := (vkS_add_rest 25 ls).le
+
+theorem vkS_le (k ls : Nat) : vkS k ls ≤ vkP ls := by
+  have := vkS_add_rest k ls; omega
+
+/-- One more allocation charges its term. -/
+theorem vkS_succ (k ls : Nat) : vkS (k + 1) ls = vkS k ls + (charges ls).getD k 0 := by
+  simp only [vkS, List.take_add_one, List.sum_append, List.getD_eq_getElem?_getD]
+  cases (charges ls)[k]? <;> simp
+
+/-- One more layer charges one `vlP`. -/
+theorem vkSL_succ {s : Nat} (ls : Nat) (h : s < 12) : vkSL (s + 1) ls = vkSL s ls + vlP ls (ls - 3) := by
+  rw [vkSL, vkSL, show 7 + (s + 1) = 7 + s + 1 by omega, vkS_succ]
+  congr 1
+  simp only [charges, List.append_assoc, List.getD_eq_getElem?_getD]
+  rw [List.getElem?_append_right (by simp), List.getElem?_append_left (by simp; omega)]
+  rw [List.length_cons, List.length_cons, List.length_cons, List.length_cons, List.length_cons, List.length_cons,
+    List.length_cons, List.length_nil, show 7 + s - 7 = s by omega, List.getElem?_replicate]
+  simp [h]
 
 /-! ## The frame and the heap -/
 
@@ -452,12 +469,13 @@ def C488 (X : Ctx) (V : Vals) (t4 : Model.TState) (r : Reg → Word) (M : Machin
 /-! ## Parts F and G: the layers -/
 
 /-- **What the layer cuts keep** (564, 541, 682): the first claim at `0xd0` (`bF`, its weights' pointer also at
-`0x70`), `lanes` at `0xb8`, the segment's block, `committed` at `0x80` and `0x40`, the slots of 252. -/
+`0x70`), `lanes` at `0xb8`, the weights' capacity `1600` at `0x100` (the `Err` paths free them by that constant, label
+1008), the segment's block, `committed` at `0x80` and `0x40`, the slots of 252. -/
 def Lp (X : Ctx) (V : Vals) (bS bL bF : List Hole) (r : Reg → Word) (M : MachineState) : Prop :=
   Fr X r M ∧ Sh X M ∧ Sres X M ∧ Sin X M ∧ SegB X M bS ∧ InstH X M ∧
     M.getMem (X.at_ 0x80) = (Model.limbs V.c).1 ∧ M.getMem (X.at_ 0x40) = (Model.limbs V.c).2 ∧
     EVecAtH M (X.at_ 0xb8) (V.lanes.map Model.limbs) bL ∧ KeccakClaimAtH M (X.at_ 0xd0) (V.first X) bF ∧
-    M.getMem (X.at_ 0x70) = M.getMem (X.at_ 0x108) ∧ Sized X.ls V.cl ∧
+    M.getMem (X.at_ 0x70) = M.getMem (X.at_ 0x108) ∧ M.getMem (X.at_ 0x100) = 1600#64 ∧ Sized X.ls V.cl ∧
     r .x22 = X.tr ∧ r .x23 = allocA ∧ r .x24 = 12#64 ∧ r .x27 = M.getMem (X.at_ 0xc0)
 
 /-- **Label 564, the layer loop's head** at step `s` (`1 ≤ s < 12`): the claim after the steps `0 :: 1 .. s - 1`
@@ -496,7 +514,7 @@ claim, the last claim at `0x128` with its `mu` in `x20`, `x9`; `x23`, `x27`. -/
 def Tl (X : Ctx) (V : Vals) (bS bL bF bC : List Hole) (r : Reg → Word) (M : MachineState) : Prop :=
   Fr X r M ∧ Sres X M ∧ SegB X M bS ∧ EVecAtH M (X.at_ 0xb8) (V.lanes.map Model.limbs) bL ∧
     KeccakClaimAtH M (X.at_ 0xd0) (V.first X) bF ∧ M.getMem (X.at_ 0x70) = M.getMem (X.at_ 0x108) ∧
-    KeccakClaimAtH M (X.at_ 0x128) V.cl bC ∧ Sized X.ls V.cl ∧
+    M.getMem (X.at_ 0x100) = 1600#64 ∧ KeccakClaimAtH M (X.at_ 0x128) V.cl bC ∧ Sized X.ls V.cl ∧
     r .x20 = M.getMem (X.at_ 0x128) ∧ r .x9 = M.getMem (X.at_ 0x130) ∧ r .x23 = allocA ∧
     r .x27 = M.getMem (X.at_ 0xc0)
 
@@ -531,10 +549,11 @@ def ContF (X : Ctx) (V : Vals) (t10 : Model.TState) : Prop :=
   Cont X (kFinish X.shape V.cl (V.outs X) V.low V.is V.sl) (fun _ ↦ False) t10
 
 /-- **Label 892, `multilinear_eval(&claim.mu, &low)`** on a checked transcript: the arguments (the slot
-`sp + 0x5c0`, `mu`, `low`), the value's high limb at `0x8`, and the slot apart from both (`f671125ee2`'s
-`MultilinearEvalEPre`: the slot is in this frame, `mu` and `low` heap blocks). -/
-def C892 (X : Ctx) (V : Vals) (t10 : Model.TState) (r : Reg → Word) (M : MachineState) : Prop :=
-  (∃ bs, In X V bs (vkS892 X.ls) t10 r M) ∧ t10.checked ∧ ContF X V t10 ∧
+`sp + 0x5c0`, `mu`, `low`), the call's address register (`hi`: part I gives the site's `L.s40.hi`, set at 891),
+the value's high limb at `0x8`, and the slot apart from both (`f671125ee2`'s `MultilinearEvalEPre`: the slot is in
+this frame, `mu` and `low` heap blocks). -/
+def C892 (X : Ctx) (V : Vals) (t10 : Model.TState) (hi : Word) (r : Reg → Word) (M : MachineState) : Prop :=
+  (∃ bs, In X V bs (vkS892 X.ls) t10 r M) ∧ t10.checked ∧ ContF X V t10 ∧ r .x1 = hi ∧
     M.getMem (X.at_ 0x8) = (Model.limbs V.is.2.2).2 ∧
     r .x10 = X.at_ 0x5c0 ∧ r .x11 = r .x9 ∧ r .x12 = r .x25 ∧ r .x25 = M.getMem (X.at_ 0x138) ∧
     r .x13 = M.getMem (X.at_ 0x80) ∧ r .x14 = r .x21 ∧

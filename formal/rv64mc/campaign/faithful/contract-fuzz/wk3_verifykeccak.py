@@ -19,7 +19,8 @@
 #   inst:K     `log_steps = instance.len() = K`, the instance rebuilt (its words repeated) at the first place on the
 #              caller's stack apart from the transcript, the proof, the slot and `output`
 #   stackio    `instance` and `output` copied to the caller's stack just after the slot (or just before it)
-#              (for `inst:` and `stackio`, the caller's words overwritten are restored when `verify_keccak` returns)
+#              (for `inst:`, `stackio` and the moved slots, the caller's words overwritten are restored when
+#              `verify_keccak` returns; a moved slot's result is first copied to the caller's)
 #   slot:K     the result slot moved to the `K`-th 8-aligned place of the caller's stack above the entry `sp` that is
 #              apart from the transcript, the proof, `instance` and `output` (random-state placement)
 #   slotnext   the result slot moved to just after the transcript's 360 bytes (adjacent, apart)
@@ -45,10 +46,16 @@ class ScenarioCap(capture.Cap):
         self.scenario, self.done = scenario, False
         self.op = self.mods.index(VK)
         self.saved = []  # the caller's words a scenario overwrote, restored when `verify_keccak` returns
+        self.moved = None  # a moved slot `(caller's, moved)`: the result copied back on return, so the caller goes on
 
     def ret(self, pc):
         super().ret(pc)
-        if self.saved and not any(f.fi == self.op for f in self.stack):
+        if (self.saved or self.moved) and not any(f.fi == self.op for f in self.stack):
+            if self.moved:
+                o, a = self.moved
+                for i in range(11):
+                    self.store(o + 8 * i, 8, self.peek(a + 8 * i), track=False)
+                self.moved = None
             for a, w in self.saved:
                 self.store(a, 8, w, track=False)
             self.saved = []
@@ -87,6 +94,8 @@ class ScenarioCap(capture.Cap):
                     a = cands[int(part[5:]) % len(cands)]
                 if not ok(a):
                     raise SystemExit('slotnext overlaps')
+                self.moved = (x[10], a)
+                self.saved += [(a + 8 * i, self.peek(a + 8 * i)) for i in range(11)]
                 x[10] = a
             elif part.startswith('flip:'):
                 n = self.peek(tr + 336) + int(part[5:])

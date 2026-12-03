@@ -23,6 +23,14 @@ for ms in k3-pre-depth:unchecked k3-post-slices:unchecked k3-stop-noroom:full:40
 done
 
 # ---- the cut predicates (`ProofF/Keccak/VerifyKeccak/Cut.lean`) ----
+# rule 17: the cuts' liveness (the map's section 6 lists what is dead on purpose and why these options)
+LV="--exact-args --saved 0x9e8:0xa50 --sret allocateFirstFit:24,concat:24,eqKernel:24,verifyLayer:88,open:1064"
+LV="$LV,sumcheck:40,multilinearEvalE:24 --decided 29:fall,31:taken,345:fall,347:taken,683:fall,686:taken,535:fall"
+LL=""; for c in 109 149 252 294 336 488 564 541 682 823 892 1094 1174 1096; do LL="$LL $c:C$c"; done
+for c in 627 637 670 902 917 925 929 1034 1042 1051 948 957 1015 1023; do LL="$LL $c:E$c"; done
+timeout 300 python3 -I liveness.py ../../../Rv64mc/GenF/Tmpl/Verifier/Keccak/VerifyKeccak.lean \
+  --cuts ../../../Rv64mcFaithful/ProofF/Keccak/VerifyKeccak/Cut.lean --dead ../maps/verify-keccak.md $LV $LL \
+  > liveness_vk.out 2>&1; echo "rc=$?" >> liveness_vk.out
 CA=""
 for c in 109 149 252 294 336 488 564 541 682 823 892 1094 1174 1096 \
     e627 e637 e670 e902 e917 e925 e929 e1034 e1042 e1051 e948 e957 e1015 e1023; do CA="$CA --cut vk-$c"; done
@@ -32,10 +40,13 @@ timeout 7200 python3 -I capture.py --contracts k3 $CA --flips 1 --seed 3151 --jo
 # word 1165, the pack's sumcheck 1166 to 1173, the inputs' open 1174 to 1185, the slices 1186 to 1249
 S="unchecked short:0 short:1 short:100 short:1155 short:1165 flip:1165 short:1168 short:1176 short:1200 flip:1249"
 S="$S short:1250 unchecked+trunc:4 unchecked+trunc:5 unchecked+inst:12 unchecked+inst:16 stackio unchecked+stackio"
+# rule 16: the slot moved on the caller's stack; `Err` entries away from `log_steps = 9` (the checked cuts are
+# reached only at 9, the fixtures' shape)
+S="$S slot:7 slot:5+short:100 slotnext unchecked+trunc:4+short:100 unchecked+inst:12+short:100"
 timeout 7200 python3 -I wk3_verifykeccak.py $F $S --jobs 8 > run_wk3_verifykeccak_cut_3152.log 2>&1
 echo "rc=$?" >> run_wk3_verifykeccak_cut_3152.log
 for ms in k3-cut-slot88:short:1 k3-cut-j:short:1 k3-cut-step:short:200 k3-cut-blocks:short:100 \
-    k3-cut-cont:short:0 k3-cut-apart:short:1250; do
+    k3-cut-cont:short:0 k3-cut-apart:short:1250 k3-cut-cap:short:100 k3-cut-errcap:short:1176; do
   mu=${ms%%:*}; sc=${ms#*:}
   timeout 3600 python3 -I wk3_verifykeccak.py $F $sc --mutate $mu > run_wk3_verifykeccak_cutmut_${mu}_3153.log 2>&1
   echo "rc=$?" >> run_wk3_verifykeccak_cutmut_${mu}_3153.log

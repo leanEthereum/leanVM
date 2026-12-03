@@ -5,7 +5,7 @@ The template is `Rv64mc/GenF/Tmpl/Verifier/Keccak/VerifyKeccak.lean` (1,245 inst
 ## 0. What differs from the plan and from the legacy proof
 
 - **`Transcript::sample`, `samples` and `next_scalar` are inlined** (no call to T's `SampleC`, `NextScalarC`): the segment's sample is a loop (labels 131 to 147, one `duplex` site), the five lanes' samples are unrolled (172 to 251, five `duplex` sites), and both `next_scalar`s (409 to 441, 739 to 785) read the stream, test `absorb`'s assertion (`sponge.ground` at transcript `+ 0`, panic at 1203 and 1210) and its position bound (1235, 1240), and call `duplex` when four values wait. Their parts need `DuplexC` and `TrSpongeT` (K2's `PU.lean` form) rather than T's method contracts; the panic at 1203 and 1210 is `nextScalarFail`, inside `vkFail`.
-- **`KeccakShape::segments` is inlined twice** (labels 29 to 49, `log2_ceil(segments())` as a case split on `depth`; 341 to 361 and 682 to 721, `segments() - 1` and `segments() > 1`) and **called once** (844, for `open`'s `count`). At `depth = 12` (`Pre`) every case is decided: one segment bit (45), index 1 (357), two segments (696 to 700, then 724).
+- **`KeccakShape::segments` is inlined twice** (labels 29 to 49, `log2_ceil(segments())` as a case split on `depth`; 341 to 361 and 682 to 721, `segments() - 1` and `segments() > 1`) and **called once** (844, for `open`'s `count`). At `depth = 12` (`Pre`) every case is decided: one segment bit (45), index 1 (357), two segments (after the layers: 686, 709, 722, 724; 696 to 700 is the entry from 535 at depth at most 2).
 - **`E::mul` is called** twice (790, 1185, the two openings' checks); the first claim's value product is three `clmul`s and an inlined reduction (381 to 482).
 - **`multilinear_eval::<E>`** (892) is F's `MultilinearEvalEC` (not on the faithful branch: `wf3`); its peak is copied as `Pending.mleP`.
 - **Frame**: `0xa50` bytes (`0x7f0 + 0x260`), callee-saved `ra, s0..s11` at `sp + 0xa48` down to `sp + 0x9e8` (after the second adjustment; `s11` at `0x9e8`, just above `open`'s slot `0x5c0 .. 0x9e8`).
@@ -84,7 +84,7 @@ Back-edges: 140, 147 (sample loop), 335 (weights loop), 616, 626 (layer loop), 7
 | 509, 571 | `verify_layer` | K2's `VerifyLayerC` | result slot `sp + 0x5c0` and the transcript on the caller's stack; the claim at `sp + 0xd0` or `+ 0x128` (`StableAt`: the caller's stack), its blocks in use, 8-aligned, apart from the transcript; `VlArgs`: `depth = 12`, `step < 12`, `4 <= log_steps`, the point's length `log_steps - 3` (at most `0x0555555555555555`, from `instance`'s window), `|mu| = 16`, 1,600 weights (`KeccakSized` plus `|mu| = 16`, kept along the loop by `verifyLayerRust`'s result) |
 | 733, 855 | `open` | K2's `OpenC` | the slot `sp + 0x5c0` (1,064 bytes) and the transcript on the caller's stack; the claim's header in the frame (`HdrAtN`); `depth = 12`, `first, count` = `1, 1` and `0, 2`; the claim's lengths as above |
 | 790, 1185 | `E::mul` | F's `EMulC` | none |
-| 832 | `sumcheck` | T's `SumcheckC` | the eleven static `None`s (`d_c96_2ea9ab91`), as K2's `Ok.hNB` |
+| 832 | `sumcheck` | T's `SumcheckC` | the four static `None`s (`d_c96_2ea9ab91`, 96 bytes: `&[None; 4]`), as K2's `Ok.hNB` (`Parts.Fx.hNB`) |
 | 844 | `KeccakShape::segments` | K1's `SegmentsC` | `&shape` at `sp + 0x90` |
 | 865 | `memcpy` | T's `MemcpyGH` | the row, 1,024 bytes, inside the frame |
 | 875 | `next_scalars` | T's `NextScalarsC` | as `verify_layer`'s |
@@ -106,11 +106,27 @@ Parts of at most about 150 straight-line instructions and 8 calls, cut at loop h
 | F | 488 | 564 (loop head) | `verify_layer` (step 0) | the claim after step 0 at `0x128` | `C488`; ends `C564 1`, `E627` |
 | G | 564 (head), 541 | 564, 541 or 682 | `verify_layer`, dealloc × 3 | loop invariant: the claim after steps `0 :: 1 .. s - 1` at `0x128` (`layersTo`, the `foldlM` prefix), staged at `0x180` at 541; `Sized` (`KeccakSized` plus `|mu| = 16`) | `C564 s` (`vkSL s`, `kFrom s`), `C541 s` (`s` steps done, `x18 = s - 1`); ends `C541 (s + 1)`, `C564 s`, `C682`, `E670` |
 | H | 682 | 823 | `open`, `duplex`, `E::mul`, `concat`, dealloc | the outputs (point at `0x1c0`, copied to `0x30`, `0x28`, capacity in `x19`; word at `0x40`, `0x38`) | `C682` (`vkSL 12`, `kTail`); ends `C823`, `E917`, `E925`, `E929` |
-| I | 823 | 892 / 1094 / 1174 / 902 | `sumcheck`, `segments`, `open`, `memcpy`, `next_scalars`, `multilinear_eval` | `low`, the inputs' slot, row, value, the slices; `atLow` | `C823` (`vkS823`, `kInputs`); ends `C892` (checked, the call's arguments and the slot's apartness from `mu` and `low`), `C1094` (unchecked), `C1174`, `E902` (forwarded), `E1034`, `E1042`, `E1051` |
+| I | 823 | 892 / 1094 / 1174 / 902 | `sumcheck`, `segments`, `open`, `memcpy`, `next_scalars`, `multilinear_eval` | `low`, the inputs' slot, row, value, the slices; `atLow` | `C823` (`vkS823`, `kInputs`); ends `C892` (checked, the call's arguments and the slot's apartness from `mu` and `low`), `C1094` (unchecked), `C1174`, `E902` (forwarded `multilinear_eval` `Err`, `x12 = 16`: reached by `MultilinearEvalEC`'s two-sided post, whose `none` side gives `MNone` through `ContF`, with no deadness lemma), `E1034`, `E1042`, `E1051` |
 | J | 1174 | 1096 / 902 | `dot`, `E::mul` | the inputs' check | `C1174` (`vkS1174`, `kFinish`); ends `C1096`, `E902` |
 | K | 1094, 1096 | return | `concat`, dealloc × 4, `drop<Claim>` × 2 | `Ok` with the openings | `C1094` to `C1096`; `C1096` (the Model's `some (opening, t10)`) to the post |
-| L1 | 627, 637, 670 | 948 / 957 / 1015 / 1023 | dealloc × 2 | the layers' and `committed`'s `Err` | `E627`, `E637`, `E670`; end `E948`, `E957`, `E1015`, `E1023` |
+| L1 | 627, 637, 670 | 948 / 957 / 1015 / 1023 | dealloc × 3 (987, 998, 1008 from `E627`) | the layers' and `committed`'s `Err` | `E627`, `E637`, `E670`; end `E948`, `E957`, `E1015`, `E1023` |
 | L2 | 902, 917, 925, 929, 1034, 1042, 1051 | 948 / 957 | dealloc × 4 | the tail's `Err`s | `E902`, `E917`, `E925`, `E929` (from 925 with `x12 = 16`, or the check with `x12 = 8`), `E1034`, `E1042`, `E1051`; end `E948`, `E957` |
 | L3 | 948 / 957 / 1015 / 1023 | return | dealloc × 8 | the shared drops; `Err` with the live set as at entry | `E948`, `E957`, `E1015`, `E1023` (`EDone`: the niche stored) to the post |
 
-Fourteen parts (the plan's ten split where a range exceeded eight calls). Each predicate is checked at its label by `capture.py --cut vk-…` on the fixtures and by `wk3_verifykeccak.py`'s scenarios for the paths the fixtures never reach (`run_k3.sh`, the cut section).
+Fourteen parts (the plan's ten split where a range exceeded eight calls). Their goals are frozen in `Keccak/VerifyKeccak/Parts.lean` (16 goals: G split at 564 and 541, K at 1094 and 1096; `C109` and `C892` are cuts inside A and I, not part boundaries), the shared Model facts in `ModelL.lean`. Each predicate is checked at its label by `capture.py --cut vk-…` on the fixtures and by `wk3_verifykeccak.py`'s scenarios for the paths the fixtures never reach (`run_k3.sh`, the cut section).
+
+## 6. Liveness at the cuts (WFcommon rule 17)
+
+`campaign/faithful/contract-fuzz/liveness.py` (F's, `7773986349`, with `--cuts`) over the template, its output in `contract-fuzz/liveness_vk.out`, run by `run_k3.sh`'s liveness line. Its settings, each from the contract: `--decided` takes the arms `depth = 12` fixes (29, 31 for `segments`; 345, 347 for `log_inv_rate`'s table; 683, 686 for the outputs' row; 535, the loop's first test, `1 < 12`); `--sret` has each call with `a0 = sp + c` write its result slot first, sized by the callee contract's `SlotOut` (`allocate` 24, `concat` 24, `eq_kernel` 24, `verify_layer` 88, `open` 1064, `sumcheck` 40, `multilinear_eval` 24); `--exact-args` counts as a call's arguments the argument registers set in its block. The words still live and not in a cut, each dead on purpose (the tool reads these lines):
+
+```
+541 0x148,0x150,0x158,0x160,0x170,0x178 the staged claim's words, stored through x19 = sp + 0x140 (C541 states x19) at 545 to 560 before any load
+627 x9,x25 the Err's payload words, stored at slot + 8, slot + 16: VkPost's none side restates only the first word
+670 0x5c8,0x5d0 the same: verify_layer's Err payload, copied to slot + 8, slot + 16
+902 x22 the same: the payload word stored at slot + x12
+917 x20,x21 the same
+1034 x11,x21 the same (x21 is reloaded from 0x58 at 1039)
+1042 x8,x12 the same (x8 is reloaded from 0x78 at 1047)
+1051 x12,x13 the same
+1023 x10,x11 a0, a1 at the return: VkPost does not read the final registers (its r' is unused)
+```

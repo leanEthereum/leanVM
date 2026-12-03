@@ -11,7 +11,8 @@
 # `MUT` names a deliberate mutation of a cut: `k3-cut-slot88` (C252 wants `0x88 = log_steps + 1`), `k3-cut-j`
 # (C294's cursor without its `+ 8`), `k3-cut-step` (C564's claim taken after `s + 1` layers), `k3-cut-blocks`
 # (E948 without the segment's block), `k3-cut-cont` (`Cont` wanting another outcome), `k3-cut-apart` (C892's slot
-# required to meet `mu`).
+# required to meet `mu`), `k3-cut-cap` (`Lp`'s and `Tl`'s weights capacity 1601), `k3-cut-errcap` (E1042's
+# outputs block with its capacity from `x19`, not `0x50`: an `Err` entry's address equation).
 import copy
 from contracts.common import MUT, in_window, STACKLIM, apart
 from contracts.t2 import read_transcript, sponge_eq, sample, Panic
@@ -31,6 +32,9 @@ SAVED = [1, 8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]   # at 0xa48 down to 0
 ZERO = (0, 0)
 OFFS = []  # each traced call's stream offset at each stage, for the unit driver's report
 SAMPLE_J = {0, 1, 2, 63, 64, 65, 799, 1535, 1598, 1599}
+
+
+MLE = 'Verifier.Multilinear.MultilinearEvalE'
 
 
 def pc(label):
@@ -497,9 +501,15 @@ def cut_488(X):
 
 # ---- parts F and G ----
 
+# `Lp`'s and `Tl`'s weights capacity (the `Err` paths free the first claim's weights by it, label 1008);
+# `k3-cut-cap` asks another (read at the check: `MUT` is filled after import).
+def cap1600():
+    return 1601 if 'k3-cut-cap' in MUT else 1600
+
+
 def lp(X, v):
     """`Lp`: Fr, Sh, Sres, Sin, SegB, InstH, 0x80 = c.lo, 0x40 = c.hi, EVecAtH 0xb8 lanes bL, KeccakClaimAtH 0xd0
-    first bF, 0x70 = 0x108, Sized cl, x22, x23, x24 = 12, x27 = 0xc0: the blocks `bF ++ bL ++ bS`, or a failure."""
+    first bF, 0x70 = 0x108, 0x100 = 1600, Sized cl, x22, x23, x24 = 12, x27 = 0xc0: the blocks `bF ++ bL ++ bS`, or a failure."""
     c = X.cap
     bS = X.seg_b()
     r = first(fr(c, X.f, X.cc), X.sh(), X.sres(), X.sin(), bS if isinstance(bS, str) else None, X.inst_h(),
@@ -509,7 +519,7 @@ def lp(X, v):
     bL = evec(c, X.sp + 0xb8, eq_kernel(v['lp']), 'EVecAtH 0xb8')
     bF = claim(c, X.sp + 0xd0, v['first'], 'first')
     r = first(bL if isinstance(bL, str) else None, bF if isinstance(bF, str) else None,
-              X.slots([(0x70, X.at(0x108))]), sized(X.ls, v['cl']),
+              X.slots([(0x70, X.at(0x108)), (0x100, cap1600())]), sized(X.ls, v['cl']),
               X.regs([(22, X.e[11]), (23, ALLOCA), (24, 12), (27, X.at(0xc0))]))
     return r if r else bF + bL + bS
 
@@ -583,7 +593,8 @@ def tl(X, v):
     bF = claim(c, X.sp + 0xd0, v['first'], 'first')
     bC = claim(c, X.sp + 0x128, v['cl'], 'claim 0x128')
     r = first(fr(c, X.f, X.cc), X.sres(), *[b for b in (bS, bL, bF) if isinstance(b, str)],
-              X.slots([(0x70, X.at(0x108))]), bC if isinstance(bC, str) else None, sized(X.ls, v['cl']),
+              X.slots([(0x70, X.at(0x108)), (0x100, cap1600())]), bC if isinstance(bC, str) else None,
+              sized(X.ls, v['cl']),
               X.regs([(20, X.at(0x128)), (9, X.at(0x130)), (23, ALLOCA), (27, X.at(0xc0))]))
     return r if r else bC + bF + bL + bS
 
@@ -632,17 +643,21 @@ def checked_tr(X):
 @checked_cut(892)
 def cut_892(X):
     """`C892`: In (vkS892), t10.checked, ContF, 0x8 = iv.hi, x10 = sp + 0x5c0, x11 = x9, x12 = x25, x25 = 0x138,
-    x13 = 0x80, x14 = x21, Apart (sp + 0x5c0) 24 x11 (16 |mu|), Apart (sp + 0x5c0) 24 x13 (16 |low|)."""
+    x13 = 0x80, x14 = x21, Apart (sp + 0x5c0) 24 x11 (16 |mu|), Apart (sp + 0x5c0) 24 x13 (16 |low|), x1 = hi
+    (the `auipc` half of the call at 891: `pc(891)` plus the target's offset rounded to its upper 20 bits)."""
     (t10, v), r = _stage(X, 20)
     if r:
         return r
     x, a = X.x, X.sp + 0x5c0
+    e = next(ad for ad, i in X.cap.entry_fi.items() if X.cap.mods[i] == MLE)
+    hi = (pc(891) + ((e - pc(891) + 0x800) & ~0xfff)) % (1 << 64)
     ap1 = apart(a, 24, x[11], 16 * len(v['cl']['mu']))
     if 'k3-cut-apart' in MUT:
         ap1 = not ap1
     return first(inn(X, v, vk_s(24, X.ls), 892, t10), None if checked_tr(X) else 't10.checked',
                  cont(X.cap, X.f, X.d, 20), X.slots([(0x8, v['is'][2][1])]),
-                 X.regs([(10, a), (11, x[9]), (12, x[25]), (25, X.at(0x138)), (13, X.at(0x80)), (14, x[21])]),
+                 X.regs([(10, a), (11, x[9]), (12, x[25]), (25, X.at(0x138)), (13, X.at(0x80)), (14, x[21]),
+                         (1, hi)]),
                  None if ap1 else 'Apart slot mu',
                  None if apart(a, 24, x[13], 16 * len(v['low'])) else 'Apart slot low')
 
@@ -763,7 +778,8 @@ def b1034(X):
 
 def b1042(X):
     """`E1042`: Heap (bLow ++ bO ++ Drops), Drops, EB 0x80 x18, OutB 0x50, x20 = 0x128, x9 = 0x130."""
-    return collect(eb(X.at(0x80), X.x[18], 'EB low'), out_b(X, X.at(0x50)), drops(X))
+    cw = X.x[19] if 'k3-cut-errcap' in MUT else X.at(0x50)
+    return collect(eb(X.at(0x80), X.x[18], 'EB low'), out_b(X, cw), drops(X))
 
 
 def b1051(X):
