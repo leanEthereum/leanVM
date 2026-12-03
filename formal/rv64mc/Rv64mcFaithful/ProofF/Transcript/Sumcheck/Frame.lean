@@ -8,7 +8,7 @@
 
   ## Main definitions
 
-  * `Loc`: the frame's local words; `WrU`: the entry's write set but `Out`
+  * `Loc`: the frame's local words; `WrU`: the entry's write set but `Out`; `WrT`: but the slot
 
   ## Main results
 
@@ -16,6 +16,7 @@
     entry
   * `at_lit`, `at_ne`, `at_ne_A`, `rd_slot`, `loc_at`, `Fr.loc`, `Tr.loc`, `Eqs.loc`, `allocAt_loc`: runs writing only `Loc`
   * `wrU_wr`, `loc_wrU`, `Fr.keepU`, `Tr.keepU`, `Eqs.keepU`: runs inside the entry's write set (`WrU`)
+  * `wrT_wr`, `Fr.keepT`, `Eqs.keepT`: runs that also write the transcript (`WrT`)
 -/
 
 import Rv64mcFaithful.ProofF.Transcript.Sumcheck.OkExit
@@ -238,5 +239,46 @@ theorem Eqs.keepU {r : Reg → Word} {M₀ : MachineState} (F : Fr X r M₀) {g 
     (hg : GhostOk X.env.alloc g X.live) {M M' : MachineState} (hE : Eqs X M) {W : Word → Prop}
     (hf : FrameW W M M') (hW : ∀ y, W y → WrU X y) : Eqs X M' :=
   eqs_keep F.1 (fun y h1 h2 => hf y fun h => eqsU F.1 hg y h1 h2 (hW y h)) hE
+
+/-! ## Runs that also write the transcript -/
+
+/-- The entry's write set but the slot: `WrU` and the transcript's 360 bytes. -/
+def WrT (X : Ctx) (y : Word) : Prop :=
+  WrU X y ∨ ((X.regs .x11).toNat ≤ y.toNat ∧ y.toNat < (X.regs .x11).toNat + GenF.Layouts.Transcript.byteSize)
+
+theorem wrT_wr {y : Word} (h : WrT X y) : X.Wr y :=
+  h.elim wrU_wr fun h => HeapW.out (.inr h)
+
+/-- **The frame is kept** by a run inside the entry's write set but the slot, missing the saves. -/
+theorem Fr.keepT (O : X.Ok need) {r r' : Reg → Word} {M M' : MachineState} (F : Fr X r M) {W : Word → Prop}
+    (hf : FrameW W M M') (hW : ∀ y, W y → WrT X y)
+    (hs : ∀ y, W y → y.toNat < X.top.toNat - 0x68 ∨ X.top.toNat ≤ y.toNat) (hst : X.env.Static M')
+    (hc : M'.code = M.code) (r2 : r' .x2 = X.sp) : Fr X r' M' := by
+  obtain ⟨hPre, hx2t, -, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, hFr, -, hcd⟩ := F
+  have hsv : ∀ o, 0xe8 ≤ o → o < 0x150 → M'.getMem (X.at_ o) = M.getMem (X.at_ o) := fun o h1 h2 =>
+    hf _ fun h => by have := hs _ h; have := O.at_toNat h2; have := O.room'; omega
+  exact ⟨hPre, hx2t, r2, (hsv _ (by omega) (by omega)).trans s1, (hsv _ (by omega) (by omega)).trans s2,
+    (hsv _ (by omega) (by omega)).trans s3, (hsv _ (by omega) (by omega)).trans s4,
+    (hsv _ (by omega) (by omega)).trans s5, (hsv _ (by omega) (by omega)).trans s6,
+    (hsv _ (by omega) (by omega)).trans s7, (hsv _ (by omega) (by omega)).trans s8,
+    (hsv _ (by omega) (by omega)).trans s9, (hsv _ (by omega) (by omega)).trans s10,
+    (hsv _ (by omega) (by omega)).trans s11, (hsv _ (by omega) (by omega)).trans s12,
+    (hsv _ (by omega) (by omega)).trans s13, hFr.trans hf fun y h => wrT_wr (hW y h), hst, hc.trans hcd⟩
+
+/-- **The equalities are kept** by a run inside the entry's write set but the slot (`InputOk` keeps them apart
+from the transcript). -/
+theorem Eqs.keepT {r : Reg → Word} {M₀ : MachineState} (F : Fr X r M₀) {g : LHeap}
+    (hg : GhostOk X.env.alloc g X.live) {M M' : MachineState} (hE : Eqs X M) {W : Word → Prop}
+    (hf : FrameW W M M') (hW : ∀ y, W y → WrT X y) : Eqs X M' := by
+  have hap := F.1.2.2.2.2.2.2.1.2.2
+  refine eqs_keep F.1 (fun y h1 h2 => hf y fun h => ?_) hE
+  rcases hW y h with h | ⟨h3, h4⟩
+  · exact eqsU F.1 hg y h1 h2 h
+  · rcases hap with h0 | hap
+    · unfold Ctx.n at h2; simp only [GenF.Layouts.OptionE.byteSize] at h0; omega
+    · unfold Rv64mc.Spec.Transcript.Apart at hap
+      simp only [GenF.Layouts.OptionE.byteSize, GenF.Layouts.Transcript.byteSize] at hap h4
+      unfold Ctx.n at h2
+      omega
 
 end Rv64mc.ProofF.Transcript.Sumcheck
