@@ -105,7 +105,7 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Layout.Prod` | L | 1 | 78 | 0 | alloc | `ProdC` (`Layout/Defs`) | image | `Layout.Prod.total_image` | `EPowC` | `83adc4b34` |
 | `Core.Ptr.DropGlueVecBusBlock` | L | 1 | 122 | 6 | consume | `DropBBSpecT` (`Drop/DropGlueVecBusBlockDefs`) | closed | `Drop.VecVecForm.bb_total_image` | env | `20c9bfbfc` |
 | `Core.Ptr.DropGlueLayout` | L | 1 | 96 | 2 | consume | `DropLayoutSpecT` (`Drop/DropGlueLayoutDefs`) | closed | `Drop.VecVecForm.layout_total_image` | env | `20c9bfbfc` |
-| `Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend` | L | 1 | 146 | 6 | alloc | `SpecExtendFormC` (`Layout/Defs`) | parts 3/6 |  |  | `ddcf5a3e09` |
+| `Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend` | L | 1 | 146 | 6 | alloc | `SpecExtendFormC` (`Layout/Defs`, corrected at `98fdbe2e7`) | closed | `Layout.SpecExtend.total_image` | env | (this commit) |
 | `Verifier.Layout.Form.AddScaled` | L | 1 | 325 | 12 | alloc | `AddScaledC` (`Shared/Contracts/Layout`) | parts 11/14 |  |  | `301fd2c292` |
 | `Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat` | L | 1 | 87 | 0 | alloc | `ConcatFormC` (`Layout/Defs`) | image | `Layout.Concat.total_image` | `SpecExtendFormC`, env (`d_c8` at `0xa0000388`) | `0b6822b9c4` |
 | `Verifier.Layout.Flushes.StateDerived` | L | 2 | 168 | 2 | alloc |  | todo |  |  |  |

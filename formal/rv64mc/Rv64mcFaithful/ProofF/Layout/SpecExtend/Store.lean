@@ -60,7 +60,7 @@ theorem store_mem {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {ne
       (((M.setMem A (BitVec.ofNat 64 f.terms.length)).setMem (A + 8#64) q).setMem (A + 16#64)
         (BitVec.ofNat 64 f.terms.length)) := by
   obtain ⟨s8, s16, s24, s32, hsv, hc, hpt, hln, hle, hCp, hPd, hbuf, hkn, hCl, harr, hsl, hA, hperm, hhi, hfresh,
-    happ, hF, hS0, hcode0⟩ := hO
+    happ, hF, hS0, hcode0, hcap⟩ := hO
   have hstk := F.stk
   have hsl' : env.stackLimit.toNat + 176 ≤ top.toNat := by omega
   have hnd := F.nodup
@@ -222,7 +222,7 @@ theorem store_mem {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {ne
       (hslotk _ 104 (toNat_neg rfl (by omega)) (by omega)).trans v13⟩,
     (hhdr _ (le_refl _) (by omega)).trans hc, (hhdr _ (by omega) (by omega)).trans hpt,
     (hhdr _ (by omega) (by omega)).trans hln, hle, hCp, hPd, .inr ⟨by omega, b0, rfl, hb0a, hb0s⟩,
-    by omega, by simp [hCl], ?_, hslice, ?_, ?_, hhi', ?_, ?_, ?_, ?_, ?_⟩
+    by omega, by simp [hCl], ?_, hslice, ?_, ?_, hhi', ?_, ?_, ?_, ?_, ?_, hcap⟩
   · rw [htake, ← List.append_assoc, ← List.append_assoc]
     refine harr1.snoc ?_
     rw [hlk, show Pd + BitVec.ofNat 64 (24 * (fs.length + k)) = A from

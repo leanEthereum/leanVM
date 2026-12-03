@@ -77,7 +77,7 @@ theorem head_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {need
   obtain ⟨Cp, Pd, bufB, C, g, lv, h2, h19, h27, hOM⟩ := hO
   have hOM' := hOM
   obtain ⟨s8, s16, s24, s32, hsv, hc0, hpt, hln, hle, hCp, hPd, hbuf, hkn, hCl, harr, hsl, hA, hperm, hhi, hfresh,
-    happ, hF, hS, hcode⟩ := hOM'
+    happ, hF, hS, hcode, -⟩ := hOM'
   have hp := F.hp
   have hL := F.hL
   have hw := F.win

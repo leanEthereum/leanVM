@@ -36,8 +36,10 @@ theorem exit_post {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {ne
     (hfresh : ∀ b ∈ C.flatten ++ bufB, (b ∉ live ∨ b ∈ own) ∧
       (b ∉ live → b.stop ≤ τ + spent (reserveP (memNat m0 (R0 .x10).toNat) fs.length src.length) src src.length))
     (happ : ∀ b ∈ C.flatten ++ bufB, (R0 .x10).toNat + 24 ≤ b.addr ∨ b.stop ≤ (R0 .x10).toNat)
-    (hF : FrameW (HeapW env live own FormOut R0 m0) m0 M) (hS : env.Static M) {r' : Reg → Word} :
-    FrameW (HeapW env live own FormOut R0 m0) m0 (M.setMem (R0 .x10 + 16#64) (BitVec.ofNat 64 (fs.length + src.length))) ∧
+    (hF : FrameW (HeapW env live own FormOut R0 m0) m0 M) (hS : env.Static M)
+    (hcap : Cp = specExtendCap (memNat m0 (R0 .x10).toNat) fs.length src.length) {r' : Reg → Word} :
+    FrameW (HeapW env live own FormOut R0 m0) m0
+      (M.setMem (R0 .x10 + 16#64) (BitVec.ofNat 64 (fs.length + src.length))) ∧
     env.Static (M.setMem (R0 .x10 + 16#64) (BitVec.ofNat 64 (fs.length + src.length))) ∧
     HeapPost env.alloc live own τ (specExtendP fs src (memNat m0 (R0 .x10).toNat))
       (SpecExtendPost fs src ebsL.flatten live own τ R0 m0 r'
@@ -90,7 +92,7 @@ theorem exit_post {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {ne
     rw [List.take_of_length_le (le_refl _)] at harr'
     refine ⟨C.flatten ++ bufB, bufB ++ (ebsL ++ C).flatten,
       VecAtH.of_arr (ptr := Pd) (cap := Cp) ?_ ?_ ?_ (by simp only [List.length_append]; omega) hCp hPd hbuf harr',
-      ?_, hperm, fun b hb => (hfresh b hb).1⟩
+      ?_, hperm, fun b hb => (hfresh b hb).1, ?_⟩
     · rw [show R0 .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap = R0 .x10 from BitVec.add_zero _,
         getMem_setMem_far (by rw [e16]; omega)]
       exact hc
@@ -100,6 +102,10 @@ theorem exit_post {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {ne
     · rw [show R0 .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.len = R0 .x10 + 16#64 from rfl,
         MachineState.getMem_setMem_eq, List.length_append]
     · exact List.perm_iff_count.2 fun a => by simp only [List.flatten_append, List.count_append]; omega
+    · rw [← hcap]
+      unfold memNat
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, getMem_setMem_far (by rw [e16]; omega), hc]
+      exact Nat.mod_eq_of_lt hCp
 
 set_option rv_sym.heap true in
 /-- **The exit**: the length stored, the registers restored, the contract's postcondition. -/
@@ -109,14 +115,15 @@ theorem exit_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {need
     (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL sbs) {Q : State rvIsa → Prop}
     {rest : List Frame}
     (hk : ∀ r' m', HoldsTH.post env (fun regs m r' m' => HeapPost env.alloc live own τ
-        (specExtendP fs src (memNat m (regs .x10).toNat)) (SpecExtendPost fs src ebsL.flatten live own τ regs m r' m') m')
+        (specExtendP fs src (memNat m (regs .x10).toNat))
+        (SpecExtendPost fs src ebsL.flatten live own τ regs m r' m') m')
         (HeapW env live own FormOut) ret top R0 m0 r' m' → rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩)
     (R : Reg → Word) (M : MachineState)
-    (hO : Ou env top ret m0 R0 live own τ (reserveP (memNat m0 (R0 .x10).toNat) fs.length src.length) fs src ebsL sbs
-      src.length R M) :
+    (hO : OuE env top ret m0 R0 live own τ (reserveP (memNat m0 (R0 .x10).toNat) fs.length src.length) fs src ebsL
+      sbs src.length R M) :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 254, ret, top⟩ :: rest, R, M⟩ := by
-  obtain ⟨Cp, Pd, bufB, C, g, lv, h2, h19, -, s8, -, -, -, hsv, hc, hpt, hln, hle, hCp, hPd, hbuf, -,
-    hCl, harr, -, hA, hperm, hhi, hfresh, happ, hF, hS, hcode⟩ := hO
+  obtain ⟨Cp, Pd, bufB, C, g, lv, h2, h19, s8, -, -, hsv, hc, hpt, hln, hle, hCp, hPd, hbuf, -,
+    hCl, harr, -, hA, hperm, hhi, hfresh, happ, hF, hS, hcode, hcap⟩ := hO
   have hp := F.hp
   have hL := F.hL
   have hw := F.win
@@ -155,6 +162,7 @@ theorem exit_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {need
   have e12 := (hslot 18446744073709551520#64 96 (toNat_neg rfl (by omega)) (by omega) (by omega)).trans v12
   have e13 := (hslot 18446744073709551512#64 104 (toNat_neg rfl (by omega)) (by omega) (by omega)).trans v13
   have hpost := fun r' => exit_post (r' := r') F hsw e16 hc hpt hle hCp hPd hbuf hCl harr hA hperm hfresh happ hF hS
+    hcap
   have hR := And.intro h2 h19
   rv_introT hR
   rv_symTH hp stop [258] with [hL]

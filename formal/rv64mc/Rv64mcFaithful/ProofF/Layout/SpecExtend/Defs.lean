@@ -98,7 +98,7 @@ structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (needM n
   hfs : FormsAtH m0 (R0 .x10) fs (own ++ ebsL.flatten)
   hend : (R0 .x12).toNat = (R0 .x11).toNat + 24 * src.length
   hsrc : SrcH live own top (R0 .x11).toNat (24 * src.length)
-  happ : (R0 .x10).toNat + 24 ≤ (R0 .x11).toNat ∨ (R0 .x12).toNat ≤ (R0 .x10).toNat
+  happ : src = [] ∨ (R0 .x10).toNat + 24 ≤ (R0 .x11).toNat ∨ (R0 .x12).toNat ≤ (R0 .x10).toNat
   hsl : FormSliceAtH m0 (R0 .x11) src sbs
   hsbs : ∀ b ∈ sbs, b ∈ live ∧ b ∉ own ∧ ((R0 .x10).toNat + 24 ≤ b.addr ∨ b.stop ≤ (R0 .x10).toNat)
   hebs : ∀ b ∈ ebsL.flatten, b ∈ live ∧ b ∉ own ∧ ((R0 .x10).toNat + 24 ≤ b.addr ∨ b.stop ≤ (R0 .x10).toNat)
@@ -110,7 +110,8 @@ def spent (res : Nat) (src : List Form) (k : Nat) : Nat := res + ((src.take k).m
 /-- **The outer loop's state** with `k` source forms cloned (label 50, and the exit with `k = n`): the frame's
 words, the header's capacity `Cp` and buffer `Pd` (its block `bufB`), the elements `fs ++ src.take k` from `Pd`
 with the old blocks and the clones' `C`, the allocator in memory with the blocks `C`, `bufB` and the entry's not
-owned, at most `res` and the clones above `τ`, and the memory outside the contract's write set kept. -/
+owned, at most `res` and the clones above `τ`, the memory outside the contract's write set kept, and the capacity
+`specExtendCap`'s. -/
 def OuMem (env : EnvH) (top ret : Word) (m0 : MachineState) (R0 : Reg → Word) (live own : List Hole) (τ res : Nat)
     (fs src : List Form) (ebsL : List (List Hole)) (sbs : List Hole) (k : Nat) (Cp : Nat) (Pd : Word)
     (bufB : List Hole) (C : List (List Hole)) (g : LHeap) (lv : List Hole) (M : MachineState) : Prop :=
@@ -125,7 +126,8 @@ def OuMem (env : EnvH) (top ret : Word) (m0 : MachineState) (R0 : Reg → Word) 
     AllocAt env.alloc M g lv ∧ lv.Perm (C.flatten ++ bufB ++ live.diff own) ∧ g.list.hi ≤ τ + spent res src k ∧
     (∀ b ∈ C.flatten ++ bufB, (b ∉ live ∨ b ∈ own) ∧ (b ∉ live → b.stop ≤ τ + spent res src k)) ∧
     (∀ b ∈ C.flatten ++ bufB, (R0 .x10).toNat + 24 ≤ b.addr ∨ b.stop ≤ (R0 .x10).toNat) ∧
-    FrameW (HeapW env live own FormOut R0 m0) m0 M ∧ env.Static M ∧ M.code = m0.code
+    FrameW (HeapW env live own FormOut R0 m0) m0 M ∧ env.Static M ∧ M.code = m0.code ∧
+    Cp = specExtendCap (memNat m0 (R0 .x10).toNat) fs.length src.length
 
 /-- **The outer loop's state** with `k` source forms cloned (label 50, and the exit with `k = n`): the frame's
 words, the header's capacity `Cp` and buffer `Pd` (its block `bufB`), the elements `fs ++ src.take k` from `Pd`
@@ -137,6 +139,41 @@ def Ou (env : EnvH) (top ret : Word) (m0 : MachineState) (R0 : Reg → Word) (li
   ∃ (Cp : Nat) (Pd : Word) (bufB : List Hole) (C : List (List Hole)) (g : LHeap) (lv : List Hole),
     R .x2 = top + 18446744073709551440#64 ∧ R .x19 = BitVec.ofNat 64 (fs.length + k) ∧ R .x27 = 0xa0002008#64 ∧
     OuMem env top ret m0 R0 live own τ res fs src ebsL sbs k Cp Pd bufB C g lv M
+
+/-- **The outer loop's memory but the two slots the start writes** (`self` at `sp + 8`, `Pd` at `sp + 16`): `OuMem`
+from its third conjunct. -/
+def OuT (env : EnvH) (top ret : Word) (m0 : MachineState) (R0 : Reg → Word) (live own : List Hole) (τ res : Nat)
+    (fs src : List Form) (ebsL : List (List Hole)) (sbs : List Hole) (k : Nat) (Cp : Nat) (Pd : Word)
+    (bufB : List Hole) (C : List (List Hole)) (g : LHeap) (lv : List Hole) (M : MachineState) : Prop :=
+  M.getMem (top + 18446744073709551464#64) = BitVec.ofNat 64 src.length ∧
+    M.getMem (top + 18446744073709551472#64) = R0 .x11 ∧ Saved top ret R0 M ∧
+    M.getMem (R0 .x10) = BitVec.ofNat 64 Cp ∧ M.getMem (R0 .x10 + 8#64) = Pd ∧
+    M.getMem (R0 .x10 + 16#64) = BitVec.ofNat 64 fs.length ∧
+    fs.length + src.length ≤ Cp ∧ Cp < 2 ^ 64 ∧ Pd.toNat + 24 * Cp < 2 ^ 64 ∧ BufH Pd (24 * Cp) bufB ∧
+    k ≤ src.length ∧ C.length = k ∧ ArrH 24 FormAtH M Pd (fs ++ src.take k) (ebsL ++ C) ∧
+    FormSliceAtH M (R0 .x11) src sbs ∧
+    AllocAt env.alloc M g lv ∧ lv.Perm (C.flatten ++ bufB ++ live.diff own) ∧ g.list.hi ≤ τ + spent res src k ∧
+    (∀ b ∈ C.flatten ++ bufB, (b ∉ live ∨ b ∈ own) ∧ (b ∉ live → b.stop ≤ τ + spent res src k)) ∧
+    (∀ b ∈ C.flatten ++ bufB, (R0 .x10).toNat + 24 ≤ b.addr ∨ b.stop ≤ (R0 .x10).toNat) ∧
+    FrameW (HeapW env live own FormOut R0 m0) m0 M ∧ env.Static M ∧ M.code = m0.code ∧
+    Cp = specExtendCap (memNat m0 (R0 .x10).toNat) fs.length src.length
+
+/-- **The exit's state** (pc 254, `k` forms cloned): `Ou` without `s11` and the buffer's slot, which an empty source
+never writes. -/
+def OuE (env : EnvH) (top ret : Word) (m0 : MachineState) (R0 : Reg → Word) (live own : List Hole) (τ res : Nat)
+    (fs src : List Form) (ebsL : List (List Hole)) (sbs : List Hole) (k : Nat) (R : Reg → Word) (M : MachineState) :
+    Prop :=
+  ∃ (Cp : Nat) (Pd : Word) (bufB : List Hole) (C : List (List Hole)) (g : LHeap) (lv : List Hole),
+    R .x2 = top + 18446744073709551440#64 ∧ R .x19 = BitVec.ofNat 64 (fs.length + k) ∧
+    M.getMem (top + 18446744073709551448#64) = R0 .x10 ∧
+    OuT env top ret m0 R0 live own τ res fs src ebsL sbs k Cp Pd bufB C g lv M
+
+theorem Ou.toE {env : EnvH} {top ret : Word} {m0 : MachineState} {R0 : Reg → Word} {live own : List Hole}
+    {τ res : Nat} {fs src : List Form} {ebsL : List (List Hole)} {sbs : List Hole} {k : Nat} {R : Reg → Word}
+    {M : MachineState} (h : Ou env top ret m0 R0 live own τ res fs src ebsL sbs k R M) :
+    OuE env top ret m0 R0 live own τ res fs src ebsL sbs k R M := by
+  obtain ⟨Cp, Pd, bufB, C, g, lv, h2, h19, -, s8, -, hT⟩ := h
+  exact ⟨Cp, Pd, bufB, C, g, lv, h2, h19, s8, hT⟩
 
 /-- The monomials' buffers of a list of terms. -/
 def mcost (ts : List (List Nat × LeanVM.Parameters.E)) : Nat := (ts.map fun t => bufCost 8 t.1.length).sum
