@@ -60,6 +60,10 @@ theorem anyR_eq (p : α → Bool) : ∀ l : List α, anyR p l = l.any p
   | [] => rfl
   | a :: l => by show (p a || anyR p l) = _; rw [anyR_eq p l]; rfl
 
+theorem mapR_eq (f : α → β) : ∀ l : List α, mapR f l = l.map f
+  | [] => rfl
+  | a :: l => congrArg (f a :: ·) (mapR_eq f l)
+
 theorem dropR_eq (l : List α) : ∀ k : Nat, dropR l k = l.drop k
   | 0 => rfl
   | k + 1 => by show (dropR l k).tail = _; rw [dropR_eq l k, List.tail_drop]
