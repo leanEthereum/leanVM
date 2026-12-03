@@ -1,5 +1,5 @@
 fuzz_b2_cuts.py fibonacci-rate4.words: 26 patches, mutations -
-patch none: halt 304432, 11654062 steps, 54s; Model [None]
+patch none: halt 304432, 11654062 steps, 55s; Model [None]
   exits and panics reached: -
   contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
 patch ground: halt 2, 3124037 steps, 3s; Model [('panic', 'bus grind: absorb with a ground challenge')]
@@ -14,37 +14,37 @@ patch ground-small: halt 260736, 3465162 steps, 5s; Model [('err', 'GkrLayer')]
 patch small: halt 260736, 3484365 steps, 3s; Model [('err', 'GkrLayer')]
   exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1, 2461 layer Err (GkrLayer) x1, 2603 layer Err (first child) x1
   contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
-patch owner-push: halt 2, 6327406 steps, 17s; Model [('panic', 'forms[owner]')]
+patch owner-push: halt 2, 6327406 steps, 16s; Model [('panic', 'forms[owner]')]
   exits and panics reached: 3574 panic forms[owner] x1
   contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 1, pre_fail 0, vacuous False
-patch owner-pull: halt 2, 8656812 steps, 24s; Model [('panic', 'forms[owner]')]
+patch owner-pull: halt 2, 8656812 steps, 28s; Model [('panic', 'forms[owner]')]
   exits and panics reached: 3574 panic forms[owner] x1
   contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 1, pre_fail 0, vacuous False
-patch owner-count: halt 2, 10825351 steps, 40s; Model [('panic', 'forms[owner]')]
+patch owner-count: halt 2, 10825351 steps, 43s; Model [('panic', 'forms[owner]')]
   exits and panics reached: 3574 panic forms[owner] x1
   contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 1, pre_fail 0, vacuous False
 patch count-coords: halt 2, 10824014 steps, 41s; Model [('panic', 'side_weights[slot]')]
   exits and panics reached: 3556 panic side_weights[slot] x1
   contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 1, pre_fail 0, vacuous False
-patch monomial: halt 2, 6342626 steps, 13s; Model [('panic', 'Form::evaluate column')]
+patch monomial: halt 2, 6342626 steps, 11s; Model [('panic', 'Form::evaluate column')]
   exits and panics reached: -
   contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 1, pre_fail 0, vacuous False
-patch unchecked: halt 304432, 11115510 steps, 44s; Model [None]
+patch unchecked: halt 304432, 11115510 steps, 58s; Model [None]
   exits and panics reached: -
   contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
-patch one-row: halt 304432, 11651687 steps, 47s; Model [None]
+patch one-row: halt 304432, 11651687 steps, 62s; Model [None]
   exits and panics reached: 3153 Pw skip (log_rows = 0) x1
   contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
-patch flip-bv: halt 260736, 5530180 steps, 6s; Model [('err', 'BytecodeShare')]
+patch flip-bv: halt 260736, 5530180 steps, 7s; Model [('err', 'BytecodeShare')]
   exits and panics reached: 2083 GKR Err, weights left x1, 2362 Err, claims left x1, 2366 Err, memory left x1, 2379 Err, values left x1, 2516 BytecodeShare x1, 3511 Err, bytecode_point left x1, 3523 Err, sumcheck point left x1
   contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
 patch bytecode-word: halt 260736, 5957922 steps, 10s; Model [('err', 'BytecodeValue')]
   exits and panics reached: 2083 GKR Err, weights left x1, 2362 Err, claims left x1, 2366 Err, memory left x1, 2379 Err, values left x1, 3504 BytecodeValue x1, 3506 evaluate Err x1, 3511 Err, bytecode_point left x1, 3523 Err, sumcheck point left x1
   contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
-patch bytecode-len: halt 260736, 5530232 steps, 6s; Model [('err', 'Bytecode::evaluate')]
+patch bytecode-len: halt 260736, 5530232 steps, 7s; Model [('err', 'Bytecode::evaluate')]
   exits and panics reached: 2083 GKR Err, weights left x1, 2362 Err, claims left x1, 2366 Err, memory left x1, 2379 Err, values left x1, 3506 evaluate Err x1, 3511 Err, bytecode_point left x1, 3523 Err, sumcheck point left x1
   contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
-patch trunc-shared: halt 260736, 3451272 steps, 5s; Model [('err', 'shared: stream exhausted')]
+patch trunc-shared: halt 260736, 3451272 steps, 3s; Model [('err', 'shared: stream exhausted')]
   exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1
   contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
 patch trunc-count: halt 260736, 3451306 steps, 3s; Model [('err', 'count: stream exhausted')]

@@ -6,8 +6,22 @@ from llff import align_size
 from contracts import vbb_model as VM
 
 
+LIMIT = 1 << 22
+
+
 def words(e, a, n):
+    if n > LIMIT:
+        raise ValueError('read of %d words' % n)
     return [e.peek(a + 8 * k) for k in range(n)]
+
+
+def hdr(e, a):
+    """A `Vec` header `(cap, ptr, len)`; a length past `LIMIT` (no fixture's) is refused, so that a reader given a
+    corrupted header fails instead of walking memory."""
+    cap, ptr, ln = words(e, a, 3)
+    if ln > LIMIT:
+        raise ValueError('vec length %d' % ln)
+    return cap, ptr, ln
 
 
 def buf(cap, ptr, sz):
@@ -24,7 +38,7 @@ def evec(e, a, limit=1 << 22):
 
 def form(e, a):
     """`FormAtH`: the terms' buffer, then each monomial's."""
-    cap, ptr, ln = words(e, a, 3)
+    cap, ptr, ln = hdr(e, a)
     bs, terms = buf(cap, ptr, 40), []
     for k in range(ln):
         t = ptr + 40 * k
@@ -36,7 +50,7 @@ def form(e, a):
 
 def forms(e, a):
     """`FormsAtH`: a `Vec<Form>`."""
-    cap, ptr, ln = words(e, a, 3)
+    cap, ptr, ln = hdr(e, a)
     bs, out = buf(cap, ptr, 24), []
     for k in range(ln):
         f, b = form(e, ptr + 24 * k)
@@ -47,7 +61,7 @@ def forms(e, a):
 
 def form_vecs(e, a):
     """`FormVecsAtH`: a `Vec<Vec<Form>>`."""
-    cap, ptr, ln = words(e, a, 3)
+    cap, ptr, ln = hdr(e, a)
     bs, out = buf(cap, ptr, 24), []
     for k in range(ln):
         f, b = forms(e, ptr + 24 * k)
@@ -57,7 +71,7 @@ def form_vecs(e, a):
 
 
 def blocks(e, a):
-    cap, ptr, ln = words(e, a, 3)
+    cap, ptr, ln = hdr(e, a)
     bs, out = buf(cap, ptr, 48), []
     for k in range(ln):
         b = ptr + 48 * k
@@ -69,7 +83,7 @@ def blocks(e, a):
 
 def layout(e, a):
     """The `Layout` at `a` (`LayoutAtH`'s fields `verify_bus_balance` reads) and its tables' and blocks' buffers."""
-    cap, ptr, ln = words(e, a, 3)
+    cap, ptr, ln = hdr(e, a)
     bs, tables = buf(cap, ptr, 80), []
     for k in range(ln):
         t = ptr + 80 * k
@@ -118,7 +132,7 @@ def ground_tag(e, a):
 
 
 def claims(e, a):
-    cap, ptr, ln = words(e, a, 3)
+    cap, ptr, ln = hdr(e, a)
     bs, out = buf(cap, ptr, 48), []
     for k in range(ln):
         c = ptr + 48 * k

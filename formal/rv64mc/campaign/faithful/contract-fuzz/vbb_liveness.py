@@ -9,7 +9,7 @@
 # those rules would call live that a refinement dropped, under the rule's name, for review.
 # Usage: `vbb_liveness.py [--only P,..] [--save-reads F] WORDS` or `vbb_liveness.py --reads F` (the pinned words a
 # previous run saved); exit status 1 if anything is uncovered.
-import os, re, sys, json, struct, functools, collections
+import os, re, sys, json, struct, signal, functools, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fuzz_b2_cuts as FZ
 BC, capture = FZ.BC, FZ.capture
@@ -249,8 +249,14 @@ ARG = {('busLayout', 1): 8, ('doReserveAndHandleGlobal', 0): 24, ('sliceVecE_AsC
        ('rawVecE_GrowOne', 0): 24, ('dropGlueEnumerateIntoIteHf1b15719', 0): 256, ('memcpy', 1): 120,
        ('dropGlueBusLayout', 0): 56}
 # Objects a pointer stored in an argument's bytes reaches: `Vec` headers, `E`s, the layouts.
+# `sp + 0x567` is word 0 of `try_map`'s captures (2228), which its inlined closure 1 never loads (it reads the
+# captures' words 1 to 3 only): size 0.
+# Per call site, the bytes its argument `aK` reaches, where the callee's own `ARG` row is an over-count there: at 3400
+# the records iterator is empty (`SOut`'s `iter_end`, 3, and the store of 3 to `alive.start` at 3396), so
+# `drop<Enumerate<IntoIter<Side, 3>>>` reads `alive.start` and `alive.end` only.
+SITE = {(3400, 0): 16}
 OBJ = {0x2d8: 24, 0x4c8: 16, 0x218: 56, 0x250: 56, 0x288: 56, 0x2c0: 24, 0x2f0: 24, 0x320: 16, 0x330: 16, 0x340: 16,
-       0x567: 1}
+       0x567: 0}
 
 
 def frames():
@@ -321,7 +327,7 @@ def frame_reads():
             k = int(r[1:]) - 10
             if r not in e or (k == 0 and (f in OUT or f in OK_OUT)):
                 continue
-            todo.append((e[r], ARG.get((f, k))))
+            todo.append((e[r], SITE.get((i, k), ARG.get((f, k)))))
         seen = set()
         while todo:
             c, n = todo.pop()
@@ -330,7 +336,9 @@ def frame_reads():
             seen.add(c)
             if n is None and c not in OBJ:
                 UNDECLARED.add((i, f, c))
-            n = n or OBJ.get(c, ESC)
+            n = n if n is not None else OBJ.get(c, ESC)
+            if n == 0:
+                continue
             for o in range(c - c % 8, min(c + n, FRAME), 8):
                 rd.add('m%#x' % o)
                 if 'm%#x' % o in e:
@@ -433,9 +441,16 @@ def call_args(label):
 
 # Live words a twin need not read, per cut name (or `*` for all): register numbers and frame offsets, each with why.
 PAYLOAD = 'the `Err` payload, stored at `res + 8` or `res + 16` (`VerifyBusBalancePost` states only the tag)'
+# `MlCall` is auxiliary (no part starts at it or right after it): it states the callee's slot conditions for the
+# slices `x11`, `x13` name, whatever they hold (`mle`, `pt` are its parameters, tied only by length), so a changed
+# pointer names other slices and the cut still holds. Part B21 proves the call from its own cuts, `Ys` and `Vals`,
+# which pin the children's buffers and `y` (`x9`).
+ML = 'auxiliary call-site cut over the slices it names; their contents are pinned by `Ys`, `Vals` (part B21)'
 DEAD = {
     '*': {'x1': 'the return address is stored at entry (`Saved`); a call writes it before any read'},
     'vbb-err-out': {'x10': PAYLOAD + ', at 187'},
+    'vbb-ml-call-a': {'x11': ML, 'x13': ML},
+    'vbb-ml-call-b': {'x11': ML, 'x13': ML},
     'vbb-err-g': {'x15': PAYLOAD + ', at 2081', 'x16': PAYLOAD + ', at 2080'},
     'vbb-err-l-a': {'x16': PAYLOAD + ' (through `x9` from 2622)', '0x88': PAYLOAD + ' (loaded at 2661)'},
     'vbb-err-l-b': {'0x158': 'the layer, `GkrLayer`\'s field: ' + PAYLOAD + ' (through `x9`, `sp + 0x88`)'},
@@ -458,12 +473,34 @@ class RecX(list):
 READS = collections.defaultdict(lambda: (set(), set()))
 HITS = collections.Counter()
 # A live word counts as covered only when the twin pins it: changing it (each of `DELTAS`, xored in) makes some
-# field fail, on one of the cut's first `PIN_VISITS` visits where it held. A word the twin reads only to compute
-# something whose verdict it drops (an owned block list, a helper's other result) is not pinned.
+# field fail, on one of the cut's first `PIN_VISITS` visits in some constructed state where it held. A word the twin
+# reads only to compute something whose verdict it drops (an owned block list, a helper's other result) is not
+# pinned.
 LIVEW = {}
 PINNED = collections.defaultdict(lambda: (set(), set()))
-PIN_VISITS = 2
+# A live word that held `8` at every visit where it was perturbed is an empty buffer's dangling pointer (Rust's
+# `NonNull::dangling()` for an 8-aligned element, as every buffer here is; no frame or heap address is 8), which no
+# predicate constrains (WFcommon section 3, "never constrain an empty buffer's pointer"): it is reported under
+# `empty-ptr`, not as missing. `TRIED` and `NOT8` record, per cut, the words perturbed and those seen other than 8.
+TRIED = collections.defaultdict(set)
+NOT8 = collections.defaultdict(set)
+PIN_VISITS = 30   # per constructed state (patch), then every `PIN_EVERY`th visit, `PIN_VISITS` more in all
+PIN_EVERY = 37
+PATCH_HITS = collections.Counter()
+SPREAD = collections.Counter()
 DELTAS = (1, 8)
+# A rerun on a perturbed word that walks memory past `RERUN_S` seconds (a corrupted header read as a huge length)
+# counts as noticed: the representation the field states cannot hold of such a length. Each is printed.
+RERUN_S = 10
+SLOW = []
+
+
+class Slow(Exception):
+    pass
+
+
+def _alarm(*_):
+    raise Slow()
 
 
 def snapshot():
@@ -501,11 +538,21 @@ def wrap(name, fn):
         finally:
             cap.x = orig_x
             del cap.peek
-        if v0 is None and HITS[name] < PIN_VISITS and name in LIVEW:
+        k = PATCH_HITS[name]
+        if v0 is None:
+            PATCH_HITS[name] += 1
+        if v0 is not None or name not in LIVEW:
+            pass
+        elif k < PIN_VISITS or k % PIN_EVERY == 0 and SPREAD[name] < PIN_VISITS:
+            SPREAD[name] += k >= PIN_VISITS
             s1 = snapshot()
             pr, pm = PINNED[name]
             rs, ms = LIVEW[name]
-            for kind, w in [('r', r) for r in sorted(rs)] + [('m', o) for o in sorted(ms)]:
+            for kind, w in [('r', r) for r in sorted(rs - pr)] + [('m', o) for o in sorted(ms - pm)]:
+                old = cap.x[w] if kind == 'r' else cap.peek(sp + w)
+                TRIED[name].add((kind, w))
+                if old != 8:
+                    NOT8[name].add((kind, w))
                 for dl in DELTAS:
                     restore(s0)
                     if kind == 'r':
@@ -514,11 +561,17 @@ def wrap(name, fn):
                     else:
                         old = cap.peek(sp + w)
                         cap.put_bytes(sp + w, struct.pack('<Q', old ^ dl))
+                    signal.signal(signal.SIGALRM, _alarm)
+                    signal.setitimer(signal.ITIMER_REAL, RERUN_S)
                     try:
                         v = fn(cap)
+                    except Slow:
+                        v = 'slow'
+                        SLOW.append((name, kind, w, dl))
                     except Exception as ex:
                         v = 'raised %r' % ex
                     finally:
+                        signal.setitimer(signal.ITIMER_REAL, 0)
                         if kind == 'r':
                             cap.x[w] = old
                         else:
@@ -563,14 +616,18 @@ def main():
         LIVEW[n] = (rs, ms)
         capture.CUTS[n] = BC.CUTS[n] = (mod, lab, wrap(n, fn))
     if cached:
-        for n, (rx, rm, h) in json.load(open(cached)).items():
+        for n, (rx, rm, h, tr, n8) in json.load(open(cached)).items():
+            TRIED[n], NOT8[n] = {tuple(x) for x in tr}, {tuple(x) for x in n8}
             PINNED[n] = (set(rx), set(rm))
             HITS[n] = h
     else:
         for p in [p for p in FZ.PATCHES if only is None or p in only]:
+            PATCH_HITS.clear()
+            SPREAD.clear()
             FZ.run((p, words, []))
     if save:
-        json.dump({n: (sorted(PINNED[n][0]), sorted(PINNED[n][1]), HITS[n]) for n in BC.CUTS}, open(save, 'w'))
+        json.dump({n: (sorted(PINNED[n][0]), sorted(PINNED[n][1]), HITS[n], sorted(TRIED[n]), sorted(NOT8[n]))
+                   for n in BC.CUTS}, open(save, 'w'))
     cons, ar = liveness(False, 0, False), liveness(True, 0, False)
     to, ou = liveness(True, 1, False), liveness(True, 2, False)
     bad = 0
@@ -597,6 +654,12 @@ def main():
         dead = dict(DEAD['*'], **DEAD.get(n, {}))
         miss_r = sorted(r for r in rs if r not in rx and 'x%d' % r not in dead)
         miss_m = sorted(o for o in ms if o not in rm and '%#x' % o not in dead)
+        empty = [('r', r) for r in miss_r] + [('m', o) for o in miss_m]
+        empty = [(k, w) for k, w in empty if (k, w) in TRIED[n] and (k, w) not in NOT8[n]]
+        if empty:
+            drops.append(('empty-ptr', ['x%d' % w if k == 'r' else '%#x' % w for k, w in empty]))
+            miss_r = [r for r in miss_r if ('r', r) not in empty]
+            miss_m = [o for o in miss_m if ('m', o) not in empty]
         used = sorted(k for k in dead if (k.startswith('x') and int(k[1:]) in rs and int(k[1:]) not in rx) or
                       (k.startswith('0x') and int(k, 16) in ms and int(k, 16) not in rm))
         if not HITS[n]:
@@ -619,6 +682,9 @@ def main():
         print('    %s (calls %s): %s' % ('test at %d' % k if isinstance(k, int) else k, ' '.join(map(str, sites)), why))
     for i, j, w in eb:
         print('    UNJUSTIFIED: the call at %d, its failure path at %d: %s' % (i, j, w))
+    for n, kind, w, dl in SLOW:
+        print('    slow: %s, %s %s ^ %d: the rerun walked memory past %ds, counted as noticed' % (
+            n, 'register' if kind == 'r' else 'slot', w if kind == 'r' else '%#x' % w, dl, RERUN_S))
     for i, f, c in sorted(UNDECLARED):
         print('    UNDECLARED: the call at %d (%s) reads through `sp + %#x`, no size declared (`ARG`, `OBJ`)' % (
             i, f, c))
