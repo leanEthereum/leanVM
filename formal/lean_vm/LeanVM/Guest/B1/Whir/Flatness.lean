@@ -10,7 +10,7 @@ public import LeanVM.Guest.B1.Whir.FinishSplit
 public import LeanVM.Guest.B1.Whir.ResLoop
 public import LeanVM.Guest.B1.Whir.SqLoop
 public import LeanVM.Guest.B1.Whir.RoundSound
-import LeanVM.KernelRfl
+meta import LeanVM.KernelRfl
 
 /-!
 # The body is flat

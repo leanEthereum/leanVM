@@ -19,7 +19,7 @@ there, and the coverage word there marks the claim's global index (`kid_hCover_x
 `kid_hCover_s`: `g^(hW c + j)`, after the child's leanXMSS claims for leanSPHINCS). The children's
 DA digests lie in `da_digests` before the own one (`reads_buf`).
 `kidOk`: child `c` is `KidOkC` at `main`'s words, its two `child_claim_list_digest` calls and its
-`verify_sub` call complete by hypothesis (the lists: `MainGoalsHClT`).
+`verify_sub` call complete by hypothesis (the lists: `MainGoalsHClTBP`).
 -/
 
 namespace LeanVM.Guest.B1.Main

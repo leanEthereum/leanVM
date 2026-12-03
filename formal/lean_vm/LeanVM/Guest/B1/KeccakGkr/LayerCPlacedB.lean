@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.KeccakGkr.LayerCPlacedB
 
   `keccak_layer`'s bound before the memory, for its two specializations: its frame, its buffers and
-  its callees' words (`LayerCPlacedBE` proves it complete within it).
+  its callees' words (`VkKidsB` proves it complete within it).
 -/
 
 module
