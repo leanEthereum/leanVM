@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Protocol.Compile.Prover
 public import LeanVM.Protocol.Compile.Cost
-public import Statement.Prover.Run
+public import Functional.Prover.Run
 public import LeanVM.Protocol.WithHash
 import LeanVM.ToMathlib.List
 
@@ -22,7 +22,7 @@ the hash `H : Bytes → m Digest256` and the permutation `F : KState → m KStat
 the verifier `run` is. Its `Id` instance is `prove` (`proveM_id`); at `H = callKeccak256` and
 `F = callKeccakF1600` it is an oracle computation, the honest prover of the random-oracle model.
 
-It is written with the statement's pieces (`Statement/Prover/Run.lean`), so that it makes the
+It is written with the statement's pieces (`Functional/Prover/Run.lean`), so that it makes the
 moves of the statement's runner `LeanVM.Prover.runFrom` (`LeanVM/Prover/Refine.lean`):
 
 * a commitment builds its Merkle tree once, every level stored (`LeanVM.Prover.buildTreeM`), and

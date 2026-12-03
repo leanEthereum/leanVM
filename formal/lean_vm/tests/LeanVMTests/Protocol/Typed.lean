@@ -5,8 +5,8 @@ import Mathlib.Data.ZMod.Defs
 import LeanVM.Protocol.ToClean.ComponentPolynomial
 import LeanVM.Arithmetization.Statement
 import LeanVM.Protocol.KeccakHash
-import Statement.Fast.Keccak
-import Statement.LeanVmGuest
+import Functional.Fast.Keccak
+import Security.LeanVmGuest
 import LeanVM.Guest.AcceptableChild
 import LeanVM.Facts.MerkleLeaf
 import LeanVM.Protocol.LeanIsa
@@ -30,12 +30,12 @@ import LeanVM.Protocol.ToArkLib.Typed.Append
 import LeanVM.Protocol.ToVCVio.Rom.Potential
 import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
 import LeanVM.Wire.Spec
-import Statement.Corollaries
+import Security.Corollaries
 import LeanVM.Protocol.EndToEnd.Complete.Fixed
 import LeanVM.Parameters.CleanField
 import LeanVM.Parameters.Whir
 import LeanXmss.Scheme
-import Statement.LeanSphincs
+import Security.LeanSphincs
 import LeanDa.Scheme
 import FastFields.QuadExt
 import FastFields.FieldWords
@@ -282,7 +282,7 @@ inputs; a 64-byte message as one permutation of its padded block; a hash chain
 (eight `hash_pair(d, d)` steps from the zero digest); and
 the digest encoding's round trip.
 
-`Statement.Fast.Keccak` compiles the hash here (`@[csimp]`); the `"abc"` vector and the zero
+`Functional.Fast.Keccak` compiles the hash here (`@[csimp]`); the `"abc"` vector and the zero
 state's permutation are also decided in the kernel, on the definitions themselves.
 -/
 
@@ -640,7 +640,7 @@ section
 
 Statement locks of `LeanVM/Protocol/KnowledgeSoundness.lean` and `LeanVM/Protocol/LeanVMRpm.lean`:
 knowledge soundness and completeness in the
-random-permutation model (`Statement/LeanVm.lean`), the statements of the specification, and their
+random-permutation model (`Security/LeanVm.lean`), the statements of the specification, and their
 numbers, with the axioms each depends on.
 -/
 
@@ -1296,7 +1296,7 @@ queries; three sizes; two rows of two words, the common zero word dropped; two s
 decodes, with Keccak-256 over Keccak-f[1600], to the proof, whose encoding is the bytes; and one
 more byte is refused.
 
-Each check is run compiled (`#guard`, the hash compiled by `Statement.Fast.Keccak`). The kernel
+Each check is run compiled (`#guard`, the hash compiled by `Functional.Fast.Keccak`). The kernel
 does not reduce the encoding or the decoding themselves: both sort the positions with core's
 `List.mergeSort`, defined by well-founded recursion.
 

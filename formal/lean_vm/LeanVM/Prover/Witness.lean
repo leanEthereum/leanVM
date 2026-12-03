@@ -1,10 +1,10 @@
 module
 
-public import Statement.Prover.Columns
+public import Functional.Prover.Columns
 public import LeanVM.Arithmetization.Completeness.Theorem
 public import LeanVM.Protocol.Extraction.Run
 public import LeanVM.Protocol.EndToEnd.Front.LayoutStack
-public import Statement.LeanVm
+public import Security.LeanVm
 public import LeanVM.Arithmetization.Completeness.Witness
 public import LeanVM.Protocol.LeanIsa.Complete
 public import LeanVM.Protocol.EndToEnd.Complete.Claims
@@ -1529,7 +1529,7 @@ section
 
 The specification prover runs at `traceWitness prog input t` (`skelWitness` of the run's
 skeletons) and `traceSizes prog input t` (the sizes it carries, `witnessSizes`), with the stack
-`stackOf prog s w`. The executable prover runs `witness?` (`Statement/Prover/Columns.lean`).
+`stackOf prog s w`. The executable prover runs `witness?` (`Functional/Prover/Columns.lean`).
 
 * `checkTrace_iff` (`Witness.lean`): `checkTrace` is a valid execution whose committed size is
   at most `2^30`; `isSome_witness?_iff`: `witness?` returns exactly when it holds.

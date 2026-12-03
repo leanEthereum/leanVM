@@ -1,13 +1,13 @@
 /-
   LeanVM.Prover.Mle
 
-  The array tables of `Statement/Prover/Mle.lean` are the verifier's lists: the equality table is
+  The array tables of `Functional/Prover/Mle.lean` are the verifier's lists: the equality table is
   `eqKernel`, a fold is `foldPairs`, the evaluation is `multilinearEval`.
 -/
 
 module
 
-public import Statement.Prover.Mle
+public import Functional.Prover.Mle
 public import LeanVM.Protocol.Whir.Complete.Tables
 
 /-!

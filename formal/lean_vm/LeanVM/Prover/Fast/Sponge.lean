@@ -1,4 +1,4 @@
-import Statement.Verifier.Lib
+import Functional.Verifier.Lib
 
 /-!
 # The sponge's permutation input, compiled once per permutation

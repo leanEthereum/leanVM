@@ -33,7 +33,7 @@ them.
 
 /-! ## The end theorems
 
-Each proves a proposition of `Statement/LeanDa.lean`, all three in `LeanDa/End.lean`:
+Each proves a proposition of `Security/LeanDa.lean`, all three in `LeanDa/End.lean`:
 `leanDa_complete : LeanDaComplete`, `leanDa_positionBinding_rpm : LeanDaPositionBinding` and
 `leanDa_membershipSound_rpm : LeanDaMembershipSound`; the axioms are pinned at the end of this
 file. -/

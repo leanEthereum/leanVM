@@ -8,12 +8,12 @@
 
 module
 
-public import Statement.Verifier.Lib
+public import Functional.Verifier.Lib
 
 /-!
 # The proof's wire encoding
 
-The end statements (`Statement/`) are about the structured `Proof`; the wire encoding is a
+The end statements (`Security/`) are about the structured `Proof`; the wire encoding is a
 compression layer on it. Its transcription is here, and its properties are proved in the other
 `LeanVM.Wire` modules: the round trip (`LeanVM.Wire.roundTrip`), the one encoding
 (`LeanVM.Wire.oneEncoding`), and that the honest prover's proofs are within the round trip's

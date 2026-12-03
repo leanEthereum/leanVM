@@ -6,8 +6,8 @@
 
 module
 
-public import Statement.LeanVmGuest
-public import Statement.Verifier.Lib
+public import Security.LeanVmGuest
+public import Functional.Verifier.Lib
 
 @[expose] public section
 

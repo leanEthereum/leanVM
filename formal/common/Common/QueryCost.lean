@@ -1,6 +1,6 @@
 module
 
-public import Statement.RandomPermutation
+public import Security.RandomPermutation
 
 @[expose] public section
 

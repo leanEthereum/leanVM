@@ -1,6 +1,6 @@
 module
 
-public import Statement.CostMachine
+public import Security.CostMachine
 import LeanVM.Facts.Encode
 import LeanVM.Protocol.Verifier.Cost
 import LeanVM.Wire.Honest

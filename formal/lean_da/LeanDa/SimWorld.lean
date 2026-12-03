@@ -6,8 +6,8 @@ public import Common.SimDefs
 public import Common.Duplex.Calls
 public import Common.Lanes
 public import LeanDa.WithHash
-public import Statement.Field
-public import Statement.LeanDa
+public import Functional.Field
+public import Security.LeanDa
 public import Common.HashOracle
 public import LeanDa.Scheme
 public import LeanDa.Commitment
@@ -441,7 +441,7 @@ abbrev CodeBindingAdvB (r : ℕ) (Crs Proof : Type) :=
 
 /-! ### The games in the two-oracle form
 
-The games of `Statement/LeanDa.lean` query `π` for the verifier's sponge (`hK`, `pK`); the proofs
+The games of `Security/LeanDa.lean` query `π` for the verifier's sponge (`hK`, `pK`); the proofs
 take them in the two-oracle form of `Common.rpmGame2`, the verifier's calls of the permutation
 direct calls `F` (`hR`, `pR`), which `Common.toOne` turns into `π` queries
 (`LeanDa.SimWorld`). -/

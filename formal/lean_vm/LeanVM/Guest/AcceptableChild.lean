@@ -8,7 +8,7 @@
 
 module
 
-public import Statement.LeanVmGuestCompleteness
+public import Security.LeanVmGuestCompleteness
 public import LeanVM.Guest.BatchConsts
 import LeanVM.Protocol.Compile.RunPure
 import LeanVM.Guest.Coverage
@@ -21,7 +21,7 @@ public import LeanVM.Facts.MerkleLeaf
 /-!
 # A child the guest program accepts
 
-`Statement/LeanVmGuestCompleteness.lean` states the guest program's completeness for children the
+`Security/LeanVmGuestCompleteness.lean` states the guest program's completeness for children the
 verifier accepts, unless a child's proof exhibits a Keccak-256 collision (`OpeningsCollide`). The
 proofs go through what the guest program checks of a child, defined here: `ChildrenProven`'s two
 conditions, a stack log at least `20`, a proof stream of at most `STREAM_CAP = 8192` scalars, and

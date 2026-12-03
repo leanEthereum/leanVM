@@ -1,6 +1,6 @@
 module
 
-public import Statement.CostMachine
+public import Security.CostMachine
 public import LeanVM.Protocol.Extraction.AS.Lite
 public import LeanVM.Protocol.EndToEnd.Sound.SkelPairs
 import all LeanVM.Protocol.Extraction.AS.Lite
@@ -8,16 +8,16 @@ import all LeanVM.Protocol.EndToEnd.Sound.SkelPairs
 import all LeanVM.Protocol.EndToEnd.Sound.SkelDecode
 import all LeanVM.Protocol.EndToEnd.Sound.AgreementExtractor
 import all LeanVM.Protocol.Extraction.Fast.AfterRoot
-import all Statement.CostMachine
-import all Statement.LeanVmVerifier
-import all Statement.Verifier.Transcript
-import all Statement.Verifier.Multilinear
-import all Statement.Verifier.Layout
-import all Statement.Verifier.Bus
-import all Statement.Verifier.Whir
-import all Statement.Verifier.Keccak
-import all Statement.Verifier.RingSwitch
-import all Statement.Verifier.Lib
+import all Security.CostMachine
+import all Functional.LeanVmVerifier
+import all Functional.Verifier.Transcript
+import all Functional.Verifier.Multilinear
+import all Functional.Verifier.Layout
+import all Functional.Verifier.Bus
+import all Functional.Verifier.Whir
+import all Functional.Verifier.Keccak
+import all Functional.Verifier.RingSwitch
+import all Functional.Verifier.Lib
 
 /-!
 # The announced stack size

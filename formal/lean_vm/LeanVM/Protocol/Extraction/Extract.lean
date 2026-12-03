@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Protocol.Extraction.Merkle
 import LeanVM.Protocol.Extraction.Run
-import Statement.LeanVm
+import Security.LeanVm
 import LeanVM.Protocol.WithHash
 
 /-!

@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Protocol.Verifier.DeferredShape
-public import Statement.LeanVm
+public import Security.LeanVm
 import LeanVM.Protocol.WithHashBridge
 
 /-!

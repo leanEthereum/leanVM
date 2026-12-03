@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Builds and checks the statement package (with `fast_fields`, which it requires) and the five proof
-# projects as .github/workflows/lean.yml does, one after another, each in its own directory with its
-# own manifest, then lean_vm against this repository's Rust (`leanvm`). The files derived from the
+# Builds and checks the statement's two packages, `Functional` and `Security` (with `fast_fields`,
+# which `Functional` requires), and the five proof projects as .github/workflows/lean.yml does, one
+# after another, each in its own directory with its own manifest, then lean_vm against this
+# repository's Rust (`leanvm`). The files derived from the
 # guest are not committed: the first build that reads them writes them (`regen-guest.sh`), so
 # `statement`, `lean_vm`, `leanvm` and `lean` need cargo. `lake build` at the root runs it.
 #
@@ -118,7 +119,7 @@ regen() {
     marked early early >> "$log/early.out" 2>&1 &
   fi
   wait "$pid" || fail "lean_vm: the files derived from the guest (regen-guest.sh)"
-  rescan Statement lean_vm
+  rescan Functional lean_vm
 }
 export_guest() {
   once export || return 0
@@ -126,7 +127,7 @@ export_guest() {
   step "the guest's bytecode (guest-export)"
   cargo build --release --manifest-path lean_vm/scripts/guest-export/Cargo.toml
   capped lean_vm/scripts/target/release/guest-export lean_vm
-  rescan Statement
+  rescan Functional
 }
 rescan() {
   local p
@@ -178,9 +179,11 @@ axioms_of() {
   (cd "${axioms_in:-$dir}" && capped lake env bash "$checker" "$dir" "$modules" "$@")
 }
 
-# The statement: definitions and end statements only, importing Mathlib, VCVio, CompPoly, `fast_fields`
-# and itself, and `import all` only of its own generated data (`Statement.Data`).
-# Its generated guest data is heavy, so its modules are admitted by memory.
+# The statement, two packages of definitions and end statements only: `Functional`, what an
+# implementation computes, importing Mathlib, CompPoly, `fast_fields` and itself, and `import all` only
+# of its own generated data (`Functional.Data`); and `Security`, what is proved of it, importing
+# Mathlib, VCVio, CompPoly, `Functional` and itself. The generated guest data is heavy, so the modules
+# are admitted by memory.
 lakefiles() {
   once lakefiles || return 0
   step "lakefiles: no option that skips the kernel"
@@ -188,23 +191,34 @@ lakefiles() {
 }
 
 statement() {
-  no_escapes Statement
+  no_escapes Functional
+  no_escapes Security
   no_escapes fast_fields
   lakefiles
-  step "Statement: imports only Mathlib, VCVio, CompPoly, fast_fields and itself"
-  if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake Statement \
-      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields|Statement)\.|all[[:space:]]+Statement\.Data\.)'; then
-    fail "Statement imports more than Mathlib, VCVio, CompPoly, fast_fields and itself, or \`import all\` beyond Statement.Data"
+  step "Functional: imports only Mathlib, CompPoly, fast_fields and itself"
+  if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake Functional \
+      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|CompPoly|FastFields|Functional)\.|all[[:space:]]+Functional\.Data\.)'; then
+    fail "Functional imports more than Mathlib, CompPoly, fast_fields and itself, or \`import all\` beyond Functional.Data"
+  fi
+  step "Security: imports only Mathlib, VCVio, CompPoly, Functional and itself"
+  if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake Security \
+      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(Mathlib|VCVio|CompPoly|Functional|Security)\.'; then
+    fail "Security imports more than Mathlib, VCVio, CompPoly, Functional and itself"
   fi
   if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake fast_fields \
       | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(Mathlib|CompPoly|FastFields)\.'; then
     fail "fast_fields imports more than Mathlib, CompPoly and itself"
   fi
-  cache_get Statement
+  cache_get Functional
+  cache_get Security
   export_guest
-  if once "build:Statement"; then
-    step "Statement: build, its modules admitted by memory"
-    python3 -I lake-build.py Statement
+  if once "build:Functional"; then
+    step "Functional: build, its modules admitted by memory"
+    python3 -I lake-build.py Functional
+  fi
+  if once "build:Security"; then
+    step "Security: build, its modules admitted by memory"
+    python3 -I lake-build.py Security
   fi
 }
 
@@ -251,31 +265,31 @@ RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prov
 # The projects' targets (`fast_fields`' through the statement's) and lean_vm's executables in one build from
 # lean_vm, whose workspace holds the other six, so that their modules build beside lean_vm's instead of one
 # project after another. The projects' own builds below are then skipped.
-TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @statement/Statement @common/Common
+TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @functional/Functional @security/Security @common/Common
   @lean-xmss-security/LeanXmss @lean-xmss-security/XmssSecurity @lean-xmss-security/+XmssSecurity.Tests.QueryBudget
   @lean-sphincs-security/Sphincs @lean-sphincs-security/FORS @lean-da-security/LeanDa)
 together() {
   local p
   lakefiles
-  for p in Statement fast_fields common lean_xmss lean_sphincs lean_da lean_vm; do
+  for p in Functional Security fast_fields common lean_xmss lean_sphincs lean_da lean_vm; do
     no_escapes "$p"
   done
   # Mathlib's cache in lean_vm's workspace alone: the other projects build in it, from its packages, and their axioms
   # are asked there, so their own packages are never read.
-  for p in Statement common lean_xmss lean_sphincs lean_da; do once "cache:$p" || true; done
+  for p in Functional Security common lean_xmss lean_sphincs lean_da; do once "cache:$p" || true; done
   cache_get lean_vm
   # the checks that need no build but their executables, during the regeneration
   if wants lean_vm; then lean_vm_runs; fi
   if wants leanvm; then vectors; fi
   regen
   early_wait
-  step "all seven projects: one build, its modules admitted by memory"
+  step "all eight projects: one build, its modules admitted by memory"
   python3 -I lake-build.py lean_vm "${TOGETHER[@]}" 2>&1 | tee "$log/build.txt"
   # Its last step replays every module's warnings: the projects' own builds would only repeat them.
   if grep -E "^warning: (Common|LeanXmss|XmssSecurity|Sphincs|FORS|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
     fail "deprecated API"
   fi
-  for p in Statement common lean_xmss lean_sphincs lean_da lean_vm; do once "build:$p"; done
+  for p in Functional Security common lean_xmss lean_sphincs lean_da lean_vm; do once "build:$p"; done
   axioms_in=lean_vm
 }
 
@@ -386,7 +400,7 @@ prover_diff() {
   rm -rf "$pd"
 }
 
-# `lean`: the seven Lean projects; `vectors`: the checks against leanVM's Rust.
+# `lean`: the eight Lean projects; `vectors`: the checks against leanVM's Rust.
 projects=()
 for p in "$@"; do
   case $p in

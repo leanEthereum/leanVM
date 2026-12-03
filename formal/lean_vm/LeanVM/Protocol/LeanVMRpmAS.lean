@@ -3,7 +3,7 @@
 
   Knowledge soundness of the leanVM verifier in the random-permutation model, for the
   agreement-set extractor over any near-tuple decoder: the end statement `KnowledgeSoundness` of
-  `Statement/LeanVm.lean`, for that extractor.
+  `Security/LeanVm.lean`, for that extractor.
 -/
 
 module

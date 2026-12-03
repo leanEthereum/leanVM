@@ -1,0 +1,181 @@
+module
+
+public import Functional.LeanVm
+public import Security.RandomPermutation
+public import VCVio.EvalDist.ProbabilityNotation
+
+/-!
+# leanVM: knowledge soundness and completeness
+
+The end statements of the verifier on a statement (`Functional/LeanVm.lean`) in the
+random-permutation model (`RandomPermutation.lean`), `LeanVM.KnowledgeSoundness` and
+`LeanVM.Completeness`, proved by `LeanVM.knowledgeSoundness_holds` and `completeness_holds`.
+`Completeness` lets an adversary querying `π` and `π⁻¹` choose the statement, the execution and the
+rate. In the model `π` is `Common.queryPermutation`. `Security.Theorems` states knowledge soundness
+for the extractor a cost-machine program computes (`LeanVM.extractorComputedBy`,
+`CostMachine.lean`).
+-/
+
+@[expose] public section
+
+namespace LeanVM
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open OracleComp OracleSpec
+open Common
+  (RandomPermutationOracles OracleQueryLog PermutationQuery PermutationEdges queryPermutation)
+open scoped ENNReal
+/-! ### The committed size -/
+
+/-- **The committed size of an execution**: the number of cells the honest prover commits to, every
+committed column at its table's height, the least power of two holding the table's rows (`1` for no
+row), and at least `2^9` for the `KECCAK` table (`tableLogFloors`, `Functional/Verifier/Layout.lean`). The
+memory has three columns of `2^κ` rows (its two limbs and its final counts), and the bytecode's
+counts one of `2^logSize` rows (`columnKappas`). Each opcode has a table of one row per instruction
+of that opcode the execution executes (`Execution.opcodeCount`), with `13, 13, 7, 14, 14, 28`
+committed columns for `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK` (of the
+`KECCAK` table's `92` columns, the `25` input lanes and `14` more ride `q_keccak`'s slots and the
+`25` output lanes are not committed); and `q_keccak` has `2^6` rows per row of the `KECCAK`
+table. -/
+noncomputable def Semantics.Execution.committedSize {program : LeanIsaProgram}
+    (execution : Execution program) : ℕ :=
+  let height (op : Opcode) : ℕ := 2 ^ Nat.clog 2 (execution.opcodeCount op)
+  let keccakHeight : ℕ := 2 ^ max (Nat.clog 2 (execution.opcodeCount .keccak)) 9
+  3 * 2 ^ execution.logMemorySize + 2 ^ program.logSize +
+    13 * height .xor + 13 * height .mulNative + 7 * height .setConstant + 14 * height .deref +
+    14 * height .jump + 28 * keccakHeight + 2 ^ 6 * keccakHeight
+
+/-! ### The experiment -/
+
+/-- An adversary in the random-permutation model: a computation with private coins and oracle
+access to `π` and `π⁻¹` that outputs a statement and a proof. -/
+abbrev RandomPermutationAdversary : Type :=
+  OracleComp RandomPermutationOracles (ProgramAndInput × Proof)
+
+structure ExperimentOutcome where
+  program : LeanIsaProgram
+  input : PublicInput
+  proof : Proof
+  /-- The verifier accepted the proof. -/
+  accepted : Bool
+  /-- The adversary's queries and their answers, in order. -/
+  transcript : OracleQueryLog
+
+/-- **The random-permutation experiment**: the adversary, its queries recorded
+(`Common.loggedOracles`), then the verifier over `π` (`Common.queryPermutation`) on its statement
+and proof, the whole game run against the lazily sampled permutation from no edge
+(`Common.runWithRandomPermutation`). -/
+noncomputable def knowledgeSoundnessExperiment (adversary : RandomPermutationAdversary) :
+    ProbComp ExperimentOutcome :=
+  Common.runWithRandomPermutation do
+    let (((program, input), proof), transcript) ← (simulateQ Common.loggedOracles adversary).run []
+    let accepted ← leanVmVerifier queryPermutation program input proof
+    return ⟨program, input, proof, accepted, transcript⟩
+
+/-! ### The extractor -/
+
+/-- The permutation queries of a transcript and their answers, oldest first: its coins left out. -/
+def permutationQueries (transcript : OracleQueryLog) : List
+    (PermutationQuery KeccakState × KeccakState) :=
+  transcript.filterMap fun
+    | ⟨.inl _, _⟩ => none
+    | ⟨.inr q, y⟩ => some (q, y)
+
+/-- **A straight-line extractor**: from the statement (a program and a public input), the
+adversary's transcript and the proof, an execution of the program, or none. It reads nothing
+else: it neither queries `π` nor runs the adversary again. -/
+abbrev StraightLineExtractor : Type :=
+  (program : LeanIsaProgram) → PublicInput → OracleQueryLog → Proof → Option (Execution program)
+
+/-! ### Knowledge soundness -/
+
+/-- **The adversary breaks soundness** for the extractor `extractor`: the verifier accepts its
+statement and proof, and the execution `extractor` extracts from the transcript and the proof is
+not a valid execution of the program on the public input (no execution, `none`, is a break). -/
+def BreaksKnowledgeSoundness (extractor : StraightLineExtractor) (outcome : ExperimentOutcome) :
+    Prop :=
+  outcome.accepted ∧ ¬ ∃ execution : Execution outcome.program,
+    extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
+      ValidExecution outcome.program outcome.input execution
+
+/-- **The knowledge-soundness bound** for `Q` queries to `π` and `π⁻¹`: `2^-125`, the round-by-round
+error of every verifier message after its proof of work, for each query and each of the verifier's
+own calls, and a quadratic term. -/
+noncomputable def knowledgeSoundnessBound (Q : ℕ) : ℝ≥0∞ :=
+  (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 + 5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+
+/-- **Knowledge soundness in the random-permutation model**, for the extractor `extractor`: an
+adversary of at most `Q` queries to `π` and `π⁻¹` (its coins free) breaks soundness with
+probability at most `knowledgeSoundnessBound Q`. The extractor must output some valid execution
+of the program on the input, not necessarily the one the proof commits to. -/
+def KnowledgeSoundness (extractor : StraightLineExtractor) : Prop :=
+  ∀ (adversary : RandomPermutationAdversary) (Q : ℕ),
+    Common.QueryCostAtMost adversary Common.permutationCallCost Q →
+    Pr{let outcome ← knowledgeSoundnessExperiment adversary}[
+        BreaksKnowledgeSoundness extractor outcome] ≤
+      knowledgeSoundnessBound Q
+
+/-! ### Completeness -/
+
+structure CompletenessChoice where
+  program : LeanIsaProgram
+  input : PublicInput
+  execution : Execution program
+  /-- The commitment's rate exponent. -/
+  ρ : ℕ
+
+/-- **A choice in scope**: a valid execution within the verifier's size cap, at a valid rate. -/
+def CompletenessChoice.Valid (c : CompletenessChoice) : Prop :=
+  ValidExecution c.program c.input c.execution ∧ c.execution.committedSize ≤ 2 ^ 30 ∧
+    1 ≤ c.ρ ∧ c.ρ ≤ 4
+
+/-- A completeness adversary in the random-permutation model: a computation with private coins and
+oracle access to `π` and `π⁻¹` that outputs its choice. -/
+abbrev CompletenessAdversary : Type := OracleComp RandomPermutationOracles CompletenessChoice
+
+def proveAndVerify (program : LeanIsaProgram) (input : PublicInput)
+    (prover : OracleComp RandomPermutationOracles (Option Proof)) :
+    OracleComp RandomPermutationOracles Bool := do
+  match ← prover with
+  | none => pure false
+  | some proof => leanVmVerifier queryPermutation program input proof
+
+/-- **The completeness experiment in the random-permutation model**: the adversary's choice, then
+the honest prover (`LeanVM.Prover.prove`, `Functional/Prover/Prove.lean`, trying `2^35` nonces per
+proof of work) on it and the verifier's verdict on its proof (`proveAndVerify`), all over the same
+`π`, the whole game run against the lazily sampled permutation. The outcome is the choice and the
+verdict. -/
+noncomputable def completenessExperiment (adversary : CompletenessAdversary) :
+    ProbComp (CompletenessChoice × Bool) :=
+  Common.runWithRandomPermutation do
+    let choice ← adversary
+    let accepted ← proveAndVerify choice.program choice.input
+      (Prover.prove queryPermutation choice.program choice.input choice.execution choice.ρ
+        (2 ^ 35))
+    return (choice, accepted)
+
+/-- **The completeness bound** for `Q` queries to `π` and `π⁻¹`: `2^-320` for each query of the
+adversary and each of the at most `2^52` calls of the honest prover and the verifier to Keccak-256
+and Keccak-f[1600] (each may complete a proof of work whose `2^35` nonces all failed), and
+`(Q + 2^82)^2 · 2^-508` for building Keccak-256 and Keccak-f[1600] from one permutation, over the
+adversary's queries and the at most `2^82` permutation calls of the honest prover and the
+verifier. It is at most `2^-256` at `Q = 0` and below `1` for every `Q ≤ 2^252`. -/
+noncomputable def completenessBound (Q : ℕ) : ℝ≥0∞ :=
+  (Q + 2 ^ 52 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 320 + (Q + 2 ^ 82 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 508
+
+/-- **Completeness in the random-permutation model**: an adversary of at most `Q` queries to `π`
+and `π⁻¹` (its coins free) chooses a program, a public input, an execution and a rate; the choice
+is in scope and yet the honest prover's proof is rejected, or none is made, with probability at
+most `completenessBound Q` (`2^-256` for a statement fixed in advance, `Q = 0`). The `2^35` nonces
+per proof of work cover the widest grind within the cap, the bus's `27` bits (`busGrindingBits` at
+depth `30`), and miss it with probability at most `2^-320`. -/
+def Completeness : Prop :=
+  ∀ (adversary : CompletenessAdversary) (Q : ℕ),
+    Common.QueryCostAtMost adversary Common.permutationCallCost Q →
+    Pr{let outcome ← completenessExperiment adversary}[outcome.1.Valid ∧ outcome.2 = false] ≤
+      completenessBound Q
+
+end LeanVM
+
+end

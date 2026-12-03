@@ -1,6 +1,6 @@
 module
 
-public import Statement.LeanVm
+public import Security.LeanVm
 public import LeanVM.Prover.EndChild
 public import LeanVM.Protocol.Rpm.Generic
 import Common.Linear
@@ -12,7 +12,7 @@ import LeanVM.Protocol.LeanIsa.Complete
 /-!
 # Completeness in the random-permutation model
 
-`LeanVM.completeness_holds : Completeness` (`Statement/LeanVm.lean`): an adversary querying `π`
+`LeanVM.completeness_holds : Completeness` (`Security/LeanVm.lean`): an adversary querying `π`
 and `π⁻¹` chooses the statement, the execution and the rate, and the honest prover proves it.
 
 * In distribution, the experiment is the adversary's run, then the honest prover and the verifier

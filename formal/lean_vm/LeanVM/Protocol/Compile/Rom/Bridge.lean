@@ -10,9 +10,9 @@ module
 public import LeanVM.Protocol.Compile.Rom.History
 import LeanVM.Protocol.Compile.Rom.Potential
 public import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
-import Statement.LeanVm
+import Security.LeanVm
 import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
+import Functional.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 public import LeanVM.Protocol.WithHash

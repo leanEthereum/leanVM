@@ -6,7 +6,7 @@
 
 module
 
-public import Statement.LeanVmGuest
+public import Security.LeanVmGuest
 
 /-!
 # A claim's bytes in halves

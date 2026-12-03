@@ -6,7 +6,7 @@ public meta import Lean.Elab.Command
 # The guest's blocks in offset form, read off the statement's
 
 `offset_blocks b₁ … bₙ` reads each block `LeanVM.Guest.Data.bᵢ : List LeanIsaInstruction` of the
-statement (`Statement/Data/`, imported with `import all`) and adds `bᵢ : List OffsetInstruction` in
+statement (`Functional/Data/`, imported with `import all`) and adds `bᵢ : List OffsetInstruction` in
 the current namespace: `.xor (a i) (a j) (a l)` becomes `.xor i j l`, `.setConstant (a o) (k k0 k1)`
 becomes `.set o k0 k1`, and so on, with the statement's own argument terms, so that
 `toLeanIsaInstruction` maps the new block back to the statement's up to unfolding `Data.a` and

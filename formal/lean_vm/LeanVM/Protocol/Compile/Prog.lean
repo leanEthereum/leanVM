@@ -1,16 +1,16 @@
 /-
   LeanVM.Protocol.Compile.Prog
 
-  The interactive-oracle reading of the verifier language of `Statement.Verifier.Transcript`: histories
+  The interactive-oracle reading of the verifier language of `Functional.Verifier.Transcript`: histories
   of prover messages, challenges and committed words, and the round-by-round certificate whose
   escape probabilities the random-oracle theorem sums.
 -/
 
 module
 
-public import Statement.Verifier.Lib
-public import Statement.Prover.Script
-import Statement.Fast.Keccak
+public import Functional.Verifier.Lib
+public import Functional.Prover.Script
+import Functional.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import LeanVM.Protocol.Field
@@ -24,7 +24,7 @@ public import LeanVM.Parameters.Field
 # The interactive reading of the verifier language
 
 The language (`VerifierProgram`, its five operations, and the compiled reading `runProof` on a proof
-with a hash function) is defined with the verifier, in `Statement.Verifier.Transcript`. This
+with a hash function) is defined with the verifier, in `Functional.Verifier.Transcript`. This
 module gives the second reading of the same programs: a public-coin protocol in which the prover
 sends field elements and whole matrices (`Word`s), and the verifier draws uniform challenges and
 reads rows of the matrices directly. A run is a history (`List Ev`).
@@ -115,7 +115,7 @@ noncomputable instance instFintypeKState : Fintype LeanVM.Semantics.KeccakState 
 /-! ## The interactive reading -/
 
 -- `Word`, a committed matrix (the row at each position), is the statement's
--- (`Statement/Prover/Script.lean`).
+-- (`Functional/Prover/Script.lean`).
 
 /-- Every row of a word has `width` entries. -/
 def WellShaped (width : ℕ) (word : Word) : Prop := ∀ p, (word p).length = width

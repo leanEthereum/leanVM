@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Semantics.Lemmas
-public import Statement.LeanIsa
+public import Functional.LeanIsa
 public import LeanVM.Facts.IsaWith
 public import FastFields.QuadExt
 public import FastFields.FieldWords
@@ -19,7 +19,7 @@ import LeanVM.KernelRfl
 
 `KECCAK` reads thirteen cells holding a Keccak state, two lanes to a cell, in one of two layouts
 (`cellLanes`), and writes the first one, two or thirteen of the thirteen cells of the
-permutation (`Statement.LeanIsa`). This module names the cells holding given
+permutation (`Functional.LeanIsa`). This module names the cells holding given
 lanes in a layout (`laneCells`: a limb holding no lane reads `free`), and proves the three facts
 the arithmetization needs:
 

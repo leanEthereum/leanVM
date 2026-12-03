@@ -7,7 +7,7 @@
 
 module
 
-public import Statement.LeanIsa
+public import Functional.LeanIsa
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import LeanVM.Parameters.Generator

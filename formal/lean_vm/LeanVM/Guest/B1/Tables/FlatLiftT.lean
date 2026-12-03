@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Tables.FlatLift
-public import Statement.LeanDa
+public import Security.LeanDa
 
 /-!
 # Flat functions, placed, by a tree of honest shape

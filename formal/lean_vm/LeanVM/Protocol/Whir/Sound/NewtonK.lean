@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Protocol.Whir.Sound.Newton
 import LeanVM.Parameters.Field
-public import Statement.Field
+public import Functional.Field
 
 /-!
 # Newton decoding with nodes in `K`

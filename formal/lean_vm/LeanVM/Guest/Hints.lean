@@ -7,12 +7,12 @@
 
 module
 
-public import Statement.LeanVmGuest
+public import Security.LeanVmGuest
 public import LeanVM.Facts.ClaimBytes
 public import LeanVM.Guest.Batch.Def
 public import LeanXmss.Scheme
 public import LeanDa.Scheme
-public import Statement.Fast.Keccak
+public import Functional.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import LeanVM.Facts.Verifier

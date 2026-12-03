@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Prover.Sumcheck
 public import LeanVM.Prover.Mle
-public import Statement.Prover.Keccak
+public import Functional.Prover.Keccak
 public import LeanVM.Protocol.Keccak.Complete
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List

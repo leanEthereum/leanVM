@@ -1,19 +1,19 @@
 module
 
-public import Statement.Prover.Bus
+public import Functional.Prover.Bus
 public import LeanVM.Prover.Mle
 public import LeanVM.Protocol.EndToEnd.Complete.Bus
-public import Statement.Prover.Whir
+public import Functional.Prover.Whir
 public import LeanVM.Prover.Corr
 public import LeanVM.Protocol.EndToEnd.Complete.Ring
 public import LeanVM.Protocol.RingVerifier
-public import Statement.Prover.Gkr
+public import Functional.Prover.Gkr
 public import LeanVM.Prover.Sumcheck
 public import LeanVM.Protocol.EndToEnd.Complete.Gkr
 import LeanVM.ToMathlib.Array
 import LeanVM.ToMathlib.Finset
-public import Statement.Prover.Table
-public import Statement.Prover.Mle
+public import Functional.Prover.Table
+public import Functional.Prover.Mle
 public import LeanVM.Protocol.EndToEnd.Complete.Table
 import LeanVM.ToMathlib.List
 public import LeanVM.Protocol.Verifier.Claims
@@ -25,7 +25,7 @@ import LeanVM.Facts.Verifier
 public import LeanVM.Protocol.Verifier.WhirTarget
 public import LeanVM.Prover.Keccak.Reduction
 public import LeanVM.Protocol.EndToEnd.Complete.KeccakPhase
-public import Statement.Prover.Prove
+public import Functional.Prover.Prove
 public import LeanVM.Prover.Refine
 public import LeanVM.Prover.Witness
 public import LeanVM.Prover.Ntt

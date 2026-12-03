@@ -1,6 +1,6 @@
 module
 
-public import Statement.LeanVm
+public import Security.LeanVm
 import Common.Prob
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Rom.Statement
@@ -22,7 +22,7 @@ public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 import LeanVM.Protocol.Rpm.Paths
 import LeanVM.Facts.Verifier
 import LeanVM.Protocol.Verifier.Load
-import Statement.Fast.Keccak
+import Functional.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import Common.Keccak
@@ -45,7 +45,7 @@ the best continuation at each answer. Two instances:
 * **the random oracles** (`exists_det`): the random-oracle adversary that the random-permutation
   transfer produces (`Common.advS2`: the adversary with the indifferentiability simulator) also
   flips coins, and the random-oracle bound is for adversaries querying the two oracles only;
-* **the random permutation** (`exists_det_rpm`): the end statements of `Statement/LeanVm.lean`
+* **the random permutation** (`exists_det_rpm`): the end statements of `Security/LeanVm.lean`
   quantify over adversaries with coins against `loggedRandomPermutationOracles`, the state the permutation's edges
   and the transcript the extractor reads. Each experiment is bounded by the experiment of a
   deterministic adversary (`DetAdversary`; `rpmExperiment_le_det`, `rpmRun_le_det`), against
@@ -163,7 +163,7 @@ noncomputable def experimentCoins (B : OracleComp (unifSpec + KeccakCalls) (Prog
 
 /-! ## The random-permutation experiments -/
 
-/-- The oracle of a deterministic adversary: `loggedRandomPermutationOracles` (`Statement/LeanVm.lean`) on `π` and
+/-- The oracle of a deterministic adversary: `loggedRandomPermutationOracles` (`Security/LeanVm.lean`) on `π` and
 `π⁻¹`. -/
 noncomputable def loggedPermDet : QueryImpl (Common.permutationOracleSpec KeccakState) (StateT (Common.PermutationEdges KeccakState × PermutationTranscript) ProbComp) :=
   fun q ↦ loggedRandomPermutationOracles (.inr q)
@@ -172,7 +172,7 @@ noncomputable def loggedPermDet : QueryImpl (Common.permutationOracleSpec Keccak
 no coins. -/
 abbrev DetAdversary : Type := OracleComp (Common.permutationOracleSpec KeccakState) (ProgramAndInput × Proof)
 
-/-- `knowledgeSoundnessExperiment` (`Statement/LeanVm.lean`) for a deterministic adversary. -/
+/-- `knowledgeSoundnessExperiment` (`Security/LeanVm.lean`) for a deterministic adversary. -/
 noncomputable def detExperiment (A : DetAdversary) : ProbComp ExperimentOutcomeWithHash := do
   let (z, perms, transcript) ← (simulateQ loggedPermDet A).run ([], [])
   let verdict ← (simulateQ keccakCallsOverRandomPermutation (verifierWithHash callKeccak256 callKeccakF1600 z.1.1 z.1.2 z.2)).run' perms
@@ -283,7 +283,7 @@ section
 `rpmGame2 pre A post` on byte states (`Common.KState`), with the hash returning 32 bytes
 (`Common.DigestBytes`). Here:
 
-* `relP`, `logRel`, `advR`: the adversary of `Statement/LeanVm.lean`, its queries read on bytes
+* `relP`, `logRel`, `advR`: the adversary of `Security/LeanVm.lean`, its queries read on bytes
   (`permQueryToRpm`) and its answers on lanes (`KState.ofRpm`), recording its transcript;
 * `toRHF`, `postR`: the verifier, its hash and permutation queries read on bytes;
 * `game`: the transfer game (`pre` does nothing);

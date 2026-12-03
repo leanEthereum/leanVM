@@ -7,7 +7,7 @@
 
 module
 
-public import Statement.LeanVmGuestCompleteness
+public import Security.LeanVmGuestCompleteness
 
 /-!
 # The coverage plan

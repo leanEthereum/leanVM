@@ -10,7 +10,7 @@ public import LeanVM.Protocol.Field
 public import LeanVM.Protocol.ToCompPoly.BitProductTable
 import LeanVM.Arithmetization.Bytecode
 public import LeanVM.Protocol.ToCompPoly.Multilinear
-public import Statement.LeanIsa
+public import Functional.LeanIsa
 
 /-!
 # Fixed public columns

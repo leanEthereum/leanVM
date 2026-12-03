@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import genfiles  # noqa: E402
 
-POLY = (1 << 64) | 0b11011  # x^64 + x^4 + x^3 + x + 1 (Statement/Field.lean)
+POLY = (1 << 64) | 0b11011  # x^64 + x^4 + x^3 + x + 1 (Functional/Field.lean)
 
 
 def gpow(d):

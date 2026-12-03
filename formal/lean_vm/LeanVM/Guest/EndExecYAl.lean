@@ -11,7 +11,7 @@ public import LeanVM.Guest.EndExecYAdvAl
 public import LeanVM.Guest.Bridge.ProgAl
 public import LeanVM.Guest.Mode.HintsData
 import all LeanVM.Guest.Data.Functions
-import all Statement.Data.AdviceHints
+import all Functional.Data.AdviceHints
 
 /-!
 # The deployed alignment's advice

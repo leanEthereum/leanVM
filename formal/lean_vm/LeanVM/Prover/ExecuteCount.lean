@@ -1,6 +1,6 @@
 module
 
-public import Statement.LeanIsa
+public import Functional.LeanIsa
 
 /-!
 # Two runs that step alike

@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.Budget.ClosedN
 public import LeanVM.Guest.Count.Deployed
-public import Statement.Corollaries
+public import Security.Corollaries
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.B1.Main.Plan
 public import LeanVM.Guest.GuestConst

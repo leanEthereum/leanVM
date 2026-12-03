@@ -98,7 +98,7 @@ def pow_table():
 
 
 def jump_table(pows):
-    t = ''.join(open(p, encoding='utf-8').read() for p in sorted(glob.glob(data.LEAN_VM + '/../Statement/Data/Bytecode*.lean')))
+    t = ''.join(open(p, encoding='utf-8').read() for p in sorted(glob.glob(data.LEAN_VM + '/../Functional/Data/Bytecode*.lean')))
     ds = defs(t)
     env = lambda n: parse(ds[n])
     jt = {}
@@ -368,7 +368,7 @@ def ents_lit(f):
 
 
 def bases(f, pack):
-    return ['LeanVM.Guest.Bridge.AlignDefs', 'Statement.Data.AdviceHints', 'LeanVM.Guest.Data.Pows', 'LeanVM.Guest.CoreMode.GlueG',
+    return ['LeanVM.Guest.Bridge.AlignDefs', 'Functional.Data.AdviceHints', 'LeanVM.Guest.Data.Pows', 'LeanVM.Guest.CoreMode.GlueG',
             f'LeanVM.Guest.Pack.«{pack}».Bundle',
             f'LeanVM.Guest.Pack.«{f["core_pack"]}».Core' if f['core_pack'] else data.core_module(f['key'])] + \
         [genfiles.pack_module('CoreMode.GlueE', q) for _, _, q in f['entk']]
@@ -386,8 +386,8 @@ def glue_a(k):
 
 
 def imports(ms):
-    # the checks read the advice's values, which `Statement/Data` does not expose
-    return ''.join(f'public import {m}\n' for m in sorted(set(ms))) + 'import all Statement.Data.AdviceHints\n\n'
+    # the checks read the advice's values, which `Functional/Data` does not expose
+    return ''.join(f'public import {m}\n' for m in sorted(set(ms))) + 'import all Functional.Data.AdviceHints\n\n'
 
 
 def ns(k, body):

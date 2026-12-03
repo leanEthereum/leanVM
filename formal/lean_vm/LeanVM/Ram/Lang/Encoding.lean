@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Ram.Lang
-public import Statement.LeanVm
+public import Security.LeanVm
 public import LeanVM.Parameters.Field
 public import CompPoly.Univariate.Basic
 

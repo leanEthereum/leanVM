@@ -8,7 +8,7 @@
 
 module
 
-public import Statement.Verifier.Lib
+public import Functional.Verifier.Lib
 
 /-!
 # The verifier with a hash of its own

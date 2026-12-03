@@ -563,7 +563,7 @@ def gen():
         body = data.fn_thms([t for j, k in jks for t in thm1(j, k)])
         files[os.path.join(OUT, mod.split('AllocChk.')[1].strip('«»') + '.lean')] = (
             HEAD(mod=mod, what="The kernel's checks that compiled functions' allocation hints pass the check.")
-            + 'public import LeanVM.Guest.Bridge.AllocFast\nimport all Statement.Data.AdviceHints\n'
+            + 'public import LeanVM.Guest.Bridge.AllocFast\nimport all Functional.Data.AdviceHints\n'
             + ('' if win else 'public import LeanVM.Guest.Bridge.CalRows\npublic import LeanVM.Guest.Bridge.ChkLit\n')
             + f'public import {cm}\n'
             + ''.join(f'public import {m}\n' for m in imps)
@@ -574,7 +574,7 @@ def gen():
                 fr_mods[k] = fmod
                 files[os.path.join(OUT, f'F_{k}.lean')] = (
                     HEAD(mod=fmod, what=f"The kernel's check of `{k}`'s frame hints' sizes.")
-                    + 'public import LeanVM.Guest.Bridge.CalRows\nimport all Statement.Data.AdviceHints\n'
+                    + 'public import LeanVM.Guest.Bridge.CalRows\nimport all Functional.Data.AdviceHints\n'
                     + f'public import {cm}\n' + ''.join(f'public import {m}\n' for m in imps)
                     + '\n' + ns(k, fr_thm(j, k)).rstrip('\n') + '\n')
                 smod = f'LeanVM.Guest.Bridge.AllocChk.«S_{k}»'
@@ -583,13 +583,13 @@ def gen():
                 body_mods[k] = bmod
                 files[os.path.join(OUT, f'B_{k}.lean')] = (
                     HEAD(mod=bmod, what=f"The kernel's check of `{k}`'s body for the bump pointer.")
-                    + 'public import LeanVM.Guest.Bridge.AllocFast\nimport all Statement.Data.AdviceHints\n' + f'public import {cm}\n'
+                    + 'public import LeanVM.Guest.Bridge.AllocFast\nimport all Functional.Data.AdviceHints\n' + f'public import {cm}\n'
                     + f'public import {mod}\npublic import {smod}\n'
                     + ''.join(f'public import {m}\n' for m in imps)
                     + '\n' + ns(k, body_thm(j, k)).rstrip('\n') + '\n')
                 files[os.path.join(OUT, f'S_{k}.lean')] = (
                     HEAD(mod=smod, what=f"The kernel's check that `{k}`'s body allocates its top-level allocation atoms on every path.")
-                    + 'public import LeanVM.Guest.Bridge.AllocFast\nimport all Statement.Data.AdviceHints\n'
+                    + 'public import LeanVM.Guest.Bridge.AllocFast\nimport all Functional.Data.AdviceHints\n'
                     + ''.join(f'public import {m}\n' for m in imps if m.endswith('.Core'))
                     + '\n' + ns(k, shape(k)).rstrip('\n') + '\n')
     groups = {}

@@ -7,7 +7,7 @@
 
 module
 
-public import Statement.LeanVmGuestCompleteness
+public import Security.LeanVmGuestCompleteness
 public import LeanVM.Guest.Batch.Def
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
@@ -16,7 +16,7 @@ import LeanVM.Guest.Data.Consts
 /-!
 # The batching's constants
 
-`Statement/LeanVmGuestBatching.lean` writes `maxRecursions` as a literal and derives the batching's
+`Functional/LeanVmGuestBatching.lean` writes `maxRecursions` as a literal and derives the batching's
 grinds from it and from `grindingBits`. Each is pinned here to the guest's constant, which
 `guest-export` writes from leanVM's sources, so a change to `MAX_RECURSIONS`, to `grinding_bits` or
 to the round's degree fails the build here: `MAX_RECURSIONS`, `BATCH_LAM_GRIND_BITS`,

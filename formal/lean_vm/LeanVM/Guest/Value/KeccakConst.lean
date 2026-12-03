@@ -8,12 +8,12 @@
 module
 
 public import LeanVM.Guest.Value.KeccakSponge
-import Statement.LeanVmGuest
+import Security.LeanVmGuest
 import LeanXmss.Scheme
-public import Statement.LeanSphincs
-public import Statement.LeanXmss
+public import Security.LeanSphincs
+public import Security.LeanXmss
 import LeanDa.Scheme
-public import Statement.Fast.Keccak
+public import Functional.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 import LeanVM.Facts.Verifier

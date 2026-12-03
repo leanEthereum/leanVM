@@ -1,13 +1,13 @@
-import Statement.LeanSphincs
-import Statement.LeanXmss
-import Statement.Fast.Keccak
+import Security.LeanSphincs
+import Security.LeanXmss
+import Functional.Fast.Keccak
 import LeanVM.Cli.Common
 
 /-!
 # `scheme-vectors`: EthLib's test vectors on the statement's signature schemes, compiled
 
 `lake exe scheme-vectors` runs the statement's leanSPHINCS and leanXMSS
-(`Statement/LeanSphincs.lean`, `Statement/LeanXmss.lean`, over Keccak-f[1600] in `Id`) on their
+(`Functional/LeanSphincs.lean`, `Functional/LeanXmss.lean`, over Keccak-f[1600] in `Id`) on their
 EthLib test vectors as the crates vendor them (`lean_sphincs/tests/lean_sphincs/ethlib` and
 `lean_xmss/tests/lean_xmss/ethlib` under this repository's `crates`, `../../crates`; the first
 argument overrides it) and on leanSPHINCS's known answer (`lean_sphincs/tests/lean_sphincs/known_answer.hex`):

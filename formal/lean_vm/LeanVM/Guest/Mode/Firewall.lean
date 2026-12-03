@@ -3,7 +3,7 @@ import LeanVM.Guest.Data.Pows
 
 /-! **The walk's domain reads the guest's code and its view alone.** `Mode.Abs` (the domain and the step
 rules, which the core route's frame walk `CoreMode/Frame.lean` imports, and through it the generated frame
-walks) imports `Guest.ExecCore`, `Mode.Bucket` and `Statement.Prover.Execute` (whose `Op` and `Hint` the walk
+walks) imports `Guest.ExecCore`, `Mode.Bucket` and `Functional.Prover.Execute` (whose `Op` and `Hint` the walk
 reads), and no proof. This module imports `Mode.Abs` and, separately, `Data.Pows` (the powers of `g` and the
 jump table), and fails to build if either reaches the rest of `Mode/` (the step rules' soundness proofs),
 the honest prover's proofs (`LeanVM.Prover`), B1's, the protocol's, the schemes' or the honest prover beyond
@@ -16,19 +16,19 @@ open Lean Elab Command in
   let env ← getEnv
   let forbidden := [`LeanVM.Prover, `LeanVM.Guest.B1, `LeanVM.Protocol,
     `LeanVM.Facts.Verifier, `LeanVM.Guest.Logic, `LeanVM.Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa,
-    `Common, `Statement.LeanVm, `Statement.LeanVmGuest, `Statement.LeanXmss, `Statement.LeanSphincs,
-    `Statement.LeanDa, `Statement.CostMachine, `Statement.Theorems,
-    `Statement.Corollaries]
+    `Common, `Functional.LeanVm, `Security.LeanVm, `Functional.LeanVmGuest, `Security.LeanVmGuest, `Functional.LeanXmss, `Security.LeanXmss, `Functional.LeanSphincs, `Security.LeanSphincs,
+    `Functional.LeanDa, `Security.LeanDa, `Security.CostMachine, `Security.Theorems,
+    `Security.Corollaries]
   let reached := env.header.moduleNames.filter fun m ↦
     forbidden.any (·.isPrefixOf m) ||
       ((`LeanVM.Guest.Mode).isPrefixOf m && m != `LeanVM.Guest.Mode.Abs && m != `LeanVM.Guest.Mode.Bucket) ||
-      ((`Statement.Prover).isPrefixOf m && m != `Statement.Prover.Execute)
+      ((`Functional.Prover).isPrefixOf m && m != `Functional.Prover.Execute)
   unless reached.isEmpty do
     throwError m!"the walk's domain imports {reached.toList}: keep the walk in modules \
       that do not (see `LeanVM/Guest/Mode/Firewall.lean`)"
   let data : Std.HashMap Name ModuleData :=
     (env.header.moduleNames.zip env.header.moduleData).foldl (fun m (n, d) ↦ m.insert n d) {}
-  let guestData := [`LeanVM.Guest.Data, `Statement.Data, `LeanVM.Guest.Pack, `LeanVM.Guest.Glob,
+  let guestData := [`LeanVM.Guest.Data, `Functional.Data, `LeanVM.Guest.Pack, `LeanVM.Guest.Glob,
     `LeanVM.Guest.CoreData, `LeanVM.Guest.FunctionTable]
   let mut seen : NameSet := {}
   let mut todo := #[`LeanVM.Guest.Mode.Abs]

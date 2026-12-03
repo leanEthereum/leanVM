@@ -7,14 +7,14 @@
 
 module
 
-public import Statement.LeanVm
+public import Security.LeanVm
 public import LeanVM.Facts.Verifier
-public import Statement.Fast.Keccak
+public import Functional.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import LeanVM.Protocol.EndToEnd.Front.PubPhase
 public import LeanVM.Guest.JumpTable
-public import Statement.LeanVmGuest
+public import Security.LeanVmGuest
 public import LeanVM.Facts.Guest
 
 /-!

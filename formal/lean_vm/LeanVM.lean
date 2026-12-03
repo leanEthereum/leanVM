@@ -18,8 +18,8 @@ public import LeanVM.Guest.EndExecFinal
 public import XmssSecurity.Rpm
 public import Sphincs.Security
 public import LeanDa.End
-public import Statement.Theorems
-public import Statement.Corollaries
+public import Security.Theorems
+public import Security.Corollaries
 public import LeanVM.Corollaries
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.WithHash
@@ -35,18 +35,18 @@ public section
 
 /-! # The end theorems of leanVM
 
-`LeanVM.theorems_hold` proves `Statement.Theorems` (`Statement/Theorems.lean`) at
+`LeanVM.theorems_hold` proves `Security.Theorems` (`Security/Theorems.lean`) at
 the compiled extractor and decoder programs, and `LeanVM.corollaries_hold` proves
-`Statement.Corollaries` from it (`LeanVM.corollaries_of_theorems`, `LeanVM/Corollaries.lean`). The
+`Security.Corollaries` from it (`LeanVM.corollaries_of_theorems`, `LeanVM/Corollaries.lean`). The
 build pins their axioms; CI's axiom check (`tools/axiom-footprint.sh`, `check-all.sh`) also checks
 the `lean_vm` theorems `axiom-pins.txt` lists. -/
 
-/-- **Every end theorem**, `Statement/Theorems.lean`, at the compiled extractor
+/-- **Every end theorem**, `Security/Theorems.lean`, at the compiled extractor
 `LeanVM.CostMachine.knowledgeExtractorProgram` and decoder `LeanVM.CostMachine.guestWitnessDecoderProgram`,
 programs of the statement's machine (`Ram.compile`): from their facts
 (`Ram/End/ExtractorFacts.lean`, `Ram/End/DecoderFacts.lean`) by `Ram.End.theorems_hold_of`. -/
 theorem LeanVM.theorems_hold :
-    Statement.Theorems (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram)
+    Security.Theorems (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram)
       (guestWitnessDecoder := LeanVM.CostMachine.guestWitnessDecoderProgram) :=
   LeanVM.Ram.End.theorems_hold_of LeanVM.Ram.End.extractorFacts LeanVM.Ram.End.stackFacts
     LeanVM.Ram.End.decoderFacts
@@ -55,10 +55,10 @@ theorem LeanVM.theorems_hold :
 #guard_msgs in
 #print axioms LeanVM.theorems_hold
 
-/-- **Every corollary**, `Statement/Corollaries.lean`, for the compiled extractor and decoder
+/-- **Every corollary**, `Security/Corollaries.lean`, for the compiled extractor and decoder
 programs. -/
 theorem LeanVM.corollaries_hold :
-    Statement.Corollaries (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram)
+    Security.Corollaries (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram)
       (guestWitnessDecoder := LeanVM.CostMachine.guestWitnessDecoderProgram) :=
   LeanVM.corollaries_of_theorems LeanVM.theorems_hold
 

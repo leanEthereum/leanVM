@@ -266,7 +266,7 @@ def header_imports(path: Path) -> list[str]:
 
 def source_files(pkg: Path) -> dict[tuple[str, ...], list[str]]:
     """The imports of each file of the package and of its path dependencies, theirs included, by its path's parts (a
-    dependency's from its parent, so `Statement/X.lean` is `Statement.X`)."""
+    dependency's from its parent, so `Functional/X.lean` is `Functional.X`)."""
     files = {}
     deps, todo = [], [pkg.resolve()]
     while todo:
@@ -584,7 +584,7 @@ COLD_C = (
     "*/.lake/packages/mathlib/*", "*/.lake/packages/batteries/*", "*/.lake/packages/aesop/*", "*/.lake/packages/Qq/*",
     "*/.lake/packages/proofwidgets/*", "*/.lake/packages/plausible/*", "*/.lake/packages/importGraph/*",
     "*/.lake/packages/LeanSearchClient/*", "*/.lake/packages/Cli/*",
-    "*/Statement/Data/*", "*/LeanVM/Guest/Data/*", "*/LeanVM/Guest/Pack/*",
+    "*/Functional/Data/*", "*/LeanVM/Guest/Data/*", "*/LeanVM/Guest/Pack/*",
 )
 
 

@@ -1,13 +1,13 @@
 module
 
-public import Statement.LeanIsa
+public import Functional.LeanIsa
 
 /-!
 # Instructions in offset form
 
 The proofs read the guest's code with each operand as its frame offset `i` (the cell `g^i`) and a
 `SET` immediate as its two limbs, so that no proof evaluates a power of `g`. `OffsetOf` derives each
-offset-form block from the statement's block (`Statement/Data/`), and `toLeanIsaInstruction` maps it
+offset-form block from the statement's block (`Functional/Data/`), and `toLeanIsaInstruction` maps it
 back, the statement's instructions (`.xor (a i) (a j) (a l)`, …) once `Data.a` and `Data.k` are
 unfolded.
 -/

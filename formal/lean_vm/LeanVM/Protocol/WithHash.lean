@@ -3,7 +3,7 @@
 
   The verifier, the honest prover and the random-permutation experiments with Keccak-256 a call of
   its own, beside the permutation: the form the proofs reason in. The statement's are over the
-  permutation alone (`Statement/Verifier/`, `Statement/LeanVm.lean`), Keccak-256 the
+  permutation alone (`Functional/Verifier/`, `Functional/LeanVm.lean`), Keccak-256 the
   sponge over it; `LeanVM.Protocol.WithHashBridge` proves them these with the sponge for the hash.
 -/
 
@@ -11,7 +11,7 @@ module
 
 import LeanVM.Protocol.Extraction.Extractor
 public import LeanVM.Protocol.RunWithHash
-public import Statement.LeanVm
+public import Security.LeanVm
 public import CompPoly.Univariate.Basic
 
 /-!
@@ -176,7 +176,7 @@ abbrev HonestProverWithHash : Type :=
   (prog : LeanIsaProgram) → (input : PublicInput) → Execution prog → (ρ fuel : ℕ) →
     OracleComp KeccakCalls (Option Proof)
 
-/-- **The honest prover**: `LeanVM.Prover.prove` (`Statement/Prover/Prove.lean`) with Keccak-256 and
+/-- **The honest prover**: `LeanVM.Prover.prove` (`Functional/Prover/Prove.lean`) with Keccak-256 and
 Keccak-f[1600] the oracle calls. From the execution `t` it computes the witness (`witness?`, no
 proof unless `t` is a valid execution within `2^30` committed cells), and, at a valid rate,
 runs the honest script against the verifier's own program `leanVmVerifierProgram`, trying `fuel`

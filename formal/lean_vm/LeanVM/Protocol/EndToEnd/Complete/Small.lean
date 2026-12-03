@@ -8,9 +8,9 @@
 module
 
 import LeanVM.Protocol.EndToEnd.Completeness
-public import Statement.LeanVm
+public import Security.LeanVm
 import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
+import Functional.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import LeanVM.Protocol.WithHash
@@ -25,7 +25,7 @@ import LeanVM.Protocol.EndToEnd.Sound.Moves
 The completeness theorems of `EndToEnd.Completeness` start from a witness at admissible sizes
 (`Sizes.Admissible`), an arithmetization notion. This file closes the gap to the ISA: a valid
 execution (`ValidExecution`) whose committed size (`Execution.committedSize`, stated in the ISA's
-terms in `Statement/LeanVm.lean`) is at most `2^completeMu = 2^30` has a witness representing it at
+terms in `Security/LeanVm.lean`) is at most `2^completeMu = 2^30` has a witness representing it at
 admissible sizes (`exists_admissible_witness`), and the honest proof of that witness
 (`honestProofOf`) is accepted (`verify_honestProofOf`), and exists as soon as the proof-of-work
 searches succeed (`honestProofOf_isSome`).
@@ -92,7 +92,7 @@ theorem blocks_total_eq (prog : LeanIsaProgram) (s : Sizes) : (LeanIsa.blocks pr
     Nat.add_zero, ← Nat.add_assoc]
   rfl
 
-/-- The committed size completeness is stated for, `2^30` cells (`Statement/LeanVm.lean`), the
+/-- The committed size completeness is stated for, `2^30` cells (`Security/LeanVm.lean`), the
 `2^maxMu` the verifier admits. -/
 def completeMu : ℕ := 30
 

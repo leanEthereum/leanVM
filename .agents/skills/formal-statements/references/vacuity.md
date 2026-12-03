@@ -54,7 +54,7 @@ The repair: state the semantic form as the specification and derive the mechanic
 
 ## Bounds and rejections
 
-- An error bound must be below one at the deployed parameters (`Statement/LeanVmVerifier.lean`'s constants). Prove or evaluate that, and keep it in the tests.
+- An error bound must be below one at the deployed parameters (`Functional/LeanVmVerifier.lean`'s constants). Prove or evaluate that, and keep it in the tests.
 - A predicate that must reject some inputs has a rejected case in the tests, so a definition that accepts everything fails.
 
 ## Degenerate forms

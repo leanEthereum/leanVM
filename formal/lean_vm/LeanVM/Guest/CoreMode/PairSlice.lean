@@ -17,7 +17,7 @@ public import LeanVM.Guest.Bridge.ProgAlSlice
 A window of the pass over the whole code would drop the offsets before it, which the kernel walks
 every time; for a long function the walk outweighs a late window. `winOkHS` hands a window the slice
 of the code's chunks between two cuts (`Bridge.slice`, built from the chunks it touches), and the
-slice of the advice's parts its offsets consume (the parts the advice is written in, `Statement.Data`),
+slice of the advice's parts its offsets consume (the parts the advice is written in, `Functional.Data`),
 which it must consume whole. The hints after them are at later offsets, so the window's run is the
 whole pass's there (`pairGo_appHs`), and a chain of such windows (`ChainHS`) from the chunks' start to
 their end is the whole pass (`pairOk_of_chainS`, by `Bridge.slice_rest` and `pairGo_append`).

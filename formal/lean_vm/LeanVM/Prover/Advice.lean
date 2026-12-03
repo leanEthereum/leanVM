@@ -6,7 +6,7 @@
 
 module
 
-public import Statement.Prover.Execute
+public import Functional.Prover.Execute
 
 /-!
 # The advice's text

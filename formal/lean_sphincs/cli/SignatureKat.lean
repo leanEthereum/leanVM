@@ -1,7 +1,7 @@
 module
 
-public import Statement.LeanXmss
-public import Statement.LeanSphincs
+public import Security.LeanXmss
+public import Security.LeanSphincs
 
 @[expose] public section
 

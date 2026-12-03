@@ -6,7 +6,7 @@
 
 module
 
-public import Statement.Field
+public import Functional.Field
 import LeanVM.Parameters.Field
 
 /-!

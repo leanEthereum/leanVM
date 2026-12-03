@@ -15,7 +15,7 @@ public import LeanVM.Guest.B1.Common.Spec
 # `verifyWhir`, split at its terminal
 
 `open_stacked` (`guests/lean_ethereum.py`, G below) runs
-`verifyWhir` (`Statement/Verifier/Whir.lean`; `crates/verifier/src/whir.rs`) up to its
+`verifyWhir` (`Functional/Verifier/Whir.lean`; `crates/verifier/src/whir.rs`) up to its
 last `require`, the terminal's check, which `check_opening_terminal` makes.
 
 * `WhirEnd`, `whirLevelsOpen`, `whirOpen`: `whirLevels` and `verifyWhir` without the final

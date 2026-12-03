@@ -121,7 +121,7 @@ def run(check):
     files[os.path.join(BR, 'ProgAlData.lean')] = (
         HEAD(mod='LeanVM.Guest.Bridge.ProgAlData',
                     what="Each compiled function's hint-only cells, callees and advice, as its alignment check reads them.")
-        + '''public import Statement.Data.AdviceHints
+        + '''public import Functional.Data.AdviceHints
 public import LeanVM.Guest.ExecCore
 
 namespace LeanVM.Guest.Bridge

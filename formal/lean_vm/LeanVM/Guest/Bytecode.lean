@@ -9,19 +9,19 @@ module
 
 public import LeanVM.Guest.Data.Functions
 import all LeanVM.Guest.Data.Functions
-import all Statement.Data.Bytecode
+import all Functional.Data.Bytecode
 import LeanVM.Guest.Fast.Assemble
 import LeanVM.Guest.B2C.KernelList
 meta import LeanVM.Guest.KernelLit
 public import LeanVM.Guest.Code
 public import LeanVM.Guest.FunctionTable
-public import Statement.LeanVmGuest
+public import Security.LeanVmGuest
 
 /-!
 # The guest bytecode
 
 `guestProgram` is `aggregation::unified_guest()`'s bytecode: the statement reads it as one list
-of instructions (`Statement.Data.blocks`), and the proofs as the compiled functions of
+of instructions (`Functional.Data.blocks`), and the proofs as the compiled functions of
 `LeanVM.Guest.Data.functions` laid out from pc `0` and padded with `SET fp[0] = 0` to `2^19`
 instructions (`guestProgram_eq`). `scripts/guest-export` writes the statement's blocks from
 leanVM's sources and the function table over their offset forms (`offset_blocks`); the blocks are

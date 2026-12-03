@@ -19,7 +19,7 @@ public import LeanVM.Guest.B1.Main.Frames
 memory: `main`'s frame (`fp = 1`) and the frames of the calls `main` and its callees make, each
 the first frame of the memory at which the callee's code holds on the call's words (`frameOf`,
 a classical test of the guest's semantics: the callee's core IR body, its in-circuit checks
-included, holding at the frame), the witness read there (`Statement/LeanVmGuest.lean`). The
+included, holding at the frame), the witness read there (`Functional/LeanVmGuest.lean`). The
 deployed decoder `LeanVM.Guest.End.decode` replays the run instead (`Located/Replay.lean`).
 
 The convention B1 states its witnesses in (agreed between B1-b, B1-d, B1-f and this assembly;

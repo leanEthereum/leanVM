@@ -6,13 +6,13 @@
 
 module
 
-public import Statement.Verifier.Multilinear
+public import Functional.Verifier.Multilinear
 public import Mathlib.Tactic.Ring
 
 /-!
 # The equality kernel
 
-`eqKernel` (`Statement/Verifier/Multilinear.lean`) doubles at each coordinate (`eqKernel_snoc`), so
+`eqKernel` (`Functional/Verifier/Multilinear.lean`) doubles at each coordinate (`eqKernel_snoc`), so
 it has `2^|point|` entries (`eqKernel_length`).
 -/
 

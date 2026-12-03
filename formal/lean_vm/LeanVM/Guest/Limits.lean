@@ -11,14 +11,14 @@ module
 public import LeanVM.Guest.Batch.Def
 public import LeanVM.Guest.Hints
 public import LeanVM.Protocol.Verifier.DeferredShape
-public import Statement.LeanVmGuest
-public import Statement.LeanVmGuestCompleteness
+public import Security.LeanVmGuest
+public import Security.LeanVmGuestCompleteness
 public import LeanVM.Guest.AcceptableChild
 
 /-!
 # The limits of the guest's completeness
 
-`NodeRelation bytecode iv s w` (`Statement/LeanVmGuest.lean`) admits witnesses on which the
+`NodeRelation bytecode iv s w` (`Security/LeanVmGuest.lean`) admits witnesses on which the
 deployed guest (`guests/lean_ethereum.py`) does not run to completion.
 Completeness assumes two hypotheses beside `NodeRelation`, each a precise predicate on the witness:
 

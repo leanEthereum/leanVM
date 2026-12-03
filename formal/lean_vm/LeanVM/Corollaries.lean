@@ -1,7 +1,7 @@
 module
 
-public import Statement.Theorems
-public import Statement.Corollaries
+public import Security.Theorems
+public import Security.Corollaries
 public import LeanVM.Guest.Batch.Node
 import LeanVM.Protocol.EndToEnd.Complete.Fixed
 
@@ -50,9 +50,9 @@ collision); `guestProverComplete` from `guestExecutionComplete` and `leanVmCompl
 adversary's choices mapped to completeness choices (`completeness_of_choice`: on a choice in
 scope the guest's prover proves the execution the executor returns with the honest prover). -/
 theorem LeanVM.corollaries_of_theorems {extractorProgram decoderProgram : LeanVM.CostMachine.Program}
-    (h : Statement.Theorems (leanVmKnowledgeExtractor := extractorProgram)
+    (h : Security.Theorems (leanVmKnowledgeExtractor := extractorProgram)
       (guestWitnessDecoder := decoderProgram)) :
-    Statement.Corollaries (leanVmKnowledgeExtractor := extractorProgram)
+    Security.Corollaries (leanVmKnowledgeExtractor := extractorProgram)
       (guestWitnessDecoder := decoderProgram) where
   aggregateSound := by
     intro A Q hA

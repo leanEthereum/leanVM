@@ -9,7 +9,7 @@ public import XmssSecurity.Proof.ForgeryCases
 public import XmssSecurity.Proof.OwnSecondLane
 public import XmssSecurity.Proof.Bridge.Seed
 public import Common.Signature
-public import Statement.LeanXmss
+public import Security.LeanXmss
 public import Common.WithHash
 public import Common.AdvBudget
 public import Common.XmssCost

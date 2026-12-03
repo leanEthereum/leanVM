@@ -9,8 +9,8 @@
 
 module
 
-public import Statement.Prover.Run
-public import Statement.LeanVmGuest
+public import Functional.Prover.Run
+public import Security.LeanVmGuest
 public import LeanVM.Protocol.Whir.Complete.Script
 public import LeanVM.Protocol.Compile.Rom.Complete
 public import LeanVM.Protocol.Verifier.Cost
@@ -20,7 +20,7 @@ public import LeanVM.Guest.WithHash
 /-!
 # The runner is the specification's prover
 
-`runFrom H F fuel P S sp cs` (`Statement/Prover/Run.lean`) carries the script's current node
+`runFrom H F fuel P S sp cs` (`Functional/Prover/Run.lean`) carries the script's current node
 `S : Option (Script β)`; the specification's honest prover `proveFromM H F (Strategy.ofScript Hs 0)
 fuel P sp h cs` (`LeanVM/Protocol/Compile/Rom/Prover.lean`) carries the history `h` and replays
 `Hs` along it (`Script.walk`). Both build each commitment's tree once (`buildTreeM`), read the

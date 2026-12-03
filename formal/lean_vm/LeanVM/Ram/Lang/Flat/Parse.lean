@@ -1,6 +1,6 @@
 module
 
-public import Statement.LeanVmGuest
+public import Security.LeanVmGuest
 public import LeanVM.Ram.Lang.Rewrite
 import LeanVM.Parameters.Field
 import LeanVM.Facts.Encode

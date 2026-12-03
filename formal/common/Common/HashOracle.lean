@@ -1,6 +1,6 @@
 module
 
-public import Statement.SufCma
+public import Security.SufCma
 public import Common.WithHash
 
 @[expose] public section

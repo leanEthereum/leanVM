@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Guest.ExecCore
 public import LeanVM.Guest.Mode.Bucket
-public import Statement.Prover.Execute
+public import Functional.Prover.Execute
 
 /-!
 # The frame walk's domain

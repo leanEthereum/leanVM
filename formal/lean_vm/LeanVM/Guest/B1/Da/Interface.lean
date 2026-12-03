@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Digest.Interface
-public import Statement.LeanVmGuest
+public import Security.LeanVmGuest
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
@@ -26,7 +26,7 @@ proof is the theorem `…_holds` of the family's modules. The functions building
 
 | function | meaning |
 | --- | --- |
-| `da_verify` | on the count table (`CountWords`), `Da.MatrixWitness.Opens` (`Statement/LeanVmGuest.lean`): a matrix of `1..LeanDa.maxRows` codewords committed to the returned root (`LeanDa.commitCells` of the matrix, `LeanDa.commitCodewords` level by level), orthogonal to the dual codeword of the returned challenge |
+| `da_verify` | on the count table (`CountWords`), `Da.MatrixWitness.Opens` (`Security/LeanVmGuest.lean`): a matrix of `1..LeanDa.maxRows` codewords committed to the returned root (`LeanDa.commitCells` of the matrix, `LeanDa.commitCodewords` level by level), orthogonal to the dual codeword of the returned challenge |
 | `da_padding` | `n_blob = g^r`, `1 ≤ r ≤ LeanDa.maxRows`, and `g^(LeanDa.maxRows - r)` padding rows |
 | `da_verify_cell` | one cell's digest (`LeanDa.listCellDigestWithHash`) and its dot product with the column's weights |
 | `da_levels__L{n}_L{k}` | the Merkle root over `n = 2^k` leaves of two cells (`LeanDa.treeRootWithHash`) |

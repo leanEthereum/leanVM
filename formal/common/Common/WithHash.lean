@@ -1,13 +1,13 @@
 module
 
-public import Statement.LeanXmss
+public import Security.LeanXmss
 public import Common.Defs
 
 /-!
 # The SUF-CMA game and leanXMSS with a hash oracle
 
 The statement's SUF-CMA game and leanXMSS are over the permutation `π` alone
-(`Statement/RandomPermutation.lean`, `Statement/LeanXmss.lean`): every hash is Keccak-256 over `π`.
+(`Security/RandomPermutation.lean`, `Security/LeanXmss.lean`): every hash is Keccak-256 over `π`.
 The proofs reason with the hash a query of its own (`LeanXmss.HashSpec`, the game's
 `SufCma.SchemeHashSpec`), which a random oracle answers in the random-oracle steps and Keccak-256
 over `π` in the random-permutation model (`SufCma.schemeHashOverPermutation`). These are those

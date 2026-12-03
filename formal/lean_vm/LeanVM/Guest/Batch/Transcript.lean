@@ -14,7 +14,7 @@ import LeanVM.Guest.Start
 /-!
 # The batching's transcript is the verifier program
 
-`batchWith` (`Statement/LeanVmGuestBatching.lean`) makes the calls the verifier program
+`batchWith` (`Functional/LeanVmGuestBatching.lean`) makes the calls the verifier program
 `nodeBatchingProgram` makes on the batching's stream, over any permutation in any monad
 (`batchWith_eq_runBatching`): the program's reads absorb what the transcript observes, the proof of
 work and the samples are the same calls, and the final value's read, after a squeeze, calls nothing.

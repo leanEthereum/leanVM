@@ -7,11 +7,11 @@
 
 module
 
-public import Statement.LeanVmGuest
+public import Security.LeanVmGuest
 public import LeanXmss.Scheme
-public import Statement.LeanSphincs
+public import Security.LeanSphincs
 public import LeanDa.Scheme
-public import Statement.Fast.Keccak
+public import Functional.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import LeanVM.Facts.Verifier
@@ -199,7 +199,7 @@ theorem statementDigest_binds {b : List K} {iv iv' : Digest256} {s s' : NodeStat
     (iv = iv' ∧ s = s') ∨ ∃ p ∈ collisionCandidates iv s iv' s', Collides p.1 p.2 :=
   statementDigest_binds_of_length (hs.trans hs'.symm) h
 
-/-- **`StatementDigestBinds`** (`Statement/LeanVmGuest.lean`): `statementDigest_binds_of_length`. -/
+/-- **`StatementDigestBinds`** (`Security/LeanVmGuest.lean`): `statementDigest_binds_of_length`. -/
 theorem digest_binds : StatementDigestBinds :=
   fun _ _ _ _ hb h ↦ statementDigest_binds_of_length hb h
 

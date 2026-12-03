@@ -1,7 +1,7 @@
-import Statement.Prover.Bus
-import Statement.Prover.Prove
-import Statement.Prover.Table
-import Statement.Prover.Columns
+import Functional.Prover.Bus
+import Functional.Prover.Prove
+import Functional.Prover.Table
+import Functional.Prover.Columns
 import LeanVM.Prover.Witness
 
 -- tests/LeanVMTests/Prover/Bus.lean

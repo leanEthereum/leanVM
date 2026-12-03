@@ -1,7 +1,7 @@
 /-
   LeanVM.Facts.Guest
 
-  The guest's names the proofs share, moved here from `Statement/LeanVmGuest.lean`, names kept:
+  The guest's names the proofs share, moved here from `Functional/LeanVmGuest.lean`, names kept:
   the guest's bytecode (`End.bytecode`), the public input of a digest (`End.publicInputOf`), a
   child's announced shape (`childShape`) and a node's work (`End.Work`, `End.work`), whose fields
   the two completeness statements write out.
@@ -9,7 +9,7 @@
 
 module
 
-public import Statement.LeanVmGuest
+public import Security.LeanVmGuest
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Coverage
 

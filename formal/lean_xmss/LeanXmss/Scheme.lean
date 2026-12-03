@@ -2,7 +2,7 @@ module
 
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
-public import Statement.LeanXmss
+public import Security.LeanXmss
 public import LeanXmss.Compat
 public import Common.WithHash
 
@@ -49,7 +49,7 @@ abbrev OracleWorld := unifSpec + HashSpec
 
 /-! ## The chains and trees, in their own recursion
 
-`Statement/LeanXmss.lean` writes the chains, the path fold and the tree as instances of
+`Functional/LeanXmss.lean` writes the chains, the path fold and the tree as instances of
 `walkChain`, `foldPath` and `buildTree`; their equations here are the proofs' unfolding of each,
 step by step. -/
 

@@ -3,12 +3,12 @@
 
   The guest's code as the compiler lays it out: compiled functions, in chunks, assembled into a
   program. A notion of the proofs, not of the statement, which reads the guest's code as one list
-  (`Statement/LeanVmGuest.lean`, `guestProgram`).
+  (`Functional/LeanVmGuest.lean`, `guestProgram`).
 -/
 
 module
 
-public import Statement.LeanIsa
+public import Functional.LeanIsa
 public import LeanVM.Guest.Offset
 
 namespace LeanVM.Guest

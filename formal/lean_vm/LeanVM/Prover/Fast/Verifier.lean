@@ -1,12 +1,12 @@
 import LeanVM.Prover.Fast.Copy
-import Statement.Verifier.Lib
-import Statement.LeanVmVerifier
+import Functional.Verifier.Lib
+import Functional.LeanVmVerifier
 import LeanVM.Facts.Verifier
 
 /-!
 # The verifier, compiled with `E`'s word-level arithmetic
 
-The verifier's definitions (`Statement/LeanVmVerifier.lean`, `Statement/Verifier/`) that multiply
+The verifier's definitions (`Functional/LeanVmVerifier.lean`, `Functional/Verifier/`) that multiply
 in `E`, or call one that does, copied (`Copy.lean`), callee-first; the prover's copies
 (`Prover.lean`) call them. Two are written by hand first, so that the copies call them:
 `verifyKeccakLayer.fast`, the layer with its kernel `eq` read from an array (the statement reads
@@ -87,7 +87,7 @@ end LeanVM.Protocol.Verifier
 
 open LeanVM.Parameters LeanVM.Prover.Fast
 
-fast_copy_modules_final Statement.LeanVmVerifier Statement.Verifier
+fast_copy_modules_final Functional.LeanVmVerifier Functional.Verifier
 
 namespace LeanVM.Protocol.Verifier
 

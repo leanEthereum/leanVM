@@ -6,9 +6,9 @@
 
 module
 
-import Statement.Verifier.Lib
+import Functional.Verifier.Lib
 import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
+import Functional.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import LeanVM.Protocol.Compile.Prog

@@ -3,7 +3,7 @@
 Usage: python3 -I roundtrip.py <lean_vm dir> <disasm.txt>, the dump from
 `DBG_DISASM=<disasm.txt> guest-export <lean_vm dir> --check`; `regen-guest.sh`'s export step runs it.
 
-Parses `Statement/Data/Bytecode*.lean` (every block, and the statement's `blocks`) and
+Parses `Functional/Data/Bytecode*.lean` (every block, and the statement's `blocks`) and
 `LeanVM/Guest/Data/Functions.lean` (the function table over them), checks that the statement's blocks are
 the functions' in layout order, reassembles the padded program, renders it in `zkdsl_compiler::disassemble`'s format (g-powers of `K`,
 `x^64 = x^4 + x^3 + x + 1`) and compares line by line with the `DBG_DISASM` dump the Rust
@@ -26,7 +26,7 @@ def offset_form(line):
     return line.replace(".mulNative ", ".mul ").replace(".setConstant ", ".set ")
 
 
-bc = data / "../Statement/Data"
+bc = data / "../Functional/Data"
 
 chunks = {}
 fns = []

@@ -2,7 +2,7 @@
   LeanVM.Guest.EndRpm
 
   The aggregation guest's theorems that involve an adversary, in the random-permutation model:
-  `MemoryAggregateSound` (`AggregateSound` of `Statement/Corollaries.lean` for a decoder of
+  `MemoryAggregateSound` (`AggregateSound` of `Security/Corollaries.lean` for a decoder of
   memories) for the deployed bytecode and the decoder
   `decode`, and the guest's completeness composed with the protocol's.
 -/
@@ -13,13 +13,13 @@ public import LeanVM.Guest.EndFinal
 public import LeanVM.Guest.Complete
 public import LeanVM.Protocol.LeanVMRpm
 public import LeanVM.Protocol.KnowledgeSoundness
-public import Statement.LeanVmGuest
-public import Statement.Corollaries
+public import Security.LeanVmGuest
+public import Security.Corollaries
 public import Common.Transfer
 public import LeanXmss.Scheme
-public import Statement.LeanSphincs
+public import Security.LeanSphincs
 public import LeanDa.Scheme
-public import Statement.Fast.Keccak
+public import Functional.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import LeanVM.Facts.Verifier
@@ -34,7 +34,7 @@ public import LeanVM.Facts.BytecodeShape
 
 The guest's own theorems involve no oracle: `guest_knowledge` (every valid execution decodes),
 `decode_binds` and `guest_complete` are about executions and the deployed Keccak. Here they are
-composed with the protocol's theorems in the random-permutation model (`Statement/LeanVm.lean`,
+composed with the protocol's theorems in the random-permutation model (`Security/LeanVm.lean`,
 `LeanVM/Protocol/LeanVMRpm.lean`):
 
 * `aggregate_knowledge`: in the random-permutation experiment, the verifier accepts a proof of the
@@ -59,7 +59,7 @@ open scoped ENNReal
 
 open OracleComp OracleSpec in
 /-- **The outer verifier's acceptance explained, for a decoder of memories**: `AggregateSound`
-(`Statement/Corollaries.lean`) with the decoding of the extracted execution read off its memory by
+(`Security/Corollaries.lean`) with the decoding of the extracted execution read off its memory by
 `decode` instead of output by a decoder program; `Ram/End/Decoder.lean` relates the two. -/
 def MemoryAggregateSound (decode : MemoryDecoder)
     (extractor : StraightLineExtractor) : Prop :=

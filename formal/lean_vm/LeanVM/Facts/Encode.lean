@@ -6,7 +6,7 @@
 
 module
 
-public import Statement.LeanVmGuest
+public import Security.LeanVmGuest
 
 /-!
 # The statement's encodings, unfolded

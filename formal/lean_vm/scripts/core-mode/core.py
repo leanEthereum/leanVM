@@ -802,7 +802,7 @@ def long_loop(k, j, hp, frame_mod, gl):
                          'LeanVM.Guest.CoreMode.RouteWin', quote(frame_mod), ctx_mod,
                          genfiles.pack_module('CoreMode.GenDataLC', hp), 'LeanVM.Guest.Pack.«%s».%s' % heap.pack_of()[k], genfiles.pack_module('CoreMode.GlueC', hp),
                          genfiles.pack_module('CoreMode.Pows', hp),
-                         'Statement.Data.AdviceHints'})) +
+                         'Functional.Data.AdviceHints'})) +
                      ns(f'noncomputable def Fn.«{k}».cfun : CoreMode.CFun := ⟨frameFun, {ctx}, hcert, core, '
                         f'Fn.«{k}».advice, Fn.«{k}».pows, [], csigs, [], false, [], {gl}⟩\n\n'
                         f'/-- Its `match`es\' selectors and lengths. -/\ndef Fn.«{k}».mlL : List (ℕ × ℕ) :=\n  {mlt}\n'))
@@ -1137,7 +1137,7 @@ def main(check=False):
             body.append(cfun_m(k, j, frame_term(frames[k])))
         base = 'LeanVM.Guest.CoreMode.Gen.«%s»' % p
         mod = f'{base}.Core'
-        data = ('import all LeanVM.Guest.Data.Functions\nimport all Statement.Data.AdviceHints\n'
+        data = ('import all LeanVM.Guest.Data.Functions\nimport all Functional.Data.AdviceHints\n'
                 'meta import LeanVM.Guest.Packed.NatLit\nmeta import LeanVM.KernelRfl\n\nset_option Elab.async false\n')
         pub = lambda ms: ''.join('public import %s\n' % m for m in sorted(ms))
         # past `SPLIT_W`, the core data apart (`Defs`) and the independent checks in windows beside each other

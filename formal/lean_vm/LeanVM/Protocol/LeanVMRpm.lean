@@ -24,7 +24,7 @@ public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 /-!
 # leanVM in the random-permutation model
 
-The statements are in `Statement/LeanVm.lean`: Keccak-256 the sponge over one uniformly random
+The statements are in `Security/LeanVm.lean`: Keccak-256 the sponge over one uniformly random
 permutation `π` of the Keccak state, Keccak-f[1600] `π` itself, the adversary querying `π` and
 `π⁻¹` and flipping coins.
 
@@ -274,7 +274,7 @@ end LeanVM.Rpm
 
 namespace LeanVM
 
-/-! ## The statements of `Statement/LeanVm.lean` -/
+/-! ## The statements of `Security/LeanVm.lean` -/
 
 /-- Keccak-256 over the deployed Keccak-f[1600] is the deployed Keccak-256, and `common`'s
 Keccak-256 sponge over it, read on bytes. -/

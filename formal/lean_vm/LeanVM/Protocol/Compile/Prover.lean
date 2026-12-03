@@ -9,13 +9,13 @@
 
 module
 
-public import Statement.Verifier.Lib
+public import Functional.Verifier.Lib
 import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
+import Functional.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 public import LeanVM.Protocol.Compile.Prog
-public import Statement.Prover.Run
+public import Functional.Prover.Run
 public import LeanVM.Protocol.KeccakHash
 import LeanVM.Parameters.Field
 public import LeanVM.Protocol.ToArkLib.Merkle

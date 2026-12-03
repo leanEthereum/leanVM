@@ -12,10 +12,15 @@ weak.linter.unusedSectionVars = false
 # `[Params]` has no free variables, which `linter.concreteInstances` would reject.
 weak.linter.concreteInstances = false
 
-# The statement: definitions and end statements only (`Statement/`).
+# The statement: what an implementation computes (`Functional/`) and the security proved of it
+# (`Security/`), definitions and end statements only.
 [[require]]
-name = "statement"
-path = "../Statement"
+name = "functional"
+path = "../Functional"
+
+[[require]]
+name = "security"
+path = "../Security"
 
 # The proofs shared by the projects: the random-permutation model's indifferentiability and
 # transfers, the duplex lemma.

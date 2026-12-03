@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.Pops
 public import LeanVM.Guest.Memory.Fresh
-public import Statement.Prover.Execute
+public import Functional.Prover.Execute
 
 /-!
 # Exact hints

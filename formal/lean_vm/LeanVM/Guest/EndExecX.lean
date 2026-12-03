@@ -11,7 +11,7 @@ public import LeanVM.Guest.EndExecXOp
 public import LeanVM.Guest.EndExecXTrace
 public import LeanVM.Guest.EndExecParts
 import all LeanVM.Guest.Data.Functions
-import all Statement.Data.AdviceHints
+import all Functional.Data.AdviceHints
 public import LeanVM.Guest.Data.NameStrings
 
 /-!

@@ -13,7 +13,7 @@ public import LeanVM.Protocol.LeanIsa.Opcode
 public import LeanVM.Protocol.Bus
 public import LeanVM.Protocol.FixedColumns
 public import LeanVM.Protocol.Stack
-public import Statement.Verifier.Lib
+public import Functional.Verifier.Lib
 
 /-!
 # The leanISA instance

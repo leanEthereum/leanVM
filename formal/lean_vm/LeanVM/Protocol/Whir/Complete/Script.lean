@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Protocol.Compile.Prover
-public import Statement.Prover.Script
+public import Functional.Prover.Script
 
 /-!
 # Honest prover scripts
@@ -49,7 +49,7 @@ open LeanVM.Parameters LeanVM.Protocol.Compile
 
 /-! ## Scripts
 
-The type `Script` and its moves are the statement's (`Statement/Prover/Script.lean`); the replay
+The type `Script` and its moves are the statement's (`Functional/Prover/Script.lean`); the replay
 along a history and the simulation are proofs. -/
 
 variable {α β : Type}

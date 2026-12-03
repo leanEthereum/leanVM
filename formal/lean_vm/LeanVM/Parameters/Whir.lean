@@ -1,22 +1,22 @@
 /-
   LeanVM.Parameters.Whir
 
-  The structure of leanVM's WHIR parameters (`Statement.LeanVmVerifier`): every admissible stack
+  The structure of leanVM's WHIR parameters (`Functional.LeanVmVerifier`): every admissible stack
   size and rate has a ladder, one level per tabulated query count, and its blocks fit.
 -/
 
 module
 
-public import Statement.Verifier.Lib
+public import Functional.Verifier.Lib
 public import LeanVM.Facts.Verifier
-public import Statement.Fast.Keccak
+public import Functional.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 
 /-!
 # The structure of the WHIR parameters
 
-The parameters are the verifier's constants, in `Statement.LeanVmVerifier`. This module proves
+The parameters are the verifier's constants, in `Functional.LeanVmVerifier`. This module proves
 what the proofs need of them: the folds and reductions are ordered, and on the 60 admissible pairs
 of stack size and rate the ladder exists (`ladder_isSome`), has one level per tabulated query
 count, and leaves a residual of at most `residualMaxLog` variables.

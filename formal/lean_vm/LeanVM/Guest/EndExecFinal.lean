@@ -39,7 +39,7 @@ and its jumps (`Bridge.alignA`, `Bridge.progAl`, `Bridge.alignA_main`, `alLayout
 the cells the hints use (`hintsUsed_alignA`), the hint tracks' invariant `YFin` (the witness streams' cursor
 `YCur` and the bump pointer `YAlloc`, kept, `keepY_alignA`, `keepY_allocA_guest`, and started, `initY_cur`,
 `initY_alloc`, each given the other's premises by `KeepY.and`, `InitY.and`), and each frame an honest instance
-(`coreHonAll_X`). From it `honestAdvice_complete`, and `guestExecution_complete_holds` is `Statement/`'s
+(`coreHonAll_X`). From it `honestAdvice_complete`, and `guestExecution_complete_holds` is `Security/`'s
 `GuestExecutionComplete`, the statement's witness generation (`guestExecution`) being `guestRun honestAdvice`
 (`prover_guestExecution_eq`).
 -/
@@ -126,8 +126,8 @@ theorem prover_guestExecution_eq (s : NodeStatement) (w : NodeWitness) :
   rw [prover_guestAdvice_eq (bytecode := bytecodeWords guestProgram) End.bytecode_length]
 
 /-- **The executor runs the guest program to completion on the statement's advice**, unless a
-child's proof exhibits a Keccak-256 collision: `Statement/`'s `GuestExecutionComplete`, the field
-`guestExecutionComplete` of `Statement.Theorems`. -/
+child's proof exhibits a Keccak-256 collision: `Security/`'s `GuestExecutionComplete`, the field
+`guestExecutionComplete` of `Security.Theorems`. -/
 theorem guestExecution_complete_holds : Completeness.GuestExecutionComplete :=
   fun s w hrel hlim ↦ (honestAdvice_complete s w hrel hlim).imp_left
     fun ⟨t, he, hv, hsz⟩ ↦ ⟨t, (prover_guestExecution_eq s w).trans he, hv, hsz⟩

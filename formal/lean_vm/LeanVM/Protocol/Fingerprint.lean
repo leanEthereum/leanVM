@@ -10,7 +10,7 @@
 
 module
 
-public import Statement.Field
+public import Functional.Field
 public import LeanVM.Protocol.ToArkLib.GrandProductPoly
 
 /-!

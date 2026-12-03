@@ -7,14 +7,14 @@
 
 module
 
-import Statement.Fast.Keccak
-public import Statement.Keccak
+import Functional.Fast.Keccak
+public import Functional.Keccak
 public import Mathlib.Tactic.IntervalCases
 
 /-!
 # Keccak-256 without the monad
 
-`Statement/RandomPermutation.lean` defines Keccak-256 once, over any permutation in any monad
+`Security/RandomPermutation.lean` defines Keccak-256 once, over any permutation in any monad
 (`keccak256With`), and the deployed `keccak256` as it over Keccak-f[1600] in `Id`. The proofs
 about the deployed hash work with the pure absorption: `absorbBlock` (XOR a block's `17` lanes
 into the rate, then Keccak-f[1600]) and `absorb` (whole blocks, then the padded last one), with

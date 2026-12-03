@@ -1,6 +1,6 @@
 module
 
-public import Statement.LeanDa
+public import Security.LeanDa
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.EvalDist.Inequalities
 

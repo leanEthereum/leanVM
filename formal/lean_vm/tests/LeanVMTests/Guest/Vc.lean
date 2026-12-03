@@ -1,6 +1,6 @@
 import LeanVM.Prover.Advice
 import LeanVM.Guest.Data.Advice
-import Statement.Data.AdviceHints
+import Functional.Data.AdviceHints
 import LeanVM.Guest.Mode.Hints
 import LeanVM.Guest.Batch.Children
 import LeanVM.Guest.Batch.Rpm
@@ -44,7 +44,7 @@ section
 # The guest's advice text against its data
 
 `scripts/guest-export` writes the guest's advice twice: as the text the executor parses
-(`Data.adviceText`, `parseAdvice`) and as data (`Statement.Data.AdviceHints`), which the alignment's
+(`Data.adviceText`, `parseAdvice`) and as data (`Functional.Data.AdviceHints`), which the alignment's
 hints are proved to be (`EndExec.advAl_alignA`). The text parses to the data.
 -/
 
@@ -1926,7 +1926,7 @@ section
 /-!
 # The guest's generated data against the Rust's manifest
 
-`scripts/guest-export` writes the compiled guest (its code `Statement/Data/Bytecode*.lean`, its
+`scripts/guest-export` writes the compiled guest (its code `Functional/Data/Bytecode*.lean`, its
 function table `LeanVM/Guest/Data/Functions.lean`), its source
 AST (`Data/Source.lean`) and constants (`Data/Consts.lean`), the compiler's test programs (`Programs.lean`) and what the Rust reports
 of the deployed guest (`Manifest.lean`). Recomputed here from the Lean data: the log size, the code

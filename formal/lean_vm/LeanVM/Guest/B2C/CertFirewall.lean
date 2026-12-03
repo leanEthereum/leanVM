@@ -25,18 +25,18 @@ of those.
 The certificates also import bases this module does not guard, because their imports reach the guest's statement:
 `Emit.Fast`, `Emit.WinC` and `Emit.WinS` (through `Emit.Cpl.Instr`) and `CheckStatic`, the packs', and
 `B2C.ArmBound` (through `B2C.Cells`), `Memory/GuestCnt`'s, import `CheckSound`, whose `Exec` imports `Bytecode`,
-`Logic` and `Statement.LeanVmGuest`, and through it `Statement.LeanVm`, the prover's and the verifier's statements and
-the schemes'; `Emit.Win`, which `Emit.WinC` imports, reaches `Statement.Prover.Execute` through
+`Logic` and `Functional.LeanVmGuest, `Security.LeanVmGuest`, and through it `Functional.LeanVm, `Security.LeanVm`, the prover's and the verifier's statements and
+the schemes'; `Emit.Win`, which `Emit.WinC` imports, reaches `Functional.Prover.Execute` through
 `Bridge.ProgAlSlice`. Neither reaches B1's proofs, the protocol's, the verifier's facts, the schemes' proofs or
 `common`. -/
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let forbidden := [`LeanVM.Guest.B1, `LeanVM.Protocol, `LeanVM.Facts.Verifier, `LeanVM.Guest.Logic,
-    `LeanVM.Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa, `Common, `Statement.LeanVm,
-    `Statement.LeanVmGuest, `Statement.Prover, `Statement.LeanXmss,
-    `Statement.LeanSphincs, `Statement.LeanDa, `Statement.CostMachine,
-    `Statement.Theorems, `Statement.Corollaries]
+    `LeanVM.Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa, `Common, `Functional.LeanVm, `Security.LeanVm,
+    `Functional.LeanVmGuest, `Security.LeanVmGuest, `Functional.Prover, `Functional.LeanXmss, `Security.LeanXmss,
+    `Functional.LeanSphincs, `Security.LeanSphincs, `Functional.LeanDa, `Security.LeanDa, `Security.CostMachine,
+    `Security.Theorems, `Security.Corollaries]
   let reached := (← getEnv).header.moduleNames.filter fun m ↦ forbidden.any (·.isPrefixOf m)
   unless reached.isEmpty do
     throwError m!"the guest's certificates import {reached.toList}: keep the functions they \

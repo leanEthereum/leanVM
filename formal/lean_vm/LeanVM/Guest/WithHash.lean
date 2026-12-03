@@ -5,14 +5,14 @@
   the batching's run with a hash `H`, the deployed hashes as LeanDA's bytes and the schemes' bits,
   an honest proof with the deployed calls, and the batching's statement in the experiment with the
   two calls (`LeanVM.Protocol.WithHash`). The statement's are over the permutation alone
-  (`Statement/LeanVmGuest.lean`); `LeanVM.Guest.WithHashBridge` proves them these.
+  (`Security/LeanVmGuest.lean`); `LeanVM.Guest.WithHashBridge` proves them these.
 -/
 
 module
 
-public import Statement.LeanVmGuest
+public import Security.LeanVmGuest
 public import LeanVM.Protocol.WithHash
-public import Statement.LeanVmGuestCompleteness
+public import Security.LeanVmGuestCompleteness
 public import LeanVM.Guest.Batch.Bounded
 public import Common.DigestBytes
 

@@ -7,7 +7,7 @@
 
 module
 
-public import Statement.Prover.Ntt
+public import Functional.Prover.Ntt
 public import LeanVM.Protocol.Whir.Complete.Encoding
 import LeanVM.Parameters.Field
 import LeanVM.ToMathlib.Finset

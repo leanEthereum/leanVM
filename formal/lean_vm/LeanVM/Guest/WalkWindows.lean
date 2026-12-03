@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.Core
-public import Statement.Field
+public import Functional.Field
 
 /-!
 # The walk's windows

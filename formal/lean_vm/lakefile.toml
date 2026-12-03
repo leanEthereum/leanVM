@@ -10,11 +10,15 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 
-# The statement: definitions and end statements only (`Statement/`), knowledge soundness and
-# completeness in the random-permutation model among them (`Statement/LeanVm.lean`).
+# The statement: what an implementation computes (`Functional/`) and the security proved of it
+# (`Security/`), definitions and end statements only.
 [[require]]
-name = "statement"
-path = "../Statement"
+name = "functional"
+path = "../Functional"
+
+[[require]]
+name = "security"
+path = "../Security"
 
 # The proofs shared by the projects: the random-permutation model's indifferentiability and the
 # ROM-to-RPM transfers for Keccak-256, the duplex lemma.
@@ -23,7 +27,7 @@ name = "common"
 path = "../common"
 
 # The signature schemes whose security leanVM's formal/lean_xmss and formal/lean_sphincs prove,
-# and LeanDA, whose security formal/lean_da proves: the schemes are in `Statement/`, and the
+# and LeanDA, whose security formal/lean_da proves: the schemes are in `Functional/` and `Security/`, and the
 # guest's modules import what is left of their Scheme modules, built here with this package's
 # toolchain and dependencies, so they come first: a later requirement's versions take precedence.
 [[require]]

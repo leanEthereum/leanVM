@@ -7,8 +7,8 @@
 
 module
 
-public import Statement.Data.AdviceHints
-import all Statement.Data.AdviceHints
+public import Functional.Data.AdviceHints
+import all Functional.Data.AdviceHints
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.Mode.HintsCtx
 import LeanVM.Guest.B2C.KernelList

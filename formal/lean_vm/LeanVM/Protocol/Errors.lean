@@ -2,7 +2,7 @@
   LeanVM.Protocol.Errors
 
   The exact errors of leanVM's knowledge soundness and completeness, which the proofs establish
-  and the end statements (`Statement/LeanVm.lean`) bound in bits.
+  and the end statements (`Security/LeanVm.lean`) bound in bits.
 -/
 
 module

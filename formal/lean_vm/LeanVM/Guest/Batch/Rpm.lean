@@ -264,7 +264,7 @@ theorem one_le_batchingBound {QA QV M : ℕ} (hQA : 2 ^ 128 < QA) :
 /-! ## The end statements -/
 
 /-- The batching's statement family run on a proof is the batching's verifier
-(`Statement/LeanVmGuest.lean`) with the oracle calls. -/
+(`Functional/LeanVmGuestBatching.lean`) with the oracle calls. -/
 theorem verifierFam_eq_batchRun (M : ℕ) (bytecode : List K) :
     verifierFam batchSeeds (boundedBatchingProgram M bytecode) =
       fun z ↦ runBatchingWithHash callKeccak256 callKeccakF1600 (boundedBatchingProgram M bytecode) z.2 := by

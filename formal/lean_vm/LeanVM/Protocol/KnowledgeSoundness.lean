@@ -2,7 +2,7 @@
   LeanVM.Protocol.KnowledgeSoundness
 
   The straight-line knowledge extractor and its knowledge soundness, the end statement
-  `LeanVM.KnowledgeSoundness` of `Statement/LeanVm.lean`.
+  `LeanVM.KnowledgeSoundness` of `Security/LeanVm.lean`.
 -/
 
 module

@@ -11,7 +11,7 @@ module
 import LeanVM.Protocol.Verifier.WhirTarget
 public import LeanVM.Protocol.Whir.Complete.Script
 public import LeanVM.Protocol.Whir.Complete.Encoding
-public import Statement.Prover.Whir
+public import Functional.Prover.Whir
 import LeanVM.Parameters.Whir
 
 /-!
@@ -19,7 +19,7 @@ import LeanVM.Parameters.Whir
 
 The verifier is `LeanVM.Protocol.Verifier.verifyStackedOpening` / `verifyWhir`
 (`crates/verifier/src/lib.rs`, `whir.rs`), with the commitment `commitStack`.
-The honest prover is the statement's (`LeanVM.Prover.levelsA`, `Statement/Prover/Whir.lean`) run
+The honest prover is the statement's (`LeanVM.Prover.levelsA`, `Functional/Prover/Whir.lean`) run
 on the stack's table and the batched claims' weight table in the WHIR variable order
 (`stackTable`, `basisTable`): the affine fold rounds on novel-basis coefficient tables, the next
 level's word, the out-of-domain values, the final level's folded lane and the tail sumcheck.

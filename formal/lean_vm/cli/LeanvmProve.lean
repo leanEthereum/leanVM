@@ -1,4 +1,4 @@
-import Statement.Prover.Prove
+import Functional.Prover.Prove
 import LeanVM.Prover.Fast.Prover
 import LeanVM.Protocol.Verifier
 import LeanVM.Wire.Encoding

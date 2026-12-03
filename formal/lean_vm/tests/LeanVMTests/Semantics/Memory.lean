@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Semantics.Lemmas
-meta import Statement.LeanIsa
+meta import Functional.LeanIsa
 meta import FastFields.QuadExt
 meta import FastFields.FieldWords
 public import LeanVM.Parameters.Isa

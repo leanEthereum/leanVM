@@ -1,13 +1,13 @@
 /-
   LeanVM.Semantics.Lemmas
 
-  The lemmas about the definitions of `Statement.LeanIsa`: addressing, fetching, the step, and the
+  The lemmas about the definitions of `Functional.LeanIsa`: addressing, fetching, the step, and the
   execution loop.
 -/
 
 module
 
-public import Statement.LeanIsa
+public import Functional.LeanIsa
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import LeanVM.Parameters.Isa

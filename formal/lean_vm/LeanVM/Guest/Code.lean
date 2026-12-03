@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Semantics.Lemmas
-public import Statement.LeanIsa
+public import Functional.LeanIsa
 public import LeanVM.Guest.Compiled
 
 /-!
@@ -18,7 +18,7 @@ The compiler's `Op` (`crates/isa/src/lib.rs`) names a frame cell by its offset `
 whose bytecode slot is `g^o` (`crates/lean_vm_core/src/cpu/layout.rs`), and holds a `SET`
 immediate as three `u64` limbs. `OffsetInstruction` is that form, and
 `OffsetInstruction.toLeanIsaInstruction` its meaning in
-`Statement.LeanIsa`: the kernel never evaluates a power of `g`, which costs one multiplication per
+`Functional.LeanIsa`: the kernel never evaluates a power of `g`, which costs one multiplication per
 unit of the exponent, because every offset stays a `ℕ` until `toLeanIsaInstruction` wraps it in
 `gpow`.
 

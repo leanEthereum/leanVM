@@ -10,7 +10,7 @@ public import LeanDa.WithHashBridge
 /-!
 # LeanDA's end theorems: completeness, position binding, the membership test's soundness
 
-The end statements of `Statement/LeanDa.lean` name no argument system.
+The end statements of `Security/LeanDa.lean` name no argument system.
 
 * **Completeness** (`leanDa_complete`), for every function `π` on the Keccak state: an honest
   opening verifies (`verifyCell_openCell`, for any hash), and a matrix of codewords commits to its

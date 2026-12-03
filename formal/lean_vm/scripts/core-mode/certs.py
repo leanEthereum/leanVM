@@ -35,10 +35,10 @@ header = genfiles.header('core-mode/certs.py')
 
 
 def imports(ms, data=True):
-    # the certificates read the deployed guest's data, which `Statement/Data` does not expose; the memberships do
+    # the certificates read the deployed guest's data, which `Functional/Data` does not expose; the memberships do
     # not, and their elaboration unfolds less without it
     return ''.join('public import %s\n' % m for m in sorted(ms)) + (
-        'import all LeanVM.Guest.Data.Functions\nimport all Statement.Data.AdviceHints\n' if data else '')
+        'import all LeanVM.Guest.Data.Functions\nimport all Functional.Data.AdviceHints\n' if data else '')
 
 
 def fq(k): return 'Fn.«%s»' % k

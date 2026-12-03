@@ -3,12 +3,12 @@
 
   The batching as a program of the verifier's language, on the stream of the children's cells and
   the hints: the form the random-oracle proof runs (`Rom.lean`). `batch`
-  (`Statement/LeanVmGuestBatching.lean`) is the batching; `Node.lean` relates the two.
+  (`Functional/LeanVmGuestBatching.lean`) is the batching; `Node.lean` relates the two.
 -/
 
 module
 
-public import Statement.LeanVmGuestProver
+public import Functional.LeanVmGuestProver
 public import LeanVM.Facts.BytecodeShape
 
 namespace LeanVM.Guest.Batch

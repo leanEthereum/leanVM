@@ -11,17 +11,17 @@ import LeanVM.Guest.B1.Placement.Interface
 import LeanVM.Guest.B1.KeccakGkr.Interface
 import LeanVM.Guest.B1.Ring.Interface
 import LeanVM.Guest.B1.Bits.Meaning
-import Statement.LeanVmGuest
+import Security.LeanVmGuest
 import LeanXmss.Scheme
-public import Statement.LeanSphincs
-public import Statement.LeanXmss
+public import Security.LeanSphincs
+public import Security.LeanXmss
 import LeanDa.Scheme
-public import Statement.Fast.Keccak
+public import Functional.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.CoreData
-public import Statement.LeanVmGuestBatching
+public import Functional.LeanVmGuestBatching
 import LeanVM.Facts.Verifier
 
 /-!

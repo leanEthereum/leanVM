@@ -7,7 +7,7 @@
 
 module
 
-public import Statement.LeanVmGuest
+public import Security.LeanVmGuest
 public import LeanVM.Guest.Batch.Def
 public import LeanVM.Facts.BytecodeShape
 

@@ -1,6 +1,6 @@
 module
 
-public import Statement.LeanVm
+public import Security.LeanVm
 import LeanVM.Semantics.Lemmas
 import Common.Linear
 import VCVio.OracleComp.QueryTracking.QueryBound.Simulation

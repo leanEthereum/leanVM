@@ -12,7 +12,7 @@ public import LeanVM.Guest.Bridge.AllocDefs
 public import LeanVM.Guest.Bridge.ProgAlData
 public import LeanVM.Guest.Bridge.CalRows
 import all LeanVM.Guest.Data.Functions
-import all Statement.Data.AdviceHints
+import all Functional.Data.AdviceHints
 
 /-!
 # The frame cells the hints write

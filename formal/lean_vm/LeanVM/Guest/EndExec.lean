@@ -11,10 +11,10 @@ public import LeanVM.Guest.EndExecGaps
 public import LeanVM.Guest.CoreMode.Fam.Ref
 public import LeanVM.Guest.EndRpm
 public import LeanVM.Guest.Budget.Fits
-public import Statement.LeanVmGuestCompleteness
+public import Security.LeanVmGuestCompleteness
 public import LeanVM.Guest.CoreMode.Route
 import all LeanVM.Guest.Data.Functions
-import all Statement.Data.AdviceHints
+import all Functional.Data.AdviceHints
 
 /-!
 # The executor on the guest
@@ -36,7 +36,7 @@ here: the reference run (but `MainExactHyp`), every slot decoding (`guest_decoda
 frame and the executor's tables.
 
 `AdviceComplete advice` is the executor's completeness on the guest for any advice generator, which
-`EndExecFinal.lean` proves of `honestAdvice` and `ProverGuest.lean` carries to `Statement/`'s
+`EndExecFinal.lean` proves of `honestAdvice` and `ProverGuest.lean` carries to `Security/`'s
 `GuestExecutionComplete`, and `aggregate_complete_exec` the guest's completeness in the
 random-permutation model with the executor's execution (`End.aggregate_complete_of`'s form). The
 honest-children forms are in `EndExecHonest.lean`.

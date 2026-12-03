@@ -6,7 +6,7 @@
 
 module
 
-public import Statement.LeanVmGuestCompleteness
+public import Security.LeanVmGuestCompleteness
 
 @[expose] public section
 

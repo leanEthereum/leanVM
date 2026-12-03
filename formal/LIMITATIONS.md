@@ -1,6 +1,6 @@
 # Limitations
 
-What the end statements (`Statement/Theorems.lean`) do not prove.
+What the end statements (`Security/Theorems.lean`) do not prove.
 
 ## The two key assumptions
 

@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Parameters.Generator
-public import Statement.LeanIsa
+public import Functional.LeanIsa
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 
@@ -16,7 +16,7 @@ public import FastFields.FieldWords
 # Opcodes and instance caps
 
 The opcodes, their codes and the
-memory and bytecode caps are defined in `Statement.LeanIsa`; the two table-height caps are here.
+memory and bytecode caps are defined in `Functional.LeanIsa`; the two table-height caps are here.
 Transcribed at leanVM
 pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`, the opcodes checked again at `4af2cddd`:
 

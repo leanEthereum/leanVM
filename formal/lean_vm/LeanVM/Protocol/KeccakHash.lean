@@ -1,22 +1,22 @@
 /-
   LeanVM.Protocol.KeccakHash
 
-  Lemmas about the byte encodings and the digest encoding of `Statement.RandomPermutation`.
+  Lemmas about the byte encodings and the digest encoding of `Security.RandomPermutation`.
 -/
 
 module
 
 public import LeanVM.Semantics.Lemmas
 import LeanVM.Protocol.KeccakAbsorb
-public import Statement.Field
+public import Functional.Field
 import FastFields.QuadExt
 import FastFields.FieldWords
 
 /-!
 # Lemmas about the digest encoding
 
-The hash and the digest encoding are defined in `Statement.RandomPermutation` and
-`Statement.Field`, the Merkle node hash `hashPair` here. This module proves the round trips the
+The hash and the digest encoding are defined in `Security.RandomPermutation` and
+`Functional.Field`, the Merkle node hash `hashPair` here. This module proves the round trips the
 proofs use: a digest and its two field elements
 (`digestOfScalars_digestScalars`, `digestScalars_digestOfScalars`), and the lengths and
 injectivity of the byte encodings.

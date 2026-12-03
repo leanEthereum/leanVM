@@ -9,10 +9,10 @@ module
 
 import LeanVM.Protocol.Verifier.Claims
 import LeanVM.Protocol.LeanVM
-import Statement.LeanVm
+import Security.LeanVm
 import Common.Transfer
 import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
+import Functional.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import Common.Prob

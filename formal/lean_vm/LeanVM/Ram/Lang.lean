@@ -1,6 +1,6 @@
 module
 
-public import Statement.LeanVmGuest
+public import Security.LeanVmGuest
 
 /-!
 # The compiler's language

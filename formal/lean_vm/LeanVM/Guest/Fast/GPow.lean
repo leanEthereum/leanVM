@@ -6,7 +6,7 @@
 
 module
 
-public import Statement.Field
+public import Functional.Field
 
 /-!
 # Powers of `g`, compiled

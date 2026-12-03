@@ -1,6 +1,6 @@
 module
 
-public import Statement.LeanVm
+public import Security.LeanVm
 import Common.Linear
 import Common.QueryCost
 
@@ -14,7 +14,7 @@ execution and the rate without a query, at `Q = 0`, where `completenessBound` is
 (`Rpm.completenessBound_zero_le`). The bound is below `1` for `Q ≤ 2^252`
 (`Rpm.completenessBound_lt_one`). `LeanVM.completeness_of_choice`: `Completeness` for an
 adversary whose output a map turns into a choice, its prover the honest one where the output is in
-scope, as the guest's adversary's (`Statement/Corollaries.lean`).
+scope, as the guest's adversary's (`Security/Corollaries.lean`).
 -/
 
 open OracleComp OracleSpec

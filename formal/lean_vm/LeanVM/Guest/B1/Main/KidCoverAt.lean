@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.B1.Digest.Statement
-public import Statement.LeanVmGuest
+public import Security.LeanVmGuest
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
