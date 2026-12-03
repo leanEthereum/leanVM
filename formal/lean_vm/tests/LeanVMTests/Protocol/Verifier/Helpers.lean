@@ -937,11 +937,10 @@ def refConfigs : List (ℕ × ℕ × List ℕ × List ℕ × List ℕ) :=
      (e 0xfc501772b3dd0922 0x4086d18d1e79f0f7), (e 0xa3ccb4106931fc89 0x7249f88792352b6a),
      (e 0x3356022b7c67f956 0xaf170f5564911e72), (e 0xb6c9bb9d329b71bd 0x65a3d0bc80700cb7)]
 
-#guard (slotProbe 0 2) =
-    (64, true, (e 0xee64d4d570e2c99e 0x44df39a864249bb5))
-
-#guard (slotProbe 1 1) =
-    (64, true, (e 0xcc1c5bf753aae3d9 0x9b117bda43b57d11))
+-- Two probes in one evaluation, which computes the powers of `fe 620` once.
+#guard [slotProbe 0 2, slotProbe 1 1] =
+    [(64, true, (e 0xee64d4d570e2c99e 0x44df39a864249bb5)),
+      (64, true, (e 0xcc1c5bf753aae3d9 0x9b117bda43b57d11))]
 
 #guard (rmfeEmbed) =
     [0x40c50b, 0x7f79f2, 0x4b4e0a, 0x72740c, 0x5357da, 0x1d1c9e, 0x4be6e, 0x785246, 0x97cdc,
