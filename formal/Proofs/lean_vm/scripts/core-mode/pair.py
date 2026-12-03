@@ -1,4 +1,4 @@
-"""The order-aware pairing of the core route (`formal/notes/core-mode.md`): inference and checks.
+"""The order-aware pairing of the core route (`LeanVM/Guest/CoreMode/Assemble.lean`): inference and checks.
 
 The pass mirrors `CoreMode.pairOk` (`LeanVM/Guest/CoreMode/PairDefs.lean`), the alignment's pass with the heap events
 consumed in order: the normalization stops at every `load` atom besides the flow hints; a `DEREF` of mode `cell`

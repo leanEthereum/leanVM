@@ -7,7 +7,7 @@ public import LeanVM.Ram.Size
 
 `ramSizeOf`, `ramLengthOf`, `termsMax badLiteral` and the layout read the bodies through about
 ten walks: six `termsMax`, the literals' cells, limbs and closures, the slots, the sizes and the
-lengths. Here two walks written for the kernel (`notes/kernel-cost.md`: the recursors, raw `Nat`
+lengths. Here two walks written for the kernel (`Guest/KernelLit.lean`: the recursors, raw `Nat`
 operations, each number forced to a literal) give them all: `statsK` the widths, the tags and the
 literals' statistics (`statsK_eq`), `sizeK` a term's size, length and slots (`sizeK_eq`). `evalK`
 computes from them the four numbers an evaluation module states (`evalK_eq`), so that module

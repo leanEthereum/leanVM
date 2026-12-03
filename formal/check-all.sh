@@ -328,7 +328,7 @@ lean_vm_runs() {
   once lean_vm_runs || return 0
   bg "lean_vm: the Rust vectors' costly checks (node-vectors)" after exes in_lean_vm .lake/build/bin/node-vectors
 }
-# A private import stops a rebuild, as `tools/deps.py` assumes (`notes/per-function-cone.md`).
+# A private import stops a rebuild, as `tools/deps.py` assumes (`Proofs/lean_vm/LeanVM/Guest/PackHash.lean`).
 
 # Against this repository's Rust: the Lean and Rust verifiers, and the Lean and Rust wire encodings, agree on the
 # fixtures and their mutations.

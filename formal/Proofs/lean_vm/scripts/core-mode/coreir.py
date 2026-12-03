@@ -1,5 +1,5 @@
 """The guest's core IR and compiled code, read back from the generated data for the core route's
-generators (`formal/notes/core-mode.md`).
+generators (`LeanVM/Guest/CoreMode/Assemble.lean`).
 
 `load()` returns a dict: `core`, each core function by stable name, `(params, body)`, statements as tuples
   ('a', atom)              atom = (kind, operands...) as `Core.Atom`, values by number

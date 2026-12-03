@@ -16,7 +16,7 @@ import LeanVM.Guest.TrieFacts
 /-!
 # The heap check with calls and loops
 
-`heapOkC pows sigOf f H`: the core route's heap check with calls and loops (`formal/notes/core-mode.md`): `heapOk`'s pass (`CoreMode/Heap.lean`) extended to every statement; its input format below. The signatures, their words at a site and what a path writes and reads are in `HeapCSig.lean`; here the pass.
+`heapOkC pows sigOf f H`: the core route's heap check with calls and loops (`Guest/CoreMode/Assemble.lean`): `heapOk`'s pass (`CoreMode/Heap.lean`) extended to every statement; its input format below. The signatures, their words at a site and what a path writes and reads are in `HeapCSig.lean`; here the pass.
 
 **Slots.** A signature (`HSig`) speaks of slots: slot `b` below the parameter count is parameter `b`, the next ones the returned words. Its cells (`pre`, `post`) are monomials over slots; its runs (`preR`, `postR`, `CRun`) are the cells `base · g^(stride · j)` for `j` from the exponent of `lo` to below that of `hi` (`CIdx`: a constant, or a slot's word read as `g^y`, `y < 2^62`, `rep`). A run also says that both exponents exist. At a site, slots are words (`slotW`): a call's arguments then its returned words, the function's own parameters then, at a `ret`, the words it returns.
 

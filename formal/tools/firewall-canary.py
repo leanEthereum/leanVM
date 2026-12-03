@@ -3,7 +3,7 @@
 
   python3 -I tools/firewall-canary.py        (after a build of lean_vm's `LeanVMTests`)
 
-The per-function layout (`notes/per-function-cone.md`) rests on Lake's rule that a module sees its
+The per-function layout (`Proofs/lean_vm/LeanVM/Guest/PackHash.lean`) rests on Lake's rule that a module sees its
 imports' public closures only, so that a private `import` stops a rebuild. The canary
 (`Proofs/lean_vm/tests/LeanVMTests/Firewall/`: `Data`, `Check` publicly importing it, `Link` importing
 `Check` privately, `Use` importing `Link`, `Legacy` outside the module system) edits `Data` twice,

@@ -24,7 +24,7 @@ generated (`Sites/Cells.lean`, by `scripts/decoder-table-chunks`) and checked he
   table; both given that every certificate's windows are consecutive (`Conts`, which the static
   checks give).
 
-The check (`notes/kernel-cost.md`) reads a value's cell in the certificate's window that holds it,
+The check (`Guest/KernelLit.lean`) reads a value's cell in the certificate's window that holds it,
 off the window's literal: a drop of the literal by the recursor (`dropN`), whose suffixes the
 kernel caches. A row's reads are in one window but where it straddles two (`rowK`): the drop to
 its last read is forced first, every `256`th suffix before the next (`dropB`), so that no read

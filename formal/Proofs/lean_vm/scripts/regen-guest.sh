@@ -165,7 +165,7 @@ part_emit_k() {
   python3 -I scripts/emit/mkk.py ${check[@]+"${check[@]}"}
 }
 
-# The core route (`formal/notes/core-mode.md`): its functions' signatures, heap certificates, pairings, frame
+# The core route (`LeanVM/Guest/CoreMode/Assemble.lean`): its functions' signatures, heap certificates, pairings, frame
 # walks and route data. Every function keeps its signature (its contract, by hand in its rule file
 # `scripts/core-mode/fn/<f>.py`, or as written) and its frame walk takes its facts from the frame layout and its own
 # walk. A function's own routing rules are in its rule file (`scripts/core-mode/fnrules.py`).

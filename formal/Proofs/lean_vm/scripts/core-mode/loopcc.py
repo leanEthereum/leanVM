@@ -1,4 +1,4 @@
-"""The core route's loop helpers (`formal/notes/core-mode.md`, `CoreMode/CoreLoopC.lean`'s
+"""The core route's loop helpers (`LeanVM/Guest/CoreMode/Assemble.lean`, `CoreMode/CoreLoopC.lean`'s
 `LoopOkC`): bodies of atoms and calls, their tail call to themselves and `ret []`, checked by `heapOkC`'s loop rules
 with the function's heap signature its mode signature's translated (`CoreMode.sigOkLP`: `loopc.py`'s helpers, its pointer
 runs `preP`/`postLP` as `prePR`/`postPR`) and each

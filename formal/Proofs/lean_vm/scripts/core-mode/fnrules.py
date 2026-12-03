@@ -3,7 +3,7 @@
 `fn/<f>.py` holds what the core route knows of the source function `f` alone: its specializations' and loops' rules
 (`src(k)` maps a core name to its source function, and a rule file names only its own), as module-level tables and
 hooks. The generators read them through this module, merged; none of them names a function, but for the exceptions
-`formal/notes/core-mode.md` lists (the root `main`, `monocall.py`'s claim list, the whole-program checks' ranges). A
+`LeanVM/Guest/CoreMode/Assemble.lean` lists (the root `main`, `monocall.py`'s claim list, the whole-program checks' ranges). A
 guest edit to one function changes that function's rule file at most (but for those exceptions); an edit to an
 inlined helper is an edit to every function that inlines it, and a positional name (an expansion path, `@k`, `~k`)
 can shift on an insertion before it, which the Lean side then reports.

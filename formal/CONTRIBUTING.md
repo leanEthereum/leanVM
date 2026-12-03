@@ -53,7 +53,7 @@ A proof need not follow the Rust: choose the best argument from first principles
 - Measure, do not guess: compare the instructions of the modules you change in `.lake/lake-build.tsv` before and after, on one machine. Times on a shared machine mislead.
 - A slow proof has a cause: find it with `python3 -I tools/profile.py FILE`. Do not raise `maxHeartbeats` to hide it.
 - Keep a slow check in a module of its own, so an edit rebuilds little (`python3 -I tools/deps.py cone FILE`).
-- Read `notes/kernel-cost.md` before you write a kernel check.
+- Read `Proofs/lean_vm/LeanVM/Guest/KernelLit.lean`'s docstring before you write a kernel check.
 
 ## Comments and names
 

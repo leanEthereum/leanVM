@@ -21,7 +21,7 @@ public import LeanVM.Guest.Bridge.Prefix
 * another instruction, the next offset at the same position, the offset in neither `O` nor `S`;
 * a jump from the position past its reads, the offset in neither, its successors recorded at their offsets (`PairSpec.lean`'s `JumpAt`).
 
-What it gives the heap facts (`formal/notes/core-mode.md`, `CoreAt`), the frame's events split at the position (`walk σ pos = .ret es vs`, the events before it `pre`), is `PairC.lean`'s: atoms that are no stores (`stopS`) add no address to what is written but those written already (`written_extendC`); at an offset in `O`, its `DEREF` reads the cell of a read `load` at its cells (`pair_readC`); past an instruction other than a jump, the next offset's split is the events of this one's hints, its `load` and atoms that write nothing (`pair_fallC`); and at a jump, the events up to the position it jumps from are its hints' and reads (`PairSpec.head`).
+What it gives the heap facts (`Guest/CoreMode/Assemble.lean`, `CoreAt`), the frame's events split at the position (`walk σ pos = .ret es vs`, the events before it `pre`), is `PairC.lean`'s: atoms that are no stores (`stopS`) add no address to what is written but those written already (`written_extendC`); at an offset in `O`, its `DEREF` reads the cell of a read `load` at its cells (`pair_readC`); past an instruction other than a jump, the next offset's split is the events of this one's hints, its `load` and atoms that write nothing (`pair_fallC`); and at a jump, the events up to the position it jumps from are its hints' and reads (`PairSpec.head`).
 -/
 
 namespace LeanVM.Guest.CoreMode
