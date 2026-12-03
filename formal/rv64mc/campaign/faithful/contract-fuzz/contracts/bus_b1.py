@@ -2,7 +2,8 @@
 # `Vec<ColumnClaim>::from([_; 2])` (`ClaimsFromC`), `[usize; 2]::try_map` with closure 1 (`TryMapC`), `from_iter`
 # with closure 5 (`ShiftedC`), `Table::constraints` (`ConstraintsC`), `Form::evaluate` (`FormEvalC`). Each `pre` is
 # the Lean `Pre`, each `post` the Lean `Post` against a Python reference of the Model function (E's sum is the XOR of
-# limbs, its product `field.e_mul`). `MUT`: `b1-claim-value` swaps the claim's value limbs in the reference,
+# limbs, its product `field.e_mul`). `MUT`: `b1-claims-cap` expects another capacity than the `2` that `ClaimsFromPost`
+# pins; `b1-claim-value` swaps the claim's value limbs in the reference,
 # `b1-shift-nobeta` drops `beta` from the shifted fingerprints, `b1-trymap-swap` reverses `memory`, `b1-form-first` evaluates only the first term.
 from contracts.common import Contract, MUT, STACKTOP, stop_exact, stop_fail
 from contracts.field import e_mul
@@ -132,7 +133,11 @@ class ClaimsFromC(Contract):
     def post(self, c, r):
         a0 = c.regs[10]
         cap, ptr, ln = words(c, a0, 3)
-        if (cap, ln) != (2, 2) or words(c, ptr, 12) != c.data:
+        if 'b1-claims-cap' in MUT:
+            cap -= 1
+        if cap != 2:
+            return 'capacity'
+        if ln != 2 or words(c, ptr, 12) != c.data:
             return 'vec differs'
         return None
 

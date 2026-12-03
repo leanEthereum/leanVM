@@ -282,7 +282,12 @@ theorem run (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hD : L.d_ALLOCATOR.addr 
     have hA4 := allocAt_keep hA3 (fin_frame (M := m3) (a := regs .x10)
       (q := m1.getMem (top + 18446744073709551552#64)) (by omega)) fun a ha => ⟨by omega, by omega⟩
     have hpr := (ghost_alloc_fresh (own := []) hgk.1 hpre_34 ⟨1, rfl⟩ hg).2.1
-    refine ⟨g', _, hA4, hpr, ⟨q, 96⟩, rfl, by simpa [a96] using hfresh, ?_⟩
+    refine ⟨g', _, hA4, hpr, ⟨q, 96⟩, rfl, by simpa [a96] using hfresh, ?_, ?_⟩
+    · change (fin m3 (regs .x10) (m1.getMem (top + 18446744073709551552#64))).getMem
+        (regs .x10 + BitVec.ofNat 64 0) = 2#64
+      rw [show regs .x10 + BitVec.ofNat 64 0 = regs .x10 by simp]; unfold fin
+      rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by rw [toNat_add_lt (by omega)]; omega)),
+        MachineState.getMem_setMem_eq]
     -- every word the claims read, from the end back to entry
     have hm3 : ∀ y : Word, ¬ ((regs .x10).toNat ≤ y.toNat ∧ y.toNat < (regs .x10).toNat + 24) →
         (fin m3 (regs .x10) (m1.getMem (top + 18446744073709551552#64))).getMem y = m3.getMem y :=

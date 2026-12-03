@@ -431,4 +431,4 @@ The field count is the structure's fields with `Fr`, `GkrSlots`, `LSlots`, `LHea
 - `0 < busDepth l` is `VbbPreObligation`'s (not proved from `LayoutBounds`: the depth needs `stackOffsetsRust` under a sum bound);
 - `NextScalarsC'` (`Bus/Pending.lean`) re-pointed at T's `NextScalarsC` when faithful has `853e04f953`;
 - the claims' capacity after `From` (2232) is 2 only through `BufH` and `ClaimsFromC`'s drift: a `cap` conjunct in `ClaimsFromPost` would make the excluded edge 2245 to 2246 a conjunct's (`vbb_allocs`' `AFTER`);
-- `Prod` and `Prods` keep their slots in `memSlots` (a definition, not a structure): the name check (`cmp.py`) compares them at the structure's level only.
+- `Prod` and `Prods` keep their slots in `memSlots` (a definition, not a structure): the name check (`cmp.py`) compares them at the structure's level only, so their slots are checked by count (the Lean field count equals the twin's check count), not name by name.
