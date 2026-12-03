@@ -40,42 +40,43 @@ end LeanVM.Guest.Data
 /// A function's entries per definition.
 const HINTS_PER_DEF: usize = 256;
 
-/// A run's start as a Lean `BitsDest`.
+/// A run's start as a Lean `BitsDest`, its constructor by its full name (`bytecode::lean_op`).
 fn dest(d: &BitsDest) -> String {
     match d {
-        BitsDest::Stack(v) => format!("(.stack {v})"),
-        BitsDest::Heap(v) => format!("(.heap {v})"),
+        BitsDest::Stack(v) => format!("(BitsDest.stack {v})"),
+        BitsDest::Heap(v) => format!("(BitsDest.heap {v})"),
     }
 }
 
-/// A hint as a Lean `Hint`, `None` for a `Print`, which the executor does not run.
+/// A hint as a Lean `Hint`, its constructor by its full name (`bytecode::lean_op`), `None` for a `Print`, which
+/// the executor does not run.
 fn hint_lean(h: &RHint) -> Option<String> {
     Some(match h {
-        RHint::FrameAddress { offset } => format!("(.frameAddress {offset})"),
+        RHint::FrameAddress { offset } => format!("(Hint.frameAddress {offset})"),
         RHint::AllocFrames {
             ptr,
             size,
             end,
             start_inverse,
             tail,
-        } => format!("(.allocFrames {ptr} {size} {end} (LeanVM.Parameters.K.ofBits 0x{:x}) {tail})", start_inverse.0),
-        RHint::Alloc { ptr, size } => format!("(.alloc {ptr} {size})"),
-        RHint::AllocDyn { ptr, size } => format!("(.allocDyn {ptr} {size})"),
+        } => format!("(Hint.allocFrames {ptr} {size} {end} (LeanVM.Parameters.K.ofBits 0x{:x}) {tail})", start_inverse.0),
+        RHint::Alloc { ptr, size } => format!("(Hint.alloc {ptr} {size})"),
+        RHint::AllocDyn { ptr, size } => format!("(Hint.allocDyn {ptr} {size})"),
         RHint::AllocArm { ptr, sel, sizes } => {
             let sizes: Vec<String> = sizes.iter().map(u32::to_string).collect();
-            format!("(.allocArm {ptr} {sel} [{}])", sizes.join(", "))
+            format!("(Hint.allocArm {ptr} {sel} [{}])", sizes.join(", "))
         }
-        RHint::CellAddress { ptr, cell } => format!("(.cellAddress {ptr} {cell})"),
-        RHint::WitnessStack { name, base, len } => format!("(.witnessStack \"{name}\" {base} {len})"),
-        RHint::WitnessHeap { name, ptr, lo, len } => format!("(.witnessHeap \"{name}\" {ptr} {lo} {len})"),
+        RHint::CellAddress { ptr, cell } => format!("(Hint.cellAddress {ptr} {cell})"),
+        RHint::WitnessStack { name, base, len } => format!("(Hint.witnessStack \"{name}\" {base} {len})"),
+        RHint::WitnessHeap { name, ptr, lo, len } => format!("(Hint.witnessHeap \"{name}\" {ptr} {lo} {len})"),
         RHint::Log2Ceil {
             bits,
             dst,
             nbits,
             floor,
-        } => format!("(.log2Ceil {} {dst} {nbits} {floor})", dest(bits)),
-        RHint::BitDecompose { value, bits, nbits } => format!("(.bitDecompose {value} {} {nbits})", dest(bits)),
-        RHint::BitDecomposeExp { value, bits, nbits } => format!("(.bitDecomposeExp {value} {} {nbits})", dest(bits)),
+        } => format!("(Hint.log2Ceil {} {dst} {nbits} {floor})", dest(bits)),
+        RHint::BitDecompose { value, bits, nbits } => format!("(Hint.bitDecompose {value} {} {nbits})", dest(bits)),
+        RHint::BitDecomposeExp { value, bits, nbits } => format!("(Hint.bitDecomposeExp {value} {} {nbits})", dest(bits)),
         RHint::DigitDecomposeExp {
             value,
             dst,
@@ -86,7 +87,7 @@ fn hint_lean(h: &RHint) -> Option<String> {
             start_cell,
         } => {
             let sc = start_cell.map_or("none".to_string(), |c| format!("(some {c})"));
-            format!("(.digitDecomposeExp {value} {} {nbits} {ndigits} {digit_bits} {start} {sc})", dest(dst))
+            format!("(Hint.digitDecomposeExp {value} {} {nbits} {ndigits} {digit_bits} {start} {sc})", dest(dst))
         }
         RHint::WindowsExp {
             value,
@@ -95,9 +96,9 @@ fn hint_lean(h: &RHint) -> Option<String> {
             start,
             width,
             count,
-        } => format!("(.windowsExp {value} {} {at} {start} {width} {count})", dest(d)),
-        RHint::FieldLimbs { value, base, len } => format!("(.fieldLimbs {value} {base} {len})"),
-        RHint::Inverse { value, dst } => format!("(.inverse {value} {dst})"),
+        } => format!("(Hint.windowsExp {value} {} {at} {start} {width} {count})", dest(d)),
+        RHint::FieldLimbs { value, base, len } => format!("(Hint.fieldLimbs {value} {base} {len})"),
+        RHint::Inverse { value, dst } => format!("(Hint.inverse {value} {dst})"),
         RHint::Print { .. } => return None,
     })
 }
