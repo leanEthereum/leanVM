@@ -428,11 +428,12 @@ def s₃ : Sizes := ⟨18, by decide, ![3, 2 ^ 17 + 1, 17, 0, 100, 5]⟩
 spare column's, `QKECCAK`'s offset plus its slot times the table's height (the column is the
 column of `QKECCAK`'s block at that slot); `none` for an output lane, which is derived. -/
 def offsets (prog : LeanIsaProgram) (s : Sizes) : List (Option ℕ) :=
+  let bs := blocks prog s
   columns.map fun c ↦
     if IsOut c then none
     else if h : IsVirtual c then
-      some ((blocks prog s).offset (keccakBlock prog s) + (qSlot c).val * 2 ^ s.τ 5)
-    else some ((blocks prog s).offset (blockOf c h))
+      some (bs.offset (keccakBlock prog s) + (qSlot c).val * 2 ^ s.τ 5)
+    else some (bs.offset (blockOf c h))
 
 /-- The pinned verifier's offsets (`build_layout`, `placementsOf` of the statement's
 transcription): a placement's index, `none` for an output lane. -/
