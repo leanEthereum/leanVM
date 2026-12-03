@@ -19,7 +19,7 @@ namespace LeanVM.Ram
 open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation Includes encodeValue)
 open LeanVM.CostMachine (Op limbs)
 open LeanVM.Parameters (K)
-open LeanVM.Protocol.Verifier (carryless)
+open LeanVM.CostMachine (carryless)
 
 @[expose] public section
 

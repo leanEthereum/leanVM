@@ -18,8 +18,8 @@ public import LeanVM.Guest.B1.Whir.Squeezes
 high part read and absorbed (the commitment appended), the OOD nonce read and its grind passing,
 the OOD point drawn from its challenge (`oodPt`), its value and the query nonce read, the query
 grind passing, the positions sampled from its challenge (`sampleQueries_runG`), `λ` the next
-squeeze, and one phase of openings at the positions passing `openOne`: `levelNext` returns the
-glued state.
+squeeze, and one phase of openings at the positions passing `openOneWithHash`: `levelNext` returns
+the glued state.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -106,8 +106,8 @@ theorem runsFromG_sampleN (n : ℕ) (cap : List E) (c : E) :
 /-- **A non-final level after its folds runs** (`levelNext`): the words `x0, x1` (the next root's
 cells), the high part, the OOD nonce `n1`, the OOD value `y0` and the query nonce `nn`; the two
 grinds passing; the positions sampled from the query grind's challenge and `λ` the next squeeze;
-one phase of openings at the positions, each passing `openOne` against commitment `index`'s root.
-It returns the glued state. -/
+one phase of openings at the positions, each passing `openOneWithHash` against commitment `index`'s
+root. It returns the glued state. -/
 theorem levelNext_run (logN index : ℕ) (level next : Whir.Level) (s : WhirState)
     (rounds : List FoldRound) (F : Fs) (R : List (Digest256 × ℕ × ℕ)) {root : Digest256}
     {height width : ℕ} (hi : R[index]? = some (root, height, width))
@@ -134,14 +134,13 @@ theorem levelNext_run (logN index : ℕ) (level next : Whir.Level) (s : WhirStat
         (powers F3.squeeze.1 qs.length)
         (levelBatched (logN - s.alphas.length) index rounds high qs (os.map (·.leaf)) F3.squeeze.1))
       F3.squeeze.2
-      (R ++ [(digestFromHalves (x0, x1), levelShape (logN - s.alphas.length) next
-        (2 * 2 ^ next.fold))]) := by
+      (R ++ [(digestFromHalves (x0, x1),
+        (levelHeight (logN - s.alphas.length) next, 2 * 2 ^ next.fold))]) := by
   set mu := logN - s.alphas.length with hmud
-  set R' := R ++ [(digestFromHalves (x0, x1), levelShape mu next (2 * 2 ^ next.fold))] with hR'
+  set R' := R ++ [(digestFromHalves (x0, x1), (levelHeight mu next, 2 * 2 ^ next.fold))] with hR'
   have hi' : R'[index]? = some (root, height, width) := by
     rw [hR', List.getElem?_append_left (List.getElem?_eq_some_iff.mp hi).1]; exact hi
-  have h1 := RunsWith.toW (runsWith_commitP F x0 x1 (levelShape mu next (2 * 2 ^ next.fold)).1
-    (levelShape mu next (2 * 2 ^ next.fold)).2 R)
+  have h1 := RunsWith.toW (runsWith_commitP F x0 x1 (levelHeight mu next) (2 * 2 ^ next.fold) R)
   have h2 := RunsTo.toW (runsTo_readN ((F.absorb x0 dsObserve).absorb x1 dsObserve) high) R'
   rw [hhl] at h2
   set F1 := F.absorbAll (x0 :: x1 :: high) dsObserve with hF1

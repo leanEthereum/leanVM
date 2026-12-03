@@ -317,7 +317,7 @@ structure MidFacts (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level next : Whir.L
   f5 : 5 * lv.folds + 2 < u128Bound
   ood : (lvl + 1) * ligColsCap < u128Bound
   hs8 : lvl * hsStride < u128Bound
-  shape : levelShape lv.logCols next (2 * 2 ^ next.fold) = (lv'.depth, lvWidth (lvl + 1) lv')
+  shape : (levelHeight lv.logCols next, 2 * 2 ^ next.fold) = (lv'.depth, lvWidth (lvl + 1) lv')
   off' : lv'.foldsOff = lv.foldsOff + lv.folds
   qsh : ∃ loop sh, QShapeOk c lvl lv 0 loop sh
   N : lv.queries / (1 + if lvl = 0 then 1 else 0) < ordG

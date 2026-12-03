@@ -190,12 +190,12 @@ theorem run_consumes {α : Type} {height : ℕ} :
       cases h
 
 /-- An accepting `runProof` ends with the stream and the openings consumed. -/
-theorem consumed_of_runProof {P : VerifierProgram Bool} {seed : KeccakState} {proof : Proof}
-    (h : true ∈ support (runProof π P seed proof)) :
+theorem consumed_of_runProofBool {P : VerifierProgram Bool} {seed : KeccakState} {proof : Proof}
+    (h : true ∈ support (runProofBool π P seed proof)) :
     ∃ s', some (true, s') ∈
         support (Compile.run π P ⟨⟨seed, [], none⟩, proof.stream, proof.openings, []⟩) ∧
       s'.stream = [] ∧ s'.openings = [] := by
-  unfold runProof at h
+  unfold runProofBool at h
   rw [mem_support_bind_iff] at h
   obtain ⟨r, hr, h⟩ := h
   split at h
@@ -243,9 +243,10 @@ theorem proof_shape_of_accepts {program : LeanIsaProgram} {input : PublicInput} 
       ∀ phase ∈ proof.openings, phase.length ≤ 256 ∧
         ∀ o ∈ phase, o.leaf.length ≤ 64 ∧ o.path.length ≤ 32 := by
   unfold leanVmVerifier verifyWith at h
+  simp only [runProof_eq_runProofBool] at h
   rw [mem_support_bind_iff] at h
   obtain ⟨seed, -, h⟩ := h
-  obtain ⟨s', hr, hs, ho⟩ := consumed_of_runProof π h
+  obtain ⟨s', hr, hs, ho⟩ := consumed_of_runProofBool π h
   have hc := costLE_leanVmProgram (bytecodeWords program) (publicInputDigest input)
   have hw := Wire.wired_leanVmProgram (bytecodeWords program) (publicInputDigest input)
   obtain ⟨h1, os, h2, h3, h4⟩ := run_consumes π _ _ _ _ hc hw hr

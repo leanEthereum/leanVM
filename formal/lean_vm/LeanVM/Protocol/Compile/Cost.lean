@@ -310,11 +310,11 @@ theorem isTotalQueryBound_openPhase (root : Digest256) (ht w : ℕ) (ps : List �
     (phase : List Opening) :
     IsTotalQueryBound (openPhaseWithHash callKeccak256 root ht w ps phase)
       (ps.length * (1 + ht)) := by
-  unfold openPhaseWithHash
+  rw [openPhaseWithHash_eq_openAll]
   split
-  · rw [← Nat.add_zero (ps.length * (1 + ht))]
-    exact isTotalQueryBound_bind (isTotalQueryBound_openAll root ht w ps phase) fun o ↦ by
-      split <;> exact isTotalQueryBound_pure' _ 0
+  · rw [map_eq_bind_pure_comp, ← Nat.add_zero (ps.length * (1 + ht))]
+    exact isTotalQueryBound_bind (isTotalQueryBound_openAll root ht w ps phase) fun _ ↦
+      isTotalQueryBound_pure' _ 0
   · trivial
 
 /-- An absorption followed by a continuation: the continuation runs at the sponge with the

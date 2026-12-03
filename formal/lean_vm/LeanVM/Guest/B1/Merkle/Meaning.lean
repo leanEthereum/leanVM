@@ -21,7 +21,7 @@ cap's cells `2k`, `2k + 1`; the query writes the node it reached there and flags
 parent. `verify_merkle_cap(cap, flags, depth)` then hashes every flagged node of
 the cap, and the root always; an unflagged internal node pins its children's flags to zero, so
 every flagged node's ancestors are hashed. Together they are `climb` to the root, the
-root being what `openOne` compares (`B1/Merkle/Climb.lean`).
+root being what `openOneWithHash` compares (`B1/Merkle/Climb.lean`).
 
 * `HashesPair l0 l1 r0 r1 p0 p1` (`B1/Common/HashPair.lean`): the parent's cells are the digest of
   the four child cells' 64 bytes (`keccak(…)` of two two-cell digests, `keccak_one`), which for

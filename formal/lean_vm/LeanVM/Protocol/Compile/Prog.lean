@@ -10,6 +10,8 @@ module
 
 public import Statement.Verifier.Lib
 public import Statement.Prover.Script
+-- The proofs' forms of the verifiers' programs (`leanVmVerifierProgram`, `runProofBool`).
+public import LeanVM.Protocol.RunWithHash
 import Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords

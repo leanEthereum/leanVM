@@ -664,8 +664,8 @@ theorem doomedRun_of_verify {c : KeccakCalls.QueryCache} {π : Proof}
   simp only [veBody, VerifierProgram.bind_eq] at hbody
   obtain ⟨v, r₁, r₂, rfl, hce, -⟩ := after_bind_ret hbody
   obtain ⟨level, rest, W', -, rfl⟩ := commitStack_after_ret hce
-  set e := Ev.commit (levelShape (verifierLayout prog s).stackLog level (2 ^ level.fold)).1
-    (levelShape (verifierLayout prog s).stackLog level (2 ^ level.fold)).2 W' with he
+  set e := Ev.commit (levelHeight (verifierLayout prog s).stackLog level)
+    (2 ^ level.fold) W' with he
   have hce' : (commitStack (μs prog s) ρ).after [e] = some (.ret ()) := by cases v; exact hce
   have hpre : l₁ ++ [e] <+: hist := by
     rw [hm]

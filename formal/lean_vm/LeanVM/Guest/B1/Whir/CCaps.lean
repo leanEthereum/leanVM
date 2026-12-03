@@ -39,10 +39,10 @@ open LeanVM.Guest.Value.Keccak
 
 @[expose] public section
 
-/-! ## Openings that pass `openOne` -/
+/-! ## Openings that pass `openOneWithHash` -/
 
-/-- **An opening that passes `openOne`** has its shape and climbs from its leaf's digest to the
-root. -/
+/-- **An opening that passes `openOneWithHash`** has its shape and climbs from its leaf's digest to
+the root. -/
 theorem openOne_facts {root : Digest256} {height width q : ℕ} {o : Opening}
     (h : Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width q o) = true) :
     o.leaf.length = width ∧ o.path.length = height ∧ climbD (merkleLeafDigest o.leaf) q o.path = root := by
@@ -311,7 +311,7 @@ noncomputable def capCellH (height : ℕ) (ps : List ℕ) (phase : List Opening)
 noncomputable def capFlH (height cd : ℕ) (ps : List ℕ) (phase : List Opening) : ℕ → E :=
   capFl height (ps.zip phase) cd
 
-/-- What an accepted phase gives: one opening per position, each passing `openOne`. -/
+/-- What an accepted phase gives: one opening per position, each passing `openOneWithHash`. -/
 theorem batchOpens_of {root : Digest256} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
     (hlen : phase.length = ps.length)
     (hok : ∀ k (hk : k < ps.length) (ho : k < phase.length),

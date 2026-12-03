@@ -12,6 +12,8 @@ public import LeanVM.Guest.Hints
 public import LeanVM.Guest.AcceptableChild
 import LeanVM.Wire.ReadWrite
 import LeanVM.Protocol.Verifier.Load
+import LeanVM.Protocol.WithHashBridge
+import LeanVM.Protocol.Compile.Prog
 
 /-!
 # The statement's witness generation is the proofs' hint generator
@@ -126,10 +128,33 @@ theorem recordQueries_eq : @Prover.recordQueries = @Hints.recordQueries := by
   | commit h w k ih => simp only [Prover.recordQueries, Hints.recordQueries, ih]
   | query i ps k ih => simp only [Prover.recordQueries, Hints.recordQueries, ih]
 
+/-- Recording a program followed by a result records the program's queries. -/
+private theorem recordQueries_bind_ret {α β : Type} (P : VerifierProgram α) (f : α → β) :
+    Hints.recordQueries (P.bind fun a ↦ .ret (f a)) =
+      (Hints.recordQueries P).bind fun r ↦ .ret (f r.1, r.2) := by
+  induction P with
+  | ret a => rfl
+  | fail => rfl
+  | read k ih => simp only [VerifierProgram.bind, Hints.recordQueries, ih]
+  | sample k ih => simp only [VerifierProgram.bind, Hints.recordQueries, ih]
+  | grind b k ih => simp only [VerifierProgram.bind, Hints.recordQueries, ih]
+  | commit h w k ih => simp only [VerifierProgram.bind, Hints.recordQueries, ih]
+  | query i ps k ih =>
+    simp only [VerifierProgram.bind, Hints.recordQueries, ih, VerifierProgram.bind_assoc]
+
 theorem childQueries_eq : Prover.childQueries = Hints.childQueries := by
   funext b iv c
-  simp only [Prover.childQueries, Hints.childQueries, recordQueries_eq]
-  rfl
+  have hP : deferringVerifierProgram c.freshClaim b (statementDigest iv c.statement) =
+      (verifyExecution (claimedBytecodeValue c.freshClaim) b
+        (statementDigest iv c.statement)).bind fun _ ↦ .ret true := rfl
+  have hstart : (⟨⟨keccakF1600 (seedInput iv (statementDigest iv c.statement)), [], none⟩,
+      c.proof.stream, c.proof.openings, []⟩ : VerifierProgramState) =
+        Coverage.childVerifierStart iv c := rfl
+  simp only [Prover.childQueries, Hints.childQueries, recordQueries_eq, hP, hstart,
+    recordQueries_bind_ret, Compile.run_bind_ret (m := Id), Id.run_map]
+  cases Id.run (Compile.run (m := Id) keccakF1600 (Hints.recordQueries
+    (verifyExecution (claimedBytecodeValue c.freshClaim) b (statementDigest iv c.statement)))
+    (Coverage.childVerifierStart iv c)) <;> rfl
 
 theorem climbSteps_eq : Prover.climbSteps = Hints.climbSteps := by
   funext i n ss

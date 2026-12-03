@@ -634,12 +634,12 @@ theorem ladder_facts {μ ρ : ℕ} (h : Whir.Admissible μ ρ) :
     exact ⟨cfg, hcfg, hc.1, hc.2.1, fun l hl ↦ hc.2.2.1 l hl, hc.2.2.2⟩
   · exact absurd hc (by simp)
 
-/-- A level's commitment shape. -/
-theorem levelShape_le (m : ℕ) {l : Whir.Level} (w : ℕ) (hm : m < 2 ^ 64) (hf : l.fold ≤ 8)
-    (hr : l.logInvRate ≤ 64) : levelShape.c0.price m l w ≤ 200 := by
+/-- A level's commitment height. -/
+theorem levelHeight_le (m : ℕ) {l : Whir.Level} (hm : m < 2 ^ 64) (hf : l.fold ≤ 8)
+    (hr : l.logInvRate ≤ 64) : levelHeight.c0.price m l ≤ 200 := by
   have := op_le_word (o := .truncatedSubtract) (a := m) (b := l.fold) hm (by omega)
   have := op_le_word (o := .add) (a := m - l.fold) (b := l.logInvRate) (by omega) (by omega)
-  rw [levelShape.c0.price_eq]
+  rw [levelHeight.c0.price_eq]
   kit_omega [dec_atoms]
 
 /-- `levelsFrom`'s recursion, `f` rounds of fuel. -/
@@ -728,7 +728,7 @@ theorem skCommitStack_le {μ ρ : ℕ} (h : Whir.Admissible μ ρ) :
   · simp only []; kit_omega [dec_atoms]
   · have hl := hsm l List.mem_cons_self
     have := op_shl_one_le_word (k := l.fold) (by omega)
-    have := levelShape_le μ (l := l) (2 ^ l.fold) (by omega) hl.1 hl.2.1
+    have := levelHeight_le μ (l := l) (by omega) hl.1 hl.2.1
     simp only []
     kit_omega [dec_atoms]
 

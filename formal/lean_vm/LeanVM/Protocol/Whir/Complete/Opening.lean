@@ -176,7 +176,7 @@ theorem follows_commitStack {μ R : ℕ} (hadm : Whir.Admissible μ R) (q : Colu
       (commitStack μ R) cs := by
   obtain ⟨q₀, rest, hc, _⟩ := exists_ladder hadm
   simp only [commitStack, hc, Verifier.liftOption, VerifierProgram.bind_eq,
-      VerifierProgram.ret_bind, levelShape]
+      VerifierProgram.ret_bind, levelHeight]
   exact Follows.commitS_commitP (wellShaped_stackWord μ R q) cs
 
 /-- **Perfect completeness of the stacked opening, as a simulation**: see the module docstring. -/

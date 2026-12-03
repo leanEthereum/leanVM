@@ -48,8 +48,7 @@ def levelNext (logN index : ℕ) (level next : Whir.Level) (s : WhirState)
     (rounds : List FoldRound) : VerifierProgram WhirState := do
   let mu := logN - s.alphas.length
   let depth := mu + level.logInvRate
-  VerifierProgram.readCommitment (levelShape mu next (2 * 2 ^ next.fold)).1
-    (levelShape mu next (2 * 2 ^ next.fold)).2
+  VerifierProgram.readCommitment (levelHeight mu next) (2 * 2 ^ next.fold)
   let high ← VerifierProgram.readScalars level.fold
   VerifierProgram.grindProofOfWork Whir.oodGrindingBits
   let oodPoint ← VerifierProgram.sampleChallenges mu
@@ -90,7 +89,7 @@ theorem whirLevelsOpen_next (logN laneFolds index : ℕ) (level next : Whir.Leve
         (levelNext logN index level next p.1 p.2).bind fun s ↦
           whirLevelsOpen logN laneFolds (index + 1) (next :: rest) s := by
   rw [whirLevelsOpen]
-  simp only [levelNext, levelBatched, specLanes, levelShape, VerifierProgram.bind_eq,
+  simp only [levelNext, levelBatched, specLanes, levelHeight, VerifierProgram.bind_eq,
     VerifierProgram.pure_eq, VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
 
 /-- **The final level**: its folds, then `levelLast`. -/

@@ -439,10 +439,8 @@ theorem allRet_publicInputPhase (layout : Layout) (publicInput : Digest256) :
 
 theorem allRet_verifyKeccak (logSteps : ℕ) (inst output : List E) :
     AllRet (verifyKeccak logSteps inst output) fun r ↦ ∀ c ∈ r.1, c.column = qkeccak := by
-  have h1 : 1 < keccakSegments := by decide
   unfold verifyKeccak
-  simp only [h1, ↓reduceIte, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
-      VerifierProgram.ret_bind]
+  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   allret_chain
   refine .ret ?_
   intro c hc

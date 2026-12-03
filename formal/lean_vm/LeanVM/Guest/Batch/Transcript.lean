@@ -165,10 +165,10 @@ theorem batchWith_go_eq (seed : KeccakState) {bytecode : List K} (cs : List Chil
     (h : BatchingHints) (hr : h.sumcheckMessages.length = Nat.log2 bytecode.length) :
     (fun d ↦ decide (∃ c, d = some c ∧ c.Holds bytecode)) <$>
         (batchWith.go F cs h).run' ⟨seed, [], none⟩ =
-      runProof F (nodeBatchingProgram (BytecodeClaim.Holds bytecode) bytecode cs)
+      runProofBool F (nodeBatchingProgram (BytecodeClaim.Holds bytecode) bytecode cs)
         seed ⟨batchingStream cs h, []⟩ := by
   rw [batchStream_eq]
-  unfold runProof nodeBatchingProgram
+  unfold runProofBool nodeBatchingProgram
   simp only [VerifierProgram.bind_eq]
   rw [run_reads F (cellsBeforeChallenge cs) _ ⟨seed, [], none⟩ _ _ _ rfl,
     absorbAll_ground F ⟨seed, [], none⟩, bind_map_left]

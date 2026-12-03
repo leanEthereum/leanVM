@@ -3,7 +3,8 @@
 
   The compiled verifier with Keccak-256 a call of its own, beside the permutation: the run, the
   seed and the verifier with a hash `H` (`LeanVM.Protocol.WithHash` adds the honest prover and the
-  experiments). Imported by the executables (`leanvm-verify`) without the proofs.
+  experiments), with the facts the proofs read them by. Imported by the executables
+  (`leanvm-verify`).
 -/
 
 module
@@ -13,12 +14,38 @@ public import Statement.Verifier.Lib
 /-!
 # The verifier with a hash of its own
 
-Each definition here is the statement's with a hash `H : Bytes → m Digest256` beside the permutation
-`F`, where the statement hashes with `keccak256With F`: the compiled verifier (`runWithHash`,
-`runProofWithHash`, `verifyWithHash`, `verifyDeferredWithHash`) and its seed (`seedWithHash`).
+The compiled verifier with a hash `H : Bytes → m Digest256` beside the permutation `F`, where the
+statement hashes with `keccak256With F` (`runWithHash`, `openPhaseWithHash`, `verifyWithHash`,
+`verifyDeferredWithHash`, `seedWithHash`), equal to the statement's at `H = keccak256With F`
+(`LeanVM.Protocol.WithHashBridge`). Its forms of its own, which the proofs read:
+
+* a program's acceptance as its result: the verifiers' programs returning `true`
+  (`leanVmVerifierProgram`, `deferringVerifierProgram`), run by `runProofWithHash` and
+  `runProofBool`, which is the statement's `runProof` of the program before the `true`
+  (`runProof_eq_runProofBool`);
+* a phase's climb check one opening at a time (`openOneWithHash`, `openAllWithHash`), which is
+  `openPhaseWithHash` on a phase of the shape at the positions (`openPhaseWithHash_eq_openAll`).
 -/
 
 @[expose] public section
+
+namespace LeanVM.Protocol.Verifier
+
+open LeanVM.Parameters LeanVM.Protocol.Compile
+
+/-- The deployed verifier's program, returning `true` where it accepts: the proofs read a program's
+acceptance as its result (`runProofWithHash`). -/
+def leanVmVerifierProgram (bytecode : List K) (publicInput : Digest256) : VerifierProgram Bool := do
+  verifyExecution computedBytecodeValue bytecode publicInput
+  return true
+
+/-- The deferring verifier's program, returning `true` where it accepts. -/
+def deferringVerifierProgram (claim : BytecodeClaim) (bytecode : List K) (publicInput : Digest256) :
+    VerifierProgram Bool := do
+  verifyExecution (claimedBytecodeValue claim) bytecode publicInput
+  return true
+
+end LeanVM.Protocol.Verifier
 
 namespace LeanVM.Protocol.Compile
 
@@ -58,17 +85,21 @@ def openAllWithHash (root : Digest256) (height width : ℕ) :
       pure (rest.map fun r ↦ (o.leaf :: r.1, r.2))
     else pure none
 
+/-- The root an opening's path climbs to from its leaf's digest, at its position. -/
+def climbRootWithHash (o : Opening) : m Digest256 := do
+  climbWithHash H (← H (o.leaf.flatMap K.toBytes)) o.leafIndex o.path
+
 /-- Open one phase of a commitment of the given shape at `positions` (`Transcript::merkle`,
 `crates/verifier/src/transcript.rs`): reject unless every leaf is `width` words and every
 path `height` siblings, then unless the phase's positions are `positions`, in order, then unless
-each path climbs to `root`, in order. The leaves. -/
+every path climbs to `root`, the first that does not ending the check. The leaves. -/
 def openPhaseWithHash (root : Digest256) (height width : ℕ) (positions : List ℕ)
     (phase : List Opening) : m (Option (List (List K))) :=
   if (∀ opening ∈ phase, opening.leaf.length = width ∧ opening.path.length = height) ∧
       phase.map Opening.leafIndex = positions then do
-    match ← openAllWithHash H root height width positions phase with
-    | some (rows, _) => pure (some rows)
-    | none => pure none
+    if ← phase.allM fun o ↦ return (← climbRootWithHash H o).toList = root.toList then
+      pure (some (phase.map Opening.leaf))
+    else pure none
   else pure none
 
 /-- The compiled reading of a program: run it on the state, every challenge squeezed out of the
@@ -107,13 +138,105 @@ def runWithHash {α : Type} : VerifierProgram α → VerifierProgramState → m 
     | _, _ => pure none
 
 /-- Run a program on a proof from a seed state, and accept when it returns `true` with the
-stream and the openings fully consumed (`finish`, `transcript.rs`). -/
+stream and the openings fully consumed (`finish`, `transcript.rs`). The statement's `runProof` runs
+a program returning nothing, which is this run of the program returning `true` after it
+(`runProof_eq_runProofBool`, `runProofBool_eq_withHash`). -/
 def runProofWithHash (P : VerifierProgram Bool) (seed : KeccakState) (π : Proof) : m Bool := do
   match ← runWithHash H F P ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ with
   | some (true, s) => pure (s.stream.isEmpty && s.openings.isEmpty)
   | _ => pure false
 
+/-- The climb check of an opening of the shape is `openOneWithHash` at its own position. -/
+private theorem openOneWithHash_eq_climbRoot [LawfulMonad m] {root : Digest256} {height width : ℕ}
+    {o : Opening} (hs : o.leaf.length = width ∧ o.path.length = height) :
+    openOneWithHash H root height width o.leafIndex o =
+      (do let r ← climbRootWithHash H o; return decide (r.toList = root.toList)) := by
+  simp only [openOneWithHash, hs, and_self, ↓reduceIte, climbRootWithHash, bind_assoc]
+
+/-- A check of each opening that is `openOneWithHash`'s, then the leaves, is `openAllWithHash`
+at the openings' positions. -/
+private theorem allM_openAll [LawfulMonad m] {root : Digest256} {height width : ℕ}
+    (p : Opening → m Bool) :
+    ∀ phase : List Opening,
+      (∀ o ∈ phase, openOneWithHash H root height width o.leafIndex o = p o) →
+      (phase.allM p >>= fun b ↦
+          if b = true then pure (some (phase.map Opening.leaf)) else pure none) =
+        Option.map Prod.fst <$>
+          openAllWithHash H root height width (phase.map Opening.leafIndex) phase
+  | [], _ => by simp [openAllWithHash]
+  | o :: os, hp => by
+    have ih := allM_openAll p os fun o' h' ↦ hp o' (List.mem_cons_of_mem _ h')
+    simp only [List.allM_cons, List.map_cons, openAllWithHash, hp o List.mem_cons_self,
+      bind_assoc, map_bind]
+    refine bind_congr fun b ↦ ?_
+    cases b
+    · simp
+    · have hK : (fun b : Bool ↦ if b = true then pure (some (o.leaf :: os.map Opening.leaf))
+            else (pure none : m (Option (List (List K))))) =
+          fun b ↦ Option.map (o.leaf :: ·) <$>
+            (if b = true then pure (some (os.map Opening.leaf)) else pure none) := by
+        funext b; cases b <;> simp
+      simp only [↓reduceIte, map_bind, map_pure]
+      rw [hK, ← map_bind, ih, ← comp_map, ← bind_pure_comp]
+      refine bind_congr fun r ↦ ?_
+      cases r <;> rfl
+
+/-- **The phase's check one opening at a time**: `openPhaseWithHash` is `openAllWithHash` on a
+phase of the shape at the positions, its leaves kept. -/
+theorem openPhaseWithHash_eq_openAll [LawfulMonad m] (root : Digest256) (height width : ℕ)
+    (ps : List ℕ) (phase : List Opening) :
+    openPhaseWithHash H root height width ps phase =
+      if (∀ opening ∈ phase, opening.leaf.length = width ∧ opening.path.length = height) ∧
+          phase.map Opening.leafIndex = ps then
+        Option.map Prod.fst <$> openAllWithHash H root height width ps phase
+      else pure none := by
+  unfold openPhaseWithHash
+  split_ifs with hc
+  · obtain ⟨hshape, rfl⟩ := hc
+    exact allM_openAll H _ phase fun o ho ↦ openOneWithHash_eq_climbRoot H (hshape o ho)
+  · rfl
+
 end Run
+
+section RunBool
+
+variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+
+/-- A run of a program returning a verdict on a proof: accept when it returns `true` with the
+stream and the openings fully consumed (the statement's `runProof`, for a `Bool` program). -/
+def runProofBool (program : VerifierProgram Bool) (seed : KeccakState) (proof : Proof) :
+    m Bool := do
+  match ← run π program ⟨⟨seed, [], none⟩, proof.stream, proof.openings, []⟩ with
+  | some (true, s) => pure (s.stream.isEmpty && s.openings.isEmpty)
+  | _ => pure false
+
+/-- A program followed by a result: its run is the program's, the result mapped. -/
+theorem run_bind_ret [LawfulMonad m] {α β : Type} (P : VerifierProgram α) (f : α → β) :
+    ∀ s, run π (P.bind fun a ↦ .ret (f a)) s = Option.map (fun r ↦ (f r.1, r.2)) <$> run π P s := by
+  induction P with
+  | ret a => intro s; simp [VerifierProgram.bind, run]
+  | fail => intro s; simp [VerifierProgram.bind, run]
+  | read k ih => intro s; simp only [VerifierProgram.bind, run]; split <;> simp [ih]
+  | sample k ih => intro s; simp [VerifierProgram.bind, run, ih]
+  | grind bits k ih =>
+    intro s; simp only [VerifierProgram.bind, run]; split
+    · simp only [map_bind]; congr 1; funext r; split <;> simp [ih]
+    · simp
+  | commit height width k ih => intro s; simp only [VerifierProgram.bind, run]; split <;> simp [ih]
+  | query i ps k ih =>
+    intro s; simp only [VerifierProgram.bind, run]; split
+    · simp only [map_bind]; congr 1; funext r; split <;> simp [ih]
+    · simp
+
+/-- **The statement's run of a program returning nothing** is the run of the program returning
+`true` after it. -/
+theorem runProof_eq_runProofBool [LawfulMonad m] (P : VerifierProgram Unit) (seed : KeccakState)
+    (proof : Proof) :
+    runProof π P seed proof = runProofBool π (P.bind fun _ ↦ .ret true) seed proof := by
+  simp only [runProof, runProofBool, run_bind_ret, bind_map_left]
+  congr 1; funext r; rcases r with _ | ⟨_, s⟩ <;> rfl
+
+end RunBool
 
 /-! ### Runs in `Id` -/
 
