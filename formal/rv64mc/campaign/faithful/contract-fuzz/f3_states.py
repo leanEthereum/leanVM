@@ -391,6 +391,8 @@ def unit():
         go(label, 'ext', regs, bl, tau, want)
     bl, tau, regs = ext_heap([], [(0, 1), (0, 1)], P3, 6, 0, arr=SP + 64 - 48)
     go('ext self header inside the claims (excluded)', 'ext', regs, bl, tau, False)
+    bl, tau, regs = ext_heap([], [(0, 1), (0, 2)], P3, 6, 0, hdr=SP + 512 + 48 + 24)
+    go('ext self header on the second claim (excluded)', 'ext', regs, bl, tau, False)
     bl, tau, regs = ext_heap([], [(0, 1)], P3, 6, 0, hdr=SP + 256 + 24)
     go('ext self header inside the layout (excluded)', 'ext', regs, bl, tau, False)
 
@@ -462,13 +464,13 @@ def go_ext_random(rng, k):
         return rng.choice([SP - 0x100, BOT + 0x40000, default + 4])
     hdr, arr, lay = where(SP + 64, 24), where(SP + 512, 48 * n), where(SP + 256, 192)
     r = rng.random()
-    if r < 0.03 and n:
+    if r < 0.08 and n:
         hdr = 'arr'
-    elif r < 0.06:
+    elif r < 0.11:
         hdr = 'lay'
-    elif r < 0.08 and n and claims[0][1]:
+    elif r < 0.13 and n and claims[0][1]:
         hdr = ('pt0', 0)
-    elif r < 0.10 and pls:
+    elif r < 0.15 and pls:
         hdr = ('pbuf', 0)
     room = None if rng.random() < 0.5 else 16 * rng.randrange(1, 300)
     if hdr in ('arr', 'lay'):

@@ -233,3 +233,51 @@ Checked against the code (`800011b0`, 100 instructions), `bus.rs:113-116`, `Mode
 
 1. `f3-stop-P` gap: fits. `StackPointC` evidence and docstring: fits. `StackClaimsDropC` evidence: fits. `RingWeightAtH` copy: verbatim, fits; `RingWeightVecsH` gone. Minor 3: fits.
 2. `ExtendClaimsC`: fits as a statement on all four points asked (`Fail` with `¬ Fail` in `Post` and the lemma listed; `capTo`; windows, alignment, `OffFree`, apartness; two-sided, exact stop). L's copies: verbatim. Before freezing: the random mode above (R3-2), the three mutations (R3-3), the conjunct table corrected (R3-4), and R3-1 decided either way.
+
+# Round 4 (on `45b39957cb`), evidence only
+
+Read-only; this section is uncommitted. Built `Shared.Contracts.ExtendClaims` after the merge of the faithful branch: rc 0. Read the committed logs and `f3_states.py`'s `ext_heap`, `go_ext_random`, `live_post`, `go`; ran no fuzz.
+
+## R3-1: the restated post: fits
+
+`ExtendClaimsPost` ends with `ClaimArrH m' (m.getMem (regs .x11)) claims cbs ∧ LayoutAtH m' (m.getMem (regs .x11 + 16#64)) l bc lbs`; `cbs`, `bc`, `lbs` are now `∀` arguments of `ExtendClaimsC`, and `Pre` binds `ptr` and `lp` by `let` to the same two entry words.
+
+- **True, by the frame.** Every word either predicate reads is outside `HeapW … Out`: the array (when nonempty) and the layout's 192 bytes are `KeptH` and apart from the header, which is all of `Out`; every buffer they point into is a block of `cbs.flatten ++ lbs`, in use, not owned and apart from the header (a vector of capacity 0 owns no block and has no element to read); `bc` is only a word of the layout. An empty array's `ClaimArrH` is the bound `ptr < 2^64` and `cbs = []`.
+- **Well-formed.** The two `let`s scope over the rest of `Pre`; `Post` names the same objects through `m`, the entry memory. Making the blocks ghost arguments is the right way to let the post name them; the caller supplies what it already holds (`ColumnClaimsAtH`'s and `LayoutAtH`'s blocks). Nothing else in the statement changed.
+
+## R3-2: the random mode: fits
+
+`run_f3_states_random_ext_9941.log`: 3,500 states, `Pre` held at 2,199, 1,124 returns, 1,075 stops, 0 unsound. Against the six points:
+
+1. Placement: header, array and layout each in the caller's stack or the spare block, rarely the callee's stack, a hole or unaligned; the header on the array, the layout, the first point's buffer, the placements' buffer. Covered.
+2. `self`: empty (capacity 0 or 2), full, spare capacity, all three variants. Covered.
+3. Claims: `None`, `Some`, columns at and past the length in any position, empty points, `d = 0` (`variables = stack_log`), `stack_log` 63 to 70, up to 13 pushes (capacities 0, 4, 8, 16). Covered.
+4. Room: half the states with a last hole of 16 to 4,784 bytes; both disjuncts of the stop are exercised (the `Fail` and the stop mutations are each caught on these states). Covered.
+5. Checks on a return: header, capacity pin, old elements' 80-byte records word for word, pushed claims against the port, frame over the caller's stack and every block not owned, `hi ≤ τ + D`, and the live set. Covered but for one small hole, below.
+6. Mutations: R3-3.
+
+**The live-set check tiles the heap.** `live_post` takes the Lean's `bufs` (every block the result's `StackClaimsAtH` owns, read at the return), adds the entry's blocks not owned, rejects a repeat or a `buf` that was in use and not owned, and requires that these blocks and the allocator's hole list, sorted, cover `[BOT, TOP)` with no gap and no overlap. That is `live'.Perm (bufs ++ live.diff own)` together with the provenance clause: a block wrongly kept, wrongly freed or of the wrong size breaks the tiling. `f3b-ext-bufs-short` (136 unsound of 143 returns; the other 7 own nothing) shows it is live.
+
+Small hole (not blocking): the contents of `self`'s old inner buffers (the points and coefficients of the weights already in `cs`) are not compared after the call. The frame sweep skips owned blocks and the post compares only the outer records. The code never writes them (it frees only the outer buffer; the allocator writes only free holes), so the conjunct is true; add the word-for-word comparison when the file is next touched.
+
+## R3-3: the mutations: fit; `f3b-ext-noapart` is a weak signal, sufficient with one addition recommended
+
+| mutation | kind | unsound | reading |
+| --- | --- | --- | --- |
+| `f3b-ext-fail-lt` | `Fail` | 59 | every stop at `column = len` judged without `Fail`: strong |
+| `f3-stop-P` | stop | 7 | stops with `Room` at a quarter of `extendP`: adequate |
+| `f3b-ext-cap` | post | 143 of 143 returns | strong |
+| `f3b-ext-bufs-short` | control of the live set | 136 | strong |
+| `f3b-ext-noapart` | `Pre` | 1 | weak, see below |
+
+`f3b-ext-noapart` admits 8 more states (304 against 296); 6 of them stop and 2 return, and 1 of the 2 is unsound (`claim 2 value differs`: the header's store lands in the array). So the mechanism is the right one, but the count rests on a 3% branch of the generator, and the unit state meant for it, `ext self header inside the claims (excluded)`, is rejected for another reason (`block 20000010+80 not in use`, `run_f3_states_unit_9931.log:70`), so it does not exercise the conjunct at all. The conjunct itself is not in doubt (the code reads the array on every iteration after writing the header). Recommended, not blocking: one deterministic unit state with the header on a claim of the array in the caller's stack, ample room and at least one push, whose expected verdict is `self header overlaps the claims` and which is unsound under the mutation; and raise the generator's `hdr = 'arr'` share.
+
+## R3-4: the defence's table: fits
+
+The table (section 1d) now maps each `ExtendClaimsPre` conjunct to its Python check and says that of `LayoutAtH` and `lbs` only what the code reads (the placements' vector, its buffer, `stack_log`) is checked, the rest following from the frame. That matches `field_f3b.py`. `status.md:61` still says "draft until the evidence check of round 3": update it at the freeze.
+
+## Verdict
+
+R3-1 fits, R3-2 fits, R3-3 fits, R3-4 fits. Two follow-ups, neither a condition: the unit state for the header/array apartness, and the comparison of the old inner buffers.
+
+**ExtendClaimsC frozen.**

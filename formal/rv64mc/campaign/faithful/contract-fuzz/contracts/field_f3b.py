@@ -226,7 +226,9 @@ class ExtendClaimsC(AllocF3):
         e, a = c.emu, c.regs[10]
         cap, ptr, ln = e.peek(a), e.peek(a + 8), e.peek(a + 16)
         old = [e.peek(ptr + 8 * k) for k in range(10 * ln)]
-        return cap, ln, old, self.read(c), StackClaimsDropC.blocks(self, c)
+        own = StackClaimsDropC.blocks(self, c)
+        inner = own[1:] if cap else own
+        return cap, ln, old, self.read(c), own, [(b, [e.peek(b + o) for o in range(0, n, 8)]) for b, n in inner]
 
     def new(self, c):
         ptr, n, lp, claims, pls, slog = c.data[3]
@@ -273,6 +275,9 @@ class ExtendClaimsC(AllocF3):
             return 'header (cap %d, len %d), want (%d, %d)' % (cap, ln, want_cap, ln0 + len(new))
         if [e.peek(ptr + 8 * k) for k in range(10 * ln0)] != old:
             return 'old claims changed'
+        for b, ws in c.data[5]:
+            if [e.peek(b + 8 * k) for k in range(len(ws))] != ws:
+                return 'an old claim\'s buffer at %x changed' % b
         for k, (pt, val) in enumerate(new):
             w = ptr + 80 * (ln0 + k)
             if e.peek(w) != NICHE:

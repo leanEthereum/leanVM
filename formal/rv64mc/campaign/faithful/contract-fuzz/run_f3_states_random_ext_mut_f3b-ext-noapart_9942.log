@@ -1,5 +1,0 @@
-f3_states.py random 500 9942 only=ext f3b-ext-noapart
-ext random 27 old [] claims [(4, 3), (0, 1), (2, 1)] pls [(5, 11976656719595172509), (2, 15558769741257505711), (2, 12123193506393368839), (3, 17045774446036214274), (5, 215)] slog 7 extra 2 room 4448 hdr ('spare', 1288) arr ('spare', 1168) lay None: Pre holds; ret; UNSOUND: claim 2 value differs
-ext: 500 states, Pre held at 304
-summary: random N 500 seed 9942, mutations f3b-ext-noapart: states 500, pre held 304, returns 145, stops 159, unsound 1, pre verdict wrong 0
-rc 1

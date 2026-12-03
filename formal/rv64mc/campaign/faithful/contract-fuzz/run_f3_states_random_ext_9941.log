@@ -1,4 +1,0 @@
-f3_states.py random 3500 9941 only=ext
-ext: 3500 states, Pre held at 2199
-summary: random N 3500 seed 9941, mutations -: states 3500, pre held 2199, returns 1124, stops 1075, unsound 0, pre verdict wrong 0
-rc 0
