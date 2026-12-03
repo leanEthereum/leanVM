@@ -1,0 +1,5 @@
+python3 -I field_f2.py . ../../../out/genF.elf esum_chain 2000 9703 mutate
+      9 FAIL esum_chain value (0, 1, None, (536870912, 32))
+      5 FAIL esum_chain value (0, 1, None, (536870912, 80))
+      5 FAIL esum_chain value (0, 1, None, (536870912, 16))
+esum_chain 2000 mutate [('FAIL', 416), ('ok none/none', 210), ('ok none/some', 291), ('ok some/none', 447), ('ok some/some', 636)]

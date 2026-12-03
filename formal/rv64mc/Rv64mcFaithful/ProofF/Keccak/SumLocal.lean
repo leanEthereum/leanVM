@@ -24,7 +24,7 @@ import Rv64mcFaithful.ProofF.Keccak.SumLocal.Inner
 namespace Rv64mc.ProofF.Keccak.SumLocal
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Spec.Field
-open Rv64mc.ProofF.Keccak.Callees (ESliceH DotC ClmulC)
+open Rv64mc.ProofF.Shared.Contracts (ESliceH DotC ClmulC)
 open Rv64mc.GenF.Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3 (Link tmpl)
 
 /-- An 8-aligned object of `n` bytes at `a`, in a window and outside a callee's stack at `sp`, as linear bounds. -/

@@ -116,6 +116,27 @@ Checked for every K1 contract: `ZipNewC` and `LaneWeightsC` state `DstOk` on the
 - **R1-8.** `--contracts k1nextweights --mutate nw-bufs-none --seed 1105` (4 fixtures): 48 calls, 48 failures, rc 1 (provenance: the returned block not named). New `nw-P-low` (the peak one doubleword short of the buffer's `alignSize`), `--seed 1106`: 48 calls, 4 failures, rc 1 (the peak bound; it fires where the allocation's top reaches the stated bound, at the calls whose `alignSize` slack is under 16 bytes).
 - **R1-7** (for K2 and K3) is wave K2's: `verify_keccak`'s `0 < depth ≤ 24` (or `depth = 12`, from `walk`'s `keccak_shape`) and `verify_layer`'s result slot on the caller's stack.
 
+## After the base merge (`formal/rv64mc-faithful-wk2-int`)
+
+The faithful base `f05762829` (waves T1 and F1 merged) holds the owners' statements and proofs that K1 had copied or taken as hypotheses. On `formal/rv64mc-faithful-wk2-int` every copy is replaced by an import and every proved callee is applied; no K contract's statement changed.
+
+- **Copies deleted.**
+  - `Keccak/Callees.lean`: `ClmulC`, `EListAtH`, `ESliceH`, `DotPost`, `DotStop`, `DotC` now come from F's `Shared/Contracts/{Field,Multilinear}.lean`, and `MemsetGH` from T's `Shared/Contracts/Mem.lean`.
+  - `Keccak/LaneWeights/Blocks.lean`: `reduce64`, `reduce_eq_reduce64`, `hi128_clmul_shr63`, `shr_shr_zero`, `eMul_eq_halves`, `eMul_eq_halves'`, `field_norm`, `getMem_data`, `total_upd`, `keepAbove`, `stackW_mono`, `stackW_sub` now come from `Shared/Lemmas/{FieldBlocks,Exec}.lean` (textually identical); `frameW_of` had no user.
+  - `LinearTranspose/Defs.lean`'s `DataWords`: T's, from `Shared/Contracts/Hash.lean`.
+  - `Shared/Repr/Keccak.lean`'s `PVecAtH.blocks`, which clashed with the base's: `Drop/DropGlueClaim.lean`'s `vec_site` now reads the header with the base's `VecAtH.header` and the buffer with its `PVecAtH.blocks`.
+  - `Pending.lean`'s verbatim `EMulC` and `PolyEvalC`: re-exported from F's `Shared/Contracts`, with `EListAtH` and `ESliceH`.
+  - `ReadOk`, `DstOk`, `MemcpyGH` are opened from `Rv64mc.ProofF.Shared` (T's `Shared/Contracts/Mem.lean`) rather than through `BytecodeNew.Cut`'s re-export.
+  - Kept: `NextWeights/State.lean`'s `cnt_toNat` (restated from the legacy `FromIterET`, not on the base), and the `BytecodeNew` helpers K1 already imported (`getMem_setMem_off`, `ofNat_le`, `ofNat_lt`, `ofNat_succ`, `toNat_ofNat_lt`).
+- **Hypotheses that became imports**, per image theorem. A new environment fact, `Keccak/Data.lean`'s `ClassMaskData` (`clmul`'s class mask `0x8888888888888888` at `0xa0000348` in `env.data`, the hypothesis of F's `Field.Clmul.total_image`), stated once like `DivFiveData`:
+  - `LaneWeights.total_image`: `ClmulC` by `Field.Clmul.total_image`, `MemcpyGH` by `Mem.Closure.memcpy_image`; now `ClassMaskData`, `DivFiveData`.
+  - `SumLocal.total_image`: `DotC` by `Multilinear.Dot.total_image` (with `Runtime.Panics.assertFailedUsizeUsize_image`), `ClmulC` by `Field.Clmul.total_image`; now `ClassMaskData`.
+  - `NextWeights.total_image`: `ClmulC` by `Field.Clmul.total_image`; now `hae`, `ClassMaskData`.
+  - `LinearTranspose.total_image`: `MemsetGH` by `Mem.Memset.memset_image`, `AbortsH` (`assert_failed`) by `Runtime.Panics.assertFailedUsizeUsize_image`; now `hae`, `LtData`.
+  - `Segments`, `ZipNew`, the two drops: unchanged (none, none, `hae`).
+- **State.** Every K1 function is `closed` in `status.md`: its image theorem takes environment facts only.
+- **Evidence.** `lake build` of `Keccak.Segments`, `Keccak.ZipNew`, `Drop.DropGlueClaimImage`, `Drop.DropGlueVecPairsImage`, `Keccak.LaneWeightsImage`, `Keccak.SumLocalImage`, `Keccak.NextWeightsImage`, `Keccak.LinearTransposeImage`, `Keccak.Pending`, `Keccak.Open.Parts`, `Keccak.VerifyLayer.Parts`: rc 0, 5,930 jobs, no warning from K's modules, every `#guard_msgs` axiom pin passing.
+
 ## Helpers put where others can find them
 
 - `Keccak/LaneWeights/Blocks.lean`: a flagged verbatim copy of F1's `Shared/Lemmas/FieldBlocks.lean` and `Exec.lean` helpers (not on the base) and `eMul_eq_halves'`; SumLocal and NextWeights import it rather than keep copies. At the merge: replace by F1's modules.

@@ -41,18 +41,18 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Transcript.Transcript.NextScalars` | T | 3 | 195 | 5 | alloc | `NextScalarsC` (`Shared/Contracts/Transcript`) | fuzzed |  |  |  |
 | `Verifier.Transcript.Sumcheck` | T | 4 | 542 | 6 | alloc | `SumcheckC` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Verifier.RingSwitch.RingSwitch` | T | 5 | 2481 | 8 | alloc |  | todo |  |  |  |
-| `Verifier.Field.Clmul` | F | 1 | 273 | 0 | none | `ClmulC` (`Shared/Contracts/Field`) | closed | `Field.Clmul.total_image` | env (class mask in `env.data`) | `6ef454231` |
-| `Verifier.Field.E.AsMul.Mul` | F | 1 | 75 | 0 | none | `EMulC` (`Shared/Contracts/Field`) | closed | `Field.EMul.total_image` | env | `6ef454231` |
-| `Verifier.Field.E.Pow` | F | 1 | 227 | 2 | none | `EPowC` (`Shared/Contracts/Field`) | closed | `Field.EPow.total_image` | env (two `env.data` words) | `99bfa3e09` |
-| `Verifier.Multilinear.IndexMle` | F | 1 | 204 | 1 | none | `IndexMleC` (`Shared/Contracts/Multilinear`) | closed | `Multilinear.IndexMle.total_image` | env | `8bcdffeba` |
-| `Verifier.Multilinear.PolyEval` | F | 1 | 101 | 1 | none | `PolyEvalC` (`Shared/Contracts/Multilinear`) | closed | `Multilinear.PolyEval.total_image` | env | `0fce2b8c8` |
-| `Verifier.Multilinear.Dot` | F | 1 | 114 | 1 | none | `DotC` (`Shared/Contracts/Multilinear`), Fail `dotRust = none` | image | `Multilinear.Dot.total_image` | env, `AbortsH` (`assert_failed`) | `472eb914e` |
-| `Verifier.Multilinear.EqEval` | F | 1 | 110 | 1 | none | `EqEvalC` (`Shared/Contracts/Multilinear`), Fail `eqEvalRust = none` | image | `Multilinear.EqEval.total_image` | env, `AbortsH` (`assert_failed`) | `472eb914e` |
-| `Verifier.Multilinear.MultilinearEvalK` | F | 2 | 492 | 0 | none |  | todo |  |  |  |
-| `Verifier.Field.K.Inv` | F | 2 | 948 | 3 | none | `KInvC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Multilinear.Scaler.New` | F | 2 | 293 | 3 | alloc |  | todo |  |  |  |
-| `Verifier.Field.Scaled.Mul` | F | 2 | 290 | 0 | none |  | todo |  |  |  |
-| `Verifier.Field.E.SumChainIntoIterEIntoIterE` | F | 2 | 77 | 2 | consume | `ESumChainC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Field.Clmul` | F | 1 | 273 | 0 | none | `ClmulC` (`Shared/Contracts/Field`) | closed | `Field.Clmul.total_image` | env (class mask in `env.data`) | `b9be43ce5` |
+| `Verifier.Field.E.AsMul.Mul` | F | 1 | 75 | 0 | none | `EMulC` (`Shared/Contracts/Field`) | closed | `Field.EMul.total_image` | env | `b9be43ce5` |
+| `Verifier.Field.E.Pow` | F | 1 | 227 | 2 | none | `EPowC` (`Shared/Contracts/Field`) | closed | `Field.EPow.total_image` | env (two `env.data` words) | `b9be43ce5` |
+| `Verifier.Multilinear.IndexMle` | F | 1 | 204 | 1 | none | `IndexMleC` (`Shared/Contracts/Multilinear`) | closed | `Multilinear.IndexMle.total_image` | env | `b9be43ce5` |
+| `Verifier.Multilinear.PolyEval` | F | 1 | 101 | 1 | none | `PolyEvalC` (`Shared/Contracts/Multilinear`) | closed | `Multilinear.PolyEval.total_image` | env | `b9be43ce5` |
+| `Verifier.Multilinear.Dot` | F | 1 | 114 | 1 | none | `DotC` (`Shared/Contracts/Multilinear`), Fail `dotRust = none` | closed | `Multilinear.Dot.total_image` | env | `5c46d990e` |
+| `Verifier.Multilinear.EqEval` | F | 1 | 110 | 1 | none | `EqEvalC` (`Shared/Contracts/Multilinear`), Fail `eqEvalRust = none` | closed | `Multilinear.EqEval.total_image` | env | `5c46d990e` |
+| `Verifier.Multilinear.MultilinearEvalK` | F | 2 | 492 | 0 | none | `MultilinearEvalKC` (`Multilinear/MultilinearEvalK/Defs`) | closed | `Multilinear.MultilinearEvalK.total_image` | env | `41e3b5c64` |
+| `Verifier.Field.K.Inv` | F | 2 | 948 | 3 | none | `KInvC` (`Shared/Contracts/Field`) | closed | `Field.KInv.total_image` | env | `dab9922a5` |
+| `Verifier.Multilinear.Scaler.New` | F | 2 | 293 | 3 | alloc | `ScalerNewC` (`Multilinear/ScalerNew/Defs`) | closed | `Multilinear.ScalerNew.total_image` | env | `5c46d990e` |
+| `Verifier.Field.Scaled.Mul` | F | 2 | 290 | 0 | none | `ScaledMulC` (`Field/ScaledMul/Defs`) | closed | `Field.ScaledMul.total_image` | env | `41e3b5c64` |
+| `Verifier.Field.E.SumChainIntoIterEIntoIterE` | F | 2 | 77 | 2 | consume | `ESumChainC` (`Shared/Contracts/Field`) | closed | `Field.ESumChain.total_image` | env | `9c9a48105` |
 | `Verifier.Multilinear.StackOffsets` | F | 3 | 137 | 6 | alloc | `StackOffsetsC` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Core.Ptr.DropGlueVecTStackWeightEE` | F | 3 | 102 | 7 | consume |  | todo |  |  |  |
 | `Verifier.Multilinear.Placement.EqAbove` | F | 3 | 102 | 1 | scoped | `EqAboveC` (planned, `waves.md` 2.3) | todo |  |  |  |
@@ -91,15 +91,15 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Bus.TableSumcheck` | B | 3 | 1573 | 24 | alloc |  | todo |  |  |  |
 | `Verifier.Bus.VerifyBusBalance` | B | 4 | 3601 | 38 | alloc |  | todo |  |  |  |
 | `Verifier.Keccak.KeccakShape.Segments` | K | 1 | 32 | 0 | none | `SegmentsC` (`Keccak/Segments`) | closed | `Keccak.Segments.total_image` | env | `c0b9373fb` |
-| `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter` | K | 1 | 181 | 2 | alloc | `NextWeightsC` (`Keccak/NextWeights/Defs`) | image | `Keccak.NextWeights.total_image` | `ClmulC`, env (`hae`) | `3b006afc0` |
-| `Core.Array.TryFromFnNeverShortCircuHc949fc7d` | K | 1 | 228 | 1 | none | `LaneWeightsC` (`Keccak/LaneWeights/Defs`) | image | `Keccak.LaneWeights.total_image` | `ClmulC`, `MemcpyGH`, env (`DivFiveData`) | `9af90d3be` |
+| `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter` | K | 1 | 181 | 2 | alloc | `NextWeightsC` (`Keccak/NextWeights/Defs`) | closed | `Keccak.NextWeights.total_image` | env (`hae`, `ClassMaskData`) | `3b006afc0` |
+| `Core.Array.TryFromFnNeverShortCircuHc949fc7d` | K | 1 | 228 | 1 | none | `LaneWeightsC` (`Keccak/LaneWeights/Defs`) | closed | `Keccak.LaneWeights.total_image` | env (`ClassMaskData`, `DivFiveData`) | `9af90d3be` |
 | `Core.Iter.Adapters.Zip.ZipChunksEIterE.AsZipImplChunksEIterE.New` | K | 1 | 28 | 0 | none | `ZipNewC` (`Keccak/ZipNew`) | closed | `Keccak.ZipNew.total_image` | env | `c0b9373fb` |
 | `Core.Ptr.DropGlueClaim` | K | 1 | 45 | 0 | consume | `ClaimDropC`, `ClaimDropT` (`Drop/DropGlueClaimDefs`) | closed | `Drop.Claim.contract_image` | env | `7cbcc1414` |
 | `Core.Ptr.DropGlueVecTVecEVecEE` | K | 1 | 68 | 2 | consume | `VecPairsDropC`, `VecPairsDropT` (`Drop/DropGlueVecPairsDefs`) | closed | `Drop.VecPairs.contract_image` | env | `7cbcc1414` |
-| `Verifier.Keccak.LinearTransposeE` | K | 1 | 203 | 5 | alloc | `LinearTransposeC` (`Keccak/LinearTranspose/Defs`; `Fail`: `Model.linearTransposeRust ws = none`) | image | `Keccak.LinearTranspose.total_image` | `MemsetGH`, `AbortsH` (`assert_failed`), env (`hae`, `LtData`) | `68a62e5a4` |
-| `Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3` | K | 1 | 136 | 2 | none | `SumLocalC` (`Keccak/SumLocal/Defs`; `Fail`: `Model.atLocalRust ws zs ls = none`) | image | `Keccak.SumLocal.total_image` | `DotC`, `ClmulC` | `4b2370c29` |
-| `Verifier.Keccak.Open` | K | 2 | 1900 | 5 | alloc |  | todo |  |  |  |
-| `Verifier.Keccak.VerifyLayer` | K | 2 | 1850 | 14 | alloc |  | todo |  |  |  |
+| `Verifier.Keccak.LinearTransposeE` | K | 1 | 203 | 5 | alloc | `LinearTransposeC` (`Keccak/LinearTranspose/Defs`; `Fail`: `Model.linearTransposeRust ws = none`) | closed | `Keccak.LinearTranspose.total_image` | env (`hae`, `LtData`) | `68a62e5a4` |
+| `Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3` | K | 1 | 136 | 2 | none | `SumLocalC` (`Keccak/SumLocal/Defs`; `Fail`: `Model.atLocalRust ws zs ls = none`) | closed | `Keccak.SumLocal.total_image` | env (`ClassMaskData`) | `4b2370c29` |
+| `Verifier.Keccak.Open` | K | 2 | 1900 | 5 | alloc | `OpenC` (`Keccak/Open/Defs`; `Fail`: `openFail`) | image | `Keccak.Open.total_image` | `TrKeepT` (T's announced lemma), `SumcheckC`, `EqKernelC`, env (`ClassMaskData`) || `f0825084c` |
+| `Verifier.Keccak.VerifyLayer` | K | 2 | 1850 | 14 | alloc | `VerifyLayerC` (`Keccak/VerifyLayer/Defs`; `Fail`: `vlFail`) | image | `Keccak.VerifyLayer.total_image` | `TrKeepT`, `TrSpongeT` (T's announced lemmas), `NextScalarsC`, `GrindCheckC`, `SumcheckC`, `EqKernelC`, env (`VlData`, `ClassMaskData`, `LtData`, `KeccakFData`, `stackLimit % 8 = 0`) || `ed4930990` |
 | `Verifier.Keccak.VerifyKeccak` | K | 3 | 1245 | 17 | alloc |  | todo |  |  |  |
 | `Verifier.Layout.Col` | L | 1 | 68 | 0 | alloc |  | todo |  |  |  |
 | `Verifier.Layout.Prod` | L | 1 | 78 | 0 | alloc |  | todo |  |  |  |

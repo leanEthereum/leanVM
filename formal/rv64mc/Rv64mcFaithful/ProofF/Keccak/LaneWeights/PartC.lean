@@ -14,6 +14,7 @@ import Rv64mcFaithful.ProofF.Keccak.LaneWeights.PartA
 import Rv64mcFaithful.ProofF.BytecodeNew.Members.RunOrder
 
 namespace Rv64mc.ProofF.Keccak.LaneWeights
+open Rv64mc.ProofF.Shared (eMul_eq_halves')
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Field LeanVM.Parameters
 open Rv64mc.GenF.Core.Array.TryFromFnNeverShortCircuHc949fc7d (Link tmpl)

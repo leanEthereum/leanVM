@@ -26,6 +26,7 @@ namespace Rv64mc.ProofF.Drop.VecVecForm
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.ProofF.Alloc.Hyps Rv64mc.ProofF.Alloc.Deallocate
 open Rv64mc.GenF.Core.Ptr.DropGlueVecVecForm (Link tmpl)
+open Rv64mc.ProofF.Shared (allocA Wr HS hs_read hs_post hs_block freePre_intro free_contract le_alignSize)
 
 /-- A load or store of a word in the drop's frame, below the stack top: in a window. -/
 macro "dg_stk " h:term : tactic => `(tactic|
