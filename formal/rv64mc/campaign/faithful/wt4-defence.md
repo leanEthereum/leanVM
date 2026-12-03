@@ -93,14 +93,14 @@ Five contracts T3 owns and no earlier wave froze (`status.md` had them `todo`): 
 
 ## Round 1 review of the cuts: fixes (`review-wt4-ringswitch.md`; brief `campaign/briefs/brief-rs-cuts-r2.md`)
 
-Uncommitted in the tree for the lead. `RingSwitchC` unchanged; the only cut changed is `Co`'s top (M1, by the lead); rule 17's liveness pass found no other cut to change.
+Committed in `2289dd3ba6` (round 2 accepted it, `review-wt4-ringswitch.md`). `RingSwitchC` unchanged; the only cut changed is `Co`'s top (M1, by the lead); rule 17's liveness pass found no other cut to change.
 
 ### M1. `Co`'s top at `ringSwitchP 0`
 
 **What.** By the lead: `RingSwitch2/Cuts.lean`'s `Co` takes `Hp X M (pw :: kb :: cb :: X.live) (ringSwitchP 0)` (the three buffers; the images not yet allocated, so part K charges them against `Im`'s `ringSwitchP |s|`), its docstring says why; `contracts/t3rs.py`'s `co` checks `rs_p(0)`. New mutation `rs-co-top` (`Co`'s top at `ringSwitchP 0 - 32`, more than `minSize` low), listed in `t3rs.py`'s header.
 
 **Evidence.**
-* `lake build Rv64mcFaithful.ProofF.RingSwitch2.Cuts` (lean-slot, `LEAN_SLOTS=12 LEAN_SLOT_MIN_FREE=40 LEAN_SLOT_NOSCOPE=1`): `Build completed successfully (4469 jobs).`, rc 0, no warning from the module.
+* `lake build Rv64mcFaithful.ProofF.RingSwitch2.Cuts` (lean-slot, `LEAN_SLOTS=12 LEAN_SLOT_MIN_FREE=40 LEAN_SLOT_NOSCOPE=1`): `Build completed successfully (4469 jobs).`, rc 0, no warning from the module (4479 jobs after the `Defs.lean` change, rc 0).
 * `capture.py --mode contracts --contracts rs --cut rs-grind --cut rs-coef --cut rs-mul --cut rs-mulend --cut rs-sq --cut rs-coefdone --flips 1 --seed 961 --jobs 6` on the 36 words files (`run_capture_t3rs_co_961.log`): `summary: contracts rs, 72 runs, 12 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors, 0 cut failures, ...`, rc 0; held 12 `rs-grind`, 96 `rs-coef`, 768 `rs-mul`, 768 `rs-mulend`, 6144 `rs-sq`, 12 `rs-coefdone`.
 * Negative control on capture, `--mutate rs-co-top`: not reachable on the fixtures. On all 36 words files (`--cut rs-coef --cut rs-coefdone --mutate rs-co-top --seed 963 --jobs 2`, `run_capture_t3rs_mut_co_top_963.log`): `summary: contracts rs, 36 runs, 12 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors, 0 cut failures, ...`, rc 0 (`rs-coef` held 8 a call): at every captured call the three buffers fit in holes below the entry's top, so the top never comes within 32 bytes of `τ + ringSwitchP 0`. The unit driver, whose heap is free above the entry's blocks, catches it (next point).
 * Negative control in the unit driver, `wt3_ringswitch.py ... cuts 40 972 rs-co-top` (`run_wt3rs_cuts_mut_co_top_972.log`): 66 failures, all `cut rs-coef: Hp: the top above tau + 1376`, in every `Ok` case (empty, short and 64-element `s`).

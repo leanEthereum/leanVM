@@ -102,7 +102,7 @@
     `a4` to `a7`; at the sample labels `a1` to `a7`; at 412 `a4` to `a7`; at 1343
     `a4` to `a7`; at 2321 `a3` to `a6`; at 2339 `a3` to `a7`; at 2420 `a4` to `a7`. The callees read at most
     `a0 .. a3`: `grind_check` 2, `duplex` 1, `memcpy` 3, `frobenius_8` 3, `clmul` 2, `poly_eval` 4,
-    `allocate_first_fit` 4, `deallocate` 4, `halt` 1, and `do_reserve_and_handle` 4 (set at 1331 to 1335; at 412 the
+    `allocate_first_fit` 4, `deallocate` 4, `halt` 0, and `do_reserve_and_handle` 4 (set at 1331 to 1335; at 412 the
     tool's `a4` comes from its branch, which `CoefAt`'s `p < 8` excludes).
   * `0x210 .. 0x220`: `allocate_first_fit`'s result (its `sret`, the escaped address `0x210`), written by it before
     its loads at 44, 48, 49; 313, 320, 321; 335, 374, 375; 1369, 1375, 1376 (calls at 43, 312, 334, 1368).
