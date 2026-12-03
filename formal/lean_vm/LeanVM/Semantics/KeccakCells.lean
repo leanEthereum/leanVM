@@ -12,7 +12,7 @@ public import Statement.LeanIsa
 public import LeanVM.Facts.IsaWith
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-import LeanVM.KernelEq
+import LeanVM.Guest.KernelRfl
 
 /-!
 # The cells of `KECCAK`
@@ -69,7 +69,7 @@ theorem stateLanes_laneState (L : Fin 25 → K) : stateLanes (laneState L) = L :
 theorem stateOfCells_laneCells (L : Fin 25 → K) (odd : Bool) (free : K) :
     stateOfCells (laneCells L odd free) odd = laneState L := by
   -- both sides reduce to the same vector of lanes
-  cases odd <;> kernel_eq
+  cases odd <;> kernel_rfl
 
 /-- **The cells `KECCAK` writes** are the cells of the state's lanes, the free limb zero. -/
 theorem cellsOfState_eq_laneCells (S : KeccakState) (odd : Bool) :
@@ -101,7 +101,7 @@ theorem laneCells_stateOfCells (cells : Fin 13 → E) (odd : Bool) :
   apply E.ext
   intro i
   -- each limb of each cell reduces to the limb it was read from
-  cases odd <;> fin_cases c <;> fin_cases i <;> kernel_eq
+  cases odd <;> fin_cases c <;> fin_cases i <;> kernel_rfl
 
 /-- **The deployed check implies the reduction-blind one**: the cells Keccak-f writes have their
 free limb zero. -/
