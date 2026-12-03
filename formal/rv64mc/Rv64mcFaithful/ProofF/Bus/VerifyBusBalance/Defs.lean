@@ -47,7 +47,7 @@
   **`Post`.** No panic; where `verifyBusBalanceRust l bc` gives `(r, t')`, `Ok` with the `BusResult` of `r` at the
   slot (`BusResultAtH`) owning new blocks, the claims' capacity `4` (`walk` grows that vector; review M4), the live
   set those blocks and the entry's, the transcript `t'` at the same address with the same proof; where it is `none`,
-  `Err` (the niche word) and the live set as it was.
+  `Err` (the niche word, its payload a `VerifierError` variant, `ErrWordOk`) and the live set as it was.
 
   ## Main definitions
 
@@ -62,6 +62,7 @@ import Rv64mcFaithful.ProofF.Bus.FromElemForms.Defs
 import Rv64mcFaithful.ProofF.Bytecode.Evaluate.Defs
 import Rv64mcFaithful.ProofF.Layout.FormEval.Defs
 import Rv64mcFaithful.ProofF.Shared.Repr.Bus
+import Rv64mcFaithful.ProofF.Shared.Repr.Result
 import Rv64mc.Model.Bus
 
 namespace Rv64mc.ProofF.Bus.VerifyBusBalance
@@ -298,7 +299,8 @@ def VerifyBusBalancePost (env : EnvH) (l : Model.LayoutRust) (bc : Model.Bytecod
         proofAddr m' (regs .x12) = proofAddr m (regs .x12)
     | none => live'.Perm live ∧
         m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultBusResult.tagOffset) =
-          BitVec.ofNat 64 GenF.Layouts.ResultBusResult.Err.tag
+          BitVec.ofNat 64 GenF.Layouts.ResultBusResult.Err.tag ∧
+        ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultBusResult.Err.f0)
 
 /-- **What it writes besides its stack and the heap's free bytes**: the slot and the transcript. -/
 def VerifyBusBalanceOut (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=

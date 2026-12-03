@@ -641,7 +641,7 @@ class EvaluateC(Contract):
         if kind == 'panic':
             return 'returned where it panics'
         if kind == 'err':
-            return None if c.emu.peek(a0) == 1 and c.emu.peek(a0 + 8) != (1 << 64) - 1 else 'Err differs'
+            return None if c.emu.peek(a0) == 1 and c.emu.peek(a0 + 8) < 31 else 'Err differs'
         return None if c.emu.peek(a0) == 0 and tuple(words(c, a0 + 8, 2)) == v else 'value differs'
 
     def out(self, c, a):
@@ -738,7 +738,7 @@ class TableSumcheckC(Contract):
         if c.emu.peek(a['tr'] + 0x148) != proof:
             return 'proof moved'
         if c.emu.peek(c.regs[10]) == (1 << 64) - 1:
-            return None
+            return None if c.emu.peek(c.regs[10] + 8) < 31 else 'Err payload %d' % c.emu.peek(c.regs[10] + 8)
         cap, ptr, ln, rows = self.rows(c)
         want = min(len(ops), len(hs)) + (1 if 'b2-ts-rows' in MUT else 0)
         if ln != want or cap < ln:

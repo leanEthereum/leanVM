@@ -6,7 +6,8 @@
 #
 # `MUT` (deliberate mutations, one per predicate family): `vbb-post-off` (the contract's post compares the totals
 # against a perturbed Model), `vbb-stop-loose` (the stop asks no Model panic; caught by `fuzz_b2_cuts.py`'s `ground`
-# state), `vbb-pre-tight` (the `Pre` twin asks the layout at an address no call passes), and `cut-<family>` (that
+# state), `vbb-pre-tight` (the `Pre` twin asks the layout at an address no call passes), `vbb-errword` (the `Err`
+# arm asks a payload past `VerifierError`'s variants), and `cut-<family>` (that
 # family's twin expects a perturbed Model value or slot; `CUT_MUTATIONS` lists them).
 import collections
 from llff import align_size
@@ -18,6 +19,7 @@ from contracts.bus_b2 import caps, eq_kernel_p, alloc_p
 MOD = 'Verifier.Bus.VerifyBusBalance'
 ENTRY = 0x80019220
 ERR = (1 << 64) - 1
+ERR_VARIANTS = 31  # `ErrWordOk`'s bound, `Shared/Repr/Result.lean`
 M64 = (1 << 64) - 1
 
 
@@ -352,7 +354,10 @@ class VerifyBusBalanceC(Contract):
         want = model_value(s)
         e = c.emu
         if want is None:
-            return None if e.peek(s.res) == ERR else 'Ok where the Model fails (%s)' % s.R.fail[1]
+            if e.peek(s.res) != ERR:
+                return 'Ok where the Model fails (%s)' % s.R.fail[1]
+            ok = e.peek(s.res + 8) < ERR_VARIANTS
+            return None if ok != ('vbb-errword' in MUT) else 'Err payload %d' % e.peek(s.res + 8)
         if e.peek(s.res) == ERR:
             return 'Err where the Model succeeds'
         got, bs = RD.bus_result(e, s.res)
@@ -933,6 +938,11 @@ def err_common(cap, s):
     return fr_fields(cap, s) + [('model', model), ('alloc', x[26] == ALLOC)] + lay, bl
 
 
+def err_word(w):
+    """`ErrWordOk`'s bound on a payload's discriminant `w` (`cut-errword` asks the opposite)."""
+    return (w < ERR_VARIANTS) != cut_mut('errword')
+
+
 def err_gate(cap, name):
     s = ctx(cap)
     if not s.ok_read or s.R.fail is None:
@@ -941,13 +951,15 @@ def err_gate(cap, name):
 
 
 def cut_err_out(cap):
-    """`ErrOut` (label 186): an `Err` before the weights (the bus grind's); the tag word in `x11`; the layouts left."""
+    """`ErrOut` (label 186): an `Err` before the weights (the bus grind's); the tag word in `x11`, the payload's
+    discriminant in `x10` (`ErrWordOk`'s bound); the layouts left."""
     s, r = err_gate(cap, 'ErrOut')
     if r:
         return r
     f, bl = err_common(cap, s)
     return check('ErrOut', s, f + [('res', cap.x[25] == s.res),
-                                   ('tag', cap.x[11] == ERR ^ (1 if cut_mut('err') else 0))] +
+                                   ('tag', cap.x[11] == ERR ^ (1 if cut_mut('err') else 0)),
+                                   ('word', err_word(cap.x[10]))] +
                  heap_fields(cap, s, bl, s.P))
 
 
@@ -958,7 +970,8 @@ def cut_err_g(cap):
     if r:
         return r
     f, bl = err_common(cap, s)
-    return check('ErrG', s, f + [('res', cap.x[25] == s.res), ('alloc8', cap.peek(s.sp + 0x150) == ALLOC + 8)] +
+    return check('ErrG', s, f + [('res', cap.x[25] == s.res), ('word', err_word(cap.x[16])),
+                                 ('alloc8', cap.peek(s.sp + 0x150) == ALLOC + 8)] +
                  weights_fields(cap, s) + heap_fields(cap, s, bl + weights_buf(cap, s), s.P))
 
 
@@ -969,7 +982,8 @@ def cut_err_g2(cap):
     if r:
         return r
     f, bl = err_common(cap, s)
-    return check('ErrG2', s, f + [('written', cap.peek(s.res) == ERR), ('a0', cap.x[10] == ALLOC + 8)] +
+    return check('ErrG2', s, f + [('written', cap.peek(s.res) == ERR), ('word', err_word(cap.peek(s.res + 8))),
+                                  ('a0', cap.x[10] == ALLOC + 8)] +
                  weights_fields(cap, s) + heap_fields(cap, s, bl + weights_buf(cap, s), s.P))
 
 
@@ -999,7 +1013,7 @@ def layer_err_rest(cap, s, L):
             at2603())
 
 
-STREAM_EXHAUSTED = 2   # `VerifierError::StreamExhausted`'s tag, `NextScalarsC'`'s `Err` word 1
+STREAM_EXHAUSTED = 2   # `VerifierError::StreamExhausted`'s tag, `NextScalarsC`'s `Err` word 1
 
 
 def cut_err_l(L):
@@ -1018,8 +1032,9 @@ def cut_err_l(L):
         x14 = L not in (2603, 2482) or cap.x[14] == cap.peek(s.sp + 0xe0)
         code = STREAM_EXHAUSTED + cut_mut('stream')
         stream = L != 2482 or cap.x[19] == code
+        word = (L != 2355 or err_word(cap.x[16])) and (L != 2603 or err_word(cap.peek(s.sp + 0x148)))
         return check('ErrL', s, f + [('res', cap.x[25] == s.res), ('alloc8', cap.peek(s.sp + 0x150) == ALLOC + 8),
-                                     ('x14', x14), ('stream', stream)] + weights_fields(cap, s) +
+                                     ('x14', x14), ('stream', stream), ('word', word)] + weights_fields(cap, s) +
                      heap_fields(cap, s, bl + weights_buf(cap, s) + rest, s.P))
     return cut
 
@@ -1867,7 +1882,7 @@ CUT_MUTATIONS = ['cut-grd', 'cut-wts', 'cut-gkr0', 'cut-ginv', 'cut-gkrout', 'cu
                  'cut-forms', 'cut-sinv', 'cut-sel', 'cut-sh', 'cut-binv', 'cut-as', 'cut-pw', 'cut-ev', 'cut-bout',
                  'cut-sout', 'cut-ok', 'cut-saved', 'cut-err', 'cut-errl', 'cut-smp', 'cut-lsc', 'cut-ch', 'cut-chk',
                  'cut-prod', 'cut-prods', 'cut-ys', 'cut-vals', 'cut-cursor', 'cut-stream', 'cut-asf', 'cut-evw',
-                 'cut-iter', 'cut-layouts']
+                 'cut-iter', 'cut-layouts', 'cut-errword']
 CUTS = {'vbb-grd': (MOD, lab(71), cut_grd), 'vbb-wts': (MOD, lab(534), cut_wts),
         'vbb-smp-a': (MOD, lab(269), cut_smp(269)), 'vbb-smp-b': (MOD, lab(380), cut_smp(380)),
         'vbb-smp-c': (MOD, lab(476), cut_smp(476)), 'vbb-smp-1': (MOD, lab(284), cut_smp(284)),

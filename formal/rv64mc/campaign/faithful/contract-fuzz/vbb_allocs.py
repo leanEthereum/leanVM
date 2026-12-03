@@ -52,10 +52,10 @@ LAYER_CUTS = {766: 2, 851: 3, 937: 6, 1013: 7, 1778: 7, 1843: 8, 1946: 12, 686: 
 # The `Err` exits and the out-of-scope tail: a path stops there.
 EXITS = {2095, 2355, 2461, 2482, 2540, 2551, 2603, 2071}
 # Each excluded edge with the contract conjuncts that exclude it (contract, post or pre field, conjunct).
-NS = ("`NextScalarsC'` post, `some` arm: `m'.getMem (regs .x10 + Vec.cap) = collectCap n` (word 0, `Vec.cap = 0`, "
+NS = ("`NextScalarsC` post, `some` arm: `m'.getMem (regs .x10 + Vec.cap) = collectCap n` (word 0, `Vec.cap = 0`, "
       "at most 4); `none` arm: `ResultVecEAt m' (regs .x10) none []` (word 0 `ResultVecE.Err.tag = 2^64 - 1`): "
       "never `2^64 - 2`")
-NSE = ("`NextScalarsC'` post, `none` arm: "
+NSE = ("`NextScalarsC` post, `none` arm: "
        "`m'.getMem (regs .x10 + ResultVecE.Err.f0) = VerifierError.StreamExhausted.tag` (word 1 is `2`, not "
        "`2^64 - 1`; review R3-3)")
 ML = ("`MlCall.mle_len`: `mle.length = 2 ^ pt.length`, with F4's `MultilinearEvalEC` (not on this branch), whose "

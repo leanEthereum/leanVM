@@ -9,7 +9,7 @@
   `target`'s limbs (words 1, 2) and the transcript's address (word 3). It allocates `vec![None; n]` (`n` the largest
   height), runs `sumcheck` (T's `SumcheckC`), reverses the challenges into a new buffer, builds the tables'
   weights (`16` bytes a table), then the rows (`Vec::with_capacity(tables.len())`; per table a copy of the point's
-  prefix and `next_scalars(width)`, T's `NextScalarsC'`); where `checked`, the terminal over `Table::constraints`,
+  prefix and `next_scalars(width)`, T's `NextScalarsC`); where `checked`, the terminal over `Table::constraints`,
   `Form::evaluate` (B1's `ConstraintsC`, `FormEvalC`) and `dot` (F's `DotC`). An `Err` of a callee, or a terminal
   differing from the claim, frees everything and returns `Err`.
 
@@ -25,7 +25,7 @@
   `vec![None; n]`'s `capacity_overflow`.
 
   **`Pre`.** Nothing owned. The transcript `t` at word 3, owning `bs`, and the slot (24 bytes, written on every
-  exit), as a heap-using transcript method asks (T's `TranscSlotPre`, as `SumcheckC` and `NextScalarsC'` ask it of
+  exit), as a heap-using transcript method asks (T's `TranscSlotPre`, as `SumcheckC` and `NextScalarsC` ask it of
   the same transcript): the transcript and its `Proof` off the free heap, the slot writable, 8-aligned, off the free
   heap and apart from both and from the proof's blocks. Every input slice kept by the call (`KeptH`: each lies
   inside a `Layout` buffer or a caller's vector, blocks in use): the tables' opcode words, the heights
@@ -36,7 +36,8 @@
 
   **`Post`.** No panic; where `tableSumcheckRust` gives `(rows, t')`, `Ok` with a `Vec<(Vec<E>, Vec<E>)>` of `rows`
   (`RowsAtH`) owning new blocks, the live set those blocks and the entry's, the transcript `t'` at the same address
-  with the same proof; where it is `none`, `Err` (the niche word) and the live set as it was.
+  with the same proof; where it is `none`, `Err` (the niche word, its payload a `VerifierError` variant,
+  `ErrWordOk`) and the live set as it was.
 
   ## Main definitions
 
@@ -46,6 +47,7 @@
 
 import Rv64mcFaithful.ProofF.Bus.Pending
 import Rv64mcFaithful.ProofF.Shared.Repr.Bus
+import Rv64mcFaithful.ProofF.Shared.Repr.Result
 import Rv64mc.Model.Bus
 
 namespace Rv64mc.ProofF.Bus.TableSumcheck
@@ -179,7 +181,8 @@ def TableSumcheckPost (env : EnvH) (tables : List Model.TableRust) (heights : Li
         proofAddr m' (trAddr regs m) = proofAddr m (trAddr regs m)
     | none => live'.Perm live ∧
         m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultTableEvaluations.tagOffset) =
-          BitVec.ofNat 64 GenF.Layouts.ResultTableEvaluations.Err.tag
+          BitVec.ofNat 64 GenF.Layouts.ResultTableEvaluations.Err.tag ∧
+        ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultTableEvaluations.Err.f0)
 
 /-- **What it writes besides its stack and the heap's free bytes**: the slot and the transcript. -/
 def TableSumcheckOut (regs : Reg → Word) (m : MachineState) (a : Word) : Prop :=

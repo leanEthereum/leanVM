@@ -28,6 +28,7 @@
 
 import Rv64mcFaithful.ProofF.Bus.Pending
 import Rv64mcFaithful.ProofF.Shared.Repr.Bus
+import Rv64mcFaithful.ProofF.Shared.Repr.Result
 import Rv64mcFaithful.ProofF.BytecodeNew.Cut
 import Rv64mc.Model.Bytecode
 
@@ -64,10 +65,12 @@ def EvaluateFail (bc : Model.BytecodeRust) (pt : List E) : Prop :=
   SizeOk bc pt.length ∧ ∃ blk ∈ bc.blocks.take (2 ^ (pt.length - lowLog pt.length)), ∃ mb ∈ blk, ∃ i ∈ mb.2,
     2 ^ lowLog pt.length ≤ i.toNat
 
-/-- **The postcondition**: no panic; the Model's result at the slot. -/
+/-- **The postcondition**: no panic; the Model's result at the slot, an `Err`'s payload a `VerifierError`
+variant (`ErrWordOk`). -/
 def EvaluatePost (bc : Model.BytecodeRust) (pt : List E) (_live : List Hole) (_τ : Nat) (regs : Reg → Word)
     (_m : MachineState) (_r' : Reg → Word) (m' : MachineState) : Prop :=
-  ¬ EvaluateFail bc pt ∧ Spec.Transcript.ResultEAt m' (regs .x10) (Model.evaluateRust bc pt)
+  ¬ EvaluateFail bc pt ∧ Spec.Transcript.ResultEAt m' (regs .x10) (Model.evaluateRust bc pt) ∧
+    (Model.evaluateRust bc pt = none → ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultE.Err.f0))
 
 /-- **The exact-stop scoped contract of `Bytecode::evaluate`** (owner B2/B3). -/
 def EvaluateC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=

@@ -1,13 +1,9 @@
 71,186,269,284,380,476,534,619,686,766,851,937,1013,1778,1843,1857,1903,1946,2071,2078,2083,2121,2208,2228,2241,2273,2293,2328,2355,2403,2415,2452,2461,2482,2603,2668,2698,2716,2747,2797,2829,2840,2851,2930,3003,3015,3156,3254,3313,3395,3448 x1 the return address is stored at entry (`Saved`); a call writes it before any read
-186 x10 the `Err` payload, stored at `res + 8` or `res + 16` (`VerifyBusBalancePost` states only the tag), at 187
-2078 x15 the `Err` payload, stored at `res + 8` or `res + 16` (`VerifyBusBalancePost` states only the tag), at 2081
-2078 x16 the `Err` payload, stored at `res + 8` or `res + 16` (`VerifyBusBalancePost` states only the tag), at 2080
-2355 x16 the `Err` payload, stored at `res + 8` or `res + 16` (`VerifyBusBalancePost` states only the tag) (through `x9` from 2622)
-2355 0x88 the `Err` payload, stored at `res + 8` or `res + 16` (`VerifyBusBalancePost` states only the tag) (loaded at 2661)
-2461 0x158 the layer, `GkrLayer`'s field: the `Err` payload, stored at `res + 8` or `res + 16` (`VerifyBusBalancePost` states only the tag) (through `x9`, `sp + 0x88`)
-2482 x9 the `Err` payload, stored at `res + 8` or `res + 16` (`VerifyBusBalancePost` states only the tag) (through `sp + 0x88`)
-2603 x9 the `Err` payload, stored at `res + 8` or `res + 16` (`VerifyBusBalancePost` states only the tag) (through `sp + 0x88`)
-2603 0x148 the error word (`StreamExhausted` or `GkrLayer`'s): the `Err` payload, stored at `res + 8` or `res + 16` (`VerifyBusBalancePost` states only the tag) (at 2616, 2619)
+2078 x15 the `Err` payload's field, stored at `res + 16` (`VerifyBusBalancePost` states the tag and the discriminant's bound at `res + 8`, `ErrWordOk`, not the field), at 2081
+2355 0x88 the `Err` payload's field, stored at `res + 16` (`VerifyBusBalancePost` states the tag and the discriminant's bound at `res + 8`, `ErrWordOk`, not the field) (loaded at 2661)
+2461 0x158 the layer, `GkrLayer`'s field: the `Err` payload's field, stored at `res + 16` (`VerifyBusBalancePost` states the tag and the discriminant's bound at `res + 8`, `ErrWordOk`, not the field) (through `x9`, `sp + 0x88`)
+2482 x9 the `Err` payload's field, stored at `res + 16` (`VerifyBusBalancePost` states the tag and the discriminant's bound at `res + 8`, `ErrWordOk`, not the field) (through `sp + 0x88`)
+2603 x9 the `Err` payload's field, stored at `res + 16` (`VerifyBusBalancePost` states the tag and the discriminant's bound at `res + 8`, `ErrWordOk`, not the field) (through `sp + 0x88`)
 1857 0x40,0x48,0x50,0x58,0x60,0x70,0x80,0x88,0x90,0x98,0xa8,0xb0,0xb8,0xc0,0xc8,0xd8,0xe0,0x148,0x158,0x168,0x170,0x178,0x1d0,0x1d8,0x1e8,0x1f0,0x1f8 auxiliary call-site cut: no part starts at it or right after it, so no part reads this word from it; the enclosing part proves the call from its boundary cut (`MlCall`: B21 takes the slices from `Ys`)
 1903 x8,0x18,0x40,0x48,0x50,0x58,0x60,0x70,0x80,0x88,0x90,0x98,0xa8,0xb0,0xb8,0xc0,0xc8,0xd8,0xe0,0x148,0x158,0x168,0x170,0x178,0x1d0,0x1d8,0x1e8,0x1f0,0x1f8,0x520,0x528,0x530 auxiliary call-site cut: no part starts at it or right after it, so no part reads this word from it; the enclosing part proves the call from its boundary cut (`MlCall`: B21 takes the slices from `Ys`)
 2228 x8,0x38,0x90,0x98,0xc0,0x140,0x1f0,0x1f8,0x2f0,0x2f8,0x300,0x520,0x528,0x530,0x538 auxiliary call-site cut: no part starts at it or right after it, so no part reads this word from it; the enclosing part proves the call from its boundary cut (`MlCall`: B21 takes the slices from `Ys`)

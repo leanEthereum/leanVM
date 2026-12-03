@@ -861,28 +861,32 @@ structure ErrCommon (bc : Model.BytecodeRust) (bL : List Hole) : Prop where
   alloc : regs .x26 = allocW env
   layouts : LayoutsAt l (spOf R0) m bL
 
-/-- **`ErrOut`, label 186**: an `Err` before the weights (the bus grind's), the tag word in `x11`; the layouts left. -/
+/-- **`ErrOut`, label 186**: an `Err` before the weights (the bus grind's), the tag word in `x11`, the payload's
+discriminant in `x10` a `VerifierError` variant (`ErrWordOk`'s bound); the layouts left. -/
 structure ErrOut (bc : Model.BytecodeRust) (bL : List Hole) : Prop where
   common : ErrCommon env l t live0 R0 m0 regs m bc bL
   res : regs .x25 = R0 .x10
   tag : regs .x11 = BitVec.ofNat 64 GenF.Layouts.ResultBusResult.Err.tag
+  word : (regs .x10).toNat < errVariants
   heap : HeapAt env live0 τ0 live m bL (vbbP l bc)
 
-/-- **`ErrG`, label 2078**: the GKR's `Err`, its payload in `x16`, `x15`; `ALLOC + 8` at `sp + 0x150` (2082 loads it);
-the layouts and the weights left. -/
+/-- **`ErrG`, label 2078**: the GKR's `Err`, its payload in `x16`, `x15` (the discriminant `x16` a `VerifierError`
+variant); `ALLOC + 8` at `sp + 0x150` (2082 loads it); the layouts and the weights left. -/
 structure ErrG (bc : Model.BytecodeRust) (bL wb : List Hole) (w : List E) : Prop where
   common : ErrCommon env l t live0 R0 m0 regs m bc bL
   res : regs .x25 = R0 .x10
+  word : (regs .x16).toNat < errVariants
   alloc8 : m.getMem (spOf R0 + 0x150#64) = allocW env + 8#64
   weights : WeightsAt R0 m w wb
   heap : HeapAt env live0 τ0 live m (bL ++ wb) (vbbP l bc)
 
 /-- **`ErrG2`, label 2083**: an `Err` in the slot (every `Err` after the weights passes here), `x10` the allocator's
-`ALLOC + 8`; the layouts and the weights left. -/
+`ALLOC + 8`, the payload's discriminant written too (`ErrWordOk`); the layouts and the weights left. -/
 structure ErrG2 (bc : Model.BytecodeRust) (bL wb : List Hole) (w : List E) : Prop where
   common : ErrCommon env l t live0 R0 m0 regs m bc bL
   written : m.getMem (R0 .x10 + BitVec.ofNat 64 GenF.Layouts.ResultBusResult.tagOffset) =
     BitVec.ofNat 64 GenF.Layouts.ResultBusResult.Err.tag
+  word : ErrWordOk m (R0 .x10 + BitVec.ofNat 64 GenF.Layouts.ResultBusResult.Err.f0)
   a0 : regs .x10 = allocW env + 8#64
   weights : WeightsAt R0 m w wb
   heap : HeapAt env live0 τ0 live m (bL ++ wb) (vbbP l bc)
@@ -905,15 +909,18 @@ def layerErrRest (lbl : Nat) (regs : Reg → Word) (M : MachineState) (sp : Word
 
 /-- **`ErrL`, labels 2355, 2461, 2482, 2603** (`lbl`): a GKR layer's `Err`; `ALLOC + 8` at `sp + 0x150` (every
 free's `a0`); at 2603 and 2482 the first child's buffer also in `x14` (2609 frees it); at 2482 a later child's
-`next_scalars` error word in `x19`, `StreamExhausted` (`NextScalarsC'`'s `Err` post, review R3-3: the tests at 829
+`next_scalars` error word in `x19`, `StreamExhausted` (`NextScalarsC`'s `Err` post, review R3-3: the tests at 829
 and 921 of that word against `2^64 - 1` take the `Err` exit; 2603 also joins the `GkrLayer` exit, so its error word
-at `sp + 0x148` is either); the layouts, the weights and the layer's blocks (`layerErrRest`) left. -/
+at `sp + 0x148` is either); the discriminant a `VerifierError` variant where it is a word here (`x16` at 2355, the
+sumcheck's; `sp + 0x148` at 2603); the layouts, the weights and the layer's blocks (`layerErrRest`) left. -/
 structure ErrL (bc : Model.BytecodeRust) (lbl : Nat) (bL wb : List Hole) (w : List E) : Prop where
   common : ErrCommon env l t live0 R0 m0 regs m bc bL
   res : regs .x25 = R0 .x10
   alloc8 : m.getMem (spOf R0 + 0x150#64) = allocW env + 8#64
   x14 : lbl = 2603 ∨ lbl = 2482 → regs .x14 = m.getMem (spOf R0 + 0xe0#64)
   stream : lbl = 2482 → regs .x19 = BitVec.ofNat 64 GenF.Layouts.VerifierError.StreamExhausted.tag
+  word : (lbl = 2355 → (regs .x16).toNat < errVariants) ∧
+    (lbl = 2603 → (m.getMem (spOf R0 + 0x148#64)).toNat < errVariants)
   weights : WeightsAt R0 m w wb
   heap : HeapAt env live0 τ0 live m (bL ++ wb ++ layerErrRest lbl regs m (spOf R0)) (vbbP l bc)
 

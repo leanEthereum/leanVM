@@ -32,6 +32,35 @@ Each has a mutation that must be caught: `b1-claims-cap` in capture, and `cap-of
 
 `Claim` and `TryMap` are left unchanged. Their outputs are a claim's point vector and an array of claims. `verify_bus_balance` never grows either one. They are freed by `drop<Vec<ColumnClaim>>`, whose contract reads each buffer's size from memory. So no caller needs their capacities pinned.
 
+### An `Err`'s payload names a `VerifierError` variant (`ErrWordOk`, faithful `514f87070c`)
+
+Policy (coordinator, on W's shared conjunct): every `Result` contract's `Err` arm states that its payload's discriminant, the word at the slot's `Err.f0`, is below `errVariants = 31` (`ErrWordOk`, `Shared/Repr/Result.lean`); an exact code is optional. Wave B2 has three such contracts, and `verify_bus_balance`'s `Err` cuts must carry the word to the exit.
+
+Contracts (each conjunct added to the `Err` arm, nothing removed):
+- `VerifyBusBalancePost`, `none` arm: `ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultBusResult.Err.f0)`.
+- `TableSumcheckPost`, `none` arm: `ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultTableEvaluations.Err.f0)`.
+- `EvaluatePost`: `Model.evaluateRust bc pt = none → ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultE.Err.f0)`, beside `ResultEAt`'s weaker `≠ ResultUnit.Ok.tag`. Its only `Err` is its own size check's `MultilinearSize` store.
+
+Cuts (`VerifyBusBalance/Cut.lean`), one field `word` each, on the word the code later stores at `res + 8` (read off the template; the old `vbb_liveness.dead` entries for these words named the same stores):
+- `ErrOut` (186): `(regs .x10).toNat < errVariants` (stored at 187).
+- `ErrG` (2078): `(regs .x16).toNat < errVariants` (stored at 2080).
+- `ErrG2` (2083): `ErrWordOk m (R0 .x10 + ofNat ResultBusResult.Err.f0)`, already in the slot.
+- `ErrL`: at 2355 `x16` (the sumcheck's word, carried through `x9` from 2622 to 2078); at 2603 the word at `sp + 0x148` (loaded at 2616 or 2619). At 2461 the code writes the constant `GkrLayer` (10) after the cut (2469, 2512) and at 2482 `stream` already pins `x19` to `StreamExhausted`, so neither needs a new field.
+The payload's second word (the variant's field: `x15` at 2078, `sp + 0x88` at 2355, `sp + 0x158` at 2461, `x9` at 2482 and 2603) stays unstated and dead: the post states the discriminant's bound only.
+
+The callees whose words these are (sumcheck, the bus grind, next_scalars, the GKR layer, evaluate, dot) do not all carry `ErrWordOk` yet; the parts that forward one take that callee's bound as a named hypothesis until it does. `NextScalarsC` pins `StreamExhausted` exactly, which implies it.
+
+Twins: `contracts/bus_b2_cuts.py`'s `VerifyBusBalanceC.post` checks word 1 `< 31` on `Err` (mutation `vbb-errword` asks the opposite); each `Err` cut's twin has the field `word` (`err_word`; mutation `cut-errword` asks the opposite); `contracts/bus_b2.py`'s `EvaluateC.post` and `TableSumcheckC.post` check `< 31` on `Err`.
+
+Evidence, from `formal/rv64mc/campaign/faithful/contract-fuzz`:
+- `lake build Rv64mcFaithful.ProofF.Bus.VerifyBusBalance.Cut Rv64mcFaithful.ProofF.Bus.Obligations.Defs Rv64mcFaithful.ProofF.Bus.TableSumcheck.Defs Rv64mcFaithful.ProofF.Bytecode.Evaluate.Defs Rv64mcFaithful.ProofF.Bus.Selectors`: rc 0.
+- `fuzz_b2_cuts.py --jobs 6 fibonacci-rate4.words`: 28 patches, 0 failures (`run_fuzz_b2_cuts_fibonacci.log`); every `Err` cut held (`vbb-err-out` 1, `vbb-err-g` 9, `vbb-err-g2` 18, `vbb-err-l-a` 1, `-b` 2, `-c` 2, `-d` 6).
+- `--mutate cut-errword` on the seven `Err` patches: 15 failures, the field `word` failing at `ErrOut`, `ErrG`, `ErrG2` and `ErrL` at 2355 and 2603 (`run_fuzz_b2_cuts_mutation_cut-errword.log`); `--mutate vbb-errword`: 7 of 7 (`run_fuzz_b2_cuts_mutation_vbb-errword.log`).
+- Liveness (L's `liveness.py`, the same options file) with the four `Err` discriminant entries removed from `vbb_liveness.dead`: `gaps: 0` (`run_liveness_vbb.log`); on a copy of `Cut.lean` without `ErrG.word`: `gaps: 1`, `x16` at 2078 (`run_liveness_vbb_mutation_drop-errg-word.log`).
+- `capture_b2.py --contracts evaluate,table_sumcheck --flips 1 --seed 9741 --jobs 8` over the 36 input files: 72 runs, 46 calls, 0 failures (`run_capture_b2_errword_9741.log`). The inputs reach neither callee's `Err` arm (a decodable bytecode passes `evaluate`'s size check, and every flipped run that reaches `table_sumcheck` returns `Ok` or panics), so these two twins are checked only for not breaking the `Ok` path; their `Err` words are their own constant (`MultilinearSize`) or forwarded callee words, which their proofs carry.
+
+`NextScalarsC'`, `Bus/Pending.lean`'s copy of T's contract, is deleted: faithful now has `NextScalarsC` (`Shared/Contracts/Transcript.lean`, textually identical) at the image (`Transcript.NextScalars.total_image`), so the three exclusions of the allocation check that rested on the copy rest on a proved contract.
+
 ## Proofs at the image
 
 Every image theorem below carries the axiom pin `propext, Classical.choice, Quot.sound` (`#guard_msgs in #print axioms`), and its module built with rc 0 on the commit named. Heartbeats are measured with `set_option Elab.async false in #count_heartbeats in` on a scratch copy; every executor-run declaration is under 1M.

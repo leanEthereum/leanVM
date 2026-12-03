@@ -347,8 +347,8 @@ Round R3: a layer's cuts charge what the layer has used so far, `LHeap`'s `spent
 
 | excluded edge | why | the conjunct |
 | --- | --- | --- |
-| 785, 797, 810, 882 to the next label (the arm testing word 0 against `2^64 - 2`) | word 0 of `next_scalars`' result is never `2^64 - 2` | `NextScalarsC'` (`Bus/Pending.lean`), post, `some` arm: `m'.getMem (regs .x10 + Vec.cap) = collectCap n` (`Vec.cap = 0`, at most 4); `none` arm: `ResultVecEAt m' (regs .x10) none []`, word 0 `ResultVecE.Err.tag = 2^64 - 1` |
-| 829 to 831, 921 to 923 | word 1 on `Err` is not `2^64 - 1` | `NextScalarsC'`, post, `none` arm: `m'.getMem (regs .x10 + ResultVecE.Err.f0) = VerifierError.StreamExhausted.tag` (`2`; review R3-3) |
+| 785, 797, 810, 882 to the next label (the arm testing word 0 against `2^64 - 2`) | word 0 of `next_scalars`' result is never `2^64 - 2` | `NextScalarsC` (`Shared/Contracts/Transcript.lean`), post, `some` arm: `m'.getMem (regs .x10 + Vec.cap) = collectCap n` (`Vec.cap = 0`, at most 4); `none` arm: `ResultVecEAt m' (regs .x10) none []`, word 0 `ResultVecE.Err.tag = 2^64 - 1` |
+| 829 to 831, 921 to 923 | word 1 on `Err` is not `2^64 - 1` | `NextScalarsC`, post, `none` arm: `m'.getMem (regs .x10 + ResultVecE.Err.f0) = VerifierError.StreamExhausted.tag` (`2`; review R3-3) |
 | 1863 to 1864, 1908 to 1932 (to the `Err` exits 2540, 2551) | `multilinear_eval` returns `Ok` | `MlCall.mle_len` (`mle.length = 2 ^ pt.length`), with F4's `MultilinearEvalEC`, whose `Err` arm needs `|evals| ≠ 2^|point|`: owed until F's `MultilinearEvalEC` merges into this branch |
 | 2245 to 2246 (no grow at the first `push`) | the claims' capacity is 2 after `From` | `ClaimsFromPost` (`Bus/ClaimsFrom/Defs.lean`): `ColumnClaimsAtH m' (regs .x10) [c0, c1] (bf :: (b0 ++ b1))` gives the length 2, `m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = 2#64` the capacity (`45392969d4`) |
 | 2274 to 2477 (a second grow) | the capacity is at least 4 after the first | `GrowOneSpecT` (`Alloc/Hyps.lean`): the new capacity `max (2 * hdrCap regs m) 4` |
@@ -431,6 +431,6 @@ The field count is the structure's fields with `Fr`, `GkrSlots`, `LSlots`, `LHea
 - `VbbNoFailObligation`, `VbbPreObligation` (track E, at `walk`'s call);
 - the entries of B15 to B19 inside the product at 1013 (no cut: composed with `Prod j k`'s part or given register predicates by the proof);
 - `0 < busDepth l` is `VbbPreObligation`'s (not proved from `LayoutBounds`: the depth needs `stackOffsetsRust` under a sum bound);
-- `NextScalarsC'` (`Bus/Pending.lean`) re-pointed at T's `NextScalarsC` when faithful has `853e04f953`;
-- `MultilinearEvalEC` (F4) for the excluded edges 1863 and 1908, owed until it merges; `NextScalarsC'` stays a `Pending` hypothesis, as do the three exclusions resting on it;
+- `NextScalarsC'` (`Bus/Pending.lean`) re-pointed at T's `NextScalarsC`: done at the merge of faithful `514f87070c`, the copy deleted;
+- `MultilinearEvalEC` (F4) for the excluded edges 1863 and 1908, owed until it merges; `NextScalarsC` is at the image (`Transcript.NextScalars.total_image`), so the three exclusions resting on it rest on a proved contract;
 - `Prod` and `Prods` keep their slots in `memSlots` (a definition, not a structure): the name check (`cmp.py`) compares them at the structure's level only, so their slots are checked by count (the Lean field count equals the twin's check count), not name by name.
