@@ -391,22 +391,25 @@ fn x8(src: &mut Source, ctx: &Ctx, x0: &[F128; 8], x1: &[F128; 8], k0: &[F64; 8]
     let dot = (0..8).fold(F128::ZERO, |s, j| r::add_e(s, r::mul_e(x0[j], x1[j])));
     check!(a.mul_sum(b).reduce() == dot, "x8::F128x8 mul_sum", "");
     check!((Sum8::ZERO ^ a.mul_sum(b)).reduce() == dot, "x8::Sum8 xor", "");
-    let (ev, od) = E8::deinterleave(a, b);
+    let (ev, od) = E8::even_odd(a, b);
     check!(
         ev.to_array() == std::array::from_fn(|j| if j < 4 { x0[2 * j] } else { x1[2 * (j - 4)] }),
-        "x8::F128x8 deinterleave",
+        "x8::F128x8 even_odd",
         ""
     );
     check!(
         od.to_array() == std::array::from_fn(|j| if j < 4 { x0[2 * j + 1] } else { x1[2 * (j - 4) + 1] }),
-        "x8::F128x8 deinterleave",
+        "x8::F128x8 even_odd",
         ""
     );
-    let (lo, hi) = E8::interleave(ev, od);
+    let mut both = [std::mem::MaybeUninit::new(F128::ZERO); 16];
+    E8::store_interleaved(ev, od, &mut both);
+    // SAFETY: every element was initialized above.
+    let both = both.map(|x| unsafe { x.assume_init() });
     check!(
-        lo.to_array() == *x0 && hi.to_array() == *x1,
-        "x8::F128x8 interleave",
-        "not the inverse of deinterleave"
+        both[..8] == x0[..] && both[8..] == x1[..],
+        "x8::F128x8 store_interleaved",
+        "not the inverse of even_odd"
     );
     let block: [F128; 64] = bulk_e(src, 64).try_into().unwrap();
     let runs = E8::load_runs(&block);

@@ -52,17 +52,6 @@ lean_vrf = { path = "crates/lean_vrf" }
 lean_da = { path = "crates/lean_da" }
 claims = { path = "crates/claims" }
 aggregation = { path = "crates/aggregation" }
-lean_vm = { path = "crates/lean_vm" }
-stable_primitives = { path = "crates/stable_prover/primitives" }
-stable_parallel = { path = "crates/stable_prover/parallel" }
-stable_pcs = { path = "crates/stable_prover/pcs" }
-stable_keccak_gkr = { path = "crates/stable_prover/keccak_gkr" }
-stable_lean_vm_core = { path = "crates/stable_prover/lean_vm_core" }
-experimental_primitives = { path = "crates/experimental_prover/primitives" }
-experimental_parallel = { path = "crates/experimental_prover/parallel" }
-experimental_pcs = { path = "crates/experimental_prover/pcs" }
-experimental_keccak_gkr = { path = "crates/experimental_prover/keccak_gkr" }
-experimental_lean_vm_core = { path = "crates/experimental_prover/lean_vm_core" }
 libc = "0.2"
 rand = "0.9"
 sha3 = "0.11"

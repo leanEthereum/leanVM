@@ -152,6 +152,9 @@ enum Command {
         /// Compare with a file an earlier run wrote, exiting with status 1 on any difference.
         #[arg(long)]
         compare: Option<PathBuf>,
+        /// `stable`, or `experimental` in the tier `LEANVM_TIER` names: both give the same lines.
+        #[arg(long, default_value = "stable")]
+        prover: String,
     },
     /// Summarize the findings of a campaign directory.
     Report {
@@ -377,10 +380,20 @@ fn main() {
         #[cfg(not(feature = "dsl"))]
         Command::Fingerprint { .. } => panic!("`fingerprint` needs the `dsl` feature"),
         #[cfg(feature = "dsl")]
-        Command::Fingerprint { filter, rates, compare } => {
+        Command::Fingerprint {
+            filter,
+            rates,
+            compare,
+            prover,
+        } => {
             leanvm_core::init_prover();
             let rates: Vec<usize> = rates.split(',').map(|r| r.trim().parse().expect("a rate")).collect();
-            let lines = with_big_stack(move || fingerprint(&filter, &rates));
+            let experimental = match prover.as_str() {
+                "stable" => false,
+                "experimental" => true,
+                other => panic!("--prover {other}: stable or experimental"),
+            };
+            let lines = with_big_stack(move || fingerprint(&filter, &rates, experimental));
             for line in &lines {
                 println!("{line}");
             }
@@ -581,7 +594,7 @@ fn replay_corpus(store: &Store, targets: &[&'static fuzz::Target], level: fuzz::
 /// One line per (program, rate): its cycles, and the first 16 hex digits of the Keccak of its bytecode and of its
 /// proof's bytes. Programs over `2^16` cycles, slow ones and ones that do not prove are left out, deterministically.
 #[cfg(feature = "dsl")]
-fn fingerprint(filter: &str, rates: &[usize]) -> Vec<String> {
+fn fingerprint(filter: &str, rates: &[usize], experimental: bool) -> Vec<String> {
     let hex = |bytes: &[u8]| -> String {
         primitives::hash::hash(bytes)[..8]
             .iter()
@@ -604,7 +617,25 @@ fn fingerprint(filter: &str, rates: &[usize]) -> Vec<String> {
         }
         let bytecode = hex(format!("{:?}", program.prog).as_bytes());
         for &rate in rates {
-            if let Ok((proof, _)) = leanvm_core::cpu::prove(&program, &witness, public_input, rate) {
+            let proof = if experimental {
+                use isa::Prover;
+                let witness: Vec<(String, Vec<Vec<verifier::E>>)> = witness
+                    .iter()
+                    .map(|(name, calls)| {
+                        let calls = calls
+                            .iter()
+                            .map(|c| c.iter().map(leanvm_core::cpu::to_scalar).collect());
+                        (name.clone(), calls.collect())
+                    })
+                    .collect();
+                let public_input = public_input.map(|x| leanvm_core::cpu::to_scalar(&x));
+                fuzz::pick::ExperimentalProver::prove(&program, &witness, public_input, rate).map(|(proof, _)| proof)
+            } else {
+                leanvm_core::cpu::prove(&program, &witness, public_input, rate)
+                    .map(|(proof, _)| proof)
+                    .map_err(|e| e.to_string())
+            };
+            if let Ok(proof) = proof {
                 lines.push(format!(
                     "{}\trate {rate}\tcycles {}\tbytecode {bytecode}\tproof {}",
                     spec.name,
