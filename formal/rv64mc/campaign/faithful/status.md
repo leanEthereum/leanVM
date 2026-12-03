@@ -80,7 +80,7 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Layout.Form.Evaluate` | B | 1 | 834 | 3 | none | `FormEvalC` (`Layout/FormEval/Defs`); Fail `FormFail`: a monomial's index at or past the column's length | closed | `Layout.FormEval.total_image` | env (the class mask in `env.data`) | `913d80bf79` |
 | `Verifier.Layout.Table.Constraints` | B | 1 | 186 | 0 | alloc | `ConstraintsC` (`Layout/TableConstraints/Defs`); Fail `ConstraintsFail`: `JUMP` with at most 13 columns | closed | `Layout.TableConstraints.total_image` | env (the class mask in `env.data`) | `6d0c877744` |
 | `Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal` | B | 2 | 200 | 4 | alloc | `FromElemFormC` (`Bus/FromElemForm/Defs`) | closed | `Bus.FromElemForm.total_image` | env | `15800e6538` |
-| `Alloc.Vec.SpecFromElem.VecForm.AsSpecFromElem.FromElemGlobal` | B | 2 | 276 | 12 | alloc | `FromElemFormsC` (`Bus/FromElemForms/Defs`) | fuzzed |  |  |  |
+| `Alloc.Vec.SpecFromElem.VecForm.AsSpecFromElem.FromElemGlobal` | B | 2 | 276 | 12 | alloc | `FromElemFormsC` (`Bus/FromElemForms/Defs`) | closed | `Bus.FromElemForms.total_image` | env | `ec46b6c1a4` |
 | `Core.Ptr.DropGlueBusLayout` | B | 2 | 34 | 0 | consume | `DropBusLayoutC` (`Drop/DropGlueBusDefs`) | closed | `Drop.Bus.busLayout_image` | env | `58ae644e7a` |
 | `Core.Ptr.DropGlueEnumerateIntoIteHf1b15719` | B | 2 | 44 | 2 | consume | `DropSidesC` (`Drop/DropGlueBusDefs`) | closed | `Drop.Bus.sides_image` | env | `6bf4320e43` |
 | `Core.Ptr.DropGlueVecColumnClaim` | B | 2 | 57 | 2 | consume | `DropVecColumnClaimC` (`Drop/DropGlueBusDefs`) | closed | `Drop.Bus.columnClaims_image` | env | `9ba8413d6a` |
