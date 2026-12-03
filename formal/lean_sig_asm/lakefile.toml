@@ -202,3 +202,8 @@ srcDir = "cli"
 [[lean_lib]]
 name = "SphincsAsmWitness"
 globs = ["SphincsAsm.Witness.+"]
+
+[[lean_exe]]
+name = "lockstep-arm"
+root = "LockstepArm"
+srcDir = "cli"
