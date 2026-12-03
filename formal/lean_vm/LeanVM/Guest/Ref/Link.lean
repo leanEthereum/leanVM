@@ -76,15 +76,15 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak
 /-! ## What the kernel evaluates fast -/
 
 /-- The rest of a list from element `k`: one `tail` of the rest from `k - 1`, which the kernel has
-evaluated already when the elements are read in order. -/
-def sfx {α : Type} (l : List α) : Nat → List α
-  | 0 => l
-  | k + 1 => (sfx l k).tail
+evaluated already when the elements are read in order; by the recursor, which the kernel steps more
+cheaply than a structural recursion's encoding. -/
+def sfx {α : Type} (l : List α) (k : Nat) : List α :=
+  Nat.rec (motive := fun _ => List α) l (fun _ r => r.tail) k
 
 theorem sfx_eq_drop {α : Type} (l : List α) (k : Nat) : sfx l k = l.drop k := by
   induction k with
   | zero => rfl
-  | succ k ih => rw [sfx, ih, List.tail_drop]
+  | succ k ih => show (sfx l k).tail = _; rw [ih, List.tail_drop]
 
 /-- Numbers for names, by which the link check tells the names of two owners apart. Two names of
 one number never both pass the check, so the numbers of a function's names are distinct. -/
