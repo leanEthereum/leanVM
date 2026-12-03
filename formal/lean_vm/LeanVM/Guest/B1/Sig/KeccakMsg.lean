@@ -392,6 +392,7 @@ theorem kIns_sound {pad : Nat} (hp : PadOK σ pad) {blk : List KC} {tailRun : Bo
         have z4 := hz4 0 (by omega); have z5 := hz4 1 (by omega)
         have z6 := hz4 2 (by omega); have z7 := hz4 3 (by omega)
         simp only [List.getD_cons_zero, List.getD_cons_succ] at z4 z5 z6 z7
+        clear h hz4 htr
         interval_cases c <;> simp_all [prevVal]
       · simp only [hz, Bool.false_eq_true, ↓reduceIte] at h e8 ⊢
         have et := kTailXor_sound (sts := [st.getD 4 default, st.getD 5 default, st.getD 6 default,

@@ -90,8 +90,6 @@ theorem matchIn_apS (x : Core.V) (st st2 st2' : St) (c : ShareK.SC) :
 theorem iteElse_apS (sA sA' sB sB' : St) (c2 cA : ShareK.SC) : (H).iteElse sA sA' c2 cA = (H).iteElse sB sB' c2 cA :=
   rfl
 
-theorem iteEnd1_apS (sA sB : St) (c2 cA : ShareK.SC) : (H).iteEnd1 sA c2 cA = (H).iteEnd1 sB c2 cA := rfl
-
 end Hooks
 
 /-! ## The walk with the sharing hooks under added output -/

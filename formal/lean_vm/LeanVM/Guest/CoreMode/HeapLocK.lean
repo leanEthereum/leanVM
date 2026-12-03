@@ -192,8 +192,6 @@ def witAtK (g : G) (fs : List Fr) (x cw : ℕ) (nx : Ex) : Option Ex :=
   kif (witOne g fs x cw) (some nx)
     (kif (Nat.beq (fld x 25 18446744073709551616) cw) (witAtRest g fs x nx) none)
 
-theorem witAtK_eq : witAtK = witAt := rfl
-
 /-- `witROne`'s kind 18 cases (`lv` 1 to 5). -/
 def witRDer (g : G) (q : ℕ) (fs : List Fr) (cn : Cn) (cu : Cur) (x c0 S lo hi : ℕ) (nx : Ex) (k lv : ℕ) : Out :=
   kif (Nat.beq k 18 && Nat.beq lv 1 && subRJ g (pathY g fs x) x c0 S lo hi)
@@ -225,8 +223,6 @@ def witROneK (g : G) (q : ℕ) (fs : List Fr) (cn : Cn) (cu : Cur) (x c0 S lo hi
       Nat.beq (fld x 233 18446744073709551616) hi) (some (cn, cu, nx))
   (kif (ptsIs x c0 S lo hi) ((ptsEx c0 S lo hi nx).map fun e => (cn, cu, e))
     (witRDer g q fs cn cu x c0 S lo hi nx k lv)))
-
-theorem witROneK_eq : witROneK = witROne := rfl
 
 /-- A witness expected (`oneEx`'s `wit`). -/
 def exWit (g : G) (fs : List Fr) (cn : Cn) (cu : Cur) (x cw : ℕ) : Out :=

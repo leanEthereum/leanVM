@@ -98,10 +98,6 @@ theorem Cur.done_spec {cu : Cur} (h : cu.done = true) : cu.pa = [] ∧ cu.ra = [
   simp only [Cur.done, Bool.and_eq_true, List.isEmpty_iff] at h
   exact ⟨h.1.1.1, h.1.1.2, h.1.2, h.2⟩
 
-theorem Cur.done_of {cu : Cur} (h1 : cu.pa = []) (h2 : cu.ra = []) (h3 : cu.pp = []) (h4 : cu.qa = []) :
-    cu.done = true := by
-  simp [Cur.done, h1, h2, h3, h4]
-
 /-! ## The views -/
 
 theorem map_some {α β : Type} {f : α → β} {o : Option α} {r : β} (h : o.map f = some r) : ∃ a, o = some a ∧ f a = r :=
@@ -1229,17 +1225,6 @@ theorem seg_of {f : ℕ → ℕ} : ∀ (N : ℕ), (∀ q < N, f q ≤ f (q + 1))
     · exact ⟨N, by omega, by omega, h2⟩
 
 /-! ## What an expectation forces -/
-
-/-- **A guarantee run's row expected**: the next item defines it (kind 21), the next `R` row. -/
-theorem steps_rdef {L : List ℕ} {cn : Cn} {cu : Cur} {c0 S lo hi : ℕ} {cnE : Cn} {cuE : Cur}
-    (h : Steps g q s c pp fs L cn cu (.rdef c0 S lo hi) cnE cuE) :
-    ∃ x L', L = x :: L' ∧ x % 32 = 21 ∧ fld x 89 1048576 = cn.nR ∧ fld x 25 18446744073709551616 = c0 ∧
-      fld x 129 1048576 = S ∧ fld x 169 18446744073709551616 = lo ∧ fld x 233 18446744073709551616 = hi ∧
-      fld x 305 18446744073709551616 = defSc q c ∧ Steps g q s c pp fs L' (cn.setR (cn.nR + 1)) cu .none cnE cuE := by
-  cases h with
-  | cons ho hs =>
-    cases one_view ho with
-    | rdef h1 h2 h3 h4 h5 h6 h7 => exact ⟨_, _, rfl, h1, h2, h3, h4, h5, h6, h7, hs⟩
 
 /-- A falling arm is among the arms from the first falling one. -/
 theorem ftArms_mem : ∀ {l : List (ℕ × ℕ × Bool)} {a : ℕ × ℕ × Bool}, a ∈ l → a.2.2 = true → a ∈ ftArms l

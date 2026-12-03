@@ -58,7 +58,7 @@ theorem cp_honest_pops {lm : ℕ} {hs : List ℕ} {ekb esq : ℕ} {rd : Reader} 
   obtain ⟨σ, ks, rfl, ⟨b, rfl, hB⟩, -⟩ := ht
   have hm : (b + 9 + 9, (Tables.cpGOrd lm hs).map (gen ^ ·)) ∈ bufL b Tables.cpSizes (Tables.cpOwnL lm hs) :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  rw [vsPcp, cp_pops hv, cpPop_honest cpσ_136 (hB _ hm) (by rw [List.length_map, Tables.cpGOrd_length])]
+  rw [vsPcp, cp_pops hv, cpPop_honest cpσ_136 (hB (b + 9 + 9, _) hm) (by rw [List.length_map, Tables.cpGOrd_length])]
 
 /-- **`verify_tables`' honest node pops its group order and its round count**, which its buffer and valuation
 hold. -/
@@ -71,7 +71,7 @@ theorem vt_honest_pops {H : Tables.VtHonest} {B : Tables.VtBases} {rd : Reader} 
   have hm : (o + 24 + 24 + 24, Tables.vtGOrdW H.lm H.τ) ∈ bufL o H.sizes (H.ownW B) :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
   have hl : (Tables.vtGOrdW H.lm H.τ).length = 24 := by rw [Tables.vtGOrdW, List.length_map, List.length_range]
-  have hr : ReadsAt rd (ofK (addressOfIndex (o + 24 + 24 + 24))) (Tables.vtGOrdW H.lm H.τ) := hB _ hm
+  have hr : ReadsAt rd (ofK (addressOfIndex (o + 24 + 24 + 24))) (Tables.vtGOrdW H.lm H.τ) := hB (o + 24 + 24 + 24, _) hm
   have hw := heap_words (off := 0) (len := 24) h36 hr (by omega)
   rw [vt_pops hv]
   rw [vtPops, hw, List.drop_zero, List.take_of_length_le (by omega), h2544]

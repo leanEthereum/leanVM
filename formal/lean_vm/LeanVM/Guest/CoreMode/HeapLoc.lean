@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.CoreMode.HeapC
 public import LeanVM.Guest.Local.Fold
 public import LeanVM.Guest.Packed.Lanes
+public import LeanVM.Guest.CoreMode.Fam.LoopFast
 
 /-!
 # Lean items of the heap check
@@ -2622,14 +2623,14 @@ def preBody (T : Tabs) (f : Fn) (H : HCert) (n : ℕ) : Bool :=
   paramsN f.params 0 && faOk (topAtoms f.body) (dstKeys (topAtoms f.body)) H.fas && H.arms.isEmpty &&
     H.sig.term.isEmpty && entryOk T n f.params.length H
 
-/-- A loop helper but its walk: its parameters, its tail (`loopTail`; the walk finds no `ret` before it), no returned word, word at return, equation or
+/-- A loop helper but its walk: its parameters, its tail (`loopTail`, read as `Res.loopTailK`; the walk finds no `ret` before it), no returned word, word at return, equation or
 run at a word, its tables' entry checks. -/
 def preLoop (T : Tabs) (f : Fn) (H : HCert) (n : ℕ) : Bool :=
   paramsN f.params 0 && H.fas.isEmpty && H.dups.isEmpty && H.arms.isEmpty && H.sig.retM.isEmpty &&
     H.sig.postV.isEmpty && H.sig.retEq.isEmpty && H.sig.postQ.isEmpty && entryOk T n f.params.length H &&
     match lpOf f H with
     | some (_, ei) => match endOf ei with
-      | some endc => (loopTail f endc).isSome
+      | some endc => Res.loopTailK f endc
       | none => false
     | none => false
 

@@ -1280,7 +1280,7 @@ theorem hashQueryBound_of_seed_caches {hit : HashInput → MasterSeed → Prop} 
         (q - (if (fun input : OracleWorld.Domain => input matches .inr _) input then 1 else 0))
         (prependHash input inputs) (fun seed => cacheAfter (caches seed) input answer)
         (cacheAfter cache input answer)
-      · cases input <;> simp_all [prependHash]
+      · cases input <;> simp [prependHash] at hcost ⊢ <;> omega
       · intro seed hseed
         exact (htransfer seed hseed).2
       · intro seed hseed

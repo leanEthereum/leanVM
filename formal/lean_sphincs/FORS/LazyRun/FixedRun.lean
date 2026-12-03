@@ -41,7 +41,7 @@ theorem costRun_withReveals_query_bind {α : Type} (input : CostSpec.Domain)
 /-- Support of a bind splits into the supports of its two phases. -/
 theorem costRun_withReveals_bind {α β : Type} (x : OracleComp CostSpec α)
     (k : α → OracleComp CostSpec β) (result : RunResult β)
-    (hresult : result ∈ support (costRun f table (withReveals (x >>= k)))) :
+    (hresult : result ∈ support (costRun f table (withReveals (x >>= k : OracleComp CostSpec β)))) :
     ∃ first ∈ support (costRun f table (withReveals x)),
       ∃ second ∈ support (costRun f table (withReveals (k first.1.1))),
         result = ((second.1.1, first.1.2 ++ second.1.2), first.2 ++ second.2) := by
@@ -61,7 +61,7 @@ theorem costRun_withReveals_bind {α β : Type} (x : OracleComp CostSpec α)
       · simp only [List.append_assoc]
 
 theorem costRun_withReveals_map {α β : Type} (g : α → β) (x : OracleComp CostSpec α)
-    (result : RunResult β) (hresult : result ∈ support (costRun f table (withReveals (g <$> x)))) :
+    (result : RunResult β) (hresult : result ∈ support (costRun f table (withReveals (g <$> x : OracleComp CostSpec β)))) :
     ∃ inner ∈ support (costRun f table (withReveals x)),
       result = ((g inner.1.1, inner.1.2), inner.2) := by
   rw [map_eq_bind_pure_comp] at hresult
@@ -236,7 +236,8 @@ theorem costRun_withReveals_bind_pure_det {α β : Type} (x : OracleComp CostSpe
     (L : List HiddenGraph.Coordinate)
     (h : ∀ r, r ∈ support (costRun f table (withReveals x)) → r = ((v, L), []))
     (result : RunResult β)
-    (hresult : result ∈ support (costRun f table (withReveals (x >>= fun a => pure (g a))))) :
+    (hresult : result ∈ support (costRun f table
+      (withReveals (x >>= fun a => pure (g a) : OracleComp CostSpec β)))) :
     result = ((g v, L), []) := by
   obtain ⟨first, hfirst, second, hsecond, rfl⟩ := costRun_withReveals_bind f table _ _ result hresult
   rw [h first hfirst] at hsecond ⊢
@@ -259,8 +260,6 @@ theorem mem_treeReveals_of {index : Index} {κ : FTree} {leaf : FLeaf} (k : Fin 
   simp only [treeReveals, List.mem_flatten, List.mem_ofFn, exists_exists_eq_and, List.mem_singleton]
   exact ⟨k, rfl⟩
 
--- The linter puts each named binder's type in weak head normal form: here the signer's fixed-function run.
-set_option linter.constructorNameAsVariable false in
 theorem costRun_withReveals_treeCostSource (data : PublicData) (index : Index) (leaves : FTree → FLeaf)
     (κ : FTree) (result : RunResult TreeOpening)
     (hresult : result ∈ support (costRun f table (withReveals (treeCostSource data index κ (leaves κ))))) :
@@ -381,8 +380,6 @@ theorem costRun_withReveals_sequenceDep_quiet : ∀ {n : Nat} {α : Fin n → Ty
               dite_eq_right (fun hall' : ∀ i : Fin (n + 1), (v i).isSome => hall fun i => hall' i.castSucc)
             exact hnone'.symm
 
--- The linter puts each named binder's type in weak head normal form: here the signer's fixed-function run.
-set_option linter.constructorNameAsVariable false in
 theorem finish_support (parameter : PublicParameter) (data : PublicData) (message : Message)
     (randomness : Randomness) (result : RunResult (Option Signature))
     (hresult : result ∈ support (costRun f table (withReveals
@@ -448,8 +445,6 @@ theorem revealsOf_of_assembled_none (parameter : PublicParameter) (data : Public
   | none => rfl
   | some pair => rw [hfound] at h; cases h
 
--- The linter puts each named binder's type in weak head normal form: here the signer's fixed-function run.
-set_option linter.constructorNameAsVariable false in
 theorem signLoop_support (parameter : PublicParameter) (seed : MasterSeed) (data : PublicData)
     (hdata : DataCorrect f parameter seed data) (htable : CoordinatesCorrect f parameter seed table)
     (message : Message) (step : Randomness) (attempts : Nat) (randomness : Randomness)
@@ -481,8 +476,6 @@ theorem signLoop_support (parameter : PublicParameter) (seed : MasterSeed) (data
         · rw [hsign, ← hvalue, hsome]
       · exact ih (randomness + step) r4 h4
 
--- The linter puts each named binder's type in weak head normal form: here the signer's fixed-function run.
-set_option linter.constructorNameAsVariable false in
 theorem sign_support (parameter : PublicParameter) (seed : MasterSeed) (data : PublicData)
     (hdata : DataCorrect f parameter seed data) (htable : CoordinatesCorrect f parameter seed table)
     (message : Message) (result : RunResult (Option Signature))
@@ -600,8 +593,6 @@ theorem interaction_support (parameter : PublicParameter) (seed : MasterSeed) (d
               rw [hrandomness, ← hreveals]
               simpa [hvalue] using hcoordinate
 
--- The linter puts each named binder's type in weak head normal form: here the signer's fixed-function run.
-set_option linter.constructorNameAsVariable false in
 /-- Support of a completed fixed-function run of the rich program. -/
 theorem rich_support (adversary : Adversary) (q : Nat) (parameter : PublicParameter)
     (seed : MasterSeed) (data : PublicData)

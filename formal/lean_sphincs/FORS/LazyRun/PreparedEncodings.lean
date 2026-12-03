@@ -2148,7 +2148,10 @@ noncomputable def fixedCostP (f : HashInput → HashOutput) (table : HiddenGraph
   | .inr (.inl _) => pure ()
   | .inr (.inr honest) => pure (f (HonestInputs.toInput honest))
 
-noncomputable def costRun {α : Type} (f : HashInput → HashOutput) (table : HiddenGraph.Table)
+/-- The run of a cost computation under a fixed function and table. Irreducible: it is read
+through its equations, and an elaborator that puts a hypothesis on its support in weak head
+normal form would otherwise run the computation. -/
+@[irreducible] noncomputable def costRun {α : Type} (f : HashInput → HashOutput) (table : HiddenGraph.Table)
     (computation : OracleComp CostSpec α) : ProbComp (α × List (Entry HashInput)) :=
   simulateQ (fixedCostP f table) (trace computation)
 
@@ -3616,6 +3619,7 @@ theorem evalDist_stopped_lazy {α : Type}
         HiddenRows.stopped model table (extend cache outside) computation known) =ᵈ (Option.map Prod.fst <$> HiddenOutside.stopped model table computation known cache) := by
   induction computation using OracleComp.inductionOn generalizing known cache with
   | pure value =>
+      rw [HiddenOutside.stopped_pure]
       change ($ᵗ Eager.Table) >>= (fun _ => (pure (some value) : ProbComp _)) =ᵈ
         Option.map Prod.fst <$> (pure (some (value, cache)) : ProbComp _)
       rw [map_pure]
@@ -4066,7 +4070,7 @@ theorem outside_stopped_map {A α β : Type}
       Option.map (fun result => (g result.1, result.2)) <$>
         HiddenOutside.stopped model table computation known cache := by
   induction computation using OracleComp.inductionOn generalizing known cache with
-  | pure value => rfl
+  | pure value => rw [map_pure, HiddenOutside.stopped_pure, HiddenOutside.stopped_pure, map_pure]; rfl
   | query_bind input next ih =>
       rw [map_bind]
       rcases input with draw | (bytes | coordinate)
@@ -4257,7 +4261,8 @@ theorem mem_support_option_map {α β : Type} (g : α → β) (program : ProbCom
 
 /-- **Lazy stopped support.** -/
 theorem lazy_support {β : Type} (computation : OracleComp CostSpec β) :
-    ∀ (known : HiddenReveal.Knowledge HiddenGraph.Coordinate) (cache cacheF : QueryCache HashSpec)
+    ∀ (known : HiddenReveal.Knowledge HiddenGraph.Coordinate) (cache : QueryCache HashSpec)
+      (cacheF : HiddenOutside.Cache HashInput HashOutput)
       (value : β × List HiddenGraph.Coordinate) (entries : List (Entry HashInput)),
       some ((value, entries), cacheF) ∈ support
         (HiddenOutside.stopped model table (erase (trace (withReveals computation))) known cache) →
@@ -4267,8 +4272,8 @@ theorem lazy_support {β : Type} (computation : OracleComp CostSpec β) :
   induction computation using OracleComp.inductionOn with
   | pure result =>
       intro known cache cacheF value entries h
-      change some ((value, entries), cacheF) ∈ support
-        (pure (some (((result, []), []), cache)) : ProbComp _) at h
+      rw [show erase (trace (withReveals (pure result : OracleComp CostSpec β))) = pure ((result, []), [])
+        from rfl, HiddenOutside.stopped_pure] at h
       rw [support_pure, Set.mem_singleton_iff, Option.some.injEq, Prod.mk.injEq, Prod.mk.injEq] at h
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := h
       refine ⟨fun _ _ hc => hc, ?_, fun _ hmem => by simp at hmem⟩
@@ -4435,7 +4440,8 @@ def CachedQueries (cacheF : QueryCache HashSpec) (entries : List (Entry HashInpu
       cacheF bytes ≠ none
 
 theorem lazy_cached {β : Type} (computation : OracleComp CostSpec β) :
-    ∀ (known : HiddenReveal.Knowledge HiddenGraph.Coordinate) (cache cacheF : QueryCache HashSpec)
+    ∀ (known : HiddenReveal.Knowledge HiddenGraph.Coordinate) (cache : QueryCache HashSpec)
+      (cacheF : HiddenOutside.Cache HashInput HashOutput)
       (value : β × List HiddenGraph.Coordinate) (entries : List (Entry HashInput)),
       some ((value, entries), cacheF) ∈ support
         (HiddenOutside.stopped model table (erase (trace (withReveals computation))) known cache) →
@@ -4444,8 +4450,8 @@ theorem lazy_cached {β : Type} (computation : OracleComp CostSpec β) :
   induction computation using OracleComp.inductionOn with
   | pure result =>
       intro known cache cacheF value entries h
-      change some ((value, entries), cacheF) ∈ support
-        (pure (some (((result, []), []), cache)) : ProbComp _) at h
+      rw [show erase (trace (withReveals (pure result : OracleComp CostSpec β))) = pure ((result, []), [])
+        from rfl, HiddenOutside.stopped_pure] at h
       rw [support_pure, Set.mem_singleton_iff, Option.some.injEq, Prod.mk.injEq, Prod.mk.injEq] at h
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := h
       exact ⟨fun _ _ hc => hc, fun _ hmem => by simp at hmem⟩
@@ -4538,6 +4544,38 @@ theorem lazy_cached {β : Type} (computation : OracleComp CostSpec β) :
         simp only [recorded, List.singleton_append, List.mem_cons, reduceCtorEq, false_or] at hmem
         exact hcached bytes hmem
       · exact Empty.elim honest
+
+-- The linter puts each named binder's type in weak head normal form: here the stopped run of the rich program.
+set_option linter.constructorNameAsVariable false in
+/-- `lazy_support` for the rich program, its run stated of `richProgram` as the stopped run is. -/
+theorem lazy_support_rich (adversary : Adversary) (q : Nat) (parameter : PublicParameter)
+    (data : PublicData) (known : HiddenReveal.Knowledge HiddenGraph.Coordinate)
+    (cache : QueryCache HashSpec)
+    (cacheF : HiddenOutside.Cache HashInput HashOutput) (value : Option Outcome × List HiddenGraph.Coordinate)
+    (entries : List (Entry HashInput))
+    (h : some ((value, entries), cacheF) ∈ support (HiddenOutside.stopped model table
+      (erase (trace (richProgram adversary q parameter data))) known cache)) :
+    (∀ input answer, cache input = some answer → cacheF input = some answer) ∧
+      (value, entries) ∈ support (costRun (finalFn model table cacheF) table
+        (richProgram adversary q parameter data)) ∧
+      NoHiddenGuess model table known value.2 entries := by
+  unfold richProgram at h ⊢
+  exact lazy_support model table _ known cache cacheF value entries h
+
+-- The linter puts each named binder's type in weak head normal form: here the stopped run of the rich program.
+set_option linter.constructorNameAsVariable false in
+/-- `lazy_cached` for the rich program. -/
+theorem lazy_cached_rich (adversary : Adversary) (q : Nat) (parameter : PublicParameter)
+    (data : PublicData) (known : HiddenReveal.Knowledge HiddenGraph.Coordinate)
+    (cache : QueryCache HashSpec)
+    (cacheF : HiddenOutside.Cache HashInput HashOutput) (value : Option Outcome × List HiddenGraph.Coordinate)
+    (entries : List (Entry HashInput))
+    (h : some ((value, entries), cacheF) ∈ support (HiddenOutside.stopped model table
+      (erase (trace (richProgram adversary q parameter data))) known cache)) :
+    (∀ input answer, cache input = some answer → cacheF input = some answer) ∧
+      CachedQueries model table cacheF entries := by
+  unfold richProgram at h
+  exact lazy_cached model table _ known cache cacheF value entries h
 
 end Support
 
