@@ -207,7 +207,7 @@ Committed in `2289dd3ba6` (round 2 accepted it, `review-wt4-ringswitch.md`). `Ri
 
 ## Sumcheck's map and cut predicates (wave T4, for review)
 
-**What.** `maps/sumcheck.md` (frame, regions, calls, a seven-part plan rather than `waves.md`'s five; part 2 makes 8 calls and may be split at 114) and `Transcript/Sumcheck/Defs.lean`: `Ctx`, `Ctx.Ok`, `LinkOk`, `sumcheckC_iff` (`Iff.rfl`), the exact Err word `grindCode`, `roundCode`, `sumcheckCode` (2 or 3), and the cuts `Rd k` (72, round head: frame, equalities, slots, registers, the Model accumulator with the claim at `0x78`/`0x80`, the point, the transcript, the heap with the point's block first and the top at most `τ + D`), `Gd k` (333, before the grind: plus the message, the polynomial, its fresh block, `a4 = numer`), `Gd0 k` (212, grind skipped, `numer < 2`), `Smp k` (415, after the sample: `sumcheckRoundPoly = some (poly, t3)`, the point updated), `Er` (497, the common error exit: the Model `none`, `¬ sumcheckFail`, `s7 = sumcheckCode` exactly; each error source, 496, 87 and 259, 483, its own lemma), `Ret` (513: `Post` and `ErrSlot`, the tag, the code at `+8` and the payload at `+16`). Dead on purpose: `s9` at 72, 212, 333, 497; `a0`, `a1` at 513; `grow_one` (capacity `n`), `panic_bounds_check` (`n_pending ≤ 4`), the `cap == -1` branch at 418 (`EVecAtH`'s no-wrap).
+**What.** `maps/sumcheck.md` (frame, regions, calls, a seven-part plan rather than `waves.md`'s five; part 2 makes 8 calls and may be split at 114) and `Transcript/Sumcheck/Defs.lean`: `Ctx`, `Ctx.Ok`, `LinkOk`, `sumcheckC_iff` (`Iff.rfl`), the exact Err word `grindCode`, `roundCode`, `sumcheckCode` (2 or 3), and the cuts `Rd k` (72, round head: frame, equalities, slots, registers, the Model accumulator with the claim at `0x78`/`0x80`, the point, the transcript, the heap with the point's block first and the top at most `τ + D`), `Gd k` (333, before the grind: plus the message, the polynomial, its fresh block, `a4 = numer`), `Gd0 k` (212, grind skipped, `numer < 2`), `Smp k` (415, after the sample: `sumcheckRoundPoly = some (poly, t3)`, the point updated), `Er` (497, the common error exit: the Model `none`, `¬ sumcheckFail`, `s7 = sumcheckCode` exactly; each error source, 496, 87 and 259, 483, its own lemma), `Ret` (513: `Post` and `ErrSlot`, the niche and the code at `+8`; `sret + 16` is unspecified padding of the fieldless variants, stated by nothing, corrected in round 2 (review m2), where the code is also only bounded). Dead on purpose: `s9` at 72, 212, 333, 497; `a0`, `a1` at 513; `grow_one` (capacity `n`), `panic_bounds_check` (`n_pending ≤ 4`), the `cap == -1` branch at 418 (`EVecAtH`'s no-wrap).
 
 **Why.** Merkle's round-1 lesson: every input a later read uses (the equalities, the transcript, the claim, the point, the polynomial) is restated at each cut. The Err exits are cut so that each source's code is one lemma (rule 18).
 
@@ -225,13 +225,78 @@ Committed in `2289dd3ba6` (round 2 accepted it, `review-wt4-ringswitch.md`). `Ri
 
 **Consumers** (`git grep` of `GrindCheckC`, `grindCheck.idx`, `grindFail` over `formal/rv64mc/Rv64mcFaithful` on `formal/rv64mc-faithful` and every `formal/rv64mc-faithful-*` branch; `grindFail` itself is unchanged): `Keccak/VerifyLayer/{Defs, Parts, ModelE}.lean`, `Keccak/VerifyLayerImage.lean`, `Keccak/Pending.lean` (faithful); `Keccak/VerifyKeccak/{Defs, Fail, PCont, Parts}.lean`, `Keccak/VerifyLayer/Fail.lean`, `Shared/Lemmas/TranscriptFail.lean` (wk3); `Bus/VerifyBusBalance/Defs.lean` (wb2); `Whir/StackedOpening/Parts.lean`, `Shared/Contracts/Whir.lean` (ww2); `RingSwitch/Entry.lean`, `RingSwitch2/{Cuts, Parts}.lean`, `Shared/Contracts/{RingSwitch, Sumcheck}.lean` (T's and shared). Every one either takes `GrindCheckC` as a hypothesis, calls it through `HoldsTH.call`, or names `grindFail`; a consumer whose proof reads the `none` arm's first conjunct as `≠ Ok` needs `GrindCheckC.err_ne_ok` (one term); none was found that relies on the weaker form for anything else. Strengthening the post makes every consumer's hypothesis stronger and its own statements unchanged.
 
-**Status.** Proposed; the Lean change and the image proof's update run after merkle's round-2 fixes (track T's budget), before sumcheck's parts.
+**Restatements** (review m5): two places restate the old arm rather than use the name, and are still implied by the new one: `RingSwitch2/Cuts.lean:85` (`GrindAt`, T's frozen cut: `≠ Ok ∧ ¬ grindFail 13`; `ring_switch` forwards `a0` to its `Err` slot, so it will want the pinned form once its `Err` arm states `ErrWordOk`), and `Keccak/Pending.lean:331` on `formal/rv64mc-faithful-wk2-int` (an older local `GrindCheckC` with no `grindFail`, a stale copy, unaffected).
+
+**Status.** Landed in round 2 (below), with its proof at the image.
+
+## Round 1 review of sumcheck's cuts and the `GrindCheckC` change: fixes (`review-wt4-sumcheck-cuts.md`; brief `campaign/briefs/brief-sumcheck-cuts-r2.md`)
+
+Uncommitted, on `formal/rv64mc-faithful-wt4` at `60996ef1ec` (faithful's `ErrWordOk`, `514f87070c`, merged in). The campaign's new policy: a contract's `Err` arm states `ErrWordOk` (`Shared/Repr/Result.lean`: the discriminant below `errVariants = 31`), an exact code only where it costs nothing.
+
+### `GrindCheckC` (approved), with its proof at the image
+
+**What.** `Shared/Contracts/Transcript.lean`: the `none` arm is now `(r' .x10 = BitVec.ofNat 64 GenF.Layouts.VerifierError.StreamExhausted.tag ∨ r' .x10 = BitVec.ofNat 64 GenF.Layouts.VerifierError.GrindingNonce.tag) ∧ ¬ grindFail (regs .x11).toNat t`, the docstring naming the two (no nonce left; the proof of work short). Beside it: `GrindCheckC.err_ne_ok` (either disjunct `≠ ResultUnit.Ok.tag`) and `GrindCheckC.err_lt` (either disjunct's `toNat < errVariants`, the register form of `ErrWordOk`), both by `decide`; the file imports `Shared/Repr/Result.lean`. `Transcript/GrindCheck/Defs.lean`'s `Post` restates it; `Entry.lean` (the stream exhausted: `.inl rfl`) and `Tail.lean` (the mask failing: `.inr rfl`) prove it, one term each; `total` and `grindCheck_image` unchanged.
+
+**Consumers rebuilt and breakages.** `Keccak/VerifyLayer/PU.lean` (lines 357, 374: `absurd hc_1 hret1_16.1` becomes `absurd hc_1 (GrindCheckC.err_ne_ok hret1_16.1)`), the only `GrindCheckC` breakage. `Keccak/VerifyLayer/Parts.lean`, `VerifyLayerImage.lean`, `Pending.lean`, `Transcript/GrindCheckImage.lean` rebuild unchanged.
+
+### The frozen `Err` arms of `MerkleC` and `SumcheckC` (approved)
+
+**What.** Each `none` arm gains `ErrWordOk m' (regs .x10 + BitVec.ofNat 64 <Layout>.Err.f0)` (`ResultVecE`, `ResultVecEE`; `Err.f0 = 8`), docstrings updated; `Merkle.lean` imports `Shared/Repr/Result.lean`. `Merkle/Defs.lean`'s and `Sumcheck/Defs.lean`'s `Spec` restate it (`merkleC_iff`, `sumcheckC_iff` stay `Iff.rfl`).
+
+**Merkle's cut.** Structure kept (`Ret = RetS ∧ ErrSlot`, `ErrAt`, `errSlot_of_errAt`, exact codes). `RetS`'s `Post` now asks `ErrWordOk` through `Spec`; new `errCode_lt` (`errCode X < errVariants`, `split_ifs <;> decide`), `ErrAt.errWordOk` (an exit's stores and its literal's bound give `MerkleC`'s `ErrWordOk`) and `ErrSlot.errWordOk` (`ErrSlot` implies it on `none`). An `Err` part proves `RetS` with `ErrAt.errWordOk h (by decide)`.
+
+**Consumers rebuilt and breakages.** `Keccak/VerifyLayer/PZ.lean` (`z1_post`'s `hm` restates `SumcheckC`'s post: the conjunct added to its hypothesis, its `none` destructuring `⟨hp, htag, -, hnf⟩`), `Keccak/VerifyLayer/PAAx.lean` (`aa1_post`, the same two edits), `Keccak/Open/PSum.lean` (one destructuring, `⟨hp, -, -, hnf⟩`). No `MerkleC` consumer outside T's own `Defs`.
+
+### `NextScalarC`'s `Err` arm (the lead's addition, approved by the coordinator), with its proof at the image
+
+**What.** `Shared/Contracts/Transcript.lean`: `NextScalarC`'s `none` arm is now `ResultEAt m' (regs .x10) none ∧ ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultE.Err.f0) ∧ ¬ nextScalarFail t` (`ResultE.Err.f0 = 8`), the docstring saying so. The code stores the constant `StreamExhausted` there; no exact-word lemma is added (the policy states the bound; the exact word would be a second conjunct of the frozen arm, not a lemma). `NextScalar/Defs.lean`'s `Post` restates it; `NextScalar/Entry.lean`'s exhausted branch proves it with the same three rewrites as the existing `≠ Ok` conjunct and `decide`. `total` and the image theorem unchanged.
+
+**Consumers.** `git grep -l NextScalarC Rv64mcFaithful`: `Shared/Contracts/{Transcript, Merkle}.lean` (Merkle's only in a docstring), `Transcript/NextScalar{,/Defs,Image}.lean`. No breakage outside `Entry.lean`.
+
+**Twin.** `contracts/t2.py`'s `NextScalarC.post` checks `ErrWordOk` (`err_word_ok`), as does `wt2.py`'s nextscalar mode; mutation `next-errword-low` (bound `2`).
+
+
+- **B1 (b).** `grindCode`, `roundCode`, `sumcheckCode` and the per-source lemma plan dropped. `Er`: `(r .x23).toNat < errVariants`. `ErrSlot`: on `none`, the niche at `sret` and `ErrWordOk M (sret + ofNat ResultVecEE.Err.f0)`. Sources: 496 stores `2`; 87, 259 forward `next_scalars`' word (`NextScalarsC`: `StreamExhausted`); 483 forwards `grind_check`'s (`GrindCheckC.err_lt`). Merkle's split adopted: `RetS := Fr ∧ Post` (all `exit` reads), `Ret := RetS ∧ ErrSlot`. With `ErrWordOk` in `SumcheckC`'s `Err` arm, `ErrSlot` follows from `RetS`: `errSlot_of_retS` (proved), so no part proves it separately; it is kept because the brief names it.
+- **m1.** `Gd` adds `2 ≤ X.numer k` (twin: `Gd %d: the numerator below 2`); `Gd` and `Gd0` partition; the branch at 378 is dead from `Gd` (map).
+- **m2.** `ErrSlot`'s docstring: `sret + 16` is unspecified padding (the variants stored are fieldless), so no consumer reads it; the dead list (`liveness_sumcheck.dead`, `Defs.lean`'s "Dead on purpose") and the earlier defence section corrected.
+- **m3.** Gone with B1 (b): no per-source lemma remains.
+- **m4.** `gd-numer` and `eqs` mutations in `contracts/t4sc.py`; `sc-err-code` now adds 29 to the word read (the code's `2`, `3` reach 31).
+- **m5.** The two restatements named in the `GrindCheckC` section above.
+- **m6.** `status.md` row `Verifier.Transcript.Sumcheck`: `SumcheckC` (`Shared/Contracts/Sumcheck`), `Fail` `sumcheckFail`, state `cuts`. The map's 380 to 404 marked dead (`a5 = 0` whenever `a4 ≠ 0`). No cut at 114.
+- **M1.** `wt4_sumcheck.py` folds the reviewer's placements (`eq_after_slot`, `eq_before_slot`, `low`, `slot_low`, `tr_touch`, `one_block` in three orders, `one_block_on`, `on_proof`) and, in half the cases, pad blocks most of which are freed before the call (interior holes); the allocator's sret moved to `SP + 0x2000` (the new placements use `SP`). `on_proof` applies only with at most one stream scalar and two rounds (`placed on the Proof` counts the real ones; otherwise the case falls back to the stack array).
+
+### Twins
+
+`contracts/t2.py`: `grind_err_ok` (the `none` word `2` or `3`) in `GrindCheckC.post`; mutation `grind-err-code` (`GrindingNonce` taken for `4`). `wt2.py`'s grind mode checks the word and tallies it; its sixth argument may name mutations. `contracts/t2b.py`: `err_slot` (the niche and `ErrWordOk`) in both posts, mutation `errword-low` (bound `2`); `wt2b.py` uses it. `contracts/t3mk.py`: `Ret` reads `MerkleC`'s post through `err_slot` (exact `ErrSlot` kept). `contracts/t4sc.py`: `Er` and `Ret`'s `ErrSlot` check the bound, `Gd` the `2 ≤`.
+
+### Evidence
+
+From `formal/rv64mc`, `LEAN_SLOTS=12 LEAN_SLOT_MIN_FREE=40 LEAN_SLOT_NOSCOPE=1 campaign/scripts/lean-slot.sh --timeout ...`:
+- `lake build Rv64mcFaithful.ProofF.Transcript.GrindCheck.Entry Rv64mcFaithful.ProofF.Transcript.GrindCheck.Tail`: rc 0.
+- `lake build Rv64mcFaithful.ProofF.Transcript.Sumcheck.Defs`: rc 0; `... Merkle.Defs`: rc 0.
+- `lake build Rv64mcFaithful.ProofF.Keccak.VerifyLayer.PAAx Rv64mcFaithful.ProofF.Keccak.Open.PSum`: rc 0.
+- `lake build Rv64mcFaithful.ProofF.Transcript.NextScalarImage Rv64mcFaithful.ProofF.Transcript.GrindCheckImage Rv64mcFaithful.ProofF.Keccak.VerifyLayerImage Rv64mcFaithful.ProofF.Keccak.OpenImage Rv64mcFaithful.ProofF.Keccak.Pending Rv64mcFaithful.ProofF.Keccak.Open.PErr Rv64mcFaithful.ProofF.Keccak.Open.Parts Rv64mcFaithful.ProofF.Keccak.VerifyLayer.PAA Rv64mcFaithful.ProofF.Keccak.VerifyLayer.Parts Rv64mcFaithful.ProofF.Transcript.Sumcheck.Defs Rv64mcFaithful.ProofF.Transcript.Merkle.Defs` (every module of `git grep -l -E 'GrindCheckC|NextScalarC|MerkleC|SumcheckC' Rv64mcFaithful` or one importing it), after all four contract changes: `Build completed successfully (6196 jobs).`, rc 0 (every `#guard_msgs` axiom pin passes, so no `sorryAx`). No heartbeat raise.
+
+From `campaign/faithful/contract-fuzz` (`ELF=../../../out/genF.elf`, `W` the 36 fixture words files), all `python3 -I`:
+- `wt2.py . $ELF grind 3000 742`: `[('ok err 2', 973), ('ok err 3', 488), ('ok ok', 1051), ('panic', 488)]`, no FAIL (`run_wt2_grind_742.log`).
+- `wt2.py . $ELF grind 300 842 grind-err-code`: `('FAIL', 50)` (`run_wt2_grind_mut_grind-err-code_842.log`): caught.
+- `capture.py --mode contracts --contracts grind --flips 1 --seed 774 --jobs 8 $W/*.words`: `72 runs, 6047 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors` (`run_capture_t2_grind_774.log`); with `--mutate grind-err-code --seed 775`: `25 failures (Pre 0, other 25)`: caught.
+- `wt2b.py . $ELF merkle 3000 767`: no FAIL (1455 err, 134 err without room); `sumcheck 3000 768`: no FAIL (833 err); `errword-low` mutations at 300 (seeds 867, 868): 136 and 77 FAIL: caught.
+- `wt3_merkle.py . $ELF 3000 1531`: rc 0 (every `Err` code 1, 4, 5, 6, 7 through `Ret`).
+- `wt4_sumcheck.py . $ELF 3000 1631`: rc 0, no FAIL, no case excluded by `Pre`; every placement and both heap shapes reach all six cuts (`Er` 30 to 86 visits per placement); `placed on the Proof` 4.
+- Mutations, `wt4_sumcheck.py . $ELF 300 1632 <m>`: `sc-err-code` 148 FAIL, `gd-numer` 316, `eqs` 656, each rc 1: caught.
+- Liveness: `liveness_sumcheck.log` regenerated with the same two commands: `gaps: 0`, rc 0; `free pins missing: 0`, rc 0.
+- `NextScalar.Entry` rc 0 (slot script); the consumer build below includes `NextScalarImage`.
+- `wt2.py . $ELF nextscalar 3000 743`: `[('ok err', 1118), ('ok ok', 1301), ('panic', 581)]`, no FAIL; `nextscalar 300 843 next-errword-low`: `('FAIL', 121)`: caught.
+- `capture.py --contracts sumcheck-sc --cut sc-rd --cut sc-gd --cut sc-gd0 --cut sc-smp --cut sc-er --cut sc-ret --flips 1 --seed 1611 --jobs 8 $W/*.words`: `72 runs, 627 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors, 0 cut failures`, rc 0 (`run_capture_sc_cuts_1611.log`; the fixtures still never reach `Gd0` or `Er`, which the unit driver covers).
+- `capture.py --contracts merkle-mk --cut mk-path --cut mk-sib --cut mk-chk1 --cut mk-chk2 --cut mk-coll --cut mk-ret --flips 1 --seed 1511 --jobs 8 $W/*.words`: `72 runs, 37 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors, 0 cut failures`, rc 0 (`run_capture_mk_cuts_1511.log`).
+- `capture.py --mode contracts --contracts nextscalar --flips 1 --seed 776 --jobs 12 $W/*.words`: `72 runs, 63 calls checked, 0 failures (Pre 0, other 0)`, rc 0 (`run_capture_t2_nextscalar_776.log`; the fixtures reach no `Err`, which `wt2.py` covers).
 
 ## Not done / open
 
 - **`next_scalars`**: done, at the image (see "next_scalars at the image" above).
 - **`ring_switch` parts** (paused by the user, `brief-rs-parts-abc.md`): `RingSwitch2/Parts.lean` builds (continuations `At`, `Ret`, `Stp`; `Away` and region lemmas; `evec_buf`, `ringSwitch_none`; `Tr.keep`, `Inp.keep`, `Hp.keep` over any `OffFree` region). Part A (`partA`, entry to `GrindAt`, 158,691 heartbeats, no raise) built rc 0 before a later change of `Hp.keep`'s signature and was edited to match but not rebuilt against it, so it is an untracked draft at `campaign/faithful/wip/ringswitch2/A.lean` (the wip commit was dropped from the branch's history so that no wip is merged); B does not build (epilogue slot reads after the `used` store at `0xa0002008` hit max recursion: the address appears as `2684362760#64` and `0xa0002008#64`; the fix to try is `keep_slot` over a generic `A` with `A.toNat = 0xa0002008`), at `wip/ringswitch2/B.lean`; C is a first probe (`wip/ringswitch2/C_draft.lean`: split at the allocation call, pc 86). D to O not started. Nothing in the cuts or the contract was found false.
 - **Paused** (user, 2026-12-03): no build was run after the pause; every committed Lean module under `Rv64mcFaithful/` has its `.olean` newer than its source.
-- **`GrindCheckC`'s Err word** (found by sumcheck's cuts): to pin on `none`, a frozen change with its image proof updated.
+- **`GrindCheckC`'s Err word**: done in round 2 (below).
 - **`Transcript::sumcheck`** (`SumcheckC`, `Shared/Contracts/Sumcheck.lean`, frozen; 542 instructions, `status.md` row `Verifier.Transcript.Sumcheck`): not started, after the merkle cuts. High value: open hypothesis of K's (`Open`, `VerifyLayer`), B's (`vbb`, `table_sumcheck`) and W's (`VSO`) image theorems. Needs a map and frozen cuts first (over 500 instructions), and the shared Err-arm discriminant conjunct (W's, name pending), as `MerkleC` does.
 - **Not started:** the five VecRuntime contracts' proofs (`BoxNewUninitC`, `CloneEC`, `FromElemEC`, `RingWeightDropC`, `Frobenius8C`), `Transcript::merkle`'s six parts, once its cuts pass review.

@@ -17,17 +17,20 @@
 #   `Hp`: the blocks in use exactly the entry's and the point's, the top at most `tau + D`;  `HpP`: exactly the entry's,
 #     the point's and the polynomial's (fresh), the point's and the entry's ending at most `tau + D`;
 #   `Msg` (the Model reached round `k`'s grind, its polynomial and transcript), `Poly` (`EVecAtH` at `0xa0`: length,
-#     capacity at least the length, no wrap, the limbs), `a4` the numerator (`Gd`), the numerator below `2` (`Gd0`),
+#     capacity at least the length, no wrap, the limbs), `a4` the numerator and the numerator at least `2` (`Gd`), the
+#     numerator below `2` (`Gd0`),
 #     the Model's `sumcheckRoundPoly` done (`Smp`: the grind passed, the transcript after it);
-#   `Er`: the point's block with `0x88`, `0x90`, `Hp`, `0x0`, `s6`, `s8`, the Model `none` and no panic, `s7` the
-#     exact code (`sumcheckCode`);  `Ret`: `SumcheckC`'s post with its heap post (`PostRel`: no entry block freed, the
-#     new blocks the result's buffer, ending at most `tau + D`) and `ErrSlot` (the niche at `sret`, the code at
-#     `sret + 8`).
+#   `Er`: the point's block with `0x88`, `0x90`, `Hp`, `0x0`, `s6`, `s8`, the Model `none` and no panic, `s7` below
+#     `errVariants` (31);  `Ret`: `RetS` (`SumcheckC`'s post, its `Err` arm with `ErrWordOk`, and its heap post
+#     (`PostRel`: no entry block freed, the new blocks the result's buffer, ending at most `tau + D`)) and `ErrSlot`
+#     (the niche at `sret`, the word at `sret + 8` below 31).
 # A cut's index is checked against the order of visits in the call (`Rd k` is the `k`-th visit; `Gd`, `Gd0`, `Smp`
 # are of the current round). `MUT`: `sc-fx-end` (`Fx`: the equalities' end one short), `sc-acc-claim` (`Rd`'s claim's
 # first limb flipped: the Model), `sc-hp-top` (`Hp`: the top at most `tau + D - 8`), `sc-err-code` (`Er`, `ErrSlot`:
-# the code plus one), `sc-rg-k` (`Rg`: `s11 = k + 1`, the loop counter off by one), `sc-smp-poly` (`Smp`'s
-# polynomial's first coefficient's first limb flipped: a wrong value in a check cut). Standard library only.
+# the word read plus 29, so the code's `2` and `3` reach the bound), `sc-rg-k` (`Rg`: `s11 = k + 1`, the loop counter
+# off by one), `sc-smp-poly` (`Smp`'s polynomial's first coefficient's first limb flipped: a wrong value in a check
+# cut), `gd-numer` (`Gd`'s numerator plus one), `eqs` (`Eqs`: the first equality's tag word flipped in the snapshot).
+# Standard library only.
 import copy
 from llff import align_size
 from contracts.common import MUT, BOT, TOP
@@ -40,7 +43,7 @@ MOD = 'Verifier.Transcript.Sumcheck'
 ALLOCA = 0xa0002008
 STATIC_SPAN = (0xa0000f38, 0xa0000f90)   # the panic messages' bytes (`d_c34_99686aef`, `d_c24_*`)
 SAVES = [(0x148, 1), (0x140, 8), (0x138, 9)] + [(0x130 - 8 * k, 18 + k) for k in range(10)]
-STREAM_EXHAUSTED, GRINDING_NONCE = 2, 3
+STREAM_EXHAUSTED, GRINDING_NONCE, ERR_VARIANTS = 2, 3, 31
 
 
 def L(n):
@@ -139,7 +142,9 @@ def fr(cap, f, cc, d):
 
 
 def eqs_ok(cap, d):
-    for a, ws in d['ewords']:
+    for j, (a, ws) in enumerate(d['ewords']):
+        if 'eqs' in MUT and j == 0:
+            ws = [ws[0] ^ 1] + ws[1:]
         if [cap.peek(a + 8 * i) for i in range(len(ws))] != ws:
             return 'Eqs: equality at %x' % a
     return None
@@ -302,16 +307,19 @@ def cut_poly(name):
         r = r or hpp(cap, d, pb, bp) or tr(cap, d, t)
         if r:
             return '%s %d: %s' % (name, k, r)
-        if name == 'Gd' and cap.x[14] != rnd['numer']:
+        if name == 'Gd' and cap.x[14] != rnd['numer'] + (1 if 'gd-numer' in MUT else 0):
             return 'Gd %d: a4 the numerator' % k
+        if name == 'Gd' and not rnd['numer'] >= 2:
+            return 'Gd %d: the numerator below 2' % k
         if name == 'Gd0' and not rnd['numer'] < 2:
             return 'Gd0 %d: the numerator not below 2' % k
         return None
     return pred
 
 
-def code_of(d):
-    return d['code'] + (1 if 'sc-err-code' in MUT else 0)
+def err_word_ok(w):
+    """`ErrWordOk`'s bound on the error word `w`."""
+    return w + (29 if 'sc-err-code' in MUT else 0) < ERR_VARIANTS
 
 
 def cut_er(cap):
@@ -334,7 +342,7 @@ def cut_er(cap):
         return 'Er: 0x0, s6 or s8'
     if d['kind'] != 'err':
         return 'Er: the Model is %s' % d['kind']
-    return None if x[23] == code_of(d) else 'Er: s7 %d, want code %d' % (x[23], code_of(d))
+    return None if err_word_ok(x[23]) else 'Er: s7 %d not below errVariants' % x[23]
 
 
 def cut_ret(cap):
@@ -360,8 +368,8 @@ def cut_ret(cap):
     if d['kind'] == 'ok':
         return None
     slot = d['R'][10]
-    if cap.peek(slot) != M64 or cap.peek(slot + 8) != code_of(d):
-        return 'Ret: ErrSlot: niche %x code %d, want code %d' % (cap.peek(slot), cap.peek(slot + 8), code_of(d))
+    if cap.peek(slot) != M64 or not err_word_ok(cap.peek(slot + 8)):
+        return 'Ret: ErrSlot: niche %x word %d' % (cap.peek(slot), cap.peek(slot + 8))
     return None
 
 

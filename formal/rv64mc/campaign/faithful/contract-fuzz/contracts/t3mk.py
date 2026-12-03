@@ -15,8 +15,9 @@
 #   `Fx`: the words at `0x0`, `0x8`, `0x10`, `0x18`, `0x28`;  `Ck k`: checked, `k < n`, the first `k` roots the root;
 #   `Loop`'s root: the 32 bytes at `a2` in the cut's memory the entry's root;
 #   the cut's own registers and slots, the node words (`Digest::words` of `climbTo (P k) j`, `P k`'s root), the node's
-#   bytes at `0x30` (`Chk`), `n = |qs|` and the Model's `Ok` with the leaves (`Coll`), `MerkleC`'s post with its heap
-#   post (`RetS`) and the exact error (`ErrSlot`: the niche at `sret`, `errCode` at `sret + 8`) (`Ret`).
+#   bytes at `0x30` (`Chk`), `n = |qs|` and the Model's `Ok` with the leaves (`Coll`), `MerkleC`'s post (its `Err` arm
+#   the niche and `ErrWordOk`, `t2b.err_slot`) with its heap post (`RetS`) and the exact error (`ErrSlot`: the niche at
+#   `sret`, `errCode` at `sret + 8`) (`Ret`).
 # A cut's indices are checked against the order of visits in the call (`PathAt k` is the `k`-th visit; `SibAt k j`
 # follows `SibAt k (j - 1)` or `PathAt k`). `MUT`: `mk-fx-end` (`Fx`: the paths' end one path short), `mk-sib-node`
 # (`SibAt`'s node `climbTo (P k) (j + 1)`), `mk-ret-err` (`ErrSlot`: the code plus one), `mk-hp-top` (`Hp`: the top at

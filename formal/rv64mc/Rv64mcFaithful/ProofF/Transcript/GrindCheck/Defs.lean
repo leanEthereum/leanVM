@@ -36,7 +36,8 @@ abbrev Post (env : EnvH) (t : Model.TState) (bs : List Heap.Llff.Hole) :
   fun regs m r' m' => match (Model.TM.grindCheck (regs .x11).toNat).run t with
     | some ((), t') => r' .x10 = BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag ∧
         TranscriptAtH env m' (regs .x10) t' bs ∧ proofAddr m' (regs .x10) = proofAddr m (regs .x10)
-    | none => r' .x10 ≠ BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag ∧ ¬ grindFail (regs .x11).toNat t
+    | none => (r' .x10 = BitVec.ofNat 64 GenF.Layouts.VerifierError.StreamExhausted.tag ∨
+        r' .x10 = BitVec.ofNat 64 GenF.Layouts.VerifierError.GrindingNonce.tag) ∧ ¬ grindFail (regs .x11).toNat t
 
 /-- `GrindCheckC`'s write set. -/
 abbrev Wr (env : EnvH) : (Reg → Word) → MachineState → Word → Prop :=

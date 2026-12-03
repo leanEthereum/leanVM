@@ -31,10 +31,11 @@
     numerator `count - 1 + [eq]` in `a4`;
   * `Gd0 k` (label 212): as `Gd k`, the numerator below `2` (no grind);
   * `Smp k` (label 415): the grind passed, `Model.TM.sumcheckRoundPoly` done, the polynomial at `0xa0`;
-  * `Er` (label 497): the Model failed (not at a panic), the round's buffers freed, the exact code in `s7`;
-  * `Ret` (label 513, the epilogue): the slot written, `SumcheckC`'s heap post in memory and, on `Err`, the niche
-    and the exact code (`code`: `StreamExhausted` or `GrindingNonce`) (both the `Ok` and every `Err` exit meet here,
-    so the epilogue is proved once).
+  * `Er` (label 497): the Model failed (not at a panic), the round's buffers freed, a `VerifierError` discriminant
+    in `s7` (below `errVariants`);
+  * `Ret` (label 513, the epilogue): `RetS` (the frame and `SumcheckC`'s heap post in memory, whose `Err` arm has
+    the niche and `ErrWordOk`) and `ErrSlot` (on `Err`, the niche and `ErrWordOk` at `sret + 8`, which `RetS`
+    implies: `errSlot_of_retS`) (both the `Ok` and every `Err` exit meet here, so the epilogue is proved once).
 
   The parts (from, to; the labels; the calls):
 
@@ -50,7 +51,7 @@
   5. `push`: `Smp k` to `Rd (k + 1)` or `Ret`; 415 to 466, 69 to 71, 471 to 482; `duplex`, `poly_eval`,
      `deallocate`, `grow_one` (never reached: the capacity is `n`).
   6. `err`: `Er` to `Ret`; 497 to 512; `deallocate`.
-  7. `exit`: `Ret` to the return (the contract's post); 513 to 527; none.
+  7. `exit`: `RetS` to the return (the contract's post); 513 to 527; none.
 
   ## Dead on purpose (WFcommon rule 17)
 
@@ -59,9 +60,9 @@
   `concat` (`contract-fuzz/liveness_sumcheck.log`, `liveness_sumcheck.dead`), reports, beyond what each cut names,
   only these:
 
-  * `s9` at 72, 212, 333 and 497: stored at `sret + 16` on an `Err` exit (502), the `VerifierError`'s payload word,
-    which no variant the code stores here (`StreamExhausted`, `GrindingNonce`) has; `SumcheckC` and `Ret` state the
-    niche and the code only.
+  * `s9` at 72, 212, 333 and 497: stored at `sret + 16` on an `Err` exit (502), unspecified padding of the
+    fieldless `VerifierError` variants the code stores here (`StreamExhausted`, `GrindingNonce`); `SumcheckC` and
+    `Ret` state the niche and the discriminant's bound only.
   * `a0`, `a1` at 513: the return's conservative result registers; `sumcheck` returns through the slot.
 
   Read through pointers and stated by `Fr`'s `Pre` and `FrameW`, `Eqs` and `Tr`: the equalities, the transcript and
@@ -70,13 +71,12 @@
   ## Main definitions
 
   * `Out`, `Pre`, `Spec`, `Ctx`, `Ctx.Ok`, `LinkOk`
-  * `grindCode`, `roundCode`, `sumcheckCode`
   * `Fr`, `Eqs`, `Fx`, `Rg`, `Acc`, `Pt`, `Tr`, `Hp`, `HpP`, `Msg`, `Poly`, `Loop`, `Post`, `ErrSlot`
-  * `Rd`, `Gd`, `Gd0`, `Smp`, `Er`, `Ret`
+  * `Rd`, `Gd`, `Gd0`, `Smp`, `Er`, `RetS`, `Ret`
 
   ## Main results
 
-  * `sumcheckC_iff`, `offsets`
+  * `sumcheckC_iff`, `offsets`, `errSlot_of_retS`
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Contracts.Sumcheck
@@ -117,7 +117,9 @@ abbrev Spec (env : EnvH) (t : Model.TState) (bs : List Hole) (claim : E) (eqs : 
       EAtH m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.VecEE.f1) (Model.limbs c) ∧
       TranscriptAtH env m' (regs .x11) t' bs ∧ proofAddr m' (regs .x11) = proofAddr m (regs .x11)
   | none => live'.Perm live ∧ m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.tagOffset) =
-      BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.tag ∧ ¬ sumcheckFail (regs .x14).toNat eqs ([], claim) t
+      BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.tag ∧
+      ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.f0) ∧
+      ¬ sumcheckFail (regs .x14).toNat eqs ([], claim) t
 
 /-- **`SumcheckC` is `ContractXTH` over `Pre`, `Spec` and `Out`**, by definition. -/
 theorem sumcheckC_iff {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} :
@@ -145,34 +147,6 @@ theorem offsets :
       0xffffffffffffffff = GenF.Layouts.ResultUnit.Ok.tag ∧ 0xffffffffffffffff = GenF.Layouts.ResultVecEE.Err.tag ∧
       0xffffffffffffffff = GenF.Layouts.ResultVecE.Err.tag := by
   decide
-
-/-! ## The error the code stores -/
-
-/-- **`grind_check`'s error where it fails without a panic**: `StreamExhausted` (`self.next()?`, no nonce left), else
-`GrindingNonce` (the proof of work short). -/
-def grindCode (t : Model.TState) : Nat :=
-  if (t.proof.stream[t.streamOffset]?).isSome then GenF.Layouts.VerifierError.GrindingNonce.tag
-  else GenF.Layouts.VerifierError.StreamExhausted.tag
-
-/-- **A round's error where it fails without a panic** (`Model.TM.sumcheckRoundPoly`'s steps in order):
-`next_scalar` (no equality) and `next_scalars` fail only with `StreamExhausted`, the grind with `grindCode`. -/
-def roundCode (count : Nat) : Option E → Model.TState → Nat
-  | none, t => match Model.TM.nextScalar.run t with
-    | some (_, t₁) => match (Model.TM.nextScalars (Model.usizeSub count 2)).run t₁ with
-      | some (_, t₂) => grindCode t₂
-      | none => GenF.Layouts.VerifierError.StreamExhausted.tag
-    | none => GenF.Layouts.VerifierError.StreamExhausted.tag
-  | some _, t => match (Model.TM.nextScalars (Model.usizeSub count 1)).run t with
-    | some (_, t₁) => grindCode t₁
-    | none => GenF.Layouts.VerifierError.StreamExhausted.tag
-
-/-- **`sumcheck`'s error where it fails without a panic**: the first failing round's (`roundCode`), every round
-before it succeeding (`Model.TM.sumcheck`'s fold, from the accumulator `acc`). -/
-def sumcheckCode (count : Nat) : List (Option E) → List E × E → Model.TState → Nat
-  | [], _, _ => GenF.Layouts.VerifierError.StreamExhausted.tag
-  | e :: es, acc, t => match (Model.TM.sumcheckRound count acc e).run t with
-    | some (acc', t') => sumcheckCode count es acc' t'
-    | none => roundCode count e t
 
 /-! ## One call -/
 
@@ -343,12 +317,13 @@ def Loop (X : Ctx) (k : Nat) (pt : List E) (c : E) (tk : Model.TState) (Q : Word
 def Post (X : Ctx) (M : MachineState) : Prop :=
   HeapPost X.env.alloc X.live [] X.τ X.D (Spec X.env X.t X.bs X.claim X.eqs X.live X.regs X.m M) M
 
-/-- **The slot's error, exactly** where the Model fails: the niche at `sret + 0`, `sumcheckCode` at `sret + 8`
-(`SumcheckC`'s `Err` post pins only the niche). -/
+/-- **The slot's error** where the Model fails: the niche at `sret + 0`, a `VerifierError` discriminant at
+`sret + 8` (`ErrWordOk`, not an exact code: the Model names no error). `sret + 16` is unspecified padding (the
+variants the code stores have no field), so no consumer reads it. -/
 def ErrSlot (X : Ctx) (M : MachineState) : Prop :=
   (Model.TM.sumcheck X.claim X.count X.eqs).run X.t = none →
     M.getMem (X.regs .x10) = BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.tag ∧
-      M.getMem (X.regs .x10 + 8#64) = BitVec.ofNat 64 (sumcheckCode X.count X.eqs ([], X.claim) X.t)
+      ErrWordOk M (X.regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.f0)
 
 /-! ## The cuts -/
 
@@ -359,10 +334,10 @@ def Rd (X : Ctx) (k : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
     M.getMem (X.at_ 0x78) = (Model.limbs c).1 ∧ M.getMem (X.at_ 0x80) = (Model.limbs c).2
 
 /-- **Round `k`'s polynomial built** (label 333): `Msg`, the polynomial at `0xa0` in use, the transcript at `t2`,
-the grind's numerator in `a4`. -/
+the grind's numerator in `a4`, at least `2` (below it the code goes to label 212, `Gd0`). -/
 def Gd (X : Ctx) (k : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ pt c tk Q poly t2 bp, Loop X k pt c tk Q r M ∧ HpP X Q bp M ∧ Msg X k c tk poly t2 ∧ Tr X t2 M ∧
-    Poly X poly bp M ∧ r .x14 = BitVec.ofNat 64 (X.numer k)
+    Poly X poly bp M ∧ r .x14 = BitVec.ofNat 64 (X.numer k) ∧ 2 ≤ X.numer k
 
 /-- **Round `k`'s polynomial built, no grind** (label 212): as `Gd` with the numerator below `2` (`count = 2`, no
 equality). -/
@@ -377,17 +352,31 @@ def Smp (X : Ctx) (k : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
     (Model.TM.sumcheckRoundPoly X.count c (X.e k)).run tk = some (poly, t3) ∧ Tr X t3 M ∧ Poly X poly bp M
 
 /-- **The Model failed** (label 497), not at a panic: the slot at `0x0`, the point's buffer (capacity `n` at `0x88`,
-pointer at `0x90`) the only block in use besides the entry's, the allocator and its hole list in `s6`, `s8`, the
-exact code in `s7` (each source, 496, 87 and 259, 483, its own lemma from `Acc k` and `roundCode`, rule 18). -/
+pointer at `0x90`) the only block in use besides the entry's, the allocator and its hole list in `s6`, `s8`, a
+`VerifierError` discriminant in `s7` (`StreamExhausted` stored at 496, `next_scalars`' word at 87 and 259, which
+`NextScalarsC` pins, `grind_check`'s at 483, which `GrindCheckC.err_lt` bounds). -/
 def Er (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
   Fr X r M ∧ (∃ Q, Hp X Q M ∧ M.getMem (X.at_ 0x88) = BitVec.ofNat 64 X.n ∧ M.getMem (X.at_ 0x90) = Q ∧
       InHeapB X.env (X.pb Q) ∧ X.pb Q ∉ X.live) ∧
     M.getMem (X.at_ 0x0) = X.regs .x10 ∧ r .x22 = allocA ∧ r .x24 = allocA + 8#64 ∧
     (Model.TM.sumcheck X.claim X.count X.eqs).run X.t = none ∧ ¬ sumcheckFail X.count X.eqs ([], X.claim) X.t ∧
-    r .x23 = BitVec.ofNat 64 (sumcheckCode X.count X.eqs ([], X.claim) X.t)
+    (r .x23).toNat < errVariants
 
-/-- **The epilogue** (label 513): the frame, `SumcheckC`'s heap post in memory, and on `Err` the exact code. -/
+/-- **The epilogue's safety half** (label 513): the frame and `SumcheckC`'s heap post in memory, all that `exit`
+reads. -/
+def RetS (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
+  Fr X r M ∧ Post X M
+
+/-- **The epilogue** (label 513): `RetS`, and on `Err` the slot's error. -/
 def Ret (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
-  Fr X r M ∧ Post X M ∧ ErrSlot X M
+  RetS X r M ∧ ErrSlot X M
+
+/-- `RetS` gives `ErrSlot`: `SumcheckC`'s `Err` arm states the niche and the discriminant. -/
+theorem errSlot_of_retS {X : Ctx} {r : Reg → Word} {M : MachineState} (h : RetS X r M) : ErrSlot X M := by
+  intro hn
+  obtain ⟨-, _, _, -, -, hS⟩ := h
+  have hn' : (Model.TM.sumcheck X.claim (X.regs .x14).toNat X.eqs).run X.t = none := hn
+  rw [Spec, hn'] at hS
+  exact ⟨by simpa using hS.2.1, hS.2.2.1⟩
 
 end Rv64mc.ProofF.Transcript.Sumcheck

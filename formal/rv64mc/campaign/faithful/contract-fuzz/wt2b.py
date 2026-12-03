@@ -13,7 +13,8 @@
 # for the peak). Checked per case: the stop exactly as the contract's (`a0 = 2 ∧ (¬ Room τ P ∨ Fail)`, `Fail` the
 # reference's panic for `sumcheck`, `False` for `merkle`), else the return, the post against the reference, the heap
 # post (on `Ok` the free holes the complement of the result's buffer alone, which ends by `τ + D`; on `Err` every byte
-# freed), and the frame (the stack below `sp`, `Out`, the allocator's static, the free heap at entry).
+# freed), and the frame (the stack below `sp`, `Out`, the allocator's static, the free heap at entry). An `Err`'s slot:
+# the niche and `ErrWordOk` (`t2b.err_slot`).
 # MUT names one of `contracts/t2b.py`'s mutations.
 import sys, random, time
 HERE = sys.argv[1]; ELF = sys.argv[2]; MODE = sys.argv[3]; N = int(sys.argv[4]); SEED = int(sys.argv[5])
@@ -264,8 +265,9 @@ def t_merkle():
         return
     ok_buf = None
     if kind == 'err':
-        if E.peek(SLOT) != M64:
-            fail('Err slot', 'got Ok')
+        w = t2b.err_slot(E, SLOT)
+        if w:
+            fail(w)
             return
     else:
         cap, ptr, ln = t2b.vec(E, SLOT)
@@ -347,8 +349,9 @@ def t_sumcheck():
         return
     ok_buf = None
     if kind == 'err':
-        if E.peek(SLOT) != M64:
-            fail('Err slot', 'got Ok')
+        w = t2b.err_slot(E, SLOT)
+        if w:
+            fail(w)
             return
     else:
         cap, ptr, ln = t2b.vec(E, SLOT)

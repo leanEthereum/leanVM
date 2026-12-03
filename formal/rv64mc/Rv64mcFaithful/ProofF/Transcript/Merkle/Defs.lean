@@ -65,8 +65,9 @@
 
   ## `Err` side apart (WFcommon rule 18)
 
-  An `Err` exit's part proves `RetS` and `ErrAt X c M` (the niche and its own literal code `c`, facts of the run) in
-  its main theorem, and `ErrSlot` in a lemma of its own, by `errSlot_of_errAt` from `errCode X = c` (a Model lemma of
+  An `Err` exit's part proves `RetS` (whose `Post` now asks `MerkleC`'s `ErrWordOk`, from `ErrAt.errWordOk` and the
+  literal's bound by `decide`) and `ErrAt X c M` (the niche and its own literal code `c`, facts of the run) in its
+  main theorem, and `ErrSlot` in a lemma of its own, by `errSlot_of_errAt` from `errCode X = c` (a Model lemma of
   the branch); an `Ok` exit's part proves `ErrSlot` by `errSlot_of_some` from the Model's `some`. `exit` reads only
   `RetS`, so a later scope cut deletes those lemmas and `ErrSlot`, not a part proof.
 
@@ -78,7 +79,8 @@
 
   ## Main results
 
-  * `merkleC_iff`, `offsets`, `debruijn_table`, `errSlot_of_errAt`, `errSlot_of_some`
+  * `merkleC_iff`, `offsets`, `debruijn_table`, `errSlot_of_errAt`, `errSlot_of_some`, `errCode_lt`,
+    `ErrAt.errWordOk`, `ErrSlot.errWordOk`
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Contracts.Merkle
@@ -117,7 +119,8 @@ abbrev Spec (env : EnvH) (t : Model.TState) (bs : List Hole) (root : List (BitVe
       PVecAtH GenF.Layouts.SliceE.byteSize (KSliceAtH bs) m' (regs .x10) rows bufs ∧
       TranscriptAtH env m' (regs .x11) t' bs ∧ proofAddr m' (regs .x11) = proofAddr m (regs .x11)
   | none => live'.Perm live ∧ m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.tagOffset) =
-      BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.tag
+      BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.tag ∧
+      ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.f0)
 
 /-- **`MerkleC` is `ContractXTH` over `Pre`, `Spec` and `Out`**, by definition. -/
 theorem merkleC_iff {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} :
@@ -351,8 +354,8 @@ def ErrAt (X : Ctx) (c : Nat) (M : MachineState) : Prop :=
   M.getMem (X.regs .x10) = BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.tag ∧
     M.getMem (X.regs .x10 + 8#64) = BitVec.ofNat 64 c
 
-/-- **The slot's error, exactly** where the Model fails: `ErrAt` at `errCode` (`MerkleC`'s `Err` post pins only the
-niche). -/
+/-- **The slot's error, exactly** where the Model fails: `ErrAt` at `errCode` (`MerkleC`'s `Err` post pins the niche
+and only bounds the code, `ErrWordOk`; `ErrSlot.errWordOk`). -/
 def ErrSlot (X : Ctx) (M : MachineState) : Prop :=
   (Model.TM.merkle X.root (X.regs .x13) X.qs X.w).run X.t = none → ErrAt X (errCode X) M
 
@@ -369,6 +372,24 @@ def Ret (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
 theorem errSlot_of_errAt {X : Ctx} {c : Nat} {M : MachineState} (h : ErrAt X c M) (hc : errCode X = c) :
     ErrSlot X M :=
   fun _ => hc ▸ h
+
+/-- Every code `errCode` names is a `VerifierError` variant. -/
+theorem errCode_lt (X : Ctx) : errCode X < errVariants := by
+  unfold errCode; split_ifs <;> decide
+
+/-- An `Err` exit's stores give `MerkleC`'s `ErrWordOk`, for a code naming a variant. -/
+theorem ErrAt.errWordOk {X : Ctx} {c : Nat} {M : MachineState} (h : ErrAt X c M) (hc : c < errVariants) :
+    ErrWordOk M (X.regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.f0) := by
+  unfold ErrWordOk
+  rw [show X.regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.f0 = X.regs .x10 + 8#64 from rfl, h.2,
+    BitVec.toNat_ofNat, Nat.mod_eq_of_lt (lt_trans hc (by decide))]
+  exact hc
+
+/-- `ErrSlot` implies `MerkleC`'s `Err` word bound. -/
+theorem ErrSlot.errWordOk {X : Ctx} {M : MachineState} (h : ErrSlot X M)
+    (hn : (Model.TM.merkle X.root (X.regs .x13) X.qs X.w).run X.t = none) :
+    ErrWordOk M (X.regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.f0) :=
+  (h hn).errWordOk (errCode_lt X)
 
 /-- An `Ok` exit's `ErrSlot` lemma: the Model succeeds. -/
 theorem errSlot_of_some {X : Ctx} {M : MachineState} {v : List (List Word) × Model.TState}

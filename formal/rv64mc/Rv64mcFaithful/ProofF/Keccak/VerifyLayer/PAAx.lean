@@ -325,6 +325,7 @@ theorem aa1_post {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer.Link} {need : N
       | none => live'.Perm (bP ++ bM ++ bE ++ bPt ++ V.live) ∧
           m1.getMem (V.sl 0x2b0 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.tagOffset) =
             BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.tag ∧
+          ErrWordOk m1 (V.sl 0x2b0 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.f0) ∧
           ¬ sumcheckFail 4 (List.replicate 11 none) ([], v1) t3)
     (hTr : Tr V (bP ++ bM ++ bE ++ bPt) t3 M) (h2 : r' .x2 = V.sp) (h20 : r' .x20 = V.tr)
     (h22 : r' .x22 = 0xffffffffffffffff#64) (h23 : r' .x23 = M.getMem (V.sl 0x2b0))
@@ -345,7 +346,7 @@ theorem aa1_post {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer.Link} {need : N
     refine ⟨bufs, hbase hA' hr hp hfrs hS hc h2, ⟨hT, hq.trans hTr.2⟩, ?_, ?_⟩
     · simpa only [GenF.Layouts.VecEE.f0, BitVec.add_zero] using hev
     · simpa only [Ent.sl, GenF.Layouts.VecEE.f1, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using hea
-  · obtain ⟨hp, htag, hnf⟩ := hm
+  · obtain ⟨hp, htag, -, hnf⟩ := hm
     rw [e] at hp
     have hr0 : PostRel ((bP ++ bM ++ bE ++ bPt) ++ V.live) [] (V.τ + (spentZ V + scD V.c.point.length)) 0 live' :=
       ⟨fun b hb _ => hp.mem_iff.2 hb, fun b hb hbl => absurd (hp.mem_iff.1 hb) hbl⟩

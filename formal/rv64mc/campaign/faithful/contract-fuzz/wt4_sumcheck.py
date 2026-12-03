@@ -6,13 +6,18 @@
 # tail's or the polynomial's allocation fails: the `halt` stop). `grow_one` (456 to 466) and `panic_bounds_check`
 # (537 to 541) are never reached: the point's capacity is the rounds' and `n_pending <= 4`. Adversarial placements
 # (`Pre` allows each): the slot on the equalities (at their start or inside), the equalities at the stack window's end,
-# inside the proof's stream buffer, the transcript and the slot in a heap block, an empty slice's pointer dangling.
+# inside the proof's stream buffer, the transcript and the slot in a heap block, an empty slice's pointer dangling;
+# the equalities touching the slot on either side, the equalities or the slot at the caller's `sp`, the transcript
+# touching the equalities and the slot, the transcript, the slot and the equalities in one block in use (three orders,
+# and the slot on the equalities there), the equalities on the `Proof` itself (at most one stream scalar, two rounds:
+# its header read as `Option<E>`s).
 #
 #   python3 -I wt4_sumcheck.py HERE ELF N SEED [MUT,...]
 #
 # The proof's stream (0 to `rounds * count + 2` random scalars) and the equalities (in a heap block, on the caller's
 # stack, or under the slot itself, which `Pre` allows) are allocated through the image's `allocate_first_fit` from an
-# empty heap (the blocks in use exact); the slot and the transcript on the caller's stack. Where `SumcheckC`'s `Pre`
+# empty heap (the blocks in use exact), in half the cases among pad blocks most of which are freed before the call (a
+# hole list with interior holes, as every fixture's); the slot and the transcript on the caller's stack. Where `SumcheckC`'s `Pre`
 # holds (`t4sc.SumcheckScC.pre`), each cut of `t4sc.CUTS` is checked at its label through a shim of capture's state
 # (`Shim`: the registers, memory, the blocks in use tracked at each allocator entry and return, the heap's top, the
 # frame with the entry registers and the snapshot; `FrameW` from the words written so far, against `HeapW`). Per case
@@ -33,6 +38,8 @@ BOT = 0x20000000; TOP = 0x78000000; SP = 0xbfff0000; STACKLIM = 0xb0000000; RET 
 ALLOC = 0xa0002008; SELF = ALLOC + 8; STAT = 48
 SC = 0x80012b44; AFF = 0x80000c3c; DEALLOC = 0x800009a4
 TR, ARR = SP + 0x80, SP + 0x300
+PLACES = ['heap', 'heap', 'stack', 'slot', 'slot_mid', 'edge', 'heap_tr', 'proof', 'eq_after_slot', 'eq_before_slot',
+          'low', 'slot_low', 'tr_touch', 'one_block', 'one_block_on', 'on_proof']
 EDGE = 0xc0000000  # the stack window's end
 M64 = (1 << 64) - 1
 rng = random.Random(SEED)
@@ -85,7 +92,7 @@ live = {}
 
 
 def alloc(n):
-    sret = SP + 0x10
+    sret = SP + 0x2000
     r = go(AFF, [sret, SELF, 8, n])
     if r != 'ret' or not E.peek(sret + 8): return None
     p, z = E.peek(sret), E.peek(sret + 16)
@@ -181,13 +188,17 @@ def case():
            for _ in range(rounds)]
     need = rounds * count + 2
     ns = rng.randrange(0, need) if kind == 'short' else need
+    holes_ = rng.random() < 0.5
+    pads = [alloc(rng.choice([16, 32, 64, 96, 160, 320])) for _ in range(rng.randrange(1, 4) if holes_ else 0)]
     q = alloc(48)
+    if holes_ and rng.random() < 0.7: pads.append(alloc(rng.choice([16, 48, 96, 400])))
     sb = alloc(16 * ns) if ns else 8
     for k in range(ns):
         E.poke(sb + 16 * k, rng.getrandbits(64)); E.poke(sb + 16 * k + 8, rng.getrandbits(64))
     put_vec(q, ns, sb, ns)
     put_vec(q + 24, 0, 8, 0)
-    place = rng.choice(['heap', 'heap', 'stack', 'slot', 'slot_mid', 'edge', 'heap_tr', 'proof'])
+    place = rng.choice(PLACES)
+    poke = True
     slot = SP + 0x40
     if place == 'heap' and rounds:
         eb = alloc(24 * rounds)
@@ -202,16 +213,46 @@ def case():
         blk = alloc(360 + 40)
         TR, slot = (blk, blk + 360) if rng.random() < 0.5 else (blk + 40, blk)
         eb = alloc(24 * rounds) if rounds else 8
+    elif place == 'eq_after_slot':
+        eb = slot + 40; TR = eb + 24 * rounds
+    elif place == 'eq_before_slot':
+        slot = ARR + 24 * rounds; eb = ARR
+    elif place == 'low':          # the equalities at the caller's sp, the slot right after, then the transcript
+        eb = SP; slot = SP + 24 * rounds; TR = slot + 40
+    elif place == 'slot_low':     # the slot at the caller's sp, the transcript touching it
+        slot = SP; TR = SP + 40; eb = TR + 360
+    elif place == 'tr_touch':     # the transcript touching the equalities on both sides
+        eb = ARR; TR = ARR + 24 * rounds; slot = TR + 360
+    elif place == 'one_block':    # the transcript, the slot and the equalities in one block in use
+        blk = alloc(360 + 40 + 24 * rounds + 16)
+        o = rng.randrange(3)
+        if o == 0: TR, slot, eb = blk, blk + 360, blk + 400
+        elif o == 1: eb, TR, slot = blk, blk + 24 * rounds, blk + 24 * rounds + 360
+        else: slot, eb, TR = blk, blk + 40, blk + 40 + 24 * rounds
+    elif place == 'one_block_on':  # in one block, the slot on the equalities
+        blk = alloc(360 + 40 + 24 * rounds + 16)
+        TR, eb = blk, blk + 360
+        slot = eb + 8 * rng.randrange(0, 3 * max(rounds, 1))
+    elif place == 'on_proof' and rounds <= 2 and ns <= 1:   # the equalities on the `Proof`'s stream header
+        eb = q
+        eqs = ([None] if ns == 0 else [(sb, 1)]) + [None] * (rounds - 1)
+        poke = False
+        bump('placed on the Proof')
     elif place == 'proof' and ns >= 2 * rounds and rounds:
         eb = sb + 16 * rng.randrange(0, ns - 2 * rounds + 1)
     else:
         eb = ARR if rounds else 8
     if not rounds and rng.random() < 0.5:
         eb = rng.choice([1, 8, 0xdead0, 0xfffffffffffffff8, EDGE])   # an empty slice's pointer, dangling
-    for k, e_ in enumerate(eqs):
+    for k, e_ in (enumerate(eqs) if poke else []):
         E.poke(eb + 24 * k, 0 if e_ is None else 1)
         E.poke(eb + 24 * k + 8, rng.getrandbits(64) if e_ is None else e_[0])
         E.poke(eb + 24 * k + 16, rng.getrandbits(64) if e_ is None else e_[1])
+    for p_ in pads:
+        if rng.random() < 0.7:
+            z = live.pop(p_)
+            if go(DEALLOC, [SELF, p_, 8, z]) != 'ret': sys.exit('pad free')
+            E.poke(ALLOC, E.peek(ALLOC) - z)
     if kind == 'noroom':
         alloc(TOP - hi() - rng.choice([16, 32, 48, 64, 96, 128, 256]))
     put_sponge(TR, kind == 'panic')
@@ -224,7 +265,7 @@ def case():
     call = Call(regs); call.tau = hi()
     pre = call.con.pre(call)
     if pre is not None:
-        bump('excluded (%s)' % pre); return
+        bump('excluded (%s) %s' % (pre, place)); return
     live0 = dict(live)
     shim = Shim(Frame(call), live0, slot)
     hk = {}
@@ -254,7 +295,8 @@ def case():
         call.regs[:] = rs; call.regs[2] = SP
         call.data = call.con.snap(call)
         d = call.data.x
-        sh[0] = '%s c%d n%d %s %s' % (kind, min(count, 10), min(rounds, 1), place, d['kind'])
+        sh[0] = '%s c%d n%d %s%s %s' % (kind, min(count, 10), min(rounds, 1), place, ' holes' if holes_ else '',
+                                         d['kind'])
     r = go(SC, args, entry=entry)
     E.hooks = {}
     d = call.data.x
