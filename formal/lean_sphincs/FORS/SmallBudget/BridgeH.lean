@@ -24,6 +24,8 @@ open Concrete Completeness _root_.FORS.Security.Graph GraphCorrectness TargetAss
 attribute [local instance] Classical.propDecidable
 
 attribute [local irreducible] ReferenceChoice.selection encodingAttemptLimit
+-- The rich programs stay folded: an argument's type is put in weak head normal form, which would run them.
+attribute [local irreducible] richProgram
 
 -- The linter puts each named binder's type in weak head normal form: here the stopped run of the rich program.
 set_option linter.constructorNameAsVariable false in
@@ -57,9 +59,8 @@ theorem win_implies_badAM (hb : 0 < keptHeight topLayer) (adversary : Adversary)
     known prepared.2 cacheF _ entries hstop
   obtain ⟨-, hcached⟩ := lazy_cached_rich (sampleModel parameterOutput highs) table _ _ _ _
     known prepared.2 cacheF _ entries hstop
-  have hOnly : OnlyC (richProgram (Internalize.internalize adversary) q (truncateHash parameterOutput)
-      (sampleData parameterOutput fixed highs remaining steps)) :=
-    OnlyC.withReveals (OnlyC.cap (OnlyC.costGameX _ _ adversary) q)
+  have hOnly := OnlyC.richProgram adversary q (truncateHash parameterOutput)
+    (sampleData parameterOutput fixed highs remaining steps)
   have hshortE := costRun_entries_short _ table _ hOnly _ hrun
   obtain ⟨seed, hseed⟩ := exists_seed_avoiding _ hmarks
   have hseed' : ∀ input, Sum.inl input ∈ entries → ¬SeedGuess.SeedHit input seed := fun input hinput hhit =>
@@ -298,6 +299,8 @@ attribute [local instance] sampleCellFintypeInst sampleCellDecEq hiddenTableSamp
 
 -- The linter puts each named binder's type in weak head normal form: here the stopped run of the rich program.
 set_option linter.constructorNameAsVariable false in
+-- The rich programs stay folded: an argument's type is put in weak head normal form, which would run them.
+attribute [local irreducible] richProgramH in
 /-- One table, keeping the valid outcome, the signer honest. -/
 theorem stopped_table_leV (hb : 0 < keptHeight topLayer) (adversary : Adversary) (q : ℕ) (hq : q < 2 ^ 256)
     (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)

@@ -328,6 +328,8 @@ attribute [local irreducible] ReferenceChoice.selection encodingAttemptLimit
 
 -- The linter puts each named binder's type in weak head normal form: here the stopped run of the rich program.
 set_option linter.constructorNameAsVariable false in
+-- The rich programs stay folded: an argument's type is put in weak head normal form, which would run them.
+attribute [local irreducible] richProgram in
 theorem win_implies_badM (hb : 0 < keptHeight topLayer) (adversary : Adversary) (q : Nat)
     (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)
     (remaining : RemainingOutputs) (steps : Message → Randomness)
@@ -350,9 +352,8 @@ theorem win_implies_badM (hb : 0 < keptHeight topLayer) (adversary : Adversary) 
     (knownOf (truncateHash parameterOutput) fixed) prepared.2 cacheF _ entries hstop
   obtain ⟨-, hcached⟩ := lazy_cached_rich (sampleModel parameterOutput highs) table _ _ _ _
     (knownOf (truncateHash parameterOutput) fixed) prepared.2 cacheF _ entries hstop
-  have hOnly : OnlyC (richProgram (Internalize.internalize adversary) q (truncateHash parameterOutput)
-      (sampleData parameterOutput fixed highs remaining steps)) :=
-    OnlyC.withReveals (OnlyC.cap (OnlyC.costGameX _ _ adversary) q)
+  have hOnly := OnlyC.richProgram adversary q (truncateHash parameterOutput)
+    (sampleData parameterOutput fixed highs remaining steps)
   have hshortE := costRun_entries_short _ table _ hOnly _ hrun
   obtain ⟨seed, hseed⟩ := exists_seed_avoiding _ hmarks
   have hseed' : ∀ input, Sum.inl input ∈ entries → ¬SeedGuess.SeedHit input seed := fun input hinput hhit =>
@@ -556,10 +557,13 @@ theorem stopped_richH {A : Type} (model : HiddenRows.Model HashInput HashOutput 
   simp only [Prod.mk.injEq] at heq
   obtain ⟨rfl, rfl⟩ := heq
   refine ⟨budget, entries', hmarks, ?_⟩
-  rwa [erase_trace_richProgram]
+  rw [erase_trace_richProgram]
+  exact hstop'
 
 -- The linter puts each named binder's type in weak head normal form: here the stopped run of the rich program.
 set_option linter.constructorNameAsVariable false in
+-- The rich programs stay folded: an argument's type is put in weak head normal form, which would run them.
+attribute [local irreducible] richProgram richProgramH in
 /-- **Win implication for the honest program.** -/
 theorem win_implies_bad (hb : 0 < keptHeight topLayer) (adversary : Adversary) (q : Nat) (hq : q < 2 ^ 256)
     (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)
