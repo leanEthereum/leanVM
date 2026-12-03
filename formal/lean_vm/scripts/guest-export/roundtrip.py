@@ -34,7 +34,7 @@ for path in sorted(bc.glob("Bytecode*.lean")):
     for m in re.finditer(r"def (f\d+c\d+) : List LeanIsaInstruction := \[\n(.*?)\]\n", text, re.S):
         chunks[m.group(1)] = [offset_form(l.strip().rstrip(",")) for l in m.group(2).splitlines() if l.strip()]
 ftext = (data / "LeanVM/Guest/Data/Functions.lean").read_text()
-for m in re.finditer(r'def f(\d+) : CompiledFunction :=\n  ⟨"([A-Za-z0-9_]+)", (\d+), (\d+), \[([^\]]*)\]⟩', ftext):
+for m in re.finditer(r'def f(\d+) : CompiledFunction :=\n  CompiledFunction.mk "([A-Za-z0-9_]+)" (\d+) (\d+) \[([^\]]*)\]', ftext):
     fns.append((int(m.group(1)), m.group(2), int(m.group(3)), int(m.group(4)),
                 [c.strip().removeprefix("Offsets.") for c in m.group(5).split(",") if c.strip()]))
 table = ftext
