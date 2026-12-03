@@ -28,6 +28,8 @@ public section
 
 /-! ## The primitives -/
 
+theorem natF_eq {β : Type} (n : ℕ) (k : ℕ → β) : natF n k = k n := rfl
+
 theorem hasU_eq (t : Trie Unit) (o : ℕ) : hasU t o = has t o := by
   simp only [hasU, has, getF_eq]
   cases t.get o <;> rfl
