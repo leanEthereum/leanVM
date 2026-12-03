@@ -419,11 +419,11 @@ theorem mEvs_callsX {σ : Val} {c : Call} (hc : c ∈ calls (mEvs σ)) (hx : c.f
   rcases List.mem_append.mp hc with hc | hc
   · rw [e1] at hc
     simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false, mkCall] at hc
-    rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp_all
+    rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp at hx ⊢
   rcases List.mem_append.mp hc with hc | hc
   · split at hc
     · rw [e2] at hc; simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
-        or_false, mkCall] at hc; subst hc; simp_all
+        or_false, mkCall] at hc; subst hc; simp at hx ⊢
     · rw [e2'] at hc; exact absurd hc List.not_mem_nil
   rcases List.mem_append.mp hc with hc | hc
   · rw [e3] at hc
@@ -433,10 +433,10 @@ theorem mEvs_callsX {σ : Val} {c : Call} (hc : c ∈ calls (mEvs σ)) (hx : c.f
   · split at hc
     · rw [e4] at hc; exact absurd hc List.not_mem_nil
     · rw [e5] at hc; simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
-        or_false, mkCall] at hc; subst hc; simp_all
+        or_false, mkCall] at hc; subst hc; simp at hx ⊢
   · rw [e6] at hc
     simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false, mkCall] at hc
-    subst hc; simp_all
+    subst hc; simp at hx ⊢
 
 
 theorem gpow_of_loadHolds {κ : ℕ} (hκ : κ < 64) {M : MemoryImage κ} {x d : E}

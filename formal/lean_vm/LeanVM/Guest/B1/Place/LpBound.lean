@@ -44,7 +44,6 @@ theorem lpN_lt {name loop : FnId} {S d cd : ℕ} (hfs : ∀ f, fs f < 2 ^ 32) (h
   have e2 : (S - 1 - 0) * fs (sqDecName (lpLvP d cd)) ≤ 64 * 2 ^ 32 := Nat.mul_le_mul (by omega) h4.le
   omega
 
-set_option maxHeartbeats 800000 in
 /-- **A words bound of `level_positions`' trees bounds `lpN`**, frames below `2^32`. -/
 theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
     (hlp : FnIs name (osParams 10) (lpBody d cd loop))

@@ -157,7 +157,6 @@ theorem eqChain_value {s : E} {as x : List E} {n : ℕ} (hn : n ≤ as.length)
   exact x1_getD hx (by simp only [termPointCap]; omega)
 
 attribute [local irreducible] specId in
-set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 4000 in
 /-- **`check_opening_terminal`'s honest valuation**, on a memory holding the caller's words, the
 buffers and the callees' results: what `completeAt_flatDepRBPR` asks of it. -/
