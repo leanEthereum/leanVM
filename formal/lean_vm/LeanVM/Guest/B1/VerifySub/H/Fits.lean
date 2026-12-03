@@ -8,7 +8,6 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Regions
 public import LeanVM.Guest.B1.VerifySub.H.TermC
 public import LeanVM.Guest.B1.VerifySub.H.KFacts
 public import LeanVM.Guest.B1.VerifySub.H.Vt

@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.LayerCG1
-public import LeanVM.Guest.B1.KeccakGkr.LayerCD
+public import LeanVM.Guest.B1.KeccakGkr.LayerCF
 public import LeanVM.Guest.B1.KeccakGkr.LayerHolds
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«keccak_layer__L»

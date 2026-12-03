@@ -13,7 +13,6 @@ public import LeanVM.Guest.B1.VerifySub.H.Totals
 public import LeanVM.Guest.B1.Gkr.SpecInv
 public import LeanVM.Guest.B1.VerifySub.Sizes
 public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.B1.Gkr.WalkC
 public import LeanVM.Guest.B1.Gkr.VbgComplete
 public import LeanVM.Guest.B1.Bits.BusGrind
 public import LeanVM.Guest.B1.Placement.Kappas

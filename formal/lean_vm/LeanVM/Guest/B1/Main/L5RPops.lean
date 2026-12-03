@@ -7,8 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.L5R
-public import LeanVM.Guest.B1.Main.MainPopsKids
+public import LeanVM.Guest.B1.Main.MainGoalsHClTBP
 public import LeanVM.Guest.Budget.FinalP
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main_loop4»
@@ -16,8 +15,8 @@ public import LeanVM.Guest.B1.Main.L5Pops
 public import LeanVM.Guest.B1.Main.MainPushes
 public import LeanVM.Guest.B1.Main.MainPopsSR
 public import LeanVM.Guest.B1.Main.MainGoalsDvT
-public import LeanVM.Guest.B1.Main.MainCoverLemmas
-public import LeanVM.Guest.B1.Main.MainGoalsHAgTB
+public import LeanVM.Guest.B1.Main.MainGoalsG
+public import LeanVM.Guest.B1.Main.MainHonestBudgetB
 public import LeanVM.Guest.B1.Da.DvAtP
 public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
 public import LeanVM.Guest.Data.NameStrings

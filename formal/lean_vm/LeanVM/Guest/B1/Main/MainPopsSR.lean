@@ -8,12 +8,12 @@ module
 
 public import LeanVM.Guest.Budget.FinalP
 public import LeanVM.Guest.B1.Main.SphincsAtP
-public import LeanVM.Guest.B1.Main.RawPushes
+public import LeanVM.Guest.B1.Main.MainPushes
 public import LeanVM.Guest.B1.Main.DupPops
 public import LeanVM.Guest.B1.Da.DaPops
 public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Main.MainGoalsStaticB
+public import LeanVM.Guest.B1.Main.MainHonestB
 public import LeanVM.Guest.B1.Main.RawAtP
 public import LeanVM.Guest.Budget.BoundedR
 

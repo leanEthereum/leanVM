@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Tables.Vt.Air
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
-public import LeanVM.Guest.B1.Tables.Vt.SpecPad
+public import LeanVM.Guest.B1.Tables.Vt.SpecTotals
 public import LeanVM.Protocol.EndToEnd.Complete.TableMath
 
 /-!

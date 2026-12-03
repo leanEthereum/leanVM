@@ -11,11 +11,10 @@ public import LeanVM.Guest.B1.Place.ArmLift
 public import LeanVM.Guest.B1.Place.LpProof
 public import LeanVM.Guest.B1.Place.LqProof
 public import LeanVM.Guest.B1.Place.LqBoundP
-public import LeanVM.Guest.B1.Place.OsMeanB
 public import LeanVM.Guest.B1.Whir.Sound
 public import LeanVM.Guest.B1.Place.LpE
 public import LeanVM.Guest.B1.Place.ArmNamedE
-public import LeanVM.Guest.B1.Place.Ls
+public import LeanVM.Guest.B1.Place.ArmKids
 public import LeanVM.Guest.B1.Place.LsTable
 
 /-!

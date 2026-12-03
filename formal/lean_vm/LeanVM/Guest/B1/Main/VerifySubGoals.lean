@@ -8,10 +8,9 @@ module
 
 public import LeanVM.Guest.B1.Main.MainGoalsHL5TB
 public import LeanVM.Guest.B1.Main.MainGoalsDvT
-public import LeanVM.Guest.B1.Main.MainCoverLemmas
+public import LeanVM.Guest.B1.Main.MainGoalsG
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Facts.Guest
-public import LeanVM.Guest.B1.VerifySub.CompleteSpec
 public import LeanVM.Guest.B1.Whir.Split
 public import LeanVM.Guest.B1.VerifySub.Segments
 public import LeanVM.Guest.ChildShape
