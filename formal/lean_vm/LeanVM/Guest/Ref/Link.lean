@@ -1232,11 +1232,5 @@ theorem Map.check_sem_iff [Coded X] {f : Fn} {r : Func X} (h : m.check f r = tru
       (Tm.eqbs_sound h.2.1) (by simp) (by simp) h.2.2 args rets
   · exact absurd h.2 (by simp)
 
-/-- **A linked core function is its reference function**: the same relation on the memory, the
-arguments and the return words. -/
-theorem Linked.sem_iff [Coded X] {f : Fn} {r : Func X} (h : Linked f r = true)
-    (args rets : List E) : f.Sem C rd args rets ↔ r.Sem rd args rets :=
-  Map.check_sem_iff h args rets
-
 end
 end LeanVM.Guest.Ref

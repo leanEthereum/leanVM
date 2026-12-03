@@ -71,10 +71,6 @@ end Lists
 
 section Atoms
 
-theorem lAtoms_append : ∀ (a b : List Stmt), lAtoms (a ++ b) = lAtoms a ++ lAtoms b
-  | [], b => by simp [lAtoms]
-  | s :: a, b => by simp only [List.cons_append, lAtoms, lAtoms_append a b, List.append_assoc]
-
 mutual
 /-- An atom's values are its statement's. -/
 theorem uses_of_sAtoms : ∀ (s : Stmt) {a : Core.Atom}, a ∈ sAtoms s → ∀ v ∈ atomUses a, v ∈ Stmt.uses s

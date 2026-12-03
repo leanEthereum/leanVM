@@ -30,8 +30,8 @@ def tree_defs(nm, ty, items, val, doc):
     """`nm : NTree ty` and its subtrees, as Lean definitions."""
     defs = []
     t = ntree(items, val, nm + 'T', defs)
-    out = ''.join('/-- A subtree. -/\ndef %s : NTree (%s) :=\n  %s\n\n' % (n, ty, s) for n, s in defs)
-    return out + '/-- %s -/\ndef %s : NTree (%s) :=\n  %s\n' % (doc, nm, ty, t)
+    out = ''.join('/-- A subtree. -/\nnoncomputable def %s : NTree (%s) :=\n  data%% %s\n\n' % (n, ty, s) for n, s in defs)
+    return out + '/-- %s -/\nnoncomputable def %s : NTree (%s) :=\n  data%% %s\n' % (doc, nm, ty, t)
 
 
 def header(mod, doc, imports):
@@ -104,7 +104,7 @@ def write_callees(LD, fns):
     body = header('LeanVM.Guest.Memory.GuestCallees',
                   'The functions of the guest\'s core IR by index: their callees\' indices (`calleeT`), for the\n'
                   '  certificate families (`Memory/Family`).',
-                  'public import LeanVM.Guest.Memory.Static\n')
+                  'public import LeanVM.Guest.Memory.Static\npublic meta import LeanVM.Guest.DataLit\n')
     body += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Guest.Memory\n\n@[expose] public section\n\n'
     body += tree_defs('calleeT', 'List ℕ', cl, lambda l: '[' + ', '.join(map(str, l)) + ']',
                       'The functions\' callees\' indices, by index.') + '\n'

@@ -319,12 +319,6 @@ def hintRuns (rs : List (ℕ × ℕ)) : List ℕ := rs.flatMap fun r ↦ List.re
 
 /-! ## The values' cells -/
 
-/-- The entries of `l` by position from `i`, positions below the tries' depth, over `t`. -/
-noncomputable def listGo : ℕ → List ℕ → Trie ℕ → Trie ℕ
-  | _, [], t => t
-  | i, c :: l, t => bif Nat.blt (i + 1) (2 ^ Exec.indexDepth) then (setF c Exec.indexDepth t i).seq fun t ↦ listGo (i + 1) l t
-    else t
-
 end
 
 end LeanVM.Guest.CoreMode
