@@ -80,6 +80,25 @@ An inlined allocation then `memset` into the block (`starts_run`, abridged):
       · exact hD.keepA (hblk a ha)
 ```
 
+### A grow site (wave L1b)
+
+Three forms, in `Auto/Site.lean` and `Auto/SiteGrow.lean`; `GrowSpecT.site` is unchanged.
+
+- **`GrowSpecT.site`** states its pre, post and new capacity over `hdrCap`/`hdrPtr`/`oldBlocks` of the call's register file and stops with the raw `GrowStop`. Give the live set explicitly, `GrowSpecT.site (lv := lv) hG hae hτ` (it is not inferred); close its `AllocAtS` precondition with one `exact AllocAtS.intro hA`, never component by component; and in a bridge from its `GrowNew` post pass the register-file equation as `(hR2 := by rfl)`, since a bare `rfl` unifies the wrong register file.
+- **`GrowSpecT.siteH`**: the same, with the stop `HeapStop env.alloc τ (alignSize (sz regs * nc regs m))`, read from `GrowStop` by `growStop_heapStop` (`GrowSpecT.summary`'s argument: `not_room_of_ovf`, `growStep_some`). A caller weakens it to its own peak with `HeapStop.mono`, or gets the `¬ Room` goal for its peak from the executor, and no longer re-derives `¬ Room` from the model's `none`.
+- **`GrowSpecT.siteHdr`** (use this one): `siteH` at the caller's numbers, given `hown : oldBlocks cap ptr s = own`: the header `a`, capacity `cap`, pointer `ptr`, element size `s`, new capacity `n` and old buffer `own`. Its precondition is `AllocAtS`, `8 % al = 0`, `0 < s`, one `GrowHdr sz nc regs m a cap ptr s n` (the call's `x10 = a`, `hdrCap = cap`, `hdrPtr = ptr`, `sz = s`, `nc = n`), `HdrOk lv own sp a` and `own ⊆ lv`; its post is `∃ q g', GrowNew env g lv τ cap ptr n al s q g' m' ∧ memNat m' a = n ∧ memNat m' (a + 8) = q ∧ Copied m m' ptr q (s * cap)`; its write set is `GrowHdrW env lv own a`, which is `HeapW` with the header's two words; its stop is `HeapStop` at `alignSize (s * n)`. Keep `GrowHdr` one structure: stated as five conjuncts, the executor runs its side-goal closer on each and `spec_extend`'s `entry_ok` went from 155,583 to 413,307 heartbeats; as a structure it is left to the caller whole, closed by `⟨rfl, hcap, hptr, rfl, hnc⟩`.
+
+```lean
+  have hg := F.hres.siteHdr F.hae (g := h) (lv := live) hτ (a := R0 .x10) (s := 24)
+    (n := max (max (2 * cap) (fs.length + src.length)) 4) (own_eq F hcapm)
+  rv_symTH hp stop [62, 254] with [hL] using [hg]
+  · exact ⟨rfl, (hdr_at F rfl hfr).1.trans hcapm, (hdr_at F rfl hfr).2, rfl, res_nc F hS0 … (by rfl) (by rfl) (by rfl)⟩
+  · exact hdr_ok F                                         -- `HdrOk`'s disjunction, over `own`
+  · exact res_stop F hS0 hcw hlen hle hcap64 hc hs_2       -- `hs_2 : ¬ Room env.alloc τ (alignSize (24 * n))`
+```
+
+Measured at `spec_extend`'s `do_reserve_and_handle` (`Layout/SpecExtend/Entry.lean`), `siteHdr` against `site`: `entry_ok` 155,808 heartbeats against 155,583. The bridges dropped from 183 lines to 143: `own_at` (19 lines, the header's `oldBlocks` in a later memory) became `own_eq` (4 lines, at entry); the stop's `res_stop` dropped from 60 lines to 13, since it no longer re-derives `¬ Room` from `GrowStop`; and `res_ot` dropped from 66 to 28, since the post is already in the caller's numbers. What remains is the caller's own work: `hdr_at` (the header in the call's memory, 20 lines), the new capacity in entry numbers (`res_nc`, 32 lines), and the branch condition (`res_room`, 33 lines). `Entry.lean` went from 478 lines to 447.
+
 ## Decision 2: loop combinators over `Total.loop`
 
 **What.** `Rv64mcFaithful/ProofF/Auto/Loop.lean`:

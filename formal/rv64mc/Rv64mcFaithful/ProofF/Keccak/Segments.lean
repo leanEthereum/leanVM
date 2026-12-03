@@ -9,7 +9,7 @@
 
   ## Main definitions
 
-  * `SegmentsPre`, `SegmentsPost`, `SegmentsC`
+  * `SegmentsPre`, `SegmentsPost`, `SegmentsC` (`shapeAt`: `Shared/Repr/KeccakShape.lean`)
 
   ## Main results
 
@@ -21,16 +21,12 @@ import Rv64mc.TacticH.SymTH
 import Rv64mc.Model.KeccakGkr
 import Rv64mc.GenF.Layouts
 import Rv64mc.GenF.Link.Verifier.Keccak
+import Rv64mcFaithful.ProofF.Shared.Repr.KeccakShape
 
 namespace Rv64mc.ProofF.Keccak.Segments
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift LeanVM.Parameters
 open Rv64mc.GenF.Verifier.Keccak.KeccakShape.Segments (Link tmpl)
-
-/-- The `KeccakShape` at `a`: its two `usize` fields. -/
-def shapeAt (m : MachineState) (a : Word) : Model.KeccakShape :=
-  ⟨(m.getMem (a + BitVec.ofNat 64 GenF.Layouts.KeccakShape.log_steps)).toNat,
-    (m.getMem (a + BitVec.ofNat 64 GenF.Layouts.KeccakShape.depth)).toNat⟩
 
 /-- `&self` in `a0`: 8-aligned, its 16 bytes in a window. -/
 def SegmentsPre (regs : Reg → Word) (_m : MachineState) : Prop :=
