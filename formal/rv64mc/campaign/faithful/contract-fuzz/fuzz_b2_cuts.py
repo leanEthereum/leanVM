@@ -17,14 +17,14 @@ BC.install(capture)
 WALK_RET = ('Verifier.Walk', 0x80007c3c)
 # The exits and panic sites probed: label -> what it is (`vbb.ann`).
 PROBES = {186: 'Err exit (layouts left)', 2078: 'GKR Err exit', 2083: 'GKR Err, weights left', 2115: 'BusCountZero',
-          2355: 'layer Err (next_scalar)', 2461: 'layer Err (GkrLayer)', 2482: 'layer Err (children)',
-          2540: 'layer Err (multilinear_eval)', 2551: 'layer Err (y)', 2603: 'layer Err (sumcheck)',
+          2355: 'layer Err (sumcheck)', 2461: 'layer Err (GkrLayer)', 2482: 'layer Err (children)',
+          2540: 'layer Err (multilinear_eval)', 2551: 'layer Err (y)', 2603: 'layer Err (first child)',
           2362: 'Err, claims left', 2366: 'Err, memory left', 2379: 'Err, values left',
           3511: 'Err, bytecode_point left',
           3523: 'Err, sumcheck point left', 3504: 'BytecodeValue', 3506: 'evaluate Err', 2516: 'BytecodeShare',
           3538: 'panic point[..log_memory]', 3544: 'panic point[..log_bytecode]', 3556: 'panic side_weights[slot]',
           3569: 'panic forms[owner][side]', 3574: 'panic forms[owner]', 3579: 'panic tables[owner]',
-          3492: 'panic point[..log_rows]', 3595: 'panic tree_values[side]'}
+          3492: 'panic point[..log_rows]', 3595: 'panic tree_values[side]', 3153: 'Pw skip (log_rows = 0)'}
 
 
 def model_at(cap):
@@ -50,14 +50,16 @@ def p_ground(cap, empty=False):
         put(cap, q + 16, t.off)
 
 
-def p_small(cap):
-    """`ground = Some` with depth 2: no push, pull or count block, both logs 1."""
+def p_small(cap, ground=True):
+    """Depth 2: no push, pull or count block, both logs 1; `ground = Some` (else none: the weights' first sample
+    duplexes, label 269)."""
     la = cap.x[11]
     for off in (0x28, 0x40, 0x58):
         put(cap, la + off, 0)
     put(cap, la + 0x98, 1)
     put(cap, la + 0xa0, 1)
-    p_ground(cap)
+    if ground:
+        p_ground(cap)
 
 
 def p_owner(side):
@@ -97,6 +99,26 @@ def p_monomial(cap):
                     put(cap, mp, len(lo['tables'][b['owner']]))
                     return
     raise ValueError('no monomial')
+
+
+def p_one_row(cap):
+    """A push block of the smallest `log_rows > 0` made one row (`log_rows = 0`, `rows = 1`), the push depth
+    unchanged: `padding_weight`'s loop is skipped (3153)."""
+    la = cap.x[11]
+    lo, _ = RD.layout(cap, la)
+    fl = [0, lo['log_memory'], lo['log_bytecode']]
+    d = VM.bus_layout(fl, lo['push'])['depth']
+    pp = cap.peek(la + 0x20)
+    for k in sorted(range(len(lo['push'])), key=lambda k: lo['push'][k]['log_rows']):
+        if lo['push'][k]['log_rows'] == 0:
+            continue
+        nb = [dict(bb) for bb in lo['push']]
+        nb[k]['log_rows'], nb[k]['rows'] = 0, 1
+        if VM.bus_layout(fl, nb)['depth'] == d:
+            put(cap, pp + 48 * k + 24, 0)
+            put(cap, pp + 48 * k + 32, 1)
+            return
+    raise ValueError('no block')
 
 
 def p_unchecked(cap):
@@ -141,9 +163,10 @@ def p_bytecode_len(cap):
 
 
 PATCHES = {'none': lambda cap: None, 'ground': p_ground, 'ground-empty': lambda c: p_ground(c, True),
-           'ground-small': p_small, 'owner-push': p_owner(0), 'owner-pull': p_owner(1), 'owner-count': p_owner(2),
+           'ground-small': p_small, 'small': lambda c: p_small(c, False), 'owner-push': p_owner(0),
+           'owner-pull': p_owner(1), 'owner-count': p_owner(2),
            'count-coords': p_count_coords, 'monomial': p_monomial, 'unchecked': p_unchecked,
-           'flip-bv': p_flip_bv, 'bytecode-word': p_bytecode_word, 'bytecode-len': p_bytecode_len}
+           'one-row': p_one_row, 'flip-bv': p_flip_bv, 'bytecode-word': p_bytecode_word, 'bytecode-len': p_bytecode_len}
 for _w in ('shared', 'count', 'gkr-sumcheck', 'gkr-children', 'gkr-children-2', 'memory', 'memory_final',
            'bytecode_final', 'share', 'bytecode-sumcheck', 'bytecode_value'):
     PATCHES['trunc-' + _w] = p_trunc(_w)

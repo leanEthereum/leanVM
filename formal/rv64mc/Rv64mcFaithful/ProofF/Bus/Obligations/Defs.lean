@@ -23,8 +23,11 @@
     challenge waiting (review of the vbb statements, M5). It covers the Rust-only panics of the map's finding 3:
     `side_weights[slot]` (at most `16` coordinates on a push or pull block, exactly one on a count block),
     `forms[owner]` and `tables[owner]` (`|tables| = 6`), `point[..log_rows]`, `tree_values[side]`.
-  * `VbbPreObligation`: `VerifyBusBalancePre`'s depth conjuncts for such a layout: both logs and every block's
-    `log_rows` at most the push depth (for pull and count blocks because every table pushes), and `|tables| = 6`.
+  * `VbbPreObligation`: for such a layout, `VerifyBusBalancePre`'s depth conjuncts (both logs and every block's
+    `log_rows` at most the push depth, for pull and count blocks because every table pushes); the push depth
+    positive (the framework's three rows stack to at least `4`), which makes the GKR's depth-0 path (labels 645 to
+    2097, joining at 2103 past `GkrOut`) dead (review round 2, R2-2); and `|tables| = 6`, not a `Pre` conjunct but
+    what `VbbNoFailObligation`'s proof uses for `forms[owner]` and `tables[owner]`.
 
   ## Main definitions
 
@@ -81,13 +84,13 @@ def VbbNoFailObligation : Prop :=
     rows.length = 6 → Model.buildLayoutRust len lm rows = some l → Model.newRust words = some bc → t.Inv →
       t.sponge.ground = none → ¬ VerifyBusBalance.VerifyBusBalanceFail l bc t
 
-/-- **`VerifyBusBalancePre`'s layout conjuncts hold of a layout `build_layout` made**: both logs and every block's
-`log_rows` at most the push depth, and six tables. -/
+/-- **A layout `build_layout` made has `VerifyBusBalancePre`'s depth conjuncts**: both logs and every block's
+`log_rows` at most the push depth; the push depth positive; and six tables (for `VbbNoFailObligation`). -/
 def VbbPreObligation : Prop :=
   ∀ (len : Nat) (lm : BitVec 64) (rows : List (BitVec 64)) (l : Model.LayoutRust),
     rows.length = 6 → Model.buildLayoutRust len lm rows = some l →
       let d := (Model.busLayoutRust [0, l.logMemory, l.logBytecode] l.push).depth
-      l.logMemory ≤ d ∧ l.logBytecode ≤ d ∧ (∀ b ∈ l.push ++ l.pull ++ l.count, b.logRows ≤ d) ∧
+      l.logMemory ≤ d ∧ l.logBytecode ≤ d ∧ (∀ b ∈ l.push ++ l.pull ++ l.count, b.logRows ≤ d) ∧ 0 < d ∧
         l.tables.length = 6
 
 end Rv64mc.ProofF.Bus.Obligations
