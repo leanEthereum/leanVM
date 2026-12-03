@@ -166,7 +166,8 @@ class StackOffsetsC(AllocF3):
 
     def pre(self, c):
         a, p, n = c.regs[10], c.regs[11], c.regs[12]
-        return first(slot_h(c, a, 32), usize_slice(c, p, n), kept_h(c, p, 8 * n))
+        apart = None if n == 0 or a + 32 <= p or p + 8 * n <= a else 'slot overlaps the sizes slice'
+        return first(slot_h(c, a, 32), usize_slice(c, p, n), kept_h(c, p, 8 * n), apart)
 
     def snap(self, c):
         return words(c, c.regs[11], c.regs[12])
