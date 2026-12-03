@@ -16,8 +16,7 @@ public import LeanVM.Guest.WalkTags
 What a function's checks read, apart from its own code, core IR and certificate, is its callees'
 signatures, the jump table and the semantic relations (`Cert.fxAt`). `Glob.ofSigs` is the context
 made of just those, so that a check stated over it imports its callees' signatures and no other
-function's data; `checkWin_congr` and `restrict_ofSigs` carry it to the whole program's
-context (`Check.Link`, in `CheckWinC.lean`). `checkWinCF` is `checkWin` with the window's code
+function's data. `checkWinCF` is `checkWin` with the window's code
 read past whole chunks first (`execWinCS`), as the kernel decides it.
 -/
 
@@ -134,34 +133,7 @@ def Cert.withPows (C : Cert) (p : PowTree) : Cert :=
     ⟨⟨env, fpOne, p, arms, scaled, armsT⟩, los, cells, ins, nret, callees, pre, post, mem, sem,
       cuts, ends, entered⟩
 
-/-- **A context agreeing with a view on its functions**: `G` gives each of the functions `l` its
-signature there and counts it good, so `G` as they see it is the view. -/
-theorem restrict_ofSigs {G : Glob} {l : List (ℕ × Sig)} {jt : Trie ℕ}
-    {sem : ℕ → Core.Reader → List LeanVM.Parameters.E → Prop}
-    (hl : ∀ p ∈ l, G.sig p.1 = p.2 ∧ G.good p.1 = true) (hjt : G.jt = jt)
-    (hsem : G.sem = sem) {cs : List ℕ} (hcs : cs = l.map (·.1)) :
-    G.restrict cs = (Glob.ofSigs l jt sem).restrict cs := by
-  refine Glob.restrict_congr (fun j hj ↦ ?_) hjt hsem
-  rw [hcs] at hj
-  obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hj
-  obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp
-    (List.find?_isSome.mpr ⟨p, hp, beq_self_eq_true p.1⟩ : (l.find? (·.1 == p.1)).isSome)
-  have hqb := List.find?_some hq
-  have hqk : q.1 = p.1 := beq_iff_eq.mp hqb
-  refine ⟨?_, ?_⟩
-  · show G.sig p.1 = sigIn l p.1
-    rw [sigIn_eq, hq, ← hqk]
-    exact (hl q (List.mem_of_find?_eq_some hq)).1
-  · show G.good p.1 = hasSig l p.1
-    rw [hasSig_eq, (hl p hp).2, List.any_eq_true.mpr ⟨p, hp, beq_self_eq_true p.1⟩]
-
 @[simp] theorem Glob.restrict_jt (G : Glob) (cs : List ℕ) : (G.restrict cs).jt = G.jt := rfl
-
-/-- A window's check reads the context only as its function's callees see it. -/
-theorem checkWin_congr {G G' : Glob} {f : CompiledFunction} {cf : Core.Fn} {C : Cert} {main : Bool}
-    {i : ℕ} (h : G.restrict C.callees = G'.restrict C.callees) :
-    checkWin G f cf C main i = checkWin G' f cf C main i := by
-  simp only [checkWin, Cert.fxAt, h]
 
 /-- `checkWin`, the window's code read by `execWinCS`. -/
 noncomputable def checkWinCF (G : Glob) (f : CompiledFunction) (cf : Core.Fn) (C : Cert) (main : Bool) (i : ℕ) :

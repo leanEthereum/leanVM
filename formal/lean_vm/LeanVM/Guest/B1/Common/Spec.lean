@@ -263,23 +263,9 @@ def columnSelectorS : SpecTab := spec% «column_selector»
 /-- `padding_weight__L{j}`. -/
 def paddingWeightS : SpecTab := spec% «padding_weight»
 
-theorem openStackedS_ok : openStackedS.Ok := by decide +kernel
-theorem merkleCapS_ok : merkleCapS.Ok := by decide +kernel
-theorem foldFinalMsgS_ok : foldFinalMsgS.Ok := by decide +kernel
-theorem openingMessageS_ok : openingMessageS.Ok := by decide +kernel
-theorem squeezePointFromS_ok : squeezePointFromS.Ok := by decide +kernel
-theorem decodeQueryWindowsS_ok : decodeQueryWindowsS.Ok := by decide +kernel
 theorem openingQueriesS_ok : openingQueriesS.Ok := by decide +kernel
 theorem levelPositionsS_ok : levelPositionsS.Ok := by decide +kernel
-theorem levelQueriesS_ok : levelQueriesS.Ok := by decide +kernel
 theorem levelResidualS_ok : levelResidualS.Ok := by decide +kernel
-theorem levelResidualSlowS_ok : levelResidualSlowS.Ok := by decide +kernel
-theorem indexMleS_ok : indexMleS.Ok := by decide +kernel
-theorem selPartialNibbleS_ok : selPartialNibbleS.Ok := by decide +kernel
-theorem blockSelectorS_ok : blockSelectorS.Ok := by decide +kernel
-theorem blockSelectorTabS_ok : blockSelectorTabS.Ok := by decide +kernel
-theorem columnSelectorS_ok : columnSelectorS.Ok := by decide +kernel
-theorem paddingWeightS_ok : paddingWeightS.Ok := by decide +kernel
 
 /-- `open_stacked__L{m}`. -/
 def openStackedName (m : ℕ) : FnId := specId openStackedS [m]

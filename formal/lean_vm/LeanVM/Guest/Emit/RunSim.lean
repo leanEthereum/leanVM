@@ -337,9 +337,6 @@ theorem Keeps.grows {st st' : Emit.St} (h : Keeps st st') : Grows st st' :=
 theorem Keeps.trans {a b c : Emit.St} (h₁ : Keeps a b) (h₂ : Keeps b c) : Keeps a c :=
   ⟨h₂.1.trans h₁.1, h₂.2.1.trans h₁.2.1, h₂.2.2.1.trans h₁.2.2.1, h₂.2.2.2.trans h₁.2.2.2⟩
 
-theorem keeps_bad1 (st : Emit.St) : Keeps st (bad1 st) := ⟨rfl, rfl, rfl, rfl⟩
-theorem keeps_wrt (c : ℕ) (st : Emit.St) : Keeps st (wrt c st) := ⟨rfl, rfl, rfl, rfl⟩
-
 theorem keeps_freshW (c : ℕ) (st : Emit.St) : Keeps st (freshW c st) := by
   unfold freshW; cases has c <;> cases bit st.may c <;> exact ⟨rfl, rfl, rfl, rfl⟩
 
@@ -533,12 +530,6 @@ theorem keeps_destW (loc : Trie ℕ) (d : Core.Dest) (st : Emit.St) : Keeps st (
 
 theorem keeps_hintW (loc : Trie ℕ) (h : Core.Hint) (st : Emit.St) : Keeps st (hintW loc h st) := by
   cases h <;> first | exact keeps_destW _ _ _ | exact keeps_freshL _ _ | exact keeps_freshW _ _
-
-theorem keeps_cond {st a b : Emit.St} {c : Bool} (ha : Keeps st a) (hb : Keeps st b) :
-    Keeps st (bif c then a else b) := by
-  cases c
-  · exact hb
-  · exact ha
 
 theorem grows_fileFa (p fpc r0 : ℕ) (st : Emit.St) : Grows st (fileFa p fpc r0 st) := by
   unfold fileFa

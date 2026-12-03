@@ -658,6 +658,54 @@ def isEnd (pre : List Stmt) (p1 : Option V) (endc : Option ℕ) (y : V) : Bool :
     | some (.const _ w) => constOk w e
     | _ => false
 
+/-- The top-level atoms of a block that define a value by a constant, a sum or a product, in order, by the
+recursors: the atoms `defAtom` can return. -/
+noncomputable def defsOf (l : List Stmt) : List Atom :=
+  List.rec (motive := fun _ ↦ List Atom) []
+    (fun s _ r ↦ Stmt.casesOn (motive_1 := fun _ ↦ List Atom) s
+      (fun a ↦ Atom.casesOn (motive := fun _ ↦ List Atom) a (fun _ _ ↦ a :: r) (fun _ _ _ ↦ a :: r)
+        (fun _ _ _ ↦ a :: r) (fun _ _ ↦ r) (fun _ _ _ ↦ r) (fun _ _ ↦ r) (fun _ _ _ ↦ r) (fun _ _ _ _ _ ↦ r)
+        (fun _ _ ↦ r) (fun _ _ _ _ ↦ r) (fun _ _ ↦ r) (fun _ ↦ r) (fun _ _ ↦ r))
+      (fun _ _ _ ↦ r) (fun _ _ ↦ r) (fun _ _ _ ↦ r) (fun _ _ _ ↦ r) (fun _ _ _ _ ↦ r) (fun _ ↦ r)) l
+
+/-- The first of the atoms `as` defining `d`, by the recursor. -/
+noncomputable def findDef (d : V) (as : List Atom) : Option Atom :=
+  List.rec (motive := fun _ ↦ Option Atom) none (fun a _ r ↦ bif dstIs d a then some a else r) as
+
+/-- `defAtom` reads only the defining atoms. -/
+theorem defAtom_eq_findDef (d : V) (l : List Stmt) : defAtom d l = findDef d (defsOf l) := by
+  induction l with
+  | nil => rfl
+  | cons s l ih =>
+    cases s with
+    | atom a => cases a <;> simp only [defAtom, defsOf, findDef, dstIs, Bool.cond_false] at ih ⊢ <;> rw [ih]
+    | _ => exact ih
+
+/-- `isStep` over a block's defining atoms `as` (`isStep_eq`). -/
+noncomputable def isStepD (as : List Atom) (p d : V) : Bool :=
+  match findDef d as with
+  | some (.mul _ x y) =>
+      let isG (z : V) : Bool := match findDef z as with
+        | some (.const _ w) => constOk w 1
+        | _ => false
+      (x == p && isG y) || (y == p && isG x)
+  | _ => false
+
+/-- `isEnd` over a block's defining atoms `as` (`isEnd_eq`). -/
+noncomputable def isEndD (as : List Atom) (p1 : Option V) (endc : Option ℕ) (y : V) : Bool :=
+  match endc with
+  | none => p1 == some y
+  | some e => match findDef y as with
+    | some (.const _ w) => constOk w e
+    | _ => false
+
+theorem isStep_eq (pre : List Stmt) (p d : V) : isStep pre p d = isStepD (defsOf pre) p d := by
+  simp only [isStep, defAtom_eq_findDef]; rfl
+
+theorem isEnd_eq (pre : List Stmt) (p1 : Option V) (endc : Option ℕ) (y : V) :
+    isEnd pre p1 endc y = isEndD (defsOf pre) p1 endc y := by
+  simp only [isEnd, defAtom_eq_findDef]; rfl
+
 /-- A loop helper's shape but its `ret`-freedom (`loopShape`): its body
 `pre ++ [callIf c f (i' :: rest), ret []]`, `i' = i·g`, `c = i·g + end`, the other parameters passed
 through. -/

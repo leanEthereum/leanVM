@@ -17,8 +17,7 @@ import LeanVM.Guest.AcceptableChild
 import LeanVM.Facts.BytecodeShape
 import LeanVM.Guest.Logic
 import LeanVM.Guest.Packed.NatLit
-import LeanVM.Guest.Packed.PTree
-import LeanVM.Guest.Packed.Chunks
+import LeanVM.Guest.Packed.Lanes
 import LeanVM.Guest.B1.Merkle.CapLinks
 import LeanVM.Guest.B1.Sig.SpWotsRef
 import LeanVM.Guest.B1.Sig.SpWotsCompleteStmt
@@ -975,16 +974,15 @@ end
 section
 
 /-!
-# Packed vectors and maps
+# Packed vectors
 
-`nat_hex%` against Lean's numerals, and the whole-vector tests and the packed map evaluated by the
-kernel, on small cases and on vectors of `2^18` lanes of 32 bits built by the kernel; the trees
-of packed maps and the chunked vectors on small cases.
+`nat_hex%` against Lean's numerals, and the whole-vector tests evaluated by the kernel, on small
+cases and on vectors of `2^18` lanes of 32 bits built by the kernel.
 -/
 
 namespace LeanVMTests.Guest.Packed
 
-open LeanVM.Guest.Packed LeanVM.Guest.Packed.PMap
+open LeanVM.Guest.Packed
 
 example : (nat_hex% "0" : ℕ) = 0 := rfl
 example : (nat_hex% "fF" : ℕ) = 255 := rfl
@@ -1017,26 +1015,6 @@ example : addEq 0x123 0x456 0x579 = true := by decide +kernel
 example : rep 8 3 5 = 0x050505 := by decide +kernel
 example : mask 4 1 3 = 0xff0 := by decide +kernel
 example : nonzero 4 3 0x302 = 0x808 := by decide +kernel
-
-example : get 8 (set 8 (set 8 empty 3 7) 5 9) 3 = some 7 := by decide +kernel
-example : get 8 (set 8 (set 8 empty 3 7) 3 9) 3 = some 9 := by decide +kernel
-example : get 8 (set 8 empty 3 7) 4 = none := by decide +kernel
-example : sub 8 6 (set 8 empty 3 7) (set 8 (set 8 empty 3 7) 5 9) = true := by decide +kernel
-example : sub 8 6 (set 8 empty 3 7) (set 8 empty 3 8) = false := by decide +kernel
-example : inter 8 6 (set 8 (set 8 empty 3 7) 5 9) (set 8 (set 8 empty 3 7) 5 8) >>> 64 =
-    set 8 empty 3 7 >>> 64 := by decide +kernel
-
-example : PTree.get 8 (PTree.set 8 (PTree.set 8 (PTree.full 3) 13 7) 5 9) 13 = some 7 := by decide +kernel
-example : PTree.get 8 (PTree.set 8 (PTree.set 8 (PTree.full 3) 13 7) 5 9) 5 = some 9 := by decide +kernel
-example : PTree.get 8 (PTree.set 8 (PTree.full 3) 13 7) 21 = none := by decide +kernel
-example : PTree.get 8 (.node (.leaf (nat_hex% "50000000000000000")) (.leaf 0)) 0 = some 4 := by decide +kernel
-
-example : Chunks.lane [0x1234, 0x5678] 4 4 5 = 7 := by decide +kernel
-example : Chunks.all (guarded 4 4) [0x1234, 0x5677] = true := by decide +kernel
-example : Chunks.all (guarded 4 4) [0x1234, 0x5687] = false := by decide +kernel
-example : Chunks.all2 (eqOn 4 0 4) [0x1234, 0x5678] [0x1234, 0x5678] = true := by decide +kernel
-example : Chunks.all2 (eqOn 4 0 4) [0x1234, 0x5678] [0x1234] = false := by decide +kernel
-example : Chunks.all2 (le 4 4) [0x1234, 0x5677] [0x1234, 0x5777] = true := by decide +kernel
 
 /-! At scale: `2^18` lanes of 32 bits, a megabyte each. -/
 

@@ -30,11 +30,6 @@ public section
 
 theorem natF_eq {β : Type} (n : ℕ) (k : ℕ → β) : natF n k = k n := rfl
 
-theorem listF_eq {α β : Type} (l : List α) (k : List α → β) : listF l k = k l := by
-  induction l generalizing k with
-  | nil => rfl
-  | cons a l ih => exact ih _
-
 theorem hasU_eq (t : Trie Unit) (o : ℕ) : hasU t o = has t o := by
   simp only [hasU, has, getF_eq]
   cases t.get o <;> rfl
@@ -121,7 +116,7 @@ theorem memFindK_eq (m : List (ℕ × ℕ × Sym)) (q off : ℕ) : memFindK m q 
 
 theorem forceK_eq {β : Type} (A : FSt) (k : FSt → β) : forceK A k = k A := by
   obtain ⟨⟨env, mem, prev⟩, w, nz, hq, hs, cp, one⟩ := A
-  simp only [forceK, Trie.seq_eq, listF_eq, natF_eq]
+  rfl
 
 theorem optF_eq {β : Type} (o : Option FSt) (k : Option FSt → β) : optF o k = k o := by
   cases o with
@@ -636,8 +631,6 @@ theorem popF_of_popsK (i : ℕ) : ∀ (pend : FPend), popsK i pend = false → p
       rw [popF_cons, popF_of_popsK i gs h.2]
       simp [h.1]
 
-theorem deadK_eq (run : FRun) (i : ℕ) (c : HC) (pend : FPend) : deadK run i c pend = run (i + 1) c none pend := rfl
-
 /-- `passF` past the cut. -/
 theorem joinK_eq (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (ins : OffsetInstruction) (cur : Option FSt)
     (pend : FPend) (hS : ∀ j, bhas sb j = has Fn.S j) (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j) :
@@ -842,7 +835,6 @@ theorem len_of_K {α : Type} {C : List (List α)} {N : ℕ} (h : Nat.beq (lenC C
   simp only [Nat.add_zero] at this
   rw [← this]
   exact Nat.eq_of_beq_eq_true h
-
 
 theorem slice_chunks {α : Type} (C : List (List α)) (p p' : ℕ) :
     Bridge.slice C (p, 0) (p', 0) = ((C.drop p).take (p' - p)).flatten := by

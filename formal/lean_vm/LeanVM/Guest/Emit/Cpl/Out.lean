@@ -289,8 +289,6 @@ theorem adv_putArith (d : ℕ) (i : EInstr) (st : St) : Adv st (putArith d i st)
 
 theorem adv_open1 (st : St) : Adv st (open1 st) := adv_same rfl rfl rfl rfl rfl
 theorem adv_nest (o st : St) : Adv st (nest o st) := adv_same rfl rfl rfl rfl rfl
-theorem adv_withTbl {a b : St} (l : List (ℕ × Imm)) (h : Adv a b) : Adv a { b with tbl := l ++ b.tbl } :=
-  ⟨h.gr, h.bad, h.may, h.tbl.trans ⟨l, rfl⟩⟩
 
 theorem entriesObl_eq (first : ℕ) : ∀ (fs : List FnId) (t : List (ℕ × Imm)), ∃ l, entriesObl first fs t = l ++ t
   | [], t => ⟨[], rfl⟩

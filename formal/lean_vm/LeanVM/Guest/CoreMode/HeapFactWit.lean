@@ -121,11 +121,6 @@ theorem HFact.w_of_sub {c : CCell} {R : PRun} (hs : (HFact.sub c R).Holds rd W �
     (HFact.w c).Holds rd W σ :=
   hR _ hs
 
-/-- A precondition of the function (`HLoc` kind `pre`): written where the preconditions are. -/
-theorem HFact.w_of_pre {H : HCert} (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {c : CCell} (hc : c ∈ H.sig.pre) :
-    (HFact.w c).Holds rd W σ :=
-  hpre c hc
-
 /-! ## Runs inside runs -/
 
 /-- **A run inside a written run** (`HLoc` kind `cov`, `runRun`): the same base and stride, its bounds within. -/
@@ -242,11 +237,6 @@ theorem HFact.env_congr {k : ℕ} {m m' : CCell} (h : (HFact.env k m).Holds rd W
     (he : m.valW (vw σ) = m'.valW (vw σ)) :
     (HFact.env k m').Holds rd W σ :=
   HFact.env_of_valW ((HFact.env_valW h).trans he)
-
-/-- **An index's monomial** (`idxF`) by an environment row. -/
-theorem idxC_valW_env {k : ℕ} {m : CCell} (h : (HFact.env k m).Holds rd W σ) :
-    (idxC (.val k)).valW (vw σ) = m.valW (vw σ) := by
-  rw [idxC, valW_baseC]; exact (HFact.env_valW h)
 
 /-! ## Order and residual facts -/
 

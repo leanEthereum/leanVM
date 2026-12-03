@@ -1952,21 +1952,22 @@ theorem encoding_step {p : ℝ} {Q V C n F : ℕ} (hp : 1 / 2 ^ 21 ≤ p) (hp' :
   have hsq := sq_nonneg (momentκ * D - (3 - 2 * p) / 2)
   have hκ : momentκ = 1 / 2 ^ 74 := rfl
   have hamgm : (3 - 2 * p) * D - momentκ * D ^ 2 ≤ 9 * 2 ^ 72 := by
-    have h9 : (3 - 2 * p) ^ 2 ≤ 9 := by linarith [mul_nonneg hp0.le (by linarith : (0 : ℝ) ≤ 3 - p)]
-    have h1 : momentκ * ((3 - 2 * p) * D - momentκ * D ^ 2) ≤ 9 / 4 := by linarith
+    have h9 : (3 - 2 * p) ^ 2 ≤ 9 := by
+      linarith only [mul_nonneg hp0.le (by linarith only [hp1] : (0 : ℝ) ≤ 3 - p)]
+    have h1 : momentκ * ((3 - 2 * p) * D - momentκ * D ^ 2) ≤ 9 / 4 := by linarith only [hsq, h9]
     rw [hκ] at h1 ⊢
-    linarith
+    linarith only [h1]
   have hbud : momentκ * (F - 1) * (1 - p) * u ≤ 2 ^ 74 := by
     have : (F - 1) * (1 - p) * u ≤ 2 ^ 127 * 2 ^ 21 := by
-      have h1 : (F - 1) * (1 - p) ≤ 2 ^ 127 := by linarith [mul_nonneg hF1 hp0.le]
+      have h1 : (F - 1) * (1 - p) ≤ 2 ^ 127 := by linarith only [mul_nonneg hF1 hp0.le, hFQ]
       have h2 : 0 ≤ (F - 1) * (1 - p) := mul_nonneg hF1 (by linarith)
       calc (F - 1) * (1 - p) * u ≤ 2 ^ 127 * u := mul_le_mul_of_nonneg_right h1 hu0
         _ ≤ 2 ^ 127 * 2 ^ 21 := by gcongr
     rw [hκ, mul_assoc, mul_assoc, ← mul_assoc ((F : ℝ) - 1)]
-    linarith
-  have hlin : (1 - p) * u ≤ 2 ^ 21 := by linarith
+    linarith only [this]
+  have hlin : (1 - p) * u ≤ 2 ^ 21 := by linarith only [hu21, hpu]
   have hK : momentK = 2 ^ 76 := rfl
-  have hCn' : (C : ℝ) - (2 - p) * (2 * n) ≤ -(3 - 2 * p) * n := by linarith
+  have hCn' : (C : ℝ) - (2 - p) * (2 * n) ≤ -(3 - 2 * p) * n := by linarith only [hCn]
   have : (3 - 2 * p) * x - (3 - 2 * p) * n = (3 - 2 * p) * D := by rw [hD]; ring
   linarith
 
@@ -3401,14 +3402,14 @@ theorem runObserved_empty_eq_true_of_query_before_sign
     (hnoMiddleSign : leafIndex ∉ observedSignLeafIndices middle)
     (hcollision : truncateHash queriedOutput = truncateHash signedOutput)
     (hvalid : (observedSignLeafIndices
-      (before ++ [.query leafIndex queriedOutput] ++ middle ++
-        [.sign leafIndex signedOutput] ++ after)).Nodup) :
+      (before ++ [ObservedAction.query leafIndex queriedOutput] ++ middle ++
+        [ObservedAction.sign leafIndex signedOutput] ++ after)).Nodup) :
     runObserved State.empty
-      (before ++ [.query leafIndex queriedOutput] ++ middle ++
-        [.sign leafIndex signedOutput] ++ after) = true := by
+      (before ++ [ObservedAction.query leafIndex queriedOutput] ++ middle ++
+        [ObservedAction.sign leafIndex signedOutput] ++ after) = true := by
   let tail := .query leafIndex queriedOutput :: middle ++ .sign leafIndex signedOutput :: after
-  have hlist : before ++ [.query leafIndex queriedOutput] ++ middle ++
-      [.sign leafIndex signedOutput] ++ after = before ++ tail := by
+  have hlist : before ++ [ObservedAction.query leafIndex queriedOutput] ++ middle ++
+      [ObservedAction.sign leafIndex signedOutput] ++ after = before ++ tail := by
     simp [tail, List.append_assoc]
   rw [hlist]
   have hreplayValid : (replayObserved State.empty (before ++ tail)).valid = true :=
@@ -3434,14 +3435,14 @@ theorem runObserved_empty_eq_true_of_sign_before_query
     (hnoMiddleSign : leafIndex ∉ observedSignLeafIndices middle)
     (hcollision : truncateHash signedOutput = truncateHash queriedOutput)
     (hvalid : (observedSignLeafIndices
-      (before ++ [.sign leafIndex signedOutput] ++ middle ++
-        [.query leafIndex queriedOutput] ++ after)).Nodup) :
+      (before ++ [ObservedAction.sign leafIndex signedOutput] ++ middle ++
+        [ObservedAction.query leafIndex queriedOutput] ++ after)).Nodup) :
     runObserved State.empty
-      (before ++ [.sign leafIndex signedOutput] ++ middle ++
-        [.query leafIndex queriedOutput] ++ after) = true := by
+      (before ++ [ObservedAction.sign leafIndex signedOutput] ++ middle ++
+        [ObservedAction.query leafIndex queriedOutput] ++ after) = true := by
   let tail := .sign leafIndex signedOutput :: middle ++ .query leafIndex queriedOutput :: after
-  have hlist : before ++ [.sign leafIndex signedOutput] ++ middle ++
-      [.query leafIndex queriedOutput] ++ after = before ++ tail := by
+  have hlist : before ++ [ObservedAction.sign leafIndex signedOutput] ++ middle ++
+      [ObservedAction.query leafIndex queriedOutput] ++ after = before ++ tail := by
     simp [tail, List.append_assoc]
   rw [hlist]
   have hreplayValid : (replayObserved State.empty (before ++ tail)).valid = true :=
@@ -3464,7 +3465,7 @@ theorem observedSignLeafIndices_not_mem_around_sign
     (leafIndex : LeafIndex) (output : HashOutput)
     (before after : List ObservedAction)
     (hvalid : (observedSignLeafIndices
-      (before ++ [.sign leafIndex output] ++ after)).Nodup) :
+      (before ++ [ObservedAction.sign leafIndex output] ++ after)).Nodup) :
     leafIndex ∉ observedSignLeafIndices before ∧ leafIndex ∉ observedSignLeafIndices after := by
   have hnormalized :
       (observedSignLeafIndices before ++ leafIndex :: observedSignLeafIndices after).Nodup := by
@@ -3480,13 +3481,13 @@ theorem runObserved_empty_eq_true_of_query_before_sign_of_nodup
     (before middle after : List ObservedAction)
     (hcollision : truncateHash queriedOutput = truncateHash signedOutput)
     (hvalid : (observedSignLeafIndices
-      (before ++ [.query leafIndex queriedOutput] ++ middle ++
-        [.sign leafIndex signedOutput] ++ after)).Nodup) :
+      (before ++ [ObservedAction.query leafIndex queriedOutput] ++ middle ++
+        [ObservedAction.sign leafIndex signedOutput] ++ after)).Nodup) :
     runObserved State.empty
-      (before ++ [.query leafIndex queriedOutput] ++ middle ++
-        [.sign leafIndex signedOutput] ++ after) = true := by
+      (before ++ [ObservedAction.query leafIndex queriedOutput] ++ middle ++
+        [ObservedAction.sign leafIndex signedOutput] ++ after) = true := by
   have haround := observedSignLeafIndices_not_mem_around_sign leafIndex signedOutput
-    (before ++ [.query leafIndex queriedOutput] ++ middle) after (by
+    (before ++ [ObservedAction.query leafIndex queriedOutput] ++ middle) after (by
       simpa [List.append_assoc] using hvalid)
   have hnoPrefix : leafIndex ∉ observedSignLeafIndices before := by
     intro hmem
@@ -3506,13 +3507,13 @@ theorem runObserved_empty_eq_true_of_sign_before_query_of_nodup
     (before middle after : List ObservedAction)
     (hcollision : truncateHash signedOutput = truncateHash queriedOutput)
     (hvalid : (observedSignLeafIndices
-      (before ++ [.sign leafIndex signedOutput] ++ middle ++
-        [.query leafIndex queriedOutput] ++ after)).Nodup) :
+      (before ++ [ObservedAction.sign leafIndex signedOutput] ++ middle ++
+        [ObservedAction.query leafIndex queriedOutput] ++ after)).Nodup) :
     runObserved State.empty
-      (before ++ [.sign leafIndex signedOutput] ++ middle ++
-        [.query leafIndex queriedOutput] ++ after) = true := by
+      (before ++ [ObservedAction.sign leafIndex signedOutput] ++ middle ++
+        [ObservedAction.query leafIndex queriedOutput] ++ after) = true := by
   have haround := observedSignLeafIndices_not_mem_around_sign leafIndex signedOutput before
-    (middle ++ [.query leafIndex queriedOutput] ++ after) (by
+    (middle ++ [ObservedAction.query leafIndex queriedOutput] ++ after) (by
       simpa [List.append_assoc] using hvalid)
   have hnoMiddle : leafIndex ∉ observedSignLeafIndices middle := by
     intro hmem
