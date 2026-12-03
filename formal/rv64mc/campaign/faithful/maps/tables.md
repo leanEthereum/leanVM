@@ -155,3 +155,40 @@ With T31 split, **33 parts**; cut points 33 (32 internal cuts plus the entry), o
 ## 8. Not checked
 
 No cut predicate was run through `capture.py --cut` (this map is from the listing and the Rust). The capture census confirms the heap shape (`alloc`, one call per run, peak = drift 58,616 bytes on `chain4-rate1-flip`). Before L4 uses a cut, check it at its label with `capture.py --cut` (`WFcommon.md` 5).
+
+## 9. Cuts frozen (wave L1b)
+
+`Rv64mcFaithful/ProofF/Layout/Tables/Cut.lean` freezes the entry and the cuts in order through T15's end (label 1292): R0, the loops, every cut inside a cell, and `KECCAK`'s table built. `contract-fuzz/cut_tables.py` checks each conjunct at its label on all 36 inputs (`run_cut_tables_9610.log`; the 12 truncated inputs halt before `tables`' entry and are counted apart) and catches one mutation each of a register, a heap and a Model-value conjunct (`run_cut_tables_mutation_{reg,heap,model}_9611.log`). Section 8 no longer holds for these cuts.
+
+| cut | label | part boundary | what it names beyond `Base` (sp, saves, `sret` at `0x10`, `HeapAt`, `StepW` frame, static, code) |
+| --- | --- | --- | --- |
+| `Fx`, `TablesPre` | 0 | T1's entry | the template and link, `AllocEnv.image`, the seven constant arrays (`DataWords`), the stack, `own = []`, `sret` where `HdrH` says, `HeapPre` |
+| `C60` | 60 | T1 to T2 | `kf0` at `0x4c0`, the operands' buffer block at `s6` (empty), `col(2, 0)` at `0x2c0`, `s0`, `s1`, `s2 = 1`, `s10 = 8` |
+| `C152` | 152 | T2 to T3 | the buffer's first eight operands, `col(10, 0)` at `0x2c0`, `s3 = 6`, `s4 = 9`, `s5 = 7`, `s7 = 10` |
+| `C203` | 203 | T3 to T4 | `kf1` at `0x4c0` (the operands moved into it), `s2` to `s11`'s constants for R1 |
+| `HS` | 340 | T4 to T5, and the side step | side `s < 2` in `a0`, `kfSide s`, both lane tables, the tuples of sides `≥ s`, `LoopRegs` |
+| `HC` | 369 | T5 to T6, and the cell step | cell `c < 13` in `s3`, `kfCell s c`, `SideSlots s`, the lane tables, the later tuple |
+| `HD` | 366 | T9's and T11's end | as `HC` with `kfCell s (c + 1)` |
+| `CX` | 1166 | T15's entry | `flushesKeccakRust` at `0x4c0` |
+| `CV` | 410 | T6's end; T7, T10, T12 start here (the dispatch 411 to 415 is in each arm) | `Cell` (`HC`'s facts with `n` cells folded and the temporaries' blocks), `LoopRegs`, the count `kCount s c` in `s10`, `Vals` (`kLimbs s c` at `0x508`, `0x520`) |
+| `CA0` | 955 | T7 to T8 | side 0: `keccakAddressRust c` at `0xc0` |
+| `CC0` | 1036 | T8 to T9 | side 0, after `counted`: `kfCell 0 (c + 1)`, `constant(GEN)` at `0x538` (buffer in `s6`), the address at `0x550`, `s9 = 8`, `s11` |
+| `CC1` | 574, 859 | T10's and T14's ends, T11's entry | side 1, after `counted`: `kfCell 1 (c + 1)`, `constant(GEN)` at `0x538` (buffer in `s7`), `kAddr 1 c` at `0x550` (buffer in `s6`), `s11`; past cell 0 `s8 = 2`, `s9 = 8` |
+| `CM0` | 681 | T12 to T13a | side 1, `c > 0`: the address's terms' buffer in `s6` (`TermBufH`, no header yet), `col(count, 0)` at `0xf0`, the flag `kFlag c` in `s4`, the count in `s10` |
+| `CM1` | 738 | T13a to T13b | after the first `+`: the sum at `0xf0`, `prod(flag, count, 1)` at `0x538` (buffer in `s7`), `max` and `min` of flag and count in `s4`, `s5` |
+| `CM2` | 806 | T13b to T14 | after the second `+`: `kCounter 1 c` at `0xf0`, `prod(flag, count, 0)` at `0x538`, `LoopRegs` |
+| `HV` | 1093 | T9a to T9b, T11's end | the prefix dropped: only `Vals` left, `kfCell s (c + 1)`, `LoopRegs` |
+| `CP` | 1292 | T15's end | `flushesKeccakRust` at `0x30`, the padding `keccakPaddingRust` in the buffer at `s3` (`EBufH`, no header yet) |
+
+Changed from section 6:
+
+- **The loop heads.** Label 336 jumps to 340 with the side `0` in `a0`, and label 365 to 369 with the cell `0` in `s3`: the loops are entered below the labels 337 and 366 the map named, which are reached only after a side or a cell (337 reads the next side from `0x18`, which side 0's first entry has not written). The heads are therefore 340 (`HS`, side `s` next) and 369 (`HC`, cell `c` next), and 366 is a cell's end (`HD`, cell `c` done, `c` still in `s3`). T4 ends at 340, T5 is 340 to 365 and ends at 369, T9 (and T11, through 1088) ends at 366, and a part of six instructions, 366 to 368 and 337 to 339, goes from `HD` to `HC` (`c + 1 < 13`), to `HS` (side 1 next) or to `CX`.
+- **Dead slots.** The array iterator's `alive` range (`0x460`, `0x468`) is written and never read, and the `None` values of the lane tables and of side 1's `missing` are never written: no cut names them.
+- **`D`.** Every cut takes the bound `D` on the new blocks' ends and on the allocator's top as an argument: what the run has charged by then depends on the peaks of track L2's `Flushes` methods, not frozen yet. The fuzz instantiates it with the allocations since the entry, `alignSize`d, frees not credited.
+- **One cut at the dispatch.** T6 ends at label 410 (`CV`), after the `values` are stored and the count loaded, instead of at the four dispatch targets 416, 461, 599, 600: the dispatch (411 to 415) is six branches on the side and the cell, which each arm's part runs under its case hypotheses.
+- **No cut inside a value.** The map's 707 (T12's end) is right after `E::pow` in the middle of building `prod(flag, count, 1)` (a monomial block in `s11`, the power in `a0`, `a1`). The cuts are at 681 (`col(count, 0)` done, `CM0`), 738 (the first `+` done, `CM1`) and 806 (the second, `CM2`): T12 is 599 to 680 (5 calls), T13 splits into 681 to 737 (4) and 738 to 805 (5), and T14 is 806 to 858 (5).
+- **T14 ends after `counted`** (859), with T10 (574) at the same cut `CC1`: from both, T11 drops the prefix (`constant(GEN)`, then the address through 881 to 894) and jumps to 1088, the address buffer's `dealloc`.
+- **T9 is cut at 1093** (`HV`) rather than given a second entry at 1088: 1088 is the argument set-up of a `dealloc` in the middle of the address's drop, while at 1093 both paths have dropped the prefix and only the `values` are left. T11 runs through 1088 to 1092 to `HV`; T9a is 1036 to 1092, T9b 1093 to 1165.
+- **T15 ends at 1292**, after the padding's 25 output lanes are stored, not at the call at 1297: the next instructions are the result buffer's allocation arguments.
+- **`kfCell_succ`** (`Cut.lean`, proved): `kfCell s (c + 1)` is `counted` of `kfCell s c` with `[constant(GEN), kAddr s c]`, `kCounter s c`, `kCount s c` and `kLimbs s c`, the names the cell cuts use.
+- **Not frozen here:** the cuts after T15 (T16 to T32, T31 split at 2627).

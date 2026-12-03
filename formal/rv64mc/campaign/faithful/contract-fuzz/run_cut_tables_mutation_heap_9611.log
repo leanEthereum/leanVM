@@ -1,0 +1,54 @@
+cut_tables.py 9611 heap chain4-rate1.words hint-rate4-flip.words wots-walk-rate1-trunc.words
+mutation: heap
+run chain4-rate1: stopped after CP, 3s; sides [], HC 0, HD 0
+  cut tables-C152@152: FAILED 1
+  cut tables-C203@203: FAILED 1
+  cut tables-C60@60: FAILED 1
+  cut tables-CA0@955: FAILED 13
+  cut tables-CC0@1036: FAILED 13
+  cut tables-CC1@574: FAILED 1
+  cut tables-CC1@859: FAILED 12
+  cut tables-CM0@681: FAILED 12
+  cut tables-CM1@738: FAILED 12
+  cut tables-CM2@806: FAILED 12
+  cut tables-CP@1292: FAILED 1
+  cut tables-CV@410: FAILED 26
+  cut tables-CX@1166: FAILED 1
+  cut tables-HC@369: FAILED 26
+  cut tables-HD@366: FAILED 26
+  cut tables-HS@340: FAILED 2
+  cut tables-HV@1093: FAILED 26
+  cut tables-entry@0: held 1
+  cut tables-C60@60 FAILED: HeapAt.perm live 741 blocks, B ++ live 740
+  cut tables-C152@152 FAILED: HeapAt.perm live 757 blocks, B ++ live 756
+  cut tables-C203@203 FAILED: HeapAt.perm live 800 blocks, B ++ live 799
+  cut tables-HS@340 FAILED: HeapAt.perm live 800 blocks, B ++ live 799
+  cut tables-HC@369 FAILED: HeapAt.perm live 800 blocks, B ++ live 799
+run hint-rate4-flip: stopped after CP, 2s; sides [], HC 0, HD 0
+  cut tables-C152@152: FAILED 1
+  cut tables-C203@203: FAILED 1
+  cut tables-C60@60: FAILED 1
+  cut tables-CA0@955: FAILED 13
+  cut tables-CC0@1036: FAILED 13
+  cut tables-CC1@574: FAILED 1
+  cut tables-CC1@859: FAILED 12
+  cut tables-CM0@681: FAILED 12
+  cut tables-CM1@738: FAILED 12
+  cut tables-CM2@806: FAILED 12
+  cut tables-CP@1292: FAILED 1
+  cut tables-CV@410: FAILED 26
+  cut tables-CX@1166: FAILED 1
+  cut tables-HC@369: FAILED 26
+  cut tables-HD@366: FAILED 26
+  cut tables-HS@340: FAILED 2
+  cut tables-HV@1093: FAILED 26
+  cut tables-entry@0: held 1
+  cut tables-C60@60 FAILED: HeapAt.perm live 282 blocks, B ++ live 281
+  cut tables-C152@152 FAILED: HeapAt.perm live 298 blocks, B ++ live 297
+  cut tables-C203@203 FAILED: HeapAt.perm live 341 blocks, B ++ live 340
+  cut tables-HS@340 FAILED: HeapAt.perm live 341 blocks, B ++ live 340
+  cut tables-HC@369 FAILED: HeapAt.perm live 341 blocks, B ++ live 340
+run wots-walk-rate1-trunc: halt 2, 3s; sides [], HC 0, HD 0
+  never reached tables (halt 2 before its entry)
+conjuncts evaluated: Alc 526, Base.hsp 372, Base.saved 4836, Base.sret 372, C152.arr 16, C152.col 2, C152.flushes 2, C152.ob 2, C152.regs 12, C203.flushes 2, C203.regs 18, C60.col 2, C60.flushes 2, C60.ob 2, C60.x18 2, C60.x26 2, CA0.Cell.c 26, CA0.Cell.flushes 26, CA0.Cell.s 26, CA0.Cell.x18 26, CA0.Cell.x19 26, CA0.Vals 52, CA0.addr 26, CA0.side 26, CA0.x26 26, CC0.Cell.c 26, CC0.Cell.flushes 26, CC0.Cell.s 26, CC0.Cell.x18 26, CC0.Cell.x19 26, CC0.Vals 52, CC0.addr 26, CC0.const 26, CC0.side 26, CC0.x22 26, CC0.x25 26, CC0.x27 26, CC1.Cell.c 26, CC1.Cell.flushes 26, CC1.Cell.s 26, CC1.Cell.x18 26, CC1.Cell.x19 26, CC1.Vals 52, CC1.addr 26, CC1.const 26, CC1.side 26, CC1.x22 26, CC1.x23 26, CC1.x24x25 48, CC1.x27 26, CM0.Cell.c 24, CM0.Cell.flushes 24, CM0.Cell.s 24, CM0.Cell.x18 24, CM0.Cell.x19 24, CM0.Vals 48, CM0.addr 24, CM0.c 24, CM0.col 24, CM0.side 24, CM0.x20 24, CM0.x26 24, CM1.Cell.c 24, CM1.Cell.flushes 24, CM1.Cell.s 24, CM1.Cell.x18 24, CM1.Cell.x19 24, CM1.Vals 48, CM1.acc 24, CM1.addr 24, CM1.c 24, CM1.rhs 24, CM1.side 24, CM1.x20 24, CM1.x21 24, CM1.x23 24, CM1.x26 24, CM2.Cell.c 24, CM2.Cell.flushes 24, CM2.Cell.s 24, CM2.Cell.x18 24, CM2.Cell.x19 24, CM2.Vals 48, CM2.addr 24, CM2.c 24, CM2.counter 24, CM2.rhs 24, CM2.side 24, CM2.x23 24, CM2.x26 24, CP.flushes 2, CP.padding.elems 2, CP.padding.range 2, CV.Cell.c 52, CV.Cell.flushes 52, CV.Cell.s 52, CV.Cell.x18 52, CV.Cell.x19 52, CV.Vals 104, CV.x26 52, CX.flushes 2, Fx.al 2, Fx.data 14, Fx.hsp 2, Fx.stk 2, HC.c 52, HC.flushes 52, HC.s 52, HD.c 52, HD.flushes 52, HD.s 52, HS.flushes 4, HS.s 4, HV.Cell.c 52, HV.Cell.flushes 52, HV.Cell.s 52, HV.Cell.x18 52, HV.Cell.x19 52, HV.Vals 104, HeapAt.AllocAt 372, HeapAt.perm 372, HeapPre 2, LaneTabs 18824, LoopRegs 1048, SideSlots.base 358, SideSlots.env 358, SideSlots.flag 358, SideSlots.lanes 358, SideSlots.missing 358, SideSlots.next 358, SideSlots.side 358, SideTup 324, TablesPre.HdrH 2
+summary: 3 runs (1 never reach tables), C152@152 FAILED 2, C203@203 FAILED 2, C60@60 FAILED 2, CA0@955 FAILED 26, CC0@1036 FAILED 26, CC1@574 FAILED 2, CC1@859 FAILED 24, CM0@681 FAILED 24, CM1@738 FAILED 24, CM2@806 FAILED 24, CP@1292 FAILED 2, CV@410 FAILED 52, CX@1166 FAILED 2, HC@369 FAILED 52, HD@366 FAILED 52, HS@340 FAILED 4, HV@1093 FAILED 52, entry@0 held 2, 372 failures, 8s
