@@ -167,7 +167,7 @@ theorem verify_confined_implies_correct (hConf : SphincsAsm.Statement.X64.Verify
 satisfies the confined machine-code verifier and bindings-wrapper theorems on `mkX64Host`. -/
 theorem linkedElfVerifyConfined : SphincsAsm.Statement.BinaryX64.LinkedElfVerifyConfined := by
   intro elfBytes lay hok
-  have ⟨hPlaced, hRodata, _⟩ := NativeRustcX64.BinaryBridge.verifyX64Elf_sound _ elfBytes lay hok
+  have ⟨hPlaced, hRodata, _⟩ := NativeRustcX64.BinaryBridge.verifyX64Elf_layout _ elfBytes lay hok
   let _ : Host :=
     NativeRustcX64.BinaryBridge.mkX64Host _ lay
       (NativeRustcX64.BinaryBridge.verifyX64Elf_structuralOk hok)

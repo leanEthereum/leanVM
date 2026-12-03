@@ -8,7 +8,7 @@ public import Elf.Arm.BinaryBridge
 Constructs a minimal synthetic AArch64 `ET_EXEC` ELF64 binary (`ByteArray`) containing one scalar
 function (`adrp x0, ro_tbl; add x0, x0, :lo12:ro_tbl; ret`) and one 8-byte `.rodata` table, proves
 `verifyArmElf = .ok ()` in the Lean kernel (zero `native_decide`, zero extra axioms), instantiates
-`verifyArmElf_sound`, and verifies kernel rejection of code mutation, `.rodata` mutation, NEON
+`verifyArmElf_layout`, and verifies kernel rejection of code mutation, `.rodata` mutation, NEON
 opcode injection (`add v0.16b, v0.16b, v0.16b`), writable `.rodata`, and executable `PT_GNU_STACK`.
 -/
 
@@ -97,13 +97,13 @@ private theorem eq_ok_unit_of_isOk {e : Except String Unit} (h : e.isOk = true) 
 theorem miniElf_verified : verifyArmElf miniSpec miniElf miniLay = .ok () :=
   eq_ok_unit_of_isOk (by decide +kernel)
 
-/-- End-to-end instantiation of `verifyArmElf_sound` on the kernel-checked ELF bytes. -/
-theorem miniElf_sound :
+/-- Instantiation of the layout theorem `verifyArmElf_layout` on the kernel-checked ELF bytes. -/
+theorem miniElf_layout :
     let hst := verifyArmElf_structuralOk miniElf_verified
     let host := mkArmHost miniSpec miniLay hst
     (∃ k, @Placed host miniProg k) ∧
     @Labels.label (@NativeRustcArm.instLabelsOfHost host) "ro_tbl" = Int64.ofNat 0x20200 := by
-  have ⟨hP, hR⟩ := verifyArmElf_sound miniSpec miniElf miniLay miniElf_verified
+  have ⟨hP, hR⟩ := verifyArmElf_layout miniSpec miniElf miniLay miniElf_verified
   exact ⟨hP 0 (by decide), hR 0 (by decide)⟩
 
 /-- Negative kernel test: injecting AArch64 NEON word `0x4E201C00` (`add v0.16b, v0.16b, v0.16b`) is rejected. -/

@@ -7,10 +7,10 @@ public import Elf.Binary.Elf64
 public import Elf.Binary.DecodeArm
 
 /-!
-# Kernel-sound linked-ELF binary bridge for AArch64
+# Linked-ELF layout bridge for AArch64
 
-Connects raw linked AArch64 ELF bytes (`ByteArray`) directly to a concrete `NativeRustcArm.Host`
-instance via the pure Lean ELF64 parser (`Elf.Binary.Elf64`), 32-bit scalar AArch64 decoder
+Connects raw linked AArch64 ELF bytes (`ByteArray`) to a concrete `NativeRustcArm.Host` instance
+via the pure Lean ELF64 parser (`Elf.Binary.Elf64`), 32-bit scalar AArch64 decoder
 (`Elf.Binary.DecodeArm`), and `Elf.ElfWitness` (address-sorted sections with `.word` gap fillers):
 
 - `verifyArmElf`: pure, total validator checking ELF64 headers, disjoint `PT_LOAD` segments,
@@ -18,12 +18,13 @@ instance via the pure Lean ELF64 parser (`Elf.Binary.Elf64`), 32-bit scalar AArc
   segments, 1-to-1 decoded instruction match for every function in `spec.codeFns`, `PF_R && !PF_W`
   read-only `.rodata` segments with exact byte-for-byte contents, section non-overlap and non-wrap
   (`flatSecsOk`), and global label uniqueness (`allDistinct`).
-- `verifyArmElf_sound`: kernel-proved soundness theorem constructing a concrete `Host` whose
-  flattened program contains all verified code and `.rodata` sections at their exact virtual
-  addresses, with `Placed` proved for every code function and exact label addresses proved for
-  every `.rodata` table.
+- `verifyArmElf_layout`: a layout theorem. From the structural part of an accepted layout
+  (`ArmElfLayout.structuralOk`) it proves that the `Host` built by `mkArmHost` holds every code
+  function at its address in the layout (`Placed`) and resolves every `.rodata` label to its
+  address in the layout. It does not use the ELF bytes: the byte checks of `verifyArmElfBytes` are
+  executable checks that no theorem uses.
 - `checkLinkedElfArm`: self-discovering entry point that locates callees and `.rodata` addresses
-  directly from `.symtab` and decoded `BL` / `ADRP`+`ADD`/`LDR` instructions, then certifies the
+  directly from `.symtab` and decoded `BL` / `ADRP`+`ADD`/`LDR` instructions, then checks the
   discovered layout with `verifyArmElf`.
 -/
 
@@ -434,10 +435,13 @@ private theorem mem_rawSections_rodata (spec : ArmElfSpec) (lay : ArmElfLayout)
   refine List.mem_map.mpr ⟨(spec.rodataSecs.zip lay.rodataAddrs)[j], List.getElem_mem hj', ?_⟩
   simp [List.getElem_zip]
 
-/-- **Kernel soundness theorem for `verifyArmElf`**: every code function in `spec.codeFns` is
-`Placed` in the constructed `Host`, and every `.rodata` label resolves to its exact linked ELF
-virtual address. -/
-theorem verifyArmElf_sound (spec : ArmElfSpec) (elfBytes : ByteArray) (lay : ArmElfLayout)
+/-- **Layout theorem for `verifyArmElf`.** If `verifyArmElf` accepts `lay`, the `Host` that
+`mkArmHost` builds from `spec` and `lay` holds every code function of `spec.codeFns` (`Placed`) and
+resolves every `.rodata` label to its address in `lay.rodataAddrs`. The proof uses only
+`lay.structuralOk spec`, so the theorem is a fact about the layout `lay` and says nothing about
+`elfBytes`: the byte checks of `verifyArmElfBytes` (decoded instructions, `.rodata` contents,
+segment permissions) are executable checks that no theorem uses. -/
+theorem verifyArmElf_layout (spec : ArmElfSpec) (elfBytes : ByteArray) (lay : ArmElfLayout)
     (hok : verifyArmElf spec elfBytes lay = .ok ()) :
     let hst := verifyArmElf_structuralOk hok
     let host := mkArmHost spec lay hst

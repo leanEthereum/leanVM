@@ -167,7 +167,7 @@ theorem verify_confined_implies_correct (hConf : SphincsAsm.Statement.Arm.Verify
 satisfies the confined machine-code verifier and bindings-wrapper theorems on `mkArmHost`. -/
 theorem linkedElfVerifyConfined : SphincsAsm.Statement.BinaryArm.LinkedElfVerifyConfined := by
   intro elfBytes lay hok
-  have ⟨hPlaced, hRodata⟩ := NativeRustcArm.BinaryBridge.verifyArmElf_sound _ elfBytes lay hok
+  have ⟨hPlaced, hRodata⟩ := NativeRustcArm.BinaryBridge.verifyArmElf_layout _ elfBytes lay hok
   let _ : NativeRustcArm.Host :=
     NativeRustcArm.BinaryBridge.mkArmHost _ lay
       (NativeRustcArm.BinaryBridge.verifyArmElf_structuralOk hok)

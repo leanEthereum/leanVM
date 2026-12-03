@@ -6,12 +6,12 @@ public import Elf.Binary.Elf64
 public import Elf.Binary.DecodeX64
 
 /-!
-# Kernel-sound linked-ELF binary bridge for x86-64
+# Linked-ELF layout bridge for x86-64
 
-Connects raw linked x86-64 ELF bytes (`ByteArray`) directly to a concrete Kraken `Host`
-instance via the pure Lean ELF64 parser (`Elf.Binary.Elf64`), variable-length scalar x86-64
-decoder (`Elf.Binary.DecodeX64`), and `Elf.ElfWitness` (address-sorted sections with `.word`
-gap fillers):
+Connects raw linked x86-64 ELF bytes (`ByteArray`) to a concrete Kraken `Host` instance via the
+pure Lean ELF64 parser (`Elf.Binary.Elf64`), variable-length scalar x86-64 decoder
+(`Elf.Binary.DecodeX64`), and `Elf.ElfWitness` (address-sorted sections with `.word` gap
+fillers):
 
 - `verifyX64Elf`: pure, total validator checking ELF64 headers, disjoint `PT_LOAD` segments,
   non-executable `PT_GNU_STACK`, non-export of hidden symbols in `.dynsym`, `PF_X && !PF_W` code
@@ -20,13 +20,14 @@ gap fillers):
   segments with exact byte-for-byte contents, RELRO-protected `R_X86_64_RELATIVE` GOT slots for
   every symbol in `spec.gotSyms`, section non-overlap and non-wrap (`flatSecsOk`), and global
   label uniqueness (`allDistinct`).
-- `verifyX64Elf_sound`: kernel-proved soundness theorem constructing a concrete `Host` whose
-  flattened program contains all verified code and `.rodata` sections at their exact virtual
-  addresses and whose `gotSlot` map matches `lay.gotAddrs`, with `Placed` proved for every code
-  function and exact label addresses proved for every `.rodata` table.
+- `verifyX64Elf_layout`: a layout theorem. From the structural part of an accepted layout
+  (`X64ElfLayout.structuralOk`) it proves that the `Host` built by `mkX64Host` holds every code
+  function at its address in the layout (`Placed`), resolves every `.rodata` label to its address
+  in the layout, and maps each GOT slot through `lay.lookupGot`. It does not use the ELF bytes:
+  the byte checks of `verifyX64ElfBytes` are executable checks that no theorem uses.
 - `checkLinkedElfX64`: self-discovering entry point that locates callees, `.rodata` tables, GOT
   slots, and exact per-instruction byte sizes directly from `.symtab` (or entry hints) and decoded
-  RIP-relative instructions, then certifies the discovered layout with `verifyX64Elf`.
+  RIP-relative instructions, then checks the discovered layout with `verifyX64Elf`.
 -/
 
 namespace NativeRustcX64.BinaryBridge
@@ -526,10 +527,14 @@ private theorem mem_rawSections_rodata (spec : X64ElfSpec) (lay : X64ElfLayout)
   refine List.mem_map.mpr ⟨(spec.rodataSecs.zip lay.rodataAddrs)[j], List.getElem_mem hj', ?_⟩
   simp [List.getElem_zip]
 
-/-- **Kernel soundness theorem for `verifyX64Elf`**: every code function in `spec.codeFns` is
-`Placed` in the constructed `Host`, every `.rodata` label resolves to its exact linked ELF
-virtual address, and every GOT slot address matches `lay.lookupGot`. -/
-theorem verifyX64Elf_sound (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout)
+/-- **Layout theorem for `verifyX64Elf`.** If `verifyX64Elf` accepts `lay`, the `Host` that
+`mkX64Host` builds from `spec` and `lay` holds every code function of `spec.codeFns` (`Placed`),
+resolves every `.rodata` label to its address in `lay.rodataAddrs`, and maps each GOT slot through
+`lay.lookupGot`. The proof uses only `lay.structuralOk spec`, so the theorem is a fact about the
+layout `lay` and says nothing about `elfBytes`: the byte checks of `verifyX64ElfBytes` (decoded
+instructions, `.rodata` contents, GOT relocations, segment permissions) are executable checks that
+no theorem uses. -/
+theorem verifyX64Elf_layout (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout)
     (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
     let hst := verifyX64Elf_structuralOk hok
     let host := mkX64Host spec lay hst

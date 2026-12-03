@@ -74,18 +74,19 @@ def sphincsArmElfSpecFor (mode : WrapperMode) : ArmElfSpec where
 def sphincsArmElfSpec (withWrappers : Bool := true) : ArmElfSpec :=
   sphincsArmElfSpecFor (if withWrappers then .all else .none)
 
-/-- End-to-end linked-ELF theorem statement for AArch64: for ANY raw ELF64 byte array certified by
-the pure Lean validator `verifyArmElf`, the constructed `Host` (at unshifted ELF virtual
-addresses, `loadBias = 0`; live `ET_DYN` execution runs shifted by an ASLR load bias) satisfies:
-- exact `Placed` for all 8 functions (`sphincs_verify`, 5 callees, `sphincs_verify_bool`,
-  `sphincs_verify_checked`),
-- exact `.rodata` label resolution to the linked ELF virtual addresses, and
-- full confined functional correctness, write framing, and AAPCS64 ABI preservation for
-  `sphincs_verify`, `sphincs_verify_bool`, and `sphincs_verify_checked` (valid and invalid).
+/-- End-to-end linked-ELF statement for AArch64: for any ELF64 byte array `elfBytes` and layout
+`lay` that `verifyArmElf` accepts, the `Host` that `mkArmHost` builds from the specification's
+proved programs and `lay` (at unshifted ELF virtual addresses, `loadBias = 0`; a live `ET_DYN` load
+runs shifted by the loader's load bias) satisfies, with the `.rodata` labels at their addresses in
+`lay`, the confined machine-code theorems of `sphincs_verify` (`VerifyConfined`),
+`sphincs_verify_bool` (`WrapperBoolConfined`) and `sphincs_verify_checked`
+(`WrapperCheckedInvalid`, `WrapperCheckedValidConfined`).
 
-Note on trust boundary: `verifyArmElf_sound` proves the structural `Host`/`Placed`/`.rodata`
-properties from `lay.structuralOk`, while the byte-to-AST correspondence between `elfBytes` and
-`spec.codeFns` is enforced by the read-trusted executable validator `verifyArmElfBytes`. -/
+The statement is a layout instance of those theorems. Its proof uses only the structural part of
+acceptance (`verifyArmElf_layout`): the `Host` holds the proved programs at the addresses of `lay`,
+whatever `elfBytes` holds. That the bytes of `elfBytes` decode to these programs at these addresses,
+and the `.rodata` and segment checks, are executable checks of `verifyArmElfBytes` that no theorem
+uses. -/
 def LinkedElfVerifyConfined : Prop :=
   ∀ (elfBytes : ByteArray) (lay : ArmElfLayout)
     (hok : verifyArmElf (sphincsArmElfSpec true) elfBytes lay = .ok ()),
