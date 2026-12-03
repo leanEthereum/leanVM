@@ -18,11 +18,10 @@
 //!    and adds the OOD and query claims' weights to the weight, the queries' by `induce_basis`;
 //! 3. at the last level, sends the folded lane, opens its oracle at the queries, and closes with the tail sumcheck.
 
-use crate::sumcheck::product_sumcheck;
 use fiat_shamir::merkle::{Hash, MerklePath};
 use primitives::field::{Acc8, F64, F128, F128x8, dot, powers};
 use primitives::hash::OUT_LEN;
-use primitives::multilinear::eq_table;
+use primitives::multilinear::{eq_table, product_sumcheck};
 use primitives::transcript::ProverState;
 
 use crate::merkle::{LeafHasher, MerkleTree};
@@ -158,7 +157,7 @@ fn commit_ext(message: &[F128], log_msg_cols: usize, log_lanes: usize, log_inv_r
 }
 
 /// The challenges of one fold round.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct FoldChallenges {
     pub(crate) alpha: F128,
     pub(crate) beta: F128,
@@ -297,7 +296,7 @@ pub(crate) fn open(ps: &mut ProverState, config: &WhirConfig, mut level0: LaneRo
         let k = config.folds[level + 1];
         let next = tracing::info_span!("Commit", level = level + 1)
             .in_scope(|| commit_ext(&p, mu - k, k, config.log_inv_rates[level + 1]));
-        ps.add_root(&next.tree.root());
+        ps.add_root(&next.root());
         ps.add_scalars(&high);
 
         // (ood) The message's value at a point the next level's list is bound by.
