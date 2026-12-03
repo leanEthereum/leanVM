@@ -62,7 +62,14 @@ int32_t lpq_sphincs_secret_key_to_bytes(lpq_sphincs_secret_key *key, lpq_buffer 
 int32_t lpq_sphincs_secret_key_public_key(lpq_sphincs_secret_key *key, lpq_buffer *out);
 int32_t lpq_sphincs_secret_key_sign(lpq_sphincs_secret_key *key, const uint8_t *message, size_t message_len, lpq_buffer *out);
 void lpq_sphincs_secret_key_destroy(lpq_sphincs_secret_key *key);
-/* Returns 0 when the signature verifies and 1, with lpq_last_error set, when it does not. */
+/*
+ * Returns 0 when the signature verifies and 1, with lpq_last_error set, when it does not.
+ *
+ * On Linux x86-64 and AArch64 the call runs the proved leanSPHINCS verifier, whose proof assumes
+ * three premises that the caller must uphold. Each of the three input buffers stays unchanged until
+ * the call returns (no other thread writes it), does not wrap around the end of the address space,
+ * and does not overlap the stack that the call uses below the caller's stack pointer.
+ */
 int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, const uint8_t *message, size_t message_len, const uint8_t *signature, size_t signature_len);
 
 /*

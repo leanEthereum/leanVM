@@ -88,6 +88,12 @@ pub fn verify_bytes(
 /// the caller must provide at least `22,320` bytes of stack below the entry stack pointer on
 /// x86-64 (`22,208` bytes on `AArch64`; `16 + sphincsStackSize`). Otherwise the input pointers are
 /// never dereferenced.
+///
+/// The proof of the Linux verifier also assumes three premises, which the caller must uphold. Each
+/// of the three buffers:
+/// - stays unchanged until the call returns (no other thread writes it);
+/// - does not wrap around the end of the address space;
+/// - does not overlap that stack region below the entry stack pointer.
 #[must_use]
 pub unsafe fn verify_raw(
     pk: *const u8,
