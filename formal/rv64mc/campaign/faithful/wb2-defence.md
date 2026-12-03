@@ -101,7 +101,7 @@ The counterexample, worked out by hand (not kernel-checked):
 - At label 1103 the point's length 1 is below it, so the code jumps to 1536 and calls `slice_index_fail` (1542).
 - The run stops with `Room` and with `¬ TableSumcheckFail`, which `ContractXTH` forbids.
 
-The machine run of this state confirms it: `fuzz_b2.py ts_alias`, below. Under the mutation that drops the new conjunct, the emulated run halts in `slice_index_fail` at label 1542 with room, and the harness flags the stop.
+The emulated machine run of this state confirms it (`fuzz_b2.py ts_alias`, below); neither the hand derivation nor that run is kernel-checked. Under the mutation that drops the new conjunct, the emulated run halts in `slice_index_fail` at label 1542 with room, and the harness flags the stop.
 
 The change: `TableSumcheckPre` gains one conjunct per input, in `BusR`'s form (`Apart`, `Spec/Transcript/Repr.lean`), apart from `trAddr`'s `Transcript.byteSize` bytes:
 - the four stack words (`Apart (regs .x2) 32 ..`);
@@ -122,7 +122,7 @@ The cross-track audit (`scratchpad/review/audit-transcript-alias.md`) found no o
 
 Evidence (from `formal/rv64mc`):
 - `lake build Rv64mcFaithful.ProofF.Bus.TableSumcheck.Defs Rv64mcFaithful.ProofF.Bus.Obligations.Defs`: rc 0.
-- Twins: `contracts/bus_b2.py`'s `TableSumcheckC.pre` checks each new conjunct with its own message. The mutation `b2-ts-apart` drops the heights' check.
+- Twins: `contracts/bus_b2.py`'s `TableSumcheckC.pre` checks each new conjunct with its own message (`cps`, `fps`, `eqp` each named). The mutation `b2-ts-apart` drops the heights' check; it is the only one with a mutation, since an aliased `fps`, `eqp` or form block changes the values read rather than forcing a stop, and an alias state for them would need the Model's reference to tell, which the review left optional.
 - `fuzz_b2.py ../../../out/genF.elf ts_alias 20 9751`: the `Pre` twin refuses all 20 constructed states (`run_fuzz_b2_ts_alias_9751.log`).
 - With `b2-ts-apart`, all 20 runs halt with room where the Model fails nowhere: 20 failures, `stop halt2 room` (`run_fuzz_b2_ts_alias_mutation_b2-ts-apart_9751.log`).
 - `capture_b2.py --contracts table_sumcheck --flips 1 --seed 9752 --jobs 8` over the 36 input files: 72 runs, 21 calls, 0 failures, `Pre` failures 0 (`run_capture_b2_ts_apart_9752.log`): every real call meets the new conjuncts.

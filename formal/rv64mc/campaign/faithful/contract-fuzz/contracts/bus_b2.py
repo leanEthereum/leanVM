@@ -732,9 +732,9 @@ class TableSumcheckC(Contract):
         for k in range(a['fn']):
             if not all(apart(b[0], b[1]) for b in forms_blocks(c, a['fp'] + 24 * k)):
                 return 'form blocks apart from the transcript'
-        for p, n in ((a['cp'], a['cn']), (a['pp'], a['pn']), (a['ep'], a['en'])):
+        for nm, p, n in (('cps', a['cp'], a['cn']), ('fps', a['pp'], a['pn']), ('eqp', a['ep'], a['en'])):
             if not apart(p, 16 * n):
-                return 'E slice apart from the transcript'
+                return '%s apart from the transcript' % nm
         return None
 
     def snap(self, c):
