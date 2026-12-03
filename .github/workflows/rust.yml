@@ -18,7 +18,7 @@ env:
   RUST_BACKTRACE: 1
   # Pin the ISA, overriding `target-cpu=native` from .cargo/config.toml, so a cached build runs on any runner.
   # Haswell has no VPCLMULQDQ or AVX-512: the test job reaches the arms that need them only through the CPU tiers its
-  # runner has, and the `isa` job compiles the others.
+  # runner has, the `test-x86-lanes` job runs the stable prover's under emulation, and the `isa` job compiles the others.
   RUSTFLAGS: -C target-cpu=haswell
 
 jobs:
@@ -73,6 +73,45 @@ jobs:
         env:
           RUSTFLAGS: -C target-cpu=generic
           RUSTC_WRAPPER: ${{ github.workspace }}/scripts/tier-rustc
+
+  # The stable prover's x86 lanes, which need VPCLMULQDQ: the test job's haswell selects the portable ones. Intel's
+  # Software Development Emulator (SDE) runs the stable tree's tests on each chip, whatever CPU the runner has, and
+  # stops on an instruction the chip lacks. Intel chips only: a `znver` build may emit AMD's SSE4a.
+  test-x86-lanes:
+    name: Test (stable lanes, ${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # AVX2 and VPCLMULQDQ without GFNI: the nibble-table byte maps.
+          - name: alderlake-no-gfni
+            rustflags: -C target-cpu=alderlake -C target-feature=-gfni
+            chip: -adl
+          # AVX2, VPCLMULQDQ and GFNI.
+          - name: alderlake
+            rustflags: -C target-cpu=alderlake
+            chip: -adl
+          # AVX-512 with VPCLMULQDQ and GFNI.
+          - name: sapphirerapids
+            rustflags: -C target-cpu=sapphirerapids
+            chip: -spr
+    env:
+      RUSTFLAGS: ${{ matrix.rustflags }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: lanes-${{ matrix.name }}
+      # Sets SDE_PATH.
+      - uses: petarpetrovt/setup-sde@6d2773bc0ef3005fd52e0ae0bb91782321793aec # v6.0
+      # With an explicit `--target`, RUSTFLAGS and the runner reach only the target's code: build scripts run natively.
+      - name: Test
+        run: |
+          export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="$SDE_PATH/sde64 ${{ matrix.chip }} --"
+          cargo test --release --target x86_64-unknown-linux-gnu \
+            -p stable_primitives -p stable_pcs -p stable_keccak_gkr -p stable_lean_vm_core
 
   clippy:
     name: Clippy

@@ -128,8 +128,14 @@ impl FnLower<'_> {
                         ))
                     })
                 };
+                let (lo, hi) = (bound(lo), bound(hi));
+                if hi.saturating_sub(lo) > MAX_COMPREHENSION_WORDS {
+                    self.fail(format!(
+                        "a list comprehension expands to at most {MAX_COMPREHENSION_WORDS} words"
+                    ))
+                }
                 comprehension = Expr::ListLit(
-                    (bound(lo)..bound(hi))
+                    (lo..hi)
                         .map(|i| crate::parser::subst_var(body, var, &Expr::Lit(i)))
                         .collect(),
                 );
@@ -690,6 +696,8 @@ impl FnLower<'_> {
     }
 }
 
+/// Cap on the words a `keccak_cells` list comprehension expands to, far above the guest's.
+const MAX_COMPREHENSION_WORDS: u128 = 1 << 20;
 /// Cells a sponge state occupies.
 const STATE_CELLS: u32 = isa::STATE_CELLS as u32;
 /// The rate cells of a state, the nine a block covers.

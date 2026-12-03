@@ -15,8 +15,7 @@
 //! - [`map_fields`]: every 16-bit field through one GF(2)-linear map to 32 bits ([`Linear16`]).
 //! - [`transpose_words`], [`transpose_bits`], [`transpose_bytes`]: 8 by 8 words, 8 by 64 bits, 16 by 64 bytes.
 //!
-//! One element at a time: [`mul_wide`], the carry-less product every field product is built from, and the backend's
-//! `E` product, which `F128 * F128` calls.
+//! One element at a time: [`mul_wide`], the carry-less product every field product is built from.
 //!
 //! Each operation has one portable body (`portable.rs`, plain scalar code), which defines it: it is the backend of a
 //! target without a vector carry-less multiplier, and the tests hold every vector arm to it, bit for bit. The vector
@@ -44,7 +43,6 @@ cfg_select! {
         use portable as backend;
     }
 }
-pub(crate) use backend::mul;
 pub use backend::{
     Acc8, ByteMap, F64x8, F128x8, Wide8, clmul8_low, map_bytes, map_fields, transpose_bits, transpose_bytes,
     transpose_words,
@@ -232,7 +230,6 @@ mod tests {
             // One element.
             for i in 0..8 {
                 assert_eq!(mul_wide(k[i].0, l[i].0), portable::mul_wide(k[i].0, l[i].0));
-                assert_eq!(mul(a[i], b[i]), portable::mul(a[i], b[i]));
             }
 
             // Moves.

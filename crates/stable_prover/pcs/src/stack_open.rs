@@ -141,8 +141,8 @@ pub fn open(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ring_switch::RingFold;
     use crate::whir::{Dense, FoldChallenges, FoldRounds};
+    use primitives::multilinear::eq_table_serial;
     use primitives::test_rng::Rng;
 
     /// The OOD value sent is the zero-padded stack's MLE at the sampled point, written out one eq weight at a time.
@@ -241,7 +241,10 @@ mod tests {
                 // Oracle: the dense weight written out naively, one eq entry at a time.
                 let mut dense = vec![F128::ZERO; lane_block << LANE_ROUNDS];
                 for ring in &rings {
-                    RingFold::new(ring.phi, &ring.point).add_chunk(0, &mut dense[offset..offset + qkeccak_len]);
+                    let eq = eq_table_serial(&ring.point);
+                    for (d, &e) in dense[offset..offset + qkeccak_len].iter_mut().zip(&eq) {
+                        *d += ring.apply(e);
+                    }
                 }
                 for (claim, &lambda) in claims.iter().zip(&lambdas) {
                     let StackClaim { offset, low_point } = claim;

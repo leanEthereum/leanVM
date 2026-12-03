@@ -1811,6 +1811,7 @@ def lowerKeccakCells : Nat → List Expr → M Unit
             | fail "a list comprehension's bounds must be compile-time integers"
           let some h ← tryConstInt hi
             | fail "a list comprehension's bounds must be compile-time integers"
+          if h - l > 2 ^ 20 then fail "a list comprehension expands to at most 2^20 words"
           pure (Expr.list ((List.range' l (h - l)).map fun i => body.subst var (.lit i)))
       | e => pure e
     let cells : List SpongeCell ← match list with

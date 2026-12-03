@@ -23,9 +23,7 @@
 //! over the coordinate basis `b_w` of `E`: a weighted claim on the packed words, which the stacked opening proves. A
 //! nonzero error in the slices survives with probability at most `2 / |E|` (`coordinate_weights`).
 
-use primitives::bit_fold::BitFold;
 use primitives::field::{F64, F128};
-use primitives::multilinear::eq_table_serial;
 
 /// The degree of `E` over F_2.
 pub(crate) const DEGREE_E: usize = 128;
@@ -105,42 +103,6 @@ impl RingWeight {
     }
 }
 
-/// `Phi(eq(point, y))` ready to be written out: `eq` as a low and a high table, `Phi` as a bit fold of the products.
-/// The low table, along which [`Self::add_chunk`] runs, takes half the point's variables, and at least four.
-pub(crate) struct RingFold {
-    eq_lo: Vec<F128>,
-    eq_hi: Vec<F128>,
-    fold: BitFold,
-}
-
-impl RingFold {
-    pub(crate) fn new(phi: [F128; DEGREE_E], point: &[F128]) -> Self {
-        let lo = (point.len() / 2).max(4).min(point.len());
-        Self {
-            eq_lo: eq_table_serial(&point[..lo]),
-            eq_hi: eq_table_serial(&point[lo..]),
-            fold: BitFold::new(&phi),
-        }
-    }
-
-    /// `out[j] += Phi(eq(point, start + j))`.
-    pub(crate) fn add_chunk(&self, start: usize, out: &mut [F128]) {
-        let block_len = self.eq_lo.len();
-        assert!(start + out.len() <= block_len * self.eq_hi.len());
-        let mut done = 0;
-        while done < out.len() {
-            let index = start + done;
-            let lo = index % block_len;
-            let len = (block_len - lo).min(out.len() - done);
-            let e_hi = self.eq_hi[index / block_len];
-            for (out, &e_lo) in out[done..done + len].iter_mut().zip(&self.eq_lo[lo..lo + len]) {
-                *out += self.fold.fold_row(&u128::from(e_lo * e_hi).to_le_bytes());
-            }
-            done += len;
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -163,28 +125,6 @@ mod tests {
                     ext_bit(s_hat_v[i], w),
                     "bit ({i}, {w}) not transposed"
                 );
-            }
-        }
-    }
-
-    /// The written-out ring weight is `Phi` applied to every `eq` entry, at any start.
-    #[test]
-    fn ring_fold_writes_phi_of_eq() {
-        let mut rng = Rng::new(0xdec0_de01_2345_6789);
-        for vars in [0, 3, 10] {
-            let weight = RingWeight {
-                phi: std::array::from_fn(|_| rng.ext()),
-                point: rng.ext_vec(vars),
-            };
-            let want: Vec<F128> = eq_table_serial(&weight.point)
-                .iter()
-                .map(|&e| weight.apply(e))
-                .collect();
-            let fold = RingFold::new(weight.phi, &weight.point);
-            for start in [0, want.len() / 3] {
-                let mut got = vec![F128::ZERO; want.len() - start];
-                fold.add_chunk(start, &mut got);
-                assert_eq!(got, want[start..], "vars {vars}, start {start}");
             }
         }
     }
