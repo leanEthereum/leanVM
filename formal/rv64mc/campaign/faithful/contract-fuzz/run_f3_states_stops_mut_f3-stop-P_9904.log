@@ -1,0 +1,27 @@
+eqk room 32 n 0: Pre holds; ret; post holds
+eqk room 32 n 3: Pre holds; halt a0=2; post holds
+eqk room 64 n 3: Pre holds; halt a0=2; UNSOUND: stops with Room at P 32 and no Model failure
+eqk room 144 n 3: Pre holds; ret; post holds
+eqk room 8192 n 9: Pre holds; halt a0=2; UNSOUND: stops with Room at P 7680 and no Model failure
+eqk room 8208 n 9: Pre holds; halt a0=2; UNSOUND: stops with Room at P 7680 and no Model failure
+eqk room 30736 n 9: Pre holds; ret; post holds
+eqk room 30752 n 9: Pre holds; ret; post holds
+mle room 32 t 8 n 3: Pre holds; halt a0=2; post holds
+mle room 144 t 8 n 3: Pre holds; ret; post holds
+mle room 16384 t 1024 n 10: Pre holds; halt a0=2; UNSOUND: stops with Room at P 9728 and no Model failure
+mle room 38928 t 1024 n 10: Pre holds; ret; post holds
+mle room 32 t 3 n 2: Pre holds; ret; post holds
+so room 32 n 8: Pre holds; halt a0=2; UNSOUND: stops with Room at P 16 and no Model failure
+so room 64 n 8: Pre holds; ret; post holds
+so room 80 n 8: Pre holds; ret; post holds
+so room 32 n 2: Pre holds; ret; post holds
+so room 16 n 1: Pre holds; ret; post holds
+pow room 32 n 8: Pre holds; halt a0=2; post holds
+pow room 128 n 8: Pre holds; ret; post holds
+pow room 144 n 8: Pre holds; ret; post holds
+pow room 32 n 0: Pre holds; ret; post holds
+eqa room 32 d 8: Pre holds; halt a0=2; post holds
+eqa room 128 d 8: Pre holds; ret; post holds
+eqa room 144 d 8: Pre holds; ret; post holds
+eqa room 16 d 0: Pre holds; ret; post holds
+summary: stops , mutations f3-stop-P: states 26, pre held 26, returns 17, stops 9, unsound 5, pre verdict wrong 0

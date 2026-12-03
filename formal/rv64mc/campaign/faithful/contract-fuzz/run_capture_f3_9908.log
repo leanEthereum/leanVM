@@ -1,0 +1,137 @@
+capture.py --contracts stack_offsets,powers,eq_above,eq_kernel,mle_e --flips 1 --seed 9908 --jobs 6 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1.words
+mode contracts, contracts stack_offsets,powers,eq_above,eq_kernel,mle_e, mutations -, cuts -, windows on, seed 9908, 72 runs
+run chain1000-rate3-flip: 24044 words, 4726872 steps, 6s, halt 1; allocations 4292, frees 4292
+run chain1000-rate3-flip+flip@w5301b28: 24044 words, 4726872 steps, 6s, halt 1; allocations 4292, frees 4292
+run chain1000-rate3-trunc: 24043 words, 2836950 steps, 3s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w5621b22: 24043 words, 2836950 steps, 3s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3: 24044 words, 144238837 steps, 147s, halt 0; allocations 9336, frees 9336
+run chain1000-rate3+flip@w4258b59: 24044 words, 36978329 steps, 35s, halt 1; allocations 6992, frees 6992
+run chain300-rate2-flip: 26574 words, 4739997 steps, 6s, halt 1; allocations 4345, frees 4345
+run chain300-rate2-flip+flip@w4890b10: 26574 words, 4739997 steps, 6s, halt 1; allocations 4345, frees 4345
+run chain300-rate2-trunc: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w2427b54: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2: 26574 words, 151694182 steps, 160s, halt 0; allocations 9780, frees 9780
+run chain300-rate2+flip@w4983b14: 26574 words, 53425149 steps, 49s, halt 1; allocations 7247, frees 7247
+run chain4-rate1-flip: 38700 words, 4934587 steps, 5s, halt 1; allocations 4639, frees 4639
+run chain4-rate1-flip+flip@w4071b61: 38700 words, 4934587 steps, 6s, halt 1; allocations 4639, frees 4639
+run chain4-rate1-trunc: 38699 words, 2989582 steps, 3s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w2378b6: 38699 words, 2989582 steps, 3s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1: 38700 words, 184831937 steps, 217s, halt 0; allocations 11221, frees 11221
+run chain4-rate1+flip@w3711b49: 38700 words, 30827925 steps, 29s, halt 1; allocations 7102, frees 7102
+run conditionals-rate2-flip: 24906 words, 4732308 steps, 6s, halt 1; allocations 4335, frees 4335
+run conditionals-rate2-flip+flip@w5176b44: 24906 words, 4732308 steps, 6s, halt 1; allocations 4335, frees 4335
+run conditionals-rate2-trunc: 24905 words, 2810826 steps, 3s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w5552b2: 24905 words, 2810826 steps, 3s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2: 24906 words, 139432821 steps, 176s, halt 0; allocations 9570, frees 9570
+run conditionals-rate2+flip@w5225b17: 24906 words, 61583376 steps, 66s, halt 1; allocations 7326, frees 7326
+run fibonacci-rate4-flip: 16664 words, 3389630 steps, 5s, halt 1; allocations 4148, frees 4148
+run fibonacci-rate4-flip+flip@w3637b42: 16664 words, 3389630 steps, 4s, halt 1; allocations 4148, frees 4148
+run fibonacci-rate4-trunc: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w4152b21: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4: 16664 words, 114356401 steps, 139s, halt 0; allocations 8638, frees 8638
+run fibonacci-rate4+flip@w2599b21: 16664 words, 26959276 steps, 30s, halt 1; allocations 6552, frees 6552
+run hash-heap-chain-rate3-flip: 19077 words, 3404219 steps, 4s, halt 1; allocations 4216, frees 4216
+run hash-heap-chain-rate3-flip+flip@w3727b19: 19077 words, 3404219 steps, 5s, halt 1; allocations 4216, frees 4216
+run hash-heap-chain-rate3-trunc: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w2698b27: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3: 19077 words, 122186372 steps, 254s, halt 0; allocations 8961, frees 8961
+run hash-heap-chain-rate3+flip@w4467b31: 19077 words, 67317987 steps, 108s, halt 1; allocations 7565, frees 7565
+run hash-slices-rate1-flip: 37164 words, 3043300 steps, 4s, halt 1; allocations 4571, frees 4571
+run hash-slices-rate1-flip+flip@w2814b54: 37164 words, 3043300 steps, 5s, halt 1; allocations 4571, frees 4571
+run hash-slices-rate1-trunc: 37163 words, 1100166 steps, 2s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w1301b10: 37163 words, 1100166 steps, 2s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1: 37164 words, 182192166 steps, 382s, halt 0; allocations 11108, frees 11108
+run hash-slices-rate1+flip@w1230b40: 37164 words, 13166284 steps, 31s, halt 1; allocations 6599, frees 6599
+run heapbuf-dyn-rate2-flip: 23370 words, 2813218 steps, 8s, halt 1; allocations 4281, frees 4281
+run heapbuf-dyn-rate2-flip+flip@w1734b7: 23370 words, 2813218 steps, 8s, halt 1; allocations 4281, frees 4281
+run heapbuf-dyn-rate2-trunc: 23369 words, 934747 steps, 3s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w3900b12: 23369 words, 934747 steps, 3s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2: 23370 words, 136856694 steps, 289s, halt 0; allocations 9499, frees 9499
+run heapbuf-dyn-rate2+flip@w796b38: 23370 words, 4516051 steps, 12s, halt 1; allocations 4413, frees 4413
+run hint-rate4-flip: 16152 words, 2707807 steps, 8s, halt 1; allocations 4132, frees 4132
+run hint-rate4-flip+flip@w2995b48: 16152 words, 2707807 steps, 6s, halt 1; allocations 4132, frees 4132
+run hint-rate4-trunc: 16151 words, 854553 steps, 3s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w3713b44: 16151 words, 854553 steps, 2s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4: 16152 words, 113321094 steps, 263s, halt 0; allocations 8592, frees 8592
+run hint-rate4+flip@w1430b53: 16152 words, 12847891 steps, 40s, halt 1; allocations 6161, frees 6161
+run match-arms-rate3-flip: 22149 words, 7192788 steps, 24s, halt 1; allocations 4266, frees 4266
+run match-arms-rate3-flip+flip@w5155b48: 22149 words, 7192788 steps, 24s, halt 1; allocations 4266, frees 4266
+run match-arms-rate3-trunc: 22148 words, 5279612 steps, 15s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w6827b37: 22148 words, 5279612 steps, 17s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3: 22149 words, 126709430 steps, 256s, halt 0; allocations 8999, frees 8999
+run match-arms-rate3+flip@w4688b31: 22149 words, 18437559 steps, 60s, halt 1; allocations 6299, frees 6299
+run unroll-rate4-flip: 16664 words, 3369499 steps, 10s, halt 1; allocations 4165, frees 4165
+run unroll-rate4-flip+flip@w4376b48: 16664 words, 3369499 steps, 8s, halt 1; allocations 4165, frees 4165
+run unroll-rate4-trunc: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w3452b48: 16663 words, 1501235 steps, 4s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4: 16664 words, 114169209 steps, 176s, halt 0; allocations 8641, frees 8641
+run unroll-rate4+flip@w2305b27: 16664 words, 21064346 steps, 44s, halt 1; allocations 6481, frees 6481
+run wots-walk-rate1-flip: 38700 words, 4907111 steps, 15s, halt 1; allocations 4645, frees 4645
+run wots-walk-rate1-flip+flip@w4198b24: 38700 words, 4907111 steps, 14s, halt 1; allocations 4645, frees 4645
+run wots-walk-rate1-trunc: 38699 words, 3015362 steps, 7s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w3325b13: 38699 words, 3015362 steps, 6s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1: 38700 words, 184586010 steps, 249s, halt 0; allocations 11213, frees 11213
+run wots-walk-rate1+flip@w5000b49: 38700 words, 57801239 steps, 89s, halt 1; allocations 7556, frees 7556
+EqAboveC: 3531 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening.Closure1 (Verifier.Multilinear.Placement.EqAbove) 80004c3c | placement heap block, point heap block, d 1 | Pre held: 10
+    Verifier.VerifyStackedOpening.Closure1 (Verifier.Multilinear.Placement.EqAbove) 80004c3c | placement heap block, point heap block, d 4 | Pre held: 1
+    Verifier.VerifyStackedOpening.Closure1 (Verifier.Multilinear.Placement.EqAbove) 80004c3c | placement heap block, point heap block, d 5 | Pre held: 1
+    Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter (Verifier.Multilinear.Placement.EqAbove) 8002b670 | placement heap block, point heap block, d 10 | Pre held: 426
+    Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter (Verifier.Multilinear.Placement.EqAbove) 8002b670 | placement heap block, point heap block, d 11 | Pre held: 198
+    Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter (Verifier.Multilinear.Placement.EqAbove) 8002b670 | placement heap block, point heap block, d 12 | Pre held: 110
+    Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter (Verifier.Multilinear.Placement.EqAbove) 8002b670 | placement heap block, point heap block, d 13 | Pre held: 14
+    Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter (Verifier.Multilinear.Placement.EqAbove) 8002b670 | placement heap block, point heap block, d 14 | Pre held: 276
+    Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter (Verifier.Multilinear.Placement.EqAbove) 8002b670 | placement heap block, point heap block, d 17 | Pre held: 4
+    Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter (Verifier.Multilinear.Placement.EqAbove) 8002b670 | placement heap block, point heap block, d 19 | Pre held: 4
+    Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter (Verifier.Multilinear.Placement.EqAbove) 8002b670 | placement heap block, point heap block, d 3 | Pre held: 8
+    Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter (Verifier.Multilinear.Placement.EqAbove) 8002b670 | placement heap block, point heap block, d 5 | Pre held: 1721
+    Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter (Verifier.Multilinear.Placement.EqAbove) 8002b670 | placement heap block, point heap block, d 6 | Pre held: 68
+    Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter (Verifier.Multilinear.Placement.EqAbove) 8002b670 | placement heap block, point heap block, d 7 | Pre held: 108
+    Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter (Verifier.Multilinear.Placement.EqAbove) 8002b670 | placement heap block, point heap block, d 8 | Pre held: 334
+    Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter (Verifier.Multilinear.Placement.EqAbove) 8002b670 | placement heap block, point heap block, d 9 | Pre held: 248
+EqKernelC: 789 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Bytecode.Bytecode.Evaluate (Verifier.Multilinear.EqKernel) 8000d994 | slot caller stack, point heap block, n 10 | Pre held: 6
+    Verifier.Bytecode.Bytecode.Evaluate (Verifier.Multilinear.EqKernel) 8000d994 | slot caller stack, point heap block, n 11 | Pre held: 10
+    Verifier.Bytecode.Bytecode.Evaluate (Verifier.Multilinear.EqKernel) 8000d994 | slot caller stack, point heap block, n 12 | Pre held: 2
+    Verifier.Bytecode.Bytecode.Evaluate (Verifier.Multilinear.EqKernel) 8000d994 | slot caller stack, point heap block, n 9 | Pre held: 5
+    Verifier.Bytecode.Bytecode.Evaluate (Verifier.Multilinear.EqKernel) 8000d9a8 | slot caller stack, point n=0, n 0 | Pre held: 23
+    Verifier.Bus.VerifyBusBalance (Verifier.Multilinear.EqKernel) 8001b7fc | slot caller stack, point heap block, n 4 | Pre held: 23
+    Verifier.Keccak.VerifyLayer (Verifier.Multilinear.EqKernel) 80020bf4 | slot caller stack, point heap block, n 1 | Pre held: 204
+    Verifier.Keccak.VerifyLayer (Verifier.Multilinear.EqKernel) 80021b8c | slot caller stack, point heap block, n 6 | Pre held: 202
+    Verifier.Keccak.VerifyLayer (Verifier.Multilinear.EqKernel) 80021ba0 | slot caller stack, point heap block, n 5 | Pre held: 202
+    Verifier.Keccak.VerifyKeccak (Verifier.Multilinear.EqKernel) 80022814 | slot caller stack, point heap block, n 5 | Pre held: 20
+    Verifier.Keccak.VerifyKeccak (Verifier.Multilinear.EqKernel) 80022948 | slot caller stack, point heap block, n 1 | Pre held: 20
+    Verifier.Keccak.VerifyKeccak (Verifier.Multilinear.EqKernel) 80022b94 | slot caller stack, point heap block, n 4 | Pre held: 20
+    Verifier.Keccak.Open (Verifier.Multilinear.EqKernel) 80023924 | slot caller stack, point heap block, n 1 | Pre held: 26
+    Verifier.Keccak.Open (Verifier.Multilinear.EqKernel) 80023940 | slot caller stack, point heap block, n 6 | Pre held: 26
+MultilinearEvalEC: 550 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Verifier.Multilinear.MultilinearEvalE) 800074f0 | slot caller stack, mle heap block, point heap block, sizes ok | Pre held: 12
+    Verifier.Bus.VerifyBusBalance (Verifier.Multilinear.MultilinearEvalE) 8001af28 | slot caller stack, mle heap block, point heap block, sizes ok | Pre held: 175
+    Verifier.Bus.VerifyBusBalance (Verifier.Multilinear.MultilinearEvalE) 8001afe0 | slot caller stack, mle heap block, point heap block, sizes ok | Pre held: 350
+    Verifier.Keccak.VerifyKeccak (Verifier.Multilinear.MultilinearEvalE) 800231e8 | slot caller stack, mle heap block, point heap block, sizes ok | Pre held: 13
+PowersC: 61 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Verifier.Field.Powers) 800057ec | slot caller stack, count 137 | Pre held: 13
+    Verifier.VerifyStackedOpening (Verifier.Field.Powers) 800061d4 | slot caller stack, count 110 | Pre held: 1
+    Verifier.VerifyStackedOpening (Verifier.Field.Powers) 800061d4 | slot caller stack, count 112 | Pre held: 2
+    Verifier.VerifyStackedOpening (Verifier.Field.Powers) 800061d4 | slot caller stack, count 230 | Pre held: 3
+    Verifier.VerifyStackedOpening (Verifier.Field.Powers) 800061d4 | slot caller stack, count 25 | Pre held: 1
+    Verifier.VerifyStackedOpening (Verifier.Field.Powers) 800061d4 | slot caller stack, count 33 | Pre held: 3
+    Verifier.VerifyStackedOpening (Verifier.Field.Powers) 800061d4 | slot caller stack, count 37 | Pre held: 1
+    Verifier.VerifyStackedOpening (Verifier.Field.Powers) 800061d4 | slot caller stack, count 39 | Pre held: 2
+    Verifier.VerifyStackedOpening (Verifier.Field.Powers) 800061d4 | slot caller stack, count 45 | Pre held: 1
+    Verifier.VerifyStackedOpening (Verifier.Field.Powers) 800061d4 | slot caller stack, count 47 | Pre held: 2
+    Verifier.VerifyStackedOpening (Verifier.Field.Powers) 800061d4 | slot caller stack, count 56 | Pre held: 3
+    Verifier.VerifyStackedOpening (Verifier.Field.Powers) 800061d4 | slot caller stack, count 60 | Pre held: 3
+    Verifier.VerifyStackedOpening (Verifier.Field.Powers) 800061d4 | slot caller stack, count 73 | Pre held: 1
+    Verifier.VerifyStackedOpening (Verifier.Field.Powers) 800061d4 | slot caller stack, count 74 | Pre held: 2
+    Verifier.Walk (Verifier.Field.Powers) 8000807c | slot caller stack, count 5 | Pre held: 23
+StackOffsetsC: 120 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Bus.BusLayout (Verifier.Multilinear.StackOffsets) 80017794 | slot caller stack, sizes heap block, n 45 | Pre held: 24
+    Verifier.Bus.BusLayout (Verifier.Multilinear.StackOffsets) 80017794 | slot caller stack, sizes heap block, n 54 | Pre held: 48
+    Verifier.Layout.BuildLayout (Verifier.Multilinear.StackOffsets) 800264b4 | slot caller stack, sizes heap block, n 94 | Pre held: 48
+summary: contracts stack_offsets,powers,eq_above,eq_kernel,mle_e, 72 runs, 5051 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 750s (EqAboveC 3531 calls, Pre fails 0, other failures 0; EqKernelC 789 calls, Pre fails 0, other failures 0; MultilinearEvalEC 550 calls, Pre fails 0, other failures 0; PowersC 61 calls, Pre fails 0, other failures 0; StackOffsetsC 120 calls, Pre fails 0, other failures 0)

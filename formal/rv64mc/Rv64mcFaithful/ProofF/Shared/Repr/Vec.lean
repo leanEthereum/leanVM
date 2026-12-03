@@ -226,6 +226,30 @@ theorem PVecAtH.keep {El : MachineState → Word → α → Prop} (h : PVecAtH s
     have := le_alignSize (sz * cap)
     exact hbs bl (by simp) _ (by omega) (by omega)
 
+/-- **A `Vec` whose elements own blocks, kept under a frame** that misses its header's three words and every block
+it owns, given that each element is kept where the frame misses its `sz` bytes and its own blocks. -/
+theorem VecAtH.keep {El : MachineState → Word → α → List Hole → Prop} (h : VecAtH sz El M a xs bs) (hf : FrameW W M M')
+    (hhdr : ¬ W (a + BitVec.ofNat 64 GenF.Layouts.Vec.cap) ∧ ¬ W (a + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) ∧
+      ¬ W (a + BitVec.ofNat 64 GenF.Layouts.Vec.len))
+    (hbs : ∀ b ∈ bs, ∀ x : Word, b.addr ≤ x.toNat → x.toNat < b.addr + b.size → ¬ W x)
+    (hel : ∀ (p : Word) (x : α) (eb : List Hole), p.toNat + sz < 2 ^ 64 →
+      (∀ o, o < sz → ¬ W (p + BitVec.ofNat 64 o)) →
+      (∀ b ∈ eb, ∀ x : Word, b.addr ≤ x.toNat → x.toNat < b.addr + b.size → ¬ W x) → El M p x eb → El M' p x eb) :
+    VecAtH sz El M' a xs bs := by
+  obtain ⟨cap, ptr, buf, ebs, hc, hp, hl, hle, hlt, hw, hb, hlen, he, rfl⟩ := h
+  refine ⟨cap, ptr, buf, ebs, (hf _ hhdr.1).trans hc, (hf _ hhdr.2.1).trans hp, (hf _ hhdr.2.2).trans hl, hle, hlt,
+    hw, hb, hlen, fun k hk hk' => ?_, rfl⟩
+  have hkc : sz * k + sz ≤ sz * cap := by rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ (by omega)
+  have hpk : (ptr + BitVec.ofNat 64 (sz * k)).toNat = ptr.toNat + sz * k := toNat_add_ofNat (by omega)
+  refine hel _ _ _ (by omega) (fun o ho => ?_)
+    (fun b hb => hbs b (List.mem_append_right _ (List.mem_flatten.2 ⟨_, List.getElem_mem hk', hb⟩))) (he k hk hk')
+  rcases hb with ⟨h0, -⟩ | ⟨-, bl, rfl, ha, hs⟩
+  · exact absurd h0 (by have := Nat.mul_le_mul_left sz (show k + 1 ≤ cap by omega); rw [Nat.mul_succ] at this; omega)
+  · have hx : (ptr + BitVec.ofNat 64 (sz * k) + BitVec.ofNat 64 o).toNat = ptr.toNat + sz * k + o := by
+      rw [toNat_add_ofNat (by omega), hpk]
+    have := le_alignSize (sz * cap)
+    exact hbs bl (by simp) _ (by omega) (by omega)
+
 /-- **A `Vec<E>` kept under a frame** that misses its header and its buffer. -/
 theorem EVecAtH.keep {es : List (Word × Word)} (h : EVecAtH M a es bs) (hf : FrameW W M M')
     (hhdr : ¬ W (a + BitVec.ofNat 64 GenF.Layouts.Vec.cap) ∧ ¬ W (a + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) ∧
@@ -245,3 +269,7 @@ theorem KVecAtH.keep {ks : List Word} (h : KVecAtH M a ks bs) (hf : FrameW W M M
 end Frame
 
 end Rv64mc.ProofF.Shared
+
+/-- info: 'Rv64mc.ProofF.Shared.VecAtH.keep' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.ProofF.Shared.VecAtH.keep
