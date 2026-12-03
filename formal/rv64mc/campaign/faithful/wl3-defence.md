@@ -1,0 +1,169 @@
+# Defence: `TablesC` frozen, and the `tables` cuts (track L, wave L3 preparation)
+
+- **Worktree / branch:** `leanVM-t14`, `formal/rv64mc-faithful-wl1b`.
+- **Base:** `4ea2b381bf` (merge of faithful `6b6670f736` into wl1b); the review `review-wl1b-buildlayout-tables.md` is `6864659bea`.
+- **Head:** the commit that adds this file.
+- **Brief:** the track L worker's brief: freeze `TablesC` (review B-1), fuzz it, fix `buildLayoutP`'s docstring and the allowance rows (A-2), fix the panic story in `BuildLayoutPre`'s and `BuildLayoutC`'s docstrings (A-3), add `frame`, `saved`, `sret` mutations to `cut_tables.py` (B-2), and write the cuts' section (B-3).
+- **Files:** `Rv64mcFaithful/ProofF/Shared/Contracts/Layout.lean` (the `tables` section, A-2, A-3), `Rv64mcFaithful/ProofF/Layout/Tables/Cut.lean` (`TablesPre` moved out, docstring), `campaign/faithful/contract-fuzz/contracts/tables.py`, `fuzz_tables.py`, `run_tables.sh`, `cut_tables.py` (B-2), their logs `run_tables_*_150N.log` and `run_cut_tables_mutation_{frame,saved,sret}_1506.log`, `heap-framework.md` and `waves.md` (A-2), `status.md` row 119.
+
+Addresses are those of `out/genF.elf`, disassembled with the toolchain's `llvm-objdump`: `build_layout` is `0x80025518`, `tables` is `0x80027bcc`.
+
+## 1. `TablesC`
+
+### The statement
+
+```lean
+def TablesPre (live own : List Hole) (_τ : Nat) (regs : Reg → Word) (_m : MachineState) : Prop :=
+  own = [] ∧ HdrH live own (regs .x2) (regs .x10).toNat GenF.Layouts.Vec.byteSize
+
+def TablesPost (live _own : List Hole) (_τ : Nat) (regs : Reg → Word) (_m : MachineState) (_r' : Reg → Word)
+    (m' : MachineState) (live' : List Hole) : Prop :=
+  ∃ bs, VecAtH GenF.Layouts.Table.byteSize TableAtH m' (regs .x10) Model.tablesRust bs ∧ (∀ b ∈ bs, b ∉ live) ∧
+    live'.Perm (bs ++ live)
+
+def tablesP : Nat := 2 ^ 18
+
+def TablesC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ContractTH env p i need TablesPre TablesPost
+    (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.Vec.byteSize)
+    (fun _ _ => tablesP) (fun _ _ => tablesP)
+```
+
+Owner's theorem: `Layout.Tables.total_image : TablesC env (liftProg GenF.fns) GenF.Idx.Verifier.Layout.Tables need` for `need ≥ GenF.Needs.Verifier.Layout.Tables`.
+
+**What.** `TablesPost` is `BuildLayoutPost`'s `some` side for a constant value: the slot holds `Model.tablesRust` as a `Vec<Table>`, owning `bs`, fresh, and the live set is `bs` and the entry's up to order. No `Fail`, no `none` side: `tablesRust` is a total constant and `tables` returns a plain `Vec`. The stop is `ContractTH`'s `HeapStop`.
+
+**Where `TablesPre` lives.** Moved verbatim (docstring and body) from `Cut.lean` to `Shared/Contracts/Layout.lean`, namespace `Rv64mc.ProofF.Shared.Contracts`. `Cut.lean` imports the contract file through `Layout.Defs` and already opens `Rv64mc.ProofF.Shared.Contracts`, so `Fx.pre : TablesPre live [] τ R0 m0` now names the contract's definition with the same body: the cuts' meaning is unchanged. The only other edits in `Cut.lean` are its module docstring (`TablesPre` dropped from "Main definitions", one sentence saying it is `TablesC`'s). Nothing else imports `Cut.lean` or names `Layout.Tables.TablesPre`.
+
+### `Pre`, conjunct by conjunct, at the one call site
+
+The one call is `0x80025804` in `build_layout`: `0x80025800 addi a0, sp, 0x100`, then `jalr` to `tables`; `build_layout`'s frame is `0x240` bytes (`0x80025518 addi sp, sp, -0x240`).
+
+| conjunct | discharged by |
+| --- | --- |
+| `own = []` | `build_layout` owns nothing (`BuildLayoutPre`'s `own = []`) and hands `tables` none of its blocks (the heights' buffer stays the caller's); the caller instantiates `own := []`. |
+| `HdrH`: `a0 % 8 = 0` | `a0 = sp_bl + 0x100` with `sp_bl % 16 = 0` (the convention half of `HoldsTH`'s `Pre`, at the call: `tables`' entry `sp` is `sp_bl`). |
+| `HdrH`: `sp ≤ a0 ∧ a0 + 24 ≤ 0xc0000000` | `tables`' entry `sp` is `sp_bl`, so `sp ≤ sp_bl + 0x100`; `sp_bl + 0x118 ≤ sp_bl + 0x240`, `build_layout`'s entry `sp`, which is at most `0xc0000000` (its own stack window). The left disjunct holds; the heap disjunct is not needed here. |
+| `HeapPre` (from `ContractTH`) | the caller's ghost allocator at the call, with `τ` its current top (`HeapPost.trans`'s pattern). |
+
+### `Post`, conjunct by conjunct, and the caller's use
+
+| conjunct | used by `build_layout` |
+| --- | --- |
+| `VecAtH` header (`cap`, `ptr`, `len`) | `0x8002580c ld a1, 0x110(sp)` (the length, `6`, against the rows' count), `0x80025850`/`0x80025878 ld a0, 0x108(sp)` (the buffer), `0x800266a0..a8` (the header copied into `Layout.tables`, which `LayoutAtH` then states), and on the `Err` tail `0x80026894..0x80026908` (the tables dropped: length, pointer, capacity for the dealloc size, which `BufH` ties to the block). |
+| `TableAtH` per table: `opcode` | `0x80025dd0 ld a0, 0x48(a0)` then `0x80025ddc bgeu a0, 6` (panic `0x80026b20`) and `0x8002618c` (panic `0x80026b5c`): `tablesRust`'s opcodes are 0 to 5, so both checks pass. This is the A-3 fact: two of the seven bounds checks are excluded by this conjunct, not by `rows.length = 6`. |
+| `TableAtH`: `padding`, `flushes` | the bus blocks' coordinates are cloned from each table's flushes and the paddings moved into the `Layout`; `BuildLayoutPost`'s value `buildLayoutRust` is computed from `tablesRust`, so the exact value is what lets L3 prove `LayoutAtH … l` with `l = buildLayoutRust …`. |
+| `bs` fresh | the `Layout`'s owned blocks in `BuildLayoutPost` are fresh against `build_layout`'s entry `live`, which is contained in `tables`' entry live set. |
+| `live'.Perm (bs ++ live)` | the caller's heap bookkeeping after the call: it names its live set exactly, as every cut of `tables` does, and later frees or keeps each of `bs`. |
+
+### Why `CR` implies `TablesPost` at the return
+
+`CR` (label 2820, `Cut.lean`) gives `∃ bs, … HeapAt env live τ D bs M g lv ∧ VecAtH GenF.Layouts.Table.byteSize TableAtH M (R0 .x10) tablesRust bs ∧ …`. With `regs := R0` (the entry's registers, so `regs .x10 = R0 .x10`), `m' := M`, `live' := lv`:
+
+- `VecAtH … m' (regs .x10) Model.tablesRust bs` is `CR`'s conjunct verbatim (`tablesRust` there is `Rv64mc.Model.tablesRust` under `open Rv64mc.Model`).
+- `HeapAt`'s third conjunct `∀ b ∈ bs, b ∉ live ∧ b.stop ≤ τ + D` gives `bs` fresh (its first half).
+- `HeapAt`'s second conjunct is `lv.Perm (bs ++ live)`, the live set.
+
+The rest of `ContractTH`'s post comes from `CR` too: `HeapAt`'s `AllocAt` and the `b.stop ≤ τ + D` half give `HeapPost`'s `AllocAt` and `PostRel` at drift `D` (the entry's blocks stay by the `Perm`; a new block is in `bs`), so at `tablesP` once the composition shows `D ≤ tablesP`; `CR`'s `FrameW (StepW … ∨ the slot)` is `HeapW env live [] Out` with `Out` the slot's 24 bytes; `CR`'s register equalities and `sp` are the ABI. So `TablesPost` is read off `CR` and asks nothing more.
+
+### `tablesP`
+
+**What.** `tablesP = 2 ^ 18 = 262,144`, a closed constant.
+
+**Why.** Every allocation's size in `tables` is fixed by the code (no argument), so the charge (every allocation `alignSize`d, frees not credited, callees included) is the same on every call. Measured by `fuzz_tables.py` on every call it checks (all modes that return): allocated 97,168 bytes, peak above `τ` at most 58,616, net growth 57,760, identical across fixtures, flips, fragmented heaps and moved slots (the peak is lower when first fit reuses holes below `τ`). The composition will charge the callees' contracted peaks, not their actual allocations, and L2's `Flushes` contracts (`state_derived`, `bytecode`, `counted`, `memory`, `memory_cols`) are not frozen yet; `2 ^ 17` would leave a 35% margin over the actual charge, which a geometric `growsP` bound in L2 could eat. `2 ^ 18` leaves 2.7 times the charge and costs nothing downstream: `walk`'s budget sums `buildLayoutP = 2 ^ 22`, which already contains `tables`' allocations (197,432 for the whole of `build_layout`), so L3 owes `charge ≤ buildLayoutP` with `tablesP` as one summand, far inside.
+
+**Deviation recorded (WFcommon 4).** `P` is not "a function of the arguments with `<fn>P_le`": `tables` takes no argument but its slot, so a constant is that function, as `buildLayoutP` is for `build_layout` (whose arguments `BuildLayoutPre` fixes in shape). `tables` has no row in `waves.md` section 6 (it is inside `cP45`), so there is no `tablesP_le` to prove; L4 owes the composition's `charge ≤ tablesP`, L3 its use inside `buildLayoutP`.
+
+### Fuzz evidence
+
+`fuzz_tables.py` registers `TablesC` (`contracts/tables.py`) as the capture key `tables` and runs `capture.py`'s checks at every `tables` call from `_start` on the 36 fixtures and their stream flips: the convention (`sp % 16`, `stackLimit + need ≤ sp`), `TablesPre` at entry (`own = []` and `HdrH`, both disjuncts), the ABI registers, the frame against `HeapW` with `Out` the slot, `TablesPost` (every header and element word of `VecAtH`/`TableAtH` read by `read_vec`/`read_table`, the value rendered and compared with Lean's `tablesRust` by the Model route, `bs` Nodup and fresh), the heap post (the returned blocks are exactly `bs`, no block in use at entry freed: with `bs` fresh, that is `live' ~ bs ++ live`), peak and drift at most `tablesP`, and the stop (`stop_exact` with no `Fail`: `a0 = 2` only without `Room τ tablesP`). Modes: `capture` (the inputs as they are), `heap` (the last hole carved into one to eight blocks in use with holes between, and on half the calls the slot moved into one of those blocks: `HdrH`'s heap disjunct), `stack` (random words over the `need` bytes below `sp` and over the slot, random values in every register but `ra`, `sp`, `gp`, `tp`), `full` (a top hole of `16..2^19` bytes: allocator stops where it is below the run's peak, returns without `Room` between the peak and `tablesP`, returns with `Room` above). Truncated inputs halt before `build_layout` and never reach `tables`.
+
+| mode, log | runs | calls checked | returned | allocator stops | failures | Model route |
+| --- | --- | --- | --- | --- | --- | --- |
+| `capture`, `run_tables_capture_1501.log` | 72 | 48 | 48 | 0 | 0 | 48 checked, 0 differ |
+| `heap`, `run_tables_heap_1502.log` | 2,016 | 1,341 | 1,341 (669 with the slot in a heap block) | 0 | 0 | 1,341 checked, 0 differ |
+| `stack`, `run_tables_stack_1503.log` | 1,008 | 669 | 669 | 0 | 0 | 669 checked, 0 differ |
+| `full`, `run_tables_full_1504.log` | 1,008 | 670 | 592 | 78 | 0 | 592 checked, 0 differ |
+
+Total 2,728 calls, 0 failures; the runs not counted as calls are the truncated inputs (a third of each set), which halt before `tables`. On every returning call: allocated 97,168 bytes, net 57,760, peak above `τ` at most 58,616 (at most 58,528 in `heap`), all far below `tablesP`. In `full` the 78 stops are exactly the calls whose top hole was below their peak; each passed `stop_exact` (no `Room` at `tablesP`). Each line's last words are `summary: …` in its log; the command is `run_tables.sh` (`WORDS` the 36 fixtures, `CAPTURE_LEAN_DIR` a scratch directory).
+
+**Mutations** (`contracts/tables.py`'s `MUTATIONS`, 144 runs each, seed 1505), each caught:
+
+| mutation | conjunct it breaks | mode | caught as | log |
+| --- | --- | --- | --- | --- |
+| `tb-P-low` (P, D = 2^15) | peak, drift | `heap` | 190 failures: `drift above D`, `peak … above P 32768` on all 95 calls | `run_tables_heap_mutation_tb-P-low_1505.log` |
+| `tb-value` (second opcode + 1) | `TableAtH`'s opcode (value) | `heap` | Model route: 95 of 95 differ | `…_tb-value_1505.log` |
+| `tb-pad` (`KECCAK` padding's last limb flipped) | `TableAtH`'s padding (value) | `heap` | Model route: 95 of 95 differ | `…_tb-pad_1505.log` |
+| `tb-bufs-drop` (last block left out of `bs`) | `bs` / the live set | `heap` | 95 `returned blocks are not bufs` | `…_tb-bufs-drop_1505.log` |
+| `tb-bs-stale` (an entry block added to `bs`) | `bs` fresh | `heap` | 95 `bs not fresh` (and `returned blocks are not bufs`) | `…_tb-bs-stale_1505.log` |
+| `tb-pre-heap` (slot required inside a heap block) | `Pre` (`HdrH`) | `stack` | 95 `Pre` failures | `run_tables_stack_mutation_tb-pre-heap_1505.log` |
+| `tb-out-short` (`Out` 16 bytes) | the frame | `stack` | 95 `frame … writes` the slot's third word | `…_tb-out-short_1505.log` |
+| `tb-stop-loose` (stop only with `Room`) | the stop | `full` | 11 of 11 stops fail | `run_tables_full_mutation_tb-stop-loose_1505.log` |
+
+Coverage per conjunct: `own = []` (`own` returns `[]`, and the capture fails any freed entry block), `HdrH` stack disjunct (`capture`, `stack`, `full`) and heap disjunct (`heap`, 669 calls), the convention, `VecAtH`'s header and every element (read; `read_vec` rejects `len > cap` and overflow; `BufH`'s block size is checked by the block comparison), the value (Model route on every returning call), `bs` Nodup and fresh, the live set, the frame with `Out`, peak and drift, the stop.
+
+## 2. The `tables` cuts (review B-3)
+
+`Cut.lean` freezes 35 cut predicates at 31 labels (`maps/tables.md` section 9 lists them with what each names). Every cut is `Base` (the frame's `sp`, the 13 saves, `sret` at `sp + 0x10`, `HeapAt` with the blocks `B` built so far, the `StepW` frame, static data, code) and the cut's own conjuncts: the callee-saved registers live at its label, the frame slots read after it, and the Model's value built so far as representation predicates over named blocks. Review B's liveness analysis shows that each cut names exactly the registers some path reads before writing; the slots were checked by hand at the labels the review lists.
+
+### Which part consumes which conjunct
+
+Each part runs from one cut to the next; it reads its entry cut's registers and slots (all live, by the liveness check) and carries the values it does not touch to its exit cut. The table names, per part, what it advances; `Base` is consumed and re-established by every part (`HeapAt` with `B` extended by the blocks it allocates, minus the temporaries it frees; `Saved`, `sret`, `frame`, `static`, `code` carried, the frame through `FrameW`'s transitivity).
+
+| part | labels | from, to | consumes and advances | callees (contracts) |
+| --- | --- | --- | --- | --- |
+| T1 | 0 to 59 | `Fx`, `TablesPre`, `HeapPre`; `C60` | `Fx` (template, link, `AllocEnv.image`, stack, `WindowsH`); `HeapPre` becomes `HeapAt` with `B = []`; the prologue writes `Saved` and `sret`; `kf0` built at `0x4c0`, the operands' buffer allocated | `ColC` ×2, `state_derived` (L2), aff |
+| T2 | 60 to 151 | `C60`; `C152` | `C60`'s buffer and `col(2, 0)`: eight operands into the buffer | `ColC` ×8 |
+| T3 | 152 to 202 | `C152`; `C203` | the buffer and `kf0`: `kf1` (operands moved into `bytecode`) | `ColC` ×3, `bytecode` (L2) |
+| T4 | 203 to 339 | `C203`; `HS 0` | `C203`'s constants: `LaneTabs`, the tuples (`SideTup`) | none |
+| T5 | 340 to 368 | `HS s`; `HC s 0` | `HS`'s side, `kfSide s`, the lane tables: `SideSlots s` | none |
+| T6 | 369 to 409 | `HC s c`; `CV s c` | `SideSlots`, `LaneTabs`: `Vals` (`kLimbs s c`), the count in `s10` | closure 3 ×2 (L2) |
+| T7 | 410 to 460, 895 to 954 | `CV 0 c`; `CA0 c` | `Cell`, `Vals`: `keccakAddressRust c` at `0xc0` | `ProdC`, `EPowC`, aff |
+| T8 | 955 to 1035 | `CA0 c`; `CC0 c` | the address, `Vals`, `kfCell 0 c`: `kfCell 0 (c + 1)` by `kfCell_succ` | aff, `EPowC`, `counted` (L2) |
+| T9a | 1036 to 1092 | `CC0 c`; `HV 0 c` | the prefix (`constant(GEN)`, the address) dropped | dealloc |
+| T9b | 1093 to 1165 | `HV s c`; `HD s c` | `Vals` dropped | dealloc |
+| step | 366 to 368, 337 to 339 | `HD s c`; `HC s (c + 1)`, `HS (s + 1)` or `CX` | the cell and side counters (`kfCell_full`, `kfSide_two`) | none |
+| T10 | 410, 461 to 573 | `CV 1 0`; `CC1 0` | `Vals`: `memory(prod(FP, O_OUT, 0), …)`, `kfCell 1 1` | aff, `ColC`, `counted` |
+| T11 | 574 to 598, 881 to 894, 1088 to 1092 | `CC1 c`; `HV 1 c` | the prefix dropped | dealloc |
+| T12 | 410, 599 to 680 | `CV 1 c`, `c > 0`; `CM0 c` | `Vals`: the address's buffer (`TermBufH`), `col(count, 0)`, the flag | aff, `EPowC`, `ColC` |
+| T13a | 681 to 737 | `CM0 c`; `CM1 c` | the first `+` | aff, `EPowC`, `AddScaledC`, dealloc |
+| T13b | 738 to 805 | `CM1 c`; `CM2 c` | the second `+`: `kCounter 1 c` | `ProdC`-shaped inline, `AddScaledC`, dealloc |
+| T14 | 806 to 858 | `CM2 c`; `CC1 c` | `counted`: `kfCell 1 (c + 1)` | aff, `counted` |
+| T15 | 1166 to 1291 | `CX`; `CP` | `flushesKeccakRust` moved to `0x30`, `keccakPaddingRust` in the padding buffer | aff, `MemsetGH` ×2, `KeccakFC` |
+| T16 | 1292 to 1385 | `CP`; `CF` | the result's buffer, `XOR`'s and `MUL`'s tables (`TabAt`), `Kept` | aff ×3, `flushes_arith` ×2 (L3), `MemsetGH` ×2 |
+| T17, T18 | 1386 to 1563 | `CF`; `CS1`; `CS2` | `SET`: `sF0`, operands, `sF1`, `flushesSetRust` (`sF1_full`); `Fin3` | `state_derived`, aff, `ColC` ×3, `bytecode`, `ProdC`, `memory_cols`, `MemsetGH` |
+| T19 to T22 | 1564 to 1936 | `CS2`; `CD0 1`, `CD0 3`, `CD0 5`; `CD1` | `store[0]`'s sum (`formSumRust (dS0.take k)`), then `store[0]` in registers (`FormRegH`) | `ColC`, `ProdC`, `AddScaledC`, drops |
+| T23 to T26 | 1937 to 2302 | `CD1`; `CD2` (2076, 2148, 2200); `CD5` | `store` (`StoreAt`), `dF0`, `dF1`, `flushesDerefRust` (`dF1_full`), `store` dropped, `DEREF`'s table | `AddScaledC`, `state_derived`, aff, `ColC` ×5, `bytecode`, `ProdC`, `memory_cols` ×2, `memory`, drops, `MemsetGH` |
+| T27 to T31 | 2303 to 2685 | `CD5`; `CJ1`; `CJ2`; `CJ3`; `CJ4`; `CJ5` | `jNpc`, `jNfp`, `jF0`, `jOps`, `jF2` (`jF2_full`), `Ops`, `JUMP`'s table | `ProdC`, `AddScaledC`, `ColC`, `state_derived`, aff, `bytecode`, `memory_cols` ×3, `MemsetGH` |
+| T32 | 2686 to 2820 | `CJ5`; `CR` | every `TabAt`, `Kept`, `Fin3`, the paddings' registers: the six tables written into the buffer, the header at `sret` (`Base.sret`), the epilogue restores `Saved` and `sp` | none |
+
+The halt at 2821 to 2822 is no cut: it is every inlined allocation's failure branch, the stop of the part that holds the site (`alloc_site_err`, `AffErr`).
+
+### The `D` discipline
+
+Every cut takes `D`, the bound on the new blocks' ends and on the allocator's top, as an argument (`HeapAt`: `b.stop ≤ τ + D`, `g.list.hi ≤ τ + D`), monotone in `D`. Each part is to be stated
+
+`∀ D, Cut D → Next (D + c)` with stop `¬ Room env.alloc τ (D + c)`,
+
+with `c` the part's charge: a closed `Nat` sum (a function of its atoms, never unfolded under `omega`) of its inlined allocations' `alignSize`s and its callees' contracted peaks. `c` must not depend on the capacities the cuts leave existential: `FlushesAtH` and `FormAtH` pin lengths, not capacities. Where a callee's peak depends on a capacity (a `Flushes` method's `growsP sz cap (len + 1)`), the part bounds it by the two cases, `cap = len` (one regrowth, `alignSize (sz * max (2 len) 4)`, a function of the pinned length) and `cap > len` (none), and charges the larger. The composition instantiates `D` along each path: the loops' charges sum over 2 sides of 13 cells (the per-cell charge depends on the side and on `c = 0`, `c = 1`, `c ≥ 2` only), and at `CR` it shows the total at most `tablesP`; then each part's stop `¬ Room τ (D + c)` implies `HeapStop`'s `¬ Room τ tablesP` (`Room` is antitone in its peak), and `CR`'s `HeapAt` at that `D` gives `PostRel … tablesP`. The fuzz instantiates `D` with what the run has allocated by the cut (`cut_tables.py`'s `spent`), the instantiation the composition uses.
+
+### B-2: the new `cut_tables.py` mutations
+
+`frame` (`Base.frame`'s and `CR.frame`'s `StepW` without the function's own frame `[sp, sp + 0x600)`), `saved` (`Saved` with the slots of `ra` and `s0` swapped), `sret` (`Base.sret` at `sp + 0x18`), each on the inputs of the existing mutation runs (`chain4-rate1`, `hint-rate4-flip`, `wots-walk-rate1-trunc`):
+
+| mutation | caught | log |
+| --- | --- | --- |
+| `frame` | 406 cut failures on the 2 runs that reach `tables` (`Base.frame word … changed` from `C60` on, and `CR.frame`); only the entry held | `run_cut_tables_mutation_frame_1506.log` |
+| `saved` | 404 cut failures (`Base.saved slot 5f0` from `C60` on; `CR` does not read `Saved`) | `run_cut_tables_mutation_saved_1506.log` |
+| `sret` | 404 cut failures (`Base.sret` from `C60` on; `CR` reads the slot through `R0 .x10`, not the saved copy) | `run_cut_tables_mutation_sret_1506.log` |
+
+The unmutated run is the review's `run_cut_tables_9620.log` (0 failures); the code of the existing checks is unchanged.
+
+## Not done
+
+- No Lean proof of anything beyond the definitions (statement authoring only). `TablesC`'s owner (L4) proves it after L2 and L3 freeze the `Flushes` contracts and `flushes_arith`; until then only the parts over existing contracts can start (review B-1's list).
+
+## Where to look hardest
+
+- `tablesP = 2 ^ 18` against L2's peaks: the composition charges contracted peaks; if L2's `Flushes` contracts charge much more than they allocate, the sum over the 26 cells could approach the constant. The actual charge is 97,168 bytes.
+- `HdrH`'s heap disjunct at `tables` is never met by the one call site (the slot is always on `build_layout`'s stack); the fuzz exercises it only in the `heap` mode's moved slots.

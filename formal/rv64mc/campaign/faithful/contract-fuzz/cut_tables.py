@@ -19,7 +19,9 @@
 # apart, not as failures. `MUT` (the second argument) is a deliberate mutation, each of which must fail: `reg`
 # (`LoopRegs` with `s9 = 9`, `CS2` with `s2 = 16`, `Ops` with `s9 = 2`), `heap` (`HeapAt` with the last block of `B`
 # left out), `model` (`HC` with `kfCell s (c + 1)`, `CV`'s `values` of the next cell, `CP`'s padding with its first
-# output lane changed, and in every cut from `CF` on one Model value replaced by another: `MUT_MODEL`).
+# output lane changed, and in every cut from `CF` on one Model value replaced by another: `MUT_MODEL`), `frame`
+# (`Base.frame`'s and `CR.frame`'s `StepW` without the function's own frame, `[sp, sp + 0x600)`), `saved` (`Saved`
+# with the slots of `ra` and `s0` swapped), `sret` (`Base.sret` at `sp + 0x18`).
 # Standard library only.
 #
 #   python3 -I cut_tables.py SEED MUT|- WORDS...
@@ -310,7 +312,7 @@ def frame_ok(c, out=None):
         for o in range(0, PS, 8):
             if pg[o:o + 8] != old[o:o + 8]:
                 a = p * PS + o
-                if STACKLIM <= a < t['top'] or (out and out[0] <= a < out[1]):
+                if STACKLIM <= a < (t['sp'] if 'frame' in MUTN else t['top']) or (out and out[0] <= a < out[1]):
                     continue
                 if ALLOC <= a < ALLOC + 48:
                     continue
@@ -343,9 +345,11 @@ def base(c, B):
     R0 = t['R0']
     saves = [(0x5f8, 1), (0x5f0, 8), (0x5e8, 9), (0x5e0, 18), (0x5d8, 19), (0x5d0, 20), (0x5c8, 21), (0x5c0, 22),
              (0x5b8, 23), (0x5b0, 24), (0x5a8, 25), (0x5a0, 26), (0x598, 27)]
+    if 'saved' in MUTN:
+        saves = [(0x5f0 if r == 1 else 0x5f8 if r == 8 else o, r) for o, r in saves]
     for o, r in saves:
         chk('Base.saved', c.peek(sp + o) == R0[r], 'slot %x' % o)
-    chk('Base.sret', c.peek(sp + 0x10) == R0[10])
+    chk('Base.sret', c.peek(sp + (0x18 if 'sret' in MUTN else 0x10)) == R0[10])
     heap_at(c, B, t['spent'])
     f = frame_ok(c)
     chk('Base.frame', f is None, f or '')

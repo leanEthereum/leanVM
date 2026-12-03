@@ -15,7 +15,8 @@
   `flushes_arith`), `CS1` (1430), `CS2` (1564, `SET` built), `CD0` (1647, 1756, 1864: `store[0]`'s sum), `CD1`
   (1937), `CD2` (2076, 2148, 2200: `DEREF`'s flushes beside `store`), `CD5` (2303, `DEREF` built), `CJ1` (2357),
   `CJ2` (2458), `CJ3` (2538), `CJ4` (2627), `CJ5` (2686, every table built) and the return `CR` (2820). Where these
-  differ from the map's section 6, `maps/tables.md` section 9 says why.
+  differ from the map's section 6, `maps/tables.md` section 9 says why. `TablesPre` is `TablesC`'s
+  (`Shared/Contracts/Layout.lean`).
 
   Every cut takes `D`, the bound on the ends of the blocks built since the entry and on the allocator's top, as an
   argument: the composition instantiates it with what the run has charged (every allocation `alignSize`d, the frees
@@ -25,7 +26,7 @@
 
   * `kOperands`, `kf0`, `kf1`, `kSide`, `kSideFold`, `kfSide`, `kfCell`: `flushesKeccakRust`'s prefixes
   * `kLimbs`, `kCount`, `kFlag`, `kAddr`, `kCounter`: one cell's `values`, count, flag, address and counter
-  * `Fx`, `TablesPre`, `Saved`, `HeapAt`, `Base`, `Alc`, `OptUsizeAtH`, `LaneTabs`, `SideTup`, `SideSlots`
+  * `Fx`, `Saved`, `HeapAt`, `Base`, `Alc`, `OptUsizeAtH`, `LaneTabs`, `SideTup`, `SideSlots`
   * `TermBufH`, `Cell`, `Vals`, `EBufH`
   * `C60`, `C152`, `C203`, `HS`, `HC`, `HD`, `CV`, `CA0`, `CC0`, `CC1`, `CM0`, `CM1`, `CM2`, `HV`, `CX`, `CP`
   * `tab`, `sOps`, `sF0`, `sF1`, `dGated`, `dS0`, `dS1`, `dPos0`, `dStore`, `dOps`, `dF0`, `dF1`, `jNpc`, `jNfp`,
@@ -128,10 +129,6 @@ theorem kfCell_full (s : Nat) : kfCell s keccakCellsRust = kfSide (s + 1) := by
 
 /-- A frame slot: `sp + o`. -/
 abbrev sl (sp : Word) (o : Nat) : Word := sp + BitVec.ofNat 64 o
-
-/-- **`tables`' precondition** (the map's section 0): owning nothing, the result's slot `a0` where `HdrH` says. -/
-def TablesPre (live own : List Hole) (_τ : Nat) (regs : Reg → Word) (_m : MachineState) : Prop :=
-  own = [] ∧ HdrH live own (regs .x2) (regs .x10).toNat GenF.Layouts.Vec.byteSize
 
 /-- **The run's fixed facts**: the template and its link, the image's allocator and the constant arrays the code
 reads (`O_M` and the `memory_cols` column slices), the stack (`need` bytes below `top`, `sp = top - 0x600`), the
