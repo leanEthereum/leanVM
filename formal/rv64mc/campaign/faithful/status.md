@@ -26,8 +26,8 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Alloc.Alloc.HandleAllocError` | T | 1 | 7 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.handleAllocError_image` | env | `346e62c79` |
 | `Verifier.Hash.KeccakHash` | T | 2 | 665 | 1 | none | `KeccakH` (`Shared/Contracts/Hash`) | closed | `Hash.KeccakHash.keccakHash_image` | env (`KeccakFData`, stack limit 8-aligned; `1152 ≤ need`) | `3d01abeaea` |
 | `Verifier.Transcript.Sponge.Duplex` | T | 2 | 70 | 0 | none | `DuplexC` (`Shared/Contracts/Transcript`) | closed | `Transcript.Duplex.duplex_image` | env (`KeccakFData`, stack limit 8-aligned; `880 ≤ need`) | `f0428e0257` |
-| `Verifier.Transcript.Transcript.GrindCheck` | T | 2 | 88 | 0 | none | `GrindCheckC` (`Shared/Contracts/Transcript`) | fuzzed |  |  |  |
-| `Verifier.Transcript.Transcript.NextScalar` | T | 2 | 74 | 0 | none | `NextScalarC` (`Shared/Contracts/Transcript`) | fuzzed |  |  |  |
+| `Verifier.Transcript.Transcript.GrindCheck` | T | 2 | 88 | 0 | none | `GrindCheckC` (`Shared/Contracts/Transcript`) | closed | `Transcript.GrindCheck.grindCheck_image` | env (`KeccakFData`, stack limit 8-aligned; `928 ≤ need`) | `2aa008d5b4` |
+| `Verifier.Transcript.Transcript.NextScalar` | T | 2 | 74 | 0 | none | `NextScalarC` (`Shared/Contracts/Transcript`) | closed | `Transcript.NextScalar.nextScalar_image` | env (`KeccakFData`, stack limit 8-aligned; `928 ≤ need`) | `2aa008d5b4` |
 | `Verifier.Transcript.Transcript.Sample` | T | 2 | 19 | 0 | none | `SampleC` (`Shared/Contracts/Transcript`) | closed | `Transcript.Sample.sample_image` | env (`KeccakFData`, stack limit 8-aligned; `896 ≤ need`) | `f0428e0257` |
 | `Verifier.RingSwitch.Frobenius8` | T | 3 | 123 | 1 | none |  | todo |  |  |  |
 | `Alloc.Boxed.BoxNewUninit` | T | 3 | 24 | 0 | alloc |  | todo |  |  |  |
@@ -41,18 +41,18 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Transcript.Transcript.NextScalars` | T | 3 | 195 | 5 | alloc | `NextScalarsC` (`Shared/Contracts/Transcript`) | fuzzed |  |  |  |
 | `Verifier.Transcript.Sumcheck` | T | 4 | 542 | 6 | alloc | `SumcheckC` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Verifier.RingSwitch.RingSwitch` | T | 5 | 2481 | 8 | alloc |  | todo |  |  |  |
-| `Verifier.Field.Clmul` | F | 1 | 273 | 0 | none | `ClmulC` (`Shared/Contracts/Field`) | closed | `Field.Clmul.total_image` | env (class mask in `env.data`) | `6ef454231` |
-| `Verifier.Field.E.AsMul.Mul` | F | 1 | 75 | 0 | none | `EMulC` (`Shared/Contracts/Field`) | closed | `Field.EMul.total_image` | env | `6ef454231` |
-| `Verifier.Field.E.Pow` | F | 1 | 227 | 2 | none | `EPowC` (`Shared/Contracts/Field`) | closed | `Field.EPow.total_image` | env (two `env.data` words) | `99bfa3e09` |
-| `Verifier.Multilinear.IndexMle` | F | 1 | 204 | 1 | none | `IndexMleC` (`Shared/Contracts/Multilinear`) | closed | `Multilinear.IndexMle.total_image` | env | `8bcdffeba` |
-| `Verifier.Multilinear.PolyEval` | F | 1 | 101 | 1 | none | `PolyEvalC` (`Shared/Contracts/Multilinear`) | closed | `Multilinear.PolyEval.total_image` | env | `0fce2b8c8` |
-| `Verifier.Multilinear.Dot` | F | 1 | 114 | 1 | none | `DotC` (`Shared/Contracts/Multilinear`), Fail `dotRust = none` | image | `Multilinear.Dot.total_image` | env, `AbortsH` (`assert_failed`) | `472eb914e` |
-| `Verifier.Multilinear.EqEval` | F | 1 | 110 | 1 | none | `EqEvalC` (`Shared/Contracts/Multilinear`), Fail `eqEvalRust = none` | image | `Multilinear.EqEval.total_image` | env, `AbortsH` (`assert_failed`) | `472eb914e` |
-| `Verifier.Multilinear.MultilinearEvalK` | F | 2 | 492 | 0 | none |  | todo |  |  |  |
-| `Verifier.Field.K.Inv` | F | 2 | 948 | 3 | none | `KInvC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Multilinear.Scaler.New` | F | 2 | 293 | 3 | alloc |  | todo |  |  |  |
-| `Verifier.Field.Scaled.Mul` | F | 2 | 290 | 0 | none |  | todo |  |  |  |
-| `Verifier.Field.E.SumChainIntoIterEIntoIterE` | F | 2 | 77 | 2 | consume | `ESumChainC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Field.Clmul` | F | 1 | 273 | 0 | none | `ClmulC` (`Shared/Contracts/Field`) | closed | `Field.Clmul.total_image` | env (class mask in `env.data`) | `b9be43ce5` |
+| `Verifier.Field.E.AsMul.Mul` | F | 1 | 75 | 0 | none | `EMulC` (`Shared/Contracts/Field`) | closed | `Field.EMul.total_image` | env | `b9be43ce5` |
+| `Verifier.Field.E.Pow` | F | 1 | 227 | 2 | none | `EPowC` (`Shared/Contracts/Field`) | closed | `Field.EPow.total_image` | env (two `env.data` words) | `b9be43ce5` |
+| `Verifier.Multilinear.IndexMle` | F | 1 | 204 | 1 | none | `IndexMleC` (`Shared/Contracts/Multilinear`) | closed | `Multilinear.IndexMle.total_image` | env | `b9be43ce5` |
+| `Verifier.Multilinear.PolyEval` | F | 1 | 101 | 1 | none | `PolyEvalC` (`Shared/Contracts/Multilinear`) | closed | `Multilinear.PolyEval.total_image` | env | `b9be43ce5` |
+| `Verifier.Multilinear.Dot` | F | 1 | 114 | 1 | none | `DotC` (`Shared/Contracts/Multilinear`), Fail `dotRust = none` | closed | `Multilinear.Dot.total_image` | env | `5c46d990e` |
+| `Verifier.Multilinear.EqEval` | F | 1 | 110 | 1 | none | `EqEvalC` (`Shared/Contracts/Multilinear`), Fail `eqEvalRust = none` | closed | `Multilinear.EqEval.total_image` | env | `5c46d990e` |
+| `Verifier.Multilinear.MultilinearEvalK` | F | 2 | 492 | 0 | none | `MultilinearEvalKC` (`Multilinear/MultilinearEvalK/Defs`) | closed | `Multilinear.MultilinearEvalK.total_image` | env | `41e3b5c64` |
+| `Verifier.Field.K.Inv` | F | 2 | 948 | 3 | none | `KInvC` (`Shared/Contracts/Field`) | closed | `Field.KInv.total_image` | env | `dab9922a5` |
+| `Verifier.Multilinear.Scaler.New` | F | 2 | 293 | 3 | alloc | `ScalerNewC` (`Multilinear/ScalerNew/Defs`) | closed | `Multilinear.ScalerNew.total_image` | env | `5c46d990e` |
+| `Verifier.Field.Scaled.Mul` | F | 2 | 290 | 0 | none | `ScaledMulC` (`Field/ScaledMul/Defs`) | closed | `Field.ScaledMul.total_image` | env | `41e3b5c64` |
+| `Verifier.Field.E.SumChainIntoIterEIntoIterE` | F | 2 | 77 | 2 | consume | `ESumChainC` (`Shared/Contracts/Field`) | closed | `Field.ESumChain.total_image` | env | `9c9a48105` |
 | `Verifier.Multilinear.StackOffsets` | F | 3 | 137 | 6 | alloc | `StackOffsetsC` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Core.Ptr.DropGlueVecTStackWeightEE` | F | 3 | 102 | 7 | consume |  | todo |  |  |  |
 | `Verifier.Multilinear.Placement.EqAbove` | F | 3 | 102 | 1 | scoped | `EqAboveC` (planned, `waves.md` 2.3) | todo |  |  |  |
@@ -61,12 +61,12 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45` | F | 3 | 100 | 3 | alloc |  | todo |  |  |  |
 | `Verifier.Multilinear.EqKernel` | F | 4 | 1012 | 5 | alloc | `EqKernelC` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Verifier.Multilinear.MultilinearEvalE` | F | 4 | 1009 | 5 | scoped | `MultilinearEvalEC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0` | W | 1 | 92 | 2 | alloc |  | todo |  |  |  |
-| `Verifier.Whir.FoldRow` | W | 1 | 970 | 3 | consume |  | todo |  |  |  |
-| `Verifier.Whir.DeriveConfig` | W | 1 | 205 | 6 | alloc |  | todo |  |  |  |
-| `Verifier.Whir.SampleQueries` | W | 1 | 164 | 5 | alloc |  | todo |  |  |  |
-| `Verifier.Whir.Subspace.At` | W | 1 | 209 | 2 | alloc |  | todo |  |  |  |
-| `Verifier.Whir.SubspaceRoots` | W | 1 | 541 | 4 | alloc |  | todo |  |  |  |
+| `Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0` | W | 1 | 92 | 2 | alloc | `LanesOfC` (`Whir/Contracts`) | closed | `Whir.LanesOf.total_image` | env | `87b66a307` |
+| `Verifier.Whir.FoldRow` | W | 1 | 970 | 3 | consume | `FoldRowC` (`Whir/Contracts`) | closed | `Whir.FoldRow.total_image` | env | `40447ae374` |
+| `Verifier.Whir.DeriveConfig` | W | 1 | 205 | 6 | alloc | `DeriveConfigC` (`Whir/Contracts`) | image | `Whir.DeriveConfig.total_image` | `MemcpyGH` | `ea68c79cf` |
+| `Verifier.Whir.SampleQueries` | W | 1 | 164 | 5 | alloc | `SampleQueriesC` (`Whir/Contracts`) | image | `Whir.SampleQueries.total_image` | `DuplexC` | `16504b3a1` |
+| `Verifier.Whir.Subspace.At` | W | 1 | 209 | 2 | alloc | `SubspaceAtC` (`Whir/Contracts`) | image | `Whir.SubspaceAt.total_image` | `ClmulC` | `6defb41f9` |
+| `Verifier.Whir.SubspaceRoots` | W | 1 | 541 | 4 | alloc | `SubspaceRootsC` (`Whir/Contracts`) | image | `Whir.SubspaceRoots.total_image` | `MemmoveGH`, `MemcpyGH` | `03d64d3323` |
 | `Verifier.RingSwitch.RingWeight.Evaluate` | W | 2 | 1057 | 3 | scoped |  | todo |  |  |  |
 | `Verifier.ReadOod` | W | 2 | 154 | 5 | alloc |  | todo |  |  |  |
 | `Verifier.Whir.NovelEval` | W | 2 | 520 | 5 | scoped |  | todo |  |  |  |
@@ -91,15 +91,15 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Bus.TableSumcheck` | B | 3 | 1573 | 24 | alloc |  | todo |  |  |  |
 | `Verifier.Bus.VerifyBusBalance` | B | 4 | 3601 | 38 | alloc |  | todo |  |  |  |
 | `Verifier.Keccak.KeccakShape.Segments` | K | 1 | 32 | 0 | none | `SegmentsC` (`Keccak/Segments`) | closed | `Keccak.Segments.total_image` | env | `c0b9373fb` |
-| `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter` | K | 1 | 181 | 2 | alloc | `NextWeightsC` (`Keccak/NextWeights/Defs`) | image | `Keccak.NextWeights.total_image` | `ClmulC`, env (`hae`) | `3b006afc0` |
-| `Core.Array.TryFromFnNeverShortCircuHc949fc7d` | K | 1 | 228 | 1 | none | `LaneWeightsC` (`Keccak/LaneWeights/Defs`) | image | `Keccak.LaneWeights.total_image` | `ClmulC`, `MemcpyGH`, env (`DivFiveData`) | `9af90d3be` |
+| `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter` | K | 1 | 181 | 2 | alloc | `NextWeightsC` (`Keccak/NextWeights/Defs`) | closed | `Keccak.NextWeights.total_image` | env (`hae`, `ClassMaskData`) | `3b006afc0` |
+| `Core.Array.TryFromFnNeverShortCircuHc949fc7d` | K | 1 | 228 | 1 | none | `LaneWeightsC` (`Keccak/LaneWeights/Defs`) | closed | `Keccak.LaneWeights.total_image` | env (`ClassMaskData`, `DivFiveData`) | `9af90d3be` |
 | `Core.Iter.Adapters.Zip.ZipChunksEIterE.AsZipImplChunksEIterE.New` | K | 1 | 28 | 0 | none | `ZipNewC` (`Keccak/ZipNew`) | closed | `Keccak.ZipNew.total_image` | env | `c0b9373fb` |
 | `Core.Ptr.DropGlueClaim` | K | 1 | 45 | 0 | consume | `ClaimDropC`, `ClaimDropT` (`Drop/DropGlueClaimDefs`) | closed | `Drop.Claim.contract_image` | env | `7cbcc1414` |
 | `Core.Ptr.DropGlueVecTVecEVecEE` | K | 1 | 68 | 2 | consume | `VecPairsDropC`, `VecPairsDropT` (`Drop/DropGlueVecPairsDefs`) | closed | `Drop.VecPairs.contract_image` | env | `7cbcc1414` |
-| `Verifier.Keccak.LinearTransposeE` | K | 1 | 203 | 5 | alloc | `LinearTransposeC` (`Keccak/LinearTranspose/Defs`; `Fail`: `Model.linearTransposeRust ws = none`) | image | `Keccak.LinearTranspose.total_image` | `MemsetGH`, `AbortsH` (`assert_failed`), env (`hae`, `LtData`) | `68a62e5a4` |
-| `Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3` | K | 1 | 136 | 2 | none | `SumLocalC` (`Keccak/SumLocal/Defs`; `Fail`: `Model.atLocalRust ws zs ls = none`) | image | `Keccak.SumLocal.total_image` | `DotC`, `ClmulC` | `4b2370c29` |
-| `Verifier.Keccak.Open` | K | 2 | 1900 | 5 | alloc |  | todo |  |  |  |
-| `Verifier.Keccak.VerifyLayer` | K | 2 | 1850 | 14 | alloc |  | todo |  |  |  |
+| `Verifier.Keccak.LinearTransposeE` | K | 1 | 203 | 5 | alloc | `LinearTransposeC` (`Keccak/LinearTranspose/Defs`; `Fail`: `Model.linearTransposeRust ws = none`) | closed | `Keccak.LinearTranspose.total_image` | env (`hae`, `LtData`) | `68a62e5a4` |
+| `Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3` | K | 1 | 136 | 2 | none | `SumLocalC` (`Keccak/SumLocal/Defs`; `Fail`: `Model.atLocalRust ws zs ls = none`) | closed | `Keccak.SumLocal.total_image` | env (`ClassMaskData`) | `4b2370c29` |
+| `Verifier.Keccak.Open` | K | 2 | 1900 | 5 | alloc | `OpenC` (`Keccak/Open/Defs`; `Fail`: `openFail`) | image | `Keccak.Open.total_image` | `TrKeepT` (T's announced lemma), `SumcheckC`, `EqKernelC`, env (`ClassMaskData`) || `f0825084c` |
+| `Verifier.Keccak.VerifyLayer` | K | 2 | 1850 | 14 | alloc | `VerifyLayerC` (`Keccak/VerifyLayer/Defs`; `Fail`: `vlFail`) | image | `Keccak.VerifyLayer.total_image` | `TrKeepT`, `TrSpongeT` (T's announced lemmas), `NextScalarsC`, `GrindCheckC`, `SumcheckC`, `EqKernelC`, env (`VlData`, `ClassMaskData`, `LtData`, `KeccakFData`, `stackLimit % 8 = 0`) || `ed4930990` |
 | `Verifier.Keccak.VerifyKeccak` | K | 3 | 1245 | 17 | alloc |  | todo |  |  |  |
 | `Verifier.Layout.Col` | L | 1 | 68 | 0 | alloc | `ColC` (`Layout/Defs`) | closed | `Layout.Col.total_image` | env (two `env.data` words, `0xa0000348`, `0xa00003e0`) | `7507ec49c1` |
 | `Verifier.Layout.Prod` | L | 1 | 78 | 0 | alloc | `ProdC` (`Layout/Defs`) | closed | `Layout.Prod.total_image` | env (two `env.data` words, `0xa0000348`, `0xa00003e0`) | `7507ec49c1` |
@@ -149,6 +149,7 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 - Batch I's census (`contract-fuzz/run_capture_census_701.log`, 72 runs over the 12 fixtures) changed one row: `Transcript::merkle` is `alloc`, not `scoped` as `waves.md` 3.1 has it: it returns `Result<Vec<&[K]>, VerifierError>`, and its `Vec` buffer is live on return at all 37 calls. Observed narrower than declared (allowed, the owner decides): `main` and `verify_stacked_opening` scoped, `drop<Enumerate<IntoIter<.., 3>>>` none on the fixtures. Never reached on the fixtures: `drop<RingWeight>` and the 13 panic stubs.
 - The existing `MemsetH` (`BytecodeNew/Defs.lean`, destination in the heap) fails its `Pre` at the 1,410,877 `memset` calls of the fixtures whose destination is the caller's stack (12 sites, `keccak_f` among them); it holds at the 1,968 heap calls, `Bytecode::new`'s among them. The planned `MemsetGH` held at every call (`run_capture_memcpy_memset_703.log`).
 - Environment facts of wave T1's image theorems (for E3; each discharged at the image by a kernel check): `htop : env.alloc.top % 8 = 0` (`Mem.Memset.memsetH_image`, `Mem.Closure.memcpyH_image`, `Mem.Closure.alloc_image_c`; `AllocEnv.image`'s heap end `0x78000000`); `hsl : env.stackLimit.toNat % 8 = 0` (`Hash.KeccakF.keccakF_image`, `Mem.Closure.keccakF_closed`; the image's `0xb0000000`); `KeccakFData env` (`keccak_f`'s round constants, `π` and `ρ` tables in `env.data` at the image's link addresses, `Shared/Contracts/Hash.lean`; non-vacuous: `Hash.envT_t1`); `Mem.Closure.newContractT_image_k` also takes `Bytecode::new`'s `hae`, `htag0`, `htag1`. The other T1 rows' image theorems take none.
+- W1 rows (wave W1, `ww1-defence.md`): `open` names hypotheses besides environment facts (`hae`, static-data words in `env.data`, including `derive_config`'s table and slices). `ClmulC`, `MemmoveGH`, `MemcpyGH` are the `Shared/Contracts` statements, proved at the image by `Field.Clmul.total_image`, `Mem.memmove_image`, `Mem.memcpy_image` (closure at merge); `DuplexC` is T2's (`Shared/Contracts/Transcript.lean`; W's identical copy deleted at the merge of `dddf962725`), proved at the image by `Transcript.duplex_image`. `FoldRowC`'s `Fail` is the Model's failure (`foldRowRust … = none`); every other W1 contract is `ContractTH` (stop only without `Room`). `SampleQueriesC`'s `QueriesPre` gained `DstOk` for the sponge (approved, `2396e9772`). After the W1 review (`review-ww1.md`): `WhirConfigAtH` states the `queries` slice's words as `env.data` entries (S1: alignment and window by `WindowsH.data_ok`); `LanesPre` and `FoldPre` put the row's and the rounds' pointer conditions under `row = [] ∨`, `rs = [] ∨` (S2); `SubspaceRoots.total_image` holds at `GenF.Needs` (P1). **For `verify_whir` (W4):** `SampleQueriesC`'s post restates only the sponge; `Whir.sampleQueries_frame` (`Whir/SampleQueriesFrame.lean`) is the Model half (the next state differs only in the sponge), `TranscriptAtH.of_sponge` the memory half.
 - Wave B1 (`wb1-defence.md`): `ClaimC`, `ClaimsFromC` and `ShiftedC` at the image; wave B1b (`wb1b-defence.md`): all six closed (only environment facts: `hae`, and the class mask's word in `env.data` for `Table::constraints` and `Form::evaluate`), `Shifted.run` split below 1M; `FormEvalPre`'s blocks 8-aligned (approved statement change, for track L's `FormAtH`). Pending reconciliation: `Layout/Pending.lean` (track F's `ClmulC`), `Layout/FieldPending.lean` (track F's field helpers), `FormEval/Defs.lean`'s `FormAtH` (track L's).
 - `BuildLayoutC`'s post names the built layout (`buildLayoutRust … = some l`), so walk discharges K3's `depth = 12` (the word at `sp + 0x5a8`, `layout.keccak.depth`) by `LayoutAtH.keccak` and `buildLayoutRust_depth` (`Shared/Lemmas/LayoutBuild`, `883b711439`); `LayoutAtH` itself pins the word to `l.keccak.depth` only.
 - Wave L1 (track L): `ColC`, `ProdC`, `SpecExtendFormC`, `ConcatFormC` are track-internal (`Layout/Defs.lean`), `AddScaledC` the frozen shared one; none has a `Fail` (the Model functions never fail; every stop is `HeapStop`). `SpecExtendFormC` was corrected after its freeze (`f226a6f9e`: the old elements' blocks in use) and again in L1b (`98fdbe2e7`); `Flushes::bytecode` calls it twice. `Col` and `Prod` close track F's `EPowC` with `Field.EPow.total_image` (its two `env.data` words). Wave L1b closed `add_scaled`, `spec_extend` and `concat` at the image (`wl1b-defence.md`).

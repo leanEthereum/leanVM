@@ -6,8 +6,8 @@
   (wave K1), over the heap framework (`CoreH/Contract.lean`).
 
   **Arguments.** The result's slot (`sret`) in `a0`: 8-aligned, its `24` bytes on the caller's stack
-  (`Shared.VecSlotOk`). The slice `w` at `(a1, a2)` (`Callees.ESliceH`, track F's slice: the elements' limbs and,
-  unless it is empty, the pointer 8-aligned and the bytes in a window and outside the callee's stack). The call
+  (`Shared.VecSlotOk`). The slice `w` at `(a1, a2)` (`Shared.Contracts.ESliceH`, track F's slice: the elements' limbs
+  and, unless it is empty, the pointer 8-aligned and the bytes in a window and outside the callee's stack). The call
   consumes nothing (`own = []`).
 
   **Result, two-sided** (`WFcommon.md` 3): a return implies `Model.linearTransposeRust w = some v`, the slot then
@@ -18,26 +18,30 @@
 
   **Tables.** The code reads `KECCAK_PI`, `KECCAK_RHO` and the multiplier of its division by `5` from the image's
   static data. That they hold the image's words is an environment fact (`LtData`), taken by the image theorem only.
-  `DataWords` is track T's (`Hash/KeccakF/Defs.lean` on `formal/rv64mc-faithful-wt1`), restated verbatim here for
-  reconciliation at the merge.
+  `DataWords` is track T's (`Shared/Contracts/Hash.lean`).
 
   ## Main definitions
 
-  * `LtPre`, `LtPost`, `LtOut`, `ltP`, `LtFail`, `LinearTransposeC`, `DataWords`, `LtDataAt`, `LtData`
+  * `LtPre`, `LtPost`, `LtOut`, `ltP`, `LtFail`, `LinearTransposeC`, `LtDataAt`, `LtData`
 -/
 
 import Rv64mc.CoreH.Contract
 import Rv64mc.Model.KeccakGkr
+import Rv64mcFaithful.ProofF.Shared.Contracts.Hash
 import Rv64mc.GenF.Link.Verifier.Keccak
 import Rv64mcFaithful.ProofF.Shared.Repr.Keccak
 import Rv64mcFaithful.ProofF.Keccak.Data
-import Rv64mcFaithful.ProofF.Keccak.Callees
+import Rv64mcFaithful.ProofF.Shared.Contracts.Field
+import Rv64mcFaithful.ProofF.Shared.Contracts.Multilinear
+import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
 
 namespace Rv64mc.ProofF.Keccak.LinearTranspose
 
+open Rv64mc.ProofF.Shared (DataWords)
+
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Heap Rv64mc.Heap.Llff
 open Rv64mc.ProofF.Shared (EVecAtH VecSlotOk)
-open Rv64mc.ProofF.Keccak.Callees (ESliceH)
+open Rv64mc.ProofF.Shared.Contracts (ESliceH)
 
 /-- **`linear_transpose`'s precondition** for the weights `ws`: it consumes nothing, `w`'s slice at `(a1, a2)`, the
 slot at `a0`. -/
@@ -66,11 +70,6 @@ def LtFail (ws : List E) : Prop := Model.linearTransposeRust ws = none
 def LinearTransposeC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ ws : List E, ContractXTH env p i need (LtPre env ws) (LtPost ws) LtOut (fun _ _ => ltP) (fun _ _ => ltP)
     fun _ _ _ _ _ => LtFail ws
-
-/-- The words `ws` from `a` in the static data: word `k` at `a + 8k` in `env.data` (track T's `DataWords`,
-verbatim). -/
-def DataWords (env : EnvH) (a : Word) (ws : List Word) : Prop :=
-  ∀ k (h : k < ws.length), (a + BitVec.ofNat 64 (8 * k), ws[k]) ∈ env.data
 
 namespace T
 export _root_.Rv64mc.GenF.Verifier.Keccak.LinearTransposeE (link d_c200_f4afdee4_words d_c100_179d68cc_words

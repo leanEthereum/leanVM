@@ -71,3 +71,26 @@ def index_mle(pt):
         g = esquare(g)
     return acc
 
+
+
+# Wave F2: `K::square`, `kSq`, `K::inv` (Itoh-Tsujii, as `Model.kInv`), `eSum`.
+def base_mul(a, b): return reduce(clmul(a, b))
+def ksquare(a): return reduce(spread(a))
+def ksq(v, n):
+    for _ in range(n): v = ksquare(v)
+    return v
+def kinv(a):
+    t1 = a
+    t2 = base_mul(ksq(t1, 1), t1)
+    t3 = base_mul(ksq(t2, 1), t1)
+    t6 = base_mul(ksq(t3, 3), t3)
+    t12 = base_mul(ksq(t6, 6), t6)
+    t24 = base_mul(ksq(t12, 12), t12)
+    t48 = base_mul(ksq(t24, 24), t24)
+    t60 = base_mul(ksq(t48, 12), t12)
+    t63 = base_mul(ksq(t60, 3), t3)
+    return ksq(t63, 1)
+def esum(es):
+    r = ZERO
+    for e in es: r = eadd(r, e)
+    return r

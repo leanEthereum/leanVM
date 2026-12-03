@@ -16,7 +16,7 @@ import emu, emu_fast
 from contracts import common
 if len(sys.argv) > 6 and sys.argv[6] == '1':
     common.MUT.update({'duplex-skip-tag', 'sample-swap', 'next-noobserve', 'grind-mask-off1', 'runtime-P-zero',
-                       'scalars-P-low'})
+                       'scalars-P-low', 'scalars-cap-len'})
 from contracts import t2, t2c
 
 BOT = 0x20000000; SP = 0xbffff000; STACKLIM = 0xb0000000; RET = 0x80000000
@@ -229,6 +229,8 @@ def t_peak():
         cnt = rng.randrange(1, n + 1)
         r = go(NEXT_SCALARS, [SP + 0x40, tr, cnt])
         P = t2.collect_p(cnt)
+        if r == 'ret' and E.peek(SP + 0x40) != t2.collect_cap(cnt):
+            fail('capacity', cnt, E.peek(SP + 0x40), t2.collect_cap(cnt)); return
     if r != 'ret': fail('peak run', which, r); return
     hs = []; pnt = E.peek(SELF + 8)
     while pnt: hs.append((pnt, E.peek(pnt))); pnt = E.peek(pnt + 8)

@@ -25,13 +25,15 @@
   * `MapAt`, `SumLocalPost`, `SumLocalStop`, `SumLocalC`
 -/
 
-import Rv64mcFaithful.ProofF.Keccak.Callees
+import Rv64mcFaithful.ProofF.Shared.Contracts.Field
+import Rv64mcFaithful.ProofF.Shared.Contracts.Multilinear
+import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
 import Rv64mcFaithful.ProofF.Keccak.SumLocal.Model
 
 namespace Rv64mc.ProofF.Keccak.SumLocal
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters
-open Rv64mc.ProofF.Keccak.Callees (ESliceH)
+open Rv64mc.ProofF.Shared.Contracts (ESliceH)
 
 /-- **The `Map` at `a`** of `ws.chunks(64).zip(ls)` and the closure's `&eq_z` (`zs`), read by a callee whose stack
 pointer is `sp`. -/

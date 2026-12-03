@@ -22,6 +22,7 @@ namespace Rv64mc.ProofF.Drop.VecVecForm
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.ProofF.Alloc.Hyps Rv64mc.ProofF.Alloc.Deallocate
+open Rv64mc.ProofF.Shared (HS hs_read freePre_intro free_contract le_alignSize)
 
 /-- **A `Layout`'s blocks after its tables'**: the three bus sides', then the placements' and heights' buffers. -/
 def restB (m : MachineState) (a : Nat) : List Hole :=

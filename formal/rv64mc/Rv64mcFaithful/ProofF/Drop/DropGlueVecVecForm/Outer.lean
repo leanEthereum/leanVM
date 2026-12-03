@@ -24,6 +24,7 @@ namespace Rv64mc.ProofF.Drop.VecVecForm
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.ProofF.Alloc.Hyps
 open Rv64mc.GenF.Core.Ptr.DropGlueVecVecForm (Link tmpl)
+open Rv64mc.ProofF.Shared (allocA Wr HS hs_read hs_post hs_block freePre_intro free_contract le_alignSize)
 
 /-- **The outer stride**, `2^(k+1) + 2^k`. -/
 def os (k : Nat) : Nat := 3 * 2 ^ k

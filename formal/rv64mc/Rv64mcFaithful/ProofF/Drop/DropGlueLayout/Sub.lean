@@ -28,6 +28,7 @@ namespace Rv64mc.ProofF.Drop.VecVecForm
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.ProofF.Alloc.Hyps
+open Rv64mc.ProofF.Shared (HS le_alignSize)
 
 /-- `M` reads as `m` at every word starting in a block of `S`. -/
 def Ag (M m : MachineState) (S : List Hole) : Prop :=

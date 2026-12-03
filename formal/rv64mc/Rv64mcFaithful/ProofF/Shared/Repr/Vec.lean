@@ -38,7 +38,6 @@ import Rv64mc.Core.Repr
 namespace Rv64mc.ProofF.Shared
 
 open RiscvZkvm.Rv64 Rv64mc.Heap.Llff
-open Rv64mc.GenF (Layouts.Vec.cap Layouts.Vec.ptr Layouts.Vec.len)
 
 /-- **A buffer of `n` bytes at `ptr` owning `buf`**: no block when `n = 0`, else exactly the one block at `ptr` of
 `alignSize n` bytes. -/
@@ -51,9 +50,9 @@ blocks `ebs[k]` it owns, listed after the buffer's in order. -/
 def VecAtH {α : Type} (sz : Nat) (ElemAt : MachineState → Word → α → List Hole → Prop) (M : MachineState)
     (a : Word) (xs : List α) (bs : List Hole) : Prop :=
   ∃ (cap : Nat) (ptr : Word) (buf : List Hole) (ebs : List (List Hole)),
-    M.getMem (a + BitVec.ofNat 64 Layouts.Vec.cap) = BitVec.ofNat 64 cap ∧
-    M.getMem (a + BitVec.ofNat 64 Layouts.Vec.ptr) = ptr ∧
-    M.getMem (a + BitVec.ofNat 64 Layouts.Vec.len) = BitVec.ofNat 64 xs.length ∧
+    M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 cap ∧
+    M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) = ptr ∧
+    M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.len) = BitVec.ofNat 64 xs.length ∧
     xs.length ≤ cap ∧ cap < 2 ^ 64 ∧ ptr.toNat + sz * cap < 2 ^ 64 ∧ BufH ptr (sz * cap) buf ∧
     ebs.length = xs.length ∧
     (∀ k (h : k < xs.length) (h' : k < ebs.length), ElemAt M (ptr + BitVec.ofNat 64 (sz * k)) xs[k] ebs[k]) ∧
@@ -109,15 +108,15 @@ theorem BufH.zero {ptr : Word} {buf : List Hole} (h : BufH ptr 0 buf) : buf = []
 
 /-- **An empty `Vec` with capacity zero** (any dangling pointer below `2^64`) holds `[]` and owns nothing. -/
 theorem VecAtH.nil {α : Type} {sz : Nat} {ElemAt : MachineState → Word → α → List Hole → Prop}
-    {M : MachineState} {a : Word} (hc : M.getMem (a + BitVec.ofNat 64 Layouts.Vec.cap) = 0#64)
-    (hl : M.getMem (a + BitVec.ofNat 64 Layouts.Vec.len) = 0#64) : VecAtH sz ElemAt M a ([] : List α) [] :=
+    {M : MachineState} {a : Word} (hc : M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = 0#64)
+    (hl : M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.len) = 0#64) : VecAtH sz ElemAt M a ([] : List α) [] :=
   ⟨0, _, [], [], hc, rfl, hl, le_refl _, by decide, by simp; exact BitVec.isLt _, by simpa using BufH.nil _, rfl,
     fun _ h => absurd h (Nat.not_lt_zero _), rfl⟩
 
 /-- **A `Vec` of capacity zero owns only what its elements own**: none, since it holds no element. -/
 theorem VecAtH.cap_zero {α : Type} {sz : Nat} {ElemAt : MachineState → Word → α → List Hole → Prop}
     {M : MachineState} {a : Word} {xs : List α} {bs : List Hole} (h : VecAtH sz ElemAt M a xs bs)
-    (hc : M.getMem (a + BitVec.ofNat 64 Layouts.Vec.cap) = 0#64) : xs = [] ∧ bs = [] := by
+    (hc : M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = 0#64) : xs = [] ∧ bs = [] := by
   obtain ⟨cap, ptr, buf, ebs, hcap, -, -, hle, hlt, -, hbuf, hlen, -, rfl⟩ := h
   have h0 : cap = 0 := by
     rw [hc] at hcap
@@ -141,29 +140,29 @@ variable {α : Type} {sz : Nat} {ElemAt : MachineState → Word → α → List 
 
 /-- The header's length word. -/
 theorem VecAtH.len_eq (h : VecAtH sz ElemAt M a xs bs) :
-    M.getMem (a + BitVec.ofNat 64 Layouts.Vec.len) = BitVec.ofNat 64 xs.length := by
+    M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.len) = BitVec.ofNat 64 xs.length := by
   obtain ⟨-, -, -, -, -, -, hl, -⟩ := h
   exact hl
 
 /-- The header's capacity, pointer and buffer: capacity at least the length, the buffer `BufH`, without wrapping. -/
 theorem VecAtH.header (h : VecAtH sz ElemAt M a xs bs) : ∃ (cap : Nat) (buf : List Hole),
-    M.getMem (a + BitVec.ofNat 64 Layouts.Vec.cap) = BitVec.ofNat 64 cap ∧ xs.length ≤ cap ∧ cap < 2 ^ 64 ∧
-      (M.getMem (a + BitVec.ofNat 64 Layouts.Vec.ptr)).toNat + sz * cap < 2 ^ 64 ∧
-      BufH (M.getMem (a + BitVec.ofNat 64 Layouts.Vec.ptr)) (sz * cap) buf ∧ buf <+: bs := by
+    M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 cap ∧ xs.length ≤ cap ∧ cap < 2 ^ 64 ∧
+      (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.ptr)).toNat + sz * cap < 2 ^ 64 ∧
+      BufH (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.ptr)) (sz * cap) buf ∧ buf <+: bs := by
   obtain ⟨cap, ptr, buf, ebs, hc, hp, -, hle, hlt, hw, hb, -, -, rfl⟩ := h
   exact ⟨cap, buf, hc, hle, hlt, hp ▸ hw, hp ▸ hb, List.prefix_append _ _⟩
 
 /-- **Element `k` of a `Vec` of plain elements**, at the header's pointer plus `sz k`. -/
 theorem PVecAtH.elem {El : MachineState → Word → α → Prop} (h : PVecAtH sz El M a xs bs) {k : Nat}
     (hk : k < xs.length) :
-    El M (M.getMem (a + BitVec.ofNat 64 Layouts.Vec.ptr) + BitVec.ofNat 64 (sz * k)) xs[k] := by
+    El M (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) + BitVec.ofNat 64 (sz * k)) xs[k] := by
   obtain ⟨cap, ptr, buf, ebs, -, hp, -, -, -, -, -, hlen, he, -⟩ := h
   exact hp ▸ (he k hk (hlen ▸ hk)).1
 
 /-- **A plain `Vec` owns at most its buffer**: no block when the capacity is zero, else its buffer's alone. -/
 theorem PVecAtH.blocks {El : MachineState → Word → α → Prop} (h : PVecAtH sz El M a xs bs) :
-    ∃ buf, BufH (M.getMem (a + BitVec.ofNat 64 Layouts.Vec.ptr)) (sz * (M.getMem (a +
-      BitVec.ofNat 64 Layouts.Vec.cap)).toNat) buf ∧ bs = buf := by
+    ∃ buf, BufH (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.ptr)) (sz * (M.getMem (a +
+      BitVec.ofNat 64 GenF.Layouts.Vec.cap)).toNat) buf ∧ bs = buf := by
   obtain ⟨cap, ptr, buf, ebs, hc, hp, -, -, hlt, -, hb, hlen, he, rfl⟩ := h
   have hebs : ebs.flatten = [] := by
     rw [List.flatten_eq_nil_iff]
@@ -208,8 +207,8 @@ theorem le_alignSize (n : Nat) : n ≤ alignSize n := by unfold alignSize alignU
 /-- **A `Vec` of plain elements kept under a frame** that misses its header's three words and its blocks' bytes,
 given that each element is kept where the frame misses its `sz` bytes. -/
 theorem PVecAtH.keep {El : MachineState → Word → α → Prop} (h : PVecAtH sz El M a xs bs) (hf : FrameW W M M')
-    (hhdr : ¬ W (a + BitVec.ofNat 64 Layouts.Vec.cap) ∧ ¬ W (a + BitVec.ofNat 64 Layouts.Vec.ptr) ∧
-      ¬ W (a + BitVec.ofNat 64 Layouts.Vec.len))
+    (hhdr : ¬ W (a + BitVec.ofNat 64 GenF.Layouts.Vec.cap) ∧ ¬ W (a + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) ∧
+      ¬ W (a + BitVec.ofNat 64 GenF.Layouts.Vec.len))
     (hbs : ∀ b ∈ bs, ∀ x : Word, b.addr ≤ x.toNat → x.toNat < b.addr + b.size → ¬ W x)
     (hel : ∀ (p : Word) (x : α), p.toNat + sz < 2 ^ 64 → (∀ o, o < sz → ¬ W (p + BitVec.ofNat 64 o)) →
       El M p x → El M' p x) :
@@ -229,16 +228,16 @@ theorem PVecAtH.keep {El : MachineState → Word → α → Prop} (h : PVecAtH s
 
 /-- **A `Vec<E>` kept under a frame** that misses its header and its buffer. -/
 theorem EVecAtH.keep {es : List (Word × Word)} (h : EVecAtH M a es bs) (hf : FrameW W M M')
-    (hhdr : ¬ W (a + BitVec.ofNat 64 Layouts.Vec.cap) ∧ ¬ W (a + BitVec.ofNat 64 Layouts.Vec.ptr) ∧
-      ¬ W (a + BitVec.ofNat 64 Layouts.Vec.len))
+    (hhdr : ¬ W (a + BitVec.ofNat 64 GenF.Layouts.Vec.cap) ∧ ¬ W (a + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) ∧
+      ¬ W (a + BitVec.ofNat 64 GenF.Layouts.Vec.len))
     (hbs : ∀ b ∈ bs, ∀ x : Word, b.addr ≤ x.toNat → x.toNat < b.addr + b.size → ¬ W x) : EVecAtH M' a es bs :=
   PVecAtH.keep h hf hhdr hbs fun _ _ _ ho he =>
     ⟨(hf _ (ho 0 (by decide))).trans he.1, (hf _ (ho 8 (by decide))).trans he.2⟩
 
 /-- **A `Vec<K>` kept under a frame** that misses its header and its buffer. -/
 theorem KVecAtH.keep {ks : List Word} (h : KVecAtH M a ks bs) (hf : FrameW W M M')
-    (hhdr : ¬ W (a + BitVec.ofNat 64 Layouts.Vec.cap) ∧ ¬ W (a + BitVec.ofNat 64 Layouts.Vec.ptr) ∧
-      ¬ W (a + BitVec.ofNat 64 Layouts.Vec.len))
+    (hhdr : ¬ W (a + BitVec.ofNat 64 GenF.Layouts.Vec.cap) ∧ ¬ W (a + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) ∧
+      ¬ W (a + BitVec.ofNat 64 GenF.Layouts.Vec.len))
     (hbs : ∀ b ∈ bs, ∀ x : Word, b.addr ≤ x.toNat → x.toNat < b.addr + b.size → ¬ W x) : KVecAtH M' a ks bs :=
   PVecAtH.keep h hf hhdr hbs fun p _ _ ho he => by
     have := hf _ (ho 0 (by decide)); rw [BitVec.add_zero] at this; exact this.trans he

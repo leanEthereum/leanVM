@@ -21,6 +21,7 @@ namespace Rv64mc.ProofF.Drop.VecVecForm
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.ProofF.Alloc.Hyps Rv64mc.ProofF.Alloc.Deallocate
+open Rv64mc.ProofF.Shared (HS freePre_intro free_contract le_alignSize)
 
 /-- The drop's facts about the `Layout` at `a`: the live set distinct, the header where `LHdrAt` says, the lengths
 within the capacities, `s1` the tables' pointer, the header in a window. -/

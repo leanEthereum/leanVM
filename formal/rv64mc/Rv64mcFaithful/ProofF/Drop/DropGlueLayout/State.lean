@@ -28,6 +28,7 @@ namespace Rv64mc.ProofF.Drop.VecVecForm
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.ProofF.Alloc.Hyps Rv64mc.ProofF.Alloc.Deallocate
+open Rv64mc.ProofF.Shared (allocA Wr HS hs_next hs_read free_step)
 
 /-- `drop_glue::<Layout>`'s fixed facts. -/
 structure LFx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : GenF.Core.Ptr.DropGlueLayout.Link) (needC : Nat)

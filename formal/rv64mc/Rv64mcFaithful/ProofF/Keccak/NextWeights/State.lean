@@ -24,8 +24,11 @@
 -/
 
 import Rv64mcFaithful.ProofF.Keccak.NextWeights.Defs
-import Rv64mcFaithful.ProofF.Keccak.LaneWeights.Blocks
-import Rv64mcFaithful.ProofF.Keccak.Callees
+import Rv64mcFaithful.ProofF.Shared.Lemmas.FieldBlocks
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Exec
+import Rv64mcFaithful.ProofF.Shared.Contracts.Field
+import Rv64mcFaithful.ProofF.Shared.Contracts.Multilinear
+import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
 import Rv64mcFaithful.ProofF.Heap.Step
 import Rv64mc.TacticH.SymTH
 import Rv64mc.GenF.Link.Alloc.Vec

@@ -16,10 +16,11 @@ import Rv64mcFaithful.ProofF.Keccak.SumLocal.Loop
 import Rv64mcFaithful.ProofF.Keccak.SumLocal.Step
 
 namespace Rv64mc.ProofF.Keccak.SumLocal
+open Rv64mc.ProofF.Shared (eMul_eq_halves keepAbove)
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Spec.Field
-open Rv64mc.ProofF.Keccak.Callees (ESliceH ClmulC)
-open Rv64mc.ProofF.Keccak.LaneWeights
+open Rv64mc.ProofF.Shared.Contracts (ESliceH ClmulC)
+open Rv64mc.ProofF.Shared
 open Rv64mc.GenF.Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3 (Link tmpl)
 
 set_option rv_sym.heap true in
