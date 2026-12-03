@@ -146,10 +146,18 @@ theorem Geo.notW_at (G : Geo X) {lv : List Hole} {o : Nat} (ho : o < 0xa50) :
   have := sp_toNat G.top
   rcases G.stepW h with h | h | h <;> omega
 
+/-- A step's write set, or the caller's frame and above. -/
+def DW (X : Ctx) (lv : List Hole) (a : Word) : Prop := StepW X.env lv X.sp a ∨ X.top.toNat ≤ a.toNat
+
+theorem Geo.notD_at (G : Geo X) {lv : List Hole} {o : Nat} (ho : o < 0xa50) : ¬ DW X lv (X.at_ o) :=
+  fun h => h.elim (G.notW_at ho) fun h => by
+    have := at_toNat G.top ho; have := sp_toNat G.top; have := G.top; omega
+
 /-- A frame slot is kept by a step. -/
-theorem Geo.slot (G : Geo X) {lv : List Hole} {M M2 : MachineState} (hf : FrameW (StepW X.env lv X.sp) M M2) {o : Nat}
-    (ho : o < 0xa50) : M2.getMem (X.at_ o) = M.getMem (X.at_ o) :=
-  hf _ (G.notW_at ho)
+theorem Geo.slot (G : Geo X) {lv : List Hole} {W : Word → Prop} {M M2 : MachineState} (hf : FrameW W M M2)
+    {o : Nat} (ho : o < 0xa50) (hW : ∀ a, W a → DW X lv a := by intro a h; exact .inl h) :
+    M2.getMem (X.at_ o) = M.getMem (X.at_ o) :=
+  hf _ fun h => G.notD_at ho (hW _ h)
 
 /-- The bytes of a block in use are outside a step's write set. -/
 theorem Geo.notW_blk (G : Geo X) {g : LHeap} {lv : List Hole} (hg : GhostOk X.env.alloc g lv) {c : Hole} (hc : c ∈ lv)
@@ -166,44 +174,61 @@ theorem Geo.notW_blk (G : Geo X) {g : LHeap} {lv : List Hole} (hg : GhostOk X.en
   · omega
   · exact h c hc (by simp only [Hole.Mem, Hole.stop]; omega)
 
+theorem Geo.notD_blk (G : Geo X) {g : LHeap} {lv : List Hole} (hg : GhostOk X.env.alloc g lv) {c : Hole}
+    (hc : c ∈ lv) (x : Word) (h1 : c.addr ≤ x.toNat) (h2 : x.toNat < c.addr + c.size) : ¬ DW X lv x := fun h =>
+  h.elim (G.notW_blk hg hc x h1 h2) fun h => by
+    obtain ⟨hb0, ht, hcn, -⟩ := hg
+    obtain ⟨-, -, -, -, hhi⟩ := hcn.block c hc
+    rw [ht, G.hae] at hhi
+    simp only [AllocEnv.image, Hole.stop] at hhi
+    have := G.stk
+    have := G.room
+    omega
+
 theorem at_add (o k : Nat) : X.at_ o + BitVec.ofNat 64 k = X.at_ (o + k) := by
   unfold Ctx.at_; rw [BitVec.add_assoc]; congr 1; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]
 
 /-- **A `Vec<E>` in the frame kept by a step**, its blocks in use. -/
 theorem Geo.evec (G : Geo X) {g : LHeap} {lv bv : List Hole} (hg : GhostOk X.env.alloc g lv)
     (hbv : ∀ c ∈ bv, c ∈ lv)
-    {M M2 : MachineState} (hf : FrameW (StepW X.env lv X.sp) M M2) {o : Nat} (ho : o + 24 ≤ 0xa50)
-    {es : List (Word × Word)} (h : EVecAtH M (X.at_ o) es bv) : EVecAtH M2 (X.at_ o) es bv :=
+    {W : Word → Prop} {M M2 : MachineState} (hf : FrameW W M M2) {o : Nat} (ho : o + 24 ≤ 0xa50)
+    {es : List (Word × Word)} (h : EVecAtH M (X.at_ o) es bv)
+    (hW : ∀ a, W a → DW X lv a := by intro a h; exact .inl h) :
+    EVecAtH M2 (X.at_ o) es bv :=
   EVecAtH.keep h hf (by
     simp only [GenF.Layouts.Vec.cap, GenF.Layouts.Vec.ptr, GenF.Layouts.Vec.len, at_add]
-    exact ⟨G.notW_at (by omega), G.notW_at (by omega), G.notW_at (by omega)⟩) fun c hc => G.notW_blk hg (hbv c hc)
+    exact ⟨fun h => G.notD_at (by omega) (hW _ h), fun h => G.notD_at (by omega) (hW _ h),
+      fun h => G.notD_at (by omega) (hW _ h)⟩)
+    fun c hc x h1 h2 h => G.notD_blk hg (hbv c hc) x h1 h2 (hW _ h)
 
 /-- **A claim in the frame kept by a step**, its blocks in use. -/
 theorem Geo.claim (G : Geo X) {g : LHeap} {lv bv : List Hole} (hg : GhostOk X.env.alloc g lv)
     (hbv : ∀ c ∈ bv, c ∈ lv)
-    {M M2 : MachineState} (hf : FrameW (StepW X.env lv X.sp) M M2) {o : Nat} (ho : o + 88 ≤ 0xa50)
-    {c : KeccakClaim} (h : KeccakClaimAtH M (X.at_ o) c bv) : KeccakClaimAtH M2 (X.at_ o) c bv := by
+    {W : Word → Prop} {M M2 : MachineState} (hf : FrameW W M M2) {o : Nat} (ho : o + 88 ≤ 0xa50)
+    {c : KeccakClaim} (h : KeccakClaimAtH M (X.at_ o) c bv)
+    (hW : ∀ a, W a → DW X lv a := by intro a h; exact .inl h) :
+    KeccakClaimAtH M2 (X.at_ o) c bv := by
   obtain ⟨bm, bp, bw, hv, hm, hpt, hw, rfl⟩ := h
   unfold KeccakClaimAtH
   simp only [EAtH, GenF.Layouts.KeccakClaim.value, GenF.Layouts.KeccakClaim.mu, GenF.Layouts.KeccakClaim.point,
     GenF.Layouts.KeccakClaim.weights, GenF.Layouts.E.c0, GenF.Layouts.E.c1, at_add] at hv hm hpt hw ⊢
-  refine ⟨bm, bp, bw, ⟨(G.slot hf (by omega)).trans hv.1, (G.slot hf (by omega)).trans hv.2⟩,
-    G.evec hg (fun c hc => hbv c (List.mem_append_left _ (List.mem_append_left _ hc))) hf (by omega) hm,
-    G.evec hg (fun c hc => hbv c (List.mem_append_left _ (List.mem_append_right _ hc))) hf (by omega) hpt,
-    G.evec hg (fun c hc => hbv c (List.mem_append_right _ hc)) hf (by omega) hw, rfl⟩
+  refine ⟨bm, bp, bw, ⟨(G.slot hf (by omega) hW).trans hv.1, (G.slot hf (by omega) hW).trans hv.2⟩,
+    G.evec hg (fun c hc => hbv c (List.mem_append_left _ (List.mem_append_left _ hc))) hf (by omega) hm hW,
+    G.evec hg (fun c hc => hbv c (List.mem_append_left _ (List.mem_append_right _ hc))) hf (by omega) hpt hW,
+    G.evec hg (fun c hc => hbv c (List.mem_append_right _ hc)) hf (by omega) hw hW, rfl⟩
 
 /-- **One free of the drops**: from `EDone` and the heap with `b` first, the site's `deallocate` frame and post at
 `m1` and the `used` store, `EDone`, the heap without `b`, and a step's frame over the blocks left in use. -/
-theorem Geo.free (G : Geo X) {b : Hole} {bs : List Hole} {δ : Nat} {r : Reg → Word} {M m1 : MachineState}
-    {g : LHeap} {l' : HoleList} {used' : Nat} {v : Word} (hD : EDone X r M) (hH : Heap X (b :: bs) δ M)
+theorem Geo.freeB (G : Geo X) {b : Hole} {bs : List Hole} {δ : Nat} {r : Reg → Word} {M m1 : MachineState}
+    {g : LHeap} {l' : HoleList} {used' : Nat} {v : Word} (hD : EBase X r M) (hH : Heap X (b :: bs) δ M)
     (hat : AllocAt X.env.alloc M g (b :: bs ++ X.live)) (hhi : g.list.hi ≤ X.τ + δ)
     (hd : g.list.deallocate b.addr b.size = some l')
     (hf : FrameW (StepW X.env (bs ++ X.live) X.sp) M m1) (hS : X.env.Static m1) (hc : m1.code = M.code)
     (hA : AllocAtS X.env (m1.setMem allocA v) ⟨l', used'⟩ (bs ++ X.live)) :
-    (∀ r' : Reg → Word, r' .x2 = X.sp → r' .x8 = 1#64 → r' .x21 = 16#64 → r' .x23 = allocA →
-      EDone X r' (m1.setMem allocA v)) ∧ Heap X bs δ (m1.setMem allocA v) ∧
+    (∀ r' : Reg → Word, r' .x2 = X.sp → r' .x23 = allocA → EBase X r' (m1.setMem allocA v)) ∧
+      (m1.setMem allocA v).getMem X.res = M.getMem X.res ∧ Heap X bs δ (m1.setMem allocA v) ∧
       FrameW (StepW X.env (bs ++ X.live) X.sp) M (m1.setMem allocA v) := by
-  obtain ⟨⟨⟨hEnt, -, hsv, hFW, -, hcode⟩, hMN, h60, -⟩, hres, -, -⟩ := hD
+  obtain ⟨⟨hEnt, -, hsv, hFW, -, hcode⟩, hMN, h60, -⟩ := hD
   obtain ⟨-, hnd, hbs, hlv⟩ := hH
   have hsA : StepW X.env (bs ++ X.live) X.sp allocA :=
     StepW.static (by rw [G.hae]; decide) (by rw [G.hae]; decide)
@@ -214,9 +239,9 @@ theorem Geo.free (G : Geo X) {b : Hole} {bs : List Hole} {δ : Nat} {r : Reg →
   have hsl := G.stk
   have hroom := G.room
   have hrs := G.res
-  refine ⟨fun r' h2 h8 h21 h23 => ⟨⟨⟨hEnt, h2, fun k hk => ?_,
+  refine ⟨fun r' h2 h23 => ⟨⟨hEnt, h2, fun k hk => ?_,
       FrameW.trans hFW hf2 fun a h => StepW.heapW h (fun c hc _ => hlv2 c hc)
-    (by rw [hEnt.1, sp_toNat G.top]; omega), X.env.static_setMem hS ?_, hcode2⟩, hMN, ?_, h23⟩, ?_, h8, h21⟩,
+    (by rw [hEnt.1, sp_toNat G.top]; omega), X.env.static_setMem hS ?_, hcode2⟩, hMN, ?_, h23⟩, ?_,
     ⟨⟨_, hA.get, le_trans (free_hi hgl (List.mem_cons_self ..) hd) hhi⟩, hnd.of_cons,
       fun c hc => hbs c (List.mem_cons_of_mem _ hc), fun c hc a ha => ?_⟩, hf2⟩
   · have hk' : k < 13 := by simpa [savedRegs] using hk
@@ -227,34 +252,46 @@ theorem Geo.free (G : Geo X) {b : Hole} {bs : List Hole} {δ : Nat} {r : Reg →
     rw [G.hae] at hok this; simp only [AllocEnv.image] at hok this
     show 0xa0002008 < _ ∨ _ ≤ 0xa0002008; omega
   · rw [G.slot hf2 (by omega)]; exact h60
-  · refine (hf2 _ fun h => ?_).trans hres
+  · refine hf2 _ fun h => ?_
     have := sp_toNat G.top
     rcases G.stepW h with h | h | h <;> omega
   · simp only [Hole.Mem, Hole.stop] at ha
     exact (hf2 _ (G.notW_blk hA.get.1 (hlv2 c hc) a (by omega) (by omega))).trans (hlv c hc a (by
       simp only [Hole.Mem, Hole.stop]; omega))
 
+theorem Geo.free (G : Geo X) {b : Hole} {bs : List Hole} {δ : Nat} {r : Reg → Word} {M m1 : MachineState}
+    {g : LHeap} {l' : HoleList} {used' : Nat} {v : Word} (hD : EDone X r M) (hH : Heap X (b :: bs) δ M)
+    (hat : AllocAt X.env.alloc M g (b :: bs ++ X.live)) (hhi : g.list.hi ≤ X.τ + δ)
+    (hd : g.list.deallocate b.addr b.size = some l')
+    (hf : FrameW (StepW X.env (bs ++ X.live) X.sp) M m1) (hS : X.env.Static m1) (hc : m1.code = M.code)
+    (hA : AllocAtS X.env (m1.setMem allocA v) ⟨l', used'⟩ (bs ++ X.live)) :
+    (∀ r' : Reg → Word, r' .x2 = X.sp → r' .x8 = 1#64 → r' .x21 = 16#64 → r' .x23 = allocA →
+      EDone X r' (m1.setMem allocA v)) ∧ Heap X bs δ (m1.setMem allocA v) ∧
+      FrameW (StepW X.env (bs ++ X.live) X.sp) M (m1.setMem allocA v) :=
+  let ⟨h1, h2, h3, h4⟩ := G.freeB hD.1 hH hat hhi hd hf hS hc hA
+  ⟨fun r' a b c d => ⟨h1 r' a d, h2.trans hD.2.1, b, c⟩, h3, h4⟩
+
 /-- **`lanes` kept by a step**, its block in use. -/
 theorem Geo.lanesB (G : Geo X) {g : LHeap} {lv bL : List Hole} (hg : GhostOk X.env.alloc g lv)
-    (hbv : ∀ c ∈ bL, c ∈ lv) {M M2 : MachineState} (hf : FrameW (StepW X.env lv X.sp) M M2) (h : LanesB X M bL) :
-    LanesB X M2 bL :=
-  let ⟨es, h⟩ := h; ⟨es, G.evec hg hbv hf (by norm_num) h⟩
+    (hbv : ∀ c ∈ bL, c ∈ lv) {W : Word → Prop} {M M2 : MachineState} (hf : FrameW W M M2) (h : LanesB X M bL)
+    (hW : ∀ a, W a → DW X lv a := by intro a h; exact .inl h) : LanesB X M2 bL :=
+  let ⟨es, h⟩ := h; ⟨es, G.evec hg hbv hf (by norm_num) h hW⟩
 
 /-- **The segment's samples kept by a step.** -/
-theorem Geo.segB (G : Geo X) {lv bS : List Hole} {M M2 : MachineState} (hf : FrameW (StepW X.env lv X.sp) M M2)
-    (h : SegB X M bS) : SegB X M2 bS := by
+theorem Geo.segB (G : Geo X) {lv bS : List Hole} {W : Word → Prop} {M M2 : MachineState} (hf : FrameW W M M2)
+    (h : SegB X M bS) (hW : ∀ a, W a → DW X lv a := by intro a h; exact .inl h) : SegB X M2 bS := by
   obtain ⟨h1, h2, h3⟩ := h
-  exact ⟨by rw [G.slot hf (by norm_num)]; exact h1, (G.slot hf (by norm_num)).trans h2,
-    (G.slot hf (by norm_num)).trans h3⟩
+  exact ⟨by rw [G.slot hf (by norm_num) hW]; exact h1, (G.slot hf (by norm_num) hW).trans h2,
+    (G.slot hf (by norm_num) hW).trans h3⟩
 
 /-- **The first claim kept by a step**, its blocks in use. -/
 theorem Geo.firstB (G : Geo X) {g : LHeap} {lv bF : List Hole} (hg : GhostOk X.env.alloc g lv)
-    (hbv : ∀ c ∈ bF, c ∈ lv) {M M2 : MachineState} (hf : FrameW (StepW X.env lv X.sp) M M2) (h : FirstB X M bF) :
-    FirstB X M2 bF := by
+    (hbv : ∀ c ∈ bF, c ∈ lv) {W : Word → Prop} {M M2 : MachineState} (hf : FrameW W M M2) (h : FirstB X M bF)
+    (hW : ∀ a, W a → DW X lv a := by intro a h; exact .inl h) : FirstB X M2 bF := by
   obtain ⟨⟨c, hc⟩, h70, h100⟩ := h
-  exact ⟨⟨c, G.claim hg hbv hf (by norm_num) hc⟩,
-    by rw [G.slot hf (by norm_num), G.slot hf (by norm_num)]; exact h70,
-    (G.slot hf (by norm_num)).trans h100⟩
+  exact ⟨⟨c, G.claim hg hbv hf (by norm_num) hc hW⟩,
+    by rw [G.slot hf (by norm_num) hW, G.slot hf (by norm_num) hW]; exact h70,
+    (G.slot hf (by norm_num) hW).trans h100⟩
 
 end Drops
 
@@ -404,6 +441,16 @@ theorem k1015 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : 
     (G.slot hf2 (by norm_num)).trans h78⟩, rfl⟩
   rw [G.slot hf2 (by norm_num)]; exact hbS
 
+/-- The drops' last two entries, total. -/
+def Tail (X : Ctx) (p : Lprog (Op Reg) Reg) (i : Nat) (Q : State rvIsa → Prop) (ret : Word) (rest : List Frame) :
+    Prop :=
+  (∀ r M, E1015 X r M → AtO p i Q ret X.top rest 2030 r M) ∧
+    (∀ r M, E1023 X r M → AtO p i Q ret X.top rest 2046 r M)
+
+theorem tail_of {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : X.env = env)
+    (F : Fx env p i L n X.top X.m) (hE : Entry X need ret) (hk : Rets X p Q ret rest) : Tail X p i Q ret rest :=
+  ⟨fun _ _ h => k1015 he F hE hk h, fun _ _ h => k1023 he F hE hk h⟩
+
 /-- **Label 1002, the first claim's weights to free** (at `0x70`, 1,600 of them), then `lanes`, the segment's. -/
 def D1002 (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ bS bL bw, EDone X r M ∧ Heap X (bw ++ bL ++ bS) (vkP X.ls) M ∧ BufH (M.getMem (X.at_ 0x70)) 25600 bw ∧
@@ -411,7 +458,7 @@ def D1002 (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
 
 /-- **Label 1002**: the weights freed, then `lanes`' test (to 1015 or 1023). -/
 theorem k1002 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : X.env = env)
-    (F : Fx env p i L n X.top X.m) (hE : Entry X need ret) (hk : Rets X p Q ret rest) {r : Reg → Word}
+    (F : Fx env p i L n X.top X.m) (hT : Tail X p i Q ret rest) {r : Reg → Word}
     {M : MachineState} (h : D1002 X r M) : AtO p i Q ret X.top rest 2004 r M := by
   obtain ⟨bS, bL, bw, hD, hH, hbw, hLB, hSB, h9⟩ := h
   have G := Geo.of he F hD.1.1.1
@@ -457,8 +504,8 @@ theorem k1002 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : 
     have hSB' := G.segB hf2 hSB
   · rw [hc] at hEB
     rw [eb_zero hEB] at hH'
-    exact k1023 rfl F hE hk ⟨bS, hD' _ rfl rfl rfl rfl, hH', hSB', rfl⟩
-  · exact k1015 rfl F hE hk (e1015_of (hD' _ rfl rfl rfl rfl) hH' (Tactic.rf_get_x11 ..) (Tactic.rf_get_x13 ..) hEB
+    exact hT.2 _ _ ⟨bS, hD' _ rfl rfl rfl rfl, hH', hSB', rfl⟩
+  · exact hT.1 _ _ (e1015_of (hD' _ rfl rfl rfl rfl) hH' (Tactic.rf_get_x11 ..) (Tactic.rf_get_x13 ..) hEB
       hc hSB' rfl)
 
 /-- **Label 991, the first claim's point to free** (at `0xe8`), then its weights, `lanes`, the segment's. -/
@@ -470,7 +517,7 @@ def D991 (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
 
 /-- **Label 991**: the first claim's point freed where it has a block, to 1002. -/
 theorem k991 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : X.env = env)
-    (F : Fx env p i L n X.top X.m) (hE : Entry X need ret) (hk : Rets X p Q ret rest) {r : Reg → Word}
+    (F : Fx env p i L n X.top X.m) (hT : Tail X p i Q ret rest) {r : Reg → Word}
     {M : MachineState} (h : D991 X r M) : AtO p i Q ret X.top rest 1982 r M := by
   obtain ⟨bS, bL, bp, bw, hD, hH, ⟨esP, hP⟩, hbw, hLB, hSB, h9⟩ := h
   have G := Geo.of he F hD.1.1.1
@@ -484,7 +531,7 @@ theorem k991 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : X
     unfold AtO
     rv_introT hR
     rv_symTH hp stop [2004] with [hL]
-    · exact k1002 rfl F hE hk ⟨bS, bL, bw, hD.of_regs rfl rfl rfl rfl, hH, hbw, hLB, hSB, rfl⟩
+    · exact k1002 rfl F hT ⟨bS, bL, bw, hD.of_regs rfl rfl rfl rfl, hH, hbw, hLB, hSB, rfl⟩
     exact absurd h0 hc
   obtain ⟨blk, rfl, hba, hbsz⟩ := eb_one hEB h0
   have hH : Heap X (blk :: (bw ++ bL ++ bS)) (vkP X.ls) M := by simpa using hH
@@ -511,7 +558,7 @@ theorem k991 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : X
   have hbw' : BufH ((MachineState.setMem m1 allocA (MachineState.getMem m1 allocA - r1 Reg.x11)).getMem
       (X.at_ 0x70)) 25600 bw := by
     rw [G.slot hf2 (by norm_num)]; exact hbw
-  exact k1002 rfl F hE hk ⟨bS, bL, bw, hD' _ rfl rfl rfl rfl, hH', hbw', hLB', G.segB hf2 hSB, rfl⟩
+  exact k1002 rfl F hT ⟨bS, bL, bw, hD' _ rfl rfl rfl rfl, hH', hbw', hLB', G.segB hf2 hSB, rfl⟩
 
 /-- **A claim in the frame owns its three vectors' blocks.** -/
 theorem claim_parts {M : MachineState} {o : Nat} {c : KeccakClaim} {b : List Hole}
@@ -528,11 +575,15 @@ def D980 (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
     SegB X M bS ∧
     r .x9 = holesA
 
-/-- **Label 980**: the first claim's `mu` freed where it has a block, to 991. -/
-theorem k980 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : X.env = env)
-    (F : Fx env p i L n X.top X.m) (hE : Entry X need ret) (hk : Rets X p Q ret rest) {r : Reg → Word}
-    {M : MachineState} (h : D980 X r M) : AtO p i Q ret X.top rest 1960 r M := by
-  obtain ⟨bS, bL, bF, hD, hH, ⟨⟨c, hC⟩, h70, h100⟩, hLB, hSB, h9⟩ := h
+/-- **Label 982, the first claim's `mu` to free** (`x13 ≠ 0` its capacity, loaded at 980 or 627). -/
+def D982 (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
+  D980 X r M ∧ r .x13 = M.getMem (X.at_ 0xd0) ∧ r .x13 ≠ 0#64
+
+/-- **Label 982**: the first claim's `mu` freed, to 991. -/
+theorem k982 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : X.env = env)
+    (F : Fx env p i L n X.top X.m) (hT : Tail X p i Q ret rest) {r : Reg → Word}
+    {M : MachineState} (h : D982 X r M) : AtO p i Q ret X.top rest 1964 r M := by
+  obtain ⟨⟨bS, bL, bF, hD, hH, ⟨⟨c, hC⟩, h70, h100⟩, hLB, hSB, h9⟩, h13, h0⟩ := h
   obtain ⟨bm, bp, bw, rfl, ⟨esM, hM⟩, ⟨esP, hP⟩, ⟨esW, hW⟩⟩ := claim_parts hC
   have hbw : BufH (M.getMem (X.at_ 0x70)) 25600 bw := by
     have h := (evec_eb hW).2
@@ -541,16 +592,7 @@ theorem k980 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : X
   subst he
   drop_setup
   have hEB := evec_eb hM
-  have hR := And.intro hD.1.1.2.1 (And.intro hD.2.2.1 (And.intro hD.2.2.2 (And.intro h9 hD.1.2.2.2)))
-  by_cases h0 : M.getMem (X.at_ 0xd0) = 0#64
-  · rw [h0] at hEB
-    rw [eb_zero hEB] at hH
-    have hH : Heap X (bp ++ bw ++ bL ++ bS) (vkP X.ls) M := by simpa using hH
-    unfold AtO
-    rv_introT hR
-    rv_symTH hp stop [1982] with [hL]
-    · exact k991 rfl F hE hk ⟨bS, bL, bp, bw, hD.of_regs rfl rfl rfl rfl, hH, ⟨esP, hP⟩, hbw, hLB, hSB, rfl⟩
-    exact absurd h0 hc
+  rw [h13] at h0
   obtain ⟨blk, rfl, hba, hbsz⟩ := eb_one hEB h0
   have hH : Heap X (blk :: (bp ++ bw ++ bL ++ bS)) (vkP X.ls) M := by simpa using hH
   obtain ⟨⟨g, hat, hhi⟩, hnd, hbs, hlv⟩ := id hH
@@ -558,14 +600,14 @@ theorem k980 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : X
   have hgD := F.hD.site hae (b := blk) (lv := blk :: (bp ++ bw ++ bL ++ bS ++ X.live)) (List.mem_cons_self ..)
     (List.erase_cons_head ..) hd' (A := allocA) (by rw [hae]; rfl)
   have hA' : AllocAtS X.env M g (blk :: (bp ++ bw ++ bL ++ bS ++ X.live)) := AllocAtS.intro hat
+  have hR := And.intro hD.1.1.2.1 (And.intro hD.2.2.1 (And.intro hD.2.2.2 (And.intro h9
+    (And.intro hD.1.2.2.2 h13))))
   unfold AtO
   rv_introT hR
   rv_symTH hp stop [1982] with [hL] using [hgD]
-  · exact absurd hc h0
   · exact hD.1.1.2.2.2.2.1
   · rw [hae]; rfl
   · exact hba.symm
-  · exact hbsz.symm
   · rfl
   any_goals decide
   · exact (hwin.after (hret1_19.trans hD.1.1.2.2.2.2.2)).noCodeAt (by decide) (by decide)
@@ -576,8 +618,43 @@ theorem k980 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : X
   have hbw' : BufH ((MachineState.setMem m1 allocA (MachineState.getMem m1 allocA - r1 Reg.x11)).getMem
       (X.at_ 0x70)) 25600 bw := by
     rw [G.slot hf2 (by norm_num)]; exact hbw
-  exact k991 rfl F hE hk ⟨bS, bL, bp, bw, hD' _ rfl rfl rfl rfl, hH', ⟨esP, hP'⟩, hbw', hLB',
+  exact k991 rfl F hT ⟨bS, bL, bp, bw, hD' _ rfl rfl rfl rfl, hH', ⟨esP, hP'⟩, hbw', hLB',
     G.segB hf2 hSB, rfl⟩
+
+/-- **The first claim with no `mu` block**, to 991. -/
+theorem d991_of {r : Reg → Word} {M : MachineState} (h : D980 X r M) (h0 : M.getMem (X.at_ 0xd0) = 0#64) :
+    D991 X r M := by
+  obtain ⟨bS, bL, bF, hD, hH, ⟨⟨c, hC⟩, h70, h100⟩, hLB, hSB, h9⟩ := h
+  obtain ⟨bm, bp, bw, rfl, ⟨esM, hM⟩, ⟨esP, hP⟩, ⟨esW, hW⟩⟩ := claim_parts hC
+  have hbw : BufH (M.getMem (X.at_ 0x70)) 25600 bw := by
+    have h := (evec_eb hW).2
+    rwa [show 208 + 48 + 8 = 0x108 from rfl, ← h70, show 208 + 48 = 0x100 from rfl, h100] at h
+  have hEB := evec_eb hM
+  rw [h0] at hEB
+  rw [eb_zero hEB] at hH
+  exact ⟨bS, bL, bp, bw, hD, by simpa using hH, ⟨esP, hP⟩, hbw, hLB, hSB, h9⟩
+
+/-- `D980` reads four registers. -/
+theorem D980.of_regs {r r' : Reg → Word} {M : MachineState} (h : D980 X r M) (h2 : r' .x2 = X.sp)
+    (h8 : r' .x8 = 1#64) (h21 : r' .x21 = 16#64) (h23 : r' .x23 = allocA) (h9 : r' .x9 = holesA) : D980 X r' M :=
+  let ⟨bS, bL, bF, hD, hH, hF, hL, hS, _⟩ := h
+  ⟨bS, bL, bF, hD.of_regs h2 h8 h21 h23, hH, hF, hL, hS, h9⟩
+
+/-- **Label 980**: the first claim's `mu` freed where it has a block, to 991. -/
+theorem k980 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : X.env = env)
+    (F : Fx env p i L n X.top X.m) (hT : Tail X p i Q ret rest) {r : Reg → Word}
+    {M : MachineState} (h : D980 X r M) : AtO p i Q ret X.top rest 1960 r M := by
+  have hD := h.choose_spec.choose_spec.choose_spec.1
+  have h9 := h.choose_spec.choose_spec.choose_spec.2.2.2.2.2
+  have G := Geo.of he F hD.1.1.1
+  subst he
+  drop_setup
+  have hR := And.intro hD.1.1.2.1 (And.intro hD.2.2.1 (And.intro hD.2.2.2 (And.intro h9 hD.1.2.2.2)))
+  unfold AtO
+  rv_introT hR
+  rv_symTH hp stop [1964, 1982] with [hL]
+  · exact k991 rfl F hT (d991_of (h.of_regs rfl rfl rfl rfl rfl) hc)
+  · exact k982 rfl F hT ⟨h.of_regs rfl rfl rfl rfl rfl, (Tactic.rf_get_x13 ..), (Tactic.rf_get_x13 ..).trans_ne hc⟩
 
 /-- **Label 969, the current claim's weights to free** (at `0x158`), then the first claim, `lanes`, the
 segment's. -/
@@ -588,7 +665,7 @@ def D969 (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
 
 /-- **Label 969**: the current claim's weights freed where they have a block, to 980. -/
 theorem k969 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : X.env = env)
-    (F : Fx env p i L n X.top X.m) (hE : Entry X need ret) (hk : Rets X p Q ret rest) {r : Reg → Word}
+    (F : Fx env p i L n X.top X.m) (hT : Tail X p i Q ret rest) {r : Reg → Word}
     {M : MachineState} (h : D969 X r M) : AtO p i Q ret X.top rest 1938 r M := by
   obtain ⟨bS, bL, bF, bw, hD, hH, ⟨esW, hW⟩, hFB, hLB, hSB, h9⟩ := h
   have G := Geo.of he F hD.1.1.1
@@ -603,7 +680,7 @@ theorem k969 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : X
     unfold AtO
     rv_introT hR
     rv_symTH hp stop [1960] with [hL]
-    · exact k980 rfl F hE hk ⟨bS, bL, bF, hD.of_regs rfl rfl rfl rfl, hH, hFB, hLB, hSB, rfl⟩
+    · exact k980 rfl F hT ⟨bS, bL, bF, hD.of_regs rfl rfl rfl rfl, hH, hFB, hLB, hSB, rfl⟩
     exact absurd h0 hc
   obtain ⟨blk, rfl, hba, hbsz⟩ := eb_one hEB h0
   have hH : Heap X (blk :: (bF ++ bL ++ bS)) (vkP X.ls) M := by simpa using hH
@@ -627,11 +704,11 @@ theorem k969 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : X
   have hg := hret1_18.get.1
   have hLB' := G.lanesB hg (fun c hc => by simp [hc]) hf2 hLB
   have hFB' := G.firstB hg (fun c hc => by simp [hc]) hf2 hFB
-  exact k980 rfl F hE hk ⟨bS, bL, bF, hD' _ rfl rfl rfl rfl, hH', hFB', hLB', G.segB hf2 hSB, rfl⟩
+  exact k980 rfl F hT ⟨bS, bL, bF, hD' _ rfl rfl rfl rfl, hH', hFB', hLB', G.segB hf2 hSB, rfl⟩
 
 /-- **Label 957**: the hole list in `x9`, the current claim's point freed where it has a block, to 969. -/
 theorem k957 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : X.env = env)
-    (F : Fx env p i L n X.top X.m) (hE : Entry X need ret) (hk : Rets X p Q ret rest) {r : Reg → Word}
+    (F : Fx env p i L n X.top X.m) (hT : Tail X p i Q ret rest) {r : Reg → Word}
     {M : MachineState} (h : E957 X r M) : AtO p i Q ret X.top rest 1914 r M := by
   obtain ⟨bS, bL, bF, bp, bw, hD, hH, ⟨esP, hP⟩, ⟨esW, hW⟩, hFB, hLB, hSB⟩ := h
   have G := Geo.of he F hD.1.1.1
@@ -646,7 +723,7 @@ theorem k957 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : X
     unfold AtO
     rv_introT hR
     rv_symTH hp stop [1938] with [hL]
-    · exact k969 rfl F hE hk ⟨bS, bL, bF, bw, hD.of_regs rfl rfl rfl rfl, hH, ⟨esW, hW⟩, hFB, hLB, hSB, rfl⟩
+    · exact k969 rfl F hT ⟨bS, bL, bF, bw, hD.of_regs rfl rfl rfl rfl, hH, ⟨esW, hW⟩, hFB, hLB, hSB, rfl⟩
     exact absurd h0 hc
   obtain ⟨blk, rfl, hba, hbsz⟩ := eb_one hEB h0
   have hH : Heap X (blk :: (bw ++ bF ++ bL ++ bS)) (vkP X.ls) M := by simpa using hH
@@ -671,12 +748,12 @@ theorem k957 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : X
   have hW' := G.evec hg (fun c hc => by simp [hc]) hf2 (by norm_num) hW
   have hLB' := G.lanesB hg (fun c hc => by simp [hc]) hf2 hLB
   have hFB' := G.firstB hg (fun c hc => by simp [hc]) hf2 hFB
-  exact k969 rfl F hE hk ⟨bS, bL, bF, bw, hD' _ rfl rfl rfl rfl, hH', ⟨esW, hW'⟩, hFB', hLB',
+  exact k969 rfl F hT ⟨bS, bL, bF, bw, hD' _ rfl rfl rfl rfl, hH', ⟨esW, hW'⟩, hFB', hLB',
     G.segB hf2 hSB, rfl⟩
 
 /-- **Label 948**: the current claim's `mu` freed, to 957. -/
 theorem k948 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : X.env = env)
-    (F : Fx env p i L n X.top X.m) (hE : Entry X need ret) (hk : Rets X p Q ret rest) {r : Reg → Word}
+    (F : Fx env p i L n X.top X.m) (hT : Tail X p i Q ret rest) {r : Reg → Word}
     {M : MachineState} (h : E948 X r M) : AtO p i Q ret X.top rest 1896 r M := by
   obtain ⟨bS, bL, bF, bC, hD, hH, ⟨⟨c, hC⟩, hFB, hLB, hSB⟩, h26, h0, h9⟩ := h
   obtain ⟨bm, bp, bw, rfl, ⟨esM, hM⟩, ⟨esP, hP⟩, ⟨esW, hW⟩⟩ := claim_parts hC
@@ -707,13 +784,13 @@ theorem k948 {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} (he : X
   have hW' := G.evec hg (fun c hc => by simp [hc]) hf2 (by norm_num) hW
   have hLB' := G.lanesB hg (fun c hc => by simp [hc]) hf2 hLB
   have hFB' := G.firstB hg (fun c hc => by simp [hc]) hf2 hFB
-  exact k957 rfl F hE hk ⟨bS, bL, bF, bp, bw, hD' _ rfl rfl rfl rfl, hH', ⟨esP, hP'⟩, ⟨esW, hW'⟩, hFB', hLB',
+  exact k957 rfl F hT ⟨bS, bL, bF, bp, bw, hD' _ rfl rfl rfl rfl, hH', ⟨esP, hP'⟩, ⟨esW, hW'⟩, hFB', hLB',
     G.segB hf2 hSB⟩
 
 /-- **L3**: the shared drops. -/
 theorem drops_proof : DropsGoal env p i L n need := fun _ _ _ _ he F hE hk =>
-  ⟨fun _ _ h => k948 he F hE hk h, fun _ _ h => k957 he F hE hk h, fun _ _ h => k1015 he F hE hk h,
-    fun _ _ h => k1023 he F hE hk h⟩
+  let hT := tail_of he F hE hk
+  ⟨fun _ _ h => k948 he F hT h, fun _ _ h => k957 he F hT h, hT.1, hT.2⟩
 
 end Rv64mc.ProofF.Keccak.VerifyKeccak
 
