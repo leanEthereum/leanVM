@@ -89,10 +89,10 @@ theorem bufs_blk {V : Ent} {M M' : MachineState} {point lp tt : List E} {v2 : E}
   refine EVecAtH.move hEZ (fun o ho => ?_) fun b hb y h1 h2 => hbk b (m (.inr (.inr (.inr (.inl hb))))) y ⟨h1, h2⟩
   simp only [List.mem_cons, List.mem_nil_iff, or_false] at ho
   rcases ho with rfl | rfl | rfl
-  · simpa only [Ent.sl, Layouts.Vec.cap, BitVec.add_zero] using hsk 0x268 (by decide) (by decide)
-  · simpa only [Ent.sl, Layouts.Vec.ptr, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using hsk 0x270 (by decide)
+  · simpa only [Ent.sl, GenF.Layouts.Vec.cap, BitVec.add_zero] using hsk 0x268 (by decide) (by decide)
+  · simpa only [Ent.sl, GenF.Layouts.Vec.ptr, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using hsk 0x270 (by decide)
       (by decide)
-  · simpa only [Ent.sl, Layouts.Vec.len, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using hsk 0x278 (by decide)
+  · simpa only [Ent.sl, GenF.Layouts.Vec.len, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using hsk 0x278 (by decide)
       (by decide)
 
 /-- **The state from label 1592 on**, before the next weights: label 1589's, the transcript at the sample's state,
@@ -441,7 +441,7 @@ theorem ac2 (hTK : TrKeepT) : ∀ V L need r M, Ok V L need → A1603 V r M →
       have t : ∀ o, o < 24 → (V.sp + 616#64 + BitVec.ofNat 64 o).toNat = V.sp.toNat + 616 + o := fun o h => by
         rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat, sl_toNat hO (by omega), hspn]; omega
       rcases ho with rfl | rfl | rfl <;> exact st4b_get hO M (by
-        rw [t _ (by decide)]; simp only [Layouts.Vec.cap, Layouts.Vec.ptr, Layouts.Vec.len]; omega)
+        rw [t _ (by decide)]; simp only [GenF.Layouts.Vec.cap, GenF.Layouts.Vec.ptr, GenF.Layouts.Vec.len]; omega)
     · have := own_block hO hB.2.2.2.2.2 (b := b) (by simp [hb])
       simp only [Hole.stop] at h2; omega
   have hEL4 : EListAt (st4b V M) (V.sp + 688#64)
@@ -464,7 +464,7 @@ theorem ac2 (hTK : TrKeepT) : ∀ V L need r M, Ok V L need → A1603 V r M →
   · left; have := sl_toNat hO (off := 616) (by decide); simp only [GenF.Layouts.Vec.byteSize]
     constructor <;> omega
   · rw [show V.sp + 1112#64 + 8#64 = V.sp + 1120#64 by rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat], g1120]
-    simpa only [EVecAtH, PVecAtH, VecAtH, Layouts.Vec.cap, Layouts.Vec.ptr, Layouts.Vec.len, BitVec.add_zero]
+    simpa only [EVecAtH, PVecAtH, VecAtH, GenF.Layouts.Vec.cap, GenF.Layouts.Vec.ptr, GenF.Layouts.Vec.len, BitVec.add_zero]
       using hEZ4
   · intro b hb
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hb))
@@ -531,9 +531,9 @@ theorem Nx.keep (hTK : TrKeepT) {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer.
   refine EVecAtH.move hEX (fun o ho => ?_) fun b hb y h1 h2 => hblk b (List.mem_append_right _ hb) y ⟨h1, h2⟩
   simp only [List.mem_cons, List.mem_nil_iff, or_false] at ho
   rcases ho with rfl | rfl | rfl
-  · simpa only [Ent.sl, Layouts.Vec.cap, BitVec.add_zero] using hsk 0x440 (by decide)
-  · simpa only [Ent.sl, Layouts.Vec.ptr, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using hsk 0x448 (by decide)
-  · simpa only [Ent.sl, Layouts.Vec.len, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using hsk 0x450 (by decide)
+  · simpa only [Ent.sl, GenF.Layouts.Vec.cap, BitVec.add_zero] using hsk 0x440 (by decide)
+  · simpa only [Ent.sl, GenF.Layouts.Vec.ptr, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using hsk 0x448 (by decide)
+  · simpa only [Ent.sl, GenF.Layouts.Vec.len, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using hsk 0x450 (by decide)
 
 /-- **Label 1634, the second `E::mul`'s return**: `t[0]` in `(x9, x19)`, `beta (t[1] + beta t[2])` in `(x10, x11)`. -/
 def A1634 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
@@ -716,7 +716,7 @@ theorem evec_of_ebuf {M : MachineState} {a ptr : Word} {cap : Nat} {xs : List E}
   refine ⟨cap, ptr, bs, List.replicate xs.length [], ?_, h8, by rw [List.length_map]; exact h16,
     by rw [List.length_map]; exact hle, hc, hlt, hbuf, by simp, fun k hk _ => ⟨?_, by simp⟩,
     by rw [List.flatten_replicate_nil, List.append_nil]⟩
-  · rw [show BitVec.ofNat 64 Layouts.Vec.cap = 0#64 from rfl, BitVec.add_zero]; exact h0
+  · rw [show BitVec.ofNat 64 GenF.Layouts.Vec.cap = 0#64 from rfl, BitVec.add_zero]; exact h0
   · exact (EAtH_iff_EAt).2 (hel.2 k hk)
 
 /-- **What `linear_transpose` entered at a cut keeps**: the frame, the cut's blocks' words, the saved registers; a
@@ -963,14 +963,14 @@ theorem ac4_post (hTK : TrKeepT) {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer
   · refine EVecAtH.move hEW (fun o ho => ?_) fun b hb y h1 h2 => hblkW b hb y ⟨h1, h2⟩
     simp only [List.mem_cons, List.mem_nil_iff, or_false] at ho
     rcases ho with rfl | rfl | rfl
-    · simpa only [GenF.Layouts.KeccakClaim.weights, Layouts.Vec.cap, q] using g48 48 (by decide) (by decide)
-    · simpa only [GenF.Layouts.KeccakClaim.weights, Layouts.Vec.ptr, q] using g48 56 (by decide) (by decide)
-    · simpa only [GenF.Layouts.KeccakClaim.weights, Layouts.Vec.len, q] using g48 64 (by decide) (by decide)
+    · simpa only [GenF.Layouts.KeccakClaim.weights, GenF.Layouts.Vec.cap, q] using g48 48 (by decide) (by decide)
+    · simpa only [GenF.Layouts.KeccakClaim.weights, GenF.Layouts.Vec.ptr, q] using g48 56 (by decide) (by decide)
+    · simpa only [GenF.Layouts.KeccakClaim.weights, GenF.Layouts.Vec.len, q] using g48 64 (by decide) (by decide)
   · simp only [List.mem_cons, List.mem_nil_iff, or_false] at ho
     rcases ho with rfl | rfl | rfl
-    · simpa only [Ent.sl, Layouts.Vec.cap, BitVec.add_zero] using hsk 0x440 (by decide)
-    · simpa only [Ent.sl, Layouts.Vec.ptr, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using hsk 0x448 (by decide)
-    · simpa only [Ent.sl, Layouts.Vec.len, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using hsk 0x450 (by decide)
+    · simpa only [Ent.sl, GenF.Layouts.Vec.cap, BitVec.add_zero] using hsk 0x440 (by decide)
+    · simpa only [Ent.sl, GenF.Layouts.Vec.ptr, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using hsk 0x448 (by decide)
+    · simpa only [Ent.sl, GenF.Layouts.Vec.len, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using hsk 0x450 (by decide)
 
 set_option maxHeartbeats 390000 in
 -- one executor run: 24 instructions, `linear_transpose` and the eight stores into the result's slot

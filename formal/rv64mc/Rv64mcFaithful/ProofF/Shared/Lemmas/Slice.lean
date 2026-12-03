@@ -84,11 +84,10 @@ theorem of_eVecAtH {a : Word} {es : List E} {bs : List Hole} (hv : EVecAtH M a (
   obtain ⟨buf, hbuf, rfl⟩ := PVecAtH.blocks hv
   rw [hc, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt] at hbuf
   have hlay := env.layout
-  -- `Repr/Vec.lean`'s offsets are the legacy `Rv64mc.Layouts`', equal to `GenF.Layouts`'
   have hel := fun k (hk : k < (es.map Model.limbs).length) => PVecAtH.elem hv hk
   have hl := hv'.len_eq
-  simp only [Rv64mc.Layouts.Vec.ptr, Rv64mc.Layouts.Vec.len, GenF.Layouts.Vec.ptr, GenF.Layouts.Vec.len,
-    List.length_map, GenF.Layouts.E.byteSize] at hle hend hbuf hel hl ⊢
+  simp only [GenF.Layouts.Vec.ptr, GenF.Layouts.Vec.len, List.length_map, GenF.Layouts.E.byteSize]
+    at hle hend hbuf hel hl ⊢
   refine ⟨hl, ⟨by simp only [List.length_map, GenF.Layouts.E.byteSize]; omega,
     fun k hk => hel k (by simpa using hk)⟩, ?_⟩
   rcases Nat.eq_zero_or_pos es.length with h0 | hpos

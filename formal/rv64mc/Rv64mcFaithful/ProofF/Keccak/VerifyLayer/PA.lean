@@ -116,7 +116,9 @@ theorem a1_post {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer.Link} {need : Na
     (hr : PostRel V.live [] (V.τ + 0) (collectP 47) live')
     (hm : match (Model.TM.nextScalars 47).run V.t with
       | some (vs, t') => ∃ bufs, live'.Perm (bufs ++ V.live) ∧ (∀ b ∈ bufs, b ∉ V.live) ∧
-          ResultVecEAt m1 (V.sl 0x2b0) (some (vs.map Model.limbs)) bufs ∧ TranscriptAtH V.env m1 V.tr t' V.bs ∧
+          ResultVecEAt m1 (V.sl 0x2b0) (some (vs.map Model.limbs)) bufs ∧
+          m1.getMem (V.sl 0x2b0 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 (collectCap 47) ∧
+          TranscriptAtH V.env m1 V.tr t' V.bs ∧
           proofAddr m1 V.tr = proofAddr M V.tr
       | none => live'.Perm V.live ∧ ResultVecEAt m1 (V.sl 0x2b0) none [] ∧ ¬ nextScalarsFail 47 V.t)
     (h2 : r' .x2 = V.sp) (h19 : r' .x19 = r .x19) (h21 : r' .x21 = r .x21) (h9 : r' .x9 = r .x9)
@@ -132,7 +134,7 @@ theorem a1_post {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer.Link} {need : Na
     (hsk1 _ (by decide) (.inl (by decide))).trans p208, (hsk1 _ (by decide) (.inl (by decide))).trans p200⟩
   split at hm
   · rename_i vs t' hrun
-    obtain ⟨bufs, hp, hfrs, hev, hT, hq⟩ := hm
+    obtain ⟨bufs, hp, hfrs, hev, -, hT, hq⟩ := hm
     left
     exact ⟨vs, t', bufs, hrun, base_call hO hB (regs := fun _ => V.sp) rfl hA' hr hp hfrs hF hOW hOL hsv hS hc h2,
       ⟨hT, hq.trans hTr.2⟩, hev, hP'⟩
