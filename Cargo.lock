@@ -1026,8 +1026,6 @@ dependencies = [
  "allocator",
  "bench_harness",
  "fiat_shamir_prover",
- "isa",
- "stable_keccak_gkr",
  "stable_parallel",
  "stable_pcs",
  "stable_primitives",
