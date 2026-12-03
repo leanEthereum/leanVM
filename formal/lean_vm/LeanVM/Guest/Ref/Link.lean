@@ -303,6 +303,50 @@ def Map.atom (m : Map X) (K : Nat) : Atom → List (Cmd X) → Option (Nat × Li
   | .hint _, rs => some (K, rs)
   | _, _ => none
 
+/-- `Map.atom` of a `KECCAK`, dispatched on its command. -/
+def Map.keccakK (m : Map X) (K : Nat) (ins outs : List V) (i o : Bool) :
+    List (Cmd X) → Option (Nat × List (Cmd X))
+  | .hash2 l0 l1 r0 r1 t0 t1 :: rs => match outs, i, o with
+    | [o0, o1], false, false =>
+        m.answer K (ins ++ [o0, o1]) ([l0, l1, r0, r1] ++ pad64 ++ [t0, t1]) rs
+    | _, _, _ => none
+  | .keccak tins touts i' o' :: rs =>
+      if ins.length == tins.length && i == i' && o == o' then
+        m.answer K (ins ++ outs) (tins ++ touts) rs
+      else none
+  | _ => none
+
+/-- `Map.atom`, dispatched on the atom once and then on the command: the kernel's form, which
+`Map.stmt` evaluates (`Map.atomK_eq`). -/
+def Map.atomK (m : Map X) (K : Nat) (a : Atom) (rs : List (Cmd X)) : Option (Nat × List (Cmd X)) :=
+  match a with
+  | .const d c => m.assign K d (.const c) rs
+  | .copy d s => (m.use K s).bind fun K => m.assign K d (m.h s) rs
+  | .add d a b => (m.use K a).bind fun K => (m.use K b).bind fun K =>
+      m.assign K d (.add (m.h a) (m.h b)) rs
+  | .mul d a b => (m.use K a).bind fun K => (m.use K b).bind fun K =>
+      m.assign K d (.mul (m.h a) (m.h b)) rs
+  | .load d p off => match rs with
+    | .load td tp off' :: rs => if off == off' then m.answer K [p, d] [tp, td] rs else none
+    | _ => none
+  | .keccak ins outs i o => m.keccakK K ins outs i o rs
+  | .assertEq a b => match rs with
+    | .eq ta tb :: rs => m.answer K [a, b] [ta, tb] rs
+    | _ => none
+  | .rangeCheck x y t1 t2 k => match rs with
+    | .range tx ty tt1 tt2 tk :: rs => m.answer K [x, y, t1, t2, k] [tx, ty, tt1, tt2, tk] rs
+    | _ => none
+  | .hint _ => some (K, rs)
+  | _ => none
+
+theorem Map.atomK_eq (m : Map X) (K : Nat) (a : Atom) (rs : List (Cmd X)) :
+    m.atomK K a rs = m.atom K a rs := by
+  cases a with
+  | keccak ins outs i o =>
+    rcases rs with _ | ⟨_ | _ | _ | _ | _ | _ | _, rs⟩ <;>
+      rcases outs with _ | ⟨o0, _ | ⟨o1, _ | _⟩⟩ <;> cases i <;> cases o <;> rfl
+  | _ => rcases rs with _ | ⟨_ | _ | _ | _ | _ | _ | _, rs⟩ <;> rfl
+
 /-- A branch on `c` against the commands left, given the check of each of its blocks: they answer
 a `Cmd.ifNz`'s blocks, exactly. -/
 def Map.branch (m : Map X) (K : Nat) (c : V) (rs : List (Cmd X))
@@ -320,7 +364,7 @@ def Map.branch (m : Map X) (K : Nat) (c : V) (rs : List (Cmd X))
 mutual
 /-- A statement against the commands left. -/
 def Map.stmt (m : Map X) (K : Nat) : Stmt → List (Cmd X) → Option (Nat × List (Cmd X))
-  | .atom a, rs => m.atom K a rs
+  | .atom a, rs => m.atomK K a rs
   | .ite c z n, rs =>
       m.branch K c rs (fun K rz => Map.stmts m K z rz) (fun K rn => Map.stmts m K n rn)
   | .match_ x arms, .match_ tc rarms :: rs => (m.use K x).bind fun K =>
@@ -856,7 +900,7 @@ theorem Map.stmt_fwd {σ : Val} (kret : List E → Prop) :
       m.stmt K s rs = some (K', rs') → m.Known σ K → s.Holds C rd σ next kret →
       m.Known σ K' ∧ next ∧ (Cmd.SatList rd (m.rho σ) rs' → Cmd.SatList rd (m.rho σ) rs)
   | .atom a, K, K', rs, rs', next, h, hK, hs => by
-    rw [Map.stmt] at h
+    rw [Map.stmt, Map.atomK_eq] at h
     rw [Stmt.Holds] at hs
     obtain ⟨hK', i⟩ := Map.atom_fwd h hK hs.1
     exact ⟨hK', hs.2, i⟩
@@ -935,7 +979,7 @@ theorem Map.stmt_bwd {ρ : X → E} (kret : List E → Prop) :
       m.stmt K s rs = some (K', rs') → Cmd.SatList rd ρ rs → (Cmd.SatList rd ρ rs' → next) →
       s.Holds C rd (m.sig ρ) next kret
   | .atom a, K, K', rs, rs', next, h, hs, hn => by
-    rw [Map.stmt] at h
+    rw [Map.stmt, Map.atomK_eq] at h
     rw [Stmt.Holds]
     obtain ⟨ha, hr⟩ := Map.atom_bwd h hs
     exact ⟨ha, hn hr⟩
