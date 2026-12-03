@@ -78,9 +78,16 @@ Regions V0 to V18, the frame's slots, the 17 back-edges, every panic and what ex
 - One `rv_symTH` pass with both contracts (`DotC` at the row and the slices, `EMulC`). `dot`'s stop is unreachable: both lists have 64 elements (`RunI.is_length`, `RunN.sl_length`), so `dotRust` is `some`. `In` is kept across both calls (`In.keepS`, `in_calls`). The product's limbs are `limbs (a * d)` (`prod_limbs`, `Model.eMul_eq`). Three arms: equal limbs give `C1096` (`kFinish_check`, `ok_of_cont`, `limbs_inj'`); either limb unequal gives `E902` with `x12 = 8` (`e902_of`, `mnone_check`, CompleteVerdict only).
 - New helpers: `evecW_eb`, `ESliceH.of_evecW` (an `EVecW` over a heap block is a callee's slice), `row_slice`, `limbs_inj'` (a local copy of `VerifyLayer.PT1.limbs_inj`, which is not imported here; a Shared candidate). Imports `Shared/Lemmas/Block`.
 
+## 4f. Part G, `LatchGoal` and `LayerGoal` (`PLatch.lean`, `PLayer.lean`, `latch_proof`, `layer_proof`, axiom-pinned)
+
+- The Model at a general step `s` (`PLatch`): `kFrom_eq`, `Cont.step`, `RunL.succ`, `Cont.done` (at `s = 12`, `kTail`), `mnone_step` (CompleteVerdict only), `stop_step` (BoolVerdict only), generalizing part F's step-0 lemmas.
+- The latch (541 to 563, `b541`): the staged claim's headers moved to `0x128 .. 0x178` (`st541`, `fw541`, `st541_rd`, `evecW_move`), `x18` to `s`; to `C564 s` (`post541_564`) or, at `s = 12`, `C682` (`post541_682`).
+- The head (564 to 626): `verify_layer` at step `s` as in part F (`b564`, `post564`, `P572`, `vlPR564`; the frame and heap helpers of `PL0Call`), the niche test and the staging at `0x180 .. 0x1b8` (`b572`, `st572`, `D593`), then the old claim's three buffers freed when their capacity is nonzero (`k593`, `k603`, `k615`, with `PDrops`' free pattern; `hd_free`, `Hd`), to `C541 (s + 1)` (`c541_of`); the `Err` to `E670`.
+- No existing file edited. `b541`, `b564`, `b572`, `k593`, `k603`, `k615` raise `maxHeartbeats` as `b488` does.
+
 ## 5. Open items
 
-- Parts at the image: A, B, C, D, F, J, K (`SkipGoal`), L1, L2, L3. Open: E, G (head and latch), H, I, K (`OkGoal`), then `total`, `total_image`.
+- Parts at the image: A, B, C, D, F, G (head and latch), J, K (`SkipGoal`), L1, L2, L3. Open: E, H, I, K (`OkGoal`), then `total`, `total_image`.
 - `vkP_le` at the allowance (WFcommon section 4, a `Budget` file), owed: it needs walk's bound on `log_steps`.
 - For E: `depth = 12` (the route above), no stop under `Room` (`not_vkFail`), and walk's side of `Pre` (slot and transcript on its stack, `instance` and `output` blocks `OffFree` and apart).
 - F's `MultilinearEvalEC` and its peak land from wf3; `Pending.mleP` is then replaced by F's `multilinearEvalEP`.
