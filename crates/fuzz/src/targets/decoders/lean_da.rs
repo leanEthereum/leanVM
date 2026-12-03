@@ -9,8 +9,12 @@ use lean_da::{
     root_of_padding_blob, verify_cell,
 };
 
+/// Expanded from one drawn word, as bulk data is: a word drawn a symbol would make each case a megabyte of recording.
 fn payload(src: &mut Source, symbols: usize) -> Vec<Symbol> {
-    (0..symbols).map(|_| src.u64() as u128).collect()
+    (src.bulk(16 * symbols).as_chunks::<16>().0)
+        .iter()
+        .map(|c| Symbol::from_le_bytes(*c))
+        .collect()
 }
 
 /// A payload as whole blobs, the last one zero-filled past it.
@@ -43,7 +47,14 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     };
     // A payload is whole blobs, its last one zero-filled: what counts is how many.
     let valid = (1..=DA_MAX_ROWS).contains(&symbols.div_ceil(BLOB_SYMBOLS));
-    ctx.note(format!("lean_da {} symbols", symbols));
+    // The blob count and where the payload ends in its last blob: the exact size would make a corpus entry of each.
+    let edge = match symbols % BLOB_SYMBOLS {
+        0 => "whole",
+        1 => "one over",
+        r if r == BLOB_SYMBOLS - 1 => "one short",
+        _ => "partial",
+    };
+    ctx.note(format!("lean_da {} blobs, {edge}", symbols.div_ceil(BLOB_SYMBOLS)));
     let rows = if valid || symbols < (4 << 20) {
         payload(src, symbols)
     } else {
