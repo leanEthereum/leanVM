@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Family
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«plus_one_run__L»
-meta import LeanVM.Guest.KernelRfl
+meta import LeanVM.KernelRfl
 import LeanVM.Guest.StmtsAppend
 
 /-!

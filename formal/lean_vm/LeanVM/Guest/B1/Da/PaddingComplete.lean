@@ -13,7 +13,7 @@ public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_padding»
-meta import LeanVM.Guest.KernelRfl
+meta import LeanVM.KernelRfl
 public import LeanVM.Guest.Data.NameStrings
 
 /-!

@@ -15,7 +15,7 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«ring_switch_target»
 import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.KernelRfl
+import LeanVM.KernelRfl
 
 /-!
 # `ring_switch_target`, placed
