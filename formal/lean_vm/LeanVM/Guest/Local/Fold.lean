@@ -153,14 +153,6 @@ theorem foldA_nil : foldA step [] = fun _ a st es ↦ some (a, st, es) := rfl
 theorem foldA_cons (b : List Stmt) (bs : List (List Stmt)) :
     foldA step (b :: bs) = armsF (foldL step b) (foldA step bs) := rfl
 
-/-- A statement without blocks walks as its step. -/
-theorem foldS_leaf (s : Stmt) (hs : ∀ x z n, s ≠ .ite x z n) (hm : ∀ x arms, s ≠ .match_ x arms) :
-    foldS step s = leafF step s := by
-  cases s with
-  | ite x z n => exact absurd rfl (hs x z n)
-  | match_ x arms => exact absurd rfl (hm x arms)
-  | _ => rfl
-
 end Eqns
 
 /-! ## What the walk shows -/
@@ -336,13 +328,6 @@ theorem leaf_spec {s : Stmt} {c : Ctx} {p : ℕ} {st : St} {es : List ℕ} {x : 
     splice_hi (by omega), by rw [splice_lo (Nat.lt_succ_self p), splice_hi le_rfl]; exact h1,
     fun q s' c' hq ↦ (hn q s' c' hq).elim⟩
 end
-
-/-- **The walk of a body**: from position `p` and context `c`, ending at `c.e` with no arm end
-left, it visits every position, `c.e` being the block's exact end. -/
-theorem fold_body {ss : List Stmt} {c : Ctx} {p : ℕ} {st st' : St} {es : List ℕ}
-    (h : foldL step ss c p st es = some (c.e, st', [])) : c.e = p + sizeL ss ∧
-      ∃ f : ℕ → St, f p = st ∧ f c.e = st' ∧ ∀ q s c', AtL c p ss q s c' → step (f q) q s c' = some (f (q + 1)) :=
-  foldL_spec ss h
 
 end Spec
 

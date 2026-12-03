@@ -590,22 +590,6 @@ theorem holds_assertEq {a b : Core.V} {x z one : ℕ} (h1 : CellIs E.L E.fp one 
   · rw [e, CharTwo.add_self_eq_zero]
   · rw [e, CharTwo.add_self_eq_zero]
 
-/-- `assert a == b` as an `XOR` into the zero cell. -/
-theorem holds_assertEq_xor {a b : Core.V} {x y z : ℕ} (h0 : CellIs E.L E.fp z .zero)
-    (hxy : (x = cellOf E.loc a ∧ y = cellOf E.loc b) ∨ (x = cellOf E.loc b ∧ y = cellOf E.loc a))
-    (h : ESem E pc (.xor x y z)) : (Core.Atom.assertEq a b).Holds E.L.read E.σ := by
-  have e := wd_xor (pc := pc) h
-  rw [wd_zero h0] at e
-  show wd E.L E.fp _ + wd E.L E.fp _ = 0
-  rcases hxy with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  · exact e.symm
-  · rw [add_comm]; exact e.symm
-
-theorem holds_assertEq_same {a b : Core.V} (h : cellOf E.loc a = cellOf E.loc b) :
-    (Core.Atom.assertEq a b).Holds E.L.read E.σ := by
-  show wd E.L E.fp _ + wd E.L E.fp _ = 0
-  rw [h, CharTwo.add_self_eq_zero]
-
 theorem holds_load {d p : Core.V} {off : ℕ} (h : ESem E pc (.deref (cellOf E.loc p) off (cellOf E.loc d) .cell)) :
     (Core.Atom.load d p off).Holds E.L.read E.σ :=
   load_deref (pc := pc) h

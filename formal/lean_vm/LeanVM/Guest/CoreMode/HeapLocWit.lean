@@ -58,9 +58,6 @@ def ExObl (T : Tabs) (S : Sem) (q : ℕ) : Ex → Prop
 
 variable {g : G} {S : Sem} {q : ℕ}
 
-theorem exObl_srcEx (r lv : ℕ) (l : List (ℕ × ℕ × Bool)) : ExObl g.T S q (srcEx r lv l) := by
-  unfold srcEx; split <;> trivial
-
 theorem exObl_cellsEx {l : List CCell} {nx : Ex} (h : ExObl g.T S q (cellsEx l nx)) :
     (∀ cc ∈ l, S.W q (cc.addrW (vw S.σ))) ∧ ExObl g.T S q nx := by
   unfold cellsEx at h

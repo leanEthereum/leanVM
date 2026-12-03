@@ -40,8 +40,6 @@ structure FnV where
 /-- Compiled function `j`'s (`certOf`, `Bridge.extraOf`, `B2C.fsN`). -/
 noncomputable def FnV.of (j : ℕ) : FnV := ⟨(certOf j).locs, Bridge.extraOf j, B2C.fsN j⟩
 
-theorem FnV.of_locs (j : ℕ) : (FnV.of j).locs = (certOf j).locs := rfl
-theorem FnV.of_ex (j : ℕ) : (FnV.of j).ex = Bridge.extraOf j := rfl
 theorem FnV.of_fs (j : ℕ) : (FnV.of j).fs = B2C.fsN j := rfl
 
 /-- A value at its cell `c v` within the frame of `D`, not a hint-only value. -/
@@ -336,7 +334,6 @@ theorem selGo_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (B2C.cellJ j
 def CfOk (Cf : CFun) : Prop :=
   ∃ j, j < nFns ∧ (fnOf j).entryPc = Cf.frame.entry ∧ coreOf j = Cf.fn ∧ Bridge.ctxOf j = Cf.X ∧
     (honB j Cf.fn && resOk Cf && glOk Cf && faOkB j Cf) = true
-
 
 /-- **Core data of the deployed guest**, from the tables' entries of function `j` and its checks. -/
 theorem cfOk_of {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {P : B2C.Plumb} {ex : List (ℕ × ℕ)}

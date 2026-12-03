@@ -114,8 +114,6 @@ def xmssSigOfA (T : XmssTabs) (σ : Val) : LeanXmss.Signature :=
 /-- **The leanXMSS signature `main_loop2`'s iteration checks**, off the tables built. -/
 def xmssSigOfN (σ : Val) : LeanXmss.Signature := xmssSigOfA xmssTabs σ
 
-theorem xmssSigOfA_tabs (σ : Val) : xmssSigOfA xmssTabs σ = xmssSigOfN σ := rfl
-
 /-! ## The reader is `xmssSigOf` -/
 
 theorem walksT_snd (W : WotsT) (slots : ℕ → ℕ → ℕ) (first k stride : ℕ) :
