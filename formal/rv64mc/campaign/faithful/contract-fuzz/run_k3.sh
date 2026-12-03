@@ -1,8 +1,11 @@
 #!/bin/bash
 # Wave K3's runs of `verify_keccak`: the contract `VerifyKeccakC` over the fixtures with one flip each; the
-# unit-constructed states (`wk3_verifykeccak.py`: truncated streams at each callee, `absorb`'s panic, the unchecked
-# transcript, the shapes' `require`, adversarial slot placement); then the deliberate mutations: `Pre`, the post, the
-# stop, the `Err` post and `P`.
+# unit-constructed states (`wk3_verifykeccak.py`: truncated streams at each callee, a ground challenge at the entry
+# (an `Err`: it is taken as the segment's challenge; `grind_check` does not panic at 0 bits), the unchecked
+# transcript, the shapes' `require`, adversarial slot placement, heap exhaustion); then the deliberate mutations:
+# `Pre`, the post, the stop, the `Err` post and `P`. Then the cut predicates (`contracts/k3_cuts.py`, `vk-*`): over
+# the fixtures, over the scenarios that reach every cut (each `Err` entry, the unchecked split, `log_steps` 4, 5,
+# 12 and 16, `instance` and `output` on the caller's stack), and the cuts' mutations, each of which must be caught.
 H=$(cd "$(dirname "$0")" && pwd); W=${WORDS:?the words directory}; cd $H
 F=$W/chain4-rate1.words
 timeout 7200 python3 -I capture.py --contracts k3 --flips 1 --seed 3141 --jobs 8 $W/*.words \
@@ -17,4 +20,23 @@ for ms in k3-pre-depth:unchecked k3-post-slices:unchecked k3-stop-noroom:full:40
   mu=${ms%%:*}; sc=${ms#*:}
   timeout 3600 python3 -I wk3_verifykeccak.py $F $sc --mutate $mu > run_wk3_verifykeccak_mut_${mu}_3143.log 2>&1
   echo "rc=$?" >> run_wk3_verifykeccak_mut_${mu}_3143.log
+done
+
+# ---- the cut predicates (`ProofF/Keccak/VerifyKeccak/Cut.lean`) ----
+CA=""
+for c in 109 149 252 294 336 488 564 541 682 823 892 1094 1174 1096 \
+    e627 e637 e670 e902 e917 e925 e929 e1034 e1042 e1051 e948 e957 e1015 e1023; do CA="$CA --cut vk-$c"; done
+timeout 7200 python3 -I capture.py --contracts k3 $CA --flips 1 --seed 3151 --jobs 8 $W/*.words \
+  > run_capture_k3cut_3151.log 2>&1; echo "rc=$?" >> run_capture_k3cut_3151.log
+# chain4-rate1's call reads the stream at: committed 0, the layers 1 to 1152, the outputs' open 1153 to 1164, the
+# word 1165, the pack's sumcheck 1166 to 1173, the inputs' open 1174 to 1185, the slices 1186 to 1249
+S="unchecked short:0 short:1 short:100 short:1155 short:1165 flip:1165 short:1168 short:1176 short:1200 flip:1249"
+S="$S short:1250 unchecked+trunc:4 unchecked+trunc:5 unchecked+inst:12 unchecked+inst:16 stackio unchecked+stackio"
+timeout 7200 python3 -I wk3_verifykeccak.py $F $S --jobs 8 > run_wk3_verifykeccak_cut_3152.log 2>&1
+echo "rc=$?" >> run_wk3_verifykeccak_cut_3152.log
+for ms in k3-cut-slot88:short:1 k3-cut-j:short:1 k3-cut-step:short:200 k3-cut-blocks:short:100 \
+    k3-cut-cont:short:0 k3-cut-apart:short:1250; do
+  mu=${ms%%:*}; sc=${ms#*:}
+  timeout 3600 python3 -I wk3_verifykeccak.py $F $sc --mutate $mu > run_wk3_verifykeccak_cutmut_${mu}_3153.log 2>&1
+  echo "rc=$?" >> run_wk3_verifykeccak_cutmut_${mu}_3153.log
 done

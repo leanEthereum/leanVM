@@ -8,7 +8,7 @@ The template is `Rv64mc/GenF/Tmpl/Verifier/Keccak/VerifyKeccak.lean` (1,245 inst
 - **`KeccakShape::segments` is inlined twice** (labels 29 to 49, `log2_ceil(segments())` as a case split on `depth`; 341 to 361 and 682 to 721, `segments() - 1` and `segments() > 1`) and **called once** (844, for `open`'s `count`). At `depth = 12` (`Pre`) every case is decided: one segment bit (45), index 1 (357), two segments (696 to 700, then 724).
 - **`E::mul` is called** twice (790, 1185, the two openings' checks); the first claim's value product is three `clmul`s and an inlined reduction (381 to 482).
 - **`multilinear_eval::<E>`** (892) is F's `MultilinearEvalEC` (not on the faithful branch: `wf3`); its peak is copied as `Pending.mleP`.
-- **Frame**: `0xa50` bytes (`0x7f0 + 0x260`), callee-saved `ra, s0..s11` at `sp + 0x9f8 .. 0xa48` (after the second adjustment).
+- **Frame**: `0xa50` bytes (`0x7f0 + 0x260`), callee-saved `ra, s0..s11` at `sp + 0xa48` down to `sp + 0x9e8` (after the second adjustment; `s11` at `0x9e8`, just above `open`'s slot `0x5c0 .. 0x9e8`).
 
 ## 1. Arguments, result, frame
 
@@ -94,23 +94,23 @@ Back-edges: 140, 147 (sample loop), 335 (weights loop), 616, 626 (layer loop), 7
 
 ## 5. Cut points (the parts)
 
-Parts of at most about 150 straight-line instructions and 8 calls, cut at loop heads and after calls, with depth-12 branches decided by the cut predicate's `x24 = 12`. Every cut carries the frame base (`sp = entry sp - 0xa50`, the saved registers, `x22` the transcript, `x23` `ALLOCATOR`, `x24 = 12`, the slots of section 1 written so far), the heap (`AllocAt` with the entry's blocks and the call's own named, the top at most `τ` plus the charges so far, W1's sum), the transcript at the Model's state so far (`TranscriptAtH`, `proofAddr` kept), and the Model's values so far (the segment, the lanes, `committed`, the claims).
+Parts of at most about 150 straight-line instructions and 8 calls, cut at loop heads and after calls, with depth-12 branches decided by the cut predicate's `x24 = 12`. The cut predicates are `ProofF/Keccak/VerifyKeccak/Cut.lean` (namespace `Rv64mc.ProofF.Keccak.VerifyKeccak`), each a predicate on the registers and memory at its label over one call (`Ctx`), with its Python twin `vk-<label>` (or `vk-e<label>` for an `Err` entry) in `contract-fuzz/contracts/k3_cuts.py`. Every cut carries `Fr` (the entry's `VkPre` and `sp = top`, `sp = top - 0xa50`, the saved registers at `0xa48` down to `0x9e8`, `FrameW`, the static data, the code), the registers and slots the next part reads (with what each slot holds at that label), and `Heap` (the call's own blocks named, then `live`; the top at most `τ` plus a named partial sum `vkS k` of `vkP`'s charges, `vkS_add_rest` proved). On the `Ok` side: the Model's prefix run to the transcript state `t_k` with the values so far (`Vals`; `Run1` .. `RunN`), the transcript at `t_k` (`Tr`), and the continuation `Cont` (`verifyKeccakRust … .run t = (rest_k values).run t_k` and `vkFail … t ↔ restFail_k values t_k`). At an `Err` entry (`EBase`): the Model's run `none` with `¬ vkFail`, where the error sits, and exactly the blocks left to free.
 
-| part | from | to | calls | Model state at the end |
-| --- | --- | --- | --- | --- |
-| A | entry | 149 (or the `Err` return) | `grind_check`, aff, `duplex` (loop of one round) | after `grindCheck` and `samples sb`; the segment in its buffer |
-| B | 149 | 252 | `concat`, aff, five `duplex` | the first point at `0xa0`; the five lane samples in their buffer |
-| C | 252 | 294 (loop head) | `eq_kernel`, dealloc, aff | `lanes` at `0xb8`; the weights' buffer |
-| D | 294 (head) | 336 | `clmul` × 2 per round | loop invariant: the first `j` weights written; at exit all 1,600 (`vkWeights`) |
-| E | 336 | 488 | `eq_kernel`, `dot`, `clmul` × 3, dealloc, `duplex`, `eq_kernel` | `committed`, `first.value`, `first.mu` |
-| F | 488 | 541 / 564 (loop head) | `verify_layer` (step 0) | the claim after step 0 at `0x128` |
-| G | 564 (head) | 564 or 682 | `verify_layer`, dealloc × 3 | loop invariant: the claim after steps `0..s` at `0x128` (`foldlM` prefix); `KeccakSized` plus `|mu| = 16` |
-| H | 682 | 823 | `open`, `duplex`, `E::mul`, `concat`, dealloc | the outputs (point at `0x50`, `0x30`, `0x28`; word at `0x40`, `0x38`) |
-| I | 823 | 902 / 1094 / 1174 | `sumcheck`, `segments`, `open`, `memcpy`, `next_scalars`, `multilinear_eval` | `low`, the inputs' slot, row, value, the slices; `atLow` |
-| J | 1174 | 1096 / 902 | `dot`, `E::mul` | the inputs' check |
-| K | 1094 | return | `concat`, dealloc × 4, `drop<Claim>` × 2 | `Ok` with the openings |
-| L1 | 627, 637, 670 | 948 / 957 / 1015 / 1023 | dealloc × 2 | the layers' and `committed`'s `Err` |
-| L2 | 902, 917, 925, 929, 1034, 1042, 1051 | 948 / 957 | dealloc × 4 | the tail's `Err`s |
-| L3 | 948 / 957 | return | dealloc × 8 | the shared drops; `Err` with the live set as at entry |
+| part | from | to | calls | Model state at the end | cut predicates (start; ends) |
+| --- | --- | --- | --- | --- | --- |
+| A | entry | 149 (or the `Err` return) | `grind_check`, aff, `duplex` (loop of one round) | after `grindCheck` and `samples sb`; the segment in its buffer | `C109` (after `grind_check`, `kGrind`); ends `C149` |
+| B | 149 | 252 | `concat`, aff, five `duplex` | the first point at `0xa0`; the five lane samples in their buffer | `C149` (`vkS149`, `kSeg`); ends `C252` |
+| C | 252 | 294 (loop head) | `eq_kernel`, dealloc, aff | `lanes` at `0xb8`; the weights' buffer | `C252` (`vkS252`, `kLanes`); ends `C294 0` |
+| D | 294 (head) | 336 | `clmul` × 2 per round | loop invariant: the first `j` weights written; at exit all 1,600 (`vkWeights`) | `C294 j` (`Wt j`, `vkS294`); ends `C294 (j + 1)`, `C336` (`Wt 1600`) |
+| E | 336 | 488 | `eq_kernel`, `dot`, `clmul` × 3, dealloc, `duplex`, `eq_kernel` | `committed`, `first.value`, `first.mu` | `C336`; ends `C488` (`vkS488`, `kBody`), `E637` |
+| F | 488 | 564 (loop head) | `verify_layer` (step 0) | the claim after step 0 at `0x128` | `C488`; ends `C564 1`, `E627` |
+| G | 564 (head), 541 | 564, 541 or 682 | `verify_layer`, dealloc × 3 | loop invariant: the claim after steps `0 :: 1 .. s - 1` at `0x128` (`layersTo`, the `foldlM` prefix), staged at `0x180` at 541; `Sized` (`KeccakSized` plus `|mu| = 16`) | `C564 s` (`vkSL s`, `kFrom s`), `C541 s` (`s` steps done, `x18 = s - 1`); ends `C541 (s + 1)`, `C564 s`, `C682`, `E670` |
+| H | 682 | 823 | `open`, `duplex`, `E::mul`, `concat`, dealloc | the outputs (point at `0x1c0`, copied to `0x30`, `0x28`, capacity in `x19`; word at `0x40`, `0x38`) | `C682` (`vkSL 12`, `kTail`); ends `C823`, `E917`, `E925`, `E929` |
+| I | 823 | 892 / 1094 / 1174 / 902 | `sumcheck`, `segments`, `open`, `memcpy`, `next_scalars`, `multilinear_eval` | `low`, the inputs' slot, row, value, the slices; `atLow` | `C823` (`vkS823`, `kInputs`); ends `C892` (checked, the call's arguments and the slot's apartness from `mu` and `low`), `C1094` (unchecked), `C1174`, `E902` (forwarded), `E1034`, `E1042`, `E1051` |
+| J | 1174 | 1096 / 902 | `dot`, `E::mul` | the inputs' check | `C1174` (`vkS1174`, `kFinish`); ends `C1096`, `E902` |
+| K | 1094, 1096 | return | `concat`, dealloc × 4, `drop<Claim>` × 2 | `Ok` with the openings | `C1094` to `C1096`; `C1096` (the Model's `some (opening, t10)`) to the post |
+| L1 | 627, 637, 670 | 948 / 957 / 1015 / 1023 | dealloc × 2 | the layers' and `committed`'s `Err` | `E627`, `E637`, `E670`; end `E948`, `E957`, `E1015`, `E1023` |
+| L2 | 902, 917, 925, 929, 1034, 1042, 1051 | 948 / 957 | dealloc × 4 | the tail's `Err`s | `E902`, `E917`, `E925`, `E929` (from 925 with `x12 = 16`, or the check with `x12 = 8`), `E1034`, `E1042`, `E1051`; end `E948`, `E957` |
+| L3 | 948 / 957 / 1015 / 1023 | return | dealloc × 8 | the shared drops; `Err` with the live set as at entry | `E948`, `E957`, `E1015`, `E1023` (`EDone`: the niche stored) to the post |
 
-Fourteen parts (the plan's ten split where a range exceeded eight calls). The cut predicates' Lean text is written with the parts (section 11 of `WFcommon.md`), each checked at its label by `capture.py --cut` before its part is proved.
+Fourteen parts (the plan's ten split where a range exceeded eight calls). Each predicate is checked at its label by `capture.py --cut vk-…` on the fixtures and by `wk3_verifykeccak.py`'s scenarios for the paths the fixtures never reach (`run_k3.sh`, the cut section).

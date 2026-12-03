@@ -10,7 +10,8 @@
 # exact `a0 = 2 ∧ (¬ Room ∨ vkFail)`, `vkFail` the reference's panic. `P` and `D` are `vkP`.
 # `MUT`: `k3-pre-depth` (`Pre`: depth 11 wanted), `k3-post-slices` (the reference's first slice changed),
 # `k3-stop-noroom` (the stop: `¬ Room` not allowed), `k3-err-ok` (the `Err` post: an `Err` refused), `k3-p-low`
-# (`P` only the weights' buffer). Standard library only.
+# (`P` only the weights' buffer). The cut predicates (`Cut.lean`) are `k3_cuts.py`'s, merged into `CUTS` here.
+# Standard library only.
 import copy
 from contracts.common import Contract, apart, stop_exact, stop_fail, STACKTOP, MUT
 from contracts.field import e_mul
@@ -206,6 +207,7 @@ class VerifyKeccakC(Contract):
             return 'transcript not on the caller stack'
         if x[13] != (11 if 'k3-pre-depth' in MUT else 12):
             return 'depth %d' % x[13]
+        # `n < 2^59` is what Lean's `inWindow` gives (`ESliceH`'s window), stated here directly
         if n >= 1 << 59 or not eslice_ok(sp, ip, n) or ip + 16 * n >= 1 << 64:
             return 'instance ESliceH'
         if not off_free(c, ip, 16 * n):
@@ -224,9 +226,12 @@ class VerifyKeccakC(Contract):
         x, e = c.regs, c.emu
         inst, output = es(e, x[14], x[15]), es(e, x[16], 25)
         off0 = e.peek(x[11] + 336)
+        t0 = copy.deepcopy(read_transcript(e, x[11]))
         outcome, o, t = vk_ref(e, x[11], x[12], x[13], inst, output)
         SEEN.append((outcome, t['off'] - off0))
-        return dict(outcome=outcome, o=o, t=t, proof0=e.peek(x[11] + 328), ls=x[12])
+        # the entry's transcript, arguments and heap, for the cut predicates (`k3_cuts.py`)
+        return dict(outcome=outcome, o=o, t=t, proof0=e.peek(x[11] + 328), ls=x[12], t0=t0, inst=inst,
+                    output=output, live0=dict(c.cap.live), tau=c.tau, seen=set(), hash0={}, cont={}, rec=None)
 
     def post(self, c, r):
         d, e, a0 = c.data, c.emu, c.regs[10]
@@ -302,3 +307,5 @@ class VerifyKeccakC(Contract):
 
 CONTRACTS = {'k3': [VerifyKeccakC()]}
 CUTS = {}
+from contracts.k3_cuts import CUTS as _CUTS  # noqa: E402 (the cut predicates use this module)
+CUTS.update(_CUTS)

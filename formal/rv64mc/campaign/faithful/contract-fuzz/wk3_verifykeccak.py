@@ -7,21 +7,28 @@
 #
 # Scenarios (joined with `+`):
 #   short:N    the proof's stream ends `N` scalars after the transcript's offset: an `Err` at the callee or inlined
-#              read that runs out (`grind_check`, the committed value, a layer, an `open`, the word, `sumcheck`,
-#              `next_scalars`)
-#   ground     the sponge holds a ground challenge with a scalar left: `grind_check` panics (`vkFail`, the stop)
+#              read that runs out (the committed value, a layer, an `open`, the word, `sumcheck`, `next_scalars`;
+#              `grind_check` reads nothing at `grinding_bits(6) = 0` bits)
+#   flip:N     the low limb of the stream's scalar `N` after the offset flipped in its lowest bit (on a checked
+#              transcript: the word's check at 793 fails at the word's offset, the inputs' check at 1189 at a slice's)
+#   ground     the sponge holds a ground challenge with a scalar left: it is taken as the segment's challenge, and the
+#              run ends in an `Err` (`grind_check` does not panic at 0 bits)
 #   unchecked  the transcript's `checked` flag cleared: every check skipped (`whenChecked`)
-#   ls:K       `log_steps = K` (`require`'s `Err` where `K` is not the instance's length or below 4)
+#   ls:K       `log_steps = K` alone (`require`'s `Err` where `K` is not the instance's length or below 4)
+#   trunc:K    `log_steps = instance.len() = K` (at most the fixture's), the instance truncated in place
+#   inst:K     `log_steps = instance.len() = K`, the instance rebuilt (its words repeated) at the first place on the
+#              caller's stack apart from the transcript, the proof, the slot and `output`
+#   stackio    `instance` and `output` copied to the caller's stack just after the slot (or just before it)
+#              (for `inst:` and `stackio`, the caller's words overwritten are restored when `verify_keccak` returns)
 #   slot:K     the result slot moved to the `K`-th 8-aligned place of the caller's stack above the entry `sp` that is
 #              apart from the transcript, the proof, `instance` and `output` (random-state placement)
 #   slotnext   the result slot moved to just after the transcript's 360 bytes (adjacent, apart)
 #   full:S     the heap's top hole cut to `S` bytes, a block in use (a filler) from there to the heap's top: `τ` is
 #              the top, so no `Room` for `vkP`, and an allocation fails (the stop's `¬ Room`)
 #
-# `absorb`'s panic (`vkFail`) is not reachable from `VkPre`: `grind_check`'s bits are `grinding_bits(1 + 5) = 0`, so
-# it neither absorbs nor sets the ground, and the segment's `sample` consumes any ground the entry state holds; after
-# it the transcript calls follow the Rust's fixed order, which never absorbs on a ground sponge. A `ground` entry is
-# run as such a state (`Err`, the ground taken as the segment's challenge).
+# The cut predicates (`contracts/k3_cuts.py`, `vk-*`) are checked at every visit; each scenario prints the visits
+# and the reference's stream offset at each stage of the run. `absorb`'s panic (`vkFail`) is not reachable from
+# `VkPre` (`Fail.lean`'s `not_vkFail` at `depth = 12`): no scenario stops at it.
 import sys, os, struct, time, bisect
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -37,6 +44,14 @@ class ScenarioCap(capture.Cap):
         super().__init__(*a, **k)
         self.scenario, self.done = scenario, False
         self.op = self.mods.index(VK)
+        self.saved = []  # the caller's words a scenario overwrote, restored when `verify_keccak` returns
+
+    def ret(self, pc):
+        super().ret(pc)
+        if self.saved and not any(f.fi == self.op for f in self.stack):
+            for a, w in self.saved:
+                self.store(a, 8, w, track=False)
+            self.saved = []
 
     def enter(self, fi):
         if fi == self.op and not self.done:
@@ -73,6 +88,38 @@ class ScenarioCap(capture.Cap):
                 if not ok(a):
                     raise SystemExit('slotnext overlaps')
                 x[10] = a
+            elif part.startswith('flip:'):
+                n = self.peek(tr + 336) + int(part[5:])
+                sptr = self.peek(q + 8)
+                self.store(sptr + 16 * n, 8, self.peek(sptr + 16 * n) ^ 1, track=False)
+            elif part.startswith('trunc:'):
+                k = int(part[6:])
+                if k > x[15]:
+                    raise SystemExit('trunc: longer than the instance')
+                x[12] = x[15] = k
+            elif part.startswith('inst:') or part == 'stackio':
+                k = int(part[5:]) if part != 'stackio' else x[15]
+                old = [self.peek(x[14] + 8 * i) for i in range(2 * x[15])]
+                vals = [old[i % len(old)] for i in range(2 * k)]
+                outv = [self.peek(x[16] + 8 * i) for i in range(50)]
+                sp, slot = x[2], x[10]
+                need = 16 * k + (400 if part == 'stackio' else 0)
+                bad = [(tr, 360), (q, 48), (slot, 88)] + ([] if part == 'stackio' else [(x[16], 400)])
+                ok = lambda a: sp <= a and a + need <= STOP and all(a + need <= b or b + n <= a for b, n in bad)
+                cands = [slot + 88, slot - need] if part == 'stackio' else \
+                    [a for a in range((sp + 7) // 8 * 8, STOP - need, 8) if ok(a)][:1]
+                cands = [a for a in cands if ok(a)]
+                if not cands:
+                    raise SystemExit('%s: no room on the caller\'s stack' % part)
+                a = cands[0]
+                self.saved += [(a + 8 * i, self.peek(a + 8 * i)) for i in range(need // 8)]
+                for i, w in enumerate(vals):
+                    self.store(a + 8 * i, 8, w, track=False)
+                x[14], x[15], x[12] = a, k, k
+                if part == 'stackio':
+                    for i, w in enumerate(outv):
+                        self.store(a + 16 * k + 8 * i, 8, w, track=False)
+                    x[16] = a + 16 * k
             elif part.startswith('full:'):
                 S = int(part[5:])
                 a, n = self.holes[-1]
@@ -114,7 +161,9 @@ def run(args):
     cutf = sum(k for (name, ok), k in cap.cutres.items() if not ok)
     visits = sorted('%s %d' % (name, k) for (name, ok), k in cap.cutres.items() if ok)
     from contracts import k3
-    outcome = '%s; reference %s' % (outcome, k3.SEEN[-1] if k3.SEEN else '-')
+    from contracts import k3_cuts
+    outcome = '%s; reference %s; stage offsets %s' % (outcome, k3.SEEN[-1] if k3.SEEN else '-',
+                                                       k3_cuts.OFFS[-1] if k3_cuts.OFFS else '-')
     return scenario, outcome, cap.cres, cutf, cap.cutfail, visits, cap.errs, time.time() - t0
 
 
