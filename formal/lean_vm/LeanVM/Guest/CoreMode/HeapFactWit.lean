@@ -240,10 +240,6 @@ theorem HFact.env_congr {k : ℕ} {m m' : CCell} (h : (HFact.env k m).Holds rd W
 
 /-! ## Order and residual facts -/
 
-theorem HFact.lt_congr {a b a' b' : CCell} (h : (HFact.lt a b).Holds rd W σ) (ha : a.valW (vw σ) = a'.valW (vw σ))
-    (hb : b.valW (vw σ) = b'.valW (vw σ)) : (HFact.lt a' b').Holds rd W σ :=
-  (ltF_congr ha hb).mp h
-
 /-- **A termination fact** of the function (`HLoc` kind `fact`): its sides' words given. -/
 theorem HFact.lt_of_term {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
     {p : CIdx × CIdx} (hp : p ∈ H.sig.term) {a b : CCell} (ha : (idxC p.1).valW (vw σ) = a.valW (vw σ))

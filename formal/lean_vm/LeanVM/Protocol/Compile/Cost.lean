@@ -91,8 +91,6 @@ variable {height : ℕ}
 
 theorem ret' {a : α} {n : ℕ} {Q : α → Prop} (h : Q a) : Costs height (ret a) n Q := h
 
-theorem fail' {n : ℕ} {Q : α → Prop} : Costs height (fail : VerifierProgram α) n Q := trivial
-
 /-- Monotonicity in the budget and the postcondition. -/
 theorem mono {p : VerifierProgram α} {n m : ℕ} {Q R : α → Prop} (h : Costs height p n Q) (hnm
     : n ≤ m)
@@ -228,8 +226,6 @@ namespace CostLE
 variable {height : ℕ}
 
 theorem ret' (a : α) (n : ℕ) : CostLE height (ret a) n := trivial
-
-theorem fail' (n : ℕ) : CostLE height (fail : VerifierProgram α) n := trivial
 
 theorem read {k : E → VerifierProgram α} {n : ℕ} (h : ∀ x, CostLE height (k x) n) :
     CostLE height (VerifierProgram.read k) (n + 1) :=

@@ -117,12 +117,6 @@ theorem siteAt_rows {n K : ℕ} {r : ℕ → Row} {cs : List ℕ}
   rw [siteAt_toArray]
   exact (h.rows hq hk).symm
 
-theorem siteAt_arms {n K : ℕ} {r : ℕ → Row} {cs : List ℕ}
-    (h : (Site.arms n K r).Ok ((Site.arms n K r).cells cs)) {q k : ℕ} (hq : q < n) (hk : k < K) :
-    siteAt cs.toArray q = cellOf (r q).fn ((r q).val k) := by
-  rw [siteAt_toArray]
-  exact (h.arms hq hk).symm
-
 theorem siteAt_pts {n : ℕ} {f : ℕ → ℕ × ℕ} {cs : List ℕ} (h : (pts n f).Ok ((pts n f).cells cs))
     {k : ℕ} (hk : k < n) : siteAt cs.toArray k = cellOf (f k).1 (f k).2 := by
   have := siteAt_rows (n := n) (K := 1) (r := fun d ↦ ⟨(f d).1, (f d).2, []⟩) h hk (k := 0)

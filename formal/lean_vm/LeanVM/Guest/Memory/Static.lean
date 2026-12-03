@@ -427,7 +427,6 @@ def atomB (α : Bool) (ks : List (V × ℕ)) (ps : List V) (ρ : Env × BEnv) :
   | .hint (.allocDyn _ s) => atomDyn α ps ρ s
   | _ => some (Acc.zero, ρ)
 
-
 mutual
 /-- **A block's bound**: its call sites' bounds (and, counting words, its `HeapBuf`s) summed, the
 certified constants threaded. -/
@@ -501,10 +500,6 @@ theorem Acc.addK_eq' (a b : Acc) : Acc.addK a b = a.add b := by
   simp [Acc.addK, Acc.add, Aff.add, appR_eq]
 
 theorem Acc.addK_eq : Acc.addK = Acc.add := funext fun a => funext (Acc.addK_eq' a)
-
-theorem Option.addAccK_eq (x y : Option Acc) : Option.addAccK x y = Option.addAcc x y := by
-  rcases x with _ | ⟨⟨c, cs⟩, p⟩ <;> rcases y with _ | ⟨⟨c', cs'⟩, p'⟩ <;>
-    simp [Option.addAccK, Option.addAcc, Acc.addK, Acc.add, Aff.add, appR_eq]
 
 theorem Option.maxAccK_eq (x y : Option Acc) : Option.maxAccK x y = Option.maxAcc x y := by
   rcases x with _ | ⟨⟨c, cs⟩, p⟩ <;> rcases y with _ | ⟨⟨c', cs'⟩, p'⟩ <;>

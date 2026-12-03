@@ -40,12 +40,6 @@ theorem writtenC_append {a b : List Ev} {x : K} (h : WrittenC sigOf H rd σ ws0 
     · exact Or.inl (Or.inr ⟨e, he, hw⟩)
     · exact Or.inr ⟨e, he, hw⟩
 
-theorem writtenC_left {a b : List Ev} {x : K} (h : WrittenC sigOf H rd σ ws0 a x) :
-    WrittenC sigOf H rd σ ws0 (a ++ b) x := by
-  rcases h with h | ⟨e, he, hw⟩
-  · exact Or.inl h
-  · exact Or.inr ⟨e, List.mem_append_left _ he, hw⟩
-
 /-- **Atoms that are no stores add nothing to `WrittenC`** on a path whose needs are written before
 them, but those among `fs`. -/
 theorem written_extendC {fs : List Atom} : ∀ {as : List Atom} {pre rest : List Ev},
