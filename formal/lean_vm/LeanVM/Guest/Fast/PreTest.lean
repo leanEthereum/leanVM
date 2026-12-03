@@ -159,10 +159,6 @@ theorem length_squaresFrom : ∀ (n : ℕ) (x : E), (squaresFrom x n).length = n
   | 0, _ => rfl
   | n + 1, x => by rw [squaresFrom, List.length_cons, length_squaresFrom n]
 
-theorem length_powsFrom : ∀ (n : ℕ) (y : K), (powsFrom y n).length = n
-  | 0, _ => rfl
-  | n + 1, y => by rw [powsFrom, List.length_cons, length_powsFrom n]
-
 /-- The products are the powers `y·g^o`. -/
 theorem powsFrom_getD : ∀ (n : ℕ) (y : K) (o : ℕ), o < n →
     (powsFrom y n).getD o 0 = ofK (y * Parameters.g ^ o)

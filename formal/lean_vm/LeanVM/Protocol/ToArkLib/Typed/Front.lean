@@ -241,21 +241,6 @@ def implAfter : (tree : Oracle.TypeTree.{0}) → (oracles : tree.OracleDecoratio
       implAfter (next PUnit.unit) (oracles.2 PUnit.unit) (Access.extend initial oracles.1)
         (Access.extendImpl initial oracles.1 impl path.1) path.2
 
-/-- A query to the oracles available before a tree, asked at the leaf of a path through it:
-routed past each oracle message on the path. -/
-def priorQuery : (tree : Oracle.TypeTree.{0}) → (oracles : tree.OracleDecoration) →
-    (access : PFunctor) → (path : tree.BranchPath) → (q : access.A) →
-    OracleComp (unifSpec + OracleSpec.ofPFunctor (TypeTree.accessAfter tree oracles access path))
-      (access.B q)
-  | .done, _, access, _, q =>
-      (liftM ((unifSpec + OracleSpec.ofPFunctor access).query (.inr q)) :
-        OracleComp (unifSpec + OracleSpec.ofPFunctor access) _)
-  | .public _ next, oracles, access, path, q =>
-      priorQuery (next path.1) (oracles.2 path.1) access path.2 q
-  | .oracle _ next, oracles, access, path, q =>
-      priorQuery (next PUnit.unit) (oracles.2 PUnit.unit) (Access.extend access oracles.1) path.2
-        (.inl q)
-
 /-- **Every outcome of an execution against a front fragment is an honest run**, with an output
 of the fragment's leaf at its path, run against the handler after the path. -/
 theorem runs_of_mem_support_leaf : (tree : Oracle.TypeTree.{0}) → (roles : tree.RoleDecoration) →

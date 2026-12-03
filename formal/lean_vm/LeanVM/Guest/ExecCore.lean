@@ -789,16 +789,6 @@ def linkedWith (idx : Trie Seg) (segs : List Seg) : Bool :=
     | some s' => s'.start == t && s'.env.sub Sym.beq x.env
     | none => false
 
-/-- `linkedWith`, a successor that starts no segment starting one of `ext`, the next windows'. -/
-def linkedExtWith (idx : Trie Seg) (ext : List (ℕ × Trie Sym)) (segs : List Seg) :
-    Bool :=
-  segs.all fun s ↦ s.exits.all fun x ↦ x.succ.all fun t ↦
-    match idx.get t with
-    | some s' => s'.start == t && s'.env.sub Sym.beq x.env
-    | none => match ext.find? (·.1 == t) with
-      | some e => e.2.sub Sym.beq x.env
-      | none => false
-
 /-- The segments are linked: every successor of an exit starts a segment whose entry environment
 the exit's environment holds. -/
 def Result.linked (R : Result) : Bool :=
