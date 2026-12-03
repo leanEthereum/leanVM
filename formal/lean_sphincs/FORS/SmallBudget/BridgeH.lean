@@ -42,7 +42,7 @@ theorem win_implies_badAM (hb : 0 < keptHeight topLayer) (adversary : Adversary)
       knownOf (truncateHash parameterOutput) fixed c = some v ∨ AboveWord (truncateHash parameterOutput) prepared.1 c)
     (table : HiddenGraph.Table) (htable : tableExtending known table = table)
     (outcome : Outcome) (reveals : List Coordinate) (entries : List (HiddenCost.Entry HashInput))
-    (cacheF : QueryCache HashSpec)
+    (cacheF : HiddenOutside.Cache HashInput HashOutput)
     (hstop : some (((some outcome, reveals), entries), cacheF) ∈ support
       (HiddenOutside.stopped (sampleModel parameterOutput highs) table
         (HiddenCost.erase (HiddenCost.trace (richProgram (Internalize.internalize adversary) q
@@ -151,7 +151,7 @@ theorem win_implies_badA (hb : 0 < keptHeight topLayer) (adversary : Adversary) 
       knownOf (truncateHash parameterOutput) fixed c = some v ∨ AboveWord (truncateHash parameterOutput) prepared.1 c)
     (table : HiddenGraph.Table) (htable : tableExtending known table = table)
     (outcome : Outcome) (reveals : List Coordinate) (entries : List (HiddenCost.Entry HashInput))
-    (cacheF : QueryCache HashSpec)
+    (cacheF : HiddenOutside.Cache HashInput HashOutput)
     (hstop : some (((some outcome, reveals), entries), cacheF) ∈ support
       (HiddenOutside.stopped (sampleModel parameterOutput highs) table
         (HiddenCost.erase (HiddenCost.trace (richProgramH (Internalize.internalize adversary) q

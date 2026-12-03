@@ -4257,7 +4257,8 @@ theorem mem_support_option_map {α β : Type} (g : α → β) (program : ProbCom
 
 /-- **Lazy stopped support.** -/
 theorem lazy_support {β : Type} (computation : OracleComp CostSpec β) :
-    ∀ (known : HiddenReveal.Knowledge HiddenGraph.Coordinate) (cache cacheF : QueryCache HashSpec)
+    ∀ (known : HiddenReveal.Knowledge HiddenGraph.Coordinate) (cache : QueryCache HashSpec)
+      (cacheF : HiddenOutside.Cache HashInput HashOutput)
       (value : β × List HiddenGraph.Coordinate) (entries : List (Entry HashInput)),
       some ((value, entries), cacheF) ∈ support
         (HiddenOutside.stopped model table (erase (trace (withReveals computation))) known cache) →
@@ -4435,7 +4436,8 @@ def CachedQueries (cacheF : QueryCache HashSpec) (entries : List (Entry HashInpu
       cacheF bytes ≠ none
 
 theorem lazy_cached {β : Type} (computation : OracleComp CostSpec β) :
-    ∀ (known : HiddenReveal.Knowledge HiddenGraph.Coordinate) (cache cacheF : QueryCache HashSpec)
+    ∀ (known : HiddenReveal.Knowledge HiddenGraph.Coordinate) (cache : QueryCache HashSpec)
+      (cacheF : HiddenOutside.Cache HashInput HashOutput)
       (value : β × List HiddenGraph.Coordinate) (entries : List (Entry HashInput)),
       some ((value, entries), cacheF) ∈ support
         (HiddenOutside.stopped model table (erase (trace (withReveals computation))) known cache) →
@@ -4544,7 +4546,8 @@ set_option linter.constructorNameAsVariable false in
 /-- `lazy_support` for the rich program, its run stated of `richProgram` as the stopped run is. -/
 theorem lazy_support_rich (adversary : Adversary) (q : Nat) (parameter : PublicParameter)
     (data : PublicData) (known : HiddenReveal.Knowledge HiddenGraph.Coordinate)
-    (cache cacheF : QueryCache HashSpec) (value : Option Outcome × List HiddenGraph.Coordinate)
+    (cache : QueryCache HashSpec)
+    (cacheF : HiddenOutside.Cache HashInput HashOutput) (value : Option Outcome × List HiddenGraph.Coordinate)
     (entries : List (Entry HashInput))
     (h : some ((value, entries), cacheF) ∈ support (HiddenOutside.stopped model table
       (erase (trace (richProgram adversary q parameter data))) known cache)) :
@@ -4560,7 +4563,8 @@ set_option linter.constructorNameAsVariable false in
 /-- `lazy_cached` for the rich program. -/
 theorem lazy_cached_rich (adversary : Adversary) (q : Nat) (parameter : PublicParameter)
     (data : PublicData) (known : HiddenReveal.Knowledge HiddenGraph.Coordinate)
-    (cache cacheF : QueryCache HashSpec) (value : Option Outcome × List HiddenGraph.Coordinate)
+    (cache : QueryCache HashSpec)
+    (cacheF : HiddenOutside.Cache HashInput HashOutput) (value : Option Outcome × List HiddenGraph.Coordinate)
     (entries : List (Entry HashInput))
     (h : some ((value, entries), cacheF) ∈ support (HiddenOutside.stopped model table
       (erase (trace (richProgram adversary q parameter data))) known cache)) :

@@ -123,7 +123,7 @@ theorem stopped_some_mem {α : Type} (x : OracleComp SrcSpec α) :
 `y` with the same final cache. -/
 theorem Sim.stopped {α β : Type} {G : α → Prop} {R : α → β → Prop} {x : OracleComp SrcSpec α} {y : OracleComp SrcSpec β}
     (h : Sim G R x y) :
-    ∀ known cache (a : α) (cacheF : QueryCache HashSpec),
+    ∀ known cache (a : α) (cacheF : HiddenOutside.Cache HashInput HashOutput),
       some (a, cacheF) ∈ support (HiddenOutside.stopped model table x known cache) → G a →
       ∃ b, R a b ∧ some (b, cacheF) ∈ support (HiddenOutside.stopped model table y known cache) := by
   induction h with
@@ -336,7 +336,7 @@ theorem win_implies_badM (hb : 0 < keptHeight topLayer) (adversary : Adversary) 
     (table : HiddenGraph.Table)
     (htable : tableExtending (knownOf (truncateHash parameterOutput) fixed) table = table)
     (outcome : Outcome) (reveals : List Coordinate) (entries : List (HiddenCost.Entry HashInput))
-    (cacheF : QueryCache HashSpec)
+    (cacheF : HiddenOutside.Cache HashInput HashOutput)
     (hstop : some (((some outcome, reveals), entries), cacheF) ∈ support
       (HiddenOutside.stopped (sampleModel parameterOutput highs) table
         (HiddenCost.erase (HiddenCost.trace (richProgram (Internalize.internalize adversary) q
@@ -543,7 +543,7 @@ a seed's length. -/
 theorem stopped_richH {A : Type} (model : HiddenRows.Model HashInput HashOutput A Coordinate)
     (table : HiddenGraph.Table) (adversary : Adversary) (q : Nat) (parameter : PublicParameter) (data : PublicData)
     (known : HiddenReveal.Knowledge Coordinate) (cache : QueryCache HashSpec)
-    (value : Outcome) (reveals : List Coordinate) (entries : List (Entry HashInput)) (cacheF : QueryCache HashSpec)
+    (value : Outcome) (reveals : List Coordinate) (entries : List (Entry HashInput)) (cacheF : HiddenOutside.Cache HashInput HashOutput)
     (hstop : some (((some value, reveals), entries), cacheF) ∈ support
       (HiddenOutside.stopped model table (erase (trace (richProgramH adversary q parameter data))) known cache)) :
     ∃ budget entries', seedMarks entries' ≤ q ∧ some (((some value, reveals), entries'), cacheF) ∈ support
@@ -569,7 +569,7 @@ theorem win_implies_bad (hb : 0 < keptHeight topLayer) (adversary : Adversary) (
     (table : HiddenGraph.Table)
     (htable : tableExtending (knownOf (truncateHash parameterOutput) fixed) table = table)
     (outcome : Outcome) (reveals : List Coordinate) (entries : List (HiddenCost.Entry HashInput))
-    (cacheF : QueryCache HashSpec)
+    (cacheF : HiddenOutside.Cache HashInput HashOutput)
     (hstop : some (((some outcome, reveals), entries), cacheF) ∈ support
       (HiddenOutside.stopped (sampleModel parameterOutput highs) table
         (HiddenCost.erase (HiddenCost.trace (richProgramH (Internalize.internalize adversary) q
