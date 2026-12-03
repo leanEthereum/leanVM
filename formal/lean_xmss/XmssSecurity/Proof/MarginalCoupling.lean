@@ -7,6 +7,18 @@ public import ToMathlib.MeasureTheory.Measure.Coupling.Maximal
 
 @[expose] public section
 
+/-!
+# Couplings from equal marginals
+
+Two mass functions whose images under `f` and `g` agree have a coupling supported on
+`f a = g b` (`generalFiberCoupling`, which pairs within each fiber proportionally). Through
+`outputPMF`, a relational triple between oracle computations with finite answers is the same as a
+coupling mass function concentrated on the relation (`relTriple_of_pmf`, `exists_pmf_of_relTriple`).
+Hence equal image distributions give a relational triple (`relTriple_of_evalDist_map_eq_general`,
+`relTriple_of_evalDist_map_eq_with_support_general`), and relational triples compose through a
+middle computation (`relTriple_trans_exists`).
+-/
+
 open OracleComp OracleSpec ENNReal
 open OracleComp.ProgramLogic.Relational
 
@@ -43,7 +55,7 @@ theorem generalFiberMass_ne_zero_of_apply_ne_zero
     generalFiberMass p f (f value) ≠ 0 := by
   unfold generalFiberMass
   intro hzero
-  rw [ENNReal.tsum_eq_zero] at hzero
+  rw [tsum_eq_zero_iff] at hzero
   exact hvalue (by simpa using hzero value)
 
 theorem generalFiberMass_ne_top
@@ -53,7 +65,6 @@ theorem generalFiberMass_ne_top
   rw [generalFiberMass_eq_map_apply]
   exact PMF.coe_le_one (p.map f) value
 
-set_option maxHeartbeats 1600000 in
 theorem generalFiberCouplingWeight_sum_right
     (p : PMF α) (q : PMF β) (f : α → γ) (g : β → γ)
     (hmap : p.map f = q.map g) (left : α) :
@@ -108,7 +119,6 @@ theorem generalFiberCouplingWeight_sum_right
           (generalFiberMass_ne_zero_of_apply_ne_zero p f left hleft)
           (generalFiberMass_ne_top p f (f left)), mul_one]
 
-set_option maxHeartbeats 1600000 in
 theorem generalFiberCouplingWeight_sum_left
     (p : PMF α) (q : PMF β) (f : α → γ) (g : β → γ)
     (hmap : p.map f = q.map g) (right : β) :
@@ -161,7 +171,6 @@ theorem generalFiberCouplingWeight_sum_left
           (generalFiberMass_ne_zero_of_apply_ne_zero q g right hright)
           (generalFiberMass_ne_top q g (g right)), mul_one]
 
-set_option maxHeartbeats 1600000 in
 theorem generalFiberCouplingWeight_sum_eq_one
     (p : PMF α) (q : PMF β) (f : α → γ) (g : β → γ)
     (hmap : p.map f = q.map g) :
@@ -171,7 +180,7 @@ theorem generalFiberCouplingWeight_sum_eq_one
         ∑' left, ∑' right,
           generalFiberCouplingWeight p q f g (left, right) :=
       by
-        rw [← ENNReal.tsum_prod]
+        rw [← tsum_prod]
     _ = ∑' left, p left := by
       simp_rw [generalFiberCouplingWeight_sum_right p q f g hmap]
     _ = 1 := p.tsum_coe
@@ -215,7 +224,7 @@ theorem generalFiberCoupling_isCoupling
         ∑' candidate, ∑' right,
           if left = candidate then
             generalFiberCoupling p q f g hmap (candidate, right) else 0 := by
-          rw [← ENNReal.tsum_prod]
+          rw [← tsum_prod]
       _ = (∑' candidate, ∑' right,
           if left = candidate then
             generalFiberCouplingWeight p q f g (candidate, right) else 0) := by
@@ -253,7 +262,7 @@ theorem generalFiberCoupling_isCoupling
         ∑' left, ∑' candidate,
           if right = candidate then
             generalFiberCoupling p q f g hmap (left, candidate) else 0 := by
-          rw [← ENNReal.tsum_prod]
+          rw [← tsum_prod]
       _ = (∑' left, ∑' candidate,
           if right = candidate then
             generalFiberCouplingWeight p q f g (left, candidate) else 0) := by
@@ -309,7 +318,7 @@ each output's mass is the probability of drawing it. -/
 noncomputable def outputPMF {α ι : Type} {spec : OracleSpec ι}
     [OracleSpec.UniformAnswerMeasure spec] (oa : OracleComp spec α) : PMF α :=
   ⟨fun x => Pr{let y ← oa}[y = x], by
-    exact ENNReal.summable.hasSum_iff.mpr (OracleComp.tsum_prEvent_eq_one oa)⟩
+    exact CompleteLattice.summable.hasSum_iff.mpr (OracleComp.tsum_prEvent_eq_one oa)⟩
 
 variable {ι ι₁ ι₂ : Type} {spec : OracleSpec ι} {spec₁ : OracleSpec ι₁} {spec₂ : OracleSpec ι₂}
   [OracleSpec.UniformAnswerMeasure spec]
@@ -389,7 +398,7 @@ theorem exists_pmf_of_relTriple {oa : OracleComp spec₁ α} {ob : OracleComp sp
   have hsum : ∑' pair, cm.joint {pair} = 1 := by
     rw [tsum_eq_sum (s := F) hw0]
     exact Measure.sum_apply_singleton_eq_one hF
-  let c : PMF (α × β) := ⟨fun pair => cm.joint {pair}, ENNReal.summable.hasSum_iff.mpr hsum⟩
+  let c : PMF (α × β) := ⟨fun pair => cm.joint {pair}, CompleteLattice.summable.hasSum_iff.mpr hsum⟩
   have hc : c.toMeasure = cm.joint := by
     refine Measure.ext_of_compl_eq_zero (F := F) ?_ hF fun pair _ =>
       PMF.toMeasure_apply_singleton c pair (measurableSet_singleton pair)

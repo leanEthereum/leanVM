@@ -51,7 +51,7 @@ pub(super) fn built_rows(
                 with_scratch(n << log_block, |scratch| {
                     build(i, block, live, scratch);
                     for (dst, &p) in dst.chunks_exact_mut(n).zip(live.iter()) {
-                        dst.copy_from_slice(&scratch[p * n..][..n]);
+                        dst.write_copy_of_slice(&scratch[p * n..][..n]);
                     }
                 });
             });
@@ -64,11 +64,16 @@ impl AdditiveNttF64 {
     /// The rows at the sorted `positions` of `codeword`, back to back. A [`Codeword::Nothing`] is recomputed from
     /// its lane-major message `msg`, which no other codeword reads.
     pub(crate) fn rows(&self, codeword: &Codeword, msg: &[F64], positions: &[usize]) -> Vec<F64> {
+        // A table transforms exactly its own domain: a smaller one has other twiddles.
+        assert_eq!(codeword.plan().log_d, self.log_domain_size());
         match *codeword {
             Codeword::Whole(ref words, plan) => gather_rows(words, plan.num_ntts, positions),
             Codeword::BeforeDeep(ref words, plan) => {
                 let sub_len = plan.sub_len();
-                self.finished_rows(&plan, positions, |_, sub| &words[sub * sub_len..][..sub_len])
+                // A kept message is every sub-block: each is a replica of it.
+                self.finished_rows(&plan, positions, |_, sub| {
+                    &words[(sub * sub_len) % words.len()..][..sub_len]
+                })
             }
             Codeword::Nothing(plan, n_lanes) => {
                 let log_sub = plan.log_sub();
@@ -169,15 +174,15 @@ impl<'a> Rebuild<'a> {
         } = self.plan;
         let (rows, log_step) = (1usize << (deep_start - start), self.plan.log_sub());
         let sub_len = self.plan.sub_len();
-        // SAFETY: the groups below write every element, and `built` is read only once they are done.
-        let mut built = unsafe { primitives::uninit_vec(self.n_subs * sub_len) };
+        let mut built = primitives::uninit_vec(self.n_subs * sub_len);
         // A group writes row `r` of every queried sub-block, and the groups cover every residue `r`.
         let out = parallel::SendPtr(built.as_mut_ptr());
         parallel::for_each_chunk((1usize << log_step) / BATCH, |lo, hi| {
             // One octet of lanes of a batch of residues is 64 lanes of one transform.
             let stage_len = rows * BATCH * 8;
             // `built` is far larger than a node's L3 share and is read only after every task: its lines stream.
-            let stream = primitives::stream::Stream::new();
+            // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+            let stream = unsafe { primitives::stream::Stream::new() };
             with_scratch(2 * stage_len, |all| {
                 let (stage, scratch) = all.split_at_mut(stage_len);
                 for t in lo..hi {
@@ -214,6 +219,9 @@ impl<'a> Rebuild<'a> {
                 }
             });
         });
-        built
+        // SAFETY: the dispatch has returned, and its tasks wrote every word: `new` asserts the plan rebuilds from
+        // lanes, so a row is whole octets and the `2^log_step` rows whole batches, the tasks cover every batch, and the
+        // cosets' runs every queried sub-block.
+        unsafe { primitives::assume_init_vec(built) }
     }
 }

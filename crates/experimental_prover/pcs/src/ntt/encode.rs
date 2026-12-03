@@ -37,6 +37,7 @@ pub(crate) enum Codeword {
     /// All of it.
     Whole(Vec<F64>, Plan),
     /// The buffer as the gathered passes left it: the deep layers run again on each row read.
+    /// After a deep-only encode of a separate message, just the message: every sub-block is a replica of it.
     BeforeDeep(Vec<F64>, Plan),
     /// No buffer: each row is recomputed from the message of this many lane-major lanes.
     Nothing(Plan, usize),
@@ -107,7 +108,7 @@ impl AdditiveNttF64 {
             primitives::filled_vec((held * msg_rows) * num_ntts, |data| {
                 for first in (0..1usize << log_inv_rate).step_by(held).rev() {
                     let src = Source::Lanes(Lanes { words: msg, n_lanes });
-                    let mut win = Window::new(data, num_ntts, first * msg_rows);
+                    let mut win = Window::uninit(data, num_ntts, first * msg_rows);
                     done = Some(self.transform(&mut win, log_inv_rate, src, Some(on_rows), defer_deep));
                 }
             })
@@ -124,6 +125,8 @@ impl AdditiveNttF64 {
     /// - The codeword equals the in-place encode's, and every word is written before it is read.
     /// - With `defer_deep`, the deep pass is not written back: each deep sub-block is finished in scratch
     ///   and handed to `on_rows` from there, and the codeword is kept [`Codeword::BeforeDeep`].
+    /// - When every layer is deep, the state before them is the message's replicas: only the message is kept,
+    ///   and no buffer is written.
     pub(crate) fn encode_interleaved_with(
         &self,
         msg: &[F64],
@@ -132,11 +135,17 @@ impl AdditiveNttF64 {
         defer_deep: bool,
         on_rows: &RowSink<'_>,
     ) -> Codeword {
+        let log_d = log2_strict_usize(msg.len() / num_ntts) + log_inv_rate;
+        let plan = Plan::new(log_d, num_ntts, log_inv_rate);
+        if defer_deep && plan.deep_start == plan.start && plan.fuses_rows() {
+            DeepPass::new(&plan, Some(on_rows), true).with_message(self, None, msg);
+            return Codeword::BeforeDeep(msg.to_vec(), plan);
+        }
         let mut done = None;
         // SAFETY: the fill writes every element before it reads any.
         let data = unsafe {
             primitives::filled_vec(msg.len() << log_inv_rate, |data| {
-                let mut win = Window::new(data, num_ntts, 0);
+                let mut win = Window::uninit(data, num_ntts, 0);
                 done = Some(self.transform(&mut win, log_inv_rate, Source::Rows(msg), Some(on_rows), defer_deep));
             })
         };
@@ -196,7 +205,8 @@ impl AdditiveNttF64 {
     ) -> (Plan, bool) {
         // The buffer is 2^log_d rows of `num_ntts` words, or the layer-`start` blocks of a lane-major message.
         let (num_ntts, log_d) = (win.num_ntts(), src.log_d(win, start));
-        assert!(log_d <= self.log_domain_size());
+        // A table transforms exactly its own domain: a smaller one has other twiddles.
+        assert_eq!(log_d, self.log_domain_size());
         assert!(start <= log_d);
 
         // The plan reads the original message, before a lane-major one is transposed.
@@ -242,7 +252,9 @@ impl AdditiveNttF64 {
     /// Hand every row of the buffer to the sink, in parallel blocks of four a worker.
     fn hand_over(win: &mut Window, plan: &Plan, sink: &RowSink<'_>) {
         let (log_rows, first) = (plan.log_handover_rows(), win.first_row());
-        parallel::chunks_mut(win.words_mut(), plan.num_ntts << log_rows, |i, rows| {
+        // SAFETY: the transform's passes have written every word by the hand-over.
+        let words = unsafe { win.words_mut() };
+        parallel::chunks_mut(words, plan.num_ntts << log_rows, |i, rows| {
             sink(first + (i << log_rows), rows)
         });
     }

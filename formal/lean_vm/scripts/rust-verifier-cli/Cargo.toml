@@ -6,11 +6,6 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
-# Its own workspace, not a member of leanVM's, whose members still inherit that one's settings.
-[workspace]
 
 [dependencies]
 verifier = { path = "../../../../crates/verifier" }
-
-[profile.release]
-codegen-units = 1

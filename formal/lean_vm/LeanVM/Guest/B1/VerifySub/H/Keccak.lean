@@ -80,7 +80,7 @@ theorem vsEvTab_lanes : ∀ i < 25, Tables.vsEvTab (101 + i) = 5 := by decide +k
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 theorem τ_eq : S.τ = Tables.vtHt S.rowsN 5 := by
   show S.layout.tableLogHeights.getD opKeccak 0 = _

@@ -1,22 +1,20 @@
 module
 
-public import FORS.CoverBound.HTermOption
-public import FORS.CoverBound.ClassLaw
-public import FORS.CoverBound.IntTables
+public import FORS.SmallBudget.Contact.RevealRate
 
 @[expose] public section
 
 /-! **The option of the split by big indices.** An option fixes the cap `c1`, the Chernoff parameters
 `θ_0, …, θ_m`, the threshold `cthr`, the number `nb` of views above which an index is big (with
 `c2 = κ (nb / A)^k ≥ y` at the other indices, `c2 ≤ c1`), the counts `nx` of views where the per-index
-tables read the class law (`CoverBound/ClassLaw.lean`) with overflow `T`, and the bound `B`. The tables
+tables read the class law (`Contact/RevealRate.lean`) with overflow `T`, and the bound `B`. The tables
 `ḡ ≥ E[(y - c1)^+ | n]`, `ā_j ≥ E[[n > nb] e^{θ_j min(y, c1)} | n]` and
 `h̄_j - 1 ≥ E[e^{θ_j min(y, cap_j)} | n] - 1` (`cap_j = c2` for `j < m`, `c1` for `j = m`) are the best of
 the support bound `y ≤ κ (n / A)^k`, the class law on `nx` and the moment tables elsewhere; they are
 computed in integers (numerators over powers of two, exponentials by `expUpN`), made convex, and
 averaged against the Poisson table. The bound is
 `B ≥ L E[ḡ] + Σ_j C(L, j) E[ā_j]^j E[h̄_j]^L e^{-θ_j cthr} / (e θ_j)` (`hTermO_le_optJ`). With `m = 0` and
-no class law it is the option of `CoverBound/HTermOption.lean` with the support bound added. -/
+no class law it is the option of `Contact/RevealRate.lean` with the support bound added. -/
 
 open ENNReal NNReal
 
@@ -25,8 +23,6 @@ namespace FORS.Security.H0
 variable [Params]
 
 open Concrete ForsPrice FORS.Base.H0 FORS.Base.Domination H0Avg
-
-set_option linter.unusedSectionVars false
 
 /-! ### The exponential in integers -/
 
@@ -130,10 +126,6 @@ theorem exp_le_expQN (u : ℚ) (s P : ℕ) (hu : 0 ≤ u) (hus : u < 2 ^ s) :
   rw [h2]
   push_cast
   rfl
-
-theorem one_le_expUpN_div (un ud s P : ℕ) (hd : 0 < ud) (hus : un < 2 ^ s * ud) :
-    (1 : ℝ) ≤ (expUpN un ud s P : ℝ) / 2 ^ P :=
-  le_trans (Real.one_le_exp (by positivity)) (exp_le_expUpN un ud s P hd hus)
 
 /-- `expUpN` reads `un / ud` only. -/
 theorem expUpN_congr {un ud un' ud' : ℕ} (s P : ℕ) (hd : 0 < ud) (hd' : 0 < ud') (h : un * ud' = un' * ud) :
@@ -1032,29 +1024,10 @@ theorem hTermO_le_optJ {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
   simp only [checkOptJ, Bool.and_eq_true, decide_eq_true_eq] at ho
   obtain ⟨hok, hB⟩ := ho
   obtain ⟨hc1, hlen, hθs, hcthr, hnb, hc2n, hT, hnx, h1, h150, hg0, hah0, hEg0, hEah0⟩ := okJ_parts hok
-  have hlw : lam * w ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (mul_le_one' hlam hw)
   have hcard : Fintype.card (Fin (2 ^ subtreeHeight)) = 2 ^ b := by rw [Fintype.card_fin, hb]
-  set α : ℝ≥0 := ((2 : ℝ≥0) ^ b)⁻¹ with hαdef
-  set γ : ℝ≥0 := (lam * w).toNNReal / (2 : ℝ≥0) ^ b with hγdef
-  set μ : ℝ≥0 := ⟨(t.mu : ℝ), by exact_mod_cast t.mu_nonneg⟩ with hμdef
-  have h2b0 : ((2 : ℝ≥0) ^ b) ≠ 0 := pow_ne_zero _ two_ne_zero
   have hL : (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) = (2 : ℝ≥0∞) ^ b := by rw [hcard]; push_cast; rfl
-  have hα : (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) * α = 1 := by
-    rw [hL, hαdef, ENNReal.coe_inv h2b0]
-    push_cast
-    exact ENNReal.mul_inv_cancel (pow_ne_zero _ two_ne_zero) (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)
-  have hγ : (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) * γ = lam * w := by
-    rw [hL, hγdef, ENNReal.coe_div h2b0, ENNReal.coe_toNNReal hlw]
-    push_cast
-    exact ENNReal.mul_div_cancel (pow_ne_zero _ two_ne_zero) (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)
-  have hμ : (N : ℝ≥0) * α + (q : ℝ≥0) * γ ≤ μ := by
-    rw [← NNReal.coe_le_coe]
-    push_cast
-    rw [hμdef, hγdef, hαdef]
-    push_cast
-    calc (N : ℝ) * ((2 : ℝ) ^ b)⁻¹ + (q : ℝ) * ((lam * w).toReal / 2 ^ b)
-        = (N : ℝ) / 2 ^ b + (q : ℝ) * (lam * w).toReal / 2 ^ b := by ring
-      _ ≤ _ := hrate
+  set μ : ℝ≥0 := ⟨(t.mu : ℝ), by exact_mod_cast t.mu_nonneg⟩ with hμdef
+  obtain ⟨α, γ, hα, hγ, hμ⟩ := rate_scalars hb hw hlam μ hrate
   -- the scalars
   have hc2 : ((c2Q H k a o.nb : ℚ) : ℝ) ≤ (o.c1 : ℝ) := by
     have := nat_div_le_of hc1 hc2n
@@ -1236,7 +1209,7 @@ theorem optF_B_nonneg {H b k a : ℕ} {t : PoisT} {o : OptF} (ho : checkOptF H b
   refine le_trans ?_ hB
   positivity
 
-/-- An option of either kind: the option of one Chernoff factor (`OptF`, `CoverBound/HTermOption.lean`)
+/-- An option of either kind: the option of one Chernoff factor (`OptF`, `Contact/RevealRate.lean`)
 or of the split by big indices (`OptJ`). -/
 inductive Opt where
   | F (o : OptF)

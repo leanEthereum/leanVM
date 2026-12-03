@@ -12,7 +12,6 @@ pub mod ring_switch;
 pub mod stack_open;
 pub(crate) mod tensor_algebra;
 pub mod whir;
-pub mod whir_config;
 mod whir_induce;
 mod whir_lanes;
 mod whir_ntt_ext;

@@ -1,17 +1,15 @@
 //! `kernel-field`: every public product, square, power and inverse of `K` and `E`, scalar and batched, against the
 //! schoolbook reference and the verifier's field.
 
-use super::reference as r;
 use super::edge_k_exp;
+use super::reference as r;
 use super::{bulk_e, bulk_k, check, edge_e, edge_k};
 use crate::{Ctx, Outcome, Source};
 use exp_primitives::field::{
     self, F64, F64x8, F128, F128Unreduced, F128x8, Prod8, Weights8, dot_base, fold_lones8_ext, fold_pairs8_ext, g_pow,
-    g_powers, gf2_64, msg_lone8_ext, msg_terms8_ext, mul_base_splat8, mul_unreduced4, mul2, mul4,
-    powers, xor_into8,
+    g_powers, gf2_64, msg_lone8_ext, msg_terms8_ext, mul_base_splat8, mul_unreduced4, mul2, mul4, powers, xor_into8,
 };
 use verifier::{E, K};
-
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     match src.below(8) {
@@ -151,7 +149,11 @@ fn extension(src: &mut Source, ctx: &Ctx) -> Outcome {
         "F128 mul_base_unreduced coefficients",
         "{a:?} * {k:?}"
     );
-    check!(a * F128::new(k.0, 0) == base, "F128 mul by an embedded K", "{a:?} * {k:?}");
+    check!(
+        a * F128::new(k.0, 0) == base,
+        "F128 mul by an embedded K",
+        "{a:?} * {k:?}"
+    );
     check!(a.square() == r::mul_e(a, a), "F128 square", "{a:?}");
     check!(
         a.frobenius() == r::pow_e(a, 1 << 64),
@@ -168,11 +170,7 @@ fn extension(src: &mut Source, ctx: &Ctx) -> Outcome {
         "F128 limbs",
         "{a:?}"
     );
-    check!(
-        a.as_base() == (a.c1 == 0).then_some(F64(a.c0)),
-        "F128 as_base",
-        "{a:?}"
-    );
+    check!(a.as_base() == (a.c1 == 0).then_some(F64(a.c0)), "F128 as_base", "{a:?}");
     check!(a.is_zero() == (a == F128::ZERO), "F128 is_zero", "{a:?}");
     let n = src.below(9);
     let xs = bulk_e(src, n);
@@ -539,12 +537,6 @@ fn verifier_field(src: &mut Source, ctx: &Ctx) -> Outcome {
     check!((K(a.c0) + K(k.0)).0 == a.c0 ^ k.0, "verifier K add", "");
     check!(K(k.0).square().0 == r::mul_k(k.0, k.0), "verifier K square", "{k:?}");
     check!(K(k.0).to_bytes() == k.0.to_le_bytes(), "verifier K to_bytes", "{k:?}");
-    let mask = src.edgy_u64();
-    check!(
-        lift(va.masked(mask)) == F128::new(a.c0 & mask, a.c1 & mask),
-        "verifier E masked",
-        "{a:?} & {mask:#x}"
-    );
     let n = src.below(6);
     let xs = bulk_e(src, n);
     let vs: Vec<E> = xs.iter().map(|x| E::new(x.c0, x.c1)).collect();

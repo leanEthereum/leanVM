@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.Keccak.Linear
+import LeanVM.Protocol.Keccak.Linear
 public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
+import LeanVM.ToMathlib.Finset
+public import LeanVM.Protocol.Verifier.EqKernel
 
 /-!
 # Multilinear sums
@@ -19,7 +21,7 @@ The verifier's points are lists, the first coordinate the lowest bit of an index
 * `eqAt pt w = Π_k eq(pt_k, bit k of w)`, defined coordinate by coordinate from the first;
   `eqKernel_getD`: the verifier's `eqKernel pt` lists `eqAt pt w` for `w < 2^|pt|`;
   `sum_eqAt`: the weights sum to one; `eqAt_append`: a point split in two;
-* `bitsE z m`: the hypercube point of index `z`, `eqAt_bitsE`: equality weights at a cube point
+* `bitsE z m`: the hypercube point of index `z`, `eqAt_bitsE_lt`: equality weights at a cube point
   are an indicator;
 * `multilinearEval_eq`, `dot_eqKernel`: the verifier's evaluation and inner product as sums;
 * `polyLE_eqAt`: `eqAt` is affine in each coordinate, so a sum of products of `k` multilinear
@@ -58,19 +60,10 @@ theorem eqAt_append : ∀ (a b : List E) (w : ℕ), eqAt (a ++ b) w = eqAt a w *
     rw [List.cons_append, eqAt_cons, eqAt_cons, eqAt_append a b, List.length_cons, pow_succ,
       Nat.div_div_eq_div_mul, mul_comm (2 ^ a.length) 2, mul_assoc]
 
-/-- Sums over `2N` indices pair them. -/
-theorem sum_range_two_mul (N : ℕ) (F : ℕ → E) :
-    ∑ w ∈ range (2 * N), F w = ∑ w ∈ range N, (F (2 * w) + F (2 * w + 1)) := by
-  induction N with
-  | zero => simp
-  | succ N ih =>
-    rw [show 2 * (N + 1) = 2 * N + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ, ih,
-      Finset.sum_range_succ, add_assoc]
-
 /-- Sums over the cube of `m + 1` coordinates split on the first. -/
 theorem sum_cube_succ (m : ℕ) (F : ℕ → E) :
     ∑ w ∈ range (2 ^ (m + 1)), F w = ∑ w ∈ range (2 ^ m), (F (2 * w) + F (2 * w + 1)) := by
-  rw [pow_succ, mul_comm, sum_range_two_mul]
+  rw [pow_succ, mul_comm, Finset.sum_range_two_mul]
 
 /-- The equality weights sum to one. -/
 theorem sum_eqAt : ∀ pt : List E, ∑ w ∈ range (2 ^ pt.length), eqAt pt w = 1
@@ -86,20 +79,6 @@ theorem sum_eqAt : ∀ pt : List E, ∑ w ∈ range (2 ^ pt.length), eqAt pt w =
     rw [← add_mul, add_assoc, CharTwo.add_self_eq_zero, add_zero, one_mul]
 
 /-! ## `eq_kernel` -/
-
-theorem eqKernel_append (pt : List E) (r : E) :
-    eqKernel (pt ++ [r]) = (eqKernel pt).map (· * (1 + r)) ++ (eqKernel pt).map (· * r) := by
-  unfold eqKernel
-  rw [List.foldl_concat]
-
-theorem eqKernel_length : ∀ pt : List E, (eqKernel pt).length = 2 ^ pt.length := by
-  intro pt
-  induction pt using List.reverseRecOn with
-  | nil => rfl
-  | append_singleton pt r ih =>
-    rw [eqKernel_append, List.length_append, List.length_map, List.length_map, ih,
-      List.length_append, List.length_singleton, pow_succ]
-    ring
 
 theorem getD_map_mul (l : List E) (c : E) (w : ℕ) :
     (l.map (· * c)).getD w 0 = l.getD w 0 * c := by
@@ -120,7 +99,7 @@ theorem eqKernel_getD : ∀ (pt : List E) (w : ℕ),
     intro w
     have hlen := eqKernel_length pt
     have hp : 2 ^ (pt.length + 1) = 2 ^ pt.length + 2 ^ pt.length := by rw [pow_succ]; ring
-    rw [eqKernel_append, List.length_append, List.length_singleton, eqAt_append]
+    rw [eqKernel_snoc, List.length_append, List.length_singleton, eqAt_append]
     by_cases hw : w < 2 ^ pt.length
     · rw [List.getD_append _ _ _ _ (by simpa [hlen] using hw), getD_map_mul, ih,
         ite_eq_left hw, ite_eq_left (by omega), Nat.div_eq_of_lt hw]

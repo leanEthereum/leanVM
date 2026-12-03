@@ -576,7 +576,9 @@ fn fingerprint(filter: &str, rates: &[usize]) -> Vec<String> {
         .into_iter()
         .filter(|s| !s.slow && s.name.contains(filter))
     {
-        let Ok((program, witness)) = spec.compile() else { continue };
+        let Ok((program, witness)) = spec.compile() else {
+            continue;
+        };
         let (Ok(exec), public_input) = fuzz::programs::execute2(&program, &witness, spec.public_input) else {
             continue;
         };

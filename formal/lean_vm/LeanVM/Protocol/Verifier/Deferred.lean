@@ -10,9 +10,14 @@ module
 
 public import LeanVM.Facts.Verifier
 public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Protocol.Compile.Prog
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.WithHashBridge
+import LeanVM.Protocol.Compile.Prog
+import LeanVM.Protocol.WithHash
+import LeanVM.Protocol.WithHashBridge
+public import CompPoly.Univariate.Basic
+public import VCVio.OracleComp.Constructions.SampleableType.Measure
+public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
+public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
+public import VCVio.OracleComp.QueryTracking.WriterCost
 
 /-!
 # The deferring verifier, its claims true
@@ -133,7 +138,7 @@ end VerifierProgram
 
 section Run
 
-variable (H : Bytes → Id Digest) (F : KeccakState → Id KeccakState)
+variable (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState)
 
 /-- A refining program's successful run is the refined program's. -/
 theorem run_of_le {α : Type} {p q : VerifierProgram α} (hpq : VerifierProgram.Le p q) :
@@ -203,6 +208,15 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.
 
 @[expose] public section
 
+/-- A lifted option that may return `a` is `some a`. -/
+theorem returns_liftOption {α : Type} {o : Option α} {a : α} (h : VerifierProgram.Returns
+    (liftOption o) a) :
+    o = some a := by
+  unfold liftOption at h
+  split at h
+  · cases h
+  · rw [VerifierProgram.returns_ret h]
+
 /-- **`ev` refines `ev'` on the bytecode `bytecode`**: at every point and value, `ev`'s check
 passes only where `ev'`'s does. -/
 def Evaluations.Le (bytecode : List K) (ev ev' : List K → List E → E → VerifierProgram Unit) :
@@ -217,7 +231,7 @@ theorem claimed_le_computed {bytecode : List K} {c : BytecodeClaim} (hc : c.Hold
   split
   · next h =>
     obtain ⟨rfl, rfl⟩ := h
-    simp only [show multilinearEval (bytecode.map ofK) c.bytecodePoint = c.bytecodeValue from hc,
+    simp only [show multilinearEval (bytecode.map ofK) c.bytecodePoint = c.bytecodeValue from hc.2,
       ↓reduceIte]
     exact .ret _
   · exact .fail _
@@ -233,7 +247,7 @@ theorem readSizes_bytecode {bytecode : List K} {x : Layout × ℕ}
   · next o ho =>
     rw [VerifierProgram.returns_ret h]
     have hb := (sizesOf_spec ho).layout
-    unfold buildLayout at hb
+    unfold buildLayout minLogMem maxLogMem at hb
     split at hb
     · simp at hb
     · split at hb
@@ -254,7 +268,7 @@ theorem verifyBusBalance_le {ev ev' : List K → List E → E → VerifierProgra
 
 /-- **The verifier's run refines with its evaluations.** -/
 theorem verifyExecution_le {ev ev' : List K → List E → E → VerifierProgram Unit} {bytecode : List K}
-    (hev : Evaluations.Le bytecode ev ev') (publicInput : Digest) :
+    (hev : Evaluations.Le bytecode ev ev') (publicInput : Digest256) :
     VerifierProgram.Le (verifyExecutionClaims ev bytecode publicInput) (verifyExecutionClaims ev' bytecode publicInput) := by
   unfold verifyExecutionClaims
   refine (VerifierProgram.Le.refl _).bind_of fun x hx ↦ ?_
@@ -266,7 +280,7 @@ theorem verifyExecution_le {ev ev' : List K → List E → E → VerifierProgram
 /-- **The deferring verifier, its claims true, is the deployed verifier**: a proof the deferring
 verifier accepts under the deployed IV, with a true claim of the bytecode,
 the deployed verifier accepts. -/
-theorem verify_of_verifyDeferred {bytecode : List K} {publicInput : Digest} {c : BytecodeClaim}
+theorem verify_of_verifyDeferred {bytecode : List K} {publicInput : Digest256} {c : BytecodeClaim}
     {π : Proof} (hc : c.Holds bytecode)
     (h : verifyDeferred bytecode (fiatShamirIv bytecode) publicInput c π = true) :
     verify bytecode publicInput π = true := by

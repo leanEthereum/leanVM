@@ -1,17 +1,19 @@
 /-
   LeanVM.Guest.B2C.RunsFit
 
-  The deployed certificates' frame runs fit their frames (`Lift.RunsFit fs cert`) and meet only at
-  common values (`Lift.RunsApart cert`), from the sharing check's lists (`FnStatic`).
+  The deployed certificates' frame runs fit their frames (`Lift.RunsFit fs cert`), from the sharing check's lists (`FnStatic`).
 -/
 
 module
 
 public import LeanVM.Guest.B2C.Cells
 public import LeanVM.Guest.B2C.Static
-public import LeanVM.Guest.B2C.Shared
-public import LeanVM.Guest.SoundFacts
-public import LeanVM.Guest.Lift.OqFits
+public import LeanVM.Guest.B2C.ShareOk
+public import LeanVM.Guest.B2C.CplAll
+public import LeanVM.Guest.B2C.CplPath
+public import LeanVM.Guest.SoundBase
+public import LeanVM.Guest.Memory.LiftPure
+public import LeanVM.Guest.B1.Opening.QueriesPlacedD2
 
 /-!
 # The deployed frame runs
@@ -19,7 +21,7 @@ public import LeanVM.Guest.Lift.OqFits
 The sharing check confirms, once per function, that every value of a frame run is listed with
 its cell, the run's cells consecutive (`FnStatic.run`), every listed cell in the frame
 (`FnStatic.runsIn`) and one value per cell (`FnStatic.runsFun`). So a run fits its frame
-(`runsFit`), and two runs meeting at a cell hold one value there (`runsApart`).
+(`runsFit`).
 -/
 
 namespace LeanVM.Guest.B2C
@@ -29,18 +31,19 @@ open LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section
 
-/-- **The sharing check's facts of function `f`'s index.** -/
-theorem fnStatic_of {f : String} {j : ℕ} (hj : idxOf f = some j) : FnStatic j := by
-  obtain ⟨i, rfl, -, -, -, -, -, -, h1, h2⟩ := fn_of_idx hj
-  exact fnStatic (Shared.all _ h1 h2) (End.winOk_of h1 h2)
+/-- **Function `j`'s sharing facts**: the verified emitter's (`Emit.shareOk_all`). -/
+theorem shareOk_of {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : ShareOk j := Emit.shareOk_all j h1 h2
 
-theorem idx_of_find {f : String} {fn : Fn} (h : coreProgram.find? f = some fn) :
+/-- **The sharing check's facts of function `f`'s index.** -/
+theorem fnStatic_of {f : FnId} {j : ℕ} (hj : idxOf f = some j) : FnStatic j := by
+  obtain ⟨i, rfl, -, -, -, -, -, -, h1, h2⟩ := fn_of_idx hj
+  exact fnStatic (shareOk_of h1 h2)
+
+theorem idx_of_find {f : FnId} {fn : Fn} (h : coreProgram.find? f = some fn) :
     ∃ j, idxOf f = some j ∧ coreOf j = fn ∧ fs f = fsN j ∧ ∀ v, cert f v = cellJ j v := by
   cases hj : idxOf f with
   | none =>
-    have : coreProgram.indexOf? f = none := by
-      unfold idxOf at hj; exact Option.map_eq_none_iff.mp hj
-    rw [find?_none this] at h
+    rw [find?_none hj] at h
     cases h
   | some j =>
     obtain ⟨i, rfl, hi, hn, hf, hc, hfs, hcert, -⟩ := fn_of_idx hj
@@ -77,19 +80,6 @@ theorem runsFit : Lift.RunsFit fs cert := by
   simp only at hin
   rw [hfs, hcert]
   omega
-
-/-- **Two deployed frame runs of a body meet only at a common value.** -/
-theorem runsApart : Lift.RunsApart cert := by
-  intro f fn hf p r rs p' r' rs' hm hm' k hk k' hk' he
-  obtain ⟨j, hj, hc, -, hcert⟩ := idx_of_find hf
-  have FS := fnStatic_of hj
-  rw [← hc, blockAtoms_eq] at hm hm'
-  obtain ⟨hv, -, hrun⟩ := FS.run p r rs hm k hk
-  obtain ⟨hv', -, hrun'⟩ := FS.run p' r' rs' hm' k' hk'
-  rw [hcert, hcert] at he
-  have hidx := FS.runsFun _ hrun _ hrun' he
-  simp only at hidx
-  rw [hv, hv', hidx]
 
 end
 end LeanVM.Guest.B2C

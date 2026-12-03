@@ -1,20 +1,21 @@
 /-
   LeanVM.Guest.B1.Whir.Vanish
 
-  The vanishing tables `LIG_VANISH_VALS`, `LIG_VANISH_INVS` are the subspace roots and their
+  The vanishing tables `VANISH_BY_COLS`, `VANISH_INVS_BY_COLS` are the subspace roots and their
   inverses, at every level of every candidate.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Whir.VanishCert
+import LeanVM.ToMathlib.List
 
 /-!
 # The vanishing tables
 
 A level of message log `μ` reads `μ + 1` entries of each table from its offset `vanish`
-(`open_stacked`, `residual_query`, `opening_query`): `LIG_VANISH_VALS[vanish + i]` is root `i` of
-`subspaceRoots μ` (the normalizers `W_i(β_i)`, `whir.rs`) and `LIG_VANISH_INVS` its
+(`open_stacked`, `residual_query`, `opening_query`): `VANISH_BY_COLS[vanish + i]` is root `i` of
+`subspaceRoots μ` (the normalizers `W_i(β_i)`, `whir.rs`) and `VANISH_INVS_BY_COLS` its
 inverse.
 
 * `subspaceRoots_cert`: `subspaceRoots μ` is `1` then the first `μ` certified roots
@@ -79,13 +80,9 @@ theorem lig_run (a : List (ℕ × ℕ)) {vo n : ℕ} (h : vo + n ≤ a.length) :
       ((a.drop vo).take n).map (fun e ↦ K.ofBits e.1) := by
   apply List.ext_getElem (by simp; omega)
   intro t h1 h2
-  simp only [List.getElem_map, List.getElem_range, List.getElem_take, List.getElem_drop, lig,
+  simp only [List.getElem_map, List.getElem_range, List.getElem_take, List.getElem_drop, lig_eq,
     List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show vo + t < a.length by simp at h1; omega),
     Option.getD_some]
-
-theorem getD_range_map {f : ℕ → K} {n t : ℕ} (h : t < n) :
-    ((List.range n).map f).getD t 0 = f t := by
-  simp [List.getD_eq_getElem?_getD, h]
 
 theorem getD_take_lt {l : List K} {n t : ℕ} (h : t < n) : (l.take n).getD t 0 = l.getD t 0 := by
   simp [List.getD_eq_getElem?_getD, h]
@@ -98,7 +95,7 @@ theorem vanish_val {vo μ : ℕ} (h : vanishOk vo (μ + 1) = true) :
   obtain ⟨⟨⟨⟨hn, hv⟩, -⟩, h1⟩, -⟩ := h
   rw [← lig_run _ hv] at h1
   have e1 := congrArg (fun l ↦ List.getD l t 0) h1
-  simp only [getD_range_map (show t < μ + 1 by omega), getD_take_lt (show t < μ + 1 by omega)] at e1
+  simp only [List.getD_map_range _ (show t < μ + 1 by omega), getD_take_lt (show t < μ + 1 by omega)] at e1
   rw [vanishVal, e1, subspaceRoots_cert (by omega), getD_take_lt (by omega)]
 
 /-- **The inverses are the roots' inverses.** -/
@@ -109,7 +106,7 @@ theorem vanish_inv {vo μ : ℕ} (h : vanishOk vo (μ + 1) = true) :
   obtain ⟨⟨⟨⟨hn, -⟩, hi⟩, -⟩, h2⟩ := h
   rw [← lig_run _ hi] at h2
   have e2 := congrArg (fun l ↦ List.getD l t 0) h2
-  simp only [getD_range_map (show t < μ + 1 by omega), getD_take_lt (show t < μ + 1 by omega)] at e2
+  simp only [List.getD_map_range _ (show t < μ + 1 by omega), getD_take_lt (show t < μ + 1 by omega)] at e2
   rw [vanishInv, e2, subspaceRoots_cert (by omega), getD_take_lt (by omega)]
   rcases t with _ | s
   · simp

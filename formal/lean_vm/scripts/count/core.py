@@ -67,6 +67,8 @@ def tolist(e, defs):
     if e[0] == 'id':
         if e[1] == '[]': return []
         return tolist(defs[e[1]], defs)
+    if e[0] == 'app' and e[1] == ('id', 'Core.flatR') and len(e[2]) == 1:
+        return [x for c in tolist(e[2][0], defs) for x in tolist(c, defs)]
     raise ValueError('not a list: %r' % (e,))
 
 
@@ -92,7 +94,7 @@ def stmt(e, defs):
         if at[0] == 'id': return ('atom', at[1][1:], None)
         k = at[1][1]
         if k == '.const': return ('atom', 'const', (val(at[2][0]), word(at[2][1])))
-        if k in ('.add', '.mul'): return ('atom', k[1:], tuple(val(x) for x in at[2]))
+        if k in ('.add', '.mul', '.copy'): return ('atom', k[1:], tuple(val(x) for x in at[2]))
         if k == '.hint':
             hh = at[2][0]
             kind = hh[1][1][1:] if hh[0] == 'app' else hh[1][1:]
@@ -102,9 +104,9 @@ def stmt(e, defs):
         return ('atom', k[1:], None)
     if h == '.ite': return ('ite', val(a[0]), block(a[1], defs), block(a[2], defs))
     if h == '.match_': return ('match', val(a[0]), [block(x, defs) for x in tolist(a[1], defs)])
-    if h == '.call': return ('call', a[0][1], vals(a[1], defs), vals(a[2], defs))
-    if h == '.callIf': return ('callIf', val(a[0]), a[1][1], vals(a[2], defs))
-    if h == '.dispatch': return ('dispatch', val(a[0]), [x[1] for x in tolist(a[1], defs)], vals(a[2], defs), vals(a[3], defs))
+    if h == '.call': return ('call', NAMES[a[0][1]], vals(a[1], defs), vals(a[2], defs))
+    if h == '.callIf': return ('callIf', val(a[0]), NAMES[a[1][1]], vals(a[2], defs))
+    if h == '.dispatch': return ('dispatch', val(a[0]), [NAMES[x[1]] for x in tolist(a[1], defs)], vals(a[2], defs), vals(a[3], defs))
     if h == '.ret': return ('ret', vals(a[0], defs))
     raise ValueError(h)
 
@@ -118,7 +120,13 @@ def _texts(D):
     return coredata.legacy_texts(D)
 
 
+# the compiler's name of each function by its index (`Core.FnId`, from `1`), set by `_load`
+NAMES = [None]
+
+
 def _load(D):
+    NAMES[1:] = re.findall(r'abbrev «[^»]+» : String := "([^"]*)"',
+                           open(os.path.join(D, 'NameStrings.lean'), encoding='utf-8').read())
     raw = {}; hdr = {}; cur = None; name = None; hcur = None
     for text in _texts(D):
         for line in text.split('\n'):
@@ -140,7 +148,7 @@ def _load(D):
     for i, d in raw.items():
         defs = {k: P(tokenize(' '.join(v))).expr() for k, v in d.items()}
         h = ' '.join(hdr[i])
-        nm = re.search(r'name := "([^"]*)"', h).group(1)
+        nm = NAMES[int(re.search(r'id := (\d+)', h).group(1))]
         ps = [int(x) for x in re.findall(r'\.n (\d+)', re.search(r'params := (.*?) +body :=', h).group(1))]
         fns[i] = dict(name=nm, params=ps, body=block(defs['body'], defs))
     assert sorted(fns) == list(range(len(fns))), 'core indices not contiguous'
@@ -152,6 +160,7 @@ def load(D, cache=None):
     if cache is None:
         return _load(D)
     h = hashlib.sha256()
+    h.update(b'copy operands')
     for t in _texts(D): h.update(t.encode('utf-8'))
     p = os.path.join(cache, 'core-%s.pickle' % h.hexdigest()[:16])
     if os.path.exists(p):
@@ -172,13 +181,14 @@ def load_pows(D):
 def load_pmax(D):
     """Each compiled function's `pmax` (`B2C.plumbOf j`, its pack's `Fn.«name».plumb`), by compiled
     index; `[]` when absent."""
-    names = open(os.path.join(D, 'Names.lean'), encoding='utf-8').read()
+    names = open(os.path.join(D, 'NameStrings.lean'), encoding='utf-8').read()
     sec = names[names.index('\nnamespace I\n'):]
     index = {n: int(k) + 1 for n, k in re.findall(r'^abbrev «([^»]*)» : Nat := (\d+)$', sec, re.M)}
     pm = {}
     for f in sorted(glob.glob(os.path.join(D, '..', 'Pack', '*', 'Bundle.lean'))):
         cur = None
         for line in open(f, encoding='utf-8'):
+            line = re.sub(r'^(  \w+ := )data% ', r'\1', re.sub(r'\(nat_lit (\w+)\)', r'\1', line))
             m = re.match(r'namespace LeanVM\.Guest\.Fn\.«([^»]*)»$', line)
             if m: cur = index[m.group(1)]; continue
             if line.startswith('noncomputable def plumb : B2C.Plumb where'):
@@ -231,3 +241,11 @@ def L(s):
         t = open(os.path.join(lv, 'LeanVM', 'Guest', 'Data', 'NameStrings.lean'), encoding='utf-8').read()
         _STABLE = dict(re.findall(r'abbrev «([^»]+)» : String := "([^"]+)"', t))
     return _STABLE[s]
+
+
+def Lopt(s):
+    """`L`, or `None` for a loop helper the guest does not have."""
+    try:
+        return L(s)
+    except KeyError:
+        return None

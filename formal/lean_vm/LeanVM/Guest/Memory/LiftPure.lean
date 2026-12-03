@@ -35,7 +35,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## Placed completeness from `RelIn` on every low memory -/
 
@@ -55,7 +55,7 @@ theorem lowLin_memL {rd1 : Reader} {κ : ℕ} {Lin : Layout} (hL : MemL rd1 Lin)
 /-- **A pure function loading the caller's words, placed**: its relation on every memory defined
 below `2^κ` and holding `Lin`, by trees loading from `Lin`, gives it at every frame pointer by one
 tree. -/
-theorem completeAtD_of_relIn {S : List String} (hS : coreProgram.PureIn S) {g : String}
+theorem completeAtD_of_relIn {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
     (hg : g ∈ S) {κ : ℕ} {Lin : Layout} {args rets : List E}
     (h : ∀ rd, LowDef κ rd → MemL rd Lin → coreProgram.RelIn rd (RegionL Lin) g args rets) :
     CompleteAtD fs cert κ g Lin args (Returns rets) := by
@@ -178,7 +178,7 @@ end
 end Walk
 
 mutual
-theorem leafOk_pure {lok : Atom → Bool} (S : List String) :
+theorem leafOk_pure {lok : Atom → Bool} (S : List FnId) :
     ∀ (s : Stmt), Stmt.leafOk lok s = true → Stmt.pure S s = true
   | .atom _, h => by
       simp only [Stmt.leafOk, Bool.and_eq_true] at h
@@ -194,14 +194,14 @@ theorem leafOk_pure {lok : Atom → Bool} (S : List String) :
   | .dispatch .., h => by simp [Stmt.leafOk] at h
   | .ret _, _ => rfl
 
-theorem leafOkList_pure {lok : Atom → Bool} (S : List String) :
+theorem leafOkList_pure {lok : Atom → Bool} (S : List FnId) :
     ∀ (ss : List Stmt), Stmt.leafOkList lok ss = true → Stmt.pureList S ss = true
   | [], _ => rfl
   | s :: ss, h => by
       simp only [Stmt.leafOkList, Bool.and_eq_true] at h
       simp only [Stmt.pureList, leafOk_pure S s h.1, leafOkList_pure S ss h.2, Bool.and_self]
 
-theorem leafOkArms_pure {lok : Atom → Bool} (S : List String) :
+theorem leafOkArms_pure {lok : Atom → Bool} (S : List FnId) :
     ∀ (arms : List (List Stmt)), Stmt.leafOkArms lok arms = true → Stmt.pureArms S arms = true
   | [], _ => rfl
   | a :: as, h => by
@@ -210,7 +210,7 @@ theorem leafOkArms_pure {lok : Atom → Bool} (S : List String) :
 end
 
 /-- A function with a leaf body is pure on its own. -/
-theorem pureIn_of_leafOk {lok : Atom → Bool} {g : String} {fn : Fn}
+theorem pureIn_of_leafOk {lok : Atom → Bool} {g : FnId} {fn : Fn}
     (hf : coreProgram.find? g = some fn) (h : Stmt.leafOkList lok fn.body = true) :
     coreProgram.PureIn [g] := by
   intro g' hg' fn' hf'
@@ -228,7 +228,7 @@ theorem calls_nil_of_leafOk {lok : Atom → Bool} {es : List Ev} (h : ∀ e ∈ 
   cases e <;> simp_all [EvLeafOk, Ev.call?]
 
 /-- **A leaf's relation, loading from `R`**: when the loads of every walk that holds lie in `R`. -/
-theorem relIn_of_leaf' {lok : Atom → Bool} {g : String} {fn : Fn} {rd : Reader} {R : ℕ → Prop}
+theorem relIn_of_leaf' {lok : Atom → Bool} {g : FnId} {fn : Fn} {rd : Reader} {R : ℕ → Prop}
     {args rets : List E} (hf : coreProgram.find? g = some fn)
     (hleaf : Stmt.leafOkList lok fn.body = true)
     (hload : ∀ σ es vs, fn.params.map σ = args → walk σ fn.body = .ret es vs →
@@ -254,7 +254,7 @@ theorem relIn_of_leaf' {lok : Atom → Bool} {g : String} {fn : Fn} {rd : Reader
       exact ⟨hload σ es vs hp hw hes, trivial⟩
 
 /-- **A leaf's relation, loading from `R`**: when the loads of every walk lie in `R`. -/
-theorem relIn_of_leaf {lok : Atom → Bool} {g : String} {fn : Fn} {rd : Reader} {R : ℕ → Prop}
+theorem relIn_of_leaf {lok : Atom → Bool} {g : FnId} {fn : Fn} {rd : Reader} {R : ℕ → Prop}
     {args rets : List E} (hf : coreProgram.find? g = some fn)
     (hleaf : Stmt.leafOkList lok fn.body = true)
     (hload : ∀ σ es vs, fn.params.map σ = args → walk σ fn.body = .ret es vs →
@@ -286,7 +286,7 @@ end
 /-- **Every frame run fits its frame**: a `frameAddr` run of a function's body has its cells, from
 the certificate's cell of its first value on, within the function's frame. The certificates'
 fact, discharged for the deployed instance from the checker's (`B2C.FnStatic`). -/
-def RunsFit (fs : String → ℕ) (cert : String → V → ℕ) : Prop :=
+def RunsFit (fs : FnId → ℕ) (cert : FnId → V → ℕ) : Prop :=
   ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs, Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body →
     cert f r + (rs.length + 1) ≤ fs f
 

@@ -26,7 +26,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 @[expose] public section
 
 /-- **Every valid run of `t` weighs at most `B` at `ω`.** -/
-def WeighsLe (P : Core.Program) (ω : String → ℕ) (B : ℕ) (t : Tree) : Prop :=
+def WeighsLe (P : Core.Program) (ω : FnId → ℕ) (B : ℕ) (t : Tree) : Prop :=
   ∀ (rd : Reader) (args rets : List E), t.Valid P rd args rets → t.BufsOk P → t.weight ω ≤ B
 
 variable {P : Core.Program}
@@ -44,15 +44,12 @@ theorem valid_args_eq {t : Tree} {rd rd' : Reader} {args args' rets rets' : List
     exact hp.symm.trans hp'
 
 /-- **A bound on the valid trees on arguments satisfying `Pre`, for a tree valid on such.** -/
-theorem weighsLe_of_on {ω : String → ℕ} {f : String} {Pre : List E → Prop} {B : ℕ}
+theorem weighsLe_of_on {ω : FnId → ℕ} {f : FnId} {Pre : List E → Prop} {B : ℕ}
     (h : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = f → Pre args →
       t.Valid P rd args rets → t.BufsOk P → t.weight ω ≤ B)
     {t : Tree} {rd : Reader} {args rets : List E} (hn : t.name = f) (hv : t.Valid P rd args rets)
     (hp : Pre args) : WeighsLe P ω B t := fun rd' args' rets' hv' hb' =>
   h rd' t args' rets' hn (valid_args_eq hv hv' ▸ hp) hv' hb'
-
-theorem WeighsLe.mono {ω : String → ℕ} {B B' : ℕ} {t : Tree} (h : WeighsLe P ω B t) (hB : B ≤ B') :
-    WeighsLe P ω B' t := fun rd args rets hv hb => (h rd args rets hv hb).trans hB
 
 end
 end LeanVM.Guest.Budget

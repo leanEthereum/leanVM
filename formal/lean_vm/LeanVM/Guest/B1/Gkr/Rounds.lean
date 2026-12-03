@@ -1,31 +1,29 @@
 /-
   LeanVM.Guest.B1.Gkr.Rounds
 
-  Runs of GKR rounds between round records: B1-a's meaning of `gkr_rounds` (copied), rounds
-  chained, and `verify_bus_gkr`'s inner loop `da_column_offsets_loop1`, four rounds an iteration.
+  Runs of GKR rounds between round records, and rounds chained.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Gkr.Round
+public import LeanVM.Guest.B1.Sumcheck.MeaningP
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.GuestConst
--- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.B1.Tables.Basic
 
 /-!
 # Rounds between records
 
-A round record (`ROUND_FS = 0`, `ROUND_CURSOR = 5`, `ROUND_CLAIM = 6`, fields `862` words apart)
-carries a sponge's capacity, a stream cursor and a claim. `TbGkrRoundsOut n rd rec pt` (B1-a's
-`MeaningGkrRounds`, copied): from the record at `rec`, `n` rounds read `4n` words at its cursor,
-their eq factors at `pt[0 .. n]`, store their challenges at `pt[42 ..]`, and the record at
-`rec·g^n` carries the sponge, the cursor and the claim after them (`gkrRun`).
+A round record (`ROUND_FS = 0`, `ROUND_CURSOR = 5`, `ROUND_CLAIM = 6`, `ROUND_SLOTS = 7` words)
+carries a sponge's capacity, a stream cursor and a claim. `TbGkrRoundsOut n s rd rec pt`
+(`GkrRoundsOut`, its cursor in the record): from the record at `rec`, `n` rounds read `4n` words at
+its cursor, their eq factors at `pt[0 .. n]`, store their challenges at `pt[42 ..]`, and the
+record `s` records on, at `rec·g^(7s)`, carries the sponge, the cursor and the claim after them
+(`gkrRun`). An iteration of a radix-four layer's loop moves one record (`s = 1`).
 
 * `tb_gkrRun_append`: rounds run in sequence;
-* `gkrRoundsOut_append`: two runs of rounds, the second from the first's last record, are one;
-* `l29_holds`: `da_column_offsets_loop1` holds at `g^0` exactly-below `half = g^h` gives the `4h`
-  rounds from the record at `head`.
+* `gkrRoundsOut_append`: two runs of rounds, the second from the first's last record, are one.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -35,31 +33,18 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- `GKR_ROUNDS_CAP`. -/
-abbrev gkCap : ℕ := guest_const% GKR_ROUNDS_CAP
-
-/-- A record's five capacity cells, its fields `stride` words apart from offset `off`
-(B1-a's `CapAt`). -/
-def TbCapAt (rd : Reader) (rec : E) (off stride : ℕ) (cap : List E) : Prop :=
-  cap.length = 5 ∧ ∀ j (hj : j < cap.length), LoadHolds rd rec (off + j * stride) cap[j]
-
-/-- **`n` GKR rounds between records** (B1-a's `MeaningGkrRounds`, on its arguments). -/
-def TbGkrRoundsOut (n : ℕ) (rd : Reader) (rec pt : E) : Prop :=
+/-- **`n` GKR rounds between records `s` apart** (`GkrRoundsOut` at `s = 1`, its cursor in
+the record). -/
+def TbGkrRoundsOut (n s : ℕ) (rd : Reader) (rec pt : E) : Prop :=
   ∃ (cap : List E) (cur claim : E) (cs : List (List E)) (es : List E),
-    TbCapAt rd rec 0 gkCap cap ∧
-    LoadHolds rd rec (5 * gkCap) cur ∧ LoadHolds rd rec (6 * gkCap) claim ∧
-    cs.length = n ∧ (∀ c ∈ cs, c.length = 4) ∧ TbReadsAt rd cur cs.flatten ∧
-    es.length = n ∧ TbReadsAt rd pt es ∧
-    TbReadsAt rd (pt * gen ^ 42) (gkrRun cs es claim ⟨cap, []⟩).1 ∧
-    TbCapAt rd rec n gkCap (gkrRun cs es claim ⟨cap, []⟩).2.2.cap ∧
-    LoadHolds rd rec (n + 5 * gkCap) (cur * gen ^ (4 * n)) ∧
-    LoadHolds rd rec (n + 6 * gkCap) (gkrRun cs es claim ⟨cap, []⟩).2.1
-
-/-- `gkr_rounds__L{n}`, `n ∈ {1, 2, 4, 6}`, is sound (B1-a's `gkr_rounds_Spec`, in this direction;
-B1-a proves it). -/
-def tb_gkr_rounds_Spec : Prop :=
-  ∀ n ∈ gkrRoundsCounts, ∀ (rd : Reader) (rec pt tabs : E) (rets : List E),
-    coreProgram.Rel rd (gkrRoundsName n) [rec, pt, tabs] rets → TbGkrRoundsOut n rd rec pt
+    CapAt rd rec 0 1 cap ∧
+    LoadHolds rd rec 5 cur ∧ LoadHolds rd rec 6 claim ∧
+    cs.length = n ∧ (∀ c ∈ cs, c.length = 4) ∧ ReadsAt rd cur cs.flatten ∧
+    es.length = n ∧ ReadsAt rd pt es ∧
+    ReadsAt rd (pt * gen ^ 42) (gkrRun cs es claim ⟨cap, []⟩).1 ∧
+    CapAt rd rec (7 * s) 1 (gkrRun cs es claim ⟨cap, []⟩).2.2.cap ∧
+    LoadHolds rd rec (7 * s + 5) (cur * gen ^ (4 * n)) ∧
+    LoadHolds rd rec (7 * s + 6) (gkrRun cs es claim ⟨cap, []⟩).2.1
 
 /-! ## Rounds in sequence -/
 
@@ -85,14 +70,6 @@ theorem tb_gkrRun_length : ∀ (cs : List (List E)) (es : List E) (claim : E) (s
     simp [gkrRun, tb_gkrRun_length cs es _ _ h]
   | [], _ :: _, _, _, h | _ :: _, [], _, _, h => by simp at h
 
-theorem tbCapAt_mul_gen_pow {rd : Reader} {rec : E} {a off stride : ℕ} {cap : List E} :
-    TbCapAt rd (rec * gen ^ a) off stride cap ↔ TbCapAt rd rec (a + off) stride cap := by
-  simp only [TbCapAt, tb_loadHolds_mul_gen_pow, Nat.add_assoc]
-
-theorem tbCapAt_unique {rd : Reader} {rec : E} {off stride : ℕ} {c1 c2 : List E}
-    (h1 : TbCapAt rd rec off stride c1) (h2 : TbCapAt rd rec off stride c2) : c1 = c2 :=
-  List.ext_getElem (h1.1.trans h2.1.symm) fun j hj1 hj2 =>
-    tb_loadHolds_unique (h1.2 j hj1) (h2.2 j hj2)
 
 theorem flatten_length_four {cs : List (List E)} (h : ∀ c ∈ cs, c.length = 4) :
     cs.flatten.length = 4 * cs.length := by
@@ -119,21 +96,21 @@ theorem tb_gkrRun_eta (cs : List (List E)) (es : List E) (claim : E) (cap : List
   have := tb_gkrRun_pend cs es claim ⟨cap, pend⟩ hp
   rw [← this]
 
-/-- **Rounds in sequence**: `n1` rounds from `rec`, then `n2` from `rec·g^n1`, are `n1 + n2`
-rounds from `rec`. -/
-theorem gkrRoundsOut_append {rd : Reader} {n1 n2 : ℕ} {rec pt : E}
-    (h1 : TbGkrRoundsOut n1 rd rec pt)
-    (h2 : TbGkrRoundsOut n2 rd (rec * gen ^ n1) (pt * gen ^ n1)) :
-    TbGkrRoundsOut (n1 + n2) rd rec pt := by
+/-- **Rounds in sequence**: `n1` rounds from `rec` to `s1` records on, then `n2` from there to
+`s2` further, are `n1 + n2` rounds from `rec` to `s1 + s2` records on. -/
+theorem gkrRoundsOut_append {rd : Reader} {n1 n2 s1 s2 : ℕ} {rec pt : E}
+    (h1 : TbGkrRoundsOut n1 s1 rd rec pt)
+    (h2 : TbGkrRoundsOut n2 s2 rd (rec * gen ^ (7 * s1)) (pt * gen ^ n1)) :
+    TbGkrRoundsOut (n1 + n2) (s1 + s2) rd rec pt := by
   obtain ⟨cap, cur, claim, cs1, es1, hc, hcur, hcl, hl1, h4, hr1, he1, hre1, hch1, hc1, hu1,
     hcl1⟩ := h1
   obtain ⟨cap2, cur2, claim2, cs2, es2, hc2, hcur2, hcl2, hl2, h42, hr2, he2, hre2, hch2, hc2',
     hu2, hcl2'⟩ := h2
-  rw [tbCapAt_mul_gen_pow, Nat.add_zero] at hc2
-  rw [tb_loadHolds_mul_gen_pow] at hcur2 hcl2
-  have ecap := tbCapAt_unique hc2 hc1
-  have ecur := tb_loadHolds_unique hcur2 hu1
-  have ecl := tb_loadHolds_unique hcl2 hcl1
+  rw [capAt_mul_gen_pow, Nat.add_zero] at hc2
+  rw [loadHolds_mul_gen_pow] at hcur2 hcl2
+  have ecap := capAt_eq hc2 hc1
+  have ecur := loadHolds_unique hcur2 hu1
+  have ecl := loadHolds_unique hcl2 hcl1
   subst ecap ecur ecl
   have hrun := tb_gkrRun_append cs1 cs2 es1 es2 claim ⟨cap, []⟩ (hl1.trans he1.symm)
   refine ⟨cap, cur, claim, cs1 ++ cs2, es1 ++ es2, hc, hcur, hcl, by simp [hl1, hl2],
@@ -151,16 +128,26 @@ theorem gkrRoundsOut_append {rd : Reader} {n1 n2 : ℕ} {rec pt : E}
     rw [show pt * gen ^ 42 * gen ^ n1 = pt * gen ^ n1 * gen ^ 42 by ring]
     exact hch2
   · rw [hrun, tb_gkrRun_eta cs1 es1 claim cap rfl]
-    rw [tbCapAt_mul_gen_pow] at hc2'
+    rw [capAt_mul_gen_pow] at hc2'
+    rw [show 7 * (s1 + s2) = 7 * s1 + 7 * s2 by ring]
     exact hc2'
-  · rw [tb_loadHolds_mul_gen_pow] at hu2
-    rw [show n1 + n2 + 5 * gkCap = n1 + (n2 + 5 * gkCap) by ring,
+  · rw [loadHolds_mul_gen_pow] at hu2
+    rw [show 7 * (s1 + s2) + 5 = 7 * s1 + (7 * s2 + 5) by ring,
       show cur * gen ^ (4 * (n1 + n2)) = cur * gen ^ (4 * n1) * gen ^ (4 * n2) by ring]
     exact hu2
-  · rw [tb_loadHolds_mul_gen_pow] at hcl2'
+  · rw [loadHolds_mul_gen_pow] at hcl2'
     rw [hrun, tb_gkrRun_eta cs1 es1 claim cap rfl,
-      show n1 + n2 + 6 * gkCap = n1 + (n2 + 6 * gkCap) by ring]
+      show 7 * (s1 + s2) + 6 = 7 * s1 + (7 * s2 + 6) by ring]
     exact hcl2'
+
+/-- No rounds: a record's facts. -/
+theorem gkrRoundsOut_zero {rd : Reader} {rec pt : E} {cap : List E} {cur claim : E}
+    (hc : CapAt rd rec 0 1 cap)
+    (hcur : LoadHolds rd rec 5 cur) (hcl : LoadHolds rd rec 6 claim) :
+    TbGkrRoundsOut 0 0 rd rec pt :=
+  ⟨cap, cur, claim, [], [], hc, hcur, hcl, rfl, by simp, readsAt_nil _ _, rfl,
+    readsAt_nil _ _, readsAt_nil _ _, by simpa [gkrRun] using hc,
+    by simpa using hcur, by simpa [gkrRun] using hcl⟩
 
 end
 end LeanVM.Guest.B1.Tables

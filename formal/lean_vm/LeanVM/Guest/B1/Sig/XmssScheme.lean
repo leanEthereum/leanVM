@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.XmssScheme
 
-  leanXMSS verification with Keccak-256 (`Node.xmssVerify`) as pure functions of the guest's cells.
+  leanXMSS verification with Keccak-256 (`LeanXmss.verifyWithKeccak`) as pure functions of the guest's cells.
 -/
 
 module
@@ -11,11 +11,12 @@ public import LeanVM.Guest.B1.Sig.Shapes
 public import Common.WithHash
 public import LeanVM.Guest.WithHashBridge
 public import LeanVM.Guest.WithHash
+import Common.SequenceFin
 
 /-!
 # leanXMSS over cells
 
-`Node.xmssVerify` runs `LeanXmss.Verification.verify` in `Id` with Keccak-256 as the oracle. The
+`LeanXmss.verifyWithKeccak` runs `LeanXmss.Verification.verify` in `Id` with Keccak-256 as the oracle. The
 lemmas
 here are stated for any oracle instance on `Id` with the hypothesis `XQ` that it is Keccak-256: the
 kernel then never compares the instance with another term, which would unfold the hash. Each
@@ -65,7 +66,7 @@ theorem tweakableHash_cells (hq : XQ inst) {P : PublicParameter} {dom : HashDoma
 theorem sequenceFin_id {α : Type} : ∀ {n : Nat} (f : Fin n → Id α), sequenceFin f = f
   | 0, f => funext fun i => i.elim0
   | n + 1, f => by
-      simp only [sequenceFin]
+      simp only [Common.sequenceFin_succ]
       have := sequenceFin_id (fun i : Fin n => f i.succ)
       rw [this]
       funext i
@@ -394,7 +395,7 @@ theorem decode_lit {dig : Nat → Nat} (hd : ∀ j, dig j < 4)
           58) = 0
       rw [ht]
       exact Nat.div_eq_of_lt (by norm_num at hlt' ⊢; omega)
-    · rw [henc, Codeword.sum, ← hs, ← Fin.sum_univ_eq_sum_range]
+    · rw [henc, HashSig.digitSum, ← hs, ← Fin.sum_univ_eq_sum_range]
   simp only [Codeword.decode]
   split_ifs
   rw [henc]
@@ -425,7 +426,7 @@ theorem decode_some {d : HashSig.Digest} {enc : Encoding} (h : Codeword.decode d
   next hv =>
     cases h
     refine ⟨fun i => digit_val d i, ?_, ?_⟩
-    · rw [← hv.2, Codeword.sum, ← Fin.sum_univ_eq_sum_range]
+    · rw [← hv.2, HashSig.digitSum, ← Fin.sum_univ_eq_sum_range]
       exact Finset.sum_congr rfl fun i _ => (digit_val d i).symm
     · have h1 := hv.1
       have hlt : d.toNat < 4 ^ chainCount := by

@@ -10,8 +10,8 @@ module
 public import Statement.LeanVm
 public import LeanVM.Facts.Verifier
 public import Statement.Fast.Keccak
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
+public import FastFields.QuadExt
+public import FastFields.FieldWords
 public import LeanVM.Protocol.EndToEnd.Front.PubPhase
 public import LeanVM.Guest.JumpTable
 public import Statement.LeanVmGuest
@@ -40,7 +40,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 theorem bytecode_length : bytecode.length = 2 ^ 23 := by
   simp [bytecode, bytecodeWords, guest_logSize]
 
-theorem publicDigest_publicInputOf (d : Digest) : publicInputDigest (publicInputOf d) = d := by
+theorem publicDigest_publicInputOf (d : Digest256) : publicInputDigest (publicInputOf d) = d := by
   obtain ⟨⟨l⟩, hl⟩ := d
   match l, hl with
   | [_, _, _, _], _ => rfl

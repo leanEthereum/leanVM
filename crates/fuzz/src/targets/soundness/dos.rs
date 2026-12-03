@@ -31,7 +31,7 @@ fn bytecode(fixture: &'static Fixture) -> Arc<Bytecode> {
         .entry(fixture as *const Fixture as usize)
         .or_insert_with(|| {
             let table: Vec<u64> = fixture.program.stacked_bytecode().to_vec();
-            Arc::new(Bytecode::new(&table))
+            Arc::new(Bytecode::new(&table).expect("a compiled program encodes"))
         })
         .clone()
 }

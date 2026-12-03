@@ -8,12 +8,14 @@
 module
 
 public import LeanVM.Guest.B1.Common.Sponge
+public import LeanVM.Guest.B1.Common.HashPair
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
-# Merkle caps: meanings (TRIAGE G #33, #34)
+# Merkle caps: meanings
 
 The guest (`lean_ethereum.py`, G below) opens a WHIR commitment in two
-parts: each query climbs its leaf's hash up `depth - cap_depth` levels (`walk_path`, called by `opening_query`) to a node of the cap, a hinted top of the tree whose
+parts: each query climbs its leaf's hash up `depth - cap_depth` levels (`walk_path`, inline in `opening_query`) to a node of the cap, a hinted top of the tree whose
 node `k` (`1 ≤ k < 2^(cap_depth+1)`, node `1` the root, `2k`, `2k + 1` its children) sits at the
 cap's cells `2k`, `2k + 1`; the query writes the node it reached there and flags the node's
 parent. `verify_merkle_cap(cap, flags, depth)` then hashes every flagged node of
@@ -21,8 +23,8 @@ the cap, and the root always; an unflagged internal node pins its children's fla
 every flagged node's ancestors are hashed. Together they are `climb` to the root, the
 root being what `openOne` compares (`B1/Merkle/Climb.lean`).
 
-* `HashesPair l0 l1 r0 r1 p0 p1`: the four child cells are canonical and the parent's cells are
-  the digest of their 64 bytes (`keccak(…)` of two two-cell digests, `keccak_one`), which for
+* `HashesPair l0 l1 r0 r1 p0 p1` (`B1/Common/HashPair.lean`): the parent's cells are the digest of
+  the four child cells' 64 bytes (`keccak(…)` of two two-cell digests, `keccak_one`), which for
   digests' cells is `hashPair` (`LeanVM/Protocol/KeccakHash.lean`).
 * `MeaningVerifyMerkleCap D`: what `verify_merkle_cap__L{D}` checks, `2 ≤ D ≤ 8`.
 -/
@@ -34,11 +36,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- A node's two cells hash its children's: the node's cells are the digest of their 64 bytes. -/
-def HashesPair (l0 l1 r0 r1 p0 p1 : E) : Prop :=
-  (p0, p1) = digestHalves (keccak256 (Keccak.cellsBytes [l0, l1, r0, r1]))
-
-/-- **`verify_merkle_cap(cap, flags, D)`** (TRIAGE #34): the cap's cells `cell k`,
+/-- **`verify_merkle_cap(cap, flags, D)`**: the cap's cells `cell k`,
 `2 ≤ k < 2^(D+2)` (node `k / 2`'s cell `k % 2`), are in memory; the flags `fl k` of the internal
 nodes `2 ≤ k < 2^D` are in memory and in `K`; the root and every flagged internal node hash their
 children; an unflagged internal node whose children are internal has their flags zero; the
@@ -55,16 +53,15 @@ def MeaningVerifyMerkleCap (D : ℕ) (rd : Reader) : List E → List E → Prop
         rets = [cell 2, cell 3]
   | _, _ => False
 
-/-- The deployed specializations, cap depths `2 .. 8`, by name (a name built by `++ toString`
-does not reduce in a `module`'s kernel). -/
-def merkleCapNames : List (String × ℕ) :=
-  [("verify_merkle_cap__L2", 2),
-    ("verify_merkle_cap__L3", 3),
-    ("verify_merkle_cap__L4", 4),
-    ("verify_merkle_cap__L5", 5),
-    ("verify_merkle_cap__L6", 6),
-    ("verify_merkle_cap__L7", 7),
-    ("verify_merkle_cap__L8", 8)]
+/-- The deployed specializations, cap depths `2 .. 8`, by index. -/
+def merkleCapNames : List (FnId × ℕ) :=
+  [(fn_idx% «verify_merkle_cap__L2», 2),
+    (fn_idx% «verify_merkle_cap__L3», 3),
+    (fn_idx% «verify_merkle_cap__L4», 4),
+    (fn_idx% «verify_merkle_cap__L5», 5),
+    (fn_idx% «verify_merkle_cap__L6», 6),
+    (fn_idx% «verify_merkle_cap__L7», 7),
+    (fn_idx% «verify_merkle_cap__L8», 8)]
 
 /-- `verify_merkle_cap__L{D}`'s function in the program `P` is its meaning, `2 ≤ D ≤ 8`. -/
 def verify_merkle_cap_SpecP (P : Program) : Prop :=

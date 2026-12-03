@@ -10,15 +10,18 @@
 module
 
 public import LeanVM.Guest.B1.Terminal.KidsDepBT
+import LeanVM.Guest.StmtsAppend
 
 /-!
-# Dependent callees within their bounds, by name, with predicates
+# Dependent callees within their bounds, by index, with predicates
 
 `KidsDepBP fs cert κ ks Bs Ps`: `KidsDepB` with callee `j`, entered, `CompleteAtDTB` by trees of
 `Ps[j]`. `namedP fs names Bs Ps`: callee `j`'s tree a call of `names[j]` within `Bs[j]` words
-satisfying `Ps[j]`. `kidsFromInT_of_depBP`, `completeAt_flatDepRBP`: `kidsFromInT_of_depB`,
-`completeAt_flatDepRBT` with them. `KidsDepB.toBP`: callees within their bounds, by trees of
-`True` (`CompleteAtB.toDTB`).
+satisfying `Ps[j]`. `kidsFromInT_of_depBPR`, `completeAt_flatDepRBPR`: the
+callees composed, and a flat function with them within `fs f + sizes.sum + Bs.sum`, by a node whose callees' trees
+satisfy those predicates, of the memory too.
+
+The same with predicates of the memory (`CompleteAtDTBR`, `Budget/Bounded`; `KidsDepBPR`, `kidsFromInT_of_depBPR`), a tree's pops being read through it: `completeAt_flatDepRBPR` also gives the node's valuation a property `Qn` the obligations prove of it on each memory (the honest valuation, its own buffers held).
 -/
 
 namespace LeanVM.Guest.B1
@@ -28,25 +31,41 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **The dependent callees within their bounds by trees of their predicates**: callee `j`, on
 every result before it, entered within `Bs[j]` words by a tree of `Ps[j]` (`CompleteAtDTB`),
-skipped with its frame at most `Bs[j]`. -/
-def KidsDepBP (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) :
+skipped with its tail frame at most `Bs[j]`. -/
+def KidsDepBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) :
     List KidD → List ℕ → List (Tree → Prop) → Prop
   | k :: ks, b :: Bs, P :: Ps => (∀ pv, ((k pv).taken = true →
         CompleteAtDTB fs cert κ (k pv).f (k pv).Lin (k pv).args (k pv).Out P b) ∧
-      ((k pv).taken = false → fs (k pv).f ≤ b)) ∧ KidsDepBP fs cert κ ks Bs Ps
+      ((k pv).taken = false → fs (tailKey (k pv).f) ≤ b)) ∧ KidsDepBP fs cert κ ks Bs Ps
   | [], [], [] => True
   | _, _, _ => False
 
+/-- **The dependent callees within their bounds by trees of their predicates of the memory.** -/
+def KidsDepBPR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) :
+    List KidD → List ℕ → List (Reader → Tree → Prop) → Prop
+  | k :: ks, b :: Bs, P :: Ps => (∀ pv, ((k pv).taken = true →
+        CompleteAtDTBR fs cert κ (k pv).f (k pv).Lin (k pv).args (k pv).Out P b) ∧
+      ((k pv).taken = false → fs (tailKey (k pv).f) ≤ b)) ∧ KidsDepBPR fs cert κ ks Bs Ps
+  | [], [], [] => True
+  | _, _, _ => False
+
+theorem KidsDepBPR.length {κ : ℕ} : ∀ {ks : List KidD} {Bs : List ℕ} {Ps : List (Reader → Tree → Prop)},
+    KidsDepBPR fs cert κ ks Bs Ps → ks.length = Bs.length ∧ ks.length = Ps.length
+  | [], [], [], _ => ⟨rfl, rfl⟩
+  | _ :: _, _ :: _, _ :: _, ⟨_, hs⟩ => ⟨by simp [hs.length.1], by simp [hs.length.2]⟩
+  | [], _ :: _, _, h | [], [], _ :: _, h | _ :: _, [], _, h | _ :: _, _ :: _, [], h => by
+    simp [KidsDepBPR] at h
+
 /-- **Callee `j` a call of `names[j]` within `Bs[j]` words satisfying `Ps[j]`.** -/
-def namedP (fs : String → ℕ) : List String → List ℕ → List (Tree → Prop) → List (Tree → Prop)
+def namedP (fs : FnId → ℕ) : List FnId → List ℕ → List (Tree → Prop) → List (Tree → Prop)
   | n :: ns, b :: Bs, P :: Ps => (fun t => Budget.NamedWithin fs n b t ∧ P t) :: namedP fs ns Bs Ps
   | _, _, _ => []
 
-theorem namedP_length : ∀ {ns : List String} {Bs : List ℕ} {Ps : List (Tree → Prop)} {m : ℕ},
+theorem namedP_length : ∀ {ns : List FnId} {Bs : List ℕ} {Ps : List (Tree → Prop)} {m : ℕ},
     m = ns.length → m = Bs.length → m = Ps.length → (namedP fs ns Bs Ps).length = m
   | [], Bs, Ps, m, h, _, _ => by cases Bs <;> cases Ps <;> simp_all [namedP]
   | _ :: _, [], _, _, h1, h2, _ => by simp at h1 h2; omega
@@ -63,15 +82,8 @@ theorem KidsDepBP.length {κ : ℕ} : ∀ {ks : List KidD} {Bs : List ℕ} {Ps :
   | [], _ :: _, _, h | [], [], _ :: _, h | _ :: _, [], _, h | _ :: _, _ :: _, [], h => by
     simp [KidsDepBP] at h
 
-/-- **Callees within their bounds, by trees of `True`.** -/
-theorem KidsDepB.toBP {κ : ℕ} : ∀ {ks : List KidD} {Bs : List ℕ}, KidsDepB fs cert κ ks Bs →
-    KidsDepBP fs cert κ ks Bs (List.replicate ks.length fun _ => True)
-  | [], [], _ => trivial
-  | _ :: _, _ :: _, ⟨h, hs⟩ => ⟨fun pv => ⟨fun ht => ((h pv).1 ht).toDTB, (h pv).2⟩, hs.toBP⟩
-  | [], _ :: _, h | _ :: _, [], h => by simp [KidsDepB] at h
-
 /-- A run within `B` words by a tree of `P`, by a call of `f`. -/
-theorem relAtInT_named {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : String} {args rets : List E}
+theorem relAtInT_named {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
     {B : ℕ} {P : Tree → Prop} (h : RelAtInT coreProgram fs cert rd R D fp n f args rets P)
     (hB : n ≤ B) :
     RelAtInT coreProgram fs cert rd R D fp n f args rets
@@ -79,10 +91,10 @@ theorem relAtInT_named {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : Stri
   let ⟨t, ht, hP⟩ := h
   ⟨t, ht, ⟨ht.1, by rw [ht.2.2.2.2.1]; exact hB⟩, hP⟩
 
-theorem kidsFromInT_of_depBP (κ : ℕ) : ∀ (ks : List KidD) (names : List String) (Bs : List ℕ)
-    (Ps : List (Tree → Prop))
+theorem kidsFromInT_of_depBPR (κ : ℕ) : ∀ (ks : List KidD) (names : List FnId) (Bs : List ℕ)
+    (Ps : List (Reader → Tree → Prop))
     (prev : List (List E × Layout)), List.Forall₂ (fun k n ↦ ∀ pv, (k pv).f = n) ks names →
-    KidsDepBP fs cert κ ks Bs Ps → ∀ b : ℕ,
+    KidsDepBPR fs cert κ ks Bs Ps → ∀ b : ℕ,
     ∃ (N : ℕ) (L : Layout) (outs : List (List E × Layout)), N ≤ Bs.sum ∧
       outs.length = ks.length ∧
       OutsOk (kidsAt ks prev outs) outs ∧ Within L b N ∧ DisjL L ∧
@@ -90,16 +102,16 @@ theorem kidsFromInT_of_depBP (κ : ℕ) : ∀ (ks : List KidD) (names : List Str
       ∀ (rd : Reader) (σ : Val) (cs : List Call) (R Dacc : ℕ → Prop),
         CallsMatch σ cs (kidsAt ks prev outs) outs → LowDef κ rd → MemL rd L →
         MemL rd (Kid.lins (kidsAt ks prev outs)) → RegionsOk R Dacc (kidsAt ks prev outs) outs →
-        KidsFromInT coreProgram fs cert rd σ R Dacc cs (namedP fs names Bs Ps)
+        KidsFromInT coreProgram fs cert rd σ R Dacc cs (namedP fs names Bs (Ps.map (· rd)))
           b N (fun i => Dacc i ∨ outRegion (kidsAt ks prev outs) outs i)
   | [], [], [], [], _, _, _, b => ⟨0, [], [], le_rfl, rfl, trivial, fun _ h => by simp at h, disj_nil,
       trivial, fun rd σ cs R Dacc hc _ _ _ _ => by
       match cs, hc with
       | [], _ => exact ⟨rfl, fun i hi => hi.elim id fun h => h.elim⟩⟩
-  | [], [], _ :: _, _, _, _, h, _ => by simp [KidsDepBP] at h
-  | [], [], [], _ :: _, _, _, h, _ => by simp [KidsDepBP] at h
-  | _ :: _, _ :: _, [], _, _, _, h, _ => by simp [KidsDepBP] at h
-  | _ :: _, _ :: _, _ :: _, [], _, _, h, _ => by simp [KidsDepBP] at h
+  | [], [], _ :: _, _, _, _, h, _ => by simp [KidsDepBPR] at h
+  | [], [], [], _ :: _, _, _, h, _ => by simp [KidsDepBPR] at h
+  | _ :: _, _ :: _, [], _, _, _, h, _ => by simp [KidsDepBPR] at h
+  | _ :: _, _ :: _, _ :: _, [], _, _, h, _ => by simp [KidsDepBPR] at h
   | [], _ :: _, _, _, _, hn, _, _ => by simp at hn
   | _ :: _, [], _, _, _, hn, _, _ => by simp at hn
   | kf :: ks, nm :: names, bk :: Bs, P :: Ps, prev, hn, ⟨hok, hoks⟩, b => by
@@ -107,7 +119,7 @@ theorem kidsFromInT_of_depBP (κ : ℕ) : ∀ (ks : List KidD) (names : List Str
     by_cases ht : (kf prev).taken = true
     · obtain ⟨n, Lown, rets, Lout, hnb, hout, hw, hd, hrel⟩ := (hok prev).1 ht b
       obtain ⟨N, L, outs, hNb, hlen, ho, hW, hD, hI, hK⟩ :=
-        kidsFromInT_of_depBP κ ks names Bs Ps (prev ++ [(rets, Lout)]) hns hoks (b + n)
+        kidsFromInT_of_depBPR κ ks names Bs Ps (prev ++ [(rets, Lout)]) hns hoks (b + n)
       refine ⟨n + N, Lout ++ Lown ++ L, (rets, Lout) :: outs, by simp only [List.sum_cons]; omega,
         by simp [hlen], ⟨fun _ => hout, ho⟩, ?_, disj_append hd hD hw hW le_rfl,
         ⟨fun _ q hq => by simp [hq], hI.mono fun q hq => by simp [hq]⟩, ?_⟩
@@ -138,15 +150,15 @@ theorem kidsFromInT_of_depBP (κ : ℕ) : ∀ (ks : List KidD) (names : List Str
     · have ht' : (kf prev).taken = false := by simpa using ht
       have hfb := (hok prev).2 ht'
       obtain ⟨N, L, outs, hNb, hlen, ho, hW, hD, hI, hK⟩ :=
-        kidsFromInT_of_depBP κ ks names Bs Ps (prev ++ [([], [])]) hns hoks (b + fs (kf prev).f)
-      refine ⟨fs (kf prev).f + N, L, ([], []) :: outs, by simp only [List.sum_cons]; omega,
+        kidsFromInT_of_depBPR κ ks names Bs Ps (prev ++ [([], [])]) hns hoks (b + fs (tailKey (kf prev).f))
+      refine ⟨fs (tailKey (kf prev).f) + N, L, ([], []) :: outs, by simp only [List.sum_cons]; omega,
         by simp [hlen], ⟨fun h => absurd h ht, ho⟩,
         hW.mono (by omega) (by omega), hD, ⟨fun h => absurd h ht, hI⟩, ?_⟩
       intro rd σ cs R Dacc hc hlow hL hLin hRg
       match cs, hc with
       | c :: cs, ⟨hf, hct, _, hc⟩ =>
         simp only [kidsAt, Kid.lins, List.flatMap_cons] at hLin
-        refine ⟨fs (kf prev).f, N, fun _ => False, fun _ => False, rfl, fun _ h => h.elim, ?_, ?_⟩
+        refine ⟨fs (tailKey (kf prev).f), N, fun _ => False, fun _ => False, rfl, fun _ h => h.elim, ?_, ?_⟩
         · rw [hct, ht']
           simp only [Bool.false_eq_true, ↓reduceIte]
           rw [hf]
@@ -161,19 +173,19 @@ theorem kidsFromInT_of_depBP (κ : ℕ) : ∀ (ks : List KidD) (names : List Str
             simp only [hct, ht, Bool.false_eq_true, false_and, or_false] at this ⊢
             exact this
 
-/-- **`completeAt_flatDepRBT` with the callees' own predicates**: within `fs f + sizes.sum + Bs.sum`, by
-a node of `f` whose `j`-th entered callee is a call of `names[j]` within `Bs[j]` words satisfying
-`Ps[j]`. -/
-theorem completeAt_flatDepRBP {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+/-- **A flat function with dependent callees, by index, with the callees' own predicates of the memory**: within
+`fs f + sizes.sum + Bs.sum`, by a node of `f` whose `j`-th entered callee is a call of `names[j]` within `Bs[j]`
+words satisfying `Ps[j]` on the memory, its valuation satisfying `Qn` there. -/
+theorem completeAt_flatDepRBPR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) (κ : ℕ) (Lin : Layout) (args rets : List E)
-    {pre : List Stmt} {vs : List V} (hb : fn.body = pre ++ [.ret vs])
+    {pre : List Stmt} {vs : List V} (hb : fn.body = pre ⧺ [.ret vs])
     (hst : pre.all Stmt.flat = true) (haddrs : pre.filterMap Main.Stmt.addrS = [])
     (hni : pre.all notIteB = true)
     (sizes : List ℕ) (own : ℕ → List (List E))
     (hown : ∀ fp, List.Forall₂ (fun c s => c.length ≤ s) (own fp) sizes) (kids : ℕ → List KidD)
-    (names : List String) (Bs : List ℕ) (Ps : List (Tree → Prop))
+    (names : List FnId) (Bs : List ℕ) (Ps : List (Reader → Tree → Prop)) (Qn : Reader → Val → Prop)
     (hn : ∀ fp, List.Forall₂ (fun k n ↦ ∀ pv, (k pv).f = n) (kids fp) names)
-    (hkc : ∀ fp, KidsDepBP fs cert κ (kids fp) Bs Ps)
+    (hkc : ∀ fp, KidsDepBPR fs cert κ (kids fp) Bs Ps)
     (hkr : ∀ fp outs, OutsOk (kidsAt (kids fp) [] outs) outs →
       RegionsOk (fun i => RegionL Lin i ∨ RegionL (bufL (fp + fs f) sizes (own fp)) i) (fun _ => False)
         (kidsAt (kids fp) [] outs) outs)
@@ -184,7 +196,7 @@ theorem completeAt_flatDepRBP {f : String} {fn : Fn} (hf : coreProgram.find? f =
       OutsOk (kidsAt (kids fp) [] outs) outs → ∀ rd,
       LowDef κ rd → MemL rd (bufL (fp + fs f) sizes (own fp)) → MemL rd Lin →
       MemL rd (outsL (kidsAt (kids fp) [] outs) outs) →
-      ∃ σ : Val, fn.params.map σ = args ∧ (∀ s ∈ pre, DispOk σ s) ∧
+      ∃ σ : Val, Qn rd σ ∧ fn.params.map σ = args ∧ (∀ s ∈ pre, DispOk σ s) ∧
         Stmt.HoldsList (fun _ _ _ => True) rd σ fn.body False (fun r => r = rets) ∧
         (pre.filterMap Main.Stmt.allocSz).map (fun x => x.2.elim id fun s => logG (σ s)) = sizes ∧
         ((pre.filterMap Main.Stmt.allocSz).map Prod.fst).map σ =
@@ -195,11 +207,12 @@ theorem completeAt_flatDepRBP {f : String} {fn : Fn} (hf : coreProgram.find? f =
             addressOfIndex i ∧
           (RegionL Lin i ∨ RegionL (bufL (fp + fs f) sizes (own fp)) i ∨
             outRegion (kidsAt (kids fp) [] outs) outs i)) :
-    CompleteAtDTB fs cert κ f Lin args (Returns rets)
-      (Budget.FlatShape coreProgram f (namedP fs names Bs Ps))
+    CompleteAtDTBR fs cert κ f Lin args (Returns rets)
+      (fun rd t => Budget.FlatShape coreProgram f (namedP fs names Bs (Ps.map (· rd))) t ∧
+        ∃ σ bufs ks, t = .node f σ bufs ks ∧ Qn rd σ)
       (fs f + sizes.sum + Bs.sum) := by
   intro fp
-  obtain ⟨N, L, outs, hNb, hlen, ho, hW, hD, hI, hK⟩ := kidsFromInT_of_depBP (fs := fs) (cert := cert) κ
+  obtain ⟨N, L, outs, hNb, hlen, ho, hW, hD, hI, hK⟩ := kidsFromInT_of_depBPR (fs := fs) (cert := cert) κ
     (kids fp) names Bs Ps [] (hn fp) (hkc fp) (fp + fs f + sizes.sum)
   refine ⟨fs f + sizes.sum + N, bufL (fp + fs f) sizes (own fp) ++ L, rets, [], by omega, ⟨rfl, rfl⟩,
     ?_, by simpa using disj_append (bufL_disj _ _ _ (hown fp)) hD (bufL_within _ _ _ (hown fp)) hW le_rfl,
@@ -210,50 +223,19 @@ theorem completeAt_flatDepRBP {f : String} {fn : Fn} (hf : coreProgram.find? f =
   obtain ⟨hLm, hLin⟩ := Main.memL_append.mp hL
   obtain ⟨hB, hLk⟩ := Main.memL_append.mp hLm
   have hLo := memL_outsL hI hLk
-  obtain ⟨σ, hp, hdo, hh, hsz, hbuf, hcm, hld⟩ := hσ fp outs hlen ho rd hlow hB hLin hLo
-  have hw := walk_flat σ vs pre hst hdo
-  rw [← hb] at hw
-  obtain ⟨i1, i2, i3, i4, i5⟩ := flat_parts σ pre hst
-  have hsat := walk_sat (P := coreProgram) fn.body (coreProgram_wf fn (List.mem_of_find?_eq_some hf)) hh
-  rw [hw] at hsat
-  have hes : ∀ e ∈ pre.flatMap (flEvs σ), e.Holds rd σ := fun e he => (hsat.1 e he).1
-  have hr : vs.map σ = rets := hsat.2
-  have hal : allocs σ (pre.flatMap (flEvs σ)) = sizes := by rw [i2, hsz]
-  have hown' : ∀ i, RegionL (bufL (fp + fs f) sizes (own fp)) i →
-      ownData cert fp (fp + fs f) f (allocs σ (pre.flatMap (flEvs σ))) (pre.flatMap (flEvs σ)) i :=
-    fun i hi => Or.inl (by rw [hal]; exact bufL_region _ _ _ (hown fp) i hi)
-  have hk := hK rd σ (calls (pre.flatMap (flEvs σ))) (fun i => RegionL Lin i ∨
-      ownData cert fp (fp + fs f) f (allocs σ (pre.flatMap (flEvs σ))) (pre.flatMap (flEvs σ)) i)
-    (fun _ => False) (by rw [i4]; exact hcm) hlow hLk (hkm fp outs ho rd hlow hB hLin hLo)
-    ((hkr fp outs ho).mono_R fun i hi => hi.imp_right (hown' i))
-  have hb' : fp + fs f + sizes.sum = fp + fs f + (allocs σ (pre.flatMap (flEvs σ))).sum := by
-    rw [hal]
-  rw [hb'] at hk
-  -- the number of calls
-  have hcl : (calls (pre.flatMap (flEvs σ))).length ≤
-      (namedP fs names Bs Ps).length := by
-    rw [i4, kdbt_callsMatch_length hcm, kidsAt_length _ _ _ hlen,
-      namedP_length (hn fp).length_eq (hkc fp).length.1 (hkc fp).length.2]
-  obtain ⟨t, ⟨htn, htv, htb, htp, htt, htl, htd⟩, ks, rfl, hkT⟩ :=
-    relAtInWT_of_walk (P := coreProgram) (fs := fs) (cert := cert) (R := RegionL Lin)
-    (D := RegionL []) (Dk := fun i => False ∨ outRegion (kidsAt (kids fp) [] outs) outs i) (N := N)
-    (fp := fp) coreProgram_wf hf (Or.inl hl) hp hw hr hes (by rw [hal, i1]; exact hbuf)
-    (by rw [i3, haddrs]; simp) _ hk (fun A hA => by
-      rw [i5] at hA
-      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hA
-      obtain ⟨i, hi, h | h | h⟩ := hld q (filterMap_of_loadsEv hni hq)
-      · exact ⟨i, hi, Or.inr (Or.inl h)⟩
-      · exact ⟨i, hi, Or.inl (hown' i h)⟩
-      · exact ⟨i, hi, Or.inr (Or.inr (Or.inr h))⟩)
+  obtain ⟨σ, hQ, hp, hdo, hh, hsz, hbuf, hcm, hld⟩ := hσ fp outs hlen ho rd hlow hB hLin hLo
+  obtain ⟨t, ht, ks, rfl, hkT⟩ := relAtInT_flat (R := RegionL Lin) (D := RegionL []) hf hl hb hst haddrs
+    (hown fp) hp hdo hh hsz hbuf _
+    (hK rd σ _ _ _ hcm hlow hLk (hkm fp outs ho rd hlow hB hLin hLo) (hkr fp outs ho))
+    (fun q hq => (hld q (filterMap_of_loadsEv hni hq)).imp fun _ h =>
+      ⟨h.1, h.2.imp_right (Or.imp_right Or.inr)⟩)
     (fun i hi => by obtain ⟨q, hq, _⟩ := hi; simp at hq)
-  refine ⟨_, ⟨htn, htv, htb, htp, by rw [htt, hal], htl, htd⟩, σ, _, ks, rfl,
-    fun fn' es' vs' hf' hw' ↦ ?_⟩
-  rw [hf] at hf'
-  cases hf'
-  rw [hw] at hw'
-  cases hw'
-  exact ⟨hcl, hkT⟩
-
+  refine ⟨_, ht, ⟨σ, _, ks, rfl, fun fn' es' vs' hf' hw' ↦ ?_⟩, σ, _, ks, rfl, hQ⟩
+  rw [calls_of_walk_flat hf hb hst hdo fn' es' vs' hf' hw']
+  refine ⟨?_, hkT⟩
+  refine (callsMatch_length hcm).trans_le ?_
+  rw [kidsAt_length _ _ _ hlen,
+    namedP_length (hn fp).length_eq (hkc fp).length.1 (by rw [List.length_map]; exact (hkc fp).length.2)]
 
 end
 end LeanVM.Guest.B1

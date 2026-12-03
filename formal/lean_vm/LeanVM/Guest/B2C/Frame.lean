@@ -8,8 +8,11 @@
 module
 
 public import LeanVM.Guest.B2C.Static
+public import LeanVM.Guest.CheckStatic
 public import LeanVM.Guest.Value.Tower
+public import LeanVM.Guest.Memory.HonestX
 import Mathlib.Data.List.GetD
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The frame an instance runs on
@@ -18,7 +21,7 @@ import Mathlib.Data.List.GetD
 value's word (`cand_val`): a temporary's only if the value is that temporary, a frame run's or a
 named value's by the sharing check (`shareOk_path`), a fixed constant cell's by the same, no fixed
 frame pointer cell, call site or table target being a value's cell (`valOk`, `apartOk`). So the
-honest memory reads each named value at its cell (`read_val`).
+honest memory, and any memory covering its writes (`Covers`), reads each named value at its cell (`read_valL`).
 -/
 
 namespace LeanVM.Guest.B2C
@@ -28,124 +31,10 @@ open LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section
 
-/-! ## Bits -/
-
-section Bits
-
-theorem bitsNodup_spec : ∀ (l : List ℕ) (s : ℕ), bitsNodup l s = true → l.Nodup ∧ ∀ c ∈ l, s.testBit c = false
-  | [], _, _ => ⟨List.nodup_nil, fun _ h ↦ absurd h List.not_mem_nil⟩
-  | c :: cs, s, h => by
-    simp only [bitsNodup, Bool.and_eq_true, Bool.not_eq_true', bitN_eq] at h
-    obtain ⟨h1, h2⟩ := bitsNodup_spec cs _ h.2
-    refine ⟨List.nodup_cons.mpr ⟨fun hc ↦ ?_, h1⟩, fun c' hc' ↦ ?_⟩
-    · have := h2 c hc
-      rw [testBit_setBit] at this
-      simp at this
-    · rcases List.mem_cons.mp hc' with rfl | hc'
-      · exact h.1
-      · have := h2 c' hc'
-        rw [testBit_setBit, Bool.or_eq_false_iff] at this
-        exact this.1
-
-theorem apart_spec {s t c : ℕ} (h : apart s t = true) (hs : s.testBit c = true) : t.testBit c = false := by
-  simp only [apart, nbeq_iff] at h
-  have := congrArg (fun x ↦ x.testBit c) h
-  simp only [testBit_land', hs, Bool.true_and, Nat.zero_testBit] at this
-  exact this
-
-theorem lt_of_testBit_lt {x c n : ℕ} (hx : x < 2 ^ n) (h : x.testBit c = true) : c < n := by
-  by_contra hc
-  have : x < 2 ^ c := lt_of_lt_of_le hx (Nat.pow_le_pow_right (by norm_num) (by omega))
-  rw [Nat.testBit_lt_two_pow this] at h
-  cases h
-
-theorem mem_bitsOf {l : List ℕ} {c : ℕ} (h : c ∈ l) : (bitsOf l).testBit c = true := (testBit_bitsOf l c).mpr h
-
-theorem testBit_lor_l {x y c : ℕ} (h : x.testBit c = true) : (Nat.lor x y).testBit c = true := by
-  rw [testBit_lor', h, Bool.true_or]
-
-theorem testBit_lor_r {x y c : ℕ} (h : y.testBit c = true) : (Nat.lor x y).testBit c = true := by
-  rw [testBit_lor', h, Bool.or_true]
-
-end Bits
 
 /-! ## The cells apart -/
 
 section Apart
-
-/-- **What `apartOk` says**. -/
-structure Apart (j : ℕ) : Prop where
-  statTmp : ∀ q ∈ (plumbOf j).stat, ∀ p ∈ (plumbOf j).tmps, p.2 ≠ q.1
-  site : ∀ c ∈ siteCells (plumbOf j), (∀ p ∈ (plumbOf j).tmps, p.2 ≠ c) ∧ (∀ p ∈ (plumbOf j).runs, p.2 ≠ c) ∧
-    (∀ q ∈ (plumbOf j).stat, q.1 ≠ c) ∧ c ∉ (certOf j).locs
-  arm : ∀ a ∈ (plumbOf j).arms, (∀ p ∈ (plumbOf j).tmps, p.2 ≠ a.2.1) ∧ (∀ p ∈ (plumbOf j).runs, p.2 ≠ a.2.1) ∧
-    (∀ q ∈ (plumbOf j).stat, q.1 ≠ a.2.1) ∧ a.2.1 ∉ (certOf j).locs ∧ a.2.1 ∉ siteCells (plumbOf j)
-  statNodup : ((plumbOf j).stat.map Prod.fst).Nodup
-  siteNodup : (siteCells (plumbOf j)).Nodup
-  armNodup : ((plumbOf j).arms.map fun a ↦ a.2.1).Nodup
-  env : ∀ p ∈ (certOf j).facts.env, (p.1, PC.fpg 0) ∈ (plumbOf j).stat
-  main : j = 1 → (∀ p ∈ (plumbOf j).tmps, p.2 < Data.mainCells) ∧ (∀ p ∈ (plumbOf j).runs, p.2 < Data.mainCells) ∧
-    (∀ q ∈ (plumbOf j).stat, q.1 < Data.mainCells) ∧ (∀ c ∈ (certOf j).locs, c < Data.mainCells) ∧
-    (∀ c ∈ siteCells (plumbOf j), c < Data.mainCells) ∧ ∀ a ∈ (plumbOf j).arms, a.2.1 < Data.mainCells
-
-theorem apart_of {j : ℕ} (h : apartOk j = true) : Apart j := by
-  unfold apartOk at h
-  simp only [natSeq_eq, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨ha, hb⟩, hc⟩, h4⟩, h5⟩, h6⟩, h8⟩, h7⟩ := h
-  have tc : ∀ p ∈ (plumbOf j).tmps, (tmpCells (plumbOf j)).testBit p.2 = true := fun p hp ↦
-    mem_bitsOf (List.mem_map_of_mem hp)
-  have rc : ∀ p ∈ (plumbOf j).runs, (bitsOf ((plumbOf j).runs.map Prod.snd)).testBit p.2 = true :=
-    fun p hp ↦ mem_bitsOf (List.mem_map_of_mem hp)
-  have stc : ∀ q ∈ (plumbOf j).stat, (bitsOf ((plumbOf j).stat.map Prod.fst)).testBit q.1 = true :=
-    fun q hq ↦ mem_bitsOf (List.mem_map_of_mem hq)
-  have scc : ∀ c ∈ siteCells (plumbOf j), (bitsOf (siteCells (plumbOf j))).testBit c = true :=
-    fun c hc ↦ mem_bitsOf hc
-  have acc : ∀ a ∈ (plumbOf j).arms, (bitsOf ((plumbOf j).arms.map fun a ↦ a.2.1)).testBit a.2.1 = true :=
-    fun a ha ↦ mem_bitsOf (List.mem_map_of_mem (f := fun a : ℕ × ℕ × ℕ ↦ a.2.1) ha)
-  refine ⟨fun q hq p hp he ↦ ?_, fun c hc ↦ ?_, fun a ha ↦ ?_, (bitsNodup_spec _ _ h4).1,
-    (bitsNodup_spec _ _ h5).1, (bitsNodup_spec _ _ h6).1, fun p hp ↦ ?_, fun hj ↦ ?_⟩
-  · have := apart_spec ha (stc q hq)
-    rw [← he, tc p hp] at this; cases this
-  · have hs := apart_spec hb (scc c hc)
-    simp only [testBit_lor', Bool.or_eq_false_iff] at hs
-    obtain ⟨⟨⟨ht, hr⟩, hst⟩, hv⟩ := hs
-    refine ⟨fun p hp he ↦ ?_, fun p hp he ↦ ?_, fun q hq he ↦ ?_, fun hl ↦ ?_⟩
-    · rw [← he, tc p hp] at ht; cases ht
-    · rw [← he, rc p hp] at hr; cases hr
-    · rw [← he, stc q hq] at hst; cases hst
-    · rw [mem_bitsOf hl] at hv; cases hv
-  · have hs := apart_spec hc (acc a ha)
-    simp only [testBit_lor', Bool.or_eq_false_iff] at hs
-    obtain ⟨⟨⟨⟨ht, hr⟩, hst⟩, hv⟩, hsc⟩ := hs
-    refine ⟨fun p hp he ↦ ?_, fun p hp he ↦ ?_, fun q hq he ↦ ?_, fun hl ↦ ?_, fun hl ↦ ?_⟩
-    · rw [← he, tc p hp] at ht; cases ht
-    · rw [← he, rc p hp] at hr; cases hr
-    · rw [← he, stc q hq] at hst; cases hst
-    · rw [mem_bitsOf hl] at hv; cases hv
-    · rw [scc _ hl] at hsc; cases hsc
-  · simp only [List.all_eq_true, List.any_eq_true, Bool.and_eq_true, nbeq_iff, beq_iff_eq] at h8
-    obtain ⟨q, hq, h1, h2⟩ := h8 p hp
-    rw [← h1, ← h2]; exact hq
-  · subst hj
-    simp only [show Nat.beq 1 1 = true from rfl, Bool.cond_true, Nat.blt_eq] at h7
-    have hlt : ∀ c, (Nat.lor (Nat.lor (Nat.lor (Nat.lor (tmpCells (plumbOf 1)) (bitsOf ((plumbOf 1).runs.map Prod.snd)))
-        (bitsOf ((plumbOf 1).stat.map Prod.fst))) (bitsOf (certOf 1).locs)) (bitsOf (siteCells (plumbOf 1)))).testBit c
-          = true ∨ (bitsOf ((plumbOf 1).arms.map fun a ↦ a.2.1)).testBit c = true → c < Data.mainCells := fun c hc ↦
-      lt_of_testBit_lt h7 (by
-        rcases hc with hc | hc
-        · exact testBit_lor_l hc
-        · exact testBit_lor_r hc)
-    refine ⟨fun p hp ↦ hlt _ (Or.inl ?_), fun p hp ↦ hlt _ (Or.inl ?_), fun q hq ↦ hlt _ (Or.inl ?_),
-      fun c hc ↦ hlt _ (Or.inl ?_), fun c hc ↦ hlt _ (Or.inl ?_), fun a ha ↦ hlt _ (Or.inr (acc a ha))⟩
-    · exact testBit_lor_l (testBit_lor_l (testBit_lor_l (testBit_lor_l (tc p hp))))
-    · exact testBit_lor_l (testBit_lor_l (testBit_lor_l (testBit_lor_r (rc p hp))))
-    · exact testBit_lor_l (testBit_lor_l (testBit_lor_r (stc q hq)))
-    · exact testBit_lor_l (testBit_lor_r (mem_bitsOf hc))
-    · exact testBit_lor_r (scc c hc)
-
-theorem apart_j {j : ℕ} (hS : ShareOk j) : Apart j := by
-  exact apart_of (shareStatic_spec hS.1).2.2.1
-
 
 /-- **The chained `match`es' table targets apart**: in no fixed, temporary's, frame run's, call
 site's or `match` target's cell; two chains sharing a target cell read one table at one selector;
@@ -229,43 +118,6 @@ theorem mem_siteE {j : ℕ} {I : Inst} {es : List Ev} {x : ℕ × E} (h : x ∈ 
         have : Nat.beq s.tgt 0 = false := Bool.eq_false_iff.mpr fun hb ↦ ht (nbeq_iff.mp hb)
         simp [this]
 
-/-- A value's cell, from its window's check. -/
-theorem valOk_global {j : ℕ} {G : Glob} {f : CompiledFunction} {main : Bool} (hS : ShareOk j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G f (coreOf j) (certOf j) main i = true) {v : V}
-    (hv : v ∈ (coreOf j).params ++ Stmt.usesList (coreOf j).body ++ Stmt.tmpsList (coreOf j).body) :
-    v = V.n v.idx ∧ cellJ j v < fsN j ∧ bitN (fpgCells (plumbOf j)) (cellJ j v) = false ∧
-      (bitN (tmpCells (plumbOf j)) (cellJ j v) = false ∨ (v.idx, cellJ j v) ∈ (plumbOf j).tmps) := by
-  have hcont := cont_of hchk
-  obtain ⟨-, hsn, -, hpv⟩ := shareStatic_spec hS.1
-  have hA : ∀ i ≤ (snapsOf j).length, ∀ v c, (locW (certOf j) (winW (snapsOf j) i)).get? v.idx = some c →
-      cellJ j v = c := fun i hi v c h ↦
-    locW_get hcont (winW_le hsn hi) (checkWin_parts (hchk _ (winW_le hsn hi))).2 rfl (shareWin_spec (hS.2 i hi)).1 h
-  -- the window's check, at the window's cells
-  have glob : ∀ (loc : Loc), (∀ v c, loc.get? v.idx = some c → cellJ j v = c) →
-      valOk loc (byCell (plumbOf j).tmps) (tmpCells (plumbOf j)) (fpgCells (plumbOf j)) (fsN j) v = true →
-      v = V.n v.idx ∧ cellJ j v < fsN j ∧ bitN (fpgCells (plumbOf j)) (cellJ j v) = false ∧
-        (bitN (tmpCells (plumbOf j)) (cellJ j v) = false ∨ (v.idx, cellJ j v) ∈ (plumbOf j).tmps) := by
-    intro loc hl h
-    obtain ⟨h1, h2, h3, h4, h5⟩ := valOk_spec h
-    have hc : loc.cell v = cellJ j v := (fitV_of hl (vs := [v]) (fun u hu ↦ by
-      rw [List.mem_singleton.mp hu]; exact h) v List.mem_cons_self).2
-    rw [hc] at h3 h4 h5
-    refine ⟨h1, h3, h4, ?_⟩
-    rcases h5 with h5 | h5
-    · exact Or.inl h5
-    · exact Or.inr (listedT_spec h5).2
-  rcases List.mem_append.mp hv with hv | hv
-  · rcases List.mem_append.mp hv with hv | hv
-    · exact glob _ (hA 0 (Nat.zero_le _)) (hpv v hv)
-    · obtain ⟨i, hi, hw⟩ := mem_windows Stmt.usesList usesList_append hS _ 0 (Nat.zero_add _)
-        (by rw [fromW_zero]; exact hv)
-      obtain ⟨-, hval, -⟩ := shareWin_spec (hS.2 i hi)
-      exact glob _ (hA i hi) (hval v (List.mem_append_left _ hw))
-  · obtain ⟨i, hi, hw⟩ := mem_windows Stmt.tmpsList tmpsList_append hS _ 0 (Nat.zero_add _)
-      (by rw [fromW_zero]; exact hv)
-    obtain ⟨-, hval, -⟩ := shareWin_spec (hS.2 i hi)
-    exact glob _ (hA i hi) (hval v (List.mem_append_right _ hw))
-
 end Cand
 
 /-! ## A value's cell -/
@@ -279,7 +131,7 @@ theorem cellJ_mem {j : ℕ} {v : V} (h : 2 ≤ cellJ j v) : cellJ j v ∈ (certO
   · rw [List.getD_eq_default _ _ (by omega)] at h; omega
 
 /-- A node instance's path: its events and returned values. -/
-theorem node_path {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} {j : ℕ}
+theorem node_path {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {j : ℕ}
     (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) :
     I.t.events coreProgram = es ∧ pathRets I.t = vs := by
@@ -307,8 +159,8 @@ variable {j : ℕ} {G : Glob} {fc : CompiledFunction} {main : Bool}
 
 /-- **Every candidate at a value's cell carries its word.** -/
 theorem cand_val (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
-    {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+    (hchk : StaticOk (coreOf j) (certOf j))
+    {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) {Ψ : ℕ → E}
     (hΨ : ∀ u ∈ namedOf (coreOf j).params es vs, 2 ≤ cellJ j u → σ u = Ψ (cellJ j u))
@@ -318,10 +170,10 @@ theorem cand_val (hS : ShareOk j) (hC : ChainApart j)
     {x : ℕ × E} (hx : x ∈ nodeE j f σ I) (hxc : x.1 = cellJ j v) : x.2 = σ v := by
   obtain ⟨i, rfl, -, -, -, hc, -, hcert, -⟩ := fn_of_idx hj
   have hcJ : ∀ u, cert f u = cellJ (i + 1) u := fun u ↦ hcert u
-  have FS := fnStatic hS hchk
-  have AP := apart_j hS
+  have FS := fnStatic hS
+  have AP := hS.apart
   obtain ⟨hev, hvs⟩ := node_path ht hj hw
-  obtain ⟨-, -, hfc, htc⟩ := valOk_global hS hchk (namedOf_sub hw hv)
+  obtain ⟨-, -, hfc, htc⟩ := valOk_global hS (namedOf_sub hw hv)
   have hvΨ := hΨ v hv h2
   simp only [nodeE, List.mem_append, hev, hvs] at hx
   rcases hx with ((((((hx | hx) | hx) | hx) | hx) | hx) | hx) | hx
@@ -341,7 +193,7 @@ theorem cand_val (hS : ShareOk j) (hC : ChainApart j)
     · have := FS.tmpsFun _ htc _ ht2 rfl
       simp only at this
       show σ t = σ v
-      rw [ht1, ← this, ← (valOk_global hS hchk (namedOf_sub hw hv)).1]
+      rw [ht1, ← this, ← (valOk_global hS (namedOf_sub hw hv)).1]
   · -- a frame run's
     obtain ⟨p, r, rs, he, k, hk, rfl⟩ := mem_runsE hx
     have ha : Atom.frameAddr p (r :: rs) ∈ lAtoms (coreOf (i + 1)).body :=
@@ -386,16 +238,17 @@ theorem cand_val (hS : ShareOk j) (hC : ChainApart j)
       omega
     · cases hx
 
-/-- **The honest memory reads each named value at its cell.** -/
-theorem read_val {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
-    (h : Honest coreProgram fs H C hdr T rd args rets) (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
-    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
+/-- **A memory covering the honest writes reads each named value at its cell.** -/
+theorem read_valL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
+    (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
+    (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
+    (hchk : StaticOk (coreOf j) (certOf j))
+    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) (he : ∀ e ∈ es, e.Holds rd σ)
     {v : V} (hv : v ∈ namedOf (coreOf j).params es vs) (h2 : 2 ≤ cellJ j v) (hn : cellJ j v < fsN j) :
-    (honest coreProgram fs H C hdr T).read (addressOfIndex (I.fp + cellJ j v)) = some (σ v) := by
-  obtain ⟨Ψ, hΨ, hst⟩ := shareOk_path hS hchk hw he
+    L.read (addressOfIndex (I.fp + cellJ j v)) = some (σ v) := by
+  obtain ⟨Ψ, hΨ, hst⟩ := shareOk_path hS hw he
   obtain ⟨i, rfl, -, -, -, -, hfs, hcert, -⟩ := fn_of_idx hj
   have hmem : (cellJ (i + 1) v, σ v) ∈ C I := by
     rw [C_node ht hj, hfs]
@@ -406,7 +259,7 @@ theorem read_val {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
     simp only [nodeE, List.mem_append, valE, List.mem_map, hev, hvs]
     exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr ⟨v, hv, rfl⟩))))
   rw [addressOfIndex, pow_add]
-  exact h.read_C hI hmem
+  exact hL.read_C h hI hmem
 
 end Val
 
@@ -417,7 +270,7 @@ section Others
 variable {j : ℕ} {G : Glob} {fc : CompiledFunction} {main : Bool}
 
 /-- The run value at a fixed cell is a named value of the path at it. -/
-theorem run_named {f : String} {σ : Val} (hj : idxOf f = some j) {es : List Ev} {vs : List V}
+theorem run_named {f : FnId} {σ : Val} (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) (FS : FnStatic j) {x : ℕ × E} (hx : x ∈ runsE f σ es) :
     ∃ u ∈ namedOf (coreOf j).params es vs, cellJ j u = x.1 ∧ x.2 = σ u := by
   obtain ⟨i, rfl, -, -, -, -, -, hcert, -⟩ := fn_of_idx hj
@@ -437,28 +290,29 @@ theorem cellJ_tmp_listed {u : V} {c : ℕ} (htc : bitN (tmpCells (plumbOf j)) c 
     rw [bitN_eq, this] at htc; cases htc
   · exact htc
 
-/-- **The honest memory reads each fixed cell's word.** -/
-theorem read_stat {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
-    (h : Honest coreProgram fs H C hdr T rd args rets) (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
-    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
+/-- **A memory covering the honest writes reads each fixed cell's word.** -/
+theorem read_statL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
+    (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
+    (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
+    (hchk : StaticOk (coreOf j) (certOf j))
+    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) (he : ∀ e ∈ es, e.Holds rd σ)
     {q : ℕ × PC} (hq : q ∈ (plumbOf j).stat) (h2 : 2 ≤ q.1) (hn : q.1 < fsN j) :
-    (honest coreProgram fs H C hdr T).read (addressOfIndex (I.fp + q.1)) = some (q.2.word
+    L.read (addressOfIndex (I.fp + q.1)) = some (q.2.word
         I.fp) := by
-  obtain ⟨Ψ, hΨ, hst⟩ := shareOk_path hS hchk hw he
+  obtain ⟨Ψ, hΨ, hst⟩ := shareOk_path hS hw he
   have hΨ' : ∀ u ∈ namedOf (coreOf j).params es vs, 2 ≤ cellJ j u → σ u = Ψ (cellJ j u) :=
     fun u hu hc ↦ hΨ u (by simpa [namedOf, List.append_assoc] using hu) hc
-  have FS := fnStatic hS hchk
-  have AP := apart_j hS
+  have FS := fnStatic hS
+  have AP := hS.apart
   obtain ⟨i, rfl, -, -, -, -, hfs, hcert, -⟩ := fn_of_idx hj
   have hcJ : ∀ u, cert f u = cellJ (i + 1) u := fun u ↦ hcert u
   obtain ⟨hev, hvs⟩ := node_path ht hj hw
   -- a value at the cell: the cell holds a constant, the value's word
   have hval : ∀ u ∈ namedOf (coreOf (i + 1)).params es vs, cellJ (i + 1) u = q.1 → σ u = q.2.word I.fp := by
     intro u hu hcu
-    obtain ⟨-, -, hfc, -⟩ := valOk_global hS hchk (namedOf_sub hw hu)
+    obtain ⟨-, -, hfc, -⟩ := valOk_global hS (namedOf_sub hw hu)
     rcases q with ⟨o, ⟨a, b⟩ | e⟩
     · simp only at hcu ⊢
       rw [hΨ' u hu (by rw [hcu]; exact h2), hcu, hst o a b hq]; rfl
@@ -501,19 +355,20 @@ theorem read_stat {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
         omega
       · cases hx
   rw [addressOfIndex, pow_add]
-  exact h.read_C hI hmem
+  exact hL.read_C h hI hmem
 
-/-- **The honest memory reads each temporary of the path at its cell.** -/
-theorem read_tmp {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
-    (h : Honest coreProgram fs H C hdr T rd args rets) (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
-    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
+/-- **A memory covering the honest writes reads each temporary of the path at its cell.** -/
+theorem read_tmpL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
+    (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
+    (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
+    (hchk : StaticOk (coreOf j) (certOf j))
+    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) {t : V} (htm : t ∈ coreProgram.temps f)
     (h2 : 2 ≤ cellJ j t) (hn : cellJ j t < fsN j) :
-    (honest coreProgram fs H C hdr T).read (addressOfIndex (I.fp + cellJ j t)) = some (σ t) := by
-  have FS := fnStatic hS hchk
-  have AP := apart_j hS
+    L.read (addressOfIndex (I.fp + cellJ j t)) = some (σ t) := by
+  have FS := fnStatic hS
+  have AP := hS.apart
   obtain ⟨i, rfl, -, -, -, -, hfs, hcert, -⟩ := fn_of_idx hj
   have hcJ : ∀ u, cert f u = cellJ (i + 1) u := fun u ↦ hcert u
   obtain ⟨hev, hvs⟩ := node_path ht hj hw
@@ -550,7 +405,7 @@ theorem read_tmp {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
     · simp only [valE, List.mem_map] at hx
       obtain ⟨u, hu, rfl⟩ := hx
       simp only [hcJ] at hxc ⊢
-      obtain ⟨hu1, -, -, htc⟩ := valOk_global hS hchk (namedOf_sub hw hu)
+      obtain ⟨hu1, -, -, htc⟩ := valOk_global hS (namedOf_sub hw hu)
       rw [hxc] at htc
       rw [same u hu1 (cellJ_tmp_listed htc ht2)]
     · exact absurd (hxc ▸ rfl) ((AP.site _ (mem_siteE hx)).1 _ ht2)
@@ -567,20 +422,21 @@ theorem read_tmp {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
         omega
       · cases hx
   rw [addressOfIndex, pow_add]
-  exact h.read_C hI hmem
+  exact hL.read_C h hI hmem
 
-/-- **The honest memory reads each table jump's target.** -/
-theorem read_arm {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
-    (h : Honest coreProgram fs H C hdr T rd args rets) (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
-    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
+/-- **A memory covering the honest writes reads each table jump's target.** -/
+theorem read_armL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
+    (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
+    (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
+    (hchk : StaticOk (coreOf j) (certOf j))
+    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs)
     {a : ℕ × ℕ × ℕ} (ha : a ∈ (plumbOf j).arms) (h2 : 2 ≤ a.2.1) (hn : a.2.1 < fsN j) :
-    (honest coreProgram fs H C hdr T).read (addressOfIndex (I.fp + a.2.1)) = some (armWord σ a.1
+    L.read (addressOfIndex (I.fp + a.2.1)) = some (armWord σ a.1
         a.2.2) := by
-  have FS := fnStatic hS hchk
-  have AP := apart_j hS
+  have FS := fnStatic hS
+  have AP := hS.apart
   obtain ⟨i, rfl, -, -, -, -, hfs, hcert, -⟩ := fn_of_idx hj
   have hcJ : ∀ u, cert f u = cellJ (i + 1) u := fun u ↦ hcert u
   obtain ⟨hev, hvs⟩ := node_path ht hj hw
@@ -623,21 +479,22 @@ theorem read_arm {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
         omega
       · cases hx
   rw [addressOfIndex, pow_add]
-  exact h.read_C hI hmem
+  exact hL.read_C h hI hmem
 
-/-- **The honest memory reads a chained `match`'s target**, on the arm the path takes, as the
+/-- **A memory covering the honest writes reads a chained `match`'s target**, on the arm the path takes, as the
 next table's word at the next selector. -/
-theorem read_chain {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
-    (h : Honest coreProgram fs H C hdr T rd args rets) (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
-    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
+theorem read_chainL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
+    (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
+    (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
+    (hchk : StaticOk (coreOf j) (certOf j))
+    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs)
     {ch : ℕ × ℕ × List ℕ × ℕ × ℕ} (hch : ch ∈ (plumbOf j).chains) {k t : ℕ} (hkt : ch.2.2.1[k]? = some t)
     (hσk : σ (V.n ch.2.1) = ofK (addressOfIndex k)) (h2 : 2 ≤ t) (hn : t < fsN j) :
-    (honest coreProgram fs H C hdr T).read (addressOfIndex (I.fp + t)) =
+    L.read (addressOfIndex (I.fp + t)) =
       some (armWord σ ch.2.2.2.1 ch.2.2.2.2) := by
-  have FS := fnStatic hS hchk
+  have FS := fnStatic hS
   obtain ⟨i, rfl, -, -, -, -, hfs, hcert, -⟩ := fn_of_idx hj
   have hcJ : ∀ u, cert f u = cellJ (i + 1) u := fun u ↦ hcert u
   obtain ⟨hev, hvs⟩ := node_path ht hj hw
@@ -679,7 +536,7 @@ theorem read_chain {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
       · rw [hC.main h1] at hch; cases hch
       · cases hx
   rw [addressOfIndex, pow_add]
-  exact h.read_C hI hmem
+  exact hL.read_C h hI hmem
 
 end Others
 
@@ -687,57 +544,38 @@ end Others
 
 section Args
 
-/-- The first window's check places the parameters at cells `2, 3, …`. -/
-theorem checkWin_params {G : Glob} {f : CompiledFunction} {cf : Core.Fn} {C : Check.Cert} {main
-    : Bool}
-    (hc : checkWin G f cf C main 0 = true) (hcont : Cont C C.cuts.length) :
-    ∀ m (hm : m < cf.params.length), C.locs.getD cf.params[m].idx 0 = 2 + m := by
-  have hins := (checkWin_parts hc).2
-  unfold checkWin at hc
-  rcases hR : execWinS C.facts f (C.cutAt 0).J (C.cutAt 0).env ((C.succAt 0).drop 1) (C.endAt f 0) with
-    ⟨segs, dead⟩
-  rw [hR] at hc
-  simp only [listSeq_eq, Trie.seq_eq, Bool.and_eq_true] at hc
-  obtain ⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, h0⟩, -⟩ := hc
-  simp only [beq_self_eq_true, Bool.cond_true, Bool.and_eq_true] at h0
-  intro m hm
-  have := runAt_sound h0.1 m hm
-  unfold cellOf at this
-  rcases hg : getF (C.locAt 0) cf.params[m].idx with _ | c
-  · rw [hg, Option.getD_none] at this; omega
-  · rw [hg, Option.getD_some] at this
-    rw [locAt_val hcont (Nat.zero_le _) hins rfl hg, this]
-
 variable {j : ℕ} {G : Glob} {fc : CompiledFunction} {main : Bool}
 
-/-- **A callee's frame holds its arguments** at cells `2 + k`, whether it runs or not. -/
-theorem read_args {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
-    (h : Honest coreProgram fs H C hdr T rd args rets) (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
-    {J : Inst} (hJ : J ∈ honestInsts coreProgram fs H hdr T) {g : String} (hj : idxOf g = some j)
+/-- **A callee's frame holds its arguments** at cells `2 + k`, whether it runs or not, on a memory
+covering the honest writes. -/
+theorem read_argsL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
+    (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
+    (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
+    (hchk : StaticOk (coreOf j) (certOf j))
+    {J : Inst} (hJ : J ∈ honestInsts coreProgram fs H hdr T) {g : FnId} (hj : idxOf g = some j)
     (hgood : (∃ σ bufs kids es vs, J.t = .node g σ bufs kids ∧
       walk σ (coreOf j).body = .ret es vs ∧ ∀ e ∈ es, e.Holds rd σ) ∨ ∃ σ, J.t = .phantom g σ)
     (k : ℕ) (hk : k < (coreOf j).params.length) :
-    (honest coreProgram fs H C hdr T).read (addressOfIndex (J.fp + (2 + k))) = some (J.t.val (coreOf j).params[k]) := by
-  have hcont := cont_of hchk
-  have hpc := checkWin_params (hchk 0 (Nat.zero_le _)) hcont k hk
+    L.read (addressOfIndex (J.fp + (2 + k))) = some (J.t.val (coreOf j).params[k]) := by
+  have hpc := hchk.params k hk
   have hpk : (coreOf j).params[k] ∈ (coreOf j).params ++ Stmt.usesList (coreOf j).body ++
       Stmt.tmpsList (coreOf j).body := List.mem_append_left _ (List.mem_append_left _ (List.getElem_mem hk))
-  obtain ⟨hvn, hlt, hfc, -⟩ := valOk_global hS hchk hpk
+  obtain ⟨hvn, -, hfc, -⟩ := valOk_global hS hpk
+  have hlt := valOk_param hS (List.getElem_mem hk)
   rw [show cellJ j (coreOf j).params[k] = 2 + k from hpc] at hlt hfc
   rcases hgood with ⟨σ, bufs, kids, es, vs, ht, hw, he⟩ | ⟨σ, ht⟩
-  · have := read_val h hS hC hchk hJ ht hj hw he (v := (coreOf j).params[k])
+  · have := read_valL h hL hS hC hchk hJ ht hj hw he (v := (coreOf j).params[k])
       (by simp only [namedOf, List.mem_append]; exact Or.inl (Or.inl (List.getElem_mem hk)))
       (by rw [show cellJ j (coreOf j).params[k] = 2 + k from hpc]; omega)
       (by rw [show cellJ j (coreOf j).params[k] = 2 + k from hpc]; exact hlt)
     rw [show cellJ j (coreOf j).params[k] = 2 + k from hpc] at this
     rw [ht]; exact this
-  · obtain ⟨i, rfl, -, -, -, -, hfs, hcert, -⟩ := fn_of_idx hj
-    have AP := apart_j hS
+  · obtain ⟨i, rfl, -, -, -, -, -, hcert, -⟩ := fn_of_idx hj
+    have AP := hS.apart
     have hmem : (2 + k, σ (coreOf (i + 1)).params[k]) ∈ C J := by
-      rw [C_phantom ht hj, hfs]
+      rw [C_phantom ht hj, fs_tailKey hj]
       refine frameE_cell ⟨(cert g (coreOf (i + 1)).params[k], σ (coreOf (i + 1)).params[k]), ?_, ?_⟩
-        (by omega) hlt fun x hx hxc ↦ ?_
+        (by omega) (param_lt_tailN hk hlt) fun x hx hxc ↦ ?_
       · simp only [phantomE, List.mem_append, valE, List.mem_map]
         exact Or.inl ⟨_, List.getElem_mem hk, rfl⟩
       · rw [hcert]; exact hpc
@@ -745,7 +583,7 @@ theorem read_args {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
       rcases hx with ⟨u, hu, rfl⟩ | ⟨p, hp, rfl⟩
       · obtain ⟨m, hm, rfl⟩ := List.mem_iff_getElem.mp hu
         simp only at hxc ⊢
-        rw [hcert, checkWin_params (hchk 0 (Nat.zero_le _)) hcont m hm] at hxc
+        rw [hcert, hchk.params m hm] at hxc
         obtain rfl : m = k := by omega
         rfl
       · simp only at hxc
@@ -753,50 +591,43 @@ theorem read_args {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
         have : (fpgCells (plumbOf (i + 1))).testBit p.1 = true := mem_bitsOf (List.mem_filterMap.mpr ⟨_, hst, rfl⟩)
         rw [bitN_eq, ← hxc, this] at hfc; cases hfc
     rw [addressOfIndex, pow_add, ht]
-    exact h.read_C hJ hmem
+    exact hL.read_C h hJ hmem
 
-/-- The fixed cells lie in the frame. -/
-theorem stat_in (hS : ShareOk j) {q : ℕ × PC} (hq : q ∈ (plumbOf j).stat) : 2 ≤ q.1 ∧ q.1 < fsN j := by
-  obtain ⟨hlists, -, -, -⟩ := shareStatic_spec hS.1
-  simp only [listsOk, Exec.Trie.seq_eq, natSeq_eq, Bool.and_eq_true, List.all_eq_true] at hlists
-  have := (hlists.1.1.1.1.1 q hq).1
-  simp only [Nat.ble_eq, Nat.blt_eq] at this
-  exact this
-
-/-- **A callee's frame holds its frame pointer** in its entry environment's cells, whether it runs
-or not. -/
-theorem read_self {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
-    (h : Honest coreProgram fs H C hdr T rd args rets) (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
-    {J : Inst} (hJ : J ∈ honestInsts coreProgram fs H hdr T) {g : String} (hj : idxOf g = some j)
+/-- **A callee's frame holds its frame pointer** in its entry environment's cells, on a memory
+covering the honest writes, whether it runs or not. -/
+theorem read_selfL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
+    (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
+    (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
+    (hchk : StaticOk (coreOf j) (certOf j))
+    {J : Inst} (hJ : J ∈ honestInsts coreProgram fs H hdr T) {g : FnId} (hj : idxOf g = some j)
     (hgood : (∃ σ bufs kids es vs, J.t = .node g σ bufs kids ∧
       walk σ (coreOf j).body = .ret es vs ∧ ∀ e ∈ es, e.Holds rd σ) ∨ ∃ σ, J.t = .phantom g σ)
     {o : ℕ} (ho : o ∈ (certOf j).facts.env.map Prod.fst) :
-    (honest coreProgram fs H C hdr T).read (addressOfIndex (J.fp + o)) = some (ofK (addressOfIndex
+    L.read (addressOfIndex (J.fp + o)) = some (ofK (addressOfIndex
         J.fp)) := by
-  have AP := apart_j hS
+  have AP := hS.apart
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp ho
   have hst := AP.env p hp
   obtain ⟨h2, hn⟩ := stat_in hS hst
   rcases hgood with ⟨σ, bufs, kids, es, vs, ht, hw, he⟩ | ⟨σ, ht⟩
-  · have := read_stat h hS hC hchk hJ ht hj hw he hst h2 hn
+  · have := read_statL h hL hS hC hchk hJ ht hj hw he hst h2 hn
     simpa [PC.word] using this
-  · obtain ⟨i, rfl, -, -, -, -, hfs, hcert, -⟩ := fn_of_idx hj
+  · obtain ⟨i, rfl, -, -, -, -, -, hcert, -⟩ := fn_of_idx hj
     have hmem : (p.1, ofK (addressOfIndex J.fp)) ∈ C J := by
-      rw [C_phantom ht hj, hfs]
-      refine frameE_cell ⟨(p.1, ofK (addressOfIndex J.fp)), ?_, rfl⟩ h2 hn fun x hx hxc ↦ ?_
+      rw [C_phantom ht hj, fs_tailKey hj]
+      refine frameE_cell ⟨(p.1, ofK (addressOfIndex J.fp)), ?_, rfl⟩ h2 (env_lt_tailN hp hn) fun x hx hxc ↦ ?_
       · simp only [phantomE, List.mem_append, List.mem_map]
         exact Or.inr ⟨p, hp, rfl⟩
       simp only [phantomE, List.mem_append, valE, List.mem_map] at hx
       rcases hx with ⟨u, hu, rfl⟩ | ⟨p', -, rfl⟩
       · simp only [hcert] at hxc
-        obtain ⟨-, -, hfc, -⟩ := valOk_global hS hchk (v := u)
+        obtain ⟨-, -, hfc, -⟩ := valOk_global hS (v := u)
           (List.mem_append_left _ (List.mem_append_left _ hu))
         have : (fpgCells (plumbOf (i + 1))).testBit p.1 = true := mem_bitsOf (List.mem_filterMap.mpr ⟨_, hst, rfl⟩)
         rw [bitN_eq, show cellJ (i + 1) u = p.1 from hxc, this] at hfc; cases hfc
       · rfl
     rw [addressOfIndex, pow_add]
-    exact h.read_C hJ hmem
+    exact hL.read_C h hJ hmem
 
 end Args
 
@@ -815,7 +646,7 @@ theorem kidsValid_length {rd : Reader} {σ : Val} : ∀ {cs : List Call} {ks : L
   | _ :: _, [], h => h.elim
 
 /-- A node instance valid on a reader, along its function's path. -/
-theorem node_valid {rd : Reader} {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem node_valid {rd : Reader} {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) (hg : I.Good coreProgram rd) :
     ∃ es vs, walk σ (coreOf j).body = .ret es vs ∧ (∀ e ∈ es, e.Holds rd σ) ∧
       Tree.KidsValid coreProgram rd σ (calls es) kids := by
@@ -829,16 +660,16 @@ theorem node_valid {rd : Reader} {I : Inst} {f : String} {σ : Val} {bufs : List
 
 /-- **One callee frame per call.** -/
 theorem frame_len {hdr : E × E} {T : Tree} {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T)
-    {rd : Reader} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids)
+    {rd : Reader} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids)
     {es : List Ev} (hk : Tree.KidsValid coreProgram rd σ (calls es) kids) :
     I.kidFps.length = (calls es).length := by
-  rw [honest_kidFps hI, length_kidPos, List.length_map, ht]
+  rw [honest_kidFps hI, List.length_map, length_kidPos, List.length_map, ht]
   exact kidsValid_length hk
 
 /-- **The frame addresses** are the runs' addresses in the frame. -/
 theorem frame_addr {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
     (h : HonestAt coreProgram fs H C hdr T cert rd args rets) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
+    (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) :
     ∀ q ∈ addrs es, σ q.1 = ofK (addressOfIndex (I.fp + cellJ j q.2)) := by
@@ -849,7 +680,7 @@ theorem frame_addr {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
 
 /-- **A loop's last callee frame** is right after its own. -/
 theorem frame_tail {hdr : E × E} {T : Tree} {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids)
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids)
     (hj : idxOf f = some j) (hl : (coreOf j).loop = true) {kfp : ℕ} (hk : I.kidFps.getLast? = some kfp) :
     kfp = I.fp + fsN j := by
   obtain ⟨i, rfl, hi, -, hf, hc, hfs, -⟩ := fn_of_idx hj
@@ -858,7 +689,7 @@ theorem frame_tail {hdr : E × E} {T : Tree} {I : Inst} (hI : I ∈ honestInsts 
   have hne : I.t.kids ≠ [] := by
     intro he
     have hlen := congrArg List.length (honest_kidFps hI)
-    rw [length_kidPos, List.length_map, he] at hlen
+    rw [List.length_map, length_kidPos, List.length_map, he] at hlen
     rw [List.length_eq_zero_iff.mp hlen] at hk
     cases hk
   rw [honest_kidFps_getLast? hI hlp hne] at hk
@@ -912,13 +743,13 @@ def SitesApart (j : ℕ) (es : List Ev) : Prop :=
 
 /-- Every candidate at a cell of a call's site, other than that site's, is ruled out. -/
 theorem cand_site (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
-    {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+    (hchk : StaticOk (coreOf j) (certOf j))
+    {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) {o : ℕ} (ho : o ∈ siteCells (plumbOf j)) (h2 : 2 ≤ o)
     {x : ℕ × E} (hx : x ∈ nodeE j f σ I) (hxc : x.1 = o) : x ∈ siteE j I es := by
-  have FS := fnStatic hS hchk
-  have AP := apart_j hS
+  have FS := fnStatic hS
+  have AP := hS.apart
   obtain ⟨i, rfl, -, -, -, -, -, hcert, -⟩ := fn_of_idx hj
   have hcJ : ∀ u, cert f u = cellJ (i + 1) u := fun u ↦ hcert u
   obtain ⟨hev, hvs⟩ := node_path ht hj hw
@@ -1003,20 +834,20 @@ theorem H_K {I : Inst} (hl : coreProgram.loop I.t.name = false) (i : ℕ) : KHdr
 
 mutual
 /-- Every instance's header is its tree's, or of `K`. -/
-theorem insts_hdr : ∀ (t : Tree) (fp : ℕ) (h : E × E), ∀ J ∈ t.insts fs coreProgram.loop H fp h,
+theorem insts_hdr : ∀ (t : Tree) (pos : ℕ × ℕ) (h : E × E), ∀ J ∈ t.insts fs coreProgram.loop H pos h,
     J.hdr = h ∨ KHdr J.hdr
-  | .node f σ bufs kids, fp, h, J, hJ => by
+  | .node f σ bufs kids, pos, h, J, hJ => by
       rw [insts_node, List.mem_cons] at hJ
       rcases hJ with rfl | hJ
       · exact Or.inl rfl
       · rcases instsKids_hdr kids _ _ 0 J hJ with he | hk
         · exact Or.inl he
         · exact Or.inr hk
-  | .phantom .., fp, h, J, hJ => by
+  | .phantom .., pos, h, J, hJ => by
       rw [insts_phantom, List.mem_singleton] at hJ
       subst hJ; exact Or.inl rfl
 
-theorem instsKids_hdr : ∀ (ks : List Tree) (ps : List ℕ) (I : Inst) (i : ℕ),
+theorem instsKids_hdr : ∀ (ks : List Tree) (ps : List (ℕ × ℕ)) (I : Inst) (i : ℕ),
     ∀ J ∈ Tree.instsKids fs coreProgram.loop H I i ps ks, J.hdr = I.hdr ∨ KHdr J.hdr
   | [], _, _, _, J, hJ => by rw [instsKids_nil] at hJ; exact absurd hJ List.not_mem_nil
   | _ :: _, [], _, _, J, hJ => by rw [instsKids_nil_left] at hJ; exact absurd hJ List.not_mem_nil
@@ -1029,7 +860,8 @@ theorem instsKids_hdr : ∀ (ks : List Tree) (ps : List ℕ) (I : Inst) (i : ℕ
       · exact instsKids_hdr ks ps I (i + 1) J hJ
 end
 
-theorem instsKids_hdrK {I : Inst} (hI : ∀ i, KHdr (H I i)) : ∀ (ks : List Tree) (ps : List ℕ) (i : ℕ),
+theorem instsKids_hdrK {I : Inst} (hI : ∀ i, KHdr (H I i)) :
+    ∀ (ks : List Tree) (ps : List (ℕ × ℕ)) (i : ℕ),
     ∀ J ∈ Tree.instsKids fs coreProgram.loop H I i ps ks, KHdr J.hdr
   | [], _, _, J, hJ => by rw [instsKids_nil] at hJ; exact absurd hJ List.not_mem_nil
   | _ :: _, [], _, J, hJ => by rw [instsKids_nil_left] at hJ; exact absurd hJ List.not_mem_nil
@@ -1041,11 +873,11 @@ theorem instsKids_hdrK {I : Inst} (hI : ∀ i, KHdr (H I i)) : ∀ (ks : List Tr
         · exact hk
       · exact instsKids_hdrK hI ks ps (i + 1) J hJ
 
-theorem main_not_loop : coreProgram.loop "main" = false := by decide +kernel
+theorem main_not_loop : coreProgram.loop fn_idx% «main» = false := by decide +kernel
 
 /-- **Every instance but `main`'s returns to registers of `K`.** -/
-theorem honest_hdrK {hdr : E × E} {T : Tree} (hT : T.name = "main") {J : Inst}
-    (hJ : J ∈ honestInsts coreProgram fs H hdr T) (hn : J.t.name ≠ "main") : KHdr J.hdr := by
+theorem honest_hdrK {hdr : E × E} {T : Tree} (hT : T.name = fn_idx% «main») {J : Inst}
+    (hJ : J ∈ honestInsts coreProgram fs H hdr T) (hn : J.t.name ≠ fn_idx% «main») : KHdr J.hdr := by
   unfold honestInsts at hJ
   cases T with
   | phantom f σ =>
@@ -1086,7 +918,7 @@ theorem kidsValid_at {rd : Reader} {σ : Val} : ∀ {cs : List Call} {ks : List 
 /-- **The `i`-th callee of a path**: an instance at the `i`-th callee frame, with the header
 `H I i`, valid if the call is taken, else a phantom with the arguments. -/
 theorem kid_inst {hdr : E × E} {T : Tree} {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T)
-    {rd : Reader} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids)
+    {rd : Reader} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids)
     {es : List Ev} (hk : Tree.KidsValid coreProgram rd σ (calls es) kids) {i : ℕ} {c : Call} {kfp : ℕ}
     (hc : (calls es)[i]? = some c) (hp : I.kidFps[i]? = some kfp) :
     ∃ J ∈ honestInsts coreProgram fs H hdr T, J.fp = kfp ∧ J.hdr = H I i ∧ J.t.name = c.f ∧

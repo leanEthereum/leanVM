@@ -6,23 +6,23 @@
 
 use super::deferred::{DeferredBytecodeClaim, bytecode_vars as deferred_vars};
 use super::error::AggregateError;
-use super::guest::{fs_seed, unified_guest};
+use super::guest::{fiat_shamir_iv_scalars, unified_guest};
 
+pub use super::error::AggregateError as AggregationError;
 #[cfg(any(test, feature = "fuzzing"))]
 use super::hints::FORGE;
 use super::hints::Forgery;
 pub use super::hints::Hints;
 pub use super::node::build_node;
-pub use super::error::AggregateError as AggregationError;
-pub use crate::{AggregateClaims as EthereumClaims, LeanSphincsClaim, LeanXmssClaim, MAX_RECURSIONS};
-pub use crate::proof::OutputClaims;
 use super::placeholders::placeholder_map;
-use super::proof::{AggregateClaims, AggregateProof};
 use super::statement::statement_digest;
+pub use crate::OutputClaims;
+use crate::{AggregateClaims, AggregateProof};
+pub use crate::{AggregateClaims as EthereumClaims, LeanSphincsClaim, LeanXmssClaim, MAX_RECURSIONS};
 use isa::{Program, Prover};
+use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::{self, ProveError};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
-use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use primitives::field::F128;
 use verifier::E;
 
@@ -140,7 +140,10 @@ pub fn run_guest(witness: &[(String, Vec<Vec<F128>>)], public_input: [F128; 2]) 
 /// The VM statement of an aggregate of `claims` deferring `value` at `point`, nothing checked: what a forged
 /// witness has to reach when it claims something else.
 pub fn statement_of(claims: &AggregateClaims, point: &[F128], value: F128) -> [F128; 2] {
-    let defer = DeferredBytecodeClaim { bytecode_point: point.to_vec(), bytecode_value: value };
+    let defer = DeferredBytecodeClaim {
+        bytecode_point: point.to_vec(),
+        bytecode_value: value,
+    };
     statement_digest(claims, &defer)
 }
 
@@ -166,11 +169,10 @@ pub fn guest_source() -> (&'static str, std::collections::BTreeMap<String, Strin
     (include_str!("../../../guests/lean_ethereum.py"), placeholder_map(kbc))
 }
 
-/// The seed of the guest's own Fiat-Shamir IV, as two cells.
+/// The guest's own Fiat-Shamir IV, as two cells.
 pub fn seed() -> [F128; 2] {
-    fs_seed()
+    fiat_shamir_iv_scalars()
 }
-
 
 // ---- the pre-restructure surface the fuzz targets are written against ----
 // `EthereumProof` (a proof carrying its claims) and the compat `aggregate`, on the new API, generic over
@@ -294,7 +296,10 @@ pub fn child_of(proof: &EthereumProof) -> (AggregateClaims, AggregateProof) {
 
 impl EthereumProof {
     fn into_inner_cloned(&self) -> AggregateProof {
-        AggregateProof { bytecode_point: self.proof.bytecode_point.clone(), proof: self.proof.proof.clone() }
+        AggregateProof {
+            bytecode_point: self.proof.bytecode_point.clone(),
+            proof: self.proof.proof.clone(),
+        }
     }
 }
 
@@ -308,8 +313,7 @@ pub fn aggregate_compat<P: Prover>(
     declare: Option<&AggregateClaims>,
     log_inv_rate: usize,
 ) -> Result<EthereumProof, AggregateError> {
-    let children: Vec<(AggregateClaims, AggregateProof)> =
-        children.iter().map(child_of).collect();
+    let children: Vec<(AggregateClaims, AggregateProof)> = children.iter().map(child_of).collect();
     let blobs = (!blobs.is_empty())
         .then(|| {
             let rows: Vec<lean_da::Blob> = blobs
@@ -330,7 +334,14 @@ pub fn aggregate_compat<P: Prover>(
         None => OutputClaims::All,
         Some(claims) => OutputClaims::Only(claims),
     };
-    let (claims, proof, _) = super::aggregate::<P>(&children, raw_lean_xmss, raw_lean_sphincs, blobs.as_ref(), output, log_inv_rate)?;
+    let (claims, proof, _) = super::aggregate::<P>(
+        &children,
+        raw_lean_xmss,
+        raw_lean_sphincs,
+        blobs.as_ref(),
+        output,
+        log_inv_rate,
+    )?;
     let defer = DeferredBytecodeClaim::recompute(proof.bytecode_point.clone());
     Ok(EthereumProof { claims, defer, proof })
 }

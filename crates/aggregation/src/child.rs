@@ -11,9 +11,9 @@ use primitives::field::F128;
 /// The stacked WHIR opening of a `2^mu` stack at a rate: the verifier's config, then each level's message columns
 /// after its folds and its Merkle tree's depth. The hint builder needs it for the real opening and the placeholder map
 /// for every candidate size, so it lives here: a candidate whose shape differed from the real one would compile a
-/// guest that cannot open the proof it is handed.
-pub(super) fn whir_levels(mu: usize, log_inv_rate: usize) -> (verifier::WhirConfig, Vec<usize>, Vec<usize>) {
-    let config = verifier::derive_config(mu, log_inv_rate).expect("stacked whir config");
+/// guest that cannot open the proof it is handed. `None` for a shape no proof has.
+pub(super) fn whir_levels(mu: usize, log_inv_rate: usize) -> Option<(verifier::WhirConfig, Vec<usize>, Vec<usize>)> {
+    let config = verifier::derive_config(mu, log_inv_rate).ok()?;
     let log_msg_cols: Vec<usize> = config
         .folds
         .iter()
@@ -27,7 +27,7 @@ pub(super) fn whir_levels(mu: usize, log_inv_rate: usize) -> (verifier::WhirConf
         .zip(&config.log_inv_rates)
         .map(|(c, r)| c + r)
         .collect();
-    (config, log_msg_cols, depth)
+    Some((config, log_msg_cols, depth))
 }
 
 /// The path bits a query's Merkle walk dispatches on at a time, the guest's `QW` (`walk_path`).
@@ -96,16 +96,17 @@ pub(super) fn gen_verify(
 
     // The guest replays the proof off the same stream the native verifier reads: every transmitted scalar is already
     // there in protocol order.
+    let rounds = *taus.iter().max().unwrap();
     let mut hints: SubHints = vec![
         ("stream", stream),
         // The table sumcheck's round count, which the guest certifies is the largest of the taus.
-        ("zc_tau_max", vec![count(*taus.iter().max().unwrap())]),
+        ("zc_tau_max", vec![count(rounds)]),
         // Every table's log height, which the guest certifies against its row count.
         ("table_logs", taus.iter().map(|&t| count(t)).collect()),
         ("col_group_order", col_group_order(kbc, &column_offsets)),
         ("block_group_order", block_group_order(kbc, &sides)),
     ];
-    let (config, _, depth) = whir_levels(mu, summary.log_inv_rate);
+    let (config, _, depth) = whir_levels(mu, summary.log_inv_rate).ok_or(AggregateError::InvalidChild)?;
     hints.extend(merkle_hints(config.queries, &depth, proof));
     Ok(hints)
 }
@@ -155,7 +156,7 @@ fn block_group_order(kbc: usize, sides: &[Vec<Block>; 3]) -> Vec<F128> {
     order
 }
 
-/// The stacked WHIR opening's Merkle witness, per level: each query's leaf row and the children of every node it
+/// The stacked WHIR opening's Merkle witness, per level: each query's leaf row and the sibling of every node it
 /// climbs through below the level's cap, then the cap, every node of the top [`merkle_cap_depth`] levels the queries
 /// reach, and which of its nodes they reach. The upper tree is shared by a level's queries; a subtree no query reaches
 /// stays zero, unread.
@@ -176,7 +177,7 @@ fn merkle_hints(queries: &[usize], depth: &[usize], proof: &verifier::Proof) -> 
                 leaf.as_chunks().0.iter().map(|&[c0, c1]| F128::new(c0, c1)).collect()
             };
             hints.push(("merkle_leaf_rows", row));
-            let mut path_children = Vec::with_capacity(4 * path_depth);
+            let mut path_siblings = Vec::with_capacity(2 * path_depth);
             let mut node = hash_words(leaf);
             let mut index = (1 << depth) + opening.leaf_index as usize;
             for (height, sibling) in opening.siblings.iter().enumerate() {
@@ -186,9 +187,11 @@ fn merkle_hints(queries: &[usize], depth: &[usize], proof: &verifier::Proof) -> 
                     (sibling, &node)
                 };
                 if height < path_depth {
-                    path_children.extend(hash_to_scalars::<F128>(left));
-                    path_children.extend(hash_to_scalars::<F128>(right));
+                    path_siblings.extend(hash_to_scalars::<F128>(sibling));
                 } else {
+                    // Several paths write the same cap node, and the last write wins. Nothing is lost: the paths
+                    // hold identical copies, as the wire format stores each shared node once and decoding gives
+                    // every path that one value (`verifier::wire`).
                     nodes[index] = node;
                     nodes[index ^ 1] = *sibling;
                     active[index >> 1] = F128::ONE;
@@ -197,7 +200,7 @@ fn merkle_hints(queries: &[usize], depth: &[usize], proof: &verifier::Proof) -> 
                 index >>= 1;
             }
             nodes[1] = node;
-            hints.push(("merkle_children", path_children));
+            hints.push(("merkle_children", path_siblings));
         }
         hints.push(("merkle_caps", nodes.iter().flat_map(hash_to_scalars).collect()));
         hints.push(("merkle_cap_active", active));
@@ -207,6 +210,7 @@ fn merkle_hints(queries: &[usize], depth: &[usize], proof: &verifier::Proof) -> 
 
 /// The guest's baked buffer caps, which `placeholder_map` compiles in and
 /// `gen_verify` admits against: one definition, so a hinted shape can never
-/// outgrow the buffer the guest was compiled with.
+/// outgrow the buffer the guest was compiled with. They bound the buffers, not acceptance: the guest refuses a bus
+/// depth of `SIZE_BITS` (34) or more, below `MU_CAP`.
 pub(super) const MU_CAP: usize = 40;
 pub(super) const STREAM_CAP: usize = 8192;

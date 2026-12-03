@@ -62,9 +62,9 @@ fn forward_scalar_from_layer(ntt: &AdditiveNttF64, data: &mut [F64], num_ntts: u
 /// Check forward∘inverse = id and scalar == parallel.
 #[test]
 fn inverse_roundtrip_and_variants_agree() {
-    let ntt = AdditiveNttF64::standard(12);
     let mut rng = Rng::new(1);
     for log_d in [1usize, 3, 6, 10] {
+        let ntt = AdditiveNttF64::standard(log_d);
         let n = 1usize << log_d;
         let orig: Vec<F64> = (0..n).map(|_| F64(rng.next_u64())).collect();
 
@@ -199,7 +199,7 @@ fn fused_encode_matches_replicate_then_transform() {
 
 /// Every lane of the codeword must be exactly the single-lane RS codeword of
 /// that lane's contiguous message block, which is what makes a commitment over
-/// `n_lanes` lanes equal to the `2^log_batch_size`-lane one with a zero tail.
+/// `n_lanes` lanes equal to the `2^INITIAL_FOLDING_FACTOR`-lane one with a zero tail.
 /// The shapes cover the transposing fused first pass, its fallback, and lane
 /// counts that are not powers of two (the padding-free commit's whole point).
 #[test]
@@ -219,8 +219,13 @@ fn lane_major_msg_encode_matches_per_lane_reference() {
         let msg: Vec<F64> = (0..rows * n_lanes).map(|_| F64(rng.next_u64())).collect();
 
         let row_words = n_lanes.next_multiple_of(8);
-        let mut got = vec![F64::ZERO; (row_words << log_rows) << log_inv_rate];
-        transpose_lane_major(&mut got[..row_words << log_rows], &msg, n_lanes, row_words, log_rows);
+        // SAFETY: the transpose writes every word.
+        let mut got = unsafe {
+            primitives::filled_vec(row_words << log_rows, |out| {
+                transpose_lane_major(out, &msg, n_lanes, row_words, log_rows)
+            })
+        };
+        got.resize((row_words << log_rows) << log_inv_rate, F64::ZERO);
         ntt.encode_interleaved_in_place(&mut got, row_words, log_inv_rate);
 
         let block_len = 1usize << log_d;
@@ -262,8 +267,13 @@ fn lane_major_encode_matches_transpose_then_in_place() {
         let ntt = AdditiveNttF64::standard(log_d);
         let msg: Vec<F64> = (0..n_lanes << log_rows).map(|_| F64(rng.next_u64())).collect();
         let row_words = n_lanes.next_multiple_of(8);
-        let mut want = vec![F64::ZERO; (row_words << log_rows) << log_inv_rate];
-        transpose_lane_major(&mut want[..row_words << log_rows], &msg, n_lanes, row_words, log_rows);
+        // SAFETY: the transpose writes every word.
+        let mut want = unsafe {
+            primitives::filled_vec(row_words << log_rows, |out| {
+                transpose_lane_major(out, &msg, n_lanes, row_words, log_rows)
+            })
+        };
+        want.resize((row_words << log_rows) << log_inv_rate, F64::ZERO);
         ntt.encode_interleaved_in_place(&mut want, row_words, log_inv_rate);
 
         for keep in [Keep::Whole, Keep::BeforeDeep, Keep::Nothing] {
@@ -292,13 +302,20 @@ fn lane_major_encode_matches_transpose_then_in_place() {
 /// must equal the full encode's, wherever the plan splits off a deep pass. Whether a shape
 /// splits depends on the cache budget and the pool, so only some shape must.
 ///
-/// A deep-only plan with a separate message builds the whole codeword and returns `None`.
+/// A deep-only plan with a separate message keeps only the message, and finishes each row from one replica of it:
+/// `(9, 8, 1)` and, with tasks of several replicas, `(10, 48, 7)`.
 /// The in-place, deep-only, deferred branch runs in `lane_major_encode_matches_transpose_then_in_place`,
 /// at shape `(5, 2, 7)`.
 #[test]
 fn deferred_deep_rows_match_the_full_encode() {
     let mut rng = Rng::new(0xDEE9);
-    let shapes = [(14usize, 51usize, 1usize), (15, 64, 2), (9, 8, 1), (4, 8, 4)];
+    let shapes = [
+        (14usize, 51usize, 1usize),
+        (15, 64, 2),
+        (9, 8, 1),
+        (10, 48, 7),
+        (4, 8, 4),
+    ];
     let mut splits = 0;
     for (log_d, lanes, log_inv_rate) in shapes {
         let ntt = AdditiveNttF64::standard(log_d);

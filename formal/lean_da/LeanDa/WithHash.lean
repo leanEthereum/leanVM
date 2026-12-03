@@ -2,21 +2,21 @@ module
 
 public import Statement.LeanDa
 public import Common.WithHash
+public import Common.DigestBytes
 
 /-!
 # LeanDA with a hash of its own
 
 The statement's LeanDA (`Statement/LeanDa.lean`) hashes with Keccak-256 over the permutation it is
-given (`LeanDa.keccakDigestBytes`). Benedikt Wagner's framework and its proofs reason with the hash
-a parameter of its own, `H`, beside the sponge's permutation `P`: these are LeanDA's algorithms in
-that form, each the statement's definition with the hash a parameter (the commitment, the openings,
-the membership challenge's duplex, the relation), and LeanDA's games and end
-statements with the hash Keccak-256 over `π` as a call of its own (`keccak256OverPermutation`).
-`LeanDa.WithHashBridge` proves the statement's these with the hash Keccak-256 over the permutation.
+given (`keccak256With`), to leanVM's digests. Benedikt Wagner's framework and its proofs reason
+with the hash a parameter of its own, `H`, answering `32` bytes, beside the sponge's permutation
+`P`: these are LeanDA's algorithms in that form, each the statement's definition with the hash a
+parameter and its digests as bytes (the commitment, the openings, the membership challenge's
+duplex, the relation). `LeanDa.WithHashBridge` proves the statement's
+definitions equal to these with the hash Keccak-256 over the permutation.
 
-The framework, the games and the end statements are Benedikt Wagner's
-(https://github.com/b-wagn/fv-pq-da, Apache-2.0, `lean_da/NOTICE`), moved to the
-random-permutation model.
+The framework is Benedikt Wagner's (https://github.com/b-wagn/fv-pq-da, Apache-2.0,
+`lean_da/NOTICE`), moved to the random-permutation model.
 -/
 
 @[expose] public section
@@ -27,10 +27,42 @@ set_option linter.unusedSectionVars false
 
 namespace LeanDa
 
-open PqDas
 open LeanVM.Parameters (K.toBytes E.toBytes)
 open LeanVM.Semantics (KeccakState)
 open LeanVM.Protocol.KeccakHash (keccak256With littleEndianLane)
+
+/-! ## Digests as bytes
+
+The statement's LeanDA hashes to leanVM's digests (`Digest256`, four words); Benedikt Wagner's
+framework and its random oracle answer `32` bytes (`DigestBytes`). These are the statement's
+byte-level pieces in that form, which `LeanDa.WithHashBridge` relates to the statement's through
+`Digest256.toBytes` and its inverse `digestOfBytes`. -/
+
+/-- Keccak-256 over `π`, its digest as `32` bytes: the hash of the framework's form over a
+permutation. -/
+def keccakDigestBytes {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+    (bytes : List UInt8) : m DigestBytes :=
+  LeanVM.Protocol.Digest256.toBytes <$> keccak256With π bytes
+
+/-- The 64 bytes of a pair of digests (`hash_pair`, `fill_levels`). -/
+def pairBytes (a b : DigestBytes) : List UInt8 := a.toList ++ b.toList
+
+/-- The row count as the commitment hashes it, as bytes (`countDigest`, `mix_in_count`). -/
+def countBytes (r : ℕ) : DigestBytes := (countDigest r).toBytes
+
+/-- The digest of 32 bytes: its four little-endian words (`Digest::words`). -/
+def digestOfBytes (bytes : DigestBytes) : LeanVM.Protocol.Digest256 :=
+  Vector.ofFn fun i : Fin 4 ↦ littleEndianLane bytes.toList i
+
+/-- The opening of a cell with its digests as bytes (the statement's `CellOpening`). -/
+structure ByteOpening where
+  /-- The siblings from the cell's leaf up to the commitment, `7 + logMaxRows` of them. -/
+  path : List DigestBytes
+deriving Inhabited
+
+/-- An opening's bytes. -/
+def CellOpening.toBytes (opening : CellOpening) : ByteOpening :=
+  ⟨opening.path.map LeanVM.Protocol.Digest256.toBytes⟩
 
 /-! ## The challenge's sponge as the proofs read it
 
@@ -40,7 +72,7 @@ symbols of its bytes. The challenge needs only the sponge's seeding and its grin
 public input, no scalar is observed, and each nonce is absorbed into a copy of the seeded sponge
 and permuted (`nonceInput`), the answer's lane `2` its proof of work and lanes `0, 1` the
 challenge it draws. The statement draws the challenge with the leanVM verifier's sponge
-(`Field.lean`'s `Sponge`, `seedInput`, `absorbNonce`, `squeeze`); `membershipChallengeM_eq_withHash`
+(`Verifier/Transcript.lean`'s `Sponge`, `seedInput`, `absorbNonce`, `squeeze`); `membershipChallengeM_eq_withHash`
 (`LeanDa.WithHashBridge`) proves the two the same. -/
 
 /-- Lanes of the rate. -/
@@ -151,13 +183,14 @@ def cellLeavesWithHash {r : ℕ} (c : Fin (r * 128) → Cell) (i j : ℕ) : Dige
 def blobRootWithHash {r : ℕ} (c : Fin (r * 128) → Cell) (i : ℕ) : DigestBytes :=
   merkleRootWithHash H 7 (cellLeavesWithHash H c i)
 
-/-- **The root of a matrix** (`BlobMatrix::build`): the Merkle root of the padded rows' blob roots. -/
+/-- **The commitment to a matrix** (`BlobMatrix::commitment`): the Merkle root of the padded rows'
+blob roots, hashed with the row count. -/
 def commitCellsWithHash {r : ℕ} (c : Fin (r * 128) → Cell) : DigestBytes :=
-  merkleRootWithHash H logMaxRows (blobRootWithHash H c)
+  H (pairBytes (merkleRootWithHash H logMaxRows (blobRootWithHash H c)) (countBytes r))
 
 /-- The honest opening of a position: the cell's path in its blob's tree, then its blob root's in
 the tree over the blob roots. -/
-def openCellWithHash {r : ℕ} (c : Fin (r * 128) → Cell) (p : Fin (r * 128)) : CellOpening :=
+def openCellWithHash {r : ℕ} (c : Fin (r * 128) → Cell) (p : Fin (r * 128)) : ByteOpening :=
   ⟨merklePathWithHash H 7 (cellLeavesWithHash H c (positionRow p)) (positionCell p) ++
     merklePathWithHash H logMaxRows (blobRootWithHash H c) (positionRow p)⟩
 
@@ -181,7 +214,7 @@ def listCellDigestWithHash (row : List E) (j : ℕ) : DigestBytes :=
 def listBlobRootWithHash (row : List E) : DigestBytes :=
   treeRootWithHash H ((List.range cellsPerRow).map (listCellDigestWithHash H row))
 
-/-- The digest of the zero cell (`padding_merkle_nodes`'s leaves). -/
+/-- The digest of the zero cell (`root_of_padding_blob`'s leaves). -/
 def paddingCellWithHash : DigestBytes := H ((List.replicate cellSymbols 0).flatMap E.toBytes)
 
 /-- The blob root of the zero codeword, which pads the tree over the blob roots
@@ -189,17 +222,19 @@ def paddingCellWithHash : DigestBytes := H ((List.replicate cellSymbols 0).flatM
 def paddingBlobRootWithHash : DigestBytes :=
   treeRootWithHash H (List.replicate cellsPerRow (paddingCellWithHash H))
 
-/-- **The root of a matrix of codewords, as the crate computes it** (`BlobMatrix::build`): the
-rows padded to `maxRows` with zero codewords, the tree over their blob roots. -/
+/-- **The commitment to a matrix of codewords, as the crate computes it** (`BlobMatrix::commitment`):
+the rows padded to `maxRows` with zero codewords, the tree over their blob roots, hashed with the
+row count. -/
 def commitCodewordsWithHash (rows : List (List E)) : DigestBytes :=
-  treeRootWithHash H (rows.map (listBlobRootWithHash H) ++
-    List.replicate (maxRows - rows.length) (paddingBlobRootWithHash H))
+  H (pairBytes (treeRootWithHash H (rows.map (listBlobRootWithHash H) ++
+    List.replicate (maxRows - rows.length) (paddingBlobRootWithHash H))) (countBytes rows.length))
 
 end Pure
 
-/-- **The root of a matrix of codewords, as the crate computes it** (`BlobMatrix::build`,
+/-- **The commitment to a matrix of codewords, as the crate computes it** (`BlobMatrix::commitment`,
 `commit.rs`), over a permutation `π`: on codewords of `2^14` symbols it is the statement's
-`commitCells π (cellsOfRows rows)` (`commitCodewords_eq_commitCells`, `LeanDa.Commitment`). The
+`commitCells π (cellsOfRows rows)` as bytes (`commitCodewords_eq_commitCells`, `LeanDa.Commitment`,
+and `commitCells_eq_withHash`). The
 blob roots in the crate's order, each tree built level by level, as compiled code computes it
 fast. -/
 def commitCodewords (π : KeccakState → KeccakState) (rows : List (List E)) : DigestBytes :=
@@ -225,12 +260,12 @@ def walkMWithHash : ℕ → DigestBytes → List DigestBytes → m DigestBytes
     let d ← H (if idx % 2 = 0 then pairBytes node s else pairBytes s node)
     walkMWithHash (idx / 2) d rest
 
-/-- **Verification of a cell opening**: a path of `7 + logMaxRows` siblings that climbs from the
-cell's digest, at index `128 i + j` (the position), to the commitment. -/
+/-- **Verification of a cell opening**: a path of `7 + logMaxRows` siblings, then the row count's
+word, that climbs from the cell's digest, at index `128 i + j` (the position), to the commitment. -/
 def verifyCellMWithHash (r : ℕ) (com : DigestBytes) (p : Fin (r * 128)) (x : Cell)
-    (τ : CellOpening) : m Bool := do
+    (τ : ByteOpening) : m Bool := do
   let d ← H (cellBytes x)
-  let root ← walkMWithHash H (p : ℕ) d τ.path
+  let root ← walkMWithHash H (p : ℕ) d (τ.path ++ [countBytes r])
   pure (decide (τ.path.length = 7 + logMaxRows) && decide (root = com))
 
 /-- One level up a Merkle tree over an oracle (`up`). -/
@@ -244,21 +279,23 @@ def merkleRootMWithHash : ℕ → (ℕ → m DigestBytes) → m DigestBytes
   | 0, f => f 0
   | d + 1, f => merkleRootMWithHash d (upMWithHash H f)
 
-/-- The leaves of padded row `i`'s tree over an oracle (`cellLeaves`). -/
+/-- The leaves of padded row `i`'s tree over an oracle (`cellLeavesWithHash`). -/
 def cellLeavesMWithHash {r : ℕ} (c : Fin (r * 128) → Cell) (i j : ℕ) : m DigestBytes :=
   H (cellBytes (paddedCell c i j))
 
-/-- The blob root of padded row `i` over an oracle (`blobRoot`). -/
+/-- The blob root of padded row `i` over an oracle (`blobRootWithHash`). -/
 def blobRootMWithHash {r : ℕ} (c : Fin (r * 128) → Cell) (i : ℕ) : m DigestBytes :=
   merkleRootMWithHash H 7 (cellLeavesMWithHash H c i)
 
-/-- **The root of a matrix over an oracle** (`commitCells`): the tree over the blob roots. -/
-def commitCellsMWithHash {r : ℕ} (c : Fin (r * 128) → Cell) : m DigestBytes :=
-  merkleRootMWithHash H logMaxRows (blobRootMWithHash H c)
+/-- **The commitment to a matrix over an oracle** (`commitCells`): the tree over the blob roots,
+hashed with the row count. -/
+def commitCellsMWithHash {r : ℕ} (c : Fin (r * 128) → Cell) : m DigestBytes := do
+  let t ← merkleRootMWithHash H logMaxRows (blobRootMWithHash H c)
+  H (pairBytes t (countBytes r))
 
 end Monadic
 
-/-- **The relation the argument proves**, with a hash `H` and the sponge's permutation `P` in any
+/-- **LeanDA's relation**, with a hash `H` and the sponge's permutation `P` in any
 monad: the cells commit to the root and pass the membership test on the root's challenge, drawn
 by the deployed duplex (`membershipChallengeWith`). In the games `H` is Keccak-256 over `π`
 (`keccak256OverPermutation`) and `P` is `π` (`queryPermutation`). -/
@@ -268,145 +305,6 @@ noncomputable def relationMWithHash {m : Type → Type} [Monad m] (H : List UInt
   let z ← membershipChallengeMWithHash H P root
   let d ← commitCellsMWithHash H c
   pure (decide (d = root) && membershipCheckOpt z c)
-
-/-- **Keccak-256 over a permutation `π`** (`keccak256With`), its digest's bytes: the hash `H` of
-the games when the permutation is `π` (`runWithRandomPermutation`). -/
-def keccak256WithPermutation (π : KeccakState → KeccakState) (a : List UInt8) : DigestBytes :=
-  (Id.run (keccak256With (fun x ↦ pure (π x)) a)).toBytes
-
-/-- **LeanDA's relation for a permutation `π`**: `relationWith` with Keccak-256 over `π` and `π`. -/
-noncomputable def relationForPermutationWithHash (r : ℕ) (π : Equiv.Perm KeccakState)
-    (root : DigestBytes)
-    (c : Fin (r * 128) → Cell) : Bool :=
-  Id.run (relationMWithHash (fun a ↦ pure (keccak256WithPermutation π a))
-    (fun x ↦ pure (π x)) root c)
-
-variable (r : ℕ) {Crs Proof : Type} (ps : LeanDaArgument r Crs Proof)
-  (ext : StraightLineExtractor DigestBytes (Fin (r * 128) → Cell) Crs Proof)
-
-/-- **The position-binding game**: the argument's setup, the adversary, then the verifications:
-the argument's of the root's proof and the two openings'; it wins when all verify, at two
-different cells. -/
-def positionBindingGameWithHash (A : PositionBindingAdversary r Crs Proof) :
-    OracleComp RandomPermutationOracles Bool := do
-  let crs ← liftM ps.setup
-  let (com, p, x, τ, x', τ') ← A ((), crs)
-  let ok ← ps.verify crs com.1 com.2
-  let b ← verifyCellMWithHash keccak256OverPermutation r com.1 p x τ
-  let b' ← verifyCellMWithHash keccak256OverPermutation r com.1 p x' τ'
-  pure (decide (x ≠ x') && ok && b && b')
-
-/-- **The code-binding game**: the argument's setup, the adversary, then the verifications; it wins
-when the root's proof and every opening verify and no codeword agrees with the opened cells. -/
-noncomputable def codeBindingGameWithHash (A : CodeBindingAdversary r Crs Proof) :
-    OracleComp RandomPermutationOracles Bool := do
-  let crs ← liftM ps.setup
-  let (com, opened) ← A ((), crs)
-  let ok ← ps.verify crs com.1 com.2
-  let verdicts ← opened.mapM fun o ↦
-    verifyCellMWithHash keccak256OverPermutation r com.1 o.1 o.2.1 o.2.2
-  pure (ok && verdicts.all id && !decide ((leanDaErasureCode r).Consistent (opened.map fun o ↦ (o.1,
-      o.2.1))))
-
-/-- **The argument's knowledge-soundness game** (Wagner's, Foundations Definition 18, in the
-random-permutation model with a straight-line extractor): the argument's setup, the adversary with
-its queries logged, the argument's verification, then the relation's check on the cells the
-extractor reads off the proof and the adversary's transcript; it wins when the proof verifies and
-the extracted cells do not satisfy the relation (`relationWith` over Keccak-256 over `π`, and `π`).
--/
-noncomputable def knowledgeSoundnessGameWithHash (B : KnowledgeSoundnessAdversary Crs Proof) :
-    OracleComp RandomPermutationOracles Bool := do
-  let crs ← liftM ps.setup
-  let ((root, proof), log) ← (simulateQ loggedOracles (B crs)).run []
-  let v ← ps.verify crs root proof
-  let ok ← relationMWithHash keccak256OverPermutation queryPermutation root (ext crs root proof log)
-  pure (v && !ok)
-
-/-- **The completeness experiment for a permutation `π`** (Wagner's, Foundations Definition 8,
-with the hash and the oracles answered by `π`): the argument's setup; the honest commitment to the
-message `msg`, the root of its encoding's cells hashed with Keccak-256 over `π`; the argument's
-honest proof for the root and its verification, both with the oracles answered by `π`; and the
-verification of the encoding's cell at `p` with its honest opening. -/
-noncomputable def completenessExperimentWithHash (π : Equiv.Perm KeccakState)
-    (ps : LeanDaArgument r Crs Proof)
-    (msg : Fin r → Payload) (p : Fin (r * 128)) : ProbComp Bool := do
-  let crs ← ps.setup
-  let c := (leanDaErasureCode r).encode msg
-  let root := commitCellsWithHash (keccak256WithPermutation π) c
-  let ok ← simulateQ (oraclesFromPermutation π) (ps.prove crs root c >>= ps.verify crs root)
-  pure (ok && Id.run
-    (verifyCellMWithHash (fun a ↦ pure (keccak256WithPermutation π a)) r root p (c p)
-    (openCellWithHash (keccak256WithPermutation π) c p)))
-
-/-- **LeanDA is perfectly complete in the random-permutation model, for every permutation.**
-For at most `maxRows` rows, every permutation `π` of the Keccak state, and every argument `ps`
-perfectly complete for LeanDA's relation for every permutation (`relationForPermutation`, the hash
-Keccak-256 over `π` and the challenge the deployed duplex over `π`; the argument's prover and
-verifier answered by `π`): every position `p` of the honest commitment to every message `msg`
-opens and verifies with probability one (`completenessExperiment`). Holding for each `π`, it holds
-for every outcome of the binding statements' uniformly random permutation. The proof is Wagner's
-completeness proof, transferred. Proved by `LeanDa.leanDa_perfectlyComplete_rpm`. -/
-abbrev PerfectlyCompleteRpmWithHash : Prop :=
-  ∀ (r : ℕ) (π : Equiv.Perm KeccakState) {Crs Proof : Type} (ps : LeanDaArgument r Crs Proof),
-    r ≤ maxRows → ps.PerfectlyComplete (relationForPermutationWithHash r) →
-      ∀ (msg : Fin r → Payload) (p : Fin (r * 128)),
-        Pr{let b ← completenessExperimentWithHash r π ps msg p}[b = true] = 1
-
-/-- **LeanDA is position binding in the random-permutation model.** For every argument `ps` (any
-prover and verifier) and every adversary whose game, verifications included, makes at most `Q`
-calls of `π` and `π⁻¹` on every path (`permutationCallCost`; a hash of `n` bytes, Keccak-256 over
-`π`, makes `⌊n / 136⌋ + 1`; the argument's verifier's included), the probability of opening a
-position to two different cells is at most `(Q + 1)² · 2^-256`, for every `Q` (past `2^128` the
-bound exceeds one). Proved by
-`LeanDa.leanDa_positionBinding_rpm`. -/
-abbrev PositionBindingRpmWithHash : Prop :=
-  ∀ (r : ℕ) {Crs Proof : Type} (ps : LeanDaArgument r Crs Proof)
-    (A : PositionBindingAdversary r Crs Proof)
-    (Q : ℕ), QueryCostAtMost (positionBindingGameWithHash r ps A) permutationCallCost Q →
-      Pr{let b ← runWithRandomPermutation (positionBindingGameWithHash r ps A)}[b = true] ≤
-        ((Q : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
-
-/-- **LeanDA is code binding in the random-permutation model, for an argument knowledge sound in
-it** (Benedikt Wagner's framework and games, moved to the random-permutation model, with a
-straight-line argument in place of his forking lemma). For `1 ≤ r ≤ maxRows` rows (the crate's
-bound), every argument `ps` (its prover and verifier querying the model's oracles) and
-straight-line extractor `ext` (reading the adversary's transcript): if every adversary whose
-knowledge-soundness game (`knowledgeSoundnessGame`, the argument's verifier and the relation's check
-included) makes at most `q ≤ 2^128` permutation calls (`permutationCallCost`) wins it with
-probability at most `(q + c) · 2^-k`, then every adversary whose code-binding game, verifications
-included, makes at most `Q` calls breaks code binding with probability at most
-
-`(Q + c + 2^65) · 2^-k + (Q + 2^10) · 2^-125 + (Q + 2^22)² · 2^-247`.
-
-The first term is the argument's knowledge soundness against the code-binding adversary itself,
-its transcript handed to the extractor (at most `Q + 2^65` calls with the relation's check, the
-nonce search's `2^64 + 2` on the worst path among them). The second is the membership test with its
-grind: `2^-10 · (2^13 - 1) / 2^128 ≤ 2^-125` for each of the adversary's calls, and
-`(2^13 - 1) / 2^128` for the verifier's one search. The third gathers the transfer to the
-two-oracle model and the duplex lemma, of the two games, and the hash's bad events among at most
-`2 Q + 2^20` hash queries: a collision, or a fresh answer that is a digest an earlier input or a
-root with a drawn challenge already carries; it exceeds one before `Q = 2^124`.
-
-The argument queries the oracles the adversary does, so its knowledge soundness here is the
-usual one of an argument in the random-permutation model, with a straight-line extractor reading
-the adversary's queries, as leanVM's (`LeanVM.KnowledgeSoundness`); an argument may satisfy it and
-be perfectly complete for every permutation (`LeanDaPerfectlyComplete`). Proved by
-`LeanDa.leanDa_codeBinding_rpm_bound`. -/
-abbrev CodeBindingRpmWithHash : Prop :=
-  ∀ (r : ℕ) {Crs Proof : Type} (ps : LeanDaArgument r Crs Proof)
-    (ext : StraightLineExtractor DigestBytes (Fin (r * 128) → Cell) Crs Proof) (c k : ℕ),
-    (∀ (B : KnowledgeSoundnessAdversary Crs Proof) (q : ℕ),
-      QueryCostAtMost (knowledgeSoundnessGameWithHash r ps ext B) permutationCallCost q →
-      q ≤ 2 ^ 128 →
-        Pr{let b ← runWithRandomPermutation (knowledgeSoundnessGameWithHash r ps ext B)}[b = true] ≤
-        ((q : ℝ≥0∞) + c) * (2 : ℝ≥0∞)⁻¹ ^ k) →
-    1 ≤ r → r ≤ maxRows →
-    ∀ (A : CodeBindingAdversary r Crs Proof) (Q : ℕ),
-      QueryCostAtMost (codeBindingGameWithHash r ps A) permutationCallCost Q →
-        Pr{let b ← runWithRandomPermutation (codeBindingGameWithHash r ps A)}[b = true] ≤
-          ((Q : ℝ≥0∞) + c + 2 ^ 65) * (2 : ℝ≥0∞)⁻¹ ^ k + ((Q : ℝ≥0∞) + 2 ^ 10) *
-            (2 : ℝ≥0∞)⁻¹ ^ 125 +
-            ((Q : ℝ≥0∞) + 2 ^ 22) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 247
 
 end LeanDa
 

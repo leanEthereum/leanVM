@@ -5,11 +5,11 @@
 //! is announced inside the proof, not passed to `verify`: lies about it are `soundness-transcript-tamper`'s.
 
 use super::fixtures::{self, Fixture};
-use crate::mutate_proof::perturb_f128;
 use crate::Source as _Source_unused;
+use crate::mutate_proof::perturb_f128;
 use crate::{Ctx, Finding, Outcome, Source, catch};
-use leanvm_core::cpu::{DerefMode, OutCells};
 use isa::{CompiledProgram, Op, Program};
+use leanvm_core::cpu::{DerefMode, OutCells};
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     let Some((fixture, rate, honest)) = fixtures::draw(src)? else {
@@ -21,7 +21,10 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         0 => {
             let mut other = fixture.public_input;
             let i = src.below(2);
-            other[i] = { let e = perturb_e(verifier::E::new(other[i].c0, other[i].c1), src); primitives::field::F128::new(e.c0, e.c1) };
+            other[i] = {
+                let e = perturb_e(verifier::E::new(other[i].c0, other[i].c1), src);
+                primitives::field::F128::new(e.c0, e.c1)
+            };
             if src.chance(1, 4) {
                 other.swap(0, 1);
             }

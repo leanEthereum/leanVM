@@ -252,12 +252,7 @@ pub fn edge_e(src: &mut Source) -> F128 {
 /// `n` random `E` elements expanded from one draw, a few of them replaced by edges.
 pub fn bulk_e(src: &mut Source, n: usize) -> Vec<F128> {
     let words = src.bulk_u64(2 * n);
-    let mut out: Vec<F128> = words
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|w| F128::new(w[0], w[1]))
-        .collect();
+    let mut out: Vec<F128> = words.as_chunks::<2>().0.iter().map(|w| F128::new(w[0], w[1])).collect();
     for _ in 0..src.below(4) {
         if n > 0 {
             let i = src.below(n);

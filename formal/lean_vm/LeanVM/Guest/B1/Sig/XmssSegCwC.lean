@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.Sig.XmssSegStepC
 public import LeanVM.Guest.B1.Sig.WotsGroupComplete
 public import LeanVM.Guest.B1.Sig.XmssSegArms
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«main_loop2»
 
 /-!
 # The codeword's dispatches, complete
@@ -113,13 +115,11 @@ theorem matchArm_complete {W : WotsT} {B : Nat} {good : Val → Prop} (hW : Step
 theorem armM_snd_ge (W : WotsT) (slots : Nat → Nat → Nat) (first n : Nat) (fold : Bool)
     (prodIn encIn prodOut encOut : V) (k b : Nat) :
     b ≤ (armM W slots first n fold prodIn encIn prodOut encOut k b).2 := by
-  have hw : ∀ st, (if fold then b + 1 else b) ≤
-      (walksT W slots first k st n 0 (if fold then b + 1 else b)).2 := fun st => by
+  have hw : ∀ st, b ≤ (walksT W slots first k st n 0 b).2 := fun st => by
     rw [walksT_snd, walkBase_eq]; omega
-  have hb : b ≤ (if fold then b + 1 else b) := by split <;> omega
   have h := hw (if k = 0 then W.size + 1 else W.size)
   unfold armM
-  by_cases hk : k % 4 ^ n = 0 <;> simp only [hk, ↓reduceIte] <;> omega
+  cases fold <;> by_cases hk : k % 4 ^ n = 0 <;> simp only [hk, ↓reduceIte, Bool.false_eq_true] <;> omega
 
 theorem armsM_snd_ge (W : WotsT) (slots : Nat → Nat → Nat) (first n : Nat) (fold : Bool)
     (prodIn encIn prodOut encOut : V) :
@@ -134,7 +134,7 @@ theorem armsM_snd_ge (W : WotsT) (slots : Nat → Nat → Nat) (first n : Nat) (
 /-- Group `p`'s running product's and encoding's cells and its base (`sGroupsT`'s state), the
 first group's base `v0`. -/
 def sgState (W : WotsT) (v0 : Nat) : Nat → V × V × Nat
-  | 0 => (.n 0, .n 0, v0)
+  | 0 => (.n (val% «main_loop2» "xi"), .n (val% «main_loop2» "xi"), v0)
   | p + 1 =>
       let st := sgState W v0 p
       (prodT W (p == 0) (lxN p) st.2.2, encT W (p == 0) (lxN p) st.2.2,

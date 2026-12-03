@@ -9,6 +9,7 @@
 module
 
 public import CompPoly.Multilinear.Basic
+import CompPoly.Multilinear.Unique
 import Mathlib.Algebra.BigOperators.Fin
 
 /-!
@@ -19,7 +20,7 @@ index being coordinate `k`, low bit first) and their multilinear extension `eval
 arbitrary commutative ring `R`. Candidate for CompPoly, beside `CompPoly.Multilinear.Basic`.
 Nothing here transcribes a source.
 
-* **Sums.** `sumCube`, `hadamard`; `evalMle_eq_sumCube_hadamard`: evaluating at `r` is summing the
+* **Sums.** `sumCube`, `hadamard`; `evalMle_eq_sum`: evaluating at `r` is summing the
   table against the Lagrange basis at `r`; `sumCube_lagrangeBasis`: the partition of unity;
   `evalMle_replicate`: a constant table extends to the constant.
 * **Splitting.** `cubeIndex i j = i + 2 ^ k * j` has low bits `i` and high bits `j`;
@@ -27,14 +28,13 @@ Nothing here transcribes a source.
   the Lagrange basis across the split.
 * **Boolean points.** `boolVec j` is the point of the cube with index `j`; the Lagrange basis
   there is an indicator (`lagrangeBasis_boolVec`), so evaluating reads the entry
-  (`evalMle_boolVec`). `boolVec_zero` and `boolVec_onesIndex` name the two corners, and
-  `lagrangeBasis_zero_index`, `lagrangeBasis_onesIndex` give the basis at them as products.
+  (`evalMle_boolVec`). `boolVec_zero`: the point of index zero is the origin.
 * **Slices.** `slice t j` is the subcube of `t` whose high bits are `j`, and `placeSlice t j` is
   the table that holds `t` on that subcube and zero elsewhere. `evalMle_split` writes an
   evaluation as the weighted sum of the slices; `evalMle_append_boolVec` is the selection
-  identity, a Boolean high coordinate selects a slice; `evalMle_placeSlice` and
-  `sumCube_placeSlice` are its converse. `sliceLow t i` is the strided subcube whose low bits
-  are `i`, one entry every `2 ^ k`, and `evalMle_boolVec_append` its selection identity.
+  identity, a Boolean high coordinate selects a slice; `evalMle_placeSlice` is its converse.
+  `sliceLow t i` is the strided subcube whose low bits are `i`, one entry every `2 ^ k`, and
+  `evalMle_boolVec_append` its selection identity.
 * **Low coordinates.** `lowCoords h z` is the low `k` coordinates of a point on `n ≥ k`, and
   `repeatHigh t h` reads a table on `k` variables on `n`, the same in every slice of the high
   coordinates: its extension ignores them (`evalMle_repeatHigh`).
@@ -304,33 +304,18 @@ theorem boolVec_append {k m : ℕ} (i : Fin (2 ^ k)) (j : Fin (2 ^ m)) :
   simp only [boolVec, Vector.getElem_append, Vector.getElem_ofFn, testBit_cubeIndex]
   split <;> rfl
 
-/-- Two indices below `2 ^ m` agree iff their `m` low bits agree. -/
-theorem fin_eq_iff_testBit {m : ℕ} (i j : Fin (2 ^ m)) :
-    i = j ↔ ∀ b : Fin m, i.val.testBit b = j.val.testBit b := by
-  refine ⟨fun h b ↦ by rw [h], fun h ↦ Fin.ext (Nat.eq_of_testBit_eq fun b ↦ ?_)⟩
-  by_cases hb : b < m
-  · exact h ⟨b, hb⟩
-  · have hi : i.val < 2 ^ b :=
-      lt_of_lt_of_le i.isLt (Nat.pow_le_pow_right (by norm_num) (by omega))
-    have hj : j.val < 2 ^ b :=
-      lt_of_lt_of_le j.isLt (Nat.pow_le_pow_right (by norm_num) (by omega))
-    rw [Nat.testBit_lt_two_pow hi, Nat.testBit_lt_two_pow hj]
+/-- The point of the cube with index `j` is CompPoly's vertex `j`. -/
+private theorem boolVec_eq_vertex {m : ℕ} (j : Fin (2 ^ m)) : (boolVec j : Vector R m) = vertex j := by
+  apply Vector.ext
+  intro b hb
+  simp only [boolVec, vertex, Vector.getElem_ofFn, BitVec.getLsb_eq_getElem]
+  rfl
 
 /-- The Lagrange basis at a Boolean point is the indicator of that point. -/
 theorem lagrangeBasis_boolVec {m : ℕ} (j i : Fin (2 ^ m)) :
     (lagrangeBasis (boolVec j : Vector R m))[i.val] = if i = j then 1 else 0 := by
-  rw [lagrangeBasis_getElem_nat _ i.isLt]
-  have h : ∀ b : Fin m,
-      (if i.val.testBit b then (boolVec j : Vector R m)[b]
-        else 1 - (boolVec j : Vector R m)[b]) =
-      if i.val.testBit b = j.val.testBit b then 1 else 0 := by
-    intro b
-    simp only [boolVec, Fin.getElem_fin, Vector.getElem_ofFn]
-    cases i.val.testBit b <;> cases j.val.testBit b <;> simp
-  simp only [h, Fintype.prod_boole]
-  by_cases hij : i = j
-  · simp [hij]
-  · simp [hij, (fin_eq_iff_testBit i j).not.mp hij]
+  rw [boolVec_eq_vertex, lagrangeBasis_vertex]
+  exact if_congr eq_comm rfl rfl
 
 /-- Evaluating a table at a point of the cube reads the entry. -/
 theorem evalMle_boolVec {m : ℕ} (t : CMlPolynomialEval R m) (j : Fin (2 ^ m)) :

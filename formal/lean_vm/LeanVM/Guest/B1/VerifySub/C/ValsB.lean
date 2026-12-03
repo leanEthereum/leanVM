@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.VerifySub.C.Vals
 public import LeanVM.Guest.B1.VerifySub.Ctab
 public import LeanVM.Guest.B1.VerifySub.Lam
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The back, honestly
@@ -38,7 +40,7 @@ def vsRchs (cap : List E) (n : E) : List E :=
   challengeOf (vsMapSt cap n) :: ((⟨capOf (vsMapSt cap n), []⟩ : Fs).squeezeN 15).1
 
 /-- `verify_keccak`'s returned capacity. -/
-def vsKCap (w : ℕ → E) : List E := [w 590, w 591, w 592, w 593, w 594]
+def vsKCap (w : ℕ → E) : List E := [w 625, w 626, w 627, w 628, w 629]
 
 variable {rd : Reader} {w : ℕ → E} {args : List E}
 
@@ -47,7 +49,7 @@ local notation "ς" => vsσ rd w args
 /-! ## The ring map's challenges -/
 
 theorem vsMapSqz_noSide (i : ℕ) : (vsMapSqz i).all vsNoSideB = true := by
-  simp [vsMapSqz, vsSqzT, keccakA, challengeT, vsCopy, vsNoSideB, needsSide]
+  simp [vsMapSqz, vsSqzT, keccakA, challengeT, vsNoSideB, needsSide]
 
 theorem vs_flatMap_noSide {f : ℕ → List Stmt} (hf : ∀ i, (f i).all vsNoSideB = true) :
     ∀ l : List ℕ, (l.flatMap f).all vsNoSideB = true
@@ -55,45 +57,50 @@ theorem vs_flatMap_noSide {f : ℕ → List Stmt} (hf : ∀ i, (f i).all vsNoSid
   | i :: l => by rw [List.flatMap_cons, List.all_append, hf i, vs_flatMap_noSide hf l]; rfl
 
 theorem vsMapsT_split : vsMapsT =
-    (List.range 5).map (fun i ↦ vsCopy (597 + i) (590 + i)) ++ fsNonceT (.n 595) 0 602 ++
-    [keccakA [.n 603, .n 604, .n 8, .n 8, .n 8, .n 9, .n 10, .n 11, .n 597, .n 598, .n 599,
-      .n 600, .n 601] (vsRun 605 13)] ++ vsTabsT 618 619 ++
-    [grindCallT 13 (.n 606) (.n 619), vsCopy 620 605, vsCopy 621 620] ++
+    (List.range 5).map (fun i ↦ vsCopy (632 + i) (625 + i)) ++ fsNonceT (.n (val% «verify_sub» "cursor@4")) 0 (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0") ++
+    [keccakA [.n (val% «verify_sub» "rate[0]@4"), .n (val% «verify_sub» "rate[1]@4"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]"), .n (val% «verify_sub» "sp[0]@3"), .n (val% «verify_sub» "sp[1]@3"), .n (val% «verify_sub» "sp[2]@3"),
+      .n (val% «verify_sub» "sp[3]@3"), .n (val% «verify_sub» "sp[4]@3")] (vsRun 640 13)] ++
+    gcInlineOT 13 653 winTabAt (.n (val% «verify_sub» "nxt[1]@20")) (.n (val% «verify_sub» "g_squares")) ++
+    [vsCopy 707 640] ++
     (List.range' 0 15).flatMap vsMapSqz ++
-    (vsAlloc 847 16 :: (List.range 16).map (fun i ↦ vsLd (vsCh i) 847 i)) := by
+    (vsAlloc 918 16 :: (List.range 16).map (fun i ↦ vsLd (vsCh i) 918 i)) := by
   rw [vsMapsT, ← List.range_eq_range']
   rfl
 
+/-- The ring map's grind, inlined, on the honest valuation: its statements' equations. -/
+theorem vsRingGrind_good (hl : args.length = 6) :
+    ∀ s ∈ gcInlineOT 13 653 winTabAt (.n (val% «verify_sub» "nxt[1]@20")) (.n (val% «verify_sub» "g_squares")),
+      GoodS rd vsSL w ς s := fun s hs ↦ by
+  have hG := vsMapsT_good (rd := rd) (w := w) hl
+  rw [vsMapsT_split] at hG
+  exact hG s (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_right _ hs))))
+
 /-- **The ring map's challenges**: the nonce `n` at `verify_keccak`'s cursor,
-the grind's permutation `vsMapSt`, its cell `1` for `grind_check`, `tabs`, the sixteen
-challenges `vsRchs` at `vsCh i`, and the capacity after them at `840 .. 844`. -/
-theorem vs_maps (hl : args.length = 6) {n : E} (hn : LoadHolds rd (w 595) 0 n) :
-    ς (.n 602) = n ∧ ς (.n 606) = cellsOfState (vsMapSt (vsKCap w) n) false 1 ∧
-      ς (.n 619) = ς (.n 4) * gen ^ winTabAt ∧
+the grind's permutation `vsMapSt`, its cell `1` for `grind_check` (the grind itself: `vsRingGrind_good`), the sixteen
+challenges `vsRchs` at `vsCh i`, and the capacity after them at `912 .. 916`. -/
+theorem vs_maps (hl : args.length = 6) {n : E} (hn : LoadHolds rd (w 630) 0 n) :
+    ς (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0")) = n ∧ ς (.n (val% «verify_sub» "nxt[1]@20")) = cellsOfState (vsMapSt (vsKCap w) n) false 1 ∧
       (∀ i < 16, ς (.n (vsCh i)) = (vsRchs (vsKCap w) n).getD i 0) ∧
       ((⟨capOf (vsMapSt (vsKCap w) n), []⟩ : Fs).squeezeN 15).2 =
-        ⟨[ς (.n 840), ς (.n 841), ς (.n 842), ς (.n 843), ς (.n 844)], []⟩ := by
+        ⟨[ς (.n (val% «verify_sub» "nxt[8]@35")), ς (.n (val% «verify_sub» "nxt[9]@35")), ς (.n (val% «verify_sub» "nxt[10]@35")), ς (.n (val% «verify_sub» "nxt[11]@35")), ς (.n (val% «verify_sub» "nxt[12]@35"))], []⟩ := by
   have hG := vsMapsT_good (rd := rd) (w := w) hl
   rw [vsMapsT_split] at hG
   have hz := vs_zero (rd := rd) (w := w) hl
-  have mA : ∀ s ∈ (List.range 5).map (fun i ↦ vsCopy (597 + i) (590 + i)),
+  have mA : ∀ s ∈ (List.range 5).map (fun i ↦ vsCopy (632 + i) (625 + i)),
       GoodS rd vsSL w ς s := fun s hs ↦ hG s (List.mem_append_left _ (List.mem_append_left _
         (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
           (List.mem_append_left _ hs))))))
-  have mN : ∀ s ∈ fsNonceT (.n 595) 0 602, GoodS rd vsSL w ς s :=
+  have mN : ∀ s ∈ fsNonceT (.n (val% «verify_sub» "cursor@4")) 0 (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"), GoodS rd vsSL w ς s :=
     fun s hs ↦ hG s (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs))))))
-  have mT : ∀ s ∈ vsTabsT 618 619, GoodS rd vsSL w ς s :=
-    fun s hs ↦ hG s (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_right _ hs))))
   have mQ : ∀ s ∈ (List.range' 0 15).flatMap vsMapSqz, GoodS rd vsSL w ς s :=
     fun s hs ↦ hG s (List.mem_append_left _ (List.mem_append_right _ hs))
-  have hk : (Atom.keccak [.n 603, .n 604, .n 8, .n 8, .n 8, .n 9, .n 10, .n 11, .n 597, .n 598,
-      .n 599, .n 600, .n 601] (vsRun 605 13) false false).Holds rd ς :=
+  have hk : (Atom.keccak [.n (val% «verify_sub» "rate[0]@4"), .n (val% «verify_sub» "rate[1]@4"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]"), .n (val% «verify_sub» "sp[0]@3"), .n (val% «verify_sub» "sp[1]@3"),
+      .n (val% «verify_sub» "sp[2]@3"), .n (val% «verify_sub» "sp[3]@3"), .n (val% «verify_sub» "sp[4]@3")] (vsRun 640 13) false false).Holds rd ς :=
     vsg_atom (hG _ (by simp [keccakA])) rfl
-  have c620 : ς (.n 620) = ς (.n 605) := vsg_copy (hG _ (by simp [vsCopy]))
-  have c621 : ς (.n 621) = ς (.n 620) := vsg_copy (hG _ (by simp [vsCopy]))
-  have cA : ∀ i < 5, ς (.n (597 + i)) = w (590 + i) := fun i hi ↦ by
+  have c603 : ς (.n (val% «verify_sub» "ch[0]")) = ς (.n (val% «verify_sub» "nxt[0]@20")) := vsg_copy (hG _ (by simp [vsCopy]))
+  have cA : ∀ i < 5, ς (.n ((val% «verify_sub» "sp[0]@3") + i)) = w (625 + i) := fun i hi ↦ by
     rw [vsg_copy (mA _ (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩)),
       vs_w hl (by interval_cases i <;> decide)]
   have c0 := cA 0 (by omega)
@@ -102,30 +109,31 @@ theorem vs_maps (hl : args.length = 6) {n : E} (hn : LoadHolds rd (w 595) 0 n) :
   have c3 := cA 3 (by omega)
   have c4 := cA 4 (by omega)
   simp only [Nat.reduceAdd] at c0 c1 c2 c3 c4
-  have e602 : ς (.n 602) = n :=
+  have e585 : ς (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0")) = n :=
     vsg_read (mN _ List.mem_cons_self) (by decide +kernel) (by rw [vs_w hl (by decide)]; exact hn)
-  have pk : FsPackOk ς (.n 602) 603 dsPowNonce := vsg_fsPack fun s hs ↦ mN s (List.mem_cons_of_mem _ hs)
-  have h619 := vsg_tabs (c := 618) (by decide) mT
+  have pk : FsPackOk ς (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0")) 638 dsPowNonce := vsg_fsPack fun s hs ↦ mN s (List.mem_cons_of_mem _ hs)
   have hsqH := vs_holdsList_good (C := fun _ _ _ ↦ True) (kret := fun _ ↦ True)
     (vs_flatMap_noSide vsMapSqz_noSide _) mQ (next := True) trivial
   obtain ⟨hsq, -⟩ := maps_chain hz.1 hz.2.1 hz.2.2.1 hz.2.2.2 15 0 hsqH
   -- the nonce's permutation
   set S := vsMapSt (vsKCap w) n with hS
-  have hcells : cells13 ((vsRun 605 13).map ς) = cellsOfState S false := by
+  have hcells : cells13 ((vsRun 640 13).map ς) = cellsOfState S false := by
     rw [hS, vsMapSt, Fs.nonceState,
       show (⟨vsKCap w, []⟩ : Fs).absorb n dsPowNonce = ⟨vsKCap w, [(n, dsPowNonce)]⟩ by
         simp [Fs.absorb, rateScalars]]
     refine keccakA_fs hk (by simp) ?_
     have hp := fsPackT_cells pk
-    rw [e602] at hp
+    rw [e585] at hp
     simp only [List.map_cons, List.map_nil, hz.1, hz.2.1, hz.2.2.1, hz.2.2.2, c0, c1, c2, c3, c4,
       vsKCap]
     simp only [pendCells, List.flatMap_cons, List.flatMap_nil, List.append_nil, ← hp,
       List.length_cons, List.length_nil]
     rfl
-  have hc : ∀ c : Fin 13, ς (.n (605 + c.val)) = cellsOfState S false c := fun c ↦ by
-    have := congrFun hcells c
-    simpa [cells13, vsRun, c.isLt] using this
+  have hc : ∀ c : Fin 13, ς (.n (640 + c.val)) = cellsOfState S false c := fun c ↦ by
+    rw [← congrFun hcells c]
+    simp only [cells13, vsRun, List.map_map]
+    rw [List.getD_eq_getElem _ _ (by simp only [List.length_map, List.length_range]; exact c.isLt),
+      List.getElem_map, List.getElem_range, Function.comp_apply]
   have hcap0 : capOf S = (vsRun (vsChCap 0) 5).map ς := by
     simp only [capOf, vsChCap, ↓reduceIte, vsRun5_map]
     rw [← hc 8, ← hc 9, ← hc 10, ← hc 11, ← hc 12]
@@ -133,24 +141,24 @@ theorem vs_maps (hl : args.length = 6) {n : E} (hn : LoadHolds rd (w 595) 0 n) :
   have hch0 : challengeOf S = ς (.n (vsCh 0)) := by
     rw [Keccak.challengeOf_cells, ← hc 0]
     simp only [vsCh]
-    rw [c621, c620]
+    rw [c603]
     rfl
-  refine ⟨e602, hc 1, h619, fun i hi ↦ ?_, ?_⟩
+  refine ⟨e585, hc 1, fun i hi ↦ ?_, ?_⟩
   · rw [vsRchs, ← hS, hcap0, hsq, hch0]
     rcases i with _ | i
     · simp only [List.getD_cons_zero]
     · rw [List.getD_cons_succ, List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map,
         List.getElem_range']
       simp
-  · rw [hcap0, hsq, show vsChCap (0 + 15) = 840 from rfl, vsRun5_map]
+  · rw [hcap0, hsq, show vsChCap (0 + 15) = 912 from rfl, vsRun5_map]
 
 /-! ## `c_table` -/
 
-theorem vsSqT_noSide : ∀ b < 8, ∀ q < 7, (vsSqT b (849 + 64 * b) q).all vsNoSideB = true := by
+theorem vsSqT_noSide : ∀ b < 8, ∀ q < 7, (vsSqT b (920 + 64 * b) q).all vsNoSideB = true := by
   decide +kernel
 
 /-- Where `c_table[8 p + b]` is computed: block `b`'s first product, then term `p`'s. -/
-def vsCtabD (b p : ℕ) : ℕ := if p = 0 then 849 + 64 * b else 849 + 64 * b + 1 + 9 * (p - 1) + 8
+def vsCtabD (b p : ℕ) : ℕ := if p = 0 then 920 + 64 * b else 920 + 64 * b + 1 + 9 * (p - 1) + 8
 
 theorem vsCtabBlock_mem {b : ℕ} (hb : b < 8) {s : Stmt} (hs : s ∈ vsCtabBlock b) : s ∈ vsCtabT := by
   rw [vsCtabT]
@@ -162,7 +170,7 @@ theorem vs_ctabV (hl : args.length = 6) {b : ℕ} (hb : b < 8) :
     ∀ p < 8, ς (.n (vsCtabD b p)) = ς (.n (vsCh p)) * ς (.n (vsCh (8 + b))) ^ 2 ^ (8 * p) := by
   have hG : ∀ s ∈ vsCtabBlock b, GoodS rd vsSL w ς s :=
     fun s hs ↦ vsCtabT_good hl s (vsCtabBlock_mem hb hs)
-  set s0 := 849 + 64 * b with hs0
+  set s0 := 920 + 64 * b with hs0
   -- the squarings of term `q + 1` from the previous power
   have hsq : ∀ q < 7, ς (.n (if q = 0 then vsCh (8 + b) else s0 + 1 + 9 * q - 2)) =
       ς (.n (vsCh (8 + b))) ^ 2 ^ (8 * q) := by
@@ -209,11 +217,11 @@ theorem vs_word_gen1 : word 2 0 = gen := by
 
 /-- `rate_sel = g^(rate - 1)`. -/
 theorem vs_rateSel (hl : args.length = 6) {rate : ℕ} (hr : 1 ≤ rate) (h64 : w 64 = gen ^ rate) :
-    ς (.n 66) = gen ^ (rate - 1) := by
+    ς (.n (val% «verify_sub» "rate_sel")) = gen ^ (rate - 1) := by
   have hG := vsSizesT_good (rd := rd) (w := w) hl
-  have h65w : ς (.n 65) = word 2 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
-  have h65 : ς (.n 65) = gen := by rw [h65w, vs_word_gen1]
-  have h66 : ς (.n 66) = ς (.n 64) * (ς (.n 65))⁻¹ :=
+  have h65w : ς (.n (val% «verify_sub» "rate_sel~1")) = word 2 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
+  have h65 : ς (.n (val% «verify_sub» "rate_sel~1")) = gen := by rw [h65w, vs_word_gen1]
+  have h66 : ς (.n (val% «verify_sub» "rate_sel")) = ς (.n (val% «verify_sub» "rate_sel~0")) * (ς (.n (val% «verify_sub» "rate_sel~1")))⁻¹ :=
     vsg_quot (by norm_num) (hG _ (by simp [vsSizesT, vsMul]))
   rw [h66, h65, vs_w hl (by decide), h64, show gen⁻¹ = (gen ^ 1)⁻¹ by rw [pow_one],
     ← pow_sub₀ _ gen_ne_zero hr]
@@ -222,26 +230,28 @@ theorem vs_rateSel (hl : args.length = 6) {rate : ℕ} (hr : 1 ≤ rate) (h64 : 
 `g^(logMem - 1)` and its bound `g^32`, and `kb` in the frame: `1`, `g^logMem`, `dims_g[1 .. 6]`. -/
 theorem vs_sizesV (hl : args.length = 6) {rate logMem : ℕ} (hr : 1 ≤ rate) (hm : 1 ≤ logMem)
     (h64 : w 64 = gen ^ rate) (h72 : w 72 = gen ^ logMem) :
-    ς (.n 65) = gen ∧ ς (.n 66) = gen ^ (rate - 1) ∧ ς (.n 67) = gen ^ 3 ∧
-      ς (.n 72) = gen ^ logMem ∧ ς (.n 73) = gen ^ 30 ∧ ς (.n 78) = gen ∧
-      ς (.n 79) = gen ^ (logMem - 1) ∧ ς (.n 77) = gen ^ 32 ∧
-      ς (.n 84) = 1 ∧ ς (.n 85) = gen ^ logMem ∧
-      ∀ t < 6, ς (.n (86 + t)) = rdAt rd (w 71) (1 + t) := by
+    ς (.n (val% «verify_sub» "rate_sel~1")) = gen ∧ ς (.n (val% «verify_sub» "rate_sel")) = gen ^ (rate - 1) ∧ ς (.n (val% «verify_sub» "s13#0")) = gen ^ 3 ∧
+      ς (.n (val% «verify_sub» "g_log_mem")) = gen ^ logMem ∧ ς (.n (val% «verify_sub» "s16#0")) = gen ^ 30 ∧ ς (.n (val% «verify_sub» "s17#1")) = gen ∧
+      ς (.n (val% «verify_sub» "s17#2")) = gen ^ (logMem - 1) ∧ ς (.n (val% «verify_sub» "s17#0")) = gen ^ 32 ∧
+      ς (.n (val% «verify_sub» "kb[0]")) = 1 ∧ ς (.n (val% «verify_sub» "kb[1]")) = gen ^ logMem ∧
+      ∀ t < 6, ς (.n ((val% «verify_sub» "kb[2]") + t)) = rdAt rd (w 71) (1 + t) := by
   have hG := vsSizesT_good (rd := rd) (w := w) hl
-  have h65w : ς (.n 65) = word 2 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
-  have h65 : ς (.n 65) = gen := by rw [h65w, vs_word_gen1]
-  have h66 : ς (.n 66) = ς (.n 64) * (ς (.n 65))⁻¹ :=
+  -- the sizes' six loads are no stores, in one kernel evaluation of the stores
+  have hS6 : ∀ t < 6, Atom.load (.n (86 + t)) (.n 71) (1 + t) ∉ vsSL := by decide +kernel
+  have h65w : ς (.n (val% «verify_sub» "rate_sel~1")) = word 2 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
+  have h65 : ς (.n (val% «verify_sub» "rate_sel~1")) = gen := by rw [h65w, vs_word_gen1]
+  have h66 : ς (.n (val% «verify_sub» "rate_sel")) = ς (.n (val% «verify_sub» "rate_sel~0")) * (ς (.n (val% «verify_sub» "rate_sel~1")))⁻¹ :=
     vsg_quot (by norm_num) (hG _ (by simp [vsSizesT, vsMul]))
-  have h67 : ς (.n 67) = word 8 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
-  have h73 : ς (.n 73) = word 1073741824 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
-  have h77 : ς (.n 77) = word 4294967296 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
-  have h78 : ς (.n 78) = word 2 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
-  have h79 : ς (.n 79) = ς (.n 72) * (ς (.n 78))⁻¹ :=
+  have h67 : ς (.n (val% «verify_sub» "s13#0")) = word 8 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
+  have h73 : ς (.n (val% «verify_sub» "s16#0")) = word 1073741824 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
+  have h77 : ς (.n (val% «verify_sub» "s17#0")) = word 4294967296 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
+  have h78 : ς (.n (val% «verify_sub» "s17#1")) = word 2 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
+  have h79 : ς (.n (val% «verify_sub» "s17#2")) = ς (.n (val% «verify_sub» "g_log_mem")) * (ς (.n (val% «verify_sub» "s17#1")))⁻¹ :=
     vsg_quot (by norm_num) (hG _ (by simp [vsSizesT, vsMul]))
-  have h84 : ς (.n 84) = word 1 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
-  have h85 : ς (.n 85) = ς (.n 72) := vsg_copy (hG _ (by simp [vsSizesT, vsCopy]))
-  have e72 : ς (.n 72) = gen ^ logMem := by rw [vs_w hl (by decide), h72]
-  have e78 : ς (.n 78) = gen := by rw [h78, vs_word_gen1]
+  have h84 : ς (.n (val% «verify_sub» "kb[0]")) = word 1 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
+  have h85 : ς (.n (val% «verify_sub» "kb[1]")) = ς (.n (val% «verify_sub» "g_log_mem")) := vsg_copy (hG _ (by simp [vsSizesT, vsCopy]))
+  have e72 : ς (.n (val% «verify_sub» "g_log_mem")) = gen ^ logMem := by rw [vs_w hl (by decide), h72]
+  have e78 : ς (.n (val% «verify_sub» "s17#1")) = gen := by rw [h78, vs_word_gen1]
   have e30 : word 1073741824 0 = gen ^ 30 := by
     rw [show (1073741824 : ℕ) = 2 ^ 30 from rfl, word_two_pow (by norm_num)]
   have e32 : word 4294967296 0 = gen ^ 32 := by
@@ -256,17 +266,17 @@ theorem vs_sizesV (hl : args.length = 6) {rate logMem : ℕ} (hr : 1 ≤ rate) (
   · rw [vsg_rdAt (hG _ (by
       rw [vsSizesT]
       exact List.mem_append_left _ (List.mem_append_right _
-        (List.mem_map.2 ⟨t, List.mem_range.2 ht, rfl⟩)))) (by interval_cases t <;> decide +kernel),
+        (List.mem_map.2 ⟨t, List.mem_range.2 ht, rfl⟩)))) (hS6 t ht),
       vs_w hl (by decide)]
 
 /-- **The stack's log's selector**: `g^(m - 20)` and its bound `g^10`. -/
 theorem vs_placeV (hl : args.length = 6) {m : ℕ} (hm : 20 ≤ m) (h276 : w 276 = gen ^ m) :
-    ς (.n 278) = gen ^ (m - 20) ∧ ς (.n 279) = gen ^ 10 := by
+    ς (.n (val% «verify_sub» "size_sel")) = gen ^ (m - 20) ∧ ς (.n (val% «verify_sub» "s37#0")) = gen ^ 10 := by
   have hG := vsPlaceT_good (rd := rd) (w := w) hl
-  have h277 : ς (.n 277) = vsGinv20 := vsg_const (hG _ (by simp [vsPlaceT, vsConst]))
-  have h278 : ς (.n 278) = ς (.n 276) * ς (.n 277) :=
+  have h277 : ς (.n (val% «verify_sub» "size_sel~0")) = vsGinv20 := vsg_const (hG _ (by simp [vsPlaceT, vsConst]))
+  have h278 : ς (.n (val% «verify_sub» "size_sel")) = ς (.n (val% «verify_sub» "gmv")) * ς (.n (val% «verify_sub» "size_sel~0")) :=
     vsg_mul (by norm_num) (by norm_num) (hG _ (by simp [vsPlaceT, vsMul]))
-  have h279 : ς (.n 279) = word 1024 0 := vsg_const (hG _ (by simp [vsPlaceT, vsConst]))
+  have h279 : ς (.n (val% «verify_sub» "s37#0")) = word 1024 0 := vsg_const (hG _ (by simp [vsPlaceT, vsConst]))
   refine ⟨?_, by rw [h279, show (1024 : ℕ) = 2 ^ 10 from rfl, word_two_pow (by norm_num)]⟩
   rw [h278, h277, vs_w hl (by decide), h276, show m = (m - 20) + 20 by omega, pow_add,
     Nat.add_sub_cancel, mul_assoc, mul_comm (gen ^ 20), vsGinv20_mul, mul_one]
@@ -289,7 +299,7 @@ theorem vsPushStep_ld (b : ℕ) :
 
 /-- **The push blocks' pointers**: `g_squares · kb[src]`. -/
 theorem vs_pushP (hl : args.length = 6) {b : ℕ} (hb : b < 54) :
-    ς (.n (vsPushP b)) = ς (.n 4) * ς (.n (84 + Tables.blockKappaSrc.getD b 0)) := by
+    ς (.n (vsPushP b)) = ς (.n (val% «verify_sub» "g_squares")) * ς (.n (84 + Tables.blockKappaSrc.getD b 0)) := by
   have hm : vsMul (vsPushP b) 4 (84 + Tables.blockKappaSrc.getD b 0) ∈ vsPushT := by
     rw [vsPushT]
     exact List.mem_append_left _ (List.mem_flatMap.2 ⟨b, List.mem_range.2 hb, vsPushStep_mul b⟩)
@@ -302,17 +312,17 @@ theorem vs_pushP (hl : args.length = 6) {b : ℕ} (hb : b < 54) :
 /-- **The tail's values**: the stream's pointer past `verify_keccak`'s cursor,
 `tabs`. -/
 theorem vs_tailV (hl : args.length = 6) :
-    ς (.n 1919) = w 595 * gen ∧ ς (.n 1921) = ς (.n 4) * gen ^ winTabAt := by
+    ς (.n (val% «verify_sub» "sumcheck_target~2")) = w 630 * gen ∧ ς (.n (val% «verify_sub» "sumcheck_target~4")) = ς (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt := by
   have hG := vsTailP_good (rd := rd) (w := w) hl
-  have hP : ∀ s ∈ [vsConst 1918 (word 2 0), vsMul 1919 595 1918], GoodS rd vsSL w ς s :=
+  have hP : ∀ s ∈ [vsConst 1988 (word 2 0), vsMul 1989 630 1988], GoodS rd vsSL w ς s :=
     fun s hs ↦ hG s (by
       rw [vsTailP]
       exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
         (List.mem_append_left _ (List.mem_append_left _ hs)))))
-  have c27 : ς (.n 1918) = word 2 0 := vsg_const (hP _ (by simp [vsMul, vsConst]))
-  have m28 : ς (.n 1919) = ς (.n 595) * ς (.n 1918) :=
+  have c27 : ς (.n (val% «verify_sub» "sumcheck_target~1")) = word 2 0 := vsg_const (hP _ (by simp [vsMul, vsConst]))
+  have m28 : ς (.n (val% «verify_sub» "sumcheck_target~2")) = ς (.n (val% «verify_sub» "cursor@4")) * ς (.n (val% «verify_sub» "sumcheck_target~1")) :=
     vsg_mul (by norm_num) (by norm_num) (hP _ (by simp [vsMul, vsConst]))
-  have h30 := vsg_tabs (c := 1920) (d := 1921) (by decide) fun s hs ↦ hG s (by
+  have h30 := vsg_tabs (c := 1990) (d := 1991) (by decide) fun s hs ↦ hG s (by
     rw [vsTailP]
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_append_right _ hs)))))
@@ -350,13 +360,13 @@ theorem vs_holdsList_goodLd {S : List Atom} {σ : Val} {C : CallRel} {blk : List
 theorem vsLamT_ok : vsLamT.all (fun s ↦ vsNoSideB s || vsIsLdB s) = true := by decide +kernel
 
 theorem vsLamT_notS : ∀ i < 134,
-    Atom.load (.n (1376 + 4 * i)) (.n (vsClaimAt (vsKept i)).1) (vsClaimAt (vsKept i)).2 ∉ vsSL := by
+    Atom.load (.n (1446 + 4 * i)) (.n (vsClaimAt (vsKept i)).1) (vsClaimAt (vsKept i)).2 ∉ vsSL := by
   decide +kernel
 
 theorem vsLamT_loads {d p : V} {off : ℕ} (h : Stmt.atom (.load d p off) ∈ vsLamT) :
-    (∃ i < 134, d = .n (1376 + 4 * i) ∧ p = .n (vsClaimAt (vsKept i)).1 ∧
-      off = (vsClaimAt (vsKept i)).2) ∨ (d = .n 1915 ∧ p = .n 310 ∧ off = 0) := by
-  simp only [vsLamT, vsSqzT, keccakA, challengeT, vsLamStep, vsLd, vsMul, vsAdd, List.mem_append,
+    (∃ i < 134, d = .n (1446 + 4 * i) ∧ p = .n (vsClaimAt (vsKept i)).1 ∧
+      off = (vsClaimAt (vsKept i)).2) ∨ (d = .n (val% «verify_sub» "target@136~1") ∧ p = .n (val% «verify_sub» "ood_value") ∧ off = 0) := by
+  simp only [vsLamT, vsPermT, keccakA, vsLamStep, vsLd, vsMul, vsAdd, List.mem_append,
     List.mem_cons, List.mem_flatMap, List.mem_range, List.not_mem_nil, or_false,
     Stmt.atom.injEq, reduceCtorEq, false_or, Atom.load.injEq] at h
   rcases h with ⟨i, hi, h⟩ | h
@@ -369,18 +379,18 @@ lane's), the Keccak reduction's word and the out-of-domain value. -/
 theorem vs_lam (hl : args.length = 6) {claims : List ColumnClaim} (hcl : claims.length = 159)
     (hcol : claims.map (·.column) = Tables.claimColumns)
     (hpool : ReadsAt rd (w 6) ((claims.take 4).map (·.value)))
-    (hcew : ReadsAt rd (w 582) (((claims.drop 4).take 153).map (·.value)))
+    (hcew : ReadsAt rd (w 617) (((claims.drop 4).take 153).map (·.value)))
     (hpi : ReadsAt rd (w 6 * gen ^ 157) ((claims.drop 157).map (·.value)))
-    {v : E} (hv : ReadsAt rd (w 310) [v]) :
-    (⟨[ς (.n 840), ς (.n 841), ς (.n 842), ς (.n 843), ς (.n 844)], []⟩ : Fs).squeeze =
-        (ς (.n 1375), ⟨[ς (.n 1370), ς (.n 1371), ς (.n 1372), ς (.n 1373), ς (.n 1374)], []⟩) ∧
-      ς (.n 1917) = dot (powers (ς (.n 1375)) 137)
-        (w 1361 :: ((claims.filter (fun c ↦ c.column ∉ keccakOutputColumns)).map (·.value) ++
-          [w 596, v])) := by
+    {v : E} (hv : ReadsAt rd (w 361) [v]) :
+    (⟨[ς (.n (val% «verify_sub» "nxt[8]@35")), ς (.n (val% «verify_sub» "nxt[9]@35")), ς (.n (val% «verify_sub» "nxt[10]@35")), ς (.n (val% «verify_sub» "nxt[11]@35")), ς (.n (val% «verify_sub» "nxt[12]@35"))], []⟩ : Fs).squeeze =
+        (ς (.n (val% «verify_sub» "nxt[0]@36")), ⟨[ς (.n (val% «verify_sub» "nxt[8]@36")), ς (.n (val% «verify_sub» "nxt[9]@36")), ς (.n (val% «verify_sub» "nxt[10]@36")), ς (.n (val% «verify_sub» "nxt[11]@36")), ς (.n (val% «verify_sub» "nxt[12]@36"))], []⟩) ∧
+      ς (.n (val% «verify_sub» "target@136")) = dot (powers (ς (.n (val% «verify_sub» "nxt[0]@36"))) 137)
+        (w 1432 :: ((claims.filter (fun c ↦ c.column ∉ keccakOutputColumns)).map (·.value) ++
+          [w 631, v])) := by
   have hz := vs_zero (rd := rd) (w := w) hl
   rw [← vs_w (rd := rd) (w := w) hl (a := 6) (by decide)] at hpool hpi
-  rw [← vs_w (rd := rd) (w := w) hl (a := 582) (by decide)] at hcew
-  rw [← vs_w (rd := rd) (w := w) hl (a := 310) (by decide)] at hv
+  rw [← vs_w (rd := rd) (w := w) hl (a := 617) (by decide)] at hcew
+  rw [← vs_w (rd := rd) (w := w) hl (a := 361) (by decide)] at hv
   have hcl' := claim_load hcl hpool hcew hpi
   have hH : Stmt.HoldsList (fun _ _ _ ↦ True) rd ς vsLamT True (fun _ ↦ True) :=
     vs_holdsList_goodLd vsLamT_ok (vsLamT_good hl) (fun d p off hm ↦ by
@@ -389,7 +399,7 @@ theorem vs_lam (hl : args.length = 6) {claims : List ColumnClaim} (hcl : claims.
       · exact ⟨by decide +kernel, _, hv 0 (by simp)⟩) trivial
   obtain ⟨hsq, ht, -⟩ := vsLamT_holds hz.1 hz.2.1 hz.2.2.1 hz.2.2.2 hcl hcol hpool hcew hpi hv hH
   refine ⟨hsq, ?_⟩
-  rw [ht, vs_w (rd := rd) (w := w) hl (a := 1361) (by decide), vs_w (rd := rd) (w := w) hl (a := 596) (by decide)]
+  rw [ht, vs_w (rd := rd) (w := w) hl (a := 1432) (by decide), vs_w (rd := rd) (w := w) hl (a := 631) (by decide)]
 
 end
 end LeanVM.Guest.B1.VerifySub

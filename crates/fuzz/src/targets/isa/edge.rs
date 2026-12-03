@@ -3,9 +3,9 @@
 use super::program::{Builder, Exit, garbage};
 use super::random::public_input;
 use crate::{Ctx, Finding, Outcome, Source, catch};
+use isa::g_pow;
 use isa::{CompiledProgram, DerefMode, Op, OutCells, Program};
 use primitives::field::{F64, F128};
-use isa::g_pow;
 use std::collections::HashMap;
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
@@ -54,7 +54,22 @@ fn table_rows(src: &mut Source, ctx: &Ctx) -> Outcome {
     ctx.note(format!("rows table {table} 2^{}", k.min(10)));
     let pi = public_input(src);
     let w = |x: u64| F128::new(x, 0);
-    let mut prog = vec![Op::Set { o: 2, k: { let f = w(3); verifier::E::new(f.c0, f.c1) } }, Op::Set { o: 3, k: { let f = w(5); verifier::E::new(f.c0, f.c1) } }];
+    let mut prog = vec![
+        Op::Set {
+            o: 2,
+            k: {
+                let f = w(3);
+                verifier::E::new(f.c0, f.c1)
+            },
+        },
+        Op::Set {
+            o: 3,
+            k: {
+                let f = w(5);
+                verifier::E::new(f.c0, f.c1)
+            },
+        },
+    ];
     let mut next = 4u32;
     let mut fresh = |n: u32| {
         let c = next;
@@ -77,7 +92,10 @@ fn table_rows(src: &mut Source, ctx: &Ctx) -> Outcome {
             for _ in 0..n {
                 prog.push(Op::Set {
                     o: fresh(1),
-                    k: { let f = src.f128(); verifier::E::new(f.c0, f.c1) },
+                    k: {
+                        let f = src.f128();
+                        verifier::E::new(f.c0, f.c1)
+                    },
                 });
             }
         }
@@ -98,13 +116,19 @@ fn table_rows(src: &mut Source, ctx: &Ctx) -> Outcome {
                 prog.push(Op::Deref { o1: 1000, o2, o3, mode });
                 if mode == DerefMode::Fp {
                     // `o3` is only counted, never written: give it a value so nothing reads it unwritten later.
-                    prog.push(Op::Set { o: o3, k: verifier::E::new(0, 0) });
+                    prog.push(Op::Set {
+                        o: o3,
+                        k: verifier::E::new(0, 0),
+                    });
                 }
             }
         }
         4 => {
             // Untaken jumps over the same three cells.
-            prog.push(Op::Set { o: 1000, k: verifier::E::new(0, 0) });
+            prog.push(Op::Set {
+                o: 1000,
+                k: verifier::E::new(0, 0),
+            });
             for _ in 0..n {
                 prog.push(Op::Jump { oc: 1000, od: 2, of: 3 });
             }
@@ -142,7 +166,13 @@ fn table_rows(src: &mut Source, ctx: &Ctx) -> Outcome {
         });
     }
     prog.push(Op::Xor { a: 0, b: 0, c: 0 });
-    let program = Program::from(CompiledProgram { prog: prog, hints: HashMap::new(), main_frame: 64, fn_ranges: Vec::new(), src_lines: Vec::new() });
+    let program = Program::from(CompiledProgram {
+        prog: prog,
+        hints: HashMap::new(),
+        main_frame: 64,
+        fn_ranges: Vec::new(),
+        src_lines: Vec::new(),
+    });
     super::check(&program, pi, None, src, ctx, "isa-edge rows")
 }
 
@@ -172,12 +202,27 @@ fn self_loop(src: &mut Source, ctx: &Ctx) -> Outcome {
     ctx.note("self loop");
     let w = |x: u64| F128::new(x, 0);
     let prog = vec![
-        Op::Set { o: 2, k: { let f = w(1); verifier::E::new(f.c0, f.c1) } },
+        Op::Set {
+            o: 2,
+            k: {
+                let f = w(1);
+                verifier::E::new(f.c0, f.c1)
+            },
+        },
         Op::Set {
             o: 3,
-            k: { let f = F128::from(F64(g_pow(3))); verifier::E::new(f.c0, f.c1) },
+            k: {
+                let f = F128::from(F64(g_pow(3)));
+                verifier::E::new(f.c0, f.c1)
+            },
         },
-        Op::Set { o: 4, k: { let f = w(1); verifier::E::new(f.c0, f.c1) } },
+        Op::Set {
+            o: 4,
+            k: {
+                let f = w(1);
+                verifier::E::new(f.c0, f.c1)
+            },
+        },
         Op::Jump { oc: 2, od: 3, of: 4 },
     ];
     let mut prog = prog;
@@ -185,7 +230,13 @@ fn self_loop(src: &mut Source, ctx: &Ctx) -> Outcome {
     while !prog.len().is_power_of_two() {
         prog.insert(prog.len() - 1, garbage(src));
     }
-    let program = Program::from(CompiledProgram { prog: prog, hints: HashMap::new(), main_frame: 8, fn_ranges: Vec::new(), src_lines: Vec::new() });
+    let program = Program::from(CompiledProgram {
+        prog: prog,
+        hints: HashMap::new(),
+        main_frame: 8,
+        fn_ranges: Vec::new(),
+        src_lines: Vec::new(),
+    });
     let run = catch(|| leanvm_core::cpu::execute(&program, &[], [F128::ZERO; 2]))
         .map_err(|(m, l)| Finding::panic(&m, &l).in_context("isa-edge loop"))?;
     match run {
@@ -224,7 +275,10 @@ fn big_operands(src: &mut Source, ctx: &Ctx) -> Outcome {
             // A base of at least 20, so base + offset always passes u32::MAX.
             b.main.code.push(Op::Set {
                 o: p,
-                k: { let f = F128::from(F64(g_pow(src.range(20, 100) as u32))); verifier::E::new(f.c0, f.c1) },
+                k: {
+                    let f = F128::from(F64(g_pow(src.range(20, 100) as u32)));
+                    verifier::E::new(f.c0, f.c1)
+                },
             });
             Op::Deref {
                 o1: p,
@@ -238,14 +292,26 @@ fn big_operands(src: &mut Source, ctx: &Ctx) -> Outcome {
             let base = 1 << 12;
             let (cond, target, ptr) = (b.main.fresh(1), b.main.fresh(1), b.main.fresh(1));
             let at = b.main.code.len() + 4;
-            b.main.code.push(Op::Set { o: cond, k: { let f = w(1); verifier::E::new(f.c0, f.c1) } });
+            b.main.code.push(Op::Set {
+                o: cond,
+                k: {
+                    let f = w(1);
+                    verifier::E::new(f.c0, f.c1)
+                },
+            });
             b.main.code.push(Op::Set {
                 o: target,
-                k: { let f = F128::from(F64(g_pow(at as u32))); verifier::E::new(f.c0, f.c1) },
+                k: {
+                    let f = F128::from(F64(g_pow(at as u32)));
+                    verifier::E::new(f.c0, f.c1)
+                },
             });
             b.main.code.push(Op::Set {
                 o: ptr,
-                k: { let f = F128::from(F64(g_pow(base))); verifier::E::new(f.c0, f.c1) },
+                k: {
+                    let f = F128::from(F64(g_pow(base)));
+                    verifier::E::new(f.c0, f.c1)
+                },
             });
             b.main.code.push(Op::Jump {
                 oc: cond,
@@ -254,7 +320,13 @@ fn big_operands(src: &mut Source, ctx: &Ctx) -> Outcome {
             });
             // Now at `at`, in frame `base`.
             match what {
-                2 => Op::Set { o: near(src), k: { let f = w(7); verifier::E::new(f.c0, f.c1) } },
+                2 => Op::Set {
+                    o: near(src),
+                    k: {
+                        let f = w(7);
+                        verifier::E::new(f.c0, f.c1)
+                    },
+                },
                 3 => Op::Xor {
                     a: near(src),
                     b: 0,
@@ -273,7 +345,8 @@ fn big_operands(src: &mut Source, ctx: &Ctx) -> Outcome {
     b.main.broken = true;
     let built = b.finish(src, 1, Op::Xor { a: 0, b: 0, c: 0 });
     let program = built.program(64);
-    let run = catch(|| leanvm_core::cpu::execute(&program, &[], pi)).map_err(|(m, l)| Finding::panic(&m, &l).in_context("isa-edge operands"))?;
+    let run = catch(|| leanvm_core::cpu::execute(&program, &[], pi))
+        .map_err(|(m, l)| Finding::panic(&m, &l).in_context("isa-edge operands"))?;
     if let Ok(exec) = run {
         return Err(Finding::medium(
             "isa-edge operands: an address past u32::MAX did not fail the run",
@@ -314,7 +387,15 @@ fn odd_lengths(src: &mut Source, ctx: &Ctx) -> Outcome {
     if len > 0 {
         prog.push(Op::Xor { a: 0, b: 0, c: 0 });
     }
-    match catch(|| Program::from(CompiledProgram { prog: prog, hints: HashMap::new(), main_frame: 8, fn_ranges: Vec::new(), src_lines: Vec::new() })) {
+    match catch(|| {
+        Program::from(CompiledProgram {
+            prog: prog,
+            hints: HashMap::new(),
+            main_frame: 8,
+            fn_ranges: Vec::new(),
+            src_lines: Vec::new(),
+        })
+    }) {
         Err((message, _)) if message.contains("must be a power of two long") => Ok(()),
         Err((message, location)) => {
             Err(Finding::panic(&message, &location).in_context("Program::assemble of a non-power-of-two bytecode"))

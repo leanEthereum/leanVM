@@ -12,7 +12,7 @@ public import LeanVM.Guest.Batch.Run
 /-!
 # The batching sumcheck, round by round
 
-`Node.batchRounds` runs a sumcheck's rounds on the duplex sponge (`rsRun`, `rsSt`): round `j`
+`batchRounds` runs a sumcheck's rounds on the duplex sponge (`rsRun`, `rsSt`): round `j`
 absorbs `g(1)` and `g(∞)`, squeezes the challenge `r_j`, and folds the claim to `g(r_j)`, the
 round polynomial (`roundPoly`) with `g(0) = claim + g(1)`, so `g(0) + g(1)` is the claim.
 
@@ -21,7 +21,7 @@ challenges, then some round `j` is bad (`BadRound`): the round's polynomial is n
 `f` along the round's coordinate after the earlier challenges, and `r_j` is a root of their
 difference. That difference is fixed before `r_j` is squeezed (it depends on the claim before the
 round, the round's message and the earlier challenges), and for `f` quadratic along each
-coordinate it is a nonzero quadratic, with at most two roots (`badRound_roots`).
+coordinate it is a nonzero quadratic, with at most two roots (`round_bad`, `RomSpec.lean`).
 -/
 
 namespace LeanVM.Guest.Batch

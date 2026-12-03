@@ -17,6 +17,7 @@
 use primitives::bit_fold::BitFold;
 use primitives::bits::bit_transpose_64bytes;
 use primitives::field::{Acc8, F64, F128, F128x8, Weights8, dot_base, msg_lone8_ext, xor_into8};
+use std::mem::MaybeUninit;
 
 use super::{RingSwitchOpen, StackClaim};
 use crate::ring_switch::{RingWeight, coordinate_basis};
@@ -164,7 +165,8 @@ pub(crate) struct Terms {
 }
 
 impl Terms {
-    fn n_claims(&self) -> usize {
+    /// The claims' terms, the first ones; the ring claims' follow.
+    pub(crate) fn n_claims(&self) -> usize {
         self.ranges.len()
     }
 
@@ -194,22 +196,22 @@ impl Terms {
         }
     }
 
-    /// Projections of `n_lanes` lanes, `slots` rows of [`Self::n_terms`] each, for the terms `live` marks, a range of
-    /// blocks per task: `task(lane, blocks, feed)` hands `feed` a slot, the first block of some words of the range,
-    /// the words and their repeat tags, in order of blocks per slot, [`SWEEP`] blocks or more at a time.
+    /// Projections of `n_lanes` lanes, `slots` rows of [`Self::n_terms`] each, for the terms `live(lane, slot)` marks, a
+    /// range of blocks per task: `task(lane, blocks, feed)` hands `feed` a slot, the first block of some words of the
+    /// range, the words and their repeat tags, in order of blocks per slot, [`SWEEP`] blocks or more at a time. A slot
+    /// that projects no term ignores its words.
     ///
     /// A repeat tag says a block equals the block fed before it to its slot, and means nothing on the slot's first
     /// block. Tags may be empty.
-    pub(crate) fn project_rows(
+    pub(crate) fn project_rows<'m>(
         &self,
         n_lanes: usize,
         slots: usize,
-        live: &[bool],
+        live: impl Fn(usize, usize) -> &'m [bool] + Sync,
         task: impl Fn(usize, std::ops::Range<usize>, &mut dyn FnMut(usize, usize, &[F64], &[bool])) + Sync,
     ) -> Vec<F128> {
         let n_terms = self.n_terms();
         let n_blocks = 1usize << (self.lane_vars - self.low_vars);
-        let live = self.live(live);
         // Enough tasks to balance the pool, each at least one sweep of blocks where the lane allows.
         let want = (8 * parallel::num_threads()).div_ceil(n_lanes.max(1));
         let per = (n_blocks / want.next_power_of_two()).max(SWEEP.min(n_blocks));
@@ -217,24 +219,36 @@ impl Terms {
         let parts = parallel::map_collect(n_lanes * n_ranges, |t| {
             let (lane, k) = (t / n_ranges, t % n_ranges);
             let blocks = k * per..((k + 1) * per).min(n_blocks);
+            let lives: Vec<Live> = (0..slots).map(|slot| self.live(live(lane, slot))).collect();
             let mut projections: Vec<Option<Projection>> = (0..slots).map(|_| None).collect();
             task(lane, blocks.clone(), &mut |slot, start, words, repeats| {
-                projections[slot]
-                    .get_or_insert_with(|| Projection::new(&live, blocks.clone()))
-                    .feed(self, &live, start, words, repeats);
-            });
-            let mut out = vec![F128::ZERO; slots * n_terms];
-            for (projection, row) in projections.into_iter().zip(out.chunks_exact_mut(n_terms)) {
-                if let Some(projection) = projection {
-                    projection.finish(self, &live, row);
+                let live = &lives[slot];
+                if live.patterns.is_empty() && live.rings.is_empty() {
+                    return;
                 }
-            }
-            out
+                projections[slot]
+                    .get_or_insert_with(|| Projection::new(live, blocks.clone()))
+                    .feed(self, live, start, words, repeats);
+            });
+            // Only the slots that projected something, so the sum below skips the others.
+            let finish = |(projection, live): (Option<Projection>, &Live)| {
+                projection.map(|projection| {
+                    let mut row = vec![F128::ZERO; n_terms];
+                    projection.finish(self, live, &mut row);
+                    row
+                })
+            };
+            projections.into_iter().zip(&lives).map(finish).collect::<Vec<_>>()
         });
         let mut rows = vec![F128::ZERO; n_lanes * slots * n_terms];
         for (t, part) in parts.iter().enumerate() {
-            let rows = &mut rows[t / n_ranges * slots * n_terms..][..slots * n_terms];
-            rows.iter_mut().zip(part).for_each(|(r, &p)| *r += p);
+            let lane_rows = rows[t / n_ranges * slots * n_terms..].chunks_exact_mut(n_terms);
+            for (rows, row) in lane_rows
+                .zip(part)
+                .filter_map(|(rows, row)| Some((rows, row.as_ref()?)))
+            {
+                rows.iter_mut().zip(row).for_each(|(r, &p)| *r += p);
+            }
         }
         rows
     }
@@ -266,6 +280,7 @@ impl Terms {
     /// ring weights. A block is built at a time, and the dense patterns share one reduction per vector.
     pub(crate) fn lift(&self, a: &[F128]) -> Vec<F128> {
         let block = 1usize << self.low_vars;
+        assert!(block.is_multiple_of(8), "a block is whole eights");
         let rings: Vec<_> = self
             .rings
             .iter()
@@ -284,12 +299,12 @@ impl Terms {
             primitives::filled_vec((1 << (self.lane_vars - self.low_vars)) * n_patterns, |gs| {
                 parallel::chunks_mut(gs, n_patterns.max(1), |h, row| {
                     for (g, pattern) in row.iter_mut().zip(&self.patterns) {
-                        *g = pattern.claims.iter().map(|&c| a[c] * self.gamma(c)[h]).sum();
+                        g.write(pattern.claims.iter().map(|&c| a[c] * self.gamma(c)[h]).sum());
                     }
                 });
             })
         };
-        // SAFETY: the fill writes every element before it reads any.
+        // SAFETY: the fill writes every element before it reads any, and `out` once its eights are written.
         unsafe {
             primitives::filled_vec(1 << self.lane_vars, |b| {
                 parallel::chunks_mut(b, block, |h, out| {
@@ -303,8 +318,11 @@ impl Terms {
                         let products = live().map(|(pattern, &g)| pattern.low.table[k].mul_unreduced(F128x8::splat(g)));
                         *o = products
                             .reduce(|acc, p| acc ^ p)
-                            .map_or([F128::ZERO; 8], |acc| acc.reduce_lanes().to_array());
+                            .map_or([F128::ZERO; 8], |acc| acc.reduce_lanes().to_array())
+                            .map(MaybeUninit::new);
                     }
+                    // SAFETY: `block` is whole eights, asserted above, and the loop wrote every one.
+                    let out = out.assume_init_mut();
                     for (weight, offset, len) in &rings {
                         let (lo, hi) = ((h * block).max(*offset), ((h + 1) * block).min(offset + len));
                         if lo < hi {

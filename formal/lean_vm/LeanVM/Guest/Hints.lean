@@ -11,37 +11,38 @@ public import Statement.LeanVmGuest
 public import LeanVM.Facts.ClaimBytes
 public import LeanVM.Guest.Batch.Def
 public import LeanXmss.Scheme
-public import Statement.Fast.Schemes
 public import LeanDa.Scheme
 public import Statement.Fast.Keccak
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
+public import FastFields.QuadExt
+public import FastFields.FieldWords
 public import LeanVM.Facts.Verifier
 public import LeanVM.Protocol.Verifier
 public import LeanVM.Guest.Word
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Protocol.KeccakHash
 public import LeanVM.Guest.GuestConst
+public import LeanVM.Guest.Coverage
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Data.Consts
+public import LeanVM.Facts.MerkleLeaf
 
 /-!
 # The honest hint generator
 
-`honestStreams bytecode seed s w` is every stream the guest pops with `hint_witness`, each a list
-of entries in the order the guest pops them, for a run on the statement `s` under the seed
-`seed` held by the witness `w`; `publicInput seed s` is the initial memory, the statement's digest
+`honestStreams bytecode iv s w` is every stream the guest pops with `hint_witness`, each a list
+of entries in the order the guest pops them, for a run on the statement `s` under the IV
+`iv` held by the witness `w`; `publicInput iv s` is the initial memory, the statement's digest
 at cells `g^0` and `g^1`. They mirror the Rust producers of
 `crates/rec_aggregation/src/aggregation/` (leanVM main `40f877dc`) push for push (`honestPushes`,
 grouped by stream as `Hints::push` does, `aggregation/hints.rs`): the node's streams
-(`aggregate_with_stats`, `aggregation/node.rs`), a raw signature's (`lean_xmss_hints`,
+(`aggregate`, `aggregation/node.rs`), a raw signature's (`lean_xmss_hints`,
 `aggregation/hints.rs`; `lean_sphincs_hints`, `aggregation/hints.rs`), a child's
 (`gen_verify`, `aggregation/child.rs`), the batching's (`aggregate_deferred_claims`,
 `aggregation/deferred.rs`) and LeanDA's.
 
 Where the Rust reads a child's proof (`verifier::replay_unchecked`), this replays the Spec's
 deferring verifier (`verifyDeferredWith` over Keccak-f[1600], from
-`keccakF (seedInput seed publicInput)`): the layout is `readAnnouncedSizes`'s
+`keccakF (seedInput iv publicInput)`): the layout is `readAnnouncedSizes`'s
 (`Verifier.announcedLayoutAndRate`), and the query positions are those of the compiled run itself,
 recorded by `recordQueries`, which rewrites a program to return its queries and changes nothing
 else. The bytecode enters only through its length, as in `verifyDeferred`. A signature's hints are
@@ -50,9 +51,9 @@ its scheme's own definitions, over Keccak-f[1600] (as `LeanXmss.verifyWithKeccak
 
 Choices the witness does not fix, made as the Rust makes them:
 
-* **Coverage slots** (`plan`, `take_slot`, `crates/aggregation/src/coverage.rs`): the raw signatures
+* **Coverage slots** (`plan`, `take_slot`, `aggregation/coverage.rs`): the raw signatures
   first, in the witness's order (`NodeWitness.xmssSignatures`, `sphincsSignatures`; the Rust's
-  sorted and deduplicated, `crates/aggregation/src/node.rs`), then every child's claims, child by
+  sorted and deduplicated, `aggregation/node.rs`), then every child's claims, child by
   child; a claim takes its declared slot if it is still free, else the next duplicate slot. The
   deployed lists are strictly sorted, where the first free match is the slot `binary_search`
   finds.
@@ -85,30 +86,29 @@ def group (pushes : List (String × Entry)) : Streams :=
 
 /-! ## The deployed constants -/
 
-/-- `CLAIM_GROUP` (`crates/aggregation/src/statement.rs`): the claims a claim list's digest absorbs
-per group. -/
+/-- `CLAIM_GROUP` (`aggregation/statement.rs`): the claims a claim list's digest absorbs per
+group. -/
 def claimGroup : ℕ := 17
 
-/-- `CLAIM_BIG` (`crates/aggregation/src/statement.rs`): the claims the main list loop absorbs per
-frame, `BIG_GROUPS = 8` groups. -/
+/-- `CLAIM_BIG` (`aggregation/statement.rs`): the claims the main list loop absorbs per frame,
+`BIG_GROUPS = 8` groups. -/
 def claimBig : ℕ := claimGroup * 8
 
-/-- `DIGIT_GROUP` (`crates/aggregation/src/hints.rs`): the leanSPHINCS codeword digits the guest
-dispatches on at a time. -/
+/-- `DIGIT_GROUP` (`aggregation/hints.rs`): the leanSPHINCS codeword digits the guest dispatches
+on at a time. -/
 def digitGroup : ℕ := 3
 
-/-- `LX_DIGIT_GROUP` (`crates/aggregation/src/hints.rs`): the leanXMSS codeword digits the guest
+/-- `LX_DIGIT_GROUP` (`aggregation/hints.rs`): the leanXMSS codeword digits the guest
 dispatches on at a time. -/
 def lxDigitGroup : ℕ := 4
 
-/-- `LX_WINDOW` (`crates/aggregation/src/hints.rs`): the leaf index bits a leanXMSS path dispatch
-covers. -/
+/-- `LX_WINDOW` (`aggregation/hints.rs`): the leaf index bits a leanXMSS path dispatch covers. -/
 def lxWindow : ℕ := guest_const% LX_WINDOW
 
 /-! ## Encodings -/
 
-/-- `count(n)`: `g^n` (`crates/aggregation/src/cells.rs`). -/
-def count (n : ℕ) : E := gpowE n
+/-- `count(n)`: `g^n` (`aggregation/cells.rs`). -/
+def count (n : ℕ) : E := gpow n
 
 /-- A bit as a word. -/
 def bit (b : Bool) : E := if b then 1 else 0
@@ -123,20 +123,17 @@ def cellsOfBytes (b : List UInt8) : List E :=
 /-- A 128-bit value as its cell. -/
 def cell128 (v : BitVec 128) : E := cellOfBytes (HashSig.littleEndianBytes 16 v)
 
-/-- A digest's two cells (`pack_hash_state`). -/
-def digestCells (d : Digest) : Entry := [(digestHalves d).1, (digestHalves d).2]
-
 /-- A claim's four cells: the key's two halves (leanXMSS: root, parameter; leanSPHINCS: `PK.seed`,
-`PK.root`), the message (`claim_cells`, `crates/aggregation/src/statement.rs`). -/
+`PK.root`), the message (`claim_cells`, `aggregation/statement.rs`). -/
 def claimCells (root parameter : BitVec 128) (message : BitVec 256) : Entry :=
   cellsOfBytes (claimBytesOf root parameter message)
 
-/-- Bytes, each in the exponent (`exponent_bytes`, `crates/aggregation/src/cells.rs`). -/
+/-- Bytes, each in the exponent (`exponent_bytes`, `aggregation/cells.rs`). -/
 def exponentBytes (bytes : List UInt8) : Entry :=
   bytes.map fun b ↦ count b.toNat
 
 /-- How a list of `n` claims splits into whole frames of `claimBig`, then whole groups of
-`claimGroup`, then the rest (`list_split`, `crates/aggregation/src/statement.rs`). -/
+`claimGroup`, then the rest (`list_split`, `aggregation/statement.rs`). -/
 def listSplit (n : ℕ) : Entry :=
   [count (n / claimBig), count (n % claimBig / claimGroup), count (n % claimBig % claimGroup)]
 
@@ -147,7 +144,7 @@ def listPushes (item : String) (entries : List Entry) : List (String × Entry) :
 
 /-- A codeword's digits as the guest dispatches on them: `size` at a time, then the rest, each
 group's index little endian in base 4, in the exponent (`digit_hints`,
-`crates/aggregation/src/hints.rs`). -/
+`aggregation/hints.rs`). -/
 def digitHints (size : ℕ) (digits : List ℕ) : List Entry :=
   (List.range ((digits.length + size - 1) / size)).map fun i ↦
     [count (((digits.drop (size * i)).take size).foldr (· + 4 * ·) 0)]
@@ -159,8 +156,6 @@ def digitGroups (digits : List ℕ) : List (String × Entry) :=
 /-- The ordered children of a node and its sibling: the sibling first when `right`. -/
 def ordered (right : Bool) (node sibling : BitVec 128) : Entry :=
   if right then [cell128 sibling, cell128 node] else [cell128 node, cell128 sibling]
-
-/-! ## Coverage (`Region::plan`, `take_slot`) -/
 
 /-! ## A leanXMSS signature (`lean_xmss_hints`) -/
 
@@ -208,12 +203,12 @@ def xmssHints (pk : HashSig.PublicKey) (message : HashSig.Message) (σ : LeanXms
 
 /-- The bytes of `H_msg`'s two calls past its `34` (the second call's bytes `2` to `7`), each in the
 exponent, one entry (`exponent_bytes(&digest[DIGEST_BYTES..SP_LANE_END])`, `SP_LANE_END = 40`,
-`crates/aggregation/src/hints.rs`). -/
+`aggregation/hints.rs`). -/
 def sphincsUnusedEntry (outputs : Sphincs.DigestCall → HashSig.HashOutput) : Entry :=
   (List.range 6).map fun k ↦ count (Sphincs.digestValue outputs / 2 ^ (8 * (34 + k)) % 256)
 
 /-- A counter's four bytes, most significant first, each in the exponent, one entry
-(`exponent_bytes(&counter.to_be_bytes())`, `crates/aggregation/src/hints.rs`). -/
+(`exponent_bytes(&counter.to_be_bytes())`, `aggregation/hints.rs`). -/
 def sphincsCounterEntry (counter : Sphincs.EncodingCounter) : Entry :=
   exponentBytes (Sphincs.bigEndianBytes 4 counter)
 
@@ -256,7 +251,7 @@ def sphincsLayer (publicSeed : HashSig.PublicParameter) (index : Sphincs.Index)
   ([("sp_counter", sphincsCounterEntry part.counter)] ++ digitGroups digits ++ starts ++ siblings,
     fold (Sphincs.layerHeight layer))
 
-/-- A leanSPHINCS signature's hints (`lean_sphincs_hints`, `crates/aggregation/src/hints.rs`): the
+/-- A leanSPHINCS signature's hints (`lean_sphincs_hints`, `aggregation/hints.rs`): the
 randomizer, `H_msg`'s bytes past its `34`, every FORS tree's secret, every
 tree's climb, then each layer's, bottom first, the bottom one-time key signing the FORS key and
 each above the root below. -/
@@ -282,15 +277,13 @@ def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphi
 
 /-! ## LeanDA -/
 
-/-- A blob matrix's hints: the claim's membership challenge, the row count, and every row's cells,
-column by column (`aggregate`, `crates/aggregation/src/node.rs`). The Rust
-pushes the root's challenge (`membership_challenge`, `crates/verifier/src/da.rs`), the claim's on
-an honest node. -/
+/-- A blob matrix's hints: the claim's membership challenge, the blob count, and every blob's
+cells, blob by blob (`aggregation/node.rs`). The Rust pushes the commitment's challenge
+(`membership_challenge`, `crates/verifier/src/da.rs`), the claim's on an honest node. -/
 def daHints (c : DaClaim) (w : Da.MatrixWitness) : List (String × Entry) :=
-  [("da_challenge", [c.membershipChallenge]),
-    ("da_n_blobs", [count w.rows.length])] ++
-    (List.range LeanDa.cellsPerRow).flatMap fun j ↦
-      w.rows.map fun row ↦ ("da_symbols", LeanDa.listCell row j)
+  [("da_challenge", [c.membershipChallenge]), ("da_n_blobs", [count w.rows.length])] ++
+    w.rows.flatMap fun row ↦
+      (List.range LeanDa.cellsPerRow).map fun j ↦ ("da_symbols", LeanDa.listCell row j)
 
 /-! ## A child (`gen_verify`) -/
 
@@ -308,30 +301,28 @@ def recordQueries {α : Type} : VerifierProgram α → VerifierProgram (α × Li
 
 /-- The queries the deferring verifier makes on a child's proof (`verifyDeferredWith`), each with
 the height of the commitment it opens. -/
-def childQueries (bytecode : List K) (seed : Digest) (c : Child) : List (ℕ × List ℕ) :=
+def childQueries (bytecode : List K) (iv : Digest256) (c : Child) : List (ℕ × List ℕ) :=
   match Id.run (Compile.run (m := Id) keccakF1600
-      (recordQueries (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed
+      (recordQueries (deferringVerifierProgram c.freshClaim bytecode (statementDigest iv
           c.statement)))
-      (childVerifierStart seed c)) with
+      (childVerifierStart iv c)) with
   | some ((_, queries), st) => queries.map fun (i, ps) ↦ ((st.roots[i]?.map (·.2.1)).getD 0, ps)
   | none => []
 
 /-- An opening's climb from tree index `index` (the root `1`, a leaf of a depth-`d` tree at
 `2^d` plus its position): per level, the node's index, the node and its sibling; and the root. -/
-def climbSteps : ℕ → Digest → List Digest → List (ℕ × Digest × Digest) × Digest
+def climbSteps : ℕ → Digest256 → List Digest256 → List (ℕ × Digest256 × Digest256) × Digest256
   | _, node, [] => ([], node)
   | index, node, s :: ss =>
     let parent := if index % 2 = 0 then hashPair node s else hashPair s node
     let (steps, root) := climbSteps (index / 2) parent ss
     ((index, node, s) :: steps, root)
 
-/-- The two children of a step in order. -/
-def stepChildren (step : ℕ × Digest × Digest) : Entry :=
-  if step.1 % 2 = 0 then digestCells step.2.1 ++ digestCells step.2.2
-  else digestCells step.2.2 ++ digestCells step.2.1
+/-- The sibling of a step's node. -/
+def stepSibling (step : ℕ × Digest256 × Digest256) : Entry := digestCells step.2.2
 
 /-- A leaf's lanes as the guest's cells: level `0`'s a `K` lane each, a deeper level's an `E` word
-of two lanes each (`crates/aggregation/src/child.rs`). -/
+of two lanes each (`aggregation/child.rs`). -/
 def leafCells (first : Bool) (leaf : List K) : Entry :=
   if first then leaf.map ofK
   else (List.range (leaf.length / 2)).map fun i ↦
@@ -347,10 +338,10 @@ def capDepthOf (count depth : ℕ) : ℕ :=
   depth - (depth - near) / queryWindowBits * queryWindowBits
 
 /-- One level's Merkle hints, from whether it is level `0`, its commitment's height, its query
-count and its phase of openings: per opening its leaf's cells and the ordered children below the
-cap, climbing from its leaf index (`merkle_leaf_rows`, `merkle_children`), then the level's cap
+count and its phase of openings: per opening its leaf's cells and the siblings below the cap,
+climbing from its leaf index (`merkle_leaf_rows`, `merkle_children`), then the level's cap
 nodes and their parents' activity flags (`merkle_caps`, `merkle_cap_active`;
-`crates/aggregation/src/child.rs`). -/
+`aggregation/child.rs`). -/
 def levelHints (first : Bool) (depth count : ℕ) (phase : List Opening) : List (String × Entry) :=
   let capDepth := capDepthOf count depth
   let pathDepth := depth - capDepth
@@ -358,12 +349,12 @@ def levelHints (first : Bool) (depth count : ℕ) (phase : List Opening) : List 
     (o, climbSteps (2 ^ depth + o.leafIndex) (merkleLeafDigest o.leaf) o.path)
   let pushes := climbs.flatMap fun (o, steps, _) ↦
     [("merkle_leaf_rows", leafCells first o.leaf),
-      ("merkle_children", (steps.take pathDepth).flatMap stepChildren)]
+      ("merkle_children", (steps.take pathDepth).flatMap stepSibling)]
   let capSteps := climbs.flatMap fun (_, steps, _) ↦ steps.drop pathDepth
-  let nodes := capSteps.foldl (fun (a : Array Digest) step ↦
+  let nodes := capSteps.foldl (fun (a : Array Digest256) step ↦
       (a.set! step.1 step.2.1).set! (step.1 ^^^ 1) step.2.2)
     (Array.replicate (2 * 2 ^ capDepth) (Vector.replicate 4 0))
-  let nodes := climbs.foldl (fun (a : Array Digest) (_, _, root) ↦ a.set! 1 root) nodes
+  let nodes := climbs.foldl (fun (a : Array Digest256) (_, _, root) ↦ a.set! 1 root) nodes
   let active := capSteps.foldl (fun (a : Array E) step ↦ a.set! (step.1 / 2) 1)
     (Array.replicate (2 ^ capDepth) 0)
   pushes ++ [("merkle_caps", nodes.toList.flatMap digestCells), ("merkle_cap_active", active.toList)]
@@ -386,7 +377,7 @@ def runHeads : List ℕ → List ℕ
   | l => l
 
 /-- The group of each key of a run, numbered from `next`: a group is a maximal run of one key
-(`block_groups`, `col_groups`, `crates/aggregation/src/child.rs`). -/
+(`block_groups`, `col_groups`, `aggregation/child.rs`). -/
 def runGroups : ℕ → Option ℕ → List ℕ → List ℕ
   | _, _, [] => []
   | next, prev, k :: ks =>
@@ -398,9 +389,9 @@ framework's three blocks `(0, 0)`, `(1, 0)`, `(0, log_bytecode)`, a table's bloc
 def blockKey (b : BusBlock) : ℕ := 3 + b.owner
 
 /-- Every side's block groups in layout order, each as `g` to its index over the three sides,
-once per group, whose blocks are consecutive (`block_group_order`,
-`crates/aggregation/src/child.rs`): push and pull after the framework's three blocks, then count; a
-group is a maximal run of blocks of one kappa source within a side. -/
+once per group, whose blocks are consecutive (`block_group_order`, `aggregation/child.rs`):
+push and pull after the framework's three blocks, then count; a group is a maximal run of blocks
+of one kappa source within a side. -/
 def blockGroupOrder (layout : Layout) : Entry :=
   let framework := [0, layout.logMemory, layout.logBytecode]
   let sides := [(framework ++ layout.push.map (·.logRows), [0, 1, 2] ++ layout.push.map blockKey),
@@ -417,13 +408,13 @@ def committedColumns (layout : Layout) : List ℕ :=
     (keccakSlot c).isNone ∧ c ∉ keccakOutputColumns
 
 /-- A global column's kappa source, as a key (`col_kappa_sources`, `layout.rs`): the
-memory's two columns and `MEMORY_FINAL_COUNTERS` `(1, 0)`, `BYTECODE_FINAL_COUNTERS` `(0, log_bytecode)`, `QKECCAK` its own, a
+memory's two columns and `MFCNT` `(1, 0)`, `BFCNT` `(0, log_bytecode)`, `QKECCAK` its own, a
 table's columns their table. -/
 def colKey (c : ℕ) : ℕ :=
   if c < 3 then 0 else if c < 5 then c - 2 else 3 + (globalColumnBases.filter (· ≤ c)).length
 
 /-- The committed columns' groups in stack order, each as `g` to its index, once per group,
-whose columns are consecutive (`col_group_order`, `crates/aggregation/src/child.rs`): a group is a
+whose columns are consecutive (`col_group_order`, `aggregation/child.rs`): a group is a
 maximal run of committed columns, in their order, of one kappa source. -/
 def colGroupOrder (layout : Layout) : Entry :=
   let columns := committedColumns layout
@@ -432,15 +423,16 @@ def colGroupOrder (layout : Layout) : Entry :=
   (runHeads (((List.range columns.length).mergeSort fun i j ↦ offset i ≤ offset j).map
     (groups.getD · 0))).map count
 
-/-- A child's hints (`gen_verify`): its proof stream, padded; the Merkle caps;
-the tables' log heights; the two layout orders; and every query's leaf and path. -/
-def childHints (bytecode : List K) (seed : Digest) (c : Child) : List (String × Entry) :=
+/-- A child's hints (`gen_verify`, `aggregation/child.rs`): its proof stream, padded; the Merkle
+caps; the tables' log heights; the two layout orders; and every query's leaf and path. -/
+def childHints (bytecode : List K) (iv : Digest256) (c : Child) : List (String × Entry) :=
   match announcedLayoutAndRate bytecode c.proof.stream with
   | none => []
   | some (layout, _) =>
-    let queries := merkleHints true (childQueries bytecode seed c) c.proof.openings
+    let queries := merkleHints true (childQueries bytecode iv c) c.proof.openings
+    let rounds := layout.tableLogHeights.foldl max 0
     [("stream", c.proof.stream ++ List.replicate (childStreamCap - c.proof.stream.length) 0),
-      ("zc_tau_max", [count (layout.tableLogHeights.foldl max 0)]),
+      ("zc_tau_max", [count rounds]),
       ("table_logs", layout.tableLogHeights.map count),
       ("col_group_order", colGroupOrder layout), ("block_group_order", blockGroupOrder layout)] ++
       queries
@@ -459,7 +451,7 @@ def slotGaps : ℕ → List ℕ → List ℕ
 
 /-- A child's slots in one scheme's region, if any: the split, then, strictly increasing, the
 flag `1` and the gaps (`child_claim_list_mono`), else the flag `0` and the slots
-(`crates/aggregation/src/node.rs`). -/
+(`aggregation/node.rs`). -/
 def childSlotPushes (offsets : List ℕ) : List (String × Entry) :=
   if offsets = [] then [] else
     ("signers_split", listSplit offsets.length) ::
@@ -468,20 +460,20 @@ def childSlotPushes (offsets : List ℕ) : List (String × Entry) :=
       else ("child_mono", [count 0]) :: offsets.map fun o ↦ ("child_claim_index", [count o])
 
 /-- The batching's hints: the proof of work's nonce, the sumcheck's rounds and the bytecode's value at
-its end. -/
+its end, as the statement's `Prover.batchPushes`. -/
 def batchPushes (h : BatchingHints) : List (String × Entry) :=
   [("bc_sumcheck_msgs", h.lambdaGrindNonce :: h.sumcheckMessages.flatMap fun r ↦ [r.1, r.2]),
     ("bc_star_hint", [h.finalBytecodeValue])]
 
 /-- The DA digest the node publishes, as the slot of `da_digests` it picks (`da_pick`,
-`crates/aggregation/src/node.rs`): its own (`n`, the children's count) when it checks a matrix or
+`aggregation/node.rs`): its own (`n`, the children's count) when it checks a matrix or
 publishes zeros, else the first child whose DA digest it publishes. -/
 def daPick (s : NodeStatement) (w : NodeWitness) : ℕ :=
   if w.daMatrix.isSome || s.claims.daDigest == zeroDigest then w.children.length
   else (w.children.findIdx? fun c ↦ c.statement.claims.daDigest == s.claims.daDigest).getD w.children.length
 
 /-- **Every push of an honest run**, in the order `aggregate` makes them. -/
-def honestPushes (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : NodeWitness) :
+def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) :
     List (String × Entry) :=
   let rawX := w.xmssSignatures
   let rawS := w.sphincsSignatures
@@ -493,7 +485,7 @@ def honestPushes (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : No
   [("meta", [count s.claims.xmss.length, count xr.duplicates.length, count rawX.length,
       count s.claims.sphincs.length, count sr.duplicates.length, count rawS.length,
       count w.children.length, count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
-    ("fs_seed", digestCells seed)] ++
+    ("fiat_shamir_iv", digestCells iv)] ++
   listPushes "claims" (s.claims.xmss.map xCells) ++
   listPushes "claims" (s.claims.sphincs.map sCells) ++
   (xr.duplicates.map xCells ++ sr.duplicates.map sCells).map ("dup_claims", ·) ++
@@ -503,20 +495,20 @@ def honestPushes (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : No
   ((w.children.zip xr.childSlots).zip sr.childSlots).flatMap (fun ((c, xs), ss) ↦
     ("child_meta", [count c.statement.claims.xmss.length, count c.statement.claims.sphincs.length]) ::
       slots xs ++ slots ss ++
-      [("child_defer", c.statement.deferredClaim.cells), ("child_da", digestCells c.statement.claims.daDigest)] ++
-      childHints bytecode seed c) ++
+      [("child_defer", c.statement.deferredClaim.toWords), ("child_da", digestCells c.statement.claims.daDigest)] ++
+      childHints bytecode iv c) ++
   (if w.children = [] then [("leaf_defer", [s.deferredClaim.bytecodeValue])] else batchPushes w.batchingHints) ++
   (w.daMatrix.map (fun c ↦ daHints c.1 c.2)).getD [] ++
   [("da_pick", [count (daPick s w)])]
 
 /-- **The honest streams**: `honestPushes`, by stream. -/
-def honestStreams (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : NodeWitness) :
+def honestStreams (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) :
     Streams :=
-  group (honestPushes bytecode seed s w)
+  group (honestPushes bytecode iv s w)
 
 /-- **The public input**, the initial memory at `g^0` and `g^1`: the statement's digest. -/
-def publicInput (seed : Digest) (s : NodeStatement) : List E :=
-  [(digestHalves (statementDigest seed s)).1, (digestHalves (statementDigest seed s)).2]
+def publicInput (iv : Digest256) (s : NodeStatement) : List E :=
+  [(digestHalves (statementDigest iv s)).1, (digestHalves (statementDigest iv s)).2]
 
 end
 end LeanVM.Guest.Hints

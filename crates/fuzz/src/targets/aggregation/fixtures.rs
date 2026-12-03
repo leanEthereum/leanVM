@@ -2,10 +2,10 @@
 //! set of real aggregates, proven once per campaign and shared on disk by every worker, behind a lock.
 
 use crate::{Ctx, Finding, Rng};
-use rec_aggregation::fuzzing::{EthereumClaims, EthereumProof, aggregate_compat as aggregate};
-use rec_aggregation::{LeanSphincsClaim, LeanXmssClaim};
 use lean_sphincs::{self, LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_xmss::{self, LeanXmssPublicKey, LeanXmssSignature};
+use rec_aggregation::fuzzing::{EthereumClaims, EthereumProof, aggregate_compat as aggregate};
+use rec_aggregation::{LeanSphincsClaim, LeanXmssClaim};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{Duration, SystemTime};
@@ -81,24 +81,24 @@ pub fn blob_row(seed: u64) -> Vec<u64> {
 
 pub fn root_of(blobs: &[u64]) -> [u8; 32] {
     lean_da::BlobMatrix::build(
-            &blobs
-                .chunks(lean_da::BLOB_SYMBOLS)
-                .map(|chunk| {
-                    let mut blob = [0; lean_da::BLOB_SYMBOLS];
-                    for (word, symbol) in blob.iter_mut().zip(chunk) {
-                        *word = *symbol as u128;
-                    }
-                    blob
-                })
-                .collect::<Vec<_>>(),
-        )
-        .expect("a whole row")
-        .top_root()
+        &blobs
+            .chunks(lean_da::BLOB_SYMBOLS)
+            .map(|chunk| {
+                let mut blob = [0; lean_da::BLOB_SYMBOLS];
+                for (word, symbol) in blob.iter_mut().zip(chunk) {
+                    *word = *symbol as u128;
+                }
+                blob
+            })
+            .collect::<Vec<_>>(),
+    )
+    .expect("a whole row")
+    .commitment()
 }
 
 fn signers() -> Signers {
-    let lean_xmss = rec_aggregation::signers_cache::get_signers(N_XMSS);
-    let sphincs = rec_aggregation::signers_cache::get_lean_sphincs_signers(N_SPHINCS);
+    let lean_xmss = rec_aggregation::signers_cache::get_signers::<crate::pick::StableProver>(N_XMSS);
+    let sphincs = rec_aggregation::signers_cache::get_lean_sphincs_signers::<crate::pick::StableProver>(N_SPHINCS);
     // A seed backs one key: this one, over this range, nowhere else. Built here rather than drawn
     // from the signers cache (one key at three leaves of its own), so a campaign pays one key
     // generation and three signs, once, before its fixtures are read from disk.
@@ -209,7 +209,15 @@ fn prove(
     declare: Option<&EthereumClaims>,
     rate: usize,
 ) -> Result<EthereumProof, Finding> {
-    let proof = rec_aggregation::fuzzing::aggregate_compat::<crate::pick::StableProver>(children, lean_xmss.to_vec(), sphincs.to_vec(), blobs, declare, rate).map_err(|e| {
+    let proof = rec_aggregation::fuzzing::aggregate_compat::<crate::pick::StableProver>(
+        children,
+        lean_xmss.to_vec(),
+        sphincs.to_vec(),
+        blobs,
+        declare,
+        rate,
+    )
+    .map_err(|e| {
         Finding::high(
             format!("aggregation fixtures: honest aggregate `{name}` refused"),
             format!("{e:?}"),

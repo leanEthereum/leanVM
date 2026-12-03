@@ -1,31 +1,70 @@
-/-
-  LeanVM.Protocol.Spine.Slots
-
-  The slot of every phase on ArkLib's typed framework, with the error charged to each of its
-  challenges, as closed forms of the instance, their bounds along every path, and the question
-  the protocol asks the stack at the end.
--/
-
 module
 
-public import LeanVM.Protocol.Spine.Errors
+public import LeanVM.Parameters.Field
+public import ArkLib.OracleReduction.OracleInterface
+public import CompPoly.Multilinear.Basic
+public import CompPoly.Multivariate.Basic
+public import VCVio.OracleComp.Constructions.SampleableType
 public import LeanVM.Protocol.Spine.Seams
 public import LeanVM.Protocol.ToArkLib.Typed.Commit
 public import LeanVM.Protocol.ToArkLib.Typed.Schedule
 
+-- LeanVM/Protocol/Spine/Errors.lean
+section
+
+/-!
+# Errors as fractions of `|E|`
+
+Every knowledge error of the protocol is a count of bad challenges over the size of the challenge
+field `E`: `overE c = c / |E|`, with the arithmetic the slots' bounds use. The slots, their
+schedules and the errors charged to each challenge are in `LeanVM.Protocol.Spine.Slots`.
+-/
+
+namespace LeanVM.Protocol
+
+open LeanVM.Parameters
+open scoped NNReal
+
+@[expose] public section
+
+/-! ## Errors as fractions of `|E|` -/
+
+/-- `c / |E|`. -/
+noncomputable def overE (c : ℕ) : ℝ≥0 := (c : ℝ≥0) / (Fintype.card E : ℝ≥0)
+
+theorem overE_add (a b : ℕ) : overE (a + b) = overE a + overE b := by
+  simp only [overE, Nat.cast_add, add_div]
+
+theorem nat_mul_overE (n c : ℕ) : (n : ℝ≥0) * overE c = overE (n * c) := by
+  simp only [overE, Nat.cast_mul]
+  ring
+
+/-- `k / |E|` with `|E|` counted by `Nat.card`, the form a generic component's error takes, is
+`overE k`. -/
+theorem natCast_div_card_eq_overE (k : ℕ) : ((k : ℝ≥0) / Nat.card E) = overE k := by
+  rw [overE, Nat.card_eq_fintype_card]
+
+end
+end LeanVM.Protocol
+
+end
+
+-- LeanVM/Protocol/Spine/Slots.lean
+section
+
 /-!
 # Typed slots and errors
 
-Each phase's typed component is at the slot written here (the slot is part of its type), and its
-security at the errors written here, the numbers `Spine/Errors.lean` charges the same challenges:
+Each phase's typed component is at the slot written here (the slot is part of its type). The
+errors written here bound each challenge of a slot, the numbers `Spine/Slots.lean` charges the
+same challenges:
 
 * the bus (`busSlot`, `busErrors`): `(α, β)` at `2^{μ_bus}/|E|`, the roots at no error, the
   grand-product argument at its errors from the unit `1/|E|`, the boundary values at no error;
-* the table sumcheck (`tableSlot`, `tableErrors`): `ξ` at `(B + 2)/|E|`, the `τ_max` rounds of
+* the table sumcheck (`tableSlot`): `ξ` at `(B + 2)/|E|`, the `τ_max` rounds of
   degree `3` at `3/|E|` each, the final values at no error;
 * the public input (`pubSlot`, `pubErrors`): the challenge `r` at `1/|E|`, then the values of
-  the lines marked `sent`;
-* ring switching (`ringErrors`): its six challenges at `2^{2^{5−p}−1}/|E|`.
+  the lines marked `sent`.
 
 The Keccak reduction and the stacked opening are specified directly on the verifier program
 (`LeanVM.Protocol.Keccak`, `LeanVM.Protocol.Whir`), not as typed components.
@@ -66,11 +105,6 @@ value per column of each sumcheck table. -/
 abbrev tableSlot : Slot :=
   ((drawSlot E).append (roundsSlot E 3 I.τmax)).append (saySlot (Vector E I.tableColumns))
 
-/-- The table sumcheck's errors: `B + 2` on `ξ`, `3` per round. -/
-noncomputable abbrev tableErrors : Errors (tableSlot I).tree (tableSlot I).roles :=
-  Errors.append _ _ (Errors.append _ _ (drawErrors E (overE (I.B + 2))) (roundsErrors E 3 (overE 3)
-    I.τmax)) (sayErrors _)
-
 /-! ## The public input -/
 
 /-- The public-input phase's tree: the challenge, then the values sent. -/
@@ -86,13 +120,6 @@ abbrev pubSlot : Slot :=
 /-- The public-input phase's error: `1/|E|` at the challenge. -/
 noncomputable abbrev pubErrors : Errors pubSlot.tree pubSlot.roles :=
   (overE 1, fun _ _ ↦ PUnit.unit)
-
-/-! ## Ring switching -/
-
-/-- The ring-switching challenges' errors: `2^{2^{5−p}−1}` over `|E|` on the `p`-th, that is
-`2^31, 2^15, 2^7, 8, 2, 1`. -/
-noncomputable abbrev ringErrors : Errors (drawsSlot E 6).tree (drawsSlot E 6).roles :=
-  drawsErrorsOf E (fun p ↦ overE (2 ^ (2 ^ (5 - p) - 1))) 6
 
 /-! ## Each slot's errors along a path -/
 
@@ -132,3 +159,5 @@ theorem Seam.opened_iff (c : WeightedClaim I) (o : ∀ i, TheOracle I i) (w : Un
 
 end
 end LeanVM.Protocol
+
+end

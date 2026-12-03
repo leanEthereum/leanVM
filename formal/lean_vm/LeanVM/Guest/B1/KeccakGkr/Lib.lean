@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.KeccakGkr.Lib
 
-  The vocabulary of B1-d's proofs: functions found by index, a `KECCAK` atom in the even layouts
+  The vocabulary of the Keccak GKR proofs: functions found by index, a `KECCAK` atom in the even layouts
   as a squeeze of the carried sponge, the rate cells of waiting scalars, and `fs_next`'s cells.
 -/
 
@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.B1.Common.Atoms
 
 /-!
-# B1-d: shared lemmas
+# The Keccak GKR proofs' shared lemmas
 
 * `keccak_outs`: a `KECCAK` atom in the even layouts writes the cells of the permutation of the
   cells it reads (`permOf`), output `k` its cell `k`;
@@ -148,14 +148,12 @@ theorem squeeze_atom {ins outs : List V} {b : ℕ} {s : Fs}
     simp only [Fs.squeeze, Fs.perm]
     interval_cases i <;> rfl
 
-/-! ## Words -/
-
 /-! ## Records and runs -/
 
-/-- Five capacity cells `16` words apart. -/
+/-- Five capacity cells `krCap` words apart. -/
 theorem capAt_five {rec : E} {k : ℕ} {c0 c1 c2 c3 c4 : E} (h0 : LoadHolds rd rec k c0)
-    (h1 : LoadHolds rd rec (k + 16) c1) (h2 : LoadHolds rd rec (k + 32) c2)
-    (h3 : LoadHolds rd rec (k + 48) c3) (h4 : LoadHolds rd rec (k + 64) c4) :
+    (h1 : LoadHolds rd rec (k + 11) c1) (h2 : LoadHolds rd rec (k + 22) c2)
+    (h3 : LoadHolds rd rec (k + 33) c3) (h4 : LoadHolds rd rec (k + 44) c4) :
     CapAt rd rec k krCap [c0, c1, c2, c3, c4] := by
   refine ⟨rfl, fun j hj => ?_⟩
   simp only [List.length_cons, List.length_nil] at hj
@@ -204,13 +202,10 @@ theorem noRetList_flatten_map (f : ℕ → List Stmt) (h : ∀ i, Stmt.noRetList
   | i :: l => by
     rw [List.map_cons, List.flatten_cons, noRetList_append, h i, noRetList_flatten_map f h l]; rfl
 
-/-! ## Facts by position
+/-! ## Blocks of atoms, by kernel evaluation
 
 A body's statements without `ret`, `pre`, hold one by one: the statement at position `k`, found
-by kernel evaluation (`stmtEqb`), holds. `body_pre` splits a body into its statements and its
-final `ret`. -/
-
-/-! ## Blocks of atoms, by kernel evaluation -/
+by kernel evaluation (`stmtEqb`), holds. -/
 
 /-- An atom statement. -/
 def isAtom : Stmt → Bool
@@ -236,7 +231,7 @@ theorem atom_of_block {ss : List Stmt} (hall : ss.all isAtom = true) {next : Pro
 /-- **A `mul_range` loop, soundness**: if the helper's relation at depth `d + 1` at `x` gives the
 body's meaning `B x` and, when `x·g ≠ N`, the call at `x·g` one level shallower, then from `g^k`
 to `N = g^m` (`m` below the order of `g`) the body holds at every `g^j`, `k ≤ j < m`. -/
-theorem loop_sound {P : Core.Program} {f : String} {ps : List E} {N : E} {B : E → Prop} {m : ℕ}
+theorem loop_sound {P : Core.Program} {f : FnId} {ps : List E} {N : E} {B : E → Prop} {m : ℕ}
     (hstep : ∀ d x, P.relN rd (d + 1) f (x :: ps) [] →
       B x ∧ (x * gen + N ≠ 0 → P.relN rd d f (x * gen :: ps) []))
     (hN : N = gen ^ m) (hm : m < ordG) :

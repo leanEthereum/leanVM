@@ -8,14 +8,15 @@
 
 module
 
-public import Statement.LeanVmVerifier
-public import LeanVM.Facts.Verifier
-public import Statement.Fast.Keccak
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
+public import Statement.Verifier.Lib
+import LeanVM.Facts.Verifier
+import Statement.Fast.Keccak
+import FastFields.QuadExt
+import FastFields.FieldWords
 public import LeanVM.Protocol.Compile.Prog
-public import LeanVM.Protocol.KeccakHash
+import LeanVM.Protocol.KeccakHash
 public import LeanVM.Parameters.Field
+import LeanVM.Protocol.Field
 
 /-!
 # Encodings and uniformity for the random-oracle theorem
@@ -119,7 +120,7 @@ theorem flatMap_kBytes_inj {ws ws' : List K} (hl : ws.length = ws'.length)
   flatMap_inj_of_length kBytes_length kBytes_injective hl h
 
 /-- The input of a Merkle node: two digests. -/
-theorem pairInput_inj {a b a' b' : Digest}
+theorem pairInput_inj {a b a' b' : Digest256}
     (h : digestBytes a ++ digestBytes b = digestBytes a' ++ digestBytes b') : a = a' ∧ b = b' := by
   obtain ⟨h1, h2⟩ := List.append_inj h (by rw [digestBytes_length, digestBytes_length])
   exact ⟨digestBytes_injective h1, digestBytes_injective h2⟩
@@ -127,11 +128,11 @@ theorem pairInput_inj {a b a' b' : Digest}
 /-- The 32 bytes at offset `o` of an input. -/
 def chunkAt (o : ℕ) (x : Bytes) : Bytes := (x.drop o).take 32
 
-theorem chunkAt_zero_append (c : Digest) (b : Bytes) :
+theorem chunkAt_zero_append (c : Digest256) (b : Bytes) :
     chunkAt 0 (digestBytes c ++ b) = digestBytes c := by
   simp [chunkAt, digestBytes_length]
 
-theorem chunkAt_32_append (c c' : Digest) :
+theorem chunkAt_32_append (c c' : Digest256) :
     chunkAt 32 (digestBytes c ++ digestBytes c') = digestBytes c' := by
   simp [chunkAt, digestBytes_length]
 
@@ -169,6 +170,10 @@ theorem duplexInput_eq (sp : Sponge) : duplexInput sp = duplexOf (capOf sp.state
   · simp only [capOf]
     congr 1
     omega
+
+/-- A permutation's input keeps the state's capacity. -/
+theorem capOf_duplexInput (sp : Sponge) : capOf (duplexInput sp) = capOf sp.state := by
+  rw [duplexInput_eq, capOf_duplexOf]
 
 /-- The scalar in slot `i` of a permutation input: lanes `4i, 4i+1`. -/
 def slotE (t : KeccakState) (i : ℕ) : E :=
@@ -273,15 +278,15 @@ theorem parsePending_duplexOf (c : Fin 9 → UInt64) {ps : List (E × ℕ)} (hv 
   rcases htag ps[i] (List.getElem_mem hi) with h | h <;> ext <;> simp [h]
 
 /-- The first four lanes of a state, as a digest (the IV of the seed's input). -/
-def laneDigest (t : KeccakState) : Digest :=
+def laneDigest (t : KeccakState) : Digest256 :=
   #v[Keccak.lane t 0, Keccak.lane t 1, Keccak.lane t 2, Keccak.lane t 3]
 
-theorem laneDigest_seedInput (iv pd : Digest) : laneDigest (seedInput iv pd) = iv := by
+theorem laneDigest_seedInput (iv pd : Digest256) : laneDigest (seedInput iv pd) = iv := by
   ext i hi
   simp only [laneDigest]
   interval_cases i <;> simp [seedInput, lane_ofFn]
 
-theorem capOf_seedInput (iv pd : Digest) : capOf (seedInput iv pd) = 0 := by
+theorem capOf_seedInput (iv pd : Digest256) : capOf (seedInput iv pd) = 0 := by
   funext i
   rw [capOf, seedInput, lane_ofFn _ _ (by omega)]
   simp only [show ¬ (16 + (i : ℕ) < 4) by omega, show ¬ (16 + (i : ℕ) < 8) by omega,
@@ -315,8 +320,8 @@ theorem card_vec (n : ℕ) (inst : Fintype (Vector UInt64 n)) :
   rw [@Fintype.card_congr _ _ inst _ (vecEquiv n), Fintype.card_fun, Fintype.card_fin,
     card_uint64, ← pow_mul]
 
-/-- `|Digest| = 2^256`. -/
-theorem card_digest : Fintype.card Digest = 2 ^ 256 := card_vec 4 _
+/-- `|Digest256| = 2^256`. -/
+theorem card_digest : Fintype.card Digest256 = 2 ^ 256 := card_vec 4 _
 
 /-- `|KState| = 2^1600`. -/
 theorem card_kstate : Fintype.card KeccakState = 2 ^ 1600 :=
@@ -385,6 +390,26 @@ theorem sum_challengeOf_div (f : E → ℝ≥0∞) :
   have := sum_fst_div challengeEquiv f
   simp only [challengeEquiv_fst] at this
   exact this
+
+/-- **A uniform challenge lies in `K`, its second limb zero, with probability `2^-64`.** -/
+theorem sum_limb_one_eq_zero_div :
+    (∑ c : E, ind (c.limb 1 = 0)) / Fintype.card E = 2⁻¹ ^ 64 := by
+  let e : E ≃ UInt64 × UInt64 := lanesEquiv.symm.trans (piFinTwoEquiv fun _ ↦ UInt64)
+  have h := sum_snd_div e fun w ↦ ind (w = 0)
+  have h0 : (0 : K).lane = 0 := by decide
+  have he : ∀ c : E, ind ((e c).2 = 0) = ind (c.limb 1 = 0) := fun c ↦ by
+    have hiff : (c.limb 1).lane = 0 ↔ c.limb 1 = 0 :=
+      ⟨fun h ↦ K.lane_injective (h.trans h0.symm), fun h ↦ h ▸ h0⟩
+    show ind ((c.limb 1).lane = 0) = _
+    unfold ind
+    by_cases hc : c.limb 1 = 0
+    · simp only [hc, h0, ↓reduceIte]
+    · simp only [mt hiff.mp hc, hc, ↓reduceIte]
+  simp only [he] at h
+  have h1 : ∑ w : UInt64, ind (w = 0) = 1 := by
+    rw [Fintype.sum_eq_single 0 fun w hw ↦ by simp [ind, hw]]
+    simp [ind]
+  rw [h, h1, card_uint64, Nat.cast_pow, Nat.cast_ofNat, one_div, ENNReal.inv_pow]
 
 /-- Three lanes as a challenge (lanes `0, 1`) and a proof of work (lane `2`). -/
 def powLanesEquiv : (Fin 3 → UInt64) ≃ E × UInt64 where

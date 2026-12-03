@@ -37,7 +37,7 @@ def dloadB (bs : List ℕ) : Atom → Bool
   | _ => true
 
 /-- `g`'s parameters are `.n 0 ..< .n bs.length` and its body a leaf of `dloadB bs` atoms. -/
-noncomputable def dloadCheck (g : String) (bs : List ℕ) : Bool :=
+noncomputable def dloadCheck (g : FnId) (bs : List ℕ) : Bool :=
   match coreProgram.find? g with
   | some fn => decide (fn.params = (List.range bs.length).map V.n) &&
       Lift.Stmt.leafOkList (dloadB bs) fn.body
@@ -58,16 +58,16 @@ theorem ptrIn_mono {R : ℕ → Prop} {p : E} {B B' : ℕ} (h : PtrIn R p B) (hl
 theorem ptrIn_mul {R : ℕ → Prop} {p : E} {j B : ℕ} (h : PtrIn R p (j + B)) :
     PtrIn R (p * gen ^ j) B := by
   have hg : Parameters.addressOfIndex j ≠ 0 := pow_ne_zero _ g_ne_zero
-  refine ⟨by rw [gen_pow_eq_ofK]; exact (tb_isInK_mul_ofK hg).mpr h.1, fun off hoff ↦ ?_⟩
+  refine ⟨by rw [gen_pow_eq_ofK]; exact (isInK_mul_ofK hg).mpr h.1, fun off hoff ↦ ?_⟩
   obtain ⟨i, hi, hr⟩ := h.2 (j + off) (by omega)
   refine ⟨i, ?_, hr⟩
-  rw [gen_pow_eq_ofK, tb_limb0_mul_ofK h.1, mul_assoc, Parameters.addressOfIndex,
+  rw [gen_pow_eq_ofK, limb0_mul_ofK _, mul_assoc, Parameters.addressOfIndex,
       Parameters.addressOfIndex,
     ← pow_add]
   exact hi
 
 /-- **A leaf loading through its parameters loads from `R`** when their runs lie in `R`. -/
-theorem relIn_of_dload {g : String} {bs : List ℕ} (hck : dloadCheck g bs = true) {rd : Reader}
+theorem relIn_of_dload {g : FnId} {bs : List ℕ} (hck : dloadCheck g bs = true) {rd : Reader}
     {R : ℕ → Prop} {args rets : List E}
     (hreg : ∀ p < bs.length, 0 < bs.getD p 0 → PtrIn R (args.getD p 0) (bs.getD p 0))
     (h : coreProgram.Rel rd g args rets) : coreProgram.RelIn rd R g args rets := by

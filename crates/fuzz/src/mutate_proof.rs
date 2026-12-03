@@ -7,9 +7,9 @@
 //! consistent with, which is the stronger attack.
 
 use crate::Source;
+use primitives::field::F128;
 use verifier::MerklePath;
 use verifier::Proof;
-use primitives::field::F128;
 use verifier::{E, K};
 
 /// The scalars every execution proof starts with: `log_memory`, six table row counts, `log_inv_rate`.
@@ -224,7 +224,12 @@ fn mutate_merkle(proof: &mut Proof, src: &mut Source, other: Option<&Proof>) -> 
             }
         }
         7 => {
-            let Some(phase) = proof.merkle_openings.iter_mut().filter(|p| p.len() > 1).nth(src.below(4)) else {
+            let Some(phase) = proof
+                .merkle_openings
+                .iter_mut()
+                .filter(|p| p.len() > 1)
+                .nth(src.below(4))
+            else {
                 return "merkle/none";
             };
             let n = phase.len();

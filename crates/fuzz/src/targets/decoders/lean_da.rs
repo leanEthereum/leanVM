@@ -3,11 +3,11 @@
 //! linearity of the encoding, `verify_cell` and `root_of_padding_blob`.
 
 use crate::{Ctx, Finding, Outcome, Source, catch};
+use lean_da::encode::encode_rows;
 use lean_da::{
-    BLOB_SYMBOLS, CELLS_PER_ROW, CELL_SYMBOLS, CODEWORD_SYMBOLS, DA_MAX_ROWS, Blob, BlobMatrix, Symbol,
+    BLOB_SYMBOLS, Blob, BlobMatrix, CELL_SYMBOLS, CELLS_PER_ROW, CODEWORD_SYMBOLS, DA_MAX_ROWS, Symbol,
     root_of_padding_blob, verify_cell,
 };
-use lean_da::encode::encode_rows;
 
 fn payload(src: &mut Source, symbols: usize) -> Vec<Symbol> {
     (0..symbols).map(|_| src.u64() as u128).collect()
@@ -32,13 +32,17 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     };
     let valid = symbols.is_multiple_of(BLOB_SYMBOLS) && symbols / BLOB_SYMBOLS <= DA_MAX_ROWS as usize && symbols > 0;
     ctx.note(format!("lean_da {} symbols", symbols));
-    let rows = if valid || symbols < (4 << 20) { payload(src, symbols) } else { vec![0; symbols] };
+    let rows = if valid || symbols < (4 << 20) {
+        payload(src, symbols)
+    } else {
+        vec![0; symbols]
+    };
     let blobs: Vec<Blob> = rows
         .chunks(BLOB_SYMBOLS)
         .map(|chunk| chunk.try_into().unwrap_or([0; BLOB_SYMBOLS]))
         .collect();
-    let result = catch(|| BlobMatrix::build(&blobs))
-        .map_err(|(m, l)| Finding::panic(&m, &l).in_context("BlobMatrix::build"))?;
+    let result =
+        catch(|| BlobMatrix::build(&blobs)).map_err(|(m, l)| Finding::panic(&m, &l).in_context("BlobMatrix::build"))?;
     let matrix = match (result, valid) {
         (Err(e), false) => {
             if e.blobs != symbols.div_ceil(BLOB_SYMBOLS) {
@@ -50,7 +54,10 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
             return Ok(());
         }
         (Err(e), true) => {
-            return Err(Finding::high("BlobMatrix::build refused a valid payload", format!("{e}")));
+            return Err(Finding::high(
+                "BlobMatrix::build refused a valid payload",
+                format!("{e}"),
+            ));
         }
         (Ok(_), false) => {
             return Err(Finding::high(
@@ -63,10 +70,16 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     // The codewords: the first `BLOB_SYMBOLS` symbols are the blob (systematic), every row a codeword.
     for blob_idx in 0..matrix.n_blobs() {
         let Some(row) = matrix.row(blob_idx) else {
-            return Err(Finding::high("BlobMatrix::row misses a blob", format!("blob {blob_idx}")));
+            return Err(Finding::high(
+                "BlobMatrix::row misses a blob",
+                format!("blob {blob_idx}"),
+            ));
         };
         if row.len() != CODEWORD_SYMBOLS {
-            return Err(Finding::high("lean_da codewords have the wrong length", format!("blob {blob_idx}")));
+            return Err(Finding::high(
+                "lean_da codewords have the wrong length",
+                format!("blob {blob_idx}"),
+            ));
         }
         if row[..BLOB_SYMBOLS] != blobs[blob_idx] {
             return Err(Finding::high(
@@ -80,7 +93,10 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     let zero_cell = lean_da_hash(&[0u8; 16 * CELL_SYMBOLS]);
     let padding_root = merkle_root(&vec![zero_cell; CELLS_PER_ROW]);
     if root_of_padding_blob() != padding_root {
-        return Err(Finding::high("lean_da::root_of_padding_blob disagrees with its reference", ""));
+        return Err(Finding::high(
+            "lean_da::root_of_padding_blob disagrees with its reference",
+            "",
+        ));
     }
     let blob_roots: Vec<_> = (0..matrix.n_blobs())
         .map(|i| {
@@ -94,8 +110,11 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         })
         .collect();
     if matrix.n_blobs() > 0 {
-        let expected = merkle_root_padded(&blob_roots, DA_MAX_ROWS as usize);
-        if matrix.top_root() != expected {
+        // The tree's root, then the blob count as a little-endian 32-byte word.
+        let tree_root = merkle_root_padded(&blob_roots, DA_MAX_ROWS as usize);
+        let count = (matrix.n_blobs() as u128).to_le_bytes();
+        let expected = lean_da_hash(&[&tree_root[..], &count, &[0; 16]].concat());
+        if matrix.commitment() != expected {
             return Err(Finding::high(
                 "lean_da commitment disagrees with a plain rebuild",
                 format!("{} blobs", matrix.n_blobs()),
@@ -104,14 +123,17 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     }
     // Every cell verifies against the root, at its own place; a flipped symbol or a wrong place does not.
     if src.chance(2, 3) {
-        let root = matrix.top_root();
-        for (blob_idx, col_idx) in [(0usize, 0usize), (0, CELLS_PER_ROW / 2), (matrix.n_blobs() - 1, CELLS_PER_ROW - 1)]
-        {
+        let root = matrix.commitment();
+        for (blob_idx, col_idx) in [
+            (0usize, 0usize),
+            (0, CELLS_PER_ROW / 2),
+            (matrix.n_blobs() - 1, CELLS_PER_ROW - 1),
+        ] {
             let cell = matrix.cell(blob_idx, col_idx).expect("an in-range cell").to_owned();
             let path = matrix
                 .merkle_path_for_cell(blob_idx, col_idx)
                 .expect("a path for an in-range cell");
-            if !verify_cell(&root, blob_idx, col_idx, &cell, &path) {
+            if !verify_cell(&root, matrix.n_blobs(), blob_idx, col_idx, &cell, &path) {
                 return Err(Finding::high(
                     "lean_da::verify_cell refuses an honest cell",
                     format!("blob {blob_idx}, column {col_idx}"),
@@ -119,7 +141,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
             }
             let mut flipped = cell;
             flipped[0] ^= 1;
-            if verify_cell(&root, blob_idx, col_idx, &flipped, &path) {
+            if verify_cell(&root, matrix.n_blobs(), blob_idx, col_idx, &flipped, &path) {
                 return Err(Finding::high(
                     "lean_da::verify_cell accepts a flipped symbol",
                     format!("blob {blob_idx}, column {col_idx}"),
@@ -135,20 +157,25 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
             .map(|chunk| chunk.try_into().unwrap_or([0; BLOB_SYMBOLS]))
             .collect();
         let sum: Vec<Symbol> = rows.iter().zip(&other_rows).map(|(a, b)| a ^ b).collect();
-        let sum_blobs: Vec<Blob> =
-            sum.chunks(BLOB_SYMBOLS).map(|chunk| chunk.try_into().unwrap_or([0; BLOB_SYMBOLS])).collect();
+        let sum_blobs: Vec<Blob> = sum
+            .chunks(BLOB_SYMBOLS)
+            .map(|chunk| chunk.try_into().unwrap_or([0; BLOB_SYMBOLS]))
+            .collect();
         let (eo, es) = (encode_rows(&other_blobs), encode_rows(&sum_blobs));
         let first = matrix.row(0).expect("a blob").to_owned();
         let (eo, es) = (eo.chunks(CODEWORD_SYMBOLS), es.chunks(CODEWORD_SYMBOLS));
         let (eo, es) = (eo.collect::<Vec<_>>(), es.collect::<Vec<_>>());
         if first.chunks(CODEWORD_SYMBOLS).zip(&eo).zip(&es).any(|((a, b), c)| {
-            a.iter().zip(b.iter()).zip(c.iter()).any(|((x1, y1), z)| *x1 ^ *y1 != *z)
+            a.iter()
+                .zip(b.iter())
+                .zip(c.iter())
+                .any(|((x1, y1), z)| *x1 ^ *y1 != *z)
         }) {
             return Err(Finding::high("lean_da::encode_rows is not linear", ""));
         }
         let again = catch(|| BlobMatrix::build(&blobs))
             .map_err(|(m, l)| Finding::panic(&m, &l).in_context("BlobMatrix::build"))?;
-        if again.map(|m| m.top_root()) != Ok(matrix.top_root()) {
+        if again.map(|m| m.commitment()) != Ok(matrix.commitment()) {
             return Err(Finding::high("BlobMatrix::build is not deterministic", ""));
         }
     }

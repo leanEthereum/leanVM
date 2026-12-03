@@ -7,39 +7,65 @@
 module
 
 public import LeanVM.Guest.B1.Place.LpProof
-public import LeanVM.Guest.B1.Place.Fresh
-public import LeanVM.Guest.B1.Place.ArmKids
+public import LeanVM.Guest.B1.Place.LpAtE
 public import LeanVM.Guest.B1.Whir.DataSpec
 public import LeanVM.Guest.B1.Whir.HelperAll
+public import LeanVM.Guest.B1.Selectors.LayoutBasic
+public import LeanVM.Guest.Memory.Uniform
+public import LeanVM.Guest.Memory.Size
 
 /-!
-# `level_positions` within a words bound
+# A fresh memory
 
-`relAtIn_le`: a placed tree on some memory is a valid tree, so a words bound of the function's
-trees (`TotalLe`) bounds its words. `lp_bound`: with every frame below `2^32`, `level_positions`
-placed after a fresh window table, positions and window pointers holds on a fresh memory
-(`fresh_exists`), so `lpN ≤ B`. `level_positions_completeAtB`: every entry is `LpAtO` at `some B`
-for every such `B`.
+`freshRd L`: `layRd L` (a run's word at its addresses) with `0` elsewhere, so defined below every
+`2^κ` (`lowDef_freshRd`); it holds `L` when its runs are disjoint and below the order of `g`
+(`memL_freshRd`). `fresh_exists`: such a memory exists; `fresh_pair`: one holding a layout below
+`b` and one within `[b, b + n)`. `relAtIn_le`: a words bound of a function's trees bounds a placed
+tree's words.
 -/
 
 namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Whir
-open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+/-- The layout's words at its addresses, `0` elsewhere. -/
+noncomputable def freshRd (L : Layout) : Reader := fun a ↦ some ((Tables.layRd L a).getD 0)
+
+theorem lowDef_freshRd (κ : ℕ) (L : Layout) : LowDef κ (freshRd L) := fun _ _ ↦ rfl
+
+theorem memL_freshRd {L : Layout} (hd : DisjL L) (hl : ∀ q ∈ L, q.1 + q.2.length < 2 ^ 64 - 1) :
+    MemL (freshRd L) L := by
+  intro q hq j hj
+  have h := Tables.memLay_layRd (L := L) hd hl q hq j hj
+  refine ⟨h.1, ?_⟩
+  show some ((Tables.layRd L _).getD 0) = _
+  rw [h.2]
+  rfl
+
+/-- **A memory defined low holds a layout of disjoint runs below the order of `g`.** -/
+theorem fresh_exists (κ : ℕ) {L : Layout} (hd : DisjL L)
+    (hl : ∀ q ∈ L, q.1 + q.2.length < 2 ^ 64 - 1) : ∃ rd, LowDef κ rd ∧ MemL rd L :=
+  ⟨freshRd L, lowDef_freshRd κ L, memL_freshRd hd hl⟩
+
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **A words bound of a function's trees bounds a placed tree's words.** -/
-theorem relAtIn_le {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : String} {args rets : List E}
+theorem relAtIn_le {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
     (h : RelAtIn coreProgram fs cert rd R D fp n f args rets) {B : ℕ}
     (hT : TotalLe coreProgram fs f (fun _ ↦ B)) : n ≤ B := by
   obtain ⟨t, hn, hv, hb, -, ht, -⟩ := h
   rw [← ht]
   exact hT rd t args rets hn hv hb
+
+theorem relAtIn_leOn {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
+    (h : RelAtIn coreProgram fs cert rd R D fp n f args rets) {Pre : List E → Prop} {B : ℕ}
+    (hT : TotalLeOn coreProgram fs f Pre (fun _ ↦ B)) (hp : Pre args) : n ≤ B := by
+  obtain ⟨t, hn, hv, hb, -, ht, -⟩ := h
+  rw [← ht]
+  exact hT rd t args rets hn hp hv hb
 
 /-- Two layouts, one below `b` and one within `[b, b + n)`, disjoint and below the order of `g`. -/
 theorem fresh_pair (κ : ℕ) {L Lin : Layout} {b n : ℕ} (hd : DisjL L) (hw : Within L b n)
@@ -54,25 +80,49 @@ theorem fresh_pair (κ : ℕ) {L Lin : Layout} {b n : ℕ} (hd : DisjL L) (hw : 
     · have := hw q hq; omega
     · have := hw' q hq; omega
 
-theorem lpN_lt {name loop : String} {S d cd : ℕ} (hfs : ∀ f, fs f < 2 ^ 32) (hS : S ≤ 64) :
+end
+end LeanVM.Guest.B1
+
+/-!
+# `level_positions` within a words bound
+
+A placed tree on some memory is a valid tree, so a words bound of the function's trees (`TotalLe`)
+bounds its words (`relAtIn_le`). `lp_bound`: with every frame below `2^32`, `level_positions`
+placed after a fresh window table, positions and window pointers holds on a fresh memory
+(`fresh_exists`), so `lpN ≤ B`.
+-/
+
+namespace LeanVM.Guest.B1
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.B1.Whir
+open LeanVM.Protocol.Verifier hiding Layout
+
+@[expose] public section
+
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
+
+theorem lpN_lt {name loop : FnId} {S d cd : ℕ} (hfs : ∀ f, fs f < 2 ^ 32) (hS : S ≤ 64) :
     lpN fs name loop S d cd < 2 ^ 40 := by
   unfold lpN sqTot
   have h1 := hfs name
   have h2 := hfs (dqwName d cd)
   have h3 := hfs loop
   have h4 := hfs (sqDecName (lpLvP d cd))
-  have e1 : (S - 1 - 0 + 1) * fs loop ≤ 64 * 2 ^ 32 := Nat.mul_le_mul (by omega) h3.le
+  have h5 := hfs (Memory.tailKey loop)
+  have e1 : (S - 1 - 0) * fs loop ≤ 64 * 2 ^ 32 := Nat.mul_le_mul (by omega) h3.le
   have e2 : (S - 1 - 0) * fs (sqDecName (lpLvP d cd)) ≤ 64 * 2 ^ 32 := Nat.mul_le_mul (by omega) h4.le
   omega
 
-set_option maxHeartbeats 800000 in
 /-- **A words bound of `level_positions`' trees bounds `lpN`**, frames below `2^32`. -/
-theorem lp_bound (κ : ℕ) {name loop : String} {S d cd : ℕ}
-    (hlp : FnIs name (osParams 9) (lpBody S d cd loop))
+theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
+    (hlp : FnIs name (osParams 10) (lpBody d cd loop))
     (hl : FnIs loop (osParams 6) (lpLoopBody d cd loop)) (hS : 0 < S) (hSo : S < ordG) (hSB : S ≤ 64)
     (hpw : digitsVal (osPowDigits (128 / d)) 1 = 128 / d)
-    (hdec : QwDecodeAtD fs cert κ d cd (dqwName d cd)) (hfs : ∀ f, fs f < 2 ^ 32) {B : ℕ}
-    (hT : TotalLe coreProgram fs name (fun _ ↦ B)) : lpN fs name loop S d cd ≤ B := by
+    (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd)) (hfs : ∀ f, fs f < 2 ^ 32) {B : ℕ}
+    (hT : TotalLeOn coreProgram fs name (fun a ↦ a.getD 9 0 = ofK (addressOfIndex S)) (fun _ ↦ B)) :
+    lpN fs name loop S d cd ≤ B := by
   set Q := 128 / d with hQ
   set M := S * Q with hM
   have hQle : Q ≤ 128 := Nat.div_le_self _ _
@@ -137,24 +187,7 @@ theorem lp_bound (κ : ℕ) {name loop : String} {S d cd : ℕ}
         exact h)
   have hlt := lpN_lt (name := name) (loop := loop) (d := d) (cd := cd) hfs hSB
   obtain ⟨rd, hlow, hm⟩ := fresh_pair κ hD hW hLD hLW (by omega)
-  exact relAtIn_le (hR rd hlow hm) hT
-
-/-- **`level_positions` within every words bound of its trees**, frames below `2^32`. -/
-theorem level_positions_completeAtB (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ)
-    (hfit : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (hκ : 7 ≤ κ)
-    (hfs : ∀ f, fs f < 2 ^ 32) :
-    ∀ e ∈ lpTable, ∀ B, TotalLe coreProgram fs e.1 (fun _ ↦ B) →
-      Arm.LpAtO fs cert κ e.1 e.2.2.1 e.2.1 e.2.2.2.1 e.2.2.2.2 (some B) := by
-  intro e he B hT
-  obtain ⟨hlp, hl⟩ := lpTable_ok e he
-  obtain ⟨hS, hSo, hSB, hpw, hmem⟩ := lpTable_facts e he
-  have hdec := qwDecodeAtD_holds hfit hcons hκ _ hmem
-  have hb := lp_bound κ hlp hl hS hSo hSB hpw hdec hfs hT
-  intro w0 cap ep ew tabs Lin hcl hreg hregt hmemL fp
-  obtain ⟨Lown, hW, hD, hR⟩ := lp_placed fs cert κ hlp hl hS hSo hSB hpw hdec hcl fp
-    (fun k hk ↦ hreg fp k hk) (hregt fp) (fun rd hlow hm ↦ hmemL fp rd hlow hm)
-  exact ⟨lpN fs e.1 e.2.2.1 e.2.1 e.2.2.2.1 e.2.2.2.2, Lown, hW, hD,
-    fun B' hB' ↦ by cases hB'; exact hb, hR⟩
+  exact relAtIn_leOn (hR rd hlow hm) hT (by simp [cap, gen_pow_eq_ofK])
 
 end
 end LeanVM.Guest.B1

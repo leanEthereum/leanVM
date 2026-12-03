@@ -6,7 +6,7 @@ const MSG_2: lean_xmss::Message = [2; lean_xmss::MESSAGE_LEN];
 
 #[test]
 fn public_api_end_to_end() {
-    setup();
+    setup(0);
 
     // 1. Eight leanXMSS signatures over three messages, three of the first, four of the second, one of the third,
     //    by four keys. A key signs each message at its own leaf index, which the statement does not record.
@@ -16,6 +16,7 @@ fn public_api_end_to_end() {
     // The first signature in a bottom tree builds it, so a signer prepares the tree ahead of time. Leaves 7 to 9
     // share one tree.
     for (secret_key, _) in &keys {
+        secret_key.set_bottom_tree_cache_size(4);
         secret_key.prepare(7);
     }
     let mut lean_xmss_input = Vec::new();
@@ -39,7 +40,7 @@ fn public_api_end_to_end() {
     // 3. Two leaves, then a root over both. Both leaves hold claims on the second message; the root's claims are the union.
     let blobs: Vec<lean_da::Blob> = vec![std::array::from_fn(|i| i as u128)];
     let matrix = lean_da::BlobMatrix::build(&blobs).unwrap();
-    let commitment = matrix.top_root();
+    let commitment = matrix.commitment();
     let left = aggregate(
         &[],
         lean_xmss_input[..4].to_vec(),
@@ -53,7 +54,7 @@ fn public_api_end_to_end() {
     assert_eq!(left.0.da_commitment, Some(commitment));
     let other_blobs: Vec<lean_da::Blob> = blobs.iter().map(|blob| blob.map(|x| x ^ 42)).collect();
     let other_matrix = lean_da::BlobMatrix::build(&other_blobs).unwrap();
-    let other_commitment = other_matrix.top_root();
+    let other_commitment = other_matrix.commitment();
     let right = aggregate(
         &[],
         lean_xmss_input[4..7].to_vec(),
@@ -79,6 +80,7 @@ fn public_api_end_to_end() {
 
     // 4. Onto the wire, which carries only the proof: the receiver rebuilds the claims it expects, and
     //    verifying says exactly these pubkeys signed exactly these messages.
+    const { assert!(PROTOCOL_VERSION >= 1) };
     let received = AggregateProof::from_bytes(&proof.to_bytes()).unwrap();
     assert!(received.verify(&claims));
     let on = |message| claims.lean_xmss.iter().filter(|(_, m)| *m == message).count();
@@ -116,4 +118,10 @@ fn public_api_end_to_end() {
     let dropped = aggregate(&[narrowed], vec![], vec![], None, OutputClaims::Only(&without_blobs), 2).unwrap();
     assert!(dropped.1.verify(&dropped.0));
     assert_eq!(dropped.0, without_blobs);
+}
+
+#[test]
+fn vrf_reveal() {
+    let key = lean_vrf::VrfKey::pruned([7; 32], 100..200).unwrap();
+    assert!(lean_vrf::verify_vrf_proof(&key.root(), 150, &key.proof(150).unwrap()));
 }

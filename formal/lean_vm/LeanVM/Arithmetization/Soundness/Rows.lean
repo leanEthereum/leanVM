@@ -11,8 +11,8 @@ module
 public import LeanVM.Arithmetization.Completeness.Bus
 public import Statement.LeanIsa
 public import LeanVM.Facts.IsaWith
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
+public import FastFields.QuadExt
+public import FastFields.FieldWords
 
 @[expose] public section
 
@@ -283,75 +283,6 @@ theorem deref_opRow (env : Environment K) : OpRow (opcodeComponent derefTable) e
     · rw [← show ((opcodeComponent derefTable).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
       exact hexec
 
-/-- **The `KECCAK` table without its assumption**: the same row circuit, sound for the flags, the
-bindings and the fall-through alone, whatever the output lanes hold (the reduction-blind reading
-of a row). -/
-def keccakTableFree : GeneralFormalCircuit K KeccakRow Registers :=
-  { keccakTable with
-    Assumptions := fun _ _ ↦ True
-    Spec := fun r next data ↦ (∃ inOdd outOdd outCells, KeccakFlags r inOdd outOdd outCells ∧
-      KeccakBindings (imageOf data).2 r inOdd outOdd outCells) ∧
-      next = Registers.next ⟨r.pc, r.fp⟩
-    soundness := by
-      circuit_proof_start [keccakTable, StatePull, StatePush, MemPull, MemPush, BytecodePull,
-        BytecodePush, memRead, memReadIf, bytecodeRead]
-      obtain ⟨⟨ins, hdec⟩, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24, h25⟩ := h_holds
-      obtain ⟨_, _, hom, _, _, _, _, hoi, hoo, hot, hoa, _, hlin, hlout, _, _⟩ := h_input
-      subst hom hlin hlout
-      rw [keccak_tuple] at hdec
-      obtain ⟨inOdd, outOdd, oc, hfi, hfo, hft, hfa⟩ := keccak_flags_of_decode rfl hdec
-      simp only [hfi] at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12
-      simp only [hfo] at h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 h25
-      simp only [hft] at h14
-      simp only [hfa] at h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 h25
-      refine ⟨?_, ?_⟩
-      swap
-      · -- The gated pulls' requirements: the flags are `0` or `1`, so the multiplicity is `0` or `1`.
-        obtain ⟨b1, b2⟩ := keccakOutputFlags_bits oc
-        rw [hft, hfa]
-        rcases b1 with b1 | b1 <;> rcases b2 with b2 | b2 <;> simp [b1, b2]
-      refine ⟨⟨inOdd, outOdd, oc, ⟨hfi, hfo, hft, hfa⟩, ⟨fun c ↦ ?_, fun c hc ↦ ?_⟩⟩, rfl⟩
-      · fin_cases c
-        · cases inOdd <;> simp [laneCells, cellLanes, laneLimb, keccakInputCellOffset, KeccakRow.inLanes, KeccakRow.oms, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, one_mul] at h0 ⊢ <;> exact h0
-        · cases inOdd <;> simp [laneCells, cellLanes, laneLimb, keccakInputCellOffset, KeccakRow.inLanes, KeccakRow.oms, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, one_mul] at h1 ⊢ <;> exact h1
-        · cases inOdd <;> simp [laneCells, cellLanes, laneLimb, keccakInputCellOffset, KeccakRow.inLanes, KeccakRow.oms, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, one_mul] at h2 ⊢ <;> exact h2
-        · cases inOdd <;> simp [laneCells, cellLanes, laneLimb, keccakInputCellOffset, KeccakRow.inLanes, KeccakRow.oms, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, one_mul] at h3 ⊢ <;> exact h3
-        · cases inOdd <;> simp [laneCells, cellLanes, laneLimb, keccakInputCellOffset, KeccakRow.inLanes, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, pow_zero, one_mul] at h4 ⊢ <;> exact h4
-        · cases inOdd <;> simp [laneCells, cellLanes, laneLimb, keccakInputCellOffset, KeccakRow.inLanes, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, one_mul, pow_one] at h5 ⊢ <;> exact h5
-        · cases inOdd <;> simp [laneCells, cellLanes, laneLimb, keccakInputCellOffset, KeccakRow.inLanes, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, one_mul] at h6 ⊢ <;> exact h6
-        · cases inOdd <;> simp [laneCells, cellLanes, laneLimb, keccakInputCellOffset, KeccakRow.inLanes, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, one_mul] at h7 ⊢ <;> exact h7
-        · cases inOdd <;> simp [laneCells, cellLanes, laneLimb, keccakInputCellOffset, KeccakRow.inLanes, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, one_mul] at h8 ⊢ <;> exact h8
-        · cases inOdd <;> simp [laneCells, cellLanes, laneLimb, keccakInputCellOffset, KeccakRow.inLanes, Vector.getElem_map, pow_zero, one_mul] at h9 ⊢ <;> exact h9
-        · cases inOdd <;> simp [laneCells, cellLanes, laneLimb, keccakInputCellOffset, KeccakRow.inLanes, Vector.getElem_map, pow_one] at h10 ⊢ <;> exact h10
-        · cases inOdd <;> simp [laneCells, cellLanes, laneLimb, keccakInputCellOffset, KeccakRow.inLanes, Vector.getElem_map] at h11 ⊢ <;> exact h11
-        · cases inOdd <;> simp [laneCells, cellLanes, laneLimb, keccakInputCellOffset, KeccakRow.inLanes, Vector.getElem_map] at h12 ⊢ <;> exact h12
-      · fin_cases c
-        · cases outOdd <;> simp [laneCells, cellLanes, laneLimb, KeccakRow.outLanes, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, pow_zero, one_mul] at h13 ⊢ <;> exact h13
-        · have h14 := h14 (by rw [gate_two (by simpa using hc)])
-          · cases outOdd <;> simp [laneCells, cellLanes, laneLimb, KeccakRow.outLanes, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, one_mul, pow_one] at h14 ⊢ <;> exact h14
-        · have h15 := h15 (by rw [gate_all (by simp at hc; omega)])
-          · cases outOdd <;> simp [laneCells, cellLanes, laneLimb, KeccakRow.outLanes, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, one_mul] at h15 ⊢ <;> exact h15
-        · have h16 := h16 (by rw [gate_all (by simp at hc; omega)])
-          · cases outOdd <;> simp [laneCells, cellLanes, laneLimb, KeccakRow.outLanes, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, one_mul] at h16 ⊢ <;> exact h16
-        · have h17 := h17 (by rw [gate_all (by simp at hc; omega)])
-          · cases outOdd <;> simp [laneCells, cellLanes, laneLimb, KeccakRow.outLanes, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, one_mul] at h17 ⊢ <;> exact h17
-        · have h18 := h18 (by rw [gate_all (by simp at hc; omega)])
-          · cases outOdd <;> simp [laneCells, cellLanes, laneLimb, KeccakRow.outLanes, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, one_mul] at h18 ⊢ <;> exact h18
-        · have h19 := h19 (by rw [gate_all (by simp at hc; omega)])
-          · cases outOdd <;> simp [laneCells, cellLanes, laneLimb, KeccakRow.outLanes, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, one_mul] at h19 ⊢ <;> exact h19
-        · have h20 := h20 (by rw [gate_all (by simp at hc; omega)])
-          · cases outOdd <;> simp [laneCells, cellLanes, laneLimb, KeccakRow.outLanes, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, one_mul] at h20 ⊢ <;> exact h20
-        · have h21 := h21 (by rw [gate_all (by simp at hc; omega)])
-          · cases outOdd <;> simp [laneCells, cellLanes, laneLimb, KeccakRow.outLanes, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, one_mul] at h21 ⊢ <;> exact h21
-        · have h22 := h22 (by rw [gate_all (by simp at hc; omega)])
-          · cases outOdd <;> simp [laneCells, cellLanes, laneLimb, KeccakRow.outLanes, Vector.getElem_map] at h22 ⊢ <;> exact h22
-        · have h23 := h23 (by rw [gate_all (by simp at hc; omega)])
-          · cases outOdd <;> simp [laneCells, cellLanes, laneLimb, KeccakRow.outLanes, Vector.getElem_map] at h23 ⊢ <;> exact h23
-        · have h24 := h24 (by rw [gate_all (by simp at hc; omega)])
-          · cases outOdd <;> simp [laneCells, cellLanes, laneLimb, KeccakRow.outLanes, Vector.getElem_map] at h24 ⊢ <;> exact h24
-        · have h25 := h25 (by rw [gate_all (by simp at hc; omega)])
-          · cases outOdd <;> simp [laneCells, cellLanes, laneLimb, KeccakRow.outLanes, Vector.getElem_map] at h25 ⊢ <;> exact h25 }
-
 /-- The cells of lanes in a layout satisfy the reduction-blind check: the written cells' free limb
 is zero; the cells past those written are not read and are `0`. -/
 theorem freeLimbZero_laneCells (L' : Fin 25 → K) (outOdd : Bool) (outCells : KeccakOutputCells) :
@@ -369,7 +300,7 @@ theorem keccak_free_exec {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K} {in
     executeWithB keccakFree mem.read ⟨r.pc, r.fp⟩
       (.keccak r.oms r.otail r.ob8 r.ocap r.oout inOdd outOdd outCells) =
         some (Registers.next ⟨r.pc, r.fp⟩) := by
-  have hin := (readCells_eq_some_iff mem.read r.fp (keccakInputCellOffset r.oms r.otail r.ob8
+  have hin := (readAllCells_eq_some_iff mem.read r.fp (keccakInputCellOffset r.oms r.otail r.ob8
       r.ocap)
     (laneCells r.inLanes inOdd r.free)).mpr h.in_eq
   have hout := (readFirstCells_eq_some_iff mem.read r.fp (fun c ↦ g ^ c.val * r.oout)
@@ -467,7 +398,7 @@ theorem keccak_mults_gen (x : Var KeccakRow K) (env : Environment K) (n : ℕ) (
   subst hx
   obtain ⟨pc, fp, om, otail, ob8, ocap, oout, oddIn, oddOut, outTwo, outAll, free, lin, lout, cnt,
     rbc⟩ := x
-  simp only [Operations.interactionValues, circuit_norm, keccakTable, memRead, memReadIf,
+  simp only [Operations.interactionValues, circuit_norm, keccakTable, keccakTableFree, memRead, memReadIf,
     bytecodeRead, AbstractInteraction.eval, Vector.toArray_map, regs_toArray, memMsg_toArray,
     bytecodeMsg_toArray, Vector.getElem_map, keccakRecOf, RowRec.mults, -BitVec.reduceNeg]
   rfl
@@ -638,7 +569,7 @@ theorem jump_channelOk : ∀ a ∈ (opcodeComponent jumpTable).operations.intera
 theorem keccak_channelOk : ∀ a ∈ (opcodeComponent keccakTable).operations.interactions,
     ChannelOk a.channel := by
   rw [Component.interactions_eq]
-  simp only [opcodeComponent, circuit_norm, keccakTable, memRead, memReadIf, bytecodeRead,
+  simp only [opcodeComponent, circuit_norm, keccakTable, keccakTableFree, memRead, memReadIf, bytecodeRead,
     -BitVec.reduceNeg]
   simp only [forall_eq_or_imp, forall_eq, ChannelInteraction.toRaw_channel, channelOk_memPull,
     channelOk_bytecodePull, channelOk_statePull, channelOk_statePush, channelOk_memPush,

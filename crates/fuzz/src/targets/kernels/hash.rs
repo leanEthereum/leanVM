@@ -4,8 +4,8 @@ use super::reference as r;
 use super::{check, mismatch};
 use crate::{Ctx, Outcome, Source};
 use exp_primitives::hash::{
-    self, Hasher, LANES, OUT_LEN, PAD_FIRST, PAD_LAST, RATE, STATE_LANES, digest_halves_from, digest_of, final_state,
-    hash_many, hash_many_from_state, keccak_f, keccak_f_many, permutations, zero_prefix_state,
+    self, Hasher, OUT_LEN, PAD_FIRST, PAD_LAST, RATE, STATE_LANES, digest_halves_from, digest_of, final_state,
+    hash_many, hash_many_from_state, keccak_f, keccak_f_many, lanes, permutations, zero_prefix_state,
 };
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
@@ -101,11 +101,11 @@ fn batched(src: &mut Source, ctx: &Ctx) -> Outcome {
         length(src).min(1 << 12)
     };
     let n = match src.below(4) {
-        0 => src.below(LANES + 1),
-        1 => LANES * src.range(1, 3) + src.below(2),
-        _ => src.below(4 * LANES + 3),
+        0 => src.below(lanes() + 1),
+        1 => lanes() * src.range(1, 3) + src.below(2),
+        _ => src.below(4 * lanes() + 3),
     };
-    ctx.note(format!("hash_many lanes {}", n % LANES));
+    ctx.note(format!("hash_many lanes {}", n % lanes()));
     let data = src.bulk(n * len);
     let mut out = vec![0u8; n * OUT_LEN];
     hash_many(&data, len, &mut out);
@@ -155,11 +155,11 @@ fn permutation(src: &mut Source, ctx: &Ctx) -> Outcome {
     keccak_f(&mut got);
     check!(got == want, "keccak_f", "state {s:x?}");
     let n = match src.below(3) {
-        0 => src.below(LANES + 1),
-        1 => LANES * src.range(1, 4) + src.below(LANES),
+        0 => src.below(lanes() + 1),
+        1 => lanes() * src.range(1, 4) + src.below(lanes()),
         _ => src.below(40),
     };
-    ctx.note(format!("keccak_f_many tail {}", n % LANES));
+    ctx.note(format!("keccak_f_many tail {}", n % lanes()));
     let states: Vec<[u64; STATE_LANES]> = (0..n).map(|_| random_state(src)).collect();
     let mut many = states.clone();
     keccak_f_many(&mut many);
@@ -179,8 +179,8 @@ fn halves(src: &mut Source, ctx: &Ctx) -> Outcome {
     let mut data = src.bulk(len);
     data[8 * at..8 * at + 16].fill(0);
     let template = final_state(&data);
-    let n = src.below(3 * LANES + 2);
-    ctx.note(format!("digest_halves lanes {}", n % LANES));
+    let n = src.below(3 * lanes() + 2);
+    ctx.note(format!("digest_halves lanes {}", n % lanes()));
     let values: Vec<u128> = (0..n)
         .map(|_| u128::from(src.edgy_u64()) | u128::from(src.u64()) << 64)
         .collect();

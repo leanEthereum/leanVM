@@ -2,12 +2,18 @@
   LeanVM.Protocol.Compile.SpecRules.Grind
 
   The per-message security target, the grind that brings a verifier message's round-by-round
-  error to it, and the compositional form of `GrindThenSample`.
+  error to it, and a follower that starts with a challenge.
 -/
 
 module
 
-public import LeanVM.Protocol.Compile.SpecRules.Basic
+import LeanVM.Protocol.Compile.SpecRules.Basic
+public import LeanVM.Parameters.Field
+public import Statement.Verifier.Lib
+import LeanVM.Protocol.Field
+public import ArkLib.OracleReduction.OracleInterface
+public import CompPoly.Multilinear.Basic
+public import VCVio.OracleComp.Constructions.SampleableType
 
 /-!
 # Grinds
@@ -18,10 +24,8 @@ whose error is `N / |E|` grinds `grindingBits N` bits, and `grindingBits_discoun
 `2^-grindingBits N · N / |E| ≤ 2^-125` a phase's specification discharges at the boundary after
 that grind (`Spec.grindP`'s side condition, the follower's lead `N / |E|`).
 
-`GrindThenSample P` (`LeanVM.Protocol.Compile.Prog`) is proved compositionally through
-`GrindsThen p R`: every grind of `p` is followed at once by a challenge, inside `p` or, where `p`
-returns right after the grind with a value satisfying `R`, by the follower
-(`grindsThen_bind`).
+`q.StartsSample R`: `q` starts with a challenge, or returns at once a value satisfying `R`, what
+the follower of a program that may end on a grind must do (`EndToEnd.Sound.Moves`).
 -/
 
 namespace LeanVM.Protocol.Compile
@@ -30,7 +34,7 @@ open LeanVM.Parameters VerifierProgram
 
 @[expose] public section
 
-variable {α β : Type}
+variable {α : Type}
 
 /-! ## The per-message target -/
 
@@ -68,7 +72,16 @@ theorem grindingBits_discount (N : ℕ) :
           mul_comm ((2 : ENNReal) ^ 3)⁻¹, mul_assoc, ENNReal.inv_mul_cancel (by simp) (by simp),
           mul_one, ENNReal.inv_pow]
 
-/-! ## Grinds followed by challenges -/
+/-- A message whose error is at most `8 / |E|` grinds no bits. -/
+theorem grindingBits_eq_zero_of_le {n : ℕ} (hn : n ≤ 8) : grindingBits n = 0 := by
+  unfold grindingBits
+  split_ifs with h
+  · rfl
+  · have : Nat.log2 (n - 1) < 3 := (Nat.log2_lt (by omega)).2 (by omega)
+    simp only [securityBits]
+    omega
+
+/-! ## A follower that starts with a challenge -/
 
 namespace VerifierProgram
 
@@ -78,57 +91,10 @@ def StartsSample (R : α → Prop) : VerifierProgram α → Prop
   | ret a => R a
   | _ => False
 
-/-- Every proof of work of `p` is followed at once by a challenge: inside `p`, or, where `p`
-returns right after it, by the follower, given that the value returned satisfies `R`. -/
-def GrindsThen (p : VerifierProgram α) (R : α → Prop) : Prop :=
-  ∀ l b k, p.after l = some (grind b k) → k.StartsSample R
-
 theorem StartsSample.mono {R R' : α → Prop} (hR : ∀ a, R a → R' a) :
     ∀ {q : VerifierProgram α}, q.StartsSample R → q.StartsSample R'
   | sample _, _ => trivial
   | ret a, h => hR a h
-
-theorem GrindsThen.mono {p : VerifierProgram α} {R R' : α → Prop} (hp : p.GrindsThen R)
-    (hR : ∀ a, R a → R' a) : p.GrindsThen R' :=
-  fun l b k h ↦ (hp l b k h).mono hR
-
-/-- **Sequencing**: the grinds of `p.bind f` are `p`'s, each followed by a challenge or by the
-start of `f a`, and those of `f a`. -/
-theorem grindsThen_bind {p : VerifierProgram α} {f : α → VerifierProgram β} {R : α → Prop}
-    {R' : β → Prop} (hp : p.GrindsThen R) (hR : ∀ a, R a → (f a).StartsSample R')
-    (hf : ∀ a, (f a).GrindsThen R') : (p.bind f).GrindsThen R' := by
-  intro l b k h
-  rcases after_bind_cases f h with ⟨q, hq, hqk⟩ | ⟨a, l₁, l₂, -, -, -, h₂⟩
-  · cases q with
-    | ret a => exact hf a [] b k (by simpa [after, bind] using hqk.symm)
-    | grind b' k₀ =>
-      simp only [bind, grind.injEq] at hqk
-      obtain ⟨rfl, rfl⟩ := hqk
-      have hs := hp l _ _ hq
-      cases k₀ with
-      | sample k₁ => trivial
-      | ret a => exact hR a hs
-      | _ => exact hs.elim
-    | _ => simp [bind] at hqk
-  · exact hf a l₂ b k h₂
-
-/-- A program with no proof of work. -/
-theorem grindsThen_of_noGrind {p : VerifierProgram α} {R : α → Prop}
-    (h : ∀ l b k, p.after l ≠ some (grind b k)) : p.GrindsThen R :=
-  fun l b k hl ↦ absurd hl (h l b k)
-
-theorem grindsThen_ret (a : α) (R : α → Prop) : (ret a).GrindsThen R :=
-  grindsThen_of_noGrind fun l b k ↦ by cases l <;> simp [after]
-
-/-- A whole program whose grinds are each followed by a challenge inside it. -/
-theorem GrindsThen.grindThenSample {P : VerifierProgram α} (hP : P.GrindsThen fun _ ↦ False) :
-    GrindThenSample P := by
-  intro l b k h
-  have hs := hP l b k h
-  cases k with
-  | sample k' => exact ⟨k', rfl⟩
-  | ret a => exact hs.elim
-  | _ => exact hs.elim
 
 end VerifierProgram
 

@@ -15,7 +15,7 @@ forms, each the statement's definition with the hash a query: the game (`SufCma.
 `forgeryGameWithHash`) and leanXMSS's algorithms
 (`LeanXmss.Verification`, `LeanXmss.KeyGenerationAndSigning`, the scheme
 `LeanXmss.RandomPermutationModel.schemeWithHash`).
-`Common.WithHashBridge` proves the statement's the hash-query forms with the hash Keccak-256 over
+`Common.AdvBudget` proves the statement's the hash-query forms with the hash Keccak-256 over
 `π`.
 -/
 
@@ -31,7 +31,7 @@ open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 /-- **Keccak-256 in the model**: the sponge over `π` (`keccak256With`), one call of `π` per block
 of the padded message (`⌊n / 136⌋ + 1` for `n` bytes), its digest's 32 bytes. -/
 def keccak256OverPermutation (m : List UInt8) : OracleComp RandomPermutationOracles DigestBytes :=
-  Digest.toBytes <$> keccak256With queryPermutation m
+  Digest256.toBytes <$> keccak256With queryPermutation m
 
 namespace SufCma
 
@@ -60,7 +60,7 @@ variable {Seed PK SK Req Resp F : Type}
 /-- **A kept-key form of a scheme**: key generation derives `D` from the seed (`derive`, hash
 queries only) and continues (`rest`), but the secret key keeps `keep seed d` (the seed and part of what it derived, as the
 leanXMSS crate's key keeps the seed and the public parameter), from which the signer derives the
-rest again (`rederive`) and signs as `signWith` of the derived value. (`Common.SeedKey` shows the
+rest again (`rederive`) and signs as `signWith` of the derived value. (`Common.StaticSwap` shows the
 two have the same success when `rederive` reruns queries of `derive`.) -/
 structure KeptKey (S : SchemeWithHash Seed PK SK Req Resp F) (D SK' : Type) where
   /-- What the signer needs, derived from the seed. -/
@@ -367,8 +367,11 @@ noncomputable def schemeWithHash :
 attribute [local irreducible] KeyGenerationAndSigning.treeNodeWithHash
   KeyGenerationAndSigning.signWithHash
 
-/-- The rest of leanXMSS's key generation once `S` and `P` are derived: the top tree's root. -/
-def keygenRest (key : SchemeSeedKey) : OracleComp HashSpec (PublicKey × SchemeSeedKey) := do
+/-- The rest of leanXMSS's key generation once `S` and `P` are derived: the top tree's root. Its
+spec is `KeptKey`'s, `SufCma.SchemeHashSpec`: with the equal `HashSpec`, the kernel would unfold
+the computation's `support` before the specs when it checks `keptKey`. -/
+def keygenRest (key : SchemeSeedKey) :
+    OracleComp SufCma.SchemeHashSpec (PublicKey × SchemeSeedKey) := do
   let root ← KeyGenerationAndSigning.treeNodeWithHash key.parameter topLayer key.schemeSeed
     layerHeight 0
   return (⟨root, key.parameter⟩, key)

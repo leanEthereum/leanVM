@@ -7,6 +7,8 @@
 module
 
 public import LeanVM.Wire.Encoding
+public import LeanVM.Cli.WireRead
+public import LeanVM.Cli.FastBytecode
 
 /-!
 # What the drivers share
@@ -53,7 +55,7 @@ def readK : Read K := fun bytes offset ↦
   (readLE 8 bytes offset).map fun (w, offset) ↦ (K.ofLane (UInt64.ofNat w), offset)
 
 /-- A digest, its 32 bytes: four little-endian words. -/
-def readDigest : Read Digest := fun bytes offset ↦ do
+def readDigest : Read Digest256 := fun bytes offset ↦ do
   let (w0, offset) ← readLE 8 bytes offset
   let (w1, offset) ← readLE 8 bytes offset
   let (w2, offset) ← readLE 8 bytes offset
@@ -80,6 +82,34 @@ def phasesBytes (openings : List (List Opening)) : List UInt8 :=
         opening.leaf.flatMap K.toBytes ++ LeanVM.Prover.u32Bytes opening.path.length ++
         opening.path.flatMap digestBytes
 
+/-! ## The Rust's files, read into arrays
+
+`decodeWords` and `decodeScalars` (`LeanVM.Protocol.Verifier`, the verifier's reading of its
+files) build the list of a file's bytes, and a list per word: for the guest's bytecode and an
+execution's memory, tens of millions of bytes. The executor's and the prover's drivers read the
+same words from the bytes in place. -/
+
+/-- The little-endian 64-bit word of bytes `offset` to `offset + 7`. -/
+def laneAt (bytes : ByteArray) (offset : ℕ) : UInt64 :=
+  let b (k : ℕ) : UInt64 := (bytes.get! (offset + k)).toUInt64
+  b 0 ||| b 1 <<< 8 ||| b 2 <<< 16 ||| b 3 <<< 24 ||| b 4 <<< 32 ||| b 5 <<< 40 ||| b 6 <<< 48 |||
+    b 7 <<< 56
+
+/-- `decodeWords`, into an array: a `K` word per eight little-endian bytes, `none` unless the bytes
+are whole words. -/
+def wordsOfBytes (bytes : ByteArray) : Option (Array K) :=
+  if bytes.size % 8 = 0 then
+    some ((Array.range (bytes.size / 8)).map fun i ↦ K.ofLane (laneAt bytes (8 * i)))
+  else none
+
+/-- `decodeScalars`, into an array: an `E` element per sixteen bytes, its limbs `c0, c1`, `none`
+unless the bytes are whole elements. -/
+def scalarsOfBytes (bytes : ByteArray) : Option (Array E) :=
+  if bytes.size % 16 = 0 then
+    some ((Array.range (bytes.size / 16)).map fun i ↦
+      E.ofLimbs (K.ofLane (laneAt bytes (16 * i))) (K.ofLane (laneAt bytes (16 * i + 8))))
+  else none
+
 /-! ## Test cases -/
 
 /-- A hexadecimal digit's value. -/
@@ -91,5 +121,70 @@ def hexDigit? (c : Char) : Option ℕ :=
 /-- The little-endian number of `n` bits of some bytes. -/
 def bitsLE (n : ℕ) (bytes : List ℕ) : BitVec n :=
   BitVec.ofNat n (bytes.foldr (fun b acc ↦ b + 256 * acc) 0)
+
+/-! ## Programs -/
+
+section
+
+open LeanVM.Semantics LeanVM.Arithmetization
+/-- The opcode of a code. -/
+def opcodeOf? (c : K) : Option Opcode :=
+  [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].find? (·.busCode = c)
+
+/-- A flag word. -/
+def flagOf? (c : K) : Option Bool :=
+  if c = 0 then some false else if c = 1 then some true else none
+
+/-- The `DEREF` mode of its two flags. -/
+def derefModeOf? (fpc ffp : K) : Option DerefMode :=
+  if fpc = 0 ∧ ffp = 0 then some .cell
+  else if fpc = 1 ∧ ffp = 0 then some .pc
+  else if fpc = 0 ∧ ffp = 1 then some .fp
+  else none
+
+/-- The `KECCAK` output cells of its two flags `(out_two, out_all)`. -/
+def outCellsOf? (two all : K) : Option KeccakOutputCells :=
+  if two = 0 ∧ all = 0 then some .one
+  else if two = 1 ∧ all = 0 then some .two
+  else if two = 1 ∧ all = 1 then some .all
+  else none
+
+/-- The instruction of a bus entry (the inverse of `entry`, where it is one). -/
+def instrOf? (e : Array K) : Option LeanIsaInstruction := do
+  let op ← opcodeOf? (e.getD 0 0)
+  let x (i : ℕ) : K := e.getD i 0
+  match op with
+  | .xor => some (.xor (x 1) (x 2) (x 3))
+  | .mulNative => some (.mulNative (x 1) (x 2) (x 3))
+  | .setConstant => some (.setConstant (x 1) (E.ofLimbs (x 2) (x 3)))
+  | .deref => do
+    let mode ← derefModeOf? (x 4) (x 5)
+    some (.deref (x 1) (x 2) (x 3) mode)
+  | .jump => some (.jump (x 1) (x 2) (x 3))
+  | .keccak => do
+    let inOdd ← flagOf? (x 9)
+    let outOdd ← flagOf? (x 10)
+    let outCells ← outCellsOf? (x 11) (x 12)
+    some (.keccak ![x 1, x 2, x 3, x 4] (x 5) (x 6) (x 7) (x 8) inOdd outOdd outCells)
+
+/-- The program a bytecode table encodes: `16 · 2^logSize` words, word `i + 2^logSize · s` slot
+`s` of instruction `i`; checked to re-encode to the same words. -/
+def decodeProgram (words : Array K) : Except String LeanIsaProgram := do
+  let n := words.size / 16
+  let logSize := Nat.log2 n
+  unless 16 * 2 ^ logSize = words.size do throw "the bytecode is not 16 · 2^k words"
+  if h : logSize ≤ maxLogBytecode then
+    let mut code : Array LeanIsaInstruction := #[]
+    for i in [0:n] do
+      let e := (Array.range 13).map fun j ↦ words.getD (i + n * (3 + j)) 0
+      match instrOf? e with
+      | some ins => code := code.push ins
+      | none => throw s!"instruction {i} does not decode"
+    let prog : LeanIsaProgram := ⟨logSize, h, fun i ↦ code.getD i.val (.jump 0 0 0)⟩
+    unless (LeanVM.bytecodeWords prog).toArray == words do throw "the bytecode does not re-encode"
+    return prog
+  else throw "the bytecode is too long"
+
+end
 
 end LeanVM.Cli

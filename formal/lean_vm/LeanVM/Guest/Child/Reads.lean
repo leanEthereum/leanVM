@@ -13,6 +13,7 @@ public import Statement.LeanVmGuest
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Guest.AcceptableChild
+import LeanVM.ToMathlib.List
 
 /-!
 # The stream an accepted proof carries
@@ -154,7 +155,7 @@ end Reads
 /-! ## A run reads at most its reads -/
 
 /-- **A run of a program of `n` reads consumes at most `n` scalars of the stream.** -/
-theorem run_reads (H : Bytes → Id Digest) (F : KeccakState → Id KeccakState) :
+theorem run_reads (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) :
     ∀ {p : VerifierProgram α} {n : ℕ} {Q : α → Prop}, Reads p n Q → ∀ {s : VerifierProgramState} {r
         : α × VerifierProgramState},
       Compile.runWithHash H F p s = some r → ∃ xs, s.stream = xs ++ r.2.stream ∧ xs.length ≤ n := by
@@ -213,7 +214,7 @@ theorem run_reads (H : Bytes → Id Digest) (F : KeccakState → Id KeccakState)
     exact ⟨ys, hys, hl⟩
 
 /-- **An accepted proof's stream has at most the program's reads.** -/
-theorem stream_le_of_runProof (H : Bytes → Id Digest) (F : KeccakState → Id KeccakState) {P : VerifierProgram Bool}
+theorem stream_le_of_runProof (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) {P : VerifierProgram Bool}
     {n : ℕ} {Q : Bool → Prop} (hP : Reads P n Q) {seed : KeccakState} {π : Proof}
     (h : runProofWithHash H F P seed π = true) : π.stream.length ≤ n := by
   unfold runProofWithHash at h
@@ -463,14 +464,6 @@ theorem reads_tableTerms (constraintPowers formPowers point : List E) :
     · simp only [List.map_cons, List.sum_cons]; omega
     · simp only [List.map_cons, List.sum_cons]; omega
 
-private theorem foldl_max_le (M : ℕ) : ∀ (l : List ℕ) (acc : ℕ), acc ≤ M → (∀ x ∈ l, x ≤ M) →
-    l.foldl max acc ≤ M
-  | [], _, h, _ => h
-  | x :: xs, acc, h, hl => by
-    simp only [List.foldl_cons]
-    exact foldl_max_le M xs _ (max_le h (hl x List.mem_cons_self))
-      fun y hy ↦ hl y (List.mem_cons_of_mem _ hy)
-
 /-- The widths of the first components of a zip are at most the widths of the list. -/
 
 theorem reads_tableSumcheck (heights : List ℕ) (busForms : List (List Form))
@@ -479,7 +472,7 @@ theorem reads_tableSumcheck (heights : List ℕ) (busForms : List (List Form))
     Reads
       (tableSumcheckClaims heights busForms constraintPowers formPowers equalityPoint target)
       (30 * roundReads 4 + tableWidthSum) fun cl ↦ ClaimsShort cl := by
-  have hmax := foldl_max_le 30 heights 0 (Nat.zero_le _) hh
+  have hmax := List.foldl_max_le 30 heights 0 (Nat.zero_le _) hh
   have hr4 : roundReads 4 = 4 := rfl
   refine Reads.seq (reads_sumcheck _ _ _) (fun r _ ↦ ?_) ?_
   · obtain ⟨challenges, claim⟩ := r
@@ -516,7 +509,7 @@ theorem reads_tablePhase {layout : Layout} (hl : LayoutBounds layout) (bus : Bus
     (by unfold tableReads; omega)
 
 /-- **The public-input phase**: one challenge; its claims are on the memory's columns. -/
-theorem reads_publicInputPhase (layout : Layout) (publicInput : Digest) :
+theorem reads_publicInputPhase (layout : Layout) (publicInput : Digest256) :
     Reads (publicInputPhase layout publicInput) 0 fun cl ↦ ClaimsShort
         cl := by
   rw [publicInputPhase_eq]
@@ -540,17 +533,17 @@ theorem reads_publicInputPhase (layout : Layout) (publicInput : Digest) :
   omega
 
 
-theorem reads_keccakPackRounds : ∀ (point : List E) (value scale : E),
-    Reads (keccakPackRounds point value scale) (point.length * roundReads 3)
-      fun r ↦ r.2.2.length = point.length
-  | [], _, _ => rfl
-  | r :: rs, value, scale => by
+theorem reads_keccakPackRounds : ∀ (point : List E) (value : E),
+    Reads (keccakPackRounds point value) (point.length * roundReads 3)
+      fun r ↦ r.2.length = point.length
+  | [], _ => rfl
+  | r :: rs, value => by
     refine Reads.seq (reads_sumcheckRoundPoly 3 _ _) (fun _ _ ↦
         Reads.seq
       Reads.sampleE (fun c _ ↦ Reads.seq (reads_keccakPackRounds
-          rs _ _)
+          rs _)
         (fun t ht ↦ ?_) ?_) ?_) ?_
-    · obtain ⟨v, s, p⟩ := t
+    · obtain ⟨v, p⟩ := t
       show (c :: p).length = (r :: rs).length
       simpa using ht
     all_goals simp only [List.length_cons, Nat.succ_mul, roundReads]; omega
@@ -559,14 +552,15 @@ theorem reads_keccakPackRounds : ∀ (point : List E) (value scale : E),
 theorem reads_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) :
     Reads (verifyKeccakLayer logSteps step claim)
       (keccakLayerReads claim.point.length) fun c ↦ c.point.length = claim.point.length := by
+  rw [verifyKeccakLayer_packed]
   have hr4 : roundReads 4 = 4 := rfl
   have hr3 : roundReads 3 = 3 := rfl
   refine Reads.seq (Reads.readN _) (fun _ _ ↦
       Reads.seq (Reads.require (n := 0) _) (fun _ _ ↦
     Reads.seq (Reads.grindP _) (fun _ _ ↦
       Reads.seq Reads.sampleE (fun _ _ ↦
-      Reads.seq (reads_keccakPackRounds _ _ _) (fun r hr ↦ ?_) ?_) ?_) ?_) ?_) ?_
-  · obtain ⟨value, scale, point⟩ := r
+      Reads.seq (reads_keccakPackRounds _ _) (fun r hr ↦ ?_) ?_) ?_) ?_) ?_) ?_
+  · obtain ⟨value, point⟩ := r
     refine Reads.seq (reads_sumcheck 4 _ _) (fun r _ ↦ ?_) ?_
     · obtain ⟨localPoint, value⟩ := r
       refine Reads.seq (Reads.readN 3) (fun _ _ ↦
@@ -733,9 +727,9 @@ theorem reads_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
           Reads.seq (reads_sumcheck 3 _ _) (fun r _ ↦ ?_) ?_) (Nat.zero_le _)) ?_
       · obtain ⟨tail, claim⟩ := r
         exact (Reads.require (n := 0) _).mono (Nat.zero_le _) fun _ _ ↦ trivial
-      all_goals (try simp only [hm, hP, hr3, List.length_replicate])
+      all_goals simp only [hm, hP, hr3, List.length_replicate]
       all_goals omega
-    all_goals (try simp only [hm, hP, hr3])
+    all_goals simp only [hm, hP, hr3]
     all_goals omega
   | level :: next :: rest, index, s, μ, hμ => by
     simp only [whirReads]
@@ -805,7 +799,7 @@ theorem ladder_reads (μ logInvRate : ℕ) (levels : List Whir.Level)
 nothing. -/
 theorem reads_verifyExecution (ev : List K → List E → E → VerifierProgram Unit)
     (hev : ∀ w p v, Reads (ev w p v) 0 fun _ ↦ True)
-    (bytecode : List K) (publicInput : Digest) :
+    (bytecode : List K) (publicInput : Digest256) :
     Reads (verifyExecutionClaims ev bytecode publicInput) childReads
       fun _ ↦ True := by
   unfold childReads
@@ -842,7 +836,7 @@ end Phases
 theorem childReads_le : childReads ≤ LeanVM.Guest.Coverage.childStreamCap := by decide
 
 /-- **A proof the deferring verifier accepts has a stream of at most `8192` scalars.** -/
-theorem stream_le_of_verifyDeferred {bytecode : List K} {iv publicInput : Digest}
+theorem stream_le_of_verifyDeferred {bytecode : List K} {iv publicInput : Digest256}
     {c : BytecodeClaim} {π : Proof} (h : verifyDeferred bytecode iv publicInput c π = true) :
     π.stream.length ≤ LeanVM.Guest.Coverage.childStreamCap := by
   have hP : Reads (deferringVerifierProgram c bytecode publicInput) childReads fun _ ↦ True := by

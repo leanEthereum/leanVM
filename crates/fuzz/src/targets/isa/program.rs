@@ -7,15 +7,15 @@
 //! most programs run and prove; a few are wrong on purpose (a conflict, an unwritten read, a wild pointer, a word
 //! outside `K` where a `JUMP` wants one) so the refusals are exercised too.
 
+use super::super::kernels::reference::mul_e_stable as mul_e_ref;
 use crate::targets::kernels::reference as r;
 use crate::{Finding, Source};
-use isa::{CompiledProgram, DerefMode, Op, OutCells, Program};
 use isa::STATE_CELLS;
-use verifier::layout::keccak_cell_lanes as cell_lanes;
-use primitives::field::{F64, F128};
-use super::super::kernels::reference::mul_e_stable as mul_e_ref;
 use isa::g_pow;
+use isa::{CompiledProgram, DerefMode, Op, OutCells, Program};
+use primitives::field::{F64, F128};
 use std::collections::{BTreeMap, HashMap};
+use verifier::layout::keccak_cell_lanes as cell_lanes;
 
 /// What a cell holds, as far as an instruction that reads it cares.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -28,11 +28,7 @@ pub enum Kind {
 }
 
 pub fn kind_of(v: F128) -> Kind {
-    if v.c1 == 0 {
-        Kind::K
-    } else {
-        Kind::Canon
-    }
+    if v.c1 == 0 { Kind::K } else { Kind::Canon }
 }
 
 /// Where a jump's target is resolved once the layout is known.
@@ -77,7 +73,10 @@ impl Frame {
     }
 
     fn set(&mut self, o: u32, k: F128) {
-        self.code.push(Op::Set { o, k: verifier::E::new(k.c0, k.c1) });
+        self.code.push(Op::Set {
+            o,
+            k: verifier::E::new(k.c0, k.c1),
+        });
         self.written.insert(o, k);
     }
 
@@ -292,7 +291,10 @@ impl Frame {
                 // A second, different value for a written cell.
                 if let Some((c, v)) = self.pick(src, None) {
                     let kv = v + F128::ONE;
-            self.code.push(Op::Set { o: c, k: verifier::E::new(kv.c0, kv.c1) });
+                    self.code.push(Op::Set {
+                        o: c,
+                        k: verifier::E::new(kv.c0, kv.c1),
+                    });
                 }
             }
             1 => {
@@ -473,7 +475,10 @@ impl Builder {
             Exit::HaltMain | Exit::HaltHere => {
                 let t = f.fresh(1);
                 f.fixups.push((f.code.len(), Label::Halt));
-                f.code.push(Op::Set { o: t, k: verifier::E::new(0, 0) });
+                f.code.push(Op::Set {
+                    o: t,
+                    k: verifier::E::new(0, 0),
+                });
                 let of = if exit == Exit::HaltMain {
                     0
                 } else {
@@ -556,7 +561,10 @@ impl Builder {
             if falls {
                 let o = self.main.fresh(1);
                 let k = Frame::value(src);
-                prog.push(Op::Set { o, k: verifier::E::new(k.c0, k.c1) });
+                prog.push(Op::Set {
+                    o,
+                    k: verifier::E::new(k.c0, k.c1),
+                });
                 self.main.written.insert(o, k);
             } else {
                 prog.push(garbage(src));
@@ -611,7 +619,10 @@ pub fn garbage(src: &mut Source) -> Op {
         },
         2 => Op::Set {
             o: o(src),
-            k: { let f = src.f128(); verifier::E::new(f.c0, f.c1) },
+            k: {
+                let f = src.f128();
+                verifier::E::new(f.c0, f.c1)
+            },
         },
         3 => Op::Deref {
             o1: o(src),
@@ -650,7 +661,13 @@ pub struct Built {
 
 impl Built {
     pub fn program(&self, main_frame: u32) -> Program {
-        Program::from(CompiledProgram { prog: self.prog.clone(), hints: HashMap::new(), main_frame: main_frame, fn_ranges: Vec::new(), src_lines: Vec::new() })
+        Program::from(CompiledProgram {
+            prog: self.prog.clone(),
+            hints: HashMap::new(),
+            main_frame: main_frame,
+            fn_ranges: Vec::new(),
+            src_lines: Vec::new(),
+        })
     }
 
     /// The final memory against the generator's values.

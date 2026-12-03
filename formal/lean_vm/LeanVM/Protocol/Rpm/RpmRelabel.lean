@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Protocol.Rpm.Game
-public import Common.Keccak
+import Common.Keccak
 public import LeanVM.Protocol.WithHash
 
 @[expose] public section
@@ -20,10 +20,10 @@ A uniformly random permutation of the lane states, read on bytes through `stateE
 uniformly random permutation of the byte states: the lazily sampled permutation on lanes
 (`Common.lazyRandomPermutation` at `KState`) is the one on bytes (at `Common.KState`) with its edges read
 on lanes (`lazyPerm_relabel`, `Common/Lanes.lean`). With Keccak-256 over the permutation on lanes being `common`'s sponge
-over it (`keccak256With_rpm`), the experiment `rpmExperiment` (`Statement/LeanVm.lean`) of a
-deterministic adversary (`detExperiment`, `Coins.lean`) is the real world `Common.realGame2` of the
-transfer game `game` (`detExperiment_evalDistEq`), and so is the
-completeness experiment (`rpmCompleteness_evalDistEq`).
+over it (`keccak256With_rpm`), the experiment `knowledgeSoundnessExperiment` (`Statement/LeanVm.lean`) of a
+deterministic adversary (`detExperiment`, `Game.lean`) is the real world `Common.realGame2` of the
+transfer game `game` (`detExperiment_evalDistEq`), and so is an
+honest computation such as the completeness experiment (`rpmHonest_evalDistEq`).
 -/
 
 namespace LeanVM.Rpm
@@ -55,7 +55,7 @@ theorem RR_hfEmbed_toRHF_F (x : KeccakState) :
 
 theorem RR_hfEmbed_toRHF_H (m : Bytes) :
     (RR ∘ₛ Common.hfEmbed ∘ₛ toRHF) (.inl m) =
-      Digest.ofRpm <$> Common.spongeWith Common.keccakPadding Common.KState.zero
+      Digest256.ofRpm <$> Common.spongeWith Common.keccakPadding Common.KState.zero
         (fun x ↦ Common.lazyRandomPermutation (.forward x)) m := by
   simp [toRHF, hq_eq, Common.hfEmbed, Common.toOne, Common.realImpl]
 

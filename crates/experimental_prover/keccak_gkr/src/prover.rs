@@ -7,17 +7,17 @@
 //! 3. one field element per half block and position, for the rounds that remain.
 //!
 //! From `s` on, everything stays in the power basis of `s` ([`crate::power`]) until the tables
-//! are down to one row.
+//! are down to one row, which takes a pass over them per two rounds ([`Round::pass`]).
 
 use primitives::field::{F128, F128Unreduced};
 use primitives::hash::positions::row_positions;
-use primitives::multilinear::{eq_table, poly_eval};
+use primitives::multilinear::{eq_table, interp, poly_eval};
 use primitives::transcript::ProverState;
+use std::mem::MaybeUninit;
 use verifier::keccak::{BITS, LOCAL_BITS, along, linear_transpose};
 
-use crate::basis::{PolyEval, add_mul, carry};
+use crate::basis::{PolyEval, add_mul};
 use crate::kernels::{GROUP, MIXED, PACKS, SKIP, SkipBlock, TERNARY, embed, mixed_points, products, slot};
-use crate::open::fold;
 use crate::power::{Element, PowerField, get, set};
 use crate::protocol::{Claim, chi_weights, mu_at};
 use crate::witness::{Shape, Witness, transpose64, words};
@@ -31,15 +31,15 @@ fn ternary(b: usize) -> usize {
 /// Digits a weight splits into, and the values of one.
 const DIGIT_BITS: usize = 8;
 const DIGITS: usize = 128 / DIGIT_BITS;
+// `add_rows` sums a digit's buckets into its two nibbles.
+const _: () = assert!(DIGIT_BITS == 8);
 /// The bits of a block position's products, 48 to each pack.
 pub(crate) const PAYLOAD_BITS: usize = 48 * PACKS;
-/// The packs of a part of a block position, and the words of their products: with AVX-512 the
-/// whole position, three registers; with AVX2 half, three registers; elsewhere a quarter, a
-/// block's worth of which stays in cache.
-#[cfg(all(target_arch = "x86_64", target_feature = "avx512f"))]
+/// The packs of a part of a block position, and the words of their products: with AVX2 the whole
+/// position, three registers with AVX-512 and six without; elsewhere a quarter, a block's worth of
+/// which stays in cache.
+#[cfg(all(target_arch = "x86_64", target_feature = "avx2"))]
 const PART: usize = PACKS;
-#[cfg(all(target_arch = "x86_64", target_feature = "avx2", not(target_feature = "avx512f")))]
-const PART: usize = PACKS / 2;
 #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2")))]
 const PART: usize = 8;
 const PART_WORDS: usize = 48 * PART / 64;
@@ -93,7 +93,7 @@ impl Part {
             }
         }
         #[cfg(all(target_arch = "x86_64", target_feature = "avx2", not(target_feature = "avx512f")))]
-        // SAFETY: both parts are three registers, and AVX2 is enabled at compile time.
+        // SAFETY: both parts are six registers, and AVX2 is enabled at compile time.
         unsafe {
             use core::arch::x86_64::*;
             let (dst, src) = (self.0.as_mut_ptr(), other.0.as_ptr());
@@ -156,31 +156,42 @@ impl Groups {
 
     /// `sum over positions of weight[j] (x) payloads[j]` into `rows`: row `DIGIT_BITS * d + i`
     /// sums the payloads whose weight has that bit set. Each group is summed in registers, so
-    /// the payloads are only read.
-    fn add_rows(&self, payloads: &[Part; BITS], rows: &mut [Part; 128], sums: &mut [Part; 1 << DIGIT_BITS]) {
+    /// the payloads are only read, then added into the sums of its value's low nibble and of its
+    /// high one, the latter kept in registers; those make the rows of the digit's low bits and of
+    /// its high bits.
+    fn add_rows(&self, payloads: &[Part; BITS], rows: &mut [Part; 128]) {
         for (rows, (order, starts)) in rows
             .as_chunks_mut::<DIGIT_BITS>()
             .0
             .iter_mut()
             .zip(self.order.iter().zip(&self.starts))
         {
-            for (v, sum) in sums.iter_mut().enumerate() {
-                let mut acc = Part::ZERO;
-                for &p in &order[starts[v] as usize..starts[v + 1] as usize] {
-                    // SAFETY: `order` holds positions.
-                    acc.add(unsafe { payloads.get_unchecked(p as usize) });
+            let mut low = [Part::ZERO; 16];
+            let mut high: [Part; 16] = std::array::from_fn(|h| {
+                let mut nibble = Part::ZERO;
+                for (l, low) in low.iter_mut().enumerate() {
+                    let v = 16 * h + l;
+                    let mut acc = Part::ZERO;
+                    for &p in &order[starts[v] as usize..starts[v + 1] as usize] {
+                        // SAFETY: `order` holds positions.
+                        acc.add(unsafe { payloads.get_unchecked(p as usize) });
+                    }
+                    nibble.add(&acc);
+                    low.add(&acc);
                 }
-                *sum = acc;
-            }
-            // Bit `i` of the digit: the sums whose value has it, then fold it away.
-            for (i, row) in rows.iter_mut().enumerate().rev() {
-                let (low, high) = sums[..2 << i].split_at_mut(1 << i);
-                let mut acc = Part::ZERO;
-                for (low, high) in low.iter_mut().zip(&*high) {
-                    acc.add(high);
-                    low.add(high);
+                nibble
+            });
+            for (sums, rows) in [&mut low, &mut high].into_iter().zip(rows.as_chunks_mut::<4>().0) {
+                // Bit `i` of the nibble: the sums whose value has it, then fold it away.
+                for (i, row) in rows.iter_mut().enumerate().rev() {
+                    let (low, high) = sums[..2 << i].split_at_mut(1 << i);
+                    let mut acc = Part::ZERO;
+                    for (low, high) in low.iter_mut().zip(&*high) {
+                        acc.add(high);
+                        low.add(high);
+                    }
+                    *row = acc;
                 }
-                *row = acc;
             }
         }
     }
@@ -273,9 +284,8 @@ impl Layer<'_> {
                 a
             },
         );
-        (0..PACKS)
-            .map(|q| std::array::from_fn(|c| sums[48 * q + c].reduce()))
-            .collect()
+        let sums: Vec<F128> = sums.iter().map(|s| s.reduce()).collect();
+        crate::products_gfni::coefficients(&sums)
     }
 
     /// [`Self::pack_products`] by digit buckets: the block's positions grouped by each digit of
@@ -293,11 +303,10 @@ impl Layer<'_> {
                 (
                     vec![[Part::ZERO; BITS]; PACKS / PART],
                     vec![[Part::ZERO; 128]; PACKS / PART],
-                    Box::new([Part::ZERO; 1 << DIGIT_BITS]),
                 )
             },
             || vec![F128Unreduced::ZERO; PAYLOAD_BITS],
-            |(payloads, rows, digit_sums), sums, task| {
+            |(payloads, rows), sums, task| {
                 let (_, _, block) = self.block(task);
                 for r in 0..5 {
                     for z in 0..64 {
@@ -312,7 +321,7 @@ impl Layer<'_> {
                     }
                 }
                 for (payloads, rows) in payloads.iter().zip(rows.iter_mut()) {
-                    groups.add_rows(payloads, rows, digit_sums);
+                    groups.add_rows(payloads, rows);
                 }
                 // Row `r` holds bit `r` of each payload bit's weighted sum: transposed, they are
                 // field elements, which the block's weight multiplies.
@@ -349,8 +358,14 @@ impl Layer<'_> {
     /// A point at infinity in some variable keeps only the product `u[j + 1] * u[j + 2]`, summed
     /// here. A binary one is a pack, whose sum `binary` already holds. The packs of the padding
     /// block are all equal, so their extension vanishes there.
-    fn skip_sums(&self, claim: &Claim, field: &PowerField, s: F128, binary: &[F128; GROUP]) -> Vec<F128> {
-        let weights: Vec<Element> = claim.weights.iter().map(|&w| field.to_poly(w)).collect();
+    fn skip_sums(
+        &self,
+        claim: &Claim,
+        weights: &[Element],
+        field: &PowerField,
+        s: F128,
+        binary: &[F128; GROUP],
+    ) -> Vec<F128> {
         let groups: Vec<Element> = eq_table(&claim.point[SKIP..])
             .iter()
             .map(|&e| field.to_poly(e))
@@ -358,15 +373,15 @@ impl Layer<'_> {
         let (nb, written) = (self.witness.shape.n_blocks(), self.witness.written());
         let mixed = parallel::map_reduce_with_state(
             self.rounds.len() * written,
-            SkipBlock::new,
+            || SkipBlock::new(weights),
             || vec![[0u64; 5]; MIXED],
             |skip, total, task| {
                 let (segment, g) = (task / written, task % written);
                 let (row, block) = (g + nb * segment, self.witness.layer(self.rounds[segment], g));
-                skip.run(block, &weights);
+                skip.run(block);
                 for half in 0..2 {
                     for (i, total) in total.iter_mut().enumerate() {
-                        add_mul(total, &carry::<2, 3>(&skip.get(slot(half, i))), &groups[2 * row + half]);
+                        add_mul(total, &skip.get(slot(half, i)), &groups[2 * row + half]);
                     }
                 }
             },
@@ -392,267 +407,262 @@ impl Layer<'_> {
 
     /// The table the remaining rounds fold, a row per group: `T[j]`, the value at `s` of position
     /// `j`'s embeddings, folded over the group's packs at `challenges`. A block's two groups are
-    /// the first of those rounds' pairs, so its round values are summed while the rows are at hand.
-    /// The padding block's groups are one row, its segment's entry of `pads`.
+    /// the first of those rounds' pairs, so the pass that builds the rows sums over them ([`Round::pass`], which
+    /// `point` is for). The padding block's groups are one row, its segment's entry of `pads`.
     fn table(
         &self,
         round: &Round,
         challenges: &[F128],
-        eq: &[F128],
+        point: &[F128],
         layout: Rows,
-        table: &mut [u64],
+        table: &mut [MaybeUninit<u64>],
         pads: &mut [u64],
-    ) -> (F128, F128) {
+    ) -> ((F128, F128), Option<Quad>) {
         let field = round.field;
         let fold: Vec<Element> = eq_table(challenges).iter().map(|&e| field.to_poly(e)).collect();
         let fold: [[u64; GROUP]; 2] = std::array::from_fn(|k| std::array::from_fn(|q| fold[q][k]));
-        let weights = self.task_weights(eq);
-        #[cfg(all(
-            target_arch = "x86_64",
-            target_feature = "avx512f",
-            target_feature = "avx512bw",
-            target_feature = "gfni"
-        ))]
-        let row_maps = crate::table_gfni::RowMaps::new(field, &fold);
+        #[cfg(all(target_arch = "x86_64", target_feature = "avx2"))]
+        let row_maps = crate::table_maps::RowMaps::new(field, &fold);
         // Rows of segments that do not exist are zero, and so is their product.
-        table[self.rounds.len() * layout.live * ROW..layout.len() * ROW].fill(0);
+        table[self.rounds.len() * layout.live * ROW..layout.len() * ROW].fill(MaybeUninit::new(0));
         pads[self.rounds.len() * ROW..].fill(0);
-        let (ptr, pads) = (
-            parallel::SendPtr(table.as_mut_ptr()),
-            parallel::SendPtr(pads.as_mut_ptr()),
-        );
-        let sums = parallel::map_reduce_with_state(
-            self.n_tasks(),
-            || {
-                // The GFNI rows need no wide scratch.
-                let gfni = cfg!(all(
-                    target_arch = "x86_64",
-                    target_feature = "avx512f",
-                    target_feature = "avx512bw",
-                    target_feature = "gfni"
-                ));
-                (
-                    vec![0u64; 4 * ROW],
-                    vec![0u64; if gfni { 0 } else { 6 * BITS }],
-                    vec![0u64; 2 * ROW],
-                )
-            },
-            RoundSums::default,
-            |(scratch, wide, rows), sums, task| {
-                let (segment, g, block) = self.block(task);
-                // SAFETY: each task owns its rows: a written block's two, or its segment's padding row.
-                let out = unsafe {
-                    if 2 * g < layout.live {
-                        ptr.slice((layout.live * segment + 2 * g) * ROW, 2 * ROW)
-                    } else {
-                        pads.slice(segment * ROW, ROW)
-                    }
-                };
-                let rows = &mut rows[..out.len()];
-                let halves = rows.len() / ROW;
-                cfg_select! {
-                    all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "avx512bw", target_feature = "gfni") => {
-                        // Each group's value by affine byte maps (`table_gfni`).
-                        let _ = wide;
-                        row_maps.rows(block, rows, halves);
-                    }
-                    _ => {
-                        // Both groups' unreduced sums, three words each and laid out by word, then reduced.
-                        for j in 0..BITS {
-                            let sums = crate::kernels::fold_groups(&embed(words(block, j)), &fold);
-                            for (wide, sum) in wide.as_chunks_mut::<{ 3 * BITS }>().0[..halves].iter_mut().zip(&sums) {
-                                let sum: [u64; 3] = carry(sum);
-                                for (k, &word) in sum.iter().enumerate() {
-                                    wide[k * BITS + j] = word;
-                                }
+        // The byte-map rows need no wide scratch.
+        let maps = cfg!(all(target_arch = "x86_64", target_feature = "avx2"));
+        let scratch = || vec![0u64; if maps { 0 } else { 6 * BITS }];
+        // A block's rows: both groups', or the padding block's one.
+        let build = |wide: &mut Vec<u64>, block: &[u64], rows: &mut [u64]| {
+            let halves = rows.len() / ROW;
+            cfg_select! {
+                all(target_arch = "x86_64", target_feature = "avx2") => {
+                    // Each group's value by byte maps (`table_maps`).
+                    let _ = wide;
+                    row_maps.rows(block, rows, halves);
+                }
+                _ => {
+                    // Both groups' unreduced sums, three words each and laid out by word, then reduced.
+                    for j in 0..BITS {
+                        let sums = crate::kernels::fold_groups(&embed(words(block, j)), &fold);
+                        for (wide, sum) in wide.as_chunks_mut::<{ 3 * BITS }>().0[..halves].iter_mut().zip(&sums) {
+                            let sum: [u64; 3] = crate::basis::carry(sum);
+                            for (k, &word) in sum.iter().enumerate() {
+                                wide[k * BITS + j] = word;
                             }
                         }
-                        for (t, wide) in rows.as_chunks_mut::<ROW>().0.iter_mut().zip(wide.as_chunks::<{ 3 * BITS }>().0) {
-                            field.reduce_row(t, wide, BITS);
-                        }
+                    }
+                    for (t, wide) in rows.as_chunks_mut::<ROW>().0.iter_mut().zip(wide.as_chunks::<{ 3 * BITS }>().0) {
+                        field.reduce_row(t, wide, BITS);
                     }
                 }
-                round.add_pair(sums, scratch, &rows[..ROW], &rows[rows.len() - ROW..], weights[task]);
-                // Built in cache for the round values, then published: the next round reads them.
-                primitives::stream::Stream::new().copy(out, rows);
-            },
-            RoundSums::merge,
-        );
-        round.finish(&sums)
+            }
+        };
+        let written = self.witness.written();
+        if written < self.witness.shape.n_blocks() {
+            let mut wide = scratch();
+            for (pad, &r) in pads.as_chunks_mut::<ROW>().0.iter_mut().zip(&self.rounds) {
+                build(&mut wide, self.witness.layer(r, written), pad);
+            }
+        }
+        // The pass writes the segments that exist, two rows a block.
+        let layout = Rows {
+            segments: self.rounds.len(),
+            ..layout
+        };
+        round.pass(layout, table, pads, point, scratch, |wide, rows, segment, r| {
+            for (g, rows) in rows.as_chunks_mut::<{ 2 * ROW }>().0.iter_mut().enumerate() {
+                build(wide, self.witness.layer(self.rounds[segment], r / 2 + g), rows);
+            }
+        })
     }
 }
 
-/// The sums a round accumulates, unreduced: its values at `0` and at infinity.
+/// The sums a pass accumulates over quads of rows, unreduced ([`Round::add`]).
 #[derive(Clone, Copy, Default)]
-struct RoundSums([u64; 6], [u64; 6]);
+struct Sums([[u64; 6]; 8]);
 
-impl RoundSums {
+impl Sums {
     fn merge(mut self, other: Self) -> Self {
-        for i in 0..6 {
-            self.0[i] ^= other.0[i];
-            self.1[i] ^= other.1[i];
+        for (x, y) in self.0.as_flattened_mut().iter_mut().zip(other.0.as_flattened()) {
+            *x ^= y;
         }
         self
     }
 }
 
-/// What a round needs of the claim, by word as a table row is: the position weights, and each
-/// position's constant `kappa * weights[j + 2]`.
+/// The round after a pass's next one, summed over the quads of rows `R0..R3` its pairs fold from, before the next
+/// round's challenge is known: `F(R0)`, `F(R1)`, `Q(R0 + R1)`, `Q(R0 + R2)`, `Q(R1 + R3)` and
+/// `Q(R0 + R1 + R2 + R3)`, with `F` a row's value at `0` and `Q` the quadratic part of `F`, the value at infinity
+/// of a pair whose rows sum to its argument.
+struct Quad([F128; 6]);
+
+impl Quad {
+    /// The round's values at `0` and at infinity once the round before it binds `r`.
+    ///
+    /// Its pairs are `A = R0 + r (R0 + R1)` and `B = R2 + r (R2 + R3)`. `F` is quadratic, so
+    /// `F(X + r Y) = F(X) + r (F(X + Y) + F(X) + Q(Y)) + r^2 Q(Y)`, and likewise `Q` with `Q` for `F`: `F(A)` is
+    /// that at `X = R0`, `Y = R0 + R1`, and `Q(A + B)` at `X = R0 + R2`, `Y = R0 + R1 + R2 + R3`.
+    fn at(&self, r: F128) -> (F128, F128) {
+        let [f0, f1, q01, q02, q13, q0123] = self.0;
+        let r2 = r.square();
+        (
+            f0 + r * (f0 + f1 + q01) + r2 * q01,
+            q02 + r * (q02 + q13 + q0123) + r2 * q0123,
+        )
+    }
+}
+
+/// What a round needs of the claim, by word as a table row is: the position weights, as the split constants a row
+/// is multiplied by, and each position's constant `kappa * (weights[j] + weights[j + 2])`.
 struct Round<'a> {
     field: &'a PowerField,
     eval: PolyEval,
-    kappa: Element,
     weights: Vec<u64>,
     constant: Vec<u64>,
 }
 
 impl<'a> Round<'a> {
-    fn new(field: &'a PowerField, claim: &Claim, s: F128, kappa: F128) -> Self {
+    /// `polys` are the claim's weights in the power basis.
+    fn new(field: &'a PowerField, claim: &Claim, polys: &[Element], s: F128, kappa: F128) -> Self {
+        let w = &claim.weights;
         let (mut weights, mut constant) = (vec![0u64; ROW], vec![0u64; ROW]);
         for j in 0..BITS {
-            set(&mut weights, BITS, j, &field.to_poly(claim.weights[j]));
-            set(
-                &mut constant,
-                BITS,
-                j,
-                &field.to_poly(kappa * claim.weights[along(j, 2)]),
-            );
+            set(&mut weights, BITS, j, &polys[j]);
+            set(&mut constant, BITS, j, &field.to_poly(kappa * (w[j] + w[along(j, 2)])));
         }
         Self {
             field,
             eval: PolyEval::new(s, 48),
-            kappa: field.to_poly(kappa),
-            weights,
+            weights: field.split_row(&weights, BITS),
             constant,
         }
     }
 
-    /// `B[j] = weights[j] * (kappa + T[j + 1]) + kappa * weights[j + 2]` and `T[j + 2]`, for a
-    /// row `T`.
-    fn factors(&self, t: &[u64], b: &mut [u64], shifted: &mut [u64]) {
-        // `T[j + 1] + kappa`, then `T[j + 2]`: a lane is 64 positions, five lanes to a row.
-        for k in 0..2 {
-            let (src, next) = (&t[k * BITS..][..BITS], &mut shifted[k * BITS..][..BITS]);
-            for lane in 0..BITS / 64 {
-                let at = along(64 * lane, 1);
-                for z in 0..64 {
-                    next[64 * lane + z] = src[at + z] ^ self.kappa[k];
-                }
-            }
-        }
-        self.field.mul_row(b, &self.weights, shifted, &self.constant, BITS);
-        for k in 0..2 {
-            let (src, dst) = (&t[k * BITS..][..BITS], &mut shifted[k * BITS..][..BITS]);
-            for lane in 0..BITS / 64 {
-                dst[64 * lane..][..64].copy_from_slice(&src[along(64 * lane, 2)..][..64]);
-            }
-        }
-    }
-
-    /// Add one pair of rows to a round's sums: the values at `0` and at infinity of
-    /// `sum over positions of B[j] * T[j + 2]`, weighted by `eq`.
-    fn add_pair(&self, sums: &mut RoundSums, scratch: &mut [u64], low: &[u64], high: &[u64], eq: F128) {
-        let (b, shifted) = scratch.split_at_mut(2 * ROW);
-        for (half, t) in [low, high].into_iter().enumerate() {
-            self.factors(t, &mut b[half * ROW..][..ROW], &mut shifted[half * ROW..][..ROW]);
-        }
-        let (zero, infinity) = self
+    /// Add a quad of rows to a pass's sums, weighted by `eq`. With `F` a row's value at `0`,
+    /// `sum over positions of B[j] * T[j + 2]`, where
+    /// `B[j] = weights[j] * (kappa + T[j + 1]) + kappa * weights[j + 2]`, which is
+    /// `weights[j] * T[j + 1] + constant[j]`, and `Q` its quadratic part, the value at infinity of a pair whose
+    /// rows sum to its argument, they are [`PowerField::quad_sums`]'s: the values of the quad's two pairs, then
+    /// what the round after takes ([`Quad`]).
+    fn add(&self, sums: &mut Sums, rows: [&[u64]; 4], eq: F128) {
+        // A lane is 64 positions, five lanes to a row.
+        let shifted: [_; BITS / 64] = std::array::from_fn(|i| (along(64 * i, 1), along(64 * i, 2)));
+        let terms = self
             .field
-            .dot_pair([&b[..ROW], &b[ROW..]], [&shifted[..ROW], &shifted[ROW..]], BITS);
+            .quad_sums(&self.weights, &self.constant, rows, BITS, 64, &shifted);
         let weight = self.field.to_poly(eq);
-        add_mul(&mut sums.0, &zero, &weight);
-        add_mul(&mut sums.1, &infinity, &weight);
+        for (sum, term) in sums.0.iter_mut().zip(&terms) {
+            add_mul(sum, term, &weight);
+        }
     }
 
-    fn finish(&self, sums: &RoundSums) -> (F128, F128) {
-        (self.eval.eval(&sums.0), self.eval.eval(&sums.1))
+    /// One pass over the table: write the rows laid out as `to` into `dst`, `write(scratch, rows, segment, r)`
+    /// giving a segment's rows from `r` on, and sum over them, while they are in cache, the round that binds
+    /// their first variable, `point` the claim's coordinates after it.
+    ///
+    /// Where a segment holds quads of rows, a quad's weight is `eq` at the coordinates after the first, which
+    /// splits it between the quad's two pairs. Its sums then give the round after's values too ([`Quad`]), so the
+    /// next pass binds both variables and reads the rows once. Elsewhere a pair is summed as the quad of its rows
+    /// twice, and so is the last row, whose sums nothing reads.
+    fn pass<S: Send>(
+        &self,
+        to: Rows,
+        dst: &mut [MaybeUninit<u64>],
+        pads: &[u64],
+        point: &[F128],
+        scratch: impl Fn() -> S + Sync,
+        write: impl Fn(&mut S, &mut [u64], usize, usize) + Sync,
+    ) -> ((F128, F128), Option<Quad>) {
+        let group = to.m.min(4);
+        let eq = eq_table(if group == 4 { &point[1..] } else { point });
+        // A task per group of rows written, the last of a segment filled with its padding row.
+        let (tasks, groups) = (to.live.div_ceil(group), to.m / group);
+        let ptr = parallel::SendPtr(dst[..to.len() * ROW].as_mut_ptr());
+        let mut sums = parallel::map_reduce_with_state(
+            to.segments * tasks,
+            || (scratch(), vec![0u64; group * ROW]),
+            Sums::default,
+            |(scratch, rows), sums, task| {
+                let (segment, t) = (task / tasks, task % tasks);
+                let n = (to.live - group * t).min(group);
+                write(scratch, &mut rows[..n * ROW], segment, group * t);
+                let row = |k: usize| {
+                    if k % group < n {
+                        &rows[k % group * ROW..][..ROW]
+                    } else {
+                        &pads[segment * ROW..][..ROW]
+                    }
+                };
+                self.add(sums, std::array::from_fn(row), eq[groups * segment + t]);
+                // SAFETY: each task owns its rows of `dst`, among the `to.len()` it holds.
+                let out = unsafe { ptr.slice((to.live * segment + group * t) * ROW, n * ROW) };
+                // Built in cache for the round values, then published: the next round reads them.
+                // SAFETY: the region drops at the end of this statement, before anything else accesses what it copies.
+                unsafe { primitives::stream::Stream::new() }.copy(out, &rows[..n * ROW]);
+            },
+            Sums::merge,
+        );
+        // The groups of padding rows alone: each segment's padding row, once, at the sum of their weights.
+        if tasks < groups {
+            for (pad, eq) in pads.as_chunks::<ROW>().0.iter().zip(eq.chunks_exact(groups)) {
+                self.add(&mut sums, [pad; 4], eq[tasks..].iter().sum());
+            }
+        }
+        let [f0, q01, f2, q23, f1, q02, q13, q0123] = sums.0.map(|sum| self.eval.eval(&sum));
+        if group < 4 {
+            return ((f0, q01), None);
+        }
+        (
+            (interp(f0, f2, point[0]), interp(q01, q23, point[0])),
+            Some(Quad([f0, f1, q01, q02, q13, q0123])),
+        )
     }
 
-    /// Fold the rows of `src`, laid out as `from`, in pairs into `dst`, and sum the next round's
-    /// values over the pairs of what was just written, weighted by `eq`.
+    /// Bind one or two variables, at `challenges`, on the rows of `src`, laid out as `from`, into `dst`, and
+    /// sum over what was written ([`Self::pass`]). Rows are in the order their variables bind them, so a row
+    /// written is the two or four it folds from, weighted by `eq` of the challenges.
     fn fold(
         &self,
-        src: &[u64],
+        src: &[MaybeUninit<u64>],
         from: Rows,
-        dst: &mut [u64],
+        dst: &mut [MaybeUninit<u64>],
         pads: &[u64],
-        challenge: &Element,
-        eq: &[F128],
-    ) -> (F128, F128) {
-        let to = from.next();
-        let ptr = parallel::SendPtr(dst.as_mut_ptr());
-        let fold = |out: &mut [u64], segment: usize, r: usize| {
-            let (low, high) = if from.m == 1 {
-                (
-                    from.row(src, pads, 2 * segment, 0),
-                    from.row(src, pads, 2 * segment + 1, 0),
-                )
-            } else {
-                (
-                    from.row(src, pads, segment, 2 * r),
-                    from.row(src, pads, segment, 2 * r + 1),
-                )
-            };
-            self.field.fold_row(out, low, high, challenge, BITS);
-        };
-        if to.m == 1 {
-            // A row per segment, few enough to fold in place.
-            for (segment, out) in dst[..to.len() * ROW].as_chunks_mut::<ROW>().0.iter_mut().enumerate() {
-                fold(out, segment, 0);
-            }
-            let mut sums = RoundSums::default();
-            let mut scratch = vec![0u64; 4 * ROW];
-            for (pair, &eq) in dst[..to.len() * ROW].as_chunks::<{ 2 * ROW }>().0.iter().zip(eq) {
-                self.add_pair(&mut sums, &mut scratch, &pair[..ROW], &pair[ROW..], eq);
-            }
-            return self.finish(&sums);
-        }
-        // A task per pair of rows written, the second of a ragged one being the padding row.
-        let (pairs, half) = (to.live.div_ceil(2), to.m / 2);
-        let mut sums = parallel::map_reduce_with_state(
-            to.segments * pairs,
-            || (vec![0u64; 4 * ROW], vec![0u64; 2 * ROW]),
-            RoundSums::default,
-            |(scratch, rows), sums, task| {
-                let (segment, t) = (task / pairs, task % pairs);
-                let n = (to.live - 2 * t).min(2);
-                let rows = &mut rows[..n * ROW];
-                for (i, row) in rows.as_chunks_mut::<ROW>().0.iter_mut().enumerate() {
-                    fold(row, segment, 2 * t + i);
-                }
-                let high = if n == 2 {
-                    &rows[ROW..]
-                } else {
-                    &pads[segment * ROW..][..ROW]
+        challenges: &[F128],
+        point: &[F128],
+    ) -> ((F128, F128), Option<Quad>) {
+        let to = challenges.iter().fold(from, |layout, _| layout.next());
+        let eq: Vec<Element> = eq_table(challenges).iter().map(|&e| self.field.to_poly(e)).collect();
+        let write = |_: &mut (), rows: &mut [u64], segment: usize, r: usize| {
+            for (v, out) in (to.m * segment + r..).zip(rows.as_chunks_mut::<ROW>().0) {
+                let row = |b: usize| {
+                    let u = eq.len() * v + b;
+                    // SAFETY: `src` is the table the pass before laid out as `from`, and the rows `to` folds from
+                    // are among its segments.
+                    unsafe { from.row(src, pads, u / from.m, u % from.m) }
                 };
-                self.add_pair(sums, scratch, &rows[..ROW], high, eq[half * segment + t]);
-                // SAFETY: each task owns its rows of `dst`.
-                let out = unsafe { ptr.slice((to.live * segment + 2 * t) * ROW, n * ROW) };
-                // Built in cache for the round values, then published: the next round reads them.
-                primitives::stream::Stream::new().copy(out, rows);
-            },
-            RoundSums::merge,
-        );
-        self.add_padding(&mut sums, to, pads, eq);
-        self.finish(&sums)
+                let other = |b: usize| (row(b + 1), &eq[b + 1]);
+                match eq.len() {
+                    2 => self.field.fold_row(out, row(0), [other(0)], BITS),
+                    _ => self.field.fold_row(out, row(0), [other(0), other(1), other(2)], BITS),
+                }
+            }
+        };
+        self.pass(to, dst, pads, point, || (), write)
     }
 
-    /// Add the pairs of two padding rows of a table laid out as `layout`, weighted by `eq`: each
-    /// segment's padding row, once, at the sum of their weights.
-    fn add_padding(&self, sums: &mut RoundSums, layout: Rows, pads: &[u64], eq: &[F128]) {
-        let (first, half) = (layout.live.div_ceil(2), layout.m / 2);
-        if first == half {
-            return;
+    /// The round's value at `1` on `table`, laid out as `rows`: each pair's second row, weighted by `eq` at `point`.
+    fn value_at_one(&self, table: &[MaybeUninit<u64>], rows: Rows, pads: &[u64], point: &[F128]) -> F128 {
+        let mut sums = Sums::default();
+        for (k, &eq) in eq_table(point).iter().enumerate() {
+            // SAFETY: `table` was written by a pass laid out as `rows`, by the caller's contract.
+            let high = unsafe { rows.row(table, pads, k / (rows.m / 2), 2 * (k % (rows.m / 2)) + 1) };
+            self.add(&mut sums, [high; 4], eq);
         }
-        let mut scratch = vec![0u64; 4 * ROW];
-        for (pad, eq) in pads.as_chunks::<ROW>().0.iter().zip(eq.chunks_exact(half)) {
-            self.add_pair(sums, &mut scratch, pad, pad, eq[first..].iter().sum());
-        }
+        self.eval.eval(&sums.0[0])
     }
 }
 
 /// The rows of the table the tail folds: per segment, the first `live` of `m`, then, if there are
-/// fewer, the padding row every later one equals, kept apart. Once `m` is one, a row per segment.
+/// fewer, the padding row every later one equals, kept apart. Once a segment is down to one row, the segments'
+/// rows are those of one segment.
 #[derive(Clone, Copy)]
 struct Rows {
     m: usize,
@@ -668,12 +678,12 @@ impl Rows {
     /// The layout once the next variable is bound: the group, the block's, then the segment's.
     fn next(&self) -> Self {
         match self.m {
-            1 => Self {
-                segments: self.segments / 2,
-                ..*self
-            },
             // The fold writes every segment's row, a padding one included.
-            2 => Self { m: 1, live: 1, ..*self },
+            2 => Self {
+                m: self.segments,
+                live: self.segments,
+                segments: 1,
+            },
             m => Self {
                 m: m / 2,
                 live: self.live.div_ceil(2),
@@ -682,22 +692,29 @@ impl Rows {
         }
     }
 
-    fn row<'t>(&self, table: &'t [u64], pads: &'t [u64], segment: usize, r: usize) -> &'t [u64] {
+    /// Row `r` of `segment`.
+    ///
+    /// # Safety
+    ///
+    /// `segment` is one of the layout's, and `table` was written by a pass laid out as `self`.
+    unsafe fn row<'t>(&self, table: &'t [MaybeUninit<u64>], pads: &'t [u64], segment: usize, r: usize) -> &'t [u64] {
         if r < self.live {
-            &table[(self.live * segment + r) * ROW..][..ROW]
+            let row = &table[(self.live * segment + r) * ROW..][..ROW];
+            // SAFETY: such a pass writes the first `live` rows of every segment, by the caller's contract.
+            unsafe { row.assume_init_ref() }
         } else {
             &pads[segment * ROW..][..ROW]
         }
     }
 }
 
-/// A round of the sumcheck over bit positions, on small tables in the standard basis: the
-/// coefficients of `sum_j w (kappa t0 + (kappa + t1) t2)` in the variable being bound.
-fn local_round(w: &[F128], t: &[Vec<F128>; 3], kappa: F128) -> [F128; 4] {
+/// A round of the sumcheck over bit positions, on small tables in the standard basis, entry `j`
+/// holding `w, t0, t1, t2` there: the coefficients of `sum_j w (kappa t0 + (kappa + t1) t2)` in
+/// the variable being bound.
+fn local_round(tables: &[[F128; 4]], kappa: F128) -> [F128; 4] {
     let mut h = [F128::ZERO; 4];
-    for i in 0..w.len() / 2 {
-        let line = |v: &[F128]| (v[2 * i], v[2 * i] + v[2 * i + 1]);
-        let (w, t0, t1, t2) = (line(w), line(&t[0]), line(&t[1]), line(&t[2]));
+    for pair in tables.as_chunks::<2>().0 {
+        let [w, t0, t1, t2] = std::array::from_fn(|k| (pair[0][k], pair[0][k] + pair[1][k]));
         let u = (kappa + t1.0, t1.1);
         let a = [
             kappa * t0.0 + u.0 * t2.0,
@@ -715,7 +732,7 @@ fn local_round(w: &[F128], t: &[Vec<F128>; 3], kappa: F128) -> [F128; 4] {
 /// The table the rounds after the bit-level ones fold, and the half they fold it into: reused
 /// from layer to layer.
 pub struct Scratch {
-    table: Vec<u64>,
+    table: Vec<MaybeUninit<u64>>,
     /// Each segment's padding row.
     pads: Vec<u64>,
 }
@@ -723,8 +740,8 @@ pub struct Scratch {
 impl Scratch {
     pub fn new(shape: Shape) -> Self {
         let rows = 1usize << (shape.y_vars() - SKIP);
-        // SAFETY: every pass writes the rows it reads.
-        let table = unsafe { primitives::uninit_vec(rows * ROW + rows * ROW / 2) };
+        // Every pass writes the rows the next one reads.
+        let table = primitives::uninit_vec(rows * ROW + rows * ROW / 2);
         let pads = vec![0u64; ROW << shape.seg_log()];
         Self { table, pads }
     }
@@ -753,11 +770,13 @@ pub fn prove_layer(
         std::array::from_fn(|c| (0..PACKS).map(|q| pack_weights[q] * per_pack[q][c]).sum());
     ps.add_scalars(&product);
     // `s`: the product polynomial has degree PRODUCT_BITS - 1.
-    ps.grind(fiat_shamir::grinding_bits(PRODUCT_BITS as u128 - 1));
-    let s = ps.sample();
+    // Bad event, probability `2^-64`: `s` in `K` (which holds every proper subfield) has no power basis. A verifier
+    // accepts any passing nonce, so the prover grinds on.
+    let bits = fiat_shamir::grinding_bits(PRODUCT_BITS as u128 - 1);
+    let s = ps.grind_sample(bits, |s| s.to_limbs()[1] != 0);
     let kappa = mu_at(s).iter().sum();
     let mut value = poly_eval(&product, s);
-    let field = PowerField::new(s).expect("the challenge lies in no proper subfield");
+    let field = PowerField::new(s).expect("an `s` outside `K` has a power basis");
 
     // The packs of a group, from sums of bit-level products. A pack's own sum is its product
     // polynomial at `s`, over both groups of the block.
@@ -765,8 +784,9 @@ pub fn prove_layer(
         let half = claim.point[SKIP];
         (F128::ONE + half) * poly_eval(&per_pack[q], s) + half * poly_eval(&per_pack[GROUP + q], s)
     });
-    let mut sums = tracing::info_span!("Skip").in_scope(|| layer.skip_sums(claim, &field, s, &binary));
-    let mut scale = F128::ONE;
+    // The claim's weights in the power basis, which Skip and the later rounds share.
+    let polys: Vec<Element> = claim.weights.iter().map(|&w| field.to_poly(w)).collect();
+    let mut sums = tracing::info_span!("Skip").in_scope(|| layer.skip_sums(claim, &polys, &field, s, &binary));
     let mut point = Vec::with_capacity(claim.point.len());
     for i in 0..SKIP {
         let later = eq_table(&claim.point[i + 1..SKIP]);
@@ -776,8 +796,8 @@ pub fn prove_layer(
                 *h += eq * sums[d + 3 * ternary(b)];
             }
         }
-        let coeffs = [scale * h[0], scale * (h[0] + h[1] + h[2]), scale * h[2]];
-        let challenge = bind(ps, &coeffs, claim.point[i], &mut value, &mut scale, &mut point);
+        let coeffs = [h[0], h[0] + h[1] + h[2], h[2]];
+        let challenge = bind(ps, &coeffs, &mut value, &mut point);
         sums = sums
             .as_chunks::<3>()
             .0
@@ -786,9 +806,10 @@ pub fn prove_layer(
             .collect();
     }
 
-    // The groups, blocks and segments, on a table in the power basis. Each pass over it writes
-    // the rows of one round and sums that round's values over them.
-    let round = Round::new(&field, claim, s, kappa);
+    // The groups, blocks and segments, on a table in the power basis. Each pass over it writes the rows after the
+    // one or two variables bound since the last one, and sums the next round's values over them, or the next
+    // two rounds'.
+    let round = Round::new(&field, claim, &polys, s, kappa);
     let mut layout = Rows {
         m: 2 * shape.n_blocks(),
         live: 2 * witness.written(),
@@ -796,49 +817,64 @@ pub fn prove_layer(
     };
     let (mut src, mut dst) = scratch.table.split_at_mut(layout.m * layout.segments * ROW);
     let pads = &mut scratch.pads;
-    let mut values = tracing::info_span!("Tables").in_scope(|| {
-        let eq = eq_table(&claim.point[SKIP + 1..]);
-        layer.table(&round, &point, &eq, layout, src, pads)
-    });
+    let (mut values, mut quad) = tracing::info_span!("Tables")
+        .in_scope(|| layer.table(&round, &point, &claim.point[SKIP + 1..], layout, src, pads));
     let tail = tracing::info_span!("Tail").entered();
+    // The challenges bound since the table was last written.
+    let mut bound = Vec::with_capacity(2);
     for i in SKIP..claim.point.len() {
-        let coeffs = round_coefficients(scale, values.0, values.1, value, claim.point[i]);
-        let challenge = bind(ps, &coeffs, claim.point[i], &mut value, &mut scale, &mut point);
-        let later = eq_table(claim.point.get(i + 2..).unwrap_or(&[]));
-        values = round.fold(src, layout, dst, pads, &field.to_poly(challenge), &later);
-        layout = layout.next();
+        let mut coeffs = round_coefficients(values.0, values.1, value, claim.point[i]);
+        if claim.point[i].is_zero() {
+            // The claim is `h(0)` alone: `h(1)` is summed over the table, which such a round never shares with a pass.
+            if cfg!(test) {
+                assert_eq!(value, values.0, "the rounds keep the claim");
+            }
+            coeffs[1] = values.0 + values.1 + round.value_at_one(src, layout, pads, &claim.point[i + 1..]);
+        }
+        let challenge = bind(ps, &coeffs, &mut value, &mut point);
+        bound.push(challenge);
+        if let Some(quad) = quad.take().filter(|_| !claim.point[i + 1].is_zero()) {
+            // The next round's values are known: its variable is bound in the same pass.
+            values = quad.at(challenge);
+            continue;
+        }
+        let later = claim.point.get(i + 2..).unwrap_or(&[]);
+        (values, quad) = round.fold(src, layout, dst, pads, &bound, later);
+        layout = bound.drain(..).fold(layout, |layout, _| layout.next());
         (src, dst) = (dst, src);
     }
-    let table = &src[..ROW];
+    // SAFETY: the last pass, or the table itself, wrote at least its first row.
+    let table = unsafe { src[..ROW].assume_init_ref() };
+    if cfg!(test) {
+        let mut sums = Sums::default();
+        round.add(&mut sums, [table; 4], F128::ONE);
+        assert_eq!(value, round.eval.eval(&sums.0[0]), "the rounds keep the claim");
+    }
     drop(tail);
 
-    // The bit positions, in the standard basis.
-    let cube = 1usize << LOCAL_BITS;
-    let standard = |row: &[u64]| -> Vec<F128> {
-        let mut out: Vec<F128> = (0..BITS).map(|j| field.to_field(&get(row, BITS, j))).collect();
-        out.resize(cube, F128::ZERO);
-        out
-    };
-    let t0 = standard(table);
-    let shift = |k: usize| -> Vec<F128> {
-        (0..cube)
-            .map(|j| if j < BITS { t0[along(j, k)] } else { F128::ZERO })
-            .collect()
-    };
-    let (t1, t2) = (shift(1), shift(2));
-    let mut t = [t0, t1, t2];
-    let mut w = claim.weights.clone();
-    w.resize(cube, F128::ZERO);
+    // The bit positions, in the standard basis. The cube's entries past the positions are zero,
+    // so the tables hold only the positions, and a zero where a round's last pair needs one.
+    let t0: Vec<F128> = (0..BITS).map(|j| field.to_field(&get(table, BITS, j))).collect();
+    let mut tables: Vec<[F128; 4]> = (0..BITS)
+        .map(|j| [claim.weights[j], t0[j], t0[along(j, 1)], t0[along(j, 2)]])
+        .collect();
     let mut local = Vec::with_capacity(LOCAL_BITS);
     for _ in 0..LOCAL_BITS {
-        let coeffs = local_round(&w, &t, kappa).map(|c| scale * c);
+        if tables.len() % 2 == 1 {
+            tables.push([F128::ZERO; 4]);
+        }
+        let coeffs = local_round(&tables, kappa);
         ps.add_round_poly(&coeffs, false);
         let challenge = ps.sample();
         local.push(challenge);
-        w = fold(&w, 1, challenge);
-        t = t.map(|v| fold(&v, 1, challenge));
+        tables = tables
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|[lo, hi]| std::array::from_fn(|k| interp(lo[k], hi[k], challenge)))
+            .collect();
     }
-    let t = [t[0][0], t[1][0], t[2][0]];
+    let t = [1, 2, 3].map(|k| tables[0][k]);
     ps.add_scalars(&t);
     // `beta`: the next claim is quadratic in it.
     ps.grind(fiat_shamir::grinding_bits(2));
@@ -851,32 +887,52 @@ pub fn prove_layer(
     }
 }
 
-/// Send a round of the sumcheck over the packs and segments and bind its variable, whose point
-/// in the claim is `at`: the claim's `eq` factor on it moves into `scale`.
-fn bind(
-    ps: &mut ProverState,
-    coeffs: &[F128; 3],
-    at: F128,
-    value: &mut F128,
-    scale: &mut F128,
-    point: &mut Vec<F128>,
-) -> F128 {
+/// Send a normalized round of the sumcheck over the packs and segments and bind its variable.
+fn bind(ps: &mut ProverState, coeffs: &[F128; 3], value: &mut F128, point: &mut Vec<F128>) -> F128 {
     ps.add_round_poly(coeffs, true);
     let challenge = ps.sample();
-    let eq = F128::ONE + at + challenge;
-    *value = eq * poly_eval(coeffs, challenge);
-    *scale *= eq;
+    *value = poly_eval(coeffs, challenge);
     point.push(challenge);
     challenge
 }
 
-/// The coefficients of a round polynomial `h`, scaled, from its values at `0` and infinity:
+/// The coefficients of a round polynomial `h` from its values at `0` and infinity:
 /// `(1 + r) h(0) + r h(1) = value` gives the value at one.
-fn round_coefficients(scale: F128, zero: F128, infinity: F128, value: F128, r: F128) -> [F128; 3] {
-    let (c0, c2) = (scale * zero, scale * infinity);
+fn round_coefficients(zero: F128, infinity: F128, value: F128, r: F128) -> [F128; 3] {
+    let (c0, c2) = (zero, infinity);
     // value = c0 + r (c1 + c2).
     let c1 = (value + c0) * r.inv() + c2;
     [c0, c1, c2]
+}
+
+#[cfg(test)]
+mod tests {
+    use primitives::test_rng::Rng;
+
+    use super::*;
+
+    /// The digit buckets' rows against summing the payloads bit by bit, on random weights and the
+    /// nibble edges.
+    #[test]
+    fn rows_are_the_weighted_sums() {
+        let mut rng = Rng::new(0xB0C);
+        let mut weights: Vec<F128> = (0..BITS).map(|_| rng.ext()).collect();
+        weights[0] = F128::new(u64::MAX, u64::MAX);
+        weights[1] = F128::ZERO;
+        weights[2] = F128::new(0x0F0F_0F0F_0F0F_0F0F, 0xF0F0_F0F0_F0F0_F0F0);
+        let payloads: [Part; BITS] = std::array::from_fn(|_| Part(std::array::from_fn(|_| rng.next_u64())));
+        let mut rows = [Part(std::array::from_fn(|_| rng.next_u64())); 128];
+        Groups::new(&weights).add_rows(&payloads, &mut rows);
+        for (r, row) in rows.iter().enumerate() {
+            let mut want = Part::ZERO;
+            for (weight, payload) in weights.iter().zip(&payloads) {
+                if weight.to_limbs()[r / 64] >> (r % 64) & 1 == 1 {
+                    want.add(payload);
+                }
+            }
+            assert_eq!(row.0, want.0, "row {r}");
+        }
+    }
 }
 
 #[cfg(all(test, target_arch = "x86_64", target_feature = "avx2", target_feature = "gfni"))]
@@ -898,7 +954,7 @@ mod gfni_tests {
             let inputs: Vec<[u64; STATE_LANES]> = (0..n).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();
             let shape = Shape::new(n, depth);
             let mut committed = vec![primitives::field::F64(0); 1 << shape.stack_log()];
-            let witness = Witness::generate(shape, &inputs, &mut committed);
+            let witness = Witness::generate_over(shape, &inputs, &mut committed);
             assert!(witness.written() < shape.n_blocks(), "a padding block");
             for (step, mode) in [(0, "dense"), (depth - 1, "sparse"), (depth / 2, "lanes"), (1, "zero")] {
                 let layer = Layer {

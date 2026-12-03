@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.KeccakGkr.LayerT
 public import LeanVM.Guest.B1.KeccakGkr.KFormMath
+import LeanVM.ToMathlib.Finset
 
 /-!
 # `keccak_form`
@@ -87,7 +88,9 @@ theorem formEnts_isSome {lp : V} {sh f : ℕ → ℕ} {x : ℕ} :
       (formEnts lp sh f x ys b st).2.2.facc.isSome = true
   | [], _, _, h => absurd rfl h
   | [y], b, st, _ => by simp [formEnts, formEnt]
-  | y :: y' :: ys, b, st, _ => formEnts_isSome (y' :: ys) _ _ (by simp)
+  | y :: y' :: ys, b, st, _ =>
+    formEnts_isSome (y' :: ys) (formEnt lp sh f (x + 5 * y) b st).2.1
+      (formEnt lp sh f (x + 5 * y) b st).2.2 (List.cons_ne_nil _ _)
 
 /-- **A column's lanes.** -/
 theorem formEnts_holds {lp : V} {sh f : ℕ → ℕ} {x : ℕ} {lanes : List E}
@@ -198,7 +201,7 @@ theorem formCols_isSome {lp : V} {sh f : ℕ → ℕ} :
     exact formCols_isSome (x' :: xs) _ _ (by simp)
 
 theorem sum_xy (G : ℕ → E) : ∑ x ∈ range 5, ∑ y ∈ range 5, G (x + 5 * y) = ∑ l ∈ range 25, G l := by
-  rw [show (25 : ℕ) = 5 * 5 from rfl, sum_range_mul, Finset.sum_comm]
+  rw [show (25 : ℕ) = 5 * 5 from rfl, Finset.sum_range_mul, Finset.sum_comm]
   refine Finset.sum_congr rfl fun x _ ↦ Finset.sum_congr rfl fun y _ ↦ ?_
   rw [add_comm]
 

@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CRunBack
-public import LeanVM.Guest.B1.VerifySub.NZRun
+public import LeanVM.Guest.B1.VerifySub.RunId
 
 /-!
 # The caps agree, level by level
@@ -72,7 +72,7 @@ def qstT : VerifierProgram α → TSt → List (ℕ × List (ℕ × Opening))
 /-- The deployed grind's steps from a carried sponge. -/
 theorem qs_grind_carried (bits : ℕ) (k : VerifierProgram α) {s : Fs} {sp : Sponge}
     (hs : s.Carries sp) (n : E) (rest : List E) (os : List (List Opening))
-    (roots : List (Digest × ℕ × ℕ)) :
+    (roots : List (Digest256 × ℕ × ℕ)) :
     Guest.Limits.queryStepsOf (.grind bits k) ⟨sp, n :: rest, os, roots⟩ =
       if powOk bits (Keccak.lane (s.nonceState n) 2) = true then
         Guest.Limits.queryStepsOf k
@@ -416,7 +416,7 @@ theorem rq_sampleChallengesG {f : List E → VerifierProgram α} (m : ℕ) {st :
 
 /-- **At each level of the honest run, the openings agree** at the level's positions, at its
 root's height. -/
-def LvsAgree (logN : ℕ) : ℕ → List Whir.Level → WhirState → List E → List (Digest × ℕ × ℕ) →
+def LvsAgree (logN : ℕ) : ℕ → List Whir.Level → WhirState → List E → List (Digest256 × ℕ × ℕ) →
     List LvD → Prop
   | index, [level], s, cap, R, [LvD.fin rw W] =>
     ∀ root height width, R[index]? = some (root, height, width) →
@@ -436,7 +436,7 @@ def LvsAgree (logN : ℕ) : ℕ → List Whir.Level → WhirState → List E →
 
 /-- The fold rounds of a level of the honest run, carried. -/
 theorem rounds_plain {n : ℕ} {s : WhirState} {cap rw rest : List E} {os : List (List Opening)}
-    {R : List (Digest × ℕ × ℕ)} {p : WhirState × List FoldRound} {st1 : TSt}
+    {R : List (Digest256 × ℕ × ℕ)} {p : WhirState × List FoldRound} {st1 : TSt}
     (hc : ∃ sp, (⟨cap, []⟩ : Fs).Carries sp) (hrl : rw.length = 5 * n) (hok : RoundsOk n cap rw)
     (h : runT (foldRounds n s) ⟨⟨cap, []⟩, none, rw ++ rest, os, R⟩ = some (p, st1)) :
     p = roundsSpec n s cap rw ∧ st1 = ⟨⟨roundsCap n cap rw, []⟩, none, rest, os, R⟩ := by
@@ -447,135 +447,145 @@ theorem rounds_plain {n : ℕ} {s : WhirState} {cap rw rest : List E} {os : List
 /-- **The honest run's levels, their openings agreeing**, from a run whose steps all agree. -/
 theorem lvsAgree_of_run (logN lane : ℕ) :
     ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState) (cap : List E)
-      (R : List (Digest × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
+      (R : List (Digest256 × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
       (ds : List LvD) (r : WhirEnd × TSt), (∃ sp, (⟨cap, []⟩ : Fs).Carries sp) →
       (∀ l ∈ levels, LvOk logN l) → LvsRunD logN lane index levels s cap R xs os w ds →
       runT (whirLevelsOpen logN lane index levels s) ⟨⟨cap, []⟩, none, xs, os, R⟩ = some r →
       AllQ (whirLevelsOpen logN lane index levels s) ⟨⟨cap, []⟩, none, xs, os, R⟩ →
-      LvsAgree logN index levels s cap R ds
-  | [level], index, s, cap, R, xs, os, w, [LvD.fin rw W], r, hc, hlv, hD, h, hq => by
-    have hl := hlv level (by simp)
-    obtain ⟨hrl, hrok, hxs, hos, hfin, -⟩ := hD
-    rw [whirLevelsOpen] at h hq
-    obtain ⟨p, st1, h1, h2⟩ := rT_bind_some h
-    have hq2 := allQ_bind h1 hq
-    rw [hxs] at h1
-    obtain ⟨rfl, rfl⟩ := rounds_plain hc hrl hrok h1
-    set mu := logN - (rsSt level s cap rw).alphas.length with hmu
-    set d := mu + level.logInvRate with hd
-    obtain ⟨fold, xs1, hfl, hs1, h, hq⟩ := rq_readScalars (2 ^ mu + level.fold) _ _ rfl h2 hq2
-    obtain ⟨nn, xs2, hs2, -, h, hq⟩ := rq_grindPoW (by decide) h hq
-    obtain ⟨qs', st2, hq1, h⟩ := rT_bind_some h
-    have hq := allQ_bind hq1 hq
-    simp only at hs1 hs2
-    have hw : W.fold ++ ([W.nn] ++ tailWords W.pairs) = fold ++ nn :: xs2 := by
-      rw [← List.append_assoc]; exact hs1.trans (by rw [hs2])
-    obtain ⟨e1, e2⟩ := List.append_inj hw (by rw [hfl, hfin.flen])
-    simp only [List.singleton_append, List.cons.injEq] at e2
-    obtain ⟨e2, -⟩ := e2
-    subst e1 e2
-    have hcq : ∃ sp, Fs.CarriesGround (capOf (W.qS (rsF level cap rw)))
-        (challengeOf (W.qS (rsF level cap rw))) sp :=
-      ⟨⟨W.qS (rsF level cap rw), [], some (challengeOf (W.qS (rsF level cap rw)))⟩, rfl, rfl, rfl⟩
-    have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hl.hP hl.2.2
-      (capOf (W.qS (rsF level cap rw))) (challengeOf (W.qS (rsF level cap rw)))) hcq xs2 os R
-    have e := hq1.symm.trans hfq
-    simp only [Option.some.injEq, Prod.mk.injEq] at e
-    obtain ⟨rfl, rfl⟩ := e
-    obtain ⟨root', height', width', phase, orest, rows, hR', hos', -, -, hag, -⟩ := rq_queryB h hq
-    intro root height width hR
-    simp only at hR' hos'
-    rw [hR] at hR'
-    simp only [Option.some.injEq, Prod.mk.injEq] at hR'
-    obtain ⟨-, rfl, -⟩ := hR'
-    rw [hos] at hos'
-    simp only [List.cons.injEq] at hos'
-    obtain ⟨rfl, -⟩ := hos'
-    exact hag
-  | level :: next :: rest, index, s, cap, R, xs, os, w, LvD.next rw W :: ds, r, hc, hlv, hD, h, hq => by
-    have hl := hlv level (by simp)
-    obtain ⟨xs', os', hrl, hrok, hxs, hos, hnext, hD'⟩ := hD
-    rw [whirLevelsOpen] at h hq
-    obtain ⟨p, st1, h1, h2⟩ := rT_bind_some h
-    have hq2 := allQ_bind h1 hq
-    rw [hxs, List.append_assoc] at h1
-    obtain ⟨rfl, rfl⟩ := rounds_plain hc hrl hrok h1
-    set mu := logN - (rsSt level s cap rw).alphas.length with hmu
-    set d := mu + level.logInvRate with hd
-    obtain ⟨x0, x1, xs1, hs1, -, h, hq⟩ := rq_commitB h2 hq2
-    obtain ⟨high, xs2, hhl, hs2, h, hq⟩ := rq_readScalars level.fold _ _ rfl h hq
-    obtain ⟨n1, xs3, hs3, -, h, hq⟩ := rq_grindPoW (by decide) h hq
-    obtain ⟨m, hm⟩ : ∃ m, mu = m + 1 := ⟨mu - 1, by have := hnext.mu1; omega⟩
-    rw [← hmu, hm] at h hq
-    obtain ⟨h, hq⟩ := rq_sampleChallengesG m rfl h hq
-    rw [← hm] at h hq
-    obtain ⟨y0, xs4, hs4, -, h, hq⟩ := rq_readE h hq
-    obtain ⟨nn, xs5, hs5, -, h, hq⟩ := rq_grindPoW (by decide) h hq
-    obtain ⟨qs', st2, hq1, h⟩ := rT_bind_some h
-    have hq := allQ_bind hq1 hq
-    simp only at hs1 hs2 hs3 hs4 hs5
-    have hw := hs1
-    rw [hs2, hs3, hs4, hs5] at hw
-    simp only [NextW.words, List.cons_append, List.append_assoc, List.cons.injEq,
-      List.nil_append] at hw
-    obtain ⟨rfl, rfl, hw⟩ := hw
-    obtain ⟨e1, e2⟩ := List.append_inj hw (by rw [hhl, hnext.hlen])
-    subst e1
-    simp only [List.cons.injEq] at e2
-    obtain ⟨rfl, rfl, rfl, e3⟩ := e2
-    subst e3
-    have hPt := oodPt_eq (rsF level cap rw) (W.x0 :: W.x1 :: W.high) W.n1 mu
-    rw [hm, Nat.add_sub_cancel] at hPt
-    have eS2 : (((⟨capOf (((((rsF level cap rw).absorb W.x0 dsObserve).absorb W.x1
-        dsObserve).absorbAll W.high dsObserve).nonceState W.n1), []⟩ : Fs).squeezeN m).2.absorb W.y0
-        dsObserve).nonceState W.nn = W.qS (rsF level cap rw) mu := by
-      show _ = ((oodPt (rsF level cap rw) (W.x0 :: W.x1 :: W.high) W.n1 mu).2.absorbAll [W.y0]
-        dsObserve).nonceState W.nn
-      rw [hm, hPt]
-      rfl
-    rw [eS2] at hq1
-    have hcq : ∃ sp, Fs.CarriesGround (capOf (W.qS (rsF level cap rw) mu))
-        (challengeOf (W.qS (rsF level cap rw) mu)) sp :=
-      ⟨⟨W.qS (rsF level cap rw) mu, [], some (challengeOf (W.qS (rsF level cap rw) mu))⟩, rfl, rfl, rfl⟩
-    have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hl.hP hl.2.2
-      (capOf (W.qS (rsF level cap rw) mu)) (challengeOf (W.qS (rsF level cap rw) mu))) hcq
-      xs' os (R ++ [(digestFromHalves (W.x0, W.x1), levelShape mu next (2 * 2 ^ next.fold))])
-    have e := hq1.symm.trans hfq
-    simp only [Option.some.injEq, Prod.mk.injEq] at e
-    obtain ⟨rfl, rfl⟩ := e
-    obtain ⟨h, hq⟩ := rq_sampleE_none h hq rfl
-    obtain ⟨root', height', width', phase, orest, rows, hR', hos', hop, h, hag, hq⟩ := rq_queryB h hq
-    simp only at hos' hR'
-    rw [hos] at hos'
-    simp only [List.cons.injEq] at hos'
-    obtain ⟨rfl, rfl⟩ := hos'
-    obtain ⟨-, -, -, rfl⟩ := phase_of_some hop
-    have hood : challengeOf (((((rsF level cap rw).absorb W.x0 dsObserve).absorb W.x1
-        dsObserve).absorbAll W.high dsObserve).nonceState W.n1) ::
-        ((⟨capOf (((((rsF level cap rw).absorb W.x0 dsObserve).absorb W.x1
-        dsObserve).absorbAll W.high dsObserve).nonceState W.n1), []⟩ : Fs).squeezeN m).1 =
-          W.ood (rsF level cap rw) mu := by
-      show _ = (oodPt (rsF level cap rw) (W.x0 :: W.x1 :: W.high) W.n1 mu).1
-      rw [hm, hPt]
-      rfl
-    rw [hood] at h hq
-    refine ⟨fun root height width hR ↦ ?_, lvsAgree_of_run logN lane (next :: rest) (index + 1) _ _ _
-      xs' os' w ds r (carries_capOf _) (fun l hl' ↦ hlv l (List.mem_cons_of_mem _ hl')) hD' h hq⟩
-    rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hR).1, hR] at hR'
-    simp only [Option.some.injEq, Prod.mk.injEq] at hR'
-    obtain ⟨-, rfl, -⟩ := hR'
-    exact hag
-  | [], _, _, _, _, _, _, _, _, _, _, _, hD, _, _ => by simp [LvsRunD] at hD
-  | [_], _, _, _, _, _, _, _, [], _, _, _, hD, _, _ => by simp [LvsRunD] at hD
-  | [_], _, _, _, _, _, _, _, LvD.next _ _ :: _, _, _, _, hD, _, _ => by simp [LvsRunD] at hD
-  | [_], _, _, _, _, _, _, _, LvD.fin _ _ :: _ :: _, _, _, _, hD, _, _ => by simp [LvsRunD] at hD
-  | _ :: _ :: _, _, _, _, _, _, _, _, [], _, _, _, hD, _, _ => by simp [LvsRunD] at hD
-  | _ :: _ :: _, _, _, _, _, _, _, _, LvD.fin _ _ :: _, _, _, _, hD, _, _ => by simp [LvsRunD] at hD
+      LvsAgree logN index levels s cap R ds := by
+  intro levels
+  induction levels with
+  | nil => intro _ _ _ _ _ _ _ _ _ _ _ hD; simp [LvsRunD] at hD
+  | cons level rest ih =>
+    intro index s cap R xs os w ds r hc hlv hD h hq
+    obtain _ | ⟨d, ds⟩ := ds
+    · simp [LvsRunD] at hD
+    cases rest with
+    | nil =>
+      obtain ⟨rw, W⟩ | ⟨rw, W⟩ := d
+      · simp [LvsRunD] at hD
+      obtain _ | ⟨_, _⟩ := ds
+      swap
+      · simp [LvsRunD] at hD
+      have hl := hlv level (by simp)
+      obtain ⟨hrl, hrok, hxs, hos, hfin, -⟩ := hD
+      rw [whirLevelsOpen] at h hq
+      obtain ⟨p, st1, h1, h2⟩ := rT_bind_some h
+      have hq2 := allQ_bind h1 hq
+      rw [hxs] at h1
+      obtain ⟨rfl, rfl⟩ := rounds_plain hc hrl hrok h1
+      set mu := logN - (rsSt level s cap rw).alphas.length with hmu
+      set d := mu + level.logInvRate with hd
+      obtain ⟨fold, xs1, hfl, hs1, h, hq⟩ := rq_readScalars (2 ^ mu + level.fold) _ _ rfl h2 hq2
+      obtain ⟨nn, xs2, hs2, -, h, hq⟩ := rq_grindPoW (by decide) h hq
+      obtain ⟨qs', st2, hq1, h⟩ := rT_bind_some h
+      have hq := allQ_bind hq1 hq
+      simp only at hs1 hs2
+      have hw : W.fold ++ ([W.nn] ++ tailWords W.pairs) = fold ++ nn :: xs2 := by
+        rw [← List.append_assoc]; exact hs1.trans (by rw [hs2])
+      obtain ⟨e1, e2⟩ := List.append_inj hw (by rw [hfl, hfin.flen])
+      simp only [List.singleton_append, List.cons.injEq] at e2
+      obtain ⟨e2, -⟩ := e2
+      subst e1 e2
+      have hcq : ∃ sp, Fs.CarriesGround (capOf (W.qS (rsF level cap rw)))
+          (challengeOf (W.qS (rsF level cap rw))) sp :=
+        ⟨⟨W.qS (rsF level cap rw), [], some (challengeOf (W.qS (rsF level cap rw)))⟩, rfl, rfl, rfl⟩
+      have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hl.hP hl.2.2
+        (capOf (W.qS (rsF level cap rw))) (challengeOf (W.qS (rsF level cap rw)))) hcq xs2 os R
+      have e := hq1.symm.trans hfq
+      simp only [Option.some.injEq, Prod.mk.injEq] at e
+      obtain ⟨rfl, rfl⟩ := e
+      obtain ⟨root', height', width', phase, orest, rows, hR', hos', -, -, hag, -⟩ := rq_queryB h hq
+      intro root height width hR
+      simp only at hR' hos'
+      rw [hR] at hR'
+      simp only [Option.some.injEq, Prod.mk.injEq] at hR'
+      obtain ⟨-, rfl, -⟩ := hR'
+      rw [hos] at hos'
+      simp only [List.cons.injEq] at hos'
+      obtain ⟨rfl, -⟩ := hos'
+      exact hag
+    | cons next rest =>
+      obtain ⟨rw, W⟩ | ⟨rw, W⟩ := d
+      swap
+      · simp [LvsRunD] at hD
+      have hl := hlv level (by simp)
+      obtain ⟨xs', os', hrl, hrok, hxs, hos, hnext, hD'⟩ := hD
+      rw [whirLevelsOpen] at h hq
+      obtain ⟨p, st1, h1, h2⟩ := rT_bind_some h
+      have hq2 := allQ_bind h1 hq
+      rw [hxs, List.append_assoc] at h1
+      obtain ⟨rfl, rfl⟩ := rounds_plain hc hrl hrok h1
+      set mu := logN - (rsSt level s cap rw).alphas.length with hmu
+      set d := mu + level.logInvRate with hd
+      obtain ⟨x0, x1, xs1, hs1, -, h, hq⟩ := rq_commitB h2 hq2
+      obtain ⟨high, xs2, hhl, hs2, h, hq⟩ := rq_readScalars level.fold _ _ rfl h hq
+      obtain ⟨n1, xs3, hs3, -, h, hq⟩ := rq_grindPoW (by decide) h hq
+      obtain ⟨m, hm⟩ : ∃ m, mu = m + 1 := ⟨mu - 1, by have := hnext.mu1; omega⟩
+      rw [← hmu, hm] at h hq
+      obtain ⟨h, hq⟩ := rq_sampleChallengesG m rfl h hq
+      rw [← hm] at h hq
+      obtain ⟨y0, xs4, hs4, -, h, hq⟩ := rq_readE h hq
+      obtain ⟨nn, xs5, hs5, -, h, hq⟩ := rq_grindPoW (by decide) h hq
+      obtain ⟨qs', st2, hq1, h⟩ := rT_bind_some h
+      have hq := allQ_bind hq1 hq
+      simp only at hs1 hs2 hs3 hs4 hs5
+      have hw := hs1
+      rw [hs2, hs3, hs4, hs5] at hw
+      simp only [NextW.words, List.cons_append, List.append_assoc, List.cons.injEq,
+        List.nil_append] at hw
+      obtain ⟨rfl, rfl, hw⟩ := hw
+      obtain ⟨e1, e2⟩ := List.append_inj hw (by rw [hhl, hnext.hlen])
+      subst e1
+      simp only [List.cons.injEq] at e2
+      obtain ⟨rfl, rfl, rfl, e3⟩ := e2
+      subst e3
+      have hPt := oodPt_eq (rsF level cap rw) (W.x0 :: W.x1 :: W.high) W.n1 mu
+      rw [hm, Nat.add_sub_cancel] at hPt
+      have eS2 : (((⟨capOf (((((rsF level cap rw).absorb W.x0 dsObserve).absorb W.x1
+          dsObserve).absorbAll W.high dsObserve).nonceState W.n1), []⟩ : Fs).squeezeN m).2.absorb W.y0
+          dsObserve).nonceState W.nn = W.qS (rsF level cap rw) mu := by
+        show _ = ((oodPt (rsF level cap rw) (W.x0 :: W.x1 :: W.high) W.n1 mu).2.absorbAll [W.y0]
+          dsObserve).nonceState W.nn
+        rw [hm, hPt]
+        rfl
+      rw [eS2] at hq1
+      have hcq : ∃ sp, Fs.CarriesGround (capOf (W.qS (rsF level cap rw) mu))
+          (challengeOf (W.qS (rsF level cap rw) mu)) sp :=
+        ⟨⟨W.qS (rsF level cap rw) mu, [], some (challengeOf (W.qS (rsF level cap rw) mu))⟩, rfl, rfl, rfl⟩
+      have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hl.hP hl.2.2
+        (capOf (W.qS (rsF level cap rw) mu)) (challengeOf (W.qS (rsF level cap rw) mu))) hcq
+        xs' os (R ++ [(digestFromHalves (W.x0, W.x1), levelShape mu next (2 * 2 ^ next.fold))])
+      have e := hq1.symm.trans hfq
+      simp only [Option.some.injEq, Prod.mk.injEq] at e
+      obtain ⟨rfl, rfl⟩ := e
+      obtain ⟨h, hq⟩ := rq_sampleE_none h hq rfl
+      obtain ⟨root', height', width', phase, orest, rows, hR', hos', hop, h, hag, hq⟩ := rq_queryB h hq
+      simp only at hos' hR'
+      rw [hos] at hos'
+      simp only [List.cons.injEq] at hos'
+      obtain ⟨rfl, rfl⟩ := hos'
+      obtain ⟨-, -, -, rfl⟩ := phase_of_some hop
+      have hood : challengeOf (((((rsF level cap rw).absorb W.x0 dsObserve).absorb W.x1
+          dsObserve).absorbAll W.high dsObserve).nonceState W.n1) ::
+          ((⟨capOf (((((rsF level cap rw).absorb W.x0 dsObserve).absorb W.x1
+          dsObserve).absorbAll W.high dsObserve).nonceState W.n1), []⟩ : Fs).squeezeN m).1 =
+            W.ood (rsF level cap rw) mu := by
+        show _ = (oodPt (rsF level cap rw) (W.x0 :: W.x1 :: W.high) W.n1 mu).1
+        rw [hm, hPt]
+        rfl
+      rw [hood] at h hq
+      refine ⟨fun root height width hR ↦ ?_, ih (index + 1) _ _ _
+        xs' os' w ds r (carries_capOf _) (fun l hl' ↦ hlv l (List.mem_cons_of_mem _ hl')) hD' h hq⟩
+      rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hR).1, hR] at hR'
+      simp only [Option.some.injEq, Prod.mk.injEq] at hR'
+      obtain ⟨-, rfl, -⟩ := hR'
+      exact hag
 
 /-- **`CapsAgree` at the honest run**: every level's openings agree wherever they meet. -/
 theorem whirOpen_agree {μ r : ℕ} {target : E} {S : KeccakState} {xs : List E}
-    {os : List (List Opening)} {root : Digest} {w w' : WhirEnd} {s' : Fs}
-    {roots' : List (Digest × ℕ × ℕ)} {cfg : List Whir.Level} {ds : List LvD} (hlad : LadderOk μ r)
+    {os : List (List Opening)} {root : Digest256} {w w' : WhirEnd} {s' : Fs}
+    {roots' : List (Digest256 × ℕ × ℕ)} {cfg : List Whir.Level} {ds : List LvD} (hlad : LadderOk μ r)
     (hcfg : Whir.ladder μ r = some cfg)
     (hD : LvsRunD μ ((cfg.head?.map (·.fold)).getD 0) 0 cfg ⟨target, [], []⟩ (capOf S)
       [(root, stackShape μ r)] xs os w ds)

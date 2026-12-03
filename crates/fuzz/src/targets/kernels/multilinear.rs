@@ -9,6 +9,7 @@ use exp_primitives::multilinear::{
     eq_eval, eq_table, eq_table_serial, fill_eq_table, interp, interp_k, mle_eval, mle_eval_par, packed_eq, poly_eval,
     shrink_eq_high,
 };
+use verifier::layout::{BUS_BITS, OP_DEREF, OP_KECCAK};
 use verifier::{Bytecode, E};
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
@@ -19,6 +20,73 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         3 => small(src, ctx),
         _ => packed(src, ctx),
     }
+}
+
+/// A table encoding `2^log_n` random instructions of every opcode, the shape `Bytecode::new` accepts: slot `s` of
+/// instruction `pc` at `s * n + pc`.
+fn program_table(src: &mut Source, log_n: usize) -> Vec<F64> {
+    let n = 1 << log_n;
+    let mut t = vec![F64::ZERO; n << BUS_BITS];
+    // A few operand values, so words repeat as a real program's do.
+    let distinct = 1 + src.below(8);
+    let pool = src.bulk_u64(distinct);
+    for pc in 0..n {
+        let op = src.below(OP_KECCAK + 1);
+        let mut set = |slot: usize, w: u64| t[slot * n + pc] = F64(w);
+        set(3, 1 << op);
+        for slot in 4..7 {
+            set(
+                slot,
+                if src.chance(1, 2) {
+                    pool[src.below(pool.len())]
+                } else {
+                    src.u64()
+                },
+            );
+        }
+        match op {
+            OP_DEREF => {
+                let (a, b) = [(0, 0), (1, 0), (0, 1)][src.below(3)];
+                set(7, a);
+                set(8, b);
+            }
+            OP_KECCAK => {
+                for slot in 7..12 {
+                    set(slot, src.u64());
+                }
+                set(12, src.below(2) as u64);
+                set(13, src.below(2) as u64);
+                let (a, b) = [(0, 0), (1, 0), (1, 1)][src.below(3)];
+                set(14, a);
+                set(15, b);
+            }
+            _ => {}
+        }
+    }
+    t
+}
+
+/// What `Bytecode::new` accepts, restated from the ISA: a power-of-two count of instructions, each with slots 0 to 2
+/// zero, a one-hot opcode in slot 3, and the slots its opcode leaves unused zero (a DEREF's mode one of three, a
+/// KECCAK's flags bits).
+fn valid_program_encoding(words: &[u64]) -> bool {
+    let n = words.len() >> BUS_BITS;
+    if !n.is_power_of_two() || words.len() != n << BUS_BITS || n > 1 << verifier::MAX_LOG_BYTECODE {
+        return false;
+    }
+    (0..n).all(|pc| {
+        let slot = |s: usize| words[s * n + pc];
+        let zero = |r: std::ops::Range<usize>| r.into_iter().all(|s| slot(s) == 0);
+        if !zero(0..3) || !slot(3).is_power_of_two() {
+            return false;
+        }
+        match slot(3).trailing_zeros() as usize {
+            OP_DEREF => [(0, 0), (1, 0), (0, 1)].contains(&(slot(7), slot(8))) && zero(9..16),
+            OP_KECCAK => slot(12) < 2 && slot(13) < 2 && [(0, 0), (1, 0), (1, 1)].contains(&(slot(14), slot(15))),
+            op if op < OP_KECCAK => zero(7..16),
+            _ => false,
+        }
+    })
 }
 
 /// A point, often with Boolean or zero coordinates (where the eq weights degenerate).
@@ -63,8 +131,10 @@ fn eq_tables(src: &mut Source, ctx: &Ctx) -> Outcome {
         check!(eq_table_serial(&p) == want, "eq_table_serial", "{n} variables");
     }
     let seed = edge_e(src);
-    let mut out = vec![F128::new(7, 7); 1 << n];
+    let mut out = exp_primitives::uninit_vec::<F128>(1 << n);
     fill_eq_table(&p, seed, &mut out);
+    // SAFETY: `fill_eq_table` writes every entry.
+    let out = unsafe { exp_primitives::assume_init_vec(out) };
     check!(out == eq_ref(&p, seed), "fill_eq_table", "{n} variables, seed {seed:?}");
     for _ in 0..3 {
         let i = src.below(1 << n);
@@ -132,27 +202,38 @@ fn mle(src: &mut Source, ctx: &Ctx) -> Outcome {
     let want = mle_ref(&t, &p);
     check!(mle_eval(&t, &p) == want, "mle_eval", "{n} variables");
     check!(mle_eval_par(&t, &p) == want, "mle_eval_par", "{n} variables");
-    let words: Vec<u64> = t.iter().map(|w| w.0).collect();
-    let ve = Bytecode::new(&words).evaluate(&p.iter().map(|x| E::new(x.c0, x.c1)).collect::<Vec<_>>());
-    check!(
-        ve.as_ref().map(|e| F128::new(e.c0, e.c1)) == Ok(want),
-        "verifier Bytecode::evaluate",
-        "{n} variables: {ve:?}, want {want:?}"
-    );
     Ok(())
 }
 
-/// The verifier's bucketed evaluation on bytecode-shaped tables, beyond one 2^14-word block, and its refusal of a
-/// point of the wrong length.
+/// The verifier's bucketed evaluation on program encodings, beyond one 2^14-word block, and its refusal of a
+/// point of the wrong length; and `Bytecode::new`'s shape check against a reference, on encodings and on tables a
+/// few words away from one.
 fn bytecode(src: &mut Source, ctx: &Ctx) -> Outcome {
     let n = match src.below(4) {
         0 => src.range(14, 16),
-        _ => src.below(14),
+        _ => src.range(BUS_BITS, 13),
     };
     ctx.note(format!("bytecode vars {}", n.min(14)));
-    let t = table(src, n);
+    let mut t = program_table(src, n - BUS_BITS);
+    if src.chance(1, 3) {
+        for _ in 0..src.range(1, 3) {
+            let i = src.below(t.len());
+            t[i] = F64(src.edgy_u64() & [1, 3, 0xff, u64::MAX][src.below(4)]);
+        }
+    }
     let words: Vec<u64> = t.iter().map(|w| w.0).collect();
-    let bc = Bytecode::new(&words);
+    let valid = valid_program_encoding(&words);
+    ctx.note(format!("bytecode valid {valid}"));
+    let bc = match Bytecode::new(&words) {
+        Ok(bc) if valid => bc,
+        Err(_) if !valid => return Ok(()),
+        got => {
+            return Err(crate::Finding::high(
+                "verifier Bytecode::new",
+                format!("2^{n} words: shape check gave {}, the reference {valid}", got.is_ok()),
+            ));
+        }
+    };
     check!(
         bc.len() == 1 << n && !bc.is_empty(),
         "verifier Bytecode::len",

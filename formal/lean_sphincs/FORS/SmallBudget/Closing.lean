@@ -19,9 +19,6 @@ open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice F
   FORS.Base.Domination
 open HiddenBridge PotentialA
 
-set_option backward.isDefEq.respectTransparency false
-set_option maxRecDepth 10000
-set_option linter.constructorNameAsVariable false
 attribute [local instance] Classical.propDecidable
 
 open Completeness SeedModel _root_.FORS.Security.Graph Assembly Reduce Internalize in
@@ -96,8 +93,10 @@ theorem small_realFF (x qh q N ρ B c M : ℝ) (hx0 : 0 ≤ x) (hxq : x ≤ qh) 
       calc x * (2 ^ 128 : ℝ)⁻¹ * (x + N) ≤ 1 * (x + N) := mul_le_mul_of_nonneg_right hx1 (by positivity)
         _ = x + N := one_mul _
     have hp : (0 : ℝ) ≤ (1 / 2) ^ 201 := by positivity
-    nlinarith
-  have hq0 : 0 ≤ q := by linarith
+    calc ((x + N) + x * (2 ^ 128)⁻¹ * (x + N)) * (1 / 2) ^ 201 ≤ ((x + N) + (x + N)) * (1 / 2) ^ 201 :=
+          mul_le_mul_of_nonneg_right (add_le_add le_rfl this) hp
+      _ = (x + N) * 2 * (1 / 2) ^ 201 := by ring
+  have hq0 : 0 ≤ q := (add_nonneg hx0 zero_le_one).trans hq
   have e201 : ((1 : ℝ) / 2) ^ 201 = 1 / 2 ^ 201 := by rw [div_pow, one_pow]
   rw [hmain]
   rw [e201] at hfail ⊢
@@ -114,7 +113,6 @@ theorem small_realFF (x qh q N ρ B c M : ℝ) (hx0 : 0 ≤ x) (hxq : x ≤ qh) 
     linarith
   linarith
 
-set_option maxRecDepth 100000 in
 /-- **The small-budget bound in closed form**, with the two cap terms of the scan signer. -/
 theorem small_closeFF (q qh : ℕ) (hq1 : 1 ≤ q) (hq' : q - keygenCost ≤ qh) (hqh : qh ≤ 2 ^ 127)
     (hN : signatureLimit ≤ 2 ^ 70) (ρ : ℝ) (hρ : 0 ≤ ρ) (B c : ℚ) (hB : 0 ≤ B) (hc : 0 ≤ c)
@@ -163,8 +161,8 @@ theorem small_closeFF (q qh : ℕ) (hq1 : 1 ≤ q) (hq' : q - keygenCost ≤ qh)
     rw [← ENNReal.ofReal_natCast]
     refine ENNReal.ofReal_le_ofReal ?_
     rw [Nat.cast_choose_two]
-    have h0 : (0 : ℝ) ≤ (q' : ℝ) := Nat.cast_nonneg _
-    nlinarith
+    exact div_le_div_of_nonneg_right
+      (mul_le_mul_of_nonneg_left (sub_le_self _ zero_le_one) (Nat.cast_nonneg _)) zero_le_two
   unfold smallMainFF smallFailF
   rw [← hq'def]
   refine le_trans (add_le_add (add_le_add (add_le_add (add_le_add (add_le_add le_rfl

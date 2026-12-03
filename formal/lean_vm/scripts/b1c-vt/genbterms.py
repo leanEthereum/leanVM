@@ -2,7 +2,7 @@ import os, sys, re
 # usage: python3 -I genbterms.py  rewrites the guest's baked data in Tables/Vt/FormsData.lean (each
 # table block's coordinate terms, `vtBTerms{side}{table}`, from `COORD_TERM_*` and `TERM_*`) and
 # Tables/Vt/FormsPad.lean (each block's `COORD_PADDING`, `vtPads{side}{table}`, and the count
-# columns `vtCountCols`), from the guest's constants in LeanVM/Guest/Data/Source.lean.
+# columns `vtCountCols`), from the guest's constants in LeanVM/Guest/Data/Consts.lean.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gendiff import A, blocks, VT_LEAN
 
@@ -47,7 +47,7 @@ if __name__ == '__main__':
             s = replace_def(s, f'vtBTerms{sd}{t}', '  ' + lit_blocks(blocks(sd, t)))
     open(f, 'w').write(s)
     f = os.path.join(VT_LEAN, 'FormsPad.lean'); s = open(f).read()
-    for sd in (0, 2):
+    for sd in (0,):
         for t in range(6):
             s = replace_def(s, f'vtPads{sd}{t}', wrap([repr(x) for x in pads(sd, t)]))
     cc = []

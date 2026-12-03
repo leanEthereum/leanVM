@@ -4,7 +4,7 @@ use super::error::AggregateError;
 use super::guest::{GUEST_SOURCE, compile_guest, unified_guest};
 use super::hints::{FORGE, Forgery, Hints};
 use super::placeholders::placeholder_map;
-use super::proof::{AggregateClaims, AggregateProof, decode, encode};
+use super::proof::{AggregateProof, decode, encode};
 use super::statement::{CLAIM_GROUP, claim_list_digest, list_split};
 use super::*;
 use fiat_shamir_prover::merkle::hash_to_scalars;
@@ -131,6 +131,22 @@ fn guest_compiles_reproducibly() {
     );
 }
 
+/// Changing the guest must bump [`PROTOCOL_VERSION`].
+#[test]
+fn protocol_version_pins_the_guest() {
+    let iv: String = unified_guest()
+        .bytecode()
+        .fiat_shamir_iv()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        (PROTOCOL_VERSION, iv.as_str()),
+        (2, "1e2ebbeb81707552d1105b08c67fb663d162bfb4b416a03b39f8f93b375dc5dc"),
+        "the guest changed: bump PROTOCOL_VERSION"
+    );
+}
+
 /// The guest builds a leanXMSS address as its type's cell plus `lo`,
 /// `hi · 2^32` and `step · 2^61` in the low lane, and the top layer's flag, which
 /// must be the native address's bytes.
@@ -163,12 +179,12 @@ fn guest_addresses_are_the_native_ones() {
 fn aggregate_mixed_leaf() {
     let secret_key = [77; lean_sphincs::SECRET_KEY_LEN];
     let public_key = lean_sphincs::key_gen(&secret_key);
-    let mut sphincs = get_lean_sphincs_signers(3);
+    let mut sphincs = get_lean_sphincs_signers::<StableProver>(3);
     for tag in [3u8, 9] {
         let signed: lean_sphincs::Message = std::array::from_fn(|i| tag.wrapping_mul(i as u8 + 1));
         sphincs.push((public_key, signed, lean_sphincs::sign(&secret_key, &signed)));
     }
-    let leaf = prove(&[], &get_signers(3), &sphincs);
+    let leaf = prove(&[], &get_signers::<StableProver>(3), &sphincs);
     assert_eq!((leaf.0.lean_xmss.len(), leaf.0.lean_sphincs.len()), (3, 5));
     assert_eq!(leaf.0.lean_xmss[0].1, message());
     assert_eq!(leaf.0.da_commitment, None);
@@ -184,7 +200,7 @@ fn aggregate_mixed_leaf() {
 /// the other way, or give a layer another counter fails the guest's run.
 #[test]
 fn forged_lean_sphincs_hints_are_rejected() {
-    let signers = get_lean_sphincs_signers(1);
+    let signers = get_lean_sphincs_signers::<StableProver>(1);
     let forgeries: [Forgery; 3] = [
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_unused", 0)[0] *= count(1)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_nodes", 0).swap(0, 1)),
@@ -200,7 +216,7 @@ fn forged_lean_sphincs_hints_are_rejected() {
 /// dispatch a digit group other than the digest's fails the guest's run.
 #[test]
 fn forged_lean_xmss_hints_are_rejected() {
-    let signers = get_signers(1);
+    let signers = get_signers::<StableProver>(1);
     let forgeries: [Forgery; 3] = [
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_index", 0)[0] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_windows", 0)[0] *= count(1)),
@@ -219,7 +235,7 @@ fn forged_lean_xmss_hints_are_rejected() {
 fn forged_da_hints_are_rejected() {
     let child = aggregate(
         &[],
-        get_signers(SMALL_LEAF_SIZE),
+        get_signers::<StableProver>(SMALL_LEAF_SIZE),
         vec![],
         matrix(&da_rows(1, 7)).as_ref(),
         OutputClaims::All,
@@ -252,7 +268,7 @@ fn forged_da_hints_are_rejected() {
 /// The child's opening rides in as hints: a forged opened row or cap node fails the guest's Merkle check.
 #[test]
 fn forged_opening_hints_are_rejected() {
-    let child = prove(&[], &get_signers(SMALL_LEAF_SIZE), &[]);
+    let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
     let forgeries: [Forgery; 2] = [
         Box::new(|hints: &mut Hints| hints.entry_mut("merkle_leaf_rows", 0)[0] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("merkle_caps", 0)[4] += F128::ONE),
@@ -322,7 +338,7 @@ fn guest_column_selectors_match_native_eq() {
 #[test]
 fn aggregate_two_to_one() {
     let big = 2 * CLAIM_GROUP + 3;
-    let signers = get_signers(SMALL_LEAF_SIZE + big);
+    let signers = get_signers::<StableProver>(SMALL_LEAF_SIZE + big);
     let left = prove(&[], &signers[..SMALL_LEAF_SIZE], &[]);
     let right = prove(&[], &signers[SMALL_LEAF_SIZE - 3..], &[]);
     let cover = super::coverage::plan_coverage(&[], &[], &[left.clone(), right.clone()], None).unwrap();
@@ -350,7 +366,7 @@ fn aggregate_with_a_da_payload() {
     let matrix = lean_da::BlobMatrix::build(&rows).unwrap();
     let node = aggregate(&[], vec![], vec![], Some(&matrix), OutputClaims::All).expect("node aggregates");
     let expected = AggregateClaims {
-        da_commitment: Some(matrix.top_root()),
+        da_commitment: Some(matrix.commitment()),
         ..AggregateClaims::default()
     };
     assert_eq!(node.0, expected, "the guest committed to something else");
@@ -401,7 +417,7 @@ fn invalid_da_selections_are_rejected_before_building_the_proof() {
 /// publishes their matrix's, whatever its children hold.
 #[test]
 fn a_node_passes_on_one_childs_da_root() {
-    let signers = get_signers(SMALL_LEAF_SIZE);
+    let signers = get_signers::<StableProver>(SMALL_LEAF_SIZE);
     let mut children = vec![prove(&[], &signers, &[])];
     for (n_rows, seed) in [(1, 509), (2, 510)] {
         let rows = da_rows(n_rows, seed);
@@ -435,7 +451,7 @@ fn a_node_passes_on_one_childs_da_root() {
     let rows = da_rows(1, 511);
     assert_eq!(
         pass_on(None, &rows),
-        Some(lean_da::BlobMatrix::build(&rows).unwrap().top_root())
+        Some(lean_da::BlobMatrix::build(&rows).unwrap().commitment())
     );
 
     // Passed on again, one level up.
@@ -501,12 +517,69 @@ fn grind_check_reads_the_low_bits() {
     }
 }
 
+/// No honest proof has a zero challenge, so `level_residual_slow`, the sum for a level with one, never runs on a real
+/// opening: this pins it to the factored sum `level_residual` takes on the same level, lam^(n+2) prod_t b_t times the
+/// chain, for runtime query counts n = RES_BATCH b + r.
+#[test]
+fn level_residual_slow_is_the_factored_sum() {
+    let guest = guest_snippet(
+        r#"    lam = hint_witness("lam")
+    lam_n = hint_witness("lam_n")
+    batches_g = hint_witness("batches")
+    rest_g = hint_witness("rest")
+    seed = hint_witness("seed")
+    cs = HeapBuf(GEN ** 5)
+    hint_witness(cs[0:5], "cs")
+    positions = HeapBuf(GEN ** 64)
+    for xq in mul_range(1, batches_g ** RES_BATCH * rest_g):
+        positions[xq] = seed * xq + xq
+    row_d = HeapBuf(GEN ** 5)
+    scale = lam * lam * lam_n
+    for t in unroll(0, 5):
+        b = cs[GEN ** t] * VANISH_INVS_BY_COLS[15 + t]
+        row_d[GEN ** t] = (1 + cs[GEN ** t]) * (1 / b)
+        scale *= b
+    hs = HeapBuf(GEN)
+    hs[GEN ** 0] = 0
+    h, h_high = level_residual(positions, row_d, hs, 1 / lam, batches_g, rest_g, 5, 1, 0)
+    slow = level_residual_slow(positions, cs, cs * GEN ** 3, lam, 1, batches_g, rest_g, 3, 2, 15)
+    off = level_residual_slow(positions, cs, cs * GEN ** 3, lam, 0, batches_g, rest_g, 3, 2, 15)
+    public = GEN ** 0
+    assert public[1] == slow + scale * h
+    assert public[1] == off
+    return
+"#,
+        20,
+    );
+    let mut rng = StdRng::seed_from_u64(5);
+    let mut random = || {
+        let (c0, c1) = rand::Rng::random(&mut rng);
+        F128::new(c0, c1)
+    };
+    for (batches, rest) in [(0, 1), (1, 0), (1, 3), (3, 7)] {
+        let lam = random();
+        let n = 8 * batches + rest;
+        let mut hints = Hints::default();
+        hints.push("lam", vec![lam]);
+        hints.push("lam_n", vec![(0..n).fold(F128::ONE, |acc, _| acc * lam)]);
+        hints.push("batches", vec![count(batches)]);
+        hints.push("rest", vec![count(rest)]);
+        hints.push("seed", vec![random()]);
+        hints.push("cs", (0..5).map(|_| random()).collect());
+        let execution = execute(&guest, &hints.0, [F128::ZERO, F128::ZERO]).unwrap();
+        assert!(execution.unconstrained_reads.is_empty());
+    }
+}
+
 /// The guest accepts committed codewords, and rejects a matrix with one symbol of
 /// one row flipped, in either limb, though its root and vector are that matrix's: the row is no codeword.
 #[test]
 fn da_guest_checks_codeword_membership() {
     let guest = guest_snippet(
-        r#"    r0, r1, z = da_verify()
+        r#"    byte_bits = HeapBuf(SP_BYTE_VALUES)
+    for v in unroll(0, SP_BYTE_VALUES):
+        byte_bits[GEN ** v] = v
+    r0, r1, z = da_verify(byte_bits)
     digest = StackBuf(2)
     keccak([r0, r1], [z, 0], digest)
     public = GEN ** 0
@@ -519,7 +592,7 @@ fn da_guest_checks_codeword_membership() {
     let blobs = da_rows(3, 101);
     let witness = lean_da::BlobMatrix::build(&blobs).unwrap();
     let rows: Vec<Codeword> = (0..blobs.len()).map(|i| *witness.row(i).unwrap()).collect();
-    assert_eq!(da_root(&rows), witness.top_root());
+    assert_eq!(da_root(&rows), witness.commitment());
     let verify = |rows: &[Codeword]| {
         let commitment = da_root(rows);
         let mut hints = Hints::default();
@@ -528,8 +601,8 @@ fn da_guest_checks_codeword_membership() {
             vec![from_scalar(verifier::da::membership_challenge(&commitment))],
         );
         hints.push("da_n_blobs", vec![count(rows.len())]);
-        for j in 0..CELLS_PER_ROW {
-            for row in rows {
+        for row in rows {
+            for j in 0..CELLS_PER_ROW {
                 let cell = &row.as_chunks::<CELL_SYMBOLS>().0[j];
                 hints.push("da_symbols", cell.iter().map(|&w| F128::from(w)).collect());
             }
@@ -548,7 +621,7 @@ fn da_guest_checks_codeword_membership() {
     }
 }
 
-/// The commitment to rows that need not be codewords, rebuilt pairwise as `BlobMatrix::build` does it.
+/// The commitment to rows that need not be codewords, rebuilt as `BlobMatrix::build` does it.
 fn da_root(rows: &[Codeword]) -> Hash {
     fn root(mut level: Vec<Hash>) -> Hash {
         while level.len() > 1 {
@@ -562,15 +635,17 @@ fn da_root(rows: &[Codeword]) -> Hash {
         .map(|row| root(row.chunks(CELL_SYMBOLS).map(cell_digest).collect()))
         .collect();
     blob_roots.resize(DA_MAX_ROWS, lean_da::root_of_padding_blob());
-    root(blob_roots)
+    let mut count = [0; 32];
+    count[0] = rows.len() as u8;
+    hash_pair(&root(blob_roots), &count)
 }
 
 /// Claims left undeclared take duplicate slots. The first narrowing drops every
 /// claim on one message, the second all but one claim.
 #[test]
 fn a_node_may_publish_less_than_it_covers() {
-    let at_a = get_signers(3);
-    let at_b = get_signers_for(2, MESSAGE_B);
+    let at_a = get_signers::<StableProver>(3);
+    let at_b = get_signers_for::<StableProver>(2, MESSAGE_B);
     let wide = prove(&[], &[at_a.clone(), at_b].concat(), &[]);
     assert_eq!(wide.0.lean_xmss.len(), 5);
 
@@ -628,16 +703,39 @@ fn a_node_may_publish_less_than_it_covers() {
 /// A raw signature whose claim goes undeclared covers a duplicate slot.
 #[test]
 fn raw_signatures_may_go_undeclared() {
-    let b = get_signers_for(1, MESSAGE_B);
+    let b = get_signers_for::<StableProver>(1, MESSAGE_B);
     let claim_b = vec![(b[0].0, message_for(MESSAGE_B))];
     let declare = AggregateClaims {
         lean_xmss: claim_b.clone(),
         ..AggregateClaims::default()
     };
-    let raw = [get_signers(1), b].concat();
+    let raw = [get_signers::<StableProver>(1), b].concat();
     let node = aggregate(&[], raw, vec![], None, OutputClaims::Only(&declare)).expect("the narrowing leaf aggregates");
     assert!(node.1.verify(&node.0), "it verifies");
     assert_eq!(node.0.lean_xmss, claim_b);
+}
+
+/// An `Only` request is the claims to publish as given: lists that are not strictly
+/// sorted are refused, rather than published sorted and deduplicated, which the
+/// request would then fail to verify.
+#[test]
+fn an_unsorted_request_is_refused() {
+    let signers = get_signers::<StableProver>(2);
+    let mut claims: Vec<LeanXmssClaim> = signers.iter().map(|(pk, message, _)| (*pk, *message)).collect();
+    claims.sort();
+    let (low, high) = (claims[0], claims[1]);
+    for lean_xmss in [vec![high, low], vec![low, low, high]] {
+        let declare = AggregateClaims {
+            lean_xmss,
+            ..AggregateClaims::default()
+        };
+        assert_eq!(
+            aggregate(&[], signers.clone(), vec![], None, OutputClaims::Only(&declare)).err(),
+            Some(AggregateError::InvalidInput(
+                "the requested claim lists are not strictly sorted"
+            ))
+        );
+    }
 }
 
 /// Two messages in one tree. Signer `i` holds the same pubkey under both, at
@@ -646,8 +744,8 @@ fn raw_signatures_may_go_undeclared() {
 /// slot for the claim both leaves cover.
 #[test]
 fn aggregate_two_messages() {
-    let at_a = get_signers(4);
-    let at_b = get_signers_for(2, MESSAGE_B);
+    let at_a = get_signers::<StableProver>(4);
+    let at_b = get_signers_for::<StableProver>(2, MESSAGE_B);
     assert_eq!(at_a[0].0, at_b[0].0, "the cache reuses pubkeys across messages");
     assert_ne!(at_a[0].2.leaf_index(), at_b[0].2.leaf_index());
     let left = prove(&[], &at_a[..3], &[]);
@@ -721,8 +819,8 @@ fn a_child_walk_cannot_step_back() {
 /// children. The root's proof goes over the wire.
 #[test]
 fn aggregate_three_levels() {
-    let xmss = get_signers(17);
-    let sphincs = get_lean_sphincs_signers(5);
+    let xmss = get_signers::<StableProver>(17);
+    let sphincs = get_lean_sphincs_signers::<StableProver>(5);
     let left = prove(
         &[prove(&[], &xmss[..6], &sphincs[..2]), prove(&[], &xmss[5..11], &[])],
         &[],
@@ -733,7 +831,11 @@ fn aggregate_three_levels() {
         &[],
         &[],
     );
-    let root = prove(&[left, right], &get_signers_for(2, MESSAGE_B), &sphincs[4..]);
+    let root = prove(
+        &[left, right],
+        &get_signers_for::<StableProver>(2, MESSAGE_B),
+        &sphincs[4..],
+    );
     assert_eq!(root.0.lean_xmss.len(), 17 + 2);
     assert_eq!(root.0.lean_sphincs.len(), 5, "the repeats merged");
     let received = AggregateProof::from_bytes(&root.1.to_bytes()).expect("round trip");
@@ -781,7 +883,7 @@ fn malformed_raw_signatures_are_errors() {
     bytes[4 + layer_size..][..lean_xmss::internals::RANDOMIZER_LEN].copy_from_slice(&randomizer);
     let xmss = vec![(pk, message, LeanXmssSignature::from_bytes(&bytes))];
 
-    let (public_key, signed, signature) = get_lean_sphincs_signers(1).pop().expect("one signer");
+    let (public_key, signed, signature) = get_lean_sphincs_signers::<StableProver>(1).pop().expect("one signer");
     // The bottom layer's counter follows the randomizer and the FORS openings.
     let mut bytes = signature.to_bytes();
     bytes[lean_sphincs::internals::N

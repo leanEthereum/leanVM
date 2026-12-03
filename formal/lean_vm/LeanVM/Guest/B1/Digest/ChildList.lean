@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Digest.ChildList
 
-  B1 for `child_claim_list_any` (TRIAGE #89): a child's claim list
+  B1 for `child_claim_list_any`: a child's claim list
   rebuilt from this node's table through hinted slots, each marked in the coverage table, and its
   digest.
 -/
@@ -9,12 +9,16 @@
 module
 
 public import LeanVM.Guest.B1.Digest.ClaimList
-public import LeanVM.Guest.B1.Digest.ChildListAny0
-public import LeanVM.Guest.B1.Digest.ChildListAny1
-public import LeanVM.Guest.B1.Digest.ChildListAny2
-public import LeanVM.Guest.B1.Digest.ChildListAny3
+public import LeanVM.Guest.B1.Digest.ChildListDefs
 public import LeanVM.Guest.B1.Digest.ChildListLasts
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«child_claim_list_any»
+import LeanVM.Guest.Data.ValNames.«child_claim_list_last__L»
+import LeanVM.Guest.B1.Common.Find
+import LeanVM.ToMathlib.List
+meta import LeanVM.KernelRfl
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `child_claim_list_any`
@@ -37,20 +41,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 @[expose] public section
 
 /-! ## One claim record -/
-
-theorem rcOf_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x k : V}
-    (h : rcOf atoms x = some k) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
-    ∃ y t1 t2 : E, LoadHolds rd (σ x) 0 t1 ∧ σ k = σ x * y ∧ LoadHolds rd y 0 t2 := by
-  obtain ⟨a, ha, hs⟩ := List.exists_of_findSome?_eq_some h
-  have := hat a ha
-  cases a <;> simp only [reduceCtorEq] at hs
-  rename_i x' y t1 t2 k'
-  split at hs
-  · rename_i hd
-    obtain rfl := Option.some.inj hs
-    subst hd
-    exact ⟨σ y, σ t1, σ t2, this⟩
-  · exact absurd hs (by simp)
 
 theorem loadOf_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x p : V} {off : ℕ}
     (h : loadOf atoms x = some (p, off)) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
@@ -137,7 +127,7 @@ theorem claimOk_sound {rd : Reader} (hm : MemOk rd) {σ : Val} {atoms : List Ato
 
 theorem ccWin_holds {rd : Reader} {σ : Val} {atoms : List Atom} (hat : ∀ a ∈ atoms, a.Holds rd σ)
     (p0 j : ℕ) : ∀ a ∈ ccWin atoms p0 j, a.Holds rd σ :=
-  fun a ha => hat a (List.mem_of_mem_drop (List.mem_of_mem_take ha))
+  fun a ha => hat a (List.mem_of_mem_drop (List.mem_of_mem_take (ccWin_eq atoms p0 j ▸ ha)))
 
 theorem records_marks {rd : Reader} (hm : MemOk rd) {σ : Val} {atoms : List Atom} {P : ClaimVs}
     {o0 p0 n : ℕ} (h : recordsOk atoms P o0 p0 n = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
@@ -200,10 +190,6 @@ def ClaimsAt (rd : Reader) (region limit entries marks : E) (n : ℕ) (os : List
   os.length = n ∧ cells.length = 4 * n ∧
     ∀ j < n, ClaimAtSlot rd region limit entries marks j (os.getD j 0) (cells.drop (4 * j))
 
-theorem getD_drop' {α : Type} (l : List α) (a c : ℕ) (d : α) :
-    (l.drop a).getD c d = l.getD (a + c) d := by
-  rw [List.getD_eq_getElem?_getD, List.getElem?_drop, ← List.getD_eq_getElem?_getD]
-
 theorem getD_append_left'' {α : Type} (l l' : List α) {i : ℕ} (d : α) (h : i < l.length) :
     (l ++ l').getD i d = l.getD i d := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_append_left h, ← List.getD_eq_getElem?_getD]
@@ -224,9 +210,9 @@ theorem claimsAt_append {rd : Reader} {region limit entries base : E} {m k : ℕ
   · obtain ⟨h1, h2, h3⟩ := hc j hjm
     have hos : (os ++ os').getD j 0 = os.getD j 0 := getD_append_left'' _ _ _ (by omega)
     refine ⟨by rw [hos]; exact h1, by rw [hos]; exact h2, fun c hcc => ?_⟩
-    rw [hos, getD_drop', getD_append_left'' _ _ _ (by omega)]
+    rw [hos, List.getD_drop, getD_append_left'' _ _ _ (by omega)]
     have := h3 c hcc
-    rwa [getD_drop'] at this
+    rwa [List.getD_drop] at this
   · obtain ⟨h1, h2, h3⟩ := hc' (j - m) (by omega)
     have hos : (os ++ os').getD j 0 = os'.getD (j - m) 0 := by
       rw [getD_append_right'' _ _ _ (by omega), hl]
@@ -235,42 +221,37 @@ theorem claimsAt_append {rd : Reader} {region limit entries base : E} {m k : ℕ
         rw [mul_assoc, ← pow_add, Nat.add_sub_cancel' (by omega)]
       rw [hos, hb]
       exact h2
-    · rw [hos, getD_drop', getD_append_right'' _ _ _ (by omega), hcl,
+    · rw [hos, List.getD_drop, getD_append_right'' _ _ _ (by omega), hcl,
         show 4 * j + c - 4 * m = 4 * (j - m) + c by omega]
       have := h3 c hcc
-      rwa [getD_drop'] at this
+      rwa [List.getD_drop] at this
 
 theorem length_ccMsg (o0 n : ℕ) : (ccMsg o0 n).length = 4 * n := by simp [ccMsg]
-
-theorem getD_map_range {α : Type} (f : ℕ → α) {n c : ℕ} (h : c < n) (d : α) :
-    ((List.range n).map f).getD c d = f c := by
-  simp [List.getD_eq_getElem?_getD, h]
 
 /-! ## `child_claim_list_last__L{k}` -/
 
 
-set_option maxRecDepth 100000 in
-theorem ccl_idx : ∀ k < 17, coreProgram.indexOf? (cclNames.getD k "") = some
-    (idx% «child_claim_list_last__L0» + k) :=
-  coreProgram_indexOf?_run (by decide +kernel)
+theorem ccl_idx : ∀ k < 17, coreProgram.find? (cclNames.getD k 0) = some
+    (coreProgram.getD (idx% «child_claim_list_last__L0» + k) default) :=
+  find_run (by decide +kernel)
 
 /-- **`child_claim_list_last__L{k}`**: from a state at its first argument after whole blocks
 `pre`, `k` claims read at hinted slots and marked, and the digest of `pre ++` their cells. -/
 theorem childLast_sound {rd : Reader} (hm : MemOk rd) {k : ℕ} (hk : k < 17) {args rets : List E}
-    (h : coreProgram.Rel rd (cclNames.getD k "") args rets) :
+    (h : coreProgram.Rel rd (cclNames.getD k 0) args rets) :
     ∃ sp entries region marks last, args = [sp, entries, region, marks, last] ∧
       ∀ (n : ℕ) (pre : List UInt8), pre.length = rate * n →
       StateAt rd sp 0 (absorbChunks n zeroState pre) →
       ∃ (os : List ℕ) (cells : List E), ClaimsAt rd region (last * gen) entries marks k os cells ∧
         rets = digestCells (keccak256 (pre ++ cellsBytes cells)) := by
-  have hf := find_of_idx (ccl_idx k hk)
+  have hf := ccl_idx k hk
   obtain ⟨σ, hp, hb⟩ := (rel_iff_sem hf args rets).mp h
   have hok := ccl_all k hk
   set f := coreProgram.getD (idx% «child_claim_list_last__L0» + k) default
   simp only [cclOk, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨hpar, hok⟩ := hok
   rw [hpar] at hp
-  refine ⟨σ (V.n 0), σ (V.n 1), σ (V.n 2), σ (V.n 3), σ (V.n 4), by rw [← hp]; rfl,
+  refine ⟨σ (V.n (valf% «child_claim_list_last» "state")), σ (V.n (valf% «child_claim_list_last» "entries_ptr")), σ (V.n (valf% «child_claim_list_last» "region")), σ (V.n (valf% «child_claim_list_last» "marks")), σ (V.n (valf% «child_claim_list_last» "last_g")), by rw [← hp]; rfl,
     fun n pre hpre hS => ?_⟩
   split at hok
   · rename_i atoms r0 r1 hsb
@@ -296,46 +277,29 @@ theorem childLast_sound {rd : Reader} (hm : MemOk rd) {k : ℕ} (hk : k < 17) {a
 /-! ## The frame loops of child claims: `m` claims a frame -/
 
 -- `child_claim_list_any_loop0`: 136 claims a frame, 64 blocks.
-set_option maxRecDepth 100000 in
 theorem any136_nb : (anySpec 136 22 1924 (loopAtoms (coreProgram.getD
     idx% «child_claim_list_any_loop0» default))).nb = 64 := by
   decide +kernel
 
--- its head here, its sixteen windows in `ChildListAny{q}`.
-set_option maxRecDepth 100000 in
-theorem any136_head : anyHead (coreProgram.getD idx% «child_claim_list_any_loop0» default)
-    name% «child_claim_list_any_loop0» 136 22 21 1924 = true := by
-  decide +kernel
-
+-- Its check, on the literal index.
 theorem any136_ok : anyOk (coreProgram.getD idx% «child_claim_list_any_loop0» default)
-    name% «child_claim_list_any_loop0» 136 22 15 21 1924 = true := by
-  have hw : ∀ i < 16, anyWin i = true := by
-    intro i hi
-    interval_cases i
-    exacts [anyWin_0, anyWin_1, anyWin_2, anyWin_3, anyWin_4, anyWin_5, anyWin_6, anyWin_7,
-      anyWin_8, anyWin_9, anyWin_10, anyWin_11, anyWin_12, anyWin_13, anyWin_14, anyWin_15]
-  simp only [anyWin, any136Spec, any136Atoms, Bool.and_eq_true] at hw
-  exact anyOk_of_parts (w := 4) (W := 16) (v := 9) (U := 16) any136_head (by rw [any136_nb])
-    (fun i hi => ChainSpec.blocksOk_of_from (hw i hi).1) (by norm_num) (fun i hi => (hw i hi).2)
+    fn_idx% «child_claim_list_any_loop0» 136 22 15 21 1924 = true := by
+  rw [anyOk_eq, any136Atoms_eq, any136Idx_eq]; decide +kernel
 
-set_option maxRecDepth 100000 in
-theorem any136_idx : coreProgram.indexOf? name% «child_claim_list_any_loop0» = some
-    idx% «child_claim_list_any_loop0» :=
-  coreProgram_indexOf?_at (j := idx% «child_claim_list_any_loop0») rfl
+theorem any136_idx : coreProgram.find? fn_idx% «child_claim_list_any_loop0» = some
+    (coreProgram.getD idx% «child_claim_list_any_loop0» default) :=
+  find_of_idx (j := idx% «child_claim_list_any_loop0»)
 
 
 -- `child_claim_list_any_loop1`: 17 claims a frame, 8 blocks.
-set_option maxRecDepth 100000 in
 theorem any17_ok : anyOk (coreProgram.getD idx% «child_claim_list_any_loop1» default)
-    name% «child_claim_list_any_loop1» 17 19 12 18 255 = true := by
-  decide +kernel
+    fn_idx% «child_claim_list_any_loop1» 17 19 12 18 255 = true := by
+  rw [anyOk_eq]; decide +kernel
 
-set_option maxRecDepth 100000 in
-theorem any17_idx : coreProgram.indexOf? name% «child_claim_list_any_loop1» = some
-    idx% «child_claim_list_any_loop1» :=
-  coreProgram_indexOf?_at (j := idx% «child_claim_list_any_loop1») rfl
+theorem any17_idx : coreProgram.find? fn_idx% «child_claim_list_any_loop1» = some
+    (coreProgram.getD idx% «child_claim_list_any_loop1» default) :=
+  find_of_idx (j := idx% «child_claim_list_any_loop1»)
 
-set_option maxRecDepth 100000 in
 theorem any17_nb : (anySpec 17 19 255 (loopAtoms (coreProgram.getD
     idx% «child_claim_list_any_loop1» default))).nb = 8 := by
   decide +kernel
@@ -350,15 +314,15 @@ def ChildGroupStep (rd : Reader) (m nb : ℕ) (chain entries region base limit x
       ClaimsAt rd region limit entries (base * x ^ m) m os cells ∧
       StateAt rd (chain * x ^ 13) 13 (absorbChunks (n + nb) zeroState (pre ++ cellsBytes cells))
 
-theorem any_step {rd : Reader} (hm : MemOk rd) {f : String} {j m o0 p0 mk st0 nb : ℕ}
-    (hidx : coreProgram.indexOf? f = some j)
+theorem any_step {rd : Reader} (hm : MemOk rd) {f : FnId} {j m o0 p0 mk st0 nb : ℕ}
+    (hidx : coreProgram.find? f = some (coreProgram.getD j default))
     (hok : anyOk (coreProgram.getD j default) f m o0 p0 mk st0 = true)
     (hnb : (anySpec m o0 st0 (loopAtoms (coreProgram.getD j default))).nb = nb)
     {x : E} {ps : List E} (h : coreProgram.Rel rd f (x :: ps) []) :
     (∀ N chain entries region base last, ps = [N, chain, entries, region, base, last] →
       ChildGroupStep rd m nb chain entries region base (last * gen) x) ∧
       (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd f (x * gen :: ps) []) := by
-  have hf := find_of_idx hidx
+  have hf := hidx
   simp only [anyOk, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨hshape, hlen7⟩, hc⟩, hst⟩, hrec⟩, hout⟩, hm12⟩, hmk⟩ := hok
   obtain ⟨σ, hx, hps, hat, hnext⟩ := loop_step hf hshape h
@@ -387,7 +351,7 @@ theorem any_step {rd : Reader} (hm : MemOk rd) {f : String} {j m o0 p0 mk st0 nb
   · have hout' := stLoads_sound hout hat c
     have hw' := hw c
     rw [hnb] at hw' hout'
-    rw [getD_map_range _ c.isLt, hw', h12] at hout'
+    rw [List.getD_map_range _ c.isLt, hw', h12] at hout'
     exact hout'
 
 end
@@ -442,8 +406,8 @@ theorem childGroups_sound {rd : Reader} {m nb : ℕ} (hmn : 64 * m = 136 * nb)
 
 /-- **A loop of frames of `m` child claims**, called as
 `callIf (1 + N) f [1, N, chain, entries, region, base, last]` with `N = g^a`, `a < 2^34`. -/
-theorem childFrames_of_loop {rd : Reader} (hm : MemOk rd) {f : String} {j m o0 p0 mk st0 nb : ℕ}
-    (hidx : coreProgram.indexOf? f = some j)
+theorem childFrames_of_loop {rd : Reader} (hm : MemOk rd) {f : FnId} {j m o0 p0 mk st0 nb : ℕ}
+    (hidx : coreProgram.find? f = some (coreProgram.getD j default))
     (hok : anyOk (coreProgram.getD j default) f m o0 p0 mk st0 = true)
     (hnb : (anySpec m o0 st0 (loopAtoms (coreProgram.getD j default))).nb = nb)
     {N chain entries region base last : E} {a : ℕ} (ha : a < 2 ^ 34) (hN : N = gen ^ a)
@@ -461,49 +425,47 @@ theorem childFrames_of_loop {rd : Reader} (hm : MemOk rd) {f : String} {j m o0 p
 /-- `child_claim_list_any`'s body before its `ret`. -/
 noncomputable def anyFlat : List Stmt := (Fn.body fn% «child_claim_list_any»).dropLast
 
-set_option maxRecDepth 100000 in
-theorem child_claim_list_any_shape : Fn.body fn% «child_claim_list_any» = anyFlat ++ [.ret [.n 66,
-    .n 67]] :=
-  stmtsEqb_sound (by decide +kernel)
+theorem child_claim_list_any_shape : Fn.body fn% «child_claim_list_any» = anyFlat ⧺ [.ret [.n (val% «child_claim_list_any» "s11#0"),
+    .n (val% «child_claim_list_any» "s11#0[1]")]] := by
+  kernel_rfl
 
 /-- The body: `limit = last · g`, the zero state at `chain = .n 17`, the big frames' loop,
 `mid = chain · bigs^13`, `mid_base = base · bigs^136`, the groups' loop, `last = mid · groups^13`,
 the marks `mid_base · groups^17`, the dispatch on the rest. -/
 noncomputable def anyBodyOk : Bool :=
   anyFlat.all Stmt.flat &&
-  anyFlat.any (stmtEqb · (.callIf (.n 32) name% «child_claim_list_any_loop0» [.n 33, .n 4, .n 17,
-      .n 0, .n 1, .n 2, .n 8])) &&
-  anyFlat.any (stmtEqb · (.callIf (.n 50) name% «child_claim_list_any_loop1» [.n 51, .n 5, .n 39,
-      .n 0, .n 1, .n 48, .n 8])) &&
-  anyFlat.any (stmtEqb · (.dispatch (.n 6) cclNames [.n 57, .n 0, .n 1, .n 63, .n 8] [.n 64, .n 65])) &&
-  genMulOk (atomsIn anyFlat) (.n 3) (.n 8) &&
-  (atomsIn anyFlat).any (isConstAt (.n 33) 1 0) &&
-  (atomsIn anyFlat).any (isAddAt (.n 32) (.n 31) (.n 4)) &&
-  (atomsIn anyFlat).any (isConstAt (.n 31) 1 0) &&
-  (atomsIn anyFlat).any (isConstAt (.n 51) 1 0) &&
-  (atomsIn anyFlat).any (isAddAt (.n 50) (.n 49) (.n 5)) &&
-  (atomsIn anyFlat).any (isConstAt (.n 49) 1 0) &&
-  (List.range 13).all (fun c => (atomsIn anyFlat).any (isLoadAt (.n (18 + c)) (.n 17) c) &&
-    (atomsIn anyFlat).any (isConstAt (.n (18 + c)) 0 0)) &&
-  monoIs (atomsIn anyFlat) (.n 39) (.n 17) (.n 4) 13 &&
-  monoIs (atomsIn anyFlat) (.n 48) (.n 2) (.n 4) 136 &&
-  mono2Is (atomsIn anyFlat) (.n 57) (.n 17) (.n 4) 13 (.n 5) 13 &&
-  mono2Is (atomsIn anyFlat) (.n 63) (.n 2) (.n 4) 136 (.n 5) 17 &&
-  (atomsIn anyFlat).any (isCopyAt (.n 66) (.n 64)) &&
-  (atomsIn anyFlat).any (isCopyAt (.n 67) (.n 65))
+  anyFlat.any (stmtEqb · (.callIf (.n (val% «child_claim_list_any» "s3#1")) fn_idx% «child_claim_list_any_loop0» [.n (val% «child_claim_list_any» "s3#2"), .n (val% «child_claim_list_any» "bigs"), .n (val% «child_claim_list_any» "chain"),
+      .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "base"), .n (val% «child_claim_list_any» "last_g")])) &&
+  anyFlat.any (stmtEqb · (.callIf (.n (val% «child_claim_list_any» "s6#1")) fn_idx% «child_claim_list_any_loop1» [.n (val% «child_claim_list_any» "s6#2"), .n (val% «child_claim_list_any» "groups"), .n (val% «child_claim_list_any» "mid"),
+      .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "mid_base"), .n (val% «child_claim_list_any» "last_g")])) &&
+  anyFlat.any (stmtEqb · (.dispatch (.n (val% «child_claim_list_any» "rest")) cclNames [.n (val% «child_claim_list_any» "last"), .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "d0~6"), .n (val% «child_claim_list_any» "last_g")] [.n (val% «child_claim_list_any» "d0"), .n (val% «child_claim_list_any» "d1")])) &&
+  genMulOk (atomsIn anyFlat) (.n (val% «child_claim_list_any» "limit_g")) (.n (val% «child_claim_list_any» "last_g")) &&
+  (atomsIn anyFlat).any (isConstAt (.n (val% «child_claim_list_any» "s3#2")) 1 0) &&
+  (atomsIn anyFlat).any (isAddAt (.n (val% «child_claim_list_any» "s3#1")) (.n (val% «child_claim_list_any» "s3#0")) (.n (val% «child_claim_list_any» "bigs"))) &&
+  (atomsIn anyFlat).any (isConstAt (.n (val% «child_claim_list_any» "s3#0")) 1 0) &&
+  (atomsIn anyFlat).any (isConstAt (.n (val% «child_claim_list_any» "s6#2")) 1 0) &&
+  (atomsIn anyFlat).any (isAddAt (.n (val% «child_claim_list_any» "s6#1")) (.n (val% «child_claim_list_any» "s6#0")) (.n (val% «child_claim_list_any» "groups"))) &&
+  (atomsIn anyFlat).any (isConstAt (.n (val% «child_claim_list_any» "s6#0")) 1 0) &&
+  (List.range 13).all (fun c => (atomsIn anyFlat).any (isLoadAt (.n ((val% «child_claim_list_any» "s2.i0:zero_state.s0.u0.s0#0") + c)) (.n (val% «child_claim_list_any» "chain")) c) &&
+    (atomsIn anyFlat).any (isConstAt (.n ((val% «child_claim_list_any» "s2.i0:zero_state.s0.u0.s0#0") + c)) 0 0)) &&
+  monoIs (atomsIn anyFlat) (.n (val% «child_claim_list_any» "mid")) (.n (val% «child_claim_list_any» "chain")) (.n (val% «child_claim_list_any» "bigs")) 13 &&
+  monoIs (atomsIn anyFlat) (.n (val% «child_claim_list_any» "mid_base")) (.n (val% «child_claim_list_any» "base")) (.n (val% «child_claim_list_any» "bigs")) 136 &&
+  mono2Is (atomsIn anyFlat) (.n (val% «child_claim_list_any» "last")) (.n (val% «child_claim_list_any» "chain")) (.n (val% «child_claim_list_any» "bigs")) 13 (.n (val% «child_claim_list_any» "groups")) 13 &&
+  mono2Is (atomsIn anyFlat) (.n (val% «child_claim_list_any» "d0~6")) (.n (val% «child_claim_list_any» "base")) (.n (val% «child_claim_list_any» "bigs")) 136 (.n (val% «child_claim_list_any» "groups")) 17 &&
+  (atomsIn anyFlat).any (isCopyAt (.n (val% «child_claim_list_any» "s11#0")) (.n (val% «child_claim_list_any» "d0"))) &&
+  (atomsIn anyFlat).any (isCopyAt (.n (val% «child_claim_list_any» "s11#0[1]")) (.n (val% «child_claim_list_any» "d1")))
 
-set_option maxRecDepth 100000 in
 theorem anyBody_ok : anyBodyOk = true := by decide +kernel
 
 theorem find_child_claim_list_any :
-    coreProgram.find? "child_claim_list_any" = some fn% «child_claim_list_any» :=
+    coreProgram.find? fn_idx% «child_claim_list_any» = some fn% «child_claim_list_any» :=
   coreProgram_find?_at (j := idx% «child_claim_list_any») rfl
 
 /-- **`child_claim_list_any`**: on `bigs = g^a`, `groups = g^b`, `rest = g^c`, the
 `136a + 17b + c` claims read at hinted slots of the region below the log of `limit`, marked
 `base · g^j`, and their digest. -/
 theorem child_claim_list_any_sound {rd : Reader} (hm : MemOk rd) {args rets : List E}
-    (h : coreProgram.Rel rd "child_claim_list_any" args rets) :
+    (h : coreProgram.Rel rd fn_idx% «child_claim_list_any» args rets) :
     ∃ entries region base limit bigs groups rest,
       args = [entries, region, base, limit, bigs, groups, rest] ∧
       ∀ a b c, a < 2 ^ 32 → b < 8 → c < 17 → bigs = gen ^ a → groups = gen ^ b → rest = gen ^ c →
@@ -511,7 +473,7 @@ theorem child_claim_list_any_sound {rd : Reader} (hm : MemOk rd) {args rets : Li
           ClaimsAt rd region limit entries base (136 * a + 17 * b + c) os cells ∧
           rets = digestCells (keccak256 (cellsBytes cells)) := by
   obtain ⟨σ, hp, hb⟩ := (rel_iff_sem find_child_claim_list_any args rets).mp h
-  refine ⟨σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6),
+  refine ⟨σ (.n (val% «child_claim_list_any» "entries_ptr")), σ (.n (val% «child_claim_list_any» "region")), σ (.n (val% «child_claim_list_any» "base")), σ (.n (val% «child_claim_list_any» "limit_g")), σ (.n (val% «child_claim_list_any» "bigs")), σ (.n (val% «child_claim_list_any» "groups")), σ (.n (val% «child_claim_list_any» "rest")),
     by rw [← hp]; rfl, fun a b c ha hb' hc h4 h5 h6 => ?_⟩
   rw [child_claim_list_any_shape, holdsList_append] at hb
   have hok := anyBody_ok
@@ -521,9 +483,9 @@ theorem child_claim_list_any_sound {rd : Reader} (hm : MemOk rd) {args rets : Li
   obtain ⟨hall, hret⟩ := holdsList_flat _ (List.all_eq_true.mpr hfl) _ _ hb
   simp only [Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil] at hret
   have hat := atoms_of_flat hall
-  have hlim : σ (.n 3) = σ (.n 8) * gen := genMul_sound h3 hat
+  have hlim : σ (.n (val% «child_claim_list_any» "limit_g")) = σ (.n (val% «child_claim_list_any» "last_g")) * gen := genMul_sound h3 hat
   -- the zero state
-  have h0 : StateAt rd (σ (.n 17)) 0 (absorbChunks 0 zeroState []) := by
+  have h0 : StateAt rd (σ (.n (val% «child_claim_list_any» "chain"))) 0 (absorbChunks 0 zeroState []) := by
     intro c
     have hl := load_sound (hzs c c.isLt).1 hat
     rw [const_sound (hzs c c.isLt).2 hat, word_zero] at hl
@@ -531,21 +493,21 @@ theorem child_claim_list_any_sound {rd : Reader} (hm : MemOk rd) {args rets : Li
     exact hl
   -- the big frames
   have hbig := childFrames_of_loop hm any136_idx any136_ok any136_nb
-    (chain := σ (.n 17)) (entries := σ (.n 0)) (region := σ (.n 1)) (base := σ (.n 2))
-    (last := σ (.n 8)) (by omega) h4 (fun hne => by
+    (chain := σ (.n (val% «child_claim_list_any» "chain"))) (entries := σ (.n (val% «child_claim_list_any» "entries_ptr"))) (region := σ (.n (val% «child_claim_list_any» "region"))) (base := σ (.n (val% «child_claim_list_any» "base")))
+    (last := σ (.n (val% «child_claim_list_any» "last_g"))) (by omega) h4 (fun hne => by
       have := (callIf_of_flat hall hl17).2
         (by rw [add_sound h32 hat, const_sound h31 hat, word_one]; exact hne)
       simpa [const_sound h33 hat, word_one] using this)
   obtain ⟨osa, ca, hcla, hSa⟩ := childGroups_sound (by norm_num) (n0 := 0) (pre := []) rfl h0
     hbig a le_rfl
   -- the groups
-  have h39 : σ (.n 39) = σ (.n 17) * gen ^ (13 * a) := by
+  have h39 : σ (.n (val% «child_claim_list_any» "mid")) = σ (.n (val% «child_claim_list_any» "chain")) * gen ^ (13 * a) := by
     rw [monoIs_sound hm39 hat, h4, gen_pow_pow]
-  have h48 : σ (.n 48) = σ (.n 2) * gen ^ (136 * a) := by
+  have h48 : σ (.n (val% «child_claim_list_any» "mid_base")) = σ (.n (val% «child_claim_list_any» "base")) * gen ^ (136 * a) := by
     rw [monoIs_sound hm48 hat, h4, gen_pow_pow]
   have hgrp := childFrames_of_loop hm any17_idx any17_ok any17_nb
-    (chain := σ (.n 39)) (entries := σ (.n 0)) (region := σ (.n 1)) (base := σ (.n 48))
-    (last := σ (.n 8)) (by omega) h5 (fun hne => by
+    (chain := σ (.n (val% «child_claim_list_any» "mid"))) (entries := σ (.n (val% «child_claim_list_any» "entries_ptr"))) (region := σ (.n (val% «child_claim_list_any» "region"))) (base := σ (.n (val% «child_claim_list_any» "mid_base")))
+    (last := σ (.n (val% «child_claim_list_any» "last_g"))) (by omega) h5 (fun hne => by
       have := (callIf_of_flat hall hl18).2
         (by rw [add_sound h50 hat, const_sound h49 hat, word_one]; exact hne)
       simpa [const_sound h51 hat, word_one] using this)
@@ -562,14 +524,14 @@ theorem child_claim_list_any_sound {rd : Reader} (hm : MemOk rd) {args rets : Li
     exact (gpow_injOn (by simp only [Set.mem_Iio]; omega) (by simp only [Set.mem_Iio]; omega)
       (ofK_injective hsel)).symm
   subst hjc
-  rw [show cclNames[j] = cclNames.getD j "" by
+  rw [show cclNames[j] = cclNames.getD j 0 by
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]; rfl] at hcall
   obtain ⟨sp, ent, reg, mk, lst, hargs, hlast⟩ := childLast_sound hm hj17 hcall
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hargs
   obtain ⟨hsp, hent, hreg, hmk, hlst⟩ := hargs
-  have h57 : σ (.n 57) = σ (.n 39) * gen ^ (13 * b) := by
+  have h57 : σ (.n (val% «child_claim_list_any» "last")) = σ (.n (val% «child_claim_list_any» "mid")) * gen ^ (13 * b) := by
     rw [mono2Is_sound hm57 hat, h39, h4, h5]; simp only [gen_pow_pow]
-  have h63 : σ (.n 63) = σ (.n 48) * gen ^ (17 * b) := by
+  have h63 : σ (.n (val% «child_claim_list_any» "d0~6")) = σ (.n (val% «child_claim_list_any» "mid_base")) * gen ^ (17 * b) := by
     rw [mono2Is_sound hm63 hat, h48, h4, h5]; simp only [gen_pow_pow]
   have hpre : ([] ++ cellsBytes ca ++ cellsBytes cb).length = rate * (0 + 64 * a + 8 * b) := by
     rw [List.length_append, List.nil_append, length_cellsBytes, length_cellsBytes, hcla.2.1,

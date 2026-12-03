@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Tables.Kids.Direct
 public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.B1.Fwd.Canon
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `RelIn` along a derivation
@@ -29,7 +30,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 
 /-- **`RelIn` from a derivation by `C`**: along the walk of a valuation satisfying the body, the
 loads in `R` and the calls entered `RelIn R`. -/
-theorem relIn_of_sem {C : CallRel} {rd : Reader} {R : ℕ → Prop} {f : String} {fn : Fn}
+theorem relIn_of_sem {C : CallRel} {rd : Reader} {R : ℕ → Prop} {f : FnId} {fn : Fn}
     {args rets : List E} (hf : coreProgram.find? f = some fn) (hsem : fn.Sem C rd args rets)
     (H : ∀ σ, fn.params.map σ = args →
       Stmt.HoldsList C rd σ fn.body False (fun rs ↦ rs = rets) → ∀ es vs,
@@ -52,9 +53,9 @@ theorem relIn_of_sem {C : CallRel} {rd : Reader} {R : ℕ → Prop} {f : String}
 
 /-- **`RelIn` of a flat body**, from a derivation by `C`: for a valuation satisfying the body,
 its dispatches name callees, its loads lie in `R` and its calls entered load from `R`. -/
-theorem relIn_of_flat {C : CallRel} {rd : Reader} {R : ℕ → Prop} {f : String} {fn : Fn}
+theorem relIn_of_flat {C : CallRel} {rd : Reader} {R : ℕ → Prop} {f : FnId} {fn : Fn}
     {pre : List Stmt} {vs : List V} {args rets : List E} (hf : coreProgram.find? f = some fn)
-    (hb : fn.body = pre ++ [.ret vs]) (hfl : pre.all Stmt.flat = true)
+    (hb : fn.body = pre ⧺ [.ret vs]) (hfl : pre.all Stmt.flat = true)
     (hsem : fn.Sem C rd args rets)
     (H : ∀ σ, fn.params.map σ = args →
       Stmt.HoldsList C rd σ fn.body False (fun rs ↦ rs = rets) →
@@ -78,9 +79,9 @@ theorem relIn_of_flat {C : CallRel} {rd : Reader} {R : ℕ → Prop} {f : String
   exact hld q hq
 
 /-- `relIn_of_flat` from `Program.Rel`. -/
-theorem relIn_of_flatRel {rd : Reader} {R : ℕ → Prop} {f : String} {fn : Fn}
+theorem relIn_of_flatRel {rd : Reader} {R : ℕ → Prop} {f : FnId} {fn : Fn}
     {pre : List Stmt} {vs : List V} {args rets : List E} (hf : coreProgram.find? f = some fn)
-    (hb : fn.body = pre ++ [.ret vs]) (hfl : pre.all Stmt.flat = true)
+    (hb : fn.body = pre ⧺ [.ret vs]) (hfl : pre.all Stmt.flat = true)
     (h : coreProgram.Rel rd f args rets)
     (H : ∀ σ, fn.params.map σ = args →
       Stmt.HoldsList (coreProgram.Rel rd) rd σ fn.body False (fun rs ↦ rs = rets) →
@@ -129,51 +130,15 @@ def seqB : Stmt → Bool
   | .atom _ | .call .. | .callIf .. | .dispatch .. => true
   | _ => false
 
-theorem noLoadIte_of_seqB {s : Stmt} (h : seqB s = true) : noLoadIte s = true := by
-  cases s <;> simp_all [seqB, noLoadIte]
-
-/-- **A statement of a sequence of such statements holds** when the sequence does. -/
-theorem holds_of_mem_seq {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop} :
-    ∀ (ss : List Stmt) {next : Prop}, ss.all seqB = true → Stmt.HoldsList C rd σ ss next kret →
-      ∀ s ∈ ss, Fwd.SHolds C rd σ s
-  | [], _, _, _, _, hs => absurd hs (by simp)
-  | s :: ss, next, hok, h, t, ht => by
-    simp only [List.all_cons, Bool.and_eq_true] at hok
-    have hrest : Stmt.HoldsList C rd σ ss next kret := by
-      cases s with
-      | atom _ => exact h.2
-      | call _ _ _ => exact h.2
-      | callIf _ _ _ => exact h.2.2
-      | dispatch _ _ _ _ => exact h.2
-      | _ => simp [seqB] at hok
-    rcases List.mem_cons.mp ht with he | he
-    · subst he
-      cases t with
-      | atom _ => exact h.1
-      | call _ _ _ => exact h.1
-      | callIf _ _ _ => exact ⟨h.1, h.2.1⟩
-      | dispatch _ _ _ _ => exact h.1
-      | _ => simp [seqB] at hok
-    · exact holds_of_mem_seq ss hok.2 hrest t he
-
-/-- A statement read at a position of a block is in it. -/
-theorem mem_of_slice {ss : List Stmt} {s : Stmt} {i : ℕ}
-    (h : tbStmtsEqb [s] ((ss.drop i).take 1) = true) : s ∈ ss := by
-  have e := tbStmtsEqb_sound h
-  have : s ∈ (ss.drop i).take 1 := by rw [← e]; simp
-  exact List.mem_of_mem_drop (List.mem_of_mem_take this)
-
 /-- Neither a call, a conditional call nor a dispatch. -/
 def noCallSB : Stmt → Bool
   | .call .. | .callIf .. | .dispatch .. => false
   | _ => true
 
-theorem callSF_none {σ : Val} {s : Stmt} (h : noCallSB s = true) : Stmt.callSF σ s = none := by
-  cases s with
-  | call => simp [noCallSB] at h
-  | callIf => simp [noCallSB] at h
-  | dispatch => simp [noCallSB] at h
-  | _ => rfl
+/-- A statement that is no call sets up no frame. -/
+theorem callSF_eq_none_of_noCall {σ : Val} {s : Stmt} (h : noCallSB s = true) :
+    Stmt.callSF σ s = none := by
+  cases s <;> first | rfl | simp [noCallSB] at h
 
 theorem dispOk_of_noCall {σ : Val} {s : Stmt} (h : noCallSB s = true) : DispOk σ s := by
   cases s with

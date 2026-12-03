@@ -31,10 +31,11 @@ valuation the soundness proof uses reads every value from its cell.
   blocks are walked, from the fall-through and from the target, and must end at one join, where
   the walk goes on with the book of the branch point.
 * `match` leaves its segment by a table jump: the selector's word is read from the jump table into
-  the target cell, the selector is bounded by a range check, a known bound or booleanity
-  (`selBound`: `1 + b·(1 + g^k)` with `b·b = b`, and products of such), every slot of the
-  table holds its arm's offset, and the arms end at one join.
-* A call leaves its segment into a callee frame: the callee's entry and name, the argument cells
+  the target cell, the selector is bounded by a range check, a known bound, booleanity
+  (`selBound`: `1 + b·(1 + g^k)` with `b·b = b`, and products of such) or a read from a table of
+  constants at a range-checked power (`tabRead`), every slot of the table holds its arm's offset,
+  and the arms end at one join.
+* A call leaves its segment into a callee frame: the callee's entry and index, the argument cells
   stored into the callee frame, the self frame pointer cell of a loop callee, its bounded
   arguments; the walk goes on at the return point, where the returned words are read back. A
   fused `dispatch` reads the callee from the jump table, as a `match`.
@@ -180,13 +181,8 @@ noncomputable def locTrieFrom : List ℕ → ℕ → Trie ℕ → Trie ℕ
   | [], _, t => t
   | c :: cs, k, t => natSeq (k + 1) fun k' ↦ (setF c indexDepth t k).seq fun t ↦ locTrieFrom cs k' t
 
-/-- The cells as a trie, value `k` at key `k`. -/
-noncomputable def locTrie (locs : List ℕ) : Trie ℕ := locTrieFrom locs 0 .nil
-
 /-- The cells of a list of values. -/
 noncomputable def cellsOf (loc : Trie ℕ) (vs : List Core.V) : List ℕ := vs.map (cellOf loc)
-
-
 
 /-! ## Atoms -/
 
@@ -364,8 +360,7 @@ end Atoms
 /-! ## Located atoms
 
 The walk tests an atom at every item it passes, so it looks the atom's cells up once: `locate`
-maps a core atom to its cells, evaluated by `LAtom.seq`, and `atomOkL` is `atomOk` on them
-(`atomOkL_locate`). -/
+maps a core atom to its cells, evaluated by `LAtom.seq`, and `atomOkL` is `atomOk` on them. -/
 
 /-- A core atom over the cells of its values. -/
 inductive LAtom where
@@ -470,21 +465,17 @@ theorem runCells_cellsOf (loc : Trie ℕ) : ∀ (base : ℕ) (vs : List Core.V),
     rw [← runCells_cellsOf loc (base + 1) vs]
     rfl
 
-theorem atomOkL_locate (F : Exec.Facts) (B : Book) (ψ : Trie Sym) (loc : Trie ℕ) (a : Core.Atom) :
-    atomOkL F B ψ (locate loc a) = atomOk F B ψ loc a := by
-  cases a <;> simp only [locate, atomOkL, atomOk]
-  simp only [addrOkC, addrOk, runCells_cellsOf]
-
 /-! ## Functions, the walk's context and state -/
 
-/-- What a caller knows of a function: its name, entry, arity, the self frame pointer cells of
+/-- What a caller knows of a function: its index, entry, arity, the self frame pointer cells of
 its entry environment, the bounds on its frame cells before (`pre`) and after (`post`), a pair
 `(o, n)` saying `fp[o] = g^e` with `e < n`, the bounds on memory it assumes (`mem`), a triple
-`(o, c, n)` saying that the word at `fp[o]·g^c` is `g^e` with `e < n`, and
+`(o, c, n)` saying that the word at `fp[o]·g^c` is `g^e` with `e < n` (offsets `c < 2^32`; a walk
+keeps only those, `memSmall`, the larger encoding a cut's double read, `memTwice`), and
 the tuples of frame cells `(t, os)` whose words it assumes in the program's semantic relation
 tagged `t` (`sem`, `Glob.sem`; tag `tagNe`: the two words differ). -/
 structure Sig where
-  name : String
+  id : FnId
   entry : ℕ
   nargs : ℕ
   nret : ℕ
@@ -499,7 +490,8 @@ structure Sig where
 environment `env`, at core statement `start`, with the atoms `facts` filed under their cells and
 the bounds `bnd` the previous window hands on, and the bounds on memory through its cells
 `known`, `(o, c, n)` as in `Sig.mem`, the bounds on memory read through its cells `knownIf`, a
-triple `(o, c, n)` saying that a word read at `fp[o]·g^c` is `g^e` with `e < n`, and the tagged
+triple `(o, c, n)` saying that a word read at `fp[o]·g^c` is `g^e` with `e < n` (or, at
+`c = memTwice c1 c2`, a word read at `L[fp[o]·g^c1]·g^c2`), and the tagged
 tuples of cells `sems` in the semantic relation, that it does not check but takes from
 obligations on the statements before it. -/
 structure Cut where
@@ -550,32 +542,18 @@ structure Glob where
   sem : ℕ → Core.Reader → List E → Prop
 
 /-- No function: the signature a context gives an index it does not name. -/
-def Sig.none : Sig := ⟨"", 0, 0, 0, [], [], [], [], []⟩
+def Sig.none : Sig := ⟨0, 0, 0, 0, [], [], [], [], []⟩
+
+/-- `cs.contains j` by the recursor and `Nat.beq`, which the kernel reduces without the instances of
+`BEq`. -/
+def memNat (cs : List ℕ) (j : ℕ) : Bool := List.rec (motive := fun _ ↦ Bool) false (fun c _ r ↦ Nat.beq c j || r) cs
 
 /-- The context `G` as a function with callees `cs` sees it: their signatures, and no other
 function. A window's check reads the context only so (`Cert.fxAt`), so two contexts agreeing on
-the callees give it alike (`Glob.restrict_congr`): a check stated over a function's own view of
+the callees give it alike: a check stated over a function's own view of
 its callees is the check over the whole program's. -/
 def Glob.restrict (G : Glob) (cs : List ℕ) : Glob :=
-  ⟨fun j ↦ bif cs.contains j then G.sig j else Sig.none, fun j ↦ cs.contains j && G.good j, G.jt,
-    G.sem⟩
-
-theorem Glob.restrict_congr {G G' : Glob} {cs : List ℕ}
-    (h : ∀ j ∈ cs, G.sig j = G'.sig j ∧ G.good j = G'.good j) (hjt : G.jt = G'.jt)
-    (hsem : G.sem = G'.sem) : G.restrict cs = G'.restrict cs := by
-  unfold Glob.restrict
-  rw [hjt, hsem]
-  congr 1
-  · funext j
-    cases hj : cs.contains j
-    · rfl
-    · simp only [Bool.cond_true]
-      exact (h j (List.contains_iff_mem.mp hj)).1
-  · funext j
-    cases hj : cs.contains j
-    · rfl
-    · simp only [Bool.true_and]
-      exact (h j (List.contains_iff_mem.mp hj)).2
+  ⟨fun j ↦ bif memNat cs j then G.sig j else Sig.none, fun j ↦ memNat cs j && G.good j, G.jt, G.sem⟩
 
 /-- The tag of the relation `a ≠ b` on two words, which the checker discharges itself at a call
 guarded by `a + b` (`neAt`). -/
@@ -609,8 +587,8 @@ def impPos (t : ℕ) : ℕ := (t / 2 ^ 32 - 1) % 8
 def impImm (t : ℕ) : ℕ := (t / 2 ^ 32 - 1) / 8
 
 /-- The context of one window's walk: its segments and their index, the bounds on memory words
-read through its cells `mem` (the function's `mem` and the window's `known` and `knownIf`, as in
-`Cut.knownIf`), its `known` and the cells `sems` in the semantic relation (as in `Cert`, `Cut`),
+read through its cells `mem` (the function's `mem` and the window's `known` read once, and its
+`knownIf`, as in `Cut.knownIf`), its `known` and the cells `sems` in the semantic relation (as in `Cert`, `Cut`),
 a window's end
 `win = (J, facts, bounds)`: the atoms and bounds a walk arriving at `J` hands to the next window,
 and the environment `wenv` the exits into `wJ = J` hold when no segment of the window starts
@@ -774,16 +752,29 @@ end Sel
 /-- The depth of the products `boundOk` follows in `selBound`. -/
 def selFuel : ℕ := 3
 
+/-- A memory bound `(o, c, n)` read once, at `fp[o]·g^c` (`c < 2^32`); the others are read twice
+(`memTwice`). -/
+def memSmall (m : ℕ × ℕ × ℕ) : Bool := Nat.blt m.2.1 (2 ^ 32)
+
+/-- The offset of a memory bound read twice, at `L[fp[o]·g^c1]·g^c2`, `c1 < 2^32`: the guest
+dispatches on windows it reaches through a pointer it reads in a branch (`opening_queries`' odd
+first query), which only a bound on the frame cell `o` the pointer is read through can name. -/
+def memTwice (c1 c2 : ℕ) : ℕ := 2 ^ 32 * (c2 + 1) + c1
+
 /-- A bound `e < n` on `fp[c]` from its own facts: a range check of it against a bound at most
-`n`, a read through a frame cell whose memory read is bounded at that offset (`mem`), a known
-bound, or
+`n`, a read through a frame cell whose memory read is bounded at that offset (`mem`), or through a
+frame cell read through another one whose reads twice are (`memTwice`), a known bound, or
 a selector bounded by booleanity (`selBound`). -/
 noncomputable def boundBase (mem : List (ℕ × ℕ × ℕ)) (B : Book) (bnd : List (ℕ × ℕ)) (c n : ℕ) :
     Bool :=
   (look B c).any (fun a ↦ match a with
     | .range x _ k => x == c && Nat.ble k n
     | .instr _ (.deref o1 o2 o3 .cell) =>
-        o3 == c && mem.any fun m ↦ m.1 == o1 && m.2.1 == o2 && Nat.ble m.2.2 n
+        o3 == c && (mem.any (fun m ↦ m.1 == o1 && m.2.1 == o2 && Nat.blt o2 (2 ^ 32) && Nat.ble m.2.2 n) ||
+          (look B o1).any fun b ↦ match b with
+            | .instr _ (.deref p0 c1 o1' .cell) => o1' == o1 && Nat.blt c1 (2 ^ 32) &&
+                mem.any fun m ↦ m.1 == p0 && m.2.1 == memTwice c1 o2 && Nat.ble m.2.2 n
+            | _ => false)
     | _ => false) ||
   bnd.any (fun p ↦ p.1 == c && Nat.ble p.2 n) ||
   (match selBound B selFuel c with
@@ -797,10 +788,50 @@ noncomputable def boundScaled (F : Exec.Facts) (ψ : Trie Sym) (mem : List (ℕ 
   | some k => Nat.ble k n && boundBase mem B bnd x (n - k)
   | none => false
 
+/-! ### Words read from a table of constants
+
+A word read at `fp[w]·fp[x]·g^o` with `fp[x] = g^d`, `d < k` by a range check, from a table at
+`fp[w]` whose slots `o .. o + k - 1` each hold a constant `g^e` with `e < n`, is such a constant:
+the guest dispatches on words of tables it fills itself (`depth_odd`, `four_rem` in
+`verify_bus_gkr`), read at a range-checked power. -/
+
+/-- The book holds, under some cell, an atom `p` accepts. -/
+noncomputable def bookAny (p : Exec.Atom → Bool) (B : Book) : Bool :=
+  Trie.rec (motive := fun _ ↦ Bool) false
+    (fun v _ _ al ar ↦ (match v with
+      | some l => l.any p
+      | none => false) || al || ar) B
+
+/-- Slot `i` of the table at `fp[w]` holds a constant `g^e`, `e < n`: a `DEREF` stores it there. -/
+noncomputable def slotOk (F : Exec.Facts) (ψ : Trie Sym) (B : Book) (w n i : ℕ) : Bool :=
+  bookAny (fun a ↦ match a with
+    | .instr _ (.deref o1 o2 o3 .cell) => o1 == w && o2 == i &&
+        (match gpAt F B ψ o3 with
+          | some e => Nat.blt e n
+          | none => false)
+    | _ => false) B
+
+/-- The table at `fp[w]`, read at `fp[x]·g^o` with `fp[x]` range checked below `k`: its slots
+`o .. o + k - 1` hold constants below `n`. -/
+noncomputable def tabAt (F : Exec.Facts) (ψ : Trie Sym) (B : Book) (w x o n : ℕ) : Bool :=
+  (look B x).any fun a ↦ match a with
+    | .range x' _ k => x' == x && (List.range k).all fun d ↦ slotOk F ψ B w n (d + o)
+    | _ => false
+
+/-- `fp[c]` is read from a table of constants below `n` (`tabAt`) at `fp[p]·g^o`,
+`fp[p] = fp[w]·fp[x]`. -/
+noncomputable def tabRead (F : Exec.Facts) (ψ : Trie Sym) (B : Book) (c n : ℕ) : Bool :=
+  (look B c).any fun a ↦ match a with
+    | .instr _ (.deref p o c' .cell) => c' == c && (look B p).any fun b ↦ match b with
+      | .instr _ (.mul w x p') => p' == p && (tabAt F ψ B w x o n || tabAt F ψ B x w o n)
+      | _ => false
+    | _ => false
+
 /-- A bound `e < n` on `fp[c]`: `boundBase`, a known power `g^k`, `k < n` (`gpAt`: `verify_tables`'
 `kappa_g = kb[0]·g^adj`, a constant), or a product `fp[c] = fp[x]·g^k` by a known power of `g`
 with `fp[x]` bounded by `n - k` (`boundScaled`): the guest shifts a bounded exponent by a
-constant (`check_opening_terminal`'s `kb[i]·g^adj`). -/
+constant (`check_opening_terminal`'s `kb[i]·g^adj`); or a word read from a table of constants
+(`tabRead`). -/
 noncomputable def boundOk0 (F : Exec.Facts) (ψ : Trie Sym) (mem : List (ℕ × ℕ × ℕ)) (B : Book)
     (bnd : List (ℕ × ℕ)) (c n : ℕ) : Bool :=
   boundBase mem B bnd c n ||
@@ -810,7 +841,8 @@ noncomputable def boundOk0 (F : Exec.Facts) (ψ : Trie Sym) (mem : List (ℕ × 
   (look B c).any (fun a ↦ match a with
     | .instr _ (.mul x y z) => z == c &&
         (boundScaled F ψ mem B bnd x y n || boundScaled F ψ mem B bnd y x n)
-    | _ => false)
+    | _ => false) ||
+  tabRead F ψ B c n
 
 /-- A bound `e < n` on `fp[c]`: `boundOk0` of it, or of a cell it is a copy of (a returned word
 copied into a return cell, as `list_split` and `log2_ceil_in_the_exponent` return a checked
@@ -875,12 +907,12 @@ noncomputable def semOk (B : Book) (ne : ℕ → ℕ → Bool) (sel : Option (�
 def postBnd (cs : List ℕ) (post : List (ℕ × ℕ)) : List (ℕ × ℕ) :=
   post.map fun p ↦ (frameCell cs p.1, p.2)
 
-/-- What a call needs of the callee `s` into the frame `fp[q]`: its name, arity, stored
+/-- What a call needs of the callee `s` into the frame `fp[q]`: its index, arity, stored
 arguments and self frame pointer cells, bounded arguments and memory, its semantic tuples (pairs
 `ne` knows different; at a dispatch's arm, `sel`). -/
 noncomputable def callOk (X : Fx) (B : Book) (ψ : Trie Sym) (bnd : List (ℕ × ℕ)) (ne : ℕ → ℕ → Bool)
-    (sel : Option (ℕ × ℕ)) (s : Sig) (f : String) (q : ℕ) (args : List ℕ) (nrets : ℕ) : Bool :=
-  f == s.name && args.length == s.nargs && nrets == s.nret && storesOk B q 2 args &&
+    (sel : Option (ℕ × ℕ)) (s : Sig) (f : FnId) (q : ℕ) (args : List ℕ) (nrets : ℕ) : Bool :=
+  f == s.id && args.length == s.nargs && nrets == s.nret && storesOk B q 2 args &&
     envStoresOk B q s.env && preOk X.F ψ X.mem B bnd args s.pre && memOk X.known args s.mem &&
     semOk B ne sel X.sems args s.sem &&
     s.post.all (fun p ↦ Nat.ble 2 p.1 && Nat.blt p.1 (2 + s.nargs + s.nret))
@@ -901,9 +933,9 @@ noncomputable def armsOk (G : Glob) (entry base : ℕ) : ℕ → List ℕ → Bo
   | _, [] => true
   | j, a :: as => G.jt.get (base + j) == some (entry + a) && armsOk G entry base (j + 1) as
 
-/-- Slot `base + j` holds the entry of the callee named `fs[j]`, a callee meeting `ok j`. -/
-noncomputable def tableCallsOk (X : Fx) (base : ℕ) (ok : ℕ → String → Sig → Bool) :
-    ℕ → List String → Bool
+/-- Slot `base + j` holds the entry of the callee `fs[j]`, a callee meeting `ok j`. -/
+noncomputable def tableCallsOk (X : Fx) (base : ℕ) (ok : ℕ → FnId → Sig → Bool) :
+    ℕ → List FnId → Bool
   | _, [] => true
   | j, f :: fs => (match X.G.jt.get (base + j) with
       | some pc => match calleeAt X pc with
@@ -914,13 +946,24 @@ noncomputable def tableCallsOk (X : Fx) (base : ℕ) (ok : ℕ → String → Si
 /-- The returned words read back from the callee frame `fp[q]`. -/
 noncomputable def loadsOk (B : Book) (q o : ℕ) (rets : List ℕ) : Bool := storesOk B q o rets
 
-/-- A tail call's next frame `fp·g^S` holds `fp[c]` at cell `S + o`: one cell, or a copy. -/
-noncomputable def nextHolds (B : Book) (S o c : ℕ) : Bool := sameOk B (S + o) c
+/-- A store of `fp[c]` at offset `o` through a cell the environment `ψ` (the exit's) knows to hold
+`fp·g^S`. -/
+noncomputable def storedNext (B : Book) (ψ : Trie Sym) (S o c : ℕ) : Bool :=
+  (look B c).any fun a ↦ match a with
+    | .instr _ (.deref q o' c' .cell) => o' == o && c' == c && (match ψ.get q with
+      | some (.fpg e) => e == S
+      | _ => false)
+    | _ => false
+
+/-- A tail call's next frame `fp·g^S` holds `fp[c]` at cell `S + o`: one cell, a copy, or a store
+through the next frame's pointer. -/
+noncomputable def nextHolds (B : Book) (ψ : Trie Sym) (S o c : ℕ) : Bool :=
+  sameOk B (S + o) c || storedNext B ψ S o c
 
 /-- A tail call's arguments in the next frame. -/
-noncomputable def tailArgsOk (B : Book) (S : ℕ) : ℕ → List ℕ → Bool
+noncomputable def tailArgsOk (B : Book) (ψ : Trie Sym) (S : ℕ) : ℕ → List ℕ → Bool
   | _, [] => true
-  | o, c :: cs => nextHolds B S o c && tailArgsOk B S (o + 1) cs
+  | o, c :: cs => nextHolds B ψ S o c && tailArgsOk B ψ S (o + 1) cs
 
 /-- A tail call's self frame pointer cell `S + o` of the next frame holds `fp·g^S`: a copy of a
 cell the exit's environment knows so. -/
@@ -1006,19 +1049,19 @@ noncomputable def retOk (X : Fx) (vs : List Core.V) (st : CS) (P : List Core.Ato
   | none => false
 
 /-- A loop's closing tail call to `s` at the next frame `fp·g^S` from the branch position `st`
-with exit `x`, guarded by `fp[oc]`: the callee's name and arity, no returns, bounds after or on
+with exit `x`, guarded by `fp[oc]`: the callee's index and arity, no returns, bounds after or on
 memory, its bounded arguments and semantic tuples (pairs `neAt oc` knows different), the
-arguments, the self frame
-pointer cells and the return registers copied into the next frame, every pending atom found,
-and the fall-through returning. -/
-noncomputable def tailOk (X : Fx) (st : CS) (x : Exec.Exit) (oc S : ℕ) (s : Sig) (f : String)
+arguments, the self frame pointer cells and the return registers in the next frame (computed
+there or stored through its pointer, `nextHolds`), every pending atom found, and the
+fall-through returning. -/
+noncomputable def tailOk (X : Fx) (st : CS) (x : Exec.Exit) (oc S : ℕ) (s : Sig) (f : FnId)
     (ca : List ℕ) (P : List Core.Atom) : Bool :=
-  f == s.name && ca.length == s.nargs && s.nret == 0 && X.nret == 0 &&
+  f == s.id && ca.length == s.nargs && s.nret == 0 && X.nret == 0 &&
     preOk X.F st.psi X.mem st.book st.bnd ca s.pre && s.mem.isEmpty && X.post.isEmpty &&
     semOk st.book (neAt st.book oc) none X.sems ca s.sem &&
-    tailArgsOk st.book S 2 ca &&
+    tailArgsOk st.book x.env S 2 ca &&
     s.env.all (fun p ↦ Sym.beq p.2 (.fpg 0) && tailEnvOk st.book x.env S p.1) &&
-    nextHolds st.book S 0 0 && nextHolds st.book S 1 1 && pendOk X st P && !X.main &&
+    nextHolds st.book x.env S 0 0 && nextHolds st.book x.env S 1 1 && pendOk X st P && !X.main &&
     (match endAt st with
       | some se => decide (se.seg.exit.kind = .ret)
       | none => false)
@@ -1207,7 +1250,7 @@ end
 /-! ## A function, by windows
 
 A function is checked in windows, each by its own kernel evaluation: window `i` runs the executor
-from its start (`execWin`) to its end offset and walks its core statements from its start, with
+from its start (`execWinS`) to its end offset and walks its core statements from its start, with
 the facts and bounds the previous window hands on; it ends at the next window's start, a join
 where it hands on what the next needs (`Fx.win`, `handOk`) in an environment holding the next
 one's, or, the last, by the return. A function of one window is `cuts = []`. -/
@@ -1262,7 +1305,8 @@ noncomputable def Cert.fxAt (G : Glob) (f : CompiledFunction) (cf : Core.Fn) (C 
     (i : ℕ) (segs : List Exec.Seg) (idx : Trie Exec.Seg) (loc : Trie ℕ) : Fx :=
   ⟨G.restrict C.callees, C.facts, f.entryPc, segs, idx, loc, cf.params.length, C.nret, main,
     C.callees, C.post,
-    C.mem ++ ((C.cutAt i).known ++ (C.cutAt i).knownIf), (C.cutAt i).known, (C.cutAt i).sems,
+    C.mem.filter memSmall ++ ((C.cutAt i).known.filter memSmall ++ (C.cutAt i).knownIf), (C.cutAt i).known,
+    (C.cutAt i).sems,
     bif Nat.blt i C.cuts.length then
       some ((C.cutAt (i + 1)).J, (C.cutAt (i + 1)).facts, (C.cutAt (i + 1)).bnd)
     else none,

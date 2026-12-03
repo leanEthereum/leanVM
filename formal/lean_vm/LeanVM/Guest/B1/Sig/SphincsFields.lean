@@ -11,6 +11,8 @@ module
 public import LeanVM.Guest.B1.Sig.SphincsDigestT
 public import LeanVM.Guest.B1.Sig.Shifts
 import LeanVM.Guest.B1.Sig.Decide
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
 
 /-!
 # The digest's fields
@@ -202,7 +204,7 @@ theorem pw_eq {s : Nat} (hs : s < 128) : pw s = coordBasis s := by
   · rw [Nat.div_eq_of_lt (Nat.pow_lt_pow_right (by norm_num) h)]
   · obtain ⟨t, rfl⟩ : ∃ t, s = 64 + t := ⟨s - 64, by omega⟩
     rw [show 64 + t - 64 = t by omega, pow_add, Nat.mul_div_cancel_left _ (Nat.two_pow_pos 64),
-      ← ofBits_mod (2 ^ 64 * 2 ^ t), Nat.mul_mod_right]
+      ← K.ofBits_mod (2 ^ 64 * 2 ^ t), Nat.mul_mod_right]
 
 /-- **A word times `2^s`**: below the limb's top, the bit pattern `2^s · v`. -/
 theorem pw_mul {s v : Nat} (hs : s < 128) (h : 2 ^ (s % 64) * v < 2 ^ 64) :
@@ -471,9 +473,9 @@ theorem mdPlaces_limbs (i0 : Nat) : ∀ n, mdPlaces i0 n =
     E.ofLimbs (mdPlacesLimb i0 0 n) (mdPlacesLimb i0 1 n)
   | 0 => by
       show (0 : E) = E.ofLimbs 0 0
-      rw [← word_zero, word, ofBits_zero]
+      rw [← word_zero, word, K.ofBits_zero]
   | n + 1 => by
-      rw [mdPlaces_succ, mdPlaces_limbs i0 n, mdPlace_limbs, ofLimbs_add]
+      rw [mdPlaces_succ, mdPlaces_limbs i0 n, mdPlace_limbs, add_limbs]
       rfl
 
 /-- **`corr0`, `corr1`** are the places of the two cells' bytes, checked limb by limb. -/
@@ -624,7 +626,7 @@ theorem sForsFields_sound {T : Nat} (hb : BitsAt σ T) (h : AtomsHold rd σ sFor
   have h0 : σ (.n (300 + 29 * c)) = σ (sMdBit (10 * c + 0)) + eOfNat (2 * c) := by
     by_cases hc0 : c = 0
     · subst hc0
-      have e := hF.atom (a := .copy (.n 300) (sMdBit 0)) (by simp [sForsField, copyS])
+      have e := hF.atom (a := .copy (.n (val% «verify_sig_lean_sphincs» "vals[9]")) (sMdBit 0)) (by simp [sForsField, copyS])
       simp only [Atom.Holds] at e
       simpa [Value.eOfNat_zero] using e
     · have k := hF.atom (a := .const (.n (299 + 29 * c)) (word (2 * c) 0))

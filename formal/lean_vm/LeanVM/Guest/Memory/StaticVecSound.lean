@@ -131,7 +131,7 @@ theorem transBV_proj (pre : List (ℕ × ℕ)) (b : AffV) :
   rw [show (b.proj i).cs = b.cs.map fun q => (q.1, q.2.getD i 0) from rfl, sumB_map]
   rfl
 
-theorem siteBV_proj (cert : String → CertV) (wl : String → Option ℕ) (g : String) :
+theorem siteBV_proj (cert : FnId → CertV) (wl : FnId → Option ℕ) (g : FnId) :
     (siteBV cert ρ ps g args).map (AccV.proj i) =
       siteB (fun g => (cert g).proj i) wl false ρ ps g args := by
   unfold siteBV siteB
@@ -186,31 +186,108 @@ theorem siteBV_proj (cert : String → CertV) (wl : String → Option ℕ) (g : 
       · rfl
       · rfl
 
+theorem siteBVL_proj (cert : FnId → CertV) (wl : FnId → Option ℕ) (g : FnId) (a0 k : ℕ) :
+    (siteBVL cert ρ ps g args a0 k).map (AccV.proj i) =
+      siteBL (fun g => (cert g).proj i) wl false ρ ps g args a0 k := by
+  unfold siteBVL siteBL
+  simp only [phB, Bool.false_eq_true, ↓reduceIte]
+  rcases cert g with _ | ⟨pre, b, ks⟩ | ⟨endc, pre, b, ks⟩
+  · rfl
+  · rfl
+  · rcases endc with _ | e
+    · simp only [CertV.proj]
+      rcases args[0]? with _ | v0
+      · rfl
+      · rcases args[1]? with _ | v1
+        · rfl
+        · dsimp only
+          rcases cls ρ ps v0 with a | _ | _
+          · dsimp only
+            split_ifs with hak
+            · rcases cls ρ ps v1 with e | k' | _
+              · dsimp only
+                split_ifs
+                · rw [← transBV_proj]
+                  rcases transBV ρ ps args pre b with _ | r
+                  · rfl
+                  · simp only [Option.map_some, AccV.proj, AffV.proj_add, AffV.proj_scale]; rfl
+                · rfl
+              · dsimp only
+                rw [← transBV_proj]
+                rcases transBV ρ ps args pre b with _ | r
+                · rfl
+                · simp only [Option.map_some]
+                  by_cases hr : r.1.cs = []
+                  · simp only [hr, ↓reduceIte, Option.map_some]
+                    split
+                    · simp only [AccV.proj, AffV.proj_add]; rfl
+                    · rename_i hne
+                      exact absurd (by simp only [AccV.proj, AffV.proj, hr, List.map_nil]) hne
+                  · simp only [hr, ↓reduceIte, Option.map_none]
+                    split
+                    · rename_i heq
+                      exact absurd heq (by simpa only [AccV.proj, AffV.proj, List.map_eq_nil_iff] using hr)
+                    · rfl
+              · rfl
+            · rfl
+          · rfl
+          · rfl
+    · rfl
+
+theorem siteBVC_proj (cert : FnId → CertV) (wl : FnId → Option ℕ) (ρ2 : Env × BEnv) (c : V) (g : FnId) :
+    (siteBVC cert ρ2 ps c g args).map (AccV.proj i) =
+      siteBC (fun g => (cert g).proj i) wl false ρ2 ps c g args := by
+  unfold siteBVC siteBC
+  rcases guardB ρ2.2 c with _ | ⟨a0, k⟩
+  · exact siteBV_proj i cert wl g
+  · dsimp only
+    have hl := siteBVL_proj (ρ := ρ2.1) (ps := ps) (args := args) i cert wl g a0 k
+    rcases hv : siteBVL cert ρ2.1 ps g args a0 k with _ | r
+    · rw [hv] at hl
+      simp only [Option.map_none] at hl
+      rw [← hl]
+      exact siteBV_proj i cert wl g
+    · rw [hv] at hl
+      simp only [Option.map_some] at hl
+      rw [← hl]
+      rfl
+
 /-! ## Blocks -/
 
 theorem atomB_false (ks : List (V × ℕ)) (ρ : Env × BEnv) (a : Atom) :
     atomB false ks ps ρ a = some (Acc.zero, envAtom ks ρ a) := by
   cases a with
   | const v w =>
-      simp only [atomB, envAtom]
-      rcases vlookup v ks with _ | e
+      simp only [atomB, atomConst, envAtom]
+      rcases lookupK v ks with _ | e
       · rfl
       · dsimp only
         split_ifs <;> rfl
+  | copy d s =>
+      simp only [atomB, atomCopy, envAtom, cls]
+      rcases lookupV s ρ.1 with _ | e
+      · dsimp only
+        split
+        · rename_i heq; split at heq <;> cases heq
+        · rfl
+      · rfl
   | hint h => cases h <;> rfl
+  | mul => simp [atomB, atomMul, envAtom]
   | _ => rfl
 
-variable {cert : String → CertV} {wl : String → Option ℕ} {ks : List (V × ℕ)} {self : String}
+variable {cert : FnId → CertV} {wl : FnId → Option ℕ} {ks : List (V × ℕ)} {self : FnId}
 
 theorem blockRV_cons (s : Stmt) (ss : List Stmt) (ρ : Env × BEnv) :
     blockRV cert ks ps self (s :: ss) ρ = match stmtRV cert ks ps self s ρ with
       | none => none
       | some (r, some ρ') => Option.addAccV (some r) (blockRV cert ks ps self ss ρ')
-      | some (r, none) => some r := rfl
+      | some (r, none) => some r :=
+  consKV_eq _ _
 
 theorem armsRV_cons (a : List Stmt) (as : List (List Stmt)) (ρ : Env × BEnv) :
     armsRV cert ks ps self (a :: as) ρ =
-      Option.maxAccV (blockRV cert ks ps self a ρ) (armsRV cert ks ps self as ρ) := rfl
+      Option.maxAccV (blockRV cert ks ps self a ρ) (armsRV cert ks ps self as ρ) :=
+  Option.maxAccVK_eq _ _
 
 /-- Coordinate `i` of a statement's result. -/
 def projS (r : AccV × Option (Env × BEnv)) : Acc × Option (Env × BEnv) := (r.1.proj i, r.2)
@@ -236,11 +313,11 @@ theorem blockRV_proj : ∀ (ss : List Stmt) (ρ : Env × BEnv),
             rw [atomB_false]
             simp [projS, AccV.proj_zero]
         | ite c z n =>
-            show ((Option.maxAccV (blockRV cert ks ps self z ρ) (blockRV cert ks ps self n ρ)).map
+            show ((Option.maxAccVK (blockRV cert ks ps self z ρ) (blockRV cert ks ps self n ρ)).map
                 fun r => (r, some ρ)).map (projS i) =
-              (Option.maxAcc (blockR (fun g => (cert g).proj i) wl false ks ps self z ρ)
+              (Option.maxAccK (blockR (fun g => (cert g).proj i) wl false ks ps self z ρ)
                 (blockR (fun g => (cert g).proj i) wl false ks ps self n ρ)).map fun r => (r, some ρ)
-            rw [map_pair_proj, maxAccV_proj, blockRV_proj z ρ, blockRV_proj n ρ]
+            rw [Option.maxAccVK_eq, Option.maxAccK_eq, map_pair_proj, maxAccV_proj, blockRV_proj z ρ, blockRV_proj n ρ]
         | match_ x arms =>
             show ((armsRV cert ks ps self arms ρ).map fun r => (r, some ρ)).map (projS i) =
               (armsR (fun g => (cert g).proj i) wl false ks ps self arms ρ).map fun r => (r, some ρ)
@@ -251,14 +328,14 @@ theorem blockRV_proj : ∀ (ss : List Stmt) (ρ : Env × BEnv),
             rw [map_pair_proj, siteBV_proj]
         | callIf c g args =>
             show (if g = self then none
-                else (Option.addAccV (siteBV cert ρ.1 ps g args) (some AccV.zero)).map
+                else (Option.addAccV (siteBVC cert ρ ps c g args) (some AccV.zero)).map
                   fun r => (r, some ρ)).map (projS i) =
               if g = self then none
-                else (Option.addAcc (siteB (fun g => (cert g).proj i) wl false ρ.1 ps g args)
+                else (Option.addAcc (siteBC (fun g => (cert g).proj i) wl false ρ ps c g args)
                   (phB wl false g)).map fun r => (r, some ρ)
             split_ifs
             · rfl
-            · rw [map_pair_proj, addAccV_proj, siteBV_proj i cert wl]
+            · rw [map_pair_proj, addAccV_proj, siteBVC_proj i cert wl]
               rfl
         | dispatch x gs args rets =>
             show ((maxBV (fun g => siteBV cert ρ.1 ps g args) gs).map fun r => (r, some ρ)).map (projS i) =
@@ -293,8 +370,8 @@ theorem leB_proj {w : Vec} {r : AccV} {b : AffV} (h : AffV.leB ⟨w.add r.1.c, r
   exact ⟨hc, trivial⟩
 
 /-- **A vector check passes only if each coordinate's does.** -/
-theorem chkFnV_proj {look : String → CertV} {own : CertV} {w : Vec} {fn : Fn}
-    (h : chkFnV look own w fn = true) (wl : String → Option ℕ) :
+theorem chkFnV_proj {look : FnId → CertV} {own : CertV} {w : Vec} {fn : Fn}
+    (h : chkFnV look own w fn = true) (wl : FnId → Option ℕ) :
     chkFn (fun g => (look g).proj i) wl false (own.proj i) (w.getD i 0) fn = true := by
   cases own with
   | none => rfl
@@ -303,13 +380,21 @@ theorem chkFnV_proj {look : String → CertV} {own : CertV} {w : Vec} {fn : Fn}
       show chkFn (fun g => (look g).proj i) wl false (.stat pre (b.proj i) ks) (w.getD i 0) fn = true
       unfold chkFn
       dsimp only
-      rw [← blockRV_proj (cert := look)]
-      rcases hb : blockRV look ks fn.params fn.name fn.body ([], []) with _ | r
-      · rw [hb] at h; cases h
-      · rw [hb] at h
-        simp only [Bool.and_eq_true] at h
-        simp only [Option.map_some, Bool.and_eq_true]
-        exact ⟨leB_proj i h.1, h.2⟩
+      have hs : ∀ body, statBV look pre b ks w fn body = true →
+          statB (fun g => (look g).proj i) wl false pre (b.proj i) ks (w.getD i 0) fn body = true := by
+        intro body hb'
+        unfold statBV at hb'
+        unfold statB
+        rw [← blockRV_proj (cert := look)]
+        rcases hb : blockRV look ks fn.params fn.id body ([], []) with _ | r
+        · rw [hb] at hb'; cases hb'
+        · rw [hb] at hb'
+          simp only [Bool.and_eq_true] at hb'
+          simp only [Option.map_some, Bool.and_eq_true]
+          exact ⟨leB_proj i hb'.1, hb'.2⟩
+      rcases Bool.or_eq_true_iff.mp h with h | h
+      · rw [hs _ h]; rfl
+      · rw [selSplit_mono hs h, Bool.or_true]
   | loop endc pre b ks =>
       simp only [chkFnV] at h
       show chkFn (fun g => (look g).proj i) wl false (.loop endc pre (b.proj i) ks) (w.getD i 0) fn = true
@@ -320,7 +405,7 @@ theorem chkFnV_proj {look : String → CertV} {own : CertV} {w : Vec} {fn : Fn}
       · rw [hs] at h
         dsimp only at h ⊢
         rw [← blockRV_proj (cert := look)]
-        rcases hb : blockRV look ks fn.params fn.name pre' ([], []) with _ | r
+        rcases hb : blockRV look ks fn.params fn.id pre' ([], []) with _ | r
         · rw [hb] at h; cases h
         · rw [hb] at h
           simp only [Bool.and_eq_true] at h

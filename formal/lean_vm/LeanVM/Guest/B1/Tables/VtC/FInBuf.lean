@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Tables.VtC.FInBuf
 
-  Where the loads of statements `2685 ..< 5525` read: inside `fp_w`, the cursor's words, the
+  Where the loads of statements `x@9 ..< nxt[0]@42` read: inside `fp_w`, the cursor's words, the
   challenges' products and the equality prefix.
 -/
 
@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Tables.VtC.FComplete
 public import LeanVM.Guest.B1.Tables.VtC.InBuf
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The window's loads, inside buffers
@@ -30,10 +32,6 @@ open LeanVM.Protocol.Verifier (gen)
 def BufWin (σ : Val) (bufs : List (E × ℕ)) (p : V) (len : ℕ) : Prop :=
   ∃ q ∈ bufs, ∃ j : ℕ, σ p = q.1 * gen ^ j ∧ j + len ≤ q.2
 
-theorem BufWin.of_mem {σ : Val} {bufs : List (E × ℕ)} {p : V} {len : ℕ}
-    (h : (σ p, len) ∈ bufs) : BufWin σ bufs p len :=
-  ⟨_, h, 0, by simp, by simp⟩
-
 theorem BufWin.inBuf {σ : Val} {bufs : List (E × ℕ)} {p : V} {len : ℕ}
     (h : BufWin σ bufs p len) {off : ℕ} (ho : off < len) : InBuf σ bufs p off := by
   obtain ⟨q, hq, j, e, hj⟩ := h
@@ -49,22 +47,22 @@ section
 variable {rd : Reader} {w : ℕ → E} {args : List E}
 
 /-- **The window's loads land in buffers.** -/
-theorem vtF_loadsInBuf (hl : args.length = 20) {bufs : List (E × ℕ)}
-    (h13 : BufWin (vtσ rd w args) bufs (.n 13) 16)
-    (hcur : BufWin (vtσ rd w args) bufs (.n 2647) 153)
-    {τs : ℕ → ℕ} (hkbt : ∀ t < 6, vtσ rd w args (.n (27 + t)) = gen ^ τs t)
-    {n : ℕ} (hgn : vtσ rd w args (.n 2544) = gen ^ n) (hτn : ∀ t < 6, τs t ≤ n)
-    (hcp : BufWin (vtσ rd w args) bufs (.n 2630) (n + 1))
-    (hpe : BufWin (vtσ rd w args) bufs (.n 2651) (n + 1)) :
-    LoadsInBuf (vtσ rd w args) bufs ((vtPre.drop 2685).take (5525 - 2685)) := by
+theorem vtF_loadsInBuf (hl : args.length = 21) {bufs : List (E × ℕ)}
+    (h13 : BufWin (vtσ rd w args) bufs (.n (val% «verify_tables» "fp_w")) 16)
+    (hcur : BufWin (vtσ rd w args) bufs (.n (val% «verify_tables» "cursor@5")) 153)
+    {τs : ℕ → ℕ} (hkbt : ∀ t < 6, vtσ rd w args (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τs t)
+    {n : ℕ} (hgn : vtσ rd w args (.n (val% «verify_tables» "g_zc_n")) = gen ^ n) (hτn : ∀ t < 6, τs t ≤ n)
+    (hcp : BufWin (vtσ rd w args) bufs (.n (val% «verify_tables» "zc_cprod")) (n + 1))
+    (hpe : BufWin (vtσ rd w args) bufs (.n (val% «verify_tables» "zc_peq")) (n + 1)) :
+    LoadsInBuf (vtσ rd w args) bufs ((vtPre.drop (pos% «verify_tables» "x@9")).take (pos% «verify_tables» "nxt[0]@42" - pos% «verify_tables» "x@9")) := by
   intro d p off hs
-  rw [tbStmtsEqb_sound vtF_split] at hs
+  rw [stmtsEqb_sound vtF_split] at hs
   rcases List.mem_append.mp hs with hs | hs
   swap
   · simp at hs
   cases hr : rdFpw (.atom (.load d p off))
   · have hf : Stmt.atom (.load d p off) ∈ vtFTags.flatMap vtFTagT := by
-      rw [← tbStmtsEqb_sound vtF_cover]
+      rw [← stmtsEqb_sound vtF_cover]
       exact List.mem_filter.mpr ⟨hs, by simp [hr, autoB, Fwd.pureB, hintB]⟩
     obtain ⟨q, hq, hsq⟩ := List.mem_flatMap.mp hf
     rcases vtFTags_spec q hq with ⟨h0, hk⟩ | ⟨h1, hj⟩ | ⟨h3, ht⟩
@@ -83,7 +81,7 @@ theorem vtF_loadsInBuf (hl : args.length = 20) {bufs : List (E × ℕ)}
       simp only at h3 ht
       subst h3
       obtain ⟨e1, e3⟩ := vtF_airVals (w := w) hl hkbt hgn hτn ht
-      have hfilt := tbStmtsEqb_sound (vtAirT_rest t ht)
+      have hfilt := stmtsEqb_sound (vtAirT_rest t ht)
       simp only [vtFTagT] at hsq
       rw [hfilt] at hsq
       simp only [vtAirRest, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq,
@@ -93,7 +91,7 @@ theorem vtF_loadsInBuf (hl : args.length = 20) {bufs : List (E × ℕ)}
       · exact hpe.shift (by have := hτn t ht; omega) e3
   · match p, hr with
     | .n 13, _ =>
-      have hm : Stmt.atom (.load d (.n 13) off) ∈ vtEvL :=
+      have hm : Stmt.atom (.load d (.n (val% «verify_tables» "fp_w")) off) ∈ vtEvL :=
         vtEvL_mem (vtF_mem hs) (fun _ _ _ h ↦ by cases h)
       have := List.all_eq_true.mp vtF_loadsBelow _ hm
       simp only at this

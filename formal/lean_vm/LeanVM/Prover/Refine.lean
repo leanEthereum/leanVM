@@ -27,13 +27,12 @@ fuel P sp h cs` (`LeanVM/Protocol/Compile/Rom/Prover.lean`) carries the history 
 openings off it, and search nonces with `findNonceM`: they make the same calls in the same order.
 Along a history whose walk ends at the runner's node (`Hs.walk h = S`), they are equal
 (`runFrom_eq_proveFromM`): the runner's moves on a matching node are the replay's (`msgAt`,
-`wordAt`), and off one (`0`, the empty rows) too.
+`wordAt`, `outsideKAt`), and off one (`0`, the empty rows, any challenge) too.
 
 * `runScript_eq_proveM`: from a seed, the runner's proof is the honest prover's, `none` where it
   fails.
 * `simulateQ_runScript`, `simulateQ_seedRunScript`: answering the queries by any implementation
-  is running with it; at Keccak-256 and Keccak-f[1600] (`Guest.Budget.deployedKeccakCalls`) the runner in
-  `Id` (`atKeccak_seedRunScript`).
+  is running with it.
 -/
 
 namespace LeanVM.Prover
@@ -58,6 +57,12 @@ theorem msgAt_eq (Hs : Script β) (l : List Ev) : Hs.msgAt l = msgOf (Hs.walk l)
 
 theorem wordAt_eq (Hs : Script β) (l : List Ev) : Hs.wordAt l = wordOf (Hs.walk l) := by
   unfold wordAt
+  generalize Hs.walk l = o
+  rcases o with _ | (_ | _ | _ | _ | _ | _) <;> rfl
+
+theorem outsideKAt_eq (Hs : Script β) (l : List Ev) :
+    Hs.outsideKAt l = outsideKOf (Hs.walk l) := by
+  unfold outsideKAt
   generalize Hs.walk l = o
   rcases o with _ | (_ | _ | _ | _ | _ | _) <;> rfl
 
@@ -95,11 +100,17 @@ theorem ofScript_word {β : Type} (Hs : Script β) (h : List Ev) :
   show Hs.wordAt (h.drop 0) = _
   rw [List.drop_zero, Script.wordAt_eq]
 
+/-- The replay's proof of work at a history asks what the runner's at the walk's node does. -/
+theorem ofScript_outsideK {β : Type} (Hs : Script β) (h : List Ev) :
+    (Strategy.ofScript Hs 0).outsideK h = Script.outsideKOf (Hs.walk h) := by
+  show Hs.outsideKAt (h.drop 0) = _
+  rw [List.drop_zero, Script.outsideKAt_eq]
+
 /-! ## The bridge -/
 
 section Bridge
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest) (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
 
 /-- **The runner is the specification's honest prover**: along a history whose walk through the
 script ends at the runner's node, the run from there is the commit-once honest prover of the
@@ -127,7 +138,10 @@ theorem runFrom_eq_proveFromM (fuel : ℕ) {α β : Type} (Hs : Script β) :
     exact ih _ _ _ _ _ (by rw [Script.walk_append, hw, Script.afterSample_eq])
   | grind bits k ih =>
     intro S sp h cs hw
+    have ho := ofScript_outsideK Hs h
+    rw [hw] at ho
     simp only [runFromWithHash, proveFromM]
+    rw [ho]
     congr 1; funext o
     rcases o with _ | n
     · rfl
@@ -180,13 +194,13 @@ theorem simulateQ_runScript (P : VerifierProgram Bool) {β : Type} (Hs : Script 
   rw [runScript_eq_proveM, runScript_eq_proveM, simulateQ_proveM]
 
 /-- The seed commutes with simulation. -/
-theorem simulateQ_seedWith (bytecode : List K) (publicInput : Digest) :
+theorem simulateQ_seedWith (bytecode : List K) (publicInput : Digest256) :
     simulateQ impl (seedWithHash callKeccak256 callKeccakF1600 bytecode publicInput) =
       seedWithHash (implH impl) (implF impl) bytecode publicInput := by
   rw [← seedRun_leanVmSeed, ← seedRun_leanVmSeed, simulateQ_seedRun]
 
 /-- **The seed, then the runner, commute with simulation.** -/
-theorem simulateQ_seedRunScript (bytecode : List K) (publicInput : Digest) (P :
+theorem simulateQ_seedRunScript (bytecode : List K) (publicInput : Digest256) (P :
     VerifierProgram Bool)
     {β : Type} (Hs : Script β) (fuel : ℕ) :
     simulateQ impl (do

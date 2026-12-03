@@ -17,15 +17,13 @@ public import LeanVM.Guest.Memory.Size
 `level_queries` and `level_residual` (`Whir/HelperT.lean`). Each one's placed completeness
 (`Place/Lp.lean`, `Lq.lean`, `Lr.lean`) takes an optional words bound `Bd`: with `none` it is
 `CompleteAtD`, with `some B`, a bound of every valid tree of the helper (`TotalLe`, what
-`OsLeafBounds` gives the arm), it is `CompleteAtB … B`. One statement gives both the arm's
-`open_stacked_completeAtD` and its `open_stacked_completeAtB`.
+`OsLeafBounds` gives the arm), it is `CompleteAtB … B`.
 
 * `CompleteAtO … Bd`: `CompleteAtD` or `CompleteAtB`, by `Bd` (`toD`, `toB` and back, `toO`).
 * `CompleteAtPO … Lin rets Lout Bd`: the same with the words read (`Lin fp`) and the buffers
   handed back (`Lout fp`) depending on the frame pointer `fp`. `level_positions` takes this form:
   the caller's window pointers point into its decoders' frames.
-* `BoundsAt fs f Bd`: `Bd` bounds every valid tree of `f`.
-* `CompleteAtE … n`: complete by a tree of exactly `n` words (`toD`, `toB`).
+* `CompleteAtE … n`: complete by a tree of exactly `n` words (`toB`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -35,13 +33,9 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-/-- `Bd`, when given, bounds every valid tree of `f` (`TotalLe`). -/
-def BoundsAt (fs : String → ℕ) (f : String) (Bd : Option ℕ) : Prop :=
-  ∀ B ∈ Bd, TotalLe coreProgram fs f (fun _ ↦ B)
-
 /-- **`f` is complete at every frame pointer, on disjoint layouts, by a tree within `Bd` when
 given**: `CompleteAtD` at `none`, `CompleteAtB … B` at `some B`. -/
-def CompleteAtO (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String) (Lin : Layout)
+def CompleteAtO (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
     (args : List E) (Out : List E → Layout → Prop) (Bd : Option ℕ) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), Out rets Lout ∧
     Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ (∀ B ∈ Bd, n ≤ B) ∧ ∀ rd, LowDef k rd →
@@ -50,7 +44,7 @@ def CompleteAtO (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f
 
 /-- **`f` is complete at every frame pointer `fp`, on disjoint layouts, reading `Lin fp` and
 handing back the buffers `Lout fp`**, by a tree within `Bd` when given. -/
-def CompleteAtPO (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String)
+def CompleteAtPO (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId)
     (Lin : ℕ → Layout) (args rets : List E) (Lout : ℕ → Layout) (Bd : Option ℕ) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout), Within (Lout fp ++ Lown) fp n ∧ DisjL (Lout fp ++ Lown) ∧
     (∀ B ∈ Bd, n ≤ B) ∧ ∀ rd, LowDef k rd → MemL rd (Lout fp ++ Lown ++ Lin fp) →
@@ -58,19 +52,14 @@ def CompleteAtPO (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (
 
 /-- **`f` is complete at every frame pointer, on disjoint layouts, by a tree of exactly `n`
 words.** -/
-def CompleteAtE (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String) (Lin : Layout)
+def CompleteAtE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
     (args : List E) (Out : List E → Layout → Prop) (n : ℕ) : Prop :=
   ∀ fp, ∃ (Lown : Layout) (rets : List E) (Lout : Layout), Out rets Lout ∧
     Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ ∀ rd, LowDef k rd →
       MemL rd (Lout ++ Lown ++ Lin) →
       RelAtIn coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp n f args rets
 
-variable {fs : String → ℕ} {cert : String → V → ℕ} {k : ℕ} {f : String}
-
-theorem CompleteAtE.toD {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {n : ℕ}
-    (h : CompleteAtE fs cert k f Lin args Out n) : CompleteAtD fs cert k f Lin args Out := fun fp ↦
-  let ⟨Lown, rets, Lout, ho, hw, hd, hr⟩ := h fp
-  ⟨n, Lown, rets, Lout, ho, hw, hd, hr⟩
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId}
 
 theorem CompleteAtE.toB {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {n B : ℕ}
     (h : CompleteAtE fs cert k f Lin args Out n) (hn : n ≤ B) :

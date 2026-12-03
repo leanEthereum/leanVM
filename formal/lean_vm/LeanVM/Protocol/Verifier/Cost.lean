@@ -8,11 +8,13 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.WhirTarget
+import LeanVM.Protocol.Verifier.WhirTarget
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.Compile.Cost
-public import LeanVM.Protocol.Verifier
+import LeanVM.Protocol.Verifier
 public import LeanVM.Protocol.WithHash
+public import LeanVM.Protocol.Verifier.KeccakPack
+import LeanVM.ToMathlib.List
 
 /-!
 # The query cost of the leanVM verifier
@@ -55,8 +57,7 @@ right after a proof of work, which permutes nothing, is charged a permutation.
 ## Deployed behaviour
 
 The bound is a statement on the program `leanVmVerifierProgram` as transcribed in
-`Statement.LeanVmVerifier`,; it covers every proof, accepted or
-not, and the deferring program `deferringVerifierProgram` alike (`costLE_deferringProgram`).
+`Statement.Verifier.Lib`; it covers every proof, accepted or not.
 -/
 
 namespace LeanVM.Protocol.Verifier
@@ -395,7 +396,7 @@ structure LayoutBounds (layout : Layout) : Prop where
 theorem layoutBounds_of_buildLayout {bytecode : List K} {logMemory : ℕ} {tableRows : List ℕ}
     {layout : Layout} (h : buildLayout bytecode logMemory tableRows = some layout) :
     LayoutBounds layout := by
-  unfold buildLayout at h
+  unfold buildLayout minLogMem maxLogMem at h
   split at h
   · simp at h
   · split_ifs at h with hc
@@ -493,14 +494,6 @@ theorem costs_tableTerms (constraintPowers formPowers point : List E) :
     · simp only [List.map_cons, List.sum_cons]; omega
     · simp only [List.map_cons, List.sum_cons]; omega
 
-private theorem foldl_max_le (M : ℕ) : ∀ (l : List ℕ) (acc : ℕ), acc ≤ M → (∀ x ∈ l, x ≤ M) →
-    l.foldl max acc ≤ M
-  | [], _, h, _ => h
-  | x :: xs, acc, h, hl => by
-    simp only [List.foldl_cons]
-    exact foldl_max_le M xs _ (max_le h (hl x List.mem_cons_self))
-      fun y hy ↦ hl y (List.mem_cons_of_mem _ hy)
-
 /-- The widths of the first components of a zip are at most the widths of the list. -/
 theorem sum_width_zip {β : Type} : ∀ (l : List Table) (m : List β),
     ((List.zip l m).map fun r ↦ r.1.width).sum ≤ (l.map Table.width).sum
@@ -518,7 +511,7 @@ theorem costs_tableSumcheck (heights : List ℕ) (busForms : List (List Form))
     VerifierProgram.Costs height
       (tableSumcheckClaims heights busForms constraintPowers formPowers equalityPoint target)
       (30 * roundCost 4 + tableWidthSum) fun cl ↦ ClaimsShort cl := by
-  have hmax := foldl_max_le 30 heights 0 (Nat.zero_le _) hh
+  have hmax := List.foldl_max_le 30 heights 0 (Nat.zero_le _) hh
   have hr4 : roundCost 4 = 12 := rfl
   refine VerifierProgram.Costs.seq (costs_sumcheck _ _ _) (fun r _ ↦ ?_) ?_
   · obtain ⟨challenges, claim⟩ := r
@@ -555,7 +548,7 @@ theorem costs_tablePhase {layout : Layout} (hl : LayoutBounds layout) (bus : Bus
     (by unfold tableCost; omega)
 
 /-- **The public-input phase**: one challenge; its claims are on the memory's columns. -/
-theorem costs_publicInputPhase (layout : Layout) (publicInput : Digest) :
+theorem costs_publicInputPhase (layout : Layout) (publicInput : Digest256) :
     VerifierProgram.Costs height (publicInputPhase layout publicInput) 4 fun cl ↦ ClaimsShort
         cl := by
   rw [publicInputPhase_eq]
@@ -583,17 +576,17 @@ theorem costs_publicInputPhase (layout : Layout) (publicInput : Digest) :
 
 /-- The pack rounds: one equality-mode round of three coefficients per coordinate, keeping the
 point's length. -/
-theorem costs_keccakPackRounds : ∀ (point : List E) (value scale : E),
-    VerifierProgram.Costs height (keccakPackRounds point value scale) (point.length * roundCost 3)
-      fun r ↦ r.2.2.length = point.length
-  | [], _, _ => rfl
-  | r :: rs, value, scale => by
+theorem costs_keccakPackRounds : ∀ (point : List E) (value : E),
+    VerifierProgram.Costs height (keccakPackRounds point value) (point.length * roundCost 3)
+      fun r ↦ r.2.length = point.length
+  | [], _ => rfl
+  | r :: rs, value => by
     refine VerifierProgram.Costs.seq (costs_sumcheckRoundPoly 3 _ _) (fun _ _ ↦
         VerifierProgram.Costs.seq
       VerifierProgram.Costs.sampleE (fun c _ ↦ VerifierProgram.Costs.seq (costs_keccakPackRounds
-          rs _ _)
+          rs _)
         (fun t ht ↦ ?_) ?_) ?_) ?_
-    · obtain ⟨v, s, p⟩ := t
+    · obtain ⟨v, p⟩ := t
       show (c :: p).length = (r :: rs).length
       simpa using ht
     all_goals simp only [List.length_cons, Nat.succ_mul, roundCost]; omega
@@ -602,14 +595,15 @@ theorem costs_keccakPackRounds : ∀ (point : List E) (value scale : E),
 theorem costs_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) :
     VerifierProgram.Costs height (verifyKeccakLayer logSteps step claim)
       (keccakLayerCost claim.point.length) fun c ↦ c.point.length = claim.point.length := by
+  rw [verifyKeccakLayer_packed]
   have hr4 : roundCost 4 = 12 := rfl
   have hr3 : roundCost 3 = 11 := rfl
   refine VerifierProgram.Costs.seq (VerifierProgram.Costs.readN _) (fun _ _ ↦
       VerifierProgram.Costs.seq (VerifierProgram.Costs.require (n := 0) _) (fun _ _ ↦
     VerifierProgram.Costs.seq (VerifierProgram.Costs.grindP _) (fun _ _ ↦
       VerifierProgram.Costs.seq VerifierProgram.Costs.sampleE (fun _ _ ↦
-      VerifierProgram.Costs.seq (costs_keccakPackRounds _ _ _) (fun r hr ↦ ?_) ?_) ?_) ?_) ?_) ?_
-  · obtain ⟨value, scale, point⟩ := r
+      VerifierProgram.Costs.seq (costs_keccakPackRounds _ _) (fun r hr ↦ ?_) ?_) ?_) ?_) ?_) ?_
+  · obtain ⟨value, point⟩ := r
     refine VerifierProgram.Costs.seq (costs_sumcheck 4 _ _) (fun r _ ↦ ?_) ?_
     · obtain ⟨localPoint, value⟩ := r
       refine VerifierProgram.Costs.seq (VerifierProgram.Costs.readN 3) (fun _ _ ↦
@@ -848,9 +842,9 @@ theorem costs_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
           VerifierProgram.Costs.seq (costs_sumcheck 3 _ _) (fun r _ ↦ ?_) ?_) (Nat.zero_le _)) ?_
       · obtain ⟨tail, claim⟩ := r
         exact (VerifierProgram.Costs.require (n := 0) _).mono (Nat.zero_le _) fun _ _ ↦ trivial
-      all_goals (try simp only [hm, hP, hr3, List.length_replicate])
+      all_goals simp only [hm, hP, hr3, List.length_replicate]
       all_goals omega
-    all_goals (try simp only [hm, hP, hr3])
+    all_goals simp only [hm, hP, hr3]
     all_goals omega
   | level :: next :: rest, index, s, μ, hμ, hH, hD => by
     simp only [whirHeightsLE, Bool.and_eq_true, decide_eq_true_eq] at hH
@@ -876,7 +870,7 @@ theorem costs_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
           (costs_whirLevels logN laneFolds evaluateBasis (next :: rest) (index + 1) _
             (μ - level.fold) (by rw [glueLevel_alphas]; exact hm) hH.2 hD.2).mono ?_
             fun _ h ↦ h) ?_) ?_
-      all_goals (try simp only [hm])
+      all_goals simp only [hm]
       all_goals omega
     all_goals (try simp only [hm])
     all_goals omega
@@ -947,7 +941,7 @@ theorem ladder_cost (μ logInvRate : ℕ) (levels : List Whir.Level)
 nothing. -/
 theorem costs_verifyExecution (ev : List K → List E → E → VerifierProgram Unit)
     (hev : ∀ w p v, VerifierProgram.Costs costHeight (ev w p v) 0 fun _ ↦ True)
-    (bytecode : List K) (publicInput : Digest) :
+    (bytecode : List K) (publicInput : Digest256) :
     VerifierProgram.Costs costHeight (verifyExecutionClaims ev bytecode publicInput) leanVmCost
       fun _ ↦ True := by
   unfold leanVmCost
@@ -980,46 +974,33 @@ theorem costs_computedBytecodeValue (w : List K) (p : List E) (v : E) :
     VerifierProgram.Costs costHeight (computedBytecodeValue w p v) 0 fun _ ↦ True :=
   (VerifierProgram.Costs.require (n := 0) _).mono le_rfl fun _ _ ↦ trivial
 
-/-- The deferring check of the fixed polynomial's value costs nothing. -/
-theorem costs_claimedBytecodeValue (claim : BytecodeClaim) (w : List K) (p : List E) (v : E) :
-    VerifierProgram.Costs costHeight (claimedBytecodeValue claim w p v) 0 fun _ ↦ True :=
-  (VerifierProgram.Costs.require (n := 0) _).mono le_rfl fun _ _ ↦ trivial
-
 /-- **The cost of the leanVM verifier program**: every run of `leanVmVerifierProgram` costs at most
 `leanVmCost` quarters, every commitment having height at most `costHeight`, for every bytecode
 and public input. -/
-theorem costLE_leanVmProgram (bytecode : List K) (publicInput : Digest) :
+theorem costLE_leanVmProgram (bytecode : List K) (publicInput : Digest256) :
     (leanVmVerifierProgram bytecode publicInput).CostLE costHeight leanVmCost := by
   rw [leanVmProgram_eq]
   exact VerifierProgram.Costs.seq
     (costs_verifyExecution _ costs_computedBytecodeValue bytecode publicInput) (fun _ _ ↦
       trivial) le_rfl
 
-/-- **The cost of the deferring verifier program**, as the deployed one's. -/
-theorem costLE_deferringProgram (claim : BytecodeClaim) (bytecode : List K) (publicInput : Digest) :
-    (deferringVerifierProgram claim bytecode publicInput).CostLE costHeight leanVmCost := by
-  rw [deferredProgram_eq]
-  exact VerifierProgram.Costs.seq
-    (costs_verifyExecution _ (costs_claimedBytecodeValue claim) bytecode publicInput) (fun _ _ ↦
-      trivial) le_rfl
-
 /-! ## The seed and the query bound -/
 
 /-- **The leanVM seeding**: the IV, the hash of the version tag and the bytecode, then the
 permutation of the IV and the public input (`spongeSeedWith`). -/
-def leanVmSeed (bytecode : List K) (publicInput : Digest) : Seed where
+def leanVmSeed (bytecode : List K) (publicInput : Digest256) : Seed where
   hs := [fun _ ↦ versionTag ++ bytecode.flatMap K.toBytes]
   fin ds := seedInput (ds.getD 0 default) publicInput
 
 /-- The seeding computes `spongeSeedWith`, with any hash and permutation in any lawful monad. -/
-theorem seedRun_leanVmSeed {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest)
-    (F : KeccakState → m KeccakState) (bytecode : List K) (publicInput : Digest) :
+theorem seedRun_leanVmSeed {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest256)
+    (F : KeccakState → m KeccakState) (bytecode : List K) (publicInput : Digest256) :
     (leanVmSeed bytecode publicInput).run H F = seedWithHash H F bytecode publicInput := by
   simp [Seed.run, Seed.hsRun, leanVmSeed, seedWithHash, fiatShamirIvWithHash]
 
 /-- The seeded verifier of the random-oracle theorem at the leanVM seed and program is the
 compiled leanVM verifier with the hash and the permutation queries. -/
-theorem verifierComp_leanVm (bytecode : List K) (publicInput : Digest) (π : Proof) :
+theorem verifierComp_leanVm (bytecode : List K) (publicInput : Digest256) (π : Proof) :
     verifierComp (leanVmSeed bytecode publicInput) (leanVmVerifierProgram bytecode publicInput) π =
       verifyWithHash callKeccak256 callKeccakF1600 bytecode publicInput π := by
   simp only [verifierComp, Rom.verify, verifyWithHash, seedRun_leanVmSeed]
@@ -1034,7 +1015,7 @@ theorem leanVmQueryBound_eq : leanVmQueryBound = 13708 := by decide
 /-- **The compiled leanVM verifier makes at most `leanVmQueryBound = 13708` queries** to the random
 oracles on every proof, for every bytecode and public input: the hypothesis `hV` of `romSound`
 at the leanVM program and seed. -/
-theorem isTotalQueryBound_leanVm (bytecode : List K) (publicInput : Digest) (π : Proof) :
+theorem isTotalQueryBound_leanVm (bytecode : List K) (publicInput : Digest256) (π : Proof) :
     IsTotalQueryBound
       (verifierComp (leanVmSeed bytecode publicInput) (leanVmVerifierProgram bytecode
           publicInput) π)

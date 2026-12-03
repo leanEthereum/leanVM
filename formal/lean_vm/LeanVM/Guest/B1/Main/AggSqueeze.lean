@@ -9,6 +9,12 @@ module
 
 public import LeanVM.Guest.B1.Main.AggAbsorb
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Digest.Loops
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop1»
+import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop2»
+import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Digest.Lists
 
 /-!
 # `aggregate_claims_loop1` and `aggregate_claims_loop2`
@@ -62,25 +68,22 @@ theorem allIn_holds {as : List Atom} (h : allIn atoms as = true) (hat : ∀ a �
 /-- **`aggregate_claims_loop1`'s body, checked.** -/
 def l26Ok (fn : Fn) : Bool :=
   let A := atomsIn (loopPre fn)
-  loopShapeF fn name% «aggregate_claims_loop1» && decide (fn.params.length = 7) &&
-  isMul A (.n 7) (.n 0) (.n 0) && isMul A (.n 8) (.n 2) (.n 7) &&
-  A.any (isLoadAt (.n 9) (.n 8) 0) &&
-  isMul A (.n 10) (.n 3) (.n 0) && A.any (isLoadAt (.n 11) (.n 10) 0) &&
-  isMul A (.n 12) (.n 4) (.n 0) && A.any (isLoadAt (.n 13) (.n 12) 0) &&
-  isMul A (.n 14) (.n 9) (.n 5) && A.any (isLoadAt (.n 14) (.n 8) 2) &&
-  A.any (isLoadAt (.n 15) (.n 8) 1) && A.any (isLoadAt (.n 16) (.n 11) 23) &&
-  A.any (isLoadAt (.n 17) (.n 13) 23) && isMul A (.n 18) (.n 6) (.n 17) &&
-  A.any (isAddAt (.n 19) (.n 16) (.n 18)) && isMul A (.n 20) (.n 9) (.n 19) &&
-  A.any (isAddAt (.n 21) (.n 15) (.n 20)) && A.any (isLoadAt (.n 21) (.n 8) 3)
+  loopShapeF fn fn_idx% «aggregate_claims_loop1» && decide (fn.params.length = 7) &&
+  isMul A (.n (val% «aggregate_claims_loop1» "row~0")) (.n (val% «aggregate_claims_loop1» "xc")) (.n (val% «aggregate_claims_loop1» "xc")) && isMul A (.n (val% «aggregate_claims_loop1» "row")) (.n (val% «aggregate_claims_loop1» "bc_chain")) (.n (val% «aggregate_claims_loop1» "row~0")) &&
+  A.any (isLoadAt (.n (val% «aggregate_claims_loop1» "lam_pow")) (.n (val% «aggregate_claims_loop1» "row")) 0) &&
+  isMul A (.n (val% «aggregate_claims_loop1» "fresh~0")) (.n (val% «aggregate_claims_loop1» "fresh_row")) (.n (val% «aggregate_claims_loop1» "xc")) && A.any (isLoadAt (.n (val% «aggregate_claims_loop1» "fresh")) (.n (val% «aggregate_claims_loop1» "fresh~0")) 0) &&
+  isMul A (.n (val% «aggregate_claims_loop1» "carried~0")) (.n (val% «aggregate_claims_loop1» "carried_row")) (.n (val% «aggregate_claims_loop1» "xc")) && A.any (isLoadAt (.n (val% «aggregate_claims_loop1» "carried")) (.n (val% «aggregate_claims_loop1» "carried~0")) 0) &&
+  isMul A (.n (val% «aggregate_claims_loop1» "s5#0")) (.n (val% «aggregate_claims_loop1» "lam_pow")) (.n (val% «aggregate_claims_loop1» "lam_sq")) && A.any (isLoadAt (.n (val% «aggregate_claims_loop1» "s5#0")) (.n (val% «aggregate_claims_loop1» "row")) 2) &&
+  A.any (isLoadAt (.n (val% «aggregate_claims_loop1» "s6#0")) (.n (val% «aggregate_claims_loop1» "row")) 1) && A.any (isLoadAt (.n (val% «aggregate_claims_loop1» "s6#1")) (.n (val% «aggregate_claims_loop1» "fresh")) 23) &&
+  A.any (isLoadAt (.n (val% «aggregate_claims_loop1» "s6#2")) (.n (val% «aggregate_claims_loop1» "carried")) 23) && isMul A (.n (val% «aggregate_claims_loop1» "s6#3")) (.n (val% «aggregate_claims_loop1» "lam")) (.n (val% «aggregate_claims_loop1» "s6#2")) &&
+  A.any (isAddAt (.n (val% «aggregate_claims_loop1» "s6#4")) (.n (val% «aggregate_claims_loop1» "s6#1")) (.n (val% «aggregate_claims_loop1» "s6#3"))) && isMul A (.n (val% «aggregate_claims_loop1» "s6#5")) (.n (val% «aggregate_claims_loop1» "lam_pow")) (.n (val% «aggregate_claims_loop1» "s6#4")) &&
+  A.any (isAddAt (.n (val% «aggregate_claims_loop1» "s6#6")) (.n (val% «aggregate_claims_loop1» "s6#0")) (.n (val% «aggregate_claims_loop1» "s6#5"))) && A.any (isLoadAt (.n (val% «aggregate_claims_loop1» "s6#6")) (.n (val% «aggregate_claims_loop1» "row")) 3)
 
-set_option maxRecDepth 100000 in
 theorem l26_ok : l26Ok (coreProgram.getD idx% «aggregate_claims_loop1» default) = true :=
   by decide +kernel
 
-set_option maxRecDepth 100000 in
-theorem l26_idx : coreProgram.indexOf? name% «aggregate_claims_loop1» = some
-    idx% «aggregate_claims_loop1» :=
-  coreProgram_indexOf?_at (j := idx% «aggregate_claims_loop1») rfl
+theorem l26_idx : coreProgram.find? fn_idx% «aggregate_claims_loop1» = some (coreProgram.getD idx% «aggregate_claims_loop1» default) :=
+  find_of_idx
 
 /-- **Child `x`'s record**: the record at `chain·x^2` holds `λ`'s power and the running claim;
 the next record holds the power times `λ²` and the running claim plus the power times
@@ -91,13 +94,13 @@ def L26Step (rd : Reader) (chainT lfT lcT lamSq lam x : E) : Prop :=
     memAt rd (chainT * x ^ 2) 0 * (memAt rd (memAt rd (lfT * x) 0) 23 +
       lam * memAt rd (memAt rd (lcT * x) 0) 23))
 
-theorem l26_step {x : E} {ps : List E} (h : coreProgram.Rel rd name% «aggregate_claims_loop1» (x ::
+theorem l26_step {x : E} {ps : List E} (h : coreProgram.Rel rd fn_idx% «aggregate_claims_loop1» (x ::
     ps) []) :
     (∀ N chainT lfT lcT lamSq lam, ps = [N, chainT, lfT, lcT, lamSq, lam] →
       L26Step rd chainT lfT lcT lamSq lam x) ∧
-      (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd name% «aggregate_claims_loop1» (x * gen :: ps)
+      (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd fn_idx% «aggregate_claims_loop1» (x * gen :: ps)
           []) := by
-  have hf := find_of_idx l26_idx
+  have hf := l26_idx
   have hok := l26_ok
   simp only [l26Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hshape, hlen⟩, hm7⟩, hm8⟩, hl9⟩, hm10⟩, hl11⟩, hm12⟩, hl13⟩, hm14⟩,
@@ -106,14 +109,14 @@ theorem l26_step {x : E} {ps : List E} (h : coreProgram.Rel rd name% «aggregate
   refine ⟨fun N chainT lfT lcT lamSq lam hN => ?_, hnext⟩
   have hat := atoms_of_flat hall
   have hpar : (coreProgram.getD idx% «aggregate_claims_loop1» default).params =
-      [V.n 0, V.n 1, V.n 2, V.n 3, V.n 4, V.n 5, V.n 6] := by
+      [V.n (val% «aggregate_claims_loop1» "xc"), V.n (val% «aggregate_claims_loop1» "bound"), V.n (val% «aggregate_claims_loop1» "bc_chain"), V.n (val% «aggregate_claims_loop1» "fresh_row"), V.n (val% «aggregate_claims_loop1» "carried_row"), V.n (val% «aggregate_claims_loop1» "lam_sq"), V.n (val% «aggregate_claims_loop1» "lam")] := by
     have hs := hshape
     simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
     rw [hs.1.2, hlen]; rfl
   rw [hpar, hN] at hps
   simp only [List.tail_cons, List.map_cons, List.map_nil, List.cons.injEq, and_true] at hps
   obtain ⟨-, h2, h3, h4, h5, h6⟩ := hps
-  have p8 : σ (.n 8) = chainT * x ^ 2 := by
+  have p8 : σ (.n (val% «aggregate_claims_loop1» "row")) = chainT * x ^ 2 := by
     rw [isMul_sound hm8 hat, isMul_sound hm7 hat, h2, hx, sq]
   have e9 := memAt_of_load (load_sound hl9 hat)
   have e11 := memAt_of_load (load_sound hl11 hat)
@@ -211,25 +214,22 @@ theorem map_one_add_twice (l : List E) : (l.map (1 + ·)).map (1 + ·) = l := by
 /-- **`aggregate_claims_loop2`'s body, checked.** -/
 def l27Ok (fn : Fn) : Bool :=
   let A := atomsIn (loopPre fn)
-  loopShapeF fn name% «aggregate_claims_loop2» && decide (fn.params.length = 8) &&
-  isMul A (.n 8) (.n 2) (.n 0) && A.any (isLoadAt (.n 9) (.n 8) 0) &&
-  isMul A (.n 10) (.n 3) (.n 0) && A.any (isLoadAt (.n 11) (.n 10) 0) &&
-  eqChainOk A (.n 9) (.n 4) 23 (.n 167) && eqChainOk A (.n 11) (.n 4) 23 (.n 170) &&
-  isMul A (.n 171) (.n 0) (.n 0) && isMul A (.n 172) (.n 5) (.n 171) &&
-  isMul A (.n 173) (.n 6) (.n 0) && A.any (isLoadAt (.n 174) (.n 173) 0) &&
-  A.any (isLoadAt (.n 175) (.n 172) 0) && isMul A (.n 176) (.n 7) (.n 170) &&
-  A.any (isAddAt (.n 177) (.n 167) (.n 176)) && isMul A (.n 178) (.n 175) (.n 177) &&
-  A.any (isAddAt (.n 179) (.n 174) (.n 178)) && isMul A (.n 180) (.n 6) (.n 0) &&
-  A.any (isLoadAt (.n 179) (.n 180) 1)
+  loopShapeF fn fn_idx% «aggregate_claims_loop2» && decide (fn.params.length = 8) &&
+  isMul A (.n (val% «aggregate_claims_loop2» "fresh~0")) (.n (val% «aggregate_claims_loop2» "fresh_row")) (.n (val% «aggregate_claims_loop2» "xc")) && A.any (isLoadAt (.n (val% «aggregate_claims_loop2» "fresh")) (.n (val% «aggregate_claims_loop2» "fresh~0")) 0) &&
+  isMul A (.n (val% «aggregate_claims_loop2» "carried~0")) (.n (val% «aggregate_claims_loop2» "carried_row")) (.n (val% «aggregate_claims_loop2» "xc")) && A.any (isLoadAt (.n (val% «aggregate_claims_loop2» "carried")) (.n (val% «aggregate_claims_loop2» "carried~0")) 0) &&
+  eqChainOk A (.n (val% «aggregate_claims_loop2» "fresh")) (.n (val% «aggregate_claims_loop2» "bc_point1")) 23 (.n (val% «aggregate_claims_loop2» "eq_fresh@23")) && eqChainOk A (.n (val% «aggregate_claims_loop2» "carried")) (.n (val% «aggregate_claims_loop2» "bc_point1")) 23 (.n (val% «aggregate_claims_loop2» "eq_carried@23")) &&
+  isMul A (.n (val% «aggregate_claims_loop2» "row~0")) (.n (val% «aggregate_claims_loop2» "xc")) (.n (val% «aggregate_claims_loop2» "xc")) && isMul A (.n (val% «aggregate_claims_loop2» "row")) (.n (val% «aggregate_claims_loop2» "bc_chain")) (.n (val% «aggregate_claims_loop2» "row~0")) &&
+  isMul A (.n (val% «aggregate_claims_loop2» "s4#0")) (.n (val% «aggregate_claims_loop2» "bc_wsum")) (.n (val% «aggregate_claims_loop2» "xc")) && A.any (isLoadAt (.n (val% «aggregate_claims_loop2» "s4#1")) (.n (val% «aggregate_claims_loop2» "s4#0")) 0) &&
+  A.any (isLoadAt (.n (val% «aggregate_claims_loop2» "s4#2")) (.n (val% «aggregate_claims_loop2» "row")) 0) && isMul A (.n (val% «aggregate_claims_loop2» "s4#3")) (.n (val% «aggregate_claims_loop2» "lam")) (.n (val% «aggregate_claims_loop2» "eq_carried@23")) &&
+  A.any (isAddAt (.n (val% «aggregate_claims_loop2» "s4#4")) (.n (val% «aggregate_claims_loop2» "eq_fresh@23")) (.n (val% «aggregate_claims_loop2» "s4#3"))) && isMul A (.n (val% «aggregate_claims_loop2» "s4#5")) (.n (val% «aggregate_claims_loop2» "s4#2")) (.n (val% «aggregate_claims_loop2» "s4#4")) &&
+  A.any (isAddAt (.n (val% «aggregate_claims_loop2» "s4#6")) (.n (val% «aggregate_claims_loop2» "s4#1")) (.n (val% «aggregate_claims_loop2» "s4#5"))) && isMul A (.n (val% «aggregate_claims_loop2» "s4#7")) (.n (val% «aggregate_claims_loop2» "bc_wsum")) (.n (val% «aggregate_claims_loop2» "xc")) &&
+  A.any (isLoadAt (.n (val% «aggregate_claims_loop2» "s4#6")) (.n (val% «aggregate_claims_loop2» "s4#7")) 1)
 
-set_option maxRecDepth 100000 in
 theorem l27_ok : l27Ok (coreProgram.getD idx% «aggregate_claims_loop2» default) = true :=
   by decide +kernel
 
-set_option maxRecDepth 100000 in
-theorem l27_idx : coreProgram.indexOf? name% «aggregate_claims_loop2» = some
-    idx% «aggregate_claims_loop2» :=
-  coreProgram_indexOf?_at (j := idx% «aggregate_claims_loop2») rfl
+theorem l27_idx : coreProgram.find? fn_idx% «aggregate_claims_loop2» = some (coreProgram.getD idx% «aggregate_claims_loop2» default) :=
+  find_of_idx
 
 /-- **Child `x`'s weight**: `w[x·g] = w[x] + p · (eq(fresh, r) + λ · eq(carried, r))`, `p` the
 power of `λ` at `chain·x^2`, the claims' points through the pointer tables, `r = 1 + r1`, `r1`
@@ -239,13 +239,13 @@ def L27Step (rd : Reader) (lfT lcT pt1 chainT wT lam x : E) : Prop :=
     (eqEval (memRun rd (memAt rd (lfT * x) 0) 23) ((memRun rd pt1 23).map (1 + ·)) +
       lam * eqEval (memRun rd (memAt rd (lcT * x) 0) 23) ((memRun rd pt1 23).map (1 + ·))))
 
-theorem l27_step {x : E} {ps : List E} (h : coreProgram.Rel rd name% «aggregate_claims_loop2» (x ::
+theorem l27_step {x : E} {ps : List E} (h : coreProgram.Rel rd fn_idx% «aggregate_claims_loop2» (x ::
     ps) []) :
     (∀ N lfT lcT pt1 chainT wT lam, ps = [N, lfT, lcT, pt1, chainT, wT, lam] →
       L27Step rd lfT lcT pt1 chainT wT lam x) ∧
-      (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd name% «aggregate_claims_loop2» (x * gen :: ps)
+      (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd fn_idx% «aggregate_claims_loop2» (x * gen :: ps)
           []) := by
-  have hf := find_of_idx l27_idx
+  have hf := l27_idx
   have hok := l27_ok
   simp only [l27Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hshape, hlen⟩, hm8⟩, hl9⟩, hm10⟩, hl11⟩, he1⟩, he2⟩, hm171⟩, hm172⟩,
@@ -254,7 +254,7 @@ theorem l27_step {x : E} {ps : List E} (h : coreProgram.Rel rd name% «aggregate
   refine ⟨fun N lfT lcT pt1 chainT wT lam hN => ?_, hnext⟩
   have hat := atoms_of_flat hall
   have hpar : (coreProgram.getD idx% «aggregate_claims_loop2» default).params =
-      [V.n 0, V.n 1, V.n 2, V.n 3, V.n 4, V.n 5, V.n 6, V.n 7] := by
+      [V.n (val% «aggregate_claims_loop2» "xc"), V.n (val% «aggregate_claims_loop2» "bound"), V.n (val% «aggregate_claims_loop2» "fresh_row"), V.n (val% «aggregate_claims_loop2» "carried_row"), V.n (val% «aggregate_claims_loop2» "bc_point1"), V.n (val% «aggregate_claims_loop2» "bc_chain"), V.n (val% «aggregate_claims_loop2» "bc_wsum"), V.n (val% «aggregate_claims_loop2» "lam")] := by
     have hs := hshape
     simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
     rw [hs.1.2, hlen]; rfl

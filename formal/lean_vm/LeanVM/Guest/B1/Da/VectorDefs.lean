@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Da.Interface
 public import LeanVM.Guest.B1.Da.DualMath
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The dual codeword's builders: meanings
@@ -18,7 +19,7 @@ public import LeanVM.Guest.B1.Da.DualMath
 `da_expand__L13_L7`: `topLeaf z h`, the factors `j = 7 … 12` of the dual codeword at the cell
 `h`'s first point); the factors of the tree inside a cell (`cell_factors`,
 `da_factors__L6_L7_L128`); each column's shifts of them (`offsets`, `da_column_offsets`:
-`z_j Ŵ_j(128 h)`). `da_verify_column` expands each column's tree from its top leaf with them
+`z_j Ŵ_j(128 h)`). `da_weights` expands each column's tree from its top leaf with them
 (`da_expand__L6_L7`), whose leaves are the dual codeword's entries `128 h + e` (`VectorMath`).
 
 A product tree over the bits `top, top - 1, …` of depth `D`, in heap order: node `n = 2^d + y` at
@@ -102,23 +103,23 @@ def MeaningDaVector (rd : Reader) : List E → List E → Prop
 
 def da_factors_sound_Spec : Prop :=
   (∀ (rd : Reader) (args rets : List E),
-    coreProgram.Rel rd "da_factors__L13_L7_L0" args rets → MeaningDaFactors 13 7 rd args rets) ∧
+    coreProgram.Rel rd fn_idx% «da_factors__L13_L7_L0» args rets → MeaningDaFactors 13 7 rd args rets) ∧
   ∀ (rd : Reader) (args rets : List E),
-    coreProgram.Rel rd "da_factors__L6_L7_L128" args rets → MeaningDaFactors 6 7 rd args rets
+    coreProgram.Rel rd fn_idx% «da_factors__L6_L7_L128» args rets → MeaningDaFactors 6 7 rd args rets
 
 def da_expand_sound_Spec : Prop :=
   (∀ (rd : Reader) (args rets : List E),
-    coreProgram.Rel rd "da_expand__L13_L7" args rets → MeaningDaExpand 13 7 rd args rets) ∧
+    coreProgram.Rel rd fn_idx% «da_expand__L13_L7» args rets → MeaningDaExpand 13 7 rd args rets) ∧
   ∀ (rd : Reader) (args rets : List E),
-    coreProgram.Rel rd "da_expand__L6_L7" args rets → MeaningDaExpand 6 7 rd args rets
+    coreProgram.Rel rd fn_idx% «da_expand__L6_L7» args rets → MeaningDaExpand 6 7 rd args rets
 
 def da_column_offsets_sound_Spec : Prop :=
   ∀ (rd : Reader) (args rets : List E),
-    coreProgram.Rel rd "da_column_offsets" args rets → MeaningDaColumnOffsets rd args rets
+    coreProgram.Rel rd fn_idx% «da_column_offsets» args rets → MeaningDaColumnOffsets rd args rets
 
 def da_vector_sound_Spec : Prop :=
   ∀ (rd : Reader) (args rets : List E),
-    coreProgram.Rel rd "da_vector" args rets → MeaningDaVector rd args rets
+    coreProgram.Rel rd fn_idx% «da_vector» args rets → MeaningDaVector rd args rets
 
 end
 end LeanVM.Guest.B1.Da

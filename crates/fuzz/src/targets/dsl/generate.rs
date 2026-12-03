@@ -6,8 +6,8 @@ use super::synth::{self, Generated, Limits};
 use crate::findings::normalize;
 use crate::programs::{self, CompileFailure};
 use crate::{Ctx, Finding, Outcome, Source};
-use leanvm_core::cpu::{Execution, Fault};
 use isa::Program;
+use leanvm_core::cpu::{Execution, Fault};
 use primitives::field::F128;
 
 /// Runs longer than this are not proven: a generated program is small, and a long one is the generator's doing.
@@ -27,7 +27,10 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     }
     let (program, witness) = compile(&source, &g, "dsl-gen")?;
     let (exec, _) = programs::execute2(&program, &witness, Some(g.public_input));
-    ctx.note(format!("ran, {} cycles", bucket(exec.as_ref().map(|e| e.cycles).unwrap_or(0))));
+    ctx.note(format!(
+        "ran, {} cycles",
+        bucket(exec.as_ref().map(|e| e.cycles).unwrap_or(0))
+    ));
     let prove = match ctx.depth {
         0 => false,
         1 => src.chance(1, 8),
@@ -35,7 +38,15 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     };
     if prove && exec.as_ref().map(|e| e.cycles).unwrap_or(0) <= PROVE_CYCLES {
         drop(exec);
-        prove_and_perturb(&program, &witness, g.public_input, src, ctx, "dsl-gen", &annotated(&source, &g))?;
+        prove_and_perturb(
+            &program,
+            &witness,
+            g.public_input,
+            src,
+            ctx,
+            "dsl-gen",
+            &annotated(&source, &g),
+        )?;
     }
     Ok(())
 }
@@ -46,7 +57,11 @@ pub fn bucket(n: usize) -> String {
 }
 
 /// The program with the generator's witness streams installed.
-pub fn compile(source: &str, g: &Generated, context: &str) -> Result<(Program, Vec<(String, Vec<Vec<F128>>)>), Finding> {
+pub fn compile(
+    source: &str,
+    g: &Generated,
+    context: &str,
+) -> Result<(Program, Vec<(String, Vec<Vec<F128>>)>), Finding> {
     let program = programs::compile_source(source).map_err(|f| compile_finding(&f, source, context))?;
     Ok((program, g.witness.clone()))
 }

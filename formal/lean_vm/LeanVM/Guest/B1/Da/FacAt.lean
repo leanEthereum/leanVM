@@ -12,6 +12,9 @@ public import LeanVM.Guest.B1.Da.FactorsChk
 public import LeanVM.Guest.B1.Da.HonestDefs
 public import LeanVM.Guest.B1.Da.Interface
 public import LeanVM.Guest.B1.Tables.FlatAtT
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«da_factors__L»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `da_factors`, placed
@@ -36,8 +39,8 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 /-- The atoms of `facT`: the `HeapBuf`, the returned copy, a depth's power, a node's atoms. -/
 theorem mem_facT {top D : ℕ} {a : Atom} (h : a ∈ facT top D) :
-    a = .hint (.alloc (.n 1) 128) ∨ a = .copy (.n (facB D)) (.n 1) ∨
-    (∃ d < D, a = .load (.n (facB d)) (.n 0) (top - d)) ∨
+    a = .hint (.alloc (.n (valf% «da_factors» "factors")) 128) ∨ a = .copy (.n (facB D)) (.n (valf% «da_factors» "factors")) ∨
+    (∃ d < D, a = .load (.n (facB d)) (.n (valf% «da_factors» "zs")) (top - d)) ∨
     ∃ d < D, ∃ y < 2 ^ d, a ∈ facNodeA top d y := by
   simp only [facT, facDepthA, List.cons_append, List.mem_cons, List.mem_append, List.mem_flatMap,
     List.mem_range, List.not_mem_nil, or_false] at h
@@ -62,18 +65,18 @@ theorem fac_node_good {S : List Atom} {w : ℕ → E} {σ : Val} {top d y : ℕ}
   rw [show facB d + 4 + 4 * y = facB d + 1 + 4 * y + 3 by omega, a, m, c, c1, facC_word, word_one]
 
 theorem fac_store_not_mem {D d : ℕ} {top : ℕ} :
-    Atom.load (.n (facB d)) (.n 0) (top - d) ∉ facStores D := by
+    Atom.load (.n (facB d)) (.n (valf% «da_factors» "zs")) (top - d) ∉ facStores D := by
   simp [facStores]
 
 theorem facCells_get {Z : ℕ → E} {top D n : ℕ} (h1 : 1 ≤ n) (h2 : n < 2 ^ D) (hD : 2 ^ D ≤ 128) :
     (facCells Z top D)[n]'(by simp [facCells]; omega) = factorAt Z top n := by
   simp [facCells, h1, h2]
 
-variable (fs : String → ℕ) (cert : String → V → ℕ)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-- **`da_factors` is complete, placed, within its frame and its buffer**, returning the buffer
 of its nodes' factors, the powers `Z` read at `g^c`. -/
-theorem fac_completeAtB {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem fac_completeAtB {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) {top D : ℕ} (hok : facOk fn top D = true)
     (hcok : facCOk fn top D = true) (hD : D ≤ 7) {Lin : Layout} {c : ℕ} {Z : ℕ → E}
     (hzs : ∀ rd, MemL rd Lin → ∀ d < D, LoadHolds rd (gen ^ c) (top - d) (Z (top - d)))
@@ -112,16 +115,16 @@ theorem fac_completeAtB {f : String} {fn : Fn} (hf : coreProgram.find? f = some 
     rw [show [gen ^ c].length = 1 from rfl, hS, ← hσ] at hgs
     have hg : ∀ a ∈ facT top D, Good rd (facStores D) w σ a := fun a ha =>
       hgs (.atom a) (by rw [hb]; exact List.mem_append_left _ (List.mem_map_of_mem ha))
-    have e0 : σ (.n 0) = gen ^ c := by rw [hσ]; exact ev_params rd w (l := [gen ^ c]) hchk (by simp)
-    have e1 : σ (.n 1) = gen ^ b := by
+    have e0 : σ (.n (valf% «da_factors» "zs")) = gen ^ c := by rw [hσ]; exact ev_params rd w (l := [gen ^ c]) hchk (by simp)
+    have e1 : σ (.n (valf% «da_factors» "factors")) = gen ^ b := by
       have := hg _ (List.mem_cons_self ..)
       simp only [Good] at this
       rw [this, gen_pow_eq_ofK]
-    have hcopy : σ (.n (facB D)) = σ (.n 1) :=
+    have hcopy : σ (.n (facB D)) = σ (.n (valf% «da_factors» "factors")) :=
       hg _ (List.mem_append_right _ (List.mem_singleton_self _))
     have hz : ∀ d < D, σ (.n (facB d)) = Z (top - d) := by
       intro d hd
-      have h := hg (.load (.n (facB d)) (.n 0) (top - d)) (List.mem_cons_of_mem _
+      have h := hg (.load (.n (facB d)) (.n (valf% «da_factors» "zs")) (top - d)) (List.mem_cons_of_mem _
         (List.mem_append_left _ (List.mem_flatMap.mpr ⟨d, List.mem_range.mpr hd,
           List.mem_cons_self ..⟩)))
       simp only [Good] at h
@@ -139,7 +142,7 @@ theorem fac_completeAtB {f : String} {fn : Fn} (hf : coreProgram.find? f = some 
       · simp [needsSide] at hns
       · simp [needsSide] at hns
       · left
-        show LoadHolds rd (σ (.n 0)) (top - d) (σ (.n (facB d)))
+        show LoadHolds rd (σ (.n (valf% «da_factors» "zs"))) (top - d) (σ (.n (facB d)))
         rw [e0, hz d hd]
         exact hzs rd hLin d hd
       · have hgn : ∀ a ∈ facNodeA top d y, Good rd (facStores D) w σ a := fun a' ha'' =>
@@ -160,7 +163,7 @@ theorem fac_completeAtB {f : String} {fn : Fn} (hf : coreProgram.find? f = some 
             calc 2 ^ d + y < 2 ^ d + 2 ^ d := by omega
               _ = 2 ^ (d + 1) := by rw [pow_succ]; ring
               _ ≤ 2 ^ D := Nat.pow_le_pow_right (by norm_num) hd
-          show LoadHolds rd (σ (.n 1)) (2 ^ d + y) (σ (.n (facB d + 1 + 4 * y + 3)))
+          show LoadHolds rd (σ (.n (valf% «da_factors» "factors"))) (2 ^ d + y) (σ (.n (facB d + 1 + 4 * y + 3)))
           rw [show facB d + 1 + 4 * y + 3 = facB d + 4 + 4 * y by omega, fac_node_good hgn,
             hz d hd, ← factorAt_node Z hy, e1, ← facCells_get hn1 hn2 h2D]
           exact hbuf _ _
@@ -210,8 +213,8 @@ theorem fac_completeAtB {f : String} {fn : Fn} (hf : coreProgram.find? f = some 
 theorem facTop_completeAtB {Lin : Layout} {c : ℕ} {Z : ℕ → E}
     (hzs : ∀ rd, MemL rd Lin → ∀ d < 7, LoadHolds rd (gen ^ c) (13 - d) (Z (13 - d)))
     (hzr : ∀ d < 7, RegionL Lin (c + (13 - d))) :
-    CompleteAtDTB fs cert 16 "da_factors__L13_L7_L0" Lin [gen ^ c] (facOut Z 13 7) (fun _ => True)
-      (fs "da_factors__L13_L7_L0" + 128) :=
+    CompleteAtDTB fs cert 16 fn_idx% «da_factors__L13_L7_L0» Lin [gen ^ c] (facOut Z 13 7) (fun _ => True)
+      (fs fn_idx% «da_factors__L13_L7_L0» + 128) :=
   fac_completeAtB fs cert find_da_factors_L13_L7_L0
     (by rw [Program.loop_of_find? find_da_factors_L13_L7_L0]; decide +kernel) facTop_ok facTop_cok
     (by norm_num) hzs hzr
@@ -220,8 +223,8 @@ theorem facTop_completeAtB {Lin : Layout} {c : ℕ} {Z : ℕ → E}
 theorem facCell_completeAtB {Lin : Layout} {c : ℕ} {Z : ℕ → E}
     (hzs : ∀ rd, MemL rd Lin → ∀ d < 7, LoadHolds rd (gen ^ c) (6 - d) (Z (6 - d)))
     (hzr : ∀ d < 7, RegionL Lin (c + (6 - d))) :
-    CompleteAtDTB fs cert 16 "da_factors__L6_L7_L128" Lin [gen ^ c] (facOut Z 6 7)
-      (fun _ => True) (fs "da_factors__L6_L7_L128" + 128) :=
+    CompleteAtDTB fs cert 16 fn_idx% «da_factors__L6_L7_L128» Lin [gen ^ c] (facOut Z 6 7)
+      (fun _ => True) (fs fn_idx% «da_factors__L6_L7_L128» + 128) :=
   fac_completeAtB fs cert find_da_factors_L6_L7_L128
     (by rw [Program.loop_of_find? find_da_factors_L6_L7_L128]; decide +kernel) facCell_ok facCell_cok
     (by norm_num) hzs hzr

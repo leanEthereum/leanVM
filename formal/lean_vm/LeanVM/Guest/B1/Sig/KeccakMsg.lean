@@ -17,8 +17,8 @@ public import LeanVM.Guest.Value.Keccak
 `kMsg_sound_cells`: when the statements of `kMsg pad cells len tailRun out b n` hold, the padding
 run holding `[0x01, 0, 0, 0, 0]` (`PadOK`), the output run's first cells, as many of the two as the
 last block writes (`n`), are `digestHalves (keccak256 m)` for `m` the first `len` bytes of the
-message cells' words (`KC.val`), provided the bytes past `len` are zero (`kMsg_sound`: the first,
-`kMsg_sound2`: both). The proof reads off each block's `KECCAK` inputs: from the
+message cells' words (`KC.val`), provided the bytes past `len` are zero (`kMsg_sound`: the first).
+The proof reads off each block's `KECCAK` inputs: from the
 zero state the message cells (`kCell_sound`, `kRun_sound`), after it the previous output XORed with
 them (`kXor_sound`, `kTailXor_sound`), the padding bytes XORed in first (`kXorByte_sound`); and
 applies `keccak_final_digest`.
@@ -163,7 +163,7 @@ theorem kRunFresh_sound : ∀ {ks : List KC} {b : Nat},
             refine ⟨?_, h.sub fun _ hx => List.mem_cons_of_mem _ hx⟩
             have h0 : σ (.n b) = word 0 0 := h.atom (List.mem_cons_self ..)
             rw [h0]
-            simp only [word, Value.ofBits_zero]
+            simp only [word, K.ofBits_zero]
             exact Value.zero_eq_ofLimbs.symm
         | const c => exact ⟨h.atom (List.mem_cons_self ..), h.sub fun _ hx => List.mem_cons_of_mem _ hx⟩
         | cell o => exact ⟨h.atom (List.mem_cons_self ..), h.sub fun _ hx => List.mem_cons_of_mem _ hx⟩
@@ -346,14 +346,14 @@ theorem kIns_sound {pad : Nat} (hp : PadOK σ pad) {blk : List KC} {tailRun : Bo
       simp only [kIns] at h ⊢
       rw [getD_ins13 (hT _) c hc]
       simp only [prevVal, zero_add]
-      have e0 := kCell_sound (k := blk.getD 0 .zero) (b := b) hp (h.sub fun x hx => by simp only [List.mem_append]; tauto)
+      have e0 := kCell_sound (k := blk.getD 0 .zero) (b := b) hp h.left.left.left.left.left
       have e1 := kCell_sound (k := blk.getD 1 .zero) (b := (kCell pad (blk.getD 0 .zero) b).2.2) hp
-        (h.sub fun x hx => by simp only [List.mem_append]; tauto)
-      have e2 := kCell_sound (k := blk.getD 2 .zero) hp (h.sub fun x hx => by simp only [List.mem_append]; tauto)
-      have e3 := kCell_sound (k := blk.getD 3 .zero) hp (h.sub fun x hx => by simp only [List.mem_append]; tauto)
+        h.left.left.left.left.right
+      have e2 := kCell_sound (k := blk.getD 2 .zero) hp h.left.left.left.right
+      have e3 := kCell_sound (k := blk.getD 3 .zero) hp h.left.left.right
       have et := kRun_sound (k0 := blk.getD 4 .zero) (k1 := blk.getD 5 .zero) (k2 := blk.getD 6 .zero)
-        (k3 := blk.getD 7 .zero) hp htr (h.sub fun x hx => by simp only [List.mem_append]; tauto)
-      have e8 := kCell_sound (k := blk.getD 8 .zero) hp (h.sub fun x hx => by simp only [List.mem_append]; tauto)
+        (k3 := blk.getD 7 .zero) hp htr h.left.right
+      have e8 := kCell_sound (k := blk.getD 8 .zero) hp h.right
       interval_cases c
       · simpa using e0
       · simpa using e1
@@ -371,16 +371,16 @@ theorem kIns_sound {pad : Nat} (hp : PadOK σ pad) {blk : List KC} {tailRun : Bo
   | some st =>
       simp only [kIns] at h ⊢
       have e0 := kXor_sound (st := st.getD 0 default) (k := blk.getD 0 .zero) (b := b) hp
-        (h.sub fun x hx => by simp only [List.mem_append]; tauto)
+        h.left.left.left.left.left
       have e1 := kXor_sound (st := st.getD 1 default) (k := blk.getD 1 .zero)
         (b := (kXor pad (st.getD 0 default) (blk.getD 0 .zero) b).2.2) hp
-        (h.sub fun x hx => by simp only [List.mem_append]; tauto)
+        h.left.left.left.left.right
       have e2 := kXor_sound (st := st.getD 2 default) (k := blk.getD 2 .zero) hp
-        (h.sub fun x hx => by simp only [List.mem_append]; tauto)
+        h.left.left.left.right
       have e3 := kXor_sound (st := st.getD 3 default) (k := blk.getD 3 .zero) hp
-        (h.sub fun x hx => by simp only [List.mem_append]; tauto)
+        h.left.left.right
       have e8 := kXor_sound (st := st.getD 8 default) (k := blk.getD 8 .zero) hp
-        (h.sub fun x hx => by simp only [List.mem_append]; tauto)
+        h.right
       by_cases hz : [blk.getD 4 .zero, blk.getD 5 .zero, blk.getD 6 .zero, blk.getD 7 .zero].all
           KC.isZero = true
       · simp only [hz, ↓reduceIte] at h e8 ⊢
@@ -392,11 +392,25 @@ theorem kIns_sound {pad : Nat} (hp : PadOK σ pad) {blk : List KC} {tailRun : Bo
         have z4 := hz4 0 (by omega); have z5 := hz4 1 (by omega)
         have z6 := hz4 2 (by omega); have z7 := hz4 3 (by omega)
         simp only [List.getD_cons_zero, List.getD_cons_succ] at z4 z5 z6 z7
-        interval_cases c <;> simp_all [prevVal]
+        rw [getD_ins13' rfl c hc]
+        interval_cases c
+        · simpa [prevVal] using e0
+        · simpa [prevVal] using e1
+        · simpa [prevVal] using e2
+        · simpa [prevVal] using e3
+        · simpa [prevVal] using z4
+        · simpa [prevVal] using z5
+        · simpa [prevVal] using z6
+        · simpa [prevVal] using z7
+        · simpa [prevVal] using e8
+        · simp [prevVal]
+        · simp [prevVal]
+        · simp [prevVal]
+        · simp [prevVal]
       · simp only [hz, Bool.false_eq_true, ↓reduceIte] at h e8 ⊢
         have et := kTailXor_sound (sts := [st.getD 4 default, st.getD 5 default, st.getD 6 default,
           st.getD 7 default]) (ks := [blk.getD 4 .zero, blk.getD 5 .zero, blk.getD 6 .zero,
-          blk.getD 7 .zero]) hp (h.sub fun x hx => by simp only [List.mem_append]; tauto)
+          blk.getD 7 .zero]) hp h.left.right
         have t4 := et 0 (by simp) (by simp); have t5 := et 1 (by simp) (by simp)
         have t6 := et 2 (by simp) (by simp); have t7 := et 3 (by simp) (by simp)
         simp only [List.getD_cons_zero, List.getD_cons_succ] at t4 t5 t6 t7
@@ -646,21 +660,6 @@ theorem kMsg_sound {pad : Nat} (hp : PadOK σ pad) {cells : List KC} {len : Nat}
     σ (.n (kMsg pad cells len tailRun out b n).2.2) =
       (digestHalves (keccak256 ((cellsBytes (cells.map (KC.val σ))).take len))).1 :=
   (kMsg_sound_cells hp htr h hlen hz).1 hn
-
-/-- **A lowered Keccak message into two cells or more computes the Keccak-256 digest**
-(`kMsg_sound_cells`). -/
-theorem kMsg_sound2 {pad : Nat} (hp : PadOK σ pad) {cells : List KC} {len : Nat} {tailRun : Bool}
-    {out : Option Nat} {b n : Nat}
-    (htr : tailRun = true → TailCells (blockOf (kMsgCells cells len b) 0))
-    (h : AtomsHold rd σ (kMsg pad cells len tailRun out b n).1)
-    (hlen : len ≤ 16 * cells.length)
-    (hz : ∀ j, len ≤ j → (cellsBytes (cells.map (KC.val σ))).getD j 0 = 0)
-    (hn : 2 ≤ n := by decide) :
-    (σ (.n (kMsg pad cells len tailRun out b n).2.2),
-        σ (.n ((kMsg pad cells len tailRun out b n).2.2 + 1))) =
-      digestHalves (keccak256 ((cellsBytes (cells.map (KC.val σ))).take len)) := by
-  have h2 := kMsg_sound_cells hp htr h hlen hz
-  rw [h2.1 (by omega), h2.2 hn]
 
 /-! ## Atoms only -/
 

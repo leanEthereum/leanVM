@@ -2,7 +2,6 @@
 //! expects. The case's input picks the scenario, and the variant where a scenario has several. A forgery accepted is
 //! Critical; an honest node refused or publishing other claims is High.
 
-use crate::MAX_KEYS;
 use super::api::synthetic_claims;
 use super::common::{
     BAD_SIGNATURE, Expect, Inputs, cells_of, count, count_inv, describe_claims, expect_for, judge, outcome,
@@ -12,15 +11,16 @@ use super::fixtures::{
     DA, Fixtures, MIXED, N_XMSS, NARROW, NODE, S2, TWO_MSG, X3, X3R2, fixtures, message_b, root_of, union,
 };
 use super::forge::{Streams, index_of, resplit};
+use crate::MAX_KEYS;
 use crate::mutate_proof::perturb;
 use crate::{Ctx, Finding, Outcome, Source};
-use primitives::field::F128;
-use rec_aggregation::fuzzing::{
-    AggregateVerifyError, AggregationError, EthereumClaims, EthereumProof, MAX_RECURSIONS, NodeRun, OutputClaims, Parts,
-    arm_forgery, disarm_forgery, leaf_deferred, prepare_node, run_guest, statement_of, true_deferred_value,
-};
 use lean_sphincs::LeanSphincsPublicKey;
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
+use primitives::field::F128;
+use rec_aggregation::fuzzing::{
+    AggregateVerifyError, AggregationError, EthereumClaims, EthereumProof, MAX_RECURSIONS, NodeRun, OutputClaims,
+    Parts, arm_forgery, disarm_forgery, leaf_deferred, prepare_node, run_guest, statement_of, true_deferred_value,
+};
 
 type Scenario = fn(&Fixtures, &mut Source, &Ctx) -> Outcome;
 
@@ -463,19 +463,19 @@ fn root_forged_deferred_value(f: &Fixtures, src: &mut Source, ctx: &Ctx) -> Outc
     let forged = edited(f, i, |p| {
         if src.bool() {
             {
-                    let v = p.defer_value;
-                    {
-                        let e = perturb(verifier::E::new(v.c0, v.c1), src);
-                        p.defer_value = primitives::field::F128::new(e.c0, e.c1);
-                    }
+                let v = p.defer_value;
+                {
+                    let e = perturb(verifier::E::new(v.c0, v.c1), src);
+                    p.defer_value = primitives::field::F128::new(e.c0, e.c1);
                 }
+            }
         } else {
             let k = src.below(p.defer_point.len());
             {
-                        let v = p.defer_point[k];
-                        let e = perturb(verifier::E::new(v.c0, v.c1), src);
-                        p.defer_point[k] = primitives::field::F128::new(e.c0, e.c1);
-                    }
+                let v = p.defer_point[k];
+                let e = perturb(verifier::E::new(v.c0, v.c1), src);
+                p.defer_point[k] = primitives::field::F128::new(e.c0, e.c1);
+            }
             if let Some(v) = true_deferred_value(&p.defer_point) {
                 p.defer_value = v;
             }
@@ -867,7 +867,10 @@ fn leaf_lies_about_deferred_value(f: &Fixtures, src: &mut Source, ctx: &Ctx) -> 
         claims: node.claims.clone(),
         defer_point: point,
         defer_value: lie,
-        proof: rec_aggregation::AggregateProof { bytecode_point: node.defer_point.clone(), proof },
+        proof: rec_aggregation::AggregateProof {
+            bytecode_point: node.defer_point.clone(),
+            proof,
+        },
     });
     match evil.verify() {
         Err(AggregateVerifyError::MalformedClaim) => {}

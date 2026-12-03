@@ -71,7 +71,7 @@ theorem costArms_congr (acs : List (ℕ × List (List ℕ))) {σ σ' : Val} (x :
 end
 
 /-- A path's count does not see the temporaries' values. -/
-theorem pathCountN_retemp (hfr : coreProgram.Fresh) (ν : ℕ → String → Val → V → E) (fp : ℕ) (f : String)
+theorem pathCountN_retemp (hfr : coreProgram.Fresh) (ν : ℕ → FnId → Val → V → E) (fp : ℕ) (f : FnId)
     (σ : Val) (op : Opcode) :
     pathCountN f (retempVal coreProgram ν fp f σ) op = pathCountN f σ op := by
   unfold pathCountN
@@ -83,16 +83,16 @@ theorem pathCountN_retemp (hfr : coreProgram.Fresh) (ν : ℕ → String → Val
   · rfl
 
 mutual
-theorem weightV_retemp (hfr : coreProgram.Fresh) (ν : ℕ → String → Val → V → E) (op : Opcode) :
-    ∀ (t : Tree) (fp : ℕ), weightV (fun f σ ↦ pathCountN f σ op) (t.retemp coreProgram fs ν fp) =
+theorem weightV_retemp (hfr : coreProgram.Fresh) (ν : ℕ → FnId → Val → V → E) (op : Opcode) :
+    ∀ (t : Tree) (pos : ℕ × ℕ), weightV (fun f σ ↦ pathCountN f σ op) (t.retemp coreProgram fs ν pos) =
       weightV (fun f σ ↦ pathCountN f σ op) t
-  | .node f σ bufs kids, fp => by
+  | .node f σ bufs kids, pos => by
       rw [retemp_node, weightV, weightV, pathCountN_retemp hfr, weightVKids_retempKids hfr ν op kids _
         (by rw [length_kidPos, List.length_map])]
-  | .phantom .., fp => by rw [retemp_phantom]
+  | .phantom .., pos => by rw [retemp_phantom]
 
-theorem weightVKids_retempKids (hfr : coreProgram.Fresh) (ν : ℕ → String → Val → V → E) (op : Opcode) :
-    ∀ (ks : List Tree) (ps : List ℕ), ps.length = ks.length →
+theorem weightVKids_retempKids (hfr : coreProgram.Fresh) (ν : ℕ → FnId → Val → V → E) (op : Opcode) :
+    ∀ (ks : List Tree) (ps : List (ℕ × ℕ)), ps.length = ks.length →
       weightVKids (fun f σ ↦ pathCountN f σ op) (Tree.retempKids coreProgram fs ν ps ks) =
         weightVKids (fun f σ ↦ pathCountN f σ op) ks
   | [], _, _ => by rw [retempKids_nil]
@@ -104,7 +104,8 @@ end
 
 /-- **The instruction counts do not see the temporaries' values** (`End.CntRetemp`). -/
 theorem cntRetemp (hfr : coreProgram.Fresh) :
-    ∀ (ν : ℕ → String → Val → V → E) (t : Tree), cnt (t.retemp coreProgram fs ν 0) = cnt t := by
+    ∀ (ν : ℕ → FnId → Val → V → E) (t : Tree),
+      cnt (t.retemp coreProgram fs ν (0, t.block fs coreProgram.loop)) = cnt t := by
   intro ν t
   funext op
   simp only [cnt, weightV_retemp hfr]
@@ -118,14 +119,14 @@ def ArmsFresh : Prop := (∀ j, ∀ a ∈ (plumbOf j).arms, V.n a.1 ∉ Stmt.tmp
 
 /-- An instance with its tree's temporaries re-chosen, at the same frame, header and callees'
 frames. -/
-noncomputable def reInst (ν : ℕ → String → Val → V → E) (I : Inst) : Inst :=
-  ⟨I.t.retemp coreProgram fs ν I.fp, I.fp, I.hdr, I.kidFps, I.bufBases⟩
+noncomputable def reInst (ν : ℕ → FnId → Val → V → E) (I : Inst) : Inst :=
+  ⟨I.t.retemp coreProgram fs ν (I.fp, I.cur), I.fp, I.cur, I.hdr, I.kidFps, I.bufBases⟩
 
-variable {ν : ℕ → String → Val → V → E}
+variable {ν : ℕ → FnId → Val → V → E}
 
 /-- The headers do not see the temporaries. -/
 theorem H_reInst (hfr : coreProgram.Fresh) (J : Inst) (i : ℕ) : H (reInst ν J) i = H J i := by
-  obtain ⟨t, fp, hdr, kf, bb⟩ := J
+  obtain ⟨t, fp, cur, hdr, kf, bb⟩ := J
   cases t with
   | node f σ bufs kids =>
     simp only [reInst]
@@ -140,23 +141,24 @@ theorem H_reInst (hfr : coreProgram.Fresh) (J : Inst) (i : ℕ) : H (reInst ν J
 
 mutual
 /-- **Every instance of a re-chosen tree is an instance of the tree re-chosen.** -/
-theorem insts_reInst (hfr : coreProgram.Fresh) : ∀ (t : Tree) (fp : ℕ) (hdr : E × E),
-    ∀ I' ∈ (t.retemp coreProgram fs ν fp).insts fs coreProgram.loop H fp hdr,
-      ∃ I ∈ t.insts fs coreProgram.loop H fp hdr, I' = reInst ν I
-  | .node f σ bufs kids, fp, hdr, I', hI' => by
+theorem insts_reInst (hfr : coreProgram.Fresh) : ∀ (t : Tree) (pos : ℕ × ℕ) (hdr : E × E),
+    ∀ I' ∈ (t.retemp coreProgram fs ν pos).insts fs coreProgram.loop H pos hdr,
+      ∃ I ∈ t.insts fs coreProgram.loop H pos hdr, I' = reInst ν I
+  | .node f σ bufs kids, pos, hdr, I', hI' => by
       rw [retemp_node, insts_node, List.mem_cons] at hI'
-      rw [map_total_retempKids_kidPos] at hI'
+      rw [map_sz_retempKids_kidPos] at hI'
       rcases hI' with rfl | hI'
       · refine ⟨_, by rw [insts_node]; exact List.mem_cons_self, ?_⟩
         simp only [reInst]
         rw [retemp_node]
       · obtain ⟨I, hI, h⟩ := instsKids_reInst hfr kids _
-          ⟨.node f σ bufs kids, fp, hdr, kidPos fs coreProgram.loop fp f bufs (kids.map (Tree.total fs)),
-            bases (bufBase fs coreProgram.loop fp f (kids.map (Tree.total fs))) bufs⟩ _ 0
+          ⟨.node f σ bufs kids, pos.1, pos.2, hdr,
+            (kidPos fs coreProgram.loop pos f bufs (kids.map (Tree.sz fs coreProgram.loop))).map Prod.fst,
+            bases pos.2 bufs⟩ _ 0
           (fun i ↦ (congrArg (H · i) (by simp only [reInst]; rw [retemp_node])).trans (H_reInst hfr _ i))
           I' hI'
         exact ⟨I, by rw [insts_node]; exact List.mem_cons_of_mem _ hI, h⟩
-  | .phantom f σ, fp, hdr, I', hI' => by
+  | .phantom f σ, pos, hdr, I', hI' => by
       rw [retemp_phantom, insts_phantom, List.mem_singleton] at hI'
       subst hI'
       refine ⟨_, by rw [insts_phantom]; exact List.mem_singleton_self _, ?_⟩
@@ -164,7 +166,8 @@ theorem insts_reInst (hfr : coreProgram.Fresh) : ∀ (t : Tree) (fp : ℕ) (hdr 
       rw [retemp_phantom]
 
 /-- `insts_reInst` for the callees at `ps`, under headers that agree. -/
-theorem instsKids_reInst (hfr : coreProgram.Fresh) : ∀ (ks : List Tree) (ps : List ℕ) (J J' : Inst) (j : ℕ),
+theorem instsKids_reInst (hfr : coreProgram.Fresh) :
+    ∀ (ks : List Tree) (ps : List (ℕ × ℕ)) (J J' : Inst) (j : ℕ),
     (∀ i, H J' i = H J i) →
     ∀ I' ∈ Tree.instsKids fs coreProgram.loop H J' j ps (Tree.retempKids coreProgram fs ν ps ks),
       ∃ I ∈ Tree.instsKids fs coreProgram.loop H J j ps ks, I' = reInst ν I
@@ -185,19 +188,19 @@ end
 /-- **An honest instance of the re-chosen tree is the old one at its frame, re-chosen.** -/
 theorem reInst_of_honest (hfr : coreProgram.Fresh) {hdr : E × E} {T : Tree} {I I' : Inst}
     (hI : I ∈ honestInsts coreProgram fs H hdr T)
-    (hI' : I' ∈ honestInsts coreProgram fs H hdr (T.retemp coreProgram fs ν 0)) (hfp : I'.fp = I.fp) :
-    I' = reInst ν I := by
-  obtain ⟨I0, hI0, rfl⟩ := insts_reInst hfr T 0 hdr I' hI'
+    (hI' : I' ∈ honestInsts coreProgram fs H hdr (T.retemp coreProgram fs ν (0, T.block fs coreProgram.loop)))
+    (hfp : I'.fp = I.fp) : I' = reInst ν I := by
+  obtain ⟨I0, hI0, rfl⟩ := insts_reInst hfr T _ hdr I' (by rwa [honestInsts_retemp] at hI')
   have hfp0 : I0.fp = I.fp := hfp
-  have h2 := two_le_fs I.t.name
-  have h20 := two_le_fs I0.t.name
+  have h2 := two_le_fsz I.t
+  have h20 := two_le_fsz I0.t
   obtain rfl : I0 = I := insts_same hI0 hI (i := I.fp) ⟨by omega, by omega⟩ ⟨le_rfl, by omega⟩
   rfl
 
 /-! ## The cells of a re-chosen instance -/
 
 /-- The candidates of a node after its temporaries'. -/
-noncomputable def nodeRest (j : ℕ) (f : String) (σ : Val) (I : Inst) : List (ℕ × E) :=
+noncomputable def nodeRest (j : ℕ) (f : FnId) (σ : Val) (I : Inst) : List (ℕ × E) :=
   runsE f σ (I.t.events coreProgram) ++ (plumbOf j).stat.map (fun q => (q.1, q.2.word I.fp)) ++
     valE f σ (namedOf (coreOf j).params (I.t.events coreProgram) (pathRets I.t)) ++
     siteE j I (I.t.events coreProgram) ++
@@ -205,7 +208,7 @@ noncomputable def nodeRest (j : ℕ) (f : String) (σ : Val) (I : Inst) : List (
     (plumbOf j).chains.flatMap (chainE σ) ++
     (if j = 1 then tableCells else [])
 
-theorem nodeE_split (j : ℕ) (f : String) (σ : Val) (I : Inst) :
+theorem nodeE_split (j : ℕ) (f : FnId) (σ : Val) (I : Inst) :
     nodeE j f σ I = valE f σ (coreProgram.temps f) ++ nodeRest j f σ I := by
   simp only [nodeE, nodeRest, List.append_assoc]
 
@@ -216,7 +219,7 @@ private theorem flatMap_congr_mem {α β : Type} {f g : α → List β} :
     rw [List.flatMap_cons, List.flatMap_cons, h a List.mem_cons_self,
       flatMap_congr_mem fun b hb ↦ h b (List.mem_cons_of_mem _ hb)]
 
-private theorem runsE_congr {f : String} {σ σ' : Val} {es : List Ev}
+private theorem runsE_congr {f : FnId} {σ σ' : Val} {es : List Ev}
     (h : ∀ e ∈ es, ∀ v ∈ e.uses, σ' v = σ v) : runsE f σ' es = runsE f σ es := by
   unfold runsE
   refine flatMap_congr_mem fun e he ↦ ?_
@@ -235,7 +238,7 @@ private theorem runsE_congr {f : String} {σ σ' : Val} {es : List Ev}
     | _ => rfl
   | _ => rfl
 
-private theorem valE_congr {f : String} {σ σ' : Val} {vs : List V} (h : ∀ v ∈ vs, σ' v = σ v) :
+private theorem valE_congr {f : FnId} {σ σ' : Val} {vs : List V} (h : ∀ v ∈ vs, σ' v = σ v) :
     valE f σ' vs = valE f σ vs := by
   unfold valE
   exact List.map_congr_left fun v hv ↦ by rw [h v hv]
@@ -245,12 +248,12 @@ private theorem armWord_congr {σ σ' : Val} {x b : ℕ} (h : σ' (V.n x) = σ (
   unfold armWord
   simp only [h]
 
-private theorem retempVal_of_not {fp : ℕ} {f : String} {σ : Val} {v : V}
+private theorem retempVal_of_not {fp : ℕ} {f : FnId} {σ : Val} {v : V}
     (h : v ∉ coreProgram.temps f) : retempVal coreProgram ν fp f σ v = σ v := by
   simp only [retempVal, h, ↓reduceIte]
 
 /-- **The candidates after the temporaries' do not see them.** -/
-theorem nodeRest_reInst (hfr : coreProgram.Fresh) (hA : ArmsFresh) {I : Inst} {f : String} {σ : Val} {bufs : List ℕ}
+theorem nodeRest_reInst (hfr : coreProgram.Fresh) (hA : ArmsFresh) {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} {j : ℕ} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) :
     nodeRest j f (retempVal coreProgram ν I.fp f σ) (reInst ν I) = nodeRest j f σ I := by
   obtain ⟨i, rfl, hi, -, hfind, hcore, -, -, -, -⟩ := fn_of_idx hj
@@ -265,7 +268,7 @@ theorem nodeRest_reInst (hfr : coreProgram.Fresh) (hA : ArmsFresh) {I : Inst} {f
     rcases hv with hv | hv
     · exact (hfrn.2 v ht').2 hv
     · exact (hfrn.2 v ht').1 hv
-  have hrt : (reInst ν I).t = (Memory.Tree.node f σ bufs kids).retemp coreProgram fs ν I.fp := by
+  have hrt : (reInst ν I).t = (Memory.Tree.node f σ bufs kids).retemp coreProgram fs ν (I.fp, I.cur) := by
     simp only [reInst, ht]
   have hev : (reInst ν I).t.events coreProgram = I.t.events coreProgram := by
     rw [hrt, retemp_node, ht, events_retemp hfr (bufs' := bufs) (ks' := kids)]
@@ -326,7 +329,7 @@ theorem nodeRest_reInst (hfr : coreProgram.Fresh) (hA : ArmsFresh) {I : Inst} {f
   rw [hev, hrets, runsE_congr fun e he v hv ↦ hnot v (Or.inr (hevu e he v hv)), valE_congr hnamed, harms, hch]
   rfl
 
-private theorem keys_valE {f : String} (σ σ' : Val) (vs : List V) (p : ℕ × E → Bool)
+private theorem keys_valE {f : FnId} (σ σ' : Val) (vs : List V) (p : ℕ × E → Bool)
     (hp : ∀ a b c, p (a, b) = p (a, c)) :
     ((valE f σ vs).filter p).map Prod.fst = ((valE f σ' vs).filter p).map Prod.fst := by
   induction vs with
@@ -341,7 +344,7 @@ private theorem keys_valE {f : String} (σ σ' : Val) (vs : List V) (p : ℕ × 
 /-- **A re-chosen instance's cells off its temporaries are its old ones.** -/
 theorem C_reInst (hfr : coreProgram.Fresh) (hA : ArmsFresh) (I : Inst) {q : ℕ × E} (hq : q ∈ C (reInst ν I))
     (hn : ¬ TmpOff coreProgram cert I.t q.1) : q ∈ C I := by
-  obtain ⟨t, fp, hdr, kf, bb⟩ := I
+  obtain ⟨t, fp, cur, hdr, kf, bb⟩ := I
   cases t with
   | phantom f σ =>
     simp only [reInst] at hq
@@ -354,13 +357,13 @@ theorem C_reInst (hfr : coreProgram.Fresh) (hA : ArmsFresh) (I : Inst) {q : ℕ 
       rw [retemp_node] at hq
       simp [C, Tree.name, hj] at hq
     | some j =>
-      have ht' : (reInst ν ⟨.node f σ bufs kids, fp, hdr, kf, bb⟩).t =
+      have ht' : (reInst ν ⟨.node f σ bufs kids, fp, cur, hdr, kf, bb⟩).t =
           .node f (retempVal coreProgram ν fp f σ) bufs
-            (Tree.retempKids coreProgram fs ν (kidPos fs coreProgram.loop fp f bufs (kids.map (Tree.total fs)))
-              kids) := by
+            (Tree.retempKids coreProgram fs ν
+              (kidPos fs coreProgram.loop (fp, cur) f bufs (kids.map (Tree.sz fs coreProgram.loop))) kids) := by
         simp only [reInst]
         rw [retemp_node]
-      rw [C_node ht' hj, nodeE_split, nodeRest_reInst hfr (I := ⟨.node f σ bufs kids, fp, hdr, kf, bb⟩) hA rfl hj,
+      rw [C_node ht' hj, nodeE_split, nodeRest_reInst hfr (I := ⟨.node f σ bufs kids, fp, cur, hdr, kf, bb⟩) hA rfl hj,
         frameE_append] at hq
       rw [C_node rfl hj, nodeE_split, frameE_append]
       refine dedupC_swap (keys_valE _ _ _ _ fun _ _ _ ↦ rfl) hq fun hm ↦ hn ?_
@@ -374,8 +377,8 @@ theorem C_reInst (hfr : coreProgram.Fresh) (hA : ArmsFresh) (I : Inst) {q : ℕ 
 instance's. -/
 theorem kfacts_keep (hfr : coreProgram.Fresh) (hA : ArmsFresh) (hdr : E × E) (T : Tree) :
     ∀ ν, ∀ I ∈ honestInsts coreProgram fs H hdr T,
-      ∀ I' ∈ honestInsts coreProgram fs H hdr (T.retemp coreProgram fs ν 0),
-        I'.fp = I.fp → I'.t = I.t.retemp coreProgram fs ν I.fp → ∀ q ∈ I'.cells C,
+      ∀ I' ∈ honestInsts coreProgram fs H hdr (T.retemp coreProgram fs ν (0, T.block fs coreProgram.loop)),
+        I'.fp = I.fp → I'.t = I.t.retemp coreProgram fs ν (I.fp, I.cur) → ∀ q ∈ I'.cells C,
           ¬ TmpOff coreProgram cert I.t q.1 → q ∈ I.cells C := by
   intro ν I hI I' hI' hfp _ q hq hn
   obtain rfl := reInst_of_honest hfr hI hI' hfp

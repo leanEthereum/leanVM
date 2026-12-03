@@ -1,7 +1,7 @@
 /-
   LeanVM.Facts.Verifier
 
-  Facts about the verifier's definitions (`Statement/LeanVmVerifier.lean`), proved:
+  Facts about the verifier's definitions (`Statement/LeanVmVerifier.lean`, `Statement/Verifier/`), proved:
   the `q_keccak` spare slots and the `KECCAK` slot layout, and `pack`; and the verifier's
   definitions no end statement reaches, moved here from the statement, names kept: `yE`,
   `packBits`, `pack`, the deployed seed `seed` and the deployed verifier `verify`.
@@ -10,11 +10,11 @@
 module
 
 public import Statement.Field
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
+public import FastFields.QuadExt
+public import FastFields.FieldWords
 public import Statement.Fast.Keccak
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
-public import Statement.LeanVmVerifier
+public import Statement.Verifier.Lib
 public import LeanVM.Protocol.RunWithHash
 
 namespace LeanVM.Protocol.Verifier
@@ -56,12 +56,12 @@ def packBits : ℕ := 4
 def pack : ℕ := 16
 
 /-- The deployed seed, with Keccak. -/
-def seed (bytecode : List K) (publicInput : Digest) : KeccakState :=
+def seed (bytecode : List K) (publicInput : Digest256) : KeccakState :=
   Id.run (seedWithHash (m := Id) keccak256 keccakF1600 bytecode publicInput)
 
 /-- **The deployed leanVM verifier**: the program's compiled reading with Keccak-256 and
 Keccak-f[1600], from the deployed seed. -/
-def verify (bytecode : List K) (publicInput : Digest) (π : Proof) : Bool :=
+def verify (bytecode : List K) (publicInput : Digest256) (π : Proof) : Bool :=
   Id.run (runProofWithHash (m := Id) keccak256 keccakF1600 (leanVmVerifierProgram bytecode
       publicInput)
     (seed bytecode publicInput) π)

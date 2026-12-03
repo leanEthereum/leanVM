@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Complete.Table
-public import LeanVM.Protocol.EndToEnd.Complete.BusLayout
+import LeanVM.Protocol.EndToEnd.Complete.BusLayout
 public import LeanVM.Protocol.EndToEnd.Front.KeccakBridge
 public import LeanVM.Protocol.Keccak.Complete
 public import LeanVM.Protocol.EndToEnd.Front.RingFidelity
@@ -81,7 +81,7 @@ theorem follows_retOK {α β : Type} {R : Commits → α → β → Prop} {Q : �
     cases P <;> simp only [Follows] at h ⊢
     exact fun c ↦ ih c _ _ (h c) fun l a hl ↦ hq (Ev.sample c :: l) a
       (by simpa [VerifierProgram.after] using hl)
-  | grind k ih =>
+  | grind o k ih =>
     intro P cs h hq
     cases P with
     | grind b k' =>
@@ -130,7 +130,7 @@ theorem retOK_busColumns (layout : Verifier.Layout) :
 
 open LeanVM.Protocol.EndToEnd.Sound (RetOK RetOK.ret RetOK.bind_true) in
 /-- The public-input phase claims the memory columns only. -/
-theorem retOK_publicColumns (layout : Verifier.Layout) (publicInput : Digest) :
+theorem retOK_publicColumns (layout : Verifier.Layout) (publicInput : Digest256) :
     RetOK (fun claims : List Verifier.ColumnClaim ↦ ∀ c ∈ claims, c.column < 6)
       (publicInputPhase layout publicInput) := by
   unfold publicInputPhase

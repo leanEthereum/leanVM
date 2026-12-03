@@ -6,7 +6,10 @@ public import LeanVM.Guest.Fast.FunctionNames
 public import LeanVM.Guest.B1.Sig.Interface
 public import LeanVM.Guest.B1.Sig.SphincsSig
 public import LeanVM.Guest.B1.Sig.Bytes
-public import LeanVM.Cost.Rules
+public import LeanVM.Ram.Lang.Rewrite
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # leanSPHINCS's signature reader, computable
@@ -101,7 +104,7 @@ def spForsBits : List (List Nat) := [
 def spPathKids : List (List Nat) := [
   [5297, 5310, 5323, 5336, 5349, 5362, 5375, 5388],
   [5455, 5468, 5481, 5494, 5507, 5520, 5533, 5546],
-  [5610, 5626, 5639, 5652, 5665, 5678, 5691, 5704, 5717, 5730]]
+  [5611, 5628, 5642, 5656, 5670, 5684, 5698, 5712, 5726, 5740]]
 
 /-- The bit `is_child` reads at layer `l`'s level `j` (`sLeafBit (8 l + j)`). -/
 def spPathBits : List (List Nat) := [
@@ -143,14 +146,15 @@ def forsOpeningA (T : SpTabs) (σ : Val) (c : ℕ) : Sphincs.ForsTreeOpening :=
     fun z ↦ cellVal (sibN σ (offAtA T.forsBit c z.val) (offAtA T.forsKid c z.val))⟩
 
 /-- Layer `l`'s base (`sLayerBase`): its counter at `+ 36`, its encoding at `+ 46`, its leaf at
-`+ 47`. -/
-def spLayerBase (l : ℕ) : ℕ := if l = 0 then 5249 else if l = 1 then 5407 else 5562
+`+ 47`, the top layer's (`l / 2 = 1`) one and two further (its `A0` set before its encoding and
+its call). -/
+def spLayerBase (l : ℕ) : ℕ := if l = 0 then 5249 else if l = 1 then 5407 else 5561
 def spCtr (l : ℕ) : ℕ := spLayerBase l + 36
-def spEnc (l : ℕ) : ℕ := spLayerBase l + 46
-def spLeaf (l : ℕ) : ℕ := spLayerBase l + 47
+def spEnc (l : ℕ) : ℕ := spLayerBase l + 46 + l / 2
+def spLeaf (l : ℕ) : ℕ := spLayerBase l + 47 + l / 2 + l / 2
 
 /-- Layer `l`'s key's address cells (`sA0Of`, `sA1Of`). -/
-def spA0 (l : ℕ) : ℕ := if l = 0 then 1379 else if l = 1 then 5404 else 5561
+def spA0 (l : ℕ) : ℕ := if l = 0 then 1379 else if l = 1 then 5404 else 5609
 def spA1 (l : ℕ) : ℕ := if l = 0 then 1381 else if l = 1 then 5406 else 5560
 
 /-- **Layer `l`'s signature**: its counter's cell, its `sp_wots` frame `w`, its path's pairs and
@@ -164,25 +168,25 @@ def layerA (T : SpTabs) (σ w : Val) (l : ℕ) (layer : Sphincs.Layer) :
 /-- Layer `l`'s call of `sp_wots`: its arguments (`PK.seed`, the key's two address cells, the
 encoding's first cell) and its return (the leaf). -/
 def spWotsArgs (σ : Val) (l : ℕ) : List E :=
-  [σ (.n 2), σ (.n (spA0 l)), σ (.n (spA1 l)), σ (.n (spEnc l))]
+  [σ (.n (val% «verify_sig_lean_sphincs» "pp")), σ (.n (spA0 l)), σ (.n (spA1 l)), σ (.n (spEnc l))]
 def spWotsRets (σ : Val) (l : ℕ) : List E := [σ (.n (spLeaf l))]
 
-/-- **The layers as the reader builds them** (`LeanVM.Cost.depFin3`, a dependent function of
+/-- **The layers as the reader builds them** (`LeanVM.Ram.Lang.depFin3`, a dependent function of
 `Fin 3`), encoded as the statement encodes a signature's layers: the array of their values
 (`depFinEncoding`). Stated here, at `Fin 3`: `depFin3`'s domain is `Fin 3`, which instance search
 does not unify with `Sphincs.Layer = Fin layerCount` (`layerCount` is not reducible), so neither
 `depFinEncoding` nor the statement's encoding of a layer's signature is found for it; and
-`Cost/Rules.lean`, where `depFin3` is, does not see the statement's schemes. -/
+`Ram/Lang/Rewrite.lean`, where `depFin3` is, does not see the statement's schemes. -/
 instance layersEncodingFin3 :
-    LeanVM.Cost.MachineEncoding ((i : Fin 3) → Sphincs.LayerSignature i) :=
-  @LeanVM.Cost.depFinEncoding 3 (fun i ↦ Sphincs.LayerSignature i)
-    fun i ↦ LeanVM.Cost.instMachineEncodingLayerSignature_1 i
+    LeanVM.Ram.Lang.MachineEncoding ((i : Fin 3) → Sphincs.LayerSignature i) :=
+  @LeanVM.Ram.Lang.depFinEncoding 3 (fun i ↦ Sphincs.LayerSignature i)
+    fun i ↦ LeanVM.Ram.Lang.instMachineEncodingLayerSignature_1 i
 
 /-- **The leanSPHINCS signature `verify_sig_lean_sphincs` checks**, off its valuation `σ` and its
 three `sp_wots` frames. -/
 def sphincsSigOfA (T : SpTabs) (σ w0 w1 w2 : Val) : Sphincs.Signature :=
-  ⟨cellVal (σ (.n 6)), fun c ↦ forsOpeningA T σ c.val,
-    LeanVM.Cost.depFin3 (layerA T σ w0 0 0) (layerA T σ w1 1 1) (layerA T σ w2 2 2)⟩
+  ⟨cellVal (σ (.n (val% «verify_sig_lean_sphincs» "rho"))), fun c ↦ forsOpeningA T σ c.val,
+    LeanVM.Ram.Lang.depFin3 (layerA T σ w0 0 0) (layerA T σ w1 1 1) (layerA T σ w2 2 2)⟩
 
 /-- **The signature off the frame map keyed by index**: `sp_wots` is function `fn_idx% sp_wots`. -/
 def sphincsSigOfN (σ : Val) (Vn : NFrames) : Sphincs.Signature :=
@@ -245,7 +249,7 @@ theorem signature_ext {a b : Sphincs.Signature} (h1 : a.randomizer = b.randomize
   cases a; cases b; cases h1; cases h2; cases h3; rfl
 
 theorem layerA_eq (σ : Val) (V : FrameMap) (l : Sphincs.Layer) :
-    layerA spTabs σ (V "sp_wots" (spWotsArgs σ l.val) (spWotsRets σ l.val)) l.val l =
+    layerA spTabs σ (V fn_idx% «sp_wots» (spWotsArgs σ l.val) (spWotsRets σ l.val)) l.val l =
       sLayerOf σ V l := by
   obtain ⟨ha, hb, he, hf, hc⟩ := sLayerPositions l.val l.isLt
   apply layerSignature_ext
@@ -263,15 +267,15 @@ theorem layerA_eq (σ : Val) (V : FrameMap) (l : Sphincs.Layer) :
     simp only [layerA, sLayerOf, e1, e2, offAtA_tabA, hk, hbit, siblingOf, sibN]
     rfl
 
-/-- **The readers are equal**: off the frame map re-keyed by index, the reader is the witness
+/-- **The readers are equal**: off the frame map read through `canonIndex`, the reader is the witness
 `sphincsSigOf` (`B1/Sig/SphincsSig.lean`). -/
 theorem sphincsSigOfN_eq (σ : Val) (V : FrameMap) :
-    sphincsSigOfN σ (fun k ↦ V (decoderFunctionName k)) = sphincsSigOf σ V := by
+    sphincsSigOfN σ (fun k ↦ V (canonIndex k)) = sphincsSigOf σ V := by
   apply signature_ext
   · rfl
   · exact funext fun c ↦ forsOpeningA_eq σ c.isLt
   · funext l
-    simp only [sphincsSigOfN, sphincsSigOfA, sphincsSigOf, name_sp_wots]
+    simp only [sphincsSigOfN, sphincsSigOfA, sphincsSigOf, canon_sp_wots]
     match l with
     | ⟨0, _⟩ => exact layerA_eq σ V 0
     | ⟨1, _⟩ => exact layerA_eq σ V 1

@@ -8,15 +8,13 @@ public import Statement.Prover.Script
 `runFrom F fuel P S sp cs` runs the script `S` against the verifier's program `P` through the
 Fiat-Shamir sponge `sp`, over the permutation `F` (Keccak-256 the sponge over `F`), and returns the
 proof's scalars and Merkle openings: a script's scalar is absorbed at each `read` of `P`, a
-challenge squeezed at each `sample`; a `grind` takes the smallest nonce below `fuel` that passes
-(`grind`, `crates/fiat_shamir_prover/src/lib.rs`), the proof failing if none does, absorbs it and permutes
-(`absorbNonce`), the permutation's challenge kept for the next `sample`; a `commit`
-builds the matrix's Merkle tree once (`MerkleBuilder`, `crates/pcs/src/merkle.rs`) and sends
-its root;
-a `query` gives the script the rows at the positions and puts their openings, read off the tree,
-in the proof as one phase. Where the script's move is not the program's, the run sends `0`,
-commits the empty matrix and gives the script nothing more; a script that follows the program
-never meets it.
+challenge squeezed at each `sample`; a `grind` takes the smallest nonce below `fuel` that passes,
+and whose challenge lies outside `K` where the script asks it, the proof failing if none does,
+absorbs it and permutes (`absorbNonce`), the permutation's challenge kept for the next `sample`; a
+`commit` builds the matrix's Merkle tree once and sends its root; a `query` gives the script the
+rows at the positions and puts their openings, read off the tree, in the proof as one phase. Where
+the script's move is not the program's, the run sends `0`, commits the empty matrix and gives the
+script nothing more; a script that follows the program never meets it.
 -/
 
 @[expose] public section
@@ -33,16 +31,16 @@ open LeanVM.Protocol.Compile
 structure Tree where
   height : ℕ
   word : Word
-  levels : Array (Array Digest)
+  levels : Array (Array Digest256)
 
 /-- The sibling of node `i` of a level. -/
 def sibling (i : ℕ) : ℕ := if i % 2 = 0 then i + 1 else i - 1
 
 /-- The root of a tree. -/
-def Tree.root (t : Tree) : Digest := (t.levels.getD t.height #[]).getD 0 default
+def Tree.root (t : Tree) : Digest256 := (t.levels.getD t.height #[]).getD 0 default
 
-/-- The opening of a tree at position `q` (`open`, `crates/fiat_shamir_prover/src/merkle.rs`): the
-position, the row at `q`'s low `height` bits and its authentication path, leaf level first. -/
+/-- The opening of a tree at position `q`: the position, the row at `q`'s low `height` bits and
+its authentication path, leaf level first. -/
 def Tree.opening (t : Tree) (q : ℕ) : Opening :=
   let i := q % 2 ^ t.height
   ⟨q, t.word i, (List.range t.height).map fun l ↦
@@ -52,19 +50,18 @@ section Monadic
 
 variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
 
-/-- The leaf digests of the `2^height` rows of a matrix (`hash_words`). -/
-def leafDigestsM (height : ℕ) (word : Word) : m (Array Digest) :=
+/-- The leaf digests of the `2^height` rows of a matrix. -/
+def leafDigestsM (height : ℕ) (word : Word) : m (Array Digest256) :=
   (Array.range (2 ^ height)).mapM fun i ↦ keccak256With F ((word i).flatMap K.toBytes)
 
-/-- The first `n` parents of a level: parent `j` hashes nodes `2j` and `2j + 1`
-(`hash_pair`). -/
-def parentsM (level : Array Digest) (n : ℕ) : m (Array Digest) :=
+/-- The first `n` parents of a level: parent `j` hashes nodes `2j` and `2j + 1`. -/
+def parentsM (level : Array Digest256) (n : ℕ) : m (Array Digest256) :=
   (Array.range n).mapM fun j ↦
     keccak256With F
       (digestBytes (level.getD (2 * j) default) ++ digestBytes (level.getD (2 * j + 1) default))
 
 /-- The levels of a tree from a level of `2^k` nodes up to the root. -/
-def levelsM : ℕ → Array Digest → m (List (Array Digest))
+def levelsM : ℕ → Array Digest256 → m (List (Array Digest256))
   | 0, level => pure [level]
   | k + 1, level => do
     let up ← parentsM F level (2 ^ k)
@@ -79,22 +76,28 @@ def buildTreeM (height : ℕ) (word : Word) : m Tree := do
 
 /-! ## Proofs of work -/
 
-/-- The nonce `n` as a scalar: limb `0` holds the 64-bit word `n` (`F128::new(n, 0)`). -/
+/-- The nonce `n` as a scalar: limb `0` holds the 64-bit word `n`. -/
 def nonceOf (n : ℕ) : E := E.ofLimbs (K.ofBits n) 0
 
-/-- The nonce search from `n`, trying `count` nonces: the first that passes, each absorbed with
-tag `4` into the sponge `sp` and permuted, the permutation's third lane checked (`pow_bits_ok`). -/
-def searchM (bits : ℕ) (sp : Sponge) : ℕ → ℕ → m (Option E)
+/-- A nonce's challenge `c` is usable: any challenge, or with `outsideK` one outside `K`, its
+second limb nonzero, as the Keccak GKR's `s` asks. -/
+def nonceUsable (outsideK : Bool) (c : E) : Bool := !outsideK || c.limb 1 != 0
+
+/-- The nonce search from `n`, trying `count` nonces: the first that passes and whose challenge is
+usable, each absorbed with tag `4` into the sponge `sp` and permuted, the permutation's third lane
+checked (`powOk`) and its first two, the challenge, read. -/
+def searchM (bits : ℕ) (outsideK : Bool) (sp : Sponge) : ℕ → ℕ → m (Option E)
   | _, 0 => pure none
   | n, count + 1 => do
     let r ← absorbNonce F sp (nonceOf n)
-    if powOk bits r.1 then pure (some (nonceOf n)) else searchM bits sp (n + 1) count
+    if powOk bits r.1 && nonceUsable outsideK (challengeOf r.2.state) then pure (some (nonceOf n))
+    else searchM bits outsideK sp (n + 1) count
 
-/-- The proof-of-work search (`FiatShamirState::grind`, `crates/fiat_shamir_prover/src/lib.rs`):
-the smallest nonce below `fuel` that passes, if one does. The Rust's parallel search returns the
-smallest passing nonce too: the first matching batch of the first matching block, and its first
-match. -/
-def findNonceM (bits : ℕ) (sp : Sponge) (fuel : ℕ) : m (Option E) := searchM F bits sp 0 fuel
+/-- The proof-of-work search: the smallest nonce below `fuel` that passes, if one does; with
+`outsideK`, the smallest that passes and whose challenge lies outside `K`, stepping past the
+passing nonces whose challenge is not usable. -/
+def findNonceM (bits : ℕ) (outsideK : Bool) (sp : Sponge) (fuel : ℕ) : m (Option E) :=
+  searchM F bits outsideK sp 0 fuel
 
 end Monadic
 
@@ -119,9 +122,15 @@ def afterSample (c : E) : Option (Script β) → Option (Script β)
   | some (.sample k) => some (k c)
   | _ => none
 
+/-- Whether a script's proof of work asks for a challenge outside `K`, `false` if it does not
+grind. -/
+def outsideKOf : Option (Script β) → Bool
+  | some (.grind o _) => o
+  | _ => false
+
 /-- The script after a proof of work. -/
 def afterGrind : Option (Script β) → Option (Script β)
-  | some (.grind k) => some k
+  | some (.grind _ k) => some k
   | _ => none
 
 /-- The matrix a script commits, the empty rows if it does not commit one. -/
@@ -164,7 +173,7 @@ def runFrom (fuel : ℕ) {α β : Type} :
     let r ← squeeze F sp
     runFrom fuel (k r.1) (Script.afterSample r.1 S) r.2 cs
   | .grind bits k, S, sp, cs => do
-    match ← findNonceM F bits sp fuel with
+    match ← findNonceM F bits (Script.outsideKOf S) sp fuel with
     | none => pure none
     | some n => do
       let r ← absorbNonce F sp n

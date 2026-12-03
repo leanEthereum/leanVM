@@ -7,9 +7,9 @@
 
 use crate::programs::{self, fault_kind, prove_honest, prove_honest2};
 use crate::{Cost, Ctx, Finding, Outcome, Source, Target, catch};
+use isa::g_pow;
 use isa::{CompiledProgram, DerefMode, Op, OutCells, Program};
 use leanvm_core::cpu::ProveError;
-use isa::g_pow;
 use primitives::field::F128;
 
 mod edge;
@@ -44,7 +44,8 @@ pub fn check(
     ctx: &Ctx,
     context: &str,
 ) -> Outcome {
-    let run = catch(|| leanvm_core::cpu::execute(program, &[], public_input)).map_err(|(m, l)| Finding::panic(&m, &l).in_context(context))?;
+    let run = catch(|| leanvm_core::cpu::execute(program, &[], public_input))
+        .map_err(|(m, l)| Finding::panic(&m, &l).in_context(context))?;
     let exec = match run {
         Err(e) => {
             ctx.note(format!("fault {}", fault_kind(&e.fault)));
@@ -100,9 +101,9 @@ pub fn check(
     let mut other = public_input;
     let i = src.below(2);
     {
-                let v = other[i];
-                other[i] = crate::mutate_proof::perturb_f128(v, src);
-            }
+        let v = other[i];
+        other[i] = crate::mutate_proof::perturb_f128(v, src);
+    }
     if other != public_input && leanvm_core::cpu::verify(program, &other, &proof).is_ok() {
         return Err(Finding::critical(
             format!("{context}: a proof verifies for another public input"),
@@ -120,7 +121,13 @@ pub fn check(
     prog[at] = change(prog[at], src);
     let before = &program.prog;
     if prog != *before {
-        let changed = Program::from(CompiledProgram { prog: prog, hints: Default::default(), main_frame: 0, fn_ranges: Vec::new(), src_lines: Vec::new() });
+        let changed = Program::from(CompiledProgram {
+            prog: prog,
+            hints: Default::default(),
+            main_frame: 0,
+            fn_ranges: Vec::new(),
+            src_lines: Vec::new(),
+        });
         let verdict = catch(|| leanvm_core::cpu::verify(&changed, &public_input, &proof))
             .map_err(|(m, l)| Finding::panic(&m, &l).in_context(context))?;
         if verdict.is_ok() {

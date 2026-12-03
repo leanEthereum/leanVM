@@ -17,7 +17,7 @@ monad, Keccak-256 the sponge over `F`. With Keccak-f[1600] in `Id` it is the exe
 prover the completeness statements name (`LeanVm.lean`, `LeanVmGuestCompleteness.lean`).
 
 It computes the witness from the trace (`witness?`: one run of the program) and runs the honest
-script, one executable prover per phase of `verify_execution`, against the verifier's own program
+script, one executable prover per phase of `verifyExecution`, against the verifier's own program
 (`runScript`). Its only search is the proof-of-work nonce search, bounded by `fuel`; nothing
 branches on a permutation answer except through the challenges the verifier's program samples.
 -/
@@ -29,9 +29,8 @@ namespace LeanVM.Prover
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier
 
-/-- **The honest prover of the commitment's out-of-domain sample** (`readOod`; `ood_sample`,
-`crates/pcs/src/ood.rs`): a grind, the point `z` of the stack's `μ` variables, then the
-stack's multilinear at `z`; the point and the value. -/
+/-- **The honest prover of the commitment's out-of-domain sample** (`readOod`): a grind, the point
+`z` of the stack's `μ` variables, then the stack's multilinear at `z`; the point and the value. -/
 def oodFast (μ : ℕ) (stack : Array K) : Script (List E × E) :=
   (Script.grindBits Whir.oodGrindingBits).bind fun _ ↦
   (Script.sampleN μ).bind fun z ↦
@@ -39,12 +38,12 @@ def oodFast (μ : ℕ) (stack : Array K) : Script (List E × E) :=
   (Script.sendE value).bind fun _ ↦ .ret (z, value)
 
 /-- **The honest script** of an execution's witness `W` at the rate `ρ` and the public input
-`publicInput`: the moves of `verify_execution` (its `walk`, `crates/verifier/src/lib.rs`),
-each phase's executable prover beside the verifier's phase (`Script.alongside`), which hands the
-next phase its result. The public-input phase sends nothing; the output lanes' claims, on no
-committed column, do not reach the stack (`ColumnClaim.onStack`); the commitment's out-of-domain
-claim joins the stacked opening's claims last. -/
-def honestScript (W : Witness) (ρ : ℕ) (publicInput : Digest) : Script Unit :=
+`publicInput`: the moves of `verifyExecution`, each phase's executable prover beside the
+verifier's phase (`Script.alongside`), which hands the next phase its result. The public-input
+phase sends nothing; the output lanes' claims, on no committed column, do not reach the stack
+(`ColumnClaim.onStack`); the commitment's out-of-domain claim joins the stacked opening's claims
+last. -/
+def honestScript (W : Witness) (ρ : ℕ) (publicInput : Digest256) : Script Unit :=
   let layout := W.layout
   (Script.sendList (W.announce ρ)).bind fun _ ↦
   (Script.commitS (stackWordFast layout.stackLog ρ W.stack)).bind fun _ ↦

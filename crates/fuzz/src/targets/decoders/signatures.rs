@@ -6,7 +6,9 @@
 //! whose prepared bottom tree holds their fixture leaves, one range ending at the last leaf index, and a leanSPHINCS key.
 
 use crate::{Ctx, Finding, Outcome, Source, catch};
-use lean_sphincs::{self, LeanSphincsPublicKey, LeanSphincsSignature, SECRET_KEY_LEN, SecretKey as LeanSphincsSecretKey};
+use lean_sphincs::{
+    self, LeanSphincsPublicKey, LeanSphincsSignature, SECRET_KEY_LEN, SecretKey as LeanSphincsSecretKey,
+};
 use lean_xmss::{self, LeanXmssExpandedSecretKey as LeanXmssSecretKey, LeanXmssPublicKey, LeanXmssSignature};
 use std::sync::OnceLock;
 
@@ -244,7 +246,10 @@ fn garbage(src: &mut Source, ctx: &Ctx) -> Outcome {
 
 /// `digest_fields` (FIPS 205 Algorithm 19's split of the message digest) against a bit-by-bit reading.
 fn digest_fields(src: &mut Source, ctx: &Ctx) -> Outcome {
-    use lean_sphincs::internals::{DIGEST_BYTES, DIGEST_CALLS, FORS_HEIGHT, FORS_TREES, H, LAYER_HEIGHTS, MD_BYTES, TREE_INDEX_BYTES, digest_fields};
+    use lean_sphincs::internals::{
+        DIGEST_BYTES, DIGEST_CALLS, FORS_HEIGHT, FORS_TREES, H, LAYER_HEIGHTS, MD_BYTES, TREE_INDEX_BYTES,
+        digest_fields,
+    };
     ctx.note("digest fields");
     let d: [u8; 32 * DIGEST_CALLS] = src.bulk(32 * DIGEST_CALLS).try_into().unwrap();
     let bit = |p: usize| (d[p / 8] >> (7 - p % 8) & 1) as usize;

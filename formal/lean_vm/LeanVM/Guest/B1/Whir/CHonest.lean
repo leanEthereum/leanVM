@@ -11,14 +11,14 @@ public import LeanVM.Guest.B1.Whir.CHonFields5
 public import LeanVM.Guest.B1.Whir.CHonBodyRun1
 
 /-!
-# `os_honest_Spec`
+# The honest data of an accepting run
 
-`osHonest_run`: every accepting run (`HonRun`) has `OsHonestA` at the arm of `μ` and the rate `r`:
+`osHonest`: every accepting run (`HonRun`) has `OsHonestA` at the arm of `μ` and the rate `r`:
 the buffers' honest words `own` (`Whir/CHonBuf`), the helpers' data `D` (`OsHD.D`), the stored
 positions, the hinted caps and flags (`capW`, `flW`), the levels' `opening_queries` data, the
 memory facts on every memory holding the buffers, and the body at values fixed before the callees
 and the memory, returning the run's claim, point buffers, glued weight and residual
-(`Whir/CHonBodyRun`). `os_honest_proved`: `B1.os_honest_Spec`.
+(`Whir/CHonBodyRun`). `osHonest_fields`: its caps, flags and levels' data are the run's.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -30,7 +30,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 namespace HonRun
 
-variable {μ r : ℕ} {target : E} {S : KeccakState} {root : Digest} {xs : List E}
+variable {μ r : ℕ} {target : E} {S : KeccakState} {root : Digest256} {xs : List E}
   {os : List (List Opening)} {w : WhirEnd} {cfg : List Whir.Level} {Ls : List LvAt}
   (hR : HonRun μ r target S root xs os w cfg Ls)
 include hR
@@ -38,7 +38,7 @@ include hR
 /-- The final level is the one whose `opening_queries` is final. -/
 theorem final_iff {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) :
     (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).final = 1 ↔ l = (osCfgR (μ - minOpenLog) (r - 1)).yrLevel := by
-  obtain ⟨-, -, -, -, -, -, hfinal, -⟩ := (hR.lvb hl).qsh
+  obtain ⟨-, -, -, -, hfinal, -⟩ := (hR.lvb hl).qsh
   rw [oqSA, oq_final, hfinal]
   by_cases h : l = (osCfgR (μ - minOpenLog) (r - 1)).yrLevel <;> simp [h]
 
@@ -81,50 +81,41 @@ theorem fld_qs_eqA : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
   exact hR.fld_qs_eq l hl k hk
 
 /-- **The honest data of a run.** -/
-theorem osHonest_run {cur tabs : E} :
-    Nonempty (OsHonestA (osCfgR (μ - minOpenLog) (r - 1))
+noncomputable def osHonest {cur tabs : E} :
+    OsHonestA (osCfgR (μ - minOpenLog) (r - 1))
       (rateSel r :: capOf S ++ [target, (digestHalves root).1, (digestHalves root).2, cur, tabs]) cur tabs xs
       w.target w.inner w.residual (w.point ++ List.replicate (pointCap - μ) 0)
-      (w.point.map (1 + ·) ++ List.replicate (pointCap - μ) 1)) :=
+      (w.point.map (1 + ·) ++ List.replicate (pointCap - μ) 1) :=
   by
-  refine ⟨{ own := (hdOf μ r Ls).own
-            own_len := ?_
-            own_pt := ?_
-            own_pt1 := ?_
-            D := (hdOf μ r Ls).D
-            capL_len := ?_
-            posW := ?_
-            lam_inv := ?_
-            capW := capW Ls μ r
-            flW := flW Ls μ r
-            rounds := fun l ↦ (Ls.getD l default).rounds
-            hsv := fun l ↦ if l = (osCfgR (μ - minOpenLog) (r - 1)).yrLevel then (hdOf μ r Ls).hsFC else []
-            qs := fun l k ↦ ((Ls.getD l default).qs μ).getD k 0
-            rows := fun l k ↦ ((Ls.getD l default).phase.map (·.leaf)).getD k []
-            sibs := fun l k ↦ ((Ls.getD l default).phase.map (fun o ↦
-              o.path.take (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).depth -
-                ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).capDepth))).getD k []
-            rounds_len := ?_
-            hsv_len := ?_
-            static := ?_
-            qs_eq := ?_
-            batched_eq := ?_
-            caps := ?_
-            qMem := ?_
-            body := ?_ }⟩
+  refine { own := (hdOf μ r Ls).own
+           own_len := ?_
+           own_pt := ?_
+           own_pt1 := ?_
+           D := (hdOf μ r Ls).D
+           capL_len := ?_
+           posW := ?_
+           capW := capW Ls μ r
+           flW := flW Ls μ r
+           rounds := fun l ↦ (Ls.getD l default).rounds
+           hsv := fun l ↦ if l = (osCfgR (μ - minOpenLog) (r - 1)).yrLevel then (hdOf μ r Ls).hsFC else []
+           qs := fun l k ↦ ((Ls.getD l default).qs μ).getD k 0
+           rows := fun l k ↦ ((Ls.getD l default).phase.map (·.leaf)).getD k []
+           sibs := fun l k ↦ ((Ls.getD l default).phase.map (fun o ↦
+             o.path.take (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).depth -
+               ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).capDepth))).getD k []
+           rounds_len := ?_
+           hsv_len := ?_
+           static := ?_
+           qs_eq := ?_
+           batched_eq := ?_
+           caps := ?_
+           qMem := ?_
+           body := ?_ }
   · exact (hdOf μ r Ls).own_len
   · exact hR.fld_own_pt
   · exact hR.fld_own_pt1
   · intro l _; simp [OsHD.D, OsHD.capL, capOf]
   · exact hR.fld_posW
-  · intro l hl
-    obtain ⟨e1, e2⟩ := ((hdOf μ r Ls).D_eq l).2.2.1
-      (by show l ≠ (osCfgR (μ - minOpenLog) (r - 1)).yrLevel; omega)
-    rw [e1, e2]
-    have h0 : (Ls.getD l default).lam μ ≠ 0 := (hR.recRun_run l hl).lam
-    show (Ls.getD l default).lam μ * ((Ls.getD l default).lam μ)⁻¹ = 1
-    have e := mul_inv_cancel₀ h0
-    exact e
   · exact hR.fld_rounds_len
   · exact hR.fld_hsv_len
   · exact hR.fld_static
@@ -138,13 +129,21 @@ theorem osHonest_run {cur tabs : E} :
     rw [hR.residual_eq]
     exact key
 
-end HonRun
+/-- **The honest data's hints are the run's.** -/
+theorem osHonest_fields {cur tabs : E} :
+    (hR.osHonest (cur := cur) (tabs := tabs)).capW = capW Ls μ r ∧
+      (hR.osHonest (cur := cur) (tabs := tabs)).flW = flW Ls μ r ∧
+      (hR.osHonest (cur := cur) (tabs := tabs)).qs = (fun l k ↦ ((Ls.getD l default).qs μ).getD k 0) ∧
+      (hR.osHonest (cur := cur) (tabs := tabs)).rows =
+        (fun l k ↦ ((Ls.getD l default).phase.map (·.leaf)).getD k []) ∧
+      (hR.osHonest (cur := cur) (tabs := tabs)).sibs = (fun l k ↦ ((Ls.getD l default).phase.map (fun o ↦
+        o.path.take (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).depth -
+          ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).capDepth))).getD k []) := by
+  unfold HonRun.osHonest
+  dsimp only
+  exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-/-- **Every accepting run has its honest data** (`Place/OsProtoSpec`). -/
-theorem os_honest_proved : B1.os_honest_Spec := by
-  intro μ r h1 h2 h3 h4 S root target cur tabs xs os w s' roots' hrun hnz hca
-  obtain ⟨cfg, Ls, hR⟩ := honRun_of h1 h2 h3 h4 hrun hnz hca
-  exact hR.osHonest_run
+end HonRun
 
 end
 end LeanVM.Guest.B1.Whir

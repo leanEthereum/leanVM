@@ -7,13 +7,17 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Completeness
+import LeanVM.Protocol.EndToEnd.Completeness
 public import Statement.LeanVm
-public import LeanVM.Facts.Verifier
-public import Statement.Fast.Keccak
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
-public import LeanVM.Protocol.WithHash
+import LeanVM.Facts.Verifier
+import Statement.Fast.Keccak
+import FastFields.QuadExt
+import FastFields.FieldWords
+import LeanVM.Protocol.WithHash
+public import LeanVM.Protocol.EndToEnd.Complete.Theorem
+import LeanVM.Protocol.LeanIsa.Complete
+import LeanVM.Arithmetization.Completeness.Theorem
+import LeanVM.Protocol.EndToEnd.Sound.Moves
 
 /-!
 # Completeness for executions within the budget
@@ -164,7 +168,7 @@ open Classical in
 and the permutation `F`, of a witness for `t` at rate `ρ` (`HonestFor`, chosen classically);
 `none` when there is none, or when a proof-of-work search finds no nonce below `fuel`. A
 specification. -/
-noncomputable def honestProofOf (H : Bytes → Digest) (F : KeccakState → KeccakState) (prog : LeanIsaProgram)
+noncomputable def honestProofOf (H : Bytes → Digest256) (F : KeccakState → KeccakState) (prog : LeanIsaProgram)
     (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ) : Option Proof :=
   if h : ∃ w s, HonestFor prog input t ρ w s then
     prove H F (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
@@ -174,7 +178,7 @@ noncomputable def honestProofOf (H : Bytes → Digest) (F : KeccakState → Kecc
 
 /-- **The honest proof is accepted**, for every hash function and permutation: whenever the
 honest prover outputs a proof, the verifier accepts it. -/
-theorem verify_honestProofOf (H : Bytes → Digest) (F : KeccakState → KeccakState) {prog :
+theorem verify_honestProofOf (H : Bytes → Digest256) (F : KeccakState → KeccakState) {prog :
     LeanIsaProgram}
     {input : PublicInput} {t : Execution prog} {ρ fuel : ℕ} {proof : Proof}
     (h : honestProofOf H F prog input t ρ fuel = some proof) :
@@ -195,10 +199,10 @@ verifier program asks for finds a nonce below `fuel`. -/
 theorem honestProofOf_isSome {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     {ρ : ℕ}
     (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ completeMu)
-    (hρ : validRate ρ) (H : Bytes → Digest) (F : KeccakState → KeccakState) (fuel : ℕ)
-    (hpow : ∀ hist bits k sp,
+    (hρ : validRate ρ) (H : Bytes → Digest256) (F : KeccakState → KeccakState) (fuel : ℕ)
+    (hpow : ∀ hist bits k sp o,
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).after hist =
-          some (.grind bits k) → findNonce F bits sp fuel ≠ none) :
+          some (.grind bits k) → findNonce F bits o sp fuel ≠ none) :
     (honestProofOf H F prog input t ρ fuel).isSome := by
   obtain ⟨w, s, hw, hrep, hs, hadm⟩ := exists_admissible_witness hv hbudget
   have hex : ∃ w s, HonestFor prog input t ρ w s := ⟨w, s, hρ, hw, hs, hadm, hrep⟩
@@ -212,10 +216,10 @@ a proof, and the verifier accepts it, for every hash function and permutation. -
 theorem complete_of_budget {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     {ρ : ℕ}
     (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ completeMu)
-    (hρ : validRate ρ) (H : Bytes → Digest) (F : KeccakState → KeccakState) (fuel : ℕ)
-    (hpow : ∀ hist bits k sp,
+    (hρ : validRate ρ) (H : Bytes → Digest256) (F : KeccakState → KeccakState) (fuel : ℕ)
+    (hpow : ∀ hist bits k sp o,
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).after hist =
-          some (.grind bits k) → findNonce F bits sp fuel ≠ none) :
+          some (.grind bits k) → findNonce F bits o sp fuel ≠ none) :
     ∃ proof, honestProofOf H F prog input t ρ fuel = some proof ∧
       verifyWithHash (m := Id) H F (bytecodeWords prog) (publicInputDigest input) proof = true := by
   obtain ⟨proof, h⟩ := Option.isSome_iff_exists.mp

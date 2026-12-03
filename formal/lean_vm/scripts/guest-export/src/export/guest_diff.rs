@@ -1,11 +1,11 @@
 //! Real aggregations for the Lean differential check of the guest (`lean_vm/cli/GuestDiff.lean`): per case,
-//! the node's statement, its seed and witness (`LeanVM.Node.NodeWitness`: every child's statement, fresh claim and
+//! the node's statement, its IV and witness (`LeanVM.Node.NodeWitness`: every child's statement, fresh claim and
 //! raw proof, the raw signatures with their claims, the batching's hints), the streams `aggregate` installed, the public input and the
 //! run's memory size, as whitespace-separated tokens. Ported from the BLAKE2s-era `guest_diff`: Flock's claims are
 //! gone (a deferred and a fresh claim are a point and a value), and the installed streams are read through
-//! `aggregation/hints.rs`'s test-only `FORGE` hook, which hands this module the node's `Hints` before they are installed.
-//! `LEANVM_GUEST_DIFF=<dir> cargo test --release --manifest-path scripts/guest-export/Cargo.toml --lib guest_diff -- --ignored`
-//! writes `<dir>/<case>.txt`.
+//! `aggregation/hints.rs`'s test-only `FORGE` hook (compiled into this crate's overlay, `build.rs`), which hands this
+//! module the node's `Hints` before they are installed. `LEANVM_GUEST_DIFF=<dir> guest-export --guest-diff` writes
+//! `<dir>/<case>.txt` ([`run`]).
 //!
 //! The tokens: a field element is its two limbs in hex, a `K` word one hex token, a byte string one hex token, a
 //! list its length then its items; a section starts with its name, which the reader checks.
@@ -15,10 +15,10 @@ use crate::aggregation::signers_cache::{get_lean_sphincs_signers, get_signers};
 use lean_da::BLOB_SYMBOLS;
 use isa::Prover;
 use lean_vm_core::StableProver;
-use lean_vm_core::cpu::{from_scalar, public_input_bytes};
+use lean_vm_core::cpu::{from_scalar, public_input_bytes, to_scalar};
 use primitives::field::F128;
-use lean_sphincs::LeanSphincsSignature;
-use lean_xmss::LeanXmssSignature;
+use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
+use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use std::fmt::Write as _;
@@ -174,9 +174,9 @@ fn export(
     let stream = |name: &str| streams.iter().find(|(n, _)| n == name).map(|(_, e)| e.as_slice());
 
     let mut out = Out(format!("leanvm-guest-diff 5\ncase {name}"));
-    out.tag("seed");
-    let seed = fs_seed();
-    out.bytes(&cell_bytes(seed));
+    out.tag("iv");
+    let iv = fiat_shamir_iv_scalars();
+    out.bytes(&cell_bytes(iv));
     out.tag("log_memory");
     out.n(node.proof.stream[0].c0 as usize);
     out.tag("public_input");
@@ -246,7 +246,7 @@ fn export(
     out.tag("da_witness");
     match &direct {
         Some(matrix) => {
-            let root = &matrix.top_root();
+            let root = &matrix.commitment();
             out.0.push_str("direct ");
             out.bytes(root);
             out.e(from_scalar(verifier::da::membership_challenge(root)));
@@ -280,7 +280,35 @@ fn export(
     let dir = std::path::Path::new(&dir);
     std::fs::create_dir_all(dir).unwrap();
     std::fs::write(dir.join(format!("{name}.txt")), out.0).unwrap();
+    if let Some(exec_dir) = std::env::var_os("LEANVM_GUEST_EXEC") {
+        let public_input = statement_digest(&claims, &defer);
+        export_execution(&std::path::Path::new(&exec_dir).join(name), &streams, public_input);
+    }
     (claims, node)
+}
+
+/// The node's run as `scripts/export-prover-traces-rust.sh` writes a case, for `lake exe leanvm-execute`:
+/// the guest's bytecode, the public input, the advice (the installed streams) and the Rust interpreter's
+/// execution.
+fn export_execution(dir: &std::path::Path, streams: &[(String, Vec<Vec<F128>>)], public_input: [F128; 2]) {
+    let program = unified_guest();
+    let exec = lean_vm_core::cpu::execute(program, streams, public_input).expect("the node executes");
+    std::fs::create_dir_all(dir).unwrap();
+    let table: Vec<u8> = program.stacked_bytecode().iter().flat_map(|w| w.to_le_bytes()).collect();
+    std::fs::write(dir.join("bytecode.bin"), table).unwrap();
+    std::fs::write(dir.join("public_input.bin"), public_input_bytes(&public_input)).unwrap();
+    let scalar_streams: Vec<(String, Vec<Vec<E>>)> = (streams.iter())
+        .map(|(name, entries)| (name.clone(), entries.iter().map(|e| e.iter().map(to_scalar).collect()).collect()))
+        .collect();
+    std::fs::write(dir.join("advice.txt"), program.export_hints(&scalar_streams)).unwrap();
+    let memory: Vec<u8> = (0..exec.mem.len())
+        .map(|i| exec.mem.word(i))
+        .flat_map(|w| [w.c0, w.c1])
+        .flat_map(u64::to_le_bytes)
+        .collect();
+    std::fs::write(dir.join("memory.bin"), memory).unwrap();
+    let log_mem = exec.mem.len().trailing_zeros();
+    std::fs::write(dir.join("trace.txt"), format!("{log_mem} {} {LOG_INV_RATE}\n", exec.cycles)).unwrap();
 }
 
 const LOG_INV_RATE: usize = lean_vm_core::pcs::TEST_LOG_INV_RATE;
@@ -296,19 +324,17 @@ fn blob(seed: u64) -> Vec<lean_da::Blob> {
     symbols.as_chunks().0.to_vec()
 }
 
-/// Two leaves, one of both schemes with a blob, one whose leanXMSS list is longer than a group of its digest
+/// Two leaves, one of both schemes with two blobs (the DA hints blob by blob), one whose leanXMSS list is longer than a group of its digest
 /// (`CLAIM_GROUP` claims), and a node over them with a blob and raw signatures, one of a claim both leaves make: the
 /// leaves overlap in a claim of each scheme, so every coverage region of the node has duplicate slots, and its claims
 /// are held directly and through each child. Then a node over the same leaves the other way round, with no blob and no
 /// raw signature: it publishes its second child's DA digest (`da_pick` a child's slot, not the first).
-#[test]
-#[ignore]
-fn guest_diff() {
-    StableProver::init();
+fn cases() {
     let wide = CLAIM_GROUP + 3;
-    let xmss = get_signers(wide + 2);
-    let sphincs = get_lean_sphincs_signers(3);
-    let left = export("left", vec![], xmss[..2].to_vec(), sphincs[..2].to_vec(), &blob(1));
+    let xmss = get_signers::<StableProver>(wide + 2);
+    let sphincs = get_lean_sphincs_signers::<StableProver>(3);
+    let blobs = [blob(1), blob(3)].concat();
+    let left = export("left", vec![], xmss[..2].to_vec(), sphincs[..2].to_vec(), &blobs);
     let right = export("right", vec![], xmss[1..wide + 1].to_vec(), sphincs[1..].to_vec(), &[]);
     let raw = vec![xmss[1].clone(), xmss[wide + 1].clone()];
     export("node", vec![left.clone(), right.clone()], raw, vec![], &blob(2));
@@ -316,9 +342,15 @@ fn guest_diff() {
 }
 
 /// The smallest case: a leaf of one leanXMSS signature.
-#[test]
-#[ignore]
-fn guest_diff_leaf() {
+fn leaf() {
+    export("leaf", vec![], get_signers::<StableProver>(1), vec![], &[]);
+}
+
+/// Every case: the leaf apart, at once, each on its own thread (the `FORGE` hook is the thread's).
+pub fn run() {
     StableProver::init();
-    export("leaf", vec![], get_signers(1), vec![], &[]);
+    std::thread::scope(|s| {
+        s.spawn(leaf);
+        cases();
+    });
 }

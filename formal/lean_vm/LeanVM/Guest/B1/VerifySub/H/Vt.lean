@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.VerifySub.H.VtRun
 /-!
 # `verify_tables`' honest data
 
-`vtH_rowsT_length`, `rowsT_fst`: the table loop's six rows. On an honest child (`ChildSegs`, the
+`vt_rowsT_length`, `rowsT_fst`: the table loop's six rows. On an honest child (`ChildSegs`, the
 guest's bytecode of `2^23` words):
 
 * `H_run`: `S.H` is `Ok`, the tables' words are its words (`curW`: four, ten, `3 n`, `153`), and
@@ -37,14 +37,8 @@ theorem busH_forms_length {H : VtHonest} (hr : H.rows.length = 6) : H.busH.forms
   (vt_forms3_shape H.bc H.lm hr H.weights H.beta H.point (H.xs4.take 2) (H.xs4.getD 2 0)
     (H.xs4.getD 3 0) H.share (H.values.getD 0 0) (H.values.getD 1 0) (H.values.getD 2 0)).1
 
-theorem vtH_rowsT_length {H : VtHonest} (hr : H.rows.length = 6) : H.rowsT.length = 6 := by
-  have hh : H.L.tableLogHeights.length = 6 := vt_tableHeights_length hr
-  simp only [VtHonest.rowsT, vtRows, List.length_zip, hh, busH_forms_length hr,
-    LeanVM.Protocol.EndToEnd.Complete.length_tableWeights]
-  rfl
-
 theorem rowsT_fst (H : VtHonest) (hr : H.rows.length = 6) : H.rowsT.map (·.1) = tables := by
-  have hh : H.L.tableLogHeights.length = 6 := vt_tableHeights_length hr
+  have hh : H.L.tableLogHeights.length = 6 := vt_tableHeightsOf_length hr
   simp only [VtHonest.rowsT, vtRows]
   refine List.map_fst_zip ?_
   simp only [List.length_zip, hh, busH_forms_length hr,
@@ -70,61 +64,9 @@ theorem vsChunks_eq : ∀ (ns : List ℕ) (xs : List E), vsChunks ns xs = Tables
 
 theorem tables_widths : tables.map (·.width) = Tables.vtW6 := by decide
 
-theorem vtPushPad_tabs : Tables.vtPushPadData.map (·.2.1) =
-    List.replicate 5 0 ++ List.replicate 5 1 ++ List.replicate 3 2 ++ List.replicate 5 3 ++
-      List.replicate 5 4 ++ List.replicate 28 5 := by decide
-
-theorem vtCountPad_tabs : Tables.vtCountPadData.map (·.2.1) =
-    List.replicate 4 0 ++ List.replicate 4 1 ++ List.replicate 2 2 ++ List.replicate 4 3 ++
-      List.replicate 4 4 ++ List.replicate 27 5 := by decide
-
-/-- The push side's sizes total the push total. -/
-theorem vtSizesP_sum (lm : ℕ) (rows : List ℕ) (hr : rows.length = 6) :
-    ((Tables.vtSizesP lm (Tables.vtHt rows)).map (2 ^ ·)).sum =
-      pushTot lm (Tables.tableHeightsOf rows) := by
-  have hsl := heights_length6 rows hr
-  have e : Tables.vtSizesP lm (Tables.vtHt rows) = [0, lm, 19] ++
-      (Tables.vtPushPadData.map (·.2.1)).map (Tables.vtHt rows) := by
-    simp only [Tables.vtSizesP, List.map_map]; rfl
-  rw [e, vtPushPad_tabs]
-  match hh : Tables.tableHeightsOf rows, hsl with
-  | [h0, h1, h2, h3, h4, h5], _ =>
-    rw [pushTot_eq]
-    simp only [List.map_append, List.map_replicate, List.sum_append, List.sum_replicate,
-      List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, smul_eq_mul, Tables.vtHt, hh,
-      List.getD_cons_succ, List.getD_cons_zero]
-    ring
-
-/-- The count side's sizes total at most the push total. -/
-theorem vtSizesC_sum (lm : ℕ) (rows : List ℕ) (hr : rows.length = 6) :
-    ((Tables.vtSizesC (Tables.vtHt rows)).map (2 ^ ·)).sum ≤
-      pushTot lm (Tables.tableHeightsOf rows) := by
-  have hsl := heights_length6 rows hr
-  have e : Tables.vtSizesC (Tables.vtHt rows) =
-      (Tables.vtCountPadData.map (·.2.1)).map (Tables.vtHt rows) := by
-    simp only [Tables.vtSizesC, List.map_map]; rfl
-  rw [e, vtCountPad_tabs]
-  match hh : Tables.tableHeightsOf rows, hsl with
-  | [h0, h1, h2, h3, h4, h5], _ =>
-    rw [pushTot_eq]
-    simp only [List.map_append, List.map_replicate, List.sum_append, List.sum_replicate,
-      smul_eq_mul, Tables.vtHt, hh, List.getD_cons_succ, List.getD_cons_zero]
-    have := Nat.two_pow_pos lm
-    omega
-
-/-- Each height is at most the push side's depth. -/
-theorem height_le_depth (lm : ℕ) {hs : List ℕ} (hl : hs.length = 6) {t : ℕ} (ht : t < 6) :
-    hs.getD t 0 ≤ log2Ceil (pushTot lm hs) := by
-  match hs, hl with
-  | [h0, h1, h2, h3, h4, h5], _ =>
-    have hp := pushTot_eq lm h0 h1 h2 h3 h4 h5
-    have := Nat.two_pow_pos lm
-    refine Tables.tb_le_log2Ceil_of_two_pow_le ?_
-    interval_cases t <;> simp only [List.getD_cons_zero, List.getD_cons_succ] <;> omega
-
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- **`verify_tables`' honest data is accepted**: `S.H` is `Ok`, the tables' words are its words,
 and the segment ends with nothing waiting. -/
@@ -134,7 +76,7 @@ theorem H_run (hbl : bytecode.length = 2 ^ 23) :
   obtain ⟨-, h4, -, -, -, -⟩ := S.gkr_inv hbl
   have hc4 : ∃ sp, (⟨S.s4.cap, []⟩ : Fs).Carries sp := by rw [← h4]; exact S.c4
   have hrun : RunsTo (Tables.tablesSeg (claimedBytecodeValue c.freshClaim)
-      (Tables.layoutOf bytecode S.logMem S.rowsN) (Node.statementDigest seed c.statement) S.wb.1
+      (Tables.layoutOf bytecode S.logMem S.rowsN) (Node.statementDigest iv c.statement) S.wb.1
       S.wb.2 S.rG.2.1 S.rG.2.2) ⟨S.s4.cap, []⟩ S.xsT (S.bus, S.claims) S.s5 := by
     rw [← h4, ← S.hlayout]; exact S.runT
   obtain ⟨x4, bcW, xR, evs, hxs, l4, l10, lR, l153, hpend, hbv⟩ :=
@@ -168,7 +110,7 @@ theorem H_run (hbl : bytecode.length = 2 ^ 23) :
   · show RunsTo _ _ (S.H.xs4 ++ S.H.bcW ++ S.H.xsR ++ S.H.evsT.flatten) _ _
     rw [← h5, show S.H.xs4 ++ S.H.bcW ++ S.H.xsR ++ S.H.evsT.flatten = S.xsT from hcur.symm]
     exact hrun
-  · rw [eE, Tables.chunks_length, Tables.VtHonest.vtH_rowsT_length hr6]; rfl
+  · rw [eE, Tables.chunks_length, Tables.vt_rowsT_length hr6]; rfl
   · intro p hp
     rw [eE] at hp
     exact (Tables.zip_chunks S.H.rowsT (Tables.VtHonest.rowsT_fst S.H hr6) evs l153).2.2 p hp

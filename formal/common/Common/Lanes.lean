@@ -14,7 +14,7 @@ The statement holds a Keccak state as `25` lanes of `64` bits (`LeanVM.Semantics
 Keccak-256 as `keccak256With` over a permutation of the lanes; the proofs of `common` hold a state
 as bytes (`Common.KState`: 32 digest bytes, 104 more bytes of the rate, 64 bytes of capacity) and
 Keccak-256 as the sponge over a permutation of the bytes (`Common.keccak256With`). Byte `8i + k`
-is byte `k` of lane `i`, little-endian (`KState.toRpm`, `Digest.ofRpm`).
+is byte `k` of lane `i`, little-endian (`KState.toRpm`, `Digest256.ofRpm`).
 
 * `stateEquiv`, `digestEquiv`: the two bijections.
 * `keccak256With_rpm`: Keccak-256 over a permutation `π` of the lane states is `common`'s sponge
@@ -45,7 +45,7 @@ def KState.toRpm (s : KeccakState) : Common.KState :=
   Common.KState.ofBytes (s.toList.flatMap wordBytes)
 
 /-- A digest of 32 bytes as four little-endian words (`Digest::words`, `hash.rs`). -/
-def Digest.ofRpm (d : Common.DigestBytes) : Digest :=
+def Digest256.ofRpm (d : Common.DigestBytes) : Digest256 :=
   #v[littleEndianLane d.toList 0, littleEndianLane d.toList 1, littleEndianLane d.toList 2,
       littleEndianLane d.toList 3]
 
@@ -312,16 +312,16 @@ theorem toRpm_zero : KState.toRpm (Vector.replicate 25 0) = Common.KState.zero :
 /-! ## The digest -/
 
 /-- The 32 bytes of a digest. -/
-def Digest.toRpm (d : Digest) : Common.DigestBytes :=
+def Digest256.toRpm (d : Digest256) : Common.DigestBytes :=
   Vector.ofFn fun i : Fin 32 ↦ (lanesBytes d.toList).getD i 0
 
-theorem toList_digestToRpm (d : Digest) : (Digest.toRpm d).toList = lanesBytes d.toList := by
+theorem toList_digestToRpm (d : Digest256) : (Digest256.toRpm d).toList = lanesBytes d.toList := by
   refine List.ext_getElem (by simp) fun j h1 h2 ↦ ?_
-  simp only [Digest.toRpm, Vector.toList_ofFn, List.getElem_ofFn]
+  simp only [Digest256.toRpm, Vector.toList_ofFn, List.getElem_ofFn]
   rw [List.getD_eq_getElem _ _ h2]
 
-theorem digestOfRpm_toRpm (d : Digest) : Digest.ofRpm (Digest.toRpm d) = d := by
-  have e : ∀ k (hk : k < 4), littleEndianLane (Digest.toRpm d).toList k = d[k] := fun k hk ↦ by
+theorem digestOfRpm_toRpm (d : Digest256) : Digest256.ofRpm (Digest256.toRpm d) = d := by
+  have e : ∀ k (hk : k < 4), littleEndianLane (Digest256.toRpm d).toList k = d[k] := fun k hk ↦ by
     rw [toList_digestToRpm, leLane_lanesBytes _ _ (by simpa)]
     simp
   refine Vector.ext fun i hi ↦ ?_
@@ -331,24 +331,24 @@ theorem digestOfRpm_toRpm (d : Digest) : Digest.ofRpm (Digest.toRpm d) = d := by
   · exact e 2 (by norm_num)
   · exact e 3 (by norm_num)
 
-theorem digestToRpm_ofRpm (d : Common.DigestBytes) : Digest.toRpm (Digest.ofRpm d) = d := by
+theorem digestToRpm_ofRpm (d : Common.DigestBytes) : Digest256.toRpm (Digest256.ofRpm d) = d := by
   apply Vector.toList_inj.mp
   rw [toList_digestToRpm]
-  have e : (Digest.ofRpm d).toList = List.ofFn fun i : Fin 4 ↦ littleEndianLane d.toList i := by
-    simp [Digest.ofRpm, List.ofFn_succ]
+  have e : (Digest256.ofRpm d).toList = List.ofFn fun i : Fin 4 ↦ littleEndianLane d.toList i := by
+    simp [Digest256.ofRpm, List.ofFn_succ]
   rw [e, lanesBytes_ofFn_leLane _ 4 (by simp)]
 
 /-- **The digest as lanes and as bytes.** -/
-def digestEquiv : Digest ≃ Common.DigestBytes where
-  toFun := Digest.toRpm
-  invFun := Digest.ofRpm
+def digestEquiv : Digest256 ≃ Common.DigestBytes where
+  toFun := Digest256.toRpm
+  invFun := Digest256.ofRpm
   left_inv := digestOfRpm_toRpm
   right_inv := digestToRpm_ofRpm
 
-@[simp] theorem digestEquiv_apply (d : Digest) : digestEquiv d = Digest.toRpm d := rfl
+@[simp] theorem digestEquiv_apply (d : Digest256) : digestEquiv d = Digest256.toRpm d := rfl
 
 @[simp] theorem digestEquiv_symm_apply (d : Common.DigestBytes) :
-    digestEquiv.symm d = Digest.ofRpm d := rfl
+    digestEquiv.symm d = Digest256.ofRpm d := rfl
 
 /-! ## Absorbing a block -/
 
@@ -442,21 +442,31 @@ theorem keccakPadBytes_eq_padBlock (data : List UInt8) (h : data.length < 136) :
   apply List.ext_getElem?
   intro j
   simp only [padBlock, rate, padFirst, padLast, List.getElem?_modify]
-  by_cases hj : j < data.length
-  · split_ifs <;> simp_all [List.getElem?_append_left hj]
-    omega
-  · split_ifs <;> simp_all [List.getElem?_append_right (Nat.le_of_not_lt hj),
-      List.getElem?_replicate]
-    · decide
-    · rw [show j - 135 = (j - 136) + 1 by omega]; rfl
-    · rw [show j - data.length = (134 - data.length) + 1 by omega, List.getElem?_cons_succ,
-        List.getElem?_append_right (by simp), List.length_replicate, Nat.sub_self]
-      have e : 134 - data.length + 1 < 136 - data.length := by omega
-      simp only [List.getElem?_cons_zero, e, ↓reduceIte]
-    · rw [show j - data.length = (j - data.length - 1) + 1 by omega, List.getElem?_cons_succ,
-        List.getElem?_append]
-      simp only [List.length_replicate, List.getElem?_replicate]
-      split_ifs <;> simp_all <;> omega
+  rcases Nat.lt_or_ge j data.length with hj | hj
+  · have h1 : ¬ data.length = j := by omega
+    have h2 : ¬ 136 - 1 = j := by omega
+    rw [apply_ite (fun l : List UInt8 ↦ l[j]?)]
+    simp [List.getElem?_append_left hj, h1, h2]
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hj
+  rw [apply_ite (fun l : List UInt8 ↦ l[data.length + k]?)]
+  simp only [List.append_assoc, List.getElem?_append_right hj, Nat.add_sub_cancel_left,
+    List.getElem?_replicate]
+  by_cases h135 : data.length = 135
+  · rcases k with _ | k <;> simp [h135]
+  · rcases k with _ | k
+    · simp [h, h135]
+      omega
+    · have e1 : (136 - 1 = data.length + (k + 1)) = (k = 134 - data.length) := propext (by omega)
+      have e2 : (data.length = data.length + (k + 1)) = False := eq_false (by omega)
+      simp only [h135, e1, e2, ↓reduceIte, List.singleton_append, List.getElem?_cons_succ,
+        List.getElem?_append, List.length_replicate, List.getElem?_replicate]
+      rcases Nat.lt_trichotomy k (134 - data.length) with hk | rfl | hk
+      · simp [hk, show k + 1 < 136 - data.length by omega]
+        omega
+      · simp [show 134 - data.length + 1 < 136 - data.length by omega]
+      · simp only [show ¬ k < 134 - data.length by omega,
+          show ¬ k + 1 < 136 - data.length by omega, ↓reduceIte]
+        exact List.getElem?_eq_none (by simp only [List.length_singleton]; omega)
 
 /-- Long data: the padding of at least `136` bytes is the first block, then the padding of the
 rest. -/
@@ -525,7 +535,7 @@ theorem leLane_append_left (l r : List UInt8) (i : ℕ) (h : 8 * i + 8 ≤ l.len
 monad: the sponge of rate 136 bytes and capacity 512 bits, with the Keccak padding, from the zero
 state, its first 32 bytes read as four little-endian lanes. -/
 theorem keccak256With_rpm (data : List UInt8) :
-    keccak256With (lanePerm π) data = Digest.ofRpm <$> Common.keccak256With π data := by
+    keccak256With (lanePerm π) data = Digest256.ofRpm <$> Common.keccak256With π data := by
   rw [keccak256With, absorbWith_lanePerm π (data.length / rate) _ data rfl, toRpm_zero, Common.keccak256With,
     Common.spongeWith, bind_map_left, Functor.map_map, map_eq_bind_pure_comp]
   refine bind_congr fun y ↦ ?_
@@ -535,23 +545,23 @@ theorem keccak256With_rpm (data : List UInt8) :
     show littleEndianLane (y.1.1.toList ++ y.1.2.toList ++ y.2.toList) i = _
     rw [List.append_assoc, leLane_append_left _ _ _ (by simp only [Vector.length_toList]; omega)]
   have hv : (#v[Keccak.lane (KState.ofRpm y) 0, Keccak.lane (KState.ofRpm y) 1,
-      Keccak.lane (KState.ofRpm y) 2, Keccak.lane (KState.ofRpm y) 3] : Digest) =
-        Digest.ofRpm y.1.1 := by
-    simp only [Digest.ofRpm, e 0 (by norm_num), e 1 (by norm_num), e 2 (by norm_num),
+      Keccak.lane (KState.ofRpm y) 2, Keccak.lane (KState.ofRpm y) 3] : Digest256) =
+        Digest256.ofRpm y.1.1 := by
+    simp only [Digest256.ofRpm, e 0 (by norm_num), e 1 (by norm_num), e 2 (by norm_num),
       e 3 (by norm_num)]
   rw [hv]
   rfl
 
 end Sponge
 
-/-- Keccak-256 over `keccakF` is the deployed Keccak-256. -/
+/-- Keccak-256 over `keccakF1600` is the deployed Keccak-256. -/
 theorem keccak256With_keccakF (data : List UInt8) :
     keccak256With (m := Id) keccakF1600 data = keccak256 data := rfl
 
 /-- **The deployed Keccak-256 is `common`'s Keccak-256 sponge** (`Common.keccak256With`) over
 the deployed Keccak-f[1600] read on bytes. -/
 theorem keccak256_eq_rpm (data : List UInt8) :
-    keccak256 data = Digest.ofRpm
+    keccak256 data = Digest256.ofRpm
       (Common.keccak256With (m := Id) (fun x ↦ KState.toRpm (keccakF1600 (KState.ofRpm x))) data) := by
   have h : lanePerm (m := Id) (fun x ↦ KState.toRpm (keccakF1600 (KState.ofRpm x))) =
       (keccakF1600 : KeccakState → Id KeccakState) := by
@@ -795,13 +805,13 @@ theorem fwd_rel (x : Common.KState) :
   rw [StateT.run_map]
   exact h
 
-/-- The 32 bytes of a digest are `Digest.toRpm`'s. -/
-theorem toBytes_eq_toRpm (d : Digest) : d.toBytes = Digest.toRpm d := by
+/-- The 32 bytes of a digest are `Digest256.toRpm`'s. -/
+theorem toBytes_eq_toRpm (d : Digest256) : d.toBytes = Digest256.toRpm d := by
   apply Vector.toList_inj.mp
   rw [toList_digestToRpm]
-  simp [Digest.toBytes, digestBytes, lanesBytes]
+  simp [Digest256.toBytes, digestBytes, lanesBytes]
 
-theorem toBytes_ofRpm (d : Common.DigestBytes) : (Digest.ofRpm d).toBytes = d := by
+theorem toBytes_ofRpm (d : Common.DigestBytes) : (Digest256.ofRpm d).toBytes = d := by
   rw [toBytes_eq_toRpm, digestToRpm_ofRpm]
 
 end LeanVM.Rpm
@@ -895,67 +905,8 @@ theorem isWeightBound_relabel {α : Type} {G : OracleComp KSpecH α} {Q : ℕ}
   isWeightBound_relabel' permCallsH permCallsB (fun _ ↦ le_rfl) (fun _ ↦ le_rfl)
     (fun q ↦ by cases q <;> exact le_rfl) h
 
-/-- **A game on bytes read on lanes**: the inverse of `relabel`. -/
-def unrelabel : QueryImpl KSpecB (OracleComp KSpecH)
-  | .inl n => liftM (KSpecH.query (.inl n))
-  | .inr (.inl m) => liftM (KSpecH.query (.inr (.inl m)))
-  | .inr (.inr q) => KState.toRpm <$> liftM (KSpecH.query (.inr (.inr (mapQ stateEquiv.symm q))))
-
 /-- An adversary with its queries read on bytes. -/
 def relabelAdv {X β : Type} (A : X → OracleComp KSpecH β) : X → OracleComp KSpecB β :=
   fun x ↦ simulateQ relabel (A x)
-
-/-- An adversary on bytes with its queries read on lanes. -/
-def unrelabelAdv {X β : Type} (A : X → OracleComp KSpecB β) : X → OracleComp KSpecH β :=
-  fun x ↦ simulateQ unrelabel (A x)
-
-theorem mapQ_mapQ_symm (q : PermutationQuery KState) : mapQ stateEquiv (mapQ stateEquiv.symm q) = q := by
-  cases q <;> simp [mapQ, toRpm_ofRpm]
-
-/-- Reading on lanes, then on bytes, changes nothing. -/
-theorem simulateQ_relabel_unrelabel {α : Type} (X : OracleComp KSpecB α) :
-    simulateQ relabel (simulateQ unrelabel X) = X := by
-  rw [← QueryImpl.simulateQ_compose]
-  conv_rhs => rw [← simulateQ_id' X]
-  congr 1
-  funext t
-  rcases t with n | m | q
-  · simp [relabel, unrelabel]
-  · simp [relabel, unrelabel]
-  · simp only [QueryImpl.apply_compose, unrelabel, relabel, simulateQ_map, simulateQ_spec_query,
-      Functor.map_map]
-    rw [mapQ_mapQ_symm]
-    simp [toRpm_ofRpm]
-
-theorem relabelAdv_unrelabelAdv {X β : Type} (A : X → OracleComp KSpecB β) :
-    relabelAdv (unrelabelAdv A) = A := by
-  funext x
-  exact simulateQ_relabel_unrelabel (A x)
-
-/-- **A game on lanes weighs what it weighs on bytes**, in permutation calls. -/
-theorem isWeightBound_relabel_iff {α : Type} (G : OracleComp KSpecH α) (Q : ℕ) :
-    QueryCostAtMost (simulateQ relabel G) permCallsB Q ↔ QueryCostAtMost G permCallsH Q := by
-  refine ⟨fun h ↦ ?_, isWeightBound_relabel⟩
-  induction G using OracleComp.inductionOn generalizing Q with
-  | pure a => trivial
-  | query_bind t k ih =>
-    rw [simulateQ_query_bind] at h
-    rw [isWeightBound_query_bind_iff]
-    rcases t with n | m | q
-    · change QueryCostAtMost (liftM (KSpecB.query (.inl n)) >>= fun u ↦ simulateQ relabel (k u))
-        permCallsB Q at h
-      rw [isWeightBound_query_bind_iff] at h
-      exact ⟨h.1, fun u ↦ ih u _ (h.2 u)⟩
-    · change QueryCostAtMost (liftM (KSpecB.query (.inr (.inl m))) >>= fun u ↦
-        simulateQ relabel (k u)) permCallsB Q at h
-      rw [isWeightBound_query_bind_iff] at h
-      exact ⟨h.1, fun u ↦ ih u _ (h.2 u)⟩
-    · change QueryCostAtMost ((KState.ofRpm <$>
-        liftM (KSpecB.query (.inr (.inr (mapQ stateEquiv q))))) >>= fun u ↦
-          simulateQ relabel (k u)) permCallsB Q at h
-      rw [bind_map_left, isWeightBound_query_bind_iff] at h
-      refine ⟨h.1, fun u ↦ ih u _ ?_⟩
-      have := h.2 (KState.toRpm u)
-      rwa [ofRpm_toRpm] at this
 
 end Common

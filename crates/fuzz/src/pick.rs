@@ -8,7 +8,11 @@ pub use leanvm_core::StableProver;
 pub fn aggregate_pick(
     experimental: bool,
     children: &[rec_aggregation::fuzzing::EthereumProof],
-    raw_lean_xmss: Vec<(lean_xmss::LeanXmssPublicKey, lean_xmss::Message, lean_xmss::LeanXmssSignature)>,
+    raw_lean_xmss: Vec<(
+        lean_xmss::LeanXmssPublicKey,
+        lean_xmss::Message,
+        lean_xmss::LeanXmssSignature,
+    )>,
     raw_lean_sphincs: Vec<(
         lean_sphincs::LeanSphincsPublicKey,
         lean_sphincs::Message,

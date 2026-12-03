@@ -19,7 +19,7 @@
 //!   deeper-level (E-valued) encodes use K-twiddles via the mixed product
 //!   [`F128::mul_base`] (2 PMULL) instead of a full E multiplication.
 //!
-//! Soundness note: [`WhirSecurityConfig`] analyzes the challenge field
+//! Soundness note: the parameter search (`crates/verifier/tests/whir_table`) analyzes the challenge field
 //! `E`; the committed alphabet remains `K = GF(2^64)`.
 
 use crate::merkle;
@@ -29,13 +29,9 @@ use fiat_shamir::merkle::{Hash, MerklePath};
 use primitives::field::{Acc8, F64, F128, F128Unreduced, F128x8, fold_pairs8_ext, msg_terms8_ext, powers};
 use primitives::multilinear::{eq_table, interp};
 use primitives::transcript::ProverState;
+use std::mem::MaybeUninit;
 
-pub use super::whir_config::{
-    LOG_INV_RATE_0, LevelShapes, ProverConfig, SECURITY_BITS, WhirSecurityConfig, validate_log_inv_rate,
-};
-#[cfg(test)]
-pub use super::whir_config::{default_config, udr_queries};
-use verifier::{FOLD_GRINDING_BITS, OOD_GRINDING_BITS, QUERY_GRINDING_BITS};
+use verifier::{FOLD_GRINDING_BITS, INITIAL_FOLDING_FACTOR, OOD_GRINDING_BITS, QUERY_GRINDING_BITS, WhirConfig};
 
 pub use crate::whir_induce::*;
 use crate::whir_lanes;
@@ -61,18 +57,6 @@ pub fn inner_product_base_ext(witness: &[F64], b: &[F128]) -> F128 {
 }
 
 // ===================================================================
-// Config reuse
-// ===================================================================
-
-/// Derive the shared prover/verifier config for a K-witness of `2^log_n` F64
-/// elements at L0 inverse-rate logarithm `log_inv_rate`, using the production
-/// Johnson/OOD profile at `m = log_n + LOG_PACKING`.
-pub fn config_for_rate(log_n: usize, log_inv_rate: usize) -> Result<ProverConfig, String> {
-    let sec = WhirSecurityConfig::derive_config_with_log_inv_rate(log_n + crate::LOG_PACKING, log_inv_rate)?;
-    sec.to_config()
-}
-
-// ===================================================================
 // Commit: F64 message -> interleaved RS codeword -> Merkle root
 // ===================================================================
 
@@ -95,19 +79,18 @@ pub struct ProverData {
 
 /// The largest L0 codeword the commit keeps where [`primitives::REBUILD_OVER_STORE`], in bytes.
 ///
-/// - Up to it, memory is not the limit: the commit keeps the codeword before its deep layers, which saves the
-///   opening a rebuild from the stack and the encode a second stage fill.
+/// - Up to it, the commit keeps the codeword before its deep layers: its size adds to the peak memory, and it saves
+///   the opening a rebuild from the stack and the encode a second stage fill.
 /// - Above it, the codeword dominates the peak: when one gathered pass covers the layers before the deep pass,
 ///   the commit keeps none and encodes half of the cosets at a time; otherwise it keeps them as below.
-const KEEP_CODEWORD_MAX_BYTES: usize = 1 << 30;
+const KEEP_CODEWORD_MAX_BYTES: usize = 1 << 32;
 
 /// Commit to the `F64` message of a `2^log_n`-word witness: the message is its
-/// leading `n_lanes` lane blocks of `2^(log_n - log_batch_size)` words each, one
+/// leading `n_lanes` lane blocks of `2^(log_n - INITIAL_FOLDING_FACTOR)` words each, one
 /// RS codeword per lane, Merkle-committed one leaf per codeword position, the
-/// leaf being that position across all `2^log_batch_size` lanes
-/// (`2^log_batch_size * 8` bytes).
+/// leaf being that position across all `2^INITIAL_FOLDING_FACTOR` lanes.
 ///
-/// `n_lanes` is read off the message length, and `n_lanes < 2^log_batch_size` is
+/// `n_lanes` is read off the message length, and `n_lanes < 2^INITIAL_FOLDING_FACTOR` is
 /// the padding-free case: the stacked witness's zero tail is whole lanes, so those
 /// lanes are never encoded. Their codeword is zero (the encoding is linear), so the
 /// leaf image is the one a full-width commitment would have hashed, with those
@@ -119,29 +102,37 @@ const KEEP_CODEWORD_MAX_BYTES: usize = 1 << 30;
 /// The encoded row is padded to a whole AVX-512 vector of lanes with zero lanes
 /// in front, so the NTT has no masked tail. The padding is the image's zeros and
 /// never rides the proof.
-pub fn commit(message: &[F64], log_n: usize, log_batch_size: usize, log_inv_rate: usize) -> (Commitment, ProverData) {
+pub fn commit(message: &[F64], log_n: usize, log_inv_rate: usize) -> (Commitment, ProverData) {
+    commit_keeping(message, log_n, log_inv_rate, KEEP_CODEWORD_MAX_BYTES)
+}
+
+/// [`commit`], with `max_keep` in place of [`KEEP_CODEWORD_MAX_BYTES`].
+fn commit_keeping(message: &[F64], log_n: usize, log_inv_rate: usize, max_keep: usize) -> (Commitment, ProverData) {
     assert!(log_inv_rate >= 1, "log_inv_rate must be >= 1 for a non-trivial RS code");
-    assert!(log_n > log_batch_size, "witness must be wider than the interleaving");
-    let log_rows = log_n - log_batch_size;
+    assert!(
+        log_n > INITIAL_FOLDING_FACTOR,
+        "witness must be wider than the interleaving"
+    );
+    let log_rows = log_n - INITIAL_FOLDING_FACTOR;
     let n_lanes = message.len() >> log_rows;
     assert_eq!(message.len(), n_lanes << log_rows, "message is whole lane blocks");
     assert!(
-        n_lanes >= 1 && n_lanes <= 1usize << log_batch_size,
-        "at most 2^log_batch_size lanes carry data"
+        (1..=1usize << INITIAL_FOLDING_FACTOR).contains(&n_lanes),
+        "at most 2^INITIAL_FOLDING_FACTOR lanes carry data"
     );
     let k_code = log_rows + log_inv_rate;
     let n_positions = 1usize << k_code;
-    let row_words = n_lanes.next_multiple_of(8).min(1usize << log_batch_size);
+    let row_words = n_lanes.next_multiple_of(8).min(1usize << INITIAL_FOLDING_FACTOR);
 
     // Leaves are hashed as the encode finishes each block of rows.
-    let tree = merkle::MerkleBuilder::new(n_positions, row_words, 1usize << log_batch_size);
+    let tree = merkle::MerkleBuilder::new(n_positions, row_words, 1usize << INITIAL_FOLDING_FACTOR);
     let ntt = AdditiveNttF64::standard(k_code);
     let codeword =
         tracing::info_span!("NTT", kind = "base encode", log_domain = k_code, lanes = row_words).in_scope(|| {
             let on_rows = |row, rows: &[F64]| tree.absorb(row, rows);
             let keep = if !primitives::REBUILD_OVER_STORE {
                 Keep::Whole
-            } else if n_positions * row_words * size_of::<F64>() > KEEP_CODEWORD_MAX_BYTES {
+            } else if n_positions * row_words * size_of::<F64>() > max_keep {
                 Keep::Nothing
             } else {
                 Keep::BeforeDeep
@@ -290,18 +281,21 @@ impl RoundQuad {
     }
 }
 
-/// `out[j] = interp(x[2j], x[2j + 1], r)`.
-#[inline]
-fn fold_adjacent(out: &mut [F128], x: &[F128], r: F128) {
+/// `out[j] = interp(x[2j], x[2j + 1], r)`. Returns `out`, written.
+#[inline(always)]
+fn fold_adjacent<'o>(out: &'o mut [MaybeUninit<F128>], x: &[F128], r: F128) -> &'o mut [F128] {
+    assert_eq!(x.len(), 2 * out.len(), "a pair per output");
     let (o8, o_r) = out.as_chunks_mut::<8>();
     let (x16, x_r) = x.as_chunks::<16>();
     for (d, c) in o8.iter_mut().zip(x16) {
         let (even, odd) = deinterleave(c);
-        *d = fold_pairs8_ext(&even, &odd, r);
+        *d = fold_pairs8_ext(&even, &odd, r).map(MaybeUninit::new);
     }
     for (d, p) in o_r.iter_mut().zip(x_r.as_chunks::<2>().0.iter()) {
-        *d = interp(p[0], p[1], r);
+        d.write(interp(p[0], p[1], r));
     }
+    // SAFETY: `x` holds a pair per output, so the eights and the rest cover `out`, each element written once.
+    unsafe { out.assume_init_mut() }
 }
 
 /// The even and the odd elements of sixteen consecutive ones.
@@ -385,25 +379,28 @@ fn fold_and_msg_lsb(f: &[F128], b: &[F128], r: F128) -> (Vec<F128>, Vec<F128>, S
     // `half` is a power of two and so are `ROUND_CHUNK` and `FOLD_STAGE`: every window has even
     // length and starts at an even index, so no message pair straddles one.
     let stream = half >= STREAM_FOLD_MIN;
-    let task = |ci: usize, fc: &mut [F128], bc: &mut [F128]| {
+    let task = |ci: usize, fc: &mut [MaybeUninit<F128>], bc: &mut [MaybeUninit<F128>]| {
         let base = ci * ROUND_CHUNK;
         let len = fc.len();
         let mut acc = (Acc8::ZERO, Acc8::ZERO);
-        let fold = |fo: &mut [F128], bo: &mut [F128], at: std::ops::Range<usize>| {
-            fold_adjacent(fo, &f[at.clone()], r);
-            fold_adjacent(bo, &b[at], r);
+        let fold = |fo: &mut [MaybeUninit<F128>], bo: &mut [MaybeUninit<F128>], at: std::ops::Range<usize>| {
+            let fo = fold_adjacent(fo, &f[at.clone()], r);
+            let bo = fold_adjacent(bo, &b[at], r);
             adjacent_dots(fo, bo)
         };
-        let (mut sf, mut sb) = ([F128::ZERO; FOLD_STAGE], [F128::ZERO; FOLD_STAGE]);
-        let st = primitives::stream::Stream::new();
+        let (mut sf, mut sb) = ([MaybeUninit::uninit(); FOLD_STAGE], [MaybeUninit::uninit(); FOLD_STAGE]);
+        // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+        let st = unsafe { primitives::stream::Stream::new() };
         for s in (0..len).step_by(FOLD_STAGE) {
             let k = FOLD_STAGE.min(len - s);
             let at = 2 * (base + s)..2 * (base + s + k);
             let (u_0, u_2) = if stream {
                 // Folded in L1, then streamed: an output this large is not read back from cache.
                 let d = fold(&mut sf[..k], &mut sb[..k], at);
-                st.copy(&mut fc[s..s + k], &sf[..k]);
-                st.copy(&mut bc[s..s + k], &sb[..k]);
+                // SAFETY: `fold` wrote the first `k` elements of both stages.
+                let (sf, sb) = unsafe { (sf[..k].assume_init_ref(), sb[..k].assume_init_ref()) };
+                st.copy(&mut fc[s..s + k], sf);
+                st.copy(&mut bc[s..s + k], sb);
                 d
             } else {
                 fold(&mut fc[s..s + k], &mut bc[s..s + k], at)
@@ -443,10 +440,10 @@ const ROUND_CHUNK: usize = 2048;
 /// combine by XOR and `reduce` is linear, so both paths land on the same message.
 #[inline]
 fn accumulate_msg_chunks(
-    f: &mut [F128],
-    b: &mut [F128],
+    f: &mut [MaybeUninit<F128>],
+    b: &mut [MaybeUninit<F128>],
     chunk: usize,
-    task: impl Fn(usize, &mut [F128], &mut [F128]) -> (Acc8, Acc8) + Sync,
+    task: impl Fn(usize, &mut [MaybeUninit<F128>], &mut [MaybeUninit<F128>]) -> (Acc8, Acc8) + Sync,
 ) -> (Acc8, Acc8) {
     if f.len() < PAR_THRESHOLD {
         let (mut u_0, mut u_2) = (Acc8::ZERO, Acc8::ZERO);
@@ -580,9 +577,8 @@ impl Dense {
             || [F128Unreduced::ZERO; 4],
             |t| {
                 let cols = t * per..((t + 1) * per).min(low);
-                // SAFETY: `mul_x` writes every element.
-                let mut xf = unsafe { primitives::uninit_vec(cols.len() * pairs) };
-                crate::xmul::mul_x(f, s, 2, cols.start, &mut xf);
+                let mut xf = primitives::uninit_vec(cols.len() * pairs);
+                let xf = crate::xmul::mul_x(f, s, 2, cols.start, &mut xf);
                 let mut acc = [F128Unreduced::ZERO; 4];
                 for (i, xf) in xf.chunks_exact(pairs).enumerate() {
                     let c = cols.start + i;
@@ -612,12 +608,14 @@ impl Dense {
         let per = self.cols_per_task();
         let FoldChallenges { alpha, beta } = *ch;
         let f = &self.f;
-        // SAFETY: the fill writes every element before it reads any.
+        // SAFETY: the fill writes every element before it reads any: `mul_x` writes a task's whole columns.
         let next = unsafe {
             primitives::filled_vec((n_cols + 1) * pairs, |out| {
                 parallel::chunks_mut(out, per * pairs, |t, out| {
                     let first = t * per;
                     crate::xmul::mul_x(f, s, 2, first, out);
+                    // SAFETY: `mul_x` wrote the task's whole columns.
+                    let out = out.assume_init_mut();
                     for (i, out) in out.chunks_exact_mut(pairs).enumerate() {
                         let c = first + i;
                         if c == n_cols {
@@ -718,12 +716,10 @@ fn tail_sumcheck(ps: &mut ProverState, mut f: Vec<F128>, mut w: Vec<F128>, mut c
 }
 
 /// Prove `Σ_x witness(x) · b_initial(x) = target` against the L0 commitment
-/// produced by [`commit`] (with `log_batch_size = config.initial_k` and
-/// `log_inv_rate = config.log_inv_rates[0]`).
+/// produced by [`commit`] at `log_inv_rate = config.log_inv_rates[0]`.
 ///
 /// `witness` is owned: where the L0 open recomputes the codeword rows it reads, it keeps it until then.
-/// Otherwise round 2's table reads it last (the end of the level-0 rounds if `initial_k` is 1), and the large
-/// committed stack is gone before the level-1 commit allocates.
+/// Otherwise round 2's table reads it last, and the large committed stack is gone before the level-1 commit allocates.
 ///
 /// `witness` may be shorter than `2^log_n`: it is a whole number of lane blocks, zero past them. The level-0 rounds
 /// project only those, while `b_initial` keeps the weight over every lane.
@@ -736,7 +732,7 @@ fn tail_sumcheck(ps: &mut ProverState, mut f: Vec<F128>, mut w: Vec<F128>, mut c
 /// Scalars enter the shared transcript as they are transmitted, and authenticated Merkle openings travel as one
 /// phase per level. The caller has already bound the initial commitment and target.
 pub(crate) fn recursive_prover_with_prepared_basis(
-    config: &ProverConfig,
+    config: &WhirConfig,
     log_n: usize,
     witness: Vec<F64>,
     b_initial: InitialBasis,
@@ -744,13 +740,8 @@ pub(crate) fn recursive_prover_with_prepared_basis(
     prover_data: ProverData,
     ps: &mut ProverState,
 ) {
-    let r = config.level_steps;
-    let initial_k = config.initial_k;
-
-    assert_eq!(config.level_ks.len(), r);
-    assert_eq!(config.log_inv_rates.len(), r + 1);
-    assert!(r >= 1);
-    assert!(initial_k >= 1);
+    let r = config.folds.len() - 1;
+    let initial_k = config.folds[0];
 
     let log_msg_cols_0 = log_n - initial_k;
     let block_len_0 = 1usize << (log_msg_cols_0 + config.log_inv_rates[0]);
@@ -796,14 +787,14 @@ pub(crate) fn recursive_prover_with_prepared_basis(
 
     for level in 0..=r {
         if level > 0 {
-            // The level's message is the previous one's low part, its lanes the low `level_ks[level - 1]` variables.
+            // The level's message is the previous one's low part, its lanes the low `folds[level]` variables.
             let mut dense = Dense {
                 f: p,
                 w,
-                stride: 1 << config.level_ks[level - 1],
+                stride: 1 << config.folds[level],
             };
             rounds.clear();
-            for j in 0..config.level_ks[level - 1] {
+            for j in 0..config.folds[level] {
                 let _span = tracing::info_span!("Fold round", level, round = j).entered();
                 let table = dense.table();
                 let ch = fold_round(ps, &table);
@@ -842,7 +833,7 @@ pub(crate) fn recursive_prover_with_prepared_basis(
 
         // Commit the folded lane's low part as the next level's message, then send its high part.
         let p_high = p.split_off(1 << mu);
-        let k_next = config.level_ks[level];
+        let k_next = config.folds[level + 1];
         assert!(mu >= k_next);
         let span = tracing::info_span!("Commit", level = level + 1).entered();
         let wtns_next = ligero_commit_ext(&p, mu - k_next, k_next, config.log_inv_rates[level + 1]);
@@ -937,32 +928,22 @@ pub(crate) fn recursive_prover_with_prepared_basis(
 mod tests {
     use super::*;
     use crate::stack_open::{RingSwitchOpen, StackClaim, open_batch_mixed_whir_stacked};
-    use crate::whir_config::test_config_for;
     use primitives::test_rng::Rng;
-
-    /// Pin the production Johnson/OOD profile rather than the small-
-    /// size test fallback.
-    #[test]
-    fn configs_johnson_profile_shape() {
-        config_for_rate(16, LOG_INV_RATE_0).expect("Johnson profile feasible at log_n = 16");
-        // And log_n = 12 is below the production ladder's feasibility floor, so
-        // the tests there use the default_config fallback.
-        assert!(config_for_rate(12, LOG_INV_RATE_0).is_err());
-    }
+    use verifier::MIN_LOG_INV_RATE;
 
     /// At log_n = 18 the production profile's L0 has log_msg_cols = 12 and
     /// enough queries to trip the sparse transposed-NTT dispatch; the smaller
     /// shape stays on the dense path (cols < 12).
     #[test]
     fn induce_dispatch_follows_the_shape() {
-        let pc = config_for_rate(18, LOG_INV_RATE_0).expect("Johnson profile feasible at log_n = 18");
+        let pc = verifier::derive_config(18, MIN_LOG_INV_RATE).unwrap();
         assert!(
-            induce_use_ntt_heuristic(18 - pc.initial_k, pc.log_inv_rates[0], pc.queries[0]),
+            induce_use_ntt_heuristic(18 - pc.folds[0], pc.log_inv_rates[0], pc.queries[0]),
             "shape must select the sparse transposed-NTT induce at L0"
         );
-        let pc16 = config_for_rate(16, LOG_INV_RATE_0).unwrap();
+        let pc16 = verifier::derive_config(16, MIN_LOG_INV_RATE).unwrap();
         assert!(!induce_use_ntt_heuristic(
-            16 - pc16.initial_k,
+            16 - pc16.folds[0],
             pc16.log_inv_rates[0],
             pc16.queries[0]
         ));
@@ -974,16 +955,16 @@ mod tests {
     /// query value is the folded lane's, and every level keeps the running claim.
     #[test]
     fn truncated_lanes_match_an_explicit_zero_tail() {
-        for (log_n, lanes) in [(13usize, &[1usize, 5, 64][..]), (18, &[5, 64][..])] {
-            let pc = test_config_for(log_n);
-            let lane_block = 1usize << (log_n - pc.initial_k);
-            for &n_lanes in lanes.iter().filter(|&&n| n <= 1 << pc.initial_k) {
+        for (log_n, lanes) in [(16usize, &[1usize, 5, 64][..]), (18, &[5, 64][..])] {
+            let pc = verifier::derive_config(log_n, MIN_LOG_INV_RATE).unwrap();
+            let lane_block = 1usize << (log_n - pc.folds[0]);
+            for &n_lanes in lanes {
                 let mut rng = Rng::new(0x5AFE + n_lanes as u64);
                 let used = n_lanes * lane_block;
                 let mut witness: Vec<F64> = (0..1usize << log_n).map(|_| F64(rng.next_u64())).collect();
                 witness[used..].fill(F64::ZERO);
                 // The first and the last committed lane, and the whole stack, whose weight reaches past them.
-                let lane_vars = log_n - pc.initial_k;
+                let lane_vars = log_n - pc.folds[0];
                 let claims: Vec<_> = [(0, lane_vars), (used - lane_block, lane_vars), (0, log_n)]
                     .into_iter()
                     .map(|(offset, vars)| {
@@ -1005,7 +986,7 @@ mod tests {
                 };
 
                 let prove = |msg: &[F64]| {
-                    let (cm, pd) = commit(msg, log_n, pc.initial_k, pc.log_inv_rates[0]);
+                    let (cm, pd) = commit(msg, log_n, pc.log_inv_rates[0]);
                     let mut ps = primitives::transcript::ProverState::from_label(b"whir-test");
                     open_batch_mixed_whir_stacked(&mut ps, log_n, msg.to_vec(), pd, &pc, &claims, &ring);
                     (cm.root, ps.into_proof())
@@ -1015,6 +996,44 @@ mod tests {
                 assert_eq!(root_trunc, root_full, "root differs at n_lanes = {n_lanes}");
                 assert_eq!(fs_trunc, fs_full, "the proofs differ at n_lanes = {n_lanes}");
             }
+        }
+    }
+
+    /// An opening that rebuilds the L0 rows from the stack, as above [`KEEP_CODEWORD_MAX_BYTES`], gives the proof of
+    /// one that kept the codeword, at every rate, with padding lanes. At `log_n` 19 the plan rebuilds whatever the
+    /// pool's size.
+    #[test]
+    fn rebuilt_rows_give_the_kept_codewords_proof() {
+        if !primitives::REBUILD_OVER_STORE {
+            return; // The commit keeps the whole codeword.
+        }
+        let (log_n, n_lanes) = (19, 43);
+        for log_inv_rate in MIN_LOG_INV_RATE..=verifier::MAX_LOG_INV_RATE {
+            let pc = verifier::derive_config(log_n, log_inv_rate).unwrap();
+            let mut rng = Rng::new(0xC0DE + log_inv_rate as u64);
+            let used = n_lanes << (log_n - pc.folds[0]);
+            let witness: Vec<F64> = (0..used).map(|_| F64(rng.next_u64())).collect();
+            let low_point = rng.ext_vec(log_n);
+            let mut stack = witness.clone();
+            stack.resize(1 << log_n, F64::ZERO);
+            let value = inner_product_base_ext(&stack, &primitives::multilinear::eq_table(&low_point));
+            let claims = [StackClaim::Point {
+                offset: 0,
+                low_point,
+                value,
+            }];
+            let ring = RingSwitchOpen {
+                offset: 0,
+                claims: Vec::new(),
+            };
+            let prove = |max_keep| {
+                let (cm, pd) = commit_keeping(&witness, log_n, pc.log_inv_rates[0], max_keep);
+                assert_eq!(matches!(pd.codeword, Codeword::Nothing(..)), max_keep == 0);
+                let mut ps = primitives::transcript::ProverState::from_label(b"whir-test");
+                open_batch_mixed_whir_stacked(&mut ps, log_n, witness.clone(), pd, &pc, &claims, &ring);
+                (cm.root, ps.into_proof())
+            };
+            assert_eq!(prove(0), prove(usize::MAX), "log_inv_rate = {log_inv_rate}");
         }
     }
 
@@ -1086,12 +1105,12 @@ mod tests {
             for m in 0..s / 2 {
                 let (f, g) = (lane(&dense.f, 2 * m, n_cols), lane(&dense.f, 2 * m + 1, n_cols));
                 let (w0, w1) = (lane(&dense.w, 2 * m, low), lane(&dense.w, 2 * m + 1, low));
-                let mut xf = vec![F128::ZERO; n_cols + 1];
-                crate::xmul::mul_x(&f, 1, 1, 0, &mut xf);
+                let mut xf = primitives::uninit_vec(n_cols + 1);
+                let xf = crate::xmul::mul_x(&f, 1, 1, 0, &mut xf);
                 let ip = |w: &[F128], v: &[F128]| w.iter().zip(v).map(|(&a, &b)| a * b).sum::<F128>();
                 for (s, v) in want
                     .iter_mut()
-                    .zip([ip(&w0, &g), ip(&w0, &f) + ip(&w1, &f), ip(&w0, &xf), ip(&w1, &xf)])
+                    .zip([ip(&w0, &g), ip(&w0, &f) + ip(&w1, &f), ip(&w0, xf), ip(&w1, xf)])
                 {
                     *s += v;
                 }

@@ -1,19 +1,19 @@
 # usage: python3 -I genbglue.py > ../../LeanVM/Guest/B1/Tables/VtC/BGlueGen.lean
-# verify_tables' bus sides outside the selectors (statements 765 ..< 2593 of the guest): one
+# verify_tables' bus sides outside the selectors (statements 809 ..< 2288 of the guest): one
 # lemma per slice, the statements beyond evaluation by kind (reads of the cursor, fp_w, claim_pool,
 # block_index_mle, bc_point and gkr_leaves; the KECCAKs), the others (stores, dispatches, calls, the
 # bytecode share's value and its closing check) taken as hypotheses.
 import re, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vtflat
-top, flat, ctr, cend = vtflat.load()
+top, flat, ctr, cend, nparams = vtflat.load()
 tctr = {}
 for (k, s), c in zip(flat, ctr): tctr.setdefault(k, c)
-SLICES = [(765, 766), (778, 781), (794, 811), (824, 842), (1332, 1479), (1912, 1926), (1926, 2021),
-          (2021, 2593)]
-READ = {13: ('hw', 16), 15: ('hpool', 4), 777: ('hidx', 3), 5: ('hcur', 7), 19: ('hpt', 4),
+SLICES = [(809, 810), (822, 825), (838, 855), (868, 886), (1192, 1339), (1608, 1622), (1622, 1716),
+          (1716, 2288)]
+READ = {13: ('hw', 16), 15: ('hpool', 4), 822: ('hidx', 3), 5: ('hcur', 7), 19: ('hpt', 4),
         17: ('hleaves', 3)}
-HYP = {'hw': ('W', 13, 16), 'hpool': ('P', 15, 4), 'hidx': ('Q', 777, 3), 'hcur': ('C', 5, 7),
+HYP = {'hw': ('W', 13, 16), 'hpool': ('P', 15, 4), 'hidx': ('Q', 822, 3), 'hcur': ('C', 5, 7),
        'hpt': ('T', 19, 4), 'hleaves': ('G', 17, 3)}
 def auto(s):
     m = re.match(r'\.atom \(\.(\w+)', s)
@@ -30,7 +30,7 @@ for a, b in SLICES:
     for k in range(a, b):
         s = top[k]
         if auto(s): continue
-        mi = re.match(r'\.dispatch \(\.n (\d+)\) \("index_mle__L0" :: .*\) \[\.n 8\] \[\.n (\d+)\]$', s)
+        mi = re.match(r'\.dispatch \(\.n (\d+)\) \(fn_idx% «index_mle__L0» :: .*\) \[\.n 8\] \[\.n (\d+)\]$', s)
         if mi:
             s = f'.dispatch (.n {mi.group(1)}) vtImNames [.n 8] [.n {mi.group(2)}]'
             top[k] = s
@@ -52,11 +52,12 @@ for a, b in SLICES:
     hyps = ''.join(f'\n    (h{k} : VSH (coreProgram.Rel rd) rd (vtσ rd wo args) ({top[k]}))' for k in specials)
     restl = ',\n    '.join(rest)
     if rest:
-        body = (f'  refine vt_blockR hl {a} {b - a} [\n    {restl}] (by decide +kernel) ?_\n'
-                f'  intro s hs _\n'
-                f'  simp only [List.mem_cons, List.not_mem_nil, or_false] at hs\n'
-                f'  rcases hs with {" | ".join(["rfl"] * len(rest))}\n' +
-                ''.join(f'  · exact {p}\n' for p in proofs))
+        # each statement's proof in turn (`List.forall_mem_cons`), not a case split on the list's
+        # membership, which `rcases` takes in time quadratic in the list's length
+        t = 'fun _ h ↦ absurd h List.not_mem_nil'
+        for p in reversed(proofs):
+            t = f'List.forall_mem_cons.2 ⟨fun _ ↦ {p},\n    {t}⟩'
+        body = f'  exact vt_blockR hl {a} {b - a} [\n    {restl}] (by decide +kernel)\n    ({t})\n'
     else:
         body = f'  exact vt_blockR hl {a} {b - a} [] (by decide +kernel) (fun _ h ↦ absurd h (by simp))\n'
     H = ''
@@ -66,7 +67,7 @@ for a, b in SLICES:
             H += f'{{{f} : ℕ → E}}\n    ({nm} : ∀ i < {n}, LoadHolds rd (vtσ rd wo args (.n {p})) i ({f} i)) '
     sys.stderr.write(f'{name}: {sorted(used)} specials {specials}\n')
     out.append(f'''set_option maxRecDepth 100000 in
-theorem {name} (hl : args.length = 20) {H}{hyps} :
+theorem {name} (hl : args.length = 21) {H}{hyps} :
     ∀ s ∈ (vtPre.drop {a}).take {b - a}, VSH (coreProgram.Rel rd) rd (vtσ rd wo args) s := by
 {body}''')
 print('''/-
@@ -78,6 +79,7 @@ print('''/-
 
 module
 
+public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Tables.VtC.BGlue
 public import LeanVM.Guest.B1.Tables.Vt.SelFw
 

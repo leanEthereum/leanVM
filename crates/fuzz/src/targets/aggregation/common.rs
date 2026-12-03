@@ -7,8 +7,8 @@ use crate::programs::fault_kind;
 use crate::{Finding, Source};
 use leanvm_core::cpu::ProveError;
 use primitives::field::{F64, F128, g_pow};
-use rec_aggregation::fuzzing::{NodeRun, execute_node};
 use rec_aggregation::fuzzing::{AggregateVerifyError, AggregationError, EthereumClaims, EthereumProof, OutputClaims};
+use rec_aggregation::fuzzing::{NodeRun, execute_node};
 
 use std::collections::{BTreeSet, HashMap};
 use std::sync::OnceLock;
@@ -81,23 +81,22 @@ impl Inputs {
     }
 
     pub fn blob_matrix(&self) -> Option<lean_da::BlobMatrix> {
-        (!self.blobs.is_empty())
-            .then(|| {
-                lean_da::BlobMatrix::build(
-                    &self
-                        .blobs
-                        .chunks(lean_da::BLOB_SYMBOLS)
-                        .map(|chunk| {
-                            let mut blob = [0; lean_da::BLOB_SYMBOLS];
-                            for (word, symbol) in blob.iter_mut().zip(chunk) {
-                                *word = *symbol as u128;
-                            }
-                            blob
-                        })
-                        .collect::<Vec<_>>(),
-                )
-                .expect("a whole number of blobs below DA_MAX_ROWS")
-            })
+        (!self.blobs.is_empty()).then(|| {
+            lean_da::BlobMatrix::build(
+                &self
+                    .blobs
+                    .chunks(lean_da::BLOB_SYMBOLS)
+                    .map(|chunk| {
+                        let mut blob = [0; lean_da::BLOB_SYMBOLS];
+                        for (word, symbol) in blob.iter_mut().zip(chunk) {
+                            *word = *symbol as u128;
+                        }
+                        blob
+                    })
+                    .collect::<Vec<_>>(),
+            )
+            .expect("a whole number of blobs below DA_MAX_ROWS")
+        })
     }
 
     pub fn describe(&self) -> String {
@@ -203,12 +202,13 @@ impl Backing {
                     .collect::<Vec<_>>(),
             )
         {
-            b.roots.insert(matrix.top_root());
+            b.roots.insert(matrix.commitment());
         }
         for child in children {
             if child.verify().is_ok() {
                 let c = child.claims();
-                b.lean_xmss.extend(c.lean_xmss.iter().map(|(pk, m)| (pk.to_bytes(), *m)));
+                b.lean_xmss
+                    .extend(c.lean_xmss.iter().map(|(pk, m)| (pk.to_bytes(), *m)));
                 b.sphincs
                     .extend(c.lean_sphincs.iter().map(|(pk, m)| (pk.to_bytes(), *m)));
                 b.roots.extend(c.da_commitment);
@@ -633,10 +633,9 @@ pub fn prove_and_check(
         }
         3 if !other.lean_xmss.is_empty() => {
             let (pk, m) = other.lean_xmss.remove(0);
-            other.lean_sphincs.push((
-                lean_sphincs::LeanSphincsPublicKey::from_bytes(&pk.to_bytes()),
-                m,
-            ));
+            other
+                .lean_sphincs
+                .push((lean_sphincs::LeanSphincsPublicKey::from_bytes(&pk.to_bytes()), m));
             other.lean_sphincs.sort();
             "a leanXMSS claim as leanSPHINCS"
         }

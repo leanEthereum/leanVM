@@ -12,7 +12,8 @@ public import LeanVM.Guest.Memory.CalleeIdx
 public import LeanVM.Guest.Memory.Fresh
 public import LeanVM.Guest.Memory.Tree
 public import LeanVM.Guest.Memory.SizeTotal
-public import LeanVM.Guest.CoreNames
+public import LeanVM.Guest.CoreIds
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # One check for the memory layer
@@ -59,7 +60,7 @@ theorem atomAll_eq (p : V → Bool) (a : Atom) : atomAll p a = (atomUses a).all 
 
 section Walk
 
-variable (p : V → Bool) (tk : String → ℕ → Bool) (nm : String → Bool)
+variable (p : V → Bool) (tk : FnId → ℕ → Bool) (nm : FnId → Bool)
 
 /-- A statement's check (`memB`). -/
 noncomputable def memS (s : Stmt) : Bool :=
@@ -110,11 +111,11 @@ theorem memB_append : ∀ (l l' : List Stmt), memB p tk nm (l ++ l') = (memB p t
 
 /-- What a block's check gives: its uses pass `p`, its callees `nm`, and it is well formed in any
 program whose arities `tk` underestimates. -/
-def MemSpec (us : List V) (cs : List String) (wf : Core.Program → Bool) : Prop :=
+def MemSpec (us : List V) (cs : List FnId) (wf : Core.Program → Bool) : Prop :=
   (∀ v ∈ us, p v = true) ∧ (∀ g ∈ cs, nm g = true) ∧
     ∀ P : Core.Program, (∀ f n, tk f n = true → P.Takes f n = true) → wf P = true
 
-theorem memSpec_cons {us us' : List V} {cs cs' : List String} {wf wf' : Core.Program → Bool}
+theorem memSpec_cons {us us' : List V} {cs cs' : List FnId} {wf wf' : Core.Program → Bool}
     (h : MemSpec p tk nm us cs wf) (h' : MemSpec p tk nm us' cs' wf') :
     MemSpec p tk nm (us ++ us') (cs ++ cs') fun P => wf P && wf' P :=
   ⟨fun v hv => (List.mem_append.mp hv).elim (h.1 v) (h'.1 v),
@@ -229,33 +230,36 @@ noncomputable def atomTmpsR (a : Atom) : List ℕ :=
     (fun _ _ t1 t2 _ => [t1.idx, t2.idx]) (fun _ _ => []) (fun _ _ _ _ => []) (fun _ _ => [])
     (fun _ => []) (fun t _ => [t.idx]) a
 
-/-- A block's temporaries' indices (`Stmt.tmpsList`), by the recursor. -/
+/-- A block's temporaries' indices (`Stmt.tmpsList`), by the recursors, `appR` for `++`. -/
 noncomputable def tmpsR (ss : List Stmt) : List ℕ :=
   Stmt.rec_1 (motive_1 := fun _ => List ℕ) (motive_2 := fun _ => List ℕ) (motive_3 := fun _ => List ℕ)
-    atomTmpsR (fun _ _ _ tz tn => tz ++ tn) (fun _ _ ta => ta) (fun _ _ _ => []) (fun _ _ _ => [])
-    (fun _ _ _ _ => []) (fun _ => []) [] (fun _ _ t ts => t ++ ts) [] (fun _ _ t ts => t ++ ts) ss
+    atomTmpsR (fun _ _ _ tz tn => appR tz tn) (fun _ _ ta => ta) (fun _ _ _ => []) (fun _ _ _ => [])
+    (fun _ _ _ _ => []) (fun _ => []) [] (fun _ _ t ts => appR t ts) [] (fun _ _ t ts => appR t ts) ss
 
 theorem tmpsR_eq (ss : List Stmt) : tmpsR ss = (Stmt.tmpsList ss).map V.idx :=
   Stmt.rec_1
     (motive_1 := fun s => Stmt.rec (motive_1 := fun _ => List ℕ) (motive_2 := fun _ => List ℕ)
-      (motive_3 := fun _ => List ℕ) atomTmpsR (fun _ _ _ tz tn => tz ++ tn) (fun _ _ ta => ta)
-      (fun _ _ _ => []) (fun _ _ _ => []) (fun _ _ _ _ => []) (fun _ => []) [] (fun _ _ t ts => t ++ ts)
-      [] (fun _ _ t ts => t ++ ts) s = (Stmt.tmps s).map V.idx)
+      (motive_3 := fun _ => List ℕ) atomTmpsR (fun _ _ _ tz tn => appR tz tn) (fun _ _ ta => ta)
+      (fun _ _ _ => []) (fun _ _ _ => []) (fun _ _ _ _ => []) (fun _ => []) [] (fun _ _ t ts => appR t ts)
+      [] (fun _ _ t ts => appR t ts) s = (Stmt.tmps s).map V.idx)
     (motive_2 := fun ss => tmpsR ss = (Stmt.tmpsList ss).map V.idx)
     (motive_3 := fun as => Stmt.rec_2 (motive_1 := fun _ => List ℕ) (motive_2 := fun _ => List ℕ)
-      (motive_3 := fun _ => List ℕ) atomTmpsR (fun _ _ _ tz tn => tz ++ tn) (fun _ _ ta => ta)
-      (fun _ _ _ => []) (fun _ _ _ => []) (fun _ _ _ _ => []) (fun _ => []) [] (fun _ _ t ts => t ++ ts)
-      [] (fun _ _ t ts => t ++ ts) as = (Stmt.tmpsArms as).map V.idx)
+      (motive_3 := fun _ => List ℕ) atomTmpsR (fun _ _ _ tz tn => appR tz tn) (fun _ _ ta => ta)
+      (fun _ _ _ => []) (fun _ _ _ => []) (fun _ _ _ _ => []) (fun _ => []) [] (fun _ _ t ts => appR t ts)
+      [] (fun _ _ t ts => appR t ts) as = (Stmt.tmpsArms as).map V.idx)
     (fun a => by cases a <;> rfl)
     (fun _ _ _ hz hn => by
-      simp only [Stmt.tmps, List.map_append]; exact congrArg₂ (· ++ ·) hz hn)
+      show appR _ _ = _
+      rw [appR_eq]; simp only [Stmt.tmps, List.map_append]; exact congrArg₂ (· ++ ·) hz hn)
     (fun _ _ ha => by simp only [Stmt.tmps]; exact ha)
     (fun _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ _ => rfl) (fun _ => rfl) rfl
     (fun _ _ hs hss => by
-      simp only [Stmt.tmpsList, List.map_append]; exact congrArg₂ (· ++ ·) hs hss)
+      show appR _ _ = _
+      rw [appR_eq]; simp only [Stmt.tmpsList, List.map_append]; exact congrArg₂ (· ++ ·) hs hss)
     rfl
     (fun _ _ ha has => by
-      simp only [Stmt.tmpsArms, List.map_append]; exact congrArg₂ (· ++ ·) ha has)
+      show appR _ _ = _
+      rw [appR_eq]; simp only [Stmt.tmpsArms, List.map_append]; exact congrArg₂ (· ++ ·) ha has)
     ss
 
 /-- The bit mask of indices. -/
@@ -270,23 +274,49 @@ theorem testBit_natMask {x : ℕ} : ∀ {l : List ℕ}, x ∈ l → (natMask l).
       · exact Or.inr (by simp [Nat.testBit_shiftLeft])
       · exact Or.inl (testBit_natMask h)
 
-/-- A value outside the mask `m`. -/
-def avoid (m : ℕ) (v : V) : Bool := !m.testBit v.idx
+/-- Pairwise distinctness through the bit set `seen`: each entry's bit is clear, then set. -/
+def nodupBits : List ℕ → ℕ → Bool
+  | [], _ => true
+  | x :: xs, seen => !seen.testBit x && nodupBits xs (seen ||| 2 ^ x)
+
+theorem nodup_of_nodupBits : ∀ {l : List ℕ} {seen : ℕ}, nodupBits l seen = true →
+    l.Nodup ∧ ∀ x ∈ l, seen.testBit x = false
+  | [], _, _ => ⟨List.nodup_nil, by simp⟩
+  | x :: xs, seen, h => by
+    simp only [nodupBits, Bool.and_eq_true, Bool.not_eq_true'] at h
+    obtain ⟨hn, hb⟩ := nodup_of_nodupBits h.2
+    refine ⟨List.nodup_cons.mpr ⟨fun hm ↦ ?_, hn⟩, fun y hy ↦ ?_⟩
+    · simpa [Nat.testBit_or, Nat.testBit_two_pow_self] using hb x hm
+    · rcases List.mem_cons.mp hy with rfl | hy
+      · exact h.1
+      · have := hb y hy
+        simp only [Nat.testBit_or, Bool.or_eq_false_iff] at this
+        exact this.1
+
+/-- A value outside the mask `m` (`avoid_eq`), on the kernel's native operations. -/
+def avoid (m : ℕ) (v : V) : Bool := Nat.beq (Nat.land (Nat.shiftRight m v.idx) 1) 0
+
+theorem avoid_eq (m : ℕ) (v : V) : avoid m v = !m.testBit v.idx := by
+  have h1 : Nat.land (Nat.shiftRight m v.idx) 1 = (m >>> v.idx) % 2 := Nat.and_one_is_mod _
+  rw [avoid, h1, Nat.testBit_eq_decide_div_mod_eq, Nat.shiftRight_eq_div_pow]
+  rcases Nat.mod_two_eq_zero_or_one (m / 2 ^ v.idx) with h | h
+  · simp [h]
+  · simp [h]; rfl
 
 /-- A callee other than `main`. -/
-def notMain (g : String) : Bool := decide (g ≠ "main")
+def notMain (g : FnId) : Bool := decide (g ≠ fn_idx% «main»)
 
 /-! ## A function's check -/
 
 /-- Function `j`'s `callIf` to `f` with `n` arguments: `f` is its callee of an index `tt` gives
 arity `n`. -/
-def takesJ (tt : NTree ℕ) (j : ℕ) (f : String) (n : ℕ) : Bool :=
+noncomputable def takesJ (tt : NTree ℕ) (j : ℕ) (f : FnId) (n : ℕ) : Bool :=
   match calleeIdx j f with
   | some k => decide (tt.find k = some n)
   | none => false
 
 /-- Function `j` takes the arity `tt` gives it, its parameters distinct. -/
-def takesOk (tt : NTree ℕ) (j : ℕ) (fn : Fn) : Bool :=
+noncomputable def takesOk (tt : NTree ℕ) (j : ℕ) (fn : Fn) : Bool :=
   match tt.find j with
   | some n => Nat.beq fn.params.length n && nodupBits (fn.params.map V.idx) 0
   | none => true
@@ -329,9 +359,9 @@ theorem fresh_of_memF {tt : NTree ℕ} {j : ℕ} {fn : Fn} (h : memF tt j fn = t
     fun t h => testBit_natMask (ht ▸ List.mem_map_of_mem h)
   refine ⟨List.Nodup.of_map V.idx (ht ▸ (nodup_of_nodupBits hnd).1), fun t htm => ⟨fun hm => ?_, fun hm => ?_⟩⟩
   · have := hu t hm
-    simp [avoid, hin t htm] at this
+    simp [avoid_eq, hin t htm] at this
   · have := vsAll_mem _ hp t hm
-    simp [avoid, hin t htm] at this
+    simp [avoid_eq, hin t htm] at this
 
 section Program
 
@@ -347,7 +377,7 @@ theorem memAll_fresh : coreProgram.Fresh := by
   obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hfn
   exact fresh_of_memF (memAll_get hall hj)
 
-theorem takesJ_sound {j : ℕ} {f : String} {n : ℕ} (h : takesJ tt j f n = true) :
+theorem takesJ_sound {j : ℕ} {f : FnId} {n : ℕ} (h : takesJ tt j f n = true) :
     coreProgram.Takes f n = true := by
   unfold takesJ at h
   rcases hk : calleeIdx j f with _ | k
@@ -376,7 +406,7 @@ theorem memAll_wf : coreProgram.Wf := by
 
 /-- **No function calls `main`.** -/
 theorem memAll_callees {j : ℕ} (hj : j < coreProgram.length) :
-    ∀ g ∈ Stmt.blockCallees coreProgram[j].body, g ≠ "main" := by
+    ∀ g ∈ Stmt.blockCallees coreProgram[j].body, g ≠ fn_idx% «main» := by
   have hm := memAll_get hall hj
   simp only [memF, memBody, Bool.and_eq_true] at hm
   intro g hg

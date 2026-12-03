@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Da.Tree
 public import LeanVM.Guest.B1.Da.DualMath
 public import LeanVM.Guest.WithHashBridge
 public import LeanVM.Guest.Value.KeccakConst
+import LeanVM.ToMathlib.Finset
+import LeanDa.WithHashBridge
 
 /-!
 # The claim `da_verify` returns is opened
@@ -18,8 +20,9 @@ public import LeanVM.Guest.Value.KeccakConst
 Given `r` rows (`1 ≤ r ≤ LeanDa.maxRows`, padded to `2^L = LeanDa.maxRows`) and the symbols of
 cell `(i, h)` (`syms i h`, `128` symbols of `E`), with every row orthogonal to the dual codeword
 of `z` (`Σ_h Σ_e dualAt z (128 h + e) · sym i h e = 0`), `opens_of` builds the witness: the rows the
-cells concatenate (`daRows`). It opens the root `daRoot`, the tree over the blob roots
-(`blobLeaf`: a row's tree over its cell digests `cellD`, or the padding blob root), and `z`:
+cells concatenate (`daRows`). It opens the root `daRoot`, the root of the tree over the blob roots
+(`daTree`; `blobLeaf`: a row's tree over its cell digests `cellD`, or the padding blob root) hashed
+with the row count (`countCells_bytes`), and `z`:
 LeanDA's commitment (`LeanDa.commitCodewords`, Benedikt Wagner's LeanDA as `lean_da` transcribes
 the crate) is computed level by level (`treeRoot_range`), and `dualAt` is LeanDA's dual codeword
 (`dualAt_eq`).
@@ -79,28 +82,22 @@ theorem merkleRoot_congr (H : List UInt8 → Common.DigestBytes) :
     simp only [LeanDa.upWithHash]
     rw [h (2 * i) (by rw [pow_succ]; omega), h (2 * i + 1) (by rw [pow_succ]; omega)]
 
-theorem sum_range_mul (g : ℕ → E) (m : ℕ) : ∀ n,
-    ∑ b ∈ Finset.range (n * m), g b = ∑ j ∈ Finset.range n, ∑ e ∈ Finset.range m, g (m * j + e)
-  | 0 => by simp
-  | n + 1 => by
-    rw [Nat.succ_mul, Finset.sum_range_add, sum_range_mul g m n, Finset.sum_range_succ]
-    congr 1
-    refine Finset.sum_congr rfl fun e _ => ?_
-    rw [mul_comm m n]
-
 /-! ## The digests -/
 
 section
 variable (r L : ℕ) (syms : ℕ → ℕ → List E)
 
 /-- Cell `(i, h)`'s digest. -/
-def cellD (i h : ℕ) : Digest := keccak256 ((syms i h).flatMap E.toBytes)
+def cellD (i h : ℕ) : Digest256 := keccak256 ((syms i h).flatMap E.toBytes)
 
 /-- Blob `i`'s root among the padded rows: its tree over its cell digests, or the padding blob's. -/
-def blobLeaf (i : ℕ) : Digest := if i < r then mRoot 7 (cellD syms i) else daPadBlobDigest
+def blobLeaf (i : ℕ) : Digest256 := if i < r then mRoot 7 (cellD syms i) else daPadBlobDigest
 
-/-- The root: the tree over the blob roots. -/
-def daRoot : Digest := mRoot L (blobLeaf r syms)
+/-- The tree over the blob roots. -/
+def daTree : Digest256 := mRoot L (blobLeaf r syms)
+
+/-- The root: the tree's, hashed with the row count (`mix_in_count`). -/
+def daRoot : Digest256 := keccak256 (digestBytes (daTree r L syms) ++ (LeanDa.countBytes r).toList)
 
 /-- The rows: each the concatenation of its `128` cells. -/
 def daRows : List (List E) := (List.range r).map fun i => (List.range 128).flatMap (syms i)
@@ -110,7 +107,26 @@ end
 /-! ## The witness -/
 
 theorem keccak_eq (l : List UInt8) :
-    LeanVM.Da.keccak256Bytes l = LeanVM.Protocol.Digest.toBytes (keccak256 l) := rfl
+    LeanVM.Da.keccak256Bytes l = LeanVM.Protocol.Digest256.toBytes (keccak256 l) := rfl
+
+theorem countCells_bytes_all :
+    (List.range (LeanDa.maxRows + 1)).all
+      (fun r => decide (cellsBytes [word r 0, 0] = (LeanDa.countBytes r).toList)) = true := by
+  decide +kernel
+
+/-- **The count's cells are its word**: the cell holding `r` and a zero cell, for `r ≤ maxRows`. -/
+theorem countCells_bytes {r : ℕ} (hr : r ≤ LeanDa.maxRows) :
+    cellsBytes [word r 0, 0] = (LeanDa.countBytes r).toList := by
+  have h := List.all_eq_true.mp countCells_bytes_all r (List.mem_range.mpr (by omega))
+  simpa using h
+
+/-- **The root's digest from the tree's cells and the count's**: the hash of the cells `da_verify`
+hashes last. -/
+theorem daRoot_cells {r L : ℕ} {syms : ℕ → ℕ → List E} (hr : r ≤ LeanDa.maxRows) :
+    keccak256 (cellsBytes [(digestHalves (daTree r L syms)).1, (digestHalves (daTree r L syms)).2,
+      word r 0, 0]) = daRoot r L syms := by
+  rw [daRoot, ← countCells_bytes hr, LeanVM.Guest.B1.Main.digestBytes_eq_cells]
+  simp [cellsBytes]
 
 /-- **The witness opens the claim.** -/
 theorem opens_of {r L : ℕ} {syms : ℕ → ℕ → List E} {z : E} (hr1 : 1 ≤ r)
@@ -130,7 +146,7 @@ theorem opens_of {r L : ℕ} {syms : ℕ → ℕ → List E} {z : E} (hr1 : 1 �
     exact hrow i
   -- a row's blob root
   have hblob : ∀ i < r, LeanDa.listBlobRootWithHash LeanVM.Da.keccak256Bytes
-      ((List.range 128).flatMap (syms i)) = LeanVM.Protocol.Digest.toBytes (mRoot 7 (cellD syms i)) := by
+      ((List.range 128).flatMap (syms i)) = LeanVM.Protocol.Digest256.toBytes (mRoot 7 (cellD syms i)) := by
     intro i hi
     rw [LeanDa.listBlobRootWithHash, show LeanDa.cellsPerRow = 2 ^ 7 from rfl, treeRoot_range,
       toBytes_mRoot]
@@ -140,11 +156,12 @@ theorem opens_of {r L : ℕ} {syms : ℕ → ℕ → List E} {z : E} (hr1 : 1 �
   refine ⟨by rw [hlen]; exact hr1, by rw [hlen]; exact hr, hrows, ?_, ?_⟩
   · -- the commitment
     have hrL : r ≤ 2 ^ L := hL ▸ hr
+    apply LeanDa.toBytes_injective
     rw [LeanVM.Da.commitCells_keccakF1600 _ hrows (by rw [hlen]; exact hr), LeanDa.commitCodewordsWithHash,
       hlen, hL]
     have hlist : (daRows r syms).map (LeanDa.listBlobRootWithHash LeanVM.Da.keccak256Bytes) ++
         List.replicate (2 ^ L - r) (LeanDa.paddingBlobRootWithHash LeanVM.Da.keccak256Bytes) =
-        (List.range (2 ^ L)).map (LeanVM.Protocol.Digest.toBytes ∘ blobLeaf r syms) := by
+        (List.range (2 ^ L)).map (LeanVM.Protocol.Digest256.toBytes ∘ blobLeaf r syms) := by
       refine List.ext_getElem (by simp [hlen]; omega) fun i h1 h2 => ?_
       simp only [List.length_map, List.length_range] at h2
       rw [List.getElem_map, List.getElem_range, Function.comp_apply, blobLeaf]
@@ -153,7 +170,8 @@ theorem opens_of {r L : ℕ} {syms : ℕ → ℕ → List E} {z : E} (hr1 : 1 �
         simp [daRows]
       · rw [List.getElem_append_right (by simp [hlen]; omega), List.getElem_replicate, ite_neg' hi,
           paddingBlobRoot_eq]
-    rw [hlist, treeRoot_range, daRoot, toBytes_mRoot]
+    rw [hlist, treeRoot_range, daRoot, keccak_eq, LeanDa.pairBytes, ← toBytes_mRoot, toList_toBytes]
+    rfl
   · -- orthogonality
     intro row hrow'
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hrow'
@@ -165,7 +183,7 @@ theorem opens_of {r L : ℕ} {syms : ℕ → ℕ → List E} {z : E} (hr1 : 1 �
       rw [dualAt_eq]
     rw [Finset.sum_congr rfl fun b _ => hfun b, Fin.sum_univ_eq_sum_range (fun b => dualAt z b *
       ((List.range 128).flatMap (syms i)).getD b 0) (2 ^ 14),
-      show 2 ^ 14 = 128 * 128 by norm_num, sum_range_mul _ 128 128]
+      show 2 ^ 14 = 128 * 128 by norm_num, Finset.sum_range_mul 128 128]
     refine (Finset.sum_congr rfl fun h hh => Finset.sum_congr rfl fun e he => ?_).trans (hdot i hi')
     have hh' := Finset.mem_range.mp hh
     have he' := Finset.mem_range.mp he

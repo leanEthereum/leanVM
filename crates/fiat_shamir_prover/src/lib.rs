@@ -159,6 +159,11 @@ impl<F: Scalar> FiatShamirState<F> {
     /// re-checks it with one bit decomposition (`grind_check` in `guests/lean_ethereum.py`). A long search runs on
     /// `S`.
     pub fn grind<S: Search>(&mut self, bits: u32) -> Option<u64> {
+        self.grind_from::<S>(bits, 0)
+    }
+
+    /// [`Self::grind`] from the nonce `from` on: the smallest passing nonce at least `from`.
+    pub(crate) fn grind_from<S: Search>(&mut self, bits: u32, from: u64) -> Option<u64> {
         assert!(bits < 64, "the grinding window fits a lane");
         if bits == 0 {
             return None;
@@ -171,21 +176,21 @@ impl<F: Scalar> FiatShamirState<F> {
         // The smallest passing nonce of batch `b`, the nonces `b * BATCH..(b + 1) * BATCH`.
         const BATCH: u64 = 64;
         let batch = |b: u64| {
-            let mut states = [base; BATCH as usize];
-            for (nonce, state) in (b * BATCH..).zip(&mut states) {
-                state[lane] = nonce;
-            }
-            keccak256::keccak_f_many(&mut states);
-            let pass = |(_, state): &(u64, &[u64; STATE_LANES])| state[2] & ((1 << bits) - 1) == 0;
-            (b * BATCH..).zip(&states).find(pass).map(|(nonce, _)| nonce)
+            keccak256::first_nonce(
+                &base,
+                lane,
+                (b * BATCH).max(from)..(b * BATCH).saturating_add(BATCH),
+                2,
+                (1 << bits) - 1,
+            )
         };
         // A short search, a few batches, is not worth a dispatch to the pool.
         let nonce = if bits < 10 {
-            (0..).find_map(batch)
+            (from / BATCH..).find_map(batch)
         } else {
             // Windows of a quarter of the expected search; the first window holding a hit holds the smallest.
             let window = (1u64 << (bits.min(26) - 2)).div_ceil(BATCH);
-            (0..).step_by(window as usize).find_map(|w: u64| {
+            (from / BATCH..).step_by(window as usize).find_map(|w: u64| {
                 S::find_first(window as usize, &|i| batch(w + i as u64).is_some()).and_then(|i| batch(w + i as u64))
             })
         };
@@ -272,11 +277,20 @@ mod tests {
     fn pow_predicate() {
         let mut sp = State::new(Digest(keccak256::hash(b"t")).words(), pi(1));
         sp.observe(f(7));
-        for bits in [2, 8, 13, 17] {
+        for bits in [2, 8, 10, 13, 17] {
             let mut clone = sp.clone();
             let good = clone.grind::<Sequential>(bits).unwrap();
             let expected = (0..=good).find(|&n| pow_bits_ok(&sp, n, bits)).unwrap();
             assert_eq!(good, expected, "smallest nonce at {bits} bits");
+            // From inside a batch, as `grind_sample` resumes: the smallest passing nonce at least `from`.
+            for from in [good + 1, 63] {
+                let next = (from..).find(|&n| pow_bits_ok(&sp, n, bits)).unwrap();
+                assert_eq!(
+                    sp.clone().grind_from::<Sequential>(bits, from),
+                    Some(next),
+                    "from {from} at {bits} bits"
+                );
+            }
             // The grind's own permutation draws the next challenge, and the one after is fresh.
             let mut expected_state = sp.clone();
             expected_state.absorb(E::new(good, 0), DS_POW_NONCE);

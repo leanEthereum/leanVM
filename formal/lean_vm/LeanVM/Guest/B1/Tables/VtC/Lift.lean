@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.Tables.VtC.Lift
 
-  `verify_tables`, placed: from its honest valuation on every memory holding its layout, the
-  uniform placed form (`CompleteAtD`).
+  `verify_tables` as a flat function (`FlatFn`).
 -/
 
 module
@@ -11,13 +10,13 @@ public import LeanVM.Guest.B1.Tables.FlatLift
 public import LeanVM.Guest.B1.Tables.VtC.RcReads
 public import LeanVM.Guest.B1.Tables.VtC.Kids
 public import LeanVM.Guest.B1.Tables.VtC.Hon
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_tables`, placed
 
 `vtFlat`: `verify_tables`' kernel facts as a flat function (`FlatFn`): its evaluation list
-`vtEvL`, its range checks' reads `vtAux`, its callees `vtKidS`. `vt_completeAt`: `flat_completeAt`
-for it.
+`vtEvL`, its range checks' reads `vtAux`, its callees `vtKidS`.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -34,7 +33,7 @@ theorem vt_flat : vtPre.all Stmt.flat = true := by decide +kernel
 
 theorem vt_addrs : vtPre.filterMap Main.Stmt.addrS = [] := by decide +kernel
 
-theorem vt_not_loop : coreProgram.loop "verify_tables" = false := by decide +kernel
+theorem vt_not_loop : coreProgram.loop fn_idx% «verify_tables» = false := by decide +kernel
 
 theorem vt_callOk : vtPre.all (callOk vtKidS) = true := by decide +kernel
 
@@ -75,9 +74,9 @@ theorem vtEvL_load_mem {d p : V} {off : ℕ} (h : Stmt.atom (.load d p off) ∈ 
 
 /-- **`verify_tables` as a flat function.** -/
 noncomputable def vtFlat : FlatFn where
-  name := "verify_tables"
+  name := fn_idx% «verify_tables»
   fn := vtFound.choose
-  k := 20
+  k := 21
   pre := vtPre
   rets := vtRets
   evL := vtEvL
@@ -98,33 +97,9 @@ noncomputable def vtFlat : FlatFn where
   hpure := vt_kids_pure
 
 /-- The layout of the caller's words and `verify_tables`' buffers at `fp`. -/
-abbrev vtL (Lin : Layout) (sizes : List ℕ) (own : ℕ → List (List E)) (fs : String → ℕ) (fp : ℕ) :
+abbrev vtL (Lin : Layout) (sizes : List ℕ) (own : ℕ → List (List E)) (fs : FnId → ℕ) (fp : ℕ) :
     Layout :=
-  flatL "verify_tables" Lin sizes own fs fp
-
-variable {fs : String → ℕ} {cert : String → V → ℕ}
-
-/-- **`verify_tables` is complete, placed**, from its honest valuation on every memory holding its
-layout and its calls by relations loading from that layout. -/
-theorem vt_completeAt {κ : ℕ} (Lin : Layout) (args rets : List E) (hl : args.length = 20)
-    (sizes : List ℕ) (own : ℕ → List (List E))
-    (hown : ∀ fp, List.Forall₂ (fun c s => c.length ≤ s) (own fp) sizes)
-    (w : ℕ → ℕ → E) (bufs : ℕ → List (E × ℕ))
-    (hbufs : ∀ fp, ∀ q ∈ bufs fp, ∃ b, q.1 = ofK (addressOfIndex b) ∧
-      ∀ i < q.2, RegionL (vtL Lin sizes own fs fp) (b + i))
-    (hrun : ∀ fp rd, LowDef κ rd → MemL rd (vtL Lin sizes own fs fp) →
-      (∀ s ∈ vtPre, VSH (coreProgram.RelIn rd (RegionL (vtL Lin sizes own fs fp))) rd
-        (vtσ rd (w fp) args) s) ∧
-      LoadsInBuf (vtσ rd (w fp) args) (bufs fp) vtPre ∧
-      (vtPre.filterMap Main.Stmt.allocSz).map
-        (fun x => x.2.elim id fun s => logG (vtσ rd (w fp) args s)) = sizes ∧
-      ((vtPre.filterMap Main.Stmt.allocSz).map Prod.fst).map (vtσ rd (w fp) args) =
-        (bases (fp + fs "verify_tables") sizes).map (fun b => ofK (addressOfIndex b)) ∧
-      vtRets.map (vtσ rd (w fp) args) = rets) :
-    CompleteAtD fs cert κ "verify_tables" Lin args (Returns rets) :=
-  flat_completeAt vtFlat Lin args rets hl sizes own hown w bufs hbufs fun fp rd hlow hL ↦
-    let h := hrun fp rd hlow hL
-    ⟨h.1, fun d p off hm ↦ h.2.1 d p off (vtEvL_load_mem hm), h.2.2⟩
+  flatL fn_idx% «verify_tables» Lin sizes own fs fp
 
 end
 end LeanVM.Guest.B1.Tables

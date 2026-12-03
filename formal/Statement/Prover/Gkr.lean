@@ -6,10 +6,9 @@ public import Statement.Prover.Mle
 /-!
 # The batched GKR over three product trees, executable
 
-The prover of `verifyGkrGrandProducts` (`crates/verifier/src/bus.rs`; the Rust's
-`prove_products`, `crates/lean_vm_core/src/gkr.rs`) over three trees of `2^D` leaves, the first two
-of the same product, every layer built once (`treeLayers`). In a step of `h` levels the three child
-layers are folded in place, one coordinate per round (`foldStride`), and each round's polynomial is
+The prover of `verifyGkrGrandProducts` over three trees of `2^D` leaves, the first two of the
+same product, every layer built once (`treeLayers`). In a step of `h` levels the three child layers
+are folded in place, one coordinate per round (`foldStride`), and each round's polynomial is
 computed row by row from the folded layers (`gkrRound`); after the rounds the folded layers are the
 children sent. The walk is the verifier's: one level first when the depth is odd, two at a time
 after, each step with its grinds.

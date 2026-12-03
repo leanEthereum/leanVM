@@ -11,16 +11,21 @@ public import LeanVM.Guest.B1.Place.OsProtoSpec
 public import LeanVM.Guest.B1.Place.OsKids
 public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.B1.Whir.Flatness
+import LeanVM.Guest.StmtsAppend
+meta import LeanVM.KernelRfl
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `open_stacked`'s frames
 
 A level (`Whir.osLevel`) is its rounds, its message and its query grind (`lvPre`, no dispatch),
-its positions (one dispatch into `level_positions`, `posFrame`) and the rest (`lvPost`, one
-dispatch into `level_queries`, `qFrame`). `osLvKOf σ c`: the levels' frames as `OsLvK`s;
-`osLvKOf_get`: level `l`'s, at the state `osLvSt c l`. After the levels, the closing rounds' (no
-dispatch), then the finish's: `fold_final_msg` and the dispatches into `level_residual`
-(`resFrames`). `osBodyA_calls`: the body's frames in that order.
+its positions (one dispatch into `level_positions`, `posCall`) and the rest (`lvPost`: on a
+non-final level `is_zero` of `λ`, `lvIzF`, then one dispatch into `level_queries`, `osQCallOf`).
+`osLvKOf σ c`: the levels' frames as `OsLvK`s; `osLvKOf_get`: level `l`'s, at the state
+`osLvSt c l`. After the levels, the closing rounds' (no dispatch), then the finish's:
+`fold_final_msg`, the basis rows' `is_zero`, and per non-final level the dispatch into
+`level_residual`, `is_zero` and the call of `level_residual_slow` (`resFrames`).
+`osBodyA_calls`: the body's frames in that order.
 
 `kid_mem_callees`, `kids_bound_le`: each frame of a flat block names a callee of its call
 statement (`Stmt.calleesS`), within the statements' `osCallB`; `osKids_names`, `osKids_bound` for
@@ -111,10 +116,16 @@ theorem osPad_atoms (pad : Option ℕ) (k : ℕ) : Atoms (osPad pad k).1 := by
 
 theorem osHeap_atoms (e k : ℕ) : Atoms (osHeap e k) := rfl
 
-theorem osLam_atoms (s : OsSt) : Atoms (osLam s).1 := by
-  unfold osLam
-  simp only [Atoms, List.all_append, osPad_atoms _ _]
-  simp [atomS, osKeccak]
+/-- `osLam`'s frame: `is_zero` of `λ`. -/
+def lamIz (s : OsSt) : Option V × FnId × List V × List V :=
+  (none, fn_idx% «is_zero», [.n (osLam s).2.lam], [.n ((osLam s).2.lam + 14)])
+
+theorem osLam_callSF (σ : Val) (s : OsSt) : (osLam s).1.filterMap (Stmt.callSF σ) = [lamIz s] := by
+  have hc : Atoms (s.fs.zipIdx.map fun (f, i) ↦ osCp (s.k + i) f) := by simp [Atoms, atomS]
+  unfold osLam lamIz
+  dsimp only
+  rw [List.filterMap_append, List.filterMap_append, callSF_atoms σ _ hc, callSF_atoms σ _ (osPad_atoms _ _)]
+  rfl
 
 theorem osHsCoefs_atoms (src dst : ℕ) (sc : ℕ → ℕ) (si di : ℕ) :
     ∀ n i k, Atoms (osHsCoefs src dst sc si di n i k).1
@@ -131,11 +142,35 @@ theorem osHsFinal_atoms (c : OsCfg) (lv : OsLv) (s : OsSt) : Atoms (osHsFinal c 
 
 theorem osGlue_atoms (lvl : ℕ) (s : OsSt) : Atoms (osGlue lvl s).1 := rfl
 
-theorem osRounds_plain (P : List (ℕ × ℕ × ℕ)) : ∀ i n s, Plain (osRounds P i n s).1
-  | _, 0, _ => rfl
-  | i, n + 1, _ => plain_append
-    (plain_append (plain_of_atoms (atoms_append (atoms_append (osCurS_atoms _) (osMatS_atoms _ _ _ _))
-      (osMatS_atoms _ _ _ _))) rfl) (osRounds_plain P (i + 1) n _)
+theorem atoms_of_isAtom : ∀ l : List Stmt, l.all Stmt.isAtom = true → Atoms l
+  | [], _ => rfl
+  | s :: l, h => by
+    simp only [List.all_cons, Bool.and_eq_true] at h
+    match s, h.1 with
+    | .atom _, _ => exact atoms_cons rfl (atoms_of_isAtom l h.2)
+
+theorem gcInlineT_atoms (b o : ℕ) (w tabs : V) : Atoms (gcInlineT b o w tabs) :=
+  atoms_of_isAtom _ (renameList_isAtom _ _ (gcPre_isAtom b))
+
+theorem osRoundCore_atoms (b p cb co claim i : ℕ) (cap : List ℕ) :
+    Atoms (osRoundCore b p cb co claim i cap) := by
+  unfold osRoundCore
+  refine atoms_append (atoms_append (atoms_append ?_ rfl) (gcInlineT_atoms _ _ _ _)) rfl
+  simp [Atoms, atomS, List.range_succ]
+
+theorem osRound_atoms (cp last : Bool) (i : ℕ) (s : OsSt) : Atoms (osRound cp last i s).1 := by
+  unfold osRound
+  dsimp only
+  refine atoms_append (atoms_append ?_ (osRoundCore_atoms _ _ _ _ _ _ _)) ?_ <;>
+    split_ifs <;> simp [Atoms, atomS]
+
+theorem osRounds_plain : ∀ cp i n s, Plain (osRounds cp i n s).1
+  | _, _, 0, _ => rfl
+  | _, i, n + 1, _ => plain_append (plain_of_atoms (osRound_atoms _ _ _ _)) (osRounds_plain false (i + 1) n _)
+
+theorem osRates_plain (c : OsCfg) (lvl : ℕ) (s : OsSt) : Plain (osRates c lvl s).1 := rfl
+
+theorem osQGrind_plain (s : OsSt) : Plain (osQGrind s).1 := plain_of_atoms (gcInlineT_atoms _ _ _ _)
 
 theorem osFinalMsg_plain (c : OsCfg) (lv : OsLv) (s : OsSt) : Plain (osFinalMsg c lv s).1 :=
   plain_append (plain_of_atoms (osCurS_atoms _)) rfl
@@ -145,9 +180,10 @@ theorem osCommit_plain (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : Plain (o
   have h2 : ∀ P b o (t : OsSt), Plain (osMatS P b o t).1 := fun P b o t ↦
     plain_of_atoms (osMatS_atoms P b o t)
   have h3 : ∀ pad k, Plain (osPad pad k).1 := fun pad k ↦ plain_of_atoms (osPad_atoms pad k)
+  have h4 : ∀ b o w t, Plain (gcInlineT b o w t) := fun b o w t ↦ plain_of_atoms (gcInlineT_atoms b o w t)
   unfold osCommit
   simp only [Plain, List.all_append, List.all_cons, List.all_nil, List.all_map, plainS,
-    plain_of_atoms (osHeap_atoms _ _), h1, h2, h3, Bool.and_true, Bool.true_and]
+    plain_of_atoms (osHeap_atoms _ _), h1, h2, h3, h4, Bool.and_true, Bool.true_and]
   simp [plainS, osKeccak]
 
 theorem osTailRounds_plain (tch : ℕ) : ∀ j n s, Plain (osTailRounds tch j n s).1
@@ -168,18 +204,37 @@ theorem osPtBlks_atoms (c : OsCfg) (pt pt1 tch : ℕ) : ∀ i n k, Atoms (osPtBl
     refine atoms_append ?_ (osPtBlks_atoms c pt pt1 tch (i + 1) n _)
     unfold osPtBlk; split <;> rfl
 
-theorem osBasisRow_atoms (bd : ℕ) : ∀ cs sc after k, Atoms (osBasisRow bd cs sc after k).1
-  | [], _, _, _ => rfl
-  | (slot, src, inv) :: rest, sc, after, k => by
-    refine atoms_append ?_ (osBasisRow_atoms bd rest _ _ _)
+theorem osBasisRow_atoms (bd : ℕ) : ∀ cs sc z nz k, Atoms (osBasisRow bd cs sc z nz k).1
+  | [], _, _, _, _ => rfl
+  | (slot, src, inv) :: rest, sc, z, nz, k => by
+    refine atoms_append ?_ (osBasisRow_atoms bd rest _ _ _ _)
     unfold osBasisBlk
     dsimp only
-    split_ifs <;> split <;> simp [Atoms, atomS]
+    split_ifs <;> simp [Atoms, atomS]
 
-theorem osBases_atoms (c : OsCfg) (tch bd ls la : ℕ) : ∀ lvl lvs k, Atoms (osBases c tch bd ls la lvl lvs k).1
-  | _, [], _ => rfl
-  | lvl, _ :: rest, _ => atoms_cons rfl (atoms_append (atoms_append (osBasisRow_atoms _ _ _ _ _) rfl)
-      (osBases_atoms c tch bd ls la (lvl + 1) rest _))
+theorem osAfterRow_atoms : ∀ cs prev k, Atoms (osAfterRow cs prev k).1
+  | [], _, _ => rfl
+  | _ :: rest, none, _ => atoms_cons rfl (osAfterRow_atoms rest _ _)
+  | _ :: rest, some _, _ => atoms_cons rfl (atoms_cons rfl (osAfterRow_atoms rest _ _))
+
+/-- The basis rows' frames are `is_zero`'s. -/
+theorem osBases_callSF (σ : Val) (c : OsCfg) (tch bd ls la : ℕ) : ∀ lvl lvs k,
+    ∀ x ∈ (osBases c tch bd ls la lvl lvs k).1.filterMap (Stmt.callSF σ), x.2.1 = fn_idx% «is_zero»
+  | _, [], _ => by simp [osBases]
+  | lvl, lv :: rest, k => fun x hx ↦ by
+    have e : (osBases c tch bd ls la lvl (lv :: rest) k).1 = (osBasisLv c tch bd ls la lvl lv k).1 ++
+        (osBases c tch bd ls la (lvl + 1) rest (osBasisLv c tch bd ls la lvl lv k).2).1 := rfl
+    rw [e, List.filterMap_append, List.mem_append] at hx
+    rcases hx with hx | hx
+    · unfold osBasisLv at hx
+      dsimp only at hx
+      simp only [List.filterMap_cons, List.filterMap_append, Stmt.callSF, Main.Stmt.callS,
+        callSF_atoms σ _ (osAfterRow_atoms _ _ _), callSF_atoms σ _ (osBasisRow_atoms _ _ _ _ _ _),
+        List.filterMap_nil, List.nil_append, List.append_nil, List.cons_append, List.mem_cons,
+        List.not_mem_nil, or_false] at hx
+      subst hx
+      rfl
+    · exact osBases_callSF σ c tch bd ls la (lvl + 1) rest _ x hx
 
 theorem osOodFacs_atoms (sc : ℕ) : ∀ cs k, Atoms (osOodFacs sc cs k).1
   | [], _ => rfl
@@ -196,54 +251,51 @@ theorem osOodWeights_atoms (c : OsCfg) (tch : ℕ) :
 /-! ## A level's frames -/
 
 /-- The name a dispatch on the rate's selector over `f` enters at level `lvl`. -/
-noncomputable def selName (σ : Val) (c : OsCfg) (lvl : ℕ) (f : OsLv → String) : String :=
-  ((c.lvAt lvl).map f).getD (logG (σ (.n osRate))) ""
+noncomputable def selName (σ : Val) (c : OsCfg) (lvl : ℕ) (f : OsLv → FnId) : FnId :=
+  ((c.lvAt lvl).map f).getD (logG (σ (.n osRate))) 0
 
 /-- A level's state at its positions. -/
 def lvPosSt (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : OsSt :=
-  let f := osRounds c.plan lv.foldsOff lv.folds s
-  (if lvl = c.yrLevel then osFinalMsg c lv f.2 else osCommit c lvl lv f.2).2
+  let rt := osRates c lvl s
+  let f := osRounds true lv.foldsOff lv.folds rt.2
+  (osQGrind (if lvl = c.yrLevel then osFinalMsg c lv f.2 else osCommit c lvl lv f.2).2).2
 
-/-- A level before its positions: its rounds, its message, its query grind. -/
+/-- A level before its positions: its `level_rate` values, its rounds, its message, its query grind. -/
 def lvPre (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt :=
-  let f := osRounds c.plan lv.foldsOff lv.folds s
+  let rt := osRates c lvl s
+  let f := osRounds true lv.foldsOff lv.folds rt.2
   let m := if lvl = c.yrLevel then osFinalMsg c lv f.2 else osCommit c lvl lv f.2
-  f.1 ++ m.1 ++ [.call ("grind_check__L" ++ natStr queryGrind) [.n m.2.pow0, .n osTabs] []]
+  rt.1 ⧺ f.1 ⧺ m.1 ⧺ (osQGrind m.2).1
 
 /-- A level after its positions. -/
 def lvPost (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt :=
-  let sq := osPositions c lvl lv (lvPosSt c lvl lv s)
+  let sq := osPositions c lvl (lvPosSt c lvl lv s)
   let la := if lvl = c.yrLevel then (([] : List Stmt), sq.2) else osLam sq.2
   let h := if lvl = c.yrLevel then osHsFinal c lv la.2 else osHsMid lvl lv la.2
   let q := osQueries c lvl lv h.2
   let g := if lvl = c.yrLevel then (([] : List Stmt), q.2) else osGlue lvl q.2
-  la.1 ++ h.1 ++ q.1 ++ g.1
+  la.1 ⧺ h.1 ⧺ q.1 ⧺ g.1
 
 theorem osLevel_split (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
     (osLevel c lvl lv s).1 =
-      lvPre c lvl lv s ++ ((osPositions c lvl lv (lvPosSt c lvl lv s)).1 ++ lvPost c lvl lv s) := by
+      lvPre c lvl lv s ++ ((osPositions c lvl (lvPosSt c lvl lv s)).1 ++ lvPost c lvl lv s) := by
   simp only [osLevel, lvPre, lvPost, lvPosSt, List.append_assoc]
 
 theorem lvPre_plain (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : Plain (lvPre c lvl lv s) := by
-  refine plain_append (plain_append (osRounds_plain _ _ _ _) ?_) rfl
+  refine plain_append (plain_append (plain_append (osRates_plain _ _ _) (osRounds_plain _ _ _ _)) ?_)
+    (osQGrind_plain _)
   split_ifs
   · exact osFinalMsg_plain _ _ _
   · exact osCommit_plain _ _ _ _
 
-/-- The arguments and returns of the positions' dispatch at the state `s`. -/
-def posCall (c : OsCfg) (lv : OsLv) (s : OsSt) : List V × List V :=
-  let qp := osMatS c.plan osQpos lv.posOff s
-  let wp := osMatS c.plan osQbp lv.posOff qp.2.2
-  ((s.word0 :: s.fs ++ [qp.2.1, wp.2.1, osTabs]).map V.n, osRun wp.2.2.k 5)
+/-- The arguments and returns of the positions' dispatch at the state `s`: the first word, the
+sponge, the positions and windows, the tables and the level's `g^squeezes`. -/
+def posCall (s : OsSt) : List V × List V :=
+  ((s.word0 :: s.fs ++ [s.lp, s.lw, osTabs, (s.rts.getLast?.getD []).getD 1 0]).map V.n, osRun s.k 5)
 
-theorem osPositions_callSF (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
-    (osPositions c lvl lv s).1.filterMap (Stmt.callSF σ) =
-      [(none, selName σ c lvl osPositionsName, (posCall c lv s).1, (posCall c lv s).2)] := by
-  unfold osPositions
-  dsimp only
-  rw [List.filterMap_append, List.filterMap_append, callSF_atoms σ _ (osMatS_atoms _ _ _ _),
-    callSF_atoms σ _ (osMatS_atoms _ _ _ _)]
-  rfl
+theorem osPositions_callSF (σ : Val) (c : OsCfg) (lvl : ℕ) (s : OsSt) :
+    (osPositions c lvl s).1.filterMap (Stmt.callSF σ) =
+      [(none, selName σ c lvl osPositionsName, (posCall s).1, (posCall s).2)] := rfl
 
 theorem osQueries_callSF (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
     (osQueries c lvl lv s).1.filterMap (Stmt.callSF σ) =
@@ -257,18 +309,33 @@ theorem osQueries_callSF (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsS
     simp only [List.filterMap_append, hm, List.filterMap_cons, List.filterMap_nil, Stmt.callSF,
       Main.Stmt.callS, List.nil_append, List.append_nil] <;> rfl
 
+/-- A non-final level's `is_zero` of `λ`, after its positions. -/
+def lvIzF (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List (Option V × FnId × List V × List V) :=
+  if lvl = c.yrLevel then [] else [lamIz (osPositions c lvl (lvPosSt c lvl lv s)).2]
+
+theorem lvIzF_f {c : OsCfg} {lvl : ℕ} {lv : OsLv} {s : OsSt} {x : Option V × FnId × List V × List V}
+    (h : x ∈ lvIzF c lvl lv s) : x.2.1 = fn_idx% «is_zero» := by
+  unfold lvIzF at h
+  split_ifs at h
+  · simp at h
+  · rw [List.mem_singleton] at h
+    subst h
+    rfl
+
 theorem lvPost_callSF (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
-    (lvPost c lvl lv s).filterMap (Stmt.callSF σ) =
+    (lvPost c lvl lv s).filterMap (Stmt.callSF σ) = lvIzF c lvl lv s ++
       [(none, selName σ c lvl (osQueriesName c lvl), (osQCallOf c lvl lv (osPreQ c lvl lv s)).1,
         (osQCallOf c lvl lv (osPreQ c lvl lv s)).2)] := by
   unfold lvPost
   dsimp only
   rw [List.filterMap_append, List.filterMap_append, List.filterMap_append]
-  have ha : ((if lvl = c.yrLevel then (([] : List Stmt), (osPositions c lvl lv (lvPosSt c lvl lv s)).2)
-      else osLam (osPositions c lvl lv (lvPosSt c lvl lv s)).2).1).filterMap (Stmt.callSF σ) = [] := by
+  have ha : ((if lvl = c.yrLevel then (([] : List Stmt), (osPositions c lvl (lvPosSt c lvl lv s)).2)
+      else osLam (osPositions c lvl (lvPosSt c lvl lv s)).2).1).filterMap (Stmt.callSF σ) =
+      lvIzF c lvl lv s := by
+    unfold lvIzF
     split_ifs
     · rfl
-    · exact callSF_atoms σ _ (osLam_atoms _)
+    · exact osLam_callSF σ _
   have hg : ∀ t : OsSt, ((if lvl = c.yrLevel then (([] : List Stmt), t) else osGlue lvl t).1).filterMap
       (Stmt.callSF σ) = [] := fun t ↦ by
     split_ifs
@@ -280,14 +347,15 @@ theorem lvPost_callSF (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) 
     · exact callSF_atoms σ _ (osHsFinal_atoms _ _ _)
     · exact callSF_atoms σ _ (osHsMid_atoms _ _ _)
   rw [ha, hg, hh, osQueries_callSF]
+  simp only [List.append_nil]
   rfl
 
 /-- A level's frames at the state `s`. -/
 noncomputable def lvK (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : OsLvK :=
   ⟨((lvPre c lvl lv s).filterMap Main.Stmt.callS).map (Main.mkCall σ),
-    Main.mkCall σ (none, selName σ c lvl osPositionsName, (posCall c lv (lvPosSt c lvl lv s)).1,
-      (posCall c lv (lvPosSt c lvl lv s)).2),
-    [Main.mkCall σ (none, selName σ c lvl (osQueriesName c lvl),
+    Main.mkCall σ (none, selName σ c lvl osPositionsName, (posCall (lvPosSt c lvl lv s)).1,
+      (posCall (lvPosSt c lvl lv s)).2),
+    (lvIzF c lvl lv s).map (Main.mkCall σ) ++ [Main.mkCall σ (none, selName σ c lvl (osQueriesName c lvl),
       (osQCallOf c lvl lv (osPreQ c lvl lv s)).1, (osQCallOf c lvl lv (osPreQ c lvl lv s)).2)]⟩
 
 theorem osLevel_callSF (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
@@ -331,24 +399,40 @@ theorem osLvKOf_get (σ : Val) (c : OsCfg) : ∀ (lvl : ℕ) (lvs : List OsLv) (
 
 /-! ## The closing rounds and the finish -/
 
-/-- The dispatches into `level_residual` from level `lvl`: each `level_residual`'s name at its
-level, its arguments and returns (`osResCallsL`). -/
-noncomputable def resFrames (σ : Val) (c : OsCfg) (ich bd ls la lvl : ℕ) (lvs : List OsLv)
-    (mats : List OsMat) (k : ℕ) : List (Option V × String × List V × List V) :=
-  ((osResCallsL c ich bd ls la lvl lvs mats k).zipIdx lvl).map fun x ↦
-    (none, selName σ c x.2 osResidualName, x.1.1, x.1.2)
+/-- Non-final level `lvl`'s residual frames: the call into `level_residual`, `is_zero` of its
+product, the call of `level_residual_slow`. -/
+def resFrames1 (c : OsCfg) (rts : List (List ℕ)) (tch bd lvl : ℕ) (lv : OsLv)
+    (mats : List OsMat) (k : ℕ) : List (Option V × FnId × List V × List V) :=
+  let rt := rts.getD lvl []
+  let bp := osMatP c.plan mats bd (lvl * ligColsCap) (k + 1)
+  let m2 := osMatsAfter c.plan mats bd (lvl * ligColsCap) (k + 1)
+  let hp := osMatP c.plan m2 osHs (lvl * hsStride) bp.2.2
+  let j := hp.2.2
+  [(none, osResidualName lv, [.n k, .n bp.2.1, .n hp.2.1, .n j, .n (rt.getD 2 0), .n (rt.getD 3 0)],
+      osRun (j + 1) 2),
+    (none, fn_idx% «is_zero», [.n (j + 3)], [.n (j + 4)]),
+    (none, osSlowName c lv, (osSlowCall1 c rts tch bd lvl lv mats k).1, (osSlowCall1 c rts tch bd lvl lv mats k).2)]
 
-theorem osResiduals_callSF (σ : Val) (c : OsCfg) (ich bd ls la : ℕ) :
+/-- The residual frames from level `lvl`. -/
+def resFrames (c : OsCfg) (rts : List (List ℕ)) (tch ich bd ls la : ℕ) :
+    ℕ → List OsLv → List OsMat → ℕ → List (Option V × FnId × List V × List V)
+  | _, [], _, _ => []
+  | lvl, lv :: rest, mats, k =>
+    resFrames1 c rts tch bd lvl lv mats k ++ resFrames c rts tch ich bd ls la (lvl + 1) rest
+      (osResidual c rts tch ich bd ls la lvl lv mats k).2.1 (osResidual c rts tch ich bd ls la lvl lv mats k).2.2
+
+theorem osResiduals_callSF (σ : Val) (c : OsCfg) (rts : List (List ℕ)) (tch ich bd ls la : ℕ) :
     ∀ (lvl : ℕ) (lvs : List OsLv) (mats : List OsMat) (k : ℕ),
-    (osResiduals c ich bd ls la lvl lvs mats k).1.filterMap (Stmt.callSF σ) =
-      resFrames σ c ich bd ls la lvl lvs mats k
+    (osResiduals c rts tch ich bd ls la lvl lvs mats k).1.filterMap (Stmt.callSF σ) =
+      resFrames c rts tch ich bd ls la lvl lvs mats k
   | _, [], _, _ => rfl
   | lvl, lv :: rest, mats, k => by
-    have e : (osResiduals c ich bd ls la lvl (lv :: rest) mats k).1 =
-        (osResidual c ich bd ls la lvl lv mats k).1 ++ (osResiduals c ich bd ls la (lvl + 1) rest
-          (osResidual c ich bd ls la lvl lv mats k).2.1 (osResidual c ich bd ls la lvl lv mats k).2.2).1 :=
+    have e : (osResiduals c rts tch ich bd ls la lvl (lv :: rest) mats k).1 =
+        (osResidual c rts tch ich bd ls la lvl lv mats k).1 ++ (osResiduals c rts tch ich bd ls la (lvl + 1) rest
+          (osResidual c rts tch ich bd ls la lvl lv mats k).2.1
+          (osResidual c rts tch ich bd ls la lvl lv mats k).2.2).1 :=
       rfl
-    rw [e, List.filterMap_append, osResiduals_callSF σ c ich bd ls la (lvl + 1) rest]
+    rw [e, List.filterMap_append, osResiduals_callSF σ c rts tch ich bd ls la (lvl + 1) rest]
     have hm : ∀ P ms b o k, (osMatP P ms b o k).1.filterMap (Stmt.callSF σ) = [] :=
       fun P ms b o k ↦ callSF_atoms σ _ (osMatP_atoms P ms b o k)
     unfold osResidual
@@ -357,34 +441,38 @@ theorem osResiduals_callSF (σ : Val) (c : OsCfg) (ich bd ls la : ℕ) :
       Main.Stmt.callS, List.nil_append, List.cons_append]
     rfl
 
-/-- The finish's frames: `fold_final_msg`, then the dispatches into `level_residual`. -/
+/-- The finish's frames: `fold_final_msg`, the basis rows' (`is_zero`'s), then the residual frames. -/
 theorem osFinishA_callSF (σ : Val) (c : OsCfg) (st : OsSt) (tch : ℕ) :
     (osFinishA c st tch).1.filterMap (Stmt.callSF σ) =
-      (none, "fold_final_msg__L" ++ natStr c.yrLog, [.n osFmsg, .n tch], [.n st.k]) ::
+      (none, foldFinalMsgName c.yrLog, [.n osFmsg, .n tch], [.n st.k]) ::
         (let pt := st.k + 1
          let pts := osPtBlks c pt (pt + 1) tch 0 pointCap (pt + 2)
          let bs := osBases c tch (pts.2 + 1) (pts.2 + 3) (pts.2 + 5) 0 (c.levels.take c.yrLevel)
            (pts.2 + 6)
-         resFrames σ c (bs.2 + 1) (pts.2 + 1) (pts.2 + 3) (pts.2 + 5) 0 (c.levels.take c.yrLevel)
-           st.mats (bs.2 + 3)) := by
+         bs.1.filterMap (Stmt.callSF σ) ++
+           resFrames c st.rts tch (bs.2 + 1) (pts.2 + 1) (pts.2 + 3) (pts.2 + 5) 0 (c.levels.take c.yrLevel)
+             st.mats (bs.2 + 3)) := by
   unfold osFinishA
   dsimp only
   simp only [List.filterMap_append, List.filterMap_cons, List.filterMap_nil, Stmt.callSF,
     Main.Stmt.callS, callSF_atoms σ _ (osPtBlks_atoms _ _ _ _ _ _ _),
-    callSF_atoms σ _ (osHeap_atoms _ _), callSF_atoms σ _ (osBases_atoms _ _ _ _ _ _ _ _),
-    callSF_atoms σ _ (osOodWeights_atoms _ _ _ _ _ _ _), osResiduals_callSF, List.nil_append,
-    List.append_nil, List.cons_append]
+    callSF_atoms σ _ (osHeap_atoms _ _),
+    callSF_atoms σ _ (osOodWeights_atoms _ _ _ _ _ _ _), List.nil_append,
+    List.append_nil, List.cons_append, List.append_assoc]
+  rw [osResiduals_callSF]
 
 /-! ## The body's frames -/
 
 theorem osHead_callSF (σ : Val) (c : OsCfg) : (osHead c).1.filterMap (Stmt.callSF σ) = [] :=
-  callSF_atoms σ _ rfl
+  -- the head's statements are atoms whatever `c`: the kernel checks it, the elaborator's `rfl`
+  -- unfolds the template far more slowly
+  callSF_atoms σ _ (show (osHead c).1.all atomS = true by kernel_rfl)
 
 /-- The closing rounds' statements. -/
 def osTlA (c : OsCfg) : List Stmt := (osTail c (osLevels c 0 c.levels (osHead c).2).2).1
 
 /-- The finish's frames. -/
-noncomputable def finFrames (σ : Val) (c : OsCfg) : List (Option V × String × List V × List V) :=
+noncomputable def finFrames (σ : Val) (c : OsCfg) : List (Option V × FnId × List V × List V) :=
   let tl := osTail c (osLevels c 0 c.levels (osHead c).2).2
   (osFinishA c tl.2.1 tl.2.2).1.filterMap (Stmt.callSF σ)
 
@@ -403,8 +491,8 @@ theorem osBodyA_calls (σ : Val) (c : OsCfg) :
 
 /-! ## The frames against the call statements -/
 
-theorem dispatch_name_mem {σ : Val} {x : V} {fs : List String} {a r : List V}
-    (h : DispOk σ (.dispatch x fs a r)) : fs.getD (logG (σ x)) "" ∈ fs := by
+theorem dispatch_name_mem {σ : Val} {x : V} {fs : List FnId} {a r : List V}
+    (h : DispOk σ (.dispatch x fs a r)) : fs.getD (logG (σ x)) 0 ∈ fs := by
   obtain ⟨j, hj, hj64, hx⟩ := h
   rw [hx, logG_spec hj64, List.getD_eq_getElem _ _ hj]
   exact List.getElem_mem hj
@@ -449,7 +537,7 @@ theorem kid_mem_callees {σ : Val} : ∀ {pre : List Stmt}, (∀ s ∈ pre, Disp
       · simpa [B1.Stmt.calleesS] using Or.inr (ih hc)
 
 /-- **A flat block's frames' bound** is at most its call statements' costliest callees'. -/
-theorem kids_bound_le {σ : Val} (fs Bk : String → ℕ) : ∀ {pre : List Stmt}, (∀ s ∈ pre, DispOk σ s) →
+theorem kids_bound_le {σ : Val} (fs Bk : FnId → ℕ) : ∀ {pre : List Stmt}, (∀ s ∈ pre, DispOk σ s) →
     (((pre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ)).map fun c ↦ max (fs c.f) (Bk c.f)).sum ≤
       ((pre.filterMap B1.Stmt.calleesS).map (osCallB fs Bk)).sum
   | [], _ => by simp
@@ -491,7 +579,7 @@ theorem osKids_names {σ : Val} {c : OsCfg} (hdo : ∀ s ∈ osBodyA c, DispOk �
     exact kid_mem_callees hdo c' hc'
 
 /-- **`open_stacked`'s frames within its calls' bound.** -/
-theorem osKids_bound {σ : Val} {c : OsCfg} (fs Bk : String → ℕ) (hdo : ∀ s ∈ osBodyA c, DispOk σ s) :
+theorem osKids_bound {σ : Val} {c : OsCfg} (fs Bk : FnId → ℕ) (hdo : ∀ s ∈ osBodyA c, DispOk σ s) :
     ((((osBodyA c).filterMap (Stmt.callSF σ)).map (Main.mkCall σ)).map
       fun c' ↦ max (fs c'.f) (Bk c'.f)).sum ≤ osKidsB fs Bk c := by
   unfold osKidsB osCallees

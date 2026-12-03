@@ -29,7 +29,7 @@ blocks, no forms, no bytecode copy), and is `buildLayout` followed by `layoutLit
 (`afterRootLite_eq`).
 
 The run's algebra: `runPure_bind` (a sequence runs as its first program, then the continuation),
-`runPure_require_bind`, `runPure_liftOption_bind`, `runPure_readScalars_bind`, `runPure_pure`.
+`runPure_readScalars_bind`.
 -/
 
 namespace LeanVM.Extraction.Fast
@@ -94,23 +94,8 @@ theorem runPure_bind_of_some {α β : Type} {p : VerifierProgram α} {f : α →
   rw [h] at this
   exact this
 
-theorem runPure_pure {α : Type} (a : α) (s : VerifierProgramState) :
-    runPure (pure a : VerifierProgram α) s = some (a, s) := rfl
-
-theorem runPure_require_bind {β : Type} (c : Prop) [Decidable c] (f : Unit → VerifierProgram β)
-    (s : VerifierProgramState) :
-    runPure (VerifierProgram.require c >>= f) s = if c then runPure (f ()) s else none := by
-  by_cases hc : c
-  · simp only [VerifierProgram.require, hc, ↓reduceIte]; rfl
-  · simp only [VerifierProgram.require, hc, ↓reduceIte]; rfl
-
 theorem runPure_liftOption {α : Type} (o : Option α) (s : VerifierProgramState) :
     runPure (liftOption o) s = o.map fun a ↦ (a, s) := by
-  cases o <;> rfl
-
-theorem runPure_liftOption_bind {α β : Type} (o : Option α) (f : α → VerifierProgram β) (s :
-    VerifierProgramState) :
-    runPure (liftOption o >>= f) s = o.bind fun a ↦ runPure (f a) s := by
   cases o <;> rfl
 
 /-! ## The sponge and the reads -/
@@ -187,7 +172,7 @@ theorem runPure_readCommitment (height width : ℕ) (s : VerifierProgramState) :
 
 /-! ## Steps 1 and 2 -/
 
-/-- `readAnnouncedSizes bytecode` (`Statement/LeanVmVerifier.lean`), run: the announced sizes, read and
+/-- `readAnnouncedSizes bytecode` (`Statement/Verifier/Lib.lean`), run: the announced sizes, read and
 checked (`sizesOf`), and the layout they give. -/
 @[expose] def readSizesPure (bytecode : List K) (s : VerifierProgramState) :
     Option ((Layout × ℕ) × VerifierProgramState) :=
@@ -241,15 +226,11 @@ theorem afterRootDirect_eq (bytecode : List K) (π : Proof) :
     rw [runPure_bind, runPure_commitStack]
     cases commitStackPure layout.stackLog R s1 <;> rfl
 
-theorem afterRootDirect_eq_afterRoot : afterRootDirect = afterRoot := by
-  funext bytecode π
-  exact afterRootDirect_eq bytecode π
-
 /-! ## The announced shape -/
 
 /-- `readPure` reads only the sponge and the stream: the openings and the roots are carried. -/
 theorem readPure_carry (n : ℕ) (sp : Compile.Sponge) (st : List E) (os os' : List (List Opening))
-    (rs rs' : List (Digest × ℕ × ℕ)) :
+    (rs rs' : List (Digest256 × ℕ × ℕ)) :
     readPure n ⟨sp, st, os', rs'⟩ =
       (readPure n ⟨sp, st, os, rs⟩).map fun r ↦ (r.1, ⟨r.2.sponge, r.2.stream, os', rs'⟩) := by
   induction n generalizing sp st with
@@ -269,7 +250,7 @@ theorem readPure_carry (n : ℕ) (sp : Compile.Sponge) (st : List E) (os os' : L
 
 /-- `readSizesPure` reads only the sponge and the stream. -/
 theorem readSizesPure_carry (bytecode : List K) (sp : Compile.Sponge) (st : List E)
-    (os os' : List (List Opening)) (rs rs' : List (Digest × ℕ × ℕ)) :
+    (os os' : List (List Opening)) (rs rs' : List (Digest256 × ℕ × ℕ)) :
     readSizesPure bytecode ⟨sp, st, os', rs'⟩ =
       (readSizesPure bytecode ⟨sp, st, os, rs⟩).map
         fun r ↦ (r.1, ⟨r.2.sponge, r.2.stream, os', rs'⟩) := by
@@ -333,7 +314,7 @@ structure LayoutLite where
 theorem buildLayoutLite_eq (bytecode : List K) (logMemory : ℕ) (tableRows : List ℕ) :
     buildLayoutLite bytecode logMemory tableRows =
       (buildLayout bytecode logMemory tableRows).map layoutLite := by
-  unfold buildLayoutLite buildLayout
+  unfold buildLayoutLite buildLayout minLogMem maxLogMem
   cases log2Strict bytecode.length with
   | none => rfl
   | some logLength =>

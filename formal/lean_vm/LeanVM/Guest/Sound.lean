@@ -8,25 +8,30 @@
 module
 
 public import LeanVM.Guest.SoundFacts
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Emit.All
+import LeanVM.Guest.Emit.SoundGlue
+import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # B2 soundness
 
 The contracts are checker K's over `glob`: function `j`'s entry, `Check.Pre glob L j` and
-`Check.Post coreProgram glob L certByName (Check.EnteredAt glob L) j`, on the run from `(g^0, 1)`
+`Check.Post coreProgram glob L certOf (Check.EnteredAt glob L) j`, on the run from `(g^0, 1)`
 (`FunSpecLtReached`): each callee's body holds at its frame, its calls located at frames entered
 on that run (`Check.EnteredAt`).
 
 * `b2_step`: a function's contract for runs shorter than `n + 1`, given every contract for runs
-  shorter than `n` (`checkWins_run` on its checked windows, `Checked.all_ok`). Each window after
-  the first takes its memory bounds and semantic tuples from the statements before it, the
+  shorter than `n` (its `Emit.RunSound`, from the verified emitter's checks,
+  `Emit.runSound_all`). Each window after the first takes its memory bounds and semantic tuples from the statements before it, the
   function's cut obligations (`CutsKnown`, `cutsKnown_of`): none for a `Plain` function; in
   `verify_sub`, whose second window starts at its call of `verify_tables`, the
   bound of entry `0` of `dims_g` from `VsDimsKnown`, and whose third starts at its call of
   `check_opening_terminal`, those and the bounds of the `8` entries of `kappa_base` from
-  `VsKnown`, over the exponent table its precondition carries; in the windowed Merkle walks and
-  `verify_bus_gkr`'s layer loop, `WalkKnown`.
-* `b2_main`: `main`'s relation from a halting run from its entry at `fp = 1`, the jump table
+  `VsKnown`, over the exponent table its precondition carries; in the windowed Merkle walks,
+  `WalkKnown`.
+* `b2_mainL`: `main`'s relation from a halting run from its entry at `fp = 1`, the jump table
   written. Its second window starts after `exponent_tables`, whose return it knows to be the
   table (`ExpTablesSound`).
 
@@ -56,7 +61,7 @@ open LeanVM.Guest.Exec
 `g^e`, `e < vsKbBound c`, which `check_opening_terminal` dispatches on. -/
 def VsKbKnown : Prop :=
   ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ σ : Val,
-    B1.ExpTables L.read (σ (.n 4)) →
+    B1.ExpTables L.read (σ (.n (val% «verify_sub» "g_squares"))) →
     Stmt.HoldsList (coreProgram.Rel L.read) L.read σ ((coreOf (fn_idx% «verify_sub»)).body.take vsKbAt) True (fun _ ↦ True) →
       ∀ c < 8, ∃ e < vsKbBound c, LoadHolds L.read (σ (.n vsKb)) c (ofK (addressOfIndex e))
 
@@ -65,7 +70,7 @@ of the exponent table at its argument `4`, its first `vsTabsAt` statements, up t
 the window table at `tabs` (the value `vsTabs`), which `open_stacked` assumes (`tagTabs`). -/
 def VsTabsKnown : Prop :=
   ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ σ : Val,
-    B1.ExpWinTab L.read (σ (.n 4)) →
+    B1.ExpWinTab L.read (σ (.n (val% «verify_sub» "g_squares"))) →
     Stmt.HoldsList (coreProgram.Rel L.read) L.read σ ((coreOf (fn_idx% «verify_sub»)).body.take vsTabsAt) True (fun _ ↦ True) →
       B1.WinTabs L.read (σ (.n vsTabs))
 
@@ -84,7 +89,7 @@ def VsDimsKnown : Prop :=
 /-- **`exponent_tables`' relation** (B1's): its returned pointer holds the exponent table and its
 window section. -/
 def ExpTablesSound : Prop :=
-  ∀ (rd : Reader) (q : E), coreProgram.Rel rd "exponent_tables" [] [q] →
+  ∀ (rd : Reader) (q : E), coreProgram.Rel rd fn_idx% «exponent_tables» [] [q] →
     B1.ExpTables rd q ∧ B1.ExpWinTab rd q
 
 /-- **B1's obligations at function `j`'s cuts**: on every memory image, from the semantic tuples
@@ -121,8 +126,8 @@ theorem known_vs (hvd : VsDimsKnown) (hvs : VsKnown) {κ : ℕ} {L : MemoryImage
       ((coreOf (fn_idx% «verify_sub»)).body.take ((certOf (fn_idx% «verify_sub»)).cutAt i).start) True (fun _ ↦ True)) :
     MemKnown L fp ((certOf (fn_idx% «verify_sub»)).cutAt i).known ∧ MemIf L fp ((certOf (fn_idx% «verify_sub»)).cutAt i).knownIf ∧
       SemHolds glob L fp ((certOf (fn_idx% «verify_sub»)).cutAt i).sems := by
-  have ht : B1.ExpTables L.read (valG L fp (certOf (fn_idx% «verify_sub»)) (.n 4)) ∧
-      B1.ExpWinTab L.read (valG L fp (certOf (fn_idx% «verify_sub»)) (.n 4)) := by
+  have ht : B1.ExpTables L.read (valG L fp (certOf (fn_idx% «verify_sub»)) (.n (val% «verify_sub» "g_squares"))) ∧
+      B1.ExpWinTab L.read (valG L fp (certOf (fn_idx% «verify_sub»)) (.n (val% «verify_sub» "g_squares"))) := by
     have := (semRel_exp _ _).mp (hsem (0, [6]) (by rw [vs_sem]; exact List.mem_singleton_self _))
     simp only [valG, vs_cells]
     exact this
@@ -164,18 +169,16 @@ theorem known_vs (hvd : VsDimsKnown) (hvs : VsKnown) {κ : ℕ} {L : MemoryImage
 
 /-! ## The walks' obligations -/
 
-/-- **The walks' obligations** (B1's: whir's `opening_queries*` and their loops, `walk_path`'s
-specializations, ostack's `open_stacked`, gkr's `verify_bus_gkr` and its layer loop `verify_bus_gkr_loop0`;
-REC-GUEST-IFACE 'tool: walk obligations — IMPLEMENTED', 'tool: gkr obligations', PR661-IFACE
-'walk-K'): the cut obligations (`CutsKnown`) of every function the certificates hand something on
-at its cuts (`Checked.oblFns`) but `main` and `verify_sub`. Checker K hands on there the window
-bounds of the windowed Merkle walk (`knownIf`, in `walk_path`: the dispatch selector `L[w·g^i]`
-below `g^(2^width)`, from its precondition `WinsAt`, which `decode_query_windows`' range checks in
-`open_stacked` give), the parity of a GKR layer (`L[layer·g^12]` below `g^4`) and the tuples at the
-calls (`sems`: the walk along `opening_queries`' loop, `WinsAt` of the window pointer before each
-`walk_path` call); B1 proves them on the core IR, as `VsKnown` for `verify_sub`, read off the
-certificates' cells (`WalkKnown.lean`'s `loop0_cutsKnown`, `loop1_cutsKnown`, `main_cutsKnown`,
-`wp_cutsKnown`; `walkKnown_proved`). -/
+/-- **The walks' obligations** (B1's: whir's `opening_queries*` and their loops, `level_queries`,
+ostack's `open_stacked`): the cut obligations (`CutsKnown`) of every function the certificates hand
+something on at its cuts (`Checked.oblFns`) but `main` and `verify_sub`. Checker K hands on there the
+window bounds of the windowed Merkle walk (`knownIf`: a query's dispatch selector `L[w·g^i]` below
+`g^(2^width)`, from the walk along `opening_queries`' loop of the windows `decode_query_windows`'
+range checks in `open_stacked` give, read twice through the window pointers for a level-0
+specialization's odd first query) and the tuples at the calls (`sems`: the walk along the loop,
+keyed by the path depth); B1 proves them on the core IR, as `VsKnown` for `verify_sub`, read off the
+certificates' cells (`WalkKnown.lean`'s `loop0_cutsKnown`, `loop1_cutsKnown`, `main_cutsKnown`;
+`walkKnown_proved`). -/
 def WalkKnown : Prop :=
   ∀ j ∈ Checked.oblFns, j ≠ 1 → j ≠ fn_idx% «verify_sub» → CutsKnown j
 
@@ -184,7 +187,7 @@ walks' from `WalkKnown`, and nothing for the others (`Plain`, `Checked.all_plain
 theorem cutsKnown_of (hvd : VsDimsKnown) (hvs : VsKnown) (hwalk : WalkKnown) {j : ℕ} (h2 : 2 ≤ j)
     (hj : j < nFns) : CutsKnown j := by
   intro κ L h16 h32 fp hmem hsem i hi h0 hl
-  by_cases h19 : j = 19
+  by_cases h19 : j = fn_idx% «verify_sub»
   · subst h19
     exact known_vs hvd hvs h16 h32 hsem hi h0 hl
   · by_cases ho : j ∈ Checked.oblFns
@@ -218,26 +221,26 @@ shorter than `n`. -/
 theorem b2_step (hcuts : ∀ j, 2 ≤ j → j < nFns → CutsKnown j) :
     ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ n,
       (∀ j, FunSpecLtReached guestProgram L n (glob.sig j).entry (Check.Pre glob L j)
-        (Check.Post coreProgram glob L certByName (EnteredAt glob L) j)) →
+        (Check.Post coreProgram glob L certOf (EnteredAt glob L) j)) →
       ∀ i, FunSpecLtReached guestProgram L (n + 1) (glob.sig i).entry (Check.Pre glob L i)
-        (Check.Post coreProgram glob L certByName (EnteredAt glob L) i) := by
+        (Check.Post coreProgram glob L certOf (EnteredAt glob L) i) := by
   intro κ L h16 h32 n hlt j fp k hk hpre hsafe
   have hpre' := hpre
   obtain ⟨hgood, hjt, henv, hbnd, hmem, hsem⟩ := hpre
   have hj : 2 ≤ j ∧ j < nFns := by simpa [glob, good] using hgood
-  have hc := winOk_of (j := j) (by omega) hj.2
-  have h1 : (j == 1) = false := by simp; omega
-  rw [h1] at hc
-  have hfp := checkWin_fpOne (hc 0 (Nat.zero_le _))
-  obtain ⟨hbody, hpost, hret, hin, -⟩ := checkWins_run (Prog := coreProgram) hc (fnOf_mem hj.2)
+  obtain ⟨hfp1, hrun⟩ := Emit.runSound_all Emit.emit_sound j (by omega) hj.2
+  have hj1 : (j == 1) = false := by rw [beq_eq_false_iff_ne]; omega
+  have hfp : (certOf j).facts.fpOne = false := by rw [hfp1, hj1]
+  obtain ⟨hbody, hpost, hret, hin, -⟩ := hrun L fp k coreProgram certOf (EnteredAt glob L)
     (coreOf_find (by omega) hj.2) (certOf_pows_ok j) (h32.trans (by decide))
-    (fun h ↦ by rw [← hfp] at h; cases h)
-    (certByName_coreOf (by omega) hj.2)
+    (fun h ↦ by rw [hfp] at h; cases h)
+    (by rw [coreOf_id (by omega) hj.2])
     (fun i ↦ (hlt i).mono (by omega)) hjt henv hbnd hmem hsem
     (fun i hi h0 hl ↦ hcuts j hj.1 hj.2 L h16 h32 fp hmem hsem i hi h0
       (holdsList_mono (relL_le_rel _) _ id (fun _ h ↦ h) hl))
     hsafe
-  obtain ⟨k', hk', r, hr, hs⟩ := hret rfl
+  obtain ⟨k', hk', r, hr, hs⟩ := hret hj1
+  rw [coreOf_id (by omega) hj.2] at hbody
   exact ⟨k', hk', r, hr, ⟨hbody, ⟨hin, j, rfl, hpre', hsafe.2, rfl, rfl⟩, hpost⟩, hs⟩
 
 /-- **B2 at `main`, located**: a halting run from `main`'s entry at `fp = 1`, the jump table
@@ -246,17 +249,17 @@ valuation, its calls located. -/
 theorem b2_mainL (hexp : ExpTablesSound) :
     ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → JumpTables L → ∀ k,
       (∀ j, FunSpecLtReached guestProgram L k (glob.sig j).entry (Check.Pre glob L j)
-        (Check.Post coreProgram glob L certByName (EnteredAt glob L) j)) →
+        (Check.Post coreProgram glob L certOf (EnteredAt glob L) j)) →
       SafeReached guestProgram L k ⟨addressOfIndex mainEntry, 1⟩ →
-        Stmt.HoldsList (RL coreProgram L certByName (EnteredAt glob L)) L.read (valG L 1 (certOf 1)) (coreOf 1).body
+        Stmt.HoldsList (RL coreProgram L certOf (EnteredAt glob L)) L.read (valG L 1 (certOf 1)) (coreOf 1).body
           False (fun rs ↦ rs = []) := by
   intro κ L _ h32 hjtab k hlt hsafe
-  have hc := winOk_of (j := 1) le_rfl (by decide)
+  obtain ⟨-, hrun⟩ := Emit.runSound_all Emit.emit_sound 1 le_rfl (by decide)
   obtain ⟨henv, hpre, hmem, hsem, hnret, hparams, hname⟩ := main_facts
-  obtain ⟨-, -, -, -, -, hbody⟩ := checkWins_run (Prog := coreProgram) (fp := 1) hc
-    (fnOf_mem (by decide)) (coreOf_find le_rfl (by decide)) (certOf_pows_ok 1)
+  obtain ⟨-, -, -, -, -, hbody⟩ := hrun L 1 k coreProgram certOf (EnteredAt glob L)
+    (coreOf_find le_rfl (by decide)) (certOf_pows_ok 1)
     (h32.trans (by decide)) (fun _ ↦ rfl)
-    (certByName_coreOf le_rfl (by decide)) hlt
+    (by rw [coreOf_id le_rfl (by decide)]) hlt
     (jtHolds_of hjtab) (by rw [Facts.entryEnv, henv]; exact EnvHolds.nil)
     (by rw [hpre]; intro _ h; simp at h) (by rw [hmem]; intro _ h; simp at h)
     (by rw [hsem]; intro _ h; simp at h)
@@ -264,9 +267,6 @@ theorem b2_mainL (hexp : ExpTablesSound) :
     (by rw [fnOf_1]; exact hsafe)
   rw [hnret] at hbody
   exact hbody
-
-/-- The GKR parity tag is a 32-bit tag (`WalkGkr`, `WalkKnown`). -/
-theorem tagGkr_lt : tagGkr < 2 ^ 32 := by unfold tagGkr; norm_num
 
 end
 end LeanVM.Guest.End

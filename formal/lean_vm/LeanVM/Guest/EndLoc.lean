@@ -38,7 +38,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 /-- Every contract of `glob`, for runs shorter than `n`. -/
 abbrev GlobLt {κ : ℕ} (L : MemoryImage κ) (n : ℕ) : Prop :=
   ∀ j, FunSpecLtReached guestProgram L n (glob.sig j).entry (Check.Pre glob L j)
-    (Check.Post coreProgram glob L certByName (Check.EnteredAt glob L) j)
+    (Check.Post coreProgram glob L certOf (Check.EnteredAt glob L) j)
 
 /-- **B2, as checker K states it** (`b2_step`, `b2_mainL` of `Sound.lean`). -/
 structure B2SoundL : Prop where
@@ -46,12 +46,12 @@ structure B2SoundL : Prop where
   than `n`. -/
   step : ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ n, GlobLt L n →
     ∀ i, FunSpecLtReached guestProgram L (n + 1) (glob.sig i).entry (Check.Pre glob L i)
-      (Check.Post coreProgram glob L certByName (Check.EnteredAt glob L) i)
+      (Check.Post coreProgram glob L certOf (Check.EnteredAt glob L) i)
   /-- From `main`'s entry at `fp = 1`, the jump table written and the contracts holding for runs
   shorter than `k`, a halting run gives `main`'s body at its frame, its calls located. -/
   mainL : ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → JumpTables L → ∀ k,
     GlobLt L k → SafeReached guestProgram L k ⟨addressOfIndex mainEntry, 1⟩ →
-      Stmt.HoldsList (RL coreProgram L certByName (Check.EnteredAt glob L)) L.read (valG L 1 (certOf 1)) (coreOf 1).body
+      Stmt.HoldsList (RL coreProgram L certOf (Check.EnteredAt glob L)) L.read (valG L 1 (certOf 1)) (coreOf 1).body
         False (fun rs ↦ rs = [])
 
 /-- **Every contract of `glob`**, on the run from `(g^0, 1)`, for runs of any length
@@ -59,9 +59,9 @@ structure B2SoundL : Prop where
 theorem globSpec (hb2 : B2SoundL) {κ : ℕ} {L : MemoryImage κ} (h16 : minLogMem ≤ κ)
     (h32 : κ ≤ maxLogMem) (j : ℕ) :
     FunSpecReached guestProgram L (glob.sig j).entry (Check.Pre glob L j)
-      (Check.Post coreProgram glob L certByName (Check.EnteredAt glob L) j) :=
+      (Check.Post coreProgram glob L certOf (Check.EnteredAt glob L) j) :=
   funSpecReached_induction (P := fun j ↦ Check.Pre glob L j)
-    (Q := fun j ↦ Check.Post coreProgram glob L certByName (Check.EnteredAt glob L) j)
+    (Q := fun j ↦ Check.Post coreProgram glob L certOf (Check.EnteredAt glob L) j)
     (hb2.step L h16 h32) j
 
 /-- **B2 at `main`, located, for a halting run from `(g^0, 1)`**. -/

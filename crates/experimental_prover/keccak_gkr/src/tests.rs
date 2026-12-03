@@ -4,10 +4,11 @@ use primitives::hash::STATE_LANES;
 use primitives::multilinear::eq_table;
 use primitives::test_rng::Rng;
 use primitives::transcript::ProverState;
-use verifier::VerifierError;
 use verifier::keccak::{BITS, LANE_BITS, LOCAL_BITS};
+use verifier::{MIN_LOG_INV_RATE, VerifierError};
 
 use crate::batch_bench::{batch_instance, batch_transcript, commit_stack, open_commitment};
+use crate::kernels::SKIP;
 use crate::open::state_words;
 use crate::protocol::{Claim, first_claim};
 use crate::prover::prove_layer;
@@ -47,15 +48,15 @@ fn evaluate(shape: Shape, states: &[Vec<u64>], claim: &Claim) -> F128 {
     acc
 }
 
-/// The prover's layers end on a claim the committed inputs satisfy.
-fn layers_round_trip(n_instances: usize, depth: usize) {
+/// The prover's layers end on a claim the committed inputs satisfy, the first claim's coordinates `zeros` set to zero.
+fn layers_round_trip(n_instances: usize, depth: usize, zeros: &[usize]) {
     let mut rng = Rng::new(21 + depth as u64);
     let inputs: Vec<[u64; STATE_LANES]> = (0..n_instances)
         .map(|_| std::array::from_fn(|_| rng.next_u64()))
         .collect();
     let shape = Shape::new(n_instances, depth);
     let mut committed = vec![primitives::field::F64(0); 1 << shape.stack_log()];
-    let witness = Witness::generate(shape, &inputs, &mut committed);
+    let witness = Witness::generate_over(shape, &inputs, &mut committed);
     let outputs: Vec<_> = (0..shape.segments())
         .map(|m| state_after(&witness, depth * (m + 1)))
         .collect();
@@ -64,7 +65,10 @@ fn layers_round_trip(n_instances: usize, depth: usize) {
         .collect();
 
     let mut ps = ProverState::from_label(b"keccak-gkr-test");
-    let (r_low, point, r_lane) = (ps.sample_vec(4), ps.sample_vec(shape.y_vars()), ps.sample_vec(5));
+    let (r_low, mut point, r_lane) = (ps.sample_vec(4), ps.sample_vec(shape.y_vars()), ps.sample_vec(5));
+    for &i in zeros {
+        point[i] = F128::ZERO;
+    }
     let mut claim = first_claim(shape, &r_low, point, &r_lane);
     claim.value = evaluate(shape, &outputs, &claim);
     let mut scratch = crate::prover::Scratch::new(shape);
@@ -80,26 +84,31 @@ fn layers_round_trip(n_instances: usize, depth: usize) {
 
 #[test]
 fn layers_reduce_outputs_to_inputs() {
-    layers_round_trip(700, 8);
+    layers_round_trip(700, 8, &[]);
+}
+
+#[test]
+fn layers_reduce_at_zero_coordinates() {
+    for i in SKIP..Shape::new(1500, 2).y_vars() {
+        layers_round_trip(1500, 2, &[i]);
+    }
+    layers_round_trip(1500, 2, &[SKIP, SKIP + 1]);
 }
 
 const LABEL: &[u8] = b"keccak-gkr-test";
 
 fn verify(shape: Shape, proof: &Proof) -> Result<(), VerifierError> {
     let iv = primitives::hash::hash(LABEL);
-    let log_inv_rate = pcs::whir::LOG_INV_RATE_0;
-    verifier::verify_keccak_batch(&iv, shape.n_log(), shape.depth(), log_inv_rate, proof)
+    verifier::verify_keccak_batch(&iv, shape.n_log(), shape.depth(), MIN_LOG_INV_RATE, proof)
 }
 
 /// A proof of the batch `inputs`, its output claim offset by `lane_error` in one lane.
 fn prove(shape: Shape, inputs: &[[u64; STATE_LANES]], committed: &[primitives::field::F64], lane_error: F128) -> Proof {
-    use pcs::whir::{LOG_INV_RATE_0, config_for_rate};
-
     let mut honest = vec![primitives::field::F64(0); 1 << shape.stack_log()];
-    let witness = Witness::generate(shape, inputs, &mut honest);
-    let config = config_for_rate(shape.stack_log(), LOG_INV_RATE_0).expect("WHIR configuration");
-    let mut ps = batch_transcript(LABEL, shape, LOG_INV_RATE_0);
-    let (prover_data, ood) = commit_stack(&mut ps, shape, committed, LOG_INV_RATE_0);
+    let witness = Witness::generate_over(shape, inputs, &mut honest);
+    let config = verifier::derive_config(shape.stack_log(), MIN_LOG_INV_RATE).expect("WHIR configuration");
+    let mut ps = batch_transcript(LABEL, shape, MIN_LOG_INV_RATE);
+    let (prover_data, ood) = commit_stack(&mut ps, shape, committed, MIN_LOG_INV_RATE);
     let mut output = crate::OutputClaim::of_inputs(shape, inputs, batch_instance(&mut ps, shape));
     output.lanes[7] += lane_error;
     ps.add_scalars(&output.lanes);
@@ -163,7 +172,7 @@ fn end_to_end(n_instances: usize, depth: usize) {
         .collect();
     let shape = Shape::new(n_instances, depth);
     let mut committed = vec![primitives::field::F64(0); 1 << shape.stack_log()];
-    Witness::generate(shape, &inputs, &mut committed);
+    Witness::generate_over(shape, &inputs, &mut committed);
     // Other columns ride the slots the states leave free (§cpu). The reduction weighs nothing
     // there, but its openings are claims on the whole committed block, so they have to fold
     // whatever sits in them: junk here, and the checks against the commitment below are what
@@ -188,15 +197,13 @@ fn end_to_end(n_instances: usize, depth: usize) {
 /// is what lets other columns ride there at all.
 #[test]
 fn spare_slots_must_be_the_committed_ones() {
-    use pcs::whir::{LOG_INV_RATE_0, config_for_rate};
-
     let mut rng = Rng::new(81);
     let (n, depth) = (600, 12);
     let inputs: Vec<[u64; STATE_LANES]> = (0..n).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();
     let shape = Shape::new(n, depth);
     let states = shape.slots() * shape.n();
     let mut committed = vec![primitives::field::F64(0); 1 << shape.stack_log()];
-    let witness = Witness::generate(shape, &inputs, &mut committed[..states]);
+    let witness = Witness::generate_over(shape, &inputs, &mut committed[..states]);
     for word in &mut committed[states..] {
         *word = primitives::field::F64(rng.next_u64());
     }
@@ -204,9 +211,9 @@ fn spare_slots_must_be_the_committed_ones() {
     let mut folded = committed.clone();
     folded[states] = primitives::field::F64(folded[states].0 ^ 1);
 
-    let config = config_for_rate(shape.stack_log(), LOG_INV_RATE_0).expect("WHIR configuration");
-    let mut ps = batch_transcript(LABEL, shape, LOG_INV_RATE_0);
-    let (prover_data, ood) = commit_stack(&mut ps, shape, &committed, LOG_INV_RATE_0);
+    let config = verifier::derive_config(shape.stack_log(), MIN_LOG_INV_RATE).expect("WHIR configuration");
+    let mut ps = batch_transcript(LABEL, shape, MIN_LOG_INV_RATE);
+    let (prover_data, ood) = commit_stack(&mut ps, shape, &committed, MIN_LOG_INV_RATE);
     let output = crate::OutputClaim::of_inputs(shape, &inputs, batch_instance(&mut ps, shape));
     ps.add_scalars(&output.lanes);
     let openings = witness.prove(&mut ps, &folded, &output);
@@ -244,7 +251,7 @@ fn padding_proves_as_the_blocks_it_stands_for() {
         let inputs: Vec<[u64; STATE_LANES]> = (0..n).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();
         let shape = Shape::new(n, depth);
         let mut committed = vec![primitives::field::F64(0); 1 << shape.stack_log()];
-        let padded = Witness::generate(shape, &inputs, &mut committed);
+        let padded = Witness::generate_over(shape, &inputs, &mut committed);
         let stream = |witness: &Witness| {
             let mut ps = ProverState::from_label(LABEL);
             let output = crate::OutputClaim::of_inputs(shape, &inputs, batch_instance(&mut ps, shape));
@@ -266,7 +273,7 @@ fn a_broken_committed_state_is_rejected() {
     let inputs: Vec<[u64; STATE_LANES]> = (0..600).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();
     let shape = Shape::new(inputs.len(), 6);
     let mut committed = vec![primitives::field::F64(0); 1 << shape.stack_log()];
-    Witness::generate(shape, &inputs, &mut committed);
+    Witness::generate_over(shape, &inputs, &mut committed);
     let accepts = |committed: &[primitives::field::F64], lane_error: F128| {
         verify(shape, &prove(shape, &inputs, committed, lane_error)).is_ok()
     };

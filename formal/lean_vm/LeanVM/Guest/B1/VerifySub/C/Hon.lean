@@ -18,7 +18,7 @@ public import LeanVM.Guest.B1.Terminal.KidsDep
 # The honest valuation
 
 `vsσ rd w args`: `vsEvL` evaluated (`Fwd.ev`) on the memory `rd` and the oracle `w` from the
-arguments `args` (`vs_chk'`: `1950` values). `verify_sub` has no `ite` and no `assertNe`, so each
+arguments `args` (`vs_chk'`: `2020` values). `verify_sub` has no `ite` and no `assertNe`, so each
 statement of `vsCPre` satisfies its equations (`GoodS`) with the stores `vsSL` (`vs_goodS`); the
 parameters are the arguments (`vsC_param`), an allocation's or a callee's value is the oracle's
 (`vs_w`). `vs_goodL`: the equations of a slice, by its position.
@@ -50,7 +50,7 @@ def vsSL : List Atom := storesOf 6 vsEvL
 
 /-- The pointers of `verify_sub`'s stores: `table_rows`, `dims_g`, `kappa_base`, `fp_w`, the ring
 map's challenges, `c_table`, the deferred claim's cells. -/
-def vsStorePtrs : List ℕ := [26, 71, 83, 335, 847, 848, 5]
+def vsStorePtrs : List ℕ := [26, 71, 83, 386, 918, 919, 5]
 
 theorem vsSL_ptrs : vsSL.all (ptrInB vsStorePtrs) = true := by decide +kernel
 
@@ -58,7 +58,7 @@ theorem vsSL_ptrs : vsSL.all (ptrInB vsStorePtrs) = true := by decide +kernel
 instance (priority := high) instDecidableNotMemVsSL (a : Atom) : Decidable (a ∉ vsSL) :=
   decidable_of_iff _ (notStoredB_iff vsSL_ptrs a)
 
-theorem vs_chk' : chk 6 vsEvL = some 1950 := by decide +kernel
+theorem vs_chk' : chk 6 vsEvL = some 2020 := by decide +kernel
 
 /-- **The honest valuation** of `verify_sub`. -/
 noncomputable def vsσ (rd : Reader) (w : ℕ → E) (args : List E) : Val :=
@@ -77,9 +77,9 @@ theorem vsC_param (hl : args.length = 6) {i : ℕ} (hi : i < 6) :
   ev_params rd w (by rw [hl]; exact vs_chk') (by rw [hl]; exact hi)
 
 theorem vs_mem_slice {n : ℕ} {blk : List Stmt}
-    (heq : tbStmtsEqb blk ((vsCPre.drop n).take blk.length) = true) {s : Stmt} (hs : s ∈ blk) :
+    (heq : stmtsEqb blk ((vsCPre.drop n).take blk.length) = true) {s : Stmt} (hs : s ∈ blk) :
     s ∈ vsCPre := by
-  rw [tbStmtsEqb_sound heq] at hs
+  rw [stmtsEqb_sound heq] at hs
   exact List.mem_of_mem_drop (List.mem_of_mem_take hs)
 
 /-- **A statement's equations.** -/
@@ -93,7 +93,7 @@ theorem vs_goodS (hl : args.length = 6) {s : Stmt} (hs : s ∈ vsCPre) :
 
 /-- The equations of a slice of the body, by its position. -/
 theorem vs_goodL (hl : args.length = 6) {n : ℕ} {blk : List Stmt}
-    (heq : tbStmtsEqb blk ((vsCPre.drop n).take blk.length) = true) :
+    (heq : stmtsEqb blk ((vsCPre.drop n).take blk.length) = true) :
     ∀ s ∈ blk, GoodS rd vsSL w (vsσ rd w args) s :=
   fun _ hs ↦ vs_goodS hl (vs_mem_slice heq hs)
 
@@ -107,10 +107,10 @@ def vsDefW : Stmt → List V
 
 /-- The values the oracle defines, in order: the allocations and the callees' returns. -/
 def vsWVars : List ℕ :=
-  [6, 25, 26, 64, 71, 72, 83, 253, 254, 274, 275, 276, 304, 305, 306, 307, 308, 309, 310, 313,
-    314, 315, 316, 317, 318, 319, 320, 329, 335, 562, 563, 564, 565, 566, 567, 568, 569, 570, 573,
-    574, 575, 576, 577, 578, 579, 580, 581, 582, 584, 585, 590, 591, 592, 593, 594, 595, 596, 847,
-    848, 1361, 1922, 1923, 1924, 1925, 1926]
+  [6, 25, 26, 64, 71, 72, 83, 253, 254, 274, 275, 276, 355, 356, 357, 358, 359, 360, 361, 364,
+    365, 366, 367, 368, 369, 370, 371, 380, 386, 597, 598, 599, 600, 601, 602, 603, 604, 605, 608,
+    609, 610, 611, 612, 613, 614, 615, 616, 617, 619, 620, 625, 626, 627, 628, 629, 630, 631, 918,
+    919, 1432, 1992, 1993, 1994, 1995, 1996]
 
 theorem vs_defW : vsCPre.flatMap vsDefW = vsWVars.map V.n := by decide +kernel
 

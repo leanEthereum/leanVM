@@ -51,7 +51,7 @@ theorem vs_pend_absorbAll : ∀ (xs : List E) (s : Fs) (t : ℕ), 1 ≤ s.pend.l
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- **The sponge after the Keccak reduction holds a full queue.** -/
 theorem s6_pend (hbl : bytecode.length = 2 ^ 23) : S.s6.pend.length = 4 := by

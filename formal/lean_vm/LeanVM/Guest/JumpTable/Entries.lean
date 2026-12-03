@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.Data.FrameSizes
 public import LeanVM.Guest.Bytecode
 public import LeanVM.Guest.Pow
+public import LeanVM.Guest.Data.Pows
 public import Statement.Data.Bytecode00
 public import LeanVM.Guest.Code
 public import LeanVM.Guest.Memory.Walk
@@ -20,7 +21,7 @@ public import LeanVM.Guest.Memory.Walk
 `s - Data.mainCells` of `__jump_tables`, and `allEntries p t a b` that `p` holds at every entry of a subtree. The kernel
 checks it in two walks, neither indexing the code: of the trie, that every key is a slot of an
 instruction (`keysOk`, `JumpTable.Keys`), and of the code, that each instruction sets its slot to
-the trie's target there (`codeOk`, `JumpTable.Code`).
+the trie's target there (`Mode.slotOk`, `Mode.JumpTables`).
 -/
 
 namespace LeanVM.Guest.JumpTable
@@ -39,16 +40,6 @@ noncomputable def entryOk (s t : ℕ) : Bool :=
 /-- Key `s` is the slot of an instruction `s - Data.mainCells` of `__jump_tables`. -/
 def keysOk (s _ : ℕ) : Bool :=
   Nat.ble Data.mainCells s && Nat.blt (s - Data.mainCells) Data.f0.instructionCount
-
-/-- Instruction `i` of `__jump_tables` is the `SET` of slot `i + Data.mainCells` to the trie's target
-there,
-if any. -/
-noncomputable def codeOk (i : ℕ) (ins : OffsetInstruction) : Bool :=
-  match Data.jtTrie.get (i + Data.mainCells) with
-  | some t => match ins with
-    | .set o k0 k1 => o == i + Data.mainCells && k1 == 0 && Data.powTree.find k0 == some t
-    | _ => false
-  | none => true
 
 /-- `p` at every entry of the trie, whose key `n` is the global key `a * n + b`. -/
 noncomputable def allEntries (p : ℕ → ℕ → Bool) : Trie ℕ → ℕ → ℕ → Bool :=

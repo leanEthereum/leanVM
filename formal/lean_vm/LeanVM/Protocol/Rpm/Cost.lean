@@ -7,18 +7,27 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.WhirTarget
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Protocol.LeanVM
-public import Statement.LeanVm
-public import Common.Transfer
-public import LeanVM.Facts.Verifier
-public import Statement.Fast.Keccak
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
-public import Common.Prob
+import LeanVM.Protocol.Verifier.Claims
+import LeanVM.Protocol.LeanVM
+import Statement.LeanVm
+import Common.Transfer
+import LeanVM.Facts.Verifier
+import Statement.Fast.Keccak
+import FastFields.QuadExt
+import FastFields.FieldWords
+import Common.Prob
 public import LeanVM.Protocol.WithHash
-public import Common.ByteArray
+import Common.ByteArray
+public import LeanVM.Protocol.EndToEnd.Complete.Rom
+import LeanVM.Protocol.LeanIsa.Complete
+public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
+public import ArkLib.Data.Polynomial.FrobeniusContraction
+public import ArkLib.Data.Polynomial.ResultantDegree
+public import ArkLib.Data.Polynomial.UniversalHenselNumerator
+public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
+public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
+public import Mathlib.Tactic
+public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 
 @[expose] public section
 
@@ -35,8 +44,8 @@ So every query costs at most `⌊(2^37 + 9) / 136⌋ + 1 ≤ 2^30` calls, and a 
 queries at most `N · 2^30` (`isWeightBound_of_isTotalQueryBound`):
 
 * `isWeightBound_verifier`: the verifier, `13708` queries, at most `verifierPermCalls`;
-* `isWeightBound_honest`: the honest prover then the verifier, `completenessQueries fuel =
-  13710 + 54825 · (2^27 + 2·fuel + 2)` queries, at most `completenessPermCalls fuel`.
+* `isWeightBound_romHonest`: the honest prover then the verifier, `completenessQueries fuel =
+  13710 + 54825 · (2^29 + 2·fuel + 2)` queries, at most `completenessPermCalls fuel`.
 -/
 
 namespace LeanVM.Rpm
@@ -104,7 +113,7 @@ theorem flatMap_kBytes_length (l : List K) : (l.flatMap K.toBytes).length = 8 * 
   | nil => rfl
   | cons a l ih => simp [List.flatMap_cons, kBytes_length, ih]; ring
 
-theorem pair_length (a b : Digest) : (digestBytes a ++ digestBytes b).length ≤ 2 ^ 37 := by
+theorem pair_length (a b : Digest256) : (digestBytes a ++ digestBytes b).length ≤ 2 ^ 37 := by
   simp [digestBytes_length]
 
 theorem bytecodeWords_length (prog : LeanIsaProgram) :
@@ -275,7 +284,7 @@ theorem widthsLE_readOod (n : ℕ) : WidthsLE maxWidth (readOod n) :=
       (Moves.seq' (Moves.sampleN _) fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
         Moves.pure (Q := fun _ ↦ True) trivial)
 
-theorem widthsLE_verifyExecution (bytecode : List K) (publicInput : Digest) :
+theorem widthsLE_verifyExecution (bytecode : List K) (publicInput : Digest256) :
     WidthsLE maxWidth (verifyExecution computedBytecodeValue bytecode publicInput) := by
   refine WidthsLE.seq (WidthsLE.of_moves (moves_readSizes bytecode)) fun p ↦ ?_
   obtain ⟨layout, logInverseRate⟩ := p
@@ -299,7 +308,7 @@ theorem widthsLE_verifyExecution (bytecode : List K) (publicInput : Digest) :
 end Phases
 
 /-- **Every commitment of the leanVM verifier program has width at most `128`.** -/
-theorem widthsLE_leanVmProgram (bytecode : List K) (publicInput : Digest) :
+theorem widthsLE_leanVmProgram (bytecode : List K) (publicInput : Digest256) :
     WidthsLE maxWidth (leanVmVerifierProgram bytecode publicInput) :=
   WidthsLE.seq (widthsLE_verifyExecution bytecode publicInput) fun _ ↦ trivial
 
@@ -328,7 +337,7 @@ theorem allQ_absorbNonce (sp : Sponge) (n : E) :
   allQueriesSatisfy_bind (allQ_absorb _ _ _) fun _ ↦
     allQueriesSatisfy_bind (allQ_duplex _) fun _ ↦ allQ_pure _
 
-theorem allQ_climb : ∀ (node : Digest) (q : ℕ) (ss : List Digest),
+theorem allQ_climb : ∀ (node : Digest256) (q : ℕ) (ss : List Digest256),
     AllQueriesSatisfy (climbWithHash callKeccak256 node q ss) Short
   | _, _, [] => allQueriesSatisfy_pure _ _
   | node, q, s :: ss => by
@@ -336,7 +345,7 @@ theorem allQ_climb : ∀ (node : Digest) (q : ℕ) (ss : List Digest),
     split <;>
       exact allQueriesSatisfy_bind (allQ_queryH₀ (pair_length _ _)) fun _ ↦ allQ_climb _ _ ss
 
-theorem allQ_openOne (root : Digest) (height width q : ℕ) (o : Opening)
+theorem allQ_openOne (root : Digest256) (height width q : ℕ) (o : Opening)
     (hw : width ≤ maxWidth) : AllQueriesSatisfy (openOneWithHash callKeccak256 root height width q o) Short := by
   unfold openOneWithHash
   split
@@ -348,7 +357,7 @@ theorem allQ_openOne (root : Digest) (height width q : ℕ) (o : Opening)
     omega
   · exact allQueriesSatisfy_pure _ _
 
-theorem allQ_openAll (root : Digest) (height width : ℕ) (hw : width ≤ maxWidth) :
+theorem allQ_openAll (root : Digest256) (height width : ℕ) (hw : width ≤ maxWidth) :
     ∀ (ps : List ℕ) (os : List Opening),
       AllQueriesSatisfy (openAllWithHash callKeccak256 root height width ps os) Short
   | [], _ => allQueriesSatisfy_pure _ _
@@ -360,7 +369,7 @@ theorem allQ_openAll (root : Digest) (height width : ℕ) (hw : width ≤ maxWid
     · exact allQueriesSatisfy_bind (allQ_openAll root height width hw qs os) fun _ ↦ allQueriesSatisfy_pure _ _
     · exact allQueriesSatisfy_pure _ _
 
-theorem allQ_openPhase (root : Digest) (height width : ℕ) (hw : width ≤ maxWidth) (ps : List ℕ)
+theorem allQ_openPhase (root : Digest256) (height width : ℕ) (hw : width ≤ maxWidth) (ps : List ℕ)
     (phase : List Opening) :
     AllQueriesSatisfy (openPhaseWithHash callKeccak256 root height width ps phase) Short := by
   unfold openPhaseWithHash
@@ -423,7 +432,7 @@ theorem allQ_runProof (P : VerifierProgram Bool) (seed : KeccakState) (π : Proo
   refine allQueriesSatisfy_bind (allQ_run P _ hP fun r hr ↦ by simp at hr) fun o ↦ ?_
   split <;> exact allQueriesSatisfy_pure _ _
 
-theorem allQ_hsRun : ∀ (fs : List (List Digest → Bytes)) (ds : List Digest),
+theorem allQ_hsRun : ∀ (fs : List (List Digest256 → Bytes)) (ds : List Digest256),
     (∀ f ∈ fs, ∀ ds, (f ds).length ≤ 2 ^ 37 + 9) →
       AllQueriesSatisfy (Seed.hsRun callKeccak256 fs ds) Short
   | [], _, _ => allQueriesSatisfy_pure _ _
@@ -492,11 +501,11 @@ theorem allQ_arrayMapM {β γ : Type} (f : β → OracleComp KeccakCalls γ) (xs
   rw [Array.mapM_eq_mapM_toList, map_eq_bind_pure_comp]
   exact allQueriesSatisfy_bind (allQ_mapM f _ h) fun _ ↦ allQ_pure _
 
-theorem allQ_parentsM (level : Array Digest) (n : ℕ) :
+theorem allQ_parentsM (level : Array Digest256) (n : ℕ) :
     AllQueriesSatisfy (parentsWithHash callKeccak256 level n) Short :=
   allQ_arrayMapM _ _ fun _ _ ↦ allQ_queryH₀ (pair_length _ _)
 
-theorem allQ_levelsM : ∀ (k : ℕ) (level : Array Digest),
+theorem allQ_levelsM : ∀ (k : ℕ) (level : Array Digest256),
     AllQueriesSatisfy (levelsWithHash callKeccak256 k level) Short
   | 0, _ => allQ_pure _
   | k + 1, level => by
@@ -518,20 +527,20 @@ theorem allQ_leafDigestsM (height : ℕ) {word : Word} (hw : RowsLE word) :
     AllQueriesSatisfy (leafDigestsWithHash callKeccak256 height word) Short :=
   allQ_arrayMapM _ _ fun i _ ↦ allQ_queryH₀ (row_length hw i)
 
-theorem allQ_searchM (bits : ℕ) (sp : Sponge) :
-    ∀ (count n : ℕ), AllQueriesSatisfy (searchM callKeccakF1600 bits sp n count) Short
+theorem allQ_searchM (bits : ℕ) (o : Bool) (sp : Sponge) :
+    ∀ (count n : ℕ), AllQueriesSatisfy (searchM callKeccakF1600 bits o sp n count) Short
   | 0, _ => allQ_pure _
   | count + 1, n => by
     simp only [searchM]
     refine allQueriesSatisfy_bind (allQ_absorbNonce _ _) fun r ↦ ?_
     split
     · exact allQ_pure _
-    · exact allQ_searchM bits sp count (n + 1)
+    · exact allQ_searchM bits o sp count (n + 1)
 
-theorem allQ_findNonceM (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
-    AllQueriesSatisfy (findNonceM callKeccakF1600 bits sp fuel) Short := by
+theorem allQ_findNonceM (bits : ℕ) (o : Bool) (sp : Sponge) (fuel : ℕ) :
+    AllQueriesSatisfy (findNonceM callKeccakF1600 bits o sp fuel) Short := by
   unfold findNonceM
-  exact allQ_searchM _ _ _ _
+  exact allQ_searchM _ _ _ _ _
 
 /-- **Locality**: the words a strategy commits along the run from `h` depend on the challenges
 only at the histories extending `h`. -/
@@ -598,7 +607,7 @@ theorem treesOK_append_of_nil {cs : List Tree} {h : List Ev} (e : Ev) (he : comm
   exact hT
 
 theorem treesOK_commit {cs : List Tree} {h : List Ev} (hT : TreesOK cs h) (ht w : ℕ) (W : Word)
-    (lv : Array (Array Digest)) : TreesOK (cs ++ [⟨ht, W, lv⟩]) (h ++ [Ev.commit ht w W]) := by
+    (lv : Array (Array Digest256)) : TreesOK (cs ++ [⟨ht, W, lv⟩]) (h ++ [Ev.commit ht w W]) := by
   unfold TreesOK at hT ⊢
   rw [commits_append, List.map_append, List.map_append, hT]
   rfl
@@ -636,7 +645,7 @@ theorem allQ_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} :
         (histOK_append_of_nil _ rfl hh) (treesOK_append_of_nil _ rfl hT)
   | .grind bits k, sp, h, cs, hP, hG, hh, hT => by
     simp only [proveFromM]
-    refine allQueriesSatisfy_bind (allQ_findNonceM _ _ _) fun o ↦ ?_
+    refine allQueriesSatisfy_bind (allQ_findNonceM _ _ _ _) fun o ↦ ?_
     split
     · exact allQ_pure _
     · exact allQueriesSatisfy_bind (allQ_absorbNonce _ _) fun r ↦
@@ -690,45 +699,20 @@ theorem allQ_romHonestComp (prog : LeanIsaProgram) (input : PublicInput) (S : St
     allQueriesSatisfy_bind (allQ_proveM _ _ seed fuel (widthsLE_leanVmProgram _ _) hs)
       fun _ ↦ allQ_pure _
 
--- Comparing the honest strategy's `shapedI` with itself unfolds the strategy; the default budget
--- does not cover it.
-set_option maxHeartbeats 1000000 in
 /-- The honest strategy of a witness commits well-shaped words. -/
 theorem shaped_of {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {ρ : ℕ} {s : LeanIsa.Sizes}
     {w : Air.Flat.EnsembleWitness (Arithmetization.leanIsaEnsemble prog t.logMemorySize)}
     (hw : Complete.HonestFor prog input t ρ w s) (chal : List Ev → E) :
     shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
       (Complete.leanVmProver prog s ρ (LeanIsa.stackOf prog s w)) chal := by
-  obtain ⟨hρ', hw', hs', hadm', -⟩ := hw
-  with_reducible exact
-    (Complete.runI_leanVmProgram (input := input) hadm' hρ' (LeanIsa.m3Honest_stackOf hw' hs') chal).2
-
--- As for `shaped_of`.
-
-/-- The honest prover's queries: the seed's four, and `leanVmCost = 54825` quarters at the
-prover's factor. -/
-theorem isTotalQueryBound_honestComp' (prog : LeanIsaProgram) (input : PublicInput) (t :
-    Execution prog)
-    (ρ fuel : ℕ) :
-    IsTotalQueryBound (Complete.honestComp prog input t ρ fuel)
-      (2 + 54825 * (2 ^ 29 + 2 * fuel + 2)) := by
-  by_cases hex : ∃ w s, Complete.HonestFor prog input t ρ w s
-  · unfold Complete.honestComp
-    simp only [hex, ↓reduceDIte]
-    have h := Rom.isTotalQueryBound_honestComp
-      (costLE_leanVmProgram (bytecodeWords prog) (publicInputDigest input)) (Complete.leanVmProver
-        prog hex.choose_spec.choose ρ (LeanIsa.stackOf prog hex.choose_spec.choose hex.choose))
-      fuel (σ := leanVmSeed (bytecodeWords prog) (publicInputDigest input))
-    have hc : leanVmCost = 54825 := by decide
-    rw [hc] at h
-    exact h
-  · unfold Complete.honestComp
-    simp only [hex, ↓reduceDIte]
-    trivial
+  -- Destructuring `hw` or elaborating against the goal would unfold the strategy's run.
+  unfold Complete.HonestFor at hw
+  with_reducible exact (Complete.runI_leanVmProgram (input := input) hw.2.2.2.1 hw.1
+    (LeanIsa.m3Honest_stackOf hw.2.1 hw.2.2.1) chal).2
 
 end Prover
 
-/-- **A prover of at most `2 + 54825 · (2^27 + 2·fuel + 2)` short queries and the verifier make
+/-- **A prover of at most `2 + 54825 · (2^29 + 2·fuel + 2)` short queries and the verifier make
 at most `completenessPermCalls fuel` permutation calls.** -/
 theorem isWeightBound_proverVerifier {X : OracleComp KeccakCalls Proof} (prog : LeanIsaProgram)
     (input : PublicInput) {fuel : ℕ}
@@ -750,7 +734,7 @@ theorem isWeightBound_proverVerifier {X : OracleComp KeccakCalls Proof} (prog : 
       allQ_verifier prog input proof).mono fun _ h ↦ hashBlocks_le_of_short h)
 
 /-- The specification's honest prover of any strategy makes at most
-`2 + 54825 · (2^27 + 2·fuel + 2)` queries. -/
+`2 + 54825 · (2^29 + 2·fuel + 2)` queries. -/
 theorem isTotalQueryBound_romHonestComp (prog : LeanIsaProgram) (input : PublicInput) (S : Strategy)
     (fuel : ℕ) :
     IsTotalQueryBound (Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
@@ -763,8 +747,6 @@ theorem isTotalQueryBound_romHonestComp (prog : LeanIsaProgram) (input : PublicI
   rw [hc] at h
   exact h
 
--- As for `shaped_of`.
-set_option maxHeartbeats 1000000 in
 /-- **The specification's honest prover at an honest witness, then the verifier, make at most
 `completenessPermCalls fuel` permutation calls.** -/
 theorem isWeightBound_romHonest {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
@@ -777,7 +759,7 @@ theorem isWeightBound_romHonest {prog : LeanIsaProgram} {input : PublicInput} {t
         (Complete.leanVmProver prog s ρ (LeanIsa.stackOf prog s w)) fuel >>= fun proof ↦
           verifierWithHash callKeccak256 callKeccakF1600 prog input proof) hashBlocks (completenessPermCalls fuel) :=
   isWeightBound_proverVerifier prog input (isTotalQueryBound_romHonestComp prog input _ fuel)
-    (allQ_romHonestComp prog input _ fuel (shaped_of hw))
+    (allQ_romHonestComp prog input _ fuel (by with_reducible exact shaped_of hw))
 
 end LeanVM.Rpm
 

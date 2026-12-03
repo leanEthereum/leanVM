@@ -8,6 +8,8 @@ module
 
 public import LeanVM.Guest.B1.Tables.Kids.Walk
 public import LeanVM.Guest.B1.Selectors.BlockSelectorTab
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«block_selector_tab__L»
 
 /-!
 # `block_selector_tab`, loading from a region
@@ -50,8 +52,8 @@ variable {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop}
 
 /-- **A nibble's pointers**: the eq weight's and the share's, each the table's times its digit. -/
 theorem btNib_ptr {n k : ℕ} (h : Stmt.HoldsList C rd σ (btNibT n k) True kret) :
-    LoadHolds rd (σ (.n 0)) k (σ (.n (btC k))) ∧ σ (.n (btPe k)) = σ (.n 1) * σ (.n (btC k)) ∧
-      σ (.n (btPg k)) = σ (.n 2) * σ (.n (btC k)) := by
+    LoadHolds rd (σ (.n (valf% «block_selector_tab» "digits"))) k (σ (.n (btC k))) ∧ σ (.n (btPe k)) = σ (.n (valf% «block_selector_tab» "eq_tab")) * σ (.n (btC k)) ∧
+      σ (.n (btPg k)) = σ (.n (valf% «block_selector_tab» "g_tab")) * σ (.n (btC k)) := by
   unfold btNibT at h
   rw [tb_holdsList_append_noRet rfl] at h
   obtain ⟨h1, h2⟩ := h
@@ -73,9 +75,9 @@ end
 theorem block_selector_tab_relIn {n : ℕ} (hn : n < 34) {rd : Reader} {R : ℕ → Prop}
     {sb eqt gt : E} {rets : List E} (hsb : PtrIn R sb (btN n))
     (hd : ∀ k < btN n, ∃ u < 2 ^ btW n k, LoadHolds rd sb k (gen ^ u))
-    (he : PtrIn R eqt (32 * btN n)) (hg : PtrIn R gt (16 * btN n))
-    (h : coreProgram.Rel rd (lName "block_selector_tab" n) [sb, eqt, gt] rets) :
-    coreProgram.RelIn rd R (lName "block_selector_tab" n) [sb, eqt, gt] rets := by
+    (he : PtrIn R eqt (8 * n)) (hg : PtrIn R gt (4 * n))
+    (h : coreProgram.Rel rd (lName blockSelectorTabS n) [sb, eqt, gt] rets) :
+    coreProgram.RelIn rd R (lName blockSelectorTabS n) [sb, eqt, gt] rets := by
   obtain ⟨fn, hf, hp, hb⟩ := btFound hn
   refine relIn_of_flatRel (hnl := bt_noLoadIte n hn) hf hb (bt_flat n hn) h fun σ hpar hh ↦ ?_
   rw [hp] at hpar
@@ -99,12 +101,17 @@ theorem block_selector_tab_relIn {n : ℕ} (hn : n < 34) {rd : Reader} {R : ℕ 
       obtain ⟨hld, he', hg'⟩ := btNib_ptr (hpre.1 k hk)
       obtain ⟨u, hu, hdu⟩ := hd k hk
       rw [p0] at hld
-      have hc : σ (.n (btC k)) = gen ^ u := tb_loadHolds_unique hld hdu
+      have hc : σ (.n (btC k)) = gen ^ u := loadHolds_unique hld hdu
       have hw4 := btW_le n k
       have h16 : 2 ^ btW n k ≤ 16 :=
         calc 2 ^ btW n k ≤ 2 ^ 4 := Nat.pow_le_pow_right (by norm_num) hw4
           _ = 16 := by norm_num
       have : k + 1 ≤ btN n := hk
+      have hwn : 4 * k + btW n k ≤ n := by unfold btW btN at *; split <;> omega
+      have hwp : 2 ^ btW n k * 2 ≤ 8 * btW n k + 2 ∧ 2 ^ btW n k ≤ 4 * btW n k := by
+        have h1 := btW_pos hk
+        generalize btW n k = w at hw4 h1 ⊢
+        interval_cases w <;> norm_num
       subst hpb
     · rw [he', p1, hc]
       exact ptrIn_mul (ptrIn_mono he (by omega))
@@ -113,8 +120,8 @@ theorem block_selector_tab_relIn {n : ℕ} (hn : n < 34) {rd : Reader} {R : ℕ 
   · exfalso
     obtain ⟨t, ht, -⟩ := List.mem_map.mp hc
     obtain ⟨s, hs, hst⟩ := List.mem_filterMap.mp ht
-    have := hnc s hs
-    cases s <;> simp_all [noCallSB, Stmt.callSF, Main.Stmt.callS]
+    rw [callSF_eq_none_of_noCall (hnc s hs)] at hst
+    exact nomatch hst
 
 end
 end LeanVM.Guest.B1.Tables

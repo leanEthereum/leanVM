@@ -2,7 +2,7 @@
   LeanVM.Guest.Count.StaticW
 
   The instruction counts of `verify_tables`' and `check_opening_terminal`'s statically bounded
-  callees, `verify_tables_loop0`, `shared_selector_tables_loop0` and `check_opening_terminal_loop0`, by name, read off the `W` count certificates
+  callees, `verify_tables_loop0`, `shared_selector_tables_loop0` and `check_opening_terminal_loop0`, by index, read off the `W` count certificates
   (`Memory/GuestCnt`), per opcode at `B2C.ωArm B2C.xmssArmC op`.
 -/
 
@@ -12,7 +12,7 @@ public import LeanVM.Guest.Memory.GuestCnt
 public import LeanVM.Guest.Count.Words
 
 /-!
-# Counts by name, from the `W` certificates
+# Counts by function, from the `W` certificates
 
 `kuSB op f` is the constant of `f`'s certificate counting `op`'s instructions, `kuSK op f` a loop
 helper's per iteration (`0` otherwise). `kuOkB op j f` (`kuOkK op j f`) checks that core function
@@ -27,8 +27,8 @@ open LeanVM.Guest.Data
 
 @[expose] public section
 
-/-- The `W` certificates counting `op`'s instructions, by name. -/
-noncomputable def kuCert (op : Opcode) : String → Cert := cntCert op
+/-- The `W` certificates counting `op`'s instructions, by function. -/
+noncomputable def kuCert (op : Opcode) : FnId → Cert := cntCert op
 
 /-- The `W` certificates counting `op`'s instructions, by core index. -/
 noncomputable def kuCertJ (op : Opcode) : ℕ → Cert := cntCertJ op
@@ -38,18 +38,18 @@ theorem ku_checked (op : Opcode) :
     Checked coreProgram false (kuCert op) (B2C.ωArm B2C.xmssArmC op) :=
   cnt_checked op
 
-theorem kuCert_idx {op : Opcode} {j : ℕ} {f : String} (h : (coreProgram[j]?).map Fn.name = some f) :
+theorem kuCert_idx {op : Opcode} {j : ℕ} {f : FnId} (h : (coreProgram[j]?).map Fn.id = some f) :
     kuCert op f = kuCertJ op j :=
   cntCert_idx h
 
 /-- The constant of `f`'s certificate counting `op`'s instructions, `0` if none. -/
-noncomputable def kuSB (op : Opcode) (f : String) : ℕ :=
+noncomputable def kuSB (op : Opcode) (f : FnId) : ℕ :=
   match kuCert op f with
   | .stat _ b _ => b.c
   | _ => 0
 
 /-- A loop helper's instructions of `op` per iteration, `0` if none. -/
-noncomputable def kuSK (op : Opcode) (f : String) : ℕ :=
+noncomputable def kuSK (op : Opcode) (f : FnId) : ℕ :=
   match kuCert op f with
   | .loop _ _ b _ => b.c
   | _ => 0
@@ -66,25 +66,25 @@ noncomputable def kuSKJ (op : Opcode) (j : ℕ) : ℕ :=
   | .loop _ _ b _ => b.c
   | _ => 0
 
-theorem kuSB_idx {op : Opcode} {j : ℕ} {f : String} (h : (coreProgram[j]?).map Fn.name = some f) :
+theorem kuSB_idx {op : Opcode} {j : ℕ} {f : FnId} (h : (coreProgram[j]?).map Fn.id = some f) :
     kuSB op f = kuSBJ op j := by
   unfold kuSB kuSBJ; rw [kuCert_idx h]
 
-theorem kuSK_idx {op : Opcode} {j : ℕ} {f : String} (h : (coreProgram[j]?).map Fn.name = some f) :
+theorem kuSK_idx {op : Opcode} {j : ℕ} {f : FnId} (h : (coreProgram[j]?).map Fn.id = some f) :
     kuSK op f = kuSKJ op j := by
   unfold kuSK kuSKJ; rw [kuCert_idx h]
 
 /-- Core function `j` is `f`, its certificate counting `op`'s instructions constant. -/
-noncomputable def kuOkB (op : Opcode) (j : ℕ) (f : String) : Bool :=
-  decide ((coreProgram[j]?).map Fn.name = some f) && certConstB (kuCertJ op j)
+noncomputable def kuOkB (op : Opcode) (j : ℕ) (f : FnId) : Bool :=
+  decide ((coreProgram[j]?).map Fn.id = some f) && certConstB (kuCertJ op j)
 
 /-- Core function `j` is `f`, its certificate counting `op`'s instructions a loop's, constant per
 iteration and ending at its argument `1`. -/
-noncomputable def kuOkK (op : Opcode) (j : ℕ) (f : String) : Bool :=
-  decide ((coreProgram[j]?).map Fn.name = some f) && certLoopB (kuCertJ op j)
+noncomputable def kuOkK (op : Opcode) (j : ℕ) (f : FnId) : Bool :=
+  decide ((coreProgram[j]?).map Fn.id = some f) && certLoopB (kuCertJ op j)
 
 /-- **`f`'s instructions of `op` within `kuSB op f`.** -/
-theorem kuSB_weightLe {op : Opcode} {j : ℕ} {f : String} (h : kuOkB op j f = true) :
+theorem kuSB_weightLe {op : Opcode} {j : ℕ} {f : FnId} (h : kuOkB op j f = true) :
     WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) f fun _ => kuSB op f := by
   simp only [kuOkB, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨hn, hk⟩ := h
@@ -101,7 +101,7 @@ theorem kuSB_weightLe {op : Opcode} {j : ℕ} {f : String} (h : kuOkB op j f = t
   · rw [hw] at hk; cases hk
 
 /-- **Loop helper `f`'s instructions of `op` within `kuSK op f` per iteration.** -/
-theorem kuSK_loop {op : Opcode} {j : ℕ} {f : String} (h : kuOkK op j f = true) :
+theorem kuSK_loop {op : Opcode} {j : ℕ} {f : FnId} (h : kuOkK op j f = true) :
     LoopWeightLe (B2C.ωArm B2C.xmssArmC op) f (kuSK op f) := by
   simp only [kuOkK, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨hn, hk⟩ := h

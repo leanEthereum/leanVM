@@ -59,20 +59,13 @@ theorem runsTo_det {α : Type} {p : VerifierProgram α} {s t1 t2 : Fs} {xs1 xs2 
 /-- A run is an equation of the carried run, on any rest of the stream. -/
 theorem RunsTo.runT_eq {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α}
     (h : RunsTo p s xs a s') (hc : ∃ sp, s.Carries sp) (rest : List E)
-    (os : List (List Opening)) (R : List (Digest × ℕ × ℕ)) :
+    (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ)) :
     runT p ⟨s, none, xs ++ rest, os, R⟩ = some (a, ⟨s', none, rest, os, R⟩) := by
   obtain ⟨sp, hsp⟩ := hc
   obtain ⟨sp', hc', he⟩ := h sp hsp rest os R
   rw [runT_of_runId p ⟨s, none, xs ++ rest, os, R⟩ sp hsp a _ he]
   obtain ⟨e1, e2⟩ := eq_fsOfT (g := none) hc'
   rw [← e1, ← e2]
-
-/-- `RunsTo.runT_eq` for a run reading nothing. -/
-theorem RunsTo.runT_eq0 {α : Type} {p : VerifierProgram α} {s s' : Fs} {a : α}
-    (h : RunsTo p s [] a s') (hc : ∃ sp, s.Carries sp) (rest : List E)
-    (os : List (List Opening)) (R : List (Digest × ℕ × ℕ)) :
-    runT p ⟨s, none, rest, os, R⟩ = some (a, ⟨s', none, rest, os, R⟩) :=
-  RunsTo.runT_eq h hc rest os R
 
 theorem runT_bind' {α β : Type} (p : VerifierProgram α) (f : α → VerifierProgram β) (st : TSt) :
     runT (p >>= f) st = (runT p st).bind (fun r ↦ runT (f r.1) r.2) := runT_bind p f st
@@ -195,7 +188,7 @@ theorem bcShare_run (weights low : List E) (s : Fs) {bcW : List E} (hl : bcW.len
 
 /-- **The bytecode share's final check**, from an accepting carried run. -/
 theorem bcShare_inv (weights low : List E) {s : Fs} (hc : ∃ sp, s.Carries sp) {bcW : List E}
-    (hl : bcW.length = 10) {rest : List E} {os : List (List Opening)} {R : List (Digest × ℕ × ℕ)}
+    (hl : bcW.length = 10) {rest : List E} {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)}
     {r : E × List E × E} {st : TSt}
     (h : runT (bytecodeShare weights low) ⟨s, none, bcW ++ rest, os, R⟩ = some (r, st)) :
     bcClaim s bcW = dot (eqKernel (bcSlots s bcW)) weights * bcW.getD 9 0 := by
@@ -231,7 +224,7 @@ structure VtHonest where
   /-- The memory's log-size. -/
   lm : ℕ
   /-- The public input. -/
-  pi : Digest
+  pi : Digest256
   /-- The slot weights. -/
   weights : List E
   /-- The bus point. -/

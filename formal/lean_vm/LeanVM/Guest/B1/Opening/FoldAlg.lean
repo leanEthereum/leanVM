@@ -7,13 +7,13 @@
 
 module
 
-public import Statement.LeanVmVerifier
+public import Statement.Verifier.Lib
 public import LeanVM.Guest.Value.Tower
 
 /-!
 # A query's fold, algebraically
 
-`foldRow` (`Statement/LeanVmVerifier.lean`) folds adjacent lanes `(f, g)` to `g + t·f`,
+`foldRow` (`Statement/Verifier/Whir.lean`) folds adjacent lanes `(f, g)` to `g + t·f`,
 `t = α + β·x`. The guest (`opening_query`) folds the same way round by round, so its round `j`'s
 outputs are the Spec's lanes after `j + 1` rounds, and its last lane is the Spec's
 (`guestFold_eq`, `guestFold_value`).
@@ -113,7 +113,7 @@ theorem guestFold_eq {x : E} {rounds : List FoldRound} {n : ℕ} (hn : rounds.le
     have h2 : 2 ^ n = 2 * 2 ^ (n - 1) := by rw [← pow_succ']; congr 1; omega
     rw [lanesAt_succ x rounds lanes (by omega), getD_foldLanesE _ _ _ _ (by rw [hL]; omega),
       ha0 m hm, ht 0 hj]
-    all_goals simp only [lanesAt, List.take_zero, List.foldl_nil]
+    simp only [lanesAt, List.take_zero, List.foldl_nil]
   | succ j ih =>
     intro hj m hm
     have hL := hlen (j + 1) (by omega)

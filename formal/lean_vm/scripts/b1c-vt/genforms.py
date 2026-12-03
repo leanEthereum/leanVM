@@ -13,8 +13,8 @@ evvar={}   # copy var -> k
 for (p,b,k) in EV: evvar[b+3]=k
 BASE=[0,13,26,33,47,61]; WIDTH=[13,13,7,14,14,92]
 # The forms' window, the ξ powers multiplying the push/pull/count forms, W's and β's variables.
-WLO, WHI = 2685, 5524
-XI = (2613, 2614, 2615)
+from vtanchor import WLO, WHI
+XI = (2308, 2309, 2310)
 WV, BV = 13, 14
 # Each table's form values per side: the operands of its `ξ²·F0`, `ξ³·F1`, `ξ⁴·F2`, in table order.
 def _formvals():
@@ -64,6 +64,7 @@ FV = _formvals()
 RAW={}
 for line in open(IRF).read().splitlines():
     k,_,s=line.partition(': ')
+    if k == 'params': continue
     s=s.strip()
     if s.endswith(' ::'): s=s[:-3]
     RAW[int(k)]=s
@@ -126,7 +127,7 @@ def block_lemma(t,sd,bi,s,B,blk,ch,diff=False):
     for q in sorted(acc):
         o=parse_atom(RAW[q])
         if o[0]=='load':
-            L.append(f'  have e{q} := tb_loadHolds_unique a{q} (hw {o[1][2]} (by norm_num))')
+            L.append(f'  have e{q} := loadHolds_unique a{q} (hw {o[1][2]} (by norm_num))')
             rws.append(f'e{q}')
         else:
             rws.append(f'a{q}')

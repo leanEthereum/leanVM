@@ -15,6 +15,7 @@ public import LeanVM.Guest.B1.Terminal.Loop15Complete
 public import LeanVM.Guest.B1.Ring.WeightComplete
 public import LeanVM.Guest.B1.Terminal.Holds
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.KernelRfl
 
 /-!
 # The terminal's callees
@@ -27,9 +28,8 @@ log `m` and `KECCAK`'s `τ`.
 
 The honest buffers: `eqChain s as bs`, the prefix products `eq_prefix_chain` writes from the seed
 `s`; `piW`, the public input's chain. `termKids`: the 101 callees in order, each column selector reading the selector
-tables' result (`selKid`); `termKids_complete`: each is complete, placed (`eqc_kid_complete`,
-`l15_kid_complete`, B1-c's `selector_tables_completeAt`, `cs_completeAt`, `rsw_completeAt`), the
-last the out-of-domain claim's chain, seeded with the next power of `λ`.
+tables' result (`selKid`); the last the out-of-domain claim's chain, seeded with the next power of `λ`; each is complete,
+placed, within its bound (`termKids_completeB`, `Terminal/TermCompleteB`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -76,6 +76,22 @@ def TermRegion (B : TermBases) (nz nc τ nm : ℕ) (i : ℕ) : Prop :=
     (B.zv ≤ i ∧ i < B.zv + (τ + 6)) ∨ (B.zv + 39 ≤ i ∧ i < B.zv + 39 + (τ + 6)) ∨
     (B.ct ≤ i ∧ i < B.ct + 64) ∨ (B.pt ≤ i ∧ i < B.pt + 40) ∨ (B.pt1 ≤ i ∧ i < B.pt1 + 40) ∨
     (B.oz ≤ i ∧ i < B.oz + nm)
+
+/-- A goal `TermRegion … i`, one range at a time by `omega` (on the whole disjunction `omega` splits on every
+range). -/
+macro "term_region" : tactic => `(tactic| (unfold TermRegion; first
+  | (left; exact ⟨by omega, by omega⟩)
+  | (iterate 1 right); left; exact ⟨by omega, by omega⟩
+  | (iterate 2 right); left; exact ⟨by omega, by omega⟩
+  | (iterate 3 right); left; exact ⟨by omega, by omega⟩
+  | (iterate 4 right); left; exact ⟨by omega, by omega⟩
+  | (iterate 5 right); left; exact ⟨by omega, by omega⟩
+  | (iterate 6 right); left; exact ⟨by omega, by omega⟩
+  | (iterate 7 right); left; exact ⟨by omega, by omega⟩
+  | (iterate 8 right); left; exact ⟨by omega, by omega⟩
+  | (iterate 9 right); left; exact ⟨by omega, by omega⟩
+  | (iterate 10 right); exact ⟨by omega, by omega⟩
+  | omega))
 
 /-- The honest data the terminal's callees use. -/
 structure TermData where
@@ -157,7 +173,7 @@ def stRes (pv : List (List E × Main.Layout)) : List E × Main.Layout := pv.getD
 /-- **Committed column `c`'s selector**, on `selector_tables`' result (entered when it is one). -/
 noncomputable def selKid (D : TermData) (c : ℕ) : KidD := fun pv =>
   open Classical in
-  ⟨Tables.lName "column_selector" (D.KC.getD c 0),
+  ⟨Tables.lName columnSelectorS (D.KC.getD c 0),
     decide (Tables.stOut D.B.pt D.B.pt1 (pt32 D.x) (pt132 D.x) (stRes pv).1 (stRes pv).2),
     [gen ^ D.OF.getD c 0, (stRes pv).1.getD 0 0, ofK (addressOfIndex (D.B.gsq + 34))],
     if Tables.stOut D.B.pt D.B.pt1 (pt32 D.x) (pt132 D.x) (stRes pv).1 (stRes pv).2 then
@@ -167,31 +183,31 @@ noncomputable def selKid (D : TermData) (c : ℕ) : KidD := fun pv =>
 
 /-- **`check_opening_terminal`'s callees, in order**, its buffers from `b0`. -/
 noncomputable def termKids (Lin : Main.Layout) (D : TermData) (b0 : ℕ) : List KidD :=
-  [fun _ => ⟨"eq_prefix_chain", true,
+  [fun _ => ⟨fn_idx% «eq_prefix_chain», true,
       [ofK (addressOfIndex b0), word 1 0, ofK (addressOfIndex D.B.zeta), ofK (addressOfIndex
           D.B.pt1), D.gmu],
       (b0, eqChain (word 1 0) D.zs ((p1Of D.x).take D.zs.length)) :: Lin, Returns []⟩,
-    fun _ => ⟨"eq_prefix_chain", true,
+    fun _ => ⟨fn_idx% «eq_prefix_chain», true,
       [ofK (addressOfIndex (b0 + 35)), word 1 0, ofK (addressOfIndex D.B.chi), ofK (addressOfIndex
           D.B.pt1), D.gzcn],
       (b0 + 35, eqChain (word 1 0) D.chis ((p1Of D.x).take D.chis.length)) :: Lin, Returns []⟩,
-    fun _ => ⟨name% «check_opening_terminal_loop0», decide (word 2 0 + D.glm ≠ 0),
+    fun _ => ⟨fn_idx% «check_opening_terminal_loop0», decide (word 2 0 + D.glm ≠ 0),
       [word 2 0, D.glm, ofK (addressOfIndex (b0 + 70)), ofK (addressOfIndex D.B.pt1)],
       (b0 + 70, piW D.rm (p1Of D.x) D.m) :: Lin, Returns []⟩,
-    fun _ => ⟨"selector_tables", true, [ofK (addressOfIndex D.B.pt), ofK (addressOfIndex D.B.pt1)],
+    fun _ => ⟨fn_idx% «selector_tables», true, [ofK (addressOfIndex D.B.pt), ofK (addressOfIndex D.B.pt1)],
       Tables.stLin D.B.pt D.B.pt1 (pt32 D.x) (pt132 D.x),
       Tables.stOut D.B.pt D.B.pt1 (pt32 D.x) (pt132 D.x)⟩] ++
   (List.range Tables.nCommittedCols).map (selKid D) ++
-  [fun _ => ⟨"eq_prefix_chain", true,
+  [fun _ => ⟨fn_idx% «eq_prefix_chain», true,
       [ofK (addressOfIndex (b0 + 105)), word 1 0, ofK (addressOfIndex D.B.zv), ofK (addressOfIndex D.B.pt1), D.gtau * word 64 0],
       (b0 + 105, eqChain (word 1 0) D.outPt ((p1Of D.x).take D.outPt.length)) :: Lin, Returns []⟩,
-    fun _ => ⟨"ring_switch_weight", true,
+    fun _ => ⟨fn_idx% «ring_switch_weight», true,
       [ofK (addressOfIndex D.B.zv) * word 549755813888 0, ofK (addressOfIndex D.B.pt1), ofK
           (addressOfIndex D.B.ct),
         D.gtau * word 64 0],
       [(D.B.zv + 39, D.ringPoint), (D.B.pt1, (p1Of D.x).take (D.τ + 6)), (D.B.ct, D.coeffs)],
       Returns [ringWeight D.ringPoint (((p1Of D.x).take (D.τ + 6)).map (1 + ·)) D.coeffs]⟩,
-    fun _ => ⟨"eq_prefix_chain", true,
+    fun _ => ⟨fn_idx% «eq_prefix_chain», true,
       [ofK (addressOfIndex (b0 + 146)), D.sO, ofK (addressOfIndex D.B.oz), ofK (addressOfIndex D.B.pt1),
         D.gm],
       (b0 + 146, eqChain D.sO D.ood ((p1Of D.x).take D.ood.length)) :: Lin, Returns []⟩]
@@ -202,10 +218,10 @@ theorem termKids_length (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
 
 /-! ## Each callee, complete -/
 
-theorem eqc_pure : coreProgram.PureIn ("eq_prefix_chain" :: eqPrefixRunNames) :=
+theorem eqc_pure : coreProgram.PureIn (fn_idx% «eq_prefix_chain» :: eqPrefixRunNames) :=
   Tables.pureIn_of_pureInB (by decide +kernel)
 
-theorem l15_pure : coreProgram.PureIn [name% «check_opening_terminal_loop0»] :=
+theorem l15_pure : coreProgram.PureIn [fn_idx% «check_opening_terminal_loop0»] :=
   Tables.pureIn_of_pureInB (by decide +kernel)
 
 theorem low_rc {κ : ℕ} (hκ : 6 ≤ κ) {rd : Reader} (hl : LowDef κ rd) {n : ℕ} (hn : n ≤ 40) :
@@ -220,134 +236,7 @@ theorem low_rc {κ : ℕ} (hκ : 6 ≤ κ) {rd : Reader} (hl : LowDef κ rd) {n 
   exact ⟨gen ^ (40 - n), t1, t2, ⟨gen_pow_isInK n, by rw [a]; exact h1⟩,
     by rw [← pow_add, Nat.add_sub_cancel' hn], ⟨gen_pow_isInK _, by rw [a]; exact h2⟩⟩
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
-
-/-- **A prefix chain, complete, placed**: on the runs `as` at `g^ba` and `bs` at `g^bb`, its
-chain `eqChain s as bs` at `g^b`. -/
-theorem eqc_kid_complete (κ : ℕ) (hκ : 6 ≤ κ) {b ba bb : ℕ} {s : E} {as bs : List E} {cg : E}
-    {L : Main.Layout} (hn : as.length ≤ 40) (hbs : bs.length = as.length) (hcg : cg = gen ^ as.length)
-    (hrd : ∀ rd, LowDef κ rd → MemL rd L → ReadsAt rd (ofK (addressOfIndex ba)) as ∧ ReadsAt rd (ofK (addressOfIndex bb)) bs)
-    (hR : ∀ i, (ba ≤ i ∧ i < ba + as.length) ∨ (bb ≤ i ∧ i < bb + as.length) → RegionL L i) :
-    CompleteAtD fs cert κ "eq_prefix_chain" ((b, eqChain s as bs) :: L)
-      [ofK (addressOfIndex b), s, ofK (addressOfIndex ba), ofK (addressOfIndex bb), cg]
-          (Returns []) := by
-  refine Lift.completeAtD_of_relIn eqc_pure List.mem_cons_self fun rd hl hm => ?_
-  have hm0 : ReadsAt rd (ofK (addressOfIndex b)) (eqChain s as bs) := hm _ List.mem_cons_self
-  have hmL : MemL rd L := fun q hq => hm q (List.mem_cons_of_mem _ hq)
-  obtain ⟨ha, hb⟩ := hrd rd hl hmL
-  subst hcg
-  refine eqc_relIn hn (fun i hi => ?_) ((eq_prefix_chain_holds rd _ _).mpr
-    ⟨rfl, low_rc hκ hl hn, as.length, by omega, rfl, as, bs, rfl, hbs, ha, hb, fun j hj => ?_⟩)
-  · rcases hi with hi | hi
-    · exact regionL_head hi.1 (by rw [eqChain_length]; omega)
-    · exact regionL_cons _ (hR i hi)
-  · have := hm0 j (by rw [eqChain_length]; omega)
-    simpa [eqChain] using this
-
-/-- **The public input's chain's loop, complete, placed**: from `g`, over the chain `piW` at `g^b`
-and the point's complements `ps` at `g^bp`. -/
-theorem l15_kid_complete (κ : ℕ) {b bp m : ℕ} {rm glm : E} {ps : List E} {L : Main.Layout}
-    (hm2 : 2 ≤ m) (hglm : glm = gen ^ m) (hps : m ≤ ps.length)
-    (hrd : ∀ rd, LowDef κ rd → MemL rd L → ReadsAt rd (ofK (addressOfIndex bp)) ps)
-    (hR : ∀ i, bp ≤ i ∧ i < bp + m → RegionL L i) :
-    CompleteAtD fs cert κ name% «check_opening_terminal_loop0» ((b, piW rm ps m) :: L)
-      [word 2 0, glm, ofK (addressOfIndex b), ofK (addressOfIndex bp)] (Returns []) := by
-  refine Lift.completeAtD_of_relIn l15_pure List.mem_cons_self fun rd hl hm => ?_
-  have hm0 : ReadsAt rd (ofK (addressOfIndex b)) (piW rm ps m) := hm _ List.mem_cons_self
-  have hmL : MemL rd L := fun q hq => hm q (List.mem_cons_of_mem _ hq)
-  have hstep : ∀ k, 1 ≤ k → k < m →
-      (piW rm ps m).getD (k + 1) 0 = (piW rm ps m).getD k 0 * (ps.take m).getD k 0 := by
-    intro k hk1 hkm
-    have e : (ps.take m).getD k 0 = ps.getD k 0 := by
-      simp [List.getD_eq_getElem?_getD, hkm]
-    rw [piW_getD (by omega), piW_getD (by omega), ite_neg' (by omega), ite_neg' (by omega),
-      prod_Ico_succ_top (by omega), e, mul_assoc]
-  have h := l15_relIn (piW_length rm ps m) (by simp; omega) hm0 (readsAt_take (hrd rd hl hmL) m) hstep
-    (R := RegionL ((b, piW rm ps m) :: L)) (fun i hi => by
-      rcases hi with hi | hi
-      · exact regionL_head hi.1 (by rw [piW_length]; omega)
-      · exact regionL_cons _ (hR i hi)) (m - 2) 1 (by omega) le_rfl
-  rw [← hglm, pow_one, ← word_gen] at h
-  exact h
-
-set_option maxHeartbeats 1000000 in
-/-- **The terminal's callees are complete, placed**, on the honest data. -/
-theorem termKids_complete (κ : ℕ) (hκ : 6 ≤ κ) (Lin : Main.Layout) (D : TermData) (b0 : ℕ)
-    (hreg : ∀ i, TermRegion D.B D.zs.length D.chis.length D.τ D.ood.length i → RegionL Lin i)
-    (hzl : D.zs.length ≤ 34) (hcl : D.chis.length ≤ 34) (hxl : D.x.length ≤ 32)
-    (hτ : D.τ + 6 ≤ 34) (hol : D.outPt.length = D.τ + 6) (hrl : D.ringPoint.length = D.τ + 6)
-    (hcf : D.coeffs.length = 64) (hgmu : D.gmu = gen ^ D.zs.length)
-    (hgz : D.gzcn = gen ^ D.chis.length) (hglm : D.glm = gen ^ D.m) (hgtau : D.gtau = gen ^ D.τ)
-    (hm1 : 1 ≤ D.m) (hm : D.m ≤ 32) (hKC : ∀ c < Tables.nCommittedCols, D.KC.getD c 0 < 31)
-    (hOF : ∀ c < Tables.nCommittedCols, D.OF.getD c 0 < 2 ^ 32 ∧ 2 ^ D.KC.getD c 0 ∣ D.OF.getD c 0)
-    (hrd : ∀ rd, LowDef κ rd → MemL rd Lin → ReadsAt rd (ofK (addressOfIndex D.B.zeta)) D.zs ∧
-      ReadsAt rd (ofK (addressOfIndex D.B.chi)) D.chis ∧ ReadsAt rd (ofK (addressOfIndex D.B.zv))
-          D.outPt ∧
-      ReadsAt rd (ofK (addressOfIndex D.B.pt1)) (p1Of D.x))
-    (hodl : D.ood.length ≤ 30) (hgm : D.gm = gen ^ D.ood.length)
-    (hrdO : ∀ rd, LowDef κ rd → MemL rd Lin → ReadsAt rd (ofK (addressOfIndex D.B.oz)) D.ood) :
-    ∀ k ∈ termKids Lin D b0, ∀ pv, (k pv).taken = true →
-      CompleteAtD fs cert κ (k pv).f (k pv).Lin (k pv).args (k pv).Out := by
-  have hpl : (p1Of D.x).length = 40 := p1Of_length (by simp only [termPointCap]; omega)
-  have hpt : (padPoint D.x).length = 40 := padPoint_length (by simp only [termPointCap]; omega)
-  have hw64 : word 64 0 = gen ^ 6 := word_two_pow (a := 6) (by decide)
-  intro k hk pv ht
-  simp only [termKids, List.mem_append, List.mem_cons, List.mem_map, List.mem_range,
-    List.not_mem_nil, or_false] at hk
-  rcases hk with ((rfl | rfl | rfl | rfl) | ⟨c, hc, rfl⟩) | rfl | rfl | rfl
-  · exact eqc_kid_complete κ hκ (by omega) (by simp; omega) hgmu
-      (fun rd hl hm => ⟨(hrd rd hl hm).1, readsAt_take (hrd rd hl hm).2.2.2 _⟩)
-      (fun i hi => hreg i (by
-        rcases hi with hi | hi
-        · exact Or.inl hi
-        · simp only [TermRegion]; omega))
-  · exact eqc_kid_complete κ hκ (by omega) (by simp; omega) hgz
-      (fun rd hl hm => ⟨(hrd rd hl hm).2.1, readsAt_take (hrd rd hl hm).2.2.2 _⟩)
-      (fun i hi => hreg i (by simp only [TermRegion]; omega))
-  · have hne : word 2 0 + D.glm ≠ 0 := by simpa using ht
-    have hm2 : 2 ≤ D.m := by
-      by_contra h
-      apply hne
-      rw [hglm, show D.m = 1 by omega, word_gen, pow_one]
-      exact e_add_self _
-    exact l15_kid_complete κ hm2 hglm (by omega) (fun rd hl hm => (hrd rd hl hm).2.2.2)
-      (fun i hi => hreg i (by simp only [TermRegion]; omega))
-  · exact Tables.selector_tables_completeAt fs cert κ _ _ _ _ (by simp [pt32]; omega)
-      (by simp [pt132]; omega)
-  · have hst : Tables.stOut D.B.pt D.B.pt1 (pt32 D.x) (pt132 D.x) (stRes pv).1 (stRes pv).2 :=
-      @of_decide_eq_true _ (Classical.propDecidable _) ht
-    obtain ⟨ese, h1, h2⟩ := hst
-    have hL : (selKid D c pv).Lin =
-        csLin D.B.pt D.B.pt1 ese (D.B.gsq + 34) (pt32 D.x) (pt132 D.x) := by
-      show @ite _ _ (Classical.propDecidable _) _ _ = _
-      rw [@ite_pos' _ _ (Classical.propDecidable _) _ _ ⟨ese, h1, h2⟩, h2]; rfl
-    have ha : (selKid D c pv).args = [gen ^ D.OF.getD c 0, ofK (addressOfIndex ese), ofK
-        (addressOfIndex (D.B.gsq + 34))] := by
-      show [_, (stRes pv).1.getD 0 0, _] = _
-      rw [h1]; rfl
-    rw [hL, ha]
-    exact cs_completeAt κ (by omega) (hKC c hc) (hOF c hc).1 (hOF c hc).2 (by simp [pt32]; omega)
-      (by simp [pt132]; omega)
-  · have e : D.gtau * word 64 0 = gen ^ D.outPt.length := by rw [hgtau, hw64, ← pow_add, hol]
-    show CompleteAtD fs cert κ "eq_prefix_chain" _
-      [ofK (addressOfIndex (b0 + 105)), word 1 0, ofK (addressOfIndex D.B.zv), ofK (addressOfIndex D.B.pt1), D.gtau * word 64 0]
-      (Returns [])
-    exact eqc_kid_complete κ hκ (by omega) (by simp; omega) e
-      (fun rd hl hm => ⟨(hrd rd hl hm).2.2.1, readsAt_take (hrd rd hl hm).2.2.2 _⟩)
-      (fun i hi => hreg i (by simp only [TermRegion]; omega))
-  · have e1 : ofK (addressOfIndex D.B.zv) * word 549755813888 0 = ofK (addressOfIndex (D.B.zv +
-      39)) := by
-      rw [show (549755813888 : ℕ) = 2 ^ 39 by norm_num, word_two_pow (by decide), ofK_gpow_mul_gen]
-    have e2 : D.gtau * word 64 0 = gen ^ (D.τ + 6) := by rw [hgtau, hw64, ← pow_add]
-    show CompleteAtD fs cert κ "ring_switch_weight" _
-      [ofK (addressOfIndex D.B.zv) * word 549755813888 0, ofK (addressOfIndex D.B.pt1), ofK
-          (addressOfIndex D.B.ct),
-        D.gtau * word 64 0] _
-    rw [e1, e2]
-    exact rsw_completeAt κ (by omega) hrl (by simp; omega) hcf
-  · exact eqc_kid_complete κ hκ (by omega) (by simp; omega) hgm
-      (fun rd hl hm => ⟨hrdO rd hl hm, readsAt_take (hrd rd hl hm).2.2.2 _⟩)
-      (fun i hi => hreg i (by simp only [TermRegion]; omega))
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## The callees' words -/
 
@@ -418,7 +307,7 @@ theorem regionL_cons_iff {q : ℕ × List E} {L : Main.Layout} {i : ℕ} (h : Re
   · exact Or.inr ⟨q', hq, h⟩
 
 theorem termKid3 (Lin : Main.Layout) (D : TermData) (b0 : ℕ) (outs : List (List E × Main.Layout)) :
-    kidAt (termKids Lin D b0) [] outs 3 = ⟨"selector_tables", true,
+    kidAt (termKids Lin D b0) [] outs 3 = ⟨fn_idx% «selector_tables», true,
       [ofK (addressOfIndex D.B.pt), ofK (addressOfIndex D.B.pt1)], Tables.stLin D.B.pt D.B.pt1 (pt32
           D.x) (pt132 D.x),
       Tables.stOut D.B.pt D.B.pt1 (pt32 D.x) (pt132 D.x)⟩ := rfl
@@ -438,8 +327,8 @@ theorem termKids_regions (Lin : Main.Layout) (D : TermData) (b0 : ℕ)
     simp only [Tables.stLin, List.mem_cons, List.not_mem_nil, or_false] at hq
     refine hreg i ?_
     rcases hq with rfl | rfl
-    · simp only [pt32, List.length_take, hpt] at h; simp only [TermRegion]; omega
-    · simp only [pt132, List.length_take, hpl] at h; simp only [TermRegion]; omega
+    · simp only [pt32, List.length_take, hpt] at h; term_region
+    · simp only [pt132, List.length_take, hpl] at h; term_region
   rw [termBuf_eq]
   refine regionsOk_kidsAt _ _ _ _ fun j hj _ ht i hi => ?_
   unfold kidAt at ht hi
@@ -474,7 +363,7 @@ theorem termKids_regions (Lin : Main.Layout) (D : TermData) (b0 : ℕ)
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       subst hq
       simp only [gTabW_length] at h
-      simp only [TermRegion]; omega
+      term_region
   · rcases regionL_cons_iff hi with h | h
     · exact Or.inl (buf _ (by simp [termBufs]) h)
     · exact Or.inl (Or.inl h)
@@ -482,9 +371,9 @@ theorem termKids_regions (Lin : Main.Layout) (D : TermData) (b0 : ℕ)
     obtain ⟨q, hq, h⟩ := hi
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl
-    · simp only [hrl] at h; simp only [TermRegion]; omega
-    · simp only [List.length_take, hpl] at h; simp only [TermRegion]; omega
-    · simp only [hcf] at h; simp only [TermRegion]; omega
+    · simp only [hrl] at h; term_region
+    · simp only [List.length_take, hpl] at h; term_region
+    · simp only [hcf] at h; term_region
   · rcases regionL_cons_iff hi with h | h
     · exact Or.inl (buf _ (by simp [termBufs]) h)
     · exact Or.inl (Or.inl h)

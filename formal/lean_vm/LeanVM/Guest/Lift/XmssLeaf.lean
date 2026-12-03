@@ -9,6 +9,9 @@ module
 
 public import LeanVM.Guest.Data.Names
 public import LeanVM.Guest.Memory.LiftPure
+import LeanVM.Guest.Lift.LeafOkR
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«main_loop2»
 
 /-!
 # The check's loads, on the data
@@ -27,13 +30,34 @@ open LeanVM.Guest.Core LeanVM.Guest.Memory
 
 /-- A load of the claim's pointer `.n 65` at an offset below 4; no other load. -/
 def segLoad : Atom → Bool
-  | .load _ p off => decide (p = .n 65) && decide (off < 4)
+  | .load _ p off => decide (p = .n (val% «main_loop2» "s3#2")) && decide (off < 4)
   | _ => true
+
+/-- `atomUnplaced a && segLoad a` in one dispatch, the pointer's fields compared by `Nat.beq`. -/
+private noncomputable def segAtomK : Atom → Bool
+  | .load _ ⟨path, tag, idx⟩ off =>
+    path.isEmpty && Nat.beq tag 0 && Nat.beq idx (val% «main_loop2» "s3#2") && Nat.blt off 4
+  | .frameAddr .. => false
+  | .hint (.alloc ..) => false
+  | .hint (.allocDyn ..) => false
+  | _ => true
+
+private theorem segAtomK_eq (a : Atom) : segAtomK a = (atomUnplaced a && segLoad a) := by
+  cases a
+  case load d p off =>
+    obtain ⟨path, tag, idx⟩ := p
+    have hb (a b : ℕ) : Nat.beq a b = decide (a = b) := Bool.eq_iff_iff.mpr (by simp)
+    have hl (a b : ℕ) : Nat.blt a b = decide (a < b) := Bool.eq_iff_iff.mpr (by simp)
+    simp only [segAtomK, atomUnplaced, segLoad, V.n, Bool.true_and, V.mk.injEq, hb, hl]
+    cases path <;> simp [Bool.and_assoc]
+  case hint h => cases h <;> rfl
+  all_goals rfl
 
 set_option maxRecDepth 100000 in
 /-- **The check's statements of `main_loop2` load only the claim**, by the kernel. -/
-theorem loop2Seg_leafOk : Stmt.leafOkList segLoad (((fn% «main_loop2»).body.drop 9).take 313) =
+theorem loop2Seg_leafOk : Stmt.leafOkList segLoad (((fn% «main_loop2»).body.drop (pos% «main_loop2» "pp")).take (span% «main_loop2» "pp" "s5#0")) =
     true := by
+  rw [← leafOkListT_eq segAtomK_eq]
   decide +kernel
 
 /-- `main_loop2`'s body has `329` statements. -/

@@ -1,26 +1,12 @@
-import LeanVMTests.Cost.DecOf
-import LeanVMTests.Cost.Decoder
-import LeanVMTests.Cost.DecoderChain
-import LeanVMTests.Cost.DecoderPreTest
-import LeanVMTests.Cost.DecoderReaders
-import LeanVMTests.Cost.PMChain
-import LeanVMTests.Cost.PMChainFFT
-import LeanVMTests.Extraction.FFT
-import LeanVMTests.Extraction.Fast
-import LeanVMTests.Extraction.LanePM
-import LeanVMTests.Extraction.Toy
-import LeanVMTests.Extraction.ToyFast
-import LeanVMTests.Extraction.ToyRadius
 import LeanVMTests.Guest.CoreDataCheck
 import LeanVMTests.Protocol.EndToEnd.Front.Layout
-import LeanVMTests.Prover.Keccak
 import LeanVMTests.Prover.Whir
 
 /-!
 # `test-runs`: the tests' runs, compiled
 
 `lake exe test-runs` evaluates the checks too slow for the interpreter (`LeanVMTests/Runs.lean`):
-whole decoder runs, toy protocol and prover runs, the guest's core data against its expansion.
+toy protocol and prover runs, the guest's core data against its expansion.
 Their inputs and expected values stay in their test modules; this lists them. They run on a few
 threads, each printed with its time; `test-runs NAME…` runs those whose name contains a `NAME`.
 Run it under `lake env` (as `lake exe` does): the core data is read from its `.olean`. The exit
@@ -31,19 +17,6 @@ open Lean LeanVMTests
 
 /-- Every module's runs, by module. -/
 def modules : List (String × Runs) := [
-  ("Cost.DecOf", Cost.DecOf.runs),
-  ("Cost.Decoder", Cost.Decoder.runs),
-  ("Cost.DecoderChain", Cost.DecoderChain.runs ++ Cost.DecoderChain.frameRuns),
-  ("Cost.DecoderPreTest", Cost.DecoderPreTest.runs),
-  ("Cost.DecoderReaders", Cost.DecoderReaders.runs),
-  ("Cost.PMChain", Cost.PMChain.runs ++ Cost.PMChain.prices),
-  ("Cost.PMChainFFT", Cost.PMChainFFT.runs),
-  ("Extraction.FFT", Extraction.FFT.runs),
-  ("Extraction.Fast", Extraction.Fast.runs),
-  ("Extraction.LanePM", Extraction.LanePM.runs),
-  ("Extraction.Toy", Extraction.Toy.runs),
-  ("Extraction.ToyFast", Extraction.ToyFast.runs),
-  ("Extraction.ToyRadius", Extraction.ToyRadius.runs),
   ("Protocol.EndToEnd.Front.Layout", Protocol.EndToEnd.Front.Layout.runs),
   ("Prover.Keccak", Prover.Keccak.runs),
   ("Prover.Whir", Prover.Whir.runs)]

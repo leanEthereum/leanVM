@@ -18,11 +18,12 @@ use std::collections::BTreeMap;
 mod consts;
 mod expr;
 mod subst;
-use consts::{apply_replacements, const_int_expr, eval_const_int, gpow_bound, is_int_arith, parse_gpow_bound};
+pub(crate) use consts::const_int_expr;
+use consts::{apply_replacements, eval_const_int, gpow_bound, is_int_arith, parse_gpow_bound};
 pub use consts::{f128_literal, parse_const};
 use expr::{
-    binding_name, call_args, is_ident, parse_expr, split_assign, split_aug, split_once_top, split_top, string_lit,
-    strip_comment, strip_const_wrapper, top_level_cmp,
+    binding_name, call_args, is_ident, non_ascii_code, not_reserved, parse_expr, python_string_mismatch, split_assign,
+    split_aug, split_once_top, split_top, string_lit, strip_comment, strip_const_wrapper, top_level_cmp,
 };
 pub(crate) use subst::{subst_all, subst_stmts, subst_var};
 /// Parse zkDSL source (the Python-shaped surface syntax of `zkDSL.md`) into an
@@ -71,22 +72,68 @@ pub fn parse_with_constants(
     // skipped, so the index into this vector is NOT it.
     let mut lines: Vec<Line> = Vec::new();
     for (src_line, raw) in src.lines().enumerate() {
+        // `lines` ends a line at `\n` and `\r\n` only, where Python also ends one at a lone `\r`: a statement after
+        // one in a comment was read as part of the comment, and dropped. And `trim` counts a form feed in the
+        // indentation, where Python restarts the count after one: a statement Python reads after an `if` was read
+        // in its body. Python rejects the other control characters.
+        if let Some(c) = raw.chars().find(|&c| c.is_ascii_control() && c != '\t') {
+            return Err(locate(
+                src_line + 1,
+                format!(
+                    "control character {c:?}, which Python reads otherwise: a lone carriage return ends a line, a \
+                     form feed restarts the indentation"
+                ),
+            ));
+        }
         let no_comment = strip_comment(raw);
+        if let Some(what) = python_string_mismatch(no_comment) {
+            return Err(locate(
+                src_line + 1,
+                format!("{what}: write a string literal as `\"…\"`, with no backslash, quote or prefix"),
+            ));
+        }
+        if let Some(c) = non_ascii_code(no_comment) {
+            return Err(locate(
+                src_line + 1,
+                format!("non-ASCII `{c}` outside a comment or string literal: Python reads a name NFKC-normalized"),
+            ));
+        }
         if no_comment.trim().is_empty() {
             continue;
         }
         let t = no_comment.trim();
-        if let Some(rest) = t.strip_prefix("import ").or_else(|| t.strip_prefix("from ")) {
-            let module = rest.split_whitespace().next().unwrap_or("");
-            if module != "snark_lib" {
+        let indent = no_comment.len() - no_comment.trim_start().len();
+        // A tab is one column here and four or eight in an editor, so it could put a statement in a block the source
+        // does not show it in.
+        if no_comment[..indent].contains('\t') {
+            return Err(locate(
+                src_line + 1,
+                "a tab in the indentation: indent with spaces".to_string(),
+            ));
+        }
+        let mut words = t.split_whitespace();
+        if let Some(kw @ ("import" | "from")) = words.next() {
+            if words.next() != Some("snark_lib") {
                 return Err(locate(
                     src_line + 1,
                     format!("file imports are not supported (only the `snark_lib` stub): `{t}`"),
                 ));
             }
+            // The whole line is skipped, so anything else on it would vanish unread.
+            let documented = match kw {
+                "import" => words.next().is_none(),
+                _ => words.eq(["import", "*"]),
+            };
+            if indent != 0 || !documented {
+                return Err(locate(
+                    src_line + 1,
+                    format!(
+                        "the `snark_lib` import must be `import snark_lib` or `from snark_lib import *`, unindented and alone on its line: `{t}`"
+                    ),
+                ));
+            }
             continue; // the stub is for Python tooling; the compiler skips it
         }
-        let indent = no_comment.len() - no_comment.trim_start().len();
         lines.push(Line {
             src: src_line + 1,
             indent,
@@ -128,6 +175,7 @@ pub fn parse_with_constants(
                 lhs.trim()
             )));
         }
+        not_reserved(&name).map_err(at)?;
         if consts.contains_key(&name) || const_arrays.iter().any(|(n, _)| n == &name) {
             return Err(at(format!("global constant `{name}` is declared twice")));
         }
@@ -208,7 +256,7 @@ pub fn parse_with_constants(
     // Two names that used to be accepted and then silently picked a winner.
     // A repeated `def` lowered both bodies and kept the last, and a name
     // beginning with `__` can collide with a compiler-generated one: a loop
-    // helper is `__loopN`, and a `Const` specialization of `f` is `f__L1`, so a
+    // helper of `f` is `__loopN_f`, and a `Const` specialization of `f` is `f__L1`, so a
     // user function called `f__L1` took the specialization's place and the call
     // ran the wrong body.
     for (i, f) in funcs.iter().enumerate() {
@@ -230,6 +278,14 @@ pub fn parse_with_constants(
             return Err(format!(
                 "`{}` is a builtin, so a function of that name could never be called: \
                  the builtin takes every call site. Rename it",
+                f.name
+            ));
+        }
+        // A constant ARRAY is not substituted, so its name and the function's both stayed live: `A[0]` read the
+        // array and `A(x)` called the function, where Python's `def` rebinds the name.
+        if const_arrays.iter().any(|(n, _)| n == &f.name) {
+            return Err(format!(
+                "`{}` is a top-level constant array, so the name is reserved: rename the function",
                 f.name
             ));
         }
@@ -461,6 +517,14 @@ impl Parser<'_> {
             .rfind(')')
             .filter(|&c| c > open)
             .ok_or("function header needs `)` after `(`")?;
+        // A scalar constant is substituted before parsing, so `def f` with `f = 3` arrived as a function named `3`:
+        // a call `f(x)` ran it while a value `f` read 3, where Python's `def` rebinds the name to the function.
+        if !is_ident(&name) {
+            return Err(format!(
+                "function name `{name}` is not a plain identifier. A top-level constant's name is reserved, and is \
+                 substituted before parsing, so a function may not reuse one"
+            ));
+        }
         let params_str = header[open + 1..close].trim();
         let mut params = Vec::new();
         if !params_str.is_empty() {
@@ -670,10 +734,9 @@ impl Parser<'_> {
             let [dest, name] = parts.as_slice() else {
                 return Err("hint_witness(dest, \"name\") takes two arguments".into());
             };
-            let name = string_lit(name).ok_or("hint_witness's second argument is a string literal: \"name\"")?;
             return Ok(StmtKind::HintWitness {
                 dest: parse_expr(dest)?,
-                name: name.to_string(),
+                name: stream_name(name)?,
             });
         }
         if let Some(rest) = line.strip_prefix("assert ") {
@@ -742,10 +805,9 @@ impl Parser<'_> {
                             .into(),
                     );
                 };
-                let stream = string_lit(stream).ok_or("hint_witness's argument is a string literal: \"stream\"")?;
                 return Ok(StmtKind::LetHintWitness {
                     name: binding_name(lhs, "binding name")?,
-                    stream: stream.to_string(),
+                    stream: stream_name(stream)?,
                 });
             }
             let rhs_expr = parse_expr(rhs)?;
@@ -866,6 +928,18 @@ impl Parser<'_> {
 }
 
 type Aug<'a> = Option<(&'a str, &'static str, &'a str)>;
+
+/// A `hint_witness` stream name: a string literal, not empty and with no whitespace, since the
+/// hints' text form ([`isa::CompiledProgram::export_hints`]) separates its fields with spaces.
+fn stream_name(s: &str) -> Result<String, String> {
+    let name = string_lit(s).ok_or("hint_witness's stream name is a string literal: \"name\"")?;
+    if name.is_empty() || name.contains(char::is_whitespace) {
+        return Err(format!(
+            "hint_witness's stream name {s} must be non-empty, with no whitespace"
+        ));
+    }
+    Ok(name.to_string())
+}
 
 /// Strip a leading `log` token (`log x`, `log(x)`), if present. The token must
 /// end at a boundary, so a variable named `logx` is not a log of `x`. A bare

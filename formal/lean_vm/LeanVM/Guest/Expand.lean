@@ -31,8 +31,9 @@ same way, from the same readings:
   arguments, chained `match`es (back to back in an `unroll`, all arms `@inline`, the next
   scrutinee a free frame cell: the entered one sets nothing above its arms; a chain is the
   sequence of its `match`es in the core IR, which only the bytecode's jumps tell apart),
-  `mul_range` lifted to a tail-recursive helper `__loopN` taking its captured values, a captured
-  `StackBuf` as a `StackBuf(n)` parameter;
+  `mul_range` lifted to a tail-recursive helper `__loopN_f` taking its captured values, a captured
+  `StackBuf` as a `StackBuf(n)` parameter, a capture the body binds in its own scope being the
+  body's own name (`settle_loop_captures`: the helper is expanded again with it unbound);
 * `StackBuf` runs, slices, list literals and `addr`, heap addressing, and the hints;
 * the Keccak builtins (`lower/builtins.rs`): `keccak(a, b, out, tail=, len=, cap=)` and
   `keccak_cells(cells, out, state=, len=, final=)`, a list comprehension expanded once its bounds
@@ -50,8 +51,8 @@ What the compiler shares (pure results, pooled constants, repeated loads) is not
 second occurrence is a second atom with a fresh name, on the same relation. A value's name is its
 position (`Core.Seg`): statement index, `unroll` counter, branch, arm, inline call site.
 
-The loop counter `__loopN` is the compiler's: one counter over the whole compilation, advanced
-in lowering order, which `expandProgram` reproduces and `expandFn` takes as `loopBase`.
+A loop helper is named by the loops lowered before it in the function it is lowered in, and that
+function: `__loopN_f`, as the compiler names it.
 
 Three places do not reproduce the compiler exactly; none changes a relation. An `addr` pointer
 is a value of its own (`Atom.frameAddr`), where the compiler folds the frame offset into it, so
@@ -70,6 +71,27 @@ open LeanVM.Parameters LeanVM.Guest.Source
 open LeanVM.Guest.Core (V Seg Atom Hint Dest)
 
 @[expose] public section
+
+/-! ## The expansion's output: calls by name -/
+
+/-- A statement of the expansion: a core statement (`NStmt`) calling by the callee's name, which `resolve`
+turns into its index once the program's order is known. -/
+inductive NStmt where
+  | atom (a : Atom)
+  | ite (c : V) (zero nonzero : List NStmt)
+  | match_ (x : V) (arms : List (List NStmt))
+  | call (f : String) (args rets : List V)
+  | callIf (c : V) (f : String) (args : List V)
+  | dispatch (x : V) (fs : List String) (args rets : List V)
+  | ret (vs : List V)
+  deriving Inhabited, BEq
+
+/-- A function of the expansion: its name, its parameters and its body (`Core.Fn`, by name). -/
+structure NFn where
+  name : String
+  params : List V
+  body : List NStmt
+  deriving Inhabited, BEq
 
 /-- The β-immediate cap (`FOLD_MAX`, `1 << MIN_LOG_MEM`). -/
 def foldMax : Nat := 2 ^ 16
@@ -112,13 +134,6 @@ structure Mat where
   dist : Nat
   deriving Inhabited
 
-/-- How an inlined return binds in the caller (`RetBind`). -/
-inductive RetBind where
-  | stack (cells : List V)
-  | gaddr (g : GAddr)
-  | scalar
-  deriving Inhabited
-
 /-- A run of consecutive cells (`CellRun`). -/
 inductive CellRun where
   | stack (cells : List V)
@@ -132,6 +147,8 @@ structure Ctx where
   fnName : String
   isMain : Bool
   returnShapes : List Shape
+  /-- The parameters' bindings on entry, in order. -/
+  params : List (String × Bound)
   deriving Inhabited
 
 /-- The lowering state. -/
@@ -143,11 +160,9 @@ structure St where
   heapSizes : List (V × Nat)
   path : List Seg
   tag : Nat
-  out : Array Core.Stmt
+  out : Array NStmt
   /-- A hint emitted since the last instruction. -/
   pending : Bool
-  inlineRet : Option (List V)
-  inlineStackRet : Option (List RetBind)
   inlineCalls : List String
   /-- The run `[0x01, 0, 0, 0, 0]` set for the `keccak`s of this scope (`Scope::keccak_pad`). -/
   keccakPad : Option (List V) := none
@@ -165,7 +180,13 @@ structure St where
   chainIn : Option V := none
   /-- Every function queued so far, originals first. -/
   queue : Array Func
-  loopCtr : Nat
+  /-- The loops lowered so far in this function. -/
+  loopCtr : Nat := 0
+  /-- Each source name bound to a value, in order (`rebind`): a value's name for the proofs
+  (`guest-core --names`), not read by the lowering. -/
+  binds : Array (String × V) := #[]
+  /-- The captures a loop helper's body bound in its own scope (`settleLoopCaptures`). -/
+  rebound : List String := []
   deriving Inhabited
 
 /-- The lowering monad. -/
@@ -193,7 +214,7 @@ def freshRun (n : Nat) : M (List V) := do
   return (List.range n).map fun k => ⟨st.path, st.tag, k⟩
 
 /-- Emit a statement: it carries instructions, so a pending hint fires on it. -/
-def emit (s : Core.Stmt) : M Unit :=
+def emit (s : NStmt) : M Unit :=
   modify fun st => { st with out := st.out.push s, pending := false }
 
 /-- Emit an atom. -/
@@ -218,7 +239,7 @@ def withSeg {α : Type} (seg : Seg) (m : M α) : M α := do
 
 /-- Run `m` emitting into a fresh block, and return the block and whether it ends with a hint
 pending. -/
-def capture {α : Type} (m : M α) : M (α × Bool × List Core.Stmt) := do
+def capture {α : Type} (m : M α) : M (α × Bool × List NStmt) := do
   let st ← get
   let (o, pd) := (st.out, st.pending)
   set { st with out := #[], pending := false }
@@ -228,7 +249,7 @@ def capture {α : Type} (m : M α) : M (α × Bool × List Core.Stmt) := do
   return (r, st.pending, st.out.toList)
 
 /-- Emit captured blocks in order, as if they had run here. -/
-def appendBlocks : List (Bool × List Core.Stmt) → M Unit
+def appendBlocks : List (Bool × List NStmt) → M Unit
   | [] => pure ()
   | (pd, b) :: bs => do
       modify fun st => { st with out := st.out ++ b.toArray,
@@ -251,6 +272,13 @@ def stackOf (e : Expr) : M (Option (List V)) :=
   | .var v => stackOfName v
   | _ => return none
 
+/-- `check_bound`: a read of a name nothing binds is reported as that, whatever the use wants
+of it. -/
+def checkBound (e : Expr) : M Unit := do
+  if let .var v := e then
+    if (← lookup v).isNone && !((← ctx).arrays.any (·.1 == v)) then
+      fail s!"unbound variable `{v}`"
+
 /-- Reject a constant array's name as a binding (`check_not_reserved`). -/
 def checkNotReserved (n : String) : M Unit := do
   if ((← ctx).arrays.any (·.1 == n)) then
@@ -259,7 +287,12 @@ def checkNotReserved (n : String) : M Unit := do
 /-- Bind a name, clearing its integer reading (`rebind`). -/
 def rebind (n : String) (b : Binding) : M Unit := do
   checkNotReserved n
-  modify fun st => { st with names := (n, ⟨b, none⟩) :: st.names.filter (·.1 != n) }
+  let named : List (String × V) := match b with
+    | .scalar v => [(n, v)]
+    | .stack cells => cells.zipIdx.map fun (c, k) => (s!"{n}[{k}]", c)
+    | _ => []
+  modify fun st => { st with names := (n, ⟨b, none⟩) :: st.names.filter (·.1 != n),
+                             binds := st.binds ++ named.toArray }
 
 /-- Attach an integer reading to a name's binding (`set_int`). -/
 def setInt (n : String) (k : Nat) : M Unit :=
@@ -557,6 +590,7 @@ def frameCell (arr idx : Expr) : M (Option V) := do
 /-- `addr(sb)` (`stack_addr`). -/
 def stackAddr (args : List Expr) : M GAddr := do
   let [a] := args | fail "addr(buf) takes one StackBuf"
+  checkBound a
   match ← stackOf a with
   | none => fail "addr() names a frame run, so it takes a StackBuf"
   | some cells => do
@@ -587,6 +621,7 @@ def retTargets (targets : List Expr) : M (List V × List (String × V)) := do
   for t in targets do
     match t with
     | .index arr idx => do
+        checkBound arr
         match ← frameCell arr idx with
         | some c => cells := cells.push c
         | none => fail "a multi-value target must be a name or a StackBuf element"
@@ -602,12 +637,22 @@ def retTargets (targets : List Expr) : M (List V × List (String × V)) := do
 def bindTargets (binds : List (String × V)) : M Unit :=
   binds.forM fun (n, c) => rebind n (.scalar c)
 
-/-- `ret_binding`. -/
-def retBinding (b : Option RetBind) (dst : V) : Binding :=
+/-- What `e` aliases with no instruction (`alias_of`): a `StackBuf` name's run, or a symbolic
+g-address (a constant g-power or a shifted pointer). -/
+def aliasOf (e : Expr) : M (Option Binding) := do
+  match ← stackOf e with
+  | some cells => return some (.stack cells)
+  | none => return (← gaddrOf e).map .gaddr
+
+/-- The one cell holding a single value bound as `b` (`binding_cell`). -/
+def bindingCell (b : Binding) : M V :=
   match b with
-  | some (.stack cells) => .stack cells
-  | some (.gaddr ga) => .gaddr ga
-  | _ => .scalar dst
+  | .scalar o => return o
+  | .gaddr ga => materialize ga
+  | .fconst c => constCell c
+  | .stack [c] => return c
+  | .stack _ =>
+      fail "a multi-cell StackBuf return needs a `let` binding, not a match join or an expression use"
 
 /-- The definition of a callee: an original, else a queued one (`callee_def`). -/
 def calleeDef (c : String) : M (Option Func) := do
@@ -625,7 +670,7 @@ def constArg (a : Expr) : M (Option Expr) := do
   | .lit k => return some (.lit k)
   | .gen => return some (.gpow 1)
   | .gpow k => return some (.gpow k)
-  | other => return (← tryConstIndex other).map .lit
+  | other => return (← tryConstInt other).map .lit
 
 /-- The `Const` substitutions of a call (`const_substs`). -/
 def constSubsts (def_ : Func) (args : List Expr) : M (Except String (List (String × Expr))) := do
@@ -685,17 +730,11 @@ def isKw : Expr → Bool
   | .call f _ => f.startsWith "__kw_"
   | _ => false
 
-/-- An expression-position use of an inlined return (`take_inline_ret_cell`). -/
-def takeInlineRetCell (dst : V) : M V := do
-  let b := (← get).inlineStackRet.bind (·.head?)
-  modify fun st => { st with inlineStackRet := none }
-  match b with
-  | some (.gaddr ga) => materialize ga
-  | some (.stack cells) =>
-      match cells with
-      | [c] => return c
-      | _ => fail "a multi-cell StackBuf return needs a `let` binding"
-  | _ => return dst
+/-- Rejects a call binding other than `callee`'s number of returns (`check_returns`). -/
+def checkReturns (callee : String) (n : Nat) : M Unit := do
+  if let some d ← origDef callee then
+    if d.returnShapes.length != n then
+      fail s!"`{callee}` returns {d.returnShapes.length} values, call binds {n}"
 
 /-! ## Keccak (`lower/builtins.rs`)
 
@@ -912,6 +951,35 @@ def freeCell (e : Expr) (targets : List Expr) : M (Option V) := do
       return cells[k]?
   | _ => return none
 
+/-- `small_gpow` from `p = g^k`, `left` powers to try. -/
+def smallGpowFrom (c p : E) : Nat → Nat → Option Nat
+  | 0, _ => none
+  | left + 1, k => if p == c then some k else smallGpowFrom c (p * gpowE 1) left (k + 1)
+
+/-- `small_gpow`: the exponent `k ≤ foldMax` of a constant that is `g^k`. -/
+def smallGpow (c : E) : Option Nat := smallGpowFrom c 1 (foldMax + 1) 0
+
+/-- Before a loop helper's self-call, which passes each capture on by name: bind every capture
+back to the parameter it arrived in, and note each one the body had bound in the helper's own
+scope (`settle_loop_captures`). Such a name is the body's own, and `expandFn` expands the helper
+again with it unbound; a binding in a runtime arm has reverted by here, and an `@inline` callee's
+names are its own. -/
+def settleLoopCaptures (args : List Expr) : M Unit := do
+  for ((p, arrived), arg) in (← ctx).params.zip args do
+    -- The counter is passed on advanced, not by its name.
+    let byName := match arg with
+      | .var x => x == p
+      | _ => false
+    if byName then
+      let now ← lookup p
+      let kept := match arrived.val, now.map (·.val) with
+        | .scalar a, some (.scalar b) => a == b
+        | .stack a, some (.stack b) => a == b
+        | _, _ => false
+      if !kept then
+        modify fun st => { st with rebound := st.rebound ++ [p],
+                                   names := (p, arrived) :: st.names.filter (·.1 != p) }
+
 /-! ## Lowering -/
 
 mutual
@@ -957,15 +1025,15 @@ def expr : Nat → Expr → M V
     | .call "hint_log2_ceil" args => do
         let [a0, a1, a2] := args | fail "hint_log2_ceil takes three arguments"
         let nbits ← constIndex a1
+        if 128 < nbits then fail s!"hint_log2_ceil reads at most 128 bits, got {nbits}"
         let floor ← constIndex a2
         let bits ← bitsDest n a0 nbits
         let dst ← fresh
         emitHint (.log2Ceil bits nbits floor dst)
         return dst
     | .call f args => do
-        let ds ← call n f args 1
-        let some d := ds.head? | fail "internal: no return cell"
-        takeInlineRetCell d
+        let some b := (← call n f args 1).head? | fail "internal: no return binding"
+        bindingCell b
     | .heapBuf sz => do
         let arr ← fresh
         modify fun st => { st with heapSizes := (arr, sz) :: st.heapSizes }
@@ -1033,10 +1101,9 @@ def exprInto : Nat → Expr → V → M Unit
         let lb ← expr n b
         emitAtom (.mul dst la lb)
     | .call f args => do
-        modify fun st => { st with inlineStackRet := none }
-        callInto n f args [dst]
-        let v ← takeInlineRetCell dst
-        if v != dst then copy v dst
+        if (← origDef f).isSome then return ← callInto n f args [dst]
+        let v ← expr n e
+        copy v dst
     | _ => do
         let v ← expr n e
         copy v dst
@@ -1044,15 +1111,33 @@ def exprInto : Nat → Expr → V → M Unit
 /-- Address `arr[idx]` as a pointer and a `β` exponent (`heap_addr`). -/
 def heapAddr : Nat → Expr → Expr → M (V × Nat)
   | 0, _, _ => fail "expansion fuel exhausted"
-  | n + 1, arr, idx => do
-    let bareInt := match ← tryLit idx with
-      | some k => k != 1
-      | none => false
+  | n + 1, arr, idx => heapAddrSpan n arr idx 1
+
+/-- `heapAddr` of the first of `span` consecutive cells: an index that folds has the whole run
+bounds-checked (`heap_addr_span`). -/
+def heapAddrSpan : Nat → Expr → Expr → Nat → M (V × Nat)
+  | 0, _, _, _ => fail "expansion fuel exhausted"
+  | n + 1, arr, idx, span => do
+    -- A buffer nothing binds is the error, whatever its index reads as.
+    checkBound arr
+    -- An integer index is rejected however it is spelled: the slice `buf[n:n + 1]` reads the same
+    -- number as cell `n`. A constant array's element, `NAME[i]` as the whole index, is the field
+    -- value it holds, and any other constant that is a g-power names its cell.
     let known ← eval evalFuel idx
-    if (bareInt || known.addr.isNone) && known.field.isSome then
-      fail "heap index is a plain integer or a constant that is no g-power: write `buf[GEN ** k]`"
+    let arrays := (← ctx).arrays
+    let element := match idx with
+      | .index (.var v) _ => arrays.any (·.1 == v)
+      | _ => false
+    let plainInt := (match known.int with
+      | some k => k != 1
+      | none => false) && !element
+    if plainInt || known.addr.isNone then
+      if let some c := known.field then
+        if known.diverging.isNone && !plainInt then
+          if let some k := smallGpow c then return ← heapBase n arr k span
+        fail "heap index is a plain integer or a constant that is no g-power: write `buf[GEN ** k]`"
     match known.addr with
-    | some ⟨none, exp, _⟩ => return ← heapBase n arr exp
+    | some ⟨none, exp, _⟩ => return ← heapBase n arr exp span
     | some ⟨some ib, exp, _⟩ => do
         if let some ga ← gaddrOf arr then
           if let (some ab, some total) := (ga.base, chk (ga.exp + exp)) then
@@ -1062,11 +1147,11 @@ def heapAddr : Nat → Expr → Expr → M (V × Nat)
     | none => pure ()
     arrayPtr n arr idx
 
-/-- Address `arr·g^extra` (`heap_base`). -/
-def heapBase : Nat → Expr → Nat → M (V × Nat)
-  | 0, _, _ => fail "expansion fuel exhausted"
-  | n + 1, arr, extra => do
-    checkHeapBound arr extra 1
+/-- Address `arr·g^extra`, the first of `span` cells bounds-checked together (`heap_base`). -/
+def heapBase : Nat → Expr → Nat → Nat → M (V × Nat)
+  | 0, _, _, _ => fail "expansion fuel exhausted"
+  | n + 1, arr, extra, span => do
+    checkHeapBound arr extra span
     if let some ga ← gaddrOf arr then
       if let (some base, some exp) := (ga.base, chk (ga.exp + extra)) then
         if exp ≤ foldMax then return (base, exp)
@@ -1098,6 +1183,7 @@ def cellRun : Nat → Expr → M CellRun
   | n + 1, e => do
     match e with
     | .var _ => do
+        checkBound e
         match ← stackOf e with
         | some cells => return .stack cells
         | none => fail "only a StackBuf names a run of cells unsliced"
@@ -1111,17 +1197,14 @@ def cellRun : Nat → Expr → M CellRun
                 if cells.length < h then fail s!"slice {l}:{h} out of bounds (StackBuf size {cells.length})"
                 return .stack ((cells.drop l).take len)
             | none => do
-                checkHeapBound arr l len
-                let (ptr, lo') ← heapBase n arr l
+                let (ptr, lo') ← heapBase n arr l len
                 return .heap ptr lo' len
         | _, _ => do
             if (← stackOf arr).isSome then fail "a StackBuf slice needs compile-time bounds"
             let some k := plusK lo hi | fail "a runtime slice must be `buf[i:i + k]`"
             if u32Bound ≤ k then fail s!"slice length {k} does not fit in u32"
             if k = 0 then fail "a runtime slice of length 0 names no cell"
-            if let some ⟨none, exp, _⟩ ← gaddrOf lo then
-              checkHeapBound arr exp k
-            let (ptr, lo') ← heapAddr n arr lo
+            let (ptr, lo') ← heapAddrSpan n arr lo k
             return .heap ptr lo' k
     | _ => fail "expected a StackBuf, a StackBuf slice, or a HeapBuf slice"
 
@@ -1137,40 +1220,31 @@ def bitsDest : Nat → Expr → Nat → M Dest
         checkHeapBound e 0 nbits
         return .heap (← expr n e) 0 nbits
 
-/-- A call, its return cells allocated here (`call`). -/
-def call : Nat → String → List Expr → Nat → M (List V)
+/-- A call, one binding per returned value (`call`): a real call's return cells are allocated
+here, a `StackBuf` return a fresh run; an inlined call binds as `tryInline` decides. -/
+def call : Nat → String → List Expr → Nat → M (List Binding)
   | 0, _, _, _ => fail "expansion fuel exhausted"
   | n + 1, callee, args, nRet => do
     if callee == "keccak" || callee == "keccak_cells" then
       fail s!"{callee} is a statement: it writes the state or the digest into its `out` run"
-    modify fun st => { st with inlineStackRet := none }
+    checkReturns callee nRet
+    if let some binds ← tryInline n callee args none then return binds
     let d ← origDef callee
-    if d.any (·.inline) then
-      let dsts ← (List.range nRet).mapM fun _ => fresh
-      callInto n callee args dsts
-      return dsts
-    if let some d := d then
-      if d.returnShapes.length != nRet then
-        fail s!"`{callee}` returns {d.returnShapes.length} values, call binds {nRet}"
-    let mut logical := #[]
     let mut physical := #[]
     let mut binds := #[]
     for i in List.range nRet do
       match (d.bind (·.returnShapes[i]?)).getD .scalar with
       | .scalar => do
           let dst ← fresh
-          logical := logical.push dst
           physical := physical.push dst
-          binds := binds.push RetBind.scalar
+          binds := binds.push (Binding.scalar dst)
       | .stackBuf size => do
           if size = 0 then fail "a returned StackBuf must not be empty"
           let run ← freshRun size
-          logical := logical.push run[0]!
           physical := physical ++ run.toArray
-          binds := binds.push (RetBind.stack run)
+          binds := binds.push (Binding.stack run)
     lowerCall n callee args none physical.toList
-    modify fun st => { st with inlineStackRet := some binds.toList }
-    return logical.toList
+    return binds.toList
 
 /-- Evaluate a call into `dsts` (`call_into`). -/
 def callInto : Nat → String → List Expr → List V → M Unit
@@ -1178,10 +1252,9 @@ def callInto : Nat → String → List Expr → List V → M Unit
   | n + 1, callee, args, dsts => do
     if callee == "keccak" || callee == "keccak_cells" then
       fail s!"{callee} is a statement, not a value-returning call"
-    if !(← tryInline n callee args dsts) then
+    checkReturns callee dsts.length
+    if (← tryInline n callee args (some dsts)).isNone then
       if let some d ← origDef callee then
-        if d.returnShapes.length != dsts.length then
-          fail s!"`{callee}` returns {d.returnShapes.length} values, call binds {dsts.length}"
         if d.returnShapes.any (· != .scalar) then
           fail "a normal function's multi-cell StackBuf return needs a `let` binding"
       lowerCall n callee args none dsts
@@ -1201,6 +1274,7 @@ def lowerCall : Nat → String → List Expr → Option V → List V → M Unit
     for (i, a) in (List.range args.length).zip args do
       match shapes[i]?.getD Shape.scalar with
       | Shape.stackBuf k => do
+          checkBound a
           let some run ← stackOf a | fail s!"`{callee}` parameter {i} is a StackBuf({k}); pass one"
           if run.length != k then fail s!"`{callee}` parameter {i} is a StackBuf({k}), got a StackBuf({run.length})"
           cells := cells ++ run.toArray
@@ -1209,61 +1283,82 @@ def lowerCall : Nat → String → List Expr → Option V → List V → M Unit
     | some x => emit (.callIf x callee cells.toList)
     | none => emit (.call callee cells.toList dsts)
 
-/-- Expand an `@inline` call in this frame (`try_inline`); `false` for another callee. -/
-def tryInline : Nat → String → List Expr → List V → M Bool
+/-- Expand an `@inline` call in this frame (`try_inline`), one binding per returned value: with
+`into`, each value lands in its cell and binds as it; without, each binds as a `let` would,
+taking a cell only if it needs one. `none` for another callee. -/
+def tryInline : Nat → String → List Expr → Option (List V) → M (Option (List Binding))
   | 0, _, _, _ => fail "expansion fuel exhausted"
-  | n + 1, callee, args, dsts => do
-    let some def_ := (← origDef callee).filter (·.inline) | return false
+  | n + 1, callee, args, into => do
+    let some def_ := (← origDef callee).filter (·.inline) | return none
     let substs ← match ← constSubsts def_ args with
       | .ok s => pure s
       | .error _ => fail s!"`@inline {callee}`: bad arity or unresolved Const argument"
-    let body := substBody def_.body substs
-    if def_.returnShapes.length != dsts.length then
-      fail s!"`@inline {callee}` returns {def_.returnShapes.length} values, call binds {dsts.length}"
-    if !bodyInlinable body then
-      fail s!"`@inline {callee}` requires one tail `return`, with no nested returns or mul_range loops"
+    let some (body, ret) := splitTailReturn (substBody def_.body substs)
+      | fail s!"`@inline {callee}` requires one tail `return`, with no nested returns or mul_range loops"
     if (← get).inlineCalls.contains callee then
       fail s!"recursive @inline expansion is not supported: {callee}"
     let mut binds := #[]
     for (p, a) in def_.params.zip args do
       if p.kind == .const then continue
-      match ← stackOf a with
-      | some cells => binds := binds.push (p.name, Binding.stack cells)
+      match ← aliasOf a with
+      | some b => binds := binds.push (p.name, b)
       | none =>
-          match ← gaddrOf a with
-          | some ga => binds := binds.push (p.name, Binding.gaddr ga)
+          match ← tryFieldConst a with
+          | some c => binds := binds.push (p.name, Binding.fconst c)
           | none => binds := binds.push (p.name, Binding.scalar (← expr n a))
     let saved := (← get).names
     modify fun st => { st with names := [] }
     for (p, b) in binds do
       checkNotReserved p
       modify fun st => { st with names := (p, ⟨b, none⟩) :: st.names.filter (·.1 != p) }
-    let savedRet := (← get).inlineRet
-    modify fun st => { st with inlineRet := some dsts, inlineCalls := callee :: st.inlineCalls }
+    modify fun st => { st with inlineCalls := callee :: st.inlineCalls }
     let site ← fresh
-    withSeg (.i callee site.tag) (stmts n body)
-    modify fun st => { st with inlineRet := savedRet, names := saved,
-                               inlineCalls := st.inlineCalls.drop 1 }
-    return true
+    let bound ← withSeg (.i callee site.tag) do
+      stmts n body
+      -- The tail return, at its statement's position, binds the values in the caller and falls
+      -- through.
+      withSeg (.s body.length) do
+        match into with
+        | none => ret.mapM fun e => do letBinding n e (← eval evalFuel e)
+        | some dsts => do
+            returnInto n ret dsts
+            return dsts.map .scalar
+    modify fun st => { st with names := saved, inlineCalls := st.inlineCalls.drop 1 }
+    return some bound
+
+/-- An inlined `return` into the cells `dsts` (`return_into`): a computed value is lowered into
+its cell, a run or pointer is copied in after the rest. -/
+def returnInto : Nat → List Expr → List V → M Unit
+  | 0, _, _ => fail "expansion fuel exhausted"
+  | n + 1, es, dsts => do
+    let mut aliased := #[]
+    for (e, d) in es.zip dsts do
+      match ← aliasOf e with
+      | some b => aliased := aliased.push (b, d)
+      | none => exprInto n e d
+    for (b, d) in aliased do
+      let c ← bindingCell b
+      if c != d then copy c d
+
+/-- What `name = e` binds `name` to, `known` being `e`'s reading (`let_binding`): an alias or a
+constant takes no instruction, a user call binds as its returns do, and anything else is the cell
+`e` lowers into. -/
+def letBinding : Nat → Expr → Known → M Binding
+  | 0, _, _ => fail "expansion fuel exhausted"
+  | n + 1, e, known => do
+    if let some b ← aliasOf e then return b
+    if let some c := known.field then return .fconst c
+    if let some k := known.int then return .fconst (litField k)
+    if let .call f args := e then
+      if (← origDef f).isSome then
+        let some b := (← call n f args 1).head? | fail "internal: no return binding"
+        return b
+    return .scalar (← expr n e)
 
 /-- `return` (`lower_return`). -/
 def lowerReturn : Nat → List Expr → M Unit
   | 0, _ => fail "expansion fuel exhausted"
   | n + 1, es => do
-    if let some dsts := (← get).inlineRet then
-      modify fun st => { st with inlineRet := none }
-      let mut binds := #[]
-      for (e, d) in es.zip dsts do
-        match ← stackOf e with
-        | some cells => binds := binds.push (RetBind.stack cells)
-        | none =>
-            match ← gaddrOf e with
-            | some ga => binds := binds.push (RetBind.gaddr ga)
-            | none => do
-                exprInto n e d
-                binds := binds.push RetBind.scalar
-      modify fun st => { st with inlineStackRet := some binds.toList }
-      return
     let c ← ctx
     if c.isMain then return
     if es.length != c.returnShapes.length then
@@ -1282,7 +1377,7 @@ def lowerReturn : Nat → List Expr → M Unit
     emit (.ret rets)
 
 /-- A branch body, its bindings and its padding run local (`branch`, `scoped`). -/
-def branch : Nat → Seg → List Source.Stmt → M (List Core.Stmt)
+def branch : Nat → Seg → List Source.Stmt → M (List NStmt)
   | 0, _, _ => fail "expansion fuel exhausted"
   | n + 1, seg, body => do
     let saved := (← get).names
@@ -1300,8 +1395,7 @@ def lowerIf : Nat → Bool → Expr → Expr → List Source.Stmt → List Sourc
   | n + 1, eq, lhs, rhs, thn, els, forceConst => do
     let a ← eval evalFuel lhs
     let b ← eval evalFuel rhs
-    let small : Option Nat → Option Nat := fun k => k.bind fun k => if k < u32Bound then some k else none
-    if let (some ai, some bi) := (small a.int, small b.int) then
+    if let (some ai, some bi) := (a.int, b.int) then
       if !forceConst then
         for k in [a, b] do
           if let some (i, _) := k.diverging then
@@ -1413,20 +1507,7 @@ def lowerMatch : Nat → List Expr → Expr → List Expr → M Unit
           | [rc] => exprInto n arm rc
           | _ => do
               let .call f cargs := arm | fail "a multi-target match arm must be a function call"
-              modify fun st => { st with inlineStackRet := none }
               callInto n f cargs rcells
-              let bs := (← get).inlineStackRet
-              modify fun st => { st with inlineStackRet := none }
-              if let some bs := bs then
-                for (b, rc) in bs.zip rcells do
-                  match b with
-                  | .gaddr ga => do
-                      let c ← materialize ga
-                      copy c rc
-                  | .stack cells => do
-                      let [c] := cells | fail "a multi-cell StackBuf return cannot cross a match join"
-                      copy c rc
-                  | .scalar => pure ()
           if (← get).pending then anchor
       modify fun st => { st with names := saved, keccakPad := pad, consts, mats }
       blocks := blocks.push blk
@@ -1454,31 +1535,37 @@ def lowerDispatchedCall : Nat → List Expr → Expr → List String → List Ex
       if d.returnShapes.any (· != .scalar) then
         fail s!"`{d.name}`: a multi-cell StackBuf return cannot cross a dispatched join"
     let (rcells, binds) ← retTargets targets
-    let argCells ← rtArgs.mapM (expr n)
+    -- The selector runs first, as in an unfused `match`.
     let xo ← expr n x
+    let argCells ← rtArgs.mapM (expr n)
     emit (.dispatch xo callees argCells rcells)
     bindTargets binds
 
-/-- `for var in mul_range(GEN ** lo, hi)`, lifted to `__loopN` (`lower_for`). -/
+/-- `for var in mul_range(GEN ** lo, hi)`, lifted to `__loopN_f` (`lower_for`). -/
 def lowerFor : Nat → Nat → String → Nat → ForBound → List Source.Stmt → M Unit
   | 0, _, _, _, _, _ => fail "expansion fuel exhausted"
   | n + 1, line, var, lo, hi, body => do
     let id := (← get).loopCtr
     modify fun st => { st with loopCtr := st.loopCtr + 1 }
-    let loopName := s!"__loop{id}"
-    let boundVar := s!"__bound{id}"
+    let loopName := s!"__loop{id}_{(← get).ctx.fnName}"
+    let boundVar := s!"{loopName}__bound"
     let (exit, entryBound) := match hi with
       | .const h => (Expr.gpow h, Expr.gpow h)
       | .runtime e => (Expr.var boundVar, e)
-    let (refs, bound) := Source.Stmt.freeVarsList body ([], [var])
-    let shadowed := Source.Stmt.bindsList body
+    let (refs, bound) := Source.Stmt.freeVarsList false body ([], [var])
+    -- The same, leaving out the blocks literals say never run: a binding in one hides nothing, so
+    -- a name the body reads where it runs, and binds only where it does not, is the enclosing one.
+    let (liveRefs, liveBound) := Source.Stmt.freeVarsList true body ([], [var])
+    let readsOuter : String → Bool := fun r => liveRefs.contains r && !liveBound.contains r
+    let shadowed := Source.Stmt.bindsList false body
+    let own := Source.Stmt.bindsList true body
     -- A captured `StackBuf` becomes a `StackBuf(n)` parameter, which each iteration's
     -- self-call copies on, cell by cell.
     let mut captures : Array (String × Shape) := #[]
     for r in refs do
-      if bound.contains r then continue
+      if bound.contains r && !readsOuter r then continue
       if let some cells ← stackOfName r then
-        if !shadowed.contains r then
+        if !shadowed.contains r || (readsOuter r && !own.contains r) then
           if !captures.any (·.1 == r) then captures := captures.push (r, .stackBuf cells.length)
           continue
       match ← lookup r with
@@ -1490,7 +1577,7 @@ def lowerFor : Nat → Nat → String → Nat → ForBound → List Source.Stmt 
       captures.toList
     let capArgs : Expr → Expr → List Expr := fun first b =>
       [first] ++ (if runtime then [b] else []) ++ captures.toList.map (.var ·.1)
-    let nextVar := s!"__next{id}"
+    let nextVar := s!"{loopName}__next"
     let loopBody := body ++ [
       .mk line (.let_ nextVar (.mul (.var var) .gen)),
       .mk line (.callIfNe (.var nextVar) exit loopName (capArgs (.var nextVar) (.var boundVar))),
@@ -1505,6 +1592,11 @@ def lowerFor : Nat → Nat → String → Nat → ForBound → List Source.Stmt 
     | .runtime _ =>
         stmtKind n line (.callIfNe (.gpow lo) entryBound loopName (capArgs (.gpow lo) entryBound))
 
+/-- The most bits an exponent hint (`hint_decompose_bits_exponent`,
+`hint_decompose_digits_exponent`) takes, which bounds the prover's search (`MAX_EXPONENT_BITS`,
+`lower/builtins.rs`). -/
+def maxExponentBits : Nat := 40
+
 /-- The Keccak builtins, `assert_in_k` and the hints (`lower_builtin`); `false` for another
 callee. -/
 def lowerBuiltin : Nat → String → List Expr → M Bool
@@ -1513,17 +1605,16 @@ def lowerBuiltin : Nat → String → List Expr → M Bool
     match f with
     | "hint_decompose_bits" | "hint_decompose_bits_exponent" => do
         let plain := f == "hint_decompose_bits"
-        if !(args.length == 3 || (plain && args.length == 4)) then
-          fail s!"{f} takes (bits, value, nbits[, start])"
+        if args.length != 3 then
+          fail s!"{f} takes `(bits, value, nbits)`, got {args.length} arguments"
         let nbits ← constIndex args[2]!
+        if !plain && maxExponentBits < nbits then
+          fail s!"{f} writes at most {maxExponentBits} bits, got {nbits}"
         let bits ← bitsDest n args[0]! nbits
         let value ← expr n args[1]!
         if plain then
-          let start ← match args[3]? with
-            | some s => constIndex s
-            | none => pure 0
-          if 128 < start + nbits then fail s!"{f} reads bits {start}..{start + nbits} of a 128-bit word"
-          emitHint (.bits value start nbits bits)
+          if 128 < nbits then fail s!"{f} reads {nbits} bits of a 128-bit word"
+          emitHint (.bits value 0 nbits bits)
         else
           emitHint (.bitsExp value nbits bits)
         return true
@@ -1551,12 +1642,14 @@ def lowerBuiltin : Nat → String → List Expr → M Bool
         let nbits ← constIndex a2
         let ndigits ← constIndex a3
         let digitBits ← constIndex a4
-        if 64 < nbits || !(1 ≤ digitBits && digitBits ≤ 16) then
-          fail s!"{f}: nbits <= 64 and 1 <= digit_bits <= 16"
+        if maxExponentBits < nbits || !(1 ≤ digitBits && digitBits ≤ 16) then
+          fail s!"{f}: nbits <= {maxExponentBits} and 1 <= digit_bits <= 16"
         let dst ← bitsDest n a0 ndigits
         let value ← expr n a1
-        let (start, startCell) ← match ← tryConstIndex a5 with
-          | some k => pure (k, none)
+        -- An integer start is a bit offset, refused past `u32` (`constIndex`); only a start with no
+        -- integer reading is a runtime g-power.
+        let (start, startCell) ← match ← tryConstInt a5 with
+          | some _ => pure (← constIndex a5, none)
           | none => do pure (0, some (← expr n a5))
         emitHint (.digitsExp value nbits ndigits digitBits start startCell dst)
         return true
@@ -1581,6 +1674,7 @@ def lowerBuiltin : Nat → String → List Expr → M Bool
         return true
     | "hint_f128_limbs" => do
         let [d, v] := args | fail "hint_f128_limbs takes two arguments, `(dest, value)`"
+        checkBound d
         let some cells ← stackOf d | fail "hint_f128_limbs writes frame cells: its destination must be a StackBuf"
         if !(1 ≤ cells.length && cells.length ≤ 2) then
           fail "hint_f128_limbs destination must have 1..=2 cells"
@@ -1781,16 +1875,15 @@ def stmtKind : Nat → Nat → StmtKind → M Unit
               exprInto n el c
             rebind name (.stack cells)
         | .call "addr" cargs => rebind name (.gaddr (← stackAddr cargs))
-        | .var v =>
-            if let some cells ← stackOfName v then rebind name (.stack cells)
-            else letValue n name e
-        | _ => letValue n name e
+        | _ => do
+            -- `name`'s old binding stays visible while the right side is lowered; its integer
+            -- reading rides alongside the value binding, attached after the rebind clears it.
+            let known ← eval evalFuel e
+            rebind name (← letBinding n e known)
+            if let some k := known.int then setInt name k
     | .letTuple names f args => do
-        let dsts ← call n f args names.length
-        let binds := (← get).inlineStackRet
-        modify fun st => { st with inlineStackRet := none }
-        for (i, nm, d) in (List.range names.length).zip (names.zip dsts) do
-          rebind nm (retBinding (binds.bind (·[i]?)) d)
+        for (nm, b) in names.zip (← call n f args names.length) do
+          rebind nm b
     | .assertEq a b => do
         let la ← expr n a
         let lb ← expr n b
@@ -1809,7 +1902,9 @@ def stmtKind : Nat → Nat → StmtKind → M Unit
     | .match_ targets x arms => lowerMatch n targets x arms
     | .call f args => do
         if !(← lowerBuiltin n f args) then
-          discard <| call n f args 0
+          -- The callee's returns go into cells nothing reads.
+          let nRet := ((← origDef f).map (·.returnShapes.length)).getD 0
+          discard <| call n f args nRet
     | .store arr idx val => do
         match ← frameCell arr idx with
         | some c => exprInto n val c
@@ -1819,6 +1914,7 @@ def stmtKind : Nat → Nat → StmtKind → M Unit
             emitAtom (.load v ptr o2)
     | .ret es => lowerReturn n es
     | .callIfNe lhs rhs callee args => do
+        if callee == (← ctx).fnName then settleLoopCaptures args
         let la ← expr n lhs
         let lb ← expr n rhs
         let x ← pureAdd la lb
@@ -1849,27 +1945,6 @@ def stmtKind : Nat → Nat → StmtKind → M Unit
           blocks := blocks.push blk
         appendBlocks (blocks.toList.map fun ((), pd, b) => (pd, b))
 
-/-- The value binding of `name = e` (the general arm of `Let`). -/
-def letValue : Nat → String → Expr → M Unit
-  | 0, _, _ => fail "expansion fuel exhausted"
-  | n + 1, name, e => do
-    let known ← eval evalFuel e
-    if let some ga := known.addr then rebind name (.gaddr ga)
-    else if let some c := known.field then rebind name (.fconst c)
-    else if let some k := known.int then rebind name (.fconst (litField k))
-    else
-      match e with
-      | .call cf cargs =>
-          if (← origDef cf).isSome then
-            let ds ← call n cf cargs 1
-            let b := (← get).inlineStackRet.bind (·.head?)
-            modify fun st => { st with inlineStackRet := none }
-            rebind name (retBinding b ds.head!)
-          else
-            rebind name (.scalar (← expr n e))
-      | _ => rebind name (.scalar (← expr n e))
-    if let some k := known.int then setInt name k
-
 /-- A block, statement `i` at position `Seg.s i`. -/
 def stmts : Nat → List Source.Stmt → M Unit
   | 0, _ => fail "expansion fuel exhausted"
@@ -1896,14 +1971,15 @@ def paramBindings (f : Func) : List (String × Bound) × List V := Id.run do
         pos := pos + 1
   return (names, (List.range pos).map V.param)
 
-/-- The state lowering `f` starts in. -/
-def initState (p : Program) (f : Func) (queue : Array Func) (loopBase : Nat) : St :=
+/-- The state lowering `f` starts in, the parameters `own` unbound: the captures of a loop helper
+that are its body's own names. -/
+def initState (p : Program) (f : Func) (queue : Array Func) (own : List String := []) : St :=
   { ctx := { defs := p.funcs, arrays := p.constArrays, fnName := f.name, isMain := f.name == "main",
-             returnShapes := f.returnShapes },
-    names := (paramBindings f).1, heapSizes := [], path := [], tag := 0, out := #[],
-    pending := false, inlineRet := none, inlineStackRet := none, inlineCalls := [],
-    keccakPad := none, queue,
-    loopCtr := loopBase }
+             returnShapes := f.returnShapes, params := (paramBindings f).1.reverse },
+    names := (paramBindings f).1.filter fun q => !own.contains q.1,
+    heapSizes := [], path := [], tag := 0, out := #[],
+    pending := false, inlineCalls := [],
+    keccakPad := none, queue }
 
 /-- Lower a function's body (`lower_func`). -/
 def lowerFunc (f : Func) : M Unit := do
@@ -1917,44 +1993,110 @@ def lowerFunc (f : Func) : M Unit := do
         let line := (f.body.getLast?.map (·.line)).getD 0
         withSeg (.s f.body.length) (stmtKind fuel line (.ret []))
 
-/-- The core function of `f`, the queue after it, and the loop counter after it: `queue` is
-every function queued before (it decides which specializations are new) and `loopBase` the
-number of loops lowered before. -/
-def expandFn (p : Program) (f : Func) (queue : Array Func := #[]) (loopBase : Nat := 0) :
-    Except String (Core.Fn × Array Func × Nat) := do
+/-- `lower_func`'s passes: lower `f` with the parameters `own` unbound, and again with one more
+for each capture its body turned out to bind in its own scope, from the same queue, so nothing of
+an abandoned pass remains; the state the last pass ends in. Its cell is still passed along, never
+read. -/
+def lowerFnOwn (p : Program) (f : Func) (queue : Array Func) : Nat → List String → Except String St
+  | 0, _ => throw s!"in {f.name}: internal: the loop's captures do not settle"
+  | passes + 1, own => do
+      let ((), st) ← (lowerFunc f).run (initState p f queue own)
+      let new := st.rebound.filter fun x => !own.contains x
+      if new.isEmpty then return st
+      lowerFnOwn p f queue passes (own ++ new)
+
+/-- The core function of `f` and the queue after it: `queue` is every function queued before (it
+decides which specializations are new). -/
+def expandFn (p : Program) (f : Func) (queue : Array Func := #[]) :
+    Except String (NFn × Array Func) := do
   if let some q := f.params.find? (fun q => p.constArrays.any (·.1 == q.name)) then
     throw s!"`{f.name}`: parameter `{q.name}` collides with a top-level constant array"
-  let ((), st) ← (lowerFunc f).run (initState p f queue loopBase)
-  return (⟨f.name, (paramBindings f).2, st.out.toList⟩, st.queue, st.loopCtr)
-
-/-- The specialization of `f` at these `Const` arguments, as the compiler queues it. -/
-def specializeFn (f : Func) (constArgs : List Expr) : Except String Func := do
-  let consts := f.params.filter (·.kind == .const)
-  if consts.length != constArgs.length then throw s!"`{f.name}` takes {consts.length} Const arguments"
-  let substs := (consts.zip constArgs).map fun (q, a) => (q.name, a)
-  return { name := specName f.name substs, params := f.params.filter (·.kind != .const),
-           returnShapes := f.returnShapes, body := substBody f.body substs, inline := false }
+  let st ← lowerFnOwn p f queue (f.params.length + 1) []
+  return (⟨f.name, (paramBindings f).2, st.out.toList⟩, st.queue)
 
 /-- The compiler's queue (`compile`), at most `fuel` functions. -/
-def expandQueue (p : Program) : Nat → Nat → Array Func → Nat → Array Core.Fn →
-    Except String (Array Core.Fn)
-  | 0, _, _, _, _ => throw "too many functions"
-  | budget + 1, i, queue, loopCtr, out =>
+def expandQueue (p : Program) : Nat → Nat → Array Func → Array NFn →
+    Except String (Array NFn)
+  | 0, _, _, _ => throw "too many functions"
+  | budget + 1, i, queue, out =>
       match queue[i]? with
       | none => return out
       | some f =>
-          if f.hasConstParams || f.inline then expandQueue p budget (i + 1) queue loopCtr out
+          if f.hasConstParams || f.inline then expandQueue p budget (i + 1) queue out
           else do
-            let (fn, queue, loopCtr) ← expandFn p f queue loopCtr
-            expandQueue p budget (i + 1) queue loopCtr (out.push fn)
+            let (fn, queue) ← expandFn p f queue
+            expandQueue p budget (i + 1) queue (out.push fn)
 
-/-- Every function the compiler lowers, in its order: `main` first. -/
-def expandProgram (p : Program) : Except String Core.Program := do
+/-- Each lowered function's source names, as `expandQueue` lowers them: its parameters', then
+each `rebind`'s, in order (`guest-core --names`). -/
+def expandBinds (p : Program) : Nat → Nat → Array Func → Array (String × Array (String × V)) →
+    Except String (Array (String × Array (String × V)))
+  | 0, _, _, _ => throw "too many functions"
+  | budget + 1, i, queue, out =>
+      match queue[i]? with
+      | none => return out
+      | some f =>
+          if f.hasConstParams || f.inline then expandBinds p budget (i + 1) queue out
+          else do
+            if let some q := f.params.find? (fun q => p.constArrays.any (·.1 == q.name)) then
+              throw s!"`{f.name}`: parameter `{q.name}` collides with a top-level constant array"
+            let st ← lowerFnOwn p f queue (f.params.length + 1) []
+            let params := (paramBindings f).1.reverse.flatMap fun (n, b) => match b.val with
+              | .scalar v => [(n, v)]
+              | .stack cells => cells.zipIdx.map fun (c, k) => (s!"{n}[{k}]", c)
+              | _ => []
+            expandBinds p budget (i + 1) st.queue (out.push (f.name, params.toArray ++ st.binds))
+
+/-- The source names of every function the compiler lowers, in its order (`expandBinds`). -/
+def expandProgramBinds (p : Program) : Except String (Array (String × Array (String × V))) := do
+  let some main := p.funcs.find? (·.name == "main") | throw "program needs a `main`"
+  let queue := #[main] ++ (p.funcs.filter (·.name != "main")).toArray
+  expandBinds p 1000000 0 queue #[]
+
+/-- Every function the compiler lowers, in its order, by name: `main` first. -/
+def expandProgramN (p : Program) : Except String (List NFn) := do
   let some main := p.funcs.find? (·.name == "main") | throw "program needs a `main`"
   if main.hasConstParams then throw "main cannot take Const parameters"
   if main.inline then throw "main cannot be `@inline`"
   let queue := #[main] ++ (p.funcs.filter (·.name != "main")).toArray
-  return (← expandQueue p 1000000 0 queue 0 #[]).toList
+  return (← expandQueue p 1000000 0 queue #[]).toList
+
+/-- The index of the function of name `f` among `ns` (`FnId`: one past its position). -/
+def idOf (ns : List String) (f : String) : Except String FnId :=
+  match ns.idxOf? f with
+  | some i => return i + 1
+  | none => throw s!"no function `{f}`"
+
+mutual
+/-- A statement with its callees by index (`idOf`). -/
+def NStmt.resolve (ns : List String) : NStmt → Except String Core.Stmt
+  | .atom a => return .atom a
+  | .ite c z n => return .ite c (← NStmt.resolveL ns z) (← NStmt.resolveL ns n)
+  | .match_ x arms => return .match_ x (← NStmt.resolveA ns arms)
+  | .call f args rets => return .call (← idOf ns f) args rets
+  | .callIf c f args => return .callIf c (← idOf ns f) args
+  | .dispatch x fs args rets => return .dispatch x (← fs.mapM (idOf ns)) args rets
+  | .ret vs => return .ret vs
+
+/-- A block with its callees by index. -/
+def NStmt.resolveL (ns : List String) : List NStmt → Except String (List Core.Stmt)
+  | [] => return []
+  | s :: ss => return (← NStmt.resolve ns s) :: (← NStmt.resolveL ns ss)
+
+/-- Arms with their callees by index. -/
+def NStmt.resolveA (ns : List String) : List (List NStmt) → Except String (List (List Core.Stmt))
+  | [] => return []
+  | a :: as => return (← NStmt.resolveL ns a) :: (← NStmt.resolveA ns as)
+end
+
+/-- The program with its calls by index: function `i` (from `0`) has the index `i + 1` (`FnId`). -/
+def resolve (P : List NFn) : Except String Core.Program :=
+  let ns := P.map (·.name)
+  P.zipIdx.mapM fun (f, i) => return ⟨i + 1, f.params, ← NStmt.resolveL ns f.body⟩
+
+/-- Every function the compiler lowers, in its order, its calls by index (`resolve`): `main` first. -/
+def expandProgram (p : Program) : Except String Core.Program := do
+  resolve (← expandProgramN p)
 
 end
 end LeanVM.Guest.Expand

@@ -3,16 +3,16 @@
 
 use std::time::Instant;
 
-use bench::{Metric, Plan, Timing, bencher_json};
+use bench_harness::{Metric, Plan, Timing, bencher_json};
 use isa::pretty_integer;
 use pcs::stack_open::StackClaim;
-use pcs::whir::{ProverConfig, ProverData, commit, config_for_rate};
+use pcs::whir::{ProverData, commit};
 use primitives::{
     field::{F64, F128},
     test_rng::Rng,
     transcript::ProverState,
 };
-use verifier::INITIAL_FOLDING_FACTOR;
+use verifier::WhirConfig;
 
 use crate::{Openings, OutputClaim, Shape, Witness};
 
@@ -36,15 +36,16 @@ pub fn run(n: usize, depth: usize, log_inv_rate: usize, plan: Plan) -> Report {
     let mu = shape.stack_log();
     let mut rng = Rng::new(0x9E37_79B9_7F4A_7C15 ^ n as u64);
     let inputs: Vec<[u64; 25]> = (0..n).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();
-    let config = config_for_rate(mu, log_inv_rate).expect("WHIR configuration");
+    let config = verifier::derive_config(mu, log_inv_rate).expect("WHIR configuration");
 
     let prove_pass = || {
         let _span = tracing::info_span!("Keccak GKR prove", n).entered();
         let t_pass = Instant::now();
         let t = Instant::now();
-        // SAFETY: the witness generator writes every word.
-        let mut committed = unsafe { primitives::uninit_vec::<F64>(1 << mu) };
+        let mut committed = primitives::uninit_vec::<F64>(1 << mu);
         let witness = tracing::info_span!("Witness").in_scope(|| Witness::generate(shape, &inputs, &mut committed));
+        // SAFETY: the witness generator writes every word.
+        let committed = unsafe { primitives::assume_init_vec(committed) };
         let witness_s = t.elapsed().as_secs_f64();
 
         let mut ps = batch_transcript(LABEL, shape, log_inv_rate);
@@ -82,7 +83,7 @@ pub fn run(n: usize, depth: usize, log_inv_rate: usize, plan: Plan) -> Report {
     let mut stages: [Timing; 6] = std::array::from_fn(|_| Timing::default());
     let mut warm = true;
     let (proof, _) = plan.warm_then_measure(|final_pass| {
-        let _quiet = (!final_pass).then(bench::suppress_tracing);
+        let _quiet = (!final_pass).then(bench_harness::suppress_tracing);
         let (proof, secs) = prove_pass();
         if !std::mem::take(&mut warm) {
             for (timing, s) in stages.iter_mut().zip(secs) {
@@ -177,7 +178,7 @@ pub(crate) fn commit_stack(
     stack: &[F64],
     log_inv_rate: usize,
 ) -> (ProverData, StackClaim) {
-    let (commitment, prover_data) = commit(stack, shape.stack_log(), INITIAL_FOLDING_FACTOR, log_inv_rate);
+    let (commitment, prover_data) = commit(stack, shape.stack_log(), log_inv_rate);
     ps.add_root(&commitment.root);
     let ood = pcs::ood::ood_sample(ps, stack, shape.stack_log());
     (prover_data, ood)
@@ -197,7 +198,7 @@ pub(crate) fn open_commitment(
     shape: Shape,
     stack: Vec<F64>,
     prover_data: ProverData,
-    config: &ProverConfig,
+    config: &WhirConfig,
     openings: Openings,
     ood: StackClaim,
 ) {

@@ -9,6 +9,9 @@ module
 
 public import LeanVM.Guest.B1.Da.LevelsTab
 public import LeanVM.Guest.B1.Fwd.Canon
+public import LeanVM.Guest.B1.Digest.Loops
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«da_levels__L»
 
 /-!
 # `da_levels`, completely: definitions
@@ -67,14 +70,12 @@ noncomputable def lvlCOk (fn : Fn) (offA offB : ℕ) : Bool :=
   (lvlSp fn c0).check (lvlA' fn)
 
 /-- A level loop, at core function `j0`, found and evaluated. -/
-noncomputable def loopCOk (f : String) (j0 offA offB : ℕ) : Bool :=
-  match coreIdx? f j0 with
-  | some j => lvlCOk (coreProgram.getD j default) offA offB
-  | none => false
+noncomputable def loopCOk (f : FnId) (j0 offA offB : ℕ) : Bool :=
+  decide (f = j0 + 1) && lvlCOk (coreProgram.getD j0 default) offA offB
 
 /-- The guarded call of level `lvl`'s loop `f`. -/
-def lvlCall (lvl : ℕ) (f : String) : Stmt :=
-  .callIf (.n (5 * lvl + 3)) f [.n (5 * lvl + 4), .n (5 * lvl + 5), .n 0]
+def lvlCall (lvl : ℕ) (f : FnId) : Stmt :=
+  .callIf (.n (5 * lvl + 3)) f [.n (5 * lvl + 4), .n (5 * lvl + 5), .n (valf% «da_levels» "tree")]
 
 /-- **Entry `k` of `dlTab`, evaluated.** -/
 noncomputable def dlCEntryOk (k : ℕ) : Bool :=
@@ -84,15 +85,15 @@ noncomputable def dlCEntryOk (k : ℕ) : Bool :=
   (match splitRet fn.body with
    | some (P, _) =>
      (atomsIn P).all (fun a => !needsSide a ||
-       isLoadAt (.n (5 * k + 1)) (.n 0) (4 * 2 ^ k - 4) a ||
-       isLoadAt (.n (5 * k + 2)) (.n 0) (4 * 2 ^ k - 3) a) &&
+       isLoadAt (.n (5 * k + 1)) (.n (valf% «da_levels» "tree")) (4 * 2 ^ k - 4) a ||
+       isLoadAt (.n (5 * k + 2)) (.n (valf% «da_levels» "tree")) (4 * 2 ^ k - 3) a) &&
      P.all (fun s => match s with
        | .atom _ => true
-       | .callIf .. => (List.range k).any fun lvl => stmtEqb s (lvlCall lvl (e.2.2.2.getD lvl ""))
+       | .callIf .. => (List.range k).any fun lvl => stmtEqb s (lvlCall lvl (e.2.2.2.getD lvl 0))
        | _ => false)
    | none => false) &&
   (List.range k).all fun lvl =>
-    loopCOk (e.2.2.2.getD lvl "") (dlLoopAt k lvl) (off k lvl) (off k (lvl + 1))
+    loopCOk (e.2.2.2.getD lvl 0) (dlLoopAt k lvl) (off k lvl) (off k (lvl + 1))
 
 end
 end LeanVM.Guest.B1.Da

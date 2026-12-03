@@ -52,9 +52,8 @@ use primitives::field::{F64, F128, powers};
 use primitives::transcript::ProverState;
 
 use super::ring_switch;
-use super::whir::{ProverConfig, ProverData};
-use super::whir_config::MAX_STACKED_CLAIMS;
-use verifier::BATCH_GRINDING_BITS;
+use super::whir::ProverData;
+use verifier::{BATCH_GRINDING_BITS, MAX_STACKED_CLAIMS, WhirConfig};
 
 mod basis;
 
@@ -134,15 +133,14 @@ impl RingSwitchOpen {
 ///
 /// `stack` is the committed message (not stored in [`ProverData`]), consumed: it goes once nothing reads it, after
 /// the first fold round or, when the commit kept no codeword, after the L0 open. It is the `2^log_n`-word stack truncated
-/// to the lane blocks that carry data, zero past them. `config.initial_k` / `config.log_inv_rates[0]`
-/// must match the commit's `log_batch_size` / `log_inv_rate` (enforced by shape
-/// asserts inside the WHIR prover).
+/// to the lane blocks that carry data, zero past them. `config.log_inv_rates[0]` must be the commit's
+/// `log_inv_rate` (enforced by shape asserts inside the WHIR prover).
 pub fn open_batch_mixed_whir_stacked(
     ps: &mut ProverState,
     log_n: usize,
     stack: Vec<F64>,
     prover_data: ProverData,
-    config: &ProverConfig,
+    config: &WhirConfig,
     point_claims: &[StackClaim],
     ring: &RingSwitchOpen,
 ) {
@@ -211,7 +209,7 @@ pub fn open_batch_mixed_whir_stacked(
 
     // Level 0's fold rounds run on the weight's terms and projections of lanes onto them, so the
     // lifted weight over the stack is never built.
-    let lane_vars = log_n - config.initial_k;
+    let lane_vars = log_n - config.folds[0];
     let rings: Vec<_> = rs_outputs.into_iter().map(|output| output.weight).collect();
     let initial_basis = tracing::info_span!("Basis")
         .in_scope(|| basis::initial_basis(&stack, log_n, lane_vars, point_claims, lambdas_pd, ring, &rings));

@@ -15,6 +15,9 @@ public import LeanVM.Guest.B1.Tables.Vt.SelFw
 public import LeanVM.Guest.B1.Tables.Vt.SelMath
 public import LeanVM.Guest.B1.Selectors.BlockSelectorTabComplete
 public import LeanVM.Guest.B1.Selectors.BlockSelectorComplete
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Guest.B1.Tables.Vt.SelBlock
 
 /-!
 # The block selectors, complete
@@ -64,8 +67,8 @@ theorem selBitsOf_val {off τ d : ℕ} (hal : 2 ^ τ ∣ off) (hob : off < 2 ^ (
 
 /-- The selector bits the shifted pointer reads. -/
 theorem selBits_reads {rd : Reader} {p : E} {off τ d : ℕ} (hd : τ + d ≤ 34)
-    (h : TbReadsAt rd p (offBits off)) :
-    TbReadsAt rd (p * gen ^ τ) ((selBitsOf off τ d).map bitE) := by
+    (h : ReadsAt rd p (offBits off)) :
+    ReadsAt rd (p * gen ^ τ) ((selBitsOf off τ d).map bitE) := by
   have e : (selBitsOf off τ d).map bitE = ((offBits off).drop τ).take d := by
     apply List.ext_getElem (by simp [selBitsOf, offBits]; omega)
     intro i h1 _
@@ -77,8 +80,8 @@ theorem selBits_reads {rd : Reader} {p : E} {off τ d : ℕ} (hd : τ + d ≤ 34
 /-- **The digits the table block's selector reads**: the first `⌈d/4⌉` of `off >> τ`'s, when
 `off < 2^(τ + d)`. -/
 theorem offDigits_reads {rd : Reader} {p : E} {off τ d : ℕ} (hd : d ≤ 36)
-    (hob : off < 2 ^ (τ + d)) (h : TbReadsAt rd p (offDigits off τ)) :
-    TbReadsAt rd p (nibDigits (selBitsOf off τ d)) := by
+    (hob : off < 2 ^ (τ + d)) (h : ReadsAt rd p (offDigits off τ)) :
+    ReadsAt rd p (nibDigits (selBitsOf off τ d)) := by
   have e : nibDigits (selBitsOf off τ d) = (offDigits off τ).take ((d + 3) / 4) := by
     apply List.ext_getElem (by simp [offDigits, nibDigits, selBitsOf]; omega)
     intro j h1 _
@@ -102,8 +105,8 @@ variable {rd : Reader} {wo : ℕ → E} {args : List E}
 local notation "σv" => vtσ rd wo args
 
 /-- A slice read at `vtAt` holds when its statements beyond evaluation do. -/
-theorem vt_blockAt (hl : args.length = 20) (n : ℕ) (blk : List Stmt)
-    (heq : tbStmtsEqb blk ((vtAt n).take blk.length) = true)
+theorem vt_blockAt (hl : args.length = 21) (n : ℕ) (blk : List Stmt)
+    (heq : stmtsEqb blk ((vtAt n).take blk.length) = true)
     (h : ∀ s ∈ blk, autoB s = false → VSH (coreProgram.Rel rd) rd σv s) :
     ∀ s ∈ blk, VSH (coreProgram.Rel rd) rd σv s := by
   intro s hs
@@ -116,62 +119,42 @@ theorem vshB_eq {σ : Val} {x y : V} (h : σ x = σ y) :
   exact e_add_eq_zero_iff.mpr h
 
 /-- **A dispatch**, its arm `j` named by `g^j`. -/
-theorem vshB_dispatch {σ : Val} {x : V} {fs : List String} {args' rets : List V} {j : ℕ}
+theorem vshB_dispatch {σ : Val} {x : V} {fs : List FnId} {args' rets : List V} {j : ℕ}
     (hj : j < fs.length) (hx : σ x = gen ^ j)
     (hr : coreProgram.Rel rd fs[j] (args'.map σ) (rets.map σ)) :
     VSH (coreProgram.Rel rd) rd σ (.dispatch x fs args' rets) :=
   ⟨j, hj, by rw [hx, gen_pow_eq_ofK], hr⟩
 
 /-- **A table block's selector, complete.** -/
-theorem vtc_selblock (hl : args.length = 20) {w b t pos : ℕ} {prev : Option ℕ} {es gs gw : ℕ}
-    (hcheck : tbStmtsEqb (vtSelT w b t prev es gs gw)
-      ((vtAt pos).take (vtSelT w b t prev es gs gw).length) = true) (ht : t < 6)
-    (hes : es < w + 2) (hgs : gs < w + 4)
-    (hptr : 0 < t → σv (.n es) * vtW288 = σv (.n 701) * gen ^ (288 * t) ∧
-      σv (.n gs) * word gw 0 = σv (.n 702) * gen ^ (144 * t))
+theorem vtc_selblock (hl : args.length = 21) {w b t pos : ℕ} {prev : Option ℕ}
+    (hcheck : stmtsEqb (vtSelT w b t prev)
+      ((vtAt pos).take (vtSelT w b t prev).length) = true)
     {point : List E} {d τ : ℕ} (hpl : point.length = d + τ) (hml : point.length < 33)
     (hdv : σv (.n (vtShLen t)) = gen ^ d)
-    (hrun : RunTables rd (σv (.n 701) * gen ^ (288 * t)) (σv (.n 702) * gen ^ (144 * t)) d
+    (hrun : RunTables rd (σv (.n (vtEqV t))) (σv (.n (vtGV t))) d
       (point.drop τ) ((point.map (1 + ·)).drop τ) ((gSquaresList.drop τ).take d))
     {off : ℕ} (hoff : σv (.n (vtBoffV b)) = gen ^ off) (hal : 2 ^ τ ∣ off)
     (hob : off < 2 ^ point.length)
-    (hdig : TbReadsAt rd (wo w) (offDigits off τ))
+    (hdig : ReadsAt rd (wo w) (offDigits off τ))
     (hw0 : wo (vtSelE w t) = Placement.eqAbove ⟨τ, off⟩ point)
     (hw1 : wo (vtSelE w t + 1) = gen ^ off)
     (hlow : ∀ i < 16, (rd (Parameters.addressOfIndex i)).isSome) :
-    (∀ s ∈ vtSelT w b t prev es gs gw, VSH (coreProgram.Rel rd) rd σv s) ∧
+    (∀ s ∈ vtSelT w b t prev, VSH (coreProgram.Rel rd) rd σv s) ∧
       σv (.n (vtSelE w t)) = Placement.eqAbove ⟨τ, off⟩ point ∧
       σv (.n (vtSelCopy w t prev)) = σv (.n (vtSelE w t)) ∧
       σv (.n (vtSelSum w t prev)) =
         (match prev with | none => 0 | some p => σv (.n p)) + σv (.n (vtSelE w t)) := by
-  have hmem : ∀ s ∈ vtSelT w b t prev es gs gw, s ∈ vtPre :=
+  have hmem : ∀ s ∈ vtSelT w b t prev, s ∈ vtPre :=
     fun s hs ↦ vt_mem_slice (vtPre_drop pos ▸ hcheck) hs
-  have hG : ∀ s ∈ vtSelT w b t prev es gs gw, GoodS rd vtSL wo σv (fixNe s) :=
+  have hG : ∀ s ∈ vtSelT w b t prev, GoodS rd vtSL wo σv (fixNe s) :=
     fun s hs ↦ vt_goodS hl (hmem s hs)
   have hd33 : d < 34 := by omega
   -- the digits' buffer
   have g0 := hG (.atom (.hint (.alloc (.n w) 9))) (by simp [vtSelT])
   simp only [fixNe, GoodS, Good] at g0
-  -- the table pointers
-  set eqt : V := .n (if t = 0 then 701 else w + 2) with heqt_def
-  set gt : V := .n (if t = 0 then 702 else w + 4) with hgt_def
-  have hdm : Stmt.dispatch (.n (vtShLen t)) vtBstNames [.n w, eqt, gt]
-      [.n (vtSelE w t), .n (vtSelE w t + 1)] ∈ vtSelT w b t prev es gs gw := by
-    simp [vtSelT, eqt, gt]
-  have heqt : σv eqt = σv (.n 701) * gen ^ (288 * t) ∧ σv gt = σv (.n 702) * gen ^ (144 * t) := by
-    rcases Nat.eq_zero_or_pos t with rfl | ht0
-    · simp [eqt, gt]
-    · have ht' : t ≠ 0 := by omega
-      have c1 := hG (.atom (.const (.n (w + 1)) vtW288)) (by simp [vtSelT, ht'])
-      have m2 := hG (.atom (.mul (.n (w + 2)) (.n es) (.n (w + 1)))) (by simp [vtSelT, ht'])
-      have c3 := hG (.atom (.const (.n (w + 3)) (word gw 0))) (by simp [vtSelT, ht'])
-      have m4 := hG (.atom (.mul (.n (w + 4)) (.n gs) (.n (w + 3)))) (by simp [vtSelT, ht'])
-      simp only [fixNe, GoodS, Good, show es < w + 2 ∧ w + 1 < w + 2 from ⟨hes, by omega⟩,
-        show gs < w + 4 ∧ w + 3 < w + 4 from ⟨hgs, by omega⟩] at c1 m2 c3 m4
-      obtain ⟨p1, p2⟩ := hptr ht0
-      simp only [eqt, gt, ht', ↓reduceIte]
-      exact ⟨by rw [m2, c1, p1], by rw [m4, c3, p2]⟩
-  obtain ⟨heqt, hgt⟩ := heqt
+  have hdm : Stmt.dispatch (.n (vtShLen t)) vtBstNames [.n w, .n (vtEqV t), .n (vtGV t)]
+      [.n (vtSelE w t), .n (vtSelE w t + 1)] ∈ vtSelT w b t prev := by
+    simp [vtSelT]
   have hrets : ∀ v ∈ [V.n (vtSelE w t), .n (vtSelE w t + 1)], σv v = wo v.idx :=
     vt_goodS (rd := rd) (w := wo) hl (hmem _ hdm)
   have e0 : σv (.n (vtSelE w t)) = Placement.eqAbove ⟨τ, off⟩ point := by
@@ -181,12 +164,12 @@ theorem vtc_selblock (hl : args.length = 20) {w b t pos : ℕ} {prev : Option �
   set bs := selBitsOf off τ d with hbs
   have hbl : bs.length = d := selBitsOf_length off τ d
   have hval := selBitsOf_val hal (by rw [Nat.add_comm, ← hpl]; exact hob)
-  have hsb : TbReadsAt rd (σv (.n w)) (nibDigits bs) := by
+  have hsb : ReadsAt rd (σv (.n w)) (nibDigits bs) := by
     rw [g0]; exact offDigits_reads (by omega) (by rw [Nat.add_comm, ← hpl]; exact hob) hdig
-  have hrel := block_selector_tab_complete_holds d hd33 rd (σv (.n w)) (σv eqt) (σv gt)
-    bs (point.drop τ) ((point.map (1 + ·)).drop τ) ((gSquaresList.drop τ).take d) hbl
-    (by simp; omega) (by simp; omega) (by simp [gSquaresList]; omega) hsb hlow
-    (by rw [heqt, hgt]; exact hrun)
+  have hrel := block_selector_tab_complete_holds d hd33 rd (σv (.n w)) (σv (.n (vtEqV t)))
+    (σv (.n (vtGV t))) bs (point.drop τ) ((point.map (1 + ·)).drop τ)
+    ((gSquaresList.drop τ).take d) hbl (by simp; omega) (by simp; omega)
+    (by simp [gSquaresList]; omega) hsb hlow hrun
   rw [vt_eqAbove (κ := τ) hbl (by omega), hval, vt_bitsPow_sq (κ := τ) hbl (by omega), hval]
     at hrel
   -- the tail
@@ -212,50 +195,34 @@ theorem vtc_selblock (hl : args.length = 20) {w b t pos : ℕ} {prev : Option �
   -- every statement
   refine vt_blockAt hl pos _ hcheck fun s hs ha ↦ ?_
   have hdl : d < vtBstNames.length := by simp [vtBstNames]; omega
-  have hdisp : VSH (coreProgram.Rel rd) rd σv (.dispatch (.n (vtShLen t)) vtBstNames [.n w, eqt, gt]
-      [.n (vtSelE w t), .n (vtSelE w t + 1)]) := by
+  have hdisp : VSH (coreProgram.Rel rd) rd σv (.dispatch (.n (vtShLen t)) vtBstNames
+      [.n w, .n (vtEqV t), .n (vtGV t)] [.n (vtSelE w t), .n (vtSelE w t + 1)]) := by
     refine vshB_dispatch hdl hdv ?_
     simp only [vtBstNames, List.getElem_map, List.getElem_range, List.map_cons, List.map_nil]
     rw [e0, e1]
     exact hrel
   have hasrt : VSH (coreProgram.Rel rd) rd σv (.atom (.assertEq (.n (vtSelE w t + 1)) (.n (vtBoffV b)))) :=
     vshB_eq (by rw [e1, hoff])
-  rcases Nat.eq_zero_or_pos t with rfl | ht0
-  · simp only [vtSelT, ↓reduceIte, List.nil_append, List.cons_append, List.mem_cons] at hs
-    simp only [eqt, gt, ↓reduceIte] at hdisp
-    rcases hs with rfl | rfl | rfl | rfl | hs
-    · simp [autoB, pureB, hintB] at ha
-    · simp [autoB, pureB, hintB] at ha
-    · exact hdisp
-    · exact hasrt
-    · cases prev <;> simp only [vtSelTail, List.mem_cons, List.not_mem_nil, or_false] at hs <;>
-        (try rcases hs with rfl | rfl) <;> simp [autoB, pureB, hintB] at ha
-  · have ht' : t ≠ 0 := by omega
-    simp only [vtSelT, ht', ↓reduceIte, List.cons_append, List.mem_cons, List.nil_append] at hs
-    simp only [eqt, gt, ht', ↓reduceIte] at hdisp
-    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | hs
-    · simp [autoB, pureB, hintB] at ha
-    · simp [autoB, pureB, hintB] at ha
-    · simp [autoB, pureB, hintB] at ha
-    · simp [autoB, pureB, hintB] at ha; omega
-    · simp [autoB, pureB, hintB] at ha
-    · simp [autoB, pureB, hintB] at ha; omega
-    · exact hdisp
-    · exact hasrt
-    · cases prev <;> simp only [vtSelTail, List.mem_cons, List.not_mem_nil, or_false] at hs <;>
-        (try rcases hs with rfl | rfl) <;> simp [autoB, pureB, hintB] at ha
+  simp only [vtSelT, List.cons_append, List.mem_cons, List.nil_append] at hs
+  rcases hs with rfl | rfl | rfl | rfl | hs
+  · simp [autoB, pureB, hintB] at ha
+  · simp [autoB, pureB, hintB] at ha
+  · exact hdisp
+  · exact hasrt
+  · cases prev <;> simp only [vtSelTail, List.mem_cons, List.not_mem_nil, or_false] at hs <;>
+      (rcases hs with rfl | rfl) <;> simp [autoB, pureB, hintB] at ha
 
 /-- **A framework block's selector, complete.** -/
-theorem vtc_fwblock (hl : args.length = 20) {w b kv pos : ℕ} {prev : Option ℕ}
-    (hcheck : tbStmtsEqb (vtFwSelT w b kv prev) ((vtAt pos).take (vtFwSelT w b kv prev).length) =
-      true) (hw : 699 < w) (hkv : kv < w)
-    {point : List E} (hmu : σv (.n 9) = gen ^ point.length) (hml : point.length < 33)
-    (hz1 : TbReadsAt rd (σv (.n 699)) (point.map (1 + ·)))
-    (hidxc : TbReadsAt rd (σv (.n 664)) vtIdxcList)
+theorem vtc_fwblock (hl : args.length = 21) {w b kv pos : ℕ} {prev : Option ℕ}
+    (hcheck : stmtsEqb (vtFwSelT w b kv prev) ((vtAt pos).take (vtFwSelT w b kv prev).length) =
+      true) (hw : 802 < w) (hkv : kv < w)
+    {point : List E} (hmu : σv (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length) (hml : point.length < 33)
+    (hz1 : ReadsAt rd (σv (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)))
+    (hidxc : ReadsAt rd (σv (.n (val% «verify_tables» "idxc_tab"))) vtIdxcList)
     {κ : ℕ} (hκ : σv (.n kv) = gen ^ κ) (hκμ : κ ≤ point.length)
     {off : ℕ} (hoff : σv (.n (vtBoffV b)) = gen ^ off) (hal : 2 ^ κ ∣ off)
     (hob : off < 2 ^ point.length)
-    (hbits : TbReadsAt rd (wo (w + 6)) (offBits off))
+    (hbits : ReadsAt rd (wo (w + 6)) (offBits off))
     (hw0 : wo (w + 10) = Placement.eqAbove ⟨κ, off⟩ point) (hw1 : wo (w + 11) = gen ^ off)
     (hlow : LowDefB 14 rd) :
     (∀ s ∈ vtFwSelT w b kv prev, VSH (coreProgram.Rel rd) rd σv s) ∧
@@ -268,18 +235,18 @@ theorem vtc_fwblock (hl : args.length = 20) {w b kv pos : ℕ} {prev : Option �
   obtain ⟨d, hpl⟩ : ∃ d, point.length = κ + d := ⟨point.length - κ, by omega⟩
   have hG : ∀ s ∈ vtFwSelT w b kv prev, GoodS rd vtSL wo σv (fixNe s) :=
     fun s hs ↦ vt_goodS hl (hmem s hs)
-  have g0 := hG (.atom (.mul (.n 9) (.n w) (.n kv))) (by simp [vtFwSelT])
+  have g0 := hG (.atom (.mul (.n (val% «verify_tables» "g_bus_mu")) (.n w) (.n kv))) (by simp [vtFwSelT])
   have g1 := hG (.atom (.const (.n (w + 1)) vtW33)) (by simp [vtFwSelT])
   have g2 := hG (.atom (.rangeCheck (.n w) (.n (w + 2)) (.n (w + 3)) (.n (w + 4)) (.n (w + 1))))
     (by simp [vtFwSelT])
   have g6 := hG (.atom (.hint (.allocDyn (.n (w + 6)) (.n (w + 5))))) (by simp [vtFwSelT])
   have g7 := hG (.atom (.mul (.n (w + 7)) (.n (w + 6)) (.n kv))) (by simp [vtFwSelT])
-  have g8 := hG (.atom (.mul (.n (w + 8)) (.n 699) (.n kv))) (by simp [vtFwSelT])
-  have g9 := hG (.atom (.mul (.n (w + 9)) (.n 664) (.n kv))) (by simp [vtFwSelT])
+  have g8 := hG (.atom (.mul (.n (w + 8)) (.n (val% «verify_tables» "zeta1")) (.n kv))) (by simp [vtFwSelT])
+  have g9 := hG (.atom (.mul (.n (w + 9)) (.n (val% «verify_tables» "idxc_tab")) (.n kv))) (by simp [vtFwSelT])
   simp only [fixNe, GoodS, Good, show ¬ (w < 9 ∧ kv < 9) from fun h ↦ by omega,
     show w + 6 < w + 7 ∧ kv < w + 7 from ⟨by omega, by omega⟩,
-    show (699 : ℕ) < w + 8 ∧ kv < w + 8 from ⟨by omega, by omega⟩,
-    show (664 : ℕ) < w + 9 ∧ kv < w + 9 from ⟨by omega, by omega⟩,
+    show (802 : ℕ) < w + 8 ∧ kv < w + 8 from ⟨by omega, by omega⟩,
+    show (767 : ℕ) < w + 9 ∧ kv < w + 9 from ⟨by omega, by omega⟩,
     show w + 1 < w + 2 by omega, ↓reduceIte] at g0 g1 g2 g6 g7 g8 g9
   have ew : σv (.n w) = gen ^ d := by
     rw [g0, hmu, hκ, hpl, ← pow_sub₀ _ gen_ne_zero (by omega : κ ≤ κ + d), Nat.add_sub_cancel_left]
@@ -293,11 +260,11 @@ theorem vtc_fwblock (hl : args.length = 20) {w b kv pos : ℕ} {prev : Option �
   -- the callee
   have hbl : (selBitsOf off κ d).length = d := selBitsOf_length off κ d
   have hval := selBitsOf_val hal (by rw [← hpl]; exact hob)
-  have hsb : TbReadsAt rd (σv (.n (w + 7))) ((selBitsOf off κ d).map bitE) := by
+  have hsb : ReadsAt rd (σv (.n (w + 7))) ((selBitsOf off κ d).map bitE) := by
     rw [g7, g6, hκ]; exact selBits_reads (by omega) hbits
-  have hz1' : TbReadsAt rd (σv (.n (w + 8))) ((point.map (1 + ·)).drop κ) := by
+  have hz1' : ReadsAt rd (σv (.n (w + 8))) ((point.map (1 + ·)).drop κ) := by
     rw [g8, hκ]; exact tbReadsAt_drop hz1 κ
-  have hic : TbReadsAt rd (σv (.n (w + 9))) ((vtIdxcList.drop κ).take d) := by
+  have hic : ReadsAt rd (σv (.n (w + 9))) ((vtIdxcList.drop κ).take d) := by
     rw [g9, hκ]; exact tbReadsAt_take (tbReadsAt_drop hidxc κ) d
   have hrel := block_selector_complete_holds d (by omega) rd
     [σv (.n (w + 7)), σv (.n (w + 8)), σv (.n (w + 9))]

@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.B1.Da.LevelsComplete
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # Placed completeness, the shared part
@@ -21,7 +22,7 @@ public import LeanVM.Guest.B1.Da.LevelsComplete
   conditions are in `K`.
 * `treeCells leaves k`: the cells of `da_levels`' tree over `2^k` leaves, level after level, as
   `TreeMem` reads them (`treeMem_of_reads`), `4·2^k - 2` words (`length_treeCells`).
-* `memL_of_sub`, `reads_of_memL`: a layout's entries.
+* `reads_of_memL`, `regionL_of_mem`: a layout's entries.
 -/
 
 namespace LeanVM.Guest.B1.Da
@@ -33,18 +34,18 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## A leaf of atoms -/
 
 /-- The words of the runs of the atoms `as` of `f` in its frame at `fp`. -/
-def RunIn (cert : String → V → ℕ) (fp : ℕ) (f : String) (as : List Atom) (i : ℕ) : Prop :=
+def RunIn (cert : FnId → V → ℕ) (fp : ℕ) (f : FnId) (as : List Atom) (i : ℕ) : Prop :=
   ∃ q ∈ as.filterMap atomRun?, fp + cert f q.1 ≤ i ∧ i < fp + cert f q.1 + q.2
 
 /-- **A leaf of atoms, placed**: its frame only, its `frameAddr`s at their runs, its loads in its
 region or its runs, its claim within its runs. -/
-theorem relAtIn_atoms {f : String} {fn : Fn} {as : List Atom} {vs : List V}
-    (hf : coreProgram.find? f = some fn) (hb : fn.body = as.map Stmt.atom ++ [.ret vs])
+theorem relAtIn_atoms {f : FnId} {fn : Fn} {as : List Atom} {vs : List V}
+    (hf : coreProgram.find? f = some fn) (hb : fn.body = as.map Stmt.atom ⧺ [.ret vs])
     (hl : coreProgram.loop f = false) (hna : as.all (fun a => !atomAllocB a) = true)
     {rd : Reader} {σ : Val} {args rets : List E} {fp : ℕ} {R D : ℕ → Prop}
     (hp : fn.params.map σ = args) (hh : ∀ a ∈ as, a.Holds rd σ) (hr : vs.map σ = rets)
@@ -166,7 +167,7 @@ theorem length_treeCells {leaves : List (E × E)} {k : ℕ} (hlen : leaves.lengt
 
 theorem reads_of_memL {rd : Reader} {L : Layout} (h : MemL rd L) {b : ℕ} {xs : List E}
     (hq : (b, xs) ∈ L) : ReadsAt rd (gen ^ b) xs := by
-  rw [gen_pow_eq_ofK]; exact h _ hq
+  rw [gen_pow_eq_ofK]; exact h (b, xs) hq
 
 theorem regionL_of_mem {L : Layout} {b : ℕ} {xs : List E} (hq : (b, xs) ∈ L) {k : ℕ}
     (hk : k < xs.length) : RegionL L (b + k) := ⟨(b, xs), hq, by simp, by simp; omega⟩
@@ -184,7 +185,7 @@ theorem limb0_gen_pow_mul (b k : ℕ) : (gen ^ b).limb 0 * addressOfIndex k = ad
 
 /-! ## Shared by the completeness proofs -/
 
-theorem fn_name_of_find {f : String} {fn : Fn} (h : coreProgram.find? f = some fn) : fn.name = f := by
+theorem fn_name_of_find {f : FnId} {fn : Fn} (h : coreProgram.find? f = some fn) : fn.id = f := by
   have := List.find?_some h
   simpa using this
 
@@ -201,7 +202,7 @@ theorem good_load {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {d p 
   · exact h
 
 
-theorem params_of_shape {fn : Fn} {f : String} {n : ℕ} (hs : loopShapeF fn f = true)
+theorem params_of_shape {fn : Fn} {f : FnId} {n : ℕ} (hs : loopShapeF fn f = true)
     (hl : fn.params.length = n) : fn.params = (List.range n).map V.n := by
   simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
   rw [hs.1.2, hl]

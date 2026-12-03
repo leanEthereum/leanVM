@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Protocol.Fingerprint
-public import LeanVM.Protocol.Spine.Errors
+import LeanVM.Protocol.Spine.Slots
 public import LeanVM.Protocol.Stack
 public import LeanVM.Protocol.ToArkLib.GrandProduct
 public import LeanVM.Protocol.ToArkLib.Typed.SendChecked
@@ -17,6 +17,7 @@ public import LeanVM.Protocol.ToArkLib.Typed.SampleChallenge
 public import LeanVM.Protocol.Spine.Slots
 import CompPoly.Multivariate.Operations
 import CompPoly.Multivariate.MvPolyEquiv.Eval
+import LeanVM.ToMathlib.List
 
 /-!
 # The bus phase
@@ -75,7 +76,8 @@ and count sides fit in `2 ^ μ_bus`, the push side's depth, which the deployed p
 its layouts (`crates/lean_vm_core/src/leaf.rs`; the verifier's own call,
 `leaf.rs` at `a386121f`, is removed at `127510d1`).
 
-Perfect completeness (`busComplete`), from `Seam.commitHonest` to `Seam.bus`: on a stack
+Perfect completeness of the parts (`Bus.challengeComplete`, `Bus.rootsComplete`,
+`Bus.valuesComplete`), from `Seam.commitHonest` to `Seam.bus`: on a stack
 satisfying `M3Holds` with honest padding rows (their leaves `1`), the products of the push and
 pull sides agree at every `(α, β)` (balance is a permutation), the count root is nonzero (counts
 are nonzero), every rider is zero (constraints vanish, lines and Keccak predicate hold), and at
@@ -165,8 +167,23 @@ def countSources : List (Source I) :=
 def sources (k : Fin 3) : List (Source I) :=
   ![sideSources I .push, sideSources I .pull, countSources I] k
 
+/-! Each side's blocks, to rewrite by: a `change` to them leaves the kernel to compare the sums over
+the two lists argument first, unfolding the instance under both. -/
+
+theorem sources_zero : sources I 0 = sideSources I .push := rfl
+
+theorem sources_one : sources I 1 = sideSources I .pull := rfl
+
+theorem sources_two : sources I 2 = countSources I := rfl
+
 /-- The number of leaves of a side, before padding. -/
 def leafCount (k : Fin 3) : ℕ := ((sources I k).map fun src ↦ 2 ^ src.κ).sum
+
+/-- A side's leaf count, from its blocks' log-heights. -/
+theorem leafCount_eq (k : Fin 3) :
+    leafCount I k = (((sources I k).map Source.κ).map (2 ^ ·)).sum := by
+  rw [leafCount, List.map_map]
+  rfl
 
 /-- The blocks of a side, largest first, ties in the order of `sources` (a stable sort). -/
 def sorted (k : Fin 3) : List (Source I) :=
@@ -275,19 +292,13 @@ private theorem length_filter_finRange {α : Type} (l : List α) (p : α → Boo
   rw [List.filter_map, List.length_map]
   rfl
 
-private theorem sum_flatMap {α : Type} (l : List α) (f : α → List ℕ) :
-    (l.flatMap f).sum = (l.map fun a ↦ (f a).sum).sum := by
-  induction l with
-  | nil => rfl
-  | cons a l ih => rw [List.flatMap_cons, List.sum_append, ih, List.map_cons, List.sum_cons]
-
 /-- The push side's leaves are the instance's count of push leaves. -/
 private theorem leafCount_push : leafCount I 0 = I.pushLeaves := by
   rw [leafCount, M3Instance.pushLeaves]
   change ((sideSources I .push).map _).sum = _
   rw [sideSources, List.map_append, List.sum_append, List.map_map]
   congr 1
-  rw [List.map_flatMap, sum_flatMap]
+  rw [List.map_flatMap, List.sum_flatMap]
   refine congrArg List.sum (List.map_congr_left fun j _ ↦ ?_)
   rw [List.map_map]
   simp only [Function.comp_def, Source.κ, List.map_const', List.sum_replicate, smul_eq_mul]
@@ -1321,13 +1332,6 @@ def busPhase (I : M3Instance) (h : Bus.Conditions I) :
     Typed.Def (TheOracle I) I.Stmt Unit (I.Stmt × BusOut I) Unit (busSlot I) :=
   (((Bus.challengeStep I).append (Bus.rootsStep I)).append
     (gkr 3 I.μBus (Bus.leaves I))).append (Bus.valuesStep I h)
-
-/-- **Perfect completeness of the bus phase on the typed framework**, from a stack whose padding
-rows are honest. -/
-theorem busComplete (I : M3Instance) (h : Bus.Conditions I) :
-    Typed.Complete (busPhase I h) (Seam.commitHonest I) (Seam.bus I) :=
-  (((Bus.challengeComplete h).append (Bus.rootsComplete h)).append
-    (gkrComplete 3 I.μBus (Bus.leaves I) (Bus.riders I))).append (Bus.valuesComplete h)
 
 end
 end LeanVM.Protocol

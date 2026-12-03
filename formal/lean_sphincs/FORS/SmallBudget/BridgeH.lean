@@ -2,7 +2,6 @@ module
 
 public import FORS.SmallBudget.ClosingH
 public import FORS.LargeBudget.RouteStartH
-public import FORS.Classification.RefinedOutcome
 
 @[expose] public section
 
@@ -22,9 +21,6 @@ variable [Params]
 open Concrete Completeness _root_.FORS.Security.Graph GraphCorrectness TargetAssignment HiddenGraph Assembly SeedModel
   Reduce Eager
 
-set_option backward.isDefEq.respectTransparency false
-set_option maxRecDepth 10000
-set_option linter.constructorNameAsVariable false
 attribute [local instance] Classical.propDecidable
 
 attribute [local irreducible] ReferenceChoice.selection encodingAttemptLimit
@@ -44,7 +40,7 @@ theorem win_implies_badAM (hb : 0 < keptHeight topLayer) (adversary : Adversary)
       knownOf (truncateHash parameterOutput) fixed c = some v ∨ AboveWord (truncateHash parameterOutput) prepared.1 c)
     (table : HiddenGraph.Table) (htable : tableExtending known table = table)
     (outcome : Outcome) (reveals : List Coordinate) (entries : List (HiddenCost.Entry HashInput))
-    (cacheF : QueryCache HashSpec)
+    (cacheF : HiddenOutside.Cache HashInput HashOutput)
     (hstop : some (((some outcome, reveals), entries), cacheF) ∈ support
       (HiddenOutside.stopped (sampleModel parameterOutput highs) table
         (HiddenCost.erase (HiddenCost.trace (richProgram (Internalize.internalize adversary) q
@@ -55,13 +51,12 @@ theorem win_implies_badAM (hb : 0 < keptHeight topLayer) (adversary : Adversary)
   have htable' : tableExtending (knownOf (truncateHash parameterOutput) fixed) table = table := by
     have hag := (ForsPotential.agrees_iff_extending known table).2 htable
     exact (ForsPotential.agrees_iff_extending _ table).1 fun c v hc => hag c v (hknownOf c v hc)
-  obtain ⟨hgrow, hrun, hguess⟩ := lazy_support (sampleModel parameterOutput highs) table _
+  obtain ⟨hgrow, hrun, hguess⟩ := lazy_support_rich (sampleModel parameterOutput highs) table _ _ _ _
     known prepared.2 cacheF _ entries hstop
-  obtain ⟨-, hcached⟩ := lazy_cached (sampleModel parameterOutput highs) table _
+  obtain ⟨-, hcached⟩ := lazy_cached_rich (sampleModel parameterOutput highs) table _ _ _ _
     known prepared.2 cacheF _ entries hstop
-  have hOnly : OnlyC (richProgram (Internalize.internalize adversary) q (truncateHash parameterOutput)
-      (sampleData parameterOutput fixed highs remaining steps)) :=
-    OnlyC.withReveals (OnlyC.cap (OnlyC.costGameX _ _ adversary) q)
+  have hOnly := OnlyC.richProgram adversary q (truncateHash parameterOutput)
+    (sampleData parameterOutput fixed highs remaining steps)
   have hshortE := costRun_entries_short _ table _ hOnly _ hrun
   obtain ⟨seed, hseed⟩ := exists_seed_avoiding _ hmarks
   have hseed' : ∀ input, Sum.inl input ∈ entries → ¬SeedGuess.SeedHit input seed := fun input hinput hhit =>
@@ -151,7 +146,7 @@ theorem win_implies_badA (hb : 0 < keptHeight topLayer) (adversary : Adversary) 
       knownOf (truncateHash parameterOutput) fixed c = some v ∨ AboveWord (truncateHash parameterOutput) prepared.1 c)
     (table : HiddenGraph.Table) (htable : tableExtending known table = table)
     (outcome : Outcome) (reveals : List Coordinate) (entries : List (HiddenCost.Entry HashInput))
-    (cacheF : QueryCache HashSpec)
+    (cacheF : HiddenOutside.Cache HashInput HashOutput)
     (hstop : some (((some outcome, reveals), entries), cacheF) ∈ support
       (HiddenOutside.stopped (sampleModel parameterOutput highs) table
         (HiddenCost.erase (HiddenCost.trace (richProgramH (Internalize.internalize adversary) q
@@ -172,9 +167,6 @@ variable [Params]
 open HiddenReveal HiddenCost Eager Short Concrete Stop
 open Completeness SeedModel _root_.FORS.Security.Graph Assembly Reduce HiddenGraph Internalize GraphView
 
-set_option backward.isDefEq.respectTransparency false
-set_option maxRecDepth 10000
-set_option linter.constructorNameAsVariable false
 attribute [local instance] Classical.propDecidable
 
 attribute [local instance] sampleCellFintypeInst sampleCellDecEq hiddenTableSampleable highsSampleable
@@ -227,8 +219,6 @@ theorem seedFree_le_expose (adversary : Adversary) (q : Nat) (steps : Message �
     (sampleProgram adversary q steps parameterOutput fixed highs remaining) _
     (knownAgrees_exposeT table _ _ hagree) event
 
-
-set_option maxRecDepth 100000 in
 /-- **The seed-free win in the stopped prepared world, with the above-word values exposed.** -/
 theorem seedFree_le_exposeP (adversary : Adversary) (q : Nat) (steps : Message → Randomness) :
     Pr{let z ← AdvCount.seedFreeExperiment (internalize adversary) q steps}[Win z] ≤
@@ -287,7 +277,6 @@ theorem seedFree_le_exposeP (adversary : Adversary) (q : Nat) (steps : Message �
     · rcases outcome with _ | value <;> simp [HiddenReveal.StopOr, Win, RichWin]
   rw [hevent]
 
-
 end FORS.Security.HiddenBridge
 
 namespace FORS.Security.ForsPotential
@@ -297,15 +286,11 @@ variable [Params]
 open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice ForsSigner HiddenReveal FORS.Base.Domination
 open HiddenBridge Completeness SeedModel _root_.FORS.Security.Graph Assembly Reduce Internalize
 
-set_option backward.isDefEq.respectTransparency false
-set_option maxRecDepth 10000
-set_option linter.constructorNameAsVariable false
 attribute [local instance] Classical.propDecidable
 
 attribute [local instance] sampleCellFintypeInst sampleCellDecEq hiddenTableSampleable highsSampleable
   remainingSampleable
 
-set_option maxRecDepth 100000 in
 /-- One table, keeping the valid outcome, the signer honest. -/
 theorem stopped_table_leV (hb : 0 < keptHeight topLayer) (adversary : Adversary) (q : ℕ) (hq : q < 2 ^ 256)
     (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)
@@ -340,7 +325,6 @@ theorem stopped_table_leV (hb : 0 < keptHeight topLayer) (adversary : Adversary)
     simp only [outcomeWins, Bool.and_eq_true, decide_eq_true_eq] at hw
     exact hw.1.1
 
-set_option maxRecDepth 100000 in
 /-- **From the stopped experiment with exposed knowledge to the interpreted run.** -/
 theorem stopped_le_interpV (hb : 0 < keptHeight topLayer) (adversary : Adversary) (q : ℕ) (hq : q < 2 ^ 256)
     (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)
@@ -370,7 +354,7 @@ theorem stopped_le_interpV (hb : 0 < keptHeight topLayer) (adversary : Adversary
               (sampleData parameterOutput fixed highs remaining steps))))
             (DebtState.start prepared.2 known))}[CorrectGuess table r.2 ∨
             badAV parameterOutput fixed highs remaining prepared.1 table (r.1, r.2.cache)] := by
-        refine ENNReal.tsum_le_tsum fun table => ?_
+        refine tsum_le_tsum fun table => ?_
         by_cases htab : table ∈ support (completion known)
         · have hag : Agrees known table := by
             unfold completion at htab
@@ -417,7 +401,6 @@ theorem stopped_le_interpV (hb : 0 < keptHeight topLayer) (adversary : Adversary
           rw [Functor.map_map]
         rw [hcomp, prEvent_map]
 
-set_option maxRecDepth 100000 in
 /-- **From the stopped experiment with the above-word exposure to the interpreted run.** -/
 theorem stopped_le_interp_exposeV (hb : 0 < keptHeight topLayer) (adversary : Adversary) (q : ℕ) (hq : q < 2 ^ 256)
     (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)
@@ -440,16 +423,14 @@ theorem stopped_le_interp_exposeV (hb : 0 < keptHeight topLayer) (adversary : Ad
   stopped_le_interpV hb adversary q hq parameterOutput fixed highs remaining steps prepared hprepared tg known
     (expose_known_support _ fixed prepared.1 known hk).1 (expose_known_support _ fixed prepared.1 known hk).2
 
-
 /-- Averaging a pointwise bound over the support. -/
 theorem tsum_mul_mono_support {α : Type} (mx : ProbComp α) (f g : α → ℝ≥0∞) (h : ∀ x ∈ support mx, f x ≤ g x) :
     ∑' x, Pr{let y ← mx}[y = x] * f x ≤ ∑' x, Pr{let y ← mx}[y = x] * g x :=
-  ENNReal.tsum_le_tsum fun x => by
+  tsum_le_tsum fun x => by
     by_cases hx : x ∈ support mx
     · exact mul_le_mul_right (h x hx) _
     · rw [(prEvent_eq_zero_of_not_mem_support _) hx, zero_mul, zero_mul]
 
-set_option maxRecDepth 100000 in
 /-- **The small route's program bridge holds**, the signer honest. -/
 theorem smallBridgeH_holds (hb : 0 < keptHeight topLayer) (adversary : Adversary) (q : ℕ) (hq : q < 2 ^ 256)
     (steps : Message → Randomness) : SmallBridgeH (internalize adversary) q steps := by

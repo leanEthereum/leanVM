@@ -12,12 +12,13 @@ public import LeanVM.Protocol.Compile.Prover
 public import LeanVM.Protocol.Compile.Cost
 public import Statement.Prover.Run
 public import LeanVM.Protocol.WithHash
+import LeanVM.ToMathlib.List
 
 /-!
 # The honest prover against the random oracles
 
 `proveM H F P S seed fuel` is the honest prover `prove` (`LeanVM.Protocol.Compile.Prover`) with
-the hash `H : Bytes → m Digest` and the permutation `F : KState → m KState` in any monad `m`, as
+the hash `H : Bytes → m Digest256` and the permutation `F : KState → m KState` in any monad `m`, as
 the verifier `run` is. Its `Id` instance is `prove` (`proveM_id`); at `H = callKeccak256` and
 `F = callKeccakF1600` it is an oracle computation, the honest prover of the random-oracle model.
 
@@ -28,8 +29,8 @@ moves of the statement's runner `LeanVM.Prover.runFrom` (`LeanVM/Prover/Refine.l
   the trees committed so far are carried along; an opening reads the stored tree
   (`LeanVM.Prover.Tree.opening`) and queries nothing;
 * the proof-of-work search tries the nonces `0, 1, …, fuel - 1` in order, each absorbed into the
-  sponge with tag `4` and permuted, the permutation's third lane checked (`absorbNonce`,
-  `LeanVM.Prover.searchM`).
+  sponge with tag `4` and permuted, the permutation's third lane checked and, where the strategy
+  asks it (`outsideK`), its challenge (`absorbNonce`, `LeanVM.Prover.searchM`).
 
 * `simulateQ_proveM`: interpreting the queries of `proveM callKeccak256 callKeccakF1600` by any implementation is
   running `proveM` with that implementation as the hash and the permutation.
@@ -53,7 +54,7 @@ open OracleComp OracleSpec
 
 section ProverM
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest) (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
 
 /-- The honest prover from a history `h` at sponge `sp`, the trees of the commitments so far `cs`
 (`proveFrom`): each commitment's tree built once, the openings read from it. -/
@@ -70,7 +71,7 @@ def proveFromM (S : Strategy) (fuel : ℕ) {α : Type} :
     let r ← squeeze F sp
     proveFromM S fuel (k r.1) r.2 (h ++ [Ev.sample r.1]) cs
   | .grind bits k, sp, h, cs => do
-    match ← findNonceM F bits sp fuel with
+    match ← findNonceM F bits (S.outsideK h) sp fuel with
     | none => pure none
     | some n => do
       let r ← absorbNonce F sp n
@@ -97,30 +98,24 @@ def proveM (P : VerifierProgram Bool) (S : Strategy) (seed : KeccakState) (fuel 
 
 end ProverM
 
-/-- The statement's nonce is the prover's. -/
-theorem prover_nonceOf (n : ℕ) : LeanVM.Prover.nonceOf n = nonceOf n := rfl
-
 /-- The trees of a list of commitments, as `buildTreeM` builds them in `Id`. -/
-def treesOf (H : Bytes → Digest) (cs : List (ℕ × ℕ × Word)) : List Tree :=
+def treesOf (H : Bytes → Digest256) (cs : List (ℕ × ℕ × Word)) : List Tree :=
   cs.map fun c ↦ buildTreeWithHash (m := Id) H c.1 c.2.2
 
 /-! ## The `Id` instance is the pure prover -/
 
 section Pure
 
-variable (H : Bytes → Digest) (F : KeccakState → KeccakState)
+variable (H : Bytes → Digest256) (F : KeccakState → KeccakState)
 
-theorem toArray_getD {α : Type} (l : List α) (i : ℕ) (d : α) : l.toArray.getD i d = l.getD i d := by
-  simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
-
-theorem parentsM_id (level : Array Digest) (n : ℕ) :
+theorem parentsM_id (level : Array Digest256) (n : ℕ) :
     parentsWithHash (m := Id) H level n = (Array.range n).map fun j ↦
       H (digestBytes (level.getD (2 * j) default) ++
         digestBytes (level.getD (2 * j + 1) default)) :=
   Array.idRun_mapM
 
 /-- The parents of a level, as arrays. -/
-theorem parentsM_id_toArray {k : ℕ} (level : Vector Digest (2 ^ (k + 1))) :
+theorem parentsM_id_toArray {k : ℕ} (level : Vector Digest256 (2 ^ (k + 1))) :
     parentsWithHash (m := Id) H level.toArray (2 ^ k) =
       (MerkleTree.parents (nodeHash H) level).toArray := by
   rw [parentsM_id]
@@ -134,12 +129,12 @@ theorem parentsM_id_toArray {k : ℕ} (level : Vector Digest (2 ^ (k + 1))) :
     Array.getElem?_eq_getElem (by simpa using hj1), Array.getElem?_eq_getElem (by simpa using hj2)]
   simp
 
-theorem levelsM_id_succ (k : ℕ) (level : Array Digest) :
+theorem levelsM_id_succ (k : ℕ) (level : Array Digest256) :
     levelsWithHash (m := Id) H (k + 1) level =
       level :: levelsWithHash (m := Id) H k (parentsWithHash (m := Id) H level (2 ^ k)) := rfl
 
 /-- The last level is the root. -/
-theorem levelsM_id_root : ∀ (k : ℕ) (level : Vector Digest (2 ^ k)),
+theorem levelsM_id_root : ∀ (k : ℕ) (level : Vector Digest256 (2 ^ k)),
     ((levelsWithHash (m := Id) H k level.toArray).getD k #[]).getD 0 default =
       MerkleTree.rootOfLevel (nodeHash H) k level
   | 0, level => by
@@ -151,7 +146,7 @@ theorem levelsM_id_root : ∀ (k : ℕ) (level : Vector Digest (2 ^ k)),
     rfl
 
 /-- The siblings read off the levels are the authentication path. -/
-theorem levelsM_id_path : ∀ (k : ℕ) (level : Vector Digest (2 ^ k)) (i : Fin (2 ^ k)),
+theorem levelsM_id_path : ∀ (k : ℕ) (level : Vector Digest256 (2 ^ k)) (i : Fin (2 ^ k)),
     (List.range k).map (fun l ↦ ((levelsWithHash (m := Id) H k level.toArray).getD l #[]).getD
       (LeanVM.Prover.sibling (i.val / 2 ^ l)) default) =
       MerkleTree.pathOfLevel (nodeHash H) k level i
@@ -180,7 +175,7 @@ theorem root_buildTreeM_id (height : ℕ) (word : Word) :
     (buildTreeWithHash (m := Id) H height word).root = treeRoot H height word := by
   show ((levelsWithHash (m := Id) H height (leafDigestsWithHash (m := Id) H height word)).toArray.getD height
     #[]).getD 0 default = _
-  simp only [toArray_getD, leafDigestsM_id]
+  simp only [List.getD_toArray, leafDigestsM_id]
   rw [levelsM_id_root]
   rfl
 
@@ -193,22 +188,22 @@ theorem opening_buildTreeM_id (height : ℕ) (word : Word) (q : ℕ) :
     ((levelsWithHash (m := Id) H height (leafDigestsWithHash (m := Id) H height word)).toArray.getD l #[]).getD
       (LeanVM.Prover.sibling (q % 2 ^ height / 2 ^ l)) default⟩ : Opening) =
     ⟨q, word (q % 2 ^ height), _⟩
-  simp only [toArray_getD, leafDigestsM_id]
+  simp only [List.getD_toArray, leafDigestsM_id]
   exact congrArg _ e
 
-theorem searchM_id (bits : ℕ) (sp : Sponge) :
-    ∀ (count n : ℕ), searchM (m := Id) F bits sp n count =
-      ((List.range' n count).find? fun j ↦ powOk bits (powStep F sp (nonceOf j)).1).map nonceOf
+theorem searchM_id (bits : ℕ) (o : Bool) (sp : Sponge) :
+    ∀ (count n : ℕ), searchM (m := Id) F bits o sp n count =
+      ((List.range' n count).find? fun j ↦ nonceOk F bits o sp (nonceOf j)).map nonceOf
   | 0, _ => rfl
   | count + 1, n => by
     rw [List.range'_succ, List.find?_cons]
-    show (if powOk bits (powStep F sp (nonceOf n)).1 then _ else _) = _
+    show (if nonceOk F bits o sp (nonceOf n) then _ else _) = _
     split <;> rename_i hp
     · simp only [hp, Option.map_some]; rfl
-    · simp only [hp]; exact searchM_id bits sp count (n + 1)
+    · simp only [hp]; exact searchM_id bits o sp count (n + 1)
 
-theorem findNonceM_id (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
-    findNonceM (m := Id) F bits sp fuel = findNonce F bits sp fuel := by
+theorem findNonceM_id (bits : ℕ) (o : Bool) (sp : Sponge) (fuel : ℕ) :
+    findNonceM (m := Id) F bits o sp fuel = findNonce F bits o sp fuel := by
   unfold findNonceM findNonce
   rw [searchM_id, List.range_eq_range']
 
@@ -237,10 +232,10 @@ theorem proveFromM_id (S : Strategy) (fuel : ℕ) {α : Type} :
     rfl
   | .grind bits k, sp, h => by
     simp only [proveFromM, proveFrom]
-    show (match findNonceM (m := Id) F bits sp fuel with
+    show (match findNonceM (m := Id) F bits (S.outsideK h) sp fuel with
       | none => _ | some n => _) = _
     rw [findNonceM_id]
-    cases findNonce F bits sp fuel
+    cases findNonce F bits (S.outsideK h) sp fuel
     · rfl
     · show Option.map _ (proveFromM (m := Id) H F S fuel k _ _ _) =
         Option.map _ (proveFrom H F S fuel k _ _)
@@ -293,12 +288,12 @@ theorem simulateQ_arrayMapM {α β : Type} (f : α → OracleComp KeccakCalls β
     simulateQ impl (xs.mapM f) = xs.mapM fun a ↦ simulateQ impl (f a) := by
   rw [Array.mapM_eq_mapM_toList, Array.mapM_eq_mapM_toList, simulateQ_map, simulateQ_mapM]
 
-theorem simulateQ_parentsM (level : Array Digest) (n : ℕ) :
+theorem simulateQ_parentsM (level : Array Digest256) (n : ℕ) :
     simulateQ impl (parentsWithHash callKeccak256 level n) = parentsWithHash (implH impl) level n := by
   simp only [parentsWithHash, simulateQ_arrayMapM, simulateQ_queryH]
 
 theorem simulateQ_levelsM :
-    ∀ (k : ℕ) (level : Array Digest),
+    ∀ (k : ℕ) (level : Array Digest256),
       simulateQ impl (levelsWithHash callKeccak256 k level) = levelsWithHash (implH impl) k level
   | 0, _ => by simp [levelsWithHash]
   | k + 1, level => by
@@ -314,21 +309,22 @@ theorem simulateQ_buildTreeM (height : ℕ) (word : Word) :
   simp only [buildTreeWithHash, simulateQ_bind, simulateQ_leafDigestsM, simulateQ_levelsM,
     simulateQ_pure]
 
-theorem simulateQ_searchM (bits : ℕ) (sp : Sponge) :
-    ∀ (count n : ℕ), simulateQ impl (searchM callKeccakF1600 bits sp n count) =
-      searchM (implF impl) bits sp n count
+theorem simulateQ_searchM (bits : ℕ) (o : Bool) (sp : Sponge) :
+    ∀ (count n : ℕ), simulateQ impl (searchM callKeccakF1600 bits o sp n count) =
+      searchM (implF impl) bits o sp n count
   | 0, _ => by simp [searchM]
   | count + 1, n => by
     simp only [searchM, simulateQ_bind, simulateQ_absorbNonce]
     congr 1; funext r
     split
     · simp
-    · exact simulateQ_searchM bits sp count (n + 1)
+    · exact simulateQ_searchM bits o sp count (n + 1)
 
-theorem simulateQ_findNonceM (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
-    simulateQ impl (findNonceM callKeccakF1600 bits sp fuel) = findNonceM (implF impl) bits sp fuel := by
+theorem simulateQ_findNonceM (bits : ℕ) (o : Bool) (sp : Sponge) (fuel : ℕ) :
+    simulateQ impl (findNonceM callKeccakF1600 bits o sp fuel) =
+      findNonceM (implF impl) bits o sp fuel := by
   unfold findNonceM
-  exact simulateQ_searchM impl bits sp _ _
+  exact simulateQ_searchM impl bits o sp _ _
 
 theorem simulateQ_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} :
     ∀ (p : VerifierProgram α) (sp : Sponge) (h : List Ev) (cs : List Tree),
@@ -372,20 +368,20 @@ end Commute
 /-! ## From a log's answers to a hash function and a permutation -/
 
 /-- A hash function and a permutation, as an implementation of the oracles in `Id`. -/
-def totalImpl (H : Bytes → Digest) (F : KeccakState → KeccakState) : QueryImpl KeccakCalls Id
+def totalImpl (H : Bytes → Digest256) (F : KeccakState → KeccakState) : QueryImpl KeccakCalls Id
   | .inl x => H x
   | .inr s => F s
 
-theorem implH_totalImpl (H : Bytes → Digest) (F : KeccakState → KeccakState) :
+theorem implH_totalImpl (H : Bytes → Digest256) (F : KeccakState → KeccakState) :
     implH (totalImpl H F) = H := rfl
 
-theorem implF_totalImpl (H : Bytes → Digest) (F : KeccakState → KeccakState) :
+theorem implF_totalImpl (H : Bytes → Digest256) (F : KeccakState → KeccakState) :
     implF (totalImpl H F) = F := rfl
 
 /-- **From the log to a hash function and a permutation.** A computation that returns `r` when
 every query is answered by the log `ℓ` returns `r` when every query is answered by a hash
 function and a permutation that agree with the log. -/
-theorem simulateQ_id_of_look {β : Type} (ℓ : Log) (H : Bytes → Digest) (F : KeccakState → KeccakState)
+theorem simulateQ_id_of_look {β : Type} (ℓ : Log) (H : Bytes → Digest256) (F : KeccakState → KeccakState)
     (hH : ∀ x u, lookH ℓ x = some u → H x = u) (hF : ∀ s u, lookF ℓ s = some u → F s = u)
     (oa : OracleComp KeccakCalls β) :
     ∀ r : β, simulateQ (lookImpl ℓ) oa = some r → simulateQ (totalImpl H F) oa = r := by
@@ -431,16 +427,16 @@ theorem isTotalQueryBound_arrayMapM {α β : Type} (f : α → OracleComp Keccak
   exact isTotalQueryBound_bind (isTotalQueryBound_mapM f c hf xs.toList) fun _ ↦
     isTotalQueryBound_pure' _ 0
 
-theorem isTotalQueryBound_parentsM (level : Array Digest) (n : ℕ) :
+theorem isTotalQueryBound_parentsM (level : Array Digest256) (n : ℕ) :
     IsTotalQueryBound (parentsWithHash callKeccak256 level n) n := by
-  have := isTotalQueryBound_arrayMapM (β := Digest) (fun j : ℕ ↦ callKeccak256 (digestBytes
+  have := isTotalQueryBound_arrayMapM (β := Digest256) (fun j : ℕ ↦ callKeccak256 (digestBytes
     (level.getD (2 * j) default) ++ digestBytes (level.getD (2 * j + 1) default))) 1
     (fun _ ↦ isTotalQueryBound_queryH_bind (f := pure) _ fun _ ↦ isTotalQueryBound_pure' _ 0
       |>.mono (by simp)) (Array.range n)
   simpa [parentsWithHash, callKeccak256] using this
 
 theorem isTotalQueryBound_levelsM :
-    ∀ (k : ℕ) (level : Array Digest), IsTotalQueryBound (levelsWithHash callKeccak256 k level) (2 ^ k)
+    ∀ (k : ℕ) (level : Array Digest256), IsTotalQueryBound (levelsWithHash callKeccak256 k level) (2 ^ k)
   | 0, _ => trivial
   | k + 1, level => by
     simp only [levelsWithHash]
@@ -450,7 +446,7 @@ theorem isTotalQueryBound_levelsM :
 
 theorem isTotalQueryBound_leafDigestsM (height : ℕ) (word : Word) :
     IsTotalQueryBound (leafDigestsWithHash callKeccak256 height word) (2 ^ height) := by
-  have := isTotalQueryBound_arrayMapM (β := Digest) (fun i : ℕ ↦ callKeccak256 ((word i).flatMap K.toBytes))
+  have := isTotalQueryBound_arrayMapM (β := Digest256) (fun i : ℕ ↦ callKeccak256 ((word i).flatMap K.toBytes))
     1 (fun _ ↦ isTotalQueryBound_queryH_bind (f := pure) _ fun _ ↦ isTotalQueryBound_pure' _ 0
       |>.mono (by simp)) (Array.range (2 ^ height))
   simpa [leafDigestsWithHash, callKeccak256] using this
@@ -492,8 +488,8 @@ theorem isTotalQueryBound_absorbNonce_le {β : Type} (sp : Sponge) (n : E)
   exact isTotalQueryBound_absorb_le _ _ _ fun sp' ↦
     isTotalQueryBound_queryF_bind _ fun st ↦ hg _
 
-theorem isTotalQueryBound_searchM (bits : ℕ) (sp : Sponge) :
-    ∀ (count n : ℕ), IsTotalQueryBound (searchM callKeccakF1600 bits sp n count) (2 * count)
+theorem isTotalQueryBound_searchM (bits : ℕ) (o : Bool) (sp : Sponge) :
+    ∀ (count n : ℕ), IsTotalQueryBound (searchM callKeccakF1600 bits o sp n count) (2 * count)
   | 0, _ => trivial
   | count + 1, n => by
     simp only [searchM]
@@ -501,12 +497,12 @@ theorem isTotalQueryBound_searchM (bits : ℕ) (sp : Sponge) :
     refine isTotalQueryBound_absorbNonce_le _ _ fun r ↦ ?_
     split
     · trivial
-    · exact isTotalQueryBound_searchM bits sp count (n + 1)
+    · exact isTotalQueryBound_searchM bits o sp count (n + 1)
 
-theorem isTotalQueryBound_findNonceM (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
-    IsTotalQueryBound (findNonceM callKeccakF1600 bits sp fuel) (2 * fuel) := by
+theorem isTotalQueryBound_findNonceM (bits : ℕ) (o : Bool) (sp : Sponge) (fuel : ℕ) :
+    IsTotalQueryBound (findNonceM callKeccakF1600 bits o sp fuel) (2 * fuel) := by
   unfold findNonceM
-  exact isTotalQueryBound_searchM bits sp fuel 0
+  exact isTotalQueryBound_searchM bits o sp fuel 0
 
 /-- The query cost of one quarter of a program's cost: a commitment builds a
 tree of height at most `height`, a proof of work searches `fuel` nonces at two queries each. -/
@@ -556,7 +552,7 @@ theorem isTotalQueryBound_proveFromM (S : Strategy) (fuel height : ℕ) {α : Ty
     nlinarith
   | .grind bits k, sp, h, cs, n, Q, hp => by
     simp only [proveFromM]
-    refine (isTotalQueryBound_bind (isTotalQueryBound_findNonceM bits sp fuel)
+    refine (isTotalQueryBound_bind (isTotalQueryBound_findNonceM bits (S.outsideK h) sp fuel)
       (n₂ := (n - 5) * proverFactor height fuel + 0 + 2) fun o ↦ ?_).mono ?_
     · split
       · trivial

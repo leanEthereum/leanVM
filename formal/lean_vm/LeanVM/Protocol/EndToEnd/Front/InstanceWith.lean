@@ -14,7 +14,7 @@ public import LeanVM.Protocol.LeanIsa
 # The leanISA instance with any Keccak region
 
 `leanIsaWith prog s kr` is `leanIsaInstance prog s` with the Keccak region `kr`: the deployed
-instance at `kr = some (keccakRegion prog s)` (`leanIsaWith_some`, by `rfl`), and the
+instance at `kr = some (keccakRegion prog s)` (by `rfl`), and the
 reduction-blind instance at `kr = none`, whose relation has no Keccak predicate
 (`M3Instance.aux` holds of every stack, `aux_none`).
 
@@ -56,26 +56,14 @@ abbrev leanIsaWith (prog : LeanIsaProgram) (s : Sizes)
 
 variable (prog : LeanIsaProgram) (s : Sizes)
 
-/-- A side's leaf count, from its blocks' log-heights. -/
-theorem leafCount_eq_κ (I : M3Instance) (k : Fin 3) :
-    Bus.leafCount I k = (((Bus.sources I k).map Bus.Source.κ).map (2 ^ ·)).sum := by
-  rw [Bus.leafCount, List.map_map]
-  rfl
-
 /-- **The leaf counts do not depend on the region.** -/
 theorem leafCount_leanIsaWith (fl fl' : Option (KeccakRegion (shape prog s))) (k : Fin 3) :
     Bus.leafCount (leanIsaWith prog s fl) k = Bus.leafCount (leanIsaWith prog s fl') k := by
-  rw [leafCount_eq_κ, leafCount_eq_κ]
-  fin_cases k
-  · change (((Bus.sideSources _ .push).map Bus.Source.κ).map _).sum =
-      (((Bus.sideSources _ .push).map Bus.Source.κ).map _).sum
-    rw [Bus.sideSources_map_κ, Bus.sideSources_map_κ]
-  · change (((Bus.sideSources _ .pull).map Bus.Source.κ).map _).sum =
-      (((Bus.sideSources _ .pull).map Bus.Source.κ).map _).sum
-    rw [Bus.sideSources_map_κ, Bus.sideSources_map_κ]
-  · change (((Bus.countSources _).map Bus.Source.κ).map _).sum =
-      (((Bus.countSources _).map Bus.Source.κ).map _).sum
-    rw [Bus.countSources_map_κ, Bus.countSources_map_κ]
+  rw [Bus.leafCount_eq, Bus.leafCount_eq]
+  match k with
+  | 0 => rw [Bus.sources_zero, Bus.sources_zero, Bus.sideSources_map_κ, Bus.sideSources_map_κ]
+  | 1 => rw [Bus.sources_one, Bus.sources_one, Bus.sideSources_map_κ, Bus.sideSources_map_κ]
+  | 2 => rw [Bus.sources_two, Bus.sources_two, Bus.countSources_map_κ, Bus.countSources_map_κ]
 
 /-- **The bus phase's side conditions hold at every region**: they are the deployed instance's
 (`leanIsa_conditions`). -/

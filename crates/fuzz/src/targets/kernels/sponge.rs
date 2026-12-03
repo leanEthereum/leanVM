@@ -4,8 +4,8 @@
 use super::check;
 use super::reference as r;
 use crate::{Ctx, Outcome, Source};
-use fiat_shamir::{ProverState, Sequential};
 use fiat_shamir::{FiatShamirState, merkle::hash_to_scalars};
+use fiat_shamir::{ProverState, Sequential};
 use verifier::{E, K};
 
 /// The duplex as `fiat_shamir`'s module docs state it.
@@ -94,7 +94,7 @@ fn duplex(src: &mut Source, ctx: &Ctx) -> Outcome {
         match src.below(6) {
             0..=2 => {
                 let f = src.f128();
-        let x = E::new(f.c0, f.c1);
+                let x = E::new(f.c0, f.c1);
                 want.absorb(x, OBSERVE);
                 fs.observe(x);
                 ps.add_scalar(x);
@@ -133,7 +133,12 @@ fn duplex(src: &mut Source, ctx: &Ctx) -> Outcome {
             }
             _ => {
                 let n = src.range(2, 6);
-                let coeffs: Vec<E> = (0..n).map(|_| { let f = src.f128(); E::new(f.c0, f.c1) }).collect();
+                let coeffs: Vec<E> = (0..n)
+                    .map(|_| {
+                        let f = src.f128();
+                        E::new(f.c0, f.c1)
+                    })
+                    .collect();
                 let eq = src.bool();
                 ps.add_round_poly(&coeffs, eq);
                 for (i, &c) in coeffs.iter().enumerate() {
@@ -201,11 +206,7 @@ fn grinding(src: &mut Source, ctx: &Ctx) -> Outcome {
     let Some(&nonce) = proof.stream.last() else {
         return Err(super::mismatch("ProverState grind", "no nonce on the stream"));
     };
-    check!(
-        nonce.c1 == 0,
-        "ProverState grind",
-        "nonce {nonce:?} is not a u64"
-    );
+    check!(nonce.c1 == 0, "ProverState grind", "nonce {nonce:?} is not a u64");
     let n = nonce.c0;
     check!(
         want.grind_ok(n, bits),
@@ -253,7 +254,14 @@ fn compression(src: &mut Source, ctx: &Ctx) -> Outcome {
     state[16] ^= 0x80 << 56;
     r::keccak_f(&mut state);
     check!(
-        got == <[u8; 32]>::try_from(state[..4].iter().flat_map(|w| w.to_le_bytes().to_vec()).collect::<Vec<u8>>()[..32].to_vec()).unwrap(),
+        got == <[u8; 32]>::try_from(
+            state[..4]
+                .iter()
+                .flat_map(|w| w.to_le_bytes().to_vec())
+                .collect::<Vec<u8>>()[..32]
+                .to_vec()
+        )
+        .unwrap(),
         "keccak256::hash_pair",
         "not one permutation of the padded halves"
     );
@@ -282,10 +290,7 @@ fn da_challenge(src: &mut Source, ctx: &Ctx) -> Outcome {
         "verifier::da::membership_challenge",
         "root {root:02x?}"
     );
-    let mut fs = FiatShamirState::<E>::new(
-        words(&r::keccak256(b"leanDA/rs-membership/v1")),
-        words(&root),
-    );
+    let mut fs = FiatShamirState::<E>::new(words(&r::keccak256(b"leanDA/rs-membership/v1")), words(&root));
     check!(
         fs.grind::<Sequential>(bits) == Some(n) && fs.sample() == z,
         "FiatShamirState",

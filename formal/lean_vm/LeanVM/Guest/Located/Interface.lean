@@ -15,7 +15,7 @@ public import LeanVM.Guest.B1.Main.Frames
 /-!
 # The located interface
 
-`LeanVM.Guest.End.decodeV` reads the seed, the statement and the witness off a valid execution's
+`LeanVM.Guest.End.decodeV` reads the IV, the statement and the witness off a valid execution's
 memory: `main`'s frame (`fp = 1`) and the frames of the calls `main` and its callees make, each
 the first frame of the memory at which the callee's code holds on the call's words (`frameOf`,
 a classical test of the guest's semantics: the callee's core IR body, its in-circuit checks
@@ -36,8 +36,8 @@ On a memory `L` the located relation `RLg L` unfolds along `frameV L`, the valua
 call's frame (`unfoldsV_RL`), so a statement for every such `C` and `V` gives one about the
 decoded witness. `MainSoundV bytecode W` is that statement for `main`, with the witness
 `W σ rd V` (B1-f's `decWitV σ rd V piOf`, with B1-d's child proof `piOf`): on a memory image whose
-public input cells hold the digest `D`, a run of `main`'s body over `C` gives the seed
-`decSeed σ` and the statement `decStmt σ rd` of digest `D`, and `W σ rd V` holds them.
+public input cells hold the digest `D`, a run of `main`'s body over `C` gives the IV
+`decIv σ` and the statement `decStmt σ rd` of digest `D`, and `W σ rd V` holds them.
 -/
 
 namespace LeanVM.Guest.Located
@@ -60,17 +60,17 @@ theorem unfoldsV_RL {κ : ℕ} (L : MemoryImage κ) : UnfoldsV L.read (RLg L) (f
 
 /-- **`main`, soundly, its witness `W σ rd V`, over any call relation that unfolds along a frame
 map** (B1-f's `main_sound_V bytecode piOf`, `W σ rd V = decWitV σ rd V piOf`): on a memory image
-whose public input cells hold the digest `D`, every run of `main`'s body over `C` gives the seed
-`decSeed σ` and the statement `decStmt σ rd` of digest `D`, which `W σ rd V` holds. -/
+whose public input cells hold the digest `D`, every run of `main`'s body over `C` gives the IV
+`decIv σ` and the statement `decStmt σ rd` of digest `D`, which `W σ rd V` holds. -/
 def MainSoundV (bytecode : List K) (W : Val → Reader → FrameMap → NodeWitness) : Prop :=
   bytecode.length = 2 ^ bytecodeVars →
   ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
     CallRel.Le C (coreProgram.Rel rd) →
-  ∀ (D : Digest) (σ : Val), LoadHolds rd 1 0 (digestHalves D).1 →
+  ∀ (D : Digest256) (σ : Val), LoadHolds rd 1 0 (digestHalves D).1 →
     LoadHolds rd 1 1 (digestHalves D).2 →
     Stmt.HoldsList C rd σ Data.core0.body False (fun rs => rs = []) →
-      statementDigest (decSeed σ) (decStmt σ rd) = D ∧
-        NodeRelation bytecode (decSeed σ) (decStmt σ rd) (W σ rd V)
+      statementDigest (decIv σ) (decStmt σ rd) = D ∧
+        NodeRelation bytecode (decIv σ) (decStmt σ rd) (W σ rd V)
 
 end
 end LeanVM.Guest.Located

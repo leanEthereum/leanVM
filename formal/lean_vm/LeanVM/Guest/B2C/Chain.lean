@@ -8,7 +8,8 @@
 module
 
 public import LeanVM.Guest.B2C.Frame
-public import LeanVM.Guest.B2C.CplComp
+public import LeanVM.Guest.B2C.CplPath
+public import LeanVM.Guest.B2C.CellsHold
 public import LeanVM.Guest.B2C.Table
 public import LeanVM.Guest.B2C.ChainDefs
 
@@ -48,14 +49,28 @@ theorem testBit_bitsOf' {l : List ℕ} {c : ℕ} (h : (bitsOf l).testBit c = tru
 /-- Two chains in increasing order, the later one's targets not the earlier one's. -/
 def ChR (a b : Chain) : Prop := a.1 < b.1 ∧ ∀ t ∈ b.2.2.1, t ∉ a.2.2.1
 
-theorem chainsPw_spec : ∀ {l : List Chain}, chainsPw l = true → l.Pairwise ChR
-  | [], _ => List.Pairwise.nil
-  | ch :: rest, h => by
-    simp only [chainsPw, Bool.and_eq_true, List.all_eq_true, Nat.blt_eq, Bool.not_eq_true'] at h
-    refine List.Pairwise.cons (fun ch' hc ↦ ⟨(h.1 ch' hc).1, fun t ht hm ↦ ?_⟩) (chainsPw_spec h.2)
-    have := (h.1 ch' hc).2 t ht
-    rw [mem_bitsOf hm] at this
-    cases this
+theorem chainsPwA_spec : ∀ {l : List Chain} {p acc : ℕ}, chainsPwA l p acc = true →
+    l.Pairwise ChR ∧ ∀ ch ∈ l, p ≤ ch.1 ∧ ∀ t ∈ ch.2.2.1, acc.testBit t = false
+  | [], _, _, _ => ⟨List.Pairwise.nil, fun _ h ↦ absurd h List.not_mem_nil⟩
+  | ch :: rest, p, acc, h => by
+    simp only [chainsPwA, Bool.and_eq_true, List.all_eq_true, Nat.ble_eq, Bool.not_eq_true', natSeq_eq] at h
+    obtain ⟨⟨hp, hacc⟩, hr⟩ := h
+    obtain ⟨hpw, hrest⟩ := chainsPwA_spec hr
+    have hor : ∀ t, (Nat.lor acc (bitsOf ch.2.2.1)).testBit t = (acc.testBit t || (bitsOf ch.2.2.1).testBit t) :=
+      fun t ↦ Nat.testBit_or acc _ t
+    refine ⟨List.Pairwise.cons (fun ch' hc ↦ ⟨(hrest ch' hc).1, fun t ht hm ↦ ?_⟩) hpw, fun c hc ↦ ?_⟩
+    · have := (hrest ch' hc).2 t ht
+      rw [hor, mem_bitsOf hm, Bool.or_true] at this
+      cases this
+    · rcases List.mem_cons.mp hc with rfl | hc
+      · exact ⟨hp, hacc⟩
+      · obtain ⟨h1, h2⟩ := hrest c hc
+        refine ⟨by omega, fun t ht ↦ ?_⟩
+        have := h2 t ht
+        rw [hor, Bool.or_eq_false_iff] at this
+        exact this.1
+
+theorem chainsPw_spec {l : List Chain} (h : chainsPw l = true) : l.Pairwise ChR := (chainsPwA_spec h).1
 
 theorem pw_mem {R : Chain → Chain → Prop} : ∀ {l : List Chain}, l.Pairwise R → ∀ {x y : Chain},
     x ∈ l → y ∈ l → x = y ∨ R x y ∨ R y x
@@ -92,20 +107,23 @@ theorem avoidL_spec (hl : LocOk j loc) {F : ℕ} {vs : List V} (h : avoidL loc F
     ∀ v ∈ vs, F.testBit (cellJ j v) = false := by
   intro v hv
   have := List.all_eq_true.mp h v hv
+  unfold avoidV at this
   split at this
   · rename_i c hc
     rw [hl v c hc]; simpa using this
   · cases this
 
-theorem avoidA_spec (hl : LocOk j loc) {F own t : ℕ} {vs : List V} (h : avoidA loc F own t vs = true) :
+theorem avoidA_spec (hl : LocOk j loc) {F own t : ℕ} {vs : List V}
+    (h : vs.all (avoidAV loc F own t) = true) :
     ∀ v ∈ vs, F.testBit (cellJ j v) = false ∨ (own.testBit (cellJ j v) = true ∧ cellJ j v ≠ t) := by
   intro v hv
   have := List.all_eq_true.mp h v hv
+  unfold avoidAV at this
   split at this
   · rename_i c hc
     rw [hl v c hc]
-    simp only [Bool.or_eq_true, Bool.not_eq_true', Bool.and_eq_true, decide_eq_true_eq] at this
-    exact this
+    simp only [Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at this
+    exact this.imp id fun h ↦ ⟨h.1, Nat.ne_of_beq_eq_false h.2⟩
   · cases this
 
 theorem chainArms_spec (hl : LocOk j loc) {F own : ℕ} : ∀ {arms : List (List Stmt)} {ts : List ℕ},
@@ -123,7 +141,7 @@ theorem chainArms_spec (hl : LocOk j loc) {F own : ℕ} : ∀ {arms : List (List
     | zero =>
       simp only [List.getElem?_cons_zero, Option.some.injEq] at ha ht
       subst ha; subst ht
-      exact avoidA_spec hl h.1
+      exact avoidA_spec hl (by rw [← usesAllLR_eq]; exact h.1)
     | succ k => exact hk k a' t' (by simpa using ha) (by simpa using ht)
 
 theorem chain_mem_usesArms {v : V} : ∀ {arms : List (List Stmt)}, v ∈ Stmt.usesArms arms →
@@ -151,7 +169,8 @@ theorem chainStmt_spec (hl : LocOk j loc) (hpw : (plumbOf j).chains.Pairwise ChR
     have hne : ch.1 ≠ s := fun he ↦ by
       have := List.find?_eq_none.mp hn ch hch
       simp [he] at this
-    exact ⟨fun _ v hv ↦ hF ch hch _ (avoidL_spec hl h v hv), fun he ↦ absurd he hne⟩
+    exact ⟨fun _ v hv ↦ hF ch hch _ (avoidL_spec hl (by rw [avoidL, ← usesAllR_eq]; exact h) v hv),
+      fun he ↦ absurd he hne⟩
   · rename_i ch0 hf
     have hch0 := List.mem_of_find?_eq_some hf
     have hs0 : ch0.1 = s := by simpa [Nat.beq_eq] using List.find?_some hf
@@ -347,9 +366,8 @@ end Path
 /-! ## Soundness -/
 
 /-- **The chains' checks give `ChainApart`.** -/
-theorem chainApart_of {j : ℕ} (hok : CplOk j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin glob (fnOf j) (coreOf j) (certOf j) (j == 1) i = true)
-    (hc : ChainOk j) : ChainApart j := by
+theorem chainApart_of {j : ℕ} (hlast : lastOkC (coreOf j).body = true)
+    (hchk : StaticOk (coreOf j) (certOf j)) (hc : ChainOk j) : ChainApart j := by
   obtain ⟨hfn, hwin⟩ := hc
   by_cases hnil : (plumbOf j).chains = []
   · exact ⟨fun ch hch ↦ by simp [hnil] at hch, fun ch hch ↦ by simp [hnil] at hch,
@@ -359,7 +377,7 @@ theorem chainApart_of {j : ℕ} (hok : CplOk j)
   simp only [chainFn, Bool.and_eq_true, List.all_eq_true] at hfn
   obtain ⟨hpw', hall⟩ := hfn
   have hpw := chainsPw_spec hpw'
-  have hcont := cont_of hchk
+  have hcont := hchk.cont
   -- each window's check, at the certificate's cells
   have hW : ∀ i ≤ (certOf j).cuts.length,
       (i = 0 → ∀ v ∈ (coreOf j).params, (bitsOf ((plumbOf j).chains.flatMap (·.2.2.1))).testBit
@@ -368,10 +386,10 @@ theorem chainApart_of {j : ℕ} (hok : CplOk j)
         SGood j (((certOf j).cutAt i).start + q) st := by
     intro i hi
     have h := hwin i hi
-    simp only [chainWin, hne, Bool.false_or, Bool.and_eq_true, natSeq_eq, CLoc.seq_eq] at h
+    simp only [chainWin, chainWinF, chainF, hne, Bool.false_or, Bool.and_eq_true, natSeq_eq, CLoc.seq_eq] at h
     obtain ⟨hb, hpar, hst⟩ := h
     have hl : LocOk j (clocW (certOf j) i) := fun v c h ↦
-      clocW_get hcont hi (checkWin_cpl (hchk i hi)).2.1 rfl hb h
+      clocW_get hcont hi (hchk.ins hi) rfl hb h
     refine ⟨fun h0 ↦ ?_, chainStmts_spec hl hpw hst⟩
     subst h0
     simp only [show Nat.beq 0 0 = true from rfl, Bool.cond_true] at hpar
@@ -392,7 +410,7 @@ theorem chainApart_of {j : ℕ} (hok : CplOk j)
     split at h
     · rename_i x arms y arms' h1 h2
       simp only [Bool.and_eq_true, decide_eq_true_eq, Nat.beq_eq, List.all_eq_true, List.mem_range,
-        Option.isSome_iff_exists] at h
+        Option.isSome_iff_exists, getF_eq, Nat.add_eq] at h
       obtain ⟨⟨⟨hx, hy⟩, hl⟩, hjt⟩ := h
       exact ⟨arms, arms', by rw [h1, hx], by rw [h2, hy], hl, by simpa using hle, hjt,
         fun t ht ↦ by simpa using hfx t ht⟩
@@ -435,7 +453,7 @@ theorem chainApart_of {j : ℕ} (hok : CplOk j)
       exact harm k arms[k] t (List.getElem?_eq_getElem hka) hkt v hv
   · -- the next selector picks a slot of the next table
     obtain ⟨arms, arms', hp, hp1, -, -, hjt, -⟩ := hM ch hch
-    have hnr := lastOkC_take (lastBody hok hchk) hp (fun vs h ↦ by cases h)
+    have hnr := lastOkC_take hlast hp (fun vs h ↦ by cases h)
     have hp1lt : ch.1 + 1 < (coreOf j).body.length := (List.getElem?_eq_some_iff.mp hp1).1
     have hsplit : (coreOf j).body = (coreOf j).body.take (ch.1 + 1) ++
         (Stmt.match_ (V.n ch.2.2.2.1) arms' :: (coreOf j).body.drop (ch.1 + 2)) := by

@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.AggFs
 
-  The batching (`Node.batch`) on the guest's carried sponge, rows of a sponge in memory, and a
+  The batching (`Batch.batch`) on the guest's carried sponge, rows of a sponge in memory, and a
   checker, by kernel evaluation, of a straight-line chain of `KECCAK`s absorbing packed words.
 -/
 
@@ -12,11 +12,12 @@ public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.Batch.Run
 public import LeanVM.Guest.B1.Common.Atoms
 public import LeanVM.Guest.B1.Sumcheck.MeaningP
+import LeanVM.ToMathlib.List
 
 /-!
 # The batching's sponge
 
-* `batch_fs`: `Node.batch` on the carried sponge (`Fs`): the seed's capacity absorbs the
+* `batch_fs`: `Batch.batch` on the carried sponge (`Fs`): the seed's capacity absorbs the
   batching's words (`aggAbs`), the hinted nonce's permutation (`aggN`, `Fs.nonceState`) passes the
   proof of work and draws `λ`, whose powers are the lambdas (`aggLam`), and `bsRun` runs the
   sumcheck (`aggRun`); from G4's `Batch.batch_eq` and the carried sponge's operations
@@ -40,10 +41,10 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 
 /-! ## The batching on the carried sponge -/
 
-/-- **`bsRun` is `Node.batchRounds`** on a sponge the guest carries. -/
+/-- **`bsRun` is `Batch.batchRounds`** on a sponge the guest carries. -/
 theorem bsRun_run : ∀ (rounds : List (E × E)) (claim : E) (s : Fs) (sp : Sponge),
     s.Carries sp → ∃ sp', (bsRun rounds claim s).2.Carries sp' ∧
-      (Node.batchRounds claim rounds).run sp = ((bsRun rounds claim s).1, sp')
+      (Batch.batchRounds (m := Id) keccakF1600 claim rounds).run sp = ((bsRun rounds claim s).1, sp')
   | [], claim, s, sp, h => ⟨sp, h, rfl⟩
   | (g1, gInf) :: rest, claim, s, sp, h => by
     have ha := carries_absorb (carries_absorb h g1 dsObserve) gInf dsObserve
@@ -56,12 +57,12 @@ theorem bsRun_run : ∀ (rounds : List (E × E)) (claim : E) (s : Fs) (sp : Spon
     set X := Id.run (Compile.absorb (m := Id) keccakF1600
       (Id.run (Compile.absorb (m := Id) keccakF1600 sp g1 dsObserve)) gInf dsObserve) with hX
     set c := (Id.run (Compile.squeeze (m := Id) keccakF1600 X)).1 with hc
-    have key : (Node.batchRounds claim ((g1, gInf) :: rest)).run sp =
-        ((c :: ((Node.batchRounds ((gInf * c + (claim + g1 + g1 + gInf)) * c + (claim + g1))
+    have key : (Batch.batchRounds (m := Id) keccakF1600 claim ((g1, gInf) :: rest)).run sp =
+        ((c :: ((Batch.batchRounds (m := Id) keccakF1600 ((gInf * c + (claim + g1 + g1 + gInf)) * c + (claim + g1))
           rest).run (Id.run (Compile.squeeze (m := Id) keccakF1600 X)).2).1.1,
-          ((Node.batchRounds ((gInf * c + (claim + g1 + g1 + gInf)) * c + (claim + g1))
+          ((Batch.batchRounds (m := Id) keccakF1600 ((gInf * c + (claim + g1 + g1 + gInf)) * c + (claim + g1))
           rest).run (Id.run (Compile.squeeze (m := Id) keccakF1600 X)).2).1.2),
-          ((Node.batchRounds ((gInf * c + (claim + g1 + g1 + gInf)) * c + (claim + g1))
+          ((Batch.batchRounds (m := Id) keccakF1600 ((gInf * c + (claim + g1 + g1 + gInf)) * c + (claim + g1))
           rest).run (Id.run (Compile.squeeze (m := Id) keccakF1600 X)).2).2) := rfl
     rw [key, e1, hrun]
     rfl
@@ -72,9 +73,9 @@ theorem bsRun_len : ∀ (rounds : List (E × E)) (claim : E) (s : Fs),
   | (_, _) :: rest, _, _ => by simp [bsRun, bsRun_len rest]
 
 /-- The batching's initial sponge, carried: the seed's capacity, nothing waiting. -/
-def aggS0 : Fs := ⟨capOf batchSeed, []⟩
+def aggS0 : Fs := ⟨capOf Batch.batchSeed, []⟩
 
-theorem carries_aggS0 : aggS0.Carries ⟨batchSeed, [], none⟩ := ⟨rfl, rfl, rfl⟩
+theorem carries_aggS0 : aggS0.Carries ⟨Batch.batchSeed, [], none⟩ := ⟨rfl, rfl, rfl⟩
 
 theorem carries_obsAll : ∀ (xs : List E) {s : Fs} {sp : Sponge}, s.Carries sp →
     (s.absorbAll xs dsObserve).Carries (Batch.obsAll sp xs)
@@ -113,9 +114,9 @@ theorem powStep_carried {s : Fs} {sp : Sponge} (hs : s.Carries sp) (n : E) :
   rw [powStep_eq, perm_eq (carries_absorb hs n dsPowNonce)]
   rfl
 
-/-- **`Node.batch` on the carried sponge.** -/
+/-- **`Batch.batch` on the carried sponge.** -/
 theorem batch_fs (cs : List ChildClaims) (h : BatchingHints) :
-    batch cs h =
+    Batch.batchCore cs h =
       if powOk Batch.batchLambdaGrindBits (Keccak.lane (aggN cs h.lambdaGrindNonce) 2) then
         if (aggRun cs h).1.2 = h.finalBytecodeValue *
             Batch.batchedBytecodeWeight cs (aggLam cs h.lambdaGrindNonce).1 (aggRun cs h).1.1
@@ -176,9 +177,6 @@ def RowRel (rd : Reader) (p : E) (s : Fs) : Prop :=
       s.pend[k].2 = dsObserve ∧ PackOf s.pend[k].1 (memAt rd p (5 + 2 * k)) (memAt rd p (6 + 2 * k))
     else memAt rd p (5 + 2 * k) = 0 ∧ memAt rd p (6 + 2 * k) = 0
 
-theorem getD_mem {α : Type} {l : List α} {c : ℕ} {d : α} (h : c < l.length) : l.getD c d ∈ l := by
-  rw [List.getD_eq_getElem _ _ h]; exact List.getElem_mem _
-
 theorem list_eq_of_getD {l1 l2 : List E} {n : ℕ} (h1 : l1.length = n) (h2 : l2.length = n)
     (h : ∀ c < n, l1.getD c 0 = l2.getD c 0) : l1 = l2 :=
   List.ext_getElem (by omega) fun c hc1 hc2 => by
@@ -235,18 +233,28 @@ def fsPackA (x : V) (b t : ℕ) : List Atom := [.copy (.n b) x, .const (.n (b + 
 
 theorem fsPackT_eq_map (x : V) (b t : ℕ) : fsPackT x b t = (fsPackA x b t).map Stmt.atom := rfl
 
-/-- Every atom of `fs_pack(x)` from `b` (tag `1`) is in the list. -/
+/-- A copy of a value into itself, which every valuation satisfies: the copy of an `fs_pack` of a
+constant bound in place, its base the constant's cell. -/
+def isSelfCopy : Atom → Bool
+  | .copy d s => decide (d = s)
+  | _ => false
+
+/-- Every atom of `fs_pack(x)` from `b` (tag `1`) is in the list, or a copy into itself. -/
 def packIn (atoms : List Atom) (x : V) (b : ℕ) : Bool :=
-  (fsPackA x b dsObserve).all fun a => atoms.any (atomEqb a)
+  (fsPackA x b dsObserve).all fun a => isSelfCopy a || atoms.any (atomEqb a)
 
 theorem packIn_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x : V} {b : ℕ}
     (h : packIn atoms x b = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) : FsPackOk σ x b dsObserve := by
   have hall : ∀ a ∈ fsPackA x b dsObserve, a.Holds rd σ := by
     intro a ha
-    simp only [packIn, List.all_eq_true] at h
-    obtain ⟨a', ha', he⟩ := List.any_eq_true.mp (h a ha)
-    rw [atomEqb_sound he]
-    exact hat a' ha'
+    simp only [packIn, List.all_eq_true, Bool.or_eq_true] at h
+    rcases h a ha with hs | hs
+    · cases a <;> simp only [isSelfCopy, Bool.false_eq_true, decide_eq_true_eq] at hs
+      subst hs
+      simp only [Atom.Holds]
+    · obtain ⟨a', ha', he⟩ := List.any_eq_true.mp hs
+      rw [atomEqb_sound he]
+      exact hat a' ha'
   have hA : AllAtoms (fsPackT x b dsObserve) := by
     intro s hs
     rw [fsPackT_eq_map] at hs
@@ -329,9 +337,9 @@ theorem check_facts (h : s.check atoms = true) (hat : ∀ a ∈ atoms, a.Holds r
   obtain ⟨⟨⟨⟨h1, h2⟩, hk⟩, hw⟩, hl⟩ := h
   refine ⟨h1, h2, fun k hk' => ?_, fun w hw' => ?_, fun k hk' => hl k (by omega)⟩
   · have hk'' : k < s.ks.length := hk'
-    obtain ⟨⟨a1, a2⟩, a3⟩ := hk _ (getD_mem (d := ([], [])) hk'')
+    obtain ⟨⟨a1, a2⟩, a3⟩ := hk _ (List.getD_mem (d := ([], [])) hk'')
     exact ⟨a1, a2, keccak_sound a3 hat⟩
-  · exact packIn_sound (hw _ (getD_mem (d := default) hw')) hat
+  · exact packIn_sound (hw _ (List.getD_mem (d := default) hw')) hat
 
 /-- A `KECCAK` atom's facts: its outputs are the permutation's cells. -/
 theorem keccak_facts {ins outs : List V} (hk : (Atom.keccak ins outs false false).Holds rd σ)

@@ -29,7 +29,6 @@ open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 
 variable {rd : Reader}
 
-set_option maxRecDepth 100000 in
 theorem offLoops_body : ∀ b < 7, stmtsEqb (Fn.body (coreProgram.getD
     (idx% «da_column_offsets_loop0» + b) default))
     ((offLoopA b).map Stmt.atom ++ tailAt (offLoopName b) 30 3) = true := by
@@ -38,7 +37,7 @@ theorem offLoops_body : ∀ b < 7, stmtsEqb (Fn.body (coreProgram.getD
 theorem find_off {b : ℕ} (hb : b < 7) :
     coreProgram.find? (offLoopName b) = some (coreProgram.getD (idx% «da_column_offsets_loop0» + b)
         default) :=
-  find_of_idx (offLoop_idx b hb)
+  offLoop_idx b hb
 
 /-- The words of the block's run: the counter's powers and the region, then each `j`'s source,
 step and sum, then the step to the next counter. -/
@@ -54,7 +53,6 @@ theorem offVals_mid {x N off st : E} {sv tv : ℕ → E} {j : ℕ} (hj : j < 7) 
       (offVals x N off st sv tv).getD (11 + 3 * j) 0 = sv j + tv j := by
   interval_cases j <;> exact ⟨rfl, rfl, rfl⟩
 
-set_option maxRecDepth 20000 in
 /-- **Bit `b`'s loop block**: `dst[j] = src[j] + steps[j]` for each `j < 7`, `dst` at `7·2^b`
 past `src = offsets·x^7`. -/
 theorem off_block {b : ℕ} (hb : b < 7) {x N off st : E} (sv tv : ℕ → E)

@@ -17,7 +17,7 @@ public import LeanVM.Guest.B1.Placement.Kappas
 `KECCAK` columns with a `q_keccak` slot and its output lanes) at `stackOffsets`'s offsets and each
 slotted column at `q_keccak`'s offset plus its slot's `2^κ` words (`placement_committed`,
 `placement_slot`). Every offset is below
-`2^stackLog` (`stackOffsets_lt`), every size at most `stackLog` (`size_le_stackLog`), and every
+`2^stackLog` (`stackOffsets_lt`), every size at most `stackLog` (`size_le_stackOffsets`), and every
 offset a multiple of its block's `2^κ` (`stackOffsets_dvd`: the blocks lie largest first, the
 order `mergeSort` sorts, `List.pairwise_mergeSort`).
 -/
@@ -140,8 +140,6 @@ theorem placement_slot {layout : Layout} {kappas : List ℕ} (hl : kappas.length
   rfl
 
 /-! ## Offsets and sizes -/
-
-theorem le_two_pow_log2Ceil (N : ℕ) : N ≤ 2 ^ log2Ceil N := log2Ceil_le_iff.mp le_rfl
 
 /-- The fold of `stackOffsets` keeps every entry `0` or below the running total. -/
 theorem stackOffsets_fold (size : ℕ → ℕ) : ∀ (order : List ℕ) (acc : List ℕ × ℕ),

@@ -1,7 +1,146 @@
 module
 
-public import Common.Model
+public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
+public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import Common.Defs
+public import Common.Game2
+
+-- Common/Model.lean
+section
+
+@[expose] public section
+
+/-!
+# The random-permutation model
+
+A *random permutation* of a finite state type `S` is a uniformly random bijection `π : S ≃ S`
+that every party may query in both directions: forward, `π x`, and inverse, `π⁻¹ y`
+(`permutationOracleSpec S`).
+
+Sampling `π` eagerly is out of reach for `S` the 1600-bit Keccak state, so the model samples it
+lazily, as the lazily sampled random oracle samples a function. The state of the lazy
+permutation (`lazyRandomPermutation`) is the list of edges `(x, π x)` fixed so far, newest first. A forward
+query at a point `x` the list answers returns the recorded `π x`; a fresh forward query draws
+`π x` uniformly from the points outside the current range, records the edge and returns it. An
+inverse query is the same with domain and range exchanged.
+
+What is proved here: a fresh answer is uniform over the points not yet used
+(`prEvent_uniformAvoiding`), and the lazily sampled random function in both directions
+(`lazyFun`) that the indifferentiability proof compares the lazy permutation with.
+-/
+
+open OracleComp OracleSpec MeasureTheory
+open scoped ENNReal
+
+namespace Common
+
+variable {S : Type}
+
+section Lookup
+
+variable [DecidableEq S]
+
+/-- A recorded forward answer comes from an edge of the log. -/
+theorem mem_of_fwdLookup_eq_some {E : PermutationEdges S} {x y : S} (h : forwardLookup E x = some y) :
+    (x, y) ∈ E := by
+  induction E with
+  | nil => simp [forwardLookup] at h
+  | cons e E ih =>
+    obtain ⟨a, b⟩ := e
+    by_cases hx : a = x
+    · subst hx
+      simp only [forwardLookup, ↓reduceIte, Option.some.injEq] at h
+      simp [h]
+    · simp only [forwardLookup, hx, ↓reduceIte] at h
+      exact List.mem_cons_of_mem _ (ih h)
+
+/-- A recorded inverse answer comes from an edge of the log. -/
+theorem mem_of_invLookup_eq_some {E : PermutationEdges S} {x y : S} (h : inverseLookup E y = some x) :
+    (x, y) ∈ E := by
+  induction E with
+  | nil => simp [inverseLookup] at h
+  | cons e E ih =>
+    obtain ⟨a, b⟩ := e
+    by_cases hy : b = y
+    · subst hy
+      simp only [inverseLookup, ↓reduceIte, Option.some.injEq] at h
+      simp [h]
+    · simp only [inverseLookup, hy, ↓reduceIte] at h
+      exact List.mem_cons_of_mem _ (ih h)
+
+/-- The log has no forward answer at `x` exactly when `x` is not an input of the log. -/
+theorem fwdLookup_eq_none_iff {E : PermutationEdges S} {x : S} :
+    forwardLookup E x = none ↔ x ∉ E.map Prod.fst := by
+  induction E with
+  | nil => simp [forwardLookup]
+  | cons e E ih =>
+    obtain ⟨a, b⟩ := e
+    by_cases hx : a = x
+    · subst hx
+      simp [forwardLookup]
+    · simp [forwardLookup, hx, ih, Ne.symm hx]
+
+/-- The log has no inverse answer at `y` exactly when `y` is not an output of the log. -/
+theorem invLookup_eq_none_iff {E : PermutationEdges S} {y : S} :
+    inverseLookup E y = none ↔ y ∉ E.map Prod.snd := by
+  induction E with
+  | nil => simp [inverseLookup]
+  | cons e E ih =>
+    obtain ⟨a, b⟩ := e
+    by_cases hy : b = y
+    · subst hy
+      simp [inverseLookup]
+    · simp [inverseLookup, hy, ih, Ne.symm hy]
+
+end Lookup
+
+section Sampling
+
+variable [Fintype S] [DecidableEq S] [SampleableType S]
+
+/-- **A fresh answer is uniform over the unused points:** a draw outside `l` satisfies an event
+`p` with probability `#{y ∉ l | p y} / #{y ∉ l}`. -/
+theorem prEvent_uniformAvoiding {l : List S} (h : ∃ y, y ∉ l) (p : S → Prop)
+    [DecidablePred p] :
+    Pr{let y ← uniformAvoiding l}[p y] =
+      (Finset.univ.filter fun y ↦ y ∉ l ∧ p y).card /
+        ((Finset.univ.filter fun y ↦ y ∉ l).card : ℝ≥0∞) := by
+  rw [uniformAvoiding, dite_eq_left_of_eq_true (eq_true h), prEvent_map]
+  let : Nonempty {y // y ∉ l} := ⟨⟨h.choose, h.choose_spec⟩⟩
+  let : SampleableType {y // y ∉ l} := SampleableType.subtype S (· ∉ l)
+  rw [SampleableType.prEvent_uniformSample, Fintype.card_subtype]
+  congr 2
+  rw [← Fintype.card_subtype, ← Fintype.card_subtype]
+  exact Fintype.card_congr (Equiv.subtypeSubtypeEquivSubtypeInter (· ∉ l) p)
+
+end Sampling
+
+section LazyPerm
+
+variable [Fintype S] [DecidableEq S] [SampleableType S]
+
+/-- A lazily sampled random *function* in both directions: a recorded point is answered from the
+log, a fresh answer is uniform over all of `S` (it may repeat a used point). Not a model of a
+permutation: the indifferentiability proof compares `lazyRandomPermutation` with it. -/
+noncomputable def lazyFun : QueryImpl (permutationOracleSpec S) (StateT (PermutationEdges S) ProbComp)
+  | .forward x => StateT.mk fun A =>
+      match forwardLookup A x with
+      | some y => pure (y, A)
+      | none => (fun y ↦ (y, (x, y) :: A)) <$> ($ᵗ S)
+  | .inverse y => StateT.mk fun A =>
+      match inverseLookup A y with
+      | some x => pure (x, A)
+      | none => (fun x ↦ (x, (x, y) :: A)) <$> ($ᵗ S)
+
+end LazyPerm
+
+end Common
+end
+
+end
+
+-- Common/Sponge.lean
+section
 
 @[expose] public section
 
@@ -25,8 +164,7 @@ The concrete instance is Keccak-256, as leanVM computes it (`crates/verifier/src
 rate is its first 136 bytes, the capacity its last 64 bytes (512 bits); the digest is its first 32
 bytes; the padding is `0x01 ‖ 0^* ‖ 0x80` (Keccak's domain byte `0x01`, not SHA-3's `0x06`), merged
 into `0x81` when one byte is left in the last block. `keccak256With π` is this sponge over any
-permutation `π` of the 200-byte state, and `keccak256` is it over Keccak-f[1600] (`keccakF`,
-transcribed from `keccak_f`); the `#guard`s below check it against the test vectors of `hash.rs`.
+permutation `π` of the 200-byte state.
 
 The padding is injective with a computable decoder (`keccakPadding`): the decoder strips the
 padding and accepts exactly the padded messages.
@@ -57,12 +195,6 @@ instance (n : ℕ) : XorCancel (Vector UInt8 n) where
 
 variable {Dg E C : Type}
 
-/-- The rate part of a state. -/
-abbrev SpState.rate (s : SpState Dg E C) : Dg × E := s.1
-
-/-- The capacity part of a state. -/
-abbrev SpState.cap (s : SpState Dg E C) : C := s.2
-
 section Xor
 
 variable [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E]
@@ -70,10 +202,6 @@ variable [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E]
 /-- XOR on the rate is an involution in its second argument. -/
 theorem rxor_cancel (a b : Dg × E) : rxor a (rxor a b) = b := by
   simp [rxor, XorCancel.xor_cancel]
-
-/-- XOR on the rate is injective in its second argument. -/
-theorem rxor_injective (a : Dg × E) : Function.Injective (rxor a) := fun b b' h ↦ by
-  rw [← rxor_cancel a b, h, rxor_cancel]
 
 /-- Absorbing `blockTo s x` into `s` gives `x` when `s` and `x` share their capacity. -/
 theorem absorb_blockTo {s x : SpState Dg E C} (h : s.2 = x.2) : absorb s (blockTo s x) = x := by
@@ -103,14 +231,6 @@ theorem absorbAll_cons {m : Type → Type} [Monad m] (π : SpState Dg E C → m 
     (s : SpState Dg E C) (B : Dg × E) (bs : List (Dg × E)) :
     absorbAll π s (B :: bs) = (π (absorb s B) >>= fun y ↦ absorbAll π y bs) := rfl
 
-/-- Absorbing a concatenation absorbs the first part, then the second. -/
-theorem absorbAll_append {m : Type → Type} [Monad m] [LawfulMonad m]
-    (π : SpState Dg E C → m (SpState Dg E C)) (s : SpState Dg E C) (bs bs' : List (Dg × E)) :
-    absorbAll π s (bs ++ bs') = (absorbAll π s bs >>= fun y ↦ absorbAll π y bs') := by
-  induction bs generalizing s with
-  | nil => simp
-  | cons B bs ih => simp [absorbAll_cons, ih]
-
 end Xor
 
 namespace Padding
@@ -133,13 +253,6 @@ theorem unpad_eq_some_iff (β : List Blk) (m : Msg) : P.unpad β = some m ↔ P.
 
 /-- A padded message has at least one block. -/
 theorem pad_ne_nil (m : Msg) : P.pad m ≠ [] := Lawful.pad_ne_nil m
-
-/-- Padding is injective. -/
-theorem pad_injective : Function.Injective P.pad := fun m m' h ↦ by
-  have h1 := (P.unpad_eq_some_iff (P.pad m') m).mpr h
-  have h2 := (P.unpad_eq_some_iff (P.pad m') m').mpr rfl
-  rw [h1] at h2
-  exact Option.some.inj h2
 
 /-- The decoder inverts the padding. -/
 @[simp] theorem unpad_pad (m : Msg) : P.unpad (P.pad m) = some m :=
@@ -233,9 +346,6 @@ instance : keccakPadding.Lawful where
 
 /-! ## Keccak-256 -/
 
-/-- The rate of Keccak-256 in bytes. -/
-def keccakRate : ℕ := 136
-
 /-- **Keccak-256 over a permutation `π` of the state**, in any monad: the sponge with rate 136
 bytes, capacity 64 bytes, the Keccak padding, the all-zero initial state, and the first 32 bytes of
 the final state as the digest. -/
@@ -243,68 +353,7 @@ def keccak256With {m : Type → Type} [Monad m] (π : KState → m KState) (msg 
     m DigestBytes :=
   spongeWith keccakPadding KState.zero π msg
 
-/-! ## Keccak-f[1600] -/
-
-/-- The round constants of Keccak-f[1600] (`KECCAK_RC`). -/
-def keccakRC : Array UInt64 := #[
-  0x0000000000000001, 0x0000000000008082, 0x800000000000808A, 0x8000000080008000,
-  0x000000000000808B, 0x0000000080000001, 0x8000000080008081, 0x8000000000008009,
-  0x000000000000008A, 0x0000000000000088, 0x0000000080008009, 0x000000008000000A,
-  0x000000008000808B, 0x800000000000008B, 0x8000000000008089, 0x8000000000008003,
-  0x8000000000008002, 0x8000000000000080, 0x000000000000800A, 0x800000008000000A,
-  0x8000000080008081, 0x8000000000008080, 0x0000000080000001, 0x8000000080008008]
-
-/-- The rotation offsets of Keccak-f[1600] (`KECCAK_RHO`), by lane. -/
-def keccakRho : Array UInt64 := #[
-  0, 1, 62, 28, 27, 36, 44, 6, 55, 20, 3, 10, 43, 25, 39, 41, 45, 15, 21, 8, 18, 2, 61, 56, 14]
-
-/-- Where lane `i = x + 5y` lands under π (`KECCAK_PI`). -/
-def keccakPi (i : ℕ) : ℕ := i / 5 + 5 * ((2 * (i % 5) + 3 * (i / 5)) % 5)
-
-/-- Rotate a lane left. -/
-def rotl64 (x n : UInt64) : UInt64 := if n = 0 then x else (x <<< n) ||| (x >>> (64 - n))
-
-/-- One round of Keccak-f[1600] on the 25 lanes, transcribed from `keccak_f`. -/
-def keccakRound (a : Array UInt64) (rc : UInt64) : Array UInt64 := Id.run do
-  let c : Array UInt64 := Array.ofFn fun x : Fin 5 ↦
-    a[x.1]! ^^^ a[x.1 + 5]! ^^^ a[x.1 + 10]! ^^^ a[x.1 + 15]! ^^^ a[x.1 + 20]!
-  let d : Array UInt64 := Array.ofFn fun x : Fin 5 ↦
-    c[(x.1 + 4) % 5]! ^^^ rotl64 c[(x.1 + 1) % 5]! 1
-  let a : Array UInt64 := Array.ofFn fun i : Fin 25 ↦ a[i.1]! ^^^ d[i.1 % 5]!
-  let mut b : Array UInt64 := Array.replicate 25 0
-  for i in [0:25] do
-    b := b.set! (keccakPi i) (rotl64 a[i]! keccakRho[i]!)
-  let a : Array UInt64 := Array.ofFn fun i : Fin 25 ↦
-    let r := i.1 - i.1 % 5
-    b[i.1]! ^^^ ((~~~ b[r + (i.1 % 5 + 1) % 5]!) &&& b[r + (i.1 % 5 + 2) % 5]!)
-  return a.set! 0 (a[0]! ^^^ rc)
-
-/-- Keccak-f[1600] on the 25 lanes: 24 rounds. -/
-def keccakFLanes (a : Array UInt64) : Array UInt64 := keccakRC.foldl keccakRound a
-
-/-- The 25 little-endian lanes of 200 bytes. -/
-def lanesOfBytes (bs : List UInt8) : Array UInt64 :=
-  Array.ofFn fun i : Fin 25 ↦ (List.range 8).foldr
-    (fun j acc ↦ acc ||| ((bs.getD (8 * i.1 + j) 0).toUInt64 <<< (8 * j).toUInt64)) 0
-
-/-- The 200 bytes of 25 little-endian lanes. -/
-def bytesOfLanes (a : Array UInt64) : List UInt8 :=
-  (List.range 200).map fun k ↦ (a[k / 8]! >>> (8 * (k % 8)).toUInt64).toUInt8
-
-/-- **Keccak-f[1600]** on the byte state. -/
-def keccakF (s : KState) : KState :=
-  KState.ofBytes (bytesOfLanes (keccakFLanes (lanesOfBytes s.toBytes)))
-
-/-- **Keccak-256**: the sponge over Keccak-f[1600]. -/
-def keccak256 (msg : List UInt8) : DigestBytes := keccak256With (m := Id) keccakF msg
-
-/-- Hexadecimal rendering of bytes, for the test vectors. -/
-def hexOfBytes (bs : List UInt8) : String :=
-  String.join (bs.map fun b ↦
-    let h := "0123456789abcdef".toList
-    String.ofList [h.getD (b.toNat / 16) '0', h.getD (b.toNat % 16) '0'])
-
-/-- The bytes `0, 1, …, n - 1` (mod 256) of the test vectors. -/
-def countingBytes (n : ℕ) : List UInt8 := (List.range n).map fun i ↦ i.toUInt8
-
 end Common
+end
+
+end

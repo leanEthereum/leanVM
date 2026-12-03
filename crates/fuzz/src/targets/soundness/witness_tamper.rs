@@ -14,11 +14,11 @@ use super::fixtures;
 use crate::source::Rng;
 use crate::{Ctx, Finding, Outcome, Source, catch};
 use leanvm_core::cpu::tamper::{self, Access, Owner, WitnessView};
-use verifier::layout::{GLOBAL_COLUMN_BASES as BASES, MEMORY_0 as MEM_LO, MEMORY_1 as MEM_HI};
 use leanvm_core::cpu::{KeccakLane, Stats, keccak_value};
 use primitives::field::{F64, F128};
 use std::cell::RefCell;
 use std::rc::Rc;
+use verifier::layout::{GLOBAL_COLUMN_BASES as BASES, MEMORY_0 as MEM_LO, MEMORY_1 as MEM_HI};
 
 const XOR: usize = 0;
 const MUL: usize = 1;
@@ -129,7 +129,9 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
             if relation.is_ok() {
                 return Err(Finding::low(
                     format!("{kind}: a tampered witness panics the prover"),
-                    format!("the reference check keeps the relation ({relation:?}); a prover-side assert fires only on tampering"),
+                    format!(
+                        "the reference check keeps the relation ({relation:?}); a prover-side assert fires only on tampering"
+                    ),
                 ));
             }
             ctx.note(format!("{kind} prover panicked"));

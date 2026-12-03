@@ -11,7 +11,8 @@ module
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsaBus
 public import LeanVM.Protocol.EndToEnd.Front.BusTable
-public import LeanVM.Protocol.EndToEnd.Complete.TableMath
+import LeanVM.Protocol.EndToEnd.Complete.TableMath
+import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 
 /-!
 # The table phase's identities at leanISA
@@ -617,7 +618,7 @@ theorem pushLeaves_eq_pushTotal : (leanIsaWith prog s fl).pushLeaves =
     Complete.blockTotal (Complete.sideSizes (Complete.fwLogs prog s) (Complete.pushBlocks s)) := by
   rw [pushLeaves_eq_leafCount, Bus.leafCount, Complete.blockTotal_eq,
     show (fun src : Bus.Source (leanIsaWith prog s fl) ↦ 2 ^ src.κ) = (2 ^ ·) ∘ Bus.Source.κ
-      from rfl, ← List.map_map, sources_zero, sideSources_map_κ prog s .push _ (pushBlocks_eq s)]
+      from rfl, ← List.map_map, Bus.sources_zero, sideSources_map_κ prog s .push _ (pushBlocks_eq s)]
   rfl
 
 /-- **The bus phase's depth** at the verifier's layout is the instance's `μ_bus`. -/

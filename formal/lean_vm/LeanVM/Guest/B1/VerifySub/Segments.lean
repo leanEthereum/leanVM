@@ -9,9 +9,38 @@ module
 
 public import LeanVM.Guest.B1.VerifySub.Ends
 public import LeanVM.Guest.B1.Whir.CompleteIface
-public import LeanVM.Guest.B1.VerifySub.CompleteSpec
 public import LeanVM.Guest.B1.VerifySub.Sizes
 public import LeanVM.Protocol.Compile.RunPure
+public import LeanVM.Guest.B1.VerifySub.Interface
+public import LeanVM.Guest.Limits
+public import LeanVM.Guest.Hints
+public import LeanVM.Guest.Memory.LiftPure
+public import LeanVM.Guest.B1.Bits.QueryWindowsAt
+public import LeanVM.Guest.B1.Bits.Log2Placed
+public import LeanVM.Guest.B1.Bits.Tables
+public import LeanVM.Guest.AcceptableChild
+
+/-!
+# The caller's exponent tables
+
+`vsExpLin sqE`: the words a caller of `verify_sub` holds at `g^sqE`, the exponent table and its
+window section (`expTabAllWords`). `verify_sub`'s completeness is bounded, by its callees' trees
+(`Whir/CRecHosPE`'s `verify_sub_completeBTSE`): no statement at every frame size remains.
+-/
+
+namespace LeanVM.Guest.B1.VerifySub
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Node LeanVM.Guest.B1.Main
+
+@[expose] public section
+
+/-- The caller's exponent tables at `g^sqE`: the exponent table and its window section. -/
+def vsExpLin (sqE : ℕ) : Main.Layout := [(sqE, expTabAllWords)]
+
+end
+end LeanVM.Guest.B1.VerifySub
 
 /-!
 # The segments of an honest child's run
@@ -25,8 +54,8 @@ applies. `commitStack_runId`: the stack's commitment reads the root's two words.
 along `flatPre` (Split.lean's `deferredFlat`): the announced sizes, the stack's root, the
 out-of-domain sample, the bus's challenges, its GKR, the tables, the Keccak reduction, the ring
 switch, then the stacked opening from the batching challenge's state, each a carried run
-(`RunsTo`); the opening a `RunsWith` with `open_stacked`'s hypotheses (`NoZeroChallenge`,
-`CapsAgree`) and an end passing the terminal's check. `child_segments`: every
+(`RunsTo`); the opening a `RunsWith` with `open_stacked`'s hypothesis (`CapsAgree`) and an end
+passing the terminal's check. `child_segments`: every
 child with the per-child hypotheses has them.
 -/
 
@@ -125,7 +154,7 @@ theorem readSizes_inv {bytecode : List K} (hbl : bytecode.length = 2 ^ 23)
     have e7 : [v0, v1, v2, v3, v4, v5, v6, v7].getLastD 0 = v7 := rfl
     simp only [List.headD_cons, hrows, e7] at hL' hr hst ⊢
     have hcond := hL'
-    unfold buildLayout at hcond
+    unfold buildLayout minLogMem maxLogMem at hcond
     rw [hbl, show log2Strict (2 ^ 23) = some 23 by decide] at hcond
     simp only at hcond
     split at hcond
@@ -189,12 +218,6 @@ theorem readOnly_readN : ∀ n, ReadOnly (VerifierProgram.readScalars n)
     refine ReadOnly.bind ((readOnly_iff _).2 fun _ ↦ trivial) fun _ ↦ ?_
     exact ReadOnly.bind (readOnly_readN n) fun _ ↦ readOnly_ret _
 
-theorem readOnly_require (c : Prop) [Decidable c] : ReadOnly (VerifierProgram.require c) := by
-  unfold VerifierProgram.require
-  split
-  · exact readOnly_ret _
-  · exact readOnly_fail
-
 theorem readOnly_liftOption {α : Type} (o : Option α) : ReadOnly (Verifier.liftOption o) := by
   cases o
   · exact readOnly_fail
@@ -207,9 +230,9 @@ theorem readOnly_readSizes (bytecode : List K) : ReadOnly (readAnnouncedSizes by
 /-- A run that only reads returns what the stream gives, whatever the hashes and the sponge with
 nothing waiting. -/
 theorem ReadOnlyA.run_eq {α : Type} (p : VerifierProgram α) : ReadOnlyA p →
-    ∀ (H H' : Bytes → Id Digest) (F F' : KeccakState → Id KeccakState) (sp sp' : Sponge),
+    ∀ (H H' : Bytes → Id Digest256) (F F' : KeccakState → Id KeccakState) (sp sp' : Sponge),
       sp.ground = none → sp'.ground = none → ∀ (T : List E)
-      (O O' : List (List Opening)) (R R' : List (Digest × ℕ × ℕ)),
+      (O O' : List (List Opening)) (R R' : List (Digest256 × ℕ × ℕ)),
       (Id.run (Compile.runWithHash (m := Id) H F p ⟨sp, T, O, R⟩)).map (·.1) =
         (Id.run (Compile.runWithHash (m := Id) H' F' p ⟨sp', T, O', R'⟩)).map (·.1) := by
   induction p with
@@ -232,7 +255,7 @@ theorem ReadOnlyA.run_eq {α : Type} (p : VerifierProgram α) : ReadOnlyA p →
 
 /-- **The run's sizes are `Verifier.announcedLayoutAndRate`'s.** -/
 theorem announced_eq {bytecode : List K} {sp : Sponge} (hg : sp.ground = none) {T : List E}
-    {O : List (List Opening)} {R : List (Digest × ℕ × ℕ)} {L : Layout} {r : ℕ}
+    {O : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)} {L : Layout} {r : ℕ}
     {st' : VerifierProgramState}
     (h : runId (readAnnouncedSizes bytecode) ⟨sp, T, O, R⟩ = some ((L, r), st')) :
     Verifier.announcedLayoutAndRate bytecode T = some (L, r) := by
@@ -287,7 +310,7 @@ theorem commitStack_runId {μ r : ℕ} {st : VerifierProgramState} {u : Unit}
 /-! ## The segments -/
 
 /-- The carried sponge the child's run starts from. -/
-def seedFs (seed pi : Digest) : Fs := ⟨capOf (keccakF1600 (seedInput seed pi)), []⟩
+def seedFs (iv pi : Digest256) : Fs := ⟨capOf (keccakF1600 (seedInput iv pi)), []⟩
 
 /-- The announced words: the memory's log-size, the six row counts, the rate. -/
 def sizeWords (logMem : ℕ) (rowsN : List ℕ) (rate : ℕ) : List E :=
@@ -297,7 +320,7 @@ def sizeWords (logMem : ℕ) (rowsN : List ℕ) (rate : ℕ) : List E :=
 statement's digest): the announced sizes, the stack's root, the out-of-domain sample, the bus's
 challenges, its GKR, the tables, the Keccak reduction, the ring switch, then the stacked opening
 from the batching challenge's state. -/
-structure ChildSegs (bytecode : List K) (seed : Digest) (c : Node.Child) : Type where
+structure ChildSegs (bytecode : List K) (iv : Digest256) (c : Node.Child) : Type where
   /-- The memory's log-size, the six tables' row counts, the rate. -/
   logMem : ℕ
   rowsN : List ℕ
@@ -315,12 +338,12 @@ structure ChildSegs (bytecode : List K) (seed : Digest) (c : Node.Child) : Type 
   hmu30 : layout.stackLog ≤ 30
   /-- The announced sizes. -/
   s1 : Fs
-  runS : RunsTo (readAnnouncedSizes bytecode) (seedFs seed (Node.statementDigest seed c.statement))
+  runS : RunsTo (readAnnouncedSizes bytecode) (seedFs iv (Node.statementDigest iv c.statement))
     (sizeWords logMem rowsN rate) (layout, rate) s1
   /-- The stack's root. -/
   x0 : E
   x1 : E
-  root : Digest
+  root : Digest256
   hroot : digestFromHalves (x0, x1) = root
   /-- The out-of-domain sample. -/
   xsO : List E
@@ -343,7 +366,7 @@ structure ChildSegs (bytecode : List K) (seed : Digest) (c : Node.Child) : Type 
   claims : List ColumnClaim
   s5 : Fs
   runT : RunsTo (Tables.tablesSeg (claimedBytecodeValue c.freshClaim) layout
-    (Node.statementDigest seed c.statement) wb.1 wb.2 rG.2.1 rG.2.2) s4 xsT (bus, claims) s5
+    (Node.statementDigest iv c.statement) wb.1 wb.2 rG.2.1 rG.2.2) s4 xsT (bus, claims) s5
   /-- The output lanes' check and the Keccak reduction. -/
   xsK : List E
   kc : List ColumnClaim × List E × List E
@@ -357,19 +380,15 @@ structure ChildSegs (bytecode : List K) (seed : Digest) (c : Node.Child) : Type 
   /-- The stacked opening's claims. -/
   hcl : (stackClaims layout kc.1 rs.1 rs.2 ood).length ≤ maxStackedClaims
   /-- The stacked opening: from the batching challenge's state, on the stream's rest and the
-  proof's openings, with no zero challenge or vanishing combiner and openings agreeing in the
-  caps, to an end passing the terminal's check. -/
+  proof's openings, with openings agreeing in the caps, to an end passing the terminal's check. -/
   xsW : List E
   w : Whir.WhirEnd
   s' : Fs
-  roots' : List (Digest × ℕ × ℕ)
+  roots' : List (Digest256 × ℕ × ℕ)
   runW : Whir.RunsWith (Whir.whirOpen layout.stackLog rate
     (batchTarget (stackClaims layout kc.1 rs.1 rs.2 ood) s7.squeeze.1))
     ⟨capOf s7.perm, []⟩ xsW c.proof.openings [(root, Whir.stackShape layout.stackLog rate)] w s'
     roots'
-  nzW : Whir.NoZeroChallenge layout.stackLog rate
-    (batchTarget (stackClaims layout kc.1 rs.1 rs.2 ood) s7.squeeze.1) s7.perm xsW
-    c.proof.openings root
   capsW : Whir.CapsAgree layout.stackLog rate
     (batchTarget (stackClaims layout kc.1 rs.1 rs.2 ood) s7.squeeze.1) s7.perm xsW
     c.proof.openings root
@@ -404,27 +423,23 @@ theorem carries_fsOfT {sp : Sponge} (hg : sp.ground = none) : (Tables.fsOfT sp).
 theorem fs_eq_of_carries {s : Fs} {sp : Sponge} (h : s.Carries sp) : s = Tables.fsOfT sp :=
   (Tables.eq_fsOfT h).1
 
-/-- The memory's log-size (`h30` weakened). -/
-theorem ChildSegs.h32 {bytecode : List K} {seed : Digest} {c : Node.Child}
-    (S : ChildSegs bytecode seed c) : S.logMem ≤ 32 := by have := S.h30; omega
-
 /-- The stack's log-size (`hmu30` weakened). -/
-theorem ChildSegs.hmu32 {bytecode : List K} {seed : Digest} {c : Node.Child}
-    (S : ChildSegs bytecode seed c) : S.layout.stackLog ≤ 32 := by have := S.hmu30; omega
+theorem ChildSegs.hmu32 {bytecode : List K} {iv : Digest256} {c : Node.Child}
+    (S : ChildSegs bytecode iv c) : S.layout.stackLog ≤ 32 := by have := S.hmu30; omega
 
 /-- **An honest child's run, in segments** (the per-child hypotheses; the guest's bytecode of
 `2^23` words). -/
-theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (seed : Digest)
+theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv : Digest256)
     (c : Node.Child)
     (hmu : ∀ layout r, Verifier.announcedLayoutAndRate bytecode c.proof.stream = some (layout, r) →
       Coverage.minChildStackLog ≤ layout.stackLog)
-    (hrz : Limits.verifyDeferredRefusingZero bytecode seed (Node.statementDigest seed c.statement)
+    (hvd : verifyDeferred bytecode iv (Node.statementDigest iv c.statement)
       c.freshClaim c.proof = true)
     (hcaps : ∀ b ∈ Limits.queryStepsOf
-      (deferringVerifierProgram c.freshClaim bytecode (Node.statementDigest seed c.statement))
-      (Coverage.childVerifierStart seed c), Limits.OpeningsAgree b.1 b.2) :
-    Nonempty (ChildSegs bytecode seed c) := by
-  obtain ⟨q, stq, t, hpre, hop, ht1, ht2⟩ := accept_rz hrz
+      (deferringVerifierProgram c.freshClaim bytecode (Node.statementDigest iv c.statement))
+      (Coverage.childVerifierStart iv c), Limits.OpeningsAgree b.1 b.2) :
+    Nonempty (ChildSegs bytecode iv c) := by
+  obtain ⟨q, stq, t, hpre, hop, ht1, ht2⟩ := accept_deferred hvd
   have hpre0 := hpre
   unfold flatPre at hpre
   -- the announced sizes
@@ -439,7 +454,7 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (see
     exact (List.append_cancel_right this).symm
   subst exs1
   have hann : Verifier.announcedLayoutAndRate bytecode c.proof.stream = some (L, r) :=
-    announced_eq (sp := ⟨keccakF1600 (seedInput seed (Node.statementDigest seed c.statement)), [],
+    announced_eq (sp := ⟨keccakF1600 (seedInput iv (Node.statementDigest iv c.statement)), [],
       none⟩) rfl hA
   have hmu20 : 20 ≤ L.stackLog := hmu L r hann
   -- the stack's root
@@ -484,34 +499,32 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (see
   subst stq
   -- the stacked opening
   simp only at hop
-  obtain ⟨hcl, w, hW, hWz, hacc⟩ := opening_rz hop
+  obtain ⟨hcl, w, hW, hacc⟩ := opening_run hop
   set s7 := Tables.fsOfT st8.sponge with hs7
   have hc8 : s7.Carries st8.sponge := carries_fsOfT hg8
   obtain ⟨hlam, -⟩ := carries_squeeze hc8
   have hsq : Id.run (squeeze keccakF1600 st8.sponge) = (s7.squeeze.1, ⟨s7.perm, [], none⟩) := by
     rw [Keccak.squeeze_id st8.sponge hg8, perm_eq hc8]
     rfl
-  rw [hsq] at hW hWz hacc
+  rw [hsq] at hW hacc
   have hcS : (⟨capOf s7.perm, []⟩ : Fs).Carries ⟨s7.perm, [], none⟩ := ⟨rfl, rfl, rfl⟩
   have hO : st8.openings = c.proof.openings := by
     rw [hO8, hO7, hO6, hO5, hO4, hO3, hoB, hO1]; rfl
   have hR : st8.roots = [(digestFromHalves (x0, x1), Whir.stackShape L.stackLog r)] := by
     rw [hR8, hR7, hR6, hR5, hR4, hR3, hrB, hR1]; rfl
   obtain ⟨sp8, stream8, os8, roots8⟩ := st8
-  simp only at hO hR hW hWz hxsR
+  simp only at hO hR hW hxsR
   subst hO hR
   have runW := runsWith_of_runId hcS hW ht1 ht2 (endsAny_whirOpen _ _ _ _ _ _ hW)
-  have nzW := runsWith_of_runId hcS hWz ht1 ht2
-    (endsAny_rz (endsAny_whirOpen _ _ _) _ _ _ hWz)
   -- the caps
   have capsW : Whir.CapsAgree L.stackLog r
       (batchTarget (stackClaims L kc.1 rs.1 rs.2 ood) s7.squeeze.1) s7.perm stream8
       c.proof.openings (digestFromHalves (x0, x1)) := by
     intro b hb
     apply hcaps
-    have e0 : Coverage.childVerifierStart seed c =
-        deferStart seed (Node.statementDigest seed c.statement) c.proof := rfl
-    have hvs := runId_of_rz _ _ _ hop
+    have e0 : Coverage.childVerifierStart iv c =
+        deferStart iv (Node.statementDigest iv c.statement) c.proof := rfl
+    have hvs := hop
     rw [e0, deferred_pre, queryStepsOf_bind _ _ _ _ _ hpre0]
     refine List.mem_append_right _ ?_
     rw [queryStepsOf_bind _ _ _ _ _ hvs]
@@ -534,9 +547,9 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (see
   refine ⟨⟨logMem, rowsN, r, L, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, hmu20, hst30,
     Tables.fsOfT st1.sponge, runS, x0, x1, _, rfl, xsO, ood, Tables.fsOfT st3.sponge,
     hc2 ▸ runO, hdepth, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _, runT, xsK, kc, _,
-    runK, xsR, rs, s7, runR, hcl, stream8, w, _, _, runW, ⟨w, _, _, nzW⟩,
+    runK, xsR, rs, s7, runR, hcl, stream8, w, _, _, runW,
     capsW, hacc, ?_, hann⟩⟩
-  have h0 : c.proof.stream = (deferStart seed (Node.statementDigest seed c.statement)
+  have h0 : c.proof.stream = (deferStart iv (Node.statementDigest iv c.statement)
     c.proof).stream := rfl
   rw [h0, hxs1, hsB, hxsO, hxsB, hxsG, hxsT, hxsK, hxsR]
   simp only [List.append_assoc, List.cons_append, List.nil_append, sizeWords]

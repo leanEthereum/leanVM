@@ -8,23 +8,27 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Sponge
-public import Statement.LeanVmGuest
-public import LeanXmss.Scheme
+import LeanVM.Guest.B1.Common.Sponge
+import Statement.LeanVmGuest
+import LeanXmss.Scheme
 public import Statement.LeanSphincs
-public import Statement.Fast.Schemes
-public import LeanDa.Scheme
+public import Statement.LeanXmss
+import LeanDa.Scheme
 public import Statement.Fast.Keccak
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
-public import LeanVM.Facts.Verifier
-public import LeanVM.Guest.B1.Common.Find
-public import LeanVM.Guest.GuestConst
+public import FastFields.QuadExt
+public import FastFields.FieldWords
+public import LeanVM.Guest.B1.Common.Basic
+public import LeanVM.Guest.Value.KeccakLayout
+public import LeanVM.Guest.CoreData
+import LeanVM.Facts.Verifier
+import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Data.Consts
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
-# The digests: meanings (TRIAGE G #86-89, #94, #95)
+# The digests: meanings
 
 For each function of the guest (`guests/lean_ethereum.py`, G
 below) its meaning `Meaning…` on its argument and return words, and two
@@ -60,9 +64,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- The reader is a memory image of `2^κ` words, `1 ≤ κ ≤ 32`, as every valid execution's is. -/
 def MemOk (rd : Reader) : Prop := ∃ κ, 1 ≤ κ ∧ κ ≤ 32 ∧ ∃ L : MemoryImage κ, rd = L.read
 
-/-- A digest's two cells (`digestHalves`), as a list. -/
-def digestCells (d : Digest) : List E := [(digestHalves d).1, (digestHalves d).2]
-
 /-- `x = g^e` with `e` below the log of the bound `b`, as a range check against `b · g⁻¹`
 establishes on a memory image of at most `2^32` words: `b = g^(e + e' + 1)`, `e, e' < 2^32`. -/
 def BelowLog (b : E) (e : ℕ) : Prop := e < 2 ^ 32 ∧ ∃ e' < 2 ^ 32, b = gen ^ (e + e' + 1)
@@ -70,17 +71,17 @@ def BelowLog (b : E) (e : ℕ) : Prop := e < 2 ^ 32 ∧ ∃ e' < 2 ^ 32, b = gen
 /-- `g⁻¹`, the word a runtime range bound is multiplied by (`assert log x < log b`). -/
 abbrev ginvW : E := word 9223372036854775821 0
 
-/-! ## `statement_digest` (TRIAGE #86) -/
+/-! ## `statement_digest` -/
 
 /-- `DEFER_STMT_CELLS`: the cells of a statement's deferred claim, `BYTECODE_VARS = 23`
 coordinates and the value. -/
 abbrev deferStmtCells : ℕ := 24
 
-/-- The bytes `statement_digest` hashes: the header cells (the seed, the two claim lists' digests,
+/-- The bytes `statement_digest` hashes: the header cells (the IV, the two claim lists' digests,
 the DA digest), then the deferred cells, two limbs each. -/
 def stmtBytes (hdr defer : List E) : List UInt8 := cellsBytes hdr ++ defer.flatMap E.toBytes
 
-/-- **`statement_digest(seed_0, seed_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer)`**: the 24
+/-- **`statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer)`**: the 24
 deferred cells at `defer`; the function returns the two cells of the Keccak-256 digest of the
 header cells and the deferred cells. -/
 def MeaningStatementDigest (rd : Reader) : List E → List E → Prop
@@ -92,14 +93,14 @@ def MeaningStatementDigest (rd : Reader) : List E → List E → Prop
 /-- `statement_digest`'s core IR gives its meaning. -/
 def statement_digest_sound_Spec : Prop :=
   ∀ (rd : Reader) (args rets : List E),
-    coreProgram.Rel rd "statement_digest" args rets → MeaningStatementDigest rd args rets
+    coreProgram.Rel rd fn_idx% «statement_digest» args rets → MeaningStatementDigest rd args rets
 
 /-- `statement_digest`'s meaning gives its core IR. -/
 def statement_digest_complete_Spec : Prop :=
   ∀ (rd : Reader) (args rets : List E),
-    MeaningStatementDigest rd args rets → coreProgram.Rel rd "statement_digest" args rets
+    MeaningStatementDigest rd args rets → coreProgram.Rel rd fn_idx% «statement_digest» args rets
 
-/-! ## `list_split` (TRIAGE #87) -/
+/-! ## `list_split` -/
 
 /-- `CLAIM_GROUP`: claims hashed a loop frame of a list's rest. -/
 abbrev claimGroup : ℕ := guest_const% CLAIM_GROUP
@@ -132,14 +133,9 @@ def MeaningListSplitC : List E → List E → Prop
 /-- `list_split`'s core IR gives its meaning, on a memory image. -/
 def list_split_sound_Spec : Prop :=
   ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
-    coreProgram.Rel rd "list_split" args rets → MeaningListSplit args rets
+    coreProgram.Rel rd fn_idx% «list_split» args rets → MeaningListSplit args rets
 
-/-- `list_split`'s meaning gives its core IR, on a memory defined below `2^20`. -/
-def list_split_complete_Spec : Prop :=
-  ∀ (rd : Reader), (∀ i < 2 ^ 20, (rd (addressOfIndex i)).isSome) → ∀ (args rets : List E),
-    MeaningListSplitC args rets → coreProgram.Rel rd "list_split" args rets
-
-/-! ## `claim_list_digest` (TRIAGE #88) -/
+/-! ## `claim_list_digest` -/
 
 /-- `rets` is the two cells of the Keccak-256 digest of the `4n` cells of `n` claims at `entries`
 (an empty list: the empty string's). -/
@@ -156,9 +152,9 @@ def MeaningClaimListDigest (rd : Reader) : List E → List E → Prop
 /-- `claim_list_digest`'s core IR gives its meaning, on a memory image. -/
 def claim_list_digest_sound_Spec : Prop :=
   ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
-    coreProgram.Rel rd "claim_list_digest" args rets → MeaningClaimListDigest rd args rets
+    coreProgram.Rel rd fn_idx% «claim_list_digest» args rets → MeaningClaimListDigest rd args rets
 
-/-! ## `child_claim_list_digest` (TRIAGE #89) -/
+/-! ## `child_claim_list_digest` -/
 
 /-- The slot `e` lies below the log of the region's size `b`: `b = g^L`, `e < L < 2^33`. -/
 def SlotBelow (b : E) (e : ℕ) : Prop := ∃ L < 2 ^ 33, b = gen ^ L ∧ e < L
@@ -188,24 +184,24 @@ def MeaningChildClaimListDigest (rd : Reader) : List E → List E → Prop
 /-- `child_claim_list_digest`'s core IR gives its meaning, on a memory image. -/
 def child_claim_list_digest_sound_Spec : Prop :=
   ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
-    coreProgram.Rel rd "child_claim_list_digest" args rets →
+    coreProgram.Rel rd fn_idx% «child_claim_list_digest» args rets →
       MeaningChildClaimListDigest rd args rets
 
 /-! ## The functions, found -/
 
-theorem find_statement_digest : coreProgram.find? "statement_digest" = some fn% «statement_digest»
+theorem find_statement_digest : coreProgram.find? fn_idx% «statement_digest» = some fn% «statement_digest»
     :=
   coreProgram_find?_at (j := idx% «statement_digest») rfl
 
-theorem find_list_split : coreProgram.find? "list_split" = some fn% «list_split» :=
+theorem find_list_split : coreProgram.find? fn_idx% «list_split» = some fn% «list_split» :=
   coreProgram_find?_at (j := idx% «list_split») rfl
 
-theorem find_claim_list_digest : coreProgram.find? "claim_list_digest" = some
+theorem find_claim_list_digest : coreProgram.find? fn_idx% «claim_list_digest» = some
     fn% «claim_list_digest» :=
   coreProgram_find?_at (j := idx% «claim_list_digest») rfl
 
 theorem find_child_claim_list_digest :
-    coreProgram.find? "child_claim_list_digest" = some fn% «child_claim_list_digest» :=
+    coreProgram.find? fn_idx% «child_claim_list_digest» = some fn% «child_claim_list_digest» :=
   coreProgram_find?_at (j := idx% «child_claim_list_digest») rfl
 
 end

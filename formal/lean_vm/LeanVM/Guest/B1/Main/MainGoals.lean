@@ -1,22 +1,150 @@
 /-
   LeanVM.Guest.B1.Main.MainGoals
 
-  What `main`'s placed completeness asks of its callees on an honest run: each callee
-  `CompleteAtD` at the words `main` passes it, reading `main`'s honest words (`hLmain`).
+  `main`'s honest oracle and words on an honest run, which its callees' placed completeness reads
+  (`hLmain`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainHonest
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Main.MainAtDefs
+public import LeanVM.Guest.B1.Main.Plan
+public import LeanVM.Guest.Hints
+public import LeanVM.Guest.AcceptableChild
+
+/-!
+# `main`'s honest run
+
+For a statement `s` held by a witness `w` under the IV `iv`:
+
+* the counts of `meta` are the declared lists' lengths, their regions' duplicates (`xPlan`,
+  `sPlan`), the raw signatures, the children, whether a DA matrix is checked; `da_pick` the slot
+  of `da_digests` the node publishes (`daPick`);
+* `hW c`: the running count before child `c`, the raw claims first, then each child's claims
+  (its leanXMSS, leanSPHINCS claims);
+* the coverage table's word at each slot is `g` to the global index of the claim that takes it
+  (`hMarkX`, `hMarkS`): the claims are numbered the raw leanXMSS ones, the raw leanSPHINCS ones,
+  then child by child;
+* the tables hold the declared claims then the duplicates (`claimCells`), `da_digests` the
+  children's DA digests then the own one (`hOwnDa`), the children's buffers their statements'
+  digests, fresh claims and deferred claims.
+-/
+
+namespace LeanVM.Guest.B1.Main
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Guest.Hints (claimCells daPick)
+
+
+@[expose] public section
+
+variable (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
+
+/-! ## Counts -/
+
+/-- The raw signatures with their claims (the statement a parameter, as every name of an honest
+run has one). -/
+def hRawX (_ : NodeStatement) (w : NodeWitness) : List (LeanXmssClaim × LeanXmss.Signature) :=
+  w.xmssSignatures
+def hRawS (_ : NodeStatement) (w : NodeWitness) : List (LeanSphincsClaim × Sphincs.Signature) :=
+  w.sphincsSignatures
+
+/-- Child `c`'s claims' counts. -/
+def hEx (c : ℕ) : ℕ := (w.children.map (·.statement.claims.xmss.length)).getD c 0
+def hEs (c : ℕ) : ℕ := (w.children.map (·.statement.claims.sphincs.length)).getD c 0
+
+/-- **The running count before child `c`.** -/
+def hW : ℕ → ℕ
+  | 0 => (hRawX s w).length + (hRawS s w).length
+  | c + 1 => hW c + (hEx w c + hEs w c)
+
+/-! ## Marks -/
+
+/-- The child and the index within it of claim `k` of the children's claims, child by child. -/
+def segOf : List ℕ → ℕ → ℕ × ℕ
+  | [], k => (0, k)
+  | l :: ls, k => if k < l then (0, k) else ((segOf ls (k - l)).1 + 1, (segOf ls (k - l)).2)
+
+/-- Whether child `c`'s leanXMSS list takes the gap walk: its slots strictly increase
+(`Hints.childSlotPushes`). -/
+def hMonoX (c : ℕ) : Bool := Hints.increasing ((xPlan s w).childSlots.getD c [])
+
+/-- Whether child `c`'s leanSPHINCS list takes the gap walk. -/
+def hMonoS (c : ℕ) : Bool := Hints.increasing ((sPlan s w).childSlots.getD c [])
+
+/-- The global index of the leanXMSS region's taker `k` (raw first, then the children's): a
+child's claim on the gap walk marks its list's first count, on the other its own. -/
+def hMarkX (k : ℕ) : ℕ :=
+  if k < (hRawX s w).length then k
+  else let p := segOf (w.children.map (·.statement.claims.xmss.length)) (k - (hRawX s w).length)
+    hW s w p.1 + (if hMonoX s w p.1 then 0 else p.2)
+
+/-- The leanSPHINCS region's. -/
+def hMarkS (k : ℕ) : ℕ :=
+  if k < (hRawS s w).length then (hRawX s w).length + k
+  else let p := segOf (w.children.map (·.statement.claims.sphincs.length)) (k - (hRawS s w).length)
+    hW s w p.1 + hEx w p.1 + (if hMonoS s w p.1 then 0 else p.2)
+
+/-- **The coverage table's words**: each slot's taker's mark, region by region. -/
+def hCover : List E :=
+  ((List.range (s.claims.xmss ++ (xPlan s w).duplicates).length).map fun t =>
+      gen ^ hMarkX s w ((slotsOf (xPlan s w)).idxOf t)) ++
+    ((List.range (s.claims.sphincs ++ (sPlan s w).duplicates).length).map fun t =>
+      gen ^ hMarkS s w ((slotsOf (sPlan s w)).idxOf t))
+
+/-! ## The oracle and the buffers -/
+
+/-- A DA claim's four cells: its root's, then its challenge's rate cells with the tag `0`
+(`fs_pack(z_cells, 0, z, 0)`, `lean_ethereum.py`). -/
+def daCells (c : DaClaim) : List E := digestCells c.daRoot ++ [c.membershipChallenge]
+
+/-- The own DA digest: the checked claim's, or zeros. -/
+def hOwnDa : Digest256 := match w.daMatrix with
+  | some p => daClaimDigest p.1
+  | none => zeroDigest
+
+/-- **`main`'s honest oracle** (besides pointers). -/
+def hData : MainData where
+  nlx := s.claims.xmss.length
+  nxd := (xPlan s w).duplicates.length
+  nrx := (hRawX s w).length
+  nls := s.claims.sphincs.length
+  nsd := (sPlan s w).duplicates.length
+  nrs := (hRawS s w).length
+  nc := w.children.length
+  nd := (w.daMatrix.map fun _ => 1).getD 0
+  pick := daPick s w
+  iv := iv
+  xd := claimListDigest HashSig.PublicKey.toBytes s.claims.xmss
+  sd := claimListDigest Sphincs.PublicKey.toBytes s.claims.sphincs
+  sdg := statementDigest iv s
+  daR := (w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0]
+  dap := s.claims.daDigest
+  leaf := s.deferredClaim.bytecodeValue
+
+/-- **`main`'s honest buffers' words**, in allocation order. -/
+def hOwn : List (List E) :=
+  [(s.claims.xmss ++ (xPlan s w).duplicates).flatMap (fun c => claimCells c.1.root c.1.parameter c.2),
+    (s.claims.sphincs ++ (sPlan s w).duplicates).flatMap (fun c => claimCells c.1.publicSeed c.1.root c.2),
+    hCover s w,
+    (List.range 256).map fun v => word v 0,
+    (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells,
+    w.children.flatMap (fun c => digestCells (statementDigest iv c.statement)),
+    w.children.flatMap (fun c => BytecodeClaim.toWords c.freshClaim),
+    w.children.flatMap (fun c => c.statement.deferredClaim.toWords),
+    (List.range (w.children.length + 1)).map (fun c => gen ^ hW s w c),
+    s.deferredClaim.toWords]
+
+end
+end LeanVM.Guest.B1.Main
 
 /-!
 # `main`'s callees on an honest run
 
 `hm`, `hLmain`: `main`'s honest oracle and words at `fp` (its buffers `hOwn`, then
-`exponent_tables`' table). One statement per callee (`MainGoalClX` … `MainGoalSt`), each the
-`CompleteAtD` `mKids` asks for; `completeAtD_lin_mono` moves a callee's completeness to a
-larger caller layout.
+`exponent_tables`' table).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -27,93 +155,15 @@ open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
 
 @[expose] public section
 
-/-- A callee's completeness reading fewer words holds reading more. -/
-theorem completeAtD_lin_mono {fs : String → ℕ} {cert : String → V → ℕ} {κ : ℕ} {f : String}
-    {Lin Lin' : B1.Main.Layout} {args : List E} {Out : List E → B1.Main.Layout → Prop}
-    (hm : ∀ rd, B1.Main.MemL rd Lin' → B1.Main.MemL rd Lin)
-    (hr : ∀ i, B1.Main.RegionL Lin i → B1.Main.RegionL Lin' i)
-    (h : CompleteAtD fs cert κ f Lin args Out) : CompleteAtD fs cert κ f Lin' args Out := by
-  intro fp
-  obtain ⟨n, Lown, rets, Lout, ho, hw, hd, hR⟩ := h fp
-  refine ⟨n, Lown, rets, Lout, ho, hw, hd, fun rd hl hM => (hR rd hl ?_).mono hr⟩
-  rw [B1.Main.memL_append] at hM ⊢
-  exact ⟨hM.1, hm rd hM.2⟩
-
-variable (fs : String → ℕ) (cert : String → V → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- `main`'s honest oracle at `fp`. -/
-abbrev hm : MainIn := (hData seed s w).toIn fs fp
+abbrev hm : MainIn := (hData iv s w).toIn fs fp
 
 /-- **`main`'s honest words at `fp`**: its buffers, then `exponent_tables`' table. -/
 abbrev hLmain : B1.Main.Layout :=
-  bufL (fp + fs "main") (mSizes (hData seed s w)) (hOwn seed s w) ++ etL (hData seed s w) fs fp
-
-/-! ## The callees -/
-
-def MainGoalClX : Prop :=
-  CompleteAtD fs cert 20 "claim_list_digest" (hLmain fs fp seed s w)
-    [(hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx] (Returns (B1.Digest.digestCells (hm fs fp seed s w).xd))
-
-def MainGoalClS : Prop :=
-  CompleteAtD fs cert 20 "claim_list_digest" (hLmain fs fp seed s w)
-    [(hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls] (Returns (B1.Digest.digestCells (hm fs fp seed s w).sd))
-
-def MainGoalL1 : Prop :=
-  (hm fs fp seed s w).nxd ≠ 0 →
-    CompleteAtD fs cert 20 name% «main_loop0» (hLmain fs fp seed s w)
-      [1, gen ^ (hm fs fp seed s w).nxd, (hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx] (Returns [])
-
-def MainGoalL2 : Prop :=
-  (hm fs fp seed s w).nsd ≠ 0 →
-    CompleteAtD fs cert 20 name% «main_loop1» (hLmain fs fp seed s w)
-      [1, gen ^ (hm fs fp seed s w).nsd, (hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls] (Returns [])
-
-def MainGoalL3 : Prop :=
-  (hm fs fp seed s w).nrx ≠ 0 →
-    CompleteAtD fs cert 23 name% «main_loop2» (hLmain fs fp seed s w)
-      ([1, gen ^ (hm fs fp seed s w).nrx, gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
-        (hm fs fp seed s w).a117, (hm fs fp seed s w).a77] ++ lxTagWords) (Returns [])
-
-def MainGoalL4 : Prop :=
-  (hm fs fp seed s w).nrs ≠ 0 →
-    CompleteAtD fs cert 23 name% «main_loop3» (hLmain fs fp seed s w)
-      [1, gen ^ (hm fs fp seed s w).nrs, gen ^ ((hm fs fp seed s w).nls + (hm fs fp seed s w).nsd),
-        (hm fs fp seed s w).a117 * gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
-        gen ^ (hm fs fp seed s w).nrx, (hm fs fp seed s w).a80, (hm fs fp seed s w).a119] (Returns [])
-
-def MainGoalDv : Prop :=
-  (hm fs fp seed s w).nd = 1 →
-    CompleteAtD fs cert 20 "da_verify" (hLmain fs fp seed s w) []
-      (Returns (hm fs fp seed s w).daR)
-
-def MainGoalL5 : Prop :=
-  (hm fs fp seed s w).nc ≠ 0 →
-    CompleteAtD fs cert 23 name% «main_loop4» (hLmain fs fp seed s w)
-      [1, gen ^ (hm fs fp seed s w).nc, (hm fs fp seed s w).a409, (hm fs fp seed s w).a77,
-        (hm fs fp seed s w).a117, gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
-        (hm fs fp seed s w).a80,
-        (hm fs fp seed s w).a117 * gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
-        gen ^ ((hm fs fp seed s w).nls + (hm fs fp seed s w).nsd),
-        (hm fs fp seed s w).a406, (hm fs fp seed s w).aDa,
-        (digestHalves (hm fs fp seed s w).seed).1, (digestHalves (hm fs fp seed s w).seed).2,
-        (hm fs fp seed s w).a394, (hm fs fp seed s w).et, (hm fs fp seed s w).a400] (Returns [])
-
-def MainGoalAg : Prop :=
-  (hm fs fp seed s w).nc ≠ 0 →
-    CompleteAtD fs cert 20 "aggregate_claims" (hLmain fs fp seed s w)
-      [gen ^ (hm fs fp seed s w).nc, (hm fs fp seed s w).a394, (hm fs fp seed s w).a400,
-        (hm fs fp seed s w).a406, (hm fs fp seed s w).a417,
-        (hm fs fp seed s w).et * word 133823759239872512 0] (Returns [])
-
-def MainGoalSt : Prop :=
-  CompleteAtD fs cert 20 "statement_digest" (hLmain fs fp seed s w)
-    [(digestHalves (hm fs fp seed s w).seed).1, (digestHalves (hm fs fp seed s w).seed).2,
-      (digestHalves (hm fs fp seed s w).xd).1, (digestHalves (hm fs fp seed s w).xd).2,
-      (digestHalves (hm fs fp seed s w).sd).1, (digestHalves (hm fs fp seed s w).sd).2,
-      (digestHalves (hm fs fp seed s w).dap).1, (digestHalves (hm fs fp seed s w).dap).2,
-      (hm fs fp seed s w).a417]
-    (Returns (B1.Digest.digestCells (hm fs fp seed s w).sdg))
+  bufL (fp + fs fn_idx% «main») (mSizes (hData iv s w)) (hOwn iv s w) ++ etL (hData iv s w) fs fp
 
 end
 end LeanVM.Guest.B1.Main

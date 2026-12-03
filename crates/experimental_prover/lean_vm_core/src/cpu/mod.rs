@@ -20,6 +20,7 @@ use verifier::layout::{BYTECODE_FINAL_COUNTERS, MEMORY_0, MEMORY_1, MEMORY_FINAL
 mod execute;
 pub mod hints;
 pub mod layout;
+mod segments;
 #[cfg(feature = "fuzzing")]
 pub mod tamper;
 mod trace;
@@ -125,10 +126,9 @@ fn table_spans() -> TableSpans {
 }
 
 /// The per-table inputs to the table sumcheck (§constraints), in schema order: each
-/// table's committed columns, its summand as one form over them (its identities
+/// table's committed columns and its summand as one form over them (its identities
 /// weighted by its own `ξ`-range, its bus forms, one per tree, by the shared powers at
-/// [`xi_form_base`]), and what that summand sums to, its bus forms' `ξ`-weighted
-/// shares, since its identities vanish.
+/// [`xi_form_base`]).
 fn airs<'a>(
     taus: &[usize; tables::N_TABLES],
     bus: &leaf::BusProof,
@@ -150,9 +150,6 @@ fn airs<'a>(
                 tau,
                 cols: &cols[start..start + n],
                 form: leaf::BusForm::sum(bus_forms.chain([identities])),
-                sigma: (0..verifier::N_BUS_TREES)
-                    .map(|s| pows[base + s] * bus.sigmas[s][t])
-                    .sum(),
             }
         })
         .collect()
@@ -199,7 +196,7 @@ pub fn prove(
     public_input: [F128; 2],
     log_inv_rate: usize,
 ) -> Result<(Proof, Stats), ProveError> {
-    if ::pcs::whir::validate_log_inv_rate(log_inv_rate).is_err() {
+    if !(pcs::MIN_LOG_INV_RATE..=pcs::MAX_LOG_INV_RATE).contains(&log_inv_rate) {
         return Err(ProveError::InvalidRate { log_inv_rate });
     }
     let (exec, keccak_blocks) = crate::stage!("Execute program", || {
@@ -231,7 +228,7 @@ pub fn prove(
     // prover malicious for the soundness targets; never in a real build.
     #[cfg(feature = "fuzzing")]
     tamper::apply(&mut w, program.stacked_bytecode());
-    let mem_used = exec.mem_used;
+    let memory_used = exec.mem_used;
     drop(exec);
     let committed_size = w.committed_size();
     // The public statement (program digest + input) seeds the transcript, so
@@ -315,10 +312,9 @@ pub fn prove(
         ps.into_proof(),
         Stats {
             cycles,
-            rows: w.layout.rows,
-            committed: committed_size,
-            log_mem: w.log_mem,
-            mem_used,
+            table_heights: w.layout.rows,
+            total_committed: committed_size,
+            memory_used,
         },
     ))
 }

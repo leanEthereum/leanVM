@@ -3,19 +3,21 @@
 
   The verifier, the honest prover and the random-permutation experiments with Keccak-256 a call of
   its own, beside the permutation: the form the proofs reason in. The statement's are over the
-  permutation alone (`Statement/LeanVmVerifier.lean`, `Statement/LeanVm.lean`), Keccak-256 the
+  permutation alone (`Statement/Verifier/`, `Statement/LeanVm.lean`), Keccak-256 the
   sponge over it; `LeanVM.Protocol.WithHashBridge` proves them these with the sponge for the hash.
 -/
 
 module
 
-public import LeanVM.Protocol.Extraction.Extractor
+import LeanVM.Protocol.Extraction.Extractor
 public import LeanVM.Protocol.RunWithHash
+public import Statement.LeanVm
+public import CompPoly.Univariate.Basic
 
 /-!
 # The verifier, the prover and the experiments with a hash of their own
 
-Each definition here is the statement's with a hash `H : Bytes → m Digest` beside the permutation
+Each definition here is the statement's with a hash `H : Bytes → m Digest256` beside the permutation
 `F`, where the statement hashes with `keccak256With F`: the compiled verifier (`runWithHash`,
 `runProofWithHash`, `verifyWithHash`, `verifyDeferredWithHash`, in
 `LeanVM.Protocol.RunWithHash`), the honest prover
@@ -37,20 +39,20 @@ open LeanVM.Protocol.Verifier
 
 section Monadic
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256)
 
 /-- The leaf digests of the `2^height` rows of a matrix (`hash_words`). -/
-def leafDigestsWithHash (height : ℕ) (word : Word) : m (Array Digest) :=
+def leafDigestsWithHash (height : ℕ) (word : Word) : m (Array Digest256) :=
   (Array.range (2 ^ height)).mapM fun i ↦ H ((word i).flatMap K.toBytes)
 
 /-- The first `n` parents of a level: parent `j` hashes nodes `2j` and `2j + 1`
 (`hash_pair`). -/
-def parentsWithHash (level : Array Digest) (n : ℕ) : m (Array Digest) :=
+def parentsWithHash (level : Array Digest256) (n : ℕ) : m (Array Digest256) :=
   (Array.range n).mapM fun j ↦
     H (digestBytes (level.getD (2 * j) default) ++ digestBytes (level.getD (2 * j + 1) default))
 
 /-- The levels of a tree from a level of `2^k` nodes up to the root. -/
-def levelsWithHash : ℕ → Array Digest → m (List (Array Digest))
+def levelsWithHash : ℕ → Array Digest256 → m (List (Array Digest256))
   | 0, level => pure [level]
   | k + 1, level => do
     let up ← parentsWithHash H level (2 ^ k)
@@ -67,7 +69,7 @@ end Monadic
 
 section Run
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest) (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
 
 /-- **The script `S` against the program `P`**, from the sponge `sp` and the trees `cs` committed
 so far: the scalars and the openings the proof holds from there on, or `none` if a proof-of-work
@@ -86,7 +88,7 @@ def runFromWithHash (fuel : ℕ) {α β : Type} :
     let r ← squeeze F sp
     runFromWithHash fuel (k r.1) (Script.afterSample r.1 S) r.2 cs
   | .grind bits k, S, sp, cs => do
-    match ← findNonceM F bits sp fuel with
+    match ← findNonceM F bits (Script.outsideKOf S) sp fuel with
     | none => pure none
     | some n => do
       let r ← absorbNonce F sp n
@@ -118,7 +120,7 @@ end Run
 /-- **leanVM's honest prover.** The proof of the execution `t` of `prog` on `input` at the rate
 `2^-ρ`, trying `fuel` nonces per proof of work; `none` for a trace that is no valid execution
 within the cap, an invalid rate, or a proof-of-work search that finds no nonce. -/
-def proveWithHash {m : Type → Type} [Monad m] (H : Bytes → m Digest)
+def proveWithHash {m : Type → Type} [Monad m] (H : Bytes → m Digest256)
     (F : KeccakState → m KeccakState)
     (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ) : m (Option
         Proof) :=
@@ -145,7 +147,7 @@ open scoped ENNReal
 
 /-- **The leanVM verifier**, for a hash function `H` and a permutation `F` in any monad `m`: does
 `proof` show that `prog` runs on `input`? -/
-def verifierWithHash {m : Type → Type} [Monad m] (H : Bytes → m Digest)
+def verifierWithHash {m : Type → Type} [Monad m] (H : Bytes → m Digest256)
     (F : KeccakState → m KeccakState)
     (prog : LeanIsaProgram) (input : PublicInput) (proof : Proof) : m Bool :=
   verifyWithHash H F (bytecodeWords prog) (publicInputDigest input) proof
@@ -157,10 +159,10 @@ digests (queries `.inl x`), and Keccak-f[1600], a function from states to states
 `.inr s`). What answers them is the model's (`keccakCallsOverRandomPermutation`, below: the sponge
 over a random permutation, and the permutation). -/
 abbrev KeccakCalls : OracleSpec (Bytes ⊕ KeccakState) :=
-  (Bytes →ₒ Digest) + (KeccakState →ₒ KeccakState)
+  (Bytes →ₒ Digest256) + (KeccakState →ₒ KeccakState)
 
 /-- A call to the hash. -/
-def callKeccak256 (x : Bytes) : OracleComp KeccakCalls Digest := liftM (KeccakCalls.query (.inl x))
+def callKeccak256 (x : Bytes) : OracleComp KeccakCalls Digest256 := liftM (KeccakCalls.query (.inl x))
 
 /-- A call to the permutation. -/
 def callKeccakF1600 (s : KeccakState) : OracleComp KeccakCalls KeccakState :=
@@ -243,39 +245,6 @@ noncomputable abbrev soundnessExperimentWithHash (A : RandomPermutationAdversary
   Rpm.runAdversaryThen A fun z ↦ verifierWithHash callKeccak256 callKeccakF1600 z.1.1 z.1.2 z.2
 
 
-/-- **The extractor in the random-permutation model**: from the statement, the adversary's
-transcript and the proof, an execution of the program: the extractor of `Extractor.lean`
-(`LeanVM.Extraction.extract`) on the Keccak-256 evaluations of the transcript
-(`lookupEvaluation (keccakEvaluationsOfTranscript T)`), the byte strings they answer being those of
-the transcript's paths. The paths are computed once. -/
-def transcriptExtractorWithHash (prog : LeanIsaProgram) (input : PublicInput) (T :
-    PermutationTranscript)
-    (proof : Proof) : Option (Execution prog) :=
-  let paths := keccakEvaluationsOfTranscript T
-  Extraction.extract prog input (bytecodeWords prog) (lookupEvaluation paths)
-    (paths.map (·.1)) proof
-
-/-! ### Knowledge soundness -/
-
-/-- **The adversary breaks soundness**: the verifier accepts its statement and proof, and the
-execution `transcriptExtractor` extracts from the transcript and the proof is not a valid execution
-of the program on the public input. -/
-def BreaksKnowledgeSoundnessWithHash (z : ExperimentOutcomeWithHash) : Prop :=
-  z.accepted ∧ ¬ ∃ t, transcriptExtractorWithHash z.program z.input z.transcript z.proof = some t ∧
-    ValidExecution z.program z.input t
-
-/-- **Knowledge soundness in the random-permutation model**, for the extractor
-`transcriptExtractor`: an adversary of at most `Q ≤ 2^128` queries to `π` and `π⁻¹` (its coins free)
-breaks soundness with probability at most `(Q + 2^14) · 2^-125 + 5 (Q + 2^14)² · 2^-256`, the `2^14`
-covering the verifier's own `13708` oracle calls and two terms of `2^-125` (a guessed stack root,
-the transfer from two random oracles to one permutation). -/
-def KnowledgeSoundnessWithHash : Prop :=
-  ∀ (A : RandomPermutationAdversary) (Q : ℕ),
-    Common.QueryCostAtMost A Common.permutationCallCost Q → Q ≤ 2 ^ 128 →
-    Pr{let z ← soundnessExperimentWithHash A}[BreaksKnowledgeSoundnessWithHash z] ≤
-      (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
-        5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
-
 /-! ### Completeness -/
 
 /-- **The completeness experiment in the random-permutation model**: the honest prover's proof,
@@ -288,16 +257,6 @@ noncomputable def verifierCompletenessExperimentWithHash (proverWithHash : Hones
     match ← proverWithHash prog input t ρ fuel with
     | none => pure false
     | some proof => verifierWithHash callKeccak256 callKeccakF1600 prog input proof)).run' []
-
-/-- **Completeness in the random-permutation model**: trying `2^35` nonces per proof of work, the
-honest prover's (`prover`) proof of an execution within the verifier's size cap is rejected with
-probability at most `2^-256`. -/
-def CompletenessWithHash : Prop :=
-  ∀ (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) (ρ : ℕ),
-    ValidExecution prog input t → t.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 →
-    Pr{let v ← verifierCompletenessExperimentWithHash proverWithHash prog input t ρ
-          (2 ^ 35)}[v = false] ≤
-      (2 : ℝ≥0∞)⁻¹ ^ 256
 
 end LeanVM
 

@@ -107,13 +107,10 @@ theorem limb_ofK0 (a : K) : (ofK a).limb 0 = a := by simp
 theorem char2 (a b : E) : a + (a + b) = b := by
   rw [← add_assoc, CharTwo.add_self_eq_zero, zero_add]
 
-theorem ofBits_toNat (a : K) : K.ofBits a.toBitVec.toNat = a := by
-  simp [K.ofBits, BitVec.ofNat_toNat]
-
 theorem eq_imm_of_limbs {x : E} {k0 k1 : ℕ} (h0 : limbNat x 0 = k0) (h1 : limbNat x 1 = k1) :
     x = OffsetInstruction.immediateWord k0 k1 := by
   subst h0 h1
-  rw [OffsetInstruction.immediateWord, limbNat, limbNat, ofBits_toNat, ofBits_toNat, ofLimbs_limb]
+  rw [OffsetInstruction.immediateWord, limbNat, limbNat, K.ofBits_toNat, K.ofBits_toNat, ofLimbs_limb]
 
 end Basic
 
@@ -203,88 +200,6 @@ theorem sameOk_sound (hB : BookHolds L fp B) {a b : ℕ} (h : sameOk B a b = tru
     rcases hp with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · rw [wd_of h1, wd_of h2]
     · rw [wd_of h1, wd_of h2]
-  · simp at hp
-
-theorem sameOk_read (hB : BookHolds L fp B) {a b : ℕ} (h : sameOk B a b = true) :
-    L.read (fp * addressOfIndex a) = L.read (fp * addressOfIndex b) := by
-  simp only [sameOk, Bool.or_eq_true, beq_iff_eq] at h
-  rcases h with rfl | h
-  · rfl
-  obtain ⟨x, hx, hp⟩ := List.any_eq_true.mp h
-  have hh := hB a x hx
-  split at hp
-  · obtain ⟨v, h1, h2⟩ := hh
-    simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hp
-    rcases hp with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · rw [h1, h2]
-    · rw [h1, h2]
-  · obtain ⟨v, h1, h2⟩ := hh
-    simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hp
-    rcases hp with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · rw [h1, h2]
-    · rw [h1, h2]
-  · simp at hp
-
-theorem setSame_sound (hB : BookHolds L fp B) {p q : ℕ} (h : setSame B p q = true) :
-    wd L fp p = wd L fp q := by
-  simp only [setSame, Bool.or_eq_true, beq_iff_eq] at h
-  rcases h with rfl | h
-  · rfl
-  obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp h
-  have hh := hB p a ha
-  split at hp
-  · rename_i pc o k0 k1
-    simp only [Bool.and_eq_true, beq_iff_eq] at hp
-    obtain ⟨rfl, hq⟩ := hp
-    rw [wd_of hh, wd_of (setImm_sound hB hq)]
-  · simp at hp
-
-theorem eqCell_sound (hB : BookHolds L fp B) {a b : ℕ} (h : eqCell B a b = true) :
-    wd L fp a = wd L fp b := by
-  simp only [eqCell, Bool.or_eq_true] at h
-  rcases h with (h | h) | h
-  · exact sameOk_sound hB h
-  · exact setSame_sound hB h
-  · obtain ⟨u, hu, hp⟩ := List.any_eq_true.mp h
-    clear h
-    have hh := hB a u hu
-    split at hp
-    · rename_i pc x y z
-      simp only [Bool.and_eq_true, beq_iff_eq] at hp
-      obtain ⟨hza, hp⟩ := hp
-      obtain ⟨w, hw, hp⟩ := List.any_eq_true.mp hp
-      have hh' := hB b w hw
-      split at hp
-      · rename_i pc' x' y' z'
-        simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hp
-        obtain ⟨hzb, hp⟩ := hp
-        obtain ⟨vX, vY, hx, hy, hz⟩ := hh
-        obtain ⟨vX', vY', hx', hy', hz'⟩ := hh'
-        rw [← hza, ← hzb, wd_of hz, wd_of hz', ← wd_of hx, ← wd_of hy, ← wd_of hx', ← wd_of hy']
-        rcases hp with ((⟨rfl, hs⟩ | ⟨rfl, hs⟩) | ⟨rfl, hs⟩) | ⟨rfl, hs⟩
-        · rw [setSame_sound hB hs]
-        · rw [setSame_sound hB hs]
-        · rw [setSame_sound hB hs, mul_comm]
-        · rw [setSame_sound hB hs, mul_comm]
-      · simp at hp
-    · simp at hp
-
-/-- **A guard's pair differs**: `fp[c] ≠ 0` and `neAt B c a b` give `fp[a] ≠ fp[b]`. -/
-theorem neAt_sound (hB : BookHolds L fp B) {c a b : ℕ} (h : neAt B c a b = true)
-    (hc : wd L fp c ≠ 0) : wd L fp a ≠ wd L fp b := by
-  obtain ⟨u, hu, hp⟩ := List.any_eq_true.mp h
-  have hh := hB c u hu
-  split at hp
-  · rename_i pc x y z
-    simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hp
-    obtain ⟨rfl, hp⟩ := hp
-    obtain ⟨vX, vY, hx, hy, hz⟩ := hh
-    intro hab
-    apply hc
-    rw [wd_of hz, ← wd_of hx, ← wd_of hy]
-    rcases hp with ⟨h1, h2⟩ | ⟨h1, h2⟩
-    · rw [eqCell_sound hB h1, eqCell_sound hB h2, hab, CharTwo.add_self_eq_zero]
-    · rw [eqCell_sound hB h1, eqCell_sound hB h2, hab, CharTwo.add_self_eq_zero]
   · simp at hp
 
 theorem loadOk_sound (hB : BookHolds L fp B) {d p off : ℕ} (h : loadOk B d p off = true) :
@@ -534,7 +449,7 @@ section Contracts
 variable {κ : ℕ} (P : Core.Program) (G : Glob) (L : MemoryImage κ)
 
 /-- The valuation of function `f` at frame `fp`: its certificate's cells (`cert f`). -/
-noncomputable def frameVal (cert : String → Cert) (f : String) (fp : K) : Core.Val :=
+noncomputable def frameVal (cert : FnId → Cert) (f : FnId) (fp : K) : Core.Val :=
   valG L fp (cert f)
 
 /-- A frame in a memory of `2^n` words: `fp = g^a`, `a < 2^n`. -/
@@ -542,7 +457,7 @@ def InMem (n : ℕ) (fp : K) : Prop := ∃ a < 2 ^ n, fp = addressOfIndex a
 
 /-- **The guest's located call relation**: a callee runs at a frame `fp` with `A f fp args rets`,
 its values its certificate's cells there (`Core.Program.RelL`). -/
-noncomputable abbrev RL (cert : String → Cert) (A : String → K → List E → List E → Prop) : Core.CallRel :=
+noncomputable abbrev RL (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) : Core.CallRel :=
   P.RelL L.read (frameVal L cert) A
 
 /-- The jump table holds: slot `s` of the frame of `main` (`fp = 1`) holds `g^t`. -/
@@ -586,14 +501,14 @@ def Pre (j : ℕ) (fp : K) : Prop :=
 `args` and the return words `rets` of the frame: the frame is in the memory, `j`'s precondition
 holds there, and the run from `(g^0, 1)` reaches `j`'s entry at `fp`. The guest's located calls
 run at such frames (`Post`, `RL P L cert (EnteredAt G L)`). -/
-def EnteredAt (f : String) (fp : K) (args rets : List E) : Prop :=
-  InMem κ fp ∧ ∃ j, (G.sig j).name = f ∧ Pre G L j fp ∧
+def EnteredAt (f : FnId) (fp : K) (args rets : List E) : Prop :=
+  InMem κ fp ∧ ∃ j, (G.sig j).id = f ∧ Pre G L j fp ∧
     Reach guestProgram L ⟨addressOfIndex 0, 1⟩ ⟨addressOfIndex (G.sig j).entry, fp⟩ ∧
     frameWords L fp 2 (G.sig j).nargs = args ∧ frameWords L fp (2 + (G.sig j).nargs) (G.sig j).nret = rets
 
 /-- **The body of `f` holds at frame `fp`** on the argument words `args` and the return words
 `rets`: under the frame's valuation, its calls located at frames with `A`. -/
-def BodyHoldsAt (cert : String → Cert) (A : String → K → List E → List E → Prop) (f : String) (fp : K)
+def BodyHoldsAt (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (f : FnId) (fp : K)
     (args rets : List E) : Prop :=
   ∃ fn, P.find? f = some fn ∧ fn.params.map (frameVal L cert f fp) = args ∧
     Core.Stmt.HoldsList (RL P L cert A) L.read (frameVal L cert f fp) fn.body False
@@ -602,30 +517,30 @@ def BodyHoldsAt (cert : String → Cert) (A : String → K → List E → List E
 /-- **A function's postcondition** at frame `fp`: its body holds at `fp` of the argument and return
 words of the frame, its calls located at frames with `A`; `A` holds of `fp` and those words; and
 its bounded frame cells are bounded. -/
-def Post (cert : String → Cert) (A : String → K → List E → List E → Prop) (j : ℕ) (fp : K) : Prop :=
-  BodyHoldsAt P L cert A (G.sig j).name fp (frameWords L fp 2 (G.sig j).nargs)
+def Post (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (j : ℕ) (fp : K) : Prop :=
+  BodyHoldsAt P L cert A (G.sig j).id fp (frameWords L fp 2 (G.sig j).nargs)
       (frameWords L fp (2 + (G.sig j).nargs) (G.sig j).nret) ∧
-    A (G.sig j).name fp (frameWords L fp 2 (G.sig j).nargs)
+    A (G.sig j).id fp (frameWords L fp 2 (G.sig j).nargs)
       (frameWords L fp (2 + (G.sig j).nargs) (G.sig j).nret) ∧ BndHolds L fp (G.sig j).post
 
 variable {P G L}
 
 /-- A body holding at a frame with `A` is a located call. -/
-theorem BodyHoldsAt.rl {cert : String → Cert} {A : String → K → List E → List E → Prop} {f : String} {fp : K}
+theorem BodyHoldsAt.rl {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop} {f : FnId} {fp : K}
     {args rets : List E} (h : BodyHoldsAt P L cert A f fp args rets) (hA : A f fp args rets) :
     RL P L cert A f args rets := by
   obtain ⟨fn, hf, hp, hb⟩ := h
   exact (Core.relL_iff P f args rets).mpr ⟨fn, fp, hf, hA, hp, hb⟩
 
 /-- A postcondition gives the located call on the frame's words. -/
-theorem Post.rl {cert : String → Cert} {A : String → K → List E → List E → Prop} {j : ℕ} {fp : K}
+theorem Post.rl {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop} {j : ℕ} {fp : K}
     (h : Post P G L cert A j fp) :
-    RL P L cert A (G.sig j).name (frameWords L fp 2 (G.sig j).nargs)
+    RL P L cert A (G.sig j).id (frameWords L fp 2 (G.sig j).nargs)
       (frameWords L fp (2 + (G.sig j).nargs) (G.sig j).nret) :=
   h.1.rl h.2.1
 
 /-- A postcondition's bounds. -/
-theorem Post.bnd {cert : String → Cert} {A : String → K → List E → List E → Prop} {j : ℕ} {fp : K}
+theorem Post.bnd {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop} {j : ℕ} {fp : K}
     (h : Post P G L cert A j fp) : BndHolds L fp (G.sig j).post :=
   h.2.2
 
@@ -807,7 +722,7 @@ section Segs
 variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {f : CompiledFunction} {X : Fx}
 
 /-- What a walk assumes of its context: the executor's facts hold of the frame, the code is the
-program's, the segments are good (an executor's, `exec_good`, `execWin_good`), and the index and
+program's, the segments are good (an executor's, `exec_good`), and the index and
 links are theirs. -/
 structure WalkHyp (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx) : Prop where
   ctx : Exec.Ctx X.F κ fp
@@ -881,37 +796,6 @@ theorem segAt_ok (H : WalkHyp L fp f X) {t : ℕ} {B : Book} {bnd : List (ℕ ×
         exact ⟨hs, hst, rfl, rfl, hr.1⟩⟩
   · simp at h
 
-theorem PosOk.segRun {K : ℕ} {st : CS} {k : ℕ} (h : PosOk L fp f X K st k) {t : ℕ}
-    (ht : st.fresh = some t) : SegRun L fp f X K t k := by
-  obtain ⟨hi, hs, hits, hψ, hsafe⟩ := h.fresh t ht
-  refine ⟨hsafe, fun s hs' _ ↦ ?_, fun _ hn ↦ by rw [hi] at hn; cases hn⟩
-  obtain rfl := Option.some.inj (hi.symm.trans hs')
-  obtain ⟨k₀, hk₀, hk, hr⟩ := h.run
-  exact ⟨h.seg, hψ ▸ h.psi, k₀, hk₀, hk, hits ▸ hr⟩
-
-/-- Where a block ends, the run is at the start of that segment. -/
-theorem endOf_ok (H : WalkHyp L fp f X) {K : ℕ} {st se : CS} {k J : ℕ} (h : PosOk L fp f X K st k)
-    (he : endOf st = some (J, se)) :
-    ∃ k' ≤ k, PosOk L fp f X K se k' ∧ SegRun L fp f X K J k' := by
-  unfold endOf at he
-  split at he
-  · rename_i t ht
-    simp only [Option.some.injEq, Prod.mk.injEq] at he
-    obtain ⟨rfl, rfl⟩ := he
-    exact ⟨k, le_rfl, h, h.segRun ht⟩
-  · split at he
-    · rename_i se' hse
-      split at he
-      · rename_i t hkind
-        simp only [Bool.cond_eq_ite, beq_iff_eq] at he
-        split_ifs at he with hsucc
-        simp only [Option.some.injEq, Prod.mk.injEq] at he
-        obtain ⟨rfl, rfl⟩ := he
-        obtain ⟨k', hk', hp, hs, -, -, k₀, hk₀, hr⟩ := endAt_ok h hse
-        exact ⟨k', hk', hp, segRun_of_next H hp.seg (hp.exits _ (Or.inl rfl)) hkind hsucc hk₀ hr⟩
-      · simp at he
-    · simp at he
-
 end Segs
 
 /-! ## Inverting the walk -/
@@ -919,17 +803,6 @@ end Segs
 section Inv
 
 variable {X : Fx}
-
-theorem chkL_nil (st : CS) (P : List Core.Atom) : chkL X [] st P = blockEnd X st P := by
-  simp only [chkL]
-
-theorem chkL_atom (a : Core.Atom) (ss : List Core.Stmt) (st : CS) (P : List Core.Atom) :
-    chkL X (.atom a :: ss) st P =
-      match fwd (fun B ↦ atomOk X.F B st.psi X.loc a) st with
-      | (st', true) => chkL X ss st' P
-      | (st', false) => chkL X ss st' (a :: P) := by
-  simp only [chkL, LAtom.seq_eq, atomOkL_locate]
-  split <;> (rename_i heq; simp only [CS.seq_eq, heq])
 
 theorem chkL_ite {c : Core.V} {z n ss : List Core.Stmt} {st : CS} {P : List Core.Atom}
     (h : chkL X (.ite c z n :: ss) st P ≠ .fail) :
@@ -963,130 +836,7 @@ theorem chkL_ite {c : Core.V} {z n ss : List Core.Stmt} {st : CS} {P : List Core
     · simp
   · simp
 
-theorem chkL_match {v : Core.V} {arms : List (List Core.Stmt)} {ss : List Core.Stmt} {st : CS}
-    {P : List Core.Atom} (h : chkL X (.match_ v arms :: ss) st P ≠ .fail) :
-    ∃ se t ft t0 ts a0 as base s0, endAt st = some se ∧
-      se.seg.exit.kind = .jump (.cell t) ft ∧ se.seg.exit.succ = t0 :: ts ∧ arms = a0 :: as ∧
-      X.F.self ft = true ∧ ts.length = as.length ∧
-      boundOk X.F se.psi X.mem se.book se.bnd (cellOf X.loc v) (as.length + 1) = true ∧
-      tableBase se.book t (cellOf X.loc v) = some base ∧
-      armsOk X.G X.entry base 0 (t0 :: ts) = true ∧ segAt X t0 se.book se.bnd = some s0 ∧
-      ((∃ J sj, chkL X a0 s0 [] = .join J ∧ chkArms X (.join J) as ts se.book se.bnd = true ∧
-          segAt X J se.book se.bnd = some sj ∧ chkL X (.match_ v arms :: ss) st P = chkL X ss sj P) ∨
-        (∃ x succ, chkL X a0 s0 [] = .chain x succ ∧
-          chkArms X (.chain x succ) as ts se.book se.bnd = true ∧
-          chkL X (.match_ v arms :: ss) st P =
-            chainTo x succ ss P (chainL X x succ se.book se.psi se.bnd ss P))) := by
-  revert h
-  simp only [chkL]
-  split
-  · rename_i se hse
-    split
-    · rename_i t ft t0 ts a0 as hk hs
-      simp only [Bool.cond_eq_ite, Bool.and_eq_true, beq_iff_eq]
-      split_ifs with hc
-      · split
-        · rename_i base hb
-          split_ifs with ha
-          · split
-            · rename_i s0 hs0
-              split
-              · rename_i J hJ
-                split_ifs with harms
-                · split
-                  · rename_i sj hsj
-                    intro _
-                    exact ⟨se, t, ft, t0, ts, a0, as, base, s0, hse, hk, hs, rfl, hc.1.1,
-                      hc.1.2, hc.2, hb, ha, hs0, Or.inl ⟨J, sj, hJ, harms, hsj, rfl⟩⟩
-                  · simp
-                · simp
-              · rename_i x succ hJ
-                split_ifs with harms
-                · intro _
-                  exact ⟨se, t, ft, t0, ts, a0, as, base, s0, hse, hk, hs, rfl, hc.1.1,
-                    hc.1.2, hc.2, hb, ha, hs0, Or.inr ⟨x, succ, hJ, harms, rfl⟩⟩
-                · simp
-              · simp
-            · simp
-          · simp
-        · simp
-      · simp
-    · simp
-  · simp
-
-/-- A chained `match` from its arms: its selector cell, each arm from its offset, all ending
-alike, and the walk after it. -/
-theorem chainL_match {x : ℕ} {succ : List ℕ} {B : Book} {ψ : Trie Sym} {bnd : List (ℕ × ℕ)}
-    {v : Core.V} {arms : List (List Core.Stmt)} {ss : List Core.Stmt} {P : List Core.Atom}
-    (h : chainL X x succ B ψ bnd (.match_ v arms :: ss) P ≠ .fail) :
-    ∃ t0 ts a0 as s0, succ = t0 :: ts ∧ arms = a0 :: as ∧ cellOf X.loc v = x ∧
-      ts.length = as.length ∧ segAt X t0 B bnd = some s0 ∧
-      ((∃ J sj, chkL X a0 s0 [] = .join J ∧ chkArms X (.join J) as ts B bnd = true ∧
-          segAt X J B bnd = some sj ∧ chainL X x succ B ψ bnd (.match_ v arms :: ss) P = chkL X ss sj P) ∨
-        (∃ x' succ', chkL X a0 s0 [] = .chain x' succ' ∧
-          chkArms X (.chain x' succ') as ts B bnd = true ∧
-          chainL X x succ B ψ bnd (.match_ v arms :: ss) P =
-            chainTo x' succ' ss P (chainL X x' succ' B ψ bnd ss P))) := by
-  generalize hr : chainL X x succ B ψ bnd (.match_ v arms :: ss) P = r at h ⊢
-  unfold chainL at hr
-  split at hr
-  · rename_i t0 ts a0 as
-    simp only [Bool.cond_eq_ite, Bool.and_eq_true, beq_iff_eq] at hr
-    split_ifs at hr with hc
-    · split at hr
-      · rename_i s0 hs0
-        split at hr
-        · rename_i J hJ
-          split_ifs at hr with harms
-          · split at hr
-            · rename_i sj hsj
-              exact ⟨t0, ts, a0, as, s0, rfl, rfl, hc.1, hc.2, hs0,
-                Or.inl ⟨J, sj, hJ, harms, hsj, hr.symm⟩⟩
-            · exact absurd hr.symm h
-          · exact absurd hr.symm h
-        · rename_i x' succ' hJ
-          split_ifs at hr with harms
-          · exact ⟨t0, ts, a0, as, s0, rfl, rfl, hc.1, hc.2, hs0,
-              Or.inr ⟨x', succ', hJ, harms, hr.symm⟩⟩
-          · exact absurd hr.symm h
-        · exact absurd hr.symm h
-      · exact absurd hr.symm h
-    · exact absurd hr.symm h
-  · exact absurd hr.symm h
-
-theorem chkL_call {f : String} {args rets : List Core.V} {ss : List Core.Stmt} {st : CS}
-    {P : List Core.Atom} (h : chkL X (.call f args rets :: ss) st P ≠ .fail) :
-    ∃ se e q r j st', endAt st = some se ∧ se.seg.exit.kind = .call (.gp e) q r ∧
-      calleeAt X e = some j ∧
-      callOk X se.book se.psi se.bnd (fun _ _ ↦ false) none (X.G.sig j) f q (cellsOf X.loc args)
-        rets.length = true ∧
-      X.entry ≤ r ∧ se.seg.exit.succ = [r - X.entry] ∧
-      afterCall X (r - X.entry) q (2 + args.length) (cellsOf X.loc rets) se.book se.bnd = some st' ∧
-      chkL X (.call f args rets :: ss) st P = chkL X ss ⟨st'.seg, st'.its, st'.book, st'.psi,
-        postBnd (cellsOf X.loc args ++ cellsOf X.loc rets) (X.G.sig j).post ++ st'.bnd,
-        st'.fresh⟩ P := by
-  revert h
-  simp only [chkL]
-  split
-  · rename_i se hse
-    split
-    · rename_i e q r hk
-      split
-      · rename_i j hj
-        simp only [Bool.cond_eq_ite, Bool.and_eq_true, beq_iff_eq, Nat.ble_eq]
-        split_ifs with hc
-        · split
-          · rename_i st' hst
-            intro _
-            exact ⟨se, e, q, r, j, st', hse, hk, hj, hc.1.1, hc.1.2, hc.2, hst,
-              by simp only [CS.seq_eq]⟩
-          · simp
-        · simp
-      · simp
-    · simp
-  · simp
-
-theorem chkL_dispatch {v : Core.V} {fs : List String} {args rets : List Core.V}
+theorem chkL_dispatch {v : Core.V} {fs : List FnId} {args rets : List Core.V}
     {ss : List Core.Stmt} {st : CS} {P : List Core.Atom}
     (h : chkL X (.dispatch v fs args rets :: ss) st P ≠ .fail) :
     ∃ se t q r base st', endAt st = some se ∧ se.seg.exit.kind = .call (.cell t) q r ∧
@@ -1118,54 +868,6 @@ theorem chkL_dispatch {v : Core.V} {fs : List String} {args rets : List Core.V}
     · simp
   · simp
 
-theorem chkL_callIf {c : Core.V} {f : String} {args : List Core.V} {ss : List Core.Stmt}
-    {st : CS} {P : List Core.Atom} (h : chkL X (.callIf c f args :: ss) st P ≠ .fail) :
-    ∃ st' x, branchAt st = some (st', cellOf X.loc c, x) ∧
-      ((∃ e q r j se sr, x.kind = .call (.gp e) q r ∧ calleeAt X e = some j ∧
-        callOk X st'.book st'.psi st'.bnd (neAt st'.book (cellOf X.loc c)) none (X.G.sig j) f q
-          (cellsOf X.loc args) 0 = true ∧
-        (X.G.sig j).post = [] ∧ X.entry ≤ r ∧ x.succ = [r - X.entry] ∧
-        endOf st' = some (r - X.entry, se) ∧ segAt X (r - X.entry) st'.book st'.bnd = some sr ∧
-        chkL X (.callIf c f args :: ss) st P = chkL X ss sr P) ∨
-      (∃ e S j, x.kind = .jump (.gp e) (.fpg S) ∧ calleeAt X e = some j ∧ ss = [.ret []] ∧
-        tailOk X st' x (cellOf X.loc c) S (X.G.sig j) f (cellsOf X.loc args) P = true ∧
-        chkL X (.callIf c f args :: ss) st P = .done)) := by
-  revert h
-  simp only [chkL]
-  split
-  · rename_i st' oc x hb
-    simp only [Bool.cond_eq_ite, beq_iff_eq]
-    split_ifs with hc
-    · subst hc
-      split
-      · rename_i e q r hk
-        split
-        · rename_i j hj
-          simp only [Bool.and_eq_true, beq_iff_eq, Nat.ble_eq, List.isEmpty_iff]
-          split_ifs with hc'
-          · split
-            · rename_i t se sr he hsr
-              split_ifs with ht
-              · subst ht
-                intro _
-                exact ⟨st', x, hb, Or.inl ⟨e, q, r, j, se, sr, hk, hj, hc'.1.1.1, hc'.1.1.2,
-                  hc'.1.2, hc'.2, he, hsr, rfl⟩⟩
-              · simp
-            · simp
-          · simp
-        · simp
-      · rename_i e S hk
-        split
-        · rename_i j hj
-          split_ifs with ht
-          · intro _
-            exact ⟨st', x, hb, Or.inr ⟨e, S, j, hk, hj, rfl, ht, rfl⟩⟩
-          · simp
-        · simp
-      · simp
-    · simp
-  · simp
-
 theorem chkL_ret {vs : List Core.V} {ss : List Core.Stmt} {st : CS} {P : List Core.Atom}
     (h : chkL X (.ret vs :: ss) st P ≠ .fail) :
     retOk X vs st P = true ∧ chkL X (.ret vs :: ss) st P = .done := by
@@ -1173,49 +875,6 @@ theorem chkL_ret {vs : List Core.V} {ss : List Core.Stmt} {st : CS} {P : List Co
   simp only [chkL, Bool.cond_eq_ite]
   split_ifs with h
   · exact fun _ ↦ ⟨h, rfl⟩
-  · simp
-
-theorem blockEnd_join {st : CS} {P : List Core.Atom} (h : blockEnd X st P ≠ .fail) :
-    (∃ J se, endOf st = some (J, se) ∧ pendOk X se P = true ∧ handOk X J se = true ∧
-      blockEnd X st P = .join J) ∨ (endOf st = none ∧ blockEnd X st P = chainEnd X st P) := by
-  revert h
-  unfold blockEnd
-  split
-  · rename_i J se he
-    simp only [Bool.cond_eq_ite, Bool.and_eq_true]
-    split_ifs with hp
-    · exact fun _ ↦ Or.inl ⟨J, se, he, hp.1, hp.2, rfl⟩
-    · simp
-  · rename_i he
-    exact fun _ ↦ Or.inr ⟨he, rfl⟩
-
-theorem chainEnd_dec {st : CS} {P : List Core.Atom} (h : chainEnd X st P ≠ .fail) :
-    ∃ se t ft t0 ts x base, endAt st = some se ∧ se.seg.exit.kind = .jump (.cell t) ft ∧
-      se.seg.exit.succ = t0 :: ts ∧ tableSrc se.book t = some (x, base) ∧ X.F.self ft = true ∧
-      armsOk X.G X.entry base 0 (t0 :: ts) = true ∧
-      boundOk X.F se.psi X.mem se.book se.bnd x (ts.length + 1) = true ∧ pendOk X se P = true ∧
-      handOk X t0 se = true ∧ (t0 = X.wJ → X.wenv.sub Sym.beq se.seg.exit.env = true) ∧
-      chainEnd X st P = .chain x (t0 :: ts) := by
-  revert h
-  unfold chainEnd
-  split
-  · rename_i se hse
-    split
-    · rename_i t ft t0 ts hk hs
-      split
-      · rename_i x base hsrc
-        cases hc : chainOk X se ft t0 ts x base P
-        · simp
-        · intro _
-          simp only [chainOk, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true',
-            beq_eq_false_iff_ne] at hc
-          obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := hc
-          refine ⟨se, t, ft, t0, ts, x, base, hse, hk, hs, hsrc, h1, h2, h3, h4, h5, fun hw ↦ ?_, rfl⟩
-          rcases h6 with h6 | h6
-          · exact absurd hw h6
-          · exact h6
-      · simp
-    · simp
   · simp
 
 end Inv
@@ -1423,9 +1082,13 @@ theorem selBound_sound (hB : BookHolds L fp B) :
 
 /-- Memory read through frame cells is bounded: for each `(o, c, n)`, a word read at `fp[o]·g^c`
 is `g^e` with `e < n` (`Cut.knownIf`; what `MemPre` and `MemKnown` give, `memIf_of_pre`,
-`memIf_of_known`). -/
+`memIf_of_known`), or, at `c = memTwice c1 c2` (`c ≥ 2^32`), a word read at `q·g^c2` for a word
+`q` read at `fp[o]·g^c1`. -/
 def MemIf (L : MemoryImage κ) (fp : K) (mem : List (ℕ × ℕ × ℕ)) : Prop :=
-  ∀ m ∈ mem, ∀ v, Core.LoadHolds L.read (wd L fp m.1) m.2.1 v → ∃ e < m.2.2, v = ofK (addressOfIndex e)
+  ∀ m ∈ mem, ∀ q v,
+    (if m.2.1 < 2 ^ 32 then q = wd L fp m.1 else Core.LoadHolds L.read (wd L fp m.1) (m.2.1 % 2 ^ 32) q) →
+    Core.LoadHolds L.read q (if m.2.1 < 2 ^ 32 then m.2.1 else m.2.1 / 2 ^ 32 - 1) v →
+      ∃ e < m.2.2, v = ofK (addressOfIndex e)
 
 theorem MemIf.append {l₁ l₂ : List (ℕ × ℕ × ℕ)} (h₁ : MemIf L fp l₁) (h₂ : MemIf L fp l₂) :
     MemIf L fp (l₁ ++ l₂) := by
@@ -1434,8 +1097,42 @@ theorem MemIf.append {l₁ l₂ : List (ℕ × ℕ × ℕ)} (h₁ : MemIf L fp l
   · exact h₁ m hm
   · exact h₂ m hm
 
-theorem memIf_of_pre {mem : List (ℕ × ℕ × ℕ)} (h : MemPre L fp mem) : MemIf L fp mem := by
-  intro m hm v hv
+/-- A bound read once (`memSmall`): a word read at `fp[o]·g^c` is `g^e`, `e < n`. -/
+theorem MemIf.once {mem : List (ℕ × ℕ × ℕ)} (h : MemIf L fp mem) {m : ℕ × ℕ × ℕ} (hm : m ∈ mem)
+    (hs : m.2.1 < 2 ^ 32) {v : E} (hv : Core.LoadHolds L.read (wd L fp m.1) m.2.1 v) :
+    ∃ e < m.2.2, v = ofK (addressOfIndex e) :=
+  h m hm _ v (by rw [ite_eq_left hs]) (by rw [ite_eq_left hs]; exact hv)
+
+/-- The bounds read once (`memSmall`) of a list hold as `MemIf`, given each one's. -/
+theorem MemIf.of_small {mem : List (ℕ × ℕ × ℕ)} (h : ∀ m ∈ mem, m.2.1 < 2 ^ 32 → ∀ v,
+    Core.LoadHolds L.read (wd L fp m.1) m.2.1 v → ∃ e < m.2.2, v = ofK (addressOfIndex e)) :
+    MemIf L fp (mem.filter memSmall) := by
+  intro m hm q v hq hv
+  obtain ⟨hm, hs⟩ := List.mem_filter.mp hm
+  have hs : m.2.1 < 2 ^ 32 := by simpa [memSmall] using hs
+  rw [ite_eq_left hs] at hq hv
+  subst hq
+  exact h m hm hs v hv
+
+/-- A bound read twice (`memTwice c1 c2`): a word read at `q·g^c2`, `q` read at `fp[o]·g^c1`, is
+`g^e`, `e < n`. -/
+theorem MemIf.twice {mem : List (ℕ × ℕ × ℕ)} (h : MemIf L fp mem) {o c1 c2 n : ℕ}
+    (hm : (o, memTwice c1 c2, n) ∈ mem) (hc : c1 < 2 ^ 32) {q v : E}
+    (hq : Core.LoadHolds L.read (wd L fp o) c1 q) (hv : Core.LoadHolds L.read q c2 v) :
+    ∃ e < n, v = ofK (addressOfIndex e) := by
+  have hb : ¬ memTwice c1 c2 < 2 ^ 32 := by unfold memTwice; omega
+  have e1 : memTwice c1 c2 % 2 ^ 32 = c1 := by
+    unfold memTwice; rw [Nat.mul_add_mod, Nat.mod_eq_of_lt hc]
+  have e2 : memTwice c1 c2 / 2 ^ 32 - 1 = c2 := by
+    unfold memTwice
+    rw [Nat.add_comm, Nat.add_mul_div_left _ _ (by positivity), Nat.div_eq_of_lt hc]
+    omega
+  exact h _ hm q v (by rw [ite_eq_right hb, e1]; exact hq)
+    (by rw [ite_eq_right hb, e2]; exact hv)
+
+/-- The memory bounds of the semantic precondition read once (`memSmall`) hold as `MemIf`. -/
+theorem memIf_of_pre {mem : List (ℕ × ℕ × ℕ)} (h : MemPre L fp mem) : MemIf L fp (mem.filter memSmall) := by
+  refine MemIf.of_small fun m hm _ v hv ↦ ?_
   obtain ⟨p, hp, -, e, he, hr⟩ := h m hm
   rw [wd_of hp] at hv
   exact ⟨e, he, Option.some.inj (hv.2.symm.trans hr)⟩
@@ -1454,15 +1151,35 @@ theorem boundBase_sound {mem : List (ℕ × ℕ × ℕ)} (hm : MemIf L fp mem) (
       obtain ⟨e, e', he, hx, -⟩ := hh
       exact ⟨e, by omega, hx⟩
     · rename_i pc o1 o2 o3
-      simp only [Bool.and_eq_true, beq_iff_eq] at hp
-      obtain ⟨rfl, hp⟩ := hp
-      obtain ⟨m, hmm, hq⟩ := List.any_eq_true.mp hp
-      simp only [Bool.and_eq_true, beq_iff_eq, Nat.ble_eq] at hq
-      obtain ⟨⟨rfl, ho2⟩, hle⟩ := hq
-      obtain ⟨p, v3, h1, hK, h3, h2⟩ := hh
-      simp only [derefSource] at h2
-      obtain ⟨e, he, hv⟩ := hm m hmm v3 ⟨by rw [wd_of h1]; exact hK, by rw [wd_of h1, ho2]; exact h2⟩
-      exact ⟨e, by omega, by rw [h3, hv]⟩
+      simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hp
+      obtain ⟨rfl, hp | hp⟩ := hp
+      · obtain ⟨m, hmm, hq⟩ := List.any_eq_true.mp hp
+        simp only [Bool.and_eq_true, beq_iff_eq, Nat.ble_eq, Nat.blt_eq] at hq
+        obtain ⟨⟨⟨rfl, ho2⟩, hs⟩, hle⟩ := hq
+        obtain ⟨p, v3, h1, hK, h3, h2⟩ := hh
+        simp only [derefSource] at h2
+        obtain ⟨e, he, hv⟩ := hm.once hmm (by omega)
+          ⟨by rw [wd_of h1]; exact hK, by rw [wd_of h1, ho2]; exact h2⟩
+        exact ⟨e, by omega, by rw [h3, hv]⟩
+      · obtain ⟨b, hb', hp⟩ := List.any_eq_true.mp hp
+        have hh' := hB o1 b hb'
+        split at hp
+        · rename_i pc' p0 c1 o1'
+          simp only [Bool.and_eq_true, beq_iff_eq, Nat.blt_eq] at hp
+          obtain ⟨⟨rfl, hc1⟩, hp2⟩ := hp
+          obtain ⟨m, hmm, hq⟩ := List.any_eq_true.mp hp2
+          simp only [Bool.and_eq_true, beq_iff_eq, Nat.ble_eq] at hq
+          obtain ⟨⟨h01, h02⟩, hle⟩ := hq
+          obtain ⟨p, v3, h1, hK, h3, h2⟩ := hh
+          obtain ⟨p', v1, h1', hK', h3', h2'⟩ := hh'
+          simp only [derefSource] at h2 h2'
+          obtain rfl := Option.some.inj (h1.symm.trans h3')
+          have hmm' : (p0, memTwice c1 o2, m.2.2) ∈ mem := by
+            rw [← h01, ← h02]; exact hmm
+          obtain ⟨e, he, hv⟩ := hm.twice hmm' hc1 ⟨by rw [wd_of h1']; exact hK', by rw [wd_of h1']; exact h2'⟩
+            ⟨hK, h2⟩
+          exact ⟨e, by omega, by rw [h3, hv]⟩
+        · simp at hp
     · simp at hp
   · obtain ⟨p, hp, hq⟩ := List.any_eq_true.mp h
     simp only [Bool.and_eq_true, beq_iff_eq, Nat.ble_eq] at hq
@@ -1493,13 +1210,126 @@ theorem boundScaled_sound {F : Exec.Facts} (hF : F.pows.Ok) {ψ : Trie Sym} (hψ
     exact ⟨e + k, by omega, ofK_gpow_mul _ _⟩
   · exact absurd h Bool.false_ne_true
 
+/-! ### Words read from a table of constants -/
+
+theorem getF_node_left {α : Type} (v : Option α) (l r : Trie α) (o : ℕ) :
+    getF (.node v l r) (2 * o + 1) = getF l o := by
+  rw [getF_eq, getF_eq, Trie.get_node, ite_eq_right (by omega : 2 * o + 1 ≠ 0),
+    ite_eq_left (by omega : (2 * o + 1) % 2 = 1), show (2 * o + 1) / 2 = o by omega]
+
+theorem getF_node_right {α : Type} (v : Option α) (l r : Trie α) (o : ℕ) :
+    getF (.node v l r) (2 * o + 2) = getF r o := by
+  rw [getF_eq, getF_eq, Trie.get_node, ite_eq_right (by omega : 2 * o + 2 ≠ 0),
+    ite_eq_right (by omega : (2 * o + 2) % 2 ≠ 1), show (2 * o + 2) / 2 - 1 = o by omega]
+
+theorem bookAny_sound {p : Exec.Atom → Bool} :
+    ∀ {B : Book}, bookAny p B = true → ∃ o, ∃ a ∈ look B o, p a = true
+  | .nil, h => absurd h Bool.false_ne_true
+  | .node v l r, h => by
+    have h' : (∃ l0, v = some l0 ∧ l0.any p = true) ∨ bookAny p l = true ∨ bookAny p r = true := by
+      cases v with
+      | none =>
+        have h'' : (false || bookAny p l || bookAny p r) = true := h
+        simp only [Bool.or_eq_true, Bool.false_eq_true, false_or] at h''
+        exact Or.inr h''
+      | some l0 =>
+        have h'' : (l0.any p || bookAny p l || bookAny p r) = true := h
+        simp only [Bool.or_eq_true] at h''
+        rcases h'' with (h'' | h'') | h''
+        exacts [Or.inl ⟨l0, rfl, h''⟩, Or.inr (Or.inl h''), Or.inr (Or.inr h'')]
+    rcases h' with ⟨l0, rfl, hv⟩ | hl | hr
+    · obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp hv
+      exact ⟨0, a, ha, hp⟩
+    · obtain ⟨o, a, ha, hp⟩ := bookAny_sound hl
+      refine ⟨2 * o + 1, a, ?_, hp⟩
+      simpa only [look, getF_node_left] using ha
+    · obtain ⟨o, a, ha, hp⟩ := bookAny_sound hr
+      refine ⟨2 * o + 2, a, ?_, hp⟩
+      simpa only [look, getF_node_right] using ha
+
+theorem slotOk_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L fp B) {ψ : Trie Sym}
+    (hψ : EnvHolds L fp ψ) {w n i : ℕ} (h : slotOk F ψ B w n i = true) :
+    ∃ pw, L.read (fp * addressOfIndex w) = some pw ∧ IsInK pw ∧
+      ∃ e < n, L.read (pw.limb 0 * addressOfIndex i) = some (ofK (addressOfIndex e)) := by
+  obtain ⟨o, a, ha, hp⟩ := bookAny_sound h
+  have hh := hB o a ha
+  split at hp
+  · rename_i pc o1 o2 o3
+    simp only [Bool.and_eq_true, beq_iff_eq] at hp
+    obtain ⟨⟨rfl, rfl⟩, hp⟩ := hp
+    revert hp
+    cases hg : gpAt F B ψ o3 with
+    | none => exact fun hp ↦ absurd hp Bool.false_ne_true
+    | some e =>
+      intro hp
+      obtain ⟨p, v3, h1, hK, h3, h2⟩ := hh
+      simp only [derefSource] at h2
+      refine ⟨p, h1, hK, e, Nat.blt_eq.mp hp, ?_⟩
+      rw [h2, Option.some.inj (h3.symm.trans (gpAt_sound hF hB hψ hg))]
+  · simp at hp
+
+theorem tabAt_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L fp B) {ψ : Trie Sym}
+    (hψ : EnvHolds L fp ψ) {w x o n : ℕ} (h : tabAt F ψ B w x o n = true) :
+    ∃ d pw, L.read (fp * addressOfIndex x) = some (ofK (addressOfIndex d)) ∧
+      L.read (fp * addressOfIndex w) = some pw ∧ IsInK pw ∧
+      ∃ e < n, L.read (pw.limb 0 * addressOfIndex (d + o)) = some (ofK (addressOfIndex e)) := by
+  obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp h
+  have hh := hB x a ha
+  split at hp
+  · rename_i x' y k
+    simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range] at hp
+    obtain ⟨rfl, hall⟩ := hp
+    obtain ⟨d, d', hk, hx, -⟩ := hh
+    obtain ⟨pw, hw, hK, e, he, hr⟩ := slotOk_sound hF hB hψ (hall d (by omega))
+    exact ⟨d, pw, hx, hw, hK, e, he, hr⟩
+  · simp at hp
+
+/-- **A word read from a table of constants** is one of them. -/
+theorem tabRead_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L fp B) {ψ : Trie Sym}
+    (hψ : EnvHolds L fp ψ) {c n : ℕ} (h : tabRead F ψ B c n = true) :
+    ∃ e < n, L.read (fp * addressOfIndex c) = some (ofK (addressOfIndex e)) := by
+  obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp h
+  have hh := hB c a ha
+  split at hp
+  · rename_i pc p o c'
+    simp only [Bool.and_eq_true, beq_iff_eq] at hp
+    obtain ⟨rfl, hl⟩ := hp
+    obtain ⟨q, vc, hq, -, hc, hr⟩ := hh
+    simp only [derefSource] at hr
+    obtain ⟨b, hb, hm⟩ := List.any_eq_true.mp hl
+    have hh' := hB p b hb
+    split at hm
+    · rename_i pc' w x p'
+      simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hm
+      obtain ⟨rfl, hor⟩ := hm
+      obtain ⟨vw, vx, hw, hx, hpm⟩ := hh'
+      have hqe : q = vw * vx := Option.some.inj (hq.symm.trans hpm)
+      have key : ∀ {t y : ℕ} {vt vy : E}, L.read (fp * addressOfIndex t) = some vt →
+          L.read (fp * addressOfIndex y) = some vy → q = vt * vy → tabAt F ψ B t y o n = true →
+          ∃ e < n, vc = ofK (addressOfIndex e) := by
+        intro t y vt vy ht hy hq' hta
+        obtain ⟨d, pw, hyd, hpw, hK, e, he, hre⟩ := tabAt_sound hF hB hψ hta
+        obtain rfl := Option.some.inj (ht.symm.trans hpw)
+        obtain rfl := Option.some.inj (hy.symm.trans hyd)
+        obtain ⟨a0, rfl⟩ := (isInK_iff _).mp hK
+        refine ⟨e, he, Option.some.inj (hr.symm.trans ?_)⟩
+        rw [hq', ← ofK_mul, limb_ofK0, mul_assoc, ← hre, limb_ofK0, addressOfIndex, addressOfIndex,
+          addressOfIndex, pow_add]
+      rcases hor with ht | ht
+      · obtain ⟨e, he, rfl⟩ := key hw hx hqe ht
+        exact ⟨e, he, hc⟩
+      · obtain ⟨e, he, rfl⟩ := key hx hw (hqe.trans (mul_comm _ _)) ht
+        exact ⟨e, he, hc⟩
+    · simp at hm
+  · simp at hp
+
 theorem boundOk0_sound {F : Exec.Facts} (hF : F.pows.Ok) {ψ : Trie Sym} (hψ : EnvHolds L fp ψ)
     {mem : List (ℕ × ℕ × ℕ)} (hm : MemIf L fp mem) (hB : BookHolds L fp B)
     {bnd : List (ℕ × ℕ)} (hb : BndHolds L fp bnd) {c n : ℕ}
     (h : boundOk0 F ψ mem B bnd c n = true) :
     ∃ e < n, L.read (fp * addressOfIndex c) = some (ofK (addressOfIndex e)) := by
   simp only [boundOk0, Bool.or_eq_true] at h
-  rcases h with (h | h) | h
+  rcases h with ((h | h) | h) | h
   · exact boundBase_sound hm hB hb h
   · revert h
     cases hk : gpAt F B ψ c with
@@ -1520,6 +1350,7 @@ theorem boundOk0_sound {F : Exec.Facts} (hF : F.pows.Ok) {ψ : Trie Sym} (hψ : 
       · obtain ⟨e, he, hr⟩ := boundScaled_sound hF hψ hm hB hb hp hy hx
         exact ⟨e, he, by rw [hc, mul_comm, hr]⟩
     · simp at hp
+  · exact tabRead_sound hF hB hψ h
 
 theorem boundOk_sound {F : Exec.Facts} (hF : F.pows.Ok) {ψ : Trie Sym} (hψ : EnvHolds L fp ψ)
     {mem : List (ℕ × ℕ × ℕ)} (hm : MemIf L fp mem) (hB : BookHolds L fp B)
@@ -1547,10 +1378,11 @@ theorem boundOk_sound {F : Exec.Facts} (hF : F.pows.Ok) {ψ : Trie Sym} (hψ : E
 def MemKnown (L : MemoryImage κ) (fp : K) (known : List (ℕ × ℕ × ℕ)) : Prop :=
   ∀ k ∈ known, ∃ e < k.2.2, Core.LoadHolds L.read (wd L fp k.1) k.2.1 (ofK (addressOfIndex e))
 
-theorem memIf_of_known {known : List (ℕ × ℕ × ℕ)} (h : MemKnown L fp known) : MemIf L fp known := by
-  intro m hm v hv
-  obtain ⟨e, he, hl⟩ := h m hm
-  exact ⟨e, he, Option.some.inj (hv.2.symm.trans hl.2)⟩
+theorem memIf_of_known {known : List (ℕ × ℕ × ℕ)} (h : MemKnown L fp known) :
+    MemIf L fp (known.filter memSmall) :=
+  MemIf.of_small fun m hm _ v hv ↦ by
+    obtain ⟨e, he, hl⟩ := h m hm
+    exact ⟨e, he, Option.some.inj (hv.2.symm.trans hl.2)⟩
 
 theorem memOk_sound (hB : BookHolds L fp B) {known : List (ℕ × ℕ × ℕ)} (hk : MemKnown L fp known)
     {args : List ℕ} {mem : List (ℕ × ℕ × ℕ)} (h : memOk known args mem = true) {q : ℕ}
@@ -1662,38 +1494,14 @@ theorem preOk_sound {F : Exec.Facts} (hF : F.pows.Ok) {ψ : Trie Sym} (hψ : Env
   refine ⟨e, he, ?_⟩
   rwa [show 2 + (p.1 - 2) = p.1 by omega] at h3
 
-theorem postBnd_sound {ca cr : List ℕ} {post : List (ℕ × ℕ)} {pv : E}
-    (hs : ∀ i (hi : i < ca.length), ∃ v, L.read (fp * addressOfIndex ca[i]) = some v ∧
-      L.read (pv.limb 0 * addressOfIndex (2 + i)) = some v)
-    (hl : ∀ i (hi : i < cr.length), ∃ v, L.read (fp * addressOfIndex cr[i]) = some v ∧
-      L.read (pv.limb 0 * addressOfIndex (2 + ca.length + i)) = some v)
-    (hpost : ∀ p ∈ post, 2 ≤ p.1 ∧ p.1 < 2 + ca.length + cr.length)
-    (hb : BndHolds L (pv.limb 0) post) : BndHolds L fp (postBnd (ca ++ cr) post) := by
-  intro p' hp'
-  obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hp'
-  obtain ⟨h2, hlt⟩ := hpost p hp
-  obtain ⟨e, he, hr⟩ := hb p hp
-  refine ⟨e, he, ?_⟩
-  simp only [frameCell]
-  rw [nth_eq (by simp; omega)]
-  by_cases hc : p.1 - 2 < ca.length
-  · rw [List.getElem_append_left hc]
-    obtain ⟨v, h1, h3⟩ := hs _ hc
-    rw [show 2 + (p.1 - 2) = p.1 by omega, hr] at h3
-    rw [h1, h3]
-  · rw [List.getElem_append_right (by omega)]
-    obtain ⟨v, h1, h3⟩ := hl (p.1 - 2 - ca.length) (by omega)
-    rw [show 2 + ca.length + (p.1 - 2 - ca.length) = p.1 by omega, hr] at h3
-    rw [h1, h3]
-
 theorem calleeAt_some {X : Fx} {pc j : ℕ} (h : calleeAt X pc = some j) :
     X.G.good j = true ∧ (X.G.sig j).entry = pc := by
   have := List.find?_some h
   simp only [Bool.and_eq_true, beq_iff_eq] at this
   exact this
 
-theorem tableCallsOk_get {X : Fx} {base : ℕ} {ok : ℕ → String → Sig → Bool} :
-    ∀ {i : ℕ} {fs : List String}, tableCallsOk X base ok i fs = true →
+theorem tableCallsOk_get {X : Fx} {base : ℕ} {ok : ℕ → FnId → Sig → Bool} :
+    ∀ {i : ℕ} {fs : List FnId}, tableCallsOk X base ok i fs = true →
       ∀ e (he : e < fs.length), ∃ pc j, X.G.jt.get (base + (i + e)) = some pc ∧
         calleeAt X pc = some j ∧ ok (i + e) fs[e] (X.G.sig j) = true
   | _, [], _, _, he => absurd he (Nat.not_lt_zero _)
@@ -1742,43 +1550,6 @@ theorem tableBase_sound (hB : BookHolds L fp B) {t c base : ℕ} (h : tableBase 
     exact ⟨pv, h1, hK, v3, h3, h2⟩
   · simp at hp
 
-theorem tableSrc_sound (hB : BookHolds L fp B) {t x base : ℕ} (h : tableSrc B t = some (x, base)) :
-    ∃ pv, L.read (fp * addressOfIndex x) = some pv ∧ IsInK pv ∧
-      ∃ v, L.read (fp * addressOfIndex t) = some v ∧ L.read (pv.limb 0 * addressOfIndex base) = some
-          v := by
-  obtain ⟨a, ha, hp⟩ := List.exists_of_findSome?_eq_some h
-  have hh := hB t a ha
-  split at hp
-  · rename_i pc o1 o2 o3
-    simp only [Bool.cond_eq_ite, beq_iff_eq] at hp
-    split_ifs at hp with hc
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hp)
-    subst hc
-    obtain ⟨pv, v3, h1, hK, h3, h2⟩ := hh
-    exact ⟨pv, h1, hK, v3, h3, h2⟩
-  · simp at hp
-
-theorem chkArms_get {X : Fx} {r : Res} :
-    ∀ {as : List (List Core.Stmt)} {ts : List ℕ} {B : Book} {bnd : List (ℕ × ℕ)},
-      chkArms X r as ts B bnd = true → ts.length = as.length ∧
-        ∀ e (he : e < as.length) (ht : e < ts.length), ∃ st, segAt X ts[e] B bnd = some st ∧
-          chkL X as[e] st [] = r
-  | [], [], _, _, _ => ⟨rfl, fun _ he ↦ absurd he (Nat.not_lt_zero _)⟩
-  | a :: as, t :: ts, B, bnd, h => by
-    simp only [chkArms, Bool.and_eq_true] at h
-    obtain ⟨h1, h2⟩ := h
-    obtain ⟨hl, ih⟩ := chkArms_get h2
-    refine ⟨by simp [hl], fun e he ht ↦ ?_⟩
-    cases e with
-    | zero =>
-      split at h1
-      · rename_i st hst
-        exact ⟨st, hst, by simpa using h1⟩
-      · simp at h1
-    | succ e => exact ih e (by simpa using he) (by simpa using ht)
-  | [], _ :: _, _, _, h => by simp [chkArms] at h
-  | _ :: _, [], _, _, h => by simp [chkArms] at h
-
 theorem afterCall_some {X : Fx} {t q o : ℕ} {cr : List ℕ} {B : Book} {bnd : List (ℕ × ℕ)}
     {st' : CS} (h : afterCall X t q o cr B bnd = some st') :
     ∃ sr, segAt X t B bnd = some sr ∧ fwd (fun B ↦ loadsOk B q o cr) sr = (st', true) := by
@@ -1795,55 +1566,6 @@ theorem afterCall_some {X : Fx} {t q o : ℕ} {cr : List ℕ} {B : Book} {bnd : 
 theorem cellsOf_length (loc : Trie ℕ) (vs : List Core.V) : (cellsOf loc vs).length = vs.length := by
   simp [cellsOf]
 
-/-- Stored cells, with the frame they are stored in fixed. -/
-theorem storesOk_at (hB : BookHolds L fp B) {q o : ℕ} {cs : List ℕ} (h : storesOk B q o cs = true)
-    {pv : E} (hq : L.read (fp * addressOfIndex q) = some pv) :
-    ∀ i (hi : i < cs.length), ∃ v, L.read (fp * addressOfIndex cs[i]) = some v ∧
-      L.read (pv.limb 0 * addressOfIndex (o + i)) = some v := by
-  intro i hi
-  obtain ⟨pv', hq', -, v, h1, h2⟩ := storesOk_sound hB h i hi
-  obtain rfl := Option.some.inj (hq'.symm.trans hq)
-  exact ⟨v, h1, h2⟩
-
-theorem tailArgsOk_sound {S : ℕ} : ∀ {o : ℕ} {cs : List ℕ}, tailArgsOk B S o cs = true →
-    ∀ i (hi : i < cs.length), sameOk B (S + (o + i)) cs[i] = true
-  | _, [], _, _, hi => absurd hi (Nat.not_lt_zero _)
-  | o, c :: cs, h, i, hi => by
-    simp only [tailArgsOk, Bool.and_eq_true, nextHolds] at h
-    cases i with
-    | zero => simpa using h.1
-    | succ i =>
-      have := tailArgsOk_sound h.2 i (by simpa using hi)
-      rw [show o + (i + 1) = o + 1 + i by omega]
-      simpa using this
-
-theorem tailEnvOk_sound (hB : BookHolds L fp B) {env : Trie Sym} (he : EnvHolds L fp env)
-    {S o : ℕ} (h : tailEnvOk B env S o = true) :
-    L.read (fp * addressOfIndex (S + o)) = some (ofK (fp * addressOfIndex S)) := by
-  simp only [tailEnvOk, Bool.or_eq_true] at h
-  rcases h with h | h
-  · split at h
-    · rename_i e' he'
-      simp only [beq_iff_eq] at h
-      subst h
-      exact he _ _ he'
-    · simp at h
-  · obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp h
-    have hh := hB _ a ha
-    split at hp
-    · rename_i d w
-      simp only [Bool.and_eq_true, beq_iff_eq] at hp
-      obtain ⟨rfl, hp⟩ := hp
-      split at hp
-      · rename_i e' he'
-        simp only [beq_iff_eq] at hp
-        subst hp
-        obtain ⟨v, h1, h2⟩ := hh
-        rw [h2, ← h1]
-        exact he _ _ he'
-      · simp at hp
-    · simp at hp
-
 end Calls
 
 /-! ## The walk -/
@@ -1851,7 +1573,7 @@ end Calls
 section Walk
 
 variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {f : CompiledFunction} {X : Fx} {Prog : Core.Program}
-  {cert : String → Cert} {A : String → K → List E → List E → Prop}
+  {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop}
   {Kb : ℕ}
 
 /-- The words a function returns and what its return does: the frame's return words, back to
@@ -1863,7 +1585,7 @@ def RetWords (L : MemoryImage κ) (fp : K) (X : Fx) (Kb : ℕ) (rs : List E) : P
 
 /-- What a walk of runs with at most `K` steps assumes: its context, the jump table, and every
 function's contract for runs shorter than `K`. -/
-structure WalkEnv (Prog : Core.Program) (cert : String → Cert) (A : String → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx)
+structure WalkEnv (Prog : Core.Program) (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx)
     (Kb : ℕ) : Prop where
   hyp : WalkHyp L fp f X
   jt : JTHolds X.G L
@@ -1900,7 +1622,7 @@ theorem ChainArr.mono {x : ℕ} {succ : List ℕ} {k k' : ℕ} (h : ChainArr L f
 /-- **What the walk of a block from a position gives**: the block's core semantics under the
 check's valuation, with any continuation the run's arrival at the join, or at a chained `match`'s
 arm, gives; the pending atoms; and that the run arrives at the join, or at the arm. -/
-def WalkGood (Prog : Core.Program) (cert : String → Cert) (A : String → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx) (Kb : ℕ)
+def WalkGood (Prog : Core.Program) (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx) (Kb : ℕ)
     (ss : List Core.Stmt) (st : CS) (P : List Core.Atom) : Prop :=
   ∀ k (N : Prop), PosOk L fp f X Kb st k → chkL X ss st P ≠ .fail →
     (∀ J, chkL X ss st P = .join J → ∀ k', k' ≤ k → SegRun L fp f X Kb J k' → N) →
@@ -1910,108 +1632,12 @@ def WalkGood (Prog : Core.Program) (cert : String → Cert) (A : String → K �
       (∀ J, chkL X ss st P = .join J → ∃ k' ≤ k, Arrive L fp f X Kb J k') ∧
       (∀ x succ, chkL X ss st P = .chain x succ → ChainArr L fp f X Kb x succ k)
 
-/-- **What the walk of a chained `match` gives** (`chainL`): entered at arm `e`'s offset with
-`fp[x] = g^e`, the book, bounds of the chain's first dispatch holding, as `WalkGood`. -/
-def ChainGood (Prog : Core.Program) (cert : String → Cert) (A : String → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx) (Kb : ℕ)
-    (x : ℕ) (succ : List ℕ) (B : Book) (ψ : Trie Sym) (bnd : List (ℕ × ℕ)) (ss : List Core.Stmt)
-    (P : List Core.Atom) : Prop :=
-  ∀ k (N : Prop), BookHolds L fp B → BndHolds L fp bnd →
-    (∃ e, ∃ _ : e < succ.length, wd L fp x = ofK (addressOfIndex e) ∧ SegRun L fp f X Kb succ[e] k) →
-    chainL X x succ B ψ bnd ss P ≠ .fail →
-    (∀ J, chainL X x succ B ψ bnd ss P = .join J → ∀ k', k' ≤ k → SegRun L fp f X Kb J k' → N) →
-    (∀ x' succ', chainL X x succ B ψ bnd ss P = .chain x' succ' → ChainK L fp f X Kb x' succ' k N) →
-    Core.Stmt.HoldsList (RL Prog L cert A) L.read (val L fp X.loc) ss N (RetWords L fp X Kb) ∧
-      (∀ a ∈ P, a.Holds L.read (val L fp X.loc)) ∧
-      (∀ J, chainL X x succ B ψ bnd ss P = .join J → ∃ k' ≤ k, Arrive L fp f X Kb J k') ∧
-      (∀ x' succ', chainL X x succ B ψ bnd ss P = .chain x' succ' → ChainArr L fp f X Kb x' succ' k)
-
-theorem handOk_sound (hF : X.F.pows.Ok) (hm : MemIf L fp X.mem) {st : CS}
-    (hψ : EnvHolds L fp st.psi) (hB : BookHolds L fp st.book)
-    (hb : BndHolds L fp st.bnd) {J : ℕ} (h : handOk X J st = true) : HandHolds L fp X J := by
-  intro J' fs bs hw hJ
-  unfold handOk at h
-  rw [hw] at h
-  simp only [hJ, beq_self_eq_true, Bool.not_true, Bool.false_or, Bool.and_eq_true,
-    List.all_eq_true, List.contains_iff_mem] at h
-  exact ⟨fun p hp ↦ hB p.1 p.2 (by simpa using h.1 p hp),
-    fun b hbb ↦ boundOk_sound hF hψ hm hB hb (h.2 b hbb)⟩
-
 theorem pendOk_sound (W : WalkEnv Prog cert A L fp f X Kb) {st : CS} {k : ℕ} (hp : PosOk L fp f X Kb st k)
     {P : List Core.Atom} (h : pendOk X st P = true) : ∀ a ∈ P, a.Holds L.read (val L fp X.loc) :=
   fun a ha ↦ atomOk_sound W.hyp.ctx.pows hp.book hp.psi (List.all_eq_true.mp h a ha)
 
-theorem walk_nil (W : WalkEnv Prog cert A L fp f X Kb) (st : CS) (P : List Core.Atom) :
-    WalkGood Prog cert A L fp f X Kb [] st P := by
-  intro k N hp hne hj hcn
-  rw [chkL_nil] at hne hj hcn ⊢
-  rcases blockEnd_join hne with ⟨J, se, he, hpd, hhand, hr⟩ | ⟨-, hce⟩
-  · obtain ⟨k', hk', hse, hsr⟩ := endOf_ok W.hyp hp he
-    refine ⟨hj J hr k' hk' hsr, pendOk_sound W hse hpd, fun J' hJ' ↦ ⟨k', hk', ?_⟩,
-      fun _ _ h ↦ by rw [hr] at h; cases h⟩
-    rw [hr] at hJ'
-    cases hJ'
-    exact ⟨hsr, handOk_sound W.hyp.ctx.pows W.mem hse.psi hse.book hse.bnd hhand⟩
-  · rw [hce] at hne hj hcn ⊢
-    obtain ⟨se, t, ft, t0, ts, x, base, hse, hk, hs, hsrc, hself, harms, hbd, hpd, hhand, hwenv,
-      heq⟩ := chainEnd_dec hne
-    rw [heq] at hj hcn ⊢
-    obtain ⟨k1, hk1, hpse, -, -, -, k₀, hk₀, hr⟩ := endAt_ok hp hse
-    obtain ⟨hlt, henv, -, r, hreg, hsafe⟩ := hr
-    rw [hk] at hreg
-    obtain ⟨a, b, ⟨w, hw, -, rfl⟩, hb, rfl⟩ := hreg
-    obtain rfl := self_is W.hyp.ctx.fpOne hself hb
-    obtain ⟨e, he, hce⟩ := boundOk_sound W.hyp.ctx.pows hpse.psi W.mem hpse.book hpse.bnd hbd
-    obtain ⟨pv, hpv, -, w', hw', hload⟩ := tableSrc_sound hpse.book hsrc
-    obtain rfl := Option.some.inj (hpv.symm.trans hce)
-    obtain rfl := Option.some.inj (hw.symm.trans hw')
-    have heA : e < (t0 :: ts).length := by simp; omega
-    have hslot := W.jt _ _ (armsOk_get harms e heA)
-    have hadd : addressOfIndex e * addressOfIndex base = addressOfIndex (base + (0 + e)) := by
-      rw [Nat.zero_add, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add, Nat.add_comm]
-    rw [limb_ofK0, hadd, hslot] at hload
-    obtain rfl := Option.some.inj hload
-    rw [limb_ofK0, W.hyp.entry] at hsafe
-    have hrun := segRun_of_safe W.hyp hpse.seg (hpse.exits _ (Or.inl rfl))
-      (by rw [hs]; exact List.getElem_mem heA) henv (K := Kb) (by omega) hsafe
-    have hx := wd_of hce
-    refine ⟨hcn x (t0 :: ts) rfl e heA k1 hx hk1 hrun, pendOk_sound W hpse hpd,
-      fun _ h ↦ Res.noConfusion h, fun x' s' h ↦ ?_⟩
-    obtain ⟨rfl, rfl⟩ := Res.chain.inj h
-    refine ⟨e, heA, hx, k1, hk1, hrun,
-      handOk_sound W.hyp.ctx.pows W.mem hpse.psi hpse.book hpse.bnd hhand, fun hJ ↦ ?_⟩
-    exact henv.sub (hwenv hJ)
-
-theorem walk_atom (W : WalkEnv Prog cert A L fp f X Kb) (a : Core.Atom) (ss : List Core.Stmt) (st : CS)
-    (P : List Core.Atom) (ih : ∀ st P, WalkGood Prog cert A L fp f X Kb ss st P) :
-    WalkGood Prog cert A L fp f X Kb (.atom a :: ss) st P := by
-  intro k N hp hne hj hcn
-  rw [chkL_atom] at hne hj hcn ⊢
-  obtain ⟨k', hk', hp', htest, -, hpsi, -⟩ :=
-    fwd_ok (test := fun B ↦ atomOk X.F B st.psi X.loc a) hp
-  revert hne hj hcn htest hp'
-  rcases hf : fwd (fun B ↦ atomOk X.F B st.psi X.loc a) st with ⟨st', b⟩
-  intro hne hj hcn hp' htest
-  simp only at hp' htest hne hj hcn ⊢
-  cases b with
-  | false =>
-    obtain ⟨hl, hP, hr, hrc⟩ := ih st' (a :: P) k' N hp' hne
-      (fun J hJ k'' hk'' h ↦ hj J hJ k'' (le_trans hk'' hk') h)
-      (fun x s h ↦ (hcn x s h).mono hk')
-    refine ⟨⟨hP a List.mem_cons_self, hl⟩, fun b hb ↦ hP b (List.mem_cons_of_mem _ hb),
-      fun J hJ ↦ ?_, fun x s h ↦ (hrc x s h).mono hk'⟩
-    obtain ⟨k'', hk'', h⟩ := hr J hJ
-    exact ⟨k'', le_trans hk'' hk', h⟩
-  | true =>
-    obtain ⟨hl, hP, hr, hrc⟩ := ih st' P k' N hp' hne
-      (fun J hJ k'' hk'' h ↦ hj J hJ k'' (le_trans hk'' hk') h)
-      (fun x s h ↦ (hcn x s h).mono hk')
-    have ha := atomOk_sound W.hyp.ctx.pows hp'.book hp.psi (htest rfl)
-    refine ⟨⟨ha, hl⟩, hP, fun J hJ ↦ ?_, fun x s h ↦ (hrc x s h).mono hk'⟩
-    obtain ⟨k'', hk'', h⟩ := hr J hJ
-    exact ⟨k'', le_trans hk'' hk', h⟩
-
 /-- What the rest of a walk gives from the join `J`, at `k2 ≤ k` steps. -/
-def RestGood (Prog : Core.Program) (cert : String → Cert) (A : String → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx) (Kb : ℕ)
+def RestGood (Prog : Core.Program) (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx) (Kb : ℕ)
     (r : Res) (ss : List Core.Stmt) (N : Prop) (P : List Core.Atom) (k : ℕ) : Prop :=
   Core.Stmt.HoldsList (RL Prog L cert A) L.read (val L fp X.loc) ss N (RetWords L fp X Kb) ∧
     (∀ a ∈ P, a.Holds L.read (val L fp X.loc)) ∧
@@ -2091,183 +1717,11 @@ theorem walk_block (W : WalkEnv Prog cert A L fp f X Kb) {b ss : List Core.Stmt}
   obtain ⟨-, hP, hreach, hrc⟩ := rest k2 hk2 hr2.1
   exact ⟨hl, trivial, hP, hreach, hrc⟩
 
-/-- A block walked from `sb` into a chained `match`'s table jump, the rest walked by `chainL`, or,
-at the end of the statements, that table jump the end. -/
-theorem walk_blockC (_W : WalkEnv Prog cert A L fp f X Kb) {b ss : List Core.Stmt} {sb : CS}
-    {P : List Core.Atom} {x : ℕ} {succ : List ℕ} {k k1 : ℕ} {N : Prop} {B : Book} {ψ : Trie Sym}
-    {bnd : List (ℕ × ℕ)}
-    (hk1 : k1 ≤ k) (ihb : ∀ st P, WalkGood Prog cert A L fp f X Kb b st P)
-    (ihc : ∀ x succ P, ChainGood Prog cert A L fp f X Kb x succ B ψ bnd ss P)
-    (hpb : PosOk L fp f X Kb sb k1) (hjb : chkL X b sb [] = .chain x succ)
-    (hB : BookHolds L fp B) (hbnd : BndHolds L fp bnd)
-    (hne : chainTo x succ ss P (chainL X x succ B ψ bnd ss P) ≠ .fail)
-    (hj : ∀ J', chainTo x succ ss P (chainL X x succ B ψ bnd ss P) = .join J' → ∀ k', k' ≤ k →
-      SegRun L fp f X Kb J' k' → N)
-    (hcn : ∀ x' s', chainTo x succ ss P (chainL X x succ B ψ bnd ss P) = .chain x' s' →
-      ChainK L fp f X Kb x' s' k N) :
-    Core.Stmt.HoldsList (RL Prog L cert A) L.read (val L fp X.loc) b
-        (Core.Stmt.HoldsList (RL Prog L cert A) L.read (val L fp X.loc) ss N
-          (RetWords L fp X Kb)) (RetWords L fp X Kb) ∧
-      RestGood Prog cert A L fp f X Kb (chainTo x succ ss P (chainL X x succ B ψ bnd ss P)) [] True
-        P k := by
-  by_cases hss : ss = []
-  · subst hss
-    by_cases hP : P = []
-    · subst hP
-      have hc : chainTo x succ [] [] (chainL X x succ B ψ bnd [] []) = .chain x succ := by
-        simp [chainTo]
-      rw [hc] at hcn ⊢
-      have hK := hcn x succ rfl
-      obtain ⟨hl, -, -, hr⟩ := ihb sb [] k1 _ hpb (by rw [hjb]; simp)
-        (fun _ h ↦ by rw [hjb] at h; cases h)
-        (fun x' s' h ↦ by rw [hjb] at h; cases h; exact hK.mono hk1)
-      refine ⟨hl, trivial, by simp, ⟨fun _ h ↦ Res.noConfusion h, fun x' s' h ↦ ?_⟩⟩
-      obtain ⟨rfl, rfl⟩ := Res.chain.inj h
-      exact (hr x succ hjb).mono hk1
-    · exfalso
-      apply hne
-      simp [chainTo, hP]
-  have hc : chainTo x succ ss P (chainL X x succ B ψ bnd ss P) = chainL X x succ B ψ bnd ss P := by
-    simp [chainTo, hss]
-  rw [hc] at hne hj hcn ⊢
-  have rest : ∀ e (he : e < succ.length) k2, wd L fp x = ofK (addressOfIndex e) → k2 ≤ k1 →
-      SegRun L fp f X Kb succ[e] k2 →
-      RestGood Prog cert A L fp f X Kb (chainL X x succ B ψ bnd ss P) ss N P k := by
-    intro e he k2 hx hk2 hr
-    obtain ⟨h1, h2, h3, h4⟩ := ihc x succ P k2 N hB hbnd ⟨e, he, hx, hr⟩ hne
-      (fun J' hJ' k3 hk3 hr3 ↦ hj J' hJ' k3 (by omega) hr3)
-      (fun x' s h ↦ (hcn x' s h).mono (by omega))
-    exact ⟨h1, h2, fun J' hJ' ↦ (h3 J' hJ').imp fun k' h ↦ ⟨by omega, h.2⟩,
-      fun x' s h ↦ (h4 x' s h).mono (by omega)⟩
-  obtain ⟨hl, -, -, hr⟩ := ihb sb [] k1 _ hpb (by rw [hjb]; simp)
-    (fun _ h ↦ by rw [hjb] at h; cases h)
-    (fun x' s' h ↦ by
-      rw [hjb] at h
-      cases h
-      exact fun e he k2 hx hk2 hr2 ↦ (rest e he k2 hx hk2 hr2).1)
-  obtain ⟨e, he, hx, k2, hk2, hr2, -⟩ := hr x succ hjb
-  obtain ⟨-, hP, hreach, hrc⟩ := rest e he k2 hx hk2 hr2
-  exact ⟨hl, trivial, hP, hreach, hrc⟩
-
-/-- **A `match` entered at arm `e`**, `fp[cellOf v] = g^e`, the arms walked from their offsets
-`ts` with the book and bounds `(B, bnd)`, all ending at `r` (a join or a chained `match`'s
-table jump), the walk going on as `r` says. -/
-theorem walk_enter (W : WalkEnv Prog cert A L fp f X Kb) (v : Core.V) (a0 : List Core.Stmt)
-    (as : List (List Core.Stmt)) (ss : List Core.Stmt) (P : List Core.Atom)
-    (iha : ∀ e (he : e < (a0 :: as).length) st P, WalkGood Prog cert A L fp f X Kb (a0 :: as)[e] st P)
-    (ih : ∀ st P, WalkGood Prog cert A L fp f X Kb ss st P)
-    (ihc : ∀ x succ B ψ bnd P, ChainGood Prog cert A L fp f X Kb x succ B ψ bnd ss P)
-    {B : Book} {ψ : Trie Sym} {bnd : List (ℕ × ℕ)} (hB : BookHolds L fp B) (hbnd : BndHolds L fp bnd)
-    {t0 : ℕ} {ts : List ℕ} {s0 : CS} (hs0 : segAt X t0 B bnd = some s0)
-    {e k1 k : ℕ} (hk1 : k1 ≤ k) (heL : e < (a0 :: as).length)
-    (hv : wd L fp (cellOf X.loc v) = ofK (addressOfIndex e)) (heT : e < (t0 :: ts).length)
-    (hrun : SegRun L fp f X Kb (t0 :: ts)[e] k1) {N : Prop}
-    (rest : Res) (hrest : rest ≠ .fail)
-    (hcase : (∃ J sj, chkL X a0 s0 [] = .join J ∧ chkArms X (.join J) as ts B bnd = true ∧
-          segAt X J B bnd = some sj ∧ rest = chkL X ss sj P) ∨
-        (∃ x succ, chkL X a0 s0 [] = .chain x succ ∧
-          chkArms X (.chain x succ) as ts B bnd = true ∧
-          rest = chainTo x succ ss P (chainL X x succ B ψ bnd ss P)))
-    (hj : ∀ J, rest = .join J → ∀ k', k' ≤ k → SegRun L fp f X Kb J k' → N)
-    (hcn : ∀ x succ, rest = .chain x succ → ChainK L fp f X Kb x succ k N) :
-    Core.Stmt.HoldsList (RL Prog L cert A) L.read (val L fp X.loc) (.match_ v (a0 :: as) :: ss) N
-        (RetWords L fp X Kb) ∧
-      RestGood Prog cert A L fp f X Kb rest [] True P k := by
-  have harm : ∀ r, chkL X a0 s0 [] = r → chkArms X r as ts B bnd = true →
-      ∃ sb, segAt X (t0 :: ts)[e] B bnd = some sb ∧ chkL X (a0 :: as)[e] sb [] = r := by
-    intro r h0 hch
-    cases e with
-    | zero => exact ⟨s0, hs0, h0⟩
-    | succ e =>
-      obtain ⟨-, hg⟩ := chkArms_get hch
-      exact hg e (by simp at heL; omega) (by simp at heT; omega)
-  have hpb := fun sb (hsb : segAt X (t0 :: ts)[e] B bnd = some sb) ↦ segAt_ok W.hyp hsb hrun hB hbnd
-  rcases hcase with ⟨J, sj, h0, hch, hsj, rfl⟩ | ⟨x, succ, h0, hch, rfl⟩
-  · obtain ⟨sb, hsb, hjb⟩ := harm _ h0 hch
-    obtain ⟨hl, hres⟩ := walk_block W hk1 (iha e heL) ih (hpb sb hsb) hjb hsj hB hbnd hrest hj hcn
-    exact ⟨(Core.holds_match_iff _ _ _ _).mpr ⟨e, heL, hv, hl⟩, hres⟩
-  · obtain ⟨sb, hsb, hjb⟩ := harm _ h0 hch
-    obtain ⟨hl, hres⟩ := walk_blockC W hk1 (iha e heL) (fun x succ P ↦ ihc x succ B ψ bnd P)
-      (hpb sb hsb) hjb hB hbnd hrest hj hcn
-    exact ⟨(Core.holds_match_iff _ _ _ _).mpr ⟨e, heL, hv, hl⟩, hres⟩
-
-theorem walk_match (W : WalkEnv Prog cert A L fp f X Kb) (v : Core.V) (arms : List (List Core.Stmt))
-    (ss : List Core.Stmt) (st : CS) (P : List Core.Atom)
-    (iha : ∀ e (he : e < arms.length) st P, WalkGood Prog cert A L fp f X Kb arms[e] st P)
-    (ih : ∀ st P, WalkGood Prog cert A L fp f X Kb ss st P)
-    (ihc : ∀ x succ B ψ bnd P, ChainGood Prog cert A L fp f X Kb x succ B ψ bnd ss P) :
-    WalkGood Prog cert A L fp f X Kb (.match_ v arms :: ss) st P := by
-  intro k N hp hne hj hcn
-  obtain ⟨se, t, ft, t0, ts, a0, as, base, s0, hse, hk, hs, harms0, hself, hlen, hbd, htb,
-    harms, hs0, hcase⟩ := chkL_match hne
-  subst harms0
-  obtain ⟨k1, hk1, hpse, -, -, -, k₀, hk₀, hr⟩ := endAt_ok hp hse
-  obtain ⟨hlt, henv, -, r, hreg, hsafe⟩ := hr
-  rw [hk] at hreg
-  obtain ⟨a, b, ⟨w, hw, -, rfl⟩, hb, rfl⟩ := hreg
-  obtain rfl := self_is W.hyp.ctx.fpOne hself hb
-  obtain ⟨e, he, hce⟩ := boundOk_sound W.hyp.ctx.pows hpse.psi W.mem hpse.book hpse.bnd hbd
-  obtain ⟨pv, hpv, -, w', hw', hload⟩ := tableBase_sound hpse.book htb
-  obtain rfl := Option.some.inj (hpv.symm.trans hce)
-  obtain rfl := Option.some.inj (hw.symm.trans hw')
-  have heA : e < (t0 :: ts).length := by simp; omega
-  have hslot := W.jt _ _ (armsOk_get harms e heA)
-  have hadd : addressOfIndex e * addressOfIndex base = addressOfIndex (base + (0 + e)) := by
-    rw [Nat.zero_add, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add, Nat.add_comm]
-  rw [limb_ofK0, hadd, hslot] at hload
-  obtain rfl := Option.some.inj hload
-  rw [limb_ofK0, W.hyp.entry] at hsafe
-  have hrun := segRun_of_safe W.hyp hpse.seg (hpse.exits _ (Or.inl rfl))
-    (by rw [hs]; exact List.getElem_mem heA) henv (K := Kb) (by omega) hsafe
-  have heL : e < (a0 :: as).length := by simp; omega
-  set rest := chkL X (.match_ v (a0 :: as) :: ss) st P with hrestdef
-  have hcase' : (∃ J sj, chkL X a0 s0 [] = .join J ∧ chkArms X (.join J) as ts se.book se.bnd = true ∧
-          segAt X J se.book se.bnd = some sj ∧ rest = chkL X ss sj P) ∨
-        (∃ x succ, chkL X a0 s0 [] = .chain x succ ∧
-          chkArms X (.chain x succ) as ts se.book se.bnd = true ∧
-          rest = chainTo x succ ss P (chainL X x succ se.book se.psi se.bnd ss P)) := hcase
-  obtain ⟨hl, -, hP, hreach, hrc⟩ := walk_enter W v a0 as ss P iha ih ihc hpse.book hpse.bnd hs0
-    hk1 heL (wd_of hce) heA hrun rest hne hcase' hj hcn
-  exact ⟨hl, hP, hreach, hrc⟩
-
-/-- **The walk of a chained `match`** (`chainL`) from the arm the run is at. -/
-theorem chain_match (W : WalkEnv Prog cert A L fp f X Kb) (v : Core.V) (arms : List (List Core.Stmt))
-    (ss : List Core.Stmt) (x : ℕ) (succ : List ℕ) (B : Book) (ψ : Trie Sym) (bnd : List (ℕ × ℕ))
-    (P : List Core.Atom)
-    (iha : ∀ e (he : e < arms.length) st P, WalkGood Prog cert A L fp f X Kb arms[e] st P)
-    (ih : ∀ st P, WalkGood Prog cert A L fp f X Kb ss st P)
-    (ihc : ∀ x succ B ψ bnd P, ChainGood Prog cert A L fp f X Kb x succ B ψ bnd ss P) :
-    ChainGood Prog cert A L fp f X Kb x succ B ψ bnd (.match_ v arms :: ss) P := by
-  intro k N hB hbnd harr hne hj hcn
-  obtain ⟨t0, ts, a0, as, s0, rfl, rfl, hv, hlen, hs0, hcase⟩ := chainL_match hne
-  obtain ⟨e, heT, hx, hrun⟩ := harr
-  have heL : e < (a0 :: as).length := by simp at heT ⊢; omega
-  obtain ⟨hl, -, hP, hreach, hrc⟩ := walk_enter W v a0 as ss P iha ih ihc hB hbnd hs0
-    le_rfl heL (by rw [hv]; exact hx) heT hrun _ hne hcase hj hcn
-  exact ⟨hl, hP, hreach, hrc⟩
-
-theorem chain_other (x : ℕ) (succ : List ℕ) (B : Book) (ψ : Trie Sym) (bnd : List (ℕ × ℕ))
-    (P : List Core.Atom) (ss : List Core.Stmt)
-    (h : ∀ v arms ss', ss ≠ .match_ v arms :: ss') :
-    ChainGood Prog cert A L fp f X Kb x succ B ψ bnd ss P := by
-  intro k N _ _ _ hne
-  exfalso
-  apply hne
-  match ss, h with
-  | [], _ => simp [chainL]
-  | .match_ v arms :: ss', h => exact absurd rfl (h v arms ss')
-  | .atom _ :: _, _ => simp [chainL]
-  | .ite .. :: _, _ => simp [chainL]
-  | .call .. :: _, _ => simp [chainL]
-  | .callIf .. :: _, _ => simp [chainL]
-  | .dispatch .. :: _, _ => simp [chainL]
-  | .ret _ :: _, _ => simp [chainL]
-
 /-- What a call into frame `fp[q] = pv` gives the caller: the callee ran from its entry and came
 back to the return point, its contract holding of its frame. -/
 theorem call_ok (W : WalkEnv Prog cert A L fp f X Kb) {B : Book} {ψ : Trie Sym} {bnd : List (ℕ × ℕ)}
     (hB : BookHolds L fp B) (hψ : EnvHolds L fp ψ) (hbnd : BndHolds L fp bnd) {j q r k1 : ℕ}
-    {f' : String} {ca : List ℕ} {nr : ℕ} (hj : calleeAt X (X.G.sig j).entry = some j)
+    {f' : FnId} {ca : List ℕ} {nr : ℕ} (hj : calleeAt X (X.G.sig j).entry = some j)
     {ne : ℕ → ℕ → Bool} (hne : ∀ a b, ne a b = true → wd L fp a ≠ wd L fp b)
     {sel : Option (ℕ × ℕ)} (hsel : ∀ c e, sel = some (c, e) → wd L fp c = ofK (addressOfIndex e))
     (hco : callOk X B ψ bnd ne sel (X.G.sig j) f' q ca nr = true) {pv : E}
@@ -2276,7 +1730,7 @@ theorem call_ok (W : WalkEnv Prog cert A L fp f X Kb) {B : Book} {ψ : Trie Sym}
     (hsafe : SafeReached guestProgram L k1 ⟨addressOfIndex (X.G.sig j).entry, pv.limb 0⟩) :
     ∃ k2 < k1, Post Prog X.G L cert A j (pv.limb 0) ∧ SafeReached guestProgram L k2 ⟨addressOfIndex
         r, fp⟩ ∧
-      f' = (X.G.sig j).name ∧ ca.length = (X.G.sig j).nargs ∧ nr = (X.G.sig j).nret ∧
+      f' = (X.G.sig j).id ∧ ca.length = (X.G.sig j).nargs ∧ nr = (X.G.sig j).nret ∧
       ca.map (wd L fp) = frameWords L (pv.limb 0) 2 (X.G.sig j).nargs ∧
       (∀ p ∈ (X.G.sig j).post, 2 ≤ p.1 ∧ p.1 < 2 + (X.G.sig j).nargs + (X.G.sig j).nret) ∧
       storesOk B q 2 ca = true := by
@@ -2296,65 +1750,7 @@ theorem call_ok (W : WalkEnv Prog cert A L fp f X Kb) {B : Book} {ψ : Trie Sym}
     simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at this
     exact this
 
-theorem walk_call (W : WalkEnv Prog cert A L fp f X Kb) (f' : String) (args rets : List Core.V)
-    (ss : List Core.Stmt) (st : CS) (P : List Core.Atom)
-    (ih : ∀ st P, WalkGood Prog cert A L fp f X Kb ss st P) :
-    WalkGood Prog cert A L fp f X Kb (.call f' args rets :: ss) st P := by
-  intro k N hp hne hjn hcn
-  obtain ⟨se, e, q, r, j, st', hse, hk, hj, hco, hle, hsucc, hac, heq⟩ := chkL_call hne
-  rw [heq] at hne hjn hcn ⊢
-  obtain ⟨k1, hk1, hpse, -, -, -, k₀, hk₀, hr⟩ := endAt_ok hp hse
-  obtain ⟨hlt, henv, hextra, rr, hreg, hsafe⟩ := hr
-  rw [hk] at hextra hreg
-  obtain ⟨pv, hq, hret⟩ := hextra
-  obtain ⟨pv', a, hq', hpK, ha, rfl⟩ := hreg
-  obtain rfl := Option.some.inj (hq.symm.trans hq')
-  simp only [Tgt.Is] at ha
-  subst ha
-  obtain ⟨-, hentry⟩ := calleeAt_some hj
-  rw [← hentry] at hj hsafe
-  obtain ⟨k2, hk2, hPost, hsafe2, hname, hna, hnr, hargs, hpost, hst⟩ :=
-    call_ok W hpse.book hpse.psi hpse.bnd hj (fun _ _ h ↦ by simp at h) (fun _ _ h ↦ by simp at h)
-      hco hq hpK hret (by omega)
-      hsafe
-  have hr2 : SegRun L fp f X Kb (r - X.entry) k2 := by
-    refine segRun_of_safe W.hyp hpse.seg (hpse.exits _ (Or.inl rfl)) (by rw [hsucc]; simp) henv
-      (by omega) ?_
-    rw [← W.hyp.entry, Nat.add_sub_cancel' hle]
-    exact hsafe2
-  obtain ⟨sr, hsr, hfw⟩ := afterCall_some hac
-  obtain ⟨k3, hk3, hp3, htest, -, -, -⟩ :=
-    fwd_ok (test := fun B ↦ loadsOk B q (2 + args.length) (cellsOf X.loc rets))
-      (segAt_ok W.hyp hsr hr2 hpse.book hpse.bnd)
-  rw [hfw] at hp3 htest
-  have hloads : storesOk st'.book q (2 + args.length) (cellsOf X.loc rets) = true := htest rfl
-  have hca := cellsOf_length X.loc args
-  have hcr := cellsOf_length X.loc rets
-  have hna' : args.length = (X.G.sig j).nargs := hca ▸ hna
-  have hcall : RL Prog L cert A f' (args.map (val L fp X.loc)) (rets.map (val L fp X.loc)) := by
-    rw [hname, map_val, map_val, hargs, storesOk_words hp3.book hloads hq, hcr, hnr, hna']
-    exact hPost.rl
-  have hb4 : BndHolds L fp
-      (postBnd (cellsOf X.loc args ++ cellsOf X.loc rets) (X.G.sig j).post ++ st'.bnd) := by
-    refine BndHolds.append (postBnd_sound (pv := pv) (storesOk_at hpse.book hst hq)
-      (fun i hi ↦ ?_) (fun p hp ↦ ?_) hPost.bnd) hp3.bnd
-    · obtain ⟨v, h1, h2⟩ := storesOk_at hp3.book hloads hq i hi
-      exact ⟨v, h1, by rw [hca]; exact h2⟩
-    · obtain ⟨h1, h2⟩ := hpost p hp
-      refine ⟨h1, ?_⟩
-      rw [hca, hcr, hna', hnr]
-      exact h2
-  have hp4 : PosOk L fp f X Kb ⟨st'.seg, st'.its, st'.book, st'.psi,
-      postBnd (cellsOf X.loc args ++ cellsOf X.loc rets) (X.G.sig j).post ++ st'.bnd,
-      st'.fresh⟩ k3 :=
-    ⟨hp3.seg, hp3.book, hp3.psi, hb4, hp3.run, hp3.exits, hp3.fresh⟩
-  obtain ⟨hl, hP, hreach, hrc⟩ := ih _ P k3 N hp4 hne
-    (fun J hJ k4 hk4 h ↦ hjn J hJ k4 (by omega) h)
-    (fun x s h ↦ (hcn x s h).mono (by omega))
-  exact ⟨⟨hcall, hl⟩, hP, fun J hJ ↦ (hreach J hJ).imp fun k' h ↦ ⟨by omega, h.2⟩,
-    fun x s h ↦ (hrc x s h).mono (by omega)⟩
-
-theorem walk_dispatch (W : WalkEnv Prog cert A L fp f X Kb) (v : Core.V) (fs : List String)
+theorem walk_dispatch (W : WalkEnv Prog cert A L fp f X Kb) (v : Core.V) (fs : List FnId)
     (args rets : List Core.V) (ss : List Core.Stmt) (st : CS) (P : List Core.Atom)
     (ih : ∀ st P, WalkGood Prog cert A L fp f X Kb ss st P) :
     WalkGood Prog cert A L fp f X Kb (.dispatch v fs args rets :: ss) st P := by
@@ -2413,134 +1809,6 @@ theorem walk_dispatch (W : WalkEnv Prog cert A L fp f X Kb) (v : Core.V) (fs : L
 
 theorem frameWords_zero (L : MemoryImage κ) (fp : K) (o : ℕ) : frameWords L fp o 0 = [] := rfl
 
-theorem walk_callIf (W : WalkEnv Prog cert A L fp f X Kb) (c : Core.V) (f' : String) (args : List Core.V)
-    (ss : List Core.Stmt) (st : CS) (P : List Core.Atom)
-    (ih : ∀ st P, WalkGood Prog cert A L fp f X Kb ss st P) :
-    WalkGood Prog cert A L fp f X Kb (.callIf c f' args :: ss) st P := by
-  intro k N hp hne hjn hcn
-  obtain ⟨st', x, hb, hform⟩ := chkL_callIf hne
-  obtain ⟨k1, hk1, cv, hc, hcK, hx, hseg, hpsi, hbnd, hB', hcase⟩ := branchAt_ok hp hb
-  have hσ : val L fp X.loc c = cv := wd_of hc
-  obtain ⟨k₀', hk₀', hkk₀, -⟩ := hp.run
-  rcases hform with ⟨e, q, r, j, se, sr, hk, hj, hco, hpost0, hle, hsucc, hend, hsr, heq⟩ |
-    ⟨e, S, j, hk, hj, rfl, htail, heq⟩
-  · rw [heq] at hne hjn hcn ⊢
-    have cont : ∀ k2, k2 < k → SegRun L fp f X Kb (r - X.entry) k2 →
-        Core.Stmt.HoldsList (RL Prog L cert A) L.read (val L fp X.loc) ss N (RetWords L fp X Kb) ∧
-          (∀ a ∈ P, a.Holds L.read (val L fp X.loc)) ∧
-          (∀ J, chkL X ss sr P = .join J → ∃ k' ≤ k, Arrive L fp f X Kb J k') ∧
-          (∀ x s, chkL X ss sr P = .chain x s → ChainArr L fp f X Kb x s k) := by
-      intro k2 hk2 hr2
-      obtain ⟨hl, hP, hreach, hrc⟩ := ih sr P k2 N (segAt_ok W.hyp hsr hr2 hB' (hbnd ▸ hp.bnd)) hne
-        (fun J hJ k4 hk4 h ↦ hjn J hJ k4 (by omega) h)
-        (fun x s h ↦ (hcn x s h).mono (by omega))
-      exact ⟨hl, hP, fun J hJ ↦ (hreach J hJ).imp fun k' h ↦ ⟨by omega, h.2⟩,
-        fun x s h ↦ (hrc x s h).mono (by omega)⟩
-    rcases hcase with ⟨rfl, hp'⟩ | ⟨hc0, k₀, hk₀, hr⟩
-    · obtain ⟨k2, hk2, -, hr2⟩ := endOf_ok W.hyp hp' hend
-      obtain ⟨hl, hP, hreach, hrc⟩ := cont k2 (by omega) hr2
-      exact ⟨⟨hσ ▸ hcK, fun h0 ↦ absurd hσ h0, hl⟩, hP, hreach, hrc⟩
-    · obtain ⟨hlt, henv, hextra, rr, hreg, hsafe⟩ := hr
-      rw [hk] at hextra hreg
-      obtain ⟨pv, hq, hret⟩ := hextra
-      obtain ⟨pv', a, hq', hpK, ha, rfl⟩ := hreg
-      obtain rfl := Option.some.inj (hq.symm.trans hq')
-      simp only [Tgt.Is] at ha
-      subst ha
-      obtain ⟨-, hentry⟩ := calleeAt_some hj
-      rw [← hentry] at hj hsafe
-      obtain ⟨k2, hk2, hPost, hsafe2, hname, hna, hnr, hargs, -, -⟩ :=
-        call_ok W hB' (hpsi ▸ hp.psi) (hbnd ▸ hp.bnd) hj
-          (fun a b h ↦ neAt_sound hB' h (by rw [wd_of hc]; exact hc0)) (fun _ _ h ↦ by simp at h) hco
-          hq hpK hret (by omega) hsafe
-      have hr2 : SegRun L fp f X Kb (r - X.entry) k2 := by
-        refine segRun_of_safe W.hyp hp.seg hx (by rw [hsucc]; simp) henv (by omega) ?_
-        rw [← W.hyp.entry, Nat.add_sub_cancel' hle]
-        exact hsafe2
-      obtain ⟨hl, hP, hreach, hrc⟩ := cont k2 (by omega) hr2
-      have hcall : RL Prog L cert A f' (args.map (val L fp X.loc)) [] := by
-        have h1 := hPost.rl
-        rw [← hnr, frameWords_zero, ← hargs, ← map_val, ← hname] at h1
-        exact h1
-      exact ⟨⟨hσ ▸ hcK, fun _ ↦ hcall, hl⟩, hP, hreach, hrc⟩
-  · rw [heq]
-    simp only [tailOk, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff, Bool.not_eq_true',
-      List.all_eq_true] at htail
-    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hname, hna⟩, hnr⟩, hxnr⟩, hpre⟩, hmem0⟩, hxpost⟩, hsem⟩, hargs⟩, henv⟩,
-      hr0⟩, hr1⟩, hpend⟩, hmain⟩, hend⟩ := htail
-    have hP : ∀ a ∈ P, a.Holds L.read (val L fp X.loc) := fun a ha ↦
-      atomOk_sound W.hyp.ctx.pows hB' (hpsi ▸ hp.psi) (List.all_eq_true.mp hpend a ha)
-    have hrw : RetWords L fp X Kb [] → Core.Stmt.HoldsList (RL Prog L cert A) L.read
-        (val L fp X.loc) [.ret []] N (RetWords L fp X Kb) := id
-    have hwords : ∀ (h : ∃ k' < Kb, ∃ r, retRegs L fp = some r ∧ SafeReached guestProgram L k' r),
-        RetWords L fp X Kb [] := fun h ↦
-      ⟨by rw [hxnr]; rfl, fun _ ↦ h, by rw [hxpost]; intro p hp; simp at hp⟩
-    rcases hcase with ⟨rfl, hp'⟩ | ⟨hc0, k₀, hk₀, hr⟩
-    · split at hend
-      · rename_i se hse
-        obtain ⟨k2, hk2, -, -, -, -, k₀2, hk₀2, hr2⟩ := endAt_ok hp' hse
-        have hkind : se.seg.exit.kind = .ret := of_decide_eq_true hend
-        obtain ⟨hlt, -, -, rr, hreg, hsafe⟩ := hr2
-        rw [hkind] at hreg
-        exact ⟨⟨hσ ▸ hcK, fun h0 ↦ absurd hσ h0, hwords ⟨k2, by omega, rr, hreg, hsafe⟩⟩, hP,
-          fun J hJ ↦ by simp at hJ, fun _ _ h ↦ by simp at h⟩
-      · simp at hend
-    · obtain ⟨hlt, hxenv, -, rr, hreg, hsafe⟩ := hr
-      rw [hk] at hreg
-      obtain ⟨a, b, ha, hb', rfl⟩ := hreg
-      simp only [Tgt.Is] at ha hb'
-      subst ha hb'
-      obtain ⟨hgood, hentry⟩ := calleeAt_some hj
-      have hPre : Pre X.G L j (fp * addressOfIndex S) := by
-        refine ⟨hgood, W.jt, envOf_holds fun p hp ↦ ?_, fun p hq0 ↦ ?_,
-          by rw [hmem0]; intro p hp; simp at hp,
-          semOk_sound W.sems hB' (fun a b h ↦ neAt_sound hB' h (by rw [wd_of hc]; exact hc0))
-            (fun _ _ h ↦ by simp at h) hsem
-            fun i hi ↦ ?_⟩
-        rotate_left
-        · have := List.all_eq_true.mp hpre p hq0
-          simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at this
-          obtain ⟨⟨h2, hlt⟩, hbd⟩ := this
-          obtain ⟨e, he, hr⟩ := boundOk_sound W.hyp.ctx.pows (hpsi ▸ hp.psi) W.mem hB' (hbnd ▸ hp.bnd) hbd
-          refine ⟨e, he, ?_⟩
-          have hs := sameOk_read hB' (tailArgsOk_sound hargs (p.1 - 2) hlt)
-          rw [nth_eq hlt] at hr
-          rw [show 2 + (p.1 - 2) = p.1 by omega, hr] at hs
-          rw [mul_assoc, addressOfIndex, addressOfIndex, ← pow_add, ← addressOfIndex]
-          exact hs
-        · have := sameOk_sound hB' (tailArgsOk_sound hargs i hi)
-          rw [← this]
-          unfold wd
-          rw [mul_assoc, addressOfIndex, addressOfIndex, ← pow_add]
-        have := henv p hp
-        rw [Sym.beq_eq this.1]
-        have h2 := tailEnvOk_sound hB' hxenv this.2
-        rw [mul_assoc, addressOfIndex, addressOfIndex, ← pow_add, ← addressOfIndex]
-        simpa [Sym.val, gpow_zero'] using h2
-      have hret : retRegs L (fp * addressOfIndex S) = retRegs L fp := by
-        have e0 := sameOk_read hB' hr0
-        have e1 := sameOk_read hB' hr1
-        unfold retRegs
-        rw [mul_assoc, mul_assoc, addressOfIndex, addressOfIndex, ← pow_add, ← pow_add, ←
-            addressOfIndex, ← addressOfIndex, e0, e1]
-      rw [← hentry] at hsafe
-      obtain ⟨k2, hk2, rr, hrr, hPost, hsafe2⟩ :=
-        (W.callees j).tail (by omega) hPre hret hsafe
-      have hcall : RL Prog L cert A f' (args.map (val L fp X.loc)) [] := by
-        have h1 := hPost.rl
-        rw [hnr, frameWords_zero, ← hname] at h1
-        convert h1 using 1
-        rw [map_val]
-        apply List.ext_getElem (by simp [frameWords, cellsOf_length] at hna ⊢; omega)
-        intro i h1' h2'
-        simp only [List.getElem_map, frameWords, List.getElem_range]
-        have := sameOk_sound hB' (tailArgsOk_sound hargs i (by simpa using h1'))
-        rw [← this]
-        unfold wd
-        rw [mul_assoc, addressOfIndex, addressOfIndex, ← pow_add]
-      exact ⟨⟨hσ ▸ hcK, fun _ ↦ hcall, hwords ⟨k2, by omega, rr, hrr, hsafe2⟩⟩, hP,
-        fun J hJ ↦ by simp at hJ, fun _ _ h ↦ by simp at h⟩
-
 theorem runAt_words {loc : Trie ℕ} {base : ℕ} {vs : List Core.V} (h : runAt loc base vs = true) :
     vs.map (val L fp loc) = frameWords L fp base vs.length := by
   apply List.ext_getElem (by simp [frameWords])
@@ -2568,49 +1836,6 @@ theorem walk_ret (W : WalkEnv Prog cert A L fp f X Kb) (vs : List Core.V) (ss : 
     rw [hkind] at hreg
     exact ⟨k2, by omega, rr, hreg, hsafe⟩
   · simp at hr
-
-mutual
-/-- **The walk is sound.** -/
-theorem walk_sound (W : WalkEnv Prog cert A L fp f X Kb) :
-    ∀ (ss : List Core.Stmt) (st : CS) (P : List Core.Atom), WalkGood Prog cert A L fp f X Kb ss st P
-  | [], st, P => walk_nil W st P
-  | .atom a :: ss, st, P => walk_atom W a ss st P (walk_sound W ss)
-  | .ite c z n :: ss, st, P =>
-    walk_ite W c z n ss st P (walk_sound W z) (walk_sound W n) (walk_sound W ss)
-  | .match_ v arms :: ss, st, P =>
-    walk_match W v arms ss st P (arms_sound W arms) (walk_sound W ss) (chain_sound W ss)
-  | .call f' args rets :: ss, st, P => walk_call W f' args rets ss st P (walk_sound W ss)
-  | .callIf c f' args :: ss, st, P => walk_callIf W c f' args ss st P (walk_sound W ss)
-  | .dispatch v fs args rets :: ss, st, P => walk_dispatch W v fs args rets ss st P (walk_sound W ss)
-  | .ret vs :: ss, st, P => walk_ret W vs ss st P
-
-/-- **The walk of a chained `match` is sound.** -/
-theorem chain_sound (W : WalkEnv Prog cert A L fp f X Kb) :
-    ∀ (ss : List Core.Stmt) (x : ℕ) (succ : List ℕ) (B : Book) (ψ : Trie Sym) (bnd : List (ℕ × ℕ))
-      (P : List Core.Atom), ChainGood Prog cert A L fp f X Kb x succ B ψ bnd ss P
-  | [], x, succ, B, ψ, bnd, P => chain_other x succ B ψ bnd P [] (fun _ _ _ h ↦ by cases h)
-  | .match_ v arms :: ss, x, succ, B, ψ, bnd, P =>
-    chain_match W v arms ss x succ B ψ bnd P (arms_sound W arms) (walk_sound W ss) (chain_sound W ss)
-  | .atom a :: ss, x, succ, B, ψ, bnd, P =>
-    chain_other x succ B ψ bnd P _ (fun _ _ _ h ↦ by cases h)
-  | .ite c z n :: ss, x, succ, B, ψ, bnd, P =>
-    chain_other x succ B ψ bnd P _ (fun _ _ _ h ↦ by cases h)
-  | .call f' args rets :: ss, x, succ, B, ψ, bnd, P =>
-    chain_other x succ B ψ bnd P _ (fun _ _ _ h ↦ by cases h)
-  | .callIf c f' args :: ss, x, succ, B, ψ, bnd, P =>
-    chain_other x succ B ψ bnd P _ (fun _ _ _ h ↦ by cases h)
-  | .dispatch v fs args rets :: ss, x, succ, B, ψ, bnd, P =>
-    chain_other x succ B ψ bnd P _ (fun _ _ _ h ↦ by cases h)
-  | .ret vs :: ss, x, succ, B, ψ, bnd, P =>
-    chain_other x succ B ψ bnd P _ (fun _ _ _ h ↦ by cases h)
-
-theorem arms_sound (W : WalkEnv Prog cert A L fp f X Kb) :
-    ∀ (arms : List (List Core.Stmt)) (e : ℕ) (he : e < arms.length) (st : CS)
-      (P : List Core.Atom), WalkGood Prog cert A L fp f X Kb arms[e] st P
-  | [], _, he, _, _ => absurd he (Nat.not_lt_zero _)
-  | a :: _, 0, _, st, P => walk_sound W a st P
-  | _ :: as, e + 1, he, st, P => arms_sound W as e (by simpa using he) st P
-end
 
 end Walk
 
@@ -2651,23 +1876,8 @@ end Reach
 section Fn
 
 variable {κ : ℕ} {L : MemoryImage κ} {G : Glob} {f : CompiledFunction} {cf : Core.Fn} {C : Cert}
-  {cert : String → Cert} {A : String → K → List E → List E → Prop}
+  {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop}
   {Prog : Core.Program}
-
-theorem blt_false {i n : ℕ} (h : n ≤ i) : Nat.blt i n = false := by
-  rw [Bool.eq_false_iff]
-  intro h'
-  exact absurd (Nat.blt_eq.mp h') (Nat.not_lt.mpr h)
-
-theorem bookOf_holds {fp : K} : ∀ (ps : List (ℕ × Exec.Atom)) {B : Book}, BookHolds L fp B →
-    (∀ p ∈ ps, p.2.Holds L fp) → BookHolds L fp (bookOf ps B)
-  | [], _, hB, _ => hB
-  | p :: ps, B, hB, hp => by
-    simp only [bookOf, Trie.seq_eq]
-    refine bookOf_holds ps (fun o a ha ↦ ?_) (fun q hq ↦ hp q (List.mem_cons_of_mem _ hq))
-    rcases look_addKey ha with rfl | ha
-    · exact hp p List.mem_cons_self
-    · exact hB o a ha
 
 /-! ### The cells of a window -/
 
@@ -2762,7 +1972,6 @@ theorem cont_locs {n : ℕ} (h : Cont C n) {j : ℕ} (hj : j ≤ n) {m : ℕ}
   simp only [hc] at hm ⊢
   exact flatten_getD C.cells j hl m hm
 
-
 theorem locAt_val {n : ℕ} (hcont : Cont C n) {i : ℕ} (hi : i ≤ n)
     (hins : C.insOk (listElementOrDefault C.ins i []) = true) (hn : C.cuts.length = n) {v : Core.V}
         {c : ℕ}
@@ -2852,375 +2061,6 @@ theorem holdsArms_congr (x : Core.V) : ∀ (arms : List (List Core.Stmt)) (j : �
 end
 
 end Congr
-
-/-! ### A window -/
-
-/-- **The run at window `i`'s start** with `k` steps left: there, its environment and the facts
-and bounds handed on hold. -/
-def WinStart (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (C : Cert) (i k : ℕ) : Prop :=
-  (if C.succAt i = [] then
-    SafeReached guestProgram L k ⟨addressOfIndex (f.entryPc + (C.cutAt i).J), fp⟩
-  else ∃ e, ∃ _ : e < (C.succAt i).length, wd L fp (C.selAt i) = ofK (addressOfIndex e) ∧
-    SafeReached guestProgram L k ⟨addressOfIndex (f.entryPc + (C.succAt i)[e]), fp⟩) ∧
-    EnvHolds L fp (envOf (C.cutAt i).env) ∧
-    (∀ p ∈ (C.cutAt i).facts, p.2.Holds L fp) ∧ BndHolds L fp (C.cutAt i).bnd
-
-/-- What a function's return does, in every window's context. -/
-abbrev RetOf (L : MemoryImage κ) (fp : K) (G : Glob) (f : CompiledFunction) (cf : Core.Fn) (C
-    : Cert)
-    (main : Bool) (Kb : ℕ) : List E → Prop :=
-  RetWords L fp (C.fxAt G f cf main 0 [] .nil .nil) Kb
-
-theorem checkWin_parts {main : Bool} {i : ℕ} (hc : checkWin G f cf C main i = true) :
-    C.contOk i = true ∧ C.insOk (listElementOrDefault C.ins i []) = true := by
-  unfold checkWin at hc
-  rcases hR : execWinS C.facts f (C.cutAt i).J (C.cutAt i).env ((C.succAt i).drop 1) (C.endAt f i) with
-    ⟨segs, dead⟩
-  rw [hR] at hc
-  simp only [listSeq_eq, Trie.seq_eq, Bool.and_eq_true] at hc
-  exact ⟨hc.1.1.1.1.1, hc.1.1.1.1.2⟩
-
-/-- The first window's check fixes whether the frame is `main`'s. -/
-theorem checkWin_fpOne {main : Bool} (hc : checkWin G f cf C main 0 = true) : main = C.facts.fpOne := by
-  unfold checkWin at hc
-  rcases hR : execWinS C.facts f (C.cutAt 0).J (C.cutAt 0).env ((C.succAt 0).drop 1) (C.endAt f 0) with
-    ⟨segs, dead⟩
-  rw [hR] at hc
-  simp only [listSeq_eq, Trie.seq_eq, Bool.and_eq_true, beq_self_eq_true, Bool.cond_true,
-    beq_iff_eq] at hc
-  exact hc.1.2.2
-
-/-- The contracts of a context hold in its view from callees `cs`: a callee's is the same, and a
-non-callee's precondition fails, the view not counting it good. -/
-theorem funSpec_restrict {cs : List ℕ} {Kb : ℕ}
-    (hC : ∀ j, FunSpecLtReached guestProgram L Kb (G.sig j).entry (Pre G L j) (Post Prog G L cert A j)) :
-    ∀ j, FunSpecLtReached guestProgram L Kb ((G.restrict cs).sig j).entry (Pre (G.restrict cs) L j)
-      (Post Prog (G.restrict cs) L cert A j) := by
-  intro j
-  cases hj : cs.contains j
-  · intro fp k _ hP
-    have := hP.1
-    simp only [Glob.restrict, hj, Bool.false_and, Bool.false_eq_true] at this
-  · have hs : (G.restrict cs).sig j = G.sig j := by simp only [Glob.restrict, hj, Bool.cond_true]
-    have hg : (G.restrict cs).good j = G.good j := by simp only [Glob.restrict, hj, Bool.true_and]
-    have hP : Pre (G.restrict cs) L j = Pre G L j := by
-      unfold Pre
-      rw [hs, hg]
-      rfl
-    have hQ : Post Prog (G.restrict cs) L cert A j = Post Prog G L cert A j := by
-      unfold Post
-      rw [hs]
-    rw [hs, hP, hQ]
-    exact hC j
-
-/-- **A checked window's run**, from its start with `k ≤ Kb` steps left, the windows' cells
-consecutive: its statements hold under the function's valuation, and the run reaches the next
-window's start, or, the last window, its statements end by the return; the first window has the
-parameters in their cells. -/
-theorem checkWin_run {main : Bool} {i : ℕ} (hc : checkWin G f cf C main i = true)
-    (hcont : Cont C C.cuts.length) (hiN : i ≤ C.cuts.length)
-    (hf : f ∈ Data.functions) (hpows : C.facts.pows.Ok) (hκ : κ ≤ 32) {fp : K}
-    (hfp : C.facts.fpOne = true → fp = 1) {Kb : ℕ}
-    (hC : ∀ j, FunSpecLtReached guestProgram L Kb (G.sig j).entry (Pre G L j) (Post Prog G L cert A j))
-    (hjt : JTHolds G L) (hmem : MemPre L fp C.mem) (hknown : MemKnown L fp (C.cutAt i).known)
-    (hknownIf : MemIf L fp (C.cutAt i).knownIf) (hsems : SemHolds G L fp (C.cutAt i).sems) {k : ℕ} (hk : k ≤ Kb) (hs : WinStart L fp f C i k) :
-    (i = 0 → ∀ m (hm : m < cf.params.length), C.locs.getD cf.params[m].idx 0 = 2 + m) ∧
-    (i < C.cuts.length → Core.Stmt.HoldsList (RL Prog L cert A) L.read (valG L fp C)
-        (C.stmtsAt cf i) True (RetOf L fp G f cf C main Kb) ∧
-        (C.cutAt i).start ≤ (C.cutAt (i + 1)).start ∧ ∃ k' ≤ k, WinStart L fp f C (i + 1) k') ∧
-    (C.cuts.length ≤ i → Core.Stmt.HoldsList (RL Prog L cert A) L.read (valG L fp C)
-        (C.stmtsAt cf i) False (RetOf L fp G f cf C main Kb)) := by
-  have hins := (checkWin_parts hc).2
-  unfold checkWin at hc
-  rcases hR : execWinS C.facts f (C.cutAt i).J (C.cutAt i).env ((C.succAt i).drop 1) (C.endAt f i) with
-    ⟨segs, dead⟩
-  rw [hR] at hc
-  simp only [listSeq_eq, Trie.seq_eq, Bool.and_eq_true] at hc
-  obtain ⟨⟨⟨⟨⟨-, -⟩, hcov⟩, hlink⟩, h0⟩, hc⟩ := hc
-  have hval : ∀ {v : Core.V} {c : ℕ}, getF (C.locAt i) v.idx = some c → C.locs.getD v.idx 0 = c :=
-    fun h ↦ locAt_val hcont hiN hins rfl h
-  have hcongr : ∀ v ∈ stmtsVals (C.stmtsAt cf i), val L fp (C.locAt i) v = valG L fp C v := by
-    intro v hv
-    have := List.all_eq_true.mp hcov v hv
-    obtain ⟨c, hcv⟩ := Option.isSome_iff_exists.mp this
-    simp only [val, valG, cellOf, getF_eq] at hcv ⊢
-    rw [hcv, hval (by rwa [getF_eq]), Option.getD_some]
-  set X : Fx := C.fxAt G f cf main i segs (index segs) (C.locAt i) with hX
-  have hctx : Exec.Ctx C.facts κ fp := ⟨hpows, hfp, hκ⟩
-  have H : WalkHyp L fp f X := ⟨hctx, guest_fetches hf, rfl, fun s hs ↦
-    execWinS_good hctx (guest_fetches hf) _ _ _ _ s (by rw [hR]; exact hs), rfl, hlink⟩
-  have W : WalkEnv Prog cert A L fp f X Kb :=
-    ⟨H, hjt, (memIf_of_pre hmem).append ((memIf_of_known hknown).append hknownIf), hknown, hsems,
-      funSpec_restrict hC⟩
-  have hret : RetWords L fp X Kb = RetOf L fp G f cf C main Kb := rfl
-  have hconv : ∀ {N : Prop}, Core.Stmt.HoldsList (RL Prog L cert A) L.read (val L fp X.loc)
-      (C.stmtsAt cf i) N (RetWords L fp X Kb) →
-      Core.Stmt.HoldsList (RL Prog L cert A) L.read (valG L fp C) (C.stmtsAt cf i) N
-        (RetOf L fp G f cf C main Kb) := fun h ↦
-    hret ▸ (holdsList_congr _ hcongr).mp h
-  refine ⟨fun hi m hm ↦ ?_, ?_⟩
-  · subst hi
-    simp only [beq_self_eq_true, Bool.cond_true, Bool.and_eq_true] at h0
-    have := runAt_sound h0.1 m hm
-    unfold cellOf at this
-    rcases hg : getF (C.locAt 0) cf.params[m].idx with _ | c
-    · rw [hg, Option.getD_none] at this; omega
-    · rw [hg, Option.getD_some] at this
-      rw [hval hg, this]
-  split at hc
-  · rename_i st hst
-    simp only [Bool.and_eq_true] at hc
-    obtain ⟨hsub, hend⟩ := hc
-    have hstB : st.book = bookOf (C.cutAt i).facts .nil ∧ st.bnd = (C.cutAt i).bnd := by
-      unfold segAt at hst
-      split at hst
-      · simp only [Bool.cond_eq_ite, beq_iff_eq] at hst
-        split_ifs at hst
-        obtain rfl := Option.some.inj hst
-        exact ⟨rfl, rfl⟩
-      · cases hst
-    have hB0 : BookHolds L fp st.book := hstB.1 ▸ bookOf_holds _ BookHolds.nil hs.2.2.1
-    have hb0 : BndHolds L fp st.bnd := hstB.2 ▸ hs.2.2.2
-    -- The run at an offset `t` starting a segment of the window, its environment holding there.
-    have hrunAt : ∀ t, SafeReached guestProgram L k ⟨addressOfIndex (f.entryPc + t), fp⟩ →
-        (∀ s, X.idx.get t = some s → s.start = t → s.env.sub Sym.beq (envOf (C.cutAt i).env) = true) →
-        (X.idx.get t ≠ none) → SegRun L fp f X Kb t k := by
-      intro t hsafe hsub' hsome
-      refine ⟨hsafe, fun s hs' hs0 ↦ ?_, fun _ hn ↦ absurd hn hsome⟩
-      have hmem : s ∈ X.segs := index_get hs'
-      have he : EnvHolds L fp s.env := hs.2.1.sub (hsub' s hs' hs0)
-      refine ⟨hmem, he, k, hk, le_rfl, (H.good s hmem).1 k he ?_⟩
-      rw [hs0]
-      exact hsafe
-    have hwalk : ∀ (N : Prop), walkFrom X (C.cutAt i).env (C.selAt i) (C.succAt i) (C.stmtsAt cf i) st ≠ .fail →
-        (∀ J, walkFrom X (C.cutAt i).env (C.selAt i) (C.succAt i) (C.stmtsAt cf i) st = .join J → ∀ k', k' ≤ k →
-          SegRun L fp f X Kb J k' → N) →
-        (∀ x s, walkFrom X (C.cutAt i).env (C.selAt i) (C.succAt i) (C.stmtsAt cf i) st = .chain x s → ChainK L fp f X Kb x s k N) →
-        Core.Stmt.HoldsList (RL Prog L cert A) L.read (val L fp X.loc) (C.stmtsAt cf i) N
-            (RetWords L fp X Kb) ∧
-          (∀ J, walkFrom X (C.cutAt i).env (C.selAt i) (C.succAt i) (C.stmtsAt cf i) st = .join J → ∃ k' ≤ k, Arrive L fp f X Kb J k') ∧
-          (∀ x s, walkFrom X (C.cutAt i).env (C.selAt i) (C.succAt i) (C.stmtsAt cf i) st = .chain x s → ChainArr L fp f X Kb x s k) := by
-      intro N hne hj hcn
-      by_cases hnil : C.succAt i = []
-      · have hw : walkFrom X (C.cutAt i).env (C.selAt i) (C.succAt i) (C.stmtsAt cf i) st = chkL X (C.stmtsAt cf i) st [] := by
-          simp [walkFrom, hnil]
-        rw [hw] at hne hj hcn ⊢
-        have h1 : SafeReached guestProgram L k ⟨addressOfIndex (f.entryPc + (C.cutAt i).J), fp⟩ := by
-          have := hs.1
-          simp only [hnil, ↓reduceIte] at this
-          exact this
-        have hrun : SegRun L fp f X Kb (C.cutAt i).J k := by
-          refine ⟨h1, fun s hs' hs0 ↦ ?_, fun _ hn ↦ ?_⟩
-          swap
-          · unfold segAt at hst
-            rw [getF_eq, hn] at hst
-            cases hst
-          have hmem : s ∈ X.segs := index_get hs'
-          have hs'' : st.seg = s := by
-            unfold segAt at hst
-            rw [getF_eq, hs'] at hst
-            simp only [hs0, beq_self_eq_true, Bool.cond_true, Option.some.injEq] at hst
-            rw [← hst]
-          have he : EnvHolds L fp s.env := hs'' ▸ hs.2.1.sub hsub
-          refine ⟨hmem, he, k, hk, le_rfl, (H.good s hmem).1 k he ?_⟩
-          rw [hs0]
-          exact h1
-        have hp := segAt_ok H hst hrun (bookOf_holds _ BookHolds.nil hs.2.2.1) hs.2.2.2
-        obtain ⟨h1, -, h3, h4⟩ := walk_sound W (C.stmtsAt cf i) st [] k N hp hne hj hcn
-        exact ⟨h1, h3, h4⟩
-      · have hst' : startsOk X.idx (C.cutAt i).env (C.succAt i) = true := by
-          by_contra hn
-          apply hne
-          simp [walkFrom, hnil, hn]
-        have hw : walkFrom X (C.cutAt i).env (C.selAt i) (C.succAt i) (C.stmtsAt cf i) st =
-            chainL X (C.selAt i) (C.succAt i) st.book st.psi st.bnd (C.stmtsAt cf i) [] := by
-          simp [walkFrom, hnil, hst']
-        rw [hw] at hne hj hcn ⊢
-        have h1 := hs.1
-        simp only [hnil, ↓reduceIte] at h1
-        obtain ⟨e, he, hx, hsafe⟩ := h1
-        have hrun : SegRun L fp f X Kb (C.succAt i)[e] k := by
-          have hok := List.all_eq_true.mp hst' _ (List.getElem_mem he)
-          split at hok
-          · rename_i s hs'
-            simp only [Bool.and_eq_true, beq_iff_eq] at hok
-            rw [getF_eq] at hs'
-            refine hrunAt _ hsafe (fun s' hs'' _ ↦ ?_) (by rw [hs']; simp)
-            rw [hs'] at hs''
-            obtain rfl := Option.some.inj hs''
-            exact hok.2
-          · simp at hok
-        obtain ⟨h1, -, h3, h4⟩ := chain_sound W (C.stmtsAt cf i) _ _ _ _ _ [] k N hB0 hb0
-          ⟨e, he, hx, hrun⟩ hne hj hcn
-        exact ⟨h1, h3, h4⟩
-    unfold winEnd at hend
-    by_cases hi : i < C.cuts.length
-    · have hb : Nat.blt i C.cuts.length = true := Nat.blt_eq.mpr hi
-      rw [hb] at hend
-      simp only [Bool.cond_true, Bool.and_eq_true, Nat.ble_eq] at hend
-      obtain ⟨⟨hchk, hle⟩, henv⟩ := hend
-      have hw : X.win = some ((C.cutAt (i + 1)).J, (C.cutAt (i + 1)).facts, (C.cutAt (i + 1)).bnd) := by
-        simp only [hX, Cert.fxAt, hb, Bool.cond_true]
-      have hwJ : X.wJ = (C.cutAt (i + 1)).J := by simp only [hX, Cert.fxAt, hb, Bool.cond_true]
-      have hwenv : X.wenv = envOf (C.cutAt (i + 1)).env := by
-        simp only [hX, Cert.fxAt, hb, Bool.cond_true]
-      refine ⟨fun _ ↦ ?_, fun h ↦ absurd hi (Nat.not_lt.mpr h)⟩
-      by_cases hnil : C.succAt (i + 1) = []
-      · simp only [hnil, List.isEmpty_nil, Bool.cond_true, beq_iff_eq] at hchk
-        obtain ⟨hl, harr, -⟩ := hwalk True (by rw [hchk]; simp) (fun _ _ _ _ _ ↦ trivial)
-          (fun _ _ h ↦ by rw [hchk] at h; cases h)
-        obtain ⟨k', hk', ⟨hsafe, hseg, hwend⟩, hhand⟩ := harr _ hchk
-        refine ⟨hconv hl, hle, k', hk', ?_, ?_, hhand _ _ _ hw rfl⟩
-        · simp only [hnil, ↓reduceIte]
-          exact hsafe
-        · split at henv
-          · rename_i s hs'
-            simp only [Bool.and_eq_true, beq_iff_eq] at henv
-            rw [getF_eq] at hs'
-            exact (hseg s hs' henv.1).2.1.sub henv.2
-          · rename_i hs'
-            rw [getF_eq] at hs'
-            have := hwend hwJ.symm hs'
-            rwa [hwenv] at this
-      · have hne' : (C.succAt (i + 1)).isEmpty = false := by
-          cases h : C.succAt (i + 1) with
-          | nil => exact absurd h hnil
-          | cons _ _ => rfl
-        simp only [hne', Bool.cond_false, Bool.and_eq_true, beq_iff_eq] at hchk
-        obtain ⟨hchk, hhead⟩ := hchk
-        obtain ⟨hl, -, hrc⟩ := hwalk True (by rw [hchk]; simp)
-          (fun _ h ↦ by rw [hchk] at h; cases h) (fun _ _ _ _ _ _ _ _ _ ↦ trivial)
-        obtain ⟨e, he, hx, k', hk', hrun, hhand, hen⟩ := hrc _ _ hchk
-        have hJ0 : (C.succAt (i + 1)).headD 0 = (C.cutAt (i + 1)).J := by
-          cases h : C.succAt (i + 1) with
-          | nil => exact absurd h hnil
-          | cons a as => rw [h] at hhead; simpa using hhead
-        rw [hJ0] at hhand hen
-        refine ⟨hconv hl, hle, k', hk', ?_, ?_, hhand _ _ _ hw rfl⟩
-        · simp only [hnil, ↓reduceIte]
-          exact ⟨e, he, hx, hrun.1⟩
-        · have := hen hwJ.symm
-          rwa [hwenv] at this
-    · have hb : Nat.blt i C.cuts.length = false := blt_false (Nat.not_lt.mp hi)
-      rw [hb] at hend
-      simp only [Bool.cond_false, beq_iff_eq] at hend
-      refine ⟨fun h ↦ absurd h hi, fun _ ↦ ?_⟩
-      obtain ⟨hl, -, -⟩ := hwalk False (by rw [hend]; simp) (fun J hJ ↦ by rw [hend] at hJ; cases hJ)
-        (fun _ _ h ↦ by rw [hend] at h; cases h)
-      exact hconv hl
-  · simp at hc
-
-theorem stmtsAt_lt {i : ℕ} (hi : i < C.cuts.length) (hle : (C.cutAt i).start ≤ (C.cutAt (i + 1)).start) :
-    cf.body.take (C.cutAt i).start ++ C.stmtsAt cf i = cf.body.take (C.cutAt (i + 1)).start := by
-  simp only [Cert.stmtsAt, Nat.blt_eq.mpr hi, Bool.cond_true]
-  rw [← List.drop_take, ← Nat.min_eq_left hle, ← List.take_take, Nat.min_eq_left hle,
-    List.take_append_drop]
-
-theorem stmtsAt_last {i : ℕ} (hi : C.cuts.length ≤ i) :
-    cf.body.take (C.cutAt i).start ++ C.stmtsAt cf i = cf.body := by
-  simp only [Cert.stmtsAt, blt_false hi, Bool.cond_false]
-  exact List.take_append_drop _ _
-
-theorem cont_of {main : Bool} (hc : ∀ i ≤ C.cuts.length, checkWin G f cf C main i = true) :
-    Cont C C.cuts.length := by
-  refine ⟨?_, fun i hi ↦ ?_⟩
-  · have := (checkWin_parts (hc 0 (Nat.zero_le _))).1
-    simp only [Cert.contOk, beq_self_eq_true, Bool.cond_true, Bool.and_eq_true, beq_iff_eq] at this
-    exact this.1
-  · have := (checkWin_parts (hc i (by omega))).1
-    simp only [Cert.contOk, Nat.blt_eq.mpr hi, Bool.cond_true, Bool.and_eq_true, beq_iff_eq] at this
-    exact this.2
-
-/-- **A checked function's run**, from its entry with `k` steps left, every window checked and
-each window's memory bounds and semantic pairs given by the statements before it: its body holds
-at its frame (`BodyHoldsAt`), its calls located at frames with `A`, and a run of a function other
-than `main` returns in fewer steps. Its frame is in the memory and its body holds under the frame's valuation, `cert cf.name`
-being its certificate. -/
-theorem checkWins_run {main : Bool} (hc : ∀ i ≤ C.cuts.length, checkWin G f cf C main i = true)
-    (hf : f ∈ Data.functions) (hfind : Prog.find? cf.name = some cf) (hpows : C.facts.pows.Ok)
-    (hκ : κ ≤ 32) {fp : K} (hfp : C.facts.fpOne = true → fp = 1) {k : ℕ}
-    (hcert : cert cf.name = C)
-    (hC : ∀ i, FunSpecLtReached guestProgram L k (G.sig i).entry (Pre G L i) (Post Prog G L cert A i))
-    (hjt : JTHolds G L) (henv : EnvHolds L fp C.facts.entryEnv) (hpre : BndHolds L fp C.pre)
-    (hmem : MemPre L fp C.mem) (hsem : SemHolds G L fp C.sem)
-    (hknown : ∀ i ≤ C.cuts.length, 0 < i → Core.Stmt.HoldsList (RL Prog L cert A) L.read
-      (valG L fp C) (cf.body.take (C.cutAt i).start) True (fun _ ↦ True) →
-        MemKnown L fp (C.cutAt i).known ∧ MemIf L fp (C.cutAt i).knownIf ∧
-          SemHolds G L fp (C.cutAt i).sems)
-    (hsafe : SafeReached guestProgram L k ⟨addressOfIndex f.entryPc, fp⟩) :
-    BodyHoldsAt Prog L cert A cf.name fp (frameWords L fp 2 cf.params.length)
-        (frameWords L fp (2 + cf.params.length) C.nret) ∧ BndHolds L fp C.post ∧
-      (main = false → ∃ k' < k, ∃ r, retRegs L fp = some r ∧ SafeReached guestProgram L k' r) ∧
-      InMem κ fp ∧ cf.params.map (valG L fp C) = frameWords L fp 2 cf.params.length ∧
-      Core.Stmt.HoldsList (RL Prog L cert A) L.read (valG L fp C) cf.body False
-        (fun rs ↦ rs = frameWords L fp (2 + cf.params.length) C.nret) := by
-  have hcont := cont_of hc
-  have run := fun i (hi : i ≤ C.cuts.length) {k'} hk' hs (hkn : _ ∧ _ ∧ _) ↦
-    checkWin_run (Prog := Prog) (hc i hi) hcont hi hf hpows hκ hfp hC hjt hmem hkn.1 hkn.2.1 hkn.2.2
-      (k := k')
-      hk' hs
-  have hkn0 : MemKnown L fp (C.cutAt 0).known ∧ MemIf L fp (C.cutAt 0).knownIf ∧
-      SemHolds G L fp (C.cutAt 0).sems :=
-    ⟨fun _ h ↦ by simp [Cert.cutAt] at h, fun _ h ↦ by simp [Cert.cutAt] at h, hsem⟩
-  have hs0 : WinStart L fp f C 0 k :=
-    ⟨by simpa [Cert.cutAt, Cert.succAt, Cert.enteredAt] using hsafe, henv, by simp [Cert.cutAt], hpre⟩
-  have reach : ∀ i ≤ C.cuts.length, ∃ k' ≤ k, WinStart L fp f C i k' ∧
-      Core.Stmt.HoldsList (RL Prog L cert A) L.read (valG L fp C)
-        (cf.body.take (C.cutAt i).start) True (RetOf L fp G f cf C main k) := by
-    intro i
-    induction i with
-    | zero =>
-      intro _
-      refine ⟨k, le_rfl, hs0, ?_⟩
-      simp [Cert.cutAt, Core.Stmt.HoldsList]
-    | succ i ih =>
-      intro hi
-      obtain ⟨k', hk', hs, hl⟩ := ih (by omega)
-      have hkn : MemKnown L fp (C.cutAt i).known ∧ MemIf L fp (C.cutAt i).knownIf ∧
-          SemHolds G L fp (C.cutAt i).sems := by
-        rcases Nat.eq_zero_or_pos i with rfl | hi0
-        · exact hkn0
-        · exact hknown i (by omega) hi0
-            (Core.holdsList_mono (fun _ _ _ h ↦ h) _ id (fun _ _ ↦ trivial) hl)
-      obtain ⟨hw, hle, k'', hk'', hs'⟩ := (run i (by omega) hk' hs hkn).2.1 (by omega)
-      refine ⟨k'', by omega, hs', ?_⟩
-      rw [← stmtsAt_lt (by omega) hle, Core.holdsList_append]
-      exact Core.holdsList_mono (fun _ _ _ h ↦ h) _ (fun _ ↦ hw) (fun _ h ↦ h) hl
-  obtain ⟨k', hk', hs, hl⟩ := reach _ le_rfl
-  have hkn : MemKnown L fp (C.cutAt C.cuts.length).known ∧
-      MemIf L fp (C.cutAt C.cuts.length).knownIf ∧ SemHolds G L fp (C.cutAt C.cuts.length).sems := by
-    rcases Nat.eq_zero_or_pos C.cuts.length with h0 | hi0
-    · rw [h0]; exact hkn0
-    · exact hknown _ le_rfl hi0 (Core.holdsList_mono (fun _ _ _ h ↦ h) _ id (fun _ _ ↦ trivial) hl)
-  have hr := run _ le_rfl hk' hs hkn
-  have hlast := hr.2.2 le_rfl
-  have hall : Core.Stmt.HoldsList (RL Prog L cert A) L.read (valG L fp C) cf.body False
-      (RetOf L fp G f cf C main k) := by
-    rw [← stmtsAt_last (C := C) (i := C.cuts.length) le_rfl, Core.holdsList_append]
-    exact Core.holdsList_mono (fun _ _ _ h ↦ h) _ (fun _ ↦ hlast) (fun _ h ↦ h) hl
-  have hparams := (run 0 (Nat.zero_le _) le_rfl hs0 hkn0).1 rfl
-  obtain ⟨rs, hw, hback, hpost⟩ := (holdsList_reach cf.body hall).resolve_left id
-  have hpar : cf.params.map (valG L fp C) = frameWords L fp 2 cf.params.length := by
-    apply List.ext_getElem (by simp [frameWords])
-    intro m h1 h2
-    simp only [List.getElem_map, frameWords, List.getElem_range, valG]
-    rw [hparams m (by simpa using h1)]
-  have hbody : Core.Stmt.HoldsList (RL Prog L cert A) L.read (valG L fp C) cf.body False
-      (fun rs ↦ rs = frameWords L fp (2 + cf.params.length) C.nret) :=
-    Core.holdsList_mono (fun _ _ _ h ↦ h) cf.body id (fun rs h ↦ h.1) hall
-  have hA : InMem κ fp := by
-    cases main with
-    | true =>
-      have h1 : fp = 1 := hfp (checkWin_fpOne (hc 0 (Nat.zero_le _))).symm
-      exact ⟨0, Nat.two_pow_pos _, by rw [h1]; simp [addressOfIndex]⟩
-    | false =>
-      obtain ⟨-, -, r, hr, -⟩ := hback rfl
-      unfold retRegs at hr
-      obtain ⟨d, hd, -⟩ := Option.bind_eq_some_iff.mp hr
-      obtain ⟨i, hi, -⟩ := (Core.read_some_iff (by omega) L _ d).mp hd
-      exact ⟨i, i.isLt, by simpa [addressOfIndex] using hi⟩
-  have hval : frameVal L cert cf.name fp = valG L fp C := by rw [frameVal, hcert]
-  exact ⟨⟨cf, hfind, hval ▸ hpar, hval ▸ hbody⟩, hpost, fun hm ↦ hback hm, hA, hpar, hbody⟩
 
 end Fn
 

@@ -4,8 +4,8 @@
 
 use crate::programs::{self, Spec};
 use crate::{Cost, Target, catch};
-use leanvm_core::cpu::Proof;
 use isa::Program;
+use leanvm_core::cpu::Proof;
 use primitives::field::F128;
 use std::sync::OnceLock;
 

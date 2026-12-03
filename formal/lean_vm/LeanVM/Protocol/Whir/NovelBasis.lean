@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Protocol.Whir.Subspace
 public import ArkLib.Data.CodingTheory.ReedSolomon
+public import LeanVM.Parameters.Field
 
 /-!
 # The novel basis and the encoder
@@ -37,7 +38,7 @@ The claims of `def:enc` and §B.2, for `κ + R ≤ 64`:
 * `range_msgPoly`: the `X_j`, `j < 2^κ`, span exactly the polynomials of degree `< 2^κ`;
 * `range_enc`: the range of `Enc_{κ,R}` is ArkLib's `ReedSolomon.code (domain κ R h) (2^κ)`;
 * `enc_injective`: `Enc_{κ,R}` is injective;
-* `enc_ofK`, `isInK_enc_ofK`: a `K`-valued message gives a `K`-valued word.
+* `enc_ofK`: a `K`-valued message gives a `K`-valued word.
 
 The rate `2^-R` is `2^κ / |D_{κ,R}|`; §B.2 assumes `R ≥ 1` (`def:enc` allows `R ≥ 0`), which none
 of the statements here needs.
@@ -72,6 +73,12 @@ theorem bitsEquiv_val {κ : ℕ} (u : Fin κ → Bool) : (bitsEquiv κ u : ℕ) 
   refine Finset.sum_congr rfl fun i _ ↦ ?_
   simp only [Equiv.arrowCongr_apply, Function.comp_apply, Equiv.refl_symm, Equiv.refl_apply]
   cases u i <;> rfl
+
+/-- A sum over the cube is a sum over `range (2^κ)`, through `⟨u⟩`. -/
+theorem sum_cube_eq_range {M : Type*} [AddCommMonoid M] {κ : ℕ} (f : ℕ → M) :
+    ∑ u : Fin κ → Bool, f (bitsToNat u) = ∑ j ∈ Finset.range (2 ^ κ), f j := by
+  rw [← Fin.sum_univ_eq_sum_range]
+  exact Fintype.sum_equiv (bitsEquiv κ) _ _ fun u ↦ by rw [bitsEquiv_val]
 
 /-- The inverse of `bitsEquiv` reads the bits of an index. -/
 theorem bitsEquiv_symm_apply {κ : ℕ} (j : Fin (2 ^ κ)) (i : Fin κ) :
@@ -172,7 +179,7 @@ def domain (κ R : ℕ) (h : κ + R ≤ 64) : Fin (2 ^ (κ + R)) ↪ E where
   inj' := by
     intro a b hab
     have hle : 2 ^ (κ + R) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) h
-    exact Fin.ext (ofBits_injOn (show (a : ℕ) < 2 ^ 64 from lt_of_lt_of_le a.isLt hle)
+    exact Fin.ext (K.ofBits_injOn (show (a : ℕ) < 2 ^ 64 from lt_of_lt_of_le a.isLt hle)
       (show (b : ℕ) < 2 ^ 64 from lt_of_lt_of_le b.isLt hle) (ofK_injective hab))
 
 /-- `Enc_{κ,R}(g) = (Σ_u g(u)·X_⟨u⟩(x_v))_{v < 2^(κ+R)}`. -/
@@ -253,7 +260,7 @@ theorem range_msgPoly {κ : ℕ} (hκ : κ ≤ 64) :
     | zero =>
       intro _ p hp
       rw [mem_degreeLT, degree_lt_iff_coeff_zero] at hp
-      have hp0 : p = 0 := Polynomial.ext fun m ↦ by simpa using hp m (Nat.zero_le m)
+      have hp0 : p = 0 := AddMonoidAlgebra.ext <| Finsupp.ext fun m ↦ by simpa using hp m (Nat.zero_le m)
       rw [hp0]
       exact Submodule.zero_mem _
     | succ n ih =>
@@ -272,7 +279,7 @@ theorem range_msgPoly {κ : ℕ} (hκ : κ ≤ 64) :
       have hp' : p - c • q ∈ degreeLT E n := by
         rw [mem_degreeLT, degree_lt_iff_coeff_zero]
         intro m hm
-        rw [coeff_sub, coeff_smul, smul_eq_mul]
+        rw [coeff_sub, AddMonoidAlgebra.coeff_smul_apply, smul_eq_mul]
         rcases eq_or_lt_of_le hm with hm | hm
         · subst hm
           rw [← hqdeg, coeff_natDegree, hqdeg, div_mul_cancel₀ _ hlc, sub_self]

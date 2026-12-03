@@ -63,9 +63,7 @@ point. Without the final check the last message has no security at any error
 value that makes the round's check hold (`decodeRound`, `decodeWire`); this needs the coefficient's
 weight in the check, `Σ_x w(x) · x^k` (`coeffWeight`), to be invertible, which is why a plain round
 drops `c_1` (the weight of `c_0` is `1 + 1`, zero in characteristic two) and a normalized round
-`c_0`. The decoding is injective (`encodeWire_decodeWire`), and every message that passes the
-check is the decoding of its wire (`decodeWire_encodeWire`), so the honest prover's message
-survives. `transport`: the round reading its message on the wire and decoding it
+`c_0`. `transport`: the round reading its message on the wire and decoding it
 (`Typed.Def.decode`) is knowledge sound at the round's errors, with the extractor read on the
 decoded message (`Typed.Security.decode`).
 -/
@@ -568,18 +566,6 @@ def finalSecurityInv {T : Type} (out : SumcheckRound.Stmt X F n → Vector F m �
     Typed.Security (final V out) (SumcheckRound.rel (familyInv V wt nodes inv) n) relOut'
       (Typed.sayErrors (Vector F m)) :=
   Typed.sendCheckedSecurity (final_reflect_inv V wt nodes inv out h)
-
-/-- The typed security half of the rounds with a moving invariant, at `d / |F|` per round, when a
-challenge restores a broken invariant at `d` values at most. -/
-def roundsSecurityInv (hV : ∀ ctx, IndividualDegreeLE (V.summand ctx) d)
-    (hnodes : Function.Injective nodes)
-    (hS : ∀ ctx j (c : Vector F j), j < n → ¬ inv ctx j c →
-      Nat.card {x // inv ctx (j + 1) (c.push x)} ≤ d) :
-    Typed.Security (rounds V wt nodes) (relIn V wt (fun ctx ↦ inv ctx 0 #v[]))
-      (SumcheckRound.rel (familyInv V wt nodes inv) n)
-      (Typed.roundsErrors F d ((d : ℝ≥0) / (Nat.card F : ℝ≥0)) n) :=
-  rel_zero_inv V wt nodes inv ▸ SumcheckRound.roundsSecurity (familyInv V wt nodes inv) n
-    (familyInv_consistent V wt nodes hV hnodes inv) hS n 0 (Nat.zero_add n)
 
 end Security
 

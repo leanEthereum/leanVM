@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Memory.CalleeIdx
 
-  A callee's index (`calleeIdx`) names it (`calleeIdx_spec`).
+  A callee's index (`calleeIdx`) is its function's (`calleeIdx_spec`).
 -/
 
 module
@@ -15,13 +15,14 @@ open LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
 
-/-- **A callee's index names it.** -/
-theorem calleeIdx_spec {j k : ℕ} {g : String} (h : calleeIdx j g = some k) :
-    (coreProgram[k]?).map Fn.name = some g := by
-  unfold calleeIdx at h
-  have hm := List.mem_of_find?_eq_some h
-  have hn := List.find?_some h
-  simp only [decide_eq_true_eq] at hn
+theorem calleeIdx_mem {j k : ℕ} {g : FnId} (h : calleeIdx j g = some k) : k ∈ Data.calleesJ j :=
+  List.mem_of_find?_eq_some h
+
+/-- **A callee's index is its function's.** -/
+theorem calleeIdx_spec {j k : ℕ} {g : FnId} (h : calleeIdx j g = some k) :
+    (coreProgram[k]?).map Fn.id = some g := by
+  have hm := calleeIdx_mem h
+  have hb : Nat.beq (k + 1) g = true := List.find?_some (p := fun k ↦ Nat.beq (k + 1) g) h
   have hk : k < coreProgram.length := by
     unfold Data.calleesJ at hm
     rcases hf : Data.calleeT.find j with _ | l
@@ -30,7 +31,7 @@ theorem calleeIdx_spec {j k : ℕ} {g : String} (h : calleeIdx j g = some k) :
       have := NTree.find_all Data.calleeT_lt hf
       have := List.all_eq_true.mp this k hm
       simpa [coreProgram_length] using this
-  exact Data.nameT_spec hk hn
+  rw [List.getElem?_eq_getElem hk, Option.map_some, coreProgram_getElem_id hk, Nat.eq_of_beq_eq_true hb]
 
 end
 end LeanVM.Guest.Memory

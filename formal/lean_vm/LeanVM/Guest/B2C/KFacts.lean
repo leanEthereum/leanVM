@@ -11,7 +11,7 @@ public import LeanVM.Guest.B2C.Cells
 public import LeanVM.Guest.B2C.KRetemp
 public import LeanVM.Guest.B2C.ArmsFresh
 public import LeanVM.Guest.B2C.RunsFit
-public import LeanVM.Guest.B2C.Shared
+public import LeanVM.Guest.B2C.ShareOk
 public import LeanVM.Guest.Sound
 public import LeanVM.Guest.EndComplete
 
@@ -35,22 +35,14 @@ open LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section
 
-section Static
-
-theorem shareOk_of {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : ShareOk j := Shared.all j h1 h2
-
-end Static
-
 /-! ## The temporaries' cells -/
 
 section Temps
 
-private theorem temps_none {f : String} (h : idxOf f = none) : coreProgram.temps f = [] := by
-  unfold idxOf at h
-  rw [Option.map_eq_none_iff] at h
+private theorem temps_none {f : FnId} (h : idxOf f = none) : coreProgram.temps f = [] := by
   rw [Program.temps, find?_none h]
 
-private theorem temps_some {f : String} {j : ℕ} (h : idxOf f = some j) :
+private theorem temps_some {f : FnId} {j : ℕ} (h : idxOf f = some j) :
     ∃ i, j = i + 1 ∧ i < coreProgram.length ∧ coreProgram.temps f = Stmt.tmpsList (coreOf j).body ∧
       fs f = fsN j ∧ ∀ v, cert f v = (certOf j).locs.getD v.idx 0 := by
   obtain ⟨i, rfl, hi, -, hfind, hcore, hfs, hcert, -, -⟩ := fn_of_idx h
@@ -89,7 +81,7 @@ theorem kfacts_cert_inj : ∀ f, ∀ t ∈ coreProgram.temps f, ∀ t' ∈ coreP
 
 /-- **A temporary's cell holds only it**, in every instance of a re-chosen tree. -/
 theorem kfacts_tmp (hdr : E × E) (T : Tree) :
-    ∀ ν, ∀ I' ∈ honestInsts coreProgram fs H hdr (T.retemp coreProgram fs ν 0), ∀ f σ bufs kids,
+    ∀ ν, ∀ I' ∈ honestInsts coreProgram fs H hdr (T.retemp coreProgram fs ν (0, T.block fs coreProgram.loop)), ∀ f σ bufs kids,
       I'.t = .node f σ bufs kids → ∀ t ∈ coreProgram.temps f, ∀ q ∈ C I', q.1 = cert f t →
         q.2 = σ t := by
   intro ν I' _ f σ bufs kids ht t htm q hq hqt
@@ -113,12 +105,12 @@ end Temps
 
 section Run
 
-theorem nodeE_tmpsRuns (j : ℕ) (f : String) (σ : Val) (I : Inst) :
+theorem nodeE_tmpsRuns (j : ℕ) (f : FnId) (σ : Val) (I : Inst) :
     ∃ R, nodeE j f σ I = (valE f σ (coreProgram.temps f) ++ runsE f σ (I.t.events coreProgram)) ++ R :=
   ⟨_, by simp only [nodeE, List.append_assoc]; rfl⟩
 
 /-- An atom of a node's path is an atom of its function's body. -/
-theorem events_atom {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem events_atom {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node f σ bufs kids) {a : Core.Atom} (ha : Ev.atom a ∈ I.t.events coreProgram) :
     ∃ j, idxOf f = some j ∧ a ∈ lAtoms (coreOf j).body := by
   rw [ht] at ha
@@ -126,9 +118,7 @@ theorem events_atom {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids :
   simp only [Tree.name, Tree.val] at ha
   cases hj : idxOf f with
   | none =>
-    have : coreProgram.indexOf? f = none := by
-      unfold idxOf at hj; exact Option.map_eq_none_iff.mp hj
-    rw [find?_none this] at ha; cases ha
+    rw [find?_none hj] at ha; cases ha
   | some j =>
     obtain ⟨i, rfl, hi, -, hf, hc, -⟩ := fn_of_idx hj
     rw [hf] at ha
@@ -143,7 +133,7 @@ theorem events_atom {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids :
     | stuck => rw [hw] at ha; cases ha
 
 /-- **A frame run's cells hold its values**, at no temporary's cell. -/
-theorem run_kfact {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem run_kfact {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node f σ bufs kids) {p r : V} {rs : List V}
     (he : Ev.atom (.frameAddr p (r :: rs)) ∈ I.t.events coreProgram) (k : ℕ) (hk : k < (r :: rs).length) :
     (cert f r + k, σ (r :: rs)[k]) ∈ C I ∧ ∀ t ∈ coreProgram.temps f, cert f r + k ≠ cert f t := by

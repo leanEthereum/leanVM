@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Protocol.EndToEnd.Sound.Theorem
 public import LeanVM.Protocol.WithHash
+public import LeanVM.Protocol.Compile.Rom.Sound
+import LeanVM.Protocol.EndToEnd.Execution
 
 /-!
 # Soundness for adversarially chosen statements
@@ -51,7 +53,7 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumeration of `Digest` must never be unfolded by unification. -/
+/- The enumeration of `Digest256` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest
 
 /-! ## Histories of reads -/
@@ -85,11 +87,20 @@ theorem answer_append (hc : commits h₀ = []) (h : List Ev) (i : ℕ) (ps : Lis
     answer (h₀ ++ h) i ps = answer h i ps := by
   simp [answer, Compile.commits_append, hc]
 
+/-- A history one event past a split one splits at the same place. -/
+private theorem split_concat {h₀ h h' : List Ev} {a b : Ev} (he : h ++ [a] = h₀ ++ h'.concat b) :
+    h = h₀ ++ h' ∧ a = b := by
+  rw [List.concat_eq_append, ← List.append_assoc] at he
+  obtain ⟨h1, h2⟩ := List.append_inj' he rfl
+  exact ⟨h1, List.singleton_inj.mp h2⟩
+
 /-- A reachable history past a prefix without commitments is a reachable history of the node
 at the prefix. -/
 theorem reachable_drop (ha : P.after h₀ = some p) (hc : commits h₀ = []) :
     ∀ {h : List Ev}, P.Reachable h → ∀ h', h = h₀ ++ h' → p.Reachable h' := by
   intro h hr
+  have hk' : ∀ {h''} {q : VerifierProgram Bool}, P.after (h₀ ++ h'') = some q → p.after h'' = some q :=
+    fun h ↦ by rwa [VerifierProgram.after_append, ha, Option.bind_some] at h
   induction hr with
   | nil =>
     intro h' he
@@ -99,53 +110,38 @@ theorem reachable_drop (ha : P.after h₀ = some p) (hc : commits h₀ = []) :
     intro h' he
     rcases List.eq_nil_or_concat h' with rfl | ⟨h'', e, rfl⟩
     · exact VerifierProgram.Reachable.nil
-    · rw [List.concat_eq_append, ← List.append_assoc] at he
-      rw [List.concat_eq_append]
-      obtain ⟨rfl, he2⟩ := List.append_inj' he rfl
-      obtain rfl := List.singleton_inj.mp he2
-      refine VerifierProgram.Reachable.read (k := k) x (ih h'' rfl) ?_
-      rwa [VerifierProgram.after_append, ha, Option.bind_some] at hk
+    obtain ⟨rfl, rfl⟩ := split_concat he
+    rw [List.concat_eq_append]
+    exact VerifierProgram.Reachable.read (k := k) x (ih h'' rfl) (hk' hk)
   | @sample h k c hr hk ih =>
     intro h' he
     rcases List.eq_nil_or_concat h' with rfl | ⟨h'', e, rfl⟩
     · exact VerifierProgram.Reachable.nil
-    · rw [List.concat_eq_append, ← List.append_assoc] at he
-      rw [List.concat_eq_append]
-      obtain ⟨rfl, he2⟩ := List.append_inj' he rfl
-      obtain rfl := List.singleton_inj.mp he2
-      refine VerifierProgram.Reachable.sample (k := k) c (ih h'' rfl) ?_
-      rwa [VerifierProgram.after_append, ha, Option.bind_some] at hk
+    obtain ⟨rfl, rfl⟩ := split_concat he
+    rw [List.concat_eq_append]
+    exact VerifierProgram.Reachable.sample (k := k) c (ih h'' rfl) (hk' hk)
   | @grind h b k hr hk ih =>
     intro h' he
     rcases List.eq_nil_or_concat h' with rfl | ⟨h'', e, rfl⟩
     · exact VerifierProgram.Reachable.nil
-    · rw [List.concat_eq_append, ← List.append_assoc] at he
-      rw [List.concat_eq_append]
-      obtain ⟨rfl, he2⟩ := List.append_inj' he rfl
-      obtain rfl := List.singleton_inj.mp he2
-      refine VerifierProgram.Reachable.grind (k := k) (ih h'' rfl) ?_
-      rwa [VerifierProgram.after_append, ha, Option.bind_some] at hk
+    obtain ⟨rfl, rfl⟩ := split_concat he
+    rw [List.concat_eq_append]
+    exact VerifierProgram.Reachable.grind (k := k) (ih h'' rfl) (hk' hk)
   | @commit h ht w k word hr hk hw ih =>
     intro h' he
     rcases List.eq_nil_or_concat h' with rfl | ⟨h'', e, rfl⟩
     · exact VerifierProgram.Reachable.nil
-    · rw [List.concat_eq_append, ← List.append_assoc] at he
-      rw [List.concat_eq_append]
-      obtain ⟨rfl, he2⟩ := List.append_inj' he rfl
-      obtain rfl := List.singleton_inj.mp he2
-      refine VerifierProgram.Reachable.commit (k := k) word (ih h'' rfl) ?_ hw
-      rwa [VerifierProgram.after_append, ha, Option.bind_some] at hk
+    obtain ⟨rfl, rfl⟩ := split_concat he
+    rw [List.concat_eq_append]
+    exact VerifierProgram.Reachable.commit (k := k) word (ih h'' rfl) (hk' hk) hw
   | @query h i ps k rows hr hk hans ih =>
     intro h' he
     rcases List.eq_nil_or_concat h' with rfl | ⟨h'', e, rfl⟩
     · exact VerifierProgram.Reachable.nil
-    · rw [List.concat_eq_append, ← List.append_assoc] at he
-      rw [List.concat_eq_append]
-      obtain ⟨rfl, he2⟩ := List.append_inj' he rfl
-      obtain rfl := List.singleton_inj.mp he2
-      refine VerifierProgram.Reachable.query (i := i) (ps := ps) (k := k) (ih h'' rfl) ?_ ?_
-      · rwa [VerifierProgram.after_append, ha, Option.bind_some] at hk
-      · rwa [answer_append hc] at hans
+    obtain ⟨rfl, rfl⟩ := split_concat he
+    rw [List.concat_eq_append]
+    exact VerifierProgram.Reachable.query (i := i) (ps := ps) (k := k) (ih h'' rfl) (hk' hk)
+      (by rwa [answer_append hc] at hans)
 
 theorem after_drop (ha : P.after h₀ = some p) (h' : List Ev) :
     P.after (h₀ ++ h') = p.after h' := by
@@ -366,16 +362,16 @@ theorem length_flatMap_kBytes (ws : List K) : (ws.flatMap K.toBytes).length = 8 
   | cons w ws ih => simp [List.flatMap_cons, kBytes_length, ih]; ring
 
 /-- The public digest of a seeding's permutation input: its lanes `4 … 7`. -/
-def pdOf (t : KeccakState) : Digest :=
+def pdOf (t : KeccakState) : Digest256 :=
   #v[Keccak.lane t 4, Keccak.lane t 5, Keccak.lane t 6, Keccak.lane t 7]
 
-theorem pdOf_seedInput (iv pd : Digest) : pdOf (seedInput iv pd) = pd := by
+theorem pdOf_seedInput (iv pd : Digest256) : pdOf (seedInput iv pd) = pd := by
   ext i hi
   simp only [pdOf]
   interval_cases i <;> simp [seedInput, lane_ofFn]
 
 /-- The leanVM seeding has one hash step, the IV's. -/
-theorem length_leanVmSeed_hs (bytecode : List K) (pd : Digest) :
+theorem length_leanVmSeed_hs (bytecode : List K) (pd : Digest256) :
     (leanVmSeed bytecode pd).hs.length = 1 := rfl
 
 /-- **The seedings of the statements**: the statement's seeding (the IV, the hash of the version
@@ -458,8 +454,12 @@ theorem anyD_split {h : List Ev} (hD : anyD O h) :
   obtain ⟨x, ⟨h', rfl⟩, hD⟩ := hD
   exact ⟨x, h', rfl, by simpa using hD⟩
 
+/-- **A good run of some statement**: past a statement's root, a good run of its verifier. -/
+def anyG (h : List Ev) : Prop :=
+  ∃ x h', h = stmtHistory x ++ h' ∧ stmtG O x.1 x.2 h'
+
 /-- **The certificate of every statement.** -/
-noncomputable def anyCert : Cert anyProgram where
+noncomputable def anyCert : CertG anyProgram (anyG O) where
   D := anyD O
   ε := anyε O
   read := by
@@ -494,8 +494,8 @@ noncomputable def anyCert : Cert anyProgram where
     intro h hr ha hD
     obtain ⟨x, h', rfl, hDx⟩ := anyD_split O hD
     have hax := after_stmtHistory x
-    exact (stmtCert O x.1 x.2).final (reachable_drop hax (commits_stmtHistory x) hr h' rfl)
-      (by rwa [after_drop hax] at ha) hDx
+    exact ⟨x, h', rfl, (stmtCert O x.1 x.2).final
+      (reachable_drop hax (commits_stmtHistory x) hr h' rfl) (by rwa [after_drop hax] at ha) hDx⟩
 
 theorem grindBits_stmt (x : Statement) (h' : List Ev) :
     grindBits (stmtHistory x ++ h') = grindBits h' := by
@@ -535,7 +535,7 @@ theorem isTotalQueryBound_leanVmFam (z : Statement × Proof) :
 /-! ## From a statement's doom to doom for every statement -/
 
 /-- A compiled run from a longer history extends the same history. -/
-theorem xrun_append_hist (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState) {α : Type} :
+theorem xrun_append_hist (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState) {α : Type} :
     ∀ (p : VerifierProgram α) (s : VerifierProgramState) (h₀ h : List Ev),
       xrun H F p s (h₀ ++ h) = (xrun H F p s h).map fun r ↦ (r.1, r.2.1, h₀ ++ r.2.2)
   | .ret a, s, h₀, h => rfl
@@ -585,7 +585,7 @@ theorem xrun_append_hist (H : Bytes → Option Digest) (F : KeccakState → Opti
 
 /-- The extracted history of a run from a statement's root is the root followed by the
 extracted history from the empty history. -/
-theorem extractedFrom_eq (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState) (σ : Seed)
+theorem extractedFrom_eq (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState) (σ : Seed)
     (p : VerifierProgram Bool) (h₀ : List Ev) (π : Proof) (hv : Rom.verify H F σ p π = some true) :
     extractedFrom H F σ p h₀ π = h₀ ++ extractedHistory H F σ p π := by
   obtain ⟨seed, s, hseed, hx⟩ := xrun_of_verify hv
@@ -616,6 +616,23 @@ theorem doomed_of_doomedRun {x : Statement} {π : Proof} {c : KeccakCalls.QueryC
       rw [← List.append_assoc]
       exact boundary_append_of hb
 
+/-- **A statement's run that is not good is not good for every statement.** -/
+theorem not_anyG_of {x : Statement} {π : Proof} {c : KeccakCalls.QueryCache}
+    (hv : Rom.verify (fun y ↦ c (.inl y)) (fun t ↦ c (.inr t))
+      (leanVmSeed (bytecodeWords x.1) (publicInputDigest x.2))
+      (leanVmVerifierProgram (bytecodeWords x.1) (publicInputDigest x.2)) π = some true)
+    (hg : ¬ stmtG O x.1 x.2 (extractedHistory (fun y ↦ c (.inl y)) (fun t ↦ c (.inr t))
+      (leanVmSeed (bytecodeWords x.1) (publicInputDigest x.2))
+      (leanVmVerifierProgram (bytecodeWords x.1) (publicInputDigest x.2)) π)) :
+    ¬ anyG O (extractedFrom (fun y ↦ c (.inl y)) (fun t ↦ c (.inr t))
+      (leanVmSeed (bytecodeWords x.1) (publicInputDigest x.2)) (nodeAt anyProgram (stmtHistory x))
+      (stmtHistory x) π) := by
+  rintro ⟨x', h', he, hG⟩
+  rw [nodeAt_stmtHistory, extractedFrom_eq _ _ _ _ _ _ hv] at he
+  obtain rfl := stmt_eq_of_prefix ⟨_, he.symm⟩ (List.prefix_append _ _)
+  rw [List.append_cancel_left he] at hg
+  exact hg hG
+
 /-! ## Knowledge soundness for chosen statements -/
 
 /-- **Knowledge soundness for adversarially chosen statements.** An adversary of `QA` queries
@@ -629,12 +646,13 @@ theorem leanVm_knowledge (A : OracleComp KeccakCalls (Statement × Proof)) (QA :
     Pr{let z ← romExperiment A (verifierFam leanVmSeeds anyProgram)}[z.1.2 = true ∧
       ¬ Extracted O z.1.1.1.1 z.1.1.1.2 z.2 z.1.1.2] ≤
       ((QA + 13708 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 125 + failBound leanVmSeeds (QA + 13708)) := by
-  have h := romSound_of_imp anyProgram (anyCert O) leanVmSeeds (fun x ↦ rootOk_stmtHistory x) εmsg
+  have h := romSound_of_impG anyProgram (anyCert O) leanVmSeeds (fun x ↦ rootOk_stmtHistory x) εmsg
     (anyCert_bound O) A QA hA leanVmQueryBound isTotalQueryBound_leanVmFam
     (fun z c ↦ ¬ Extracted O z.1.1 z.1.2 c z.2)
     (fun z c hv hb ↦ by
       simp only [leanVmSeeds, nodeAt_stmtHistory] at hv
-      exact doomed_of_doomedRun O hv (doomed_of_not_extracted O z.1.1 z.1.2 hv hb))
+      obtain ⟨hd, hg⟩ := doomed_of_not_extracted O z.1.1 z.1.2 hv hb
+      exact ⟨doomed_of_doomedRun O hv hd, not_anyG_of O hv hg⟩)
   rwa [leanVmQueryBound_eq] at h
 
 /-- **The extracted witness represents a valid execution, for chosen statements.** An adversary
@@ -651,15 +669,16 @@ theorem leanVm_execution (A : OracleComp KeccakCalls (Statement × Proof)) (QA :
         ∃ t, AssignmentRepresents (witnessOf z.1.1.1.1 s q) t ∧
           ValidExecution z.1.1.1.1 z.1.1.1.2 t] ≤
       ((QA + 13708 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 125 + failBound leanVmSeeds (QA + 13708)) := by
-  have h := romSound_of_imp anyProgram (anyCert O) leanVmSeeds (fun x ↦ rootOk_stmtHistory x) εmsg
+  have h := romSound_of_impG anyProgram (anyCert O) leanVmSeeds (fun x ↦ rootOk_stmtHistory x) εmsg
     (anyCert_bound O) A QA hA leanVmQueryBound isTotalQueryBound_leanVmFam
     (fun z c ↦ ¬ ∃ (s : Sizes) (q : Column (leanIsaμ z.1.1 s)),
         extractStack O z.1.1 z.1.2 c z.2 = some ⟨s, q⟩ ∧
         ∃ t, AssignmentRepresents (witnessOf z.1.1 s q) t ∧ ValidExecution z.1.1 z.1.2 t)
     (fun z c hv hb ↦ by
       simp only [leanVmSeeds, nodeAt_stmtHistory] at hv
-      exact doomed_of_doomedRun O hv (doomed_of_not_extracted O z.1.1 z.1.2 hv
-        fun ⟨s, q, hx, hs, hM⟩ ↦ hb ⟨s, q, hx, execution_of_extracted hs hM⟩))
+      obtain ⟨hd, hg⟩ := doomed_of_not_extracted O z.1.1 z.1.2 hv
+        fun ⟨s, q, hx, hs, hM⟩ ↦ hb ⟨s, q, hx, execution_of_extracted hs hM⟩
+      exact ⟨doomed_of_doomedRun O hv hd, not_anyG_of O hv hg⟩)
   rwa [leanVmQueryBound_eq] at h
 
 /-! ## The numbers -/

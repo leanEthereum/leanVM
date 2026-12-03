@@ -1,17 +1,18 @@
-//! The entry point that proves one node of an aggregation tree.
+//! The entry point that proves one node of an aggregation tree. The witness streams it pushes, and their order, are
+//! transcribed in Lean as `formal/Statement/LeanVmGuestProver.lean`'s `honestPushes`: a change here lands there too.
 
 use super::cells::count;
 use super::child::gen_verify;
 use super::coverage::plan_coverage;
 use super::deferred::{DeferredBytecodeClaim, aggregate_deferred_claims, bytecode_sums};
 use super::error::AggregateError;
-use super::guest::{fs_seed, unified_guest};
+use super::guest::{fiat_shamir_iv_scalars, unified_guest};
 #[cfg(any(test, feature = "fuzzing"))]
 use super::hints::FORGE;
 use super::hints::{Hints, lean_sphincs_hints, lean_xmss_hints};
-use super::proof::{AggregateClaims, AggregateProof, OutputClaims, is_sorted};
+use super::proof::{AggregateProof, is_sorted};
 use super::statement::{lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest};
-use super::{MAX_LOG_INV_RATE, MAX_RECURSIONS, MIN_LOG_INV_RATE};
+use super::{AggregateClaims, MAX_LOG_INV_RATE, MAX_RECURSIONS, MIN_LOG_INV_RATE, OutputClaims};
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use isa::{Prover, Stats};
 use lean_da::CELLS_PER_ROW;
@@ -19,6 +20,7 @@ use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::{from_scalar, public_input_bytes, to_scalar};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use primitives::field::F128;
+use std::sync::{Mutex, PoisonError};
 
 /// Aggregate leanXMSS and leanSPHINCS signatures, blobs and the claims of child proofs, on the prover `P`, also
 /// returning the prover's statistics (what the CLI's benchmarks report).
@@ -30,10 +32,12 @@ use primitives::field::F128;
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`];
 ///   higher gives smaller proof size but slower proving time.
 ///
+/// Calls run one at a time: a second waits for the first.
+///
 /// # WARNING
 /// - Signatures and children must be valid (children checked with [`AggregateProof::verify`]):
 ///   otherwise proving fails.
-/// - Do not run two `aggregate` calls at once in one process, and call [`P::init`](Prover::init) once before the first.
+/// - Call [`P::init`](Prover::init) once before the first.
 pub fn aggregate<P: Prover>(
     children: &[(AggregateClaims, AggregateProof)],
     raw_lean_xmss: Vec<(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)>,
@@ -42,6 +46,13 @@ pub fn aggregate<P: Prover>(
     output: OutputClaims,
     log_inv_rate: usize,
 ) -> Result<(AggregateClaims, AggregateProof, Stats), AggregateError> {
+    // Two proofs at once would share the pool and hold both proofs' memory.
+    static PROVING: Mutex<()> = Mutex::new(());
+    let _proving = PROVING.lock().unwrap_or_else(PoisonError::into_inner);
+    // Proving checks the rate too, but only after the witness is built.
+    if !(MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE).contains(&log_inv_rate) {
+        return Err(AggregateError::InvalidInput("log_inv_rate out of range"));
+    }
     let node = build_node::<P>(children, raw_lean_xmss, raw_lean_sphincs, blobs, output)?;
     let public_input = node.public_input.map(|x| to_scalar(&x));
     let (proof, stats) =
@@ -81,7 +92,6 @@ pub fn build_node<P: Prover>(
         OutputClaims::All => None,
         OutputClaims::Only(claims) => Some(claims),
     };
-    // Proving checks the rate too, but only after the witness is built.
     if children.len() > MAX_RECURSIONS {
         return Err(AggregateError::InvalidInput("more than MAX_RECURSIONS children"));
     }
@@ -90,7 +100,7 @@ pub fn build_node<P: Prover>(
     let own = children.len();
     let (da_pick, da_root) = match (blobs, declare.map(|claims| claims.da_commitment)) {
         (Some(matrix), declared) => {
-            let root = Some(matrix.top_root());
+            let root = Some(matrix.commitment());
             if declared.is_some_and(|declared| declared != root) {
                 return Err(AggregateError::InvalidInput("a node with blobs publishes their root"));
             }
@@ -107,10 +117,22 @@ pub fn build_node<P: Prover>(
             .map(|i| (i, root))
             .ok_or(AggregateError::InvalidInput("the requested DA root is not a child's"))?,
     };
+    // A root whose digest is zero is published from the node's own slot, which holds zeros without blobs, as
+    // `formal/`'s `daPick` does.
+    let da_pick = if verifier::da::digest(da_root) == [0; 32] {
+        own
+    } else {
+        da_pick
+    };
 
     // The request's checks, on the claim lists alone, before any costly work.
     if !children.iter().all(|(claims, _)| is_sorted(claims)) {
         return Err(AggregateError::InvalidChild);
+    }
+    if declare.is_some_and(|claims| !is_sorted(claims)) {
+        return Err(AggregateError::InvalidInput(
+            "the requested claim lists are not strictly sorted",
+        ));
     }
     let raw_lean_xmss_claims = sorted_claims(&mut raw_lean_xmss);
     let raw_lean_sphincs_claims = sorted_claims(&mut raw_lean_sphincs);
@@ -160,7 +182,7 @@ pub fn build_node<P: Prover>(
             count(usize::from(blobs.is_some())),
         ],
     );
-    hints.push("fs_seed", fs_seed().to_vec());
+    hints.push("fiat_shamir_iv", fiat_shamir_iv_scalars().to_vec());
     // Both lists in the guest's order, leanXMSS first: each one's split, its declared claims, then its duplicates.
     let lean_xmss_cells: Vec<[F128; 4]> = cover.lean_xmss.signers.iter().map(lean_xmss_claim_cells).collect();
     let lean_sphincs_cells: Vec<[F128; 4]> = cover
@@ -242,7 +264,7 @@ pub fn build_node<P: Prover>(
                 }
             }
         }
-        hints.push("child_defer", carried[i].cells());
+        hints.push("child_defer", carried[i].to_words());
         let child_da = verifier::da::digest(claims.da_commitment);
         hints.push("child_da", hash_to_scalars(&child_da).to_vec());
         hints.extend(verified?);
@@ -272,15 +294,16 @@ pub fn build_node<P: Prover>(
     };
 
     if let Some(matrix) = blobs {
-        let commitment = matrix.top_root();
+        let commitment = matrix.commitment();
         hints.push(
             "da_challenge",
             vec![from_scalar(verifier::da::membership_challenge(&commitment))],
         );
         hints.push("da_n_blobs", vec![count(matrix.n_blobs())]);
-        // Padding rows are constants the guest bakes, so only the real rows' symbols ride the stream.
-        for j in 0..CELLS_PER_ROW {
-            for cell in matrix.column(j).expect("a column below CELLS_PER_ROW") {
+        // Padding rows are constants the guest bakes, so only the real rows' symbols ride the stream, blob by blob.
+        for i in 0..matrix.n_blobs() {
+            for j in 0..CELLS_PER_ROW {
+                let cell = matrix.cell(i, j).expect("a cell of a blob below n_blobs");
                 hints.push("da_symbols", cell.iter().map(|&w| F128::from(w)).collect());
             }
         }

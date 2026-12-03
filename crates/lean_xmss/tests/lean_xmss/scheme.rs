@@ -36,6 +36,73 @@ fn full_key_signs_and_verifies() {
     assert!(!verify(&pk, &other_message, &first));
 }
 
+/// A key loaded from its cache signs as the original.
+#[test]
+fn cache_round_trip() {
+    let seed = [2; SECRET_KEY_LEN];
+    let (sk, pk) = key_gen(&seed);
+    let (first, other) = ((3 << LAYER_HEIGHT) + 77, (9 << LAYER_HEIGHT) + 65535);
+    sk.prepare(first);
+    sk.prepare(other);
+    let bytes = sk.cache_to_bytes();
+    let loaded = LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &bytes).unwrap();
+    assert_eq!(loaded.public_key(), pk);
+    assert_eq!(loaded.cache_to_bytes(), bytes);
+    for leaf_index in [first, other] {
+        assert_eq!(
+            sign(&loaded, &test_message(), leaf_index),
+            sign(&sk, &test_message(), leaf_index)
+        );
+    }
+    assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &bytes[1..]).is_none());
+
+    // Tampered bytes are refused: a top node, a bottom tree's index, a bottom node, its signature.
+    for at in [
+        0,
+        CACHED_TREE_SIZE,
+        CACHED_TREE_SIZE + CACHED_BOTTOM_SIZE - 1,
+        CACHED_TREE_SIZE + 4,
+    ] {
+        let mut tampered = bytes.clone();
+        tampered[at] ^= 1;
+        assert!(
+            LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &tampered).is_none(),
+            "byte {at}"
+        );
+    }
+    // So is another key's cache.
+    let (_, other_pk) = key_gen(&[9; 32]);
+    assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &other_pk, &bytes).is_none());
+}
+
+/// The cache keeps as many bottom trees as set, the most recently used.
+#[test]
+fn cache_keeps_the_set_number_of_bottom_trees() {
+    let seed = [3; SECRET_KEY_LEN];
+    let (sk, pk) = key_gen(&seed);
+    let cached = |sk: &LeanXmssExpandedSecretKey| {
+        sk.cache_to_bytes()[CACHED_TREE_SIZE..]
+            .chunks(CACHED_BOTTOM_SIZE)
+            .map(|b| b[0])
+            .collect::<Vec<_>>()
+    };
+    let size = DEFAULT_BOTTOM_TREE_CACHE_SIZE as u8 + 1;
+    sk.set_bottom_tree_cache_size(size.into());
+    for tree in 0..=size {
+        sk.prepare(u32::from(tree) << LAYER_HEIGHT);
+    }
+    assert_eq!(cached(&sk), Vec::from_iter(1..=size));
+
+    // A loaded key keeps every saved tree, even beyond the default size.
+    let loaded = LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &sk.cache_to_bytes()).unwrap();
+    assert_eq!(loaded.cache_to_bytes(), sk.cache_to_bytes());
+
+    // Using a tree makes it the most recently used; shrinking keeps the most recently used.
+    sk.prepare(u32::from(size - 1) << LAYER_HEIGHT);
+    sk.set_bottom_tree_cache_size(2);
+    assert_eq!(cached(&sk), [size, size - 1]);
+}
+
 /// Pins a full key's public key and one signature's bytes, so that a change to the
 /// seed derivation, the addresses, the hash inputs or the serialization cannot pass
 /// unnoticed. An implementation of `doc/lean_xmss` written from the text alone gives

@@ -108,7 +108,7 @@ fn parse_expr_at_depth(s: &str) -> Result<Expr, String> {
             let [lo, hi] = split_top(args, ',')[..] else {
                 return Err(bad());
             };
-            if !is_ident(var.trim()) {
+            if binding_name(var, "comprehension variable").is_err() {
                 return Err(bad());
             }
             return Ok(Expr::ListComp(
@@ -144,6 +144,13 @@ fn parse_expr_at_depth(s: &str) -> Result<Expr, String> {
         && s.ends_with(')')
     {
         let name = s[..open].trim().to_string();
+        // A `Const` specialization is `f__L1`, so a call spelled that way would run it or fail by lowering order.
+        if name.contains("__") {
+            return Err(format!(
+                "`{name}`: a function's name may not contain `__`, which is reserved for the names the \
+                 compiler generates"
+            ));
+        }
         // Before its arguments: a `lambda` arm is no expression, and failing on it would name the wrong problem.
         if name == "match" {
             return Err(
@@ -193,6 +200,7 @@ fn parse_expr_at_depth(s: &str) -> Result<Expr, String> {
         return Ok(Expr::Call(name, args));
     }
     if s.chars().all(|c| c.is_alphanumeric() || c == '_') && !s.is_empty() {
+        not_reserved(s)?;
         return Ok(Expr::Var(s.to_string()));
     }
     if s.is_empty() {
@@ -433,6 +441,50 @@ pub(super) fn strip_comment(raw: &str) -> &str {
     raw
 }
 
+/// The first thing on a comment-free line that Python reads as string syntax other than this parser's, which takes
+/// a string literal to run from one `"` to the next. Python reads a backslash in one as an escape (`"a\"` does not
+/// end there), a `'` as opening one, two literals in a row as one (`"""` opening a triple-quoted string, which may
+/// span lines), and a letter before the quote as a prefix (`f"{check(x)}"` runs `check(x)`). Each time the parser
+/// found a different end to the string, and so to the line: a `#` that Python reads inside a string began a comment
+/// here, dropping the statement after it, and a `#` that Python reads as a comment hid nothing.
+pub(super) fn python_string_mismatch(line: &str) -> Option<&'static str> {
+    let b = line.as_bytes();
+    let mut in_str = false;
+    for (i, &c) in b.iter().enumerate() {
+        if c == b'\\' {
+            return Some("a backslash, which Python reads as an escape");
+        }
+        if in_str {
+            in_str = c != b'"';
+            continue;
+        }
+        match c {
+            b'\'' => return Some("a `'`, which opens a string in Python"),
+            b'"' if line[..i].trim_end().ends_with('"') => {
+                return Some(
+                    "two string literals in a row, which Python reads as one (`\"\"\"` opens a triple-quoted one)",
+                );
+            }
+            b'"' if i > 0 && (b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_') => {
+                return Some("a string prefix, which changes how Python reads the string (`f\"{e}\"` evaluates `e`)");
+            }
+            b'"' => in_str = true,
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The first non-ASCII character of a comment-free line outside its string literals. Python reads only an
+/// identifier there, NFKC-normalized (`𝐱` is `x`), where this parser would read another name.
+pub(super) fn non_ascii_code(line: &str) -> Option<char> {
+    let mut in_str = false;
+    line.chars().find(|&c| {
+        in_str ^= c == '"';
+        !in_str && !c.is_ascii()
+    })
+}
+
 /// The first top-level comparison operator in `s`. Used only on a line that
 /// reached the bare-call fallback, so an `assert` or an assignment never gets
 /// here and a comparison nested in a call sits at depth > 0.
@@ -458,14 +510,36 @@ pub(super) fn is_ident(s: &str) -> bool {
     matches!(cs.next(), Some(c) if c.is_alphabetic() || c == '_') && s.chars().all(|c| c.is_alphanumeric() || c == '_')
 }
 
+/// The compiler's own names begin with `__` (a loop's `__nextN` and `__boundN`, a keyword argument's marker), so
+/// a program's name beginning with it could take one's place: a `__next0` read in a loop body was the counter.
+pub(super) fn not_reserved(name: &str) -> Result<(), String> {
+    if name.starts_with("__") {
+        return Err(format!(
+            "`{name}`: a name may not begin with `__`, which is reserved for the names the compiler generates"
+        ));
+    }
+    Ok(())
+}
+
 /// A binding or parameter name, validated. Anything else here is a mis-split
 /// (`x /`, `x !`) or a top-level constant substituted into a binding position:
 /// constants are replaced textually, so `V = 8` with `def scale(V)` arrives as a
 /// parameter literally named `8` while the body's `V` reads the constant.
 /// `zkDSL.md` §Global constants reserves the name; this enforces it.
+///
+/// Nor is `GEN`. The parser reads that name as the generator wherever it stands, so a local, parameter or counter
+/// called `GEN` was bound and never read, where Python reads it from then on: `GEN = x` then `assert GEN == 2`
+/// compiled as `assert g == 2`, which holds whatever `x` is.
 pub(super) fn binding_name(raw: &str, what: &str) -> Result<String, String> {
     let n = raw.trim();
     if is_ident(n) {
+        not_reserved(n)?;
+        if n == "GEN" {
+            return Err(format!(
+                "`GEN` is the generator wherever it stands, so a {what} called `GEN` would never be read, where \
+                 Python reads it from then on. Rename it"
+            ));
+        }
         return Ok(n.to_string());
     }
     Err(format!(

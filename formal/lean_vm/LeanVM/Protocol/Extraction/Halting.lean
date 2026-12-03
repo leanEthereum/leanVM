@@ -9,8 +9,15 @@
 
 module
 
-public import LeanVM.Protocol.Extraction.Run
-public import LeanVM.Protocol.EndToEnd.Sound.Extractor
+import LeanVM.Protocol.Extraction.Run
+import LeanVM.Protocol.EndToEnd.Sound.Extractor
+public import LeanVM.Protocol.Extraction.Defs
+public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
+import LeanVM.Protocol.EndToEnd.Execution
+public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
+public import ArkLib.Data.CodingTheory.ReedSolomon
+public import CompPoly.Univariate.Lagrange
+public import Mathlib.Tactic
 
 /-!
 # The step cap
@@ -26,11 +33,6 @@ public import LeanVM.Protocol.EndToEnd.Sound.Extractor
 * **`haltingRunC_eq_of_extracted`**: for a stack satisfying the leanISA relation at admissible
   sizes, the capped search on its memory image is `haltingRun`, and
   **`candidateExecution_of_extracted`**: it gives a valid execution.
-
-**The cap is structural.** **`stepCap_le_stack`**: `stepCap (verifierLayout prog s)` is at most
-`2^μ`, the stack's size: the six opcode tables, the memory and the bytecode each own a committed
-column, hence a block of the stack of their height. **`stepCap_le_maxMu`**: at admissible sizes, at
-most `2^30`.
 -/
 
 namespace LeanVM.Protocol.Halting
@@ -151,26 +153,7 @@ theorem rows_le_stepCap (s : Sizes) (q : Column (leanIsaμ prog s)) (hκ : s.log
 
 end Rows
 
-/-! ## 2. The cap is structural -/
-
-section Structural
-
-variable (prog : LeanIsaProgram) (s : Sizes)
-
-/-- Every opcode table has a column. -/
-theorem width_opIdx_pos : ∀ j : Fin 6, 0 < width (opIdx j) := by decide +kernel
-
-/-- A committed column of each table the cap counts: `MEMORY_0`, `BYTECODE_FINAL_COUNTERS`, and the last column of
-each opcode table. -/
-def capCol : Fin 8 → Col
-  | ⟨0, _⟩ => memCol 0
-  | ⟨1, _⟩ => bfcntCol
-  | ⟨j + 2, h⟩ => ⟨opIdx ⟨j, by omega⟩,
-      ⟨width (opIdx ⟨j, by omega⟩) - 1, by have := width_opIdx_pos ⟨j, by omega⟩; omega⟩⟩
-
-end Structural
-
-/-! ## 3. On the extracted stack -/
+/-! ## 2. On the extracted stack -/
 
 section Extracted
 
@@ -214,8 +197,7 @@ theorem haltingRunC_eq_of_extracted {s : Sizes} {q : Column (leanIsaμ prog s)}
   omega
 
 /-- **A stack satisfying the leanISA relation at admissible sizes has a valid execution**, the one
-`candidateExecution` returns. With `haltingRunC_eq_of_extracted` this replaces `haltingRun_valid`
-and `haltingRun_imageOf` in `extractor_of_extracted`. -/
+`candidateExecution` returns. -/
 theorem candidateExecution_of_extracted {s : Sizes} {q : Column (leanIsaμ prog s)}
     (hs : s.Admissible prog) (h : M3Holds (leanIsaInstance prog s) input q) :
     ∃ t, candidateExecution prog input (verifierLayout prog s) (q.values : Vector K (2 ^ _)) =

@@ -8,8 +8,8 @@ after `guest-core` (`regen-guest.sh`, step `vt`):
 
 The generators run in a scratch mirror of `Tables/` (the body dumped by `dump.py` there, nothing
 left in this directory), in dependency order; `--check` writes nothing and fails naming each stale
-module. A module written whole gets a "do not edit" line in its header; four modules are partly
-written (the data definitions of `Vt/FormsData`, `Vt/FormsPad`, `Vt/EvalsT` and `VtC/FData`).
+module. A module written whole gets a "do not edit" line in its header and is marked generated (`genfiles.mark`); three modules are partly
+written (the data definitions of `Vt/FormsData`, `Vt/FormsPad` and `Vt/EvalsT`).
 The generators read the body at fixed statement positions, so a change to `verify_tables` itself
 is a change to them.
 """
@@ -19,6 +19,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 TABLES = Path('LeanVM/Guest/B1/Tables')
+sys.path.insert(0, str(HERE.parent))
+import genfiles  # noqa: E402
 NOTE = '  Do not edit: `scripts/b1c-vt/all.py` writes it (`regen-guest.sh`, step `vt`).\n'
 
 # (generator and its arguments, the modules it writes whole, the module its stdout is)
@@ -26,7 +28,7 @@ JOBS = [
     (['gendiff.py'], ['Vt/FormsDiff'], None),
     (['genbterms.py'], [], None),
     (['genevals.py'], [], None),
-    (['genfdata.py'], [], None),
+    (['genfdata.py'], ['VtC/FDataD'], None),
     (['gensel.py'], ['Vt/SelBlocks'], None),
     (['genshared.py'], ['Vt/SharedT'], None),
     (['gensort.py'], ['Vt/SortT'], None),
@@ -35,7 +37,6 @@ JOBS = [
 ] + [(['mk.py', str(t)], [f'Vt/FormsT{t}'], None) for t in range(5)] + [
     (['-c', 'import mk; mk.gen_t5()'], ['Vt/FormsT5a', 'Vt/FormsT5b', 'Vt/FormsT5'], None),
     (['genair.py'], ['Vt/Air'], None),
-    (['gencshared.py'], ['VtC/SShT'], None),
     (['gencsort.py'], ['VtC/SGrpT'], None),
     (['gentwins.py'], [f'VtC/F{b}' for b in
                        ['Forms0', 'Forms1', 'Forms2', 'Forms3', 'Forms4', 'Forms5', 'Forms5a', 'Forms5b', 'Air']], None),
@@ -44,7 +45,7 @@ JOBS = [
     (['genbglue.py'], [], 'VtC/BGlueGen'),
     (['genstores.py'], [], 'VtC/Stores'),
 ]
-PARTLY = ['Vt/FormsData', 'Vt/FormsPad', 'Vt/EvalsT', 'VtC/FData']
+PARTLY = ['Vt/FormsData', 'Vt/FormsPad', 'Vt/EvalsT']
 
 
 def noted(text):
@@ -77,7 +78,7 @@ def main(check):
             run(['-c', f'import sys; sys.path.insert(0, "."); {args[1]}'] if args[0] == '-c' else args, out)
         for m in whole:
             p = mirror / TABLES / f'{m}.lean'
-            p.write_text(noted(p.read_text()))
+            p.write_text(genfiles.mark(noted(p.read_text())))
         stale = []
         for m in whole + PARTLY:
             new = (mirror / TABLES / f'{m}.lean').read_text()

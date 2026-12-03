@@ -1,4 +1,190 @@
+import LeanVM.Protocol.Verifier.Cost
+import LeanVM.Protocol.WithHash
+import LeanVM.Protocol.Verifier.DeferredShape
 import LeanVM.Protocol.Verifier
+import LeanVM.Protocol.WithHashBridge
+
+-- tests/LeanVMTests/Protocol/Verifier/Cost.lean
+section
+
+/-!
+# The query cost of verifier programs
+
+Regression and negative tests for `LeanVM.Protocol.Compile.Cost` and
+`LeanVM.Protocol.Verifier.Cost`.
+
+* The calculus, in quarters of a query: a small program with a commitment and an opening has
+  the cost the accounting gives, and the conditions doing the work are load-bearing: a
+  commitment taller than the height bound, an opening charged per position and level, and a
+  budget one short are refuted.
+* The leanVM constants: the bound is `13708`; the height bound is attained by an admissible
+  ladder (`μ = 30` at rate `4`), and the WHIR bound by the ladder at `μ = 28`, rate `1`.
+* The seed: the leanVM seeding has three hash steps.
+* An executed run: the compiled leanVM verifier, its hash and permutation counting their calls,
+  rejects a garbage proof at the first GKR layer after exactly the queries the sponge makes,
+  within the bound.
+-/
+
+namespace LeanVMTests.Protocol.Verifier.Cost
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.KeccakHash LeanVM.Semantics
+
+/-! ## The calculus -/
+
+/-- A read, a commitment of height `3`, and an opening of two positions. -/
+def small : VerifierProgram Bool := do
+  let _ ← VerifierProgram.readScalar
+  VerifierProgram.readCommitment 3 1
+  let _ ← VerifierProgram.queryOpenings 0 [5, 6]
+  return true
+
+/-- Its cost at height `3`, in quarters: `1 + 2 + 4 · 2 · (1 + 3) = 35`. -/
+theorem small_cost : small.CostLE 3 35 :=
+  VerifierProgram.Costs.seq VerifierProgram.Costs.readE (fun _ _ ↦ VerifierProgram.Costs.seq
+      (VerifierProgram.Costs.commitP 1 le_rfl)
+    (fun _ _ ↦ VerifierProgram.Costs.seq (VerifierProgram.Costs.queryP 0 _) (fun _ _ ↦ trivial)
+        (by decide))
+    (by decide)) (by decide)
+
+/-- Its query bound against the random oracles, with a seed of one permutation. -/
+example (π : Proof) :
+    OracleComp.IsTotalQueryBound (verifierComp ⟨[], fun _ ↦ default⟩ small π) (0 + 1 + 35 / 4) :=
+  isTotalQueryBound_verifierComp small_cost _ π
+
+/-- One short of the budget is refuted. -/
+example : ¬ small.CostLE 3 34 := by
+  intro h
+  obtain ⟨-, h⟩ := h
+  obtain ⟨-, -, h⟩ := h 0
+  exact absurd (h.1) (by decide)
+
+/-- A commitment taller than the height bound is refuted, whatever the budget. -/
+example (n : ℕ) : ¬ (VerifierProgram.readCommitment 5 1).CostLE 4 n := fun h ↦ absurd h.1
+    (by decide)
+
+/-- An opening is charged one leaf and one level per position: two positions at height `3` cost
+`8` queries, `32` quarters, not `31`. -/
+example : ¬ (VerifierProgram.queryOpenings 0 [0, 1]).CostLE 3 31 := fun h ↦ absurd h.1 (by decide)
+
+/-! ## The leanVM constants -/
+
+example : leanVmQueryBound = 13708 := leanVmQueryBound_eq
+
+/-- The WHIR bound is attained, by the ladder at `μ = 28`, rate `1`. -/
+example : whirCost costHeight 28 ((Whir.ladder 28 1).getD []) = whirBound := by
+  decide +kernel
+
+/-- The height bound is attained: the stack's commitment at `μ = 30`, rate `4`, has height
+`30 - 6 + 4 = 28`. -/
+example : stackHeightLE (costHeight - 1) 30 ((Whir.ladder 30 4).getD []) = false := by
+  decide +kernel
+
+/-- The bus depth bound: `54` blocks of `2^30` rows. -/
+example : gkrCost 36 0 = gkrBound := by decide
+
+/-- The seed has `1` hash, the IV's. -/
+example (bytecode : List K) (publicInput : Digest256) :
+    (leanVmSeed bytecode publicInput).hs.length = 1 := rfl
+
+/-! ## An executed run -/
+
+/-- The driver's 64-bit word generator. -/
+def fw (k lane : ℕ) : ℕ :=
+  ((k + 1) * 0x9E3779B97F4A7C15 + lane * 0xD1B54A32D192ED03 + 0x632BE59BD9B4E019) % 2 ^ 64
+
+/-- An `E` element from its two limbs. -/
+def e (c0 c1 : ℕ) : E := E.ofLimbs (K.ofBits c0) (K.ofBits c1)
+
+/-- The bytecode: 32 words. -/
+def sampleBytecode : List K := (List.range 32).map fun i ↦ K.ofBits (fw i 9)
+
+/-- The public input. -/
+def samplePublicInput : Digest256 := Vector.ofFn fun j : Fin 4 ↦ (fw j 10).toUInt64
+
+/-- The sizes (memory `2^16`, small tables, rate `4`), two root halves, then `n` scalars. -/
+def stream (n : ℕ) : List E :=
+  [eOfNat 16] ++ [2, 1, 1, 2, 2, 3].map eOfNat ++ [eOfNat 4] ++
+    [e (fw 8 0) (fw 8 1), e (fw 9 0) (fw 9 1)] ++
+    (List.range n).map fun k ↦ e (fw (10 + k) 0) (fw (10 + k) 1)
+
+/-- Keccak-256, counting its calls. -/
+def countingHash (x : Bytes) : StateM ℕ Digest256 := do
+  modify (· + 1)
+  return keccak256 x
+
+/-- Keccak-f[1600], counting its calls. -/
+def countingPerm (s : KeccakState) : StateM ℕ KeccakState := do
+  modify (· + 1)
+  return keccakF1600 s
+
+/-- The verdict and the number of queries of the compiled verifier on a stream. -/
+def countedRun (n : ℕ) : Bool × ℕ :=
+  (verifyWithHash countingHash countingPerm sampleBytecode samplePublicInput ⟨stream n, []⟩).run 0
+
+-- Rejected at the stack commitment's out-of-domain proof of work (the garbage nonce fails its
+-- `15` bits), after the IV's hash and the seed's permutation, then the sponge's permutations: the
+-- fifth of the `8` sizes, the first half of the root (four scalars waiting each time), and the
+-- nonce's own.
+#guard countedRun 100 = (false, 1 + 1 + 1 + 1 + 1)
+#guard (countedRun 100).2 ≤ leanVmQueryBound
+
+end LeanVMTests.Protocol.Verifier.Cost
+
+end
+
+-- tests/LeanVMTests/Protocol/Verifier/Deferred.lean
+section
+
+/-!
+# Tests: the deferring verifier, its claims true
+
+* `verify_of_verifyDeferred` and `verifyDeferred_shaped` rest on Lean's three standard axioms.
+* **The condition doing the work.** A false claim on the bytecode does not refine the computed
+  value: with the empty bytecode, whose multilinear extension is `0`, a claim of `1` at the empty
+  point is accepted where the computed value is `0`, so `Evaluations.Le` fails and the deferring
+  verifier's acceptance says nothing of the deployed one's.
+* A true claim, the bytecode `[1]`'s value `1` at the empty point, refines.
+-/
+
+namespace LeanVMTests.Protocol.Verifier.Deferred
+
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+
+/-- info: 'LeanVM.Protocol.Verifier.verify_of_verifyDeferred' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Protocol.Verifier.verify_of_verifyDeferred
+
+/-- info: 'LeanVM.Protocol.Verifier.verifyDeferred_shaped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Protocol.Verifier.verifyDeferred_shaped
+
+theorem le_ret {a b : E} (h : VerifierProgram.Le (VerifierProgram.ret a) (VerifierProgram.ret b)) :
+    a = b := by
+  cases h; rfl
+
+/-- A claim of `value` on the bytecode at the empty point. -/
+def claimAt (value : E) : BytecodeClaim := ⟨[], value⟩
+
+/-- A false claim does not refine: the empty bytecode's value is `0`, the claim `1`. -/
+example : ¬ Evaluations.Le [] (claimedBytecodeValue (claimAt 1)) computedBytecodeValue := by
+  intro h
+  have h0 := h [] 1
+  have hz : multilinearEval (List.map ofK []) [] ≠ 1 := by simp [multilinearEval]
+  simp only [claimedBytecodeValue, computedBytecodeValue, VerifierProgram.require, claimAt,
+      true_and, ↓reduceIte, hz] at h0
+  cases h0
+
+/-- A true claim on the bytecode: `[1]`'s value at the empty point is `1`. -/
+example : multilinearEval ([1].map ofK) (claimAt 1).bytecodePoint = (claimAt 1).bytecodeValue := by
+  simp [multilinearEval, claimAt, ofK]
+
+end LeanVMTests.Protocol.Verifier.Deferred
+
+end
+
+-- tests/LeanVMTests/Protocol/Verifier/Helpers.lean
+section
 
 /-!
 # Verifier helper tests: differential against the verifier at its pin
@@ -23,8 +209,8 @@ padding rows, `jump_constraints`, `keccak_cell_lanes`, `layout_limb`, the `q_kec
 (`qkeccak_slot`) and output columns; `build_layout` on a sample bytecode and sizes (log-heights,
 stack log-size, every placement, every bus block's shape and flushed tuple at a sample row),
 `bus_layout` of the three sides; `derive_config` on all 56 admissible pairs; `along`,
-`linear_transpose`, `instance_weights`, the slot weights of `open`, the RMFE's factors,
-`RMFE_EMBED`, `RMFE_PROJECT`, the carry-less product and division and the Keccak reduction's
+`linear_transpose`, `instance_weights`, the slot weights of `open`,
+`RMFE_EMBED`, `RMFE_PROJECT`, the carry-less product and the Keccak reduction's
 constants; `KECCAK_RC`, `KECCAK_RHO`, `KECCAK_PI`, `keccak_f`, `keccak_hash` across the block
 boundary, the sponge's `duplex`, `sample` and `absorb_nonce`; `TAG` (`versionTag`), the IV
 (`fiatShamirIv`), the public input's halves, and the Fiat-Shamir seed (`Sponge::new`: Keccak-f of
@@ -89,7 +275,7 @@ def busProbe (frameworkLogRows : List ℕ) (blocks : List BusBlock) : ℕ × Lis
   (bl.depth, (bl.framework ++ bl.tables).map fun q ↦ (q.variableCount, q.index))
 
 /-- The sample public input: the 32 bytes `fw(i, 10) mod 256`. -/
-def samplePublicInput : Digest :=
+def samplePublicInput : Digest256 :=
   digestOfBytes ((List.range 32).map fun i ↦ (fw i 10 % 256).toUInt8)
 
 /-- The `n` bytes `fw(i, 15) mod 256`, hashed across Keccak-256's block boundary. -/
@@ -134,12 +320,6 @@ def slotProbe (first count : ℕ) : ℕ × Bool × E :=
 /-- The pairs the carry-less product is probed at: a 20-bit and a 12-bit polynomial. -/
 def carrylessInputs : List (ℕ × ℕ) :=
   (List.range 4).map fun i ↦ (fw i 13 % 2 ^ 20, fw i 14 % 2 ^ 12)
-
-/-- The pairs the carry-less division is probed at: a 40-bit dividend by a degree-11 divisor, then
-two small ones. -/
-def divmodInputs : List (ℕ × ℕ) :=
-  (List.range 4).map (fun i ↦ (fw i 13 % 2 ^ 40, fw i 14 % 2 ^ 12 ||| 2 ^ 11)) ++
-    [(0b1011, 0b10), (5, 0b100101)]
 
 /-- The Keccak reduction's and the layout's constants, in the driver's order. -/
 def keccakConstants : List ℕ :=
@@ -758,14 +938,10 @@ def refConfigs : List (ℕ × ℕ × List ℕ × List ℕ × List ℕ) :=
      (e 0xfc501772b3dd0922 0x4086d18d1e79f0f7), (e 0xa3ccb4106931fc89 0x7249f88792352b6a),
      (e 0x3356022b7c67f956 0xaf170f5564911e72), (e 0xb6c9bb9d329b71bd 0x65a3d0bc80700cb7)]
 
-#guard (slotProbe 0 2) =
-    (64, true, (e 0xee64d4d570e2c99e 0x44df39a864249bb5))
-
-#guard (slotProbe 1 1) =
-    (64, true, (e 0xcc1c5bf753aae3d9 0x9b117bda43b57d11))
-
-#guard (rmfeFactors) =
-    [(0b10, 1), (0b11, 1), (0b1011, 2), (0b1101, 2), (0b100101, 3), (0b101001, 3), (0b101111, 3)]
+-- Two probes in one evaluation, which computes the powers of `fe 620` once.
+#guard [slotProbe 0 2, slotProbe 1 1] =
+    [(64, true, (e 0xee64d4d570e2c99e 0x44df39a864249bb5)),
+      (64, true, (e 0xcc1c5bf753aae3d9 0x9b117bda43b57d11))]
 
 #guard (rmfeEmbed) =
     [0x40c50b, 0x7f79f2, 0x4b4e0a, 0x72740c, 0x5357da, 0x1d1c9e, 0x4be6e, 0x785246, 0x97cdc,
@@ -778,10 +954,6 @@ def refConfigs : List (ℕ × ℕ × List ℕ × List ℕ × List ℕ) :=
 
 #guard (carrylessInputs.map fun (a, b) ↦ carryless a b) =
     [0xbee80b8, 0x5d073452, 0x436b037e, 0x18ea27ac]
-
-#guard (divmodInputs.map fun (a, f) ↦ carrylessDivmod a f) =
-    [(0x1b08c182, 0x5e5), (0x1d3534da, 0x1c8), (0x95fdc62, 0xbb), (0x3f3d41f, 0x1b9), (0x5, 0x1),
-     (0x0, 0x5)]
 
 #guard (keccakConstants) =
     [12, 2, 1, 6, 9, 1600, 11, 5, 64, 16, 24, 47, 5, 4, 16, 30]
@@ -915,3 +1087,110 @@ them first) -/
      0x6d5f9ca9bf33253e]
 
 end LeanVMTests.Protocol.Verifier.Helpers
+
+end
+
+-- tests/LeanVMTests/Protocol/Verifier/Compiled.lean
+section
+
+/-!
+# The compiled verifier: the Fiat-Shamir sponge against the pinned one's, and garbage rejected
+
+`verify` is the compiled reading of `leanVmVerifierProgram` with Keccak-256 and Keccak-f[1600]. The
+honest proofs are the fixtures `tests/fixtures/verifier/*` (accepted by the compiled verifier
+`leanvm-verify`, `scripts/fuzz-verifier.py`); this file checks the compiled reading where the
+pinned verifier can be run without a proof, on the scalar stream `stream rate n`: the eight announced
+sizes (memory `2^16`, the row counts `4, 2, 2, 4, 4, 8`, the rate exponent), two root halves, then
+`n` scalars `fe(10 + k)`.
+
+* The seed and the sponge: the first two steps of the program (`readAnnouncedSizes`, `commitStack`)
+  and five challenges, in the compiled reading, give the challenges and the sponge state the
+  verifier's `Transcript` gives on the same stream after `next_scalars(8)`, `Digest::from_halves`
+  of `next_scalars(2)` and `samples(5)` (the verifier; a
+  driver of the port's scratch ran it at `afe891a73`, and nothing these steps read changed since). This binds the IV's preimage (the version tag, then the
+  bytecode), the seed permutation of the IV and the public input, the duplex absorbs with their
+  domain tags, the squeezes, the order of the reads, and the stack root's shape.
+* Garbage proofs run to a rejection: the empty proof and the stream cut after the root (the
+  verifier: `proof stream exhausted`), a hundred scalars after it (the verifier: `invalid grinding
+  nonce`, the stack's out-of-domain grind), and a rate exponent of `5` (`invalid PCS inverse
+  rate`).
+-/
+
+namespace LeanVMTests.Protocol.Verifier.Compiled
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
+
+/-- The driver's 64-bit word generator. -/
+def fw (k lane : ℕ) : ℕ :=
+  ((k + 1) * 0x9E3779B97F4A7C15 + lane * 0xD1B54A32D192ED03 + 0x632BE59BD9B4E019) % 2 ^ 64
+
+/-- An `E` element from its two limbs. -/
+def e (c0 c1 : ℕ) : E := E.ofLimbs (K.ofBits c0) (K.ofBits c1)
+
+/-- The driver's `fe(k)`. -/
+def fe (i : ℕ) : E := e (fw i 0) (fw i 1)
+
+/-- The bytecode: 32 words. -/
+def sampleBytecode : List K := (List.range 32).map fun i ↦ K.ofBits (fw i 9)
+
+/-- The public input: the 32 bytes `fw(i, 10) mod 256`. -/
+def samplePublicInput : Digest256 :=
+  digestOfBytes ((List.range 32).map fun i ↦ (fw i 10 % 256).toUInt8)
+
+/-- The sample row counts: `xor, mul, set, deref, jump, keccak`. -/
+def sampleRows : List ℕ := [4, 2, 2, 4, 4, 8]
+
+/-- The sizes, the root halves, then `n` scalars. -/
+def stream (rate n : ℕ) : List E :=
+  [eOfNat 16] ++ sampleRows.map eOfNat ++ [eOfNat rate] ++
+    [e (fw 8 0) (fw 8 1), e (fw 9 0) (fw 9 1)] ++ (List.range n).map fun k ↦ fe (10 + k)
+
+/-- The first two steps of the program, then five challenges. -/
+def prefixProgram : VerifierProgram (List E) := do
+  let (layout, rate) ← readAnnouncedSizes sampleBytecode
+  commitStack layout.stackLog rate
+  VerifierProgram.sampleChallenges 5
+
+/-- The compiled reading of `prefixProgram` on a stream, from the deployed seed. -/
+def prefixRun (s : List E) : Option (List E × VerifierProgramState) :=
+  Id.run (Compile.run (m := Id) keccakF1600 prefixProgram
+    ⟨⟨seed sampleBytecode samplePublicInput, [], none⟩, s, [], []⟩)
+
+/-! ## The sponge agrees with the pinned verifier's -/
+
+#guard ((prefixRun (stream 4 0)).map (·.1)) =
+    some [(e 0x76cab5c46908a6e3 0x9f181ecbe76275b1), (e 0xf9194a2a1e2d0d6c 0x7bbc1deff5f4dc6d),
+     (e 0xfb6dc5c12b3900be 0xb2092b8150b236f5), (e 0x73259fba69ae5358 0x11bfca90fb00349b),
+     (e 0x9b3200d078d47019 0x62b965389bbb4e49)]
+
+#guard ((prefixRun (stream 4 0)).map fun r ↦ (r.2.sponge.state.toList, r.2.sponge.pending.length)) =
+    some ([0x9b3200d078d47019, 0x62b965389bbb4e49, 0xf57085b9e4651c61, 0xb1484e8bde27e39d,
+      0x44efeab650789cde, 0x4e27247d2d610549, 0xd92c47fef3c79ed, 0xc9d261e57715fe8b,
+      0x42ee445bb8e2f3a6, 0xf3fa10fa300924da, 0xb0b97f2d3e92fdb4, 0xf7639b34004e4baf,
+      0xf3859d8e9a8fe3db, 0x34f02e7a301daeee, 0x80ee193a1c62fd5, 0x515009f201dd757c,
+      0xe622fa19cca68986, 0xf79fd1193220fca4, 0x7e46e300dc243e6c, 0x8acc56faa906dbee,
+      0xb7008d591670d327, 0x6130e0da364e4521, 0x31b93326d2b0ddcc, 0x8d2b0d0b07870a40,
+      0xbfc73c4740cd253e], 0)
+
+/- The stack root is commitment `0`, of `2^(18 - 6 + 4)` leaves of `2^6` words. -/
+#guard ((prefixRun (stream 4 0)).map fun r ↦ r.2.roots.map fun c ↦ (c.2.1, c.2.2)) =
+    some [(16, 64)]
+
+/-! ## Garbage is rejected -/
+
+#guard verify sampleBytecode samplePublicInput ⟨[], []⟩ = false
+#guard verify sampleBytecode samplePublicInput ⟨stream 4 0, []⟩ = false
+#guard verify sampleBytecode samplePublicInput ⟨stream 4 100, []⟩ = false
+#guard verify sampleBytecode samplePublicInput ⟨stream 5 100, []⟩ = false
+
+/-- The deployed verifier is the one over a permutation, at `Id` and Keccak-f[1600]. -/
+example (π : Proof) :
+    Id.run (verifyWith (m := Id) keccakF1600 sampleBytecode samplePublicInput π) =
+      verify sampleBytecode samplePublicInput π := by
+  rw [verifyWith_eq_withHash, keccak256With_keccakF1600]
+  rfl
+
+end LeanVMTests.Protocol.Verifier.Compiled
+
+end

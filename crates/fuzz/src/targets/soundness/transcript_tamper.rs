@@ -10,11 +10,11 @@ use crate::mutate_proof::{ANNOUNCED, perturb};
 use crate::{Ctx, Outcome, Source, catch};
 use leanvm_core::cpu::tamper::transcript;
 use leanvm_core::tables::{N_TABLES, TABLE_LOG_FLOORS, tables};
-use verifier::E;
 use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::ops::Range;
 use std::rc::Rc;
+use verifier::E;
 
 /// The parts of an execution proof's stream, located from an honest proof of the same program and rate.
 pub struct Stages {

@@ -7,13 +7,127 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Regions
 public import LeanVM.Guest.B1.VerifySub.H.Keccak
 public import LeanVM.Guest.B1.VerifySub.H.TermCtx
 public import LeanVM.Guest.B1.VerifySub.H.WhirLen
 public import LeanVM.Guest.B1.VerifySub.TermGlue
 public import LeanVM.Guest.B1.Terminal.TermCompleteB
 public import LeanVM.Guest.B1.Terminal.TermWeight
+public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.VerifySub.H.Lin
+public import LeanVM.Guest.B1.Bits.Log2Placed
+
+/-!
+# The callees' regions
+
+`expTableWords_sq`, `expTableWords_rank`: the squares and the rank keys are sections of the
+exponent table. `kid_lin_sub`: callee `j` (not `10`, `11`, `15`) reads slices of the caller's
+words `Lin` (holding the exponent tables, `vsExpLin`) and of the own buffers.
+-/
+
+namespace LeanVM.Guest.B1.VerifySub
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Node LeanVM.Guest.Memory
+
+@[expose] public section
+
+theorem expTableWords_sq : (expTabAllWords.drop 0).take 34 = Tables.gSquaresList := by
+  apply List.ext_getElem (by simp [length_expTabAllWords, Tables.gSquaresList])
+  intro k h1 h2
+  have hk : k < 34 := by simpa [Tables.gSquaresList] using h2
+  rw [List.getElem_take, List.getElem_drop, ← List.getD_eq_getElem _ 0, Nat.zero_add,
+    expTabAllWords_getD, ite_eq_left_of_eq_true _ _ (eq_true (by omega)), expTabWord,
+    ite_eq_left_of_eq_true _ _ (eq_true (by omega)), expTableWords_getD k (by omega),
+    etListK_sq k hk, ofK_pow, ← gen_eq_ofK]
+  simp [Tables.gSquaresList]
+
+theorem expTableWords_rank : (expTabAllWords.drop 178).take 34 = Tables.rankKeysList := by
+  apply List.ext_getElem (by simp [length_expTabAllWords, Tables.rankKeysList])
+  intro k h1 h2
+  have hk : k < 34 := by simpa [Tables.rankKeysList] using h2
+  rw [List.getElem_take, List.getElem_drop, ← List.getD_eq_getElem _ 0, expTabAllWords_getD,
+    ite_eq_left_of_eq_true _ _ (eq_true (by omega)), expTabWord,
+    ite_eq_left_of_eq_true _ _ (eq_true (by omega)), expTableWords_getD _ (by omega),
+    etListK_rank k hk, ofK_pow, ← gen_eq_ofK]
+  simp [Tables.rankKeysList, Tables.rankStride]
+
+/-- **The callees but `verify_tables`, `verify_keccak` and the terminal read the caller's words
+and the own buffers.** -/
+theorem kid_lin_sub {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256}
+    {c : Child} (S : ChildSegs bytecode iv c) (b : ℕ) {sqE : ℕ} {Lin : Main.Layout}
+    (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) {j : ℕ} (hj : j < 14) (h10 : j ≠ 9) (h11 : j ≠ 10)
+    (h15 : j ≠ 13) (pv : List (List E × Main.Layout)) :
+    ∀ q ∈ ((S.kids (bases b (vsSizes)) sqE).getD j noKid pv).Lin,
+      SubOf Lin q ∨ SubOf (bufL b (vsSizes) S.ownW) q := by
+  have own : ∀ i < 15, SubOf (bufL b (vsSizes) S.ownW)
+      (vb (bases b (vsSizes)) i, S.ownW.getD i []) := fun i hi ↦ S.sub_own b hi
+  have hE : SubOf Lin (sqE, expTabAllWords) := subOf_self (hexp _ List.mem_cons_self)
+  interval_cases j
+  · intro q hq; simp [ChildSegs.kids] at hq
+  · intro q hq; simp [ChildSegs.kids] at hq
+  · intro q hq
+    simp only [ChildSegs.kids, List.getD_cons_succ, List.getD_cons_zero, log2Lin,
+      List.mem_singleton] at hq
+    subst hq; exact Or.inl (subOf_expTableWords hexp)
+  · intro q hq
+    simp only [ChildSegs.kids, List.getD_cons_succ, List.getD_cons_zero, Tables.cpLin,
+      List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl
+    · have := own 4 (by norm_num)
+      rw [show S.ownW.getD 4 [] = vsKbW S.logMem S.hs from rfl, S.kbW_eq hbl] at this
+      exact Or.inr this
+    · have := subOf_exp hexp 0 Tables.gSquaresList (by simp [Tables.gSquaresList])
+        (by rw [show Tables.gSquaresList.length = 34 by simp [Tables.gSquaresList],
+          expTableWords_sq])
+      rw [Nat.add_zero] at this
+      exact Or.inl this
+    · exact Or.inl (subOf_exp hexp 178 Tables.rankKeysList (by simp [Tables.rankKeysList])
+        (by rw [show Tables.rankKeysList.length = 34 by simp [Tables.rankKeysList],
+          expTableWords_rank]))
+  · intro q hq
+    simp only [ChildSegs.kids, List.getD_cons_succ, List.getD_cons_zero, log2Lin,
+      List.mem_singleton] at hq
+    subst hq; exact Or.inl (subOf_expTableWords hexp)
+  · intro q hq
+    simp only [ChildSegs.kids, List.getD_cons_succ, List.getD_cons_zero,
+      List.mem_singleton] at hq
+    subst hq; exact Or.inr (own 6 (by norm_num))
+  · intro q hq
+    simp only [ChildSegs.kids, List.getD_cons_succ, List.getD_cons_zero, List.mem_cons,
+      List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · exact Or.inr (S.sub_omWords b hbl)
+    · exact Or.inr (own 7 (by norm_num))
+  · intro q hq
+    simp only [ChildSegs.kids, List.getD_cons_succ, List.getD_cons_zero, vsExpLin,
+      List.mem_singleton] at hq
+    subst hq; exact Or.inl hE
+  · intro q hq
+    simp only [ChildSegs.kids, List.getD_cons_succ, List.getD_cons_zero, List.mem_cons,
+      List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · exact Or.inr (S.sub_xsG b hbl)
+    · exact Or.inr (own 5 (by norm_num))
+  · exact absurd rfl h10
+  · exact absurd rfl h11
+  · intro q hq
+    simp only [ChildSegs.kids, List.getD_cons_succ, List.getD_cons_zero, List.mem_cons,
+      List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · exact Or.inr (own 12 (by norm_num))
+    · exact Or.inr (own 13 (by norm_num))
+  · intro q hq
+    simp only [ChildSegs.kids, List.getD_cons_succ, List.getD_cons_zero, List.mem_cons,
+      List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · exact Or.inr (S.sub_xsW b hbl)
+    · exact Or.inl hE
+  · exact absurd rfl h15
+
+end
+end LeanVM.Guest.B1.VerifySub
 
 /-!
 # The terminal, honestly
@@ -23,8 +137,7 @@ public import LeanVM.Guest.B1.Terminal.TermWeight
 `ChildSegs.termPre`: on a memory holding `certify_placement`'s buffers, `open_stacked`'s points
 and the terminal's words (`termLin`), `TermPre` holds of the honest child.
 `ChildSegs.term_via`: the terminal callee, entered (`termOk`), is a call on those words and
-arguments, its precondition and regions holding. `ChildSegs.term_kidB`,
-`ChildSegs.term_kidBW`: it is complete within `termBound` (by a tree within its weights).
+arguments, its precondition and regions holding.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -75,7 +188,7 @@ theorem committed_lt31 {kappas : List ℕ} (h : Tables.stackTotal kappas ≤ 2 ^
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- **The WHIR terminal equation**, on the honest child. -/
 theorem fin (hbl : bytecode.length = 2 ^ 23) :
@@ -177,29 +290,29 @@ theorem regionL_of {L : Main.Layout} {q : ℕ × List E} (hq : q ∈ L) {i : ℕ
 `check_opening_terminal` on words `Lin` holding its precondition and its regions, at its honest
 arguments. -/
 theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ)
-    (pv : List (List E × Main.Layout)) (ht : ((S.kids bs sqE).getD 15 noKid pv).taken = true)
-    (Q : String → Main.Layout → List E → (List E → Main.Layout → Prop) → Prop)
+    (pv : List (List E × Main.Layout)) (ht : ((S.kids bs sqE).getD 13 noKid pv).taken = true)
+    (Q : FnId → Main.Layout → List E → (List E → Main.Layout → Prop) → Prop)
     (hQ : ∀ (Lin : Main.Layout) (B : TermBases),
       (∀ rd, Main.MemL rd Lin → TermPre rd S.layout S.bus S.claims S.kOut S.lam S.kc.2.1 S.ctab
         S.oodZ S.w.point (S.termArgsH B)) →
       (∀ i, TermRegion B S.bus.point.length S.nT (S.layout.tableLogHeights.getD opKeccak 0)
         S.layout.stackLog i → Main.RegionL Lin i) →
-      Q "check_opening_terminal" Lin (S.termArgsH B) (Returns [])) :
-    Q ((S.kids bs sqE).getD 15 noKid pv).f ((S.kids bs sqE).getD 15 noKid pv).Lin
-      ((S.kids bs sqE).getD 15 noKid pv).args ((S.kids bs sqE).getD 15 noKid pv).Out := by
+      Q fn_idx% «check_opening_terminal» Lin (S.termArgsH B) (Returns [])) :
+    Q ((S.kids bs sqE).getD 13 noKid pv).f ((S.kids bs sqE).getD 13 noKid pv).Lin
+      ((S.kids bs sqE).getD 13 noKid pv).args ((S.kids bs sqE).getD 13 noKid pv).Out := by
   have hok : S.termOk pv := @of_decide_eq_true _ (Classical.propDecidable _) ht
-  have hLin : ((S.kids bs sqE).getD 15 noKid pv).Lin =
+  have hLin : ((S.kids bs sqE).getD 13 noKid pv).Lin =
       (ChildSegs.cpRes pv).2 ++ (ChildSegs.osRes pv).2 ++ S.termLin bs sqE := by
     show @ite _ _ (Classical.propDecidable _) _ _ = _
     rw [@ite_pos' _ _ (Classical.propDecidable _) _ _ hok]
   obtain ⟨⟨e10, e11, e136, e137, e293, -, hL3⟩, ⟨pb, pb1, -, hL14⟩⟩ := hok
-  have hargs : ((S.kids bs sqE).getD 15 noKid pv).args =
+  have hargs : ((S.kids bs sqE).getD 13 noKid pv).args =
       S.termArgsH (termBases bs sqE e293 pb pb1) := by
     show termArgs (ChildSegs.termB bs sqE pv) _ _ _ _ _ _ _ _ _ _ = _
     simp only [ChildSegs.termB, ChildSegs.termBs, hL3, hL14]
     rfl
   rw [hLin, hargs, hL3, hL14]
-  show Q "check_opening_terminal" _ _ (Returns [])
+  show Q fn_idx% «check_opening_terminal» _ _ (Returns [])
   have hd := S.d_bounds hbl
   obtain ⟨-, -, -, -, hpl, -⟩ := S.gkr_inv hbl
   obtain ⟨hbus, -, -⟩ := S.H_spec hbl
@@ -260,37 +373,7 @@ theorem bus_point_le34 (hbl : bytecode.length = 2 ^ 23) : S.bus.point.length ≤
   obtain ⟨hbus, -, -⟩ := S.H_spec hbl
   rw [hbus]; show S.rG.2.1.length ≤ 34; omega
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
-
-/-- **The terminal on an honest child, entered, within `termBound`.** -/
-theorem term_kidB (hbl : bytecode.length = 2 ^ 23) {κ : ℕ} (hκ : 6 ≤ κ) (W : VsWordsOs fs)
-    (bs : List ℕ) (sqE : ℕ) (pv : List (List E × Main.Layout))
-    (ht : ((S.kids bs sqE).getD 15 noKid pv).taken = true) :
-    CompleteAtB fs cert κ ((S.kids bs sqE).getD 15 noKid pv).f
-      ((S.kids bs sqE).getD 15 noKid pv).Lin ((S.kids bs sqE).getD 15 noKid pv).args
-      ((S.kids bs sqE).getD 15 noKid pv).Out (termBound fs W.Beqc W.K15 W.Bcs W.Brs) :=
-  S.term_via hbl bs sqE pv ht (fun f L a O ↦ CompleteAtB fs cert κ f L a O
-    (termBound fs W.Beqc W.K15 W.Bcs W.Brs)) fun Lin B hpre hreg ↦
-    check_opening_terminal_completeAtB κ hκ B Lin (nc := S.nT) (by have := S.nT_le hbl; omega) rfl
-      (fun rd _ hm ↦ hpre rd hm) hreg (S.bus_point_le34 hbl) (S.fin hbl) W.hEqc W.hL15 W.hCsF
-      W.hrs
-
-/-- **The terminal on an honest child, entered, within `termBound` by a tree within its
-weights.** -/
-theorem term_kidBW (hbl : bytecode.length = 2 ^ 23) {κ : ℕ} (hκ : 6 ≤ κ) (W : VsWordsOs fs)
-    (bs : List ℕ) (sqE : ℕ) (pv : List (List E × Main.Layout))
-    (ht : ((S.kids bs sqE).getD 15 noKid pv).taken = true) :
-    CompleteAtDTB fs cert κ ((S.kids bs sqE).getD 15 noKid pv).f
-      ((S.kids bs sqE).getD 15 noKid pv).Lin ((S.kids bs sqE).getD 15 noKid pv).args
-      ((S.kids bs sqE).getD 15 noKid pv).Out
-      (fun t ↦ ∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t)
-      (termBound fs W.Beqc W.K15 W.Bcs W.Brs) :=
-  S.term_via hbl bs sqE pv ht (fun f L a O ↦ CompleteAtDTB fs cert κ f L a O
-    (fun t ↦ ∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t)
-    (termBound fs W.Beqc W.K15 W.Bcs W.Brs)) fun Lin B hpre hreg ↦
-    check_opening_terminal_completeAtBW κ hκ B Lin (nc := S.nT) (by have := S.nT_le hbl; omega) rfl
-      (fun rd _ hm ↦ hpre rd hm) hreg (S.bus_point_le34 hbl) (S.fin hbl) W.hEqc W.hL15 W.hCsF
-      W.hrs W.ωv W.Weqc W.W15 W.Wst W.Wcs W.Wrsw W.hEqcW W.hStW W.hCsW W.h15W W.hrswW
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 end ChildSegs
 

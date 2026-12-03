@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.JumpTable.Entries
+import all LeanVM.Guest.Data.Functions
 
 namespace LeanVM.Guest.JumpTable
 

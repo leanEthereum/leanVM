@@ -18,8 +18,6 @@ public import LeanVM.Protocol.Verifier.WhirTarget
 fold round draws one `α` (`always_foldRounds`), the levels glue without drawing any
 (`glueLevel_alphas`), the final sumcheck draws the rest, and the ladder's folds leave the final
 level a variable (`ladder_sum_lt`). `ChildSegs.w_point_length`: the honest opening's.
-`ChildSegs.os_kidB`: `open_stacked`'s arm, within `osBosAt`, from its placed completeness
-(`open_stacked_completeAtB_Spec`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -59,7 +57,7 @@ theorem alwaysR_sumcheck (count : ℕ) : ∀ (eqs : List (Option E)) (claim : E)
   | [], _ => alwaysR_ret rfl
   | e :: eqs, claim => by
     unfold sumcheck
-    try simp only [VerifierProgram.bind_eq]
+    simp only [VerifierProgram.bind_eq]
     refine always_bind_all fun msg ↦ always_bind_all fun ch ↦ ?_
     refine AlwaysR.bind (fun r hr ↦ ?_) (alwaysR_sumcheck count eqs _)
     obtain ⟨pt, fin⟩ := r
@@ -68,7 +66,7 @@ theorem alwaysR_sumcheck (count : ℕ) : ∀ (eqs : List (Option E)) (claim : E)
 theorem always_foldRound (s : WhirState) :
     AlwaysR (foldRound s) fun r ↦ r.1.alphas.length = s.alphas.length + 1 := by
   unfold foldRound
-  try simp only [VerifierProgram.bind_eq]
+  simp only [VerifierProgram.bind_eq]
   repeat refine always_bind_all fun _ ↦ ?_
   exact alwaysR_ret (by simp)
 
@@ -77,18 +75,12 @@ theorem always_foldRounds : ∀ (n : ℕ) (s : WhirState),
   | 0, s => alwaysR_ret rfl
   | n + 1, s => by
     unfold foldRounds
-    try simp only [VerifierProgram.bind_eq]
+    simp only [VerifierProgram.bind_eq]
     refine AlwaysR.bind (fun r hr ↦ ?_) (always_foldRound s)
     obtain ⟨s1, round⟩ := r
     refine AlwaysR.bind (fun r' hr' ↦ ?_) (always_foldRounds n s1)
     obtain ⟨s2, rounds⟩ := r'
     exact alwaysR_ret (by simp only at hr hr' ⊢; omega)
-
-theorem foldl_alphas {X : Type} (f : WhirState → X → WhirState)
-    (hf : ∀ s x, (f s x).alphas = s.alphas) :
-    ∀ (l : List X) (s : WhirState), (l.foldl f s).alphas = s.alphas
-  | [], _ => rfl
-  | x :: l, s => (foldl_alphas f hf l (f s x)).trans (hf s x)
 
 theorem glueLevel_alphas (s : WhirState) (lam : E) (mu : ℕ) (p : List E) (v : E)
     (qs : List ℕ) (ws : List E) (b : E) : (glueLevel s lam mu p v qs ws b).alphas = s.alphas := rfl
@@ -104,7 +96,7 @@ theorem alwaysR_whirLevelsOpen (logN lf : ℕ) : ∀ (levels : List Whir.Level) 
   | [], _, _, _ => alwaysR_fail
   | level :: rest, index, s, hle => by
     unfold B1.Whir.whirLevelsOpen
-    try simp only [VerifierProgram.bind_eq]
+    simp only [VerifierProgram.bind_eq]
     refine AlwaysR.bind (fun r hr ↦ ?_) (always_foldRounds level.fold s)
     obtain ⟨s1, rounds⟩ := r
     simp only at hr
@@ -135,7 +127,7 @@ theorem alwaysR_whirLevelsOpen (logN lf : ℕ) : ∀ (levels : List Whir.Level) 
 theorem always_whirOpen (μ r : ℕ) (target : E) :
     AlwaysR (B1.Whir.whirOpen μ r target) fun w ↦ w.point.length = μ := by
   unfold B1.Whir.whirOpen
-  try simp only [VerifierProgram.bind_eq]
+  simp only [VerifierProgram.bind_eq]
   cases hl : Whir.ladder μ r with
   | none => exact alwaysR_fail
   | some levels =>
@@ -146,7 +138,7 @@ theorem always_whirOpen (μ r : ℕ) (target : E) :
 
 /-- **A run with openings returns one of the values.** -/
 theorem RunsWith.always {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E}
-    {os : List (List Opening)} {roots roots' : List (Digest × ℕ × ℕ)} {a : α} {P : α → Prop}
+    {os : List (List Opening)} {roots roots' : List (Digest256 × ℕ × ℕ)} {a : α} {P : α → Prop}
     (h : B1.Whir.RunsWith p s xs os roots a s' roots') {sp : Sponge} (hs : s.Carries sp)
     (hp : AlwaysR p P) : P a := by
   obtain ⟨_, -, e⟩ := h sp hs [] []
@@ -154,30 +146,14 @@ theorem RunsWith.always {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : L
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- **The honest opening's terminal point has the stack's log of coordinates.** -/
 theorem w_point_length : S.w.point.length = S.μs :=
   RunsWith.always (P := fun w ↦ w.point.length = S.μs) S.runW (sp := ⟨S.s7.perm, [], none⟩) ⟨rfl, rfl, rfl⟩
     (always_whirOpen _ _ _)
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
-
-/-- **`open_stacked` on an honest child**, as `verify_sub` calls it on the rate's selector,
-within its arm's bound. -/
-theorem os_kidB (hos : open_stacked_completeAtB_Spec) {κ : ℕ} (hκ : 11 ≤ κ)
-    (hrf : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (W : VsWordsOs fs) (bs : List ℕ)
-    (sqE : ℕ) :
-    CompleteAtB fs cert κ (B1.Whir.openName S.μs) [(S.cW bs, S.xsW), (sqE, expTabAllWords)]
-      (B1.Whir.rateSel S.rate :: capOf S.s7.perm ++ [S.target, (digestHalves S.root).1,
-        (digestHalves S.root).2, ptr (S.cW bs), ptr sqE * gen ^ winTabAt]) (vsOsOut S.μs S.w)
-      (osBosAt fs W.Bnd S.μs) :=
-  hos S.μs S.rate S.hmu20 S.hmu30 S.hr1 S.hr4 fs cert κ W.Bnd hrf hcons hκ W.hleaf W.hfs
-    S.s7.perm S.root S.target (ptr (S.cW bs))
-    (ptr sqE * gen ^ winTabAt) S.xsW c.proof.openings S.w S.s' S.roots' S.runW S.nzW
-    S.capsW _ fun _ _ hL ↦ ⟨hL _ List.mem_cons_self, winTabs_vsExp fun q hq ↦ hL q (by
-      simp only [vsExpLin, List.mem_singleton] at hq
-      simp [hq])⟩
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 end ChildSegs
 

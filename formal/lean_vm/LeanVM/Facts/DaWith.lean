@@ -11,8 +11,8 @@ module
 public import Statement.LeanVmGuest
 public import LeanDa.Scheme
 public import Statement.Fast.Keccak
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
+public import FastFields.QuadExt
+public import FastFields.FieldWords
 public import LeanDa.WithHashBridge
 public import LeanVM.Guest.WithHash
 
@@ -28,8 +28,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 the root, then the smallest valid nonce's ground challenge; zero for a root with no valid `u64`
 nonce, where the Rust search never ends. A DA claim's challenge is the root's where the outer
 verifier accepts it. -/
-def membershipChallengeOf (root : Digest) : E :=
-  (Id.run (LeanDa.membershipChallengeWith (m := Id) keccakF1600 root.toBytes)).getD 0
+def membershipChallengeOf (root : Digest256) : E :=
+  (Id.run (LeanDa.membershipChallengeWith (m := Id) keccakF1600 root)).getD 0
 
 end
 end LeanVM.Da

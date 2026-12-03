@@ -10,9 +10,10 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Front.BusSpec
-public import LeanVM.Protocol.EndToEnd.Front.BusGkrArk
-public import LeanVM.Protocol.EndToEnd.Front.LayoutArith
-public import LeanVM.Protocol.Verifier
+public import LeanVM.Protocol.ToArkLib.GrandProductSecurity
+import LeanVM.Protocol.EndToEnd.Front.LayoutArith
+import LeanVM.Protocol.Verifier
+import LeanVM.Protocol.Compile.SpecRules.Grind
 
 /-!
 # The grand-product walk on doom
@@ -34,9 +35,9 @@ the walk takes (`step ≤ 2`), so the step is `gkrStepCore`, the step without th
 * through the rounds (`wireSumcheckSpec`, equality mode against the point);
 * after the descendants and their check: doom on `childRelT … 0` (the descendants' security);
 * through the combination challenges: doom on `childRelT … i`, each challenge charged
-  `L₀ / |E|` (`card_interpNext_le'`);
+  `L₀ / |E|` (`card_interpNext_le`);
 * after the step: doom on the step's output relation `stepOutT`
-  (`interpDone_mem_stepOutT_iff'`), which is the next layer's relation inside the walk and the
+  (`interpDone_mem_stepOutT_iff`), which is the next layer's relation inside the walk and the
   argument's output relation after the last step (`layersPre_of_stepPost`).
 
 The wire's state and the protocol's statement agree because the program computes what the
@@ -132,15 +133,6 @@ end State
 
 /-! ## A step's grinds are of zero bits -/
 
-/-- A grind for a numerator at most `8` is of zero bits. -/
-theorem grindingBits_eq_zero {n : ℕ} (hn : n ≤ 8) : grindingBits n = 0 := by
-  unfold grindingBits
-  split_ifs with h
-  · rfl
-  · have : Nat.log2 (n - 1) < 3 := (Nat.log2_lt (by omega)).2 (by omega)
-    simp only [securityBits]
-    omega
-
 /-- A grind of zero bits is no step. -/
 theorem grindProofOfWork_zero : VerifierProgram.grindProofOfWork 0 = .ret () := rfl
 
@@ -167,8 +159,9 @@ or, on the last layer, `2 · step`, at most `4`; every one of them is of zero bi
 theorem gkrStep_eq_core {step : ℕ} (hs : step ≤ 2) (last : Bool) (s : GkrState) :
     gkrStep step last s = gkrStepCore step s := by
   unfold gkrStep gkrStepCore
-  rw [grindingBits_eq_zero (show nTrees - 1 ≤ 8 by decide),
-    grindingBits_eq_zero (show (if last = true then 2 * step else step) ≤ 8 by split <;> omega),
+  rw [grindingBits_eq_zero_of_le (show nTrees - 1 ≤ 8 by decide),
+    grindingBits_eq_zero_of_le
+      (show (if last = true then 2 * step else step) ≤ 8 by split <;> omega),
     grindProofOfWork_zero]
   simp only [VerifierProgram.bind_eq, VerifierProgram.ret_bind]
 
@@ -214,7 +207,7 @@ theorem interp_escape_le {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
     exact hc ⟨W, firstWord_append hW _, fun o ho hin ↦ hno ⟨o, ho, hin⟩⟩
   refine le_trans (by gcongr) (card_exists_le (e := (Fintype.card E : ℝ≥0∞)⁻¹) (hfin W)
     (hcard W) _ fun o ho ↦ ?_)
-  have h1 := Gkr.card_interpNext_le' 3 μ leaves riders ρ m T s o (hR o ho)
+  have h1 := Gkr.card_interpNext_le 3 μ leaves riders ρ m T s o (hR o ho)
   rw [natCard_subtype_eq_card_filter] at h1
   calc (Fintype.card E : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun c ↦
         ((Gkr.interpNext 3 ρ m s c, o), ()) ∈ Gkr.childRelT 3 μ leaves riders ρ m T (i + 1)).card :
@@ -362,7 +355,7 @@ noncomputable def stepSpec {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
         intro hD
         exact ⟨W, firstWord_append hW _, hD⟩)).bind' fun combiner ↦
     ((wireSumcheckSpec (T := 0) (Gkr.familyT 3 μ leaves riders ρ m T) cands
-      (Gkr.familyT_consistent' 3 μ leaves riders ρ m T) (Gkr.familyT_sound' 3 μ leaves riders ρ m T)
+      (Gkr.familyT_consistent 3 μ leaves riders ρ m T) (Gkr.familyT_sound 3 μ leaves riders ρ m T)
       hfin hcard Nat.one_le_two_pow he (layerStmtOf data m s, combiner) (s.point.map some) 0
       #v[] (polyEval s.values combiner) (by simp [hs.1])
       (weights_eq_wireDomain data s hs.1 _)).mono
@@ -413,7 +406,7 @@ noncomputable def stepSpec {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
               exact key (0 + ρ) (Nat.zero_add ρ) hR
             have hR'' : RelDoom (cands W) (Gkr.stepOutT 3 μ leaves riders ρ m T)
                 (Gkr.interpDone 3 ρ m (base, vecOf ρ y)) := fun o ho hin ↦
-              hR' o ho ((Gkr.interpDone_mem_stepOutT_iff' 3 μ leaves riders ρ m T _ o).mp hin)
+              hR' o ho ((Gkr.interpDone_mem_stepOutT_iff 3 μ leaves riders ρ m T _ o).mp hin)
             rw [interpDone_eq data x y [child0, child1, child2] hy rfl hch] at hR''
             exact ⟨by simp [hy, hq.1]; omega, by simp, W, hW, hR''⟩)
           (fun _ _ h ↦ h) le_rfl le_rfl le_rfl

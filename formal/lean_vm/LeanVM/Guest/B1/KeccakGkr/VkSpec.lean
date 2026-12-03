@@ -8,12 +8,13 @@ module
 
 public import LeanVM.Guest.B1.KeccakGkr.LayerSpec
 public import LeanVM.Protocol.Keccak.SlotWeights
+import LeanVM.Protocol.Keccak.LayerSum
 
 /-!
 # `verify_keccak`'s specification on the carried sponge
 
 * `runsTo_sumcheck3`: `sumcheck v 3 (replicate n none)` is `plainRun` (`keccak_plain_rounds`);
-* `runsTo_keccakLayers`: the layers, one after the other;
+* `runsTo_keccakLayers_nil`, `runsTo_keccakLayers_cons`: the layers, one after the other;
 * `vk_runsTo`: `verifyKeccak` runs, reading the committed outputs' value, the layers' words, the
   three openings' rounds, the word and the slices, once its two checks hold.
 -/
@@ -43,7 +44,7 @@ theorem runsTo_sumcheck3 :
         (runsTo_ret _ _)
       have h3 := h0.bind (f := fun constant ↦ VerifierProgram.readScalars 1 >>= fun tail ↦
         (pure (constant :: (v + sumE tail) :: tail) : VerifierProgram (List E))) h2
-      simpa (disch := omega) [sumcheckRoundPoly, Fs.absorbAll, grindingBits_le_eight,
+      simpa (disch := omega) [sumcheckRoundPoly, Fs.absorbAll, Tables.grindingBits_le_eight,
         VerifierProgram.grindProofOfWork] using h3
     set q := ((s.absorb c0 dsObserve).absorb c2 dsObserve).squeeze with hq
     have hs := runsTo_sampleE ((s.absorb c0 dsObserve).absorb c2 dsObserve)
@@ -102,7 +103,7 @@ theorem verifyKeccak_eq (τ : ℕ) (inst outs : List E) :
         keccakOpen τ claim 0 2 x.2 >>= fun y ↦ VerifierProgram.readScalars kBits >>= fun slices ↦
         VerifierProgram.require (multilinearEval claim.mu x.1 * dot y.2.1 slices = y.2.2) >>=
             fun _ ↦
-        (pure ([⟨qkeccak, inst.take 4 ++ inst.drop 4 ++ o.1, word⟩], x.1 ++ claim.point.take (τ - 4) ++ y.1,
+        (pure ([⟨qkeccak, inst ++ o.1, word⟩], x.1 ++ claim.point.take (τ - 4) ++ y.1,
           slices) : VerifierProgram (List ColumnClaim × List E × List E))) := rfl
 
 /-- **`verifyKeccak` on the carried sponge**: it ends with the 64 slices absorbed,
@@ -124,7 +125,7 @@ theorem vk_runsTo (τ : ℕ) (inst outs : List E) {s0 s1 s2 s3 s4 s5 s6 : Fs} {s
     RunsTo (verifyKeccak τ inst outs) s0
       ([committed] ++ xsL ++ mO.flatMap (fun m ↦ [m.1, m.2]) ++ [word] ++
         mI.flatMap (fun m ↦ [m.1, m.2]) ++ mS.flatMap (fun m ↦ [m.1, m.2]) ++ slices)
-      ([⟨qkeccak, inst.take 4 ++ inst.drop 4 ++ slotO, word⟩], low ++ claim.point.take (τ - 4) ++
+      ([⟨qkeccak, inst ++ slotO, word⟩], low ++ claim.point.take (τ - 4) ++
         slotI, slices) (s6.absorbAll slices dsObserve) := by
   have r1 := runsTo_sampleN keccakSegmentBits s0
   rw [h1] at r1
@@ -145,14 +146,14 @@ theorem vk_runsTo (τ : ℕ) (inst outs : List E) {s0 s1 s2 s3 s4 s5 s6 : Fs} {s
       (slotO, (foldAll slotO (keccakSlotWeights τ (vkFirst inst outs committed seg rl) 1 1)).headD [],
         valO) s4 := by
     rw [keccakOpen_eq, qkeccakSlotBits_eq']
-    refine (rO.bind (f := fun x ↦ VerifierProgram.ret (x.1, (foldAll x.1
+    refine (rO.bind (f := fun x : List E × E ↦ VerifierProgram.ret (x.1, (foldAll x.1
       (keccakSlotWeights τ (vkFirst inst outs committed seg rl) 1 1)).headD [], x.2))
       (runsTo_ret _ _)).of_eq rfl ?_ rfl rfl
     simp
   have rS' : RunsTo (keccakOpen τ claim 0 2 valL) s5 (mS.flatMap fun m ↦ [m.1, m.2])
       (slotI, (foldAll slotI (keccakSlotWeights τ claim 0 2)).headD [], valI) s6 := by
     rw [keccakOpen_eq, qkeccakSlotBits_eq']
-    refine (rS.bind (f := fun x ↦ VerifierProgram.ret (x.1, (foldAll x.1
+    refine (rS.bind (f := fun x : List E × E ↦ VerifierProgram.ret (x.1, (foldAll x.1
       (keccakSlotWeights τ claim 0 2)).headD [], x.2)) (runsTo_ret _ _)).of_eq rfl ?_ rfl rfl
     simp
   rw [verifyKeccak_eq]

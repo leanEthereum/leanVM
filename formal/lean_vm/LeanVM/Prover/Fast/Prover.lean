@@ -1,16 +1,15 @@
-import LeanVM.Prover.Fast.Copy
+import LeanVM.Prover.Fast.Verifier
 import Statement.Prover.Prove
 
 /-!
 # The statement's prover, compiled with `E`'s word-level arithmetic
 
-The verifier's definitions (`Statement/LeanVmVerifier.lean`) and the prover's
-(`Statement/Prover/`) that multiply in `E`, or call one that does, copied (`Copy.lean`),
-callee-first: the verifier's first (its recursive ones, which the prover does not call in its hot
-loops, are left as they are), then the prover's in rounds, each round after the hand-written
-copies of the recursive definitions its callers wait for. A hand-written copy is the statement's
-text with `E`'s product as `mulE` and its own name for the recursive call, proved equal by
-induction and marked `@[csimp]`; the last round fails if a recursive definition is left
+The prover's definitions (`Statement/Prover/`) that multiply in `E`, or call one that does, copied
+(`Copy.lean`), callee-first, after the verifier's (`Verifier.lean`; its recursive ones, which the
+prover does not call in its hot loops, are left as they are): the prover's in rounds, each round
+after the hand-written copies of the recursive definitions its callers wait for. A hand-written copy
+is the statement's text with `E`'s product as `mulE` and its own name for the recursive call, proved
+equal by induction and marked `@[csimp]`; the last round fails if a recursive definition is left
 (`fast_copy_modules_complete`), so a prover that gains one fails the build here.
 
 `leanvm-prove` imports this module: its call of `LeanVM.Prover.prove` compiles as
@@ -18,8 +17,6 @@ induction and marked `@[csimp]`; the last round fails if a recursive definition 
 -/
 
 open LeanVM.Parameters LeanVM.Prover.Fast
-
-fast_copy_modules_final Statement.LeanVmVerifier
 
 fast_copy_modules Statement.Prover
 
@@ -178,14 +175,15 @@ section Run
 variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
 
 /-- `searchM`, copied. -/
-def searchM.fast (bits : ℕ) (sp : Sponge) : ℕ → ℕ → m (Option E)
+def searchM.fast (bits : ℕ) (outsideK : Bool) (sp : Sponge) : ℕ → ℕ → m (Option E)
   | _, 0 => pure none
   | n, count + 1 => do
     let r ← absorbNonce F sp (nonceOf n)
-    if powOk bits r.1 then pure (some (nonceOf n)) else searchM.fast bits sp (n + 1) count
+    if powOk bits r.1 && nonceUsable outsideK (challengeOf r.2.state) then pure (some (nonceOf n))
+    else searchM.fast bits outsideK sp (n + 1) count
 
 @[csimp] theorem searchM.fast_eq : @searchM = @searchM.fast := by
-  funext m _ F bits sp n count
+  funext m _ F bits outsideK sp n count
   induction count generalizing n with
   | zero => rfl
   | succ count ih => simp only [searchM, searchM.fast, ih]
@@ -218,7 +216,7 @@ def runFrom.fast (fuel : ℕ) {α β : Type} :
     let r ← squeeze F sp
     runFrom.fast fuel (k r.1) (Script.afterSample r.1 S) r.2 cs
   | .grind bits k, S, sp, cs => do
-    match ← findNonceM F bits sp fuel with
+    match ← findNonceM F bits (Script.outsideKOf S) sp fuel with
     | none => pure none
     | some n => do
       let r ← absorbNonce F sp n

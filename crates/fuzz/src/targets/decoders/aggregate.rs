@@ -9,14 +9,14 @@
 //! the verifier's bucketed scalar walk) are compared on the guest's 2^23-word stacked bytecode.
 
 use super::honest;
+use crate::MAX_KEYS;
 use crate::source::{Rng, mutate};
 use crate::{Ctx, Finding, Outcome, Source, catch};
 use primitives::field::{F64, F128};
-use rec_aggregation::unified_guest;
-use crate::MAX_KEYS;
 use rec_aggregation::fuzzing::{
     AggregateVerifyError, EthereumClaims, EthereumProof, OutputClaims, leaf_deferred, true_deferred_value,
 };
+use rec_aggregation::unified_guest;
 
 use std::sync::OnceLock;
 

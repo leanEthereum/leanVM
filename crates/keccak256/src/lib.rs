@@ -3,16 +3,18 @@
 //! tree.
 //!
 //! - [`keccak_f`], the Keccak-f\[1600\] permutation, which the VM's `KECCAK` opcode computes and `keccak_gkr`
-//!   proves, and [`keccak_f_many`], its batched form.
+//!   proves, and [`keccak_f_many`], its batched form; [`first_nonce`], the provers' proof-of-work search over it.
 //! - [`hash`] / [`Hasher`], Keccak-256 over bytes, and [`hash_many`], its batched form over equal-length inputs.
 //! - [`positions`], the permutation one bit position at a time, as `keccak_gkr` proves it.
 //!
-//! The batched forms permute [`LANES`] states at once in vector registers (AVX-512, AVX2 or NEON, the only
+//! The batched forms permute [`lanes()`] states at once in vector registers (AVX-512, AVX2 or NEON, the only
 //! architecture-specific code here) and are byte-identical to the one-input forms.
 //!
 //! The state is 25 little-endian 64-bit lanes, lane `x + 5y` holding `A[x, y]`. The first `RATE / 8` lanes are the
 //! rate: a message block is XORed into them before each permutation, and the digest is read off the first
 //! `OUT_LEN / 8` of them after the last one.
+
+#![cfg_attr(not(any(test, feature = "std")), no_std)]
 
 /// Digest length in bytes. Keccak-256 throughout.
 pub const OUT_LEN: usize = 32;
@@ -91,7 +93,9 @@ pub const END_BIT: u64 = (PAD_LAST as u64) << 56;
 mod lanes;
 pub mod positions;
 
-pub use lanes::{LANES, digest_halves_from, hash_many, hash_many_from_state, keccak_f_many};
+pub use lanes::{
+    digest_halves_from, first_nonce, hash_many, hash_many_from_state, hash_many_from_state_uninit, keccak_f_many, lanes,
+};
 
 #[cfg(all(target_arch = "x86_64", target_feature = "avx512f"))]
 mod single_avx512;
@@ -117,7 +121,7 @@ fn absorb(state: &mut [u64; STATE_LANES], block: &[u64; RATE_LANES]) {
 /// A full block of message bytes, as rate lanes.
 #[inline]
 fn block_of(bytes: &[u8; RATE]) -> [u64; RATE_LANES] {
-    std::array::from_fn(|i| u64::from_le_bytes(bytes[8 * i..8 * i + 8].try_into().unwrap()))
+    core::array::from_fn(|i| u64::from_le_bytes(bytes[8 * i..8 * i + 8].try_into().unwrap()))
 }
 
 /// The final block: the last `tail.len() < RATE` message bytes, then the padding, as rate lanes.
@@ -280,6 +284,7 @@ pub fn final_state(data: &[u8]) -> [u64; STATE_LANES] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lanes::MAX_WIDTH;
 
     fn pattern(n: usize) -> Vec<u8> {
         (0..n).map(|i| ((i * 7 + 3) & 0xff) as u8).collect()
@@ -311,7 +316,7 @@ mod tests {
         for zero_blocks in [0usize, 1, 3] {
             let state = zero_prefix_state(zero_blocks);
             for len in [0usize, 8, 64, 135, 136, 137, 200, 408, 512] {
-                for n in [1, LANES, 2 * LANES + 1] {
+                for n in [1, MAX_WIDTH, 2 * MAX_WIDTH + 1] {
                     let data: Vec<u8> = (0..n * len).map(|i| (i * 31 + zero_blocks) as u8).collect();
                     let mut got = vec![0u8; n * OUT_LEN];
                     hash_many_from_state(&data, len, &state, &mut got);
@@ -342,7 +347,7 @@ mod tests {
             let mut input = pattern(len);
             input[at..at + 16].fill(0);
             let template = final_state(&input);
-            let values: Vec<u128> = (1..2 * LANES as u128 + 2)
+            let values: Vec<u128> = (1..2 * MAX_WIDTH as u128 + 2)
                 .map(|i| i * 0x9E37_79B9_7F4A_7C15_F39C_C060)
                 .collect();
             let mut got = vec![0; values.len()];
@@ -357,14 +362,48 @@ mod tests {
     /// The batched permutation, whole groups and the remainder, against the scalar one.
     #[test]
     fn keccak_f_many_matches_keccak_f() {
-        let states: Vec<[u64; STATE_LANES]> = (0..2 * LANES as u64 + 1)
-            .map(|l| std::array::from_fn(|i| (l << 32) ^ (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)))
+        let states: Vec<[u64; STATE_LANES]> = (0..2 * MAX_WIDTH as u64 + 1)
+            .map(|l| core::array::from_fn(|i| (l << 32) ^ (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)))
             .collect();
         let mut got = states.clone();
         keccak_f_many(&mut got);
         for (mut want, got) in states.into_iter().zip(got) {
             keccak_f(&mut want);
             assert_eq!(got, want);
+        }
+    }
+
+    /// The nonce search against permuting each candidate, at every nonce lane a grind uses: a first hit at every
+    /// offset of a batch, ranges ending inside one, and a range up to `u64::MAX`, not of whole batches, with no hit.
+    #[test]
+    fn first_nonce_matches_keccak_f() {
+        let template: [u64; STATE_LANES] = core::array::from_fn(|i| (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+        let lanes = MAX_WIDTH as u64;
+        for at in [0, 4, 8, 12] {
+            let pass = |nonce: u64, mask: u64| {
+                let mut state = template;
+                state[at] = nonce;
+                keccak_f(&mut state);
+                state[2] & mask == 0
+            };
+            let mut offsets = [false; MAX_WIDTH];
+            for start in 0..256 {
+                for end in start..start + 3 * lanes {
+                    let want = (start..end).find(|&nonce| pass(nonce, 0xf));
+                    assert_eq!(
+                        first_nonce(&template, at, start..end, 2, 0xf),
+                        want,
+                        "{at} {start}..{end}"
+                    );
+                    if let Some(hit) = want {
+                        offsets[((hit - start) % lanes) as usize] = true;
+                    }
+                }
+            }
+            assert!(offsets.iter().all(|&hit| hit), "a first hit at every offset of a batch");
+            let top = u64::MAX - 3 * lanes - 1..u64::MAX;
+            assert_eq!(top.clone().find(|&nonce| pass(nonce, 0xffff)), None);
+            assert_eq!(first_nonce(&template, at, top, 2, 0xffff), None);
         }
     }
 }

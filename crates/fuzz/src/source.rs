@@ -6,8 +6,8 @@
 //! expanded from one drawn word rather than drawn byte by byte, so it neither bloats the recording nor dilutes a
 //! mutator's edits.
 
-use primitives::field::{F64, F128, g_pow};
 use exp_primitives::field::F64 as XF64;
+use primitives::field::{F64, F128, g_pow};
 
 /// The most tail bytes a case records. A case that draws more replays from its seed, not from its recording.
 const RECORD_CAP: usize = 1 << 20;

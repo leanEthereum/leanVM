@@ -65,11 +65,11 @@ impl DeferredBytecodeClaim {
         }
     }
 
-    /// The cells the statement digest absorbs, in the guest's `defer_stmt` order.
-    pub(super) fn cells(&self) -> Vec<F128> {
-        let mut cells = self.bytecode_point.clone();
-        cells.push(self.bytecode_value);
-        cells
+    /// The words the statement digest absorbs, in the guest's `defer_stmt` order.
+    pub(super) fn to_words(&self) -> Vec<F128> {
+        let mut words = self.bytecode_point.clone();
+        words.push(self.bytecode_value);
+        words
     }
 }
 
@@ -209,7 +209,7 @@ pub(super) fn aggregate_deferred_claims<P: Prover>(
         let words: Vec<F128> = public_input
             .iter()
             .copied()
-            .chain(pair.iter().flat_map(|claim| claim.cells()))
+            .chain(pair.iter().flat_map(|claim| claim.to_words()))
             .collect();
         for &value in &words {
             transcript.observe(value);

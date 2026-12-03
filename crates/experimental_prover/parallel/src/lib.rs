@@ -14,9 +14,9 @@ use std::thread::Thread;
 
 mod topology;
 
-pub use topology::num_threads;
 pub(crate) use topology::topology;
 use topology::{Qos, set_qos};
+pub use topology::{num_threads, set_num_threads};
 
 /// Idle spins before a worker parks: long enough to stay hot across back-to-back
 /// dispatches, short enough to yield the core during a sequential stretch.
@@ -163,7 +163,12 @@ fn pool() -> &'static Pool {
             std::thread::Builder::new()
                 .name(format!("parallel-{id}"))
                 .spawn(move || worker_main(pool_ref, id, qos))
-                .expect("failed to spawn a pool worker");
+                .unwrap_or_else(|e| {
+                    // Without every worker the pool cannot run, and a panic would leave the spawned ones parked on
+                    // a pool that never starts, failing every later setup: stop the process instead.
+                    eprintln!("parallel: cannot spawn pool worker {id}: {e}");
+                    std::process::abort()
+                });
         }
         pool_ref
     })

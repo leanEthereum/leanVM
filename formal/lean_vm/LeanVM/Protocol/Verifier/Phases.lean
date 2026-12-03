@@ -7,7 +7,11 @@
 
 module
 
-public import LeanVM.Protocol.Compile.Prog
+import LeanVM.Protocol.Compile.Prog
+public import Statement.Verifier.Lib
+public import ArkLib.OracleReduction.OracleInterface
+public import CompPoly.Multilinear.Basic
+public import VCVio.OracleComp.Constructions.SampleableType
 
 /-!
 # The phases, in normal form
@@ -27,8 +31,8 @@ statement.
   point, the value, then `oodOf` (`readOod_eq`);
 * step 5, `publicInputPhase`: the challenge, then `publicClaimsOf` (`publicInputPhase_eq`);
 * step 7, `ringSwitch`: the grind, the challenges, then `ringOf` (`ringSwitch_eq`);
-  `verifyStackedOpening`: its checks as one `require (StackedOk claims)`, which the guest's copy
-  `verifyStackedOpeningNZ` shares, the challenge, then WHIR (`verifyStackedOpening_nf`).
+  `verifyStackedOpening`: its checks as one `require (StackedOk claims)`, the challenge, then WHIR
+  (`verifyStackedOpening_nf`).
 
 The bus (`verifyBusBalance`), the table sumcheck (`tablePhase`) and the Keccak reduction
 (`keccakPhase`) call sub-protocols between their checks and are not in normal form yet.
@@ -153,7 +157,7 @@ theorem readOod_eq (stackLog : ℕ) :
 /-! ## Step 5: the public input -/
 
 /-- The public input's claims at the challenge. -/
-def publicClaims (layout : Layout) (publicInput : Digest) (publicChallenge : E) : List ColumnClaim :=
+def publicClaims (layout : Layout) (publicInput : Digest256) (publicChallenge : E) : List ColumnClaim :=
   let halves := digestHalves publicInput
   let publicLimbs := ([0, 1] : List (Fin 2)).map fun limb ↦
     multilinearEval [ofK (halves.1.limb limb), ofK (halves.2.limb limb)] [publicChallenge]
@@ -162,17 +166,17 @@ def publicClaims (layout : Layout) (publicInput : Digest) (publicChallenge : E) 
   List.zipWith (fun column value ↦ ⟨column, publicPoint, value⟩) [memory0, memory1] publicLimbs
 
 /-- What `publicInputPhase` makes of its challenge. -/
-def publicClaimsOf (layout : Layout) (publicInput : Digest) (publicChallenge : E) :
+def publicClaimsOf (layout : Layout) (publicInput : Digest256) (publicChallenge : E) :
     Option (List ColumnClaim) :=
   some (publicClaims layout publicInput publicChallenge)
 
-theorem publicClaimsOf_spec {layout : Layout} {publicInput : Digest} {c : E} {cl : List ColumnClaim}
+theorem publicClaimsOf_spec {layout : Layout} {publicInput : Digest256} {c : E} {cl : List ColumnClaim}
     (h : publicClaimsOf layout publicInput c = some cl) : cl = publicClaims layout publicInput c := by
   simp only [publicClaimsOf, Option.some.injEq] at h
   exact h.symm
 
 /-- **`publicInputPhase`, normal form**: the challenge, then `publicClaimsOf`. -/
-theorem publicInputPhase_eq (layout : Layout) (publicInput : Digest) :
+theorem publicInputPhase_eq (layout : Layout) (publicInput : Digest256) :
     publicInputPhase layout publicInput = VerifierProgram.sampleChallenge >>= fun c ↦
       liftOption (publicClaimsOf layout publicInput c) := by
   unfold publicInputPhase

@@ -1,6 +1,7 @@
 //! Streaming stores for x86 buffers written once and read in a later pass. Other targets use ordinary copies.
 
 use std::marker::PhantomData;
+use std::mem::MaybeUninit;
 
 use crate::Plain;
 
@@ -12,30 +13,38 @@ use crate::Plain;
 /// worth streaming at all. The type is neither `Send` nor `Sync`: a region
 /// belongs to the thread that opened it, so a parallel kernel opens one per
 /// task and its fence lands before the task returns.
+///
+/// Until the fence, a streaming store races every other access to the memory it writes, the writing thread's
+/// included (`core::arch::x86_64::_mm_sfence`). The fence is in `Drop`, which safe code may skip by leaking the
+/// region, so opening one is `unsafe`.
 pub struct Stream(PhantomData<*const ()>);
 
-impl Default for Stream {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl Stream {
-    pub fn new() -> Self {
+    /// Open a region.
+    ///
+    /// # Safety
+    ///
+    /// The region is dropped, not leaked or forgotten, before anything else accesses the memory it copies to.
+    ///
+    /// ```compile_fail,E0133
+    /// // Safe code cannot open a region, so it cannot forget one.
+    /// let region = experimental_primitives::stream::Stream::new();
+    /// ```
+    pub unsafe fn new() -> Self {
         Self(PhantomData)
     }
 
-    /// Copy `src` over `dst` without fetching `dst` first. Whole cache lines
+    /// Copy `src` over `dst`, which need not be written yet, without fetching `dst` first. Whole cache lines
     /// stream; a ragged head or tail is stored normally.
     #[inline]
-    pub fn copy<T: Plain>(&self, dst: &mut [T], src: &[T]) {
+    pub fn copy<T: Plain>(&self, dst: &mut [MaybeUninit<T>], src: &[T]) {
         assert_eq!(dst.len(), src.len(), "a streaming copy is elementwise");
         // SAFETY: distinct slices are valid for `size_of_val(src)` bytes each
         // and cannot overlap.
         unsafe { copy_raw(dst.as_mut_ptr().cast(), src.as_ptr().cast(), size_of_val(src)) }
     }
 
-    /// [`copy`](Self::copy) into a destination that is not yet initialised.
+    /// [`copy`](Self::copy) through a raw pointer.
     ///
     /// # Safety
     /// `dst` must be valid for `src.len()` elements and disjoint from `src`.
@@ -141,8 +150,10 @@ mod tests {
                 let mut got = vec![0u32; head + len];
                 let mut want = got.clone();
                 {
-                    let stream = Stream::new();
-                    stream.copy(&mut got[head..], &src[..len]);
+                    // SAFETY: the region drops at the end of this block, before `got` is read.
+                    let stream = unsafe { Stream::new() };
+                    // SAFETY: the copy writes only elements of `src`.
+                    stream.copy(unsafe { crate::as_uninit_mut(&mut got[head..]) }, &src[..len]);
                 }
                 want[head..].copy_from_slice(&src[..len]);
                 assert_eq!(got, want, "head {head}, len {len}");

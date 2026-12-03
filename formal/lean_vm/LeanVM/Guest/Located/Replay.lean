@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.EndLoc
-public import LeanVM.Guest.SoundFacts
+public import LeanVM.Guest.SoundBase
 public import LeanVM.Guest.Located.Interface
 public import LeanVM.Protocol.Extraction.Run
 
@@ -20,7 +20,7 @@ its precondition holding there and its argument and return cells holding the cal
 (`Check.EnteredAt`). The frame map `replayFrameV L` finds such a frame by replaying the run: it
 steps the machine from `(g^0, 1)` (`statesIn`, reading the memory and the bytecode through the
 indices of their addresses, `Extraction.powIndex`), and gives a call `f args rets` the valuation
-of the first state that is the entry of a function named `f`, whose precondition holds at the
+of the first state that is the entry of function `f`, whose precondition holds at the
 state's frame (`preTest`, decided) and whose frame's argument and return cells hold `args` and
 `rets` (`enteredTest`). It chooses nothing: every test is decided by evaluation.
 
@@ -31,7 +31,8 @@ state's frame (`preTest`, decided) and whose frame's argument and return cells h
 * `preTest_iff`: the decided precondition is `Check.Pre`, the jump table and the semantic tuples
   given (those read only the argument words, `End.sigSem_args`, so they carry over between frames
   of one call, `semHolds_of_args`).
-* **`unfoldsV_replay`**: on a valid execution, the located relation `RLg` unfolds along the
+* **`unfoldsV_replay`** (`Located/ReplayUnfolds.lean`, after the kernel's checks of the windows,
+  which give the jump table): on a valid execution, the located relation `RLg` unfolds along the
   replayed frame map: the frame the replay finds is one the run entered, so the callee's contract
   (`End.globSpec`) gives its body there.
 -/
@@ -298,17 +299,17 @@ end Tests
 /-! ## The replayed frame map -/
 
 /-- **Function `j` was entered at the state `r` on the words `args`, `rets`**, decided: `r` is at
-`j`'s entry, `j` is named `f`, its precondition holds at `r`'s frame (but the jump table), and the
+`j`'s entry, `j` is `f`, its precondition holds at `r`'s frame (but the jump table), and the
 frame's argument and return cells hold `args` and `rets`. -/
-noncomputable def enteredTest (rd : Reader) (f : String) (args rets : List E) (r : Registers K)
+noncomputable def enteredTest (rd : Reader) (f : FnId) (args rets : List E) (r : Registers K)
     (j : ℕ) : Bool :=
-  decide (r.pc = addressOfIndex (glob.sig j).entry) && decide ((glob.sig j).name = f) && preTest rd
+  decide (r.pc = addressOfIndex (glob.sig j).entry) && decide ((glob.sig j).id = f) && preTest rd
       j r.fp &&
     decide (wordsWith rd r.fp 2 (glob.sig j).nargs = args) &&
     decide (wordsWith rd r.fp (2 + (glob.sig j).nargs) (glob.sig j).nret = rets)
 
-/-- **The first frame of `states` at which a function named `f` was entered on `args`, `rets`**. -/
-noncomputable def firstEntered (states : List (Registers K)) (rd : Reader) (f : String)
+/-- **The first frame of `states` at which function `f` was entered on `args`, `rets`**. -/
+noncomputable def firstEntered (states : List (Registers K)) (rd : Reader) (f : FnId)
     (args rets : List E) : Option K :=
   states.findSome? fun r ↦ if (List.range nFns).any (enteredTest rd f args rets r) then some r.fp else none
 
@@ -316,7 +317,7 @@ noncomputable def firstEntered (states : List (Registers K)) (rd : Reader) (f : 
 frame of `states` its callee was entered at on the call's words. -/
 noncomputable def frameVWith (states : List (Registers K)) (rd : Reader) : FrameMap :=
   fun f args rets ↦ match firstEntered states rd f args rets with
-    | some fp => fun v ↦ wordWith rd fp ((certByName f).locs.getD v.idx 0)
+    | some fp => fun v ↦ wordWith rd fp ((certOf f).locs.getD v.idx 0)
     | none => fun _ ↦ 0
 
 /-- **The replayed frame map of the memory `L`**: the run from `(g^0, 1)` replayed through the
@@ -325,90 +326,6 @@ at on the call's words. -/
 noncomputable def replayFrameV {κ : ℕ} (L : MemoryImage κ) : FrameMap :=
   frameVWith (statesIn (powIndex κ) (powIndex guestProgram.logSize) guestProgram L replayFuel ⟨addressOfIndex 0, 1⟩)
     (readIn (powIndex κ) L)
-
-/-- **The located relation unfolds along the replayed frame map**, on a valid execution: the frame
-the replay finds for a call is one the run entered the callee at, its precondition holding and its
-cells holding the call's words, so the callee's contract gives its body there. -/
-theorem unfoldsV_replay (hb2 : End.B2SoundL) {input : PublicInput} {t : Execution guestProgram}
-    (hv : ValidExecution guestProgram input t) :
-    UnfoldsV t.memory.read (RLg t.memory) (replayFrameV t.memory) := by
-  obtain ⟨κ, L, T⟩ := t
-  have h16 : minLogMem ≤ κ := hv.1.1
-  have h32 : κ ≤ maxLogMem := hv.1.2.1
-  have hκ : κ < 64 := by unfold maxLogMem at h32; omega
-  have hS : ∀ r, stepIn (powIndex κ) (powIndex guestProgram.logSize) guestProgram L r = step guestProgram L r :=
-    stepIn_powIndex hκ L
-  have hT : run guestProgram L T ⟨addressOfIndex 0, 1⟩ = some (Registers.final guestProgram) :=
-    safe_of_validExecution hv
-  have hTi : run guestProgram L T Registers.initial = some (Registers.final guestProgram) := hv.2
-  have hjt : JTHolds glob L := End.jtHolds_of (End.safe_jumpTables hT).1
-  have hfuel : T ≤ replayFuel := (steps_lt_replayFuel hTi).le
-  have hV : replayFrameV L = frameVWith (statesIn (powIndex κ) (powIndex guestProgram.logSize) guestProgram L
-      replayFuel ⟨addressOfIndex 0, 1⟩) L.read := by
-    rw [replayFrameV, readIn_powIndex hκ]
-  set states := statesIn (powIndex κ) (powIndex guestProgram.logSize) guestProgram L replayFuel ⟨addressOfIndex 0, 1⟩
-  show UnfoldsV L.read (RLg L) (replayFrameV L)
-  rw [hV]
-  intro f args rets h
-  obtain ⟨fn, fp, hfind, ⟨-, j, hname, hpre, ⟨n, hn⟩, hw1, hw2⟩, -, -⟩ :=
-    (relL_iff coreProgram f args rets).mp h
-  -- the run entered `j` at `fp`: a candidate
-  have hmem : (⟨addressOfIndex (glob.sig j).entry, fp⟩ : Registers K) ∈ states :=
-    mem_statesIn hS hn ((run_le_of_halts hT hn).trans hfuel)
-  have hj : j < nFns := by
-    have := hpre.1
-    simp only [glob, good, Bool.and_eq_true, Nat.blt_eq] at this
-    exact this.2
-  have htest : enteredTest L.read f args rets ⟨addressOfIndex (glob.sig j).entry, fp⟩ j = true := by
-    simp only [enteredTest, Bool.and_eq_true]
-    exact ⟨⟨⟨⟨by simp, decide_eq_true hname⟩, (preTest_iff hjt hpre.2.2.2.2.2).mpr hpre⟩,
-      decide_eq_true hw1⟩, decide_eq_true hw2⟩
-  -- the replay finds a frame
-  obtain ⟨fp', hfirst⟩ : ∃ fp', firstEntered states L.read f args rets = some fp' := by
-    unfold firstEntered
-    rcases hs : states.findSome? (fun r ↦ if (List.range nFns).any (enteredTest L.read f args rets r)
-        then some r.fp else none) with _ | fp'
-    · have := List.findSome?_eq_none_iff.mp hs _ hmem
-      rw [ite_eq_left (List.any_eq_true.mpr ⟨j, List.mem_range.mpr hj, htest⟩)] at this
-      cases this
-    · exact ⟨fp', rfl⟩
-  obtain ⟨r, hr, hsome⟩ := List.exists_of_findSome?_eq_some hfirst
-  split at hsome
-  · rename_i hany
-    obtain rfl := Option.some.inj hsome
-    obtain ⟨j', -, htest'⟩ := List.any_eq_true.mp hany
-    simp only [enteredTest, Bool.and_eq_true] at htest'
-    obtain ⟨⟨⟨⟨hpc, hname'⟩, hpre'⟩, hw1'⟩, hw2'⟩ := htest'
-    have hpc : r.pc = addressOfIndex (glob.sig j').entry := of_decide_eq_true hpc
-    have hname' : (glob.sig j').name = f := of_decide_eq_true hname'
-    have hw1' : frameWords L r.fp 2 (glob.sig j').nargs = args := of_decide_eq_true hw1'
-    have hw2' : frameWords L r.fp (2 + (glob.sig j').nargs) (glob.sig j').nret = rets :=
-      of_decide_eq_true hw2'
-    have hgood : glob.good j' = true := by
-      simp only [preTest, Bool.and_eq_true] at hpre'
-      exact hpre'.1.1.1
-    have hj' : 2 ≤ j' ∧ j' < nFns := by simpa [glob, good] using hgood
-    have hj2 : 2 ≤ j := by
-      have := hpre.1
-      simp only [glob, good, Bool.and_eq_true, Nat.ble_eq] at this
-      exact this.1
-    obtain rfl : j' = j := End.sig_name_inj (by omega) hj'.2 (by omega) hj (hname'.trans hname.symm)
-    have hpre'' := (preTest_iff hjt (semHolds_of_args (End.sigSem_args hj) (hw1.trans hw1'.symm)
-      hpre.2.2.2.2.2)).mp hpre'
-    obtain ⟨n', hn'⟩ := run_of_mem_statesIn hS hr
-    have hreg : r = ⟨addressOfIndex (glob.sig j').entry, r.fp⟩ := regs_ext hpc rfl
-    rw [hreg] at hn'
-    obtain ⟨-, -, -, -, ⟨⟨fn', hfind', hp', hb'⟩, -, -⟩, -⟩ :=
-      End.globSpec hb2 h16 h32 j' r.fp (T - n') hpre'' ⟨safe_of_halts hT hn', ⟨n', hn'⟩⟩
-    rw [hname'] at hfind' hp' hb'
-    rw [hw1'] at hp'
-    rw [hw2'] at hb'
-    refine ⟨fn', hfind', ?_, ?_⟩
-    · simp only [frameVWith, hfirst]
-      exact hp'
-    · simp only [frameVWith, hfirst]
-      exact hb'
-  · cases hsome
 
 end
 end LeanVM.Guest.Located

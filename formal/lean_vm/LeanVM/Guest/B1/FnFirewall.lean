@@ -1,7 +1,6 @@
 import LeanVM.Guest.B1.Bits.GPowerP
 import LeanVM.Guest.B1.Bits.MeaningP
 import LeanVM.Guest.B1.Bits.QueryWindowsAll
-import LeanVM.Guest.B1.Bits.QueryWindowsCompleteAll
 import LeanVM.Guest.B1.Fs.Message
 import LeanVM.Guest.B1.Whir.DataAll
 import LeanVM.Guest.B1.Whir.HelperAll
@@ -27,31 +26,25 @@ import LeanVM.Guest.B1.Sig.Frame
 import LeanVM.Guest.B1.Sig.FwdComplete
 import LeanVM.Guest.B1.Sig.InterfaceP
 import LeanVM.Guest.B1.Sig.KMsgComplete
-import LeanVM.Guest.B1.Sig.KSeqComplete
 import LeanVM.Guest.B1.Sig.KeccakMsg
 import LeanVM.Guest.B1.Sig.Merkle
 import LeanVM.Guest.B1.Sig.MerkleComplete
 import LeanVM.Guest.B1.Sig.SeqComplete
 import LeanVM.Guest.B1.Sig.Shapes
 import LeanVM.Guest.B1.Sig.Shifts
-import LeanVM.Guest.B1.Sig.SpWotsArms
-import LeanVM.Guest.B1.Sig.SpWotsCheck
-import LeanVM.Guest.B1.Sig.SpWotsComplete
-import LeanVM.Guest.B1.Sig.SpWotsCompleteR
 import LeanVM.Guest.B1.Sig.SpWotsCompleteStmt
-import LeanVM.Guest.B1.Sig.SpWotsData
-import LeanVM.Guest.B1.Sig.SpWotsData0
-import LeanVM.Guest.B1.Sig.SpWotsData1
-import LeanVM.Guest.B1.Sig.SpWotsGroupComplete
 import LeanVM.Guest.B1.Sig.SpWotsGroups
 import LeanVM.Guest.B1.Sig.SpWotsLayout
-import LeanVM.Guest.B1.Sig.SpWotsRen0
-import LeanVM.Guest.B1.Sig.SpWotsRen1
-import LeanVM.Guest.B1.Sig.SpWotsRen2
-import LeanVM.Guest.B1.Sig.SpWotsRen3
-import LeanVM.Guest.B1.Sig.SpWotsRenDefs
+import LeanVM.Guest.B1.Sig.SpWotsLinks
+import LeanVM.Guest.B1.Sig.SpWotsLinks0
+import LeanVM.Guest.B1.Sig.SpWotsLinks1
+import LeanVM.Guest.B1.Sig.SpWotsLinks2
+import LeanVM.Guest.B1.Sig.SpWotsLinks3
+import LeanVM.Guest.B1.Sig.SpWotsLinks4
+import LeanVM.Guest.B1.Sig.SpWotsLinks5
+import LeanVM.Guest.B1.Sig.SpWotsLinksAll
+import LeanVM.Guest.B1.Sig.SpWotsRef
 import LeanVM.Guest.B1.Sig.SpWotsSound
-import LeanVM.Guest.B1.Sig.SpWotsStepComplete
 import LeanVM.Guest.B1.Sig.SpWotsT
 import LeanVM.Guest.B1.Sig.SphincsAdrs
 import LeanVM.Guest.B1.Sig.SphincsBottomComplete
@@ -65,11 +58,7 @@ import LeanVM.Guest.B1.Sig.SphincsCompleteConv
 import LeanVM.Guest.B1.Sig.SphincsCompleteHolds
 import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
 import LeanVM.Guest.B1.Sig.SphincsData
-import LeanVM.Guest.B1.Sig.SphincsData0
-import LeanVM.Guest.B1.Sig.SphincsData1
-import LeanVM.Guest.B1.Sig.SphincsData2
 import LeanVM.Guest.B1.Sig.SphincsDigestComplete
-import LeanVM.Guest.B1.Sig.SphincsDigestData
 import LeanVM.Guest.B1.Sig.SphincsDigestT
 import LeanVM.Guest.B1.Sig.SphincsFields
 import LeanVM.Guest.B1.Sig.SphincsFieldsComplete
@@ -106,7 +95,6 @@ import LeanVM.Guest.B1.Sig.XmssBound
 import LeanVM.Guest.B1.Sig.XmssCore
 import LeanVM.Guest.B1.Sig.XmssGroups
 import LeanVM.Guest.B1.Sig.XmssLayer
-import LeanVM.Guest.B1.Sig.XmssLoop2
 import LeanVM.Guest.B1.Sig.XmssScheme
 import LeanVM.Guest.B1.Sig.XmssSegArms
 import LeanVM.Guest.B1.Sig.XmssSegCodeC
@@ -114,40 +102,6 @@ import LeanVM.Guest.B1.Sig.XmssSegComplete
 import LeanVM.Guest.B1.Sig.XmssSegCoreC
 import LeanVM.Guest.B1.Sig.XmssSegCwC
 import LeanVM.Guest.B1.Sig.XmssSegData
-import LeanVM.Guest.B1.Sig.XmssSegData1
-import LeanVM.Guest.B1.Sig.XmssSegData10
-import LeanVM.Guest.B1.Sig.XmssSegData11
-import LeanVM.Guest.B1.Sig.XmssSegData12
-import LeanVM.Guest.B1.Sig.XmssSegData13
-import LeanVM.Guest.B1.Sig.XmssSegData14
-import LeanVM.Guest.B1.Sig.XmssSegData15
-import LeanVM.Guest.B1.Sig.XmssSegData16
-import LeanVM.Guest.B1.Sig.XmssSegData17
-import LeanVM.Guest.B1.Sig.XmssSegData18
-import LeanVM.Guest.B1.Sig.XmssSegData19
-import LeanVM.Guest.B1.Sig.XmssSegData2
-import LeanVM.Guest.B1.Sig.XmssSegData20
-import LeanVM.Guest.B1.Sig.XmssSegData21
-import LeanVM.Guest.B1.Sig.XmssSegData22
-import LeanVM.Guest.B1.Sig.XmssSegData23
-import LeanVM.Guest.B1.Sig.XmssSegData24
-import LeanVM.Guest.B1.Sig.XmssSegData25
-import LeanVM.Guest.B1.Sig.XmssSegData26
-import LeanVM.Guest.B1.Sig.XmssSegData27
-import LeanVM.Guest.B1.Sig.XmssSegData28
-import LeanVM.Guest.B1.Sig.XmssSegData29
-import LeanVM.Guest.B1.Sig.XmssSegData3
-import LeanVM.Guest.B1.Sig.XmssSegData30
-import LeanVM.Guest.B1.Sig.XmssSegData31
-import LeanVM.Guest.B1.Sig.XmssSegData32
-import LeanVM.Guest.B1.Sig.XmssSegData33
-import LeanVM.Guest.B1.Sig.XmssSegData34
-import LeanVM.Guest.B1.Sig.XmssSegData4
-import LeanVM.Guest.B1.Sig.XmssSegData5
-import LeanVM.Guest.B1.Sig.XmssSegData6
-import LeanVM.Guest.B1.Sig.XmssSegData7
-import LeanVM.Guest.B1.Sig.XmssSegData8
-import LeanVM.Guest.B1.Sig.XmssSegData9
 import LeanVM.Guest.B1.Sig.XmssSegDigestC
 import LeanVM.Guest.B1.Sig.XmssSegEnds
 import LeanVM.Guest.B1.Sig.XmssSegLayerC
@@ -161,8 +115,9 @@ import LeanVM.Guest.B1.Sig.XmssStep
 import LeanVM.Guest.B1.Sig.XmssT
 import LeanVM.Guest.B1.Sig.XmssWindows
 
-import LeanVM.Guest.B1.Merkle.Cap
-import LeanVM.Guest.B1.Merkle.CapAllP
+import LeanVM.Guest.B1.Merkle.CapLinks
+import LeanVM.Guest.B1.Merkle.CapMaps
+import LeanVM.Guest.B1.Merkle.CapRef
 import LeanVM.Guest.B1.Merkle.Climb
 import LeanVM.Guest.B1.Merkle.Meaning
 import LeanVM.Guest.B1.Opening.FoldAlg
@@ -232,7 +187,6 @@ import LeanVM.Guest.B1.Whir.Flatness
 import LeanVM.Guest.B1.Whir.Folds
 import LeanVM.Guest.B1.Whir.HelperT
 import LeanVM.Guest.B1.Whir.HsScale
-import LeanVM.Guest.B1.Whir.HsScaleCert
 import LeanVM.Guest.B1.Whir.Interface
 import LeanVM.Guest.B1.Whir.InterfaceW
 import LeanVM.Guest.B1.Whir.Lam
@@ -241,8 +195,7 @@ import LeanVM.Guest.B1.Whir.LevelB
 import LeanVM.Guest.B1.Whir.LevelRun
 import LeanVM.Guest.B1.Whir.LevelSpec
 import LeanVM.Guest.B1.Whir.MatPlan
-import LeanVM.Guest.B1.Whir.NameNums
-import LeanVM.Guest.B1.Whir.Names
+import LeanVM.Guest.B1.Common.Spec
 import LeanVM.Guest.B1.Whir.OodW
 import LeanVM.Guest.B1.Whir.OqKey
 import LeanVM.Guest.B1.Whir.Point
@@ -258,16 +211,12 @@ import LeanVM.Guest.B1.Whir.TableKeys
 import LeanVM.Guest.B1.Whir.TableKeysLp
 import LeanVM.Guest.B1.Whir.TableKeysLq
 import LeanVM.Guest.B1.Whir.TableKeysLr
-import LeanVM.Guest.B1.Whir.TableMem
 import LeanVM.Guest.B1.Whir.TailRun
 import LeanVM.Guest.B1.Whir.Template
 import LeanVM.Guest.B1.Whir.Vanish
 import LeanVM.Guest.B1.Whir.VanishCert
 import LeanVM.Guest.B1.Whir.Witness
 
-import LeanVM.Guest.B1.Opening.WalkBody0
-import LeanVM.Guest.B1.Opening.WalkBody1
-import LeanVM.Guest.B1.Opening.WalkBody2
 import LeanVM.Guest.B1.Opening.QueriesBody0
 import LeanVM.Guest.B1.Opening.QueriesBody1
 import LeanVM.Guest.B1.Opening.QueriesBody2
@@ -313,7 +262,6 @@ import LeanVM.Guest.B1.Da.DualMath
 import LeanVM.Guest.B1.Main.FramesP
 import LeanVM.Guest.B1.Main.IterK
 import LeanVM.Guest.B1.Main.Plan
-import LeanVM.Guest.B1.Main.RelAtW
 import LeanVM.Guest.B1.Terminal.Blocks
 import LeanVM.Guest.B1.Terminal.Claims
 import LeanVM.Guest.B1.Terminal.EqMath
@@ -331,9 +279,10 @@ import LeanVM.Guest.B1.Fwd.Canon
 import LeanVM.Guest.B1.Fwd.Eval
 import LeanVM.Guest.B1.Fwd.FlatIte
 import LeanVM.Guest.B1.Fwd.NotStored
-import LeanVM.Guest.B1.VerifySub.NZRun
+import LeanVM.Guest.B1.VerifySub.RunId
 import LeanVM.Guest.B1.VerifySub.Sizes
 import LeanVM.Guest.B1.Common.Atoms
+import LeanVM.Guest.B1.Common.HashPair
 import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.B1.Common.Loops
 import LeanVM.Guest.B1.Common.MemSize
@@ -341,12 +290,16 @@ import LeanVM.Guest.B1.Common.Phase
 import LeanVM.Guest.B1.Common.Run
 import LeanVM.Guest.B1.Common.Sponge
 import LeanVM.Guest.B1.Bits.Templates
+import LeanVM.Guest.Ref.Elab
+import LeanVM.Guest.Ref.Keccak
+import LeanVM.Guest.Ref.Link
+import LeanVM.Guest.Ref.Verified
 
 /-! **B1's per-function proofs read their own function's core module alone.** A proof stated for
 every program that finds its function (`Finds`, `CoreFind.lean`), or a check of one function's
 body, imports the core module holding that function (its pack, `Guest/Pack/P<k>/Core.lean`, or its
 own, `Guest/Pack/<key>/Core*.lean`) and no other core IR: not the glue (`Data.Core`, `CoreData`,
-`Data.Names`, `CoreNames`), not another pack (the names, `Data.NameStrings`, are allowed). So an
+`Data.Names`, `CoreIds`), not another pack (the names, `Data.NameStrings`, are allowed). So an
 edit of one function rebuilds the proofs of its pack and the glue, not the others' proofs. This
 module fails to build if a listed module's imports reach other core IR. -/
 
@@ -356,17 +309,6 @@ open Lean Elab Command in
   let names := env.header.moduleNames
   let data := env.header.moduleData
   let idx : Std.HashMap Name Nat := (names.zipIdx.toList).foldl (fun m (n, i) => m.insert n i) {}
-  let closure (m : Name) : NameSet := Id.run do
-    let mut seen : NameSet := {}
-    let mut todo := [m]
-    while !todo.isEmpty do
-      let x := todo.head!
-      todo := todo.tail!
-      for i in (idx.get? x).map (data[·]!.imports) |>.getD #[] do
-        unless seen.contains i.module do
-          seen := seen.insert i.module
-          todo := i.module :: todo
-    return seen
   -- each family's modules (by prefix, or numbered: `pre` followed by digits), the functions whose
   -- core modules they may read (`none`: generated data over core packs, any),
   -- and the family's glue modules, which state its proofs at `coreProgram`
@@ -374,8 +316,9 @@ open Lean Elab Command in
   let Q := `LeanVM.Guest.B1.Bits
   -- single modules (not their numbered siblings), and the functions whose core modules each may read
   let single : List (Name × List Name) := [
-    (`LeanVM.Guest.B1.Merkle.Cap, []),
-    (`LeanVM.Guest.B1.Merkle.CapAllP, [`verify_merkle_cap__L2, `verify_merkle_cap__L3, `verify_merkle_cap__L4, `verify_merkle_cap__L5, `verify_merkle_cap__L6, `verify_merkle_cap__L7, `verify_merkle_cap__L8]),
+    (`LeanVM.Guest.B1.Merkle.CapRef, []),
+    (`LeanVM.Guest.B1.Merkle.CapMaps, [`verify_merkle_cap__L2, `verify_merkle_cap__L3, `verify_merkle_cap__L4, `verify_merkle_cap__L5, `verify_merkle_cap__L6, `verify_merkle_cap__L7, `verify_merkle_cap__L8]),
+    (`LeanVM.Guest.B1.Merkle.CapLinks, [`verify_merkle_cap__L2, `verify_merkle_cap__L3, `verify_merkle_cap__L4, `verify_merkle_cap__L5, `verify_merkle_cap__L6, `verify_merkle_cap__L7, `verify_merkle_cap__L8]),
     (`LeanVM.Guest.B1.Merkle.Climb, []),
     (`LeanVM.Guest.B1.Merkle.Meaning, []),
     (`LeanVM.Guest.B1.Opening.FoldAlg, []),
@@ -409,10 +352,10 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Fs.TailRoundP, [`opening_tail_round]),
     (`LeanVM.Guest.B1.Fs.Templates, []),
     (`LeanVM.Guest.B1.Whir.Bases, []),
-    (`LeanVM.Guest.B1.Whir.CAtoms, [`opening_round]),
+    (`LeanVM.Guest.B1.Whir.CAtoms, []),
     (`LeanVM.Guest.B1.Whir.CBlk, []),
     (`LeanVM.Guest.B1.Whir.CCaps, []),
-    (`LeanVM.Guest.B1.Whir.CDisp, [`opening_round]),
+    (`LeanVM.Guest.B1.Whir.CDisp, []),
     (`LeanVM.Guest.B1.Whir.CFinB, []),
     (`LeanVM.Guest.B1.Whir.CFinEval, []),
     (`LeanVM.Guest.B1.Whir.CFinO, []),
@@ -425,16 +368,16 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.CInvLast, [`opening_tail_round]),
     (`LeanVM.Guest.B1.Whir.CInvLevel, []),
     (`LeanVM.Guest.B1.Whir.CInvRound, []),
-    (`LeanVM.Guest.B1.Whir.CLevel, [`opening_round]),
+    (`LeanVM.Guest.B1.Whir.CLevel, []),
     (`LeanVM.Guest.B1.Whir.CLoop, []),
-    (`LeanVM.Guest.B1.Whir.CLvB, [`opening_round]),
-    (`LeanVM.Guest.B1.Whir.CLvCommit, [`opening_round]),
-    (`LeanVM.Guest.B1.Whir.CLvLam, [`opening_round]),
+    (`LeanVM.Guest.B1.Whir.CLvB, []),
+    (`LeanVM.Guest.B1.Whir.CLvCommit, []),
+    (`LeanVM.Guest.B1.Whir.CLvLam, []),
     (`LeanVM.Guest.B1.Whir.CLvMsg, []),
     (`LeanVM.Guest.B1.Whir.CRounds, []),
-    (`LeanVM.Guest.B1.Whir.CRoundsA, [`opening_round]),
+    (`LeanVM.Guest.B1.Whir.CRoundsA, []),
     (`LeanVM.Guest.B1.Whir.CSqLoop, []),
-    (`LeanVM.Guest.B1.Whir.CTail, [`opening_round, `opening_tail_round]),
+    (`LeanVM.Guest.B1.Whir.CTail, [`opening_tail_round]),
     (`LeanVM.Guest.B1.Whir.CVal, []),
     (`LeanVM.Guest.B1.Whir.Commit, []),
     (`LeanVM.Guest.B1.Whir.CompleteIface, []),
@@ -445,7 +388,6 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.Folds, []),
     (`LeanVM.Guest.B1.Whir.HelperT, []),
     (`LeanVM.Guest.B1.Whir.HsScale, []),
-    (`LeanVM.Guest.B1.Whir.HsScaleCert, []),
     (`LeanVM.Guest.B1.Whir.Interface, []),
     (`LeanVM.Guest.B1.Whir.InterfaceW, []),
     (`LeanVM.Guest.B1.Whir.Lam, []),
@@ -454,8 +396,7 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.LevelRun, []),
     (`LeanVM.Guest.B1.Whir.LevelSpec, []),
     (`LeanVM.Guest.B1.Whir.MatPlan, []),
-    (`LeanVM.Guest.B1.Whir.NameNums, []),
-    (`LeanVM.Guest.B1.Whir.Names, []),
+    (`LeanVM.Guest.B1.Common.Spec, []),
     (`LeanVM.Guest.B1.Whir.OodW, []),
     (`LeanVM.Guest.B1.Whir.OqKey, []),
     (`LeanVM.Guest.B1.Whir.Point, []),
@@ -471,7 +412,6 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.TableKeysLp, []),
     (`LeanVM.Guest.B1.Whir.TableKeysLq, []),
     (`LeanVM.Guest.B1.Whir.TableKeysLr, []),
-    (`LeanVM.Guest.B1.Whir.TableMem, []),
     (`LeanVM.Guest.B1.Whir.TailRun, [`opening_tail_round]),
     (`LeanVM.Guest.B1.Whir.Template, []),
     (`LeanVM.Guest.B1.Whir.Vanish, []),
@@ -515,7 +455,6 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Main.FramesP, []),
     (`LeanVM.Guest.B1.Main.IterK, []),
     (`LeanVM.Guest.B1.Main.Plan, []),
-    (`LeanVM.Guest.B1.Main.RelAtW, []),
     (`LeanVM.Guest.B1.Terminal.Blocks, []),
     (`LeanVM.Guest.B1.Terminal.Claims, []),
     (`LeanVM.Guest.B1.Terminal.EqMath, []),
@@ -533,16 +472,22 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Fwd.Eval, []),
     (`LeanVM.Guest.B1.Fwd.FlatIte, []),
     (`LeanVM.Guest.B1.Fwd.NotStored, []),
-    (`LeanVM.Guest.B1.VerifySub.NZRun, []),
+    (`LeanVM.Guest.B1.VerifySub.RunId, []),
     (`LeanVM.Guest.B1.VerifySub.Sizes, []),
     (`LeanVM.Guest.B1.Common.Atoms, []),
+    (`LeanVM.Guest.B1.Common.HashPair, []),
     (`LeanVM.Guest.B1.Common.Basic, []),
     (`LeanVM.Guest.B1.Common.Loops, []),
     (`LeanVM.Guest.B1.Common.MemSize, []),
     (`LeanVM.Guest.B1.Common.Phase, []),
     (`LeanVM.Guest.B1.Common.Run, []),
     (`LeanVM.Guest.B1.Common.Sponge, []),
-    (`LeanVM.Guest.B1.Bits.Templates, [])]
+    (`LeanVM.Guest.B1.Bits.Templates, []),
+    (`LeanVM.Guest.Ref.Lang, []),
+    (`LeanVM.Guest.Ref.Elab, []),
+    (`LeanVM.Guest.Ref.Keccak, []),
+    (`LeanVM.Guest.Ref.Link, []),
+    (`LeanVM.Guest.Ref.Verified, [])]
   let families : List (Name × Option (List Name) × List Name) := [
     (Q ++ `GPowerP, some [`g_power_of_word], []),
     (Q ++ `MeaningP, some [], []),
@@ -553,30 +498,55 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Sig, some [`main_loop2, `sp_wots, `verify_sig_lean_sphincs],
       [`LeanVM.Guest.B1.Sig.Interface]),
     (W ++ `DataSpecP, some [], []), (W ++ `Data, none, []), (W ++ `HelperData, none, []),
-    (`LeanVM.Guest.B1.Opening.WalkBody, none, []), (`LeanVM.Guest.B1.Opening.QueriesBody, none, []),
+    (`LeanVM.Guest.B1.Opening.QueriesBody, none, []),
     (Q ++ `QueryWindowsBody, none, []),
     (W ++ `HelperTables, some [], []),
-    (W ++ `Round, some [], []), (W ++ `RoundSound, some [`opening_round], []),
-    (W ++ `RoundComplete, some [`opening_round], []),
+    (W ++ `Round, some [], []), (W ++ `RoundSound, some [], []),
+    (W ++ `RoundComplete, some [], []),
     (W ++ `Loops, some [], []), (W ++ `SqLoop, some [], []), (W ++ `ResLoop, some [], []),
     (W ++ `LpSound, some [], []), (W ++ `LqSound, some [], []), (W ++ `LrSound, some [], [])] ++
     single.map fun (m, ks) ↦ (m, some ks, [])
-  let numbered (pre m : Name) : Bool := !single.any (·.1 == pre) && match pre, m with
+  let singles : NameSet := single.foldl (fun s (m, _) ↦ s.insert m) {}
+  let numbered (pre m : Name) : Bool := match pre, m with
     | .str p s, .str q r => p == q && s.isPrefixOf r && r.length > s.length &&
         (r.toList.drop s.length).all Char.isDigit
     | _, _ => false
   let glue := [`LeanVM.Guest.Data.Core, `LeanVM.Guest.Data.Names, `LeanVM.Guest.CoreData,
-    `LeanVM.Guest.CoreNames]
+    `LeanVM.Guest.CoreIds]
   -- a core module, and the one that holds function `k`
   let isCore (d : Name) : Bool := (`LeanVM.Guest.Pack).isPrefixOf d && match d with
     | .str _ s => s.startsWith "Core"
     | _ => false
   let home (k : Name) : Option Name :=
     (env.getModuleIdxFor? (`LeanVM.Guest.Fn ++ k ++ `core)).map (names[·.toNat]!)
+  -- the glue and core modules, numbered, and each module's imports among them, directly or not, as a bit set:
+  -- one pass over the import graph, each module after its imports
+  let rels : Array Name := names.filter fun d ↦ glue.any (·.isPrefixOf d) || isCore d
+  let relIdx : Std.HashMap Name Nat := (rels.zipIdx.toList).foldl (fun m (n, i) => m.insert n i) {}
+  let reach : Std.HashMap Nat Nat := Id.run do
+    let mut memo : Std.HashMap Nat Nat := {}
+    for start in [0:names.size] do
+      let mut stack : Array (Nat × Bool) := #[(start, false)]
+      while !stack.isEmpty do
+        let (x, ready) := stack.back!
+        stack := stack.pop
+        if memo.contains x then continue
+        let ims := data[x]!.imports.filterMap fun i ↦ idx.get? i.module
+        if ready then
+          let r := ims.foldl (fun r k ↦ r ||| memo.getD k 0 |||
+            ((relIdx.get? names[k]!).map (2 ^ ·)).getD 0) 0
+          memo := memo.insert x r
+        else
+          stack := stack.push (x, true)
+          for k in ims do
+            unless memo.contains k do stack := stack.push (k, false)
+    return memo
   for (pre, keys, exempt) in families do
+    let isSingle := singles.contains pre
     for m in names do
-      unless (pre.isPrefixOf m || numbered pre m) && !exempt.contains m do continue
-      let bad := (closure m).toList.filter fun d ↦ glue.any (·.isPrefixOf d) ||
+      unless (pre.isPrefixOf m || (!isSingle && numbered pre m)) && !exempt.contains m do continue
+      let r := reach.getD (idx.getD m 0) 0
+      let bad := ((List.range rels.size).filter r.testBit).map (rels[·]!) |>.filter fun d ↦ glue.any (·.isPrefixOf d) ||
         (isCore d && !(keys.map fun ks ↦ ks.any fun k ↦
           (`LeanVM.Guest.Pack ++ k).isPrefixOf d || home k == some d).getD true)
       unless bad.isEmpty do

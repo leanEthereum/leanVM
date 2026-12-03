@@ -4,13 +4,13 @@
 //! [`fiat_shamir::tamper`], re-exported here.
 
 use super::layout::{KeccakLane, Witness, keccak_value, schema};
-use verifier::layout::QKECCAK;
 use super::{Layout, Stats};
 use crate::leaf::{Block, Coord};
 use crate::tables;
 use primitives::field::{F64, F128};
 use std::cell::RefCell;
 use std::collections::HashMap;
+use verifier::layout::QKECCAK;
 
 pub use fiat_shamir::tamper as transcript;
 
@@ -170,7 +170,12 @@ impl WitnessView<'_> {
                 continue;
             }
             for row in 0..pull.rows {
-                let tuple = |b: &Block| b.coords.iter().map(|c| eval(&cols, &public, c, row, &[])).collect::<Vec<_>>();
+                let tuple = |b: &Block| {
+                    b.coords
+                        .iter()
+                        .map(|c| eval(&cols, &public, c, row, &[]))
+                        .collect::<Vec<_>>()
+                };
                 if tuple(push) == tuple(pull) {
                     continue;
                 }
@@ -221,7 +226,11 @@ impl WitnessView<'_> {
         for (blocks, sign) in [(&l.push, 1), (&l.pull, -1)] {
             for block in blocks {
                 for row in 0..block.rows {
-                    let mut tuple: Vec<u64> = block.coords.iter().map(|c| eval(&cols, &public, c, row, &gpow).0).collect();
+                    let mut tuple: Vec<u64> = block
+                        .coords
+                        .iter()
+                        .map(|c| eval(&cols, &public, c, row, &gpow).0)
+                        .collect();
                     while tuple.last() == Some(&0) {
                         tuple.pop();
                     }
@@ -235,19 +244,6 @@ impl WitnessView<'_> {
         for block in &l.count {
             if (0..block.rows).any(|row| eval(&cols, &public, &block.coords[0], row, &gpow) == F64::ZERO) {
                 return Err("read count zero".into());
-            }
-        }
-        let owners: HashMap<usize, usize> = block_owners().collect();
-        let count_owner = count_owners();
-        let sides = [(&l.push, &owners), (&l.pull, &owners), (&l.count, &count_owner)];
-        for (blocks, owner) in sides {
-            for (k, block) in blocks.iter().enumerate() {
-                for row in block.rows..1 << block.kappa {
-                    let tuple: Vec<F64> = block.coords.iter().map(|c| eval(&cols, &public, c, row, &gpow)).collect();
-                    if tuple != block.padding {
-                        return Err(format!("padding row of {}", Stats::TABLES[owner[&k]]));
-                    }
-                }
             }
         }
         for (t, table) in tables::tables().iter().enumerate() {
@@ -280,9 +276,11 @@ impl WitnessView<'_> {
         let inputs: Vec<[u64; STATE_LANES]> = (0..steps)
             .map(|j| std::array::from_fn(|l| states[l * steps + j].0))
             .collect();
-        let mut expected = vec![F64::ZERO; states.len()];
+        let mut expected = vec![std::mem::MaybeUninit::new(F64::ZERO); states.len()];
         let shape = keccak_gkr::Shape::new(steps, crate::keccak::DEPTH);
         drop(keccak_gkr::Witness::generate(shape, &inputs, &mut expected));
+        // SAFETY: every word was initialized above.
+        let expected: Vec<F64> = expected.into_iter().map(|w| unsafe { w.assume_init() }).collect();
         if expected[..] != states[..] {
             return Err("keccak committed state".into());
         }
@@ -331,18 +329,6 @@ fn block_owners() -> impl Iterator<Item = (usize, usize)> {
         }
     }
     owners.into_iter()
-}
-
-fn count_owners() -> HashMap<usize, usize> {
-    let mut k = 0;
-    let mut owners = HashMap::new();
-    for (t, table) in tables::tables().iter().enumerate() {
-        for _ in table.count_columns() {
-            owners.insert(k, t);
-            k += 1;
-        }
-    }
-    owners
 }
 
 /// A flush coordinate at `row`, over global columns. `gpow` holds `g^z` for the index coordinate.
@@ -404,4 +390,3 @@ pub(super) fn apply(w: &mut Witness, l_stacked: &[u64]) {
         });
     }
 }
-

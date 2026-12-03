@@ -8,6 +8,7 @@ use exp_primitives::bit_fold::{BLOCK, BitFold};
 use exp_primitives::bits::bit_transpose_64bytes;
 use exp_primitives::field::{F64, F128};
 use exp_primitives::stream::Stream;
+use std::mem::MaybeUninit;
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     match src.below(4) {
@@ -147,8 +148,20 @@ fn fold_columns(src: &mut Source, ctx: &Ctx) -> Outcome {
 }
 
 /// Streaming copies at every alignment: whole lines stream, ragged heads and tails do not.
+/// `Stream::copy` in a region of its own, closed before the caller reads `dst`.
+fn stream_copy<T: exp_primitives::Plain>(dst: &mut [MaybeUninit<T>], src: &[T]) {
+    // SAFETY: the region drops at the end of this function, before anything reads `dst`.
+    let s = unsafe { Stream::new() };
+    s.copy(dst, src);
+}
+
+/// A buffer every element of which was initialized before the copy under test.
+fn init<T>(v: Vec<MaybeUninit<T>>) -> Vec<T> {
+    // SAFETY: every element was written when the buffer was made.
+    unsafe { exp_primitives::assume_init_vec(v) }
+}
+
 fn stream(src: &mut Source, ctx: &Ctx) -> Outcome {
-    let s = Stream::new();
     let len = match src.below(3) {
         0 => src.below(8),
         1 => src.below(300),
@@ -157,8 +170,9 @@ fn stream(src: &mut Source, ctx: &Ctx) -> Outcome {
     let (from, to) = (src.below(16), src.below(16));
     ctx.note(format!("stream offsets {} {}", from % 8, to % 8));
     let data = src.bulk(len + from);
-    let mut dst = vec![0xa5u8; len + to + 3];
-    s.copy(&mut dst[to..to + len], &data[from..from + len]);
+    let mut dst = vec![MaybeUninit::new(0xa5u8); len + to + 3];
+    stream_copy(&mut dst[to..to + len], &data[from..from + len]);
+    let dst = init(dst);
     check!(
         dst[to..to + len] == data[from..from + len],
         "Stream::copy",
@@ -170,20 +184,22 @@ fn stream(src: &mut Source, ctx: &Ctx) -> Outcome {
         "{len} bytes wrote outside the destination"
     );
     let words = src.bulk_u64(len / 8 + 1);
-    let mut wdst = vec![0u64; words.len()];
-    s.copy(&mut wdst, &words);
+    let mut wdst = vec![MaybeUninit::new(0u64); words.len()];
+    stream_copy(&mut wdst, &words);
+    let wdst = init(wdst);
     check!(wdst == words, "Stream::copy", "{} words", words.len());
     let elems: Vec<F128> = words
         .chunks(3)
         .map(|c| F128::new(c[0], *c.get(1).unwrap_or(&0)))
         .collect();
-    let mut edst = vec![F128::ZERO; elems.len()];
-    s.copy(&mut edst, &elems);
+    let mut edst = vec![MaybeUninit::new(F128::ZERO); elems.len()];
+    stream_copy(&mut edst, &elems);
+    let edst = init(edst);
     check!(edst == elems, "Stream::copy", "{} F128", elems.len());
     let k: Vec<F64> = words.iter().map(|&w| F64(w)).collect();
-    let mut kdst = vec![F64::ZERO; k.len()];
-    Stream::default().copy(&mut kdst, &k);
+    let mut kdst = vec![MaybeUninit::new(F64::ZERO); k.len()];
+    stream_copy(&mut kdst, &k);
+    let kdst = init(kdst);
     check!(kdst == k, "Stream::copy", "{} F64", k.len());
-    drop(s);
     Ok(())
 }

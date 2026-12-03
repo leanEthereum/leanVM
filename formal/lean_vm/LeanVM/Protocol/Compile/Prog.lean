@@ -1,27 +1,30 @@
 /-
   LeanVM.Protocol.Compile.Prog
 
-  The interactive-oracle reading of the verifier language of `Statement.LeanVmVerifier`: histories
+  The interactive-oracle reading of the verifier language of `Statement.Verifier.Transcript`: histories
   of prover messages, challenges and committed words, and the round-by-round certificate whose
   escape probabilities the random-oracle theorem sums.
 -/
 
 module
 
-public import Statement.LeanVmVerifier
+public import Statement.Verifier.Lib
 public import Statement.Prover.Script
-public import Statement.Fast.Keccak
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
-public import LeanVM.Protocol.Field
+import Statement.Fast.Keccak
+import FastFields.QuadExt
+import FastFields.FieldWords
+import LeanVM.Protocol.Field
+public import Mathlib.Data.FinEnum
+public import Mathlib.Data.Fintype.Pi
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Basic.ENNReal.Operations
+public import LeanVM.Parameters.Field
 
 /-!
 # The interactive reading of the verifier language
 
 The language (`VerifierProgram`, its five operations, and the compiled reading `runProof` on a proof
-with a hash function) is defined with the verifier, in `Statement.LeanVmVerifier` (Part 2). This
+with a hash function) is defined with the verifier, in `Statement.Verifier.Transcript`. This
 module gives the second reading of the same programs: a public-coin protocol in which the prover
 sends field elements and whole matrices (`Word`s), and the verifier draws uniform challenges and
 reads rows of the matrices directly. A run is a history (`List Ev`).
@@ -96,7 +99,7 @@ end VerifierProgram
 /-- Digests are finite: the uniform distribution of the random oracle ranges over them. A proof
 object only: its element list has `2^256` entries, and compiled code would build it when the
 program starts (a closed constant is evaluated at initialization), so it is `noncomputable`. -/
-noncomputable instance instFintypeDigest : Fintype Digest :=
+noncomputable instance instFintypeDigest : Fintype Digest256 :=
   Fintype.ofEquiv (Fin 4 → UInt64)
     { toFun := Vector.ofFn, invFun := fun v i ↦ v[i]
       left_inv := fun _ ↦ funext fun _ ↦ Vector.getElem_ofFn _
@@ -240,12 +243,13 @@ lost") with
 * `read`, `grind`, `commit`: prover moves keep it (`commit` for well-shaped words);
 * `group`: from a boundary history in `D` at which the program draws a challenge or opens rows,
   the group of challenges escapes `D` with probability at most `ε h`;
-* `final`: the program does not accept from a history in `D`.
+* `final`: where the program accepts from a history in `D`, that history satisfies `G`.
 
-The random-oracle theorem bounds the probability that the compiled verifier accepts a proof whose
-extracted history passes through `D` by the number of queries times the largest `ε`, each
-discounted by the proof of work that precedes its group, plus the hash's collision terms. -/
-structure Cert (P : VerifierProgram Bool) where
+With `G` false (`Cert`), the program does not accept from doom. The random-oracle theorem bounds
+the probability that the compiled verifier accepts a proof whose extracted history passes through
+`D` and fails `G` by the number of queries times the largest `ε`, each discounted by the proof of
+work that precedes its group, plus the hash's collision terms. -/
+structure CertG (P : VerifierProgram Bool) (G : List Ev → Prop) where
   /-- The doom predicate. -/
   D : List Ev → Prop
   /-- The escape bound of the group starting at a history. -/
@@ -262,8 +266,11 @@ structure Cert (P : VerifierProgram Bool) where
   /-- A group of challenges escapes doom with probability at most `ε`. -/
   group : ∀ {h p}, P.Reachable h → Boundary h → P.after h = some p →
     (∃ k, p = .sample k) ∨ (∃ i ps k, p = .query i ps k) → D h → esc D h p ≤ ε h
-  /-- The verifier rejects from doom. -/
-  final : ∀ {h}, P.Reachable h → P.after h = some (.ret true) → ¬ D h
+  /-- Where the verifier accepts from doom, the history satisfies `G`. -/
+  final : ∀ {h}, P.Reachable h → P.after h = some (.ret true) → D h → G h
+
+/-- A **doom certificate** with nothing accepted from doom: the verifier rejects from `D`. -/
+abbrev Cert (P : VerifierProgram Bool) := CertG P fun _ ↦ False
 
 end
 end LeanVM.Protocol.Compile

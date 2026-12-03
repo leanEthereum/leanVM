@@ -6,10 +6,10 @@
 use super::reference as r;
 use super::{bulk_k, check};
 use crate::{Ctx, Finding, Outcome, Source};
-use fiat_shamir::merkle::{MerklePath, hash_pair, hash_words, open};
-use verifier::Proof;
 use exp_pcs::ntt::AdditiveNttF64;
 use exp_primitives::field::{F64, F128};
+use fiat_shamir::merkle::{MerklePath, hash_pair, hash_words, open};
+use verifier::Proof;
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     if src.chance(1, 2) {
@@ -48,12 +48,8 @@ fn levels(leaves: Vec<[u8; 32]>) -> Vec<Vec<[u8; 32]>> {
 }
 
 fn commit(src: &mut Source, ctx: &Ctx) -> Outcome {
-    let log_batch = match src.below(4) {
-        0 => 6,
-        1 => src.range(1, 4),
-        2 => src.range(5, 8),
-        _ => src.range(9, 11),
-    };
+    // The commitment interleaves a fixed number of lanes.
+    let log_batch = verifier::INITIAL_FOLDING_FACTOR;
     let log_rows = src.range(1, 12usize.saturating_sub(log_batch / 2).max(2));
     let rate = src.range(1, 4);
     let lanes = match src.below(4) {
@@ -65,8 +61,7 @@ fn commit(src: &mut Source, ctx: &Ctx) -> Outcome {
     let rate = rate.min(22usize.saturating_sub(log_rows + log_batch).max(1));
     let log_n = log_rows + log_batch;
     ctx.note(format!(
-        "commit batch {} lanes {} rate {rate} cut {}",
-        log_batch.min(8),
+        "commit lanes {} rate {rate} cut {}",
         if lanes == 1 << log_batch {
             "full"
         } else if lanes == 1 {
@@ -77,7 +72,7 @@ fn commit(src: &mut Source, ctx: &Ctx) -> Outcome {
         log_rows + rate >= 12
     ));
     let message = bulk_k(src, lanes << log_rows);
-    let (commitment, _) = exp_pcs::whir::commit(&message, log_n, log_batch, rate);
+    let (commitment, _) = exp_pcs::whir::commit(&message, log_n, rate);
 
     // Each lane encoded alone, the leaf image its lanes in reverse, the absent ones leading as zeros.
     let k_code = log_rows + rate;
@@ -157,7 +152,11 @@ fn openings(src: &mut Source, ctx: &Ctx) -> Outcome {
     );
     for (path, &q) in paths.iter().zip(&queries) {
         check!(path.leaf_index == q as u64, "fiat_shamir::merkle::open", "position {q}");
-        check!(path.leaf == images[q].iter().map(|w| verifier::K(w.0)).collect::<Vec<_>>(), "fiat_shamir::merkle::open", "leaf image at {q}");
+        check!(
+            path.leaf == images[q].iter().map(|w| verifier::K(w.0)).collect::<Vec<_>>(),
+            "fiat_shamir::merkle::open",
+            "leaf image at {q}"
+        );
         check!(path.siblings.len() == height, "fiat_shamir::merkle::open", "height");
         check!(
             verifier_root(path) == root,
@@ -189,7 +188,9 @@ fn openings(src: &mut Source, ctx: &Ctx) -> Outcome {
         }
     };
     if verifier_root(&bad) == root && bad.leaf_index < n as u64 {
-        let same_image = images.get(bad.leaf_index as usize).is_some_and(|img| img.iter().map(|w| verifier::K(w.0)).collect::<Vec<_>>() == bad.leaf);
+        let same_image = images
+            .get(bad.leaf_index as usize)
+            .is_some_and(|img| img.iter().map(|w| verifier::K(w.0)).collect::<Vec<_>>() == bad.leaf);
         if !same_image {
             return Err(Finding::critical(
                 format!("kernel-merkle: a mutated {what} still authenticates"),

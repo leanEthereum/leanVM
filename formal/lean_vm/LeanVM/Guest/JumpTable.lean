@@ -11,8 +11,10 @@ public import LeanVM.Guest.Exec
 public import LeanVM.Guest.Bytecode
 public import LeanVM.Guest.Logic
 public import LeanVM.Guest.Memory
+public import LeanVM.Guest.Memory.TableCells
 public import LeanVM.Guest.JumpTable.Keys
-public import LeanVM.Guest.JumpTable.Code
+public import LeanVM.Guest.Mode.JumpTables
+import all LeanVM.Guest.Data.Functions
 
 /-!
 # The jump table
@@ -27,7 +29,7 @@ converse for completeness.
 `jtOk` checks, at every entry `(s, t)` of the trie, that instruction `s - Data.mainCells` of
 `__jump_tables` is `SET s, k0, 0, 0` with `Data.powTree` giving `k0 ↦ t`, so that `K.ofBits k0 = g^t`
 (`PowTree.Ok`), from the kernel's walks of the trie's keys (`JumpTable.Keys`) and of the code
-(`JumpTable.Code`). So the table the checks read is the one `__jump_tables` writes
+(`Mode.JumpTables`). So the table the checks read is the one `__jump_tables` writes
 (`jt_of_jumpTables`).
 -/
 
@@ -58,7 +60,7 @@ theorem f0_all_set : Data.f0.code.all (fun ins ↦ (setCell? ins).isSome) = true
 
 theorem f0_mem : Data.f0 ∈ Data.functions := List.mem_cons_self
 
-theorem f0_entry : Data.f0.entryPc = 0 := rfl
+theorem f0_entry : Data.f0.entryPc = 0 := by rfl
 
 /-- Instruction `i` of `__jump_tables` is a `SET` of a slot of the table. -/
 theorem f0_instr {i : ℕ} (hi : i < Data.f0.instructionCount) :
@@ -157,14 +159,13 @@ theorem jtOk : allEntries entryOk Data.jtTrie 1 0 = true := by
   have hk := allEntries_get jtKeys hs
   rw [Nat.one_mul, Nat.add_zero] at hk ⊢
   simp only [keysOk, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hk
-  have hc := CompiledFunction.getElem?_code (CompiledFunction.wellChunked_of_mem End.f0_mem) hk.2
-  have hw := walkOk_get jtCode hc
-  rw [Nat.zero_add] at hw
-  unfold codeOk at hw
-  rw [Nat.sub_add_cancel hk.1, hs] at hw
+  obtain ⟨k0, t', hins, ht', hfind⟩ := Mode.f0_slot hk.2
+  rw [Nat.add_sub_cancel' hk.1] at hins ht'
+  rw [hs, Option.some.injEq] at ht'
+  subst ht'
   unfold entryOk
-  rw [Nat.blt_eq.mpr hk.2, Bool.true_and]
-  exact hw
+  rw [Nat.blt_eq.mpr hk.2, Bool.true_and, hins]
+  simp [hfind]
 
 /-- The jump table the checker reads is what `__jump_tables` wrote. -/
 theorem jt_of_jumpTables {κ : ℕ} {L : MemoryImage κ} (h : End.JumpTables L) (hpows : Data.powTree.Ok) :

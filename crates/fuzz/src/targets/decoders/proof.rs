@@ -9,9 +9,9 @@ use super::honest;
 use crate::source::{Rng, mutate};
 use crate::{Ctx, Finding, Outcome, Source, catch};
 use fiat_shamir::merkle::{hash_pair, hash_words, open};
-use verifier::Proof;
 use isa::Program;
 use primitives::field::{F64, F128};
+use verifier::Proof;
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     let fixtures = honest();
@@ -58,11 +58,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     )
 }
 
-pub fn check(
-    bytes: &[u8],
-    origin: Option<(&str, &isa::Program, &[F128; 2], &Proof)>,
-    ctx: &Ctx,
-) -> Outcome {
+pub fn check(bytes: &[u8], origin: Option<(&str, &isa::Program, &[F128; 2], &Proof)>, ctx: &Ctx) -> Outcome {
     let decoded =
         catch(|| Proof::from_bytes(bytes)).map_err(|(m, l)| Finding::panic(&m, &l).in_context("Proof::from_bytes"))?;
     let Some(proof) = decoded else {
@@ -239,7 +235,12 @@ fn synthetic(src: &mut Source) -> Vec<u8> {
                 .iter()
                 .map(|r| [vec![F64::ZERO; leaf_words - row_words], r.clone()].concat())
                 .collect();
-            let mut levels = vec![images.iter().map(|i| hash_words(i.iter().map(|w| w.0))).collect::<Vec<_>>()];
+            let mut levels = vec![
+                images
+                    .iter()
+                    .map(|i| hash_words(i.iter().map(|w| w.0)))
+                    .collect::<Vec<_>>(),
+            ];
             while levels.last().unwrap().len() > 1 {
                 let up = levels
                     .last()
@@ -251,10 +252,20 @@ fn synthetic(src: &mut Source) -> Vec<u8> {
             }
             let count = src.range(1, 12);
             let queries: Vec<usize> = (0..count).map(|_| src.below(n)).collect();
-            open(n, &queries, leaf_words, |l, i| levels[l][i], |q| rows[q].iter().map(|w| w.0))
+            open(
+                n,
+                &queries,
+                leaf_words,
+                |l, i| levels[l][i],
+                |q| rows[q].iter().map(|w| w.0),
+            )
         })
         .collect();
-    Proof { stream: stream.iter().map(|x| verifier::E::new(x.c0, x.c1)).collect(), merkle_openings: phases }.to_bytes()
+    Proof {
+        stream: stream.iter().map(|x| verifier::E::new(x.c0, x.c1)).collect(),
+        merkle_openings: phases,
+    }
+    .to_bytes()
 }
 
 fn garbage(src: &mut Source, ctx: &Ctx) -> Vec<u8> {

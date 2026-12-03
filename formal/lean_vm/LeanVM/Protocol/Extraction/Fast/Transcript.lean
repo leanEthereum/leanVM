@@ -4,18 +4,16 @@ public import LeanVM.Protocol.Extraction.Fast.Lookup
 public import LeanVM.Protocol.Extraction.Fast.Replay
 
 /-!
-# The extractor of the random-permutation model, fast
+# The transcript's preimage index
 
-`transcriptExtractorFast` is `transcriptExtractor` (`Extraction/Extractor.lean`) with
-every piece fast: the transcript replayed through sorted maps (`SortedMap`), keeping the evaluations of at most
+The transcript replayed through sorted maps (`SortedMap`), keeping the evaluations of at most
 `L = max 64 (8·width)` bytes (`keccakEvaluationsFast`), their first answers and preimages indexed
-(`firstAnswers`, `preimageIndex`), and the decoder's Roth–Ruckenstein step a Taylor shift
-(`extractWith`, on `decodeStacksFast`).
+(`firstAnswers`, `preimageIndex`): `transcriptIndex`, and a root's committed leaves read through it
+(`leavesOf`).
 
 * `preimage_filter`: `preimage pairs d len` reads only the pairs of `len` bytes;
 * `filter_answerPairs`: the answered pairs of at most `L` bytes are those of the paths of at most
   `L` bytes;
-* **`transcriptExtractorFast_eq`**: `transcriptExtractorFast = transcriptExtractor`.
 -/
 
 namespace LeanVM.Extraction.Fast
@@ -27,7 +25,7 @@ public section
 
 attribute [local instance] lexOrd
 
-theorem hitsOf_filter (l : List (Bytes × Digest)) (f : Bytes × Digest → Bool)
+theorem hitsOf_filter (l : List (Bytes × Digest256)) (f : Bytes × Digest256 → Bool)
     (k : List UInt64 × ℕ) (hf : ∀ p ∈ l, hitKey p = k → f p = true) :
     hitsOf (l.filter f) k = hitsOf l k := by
   induction l with
@@ -41,7 +39,7 @@ theorem hitsOf_filter (l : List (Bytes × Digest)) (f : Bytes × Digest → Bool
       simp only [hk, ↓reduceIte, Hits.none_merge]
 
 /-- `preimage pairs d len` reads only the pairs of `len` bytes. -/
-theorem preimage_filter (pairs : List (Bytes × Digest)) (f : Bytes × Digest → Bool) (d : Digest)
+theorem preimage_filter (pairs : List (Bytes × Digest256)) (f : Bytes × Digest256 → Bool) (d : Digest256)
     (len : ℕ) (hf : ∀ p ∈ pairs, p.1.length = len → f p = true) :
     preimage (pairs.filter f) d len = preimage pairs d len := by
   rw [preimage_eq_hitsOf, preimage_eq_hitsOf, hitsOf_filter]
@@ -49,7 +47,7 @@ theorem preimage_filter (pairs : List (Bytes × Digest)) (f : Bytes × Digest �
   exact hf p hp (by simp only [hitKey, Prod.mk.injEq] at hk; exact hk.2)
 
 /-- The answered pairs of at most `L` bytes are those of the paths of at most `L` bytes. -/
-theorem filter_answerPairs (P : List (Bytes × Digest)) (L : ℕ) :
+theorem filter_answerPairs (P : List (Bytes × Digest256)) (L : ℕ) :
     (answerPairs (lookupEvaluation P) (P.map (·.1))).filter (fun e ↦ decide (e.1.length ≤ L)) =
       let P' := P.filter fun e ↦ decide (e.1.length ≤ L)
       answerPairs (lookupEvaluation P') (P'.map (·.1)) := by
@@ -80,25 +78,44 @@ theorem filter_answerPairs (P : List (Bytes × Digest)) (L : ℕ) :
   let P := keccakEvaluationsFast T L
   preimageIndex (answerPairs (firstAnswers P).get? (P.map (·.1)))
 
-/-- **The extractor in the random-permutation model, fast.** -/
-@[expose] def transcriptExtractorFast (prog : LeanIsaProgram) (input : PublicInput) (T :
-    OracleQueryLog)
-    (proof : Proof) : Option (Execution prog) :=
-  extractWith prog input (bytecodeWords prog)
-    (fun width ↦ transcriptIndex (permutationQueries T) (max 64 (8 * width))) preimageIn proof
+/-- **A root's committed leaves**, its preimages read through the transcript's index of the
+evaluations of at most `max 64 (8·w)` bytes. -/
+@[expose] def leavesOf (qs : List (PermutationQuery KeccakState × KeccakState)) (w h : ℕ)
+    (root : Digest256) : Array (List K) :=
+  subtreeLeavesWith (preimageIn (transcriptIndex qs (max 64 (8 * w)))) w h root
 
-/-- **The fast extractor is the statement's.** -/
-theorem transcriptExtractorFast_eq : transcriptExtractorFast = transcriptExtractor := by
-  funext prog input T proof
-  rw [transcriptExtractorFast, transcriptExtractor, ← extractFast_eq, ← extractWith_preimage]
-  refine extractWith_congr _ _ _ _ _ _ _ (fun w d len hlen ↦ ?_) _
-  have hL : len ≤ max 64 (8 * w) := by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hlen
-    omega
-  rw [transcriptIndex, preimageIn_preimageIndex, answerPairs_firstAnswers, keccakEvaluationsFast_eq,
-    ← filter_answerPairs, preimage_filter]
+/-- A root's committed leaves, read through a preimage index `I`. -/
+@[expose] def leavesIn (I : SortedMap (List UInt64 × ℕ) Hits) (w h : ℕ) (root : Digest256) :
+    Array (List K) :=
+  subtreeLeavesWith (preimageIn I) w h root
+
+/-- **An index of the evaluations of at most `L` bytes answers every lookup of at most `L' ≤ L`
+bytes as the index at `L'` does**, so one index at the largest length serves every root. -/
+theorem preimageIn_transcriptIndex_mono (T : List (PermutationQuery KeccakState × KeccakState))
+    {L L' len : ℕ} (hL : L' ≤ L) (hlen : len ≤ L') (d : Digest256) :
+    preimageIn (transcriptIndex T L) d len = preimageIn (transcriptIndex T L') d len := by
+  unfold transcriptIndex
+  simp only [preimageIn_preimageIndex, answerPairs_firstAnswers]
+  rw [keccakEvaluationsFast_eq, keccakEvaluationsFast_eq]
+  generalize keccakEvaluationsOfTranscript T = E
+  have hf : E.filter (fun e ↦ decide (e.1.length ≤ L')) =
+      (E.filter fun e ↦ decide (e.1.length ≤ L)).filter fun e ↦ decide (e.1.length ≤ L') := by
+    rw [List.filter_filter]
+    refine List.filter_congr fun e _ ↦ ?_
+    by_cases h : e.1.length ≤ L' <;> simp [h]; omega
+  have ha := filter_answerPairs (E.filter fun e ↦ decide (e.1.length ≤ L)) L'
+  simp only at ha
+  rw [hf, ← ha, preimage_filter]
   intro p _ hp
-  simp [hp, hL]
+  simp [hp, hlen]
+
+/-- One index at a length at least a root's lookups' gives its leaves. -/
+theorem leavesIn_transcriptIndex (T : List (PermutationQuery KeccakState × KeccakState)) {L : ℕ}
+    (w h : ℕ) (hL : max 64 (8 * w) ≤ L) (root : Digest256) :
+    leavesIn (transcriptIndex T L) w h root = leavesOf T w h root :=
+  subtreeLeavesWith_congr
+    (fun d ↦ preimageIn_transcriptIndex_mono T hL (le_max_left _ _) d)
+    (fun d ↦ preimageIn_transcriptIndex_mono T hL (le_max_right _ _) d) h root
 
 end
 

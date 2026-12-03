@@ -6,15 +6,14 @@
 
 use crate::mutate_proof::perturb;
 use crate::{Ctx, Finding, Outcome, Source, catch};
-use exp_primitives::transcript::ProverState;
-use verifier::Proof;
 use exp_keccak_gkr::{OutputClaim, Shape, Witness};
-use leanvm_core::cpu::tamper::transcript;
-use exp_pcs::whir::{commit, config_for_rate};
-use verifier::INITIAL_FOLDING_FACTOR;
+use exp_pcs::whir::commit;
 use exp_primitives::field::F64;
+use exp_primitives::transcript::ProverState;
+use leanvm_core::cpu::tamper::transcript;
 use std::cell::Cell;
 use std::rc::Rc;
+use verifier::Proof;
 
 const LABEL: &[u8] = b"keccak-gkr-batch";
 const LANES: usize = 25;
@@ -48,9 +47,11 @@ struct Batch {
 fn prove(batch: &Batch, lie: Lie, src: &mut Source) -> Option<Proof> {
     let shape = batch.shape;
     let mu = shape.stack_log();
-    let config = config_for_rate(mu, batch.rate).ok()?;
-    let mut committed = vec![F64::ZERO; 1 << mu];
-    let mut witness = Witness::generate(shape, &batch.inputs, committed.as_mut_slice());
+    let config = verifier::derive_config(mu, batch.rate).ok()?;
+    let mut committed = exp_primitives::uninit_vec::<F64>(1 << mu);
+    let mut witness = Witness::generate(shape, &batch.inputs, &mut committed);
+    // SAFETY: the witness generator writes every word.
+    let mut committed = unsafe { exp_primitives::assume_init_vec(committed) };
     let states = shape.slots() * shape.n();
     match lie {
         Lie::State | Lie::StateRebuilt => {
@@ -72,13 +73,9 @@ fn prove(batch: &Batch, lie: Lie, src: &mut Source) -> Option<Proof> {
         _ => {}
     }
     let statement = [shape.n_log(), shape.depth(), batch.rate, 0].map(|w| w as u64);
-    let iv = {
-            let digest = verifier::Digest(*&primitives::hash::hash(LABEL));
-            let [a, b, c, d] = digest.words();
-            [a, b, c, d]
-        };
+    let iv = verifier::Digest(exp_primitives::hash::hash(LABEL)).words();
     let mut ps = ProverState::new(iv, statement);
-    let (commitment, prover_data) = commit(committed.as_slice(), mu, INITIAL_FOLDING_FACTOR, batch.rate);
+    let (commitment, prover_data) = commit(committed.as_slice(), mu, batch.rate);
     ps.add_root(&commitment.root);
     // The batch's transcript, as `batch_bench` builds it and `verifier::verify_keccak_batch` reads it:
     // the root, then the commitment's OOD sample (grind, point, value), then the instance grind,
@@ -170,7 +167,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     if !changed.get() {
         return Ok(());
     }
-    
+
     let iv = primitives::hash::hash(LABEL);
     let (log_steps, mut depth_v, mut rate_v, mut log_v) = (shape.n_log(), depth, rate, shape.n_log());
     if lie == Lie::Statement {
@@ -245,11 +242,10 @@ mod tests {
                     inputs,
                     rate,
                 };
-                let Some(proof) = prove(&batch, Lie::Honest, &mut Source::from_seed(depth as u64 ^ rate as u64))
-                else {
+                let Some(proof) = prove(&batch, Lie::Honest, &mut Source::from_seed(depth as u64 ^ rate as u64)) else {
                     continue;
                 };
-                
+
                 let verdict = verifier::verify_keccak_batch(&iv, 9, depth, rate, &proof);
                 assert!(verdict.is_ok(), "depth {depth}, rate {rate}: {verdict:?}");
             }

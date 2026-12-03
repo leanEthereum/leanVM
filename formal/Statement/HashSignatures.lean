@@ -6,13 +6,11 @@ public import Statement.Fast.Keccak
 /-!
 # Hash-based signatures: what leanXMSS and leanSPHINCS share
 
-Read before the two schemes,: the sizes and types both schemes use, the shape of
-their tweakable hash `Truncate_16(H(prefix ‖ address ‖ payload))` (`hasherInput`, `truncateHash`:
-`prefixed_hasher` and `truncate` of each scheme crate's `lib.rs`), each scheme laying out its own address;
-the hash `H`, Keccak-256 over a permutation `π` of the Keccak state in any monad (`keccakHash`), and
-the hash chains and Merkle paths every chain and path of both schemes instantiates (`walkChain`,
-`foldPath`: the crate's shared `path_fold`), and leanXMSS's Merkle trees (`buildTree`; namespace
-`HashSig.OverPermutation`).
+The sizes and types both schemes use; their tweakable hash's input and truncation (`hasherInput`,
+`truncateHash`), each scheme laying out its own address; and, over a permutation `π` in any monad
+(namespace `HashSig.OverPermutation`), the hash `H` (`keccakHash`), the hash chains and Merkle paths
+every chain and path of both schemes instantiates (`walkChain`, `foldPath`), and leanXMSS's Merkle
+trees (`buildTree`).
 -/
 
 @[expose] public section
@@ -23,12 +21,10 @@ namespace HashSig
 
 /-! ## The sizes and types both schemes share -/
 
-/-- `n`: a digest's bits (`128`, `16` bytes: `N`, each scheme crate's `lib.rs`, both schemes'
-`N`). -/
+/-- `n`: a digest's bits (`128`, `16` bytes, in both schemes). -/
 def digestBits : Nat := 128
 /-- `w`: the bits of a Winternitz digit (`2`). -/
 def winternitzBits : Nat := 2
-/-- A hash chain's positions, `2^w` (`4`): a digit's values. -/
 def chainLength : Nat := 2 ^ winternitzBits
 /-- The key's secret seed `S_0`, `256` bits. -/
 abbrev MasterSeed := BitVec 256
@@ -36,37 +32,34 @@ abbrev MasterSeed := BitVec 256
 abbrev Digest := BitVec digestBits
 /-- The hash `H`'s output, `256` bits, before truncation to a digest. -/
 abbrev HashOutput := BitVec 256
-/-- A message to sign, `256` bits. -/
 abbrev Message := BitVec 256
 /-- The public parameter `P`, `128` bits, prefixed to every addressed (tweakable) hash call. -/
 abbrev PublicParameter := BitVec 128
-/-- A signature's randomizer, one digest. -/
 abbrev Randomizer := Digest
-/-- A Winternitz digit, a chain's position: `0` to `chainLength - 1`. -/
+/-- A Winternitz digit: a position on a hash chain. -/
 abbrev WinternitzDigit := Fin chainLength
 /-- A step along a chain, from position `t` to `t + 1`: `0` to `chainLength - 2`. -/
 abbrev ChainStep := Fin (chainLength - 1)
-/-- A hash call's input bytes. -/
 abbrev HashInput := List UInt8
 
-/-- `Truncate_16` (`truncate`, each scheme crate's `lib.rs`): keep the first 16 bytes of a
-hash output, the low 128 bits of the little-endian bit vector. -/
+/-- `Truncate_16`: keep the first 16 bytes of a hash output, the low 128 bits of the
+little-endian bit vector. -/
 def truncateHash (output : HashOutput) : Digest :=
   output.extractLsb' 0 digestBits
 
-/-- leanXMSS's public key `pk = (root, P)` (`LeanXmssPublicKey`,
-`crates/lean_xmss/src/scheme.rs`); leanSPHINCS's is `Sphincs.PublicKey`. -/
+/-- leanXMSS's public key `pk = (root, P)`; leanSPHINCS's is `Sphincs.PublicKey`. -/
 structure PublicKey where
   /-- The Merkle root over the key's one-time public keys. -/
   root : Digest
-  /-- The public parameter `P`. -/
   parameter : PublicParameter
 deriving DecidableEq
 
-/-- Serialize a bit vector into a fixed number of bytes, least significant byte first. -/
 def littleEndianBytes (byteCount : Nat) (value : BitVec (8 * byteCount)) : List UInt8 :=
   List.ofFn fun index : Fin byteCount =>
     UInt8.ofBitVec (value.extractLsb' (8 * index.val) 8)
+
+def PublicKey.toBytes (publicKey : PublicKey) : List UInt8 :=
+  littleEndianBytes 16 publicKey.root ++ littleEndianBytes 16 publicKey.parameter
 
 /-- `d_0 || ... || d_{n-1}`, 16 bytes each: a one-time key's chain ends, which its leaf hashes. -/
 def digestsPayload {n : Nat} (digests : Fin n → Digest) : HashInput :=
@@ -77,14 +70,14 @@ def digestsPayload {n : Nat} (digests : Fin n → Digest) : HashInput :=
 def digestDigits {n : Nat} (digest : Digest) (i : Fin n) : WinternitzDigit :=
   (digest.extractLsb' (winternitzBits * i.val) winternitzBits).toFin
 
+def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat := ∑ i, (word i).val
+
 /-- `prefix || address || payload`: the input of both schemes' tweakable hash
-`Truncate_16(H(prefix || address || payload))`, the bytes a `hasher(prefix, address)` absorbs before
-the payload (`hasher`, `lib.rs`). The prefix is a scheme's 16-byte public value (leanXMSS's
-public parameter `P`), the address each scheme's own. -/
+`Truncate_16(H(prefix || address || payload))`. The prefix is a scheme's 16-byte public value
+(leanXMSS's public parameter `P`), the address each scheme's own. -/
 def hasherInput (hashPrefix : PublicParameter) (address payload : HashInput) : HashInput :=
   littleEndianBytes 16 hashPrefix ++ address ++ payload
 
-/-- **The key's seed `S_0`**, sampled uniformly. -/
 noncomputable def sampleMasterSeed : ProbComp MasterSeed :=
   letI := SampleableType.ofFintype MasterSeed
   $ᵗ MasterSeed
@@ -96,7 +89,9 @@ open LeanVM.Protocol.KeccakHash (digestBytes keccak256With)
 
 /-! ## Chains, Merkle paths and trees, and the hash, over a permutation `π` -/
 
-/-- Run the `n` computations in index order and collect their results. -/
+/-- Run the `n` computations in index order and collect their results. Index `i` reads the first
+result or the rest's at `i - 1` directly, as `Fin.cases` would, whose compiled form evaluates
+every index below `i`. -/
 def sequenceFin {m : Type → Type} [Monad m] {α : Type} {n : Nat}
     (computation : Fin n → m α) : m (Fin n → α) :=
   match n with
@@ -104,7 +99,7 @@ def sequenceFin {m : Type → Type} [Monad m] {α : Type} {n : Nat}
   | n + 1 => do
       let head ← computation 0
       let tail ← sequenceFin fun index : Fin n => computation index.succ
-      return Fin.cases head tail
+      return fun i => if h : i.val = 0 then head else tail ⟨i.val - 1, by omega⟩
 
 /-- `steps` steps of a hash chain from position `start`: the step leaving position
 `t < stepFunctionCount` is `step t`, and a walk past position `stepFunctionCount` gives `0`. -/
@@ -116,14 +111,13 @@ def walkChain {m : Type → Type} [Monad m] {stepFunctionCount : Nat}
       let previous ← walkChain step start steps value
       if h : start + steps < stepFunctionCount then step ⟨start + steps, h⟩ previous else pure 0
 
-/-- The two children of a Merkle node. -/
 def nodePayload (left right : Digest) : HashInput :=
   littleEndianBytes 16 left ++ littleEndianBytes 16 right
 
 /-- Fold the leaf at index `leafIndex` and its path, the sibling at level `l` being
 `siblingAtLevel l`, up `levels` levels: the node at level `l + 1` is
-`node l (leafIndex / 2^(l + 1))` of its children in index order (`path_fold`,
-each scheme crate's `lib.rs`, both schemes' Merkle paths). -/
+`node l (leafIndex / 2^(l + 1))` of its children in index order. Both schemes' Merkle paths fold
+this way. -/
 def foldPath {m : Type → Type} [Monad m] (node : Nat → Nat → HashInput → m Digest)
     (leafIndex : Nat) (siblingAtLevel : Nat → Digest) : Nat → Digest → m Digest
   | 0, value => pure value

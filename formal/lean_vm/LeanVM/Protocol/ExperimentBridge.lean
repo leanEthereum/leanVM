@@ -2,8 +2,13 @@ module
 
 public import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Protocol.Compile.Rom.Bridge
-public import LeanVM.Prover.Refine
-public import Common.PiOnly
+import LeanVM.Prover.Refine
+import Common.PiOnly
+public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
+public import Mathlib.Algebra.Algebra.ZMod
+public import Mathlib.Analysis.Complex.ExponentialBounds
+public import Mathlib.LinearAlgebra.Lagrange
+public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 
 @[expose] public section
 
@@ -23,8 +28,7 @@ recorded (`Rpm.runAdversaryThen`).
 * `logged_run`: the adversary run with its queries recorded (`Common.loggedOracles`), then against
   the lazy permutation, is its run with its permutation queries recorded, the coins left out.
 * `map_soundnessExperiment`: so the statement's soundness experiment, its transcript's coins left
-  out, is the two-call experiment; `knowledgeSoundness_of_withHash` and
-  `completeness_of_withHash` give the end statements from the two-call ones.
+  out, is the two-call experiment.
 -/
 
 open OracleComp OracleSpec
@@ -102,9 +106,9 @@ theorem verifier_queryPermutation (prog : LeanIsaProgram) (input : PublicInput) 
 
 theorem prover_queryPermutation (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog)
     (ρ fuel : ℕ) :
-    leanVmHonestProver queryPermutation prog input t ρ fuel =
+    LeanVM.Prover.prove queryPermutation prog input t ρ fuel =
       simulateQ keccakCallsOverQueryPermutation (proverWithHash prog input t ρ fuel) := by
-  rw [leanVmHonestProver, Prover.prove_eq_withHash, proverWithHash, simulateQ_proveWithHash]; rfl
+  rw [Prover.prove_eq_withHash, proverWithHash, simulateQ_proveWithHash]; rfl
 
 /-! ## The adversary's transcript -/
 
@@ -163,34 +167,6 @@ theorem map_soundnessExperiment (A : RandomPermutationAdversary) :
   simp only [knowledgeSoundnessExperiment, soundnessExperimentWithHash, Rpm.runAdversaryThen,
     runWithRandomPermutation, simulateQ_bind, simulateQ_pure, StateT.run'_eq, StateT.run_bind,
     StateT.run_pure, map_bind, map_pure, hA, bind_map_left, hV]
-
-/-- **Knowledge soundness, from the two-call experiment.** -/
-theorem knowledgeSoundness_of_withHash (h : KnowledgeSoundnessWithHash) :
-    KnowledgeSoundness transcriptExtractor := by
-  intro A Q hQ hcap
-  have := h A Q hQ hcap
-  rw [← map_soundnessExperiment, prEvent_map] at this
-  exact this
-
-/-! ## Completeness -/
-
-theorem verifierCompletenessExperiment_eq_withHash (prog : LeanIsaProgram) (input : PublicInput)
-    (t : Execution prog) (ρ fuel : ℕ) :
-    completenessExperiment leanVmHonestProver prog input t ρ fuel =
-      verifierCompletenessExperimentWithHash proverWithHash prog input t ρ fuel := by
-  simp only [completenessExperiment, verifierCompletenessExperimentWithHash,
-    runWithRandomPermutation, prover_queryPermutation, verifier_queryPermutation]
-  rw [← simulateQ_lazy_keccakCallsOverQueryPermutation, simulateQ_bind, simulateQ_bind]
-  simp only [simulateQ_bind]
-  congr 2
-  funext x
-  cases x <;> simp only [simulateQ_pure]
-
-/-- **Completeness, from the two-call experiment.** -/
-theorem completeness_of_withHash (h : CompletenessWithHash) : Completeness := by
-  intro prog input t ρ hv hs hρ
-  rw [verifierCompletenessExperiment_eq_withHash]
-  exact h prog input t ρ hv hs hρ
 
 end LeanVM
 

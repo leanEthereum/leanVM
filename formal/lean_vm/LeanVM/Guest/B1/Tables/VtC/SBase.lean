@@ -39,10 +39,10 @@ theorem vsh_ite {c : V} {z n : List Stmt} :
     VSH C rd σ (.ite c z n) ↔ IsInK (σ c) ∧ (σ c = 0 → ∀ s ∈ z, SHolds C rd σ s) ∧
       (σ c ≠ 0 → ∀ s ∈ n, SHolds C rd σ s) := Iff.rfl
 
-theorem vsh_call {f : String} {args rets : List V} :
+theorem vsh_call {f : FnId} {args rets : List V} :
     VSH C rd σ (.call f args rets) ↔ C f (args.map σ) (rets.map σ) := Iff.rfl
 
-theorem vsh_dispatch {x : V} {fs : List String} {args rets : List V} :
+theorem vsh_dispatch {x : V} {fs : List FnId} {args rets : List V} :
     VSH C rd σ (.dispatch x fs args rets) ↔
       ∃ (j : ℕ) (h : j < fs.length), σ x = ofK (addressOfIndex j) ∧ C fs[j] (args.map σ)
           (rets.map σ) :=
@@ -90,10 +90,10 @@ theorem vtW23_gen : vtW23 = gen ^ 23 := by rw [vtW23_eq, gen_pow_eq_ofK]
 theorem vtW8397_gen : vtW8397 = gen ^ 8397 := by rw [vtW8397_eq, gen_pow_eq_ofK]
 theorem vtW33_gen : vtW33 = gen ^ 33 := by rw [vt_word_g33, gen_pow_eq_ofK]
 theorem vtW30_gen : vtW30 = gen ^ 30 := by rw [vtW30_eq, gen_pow_eq_ofK]
-theorem isInK_gpow' (a : ℕ) : IsInK (gen ^ a) := tb_gen_pow_isInK a
+theorem isInK_gpow' (a : ℕ) : IsInK (gen ^ a) := gen_pow_isInK a
 
 /-- An `ite`'s branches' equations. -/
-theorem vt_goodIte' {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 20) {c : V}
+theorem vt_goodIte' {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 21) {c : V}
     {z nb : List Stmt} (hm : Stmt.ite c z nb ∈ vtPre) : GoodL rd w (vtσ rd w args) (z ++ nb) := by
   have h : ∀ t ∈ z ++ nb, GoodS rd vtSL w (vtσ rd w args) (fixNe t) :=
     fun t ht ↦ vt_good hl _ (vtEvL_mem_ite hm ht)

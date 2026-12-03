@@ -4,7 +4,7 @@
 //! [`fiat_shamir::tamper`], re-exported here.
 
 use super::layout::{KeccakLane, Witness, keccak_value};
-use super::{Layout, MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS, BYTECODE_FINAL_COUNTERS, QKECCAK, Stats};
+use super::{BYTECODE_FINAL_COUNTERS, Layout, MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS, QKECCAK, Stats};
 use crate::leaf::Coord;
 use crate::tables::{self, FlushBuilder};
 use primitives::field::{F64, F128};
@@ -50,7 +50,10 @@ impl WitnessView<'_> {
     pub fn owner(&self, column: usize) -> Owner {
         let base = GLOBAL_COLUMN_BASES;
         match (0..tables::N_TABLES).rev().find(|&t| column >= base[t]) {
-            Some(table) => Owner::Table { table, local: column - base[table] },
+            Some(table) => Owner::Table {
+                table,
+                local: column - base[table],
+            },
             None => Owner::Shared,
         }
     }
@@ -130,7 +133,12 @@ impl WitnessView<'_> {
 
     /// Words of the stack the placed columns cover; the rest, up to its end, is the zero pad of the last lane.
     pub fn placed_len(&self) -> usize {
-        self.layout.placements.iter().filter(|p| p.n_vars != usize::MAX).map(|p| 1usize << p.n_vars).sum()
+        self.layout
+            .placements
+            .iter()
+            .filter(|p| p.n_vars != usize::MAX)
+            .map(|p| 1usize << p.n_vars)
+            .sum()
     }
 
     /// `q_keccak`'s committed states, every slot of them: the input lanes, then the state after each
@@ -157,8 +165,11 @@ impl WitnessView<'_> {
     /// in [`block_owners`]'s order.
     pub fn accesses(&self) -> Vec<Access> {
         let cols = self.columns();
-        let cells: HashMap<u64, usize> =
-            primitives::field::g_powers(1 << self.log_mem).into_iter().enumerate().map(|(i, g)| (g.0, i)).collect();
+        let cells: HashMap<u64, usize> = primitives::field::g_powers(1 << self.log_mem)
+            .into_iter()
+            .enumerate()
+            .map(|(i, g)| (g.0, i))
+            .collect();
         let owners = block_owners();
         let mut out = Vec::new();
         for (k, block) in self.layout.pull.iter().enumerate() {
@@ -220,8 +231,11 @@ impl WitnessView<'_> {
             for block in blocks {
                 for row in 0..block.rows {
                     let gpow: Vec<F64> = (0..block.rows).map(|z| primitives::field::g_pow(z)).collect();
-                    let mut tuple: Vec<u64> =
-                        block.coords.iter().map(|c| eval(&cols, &public, c, row, &gpow).0).collect();
+                    let mut tuple: Vec<u64> = block
+                        .coords
+                        .iter()
+                        .map(|c| eval(&cols, &public, c, row, &gpow).0)
+                        .collect();
                     while tuple.last() == Some(&0) {
                         tuple.pop();
                     }
@@ -246,14 +260,16 @@ impl WitnessView<'_> {
         for blocks in [&self.layout.push, &self.layout.pull] {
             for (k, block) in blocks.iter().enumerate() {
                 for row in block.rows..1 << block.kappa {
-                    let gpow: Vec<F64> = (0..(1usize << block.kappa)).map(|z| primitives::field::g_pow(z)).collect();
-                    let tuple: Vec<F64> =
-                        block.coords.iter().map(|c| eval(&cols, &public, c, row, &gpow)).collect();
+                    let gpow: Vec<F64> = (0..(1usize << block.kappa))
+                        .map(|z| primitives::field::g_pow(z))
+                        .collect();
+                    let tuple: Vec<F64> = block
+                        .coords
+                        .iter()
+                        .map(|c| eval(&cols, &public, c, row, &gpow))
+                        .collect();
                     if tuple != block.padding {
-                        return Err(format!(
-                            "padding row of {}'s block {k}",
-                            Stats::TABLES[owners[&k]]
-                        ));
+                        return Err(format!("padding row of {}'s block {k}", Stats::TABLES[owners[&k]]));
                     }
                 }
             }
@@ -268,8 +284,15 @@ impl WitnessView<'_> {
                 let form = table.constraint(&pows);
                 for row in 0..1 << self.layout.taus[t] {
                     let evals: Vec<F128> = (0..n).map(|c| F128::new(cols[base + c][row].0, 0)).collect();
-                    let linear = form.coeffs.iter().zip(&evals).fold(form.constant, |acc, (&w, &v)| acc + w * v);
-                    let value = form.prods.iter().fold(linear, |acc, &(a, b, q)| acc + evals[a] * evals[b] * q);
+                    let linear = form
+                        .coeffs
+                        .iter()
+                        .zip(&evals)
+                        .fold(form.constant, |acc, (&w, &v)| acc + w * v);
+                    let value = form
+                        .prods
+                        .iter()
+                        .fold(linear, |acc, &(a, b, q)| acc + evals[a] * evals[b] * q);
                     if value != F128::ZERO {
                         return Err(format!("{} identity {identity}", Stats::TABLES[t]));
                     }
@@ -285,8 +308,9 @@ impl WitnessView<'_> {
         let offset = self.layout.placements[QKECCAK].offset;
         let slots = crate::keccak::MIN_SHAPE.slots();
         let states = &self.q[offset..][..slots * steps];
-        let inputs: Vec<[u64; STATE_LANES]> =
-            (0..steps).map(|j| std::array::from_fn(|l| states[l * steps + j].0)).collect();
+        let inputs: Vec<[u64; STATE_LANES]> = (0..steps)
+            .map(|j| std::array::from_fn(|l| states[l * steps + j].0))
+            .collect();
         // The committed middle states follow Keccak-f from the committed inputs.
         let mut expected = vec![F64::ZERO; states.len()];
         crate::keccak::place(&inputs, &mut expected);

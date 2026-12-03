@@ -2,8 +2,9 @@
   LeanVM.Guest.Count.VsBound
 
   **`verify_sub`'s words per child at the deployed instance**, at the child's opening arm:
-  `176084 + osC (μ - 20)` (`vsBoundAt_eq`), its sixteen callees' bounds evaluated by the kernel
-  (`open_stacked`'s per arm, `Count/VsOs*`).
+  `vsFixed + osC (μ - 20)` (`vsBoundAt_eq`), its callees' bounds written out by the kernel
+  (`kernel_lit`, through the lookups by index, `Count.Fast`), so that no number here changes
+  with the guest; `open_stacked`'s per arm is `osC` (`Count/VsOs*`).
 -/
 
 module
@@ -11,6 +12,8 @@ module
 public import LeanVM.Guest.Count.VsOsAll
 public import LeanVM.Guest.Count.VsMax
 public import LeanVM.Guest.Count.VsWordsOs
+public import LeanVM.Guest.KernelLit
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count
 
@@ -18,52 +21,72 @@ open LeanVM.Guest.B1.Whir
 
 @[expose] public section
 
-set_option maxRecDepth 100000 in
-theorem bg_eq : vsWords.Bg = 49 := by
-  show wSB "g_power_of_word" = 49
-  rw [← wSBFast_eq]; decide +kernel
+/-- `g_power_of_word`'s words. -/
+kernel_lit vsBg : ℕ := wSBFast fn_idx% «g_power_of_word»
 
-set_option maxRecDepth 100000 in
+theorem bg_eq : vsWords.Bg = vsBg := by
+  show wSB fn_idx% «g_power_of_word» = _
+  rw [← vsBg_eq, wSBFast_eq]
+
 /-- The frames `verify_sub`'s bound names. -/
-theorem vs_frames : B2C.fs "verify_sub" = 2022 ∧ B2C.fs "log2_ceil_in_the_exponent__L0_L34" = 35 ∧
-    B2C.fs "assert_small_g_power" = 68 ∧ B2C.fs "ring_switch_target" = 268 ∧
-    B2C.fs "certify_placement" = 356 ∧ B2C.fs "log2_ceil_in_the_exponent__L16_L34" = 36 := by
-  rw [← fsFast_eq]; decide +kernel
+kernel_lit fsVs : ℕ := fsFast fn_idx% «verify_sub»
+kernel_lit fsL0 : ℕ := fsFast fn_idx% «log2_ceil_in_the_exponent__L0_L34»
+kernel_lit fsAsg : ℕ := fsFast fn_idx% «assert_small_g_power»
+kernel_lit fsRst : ℕ := fsFast fn_idx% «ring_switch_target»
+kernel_lit fsCp : ℕ := fsFast fn_idx% «certify_placement»
+kernel_lit fsL16 : ℕ := fsFast fn_idx% «log2_ceil_in_the_exponent__L16_L34»
 
-set_option maxRecDepth 100000 in
-/-- The statically bounded callees' words: the grind checks, the opening message, the squeeze
-dispatch's largest arm. -/
-theorem vs_static : wSB "grind_check__L15" = 53 ∧ wSB "opening_message__L1_L1" = 58 ∧
-    wSB "grind_check__L13" = 53 ∧ B1.VerifySub.armMax wSB B1.VerifySub.squeezeNames = 532 := by
-  rw [← wSBFast_eq]; decide +kernel
+theorem vs_frames : B2C.fs fn_idx% «verify_sub» = fsVs ∧ B2C.fs fn_idx% «log2_ceil_in_the_exponent__L0_L34» = fsL0 ∧
+    B2C.fs fn_idx% «assert_small_g_power» = fsAsg ∧ B2C.fs fn_idx% «ring_switch_target» = fsRst ∧
+    B2C.fs fn_idx% «certify_placement» = fsCp ∧ B2C.fs fn_idx% «log2_ceil_in_the_exponent__L16_L34» = fsL16 := by
+  rw [← fsVs_eq, ← fsL0_eq, ← fsAsg_eq, ← fsRst_eq, ← fsCp_eq, ← fsL16_eq, fsFast_eq]
+  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-set_option maxRecDepth 100000 in
-/-- The bus grind dispatch's largest arm with its grind check's frame. -/
-theorem busGrindMax_eq : B1.VerifySub.busGrindMax B2C.fs = 61 := by
-  unfold B1.VerifySub.busGrindMax
-  rw [← fsFast_eq]; decide +kernel
+/-- The statically bounded callees' words: the opening message, the squeeze dispatch's largest
+arm. -/
+kernel_lit wOm : ℕ := wSBFast fn_idx% «opening_message__L1_L1»
+kernel_lit wSq : ℕ := B1.VerifySub.armMax wSBFast B1.VerifySub.squeezeNames
 
-set_option maxRecDepth 100000 in
-/-- **`verify_sub`'s words for a child of stack log `μ`** at the deployed instance: its frame
-`2022` and buffers `8710`, `g_power_of_word` (`49`, twice), the two `log2_ceil` placements (`205`,
-`206`), `certify_placement` (`486`), the grind checks (`53`, twice), the squeeze dispatch (`532`),
-the opening message (`58`), the bus grind dispatch (`61`), `verify_bus_gkr` (`39767`),
-`verify_tables` (`37833`), `verify_keccak` (`56391`), `ring_switch_target` (`3544`) and the
-terminal (`29266`), `179285` in all, and `open_stacked` at the arm (`osC`), whatever the rate. -/
-theorem vsBoundAt_eq {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) :
-    B1.VerifySub.vsBoundAt vsWordsOs B1.VerifySub.vkBound μ r = 179285 + osC (μ - 20) := by
-  rewrite [B1.VerifySub.vsBoundAt.eq_1, B1.VerifySub.vsBsAt.eq_1, B1.VerifySub.vsBsWith.eq_1,
-    show vsWordsOs.Bnd = wSB from rfl, osBosAt_eq h1 h2,
-    show vsWordsOs.toVsWords = vsWords from rfl, vbgMax_eq, vtMax_eq, bg_eq,
-    vkBound_eq, termBound_eq, show vsWords.Kst = wSB from rfl, show vsWords.B14 = 3204 from rfl,
-    show B1.Tables.cpSizes.sum = 130 from rfl]
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := vs_frames
-  obtain ⟨k1, k2, k3, k4⟩ := vs_static
-  rewrite [h1, h2, h3, h4, h5, h6, k1, k2, k3, k4, busGrindMax_eq]
-  simp only [List.sum_cons, List.sum_nil, B1.Whir.minOpenLog]
-  generalize osC (μ - 20) = x
-  clear * -
+theorem vs_static : wSB fn_idx% «opening_message__L1_L1» = wOm ∧
+    B1.VerifySub.armMax wSB B1.VerifySub.squeezeNames = wSq := by
+  rw [← wOm_eq, ← wSq_eq, wSBFast_eq]
+  exact ⟨rfl, rfl⟩
+
+/-- The bus grind dispatch's largest arm. -/
+kernel_lit busGrindMaxV : ℕ := B1.VerifySub.busGrindMax fsFast
+
+theorem busGrindMax_eq : B1.VerifySub.busGrindMax B2C.fs = busGrindMaxV := by
+  rw [← busGrindMaxV_eq, fsFast_eq]
+
+/-- **`verify_sub`'s words per child but `open_stacked`'s**: its frame and buffers, and its
+callees' bounds in call order (`B1.VerifySub.vsBsWith`). -/
+kernel_lit vsFixed : ℕ :=
+  fsVs + B1.VerifySub.vsOwnBufs + (vsBg + vsBg + (fsL0 + 2 * fsAsg) + (fsCp + B1.Tables.cpSizes.sum) + (fsL16 + 2 * fsAsg) +
+    wSq + wOm + busGrindMaxV + vbgMaxV + vtMaxV + vkBoundV + (fsRst + B1.VerifySub.rstBufs + vsWords.B14) +
+    termBoundV)
+
+/-- The bound's sum regrouped, over variables: regrouped at the callees' literal bounds, the kernel
+adds them in unary. -/
+private theorem vsSum_eq (s0 s1 bg l0 asg cp c l16 sq om bus vbg vt vk rst rb b14 x tb : ℕ) :
+    s0 + s1 + [bg, bg, l0 + 2 * asg, cp + c, l16 + 2 * asg, sq, om, bus, vbg, vt, vk, rst + rb + b14, x,
+      tb].sum =
+    s0 + s1 + (bg + bg + (l0 + 2 * asg) + (cp + c) + (l16 + 2 * asg) + sq + om + bus + vbg + vt + vk +
+      (rst + rb + b14) + tb) + x := by
+  simp only [List.sum_cons, List.sum_nil]
   omega
+
+/-- **`verify_sub`'s words for a child of stack log `μ`** at the deployed instance: `vsFixed` and
+`open_stacked` at the arm (`osC`), whatever the rate. -/
+theorem vsBoundAt_eq (μ r : ℕ) :
+    B1.VerifySub.vsBoundAt vsWordsOs B1.VerifySub.vkBound μ r = vsFixed + osC (μ - 20) := by
+  rewrite [B1.VerifySub.vsBoundAt.eq_1, B1.VerifySub.vsBsAt.eq_1, B1.VerifySub.vsBsWith.eq_1,
+    show vsWordsOs.Bnd = wSBos from rfl, osBosAt_eq,
+    show vsWordsOs.toVsWords = vsWords from rfl, vbgMax_eq, vtMax_eq, bg_eq,
+    vkBound_eq, termBound_eq, show vsWords.Kst = wSB from rfl, ← vsFixed_eq]
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := vs_frames
+  obtain ⟨k1, k2⟩ := vs_static
+  rewrite [h1, h2, h3, h4, h5, h6, k1, k2, busGrindMax_eq]
+  exact vsSum_eq ..
 
 end
 end LeanVM.Guest.Count

@@ -10,6 +10,8 @@ module
 public import LeanVM.Protocol.LeanIsa.Sound
 public import LeanVM.Protocol.ToArkLib.Refinement
 import LeanVM.Arithmetization.Completeness.Satisfied
+public import LeanVM.Protocol.LeanIsa.Read
+import LeanVM.Protocol.LeanIsa.Relation
 
 /-!
 # The adaptor, completeness
@@ -34,9 +36,6 @@ row on the others (`padRow_constraints`); the public lines from the two public w
 (`image_words`), which the seed rows put in the memory columns (`memLimb_stackOf`); and the Keccak
 region clause from how the honest `QKECCAK` is built: its slots `25 … 49` are the first twelve
 rounds of its slots `0 … 24`, step by step (`keccakHolds_stackOf`).
-
-`leanIsaRefinement` packages the soundness direction as the spine's `Refinement` from `M3Rel` to
-`SatisfiedBy`, the witness map the knowledge transport needs.
 
 A witness's rows may carry cells past their component's width, which no constraint reads and
 the stack drops: the read-back is cell for cell within the width.
@@ -248,8 +247,7 @@ private theorem cells_stackOf {input : PublicInput} (h : SatisfiedBy prog input 
       refine Eq.trans ?_ (column_outCol_of_aux prog _ _ (aux_stackOf prog _ w) l _).symm
       refine (outLane_of_satisfiedBy h hs x x.isLt l).trans ?_
       simp only [KeccakRegion.state, Nat.zero_add]
-      congr 3
-      funext l'
+      refine congrArg (fun L ↦ stateLanes (keccakF1600 (laneState L)) l) (funext fun l' ↦ ?_)
       refine Eq.trans ?_ (word_stackOf prog _ w l' (by omega) _).symm
       refine Eq.trans ?_ (keccakWitness_getElem prog _ w l' (by omega) x.val
         (lt_of_lt_of_le x.isLt ((witnessSizes w hp).rows_le 5)) _).symm
@@ -587,22 +585,6 @@ theorem witnessOf_stackOf {input : PublicInput} (h : SatisfiedBy prog input w)
     refine image_sigma_eq rfl _ _ fun x ↦ ?_
     exact (congr (congrArg E.ofLimbs (memLimb_stackOf h hp 0 x))
       (memLimb_stackOf h hp 1 x)).trans (ofLimbs_limb _)
-
-/-! ## The refinement -/
-
-/-- `SatisfiedBy` as a relation on the protocol's statements: the public input, no oracle; its
-witnesses are those of the ensemble at the memory log-size `κ`. -/
-def satisfiedByRel (prog : LeanIsaProgram) (κ : ℕ) :
-    Set ((PublicInput × ∀ i, NoOracle i) × EnsembleWitness (leanIsaEnsemble prog κ)) :=
-  {p | SatisfiedBy prog p.1.1 p.2}
-
-/-- The adaptor as a refinement: on admissible sizes, reading the witness off the stack maps the
-protocol's relation into leanISA's, at the announced memory log-size (leanVM's
-`layout(prog, log_mem, …)` fixes the instance by it). -/
-def leanIsaRefinement (prog : LeanIsaProgram) (s : Sizes) (hs : s.Admissible prog) :
-    Refinement (M3Rel (leanIsaInstance prog s)) (satisfiedByRel prog s.logMem) where
-  map _ q := witnessOf prog s q
-  map_valid _ q h := satisfiedBy_witnessOf prog s q hs h
 
 end
 

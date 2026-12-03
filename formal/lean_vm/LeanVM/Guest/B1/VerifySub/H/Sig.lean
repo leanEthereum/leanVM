@@ -2,18 +2,17 @@
   LeanVM.Guest.B1.VerifySub.H.Sig
 
   An honest child's values as `verify_sub`'s valuation computes them: the root's sponge from the
-  seed, the stacked opening's target as the batched claims' values, the pooled claims' values.
+  iv, the stacked opening's target as the batched claims' values, the pooled claims' values.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.KFacts
-public import LeanVM.Guest.B1.VerifySub.H.Claims
+public import LeanVM.Guest.B1.VerifySub.H.Keccak
 
 /-!
 # The honest values, as the valuation computes them
 
-`ChildSegs.sR_eq`: the sponge the out-of-domain grind starts from is the seed's with the eight
+`ChildSegs.sR_eq`: the sponge the out-of-domain grind starts from is the IV's with the eight
 announced words and the root's two absorbed. `ChildSegs.target_eq`: the stacked opening's target
 is the powers of `λ` against the ring switch's target, the kept claims' values, the Keccak
 reduction's value and the out-of-domain value (`137` claims). `ChildSegs.pool_vals`,
@@ -34,10 +33,10 @@ theorem kept_columns : (Tables.claimColumns.filter fun x ↦ decide (x ∉ kecca
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
-/-- **The out-of-domain grind's sponge**: the seed's, the announced words and the root absorbed. -/
-theorem sR_eq : S.sR = (((seedFs seed (Node.statementDigest seed c.statement)).absorbAll
+/-- **The out-of-domain grind's sponge**: the IV's, the announced words and the root absorbed. -/
+theorem sR_eq : S.sR = (((seedFs iv (Node.statementDigest iv c.statement)).absorbAll
     (sizeWords S.logMem S.rowsN S.rate) dsObserve).absorb S.x0 dsObserve).absorb S.x1 dsObserve := by
   show (S.s1.absorb S.x0 dsObserve).absorb S.x1 dsObserve = _
   rw [S.s1_eq]

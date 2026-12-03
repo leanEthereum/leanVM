@@ -20,7 +20,7 @@ Machine **words** (the contents of a memory cell, an immediate, a hashed value) 
 
 - `+` is field addition = bitwise **XOR** (128-bit on words, so `x + x == 0`),
 - `*` is multiplication in `E`; for g-powers and addresses it stays within `K`,
-- `/` is runtime field division, `a / b = a · b⁻¹`. It costs one `MUL`: the compiler leaves the quotient cell unset and emits the checked relation `quotient · b == a`, which witness generation back-solves. Division by zero is undefined. This is distinct from `//`, compile-time integer floor division in sizes and indices,
+- `/` is runtime field division, `a / b = a · b⁻¹`. It costs one `MUL`: the compiler leaves the quotient cell unset and emits the checked relation `quotient · b == a`, which witness generation back-solves. A zero divisor under a nonzero dividend is unprovable; `0 / 0` leaves the quotient unconstrained (any value satisfies the relation), so never divide where both operands can be zero. This is distinct from `//`, compile-time integer floor division in sizes and indices,
 - an integer literal `n < 2^128` is the full machine word whose two 64-bit limbs its bits spell: `c0` its low 64 bits, `c1` its high 64 bits. So every word has a literal. Thus `5` is `1 + x^2`, not the integer five, and the literal `18446744073709551616` is the tower element `y`. Written `2 ** 64` in a value position it is not: `**` there is a field power, so it is `x^64` reduced. `const(2 ** 64)` is the literal,
 - `GEN` is the fixed generator `g = x` of the 64-bit subfield `K^×` (multiplicative order `2^64 − 1`),
 - `GEN ** e` is the compile-time constant `g^e ∈ K` (`**` takes base `GEN` and a compile-time integer exponent: a literal, a constant, an `unroll` variable, `len(...)`, or index arithmetic of those). So `buf[GEN ** i]` names heap cell `i` directly inside an `unroll` loop, with no running-pointer cursor.
@@ -41,14 +41,14 @@ from snark_lib import *   # for Python tooling; skipped by the compiler
 
 def main():               # required entry point
     ...
-    return
+    return                # bare: main has no caller, so a value here is a compile error
 
 def helper(a, b):         # other functions
     ...
     return a * b
 ```
 
-`import snark_lib` / `from snark_lib import *` are the only imports accepted; anything else is a compile error (no multi-file programs yet). Comments (`#`) and blank lines are free. Indentation is block structure, as in Python.
+`import snark_lib` / `from snark_lib import *` are the only imports accepted, each unindented and alone on its line (a comment may follow); anything else is a compile error, including a named import, an alias, a function-local import or a `;` statement after the import (no multi-file programs yet). Comments (`#`) and blank lines are free. Indentation is block structure, as in Python. A line ends at `\n` or `\r\n`, is indented with spaces, holds no control character but a tab, and is ASCII outside comments and string literals: a lone `\r`, where Python starts a new line, a form feed, after which Python restarts the indentation count, a tab in the indentation, which an editor shows four or eight columns wide, and a non-ASCII name, which Python reads NFKC-normalized (`𝐱` is `x`), are compile errors. A string literal (a `print` label, a `hint_witness` stream name) runs from one `"` to the next, so outside comments a backslash, a `'`, two literals in a row (`"a""b"`, `"""`) and a prefixed literal (`f"…"`) are compile errors: Python reads each as other string syntax, which ends the string, and with it the line, somewhere else.
 
 Ordinary functions may return scalars, `HeapBuf` pointers, and `StackBuf` values, including mixtures in a tuple return. A returned `StackBuf(n)` has a compile-time-known size: its `n` cells are copied through `n` consecutive return slots and the caller binds the result as a new `StackBuf(n)`. A `HeapBuf` return is just its one-cell pointer; the allocation hint already ran where the buffer was created, so no size metadata needs to cross the call.
 
@@ -83,11 +83,11 @@ WIDE = N + 1             # compile-time INTEGER arithmetic (`+ - * / **`);
 def main():
     buf = StackBuf(N)    # a constant is a plain literal: usable as a size,
     x = GEN ** N         # a `**` exponent, a stack/slice index, an operand,
-    assert log x < N     # an `assert log _ < _` bound, or a `Const` argument
+    assert log(x) < WIDE # an `assert log _ < _` bound, or a `Const` argument
     return
 ```
 
-Each constant is **evaluated as a compile-time integer expression** (or a field-valued one such as `GEN ** 2`) and substituted as a single literal everywhere its name appears below, so unlike a `Const` parameter it needs no call site and works in every literal position. Integer arithmetic is the point: it is what makes a derived size come out right, as in `N_TWEAK_WORDS = 2 + CHAIN_STEPS * V + LOG_LIFETIME`. Constants must precede the `def`s and are resolved *before* variables, so a constant name is **reserved**: do not reuse it as a parameter or local name. A constant may not take the name of a builtin or of the language's own words (`GEN`, `log`, `range`, `unroll`, `mul_range`, `print`), which it would replace everywhere they appear. A constant whose integer arithmetic overflows a `u128`, goes negative or divides by zero is an error, not a field value. Text inside a string literal (a stream name, a print label) is never substituted. (Syntactically, `N = 8` is just a Python module global.)
+Each constant is **evaluated as a compile-time integer expression** (or a field-valued one such as `GEN ** 2`) and substituted as a single literal everywhere its name appears below, so unlike a `Const` parameter it needs no call site and works in every literal position. Integer arithmetic is the point: it is what makes a derived size come out right, as in `N_TWEAK_WORDS = 2 + CHAIN_STEPS * V + LOG_LIFETIME`. Constants must precede the `def`s and are resolved *before* variables, so a constant name is **reserved**: do not reuse it as a function, parameter or local name. A constant may not take the name of a builtin or of the language's own words (`GEN`, `log`, `range`, `unroll`, `mul_range`, `print`), which it would replace everywhere they appear. A constant whose integer arithmetic overflows a `u128`, goes negative or divides by zero is an error, not a field value. Text inside a string literal (a stream name, a print label) is never substituted. (Syntactically, `N = 8` is just a Python module global.)
 
 **Placeholders** let a host fill values at compile time without editing the source. Any identifier may be mapped to replacement text before parsing (`parse_with_replacements`, taking a `BTreeMap<String, String>`); the replacement is identifier-bounded (`FOO` does not touch `FOOBAR`). The idiom is a placeholder feeding a constant:
 
@@ -124,12 +124,15 @@ def main():
 def f(a, b):
     return a + b, a * b   # multiple returns
 
-x, y = f(p, q)            # tuple assignment
-z = f(p, q)               # expression position: first return
-f(p, q)                   # statement: returns discarded
+def main():
+    x, y = f(3, 5)        # tuple assignment
+    f(3, 5)               # statement: returns discarded
+    return
 ```
 
-Functions may recurse. Each call gets a **fresh frame**: the frame pointer is prover-hinted (write-once memory makes an unconstrained cell prover-chosen), arguments and the return address/frame are stored with `DEREF`s, and control transfers with one `JUMP`. Cost: about `n_args + n_returns + 4` instructions per call. A function's result count is that of its top-level `return`, so one that returns values must end in an explicit `return`; one that returns nothing may leave it out, the compiler closing it with a bare `return`. In `main`, a `return` may only be the last statement, where it is a no-op (main halts at a sentinel automatically); one in a `mul_range` body leaves the loop.
+An assignment must bind as many names as the function returns. To use only `x`, still bind `y`; to discard every result, call the function as a statement.
+
+Functions may recurse. Each call gets a **fresh frame**: the frame pointer is prover-hinted (write-once memory makes an unconstrained cell prover-chosen), arguments and the return address/frame are stored with `DEREF`s, and control transfers with one `JUMP`. Cost: about `n_args + n_returns + 4` instructions per call. A function's result count is that of its top-level `return`, so one that returns values must end in an explicit `return`; one that returns nothing may leave it out, the compiler closing it with a bare `return`. In `main`, a `return` may only be the last statement and takes no value; there it is a no-op (main halts at a sentinel automatically); one in a `mul_range` body leaves the loop.
 
 ### `StackBuf` parameters
 
@@ -177,9 +180,9 @@ def combine(a, b, k: Const):
 
 An `@inline` function is **expanded at each call site** instead of emitting a real call: no frame, no argument/return `DEREF`s, no call/return `JUMP`s. Its body must end with one top-level `return`. Builtins, ordinary calls, nested inline calls, tuple assignments, `match`, `if`, and `unroll` are allowed; `mul_range` loops and nested/early returns are rejected. Ordinary calls retain their own frames; nested inline calls expand recursively, with direct or indirect recursive expansion rejected.
 
-An `@inline` function may also **return a `StackBuf`**: the caller's binding aliases the returned cell run (zero copies), and `StackBuf` arguments alias likewise.
+An `@inline` function may also **return a `StackBuf`**: the caller's binding aliases the returned cell run (zero copies), and `StackBuf` arguments alias likewise. A returned value binds as `name = <that expression>` would, so only a computed value takes a cell of its own (and `addr(sb)`, which a return materializes), and a returned `StackBuf` element is read where the name is used, as with a `let`; a compile-time field-constant argument stays a constant in the body, as if written there.
 
-An `@inline` call may also sit in **expression position**: embedded in arithmetic, as a store's RHS, or as a single-target `match` arm. An aliased return (a folded g-address) then materializes into a plain cell (free for a var; one `MUL` for a shifted pointer); a multi-cell `StackBuf` return still needs a `let` binding, since only a name can alias a cell run.
+An `@inline` call may also sit in **expression position**: embedded in arithmetic, as a store's RHS, or as a single-target `match` arm. A returned pointer or constant then materializes into a plain cell (free for a name, one `SET` for a constant, one `MUL` for a shifted pointer); a multi-cell `StackBuf` return still needs a `let` binding, since only a name can alias a cell run.
 
 An `@inline` `match` arm expands into the dispatching frame like any other call site, specialized on its `Const` arguments, so it can take a `StackBuf` and write the caller's cells directly. The arms of one `match` share their local cells, one of them running.
 
@@ -188,6 +191,8 @@ Because the body runs in the *caller's* frame, a `Const` parameter whose `if`s f
 ## Variables
 
 Bindings are **immutable**: `x = e` names a fresh cell. Re-binding a name is allowed (it's a new cell; the old value is unaffected), but there is no mutation. Compound assignment (`+=`, `-=`, `*=`, `//=`, `%=`) is sugar for a re-binding: `x += e` desugars to `x = x + e`.
+
+A name may not begin with `__`, nor a function's name contain it: those are the names the compiler generates (a loop's helper, counter and bound, a `Const` specialization). Nor may a binding, a parameter, a loop counter or a `lambda` parameter be called `GEN`, which is the generator wherever it stands: Python would read the binding instead.
 
 A name bound to an integer literal (`x = 2`) additionally acts as a **compile-time index constant**, usable in stack indexes and slice bounds (see below). Any other re-binding clears that role.
 
@@ -217,7 +222,11 @@ buf[i * GEN] = v      # the next cell along
 
 The index is a field element; cell `k` of the buffer lives at address `buf · g^k`. A read or store is one `DEREF`. A **runtime** index costs one extra `MUL` for the `buf·i` pointer, but a **compile-time g-power** offset (`buf[1]`, `buf[GEN ** k]`, or a cursor advanced by `× GEN ** m`) folds into the `DEREF`'s address immediate for free: no `MUL`, no `SET`, and the cursor arithmetic itself vanishes (so a `× GEN` walk over consecutive cells is zero instructions).
 
+An **integer** index is rejected, other than `1`: a literal, a name bound to one, `const(...)`, `len(...)`, or integer arithmetic of those (`buf[4]`, `buf[2 * 2]`). As a field element `4` is `g^2`, so it would name cell 2, while the slice `buf[4:5]` starts at cell 4. Write `buf[GEN ** k]` for cell `k`; an index built from `GEN` is a g-power however it is spelled (`buf[GEN * 2]` is cell 2), and a constant array's element, `buf[NAME[i]]`, is the field value it holds, so an array of g-powers indexes their cells. A global constant is substituted as its literal, so one defined as `GEN ** 2` is the integer `4` here.
+
 **Compile-time indices are bounds-checked.** When the whole index is a compile-time exponent and the pointer resolves to a declared `HeapBuf` (directly, or through shifted aliases like `row = buf * GEN ** k`), the compiler rejects `index >= size`, and the same for the spans of `hint_witness` and `keccak` slices. **Runtime** indices are not checked (their value is unknown at compile time): there the buffer remains a region convention, and a stray access surfaces at proving time as a write-once conflict or wild deref.
+
+**Where a buffer is reserved.** The executor reserves memory with a bump pointer, and the proof's memory model (`formal/lean_vm/LeanVM/Guest/Memory/Alloc.lean`) places each call's frame, then its `HeapBuf`s in the order it allocates them, then its callees' subtrees. So a `HeapBuf` that some run allocates after a call has its allocation hint moved to just before the function's first call (before the statement holding it, or the chain of `match`es, when the call is in a branch); no instruction changes, since the pointer is a fresh cell only the hint writes. One that no run allocates after a call stays where it is, such as one in a branch arm before the call, or in another arm of the call's branch. A buffer that moves must be allocated on every run that reaches it (not in an `if` or `match` arm, nor past a `return`), and its size must be a literal, a constant `GEN ** k`, or a cell written on every path to the call (an argument, a value a hint writes to the frame, or the result of an instruction there or in every arm of a branch there; a cell a `DEREF` only linked does not count): compute a size before the first call, or move the buffer and the code after it into a function of its own. Nor may a buffer that moves pass one that stays and that some run allocates before it, such as one before the call in its arm, or in another arm of the call's branch: the moved one would come first, so allocate the other before that statement too. Any other buffer is a compile error naming it.
 
 ### `StackBuf(n)`: frame-cell runs, indexed by compile-time integers
 
@@ -274,6 +283,8 @@ The compiler reserves consecutive frames for a loop that has no early return and
 
 The body is a function of its own, returning nothing, so a bare `return` inside it ends the **loop**, not the enclosing function: execution continues after the `for`. The counter advances from its value at the end of the body, so rebinding it moves the walk.
 
+Apart from the counter, no name carries a value to the next iteration, and none carries one out of the loop. A name the body binds at its own level (an `unroll` body and a folded `if` included) is the body's own, unbound until the binding runs, so reading the enclosing value of that name first is rejected: carry state through memory, a `HeapBuf`. A binding in a runtime `if` arm ends with the arm, as everywhere, and the rest of the body still reads the enclosing value, unless that value is a `StackBuf`: one whose name the body binds anywhere it can run is not captured, since capturing it copies its cells each iteration.
+
 ### `for i in unroll(a, b)`: compile-time unrolling
 
 ```python
@@ -308,7 +319,7 @@ Two write-once-flavored rules:
 - **bindings made inside a branch are local to it**: the compile-time scope reverts at the join. Branches communicate through memory: only one branch executes, so both may write the *same* cell (`r[1]` above), and the join reads it.
 - a cell nobody wrote (e.g. skipped-branch territory) stays unconstrained, the same rule as everywhere else in write-once memory.
 
-Local jumps must carry the frame pointer, which the ISA cannot read directly; each branching function materializes its own `fp` once (2 `DEREF`s through a 1-cell heap bounce; free in `main`, where `fp = g^0 = 1`).
+Local jumps must carry the frame pointer, which the ISA cannot read directly; each branching function materializes its own `fp` once (2 `DEREF`s through a hinted address of its own cell; free in `main`, where `fp = g^0 = 1`).
 
 ### `match`
 
@@ -317,7 +328,7 @@ r = match(log(x), range(0, 6), lambda j: f(j))
 a, b = match(log(x), range(0, 2), lambda j: g(1), range(2, 6), lambda j: g(j))
 ```
 
-The one dispatch construct. It matches the **log** of a g-power scrutinee against integer arms, which must cover consecutive integers from 0 (the dispatch table is dense; there is no default arm). Arm `j` is the lambda body with the parameter replaced by the **integer literal** `j`, usable as a field constant or a compile-time index, expanded at parse time over the contiguous `(range, lambda)` pairs. The whole call sits on one line, there being no line continuation.
+The one dispatch construct. It matches the **log** of a g-power scrutinee against integer arms, which must cover consecutive integers from 0 (the dispatch table is dense; there is no default arm). Arm `j` is the lambda body with the parameter replaced by the **integer literal** `j`, usable as a field constant or a compile-time index, expanded at parse time over the contiguous `(range, lambda)` pairs. The whole call sits on one line, there being no line continuation. The scrutinee runs first, then the arm, fused or not.
 
 Arms produce VALUES: every arm writes its results into the same cells, which is sound under write-once because exactly one arm runs. A target may be a name, bound after the join, or a **`StackBuf` element**, which the arms write into directly and which costs one instruction less than a name plus a store. The ABI returns into cells the CALLER picks, the same reason `sb[i] = f(x)` never needed a temporary, so reach for the element form wherever a returned value's home is a buffer slot. A target index must be a compile-time integer inside the buffer, both errors naming the line; a `HeapBuf` element is not a target, its cells not being frame cells. Multiple targets take a multi-return call as the arm body.
 
@@ -372,7 +383,7 @@ A proof-enforced inequality, in **3 instructions and no branch**: `XOR` for `x =
 
 ### Range checks: `assert log x < log Y` and `assert log x < k`
 
-The *range check in the exponent*: proves `x ∈ {g^0, g^1, …, g^{k-1}}`, i.e. `log_g(x) < k`. A compile-time bound is either `log GEN ** k` or a plain integer exponent `k`, with `1 ≤ k ≤ 2^30` (the largest memory size). The gadget is sound at every memory size, and complete at the memory an honest prover announces, which holds every cell the run touches, the complement `g^{k-1-e}` included, as long as the run's committed witness fits the `2^30` stack (four memory columns, so a memory of at most about `2^27` cells). `log x` and `log(x)` both parse; the parenthesized form is the valid-Python spelling, and its parentheses must close the side: `log(x) * 2` is rejected, Python reading it as `2·log x`. A bare `assert x < y` is rejected: field elements have no order, only their logs do.
+The *range check in the exponent*: proves `x ∈ {g^0, g^1, …, g^{k-1}}`, i.e. `log_g(x) < k`. A compile-time bound is either `log GEN ** k` or a plain integer exponent `k`, with `1 ≤ k ≤ 2^30`. The gadget is sound at every memory size, and complete at the memory an honest prover announces, which holds every cell the run touches, the complement `g^{k-1-e}` included, as long as the run's committed witness fits the `2^30` stack. Three memory columns fit at `2^28` cells, but not at `2^29`; the other committed columns can limit a run sooner. `log x` and `log(x)` both parse; the parenthesized form is the valid-Python spelling, and its parentheses must close the side: `log(x) * 2` is rejected, Python reading it as `2·log x`. A bare `assert x < y` is rejected: field elements have no order, only their logs do.
 
 ```python
 assert log(x) < log(GEN ** 8)
@@ -388,7 +399,7 @@ Cost: **3 cycles** (leanVM's DEREF range-check trick, in the exponent) plus one 
 2. `MUL x·y` into the write-once cell holding `g^{k-1}`: the runner back-solves the complement `y = g^{k-1-e}` (the one unknown operand of a known product), and the double-write asserts `x·y = g^{k-1}`;
 3. `DEREF` through `y`: bounds the complement; a "negative" `k-1-e` would wrap to `≈ 2^64`, far beyond any memory size, so together `e ≤ k-1`.
 
-The two `DEREF` target cells are unconstrained touches, back-filled at the end of execution. A failing check surfaces at witness generation as the complement's `DEREF` panic ("not a small g-power … a failed range check").
+The two `DEREF` target cells are unconstrained touches, back-filled at the end of execution. If the exponent is at or past the bound, the complement is a negative power of `g` (`g^-1` when it equals the bound), and its `DEREF` returns an execution error during witness generation.
 
 A runtime bound written `c * GEN ** j` with `j ≥ 1` needs no `g^{-1}`: its target `c·g^{j-1}` is built directly (no instruction at all for `j = 1`), so a loop that hoists `last = n / GEN` and checks `assert log x < log(last * GEN)` pays 3 cycles a check. `assert_gpow(x)` is step 1 alone, one `DEREF`: `x = g^e` with `e` below the memory size, a lower bound with no upper one, for walks whose offsets only move forward.
 
@@ -477,12 +488,12 @@ A single hinted value needs no destination at all:
 
 ```python
 m = hint_witness("m")        # one value, bound to a name
-assert log m < 8             # still unconstrained: pin it
+assert log(m) < 8            # still unconstrained: pin it
 ```
 
 which is the one-line form of allocating a `StackBuf(1)`, filling a slice of it, and reading the cell back out, and costs exactly the same (nothing). Everything below about a stream's entries applies to it: each such binding pops one entry, whose length must be 1.
 
-Prover-supplied data (leanVM's `hint_witness`): a stream is a sequence of **entries**, one slice of values per `hint_witness` call, and the same symbol may be hinted many times. Each call pops the stream's next entry (whose length must match the destination run) and writes it into `dest` through the hint mechanism, at **zero cycles**. The values are completely unconstrained; the program must constrain them itself (asserts, range checks, hashes): an unconstrained hint consumed by anything security-relevant is a critical vulnerability. Runtime-start heap slices (`buf[i:i + k]`, `k` a literal) work too.
+Prover-supplied data (leanVM's `hint_witness`): a stream is a sequence of **entries**, one slice of values per `hint_witness` call, and the same symbol may be hinted many times. Each call pops the stream's next entry (whose length must match the destination run) and writes it into `dest` through the hint mechanism, at **zero cycles**. The values are completely unconstrained; the program must constrain them itself (asserts, range checks, hashes): an unconstrained hint consumed by anything security-relevant is a critical vulnerability. Runtime-start heap slices (`buf[i:i + k]`, `k` a literal) work too. A stream's name is a non-empty string with no whitespace.
 
 The prover takes the streams beside the program, as its `witness` argument of `(name, entries)` pairs (`entries: Vec<Vec<extension-field>>`); test programs declare them as annotations, one line per entry, and repeated lines with the same name are its successive entries:
 

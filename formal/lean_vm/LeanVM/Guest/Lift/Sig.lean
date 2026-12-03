@@ -12,6 +12,9 @@ public import LeanVM.Guest.Lift.SpWotsLeaf
 public import LeanVM.Guest.B1.Sig.Interface
 public import LeanVM.Guest.B1.Sig.XmssSegData
 public import LeanVM.Guest.Lift.XmssLeaf
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«main_loop2»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The signature verifiers, placed
@@ -39,7 +42,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## `verify_lean_xmss`, inline in `main_loop2` -/
 
@@ -51,7 +54,7 @@ theorem xSeg_length : B1.Sig.xSeg.length = 313 := by
   have h7 : B1.Sig.l2Post.length = 7 := rfl
   omega
 
-theorem xSeg_eq_data : B1.Sig.xSeg = ((fn% «main_loop2»).body.drop 9).take 313 := by
+theorem xSeg_eq_data : B1.Sig.xSeg = ((fn% «main_loop2»).body.drop (pos% «main_loop2» "pp")).take (span% «main_loop2» "pp" "s5#0") := by
   rw [B1.Sig.loop2_split, List.drop_left' (show B1.Sig.l2Pre.length = 9 from rfl),
     List.take_left' xSeg_length]
 
@@ -61,7 +64,7 @@ theorem xSeg_leafOk : Stmt.leafOkList segLoad B1.Sig.xSeg = true := by
   rw [xSeg_eq_data]; exact loop2Seg_leafOk
 
 theorem loads_seg {σ : Val} {es : List Ev} (h : ∀ e ∈ es, EvLeafOk segLoad e) :
-    ∀ A ∈ loadAddrs σ es, ∃ off < 4, A = (σ (.n 65)).limb 0 * addressOfIndex off := by
+    ∀ A ∈ loadAddrs σ es, ∃ off < 4, A = (σ (.n (val% «main_loop2» "s3#2"))).limb 0 * addressOfIndex off := by
   intro A hA
   obtain ⟨e, he, hea⟩ := List.mem_filterMap.mp hA
   have hok := h e he
@@ -114,7 +117,7 @@ theorem verify_sig_lean_sphincs_relIn (hc : B1.Sig.SphincsCompleteSpecs)
     (hv : Sphincs.verifyWithKeccak pk m sig = true)
     (hreg : ∀ k < 4, ∃ i, p.limb 0 * addressOfIndex k = addressOfIndex i ∧ R i)
     (hregb : ∀ v < 256, ∃ i, bb.limb 0 * addressOfIndex v = addressOfIndex i ∧ R i) :
-    coreProgram.RelIn rd R "verify_sig_lean_sphincs" [p, bb] [] := by
+    coreProgram.RelIn rd R fn_idx% «verify_sig_lean_sphincs» [p, bb] [] := by
   obtain ⟨σ, h0, h1, hb, hloads⟩ := hc.verify (coreProgram.RelIn rd R) rd p bb pk m sig
     (sp_wots_relIn hc.sp_wots R fun i hi => hrd i (by omega)) hrd hbb hat hv
   have hsat := walk_sat (P := coreProgram) (fn% «verify_sig_lean_sphincs»).body

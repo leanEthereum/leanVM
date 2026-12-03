@@ -4,13 +4,13 @@
 
 use crate::programs;
 use crate::{Finding, Source};
-use leanvm_core::cpu::{self};
 use isa::Program;
-use verifier::Proof;
-use verifier::VerifierError as CpuError;
+use leanvm_core::cpu::{self};
 use primitives::field::{F64, F128};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
+use verifier::Proof;
+use verifier::VerifierError as CpuError;
 
 /// Programs written for these targets, each deterministic (no hint streams beyond what it states).
 const INLINE: &[(&str, &str)] = &[
@@ -148,7 +148,9 @@ pub fn fixtures() -> &'static [Fixture] {
                     Err(_) => continue,
                 },
             };
-            let Ok((program, witness)) = parsed.compile() else { continue };
+            let Ok((program, witness)) = parsed.compile() else {
+                continue;
+            };
             if !program.prog.len().is_power_of_two() {
                 continue;
             }
@@ -235,7 +237,8 @@ pub fn honest(fixture: &'static Fixture, rate: usize) -> Result<Option<Arc<Hones
     let context = format!("soundness {}", fixture.name);
     // A corpus program that does not prove honestly (a known completeness bug) is `dsl-corpus`'s finding, not a
     // fixture: it is skipped, but an inline program here has to prove.
-    let proof = match programs::prove_honest2(&fixture.program, &fixture.witness, fixture.public_input, rate, &context) {
+    let proof = match programs::prove_honest2(&fixture.program, &fixture.witness, fixture.public_input, rate, &context)
+    {
         Ok(proof) => proof,
         Err(finding) if fixture.name.starts_with("inline/") => return Err(finding),
         Err(_) => None,

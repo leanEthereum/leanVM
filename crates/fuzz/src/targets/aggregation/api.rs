@@ -6,12 +6,12 @@
 use super::common::{BAD_CHILD, Expect, Inputs, error_kind, expect_for, judge, prove_and_check};
 use super::fixtures::{Fixtures, N_SPHINCS, N_XMSS, X3, fixtures, message_b, root_of};
 use super::forge::random_inputs;
-use crate::{Ctx, Finding, Outcome, Source};
-use rec_aggregation::fuzzing::Parts;
 use crate::MAX_KEYS;
-use rec_aggregation::fuzzing::{EthereumClaims, EthereumProof, MAX_RECURSIONS};
+use crate::{Ctx, Finding, Outcome, Source};
 use lean_sphincs::{self, LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_xmss::{self, LeanXmssPublicKey, LeanXmssSignature};
+use rec_aggregation::fuzzing::Parts;
+use rec_aggregation::fuzzing::{EthereumClaims, EthereumProof, MAX_RECURSIONS};
 
 type Case = fn(&Fixtures, &mut Source, &Ctx) -> Outcome;
 
@@ -325,8 +325,8 @@ fn declare_uncovered(f: &Fixtures, src: &mut Source, ctx: &Ctx) -> Outcome {
             d.lean_sphincs.push((*pk, *m));
         }
     }
-    let covered =
-        d.lean_xmss.iter().all(|c| all.lean_xmss.contains(c)) && d.lean_sphincs.iter().all(|c| all.lean_sphincs.contains(c));
+    let covered = d.lean_xmss.iter().all(|c| all.lean_xmss.contains(c))
+        && d.lean_sphincs.iter().all(|c| all.lean_sphincs.contains(c));
     if covered {
         return Ok(());
     }

@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Digest.ChildList
+public import LeanVM.Guest.B1.Digest.LoopsDefs
 
 /-!
 # Loops with calls; range checks by evaluation
@@ -15,6 +16,8 @@ public import LeanVM.Guest.B1.Digest.ChildList
   (atoms and calls) before the conditional call (`Digest/Steps`' `loop_step` for blocks of atoms);
 * `rcBoundOk`, `rcBound_sound`: `x` range-checked against a runtime bound `b · g⁻¹`;
   `rcConstOk`, `rcConst_sound`: against a compile-time `g^c`.
+
+The checks are defined in `Digest/LoopsDefs.lean`.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -25,14 +28,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 @[expose] public section
 
 /-! ## Range checks by evaluation -/
-
-/-- `x` is range-checked against `b · g⁻¹` (`assert log x < log b`). -/
-def rcBoundOk (atoms : List Atom) (x b : V) : Bool :=
-  match rcOf atoms x with
-  | some k => (match mulOf atoms k with
-      | some (l, gi) => decide (l = b) && atoms.any (isConstAt gi 9223372036854775821 0)
-      | none => false)
-  | none => false
 
 theorem rcBound_sound {rd : Reader} (hm : MemOk rd) {σ : Val} {atoms : List Atom} {x b : V}
     (h : rcBoundOk atoms x b = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
@@ -50,12 +45,6 @@ theorem rcBound_sound {rd : Reader} (hm : MemOk rd) {σ : Val} {atoms : List Ato
     · exact absurd h (by simp)
   · exact absurd h (by simp)
 
-/-- `x` is range-checked against the constant `word lo 0`. -/
-def rcConstOk (atoms : List Atom) (x : V) (lo : ℕ) : Bool :=
-  match rcOf atoms x with
-  | some k => atoms.any (isConstAt k lo 0)
-  | none => false
-
 theorem rcConst_sound {rd : Reader} (hm : MemOk rd) {σ : Val} {atoms : List Atom} {x : V}
     {lo c : ℕ} (hc : c < 2 ^ 33) (hw : word lo 0 = gen ^ c) (h : rcConstOk atoms x lo = true)
     (hat : ∀ a ∈ atoms, a.Holds rd σ) : ∃ e ≤ c, σ x = gen ^ e := by
@@ -66,21 +55,9 @@ theorem rcConst_sound {rd : Reader} (hm : MemOk rd) {σ : Val} {atoms : List Ato
     exact rc_const hm hc (by rw [const_sound h hat, hw]) ⟨h1, h2, h3⟩
   · exact absurd h (by simp)
 
-theorem word_g1 : word 2 0 = gen ^ 1 := by rw [word_gen, pow_one]
-
 /-! ## Loop helpers with calls -/
 
-/-- A `mul_range` helper's body: a flat block, the conditional call, `ret []`. -/
-def splitLoopF : List Stmt → Option (List Stmt × V × String × List V)
-  | [] => none
-  | [_] => none
-  | [s, t] => match s, t with
-    | .callIf c f args, .ret [] => some ([], c, f, args)
-    | _, _ => none
-  | s :: t :: u :: rest =>
-    if Stmt.flat s then (splitLoopF (t :: u :: rest)).map fun p => (s :: p.1, p.2) else none
-
-theorem splitLoopF_eq : ∀ {body : List Stmt} {pre : List Stmt} {c : V} {f : String}
+theorem splitLoopF_eq : ∀ {body : List Stmt} {pre : List Stmt} {c : V} {f : FnId}
     {args : List V}, splitLoopF body = some (pre, c, f, args) →
       body = pre ++ [Stmt.callIf c f args, Stmt.ret []] ∧ pre.all Stmt.flat = true
   | [], _, _, _, _, h => by simp [splitLoopF] at h
@@ -105,7 +82,7 @@ theorem splitLoopF_eq : ∀ {body : List Stmt} {pre : List Stmt} {c : V} {f : St
     · simp at h
 
 theorem holds_loopBodyF {C : CallRel} {rd : Reader} {σ : Val} {pre : List Stmt} {c : V}
-    {f : String} {args : List V} (hf : pre.all Stmt.flat = true)
+    {f : FnId} {args : List V} (hf : pre.all Stmt.flat = true)
     (h : Stmt.HoldsList C rd σ (pre ++ [Stmt.callIf c f args, Stmt.ret []]) False
       (fun rs => rs = [])) :
     (∀ s ∈ pre, Stmt.Holds C rd σ s True (fun rs => rs = [])) ∧ IsInK (σ c) ∧
@@ -115,24 +92,9 @@ theorem holds_loopBodyF {C : CallRel} {rd : Reader} {σ : Val} {pre : List Stmt}
   simp only [Stmt.HoldsList, Stmt.Holds] at h2
   exact ⟨h1, h2.1, h2.2.1⟩
 
-/-- **The shape of a `mul_range` helper with calls** (`loopShape` for a flat block). -/
-def loopShapeF (fn : Fn) (f : String) : Bool :=
-  decide (2 ≤ fn.params.length) && decide (fn.params = (List.range fn.params.length).map V.n) &&
-  match splitLoopF fn.body with
-  | some (pre, c, g, args) =>
-    g == f && decide (args.length = fn.params.length) && decide (args.tail = fn.params.tail) &&
-      genMulOk (atomsIn pre) (args.headD default) (V.n 0) &&
-      (match addOf (atomsIn pre) c with
-       | some (p, q) => genMulOk (atomsIn pre) p (V.n 0) && decide (q = V.n 1)
-       | none => false)
-  | none => false
-
-/-- The block of a loop helper's body. -/
-def loopPre (fn : Fn) : List Stmt := ((splitLoopF fn.body).map (·.1)).getD []
-
 /-- **A run of a loop helper with calls**: some valuation of its block with the counter `x` and
 the other parameters `ps`, and, while `x·g ≠ N`, the run at `x·g`. -/
-theorem loop_stepF {rd : Reader} {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem loop_stepF {rd : Reader} {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hok : loopShapeF fn f = true) {x : E} {ps : List E}
     (h : coreProgram.Rel rd f (x :: ps) []) :
     ∃ σ : Val, σ (V.n 0) = x ∧ fn.params.tail.map σ = ps ∧

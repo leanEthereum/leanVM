@@ -2,11 +2,11 @@
 //! `parse` must never panic; `compile` panics are triaged by [`CompileFailure::as_finding`]; a mutant that compiles
 //! must run or fail with an `ExecError`, never panic; a mutant that runs must prove, and its proof verify.
 
+pub use crate::programs::Spec;
 use crate::programs::{self, CompileFailure};
 use crate::{Ctx, Finding, Outcome, Severity, Source, catch};
-use lean_compiler::{compile, parse_with_replacements};
 use isa::Program;
-pub use crate::programs::Spec;
+use lean_compiler::{compile, parse_with_replacements};
 use std::collections::BTreeMap;
 
 const GUEST: &str = include_str!("../../../../../guests/lean_ethereum.py");
@@ -104,8 +104,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     };
     ctx.note("mutant compiled");
     let program = program;
-    let witness: Vec<(String, Vec<Vec<primitives::field::F128>>)> =
-        spec.map(|s| s.witness.clone()).unwrap_or_default();
+    let witness: Vec<(String, Vec<Vec<primitives::field::F128>>)> = spec.map(|s| s.witness.clone()).unwrap_or_default();
     let (result, pi) = programs::execute2(&program, &witness, None);
     let exec = match result {
         Ok(exec) => exec,

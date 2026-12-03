@@ -7,11 +7,11 @@ use super::common::{Inputs, benign_twin, describe_claims, describe_outcome, outc
 use super::fixtures::{Fixtures, N_SPHINCS, N_XMSS, fixtures};
 use crate::mutate_proof::{mutate, perturb};
 use crate::{Ctx, Finding, Outcome, Source};
-use primitives::field::F128;
-use rec_aggregation::fuzzing::{Parts, leaf_deferred, true_deferred_value};
-use rec_aggregation::fuzzing::{EthereumClaims, EthereumProof};
 use lean_sphincs::LeanSphincsPublicKey;
 use lean_xmss::LeanXmssPublicKey;
+use primitives::field::F128;
+use rec_aggregation::fuzzing::{EthereumClaims, EthereumProof};
+use rec_aggregation::fuzzing::{Parts, leaf_deferred, true_deferred_value};
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     let f = fixtures(ctx)?;
@@ -179,10 +179,13 @@ pub fn forge(parts: &mut Parts, src: &mut Source, f: &Fixtures, i: usize) -> Str
         4 => {
             let k = src.below(parts.defer_point.len().max(1));
             if let Some(x) = parts.defer_point.get_mut(k) {
-                { let v = *x; *x = {
-                    let e = perturb(verifier::E::new(v.c0, v.c1), src);
-                    primitives::field::F128::new(e.c0, e.c1)
-                }; }
+                {
+                    let v = *x;
+                    *x = {
+                        let e = perturb(verifier::E::new(v.c0, v.c1), src);
+                        primitives::field::F128::new(e.c0, e.c1)
+                    };
+                }
             }
             if src.bool() {
                 if let Some(v) = true_deferred_value(&parts.defer_point) {

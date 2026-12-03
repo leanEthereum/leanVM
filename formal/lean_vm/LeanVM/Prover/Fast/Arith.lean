@@ -1,11 +1,13 @@
-import Statement.Field
-import Statement.Fast.QuadExt
+module
+
+public import Statement.Field
+public import FastFields.QuadExt
 import Mathlib.Tactic.Ring
 
 /-!
 # Products in `E` on machine words
 
-`E`'s product compiles generically (`Statement.Fast.QuadExt`: `Ext.mulQuad`, each coefficient
+`E`'s product compiles generically (`FastFields.QuadExt`: `Ext.mulQuad`, each coefficient
 product a call of `BF64.mul`), and a `K` word that is no small number is a big natural number at
 run time, so every product of `K` words converts its factors to machine words and its result back,
 each conversion of a big number a few allocations. Here the product of two elements of `E`
@@ -17,6 +19,8 @@ converts its four limbs once, computes three coefficient products (Karatsuba) an
 (`LeanVM.Prover.Fast.Copy`) call them where the statement's prover multiplies in `E`, and they
 compile as the word-level computations.
 -/
+
+@[expose] public section
 
 namespace LeanVM.Prover.Fast
 
@@ -36,17 +40,13 @@ def powE (x : E) (n : ℕ) : E := x ^ n
 /-- A machine word as a `K` word. -/
 @[inline] def kOf (u : UInt64) : K := BF64.ofBitVec u.toBitVec
 
-theorem kOf_wOf (a : K) : kOf (wOf a) = a := rfl
-
 theorem kOf_xor (a b : UInt64) : kOf (a ^^^ b) = kOf a + kOf b := by
   apply BF64.ext
   simp [kOf, UInt64.toBitVec_xor]
   rfl
 
-/-- The product of two words of `K`, reduced: the loop over the bits of the smaller one
-(`BF64.mulWords`). -/
-@[inline] def mulW (a b : UInt64) : UInt64 :=
-  if a ≤ b then BF64.mulShift a 0 b 0 0 else BF64.mulShift b 0 a 0 0
+/-- The product of two words of `K`, reduced (`BF64.mulWords`). -/
+@[inline] def mulW (a b : UInt64) : UInt64 := BF64.mulNibbles a b
 
 theorem kOf_mulW (a b : UInt64) : kOf (mulW a b) = kOf a * kOf b := by
   have h := congrFun (congrFun BF64.mul_eq_mulWords (kOf a)) (kOf b)
@@ -191,3 +191,5 @@ def powEW (x : E) (n : ℕ) : E := (W2.powAcc (W2.ofE x) W2.one n).toE
   rw [powE, powEW, W2.toE_powAcc, W2.toE_one, W2.toE_ofE, one_mul]
 
 end LeanVM.Prover.Fast
+
+end

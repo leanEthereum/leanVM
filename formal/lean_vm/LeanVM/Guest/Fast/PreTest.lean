@@ -15,8 +15,7 @@ preconditions (`FnPre`, `Fast/PreSig.lean`), the logarithm's baby-step tables `D
 `genPows`, `34` squarings), all built once by the caller: one entry by its own function
 (`fnPreTest`), each list of checks through a function of one check (`envOne`, `bndOne`, `memOne`)
 by partial application, the logarithm passed as a value to `powBelowAt`, so that it
-compiles to the cost machine (`Cost/Decoder/PreTest.lean`). (`discreteLog x` builds its tables at
-every call, `7.8·10^7` on the cost machine.)
+compiles to the cost machine. (`discreteLog x` builds its tables at every call.)
 
 **`preTestWith_eq_preTable`**: `preTestWith discreteLog = preTestAt discreteLogTables preTable
 genPows`, the table the kernel wrote out (`Fast/PreTable.lean`); with `preTest_eq_discreteLog`,
@@ -49,7 +48,7 @@ def powBelowLog (D : DiscreteLogTables) (x : K) (n : ℕ) : Bool :=
   powBelowAt (discreteLogWith D x) n
 
 /-- The bounds the lanes' scan serves: at most `34`, every bound of the preconditions' table
-(`Bounds/Decoder/PreTableShape.lean`). -/
+(`Fast/PreTable.lean`). -/
 def scanBound : ℕ := 34
 
 /-- `w` is `g^e` for some `e < n` (`isPowBelow discreteLog`), the logarithm's baby-step tables
@@ -160,10 +159,6 @@ theorem length_squaresFrom : ∀ (n : ℕ) (x : E), (squaresFrom x n).length = n
   | 0, _ => rfl
   | n + 1, x => by rw [squaresFrom, List.length_cons, length_squaresFrom n]
 
-theorem length_powsFrom : ∀ (n : ℕ) (y : K), (powsFrom y n).length = n
-  | 0, _ => rfl
-  | n + 1, y => by rw [powsFrom, List.length_cons, length_powsFrom n]
-
 /-- The products are the powers `y·g^o`. -/
 theorem powsFrom_getD : ∀ (n : ℕ) (y : K) (o : ℕ), o < n →
     (powsFrom y n).getD o 0 = ofK (y * Parameters.g ^ o)
@@ -270,14 +265,6 @@ theorem memTestWith_eq_all (rd : Reader) (fp : K) (mem : List (ℕ × ℕ × ℕ
   simp only [gpowAt_genPows]
   rw [powBelow_eq]
   rfl
-
-/-- The squarings are the powers `x^(2^j)`. -/
-theorem squaresFrom_getD : ∀ (n : ℕ) (x : E) (j : ℕ), j < n → (squaresFrom x n).getD j 0 = x ^ 2 ^ j
-  | 0, _, _, h => absurd h (Nat.not_lt_zero _)
-  | n + 1, x, 0, _ => by simp [squaresFrom]
-  | n + 1, x, j + 1, h => by
-    rw [squaresFrom, List.getD_cons_succ, squaresFrom_getD n (x * x) j (by omega), ← sq, ← pow_mul,
-      pow_succ, mul_comm 2]
 
 /-- **The test of an entry `fnPreOf s` is the three tests of `s`.** -/
 theorem fnPreTest_fnPreOf (rd : Reader) (fp : K) (s : Sig) :

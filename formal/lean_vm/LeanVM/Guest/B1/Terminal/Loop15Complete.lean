@@ -11,6 +11,9 @@ public import LeanVM.Guest.B1.Terminal.PiChain
 public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«check_opening_terminal_loop0»
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `check_opening_terminal_loop0`, completely
@@ -33,19 +36,19 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 /-- `check_opening_terminal_loop0`'s statements before its `ret`. -/
 def l15Pre : List Stmt :=
-  [.atom (.mul (.n 4) (.n 2) (.n 0)), .atom (.load (.n 5) (.n 4) 0),
-    .atom (.mul (.n 6) (.n 3) (.n 0)), .atom (.load (.n 7) (.n 6) 0),
-    .atom (.mul (.n 8) (.n 5) (.n 7)), .atom (.mul (.n 9) (.n 2) (.n 0)),
-    .atom (.load (.n 8) (.n 9) 1), .atom (.const (.n 10) (word 2 0)),
-    .atom (.mul (.n 11) (.n 0) (.n 10)), .atom (.add (.n 12) (.n 11) (.n 1)),
-    .atom (.const (.n 13) (word 2 0)), .atom (.mul (.n 14) (.n 0) (.n 13)),
-    .callIf (.n 12) name% «check_opening_terminal_loop0» [.n 14, .n 1, .n 2, .n 3]]
+  [.atom (.mul (.n (val% «check_opening_terminal_loop0» "s0#0")) (.n (val% «check_opening_terminal_loop0» "pi_chain")) (.n (val% «check_opening_terminal_loop0» "xk"))), .atom (.load (.n (val% «check_opening_terminal_loop0» "s0#1")) (.n (val% «check_opening_terminal_loop0» "s0#0")) 0),
+    .atom (.mul (.n (val% «check_opening_terminal_loop0» "s0#2")) (.n (val% «check_opening_terminal_loop0» "point1")) (.n (val% «check_opening_terminal_loop0» "xk"))), .atom (.load (.n (val% «check_opening_terminal_loop0» "s0#3")) (.n (val% «check_opening_terminal_loop0» "s0#2")) 0),
+    .atom (.mul (.n (val% «check_opening_terminal_loop0» "s0#4")) (.n (val% «check_opening_terminal_loop0» "s0#1")) (.n (val% «check_opening_terminal_loop0» "s0#3"))), .atom (.mul (.n (val% «check_opening_terminal_loop0» "s0#5")) (.n (val% «check_opening_terminal_loop0» "pi_chain")) (.n (val% «check_opening_terminal_loop0» "xk"))),
+    .atom (.load (.n (val% «check_opening_terminal_loop0» "s0#4")) (.n (val% «check_opening_terminal_loop0» "s0#5")) 1), .atom (.const (.n (val% «check_opening_terminal_loop0» "s2#0")) (word 2 0)),
+    .atom (.mul (.n (val% «check_opening_terminal_loop0» "s2#1")) (.n (val% «check_opening_terminal_loop0» "xk")) (.n (val% «check_opening_terminal_loop0» "s2#0"))), .atom (.add (.n (val% «check_opening_terminal_loop0» "s2#2")) (.n (val% «check_opening_terminal_loop0» "s2#1")) (.n (val% «check_opening_terminal_loop0» "bound"))),
+    .atom (.const (.n (val% «check_opening_terminal_loop0» "s2#3")) (word 2 0)), .atom (.mul (.n (val% «check_opening_terminal_loop0» "s2#4")) (.n (val% «check_opening_terminal_loop0» "xk")) (.n (val% «check_opening_terminal_loop0» "s2#3"))),
+    .callIf (.n (val% «check_opening_terminal_loop0» "s2#2")) fn_idx% «check_opening_terminal_loop0» [.n (val% «check_opening_terminal_loop0» "s2#4"), .n (val% «check_opening_terminal_loop0» "bound"), .n (val% «check_opening_terminal_loop0» "pi_chain"), .n (val% «check_opening_terminal_loop0» "point1")]]
 
-theorem find_loop15 : coreProgram.find? name% «check_opening_terminal_loop0» = some
+theorem find_loop15 : coreProgram.find? fn_idx% «check_opening_terminal_loop0» = some
     fn% «check_opening_terminal_loop0» :=
   coreProgram_find?_at (j := idx% «check_opening_terminal_loop0») rfl
 
-theorem l15_body : Fn.body fn% «check_opening_terminal_loop0» = l15Pre ++ [.ret []] := by
+theorem l15_body : Fn.body fn% «check_opening_terminal_loop0» = l15Pre ⧺ [.ret []] := by
   obtain ⟨fn, hf, -, hb⟩ := loop15Found
   rw [find_loop15, Option.some.injEq] at hf
   subst hf
@@ -53,11 +56,11 @@ theorem l15_body : Fn.body fn% «check_opening_terminal_loop0» = l15Pre ++ [.re
 
 theorem l15_straight : l15Pre.all Main.Stmt.straight = true := by decide +kernel
 
-theorem l15_loads : l15Pre.filterMap Stmt.loadS = [(.n 4, 0), (.n 6, 0), (.n 9, 1)] := by
+theorem l15_loads : l15Pre.filterMap Stmt.loadS = [(.n (val% «check_opening_terminal_loop0» "s0#0"), 0), (.n (val% «check_opening_terminal_loop0» "s0#2"), 0), (.n (val% «check_opening_terminal_loop0» "s0#5"), 1)] := by
   decide +kernel
 
 theorem l15_callS : l15Pre.filterMap Main.Stmt.callS =
-    [(some (.n 12), name% «check_opening_terminal_loop0», [.n 14, .n 1, .n 2, .n 3],
+    [(some (.n (val% «check_opening_terminal_loop0» "s2#2")), fn_idx% «check_opening_terminal_loop0», [.n (val% «check_opening_terminal_loop0» "s2#4"), .n (val% «check_opening_terminal_loop0» "bound"), .n (val% «check_opening_terminal_loop0» "pi_chain"), .n (val% «check_opening_terminal_loop0» "point1")],
         [])] := by decide +kernel
 
 /-- `check_opening_terminal_loop0`'s evident valuation at `x`, the chain's word `a` and the point's
@@ -79,9 +82,9 @@ theorem l15_iter {rd : Reader} {bc bp m : ℕ} {cs ps : List E} (hcl : cs.length
     (hstep : ∀ k, 1 ≤ k → k < m → cs.getD (k + 1) 0 = cs.getD k 0 * ps.getD k 0) {R : ℕ → Prop}
     (hR : ∀ i, (bc ≤ i ∧ i ≤ bc + m) ∨ (bp ≤ i ∧ i < bp + m) → R i) {k : ℕ} (hk1 : 1 ≤ k)
     (hkm : k < m)
-    (hnext : k + 1 < m → coreProgram.RelIn rd R name% «check_opening_terminal_loop0»
+    (hnext : k + 1 < m → coreProgram.RelIn rd R fn_idx% «check_opening_terminal_loop0»
       [gen ^ (k + 1), gen ^ m, ofK (addressOfIndex bc), ofK (addressOfIndex bp)] []) :
-    coreProgram.RelIn rd R name% «check_opening_terminal_loop0» [gen ^ k, gen ^ m,
+    coreProgram.RelIn rd R fn_idx% «check_opening_terminal_loop0» [gen ^ k, gen ^ m,
         ofK (addressOfIndex bc), ofK
         (addressOfIndex bp)] [] := by
   set σ := l15σ (gen ^ k) (gen ^ m) (ofK (addressOfIndex bc)) (ofK (addressOfIndex bp)) (cs.getD k
@@ -144,7 +147,7 @@ theorem l15_iter {rd : Reader} {bc bp m : ℕ} {cs ps : List E} (hcl : cs.length
       apply htaken
       show gen ^ k * word 2 0 + gen ^ (k + 1) = 0
       rw [hw2, gen_pow_mul_gen]; exact e_add_self _
-    show coreProgram.RelIn rd R name% «check_opening_terminal_loop0»
+    show coreProgram.RelIn rd R fn_idx% «check_opening_terminal_loop0»
       [gen ^ k * word 2 0, gen ^ m, ofK (addressOfIndex bc), ofK (addressOfIndex bp)] []
     rw [hw2, gen_pow_mul_gen]
     exact hnext hk'
@@ -157,7 +160,7 @@ theorem l15_relIn {rd : Reader} {bc bp m : ℕ} {cs ps : List E} (hcl : cs.lengt
     (hstep : ∀ k, 1 ≤ k → k < m → cs.getD (k + 1) 0 = cs.getD k 0 * ps.getD k 0) {R : ℕ → Prop}
     (hR : ∀ i, (bc ≤ i ∧ i ≤ bc + m) ∨ (bp ≤ i ∧ i < bp + m) → R i) :
     ∀ t k, k + 1 + t = m → 1 ≤ k →
-      coreProgram.RelIn rd R name% «check_opening_terminal_loop0» [gen ^ k, gen ^ m,
+      coreProgram.RelIn rd R fn_idx% «check_opening_terminal_loop0» [gen ^ k, gen ^ m,
           ofK (addressOfIndex bc), ofK
           (addressOfIndex bp)] [] := by
   intro t

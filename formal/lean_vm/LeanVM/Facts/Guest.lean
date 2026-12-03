@@ -11,6 +11,7 @@ module
 
 public import Statement.LeanVmGuest
 public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Guest.Coverage
 
 namespace LeanVM.Guest
 
@@ -21,8 +22,8 @@ open LeanVM.Protocol.Verifier LeanVM.Node
 
 /-- **A child's announced stack log and rate** (`readAnnouncedSizes`,
 `Verifier.announcedLayoutAndRate`): the opening arm its `verify_sub` dispatches to;
-`(0, 0)` if its stream announces none, which no child of a node within `Limits`, its caps agreeing
-and no zero challenge, does (`B1.Main.childShape_bounds`). -/
+`(0, 0)` if its stream announces none, which no child of a node within `Limits`, its caps agreeing,
+does (`B1.Main.childShape_bounds`). -/
 def childShape (bytecode : List K) (c : Child) : ℕ × ℕ :=
   match announcedLayoutAndRate bytecode c.proof.stream with
   | some (layout, r) => (layout.stackLog, r)
@@ -36,7 +37,7 @@ noncomputable abbrev bytecode : List K := bytecodeWords guestProgram
 
 /-- The public input a digest is: its four words, the digest's halves in memory words `0` and `1`
 (`PublicInput.ofDigest`). -/
-abbrev publicInputOf (d : Digest) : PublicInput := PublicInput.ofDigest d
+abbrev publicInputOf (d : Digest256) : PublicInput := PublicInput.ofDigest d
 
 /-- **A node's work**: what the size of its run grows with. -/
 structure Work where
@@ -52,7 +53,7 @@ structure Work where
   rawDa : ℕ
   /-- Their rows: the blobs held directly. -/
   rawDaRows : ℕ
-  /-- Their padded heights (`LeanDa.nPad` of their rows). -/
+  /-- Their padded height (`LeanDa.maxRows`). -/
   rawDaPad : ℕ
   /-- The children. -/
   children : ℕ

@@ -7,12 +7,14 @@
 
 module
 
-public import LeanVM.Guest.Data.Source
+public import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.B1.Whir.MatPlan
 public import LeanVM.Guest.GuestConst
+public import LeanVM.Guest.B1.Common.Spec
+public import LeanVM.Guest.Compiled
 
 /-!
-# The `LIG_*` tables and a size's configuration (TRIAGE G #42)
+# The `LIG_*` tables and a size's configuration
 
 `open_stacked(m_idx, rate_sel, …)` (`lean_ethereum.py`, `open_stacked`) is specialized on the
 committed log-size alone, `m_idx = μ - 20`, and reads the rate `g^rate_sel` at runtime. At compile
@@ -20,8 +22,9 @@ time it reads the row `m_idx` of the per-size tables (`LIG_N_LEVELS`, `LIG_YR_LE
 `ml = m_idx · LIG_MAX_LEVELS + lvl` of the per-level ones that no rate changes (`LIG_FOLDS`,
 `LIG_LOG_MSG_COLS`, …), and, through a `match` on the rate, the rows
 `(r · LIG_N_LOG_SIZES + m_idx) · LIG_MAX_LEVELS + lvl` of those a rate changes (`LIG_QUERIES`,
-`LIG_TREE_DEPTH`, `LIG_CAP_DEPTH`, `LIG_SQUEEZES`). The tables are the deployed placeholders, as
-the source data holds them (`Data.arr_LIG_*`, `Guest/Data/Source.lean`); nothing here is trusted:
+`LIG_TREE_DEPTH`, `LIG_CAP_DEPTH`, `LIG_SQUEEZES`, `LIG_POS_OFF`), and the rows `m_idx + r · LIG_N_LOG_SIZES`
+of `LIG_POS_TOTAL`. The tables are the deployed placeholders, as
+the source data holds them (`Data.arr_LIG_*`, `Guest/Data/Consts.lean`); nothing here is trusted:
 the template of the body built from them (`Whir/Template.lean`) is checked equal to the core IR,
 and their facts against the Spec are decided (`Whir/Facts.lean`).
 
@@ -36,8 +39,11 @@ namespace LeanVM.Guest.B1.Whir
 
 @[expose] public section
 
-/-- Entry `i` of a constant array, its low limb. -/
-def lig (a : List (Nat × Nat)) (i : Nat) : Nat := (a.getD i (0, 0)).1
+/-- Entry `i` of a constant array, its low limb, read by the recursors (`lig_eq`). -/
+def lig (a : List (Nat × Nat)) (i : Nat) : Nat := (elemR a i (0, 0)).1
+
+theorem lig_eq (a : List (Nat × Nat)) (i : Nat) : lig a i = (a.getD i (0, 0)).1 := by
+  rw [lig, elemR_getD]
 
 /-- `LIG_MAX_LEVELS`: the rows of a size in the per-level tables. -/
 abbrev ligMaxLevels : Nat := guest_const% LIG_MAX_LEVELS
@@ -47,9 +53,6 @@ abbrev ligNSizes : Nat := guest_const% LIG_N_LOG_SIZES
 
 /-- `LIG_N_RATES`. -/
 abbrev ligNRates : Nat := guest_const% LIG_N_RATES
-
-/-- `LIG_LEVEL_POSITIONS_CAP`: a level's slots in `query_positions` and `query_win_ptrs`. -/
-abbrev ligPosCap : Nat := guest_const% LIG_LEVEL_POSITIONS_CAP
 
 /-- `LIG_LOG_MSG_COLS_CAP`: the stride of a sample's row in `ood_z` and of a level's in
 `basis_d`. -/
@@ -73,7 +76,7 @@ structure OsLv where
   depth : Nat
   /-- `LIG_LEAF_CELLS`: the cells a leaf hashes. -/
   leafCells : Nat
-  /-- The level's first slot in `query_positions`, `lvl · LIG_LEVEL_POSITIONS_CAP`. -/
+  /-- `LIG_POS_OFF`, at the rate: the level's first slot in `query_positions`. -/
   posOff : Nat
   /-- `LIG_CAP_DEPTH`, at the rate. -/
   capDepth : Nat
@@ -101,7 +104,7 @@ def osLvR (m r lvl : Nat) : OsLv :=
   let cols := lig Data.arr_LIG_LOG_MSG_COLS i
   { folds := lig Data.arr_LIG_FOLDS i, foldsOff := lig Data.arr_LIG_FOLDS_OFF i,
     queries := lig Data.arr_LIG_QUERIES j, depth := lig Data.arr_LIG_TREE_DEPTH j,
-    leafCells := lig Data.arr_LIG_LEAF_CELLS i, posOff := lvl * ligPosCap,
+    leafCells := lig Data.arr_LIG_LEAF_CELLS i, posOff := lig Data.arr_LIG_POS_OFF j,
     capDepth := lig Data.arr_LIG_CAP_DEPTH j, squeezes := lig Data.arr_LIG_SQUEEZES j,
     logCols := cols, highBits := lig Data.arr_LIG_HIGH_BITS i,
     prefixLen := lig Data.arr_LIG_RESIDUAL_PREFIX_LEN i,
@@ -126,6 +129,8 @@ structure OsCfg where
   yrLen : Nat
   /-- `LIG_TOTAL_FOLDS`. -/
   nFolds : Nat
+  /-- `LIG_POS_TOTAL`, by rate: every level's query positions. -/
+  posTotal : List Nat
   /-- The compiler's choices of a shifted pointer's source (`osMatPlan`). -/
   plan : List (Nat × Nat × Nat)
   deriving Repr, Inhabited
@@ -141,6 +146,7 @@ def osCfg (m : Nat) : OsCfg :=
   { m, levels := osLevelsR m 0, levelsAt := (List.range ligNRates).map (osLevelsR m),
     yrLevel := lig Data.arr_LIG_YR_LEVEL m, yrLog := lig Data.arr_LIG_YR_LOG_LEN m,
     yrLen := lig Data.arr_LIG_YR_LEN m, nFolds := lig Data.arr_LIG_TOTAL_FOLDS m,
+    posTotal := (List.range ligNRates).map fun r ↦ lig Data.arr_LIG_POS_TOTAL (m + r * ligNSizes),
     plan := osMatPlan m }
 
 /-- The configuration with the levels `L`. -/
@@ -158,26 +164,6 @@ def vanishVal (i : Nat) : Nat := lig Data.arr_VANISH_BY_COLS i
 
 /-- The vanishing inverse `VANISH_INVS_BY_COLS[i]`. -/
 def vanishInv (i : Nat) : Nat := lig Data.arr_VANISH_INVS_BY_COLS i
-
-/-! ## Names -/
-
-/-- A decimal digit's character. -/
-def digitLit : Nat → Char
-  | 0 => '0' | 1 => '1' | 2 => '2' | 3 => '3' | 4 => '4' | 5 => '5' | 6 => '6' | 7 => '7'
-  | 8 => '8' | _ => '9'
-
-/-- The decimal digits of `n`, at most `fuel` of them. -/
-def natStrAux : Nat → Nat → String
-  | 0, _ => ""
-  | f + 1, n => if n < 10 then String.singleton (digitLit n)
-      else natStrAux f (n / 10) ++ String.singleton (digitLit (n % 10))
-
-/-- `toString n`, by a definition the kernel evaluates (`toString` on `Nat` is not exposed to
-importing modules); `natStr_eq` proves them equal. -/
-def natStr (n : Nat) : String := natStrAux (n + 1) n
-
-/-- The name of the loop helper `__loop{n}`. -/
-def loopName (n : Nat) : String := "__loop" ++ natStr n
 
 end
 end LeanVM.Guest.B1.Whir

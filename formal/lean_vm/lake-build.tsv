@@ -1,92 +1,21 @@
-# module	wall s	cpu s	peak rss MB	peak anon MB
-LeanVM.Guest.B1.Da.PureAt	30.0	30.0	5700	4200
-LeanVM.Guest.B1.KeccakGkr.VkCB	20.0	20.0	5100	3700
-LeanVM.Guest.B1.KeccakGkr.VkCDK	60.0	60.0	4900	3400
-LeanVM.Guest.B1.Main.MainLocChk	70.0	60.0	7600	6200
-LeanVM.Guest.B1.Place.LqBound	20.0	20.0	5800	4300
-LeanVM.Guest.B1.Sig.SpWotsData0	70.0	50.0	2900	1700
-LeanVM.Guest.B1.Sig.SpWotsData1	70.0	50.0	3000	1700
-LeanVM.Guest.B1.Tables.Vt.FormsPad	70.0	60.0	3900	2200
-LeanVM.Guest.B1.Tables.VtC.Kids	20.0	20.0	4400	3000
-LeanVM.Guest.B1.VerifySub.C.Body	50.0	40.0	8200	6700
-LeanVM.Guest.B2C.ArmBound	60.0	50.0	6400	4900
-LeanVM.Guest.B2C.Chained	90.0	90.0	12400	11300
-LeanVM.Guest.B2C.Chained.K37_2	40.0	40.0	4300	3100
-LeanVM.Guest.B2C.Chained.K37_3	40.0	40.0	4300	3100
-LeanVM.Guest.B2C.Chained.K37_6	40.0	30.0	4300	3100
-LeanVM.Guest.B2C.Cplw.C1_0_0	90.0	80.0	2400	1200
-LeanVM.Guest.B2C.Cplw.C20_18_0	110.0	100.0	2500	1200
-LeanVM.Guest.B2C.Cplw.D37_17_0	90.0	90.0	3000	1400
-LeanVM.Guest.B2C.Cplw.D37_19_0	90.0	90.0	3100	1500
-LeanVM.Guest.B2C.Cplw.D37_37_0	90.0	90.0	3200	1600
-LeanVM.Guest.B2C.Shared.H37_10_0	60.0	60.0	2300	800
-LeanVM.Guest.B2C.Shared.H37_11_0	60.0	60.0	2300	800
-LeanVM.Guest.B2C.Shared.H37_12_0	60.0	60.0	2300	800
-LeanVM.Guest.B2C.Shared.H37_13_0	60.0	60.0	2300	800
-LeanVM.Guest.B2C.Shared.H37_14_0	60.0	60.0	2300	800
-LeanVM.Guest.B2C.Shared.H37_17_0	70.0	70.0	3000	1500
-LeanVM.Guest.B2C.Shared.H37_19_0	70.0	70.0	3000	1600
-LeanVM.Guest.B2C.Shared.H37_1_0	70.0	60.0	2200	700
-LeanVM.Guest.B2C.Shared.H37_21_0	70.0	60.0	2400	900
-LeanVM.Guest.B2C.Shared.H37_22_0	60.0	60.0	2300	900
-LeanVM.Guest.B2C.Shared.H37_23_0	60.0	60.0	2400	900
-LeanVM.Guest.B2C.Shared.H37_24_0	60.0	60.0	2400	900
-LeanVM.Guest.B2C.Shared.H37_26_0	60.0	60.0	2400	900
-LeanVM.Guest.B2C.Shared.H37_27_0	60.0	60.0	2400	900
-LeanVM.Guest.B2C.Shared.H37_28_0	60.0	60.0	2400	900
-LeanVM.Guest.B2C.Shared.H37_29_0	60.0	60.0	2400	900
-LeanVM.Guest.B2C.Shared.H37_2_0	60.0	60.0	2200	700
-LeanVM.Guest.B2C.Shared.H37_30_0	60.0	60.0	2400	900
-LeanVM.Guest.B2C.Shared.H37_31_0	60.0	60.0	2400	900
-LeanVM.Guest.B2C.Shared.H37_32_0	60.0	60.0	2400	1000
-LeanVM.Guest.B2C.Shared.H37_33_0	60.0	60.0	2400	1000
-LeanVM.Guest.B2C.Shared.H37_34_0	60.0	60.0	2400	1000
-LeanVM.Guest.B2C.Shared.H37_37_0	70.0	70.0	3200	1800
-LeanVM.Guest.B2C.Shared.H37_4_0	60.0	60.0	2200	800
-LeanVM.Guest.B2C.Shared.H37_5_0	60.0	60.0	2200	800
-LeanVM.Guest.B2C.Shared.H37_6_0	60.0	60.0	2200	800
-LeanVM.Guest.B2C.Shared.H37_7_0	60.0	60.0	2200	800
-LeanVM.Guest.B2C.Shared.H37_8_0	60.0	60.0	2200	800
-LeanVM.Guest.B2C.Shared.H37_9_0	60.0	60.0	2200	800
-LeanVM.Guest.Checked.F12_4	60.0	60.0	3400	2200
-LeanVM.Guest.Checked.G37_17_0	80.0	70.0	2100	1500
-LeanVM.Guest.Checked.G37_19_0	80.0	70.0	2000	1500
-LeanVM.Guest.Checked.G37_37_0	80.0	70.0	2000	1500
-LeanVM.Guest.Checked.X37_1	70.0	70.0	5700	4300
-LeanVM.Guest.Checked.X37_10	70.0	70.0	5600	4300
-LeanVM.Guest.Checked.X37_11	80.0	70.0	5400	4300
-LeanVM.Guest.Checked.X37_12	70.0	70.0	5600	4300
-LeanVM.Guest.Checked.X37_13	70.0	70.0	5500	4300
-LeanVM.Guest.Checked.X37_14	80.0	70.0	5300	4300
-LeanVM.Guest.Checked.X37_2	70.0	70.0	5700	4300
-LeanVM.Guest.Checked.X37_21	80.0	70.0	5200	4400
-LeanVM.Guest.Checked.X37_22	80.0	70.0	5200	4400
-LeanVM.Guest.Checked.X37_23	70.0	60.0	5800	4400
-LeanVM.Guest.Checked.X37_24	80.0	70.0	5100	4400
-LeanVM.Guest.Checked.X37_25	80.0	80.0	5200	4400
-LeanVM.Guest.Checked.X37_26	80.0	70.0	5000	4400
-LeanVM.Guest.Checked.X37_27	80.0	70.0	5000	4400
-LeanVM.Guest.Checked.X37_28	80.0	70.0	5000	4400
-LeanVM.Guest.Checked.X37_29	80.0	70.0	5100	4400
-LeanVM.Guest.Checked.X37_3	70.0	70.0	5600	4300
-LeanVM.Guest.Checked.X37_30	80.0	70.0	5000	4400
-LeanVM.Guest.Checked.X37_31	80.0	70.0	5000	4400
-LeanVM.Guest.Checked.X37_32	80.0	70.0	5000	4300
-LeanVM.Guest.Checked.X37_33	80.0	70.0	4900	4400
-LeanVM.Guest.Checked.X37_34	80.0	70.0	4900	4400
-LeanVM.Guest.Checked.X37_4	70.0	70.0	5700	4300
-LeanVM.Guest.Checked.X37_5	70.0	70.0	5700	4300
-LeanVM.Guest.Checked.X37_6	70.0	70.0	5700	4300
-LeanVM.Guest.Checked.X37_7	70.0	70.0	5600	4300
-LeanVM.Guest.Checked.X37_8	80.0	70.0	5300	4300
-LeanVM.Guest.Checked.X37_9	80.0	70.0	5400	4300
-LeanVM.Guest.Count.VsBound	20.0	20.0	5200	3700
-LeanVM.Guest.FunctionTable	30.0	20.0	4700	3700
-LeanVM.Guest.JumpTable.Code	20.0	20.0	4400	3200
-LeanVM.Guest.Lift.XmssLeaf	30.0	30.0	6900	5500
-LeanVM.Guest.SoundFacts	60.0	60.0	17000	15400
-LeanVM.Protocol.EndToEnd.Complete.Flushes	70.0	50.0	4100	2700
-LeanVM.Protocol.Keccak.Rmfe	40.0	40.0	6800	5600
-LeanVM.Protocol.LeanIsa.Sound	70.0	80.0	2700	1200
-LeanVMTests.Arithmetization.Statement	110.0	100.0	7500	4600
-LeanVMTests.Arithmetization.StatementRejections	130.0	120.0	7400	4600
+# module	wall s	cpu s	peak rss MB	peak anon MB	instructions G
+LeanVM.Guest.B1.Sig.XmssSegData	40.0	40.0	6700	5600	260.0
+LeanVM.Guest.CoreMode.CertAssemble	10.0	10.0	5300	3000	80.0
+LeanVM.Guest.CoreMode.GenOk.G0	40.0	40.0	4300	3000	260.0
+LeanVM.Guest.CoreMode.GenPair.G0	80.0	80.0	2900	1500	540.0
+LeanVM.Guest.CoreMode.GenPair.G1	90.0	90.0	2900	1500	610.0
+LeanVM.Guest.ExecDecodable	30.0	30.0	4700	3100	160.0
+LeanVM.Guest.FunctionTable	20.0	20.0	4300	3000	80.0
+LeanVM.Guest.Lift.XmssLeaf	20.0	10.0	4600	3400	90.0
+LeanVM.Guest.Pack.P24.Emit0	40.0	40.0	6100	4600	220.0
+LeanVM.Guest.Pack.P43.EmitW0	190.0	180.0	30000	28500	890.0
+LeanVM.Guest.Pack.P43.EmitW1	40.0	30.0	7300	5900	170.0
+LeanVM.Guest.Pack.P43.EmitW2	40.0	30.0	7500	6000	170.0
+LeanVM.Guest.Pack.P43.EmitW3	190.0	180.0	37800	36300	910.0
+LeanVM.Guest.Pack.P43.EmitW4	40.0	30.0	8600	7100	170.0
+LeanVM.Guest.Pack.P43.EmitW5	20.0	20.0	6400	5000	120.0
+LeanVM.Guest.Pack.P43.EmitWin	50.0	50.0	6400	5000	340.0
+LeanVM.Guest.Pack.open_stacked__L10.Emit0	20.0	20.0	4600	3100	100.0
+LeanVM.Guest.Pack.open_stacked__L9.Emit0	20.0	20.0	4500	3000	100.0
+LeanVM.Guest.Pack.opening_queries__L1_L6_L32_L18_L0_L0_L0_L0_L0_loop0.Emit0	20.0	20.0	5000	3500	120.0
+LeanVM.Guest.Pack.opening_queries__L1_L6_L32_L24_L0_L0_L0_L0_L0_loop0.Emit0	30.0	30.0	6100	4600	150.0

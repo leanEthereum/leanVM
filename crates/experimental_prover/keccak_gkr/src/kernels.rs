@@ -1,13 +1,16 @@
 //! The bit-level kernels of the layer prover, over one block position at a time: the 32 packs of
 //! one bit position of one block.
 //!
-//! Each has a portable form, an AVX-512 one (AVX-512BW, VPCLMULQDQ, GFNI), an AVX2 one
-//! (PCLMULQDQ, and VPCLMULQDQ where it is) and a NEON one (PMULL), which agree bit for bit. The
-//! vector forms are compiled only where their features are.
+//! Each has a portable form and, where it pays, an AVX-512 one (AVX-512BW, VPCLMULQDQ, GFNI), an
+//! AVX2 one (PCLMULQDQ, and VPCLMULQDQ where it is) and a NEON one (PMULL), which agree bit for bit.
+//! The vector forms are compiled only where their features are. With AVX2 and GFNI a block's
+//! [`skip_row`]s are summed on residues instead (`skip_gfni`), and with AVX2 and PCLMULQDQ but no GFNI on a
+//! row's shared cofactors (`skip_clmul`). On x86 with AVX2 the table rows come from byte maps
+//! (`table_maps`), so [`fold_groups`] keeps only its portable and NEON forms.
 
 use primitives::field::gf2_64::mul_wide;
-use primitives::hash::positions::row_positions;
 
+use crate::basis::carry;
 use crate::rmfe::RMFE;
 use crate::witness::BLOCK_WORDS;
 
@@ -78,10 +81,11 @@ impl SkipAcc {
         self.0 = [[Lanes([0; 4]); SLOTS / 4]; 2];
     }
 
-    /// The two partial products of slot `i`.
-    pub fn get(&self, i: usize) -> [u128; 2] {
+    /// The sum at slot `i`, of its two partial products.
+    pub fn get(&self, i: usize) -> [u64; 3] {
         let (v, l) = lane(i);
-        std::array::from_fn(|k| self.0[k][v].0[l])
+        let partial: [u128; 2] = std::array::from_fn(|k| self.0[k][v].0[l]);
+        carry(&partial)
     }
 }
 
@@ -232,15 +236,15 @@ pub static NIBBLES: [[u8; 16]; 12] = {
     tables
 };
 
-/// [`skip_row`] over every row and slice of a block, the position weights as elements: per
-/// [`slot`], the two partial products.
+/// [`skip_row`] over every row and slice of a block, the position weights as polynomials: per
+/// [`slot`], the sum.
 #[cfg(test)]
-fn skip_block_portable(block: &[u64], weights: &[[u64; 2]]) -> Vec<[u128; 2]> {
+fn skip_block_portable(block: &[u64], weights: &[[u64; 2]]) -> Vec<[u64; 3]> {
     let mut acc = SkipAcc::new();
     let mut extended = [[0u32; SLOTS]; 5];
     for r in 0..5 {
         for z in 0..64 {
-            let js = row_positions(r, z);
+            let js = primitives::hash::positions::row_positions(r, z);
             for x in 0..5 {
                 extend(&embed_portable(crate::witness::words(block, js[x])), &mut extended[x]);
             }
@@ -251,46 +255,46 @@ fn skip_block_portable(block: &[u64], weights: &[[u64; 2]]) -> Vec<[u128; 2]> {
 }
 
 cfg_select! {
-    all(
-        target_arch = "x86_64",
-        target_feature = "avx512f",
-        target_feature = "avx512bw",
-        target_feature = "vpclmulqdq",
-        target_feature = "gfni"
-    ) => {
-        pub(crate) use x86::SkipBlock;
+    all(target_arch = "x86_64", target_feature = "avx2", target_feature = "gfni") => {
+        pub(crate) use crate::skip_gfni::SkipBlock;
+    }
+    all(target_arch = "x86_64", target_feature = "avx2", target_feature = "pclmulqdq") => {
+        pub(crate) use crate::skip_clmul::SkipBlock;
     }
     _ => {
         /// [`skip_row`] over every row and slice of a block, a position at a time.
-        pub(crate) struct SkipBlock {
+        pub(crate) struct SkipBlock<'a> {
             acc: Box<SkipAcc>,
             extended: [[u32; SLOTS]; 5],
+            weights: &'a [[u64; 2]],
         }
 
-        impl SkipBlock {
-            pub fn new() -> Box<Self> {
+        impl<'a> SkipBlock<'a> {
+            /// For blocks summed at the position weights `weights`, as polynomials.
+            pub fn new(weights: &'a [[u64; 2]]) -> Box<Self> {
                 Box::new(Self {
                     acc: SkipAcc::new(),
                     extended: [[0; SLOTS]; 5],
+                    weights,
                 })
             }
 
-            /// Sum a block, the position weights as elements.
-            pub fn run(&mut self, block: &[u64], weights: &[[u64; 2]]) {
+            /// Sum a block.
+            pub fn run(&mut self, block: &[u64]) {
                 self.acc.clear();
                 for r in 0..5 {
                     for z in 0..64 {
-                        let js = row_positions(r, z);
+                        let js = primitives::hash::positions::row_positions(r, z);
                         for x in 0..5 {
                             embed_extend(crate::witness::words(block, js[x]), &mut self.extended[x]);
                         }
-                        skip_row(&mut self.acc, &self.extended, std::array::from_fn(|x| &weights[js[x]]));
+                        skip_row(&mut self.acc, &self.extended, std::array::from_fn(|x| &self.weights[js[x]]));
                     }
                 }
             }
 
-            /// The two partial products of slot `i`.
-            pub fn get(&self, i: usize) -> [u128; 2] {
+            /// The sum at slot `i`.
+            pub fn get(&self, i: usize) -> [u64; 3] {
                 self.acc.get(i)
             }
         }
@@ -334,8 +338,10 @@ mod x86 {
     use core::arch::x86_64::*;
 
     use super::*;
-    pub use super::{embed_extend_portable as embed_extend, products_clmul as products, skip_row_portable as skip_row};
-    use verifier::keccak::BITS;
+    pub use super::{
+        embed_extend_portable as embed_extend, fold_groups_portable as fold_groups, products_clmul as products,
+        skip_row_portable as skip_row,
+    };
 
     /// The matrices sending a pack's low and high byte to each byte of its embedding. An affine
     /// byte map reads output bit `t` off matrix byte `7 - t`.
@@ -398,12 +404,6 @@ mod x86 {
         }
     }
 
-    /// Eight packs, a word each.
-    #[inline(always)]
-    unsafe fn load(p: *const u32) -> __m512i {
-        unsafe { _mm512_cvtepu32_epi64(_mm256_loadu_si256(p.cast())) }
-    }
-
     /// Byte `k` of the embedding of each pack of `v`, in the low byte of the pack's 16 bits.
     #[inline(always)]
     unsafe fn embedding_byte(v: __m512i, k: usize) -> __m512i {
@@ -414,198 +414,6 @@ mod x86 {
                 _mm512_xor_si512(lo, _mm512_srli_epi16(hi, 8)),
                 _mm512_set1_epi16(0x00ff),
             )
-        }
-    }
-
-    /// The packs of eight consecutive positions, embedded: `out[q]` holds pack `q` of position
-    /// `i` in word `i`. The positions' words are transposed first, so a register holds one word
-    /// of each, and a pack is then a field of every word alike.
-    #[inline(always)]
-    unsafe fn embed8(positions: *const u64, out: &mut [__m512i; PACKS]) {
-        unsafe {
-            let a: [__m512i; 8] = std::array::from_fn(|i| _mm512_loadu_si512(positions.add(BLOCK_WORDS * i).cast()));
-            let b: [__m512i; 8] = std::array::from_fn(|i| {
-                if i % 2 == 0 {
-                    _mm512_unpacklo_epi64(a[i], a[i + 1])
-                } else {
-                    _mm512_unpackhi_epi64(a[i - 1], a[i])
-                }
-            });
-            let (low, high) = (
-                |x, y| _mm512_shuffle_i64x2::<0b10_00_10_00>(x, y),
-                |x, y| _mm512_shuffle_i64x2::<0b11_01_11_01>(x, y),
-            );
-            // Words `t` and `t + 4` of positions `4m ..`, pairs of positions to a lane.
-            let c: [__m512i; 8] = std::array::from_fn(|i| {
-                let (m, t) = (i / 4, i % 4);
-                let (x, y) = (b[4 * m + t % 2], b[4 * m + 2 + t % 2]);
-                if t < 2 { low(x, y) } else { high(x, y) }
-            });
-            let words = [
-                low(c[0], c[4]),
-                low(c[1], c[5]),
-                low(c[2], c[6]),
-                low(c[3], c[7]),
-                high(c[0], c[4]),
-                high(c[1], c[5]),
-                high(c[2], c[6]),
-                high(c[3], c[7]),
-            ];
-            let zero = _mm512_setzero_si512();
-            for (w, &v) in words.iter().enumerate() {
-                let low = _mm512_or_si512(embedding_byte(v, 0), _mm512_slli_epi16(embedding_byte(v, 1), 8));
-                let high = embedding_byte(v, 2);
-                // Per lane, the four packs of its even word, then of its odd one.
-                let (even, odd) = (_mm512_unpacklo_epi16(low, high), _mm512_unpackhi_epi16(low, high));
-                let (first, second) = (_mm512_unpacklo_epi32(even, odd), _mm512_unpackhi_epi32(even, odd));
-                out[4 * w] = _mm512_unpacklo_epi32(first, zero);
-                out[4 * w + 1] = _mm512_unpackhi_epi32(first, zero);
-                out[4 * w + 2] = _mm512_unpacklo_epi32(second, zero);
-                out[4 * w + 3] = _mm512_unpackhi_epi32(second, zero);
-            }
-        }
-    }
-
-    /// [`extend_group`] on registers, each of eight positions' values.
-    #[inline(always)]
-    unsafe fn extend8(v: &[__m512i], out: &mut [__m512i; MIXED]) {
-        unsafe {
-            let x = |a: [__m512i; 4], b: [__m512i; 4]| -> [__m512i; 4] {
-                std::array::from_fn(|l| _mm512_xor_si512(a[l], b[l]))
-            };
-            let q = |k: usize| -> [__m512i; 4] { std::array::from_fn(|l| v[4 * k + l]) };
-            let (w4, w5) = (x(q(0), q(1)), x(q(2), q(3)));
-            let w = [q(0), q(1), q(2), q(3), w4, w5, x(q(0), q(2)), x(q(1), q(3)), x(w4, w5)];
-            for (k, w) in w[4..].iter().enumerate() {
-                out[4 * k..][..4].copy_from_slice(w);
-            }
-            for (k, w) in w.iter().enumerate() {
-                let low = x([w[0], w[2], w[0], w[1]], [w[1], w[3], w[2], w[3]]);
-                out[20 + 4 * k..][..4].copy_from_slice(&low);
-                out[56 + k] = _mm512_xor_si512(low[0], low[1]);
-            }
-        }
-    }
-
-    /// [`skip_row`] over every row and slice of a block, eight slices at a time: each register
-    /// holds one value of eight positions, so the extension is a sum of registers and each slot's
-    /// products are a register's lanes, weighted by eight positions' weights at once.
-    pub struct SkipBlock {
-        /// Per slot, the even and odd positions' sums of each partial product.
-        acc: Vec<[__m512i; 4]>,
-        packs: [[__m512i; PACKS]; 5],
-        extended: [[__m512i; MIXED]; 5],
-        /// The weights by word: word `k` of position `j` at `k * BITS + j`.
-        weights: Vec<u64>,
-    }
-
-    impl SkipBlock {
-        pub fn new() -> Box<Self> {
-            let zero = unsafe { _mm512_setzero_si512() };
-            Box::new(Self {
-                acc: vec![[zero; 4]; 2 * MIXED],
-                packs: [[zero; PACKS]; 5],
-                extended: [[zero; MIXED]; 5],
-                weights: vec![0; 2 * BITS],
-            })
-        }
-
-        /// Sum a block, the position weights as elements.
-        pub fn run(&mut self, block: &[u64], weights: &[[u64; 2]]) {
-            assert!(block.len() >= BITS * BLOCK_WORDS && weights.len() >= BITS);
-            for (j, w) in weights[..BITS].iter().enumerate() {
-                for (k, &w) in w.iter().enumerate() {
-                    self.weights[k * BITS + j] = w;
-                }
-            }
-            // SAFETY: the features are enabled at compile time, and every position read is in
-            // the block, every weight in the table.
-            unsafe {
-                self.acc.fill([_mm512_setzero_si512(); 4]);
-                for r in 0..5 {
-                    for z in (0..64).step_by(8) {
-                        let js = row_positions(r, z);
-                        for (packs, &j) in self.packs.iter_mut().zip(&js) {
-                            embed8(block.as_ptr().add(BLOCK_WORDS * j), packs);
-                        }
-                        let w: [[__m512i; 2]; 5] = std::array::from_fn(|x| {
-                            std::array::from_fn(|k| {
-                                _mm512_loadu_si512(self.weights.as_ptr().add(k * BITS + js[x]).cast())
-                            })
-                        });
-                        for half in 0..2 {
-                            for (extended, packs) in self.extended.iter_mut().zip(&self.packs) {
-                                extend8(&packs[GROUP * half..][..GROUP], extended);
-                            }
-                            for i in 0..MIXED {
-                                let e: [__m512i; 5] = std::array::from_fn(|x| self.extended[x][i]);
-                                let mut sums = [_mm512_setzero_si512(); 4];
-                                for x in 0..5 {
-                                    let (b, c) = (e[(x + 1) % 5], e[(x + 2) % 5]);
-                                    let even = _mm512_clmulepi64_epi128(b, c, 0x00);
-                                    let odd = _mm512_clmulepi64_epi128(b, c, 0x11);
-                                    for k in 0..2 {
-                                        let (s, w) = (&mut sums[2 * k..], w[x][k]);
-                                        s[0] = _mm512_xor_si512(s[0], _mm512_clmulepi64_epi128(even, w, 0x00));
-                                        s[1] = _mm512_xor_si512(s[1], _mm512_clmulepi64_epi128(odd, w, 0x10));
-                                    }
-                                }
-                                let acc = &mut self.acc[slot(half, i)];
-                                for (acc, sum) in acc.iter_mut().zip(sums) {
-                                    *acc = _mm512_xor_si512(*acc, sum);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        /// The two partial products of slot `i`.
-        pub fn get(&self, i: usize) -> [u128; 2] {
-            std::array::from_fn(|k| {
-                let mut lanes = [[0u128; 4]; 2];
-                for (lanes, &acc) in lanes.iter_mut().zip(&self.acc[i][2 * k..2 * k + 2]) {
-                    // SAFETY: four 128-bit lanes to a register.
-                    unsafe { _mm512_storeu_si512(lanes.as_mut_ptr().cast(), acc) };
-                }
-                lanes.as_flattened().iter().fold(0, |a, &b| a ^ b)
-            })
-        }
-    }
-
-    /// The four sums are summed across their lanes together: two registers' lanes interleave into
-    /// one, which takes two shuffles where each register alone would leave the vector unit.
-    #[inline(always)]
-    pub fn fold_groups(e: &[u32; PACKS], weights: &[[u64; GROUP]; 2]) -> [[u128; 2]; 2] {
-        unsafe {
-            // `acc[2 * half + k]`, four lanes to sum.
-            let mut acc = [_mm512_setzero_si512(); 4];
-            for g in 0..PACKS / 8 {
-                let ze = load(e.as_ptr().add(8 * g));
-                for k in 0..2 {
-                    let zw = _mm512_loadu_si512(weights[k].as_ptr().add(8 * (g % 2)).cast());
-                    let sum = &mut acc[2 * (g / 2) + k];
-                    *sum = _mm512_xor_si512(*sum, _mm512_clmulepi64_epi128(ze, zw, 0x00));
-                    *sum = _mm512_xor_si512(*sum, _mm512_clmulepi64_epi128(ze, zw, 0x11));
-                }
-            }
-            // Lanes `a0 + a2, a1 + a3, b0 + b2, b1 + b3`.
-            let pair = |a: __m512i, b: __m512i| {
-                _mm512_xor_si512(
-                    _mm512_shuffle_i64x2::<0b01_00_01_00>(a, b),
-                    _mm512_shuffle_i64x2::<0b11_10_11_10>(a, b),
-                )
-            };
-            // Of two pairs, the four sums, in the order of `acc`.
-            let (t, u) = (pair(acc[0], acc[1]), pair(acc[2], acc[3]));
-            let four = _mm512_xor_si512(
-                _mm512_shuffle_i64x2::<0b10_00_10_00>(t, u),
-                _mm512_shuffle_i64x2::<0b11_01_11_01>(t, u),
-            );
-            let mut a = [0u128; 4];
-            _mm512_storeu_si512(a.as_mut_ptr().cast(), four);
-            [[a[0], a[1]], [a[2], a[3]]]
         }
     }
 }
@@ -627,9 +435,11 @@ mod x86 {
 mod avx2 {
     use core::arch::x86_64::*;
 
-    pub use super::products_clmul as products;
     use super::*;
-    use crate::clmul::{V, Vector};
+    pub use super::{
+        embed_extend_portable as embed_extend, fold_groups_portable as fold_groups, products_clmul as products,
+        skip_row_portable as skip_row,
+    };
 
     /// The 32 packs of a block position, embedded, four to a register.
     #[inline(always)]
@@ -682,114 +492,6 @@ mod avx2 {
             unsafe { _mm_storeu_si128(out.as_mut_ptr().add(4 * i).cast(), v) };
         }
         out
-    }
-
-    /// NEON's [`extend_group`] on the four vectors of a group: a vector's low mixed points are
-    /// two shuffles, and its lane sum is returned for the last one, which [`embed_extend`] stores
-    /// with the other group's.
-    #[inline(always)]
-    unsafe fn extend_vectors(v: &[__m128i], out: *mut u32) -> __m128i {
-        unsafe {
-            let (w4, w5) = (_mm_xor_si128(v[0], v[1]), _mm_xor_si128(v[2], v[3]));
-            let w = [
-                v[0],
-                v[1],
-                v[2],
-                v[3],
-                w4,
-                w5,
-                _mm_xor_si128(v[0], v[2]),
-                _mm_xor_si128(v[1], v[3]),
-                _mm_xor_si128(w4, w5),
-            ];
-            for (k, &w) in w[4..].iter().enumerate() {
-                _mm_storeu_si128(out.add(4 * k).cast(), w);
-            }
-            // Lanes `0 + 1, 2 + 3, 0 + 2, 1 + 3`.
-            let low: [__m128i; 9] = std::array::from_fn(|k| {
-                _mm_xor_si128(
-                    _mm_shuffle_epi32::<0b01_00_10_00>(w[k]),
-                    _mm_shuffle_epi32::<0b11_10_11_01>(w[k]),
-                )
-            });
-            for (k, &l) in low.iter().enumerate() {
-                _mm_storeu_si128(out.add(20 + 4 * k).cast(), l);
-            }
-            // Lanes 0 and 1 of a vector's low mixed points add to its lane sum: two vectors at a time.
-            let pair = |a: __m128i, b: __m128i| {
-                let z = _mm_unpacklo_epi32(a, b);
-                _mm_xor_si128(z, _mm_unpackhi_epi64(z, z))
-            };
-            for k in (0..8).step_by(4) {
-                let (p, q) = (pair(low[k], low[k + 1]), pair(low[k + 2], low[k + 3]));
-                _mm_storeu_si128(out.add(56 + k).cast(), _mm_unpacklo_epi64(p, q));
-            }
-            low[8]
-        }
-    }
-
-    #[inline(always)]
-    pub fn embed_extend(words: &[u64; BLOCK_WORDS], out: &mut [u32; SLOTS]) {
-        let e = embed_vectors(words);
-        // SAFETY: each group's outputs lie in `out`.
-        unsafe {
-            let last0 = extend_vectors(&e[..4], out.as_mut_ptr());
-            let last1 = extend_vectors(&e[4..], out.as_mut_ptr().add(64));
-            let z = _mm_unpacklo_epi32(last0, last1);
-            _mm_storel_epi64(
-                out.as_mut_ptr().add(128).cast(),
-                _mm_xor_si128(z, _mm_unpackhi_epi64(z, z)),
-            );
-        }
-    }
-
-    /// `2 * N` slots at a time, their sums over the row kept in registers. A slot's product lies
-    /// in the low word of its lane, which multiplies the weights as it is. The padding slots past
-    /// the last whole register are skipped: nothing reads their sums.
-    #[inline(always)]
-    pub fn skip_row(acc: &mut SkipAcc, e: &[[u32; SLOTS]; 5], weights: [&[u64; 2]; 5]) {
-        let w: [[V; 2]; 5] = std::array::from_fn(|x| std::array::from_fn(|k| V::splat(weights[x][k])));
-        for p in (0..2 * MIXED).step_by(2 * V::N) {
-            // SAFETY: `p + 2 * N` is at most `SLOTS`.
-            let z: [V; 5] = std::array::from_fn(|x| unsafe { V::load_packs(e[x].as_ptr().add(p)) });
-            let mut sums = [[V::zero(); 2]; 2];
-            for x in 0..5 {
-                let (zb, zc) = (z[(x + 1) % 5], z[(x + 2) % 5]);
-                let products = [zb.clmul::<0x00>(zc), zb.clmul::<0x11>(zc)];
-                for (k, sums) in sums.iter_mut().enumerate() {
-                    for (sum, product) in sums.iter_mut().zip(products) {
-                        *sum = sum.xor(product.clmul::<0x00>(w[x][k]));
-                    }
-                }
-            }
-            // Slot `p + h + 2 * l` is lane `l` of `sums[.][h]`, and those lanes lie side by side.
-            for (acc, sums) in acc.0.iter_mut().zip(sums) {
-                for (h, sum) in sums.into_iter().enumerate() {
-                    let (v, l) = lane(p + h);
-                    let slot = acc[v].0[l..].as_mut_ptr().cast::<u64>();
-                    // SAFETY: `N` lanes from `l`, a multiple of `N`.
-                    unsafe { V::store(slot, V::load(slot).xor(sum)) };
-                }
-            }
-        }
-    }
-
-    #[inline(always)]
-    pub fn fold_groups(e: &[u32; PACKS], weights: &[[u64; GROUP]; 2]) -> [[u128; 2]; 2] {
-        std::array::from_fn(|half| {
-            let mut acc = [V::zero(); 2];
-            for q in (0..GROUP).step_by(2 * V::N) {
-                // SAFETY: `2 * N` packs and weights at `q`.
-                unsafe {
-                    let ze = V::load_packs(e.as_ptr().add(GROUP * half + q));
-                    for (acc, weights) in acc.iter_mut().zip(weights) {
-                        let zw = V::load(weights.as_ptr().add(q));
-                        *acc = acc.xor(ze.clmul::<0x00>(zw)).xor(ze.clmul::<0x11>(zw));
-                    }
-                }
-            }
-            acc.map(V::sum)
-        })
     }
 }
 
@@ -1049,13 +751,21 @@ mod tests {
             let fold: [[u64; GROUP]; 2] = std::array::from_fn(|_| std::array::from_fn(|_| rng.next_u64()));
             assert_eq!(fold_groups(&e, &fold), fold_groups_portable(&e, &fold));
         }
-        let block: Vec<u64> = (0..crate::witness::BLOCK_LEN).map(|_| rng.next_u64()).collect();
-        let weights: Vec<[u64; 2]> = (0..BITS).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();
-        let mut skip = SkipBlock::new();
-        skip.run(&block, &weights);
-        let expected = skip_block_portable(&block, &weights);
-        for (i, expected) in expected.iter().enumerate() {
-            assert_eq!(&skip.get(i), expected, "slot {i}");
+        // Random weights, then all-ones ones, of full degree, each over random blocks.
+        let blocks: Vec<Vec<u64>> = (0..3)
+            .map(|_| (0..crate::witness::BLOCK_LEN).map(|_| rng.next_u64()).collect())
+            .collect();
+        for dense in [false, true] {
+            let weights: Vec<[u64; 2]> = (0..BITS)
+                .map(|_| std::array::from_fn(|_| if dense { u64::MAX } else { rng.next_u64() }))
+                .collect();
+            let mut skip = SkipBlock::new(&weights);
+            for (b, block) in blocks.iter().enumerate() {
+                skip.run(block);
+                for (i, expected) in skip_block_portable(block, &weights).into_iter().enumerate() {
+                    assert_eq!(skip.get(i), expected, "block {b} slot {i}");
+                }
+            }
         }
     }
 }

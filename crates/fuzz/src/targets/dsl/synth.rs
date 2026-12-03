@@ -999,9 +999,7 @@ impl Gen<'_> {
     /// constant-array element at a compile-time index, and arithmetic of those.
     fn compile_time(&self, e: &Ex) -> bool {
         match e {
-            Ex::Lit(_) | Ex::Zero | Ex::GPow(_) | Ex::ConstInt(_) | Ex::J | Ex::JPow(_) | Ex::KPow(..) => {
-                true
-            }
+            Ex::Lit(_) | Ex::Zero | Ex::GPow(_) | Ex::ConstInt(_) | Ex::J | Ex::JPow(_) | Ex::KPow(..) => true,
             Ex::Arr(..) => true,
             Ex::Var(v) => matches!(self.vars[*v].kind, VK::Const { .. }) || self.vars[*v].folded,
             Ex::Add(x, y) | Ex::Mul(x, y) | Ex::Div(x, y) => self.compile_time(x) && self.compile_time(y),

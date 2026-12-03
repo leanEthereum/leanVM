@@ -8,6 +8,8 @@ module
 
 public import LeanVM.Guest.B2C.Cells
 public import LeanVM.Guest.JumpTable
+public import LeanVM.Guest.Memory.HonestX
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The jump table in `main`'s cells
@@ -16,13 +18,13 @@ An instance of `main` that runs has the jump table among its candidates (`nodeE`
 and every other candidate lies below the table's first slot `Data.mainCells`: its values' certificate cells,
 its fixed cells, call sites and table jumps (`mainSmall`, by the kernel), and no frame run, since
 `main`'s body has no `frameAddr` (`main_noRun`, through `walk_blockAtoms`: a path's atoms are its
-block's). So each slot is the first candidate at its cell (`tableC_node`), and the honest memory
-holds the table (`jumpTables_honestC`). A phantom of `main` does not have it; none is honest.
+block's). So each slot is the first candidate at its cell (`tableC_node`). A phantom of `main` does not have it; none is honest.
 -/
 
 namespace LeanVM.Guest.B2C
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Guest.Check (JTHolds)
 
 @[expose] public section
 
@@ -58,7 +60,7 @@ theorem evs_seq_mem {o k : Out} {e : Ev} (h : e ∈ (o.seq k).evs) : e ∈ o.evs
 theorem evs_pre_mem {o : Out} {es : List Ev} {e : Ev} (h : e ∈ (o.pre es).evs) : e ∈ es ∨ e ∈ o.evs := by
   rcases o with es' | ⟨es', vs⟩ | _ <;> simp_all [Out.pre, Out.evs]
 
-theorem pick_noAtom {x : V} {args rets : List V} : ∀ (gs : List String) (j : ℕ) {a : Atom},
+theorem pick_noAtom {x : V} {args rets : List V} : ∀ (gs : List FnId) (j : ℕ) {a : Atom},
     Ev.atom a ∉ (pick σ x args rets j gs).evs
   | [], _, a => by simp [pick, Out.evs]
   | g :: gs, j, a => by
@@ -123,7 +125,6 @@ def noRun : Atom → Bool
   | .frameAddr _ (_ :: _) => false
   | _ => true
 
-set_option maxRecDepth 100000 in
 theorem main_noRun : (blockAtoms Data.core0.body).all noRun = true := by decide +kernel
 
 /-- `main`'s certificate cells, fixed cells, call sites and table jumps lie below `Data.mainCells`. -/
@@ -132,30 +133,30 @@ noncomputable def mainSmallB : Bool :=
     (plumbOf 1).sites.all (fun s => Nat.blt s.q Data.mainCells && Nat.blt s.tgt Data.mainCells) &&
     (plumbOf 1).arms.all (fun a => Nat.blt a.2.1 Data.mainCells) && (plumbOf 1).chains.isEmpty
 
-set_option maxRecDepth 100000 in
 theorem mainSmall : mainSmallB = true := by decide +kernel
 
-theorem main_idx : idxOf "main" = some 1 := by decide +kernel
+theorem main_idx : idxOf fn_idx% «main» = some 1 := by decide +kernel
 
-theorem fs_main : fs "main" = mainFrame := by decide +kernel
+theorem fs_main : fs fn_idx% «main» = mainFrame := by decide +kernel
 
-theorem find_main : coreProgram.find? "main" = some Data.core0 :=
-  Program.find?_of_indexOf? (j := 0) (by decide +kernel) rfl
+theorem find_main : coreProgram.find? fn_idx% «main» = some Data.core0 := by
+  obtain ⟨hl, he⟩ := List.getElem?_eq_some_iff.mp (rfl : coreProgram[0]? = some Data.core0)
+  exact (coreProgram_find_succ hl).trans (by rw [he])
 
 /-- `main`'s candidates but the jump table. -/
 noncomputable def mainRest (σ : Val) (I : Inst) : List (ℕ × E) :=
-  valE "main" σ (coreProgram.temps "main") ++ runsE "main" σ (I.t.events coreProgram) ++
+  valE fn_idx% «main» σ (coreProgram.temps fn_idx% «main») ++ runsE fn_idx% «main» σ (I.t.events coreProgram) ++
     (plumbOf 1).stat.map (fun q => (q.1, q.2.word I.fp)) ++
-    valE "main" σ (namedOf (coreOf 1).params (I.t.events coreProgram) (pathRets I.t)) ++
+    valE fn_idx% «main» σ (namedOf (coreOf 1).params (I.t.events coreProgram) (pathRets I.t)) ++
     siteE 1 I (I.t.events coreProgram) ++
     (plumbOf 1).arms.map (fun a => (a.2.1, armWord σ a.1 a.2.2)) ++
     (plumbOf 1).chains.flatMap (chainE σ)
 
-theorem nodeE_main (σ : Val) (I : Inst) : nodeE 1 "main" σ I = mainRest σ I ++ tableCells := rfl
+theorem nodeE_main (σ : Val) (I : Inst) : nodeE 1 fn_idx% «main» σ I = mainRest σ I ++ tableCells := rfl
 
 /-- `main`'s paths run no frame runs. -/
 theorem runsE_main {σ : Val} {bufs : List ℕ} {kids : List Memory.Tree} :
-    runsE "main" σ ((Memory.Tree.node "main" σ bufs kids).events coreProgram) = [] := by
+    runsE fn_idx% «main» σ ((Memory.Tree.node fn_idx% «main» σ bufs kids).events coreProgram) = [] := by
   unfold runsE
   rw [List.flatMap_eq_nil_iff]
   intro e he
@@ -189,12 +190,12 @@ private theorem getD_lt {l : List ℕ} (h : l.all (fun c => Nat.blt c Data.mainC
 
 /-- **Every candidate of `main` but the jump table lies below `Data.mainCells`.** -/
 theorem mainRest_lt {σ : Val} {bufs : List ℕ} {kids : List Memory.Tree} {I : Inst}
-    (ht : I.t = .node "main" σ bufs kids) : ∀ x ∈ mainRest σ I, x.1 < Data.mainCells := by
+    (ht : I.t = .node fn_idx% «main» σ bufs kids) : ∀ x ∈ mainRest σ I, x.1 < Data.mainCells := by
   have hs := mainSmall
   simp only [mainSmallB, Bool.and_eq_true] at hs
   obtain ⟨⟨⟨⟨hl, hst⟩, hsi⟩, har⟩, hch⟩ := hs
   obtain ⟨_, -, -, -, -, -, -, hcert, -, -⟩ := fn_of_idx main_idx
-  have hval : ∀ vs : List V, ∀ x ∈ valE "main" σ vs, x.1 < Data.mainCells := by
+  have hval : ∀ vs : List V, ∀ x ∈ valE fn_idx% «main» σ vs, x.1 < Data.mainCells := by
     intro vs x hx
     obtain ⟨v, -, rfl⟩ := List.mem_map.mp hx
     rw [hcert v]
@@ -228,7 +229,7 @@ theorem mainRest_lt {σ : Val} {bufs : List ℕ} {kids : List Memory.Tree} {I : 
 
 /-- **An instance of `main` that runs has the jump table in its cells.** -/
 theorem tableC_node {I : Inst} {σ : Val} {bufs : List ℕ} {kids : List Memory.Tree}
-    (ht : I.t = .node "main" σ bufs kids) : tableCells ⊆ C I := by
+    (ht : I.t = .node fn_idx% «main» σ bufs kids) : tableCells ⊆ C I := by
   intro q hq
   have hlo : Data.mainCells ≤ q.1 := by
     have := tableCells_offsets ▸ List.mem_map_of_mem (f := Prod.fst) hq
@@ -245,13 +246,13 @@ theorem tableC_node {I : Inst} {σ : Val} {bufs : List ℕ} {kids : List Memory.
       omega
     · exact Prod.ext he (tableCells_agree hx hq he)
 
-/-- **The honest memory holds the jump table**, at `B2C.C`. -/
-theorem jumpTables_honestC {hdr : E × E} {T : Memory.Tree} {rd : Reader}
-    (hH : Honest coreProgram fs H C hdr T rd [] []) (hname : T.name = "main") :
-    End.JumpTables (honest coreProgram fs H C hdr T) := by
+/-- **A memory covering the honest writes holds the jump table**, at `B2C.C`. -/
+theorem jumpTables_cover {hdr : E × E} {T : Memory.Tree} {rd : Reader}
+    (hH : Honest coreProgram fs H C hdr T rd [] []) {κ : ℕ} {L : MemoryImage κ}
+    (hL : Covers coreProgram fs H C hdr T L) (hname : T.name = fn_idx% «main») : End.JumpTables L := by
   intro q hq
   obtain ⟨I, hI, hIt, hfp, -⟩ := root_inst (P := coreProgram) (fs := fs) (H := H) (hdr := hdr) (T := T)
-  have hnode : ∃ σ bufs kids, T = .node "main" σ bufs kids := by
+  have hnode : ∃ σ bufs kids, T = .node fn_idx% «main» σ bufs kids := by
     have hv := hH.valid
     cases T with
     | phantom f σ => exact hv.elim
@@ -261,8 +262,58 @@ theorem jumpTables_honestC {hdr : E × E} {T : Memory.Tree} {rd : Reader}
       exact ⟨σ, bufs, kids, rfl⟩
   obtain ⟨σ, bufs, kids, hT⟩ := hnode
   have hC := tableC_node (I := I) (by rw [hIt, hT]) hq
-  have := hH.read_C hI hC
+  have := hL.read_C hH hI hC
   rwa [hfp, addressOfIndex, pow_zero, one_mul] at this
+
+/-! ## The jump table's slots -/
+
+/-- A slot of the jump table is one of `main`'s table cells. -/
+theorem tbl_jt_mem {s t : ℕ} (h : glob.jt.get s = some t) : ∃ w, (s, w) ∈ tableCells := by
+  have he := JumpTable.allEntries_get JumpTable.jtOk (show Data.jtTrie.get s = some t from h)
+  rw [Nat.one_mul, Nat.add_zero] at he
+  unfold JumpTable.entryOk at he
+  rw [Bool.and_eq_true] at he
+  obtain ⟨hlt, he⟩ := he
+  have hlen : s - Data.mainCells < Data.f0.instructionCount := by simpa using hlt
+  obtain ⟨o, k0, k1, hins, hmem⟩ := End.f0_instr hlen
+  rw [hins] at he
+  simp only [Bool.and_eq_true, beq_iff_eq] at he
+  obtain ⟨⟨rfl, -⟩, -⟩ := he
+  exact ⟨_, hmem⟩
+
+/-- **Slot `s` of the jump table**, holding `g^e`: the table cell found there. -/
+theorem tbl_slot {κ : ℕ} {L : MemoryImage κ} (hjt : JTHolds glob L)
+    (htab : ∀ q ∈ tableCells, L.read (addressOfIndex q.1) = some q.2) {s e : ℕ} (h : glob.jt.get s =
+        some e) :
+    (tableCells.find? fun q ↦ q.1 == s) = some (s, ofK (addressOfIndex e)) ∧
+      s < Data.mainCells + Data.jtSlots := by
+  obtain ⟨w, hw⟩ := tbl_jt_mem h
+  have hs := tableCells_off hw
+  obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp
+    ((List.find?_isSome (p := fun q : ℕ × E ↦ q.1 == s)).mpr ⟨_, hw, by simp⟩)
+  have hq1' : (q.1 == s) = true := List.find?_some (p := fun q : ℕ × E ↦ q.1 == s) hq
+  have hq1 : q.1 = s := beq_iff_eq.mp hq1'
+  have hr := htab q (List.mem_of_find?_eq_some hq)
+  rw [hq1, hjt s e h] at hr
+  refine ⟨?_, hs.2⟩
+  rw [hq]
+  exact congrArg some (Prod.ext hq1 (Option.some.inj hr).symm)
+
+/-- The table word `armWord` at the selector `g^k` is slot `base + k`'s. -/
+theorem tbl_armWord {σ : Val} {x base k e : ℕ} (hk : σ (V.n x) = ofK (addressOfIndex k))
+    (hf : (tableCells.find? fun q ↦ q.1 == base + k) = some (base + k, ofK (addressOfIndex e)))
+    (hlt : base + k < Data.mainCells + Data.jtSlots) : armWord σ x base = ofK (addressOfIndex e) := by
+  simp only [Data.mainCells, Data.jtSlots] at hlt
+  unfold armWord
+  split
+  case isFalse hn => exact absurd ⟨k, by omega, hk⟩ hn
+  rename_i h
+  have hle : Nat.find h ≤ k := Nat.find_min' h ⟨by omega, hk⟩
+  have hsp := (Nat.find_spec h).2
+  have he : Nat.find h = k := gpow_injOn (by simp only [Set.mem_Iio]; omega)
+    (by simp only [Set.mem_Iio]; omega) (ofK_injective (hsp.symm.trans hk))
+  rw [he, hf]
+  rfl
 
 end
 end LeanVM.Guest.B2C

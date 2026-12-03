@@ -2,8 +2,7 @@
   LeanVM.Guest.Complete
 
   The completeness of the aggregation guest, stated, and assembled from its pieces: `NodeRelation`
-  within the deployed limits, the caps agreeing, no zero challenge where the guest divides, and
-  the node within a budget give a valid execution of the guest that fits the verifier.
+  within the deployed limits, the caps agreeing, and the node within a budget give a valid execution of the guest that fits the verifier.
 -/
 
 module
@@ -16,18 +15,18 @@ public import LeanVM.Guest.ChildShape
 public import LeanVM.Semantics.KeccakCells
 public import LeanVM.Facts.Verifier
 public import Statement.Fast.Keccak
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
+public import FastFields.QuadExt
+public import FastFields.FieldWords
 public import Statement.LeanVmGuest
 public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # Completeness
 
-**The statement** (`GuestComplete budget`): for every seed, statement `s` and witness `w` with
-`NodeRelation bytecode seed s w`, within the deployed limits (`GuestLimits`), every child one the guest
-accepts (`ChildrenOk`: its openings agreeing in the guest's Merkle caps, no zero challenge where
-the guest divides, ...) and the node within the budget (`budget s w ≤ 2^30`),
+**The statement** (`GuestComplete budget`): for every iv, statement `s` and witness `w` with
+`NodeRelation bytecode iv s w`, within the deployed limits (`GuestLimits`), every child one the guest
+accepts (`ChildrenOk`: its openings agreeing in the guest's Merkle caps, ...) and the node within the budget (`budget s w ≤ 2^30`),
 there is a valid execution of the guest on the statement's digest whose committed size is at most
 `2^30`, the most the verifier admits; the guest has an opening arm for every stack log the
 verifier admits of an execution (`20` to `30`), so no lower bound is needed (the memory is
@@ -50,14 +49,14 @@ placed at the certificates' cells `cert` (`Memory.HonestAt`):
   the discharge of `Honest`);
 * `table`: `main`'s cells hold its jump table (`Memory.tableCells`);
 * `b2`: on the honest memory, `main` runs from its entry at `fp = 1` to the halting registers
-  (the checker's completeness, `exec_complete` and the certificates);
+  (the checker's completeness, `Exec.exec_good` and the certificates);
 * `size`: that run's committed size is at most the tree's cost.
 
 `CompletePiecesWithin` splits the size at a call tree's instruction counts `cnt T op`, and
 `guest_complete_within` gives `GuestCompleteWithin b`. `aggregate_complete_of`
 (`LeanVM/Guest/EndRpm.lean`) composes with the protocol's completeness in the random-permutation
-model: the honest prover's proof of that execution is rejected with probability at most the bound
-of `Completeness`.
+model: the honest prover's proof of that execution is rejected with probability at most
+`completenessError fuel + rpmError (completenessPermCalls fuel)` (`Rpm.completenessRpm`).
 -/
 
 namespace LeanVM.Guest.End
@@ -69,7 +68,7 @@ open scoped ENNReal
 @[expose] public section
 
 /-- `main`'s header: the public input's two words. -/
-abbrev hdrOf (d : Digest) : E × E := ((publicInputOf d).word0, (publicInputOf d).word1)
+abbrev hdrOf (d : Digest256) : E × E := ((publicInputOf d).word0, (publicInputOf d).word1)
 
 /-! ## The budget -/
 
@@ -150,12 +149,11 @@ theorem committedSize_eq_sizeOf {n : ℕ} (L : MemoryImage (Memory.logMem n)) (s
 /-! ## The statement -/
 
 /-- **Completeness**, the statement: a witness of `NodeRelation` within the deployed limits, its
-children's openings agreeing in the caps, no zero challenge where the guest divides, and the node
-within the budget give a valid execution of the guest on the statement's digest within the
+children's openings agreeing in the caps, and the node within the budget give a valid execution of the guest on the statement's digest within the
 verifier's committed size. -/
 def GuestComplete (budget : NodeStatement → NodeWitness → ℕ) : Prop :=
-  ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w → budget s w ≤ 2 ^ 30 →
-    ∃ t : Execution guestProgram, ValidExecution guestProgram (publicInputOf (statementDigest seed s)) t ∧
+  ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w → budget s w ≤ 2 ^ 30 →
+    ∃ t : Execution guestProgram, ValidExecution guestProgram (publicInputOf (statementDigest iv s)) t ∧
       t.committedSize ≤ 2 ^ 30
 
 /-- **Completeness within a linear budget**, the final statement's form. -/
@@ -165,25 +163,25 @@ abbrev GuestCompleteWithin (b : Budget) : Prop := GuestComplete fun s w ↦ b.si
 
 /-- **What completeness rests on**, for the certificates' frame sizes `fs`, headers `H`, cells `C`
 and value cells `cert`, a cost of a call tree and a budget of a node. -/
-structure CompletePieces (fs : String → ℕ) (H : Memory.Inst → ℕ → E × E)
-    (C : Memory.Inst → List (ℕ × E)) (cert : String → V → ℕ) (cost : Memory.Tree → ℕ)
+structure CompletePieces (fs : FnId → ℕ) (H : Memory.Inst → ℕ → E × E)
+    (C : Memory.Inst → List (ℕ × E)) (cert : FnId → V → ℕ) (cost : Memory.Tree → ℕ)
     (budget : NodeStatement → NodeWitness → ℕ) : Prop where
   /-- B1 (`main`'s completeness at the bump allocator's `HeapBuf` pointers), `Program.Rel.tree`
   and the discharge of `Honest`: under the hypotheses, a call tree of `main`, honest with the
   statement's digest as `main`'s header, of cost within the node's budget. -/
-  honest : ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w → budget s w ≤ 2 ^ 30 →
-    ∃ (rd : Reader) (T : Memory.Tree), T.name = "main" ∧
-      Memory.HonestAt coreProgram fs H C (hdrOf (statementDigest seed s)) T cert rd [] [] ∧
+  honest : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w → budget s w ≤ 2 ^ 30 →
+    ∃ (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» ∧
+      Memory.HonestAt coreProgram fs H C (hdrOf (statementDigest iv s)) T cert rd [] [] ∧
       cost T ≤ budget s w
   /-- `main`'s cells hold its jump table. -/
-  table : ∀ (I : Memory.Inst) σ bufs kids, I.t = .node "main" σ bufs kids → Memory.tableCells ⊆ C I
+  table : ∀ (I : Memory.Inst) σ bufs kids, I.t = .node fn_idx% «main» σ bufs kids → Memory.tableCells ⊆ C I
   /-- B2 (the checker's completeness, the certificates): on the honest memory, `main` runs from
   its entry at `fp = 1` to the halting registers. -/
-  b2 : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = "main" →
+  b2 : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     Memory.HonestAt coreProgram fs H C hdr T cert rd [] [] →
       Reach guestProgram (Memory.honest coreProgram fs H C hdr T) ⟨addressOfIndex mainEntry, 1⟩ (Registers.final guestProgram)
   /-- B2 (counting): a halting run on the honest memory commits at most the tree's cost. -/
-  size : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = "main" →
+  size : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     Memory.HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ n,
       run guestProgram (Memory.honest coreProgram fs H C hdr T) n Registers.initial = some (Registers.final guestProgram) →
         (⟨_, Memory.honest coreProgram fs H C hdr T, n⟩ : Execution guestProgram).committedSize ≤
@@ -192,33 +190,33 @@ structure CompletePieces (fs : String → ℕ) (H : Memory.Inst → ℕ → E ×
 /-- **What completeness within the budget `b` rests on**: `CompletePieces` with the size split
 at the instruction counts `cnt T op` of a call tree, the run's against the tree's and the tree's
 against the budget. -/
-structure CompletePiecesWithin (fs : String → ℕ) (H : Memory.Inst → ℕ → E × E)
-    (C : Memory.Inst → List (ℕ × E)) (cert : String → V → ℕ) (cnt : Memory.Tree → Opcode → ℕ)
+structure CompletePiecesWithin (fs : FnId → ℕ) (H : Memory.Inst → ℕ → E × E)
+    (C : Memory.Inst → List (ℕ × E)) (cert : FnId → V → ℕ) (cnt : Memory.Tree → Opcode → ℕ)
     (b : Budget) : Prop where
   /-- As `CompletePieces.honest`, the tree within the budget's words and instruction counts. -/
-  honest : ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w → b.size (work s w) ≤ 2 ^ 30 →
-    ∃ (rd : Reader) (T : Memory.Tree), T.name = "main" ∧
-      Memory.HonestAt coreProgram fs H C (hdrOf (statementDigest seed s)) T cert rd [] [] ∧
+  honest : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w → b.size (work s w) ≤ 2 ^ 30 →
+    ∃ (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» ∧
+      Memory.HonestAt coreProgram fs H C (hdrOf (statementDigest iv s)) T cert rd [] [] ∧
       T.total fs ≤ b.words.eval (work s w) ∧ ∀ op, cnt T op ≤ (b.instrs op).eval (work s w)
   /-- `main`'s cells hold its jump table. -/
-  table : ∀ (I : Memory.Inst) σ bufs kids, I.t = .node "main" σ bufs kids → Memory.tableCells ⊆ C I
+  table : ∀ (I : Memory.Inst) σ bufs kids, I.t = .node fn_idx% «main» σ bufs kids → Memory.tableCells ⊆ C I
   /-- As `CompletePieces.b2`. -/
-  b2 : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = "main" →
+  b2 : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     Memory.HonestAt coreProgram fs H C hdr T cert rd [] [] →
       Reach guestProgram (Memory.honest coreProgram fs H C hdr T) ⟨addressOfIndex mainEntry, 1⟩ (Registers.final guestProgram)
   /-- B2 (counting): a halting run on the honest memory executes at most the tree's
   instructions of each opcode. -/
-  count : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = "main" →
+  count : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     Memory.HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ n,
       run guestProgram (Memory.honest coreProgram fs H C hdr T) n Registers.initial = some (Registers.final guestProgram) →
         ∀ op, (⟨_, Memory.honest coreProgram fs H C hdr T, n⟩ : Execution guestProgram).opcodeCount op ≤ cnt T op
 
-theorem CompletePiecesWithin.pieces {fs : String → ℕ} {H : Memory.Inst → ℕ → E × E}
-    {C : Memory.Inst → List (ℕ × E)} {cert : String → V → ℕ} {cnt : Memory.Tree → Opcode → ℕ}
+theorem CompletePiecesWithin.pieces {fs : FnId → ℕ} {H : Memory.Inst → ℕ → E × E}
+    {C : Memory.Inst → List (ℕ × E)} {cert : FnId → V → ℕ} {cnt : Memory.Tree → Opcode → ℕ}
     {b : Budget} (h : CompletePiecesWithin fs H C cert cnt b) :
     CompletePieces fs H C cert (fun T ↦ sizeOf (T.total fs) (cnt T)) fun s w ↦ b.size (work s w) where
-  honest seed s w hrel hlim hok hb := by
-    obtain ⟨rd, T, hname, hH, hw, hc⟩ := h.honest seed s w hrel hlim hok hb
+  honest iv s w hrel hlim hok hb := by
+    obtain ⟨rd, T, hname, hH, hw, hc⟩ := h.honest iv s w hrel hlim hok hb
     exact ⟨rd, T, hname, hH, sizeOf_mono hw hc⟩
   table := h.table
   b2 := h.b2
@@ -227,10 +225,10 @@ theorem CompletePiecesWithin.pieces {fs : String → ℕ} {H : Memory.Inst → �
     exact sizeOf_mono le_rfl (h.count hdr rd T hname hH n hrun)
 
 /-- The honest memory holds the jump table. -/
-theorem jumpTables_honest {fs : String → ℕ} {H : Memory.Inst → ℕ → E × E}
+theorem jumpTables_honest {fs : FnId → ℕ} {H : Memory.Inst → ℕ → E × E}
     {C : Memory.Inst → List (ℕ × E)} {hdr : E × E} {T : Memory.Tree} {rd : Reader}
-    (hH : Memory.Honest coreProgram fs H C hdr T rd [] []) (hname : T.name = "main")
-    (htable : ∀ (I : Memory.Inst) σ bufs kids, I.t = .node "main" σ bufs kids →
+    (hH : Memory.Honest coreProgram fs H C hdr T rd [] []) (hname : T.name = fn_idx% «main»)
+    (htable : ∀ (I : Memory.Inst) σ bufs kids, I.t = .node fn_idx% «main» σ bufs kids →
       Memory.tableCells ⊆ C I) :
     JumpTables (Memory.honest coreProgram fs H C hdr T) := by
   intro q hq
@@ -246,11 +244,11 @@ theorem jumpTables_honest {fs : String → ℕ} {H : Memory.Inst → ℕ → E �
   rwa [hfp, addressOfIndex, pow_zero, one_mul] at this
 
 /-- **Completeness, from its pieces.** -/
-theorem guest_complete_of {fs : String → ℕ} {H : Memory.Inst → ℕ → E × E}
-    {C : Memory.Inst → List (ℕ × E)} {cert : String → V → ℕ} {cost : Memory.Tree → ℕ}
+theorem guest_complete_of {fs : FnId → ℕ} {H : Memory.Inst → ℕ → E × E}
+    {C : Memory.Inst → List (ℕ × E)} {cert : FnId → V → ℕ} {cost : Memory.Tree → ℕ}
     {budget : NodeStatement → NodeWitness → ℕ} (h : CompletePieces fs H C cert cost budget) :
-    GuestComplete budget := fun seed s w hrel hlim hok hbudget ↦ by
-  obtain ⟨rd, T, hname, hH, hcost⟩ := h.honest seed s w hrel hlim hok hbudget
+    GuestComplete budget := fun iv s w hrel hlim hok hbudget ↦ by
+  obtain ⟨rd, T, hname, hH, hcost⟩ := h.honest iv s w hrel hlim hok hbudget
   have hb := hH.toHonest.publicBoundary (prog := guestProgram)
   have hreach := (reach_jumpTables (jumpTables_honest hH.toHonest hname h.table)).trans
     (h.b2 _ rd T hname hH)
@@ -258,8 +256,8 @@ theorem guest_complete_of {fs : String → ℕ} {H : Memory.Inst → ℕ → E �
   exact ⟨_, hv, (h.size _ rd T hname hH n hv.2).trans (hcost.trans hbudget)⟩
 
 /-- **Completeness within the budget `b`, from its pieces.** -/
-theorem guest_complete_within {fs : String → ℕ} {H : Memory.Inst → ℕ → E × E}
-    {C : Memory.Inst → List (ℕ × E)} {cert : String → V → ℕ} {cnt : Memory.Tree → Opcode → ℕ}
+theorem guest_complete_within {fs : FnId → ℕ} {H : Memory.Inst → ℕ → E × E}
+    {C : Memory.Inst → List (ℕ × E)} {cert : FnId → V → ℕ} {cnt : Memory.Tree → Opcode → ℕ}
     {b : Budget} (h : CompletePiecesWithin fs H C cert cnt b) : GuestCompleteWithin b :=
   guest_complete_of h.pieces
 

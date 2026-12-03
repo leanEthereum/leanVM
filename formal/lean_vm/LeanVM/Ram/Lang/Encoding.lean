@@ -1,0 +1,50 @@
+module
+
+public import LeanVM.Ram.Lang
+public import Statement.LeanVm
+public import LeanVM.Parameters.Field
+public import CompPoly.Univariate.Basic
+
+/-!
+# Values of the cost machine for the extractor's data
+
+`MachineEncoding α` encodes an `α` as a machine value. The statement's types are encoded in
+`Ram/Lang.lean`; here, the instances only the compiler needs (`UInt8`, `Unit`, `Char`,
+`String`, `Ordering`, `Array`, CompPoly's polynomials, `Id`, subtypes).
+-/
+
+namespace LeanVM.Ram.Lang
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile
+
+@[expose] public section
+
+/-- A byte: its number. -/
+instance : MachineEncoding UInt8 := ⟨fun x ↦ .nat x.toNat⟩
+instance : MachineEncoding Unit := ⟨fun _ ↦ .constructor 0 []⟩
+
+/-- A character: its code point. -/
+instance : MachineEncoding Char := ⟨fun c ↦ .nat c.toNat⟩
+
+/-- A string: the list of its characters. -/
+instance : MachineEncoding String := ⟨fun s ↦ encodeValue s.toList⟩
+
+instance : MachineEncoding Ordering where
+  encodeValue | .lt => .constructor 0 [] | .eq => .constructor 1 [] | .gt => .constructor 2 []
+
+instance {α : Type} [MachineEncoding α] : MachineEncoding (Array α) := ⟨fun a ↦ .array (a.map encodeValue)⟩
+
+instance {α : Type} [MachineEncoding α] : MachineEncoding (CompPoly.CPolynomial.Raw α) := inferInstanceAs (MachineEncoding (Array α))
+
+/-- The identity monad: the value. -/
+instance {α : Type} [MachineEncoding α] : MachineEncoding (Id α) := inferInstanceAs (MachineEncoding α)
+
+/-- A subtype: its value. -/
+instance {α : Type} [MachineEncoding α] {p : α → Prop} : MachineEncoding (Subtype p) := ⟨fun x ↦ encodeValue x.val⟩
+
+instance {α : Type} [Zero α] [MachineEncoding α] : MachineEncoding (CompPoly.CPolynomial α) :=
+  inferInstanceAs (MachineEncoding { p : CompPoly.CPolynomial.Raw α // CompPoly.CPolynomial.Raw.IsCanonical p })
+
+end
+
+end LeanVM.Ram.Lang

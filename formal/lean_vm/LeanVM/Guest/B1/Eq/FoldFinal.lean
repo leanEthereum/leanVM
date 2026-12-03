@@ -9,9 +9,14 @@ module
 
 public import LeanVM.Guest.B1.Eq.Meaning
 public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Family
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«fold_final_msg__L»
+meta import LeanVM.KernelRfl
+import LeanVM.Guest.StmtsAppend
 
 /-!
-# `fold_final_msg` (TRIAGE #24)
+# `fold_final_msg`
 
 `fold_final_msg(msg, point, log_len)` reads `log_len` coordinates, keeps the weights
 `1 + p_j` and `p_j`, folds the `2^log_len` message words pairwise at `p_0`, then each level at
@@ -34,22 +39,22 @@ variable {C : CallRel} {rd : Reader} {σ : Val}
 
 /-- The weights of coordinate `j`: `1 + p_j` at `4 + 4j`, `p_j` at `5 + 4j`. -/
 def ffW (j : ℕ) : List Stmt :=
-  [.atom (.const (.n (2 + 4 * j)) (word 1 0)), .atom (.load (.n (3 + 4 * j)) (.n 1) j),
+  [.atom (.const (.n (2 + 4 * j)) (word 1 0)), .atom (.load (.n (3 + 4 * j)) (.n (valf% «fold_final_msg» "point")) j),
     .atom (.add (.n (4 + 4 * j)) (.n (2 + 4 * j)) (.n (3 + 4 * j))),
-    .atom (.load (.n (5 + 4 * j)) (.n 1) j)]
+    .atom (.load (.n (5 + 4 * j)) (.n (valf% «fold_final_msg» "point")) j)]
 
 /-- Pair `t` of the first level, its words read at `msg`, from the value `S`. -/
 def ff0 (S t : ℕ) : List Stmt :=
-  [.atom (.load (.n (S + 5 * t)) (.n 0) (2 * t)), .atom (.mul (.n (S + 5 * t + 1)) (.n 4) (.n (S + 5 * t))),
-    .atom (.load (.n (S + 5 * t + 2)) (.n 0) (2 * t + 1)),
-    .atom (.mul (.n (S + 5 * t + 3)) (.n 5) (.n (S + 5 * t + 2))),
+  [.atom (.load (.n (S + 5 * t)) (.n (valf% «fold_final_msg» "msg")) (2 * t)), .atom (.mul (.n (S + 5 * t + 1)) (.n (valf% «fold_final_msg» "weights[0]")) (.n (S + 5 * t))),
+    .atom (.load (.n (S + 5 * t + 2)) (.n (valf% «fold_final_msg» "msg")) (2 * t + 1)),
+    .atom (.mul (.n (S + 5 * t + 3)) (.n (valf% «fold_final_msg» "weights[1]")) (.n (S + 5 * t + 2))),
     .atom (.add (.n (S + 5 * t + 4)) (.n (S + 5 * t + 1)) (.n (S + 5 * t + 3)))]
 
 /-- A later level: the pairs of `cur` folded with the weights `w0`, `w1`, from the value `s`. -/
 def ffPairs (w0 w1 : V) : ℕ → List V → List Stmt × List V
   | s, a :: b :: rest =>
     ([.atom (.mul (.n s) w0 a), .atom (.mul (.n (s + 1)) w1 b),
-      .atom (.add (.n (s + 2)) (.n s) (.n (s + 1)))] ++ (ffPairs w0 w1 (s + 3) rest).1,
+      .atom (.add (.n (s + 2)) (.n s) (.n (s + 1)))] ⧺ (ffPairs w0 w1 (s + 3) rest).1,
       .n (s + 2) :: (ffPairs w0 w1 (s + 3) rest).2)
   | _, _ => ([], [])
 
@@ -68,21 +73,9 @@ def ffOut0 (S m : ℕ) : List V := (List.range m).map fun t => .n (S + 5 * t + 4
 
 /-- The expansion of `fold_final_msg` at `L + 1`, its last value `fin`. -/
 def ffBody (L fin : ℕ) : List Stmt :=
-  ((List.range (L + 1)).map ffW).flatten ++ ((List.range (2 ^ L)).map (ff0 (6 + 4 * L))).flatten ++
-    (ffLevels L 1 (6 + 4 * L + 5 * 2 ^ L) (ffOut0 (6 + 4 * L) (2 ^ L))).1 ++
+  ((List.range (L + 1)).map ffW).flatten ⧺ ((List.range (2 ^ L)).map (ff0 (6 + 4 * L))).flatten ⧺
+    (ffLevels L 1 (6 + 4 * L + 5 * 2 ^ L) (ffOut0 (6 + 4 * L) (2 ^ L))).1 ⧺
     [.atom (.copy (.n (fin + 1)) (.n fin)), .ret [.n (fin + 1)]]
-
-theorem fold_final_msg_L2_body : Fn.body fn% «fold_final_msg__L2» = ffBody 1 22 :=
-  stmtsEqb_sound (by decide +kernel)
-
-theorem fold_final_msg_L3_body : Fn.body fn% «fold_final_msg__L3» = ffBody 2 42 :=
-  stmtsEqb_sound (by decide +kernel)
-
-theorem fold_final_msg_L4_body : Fn.body fn% «fold_final_msg__L4» = ffBody 3 78 :=
-  stmtsEqb_sound (by decide +kernel)
-
-theorem fold_final_msg_L5_body : Fn.body fn% «fold_final_msg__L5» = ffBody 4 146 :=
-  stmtsEqb_sound (by decide +kernel)
 
 /-! ## What it asks -/
 
@@ -163,16 +156,16 @@ theorem ffLevels_value (p : ℕ → E) :
 
 /-- What weight `j` asks. -/
 def FfWOk (rd : Reader) (σ : Val) (j : ℕ) : Prop :=
-  σ (.n (2 + 4 * j)) = 1 ∧ LoadHolds rd (σ (.n 1)) j (σ (.n (3 + 4 * j))) ∧
+  σ (.n (2 + 4 * j)) = 1 ∧ LoadHolds rd (σ (.n (valf% «fold_final_msg» "point"))) j (σ (.n (3 + 4 * j))) ∧
     σ (.n (4 + 4 * j)) = σ (.n (2 + 4 * j)) + σ (.n (3 + 4 * j)) ∧
-    LoadHolds rd (σ (.n 1)) j (σ (.n (5 + 4 * j)))
+    LoadHolds rd (σ (.n (valf% «fold_final_msg» "point"))) j (σ (.n (5 + 4 * j)))
 
 /-- What pair `t` of the first level asks. -/
 def Ff0Ok (rd : Reader) (σ : Val) (S t : ℕ) : Prop :=
-  LoadHolds rd (σ (.n 0)) (2 * t) (σ (.n (S + 5 * t))) ∧
-    σ (.n (S + 5 * t + 1)) = σ (.n 4) * σ (.n (S + 5 * t)) ∧
-    LoadHolds rd (σ (.n 0)) (2 * t + 1) (σ (.n (S + 5 * t + 2))) ∧
-    σ (.n (S + 5 * t + 3)) = σ (.n 5) * σ (.n (S + 5 * t + 2)) ∧
+  LoadHolds rd (σ (.n (valf% «fold_final_msg» "msg"))) (2 * t) (σ (.n (S + 5 * t))) ∧
+    σ (.n (S + 5 * t + 1)) = σ (.n (valf% «fold_final_msg» "weights[0]")) * σ (.n (S + 5 * t)) ∧
+    LoadHolds rd (σ (.n (valf% «fold_final_msg» "msg"))) (2 * t + 1) (σ (.n (S + 5 * t + 2))) ∧
+    σ (.n (S + 5 * t + 3)) = σ (.n (valf% «fold_final_msg» "weights[1]")) * σ (.n (S + 5 * t + 2)) ∧
     σ (.n (S + 5 * t + 4)) = σ (.n (S + 5 * t + 1)) + σ (.n (S + 5 * t + 3))
 
 theorem ffBody_holds (L fin : ℕ) (rets : List E) :
@@ -216,8 +209,8 @@ theorem length_flatMap_pair (f g : ℕ → E) (n : ℕ) :
 theorem multilinearEval_cons (m : List E) (r : E) (rs : List E) :
     multilinearEval m (r :: rs) = (rs.foldl (fun l r => foldPairs r l) (foldPairs r m)).headD 0 := rfl
 
-theorem fold_final_msg_sound_aux {name : String} {f : Fn} (L fin : ℕ)
-    (hfind : coreProgram.find? name = some f) (hparams : f.params = [.n 0, .n 1])
+theorem fold_final_msg_sound_aux {name : FnId} {f : Fn} (L fin : ℕ)
+    (hfind : coreProgram.find? name = some f) (hparams : f.params = [.n (valf% «fold_final_msg» "msg"), .n (valf% «fold_final_msg» "point")])
     (hbody : f.body = ffBody L fin)
     (hfin : (ffLevels L 1 (6 + 4 * L + 5 * 2 ^ L) (ffOut0 (6 + 4 * L) (2 ^ L))).2 = [.n fin])
     (rd : Reader) (args rets : List E) (h : coreProgram.Rel rd name args rets) :
@@ -362,8 +355,8 @@ theorem list_eq_range_map (l : List E) : l = (List.range l.length).map fun i => 
   intro i h1 h2
   simp [List.getD_eq_getElem?_getD, h1]
 
-theorem fold_final_msg_complete_aux {name : String} {f : Fn} (L fin : ℕ)
-    (hfind : coreProgram.find? name = some f) (hparams : f.params = [.n 0, .n 1])
+theorem fold_final_msg_complete_aux {name : FnId} {f : Fn} (L fin : ℕ)
+    (hfind : coreProgram.find? name = some f) (hparams : f.params = [.n (valf% «fold_final_msg» "msg"), .n (valf% «fold_final_msg» "point")])
     (hbody : f.body = ffBody L fin)
     (hfin : (ffLevels L 1 (6 + 4 * L + 5 * 2 ^ L) (ffOut0 (6 + 4 * L) (2 ^ L))).2 = [.n fin])
     (hend : ffEnd L (6 + 4 * L + 5 * 2 ^ L) (2 ^ L) ≤ fin + 1)
@@ -440,13 +433,13 @@ theorem fold_final_msg_complete_aux {name : String} {f : Fn} (L fin : ℕ)
     simp only [Nat.add_zero, List.getD_cons_zero, List.getD_cons_succ,
       show 2 + 4 * j + 1 = 3 + 4 * j by omega, show 2 + 4 * j + 2 = 4 + 4 * j by omega,
       show 2 + 4 * j + 3 = 5 + 4 * j by omega] at a b c d
-    have t1 : τ (.n 1) = point := rfl
+    have t1 : τ (.n (valf% «fold_final_msg» "point")) = point := rfl
     exact ⟨a, by rw [t1, b]; exact hrp' j hj, by rw [c, a, b], by rw [t1, d]; exact hrp' j hj⟩
   · have a := t0 t 0 ht (by omega); have b := t0 t 1 ht (by omega)
     have c := t0 t 2 ht (by omega); have d := t0 t 3 ht (by omega)
     have e := t0 t 4 ht (by omega)
     simp only [Nat.add_zero, List.getD_cons_zero, List.getD_cons_succ] at a b c d e
-    have t0' : τ (.n 0) = msg := rfl
+    have t0' : τ (.n (valf% «fold_final_msg» "msg")) = msg := rfl
     obtain ⟨w4, w5⟩ := hw 0 (by omega)
     simp only [Nat.mul_zero, Nat.add_zero] at w4 w5
     refine ⟨by rw [t0', a]; exact hrm' (2 * t) (by rw [pow_succ]; omega), by rw [b, w4, a],
@@ -459,8 +452,8 @@ theorem fold_final_msg_complete_aux {name : String} {f : Fn} (L fin : ℕ)
     refine List.map_congr_left fun i _ => ?_
     rw [Nat.succ_eq_add_one, Nat.add_comm]
 
-theorem fold_final_msg_iff {name : String} {f : Fn} (L fin : ℕ)
-    (hfind : coreProgram.find? name = some f) (hparams : f.params = [.n 0, .n 1])
+theorem fold_final_msg_iff {name : FnId} {f : Fn} (L fin : ℕ)
+    (hfind : coreProgram.find? name = some f) (hparams : f.params = [.n (valf% «fold_final_msg» "msg"), .n (valf% «fold_final_msg» "point")])
     (hbody : f.body = ffBody L fin)
     (hfin : (ffLevels L 1 (6 + 4 * L + 5 * 2 ^ L) (ffOut0 (6 + 4 * L) (2 ^ L))).2 = [.n fin])
     (hend : ffEnd L (6 + 4 * L + 5 * 2 ^ L) (2 ^ L) ≤ fin + 1) (rd : Reader) (args rets : List E) :
@@ -468,37 +461,31 @@ theorem fold_final_msg_iff {name : String} {f : Fn} (L fin : ℕ)
   ⟨fold_final_msg_sound_aux L fin hfind hparams hbody hfin rd args rets,
     fold_final_msg_complete_aux L fin hfind hparams hbody hfin hend rd args rets⟩
 
-set_option maxRecDepth 100000 in
-theorem fold_final_msg_L2_iff (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd "fold_final_msg__L2" args rets ↔ MeaningFoldFinalMsg 2 rd args rets :=
-  fold_final_msg_iff 1 22 (coreProgram_find?_at (j := idx% «fold_final_msg__L2») rfl) rfl
-    fold_final_msg_L2_body (by decide) (by decide) rd args rets
+/-- The last value `fin` of `fold_final_msg__L{i + 2}`, its body `ffBody (i + 1) fin`. -/
+private def ffFin (i : ℕ) : ℕ := [22, 42, 78, 146].getD i 0
 
-set_option maxRecDepth 100000 in
-theorem fold_final_msg_L3_iff (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd "fold_final_msg__L3" args rets ↔ MeaningFoldFinalMsg 3 rd args rets :=
-  fold_final_msg_iff 2 42 (coreProgram_find?_at (j := idx% «fold_final_msg__L3») rfl) rfl
-    fold_final_msg_L3_body (by decide) (by decide) rd args rets
+/-- The deployed `fold_final_msg__L{n}`, `2 ≤ n ≤ 5`, are the template. -/
+private theorem fold_final_msg_found :
+    coreRunB (idxs% «fold_final_msg__L» 2 6) (fun i ↦ (foldFinalMsgNames.getD i default).1)
+      (shapeB [.n (valf% «fold_final_msg» "msg"), .n (valf% «fold_final_msg» "point")]
+        fun i ↦ ffBody (i + 1) (ffFin i)) = true := by
+  decide +kernel
 
-set_option maxRecDepth 100000 in
-theorem fold_final_msg_L4_iff (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd "fold_final_msg__L4" args rets ↔ MeaningFoldFinalMsg 4 rd args rets :=
-  fold_final_msg_iff 3 78 (coreProgram_find?_at (j := idx% «fold_final_msg__L4») rfl) rfl
-    fold_final_msg_L4_body (by decide) (by decide) rd args rets
-
-set_option maxRecDepth 100000 in
-theorem fold_final_msg_L5_iff (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd "fold_final_msg__L5" args rets ↔ MeaningFoldFinalMsg 5 rd args rets :=
-  fold_final_msg_iff 4 146 (coreProgram_find?_at (j := idx% «fold_final_msg__L5») rfl) rfl
-    fold_final_msg_L5_body (by decide) (by decide) rd args rets
+/-- Specialization `i` is `fold_final_msg__L{i + 2}`, and its last value ends its levels. -/
+private theorem fold_final_msg_levels : ∀ i < 4, (foldFinalMsgNames.getD i default).2 = i + 2 ∧
+    (ffLevels (i + 1) 1 (6 + 4 * (i + 1) + 5 * 2 ^ (i + 1))
+      (ffOut0 (6 + 4 * (i + 1)) (2 ^ (i + 1)))).2 = [.n (ffFin i)] ∧
+    ffEnd (i + 1) (6 + 4 * (i + 1) + 5 * 2 ^ (i + 1)) (2 ^ (i + 1)) ≤ ffFin i + 1 := by
+  decide +kernel
 
 /-- **`fold_final_msg`'s core IR is its meaning**, every specialization. -/
 theorem fold_final_msg_holds : fold_final_msg_Spec := by
-  intro p hp
-  simp only [foldFinalMsgNames, List.mem_cons, List.mem_nil_iff, or_false] at hp
-  rcases hp with rfl | rfl | rfl | rfl
-  exacts [fold_final_msg_L2_iff, fold_final_msg_L3_iff, fold_final_msg_L4_iff,
-    fold_final_msg_L5_iff]
+  intro p hp rd args rets
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hp
+  obtain ⟨_, hf, hpar, hb⟩ := coreRunB_shape fold_final_msg_found hi
+  obtain ⟨h2, hfin, hend⟩ := fold_final_msg_levels i hi
+  rw [← List.getD_eq_getElem _ default hi, h2]
+  exact fold_final_msg_iff (i + 1) (ffFin i) hf hpar hb hfin hend rd args rets
 
 end
 end LeanVM.Guest.B1

@@ -15,8 +15,8 @@
 //! ```
 
 use crate::{Finding, catch};
-use lean_compiler::{compile, parse, parse_const};
 use isa::Program;
+use lean_compiler::{compile, parse, parse_const};
 use leanvm_core::cpu::{ExecError, Execution, Fault, ProveError};
 use primitives::field::F128;
 
@@ -52,9 +52,9 @@ impl Spec {
             slow: false,
         };
         let elt = |s: &str| -> Result<F128, String> {
-                let e = parse_const(s.trim()).map_err(|err| format!("{name}: bad constant `{s}`: {err}"))?;
-                Ok(F128::new(e.c0, e.c1))
-            };
+            let e = parse_const(s.trim()).map_err(|err| format!("{name}: bad constant `{s}`: {err}"))?;
+            Ok(F128::new(e.c0, e.c1))
+        };
         for line in source.lines().map(str::trim) {
             if let Some(rest) = line.strip_prefix("# public_input:") {
                 let parts: Vec<&str> = rest.split(',').collect();
@@ -179,7 +179,8 @@ pub fn compile_source(source: &str) -> Result<Program, CompileFailure> {
         Ok(Err(e)) => return Err(CompileFailure::Parse(e)),
         Err((message, location)) => return Err(CompileFailure::ParsePanic { message, location }),
     };
-    catch(|| isa::Program::from(compile(&ast))).map_err(|(message, location)| CompileFailure::CompilePanic { message, location })
+    catch(|| isa::Program::from(compile(&ast)))
+        .map_err(|(message, location)| CompileFailure::CompilePanic { message, location })
 }
 
 /// Run `program`, learning the public input it publishes when `public_input` is `None`. A run on zeros that publishes

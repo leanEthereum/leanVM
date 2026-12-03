@@ -8,13 +8,14 @@ module
 
 public import LeanVM.Guest.B1.Placement.Kappas
 public import LeanVM.Guest.Value.Pigeonhole
+public import Statement.LeanDa
 
 /-!
 # Range checks, exponents and stack offsets
 
 Ported from the BLAKE2s-era `B1/Tables/Common` (branch `mumbai`), prefixed `tb`:
 
-* `tb_rc_sound'`, `tb_rc_complete`, `tbRcAux`: `assert log(x) < K` on a memory image of `2^μ`
+* `tb_rc_sound'`: `assert log(x) < K` on a memory image of `2^μ`
   words, `μ ≤ 32` (`rangeCheck_iff`), with a choice of the gadget's auxiliary words for an honest
   valuation.
 * `tb_gen_pow_eq_mul`: products of small g-powers are g-powers of the sums.
@@ -54,19 +55,10 @@ theorem tb_rc_sound' {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {K : ℕ
     (by simp only [Set.mem_Iio]; omega) (ofK_injective h2).symm
   exact ⟨i, by omega, by rw [ex, gen_pow_eq_ofK]⟩
 
-/-- The auxiliary words of a passing range check, chosen. -/
-noncomputable def tbRcAux {μ : ℕ} (Lm : MemoryImage μ) (x : E) (K : ℕ) : E × E × E :=
-  open Classical in
-  if h : ∃ y t1 t2 : E, LoadHolds Lm.read x 0 t1 ∧ ofK (Parameters.addressOfIndex (K - 1)) = x * y ∧
-      LoadHolds Lm.read y 0 t2 then
-    (Classical.choose h, Classical.choose (Classical.choose_spec h),
-      Classical.choose (Classical.choose_spec (Classical.choose_spec h)))
-  else (0, 0, 0)
-
 /-- A run of mapped words, entry by entry. -/
 theorem tbReadsAt_map_iff {rd : Reader} {p : E} {l : List ℕ} {f : ℕ → E} :
-    TbReadsAt rd p (l.map f) ↔ ∀ c < l.length, LoadHolds rd p c (f (l.getD c 0)) := by
-  unfold TbReadsAt
+    ReadsAt rd p (l.map f) ↔ ∀ c < l.length, LoadHolds rd p c (f (l.getD c 0)) := by
+  unfold ReadsAt
   constructor
   · intro h c hc
     have := h c (by simpa using hc)
@@ -156,27 +148,13 @@ theorem tb_stackOffsets_length (sizes : List ℕ) : (stackOffsets sizes).1.lengt
   rw [List.take_length] at h
   exact h.2.1
 
-theorem tb_prefixSize_full (size : ℕ → ℕ) (ord : List ℕ) :
-    tbPrefixSize size ord ord.length = (ord.map fun i => 2 ^ size i).sum := by
-  rw [tbPrefixSize, List.take_length]
-
-theorem tb_prefixSize_succ (size : ℕ → ℕ) (ord : List ℕ) (r : ℕ) (hr : r < ord.length) :
-    tbPrefixSize size ord (r + 1) = tbPrefixSize size ord r + 2 ^ size (ord.getD r 0) := by
-  rw [tbPrefixSize, tbPrefixSize, List.take_add_one, List.getElem?_eq_getElem hr, Option.toList_some,
-    List.map_append, List.sum_append, List.getD_eq_getElem _ _ hr]
-  simp
-
 /-! ## Stacking orders -/
 
 /-- `g^33`, as the data writes it: the range check below `SIZE_BITS = 34`. -/
 theorem word_g33 : word 8589934592 0 = ofK (Parameters.addressOfIndex 33) := by
-  rw [tb_word_eOfNat]
+  rw [word_eOfNat]
   show ofK (K.ofBits 8589934592) = ofK (Parameters.addressOfIndex 33)
   rw [show K.ofBits 8589934592 = Parameters.addressOfIndex 33 by decide +kernel]
-
-/-- `stackOffsets`'s order of the sizes `κs`: larger first, ties by index. -/
-def tbStackOrder (κs : List ℕ) : List ℕ :=
-  (List.range κs.length).mergeSort (stackLe (κs.getD · 0))
 
 /-- Choices below `n` as a function. -/
 theorem tb_exists_fun_of_forall {α : Type} [Inhabited α] {n : ℕ} {P : ℕ → α → Prop}
@@ -184,10 +162,6 @@ theorem tb_exists_fun_of_forall {α : Type} [Inhabited α] {n : ℕ} {P : ℕ �
   classical
   exact ⟨fun r => if hr : r < n then Classical.choose (h r hr) else default,
     fun r hr => by simp only [hr, ↓reduceDIte]; exact Classical.choose_spec (h r hr)⟩
-
-theorem tb_prefixSize_map (s : ℕ → ℕ) (l : List ℕ) (r : ℕ) :
-    tbPrefixSize s l r = tbPrefixSize id (l.map s) r := by
-  simp [tbPrefixSize, List.map_take, List.map_map, Function.comp_def]
 
 theorem tb_prefixSize_congr {f f' : ℕ → ℕ} {ord : List ℕ} (h : ∀ x ∈ ord, f x = f' x) (j : ℕ) :
     tbPrefixSize f ord j = tbPrefixSize f' ord j := by

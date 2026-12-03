@@ -1,6 +1,6 @@
 //! A self-contained verifier for leanVM execution proofs: single threaded, std only, plain integer arithmetic.
 //!
-//! Kept close enough to the Lean transcription (`formal/Statement/LeanVmVerifier.lean`) to read side by side: the same functions, in the same order, with the same constants.
+//! Kept close enough to the Lean transcription (`formal/Statement/Verifier/`, a file per file of this crate, its constants in `formal/Statement/LeanVmVerifier.lean`) to read side by side: the same functions, in the same order, with the same constants.
 //!
 //! What the transcription has no counterpart for sits in modules of its own: the prepared [`Bytecode`], the proof's byte encoding ([`Proof::to_bytes`]) and what the statement of an aggregate adds, [`da`].
 //!
@@ -88,6 +88,7 @@ pub enum VerifierError {
     PcsInverseRate,
     CommittedSize,
     StackedClaims,
+    BytecodeShape,
 }
 
 impl std::fmt::Display for VerifierError {
@@ -123,6 +124,7 @@ impl std::fmt::Display for VerifierError {
             Self::PcsInverseRate => "invalid PCS inverse rate",
             Self::CommittedSize => "committed size outside the PCS window",
             Self::StackedClaims => "too many stacked claims",
+            Self::BytecodeShape => "bytecode is not the encoding of a program",
         };
         f.write_str(message)
     }
@@ -216,7 +218,9 @@ pub fn verify_keccak_batch(
         VerifierError::CommittedSize,
     )?;
     let shape = KeccakShape { log_steps, depth };
-    let stack_log = log_steps + shape.slot_bits();
+    let Some(stack_log) = log_steps.checked_add(shape.slot_bits()) else {
+        return Err(VerifierError::CommittedSize);
+    };
     require(
         (MIN_STACKED_LOG..=MAX_STACKED_LOG).contains(&stack_log),
         VerifierError::CommittedSize,
@@ -374,4 +378,18 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &Proof, checked: bo
         bytecode_point: bus.bytecode_point,
         keccak_scalars,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn verify_keccak_batch_rejects_overflowing_log_steps() {
+        let proof = Proof::from_bytes(&[0u8; 8]).expect("empty proof decodes");
+        assert_eq!(
+            verify_keccak_batch(&[0; 32], usize::MAX, 12, MIN_LOG_INV_RATE, &proof),
+            Err(VerifierError::CommittedSize)
+        );
+    }
 }
