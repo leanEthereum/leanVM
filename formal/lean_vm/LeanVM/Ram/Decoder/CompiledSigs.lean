@@ -20,6 +20,11 @@ ram_compile xmssSigRC := @xmssSigR
 
 ram_compile sphincsSigRC := @sphincsSigR
 
+-- The recursions' measures, their counts: the compiler would otherwise try each encoded
+-- parameter's in turn, compiling the body and its callees for each.
+ram_measure dvRowR := fun _ _ _ _ _ _ _ _ n ↦ n
+ram_measure dvRowsR := fun _ _ _ _ _ _ _ n ↦ n
+
 ram_compile dvWitRC := @dvWitR
 
 ram_compile aggHintsRC := @aggHintsR

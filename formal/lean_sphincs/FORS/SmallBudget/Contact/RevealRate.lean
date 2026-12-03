@@ -2834,6 +2834,30 @@ theorem pref_le (θ cthr : ℚ) (J P : ℕ) (hθ : 0 < θ) (hc : 0 ≤ cthr) :
   calc (expLow (θ * cthr) J P : ℝ) * eLowQ * θ ≤ Real.exp ((θ : ℝ) * cthr) * Real.exp 1 * θ := by gcongr
     _ = _ := by ring
 
+/-- **The rate's scalars**: over the `2^b` starts, the weights `α = 2^-b` and `γ = λ w / 2^b` total
+`1` and `λ w`, and a rate `N / 2^b + q λ w / 2^b` at most `μ` is `N α + q γ ≤ μ`. -/
+theorem rate_scalars {b : ℕ} (hb : subtreeHeight = b) {w lam : ℝ≥0∞} (hw : w ≤ 1) (hlam : lam ≤ 1)
+    {N q : ℕ} (μ : ℝ≥0) (hrate : (N : ℝ) / 2 ^ b + (q : ℝ) * (lam * w).toReal / 2 ^ b ≤ (μ : ℝ)) :
+    ∃ α γ : ℝ≥0, (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) * α = 1 ∧
+      (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) * γ = lam * w ∧
+      (N : ℝ≥0) * α + (q : ℝ≥0) * γ ≤ μ := by
+  have hlw : lam * w ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (mul_le_one' hlam hw)
+  have hcard : Fintype.card (Fin (2 ^ subtreeHeight)) = 2 ^ b := by rw [Fintype.card_fin, hb]
+  have h2b0 : ((2 : ℝ≥0) ^ b) ≠ 0 := pow_ne_zero _ two_ne_zero
+  have hL : (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) = (2 : ℝ≥0∞) ^ b := by rw [hcard]; push_cast; rfl
+  refine ⟨((2 : ℝ≥0) ^ b)⁻¹, (lam * w).toNNReal / (2 : ℝ≥0) ^ b, ?_, ?_, ?_⟩
+  · rw [hL, ENNReal.coe_inv h2b0]
+    push_cast
+    exact ENNReal.mul_inv_cancel (pow_ne_zero _ two_ne_zero) (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)
+  · rw [hL, ENNReal.coe_div h2b0, ENNReal.coe_toNNReal hlw]
+    push_cast
+    exact ENNReal.mul_div_cancel (pow_ne_zero _ two_ne_zero) (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)
+  · rw [← NNReal.coe_le_coe]
+    push_cast
+    calc (N : ℝ) * ((2 : ℝ) ^ b)⁻¹ + (q : ℝ) * ((lam * w).toReal / 2 ^ b)
+        = (N : ℝ) / 2 ^ b + (q : ℝ) * (lam * w).toReal / 2 ^ b := by ring
+      _ ≤ _ := hrate
+
 /-- **One option bounds the FORS H-term**: `H ≤ B` whenever the rate `N / 2^b + q λ w / 2^b` is
 below the table rate and the base `b0` is at least the threshold `cthr`. -/
 theorem hTermO_le_optF {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b)
@@ -2844,29 +2868,10 @@ theorem hTermO_le_optF {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
     hTermO (Finset.univ : Finset View) w lam N q (ForsPotential.excess b0) ≤ ENNReal.ofReal (o.B : ℝ) := by
   obtain ⟨hc1, hθ, hcthr, -, -, -, -, hgl, hhl, hlg, hlh, -, -, -, -, hEg, hEe, hB, hEg0, hEe0⟩ := checkOptF_parts ho
   have hθ' : (0 : ℝ) < (o.θ : ℝ) := by exact_mod_cast hθ
-  have hlw : lam * w ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (mul_le_one' hlam hw)
   have hcard : Fintype.card (Fin (2 ^ subtreeHeight)) = 2 ^ b := by rw [Fintype.card_fin, hb]
-  set α : ℝ≥0 := ((2 : ℝ≥0) ^ b)⁻¹ with hαdef
-  set γ : ℝ≥0 := (lam * w).toNNReal / (2 : ℝ≥0) ^ b with hγdef
-  set μ : ℝ≥0 := ⟨(t.mu : ℝ), by exact_mod_cast t.mu_nonneg⟩ with hμdef
-  have h2b0 : ((2 : ℝ≥0) ^ b) ≠ 0 := pow_ne_zero _ two_ne_zero
   have hL : (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) = (2 : ℝ≥0∞) ^ b := by rw [hcard]; push_cast; rfl
-  have hα : (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) * α = 1 := by
-    rw [hL, hαdef, ENNReal.coe_inv h2b0]
-    push_cast
-    exact ENNReal.mul_inv_cancel (pow_ne_zero _ two_ne_zero) (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)
-  have hγ : (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) * γ = lam * w := by
-    rw [hL, hγdef, ENNReal.coe_div h2b0, ENNReal.coe_toNNReal hlw]
-    push_cast
-    exact ENNReal.mul_div_cancel (pow_ne_zero _ two_ne_zero) (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)
-  have hμ : (N : ℝ≥0) * α + (q : ℝ≥0) * γ ≤ μ := by
-    rw [← NNReal.coe_le_coe]
-    push_cast
-    rw [hμdef, hγdef, hαdef]
-    push_cast
-    calc (N : ℝ) * ((2 : ℝ) ^ b)⁻¹ + (q : ℝ) * ((lam * w).toReal / 2 ^ b)
-        = (N : ℝ) / 2 ^ b + (q : ℝ) * (lam * w).toReal / 2 ^ b := by ring
-      _ ≤ _ := hrate
+  set μ : ℝ≥0 := ⟨(t.mu : ℝ), by exact_mod_cast t.mu_nonneg⟩ with hμdef
+  obtain ⟨α, γ, hα, hγ, hμ⟩ := rate_scalars hb hw hlam μ hrate
   have hmain := hTermO_fors_le w lam hw hlam N q b0 (o.cthr : ℝ) (o.c1 : ℝ) (o.θ : ℝ) hb0 hθ'
     (fun n => ENNReal.ofReal (leafQ o.gt o.Jg n : ℝ)) (fun n => 1 + ENNReal.ofReal (leafQ o.ht o.Jh n : ℝ))
     (leaf_sepGood hlg) (SepGood.one_add (leaf_sepGood hlh)) (avgN_gS_le hH hb hk ha ho) (avgN_hS_le hH hb hk ha ho) α γ hα hγ μ hμ
@@ -3501,7 +3506,7 @@ variable [Params]
 
 open FORS.Base
 open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice ForsSigner HiddenBridge
-open FORS.LoopWalk
+open Common.LoopWalk FORS.LoopWalk
 open FORS.Base.Domination
 
 attribute [local instance] Classical.propDecidable

@@ -33,24 +33,10 @@ noncomputable def slotOk (i : ℕ) : OffsetInstruction → Bool
 private theorem nat_beq (a b : ℕ) : Nat.beq a b = (a == b) :=
   Bool.eq_iff_iff.mpr (by simp)
 
-/-- `PowTree.find` on the kernel's own tests, branching by `Bool.rec`. -/
-private noncomputable def findR (t : Exec.PowTree) (k : ℕ) : Option ℕ :=
-  Exec.PowTree.rec (motive := fun _ ↦ Option ℕ) none
-    (fun k' e _ _ fl fr ↦ Bool.rec (Bool.rec fr fl (Nat.blt k k')) (some e) (Nat.beq k k')) t
-
-private theorem findR_eq (t : Exec.PowTree) (k : ℕ) : findR t k = t.find k := by
-  induction t with
-  | leaf => rfl
-  | node k' e l r ihl ihr =>
-    show Bool.rec (Bool.rec (findR r k) (findR l k) (Nat.blt k k')) (some e) (Nat.beq k k') =
-      bif k == k' then some e else bif Nat.blt k k' then l.find k else r.find k
-    rw [ihl, ihr, nat_beq]
-    cases k == k' <;> cases Nat.blt k k' <;> rfl
-
-/-- `slotOk` on the kernel's own operations, `PowTree.find` by `findR`. -/
+/-- `slotOk` on the kernel's own operations. -/
 private noncomputable def slotOkR (i : ℕ) : OffsetInstruction → Bool
   | .set o k0 k1 => Nat.beq o (Nat.add Data.mainCells i) && Nat.beq k1 0 &&
-      Option.rec false (fun t ↦ Option.rec false (Nat.beq · t) (findR Data.powTree k0))
+      Option.rec false (fun t ↦ Option.rec false (Nat.beq · t) (Data.powTree.find k0))
         (Data.jtTrie.get (Nat.add Data.mainCells i))
   | _ => false
 
@@ -58,7 +44,7 @@ private theorem slotOkR_eq : slotOkR = slotOk := by
   funext i ins
   cases ins with
   | set o k0 k1 =>
-    simp only [slotOkR, slotOk, findR_eq, nat_beq, Nat.add_eq]
+    simp only [slotOkR, slotOk, nat_beq, Nat.add_eq]
     cases Data.jtTrie.get (Data.mainCells + i) <;> cases Data.powTree.find k0 <;> simp
   | _ => rfl
 

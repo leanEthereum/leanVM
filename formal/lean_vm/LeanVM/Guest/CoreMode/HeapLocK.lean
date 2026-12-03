@@ -224,13 +224,29 @@ def witROneK (g : G) (q : ℕ) (fs : List Fr) (cn : Cn) (cu : Cur) (x c0 S lo hi
   (kif (ptsIs x c0 S lo hi) ((ptsEx c0 S lo hi nx).map fun e => (cn, cu, e))
     (witRDer g q fs cn cu x c0 S lo hi nx k lv)))
 
+/-- **A witness of the run `(c0, S, lo, hi)`** (`witROne`): a run in scope (kind 6, most witnesses of a run) tested
+first in a small body, else `witROneK`. -/
+def witRK (g : G) (q : ℕ) (fs : List Fr) (cn : Cn) (cu : Cur) (x c0 S lo hi : ℕ) (nx : Ex) : Out :=
+  kif (Nat.beq (Nat.mod x 32) 6 && Nat.beq (fld x 25 18446744073709551616) c0 &&
+      Nat.beq (fld x 129 1048576) S && Nat.beq (fld x 169 18446744073709551616) lo &&
+      Nat.beq (fld x 233 18446744073709551616) hi) (some (cn, cu, nx)) (witROneK g q fs cn cu x c0 S lo hi nx)
+
+theorem witRK_eq : witRK = witROne := by
+  funext g q fs cn cu x c0 S lo hi nx
+  unfold witRK
+  cases h : (Nat.beq (Nat.mod x 32) 6 && Nat.beq (fld x 25 18446744073709551616) c0 &&
+      Nat.beq (fld x 129 1048576) S && Nat.beq (fld x 169 18446744073709551616) lo &&
+      Nat.beq (fld x 233 18446744073709551616) hi)
+  · rfl
+  · simp only [witROne, Exec.natSeq_eq, h]
+
 /-- A witness expected (`oneEx`'s `wit`). -/
 def exWit (g : G) (fs : List Fr) (cn : Cn) (cu : Cur) (x cw : ℕ) : Out :=
   (witAtK g fs x cw .none).map fun e => (cn, cu, e)
 
 /-- The next of `n` runs expected (`oneEx`'s `runs`). -/
 def exRuns (g : G) (q : ℕ) (fs : List Fr) (cn : Cn) (cu : Cur) (x c0 S lo hi d n : ℕ) (nx : Ex) : Out :=
-  Option.rec (motive := fun _ => Out) none (fun nx' => witROneK g q fs cn cu x c0 S lo hi nx')
+  Option.rec (motive := fun _ => Out) none (fun nx' => witRK g q fs cn cu x c0 S lo hi nx')
     (runsNext c0 S lo hi d n nx)
 
 /-- The next of `n` cells expected (`oneEx`'s `pts`). -/
@@ -276,7 +292,7 @@ def oneExK (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) (cn : C
     (oneNone g q si c pp fs cn cu x)
     (fun cw => exWit g fs cn cu x cw)
     (fun r lv arms => srcOne cn cu x r lv arms)
-    (fun c0 S lo hi nx _ => witROneK g q fs cn cu x c0 S lo hi nx)
+    (fun c0 S lo hi nx _ => witRK g q fs cn cu x c0 S lo hi nx)
     (fun c0 S lo hi => rdefOne q c cn cu x c0 S lo hi)
     (fun l acc fin nx _ => exFac cn cu x l acc fin nx)
     (fun c0 S lo hi kk => exWitQ cn cu x c0 S lo hi kk)
@@ -304,7 +320,11 @@ theorem oneExK_eq (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) 
       | some nx' => witROne g q fs cn cu x c0 S lo hi nx'
       | none => none)
     unfold exRuns
+    rw [witRK_eq]
     cases runsNext c0 S lo hi d n nx <;> rfl
+  | witR c0 S lo hi nx =>
+    show witRK g q fs cn cu x c0 S lo hi nx = witROne g q fs cn cu x c0 S lo hi nx
+    rw [witRK_eq]
   | _ => rfl
 
 /-- The kinds a guard applies to (`guardOk`: 3, 5, 6, 11, 18, 26, 31): bit `k` of `2214856808`. -/

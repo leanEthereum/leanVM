@@ -183,8 +183,7 @@ theorem layer_cur {first : ℕ} (hf : first < 2) {C : CallRel} (hC : CallRel.Le 
     (h : Stmt.HoldsList C rd σ body False kret) :
     σ (.n (layOff first + 807)) = σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (48 + 2 * y) ∧
       ∃ ws, kret (ws ++ [σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (84 + 2 * y)]) := by
-  subst hbd
-  rw [layerT_split, holdsList_append, holdsList_noRet _ (layA_noRet hf)] at h
+  rw [hbd, layerT_split, holdsList_append, holdsList_noRet _ (layA_noRet hf)] at h
   replace h := h.2
   rw [holdsList_append] at h
   obtain ⟨-, hrec0, -, hloopC, e727, -, hremC, h⟩ := packSetupT_holds h
@@ -308,8 +307,7 @@ theorem vk_curs {C : CallRel} (hC : CallRel.Le C (coreProgram.Rel rd)) {σ : Val
     {body : List Stmt} (hbd : body = vkT) (hb : Stmt.HoldsList C rd σ body False kret) :
     σ (.n (val% «verify_keccak» "step_g@2")) = gen ^ ((τ - 3) / krStep) ∧ σ (.n (val% «verify_keccak» "rem_g@3")) = gen ^ ((τ - 3) % krStep) ∧
       ∀ s < 12, σ (.n (vkCurV s)) = σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ (1 + s * (84 + 2 * (τ - 3))) := by
-  subst hbd
-  rw [vkT, holdsList_append, holdsList_append, holdsList_append, holdsList_append, holdsList_append] at hb
+  rw [hbd, vkT, holdsList_append, holdsList_append, holdsList_append, holdsList_append, holdsList_append] at hb
   obtain ⟨-, -, h33, h47, -, -, -, -, -, -, -, -, hb⟩ := vkHeadT_holds hτ1 hτ2 htg hb
   rw [holdsList_noRet _ vkFirstT_noRet] at hb
   replace hb := hb.2

@@ -14,6 +14,7 @@ import Common.SequenceFin
 import Common.XmssCost
 import Common.SphincsCost
 import Common.ByteArray
+import Common.LoopWalk
 
 /-! The random-permutation model and the indifferentiability of the sponge (Keccak-256) from a
 random oracle, with one oracle (`H`) or two (`H` and direct permutation calls `F`), the transfer of

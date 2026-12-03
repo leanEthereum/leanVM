@@ -25,8 +25,9 @@ dominating `SET` wrote, and a constant `SET` into a destination (`set_const`) is
 
 * atoms (`emitAtom`): `const` a `SET` (`form 1`: pooled, nothing, an identical `SET` dominating);
   `add` an `XOR a b d`, `mul` a `MUL a b d` (`form 1`: interned, nothing, an identical one
-  dominating; filed only where it writes `d` or checks its booleanity, a division's back-solve never); `copy` nothing on
-  one cell, else `MUL s one d`; `load` a `DEREF p off d` (`form 1`: shared, nothing, a `DEREF` of
+  dominating; filed only where it writes `d` or checks its booleanity, a division's back-solve never); each of the
+  three `form 4`: emitted but not filed, where no later statement reads it from the scope (`fileUnless`);
+  `copy` nothing on one cell, else `MUL s one d`; `load` a `DEREF p off d` (`form 1`: shared, nothing, a `DEREF` of
   `(p, off)` into `d` dominating, `Scope::load_cells`; `form 2`: `p` a frame address `base·g^e`,
   folded into `DEREF base (e + off) d`); `touch` a `DEREF`; `assertEq` `MUL a one b`
   (`StmtKind::AssertEq` is `copy(a, b)`); `assertNe` `MUL x inv p` and `SET p 1`, the assertion, a check of the
@@ -518,9 +519,13 @@ noncomputable def put (i : EInstr) (st : St) : St := fileLoad i (push i (eff i s
 noncomputable def setAvail (c : ℕ) (i : EInstr) (st : St) : St :=
   { st with sc := { st.sc with avail := setF i indexDepth st.sc.avail c } }
 
-/-- `SET c (k0, k1)`, filed. -/
-noncomputable def setConst (c k0 k1 : ℕ) (st : St) : St :=
-  setAvail c (.set c (.lit k0 k1)) (put (.set c (.lit k0 k1)) st)
+/-- File `i` under `c` unless `u` (an atom of site form `4`, whose instruction no later statement reads). Filing
+less is sound: a test that needs an instruction filed fails without it. -/
+noncomputable def fileUnless (u : Bool) (c : ℕ) (i : EInstr) (st : St) : St := bif u then st else setAvail c i st
+
+/-- `SET c (k0, k1)`, filed unless `u`. -/
+noncomputable def setConst (u : Bool) (c k0 k1 : ℕ) (st : St) : St :=
+  fileUnless u c (.set c (.lit k0 k1)) (put (.set c (.lit k0 k1)) st)
 
 /-- `MUL src k p`, a frame address `p = base·g^e` materialized (`Plumb.fa`): `src` its base and `k`
 holding `g^e`, or `src` a written address `base·g^e'` below it and `k` holding `g^(e - e')`;
@@ -540,7 +545,7 @@ noncomputable def emitFa (X : Ctx) (src k p : ℕ) (st : St) : St :=
 /-- One piece of plumbing. -/
 noncomputable def plumb1 (X : Ctx) (p : Plumb) (st : St) : St :=
   match p with
-  | .const c k0 k1 => setConst c k0 k1 st
+  | .const c k0 k1 => setConst false c k0 k1 st
   | .gp c e => setAvail c (.set c (.gp e)) (put (.set c (.gp e)) st)
   | .selfFp q o =>
       match put (.deref q 0 o .cell) (put (.deref q 0 0 .fp) (freshW q st)) with
@@ -599,9 +604,9 @@ noncomputable def hintW (loc : Trie ℕ) : Core.Hint → St → St
 
 /-- `XOR` or `MUL` `i` writing `d`, filed under `d` only where it writes it fresh (a division
 back-solves an operand, `LOp::Solve`, which the compiler never interns), or where it checks `d`'s
-booleanity (`idemNew`). -/
-noncomputable def putArith (d : ℕ) (i : EInstr) (st : St) : St :=
-  bif bit st.must d && !idemNew st.sc d i then put i st else setAvail d i (put i st)
+booleanity (`idemNew`), and unless `u`. -/
+noncomputable def putArith (u : Bool) (d : ℕ) (i : EInstr) (st : St) : St :=
+  bif bit st.must d && !idemNew st.sc d i then put i st else fileUnless u d i (put i st)
 
 /-- `p` the frame address of the run from `r0`, at the frame pointer `fpc` (`stack_addr`), kept
 if the scope already has it there (`Scope::mat_cells`); filed elsewhere, a failure (test 53): the
@@ -627,13 +632,13 @@ noncomputable def plumbsS (X : Ctx) (ps : List Plumb) (st : St) : St :=
 noncomputable def emitAtom (X : Ctx) (loc : Trie ℕ) (s : Site) : Core.Atom → St → St
   | .const d x, st =>
       bif Nat.beq s.form 1 then need (availSet st.sc (cellOf loc d) (.lit (limbNat x 0) (limbNat x 1))) 10 st
-      else setConst (cellOf loc d) (limbNat x 0) (limbNat x 1) st
+      else setConst (Nat.beq s.form 4) (cellOf loc d) (limbNat x 0) (limbNat x 1) st
   | .add d a b, st =>
       bif Nat.beq s.form 1 then need (availXor st.sc (cellOf loc d) (cellOf loc a) (cellOf loc b)) 11 st
-      else putArith (cellOf loc d) (.xor (cellOf loc a) (cellOf loc b) (cellOf loc d)) st
+      else putArith (Nat.beq s.form 4) (cellOf loc d) (.xor (cellOf loc a) (cellOf loc b) (cellOf loc d)) st
   | .mul d a b, st =>
       bif Nat.beq s.form 1 then need (availMul st.sc (cellOf loc d) (cellOf loc a) (cellOf loc b)) 12 st
-      else putArith (cellOf loc d) (.mul (cellOf loc a) (cellOf loc b) (cellOf loc d)) st
+      else putArith (Nat.beq s.form 4) (cellOf loc d) (.mul (cellOf loc a) (cellOf loc b) (cellOf loc d)) st
   | .copy d s', st =>
       bif Nat.beq (cellOf loc d) (cellOf loc s') then st
       else copyBnd (cellOf loc d) (cellOf loc s')

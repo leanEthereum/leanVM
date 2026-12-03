@@ -19,9 +19,9 @@ definition of the emitter they reach without the kernel's detours (matchers, `co
 structure updates; see `LeanVM.Guest.KernelCopy`), and states each check's copy equal to it (`emitOkK2CLS.kc_eq`,
 …), which the kernel checks: a pack rewrites its check to the copy and decides that.
 
-Two passes over the body, `B2C.lastOkC` and `CplK.selsL` (in `CplK.qOf`), are replaced by their forms on the
-recursor (`lastOkCK`, `selsLK`): the copies that reach them are equal to their originals by these equations
-(`kernel_copy`'s `replace`), the others definitionally.
+Two passes over the body, `B2C.lastOkC` and `CplK.selsL` (in `CplK.qOf`), and the cells of an atom's or a call's
+values (`cellsOfK`) are replaced by their forms on the recursor (`lastOkCK`, `selsLK`, `cellsOfR`): the copies that
+reach them are equal to their originals by these equations (`kernel_copy`'s `replace`), the others definitionally.
 
 The statements' handlers keep their matchers (`matches_kept`): the kernel evaluates a walk lazily from its last
 state, and with them unfolded a long body's walk recurses past the kernel's stack.
@@ -298,6 +298,16 @@ theorem nxFromK_eq (locs : List ℕ) (n : ℕ) : ∀ (ta : List Core.V) (p : ℕ
     rw [getK_eq, nxFromK_eq locs n ta (p + 1), List.zipIdx_cons, List.filterMap_cons]
     cases Nat.beq (locs.getD v.idx 0) (n + (2 + p)) <;> rfl
 
+/-- `cellsOfK` on the recursor: `List.map` goes through its structural recursion's `brecOn` at each value. -/
+noncomputable def cellsOfR (cl : Core.V → ℕ) : List Core.V → List ℕ :=
+  List.rec (motive := fun _ ↦ List ℕ) [] fun v _ r ↦ cl v :: r
+
+theorem cellsOfR_eq : @cellsOfR = @cellsOfK := by
+  funext cl vs
+  induction vs with
+  | nil => rfl
+  | cons v vs ih => exact congrArg (cl v :: ·) ih
+
 theorem nextCellsK_eq : @nextCellsK = @B2C.nextCells :=
   funext fun locs ↦ funext fun n ↦ funext fun ta ↦ nxFromK_eq locs n ta 0
 
@@ -310,6 +320,6 @@ kernel_copy emitOkK2CLS walkPH CplK.hooks ShareK.hooks within LeanVM.Guest.Emit 
   matches_kept sIte sIteH sMatch sMatchH sCall sCallIf sDispatch sRet pop plumb1 matchHead aCons aConsH semCallOk
     semDispOk
   rebuild St Scope CplK.CS
-  replace lastOkCK_eq selsLK_eq
+  replace lastOkCK_eq selsLK_eq cellsOfR_eq
 
 end LeanVM.Guest.Emit

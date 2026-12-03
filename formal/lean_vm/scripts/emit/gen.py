@@ -7,7 +7,8 @@ How a site is read (each statement's own first instruction is fixed by its kind 
 * `pre`, the plumbing the statement materializes first: the `SET`s and self frame pointer pairs (`plumb_at`) before
   its own first instruction; a statement with no instruction of its own takes none, but the last of its block, which
   takes the plumbing left before the block's end;
-* `form`: a `const`, `add` or `mul` an identical instruction dominates is `1` (shared, nothing emitted); `assertNe`
+* `form`: a `const`, `add` or `mul` an identical instruction dominates is `1` (shared, nothing emitted), one whose
+  instruction no later statement reads from the scope `4` (filed nowhere, `emit.unread`); `assertNe`
   `1` when its `SET` comes first; a call's bits from its stores; a `callIf` `4` when a conditional call;
 * `cells`, `tgts`, `tbl`, `mid`: the plumbing cells, jump targets and table slot its instructions name."""
 import ast
@@ -541,5 +542,8 @@ def choices(prog, k):
     fp0 = loop_fp(X, c['code'], D['fs'][k], len(params))
     st = g.init([], fp0)
     g.emit_l(body, st)
+    # a `const`, `add` or `mul` whose filed instruction no statement reads files none (form `4`)
+    for s in E.unread(X, params, body, c['locs'], g.sites, D['fs'][k], fp0):
+        s['form'] = 4
     prog.memo['choices', k] = g.sites, fp0
     return g.sites, fp0

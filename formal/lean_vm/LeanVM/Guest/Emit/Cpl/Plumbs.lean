@@ -90,7 +90,7 @@ theorem seg_plumb1 (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : N
     Seg X L fp st (plumb1 X p st) 0 := by
   cases p with
   | const c k0 k1 =>
-      simp only [plumb1, setConst] at hg ⊢
+      simp only [plumb1, setConst, fileUnless, Bool.cond_false] at hg ⊢
       have hv := statImm_sound hc.pows hS hpk
       exact seg_setAvail (seg_put hc (sfx_of (keeps_setAvail _ _ _).grows hg hfin) noJump_set fun _ ↦ by show L.read _ = _; rw [rd_add]; exact hv)
         fun _ o k h ↦ by cases h; exact hv

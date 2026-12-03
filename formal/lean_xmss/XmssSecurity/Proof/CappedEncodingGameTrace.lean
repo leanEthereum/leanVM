@@ -3219,45 +3219,12 @@ theorem detailed_execution_verified_chain_query_cached_as
         some output := by
   have hparameter :=
     (capped_detailed_execution_key_components_consistent adversary execution hmem).1
-  unfold detailedGameWithCache detailedGameCore at hmem
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
-  obtain ⟨⟨⟨publicKey, secretKey⟩, keyCache⟩, _hkeygen, hrest⟩ := hmem
-  unfold detailedGameAfterKeygen at hrest
-  simp only at hrest
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hrest
-  obtain ⟨⟨⟨forgery, signingLog⟩, adversaryCache⟩, _hadversary, hverifyRest⟩ := hrest
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hverifyRest
-  obtain ⟨⟨verified, finalCache⟩, hverify, hfinal⟩ := hverifyRest
-  simp only [simulateQ_pure, StateT.run_pure, support_pure,
-    Set.mem_singleton_iff] at hfinal
-  cases hfinal
-  simp only at hparameter hverified hdecode ⊢
-  subst verified
-  have hroute :
-      simulateQ romImpl
-          (Concrete.scheme.verify publicKey forgery.leafIndex forgery.message forgery.signature) =
-        simulateQ (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
-          (Concrete.verify publicKey forgery.leafIndex forgery.message forgery.signature :
-            OracleComp HashSpec Bool) := by
-    simp only [Concrete.scheme, romImpl]
-    change simulateQ (unifFwdImpl HashSpec +
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp)))
-      (liftM (Concrete.verify publicKey forgery.leafIndex forgery.message forgery.signature :
-        OracleComp HashSpec Bool)) = _
-    exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
-      (Concrete.verify publicKey forgery.leafIndex forgery.message forgery.signature :
-        OracleComp HashSpec Bool)
-  rw [hroute] at hverify
-  have hdecodePublic : TargetSum.decodeDigest
-      (Concrete.CacheView.encodingHash finalCache publicKey.parameter forgery.leafIndex
-        (forgery.message, forgery.signature.randomness)) = some encoding := by
-    rw [hparameter]
-    exact hdecode
-  rw [← hparameter]
-  exact Concrete.CacheReplay.verify_true_chain_query_cached_as_in_largerCache publicKey
-    forgery.leafIndex forgery.message forgery.signature encoding chain offset hoffset
-    adversaryCache finalCache finalCache hverify hdecodePublic le_rfl
+  obtain ⟨adversaryCache, hverify⟩ := capped_detailed_execution_verify_mem adversary execution hmem
+  rw [hverified] at hverify
+  rw [← hparameter] at hdecode ⊢
+  exact Concrete.CacheReplay.verify_true_chain_query_cached_as_in_largerCache execution.1.publicKey
+    execution.1.forgery.leafIndex execution.1.forgery.message execution.1.forgery.signature encoding
+    chain offset hoffset adversaryCache execution.2 execution.2 hverify hdecode le_rfl
 
 theorem Wots.walk_signChain_eq_honest (step : Nat → Digest → Digest)
     (digit : Digit) (offset : Nat) (secret : Digest) :

@@ -91,13 +91,7 @@ theorem containsK_eq (l : List ℕ) (a : ℕ) : containsK l a = l.contains a := 
     · subst h; simp
     · simp [h, Ne.symm h]
 
-theorem findK_eq (t : PowTree) (k : ℕ) : findK t k = t.find k := by
-  induction t with
-  | leaf => rfl
-  | node k' e l r ihl ihr =>
-    simp only [findK, PowTree.find] at ihl ihr ⊢
-    rw [ihl, ihr, bool_rec_eq, bool_rec_eq, beq_dec]
-    rfl
+theorem findK_eq (t : PowTree) (k : ℕ) : findK t k = t.find k := rfl
 
 theorem cons4_eq {α : Type} (x : α) (l : List α) : cons4 x l = (x :: l).take 4 := by
   rcases l with _ | ⟨a, _ | ⟨b, _ | ⟨c, l⟩⟩⟩ <;> rfl
@@ -862,7 +856,8 @@ theorem find_okW {g : PowTree} (hg : g.OkW) {k e : ℕ} (h : g.find k = some e) 
   | leaf => exact absurd h (by simp [PowTree.find])
   | node k' e' l r ihl ihr =>
     have hf : (PowTree.node k' e' l r).find k =
-        (bif k == k' then some e' else bif Nat.blt k k' then l.find k else r.find k) := rfl
+        (bif k == k' then some e' else bif Nat.blt k k' then l.find k else r.find k) :=
+      PowTree.find_node ..
     rw [hf] at h
     simp only [Bool.cond_eq_ite, beq_iff_eq] at h
     split_ifs at h with h1 h2
