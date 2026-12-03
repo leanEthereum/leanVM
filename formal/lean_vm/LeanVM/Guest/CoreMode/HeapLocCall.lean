@@ -238,7 +238,7 @@ theorem exSem_sigRun (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ ×
     ExSem T S.σ P Pq e := by
   unfold sigRun at hs
   obtain ⟨hidx, hs⟩ := kif_none hs
-  simp only [Bool.and_eq_true] at hidx
+  simp only [sigIdxK_eq, Bool.and_eq_true] at hidx
   unfold dRun at hd
   simp only [natSeq_eq, Bool.and_eq_true, Bool.or_eq_true] at hd
   obtain ⟨⟨hb, hlo⟩, hhi⟩ := hd
