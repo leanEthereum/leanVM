@@ -199,7 +199,6 @@ theorem post_mem {env : EnvH} {live bs : List Hole} {top : Word} {regs : Reg →
   · dsimp only [stMem]
     rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)), MachineState.getMem_setMem_eq]
 
-set_option maxHeartbeats 4000000 in
 set_option rv_sym.heap true in
 /-- **The allocation** (labels 50 to 76): from `Fst`, the stop where the buffer finds no room, the `Ok` header for
 `count = 1`, else the loop's head `Hd` at `j = 1`. -/
