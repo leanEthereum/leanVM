@@ -845,7 +845,8 @@ impl Gen<'_> {
                 return e;
             }
         }
-        let n = self.lit128();
+        // A literal below 2^64, which is in `K`.
+        let n = u128::from(self.src.edgy_u64());
         (Ex::Lit(n), self.lanes(|_| lit(n)))
     }
 

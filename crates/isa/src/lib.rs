@@ -10,6 +10,8 @@ mod program;
 mod prover;
 
 pub use pretty::{pretty_f64, pretty_integer};
+#[cfg(feature = "fuzzing")]
+pub use program::stale;
 pub use program::{Program, g_pow};
 pub use prover::{Prover, Stats};
 use std::collections::HashMap;

@@ -13,6 +13,17 @@ fn payload(src: &mut Source, symbols: usize) -> Vec<Symbol> {
     (0..symbols).map(|_| src.u64() as u128).collect()
 }
 
+/// A payload as whole blobs, the last one zero-filled past it.
+fn to_blobs(rows: &[Symbol]) -> Vec<Blob> {
+    rows.chunks(BLOB_SYMBOLS)
+        .map(|chunk| {
+            let mut blob = [0; BLOB_SYMBOLS];
+            blob[..chunk.len()].copy_from_slice(chunk);
+            blob
+        })
+        .collect()
+}
+
 /// A `K`-element XORed over the payload's symbols: any 128-bit word is one.
 fn xor_sum(rows: &[Symbol]) -> Symbol {
     rows.iter().fold(0, |acc, s| acc ^ s)
@@ -30,17 +41,15 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         7 => (DA_MAX_ROWS + 1) * BLOB_SYMBOLS,
         _ => src.below(9 * BLOB_SYMBOLS),
     };
-    let valid = symbols.is_multiple_of(BLOB_SYMBOLS) && symbols / BLOB_SYMBOLS <= DA_MAX_ROWS && symbols > 0;
+    // A payload is whole blobs, its last one zero-filled: what counts is how many.
+    let valid = (1..=DA_MAX_ROWS).contains(&symbols.div_ceil(BLOB_SYMBOLS));
     ctx.note(format!("lean_da {} symbols", symbols));
     let rows = if valid || symbols < (4 << 20) {
         payload(src, symbols)
     } else {
         vec![0; symbols]
     };
-    let blobs: Vec<Blob> = rows
-        .chunks(BLOB_SYMBOLS)
-        .map(|chunk| chunk.try_into().unwrap_or([0; BLOB_SYMBOLS]))
-        .collect();
+    let blobs = to_blobs(&rows);
     let result =
         catch(|| BlobMatrix::build(&blobs)).map_err(|(m, l)| Finding::panic(&m, &l).in_context("BlobMatrix::build"))?;
     let matrix = match (result, valid) {
@@ -61,8 +70,8 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         }
         (Ok(_), false) => {
             return Err(Finding::high(
-                "BlobMatrix::build accepted a payload that is not whole blobs",
-                format!("{symbols} symbols"),
+                "BlobMatrix::build accepted a blob count outside 1 to DA_MAX_ROWS",
+                format!("{} blobs", blobs.len()),
             ));
         }
         (Ok(matrix), true) => matrix,
@@ -111,7 +120,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         .collect();
     if matrix.n_blobs() > 0 {
         // The tree's root, then the blob count as a little-endian 32-byte word.
-        let tree_root = merkle_root_padded(&blob_roots, DA_MAX_ROWS);
+        let tree_root = merkle_root_padded(&blob_roots, DA_MAX_ROWS, padding_root);
         let count = (matrix.n_blobs() as u128).to_le_bytes();
         let expected = lean_da_hash(&[&tree_root[..], &count, &[0; 16]].concat());
         if matrix.commitment() != expected {
@@ -152,15 +161,9 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     // Deterministic, and linear: a second payload's codewords XOR to the codewords of the XOR.
     if src.chance(1, 4) {
         let other_rows = payload(src, symbols);
-        let other_blobs: Vec<Blob> = other_rows
-            .chunks(BLOB_SYMBOLS)
-            .map(|chunk| chunk.try_into().unwrap_or([0; BLOB_SYMBOLS]))
-            .collect();
+        let other_blobs = to_blobs(&other_rows);
         let sum: Vec<Symbol> = rows.iter().zip(&other_rows).map(|(a, b)| a ^ b).collect();
-        let sum_blobs: Vec<Blob> = sum
-            .chunks(BLOB_SYMBOLS)
-            .map(|chunk| chunk.try_into().unwrap_or([0; BLOB_SYMBOLS]))
-            .collect();
+        let sum_blobs = to_blobs(&sum);
         let (eo, es) = (encode_rows(&other_blobs), encode_rows(&sum_blobs));
         let first = matrix.row(0).expect("a blob").to_owned();
         let (eo, es) = (eo.chunks(CODEWORD_SYMBOLS), es.chunks(CODEWORD_SYMBOLS));
@@ -218,8 +221,8 @@ fn merkle_root(leaves: &[[u8; 32]]) -> [u8; 32] {
 }
 
 /// A Merkle root over `leaves` padded with zeros to `n`.
-fn merkle_root_padded(leaves: &[[u8; 32]], n: usize) -> [u8; 32] {
+fn merkle_root_padded(leaves: &[[u8; 32]], n: usize, padding: [u8; 32]) -> [u8; 32] {
     let mut padded = leaves.to_vec();
-    padded.resize(n, [0; 32]);
+    padded.resize(n, padding);
     merkle_root(&padded)
 }

@@ -34,6 +34,17 @@ pub static TARGETS: &[&Target] = &[
 const PROVE_MAX_LOG_MEM: usize = 20;
 const PROVE_MAX_CYCLES: usize = 1 << 16;
 
+/// The program's instructions, one per line with its `pc`, and its main frame: what a finding about a run shows.
+fn listing(program: &Program) -> String {
+    let ops: Vec<String> = program
+        .prog
+        .iter()
+        .enumerate()
+        .map(|(pc, op)| format!("{pc:4} {op:?}"))
+        .collect();
+    format!("main frame {}\n{}", program.main_frame, ops.join("\n"))
+}
+
 /// The whole oracle on one program. `built`, when the generator made it, also checks the run's memory.
 pub fn check(
     program: &Program,
@@ -51,7 +62,7 @@ pub fn check(
             if built.is_some_and(|b| !b.broken) {
                 return Err(Finding::high(
                     format!("{context}: a program the generator ran fails: {}", fault_kind(&e.fault)),
-                    format!("{e}"),
+                    format!("{e}\n\n{}", listing(program)),
                 ));
             }
             return Ok(());

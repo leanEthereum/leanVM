@@ -184,35 +184,27 @@ fn planned(src: &mut Source, ctx: &Ctx) -> Outcome {
     Ok(())
 }
 
-/// Forward then inverse is the identity, and the inverse of a rate-`r` codeword has zeros above the message.
+/// Forward then inverse is the identity, and the inverse of a rate-`r` codeword has zeros above the message. A table
+/// inverts exactly its own domain.
 fn round_trip(src: &mut Source, ctx: &Ctx) -> Outcome {
     let log_d = src.range(0, 16);
-    let extra = if src.chance(1, 4) { src.below(4) } else { 0 };
-    let dim = (log_d + extra).min(63);
     let rate = src.below(log_d.min(3) + 1);
-    ctx.note(format!("round trip rate {rate} extra {}", extra.min(1)));
-    let ntt = AdditiveNttF64::standard(dim);
+    ctx.note(format!("round trip rate {rate}"));
+    let ntt = AdditiveNttF64::standard(log_d);
     let msg = bulk_k(src, 1 << (log_d - rate));
     let mut data = vec![F64::ZERO; 1 << log_d];
     data[..msg.len()].copy_from_slice(&msg);
-    if dim == log_d {
-        ntt.encode_interleaved_in_place(data.as_mut_slice(), 1, rate);
-    } else {
-        for replica in data.chunks_mut(msg.len()) {
-            replica.copy_from_slice(&msg);
-        }
-        forward_scalar(&ntt, &mut data, 1, rate);
-    }
+    ntt.encode_interleaved_in_place(data.as_mut_slice(), 1, rate);
     ntt.inverse_transform(&mut data);
     check!(
         data[..msg.len()] == msg[..],
         "inverse_transform",
-        "2^{log_d} words, dim {dim}, rate {rate}: the message is not recovered"
+        "2^{log_d} words, rate {rate}: the message is not recovered"
     );
     check!(
         data[msg.len()..].iter().all(|w| w.0 == 0),
         "inverse_transform",
-        "2^{log_d} words, dim {dim}, rate {rate}: a codeword has coefficients above its degree bound"
+        "2^{log_d} words, rate {rate}: a codeword has coefficients above its degree bound"
     );
     Ok(())
 }

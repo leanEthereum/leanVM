@@ -7,6 +7,7 @@ use crate::findings::normalize;
 use crate::programs::{self, CompileFailure};
 use crate::{Ctx, Finding, Outcome, Source};
 use isa::Program;
+use leanvm_core::cpu::{Execution, Fault};
 use primitives::field::F128;
 
 /// Runs longer than this are not proven: a generated program is small, and a long one is the generator's doing.
@@ -24,18 +25,23 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     for f in &g.features {
         ctx.note(*f);
     }
-    let (program, witness) = compile(&source, &g, "dsl-gen")?;
-    let (exec, _) = programs::execute2(&program, &witness, Some(g.public_input));
-    ctx.note(format!(
-        "ran, {} cycles",
-        bucket(exec.as_ref().map(|e| e.cycles).unwrap_or(0))
-    ));
+    let (program, witness) = match compile(&source, &g, "dsl-gen") {
+        // The generator does not keep a function's `HeapBuf`s ahead of its first call, which the compiler can
+        // refuse; the programs whose late `HeapBuf`s it hoists still compile.
+        Err(f) if late_heap_buf(&f) => {
+            ctx.note("late HeapBuf refused");
+            return Ok(());
+        }
+        other => other?,
+    };
+    let exec = run_expect(&program, &witness, g.public_input, &source, &g, "dsl-gen")?;
+    ctx.note(format!("ran, {} cycles", bucket(exec.cycles)));
     let prove = match ctx.depth {
         0 => false,
         1 => src.chance(1, 8),
         _ => true,
     };
-    if prove && exec.as_ref().map(|e| e.cycles).unwrap_or(0) <= PROVE_CYCLES {
+    if prove && exec.cycles <= PROVE_CYCLES {
         drop(exec);
         prove_and_perturb(
             &program,
@@ -53,6 +59,12 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
 /// A coarse size, for notes.
 pub fn bucket(n: usize) -> String {
     format!("<2^{}", usize::BITS - n.leading_zeros())
+}
+
+/// The compiler's refusal of a `HeapBuf` some run reaches after its function's first call, which it cannot hoist: a
+/// rule the generator does not follow.
+pub fn late_heap_buf(f: &Finding) -> bool {
+    f.detail.contains("follows the function's first call")
 }
 
 /// The program with the generator's witness streams installed.
@@ -81,6 +93,32 @@ fn short(m: &str) -> String {
     let m = normalize(m);
     let m = m.split('`').next().unwrap_or(&m).to_string();
     m.chars().take(90).collect()
+}
+
+/// Run on the public input the generator computed: any fault is the program computing something else.
+pub fn run_expect(
+    program: &Program,
+    witness: &[(String, Vec<Vec<F128>>)],
+    pi: [F128; 2],
+    source: &str,
+    g: &Generated,
+    context: &str,
+) -> Result<Execution, Finding> {
+    match leanvm_core::cpu::execute(program, witness, pi) {
+        Ok(exec) => Ok(exec),
+        Err(e) => {
+            let kind = match &e.fault {
+                Fault::Conflict { cell, .. } if *cell < 2 => "publishes another public input".to_string(),
+                Fault::Conflict { hint: Some(h), .. } => format!("conflict in hint {h}"),
+                Fault::Conflict { .. } => "a write-once conflict (an assertion fails)".to_string(),
+                other => format!("faults: {}", programs::fault_kind(other)),
+            };
+            Err(Finding::high(
+                format!("{context}: a generated program {kind}"),
+                format!("{e}\n\n{}", annotated(source, g)),
+            ))
+        }
+    }
 }
 
 /// Prove and verify, then check the proof does not verify for a neighbouring statement.

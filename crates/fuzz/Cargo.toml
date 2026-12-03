@@ -43,7 +43,7 @@ exp_leanvm_core = { package = "experimental_lean_vm_core", path = "../experiment
 # The shared crates.
 fiat_shamir = { package = "fiat_shamir_prover", path = "../fiat_shamir_prover", features = ["fuzzing"] }
 verifier.workspace = true
-isa.workspace = true
+isa = { workspace = true, features = ["fuzzing"] }
 keccak256.workspace = true
 lean_compiler = { package = "zkdsl_compiler", path = "../zkdsl_compiler" }
 lean_da.workspace = true

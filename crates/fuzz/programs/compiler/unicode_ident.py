@@ -1,6 +1,6 @@
-# expect: ok
+# expect: compile-error non-ASCII
 # public_input: GEN, 0
-# A non-ASCII identifier: a char boundary slice would panic in a byte-indexed lexer.
+# A non-ASCII identifier: refused with an error, where a char boundary slice would panic in a byte-indexed lexer.
 from snark_lib import *
 
 def main():

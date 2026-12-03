@@ -1,7 +1,8 @@
-# expect: exec-fail witness stream `x` exhausted
+# expect: exec-fail write-once conflict
 # witness x: GEN ** 4
 # An unchecked scrutinee one past the table: the slot read holds an earlier pc, so the dispatch jumps backwards and
-# re-runs the hint, which finds its stream empty. Shows the dispatch is an arbitrary jump without the range check.
+# re-runs the `HeapBuf`'s allocation, whose pointer cell is already written. Shows the dispatch is an arbitrary jump
+# without the range check.
 from snark_lib import *
 
 

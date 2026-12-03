@@ -143,7 +143,8 @@ impl WitnessView<'_> {
         &mut self.q[offset..][..crate::keccak::SLOTS * steps]
     }
 
-    /// The instructions' words of the stacked bytecode, the boundary tuples' [`Coord::Public`] source.
+    /// The stacked bytecode's columns, column `s` slot `s` of every instruction: the boundary tuples'
+    /// [`Coord::Public`] source.
     fn instructions(&self) -> Vec<&[u64]> {
         let per = self.stacked.len() >> verifier::layout::BUS_BITS;
         self.stacked.chunks_exact(per).collect()
@@ -340,7 +341,7 @@ fn eval(cols: &[&[F64]], public: &[&[u64]], c: &Coord, row: usize, gpow: &[F64])
         Coord::Prod(i, j, k) => primitives::field::g_pow(*k as usize) * cols[*i][row] * cols[*j][row],
         Coord::Sum(cs) => cs.iter().map(|c| eval(cols, public, c, row, gpow)).sum(),
         Coord::Index => gpow.get(row).copied().unwrap_or_else(|| primitives::field::g_pow(row)),
-        Coord::Public(column) => F64(public.get(row).map(|words| words[*column]).unwrap_or(0)),
+        Coord::Public(column) => F64(public.get(*column).and_then(|c| c.get(row)).copied().unwrap_or(0)),
     }
 }
 

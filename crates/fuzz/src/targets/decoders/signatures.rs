@@ -283,7 +283,7 @@ fn fresh(src: &mut Source, ctx: &Ctx, f: &Fixtures) -> Outcome {
         if back != sig {
             return Err(Finding::high("leanSPHINCS signature does not round-trip its bytes", ""));
         }
-        if lean_sphincs::verify(pk, &msg, &back) {
+        if !lean_sphincs::verify(pk, &msg, &back) {
             return Err(Finding::high(
                 "lean_sphincs::verify refused a fresh honest signature",
                 "",

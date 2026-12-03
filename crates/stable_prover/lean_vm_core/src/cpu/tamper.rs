@@ -154,7 +154,8 @@ impl WitnessView<'_> {
         (0..self.n_columns()).map(|c| self.column(c)).collect()
     }
 
-    /// The instructions' words of the stacked bytecode, the boundary tuples' [`Coord::Public`] source.
+    /// The stacked bytecode's columns, column `s` slot `s` of every instruction: the boundary tuples'
+    /// [`Coord::Public`] source.
     fn instructions(&self) -> Vec<&[u64]> {
         let per = self.stacked.len() >> verifier::layout::BUS_BITS;
         self.stacked.chunks_exact(per).collect()
@@ -243,8 +244,10 @@ impl WitnessView<'_> {
                 }
             }
         }
-        if balance.values().any(|&n| n != 0) {
-            return Err("bus".into());
+        let unbalanced: Vec<(&Vec<u64>, &isize)> = balance.iter().filter(|(_, n)| **n != 0).collect();
+        if let Some((tuple, n)) = unbalanced.first() {
+            // The key stays `bus`; the detail after it names one tuple, for triage.
+            return Err(format!("bus: {} tuples off, e.g. {n:+} x {tuple:x?}", unbalanced.len()));
         }
         // Every read count is nonzero.
         for block in &self.layout.count {
@@ -371,7 +374,7 @@ pub fn committed_columns(t: usize) -> usize {
 }
 
 /// A flush coordinate at `row`, over global columns. `gpow` holds `g^z` for the index coordinate;
-/// `public` the instructions' words, the boundary tuples' [`Coord::Public`] source.
+/// `public` the stacked bytecode's columns, the boundary tuples' [`Coord::Public`] source.
 fn eval(cols: &[&[F64]], public: &[&[u64]], c: &Coord, row: usize, gpow: &[F64]) -> F64 {
     match c {
         Coord::Const(v) => *v,
@@ -380,7 +383,11 @@ fn eval(cols: &[&[F64]], public: &[&[u64]], c: &Coord, row: usize, gpow: &[F64])
         Coord::Prod(i, j, k) => primitives::field::g_pow(*k as usize) * cols[*i][row] * cols[*j][row],
         Coord::Sum(cs) => cs.iter().map(|c| eval(cols, public, c, row, gpow)).sum(),
         Coord::Index => gpow.get(row).copied().unwrap_or_else(|| primitives::field::g_pow(row)),
-        Coord::Public(slot) => F64(public.get(row).map(|words| words[*slot]).unwrap_or(0)),
+        Coord::Public(slot) => F64(public
+            .get(*slot)
+            .and_then(|column| column.get(row))
+            .copied()
+            .unwrap_or(0)),
     }
 }
 

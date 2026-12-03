@@ -44,6 +44,18 @@ impl From<CompiledProgram> for Program {
     }
 }
 
+/// A program that runs `executed` but commits to `committed`'s stacked bytecode and Fiat-Shamir IV: the program a
+/// prover lying about the bytecode it ran proves. Only the fuzzer builds one.
+#[cfg(feature = "fuzzing")]
+pub fn stale(executed: CompiledProgram, committed: &Program) -> Program {
+    assert_eq!(executed.prog.len(), committed.prog.len(), "one bytecode length");
+    Program {
+        compiled: executed,
+        stacked_bytecode: committed.stacked_bytecode.clone(),
+        bytecode: committed.bytecode.clone(),
+    }
+}
+
 impl Deref for Program {
     type Target = CompiledProgram;
 

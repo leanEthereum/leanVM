@@ -24,7 +24,8 @@ pub struct Style {
 }
 
 const PREFIXES: [&str; 6] = ["v", "x", "val_", "w", "tmp_v", "q_"];
-const INDENTS: [&str; 5] = ["    ", "  ", " ", "\t", "        "];
+// The parser refuses tabs in the indentation.
+const INDENTS: [&str; 4] = ["    ", "  ", " ", "        "];
 
 impl Style {
     /// The plainest spelling: what the generator means, written once.

@@ -41,9 +41,10 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
             )
         }
         1 => {
-            let Some((program, what)) = edited(fixture, src, false) else {
+            let Some((compiled, what)) = edited(fixture, src, false) else {
                 return Ok(());
             };
+            let program = Program::from(compiled);
             ctx.note(format!("other bytecode {what}"));
             let verdict = catch(|| leanvm_core::cpu::verify(&program, &fixture.public_input, &honest.proof))
                 .map_err(|(m, l)| Finding::panic(&m, &l).in_context(&context))?;
@@ -57,10 +58,17 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         _ => {
             // The executed instruction is what the stale IV hides: one never run leaves the run, and so the proof, the
             // original program's.
-            let Some((stale, what)) = edited(fixture, src, true) else {
+            let Some((compiled, what)) = edited(fixture, src, true) else {
                 return Ok(());
             };
+            // The edited program as compiled, whose bytecode the prover really ran.
+            let executed = Program::from(compiled.clone());
+            let stale = isa::stale(compiled, &fixture.program);
+            // An edit that changes nothing marks the witness tampered, so the prover's own consistency asserts,
+            // which the lie trips, let its proof reach the verifier.
+            leanvm_core::cpu::tamper::arm(Box::new(|_| {}));
             let proved = catch(|| leanvm_core::cpu::prove(&stale, &fixture.witness, fixture.public_input, rate));
+            leanvm_core::cpu::tamper::disarm();
             let proof = match proved {
                 Ok(Ok((proof, _))) => proof,
                 Ok(Err(e)) => {
@@ -78,7 +86,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
             ctx.note(format!("stale IV {what} proved"));
             for (program, against) in [
                 (&fixture.program, "the assembled bytecode"),
-                (&stale, "the executed bytecode"),
+                (&executed, "the executed bytecode"),
             ] {
                 let verdict = catch(|| leanvm_core::cpu::verify(program, &fixture.public_input, &proof))
                     .map_err(|(m, l)| Finding::panic(&m, &l).in_context(&context))?;
@@ -95,9 +103,8 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
 }
 
 /// `fixture`'s program with one instruction changed (an executed one when `executed`), or two swapped, and the kind
-/// of change. The IV and the public columns stay the assembled program's ([`tamper::replace_bytecode`]), as a
-/// malicious prover's would.
-fn edited(fixture: &Fixture, src: &mut Source, executed: bool) -> Option<(Program, String)> {
+/// of change.
+fn edited(fixture: &Fixture, src: &mut Source, executed: bool) -> Option<(CompiledProgram, String)> {
     let mut prog = fixture.program.prog.to_vec();
     let prog = &mut prog;
     let pcs: Vec<usize> = if executed {
@@ -117,16 +124,12 @@ fn edited(fixture: &Fixture, src: &mut Source, executed: bool) -> Option<(Progra
         let what = edit_op(&mut prog[pc], src);
         format!("{}/{what}", op_name(&prog[pc]))
     };
-    let changed = format!("{:?}", prog) != format!("{:?}", fixture.program.prog);
-    let _ = &changed;
-    let program = isa::Program::from(CompiledProgram {
-        prog: prog.clone(),
-        hints: Default::default(),
-        main_frame: fixture.program.main_frame,
-        fn_ranges: Vec::new(),
-        src_lines: Vec::new(),
-    });
-    changed.then_some((program, what))
+    let changed = *prog != fixture.program.prog;
+    let compiled = CompiledProgram {
+        prog: std::mem::take(prog),
+        ..CompiledProgram::clone(&fixture.program)
+    };
+    changed.then_some((compiled, what))
 }
 
 /// [`crate::mutate_proof::perturb`] for the shared `E` scalar.

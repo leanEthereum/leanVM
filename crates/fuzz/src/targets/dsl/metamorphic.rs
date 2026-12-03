@@ -23,8 +23,17 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     let b = print::print(&g.prog, &b_style, src.u64());
     ctx.note(format!("spelling {}", b_style.knobs()));
     let context = "dsl-metamorphic";
-    let (pa, wa) = compile(&a, &g, context)?;
-    let (pb, wb) = compile(&b, &g, context)?;
+    // Both spellings, or neither when the compiler refuses a late `HeapBuf` the generator placed.
+    let (pa, wa, pb, wb) = match (compile(&a, &g, context), compile(&b, &g, context)) {
+        (Err(f), _) | (_, Err(f)) if super::generate::late_heap_buf(&f) => {
+            ctx.note("late HeapBuf refused");
+            return Ok(());
+        }
+        (a, b) => {
+            let ((pa, wa), (pb, wb)) = (a?, b?);
+            (pa, wa, pb, wb)
+        }
+    };
     // The bytecode digest leads the transcript: a source must compile to one program.
     for source in [&a, &b] {
         let (again, _) = compile(source, &g, context)?;

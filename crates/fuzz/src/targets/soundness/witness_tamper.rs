@@ -42,6 +42,8 @@ struct Report {
     applied: bool,
     /// Invalid whatever the reference check says: the program could not have produced it.
     invalid_by_construction: bool,
+    /// The edit left every committed word as it was.
+    unchanged: bool,
     /// The reference check on the edited witness.
     relation: Option<Result<(), String>>,
     /// The reference check on the honest witness, when run.
@@ -89,10 +91,13 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         if precheck {
             r.honest = Some(view.check());
         }
+        let before = digest(view);
         if let Some((what, invalid)) = edit(kind, view, &mut rng) {
             r.what = what;
             r.applied = true;
-            r.invalid_by_construction = invalid;
+            // An edit that changed no committed word leaves the honest witness, whatever it meant to break.
+            r.unchanged = digest(view) == before;
+            r.invalid_by_construction = invalid && !r.unchanged;
             r.relation = Some(view.check());
         }
     }));
@@ -102,13 +107,19 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     let report = report.take();
     if let Some(Err(e)) = &report.honest {
         return Err(Finding::low(
-            format!("soundness-witness-tamper: the reference check refuses an honest witness ({e})"),
-            format!("program {}, rate {rate}", fixture.name),
+            format!(
+                "soundness-witness-tamper: the reference check refuses an honest witness ({})",
+                part(e)
+            ),
+            format!("program {}, rate {rate}: {e}", fixture.name),
         ));
     }
     if !report.applied {
         ctx.note(format!("{kind} not applicable"));
         return Ok(());
+    }
+    if report.unchanged {
+        ctx.note(format!("{kind} changed nothing"));
     }
     let relation = report.relation.clone().unwrap_or(Ok(()));
     if std::env::var_os("LEANVM_FUZZ_VERBOSE").is_some() {
@@ -157,7 +168,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         (Ok(_), Err(broken)) => Err(Finding::critical(
             format!(
                 "soundness-witness-tamper: a witness breaking `{}` verifies: {}",
-                crate::findings::normalize(broken),
+                crate::findings::normalize(part(broken)),
                 key_of(&report.what)
             ),
             detail(),
@@ -519,6 +530,12 @@ fn add_word(view: &mut WitnessView, values: &[Option<usize>; 2], row: usize, del
     }
 }
 
+/// Whether an access carries its word in the memory image itself (the memory boundary's), which the shifts below
+/// move once: moving it again would cancel the shift, in characteristic 2.
+fn in_image(a: &Access) -> bool {
+    a.values.iter().any(|&c| c == Some(MEM_LO) || c == Some(MEM_HI))
+}
+
 /// Add `delta` to memory cell `cell` and to every read of it a column carries, leaving out the reads of table
 /// `keep` (whose values a public column pins).
 fn shift_cell(view: &mut WitnessView, accesses: &[Access], cell: usize, delta: F128, keep: Option<usize>) {
@@ -527,7 +544,7 @@ fn shift_cell(view: &mut WitnessView, accesses: &[Access], cell: usize, delta: F
     }
     for a in accesses
         .iter()
-        .filter(|a| a.cell == Some(cell) && Some(a.owner) != keep)
+        .filter(|a| a.cell == Some(cell) && Some(a.owner) != keep && !in_image(a))
     {
         add_word(view, &a.values, a.row, delta);
     }
@@ -539,7 +556,7 @@ fn shift_cell_except(view: &mut WitnessView, accesses: &[Access], cell: usize, d
     }
     for a in accesses
         .iter()
-        .filter(|a| a.cell == Some(cell) && (a.owner, a.row) != skip)
+        .filter(|a| a.cell == Some(cell) && (a.owner, a.row) != skip && !in_image(a))
     {
         add_word(view, &a.values, a.row, delta);
     }
@@ -625,4 +642,16 @@ fn zero_count(view: &mut WitnessView, rng: &mut Rng) -> Option<(String, bool)> {
         format!("zero-count {}{lied} @ row {}", Stats::TABLES[a.owner], a.row),
         false,
     ))
+}
+
+/// The part of a reference check's refusal a finding's key names: what fails, not the example after the colon.
+fn part(refusal: &str) -> &str {
+    refusal.split(':').next().unwrap_or(refusal)
+}
+
+/// A digest of the committed stack: whether an edit changed anything the proof commits to.
+fn digest(view: &mut WitnessView) -> u64 {
+    view.stack_mut().iter().fold(0x9E37_79B9_7F4A_7C15u64, |h, w| {
+        (h ^ w.0).wrapping_mul(0x0100_0000_01B3).rotate_left(17)
+    })
 }

@@ -327,11 +327,13 @@ impl Frame {
                 });
             }
             4 => {
-                // A KECCAK reading a non-canonical cell.
+                // A KECCAK reading a cell outside `K`: every word is two lanes, so the run accepts it, and the
+                // program is as broken as an earlier mistake left it.
                 let block = self.fresh(STATE_CELLS as u32);
                 for c in 0..STATE_CELLS as u32 {
                     self.set(block + c, F128::new(c as u64, u64::from(c == 5)));
                 }
+                self.broken = was_broken;
                 let out = self.fresh(STATE_CELLS as u32);
                 self.code.push(Op::Keccak {
                     m: [block, block + 1, block + 2, block + 3],
@@ -409,7 +411,7 @@ impl Builder {
         m.set(fp, F128::ONE);
         // The target is this jump's pc + 1 + skip: two SETs and the jump come first.
         let pc = m.code.len() as u32 + 1;
-        m.set(target, F128::from(F64(g_pow(pc + skip as u32))));
+        m.set(target, F128::from(F64(g_pow(pc + 1 + skip as u32))));
         m.code.push(Op::Jump {
             oc: cond,
             od: target,
