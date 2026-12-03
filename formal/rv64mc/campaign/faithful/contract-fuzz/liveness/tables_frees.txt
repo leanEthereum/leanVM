@@ -1,0 +1,75 @@
+# python3 -I campaign/faithful/contract-fuzz/liveness.py $(cat campaign/faithful/contract-fuzz/liveness/tables.args) --cuts Rv64mcFaithful/ProofF/Layout/Tables/Cut.lean --frees deallocate --base 'sl sp' Rv64mc/GenF/Tmpl/Verifier/Layout/Tables.lean <the 34 cut labels of the map's section 9, LABEL:Pred>   (from formal/rv64mc)
+label 60 C60: constant-size frees none; unattributed none; capacity not pinned: none
+label 152 C152: constant-size frees none; unattributed none; capacity not pinned: none
+label 203 C203: constant-size frees none; unattributed none; capacity not pinned: none
+label 340 HS: constant-size frees none; unattributed none; capacity not pinned: none
+label 369 HC: constant-size frees none; unattributed none; capacity not pinned: none
+label 366 HD: constant-size frees none; unattributed none; capacity not pinned: none
+label 410 CV: constant-size frees none; unattributed none; capacity not pinned: none
+label 955 CA0: constant-size frees none; unattributed none; capacity not pinned: none
+label 1036 CC0: constant-size frees 1052(0x28, cap at 0x538); unattributed none; capacity not pinned: none
+label 574 CC1: constant-size frees 590(0x28, cap at 0x538) 1089(0x28, cap at 0x550); unattributed none; capacity not pinned: none
+label 859 CC1: constant-size frees 875(0x28, cap at 0x538) 1089(0x28, cap at 0x550); unattributed none; capacity not pinned: none
+label 681 CM0: constant-size frees none; unattributed none; capacity not pinned: none
+label 738 CM1: constant-size frees 754(0x28, cap at 0x538); unattributed none; capacity not pinned: none
+label 806 CM2: constant-size frees 822(0x28, cap at 0x538); unattributed none; capacity not pinned: none
+label 1093 HV: constant-size frees none; unattributed none; capacity not pinned: none
+label 1166 CX: constant-size frees none; unattributed none; capacity not pinned: none
+label 1292 CP: constant-size frees none; unattributed none; capacity not pinned: none
+label 1386 CF: constant-size frees none; unattributed none; capacity not pinned: none
+label 1430 CS1: constant-size frees none; unattributed none; capacity not pinned: none
+label 1564 CS2: constant-size frees none; unattributed none; capacity not pinned: none
+label 1647 CD0: constant-size frees none; unattributed none; capacity not pinned: none
+label 1756 CD0: constant-size frees none; unattributed none; capacity not pinned: none
+label 1864 CD0: constant-size frees none; unattributed none; capacity not pinned: none
+label 1937 CD1: constant-size frees none; unattributed none; capacity not pinned: none
+label 2076 CD2: constant-size frees none; unattributed none; capacity not pinned: none
+label 2148 CD2: constant-size frees none; unattributed none; capacity not pinned: none
+label 2200 CD2: constant-size frees none; unattributed none; capacity not pinned: none
+label 2303 CD5: constant-size frees none; unattributed none; capacity not pinned: none
+label 2357 CJ1: constant-size frees none; unattributed none; capacity not pinned: none
+label 2458 CJ2: constant-size frees none; unattributed none; capacity not pinned: none
+label 2538 CJ3: constant-size frees none; unattributed none; capacity not pinned: none
+label 2627 CJ4: constant-size frees none; unattributed none; capacity not pinned: none
+label 2686 CJ5: constant-size frees none; unattributed none; capacity not pinned: none
+label 2820 CR: constant-size frees none; unattributed none; capacity not pinned: none
+free pins missing: 0
+rc=0
+
+# mutation: the same with the six capacity pins dropped (sed -E 's/ ?M\.getMem \(sl sp 0x5[35][08]\) = 1#64 ∧//' Cut.lean)
+label 60 C60: constant-size frees none; unattributed none; capacity not pinned: none
+label 152 C152: constant-size frees none; unattributed none; capacity not pinned: none
+label 203 C203: constant-size frees none; unattributed none; capacity not pinned: none
+label 340 HS: constant-size frees none; unattributed none; capacity not pinned: none
+label 369 HC: constant-size frees none; unattributed none; capacity not pinned: none
+label 366 HD: constant-size frees none; unattributed none; capacity not pinned: none
+label 410 CV: constant-size frees none; unattributed none; capacity not pinned: none
+label 955 CA0: constant-size frees none; unattributed none; capacity not pinned: none
+label 1036 CC0: constant-size frees 1052(0x28, cap at 0x538); unattributed none; capacity not pinned: 0x538
+label 574 CC1: constant-size frees 590(0x28, cap at 0x538) 1089(0x28, cap at 0x550); unattributed none; capacity not pinned: 0x538 0x550
+label 859 CC1: constant-size frees 875(0x28, cap at 0x538) 1089(0x28, cap at 0x550); unattributed none; capacity not pinned: 0x538 0x550
+label 681 CM0: constant-size frees none; unattributed none; capacity not pinned: none
+label 738 CM1: constant-size frees 754(0x28, cap at 0x538); unattributed none; capacity not pinned: 0x538
+label 806 CM2: constant-size frees 822(0x28, cap at 0x538); unattributed none; capacity not pinned: 0x538
+label 1093 HV: constant-size frees none; unattributed none; capacity not pinned: none
+label 1166 CX: constant-size frees none; unattributed none; capacity not pinned: none
+label 1292 CP: constant-size frees none; unattributed none; capacity not pinned: none
+label 1386 CF: constant-size frees none; unattributed none; capacity not pinned: none
+label 1430 CS1: constant-size frees none; unattributed none; capacity not pinned: none
+label 1564 CS2: constant-size frees none; unattributed none; capacity not pinned: none
+label 1647 CD0: constant-size frees none; unattributed none; capacity not pinned: none
+label 1756 CD0: constant-size frees none; unattributed none; capacity not pinned: none
+label 1864 CD0: constant-size frees none; unattributed none; capacity not pinned: none
+label 1937 CD1: constant-size frees none; unattributed none; capacity not pinned: none
+label 2076 CD2: constant-size frees none; unattributed none; capacity not pinned: none
+label 2148 CD2: constant-size frees none; unattributed none; capacity not pinned: none
+label 2200 CD2: constant-size frees none; unattributed none; capacity not pinned: none
+label 2303 CD5: constant-size frees none; unattributed none; capacity not pinned: none
+label 2357 CJ1: constant-size frees none; unattributed none; capacity not pinned: none
+label 2458 CJ2: constant-size frees none; unattributed none; capacity not pinned: none
+label 2538 CJ3: constant-size frees none; unattributed none; capacity not pinned: none
+label 2627 CJ4: constant-size frees none; unattributed none; capacity not pinned: none
+label 2686 CJ5: constant-size frees none; unattributed none; capacity not pinned: none
+label 2820 CR: constant-size frees none; unattributed none; capacity not pinned: none
+free pins missing: 7
+rc=1

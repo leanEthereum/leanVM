@@ -1,0 +1,594 @@
+fuzz_tables.py mode heap seed 1507
+capture.py --contracts tables --model --model-dir /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wl3/lean --jobs 16 --flips 9 --seed 1507 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1.words
+mode contracts, contracts tables, mutations -, cuts -, windows on, seed 1507, 360 runs
+run chain1000-rate3-flip: 24044 words, 3782347 steps, 4s, halt 6; allocations 2788, frees 1157
+run chain1000-rate3-flip+flip@w2221b48: 24044 words, 3707753 steps, 4s, halt 6; allocations 2788, frees 1157
+run chain1000-rate3-flip+flip@w4176b21: 24044 words, 3784869 steps, 3s, halt 6; allocations 2788, frees 1157
+run chain1000-rate3-flip+flip@w3697b30: 24044 words, 3779501 steps, 4s, halt 6; allocations 2788, frees 1157
+run chain1000-rate3-flip+flip@w6111b33: 24044 words, 3786012 steps, 4s, halt 6; allocations 2788, frees 1157
+run chain1000-rate3-flip+flip@w2209b63: 24044 words, 3803432 steps, 3s, halt 6; allocations 2788, frees 1157
+run chain1000-rate3-flip+flip@w5358b30: 24044 words, 3818431 steps, 4s, halt 6; allocations 2788, frees 1157
+run chain1000-rate3-flip+flip@w3192b21: 24044 words, 3762795 steps, 4s, halt 6; allocations 2788, frees 1157
+run chain1000-rate3-flip+flip@w6044b3: 24044 words, 3805600 steps, 5s, halt 6; allocations 2788, frees 1157
+run chain1000-rate3-flip+flip@w5679b57: 24044 words, 3804465 steps, 3s, halt 6; allocations 2788, frees 1157
+run chain1000-rate3-trunc: 24043 words, 2836950 steps, 3s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w4940b57: 24043 words, 2836950 steps, 3s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w4189b59: 24043 words, 2836950 steps, 2s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w5513b12: 24043 words, 2836950 steps, 2s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w4663b14: 24043 words, 2836950 steps, 2s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w3491b2: 24043 words, 2836950 steps, 2s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w2649b38: 24043 words, 2836950 steps, 2s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w3083b30: 24043 words, 2836950 steps, 2s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w2608b27: 24043 words, 2836950 steps, 2s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w4129b53: 24043 words, 2836950 steps, 2s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3: 24044 words, 3744891 steps, 3s, halt 6; allocations 2788, frees 1157
+run chain1000-rate3+flip@w4184b38: 24044 words, 3763086 steps, 3s, halt 6; allocations 2788, frees 1157
+run chain1000-rate3+flip@w5266b25: 24044 words, 3784494 steps, 3s, halt 6; allocations 2788, frees 1157
+run chain1000-rate3+flip@w3323b25: 24044 words, 3762961 steps, 4s, halt 6; allocations 2788, frees 1157
+run chain1000-rate3+flip@w5480b12: 24044 words, 3784365 steps, 3s, halt 6; allocations 2788, frees 1157
+run chain1000-rate3+flip@w5389b4: 24044 words, 3783881 steps, 4s, halt 6; allocations 2788, frees 1157
+run chain1000-rate3+flip@w3027b7: 24044 words, 3817366 steps, 3s, halt 6; allocations 2788, frees 1157
+run chain1000-rate3+flip@w3576b51: 24044 words, 3801279 steps, 4s, halt 6; allocations 2788, frees 1157
+run chain1000-rate3+flip@w3989b58: 24044 words, 3784550 steps, 3s, halt 6; allocations 2788, frees 1157
+run chain1000-rate3+flip@w2795b4: 24044 words, 3824299 steps, 3s, halt 6; allocations 2788, frees 1157
+run chain300-rate2-flip: 26574 words, 3785198 steps, 3s, halt 6; allocations 2841, frees 1157
+run chain300-rate2-flip+flip@w4137b16: 26574 words, 3785219 steps, 3s, halt 6; allocations 2841, frees 1157
+run chain300-rate2-flip+flip@w2429b58: 26574 words, 3729848 steps, 4s, halt 6; allocations 2841, frees 1157
+run chain300-rate2-flip+flip@w2607b39: 26574 words, 3844457 steps, 3s, halt 6; allocations 2841, frees 1157
+run chain300-rate2-flip+flip@w4906b54: 26574 words, 3807323 steps, 5s, halt 6; allocations 2841, frees 1157
+run chain300-rate2-flip+flip@w4040b35: 26574 words, 3844537 steps, 5s, halt 6; allocations 2841, frees 1157
+run chain300-rate2-flip+flip@w2176b28: 26574 words, 3787597 steps, 3s, halt 6; allocations 2841, frees 1157
+run chain300-rate2-flip+flip@w3721b1: 26574 words, 3828130 steps, 3s, halt 6; allocations 2841, frees 1157
+run chain300-rate2-flip+flip@w2360b42: 26574 words, 3829346 steps, 3s, halt 6; allocations 2841, frees 1157
+run chain300-rate2-flip+flip@w3452b33: 26574 words, 3785266 steps, 3s, halt 6; allocations 2841, frees 1157
+run chain300-rate2-trunc: 26573 words, 2859471 steps, 2s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w2881b29: 26573 words, 2859471 steps, 2s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w4312b49: 26573 words, 2859471 steps, 2s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w4330b54: 26573 words, 2859471 steps, 2s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w3197b29: 26573 words, 2859471 steps, 2s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w2120b4: 26573 words, 2859471 steps, 2s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w2436b63: 26573 words, 2859471 steps, 2s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w4186b22: 26573 words, 2859471 steps, 2s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w3682b25: 26573 words, 2859471 steps, 2s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w5596b5: 26573 words, 2859471 steps, 2s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2: 26574 words, 3826628 steps, 3s, halt 6; allocations 2841, frees 1157
+run chain300-rate2+flip@w5105b8: 26574 words, 3764833 steps, 3s, halt 6; allocations 2841, frees 1157
+run chain300-rate2+flip@w3719b41: 26574 words, 3844950 steps, 3s, halt 6; allocations 2841, frees 1157
+run chain300-rate2+flip@w4046b48: 26574 words, 3826470 steps, 3s, halt 6; allocations 2841, frees 1157
+run chain300-rate2+flip@w2914b31: 26574 words, 3785148 steps, 4s, halt 6; allocations 2841, frees 1157
+run chain300-rate2+flip@w2377b24: 26574 words, 3785328 steps, 3s, halt 6; allocations 2841, frees 1157
+run chain300-rate2+flip@w5304b60: 26574 words, 3827279 steps, 5s, halt 6; allocations 2841, frees 1157
+run chain300-rate2+flip@w2964b46: 26574 words, 3785154 steps, 3s, halt 6; allocations 2841, frees 1157
+run chain300-rate2+flip@w3414b42: 26574 words, 3821378 steps, 3s, halt 6; allocations 2841, frees 1157
+run chain300-rate2+flip@w3238b57: 26574 words, 3785148 steps, 3s, halt 6; allocations 2841, frees 1157
+run chain4-rate1-flip: 38700 words, 4015347 steps, 3s, halt 6; allocations 3135, frees 1156
+run chain4-rate1-flip+flip@w2289b56: 38700 words, 4026975 steps, 3s, halt 6; allocations 3135, frees 1156
+run chain4-rate1-flip+flip@w2672b56: 38700 words, 3950141 steps, 3s, halt 6; allocations 3135, frees 1156
+run chain4-rate1-flip+flip@w3471b20: 38700 words, 3990153 steps, 3s, halt 6; allocations 3135, frees 1156
+run chain4-rate1-flip+flip@w2543b62: 38700 words, 3971995 steps, 3s, halt 6; allocations 3135, frees 1156
+run chain4-rate1-flip+flip@w5195b7: 38700 words, 3992468 steps, 3s, halt 6; allocations 3135, frees 1156
+run chain4-rate1-flip+flip@w2863b35: 38700 words, 3950204 steps, 3s, halt 6; allocations 3135, frees 1156
+run chain4-rate1-flip+flip@w3387b30: 38700 words, 3950006 steps, 3s, halt 6; allocations 3135, frees 1156
+run chain4-rate1-flip+flip@w5274b60: 38700 words, 3950067 steps, 3s, halt 6; allocations 3135, frees 1156
+run chain4-rate1-flip+flip@w2857b35: 38700 words, 3971109 steps, 3s, halt 6; allocations 3135, frees 1156
+run chain4-rate1-trunc: 38699 words, 2989582 steps, 2s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w3020b36: 38699 words, 2989582 steps, 2s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w4670b39: 38699 words, 2989582 steps, 2s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w5440b47: 38699 words, 2989582 steps, 2s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w5294b49: 38699 words, 2989582 steps, 2s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w3153b8: 38699 words, 2989582 steps, 2s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w4312b13: 38699 words, 2989582 steps, 2s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w2213b35: 38699 words, 2989582 steps, 2s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w3120b7: 38699 words, 2989582 steps, 3s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w3235b58: 38699 words, 2989582 steps, 2s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1: 38700 words, 3950111 steps, 4s, halt 6; allocations 3135, frees 1156
+run chain4-rate1+flip@w4959b34: 38700 words, 3950000 steps, 4s, halt 6; allocations 3135, frees 1156
+run chain4-rate1+flip@w3535b50: 38700 words, 3970902 steps, 3s, halt 6; allocations 3135, frees 1156
+run chain4-rate1+flip@w5608b54: 38700 words, 3973712 steps, 3s, halt 6; allocations 3135, frees 1156
+run chain4-rate1+flip@w5263b27: 38700 words, 3971741 steps, 3s, halt 6; allocations 3135, frees 1156
+run chain4-rate1+flip@w4862b23: 38700 words, 3950063 steps, 3s, halt 6; allocations 3135, frees 1156
+run chain4-rate1+flip@w2706b35: 38700 words, 3950030 steps, 3s, halt 6; allocations 3135, frees 1156
+run chain4-rate1+flip@w3642b32: 38700 words, 3995288 steps, 3s, halt 6; allocations 3135, frees 1156
+run chain4-rate1+flip@w3465b8: 38700 words, 3971748 steps, 3s, halt 6; allocations 3135, frees 1156
+run chain4-rate1+flip@w4468b0: 38700 words, 3950036 steps, 3s, halt 6; allocations 3135, frees 1156
+run conditionals-rate2-flip: 24906 words, 3792238 steps, 3s, halt 6; allocations 2831, frees 1141
+run conditionals-rate2-flip+flip@w4370b46: 24906 words, 3663213 steps, 3s, halt 6; allocations 2831, frees 1141
+run conditionals-rate2-flip+flip@w3668b38: 24906 words, 3891931 steps, 3s, halt 6; allocations 2831, frees 1141
+run conditionals-rate2-flip+flip@w5223b26: 24906 words, 3837475 steps, 4s, halt 6; allocations 2831, frees 1141
+run conditionals-rate2-flip+flip@w5004b58: 24906 words, 3790529 steps, 3s, halt 6; allocations 2831, frees 1141
+run conditionals-rate2-flip+flip@w4731b42: 24906 words, 3836235 steps, 4s, halt 6; allocations 2831, frees 1141
+run conditionals-rate2-flip+flip@w2446b63: 24906 words, 3792495 steps, 3s, halt 6; allocations 2831, frees 1141
+run conditionals-rate2-flip+flip@w2747b38: 24906 words, 3771395 steps, 3s, halt 6; allocations 2831, frees 1141
+run conditionals-rate2-flip+flip@w5317b0: 24906 words, 3791669 steps, 3s, halt 6; allocations 2831, frees 1141
+run conditionals-rate2-flip+flip@w2616b35: 24906 words, 3810732 steps, 3s, halt 6; allocations 2831, frees 1141
+run conditionals-rate2-trunc: 24905 words, 2810826 steps, 2s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w5054b34: 24905 words, 2810826 steps, 2s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w4619b18: 24905 words, 2810826 steps, 2s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w3943b45: 24905 words, 2810826 steps, 2s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w3658b7: 24905 words, 2810826 steps, 2s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w2337b24: 24905 words, 2810826 steps, 2s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w2899b13: 24905 words, 2810826 steps, 2s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w3107b35: 24905 words, 2810826 steps, 2s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w2055b5: 24905 words, 2810826 steps, 2s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w5283b50: 24905 words, 2810826 steps, 2s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2: 24906 words, 3809045 steps, 3s, halt 6; allocations 2831, frees 1141
+run conditionals-rate2+flip@w4002b29: 24906 words, 3813093 steps, 3s, halt 6; allocations 2831, frees 1141
+run conditionals-rate2+flip@w2718b43: 24906 words, 3793138 steps, 3s, halt 6; allocations 2831, frees 1141
+run conditionals-rate2+flip@w4555b15: 24906 words, 3812901 steps, 3s, halt 6; allocations 2831, frees 1141
+run conditionals-rate2+flip@w2561b45: 24906 words, 3694157 steps, 3s, halt 6; allocations 2831, frees 1141
+run conditionals-rate2+flip@w2246b12: 24906 words, 3791998 steps, 3s, halt 6; allocations 2831, frees 1141
+run conditionals-rate2+flip@w3457b7: 24906 words, 3717049 steps, 3s, halt 6; allocations 2831, frees 1141
+run conditionals-rate2+flip@w3652b18: 24906 words, 3832245 steps, 4s, halt 6; allocations 2831, frees 1141
+run conditionals-rate2+flip@w3894b31: 24906 words, 3810727 steps, 3s, halt 6; allocations 2831, frees 1141
+run conditionals-rate2+flip@w2929b24: 24906 words, 3809926 steps, 3s, halt 6; allocations 2831, frees 1141
+run fibonacci-rate4-flip: 16664 words, 2485974 steps, 2s, halt 6; allocations 2644, frees 1121
+run fibonacci-rate4-flip+flip@w1500b18: 16664 words, 2479004 steps, 2s, halt 6; allocations 2644, frees 1121
+run fibonacci-rate4-flip+flip@w2721b1: 16664 words, 2465599 steps, 2s, halt 6; allocations 2644, frees 1121
+run fibonacci-rate4-flip+flip@w1975b61: 16664 words, 2464670 steps, 2s, halt 6; allocations 2644, frees 1121
+run fibonacci-rate4-flip+flip@w2938b63: 16664 words, 2521201 steps, 2s, halt 6; allocations 2644, frees 1121
+run fibonacci-rate4-flip+flip@w2167b32: 16664 words, 2466038 steps, 2s, halt 6; allocations 2644, frees 1121
+run fibonacci-rate4-flip+flip@w3179b30: 16664 words, 2478930 steps, 2s, halt 6; allocations 2644, frees 1121
+run fibonacci-rate4-flip+flip@w2680b33: 16664 words, 2520643 steps, 2s, halt 6; allocations 2644, frees 1121
+run fibonacci-rate4-flip+flip@w3666b39: 16664 words, 2466889 steps, 2s, halt 6; allocations 2644, frees 1121
+run fibonacci-rate4-flip+flip@w2523b43: 16664 words, 2375740 steps, 2s, halt 6; allocations 2644, frees 1121
+run fibonacci-rate4-trunc: 16663 words, 1484526 steps, 1s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w1543b18: 16663 words, 1484526 steps, 1s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w2245b56: 16663 words, 1484526 steps, 1s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w1510b8: 16663 words, 1484526 steps, 1s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w1346b42: 16663 words, 1484526 steps, 1s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w2664b20: 16663 words, 1484526 steps, 1s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w1110b60: 16663 words, 1484526 steps, 1s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w1920b48: 16663 words, 1484526 steps, 1s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w4264b53: 16663 words, 1484526 steps, 1s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w4568b34: 16663 words, 1484526 steps, 1s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4: 16664 words, 2529145 steps, 2s, halt 6; allocations 2644, frees 1121
+run fibonacci-rate4+flip@w1604b53: 16664 words, 2407638 steps, 2s, halt 6; allocations 2644, frees 1121
+run fibonacci-rate4+flip@w2173b40: 16664 words, 2488390 steps, 2s, halt 6; allocations 2644, frees 1121
+run fibonacci-rate4+flip@w3328b52: 16664 words, 2504896 steps, 2s, halt 6; allocations 2644, frees 1121
+run fibonacci-rate4+flip@w1736b55: 16664 words, 2490332 steps, 2s, halt 6; allocations 2644, frees 1121
+run fibonacci-rate4+flip@w1460b12: 16664 words, 2445167 steps, 2s, halt 6; allocations 2644, frees 1121
+run fibonacci-rate4+flip@w1124b20: 16664 words, 2456744 steps, 2s, halt 6; allocations 2644, frees 1121
+run fibonacci-rate4+flip@w3078b22: 16664 words, 2445172 steps, 2s, halt 6; allocations 2644, frees 1121
+run fibonacci-rate4+flip@w4507b13: 16664 words, 2444558 steps, 2s, halt 6; allocations 2644, frees 1121
+run fibonacci-rate4+flip@w4107b37: 16664 words, 2369889 steps, 2s, halt 6; allocations 2644, frees 1121
+run hash-heap-chain-rate3-flip: 19077 words, 2526059 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-heap-chain-rate3-flip+flip@w2359b7: 19077 words, 2342598 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-heap-chain-rate3-flip+flip@w4097b43: 19077 words, 2386434 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-heap-chain-rate3-flip+flip@w3697b50: 19077 words, 2446180 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-heap-chain-rate3-flip+flip@w1270b15: 19077 words, 2508840 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-heap-chain-rate3-flip+flip@w3710b31: 19077 words, 2506383 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-heap-chain-rate3-flip+flip@w3771b18: 19077 words, 2488205 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-heap-chain-rate3-flip+flip@w2631b48: 19077 words, 2467664 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-heap-chain-rate3-flip+flip@w4281b21: 19077 words, 2508332 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-heap-chain-rate3-flip+flip@w3429b55: 19077 words, 2468087 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-heap-chain-rate3-trunc: 19076 words, 1520356 steps, 1s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w1976b57: 19076 words, 1520356 steps, 1s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w2081b36: 19076 words, 1520356 steps, 1s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w3859b3: 19076 words, 1520356 steps, 1s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w1140b26: 19076 words, 1520356 steps, 1s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w4121b60: 19076 words, 1520356 steps, 1s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w3741b4: 19076 words, 1520356 steps, 1s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w2731b10: 19076 words, 1520356 steps, 1s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w2779b62: 19076 words, 1520356 steps, 1s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w3505b5: 19076 words, 1520356 steps, 1s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3: 19077 words, 2467762 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-heap-chain-rate3+flip@w3453b61: 19077 words, 2524960 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-heap-chain-rate3+flip@w2886b3: 19077 words, 2434567 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-heap-chain-rate3+flip@w1974b43: 19077 words, 2468079 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-heap-chain-rate3+flip@w4383b47: 19077 words, 2467601 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-heap-chain-rate3+flip@w2828b5: 19077 words, 2446064 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-heap-chain-rate3+flip@w3541b27: 19077 words, 2448356 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-heap-chain-rate3+flip@w3248b26: 19077 words, 2446009 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-heap-chain-rate3+flip@w3990b32: 19077 words, 2446144 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-heap-chain-rate3+flip@w4349b1: 19077 words, 2467858 steps, 2s, halt 6; allocations 2712, frees 1127
+run hash-slices-rate1-flip: 37164 words, 2060575 steps, 2s, halt 6; allocations 3067, frees 1108
+run hash-slices-rate1-flip+flip@w1044b36: 37164 words, 2082378 steps, 2s, halt 6; allocations 3067, frees 1108
+run hash-slices-rate1-flip+flip@w3619b37: 37164 words, 2146794 steps, 2s, halt 6; allocations 3067, frees 1108
+run hash-slices-rate1-flip+flip@w3442b15: 37164 words, 2060575 steps, 2s, halt 6; allocations 3067, frees 1108
+run hash-slices-rate1-flip+flip@w3876b13: 37164 words, 2082199 steps, 2s, halt 6; allocations 3067, frees 1108
+run hash-slices-rate1-flip+flip@w1256b41: 37164 words, 2120372 steps, 2s, halt 6; allocations 3067, frees 1108
+run hash-slices-rate1-flip+flip@w1885b59: 37164 words, 2080924 steps, 2s, halt 6; allocations 3067, frees 1108
+run hash-slices-rate1-flip+flip@w3534b54: 37164 words, 2078039 steps, 2s, halt 6; allocations 3067, frees 1108
+run hash-slices-rate1-flip+flip@w1008b48: 37164 words, 2082476 steps, 2s, halt 6; allocations 3067, frees 1108
+run hash-slices-rate1-flip+flip@w2771b23: 37164 words, 2102698 steps, 3s, halt 6; allocations 3067, frees 1108
+run hash-slices-rate1-trunc: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w1123b11: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w2726b33: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w1239b37: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w915b17: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w2888b59: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w1539b63: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w3201b39: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w2364b51: 37163 words, 1100166 steps, 2s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w2120b7: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1: 37164 words, 2101171 steps, 4s, halt 6; allocations 3067, frees 1108
+run hash-slices-rate1+flip@w3779b30: 37164 words, 2099889 steps, 3s, halt 6; allocations 3067, frees 1108
+run hash-slices-rate1+flip@w3087b44: 37164 words, 2081521 steps, 3s, halt 6; allocations 3067, frees 1108
+run hash-slices-rate1+flip@w3573b61: 37164 words, 2060606 steps, 4s, halt 6; allocations 3067, frees 1108
+run hash-slices-rate1+flip@w3619b27: 37164 words, 2060829 steps, 3s, halt 6; allocations 3067, frees 1108
+run hash-slices-rate1+flip@w1917b30: 37164 words, 2094516 steps, 4s, halt 6; allocations 3067, frees 1108
+run hash-slices-rate1+flip@w4025b25: 37164 words, 2102578 steps, 4s, halt 6; allocations 3067, frees 1108
+run hash-slices-rate1+flip@w2861b2: 37164 words, 2099385 steps, 3s, halt 6; allocations 3067, frees 1108
+run hash-slices-rate1+flip@w604b14: 37164 words, 2060575 steps, 4s, halt 6; allocations 3067, frees 1108
+run hash-slices-rate1+flip@w3993b31: 37164 words, 2083377 steps, 3s, halt 6; allocations 3067, frees 1108
+run heapbuf-dyn-rate2-flip: 23370 words, 1760915 steps, 3s, halt 6; allocations 2777, frees 1106
+run heapbuf-dyn-rate2-flip+flip@w2273b24: 23370 words, 1881970 steps, 3s, halt 6; allocations 2777, frees 1106
+run heapbuf-dyn-rate2-flip+flip@w2021b23: 23370 words, 1896999 steps, 3s, halt 6; allocations 2777, frees 1106
+run heapbuf-dyn-rate2-flip+flip@w2403b30: 23370 words, 1925148 steps, 3s, halt 6; allocations 2777, frees 1106
+run heapbuf-dyn-rate2-flip+flip@w3935b25: 23370 words, 1881995 steps, 3s, halt 6; allocations 2777, frees 1106
+run heapbuf-dyn-rate2-flip+flip@w1448b25: 23370 words, 1903992 steps, 3s, halt 6; allocations 2777, frees 1106
+run heapbuf-dyn-rate2-flip+flip@w2944b8: 23370 words, 1842916 steps, 3s, halt 6; allocations 2777, frees 1106
+run heapbuf-dyn-rate2-flip+flip@w1332b50: 23370 words, 1881951 steps, 4s, halt 6; allocations 2777, frees 1106
+run heapbuf-dyn-rate2-flip+flip@w2774b49: 23370 words, 1939183 steps, 4s, halt 6; allocations 2777, frees 1106
+run heapbuf-dyn-rate2-flip+flip@w1484b59: 23370 words, 1780347 steps, 3s, halt 6; allocations 2777, frees 1106
+run heapbuf-dyn-rate2-trunc: 23369 words, 934747 steps, 2s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w1929b49: 23369 words, 934747 steps, 2s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w2311b28: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w2301b31: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w1476b57: 23369 words, 934747 steps, 2s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w736b2: 23369 words, 934747 steps, 2s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w3718b13: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w4146b23: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w1211b33: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w3915b9: 23369 words, 934747 steps, 2s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2: 23370 words, 1860252 steps, 3s, halt 6; allocations 2777, frees 1106
+run heapbuf-dyn-rate2+flip@w1471b54: 23370 words, 1782591 steps, 3s, halt 6; allocations 2777, frees 1106
+run heapbuf-dyn-rate2+flip@w3698b35: 23370 words, 1860533 steps, 3s, halt 6; allocations 2777, frees 1106
+run heapbuf-dyn-rate2+flip@w3548b48: 23370 words, 1881905 steps, 3s, halt 6; allocations 2777, frees 1106
+run heapbuf-dyn-rate2+flip@w1972b4: 23370 words, 1916612 steps, 3s, halt 6; allocations 2777, frees 1106
+run heapbuf-dyn-rate2+flip@w822b18: 23370 words, 1881871 steps, 3s, halt 6; allocations 2777, frees 1106
+run heapbuf-dyn-rate2+flip@w3826b46: 23370 words, 1879137 steps, 3s, halt 6; allocations 2777, frees 1106
+run heapbuf-dyn-rate2+flip@w3611b21: 23370 words, 1903071 steps, 3s, halt 6; allocations 2777, frees 1106
+run heapbuf-dyn-rate2+flip@w3085b30: 23370 words, 1882360 steps, 3s, halt 6; allocations 2777, frees 1106
+run heapbuf-dyn-rate2+flip@w596b33: 23370 words, 1880526 steps, 3s, halt 6; allocations 2777, frees 1106
+run hint-rate4-flip: 16152 words, 1802446 steps, 3s, halt 6; allocations 2628, frees 1108
+run hint-rate4-flip+flip@w2113b54: 16152 words, 1800856 steps, 3s, halt 6; allocations 2628, frees 1108
+run hint-rate4-flip+flip@w568b8: 16152 words, 1802284 steps, 3s, halt 6; allocations 2628, frees 1108
+run hint-rate4-flip+flip@w696b4: 16152 words, 1798880 steps, 4s, halt 6; allocations 2628, frees 1108
+run hint-rate4-flip+flip@w3431b27: 16152 words, 1822702 steps, 3s, halt 6; allocations 2628, frees 1108
+run hint-rate4-flip+flip@w4077b12: 16152 words, 1801533 steps, 3s, halt 6; allocations 2628, frees 1108
+run hint-rate4-flip+flip@w2134b38: 16152 words, 1803481 steps, 3s, halt 6; allocations 2628, frees 1108
+run hint-rate4-flip+flip@w1734b8: 16152 words, 1824048 steps, 3s, halt 6; allocations 2628, frees 1108
+run hint-rate4-flip+flip@w3588b53: 16152 words, 1800915 steps, 3s, halt 6; allocations 2628, frees 1108
+run hint-rate4-flip+flip@w3087b14: 16152 words, 1802641 steps, 3s, halt 6; allocations 2628, frees 1108
+run hint-rate4-trunc: 16151 words, 854553 steps, 2s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w2303b36: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w1845b11: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w1472b53: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w2004b30: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w951b16: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w2481b37: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w2782b28: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w4046b23: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w1373b41: 16151 words, 854553 steps, 2s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4: 16152 words, 1780128 steps, 3s, halt 6; allocations 2628, frees 1108
+run hint-rate4+flip@w3172b18: 16152 words, 1801258 steps, 3s, halt 6; allocations 2628, frees 1108
+run hint-rate4+flip@w1790b62: 16152 words, 1780216 steps, 4s, halt 6; allocations 2628, frees 1108
+run hint-rate4+flip@w997b24: 16152 words, 1800490 steps, 3s, halt 6; allocations 2628, frees 1108
+run hint-rate4+flip@w2181b2: 16152 words, 1818841 steps, 4s, halt 6; allocations 2628, frees 1108
+run hint-rate4+flip@w1569b6: 16152 words, 1780171 steps, 3s, halt 6; allocations 2628, frees 1108
+run hint-rate4+flip@w3668b32: 16152 words, 1836532 steps, 3s, halt 6; allocations 2628, frees 1108
+run hint-rate4+flip@w615b40: 16152 words, 1797503 steps, 3s, halt 6; allocations 2628, frees 1108
+run hint-rate4+flip@w2718b47: 16152 words, 1802118 steps, 3s, halt 6; allocations 2628, frees 1108
+run hint-rate4+flip@w2654b12: 16152 words, 1836378 steps, 3s, halt 6; allocations 2628, frees 1108
+run match-arms-rate3-flip: 22149 words, 6261071 steps, 10s, halt 6; allocations 2762, frees 1160
+run match-arms-rate3-flip+flip@w4739b20: 22149 words, 6314766 steps, 9s, halt 6; allocations 2762, frees 1160
+run match-arms-rate3-flip+flip@w5546b11: 22149 words, 6152317 steps, 9s, halt 6; allocations 2762, frees 1160
+run match-arms-rate3-flip+flip@w6644b60: 22149 words, 6273999 steps, 9s, halt 6; allocations 2762, frees 1160
+run match-arms-rate3-flip+flip@w7043b52: 22149 words, 6261791 steps, 8s, halt 6; allocations 2762, frees 1160
+run match-arms-rate3-flip+flip@w6622b3: 22149 words, 6223787 steps, 9s, halt 6; allocations 2762, frees 1160
+run match-arms-rate3-flip+flip@w4587b7: 22149 words, 6240268 steps, 7s, halt 6; allocations 2762, frees 1160
+run match-arms-rate3-flip+flip@w4910b32: 22149 words, 6261803 steps, 9s, halt 6; allocations 2762, frees 1160
+run match-arms-rate3-flip+flip@w4341b37: 22149 words, 6240488 steps, 8s, halt 6; allocations 2762, frees 1160
+run match-arms-rate3-flip+flip@w5605b15: 22149 words, 6240262 steps, 8s, halt 6; allocations 2762, frees 1160
+run match-arms-rate3-trunc: 22148 words, 5279612 steps, 7s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w6286b62: 22148 words, 5279612 steps, 7s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w4427b41: 22148 words, 5279612 steps, 7s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w7259b2: 22148 words, 5279612 steps, 7s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w5460b52: 22148 words, 5279612 steps, 7s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w6884b18: 22148 words, 5279612 steps, 7s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w6500b49: 22148 words, 5279612 steps, 7s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w7718b16: 22148 words, 5279612 steps, 6s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w6194b48: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w6863b38: 22148 words, 5279612 steps, 7s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3: 22149 words, 6262254 steps, 8s, halt 6; allocations 2762, frees 1160
+run match-arms-rate3+flip@w4764b21: 22149 words, 6240272 steps, 8s, halt 6; allocations 2762, frees 1160
+run match-arms-rate3+flip@w4296b23: 22149 words, 6295224 steps, 8s, halt 6; allocations 2762, frees 1160
+run match-arms-rate3+flip@w6996b34: 22149 words, 6240274 steps, 8s, halt 6; allocations 2762, frees 1160
+run match-arms-rate3+flip@w4531b47: 22149 words, 6278734 steps, 8s, halt 6; allocations 2762, frees 1160
+run match-arms-rate3+flip@w6371b61: 22149 words, 6240142 steps, 8s, halt 6; allocations 2762, frees 1160
+run match-arms-rate3+flip@w4781b60: 22149 words, 6300796 steps, 7s, halt 6; allocations 2762, frees 1160
+run match-arms-rate3+flip@w5987b3: 22149 words, 6261853 steps, 8s, halt 6; allocations 2762, frees 1160
+run match-arms-rate3+flip@w6484b6: 22149 words, 6192290 steps, 8s, halt 6; allocations 2762, frees 1160
+run match-arms-rate3+flip@w5115b29: 22149 words, 6240148 steps, 8s, halt 6; allocations 2762, frees 1160
+run unroll-rate4-flip: 16664 words, 2526286 steps, 2s, halt 6; allocations 2661, frees 1133
+run unroll-rate4-flip+flip@w2002b56: 16664 words, 2448356 steps, 3s, halt 6; allocations 2661, frees 1133
+run unroll-rate4-flip+flip@w4194b63: 16664 words, 2449202 steps, 2s, halt 6; allocations 2661, frees 1133
+run unroll-rate4-flip+flip@w2559b56: 16664 words, 2447214 steps, 3s, halt 6; allocations 2661, frees 1133
+run unroll-rate4-flip+flip@w2138b30: 16664 words, 2448414 steps, 3s, halt 6; allocations 2661, frees 1133
+run unroll-rate4-flip+flip@w1588b7: 16664 words, 2447482 steps, 2s, halt 6; allocations 2661, frees 1133
+run unroll-rate4-flip+flip@w1274b32: 16664 words, 2448707 steps, 3s, halt 6; allocations 2661, frees 1133
+run unroll-rate4-flip+flip@w4272b40: 16664 words, 2469691 steps, 3s, halt 6; allocations 2661, frees 1133
+run unroll-rate4-flip+flip@w2106b16: 16664 words, 2476797 steps, 3s, halt 6; allocations 2661, frees 1133
+run unroll-rate4-flip+flip@w4412b47: 16664 words, 2468150 steps, 3s, halt 6; allocations 2661, frees 1133
+run unroll-rate4-trunc: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w3745b15: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w2872b39: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w3413b7: 16663 words, 1501235 steps, 1s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w4127b63: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w4535b55: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w1100b47: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w3338b6: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w1634b31: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w2325b34: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4: 16664 words, 2426891 steps, 3s, halt 6; allocations 2661, frees 1133
+run unroll-rate4+flip@w1978b28: 16664 words, 2485265 steps, 3s, halt 6; allocations 2661, frees 1133
+run unroll-rate4+flip@w2666b27: 16664 words, 2426959 steps, 3s, halt 6; allocations 2661, frees 1133
+run unroll-rate4+flip@w4179b50: 16664 words, 2426903 steps, 3s, halt 6; allocations 2661, frees 1133
+run unroll-rate4+flip@w3242b45: 16664 words, 2426916 steps, 3s, halt 6; allocations 2661, frees 1133
+run unroll-rate4+flip@w2677b31: 16664 words, 2487583 steps, 3s, halt 6; allocations 2661, frees 1133
+run unroll-rate4+flip@w2569b32: 16664 words, 2502290 steps, 3s, halt 6; allocations 2661, frees 1133
+run unroll-rate4+flip@w1146b42: 16664 words, 2446660 steps, 3s, halt 6; allocations 2661, frees 1133
+run unroll-rate4+flip@w2758b40: 16664 words, 2465733 steps, 3s, halt 6; allocations 2661, frees 1133
+run unroll-rate4+flip@w1151b37: 16664 words, 2448252 steps, 3s, halt 6; allocations 2661, frees 1133
+run wots-walk-rate1-flip: 38700 words, 3940787 steps, 5s, halt 6; allocations 3141, frees 1165
+run wots-walk-rate1-flip+flip@w2875b6: 38700 words, 4001996 steps, 5s, halt 6; allocations 3141, frees 1165
+run wots-walk-rate1-flip+flip@w5134b7: 38700 words, 3940799 steps, 5s, halt 6; allocations 3141, frees 1165
+run wots-walk-rate1-flip+flip@w4348b4: 38700 words, 3941068 steps, 4s, halt 6; allocations 3141, frees 1165
+run wots-walk-rate1-flip+flip@w5426b60: 38700 words, 3961262 steps, 5s, halt 6; allocations 3141, frees 1165
+run wots-walk-rate1-flip+flip@w4764b20: 38700 words, 3998236 steps, 5s, halt 6; allocations 3141, frees 1165
+run wots-walk-rate1-flip+flip@w3871b43: 38700 words, 3963332 steps, 5s, halt 6; allocations 3141, frees 1165
+run wots-walk-rate1-flip+flip@w4029b56: 38700 words, 3960836 steps, 5s, halt 6; allocations 3141, frees 1165
+run wots-walk-rate1-flip+flip@w3687b46: 38700 words, 3975951 steps, 5s, halt 6; allocations 3141, frees 1165
+run wots-walk-rate1-flip+flip@w4481b3: 38700 words, 3940891 steps, 5s, halt 6; allocations 3141, frees 1165
+run wots-walk-rate1-trunc: 38699 words, 3015362 steps, 4s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w3470b43: 38699 words, 3015362 steps, 3s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w2509b57: 38699 words, 3015362 steps, 3s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w3937b6: 38699 words, 3015362 steps, 4s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w4691b63: 38699 words, 3015362 steps, 4s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w2249b55: 38699 words, 3015362 steps, 4s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w5273b53: 38699 words, 3015362 steps, 4s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w3340b34: 38699 words, 3015362 steps, 4s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w4761b56: 38699 words, 3015362 steps, 4s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w5215b9: 38699 words, 3015362 steps, 4s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1: 38700 words, 3958902 steps, 5s, halt 6; allocations 3141, frees 1165
+run wots-walk-rate1+flip@w3555b63: 38700 words, 3941218 steps, 4s, halt 6; allocations 3141, frees 1165
+run wots-walk-rate1+flip@w4783b17: 38700 words, 3907083 steps, 5s, halt 6; allocations 3141, frees 1165
+run wots-walk-rate1+flip@w2976b35: 38700 words, 3984055 steps, 5s, halt 6; allocations 3141, frees 1165
+run wots-walk-rate1+flip@w4819b32: 38700 words, 3940756 steps, 4s, halt 6; allocations 3141, frees 1165
+run wots-walk-rate1+flip@w3290b52: 38700 words, 4007316 steps, 5s, halt 6; allocations 3141, frees 1165
+run wots-walk-rate1+flip@w5608b2: 38700 words, 3940966 steps, 3s, halt 6; allocations 3141, frees 1165
+run wots-walk-rate1+flip@w4616b56: 38700 words, 3983595 steps, 5s, halt 6; allocations 3141, frees 1165
+run wots-walk-rate1+flip@w4526b11: 38700 words, 4019012 steps, 5s, halt 6; allocations 3141, frees 1165
+run wots-walk-rate1+flip@w4186b5: 38700 words, 4004957 steps, 5s, halt 6; allocations 3141, frees 1165
+TablesC: 240 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 35816 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 37656 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 39416 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 39528 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 39632 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 39832 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 40552 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 41048 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 41392 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 41528 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 41720 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 41776 net 57760 | Pre held: 2
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 41784 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 41816 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 41992 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 42800 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 42920 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 43064 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 43144 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 43240 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 43840 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 44040 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 44072 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 44088 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 44160 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 44632 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 44648 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 44872 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 45552 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 45656 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 45720 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 45744 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 45808 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 45864 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 46072 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 46192 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 46296 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 46528 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 46576 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 46736 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 46744 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 46856 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 46936 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 47024 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 47344 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 48016 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 48272 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 48288 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 48440 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 48480 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 48488 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 48560 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 48568 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 48776 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 48944 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 49000 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 49176 net 57760 | Pre held: 2
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 49520 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 49768 net 57760 | Pre held: 2
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 49888 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 49976 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 50712 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 50760 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 50776 net 57760 | Pre held: 2
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 51600 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 51632 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 51816 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 52056 net 57760 | Pre held: 2
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 52440 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 52448 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 52504 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 52784 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 52872 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 53048 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 53096 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 53224 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 53288 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 53312 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 53392 net 57760 | Pre held: 2
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 53456 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 53920 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 54224 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 54544 net 57760 | Pre held: 2
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 54640 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 54728 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 54832 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 54896 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 54992 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 55088 net 57760 | Pre held: 2
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 55096 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 55208 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 55216 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 55224 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 55416 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 55584 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 55976 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 56056 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 56440 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 56624 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 56752 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 56768 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 56816 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 56952 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 57064 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 57072 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 57520 net 57760 | Pre held: 2
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 58096 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot caller stack | allocated 97168 peak 58560 net 57760 | Pre held: 2
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 37400 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 37920 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 38656 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 38744 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 38968 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 39200 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 39264 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 39832 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 40016 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 40944 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 41008 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 41224 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 41336 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 41448 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 41456 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 41568 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 41760 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 41920 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 42760 net 57760 | Pre held: 2
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 42856 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 42920 net 57760 | Pre held: 2
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 42928 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 42968 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 43048 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 43200 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 43584 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 43616 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 43672 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 43720 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 43920 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 44408 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 44728 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 44760 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 44880 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 44944 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 45048 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 45056 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 45216 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 45536 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 45552 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 45680 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 45760 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 45808 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 45864 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 45880 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 45992 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 46040 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 46296 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 46968 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 47144 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 47344 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 47408 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 47480 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 47648 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 47880 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 48072 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 48440 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 48560 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 48688 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 48808 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 49128 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 49256 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 49288 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 49296 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 49416 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 49952 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 49968 net 57760 | Pre held: 2
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 50072 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 50120 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 50376 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 50520 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 50640 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 50768 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 51160 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 51192 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 51368 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 51400 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 51656 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 51992 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 52176 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 52248 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 52360 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 52400 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 52416 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 52480 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 52536 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 52576 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 52648 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 52768 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 52784 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 52808 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 52904 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 53304 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 53408 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 53752 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 53952 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 54032 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 54208 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 54224 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 54376 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 54488 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 54888 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 55088 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 55168 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 55264 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 55488 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 55624 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 55680 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 55696 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 56280 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 56672 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 56856 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 56944 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 57064 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 57344 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 57952 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 57960 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 58184 net 57760 | Pre held: 1
+    Verifier.Layout.BuildLayout (Verifier.Layout.Tables) 8002580c | heap | slot heap block | allocated 97168 peak 58568 net 57760 | Pre held: 1
+model TablesC batch 0: 240 calls (1 distinct) evaluated by Lean, 0 differ
+summary: contracts tables, 360 runs, 240 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors, 0 cut failures, Model route 240 checked 0 failures, 76s (TablesC 240 calls, Pre fails 0, other failures 0)

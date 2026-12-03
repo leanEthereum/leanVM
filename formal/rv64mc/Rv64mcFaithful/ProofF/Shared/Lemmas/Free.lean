@@ -270,17 +270,23 @@ theorem free_contract {p : Lprog (Op Reg) Reg} {f needD : Nat} (hae : env.alloc 
   simp at hd
 
 
-/-- **A block to free lies in the heap**, 8-aligned, at least a header. -/
-theorem hs_block (hae : env.alloc = AllocEnv.image) {M : MachineState} {rem fin : List Hole}
-    (hH : HS env live own m0 M rem fin) {b : Hole} (hb : b ∈ rem) :
+/-- **A block in use lies in the image's heap**, 8-aligned, at least a header. -/
+theorem alloc_block_bd {env : EnvH} (hae : env.alloc = AllocEnv.image) {M : MachineState} {g : LHeap}
+    {lv : List Hole} (hA : AllocAt env.alloc M g lv) {b : Hole} (hb : b ∈ lv) :
     0x20000000 ≤ b.addr ∧ b.addr + b.size ≤ 0x78000000 ∧ 16 ≤ b.size ∧ b.addr % 8 = 0 := by
-  obtain ⟨h, lv, hat, -, hin, -⟩ := hH
-  have hk := hat.1.2.2.1.block b (hin b hb).1
-  have hbot := hat.1.1
-  have htp := hat.1.2.1
+  have hk := hA.1.2.2.1.block b hb
+  have hbot := hA.1.1
+  have htp := hA.1.2.1
   rw [hae] at hbot htp
   simp only [AllocEnv.image, Hole.stop, minSize] at hbot htp hk
   omega
+
+/-- **A block to free lies in the heap**, 8-aligned, at least a header. -/
+theorem hs_block (hae : env.alloc = AllocEnv.image) {M : MachineState} {rem fin : List Hole}
+    (hH : HS env live own m0 M rem fin) {b : Hole} (hb : b ∈ rem) :
+    0x20000000 ≤ b.addr ∧ b.addr + b.size ≤ 0x78000000 ∧ 16 ≤ b.size ∧ b.addr % 8 = 0 :=
+  let ⟨_, _, hat, _, hin, _⟩ := hH
+  alloc_block_bd hae hat (hin b hb).1
 
 /-- **A free site**: from the heap's state with `b` next to free (given by its parts, the ghost `h` and `lv` those of
 the call's `FreePre`) and `deallocate`'s post, after the `used` update the heap's state without `b`, every word

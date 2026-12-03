@@ -333,7 +333,7 @@ W0 (running) --+
 | allowance (today's module) | proposed | faithful function, owner | how |
 | --- | --- | --- | --- |
 | `cS1`, `cS2`, `cS3`, `cS9` (`WalkB/Defs`): `walk`'s own buffers | 0.13 MB | `walk`, E | as today |
-| `cP45`, `build_layout` (`BuildLayoutBudB`: `plB`, `hB`) | 4 MB | `build_layout`, L | geometric growth (capacity at most `2 nK`, `nK = 158`), not a full regrowth per push |
+| `cP45`, `build_layout` (`BuildLayoutBudB`: `plB`, `hB`) | `2^22 = 4,194,304` bytes (`buildLayoutP`, the frozen contract's constant, which E0 sums) | `build_layout`, L | geometric growth (capacity at most `2 nK`, `nK = 158`), not a full regrowth per push |
 | `cA`, `verify_gkr_grand_products` (`GkrB/Defs`: `bSe`) | 4 MB | `verify_bus_balance`, B; `multilinear_eval<E>`'s `P`, F | `multilinear_eval<E>` on 4 elements builds no `Scaled` table (`Scaler` builds one only at 256 uses or more): F4's `P` states it, `bSe = alignSize (64 * 4) + 160` |
 | `cB`, bytecode share (`EvaluateB`: `evBudget`) | 4 MB | `Bytecode::evaluate`, B; `eq_kernel`'s `P`, F | the hypothesis `k ≤ 23` (from `main`, E2: `16 * 2^k ≤ 2^23` words within an input below `2^24`), 16 bytes an `E`, `Scaled` tables only at 256 uses or more |
 | `cS` × 3, the `add_scaled` side loop (`AddScaledBG`, `AddScaledBudgetB`: `asB`, `insCharge`) | 2 MB each | `Form::add_scaled`, L; the loop in `verify_bus_balance`, B | geometric growth of each `Form`'s monomial vector (at most twice 81 and 258 monomials) |

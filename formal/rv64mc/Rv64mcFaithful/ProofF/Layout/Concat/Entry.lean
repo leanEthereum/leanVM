@@ -8,7 +8,7 @@
 
   ## Main results
 
-  * `saved_keep`, `stg0`, `entry2`
+  * `stg0`, `entry2`
 -/
 
 import Rv64mcFaithful.ProofF.Layout.Concat.Tail
@@ -20,27 +20,10 @@ open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts LeanVM.Protocol.Verifier
 open Rv64mc.ProofF.Auto (AllocAtS AffNew AffErr)
 open Rv64mc.GenF.Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat (Link tmpl)
+open Rv64mc.ProofF.Shared.Concat (Saved memP saved_keep)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needS : Nat} {top ret : Word}
   {m0 : MachineState} {R0 : Reg → Word} {live : List Hole} {τ : Nat} {ss : List (List Form)}
-
-/-- **The saved registers kept** by a memory equal on the frame's top 64 bytes. -/
-theorem saved_keep {M M' : MachineState} (hst : 96 ≤ top.toNat) (hsv : Saved top ret R0 M)
-    (hk : ∀ a : Word, top.toNat - 64 ≤ a.toNat → a.toNat < top.toNat → M'.getMem a = M.getMem a) :
-    Saved top ret R0 M' := by
-  have e8 : (top + 18446744073709551608#64).toNat = top.toNat - 8 := toNat_neg rfl (by omega)
-  have e16 : (top + 18446744073709551600#64).toNat = top.toNat - 16 := toNat_neg rfl (by omega)
-  have e24 : (top + 18446744073709551592#64).toNat = top.toNat - 24 := toNat_neg rfl (by omega)
-  have e32 : (top + 18446744073709551584#64).toNat = top.toNat - 32 := toNat_neg rfl (by omega)
-  have e40 : (top + 18446744073709551576#64).toNat = top.toNat - 40 := toNat_neg rfl (by omega)
-  have e48 : (top + 18446744073709551568#64).toNat = top.toNat - 48 := toNat_neg rfl (by omega)
-  have e56 : (top + 18446744073709551560#64).toNat = top.toNat - 56 := toNat_neg rfl (by omega)
-  have e64 : (top + 18446744073709551552#64).toNat = top.toNat - 64 := toNat_neg rfl (by omega)
-  obtain ⟨s1, s2, s3, s4, s5, s6, s7, s8⟩ := hsv
-  exact ⟨(hk _ (by omega) (by omega)).trans s1, (hk _ (by omega) (by omega)).trans s2,
-    (hk _ (by omega) (by omega)).trans s3, (hk _ (by omega) (by omega)).trans s4,
-    (hk _ (by omega) (by omega)).trans s5, (hk _ (by omega) (by omega)).trans s6,
-    (hk _ (by omega) (by omega)).trans s7, (hk _ (by omega) (by omega)).trans s8⟩
 
 /-- **The state before the first call**: the vector's header (capacity the total, the buffer `ptr`, length `0`)
 stored in the frame's slot over a memory with the buffer `B` in use. -/
@@ -247,32 +230,11 @@ theorem entry2 (F : Fx env p i L needS top m0 R0 live τ ss) {Q : State rvIsa �
 
 /-! ## The prologue -/
 
-/-- **The memory after the prologue**: `ra`, `s0`, `s1`, `s2` to `s6` stored below `top`. -/
-abbrev memP (m : MachineState) (top ret : Word) (R0 : Reg → Word) : MachineState :=
-  (((((((m.setMem (top + 18446744073709551608#64) ret).setMem (top + 18446744073709551600#64) (R0 .x8)).setMem
-    (top + 18446744073709551592#64) (R0 .x9)).setMem (top + 18446744073709551584#64) (R0 .x18)).setMem
-    (top + 18446744073709551576#64) (R0 .x19)).setMem (top + 18446744073709551568#64) (R0 .x20)).setMem
-    (top + 18446744073709551560#64) (R0 .x21)).setMem (top + 18446744073709551552#64) (R0 .x22)
-
 /-- **The prologue's memory**: written only in the frame, the saved registers in place. -/
 theorem Fx.memP_ok (F : Fx env p i L needS top m0 R0 live τ ss) :
     FrameW (fun a => env.stackLimit.toNat ≤ a.toNat ∧ a.toNat < top.toNat) m0 (memP m0 top ret R0) ∧
-      Saved top ret R0 (memP m0 top ret R0) := by
-  have hstk := F.stk
-  have e8 : (top + 18446744073709551608#64).toNat = top.toNat - 8 := toNat_neg rfl (by omega)
-  have e16 : (top + 18446744073709551600#64).toNat = top.toNat - 16 := toNat_neg rfl (by omega)
-  have e24 : (top + 18446744073709551592#64).toNat = top.toNat - 24 := toNat_neg rfl (by omega)
-  have e32 : (top + 18446744073709551584#64).toNat = top.toNat - 32 := toNat_neg rfl (by omega)
-  have e40 : (top + 18446744073709551576#64).toNat = top.toNat - 40 := toNat_neg rfl (by omega)
-  have e48 : (top + 18446744073709551568#64).toNat = top.toNat - 48 := toNat_neg rfl (by omega)
-  have e56 : (top + 18446744073709551560#64).toNat = top.toNat - 56 := toNat_neg rfl (by omega)
-  have e64 : (top + 18446744073709551552#64).toNat = top.toNat - 64 := toNat_neg rfl (by omega)
-  refine ⟨(((((((((FrameW.refl _ _).setMem ⟨by omega, by omega⟩).setMem ⟨by omega, by omega⟩).setMem
-    ⟨by omega, by omega⟩).setMem ⟨by omega, by omega⟩).setMem ⟨by omega, by omega⟩).setMem
-    ⟨by omega, by omega⟩).setMem ⟨by omega, by omega⟩).setMem ⟨by omega, by omega⟩), ?_⟩
-  unfold memP Saved
-  simp (disch := (apply Tactic.ne_of_toNat; simp only [e8, e16, e24, e32, e40, e48, e56, e64]; omega)) only
-    [MachineState.getMem_setMem_eq, MachineState.getMem_setMem_ne, and_self]
+      Saved top ret R0 (memP m0 top ret R0) :=
+  Shared.Concat.memP_ok (by have := F.stk; omega)
 
 /-- **A slice's length** in the array, as the code reads it. -/
 theorem Fx.len_at (F : Fx env p i L needS top m0 R0 live τ ss) {M : MachineState}
