@@ -77,12 +77,8 @@ abbrev ekP (n : Nat) : Nat := eqKernelP n
 /-- `eq_kernel`'s drift (F's `eqKernelD`). -/
 abbrev ekD (n : Nat) : Nat := eqKernelD n
 
-/-- **`multilinear_eval::<E>`'s peak** for a table of `t` entries and a point of `n` coordinates (F's
-`multilinearEvalEP`, **copied verbatim** from `formal/rv64mc-faithful-wf3` `f671125ee2`, unchanged since
-`c3bb430bb`; not yet on the faithful branch: to be replaced by F's at the merge; wave K3's `vkP` charges it). -/
-def mleP (t n : Nat) : Nat :=
-  if n < 64 ∧ t = 2 ^ n then
-    alignSize (GenF.Layouts.E.byteSize * t) + if 256 ≤ t / 2 then alignSize (GenF.Layouts.E.byteSize * 1408) else 0
-  else 0
+/-- **`multilinear_eval::<E>`'s peak** for a table of `t` entries and a point of `n` coordinates: F's
+`multilinearEvalEP` (wave K3's `vkP` charges it). -/
+abbrev mleP (t n : Nat) : Nat := Rv64mc.ProofF.Shared.Contracts.multilinearEvalEP t n
 
 end Rv64mc.ProofF.Keccak.Pending

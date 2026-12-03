@@ -13,8 +13,12 @@
 #       --saved LO:HI     the spill slots, which the cut's frame predicate states
 #       --reg R,..        the register files' names (`R .xN`; default `r`)
 #       --state M,..      the states' names a structural predicate is applied to (default `M`)
-#       --base B,..       slot bases at the current `sp` (`getMem (B 0xOFF)`; default `X.at_`)
+#       --base B,..       slot bases at the current `sp`, as `getMem (B 0xOFF)` or `getMem (B + C#64)` (default
+#                         `X.at_`; B's vbb cuts: `--base 'spOf R0' --reg R,r`, where `spOf R0 = R0 .x2 - 0x5d0`
+#                         is the `sp` after the prologue)
 #       --top T,..        slot bases at the entry's `sp` (`getMem (T + C#64)`, `C` mod 2^64 signed; default none)
+#       --frees NAME      instead of the live sets, the constant-size frees (calls to NAME with a constant `a3`) on the
+#                         paths from each cut to the next, and the capacity word each needs the cut to pin (`free_pins`)
 #   python3 -I liveness.py --selftest      checks the tool on small listings
 #
 # Options of every mode:
@@ -23,8 +27,10 @@
 #                     `a0`, `a1` count as written) or the entry, on some path to it
 #   --sret f:bytes,.. a call to `f` with `a0 = sp + c` writes `c .. c + bytes` first (the contract's `SlotOut`); the
 #                     same as `--out f:0:bytes`
+#   --noret NAME      calls to NAME have no successor, besides `NORET`'s (repeatable)
 #
-# Calls to `NORET` (the panics, `halt`) have no successor. `sp`'s offset from entry is followed along control flow
+# Calls to `NORET` (the panics, `halt`, `capacityOverflow`, `handleError`; `--noret NAME` adds a callee, repeatable)
+# have no successor. `sp`'s offset from entry is followed along control flow
 # (the forward pass below, which also tracks frame pointers): an early return's epilogue does not shift the code after
 # it, and two paths reaching one position with different offsets stop the run.
 #
@@ -50,7 +56,8 @@
 import re, sys
 
 ESC = 96   # bytes from an escaped address within which a slot is marked `*` (a callee may write it)
-NORET = ('halt', 'panicFmt', 'panicBoundsCheck', 'sliceIndexFail', 'panic')  # calls with no successor
+NORET = ['halt', 'panicFmt', 'panicBoundsCheck', 'sliceIndexFail', 'panic', 'capacityOverflow',
+         'handleError']  # calls with no successor (`--noret` adds more)
 SPAN = {'EVecAtH': 3, 'EAtH': 2, 'KeccakClaimAtH': 11, 'OptVecAt': 3, 'VecAt': 3}  # words at `X.at_ off`
 
 CALLER = ['x1', 'x5', 'x6', 'x7'] + ['x%d' % k for k in range(10, 18)] + ['x%d' % k for k in range(28, 32)]
@@ -292,8 +299,7 @@ def arg_writes(ins, succ):
     return [set() if w is None else w for w in W]
 
 
-def analyse(ins, lab, opts=None):
-    opts = dict(OPTS, **(opts or {}))
+def successors(ins, lab, opts):
     n = len(ins)
     succ = []
     for k, x in enumerate(ins):
@@ -308,6 +314,13 @@ def analyse(ins, lab, opts=None):
             succ.append([])
         else:
             succ.append([k + 1] if k + 1 < n else [])
+    return succ
+
+
+def analyse(ins, lab, opts=None):
+    opts = dict(OPTS, **(opts or {}))
+    n = len(ins)
+    succ = successors(ins, lab, opts)
     # sp's offset from entry and the frame pointers, along control flow
     env = frames(ins, succ)
     delta = [0] * n
@@ -417,7 +430,7 @@ def _signed(c):
 
 def mentions(name, ds, seen, sp=SPELL):
     """The registers and slots def `name` states the content of, through the defs it names: `R .xN` for `R` among
-    `sp['reg']`; `getMem (B 0xOFF)` (`B` among `sp['base']`, an offset from the current `sp`) or `getMem (T + C#64)`
+    `sp['reg']`; `getMem (B 0xOFF)` or `getMem (B + C#64)` (`B` among `sp['base']`, an offset from the current `sp`) or `getMem (T + C#64)`
     (`T` among `sp['top']`, an offset from the entry's `sp`), or the words a structural predicate applied to a state
     among `sp['state']` at such an address covers (SPAN). An address equation (`R .x11 = top + C`) is no mention.
     Returns the registers, the `sp`-relative slots and the entry-relative slots."""
@@ -427,9 +440,10 @@ def mentions(name, ds, seen, sp=SPELL):
     body = ds[name]
     num = r'(0x[0-9a-f]+|\d+)'
     rs = {'x' + x for x in re.findall(r'\b%s \.x(\d+)' % _alt(sp['reg']), body)}
-    ss = {int(x, 0) for x in re.findall(r'getMem \(%s %s\)' % (_alt(sp['base']), num), body)}
-    for pred, a in re.findall(r'\b(\w+) %s \(%s %s\)' % (_alt(sp['state']), _alt(sp['base']), num), body):
-        ss |= {int(a, 0) + 8 * k for k in range(SPAN.get(pred, 1))}
+    at = r'%s (?:\+ )?%s(?:#64)?' % (_alt(sp['base']), num)
+    ss = {_signed(x) for x in re.findall(r'getMem \(%s\)' % at, body)}
+    for pred, a in re.findall(r'\b(\w+) %s \(%s\)' % (_alt(sp['state']), at), body):
+        ss |= {_signed(a) + 8 * k for k in range(SPAN.get(pred, 1))}
     ts = set()
     if sp['top']:
         ts = {_signed(x) for x in re.findall(r'getMem \(%s \+ %s#64\)' % (_alt(sp['top']), num), body)}
@@ -463,6 +477,93 @@ def cuts(path, wanted, lean, dead, saved, opts):
             l, name, ' '.join(sorted(r, key=lambda x: int(x[1:]))),
             ' '.join('0x%x' % (o - delta[k]) for o, w in sorted(s)), ' '.join(miss) or 'none'))
     print('gaps: %d' % gaps)
+    return 1 if gaps else 0
+
+
+def body_of(name, ds, seen=None):
+    """The text of def `name` and of every def it names, transitively."""
+    seen = set() if seen is None else seen
+    if name in seen or name not in ds:
+        return ''
+    seen.add(name)
+    return ds[name] + ''.join(body_of(i, ds, seen) for i in set(re.findall(r'\b([A-Z]\w*)\b', ds[name])) - {name})
+
+
+def free_pins(ins, lab, wanted, lean, opts, free):
+    """WFcommon rule 17's constant-size frees: from each cut, along every path to the next cut, a call to `free` whose
+    size `a3` is a constant and whose pointer `a1` holds a `Vec`'s buffer pointer, loaded from the slot `sp + C` (in
+    the walk, or by the cut's equation `R .xN = M.getMem (B C)`), needs the cut to pin that `Vec`'s capacity word
+    `sp + C - 8` (`getMem (B C-8) = ...`): a representation alone leaves it existential. A constant-size free whose
+    pointer has no such source is reported as unattributed (check it by hand). Returns 1 if a pin is missing."""
+    opts = dict(OPTS, **opts)
+    live, delta, esc, env = analyse(ins, lab, opts)
+    succ = successors(ins, lab, opts)
+    cut_pos = {lab[int(a.split(':')[0])] for a in wanted}
+    num = r'(0x[0-9a-f]+|\d+)'
+    at = r'%s (?:\+ )?%s(?:#64)?' % (_alt(SPELL['base']), num)
+    gaps = 0
+    for a in wanted:
+        l, name = a.split(':')
+        k0 = lab[int(l)]
+        body = body_of(name, lean)
+        prov0 = {'x' + r: _signed(c) + delta[k0] for r, c in
+                 re.findall(r'\b%s \.x(\d+) = %s\.getMem \(%s\)' % (_alt(SPELL['reg']), _alt(SPELL['state']), at),
+                            body)}
+        pins = {_signed(c) for c in re.findall(r'getMem \(%s\) = ' % at, body)}
+        need, unattr, seen = set(), set(), {}
+        todo = [(k0, prov0, {})]
+        while todo:
+            k, prov, cst = todo.pop()
+            if k != k0 and k in cut_pos:
+                continue
+            key = (frozenset(prov.items()), frozenset(cst.items()))
+            if key in seen.setdefault(k, set()) or len(seen[k]) > 64:
+                continue
+            seen[k].add(key)
+            x, prov, cst = ins[k], dict(prov), dict(cst)
+            if x[0] == 'set':
+                e = expr(x[2])
+                v = ev(e, {r: ('c', c) for r, c in cst.items()})
+                src = e[1][1] if e[0] == 'add' and e[1][0] == 'reg' and e[2] == ('imm', 0) else None
+                prov.pop(x[1], None)
+                cst.pop(x[1], None)
+                if src in prov:
+                    prov[x[1]] = prov[src]
+                if v is not None and v[0] == 'c':
+                    cst[x[1]] = v[1]
+            elif x[0] == 'load':
+                fa = frame_addr(x[2], k, delta, env, opts)
+                prov.pop(x[1], None)
+                cst.pop(x[1], None)
+                if fa is not None and fa[0] == 'fp' and width(x[3]) == 8:
+                    prov[x[1]] = fa[1]
+            elif x[0] == 'store':
+                fa = frame_addr(x[1], k, delta, env, opts)
+                if fa is not None and fa[0] == 'fp':
+                    prov = {r: o for r, o in prov.items() if not fa[1] - 7 <= o < fa[1] + width(x[3])}
+            elif x[0] == 'call':
+                if callee(x) == free and 'x13' in cst:
+                    where = (lab_of(ins, k), cst['x13'])
+                    if 'x11' in prov:
+                        need.add(where + (prov['x11'] - 8 - delta[k0],))
+                    else:
+                        unattr.add(where)
+                for r in CALLER:
+                    prov.pop(r, None)
+                    cst.pop(r, None)
+                for r in ARGS:
+                    v = env[k][0].get(r)
+                    if v and v[0] == 'fp':
+                        prov = {q: o for q, o in prov.items() if not v[1] <= o < v[1] + ESC}
+            for j in succ[k]:
+                todo.append((j, prov, cst))
+        miss = sorted(c for _, _, c in need if c not in pins)
+        gaps += len(set(miss))
+        print('label %s %s: constant-size frees %s; unattributed %s; capacity not pinned: %s' % (
+            l, name, ' '.join('%s(0x%x, cap at 0x%x)' % w for w in sorted(need)) or 'none',
+            ' '.join('%s(0x%x)' % w for w in sorted(unattr)) or 'none',
+            ' '.join('0x%x' % c for c in sorted(set(miss))) or 'none'))
+    print('free pins missing: %d' % gaps)
     return 1 if gaps else 0
 
 
@@ -522,19 +623,44 @@ def selftest():
     rs, ss, ts = mentions('Cut', ds, set(), sp1)
     assert rs == {'x8', 'x11'} and ss == {0x10} and ts == {-8, -32, -24, -16}, (rs, ss, ts)
     assert mentions('Cut', ds, set())[0] == set()
+    ds = {'Cut': 'r .x9 = 0#64 ∧ M.getMem (spOf R0 + 0x18#64) = 0 ∧ R .x10 = spOf R0 + 0x20#64'}
+    rs, ss, ts = mentions('Cut', ds, set(), {'reg': ['r'], 'state': ['M'], 'base': ['spOf R0'], 'top': []})
+    assert rs == {'x9'} and ss == {0x18} and ts == set(), (rs, ss, ts)
+    # --frees: a constant-size free of a buffer whose pointer the cut ties to a slot needs that `Vec`'s capacity pinned,
+    # also when the size is constant on one path into the call only
+    prog = [L(0), setr(2, sp(-0x40)), L(1), 'LinstrR.Lcond (Expr.reg (Reg.x10)) 4,', L(2),
+            setr(13, '(Expr.imm 0x28#64)'), L(3), 'LinstrR.Lgoto 5,', L(4), load(13, sp(0x8)), L(5), setr(11, reg(22)), L(6), call % 'deallocate', L(7),
+            setr(2, sp(0x40)), L(8), 'LinstrR.Lret']
+    SPELL['base'] = ['sl sp']
+    cut = 'r .x22 = M.getMem (sl sp 0x10) ∧ FormAtH M (sl sp 0x8) f bs'
+    assert free_pins(*parse_lines(prog), ['1:Cut'], {'Cut': cut}, {}, 'deallocate') == 1
+    assert free_pins(*parse_lines(prog), ['1:Cut'], {'Cut': cut + ' ∧ M.getMem (sl sp 0x8) = 1#64'}, {},
+                     'deallocate') == 0
+    SPELL['base'] = ['X.at_']
+    # `capacityOverflow` and a `--noret` callee have no successor: what follows the call is not live before it
+    for f, extra in (('capacityOverflow', None), ('oops', 'oops')):
+        if extra:
+            NORET.append(extra)
+        lv = run([L(0), call % f, L(1), setr(10, reg(9)), L(2), 'LinstrR.Lret'])
+        assert 'x9' not in lv(0)[0], (f, lv(0))
+        if extra:
+            NORET.remove(extra)
+    assert 'x9' in run([L(0), call % 'foo', L(1), setr(10, reg(9)), L(2), 'LinstrR.Lret'])(0)[0]
     print('selftest: ok')
 
 
 def main():
     args, list_calls = sys.argv[1:], False
     opts = {'out': {}, 'arg': {}, 'index': {}, 'obj': {}, 'arity': {}, 'decided': {}}
-    lean, dead, saved, rest = None, {}, set(), []
+    lean, dead, saved, rest, free = None, {}, set(), [], None
     while args:
         a = args.pop(0)
         if a == '--selftest':
             return selftest()
         elif a in ('--frame', '--exact-args'):
             opts[a[2:].replace('-', '_')] = True
+        elif a == '--noret':
+            NORET.append(args.pop(0))
         elif a == '--calls':
             list_calls = True
         elif a in ('--out', '--arg'):
@@ -552,6 +678,8 @@ def main():
             opts['decided'].update({int(k): v for k, v in (kv.split(':') for kv in args.pop(0).split(','))})
         elif a == '--cuts':
             lean = lean_defs(args.pop(0))
+        elif a == '--frees':
+            free = args.pop(0)
         elif a == '--dead':
             for line in open(args.pop(0)):
                 for l, w in re.findall(r'^(\d+(?:,\d+)*) ((?:x\d+|0x[0-9a-f]+)(?:,(?:x\d+|0x[0-9a-f]+))*) ', line):
@@ -564,6 +692,8 @@ def main():
             saved.update(range(lo, hi, 8))
         else:
             rest.append(a)
+    if lean is not None and free is not None:
+        return free_pins(*parse(rest[0]), rest[1:], lean, opts, free)
     if lean is not None:
         return cuts(rest[0], rest[1:], lean, dead, saved, opts)
     path, want = rest[0], [int(a) for a in rest[1:]]

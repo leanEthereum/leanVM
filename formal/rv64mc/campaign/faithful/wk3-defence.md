@@ -90,4 +90,4 @@ Regions V0 to V18, the frame's slots, the 17 back-edges, every panic and what ex
 - Parts at the image: A, B, C, D, F, G (head and latch), J, K (`SkipGoal`), L1, L2, L3. Open: E, H, I, K (`OkGoal`), then `total`, `total_image`.
 - `vkP_le` at the allowance (WFcommon section 4, a `Budget` file), owed: it needs walk's bound on `log_steps`.
 - For E: `depth = 12` (the route above), no stop under `Room` (`not_vkFail`), and walk's side of `Pre` (slot and transcript on its stack, `instance` and `output` blocks `OffFree` and apart).
-- F's `MultilinearEvalEC` and its peak land from wf3; `Pending.mleP` is then replaced by F's `multilinearEvalEP`.
+- `Pending.mleP` is now an `abbrev` for F's `Shared.Contracts.multilinearEvalEP` (the bodies were textually identical; the coordinator approved the swap without review). `Parts.lean`'s copy of `MultilinearEvalEC` is still to be replaced by F's (a frozen-statement change, for review).
