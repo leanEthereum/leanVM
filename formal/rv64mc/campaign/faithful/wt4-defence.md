@@ -1,0 +1,46 @@
+# Wave T3 (second lead) defence: T3's runtime functions
+
+- **Worktree / branch:** `leanVM-t7`, `formal/rv64mc-faithful-wt4`.
+- **Base:** `4cffacd71e` (wt3's head), then `formal/rv64mc-faithful` at `28cd9928ac` merged (`dc4f8bb1cf`, no conflict; its tree equals wt3's merge `f59aa3fecb`).
+- **Brief:** the coordinator's message for wave T3 (second lead): prove `next_scalars`, the two `concat`s, `Vec<E>::clone`, `from_elem<E>`, `from_elem<Option<E>>`, `box_new_uninit`, `Transcript::merkle`, `drop<RingWeight>`, `frobenius_8`; freeze, fuzz and send for review every new statement.
+
+## Merge fix-ups (two modules failed the first full build after the merge)
+
+**What.** wt3's `72ae904025` named `VecAtH`'s header offsets `GenF.Layouts.Vec.cap/ptr/len` in place of the legacy `Rv64mc.Layouts.Vec.*`; two modules of the merged branch still named the legacy ones in `simp only` lists, where they no longer rewrite anything (the linter's unused-argument error, and `simp made no progress`): `Shared/Lemmas/Slice.lean` line 90 (F's), `Keccak/VerifyLayer/PAB.lean` lines 158 to 160 (K2's). Both now name `GenF.Layouts.Vec.*`; no statement changed.
+
+**Evidence.** The first `lake build Rv64mcFaithful` after the merge failed in exactly these two modules (and the modules importing them); see the build at the end of this section.
+
+## New frozen statements: `Shared/Contracts/VecRuntime.lean`
+
+Five contracts T3 owns and no earlier wave froze (`status.md` had them `todo`): `BoxNewUninitC`, `CloneEC`, `FromElemEC`, `RingWeightDropC` (with `RingWeightAtH`), `Frobenius8C`. Module docstring and each docstring say what the code does. Decisions:
+
+- **`CloneEC` allocates for `n = 0`.** The faithful image's `clone` (43 instructions) passes `16 n` to `allocate_first_fit` with no zero-size test (the legacy image's had one), so for an empty source a block of `alignSize 0` is allocated, and the header says capacity `0`: the block is live and owned by no `Vec`. The post names it (`∃ b, live' ~ b :: live ∧ b ∉ live ∧ b.size = alignSize (16 n) ∧ ptr word = b.addr ∧ EVecAtH … (if xs = [] then [] else [b])`), peak and drift `alignSize (16 n)` always. Batch I's Python `CloneEC` says the same (`contracts/runtime.py`). It also pins the capacity word (`= n`), WFcommon's capacity rule. The source is F's `ESliceH` at `(a1, a2)`, off the free heap (the code reads it after its allocation, in `memcpy`), apart from `sret` when nonempty (the header is stored before the copy: legacy `CloneR`'s reason); `16 n ≤ isize::MAX` (no overflow check in the code; `16 n` must not wrap).
+- **`FromElemEC`** is `vec![E::ZERO; n]` (the code takes no element: `a0` the slot, `a1` the count, zeros stored by `memset` and two `sd zero`): no input to read, so no `OffFree` but `sret`'s (`SretOk`); `capacity_overflow` excluded by `16 n ≤ 2^63 - 1`; the capacity word pinned (`= a1`); `allocP` (no block for `n = 0`: the code tests the byte count).
+- **`BoxNewUninitC`**: `alloc` with no argument; the block's `InHeapB` (8-aligned, inside the heap) and address in `a0`.
+- **`RingWeightDropC`**: `DropGlueVecPairs`' shape over the two `Vec<E>`s of `RingWeight` (offsets `GenF.Layouts.RingWeight.point/coefficients`), `own.Nodup` (WFcommon rule from L1), the header's 48 bytes by `HdrAtN`. `Shared/Contracts` imports `Drop/DropGlueClaimDefs` and `Drop/DropGlueVecVecFormDefs` for `HdrAtN` and `DropPost` (no second definition).
+- **`Frobenius8C`**: a leaf (no frame, no call: `E::square` inlined), legacy `Spec/Whir/Frobenius8`'s pre and post over `HoldsTH` with `W := StackW env sp (fun _ => False)`; the mask `0xaaaa…` it loads is an environment fact of the image theorem (as `EPow.total_image`'s `hd'`). The code tests `p = 0` before its bottom-tested loop (label 0), so `p = 0` needs nothing.
+
+**Python coverage.** `contracts/t3.py` (capture) and `wt3.py` (random states). Conjunct by conjunct:
+
+| contract | conjunct | checked by |
+| --- | --- | --- |
+| `BoxNewUninitC` | `b` new, in use, `live' ~ b :: live` | capture's `alloc` shape with `bufs = [(a0, alignSize 80)]`; `wt3 box`: apart from every block in use |
+| | `InHeapB b`, `b.addr = a0` | `t3.py` post (alignment), `wt3 box` (inside `[BOT, top)`, 8-aligned) |
+| | peak, drift, stop exact | capture (`P`, `D`, `stop_exact`); `wt3 box`: a heap too small halts with `a0 = 2` exactly when no room |
+| `CloneEC` | `Pre` (`ESliceH`, `OffFree`, `SretOk`, apart, size) | `t3.py` pre at every call |
+| | header, contents, capacity, block (also `n = 0`), frame | `t3.py` post and capture's shape; `wt3 clone` (adversarial slot in a block in use, empty sources with junk pointers) |
+| `FromElemEC` | header, capacity, zeros, block iff `n > 0`, frame, peak | `t3.py`, capture; `wt3 fromelem` (the block's bytes junk before the call) |
+| `RingWeightDropC` | both buffers freed, nothing else, frame | `wt3 rwdrop` (never reached on the fixtures): the hole list after equals the one before the two vectors were built |
+| `Frobenius8C` | value, nothing written, ABI | `t3.py`, `wt3 frob` (`p` up to 39) |
+
+**Evidence.**
+
+- `run_wt3.sh` (seed 931, 3000 cases a mode): `frob` 3000 ok; `box` 2857 ok, 143 stops (all without room); `clone` 1939 ok, 1061 `n = 0` ok; `fromelem` 1989 ok, 1011 `n = 0` ok; `rwdrop` 250/1271/1479 with 0/1/2 buffers freed, ok. Logs `run_wt3_*_931.log`.
+- Negative controls (seed 933, 300 cases, `MUT=1`): `frob` 252 failures, `clone` 188, `fromelem` 197, `rwdrop` 274 (the passes are the cases a mutation cannot see: `p = 0`, `n = 0`, no buffer). `badargs` (seed 932): `clone` with `sret` over the source breaks the copy in all 202 cases; `fromelem` with `sret` in the free hole breaks the post in all 198 (the `Pre`'s apartness and `OffFree` are needed).
+- Capture on all 36 fixture files, one flip each (`capture.py --contracts box,clone3,fromelem,frob --flips 1 --seed 934 --jobs 6`, `run_capture_t3_934.log`): `summary: … 72 runs, 298 calls checked, 0 failures (Pre 0, other 0)`, rc 0: `BoxNewUninitC` 14 calls, `CloneEC` 40, `Frobenius8C` 224 (`p` 0 to 7, all from `ring_switch`), `FromElemEC` 20 (all from `walk`, `n ≥ 4`). `Pre` held at every call.
+- Capture negative controls on `chain4-rate1` and `hint-rate4` (`--mutate <m> --seed 935`, `run_capture_t3_mut_<m>_935.log`): `t3-box-size` 2 of 2 box calls fail; `t3-clone-cap0` 4 of 4 clone calls; `t3-fromelem-one` 2 of 2 `from_elem` calls; `t3-frob-short` 30 of 32 `frobenius_8` calls (the two passes are `p = 0`). Each rc 1, no other contract failing.
+- `HdrAtN` is a window: the 48 bytes 8-aligned on the caller's stack below `0xc0000000` or inside a block in use (heap, inside `inWindow`'s range). `EVecAtH`'s empty rule: a capacity-0 `Vec` owns no block and its pointer is unconstrained; the drop tests the capacity before freeing (labels 8 and 19), so a dangling pointer is never read.
+
+## Not done / open
+
+(filled in as the wave goes)
