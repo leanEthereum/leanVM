@@ -1,0 +1,191 @@
+capture.py --contracts l1 --mutate l1-P-low --jobs 12 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1.words
+mode contracts, contracts l1, mutations l1-P-low, cuts -, windows on, seed 0, 12 runs
+run chain1000-rate3: 24044 words, 144238837 steps, 127s, halt 0; allocations 9336, frees 9336
+run chain300-rate2: 26574 words, 151694182 steps, 143s, halt 0; allocations 9780, frees 9780
+run chain4-rate1: 38700 words, 184831937 steps, 167s, halt 0; allocations 11221, frees 11221
+run conditionals-rate2: 24906 words, 139432821 steps, 118s, halt 0; allocations 9570, frees 9570
+run fibonacci-rate4: 16664 words, 114356401 steps, 115s, halt 0; allocations 8638, frees 8638
+run hash-heap-chain-rate3: 19077 words, 122186372 steps, 106s, halt 0; allocations 8961, frees 8961
+run hash-slices-rate1: 37164 words, 182192166 steps, 153s, halt 0; allocations 11108, frees 11108
+run heapbuf-dyn-rate2: 23370 words, 136856694 steps, 111s, halt 0; allocations 9499, frees 9499
+run hint-rate4: 16152 words, 113321094 steps, 87s, halt 0; allocations 8592, frees 8592
+run match-arms-rate3: 22149 words, 126709430 steps, 111s, halt 0; allocations 8999, frees 8999
+run unroll-rate4: 16664 words, 114169209 steps, 97s, halt 0; allocations 8641, frees 8641
+run wots-walk-rate1: 38700 words, 184586010 steps, 170s, halt 0; allocations 11213, frees 11213
+AddScaledC: 10656 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 480
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.FlushesKeccak.Closure3 (Verifier.Layout.Form.AddScaled) 80005398 | self caller stack other caller stack | Pre held: 420
+    Verifier.Layout.FlushesKeccak.Closure3 (Verifier.Layout.Form.AddScaled) 80005470 | self caller stack other caller stack | Pre held: 420
+    Verifier.Layout.FlushesKeccak.Closure3 (Verifier.Layout.Form.AddScaled) 80005550 | self caller stack other caller stack | Pre held: 420
+    Verifier.Bus.VerifyBusBalance (Verifier.Layout.Form.AddScaled) 8001c110 | self caller stack other heap block | Pre held: 7116
+    Verifier.Bus.VerifyBusBalance (Verifier.Layout.Form.AddScaled) 8001c140 | self heap block other caller stack | Pre held: 1764
+    Verifier.Layout.FlushesArith (Verifier.Layout.Form.AddScaled) 80026f34 | self caller stack other caller stack | Pre held: 12
+    Verifier.Layout.FlushesArith (Verifier.Layout.Form.AddScaled) 80026fd8 | self caller stack other caller stack | Pre held: 12
+    Verifier.Layout.FlushesArith (Verifier.Layout.Form.AddScaled) 800270cc | self caller stack other caller stack | Pre held: 12
+    Verifier.Layout.FlushesArith (Verifier.Layout.Form.AddScaled) 800272c4 | self caller stack other caller stack | Pre held: 12
+    Verifier.Layout.FlushesArith (Verifier.Layout.Form.AddScaled) 8002742c | self caller stack other caller stack | Pre held: 12
+    Verifier.Layout.FlushesArith (Verifier.Layout.Form.AddScaled) 8002758c | self caller stack other caller stack | Pre held: 12
+    Verifier.Layout.FlushesArith (Verifier.Layout.Form.AddScaled) 8002770c | self caller stack other caller stack | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Form.AddScaled) 80028754 | self caller stack other caller stack | Pre held: 144
+    Verifier.Layout.Tables (Verifier.Layout.Form.AddScaled) 80028864 | self caller stack other caller stack | Pre held: 144
+    Verifier.Layout.Tables (Verifier.Layout.Form.AddScaled) 800294f8 | self caller stack other caller stack | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Form.AddScaled) 800295d0 | self caller stack other caller stack | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Form.AddScaled) 800296ac | self caller stack other caller stack | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Form.AddScaled) 80029784 | self caller stack other caller stack | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Form.AddScaled) 8002985c | self caller stack other caller stack | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Form.AddScaled) 80029980 | self caller stack other caller stack | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Form.AddScaled) 80029a58 | self caller stack other caller stack | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Form.AddScaled) 80029b30 | self caller stack other caller stack | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Form.AddScaled) 8002a010 | self caller stack other caller stack | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Form.AddScaled) 8002a0cc | self caller stack other caller stack | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Form.AddScaled) 8002a1a4 | self caller stack other caller stack | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Form.AddScaled) 8002a260 | self caller stack other caller stack | Pre held: 12
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80028754: drift above D; args bffff0e0 bffff528 1 0; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80028754: peak 176 above P 168; args bffff0e0 bffff528 1 0; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80028754: drift above D; args bffff0e0 bffff528 1 0; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80028754: peak 176 above P 168; args bffff0e0 bffff528 1 0; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80028754: drift above D; args bffff0e0 bffff528 1 0; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80028754: peak 176 above P 168; args bffff0e0 bffff528 1 0; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80028754: drift above D; args bffff0e0 bffff528 1 0; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80028754: peak 176 above P 168; args bffff0e0 bffff528 1 0; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80028754: drift above D; args bffff0e0 bffff528 1 0; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80028754: peak 176 above P 168; args bffff0e0 bffff528 1 0; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 800294f8: drift above D; args bffff450 bffff468 1 0; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 800294f8: peak 176 above P 168; args bffff450 bffff468 1 0; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+ColC: 2352 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 728
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.FlushesKeccak.Closure3 (Verifier.Layout.Col) 800052e4 | None | Pre held: 420
+    Verifier.Layout.Flushes.MemoryCols (Verifier.Layout.Col) 8000e830 | None | Pre held: 120
+    Verifier.Layout.Flushes.MemoryCols (Verifier.Layout.Col) 8000e884 | None | Pre held: 72
+    Verifier.Layout.Flushes.StateDerived (Verifier.Layout.Col) 8000ec30 | None | Pre held: 72
+    Verifier.Layout.Flushes.StateDerived (Verifier.Layout.Col) 8000ec44 | None | Pre held: 72
+    Verifier.Layout.Flushes.Memory (Verifier.Layout.Col) 8000ee0c | None | Pre held: 156
+    Verifier.Layout.Flushes.Counted (Verifier.Layout.Col) 8000f084 | None | Pre held: 540
+    Verifier.Layout.Flushes.Bytecode (Verifier.Layout.Col) 8000f5e4 | None | Pre held: 72
+    Verifier.Layout.Flushes.Bytecode (Verifier.Layout.Col) 8000f60c | None | Pre held: 72
+    Verifier.Layout.FlushesArith (Verifier.Layout.Col) 80026c2c | None | Pre held: 24
+    Verifier.Layout.FlushesArith (Verifier.Layout.Col) 80026c40 | None | Pre held: 24
+    Verifier.Layout.FlushesArith (Verifier.Layout.Col) 80026ca8 | None | Pre held: 24
+    Verifier.Layout.FlushesArith (Verifier.Layout.Col) 80026cbc | None | Pre held: 24
+    Verifier.Layout.FlushesArith (Verifier.Layout.Col) 80026cd0 | None | Pre held: 24
+    Verifier.Layout.FlushesArith (Verifier.Layout.Col) 80026fac | None | Pre held: 12
+    Verifier.Layout.FlushesArith (Verifier.Layout.Col) 80026fc0 | None | Pre held: 12
+    Verifier.Layout.FlushesArith (Verifier.Layout.Col) 800270a0 | None | Pre held: 12
+    Verifier.Layout.FlushesArith (Verifier.Layout.Col) 800270b4 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80027c3c | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80027c50 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80027cbc | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80027ce8 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80027d14 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80027d40 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80027d70 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80027da0 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80027dcc | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80027dfc | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80027e2c | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80027e5c | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80027e8c | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80027ebc | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 800281dc | None | Pre held: 96
+    Verifier.Layout.Tables (Verifier.Layout.Col) 800281fc | None | Pre held: 96
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80029188 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 8002919c | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 800291fc | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80029210 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80029224 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80029450 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 8002990c | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80029c14 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80029c28 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80029c84 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80029c98 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80029cac | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80029cc4 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 80029cd8 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 8002a0b4 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 8002a248 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 8002a34c | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 8002a360 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Col) 8002a374 | None | Pre held: 12
+  [chain1000-rate3] heap at Verifier.Layout.Flushes.StateDerived ra 8000ec44: drift above D; args bfffef98 1 0 28; stack Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.StateDerived
+  [chain1000-rate3] heap at Verifier.Layout.Flushes.StateDerived ra 8000ec44: peak 56 above P 48; args bfffef98 1 0 28; stack Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.StateDerived
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80027cbc: drift above D; args bffff2b0 2 0 120; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80027cbc: peak 56 above P 48; args bffff2b0 2 0 120; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80027ce8: drift above D; args bffff2b0 3 0 28; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80027ce8: peak 56 above P 48; args bffff2b0 3 0 28; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80027d14: drift above D; args bffff2b0 4 0 28; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80027d14: peak 56 above P 48; args bffff2b0 4 0 28; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80027d40: drift above D; args bffff2b0 5 0 28; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80027d40: peak 56 above P 48; args bffff2b0 5 0 28; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80027d70: drift above D; args bffff2b0 6 0 28; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain1000-rate3] heap at Verifier.Layout.Tables ra 80027d70: peak 56 above P 48; args bffff2b0 6 0 28; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+ConcatFormC: 1080 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 1128
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.Flushes.Counted (Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat) 8000efd0 | None | Pre held: 540
+    Verifier.Layout.Flushes.Counted (Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat) 8000f0b4 | None | Pre held: 540
+  [chain1000-rate3] heap at Verifier.Layout.Flushes.Counted ra 8000f0b4: drift above D; args bfffee68 bfffee80 2002d320 28; stack Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > Verifier.Layout.Flushes.Counted
+  [chain1000-rate3] heap at Verifier.Layout.Flushes.Counted ra 8000f0b4: peak 1248 above P 1240; args bfffee68 bfffee80 2002d320 28; stack Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > Verifier.Layout.Flushes.Counted
+  [chain1000-rate3] heap at Verifier.Layout.Flushes.Counted ra 8000f0b4: drift above D; args bfffef38 bfffef50 2002d788 28; stack Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted
+  [chain1000-rate3] heap at Verifier.Layout.Flushes.Counted ra 8000f0b4: peak 608 above P 600; args bfffef38 bfffef50 2002d788 28; stack Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted
+  [chain1000-rate3] heap at Verifier.Layout.Flushes.Counted ra 8000efd0: drift above D; args bfffef20 bfffef50 1 42; stack Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted
+  [chain1000-rate3] heap at Verifier.Layout.Flushes.Counted ra 8000efd0: peak 608 above P 600; args bfffef20 bfffef50 1 42; stack Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted
+  [chain1000-rate3] heap at Verifier.Layout.Flushes.Counted ra 8000f0b4: drift above D; args bfffef38 bfffef50 2002d788 28; stack Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted
+  [chain1000-rate3] heap at Verifier.Layout.Flushes.Counted ra 8000f0b4: peak 608 above P 600; args bfffef38 bfffef50 2002d788 28; stack Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted
+  [chain1000-rate3] heap at Verifier.Layout.Flushes.Counted ra 8000efd0: drift above D; args bfffef20 bfffef50 1 43; stack Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted
+  [chain1000-rate3] heap at Verifier.Layout.Flushes.Counted ra 8000efd0: peak 608 above P 600; args bfffef20 bfffef50 1 43; stack Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted
+  [chain1000-rate3] heap at Verifier.Layout.Flushes.Counted ra 8000f0b4: drift above D; args bfffef38 bfffef50 2002d788 28; stack Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted
+  [chain1000-rate3] heap at Verifier.Layout.Flushes.Counted ra 8000f0b4: peak 608 above P 600; args bfffef38 bfffef50 2002d788 28; stack Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted
+DropBBSpecT: 36 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Core.Ptr.DropGlueLayout (Core.Ptr.DropGlueVecBusBlock) 80001fd8 | hdr caller stack | Pre held: 12
+    Core.Ptr.DropGlueLayout (Core.Ptr.DropGlueVecBusBlock) 80001fe4 | hdr caller stack | Pre held: 12
+    Core.Ptr.DropGlueLayout (Core.Ptr.DropGlueVecBusBlock) 80001ff0 | hdr caller stack | Pre held: 12
+DropLayoutSpecT: 12 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Walk (Core.Ptr.DropGlueLayout) 80008b74 | hdr caller stack | Pre held: 12
+ProdC: 1176 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.FlushesKeccak.Closure3 (Verifier.Layout.Prod) 80005308 | None | Pre held: 420
+    Verifier.Layout.FlushesKeccak.Closure3 (Verifier.Layout.Prod) 80005334 | None | Pre held: 420
+    Verifier.Layout.FlushesArith (Verifier.Layout.Prod) 80026e0c | None | Pre held: 24
+    Verifier.Layout.FlushesArith (Verifier.Layout.Prod) 80026e44 | None | Pre held: 24
+    Verifier.Layout.FlushesArith (Verifier.Layout.Prod) 800277e0 | None | Pre held: 24
+    Verifier.Layout.Tables (Verifier.Layout.Prod) 80028ab8 | None | Pre held: 60
+    Verifier.Layout.Tables (Verifier.Layout.Prod) 80029370 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Prod) 8002946c | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Prod) 80029488 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Prod) 800294a0 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Prod) 800294b8 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Prod) 80029924 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Prod) 80029940 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Prod) 80029d74 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Prod) 80029dac | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Prod) 80029ddc | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Prod) 80029fe0 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Prod) 80029ff8 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Prod) 8002a174 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Prod) 8002a18c | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Prod) 8002a4b8 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Prod) 8002a4f4 | None | Pre held: 12
+    Verifier.Layout.Tables (Verifier.Layout.Prod) 8002a52c | None | Pre held: 12
+SpecExtendFormC: 3384 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 4992
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.Flushes.Bytecode (Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend) 8000f3b0 | self caller stack src heap block | Pre held: 72
+    Verifier.Layout.Flushes.Bytecode (Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend) 8000f3d0 | self caller stack src heap block | Pre held: 72
+    Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat (Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend) 8002ac60 | self caller stack src caller stack | Pre held: 1080
+    Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat (Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend) 8002ac80 | self caller stack src caller stack | Pre held: 1080
+    Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat (Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend) 8002aca0 | self caller stack src caller stack | Pre held: 936
+    Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat (Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend) 8002aca0 | self caller stack src heap block | Pre held: 144
+  [chain1000-rate3] heap at Verifier.Layout.Flushes.Bytecode ra 8000f3b0: drift above D; args bfffef40 2002d670 2002d688 138; stack Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode
+  [chain1000-rate3] heap at Verifier.Layout.Flushes.Bytecode ra 8000f3b0: peak 40 above P 32; args bfffef40 2002d670 2002d688 138; stack Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode
+  [chain1000-rate3] heap at Verifier.Layout.Flushes.Bytecode ra 8000f3d0: drift above D; args bfffef40 2002d2b0 2002d3d0 28; stack Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode
+  [chain1000-rate3] heap at Verifier.Layout.Flushes.Bytecode ra 8000f3d0: peak 672 above P 664; args bfffef40 2002d2b0 2002d3d0 28; stack Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode
+  [chain1000-rate3] heap at Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat ra 8002ac60: drift above D; args bfffedf8 bfffef40 bfffef70 180; stack Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat
+  [chain1000-rate3] heap at Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat ra 8002ac60: peak 96 above P 88; args bfffedf8 bfffef40 bfffef70 180; stack Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat
+  [chain1000-rate3] heap at Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat ra 8002ac80: drift above D; args bfffedf8 bfffeeb0 bfffeec8 2002de00; stack Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat
+  [chain1000-rate3] heap at Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat ra 8002ac80: peak 56 above P 48; args bfffedf8 bfffeeb0 bfffeec8 2002de00; stack Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat
+  [chain1000-rate3] heap at Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat ra 8002aca0: drift above D; args bfffedf8 2002d6b0 2002d7e8 2002de38; stack Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat
+  [chain1000-rate3] heap at Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat ra 8002aca0: peak 712 above P 704; args bfffedf8 2002d6b0 2002d7e8 2002de38; stack Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat
+  [chain1000-rate3] heap at Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat ra 8002ac60: drift above D; args bfffeec8 bffff528 bffff558 78; stack Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat
+  [chain1000-rate3] heap at Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat ra 8002ac60: peak 96 above P 88; args bfffeec8 bffff528 bffff558 78; stack Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat
+summary: contracts l1, 12 runs, 18696 calls checked, 7328 failures (Pre 0, other 7328), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 170s (AddScaledC 10656 calls, Pre fails 0, other failures 480; ColC 2352 calls, Pre fails 0, other failures 728; ConcatFormC 1080 calls, Pre fails 0, other failures 1128; DropBBSpecT 36 calls, Pre fails 0, other failures 0; DropLayoutSpecT 12 calls, Pre fails 0, other failures 0; ProdC 1176 calls, Pre fails 0, other failures 0; SpecExtendFormC 3384 calls, Pre fails 0, other failures 4992)

@@ -51,7 +51,7 @@ sys.path.insert(0, HERE)
 import emu, emu_fast, llff, bcmodel, census_map, model_route
 from llff import align_size
 from contracts.common import BOT, TOP, ALLOC, ALLOC_SIZE, STACKLIM, STACKTOP, STATIC, INPUT, MUT
-from contracts import t, mem, hash as chash, field, runtime, main as cmain, k1, whir, whir2
+from contracts import t, mem, hash as chash, field, runtime, main as cmain, k1, whir, whir2, layout
 
 ROOT = os.path.normpath(os.path.join(HERE, '../../..'))
 ABI = (8, 9) + tuple(range(18, 28))
@@ -61,7 +61,7 @@ MOD_HALT = 'VerifierRv64.Halt'
 MOD_START = 'Start'
 CONTRACTS = {'keccak': [chash.KeccakH()], 'memcpy': [mem.MemcpyGH()], 'memset': [mem.MemsetH(), mem.MemsetGH()],
              'emul': [field.EMulC()], 'clone': [runtime.CloneEC()], 'main-stop': [cmain.MainStopC()],
-             'probe-main-nostop': [cmain.MainNoStopProbe()]}
+             'probe-main-nostop': [cmain.MainNoStopProbe()], 'l1': layout.ALL}
 CONTRACTS.update(t.CONTRACTS)
 CONTRACTS.update(k1.CONTRACTS)
 CONTRACTS['whir'] = whir.ALL
