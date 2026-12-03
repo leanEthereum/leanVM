@@ -19,8 +19,6 @@ open NativeRustcX64.Sym
 
 public section
 
-set_option linter.unusedSimpArgs false
-
 /-- Turn `0`'s leaf. -/
 theorem leaf_0 [Labels] (env : Env) (z : Nat → BitVec 8)
     (hx : env.regs .r12 = BitVec.ofNat 64 (10 * 0))
@@ -34,16 +32,15 @@ theorem leaf_0 [Labels] (env : Env) (z : Nat → BitVec 8)
     List.foldl_cons, List.foldl_nil]
   simp only [shiftCount, shiftMask, low, ext, Width.bits, BitVec.replaceLow, BitVec.setWidth_eq,
     add_self', BitVec.drop, Nat.zero_add, BitVec.zeroExtend_eq_setWidth]
-  simp (disch := decide) only [hb, BitVec.reduceAdd, BitVec.reduceSetWidth, BitVec.reduceToNat,
-    BitVec.reduceUShiftRight, BitVec.reduceAnd, BitVec.reduceXOr, BitVec.reduceNot,
+  simp (disch := decide) only [hb, BitVec.reduceSetWidth, BitVec.reduceToNat,
     BitVec.reduceExtractLsb', BitVec.reduceHShiftLeft,
-    Nat.reduceAnd, Nat.reduceSub, Nat.reduceAdd, Nat.reduceMod, extract_setWidth8, extract_app, setWidth8_app,
+    Nat.reduceAnd, Nat.reduceSub, setWidth8_app,
     BitVec.setWidth_setWidth_of_le, BitVec.setWidth_setWidth, BitVec.setWidth_eq]
   simp only [mul2, mul4, add_bit_shl1, add_lea4]
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
   simp only [ite_one_zero, zero_app]
-  simp [BitVec.getElem_append, BitVec.getMsbD_eq_getLsbD]
+  simp
   interval_cases i <;> simp
 
 /-- Turn `1`'s leaf. -/
@@ -59,16 +56,15 @@ theorem leaf_1 [Labels] (env : Env) (z : Nat → BitVec 8)
     List.foldl_cons, List.foldl_nil]
   simp only [shiftCount, shiftMask, low, ext, Width.bits, BitVec.replaceLow, BitVec.setWidth_eq,
     add_self', BitVec.drop, Nat.zero_add, BitVec.zeroExtend_eq_setWidth]
-  simp (disch := decide) only [hb, BitVec.reduceAdd, BitVec.reduceSetWidth, BitVec.reduceToNat,
-    BitVec.reduceUShiftRight, BitVec.reduceAnd, BitVec.reduceXOr, BitVec.reduceNot,
+  simp (disch := decide) only [hb, BitVec.reduceSetWidth, BitVec.reduceToNat,
     BitVec.reduceExtractLsb', BitVec.reduceHShiftLeft,
-    Nat.reduceAnd, Nat.reduceSub, Nat.reduceAdd, Nat.reduceMod, extract_setWidth8, extract_app, setWidth8_app,
+    Nat.reduceAnd, Nat.reduceSub, setWidth8_app,
     BitVec.setWidth_setWidth_of_le, BitVec.setWidth_setWidth, BitVec.setWidth_eq]
   simp only [mul2, mul4, add_bit_shl1, add_lea4]
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
   simp only [ite_one_zero, zero_app]
-  simp [BitVec.getElem_append, BitVec.getMsbD_eq_getLsbD]
+  simp
   interval_cases i <;> simp
 
 /-- Turn `2`'s leaf. -/
@@ -84,16 +80,15 @@ theorem leaf_2 [Labels] (env : Env) (z : Nat → BitVec 8)
     List.foldl_cons, List.foldl_nil]
   simp only [shiftCount, shiftMask, low, ext, Width.bits, BitVec.replaceLow, BitVec.setWidth_eq,
     add_self', BitVec.drop, Nat.zero_add, BitVec.zeroExtend_eq_setWidth]
-  simp (disch := decide) only [hb, BitVec.reduceAdd, BitVec.reduceSetWidth, BitVec.reduceToNat,
-    BitVec.reduceUShiftRight, BitVec.reduceAnd, BitVec.reduceXOr, BitVec.reduceNot,
+  simp (disch := decide) only [hb, BitVec.reduceSetWidth, BitVec.reduceToNat,
     BitVec.reduceExtractLsb', BitVec.reduceHShiftLeft,
-    Nat.reduceAnd, Nat.reduceSub, Nat.reduceAdd, Nat.reduceMod, extract_setWidth8, extract_app, setWidth8_app,
+    Nat.reduceAnd, Nat.reduceSub, setWidth8_app,
     BitVec.setWidth_setWidth_of_le, BitVec.setWidth_setWidth, BitVec.setWidth_eq]
   simp only [mul2, mul4, add_bit_shl1, add_lea4]
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
   simp only [ite_one_zero, zero_app]
-  simp [BitVec.getElem_append, BitVec.getMsbD_eq_getLsbD]
+  simp
   interval_cases i <;> simp
 
 /-- Turn `3`'s leaf. -/
@@ -109,16 +104,15 @@ theorem leaf_3 [Labels] (env : Env) (z : Nat → BitVec 8)
     List.foldl_cons, List.foldl_nil]
   simp only [shiftCount, shiftMask, low, ext, Width.bits, BitVec.replaceLow, BitVec.setWidth_eq,
     add_self', BitVec.drop, Nat.zero_add, BitVec.zeroExtend_eq_setWidth]
-  simp (disch := decide) only [hb, BitVec.reduceAdd, BitVec.reduceSetWidth, BitVec.reduceToNat,
-    BitVec.reduceUShiftRight, BitVec.reduceAnd, BitVec.reduceXOr, BitVec.reduceNot,
+  simp (disch := decide) only [hb, BitVec.reduceSetWidth, BitVec.reduceToNat,
     BitVec.reduceExtractLsb', BitVec.reduceHShiftLeft,
-    Nat.reduceAnd, Nat.reduceSub, Nat.reduceAdd, Nat.reduceMod, extract_setWidth8, extract_app, setWidth8_app,
+    Nat.reduceAnd, Nat.reduceSub, setWidth8_app,
     BitVec.setWidth_setWidth_of_le, BitVec.setWidth_setWidth, BitVec.setWidth_eq]
   simp only [mul2, mul4, add_bit_shl1, add_lea4]
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
   simp only [ite_one_zero, zero_app]
-  simp [BitVec.getElem_append, BitVec.getMsbD_eq_getLsbD]
+  simp
   interval_cases i <;> simp
 
 /-- Turn `4`'s leaf. -/
@@ -134,16 +128,15 @@ theorem leaf_4 [Labels] (env : Env) (z : Nat → BitVec 8)
     List.foldl_cons, List.foldl_nil]
   simp only [shiftCount, shiftMask, low, ext, Width.bits, BitVec.replaceLow, BitVec.setWidth_eq,
     add_self', BitVec.drop, Nat.zero_add, BitVec.zeroExtend_eq_setWidth]
-  simp (disch := decide) only [hb, BitVec.reduceAdd, BitVec.reduceSetWidth, BitVec.reduceToNat,
-    BitVec.reduceUShiftRight, BitVec.reduceAnd, BitVec.reduceXOr, BitVec.reduceNot,
+  simp (disch := decide) only [hb, BitVec.reduceSetWidth, BitVec.reduceToNat,
     BitVec.reduceExtractLsb', BitVec.reduceHShiftLeft,
-    Nat.reduceAnd, Nat.reduceSub, Nat.reduceAdd, Nat.reduceMod, extract_setWidth8, extract_app, setWidth8_app,
+    Nat.reduceAnd, Nat.reduceSub, setWidth8_app,
     BitVec.setWidth_setWidth_of_le, BitVec.setWidth_setWidth, BitVec.setWidth_eq]
   simp only [mul2, mul4, add_bit_shl1, add_lea4]
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
   simp only [ite_one_zero, zero_app]
-  simp [BitVec.getElem_append, BitVec.getMsbD_eq_getLsbD]
+  simp
   interval_cases i <;> simp
 
 /-- Turn `5`'s leaf. -/
@@ -159,16 +152,15 @@ theorem leaf_5 [Labels] (env : Env) (z : Nat → BitVec 8)
     List.foldl_cons, List.foldl_nil]
   simp only [shiftCount, shiftMask, low, ext, Width.bits, BitVec.replaceLow, BitVec.setWidth_eq,
     add_self', BitVec.drop, Nat.zero_add, BitVec.zeroExtend_eq_setWidth]
-  simp (disch := decide) only [hb, BitVec.reduceAdd, BitVec.reduceSetWidth, BitVec.reduceToNat,
-    BitVec.reduceUShiftRight, BitVec.reduceAnd, BitVec.reduceXOr, BitVec.reduceNot,
+  simp (disch := decide) only [hb, BitVec.reduceSetWidth, BitVec.reduceToNat,
     BitVec.reduceExtractLsb', BitVec.reduceHShiftLeft,
-    Nat.reduceAnd, Nat.reduceSub, Nat.reduceAdd, Nat.reduceMod, extract_setWidth8, extract_app, setWidth8_app,
+    Nat.reduceAnd, Nat.reduceSub, setWidth8_app,
     BitVec.setWidth_setWidth_of_le, BitVec.setWidth_setWidth, BitVec.setWidth_eq]
   simp only [mul2, mul4, add_bit_shl1, add_lea4]
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
   simp only [ite_one_zero, zero_app]
-  simp [BitVec.getElem_append, BitVec.getMsbD_eq_getLsbD]
+  simp
   interval_cases i <;> simp
 
 /-- **Turns `0 .. 5`'s leaf.** -/

@@ -127,68 +127,56 @@ macro "first_lane" hx:ident hm:ident hb:ident hregs:ident hslots:ident hpar:iden
     simp +instances only [Width.bits, BitVec.xor_comm, BitVec.and_comm]
     all_goals ac_rfl))
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_reg_rsi [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     m.regs.get64 .rsi = (roundCL a c rc 15).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc reg
+  first_lane hx hm _hb hregs hslots hpar _hrc reg
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_reg_rdi [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     m.regs.get64 .rdi = (roundCL a c rc 24).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc reg
+  first_lane hx hm _hb hregs hslots hpar _hrc reg
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_reg_rbp [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     m.regs.get64 .rbp = (roundCL a c rc 23).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc reg
+  first_lane hx hm _hb hregs hslots hpar _hrc reg
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_reg_r14 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     m.regs.get64 .r14 = (roundCL a c rc 20).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc reg
+  first_lane hx hm _hb hregs hslots hpar _hrc reg
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_reg_r12 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     m.regs.get64 .r12 = (roundCL a c rc 18).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc reg
+  first_lane hx hm _hb hregs hslots hpar _hrc reg
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_232 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
@@ -199,296 +187,246 @@ theorem first_slot_232 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 232) (roundCL a c rc 0).toBitVec := by
   first_lane hx hm hb hregs hslots hpar hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_184 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 184) (roundCL a c rc 1).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_208 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 208) (roundCL a c rc 2).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_16 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 16) (roundCL a c rc 3).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_128 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 128) (roundCL a c rc 4).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_48 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 48) (roundCL a c rc 5).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_24 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 24) (roundCL a c rc 6).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_192 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 192) (roundCL a c rc 7).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_200 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 200) (roundCL a c rc 8).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_152 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 152) (roundCL a c rc 9).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_32 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 32) (roundCL a c rc 10).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_0 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 0) (roundCL a c rc 11).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_120 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 120) (roundCL a c rc 12).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_40 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 40) (roundCL a c rc 13).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_88 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 88) (roundCL a c rc 14).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_96 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 96) (roundCL a c rc 15).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_80 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 80) (roundCL a c rc 16).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_56 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 56) (roundCL a c rc 17).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_8 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 8) (roundCL a c rc 19).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_136 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 136) (roundCL a c rc 20).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_144 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 144) (roundCL a c rc 21).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_slot_72 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 72) (roundCL a c rc 23).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hb hregs hslots hpar _hrc slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_reg_rdx [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     m.regs.get64 .rdx = (roundCL a c rc 16).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc reg
+  first_lane hx hm _hb hregs hslots hpar _hrc reg
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_reg_r13 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (_hrc : env.load 1 0 8 = rc.toBitVec) :
     m.regs.get64 .r13 = (roundCL a c rc 22).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc reg
+  first_lane hx hm _hb hregs hslots hpar _hrc reg
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_reg_rcx [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
     (hrc : env.load 1 0 8 = rc.toBitVec) :
     m.regs.get64 .rcx = (roundCL a c rc 0).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc reg
+  first_lane hx hm _hb hregs hslots hpar hrc reg
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_parity_rax [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
@@ -516,8 +454,6 @@ theorem first_parity_rax [Labels] {env : Env} {m : MachineData} {S : SState} {x 
   simp only [eval_xor]
   ac_rfl
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_parity_r10 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
@@ -545,8 +481,6 @@ theorem first_parity_r10 [Labels] {env : Env} {m : MachineData} {S : SState} {x 
   simp only [eval_xor]
   ac_rfl
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_parity_rbx [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
@@ -574,8 +508,6 @@ theorem first_parity_rbx [Labels] {env : Env} {m : MachineData} {S : SState} {x 
   simp only [eval_xor]
   ac_rfl
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_parity_r8 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
@@ -603,8 +535,6 @@ theorem first_parity_r8 [Labels] {env : Env} {m : MachineData} {S : SState} {x :
   simp only [eval_xor]
   ac_rfl
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_parity_r11 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
@@ -632,8 +562,6 @@ theorem first_parity_r11 [Labels] {env : Env} {m : MachineData} {S : SState} {x 
   simp only [eval_xor]
   ac_rfl
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem first_rot_r9 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
@@ -736,333 +664,281 @@ macro "second_lane" hx:ident hm:ident hb:ident hregs:ident hslots:ident hpar:ide
     simp +instances only [Width.bits, BitVec.xor_comm, BitVec.and_comm]
     all_goals ac_rfl))
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_reg_r13 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
     (hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     m.regs.get64 .r13 = (roundCL a c rc 0).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot reg
+  second_lane hx hm _hb hregs hslots hpar hrc hrot reg
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_reg_r10 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     m.regs.get64 .r10 = (roundCL a c rc 1).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot reg
+  second_lane hx hm _hb hregs hslots hpar _hrc hrot reg
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_reg_r8 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
-    (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     m.regs.get64 .r8 = (roundCL a c rc 3).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot reg
+  second_lane hx hm _hb hregs hslots hpar _hrc _hrot reg
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_reg_rbx [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
-    (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     m.regs.get64 .rbx = (roundCL a c rc 12).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot reg
+  second_lane hx hm _hb hregs hslots hpar _hrc _hrot reg
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_reg_rdx [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     m.regs.get64 .rdx = (roundCL a c rc 16).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot reg
+  second_lane hx hm _hb hregs hslots hpar _hrc hrot reg
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_reg_r12 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     m.regs.get64 .r12 = (roundCL a c rc 18).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot reg
+  second_lane hx hm _hb hregs hslots hpar _hrc hrot reg
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_reg_r11 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
-    (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     m.regs.get64 .r11 = (roundCL a c rc 22).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot reg
+  second_lane hx hm _hb hregs hslots hpar _hrc _hrot reg
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_reg_r9 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     m.regs.get64 .r9 = (roundCL a c rc 24).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot reg
+  second_lane hx hm _hb hregs hslots hpar _hrc hrot reg
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_slot_64 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 64) (roundCL a c rc 2).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot slot
+  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_slot_160 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
-    (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 160) (roundCL a c rc 4).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot slot
+  second_lane hx hm hb hregs hslots hpar _hrc _hrot slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_slot_80 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
-    (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 80) (roundCL a c rc 5).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot slot
+  second_lane hx hm hb hregs hslots hpar _hrc _hrot slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_slot_16 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
-    (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 16) (roundCL a c rc 6).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot slot
+  second_lane hx hm hb hregs hslots hpar _hrc _hrot slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_slot_32 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 32) (roundCL a c rc 7).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot slot
+  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_slot_168 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 168) (roundCL a c rc 8).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot slot
+  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_slot_24 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 24) (roundCL a c rc 9).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot slot
+  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_slot_48 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 48) (roundCL a c rc 10).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot slot
+  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_slot_56 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 56) (roundCL a c rc 11).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot slot
+  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_slot_40 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
-    (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 40) (roundCL a c rc 13).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot slot
+  second_lane hx hm hb hregs hslots hpar _hrc _hrot slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_slot_112 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 112) (roundCL a c rc 14).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot slot
+  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_slot_72 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
-    (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 72) (roundCL a c rc 15).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot slot
+  second_lane hx hm hb hregs hslots hpar _hrc _hrot slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_slot_8 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 8) (roundCL a c rc 17).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot slot
+  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_slot_0 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
-    (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 0) (roundCL a c rc 19).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot slot
+  second_lane hx hm hb hregs hslots hpar _hrc _hrot slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_slot_88 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 88) (roundCL a c rc 20).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot slot
+  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_slot_104 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
-    (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 104) (roundCL a c rc 21).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot slot
+  second_lane hx hm hb hregs hslots hpar _hrc _hrot slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_slot_96 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
+    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 96) (roundCL a c rc 23).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar hrc hrot slot
+  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_parity_rax [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
@@ -1091,8 +967,6 @@ theorem second_parity_rax [Labels] {env : Env} {m : MachineData} {S : SState} {x
   simp only [eval_xor]
   ac_rfl
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_parity_r14 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
@@ -1120,8 +994,6 @@ theorem second_parity_r14 [Labels] {env : Env} {m : MachineData} {S : SState} {x
   clear hm
   simp only [eval_xor]
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_parity_r15 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
@@ -1150,8 +1022,6 @@ theorem second_parity_r15 [Labels] {env : Env} {m : MachineData} {S : SState} {x
   simp only [eval_xor]
   ac_rfl
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_parity_rbp [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
@@ -1180,8 +1050,6 @@ theorem second_parity_rbp [Labels] {env : Env} {m : MachineData} {S : SState} {x
   simp only [eval_xor]
   ac_rfl
 
-set_option linter.unusedSimpArgs false in
-set_option linter.unusedVariables false in
 theorem second_parity_rcx [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
