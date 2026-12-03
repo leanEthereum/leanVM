@@ -142,6 +142,12 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Alloc.RawVec.RawVecVecForm.GrowOne` | P1 |  | 31 | 0 | alloc | `GrowOneSpecT` (`Alloc/Hyps`) | image | `Alloc.alloc_image_m` | `MemcpyH` | `e692b0c9d` |
 | `Verifier.Bytecode.Bytecode.New` | P1 |  | 951 | 25 | alloc | `NewContract`, `NewContractT` (`BytecodeNew/Cut`) | closed | `Hash.Closed.newContractT_image_c`, `newContract_image_c`, `newContractTH_image_c` (`_le`: every stack from `needNew 0 16 1152`) | env: `hae` (the image's allocator), `htag0`, `htag1` (`TAG`'s two words), `KeccakFData`, `hsl` (stack limit 8-aligned) | `3d01abeaea` |
 
+## Consolidation candidates
+
+Lemmas a track proved locally that belong in `Shared` (moved by the consolidation pass after the track merges, with the other tracks' duplicates; not moved now).
+
+- K3 (`ProofF/Keccak/VerifyKeccak/`): `claim_parts` (`PDrops`: `KeccakClaimAtH` at `o` into its three `EVecAtH` at `o`, `o + 24`, `o + 48`; home `Shared/Repr/Keccak.lean`, over any base); `evec_eb`, `eb_zero`, `eb_one`, `eb_of`, `niche_le` (`PDrops`: `EVecAtH`, `EB`, `BufH`; home `Shared/Repr/Vec.lean` once `EB` leaves `Cut.lean`); `run_bind_eq` (`PCont`); `samples_one`, `align16` (`PSeg`); `block_heap`, `elist_frame` (`PFrame`); `tr_gen` (`PSeg`: the transcript kept across a step's writes at `top` plus the sponge's 328 bytes, with a new sponge; general but for `Ctx`).
+
 ## Notes
 
 - `P1` rows: `open` lists the frozen callee contracts the image theorem still takes besides environment facts (`hae : env.alloc = AllocEnv.image`, `Bytecode::new`'s `htag0`, `htag1`). The allocator's `grow_one`, `do_reserve` and `finish_grow` are closed by `Alloc.alloc_image_m` up to `MemcpyH` (T1); `Bytecode::new` by `BytecodeNew.newContractT_image` up to `MemcpyGH`, `MemsetH` (T1) and `KeccakH` (T2).
