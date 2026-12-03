@@ -224,7 +224,7 @@ the Rust prover's (the stable and the experimental prover, which make the same p
 
 For every program $\mathit{prog}$, public input $x$ and valid execution of $\mathit{prog}$ on $x$ of committed size at
 most $2^{30}$ words, of pointer width at most $24$, and whose \texttt{KECCAK} blocks each lie in one window, at every inverse rate $2^\rho$ with $1 \le \rho \le 4$, trying $2^{35}$ nonces
-per proof of work (the widest grind is WHIR's query grind, \lean{queryGrindingBits} $= 17$ bits; the link's is at most $2$ within width $24$),
+per proof of work (the widest grind is WHIR's query grind, \lean{queryGrindingBits} $= 17$ bits),
 \[
 \boxed{\ \Pr[\text{the verifier rejects the honest proof}] \le 2^{-256}\ }
 \]

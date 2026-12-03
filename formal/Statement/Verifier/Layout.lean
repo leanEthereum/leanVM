@@ -717,7 +717,9 @@ the program's `n = len / 2^BYTECODE_SLOT_BITS` instructions `k` with the weights
 `k` the word `s·n + k`: `count[F] = Σ_k eq·[op_k = F]`; `slots[F][s] = Σ_k eq·[op_k = F]·BC_s(k)` for
 `s ≥ 4`, zero below; `pc[F][s] = Σ_k eq·[op_k = F]·g^k·BC_s(k)` for `s ≥ 4` and `(F, s)` in `pc`,
 zero elsewhere; `F` over the opcodes `0 ..= OP_KECCAK`. The Rust groups the instructions by
-`(opcode, slot, word)` within blocks of `2^14` and weighs each block's sums once, the same values
+`(opcode, slot, word)` within blocks of `2^14` and weighs each block's sums once, counts the
+most common opcode as one minus the others (the weights sum to one) and sums the `g^k` by
+Horner's rule, the same values
 (its `split_matches_a_sum_over_instructions` test); `g^k` is `K`'s, `ofK` of it is `gpow k`. -/
 def splitAt (bytecode : List K) (point : List E) (pc : List (ℕ × ℕ)) : Split :=
   let n := bytecode.length >>> bytecodeSlotBits
