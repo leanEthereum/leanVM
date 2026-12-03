@@ -120,7 +120,9 @@ theorem a1_post {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer.Link} {need : Na
           m1.getMem (V.sl 0x2b0 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 (collectCap 47) ∧
           TranscriptAtH V.env m1 V.tr t' V.bs ∧
           proofAddr m1 V.tr = proofAddr M V.tr
-      | none => live'.Perm V.live ∧ ResultVecEAt m1 (V.sl 0x2b0) none [] ∧ ¬ nextScalarsFail 47 V.t)
+      | none => live'.Perm V.live ∧ ResultVecEAt m1 (V.sl 0x2b0) none [] ∧
+          m1.getMem (V.sl 0x2b0 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.f0) =
+            BitVec.ofNat 64 GenF.Layouts.VerifierError.StreamExhausted.tag ∧ ¬ nextScalarsFail 47 V.t)
     (h2 : r' .x2 = V.sp) (h19 : r' .x19 = r .x19) (h21 : r' .x21 = r .x21) (h9 : r' .x9 = r .x9)
     (h8 : r' .x8 = r .x8) : (A24ok V r' m1 ∨ A24err V r' m1) := by
   have hH := hB.2.2.2.2.2
@@ -139,7 +141,7 @@ theorem a1_post {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer.Link} {need : Na
     exact ⟨vs, t', bufs, hrun, base_call hO hB (regs := fun _ => V.sp) rfl hA' hr hp hfrs hF hOW hOL hsv hS hc h2,
       ⟨hT, hq.trans hTr.2⟩, hev, hP'⟩
   · rename_i hrun
-    obtain ⟨hp, ⟨-, htag⟩, hnf⟩ := hm
+    obtain ⟨hp, ⟨-, htag⟩, -, hnf⟩ := hm
     right
     have hr0 : PostRel ([] ++ V.live) [] (V.τ + 0) 0 live' :=
       ⟨fun b hb _ => hp.mem_iff.2 hb, fun b hb hbl => absurd (hp.mem_iff.1 hb) hbl⟩

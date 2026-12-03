@@ -74,6 +74,23 @@ Five contracts T3 owns and no earlier wave froze (`status.md` had them `todo`): 
 
 **Evidence.** `lake build Rv64mcFaithful.ProofF.Runtime.FromElemOpt.{Defs,Tail,Loops,FromElemOpt,FromElemOptImage}` rc 0.
 
+## Frozen statement changed: `NextScalarsC`'s `Err` post gives the error word (B's request, review of `verify_bus_balance` R3-3)
+
+**What.** `verify_bus_balance` (labels 829, 921) compares the result's second word with `2^64 - 1` after `next_scalars` returns; the `none` post gave only the tag word. The `none` branch now also says `m'.getMem (a0 + ResultVecE.Err.f0) = ofNat VerifierError.StreamExhausted.tag` (`= 2`):
+
+```lean
+      | none => live'.Perm live ∧ ResultVecEAt m' (regs .x10) none [] ∧
+          m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.f0) =
+            BitVec.ofNat 64 GenF.Layouts.VerifierError.StreamExhausted.tag ∧
+          ¬ nextScalarsFail (regs .x12).toNat t)
+```
+
+**Why this value.** The code's two `Err` exits (label 131, the first scalar missing; label 150, a later one, after which the buffer is freed) both store `-1` at `sret + 0` and `2` at `sret + 8`; `next_scalar` has no other error, and a ground challenge waiting is the panic (`nextScalarsFail`), not an `Err`. The exact value, stronger than `≠ 2^64 - 1`. Only the post changed (`Pre`, `W`, `P`, `D`, the stop as frozen); no proof of `NextScalarsC` exists yet. K's two call-site restatements (`Keccak/VerifyLayer/PA.lean` `a1_post`, `PAAx.lean` `aa2_post`) gain the conjunct in their `hm` and drop it in the `none` destructuring (`⟨hp, ⟨-, htag⟩, -, hnf⟩`).
+
+**Uniformity.** `NextScalarC` (`ResultEAt none`, closed at the image) writes its error the same way; adding the word there means re-proving its tail, not done unless a caller asks. `SampleC` cannot fail. `MerkleC`'s `Err` writes codes `1`, `4`, `5`, `6`, `7` at `sret + 8` (map `maps/merkle.md`); its post gives only the tag; a caller testing that word would need the same strengthening (W: say so before the proof starts).
+
+**Python and fuzz.** `contracts/t2.py`'s `NextScalarsC.post` checks the second word on `err` (mutation `scalars-err-code`); `wt2.py scalarserr` builds stream-exhausted states (both exits, checked and unchecked, `n_pending` 0 to 3): seed 951, 3000 cases, `[('ok err first', 1558), ('ok err later', 1442)]`, 0 failures, the hole list back to the empty heap's each time (`run_wt2_scalarserr_951.log`); `MUT=1` seed 952: 300 of 300 fail (`run_wt2_scalarserr_mut_952.log`). Capture on all 36 words files, `--flips 1 --seed 953` (`run_capture_t2_errcode_953.log`): `6391 calls checked, 0 failures`, rc 0; the fixtures reach no `Err` of `next_scalars` (a capture mutation run on four truncated fixtures checked 0 calls), so the unit mode is the evidence for the new conjunct.
+
 ## Not done / open
 
 (filled in as the wave goes)
