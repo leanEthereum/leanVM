@@ -181,6 +181,22 @@ impl F128 {
     }
 }
 
+/// The verifier's element with the same coefficients.
+impl From<F128> for verifier::E {
+    #[inline]
+    fn from(v: F128) -> Self {
+        Self::new(v.c0, v.c1)
+    }
+}
+
+/// The element with the verifier's element's coefficients.
+impl From<verifier::E> for F128 {
+    #[inline]
+    fn from(v: verifier::E) -> Self {
+        Self::new(v.c0, v.c1)
+    }
+}
+
 impl Add for F128 {
     type Output = Self;
     #[inline]
