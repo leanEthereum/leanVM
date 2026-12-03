@@ -5,7 +5,7 @@ use primitives::field::{F64, F128};
 use zkdsl_compiler::parse;
 
 /// A `HeapBuf` allocated after a call is reserved before the callee's frame, right after the
-/// caller's own (`formal/lean_vm/LeanVM/Guest/Memory/Alloc.lean`).
+/// caller's own (`formal/Proofs/lean_vm/LeanVM/Guest/Memory/Alloc.lean`).
 #[test]
 fn heap_buf_after_a_call_precedes_the_callee_frame() {
     let source = r#"

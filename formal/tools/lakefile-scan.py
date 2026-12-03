@@ -5,7 +5,7 @@
 
 Fails, listing each hit, on:
 
-* a project's `lakefile.lean` (`FORMAL_DIR/*/lakefile.lean`): Lake reads it before a `lakefile.toml`, and
+* a project's `lakefile.lean` (any `lakefile.lean` below `FORMAL_DIR` but its own): Lake reads it before a `lakefile.toml`, and
   Lean code can spell an option from pieces that no search of its text finds. The projects' lakefiles are
   TOML.
 * in a project's `lakefile.toml`, read as TOML (escapes decoded, dotted keys split), any `debug` option
@@ -15,7 +15,6 @@ Fails, listing each hit, on:
 The root `FORMAL_DIR/lakefile.lean`, which builds no Lean but runs `check-all.sh`, is searched as text. The
 CI (`.github/workflows/lean.yml`) and `check-all.sh` both run it.
 """
-import glob
 import os
 import re
 import sys
@@ -42,6 +41,17 @@ def walk(value, path: str, hits: list[str]) -> None:
         hits.append(f"`{path}` = {value!r}")
 
 
+def project_lakefiles(formal: str, name: str) -> list[str]:
+    """Every project's `name` under `formal`, at any depth (`Functional/`, `Proofs/lean_vm/`), the
+    root's own and Lake's package directories (`.lake/`) left out."""
+    found = []
+    for top, dirs, names in os.walk(formal):
+        dirs[:] = [d for d in dirs if d != ".lake"]
+        if top != formal and name in names:
+            found.append(os.path.join(top, name))
+    return sorted(found)
+
+
 def scan(formal: str) -> list[str]:
     hits = []
     root = os.path.join(formal, "lakefile.lean")
@@ -50,9 +60,9 @@ def scan(formal: str) -> list[str]:
             for k, line in enumerate(f, 1):
                 if TEXT.search(line):
                     hits.append(f"{root}:{k}: {line.strip()}")
-    for path in sorted(glob.glob(os.path.join(formal, "*", "lakefile.lean"))):
+    for path in project_lakefiles(formal, "lakefile.lean"):
         hits.append(f"{path}: a project's lakefile is TOML, not Lean")
-    for path in sorted(glob.glob(os.path.join(formal, "*", "lakefile.toml"))):
+    for path in project_lakefiles(formal, "lakefile.toml"):
         with open(path, "rb") as f:
             try:
                 doc = tomllib.load(f)

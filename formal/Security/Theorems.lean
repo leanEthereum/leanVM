@@ -9,7 +9,7 @@ public import Security.LeanDa
 # The theorems
 
 Every end statement of the repository, one field of `Theorems` each, defined in the file named
-beside it. `lean_vm/LeanVM.lean` proves `Theorems` for its compiled programs
+beside it. `Proofs/lean_vm/LeanVM.lean` proves `Theorems` for its compiled programs
 (`LeanVM.theorems_hold`) with Lean's three axioms.
 -/
 

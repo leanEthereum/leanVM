@@ -1,8 +1,8 @@
 # The verified emitter
 
-`Emit.emit X cf A` (`lean_vm/LeanVM/Guest/Emit/Emit.lean`) lowers a core IR function `cf` to symbolic bytecode the way the Rust compiler does (`crates/zkdsl_compiler/src/lower.rs`, `lower/call.rs`, `opt.rs`), over the cells the choices `A` give. It is written once and proved once (`Emit/Sound*.lean`). Each compiled function is then checked by one kernel evaluation, `decide +kernel`, that the compiled code equals the emitted code at the choices a generator proposes. The proofs downstream (`Sound`, `B2`, `B2Final`, `End`, the core route's assembly) read the interfaces `RunSound`, `StaticOk`, `CplOk` and `ShareOk`, which the emitter's checks give (`Emit/Spec.lean`).
+`Emit.emit X cf A` (`Proofs/lean_vm/LeanVM/Guest/Emit/Emit.lean`) lowers a core IR function `cf` to symbolic bytecode the way the Rust compiler does (`crates/zkdsl_compiler/src/lower.rs`, `lower/call.rs`, `opt.rs`), over the cells the choices `A` give. It is written once and proved once (`Emit/Sound*.lean`). Each compiled function is then checked by one kernel evaluation, `decide +kernel`, that the compiled code equals the emitted code at the choices a generator proposes. The proofs downstream (`Sound`, `B2`, `B2Final`, `End`, the core route's assembly) read the interfaces `RunSound`, `StaticOk`, `CplOk` and `ShareOk`, which the emitter's checks give (`Emit/Spec.lean`).
 
-## The Lean side (`lean_vm/LeanVM/Guest/Emit/`)
+## The Lean side (`Proofs/lean_vm/LeanVM/Guest/Emit/`)
 
 * `Types.lean`: the symbolic immediates (`Imm`) and instructions (`EInstr`), the choices (`Choices`), the function's context (`Ctx`) and the emitter's state (`St`). `Emit.lean`: `emit`, with the rule for each statement in its docstring.
 * `Check.lean`: the checks, which import no program data. `emitOk` compares the code with the emitted code instruction by instruction (`lockstep`), up to the operand order of `XOR` and `MUL`. `tablesOk` checks the jump-table slots, `freshOk` the freshness walk, and `retOk`, `arityOk`, `entryOk`, `calleesOk`, `cutsOk` the facts the glue needs.
@@ -11,7 +11,7 @@
 * Soundness: `AtomSim`, `CallSim`, `CtlSim`, `RunSim`, `Sound`, `SoundGlue`, `SelOk`. The choices need no validity proof: memory is write-once, so a choice either gives code whose run satisfies the core relation or code that does not match. Filing less in the scope is sound too: a `const`, `add` or `mul` of site form `4` emits its instruction without filing it (`fileUnless`), where `gen.py` finds that no later read of the scope would find it (`emit.unread`); a filing left out that a test needs fails the check.
 * Windows: a function of more than `MAX_FN` instructions (`sp_wots`, `main_loop2`) is checked in pieces, each an equation from a named state to the next, with its output compared slice by slice against the code (`Win.lean`, `WinC.lean`, `WinS.lean`).
 
-## The generators (`lean_vm/scripts/emit/`)
+## The generators (`Proofs/lean_vm/scripts/emit/`)
 
 * `emit.py` transcribes `Emit.lean`. `gen.py` reads the choices off the compiled code. `conform.py` replays them through `emit.py` and compares with the code for every function. `lean_check.py` is a test that runs `emitOk` on the choices.
 * `packs.py` writes `Pack/<pack>/Emit*.lean` (each function's choices, context and decided checks), `Emit/Glue/Fn*.lean` and `Emit/All.lean`, and fails if a function is not on the emitter. `win.py` writes the windows, with `sharek.py` and `cplk.py` for the companions. `mkk.py` copies the statement handlers of `Emit.lean` into the generated region of `EmitK.lean`.

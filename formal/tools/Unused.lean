@@ -3,18 +3,18 @@ import Lean
 /-!
 # Declarations nothing uses
 
-`lake env lean --run ../tools/Unused.lean ROOT... [--prefix P]... [--also ROOT]... [--spans]`, from a
-project's directory after building it: the repository's theorems and definitions, in the modules
+`lake env lean --run ../../tools/Unused.lean ROOT... [--prefix P]... [--also ROOT]... [--spans]`, from a
+proof project's directory after building it: the repository's theorems and definitions, in the modules
 whose names start with a prefix `P` (default: the roots' first components), that no declaration of
 any module the roots import mentions, in its statement, its value or its proof. Give as roots the
 project's end module and its tests, so that what they check counts as used.
 
 Roots that cannot be imported together are each given with `--also`, imported on their own, and
 what they use, the private parts of their modules under a prefix included, counts as used too: the
-executables (`lean_vm/cli/`, each declares `main`) and the tests that compile with `ram_compile`
+executables (`Proofs/lean_vm/cli/`, each declares `main`) and the tests that compile with `ram_compile`
 (which define the same generated names as `LeanVM`). From `lean_vm`:
 
-    lake env lean --run ../tools/Unused.lean LeanVM <the other tests> --prefix LeanVM \
+    lake env lean --run ../../tools/Unused.lean LeanVM <the other tests> --prefix LeanVM \
       --also LeanvmVerify … --also TestRuns --also LeanVMTests.Ram.Compiler …
 
 A declaration nothing uses is either a result of the project (an end theorem, which the end module

@@ -51,4 +51,10 @@ LEAN
 expect_status 1 lean_lakefile
 grep -F "a project's lakefile is TOML, not Lean" "$work/lean_lakefile.out"
 
+# A project one level down, as the proofs are (`Proofs/lean_vm/`), is scanned too.
+mkdir -p "$work/nested/Proofs/p"
+printf 'name = "p"\n\n[[lean_lib]]\nname = "P"\nmoreLeanArgs = ["-Ddebug.skipKernelTC=true"]\n' > "$work/nested/Proofs/p/lakefile.toml"
+expect_status 1 nested
+grep -F "Proofs/p/lakefile.toml" "$work/nested.out"
+
 echo "lakefile-scan: all cases behave"

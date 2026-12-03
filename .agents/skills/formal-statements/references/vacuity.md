@@ -13,7 +13,7 @@ theorem foo (x : K) (h₁ : P x) (h₂ : Q x) : R x := ...
 example : P c ∧ Q c := by decide
 ```
 
-If you cannot build one, the statement is vacuous or its satisfiability is a real question: say which. Keep the witness as a guard theorem in the project's `tests/` (`lean_vm/tests/LeanVMTests/` for `lean_vm`), with a docstring naming the definition it guards. It fails when someone tightens the definition past what the deployed instance satisfies; a comment does not.
+If you cannot build one, the statement is vacuous or its satisfiability is a real question: say which. Keep the witness as a guard theorem in the project's `tests/` (`Proofs/lean_vm/tests/LeanVMTests/` for `lean_vm`), with a docstring naming the definition it guards. It fails when someone tightens the definition past what the deployed instance satisfies; a comment does not.
 
 Where vacuity comes from:
 

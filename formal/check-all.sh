@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Builds and checks the statement's two packages, `Functional` and `Security`, and the five proof projects as .github/workflows/lean.yml does, one
-# after another, each in its own directory with its own manifest, then lean_vm against this
-# repository's Rust (`leanvm`). The files derived from the
-# guest are not committed: the first build that reads them writes them (`regen-guest.sh`), so
-# `statement`, `lean_vm`, `leanvm` and `lean` need cargo. `lake build` at the root runs it.
+# Builds and checks the statement's two packages, `Functional` and `Security`, and the five proof
+# projects (`Proofs/`) as .github/workflows/lean.yml does, one after another, each in its own
+# directory with its own manifest, then lean_vm against this repository's Rust (`leanvm`). The files
+# derived from the guest are not committed: the first build that reads them writes them
+# (`regen-guest.sh`), so `statement`, `lean_vm`, `leanvm` and `lean` need cargo. `lake build` at the
+# root runs it.
 #
 #   ./check-all.sh [lean] [vectors] [statement] [common] [lean_xmss] [lean_sphincs] [lean_da] [lean_vm] [leanvm]
 #   (default: all seven; `lean` is the first six, built together first, `vectors` is `leanvm`)
@@ -106,10 +107,10 @@ regen() {
   once regen || return 0
   once export || true
   command -v cargo > /dev/null || fail "the files derived from the guest need cargo (regen-guest.sh)"
-  cache_get lean_vm
+  cache_get Proofs/lean_vm
   step "lean_vm: every file derived from the guest (regen-guest.sh)"
   # the early build's modules built by the regeneration's own early build (`pre2`), between its Lean builds
-  lean_vm/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" ${early_of[@]+--early "${early_of[*]}"} &
+  Proofs/lean_vm/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" ${early_of[@]+--early "${early_of[*]}"} &
   local pid=$!
   until [ -e "$log/regen-lean.ok" ] || ! kill -0 "$pid" 2> /dev/null; do sleep 1; done
   if [ -e "$log/regen-lean.ok" ] && [ ${#early_of[@]} -gt 0 ]; then
@@ -118,14 +119,14 @@ regen() {
     marked early early >> "$log/early.out" 2>&1 &
   fi
   wait "$pid" || fail "lean_vm: the files derived from the guest (regen-guest.sh)"
-  rescan Functional lean_vm
+  rescan Functional Proofs/lean_vm
 }
 export_guest() {
   once export || return 0
   command -v cargo > /dev/null || fail "the guest's bytecode needs cargo (guest-export)"
   step "the guest's bytecode (guest-export)"
-  cargo build --release --manifest-path lean_vm/scripts/guest-export/Cargo.toml
-  capped lean_vm/scripts/target/release/guest-export lean_vm
+  cargo build --release --manifest-path Proofs/lean_vm/scripts/guest-export/Cargo.toml
+  capped Proofs/lean_vm/scripts/target/release/guest-export Proofs/lean_vm
   rescan Functional
 }
 rescan() {
@@ -143,7 +144,7 @@ early_of=()
 early() {
   local targets
   targets=$(python3 -I tools/early.py "${early_of[@]}")
-  [ -z "$targets" ] || nice -n 10 python3 -I lake-build.py lean_vm $targets
+  [ -z "$targets" ] || nice -n 10 python3 -I lake-build.py Proofs/lean_vm $targets
   if ! printf '%s\n' "${RUNS[@]}" | grep -vxFf <(printf '%s\n' $targets) > /dev/null; then
     touch "$log/exes.ok"
   fi
@@ -217,38 +218,38 @@ statement() {
 }
 
 common() {
-  no_escapes common
-  cache_get common
-  build common 'Common'
-  axioms common Common Common.indifferentiability Common.transfer Common.transfer2 \
+  no_escapes Proofs/common
+  cache_get Proofs/common
+  build Proofs/common 'Common'
+  axioms Proofs/common Common Common.indifferentiability Common.transfer Common.transfer2 \
     Common.keccak256_transfer Common.keccak256_transfer2 \
     Common.SufCma.rpm_le_romB Common.SufCma.stronglyUnforgeable_of_romBoundAdv \
     Common.SeedDuplex.duplex_le
 }
 
 lean_xmss() {
-  no_escapes lean_xmss
-  cache_get lean_xmss
-  build lean_xmss '(LeanXmss|XmssSecurity)'
-  axioms lean_xmss XmssSecurity XmssSecurity.leanXmss_rom_adversary_bound \
+  no_escapes Proofs/lean_xmss
+  cache_get Proofs/lean_xmss
+  build Proofs/lean_xmss '(LeanXmss|XmssSecurity)'
+  axioms Proofs/lean_xmss XmssSecurity XmssSecurity.leanXmss_rom_adversary_bound \
     XmssSecurity.leanXmss_rpm_security
 }
 
 lean_sphincs() {
-  no_escapes lean_sphincs
-  cache_get lean_sphincs
+  no_escapes Proofs/lean_sphincs
+  cache_get Proofs/lean_sphincs
   # The kernel-checked tables (`decide +kernel`) are the heavy modules, each within about 3 GB.
-  build lean_sphincs '(Sphincs|FORS)/'
-  axioms lean_sphincs "Sphincs FORS" Sphincs.leanSphincsStronglyUnforgeable FORS.Lifetimes.h26_layered_adversary FORS.h26_layered
+  build Proofs/lean_sphincs '(Sphincs|FORS)/'
+  axioms Proofs/lean_sphincs "Sphincs FORS" Sphincs.leanSphincsStronglyUnforgeable FORS.Lifetimes.h26_layered_adversary FORS.h26_layered
 }
 
 # LeanDA's security, on Benedikt Wagner's framework for erasure code commitments (b-wagn/fv-pq-da),
 # instantiated with LeanDA.
 lean_da() {
-  no_escapes lean_da
-  cache_get lean_da
-  build lean_da '(LeanDa|PqDas)'
-  axioms lean_da LeanDa LeanDa.leanDa_complete LeanDa.leanDa_positionBinding_rpm \
+  no_escapes Proofs/lean_da
+  cache_get Proofs/lean_da
+  build Proofs/lean_da '(LeanDa|PqDas)'
+  axioms Proofs/lean_da LeanDa LeanDa.leanDa_complete LeanDa.leanDa_positionBinding_rpm \
     LeanDa.leanDa_membershipSound_rpm LeanDa.commitCodewords_eq_commitCells
 }
 
@@ -265,38 +266,38 @@ TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @functional/Functional @security/Secur
 together() {
   local p
   lakefiles
-  for p in Functional Security common lean_xmss lean_sphincs lean_da lean_vm; do
+  for p in Functional Security Proofs/common Proofs/lean_xmss Proofs/lean_sphincs Proofs/lean_da Proofs/lean_vm; do
     no_escapes "$p"
   done
   # Mathlib's cache in lean_vm's workspace alone: the other projects build in it, from its packages, and their axioms
   # are asked there, so their own packages are never read.
-  for p in Functional Security common lean_xmss lean_sphincs lean_da; do once "cache:$p" || true; done
-  cache_get lean_vm
+  for p in Functional Security Proofs/common Proofs/lean_xmss Proofs/lean_sphincs Proofs/lean_da; do once "cache:$p" || true; done
+  cache_get Proofs/lean_vm
   # the checks that need no build but their executables, during the regeneration
   if wants lean_vm; then lean_vm_runs; fi
   if wants leanvm; then vectors; fi
   regen
   early_wait
   step "all seven projects: one build, its modules admitted by memory"
-  python3 -I lake-build.py lean_vm "${TOGETHER[@]}" 2>&1 | tee "$log/build.txt"
+  python3 -I lake-build.py Proofs/lean_vm "${TOGETHER[@]}" 2>&1 | tee "$log/build.txt"
   # Its last step replays every module's warnings: the projects' own builds would only repeat them.
   if grep -E "^warning: (Common|LeanXmss|XmssSecurity|Sphincs|FORS|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
     fail "deprecated API"
   fi
-  for p in Functional Security common lean_xmss lean_sphincs lean_da lean_vm; do once "build:$p"; done
-  axioms_in=lean_vm
+  for p in Functional Security Proofs/common Proofs/lean_xmss Proofs/lean_sphincs Proofs/lean_da Proofs/lean_vm; do once "build:$p"; done
+  axioms_in=Proofs/lean_vm
 }
 
 executables() {
   once executables || return 0
   step "lean_vm: the executables"
-  python3 -I lake-build.py lean_vm "${EXES[@]}"
+  python3 -I lake-build.py Proofs/lean_vm "${EXES[@]}"
   touch "$log/exes.ok"
 }
 
 lean_vm() {
-  no_escapes lean_vm
-  cache_get lean_vm
+  no_escapes Proofs/lean_vm
+  cache_get Proofs/lean_vm
   # the checks that need no build but their executables, during the regeneration
   lean_vm_runs
   if wants leanvm; then vectors; fi
@@ -304,14 +305,14 @@ lean_vm() {
   early_wait
   # Fails on any warning and on an axiom footprint beyond Lean's three for the end theorems
   # (`LeanVM.lean`'s `#guard_msgs`).
-  if once "build:lean_vm"; then
+  if once "build:Proofs/lean_vm"; then
     step "lean_vm: build, its modules admitted by memory"
-    python3 -I lake-build.py lean_vm LeanVM LeanVMTests
+    python3 -I lake-build.py Proofs/lean_vm LeanVM LeanVMTests
   fi
-  # The end theorems, and the lean_vm theorems `lean_vm/axiom-pins.txt` lists.
+  # The end theorems, and the lean_vm theorems `Proofs/lean_vm/axiom-pins.txt` lists.
   local pins
-  pins=$(grep -v '^#' lean_vm/axiom-pins.txt)
-  axioms lean_vm LeanVM $pins
+  pins=$(grep -v '^#' Proofs/lean_vm/axiom-pins.txt)
+  axioms Proofs/lean_vm LeanVM $pins
   executables
   # `CHECK_ALL_BUILT`: a file touched once lean_vm's build is complete, for CI's cache, which keeps it whatever the
   # checks after it say (`lean.yml`)
@@ -321,7 +322,7 @@ lean_vm() {
   # for the `.olean` it reads.
   bg "lean_vm: the tests' runs (test-runs)" in_lean_vm lake env .lake/build/bin/test-runs
 }
-in_lean_vm() { (cd lean_vm && capped "$@"); }
+in_lean_vm() { (cd Proofs/lean_vm && capped "$@"); }
 # lean_vm's checks that read no build but their executable, once it is built (`exes`)
 lean_vm_runs() {
   once lean_vm_runs || return 0
@@ -343,7 +344,7 @@ vectors() {
   once vectors || return 0
   command -v cargo > /dev/null || fail "leanvm: needs cargo; name the other projects to skip it"
   bg "leanvm: the verifier fixtures, the Rust prover's proofs (export-verifier-fixtures-rust.sh)" \
-    marked fixtures lean_vm/scripts/export-verifier-fixtures-rust.sh lean_vm/tests/fixtures/verifier
+    marked fixtures Proofs/lean_vm/scripts/export-verifier-fixtures-rust.sh Proofs/lean_vm/tests/fixtures/verifier
   bg "leanvm: the WHIR tables and the fold rounds' certificate are the search's (verifier's whir_table)" \
     cargo test --release -p verifier --test whir_table
   bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted (guest-diff, leanvm-execute, guest-run)" guest_diff
@@ -362,7 +363,7 @@ guest_diff() {
   gd=$(mktemp -d)
   # its Rust shares the export's build directory, whose lock the export would wait for
   await regen-lean
-  (cd lean_vm && cargo build --release --manifest-path scripts/guest-export/Cargo.toml &&
+  (cd Proofs/lean_vm && cargo build --release --manifest-path scripts/guest-export/Cargo.toml &&
     LEANVM_GUEST_DIFF="$gd/diff" LEANVM_GUEST_EXEC="$gd/exec" scripts/target/release/guest-export --guest-diff)
   await exes
   in_lean_vm .lake/build/bin/guest-diff "$gd"/diff/*.txt
@@ -371,25 +372,25 @@ guest_diff() {
   rm -rf "$gd"
 }
 fuzz_verifier() {
-  cargo build --release --manifest-path lean_vm/scripts/rust-verifier-cli/Cargo.toml
+  cargo build --release --manifest-path Proofs/lean_vm/scripts/rust-verifier-cli/Cargo.toml
   await fixtures
   await exes
-  (cd lean_vm && python3 -I scripts/fuzz-verifier.py tests/fixtures/verifier --jobs "$par")
+  (cd Proofs/lean_vm && python3 -I scripts/fuzz-verifier.py tests/fixtures/verifier --jobs "$par")
 }
 wire_diff() {
-  cargo build --release --manifest-path lean_vm/scripts/wire-diff/Cargo.toml
+  cargo build --release --manifest-path Proofs/lean_vm/scripts/wire-diff/Cargo.toml
   await fixtures
   await exes
-  (cd lean_vm && python3 -I scripts/wire-diff.py tests/fixtures/verifier --jobs "$par")
+  (cd Proofs/lean_vm && python3 -I scripts/wire-diff.py tests/fixtures/verifier --jobs "$par")
 }
 prover_diff() {
   local pd
   pd=$(mktemp -d)
-  lean_vm/scripts/export-prover-traces-rust.sh "$pd" > /dev/null
+  Proofs/lean_vm/scripts/export-prover-traces-rust.sh "$pd" > /dev/null
   await exes
   in_lean_vm .lake/build/bin/leanvm-execute "$pd"/*/
   await fixtures
-  (cd lean_vm && python3 -I scripts/prover-diff.py "$pd" --mutations 40 --jobs "$par" --identical \
+  (cd Proofs/lean_vm && python3 -I scripts/prover-diff.py "$pd" --mutations 40 --jobs "$par" --identical \
     --expected tests/fixtures/verifier)
   rm -rf "$pd"
 }
