@@ -193,3 +193,8 @@ srcDir = "cli"
 name = "fuzz-decoder-arm"
 root = "FuzzDecoderArm"
 srcDir = "cli"
+
+# Non-vacuity witnesses of the linked-ELF statements on layouts of real linked ELFs (not a default target).
+[[lean_lib]]
+name = "SphincsAsmWitness"
+globs = ["SphincsAsm.Witness.+"]
