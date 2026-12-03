@@ -142,6 +142,14 @@ def ret(self, pc):
 
 
 class Site(tb.TablesC):
+    def post(self, c, r):
+        # The proof bounds the call's charge (every allocation `alignSize`d, frees not credited) by `P`, not only
+        # its peak: a returning call whose charge exceeds `P` fails (mutation `tb-P-charge`).
+        e = super().post(c, r)
+        if e is None and getattr(c.cap, 'tbsum', 0) > self.P(c):
+            e = 'charge %d above P %d' % (c.cap.tbsum, self.P(c))
+        return e
+
     def site(self, c):
         net = sum(z for _, z in c.cap.new_live(c.f)) if c.f.nalloc else 0
         return '%s | %s | allocated %d peak %d net %d' % (MODE, super().site(c), getattr(c.cap, 'tbsum', 0),

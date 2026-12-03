@@ -12,6 +12,7 @@ TABLE = 80                       # `GenF.Layouts.Table.byteSize`
 P_CONST = 1 << 18                # `tablesP`
 MUTATIONS = {
     'tb-P-low': 'the peak and drift lowered to 2^15, below what the call allocates: the peak and drift checks',
+    'tb-P-charge': 'the peak and drift lowered to 2^16, above the peak but below the charge: the charge check only',
     'tb-value': 'the second table\'s opcode read one higher: the value (Model route)',
     'tb-pad': 'the KECCAK padding\'s last element read with its low limb flipped: the value (Model route)',
     'tb-bufs-drop': 'the result\'s last owned block left out of bs: the heap post (returned blocks are bs)',
@@ -112,7 +113,7 @@ class TablesC(Contract):
         return [] if res is None else res[1]
 
     def P(self, c):
-        return 1 << 15 if 'tb-P-low' in MUT else P_CONST
+        return 1 << 15 if 'tb-P-low' in MUT else 1 << 16 if 'tb-P-charge' in MUT else P_CONST
 
     D = P
 

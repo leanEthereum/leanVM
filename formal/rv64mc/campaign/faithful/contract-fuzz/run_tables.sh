@@ -12,8 +12,8 @@ $F capture 1501 $O --flips 1 --seed 1501 $W/*.words > $H/run_tables_capture_1501
 $F heap 1502 $O --flips 55 --seed 1502 $W/*.words > $H/run_tables_heap_1502.log 2>&1
 $F stack 1503 $O --flips 27 --seed 1503 $W/*.words > $H/run_tables_stack_1503.log 2>&1
 $F full 1504 $O --flips 27 --seed 1504 $W/*.words > $H/run_tables_full_1504.log 2>&1
-for mm in "heap tb-P-low" "heap tb-value" "heap tb-pad" "heap tb-bufs-drop" "heap tb-bs-stale" "stack tb-pre-heap" \
-          "stack tb-out-short" "full tb-stop-loose"; do
+for mm in "heap tb-P-low" "heap tb-P-charge" "heap tb-value" "heap tb-pad" "heap tb-bufs-drop" "heap tb-bs-stale" \
+          "stack tb-pre-heap" "stack tb-out-short" "full tb-stop-loose"; do
   set -- $mm
   $F $1 1505 $O --flips 3 --seed 1505 --mutate $2 $W/*.words > $H/run_tables_${1}_mutation_${2}_1505.log 2>&1
 done

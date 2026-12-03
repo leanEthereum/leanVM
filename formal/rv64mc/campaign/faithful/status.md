@@ -116,7 +116,7 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Layout.Flushes.MemoryCols` | L | 2 | 173 | 4 | alloc |  | todo |  |  |  |
 | `Verifier.Layout.FlushesArith` | L | 3 | 883 | 18 | alloc |  | todo |  |  |  |
 | `Verifier.Layout.BuildLayout` | L | 3 | 1448 | 54 | alloc | `BuildLayoutC` (`Shared/Contracts/Layout`; post `buildLayoutRust … = some l ∧ LayoutAtH M' a l bc bs`, or `none` and `Err`'s tag; `Pre` six rows; no `Fail`, stop `HeapStop`) | frozen |  |  |  |
-| `Verifier.Layout.Tables` | L | 4 | 2823 | 37 | alloc | `TablesC` (`Shared/Contracts/Layout`; post `VecAtH 80 TableAtH M' a0 tablesRust bs`, `bs` fresh, `live' ~ bs ++ live`; `Pre` `own = []` and the slot under `HdrH`; peak and drift `tablesP = 2^18`; no `Fail`, stop `HeapStop`; cuts frozen in `Layout/Tables/Cut`) | frozen |  |  |  |
+| `Verifier.Layout.Tables` | L | 4 | 2823 | 37 | alloc | `TablesC` (`Shared/Contracts/Layout`; post `VecAtH 80 TableAtH M' a0 tablesRust bs`, `bs` fresh, `live' ~ bs ++ live`; `Pre` `own = []` and the slot under `HdrH`; peak and drift `tablesP = 2^18`; no `Fail`, stop `HeapStop`; cuts frozen in `Layout/Tables/Cut`) | frozen, fuzzed, reviewed |  |  |  |
 | `Core.Iter.Adapters.Zip.ZipIntoIterUsizeN2IntoIterTU64U64EN2.AsZipImplIntoIterUsizeN2Hde75014b.Next` | E | 1 | 27 | 0 | none |  | todo |  |  |  |
 | `Core.Slice.Iter.IterTable.AsIterator.FoldUsizeMapFoldRefTableH135d2bfa` | E | 1 | 32 | 1 | none |  | todo |  |  |  |
 | `Verifier.Walk` | E | 1 | 1345 | 18 | alloc |  | todo |  |  |  |
