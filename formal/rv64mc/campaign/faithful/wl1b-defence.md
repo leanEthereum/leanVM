@@ -2,6 +2,7 @@
 
 - **Worktree / branch:** `leanVM-t14`, `formal/rv64mc-faithful-wl1b`.
 - **Base:** `501ef460b` (wave L1's defence, `wl1-defence.md`).
+- **Head:** the commit that last changes this file (the review fixes, after faithful `6b6670f736` is merged); the proof review (`review-wl1b-proofs.md`) read `4b38a68552`.
 - **Brief:** the coordinator's message for L1b: the defence's open items 1 to 4 (`add_scaled`, `spec_extend`, `concat`, the rest), A0's site contracts at every allocator call, `GrowSpecT.site`'s first measurement; budget 3 agents (2 while A0 closed out); later the L1 review's findings (rounds 1 and 2).
 - **Commits, oldest first** (first parent):
   - `4d7179dfc` Merge `formal/rv64mc-faithful-a0` (A0's site contracts and loop combinators).
@@ -71,8 +72,9 @@ The lead proved nothing itself; sub-agents got fresh briefs (`scratchpad/run-wl1
 
 | function | theorem | open | lines (modules) | raises |
 | --- | --- | --- | --- | --- |
-| `Form::add_scaled` | `Layout.AddScaled.total_image (env) (hae) (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) (hn : GenF.Needs…AddScaled ≤ need) : AddScaledC env (liftProg GenF.fns) GenF.Idx…AddScaled need` | `hae`, clmul's class mask in `env.data` | 4,964 | `InsCore` 750k, `Ends.prologue` 360k |
-| `Vec<Form>::spec_extend` | `Layout.SpecExtend.total_image (env) (hae) (hn) : SpecExtendFormC env (liftProg GenF.fns) GenF.Idx…SpecExtend need` | `hae` | 3,665 | `Inner.inner_ok` 710k |
+| `Form::add_scaled` | `Layout.AddScaled.total_image (env) (hae) (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) (hn : GenF.Needs…AddScaled ≤ need) : AddScaledC env (liftProg GenF.fns) GenF.Idx…AddScaled need` | `hae`, clmul's class mask in `env.data` | 4,964 | `InsCore.ins_core` 750k (use 491,899), `Ends.prologue` 360k (use 238,831) |
+| `Vec<Form>::spec_extend` | `Layout.SpecExtend.total_image (env) (hae) (hn) : SpecExtendFormC env (liftProg GenF.fns) GenF.Idx…SpecExtend need` | `hae` | 3,665 | `Inner.inner_ok` about 580k (use 383,660; review N3) |
+| `verifier::layout::col`, `prod` (L1) | `Layout.Col.total_image`, `Layout.Prod.total_image` | `hae`, `E::pow`'s two `env.data` words (`0xa0000348`, `0xa00003e0`), by `Field.EPow.total_image` (review I1) | | `Prod.Tail.tail` brought under 1M (review N5) |
 | `[&[Form]]::concat` | `Layout.Concat.total_image (env) (hae) (hn) (hd : (0xa0000388#64, 0x0555555555555555#64) ∈ env.data) : ConcatFormC …` | `hae`, `d_c8` in `env.data` | 1,280 | none |
 
 `add_scaled`'s `total` takes its callees' contracts (`AffSpecT`, `HaltH`, `MemcpyGH`, `ClmulC`, `GrowOneSpecT 8 40`, `MemmoveGH`, `MemcmpH`); `total_image` discharges each by its image theorem (`alloc_image_c`, `Mem.Closure`, `Field.Clmul.total_image`, `memcmp_image`, `halt_image`). Its loop is `Auto.loopUp` over `Inv` with `iter` (78k heartbeats); the prologue's `len = 0` branch skips three slots, so the epilogue takes `SavedA`, static, code, frame and `HeapK`, not `Core`. Part hypotheses weakened during the wave (internal): `head`'s `ms = [] ∨ MonosAt …`, `insert`/`ins_mid`'s `ptr < 2 ^ 64`, `MidMem`'s no-grow case, `ShiftMem`'s keep clause.
@@ -92,6 +94,12 @@ The lead proved nothing itself; sub-agents got fresh briefs (`scratchpad/run-wl1
 | `spec_extend`'s `do_reserve` | `GrowSpecT.siteHdr` | 7, bridges 143 lines in all (was 183) | 155,808 |
 
 `siteHdr`'s precondition keeps the call's five equations in one structure (`GrowHdr`): as five conjuncts the executor ran its side-goal closer on each and `entry_ok` took 413,307 heartbeats. Usage and figures: `a0-defence.md`, "A grow site (wave L1b)".
+
+## Not done
+
+- **Raw `alloc_site` at L1's sites.** `Layout/AddScaled/Clone.lean` (two calls), `Layout/SpecExtend/Site.lean` (two calls), `Col` and `Prod` still read the raw `RustAllocSpecT`/`AffSpecT` through their own `alloc_site` lemmas, proved before A0's `.site` forms existed. They are closed and cost nothing more to keep; converting them would only re-measure A0's saving (review N10).
+- **Twin helpers** (review N7, kept): `Col/Tail` and `Prod/Tail`'s `PostX`, `StopX`, `mem0`, `Saved`, and the `Saved` of `SpecExtend/Defs` and `Concat/Defs`.
+- **Namespaces in `Shared/`** (review N13): the moved modules keep their tracks' namespaces, as their docstrings say.
 
 ## Where to look hardest
 

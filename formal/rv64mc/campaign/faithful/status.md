@@ -101,8 +101,8 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Keccak.Open` | K | 2 | 1900 | 5 | alloc |  | todo |  |  |  |
 | `Verifier.Keccak.VerifyLayer` | K | 2 | 1850 | 14 | alloc |  | todo |  |  |  |
 | `Verifier.Keccak.VerifyKeccak` | K | 3 | 1245 | 17 | alloc |  | todo |  |  |  |
-| `Verifier.Layout.Col` | L | 1 | 68 | 0 | alloc | `ColC` (`Layout/Defs`) | closed | `Layout.Col.total_image` | env (two `env.data` words, `0xa0000348`, `0xa00003e0`) | (fix commit) |
-| `Verifier.Layout.Prod` | L | 1 | 78 | 0 | alloc | `ProdC` (`Layout/Defs`) | closed | `Layout.Prod.total_image` | env (two `env.data` words, `0xa0000348`, `0xa00003e0`) | (fix commit) |
+| `Verifier.Layout.Col` | L | 1 | 68 | 0 | alloc | `ColC` (`Layout/Defs`) | closed | `Layout.Col.total_image` | env (two `env.data` words, `0xa0000348`, `0xa00003e0`) | `7507ec49c1` |
+| `Verifier.Layout.Prod` | L | 1 | 78 | 0 | alloc | `ProdC` (`Layout/Defs`) | closed | `Layout.Prod.total_image` | env (two `env.data` words, `0xa0000348`, `0xa00003e0`) | `7507ec49c1` |
 | `Core.Ptr.DropGlueVecBusBlock` | L | 1 | 122 | 6 | consume | `DropBBSpecT` (`Drop/DropGlueVecBusBlockDefs`) | closed | `Drop.VecVecForm.bb_total_image` | env | `20c9bfbfc` |
 | `Core.Ptr.DropGlueLayout` | L | 1 | 96 | 2 | consume | `DropLayoutSpecT` (`Drop/DropGlueLayoutDefs`) | closed | `Drop.VecVecForm.layout_total_image` | env | `20c9bfbfc` |
 | `Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend` | L | 1 | 146 | 6 | alloc | `SpecExtendFormC` (`Layout/Defs`, corrected at `98fdbe2e7`) | closed | `Layout.SpecExtend.total_image` | env | `2697dae56d` |
