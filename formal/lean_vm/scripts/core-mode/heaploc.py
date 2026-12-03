@@ -1838,10 +1838,17 @@ class Gen:
     # -- the certificate
     def tabs(self):
         """The tables' lanes and counts (`HLoc.Tabs`), in its fields' order."""
-        B, BE = [], []
+        # each list of bases placed once, longest first, and a prefix of a placed list read from its start: a product
+        # that extends its first factor by one base then reads in place (`HLoc.appRow`)
+        B, BE, at = [], [], {}
+        for bs in sorted(self.bases, key=len, reverse=True):
+            if bs not in at:
+                at[bs] = len(BE)
+                BE += [b * 2048 + e for b, e in bs]
+                for k in range(1, len(bs)):
+                    at.setdefault(bs[:k], at[bs])
         for bs, _ in sorted(self.bases.items(), key=lambda t: t[1]):
-            B.append(len(BE) * 256 + len(bs))
-            BE += [b * 2048 + e for b, e in bs]
+            B.append(at[bs] * 256 + len(bs))
         rows = self.rows
         flat = lambda t: [x for r in rows[t] for x in r]  # noqa: E731
         lanes = dict(W=flat('W'), P=rows['P'], R=flat('R'), F=flat('F'), M=flat('M'), E=flat('E'), B=B, BE=BE,

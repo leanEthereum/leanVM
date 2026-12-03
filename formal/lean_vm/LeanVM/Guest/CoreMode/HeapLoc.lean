@@ -31,7 +31,7 @@ no base, a constant) and `off < 2^32` is its offset. Bases ids are decoded by th
 justification. A cell `< 2^32` is the constant `off`. A cell plus an offset `k` is the same `id` with `off + k`
 (checked without carry; a bound plus or minus one is checked not to carry or borrow into the id). Bases id `0`
 decodes to no base (`tabsOk`). Products are never computed: a product row of `M` states `C = A * B^S` on bases ids;
-every row is justified by a merge walk (`prodsOk`). Products are cited by a value defined as a product (kind 8) and
+every row is justified by a merge walk, or, `C` extending `A` by `B`'s one base in place, by a few reads (`prodsOk`). Products are cited by a value defined as a product (kind 8) and
 an index point of a run (kind 5). A value whose monomial has a larger exponent gets no row and is never read.
 
 ## Positions, scopes and rows
@@ -581,18 +581,35 @@ def mergeRow (T : Tabs) (C A B S : ℕ) : Bool :=
     mergeGoC T a b c S (Nat.mod c 256) 0 0 0 (cur T.BE (Nat.div c 256)) (cur T.BE (Nat.div a 256))
       (cur T.BE (Nat.div b 256))
 
+/-- `appRow`'s last entry `ce` of `C`: `B`'s one base, to `S` times its exponent; read only where `C` extends `A` in
+place, so that another row pays two reads more than its merge walk. -/
+def appEnd (T : Tabs) (B S ce : ℕ) : Bool :=
+  natSeq (lane T.B B) fun b => natSeq (lane T.BE (Nat.div b 256)) fun be =>
+    Nat.beq (Nat.mod b 256) 1 && Nat.beq (Nat.div ce 2048) (Nat.div be 2048) &&
+      Nat.beq (Nat.mod ce 2048) (Nat.mul S (Nat.mod be 2048))
+
+/-- **A product row `(C, A, B, S)` extending `A` by `B`'s one base**: the bases of `C` start at `A`'s and have one
+more, the last `B`'s base to `S` times its exponent. A walk that builds a product a base at a time is checked in a
+few reads, where its merge walk reads every base. -/
+def appRow (T : Tabs) (C A B S : ℕ) : Bool :=
+  natSeq (lane T.B C) fun c => natSeq (lane T.B A) fun a =>
+    kif (Nat.beq (Nat.div c 256) (Nat.div a 256) && Nat.beq (Nat.mod c 256) (Nat.add (Nat.mod a 256) 1))
+      (appEnd T B S (lane T.BE (Nat.add (Nat.div c 256) (Nat.mod a 256)))) false
+
+/-- A product row by `appRow`, else by its merge walk. -/
+def prodRow (T : Tabs) (C A B S : ℕ) : Bool := appRow T C A B S || mergeRow T C A B S
+
 /-- The `n` product rows from row `m`, the cursor `u` at its first lane. -/
 def prodsGo (T : Tabs) (n : ℕ) : ℕ → ℕ → Bool :=
   Nat.rec (motive := fun _ => ℕ → ℕ → Bool) (fun _ _ => true)
-    (fun _ r m u => mergeRow T (Nat.mod u 18446744073709551616)
+    (fun _ r m u => prodRow T (Nat.mod u 18446744073709551616)
         (Nat.mod (Nat.div u 18446744073709551616) 18446744073709551616)
         (Nat.mod (Nat.div u 340282366920938463463374607431768211456) 18446744073709551616)
         (Nat.mod (Nat.div u 6277101735386680763835789423207666416102355444464034512896) 18446744073709551616) &&
       r (m + 1) (kif (Nat.beq (Nat.mod (m + 1) 32) 0) (cur T.M (4 * (m + 1)))
         (Nat.div u 115792089237316195423570985008687907853269984665640564039457584007913129639936))) n
 
-/-- **Every product row**, each by its merge walk (`prodsOk_mergeOk`): the rows of `M` and the entries of `BE` read
-in order by cursors. -/
+/-- **Every product row**, each by `prodRow` (`prodsOk_rowOk`): the rows of `M` read in order by a cursor. -/
 def prodsOk (T : Tabs) : Bool := prodsGo T T.nM 0 (cur T.M 0)
 
 /-! ### The cursors' reads -/
@@ -676,11 +693,15 @@ theorem mergeOk_row (T : Tabs) (m : ℕ) :
 
 theorem ndiv_ndiv (x a b : ℕ) : Nat.div (Nat.div x a) b = Nat.div x (a * b) := Nat.div_div_eq_div_mul x a b
 
+/-- Product row `m` by `prodRow`. -/
+def rowOk (T : Tabs) (m : ℕ) : Bool :=
+  prodRow T (lane T.M (4 * m)) (lane T.M (4 * m + 1)) (lane T.M (4 * m + 2)) (lane T.M (4 * m + 3))
+
 theorem prodsGo_spec (T : Tabs) : ∀ (n m : ℕ), Nat.mod (4 * m) 128 + 3 < 128 →
-    prodsGo T n m (cur T.M (4 * m)) = true → ∀ k, m ≤ k → k < m + n → mergeOk T k = true
+    prodsGo T n m (cur T.M (4 * m)) = true → ∀ k, m ≤ k → k < m + n → rowOk T k = true
   | 0, m, _, _, k, h1, h2 => by omega
   | n + 1, m, hm, h, k, h1, h2 => by
-    change (mergeRow T _ _ _ _ && prodsGo T n (m + 1) _) = true at h
+    change (prodRow T _ _ _ _ && prodsGo T n (m + 1) _) = true at h
     rw [Bool.and_eq_true] at h
     have hm' : (4 * m) % 128 + 3 < 128 := hm
     have c1 : cur T.M (4 * m + 1) = Nat.div (cur T.M (4 * m)) 18446744073709551616 :=
@@ -690,7 +711,7 @@ theorem prodsGo_spec (T : Tabs) : ∀ (n m : ℕ), Nat.mod (4 * m) 128 + 3 < 128
     have c3 : cur T.M (4 * m + 2 + 1) = Nat.div (cur T.M (4 * m + 2)) 18446744073709551616 :=
       cur_succ T.M (by show (4 * m + 2 + 1) % 128 ≠ 0; omega)
     rcases Nat.eq_or_lt_of_le h1 with rfl | h1
-    · rw [mergeOk_row, lane_cur, lane_cur, lane_cur, lane_cur, show 4 * m + 3 = 4 * m + 2 + 1 from rfl, c3,
+    · rw [rowOk, lane_cur, lane_cur, lane_cur, lane_cur, show 4 * m + 3 = 4 * m + 2 + 1 from rfl, c3,
         show 4 * m + 2 = 4 * m + 1 + 1 from rfl, c2, c1]
       simp only [ndiv_ndiv, Nat.reduceMul]
       exact h.1
@@ -709,8 +730,8 @@ theorem prodsGo_spec (T : Tabs) : ∀ (n m : ℕ), Nat.mod (4 * m) 128 + 3 < 128
       rw [← hn]
       exact h.2
 
-/-- **The product rows' merge walks**: `prodsOk` checks `mergeOk` of every row below `nM`. -/
-theorem prodsOk_mergeOk {T : Tabs} (h : prodsOk T = true) {m : ℕ} (hm : m < T.nM) : mergeOk T m = true :=
+/-- **The product rows**: `prodsOk` checks `rowOk` of every row below `nM`. -/
+theorem prodsOk_rowOk {T : Tabs} (h : prodsOk T = true) {m : ℕ} (hm : m < T.nM) : rowOk T m = true :=
   prodsGo_spec T T.nM 0 (by decide) h m (Nat.zero_le _) (by omega)
 
 /-- Product row `m` is `(C, A, B, S)` on the bases of the cells `c`, `a`, `b`. -/
