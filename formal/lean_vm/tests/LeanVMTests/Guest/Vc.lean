@@ -319,14 +319,16 @@ def followed : List Name := [`LeanVM, `LeanXmss, `Sphincs, `LeanDa]
 
 /-- A name ends with one of the suffixes. -/
 def endsWithAny (n : Name) (suffixes : List String) : Bool :=
-  suffixes.any fun s ↦ n.toString.endsWith s
+  let t := n.toString
+  suffixes.any fun s ↦ t.endsWith s
 
 /-- The definitions reachable from `root` through values, following `followed`, and the pairs
 (definition, constant) for every constant a visited definition's value mentions that `bad`
-flags. -/
+flags. `bad` is asked once per constant (`clean` holds those it passed). -/
 def traverse (root : Name) (bad : Name → Bool) : MetaM (NameSet × Array (Name × Name)) := do
   let env ← getEnv
   let mut seen : NameSet := {}
+  let mut clean : NameSet := {}
   let mut todo : Array Name := #[root]
   let mut hits : Array (Name × Name) := #[]
   while h : todo.size > 0 do
@@ -340,8 +342,12 @@ def traverse (root : Name) (bad : Name → Bool) : MetaM (NameSet × Array (Name
     if ci matches .thmInfo _ then continue
     if ← isProp ci.type then continue
     for c in v.getUsedConstants do
-      if bad c then hits := hits.push (n, c)
-      else if followed.any (·.isPrefixOf c) && !seen.contains c then todo := todo.push c
+      if !clean.contains c then
+        if bad c then
+          hits := hits.push (n, c)
+          continue
+        clean := clean.insert c
+      if followed.any (·.isPrefixOf c) && !seen.contains c then todo := todo.push c
   return (seen, hits)
 
 /-- The classical constructs that could pick a witness. -/
