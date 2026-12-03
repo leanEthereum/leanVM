@@ -90,9 +90,40 @@ theorem stopSK_eq (R : Trie (List (ℕ × ℕ × Wit))) (a : Atom) : stopSK R a 
 
 theorem nS_eqK (P : PairCtx) : normK (stopSK P.R) P.X.fuel = P.nS := normK_eq (stopSK_eq P.R) _
 
+theorem locAtK_eq (X : AlignCtx) (i : ℕ) : locAtK X i = X.locAt i := by
+  unfold locAtK AlignCtx.locAt
+  generalize X.extra = l
+  induction l with
+  | nil => cases getF X.loc (Nat.div i 64) <;> rfl
+  | cons p l ih =>
+    have e : (i == p.1) = Nat.beq i p.1 := rfl
+    simp only [List.lookup, e]
+    cases Nat.beq i p.1
+    · exact ih
+    · rfl
+
+theorem hintsAtK_eq (pc : ℕ) (hs : List (ℕ × List Prover.Exec.Hint)) : hintsAtK pc hs = hintsAt pc hs := by
+  rcases hs with _ | ⟨⟨q, l⟩, hs⟩
+  · rfl
+  · simp only [hintsAtK, hintsAt]
+    cases Nat.beq q pc <;> rfl
+
+theorem spanPK_eq (i : ℕ) (l : List (ℕ × Zip)) : spanPK i l = spanP i l := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    have hK : spanPK i (a :: l) = Bool.rec (motive := fun _ ↦ List (ℕ × Zip) × List (ℕ × Zip)) ([], a :: l)
+        (Prod.casesOn (motive := fun _ ↦ List (ℕ × Zip) × List (ℕ × Zip)) (spanPK i l) fun h t ↦ (a :: h, t))
+        (Nat.beq a.1 i) := rfl
+    have hS : spanP i (a :: l) = bif Nat.beq a.1 i then (match spanP i l with | (h, t) => (a :: h, t))
+        else ([], a :: l) := rfl
+    rw [hK, hS, ih]
+    cases Nat.beq a.1 i <;> rfl
+
 theorem cellsAtK_eq (X : AlignCtx) (o1 o2 o3 : ℕ) (d p : V) (off : ℕ) :
     cellsAtK X o1 o2 o3 d p off = cellsAt X o1 o2 o3 d p off := by
   unfold cellsAtK cellsAt
+  rw [locAtK_eq, locAtK_eq]
   cases Nat.beq (X.locAt p.idx) o1 <;> cases Nat.beq off o2 <;> cases Nat.beq (X.locAt d.idx) o3 <;> rfl
 
 theorem scanStepK_eq (P : PairCtx) (o1 o2 o3 : ℕ) (r : Zip → Option (Zip × Bool)) (z : Zip) :
@@ -220,11 +251,13 @@ theorem stepK_eq (P : PairCtx) (ins : OffsetInstruction) (st : St) : stepK P ins
   show natSeq (Nat.succ i) (stepKB P ins i hs cur pend tabs) = stepIK P ins i hs cur pend tabs
   unfold stepIK
   rw [natSeq_eq, natSeq_eq]
-  change @Prod.rec _ _ (fun _ ↦ Option (St × Option (ℕ × Zip))) (stepKC P ins i hs cur tabs (Nat.succ i)) (spanP i pend) = _
+  change @Prod.rec _ _ (fun _ ↦ Option (St × Option (ℕ × Zip))) (stepKC P ins i hs cur tabs (Nat.succ i)) (spanPK i pend) = _
+  rw [spanPK_eq]
   cases spanP i pend with
   | mk here rest =>
     change @Prod.rec _ _ (fun _ ↦ Option (St × Option (ℕ × Zip))) (stepKD P ins i cur tabs (Nat.succ i) here rest)
-      (hintsAt (Nat.add P.X.entry i) hs) = _
+      (hintsAtK (Nat.add P.X.entry i) hs) = _
+    rw [hintsAtK_eq]
     cases hintsAt (Nat.add P.X.entry i) hs with
     | mk h1 hs' =>
       have hv : ∀ c, stepKSome P ins i (Nat.succ i) h1 hs' rest tabs here c =
