@@ -72,14 +72,45 @@ pub fn dot(a: &[F128], b: &[F128]) -> F128 {
     a1.iter().zip(b1).fold(acc.sum(), |sum, (&a, &b)| sum + a * b)
 }
 
-/// MLE of the index column `[g^0, …, g^{2^n−1}]` over the `n`-variable cube, evaluated at an `E`-point:
-/// `∏_k (1 + ζ_k·(1 + g^{2^k}))` (§sec:idxcol), one mixed product per term.
-pub fn index_mle(zeta: &[F128]) -> F128 {
-    let mut acc = F128::ONE;
-    let mut g2k = F64::G; // g^{2^0} = g
-    for &z in zeta {
-        acc *= F128::ONE + z.mul_base(F64::ONE + g2k);
-        g2k = g2k * g2k;
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_rng::Rng;
+    use verifier::{E, K};
+
+    /// Elements whose products drive every reduction spill: all-ones, top bits only, the modulus tail, identities.
+    const CORNERS: [u64; 6] = [0, 1, u64::MAX, 1 << 63, 0xF000_0000_0000_0000, gf2_64::R64];
+
+    /// Random pairs, then every pair of elements whose coefficients are corners.
+    fn pairs() -> Vec<(F128, F128)> {
+        let mut rng = Rng::new(1);
+        let corners: Vec<F128> = CORNERS
+            .iter()
+            .flat_map(|&c0| CORNERS.iter().map(move |&c1| F128::new(c0, c1)))
+            .collect();
+        let corner_pairs = corners.iter().flat_map(|&a| corners.iter().map(move |&b| (a, b)));
+        (0..10_000)
+            .map(|_| (rng.ext(), rng.ext()))
+            .chain(corner_pairs)
+            .collect()
     }
-    acc
+
+    /// Both fields compute what the verifier's do, whose tests hold them to independent reference vectors. The
+    /// inverse is the verifier's: zero maps to zero.
+    #[test]
+    fn fields_match_the_verifier() {
+        for (a, b) in pairs() {
+            let (ea, eb, k) = (E::from(a), E::from(b), K(b.c1));
+            assert_eq!(E::from(a * b), ea * eb);
+            assert_eq!(E::from(a.mul_unreduced(b).reduce()), ea * eb);
+            assert_eq!(E::from(a.square()), ea.square());
+            assert_eq!(E::from(a.mul_base(F64(k.0))), ea * k);
+            assert_eq!(E::from(a.mul_base_unreduced(F64(k.0)).reduce()), ea * k);
+            let (x, y) = (F64(a.c0), F64(b.c0));
+            assert_eq!((x * y).0, (K(x.0) * K(y.0)).0);
+            assert_eq!(x.square().0, K(x.0).square().0);
+        }
+        assert_eq!(F128::ZERO.inv(), F128::ZERO);
+        assert_eq!(F64::ZERO.inv(), F64::ZERO);
+    }
 }
