@@ -12,7 +12,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«assert_small_g_power»
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.Value.FieldBits
-meta import LeanVM.Guest.KernelRfl
+meta import LeanVM.KernelRfl
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 

@@ -2353,7 +2353,7 @@ def module(mod, what, imports, parts):
     for the environment's shared reference counts, about twice the CPU for the same instructions."""
     return (HEADER(mod, what) + ''.join(f'public import {m}\n' for m in sorted(imports)) +
             'public meta import LeanVM.Guest.DataLit\npublic meta import LeanVM.Guest.Packed.NatLit\n'
-            'meta import LeanVM.Guest.KernelRfl\n\n'
+            'meta import LeanVM.KernelRfl\n\n'
             'set_option maxRecDepth 100000\nset_option Elab.async false\n\nopen LeanVM.Guest.CoreMode\n\n' + '\n'.join(parts))
 
 

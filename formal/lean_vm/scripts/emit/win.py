@@ -328,7 +328,7 @@ def texts(P, k, header, guest, sig_imports, site):
             for i in idx)
         out[os.path.join(guest, 'Pack', pack, 'EmitW%d.lean' % m)] = (
             header(base + 'EmitW%d' % m, 'The verified emitter\'s windows %d to %d of `%s`.' % (idx[0], idx[-1], k)) +
-            'public import %sEmitD\nmeta import LeanVM.Guest.KernelRfl\n\nset_option maxRecDepth 100000\n\n'
+            'public import %sEmitD\nmeta import LeanVM.KernelRfl\n\nset_option maxRecDepth 100000\n\n'
             'set_option Elab.async false\n\n' % base + ns + thms + end)
     # the check, from the windows
     def chain(i):
@@ -366,6 +366,6 @@ def texts(P, k, header, guest, sig_imports, site):
         'LeanVM.Guest.CheckView\n' +
         'public import LeanVM.Guest.Data.CplArms\n' + sig_imports([k]) +
         ''.join('public import %sEmitW%d\n' % (base, m) for m in range(len(mods))) +
-        'meta import LeanVM.Guest.KernelRfl\n\nset_option maxRecDepth 100000\n\nset_option Elab.async false\n\n' +
+        'meta import LeanVM.KernelRfl\n\nset_option maxRecDepth 100000\n\nset_option Elab.async false\n\n' +
         ns + win + end)
     return out, mod

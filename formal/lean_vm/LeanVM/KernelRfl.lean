@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.KernelRfl
+  LeanVM.KernelRfl
 
   `kernel_rfl`, the tactic: an `↔` closed by `Iff.rfl`, or an `=` by `rfl`, the two sides'
   definitional equality checked by the kernel only.
@@ -34,7 +34,7 @@ position by position.
 
 public meta section
 
-namespace LeanVM.Guest
+namespace LeanVM
 
 open Lean Elab Tactic Meta
 
@@ -59,4 +59,4 @@ elab "kernel_rfl" : tactic => do
       mkAuxLemma lvls ty (mkApp2 (mkConst ``Eq.refl [← getLevel α]) α a)
     closeMainGoal `kernel_rfl (mkConst n (lvls.map .param))
 
-end LeanVM.Guest
+end LeanVM

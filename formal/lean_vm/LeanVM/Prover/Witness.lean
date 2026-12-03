@@ -1338,9 +1338,6 @@ theorem foldl_eq_of_writes {α : Type} (T : Array K) (f : Array K → α → Arr
 
 /-! ## The placements -/
 
-/-- The global numbers are distinct. -/
-theorem nodup_columns : columns.Nodup := by decide +kernel
-
 /-- The global number of the column at a global number is that number. -/
 theorem refCol_getElem_columns (i : ℕ) (hi : i < columns.length) : refCol columns[i] = i :=
   nodup_columns.idxOf_getElem i hi
