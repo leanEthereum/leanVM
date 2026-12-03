@@ -631,8 +631,6 @@ theorem popF_of_popsK (i : ℕ) : ∀ (pend : FPend), popsK i pend = false → p
       rw [popF_cons, popF_of_popsK i gs h.2]
       simp [h.1]
 
-theorem deadK_eq (run : FRun) (i : ℕ) (c : HC) (pend : FPend) : deadK run i c pend = run (i + 1) c none pend := rfl
-
 /-- `passF` past the cut. -/
 theorem joinK_eq (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (ins : OffsetInstruction) (cur : Option FSt)
     (pend : FPend) (hS : ∀ j, bhas sb j = has Fn.S j) (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j) :
@@ -837,7 +835,6 @@ theorem len_of_K {α : Type} {C : List (List α)} {N : ℕ} (h : Nat.beq (lenC C
   simp only [Nat.add_zero] at this
   rw [← this]
   exact Nat.eq_of_beq_eq_true h
-
 
 theorem slice_chunks {α : Type} (C : List (List α)) (p p' : ℕ) :
     Bridge.slice C (p, 0) (p', 0) = ((C.drop p).take (p' - p)).flatten := by

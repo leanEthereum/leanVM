@@ -76,10 +76,6 @@ theorem statFpg_sound {q : Q} (hS : StatOk q L fp) {c e : ℕ} (h : statFpg q c 
     simp only [PC.word]; rw [Nat.eq_of_beq_eq_true hk]
   · exact absurd hk Bool.false_ne_true
 
-theorem statFpg_has {q : Q} {c e : ℕ} (h : statFpg q c e = true) : has c = true := by
-  simp only [statFpg, CplK.inF, Bool.and_eq_true, Nat.ble_eq] at h
-  simp only [has, Nat.blt_eq]; omega
-
 theorem Grows.of_src {a a' b : St} (h : Grows a b) (hp : a'.pc = a.pc) (ho : a'.out = a.out) : Grows a' b := by
   obtain ⟨l, h1, h2⟩ := h
   exact ⟨l, by rw [ho]; exact h1, by rw [hp]; exact h2⟩

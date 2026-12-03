@@ -129,12 +129,6 @@ theorem runB_drop (hassoc : ∀ a b c, add (add a b) c = add a (add b c)) {l : L
     runB add zero step (l.drop a) ρ = some (add r R) := by
   rw [← List.take_append_drop n (l.drop a), runB_cut hassoc _ h, List.drop_drop, h']; rfl
 
-/-- A range that stops ends the walk. -/
-theorem runB_dropStop {l : List Stmt} {a n : ℕ} {ρ : σ} {r : A}
-    (h : runS add step ((l.drop a).take n) ρ = some (r, none)) :
-    runB add zero step (l.drop a) ρ = some r := by
-  rw [← List.take_append_drop n (l.drop a), runB_stop _ h]
-
 /-- A range to the end of the walk, which stops. -/
 theorem runB_dropStopAll {l : List Stmt} {a : ℕ} {ρ : σ} {r : A}
     (h : runS add step (l.drop a) ρ = some (r, none)) : runB add zero step (l.drop a) ρ = some r := by
@@ -144,10 +138,6 @@ theorem runB_dropStopAll {l : List Stmt} {a : ℕ} {ρ : σ} {r : A}
 theorem runB_dropAll (hassoc : ∀ a b c, add (add a b) c = add a (add b c)) {l : List Stmt} {a : ℕ} {ρ ρ' : σ} {r : A}
     (h : runS add step (l.drop a) ρ = some (r, some ρ')) : runB add zero step (l.drop a) ρ = some (add r zero) := by
   rw [← List.append_nil (l.drop a), runB_cut hassoc _ h]; rfl
-
-theorem runB_end {l : List Stmt} {a : ℕ} {ρ : σ} (ha : l.length ≤ a) :
-    runB add zero step (l.drop a) ρ = some zero := by
-  rw [List.drop_eq_nil_of_le ha]; rfl
 
 /-! ### Without `ret` -/
 

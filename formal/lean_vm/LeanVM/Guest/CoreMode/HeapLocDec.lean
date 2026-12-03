@@ -156,9 +156,6 @@ theorem mergeGo_le {a b c S : ℕ} : ∀ (n ic ia ib : ℕ), mergeGo T a b c S n
     · simp only [Bool.and_eq_true] at h
       have := mergeGo_le n _ _ _ h.2; omega
 
-theorem entB_pow (w : ℕ → E) (x : ℕ) : prodW w [entB x] = w (x / 2048) ^ (x % 2048) := by
-  simp [prodW, entB]
-
 /-- **The merge walk's equation**: the entries of `C` from `ic` are those of `A` times those of `B` to the `S`. -/
 theorem mergeGo_sound (w : ℕ → E) {a b c S : ℕ} : ∀ (n ic ia ib : ℕ), mergeGo T a b c S n ic ia ib = true →
     ic + n = c % 256 → prodW w (tl T c ic) = prodW w (tl T a ia) * prodW w (tl T b ib) ^ S

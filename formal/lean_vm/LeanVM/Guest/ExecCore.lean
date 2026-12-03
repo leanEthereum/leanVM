@@ -799,12 +799,6 @@ def linkedExtWith (idx : Trie Seg) (ext : List (ℕ × Trie Sym)) (segs : List S
       | some e => e.2.sub Sym.beq x.env
       | none => false
 
-/-- A window is linked, into itself or the windows starting at `ext` with their environments. -/
-def Result.linkedExt (ext : List (ℕ × List (ℕ × Sym))) (R : Result) : Bool :=
-  match R with
-  | ⟨segs, _⟩ => listSeq segs fun segs ↦ (index segs).seq fun idx ↦
-      linkedExtWith idx (ext.map fun e ↦ (e.1, envOf e.2)) segs
-
 /-- The segments are linked: every successor of an exit starts a segment whose entry environment
 the exit's environment holds. -/
 def Result.linked (R : Result) : Bool :=

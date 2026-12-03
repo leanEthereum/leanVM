@@ -305,10 +305,6 @@ theorem sizeL_append : ∀ (l1 l2 : List Stmt), sizeL (l1 ++ l2) = sizeL l1 + si
   | [], l2 => by simp [sizeL]
   | s :: l1, l2 => by simp only [List.cons_append, sizeL, sizeL_append l1 l2]; omega
 
-theorem take_split {α : Type} (l : List α) {a b : ℕ} (h : a ≤ b) :
-    l.take b = l.take a ++ (l.drop a).take (b - a) := by
-  rw [← List.take_add, Nat.add_sub_cancel' h]
-
 theorem drop_split {α : Type} (l : List α) {a b : ℕ} (h : a ≤ b) :
     l.drop a = (l.drop a).take (b - a) ++ l.drop b := by
   conv_lhs => rw [← List.take_append_drop (b - a) (l.drop a)]
@@ -378,11 +374,6 @@ theorem atA_end : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {
   | _, _, _ :: _, _, _, _, .here h => by rcases atL_end h with h | ⟨rfl, h⟩ <;> omega
   | _, _, _ :: _, _, _, _, .next h => atA_end h
 end
-
-/-- **A statement ends by its context's end**, the top-level block's exact. -/
-theorem atL_size_le {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {c' : Ctx} (hc : c.e = p + sizeL ss)
-    (h : AtL c p ss q s c') : q + size s ≤ c'.e := by
-  rcases atL_end h with h | ⟨rfl, h⟩ <;> omega
 
 /-- A top-level statement's context end, when the block's is exact, bounds the position. -/
 theorem atL_e {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {c' : Ctx}
@@ -644,13 +635,6 @@ theorem runsA_arm : ∀ {t a : ℕ} {bs : List (List Stmt)} {y : ℕ} {s' : Stmt
         · exact h0 h0'
         · exact runsA_arm h hy hz h1 h2 (runsA_range hz).1
 end
-
-/-- **Exclusive arms**, for a block whose own arm interval is empty (`c.a ≤ c.t + 1`, as for a
-body): no position strictly between a run position's branch and arm start runs. -/
-theorem runs_arm' {c : Ctx} {p : ℕ} {ss : List Stmt} {y : ℕ} {s : Stmt} {c' : Ctx} {z : ℕ}
-    (hc : c.a ≤ c.t + 1) (h : AtL c p ss y s c') (hy : RunsL σ p ss y) (h1 : c'.t < z)
-    (h2 : z < c'.a) : ¬ RunsL σ p ss z := fun hz ↦ by
-  have := runs_arm h hy hz h1 h2; omega
 
 /-! ## Localization -/
 
@@ -923,15 +907,6 @@ theorem evOf_uses {s : Stmt} {e : Ev} (h : EvOf s e) {v : V} (hv : v ∈ e.uses)
     tauto
   | ret vs => simp [EvOf] at h
 
-theorem evOf_tmps {s : Stmt} {e : Ev} (h : EvOf s e) {v : V} (hv : v ∈ e.tmps) :
-    ∃ a, s = .atom a ∧ v ∈ atomTmps a := by
-  cases s <;> simp only [EvOf] at h
-  case atom a => subst h; exact ⟨a, rfl, hv⟩
-  all_goals first
-    | (subst h; simp [Ev.tmps] at hv)
-    | (rcases h with rfl | rfl | rfl <;> simp [Ev.tmps] at hv)
-    | (obtain ⟨_, -, rfl⟩ := h; simp [Ev.tmps] at hv)
-
 theorem pick_evs {x : V} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ) {e : Ev},
     e ∈ (pick σ x args rets j fs).evs → ∃ f ∈ fs, e = .call f args rets
   | [], _, _, h => by simp [pick, Out.evs] at h
@@ -1076,19 +1051,6 @@ theorem walkArms_ret : ∀ (t : ℕ) (x : V) (bs : List (List Stmt)) (j a : ℕ)
       · obtain ⟨q, c', h1, h2⟩ := walkArms_ret t x bs (j + 1) (a + sizeL b) h
         exact ⟨q, c', .next h1, by simp only [RunsA]; exact .inr ⟨h0, h2⟩⟩
 end
-
-/-- **Every value a returning path names** (its events' and its returned values) is named by a
-run statement. -/
-theorem walk_names {c : Ctx} {p : ℕ} {ss : List Stmt} {es : List Ev} {vs : List V}
-    (hw : walk σ ss = .ret es vs) {v : V} (hv : v ∈ es.flatMap Ev.uses ++ vs) :
-    ∃ q s c', AtL c p ss q s c' ∧ RunsL σ p ss q ∧ v ∈ names s := by
-  rcases List.mem_append.mp hv with hv | hv
-  · obtain ⟨e, he, hv⟩ := List.mem_flatMap.mp hv
-    have he' : e ∈ (walk σ ss).evs := by rw [hw]; exact he
-    obtain ⟨q, s, c', h1, h2, h3⟩ := walk_evs c p ss he'
-    exact ⟨q, s, c', h1, h2, evOf_uses h3 hv⟩
-  · obtain ⟨q, c', h1, h2⟩ := walk_ret c p ss hw
-    exact ⟨q, _, c', h1, h2, hv⟩
 
 /-! ## Every position holds a statement -/
 

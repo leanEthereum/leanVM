@@ -242,9 +242,6 @@ theorem AccV.addK_eq' (a b : AccV) : AccV.addK a b = a.add b := by
 
 theorem AccV.addK_eq : AccV.addK = AccV.add := funext fun a => funext (AccV.addK_eq' a)
 
-theorem Option.addAccVK_eq (x y : Option AccV) : Option.addAccVK x y = Option.addAccV x y := by
-  rcases x with _ | a <;> rcases y with _ | b <;> simp [Option.addAccVK, Option.addAccV, AccV.addK_eq']
-
 theorem Option.maxAccVK_eq (x y : Option AccV) : Option.maxAccVK x y = Option.maxAccV x y := by
   rcases x with _ | ⟨⟨c, cs⟩, p⟩ <;> rcases y with _ | ⟨⟨c', cs'⟩, p'⟩ <;>
     simp [Option.maxAccVK, Option.maxAccV, AccV.joinK, AccV.join, vmaxK_eq, appR_eq]

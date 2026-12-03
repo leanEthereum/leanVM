@@ -42,9 +42,5 @@ theorem fnOf_wellChunked (j : ℕ) : chunked chunkSize (fnOf j).chunks (fnOf j).
     rw [nth_past (by omega)]
     rfl
 
-theorem execWinCS_eq (j : ℕ) (F : Facts) (a : ℕ) (env : List (ℕ × Sym)) (seeds : List ℕ) (b : ℕ) :
-    execWinCS F (fnOf j) a env seeds b = execWinS F (fnOf j) a env seeds b :=
-  execWinCS_eq_of (fnOf_wellChunked j) F a env seeds b
-
 end
 end LeanVM.Guest.B2C

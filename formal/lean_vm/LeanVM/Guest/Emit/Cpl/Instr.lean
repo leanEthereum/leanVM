@@ -116,9 +116,6 @@ def C6.f (c : C6) : Opcode → ℕ
   | .jump => c.jump
   | .keccak => c.keccak
 
-theorem C6.add_f (a b : C6) (op : Opcode) : (C6.add a b).f op = a.f op + b.f op := by
-  cases op <;> rfl
-
 theorem C6.zero_f (op : Opcode) : ({} : C6).f op = 0 := by
   cases op <;> rfl
 
@@ -255,14 +252,6 @@ theorem lockstep_get : ∀ {code : List OffsetInstruction} {E : List EInstr}, lo
       | succ i =>
           simp only [List.getElem?_cons_succ] at he ⊢
           exact lockstep_get h.2 he
-
-/-- No failure is emitted where the code matches. -/
-theorem noFail_of_lockstep {code : List OffsetInstruction} {E : List EInstr} (h : lockstep X code E = true)
-    (w : ℕ) : EInstr.fail w ∉ E := by
-  intro hw
-  obtain ⟨i, hi, he⟩ := List.mem_iff_getElem.mp hw
-  obtain ⟨ins, -, hok⟩ := lockstep_get h (List.getElem?_eq_some_iff.mpr ⟨hi, he⟩)
-  cases ins <;> simp [instrOk] at hok
 
 /-! ## A counted step -/
 

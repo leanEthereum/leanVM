@@ -78,10 +78,5 @@ theorem at_of_bounds {P : ℕ → Prop} {j k : ℕ} (h1 : k ≤ j) (h2 : j < k +
   obtain rfl : j = k := by omega
   exact h
 
-theorem checkOk_one {j : ℕ} (h : (certOf j).cuts.length = 0) (w : WinOk j 0) : CheckOk j := by
-  intro i hi
-  obtain rfl : i = 0 := by omega
-  exact w
-
 end
 end LeanVM.Guest

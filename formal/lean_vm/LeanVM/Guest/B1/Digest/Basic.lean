@@ -48,11 +48,6 @@ theorem holdsList_atoms_ret {C : CallRel} {rd : Reader} {σ : Val} (as : List At
     simp only [List.map_cons, List.cons_append, Stmt.HoldsList, Stmt.Holds, List.forall_mem_cons,
       ih, and_assoc]
 
-theorem forall_mem_flatMap_range {α : Type} {n : ℕ} {f : ℕ → List α} {P : α → Prop} :
-    (∀ a ∈ (List.range n).flatMap f, P a) ↔ ∀ i < n, ∀ a ∈ f i, P a := by
-  simp only [List.mem_flatMap, List.mem_range, forall_exists_index, and_imp]
-  exact ⟨fun h i hi a ha => h a i hi ha, fun h a i hi ha => h i hi a ha⟩
-
 /-! ## The padding of a whole-cell message -/
 
 /-- The padding cell of a message of whole cells, `len = 16 m` with `16 m ≡ 8 (mod 136)`, … in

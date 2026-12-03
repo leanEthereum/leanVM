@@ -100,8 +100,6 @@ set_option maxRecDepth 100000 in
 theorem l3_ok : l3Ok l2Fn = true := by decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem l3_idx : coreProgram.find? fn_idx% «main_loop2» = some (coreProgram.getD idx% «main_loop2» default) :=
-  find_of_idx
 
 /-! ## `main_loop3`: raw leanSPHINCS signatures -/
 

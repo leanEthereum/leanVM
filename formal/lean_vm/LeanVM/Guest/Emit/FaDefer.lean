@@ -101,8 +101,6 @@ theorem KeepFa.inv {cp fpc r0 : ℕ} {st st' : Emit.St} (h : KeepFa st st') (hi 
 theorem KeepFa.trans {a b c : Emit.St} (h₁ : KeepFa a b) (h₂ : KeepFa b c) : KeepFa a c :=
   ⟨h₂.1.trans h₁.1, h₂.2.trans h₁.2⟩
 
-theorem keepFa_refl (st : Emit.St) : KeepFa st st := ⟨rfl, rfl⟩
-
 theorem keepFa_freshW (c : ℕ) (st : Emit.St) : KeepFa st (freshW c st) := by
   unfold freshW; cases has c <;> cases bit st.may c <;> exact ⟨rfl, rfl⟩
 
@@ -517,7 +515,6 @@ theorem grows_preS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
       have h2 := ((h1.trans (grows_need (postOk X st1.sc np (cellsOf loc vs)) 84 st1)).trans
         (grows_retCopies (cell0 s) (Nat.add 2 np) (cellsOf loc vs) _)).trans (grows_plumbs X s.mid _)
       exact (h2.need _ _).put _
-
 
 /-! ## The deferral -/
 

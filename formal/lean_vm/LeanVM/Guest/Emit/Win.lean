@@ -75,7 +75,6 @@ variable (o : List EInstr) (t : List (ℕ × Imm)) (st : St)
 
 theorem push_app (i : EInstr) : push i (st.app o t) = (push i st).app o t := rfl
 theorem need_app (b : Bool) (w : ℕ) : need b w (st.app o t) = (need b w st).app o t := by cases b <;> rfl
-theorem bad1_app : bad1 (st.app o t) = (bad1 st).app o t := rfl
 theorem freshW_app (c : ℕ) : freshW c (st.app o t) = (freshW c st).app o t := by
   unfold freshW; simp only [St.app_may]; cases has c <;> cases bit st.may c <;> rfl
 theorem rdC_app (c : ℕ) : rdC c (st.app o t) = (rdC c st).app o t := by
@@ -499,7 +498,6 @@ theorem walkA_app (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) (o : List EInstr) (t 
     exact aCons_app o t X _ fs np first jn one fpc nx sc0 ent o' t' j a as _ _ _ (walkL_app X loc fs np o t a)
       (fun j st ↦ walkA_app X loc fs np o t as first jn one fpc nx sc0 ent o' t' j st) st
 end
-
 
 /-! ## Windows -/
 
