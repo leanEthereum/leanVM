@@ -108,6 +108,21 @@ Every image theorem below carries the axiom pin `propext, Classical.choice, Quot
 
 **What.** `Bus.FromElemForms.total` over any program holding the template, and `total_image` for every need at least 320 (240 bytes of frame and `deallocate`'s 80), with `hae` alone. Parts cut at labels 67, 101, 57, 166, 176, 174, 217, 242, 247, 256: `entry`; the row loop `outer`, `inner`, `rowEnd`, composed by `rows` (`Total.loop` on the rows left); `fill` (the last row, the element moved in); `tail` with the post (`Post.lean`); and for `n = 0` the element's drop (`d166`, `dstep`/`dnext` composed by `dloop`, `d217`, `dfin`). **Claims.** Only `HeapStop`; the clones allocate a buffer of `|fs|` forms each and nothing per form (the element's forms have no term, `FormsAtH`); for `n = 0` the element's blocks are freed and `live' = live.diff be`, otherwise all of them move into the last row (`FreshBufs`). **Evidence.** Module builds rc 0, axiom pins pass. Heartbeats: entry 367,897, tail 287,451, rowEnd 171,603, inner 145,155, dfin 116,637, outer 101,707; the rest under 80,000. 2,625 lines over 12 files.
 
+### `EvaluateC` (`b801333d08`)
+
+`Rv64mc.ProofF.Bytecode.Evaluate.total_image env hae hd hEK hn : EvaluateC env (liftProg GenF.fns) GenF.Idx.Verifier.Bytecode.Bytecode.Evaluate need`. Beyond the environment facts (`hae`, `hd`: the class-mask word that `Clmul.total_image` asks), it takes one hypothesis, `hEK : EqKernelC env (liftProg GenF.fns) GenF.Idx.Verifier.Multilinear.EqKernel 752` (F4's contract, not yet proved), at need `0x1d0 + 752 = 1216`. Callees: `Clmul.total_image`, `Deallocate.total_image` (need 80), `panicBoundsCheck_image`. The generic `total` takes `L.WF p`, the allocator and data hypotheses, and `EqKernelC`, `AbortsH`, `ClmulC`, `DeallocSpecTC` at their needs.
+
+Decisions:
+- **Parts.** The cut plan follows `maps/bytecode_evaluate.md`:
+  - `Entry`: entryA (labels 0 to 25, to 26 or the `Err` store at 671 to 673), entryB and entryC (the two `eq_kernel` calls), entryD (to `HO 0`, or to the exit when the zip is empty).
+  - Then the outer loop (`Outer`, `Loop`), the member and weight loops (`Member`, `Weight`), the inlined products (`Prod`), and `Exit`'s exit1, exit2 and epilogue.
+- **The size check.** Label 19 reads the word `bc.len % 2^64`. With `EvaluatePre`'s new `bc.len < 2 ^ 64` (this commit's statement change), `Nat.mod_eq_of_lt` turns the word equality into `bc.len = 2^n`, both for the `SizeOk` entryA hands to label 26 and for its negation on the `Err` path. The `Err` path stores tag 1 and the constant `MultilinearSize` (0), which gives `ErrWordOk`.
+- **The panic.** `EvaluateFail` holds exactly where `panic_bounds_check` fires. On the empty-zip path, entryD shows `¬ EvaluateFail` from the zip's length being 0.
+
+Invariants: from the end of the entry, `Fr` (memory outside `[stackLimit, top - 104)` kept, with the static data and the code), `Cst` (the frame's constants), and `ExD` (the allocator with the two tables' buffers `bH :: bL :: live`, each by its slot word).
+
+Evidence (from `formal/rv64mc`, through `lean-slot.sh`): `lake build Rv64mcFaithful.ProofF.Bytecode.Evaluate` rc 0, no warning in `ProofF/Bytecode`; the axiom guards of `total` and `total_image` pass with `[propext, Classical.choice, Quot.sound]`; no `sorry`, `admit`, `native_decide`, `bv_decide`, `implemented_by` or `axiom` in the Evaluate files. Heartbeats measured with `#count_heartbeats` and `Elab.async false` (with async on, the count misses most of the proof): `Prod` 283180 (limit 425000) and `Outer` 277612 (420000); `Weight` 112232 and `Member` 86259 run at the default.
+
 ## Review round 5 of `verify_bus_balance`'s statements (`review-wb2-vbb.md`)
 
 ### R5-1, R5-2: the layouts and the records iterator's end
