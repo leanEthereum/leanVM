@@ -230,7 +230,7 @@ def C300 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
 window (label 440 loads through it) below `lim` (the stack limit, so no frame store or callee reaches it), each
 word the Model's. -/
 def RcTab (lim : Word) (M : MachineState) (a : Word) : Prop :=
-  a.toNat % 8 = 0 ∧ inWindow a 192 = true ∧ a.toNat + 192 ≤ lim.toNat ∧
+  a.toNat % 8 = 0 ∧ inWindow a 192 = true ∧ a.toNat + 184 < lim.toNat ∧
     ∀ k, k < 24 → M.getMem (a + BitVec.ofNat 64 (8 * k)) = Model.keccakRCRust.getD k 0#64
 
 /-- **`iota`'s state** after `eq_kernel(&point[pack_bits..])`: the segments' vector (`0x210` its pointer, its block
