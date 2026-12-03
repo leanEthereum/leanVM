@@ -97,9 +97,14 @@ Regions V0 to V18, the frame's slots, the 17 back-edges, every panic and what ex
 - `nsBase`, `ns_*` are renamed copies of the `NextScalar` lemmas, whose modules are not on this build's path: Shared candidates.
 - No existing file edited.
 
+## 4i. Part E, `FirstGoal` (`PFirstHead.lean`, `PFirst.lean`, `first_proof`, axiom-pinned)
+
+- The segment's `eq_kernel` (`b336`, its stop through `noRoom340`), the `depth = 12` dispatch, `dot(lanes[..25], output)` and the three `clmul`s (`b341`; the bounds panics at 1229, 1231, 1196 unreachable), the samples' buffer freed (`b395`), `committed` as the inlined `next_scalar` (`b407`, `b422`, `b429`: `E637` through `MNone` when no word is left, the ground panic at 1203 and the bounds panic at 1235 unreachable), the first value and `mu = eq_kernel(instance[..4])` (`b444`, its stop through `noRoom487`), to `C488` with `V' = { V with d, c }`. The Model's step from `kLanes` to `kBody` is `cont488`; `not_ns3` uses part H's `not_vkFail'`.
+- No existing file edited.
+
 ## 5. Open items
 
-- Parts at the image: A, B, C, D, F, G (head and latch), H, J, K (`SkipGoal`, `OkGoal`), L1, L2, L3. Open: E, I, then `total`, `total_image`.
+- Parts at the image: A, B, C, D, E, F, G (head and latch), H, J, K (`SkipGoal`, `OkGoal`), L1, L2, L3. Open: I, then `total`, `total_image`.
 - `vkP_le` at the allowance (WFcommon section 4, a `Budget` file), owed: it needs walk's bound on `log_steps`.
 - For E: `depth = 12` (the route above), no stop under `Room` (`not_vkFail`), and walk's side of `Pre` (slot and transcript on its stack, `instance` and `output` blocks `OffFree` and apart).
 - `Pending.mleP` is now an `abbrev` for F's `Shared.Contracts.multilinearEvalEP` (the bodies were textually identical; the coordinator approved the swap without review). `Parts.lean`'s copy of `MultilinearEvalEC` is still to be replaced by F's (a frozen-statement change, for review).
