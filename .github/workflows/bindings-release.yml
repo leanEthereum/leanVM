@@ -16,7 +16,8 @@ env:
     3.12
     3.13
     3.14
-  # Where the Linux jobs put elf-verifier's checkers, which assert-proved-entry.sh reads from there.
+  # Where the Linux jobs put the checkers of their runner's architecture (elf-verifier's on x86-64,
+  # elf-verifier-aarch64's on AArch64), which assert-proved-entry.sh reads from there.
   CHECKERS: ${{ github.workspace }}/formal/lean_sig_asm/.lake/build/bin
   ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/lean_sig_asm/run/assert-proved-entry.sh
 
@@ -36,6 +37,8 @@ jobs:
 
   # The leanSPHINCS proofs (build, scans, axioms, kernel replay) and the pure Lean linked-ELF
   # checkers they upload as `check-linked-elf-bins`, so a tag cannot publish with broken proofs.
+  # These checkers are x86-64 programs: an AArch64 job reads the same checkers built on its own
+  # architecture, `check-linked-elf-bins-aarch64` (elf-verifier-aarch64).
   # Each Linux job that links a library or a program holding the proved code checks the artifact
   # it ships with the checker of its architecture, in the wrapper mode of the binary: the native
   # library holds both wrappers, the Python and Node.js extensions only `sphincs_verify_bool`, and
@@ -46,6 +49,10 @@ jobs:
     name: leanSPHINCS proofs and ELF verifiers
     needs: proved-assembly
     uses: ./.github/workflows/sphincs-asm-proofs.yml
+
+  elf-verifier-aarch64:
+    name: ELF verifiers for AArch64 hosts
+    uses: ./.github/workflows/linked-elf-checkers-aarch64.yml
 
   # Wheels for glibc Linux (manylinux2014), macOS and Windows.
   build:
@@ -269,7 +276,7 @@ jobs:
   # the Lean checkers are glibc programs, so the musllinux extensions are checked in musllinux.
   linux-wheel-test:
     name: ${{ matrix.wheel }} / py${{ matrix.python }} wheel
-    needs: [build, musllinux, elf-verifier]
+    needs: [build, musllinux, elf-verifier, elf-verifier-aarch64]
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -308,7 +315,7 @@ jobs:
       - if: matrix.container == ''
         uses: actions/download-artifact@v4
         with:
-          name: check-linked-elf-bins
+          name: check-linked-elf-bins${{ runner.arch == 'ARM64' && '-aarch64' || '' }}
           path: ${{ env.CHECKERS }}
       - name: Install gdb
         if: matrix.container == ''
@@ -495,7 +502,7 @@ jobs:
   # An AArch64 Linux consumer of the same tarball.
   zig-linux-arm:
     name: Zig package / ubuntu-24.04-arm
-    needs: [zig-package, elf-verifier]
+    needs: [zig-package, elf-verifier, elf-verifier-aarch64]
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
@@ -510,7 +517,7 @@ jobs:
         run: LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/zig-consumer" sh bindings/zig/scripts/consumer-smoke.sh "dist/lean-pq-zig-${RELEASE_TAG#bindings-v}.tar.gz"
       - uses: actions/download-artifact@v4
         with:
-          name: check-linked-elf-bins
+          name: check-linked-elf-bins-aarch64
           path: ${{ env.CHECKERS }}
       - name: Install gdb
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
@@ -593,7 +600,7 @@ jobs:
   # module's README tells users to, and checks the consumer it runs.
   go-consumer:
     name: Go consumer / ${{ matrix.runner }}
-    needs: [go-module, elf-verifier]
+    needs: [go-module, elf-verifier, elf-verifier-aarch64]
     strategy:
       fail-fast: false
       matrix:
@@ -635,7 +642,7 @@ jobs:
       - if: runner.os == 'Linux'
         uses: actions/download-artifact@v4
         with:
-          name: check-linked-elf-bins
+          name: check-linked-elf-bins${{ runner.arch == 'ARM64' && '-aarch64' || '' }}
           path: ${{ env.CHECKERS }}
       - name: Install gdb
         if: runner.os == 'Linux'
@@ -723,7 +730,7 @@ jobs:
   # consumer it runs.
   nim-consumer:
     name: Nim consumer / ${{ matrix.runner }}
-    needs: [nim-package, elf-verifier]
+    needs: [nim-package, elf-verifier, elf-verifier-aarch64]
     strategy:
       fail-fast: false
       matrix:
@@ -763,7 +770,7 @@ jobs:
       - if: runner.os == 'Linux'
         uses: actions/download-artifact@v4
         with:
-          name: check-linked-elf-bins
+          name: check-linked-elf-bins${{ runner.arch == 'ARM64' && '-aarch64' || '' }}
           path: ${{ env.CHECKERS }}
       - name: Install gdb
         if: runner.os == 'Linux'
@@ -797,7 +804,7 @@ jobs:
   # stamped before building because the generated loader (index.js) bakes it in.
   node-build:
     name: Node.js build / ${{ matrix.platform.target }}
-    needs: [proved-assembly, elf-verifier]
+    needs: [proved-assembly, elf-verifier, elf-verifier-aarch64]
     runs-on: ${{ matrix.platform.runner }}
     strategy:
       fail-fast: false
@@ -906,7 +913,7 @@ jobs:
       - if: contains(matrix.platform.target, '-linux-')
         uses: actions/download-artifact@v4
         with:
-          name: check-linked-elf-bins
+          name: check-linked-elf-bins${{ runner.arch == 'ARM64' && '-aarch64' || '' }}
           path: ${{ runner.temp }}/elf-verifiers
       - name: Check proved leanSPHINCS ELF in Linux addon (pure Lean)
         if: contains(matrix.platform.target, '-linux-')
@@ -1000,7 +1007,7 @@ jobs:
   # package, and on glibc runs it under assert-proved-entry.sh.
   node-test:
     name: Node.js test / ${{ matrix.platform.package }}
-    needs: [node-package, elf-verifier]
+    needs: [node-package, elf-verifier, elf-verifier-aarch64]
     runs-on: ${{ matrix.platform.runner }}
     strategy:
       fail-fast: false
@@ -1053,7 +1060,7 @@ jobs:
       - if: runner.os == 'Linux'
         uses: actions/download-artifact@v4
         with:
-          name: check-linked-elf-bins
+          name: check-linked-elf-bins${{ runner.arch == 'ARM64' && '-aarch64' || '' }}
           path: ${{ env.CHECKERS }}
       - name: Install gdb
         if: runner.os == 'Linux' && matrix.platform.container == ''

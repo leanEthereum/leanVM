@@ -130,7 +130,7 @@ The Go, Zig and Nim rows are the test binaries and consumers that `bindings-ci.y
 
 `run/empirical-check.sh --callers python,node` (live snapshots of the Python and Node.js extensions) runs only by hand.
 
-`bindings-ci.yml` runs the three scanners, builds the two checkers, runs `build.sh --check`, and checks and runs the binaries of the table above. It does not build the proofs: on a pull request the proofs are the `lean.yml` job's. `bindings-release.yml` builds and checks the proofs through `sphincs-asm-proofs.yml` first, then checks every Linux artifact that holds the proved code before it publishes.
+`bindings-ci.yml` runs the three scanners, builds the two checkers, runs `build.sh --check`, and checks and runs the binaries of the table above. It does not build the proofs: on a pull request the proofs are the `lean.yml` job's. `bindings-release.yml` builds and checks the proofs through `sphincs-asm-proofs.yml` first, then checks every Linux artifact that holds the proved code before it publishes. Both build the two checkers a second time on an AArch64 runner (`linked-elf-checkers-aarch64.yml`), from the same sources, for their AArch64 jobs: the checkers that run there are that build's.
 
 `formal/check-all.sh elf lean_sig_asm` runs locally steps 1, 2 (without the scanner tests), 4 (without the executables), 5, 6 and 7.
 

@@ -32,6 +32,7 @@ on:
       - formal/tools/**
       - .github/actions/proved-assembly/**
       - .github/workflows/bindings-ci.yml
+      - .github/workflows/linked-elf-checkers-aarch64.yml
   pull_request:
     paths:
       - bindings/**
@@ -60,6 +61,7 @@ on:
       - formal/tools/**
       - .github/actions/proved-assembly/**
       - .github/workflows/bindings-ci.yml
+      - .github/workflows/linked-elf-checkers-aarch64.yml
   # bindings-release-please.yml dispatches it on the release pull request, which GITHUB_TOKEN made.
   workflow_dispatch:
 
@@ -71,7 +73,9 @@ permissions:
 # wrapper mode of the binary: the native library holds both wrappers, the Python and Node.js
 # extensions only `sphincs_verify_bool`, and the Go, Nim and Zig programs only
 # `sphincs_verify_checked`. A job that runs the binary also runs it under assert-proved-entry.sh,
-# which fails unless the run enters the proved code. Both read the checkers from CHECKERS.
+# which fails unless the run enters the proved code. Both read the checkers from CHECKERS, built
+# for the runner's architecture: `check-linked-elf-bins` on x86-64 (elf-verifier) and
+# `check-linked-elf-bins-aarch64` on AArch64 (elf-verifier-aarch64).
 env:
   CHECKERS: ${{ github.workspace }}/formal/lean_sig_asm/.lake/build/bin
   ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/lean_sig_asm/run/assert-proved-entry.sh
@@ -118,6 +122,10 @@ jobs:
             formal/lean_sig_asm/.lake/build/bin/check-linked-elf-x64
             formal/lean_sig_asm/.lake/build/bin/check-linked-elf-arm
           if-no-files-found: error
+
+  elf-verifier-aarch64:
+    name: Build Lean ELF verifiers for AArch64 hosts
+    uses: ./.github/workflows/linked-elf-checkers-aarch64.yml
 
   rust:
     name: Rust
@@ -565,7 +573,7 @@ jobs:
 
   zig:
     name: Zig / ${{ matrix.platform.name }}
-    needs: [native, elf-verifier]
+    needs: [native, elf-verifier, elf-verifier-aarch64]
     strategy:
       fail-fast: false
       matrix:
@@ -601,7 +609,7 @@ jobs:
       - if: runner.os == 'Linux'
         uses: actions/download-artifact@v4
         with:
-          name: check-linked-elf-bins
+          name: check-linked-elf-bins${{ runner.arch == 'ARM64' && '-aarch64' || '' }}
           path: ${{ env.CHECKERS }}
 
       - name: Install gdb
@@ -637,7 +645,7 @@ jobs:
 
   nim:
     name: Nim / ${{ matrix.platform.name }}
-    needs: [native, elf-verifier]
+    needs: [native, elf-verifier, elf-verifier-aarch64]
     strategy:
       fail-fast: false
       matrix:
@@ -681,7 +689,7 @@ jobs:
       - if: runner.os == 'Linux'
         uses: actions/download-artifact@v4
         with:
-          name: check-linked-elf-bins
+          name: check-linked-elf-bins${{ runner.arch == 'ARM64' && '-aarch64' || '' }}
           path: ${{ env.CHECKERS }}
 
       - name: Install gdb
@@ -715,7 +723,7 @@ jobs:
 
   go:
     name: Go cgo / ${{ matrix.platform.name }}
-    needs: [native, elf-verifier]
+    needs: [native, elf-verifier, elf-verifier-aarch64]
     strategy:
       fail-fast: false
       matrix:
@@ -784,7 +792,7 @@ jobs:
       - if: runner.os == 'Linux'
         uses: actions/download-artifact@v4
         with:
-          name: check-linked-elf-bins
+          name: check-linked-elf-bins${{ runner.arch == 'ARM64' && '-aarch64' || '' }}
           path: ${{ env.CHECKERS }}
 
       - name: Install gdb

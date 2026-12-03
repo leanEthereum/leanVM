@@ -7,6 +7,7 @@
 /.github/CODEOWNERS @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /.github/workflows/lean.yml @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /.github/workflows/sphincs-asm-proofs.yml @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/.github/workflows/linked-elf-checkers-aarch64.yml @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /.github/workflows/bindings-ci.yml @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /.github/workflows/bindings-release.yml @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /.github/actions/proved-assembly/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
