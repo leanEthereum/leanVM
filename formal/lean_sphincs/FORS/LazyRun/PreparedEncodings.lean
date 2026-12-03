@@ -4539,6 +4539,36 @@ theorem lazy_cached {β : Type} (computation : OracleComp CostSpec β) :
         exact hcached bytes hmem
       · exact Empty.elim honest
 
+-- The linter puts each named binder's type in weak head normal form: here the stopped run of the rich program.
+set_option linter.constructorNameAsVariable false in
+/-- `lazy_support` for the rich program, its run stated of `richProgram` as the stopped run is. -/
+theorem lazy_support_rich (adversary : Adversary) (q : Nat) (parameter : PublicParameter)
+    (data : PublicData) (known : HiddenReveal.Knowledge HiddenGraph.Coordinate)
+    (cache cacheF : QueryCache HashSpec) (value : Option Outcome × List HiddenGraph.Coordinate)
+    (entries : List (Entry HashInput))
+    (h : some ((value, entries), cacheF) ∈ support (HiddenOutside.stopped model table
+      (erase (trace (richProgram adversary q parameter data))) known cache)) :
+    (∀ input answer, cache input = some answer → cacheF input = some answer) ∧
+      (value, entries) ∈ support (costRun (finalFn model table cacheF) table
+        (richProgram adversary q parameter data)) ∧
+      NoHiddenGuess model table known value.2 entries := by
+  unfold richProgram at h ⊢
+  exact lazy_support model table _ known cache cacheF value entries h
+
+-- The linter puts each named binder's type in weak head normal form: here the stopped run of the rich program.
+set_option linter.constructorNameAsVariable false in
+/-- `lazy_cached` for the rich program. -/
+theorem lazy_cached_rich (adversary : Adversary) (q : Nat) (parameter : PublicParameter)
+    (data : PublicData) (known : HiddenReveal.Knowledge HiddenGraph.Coordinate)
+    (cache cacheF : QueryCache HashSpec) (value : Option Outcome × List HiddenGraph.Coordinate)
+    (entries : List (Entry HashInput))
+    (h : some ((value, entries), cacheF) ∈ support (HiddenOutside.stopped model table
+      (erase (trace (richProgram adversary q parameter data))) known cache)) :
+    (∀ input answer, cache input = some answer → cacheF input = some answer) ∧
+      CachedQueries model table cacheF entries := by
+  unfold richProgram at h
+  exact lazy_cached model table _ known cache cacheF value entries h
+
 end Support
 
 end FORS.Security.HiddenBridge

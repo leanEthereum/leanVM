@@ -346,9 +346,9 @@ theorem win_implies_badM (hb : 0 < keptHeight topLayer) (adversary : Adversary) 
     CacheMatch.Bad (digestFreeTargets parameterOutput fixed highs remaining table prepared.1) cacheF ∨
       ForsCover (truncateHash parameterOutput) (sampleData parameterOutput fixed highs remaining).root
         outcome reveals cacheF := by
-  obtain ⟨hgrow, hrun, hguess⟩ := lazy_support (sampleModel parameterOutput highs) table _
+  obtain ⟨hgrow, hrun, hguess⟩ := lazy_support_rich (sampleModel parameterOutput highs) table _ _ _ _
     (knownOf (truncateHash parameterOutput) fixed) prepared.2 cacheF _ entries hstop
-  obtain ⟨-, hcached⟩ := lazy_cached (sampleModel parameterOutput highs) table _
+  obtain ⟨-, hcached⟩ := lazy_cached_rich (sampleModel parameterOutput highs) table _ _ _ _
     (knownOf (truncateHash parameterOutput) fixed) prepared.2 cacheF _ entries hstop
   have hOnly : OnlyC (richProgram (Internalize.internalize adversary) q (truncateHash parameterOutput)
       (sampleData parameterOutput fixed highs remaining steps)) :=
@@ -511,6 +511,17 @@ noncomputable def richProgramH (adversary : Adversary) (q : Nat) (parameter : Pu
     (data : PublicData) : OracleComp CostSpecH (Option Outcome × List HiddenGraph.Coordinate) :=
   withReveals (cap (ForsPotential.costGameXH parameter data adversary) q)
 
+/-- The honest rich program's erased trace is `erun` of the honest-reading game. -/
+theorem erase_trace_richProgramH (adversary : Adversary) (q : Nat) (parameter : PublicParameter)
+    (data : PublicData) :
+    erase (trace (richProgramH adversary q parameter data)) =
+      erun (ForsPotential.costGameXH parameter data adversary) q := rfl
+
+/-- The rich program's erased trace is `erun` of the charged game. -/
+theorem erase_trace_richProgram (adversary : Adversary) (q : Nat) (parameter : PublicParameter)
+    (data : PublicData) :
+    erase (trace (richProgram adversary q parameter data)) = erun (costGameX parameter data adversary) q := rfl
+
 theorem cap_costGameH_eq (adversary : Adversary) (q : Nat) (parameter : PublicParameter) (data : PublicData) :
     cap (costGame parameter data adversary) q =
       (fun result => Option.map outcomeWins result.1) <$> richProgramH adversary q parameter data := by
@@ -538,12 +549,14 @@ theorem stopped_richH {A : Type} (model : HiddenRows.Model HashInput HashOutput 
     ∃ budget entries', seedMarks entries' ≤ q ∧ some (((some value, reveals), entries'), cacheF) ∈ support
       (HiddenOutside.stopped model table (erase (trace (richProgram adversary budget parameter data))) known cache) := by
   obtain ⟨budget, hbudget⟩ := exists_costAtMost (costGameX parameter data adversary)
+  rw [erase_trace_richProgramH] at hstop
   obtain ⟨⟨⟨o, rv⟩, entries'⟩, ⟨heq, hmarks⟩, hstop'⟩ :=
     ((corr_costGameX parameter data adversary).sim q budget hbudget).stopped model table known cache _ cacheF hstop
       (by simp [Finished])
   simp only [Prod.mk.injEq] at heq
   obtain ⟨rfl, rfl⟩ := heq
-  exact ⟨budget, entries', hmarks, hstop'⟩
+  refine ⟨budget, entries', hmarks, ?_⟩
+  rwa [erase_trace_richProgram]
 
 -- The linter puts each named binder's type in weak head normal form: here the stopped run of the rich program.
 set_option linter.constructorNameAsVariable false in

@@ -53,9 +53,9 @@ theorem win_implies_badAM (hb : 0 < keptHeight topLayer) (adversary : Adversary)
   have htable' : tableExtending (knownOf (truncateHash parameterOutput) fixed) table = table := by
     have hag := (ForsPotential.agrees_iff_extending known table).2 htable
     exact (ForsPotential.agrees_iff_extending _ table).1 fun c v hc => hag c v (hknownOf c v hc)
-  obtain ⟨hgrow, hrun, hguess⟩ := lazy_support (sampleModel parameterOutput highs) table _
+  obtain ⟨hgrow, hrun, hguess⟩ := lazy_support_rich (sampleModel parameterOutput highs) table _ _ _ _
     known prepared.2 cacheF _ entries hstop
-  obtain ⟨-, hcached⟩ := lazy_cached (sampleModel parameterOutput highs) table _
+  obtain ⟨-, hcached⟩ := lazy_cached_rich (sampleModel parameterOutput highs) table _ _ _ _
     known prepared.2 cacheF _ entries hstop
   have hOnly : OnlyC (richProgram (Internalize.internalize adversary) q (truncateHash parameterOutput)
       (sampleData parameterOutput fixed highs remaining steps)) :=
