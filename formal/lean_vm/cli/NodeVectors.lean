@@ -16,7 +16,8 @@ import LeanVMTests.Spec.NodeVectors
   instruction (it is evaluated as `guestArray`, the same program, `guestArray_eq`);
 * the DA root's membership challenge is the Rust's (`LeanVM.Da.membershipChallengeOf`).
 
-The other vectors are `#guard`s of `LeanVMTests.Spec.Node`. The exit code is `0` when every check
+The other vectors are `#guard`s of `LeanVMTests.Spec.Node`, a section of
+`LeanVMTests.Protocol.Typed`. The exit code is `0` when every check
 passes.
 -/
 

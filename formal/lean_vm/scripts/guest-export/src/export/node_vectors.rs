@@ -4,7 +4,7 @@
 //! bytecode (`aggregate_deferred_claims`, its sumcheck over all `bytecode_vars()` variables), as
 //! `tests/LeanVMTests/Spec/NodeVectors.lean`. The successor of the BLAKE2s-era
 //! `node_spec_vectors`; the Lean checks (`#guard`s against the Spec definitions, and the mutations)
-//! are hand-written in `tests/LeanVMTests/Spec/Node.lean`.
+//! are hand-written in `tests/LeanVMTests/Protocol/Typed.lean`'s `Spec/Node` section.
 
 use super::*;
 use lean_sphincs::LeanSphincsPublicKey;
