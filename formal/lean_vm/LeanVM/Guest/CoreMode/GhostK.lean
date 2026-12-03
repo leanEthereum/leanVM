@@ -221,6 +221,7 @@ noncomputable def jumpCallOkK (Cf : CFun) : OffsetInstruction → Bool
     | none => true
   | _ => true
 
+/-- The kernel's `jumpCallOkK` is `jumpCallOk`. -/
 theorem jumpCallOkK_eq (Cf : CFun) : jumpCallOkK Cf = jumpCallOk Cf := by
   funext ins
   cases ins <;> simp only [jumpCallOkK, jumpCallOk, callOkCK_eq]

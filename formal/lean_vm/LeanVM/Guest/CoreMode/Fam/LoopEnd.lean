@@ -88,6 +88,7 @@ def endOfFnK (fn : Fn) : Option (Option ℕ) :=
   bif loopTailE fn none then some none
   else ((List.range 256).find? fun e => loopTailE fn (some e)).map some
 
+/-- The kernel's `endOfFnK` is `endOfFn`. -/
 theorem endOfFnK_eq (fn : Fn) : endOfFnK fn = endOfFn fn := by
   unfold endOfFnK endOfFn
   simp only [loopTailE_eq, Bool.cond_eq_ite]

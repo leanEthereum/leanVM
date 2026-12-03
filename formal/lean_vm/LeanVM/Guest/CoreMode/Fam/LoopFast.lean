@@ -104,6 +104,7 @@ noncomputable def loopTailK (fn : Fn) (endc : Option ℕ) : Bool :=
           | _ => false)
   | _, _ => false
 
+/-- The kernel's `loopTailK` says whether `loopTail` finds the loop's tail. -/
 theorem loopTailK_eq (fn : Fn) (endc : Option ℕ) : loopTailK fn endc = (loopTail fn endc).isSome := by
   rw [← loopTailB_eq]
   unfold loopTailK loopTailB

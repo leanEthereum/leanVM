@@ -171,6 +171,7 @@ theorem keyMaxC_at (key : Option (List (List ℕ))) (op : Opcode) : (keyMaxC key
 def C6.forceK (c : C6) (k : C6 → C6) : C6 :=
   C6.casesOn (motive := fun _ ↦ C6) c fun c0 c1 c2 c3 c4 c5 ↦ k ⟨c0, c1, c2, c3, c4, c5⟩
 
+/-- `C6.forceK c k` is `k c`. -/
 theorem C6.forceK_eq (c : C6) (k : C6 → C6) : c.forceK k = k c := by cases c; rfl
 
 /-- `Nat.max`, by `Nat.ble`. -/
@@ -202,9 +203,11 @@ noncomputable def C6.addS (a b : C6) : C6 :=
     C6.casesOn (motive := fun _ ↦ C6) b fun b0 b1 b2 b3 b4 b5 ↦
       C6.mkS (Nat.add a0 b0) (Nat.add a1 b1) (Nat.add a2 b2) (Nat.add a3 b3) (Nat.add a4 b4) (Nat.add a5 b5)
 
+/-- `C6.maxS` is `C6.max`. -/
 theorem C6.maxS_eq (a b : C6) : a.maxS b = a.max b := by
   cases a; cases b; simp only [C6.maxS, C6.mkS_eq, kmax_eq]; rfl
 
+/-- `C6.addS` is `C6.add`. -/
 theorem C6.addS_eq (a b : C6) : a.addS b = a.add b := by
   cases a; cases b; simp only [C6.addS, C6.mkS_eq]; rfl
 

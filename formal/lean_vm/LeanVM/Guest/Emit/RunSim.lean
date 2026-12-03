@@ -387,6 +387,7 @@ theorem keeps_eff (i : EInstr) (st : Emit.St) : Keeps st (eff i st) := by
 
 theorem keeps_setAvail (c : ℕ) (i : EInstr) (st : Emit.St) : Keeps st (setAvail c i st) := ⟨rfl, rfl, rfl, rfl⟩
 
+/-- Filing an instruction, or not, keeps the output and the offset. -/
 theorem keeps_fileUnless (u : Bool) (c : ℕ) (i : EInstr) (st : Emit.St) : Keeps st (fileUnless u c i st) := by
   cases u <;> exact ⟨rfl, rfl, rfl, rfl⟩
 

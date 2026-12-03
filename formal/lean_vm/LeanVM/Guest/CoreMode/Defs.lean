@@ -43,6 +43,7 @@ def basesEqK : List (ℕ × ℕ) → List (ℕ × ℕ) → Bool :=
   List.rec (motive := fun _ ↦ List (ℕ × ℕ) → Bool) (fun l ↦ List.casesOn (motive := fun _ ↦ Bool) l true fun _ _ ↦ false)
     fun p _ ih l ↦ List.casesOn (motive := fun _ ↦ Bool) l false fun q l ↦ Nat.beq p.1 q.1 && (Nat.beq p.2 q.2 && ih l)
 
+/-- `basesEqK` decides equality of lists of bases. -/
 theorem basesEqK_iff : ∀ {a b : List (ℕ × ℕ)}, basesEqK a b = true ↔ a = b
   | [], [] => ⟨fun _ ↦ rfl, fun _ ↦ rfl⟩
   | [], _ :: _ => by simp [basesEqK]
@@ -54,6 +55,7 @@ theorem basesEqK_iff : ∀ {a b : List (ℕ × ℕ)}, basesEqK a b = true ↔ a 
 /-- Equality of cells, for the kernel (`basesEqK`). -/
 def CCell.eqK (a b : CCell) : Bool := Nat.beq a.off b.off && basesEqK a.bases b.bases
 
+/-- `CCell.eqK` decides equality of cells. -/
 theorem CCell.eqK_iff {a b : CCell} : a.eqK b = true ↔ a = b := by
   cases a; cases b
   simp [CCell.eqK, basesEqK_iff, and_comm]
@@ -91,6 +93,7 @@ def CIdx.eqK (a b : CIdx) : Bool :=
     (fun n ↦ CIdx.casesOn (motive := fun _ ↦ Bool) b (fun _ ↦ false) (Nat.beq n) fun _ ↦ false)
     fun c ↦ CIdx.casesOn (motive := fun _ ↦ Bool) b (fun _ ↦ false) (fun _ ↦ false) c.eqK
 
+/-- `CIdx.eqK` decides equality of indices. -/
 theorem CIdx.eqK_iff {a b : CIdx} : a.eqK b = true ↔ a = b := by
   cases a <;> cases b <;> simp [CIdx.eqK, CCell.eqK_iff]
 
@@ -107,6 +110,7 @@ structure CRun where
 /-- Equality of runs, for the kernel. -/
 def CRun.eqK (a b : CRun) : Bool := a.base.eqK b.base && Nat.beq a.stride b.stride && a.lo.eqK b.lo && a.hi.eqK b.hi
 
+/-- `CRun.eqK` decides equality of runs. -/
 theorem CRun.eqK_iff {a b : CRun} : a.eqK b = true ↔ a = b := by
   cases a; cases b
   simp [CRun.eqK, CCell.eqK_iff, CIdx.eqK_iff, and_assoc]

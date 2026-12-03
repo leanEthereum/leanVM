@@ -55,12 +55,14 @@ theorem requirementsChannelsLawful_append {ops₁ ops₂ : Operations K}
     rw [InChannelsOrRequirements, forAllNoOffset_append]
     exact ⟨c₁ env h.1, c₂ env h.2⟩
 
+/-- A circuit whose parts satisfy `ReqLawful` satisfies it. -/
 theorem ReqLawful.bind {α β : Type} {f : Circuit K α} {g : α → Circuit K β}
     (hf : ReqLawful gs rs f) (hg : ∀ a, ReqLawful gs rs (g a)) : ReqLawful gs rs (f >>= g) :=
   fun n ↦ by
     rw [Circuit.bind_operations_eq]
     exact requirementsChannelsLawful_append (hf n) (hg _ _)
 
+/-- A circuit with no operations satisfies `ReqLawful`. -/
 theorem ReqLawful.pure {α : Type} (a : α) : ReqLawful gs rs (pure a : Circuit K α) := fun _ ↦ by
   simp [circuit_norm]
 

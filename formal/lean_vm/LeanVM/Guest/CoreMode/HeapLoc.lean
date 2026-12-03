@@ -1629,6 +1629,7 @@ def sigCellK (sl : ℕ → Option (ℕ × ℕ)) (cc : CCell) (lv v off : ℕ) : 
             (sl b)) false) false) be)
         (fun _ _ _ => false) t) bs) cc
 
+/-- The kernel's `sigCellK` is `sigCell`. -/
 theorem sigCellK_eq : sigCellK = sigCell := by
   funext sl cc lv v off
   obtain ⟨bs, o⟩ := cc
@@ -1682,6 +1683,7 @@ def sigIdxK (sl : ℕ → Option (ℕ × ℕ)) (i : CIdx) (r v o : ℕ) : Bool :
       (fun wo => Prod.rec (motive := fun _ => Bool) (fun w so => Nat.beq v w && Nat.beq o so) wo) (sl b)))
     (fun cc => kif (Nat.beq r 1048575) false (sigCellK sl cc 0 v o)) i
 
+/-- The kernel's `sigIdxK` is `sigIdx`. -/
 theorem sigIdxK_eq : sigIdxK = sigIdx := by
   funext sl i r v o
   cases i with

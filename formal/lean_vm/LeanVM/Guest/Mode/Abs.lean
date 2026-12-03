@@ -47,6 +47,7 @@ def Base.eqK (a b : Base) : Bool :=
     (fun o ↦ Base.casesOn (motive := fun _ ↦ Bool) b (Nat.beq o) fun _ _ ↦ false)
     fun q d ↦ Base.casesOn (motive := fun _ ↦ Bool) b (fun _ ↦ false) fun q' d' ↦ Nat.beq q q' && Nat.beq d d'
 
+/-- `Base.eqK` decides equality of bases. -/
 theorem Base.eqK_iff {a b : Base} : a.eqK b = true ↔ a = b := by
   cases a <;> cases b <;> simp [Base.eqK]
 
@@ -77,6 +78,7 @@ def bsEqK : List (Base × ℕ) → List (Base × ℕ) → Bool :=
   List.rec (motive := fun _ ↦ List (Base × ℕ) → Bool) (fun l ↦ List.casesOn (motive := fun _ ↦ Bool) l true fun _ _ ↦ false)
     fun p _ ih l ↦ List.casesOn (motive := fun _ ↦ Bool) l false fun q l ↦ p.1.eqK q.1 && (Nat.beq p.2 q.2 && ih l)
 
+/-- `bsEqK` decides equality of lists of powers of bases. -/
 theorem bsEqK_iff : ∀ {a b : List (Base × ℕ)}, bsEqK a b = true ↔ a = b
   | [], [] => ⟨fun _ ↦ rfl, fun _ ↦ rfl⟩
   | [], _ :: _ => by simp [bsEqK]
@@ -88,6 +90,7 @@ theorem bsEqK_iff : ∀ {a b : List (Base × ℕ)}, bsEqK a b = true ↔ a = b
 /-- Equality of products, for the kernel. -/
 def Mono.eqK (a b : Mono) : Bool := Nat.beq a.fp b.fp && Nat.beq a.k b.k && bsEqK a.bs b.bs
 
+/-- `Mono.eqK` decides equality of products. -/
 theorem Mono.eqK_iff {a b : Mono} : a.eqK b = true ↔ a = b := by
   cases a; cases b
   simp [Mono.eqK, bsEqK_iff, and_assoc]
@@ -163,6 +166,7 @@ def Idx.eqK (a b : Idx) : Bool :=
     (fun n ↦ Idx.casesOn (motive := fun _ ↦ Bool) b (Nat.beq n) fun _ _ ↦ false)
     fun x c ↦ Idx.casesOn (motive := fun _ ↦ Bool) b (fun _ ↦ false) fun y d ↦ x.eqK y && Nat.beq c d
 
+/-- `Idx.eqK` decides equality of exponents. -/
 theorem Idx.eqK_iff {a b : Idx} : a.eqK b = true ↔ a = b := by
   cases a <;> cases b <;> simp [Idx.eqK, Base.eqK_iff]
 
@@ -212,6 +216,7 @@ structure Rng where
 def Rng.eqK (a b : Rng) : Bool :=
   a.q.eqK b.q && a.lo.eqK b.lo && a.hi.eqK b.hi && Nat.beq a.S b.S && Nat.beq a.d b.d
 
+/-- `Rng.eqK` decides equality of runs. -/
 theorem Rng.eqK_iff {a b : Rng} : a.eqK b = true ↔ a = b := by
   cases a; cases b
   simp [Rng.eqK, Mono.eqK_iff, Idx.eqK_iff, and_assoc]

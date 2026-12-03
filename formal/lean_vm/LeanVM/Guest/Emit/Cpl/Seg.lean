@@ -458,6 +458,8 @@ theorem seg_setAvail {a b : St} {k : Opcode → ℕ} {c : ℕ} {i : EInstr} (h :
   obtain ⟨r, s⟩ := h hs
   exact ⟨r, s.setAvail (hi s)⟩
 
+/-- A segment stays one when its last state files an instruction (a `SET` only if its cell holds the
+value it sets), or files nothing. -/
 theorem seg_fileUnless {a b : St} {k : Opcode → ℕ} (u : Bool) {c : ℕ} {i : EInstr} (h : Seg X L fp a b k)
     (hi : ScOk X L fp b.sc → ∀ o k, i = .set o k → L.read (addressOfIndex (fp + o)) = some (immVal X k)) :
     Seg X L fp a (Emit.fileUnless u c i b) k := by

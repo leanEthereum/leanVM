@@ -223,6 +223,7 @@ theorem grows_put (i : EInstr) (st : St) : Grows st (put i st) := (adv_put i st)
 theorem grows_push (i : EInstr) (st : St) : Grows st (push i st) := (adv_push i st).gr
 theorem grows_need (b : Bool) (why : ℕ) (st : St) : Grows st (need b why st) := (adv_need b why st).gr
 theorem keeps_setAvail (c : ℕ) (i : EInstr) (st : St) : Keeps st (setAvail c i st) := ⟨rfl, rfl⟩
+/-- Filing an instruction, or not, keeps the output and the offset. -/
 theorem keeps_fileUnless (u : Bool) (c : ℕ) (i : EInstr) (st : St) : Keeps st (fileUnless u c i st) := by
   cases u <;> exact ⟨rfl, rfl⟩
 theorem keeps_fileRange (X : Ctx) (x k : ℕ) (st : St) : Keeps st (fileRange X x k st) := by
