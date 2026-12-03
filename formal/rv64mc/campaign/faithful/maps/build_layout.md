@@ -87,6 +87,10 @@ The parts are wave L3's; this fixes what the two `Err`-exit cuts past the guards
 
 Dead on purpose: `s7`'s value only (the store lands in `Out`, whose post pins word 0). No other live register or slot may be left out; `sp` is `Base`'s.
 
+Rerun with the consolidated tool (`liveness.py` after K's `--cuts` mode was merged in): `build_layout_live.txt` and `build_layout_errcuts.txt` are unchanged. `build_layout` has an early-return epilogue (`sp += 0x240` and the return at listing lines 576 to 578, before most of the function: the success path's return), which in the tool's straight-line default mode would have put every slot after it `0x240` off; `--frame` already took `sp` per path, and the consolidated tool takes it along control flow in every mode, so the offsets above stand. The calls with no successor (panics) change no live set at 1214 or 1387.
+
+Limits of the tool. A cut states a slot only through its content (`getMem` of it or a structural predicate over it); an address equation (`r .xN = sp + c`) does not state the slot's content, and the tool does not check the cut's text, so when `EC0` and `EC1` are written each row above must be stated by content. Slots a callee reads through a pointer it is given are invisible to the pass except where `--arg` or `--obj` declare the bytes read (else the `ESC` window after a frame-pointer argument); here only `deallocate` and the two drop glues follow the cuts, with `--arity` and `--arg` as in `build_layout.args`.
+
 ## Fuzz
 
 `campaign/faithful/contract-fuzz/fuzz_build_layout.py` with `contracts/build_layout.py`, logs `run_build_layout_*.log` beside it, driven by `run_build_layout.sh`. Mode `errpast` clears an offset's tag at `0x800267b0` (or `offsets[4]` at the first visit of `0x80026a38`) and visits the three reachable exits above; it checks the tag, word 1 `= 0x1c`, the shadow heap, the frame, the saves and the stop, and skips the Model route (the state is off the Model).
