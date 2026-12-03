@@ -20,7 +20,7 @@ namespace FORS.Security.GraphView
 variable [Params]
 
 open FORS.Base
-open Concrete Completeness Prefix HiddenGraph HiddenCost HiddenDebt ForsSigner FORS.LoopWalk
+open Concrete Completeness Prefix HiddenGraph HiddenCost HiddenDebt ForsSigner Common.LoopWalk FORS.LoopWalk
 
 attribute [local instance] Classical.propDecidable
 
@@ -323,7 +323,7 @@ namespace FORS.Security.GraphView
 variable [Params]
 
 open FORS.Base
-open Concrete Completeness Prefix HiddenGraph HiddenCost HiddenDebt ForsSigner FORS.LoopWalk
+open Concrete Completeness Prefix HiddenGraph HiddenCost HiddenDebt ForsSigner Common.LoopWalk FORS.LoopWalk
 
 attribute [local instance] Classical.propDecidable
 

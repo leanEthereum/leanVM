@@ -4319,7 +4319,7 @@ namespace FORS.Security.GraphView
 variable [Params]
 
 open FORS.Base
-open Concrete HiddenCost HiddenDebt HiddenGraph ForsSigner FORS.LoopWalk
+open Concrete HiddenCost HiddenDebt HiddenGraph ForsSigner Common.LoopWalk FORS.LoopWalk
 
 attribute [local instance] Classical.propDecidable
 

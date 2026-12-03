@@ -2428,7 +2428,7 @@ variable [Params]
 open FORS.Base
 open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice ForsSigner HiddenBridge
 open PotentialA
-open FORS.LoopWalk
+open Common.LoopWalk FORS.LoopWalk
 
 attribute [local instance] Classical.propDecidable
 
@@ -2829,7 +2829,7 @@ variable [Params]
 open FORS.Base
 open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice ForsSigner HiddenBridge
 open HiddenReveal PotentialA
-open FORS.LoopWalk
+open Common.LoopWalk FORS.LoopWalk
 
 attribute [local instance] Classical.propDecidable
 

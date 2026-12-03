@@ -2346,7 +2346,7 @@ variable [Params]
 
 open FORS.Base
 open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice ForsSigner
-  FORS.Base.Domination FORS.LoopWalk
+  FORS.Base.Domination Common.LoopWalk FORS.LoopWalk
 
 attribute [local instance] Classical.propDecidable
 
@@ -2950,7 +2950,7 @@ variable [Params]
 
 open FORS.Base
 open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice ForsSigner
-  FORS.Base.Domination FORS.LoopWalk
+  FORS.Base.Domination Common.LoopWalk FORS.LoopWalk
 
 attribute [local instance] Classical.propDecidable
 
