@@ -30,8 +30,69 @@ noncomputable def slotOk (i : ℕ) : OffsetInstruction → Bool
       | none => false
   | _ => false
 
-/-- **`__jump_tables` writes the jump table, slot by slot.** -/
-theorem jtSlots : walkOk slotOk 0 Data.f0.code = true := by decide +kernel
+private theorem nat_beq (a b : ℕ) : Nat.beq a b = (a == b) :=
+  Bool.eq_iff_iff.mpr (by simp)
+
+/-- `PowTree.find` on the kernel's own tests, branching by `Bool.rec`. -/
+private noncomputable def findR (t : Exec.PowTree) (k : ℕ) : Option ℕ :=
+  Exec.PowTree.rec (motive := fun _ ↦ Option ℕ) none
+    (fun k' e _ _ fl fr ↦ Bool.rec (Bool.rec fr fl (Nat.blt k k')) (some e) (Nat.beq k k')) t
+
+private theorem findR_eq (t : Exec.PowTree) (k : ℕ) : findR t k = t.find k := by
+  induction t with
+  | leaf => rfl
+  | node k' e l r ihl ihr =>
+    show Bool.rec (Bool.rec (findR r k) (findR l k) (Nat.blt k k')) (some e) (Nat.beq k k') =
+      bif k == k' then some e else bif Nat.blt k k' then l.find k else r.find k
+    rw [ihl, ihr, nat_beq]
+    cases k == k' <;> cases Nat.blt k k' <;> rfl
+
+/-- `slotOk` on the kernel's own operations, `PowTree.find` by `findR`. -/
+private noncomputable def slotOkR (i : ℕ) : OffsetInstruction → Bool
+  | .set o k0 k1 => Nat.beq o (Nat.add Data.mainCells i) && Nat.beq k1 0 &&
+      Option.rec false (fun t ↦ Option.rec false (Nat.beq · t) (findR Data.powTree k0))
+        (Data.jtTrie.get (Nat.add Data.mainCells i))
+  | _ => false
+
+private theorem slotOkR_eq : slotOkR = slotOk := by
+  funext i ins
+  cases ins with
+  | set o k0 k1 =>
+    simp only [slotOkR, slotOk, findR_eq, nat_beq, Nat.add_eq]
+    cases Data.jtTrie.get (Data.mainCells + i) <;> cases Data.powTree.find k0 <;> simp
+  | _ => rfl
+
+/-- `walkOk chk j l && k (j + l.length)`, by the recursor: the walk of one chunk, `k` the walk of
+the chunks after it. -/
+private noncomputable def walkR (chk : ℕ → OffsetInstruction → Bool) (l : List OffsetInstruction)
+    (k : ℕ → Bool) (j : ℕ) : Bool :=
+  List.rec (motive := fun _ ↦ ℕ → Bool) k (fun x _ r j ↦ chk j x && r (Nat.succ j)) l j
+
+/-- `walkOk chk j cs.flatten`, chunk by chunk. -/
+private noncomputable def walkChunksR (chk : ℕ → OffsetInstruction → Bool) (cs : List (List OffsetInstruction))
+    (j : ℕ) : Bool :=
+  List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true) (fun c _ r j ↦ walkR chk c r j) cs j
+
+private theorem walkR_eq (chk : ℕ → OffsetInstruction → Bool) (k : ℕ → Bool) :
+    ∀ (l : List OffsetInstruction) (j : ℕ), walkR chk l k j = (walkOk chk j l && k (j + l.length))
+  | [], j => by simp [walkR, walkOk]
+  | x :: l, j => by
+    show (chk j x && walkR chk l k (j + 1)) = _
+    rw [walkR_eq chk k l (j + 1), walkOk, Bool.and_assoc, List.length_cons, Nat.add_assoc,
+      Nat.add_comm 1]
+
+private theorem walkChunksR_eq (chk : ℕ → OffsetInstruction → Bool) :
+    ∀ (cs : List (List OffsetInstruction)) (j : ℕ), walkChunksR chk cs j = walkOk chk j cs.flatten
+  | [], _ => rfl
+  | c :: cs, j => by
+    show walkR chk c (walkChunksR chk cs) j = _
+    rw [walkR_eq, walkChunksR_eq chk cs, List.flatten_cons, walkOk_append]
+
+/-- **`__jump_tables` writes the jump table, slot by slot**, by one kernel walk of its chunks
+(`slotOkR`). -/
+theorem jtSlots : walkOk slotOk 0 Data.f0.code = true := by
+  have h : walkChunksR slotOkR Data.f0.chunks 0 = true := by decide +kernel
+  rwa [walkChunksR_eq, slotOkR_eq] at h
 
 /-- Its cells are the walk's jump table run's: one per slot. -/
 theorem jt_span : Data.f0.instructionCount = Data.jtSlots := by
