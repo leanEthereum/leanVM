@@ -1,6 +1,6 @@
 # Map of `Transcript::merkle` (`Rv64mc.GenF.Verifier.Transcript.Transcript.Merkle`, 376 instructions)
 
-Contract `MerkleC` (`ProofF/Shared/Contracts/Merkle.lean`, `ContractXTH`, frozen and fuzzed in T2): `sret` in `a0` (24 bytes, `ResultVecE`), the transcript in `a1`, `&root` in `a2`, `block_length` in `a3`, the queries' pointer and length in `a4`, `a5`, `leaf_words` in `a6`; `Ok` a new `Vec<&[K]>` of the phase's leaves (each slice the leaf `Vec`'s pointer and length, borrowed from a proof block), or `Err`; peak `merkleP`, drift `merkleD`, `Fail = False`. Model: `Model.TM.merkle`, `MerklePathRust.ofOpening`, `.root`, `rootStep`, `hashLeafRust`, `hashPairRust`. The template's entry is `0x80010aa4` in `out/genF.elf`; label `N` is the instruction at `0x80010aa4 + 4 N` (the executor's state at program counter `2 N`). Read off `llvm-objdump` of `out/genF.elf` and `crates/verifier/src/transcript.rs:184-213`; nothing below was run. Frame `0x180` bytes: twelve saves (`ra`, `s0` to `s11`) at `sp + 0x118 .. 0x178`.
+Contract `MerkleC` (`ProofF/Shared/Contracts/Merkle.lean`, `ContractXTH`, frozen and fuzzed in T2): `sret` in `a0` (24 bytes, `ResultVecE`), the transcript in `a1`, `&root` in `a2`, `block_length` in `a3`, the queries' pointer and length in `a4`, `a5`, `leaf_words` in `a6`; `Ok` a new `Vec<&[K]>` of the phase's leaves (each slice the leaf `Vec`'s pointer and length, borrowed from a proof block), or `Err`; peak `merkleP`, drift `merkleD`, `Fail = False`. Model: `Model.TM.merkle`, `MerklePathRust.ofOpening`, `.root`, `rootStep`, `hashLeafRust`, `hashPairRust`. The template's entry is `0x80010aa4` in `out/genF.elf`; label `N` is the instruction at `0x80010aa4 + 4 N` (the executor's state at program counter `2 N`). Read off `llvm-objdump` of `out/genF.elf` and `crates/verifier/src/transcript.rs:184-213`; checked against the template and the image, and run, by the cut predicates' fuzz (section "Corrections after the cuts' freeze"). Frame `0x180` bytes: twelve saves (`ra`, `s0` to `s11`) at `sp + 0x118 .. 0x178`.
 
 `MerklePath` is 56 bytes (`0x38`): the leaf's `Vec<K>` at `0` (`ptr` at `0x8`, `len` at `0x10`), the siblings' `Vec<Digest>` at `0x18` (`ptr` at `0x20`, `len` at `0x28`), `leaf_index` at `0x30`. A phase is a `Vec<MerklePath>` (24 bytes) in `proof.merkle_openings` (`proof + 0x20` the pointer, `+ 0x28` the length; the proof pointer at `transcript + 0x148`, the opening offset at `transcript + 0x158`, `checked` the byte at `transcript + 0x160`).
 
@@ -43,24 +43,26 @@ Contract `MerkleC` (`ProofF/Shared/Contracts/Merkle.lean`, `ContractXTH`, frozen
 | 367 to 373 | the header `(s1, a1, s1)` at `sret`: `(len, buf, len)` or `(0, 8, 0)`; to the epilogue | none | |
 | 374 to 375 | `halt` (leaf buffer allocation failed) | 1 `halt` | the stop without `Room` for `merkleP`'s first term |
 
-Calls, in template order: `memcmp` (90), `allocate_first_fit` (109), `memcpy` (121), `keccak_hash` (126), `deallocate` (132), `memset` (150), `keccak_f` (165), `memset` (268), `memset` (282), `memset` (289), `keccak_f` (294), `memcmp` (309), `___rust_alloc` (353), `halt` (374).
+Calls (each call's label; the label before it sets `ra`), in template order: `memcmp` (91), `allocate_first_fit` (110), `memcpy` (122), `keccak_hash` (127), `deallocate` (133), `memset` (151), `keccak_f` (166), `memset` (269), `memset` (283), `memset` (290), `keccak_f` (295), `memcmp` (310), `___rust_alloc` (354), `halt` (375).
 
-## Cut plan (five parts)
+## Cut plan (six parts; frozen in `Rv64mcFaithful/ProofF/Transcript/Merkle/Defs.lean`)
 
-1. `entry` (0 to 82, 313 to 344, 367 to 373): `log2_strict`, the phase, the offset store, both validation loops (two loop invariants inside the part: a prefix of the paths with the right shape, a prefix whose positions are `qs`'s), the `Err` codes `1`, `4`, `5`, `6` and the epilogue, the unchecked branch to `Coll`, the checked empty phase's header. Exits: `PathAt 0`, `Coll`, a return. About 110 instructions, no call.
-2. `leaf` (`PathAt k` at 98 to `SibAt k 0` at 174, or `Chk k` at 306): `hash_leaf`, both forms (98 to 136 with four calls, 279 to 303 with three), the `halt` stop. About 75 instructions, at most four calls.
-3. `sib` (`SibAt k j` at 174 to `SibAt k (j + 1)` at 174, or `Chk' k` at 83): one level. About 130 instructions, two calls.
-4. `check` (`Chk' k` at 83 or `Chk k` at 306 to `PathAt (k + 1)` at 98, `Coll` at 345, or the `Err` `7` return): `memcmp`, the path loop's head 95 to 97. About 30 instructions, one call.
-5. `collect` (`Coll` at 345 or 348 to the return): `__rust_alloc`, the copy loop (an invariant inside the part), the header, the epilogue. About 35 instructions, one call.
+1. `entry` (0 to 82, 319 to 324, 340 to 344, 370 to 373): `log2_strict`, the phase, the offset store, both validation loops (two loop invariants inside the part), the `Err` codes `1`, `4`, `5`, `6`, the unchecked branch to `Coll`, the checked empty phase's header. Exits: `PathAt 0`, `Coll`, `Ret`. No call.
+2. `leaf` (`PathAt k` at 98 to `SibAt k 0` at 174, or `Chk k` at 306; 98 to 149, 279 to 305, 374, 375): `hash_leaf`, both forms, the `halt` stop.
+3. `sib` (`SibAt k j` at 174 to `SibAt k (j + 1)` at 174, or `Chk' k` at 83; 150 to 278): one level.
+4. `check` (`Chk' k` at 83 or `Chk k` at 306 to `PathAt (k + 1)` at 98, `Coll` at 348 or `Ret` at 325 with code `7`; 83 to 97, 306 to 318, 345 to 347): `memcmp`, the path loop's head, the phase's header reloaded for the collect.
+5. `collect` (`Coll` at 348 to `Ret` at 325; 348 to 373): `__rust_alloc`, the copy loop, the header.
+6. `exit` (`Ret` at 325 to the return; 325 to 339): the epilogue, once for every exit.
 
-## Cut predicates (to freeze and fuzz with `capture.py --cut` before the parts)
+## Cut predicates (frozen, fuzzed with `capture.py --cut mk-*` and `wt3_merkle.py`)
 
-Shared by every cut (`Fr`): `sp`, the twelve saves at `sp + 0x118 .. 0x178` and the return address; the entry `Pre`; `TranscriptAtH env M a t' bs` with `t'` the entry state with `openingOffset + 1`; `phase = t.proof.openings[t.openingOffset]`, `paths = phase.map ofOpening`, all of them of the right shape and with `paths.map leafIndex = qs`, `t'.checked`; the frame slots `0x0 .. 0x28`; the live set `live` (the leaf buffer freed before each cut). For the image theorem: the de Bruijn word and table in `env.data`, `KeccakFData env`.
+`Defs.lean`'s module docstring has them and the dead-on-purpose list; in short: `Fr` (the entry's `Pre`, `sp`, the twelve saves and `ra`, `FrameW` of the contract's `HeapW`, `Static`, the code), `Hp` (the entry's blocks in use, the top at most `τ`), `Tr` (the transcript at `t1`, the opening offset advanced, its proof where it was), `Ph` (the Model's first four tests), `Fx` (`0x0`, `0x8`, `0x10`, `0x18`, `0x28`), `Ck k` (checked, `k < n`, the first `k` roots matched).
 
-- `PathAt k` (label 98, `k < |paths|`): `s2 = paths.ptr + 56 k`, and `(paths.take k).all (·.root == root)`.
-- `SibAt k j` (label 174, `j < height`): `PathAt k`'s facts; `0x20 = paths.ptr + 56 k`; `s5 = j`, `s6 = sibs.ptr + 32 j`, `s8 = sibs.ptr + 32 height`, `s7 = leaf_index`; the node in `s10, s11, s0, s2` as `climbTo P j` (legacy `Proof/Merkle/RootP.lean`'s `climbTo`, `climbTo_zero`, `climbTo_succ`, `climbTo_length`: import them).
-- `Chk' k` (label 83) and `Chk k` (label 306): the node `P.root` in `s10, s11, s0, s2` (83, and `0x20` the path) or at `0x30 .. 0x48` (306, `s2` the path).
-- `Coll` (label 345 with `0x0 = t4`, or 348 with `s2 = paths.ptr`, `a5 = |paths|`): `0x8 = sret`; checked: every path's root is `root`.
+- `PathAt k` (98): `Fr`, `Hp`, `Tr`, `Ph`, `Fx`, `Ck k`; `s2` path `k`.
+- `SibAt k j` (174): as `PathAt` but `0x20` path `k` for `s2`; `s5 = j < height`, `s6`, `s8` the sibling and the siblings' end, `s7` the position; the node `climbTo (P k) j` in `s10, s11, s0, s2` (`Digest::words`).
+- `Chk' k` (83): `0x20` path `k`, the node `(P k).root` in registers. `Chk k` (306): `s2` path `k`, `(P k).root` at `0x30`.
+- `Coll` (348 only): `Fr`, `Hp`, `Tr`, `0x8` the slot, `s2` the paths, `a5` their number, the Model's `Ok` with the leaves and `t1`.
+- `Ret` (325): `Fr`, `MerkleC`'s heap post, and where the Model fails the niche at `sret` and the exact code at `sret + 8` (`errCode`).
 
 ## Lemmas the parts need (search before writing)
 
@@ -68,9 +70,19 @@ Shared by every cut (`Fr`): `sp`, the twelve saves at `sp + 0x118 .. 0x178` and 
 - The empty leaf: `hashLeafRust [] = keccakHashRust []`, one permutation of `(1, 0, ..., 1 << 63 in word 16, ...)`.
 - A nonempty leaf: the bytes of the copied words (`HashLeafP.bytes_of_words`); `KeccakH`'s `out` is `sp + 0x30`, on the stack, and its input the leaf buffer, a fresh heap block.
 - The bit test: `rootStep`'s `(leafIndex >>> (j % 64)) &&& 1` against `srl` (which masks by `63`): `RootP.shamt`.
-- Allocation sites: A0's `AffSpecT.site` at 109 (align `1`: `alignSize` of `8 len`), `DeallocSpecTC.site` at 132, `RustAllocSpecT.site` at 353.
+- Allocation sites: A0's `AffSpecT.site` at 110 (align `1`: `alignSize` of `8 len`), `DeallocSpecTC.site` at 133, `RustAllocSpecT.site` at 354.
 
 ## Risks
 
-- `KeccakFC`'s call at 165 and 294 on a state in the frame: its `Pre` wants the 200 bytes `DstOk`; the frame is `need`'s.
+- `KeccakFC`'s call at 166 and 295 on a state in the frame: its `Pre` wants the 200 bytes `DstOk`; the frame is `need`'s.
 - Part 3's byte loads (82 `lbu`) of a sibling in a proof block: a window fact per byte (the proof's blocks `InHeapB`, `ReadOk` from `TranscriptAtH`).
+
+## Corrections after the cuts' freeze
+
+- The call labels above were the labels of the `set ra` before each call; corrected to the calls' own labels.
+- `Coll` is one label, 348: the checked path's three instructions 345 to 347 (the phase's header reloaded from `0x0`) belong to part 4, so `0x0` is live until then and `Coll` names only `0x8`, `s2`, `a5`.
+- The `Err` code `7` (313 to 318) is part 4's, not part 1's; every exit, `Ok` or `Err`, meets at 325, so a sixth part (`exit`, the epilogue) and an exit cut `Ret` replace three copies of the epilogue. `Ret` pins the exact code (`1`, `4`, `5`, `6`, `7`) besides the niche; `MerkleC`'s own `Err` post pins only the niche.
+- The draft's `Coll` "checked: every path's root" is the Model's `Ok` with the leaves (`Model.TM.merkle ... = some (leaves, t1)`), for both modes.
+- The heap at the loop's cuts is `hi ≤ τ`, not `τ` plus the leaf's charge: with the looser top, the result's buffer could end above `τ + merkleD`, past the contract's drift (the leaf's free restores the hole list).
+- The position loop's test at 60 (`a3 = 0`, the queries exhausted, to code `6`) never fires: 55 has made the counts equal.
+- Height is computed (36 to 45) only for a nonempty phase; for no path `a3` keeps `block_length`, unread.

@@ -203,14 +203,14 @@ def analyse(ins, lab):
     return live, delta, esc
 
 
-SPAN = {'EVecAtH': 3, 'EAtH': 2, 'KeccakClaimAtH': 11, 'OptVecAt': 3, 'VecAt': 3}  # words at `X.at_ off`
+SPAN = {'DigestAtH': 4, 'EVecAtH': 3, 'EAtH': 2, 'KeccakClaimAtH': 11, 'OptVecAt': 3, 'VecAt': 3}  # words at `X.at_ off`
 SAVED = set()  # `--saved LO:HI`: the callee-saved spill slots, which the cut's frame predicate (`Fr`) states
 
 
 def lean_defs(path):
     out, cur = {}, None
     for line in open(path):
-        m = re.match(r'(?:def|abbrev) (\w+)', line)
+        m = re.match(r"(?:def|abbrev) ([\w']+)", line)
         if m or re.match(r'(?:theorem|lemma|structure|namespace|end |/-)', line):
             cur = m.group(1) if m else None
             if cur:
@@ -229,7 +229,7 @@ def mentions(name, ds, seen):
     ss = {int(x, 16) for x in re.findall(r'getMem \(X\.at_ (0x[0-9a-f]+)\)', body)}
     for pred, a in re.findall(r'\b(\w+) M \(X\.at_ (0x[0-9a-f]+)\)', body):
         ss |= {int(a, 16) + 8 * k for k in range(SPAN.get(pred, 1))}
-    for ident in set(re.findall(r'\b([A-Z]\w*)\b', body)) - {name}:
+    for ident in set(re.findall(r"\b([A-Z][\w']*)", body)) - {name}:
         a, b = mentions(ident, ds, seen)
         rs |= a
         ss |= b
