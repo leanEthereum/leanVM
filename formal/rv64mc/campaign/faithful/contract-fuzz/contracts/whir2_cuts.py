@@ -16,7 +16,7 @@
 from contracts.common import MUT
 from contracts.t2 import read_transcript, sponge_eq, collect_p, M64
 from contracts.t2b import alloc_p, sumcheck_p
-from contracts.whir import eadd, emul, fold_row_rust, lanes_of_rust, subspace_at
+from contracts.whir import eadd, emul, fold_row_rust, lanes_of_rust, subspace_at, derive_config_rust
 from contracts.field import clmul
 from llff import align_size
 
@@ -836,7 +836,6 @@ def dr(cap, f, d, rem, w, x9=None, x22=None):
     left = set(cap.live) - set(b for b, _ in rem)
     need(left == set(d['live0']), 'Dr: the blocks in use less rem are not the entry\'s')
     res(cap, f, d, w)
-    need(cap.hi <= d['tau'] + W().vso_p(d['log_n'], d['rate'], d['cs']), 'Dr: top above tau + vsoP')
 
 
 def gl_ok(cap):
@@ -881,19 +880,30 @@ def cut_d2(cap, f, d):
 
 
 def cut_xc(cap, f, d):
+    # Label 1427 is also on the `M` path (1426 falls through to it), a run through A22 that `XCAt` does not claim:
+    # `XCAt` is A22's entry from A1's jump on `derive_config`'s `Err`, taken exactly when the Model's config is `none`.
+    cfg = derive_config_rust(f.regs[12], f.regs[13])
+    if cfg is not None:
+        return
     dr(cap, f, d, blk_s(cap, 0x1f0, 0x1f8, 4) + blk_g(cap), cap.x[9], x9=cap.x[9])
+    need(cfg is None, 'XCAt: deriveConfigRust none')
 
 
 def cut_xs(cap, f, d):
+    # Label 1446 is also where the call at 1445 returns on every other exit path, a run through A22 that `XSAt` does
+    # not claim: `XSAt` is A22's entry from A1's jump at labels 53 to 61, taken exactly when `512 < n`.
+    n = f.regs[15]
+    if n <= 512:
+        return
     fr(cap, f, d)
     args_e(cap, f, d)
-    n = f.regs[15]
-    if n > 512:
-        need(cap.x[9] == (28 if 'w2-xs-tag' in MUT else 29), 'XSAt: x9 = 29 (more than 512 claims)')
+    need(cap.x[9] == (28 if 'w2-xs-tag' in MUT else 29), 'XSAt: x9 = 29')
     res(cap, f, d, cap.x[9])
+    need(n > 512, 'XSAt: 512 < n')
     need(cap.x[11] == 16 * n and cap.x[23] == ALLOC, 'XSAt: x11 = 16 n, x23')
     need(set(cap.live) == set(d['live0']), 'XSAt: AllocPend: the entry blocks in use')
-    need(cap.hi <= d['tau'] + W().vso_p(d['log_n'], d['rate'], d['cs']), 'XSAt: top above tau + vsoP')
+    need(cap.mem_holes() == cap.holes and cap.peek(cap.alloc) == cap.used + 16 * n,
+         'XSAt: AllocPend: the free list, used above the shadow by 16 n')
 
 
 def cut_x(cap, f, d):

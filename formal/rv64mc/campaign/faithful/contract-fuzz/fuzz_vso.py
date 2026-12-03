@@ -11,7 +11,11 @@
 # 512 claims, copies of the fixture's), `xc` (`derive_config`'s `Err`: another rate or `stack_log`), `root` (the
 # caller's 32-byte root placed adversarially: touching the transcript, the stream or the claims on either side, in a
 # fresh heap block, or over the transcript, which `VsoPre` must refuse), `frag` (the free heap fragmented into small
-# holes, so growing vectors move), `ground` (the sponge's cached squeeze set).
+# holes, so growing vectors move), `ground` (the sponge's cached squeeze set), `badrow` (a final-level row that passes
+# the Merkle check but fails its fold check, as a cheating prover's tree over a wrong row would: the Model's port
+# sees the row with one bit flipped in place of the opened leaf, and the emulator's memory gets the same flip right
+# after the code's `merkle` returns at label 1714, so the code and the port agree from there; this reaches label
+# 1964, which no edit of the entry state can, since the final level's root is absorbed in the transcript).
 import sys, os, random, collections, bisect, multiprocessing, struct
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -22,7 +26,7 @@ from contracts.t2 import TR_PROOF, TR_STREAM, TR_CHECKED, SP_GROUND, TRANSCRIPT,
 from contracts.whir2 import read_claims
 
 VSO = 'Verifier.VerifyStackedOpening'
-KINDS = ['claimlen', 'full', 'trunc', 'flip', 'unchecked', 'noroom', 'xs', 'xc', 'root', 'frag', 'ground']
+KINDS = ['claimlen', 'full', 'trunc', 'flip', 'unchecked', 'noroom', 'xs', 'xc', 'root', 'frag', 'ground', 'badrow']
 # labels with no cut whose visits are counted: A20's entries and the joins into A19, the allocation-failure halt
 EXTRA = [1311, 1313, 1488, 1490, 1494, 1498, 1503, 1508, 1485, 1944, 1961, 1964, 1996, 2039, 2049, 2050, 2078]
 M64 = (1 << 64) - 1
@@ -44,6 +48,26 @@ def snap(self, c):
 
 whir2.VsoC.snap = snap
 
+# `badrow`: the final level's `merkle_ref` call in the port (the `k`-th, `k` the config's level count less one) returns
+# its first row with a bit flipped; `BAD['poke']` is the leaf word to flip in memory when the code's `merkle` returns.
+BAD = {}
+_merkle_ref = whir2.merkle_ref
+
+
+def merkle_ref(e, t, a, root, bl, qs, lw):
+    k, words = _merkle_ref(e, t, a, root, bl, qs, lw)
+    if 'final' in BAD:
+        BAD['calls'] += 1
+        if BAD['calls'] == BAD['final'] + 1 and k == 'ok' and words and words[0][1]:
+            lptr, ws = words[0]
+            ws = [ws[0] ^ BAD['bit']] + ws[1:]
+            words = [(lptr, ws)] + words[1:]
+            BAD['poke'] = (lptr, ws[0])
+    return k, words
+
+
+whir2.merkle_ref = merkle_ref
+
 
 class VCap(capture.Cap):
     def __init__(self, elf, perturb):
@@ -52,6 +76,16 @@ class VCap(capture.Cap):
         self.fi_vso = self.mods.index(VSO)
         self.perturb, self.done, self.vret = perturb, False, False
         self.extra = collections.Counter()
+        pc = whir2.L(1714)  # `merkle`'s return address at the final level: its return is processed first
+        base14 = self.hooks.get(pc) or self.make_hook(pc)
+
+        def h14(e, base=base14):
+            base(e)
+            if self.done and BAD.get('poke') and self.stack and self.stack[-1].fi == self.fi_vso:
+                a, v = BAD.pop('poke')
+                self.poke(a, v)
+                self.extra[1714] += 1  # counted as label 1714: a badrow poke
+        self.hooks[pc] = h14
         for lab in EXTRA:
             pc = whir2.L(lab)
             old = self.hooks.get(pc)
@@ -309,8 +343,16 @@ def p_ground(cap, rng):
     return 'ground set'
 
 
+def p_badrow(cap, rng):
+    cfg = whir2.derive_config_rust(cap.x[12], cap.x[13])
+    if cfg is None:
+        return 'badrow skipped'
+    BAD.update(final=len(cfg[1]) - 1, calls=0, bit=1 << rng.randrange(64))
+    return 'badrow at level %d' % (len(cfg[1]) - 1)
+
+
 PERTURB = {'claimlen': p_claimlen, 'full': p_full, 'trunc': p_trunc, 'flip': p_flip, 'unchecked': p_unchecked, 'noroom': p_noroom, 'xs': p_xs,
-           'xc': p_xc, 'root': p_root, 'frag': p_frag, 'ground': p_ground}
+           'xc': p_xc, 'root': p_root, 'frag': p_frag, 'ground': p_ground, 'badrow': p_badrow}
 
 
 def one(args):
@@ -325,6 +367,7 @@ def one(args):
     cap = VCap(elf, perturb)
     cap.load_input(words)
     LAST.clear()
+    BAD.clear()
     try:
         cap.run(cap.start, 0x7ffffff0, 3_000_000_000)
         end = 'ran past'

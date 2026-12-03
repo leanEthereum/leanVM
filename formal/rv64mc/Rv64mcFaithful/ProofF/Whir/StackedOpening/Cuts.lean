@@ -836,11 +836,10 @@ def Res (X : Ctx) (w : Word) (M : MachineState) : Prop := ResOk X w M ∧ ResErr
 
 /-- **What the drops keep** (the pilot's `Mid` with the frame's memory as its `M0`): the saved registers, the
 frame outside the write set, the blocks `rem` still to free, `x8`, `x9`, `x22` as given, `glued`'s pointer in `0x280`
-and its length at most its capacity (`Chain.drop_ok`'s hypotheses), the result `w` (`Res`), the top at most
-`τ + vsoP`. -/
+and its length at most its capacity (`Chain.drop_ok`'s hypotheses), the result `w` (`Res`). No bound on the top:
+from the drops on the code only frees, so no stop follows, and `VsoC`'s post (`live' = live`) needs none. -/
 def Dr (X : Ctx) (rem : List Hole) (v8 v9 v22 w : Word) (r : Reg → Word) (M : MachineState) : Prop :=
-  Fr X r M ∧ Mid X.env X.sp M X.live v8 v9 v22 rem r M ∧ Res X w M ∧
-    (∃ h lv, AllocAt X.env.alloc M h lv ∧ h.list.hi ≤ X.τ + vsoP X.logN X.rate X.cs)
+  Fr X r M ∧ Mid X.env X.sp M X.live v8 v9 v22 rem r M ∧ Res X w M
 
 /-- The glued drop's hypotheses (`Chain.drop_ok`): `glued`'s length at most its capacity, its size in range. -/
 def GlOk (X : Ctx) (M : MachineState) : Prop :=
@@ -883,8 +882,7 @@ def XSAt (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
   Fr X r M ∧ ArgsE X M ∧ r .x9 = 29#64 ∧ Res X (r .x9) M ∧ 512 < X.n ∧
     r .x11 = BitVec.ofNat 64 (GenF.Layouts.E.byteSize * X.n) ∧
     r .x23 = BitVec.ofNat 64 X.env.alloc.heap ∧
-    ∃ h, Rv64mc.ProofF.StackedOpening.AllocPend X.env.alloc M h X.live (GenF.Layouts.E.byteSize * X.n) ∧
-      h.list.hi ≤ X.τ + allocP (GenF.Layouts.E.byteSize * X.n)
+    ∃ h, Rv64mc.ProofF.StackedOpening.AllocPend X.env.alloc M h X.live (GenF.Layouts.E.byteSize * X.n)
 
 /-- **`X`** (label 1449): every block freed, the result in `x9` (`x22` holds it on every path but `XS`'s). -/
 def XAt (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=

@@ -70,6 +70,7 @@ Decisions, and why:
 - **`folded` lives at x24 with its capacity at 0x128** (`FoAt`), not as a slots `Vec` at 0x0 (the halves' slots, reused).
 - **The words' rows are `(ptr, len)`** (`SliceE`: pointer at 0, length at 8).
 - **Capacities stated exactly where a free uses them.** `JAt` states 0x40 = 8 × the inverses' capacity (the size their drop frees). `Term` states `tail`'s capacity as `μ` (freed with `16 μ`) and the queries' capacity as their count in x27. `FN` states the queries' capacity as their count. No free in the function has an immediate size: every `deallocate`'s size is computed from a capacity (the listing pass over the 42 sites found none constant), so rule 17's `cap = constant` case does not arise.
+- **No top bound at the exits** (rule 18 decision, after the freeze). `Dr` and `XSAt` stated `h.list.hi ≤ τ + vsoP` (and `XSAt` `≤ τ + allocP (16 n)`). From every exit cut on, the code only frees (the listing from 1326 to 1465 and from 1556 to 1593 has no call but `deallocate`, 12 sites), so no stop follows, and `VsoC`'s post at drift 0 with `live' = live` needs no bound (`PostRel`'s second conjunct is vacuous). The bound was neither soundness nor `BoolVerdict` work, only a proof obligation each part reaching an exit would have had to carry, so it is dropped rather than split; `Dr`'s allocator is `Mid`'s `HeapSt`. Python: `dr` and `cut_xs` drop the check.
 - **The halves and `high` in `Gl` are existential** (`∃ hv`, `∃ hi`): only their headers (freed later) are read after the glue, never their values.
 
 ### Rule 17: the liveness pass
@@ -194,11 +195,28 @@ The first five weakenings are kept as evidence of what the fixtures do not reach
 
 The fixtures left whole paths unvisited and five weakening mutations uncaught, so `fuzz_vso.py` runs a fixture to `verify_stacked_opening`'s entry under `capture.Cap` and perturbs the entry state there, image and shadow heap together, before the call runs under every whir2 contract and cut. The perturbations: `trunc` (the stream cut short, half the time within its last 96 words), `flip` (a bit of the stream or a proof block), `unchecked`, `ground` (the sponge's cached squeeze set), `noroom` (a filler leaving a small gap at the top), `full` (every hole taken but a gap below `16 n`), `xs` (513 to 699 claims), `xc` (another `log_n` or rate), `claimlen` (a claim's point one shorter or longer: a Model failure with room to spare), `frag` (small holes), and `root` (F3, WFcommon rule 16: the caller's 32-byte root on the stack touching the transcript on either side, in a block carved from a hole touching a proof block or the claims on either side, in a fresh block, or over the transcript or the `Proof`, which `VsoPre` must refuse). `VsoC`'s only written regions are the transcript, the heap and its result register, so the root is the one caller region placed. A case whose `Pre` is refused binds nothing and is tallied apart.
 
-`run_ww2_fuzz_vso_3102.log` (600 cases, six fixtures, the statements below): 0 failures. Visits with `Pre` held: the stop at 2078 78 times and in a callee 84; `XS` 62; `XC` 61; `D0` 40; C14 unchecked 62; 1311 34, 1313 72, 1488 4, 1490 4, 1494 9, 1508 27 (1498 once in `run_ww2_fuzz_vso_3101.log`); the joins 1485, 1944, 1961, 2039, 2049, 2050. Not visited: 1503 (dead: `sample_queries`' `Err` needs a domain that is not a power of two, and every `(log_n, rate)` `derive_config` accepts, checked for `log_n < 200`, `rate < 70`, gives `mu + rate < 64`), 1964 (a check's mismatch needs a Merkle-consistent wrong row) and 1996. `Pre` refused 14 cases, all `root` over the transcript or the `Proof`.
+`run_ww2_fuzz_vso_3102.log` (600 cases, six fixtures) was the run at the pause: 0 failures, but 1964, 1996 and 1503 unvisited and `D0` without recorded reads. `run_ww2_fuzz_vso_3101.log` is the first run, before the statement changes below: its 171 failures are the three false statements and harness cases whose `Pre` was refused.
 
-`run_ww2_fuzz_vso_3101.log` is the first run, before the statement changes below: its 171 failures are the three false statements and harness cases whose `Pre` was refused.
+**The kind `badrow`** (after the pause) reaches 1964, a final-level check's mismatch. No edit of the entry state can: the final level is never level 0 (every `(log_n, rate)` `derive_config` accepts gives at least two levels), so its root is the previous level's `next_root`, absorbed in the transcript, and a wrong row would need a Merkle tree the harness cannot forge. A cheating prover can build one, so the path is live. The harness stands in for that prover by editing the shadow. The Model's port sees the final level's first opened row with one bit flipped, through a wrapper on `merkle_ref` (the port's final `merkle_ref` call, the config's level count less one). The emulator's memory gets the same flip right after the code's `merkle` returns (label 1714, after the capture's return processing). From there the code and the port agree, and every cut after C12 is checked against the port's record of the wrong row.
 
-Not done (the work was paused): the rule 17 liveness rerun over the newly visited cuts (`W2STATED` with `fuzz_vso.py`, then `whir2_live.py`). The three changed cuts (`XSAt`, `XAt`, `D3At`) now state fewer words, so that rerun is due before review.
+**The rerun** (the brief's order, item 1): `W2STATED=$S/stated/st timeout 7200 python3 -I fuzz_vso.py 720 3104 --jobs 24 <the six fixtures>` gives `run_ww2_fuzz_vso_3104.log`, last line `summary: 720 cases, 0 failures, mutations -`. Then `python3 -I whir2_live.py $S/stated/st` gives `run_ww2_live_3104.log`, last lines `result: every live word stated or dead on purpose` and `rc=0`. The rerun checked:
+- every cut against its twin;
+- every cut's live words against the twin's recorded reads, the three changed cuts (`XSAt`, `XAt`, `D3At`) included;
+- `D0`'s 39 live words, now stated on 40 visits (`x25` dead on purpose).
+
+Visits with `Pre` held:
+- the stop at 2078 68 times, and in a callee 91;
+- `XS` 73, `XC` 69, `D0` 40, C14 unchecked 62;
+- the labels without a cut: 1311 35, 1313 84, 1488 7, 1490 5, 1494 5, 1508 30, 1485 5, 1944 2, 1961 61, **1964 52** (`badrow`: `Err 19`, `WhirFinalQuery`), 2039 227, 2049 227, 2050 232.
+
+1503 and 1996 are not visited: both are dead by the Model's facts (map section 10, and section 7 below). `Pre` refused 24 cases, all `root` over the transcript or the `Proof`, some combined with another kind.
+
+**Twins that checked a join** (found while adding `badrow`). Labels 1427 and 1446 are A22's entries from A1 (`XC`, `XS`), but they are also on the run from `M`: 1426 falls through to 1427, and 1446 is where the call at 1445 returns. So every exit visited them. `XCAt`'s `deriveConfigRust = none` and `XSAt`'s `512 < n` and `x9 = 29` hold only on the entry. The twins checked a mix at those visits, and `cut_xc` never checked the config conjunct. Now:
+- each twin returns at once where its entry's condition fails (the Model's config is `some`, or `n ≤ 512`);
+- `cut_xc` checks `deriveConfigRust = none`;
+- `cut_xs` checks `512 < n` and `AllocPend`'s memory part (the free list and `used = h.used + 16 n` against the shadow), which it skipped before.
+
+The Lean statements were right: the goals use `XCAt` and `XSAt` only as A22's entries (`A1Goal`'s continuations), and A22's run from `M` passes both labels without a cut. The visit counts `w2-xc` and `w2-xs` still count every pass. The entries are `XC entry` and `XS entry`.
 
 ### Statement changes from the harness
 
@@ -206,6 +224,7 @@ Not done (the work was paused): the rule 17 liveness rerun over the newly visite
 - **`XAt`'s `x22` (false).** Before: `∃ v8, Dr X [] v8 (r .x9) (r .x9) (r .x9) r M`. On the `XS` and `XC` paths `x22` is not the result. After: `∃ v8 v22, Dr X [] v8 (r .x9) v22 (r .x9) r M` (1449 reads `x9` only; `x22` is restored at 1458).
 - **`D3At`'s `x9` (false).** Before: `∃ v8, Dr X (…) v8 (r .x22) (r .x22) (r .x22) r M`. Counterexample: `fibonacci-rate4` truncated (A15's read fails at 1477 with `x9 = -1`, then 1488, 1489 to 1571). After: `∃ v8 v9, Dr X (…) v8 v9 (r .x22) (r .x22) r M`.
 - **`Res` split (WFcommon rule 18).** Before: `match X.run with | some ((), t') => w = Ok ∧ Tr X M t' | none => w ≠ Ok`. After: `Res := ResOk X w M ∧ ResErr X w`, `ResOk := w = Ok → ∃ t', X.run = some ((), t') ∧ Tr X M t'` (the soundness path), `ResErr := w ≠ Ok → X.run = none` (only `CompleteVerdict` needs it). Equivalent to the old form. `Stops`' doc now says its disjunct (`¬ Room` or `vsoFail`) is `BoolVerdict`-only, discharged per stop site by a named lemma.
+- **`Dr` and `XSAt` without a top bound** (rule 18 decision, section 3): a strengthening of nothing a caller uses, dropped rather than split. `dr` and `cut_xs` drop the check.
 - **`whir2.py`'s `w2-glued-fail`** was a strengthening (the snap's `fail` also under the mutation); it now drops the failure (`… and 'w2-glued-fail' not in MUT`), a weakening as listed.
 
 ### The five mutations
@@ -214,9 +233,9 @@ Not done (the work was paused): the rule 17 liveness rerun over the newly visite
 | --- | --- | --- |
 | `w2-glued-fail` | `run_ww2_fuzz_glued_mut_w2-glued-fail_4101.log` (`fuzz_whir.py glued`, unmutated `run_ww2_fuzz_glued_4101.log` 0 failures) | caught: 897 stop failures |
 | `w2-novel-p` | `run_ww2_fuzz_novel_mut_w2-novel-p_4102.log` (`fuzz_whir.py novel`, fragmented heaps; unmutated `run_ww2_fuzz_novel_4102.log` 0 failures) | caught: 390 failures (peak above P) |
-| `w2-pre-root-apart` | `run_ww2_fuzz_vso_mut_w2-pre-root-apart_3103.log` | caught: 4 of 4 (`VSO_ROOT='over transcript'`, `--kinds root`, two fixtures): the root overwritten through the transcript, `VsoC` post `not Ok where the Model is some`, C2 `LcAt: the root at a1` |
-| `w2-stop-nofail` | `run_ww2_fuzz_vso_mut_w2-stop-nofail_3103.log` | caught: 4 of 4 (`--kinds claimlen`): `eq_eval`'s assertion halts with Room, `stops with Room ... and no Model failure` |
-| `w2-xs-tag` | `run_ww2_fuzz_vso_mut_w2-xs-tag_3103.log` | caught: 4 of 4 (`--kinds xs`): `XSAt: x9 = 29` |
+| `w2-pre-root-apart` | `run_ww2_fuzz_vso_mut_w2-pre-root-apart_3105.log` (`VSO_ROOT='over transcript'`, `--kinds root`, four fixtures, seed 3105; the first run with 4 cases is `…_3103.log`) | caught: 82 failures in 100 cases (17 refused by the unmutated part of `VsoPre`, the root also meeting the `Proof` or a proof block; of the 83 bound, 82 caught: the root overwritten through the transcript, `VsoC` post `not Ok where the Model is some`, C2 `LcAt: the root at a1`) |
+| `w2-stop-nofail` | `run_ww2_fuzz_vso_mut_w2-stop-nofail_3105.log` (`--kinds claimlen`, four fixtures, seed 3105; the first run with 4 cases is `…_3103.log`) | caught: 100 failures in 100 cases (`eq_eval`'s assertion halts with Room, `stops with Room ... and no Model failure`) |
+| `w2-xs-tag` | `run_ww2_fuzz_vso_mut_w2-xs-tag_3105.log` (`--kinds xs`, four fixtures, seed 3105; the first run with 4 cases is `…_3103.log`) | caught: 100 failures in 100 cases (`XSAt: x9 = 29`) |
 
 ## 7. What to look at hardest
 
@@ -232,18 +251,18 @@ Not done (the work was paused): the rule 17 liveness rerun over the newly visite
   | 1490 | 653 | A8 | 1490 to 1493 | `D0` |
   | 1494 | 665 | A8 | 1494 to 1497, then 1545 to 1555 | `D0` |
   | 1498 | 673 | A8 | 1498 to 1502, then 1534 to 1555 | `D0` |
-  | 1503 | 692 | A8 | 1503 to 1507, then 1533 to 1555 | `D0` |
+  | 1503 | 692 | A8 | 1503 to 1507, then 1533 to 1555 | `D0` (dead by the Model: map section 10) |
   | 1508 | 729 | A8 | 1508 to 1555 | `D0` |
   | 1485 | 1484 (fall-through, A15's second read) | A15 | 1485 to 1487, then 2050 to 2053 | `D1`, `D2` |
   | 1944 | 1827 (`sumcheck`'s `Err`) | A17 | 1944 to 1960, then 2027 to 2053 | `D1`, `D2` |
   | 1961 | 1845 (unchecked) | A17 | 1961 to 1963, then 2015 to 2053 | `D1`, `D2` |
   | 1964 | 1764, 1765 (a check's mismatch) | A16 | 1964 to 1980, then 2027 to 2053 | `D1`, `D2` |
-  | 1996 | 1919 (`evaluate`'s `Err`) | A18 | 1996 to 2053 | `D1`, `D2` |
+  | 1996 | 1919 (`evaluate`'s `Err`) | A18 | 1996 to 2053 | `D1`, `D2` (dead by the Model: map section 10) |
   | 2039 | 1786 (A15's stub), 1960 (A17's path from 1944), 2026, 2028, 2038 (R18 itself) | A15, and every part whose run passes 2026 to 2038 (A16, A17, A18, A19: C16's run is 1929 to 1943, 1981 to 1995, 1999 to 2053) | 2039 to 2053 | `D1`, `D2` |
   | 2049 | 1782 (A15's stub), 2039, 2048 | A15, and every part through 2039 | 2049 to 2053 | `D1`, `D2` |
   | 2050 | 1487 (A15), 2049 | A15, and every part through 2049 | 2050 to 2053 | `D1`, `D2` |
 
-  So the labels are not each reached from one part. 1311 and 1313 are A3's alone, and 1490 to 1508 are A8's alone. 1488 is reached from A8 and from A15, but it is two instructions (a drop's test and a jump to 1571). R18's tail from 2039 to 2053 (15 instructions, and from 2027 for A16, A17's 1944 and A18, A19, the drops of `queries` and `folded`'s test, ending at 1561 or 1569) is run by A15, A16, A17, A18 and A19. These are not proved twice as goals: each part states only its own cuts, and the shared tail is one proof-help lemma (from 2039, 2049 or 2050 with the state the three entries share, to `D1` or `D2`), which each part's proof applies. If a reviewer prefers a goal there, a cut at 2039 needs a stated predicate, and rule 17 then applies to it. The harness (section 6) visits every row but 1503 (dead), 1964 and 1996.
+  So the labels are not each reached from one part. 1311 and 1313 are A3's alone, and 1490 to 1508 are A8's alone. 1488 is reached from A8 and from A15, but it is two instructions (a drop's test and a jump to 1571). R18's tail from 2039 to 2053 (15 instructions, and from 2027 for A16, A17's 1944 and A18, A19, the drops of `queries` and `folded`'s test, ending at 1561 or 1569) is run by A15, A16, A17, A18 and A19. These are not proved twice as goals: each part states only its own cuts, and the shared tail is one proof-help lemma (from 2039, 2049 or 2050 with the state the three entries share, to `D1` or `D2`), which each part's proof applies. If a reviewer prefers a goal there, a cut at 2039 needs a stated predicate, and rule 17 then applies to it. The harness (section 6) visits every row but 1503 and 1996, which are dead by the Model's facts (map section 10: 1503 needs `μ + r ≥ 64`, 1996 a glued point of the wrong length, both refuted by `deriveConfigRust`'s facts); A8 and A18 may refute those branches or run them. 1964 is live (a cheating prover's tree over a wrong row reaches it) and the harness's `badrow` kind visits it.
 - **`Fx`'s single need `n`** (section 4).
 - **The words dead on purpose** (section 3), especially 0x1c0/0x1e8 at C15/C16. That argument rests on the stated `0x1b8 = 1` and on 2026 being the only reader.
 
@@ -271,7 +290,7 @@ Not done (the work was paused): the rule 17 liveness rerun over the newly visite
 
 ## Appendix: the statements, verbatim
 
-Generated from the freeze commit's files: every `def`, `structure` and `inductive` of each, with its doc comment, in file order.
+Generated from the files of this commit: each file's body between its first `namespace` line and its last `end`, in file order.
 
 
 ### `Rv64mcFaithful/ProofF/Whir/StackedOpening/Contract.lean`
@@ -409,7 +428,6 @@ def VsoC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
     (fun regs _ => vsoP (regs .x12).toNat (regs .x13).toNat cs) (fun _ _ regs _ => vsoFail t d cs regs)
 ```
 
-
 ### `Rv64mcFaithful/ProofF/Shared/Contracts/Whir.lean`
 
 ```lean
@@ -456,7 +474,6 @@ def ReadOodC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
     (fun regs _ => readOodP (regs .x12).toNat) (fun regs _ => readOodP (regs .x12).toNat)
     (fun _ _ _ regs _ => readOodFail (regs .x12).toNat t)
 ```
-
 
 ### `Rv64mcFaithful/ProofF/Whir/Callees.lean`
 
@@ -650,7 +667,6 @@ def Closure1C (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
       r' .x10 = (Model.limbs v).1 ∧ r' .x11 = (Model.limbs v).2)
     (fun _ _ _ => False) (fun _ _ => closure1P pt.length cs) (fun _ _ _ _ => basisRust cs scales pt = none)
 ```
-
 
 ### `Rv64mcFaithful/ProofF/Whir/StackedOpening/Cuts.lean`
 
@@ -1455,11 +1471,10 @@ def Res (X : Ctx) (w : Word) (M : MachineState) : Prop := ResOk X w M ∧ ResErr
 
 /-- **What the drops keep** (the pilot's `Mid` with the frame's memory as its `M0`): the saved registers, the
 frame outside the write set, the blocks `rem` still to free, `x8`, `x9`, `x22` as given, `glued`'s pointer in `0x280`
-and its length at most its capacity (`Chain.drop_ok`'s hypotheses), the result `w` (`Res`), the top at most
-`τ + vsoP`. -/
+and its length at most its capacity (`Chain.drop_ok`'s hypotheses), the result `w` (`Res`). No bound on the top:
+from the drops on the code only frees, so no stop follows, and `VsoC`'s post (`live' = live`) needs none. -/
 def Dr (X : Ctx) (rem : List Hole) (v8 v9 v22 w : Word) (r : Reg → Word) (M : MachineState) : Prop :=
-  Fr X r M ∧ Mid X.env X.sp M X.live v8 v9 v22 rem r M ∧ Res X w M ∧
-    (∃ h lv, AllocAt X.env.alloc M h lv ∧ h.list.hi ≤ X.τ + vsoP X.logN X.rate X.cs)
+  Fr X r M ∧ Mid X.env X.sp M X.live v8 v9 v22 rem r M ∧ Res X w M
 
 /-- The glued drop's hypotheses (`Chain.drop_ok`): `glued`'s length at most its capacity, its size in range. -/
 def GlOk (X : Ctx) (M : MachineState) : Prop :=
@@ -1502,15 +1517,12 @@ def XSAt (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
   Fr X r M ∧ ArgsE X M ∧ r .x9 = 29#64 ∧ Res X (r .x9) M ∧ 512 < X.n ∧
     r .x11 = BitVec.ofNat 64 (GenF.Layouts.E.byteSize * X.n) ∧
     r .x23 = BitVec.ofNat 64 X.env.alloc.heap ∧
-    ∃ h, Rv64mc.ProofF.StackedOpening.AllocPend X.env.alloc M h X.live (GenF.Layouts.E.byteSize * X.n) ∧
-      h.list.hi ≤ X.τ + allocP (GenF.Layouts.E.byteSize * X.n)
+    ∃ h, Rv64mc.ProofF.StackedOpening.AllocPend X.env.alloc M h X.live (GenF.Layouts.E.byteSize * X.n)
 
 /-- **`X`** (label 1449): every block freed, the result in `x9` (`x22` holds it on every path but `XS`'s). -/
 def XAt (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ v8 v22, Dr X [] v8 (r .x9) v22 (r .x9) r M
-
 ```
-
 
 ### `Rv64mcFaithful/ProofF/Whir/StackedOpening/Parts.lean`
 
