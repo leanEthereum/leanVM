@@ -49,7 +49,7 @@ def GrowHdrW (env : EnvH) (lv own : List Hole) (a : Word) : (Reg → Word) → M
 
 /-- **A grow's call at the caller's header**: the header at `a` with capacity `cap` and pointer `ptr`, `s`-byte
 elements grown to `n`. A structure, so that the executor leaves it to the caller whole. -/
-structure GrowHdr {al : Nat} (sz : (Reg → Word) → Nat) (nc : (Reg → Word) → MachineState → Nat)
+structure GrowHdr (sz : (Reg → Word) → Nat) (nc : (Reg → Word) → MachineState → Nat)
     (regs : Reg → Word) (m : MachineState) (a : Word) (cap ptr s n : Nat) : Prop where
   intro ::
   x10 : regs .x10 = a
@@ -82,14 +82,15 @@ theorem _root_.Rv64mc.ProofF.Alloc.Hyps.GrowSpecT.siteH {al : Nat} {sz : (Reg �
 
 /-- **A grow at a call site, at the caller's header**: the header at `a` with capacity `cap` and pointer `ptr`, its
 old buffer `own` (`oldBlocks cap ptr s`), `s`-byte elements grown to `n`, each asked equal to the call's in the
-precondition (the header's words as `hdrCap`/`hdrPtr`, which the executor does not unfold); the post is `GrowNew` of these and the header's new words, the write set the heap's with `own` freed
+precondition (the header's words as `hdrCap`/`hdrPtr`, which the executor does not unfold); the post is
+`GrowNew` of these and the header's new words, the write set the heap's with `own` freed
 and the header's two words, the stop `HeapStop` at `alignSize (s * n)`. -/
 theorem _root_.Rv64mc.ProofF.Alloc.Hyps.GrowSpecT.siteHdr {al : Nat} {sz : (Reg → Word) → Nat}
     {nc : (Reg → Word) → MachineState → Nat} (h : GrowSpecT env al sz nc p f need) (hae : env.alloc = AllocEnv.image)
     {g : LHeap} {lv : List Hole} {τ : Nat} (hτ : g.list.hi ≤ τ) {a : Word} {cap ptr s n : Nat} {own : List Hole}
     (hown : oldBlocks cap ptr s = own) :
     HoldsTH env p f need
-      (fun regs m => AllocAtS env m g lv ∧ 8 % al = 0 ∧ 0 < s ∧ GrowHdr (al := al) sz nc regs m a cap ptr s n ∧
+      (fun regs m => AllocAtS env m g lv ∧ 8 % al = 0 ∧ 0 < s ∧ GrowHdr sz nc regs m a cap ptr s n ∧
         HdrOk lv own (regs .x2) a.toNat ∧
         ∀ b ∈ own, b ∈ lv)
       (fun _ m _ m' => ∃ q g', GrowNew env g lv τ cap ptr n al s q g' m' ∧ memNat m' a.toNat = n ∧
@@ -97,8 +98,8 @@ theorem _root_.Rv64mc.ProofF.Alloc.Hyps.GrowSpecT.siteHdr {al : Nat} {sz : (Reg 
       (GrowHdrW env lv own a)
       (fun regs m r' m' => HeapStop env.alloc τ (alignSize (s * n)) regs m r' m') := by
   subst hown
-  refine HoldsTH.of_forall (X := Unit) (fun _ => h.siteH hae (lv := lv) hτ) fun _ regs m _ ⟨hA, h8, hs, ⟨ha, hc, hp, hsz, hn⟩,
-    hhdr, hold⟩ => ?_
+  refine HoldsTH.of_forall (X := Unit) (fun _ => h.siteH hae (lv := lv) hτ)
+    fun _ regs m _ ⟨hA, h8, hs, ⟨ha, hc, hp, hsz, hn⟩, hhdr, hold⟩ => ?_
   refine ⟨(), ⟨hA, h8, hsz ▸ hs, ?_, ?_⟩, fun _ _ hpo => ?_, fun x hx => ?_, fun _ _ hst => ?_⟩
   · rw [hc, hp, hsz, ha]; exact hhdr
   · rw [hc, hp, hsz]; exact hold
