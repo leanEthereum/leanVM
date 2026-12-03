@@ -19,6 +19,10 @@ use isa::Program;
 use lean_compiler::{compile, parse, parse_const};
 use leanvm_core::cpu::{ExecError, Execution, Fault, ProveError};
 
+/// Runs with more memory cells than this are executed but not proven: the prover pays for the memory, however few
+/// cycles touched it, and a case stays seconds.
+pub const PROVE_MAX_LOG_MEM: usize = 20;
+
 /// A program's witness streams: each name with its calls' values, in the order they are popped.
 pub type Witness = Vec<(String, Vec<Vec<F128>>)>;
 use primitives::field::F128;

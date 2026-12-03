@@ -41,7 +41,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         1 => src.chance(1, 8),
         _ => true,
     };
-    if prove && exec.cycles <= PROVE_CYCLES {
+    if prove && exec.cycles <= PROVE_CYCLES && exec.mem.len() <= 1 << programs::PROVE_MAX_LOG_MEM {
         drop(exec);
         prove_and_perturb(
             &program,

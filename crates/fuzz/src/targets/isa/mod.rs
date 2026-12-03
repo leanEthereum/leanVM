@@ -30,8 +30,7 @@ pub static TARGETS: &[&Target] = &[
     },
 ];
 
-/// Runs with more memory or more steps than this are executed but not proven: a case stays seconds.
-const PROVE_MAX_LOG_MEM: usize = 20;
+/// Runs with more steps than this are executed but not proven: a case stays seconds.
 const PROVE_MAX_CYCLES: usize = 1 << 16;
 
 /// The program's instructions, one per line with its `pc`, and its main frame: what a finding about a run shows.
@@ -78,7 +77,7 @@ pub fn check(
             b.check_memory(&exec.mem, context)?;
         }
     }
-    if exec.mem.len() > 1 << PROVE_MAX_LOG_MEM || exec.cycles > PROVE_MAX_CYCLES {
+    if exec.mem.len() > 1 << programs::PROVE_MAX_LOG_MEM || exec.cycles > PROVE_MAX_CYCLES {
         ctx.note("too large to prove");
         return Ok(());
     }

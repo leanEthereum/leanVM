@@ -111,7 +111,11 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         }
     };
     ctx.note("mutant runs");
-    if exec.cycles > PROVE_CYCLES || !exec.unconstrained_reads.is_empty() || ctx.depth == 0 {
+    if exec.cycles > PROVE_CYCLES
+        || exec.mem.len() > 1 << programs::PROVE_MAX_LOG_MEM
+        || !exec.unconstrained_reads.is_empty()
+        || ctx.depth == 0
+    {
         return Ok(());
     }
     drop(exec);
