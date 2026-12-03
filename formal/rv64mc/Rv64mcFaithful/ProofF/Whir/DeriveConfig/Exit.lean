@@ -164,8 +164,6 @@ theorem exitP {env : EnvH} {p : Lprog (Op Reg) Reg} {i needG : Nat} {L : Link} {
     · simp only [ConfigPost]
       rw [hra, hrb, config_some hb ha4 hq]
       have hn2c : 1 ≤ c + 2 := by omega
-      have hlo := E.hlo
-      have hhi := E.hhi
       refine ⟨[⟨(R .x24).toNat, alignSize (8 * capOf (c + 2))⟩, ⟨(R .x9).toNat, alignSize (8 * capOf (c + 2))⟩],
         ⟨⟨[⟨(R .x24).toNat, alignSize (8 * capOf (c + 2))⟩], [⟨(R .x9).toNat, alignSize (8 * capOf (c + 2))⟩],
           ⟨capOf (c + 2), R .x24, [⟨(R .x24).toNat, alignSize (8 * capOf (c + 2))⟩], List.replicate (c + 2) [],
@@ -174,8 +172,8 @@ theorem exitP {env : EnvH} {p : Lprog (Op Reg) Reg} {i needG : Nat} {L : Link} {
             ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, rfl⟩, ?_, ?_⟩, hlv, fun d hd => (hbuf d hd).1⟩
       all_goals try simp only [← hsdef, GenF.Layouts.ResultWhirConfig.Ok.f0, GenF.Layouts.WhirConfig.log_inv_rates,
         GenF.Layouts.WhirConfig.folds, GenF.Layouts.WhirConfig.queries, GenF.Layouts.SliceE.len,
-        GenF.Layouts.SliceE.ptr, usizeBytes, GenF.Layouts.RawVecInner.ptr, Rv64mc.Layouts.Vec.cap,
-        Rv64mc.Layouts.Vec.ptr, Rv64mc.Layouts.Vec.len, BitVec.add_assoc, BitVec.ofNat_add_ofNat, hz, Nat.add_zero]
+        GenF.Layouts.SliceE.ptr, usizeBytes, GenF.Layouts.RawVecInner.ptr, GenF.Layouts.Vec.cap,
+        GenF.Layouts.Vec.ptr, GenF.Layouts.Vec.len, BitVec.add_assoc, BitVec.ofNat_add_ofNat, hz, Nat.add_zero]
       all_goals try simp only [← hcdef]
       all_goals try simp (disch := (apply Tactic.ne_of_toNat; first | omega |
         (simp only [t152, t144, t136, t128, t120, t112, t208, t200, t192, t184, t176, t168, t160, x8, x16, x24, x32,
@@ -219,13 +217,8 @@ theorem exitP {env : EnvH} {p : Lprog (Op Reg) Reg} {i needG : Nat} {L : Link} {
       · simp
       · exact hql
       · rw [s0]
-        refine ⟨by omega, by omega, fun k hk => ?_⟩
-        have tq : (qw (2 * (15 * b + a)) + BitVec.ofNat 64 (8 * k)).toNat = (qw (2 * (15 * b + a))).toNat + 8 * k :=
-          toNat_add_ofNat (by omega)
-        simp (disch := (apply Tactic.ne_of_toNat; first | (rw [tq]; omega) |
-          (simp only [tq, t152, t144, t136, t128, t120, t112, x8, x16, x24, x32, x40, x48, x56]; omega)))
-          only [MachineState.getMem_setMem_ne]
-        have := env.static_data _ hst _ (E.hdata _ (hqd k hk))
+        intro k hk
+        have := E.hdata _ (hqd k hk)
         rw [List.getD_eq_getElem] at this
         exact this
 

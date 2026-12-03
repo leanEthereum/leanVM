@@ -3,7 +3,7 @@
 
   **`derive_config` meets `DeriveConfigC`** over any program holding its template (`total`), from
   `allocate_first_fit`'s, `grow_one`'s (`RawVec<usize>`, `(8, 8)`) and `halt`'s contracts, the image's allocator and
-  the static data `derive_config` reads (`Table.data` in `env.data`, the slices inside `[staticLo, staticHi)`).
+  the static data `derive_config` reads (`Table.data` in `env.data`).
 
   The parts, in order: the prologue and the window test (`entry`, `Err` outside it), the table's entry and
   `folds = vec![6]` (`allocF`), `log_inv_rates = vec![r]` (`allocR`), the two first grows and the first level
@@ -41,14 +41,13 @@ theorem loop {env : EnvH} {p : Lprog (Op Reg) Reg} {i needG : Nat} {L : Link} {l
 theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
     (hL : L.WF p) (hae : env.alloc = AllocEnv.image) (hD : L.d_ALLOCATOR.addr = 0xa0002008#64)
     (hT : L.d_c960_dba1010e.addr = 0xa0001928#64) (hdata : ∀ q ∈ data, q ∈ env.data)
-    (hlo : env.staticLo.toNat ≤ 0xa0000bb8) (hhi : 0xa0001928 ≤ env.staticHi.toNat)
     (haff : AffSpecT env p L.allocateFirstFit.idx) {needG : Nat} (hgrow : GrowOneSpecT env 8 8 p L.growOne.idx needG)
     (hhalt : HaltH env p L.halt.idx) : DeriveConfigC env p i (208 + needG) := by
   intro live own τ Q ret top rest regs m hpre hstop hk
   obtain ⟨⟨⟨hra, hsp⟩, hstk, hst, ⟨hP, hH⟩, hal⟩, hW⟩ := hpre
   obtain ⟨rfl, -⟩ := id hP
   have E : Ent env p i needG L live τ Q ret top rest regs m :=
-    ⟨hp, hL, hae, hD, hT, hdata, hlo, hhi, haff, hgrow, hhalt, hra, hsp, by omega, hst, hP, hH, hal, hW, hstop, hk⟩
+    ⟨hp, hL, hae, hD, hT, hdata, haff, hgrow, hhalt, hra, hsp, by omega, hst, hP, hH, hal, hW, hstop, hk⟩
   exact entry E fun b a _ _ h => allocF E (fun _ _ h => allocR E (fun _ _ h => grow0 E (fun _ _ h =>
     grow1 E (fun _ _ h => loop E _ 2 _ _ rfl (by omega) h) h) h) h) h
 

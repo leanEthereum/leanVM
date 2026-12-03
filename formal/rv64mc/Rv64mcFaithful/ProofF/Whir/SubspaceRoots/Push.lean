@@ -79,7 +79,7 @@ theorem common_push {env : EnvH} {live : List Hole} {τ : Nat} {regs : Reg → W
     subst ha
     exact ⟨by omega, fun c hc hm => (Canon.hole_live hA.1.2.2.1 hc (List.mem_cons_self ..)).not_mem hm hmem⟩
 
-set_option maxRecDepth 8192 in
+set_option maxRecDepth 8192 in -- the closing `omega` over `2 ^ 64` and the 64-bit literal's `toNat`
 /-- **A frame word at or above `sp`**: offsets from `-0x1d0` up. -/
 theorem spR_le {top c : Word} (ht : 0x1d0 ≤ top.toNat) (hc : 0xfffffffffffffe30#64 ≤ c) : spR top ≤ top + c := by
   rw [BitVec.le_def] at hc ⊢
@@ -93,7 +93,6 @@ theorem spR_le {top c : Word} (ht : 0x1d0 ≤ top.toNat) (hc : 0xfffffffffffffe3
   clear e
   omega
 
-set_option maxRecDepth 8192 in
 theorem ofNat_pred {a : Nat} (h : 0 < a) : BitVec.ofNat 64 a + 0xffffffffffffffff#64 = BitVec.ofNat 64 (a - 1) := by
   conv_lhs => rw [show a = (a - 1) + 1 by omega, BitVec.ofNat_add, BitVec.add_assoc]
   rw [show (1#64 + 0xffffffffffffffff#64) = 0#64 by decide, BitVec.add_zero]
@@ -127,7 +126,6 @@ theorem push_mem {M X : MachineState} {top q v len' : Word} {regs : Reg → Word
       hmem _ (spR_le ht (by decide))]
     simp [stores_getO, itC, outC, outList, itcList, tmpL, hdrL, lookupO]
 
-set_option maxRecDepth 8192 in
 /-- **The outer loop's words hold the exit's.** -/
 theorem exit_of_out {M X : MachineState} {top : Word} {regs : Reg → Word} {A lc lp nw rc rp len : Word}
     (ht : 0x1d0 ≤ top.toNat) (h : ∀ a, spR top ≤ a → M.getMem a = (outC X top regs A lc lp nw rc rp len).getMem a)
@@ -141,7 +139,6 @@ theorem exit_of_out {M X : MachineState} {top : Word} {regs : Reg → Word} {A l
     rw [h _ (spR_le ht (by decide))]
     simp [stores_getO, outC, outList, lookupO]
 
-set_option maxRecDepth 8192 in
 set_option rv_sym.heap true in
 theorem push {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
     {live : List Hole} {τ : Nat} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame}

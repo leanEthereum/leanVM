@@ -15,12 +15,12 @@
   * `WordsH env live sp m a ws`: the words `ws` from `a`, 8-aligned, readable (`ReadOk`) and safe (`ProtH`).
   * `SubspaceAtH m a s bs`: the `Subspace` `s` at `a` (`roots`, then `inverses`, two `Vec<K>`), owning `bs`.
   * `WhirConfigAtH env m a c bs`: the `WhirConfig` `c` at `a`: `log_inv_rates` and `folds` as `Vec<usize>` owning
-    `bs`, `queries` a slice of the image's static data.
+    `bs`, `queries` a slice whose words are in `env.data`.
   * `FreshH live live' bufs`: the live set on return is `bufs` added to the entry's, every block of `bufs` new.
 
   ## Main definitions
 
-  * `abuf`, `SlotH`, `ProtH`, `WordsH`, `SubspaceAtH`, `WhirConfigAtH`, `ApartH`, `OffBlocksH`, `FreshH`
+  * `abuf`, `SlotH`, `ProtH`, `WordsH`, `SubspaceAtH`, `WhirConfigAtH`, `OffBlocksH`, `FreshH`
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Repr.Vec
@@ -58,18 +58,16 @@ def SubspaceAtH (m : MachineState) (a : Word) (s : Model.SubspaceRust) (bs : Lis
     bs = bs₁ ++ bs₂
 
 /-- **The `WhirConfig` `c` at `a`**: `log_inv_rates` and `folds` as `Vec<usize>`s owning `bs` (the rates' blocks
-first), `queries` a `&'static [usize]` (pointer, then length) into the image's static data. -/
+first), `queries` a `&'static [usize]` (pointer, then length) whose words are static data (`env.data`), so each is
+8-aligned, in a window and kept by every later state with `env.Static`. -/
 def WhirConfigAtH (env : EnvH) (m : MachineState) (a : Word) (c : Model.WhirConfigRust) (bs : List Hole) : Prop :=
   (∃ bs₁ bs₂, UsizeVecAtH m (a + BitVec.ofNat 64 GenF.Layouts.WhirConfig.log_inv_rates) c.logInvRates bs₁ ∧
     UsizeVecAtH m (a + BitVec.ofNat 64 GenF.Layouts.WhirConfig.folds) c.folds bs₂ ∧ bs = bs₁ ++ bs₂) ∧
   m.getMem (a + BitVec.ofNat 64 (GenF.Layouts.WhirConfig.queries + GenF.Layouts.SliceE.len)) =
     BitVec.ofNat 64 c.queries.length ∧
-  let q := m.getMem (a + BitVec.ofNat 64 (GenF.Layouts.WhirConfig.queries + GenF.Layouts.SliceE.ptr))
-  env.staticLo.toNat ≤ q.toNat ∧ q.toNat + 8 * c.queries.length ≤ env.staticHi.toNat ∧
-    ∀ k (h : k < c.queries.length), m.getMem (q + BitVec.ofNat 64 (8 * k)) = BitVec.ofNat 64 c.queries[k]
-
-/-- **Two footprints apart**: `[a, a + n)` and `[b, b + k)`. -/
-def ApartH (a : Word) (n : Nat) (b : Word) (k : Nat) : Prop := a.toNat + n ≤ b.toNat ∨ b.toNat + k ≤ a.toNat
+  ∀ k (h : k < c.queries.length),
+    (m.getMem (a + BitVec.ofNat 64 (GenF.Layouts.WhirConfig.queries + GenF.Layouts.SliceE.ptr)) +
+      BitVec.ofNat 64 (8 * k), BitVec.ofNat 64 c.queries[k]) ∈ env.data
 
 /-- **`n` bytes from `a` in none of the blocks `bs`** (a callee's owned blocks, which it may write or free). -/
 def OffBlocksH (bs : List Hole) (a : Word) (n : Nat) : Prop :=
@@ -78,5 +76,20 @@ def OffBlocksH (bs : List Hole) (a : Word) (n : Nat) : Prop :=
 /-- **The blocks a call returns**: the live set on return is `bufs` added to the entry's, each of them new. -/
 def FreshH (live live' bufs : List Hole) : Prop :=
   live'.Perm (bufs ++ live) ∧ ∀ b ∈ bufs, b ∉ live
+
+/-- **`OffFree` gives `ProtH`** for a callee at `sp`, where the range does not wrap, the live blocks lie in the heap
+and the range is outside the callee's stack. -/
+theorem ProtH.of_offFree {env : EnvH} {live : List Hole} {sp a : Word} {n : Nat} (h : OffFree env live a n)
+    (hw : a.toNat + n < 2 ^ 64)
+    (hlive : ∀ b ∈ live, env.alloc.bottom ≤ b.addr ∧ b.addr + b.size ≤ env.alloc.top)
+    (hsp : a.toNat + n ≤ env.stackLimit.toNat ∨ sp.toNat ≤ a.toNat) : ProtH env live sp a n := by
+  have hok := env.alloc_ok
+  unfold AllocEnv.Ok at hok
+  refine ⟨hw, fun x h1 h2 => ?_⟩
+  rcases h with h0 | ⟨hh, hs⟩ | ⟨b, hb, hba, hbs⟩
+  · omega
+  · exact ⟨by omega, by omega, fun _ _ => by omega⟩
+  · have := hlive b hb
+    exact ⟨by omega, by omega, fun _ _ => ⟨b, hb, by simp only [Hole.Mem, Hole.stop]; omega⟩⟩
 
 end Rv64mc.ProofF.Whir

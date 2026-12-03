@@ -36,7 +36,7 @@ theorem zero_body {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {ro
   obtain ⟨h2, h8, ⟨c21, c22, c23, c24, c25, c26, c27⟩, hK, h9, h11, h18, P, h', h10, h12, h13, hk, hA, hfr, hst,
     hel⟩ := hI
   have hcd := hK.2.2.2
-  obtain ⟨-, -, -, ⟨hr8, -, -, -⟩, -⟩ := E.pre
+  have hr8 := row_al E.pre
   have hrw := row_win E.pre (by omega)
   have hla : 16 * row.length ≤ alignSize (16 * row.length) := by
     unfold alignSize; exact (le_max_left _ _).trans (le_alignUp _ 8 (by omega))

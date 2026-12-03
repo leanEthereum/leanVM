@@ -9,6 +9,7 @@
 #   queries-no-ground `SpongeRust.sample` ignores the ground challenge (always permutes)
 #   foldrow-pair      `foldRowStep` swaps `F` and `G`
 #   duplex-out-short  `DuplexC`'s `Out` misses the sponge's last doubleword (`n_pending`)
+#   config-err-tag    `DeriveConfigC`'s error arm expects another tag (a mutation on an error cut)
 from contracts.common import Contract, MUT, read_ok, dst_ok, apart, stop_exact, BOT, TOP, ALLOC, ALLOC_SIZE, STACKLIM, \
     STACKTOP
 from contracts.field import clmul, reduce, e_mul
@@ -16,7 +17,8 @@ import bcmodel
 from llff import align_size
 
 M64 = (1 << 64) - 1
-STATIC_LO, STATIC_HI = 0xa0000000, 0xa0002008   # the image's read-only data segment (`envT`'s window is narrower)
+# `DeriveConfig.data`'s slices: the window `WhirConfigAtH`'s `env.data` words lie in (`entryOk`)
+QUERIES_LO, QUERIES_HI = 0xa0000bb8, 0xa0001928
 VEC, SUBSPACE, RESULT_CONFIG, RESULT_VEC, SPONGE, ROUND = 24, 48, 64, 24, 328, 32
 ERR = M64                                        # `ResultWhirConfig.Err.tag`, `ResultVecU64.Err.tag`
 MIN_SIZE = 16                                    # `minSize`
@@ -287,12 +289,14 @@ class LanesOfC(HeapC):
         sret, row, n, sp = c.regs[10], c.regs[12], c.regs[13], c.sp
         if not slot_h(sp, sret, VEC):
             return 'SlotH sret'
+        if n == 0:  # `row = [] ∨ …`
+            return None
         if row % 8 or not read_ok(sp, row, 8 * n):
             return 'WordsH row: aligned, ReadOk'
         if not prot_h(c, row, 8 * n):
             return 'WordsH row: ProtH'
         if not apart(sret, VEC, row, 8 * n):
-            return 'ApartH'
+            return 'Apart'
         return None
 
     def snap(self, c):
@@ -342,7 +346,7 @@ class SubspaceAtC(HeapC):
         if not prot_h(c, s, SUBSPACE):
             return 'ProtH self'
         if not apart(sret, VEC, s, SUBSPACE):
-            return 'ApartH'
+            return 'Apart'
         for off, what in ((0, 'roots'), (24, 'inverses')):
             if not vec_ok(e, s + off, 8):
                 return 'SubspaceAtH %s header' % what
@@ -422,7 +426,8 @@ class DeriveConfigC(HeapC):
         e, a = c.emu, c.regs[10]
         want = derive_config_rust(c.regs[11], c.regs[12])
         if want is None:
-            return None if e.peek(a) == ERR else 'not Err where the Model fails'
+            tag = ERR ^ 1 if 'config-err-tag' in MUT else ERR
+            return None if e.peek(a) == tag else 'not Err where the Model fails'
         rates, folds, q = want
         for off, xs, what in ((0, rates, 'log_inv_rates'), (24, folds, 'folds')):
             if not vec_ok(e, a + off, 8) or vec_words(e, a + off) != xs:
@@ -430,8 +435,10 @@ class DeriveConfigC(HeapC):
         qp, ql = e.peek(a + 48), e.peek(a + 56)
         if ql != len(q) or [e.peek(qp + 8 * k) for k in range(ql)] != q:
             return 'queries differ'
-        if not (STATIC_LO <= qp and qp + 8 * ql <= STATIC_HI):
-            return 'queries %x not in the read-only data' % qp
+        # `env.data` membership: each word 8-aligned and inside `DeriveConfig.data`'s slices (the words, above, are
+        # the image's read-only data, which the frame check keeps)
+        if qp % 8 or not (QUERIES_LO <= qp and qp + 8 * ql <= QUERIES_HI):
+            return 'queries %x not in DeriveConfig.data' % qp
         return None
 
     def out(self, c, a):
@@ -470,7 +477,7 @@ class SampleQueriesC(HeapC):
         if not prot_h(c, t, SPONGE):
             return 'ProtH sponge'
         if not apart(sret, RESULT_VEC, t, SPONGE):
-            return 'ApartH'
+            return 'Apart'
         return None
 
     def snap(self, c):
@@ -479,7 +486,8 @@ class SampleQueriesC(HeapC):
     def post(self, c, r):
         e, a, t = c.emu, c.regs[10], c.regs[11]
         if log2_strict(c.regs[12]) is None:
-            return None if e.peek(a) == ERR else 'not Err where the Model fails'
+            tag = ERR ^ 1 if 'config-err-tag' in MUT else ERR
+            return None if e.peek(a) == tag else 'not Err where the Model fails'
         if c.regs[13] > 1 << 20:
             return 'too large to check'
         want = sample_queries_rust(c.data, c.regs[12], c.regs[13])
@@ -525,10 +533,14 @@ class FoldRowC(HeapC):
         own = buf_of(e, a, 16)
         if any(not in_live(c, b) for b in own):
             return 'own not in use'
-        if rp % 8 or not read_ok(sp, rp, ROUND * n):
-            return 'rounds aligned, ReadOk'
+        if not read_ok(sp, rp, ROUND * n):
+            return 'rounds ReadOk'
         if not prot_h(c, rp, ROUND * n):
             return 'ProtH rounds'
+        if n == 0:  # `rs = [] ∨ …`
+            return None
+        if rp % 8:
+            return 'rounds aligned'
         if any(not apart(b, s, rp, ROUND * n) for b, s in own):
             return 'OffBlocksH'
         return None

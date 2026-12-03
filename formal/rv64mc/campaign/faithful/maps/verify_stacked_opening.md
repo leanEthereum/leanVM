@@ -245,7 +245,7 @@ Every `allocate_first_fit` call is followed by the inlined `used += size` (alloc
 | `closure1` (`evaluate_basis`) | s103 | `a0 = sp + 0x208` (env), `a1`, `a2` the rotated point | `Closure1C` (W3: `StackWeight::evaluate` per claim, then `dot`; Model: the `basis` of `verifyStackedOpeningRust`); not in 2.3 | W3 |
 | `evaluate` (`GluedWeight::evaluate`) | s105 | `a0 = sp + 0x2c0` (`Result<E>`, 24 bytes), `a1` the claim (weight at 0), `a2 = point + 16 fold_start`, `a3 = |point| - fold_start` | `GluedEvalC` (W3); not in 2.3 | W3 |
 | `mul` (`E::mul`) | s106, s110 | `a0`, `a1`; `a2`, `a3` | `EMulC` | F1 |
-| `multilinearEvalE` | s107 | `a0 = sp + 0x2c0`, `a1` folded, `a2 = 2^μ`, `a3`, `a4` tail | `MultilinearEvalEC` | F4 |
+| `multilinearEvalE` | s107 | `a0 = sp + 0x2c0`, `a1` folded, `a2 = 2^μ`, `a3`, `a4` tail | `MultilinearEvalEC`; since F's `f671125ee2` its `Pre` asks the slot apart from both slices (`mle = [] ∨ a0 + ResultE.byteSize ≤ a1 ∨ a1 + 16·|mle| ≤ a0`, and the same for the point): the slot is in the frame, `folded` a heap block and the tail inside `point`, a heap block, so both follow from the stack bound | F4 |
 | `capacityOverflow` | s64 | | none: 1309 refuted (`32 f ≤ 192`) | |
 | `panicBoundsCheck` | s115 to s118 (table[0..3]), s120 (`what[μ]`), s122, s123 (`halves[0..1]`), s124, s127 (`queries[ℓ]`) | | none: refuted by `NextScalarsC` (lengths 4, 2), `SubspaceAtC` (`μ + 1` values), `DeriveConfigC` (`|queries| = L`) | |
 | `sliceIndexFail` | s121 (`fold_start ≤ |point|`), s125 (`2^μ ≤ |folded|`), s126 (`6 ≤ |point|`) | | none: refuted (`fold_start ≤ |alphas|`, `|folded| = 2^μ + f`, `|point| = log_n`) | |

@@ -59,7 +59,6 @@ theorem root_succ (n i : Nat) (h : i < n) :
   rw [he]
   simp
 
-set_option maxRecDepth 8192 in
 set_option rv_sym.heap true in
 theorem tail {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
     (hL : GenF.Verifier.Whir.SubspaceRoots.Link.WF p L) {needM : Nat}

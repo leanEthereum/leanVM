@@ -35,7 +35,7 @@ open Rv64mc.GenF.Verifier.Whir.DeriveConfig (Link tmpl)
 open Rv64mc.ProofF.Drop.VecVecForm (allocAt_above)
 
 /-- **The entry's facts**: the template and its callees (`grow_one` at `needG` bytes of stack), the image's allocator,
-the static data (`data` in `env.data`, the slices inside `[staticLo, staticHi)`), the contract's precondition, its
+the static data (`data` in `env.data`), the contract's precondition, its
 stopping hypothesis and its continuation. -/
 structure Ent (env : EnvH) (p : Lprog (Op Reg) Reg) (i needG : Nat) (L : Link) (live : List Hole) (τ : Nat)
     (Q : State rvIsa → Prop) (ret top : Word) (rest : List Frame) (regs : Reg → Word) (m : MachineState) :
@@ -46,8 +46,6 @@ structure Ent (env : EnvH) (p : Lprog (Op Reg) Reg) (i needG : Nat) (L : Link) (
   hD : L.d_ALLOCATOR.addr = 0xa0002008#64
   hT : L.d_c960_dba1010e.addr = 0xa0001928#64
   hdata : ∀ q ∈ data, q ∈ env.data
-  hlo : env.staticLo.toNat ≤ 0xa0000bb8
-  hhi : 0xa0001928 ≤ env.staticHi.toNat
   haff : AffSpecT env p L.allocateFirstFit.idx
   hgrow : GrowOneSpecT env 8 8 p L.growOne.idx needG
   hhalt : HaltH env p L.halt.idx

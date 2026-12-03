@@ -23,7 +23,6 @@ open Rv64mc.ProofF.Whir.SubspaceAt (total_upd ofNat_inj live_in_heap subK)
 theorem alignSize_le (s : Nat) : alignSize s ≤ s + 24 := by
   unfold alignSize alignUp minSize; omega
 
-set_option maxRecDepth 8192 in
 set_option rv_sym.heap true in
 theorem grow {env : EnvH} (hae : env.alloc = AllocEnv.image) {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link}
     (hp : p[i]? = some (tmpl L)) (hL : GenF.Verifier.Whir.SubspaceRoots.Link.WF p L) {needG : Nat}

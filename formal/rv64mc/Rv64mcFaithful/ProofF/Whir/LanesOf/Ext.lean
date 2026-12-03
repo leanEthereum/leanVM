@@ -57,7 +57,8 @@ theorem ext_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {row :
   have hsp := E.sp
   have hstk := E.stk
   have hpre := E.pre
-  obtain ⟨-, ⟨hs8, hs1, hs2⟩, h13, ⟨hr8, -, -, -⟩, -⟩ := hpre
+  obtain ⟨-, ⟨hs8, hs1, hs2⟩, h13, -⟩ := hpre
+  have hr8 := row_al E.pre
   obtain ⟨h2, h8, h9, h18, h11, ⟨c21, c22, c23, c24, c25, c26, c27⟩, ⟨hsv, hfr, hst, hcd⟩, h, hA, -, hτ⟩ := hS
   have wf := hw.winFacts
   unfold WinFacts at wf

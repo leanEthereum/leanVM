@@ -183,24 +183,33 @@ theorem row_kept {env : EnvH} {row : List Word} {live : List Hole} {τ : Nat} {r
     {m M : MachineState} (hP : LanesPre env row live [] τ regs m)
     (hF : FrameW (HeapW env live [] (SretOut GenF.Layouts.Vec.byteSize) regs m) m M) :
     ∀ k (h : k < row.length), M.getMem (regs .x12 + BitVec.ofNat 64 (8 * k)) = row[k] := by
-  obtain ⟨-, -, -, ⟨-, -, ⟨hlt, hpr⟩, hw⟩, hap⟩ := hP
   intro k hk
+  obtain ⟨-, -, -, h0 | ⟨⟨-, -, ⟨hlt, hpr⟩, hw⟩, hap⟩⟩ := hP
+  · subst h0; simp at hk
   have e : (regs .x12 + BitVec.ofNat 64 (8 * k)).toNat = (regs .x12).toNat + 8 * k := toNat_add_ofNat (by omega)
   rw [hF _ fun hW => ?_, hw k hk]
   obtain ⟨h1, h2, h3⟩ := hpr (regs .x12 + BitVec.ofNat 64 (8 * k)) (by omega) (by omega)
   rcases hW with h | h | h | ⟨hb, ht, hp⟩
   · exact h1 h
-  · unfold SretOut ApartH at *; simp only [GenF.Layouts.Vec.byteSize] at *; omega
+  · unfold SretOut Rv64mc.Spec.Transcript.Apart at *; simp only [GenF.Layouts.Vec.byteSize] at *; omega
   · exact h2 h
   · obtain ⟨b, hb', hm⟩ := h3 hb ht
     exact hp ⟨b, hb', List.not_mem_nil, hm⟩
+
+/-- **The row is aligned** where it is not empty. -/
+theorem row_al {env : EnvH} {row : List Word} {live : List Hole} {τ : Nat} {regs : Reg → Word}
+    {m : MachineState} (hP : LanesPre env row live [] τ regs m) : row.length = 0 ∨ (regs .x12).toNat % 8 = 0 := by
+  obtain ⟨-, -, -, h0 | ⟨⟨h8, -⟩, -⟩⟩ := hP
+  · exact .inl (by simp [h0])
+  · exact .inr h8
 
 /-- **The row lies in a window**, where it is not empty. -/
 theorem row_win {env : EnvH} {row : List Word} {live : List Hole} {τ : Nat} {regs : Reg → Word}
     {m : MachineState} (hP : LanesPre env row live [] τ regs m) (hn : row.length ≠ 0) :
     (0x10000000 ≤ (regs .x12).toNat ∧ (regs .x12).toNat + 8 * row.length ≤ 0x78000000) ∨
       (0xa0000000 ≤ (regs .x12).toNat ∧ (regs .x12).toNat + 8 * row.length ≤ 0xc0000000) := by
-  obtain ⟨-, -, -, ⟨h8, hr | ⟨hw, -⟩, -, -⟩, -⟩ := hP
+  obtain ⟨-, -, -, h0 | ⟨⟨h8, hr | ⟨hw, -⟩, -, -⟩, -⟩⟩ := hP
+  · subst h0; simp at hn
   · omega
   · have e1 : (regs .x12).toNat / 8 * 8 = (regs .x12).toNat := by omega
     have e2 : ((regs .x12).toNat + 8 * row.length + 7) / 8 * 8 = (regs .x12).toNat + 8 * row.length := by omega

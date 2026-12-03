@@ -181,11 +181,11 @@ theorem post_exit {env : EnvH} {s : Model.SubspaceRust} {live : List Hole} {τ :
   refine ⟨s.roots.length, ptr, bufs, List.replicate (min s.roots.length s.inverses.length) [], ?_, ?_, ?_, ?_,
     by omega, by simpa using hpb, hbuf, by simp [Model.SubspaceRust.at, hlen], fun j hj hj' => ⟨?_, by simp⟩,
     by simp⟩
-  · simp only [Rv64mc.Layouts.Vec.cap, BitVec.add_zero]
+  · simp only [GenF.Layouts.Vec.cap, BitVec.add_zero]
     rw [MachineState.getMem_setMem_ne ne16, MachineState.getMem_setMem_ne ne8]; simp
-  · simp only [Rv64mc.Layouts.Vec.ptr]
+  · simp only [GenF.Layouts.Vec.ptr]
     rw [MachineState.getMem_setMem_ne ne816]; simp
-  · simp [Rv64mc.Layouts.Vec.len, Model.SubspaceRust.at, hlen]
+  · simp [GenF.Layouts.Vec.len, Model.SubspaceRust.at, hlen]
   · simp [Model.SubspaceRust.at, hlen]
   · simp only [List.length_map] at hj
     rcases hbuf with ⟨h0, -⟩ | ⟨-, b, rfl, hba, hbs⟩

@@ -48,7 +48,7 @@ def FillI (env : EnvH) (L : Link) (live : List Hole) (τ : Nat) (regs : Reg → 
   FillC env L live τ regs m j R M ∧ R .x12 = R .x7 + BitVec.ofNat 64 (8 * j) ∧
     R .x11 = BitVec.ofNat 64 ((regs .x11).toNat - 1)
 
-set_option maxRecDepth 8192 in
+set_option maxRecDepth 8192 in -- the closing `omega` over `2 ^ 64` and the 64-bit literal's `toNat`
 /-- **A frame word at an offset** at or above another, both from `-0x1d0` up. -/
 theorem off_le {top c d : Word} (ht : 0x1d0 ≤ top.toNat) (hd : 0xfffffffffffffe30#64 ≤ d) (h : d ≤ c) :
     top + d ≤ top + c := by
@@ -66,7 +66,6 @@ theorem off_le {top c d : Word} (ht : 0x1d0 ≤ top.toNat) (hd : 0xfffffffffffff
   clear e
   omega
 
-set_option maxRecDepth 8192 in
 /-- **The exit's words from the saves and the slots.** -/
 theorem exit_reads {m M : MachineState} {top : Word} {regs : Reg → Word} {A lc rc rp len : Word}
     (ht : 0x1d0 ≤ top.toNat) (hsv : SavedH m top regs M)
@@ -411,7 +410,6 @@ theorem kShl_bits {i : Nat} (h : i < 2 ^ 64) :
     rw [BitVec.toNat_and, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
     rw [show (63#64 : Word).toNat = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]]
 
-set_option maxRecDepth 8192 in
 set_option rv_sym.heap true in
 theorem fill {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
     {live : List Hole} {τ : Nat} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame}
@@ -509,7 +507,6 @@ theorem fill {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[
     exact hend _ _ (hj1 ▸ ⟨rp, lp, g, X, by omega, hn28, hRH', hrp8, hlp8, hr1', hw', hF', hS', hcode', rfl, rfl, rfl,
       rfl, rfl, rfl, rfl, hmem'⟩)
 
-set_option maxRecDepth 8192 in
 set_option rv_sym.heap true in
 theorem fillEnd {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
     (hL : GenF.Verifier.Whir.SubspaceRoots.Link.WF p L)

@@ -165,7 +165,7 @@ def case_lanes(g, cap):
     sret = SP + 8 * rng.randrange(0, 8)
     row, where = place(rng, cap, 8 * n, addrs[0], SP + 128)
     if n == 0 and rng.random() < 0.5:
-        row = 8
+        row = rng.choice([8, 9, 13, sret])  # an empty row's pointer is never read: any value, even on the slot
     fill(cap, row, [rng.getrandbits(64) for _ in range(n)])
     return [sret, level, row, n], tau
 
@@ -258,7 +258,7 @@ def case_foldrow(g, cap):
         fill(cap, ptr, [g.word() for _ in range(2 * n)])
     rp, _ = place(rng, cap, 32 * nr, addrs[1], SP + 128)
     if nr == 0 and rng.random() < 0.5:
-        rp = 8
+        rp = rng.choice([8, 9, 13, ptr])  # no rounds: the pointer is never read, any value, even in the buffer
     fill(cap, rp, [g.word() for _ in range(4 * nr)])
     return [hdr, g.word(), rp, nr], tau
 

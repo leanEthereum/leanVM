@@ -5,7 +5,7 @@
   again (`InnerI i (j + 1)`) or to the tail (index 964, `TailI i`): one word `v` of the layer rewritten to
   `v.square() + root * v` with `clmul` inlined. The executor runs in six stretches, naming between them the loaded
   word, its reversal (`reverse_net`), the reversed operands' low product (`Model.clmulLow`), its reversal, and the
-  new word (`baseMul_rev`, `kSquare_sqV`, `step_bits`).
+  new word (`Code`: `rev_code`, `clmulLow_code`, `step_code`).
 
   ## Main results
 
@@ -13,6 +13,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Whir.SubspaceRoots.Defs
+import Rv64mcFaithful.ProofF.Whir.SubspaceRoots.Code
 import Rv64mc.TacticH.SymTH
 import Rv64mc.Proof.Field.Reverse
 import Rv64mc.Proof.Field.ClmulLow
@@ -24,8 +25,8 @@ open LeanVM.Parameters
 open Rv64mc.GenF.Verifier.Whir.SubspaceRoots (Link tmpl)
 open Rv64mc.ProofF.Whir.SubspaceAt (total_upd ofNat_inj live_in_heap subK)
 
-set_option maxHeartbeats 2600000 in -- six executor stretches per word, clmul inlined and the square named between
-set_option maxRecDepth 8192 in
+set_option maxHeartbeats 400000 in -- six executor stretches per word, the words' identities in `Code`
+set_option maxRecDepth 8192 in -- the continuations' `rfl`s on the executor's chain of stores
 set_option rv_sym.heap true in
 theorem inner {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
     {live : List Hole} {τ : Nat} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame}
@@ -69,31 +70,17 @@ theorem inner {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p
   refine total_upd .x23 (v := v) (by rv_mem; exact hv) ?_
   rv_symTH hp stop [694] with [hlim]
   refine total_upd .x11 (v := v.reverse) ?_ ?_
-  · rv_mem
-    rw [← Rv64mc.Spec.Field.reverse_net v]
-    simp only [Rv64mc.Spec.Field.swapBits, Rv64mc.Spec.Field.bswap]
+  · rv_mem; exact rev_code v
   rv_symTH hp stop [812] with [hlim]
   refine total_upd .x11 (v := Model.clmulLow rt.reverse v.reverse) ?_ ?_
-  · rv_mem
-    simp only [Model.clmulLow, Rv64mc.Proof.Field.ClmulLow.classMask_0, Rv64mc.Proof.Field.ClmulLow.classMask_1,
-      Rv64mc.Proof.Field.ClmulLow.classMask_2, Rv64mc.Proof.Field.ClmulLow.classMask_3]
-    ac_rfl
+  · rv_mem; exact clmulLow_code v.reverse rt.reverse
   rv_symTH hp stop [902] with [hlim]
   refine total_upd .x11 (v := (Model.clmulLow rt.reverse v.reverse).reverse) ?_ ?_
-  · rv_mem
-    rw [← Rv64mc.Spec.Field.reverse_net (Model.clmulLow rt.reverse v.reverse)]
-    simp only [Rv64mc.Spec.Field.swapBits, Rv64mc.Spec.Field.bswap]
+  · rv_mem; exact rev_code _
   rv_symTH hp stop [956] with [hlim]
   refine total_upd .x10 (v := (Rv64mc.Proof.Whir.SubspaceAtW.step (rootOf (regs .x11).toNat k)
     ((st (regs .x11).toNat k).2[j]'(by omega))).toBitVec) ?_ ?_
-  · rv_mem
-    rw [← Rv64mc.Proof.Whir.SubspaceAtW.step_bits, show ∀ b, Model.reduce (Model.spread b) = Model.kSquare b from
-      fun _ => rfl, ← hvdef, ← hrtdef, baseMul_rev, Rv64mc.ProofF.Whir.SubspaceAt.kSquare_sqV]
-    simp only [redH, Rv64mc.ProofF.Whir.SubspaceAt.sqV, Rv64mc.ProofF.Whir.SubspaceAt.sqH,
-      Rv64mc.ProofF.Whir.SubspaceAt.sqL, Model.spreadTail, Model.spreadStep, Model.clmulLow,
-      Rv64mc.Proof.Field.ClmulLow.classMask_0, Rv64mc.Proof.Field.ClmulLow.classMask_1,
-      Rv64mc.Proof.Field.ClmulLow.classMask_2, Rv64mc.Proof.Field.ClmulLow.classMask_3]
-    ac_rfl
+  · rv_mem; exact step_code hvdef.symm hrtdef.symm
   rv_symTH hp stop [448, 964] with [hlim]
   all_goals
     have hqa : ∀ a, spR (regs .x2) ≤ a → a ≠ lp + BitVec.ofNat 64 (8 * j) := fun a ha e => by

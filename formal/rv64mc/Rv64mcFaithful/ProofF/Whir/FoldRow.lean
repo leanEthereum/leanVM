@@ -33,7 +33,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p
     (hnD : 0x200 + needD ≤ need) (hnA : 0x200 + needA ≤ need) : FoldRowC env p i need := by
   intro values rs live own τ Q ret top rest regs m hpre hstop hk
   obtain ⟨⟨⟨hra, hsp⟩, hstk, hst, ⟨hP, hH⟩, hal⟩, hW⟩ := hpre
-  obtain ⟨hslot, hEV, h13, hRA, hr8, hRO, hPR, hOB⟩ := hP
+  obtain ⟨hslot, hEV, h13, hRA, hRO, hPR, hRS⟩ := hP
   obtain ⟨h, hA0, hol, -⟩ := hH
   obtain ⟨cap, P, buf, ebs, hcap, hptr, hlen, hle, hlt, hwP, hbuf, hebl, hel, rfl⟩ := hEV
   simp only [List.length_map] at hle hlen hebl hel
@@ -48,8 +48,8 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p
     intro l hl
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hl
     exact (hel k (by omega) hk).2
-  rw [hebs, List.append_nil] at hol hstop hk hOB
-  simp only [Rv64mc.Layouts.Vec.cap, Rv64mc.Layouts.Vec.ptr, Rv64mc.Layouts.Vec.len, BitVec.add_zero] at hcap hptr hlen
+  rw [hebs, List.append_nil] at hol hstop hk hRS
+  simp only [GenF.Layouts.Vec.cap, GenF.Layouts.Vec.ptr, GenF.Layouts.Vec.len, BitVec.add_zero] at hcap hptr hlen
   have hB : BufE m P values := fun t ht => by
     have := (hel t ht (by omega)).1
     simpa only [List.getElem_map] using this
@@ -88,6 +88,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p
       inWindow (regs .x12 + BitVec.ofNat 64 (32 * k) + BitVec.ofNat 64 o) 8 = true := fun k hk o ho => by
     rcases hRO with h0 | ⟨hw, -⟩
     · simp only [GenF.Layouts.FoldRound.byteSize] at h0; omega
+    have hr8 := (hRS.resolve_left (by rintro rfl; simp at hk)).1
     have e1 : (regs .x12).toNat / 8 * 8 = (regs .x12).toNat := by omega
     simp only [GenF.Layouts.FoldRound.byteSize] at hw
     rw [e1, BitVec.ofNat_toNat, BitVec.setWidth_eq] at hw
@@ -113,7 +114,8 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p
       · exact hpr.1 ⟨h1, by rw [hsp]; exact h2⟩
       · rcases Nat.eq_zero_or_pos cap with hz | hpos
         · omega
-        · have hob := hOB _ (by rw [(hbo hpos).2]; exact List.mem_singleton_self _)
+        · have hob := (hRS.resolve_left (by rintro rfl; simp at hk)).2 _
+            (by rw [(hbo hpos).2]; exact List.mem_singleton_self _)
           have := Shared.le_alignSize (16 * cap)
           simp only [Hole.stop, GenF.Layouts.FoldRound.byteSize] at hob
           omega
@@ -176,7 +178,8 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p
   refine pro hp hL hd hlim hal hW hst hra hsp h13 (by omega) hhd hh24 hh8 hptr hlen
     (fun hpos => by have := (hPv (by omega)).2.2; omega) hB (fun R M hO => ?_) hexit
   have hk0 : 0 < rs.length := hO.2.2.2.1
-  exact outer hp hL (keepAbove hC) hn hstk hal hW hrs (hro hk0) hr8 hle (fun h => hPv (by omega)) hwin hRd hexit
+  exact outer hp hL (keepAbove hC) hn hstk hal hW hrs (hro hk0)
+    (hRS.resolve_left (by rintro rfl; simp at hk0)).1 hle (fun h => hPv (by omega)) hwin hRd hexit
     rs.length R M
     ⟨0, by simp, hO⟩
 
