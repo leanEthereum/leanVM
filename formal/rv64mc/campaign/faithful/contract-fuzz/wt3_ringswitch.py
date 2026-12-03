@@ -15,7 +15,12 @@
 # the entry's plus the point's block); every doubleword written in the stack, `Out`, the allocator's static or the
 # heap outside the blocks in use not owned; the ABI's registers; `GrindAt`'s `x10` at label 23. Where the `Pre`
 # fails, the outcome is tabulated (`excluded ...`). MUT=1 switches on `rs-post-target`, `rs-stop-nofail` and
-# `rs-grind-err` (the last checked here at label 23).
+# `rs-grind-err` (the last checked here at label 23); any other MUT is a comma-separated list of mutation names.
+#
+# Where the `Pre` holds, every cut predicate of `t3rs.CUTS` is checked at its label as `capture.py --cut` does, through
+# a shim (`Shim`: the registers, memory, the blocks in use tracked at each allocator entry and return, the top of the
+# heap, and a frame with the entry registers and the contract's snapshot); visits are tabulated per cut and shape
+# (`|s|` empty, 1 to 9, 64 or other; the transcript checked or not). Mode `cuts` draws `|s|` from those classes.
 import sys, random, time, copy
 HERE = sys.argv[1]; ELF = sys.argv[2]; MODE = sys.argv[3]; N = int(sys.argv[4]); SEED = int(sys.argv[5])
 sys.path.insert(0, HERE)
@@ -24,15 +29,18 @@ from llff import align_size
 from contracts import common, t2, t3rs
 if len(sys.argv) > 6 and sys.argv[6] == '1':
     common.MUT.update({'rs-post-target', 'rs-stop-nofail', 'rs-grind-err'})
+elif len(sys.argv) > 6:
+    common.MUT.update(sys.argv[6].split(','))
 MUT = common.MUT
 
 BOT = 0x20000000; TOP = 0x78000000; SP = 0xbfff0000; STACKLIM = 0xb0000000; RET = 0x80000000
 ALLOC = 0xa0002008; SELF = ALLOC + 8; STAT = 48
-RS = 0x80014fe0; AFF = 0x80000c3c
+RS = 0x80014fe0; AFF = 0x80000c3c; DEALLOC = 0x800009a4
 M64 = (1 << 64) - 1
 rng = random.Random(SEED)
 E = emu_fast.FastEmu(ELF)
 stats = {}
+cutstats = {}
 
 
 def bump(k): stats[k] = stats.get(k, 0) + 1
@@ -42,10 +50,13 @@ def fail(*a):
     print('FAIL', MODE, *a, flush=True); bump('FAIL')
 
 
-def go(pc, args, limit=30_000_000):
+def go(pc, args, limit=30_000_000, entry=None):
     E.x = [rng.getrandbits(64) for _ in range(32)]; E.x[0] = 0; E.x[2] = SP
     for i, v in enumerate(args): E.x[10 + i] = v
     saved = list(E.x)
+    if entry is not None:
+        saved[1] = RET
+        entry(list(saved))
     E.written = set(); E.steps = 0
     try:
         r = E.run(pc, RET, limit)
@@ -136,6 +147,50 @@ class Call:
         self.regs, self.sp, self.emu, self.cap = regs, SP, E, Cap()
 
 
+SEQ = [0]
+
+
+class Frame:
+    def __init__(self, d):
+        SEQ[0] += 1
+        self.seq0, self.sp, self.regs = SEQ[0], SP, None
+        c = type('CC', (), {})()
+        c.con, c.data = t3rs.RingSwitchC(), d
+        self.cons = [c]
+
+
+class Shim:
+    """What `t3rs`'s cut predicates read of `capture.py`'s state: `x`, memory, `live` (each block in use,
+    its size from the allocator's result), `hi` (the top hole's start), `stack[-1]` (the call's frame)."""
+    def __init__(self, frame):
+        self.stack, self.live, self.errs = [frame], {b: (z, 0) for b, z in live.items()}, []
+        self.pend = {}
+
+    x = property(lambda self: E.x)
+    hi = property(lambda self: hi())
+
+    def __getattr__(self, k): return getattr(E, k)  # memory reads: `peek`, `rb`, `get_bytes`
+
+    def on_aff(self, em):
+        self.pend[em.x[1]] = (em.x[10], em.x[2])
+
+    def on_ret(self, em, ra):
+        res, sp = self.pend.get(ra, (None, None))
+        if res is None or em.x[2] != sp: return
+        del self.pend[ra]
+        if E.peek(res + 8): self.live[E.peek(res)] = (E.peek(res + 16), 1)
+
+    def on_dealloc(self, em):
+        b, z = em.x[11], align_size(em.x[13])
+        if self.live.get(b, (None,))[0] != z: self.errs.append('deallocate %x+%d: not in use' % (b, z))
+        self.live.pop(b, None)
+
+
+def shape(ns, tr):
+    sz = 'empty' if ns == 0 else 's1-9' if ns < 10 else 's64' if ns == 64 else 'sother'
+    return '%s %s' % (sz, 'checked' if E.rb(tr + 352) & 1 else 'unchecked')
+
+
 def put_transcript(tr, q, kind):
     for k in range(25): E.poke(tr + 24 + 8 * k, rng.getrandbits(64))
     np_ = rng.randrange(0, 5)
@@ -160,7 +215,10 @@ def put_transcript(tr, q, kind):
         for _ in range(60000):
             E.poke(a, rng.getrandbits(64)); E.poke(a + 8, rng.getrandbits(64))
             tt = copy.deepcopy(t)
-            if t2.grind_ref(E, tt, 13) == 'ok': return True
+            try:
+                if t2.grind_ref(E, tt, 13) == 'ok': return True
+            except t2.Panic:  # the `Proof` laid over the ground tag (`Pre` fails)
+                return False
         return False
     return True
 
@@ -196,17 +254,19 @@ def frame_ok(outs, own):
     return None
 
 
-def case(room_mode):
+def case(room_mode, cuts_mode=False):
     E.reset(); empty_heap(); live.clear()
     for _ in range(rng.randrange(0, 4)):
         alloc(rng.randrange(1, 400))
     kind = rng.choice(['ok', 'ok', 'ok', 'checked', 'ground', 'short', 'panic'] if not room_mode else ['ok'])
+    if cuts_mode: kind = rng.choice(['ok', 'ok', 'ground', 'short', 'panic'])
     npt = rng.choice([0, 0, rng.randrange(1, 13)])
     cap = 0 if npt == 0 and rng.random() < 0.5 else npt + rng.randrange(0, 3)
     pbuf = alloc(16 * cap) if cap else 8
     point = [rnd_e() for _ in range(npt)]
     if cap: put_elems(pbuf, point)
-    ns = rng.choice([0, 0, rng.randrange(1, 5), rng.randrange(1, 25)])
+    ns = rng.choice([0, 0, rng.randrange(1, 5), rng.randrange(1, 25)] if not cuts_mode else
+                    [0, rng.randrange(1, 10), 64])
     s = [rnd_e() for _ in range(ns)]
     objs = [('slot', 64), ('hdr', 24), ('tr', 360), ('proof', 48), ('s', 16 * ns)]
     on_stack = rng.random() < 0.5
@@ -244,9 +304,40 @@ def case(room_mode):
 
     def at23(em):
         seen['x10'] = em.x[10]
-    E.hooks = {t3rs.L(23): at23}
-    r = go(RS, [slot, hdr, sp_, ns, tr])
+    hk = {}
+
+    def add(pc, fn): hk.setdefault(pc, []).append(fn)
+    add(t3rs.L(23), at23)
+    shim = None
+    if pre is None:
+        call = Call(regs); call.tau = tau
+        frame = Frame(t3rs.RingSwitchC().snap(call))
+        shim = Shim(frame)
+        sh = shape(ns, tr)
+        for name, (_m, pc, pred) in t3rs.CUTS.items():
+            def chk(em, name=name, pred=pred):
+                res = pred(shim)
+                k = (name, sh)
+                cutstats[k] = cutstats.get(k, 0) + 1
+                if res is not None: shim.errs.append('cut %s: %s' % (name, res))
+            add(pc, chk)
+        add(AFF, shim.on_aff)
+        add(DEALLOC, shim.on_dealloc)
+
+        def on_aff(em):
+            shim.on_aff(em)
+            ra = em.x[1]
+            if ra in hk: sys.exit('allocator return on a hooked pc %x' % ra)
+            E.hooks[ra] = lambda em2, ra=ra: shim.on_ret(em2, ra)
+        hk[AFF] = [on_aff]
+    E.hooks = {pc: (fs[0] if len(fs) == 1 else (lambda em, fs=fs: [f(em) for f in fs])) for pc, fs in hk.items()}
+
+    def entry(rs):
+        if shim: shim.stack[-1].regs = rs
+    r = go(RS, [slot, hdr, sp_, ns, tr], entry=entry)
     E.hooks = {}
+    if shim and shim.errs:
+        for e_ in shim.errs[:3]: fail(e_, want, 'ns %d' % ns)
     tag = '%s%s' % (want, ' room' if room_mode else '')
     if pre is not None:
         bump('excluded (%s): %s' % (pre.split(':')[0], 'ret' if r == 'ret' else r.split(':')[0]))
@@ -303,5 +394,8 @@ t0 = time.time()
 for _ in range(N):
     if MODE == 'rand': case(False)
     elif MODE == 'room': case(True)
+    elif MODE == 'cuts': case(False, True)
     else: sys.exit('mode?')
+for sh in sorted({k[1] for k in cutstats}):
+    print('cut visits, %s:' % sh, ', '.join('%s %d' % (n, cutstats[(n, sh)]) for n in t3rs.CUTS if (n, sh) in cutstats))
 print(MODE, N, 'seed', SEED, 'mut' if MUT else '', sorted(stats.items()), '%.0fs' % (time.time() - t0), flush=True)

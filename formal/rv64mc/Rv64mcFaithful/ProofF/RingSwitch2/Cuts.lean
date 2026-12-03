@@ -12,7 +12,7 @@
   products between 588 and 1203 and between 1416 and 2321 are cut further by the parts' own lemmas (`Defs.lean`'s
   parts H1 to H5 and L1 to L7), at the labels the map names.
 
-  `capture.py --cut rs-*` (`contracts/t5.py`) checks the Python twin of each at every visit on the fixtures.
+  `capture.py --cut rs-*` (`contracts/t3rs.py`) checks the Python twin of each at every visit on the fixtures.
 
   ## Main definitions
 
@@ -121,10 +121,11 @@ def Masks (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
 
 /-- **The coefficients' phase**: the sixteen samples `chs` in `cb`, the transcript at `t'` (its last state); the
 coefficients' buffer `kb` (64 `E`s, its `Vec` at `0x1f8` with capacity 64) and the powers' `pw` (8 `E`s, at `0x38`,
-`pw + 8` at `0x30`), both new; `kb` ends within the contract's drift. -/
+`pw + 8` at `0x30`), both new; the top within the three buffers (`ringSwitchP 0`: the images are not allocated
+yet, so part K can charge them); `kb` ends within the contract's drift. -/
 def Co (X : Ctx) (M : MachineState) (chs : List E) (t' : Model.TState) (cb kb pw : Hole) : Prop :=
   Ch X M 16 chs t' cb ∧ Fx X M cb ∧ Fresh X kb 1024 ∧ Fresh X pw 128 ∧ cb ≠ kb ∧ cb ≠ pw ∧ kb ≠ pw ∧
-    Hp X M (pw :: kb :: cb :: X.live) (ringSwitchP X.s.length) ∧ kb.addr + kb.size ≤ X.τ + ringSwitchD ∧
+    Hp X M (pw :: kb :: cb :: X.live) (ringSwitchP 0) ∧ kb.addr + kb.size ≤ X.τ + ringSwitchD ∧
     M.getMem (X.at_ 0x1f8) = 64#64 ∧ M.getMem (X.at_ 0x200) = BitVec.ofNat 64 kb.addr ∧
     M.getMem (X.at_ 0x38) = BitVec.ofNat 64 pw.addr ∧ M.getMem (X.at_ 0x30) = BitVec.ofNat 64 (pw.addr + 8)
 

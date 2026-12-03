@@ -93,12 +93,32 @@
   K2's `open` cut its products: their values are the code's partial masked sums, not Model values, and the frozen
   predicates on both sides of each kernel fix what it must establish.
 
+  ## Dead on purpose (WFcommon rule 17)
+
+  `campaign/faithful/contract-fuzz/liveness.py` over the template at every cut label
+  (`contract-fuzz/liveness_ringswitch.log`) reports, beyond what each cut pins, only these, each dead:
+
+  * `a1` to `a7` before a call beyond the callee's arguments (the tool takes every call to read `a0` to `a7`): at 23
+    `a4` to `a7`; at the sample labels `a1` to `a7`; at 412 `a4` to `a7`; at 1343
+    `a4` to `a7`; at 2321 `a3` to `a6`; at 2339 `a3` to `a7`; at 2420 `a4` to `a7`. The callees read at most
+    `a0 .. a3`: `grind_check` 2, `duplex` 1, `memcpy` 3, `frobenius_8` 3, `clmul` 2, `poly_eval` 4,
+    `allocate_first_fit` 4, `deallocate` 4, `halt` 1, and `do_reserve_and_handle` 4 (set at 1331 to 1335; at 412 the
+    tool's `a4` comes from its branch, which `CoefAt`'s `p < 8` excludes).
+  * `0x210 .. 0x220`: `allocate_first_fit`'s result (its `sret`, the escaped address `0x210`), written by it before
+    its loads at 44, 48, 49; 313, 320, 321; 335, 374, 375; 1369, 1375, 1376 (calls at 43, 312, 334, 1368).
+  * The tool's `*` slots: `0x1f8 .. 0x208` (within 96 bytes of the escaped `0x1f8`, `do_reserve`'s `&mut Vec`),
+    pinned by `Co` where reported, and `0x228 .. 0x288`, the saved registers, pinned by `Fr`.
+
   ## Main definitions
 
-  * `Ctx`, `sampLabel`, `coefStep`, `coefAcc`, `frobRow`, `psiStep`, `psiAcc`, `tgtStep`, `tgtAcc`, `pieces`
+  * `Ctx`, `Ctx.Ok`, `LinkOk`, `sampLabel`, `coefStep`, `coefAcc`, `frobRow`, `psiStep`, `psiAcc`, `tgtStep`,
+    `tgtAcc`, `pieces`
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Contracts.RingSwitch
+import Rv64mcFaithful.ProofF.Heap.Step
+import Rv64mc.GenF.Needs
+import Rv64mc.GenF.Tmpl.Verifier.RingSwitch.RingSwitch
 
 namespace Rv64mc.ProofF.RingSwitch2
 
@@ -136,7 +156,48 @@ def Wr : Word → Prop := HeapW X.env X.live X.bp RingSwitchOut X.regs X.m
 /-- The images, `s.map (ring_psi · g)`. -/
 def images (g : List E) : List E := X.s.map (Model.ringPsiRust · g)
 
+/-- **The call's constants every part takes**, with `need` bytes of stack; none depends on the state at a cut:
+* `need_ge`: the generated need, so that every call's callee need fits below the frame (parts A, C, D, E, F, K, N,
+  O, B: the calls).
+* `room`, `align`: `HoldsTH`'s entry room and the stack top's alignment (every part: the frame's `0x290` bytes and
+  the callees' needs below `X.sp`, `X.sp`'s 16-alignment at each call).
+* `win`: the windows at the entry (`top ≤ 0xc0000000`, the heap and the allocator's static inside theirs, the code
+  between them); at a cut's state by `WindowsH.after` from `Fr`'s `M.code = X.m.code` (every part: every load and
+  store in a window, `allocFacts`).
+* `alloc`: the image's allocator (parts C, F, K: `AffSpecT.site`, `alloc_site` through `offs`; B, K, O:
+  `DeallocSpecTC.site`, `dealloc_site`).
+* `d8888`, `daaaa`: the two static words the code loads (part F: `0xaaaa..` at label 347, `0x8888..` at 371).
+Not here: `KeccakFData` and the stack limit's alignment, which only the callees' image theorems (`duplex`,
+`grind_check`) need, not a part (the parts take the callees' contracts); the Link's addresses (`LinkOk`). -/
+structure Ok (need : Nat) : Prop where
+  need_ge : GenF.Needs.Verifier.RingSwitch.RingSwitch ≤ need
+  room : X.env.stackLimit.toNat + need ≤ X.top.toNat
+  align : X.top.toNat % 16 = 0
+  win : WindowsH X.env X.top X.m
+  alloc : X.env.alloc = AllocEnv.image
+  d8888 : (0xa0000348#64, 0x8888888888888888#64) ∈ X.env.data
+  daaaa : (0xa00003e0#64, 0xaaaaaaaaaaaaaaaa#64) ∈ X.env.data
+
+variable {X} in
+/-- The image's allocator offsets. -/
+theorem Ok.offs {need : Nat} (h : X.Ok need) : Heap.Offs X.env.alloc := Heap.offs_of_image h.alloc
+
+variable {X} in
+/-- **`Ok` from `RingSwitchC`'s entry**: `HoldsTH`'s entry (any `Pre`) gives `room`, `align` and `win`; the image
+theorem's environment facts (`hae`, the two static words, the generated need) give the rest. -/
+theorem Ok.of_entry {need : Nat} {Pre : (Reg → Word) → MachineState → Prop} {ret : Word}
+    (h : HoldsTH.pre X.env need Pre ret X.top X.regs X.m) (hn : GenF.Needs.Verifier.RingSwitch.RingSwitch ≤ need)
+    (hae : X.env.alloc = AllocEnv.image) (h1 : (0xa0000348#64, 0x8888888888888888#64) ∈ X.env.data)
+    (h2 : (0xa00003e0#64, 0xaaaaaaaaaaaaaaaa#64) ∈ X.env.data) : X.Ok need :=
+  ⟨hn, h.1.2.1, h.1.2.2.2.2, h.2, hae, h1, h2⟩
+
 end Ctx
+
+/-- **The template's Link facts the parts take** (a `Ctx` holds no Link): the allocator's static and the two static
+words' addresses (`L.d_c8_d07a1b83` the class mask `0x8888..`, `L.d_c8_6893a08c` `0xaaaa..`). `rfl` at the image's
+link. -/
+def LinkOk (L : GenF.Verifier.RingSwitch.RingSwitch.Link) : Prop :=
+  L.d_ALLOCATOR.addr = 0xa0002008#64 ∧ L.d_c8_d07a1b83.addr = 0xa0000348#64 ∧ L.d_c8_6893a08c.addr = 0xa00003e0#64
 
 /-- The label of sample `k`'s `duplex` set-up (`set a0, s6`), where both of sample `k - 1`'s paths meet. -/
 def sampLabel (k : Nat) : Nat :=

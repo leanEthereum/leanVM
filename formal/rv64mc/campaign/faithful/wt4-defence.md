@@ -91,6 +91,64 @@ Five contracts T3 owns and no earlier wave froze (`status.md` had them `todo`): 
 
 **Python and fuzz.** `contracts/t2.py`'s `NextScalarsC.post` checks the second word on `err` (mutation `scalars-err-code`); `wt2.py scalarserr` builds stream-exhausted states (both exits, checked and unchecked, `n_pending` 0 to 3): seed 951, 3000 cases, `[('ok err first', 1558), ('ok err later', 1442)]`, 0 failures, the hole list back to the empty heap's each time (`run_wt2_scalarserr_951.log`); `MUT=1` seed 952: 300 of 300 fail (`run_wt2_scalarserr_mut_952.log`). Capture on all 36 words files, `--flips 1 --seed 953` (`run_capture_t2_errcode_953.log`): `6391 calls checked, 0 failures`, rc 0; the fixtures reach no `Err` of `next_scalars` (a capture mutation run on four truncated fixtures checked 0 calls), so the unit mode is the evidence for the new conjunct.
 
+## Round 1 review of the cuts: fixes (`review-wt4-ringswitch.md`; brief `campaign/briefs/brief-rs-cuts-r2.md`)
+
+Uncommitted in the tree for the lead. `RingSwitchC` unchanged; the only cut changed is `Co`'s top (M1, by the lead); rule 17's liveness pass found no other cut to change.
+
+### M1. `Co`'s top at `ringSwitchP 0`
+
+**What.** By the lead: `RingSwitch2/Cuts.lean`'s `Co` takes `Hp X M (pw :: kb :: cb :: X.live) (ringSwitchP 0)` (the three buffers; the images not yet allocated, so part K charges them against `Im`'s `ringSwitchP |s|`), its docstring says why; `contracts/t3rs.py`'s `co` checks `rs_p(0)`. New mutation `rs-co-top` (`Co`'s top at `ringSwitchP 0 - 32`, more than `minSize` low), listed in `t3rs.py`'s header.
+
+**Evidence.**
+* `lake build Rv64mcFaithful.ProofF.RingSwitch2.Cuts` (lean-slot, `LEAN_SLOTS=12 LEAN_SLOT_MIN_FREE=40 LEAN_SLOT_NOSCOPE=1`): `Build completed successfully (4469 jobs).`, rc 0, no warning from the module.
+* `capture.py --mode contracts --contracts rs --cut rs-grind --cut rs-coef --cut rs-mul --cut rs-mulend --cut rs-sq --cut rs-coefdone --flips 1 --seed 961 --jobs 6` on the 36 words files (`run_capture_t3rs_co_961.log`): `summary: contracts rs, 72 runs, 12 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors, 0 cut failures, ...`, rc 0; held 12 `rs-grind`, 96 `rs-coef`, 768 `rs-mul`, 768 `rs-mulend`, 6144 `rs-sq`, 12 `rs-coefdone`.
+* Negative control on capture, `--mutate rs-co-top`: not reachable on the fixtures. On all 36 words files (`--cut rs-coef --cut rs-coefdone --mutate rs-co-top --seed 963 --jobs 2`, `run_capture_t3rs_mut_co_top_963.log`): `summary: contracts rs, 36 runs, 12 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors, 0 cut failures, ...`, rc 0 (`rs-coef` held 8 a call): at every captured call the three buffers fit in holes below the entry's top, so the top never comes within 32 bytes of `τ + ringSwitchP 0`. The unit driver, whose heap is free above the entry's blocks, catches it (next point).
+* Negative control in the unit driver, `wt3_ringswitch.py ... cuts 40 972 rs-co-top` (`run_wt3rs_cuts_mut_co_top_972.log`): 66 failures, all `cut rs-coef: Hp: the top above tau + 1376`, in every `Ok` case (empty, short and 64-element `s`).
+
+### m1. The cuts after `GrindAt` visited on other shapes (unit driver)
+
+**What.** `wt3_ringswitch.py` now runs every predicate of `t3rs.CUTS` at its label wherever the `Pre` holds, as `capture.py --cut` does, through a shim (`Shim`: the registers and memory of the emulator; `live`, the blocks in use, kept at each `allocate_first_fit` entry and return and each `deallocate` entry; `hi`, the top hole's start; `stack[-1]`, a frame with the entry registers, a fresh `seq0` per case, and the contract's snapshot `RingSwitchC.snap`). A failing cut is a `FAIL`. Visits are tabulated per cut and shape: `|s|` empty, 1 to 9, 64 or other, and the transcript checked (`ground` cases, a nonce ground to pass) or not. New mode `cuts` draws `|s|` from `{0, 1..9, 64}` and the kind from `ok`, `ground`, `short`, `panic`; the 6th argument may name mutations (`rs-co-top`, `rs-cut-psi`, ...). One driver bug fixed: the `ground` search could hit `absorb`'s panic when the layout put the `Proof` header over the transcript's ground tag (a `Pre` failure), which raised out of the driver; it now counts as `ground not found`. `run_wt3_ringswitch.sh` lists the new runs.
+
+**Evidence** (all in `contract-fuzz/`, every run under `timeout`, `python3 -I`).
+* `cuts 300` seeds 974, 975 (`run_wt3rs_cuts_974.log`, `run_wt3rs_cuts_975.log`): 0 failures; `cuts 300 seed 974 [... ('ok err', 42), ('ok ok heap', 59), ('ok ok s empty heap', 27), ('ok ok s empty stack', 34), ('ok ok stack', 60), ('ok panic stop', 42)] 494s` and `cuts 300 seed 975 [... ('ok err', 49), ('ok ok heap', 65), ('ok ok s empty heap', 20), ('ok ok s empty stack', 28), ('ok ok stack', 53), ('ok panic stop', 49)] 485s`. Visits, both seeds summed (`samp` is each of `rs-samp1` .. `rs-samp15`):
+
+| shape | grind | samp | coef | mul, mulend | sq | coefdone | psi, psiend | tgt | tgtdone |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `s` empty, unchecked | 83 | 64 | 512 | 4096 | 32768 | 64 | 0 | 512 | 64 |
+| `s` empty, checked | 57 | 45 | 360 | 2880 | 23040 | 45 | 0 | 360 | 45 |
+| `|s|` 1 to 9, unchecked | 103 | 80 | 640 | 5120 | 40960 | 80 | 3408 | 640 | 80 |
+| `|s|` 1 to 9, checked | 57 | 46 | 368 | 2944 | 23552 | 46 | 2160 | 368 | 46 |
+| `|s|` 64, unchecked | 92 | 74 | 592 | 4736 | 37888 | 74 | 37888 | 592 | 74 |
+| `|s|` 64, checked | 45 | 37 | 296 | 2368 | 18944 | 37 | 18944 | 296 | 37 |
+
+  So `Im`'s empty disjunct, `Tgt`'s dangling `8` and `0xd0 = 0` (at every `rs-tgt`, `rs-tgtdone` visit with `s` empty), part K's direct edge 1362 to 2332 (`rs-coefdone` followed by `rs-tgt` with no `rs-psi`), and the `n`-dependent conjuncts at `n ≠ 64` (`Im`'s `0xd0`, `Hp` at `ringSwitchP n`, `Img`'s `i < n`, `Tgt`'s images) all have visits; `rs-grind` beyond `rs-samp1` are its `Err` visits (stream exhausted, a nonce failing).
+* The existing modes rerun with the cut hooks (`run_wt3_ringswitch.sh`'s seeds; each final line identical to the T5 run's but for the time, so the hooks change no outcome): `rand 600` seeds 936 to 939 and `room 400` seed 940, 0 failures (`room 400 seed 940 [... ('ok ok room heap', 51), ('ok ok room s empty heap', 57), ('ok ok room s empty stack', 47), ('ok ok room stack', 64), ('ok stop, no Room', 128)] 299s`); their cut visits, summed: `s` empty 732 / 389 `rs-grind` (unchecked / checked), 558 / 169 `rs-coefdone`, 4464 / 1352 `rs-tgt`; `|s|` 1 to 9 377 / 108 `rs-coefdone`, 9144 / 2784 `rs-psi`; other `|s|` (10 to 24) 174 / 50 `rs-coefdone`, 23072 / 6944 `rs-psi`. In `room`, the cuts before a failing allocation are checked too.
+* Mutations: `rand 300 941 1` (`run_wt3rs_mut_941.log`): `[('FAIL', 355), ...]`, the T5 run's 268 plus 87 `cut rs-grind: mutated: GrindAt wants a panic` (the cut hook catching `rs-grind-err`); `cuts 40 973 rs-cut-psi` (`run_wt3rs_cuts_mut_psi_973.log`): 51 failures, all `cut rs-psi: Psi 0 0: (psi, power)`, one per `Ok` case with `s` nonempty; `rs-co-top` above.
+
+### m2. `cut_grind` fails where the reference panics
+
+**What.** By the lead: `t3rs.py`'s `cut_grind` returns `GrindAt: reached where the reference panics` when `d['kind'] == 'panic'`.
+
+**Evidence.** The capture above and every unit run pass with it (the driver's `panic` cases never reach label 23: `absorb` panics inside `grind_check`).
+
+### m3. The call's constants: `Ctx.Ok` and `LinkOk` (`RingSwitch2/Defs.lean`)
+
+**What.** `structure Ctx.Ok (X : Ctx) (need : Nat)`, fields `need_ge : GenF.Needs.Verifier.RingSwitch.RingSwitch ≤ need`, `room : X.env.stackLimit.toNat + need ≤ X.top.toNat`, `align : X.top.toNat % 16 = 0`, `win : WindowsH X.env X.top X.m`, `alloc : X.env.alloc = AllocEnv.image`, `d8888 : (0xa0000348#64, 0x8888888888888888#64) ∈ X.env.data`, `daaaa : (0xa00003e0#64, 0xaaaaaaaaaaaaaaaa#64) ∈ X.env.data`; `Ctx.Ok.offs : Offs X.env.alloc` (by `offs_of_image`); `Ctx.Ok.of_entry`, which builds it. The Link facts cannot live in a `Ctx` (it holds no Link), so they are a separate named predicate: `LinkOk L := L.d_ALLOCATOR.addr = 0xa0002008#64 ∧ L.d_c8_d07a1b83.addr = 0xa0000348#64 ∧ L.d_c8_6893a08c.addr = 0xa00003e0#64`. The docstring lists each field and the parts that need it. Not in it: `KeccakFData` and the stack limit's alignment, which only `duplex`'s and `grind_check`'s image theorems need (no part calls `keccak_f`; parts take the callees' contracts).
+
+**Satisfiable from the entry** (`Ctx.Ok.of_entry`, proved, one term): `room`, `align` from `HoldsH.pre` inside `HoldsTH.pre` (`env.stackLimit.toNat + need ≤ top.toNat`, `top.toNat % 16 = 0`), `win` from `HoldsTH.pre`'s `WindowsH env top m` (all of `ContractXTH`'s `HoldsTH` entry, for any `Pre`); `need_ge` from the image theorem's `need` hypothesis; `alloc` the image theorem's `hae`; `d8888`, `daaaa` the image's static data (as `FromElemOpt.total_image`'s `hdat`). `LinkOk link` holds by `⟨rfl, rfl, rfl⟩` at the image's link (checked in a scratch file importing `Rv64mc.GenF.Link.Verifier.RingSwitch`, rc 0; not committed).
+
+**Evidence.** `lake build Rv64mcFaithful.ProofF.RingSwitch2.Cuts` (rebuilds `Defs`): `Build completed successfully (4479 jobs).`, rc 0, no warning from either module. `Defs.lean` now imports `ProofF/Heap/Step`, `GenF/Needs` and the template.
+
+### m4. Docstring
+
+**What.** By the lead: `Cuts.lean`'s docstring names `contracts/t3rs.py`.
+
+### WFcommon rule 17: the liveness pass
+
+**What.** `liveness.py` over `Rv64mc/GenF/Tmpl/Verifier/RingSwitch/RingSwitch.lean` at every cut label (23, the fifteen sample labels, 412, 588, 1203, 1226, 1343, 1416, 2321, 2339, 2420), output in `contract-fuzz/liveness_ringswitch.log`, compared with each cut. Every register and slot it reports is pinned by the cut, except three kinds, now listed as dead on purpose in `Defs.lean`'s docstring ("Dead on purpose"): argument registers `a1` .. `a7` the tool counts at every call though the callee reads fewer (at most `a0 .. a3`; per label in the docstring; at 412 `a4` comes from `do_reserve_and_handle`'s branch, which `CoefAt`'s `p < 8` excludes); `allocate_first_fit`'s result slots `0x210 .. 0x220`, which it writes before each load; the `*` slots `0x1f8 .. 0x208` and `0x228 .. 0x288`, pinned by `Co` and `Fr`. The log also holds a second run, by a wrapper (its source in the log) that gives each call its callee's arity: there every register reported is pinned by its cut, and the slots beyond each cut's are only `0x210 .. 0x220`. No cut changed.
+
+**Evidence.** `python3 -I campaign/faithful/contract-fuzz/liveness.py <template> <labels>`: rc 0, 25 labels; the wrapper's run rc 0. Agrees with the round-1 review's own analysis (its "How it was checked").
+
 ## Not done / open
 
 (filled in as the wave goes)

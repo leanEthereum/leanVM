@@ -6,7 +6,8 @@
 # Model's state (`Tr`), the masks, the cursors and the Model's partial values; a cut's indices are its visit count in
 # the call, so the order of visits is checked too. `MUT`: `rs-pre-cap` (`Pre`: the point's capacity zero wanted),
 # `rs-post-target` (the post's reference target), `rs-stop-nofail` (the stop: the panic not allowed), `rs-grind-err`
-# (`GrindAt`'s `Err` arm: a panic wanted), `rs-cut-psi` (`PsiAt`'s reference `psi`). Standard library only.
+# (`GrindAt`'s `Err` arm: a panic wanted), `rs-cut-psi` (`PsiAt`'s reference `psi`), `rs-co-top` (`Co`'s top at
+# `ringSwitchP 0 - 32`, more than `minSize` low). Standard library only.
 import copy
 from contracts.common import Contract, read_ok, apart, stop_exact, BOT, TOP, MUT
 from contracts.field import e_mul
@@ -353,7 +354,7 @@ def co(cap, f, d, sp):
         return r, None
     if len({cb, kb, pw}) != 3:
         return 'Co: blocks not distinct', None
-    r = hp(cap, d, [cb, kb, pw], rs_p(f.regs[13]))
+    r = hp(cap, d, [cb, kb, pw], rs_p(0) - 32 if 'rs-co-top' in MUT else rs_p(0))
     if r:
         return r, None
     if kb + align_size(1024) > d['tau'] + RS_D:
@@ -385,6 +386,8 @@ def cut_grind(cap):
         return tr_eq(cap, f.regs[14], d['m']['states'][0]) if x10 == M64 else 'GrindAt: Err where the Model is Ok'
     if 'rs-grind-err' in MUT:
         return 'mutated: GrindAt wants a panic'
+    if d['kind'] == 'panic':
+        return 'GrindAt: reached where the reference panics'
     return None if x10 != M64 else 'GrindAt: Ok where the Model fails'
 
 
