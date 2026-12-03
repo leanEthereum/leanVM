@@ -342,15 +342,11 @@ the sixteen. It is proved on polynomials (`toPoly`), where it is the product of 
 /-- Bounds on the degrees of two polynomials bound their product's by their sum. -/
 theorem degree_mul_lt {p q : (ZMod 2)[X]} {a b : ℕ} (hp : p.degree < a) (hq : q.degree < b) :
     (p * q).degree < (a + b : ℕ) := by
-  by_cases h0 : p = 0
-  · simp [h0]
-  by_cases h1 : q = 0
-  · simp [h1]
-  rw [Polynomial.degree_eq_natDegree h0] at hp
-  rw [Polynomial.degree_eq_natDegree h1] at hq
-  rw [Polynomial.degree_mul, Polynomial.degree_eq_natDegree h0, Polynomial.degree_eq_natDegree h1]
-  norm_cast at *
-  omega
+  rcases eq_or_ne q 0 with rfl | h1
+  · rw [mul_zero, Polynomial.degree_zero]
+    exact WithBot.bot_lt_coe _
+  rw [Polynomial.degree_mul, Nat.cast_add]
+  exact WithBot.add_lt_add_of_lt_of_le (Polynomial.degree_ne_bot.2 h1) hp hq.le
 
 /-- A pair of words shifted left by `j` bits, `0 < j < 64`, the shifts given as words. -/
 theorem wordsToBitVec_shiftLeft (hi lo s t : UInt64) {j : ℕ} (hs : s.toNat = 64 - j)
@@ -507,7 +503,8 @@ theorem toPoly_clmulNibbles (x y : UInt64) {t : Array (UInt64 × UInt64)} (ht : 
   | 0, _, hi, lo, _, _, h => by simpa [clmulNibbles] using h
   | k + 1, s, hi, lo, hk, hs, h => by
     have hs4 : (s - 4).toNat = 4 * k := by
-      rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by simp; omega)), hs]; simp; omega
+      have h4 : (4 : UInt64).toNat = 4 := rfl
+      rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by omega)), hs, h4]; omega
     rw [clmulNibbles]
     apply toPoly_clmulNibbles x y ht k _ _ _ (by omega) hs4
     obtain ⟨hsize, hent⟩ := ht
