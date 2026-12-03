@@ -45,7 +45,7 @@ def tailP1 (o W wv : ℕ) : List Stmt :=
     .atom (.mul (.n (W + 5)) (.n W) (.n (W + 4))),
     .atom (.assertEq (.n (W + 5)) (.n (o + 1161))),
     .atom (.const (.n (W + 6)) (word 0 0)), .atom (.const (.n (W + 7)) (word 0 0)),
-    keccakA ([.n (o + 1163), .n (o + 1164), .n (o + 1166), .n (o + 1167), .n (o + 1169), .n (o + 1170), .n (W + 6), .n (W + 7)] ++
+    keccakA ([V.n (o + 1163), .n (o + 1164), .n (o + 1166), .n (o + 1167), .n (o + 1169), .n (o + 1170), .n (W + 6), .n (W + 7)] ++
       cap5 (o + 1149)) ((List.range 13).map fun k ↦ .n (W + 8 + k))]
 
 /-- The next claim's value and pointers. -/
@@ -93,10 +93,10 @@ theorem tailT_split (o W wv : ℕ) : tailT o W wv = tailPre o W wv ⧺
 
 /-- The residual atoms of the tail before the slices' weights. -/
 def tailR1 (o W : ℕ) : List Atom :=
-  [.assertEq (.n (W + 5)) (.n (o + 1161)),
+  [Atom.assertEq (.n (W + 5)) (.n (o + 1161)),
     .load (.n (W + 24)) (.n (valf% «keccak_layer» "out")) 0, .load (.n (o + 782)) (.n (valf% «keccak_layer» "out")) 2, .load (.n (o + 809)) (.n (valf% «keccak_layer» "out")) 4] ++
-  (List.range 25).map (fun i ↦ .load (.n (W + 29 + 4 * i)) (.n (W + 25)) i) ++
-  [.load (.n (W + 25)) (.n (valf% «keccak_layer» "out")) 3]
+  (List.range 25).map (fun i ↦ Atom.load (.n (W + 29 + 4 * i)) (.n (W + 25)) i) ++
+  [Atom.load (.n (W + 25)) (.n (valf% «keccak_layer» "out")) 3]
 
 /-- Flip `i`'s first value. -/
 def flipB (W i : ℕ) : ℕ := topV W + 4 + 43 * i

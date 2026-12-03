@@ -151,16 +151,16 @@ def stepTailT (s b : ℕ) (cap : List ℕ) (cur cb pn io : ℕ) : List Stmt :=
       .atom (.const (.n (b + 2)) (word 2 0)), .atom (.mul (.n (b + 3)) (.n (val% «verify_keccak» "pack_g")) (.n (b + 2))),
       .atom (.const (.n (b + 4)) (word 4194304 0)), .atom (.mul (.n (b + 5)) (.n (val% «verify_keccak» "claims")) (.n (b + 4))),
       .call fn_idx% «keccak_layer__L1»
-        (cap.map .n ++ [.n (val% «verify_keccak» "value_rate[0]"), .n (val% «verify_keccak» "value_rate[1]"), .n (b + 1), .n (b + 3), .n (val% «verify_keccak» "step_g@2"), .n (val% «verify_keccak» "rem_g@3"), .n (val% «verify_keccak» "claims"), .n (b + 5),
-          .n io, .n (val% «verify_keccak» "tabs"), .n (val% «verify_keccak» "stream")]) ((List.range 6).map fun j ↦ .n (b + 6 + j))]
+        (cap.map V.n ++ [V.n (val% «verify_keccak» "value_rate[0]"), .n (val% «verify_keccak» "value_rate[1]"), .n (b + 1), .n (b + 3), .n (val% «verify_keccak» "step_g@2"), .n (val% «verify_keccak» "rem_g@3"), .n (val% «verify_keccak» "claims"), .n (b + 5),
+          .n io, .n (val% «verify_keccak» "tabs"), .n (val% «verify_keccak» "stream")]) ((List.range 6).map fun j ↦ V.n (b + 6 + j))]
   else
     [.atom (.const (.n b) (word 0 0)), .atom (.const (.n (b + 1)) (word 0 0)),
       .atom (.const (.n (b + 2)) (word 2 0)), .atom (.mul (.n (b + 3)) (.n (val% «verify_keccak» "pack_g")) (.n (b + 2))),
       .atom (.const (.n (b + 4)) (word 4194304 0)), .atom (.mul (.n (b + 5)) (.n cb) (.n (b + 4))),
       .atom (.const (.n (b + 6)) (word 4194304 0)), .atom (.mul (.n (b + 7)) (.n pn) (.n (b + 6))),
       .call fn_idx% «keccak_layer__L0»
-        (cap.map .n ++ [.n b, .n (b + 1), .n cur, .n (b + 3), .n (val% «verify_keccak» "step_g@2"), .n (val% «verify_keccak» "rem_g@3"), .n (b + 5), .n (b + 7),
-          .n io, .n (val% «verify_keccak» "tabs"), .n (val% «verify_keccak» "stream")]) ((List.range 6).map fun j ↦ .n (b + 8 + j))]
+        (cap.map V.n ++ [V.n b, .n (b + 1), .n cur, .n (b + 3), .n (val% «verify_keccak» "step_g@2"), .n (val% «verify_keccak» "rem_g@3"), .n (b + 5), .n (b + 7),
+          .n io, .n (val% «verify_keccak» "tabs"), .n (val% «verify_keccak» "stream")]) ((List.range 6).map fun j ↦ V.n (b + 8 + j))]
 
 /-- The size of `stepTailT`'s values. -/
 def stepTailSz (s : ℕ) : ℕ := if s = 0 then 12 else 14

@@ -35,7 +35,7 @@ def stepGroups (s : ℕ) : List (V × ℕ × ℕ) :=
 
 /-- The pointers the body loads through, with their offsets' ranges. -/
 def vkGroups : List (V × ℕ × ℕ) :=
-  [(.n (val% «verify_keccak» "cursor@1"), 0, 1), (.n (val% «verify_keccak» "chi"), 0, 4), (.n (val% «verify_keccak» "output_lanes"), 0, 25), (.n (val% «verify_keccak» "z_vals"), 0, 4), (.n (val% «verify_keccak» "z_vals"), 39, 43), (.n (val% «verify_keccak» "slices"), 0, 64),
+  [(V.n (val% «verify_keccak» "cursor@1"), 0, 1), (.n (val% «verify_keccak» "chi"), 0, 4), (.n (val% «verify_keccak» "output_lanes"), 0, 25), (.n (val% «verify_keccak» "z_vals"), 0, 4), (.n (val% «verify_keccak» "z_vals"), 39, 43), (.n (val% «verify_keccak» "slices"), 0, 64),
     (.n (val% «verify_keccak» "segment"), 0, 1), (.n (val% «verify_keccak» "r_lane"), 0, 5), (.n (val% «verify_keccak» "claims"), 0, 286), (.n (val% «verify_keccak» "mu_tree"), 0, 30), (.n (val% «verify_keccak» "lane_tree"), 0, 62),
     (.n (val% «verify_keccak» "segment_tree"), 0, 2), (.n (val% «verify_keccak» "out_slot"), 0, 6), (.n (val% «verify_keccak» "cursor@14"), 0, 1), (.n (val% «verify_keccak» "s52#0"), 0, 1), (.n (val% «verify_keccak» "low_tree"), 0, 30),
     (.n (val% «verify_keccak» "cursor@16"), 0, 64), (.n (val% «verify_keccak» "in_slot"), 0, 6), (.n (val% «verify_keccak» "s72#0"), 0, 1), (.n (val% «verify_keccak» "last_local"), 0, 6), (.n (val% «verify_keccak» "last_lanes"), 0, 25)] ++

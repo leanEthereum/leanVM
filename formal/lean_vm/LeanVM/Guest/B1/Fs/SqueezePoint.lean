@@ -83,13 +83,13 @@ def sqCap (cap0 b x : ℕ) : ℕ := if x = 0 then cap0 else b + 13 * (x - 1) + 8
 /-- Squeeze `x`: the permutation of the zero rate (the pad run's zeros from `z`) and the previous
 capacity, its challenge (the first output cell) stored at `pt[off + x]`. -/
 def sqBlk (z b cap0 : ℕ) (pt : V) (off x : ℕ) : List Stmt :=
-  [keccakA ([.n z, .n z, .n z, .n z, .n z, .n (z + 1), .n (z + 2), .n (z + 3)] ++
+  [keccakA ([V.n z, .n z, .n z, .n z, .n z, .n (z + 1), .n (z + 2), .n (z + 3)] ++
       run5 (sqCap cap0 b x)) (run13 (b + 13 * x)),
     .atom (.load (.n (b + 13 * x)) pt (off + x))]
 
 /-- What squeeze `x` asks of a valuation. -/
 def SqOk (rd : Reader) (σ : Val) (z b cap0 : ℕ) (pt : V) (off x : ℕ) : Prop :=
-  (Atom.keccak ([.n z, .n z, .n z, .n z, .n z, .n (z + 1), .n (z + 2), .n (z + 3)] ++
+  (Atom.keccak ([V.n z, .n z, .n z, .n z, .n z, .n (z + 1), .n (z + 2), .n (z + 3)] ++
       run5 (sqCap cap0 b x)) (run13 (b + 13 * x)) false false).Holds rd σ ∧
     LoadHolds rd (σ pt) (off + x) (σ (.n (b + 13 * x)))
 

@@ -90,12 +90,12 @@ def vsTabsT (c d : ℕ) : List Stmt := [vsConst c vsWinWord, vsMul d 4 c]
 /-- A permutation with nothing waiting (the zero cell `8`, the cells `9 .. 11`), on the capacity
 from `capb`, outputs from `o`: its first output is the challenge. -/
 def vsPermT (capb o : ℕ) : Stmt :=
-  keccakA ([.n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]")] ++ vsRun capb 5) (vsRun o 13)
+  keccakA ([V.n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]")] ++ vsRun capb 5) (vsRun o 13)
 
 /-- A squeeze with nothing waiting (the zero cell `8`, the cells `9 .. 11`), on the capacity
 from `capb`, outputs from `o`, the challenge at `o + 13`. -/
 def vsSqzT (capb o : ℕ) : List Stmt :=
-  keccakA ([.n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]")] ++ vsRun capb 5) (vsRun o 13) ::
+  keccakA ([V.n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]")] ++ vsRun capb 5) (vsRun o 13) ::
     challengeT (.n o) (o + 13)
 
 /-! ## The sections -/
