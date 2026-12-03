@@ -25,7 +25,7 @@
   ## Main definitions
 
   * `SlotH`, `KeptH`, `SlotOut`, `FreshBufs`, `eqKernelD`, `eqKernelP`, `EqKernelPre`, `EqKernelPost`, `EqKernelC`
-  * `ApartB`, `OptionsAtH`, `TrOut`, `nsP`, `nsD`, `scP`, `scD`, `ekP`, `ekD`
+  * `ApartB`, `OptionsAtH`, `TrOut`, `nsP`, `nsD`, `scP`, `scD`, `ekP`, `ekD`, `mleP`
 -/
 
 import Rv64mc.CoreH.Contract
@@ -134,5 +134,13 @@ abbrev ekP (n : Nat) : Nat := eqKernelP n
 
 /-- `eq_kernel`'s drift (F's `eqKernelD`). -/
 abbrev ekD (n : Nat) : Nat := eqKernelD n
+
+/-- **`multilinear_eval::<E>`'s peak** for a table of `t` entries and a point of `n` coordinates (F's
+`multilinearEvalEP`, **copied verbatim** from `formal/rv64mc-faithful-wf3` `c3bb430bb`, not yet on the faithful
+branch: to be replaced by F's at the merge; wave K3's `vkP` charges it). -/
+def mleP (t n : Nat) : Nat :=
+  if n < 64 ∧ t = 2 ^ n then
+    alignSize (GenF.Layouts.E.byteSize * t) + if 256 ≤ t / 2 then alignSize (GenF.Layouts.E.byteSize * 1408) else 0
+  else 0
 
 end Rv64mc.ProofF.Keccak.Pending
