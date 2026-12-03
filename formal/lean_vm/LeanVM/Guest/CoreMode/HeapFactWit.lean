@@ -23,7 +23,7 @@ of a lean check, in the order of `HeapLoc.lean`'s item kinds:
   cases (`loLe_eq`, `loLe_const`, `loLe_succ`; `hiLe_eq`, `hiLe_const`, `hiLe_lt`, `hiLe_pred`, `hiLe_next`,
   `hiLe_constFact`); `run_of_subR` (a residual `subR`);
 * a value's monomial: `cellAt_env` (a load's cell), `env_base`, `env_const`, `env_copy`, `env_mul`, `env_congr`;
-* order and residual facts: `lt_congr`, `lt_of_term`, `lt_of_res`, `lt_of_arm`, `sub_of_res`, `subR_of_res`;
+* order and residual facts: `lt_of_term`, `lt_of_res`, `lt_of_arm`, `sub_of_res`, `subR_of_res`;
 * a callee's signature at a site: `MsOk` from the words' monomials (`msOk_of`), a post cell or run instantiated
   (`instC`, `instR`) written where its slot form is (`w_of_inst`, `run_of_inst`) and conversely (`inst_of_w`,
   `inst_of_run`).

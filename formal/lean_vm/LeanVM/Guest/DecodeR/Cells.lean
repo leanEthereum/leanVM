@@ -15,7 +15,7 @@ The readers of `decodeSites` read a frame's words at the cells of the decoder's 
 site's packed cells (`Sites/Cells.lean`, four 16-bit cells a number) as an array, built once.
 They read them only by `siteAt` (one cell: a number, a shift and a mask, `siteAt_toArray`) and
 `siteList` (a site's first cells), and this module turns each site's fact (`Site.Ok`, its `_ok`,
-given `Facts.conts`) into theirs: `siteAt_rows`, `siteAt_line`, `siteAt_pts`, `siteAt_arms`,
+given `Facts.conts`) into theirs: `siteAt_rows`, `siteAt_line`, `siteAt_pts`,
 `siteList_line`. A change of the sites' layout is a change here.
 -/
 

@@ -336,6 +336,8 @@ noncomputable def PowTree.find (t : PowTree) (k : ℕ) : Option ℕ :=
     (fun k' e _ _ fl fr ↦ Bool.rec (motive := fun _ ↦ Option ℕ)
       (Bool.rec (motive := fun _ ↦ Option ℕ) fr fl (Nat.blt k k')) (some e) (Nat.beq k k')) t
 
+/-- `PowTree.find` at a node: the node's exponent at its key, else the search in the subtree on
+`k`'s side. -/
 theorem PowTree.find_node (k' e : ℕ) (l r : PowTree) (k : ℕ) :
     (PowTree.node k' e l r).find k = bif k == k' then some e else bif Nat.blt k k' then l.find k else r.find k := by
   show Bool.rec (motive := fun _ ↦ Option ℕ) (Bool.rec (motive := fun _ ↦ Option ℕ) (r.find k) (l.find k)

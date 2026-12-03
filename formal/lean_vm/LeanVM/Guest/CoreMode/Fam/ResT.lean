@@ -88,6 +88,7 @@ noncomputable def termOkK (K : Mode.Cert) (j : ℕ) : Bool :=
   K.F.sig.term.isEmpty || (decide (1 ≤ j) && decide (j < nFns) && (fnOf j).entryPc == K.F.entry &&
     (coreOf j).loop && decide (K.F.sig.term = [(.ex (.fr 2) 0, endIdx ((Res.endOfFnK (coreOf j)).getD none))]))
 
+/-- `TermOk K` from the kernel's check `termOkK`. -/
 theorem termOk_of_K {K : Mode.Cert} {j : ℕ} (h : termOkK K j = true) : TermOk K :=
   termOk_of (by rwa [termOkK, Res.endOfFnK_eq] at h)
 

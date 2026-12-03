@@ -360,8 +360,7 @@ end Atoms
 /-! ## Located atoms
 
 The walk tests an atom at every item it passes, so it looks the atom's cells up once: `locate`
-maps a core atom to its cells, evaluated by `LAtom.seq`, and `atomOkL` is `atomOk` on them
-(`atomOkL_locate`). -/
+maps a core atom to its cells, evaluated by `LAtom.seq`, and `atomOkL` is `atomOk` on them. -/
 
 /-- A core atom over the cells of its values. -/
 inductive LAtom where
@@ -545,13 +544,13 @@ structure Glob where
 /-- No function: the signature a context gives an index it does not name. -/
 def Sig.none : Sig := ⟨0, 0, 0, 0, [], [], [], [], []⟩
 
-/-- `cs.contains j` by the recursor and `Nat.beq` (`memNat_eq`), which the kernel reduces without the
-instances of `BEq`. -/
+/-- `cs.contains j` by the recursor and `Nat.beq`, which the kernel reduces without the instances of
+`BEq`. -/
 def memNat (cs : List ℕ) (j : ℕ) : Bool := List.rec (motive := fun _ ↦ Bool) false (fun c _ r ↦ Nat.beq c j || r) cs
 
 /-- The context `G` as a function with callees `cs` sees it: their signatures, and no other
 function. A window's check reads the context only so (`Cert.fxAt`), so two contexts agreeing on
-the callees give it alike (`Glob.restrict_congr`): a check stated over a function's own view of
+the callees give it alike: a check stated over a function's own view of
 its callees is the check over the whole program's. -/
 def Glob.restrict (G : Glob) (cs : List ℕ) : Glob :=
   ⟨fun j ↦ bif memNat cs j then G.sig j else Sig.none, fun j ↦ memNat cs j && G.good j, G.jt, G.sem⟩

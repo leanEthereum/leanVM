@@ -23,7 +23,7 @@ The statement's guest specification computes over Keccak-f[1600], Keccak-256 the
 the proofs' forms take Keccak-256 as a function of its own. With Keccak-f[1600] in `Id` the sponge
 is the deployed Keccak-256 (`keccak256With_keccakF1600`), so:
 
-* the batching's run and the openings' climb (`runBatching_deployed`, `climbTo_eq_withHash`);
+* the batching's run and the openings' climb (`climbTo_eq_withHash`);
 * LeanDA's commitment (`commitCells_keccakF1600`);
 * leanXMSS's verification (`xmssVerify_eq_withHash`): the scheme reads a digest as the
   little-endian number of its 32 bytes, the guest's reading (`keccakHash_keccakF1600`); the

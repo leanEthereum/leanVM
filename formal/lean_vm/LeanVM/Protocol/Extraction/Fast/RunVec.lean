@@ -24,7 +24,7 @@ registers with `Registers.final prog` at every step. Here the same search for a 
   `layoutLite layout` by `rfl`;
 * `candidateExecutionFastVec` (per stack) and `candidateRunner` (the tables built once, then a
   closure over the stacks), both equal to `candidateExecutionFast`
-  (`candidateExecutionFastVec_apply`, `candidateRunner_eq`).
+  (`candidateRunner_eq`).
 
 The extractor's finish (`finishL`, `Extraction/AS/Lite.lean`) runs `candidateRunner`, so the
 tables `powTable layout.logMemory`, `powTable prog.logSize` are built once, not once per stack.

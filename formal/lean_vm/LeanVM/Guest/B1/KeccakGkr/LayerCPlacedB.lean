@@ -16,7 +16,7 @@ public import LeanVM.Guest.Memory.LoopPre
 /-!
 # `keccak_layer`, complete and placed within a bound
 
-`layer_completeAtFB` (`LayerCPlacedBE`) bounds the size of the layer's run before the memory, by
+`layer_completeAtFBE` (`VkKidsB`) bounds the size of the layer's run before the memory, by
 
   `layerWords fs first y KP KR = fs (layerName first) + (y + 120)
     + (fs (packLoopName first) + ⌊y/8⌋ * KP) + (fs (remLoopName first) + (y % 8) * KR)`:

@@ -3064,7 +3064,7 @@ def armsText (rows : List (Array (ℕ × List (List ℕ)))) (armFn : ℕ) (armMa
 
 /-- `Data/CplArms.lean`: by compiled function, its separately counted `match`es, the counts of
 each arm; the one function with such `match`es (`armFn`, `0` if none) and the most a path through
-its body passes of their arms, per opcode (`armMax`, `B2C.costMaxCW_arm`). -/
+its body passes of their arms, per opcode (`armMax`, `B2C.costMaxA_arm`). -/
 def armsFile (P : List Core.Fn) (rows : List (Array (ℕ × List (List ℕ)))) : Except String String := do
   let armed := (rows.zipIdx.filter (!·.1.isEmpty)).map (·.2)
   if armed.length > 1 then throw s!"more than one function counts arms separately: {armed}"

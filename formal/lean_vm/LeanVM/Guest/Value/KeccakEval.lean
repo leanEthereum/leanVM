@@ -184,6 +184,7 @@ def lanesN (bytes : List ℕ) : ℕ → List ℕ
   | 0 => []
   | n + 1 => leLaneN bytes 0 :: lanesN (bytes.drop 8) n
 
+/-- `lanesN bytes n` holds `n` lanes. -/
 theorem length_lanesN (bytes : List ℕ) : ∀ n, (lanesN bytes n).length = n
   | 0 => rfl
   | n + 1 => by rw [lanesN, List.length_cons, length_lanesN _ n]
@@ -195,6 +196,7 @@ theorem leLaneN_drop (bytes : List ℕ) (i : ℕ) : leLaneN (bytes.drop 8) i = l
   rw [List.getD_eq_getElem?_getD, List.getElem?_drop, ← List.getD_eq_getElem?_getD,
     show 8 + (8 * i + k) = 8 * (i + 1) + k by omega]
 
+/-- Lane `i < n` of `lanesN bytes n` is `leLaneN bytes i`. -/
 theorem lanesN_getD : ∀ (n : ℕ) (bytes : List ℕ) {i : ℕ}, i < n → (lanesN bytes n).getD i 0 = leLaneN bytes i
   | 0, _, _, h => absurd h (Nat.not_lt_zero _)
   | _ + 1, _, 0, _ => rfl

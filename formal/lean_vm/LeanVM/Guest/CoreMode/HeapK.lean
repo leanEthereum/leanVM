@@ -129,8 +129,6 @@ def chkArmsK (X : HX) (as : List (List Stmt)) : HSt → Option ℕ :=
     (fun _ _ _ _ _ => none) (fun _ _ _ _ _ => none) (fun _ _ _ _ _ _ => none) (fun _ _ st => some st)
     some (fun _ _ rs rss => rs rss) (fun st => some st.n) (fun _ _ rb rbs => hkArm rb rbs) as
 
-theorem chkLK_cons (X : HX) (s : Stmt) (ss : List Stmt) : chkLK X (s :: ss) = chkSK X s (chkLK X ss) := rfl
-
 mutual
 theorem chkLK_eq (X : HX) : ∀ (ss : List Stmt) (st : HSt), chkLK X ss st = chkL X ss st
   | [], st => by show some st = _; simp [chkL]

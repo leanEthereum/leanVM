@@ -16,7 +16,7 @@ bytecode's (`powTableD`), so a lookup is one read (`gLogD`, the statement's `add
 array updates (`keccakCellsOK`, `Keccak.lean`); the halting loop is `haltLoopD`.
 
 **`candidateD_eq`**: from a dictionary whose two tables are empty, the run is `candidateRunner`'s;
-the other tables are kept (`keeps_candidateD`).
+the other tables are kept.
 -/
 
 namespace LeanVM.Extraction.AS.Direct

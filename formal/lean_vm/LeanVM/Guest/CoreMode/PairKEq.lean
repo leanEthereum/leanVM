@@ -120,9 +120,6 @@ theorem spanPK_eq (i : ℕ) (l : List (ℕ × Zip)) : spanPK i l = spanP i l := 
     rw [hK, hS, ih]
     cases Nat.beq a.1 i <;> rfl
 
-theorem brec_eq {α : Type} (e t : α) (c : Bool) : Bool.rec (motive := fun _ ↦ α) e t c = bif c then t else e := by
-  cases c <;> rfl
-
 theorem zeroAtK_eq (X : AlignCtx) (o : ℕ) : zeroAtK X o = X.zeroAt o := by
   unfold zeroAtK statK AlignCtx.zeroAt AlignCtx.statOf
   rcases getF X.stat o with _ | (⟨k0, k1⟩ | e) <;> rfl
@@ -166,7 +163,7 @@ theorem siteAtK_eq (X : AlignCtx) (q : ℕ) (args rets : List V) : siteAtK X q a
   unfold siteAtK AlignCtx.siteAt
   cases getF X.sites q with
   | none => rfl
-  | some s => simp only [idxsEqK_eq, brec_eq]
+  | some s => simp only [idxsEqK_eq, Trie.rec_eq_cond]
 
 theorem fwdJK_eq (X : AlignCtx) (i oc od of : ℕ) : fwdJK X i oc od of = fwdJ X i oc od of := by
   unfold fwdJK fwdJ
@@ -182,38 +179,38 @@ theorem headStepK_eq (P : PairCtx) (i oc od of : ℕ) (tabs : List (ℕ × Zip �
   | atom a => rfl
   | ite c zb nb =>
     show hsIte P i oc od of _ _ ss c = _
-    simp only [hsIte, headStepH, brec_eq, locAtK_eq, selfAtK_eq, pcAtK_eq, nL_eqK]
+    simp only [hsIte, headStepH, Trie.rec_eq_cond, locAtK_eq, selfAtK_eq, pcAtK_eq, nL_eqK]
     cases Nat.beq (P.X.locAt c.idx) oc && P.X.selfAt of
     · rfl
     · cases P.X.pcAt od <;> cases P.nL _ <;> cases P.nL _ <;> rfl
   | match_ x arms =>
     show hsMatch P i oc od of tabs _ ss x arms = _
-    simp only [hsMatch, headStepH, brec_eq, nzAtK_eq, selfAtK_eq]
+    simp only [hsMatch, headStepH, Trie.rec_eq_cond, nzAtK_eq, selfAtK_eq]
     cases P.X.nzAt oc && P.X.selfAt of
     · rfl
     · cases getF P.X.arms od <;> rfl
   | call f args rets =>
     show hsCall P i oc od of _ ss f args rets = _
-    simp only [hsCall, headStepH, brec_eq, siteAtK_eq, pcAtK_eq, nL_eqK, nzAtK_eq, entOkK_eq]
+    simp only [hsCall, headStepH, Trie.rec_eq_cond, siteAtK_eq, pcAtK_eq, nL_eqK, nzAtK_eq, entOkK_eq]
     cases P.X.siteAt of args rets <;> cases P.X.pcAt od <;> cases P.nL _ <;> rfl
   | callIf c f args =>
     show hsCallIf P i oc od of _ ss c f args = _
-    simp only [hsCallIf, headStepH, brec_eq, locAtK_eq, pcAtK_eq, nL_eqK, entOkK_eq, nextAtK_eq, siteAtK_eq]
+    simp only [hsCallIf, headStepH, Trie.rec_eq_cond, locAtK_eq, pcAtK_eq, nL_eqK, entOkK_eq, nextAtK_eq, siteAtK_eq]
     cases Nat.beq (P.X.locAt c.idx) oc
     · rfl
     · cases P.X.pcAt od <;> cases P.nL _ <;> cases P.X.siteAt of args [] <;> rfl
   | dispatch x fs args rets =>
     show hsDispatch P i oc od of _ ss args rets = _
-    simp only [hsDispatch, headStepH, brec_eq, siteAtK_eq, nL_eqK, nzAtK_eq]
+    simp only [hsDispatch, headStepH, Trie.rec_eq_cond, siteAtK_eq, nL_eqK, nzAtK_eq]
     cases P.X.siteAt of args rets <;> cases P.nL _ <;> rfl
   | ret vs =>
     show hsRet P oc od of = _
-    simp only [hsRet, headStepH, brec_eq, nzAtK_eq, selfAtK_eq, pcAtK_eq]
+    simp only [hsRet, headStepH, Trie.rec_eq_cond, nzAtK_eq, selfAtK_eq, pcAtK_eq]
 
 theorem jumpStepK_eq (P : PairCtx) (i oc od of : ℕ) (tabs : List (ℕ × Zip × ℕ)) (z zs : Zip) :
     jumpStepK P i oc od of tabs z zs = jumpStepH P i oc od of tabs z zs := by
   unfold jumpStepK jumpStepH
-  simp only [zeroAtK_eq, fwdJK_eq, pcAtK_eq, headStepK_eq, brec_eq]
+  simp only [zeroAtK_eq, fwdJK_eq, pcAtK_eq, headStepK_eq, Trie.rec_eq_cond]
   cases P.X.zeroAt oc
   · cases fwdJ P.X i oc od of
     · rfl

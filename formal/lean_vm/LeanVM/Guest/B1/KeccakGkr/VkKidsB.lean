@@ -349,9 +349,9 @@ end LeanVM.Guest.B1
 /-!
 # `keccak_layer`, exact
 
-`layer_completeAtFBE`: `layer_completeAtFB` by a tree exact at every node (`completeAt_flatOutFBE`): the honest
-valuation's path exact (`layer_obl`: the inlined `grind_check`'s windows the word's), the two loops exact for free.
-`layer_completeAtFB`: it, the trees forgotten.
+`layer_completeAtFBE`: the layer complete and placed within `layerWords` (`LayerCPlacedB`), by a tree exact at every
+node (`completeAt_flatOutFBE`): the honest valuation's path exact (`layer_obl`: the inlined `grind_check`'s windows the
+word's), the two loops exact for free.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -378,7 +378,7 @@ theorem remLoop_exactOk (first : ℕ) : ExactOk (remLoopName first) := by
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- **`layer_completeAtFB` by a tree exact at every node.** -/
+/-- **The layer complete and placed within `layerWords`**, by a tree exact at every node. -/
 theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D : LayerData)
     (CL : ClaimLay) (bcur bout tbE : ℕ) {p0 p1 iota st : E} {KP KR : ℕ}
     (hP : TotalLeOn coreProgram fs (packLoopName first) LoopPre

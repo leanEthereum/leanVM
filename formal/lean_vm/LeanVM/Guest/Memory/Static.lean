@@ -464,7 +464,7 @@ end
 
 The walks below add and join a bound per statement. `+`, `max` and `++` reach the kernel's native operations and
 `List.rec` through several instances and the equation compiler at each; these forms (and `Core.appR`) do not
-(`Option.addAccK_eq`, `Option.maxAccK_eq`). -/
+(`Option.maxAccK_eq`). -/
 
 /-- `Nat.max` by `Nat.ble`. -/
 noncomputable def maxK (a b : ℕ) : ℕ := Bool.rec a b (Nat.ble a b)
@@ -690,9 +690,11 @@ noncomputable def isEndD (as : List Atom) (p1 : Option V) (endc : Option ℕ) (y
     | some (.const _ w) => constOk w e
     | _ => false
 
+/-- `isStep` is `isStepD` over the block's defining atoms. -/
 theorem isStep_eq (pre : List Stmt) (p d : V) : isStep pre p d = isStepD (defsOf pre) p d := by
   simp only [isStep, defAtom_eq_findDef]; rfl
 
+/-- `isEnd` is `isEndD` over the block's defining atoms. -/
 theorem isEnd_eq (pre : List Stmt) (p1 : Option V) (endc : Option ℕ) (y : V) :
     isEnd pre p1 endc y = isEndD (defsOf pre) p1 endc y := by
   simp only [isEnd, defAtom_eq_findDef]; rfl

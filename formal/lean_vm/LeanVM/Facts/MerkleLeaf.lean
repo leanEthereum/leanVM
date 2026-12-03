@@ -14,8 +14,7 @@ namespace LeanVM.Protocol.KeccakHash
 
 open LeanVM.Parameters LeanVM.Protocol.Compile
 
-/-- The digest of a Merkle leaf over Keccak-f[1600]: the statement's `merkleLeafDigestWith`
-(`merkleLeafDigest_eq`). -/
+/-- The digest of a Merkle leaf over Keccak-f[1600]: the statement's `merkleLeafDigestWith`. -/
 def merkleLeafDigest (words : List K) : Digest256 :=
   keccak256 (words.flatMap K.toBytes)
 

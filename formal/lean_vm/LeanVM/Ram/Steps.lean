@@ -6,7 +6,7 @@ public import LeanVM.Ram.Defs
 # Runs of the RAM inside a program
 
 `Steps` composes (`Steps.trans`), never lowers the price (`Steps.cost_mono`), and a run that ends
-outside the program is `CostMachine.run`'s (`run_of_steps`, `run_eq_of_steps`).
+outside the program is `CostMachine.run`'s (`run_of_steps`).
 
 The simulation chains code pieces through `StepsWithin Q s s' c`: steps from `s` to `s'` at price
 at most `c`, input and output unchanged, composed by `StepsWithin.trans` (prices add). Every
