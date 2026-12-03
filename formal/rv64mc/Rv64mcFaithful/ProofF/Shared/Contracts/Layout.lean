@@ -28,6 +28,7 @@
   ## Main results
 
   * `growsP_zero`, `growsP_one` (and `growsP_one_40`, `growsP_one_80`), `capTo_le`: one call's regrowth bounds
+  * `le_capTo`, `capTo_full`, `capTo_room`, `growsP_mono`: the chain one push at a time
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Repr.Layout
@@ -91,6 +92,67 @@ theorem capTo_le {c n : Nat} (h : c ≤ n) : capTo c n ≤ max (2 * n) 4 := by
     · exact ih h'
     · rw [capTo]; simp only [show n ≤ max (2 * c) 4 by omega, ↓reduceIte]
       exact max_le_max (by omega) (le_refl _)
+
+/-! ## The growth chain, one push at a time -/
+
+theorem capTo_le_eq {c n : Nat} (h : n ≤ c) : capTo c n = c := by rw [capTo]; simp only [h, ↓reduceIte]
+
+theorem capTo_gt_eq {c n : Nat} (h : ¬ n ≤ c) : capTo c n = capTo (max (2 * c) 4) n := by
+  rw [capTo]; simp only [h, ↓reduceIte]
+
+theorem growsP_gt_eq {sz c n : Nat} (h : ¬ n ≤ c) :
+    growsP sz c n = alignSize (sz * max (2 * c) 4) + growsP sz (max (2 * c) 4) n := by
+  rw [growsP]; simp only [h, ↓reduceIte]
+
+/-- **`capTo` holds the length.** -/
+theorem le_capTo (c n : Nat) : n ≤ capTo c n := by
+  induction c using capTo.induct n with
+  | case1 c hc => rw [capTo_le_eq hc]; exact hc
+  | case2 c hc ih => rw [capTo_gt_eq hc]; exact ih
+
+/-- **A push onto a full vector**: one more step of the chain, from `n` to `max (2 n) 4`. -/
+theorem capTo_full (sz : Nat) {c n : Nat} (h : capTo c n = n) :
+    capTo c (n + 1) = max (2 * n) 4 ∧ growsP sz c (n + 1) = growsP sz c n + alignSize (sz * max (2 * n) 4) := by
+  induction c using capTo.induct n with
+  | case1 c hc =>
+    rw [capTo_le_eq hc] at h
+    subst h
+    have h1 : ¬ c + 1 ≤ c := by omega
+    have h2 : c + 1 ≤ max (2 * c) 4 := by omega
+    refine ⟨?_, ?_⟩
+    · rw [capTo_gt_eq h1, capTo_le_eq h2]
+    · rw [growsP_gt_eq h1, growsP_zero h2, growsP_zero (le_refl c), Nat.add_zero, Nat.zero_add]
+  | case2 c hc ih =>
+    rw [capTo_gt_eq hc] at h
+    obtain ⟨ih1, ih2⟩ := ih h
+    have h1 : ¬ n + 1 ≤ c := by omega
+    refine ⟨?_, ?_⟩
+    · rw [capTo_gt_eq h1]; exact ih1
+    · rw [growsP_gt_eq h1, growsP_gt_eq hc, ih2]; omega
+
+/-- **A push onto a vector with room**: the chain is unchanged. -/
+theorem capTo_room (sz : Nat) {c n : Nat} (h : n < capTo c n) :
+    capTo c (n + 1) = capTo c n ∧ growsP sz c (n + 1) = growsP sz c n := by
+  induction c using capTo.induct n with
+  | case1 c hc =>
+    rw [capTo_le_eq hc] at h
+    have h1 : n + 1 ≤ c := by omega
+    exact ⟨by rw [capTo_le_eq h1, capTo_le_eq hc], by rw [growsP_zero h1, growsP_zero hc]⟩
+  | case2 c hc ih =>
+    rw [capTo_gt_eq hc] at h
+    obtain ⟨ih1, ih2⟩ := ih h
+    have h1 : ¬ n + 1 ≤ c := by omega
+    exact ⟨by rw [capTo_gt_eq h1, capTo_gt_eq hc, ih1], by rw [growsP_gt_eq h1, growsP_gt_eq hc, ih2]⟩
+
+/-- **The chain's allocations grow with the length.** -/
+theorem growsP_mono (sz c : Nat) {n n' : Nat} (h : n ≤ n') : growsP sz c n ≤ growsP sz c n' := by
+  induction n', h using Nat.le_induction with
+  | base => exact le_refl _
+  | succ k _ ih =>
+    rcases Nat.lt_or_ge k (capTo c k) with hk | hk
+    · rw [(capTo_room sz hk).2]; exact ih
+    · have := le_capTo c k
+      rw [(capTo_full sz (show capTo c k = k by omega)).2]; omega
 
 /-- **A buffer of `n` elements of `sz` bytes**: none when `n = 0`, else `alignSize (sz n)`. -/
 def bufCost (sz n : Nat) : Nat := if n = 0 then 0 else alignSize (sz * n)
