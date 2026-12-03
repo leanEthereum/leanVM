@@ -31,9 +31,9 @@ of its brackets, or at its outer level to a `,`, a closing bracket, a blank line
 not indented. Its own reader then reads the forms below, and the term is built directly from the
 expected type: an application `.c a₁ … aₙ` (or `c a₁ … aₙ`, `⟨a₁, …, aₙ⟩`) of a constant whose
 binders after the type's parameters are the `n` explicit arguments, each built at its binder's
-type; a numeral at `ℕ` as the elaborator writes it (`OfNat.ofNat ℕ n (instOfNatNat n)`), a raw one
-(`nat_lit n`, `nat_hex% "…"`, `Packed/NatLit.lean`); a string; a list `[a, …]` or `a :: l`; a tuple
-`(a, b, …)`. A bracketed part of another form, or a constructor applied to other than its fields (a
+type; `List.flatten l` at a list type; a numeral at `ℕ` as the elaborator writes it
+(`OfNat.ofNat ℕ n (instOfNatNat n)`), a raw one (`nat_lit n`, `nat_hex% "…"`, `Packed/NatLit.lean`);
+a string; a list `[a, …]` or `a :: l`; a tuple `(a, b, …)`. A bracketed part of another form, or a constructor applied to other than its fields (a
 flattened `⟨a, b, c⟩` at a structure of two fields), is parsed and elaborated as usual. Nothing here
 is trusted: the kernel checks each definition's value against its type. It is for the proofs'
 generated data only: the statement's data (`formal/Statement/`) stays plain Lean. Lake compiles
@@ -459,6 +459,7 @@ partial def tryBuild (t : Txt) (d : D) (ty : Expr) : B (Option Expr) := do
     appConst t c args ty
   | .app _ _ false c args =>
     let some c ← globalC c | return none
+    if c == ``List.flatten && args.size == 1 then flattenOf t args[0]! (← whnfRC ty) else
     appConst t c args ty
   | .src .. => return none
 
@@ -471,6 +472,11 @@ partial def listOf (t : Txt) (xs : Array D) (tl : Option D) (ty : Expr) : B (Opt
   for a in xs.reverse do
     l := mkApp3 (.const ``List.cons us) α (← build t a α) l
   return some l
+
+/-- `List.flatten l` at type `ty`, a list type `List α`, with `l` at `List (List α)`. -/
+partial def flattenOf (t : Txt) (l : D) (ty : Expr) : B (Option Expr) := do
+  let .app (.const ``List us) α := ty | return none
+  return some (mkApp2 (.const ``List.flatten us) α (← build t l (mkApp (.const ``List us) ty)))
 
 /-- The tuple `(x₀, x₁, …)` at type `ty`, a product `α × β` with `(x₁, …)` at `β`. -/
 partial def tupleOf (t : Txt) (xs : List D) (ty : Expr) : B (Option Expr) := do
