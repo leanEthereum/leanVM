@@ -40,7 +40,7 @@ The 18 back-edges are the drops of temporary `Form`s: nine loops over a `Form`'s
 | M5 | 668-771 | 104 | aff, pow, aff, addScaled, drop | `C668`, 1336 | `J772`, 1544 | `cM` |
 | A1 | 171-172, 249-299 | 53 | col, col, addScaled, drop | `C171`, 342 | `C300`, 600 | `cA` |
 | A2 | 300-388 | 89 | col, col, addScaled, drop | `C300`, 600 | `J772`, 1544 | `cA` |
-| T | 772-879 | 108 | prod, memory, 2 drops (4 deallocs) | `J772`, 1544 | `CR`, 1760 | `cT mul` |
+| T | 772-879 | 108 (about 150 executed) | prod, memory, 2 drops (4 `deallocate` sites; multiplying, the two drop loops run 2 and 3 times: 7 calls, 9 with `prod` and `memory`; its worker splits it privately at label 796 or 830) | `J772`, 1544 | `CR`, 1760 | `cT mul` |
 | Ret | 880 | 1 | | `CR`, 1760 | `Rets` | |
 
 Each allocator call's failure arm branches to label 881 and halts at 882 (`HaltH`, not a cut). The two arms of the dispatch (172: `beq s2, zero, 249`) are separate parts from `C171`: `GM1` assumes `R0 .x12 ≠ 0`, `GA1` assumes `R0 .x12 = 0`, and every multiply-arm cut carries `R0 .x12 ≠ 0#64`, every add-arm cut `R0 .x12 = 0#64`. Some parts are under 100 instructions because the next cut is the first state with only the result so far live (the join after a drop); merging two would give about 180.
