@@ -1,0 +1,246 @@
+capture.py --mode contracts --contracts nextscalar,grind,nextscalars,concatvec,concatslice,fromelemopt,merkle,sumcheck,duplex,sample --flips 1 --seed 771 --jobs 12 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1.words
+mode contracts, contracts nextscalar,grind,nextscalars,concatvec,concatslice,fromelemopt,merkle,sumcheck,duplex,sample, mutations -, cuts -, windows on, seed 771, 72 runs
+run chain1000-rate3-flip: 24044 words, 4726872 steps, 6s, halt 1; allocations 4292, frees 4292
+run chain1000-rate3-flip+flip@w6041b48: 24044 words, 4726872 steps, 6s, halt 1; allocations 4292, frees 4292
+run chain1000-rate3-trunc: 24043 words, 2836950 steps, 4s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w2682b22: 24043 words, 2836950 steps, 4s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3: 24044 words, 144238837 steps, 146s, halt 0; allocations 9336, frees 9336
+run chain1000-rate3+flip@w3959b48: 24044 words, 31117152 steps, 29s, halt 1; allocations 6868, frees 6868
+run chain300-rate2-flip: 26574 words, 4739997 steps, 6s, halt 1; allocations 4345, frees 4345
+run chain300-rate2-flip+flip@w2360b38: 26574 words, 4739997 steps, 6s, halt 1; allocations 4345, frees 4345
+run chain300-rate2-trunc: 26573 words, 2859471 steps, 3s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w3293b18: 26573 words, 2859471 steps, 3s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2: 26574 words, 151694182 steps, 139s, halt 0; allocations 9780, frees 9780
+run chain300-rate2+flip@w4289b45: 26574 words, 39905570 steps, 39s, halt 1; allocations 7041, frees 7041
+run chain4-rate1-flip: 38700 words, 4934587 steps, 6s, halt 1; allocations 4639, frees 4639
+run chain4-rate1-flip+flip@w3590b0: 38700 words, 4934587 steps, 6s, halt 1; allocations 4639, frees 4639
+run chain4-rate1-trunc: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w4918b4: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1: 38700 words, 184831937 steps, 160s, halt 0; allocations 11221, frees 11221
+run chain4-rate1+flip@w5182b2: 38700 words, 59871218 steps, 58s, halt 1; allocations 7572, frees 7572
+run conditionals-rate2-flip: 24906 words, 4732308 steps, 6s, halt 1; allocations 4335, frees 4335
+run conditionals-rate2-flip+flip@w2376b61: 24906 words, 4732308 steps, 6s, halt 1; allocations 4335, frees 4335
+run conditionals-rate2-trunc: 24905 words, 2810826 steps, 3s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w3314b35: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2: 24906 words, 139432821 steps, 143s, halt 0; allocations 9570, frees 9570
+run conditionals-rate2+flip@w3313b16: 24906 words, 22803378 steps, 25s, halt 1; allocations 6666, frees 6666
+run fibonacci-rate4-flip: 16664 words, 3389630 steps, 5s, halt 1; allocations 4148, frees 4148
+run fibonacci-rate4-flip+flip@w3906b48: 16664 words, 3389630 steps, 5s, halt 1; allocations 4148, frees 4148
+run fibonacci-rate4-trunc: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w2785b27: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4: 16664 words, 114356401 steps, 100s, halt 0; allocations 8638, frees 8638
+run fibonacci-rate4+flip@w2807b21: 16664 words, 30837445 steps, 32s, halt 1; allocations 6618, frees 6618
+run hash-heap-chain-rate3-flip: 19077 words, 3404219 steps, 4s, halt 1; allocations 4216, frees 4216
+run hash-heap-chain-rate3-flip+flip@w1478b25: 19077 words, 3404219 steps, 4s, halt 1; allocations 4216, frees 4216
+run hash-heap-chain-rate3-trunc: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w3332b55: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3: 19077 words, 122186372 steps, 129s, halt 0; allocations 8961, frees 8961
+run hash-heap-chain-rate3+flip@w2326b5: 19077 words, 21159984 steps, 20s, halt 1; allocations 6546, frees 6546
+run hash-slices-rate1-flip: 37164 words, 3043300 steps, 3s, halt 1; allocations 4571, frees 4571
+run hash-slices-rate1-flip+flip@w3611b54: 37164 words, 3043300 steps, 4s, halt 1; allocations 4571, frees 4571
+run hash-slices-rate1-trunc: 37163 words, 1100166 steps, 2s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w2169b48: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1: 37164 words, 182192166 steps, 158s, halt 0; allocations 11108, frees 11108
+run hash-slices-rate1+flip@w2539b11: 37164 words, 36007256 steps, 31s, halt 1; allocations 7121, frees 7121
+run heapbuf-dyn-rate2-flip: 23370 words, 2813218 steps, 3s, halt 1; allocations 4281, frees 4281
+run heapbuf-dyn-rate2-flip+flip@w2015b41: 23370 words, 2813218 steps, 4s, halt 1; allocations 4281, frees 4281
+run heapbuf-dyn-rate2-trunc: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w842b20: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2: 23370 words, 136856694 steps, 120s, halt 0; allocations 9499, frees 9499
+run heapbuf-dyn-rate2+flip@w552b47: 23370 words, 3521527 steps, 4s, halt 1; allocations 4301, frees 4301
+run hint-rate4-flip: 16152 words, 2707807 steps, 4s, halt 1; allocations 4132, frees 4132
+run hint-rate4-flip+flip@w798b24: 16152 words, 2707807 steps, 4s, halt 1; allocations 4132, frees 4132
+run hint-rate4-trunc: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w1858b50: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4: 16152 words, 113321094 steps, 115s, halt 0; allocations 8592, frees 8592
+run hint-rate4+flip@w656b10: 16152 words, 3811434 steps, 5s, halt 1; allocations 4196, frees 4196
+run match-arms-rate3-flip: 22149 words, 7192788 steps, 6s, halt 1; allocations 4266, frees 4266
+run match-arms-rate3-flip+flip@w4254b52: 22149 words, 7192788 steps, 9s, halt 1; allocations 4266, frees 4266
+run match-arms-rate3-trunc: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w5161b36: 22148 words, 5279612 steps, 6s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3: 22149 words, 126709430 steps, 106s, halt 0; allocations 8999, frees 8999
+run match-arms-rate3+flip@w5998b30: 22149 words, 39303438 steps, 42s, halt 1; allocations 6790, frees 6790
+run unroll-rate4-flip: 16664 words, 3369499 steps, 4s, halt 1; allocations 4165, frees 4165
+run unroll-rate4-flip+flip@w2333b30: 16664 words, 3369499 steps, 4s, halt 1; allocations 4165, frees 4165
+run unroll-rate4-trunc: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w2609b16: 16663 words, 1501235 steps, 1s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4: 16664 words, 114169209 steps, 93s, halt 0; allocations 8641, frees 8641
+run unroll-rate4+flip@w2438b58: 16664 words, 24939551 steps, 21s, halt 1; allocations 6547, frees 6547
+run wots-walk-rate1-flip: 38700 words, 4907111 steps, 6s, halt 1; allocations 4645, frees 4645
+run wots-walk-rate1-flip+flip@w2856b15: 38700 words, 4907111 steps, 6s, halt 1; allocations 4645, frees 4645
+run wots-walk-rate1-trunc: 38699 words, 3015362 steps, 4s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w3638b49: 38699 words, 3015362 steps, 4s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1: 38700 words, 184586010 steps, 132s, halt 0; allocations 11213, frees 11213
+run wots-walk-rate1+flip@w2890b55: 38700 words, 15568582 steps, 16s, halt 1; allocations 6677, frees 6677
+ConcatSliceEC: 1711 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Alloc.Slice.SliceRefSliceE.AsConcatE.Concat) 800073c0 | count 2 | Pre held: 12
+    Verifier.VerifyStackedOpening (Alloc.Slice.SliceRefSliceE.AsConcatE.Concat) 80007404 | count 2 | Pre held: 12
+    Verifier.Multilinear.Placement.StackPoint (Alloc.Slice.SliceRefSliceE.AsConcatE.Concat) 800111ec | count 2 | Pre held: 1620
+    Verifier.Bus.VerifyBusBalance (Alloc.Slice.SliceRefSliceE.AsConcatE.Concat) 8001b7dc | count 2 | Pre held: 22
+    Verifier.Keccak.VerifyKeccak (Alloc.Slice.SliceRefSliceE.AsConcatE.Concat) 8002267c | count 2 | Pre held: 21
+    Verifier.Keccak.VerifyKeccak (Alloc.Slice.SliceRefSliceE.AsConcatE.Concat) 80023090 | count 2 | Pre held: 12
+    Verifier.Keccak.VerifyKeccak (Alloc.Slice.SliceRefSliceE.AsConcatE.Concat) 80023558 | count 3 | Pre held: 12
+ConcatVecEC: 4901 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Transcript.Sumcheck (Alloc.Slice.SliceVecE.AsConcatE.Concat) 80012e20 | None | Pre held: 2168
+    Verifier.Transcript.Sumcheck (Alloc.Slice.SliceVecE.AsConcatE.Concat) 80013014 | None | Pre held: 2567
+    Verifier.Bus.VerifyBusBalance (Alloc.Slice.SliceVecE.AsConcatE.Concat) 8001b0f4 | None | Pre held: 166
+DuplexC: 11458 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Sponge.Duplex) 800057cc | None | Pre held: 12
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Sponge.Duplex) 80005c60 | None | Pre held: 172
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Sponge.Duplex) 800061b0 | None | Pre held: 25
+    Verifier.ReadOod (Verifier.Transcript.Sponge.Duplex) 80008e2c | None | Pre held: 561
+    Verifier.Transcript.Transcript.GrindCheck (Verifier.Transcript.Sponge.Duplex) 80010588 | None | Pre held: 229
+    Verifier.Transcript.Transcript.GrindCheck (Verifier.Transcript.Sponge.Duplex) 800105c8 | None | Pre held: 504
+    Verifier.Transcript.Transcript.NextScalar (Verifier.Transcript.Sponge.Duplex) 800106e0 | None | Pre held: 22
+    Verifier.Transcript.Transcript.NextScalars (Verifier.Transcript.Sponge.Duplex) 8001082c | None | Pre held: 380
+    Verifier.Transcript.Transcript.NextScalars (Verifier.Transcript.Sponge.Duplex) 80010914 | None | Pre held: 3198
+    Verifier.Transcript.Transcript.Sample (Verifier.Transcript.Sponge.Duplex) 800110b8 | None | Pre held: 224
+    Verifier.Transcript.Sumcheck (Verifier.Transcript.Sponge.Duplex) 800131f4 | None | Pre held: 4735
+    Verifier.RingSwitch.RingSwitch (Verifier.Transcript.Sponge.Duplex) 80015120 | None | Pre held: 12
+    Verifier.RingSwitch.RingSwitch (Verifier.Transcript.Sponge.Duplex) 80015160 | None | Pre held: 12
+    Verifier.RingSwitch.RingSwitch (Verifier.Transcript.Sponge.Duplex) 800151a0 | None | Pre held: 12
+    Verifier.RingSwitch.RingSwitch (Verifier.Transcript.Sponge.Duplex) 800151e0 | None | Pre held: 12
+    Verifier.RingSwitch.RingSwitch (Verifier.Transcript.Sponge.Duplex) 80015220 | None | Pre held: 12
+    Verifier.RingSwitch.RingSwitch (Verifier.Transcript.Sponge.Duplex) 80015260 | None | Pre held: 12
+    Verifier.RingSwitch.RingSwitch (Verifier.Transcript.Sponge.Duplex) 800152a0 | None | Pre held: 12
+    Verifier.RingSwitch.RingSwitch (Verifier.Transcript.Sponge.Duplex) 800152e4 | None | Pre held: 12
+    Verifier.RingSwitch.RingSwitch (Verifier.Transcript.Sponge.Duplex) 80015328 | None | Pre held: 12
+    Verifier.RingSwitch.RingSwitch (Verifier.Transcript.Sponge.Duplex) 80015368 | None | Pre held: 12
+    Verifier.RingSwitch.RingSwitch (Verifier.Transcript.Sponge.Duplex) 800153a8 | None | Pre held: 12
+    Verifier.RingSwitch.RingSwitch (Verifier.Transcript.Sponge.Duplex) 800153e8 | None | Pre held: 12
+    Verifier.RingSwitch.RingSwitch (Verifier.Transcript.Sponge.Duplex) 80015428 | None | Pre held: 12
+    Verifier.RingSwitch.RingSwitch (Verifier.Transcript.Sponge.Duplex) 80015468 | None | Pre held: 12
+    Verifier.RingSwitch.RingSwitch (Verifier.Transcript.Sponge.Duplex) 8001549c | None | Pre held: 12
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sponge.Duplex) 8001969c | None | Pre held: 24
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sponge.Duplex) 800196dc | None | Pre held: 24
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sponge.Duplex) 8001971c | None | Pre held: 24
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sponge.Duplex) 8001975c | None | Pre held: 24
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sponge.Duplex) 8001979c | None | Pre held: 24
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sponge.Duplex) 800197dc | None | Pre held: 24
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sponge.Duplex) 8001981c | None | Pre held: 24
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sponge.Duplex) 8001985c | None | Pre held: 24
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sponge.Duplex) 8001989c | None | Pre held: 24
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sponge.Duplex) 800198dc | None | Pre held: 24
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sponge.Duplex) 8001991c | None | Pre held: 24
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sponge.Duplex) 8001995c | None | Pre held: 24
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sponge.Duplex) 8001999c | None | Pre held: 24
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sponge.Duplex) 800199dc | None | Pre held: 24
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sponge.Duplex) 80019a2c | None | Pre held: 24
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sponge.Duplex) 80019a70 | None | Pre held: 24
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sponge.Duplex) 80019d0c | None | Pre held: 168
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sponge.Duplex) 8001aedc | None | Pre held: 328
+    Verifier.Whir.SampleQueries (Verifier.Transcript.Sponge.Duplex) 8001e7a8 | None | Pre held: 210
+    Verifier.Keccak.VerifyKeccak (Verifier.Transcript.Sponge.Duplex) 80022634 | None | Pre held: 21
+    Verifier.Keccak.VerifyKeccak (Verifier.Transcript.Sponge.Duplex) 800226ec | None | Pre held: 21
+    Verifier.Keccak.VerifyKeccak (Verifier.Transcript.Sponge.Duplex) 80022728 | None | Pre held: 21
+    Verifier.Keccak.VerifyKeccak (Verifier.Transcript.Sponge.Duplex) 80022768 | None | Pre held: 21
+    Verifier.Keccak.VerifyKeccak (Verifier.Transcript.Sponge.Duplex) 800227a8 | None | Pre held: 21
+    Verifier.Keccak.VerifyKeccak (Verifier.Transcript.Sponge.Duplex) 800227dc | None | Pre held: 21
+FromElemOptEC: 12 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal) 800072f0 | n 2 none | Pre held: 11
+    Verifier.VerifyStackedOpening (Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal) 800072f0 | n 5 none | Pre held: 1
+GrindCheckC: 5282 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.GrindCheck) 80005bfc | bits 7 | Pre held: 172
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.GrindCheck) 8000612c | bits 17 | Pre held: 25
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.GrindCheck) 80006dd8 | bits 17 | Pre held: 12
+    Verifier.Walk (Verifier.Transcript.Transcript.GrindCheck) 80007ea4 | bits 0 | Pre held: 22
+    Verifier.ReadOod (Verifier.Transcript.Transcript.GrindCheck) 80008d2c | bits 15 | Pre held: 73
+    Verifier.Transcript.Sumcheck (Verifier.Transcript.Transcript.GrindCheck) 800131bc | bits 0 | Pre held: 4735
+    Verifier.RingSwitch.RingSwitch (Verifier.Transcript.Transcript.GrindCheck) 8001503c | bits 13 | Pre held: 12
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Transcript.GrindCheck) 80019500 | bits 11 | Pre held: 20
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Transcript.GrindCheck) 80019500 | bits 14 | Pre held: 2
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Transcript.GrindCheck) 80019500 | bits 16 | Pre held: 2
+    Verifier.Keccak.VerifyLayer (Verifier.Transcript.Transcript.GrindCheck) 80020fb0 | bits 3 | Pre held: 186
+    Verifier.Keccak.VerifyKeccak (Verifier.Transcript.Transcript.GrindCheck) 80022558 | bits 0 | Pre held: 21
+MerkleC: 37 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 800061f8 | slot caller stack; transcript caller stack; root caller stack; queries heap block (110); leaf_words 64; checked 1; ok | Pre held: 1
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 800061f8 | slot caller stack; transcript caller stack; root caller stack; queries heap block (112); leaf_words 64; checked 1; ok | Pre held: 2
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 800061f8 | slot caller stack; transcript caller stack; root caller stack; queries heap block (230); leaf_words 64; checked 1; ok | Pre held: 3
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 800061f8 | slot caller stack; transcript caller stack; root caller stack; queries heap block (25); leaf_words 32; checked 1; ok | Pre held: 1
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 800061f8 | slot caller stack; transcript caller stack; root caller stack; queries heap block (33); leaf_words 32; checked 1; ok | Pre held: 3
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 800061f8 | slot caller stack; transcript caller stack; root caller stack; queries heap block (37); leaf_words 32; checked 1; ok | Pre held: 1
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 800061f8 | slot caller stack; transcript caller stack; root caller stack; queries heap block (39); leaf_words 32; checked 1; ok | Pre held: 2
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 800061f8 | slot caller stack; transcript caller stack; root caller stack; queries heap block (45); leaf_words 32; checked 1; ok | Pre held: 1
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 800061f8 | slot caller stack; transcript caller stack; root caller stack; queries heap block (47); leaf_words 32; checked 1; ok | Pre held: 2
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 800061f8 | slot caller stack; transcript caller stack; root caller stack; queries heap block (56); leaf_words 64; checked 1; ok | Pre held: 3
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 800061f8 | slot caller stack; transcript caller stack; root caller stack; queries heap block (60); leaf_words 32; checked 1; ok | Pre held: 3
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 800061f8 | slot caller stack; transcript caller stack; root caller stack; queries heap block (73); leaf_words 64; checked 1; ok | Pre held: 1
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 800061f8 | slot caller stack; transcript caller stack; root caller stack; queries heap block (74); leaf_words 64; checked 1; ok | Pre held: 2
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 80007170 | slot caller stack; transcript caller stack; root caller stack; queries heap block (22); leaf_words 32; checked 1; ok | Pre held: 1
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 80007170 | slot caller stack; transcript caller stack; root caller stack; queries heap block (27); leaf_words 32; checked 1; ok | Pre held: 3
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 80007170 | slot caller stack; transcript caller stack; root caller stack; queries heap block (29); leaf_words 32; checked 1; ok | Pre held: 1
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 80007170 | slot caller stack; transcript caller stack; root caller stack; queries heap block (30); leaf_words 32; checked 1; ok | Pre held: 2
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 80007170 | slot caller stack; transcript caller stack; root caller stack; queries heap block (35); leaf_words 32; checked 1; ok | Pre held: 2
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 80007170 | slot caller stack; transcript caller stack; root caller stack; queries heap block (42); leaf_words 32; checked 1; ok | Pre held: 3
+NextScalarC: 66 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Transcript.NextScalar) 8001b450 | None | Pre held: 22
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Transcript.NextScalar) 8001b638 | None | Pre held: 22
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Transcript.NextScalar) 8001b6c4 | None | Pre held: 22
+NextScalarsC: 6111 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.NextScalars) 80005b7c | count 4 | Pre held: 172
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.NextScalars) 8000606c | count 2 | Pre held: 25
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.NextScalars) 800060c8 | count 4 | Pre held: 13
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.NextScalars) 800060c8 | count 6 | Pre held: 12
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.NextScalars) 80006dac | count 36 | Pre held: 1
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.NextScalars) 80006dac | count 8 | Pre held: 11
+    Verifier.Walk (Verifier.Transcript.Transcript.NextScalars) 80007a40 | count 8 | Pre held: 48
+    Verifier.Walk (Verifier.Transcript.Transcript.NextScalars) 80007b98 | count 2 | Pre held: 48
+    Verifier.Transcript.Sumcheck (Verifier.Transcript.Transcript.NextScalars) 80012c94 | count 2 | Pre held: 1116
+    Verifier.Transcript.Sumcheck (Verifier.Transcript.Transcript.NextScalars) 80012c94 | count 4 | Pre held: 1052
+    Verifier.Transcript.Sumcheck (Verifier.Transcript.Transcript.NextScalars) 80012f44 | count 1 | Pre held: 307
+    Verifier.Transcript.Sumcheck (Verifier.Transcript.Transcript.NextScalars) 80012f44 | count 2 | Pre held: 2260
+    Verifier.Bus.TableSumcheck (Verifier.Transcript.Transcript.NextScalars) 80018b5c | count 13 | Pre held: 44
+    Verifier.Bus.TableSumcheck (Verifier.Transcript.Transcript.NextScalars) 80018b5c | count 14 | Pre held: 44
+    Verifier.Bus.TableSumcheck (Verifier.Transcript.Transcript.NextScalars) 80018b5c | count 7 | Pre held: 22
+    Verifier.Bus.TableSumcheck (Verifier.Transcript.Transcript.NextScalars) 80018b5c | count 92 | Pre held: 22
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Transcript.NextScalars) 80019e40 | count 2 | Pre held: 4
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Transcript.NextScalars) 80019e40 | count 4 | Pre held: 164
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Transcript.NextScalars) 80019fd4 | count 2 | Pre held: 8
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Transcript.NextScalars) 80019fd4 | count 4 | Pre held: 328
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Transcript.NextScalars) 8001b378 | count 2 | Pre held: 22
+    Verifier.Keccak.VerifyLayer (Verifier.Transcript.Transcript.NextScalars) 8002076c | count 47 | Pre held: 190
+    Verifier.Keccak.VerifyLayer (Verifier.Transcript.Transcript.NextScalars) 80021b54 | count 3 | Pre held: 186
+    Verifier.Keccak.VerifyKeccak (Verifier.Transcript.Transcript.NextScalars) 800231a4 | count 64 | Pre held: 12
+SampleC: 224 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Walk (Verifier.Transcript.Transcript.Sample) 8000805c | None | Pre held: 22
+    Verifier.Walk (Verifier.Transcript.Transcript.Sample) 80008304 | None | Pre held: 21
+    Verifier.Keccak.VerifyLayer (Verifier.Transcript.Transcript.Sample) 80021fec | None | Pre held: 181
+SumcheckC: 632 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Sumcheck) 80007318 | slot caller stack; transcript caller stack; equalities heap block (2, nn); count 3; ok | Pre held: 11
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Sumcheck) 80007318 | slot caller stack; transcript caller stack; equalities heap block (5, nnnnn); count 3; ok | Pre held: 1
+    Verifier.Bus.TableSumcheck (Verifier.Transcript.Sumcheck) 80017b00 | slot caller stack; transcript caller stack; equalities heap block (12, nnnnnnnn); count 4; ok | Pre held: 2
+    Verifier.Bus.TableSumcheck (Verifier.Transcript.Sumcheck) 80017b00 | slot caller stack; transcript caller stack; equalities heap block (14, nnnnnnnn); count 4; ok | Pre held: 2
+    Verifier.Bus.TableSumcheck (Verifier.Transcript.Sumcheck) 80017b00 | slot caller stack; transcript caller stack; equalities heap block (9, nnnnnnnn); count 4; ok | Pre held: 18
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (1, s); count 5; ok | Pre held: 4
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (10, ssssssss); count 5; ok | Pre held: 18
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (11, ssssssss); count 5; ok | Pre held: 4
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (12, ssssssss); count 5; ok | Pre held: 18
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (13, ssssssss); count 5; ok | Pre held: 4
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (15, ssssssss); count 5; ok | Pre held: 4
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (17, ssssssss); count 5; ok | Pre held: 2
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (2, ss); count 5; ok | Pre held: 19
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (3, sss); count 5; ok | Pre held: 4
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (4, ssss); count 5; ok | Pre held: 19
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (5, sssss); count 5; ok | Pre held: 4
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (6, ssssss); count 5; ok | Pre held: 18
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (7, sssssss); count 5; ok | Pre held: 4
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (8, ssssssss); count 5; ok | Pre held: 18
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (9, ssssssss); count 5; ok | Pre held: 4
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities n=0 (0, ); count 3; ok | Pre held: 4
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities n=0 (0, ); count 5; ok | Pre held: 20
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 8001b684 | slot caller stack; transcript caller stack; equalities static (4, nnnn); count 3; ok | Pre held: 22
+    Verifier.Keccak.VerifyLayer (Verifier.Transcript.Sumcheck) 80021ad8 | slot caller stack; transcript caller stack; equalities heap block (6, ssssss); count 3; ok | Pre held: 186
+    Verifier.Keccak.VerifyLayer (Verifier.Transcript.Sumcheck) 80021b14 | slot caller stack; transcript caller stack; equalities static (11, nnnnnnnn); count 4; ok | Pre held: 186
+    Verifier.Keccak.VerifyKeccak (Verifier.Transcript.Sumcheck) 800230f8 | slot caller stack; transcript caller stack; equalities static (4, nnnn); count 3; ok | Pre held: 12
+    Verifier.Keccak.Open (Verifier.Transcript.Sumcheck) 800238a0 | slot caller stack; transcript caller stack; equalities heap block (6, nnnnnn); count 3; ok | Pre held: 24
+summary: contracts nextscalar,grind,nextscalars,concatvec,concatslice,fromelemopt,merkle,sumcheck,duplex,sample, 72 runs, 30434 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 268s (ConcatSliceEC 1711 calls, Pre fails 0, other failures 0; ConcatVecEC 4901 calls, Pre fails 0, other failures 0; DuplexC 11458 calls, Pre fails 0, other failures 0; FromElemOptEC 12 calls, Pre fails 0, other failures 0; GrindCheckC 5282 calls, Pre fails 0, other failures 0; MerkleC 37 calls, Pre fails 0, other failures 0; NextScalarC 66 calls, Pre fails 0, other failures 0; NextScalarsC 6111 calls, Pre fails 0, other failures 0; SampleC 224 calls, Pre fails 0, other failures 0; SumcheckC 632 calls, Pre fails 0, other failures 0)

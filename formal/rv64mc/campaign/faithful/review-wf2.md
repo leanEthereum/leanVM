@@ -106,3 +106,52 @@ Scope: `b114ffb6a..d96fc00ea` plus the contract commit `0402fd1e6`, read through
 - The heartbeat measurements themselves (not re-measured).
 - The fuzz runs were not re-run; only the committed logs were read.
 - Loop measures and part compositions were not re-derived by hand; they are accepted on the up-to-date build and the axiom print.
+
+# Round 2 (`853f903530`; fixes `9c9a481053`, `5c46d990e1`, `d40eb6a705`; defence section 6)
+
+## Verdict
+
+**Clean: F2 can merge**, on one condition that is the lead's usual merge step: the full build at the merge must confirm `Field.ESumChain`, `Field.KInv`, `Field.ScaledMul`, `Multilinear.Dot`, `Multilinear.EqEval`, `Shared.Lemmas.IntoIter` and `Shared.Lemmas.Slice`. I could not confirm those seven with `lake` (see "Build evidence"). No important finding remains; two small nits.
+
+## Build evidence, and its limit
+
+- The worktree has moved on to the F3 branch (HEAD `9b82be334d`, of which `853f903530` is an ancestor). Between the two, no F2 source file changed; the only change under F2's imports is `Shared/Contracts/Field.lean`, to which F3 added `PowersC`.
+- `lake build --no-build` is rc 0 for `ScalerNewImage`, `MultilinearEvalK`, `Shared.Lemmas.Free`, `Shared.Repr.Result` and `Drop.DropGlueVecVecFormImage`.
+- It is rc 3 ("out of date") for the seven modules above, all because of that one F3 edit of `Shared/Contracts/Field.lean`. That is not a defect of F2, but it means the oleans on disk are not attested by `lake` for those modules.
+- The oleans on disk do load: a scratch file (`scratchpad/review/wf2/Chk3.lean`, rc 0) imported `ESumChain`, `ScalerNewImage` and `IntoIter`, and printed `[propext, Classical.choice, Quot.sound]` for `ESumChain.total_image` and `ScalerNew.total_image`, `[propext, Quot.sound]` for the bridge.
+- I did not build: the worktree belongs to another agent, and a private copy would cost a 26 GB cache copy for a check the merge build makes anyway.
+- Trust scan of `d96fc00ea..853f903530` over the F2, `Shared` and drop modules: no `sorry`, `admit`, `axiom`, `native_decide`, `bv_decide`, `implemented_by`.
+
+## R1-1 (major): fixed
+
+- **Statement.** `IntoIterEAtH` now has `es = [] ∨ buf ≠ 0 ∧ ptr.toNat % 8 = 0`; nothing else in `ESumChainC` changed.
+- **The counterexample is excluded.** Kernel-checked in `Chk3.lean`: with all four header words `0`, `IntoIterEAtH M a [] []` now holds (round 1 proved its negation).
+- **The caller can discharge it.** Also kernel-checked: from any `EVecAtH M v [] []` and the four header equations, `OptIntoIterEAtH.of_eVecAtH` gives `∃ xs, OptIntoIterEAtH M a xs [] ∧ xs.getD [] = []`, with its heap side condition vacuous. No fact about the dangling pointer is needed.
+- **The bridge's header is what the image writes.** At `0x8001c624` to `0x8001c640` `verify_bus_balance` stores `ptr, ptr, cap, ptr + 16 len` for each half, which are the bridge's `h0`, `h8`, `h16`, `h24`.
+- **The relaxation is sound for the code.** A nonempty half still has `buf ≠ 0` and an aligned `ptr`. An empty half skips the loop, because `end = ptr` cannot wrap (`ptr + 16 |es| ≤ buf + 16 cap < 2^64`). An empty `Some` half with `buf = 0` takes the code's `None` path and frees nothing; the proof shows it owns no block (`It.zero`: a block in use is never at address 0).
+- **Fuzz.** The capture `Pre` was relaxed to match; 69 calls, 0 failures (seed 9705).
+
+## R1-2 to R1-10
+
+| finding | state | what I checked |
+| --- | --- | --- |
+| R1-2 `HaltH` hypothesis | fixed, and more | `ScalerNew.total_image env hae hn` takes only `hae`: `MemsetH` by `Mem.Memset.memsetH_image`, `HaltH` by `Alloc.Halt.halt_image`. Type printed. `status.md`: `closed`, `env`. `Dot` and `EqEval` likewise closed. |
+| R1-3 `ChainHdr` drift | fixed | Docstring and defence now say the header is read before any free. |
+| R1-4 adapter | fixed | `ESumChainC.toContractTH` is beside the contract; its type (printed) is a `ContractTH` at peak and drift `0` with the register facts under the live set. |
+| R1-5 fuzz | fixed, except the `halt` stop | `esum_chain` 5,000 cases, all four `None`/`Some` combinations hit (574, 1,107, 1,132, 2,187); mutation caught 416 of 2,000. `mle_e_table`: 242,176 `Scaled::mul` calls at the second site, 0 failures; mutation caught. `Scaler::new`'s `halt` stop stays proof-only, as stated. |
+| R1-6 `unrolled` | fixed | Split into `part57`, `part137`, `part180` (measured 185,601, 445,995, 421,447; limits 280,000, 670,000, 630,000, each with a reason). Largest is now 45% of the 1M rule. |
+| R1-7 `Free.lean` | fixed | Imports only `Alloc.DeallocateDefs`, `CoreH.Tactic`, `Heap.Step`. The drop's `Free.lean` and `State.lean` are deleted and its `site_step` calls `free_site`. `DropGlueVecVecFormImage` is up to date (rc 0). |
+| R1-8 table exports | fixed | `scaledNew_length`, `scaledNewE_length`, `scaledNewList` with `_limbs` and `_length` are in `ScalerNew/Table.lean` (read in the commit, not exercised). |
+| R1-9 `ResultEAtH` | fixed | Moved unchanged to `Shared/Repr/Result.lean`; the `Err` arm is documented as tag-only. |
+| R1-10 line length | withdrawn | My count was in bytes. Counted in characters, no F2, drop or F2-touched `Shared` line exceeds 120. |
+
+## New nits
+
+- **R2-1.** `Shared/Lemmas/Move.lean` has one line over 120 characters (not an F2 module; it came with a merge).
+- **R2-2.** The defence notes that `Shared/Repr/Vec.lean`'s `Layouts.Vec.*` resolve to the legacy `Rv64mc.Layouts.Vec`, not `GenF.Layouts.Vec` (equal values today). The bridges normalise both, but this is T's to fix before the two can diverge.
+
+## Not verified in round 2
+
+- The seven modules listed under the verdict, by `lake` (stale against F3's edit).
+- The new fuzz runs were not re-run; committed logs read only.
+- The new heartbeat measurements were not re-measured.

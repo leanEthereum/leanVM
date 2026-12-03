@@ -12,24 +12,29 @@
 
   ## Main results
 
-  * `seqB_pos`, `le_alignSize`, `hs_block`, `site_step`: a drop site's free closing a part
+  * `seqB_pos`, `site_step`: a drop site's free closing a part (`Shared/Lemmas/Free.lean`'s `free_site`)
   * `inner_free`, `inner_next`, `inner_loop`
 -/
 
-import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecForm.State
+import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecFormDefs
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Free
+import Rv64mcFaithful.ProofF.Shared.Repr.Vec
 import Rv64mc.Tactic.SymT
-import Rv64mc.GenF.Tmpl.Core.Ptr.DropGlueVecVecForm
+import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecForm.Tmpl
 
 namespace Rv64mc.ProofF.Drop.VecVecForm
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.ProofF.Alloc.Hyps Rv64mc.ProofF.Alloc.Deallocate
 open Rv64mc.GenF.Core.Ptr.DropGlueVecVecForm (Link tmpl)
+open Rv64mc.ProofF.Shared (allocA Wr HS hs_read hs_block freePre_intro free_contract free_site le_alignSize)
 
-/-- The drop's fixed facts: the template, its links, `deallocate`'s contract, the image's allocator, the stack. -/
-structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (needD : Nat) (top : Word)
+/-- The drop's fixed facts: the template (`G.tmplG`, outer stride `2^(k+1) + 2^k`), its links, `deallocate`'s
+contract, the image's allocator, the stack. -/
+structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (k needD : Nat) (top : Word)
     (m0 : MachineState) : Prop where
-  hp : p[i]? = some (tmpl L)
+  hp : p[i]? = some (G.tmplG L k)
+  hk : k = 3 ∨ k = 4
   hL : L.WF p
   hD : DeallocSpecTC env p L.deallocate.idx needD
   hae : env.alloc = AllocEnv.image
@@ -84,7 +89,7 @@ abbrev At (p : Lprog (Op Reg) Reg) (i : Nat) (Q : State rvIsa → Prop) (ret top
     (pc : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
   rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, pc, ret, top⟩ :: rest, r, M⟩
 
-variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needD : Nat} {top : Word}
+variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {k : Nat} {needD : Nat} {top : Word}
   {m0 M1 : MachineState} {live own : List Hole} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame}
 
 theorem seqB_pos {f : Nat → List Hole} {c sz n : Nat} (hn : 0 < n) :
@@ -92,25 +97,9 @@ theorem seqB_pos {f : Nat → List Hole} {c sz n : Nat} (hn : 0 < n) :
   obtain ⟨n, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
   rfl
 
-theorem le_alignSize (x : Nat) : x ≤ alignSize x := by
-  unfold alignSize
-  exact (le_max_left x minSize).trans (le_alignUp _ 8 (by norm_num))
-
-/-- A block to free lies in the heap, 8-aligned, at least a header. -/
-theorem hs_block (hae : env.alloc = AllocEnv.image) {M : MachineState} {rem fin : List Hole}
-    (hH : HS env live own m0 M rem fin) {b : Hole} (hb : b ∈ rem) :
-    0x20000000 ≤ b.addr ∧ b.addr + b.size ≤ 0x78000000 ∧ 16 ≤ b.size ∧ b.addr % 8 = 0 := by
-  obtain ⟨h, lv, hat, -, hin, -⟩ := hH
-  have hk := hat.1.2.2.1.block b (hin b hb).1
-  have hbot := hat.1.1
-  have htp := hat.1.2.1
-  rw [hae] at hbot htp
-  simp only [AllocEnv.image, Hole.stop, minSize] at hbot htp hk
-  omega
-
 /-- **A drop site's free closes a part**: after the call and the `used` update, the loop's state and the heap's
 state without the freed block. -/
-theorem site_step (F : Fx env p i L needD top m0) {r regsC r1 : Reg → Word} {M m1 : MachineState} {h : LHeap}
+theorem site_step (F : Fx env p i L k needD top m0) {r regsC r1 : Reg → Word} {M m1 : MachineState} {h : LHeap}
     {lv : List Hole} {b : Hole} {rem fin : List Hole} (hst : St env top live own m0 M1 r M)
     (hat : AllocAt env.alloc M h lv) (hn : (b :: rem).Nodup) (hin : ∀ c ∈ b :: rem, c ∈ lv ∧ c ∈ own)
     (hd : lv.diff (b :: rem) = fin) (hlo : ∀ c ∈ live, c ∉ own → c ∈ lv)
@@ -124,35 +113,18 @@ theorem site_step (F : Fx env p i L needD top m0) {r regsC r1 : Reg → Word} {M
       HS env live own m0 (m1.setMem allocA (m1.getMem allocA - r1 .x11)) rem fin := by
   obtain ⟨-, -, -, hfr, hF, -, hcode⟩ := hst
   have hroom := F.room
-  have hb : b ∈ lv := (hin b (by simp)).1
-  obtain ⟨hA, hw⟩ := free_step F.hae hat hb h10 h11 h13 hf hpost
   have hsp : (top + 0xffffffffffffff80#64).toNat = top.toNat - 128 := by
     rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
-  rw [hC2, hsp] at hw
-  obtain ⟨hHS, hWr⟩ := hs_next (sp := top + 0xffffffffffffff80#64) (top := top) (by rw [hsp]; omega) hat hn hin hd
-    hlo hkp hA (by rw [hsp]; exact hw)
-  have hae := F.hae
-  have hsl := env.stat_le_stack
-  have hok := env.alloc_ok
-  have hlay := env.layout
-  unfold AllocEnv.Ok at hok
-  rw [hae] at hsl hok hlay
-  simp only [AllocEnv.image] at hsl hok hlay
-  refine ⟨fun r' h2' h21' h18' => ⟨h2', h21', h18', fun a h1 h2 => ?_, FrameW.trans hF hWr fun _ h => h, ?_, ?_⟩,
-    hHS⟩
-  · rw [← hfr a h1 h2]
-    by_contra hne
-    have := hw a hne
-    rw [hae] at this; simp only [AllocEnv.image] at this
-    rcases this with h | h | h <;> omega
-  · refine env.static_setMem hS1 ?_
-    have : allocA.toNat = 2684362760 := rfl
-    rw [this]; omega
-  · rw [MachineState.code_setMem, hc1, hcode]
+  obtain ⟨hHS, hWr, hab, hS', hc'⟩ := free_site F.hae (top := top) hC2 (by rw [hsp]; omega) (by rw [hsp]; omega)
+    hat hn hin hd hlo hkp h10 h11 h13 hf hpost hS1 hc1
+  refine ⟨fun r' h2' h21' h18' => ⟨h2', h21', h18', fun a h1 h2 => ?_, FrameW.trans hF hWr fun _ h => h, hS',
+    hc'.trans hcode⟩, hHS⟩
+  rw [← hfr a h1 h2]
+  exact hab a (by rw [BitVec.le_def, hsp]; exact h1)
 
 set_option rv_sym.heap true in
 /-- **One term** (label 53 to 51): its monomial's buffer freed where its capacity is not zero. -/
-theorem inner_free (F : Fx env p i L needD top m0) {T : Hole} {later fin : List Hole} {c cnt : Nat}
+theorem inner_free (F : Fx env p i L k needD top m0) {T : Hole} {later fin : List Hole} {c cnt : Nat}
     {r : Reg → Word} {M : MachineState} (hH : H3 env top live own m0 M1 T later fin c cnt r M)
     (hk : ∀ r' M', N3 env top live own m0 M1 T later fin c cnt r' M' → Same r r' → At p i Q ret top rest 102 r' M') :
     At p i Q ret top rest 106 r M := by
@@ -223,7 +195,7 @@ theorem inner_free (F : Fx env p i L needD top m0) {T : Hole} {later fin : List 
     exact hk _ _ ⟨hSt _ rfl rfl rfl, ⟨h20, h8, hc8, hT, hTa, hTs⟩, hcnt, hHS'⟩ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- **The terms' cursor** (label 51): to the next term (label 53) or out (label 65). -/
-theorem inner_next (F : Fx env p i L needD top m0) {T : Hole} {later fin : List Hole} {c cnt : Nat}
+theorem inner_next (F : Fx env p i L k needD top m0) {T : Hole} {later fin : List Hole} {c cnt : Nat}
     {r : Reg → Word} {M : MachineState} (hN : N3 env top live own m0 M1 T later fin c cnt r M)
     (hb : ∀ r' M', H3 env top live own m0 M1 T later fin (c + 40) (cnt - 1) r' M' → Same r r' →
       At p i Q ret top rest 106 r' M')
@@ -263,7 +235,7 @@ theorem inner_next (F : Fx env p i L needD top m0) {T : Hole} {later fin : List 
       ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- **The inner loop**: from label 53 with `cnt` terms left, every monomial freed, out at label 65. -/
-theorem inner_loop (F : Fx env p i L needD top m0) {T : Hole} {later fin : List Hole} :
+theorem inner_loop (F : Fx env p i L k needD top m0) {T : Hole} {later fin : List Hole} :
     ∀ (cnt c : Nat) (r : Reg → Word) (M : MachineState), H3 env top live own m0 M1 T later fin c cnt r M →
       (∀ r' M', X3 env top live own m0 M1 later fin r' M' → Same r r' → At p i Q ret top rest 130 r' M') →
       At p i Q ret top rest 106 r M

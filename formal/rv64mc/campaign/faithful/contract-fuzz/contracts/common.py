@@ -30,6 +30,12 @@ def dst_ok(sp, a, n):
     return (sp <= lo and hi <= STACKTOP) or (BOT <= lo and hi <= TOP)
 
 
+def off_free(live, a, n):
+    """`OffFree env live a n`: empty, outside the heap, or inside a block in use (`live`: address to size)."""
+    outside = (a + n <= BOT or TOP <= a) and (a + n <= ALLOC or ALLOC + ALLOC_SIZE <= a)
+    return n == 0 or outside or any(b <= a and a + n <= b + s for b, s in live.items())
+
+
 def in_heap(a, n):
     """`InHeap env a n`: inside the heap, 8-aligned."""
     return BOT <= a and a + n <= TOP and a % 8 == 0

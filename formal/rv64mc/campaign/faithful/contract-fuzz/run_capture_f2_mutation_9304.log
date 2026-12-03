@@ -1,0 +1,21 @@
+capture.py --contracts kinv --mutate f2-kinv --seed 9304 --jobs 4 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words
+mode contracts, contracts kinv, mutations f2-kinv, cuts -, windows on, seed 9304, 2 runs
+run hint-rate4: 16152 words, 113321094 steps, 64s, halt 0; allocations 8592, frees 8592
+run fibonacci-rate4: 16664 words, 114356401 steps, 64s, halt 0; allocations 8638, frees 8638
+KInvC: 78 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 68
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Verifier.Field.K.Inv) 80005a00 | None | Pre held: 42
+    Verifier.Whir.GluedWeight.Evaluate (Verifier.Field.K.Inv) 800114dc | None | Pre held: 36
+  [hint-rate4] post at Verifier.VerifyStackedOpening ra 80005a00: inverse differs; args 6 0 0 0; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [hint-rate4] post at Verifier.VerifyStackedOpening ra 80005a00: inverse differs; args 168 5111111111111116 a22222222222222c 99999999999999d0; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [hint-rate4] post at Verifier.VerifyStackedOpening ra 80005a00: inverse differs; args 1166880 1011544011544010 2022a88022a88020 819fe6019fe60180; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [hint-rate4] post at Verifier.VerifyStackedOpening ra 80005a00: inverse differs; args 11616686880801b 1051105154504455 20a220a2a8a088aa 8799879fe78667f8; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [hint-rate4] post at Verifier.VerifyStackedOpening ra 80005a00: inverse differs; args 726b6e3c6e39234e 5404141400105153 a80828280020a2a6 e061e1e001879fa8; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [hint-rate4] post at Verifier.VerifyStackedOpening ra 80005a00: inverse differs; args 796adf34d64462c2 454101504141511 8a8202a08282a22 67e181f861e1f998; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [hint-rate4] post at Verifier.VerifyStackedOpening ra 80005a00: inverse differs; args f1060866be6fa9c 155545505050550 2aaa8aa0a0a0aa0 1fffe7f878787f80; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [hint-rate4] post at Verifier.VerifyStackedOpening ra 80005a00: inverse differs; args 6a06f1b0a76acb05 5544114401415106 aa8822880282a20c fe619e601e1f9850; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [hint-rate4] post at Verifier.VerifyStackedOpening ra 80005a00: inverse differs; args d2d14e471a7186d9 415041455010144 82a0828aa020288 61f861e7f8181e60; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [hint-rate4] post at Verifier.VerifyStackedOpening ra 80005a00: inverse differs; args 6d55ab94bb5f9605 11514044104144 22a28088208288 19f9e0661861e60; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [hint-rate4] post at Verifier.VerifyStackedOpening ra 80005a00: inverse differs; args 6 0 0 0; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [hint-rate4] post at Verifier.VerifyStackedOpening ra 80005a00: inverse differs; args 168 5111111111111116 a22222222222222c 99999999999999d0; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+summary: contracts kinv, 2 runs, 78 calls checked, 68 failures (Pre 0, other 68), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 64s (KInvC 78 calls, Pre fails 0, other failures 68)

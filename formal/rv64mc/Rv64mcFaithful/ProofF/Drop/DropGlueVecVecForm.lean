@@ -2,7 +2,9 @@
   Rv64mcFaithful.ProofF.Drop.DropGlueVecVecForm
 
   **`drop_glue::<Vec<Vec<Form>>>` is total** (`DropSpecT`, `DropGlueVecVecFormDefs.lean`) over any program holding
-  its template, from `HoleList::deallocate`'s contract (`DeallocSpecTC`) as a hypothesis.
+  its template, from `HoleList::deallocate`'s contract (`DeallocSpecTC`) as a hypothesis. The proof is of the generic
+  template `G.tmplG L k` (`DropGlueVecVecForm/Tmpl.lean`), whose outer elements are `os k` bytes apart (`totalG`,
+  `DropSpecG`), so that `drop_glue::<Vec<BusBlock>>` (`k = 4`) shares it; `total` is `k = 3`.
 
   The proof: the prologue (labels 0 to 23) into the outer loop (`outer_loop`, `Outer.lean`) or, for an empty vector,
   straight to the outer buffer's free (label 93, `hfin`); then the epilogue (label 107, `hepi`), whose return gives
@@ -11,12 +13,12 @@
 
   ## Main definitions
 
-  * `pro`, `Slots`
+  * `pro`, `Slots`, `ovB`, `ovOk`, `DropSpecG`
 
   ## Main results
 
   * `allocAt_above`, `hs_init`, `site_step0`, `hdr_kept`
-  * `total`
+  * `totalG`, `total`
 -/
 
 import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecForm.Outer
@@ -26,6 +28,7 @@ namespace Rv64mc.ProofF.Drop.VecVecForm
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.ProofF.Alloc.Hyps Rv64mc.ProofF.Alloc.Deallocate
 open Rv64mc.GenF.Core.Ptr.DropGlueVecVecForm (Link tmpl)
+open Rv64mc.ProofF.Shared (allocA Wr HS hs_read hs_post hs_block freePre_intro free_contract le_alignSize)
 
 /-- A load or store of a word in the drop's frame, below the stack top: in a window. -/
 macro "dg_stk " h:term : tactic => `(tactic|
@@ -41,11 +44,29 @@ theorem ne_of_toNat_ne {a b : Word} (h : a.toNat ≠ b.toNat) : a ≠ b := fun e
 macro "dg_nc " h:term : tactic => `(tactic|
   (refine (($h).after (by simp only [MachineState.code_setMem])).noCodeAt ?_ (by decide); dg_stk $h))
 
-variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needD : Nat} {top : Word}
+/-- **An outer vector's blocks**, `os k`-byte elements each a `Vec<Form>` at its offset 0, in the order the drop
+frees them: `vvB` for `k = 3`, `bbB` for `k = 4`. -/
+def ovB (k : Nat) (m : MachineState) (a : Nat) : List Hole := vecB (os k) (formsB m) m a
+
+/-- The outer vector: its length at most its capacity, each element's `Vec<Form>` as `formsOk` says. -/
+def ovOk (k : Nat) (m : MachineState) (a : Nat) : Prop :=
+  hlen m a ≤ hcap m a ∧ ∀ j < hlen m a, formsOk m (hptr m a + os k * j)
+
+/-- **The generic drop's contract**: `DropSpecT` for `ovB k` and `ovOk k`. -/
+def DropSpecG (env : EnvH) (p : Lprog (Op Reg) Reg) (i k need : Nat) : Prop :=
+  ∀ live own τ, HoldsTH env p i need
+    (fun regs m => (HdrAt live (ovB k m (regs .x10).toNat) (regs .x2) (regs .x10).toNat ∧
+      ovOk k m (regs .x10).toNat ∧
+      (ovB k m (regs .x10).toNat).Nodup ∧ ∀ b ∈ ovB k m (regs .x10).toNat, b ∈ own) ∧
+      HeapPre env.alloc live own τ m)
+    (fun regs m _ m' => HeapPost env.alloc live own τ 0 (DropPost live (ovB k m (regs .x10).toNat)) m')
+    (HeapW env live own fun _ _ _ => False)
+
+variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {k : Nat} {needD : Nat} {top : Word}
   {m0 M1 : MachineState} {live own : List Hole}
 
 /-- **`site_step` without `s2`**: the outer buffer's free, entered from a state that never set it. -/
-theorem site_step0 (F : Fx env p i L needD top m0) {r regsC r1 : Reg → Word} {M m1 : MachineState} {h : LHeap}
+theorem site_step0 (F : Fx env p i L k needD top m0) {r regsC r1 : Reg → Word} {M m1 : MachineState} {h : LHeap}
     {lv : List Hole} {b : Hole} {rem fin : List Hole} (hst : St0 env top live own m0 M1 r M)
     (hat : AllocAt env.alloc M h lv) (hn : (b :: rem).Nodup) (hin : ∀ c ∈ b :: rem, c ∈ lv ∧ c ∈ own)
     (hd : lv.diff (b :: rem) = fin) (hlo : ∀ c ∈ live, c ∉ own → c ∈ lv)
@@ -141,17 +162,17 @@ def Slots (top : Word) (regs : Reg → Word) (P : Nat) (M1 : MachineState) : Pro
     M1.getMem (top + 18446744073709551512#64) = regs .x27 ∧ M1.getMem (top + 18446744073709551496#64) = regs .x10 ∧
     (M1.getMem (top + 18446744073709551504#64)).toNat = P
 
--- measured 228k (`#count_heartbeats`, `Elab.async false`): the four levels' parts composed with their frees
-set_option maxHeartbeats 350000 in
+set_option maxHeartbeats 350000 in -- the four levels' parts composed with their frees
 set_option rv_sym.heap true in
-/-- **`drop_glue::<Vec<Vec<Form>>>` is total**, over any program holding its template, on the image's allocator,
-from `deallocate`'s contract with `needD` bytes of stack. -/
-theorem total (hae : env.alloc = AllocEnv.image) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
-    (hA : L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo = 0xa0002008#64) (hD : DeallocSpecTC env p L.deallocate.idx needD) :
-    DropSpecT env p i (128 + needD) := by
+/-- **The drop of an outer vector of `os k`-byte elements, each a `Vec<Form>` at its offset 0, is total**
+(`DropSpecG`), over any program holding `G.tmplG L k`, on the image's allocator, from `deallocate`'s contract with
+`needD` bytes of stack. -/
+theorem totalG (hae : env.alloc = AllocEnv.image) (hp : p[i]? = some (G.tmplG L k)) (hkk : k = 3 ∨ k = 4)
+    (hL : L.WF p) (hA : L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo = 0xa0002008#64)
+    (hD : DeallocSpecTC env p L.deallocate.idx needD) : DropSpecG env p i k (128 + needD) := by
   intro live own τ Q ret top rest regs m hpre hstop hk
   obtain ⟨⟨⟨hra, hsp⟩, hstk, hst, ⟨hP, hH⟩, hal⟩, hW⟩ := hpre
-  have F : Fx env p i L needD top m := ⟨hp, hL, hD, hae, by omega, hal, hW⟩
+  have F : Fx env p i L k needD top m := ⟨hp, hkk, hL, hD, hae, by omega, hal, hW⟩
   have hlive : live.Nodup := by obtain ⟨_, hat, -⟩ := hH; exact canon_nodup hat.1.2.2.1
   have hlim := hW.stackLimit_ge
   have hlay := env.layout
@@ -168,7 +189,7 @@ theorem total (hae : env.alloc = AllocEnv.image) (hp : p[i]? = some (tmpl L)) (h
       simp only [AllocEnv.image, Hole.stop] at e1 e2 hk h2
       exact .inr ⟨by omega, by omega⟩
   have hepi : ∀ M1 r M, Slots top regs (hptr m (regs .x10).toNat) M1 →
-      St0 env top live own m M1 r M → HS env live own m M [] (live.diff (vvB m (regs .x10).toNat)) →
+      St0 env top live own m M1 r M → HS env live own m M [] (live.diff (ovB k m (regs .x10).toNat)) →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 214, ret, top⟩ :: rest, r, M⟩ := by
     intro M1 r M hsl hX hHS
     obtain ⟨h2, h21, hfr, hF, hS, hcode⟩ := hX
@@ -179,8 +200,8 @@ theorem total (hae : env.alloc = AllocEnv.image) (hp : p[i]? = some (tmpl L)) (h
     · exact hS
     · exact hs_post hlive hHS
   have hfin : ∀ M1 r M, Slots top regs (hptr m (regs .x10).toNat) M1 →
-      X1 env top live own m M1 (oldBlocks (hcap m (regs .x10).toNat) (hptr m (regs .x10).toNat) 24)
-        (live.diff (vvB m (regs .x10).toNat)) r M →
+      X1 env top live own m M1 (oldBlocks (hcap m (regs .x10).toNat) (hptr m (regs .x10).toNat) (os k))
+        (live.diff (ovB k m (regs .x10).toNat)) r M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 186, ret, top⟩ :: rest, r, M⟩ := by
     intro M1 r M hsl hX
     obtain ⟨⟨h2, h21, hfr, hF, hS, hcode⟩, hHS⟩ := hX
@@ -188,7 +209,7 @@ theorem total (hae : env.alloc = AllocEnv.image) (hp : p[i]? = some (tmpl L)) (h
     have hR := And.intro h2 h21
     rv_introT hR
     rv_symT hp stop [214] with [hL] using [free_contract hae hD h lv
-      ⟨hptr m (regs .x10).toNat, alignSize (24 * hcap m (regs .x10).toNat)⟩]
+      ⟨hptr m (regs .x10).toNat, alignSize (os k * hcap m (regs .x10).toNat)⟩]
     all_goals
       have hsl' := hsl
       obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, s10, s16⟩ := hsl'
@@ -200,25 +221,27 @@ theorem total (hae : env.alloc = AllocEnv.image) (hp : p[i]? = some (tmpl L)) (h
     · -- no buffer
       have hz : hcap m (regs .x10).toNat = 0 := by
         rw [hcapw, ← hkeep, ← s10, hc]; rfl
-      rw [show oldBlocks (hcap m (regs .x10).toNat) (hptr m (regs .x10).toNat) 24 = [] by simp [oldBlocks, hz]]
+      rw [show oldBlocks (hcap m (regs .x10).toNat) (hptr m (regs .x10).toNat) (os k) = [] by simp [oldBlocks, hz]]
         at hHS
       exact hepi M1 _ _ hsl ⟨rfl, rfl, hfr, hF, hS, hcode⟩ hHS
     · exact hS
     all_goals
       have hz : hcap m (regs .x10).toNat ≠ 0 := fun h => hc (by
         rw [s10, hkeep]; apply BitVec.eq_of_toNat_eq; rw [← hcapw, h]; rfl)
-      rw [show oldBlocks (hcap m (regs .x10).toNat) (hptr m (regs .x10).toNat) 24 =
-        [⟨hptr m (regs .x10).toNat, alignSize (24 * hcap m (regs .x10).toNat)⟩] by simp [oldBlocks, hz]] at hn hin hd
+      rw [show oldBlocks (hcap m (regs .x10).toNat) (hptr m (regs .x10).toNat) (os k) =
+        [⟨hptr m (regs .x10).toNat, alignSize (os k * hcap m (regs .x10).toNat)⟩] by simp [oldBlocks, hz]]
+        at hn hin hd
       have hbl := (hin _ (List.mem_cons_self ..)).1
       have hbk := hat.1.2.2.1.block _ hbl
       have hbt := hat.1.2.1
       rw [hae] at hbt
       simp only [AllocEnv.image, Hole.stop] at hbk hbt
-      have hsz := le_alignSize (24 * hcap m (regs .x10).toNat)
-      have h13 : alignSize (M.getMem (M1.getMem (top + 18446744073709551496#64)) <<< 4 +
-          M.getMem (M1.getMem (top + 18446744073709551496#64)) <<< 3).toNat =
-          alignSize (24 * hcap m (regs .x10).toNat) := by
-        rw [s10, hkeep, sh43 (by rw [← hcapw]; omega), ← hcapw]
+      have hsz := le_alignSize (os k * hcap m (regs .x10).toNat)
+      have hle := le_os_mul (n := hcap m (regs .x10).toNat) F.hk
+      have h13 : alignSize (M.getMem (M1.getMem (top + 18446744073709551496#64)) <<< (BitVec.ofNat 64 (k + 1)).toNat +
+          M.getMem (M1.getMem (top + 18446744073709551496#64)) <<< (BitVec.ofNat 64 k).toNat).toNat =
+          alignSize (os k * hcap m (regs .x10).toNat) := by
+        rw [s10, hkeep, shK F.hk (by rw [← hcapw]; omega), ← hcapw]
     · exact freePre_intro hat hbl rfl s16 rfl h13
     · exact (F.win.callee (top' := top + 18446744073709551488#64)
         (by rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)).after hcode
@@ -260,8 +283,8 @@ theorem total (hae : env.alloc = AllocEnv.image) (hp : p[i]? = some (tmpl L)) (h
   · -- an empty vector: its buffer, then the epilogue
     have hl0 : hlen m (regs .x10).toNat = 0 := by
       show (m.getMem (BitVec.ofNat 64 ((regs .x10).toNat + 16))).toNat = 0; rw [← h16, hc]; rfl
-    have hB0 : vvB m (regs .x10).toNat = oldBlocks (hcap m (regs .x10).toNat) (hptr m (regs .x10).toNat) 24 := by
-      simp [vvB, vecB, hl0, seqB]
+    have hB0 : ovB k m (regs .x10).toNat = oldBlocks (hcap m (regs .x10).toNat) (hptr m (regs .x10).toNat) (os k) := by
+      simp [ovB, vecB, hl0, seqB]
     exact hfin (pro m top ret regs) _ _ (hSl trivial) ⟨⟨rfl, hA, fun _ _ _ => rfl, hFr trivial, hSt trivial,
       hcd trivial⟩, hs_init hat hown hB0.symm hP.2.2.1 hP.2.2.2 (hbelow trivial)⟩
   · -- the outer loop
@@ -270,27 +293,35 @@ theorem total (hae : env.alloc = AllocEnv.image) (hp : p[i]? = some (tmpl L)) (h
       exact Nat.pos_of_ne_zero fun h => this (BitVec.eq_of_toNat_eq h)
     clear hc
     have hok := hP.2.1
-    have eOB : oldBlocks (hcap m (regs .x10).toNat) (hptr m (regs .x10).toNat) 24 =
-        [⟨hptr m (regs .x10).toNat, alignSize (24 * hcap m (regs .x10).toNat)⟩] := by
+    have eOB : oldBlocks (hcap m (regs .x10).toNat) (hptr m (regs .x10).toNat) (os k) =
+        [⟨hptr m (regs .x10).toNat, alignSize (os k * hcap m (regs .x10).toNat)⟩] := by
       simp [oldBlocks, show hcap m (regs .x10).toNat ≠ 0 by have := hok.1; omega]
-    have hHS := hs_init (rem := seqB (formsB m) (hptr m (regs .x10).toNat) 24 (hlen m (regs .x10).toNat) ++
-        [⟨hptr m (regs .x10).toNat, alignSize (24 * hcap m (regs .x10).toNat)⟩]) hat hown
+    have hHS := hs_init (rem := seqB (formsB m) (hptr m (regs .x10).toNat) (os k) (hlen m (regs .x10).toNat) ++
+        [⟨hptr m (regs .x10).toNat, alignSize (os k * hcap m (regs .x10).toNat)⟩]) hat hown
       (by rw [← eOB]; rfl) hP.2.2.1 hP.2.2.2 (hbelow trivial)
-    have hOB := hs_block hae hHS (b := ⟨hptr m (regs .x10).toNat, alignSize (24 * hcap m (regs .x10).toNat)⟩)
+    have hOB := hs_block hae hHS (b := ⟨hptr m (regs .x10).toNat, alignSize (os k * hcap m (regs .x10).toNat)⟩)
       (by simp)
     simp only at hOB
-    have hal := le_alignSize (24 * hcap m (regs .x10).toNat)
+    have hal := le_alignSize (os k * hcap m (regs .x10).toNat)
     have hok1 := hok.1
+    have hmono : os k * hlen m (regs .x10).toNat ≤ os k * hcap m (regs .x10).toNat := Nat.mul_le_mul_left _ hok.1
     refine outer_loop F (M1 := pro m top ret regs)
-      (B := ⟨hptr m (regs .x10).toNat, alignSize (24 * hcap m (regs .x10).toNat)⟩)
+      (B := ⟨hptr m (regs .x10).toNat, alignSize (os k * hcap m (regs .x10).toNat)⟩)
       (hSl trivial).2.2.2.2.2.2.2.2.2.2.2.2.2.2 _ _ _ _
       ⟨⟨rfl, hA, by rw [hA]; rfl, fun _ _ _ => rfl, hFr trivial, hSt trivial, hcd trivial⟩,
         ⟨?_, ?_, ?_, List.mem_singleton_self _, le_refl _, by simp only [Hole.stop]; omega, hok.2⟩,
         hn0, hHS⟩ fun r' M' hX => hfin _ r' M' (hSl trivial) (by rw [eOB]; exact hX)
-    · show _ + 24 * (0#64 : Word).toNat = _; simp
+    · show _ + os k * (0#64 : Word).toNat = _; simp
     · show (0#64 : Word).toNat + _ = (m.getMem (regs .x10 + 16#64)).toNat
       rw [h16]; simp; rfl
     · show hptr m (regs .x10).toNat % 8 = 0; omega
+
+/-- **`drop_glue::<Vec<Vec<Form>>>` is total**, over any program holding its template, on the image's allocator,
+from `deallocate`'s contract with `needD` bytes of stack: `totalG` at `k = 3`. -/
+theorem total (hae : env.alloc = AllocEnv.image) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
+    (hA : L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo = 0xa0002008#64) (hD : DeallocSpecTC env p L.deallocate.idx needD) :
+    DropSpecT env p i (128 + needD) :=
+  totalG (k := 3) hae hp (.inl rfl) hL hA hD
 
 end Rv64mc.ProofF.Drop.VecVecForm
 

@@ -146,14 +146,14 @@ theorem vecAt_vecHdr {M : MachineState} {a q : Word} {es : List (Word × Word)} 
     (he : ∀ k (h : k < es.length), EAtH M (q + BitVec.ofNat 64 (16 * k)) es[k]) :
     EVecAtH (vecHdr M a (BitVec.ofNat 64 es.length) q) a es bs := by
   have e : ∀ k : Nat, k < 24 → (a + BitVec.ofNat 64 k).toNat = a.toNat + k := fun k hk => toNat_add_lt (by omega)
-  have r0 : (vecHdr M a (BitVec.ofNat 64 es.length) q).getMem (a + BitVec.ofNat 64 Layouts.Vec.cap) =
+  have r0 : (vecHdr M a (BitVec.ofNat 64 es.length) q).getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.cap) =
       BitVec.ofNat 64 es.length := by
     unfold vecHdr; simp
-  have r1 : (vecHdr M a (BitVec.ofNat 64 es.length) q).getMem (a + BitVec.ofNat 64 Layouts.Vec.ptr) = q := by
-    unfold vecHdr; simp [Layouts.Vec.ptr]
-  have r2 : (vecHdr M a (BitVec.ofNat 64 es.length) q).getMem (a + BitVec.ofNat 64 Layouts.Vec.len) =
+  have r1 : (vecHdr M a (BitVec.ofNat 64 es.length) q).getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) = q := by
+    unfold vecHdr; simp [GenF.Layouts.Vec.ptr]
+  have r2 : (vecHdr M a (BitVec.ofNat 64 es.length) q).getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.len) =
       BitVec.ofNat 64 es.length := by
-    unfold vecHdr; simp [Layouts.Vec.len]
+    unfold vecHdr; simp [GenF.Layouts.Vec.len]
   refine ⟨es.length, q, bs, List.replicate es.length [], r0, r1, r2, le_refl _, by omega, by omega, hb,
     by simp, fun k h _ => ⟨?_, by simp⟩, by simp⟩
   obtain ⟨h0, h1⟩ := he k h

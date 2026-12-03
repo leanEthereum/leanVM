@@ -1,0 +1,3 @@
+fuzz_whir.py duplex 3000 947
+DuplexC at 80008f50, 3000 cases, seed 947, mutations -
+summary: DuplexC 3000 cases, 0 failures; ret 3000
