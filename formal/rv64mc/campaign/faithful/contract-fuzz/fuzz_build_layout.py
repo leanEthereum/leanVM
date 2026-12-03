@@ -1,7 +1,7 @@
 # Wave L1b's fuzzer for `BuildLayoutC` (`ProofF/Shared/Contracts/Layout.lean`, `contracts/build_layout.py`): the
 # capture (`capture.py`'s checks: `Pre` at every call, the convention, ABI, frame, the post, the heap post, peak and
 # drift, the stop, the value by the Model route) at every `build_layout` call, from `_start` on whole guest inputs,
-# in one of four modes. Standard library only.
+# in one of five modes. Standard library only.
 #
 #   python3 -I fuzz_build_layout.py MODE SEED [capture.py options] WORDS...
 #
@@ -13,16 +13,29 @@
 # `2^k`, `k` in `4..=34`), `full` leaves a hole of `16..2^18` bytes at the top of the heap with a block in use below
 # it (no `Room` at the peak, so the allocator's stop may fire). Each call's site line names its mode, the number of
 # bytes the call allocated (`alignSize`-charged, frees not credited) and its peak above `tau`.
+#
+# Mode `errpast` (review A-1): the arguments as in `ok`, then at `0x800267b0` (`ld a0, 0(s3)`, the placements' first
+# read of the offsets `s3`, `s6 = kappas.len`, past every guard and every allocation but the placements') the tag of
+# one offset is cleared (untracked): `offsets[0]` (exit `0x800267b8 -> 0x80026804`), or a random later column with a
+# block of its own (column `k <= 65` or `k >= 131`, exit `0x80026a04 -> 0x80026ac4`, which frees the partial
+# placements), or, at the first visit of `0x80026a38` (a q_keccak slot, after column 4 has been read),
+# `offsets[QKECCAK = 4]` (exit `0x80026a3c -> 0x80026ac4`). At return the capture checks the tag, word 1 `= 0x1c`
+# (`contracts/build_layout.py`'s `post`, `c.inj`), the shadow heap (nothing returned, nothing in use at entry
+# freed: `live' = live`), the frame, the saves and the stop. The state is off the Model (the Model has every offset),
+# so this mode skips the Model route. The site line names the target and the exits taken (the branch at
+# `0x800267b8`, `0x80026a04`, `0x80026a3c`, the dead niche test at `0x80026abc`, and the common tail `0x80026810`).
+# The mutations `bl-saves` and `bl-sret` use the same hook; `bl-frame-caller` writes at the entry.
 import sys, os, random, zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import capture, emu, bcmodel
+from contracts.common import STACKLIM
 from llff import align_size
 from contracts import build_layout as bl
 from contracts.common import TOP, MUT
 
 MODE, SEED = sys.argv[1], int(sys.argv[2])
-assert MODE in ('capture', 'err', 'ok', 'full'), MODE
+assert MODE in ('capture', 'err', 'ok', 'full', 'errpast'), MODE
 del sys.argv[1:3]
 capture.CONTRACTS['build_layout'] = [bl.BuildLayoutC()]
 capture.MUTATIONS.update(bl.MUTATIONS)
@@ -46,7 +59,7 @@ def perturb(cap):
     rows = [cap.peek(x[13] + 8 * k) for k in range(x[14])]
     n = cap.peek(x[11] + 24)
     lm = x[12]
-    if MODE == 'ok':
+    if MODE in ('ok', 'errpast'):
         lm = r.choice([1, 30, r.randrange(1, 31)])
         rows = [pick_row(r) for _ in rows]
         n = 1 << r.choice([4, 34, r.randrange(4, 35)])
@@ -96,12 +109,96 @@ def fill(cap):
 
 def enter(self, fi):
     if self.mods[fi] == MOD and not (self.stack and self.stack[-1].fi == fi):
-        if MODE in ('err', 'ok'):
+        if MODE in ('err', 'ok', 'errpast'):
             perturb(self)
         elif MODE == 'full':
             fill(self)
         self.blsum = 0
     _enter(self, fi)
+    c = bl_call(self)
+    if c is not None and 'bl-frame-caller' in MUT and c.pre_fail is None:
+        a = c.regs[10] + bl.LAYOUT
+        self.store(a, 8, self.peek(a))
+
+
+def bl_call(cap):
+    """The `build_layout` call on top of the stack, or None."""
+    st = cap.stack
+    if st and cap.mods[st[-1].fi] == MOD and st[-1].cons:
+        return st[-1].cons[0]
+    return None
+
+
+def own_columns(n):
+    """The columns below `n` read through `offsets[column]` (`0x800269fc`): `k <= 65` or `k >= 131`."""
+    return [k for k in range(1, n) if k <= 65 or k >= 131]
+
+
+def at_offsets(cap):
+    """`0x800267b0`: mode `errpast` picks a target and clears its tag; mutations `bl-saves`, `bl-sret`."""
+    c = bl_call(cap)
+    if c is None:
+        return
+    x, r = cap.x, RNG[0]
+    s3, s6, sp = x[19], x[22], x[2]
+    if MODE == 'errpast':
+        own = own_columns(s6)
+        c.target = r.choice(['first', 'own', 'qkeccak'] if own else ['first', 'qkeccak'])
+        if c.target != 'qkeccak':
+            k = 0 if c.target == 'first' else r.choice(own)
+            cap.store(s3 + 16 * k, 8, 0, track=False)
+            c.inj = (c.target, k)
+    if 'bl-saves' in MUT:
+        cap.store(sp + 0x228, 8, cap.peek(sp + 0x228) ^ 1, track=False)
+    if 'bl-sret' in MUT:
+        cap.store(sp + 0x18, 8, cap.peek(sp + 0x18) + 8, track=False)
+
+
+def at_qkeccak(cap):
+    """`0x80026a38` (`ld a3, 0x40(s3)`): target `qkeccak` clears `offsets[4]`'s tag at the first visit."""
+    c = bl_call(cap)
+    if c is not None and getattr(c, 'target', None) == 'qkeccak' and getattr(c, 'inj', None) is None:
+        cap.store(cap.x[19] + 0x40, 8, 0, track=False)
+        c.inj = ('qkeccak', 4)
+
+
+def exit_probe(name, taken):
+    def h(cap):
+        c = bl_call(cap)
+        if c is not None and taken(cap.x):
+            c.exits = getattr(c, 'exits', []) + [name]
+    return h
+
+
+HOOKS = {0x800267b0: at_offsets, 0x80026a38: at_qkeccak,
+         0x800267b8: exit_probe('7b8->804', lambda x: x[10] == 0),
+         0x80026a04: exit_probe('a04->ac4', lambda x: x[12] == 0),
+         0x80026a3c: exit_probe('a3c->ac4', lambda x: x[13] == 0),
+         0x80026abc: exit_probe('abc->810', lambda x: x[9] == x[11]),
+         0x80026810: exit_probe('tail 810', lambda x: True)}
+_init = capture.Cap.__init__
+
+
+def init(self, *a, **k):
+    _init(self, *a, **k)
+    for pc, fn in HOOKS.items():
+        old = self.hooks.get(pc)
+
+        def h(e, old=old, fn=fn):
+            if old is not None:
+                old(e)
+            fn(self)
+        self.hooks[pc] = h
+
+
+_may_write = capture.Cap.may_write
+
+
+def may_write(self, f, c, a, b):
+    """Mutation `bl-frame-below`: `build_layout`'s write set without its stack below the entry `sp`."""
+    if 'bl-frame-below' in MUT and c.con.name == bl.BuildLayoutC.name and STACKLIM <= a < f.sp:
+        return c.con.out(c, a)
+    return _may_write(self, f, c, a, b)
 
 
 def on_alloc(self, f):
@@ -119,14 +216,24 @@ def ret(self, pc):
 
 
 class Site(bl.BuildLayoutC):
+    if MODE == 'errpast':
+        model_src = None  # off the Model: no Model route in this mode
+
     def site(self, c):
-        return '%s | %s | allocated %d peak %d' % (MODE, super().site(c), getattr(c.cap, 'blsum', 0),
-                                                   c.f.peak - c.f.tau)
+        s = '%s | %s | allocated %d peak %d' % (MODE, super().site(c), getattr(c.cap, 'blsum', 0), c.f.peak - c.f.tau)
+        if MODE == 'errpast':
+            s += ' | target %s%s | exits %s' % (getattr(c, 'target', '-'), '' if getattr(c, 'inj', None) else
+                                                ' (not cleared)', ' '.join(getattr(c, 'exits', [])) or 'none')
+        return s
 
 
 capture.CONTRACTS['build_layout'] = [Site()]
 capture.run_one, capture.Cap.enter, capture.Cap.ret, capture.Cap.on_alloc = run_one, enter, ret, on_alloc
+capture.Cap.__init__, capture.Cap.may_write = init, may_write
 
 if __name__ == '__main__':
     print('fuzz_build_layout.py mode %s seed %d' % (MODE, SEED), flush=True)
+    if MODE == 'errpast':
+        print('mode errpast: an offset\'s tag cleared at 0x800267b0 or 0x80026a38; the state is off the Model, so '
+              'the Model route is skipped', flush=True)
     sys.exit(capture.main())
