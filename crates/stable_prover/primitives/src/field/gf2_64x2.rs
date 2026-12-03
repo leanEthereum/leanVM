@@ -158,7 +158,7 @@ impl Mul for F128 {
     type Output = Self;
     #[inline]
     fn mul(self, rhs: Self) -> Self {
-        super::lanes::mul(self, rhs)
+        self.mul_unreduced(rhs).reduce()
     }
 }
 
@@ -305,9 +305,8 @@ mod tests {
     fn products_match_reference() {
         for (a, b) in operand_pairs(2) {
             let want = reference_mul(a, b);
-            // The product, its unreduced form, and squaring.
+            // The product and squaring.
             assert_eq!(a * b, want);
-            assert_eq!(a.mul_unreduced(b).reduce(), want);
             assert_eq!(a.square(), reference_mul(a, a));
             // A mixed product is a full product by an element with no y part.
             let k = F64(b.c1);
