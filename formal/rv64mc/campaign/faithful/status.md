@@ -98,7 +98,7 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Core.Ptr.DropGlueVecTVecEVecEE` | K | 1 | 68 | 2 | consume | `VecPairsDropC`, `VecPairsDropT` (`Drop/DropGlueVecPairsDefs`) | closed | `Drop.VecPairs.contract_image` | env | `7cbcc1414` |
 | `Verifier.Keccak.LinearTransposeE` | K | 1 | 203 | 5 | alloc | `LinearTransposeC` (`Keccak/LinearTranspose/Defs`; `Fail`: `Model.linearTransposeRust ws = none`) | closed | `Keccak.LinearTranspose.total_image` | env (`hae`, `LtData`) | `68a62e5a4` |
 | `Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3` | K | 1 | 136 | 2 | none | `SumLocalC` (`Keccak/SumLocal/Defs`; `Fail`: `Model.atLocalRust ws zs ls = none`) | closed | `Keccak.SumLocal.total_image` | env (`ClassMaskData`) | `4b2370c29` |
-| `Verifier.Keccak.Open` | K | 2 | 1900 | 5 | alloc |  | todo |  |  |  |
+| `Verifier.Keccak.Open` | K | 2 | 1900 | 5 | alloc | `OpenC` (`Keccak/Open/Defs`; `Fail`: `openFail`) | image | `Keccak.Open.total_image` | `TrKeepT` (T's announced lemma), `SumcheckC`, `EqKernelC`, env (`ClassMaskData`) |  |
 | `Verifier.Keccak.VerifyLayer` | K | 2 | 1850 | 14 | alloc | `VerifyLayerC` (`Keccak/VerifyLayer/Defs`; `Fail`: `vlFail`) | image | `Keccak.VerifyLayer.total_image` | `TrKeepT`, `TrSpongeT` (T's announced lemmas), `NextScalarsC`, `GrindCheckC`, `SumcheckC`, `EqKernelC`, env (`VlData`, `ClassMaskData`, `LtData`, `KeccakFData`, `stackLimit % 8 = 0`) |  |
 | `Verifier.Keccak.VerifyKeccak` | K | 3 | 1245 | 17 | alloc |  | todo |  |  |  |
 | `Verifier.Layout.Col` | L | 1 | 68 | 0 | alloc |  | todo |  |  |  |
