@@ -3,7 +3,7 @@
 
   **The entry of `Vec<Form>::spec_extend`** (labels 0 to 30 and 116 to 126): the prologue saves the registers and
   stores `begin` and the count `n`; without a reserve (`n ≤ cap - len`) the outer loop starts over the vector's own
-  buffer (`nores_ou`), with one after `do_reserve_and_handle` (`GrowSpecT.site`) over the new buffer (`res_ou`); an
+  buffer (`nores_ou`), with one after `do_reserve_and_handle` (`GrowSpecT.siteHdr`) over the new buffer (`res_ou`); an
   empty source goes to the exit. The continuations are lemmas over the prologue's memory `mpro`, so that the
   executor's run (`entry_ok`) only hands them its facts.
 
@@ -13,10 +13,12 @@
 
   ## Main results
 
-  * `pro_facts`, `own_at`, `go62`, `go254`, `res_ot`, `res_stop`, `entry_ok`
+  * `pro_facts`, `hdr_at`, `own_eq`, `go62`, `go254`, `res_room`, `res_nc`, `res_ot`, `res_stop`, `hdr_ok`,
+    `entry_ok`
 -/
 
 import Rv64mcFaithful.ProofF.Layout.SpecExtend.Res
+import Rv64mcFaithful.ProofF.Auto.SiteGrow
 
 namespace Rv64mc.ProofF.Layout.SpecExtend
 
@@ -89,28 +91,6 @@ theorem pro_facts (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebs
     rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by rw [e144, e152]; omega)), MachineState.getMem_setMem_eq]
   · simp only [mpro, mpro14, MachineState.code_setMem]
 
-/-- **The header's words outside the frame**: a memory changed only in the frame since entry reads the vector's
-buffer `own`. -/
-theorem own_at (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL sbs) {sz : Nat} (hsz : sz = 24)
-    {Rc : Reg → Word} (hr10 : Rc .x10 = R0 .x10) {M : MachineState} (hfr : FrameW (FrR top) m0 M) :
-    oldBlocks (hdrCap Rc M) (hdrPtr Rc M) sz = own := by
-  have hw := F.win
-  have hstk : env.stackLimit.toNat + 176 ≤ top.toNat := by have := F.stk; omega
-  have htp := hw.top_le
-  have hlay := env.layout
-  have hss := env.stat_le_stack
-  have hat : env.alloc.top ≤ env.stackLimit.toNat := by omega
-  obtain ⟨hs8, hsw⟩ := F.self_where
-  have hx : (R0 .x10).toNat + 24 ≤ 0xc0000000 := by rcases hsw with ⟨-, h⟩ | ⟨-, h, -⟩ <;> omega
-  have hxs : top.toNat ≤ (R0 .x10).toNat ∨ (R0 .x10).toNat + 24 ≤ env.alloc.top := by
-    rcases hsw with ⟨h, -⟩ | ⟨-, h, -⟩ <;> omega
-  clear hsw hs8
-  subst hsz
-  rw [F.hown]
-  unfold hdrCap hdrPtr memNat
-  rw [hr10, hfr _ fun ⟨h1, h2⟩ => by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h1 h2; omega,
-    hfr _ fun ⟨h1, h2⟩ => by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h1 h2; omega]
-
 /-- **The header's capacity and pointer** in a memory changed only in the frame since entry. -/
 theorem hdr_at (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL sbs) {Rc : Reg → Word}
     (hr10 : Rc .x10 = R0 .x10) {M : MachineState} (hfr : FrameW (FrR top) m0 M) :
@@ -132,6 +112,12 @@ theorem hdr_at (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL s
     hfr _ fun ⟨h1, h2⟩ => by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h1 h2; omega]
   refine ⟨rfl, ?_⟩
   congr 2
+
+/-- **The vector's buffer** is `oldBlocks` of its capacity and pointer at entry. -/
+theorem own_eq (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL sbs) {cap : Nat}
+    (hcapm : memNat m0 (R0 .x10).toNat = cap) : oldBlocks cap (m0.getMem (R0 .x10 + 8#64)).toNat 24 = own := by
+  rw [F.hown, hcapm]
+  exact congrArg (fun x => oldBlocks cap x 24) (hdr_at F (Rc := R0) rfl (M := m0) fun _ _ => rfl).2.symm
 
 /-- **The outer loop's start at pc 62**, after the store of `self` at `sp + 8`, from the outer state at `k = 0` in
 any memory that differs from `M1` only in the two slots the start writes. -/
@@ -193,8 +179,78 @@ theorem go254 (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL sb
   subst hsrc
   exact exit_ok F hk R _ ⟨Cp, Pd, bufB, [], g, lv, h2, h19, MachineState.getMem_setMem_eq, hOT⟩
 
-/-- **After the reserve** (`GrowSpecT.site`'s post at the prologue's memory): the source is not empty, and the outer
-state at `k = 0` over the new buffer holds in any memory that differs from `m1` only in the start's two slots. -/
+/-- **The reserve's branch**: the capacity at entry as a number, and no room for the source. -/
+theorem res_room (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL sbs) (hS0 : env.Static m0)
+    {cap : Nat}
+    (hcw : m0.getMem (R0 .x10) = BitVec.ofNat 64 cap) (hlen : m0.getMem (R0 .x10 + 16#64) = BitVec.ofNat 64 fs.length)
+    (hle : fs.length ≤ cap) (hcap64 : cap < 2 ^ 64)
+    (hc : (mpro14 m0 top ret R0).getMem (R0 .x10) - (mpro14 m0 top ret R0).getMem (R0 .x10 + 16#64) <
+      (R0 .x12 - R0 .x11) >>> 3 * 12297829382473034411#64) :
+    memNat m0 (R0 .x10).toNat = cap ∧ ¬ src.length ≤ cap - fs.length := by
+  have hw := F.win
+  have hstk : env.stackLimit.toNat + 176 ≤ top.toNat := by have := F.stk; omega
+  have htp := hw.top_le
+  have hlay := env.layout
+  have hss := env.stat_le_stack
+  have hat : env.alloc.top ≤ env.stackLimit.toNat := by omega
+  obtain ⟨hs8, hsw⟩ := F.self_where
+  have hx : (R0 .x10).toNat + 24 ≤ 0xc0000000 := by rcases hsw with ⟨-, h⟩ | ⟨-, h, -⟩ <;> omega
+  have hxs : top.toNat ≤ (R0 .x10).toNat ∨ (R0 .x10).toNat + 24 ≤ env.alloc.top := by
+    rcases hsw with ⟨h, -⟩ | ⟨-, h, -⟩ <;> omega
+  clear hsw hs8
+  obtain ⟨hfr14, hfr, -⟩ := pro_facts (ret := ret) F hS0
+  have hlen64 : fs.length < 2 ^ 64 := by omega
+  have hsrc64 : src.length < 2 ^ 64 := by have := F.hend; have := (R0 .x12).isLt; omega
+  have hcapm : memNat m0 (R0 .x10).toNat = cap := by
+    unfold memNat; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, hcw, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcap64]
+  have e16 : (R0 .x10 + 16#64).toNat = (R0 .x10).toNat + 16 := toNat_add_ofNat (k := 16) (by omega)
+  have c14 : (mpro14 m0 top ret R0).getMem (R0 .x10) = BitVec.ofNat 64 cap :=
+    (hfr14 _ fun ⟨h1, h2⟩ => by omega).trans hcw
+  have l14 : (mpro14 m0 top ret R0).getMem (R0 .x10 + 16#64) = BitVec.ofNat 64 fs.length :=
+    (hfr14 _ fun ⟨h1, h2⟩ => by rw [e16] at h1 h2; omega).trans hlen
+  have hn12 : (R0 .x12 - R0 .x11) >>> 3 * 12297829382473034411#64 = BitVec.ofNat 64 src.length := count_eq F.hend
+  rw [c14, l14, hn12] at hc
+  refine ⟨hcapm, ?_⟩
+  clear hxs hfr14 hfr c14 l14
+  simp only [BitVec.lt_def, BitVec.toNat_sub, BitVec.toNat_ofNat] at hc; omega
+
+/-- **The reserve's new capacity** (`do_reserve_and_handle`'s `nc` at the call) in the numbers at entry. -/
+theorem res_nc (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL sbs) (hS0 : env.Static m0)
+    {cap : Nat}
+    (hcw : m0.getMem (R0 .x10) = BitVec.ofNat 64 cap) (hlen : m0.getMem (R0 .x10 + 16#64) = BitVec.ofNat 64 fs.length)
+    (hle : fs.length ≤ cap) (hcap64 : cap < 2 ^ 64)
+    {Rc : Reg → Word} (hr10 : Rc .x10 = R0 .x10)
+    (hr11 : Rc .x11 = (mpro14 m0 top ret R0).getMem (R0 .x10 + 16#64))
+    (hr12 : Rc .x12 = (R0 .x12 - R0 .x11) >>> 3 * 12297829382473034411#64) :
+    max (max (2 * hdrCap Rc (mpro m0 top ret R0)) ((Rc .x11).toNat + (Rc .x12).toNat)) 4 = max (max (2 * cap) (fs.length + src.length)) 4 := by
+  have hw := F.win
+  have hstk : env.stackLimit.toNat + 176 ≤ top.toNat := by have := F.stk; omega
+  have htp := hw.top_le
+  have hlay := env.layout
+  have hss := env.stat_le_stack
+  have hat : env.alloc.top ≤ env.stackLimit.toNat := by omega
+  obtain ⟨hs8, hsw⟩ := F.self_where
+  have hx : (R0 .x10).toNat + 24 ≤ 0xc0000000 := by rcases hsw with ⟨-, h⟩ | ⟨-, h, -⟩ <;> omega
+  have hxs : top.toNat ≤ (R0 .x10).toNat ∨ (R0 .x10).toNat + 24 ≤ env.alloc.top := by
+    rcases hsw with ⟨h, -⟩ | ⟨-, h, -⟩ <;> omega
+  clear hsw hs8
+  obtain ⟨hfr14, hfr, -⟩ := pro_facts (ret := ret) F hS0
+  have hlen64 : fs.length < 2 ^ 64 := by omega
+  have hsrc64 : src.length < 2 ^ 64 := by have := F.hend; have := (R0 .x12).isLt; omega
+  have hcapm : memNat m0 (R0 .x10).toNat = cap := by
+    unfold memNat; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, hcw, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcap64]
+  have e16 : (R0 .x10 + 16#64).toNat = (R0 .x10).toNat + 16 := toNat_add_ofNat (k := 16) (by omega)
+  have c14 : (mpro14 m0 top ret R0).getMem (R0 .x10) = BitVec.ofNat 64 cap :=
+    (hfr14 _ fun ⟨h1, h2⟩ => by omega).trans hcw
+  have l14 : (mpro14 m0 top ret R0).getMem (R0 .x10 + 16#64) = BitVec.ofNat 64 fs.length :=
+    (hfr14 _ fun ⟨h1, h2⟩ => by rw [e16] at h1 h2; omega).trans hlen
+  have hn12 : (R0 .x12 - R0 .x11) >>> 3 * 12297829382473034411#64 = BitVec.ofNat 64 src.length := count_eq F.hend
+  rw [hr11, l14, hr12, hn12, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen64, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt hsrc64, (hdr_at F hr10 hfr).1, hcapm]
+
+/-- **After the reserve** (`GrowSpecT.siteHdr`'s post at the prologue's memory): the source is not empty, and the
+outer state at `k = 0` over the new buffer holds in any memory that differs from `m1` only in the start's two
+slots. -/
 theorem res_ot (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL sbs) (hS0 : env.Static m0)
     {cap : Nat}
     (hcw : m0.getMem (R0 .x10) = BitVec.ofNat 64 cap) (hlen : m0.getMem (R0 .x10 + 16#64) = BitVec.ofNat 64 fs.length)
@@ -203,18 +259,11 @@ theorem res_ot (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL s
     (harr : ArrH 24 FormAtH m0 (m0.getMem (R0 .x10 + 8#64)) fs ebsL)
     (hc : (mpro14 m0 top ret R0).getMem (R0 .x10) - (mpro14 m0 top ret R0).getMem (R0 .x10 + 16#64) <
       (R0 .x12 - R0 .x11) >>> 3 * 12297829382473034411#64)
-    {Rc : Reg → Word} (hr10 : Rc .x10 = R0 .x10)
-    (hr11 : Rc .x11 = (mpro14 m0 top ret R0).getMem (R0 .x10 + 16#64))
-    (hr12 : Rc .x12 = (R0 .x12 - R0 .x11) >>> 3 * 12297829382473034411#64)
-    (hr2 : Rc .x2 = top + 18446744073709551440#64) {h : LHeap} {m1 : MachineState}
-    (hpo : ∃ q g', GrowNew env h live τ (hdrCap Rc (mpro m0 top ret R0)) (hdrPtr Rc (mpro m0 top ret R0))
-      (max (max (2 * hdrCap Rc (mpro m0 top ret R0)) ((Rc .x11).toNat + (Rc .x12).toNat)) 4) 8 (24#64).toNat q g' m1 ∧
-      memNat m1 (Rc .x10).toNat =
-        (max (max (2 * hdrCap Rc (mpro m0 top ret R0)) ((Rc .x11).toNat + (Rc .x12).toNat)) 4) ∧
-      memNat m1 ((Rc .x10).toNat + 8) = q ∧
-      Copied (mpro m0 top ret R0) m1 (hdrPtr Rc (mpro m0 top ret R0)) q
-        ((24#64).toNat * hdrCap Rc (mpro m0 top ret R0)))
-    (hW : ∀ a, ¬ GrowW env (24#64).toNat live Rc (mpro m0 top ret R0) a →
+    {Rc : Reg → Word} (hr2 : Rc .x2 = top + 18446744073709551440#64) {h : LHeap} {m1 : MachineState}
+    (hpo : ∃ q g', GrowNew env h live τ cap (m0.getMem (R0 .x10 + 8#64)).toNat (max (max (2 * cap) (fs.length + src.length)) 4) 8 24 q g' m1 ∧
+      memNat m1 (R0 .x10).toNat = max (max (2 * cap) (fs.length + src.length)) 4 ∧ memNat m1 ((R0 .x10).toNat + 8) = q ∧
+      Copied (mpro m0 top ret R0) m1 (m0.getMem (R0 .x10 + 8#64)).toNat q (24 * cap))
+    (hW : ∀ a, ¬ GrowHdrW env live own (R0 .x10) Rc (mpro m0 top ret R0) a →
       m1.getMem a = (mpro m0 top ret R0).getMem a)
     (hS1 : env.Static m1) :
     0 < src.length ∧
@@ -223,106 +272,28 @@ theorem res_ot (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL s
       M2.code = m0.code →
       OuT env top ret m0 R0 live own τ (reserveP (memNat m0 (R0 .x10).toNat) fs.length src.length) fs src ebsL sbs 0
         Cp Pd bufB [] g lv M2 := by
-  have hw := F.win
-  have hstk : env.stackLimit.toNat + 176 ≤ top.toNat := by have := F.stk; omega
-  have htp := hw.top_le
-  have hlay := env.layout
-  have hss := env.stat_le_stack
-  have hat : env.alloc.top ≤ env.stackLimit.toNat := by omega
-  obtain ⟨hs8, hsw⟩ := F.self_where
-  have hx : (R0 .x10).toNat + 24 ≤ 0xc0000000 := by rcases hsw with ⟨-, h⟩ | ⟨-, h, -⟩ <;> omega
-  have hxs : top.toNat ≤ (R0 .x10).toNat ∨ (R0 .x10).toNat + 24 ≤ env.alloc.top := by
-    rcases hsw with ⟨h, -⟩ | ⟨-, h, -⟩ <;> omega
-  clear hsw hs8
-  obtain ⟨hfr14, hfr, hsv, s24, s32, -, -⟩ := pro_facts (ret := ret) F hS0
-  have hlen64 : fs.length < 2 ^ 64 := by omega
-  have hsrc64 : src.length < 2 ^ 64 := by have := F.hend; have := (R0 .x12).isLt; omega
-  have hcapm : memNat m0 (R0 .x10).toNat = cap := by
-    unfold memNat; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, hcw, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcap64]
-  have e16 : (R0 .x10 + 16#64).toNat = (R0 .x10).toNat + 16 := toNat_add_ofNat (k := 16) (by omega)
-  have c14 : (mpro14 m0 top ret R0).getMem (R0 .x10) = BitVec.ofNat 64 cap :=
-    (hfr14 _ fun ⟨h1, h2⟩ => by omega).trans hcw
-  have l14 : (mpro14 m0 top ret R0).getMem (R0 .x10 + 16#64) = BitVec.ofNat 64 fs.length :=
-    (hfr14 _ fun ⟨h1, h2⟩ => by rw [e16] at h1 h2; omega).trans hlen
-  have hn12 : (R0 .x12 - R0 .x11) >>> 3 * 12297829382473034411#64 = BitVec.ofNat 64 src.length := count_eq F.hend
-  rw [c14, l14, hn12] at hc
-  have hroom : ¬ src.length ≤ cap - fs.length := by
-    simp only [BitVec.lt_def, BitVec.toNat_sub, BitVec.toNat_ofNat] at hc; omega
-  have e11 : (Rc .x11).toNat = fs.length := by rw [hr11, l14, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen64]
-  have e12 : (Rc .x12).toNat = src.length := by rw [hr12, hn12, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hsrc64]
-  have ecap : hdrCap Rc (mpro m0 top ret R0) = cap := (hdr_at F hr10 hfr).1.trans hcapm
-  have eptr := (hdr_at F hr10 hfr).2
+  obtain ⟨hcapm, hroom⟩ := res_room F hS0 hcw hlen hle hcap64 hc
+  obtain ⟨-, hfr, hsv, s24, s32, -, -⟩ := pro_facts (ret := ret) F hS0
   obtain ⟨q, g', hG, hcm, hqm, hcp⟩ := hpo
-  simp only [ecap, eptr, e11, e12, hr10] at hG hcm hqm hcp
   have hf : ∀ a, ¬ ResW env top R0 live own a → m1.getMem a = (mpro m0 top ret R0).getMem a := fun a ha =>
-    hW a fun hg => ha (by
-      have e := own_at F (sz := (24#64).toNat) rfl hr10 hfr
-      simp only [GrowW, HeapW, e, hr2, hr10] at hg
-      exact hg)
+    hW a fun hg => ha (by simp only [GrowHdrW, HeapW, hr2] at hg; exact hg)
   exact ⟨by omega, _, _, _, _, _, fun M2 hk2 hc2 =>
     res_ou F hcapm rfl hlen hpn harr hle hfr hsv s24 s32 hroom rfl hG hcm hqm hcp hf hS1 hk2 hc2⟩
 
-/-- **The reserve's stop**: an overflow or the model's `none` leaves no `Room` for `spec_extend`'s peak. -/
+/-- **The reserve's stop**: no `Room` for the new buffer leaves none for `spec_extend`'s peak. -/
 theorem res_stop (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL sbs) (hS0 : env.Static m0)
     {cap : Nat}
     (hcw : m0.getMem (R0 .x10) = BitVec.ofNat 64 cap) (hlen : m0.getMem (R0 .x10 + 16#64) = BitVec.ofNat 64 fs.length)
     (hle : fs.length ≤ cap) (hcap64 : cap < 2 ^ 64)
     (hc : (mpro14 m0 top ret R0).getMem (R0 .x10) - (mpro14 m0 top ret R0).getMem (R0 .x10 + 16#64) <
       (R0 .x12 - R0 .x11) >>> 3 * 12297829382473034411#64)
-    {Rc : Reg → Word} (hr10 : Rc .x10 = R0 .x10)
-    (hr11 : Rc .x11 = (mpro14 m0 top ret R0).getMem (R0 .x10 + 16#64))
-    (hr12 : Rc .x12 = (R0 .x12 - R0 .x11) >>> 3 * 12297829382473034411#64) {h : LHeap}
-    (hA : AllocAt env.alloc m0 h live) (hτ : h.list.hi ≤ τ) (hown : ∀ b ∈ own, b ∈ live)
-    (hs : GrowOvf (max (max (2 * hdrCap Rc (mpro m0 top ret R0)) ((Rc .x11).toNat + (Rc .x12).toNat)) 4) 8
-        (24#64).toNat ∨
-      growStep h (hdrCap Rc (mpro m0 top ret R0)) (hdrPtr Rc (mpro m0 top ret R0))
-        (max (max (2 * hdrCap Rc (mpro m0 top ret R0)) ((Rc .x11).toNat + (Rc .x12).toNat)) 4) 8
-        (24#64).toNat = none) :
+    (hs : ¬ Room env.alloc τ (alignSize (24 * max (max (2 * cap) (fs.length + src.length)) 4))) :
     ¬ Room env.alloc τ (specExtendP fs src (memNat m0 (R0 .x10).toNat)) := by
-  have hw := F.win
-  have hstk : env.stackLimit.toNat + 176 ≤ top.toNat := by have := F.stk; omega
-  have htp := hw.top_le
-  have hlay := env.layout
-  have hss := env.stat_le_stack
-  have hat : env.alloc.top ≤ env.stackLimit.toNat := by omega
-  obtain ⟨hs8, hsw⟩ := F.self_where
-  have hx : (R0 .x10).toNat + 24 ≤ 0xc0000000 := by rcases hsw with ⟨-, h⟩ | ⟨-, h, -⟩ <;> omega
-  have hxs : top.toNat ≤ (R0 .x10).toNat ∨ (R0 .x10).toNat + 24 ≤ env.alloc.top := by
-    rcases hsw with ⟨h, -⟩ | ⟨-, h, -⟩ <;> omega
-  clear hsw hs8
-  obtain ⟨hfr14, hfr, hsv, s24, s32, -, -⟩ := pro_facts (ret := ret) F hS0
-  have hlen64 : fs.length < 2 ^ 64 := by omega
-  have hsrc64 : src.length < 2 ^ 64 := by have := F.hend; have := (R0 .x12).isLt; omega
-  have hcapm : memNat m0 (R0 .x10).toNat = cap := by
-    unfold memNat; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, hcw, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcap64]
-  have e16 : (R0 .x10 + 16#64).toNat = (R0 .x10).toNat + 16 := toNat_add_ofNat (k := 16) (by omega)
-  have c14 : (mpro14 m0 top ret R0).getMem (R0 .x10) = BitVec.ofNat 64 cap :=
-    (hfr14 _ fun ⟨h1, h2⟩ => by omega).trans hcw
-  have l14 : (mpro14 m0 top ret R0).getMem (R0 .x10 + 16#64) = BitVec.ofNat 64 fs.length :=
-    (hfr14 _ fun ⟨h1, h2⟩ => by rw [e16] at h1 h2; omega).trans hlen
-  have hn12 : (R0 .x12 - R0 .x11) >>> 3 * 12297829382473034411#64 = BitVec.ofNat 64 src.length := count_eq F.hend
-  rw [c14, l14, hn12] at hc
-  have hroom : ¬ src.length ≤ cap - fs.length := by
-    simp only [BitVec.lt_def, BitVec.toNat_sub, BitVec.toNat_ofNat] at hc; omega
-  have e11 : (Rc .x11).toNat = fs.length := by rw [hr11, l14, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen64]
-  have e12 : (Rc .x12).toNat = src.length := by rw [hr12, hn12, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hsrc64]
-  have ecap : hdrCap Rc (mpro m0 top ret R0) = cap := (hdr_at F hr10 hfr).1.trans hcapm
-  have eptr := (hdr_at F hr10 hfr).2
-  have hold : ∀ b ∈ oldBlocks (hdrCap Rc (mpro m0 top ret R0)) (hdrPtr Rc (mpro m0 top ret R0)) 24, b ∈ own := by
-    rw [own_at F rfl hr10 hfr]; exact fun b hb => hb
-  rw [ecap, eptr] at hold
-  rw [ecap, eptr, e11, e12] at hs
-  simp only [show (24#64 : Word).toNat = 24 from rfl] at hs
+  obtain ⟨hcapm, hroom⟩ := res_room F hS0 hcw hlen hle hcap64 hc
   have hres : reserveP cap fs.length src.length = alignSize (24 * max (max (2 * cap) (fs.length + src.length)) 4) := by
     unfold reserveP; simp only [hroom, ↓reduceIte]
   intro hR
-  have hR' : Room env.alloc τ (alignSize (24 * max (max (2 * cap) (fs.length + src.length)) 4)) := by
-    unfold Room specExtendP at *; rw [hcapm, hres] at hR; omega
-  rcases hs with ho | hn
-  · exact not_room_of_ovf hw.heapEnd_le (Nat.dvd_refl 8) ho hR'
-  · obtain ⟨r, hr⟩ := growStep_some hA.1 hτ (Nat.dvd_refl 8) hown hold hR'
-    rw [hn] at hr
-    cases hr
+  exact hs (by unfold Room specExtendP at *; rw [hcapm, hres] at hR; omega)
 
 /-- **The header's capacity and length are in a window.** -/
 theorem hdr_win (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL sbs) :
@@ -340,22 +311,17 @@ theorem hdr_win (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL 
   · exact ⟨hw.stackObj (by omega) (by omega), hw.stackObj (by rw [e16]; omega) (by rw [e16]; omega)⟩
   · exact ⟨hw.heap (by omega) (by omega), hw.heap (by rw [e16]; omega) (by rw [e16]; omega)⟩
 
-/-- **The reserve's header arguments** (`GrowSpecT.site`'s `HdrOk` and the old buffer in use), in a memory changed
-only in the frame since entry. -/
-theorem hdr_ok (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL sbs) {Rc : Reg → Word}
-    (hr10 : Rc .x10 = R0 .x10) {M : MachineState} (hfr : FrameW (FrR top) m0 M) (hown : ∀ b ∈ own, b ∈ live) :
-    ((top + 18446744073709551440#64).toNat ≤ (R0 .x10).toNat ∧ (R0 .x10).toNat + 16 ≤ 3221225472 ∨
-      ∃ b ∈ live, b ∉ oldBlocks (hdrCap Rc M) (hdrPtr Rc M) (24#64).toNat ∧ b.addr ≤ (R0 .x10).toNat ∧
-        (R0 .x10).toNat + 16 ≤ b.stop) ∧
-    ∀ b ∈ oldBlocks (hdrCap Rc M) (hdrPtr Rc M) (24#64).toNat, b ∈ live := by
+/-- **The reserve's header** (`GrowSpecT.siteHdr`'s `HdrOk`): on the stack above the call's frame or inside a block
+in use other than the vector's buffer. -/
+theorem hdr_ok (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL sbs) :
+    (top + 18446744073709551440#64).toNat ≤ (R0 .x10).toNat ∧ (R0 .x10).toNat + 16 ≤ 3221225472 ∨
+      ∃ b ∈ live, b ∉ own ∧ b.addr ≤ (R0 .x10).toNat ∧ (R0 .x10).toNat + 16 ≤ b.stop := by
   have hw := F.win
   have hstk : env.stackLimit.toNat + 176 ≤ top.toNat := by have := F.stk; omega
   have htp := hw.top_le
   have hlay := env.layout
   have hss := env.stat_le_stack
   have hat : env.alloc.top ≤ env.stackLimit.toNat := by omega
-  rw [own_at F (sz := (24#64).toNat) rfl hr10 hfr]
-  refine ⟨?_, hown⟩
   obtain ⟨-, hsw⟩ := F.self_where
   rcases hsw with ⟨h1, h2⟩ | ⟨-, -, c, hc, hco, hc1, hc2⟩
   · exact .inl ⟨by rw [toNat_neg (k := 176) rfl (by omega)]; omega, by omega⟩
@@ -440,7 +406,10 @@ theorem entry_ok (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL
   have hp := F.hp
   have hL := F.hL
   have hw := F.win
-  have hg := F.hres.site F.hae (g := h) (lv := live) hτ
+  have hcapm : memNat m0 (R0 .x10).toNat = cap := by
+    unfold memNat; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, hcw, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcap64]
+  have hg := F.hres.siteHdr F.hae (g := h) (lv := live) hτ (a := R0 .x10) (s := 24)
+    (n := max (max (2 * cap) (fs.length + src.length)) 4) (own_eq F hcapm)
   have hAS := AllocAtS.intro hA
   obtain ⟨f1, f2, f3, f4⟩ := allocFacts env hw
   have hstk := F.stk
@@ -451,19 +420,18 @@ theorem entry_ok (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL
   all_goals obtain ⟨hfr14, hfr, hsv, s24, s32, hSP, hcP⟩ := pro_facts (ret := ret) F hS0
   · exact (hdr_win F).1
   · exact (hdr_win F).2
-  · refine (hdr_ok F ?_ hfr hown).1
-    rfl
-  · refine (hdr_ok F ?_ hfr hown).2
-    rfl
-  · exact res_stop (ret := ret) F hS0 hcw hlen hle hcap64 hc (by rfl) (by rfl) (by rfl) hA hτ hown hs_2
+  · exact ⟨rfl, (hdr_at F rfl hfr).1.trans hcapm, (hdr_at F rfl hfr).2, rfl,
+      res_nc (ret := ret) F hS0 hcw hlen hle hcap64 (by rfl) (by rfl) (by rfl)⟩
+  · exact hdr_ok F
+  · exact res_stop (ret := ret) F hS0 hcw hlen hle hcap64 hc hs_2
   · exact (hdr_win F).2
   · obtain ⟨hn, Cp, Pd, bufB, g, lv, hOT⟩ := res_ot (ret := ret) F hS0 hcw hlen hle hcap64 hpn harr hc_1
-      (by rfl) (by rfl) (by rfl) (by rfl) hret1_16 hret1_14 hret1_15
+      (by rfl) hret1_16 hret1_14 hret1_15
     have hc1 := hret1_17.trans hcP
     exact go62 F hstop hk _ m1 hOT hc1 (by rfl) (by rfl)
       ((Tactic.rf_get_x19 ..).trans (hOT m1 (fun _ _ _ => rfl) hc1).2.2.2.2.2.1) hn
   · obtain ⟨hn, _, _, _, _, _, hOT⟩ := res_ot (ret := ret) F hS0 hcw hlen hle hcap64 hpn harr hc_1
-      (by rfl) (by rfl) (by rfl) (by rfl) hret1_16 hret1_14 hret1_15
+      (by rfl) hret1_16 hret1_14 hret1_15
     have e := hc.symm.trans (hOT m1 (fun _ _ _ => rfl) (hret1_17.trans hcP)).2.1
     exact absurd (src_nil F e.symm) (by intro h0; rw [h0] at hn; exact absurd hn (by simp))
   · obtain ⟨hroom, hl14, hcapm⟩ := nores_room (ret := ret) F hS0 hcw hlen hle hcap64 hc_1
@@ -474,5 +442,6 @@ theorem entry_ok (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL
     exact go62 F hstop hk _ (mpro m0 top ret R0) (fun M2 hk2 hc2 => nores_ou F hA hτ hS0 hcw hcapm hlen hcap64 hpn
       hbuf harr hfr hsv s24 s32 hroom hle hk2 hc2) hcP (by rfl) (by rfl) ((Tactic.rf_get_x19 ..).trans hl14)
       (src_pos F hc)
+
 
 end Rv64mc.ProofF.Layout.SpecExtend
